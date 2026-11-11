@@ -122,29 +122,29 @@ local GoalsConfig = {
 		[T.UmbraMeal] = def("EAT IN UMBRA", 1, { K.Meal }, { area = N.Area.Umbra, requires = N.Need.UmbraFound }),
 		[T.TerraceMeal] = def("EAT ON THE TERRACE", 1, { K.Meal }, { area = N.Area.Terrace }),
 		[T.Carry] = def(
-			"SERVER CARRY 8 TRAYS",
+			"CARRY 8 TRAYS",
 			8,
 			{ K.Job },
 			{ roles = { R.Server, R.LowerServer, R.Runner }, requires = N.Need.Roles }
 		),
-		[T.Seat] = def("HOST SEAT 4 PARTIES", 4, { K.Job }, { roles = { R.Host }, requires = N.Need.Roles }),
-		[T.Coats] = def("COAT CHECK TAKE 6 COATS", 6, { K.Job }, { roles = { R.CoatCheck }, requires = N.Need.Roles }),
-		[T.Wave] = def("SECURITY WAVE IN 6 GROUPS", 6, { K.Job }, { roles = { R.Security }, requires = N.Need.Roles }),
+		[T.Seat] = def("SEAT 4 PARTIES", 4, { K.Job }, { roles = { R.Host }, requires = N.Need.Roles }),
+		[T.Coats] = def("TAKE 6 COATS", 6, { K.Job }, { roles = { R.CoatCheck }, requires = N.Need.Roles }),
+		[T.Wave] = def("WAVE IN 6 GROUPS", 6, { K.Job }, { roles = { R.Security }, requires = N.Need.Roles }),
 		[T.Welcome] = def(
-			"VIP HOST WELCOME 6 GUESTS",
+			"WELCOME 6 GUESTS",
 			6,
 			{ K.Job },
 			{ roles = { R.VipHost }, requires = N.Need.Roles }
 		),
 		[T.Mix] = def(
-			"BARTENDER MIX 6 DRINKS",
+			"MIX 6 DRINKS",
 			6,
 			{ K.Job },
 			{ roles = { R.GlassBar, R.UmbraBar, R.Cart, R.EclipseBar }, requires = N.Need.Roles }
 		),
-		[T.Cook] = def("COOK COOK 6 DISHES", 6, { K.Job }, { roles = { R.Cook }, requires = N.Need.Roles }),
-		[T.Call] = def("PASS CALL 8 PLATES", 8, { K.Job }, { roles = { R.Pass }, requires = N.Need.Roles }),
-		[T.Play] = def("DJ PLAY 3 TRACKS", 3, { K.Job }, { roles = { R.HallDj }, requires = N.Need.Roles }),
+		[T.Cook] = def("COOK 6 DISHES", 6, { K.Job }, { roles = { R.Cook }, requires = N.Need.Roles }),
+		[T.Call] = def("CALL 8 PLATES", 8, { K.Job }, { roles = { R.Pass }, requires = N.Need.Roles }),
+		[T.Play] = def("PLAY 3 TRACKS", 3, { K.Job }, { roles = { R.HallDj }, requires = N.Need.Roles }),
 		[T.Feed] = def("FEED A PLAYER", 1, { K.Team }, { requires = N.Need.Roles }),
 		[T.Photo] = def("TAKE A PHOTO", 1, { K.Stat }, { stat = N.Stat.PhotoTaken }),
 		[T.SkyGarden] = def("SEE THE SKY GARDEN AT NIGHT", 1, { K.Stat }, { stat = N.Stat.SkyGardenNights }),
