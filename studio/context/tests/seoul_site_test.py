@@ -16,7 +16,9 @@ inside the drum's plate cut (s5's walls_in: the opening is the head's whole outl
 is built, nothing overlaps another owner, the cut stays closed from below round it, every exit stays paved and its
 door is reachable; s5's door span (door_from, door_to): a head's door on the span where it can stand, centred where
 s5 gives none (absent or both 0), and centred with a WARN naming the span where the span meets an owner or runs past
-the opening's side.
+the opening's side. The boulevard's links keep a walk off a tower over their run (link_line); the ground's run east
+of the plate's edge under a tower standing past it (district_plan.g_plate_east) and the Site's grounds over it; and
+s5's north-east service stair at its preferred head corner.
 Run from the repo root: python3 studio/context/tests/seoul_site_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -605,6 +607,83 @@ def test_door_span():
     check(head["span"] is None and "door span W 15.0 to 25.0" in printed and "past the opening's side" in printed,
           f"a span past the opening's side: the centred door with a WARN naming it ({printed!r})")
 
+
+def link_site(parts, cy=0.0, cx=500.0):
+    """A stand-in Site for link_line: the root at (cx, cy), a tower's convex pieces."""
+    s = types.SimpleNamespace(cx=cx, cy=cy, foundation_parts=[parts])
+    s.circle_x = lambda y, r: cx - math.sqrt(max(0.0, r * r - (y - cy) ** 2))
+    return s
+
+
+def test_link_line():
+    """A boulevard's link (seoul_landscape.link_line): link off its walk with no tower over its run; nearer, so its
+    half width, a walk and two joints stand between it and a tower's footprint over the run, on either side; and the
+    link check fails, naming it, where no room is left between the walk and the tower."""
+    land = runpy.run_path(os.path.join(CONTEXT, "seoul_landscape.py"), run_name="notmain")
+    D, J = land["D"], land["JOINT"]
+    gap = D["primary"] / 2 + D["walk"] + 2 * J
+    edge = 10.0
+    far = edge + D["link"]
+    yl = land["link_line"](link_site([]), 1, edge, 0.0)
+    check(abs(yl - far) < EPS, f"no tower: the link runs link {D['link']} off its walk (y {yl})")
+    low = far - 20.0                       # a tower's footprint whose south face crosses the link's line
+    tower = geom.box_poly((-50.0, low, 2000.0, low + 200.0))
+    yl = land["link_line"](link_site([tower]), 1, edge, 0.0)
+    check(abs(yl - (low - gap)) < EPS, f"a tower over the run: the link at its face less {gap} (y {yl})")
+    south = geom.box_poly((-50.0, -low - 200.0, 2000.0, -low))
+    yl = land["link_line"](link_site([south]), -1, -edge, 0.0)
+    check(abs(yl - (-low + gap)) < EPS, f"the south link mirrors it (y {yl})")
+    off = geom.box_poly((5000.0, low, 5100.0, low + 200.0))
+    yl = land["link_line"](link_site([off]), 1, edge, 0.0)
+    check(abs(yl - far) < EPS, f"a tower past the run's end leaves it (y {yl})")
+
+
+def test_east_ground():
+    """The ground's run east (district_plan.g_plate_east): none where the east-most footprint stands its setback and
+    east_lawn inside the plate's edge; east to that footprint's edge plus both across its y range grown by both where
+    it stands past it, tiled with the plate. The Site's grounds (Site.inside, east_x1) take it in, the seam included."""
+    dp = runpy.run_path(os.path.join(CONTEXT, "district_plan.py"), run_name="notmain")
+    fn = dp["g_plate_east"]
+    plate = dp["grow"](dp["g_district_bounds"](), dp["G"]["reach"])
+    reach = dp["SETBACK"] + dp["G"]["east_lawn"]
+    site_v = fn.__globals__["SITE"]
+
+    def east_with(box):
+        pts = [list(q) for q in geom.box_poly(box)]
+        fps = [{SP["FP_NAME"]: "T", SP["FP_PART"]: SP["PART_TOWER"], SP["FP_POINTS"]: pts}]
+        fn.__globals__["SITE"] = dict(site_v, **{SP["FOOTPRINTS_KEY"]: fps})
+        try:
+            return fn(), len(dp["g_plate_tiles"]())
+        finally:
+            fn.__globals__["SITE"] = site_v
+    inside, n_in = east_with((plate[2] - reach - 100.0, -50.0, plate[2] - reach, 50.0))
+    check(inside is None, f"a tower its setback and east_lawn inside the plate's edge: no run east ({inside})")
+    out, n_out = east_with((plate[2] - 100.0, -60.0, plate[2] + 300.0, 40.0))
+    want = (plate[2], -60.0 - reach, plate[2] + 300.0 + reach, 40.0 + reach)
+    check(out is not None and all(abs(a - b) < EPS for a, b in zip(out, want)),
+          f"a tower past the plate's edge: the run east {out} is {want}")
+    check(n_out == n_in + 1, f"the run east is tiled with the plate ({n_in} then {n_out} tiles)")
+    s = types.SimpleNamespace(bounds=(0.0, -100.0, 100.0, 100.0), east=(100.0, -20.0, 150.0, 30.0))
+    inside_fn, x1_fn = base.Site.inside, base.Site.east_x1
+    check(inside_fn(s, (140.0, 0.0)) and inside_fn(s, (100.0, 25.0), 4.0) and not inside_fn(s, (140.0, 50.0)),
+          "Site.inside takes the run east in, across the seam, and nothing beside it")
+    check(x1_fn(s, -10.0, 10.0) == 150.0 and x1_fn(s, 20.0, 40.0) == 100.0,
+          "Site.east_x1 is the run's east edge within its y range, else the bounds'")
+
+
+def test_ne_stair():
+    """s5's north-east service stair stands at its preferred head corner (seoul_below_service.NE_SERVICE_AT) where it
+    fits: its plate opening's (x0, y0) corner there."""
+    svc = runpy.run_path(os.path.join(CONTEXT, "seoul_below_service.py"), run_name="notmain")
+    objects, constants, _ = SP["load_archive"]()
+    ctx = SP["Ctx"](objects, constants)
+    with contextlib.redirect_stdout(io.StringIO()):
+        found = [o for o in ctx.plate_openings() if o.get("name") == SITE["HEADS"][0]]
+    want = svc["NE_SERVICE_AT"]
+    check(len(found) == 1 and abs(found[0]["x0"] - want[0]) < 1e-3 and abs(found[0]["y0"] - want[1]) < 1e-3,
+          f"the north-east service stair's opening at {want}: {found}")
+
+
 def main():
     test_centroid()
     test_landmarks()
@@ -621,6 +700,9 @@ def main():
     test_head_on_road_site()
     test_head_on_plaza_site()
     test_door_span()
+    test_link_line()
+    test_east_ground()
+    test_ne_stair()
     if failures:
         print(f"{len(failures)} FAILED")
         return 1
