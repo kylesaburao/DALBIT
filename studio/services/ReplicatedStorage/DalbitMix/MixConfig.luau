@@ -28,6 +28,7 @@
 --   KeyLock     Enabled, MakeupDb, WindowSize (an Enum.AudioWindowSize name, the same on both decks)
 --   Audio       HallZone (the Kit.Sound.Playlists zone the mix replaces), FilterQ, FilterTypes (Enum.AudioFilterType names),
 --               EqMid (the equalizer's mid band, Hz), HeadphoneLevel (the default PHONES level, 0..1)
+--   Lights      the hall lights' numbers (HallPulseRules, HallPulse): gate, level smoothing, pulse height and decay, lift envelope, brightness shares
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixConfig. Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_names.luau, deck_math.luau and mix_audio_rules.luau.
 local MixNames = require("./MixNames")
 
@@ -127,6 +128,34 @@ export type MixConfig = {
 		FilterTypes: { Lowpass: string, Highpass: string },
 		EqMid: { Min: number, Max: number },
 		HeadphoneLevel: number,
+	},
+	Lights: {
+		GateRadius: number,
+		FadeSeconds: number,
+		BassPercentile: number,
+		LevelRelease: number,
+		ReduceAttack: number,
+		ReduceRelease: number,
+		GapHoldSeconds: number,
+		GapFallSeconds: number,
+		HeightBase: number,
+		HeightLevel: number,
+		DecayBeats: number,
+		StepSlack: number,
+		LevelShare: number,
+		DriveShare: number,
+		StripDrive: number,
+		PanelLift: number,
+		HoldBars: number,
+		FallBars: number,
+		LiftRiseBeats: number,
+		RunRiseBeats: number,
+		RunStepBeats: number,
+		ReduceLiftSeconds: number,
+		HouseScale: number,
+		WriteStep: number,
+		GateCheckSeconds: number,
+		StreamWarnSeconds: number,
 	},
 	houseFadeSeconds: (decks: { Fade: { Default: number } }) -> number,
 	idleSeconds: (work: { IdleSeconds: number }) -> number,
@@ -313,6 +342,34 @@ local MixConfig: MixConfig = {
 		FilterTypes = table.freeze({ Lowpass = "Lowpass12dB", Highpass = "Highpass12dB" }), -- proposal: a 12 dB slope
 		EqMid = table.freeze({ Min = 400, Max = 4000 }), -- proposal: the mid band between the low and high shelves
 		HeadphoneLevel = 1, -- PHONES starts at full level when the DJ turns it on
+	}),
+	Lights = table.freeze({
+		GateRadius = 120, -- studs from DJ_FRONT
+		FadeSeconds = 1, -- the gate's fade in and out
+		BassPercentile = 0.95,
+		LevelRelease = 1, -- seconds, L's one-pole release
+		ReduceAttack = 1, -- reduce motion: L's attack and release
+		ReduceRelease = 2,
+		GapHoldSeconds = 2,
+		GapFallSeconds = 1,
+		HeightBase = 0.5, -- a pulse's height: weight x (HeightBase + HeightLevel x L)
+		HeightLevel = 0.5,
+		DecayBeats = 0.25, -- the pulse's e-fold
+		StepSlack = 3, -- a beat step over this many frame-times of the deck's own pace is a jump, not play
+		LevelShare = 0.25, -- a can's brightness: Rest + LevelShare x L + DriveShare x drive
+		DriveShare = 0.35,
+		StripDrive = 0.4, -- a strip's transparency falls by this x drive
+		PanelLift = 0.5, -- a hanji panel's brightness: +50% at the phrase lift's top
+		HoldBars = 1, -- the phrase lift
+		FallBars = 1,
+		LiftRiseBeats = 1, -- a fixture's rise, at least 1/FLASH_CALM_RATE
+		RunRiseBeats = 0.5, -- a kerb segment's rise
+		RunStepBeats = 0.5, -- each kerb segment starts this many beats after the one before
+		ReduceLiftSeconds = 2, -- reduce motion: the lift's rise and fall
+		HouseScale = 0.5, -- the house track's heights
+		WriteStep = 0.02, -- a value is written when it moved this share of its range
+		GateCheckSeconds = 0.5, -- how often the player's place is checked against the gate (it has no event)
+		StreamWarnSeconds = 30, -- without a fixture streamed in by then, one warning
 	}),
 	houseFadeSeconds = houseFadeSeconds,
 	idleSeconds = idleSeconds,

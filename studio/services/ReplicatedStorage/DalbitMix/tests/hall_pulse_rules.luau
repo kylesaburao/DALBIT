@@ -6,7 +6,7 @@
 local HallPulseRules = require("../HallPulseRules")
 local MixConfig = require("../MixConfig")
 
-local R, C = HallPulseRules, HallPulseRules.Config
+local R, C = HallPulseRules, MixConfig.Lights
 local params: HallPulseRules.Params = { flashOn = 0.05, capRate = 10, calmRate = 3, rest = 0.4, stripRest = 0.6 }
 local BEAT = 0.5 -- seconds: a test tempo
 local FRAME = 1 / 60

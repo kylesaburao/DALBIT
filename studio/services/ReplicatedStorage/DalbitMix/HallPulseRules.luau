@@ -3,8 +3,8 @@
 -- requires MixConfig and MixJudge). docs/detail-notes/61/hall-lights.md "Behaviour". The client HallPulse feeds it the
 -- louder deck's beat number and phrase position, the room's effective bass and the clock, and writes what it returns.
 -- Every Kit value it uses arrives in Params (the client builds it from Kit.Detail FLASH_*, Kit.HallLights Rest and
--- StripRest); the design's own numbers are Config. Nothing allocates after new().
---   HallPulseRules.Config                      -- the design's numbers (frozen)
+-- StripRest); the design's own numbers are MixConfig.Lights. Nothing allocates after new().
+--   HallPulseRules.Config                      -- the design's numbers (MixConfig.Lights)
 --   HallPulseRules.PhraseUnit                  -- the phrase line's length in beats (MixConfig.Judge.Phrase.Units[1])
 --   HallPulseRules.bassFull(curves)            -- the 95th percentile of every bass value in the curves (a list of value lists),
 --                                                 nil when there are none: the bass that counts as full level, taken from HallTrackData
@@ -51,32 +51,7 @@ export type State = {
 	age: number,
 }
 
-local Config = table.freeze({
-	GateRadius = 120, -- studs from DJ_FRONT
-	FadeSeconds = 1, -- the gate's fade in and out
-	BassPercentile = 0.95,
-	LevelRelease = 1, -- seconds, L's one-pole release
-	ReduceAttack = 1, -- reduce motion: L's attack and release
-	ReduceRelease = 2,
-	GapHoldSeconds = 2,
-	GapFallSeconds = 1,
-	HeightBase = 0.5, -- a pulse's height: weight x (HeightBase + HeightLevel x L)
-	HeightLevel = 0.5,
-	DecayBeats = 0.25, -- the pulse's e-fold
-	StepSlack = 3, -- a beat step over this many frame-times of the deck's own pace is a jump, not play
-	LevelShare = 0.25, -- a can's brightness: Rest + LevelShare x L + DriveShare x drive
-	DriveShare = 0.35,
-	StripDrive = 0.4, -- a strip's transparency falls by this x drive
-	PanelLift = 0.5, -- a hanji panel's brightness: +50% at the phrase lift's top
-	HoldBars = 1, -- the phrase lift
-	FallBars = 1,
-	LiftRiseBeats = 1, -- a fixture's rise, at least 1/FLASH_CALM_RATE
-	RunRiseBeats = 0.5, -- a kerb segment's rise
-	RunStepBeats = 0.5, -- each kerb segment starts this many beats after the one before
-	ReduceLiftSeconds = 2, -- reduce motion: the lift's rise and fall
-	HouseScale = 0.5, -- the house track's heights
-	WriteStep = 0.02, -- a value is written when it moved this share of its range
-})
+local Config = MixConfig.Lights
 
 local HallPulseRules = { Config = Config }
 

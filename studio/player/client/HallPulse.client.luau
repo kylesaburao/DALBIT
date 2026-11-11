@@ -3,13 +3,13 @@
 -- docs/detail-notes/61/hall-lights.md). Thin wiring: HallPulseRules is the behaviour, HallPulseFixtures finds and writes the
 -- fixtures. It reads the published HallMix state (decoded when an attribute changes, one decode per burst) through
 -- DeckMath, MixBeat and MixJudge, and with no HallMix state the hall zone's house track through MusicState, at
--- HallPulseRules.Config.HouseScale of the heights (also while the decks hold only the house's own track). It writes
+-- MixConfig.Lights.HouseScale of the heights (also while the decks hold only the house's own track). It writes
 -- nothing to the server.
--- When it runs: the player is on the main floor within Config.GateRadius of DJ_FRONT (checked every GATE_CHECK_SECONDS), the gate
+-- When it runs: the player is on the main floor within Config.GateRadius of DJ_FRONT (checked every Config.GateCheckSeconds), the gate
 -- fades the lights from and back to the built state over FadeSeconds, and one RenderStepped connection lives only while the gate
 -- is open or fading. Each deck's beat number is looked up per frame (no allocation); the decks' levels and bass are sampled
 -- every MixConfig.Judge.SampleSeconds and when the state changes.
--- Absent fixtures: nothing happens, with one warning after STREAM_WARN_SECONDS if none has streamed in.
+-- Absent fixtures: nothing happens, with one warning after Config.StreamWarnSeconds if none has streamed in.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.HallPulse. Mirror of studio/player/client/HallPulse.client.luau.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -31,10 +31,8 @@ local Plan = require("../DalbitShared/Plan")
 local Scope = require("../DalbitShared/Scope")
 
 local WARN = "DalbitPlayer.HallPulse: "
-local GATE_CHECK_SECONDS = 0.5 -- how often the player's place is checked against the gate
-local STREAM_WARN_SECONDS = 30 -- without a fixture by then, one warning
 local HOUSE_DECK = "House" -- the one feed's id when the house track drives the lights
-local Config = HallPulseRules.Config
+local Config = MixConfig.Lights
 local Deck = MixNames.Deck
 
 type Feed = {
@@ -417,7 +415,7 @@ local function start()
 			return
 		end
 		checkGate()
-		task.delay(GATE_CHECK_SECONDS, poll)
+		task.delay(Config.GateCheckSeconds, poll)
 	end
 	poll()
 end
@@ -427,7 +425,7 @@ task.spawn(function()
 	local root = workspace:WaitForChild(PlaceNames.Root)
 	local building = root:WaitForChild(PlaceNames.Building)
 	fixtures = HallPulseFixtures.new(building, params, scope)
-	task.delay(STREAM_WARN_SECONDS, function()
+	task.delay(Config.StreamWarnSeconds, function()
 		local held = fixtures
 		if held ~= nil and held:count() == 0 then
 			warnOnce("fixtures", "no hall light fixtures found under the Building, the lights stay as built")
