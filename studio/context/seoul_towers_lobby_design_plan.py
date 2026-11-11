@@ -32,6 +32,13 @@ API (plan studs; z above the street)
                    ceiling (ZC), top_glass, terrace (TERRACE_Z), concourse_roof (the drum's concourse roof top: the
                    wall's show band's top line, brief 56 item 59)}
         ring       ring_dims(ctx); facade_split the facade's slab edge split at the end line (band_poly's)
+        kit        whether the tower is a kit tower (seoul_towers.is_kit, brief 60). A kit tower has no foot ring: its
+                   collar (the joint's J_RING) meets the drum, so hall is the collar's outline; outer the collar's
+                   far side between the end rays' points on it (the joint's face's ends; chain_ccw), lobby that
+                   chain and the seam's, neck the joint's crescent, drum_chain the joint's face, neck_walls from the
+                   seam's edges to the face's ends; glass the shaft's far side between the end rays (the collar's
+                   piers fill the band outside it); band, end_line, facade_split and clerestory None, end_glass []
+    chain_ccw(poly, a, b) -> [points]: a CCW polygon's boundary from a to b (both on it), counter-clockwise
     design_lobby(ctx, name) -> {lobby, z}: design_plan's lobby (one CCW polygon) and z for the tower whose English
         name (seoul_towers_values.TOWERS' nameEn) is name, its record resolved here with source DESIGN whatever
         seoul_towers_loft.SOURCE says, so a caller needs only ctx and the name (b1's stadium slab cut); an unknown

@@ -33,6 +33,9 @@ reads no section). Per tower:
   cap at the terrace's floor, every Ring and RingFrame model within CHUNK_CAP and the frame's part count;
 - the chunk caps, the names and signs, the street door facing away from the drum and its approach under the
   canopy;
+- a kit tower (brief 60) has no foot ring: its collar stands there, with no street door through it yet, so the foot
+  band's ends, the ring's roof, the ring's frame, the street door and its approach are not checked (an INFO line,
+  KIT_RING_NOTE, says so); the Terraces row is the terrace's checks';
 - the terrace, its hall and the open stair (seoul_towers_terrace_checks), and the terrace clear of the Stadium's rows
   outside the opening's span and of the Production rows.
 
@@ -93,6 +96,8 @@ GAP_TOL = 1e-3                 # studs: a measured gap against its named value (
 ROUTE_STAIR = "stair"           # check_routes' point at the open stair's foot (seoul_towers_terrace_hall.StairSpot)
 COLUMN_ROLES = (PR.ENVELOPE_COLUMN, PR.ENVELOPE_COLUMN_FOOT)   # s3's envelopes a lobby part keeps COLUMN_GAP from
 NO_PART = "none"              # check_rig's nearest part when none reaches a column's height
+KIT_RING_NOTE = ("INFO %s: a kit tower: its collar stands where the foot ring was, so no foot band, ring roof, ring "
+                 "frame or street door to check (brief 60)")
 
 
 def hits_poly(view, i, poly, z0, z1, tol=SET):
@@ -772,13 +777,16 @@ def checks(ctx, view, tables, tower, site, sections, names_signs):
     out += check_aisles(view, plan, mine_site, zone, mine)
     out += check_zone(ctx, view, plan, lay, mine_site, zone, heads, mine)
     out += check_heads(view, plan, heads, row, mine)
-    out += check_band_ends(view, plan, mine)
-    out += check_terrace(view, plan, mine, tables)
+    if plan["kit"]:   # a kit tower's collar stands where the foot ring was: no band, ring roof, ring or street door
+        out.append((True, KIT_RING_NOTE % key))
+    else:
+        out += check_band_ends(view, plan, mine)
+        out += check_terrace(view, plan, mine, tables)
+        out += check_ring(view, plan, lobby, mine)
+        out += check_entrance(plan)
+        out += check_approach(view, plan, lobby, tables)
     out += check_counts(view, lobby, key)
-    out += check_ring(view, plan, lobby, mine)
     out += names_signs(view, lobby, key)
-    out += check_entrance(plan)
-    out += check_approach(view, plan, lobby, tables)
     out += TC.checks(ctx, view, tables, tower, plan, lay, mine_site, st)
     terrace = TC.terrace_parts(view, tower)
     if DP.SECTION_STADIUM in sections:
