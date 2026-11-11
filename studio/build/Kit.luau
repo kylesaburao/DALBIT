@@ -13196,6 +13196,34 @@ do
 	V.TileColumns = 3
 end
 
+-- The panel's item previews (brief 61 S3; ReplicatedStorage.DalbitPlayer.MoonPreview and MoonPreviewRules; note n1
+-- "Live previews" and "Inputs"; the States board's C, D, J and K). The camera's lens, fill, yaw and pitch are the shop
+-- card's (Kit.Food.Menu.Card); these are the preview's own
+do
+	local V = Kit.MoonPanel
+	-- ON TABLE's camera, degrees above level: a seated diner's look down at the place setting
+	V.PreviewTablePitch = 55
+	-- a drag across the whole preview turns it this many degrees: one full turn
+	V.PreviewDragDegrees = 360
+	-- the right stick turns the pane's preview as photo mode's stick turns its camera, and rests under the same share
+	V.PreviewStickDegrees = Kit.PhotoMode.PadLook
+	V.PreviewStickDeadzone = Kit.PhotoMode.PadDeadzone
+	-- the lit-look substitute for Neon, which a ViewportFrame draws flat (brief 61 Q8: stacked frames, no image): a lit
+	-- part's colour this share of the way to white, and a soft glow behind the view of PreviewGlowLayers round frames in
+	-- the lit colour, the largest PreviewGlowSpread times the lit parts' drawn size (the States board's halo: a 55 px
+	-- glow round a 30 px ring), stacked so the glow's middle shows PreviewGlowAlpha of the colour (the board's 35%)
+	V.PreviewGlowColorBoost = 0.35
+	V.PreviewGlowLayers = 4
+	V.PreviewGlowSpread = 1.8
+	V.PreviewGlowAlpha = 0.35
+	assert(
+		V.PreviewGlowColorBoost >= 0 and V.PreviewGlowColorBoost <= 1,
+		"Kit.MoonPanel.PreviewGlowColorBoost: not a share"
+	)
+	assert(V.PreviewGlowAlpha > 0 and V.PreviewGlowAlpha < 1, "Kit.MoonPanel.PreviewGlowAlpha: not a share")
+	assert(V.PreviewGlowLayers >= 1 and V.PreviewGlowLayers % 1 == 0, "Kit.MoonPanel.PreviewGlowLayers: not a count")
+end
+
 -- ===== phase 6b1: the food loop (docs/detail-notes/6b-design.md; brief 22) =====
 -- Every food-loop value, each with its reason. One sub-table per owner: Grill (the pure grill model,
 -- ReplicatedStorage.DalbitFood.Grill), Kitchen (tickets, jobs, the soft cap: ServerScriptService.DalbitNpcs.Kitchen,
