@@ -200,6 +200,16 @@ test("offers: a job in hand shows its next step only", function()
 	eq(mix[1].verb, "Mix", "the mixer opens again at the bar")
 end)
 
+test("isNext: only the current step, and it advances nothing", function()
+	local progress = JobRules.newCook("Stew")
+	eq(JobRules.isNext(progress, "Add", W), true)
+	eq(JobRules.isNext(progress, "Simmer", W), false, "a later step is not next")
+	eq(progress.i, 1, "asking advances nothing")
+	JobRules.step(progress, "Add", W)
+	eq(JobRules.isNext(progress, "Add", W), false)
+	eq(JobRules.isNext(progress, "Simmer", W), true)
+end)
+
 -- ---------------------------------------------------------------- the cards
 test("card: the cook's dish and steps; the tray's table; the drink and its look", function()
 	local ticket = { id = 7, key = "G12", items = { Stew = 1 }, payload = { basket = { KimchiJjigae = 1 } } }

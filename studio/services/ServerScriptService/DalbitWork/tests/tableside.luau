@@ -75,6 +75,25 @@ test("bound: each call reaches its handler with the player and key; a missing ha
 	eq(TablesideHooks.start(player, KEY), false, "unbound again")
 end)
 
+test("pressedDone: the done handler hears the press before finished is asked; nothing when unbound", function()
+	-- catches a forward that drops the press or an order where finished comes first (the order TablesidePress calls them in)
+	local seen: { string } = {}
+	TablesideHooks.pressedDone(player, KEY)
+	local unbind = TablesideHooks.bind({
+		done = function(p, key)
+			table.insert(seen, if p == player then "done:" .. key else "wrong player")
+		end,
+		finished = function(_, key)
+			table.insert(seen, "finished:" .. key)
+			return true, true
+		end,
+	})
+	TablesideHooks.pressedDone(player, KEY)
+	TablesideHooks.finished(player, KEY)
+	eq(table.concat(seen, ","), "done:T1,finished:T1")
+	unbind()
+end)
+
 test("a stale unbind leaves a newer bind alone", function()
 	-- catches an unbind that clears a handler set bound after it
 	local unbindOld = TablesideHooks.bind({

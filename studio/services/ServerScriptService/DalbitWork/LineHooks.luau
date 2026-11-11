@@ -6,10 +6,10 @@
 --
 --   LineHooks.bind(h: Handlers) -> () -> ()   the handlers take over, replacing any bound before; returns the unbind,
 --                                 which clears them only while they are still the bound ones
---   LineHooks.began(player, info, at)   a Cook job taken with a method (info: its ticket id, method, dish and the station
+--   LineHooks.began(player, info, at)   a Cook job taken with a method (info: its ticket id, method, dish (the item the method cooks) and the station
 --                                 part when known); its first step is current from `at`
 --   LineHooks.holdBegan(player, step, at)   the hold-begin press of the current step
---   LineHooks.step(player, step, at) -> boolean   asked BEFORE the step advances; false refuses it silently and the step
+--   LineHooks.step(player, step, at) -> boolean   asked BEFORE the step advances, only for the cook's current step; false refuses it silently and the step
 --                                 stays current. true with no handler bound
 --   LineHooks.finished(player, ticket) -> string?   the dish's mark when the Cook's last step finishes; nil with no handler
 --   LineHooks.stopped(player)   a held Cook job left the player's hand by any path: dropped, finished, released as stale,

@@ -7,7 +7,7 @@
 --   TablesidePress.is(verb) -> boolean      an offer verb this module presses: Grill, Turn, Take, GrillDone
 --   TablesidePress.press(env, p, q, offer, seam)   Grill: the hook's start, then the table's job taken (Service.take with a
 --                          filter for the table, its zone allowed); Turn and Take: the hook's act, then finished; GrillDone:
---                          finished. A finished visit pays through seam.finish (JOB 5) or, unpaid, finishes the queue's job and
+--                          pressedDone told, then finished. A finished visit pays through seam.finish (JOB 5) or, unpaid, finishes the queue's job and
 --                          drops it with nothing paid
 --   TablesidePress.step(env, p, q, seam)    each Jobs.step pass while a visit is held: finished asked; an unpaid end drops
 --                          with the line WorkConfig.Client.NothingToGrill
@@ -117,6 +117,7 @@ function TablesidePress.press(env: JobTypes.Env, p: JobTypes.PlayerJob, q: Queue
 		return -- no visit at that table in hand: the offer was stale
 	end
 	if verb == Offer.GrillDone then
+		TablesideHooks.pressedDone(p.player, key)
 		if grill.acted then
 			settle(env, p, q, seam, nil)
 		end

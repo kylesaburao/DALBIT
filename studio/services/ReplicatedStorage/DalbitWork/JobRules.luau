@@ -18,6 +18,7 @@
 --                                           -- the config doesn't have is an error
 --   JobRules.newCook(method)                -- a cook's progress { method, i = 1 }
 --   JobRules.step(progress, step, config)   -- ok (the expected step), done (that was the last)
+--   JobRules.isNext(progress, step, config) -- whether `step` is the cook's current step (advances nothing)
 --   JobRules.holdOf(step, config)           -- a step's hold in seconds, or nil for a tap
 --   JobRules.dish(ticket, menu)             -- the word a ticket shows as a plate: its basket's first item by key, or
 --                                           -- its first kitchen class by name for an NPC party's
@@ -181,6 +182,11 @@ end
 
 function JobRules.newCook(method: string): Progress
 	return { method = method, i = 1 }
+end
+
+function JobRules.isNext(progress: Progress, step: string, config: CookConfig): boolean
+	local steps = JobRules.steps(progress.method, config)
+	return steps[progress.i] == step
 end
 
 function JobRules.step(progress: Progress, step: string, config: CookConfig): (boolean, boolean)
