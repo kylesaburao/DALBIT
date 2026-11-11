@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""하늘문 SKY GATE's spec (studio/context/seoul_tower_skygate.py) on the plan core's real ctx: the form's sections (one
-block at 500, two legs at 2,000, the lintel at 2,600), the opening's width and its axis on the drum's centre measured
-from the legs' facing edges, the legs' outer faces flush with the slab's, the collar meeting the drum on today's pad
-bearing, the bands on the block tops, the seal's face on the arrival side and its cut. add() isn't run: the kit's
-pieces are stubs until the kit lands. Run from the repo root:
+"""하늘문 SKY GATE (studio/context/seoul_tower_skygate.py) on the plan core's real ctx: the form's sections (one block at
+500, two legs at 2,000, the lintel at 2,600), the opening's width and its axis on the drum's centre measured from the
+legs' facing edges, the legs' outer faces flush with the slab's, the placement on the slid pad with the collar meeting
+the drum's joint line, the bands on the banded block tops, the seal's face on the arrival side and its cut, the tower
+module contract (seoul_towers_kit: 4-field Cuts, callable Proud outlines, RUN_COUNTS against add's lines), every
+finish add() writes a values role, the pilaster round rig column 004 and the terrace's door. Run from the repo root:
     python3 studio/context/tests/seoul_tower_skygate_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
+import dataclasses
 import math
 import runpy
 import sys
@@ -15,21 +17,29 @@ from pathlib import Path
 CONTEXT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(CONTEXT))
 PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
+import seoul_rows as SR  # noqa: E402
 import seoul_stadium_dims as SDIM  # noqa: E402
 import seoul_tower_skygate as SG  # noqa: E402
+import seoul_towerkit_face as FQ  # noqa: E402
+import seoul_towerkit_fin as FN  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
+import seoul_towerkit_spec as SP  # noqa: E402
 import seoul_towerkit_values as V  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
-import seoul_towers_loft as TL  # noqa: E402
-import seoul_towers_values as TV  # noqa: E402
+import seoul_towers_kit as KT  # noqa: E402
+import seoul_towers_rows as TR  # noqa: E402
 
 ONE_BLOCK_Z, LEGS_Z, LINTEL_Z = 500.0, 2000.0, 2600.0   # the brief's sample heights: block 0, the legs, the lintel
 FACING_DEG = 0.5        # degrees: the opening's axis against the drum's centre (the brief's tolerance)
 ON_LINE = 1e-6          # studs: a leg's vertex on the slab's edge line, a width against the brief's (float only)
 PARALLEL = 1e-9         # the sine of the angle between two edges taken as parallel (float only)
-TOUCH = 2 * 10 ** -TV.FACADE_DIGITS   # studs: the collar's clearance off the drum against SET, after the centre's
-                                      # rounding to FACADE_DIGITS (seoul_towers' TOUCH_TOL)
-BEARING_DEG = 1e-3      # degrees: the centre on its pad's bearing, after rounding (seoul_towers_loft_test's)
+BEARING_DEG = 1e-6      # degrees: the centre on its placement bearing (float only)
+# studs: how far the pilaster's sides must stand proud of the shaft's face for the bronze tie from NEEDLE to land on
+# its side (b3's tie probe, brief 60's later answers: "about 11.3"); b3's tie module isn't on this base to read it from
+TIE_SIDE_REACH = 11.3
+PARTS_FINISH = SR.FIELDS[SR.KEY_PARTS].index("finish")
+# every finish a values role names (seoul_towerkit_values: the palette's roles, the shared finishes, the accent metal)
+ROLES = set(V.FINISHES) | {V.PLINTH, V.STONE, V.FIN, V.BAND, V.SOFFIT, V.JOINT, V.accent_metal(SG.KEY)}
 
 RESULTS = []
 
@@ -122,30 +132,33 @@ def test_flush(ts):
 
 
 def test_placement(ctx, ts):
-    """Catches a tower off its pad's bearing, standing clear of the drum or cutting into it, or a collar not to the
-    drum's top."""
-    c = SG.centre(ctx)
-    pad = TL.pad_centre(ctx, SG.KEY)
+    """Catches a tower off its slid pad's bearing, standing clear of the drum's joint line or crossing it, or a collar
+    not to the drum's top."""
+    c, bearing = SG.placement(ctx)
     root = (ctx.root.x, ctx.root.y)
-    turn = math.degrees(math.atan2(_cross(_sub(pad, root), _sub(c, root)), _dot(_sub(pad, root), _sub(c, root))))
-    check(abs(turn) <= BEARING_DEG, "the centre (%.3f, %.3f) is on the pad's bearing (%.2e deg)" % (c[0], c[1], turn))
+    radius = math.dist(c, root)
+    want = F.bearing(ctx, SG.KEY, radius)
+    check(abs(DL.wrap(bearing - want)) <= math.degrees(F.PLACE_TOL / radius) + BEARING_DEG,
+          "the placement bearing %.4f is the slid pad's at its radius (%.4f)" % (bearing, want))
+    on = math.degrees(math.atan2(c[1] - root[1], c[0] - root[0]))
+    check(abs(DL.wrap(on - bearing)) <= BEARING_DEG, "the centre (%.3f, %.3f) is on that bearing" % c)
     collar = [p for p in ts.proud if p.kind == V.EDGE_COLLAR]
     check(len(collar) == 1 and ts.collar == (collar[0].z0, collar[0].z1),
           "one collar proud solid, on the spec's collar")
     check(ts.collar[1] == ctx.studs(SDIM.DRUM_TOP), "the collar's top is the drum's (%.2f)" % ts.collar[1])
-    gap = DL.clearance(list(collar[0].outlines[0]), DL.outer_line(ctx))
-    check(abs(gap - TV.SET) <= TOUCH, "the collar meets the drum: %.4f off its outer line (SET %.2f)" % (gap, TV.SET))
+    line, need = F.meeting_line(ctx)
+    gap = DL.clearance(list(collar[0].outlines(ts.collar[0])[0]), line)
+    check(need < gap <= need + F.PLACE_TOL, "the collar meets the drum's joint line: %.6f off it" % gap)
 
 
 def test_bands(ts):
-    """Catches a band off a block top or ringing the wrong block (both legs under the lintel, the roof band on top)."""
-    tops = sorted({b.z1 for b in ts.form.blocks})
-    check(list(ts.bands) == tops, "a band on every block top %s" % [round(z, 3) for z in ts.bands])
-    legs = SG.rings(ts.form, SG.LINTEL_FOOT)
-    check(len(legs) == 2, "the band under the lintel rings both legs (%d rings)" % len(legs))
-    bands = [p for p in ts.proud if p.kind == V.EDGE_BAND]
-    check([p.z1 for p in bands] == list(ts.bands) and all(p.z1 - p.z0 == V.BAND_H for p in bands),
-          "each band's proud solid is BAND_H tall under its top")
+    """Catches a band off a banded block top or a band left on the legs (the kit's band refuses their square corners)."""
+    tops = sorted({ts.form.blocks[i].z1 for i in SG.BANDED})
+    check(list(ts.bands) == tops, "a band on each banded block's top %s" % [round(z, 3) for z in ts.bands])
+    check(SG.LINTEL_FOOT not in ts.bands and SG.rings(ts.form, SG.LINTEL_FOOT) == [],
+          "no band under the lintel (the legs run up to it)")
+    legs = [z1 for i, _, z1 in SG.skin_spans(ts) if i in SG.LEGS]
+    check(legs == [SG.LINTEL_FOOT] * len(SG.LEGS), "the legs' skins run to the lintel's foot %s" % legs)
 
 
 def test_seal(ctx, ts):
@@ -159,22 +172,78 @@ def test_seal(ctx, ts):
     mean = [sum(_dot(p, toward) for p in leg) / len(leg) for leg in (near, far)]
     check(mean[0] > mean[1], "the seal's leg is the arrival-side one")
     check(math.dist(face.a0, face.b0) >= V.SEAL_SIZE, "the seal's face holds SEAL_SIZE")
-    cuts = [c for c in ts.cuts if c.block == SG.BLOCK_LEG_ARRIVAL and c.face == face.index]
     half = V.SEAL_SIZE / 2
+    cuts = FQ.cuts_on(ts, SG.BLOCK_LEG_ARRIVAL, face.index, SG.SEAL_Z - half, SG.SEAL_Z + half)
     check(len(cuts) == 1 and cuts[0].z0 < SG.SEAL_Z - half and SG.SEAL_Z + half < cuts[0].z1,
-          "the skin's cut surrounds the seal at %.0f" % SG.SEAL_Z)
+          "the skin's cut on the seal's face surrounds the seal at %.0f" % SG.SEAL_Z)
+
+
+def test_contract(ctx, ts):
+    """Catches a spec the core can't read: a Cut not of (a, b, z0, z1), a Proud whose outlines isn't callable, a spec
+    the core's registry refuses, or RUN_COUNTS naming other roles."""
+    fields = [f.name for f in dataclasses.fields(SP.Cut)]
+    check(all(isinstance(c, SP.Cut) for c in ts.cuts) and fields == ["a", "b", "z0", "z1"],
+          "%d cuts, each a Cut%s" % (len(ts.cuts), tuple(fields)))
+    check(all(callable(p.outlines) and len(p.outlines(p.z0)) > 0 for p in ts.proud),
+          "every Proud's outlines is a callable giving outlines")
+    core = KT.spec(ctx, SG.KEY)
+    check(core is not None and core.key == SG.KEY and len(KT.collar_outline(core)) > 0,
+          "the core reads SKY GATE's spec and its collar outline")
+    check(KT.run_counts(SG.KEY) == SG.RUN_COUNTS, "RUN_COUNTS names each kit show role %r" % SG.RUN_COUNTS)
+
+
+def test_add(ctx):
+    """Catches add() lines that disagree with RUN_COUNTS, a part in a finish no values role names, or the pilaster in
+    another finish than FIN."""
+    rows = SR.RowWriter()
+    out = SG.add(ctx, rows, TR.HouseIds(), 0, SR.STREAM_PERSISTENT)
+    print("INFO parts by piece %s (%d)" % (out.counts, sum(out.counts.values())))
+    lines = KT.show_lines(out)
+    got = {role: len(lines[role]) for role in V.SHOW_ROLES}
+    check(got == SG.RUN_COUNTS, "add's show lines by role %r are RUN_COUNTS" % got)
+    used = {rows.part(p)[PARTS_FINISH] for p in range(1, rows.count() + 1)}
+    check(used <= ROLES, "every finish add() writes is a values role (others: %s)" % sorted(used - ROLES))
+    check(V.FIN in used, "the pilaster writes FIN")
+
+
+def test_pilaster(ctx, ts):
+    """Catches a pilaster too shallow for the tie to land on its side, off the collar's top or short of the column, or
+    its cut missing from the spec."""
+    p = SG.pilaster(ctx, ts.form)
+    a, b = FN.face_line(p.face, p.face.z0)
+    n = F.edge_normal(a, b)
+    depth = min(_dot(_sub(q, a), n) for q in p.plan.outline[:2])
+    check(depth >= TIE_SIDE_REACH, "the pilaster's sides stand %.3f proud of the shaft's face (the tie needs %.1f)"
+          % (depth, TIE_SIDE_REACH))
+    column = SG.housed_column(ctx)
+    check(p.z0 == ts.collar[1] and p.z1 == column.top + V.PILASTER_COVER,
+          "the pilaster runs from the collar's top %.2f to the column's top + PILASTER_COVER %.2f" % (p.z0, p.z1))
+    cut = SG.pilaster_cut(p.plan)
+    check(cut in ts.cuts and cut.z1 == p.plan.top, "the pilaster's cut, to its cap's top, is in the spec's cuts")
+
+
+def test_terrace(ctx, ts):
+    """Catches a terrace door off block 0's face at the collar's top."""
+    site = SG.terrace_site(ctx)
+    face = ts.form.outlines_at(ts.collar[1])[0]
+    worst = min(_on_line(site.doors[0].at, *e) for e in _edges(face))
+    check(len(site.doors) == 1 and worst <= ON_LINE, "the terrace's door stands on block 0's face (%.2e)" % worst)
 
 
 def main():
     ctx = make_ctx()
     ts = SG.spec(ctx)
-    print("INFO centre %s top %.3f" % (SG.centre(ctx), SG.top(ctx)))
+    print("INFO placement %s top %.3f" % (SG.placement(ctx), SG.top(ctx)))
     test_sections(ts)
     test_opening(ctx, ts)
     test_flush(ts)
     test_placement(ctx, ts)
     test_bands(ts)
     test_seal(ctx, ts)
+    test_contract(ctx, ts)
+    test_add(ctx)
+    test_pilaster(ctx, ts)
+    test_terrace(ctx, ts)
     failed = RESULTS.count(False)
     print("ALL PASS" if failed == 0 else "%d FAILED" % failed)
     sys.exit(1 if failed else 0)
