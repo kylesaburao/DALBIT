@@ -16608,14 +16608,14 @@ Kit.HallGear = {
 	CapD = 0.20, CapH = 0.04,  -- a round transport cap; PadS a square loop pad's side
 	PadS = 0.18, GridCols = 2, GridRows = 3, GridPitch = 0.24,
 	TempoSlotW = 0.08, TempoSlotL = 1.1, TempoSlotT = 0.02, TempoCapW = 0.16, TempoCapL = 0.1, TempoCapH = 0.05,
-	TempoTickW = 0.12, TempoTickL = 0.02, TempoTickT = 0.01,
+	TempoTickW = 0.12, TempoTickL = 0.02, TempoTickT = 0.02,
 	BrowseR = 0.10, BrowseH = 0.06,
 	JackW = 0.2, JackD = 0.1, JackH = 0.12, JackIn = 0.5, -- a rear jack block; its centre in from the unit's middle
 	CableT = 0.06, CableRun = 1.0, -- the cables' section; the mixer's mains cable's length behind it
 	RiserD = 0.12,             -- the screen's riser, front to back
 	DisplayW = 1.0, DisplayH = 0.30, DisplayT = 0.03, DisplayLean = 20,
 	Channels = 2,
-	KnobR = 0.09, KnobH = 0.08, PointerW = 0.02, PointerL = 0.08, PointerT = 0.01, KnobCols = 2, KnobPitch = 0.36,
+	KnobR = 0.09, KnobH = 0.08, PointerW = 0.02, PointerL = 0.08, PointerT = 0.02, KnobCols = 2, KnobPitch = 0.36,
 	FaderSlotW = 0.06, FaderSlotL = 0.7, FaderSlotT = 0.02, FaderCapW = 0.14, FaderCapL = 0.08, FaderCapH = 0.05,
 	MeterW = 0.10, MeterL = 0.5, MeterT = 0.02, MeterPitch = 0.2, -- the two meters side by side in the middle
 	CrossSlotL = 1.0,
@@ -16679,7 +16679,7 @@ Kit.HallLights = {
 	WashCarriers = 2,          -- hidden carriers, each with one light, spread along the strip
 	WashTilt = 30,             -- degrees down from horizontal
 	KerbSegments = 8,          -- along each inner kerb, from the first to the last of Plan.CHANNEL_CUBE_Y
-	KerbGap = 0.2,             -- between a kerb's neighbouring segments
+	KerbGap = 0,               -- between a kerb's neighbouring segments: none, so the strip reads as one line
 	KerbT = 0.05,              -- a segment's depth proud of the kerb face
 	CanCols = 3, CanRows = 2, CanPitch = 16, CanY0 = 16, -- the grid about the console's axis; the first row's y
 	CanR = 0.6, CanDepth = 0.6,
