@@ -13,10 +13,11 @@ The composition (docs/detail-notes/60-towers/kit.md "Composition"):
    (the fins' footprints, the east door, the seal, the joint opening, the tie plates and the roof's shoes); the bracket
    row under each roof stone, one over each pier;
 3. the fins, per block, each tapering from its projection at its foot to 0 at its top;
-4. the roof stones at ROOF_STONE_Z, each wrapping the fins standing there;
-5. the crown: the three octagonal tiers, a cap at each step (the top where the upper piece steps in, the soffit where it
+4. the roof stones at ROOF_STONE_Z, each wrapping the fins spec.roof_wraps names there (their FinOut footprints);
+5. the crown: the three octagonal tiers (each from the one below's z1, rising through its roof stone), a cap at each step (the top where the upper piece steps in, the soffit where it
    overhangs: both are asked at every step, the kit builds what each leaves) and the bronze finial;
-6. the collar from the street to the drum's top round the shaft, wrapping the three outer fins, with the east door and
+6. the collar from the street to the drum's top round the shaft, wrapping the three outer fins (their footprints at
+   the street), with the east door and
    the joint opening through it;
 7. the seal on the drum-side face, facing the arrival;
 8. the show lines (item 14): the chamfer line the skin gives up each chamfer face per block and the eave lines of the roof stones, the
@@ -93,6 +94,7 @@ class FinPiece:
     z0: float
     z1: float
     face: F.Face
+    out: FIN.FinOut
 
 
 @dataclass(frozen=True)
@@ -158,34 +160,41 @@ def _fins(sink: SK.Sink, fm: F.Form, bearing: float) -> Tuple[FinPiece, ...]:
     for k, top in enumerate(S.FIN_TOPS):
         for i, z0, z1 in P.fin_segments(k):
             face = P.main_face(fm, i, S.fin_normal(k, bearing))
-            FIN.fin(sink, face, z0, z1, S.FIN_THICK, S.fin_proj(top, z0), S.fin_proj(top, z1))
-            out.append(FinPiece(k, z0, z1, face))
+            built = FIN.fin(sink, face, z0, z1, S.FIN_THICK, S.fin_proj(top, z0), S.fin_proj(top, z1))
+            out.append(FinPiece(k, z0, z1, face, built))
     return tuple(out)
 
 
-def _roof_stones(sink: SK.Sink, fm: F.Form, centre: F.Point2, bearing: float) -> list[list[P.Node]]:
+def _footprint(fins: Tuple[FinPiece, ...], k: int, z: float) -> F.Outline:
+    """Fin k's footprint at z, from its piece holding z."""
+    return next(f.out.footprint(z) for f in fins if f.k == k and f.z0 <= z <= f.z1)
+
+
+def _roof_stones(sink: SK.Sink, fm: F.Form, fins: Tuple[FinPiece, ...]) -> list[list[P.Node]]:
+    """Each roof stone round the shaft and its wrapped fins, both taken at the stone's top (the kit's rule for a
+    leaning shaft)."""
     eaves = []
     for z in S.ROOF_STONE_Z:
-        wraps = tuple(P.fin_outline(centre, bearing, k, z) for k in S.fins_at(z))
-        eaves.append(RS.roof_stone(sink, fm.outlines_at(z)[0], z, wraps=wraps).eave_line)
+        top = z + KV.ROOF_STONE_T
+        wraps = tuple(_footprint(fins, k, top) for k in S.roof_wraps(z))
+        eaves.append(RS.roof_stone(sink, fm.outlines_at(top)[0], z, wraps=wraps).eave_line)
     return eaves
 
 
 def _crown(sink: SK.Sink, fm: F.Form, centre: F.Point2, bearing: float) -> list[list[P.Node]]:
-    eaves = [CR.tier(sink, centre, w, z0, z1).eave_line for w, z0, z1 in S.TIERS]
+    eaves = [CR.tier(sink, centre, w, z0, z1, turn_deg=bearing).eave_line for w, z0, z1 in S.TIERS]
     pieces = ([fm.outlines_at(S.TOP_Z)[0]] + [P.tier_outline(centre, bearing, w) for w, _, _ in S.TIERS]
               + [P.tier_outline(centre, bearing, S.FINIAL_D)])
     steps = [S.TOP_Z] + [z1 for _, _, z1 in S.TIERS]
     for lower, upper, z in zip(pieces, pieces[1:], steps):
         CAP.cap(sink, lower, upper, z)
         CAP.cap(sink, upper, lower, z, soffit=True)
-    CR.finial(sink, centre, S.FINIAL_D, S.FINIAL_Z0, S.FINIAL_TOP, S.FINIAL_RING_D)
+    CR.finial(sink, centre, S.FINIAL_D, S.FINIAL_Z0, S.FINIAL_TOP, S.FINIAL_RING_D, turn_deg=bearing)
     return eaves
 
 
-def _collar(sink: SK.Sink, fm: F.Form, centre: F.Point2, bearing: float, inputs: Inputs,
-            door: SP.Cut) -> COL.CollarOut:
-    wraps = tuple(P.fin_outline(centre, bearing, k, S.COLLAR_Z0) for k in range(len(S.FIN_TOPS)) if k != S.FIN_DRUM)
+def _collar(sink: SK.Sink, fm: F.Form, fins: Tuple[FinPiece, ...], inputs: Inputs, door: SP.Cut) -> COL.CollarOut:
+    wraps = tuple(_footprint(fins, k, S.COLLAR_Z0) for k in range(len(S.FIN_TOPS)) if S.fin_start(k) == S.COLLAR_Z0)
     return COL.collar(sink, fm.outlines_at(S.COLLAR_Z0)[0], S.COLLAR_Z0, S.COLLAR_TOP,
                       openings=(door,) + inputs.joint, wraps=wraps)
 
@@ -210,9 +219,9 @@ def add(ctx: Any, sink: SK.Sink, runs: Any = None, *, inputs: Inputs = Inputs(),
     for z, row in zip(S.ROOF_STONE_Z, piers):
         BR.brackets(sink, row, z)
     fins = _fins(sink, fm, brg)
-    eaves = _roof_stones(sink, fm, centre, brg)
+    eaves = _roof_stones(sink, fm, fins)
     eaves += _crown(sink, fm, centre, brg)
-    collar = _collar(sink, fm, centre, brg, inputs, door_cut)
+    collar = _collar(sink, fm, fins, inputs, door_cut)
     SEAL.seal(sink, P.seal_point(centre, brg), S.fin_normal(S.FIN_DRUM, brg), S.NAME_KEY)
     eaves.append(collar.eave_line)
     _show(sink, runs, chamfers, eaves)

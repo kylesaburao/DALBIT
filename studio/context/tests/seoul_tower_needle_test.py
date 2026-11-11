@@ -23,6 +23,7 @@ import seoul_tower_needle_plan as P  # noqa: E402
 import seoul_tower_needle_spec as S  # noqa: E402
 import seoul_towerkit_collar as COL  # noqa: E402
 import seoul_towerkit_face as FQ  # noqa: E402
+import seoul_towerkit_fin as FINK  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
 import seoul_towerkit_skin as SKN  # noqa: E402
 import seoul_towerkit_values as KV  # noqa: E402
@@ -70,6 +71,10 @@ def _collar_out(sink: Any, outline: F.Outline, z0: float, z1: float, **_: Any) -
     return COL.CollarOut([], outline, _ring(outline, z1))
 
 
+def _fin_out(sink: Any, face: F.Face, z0: float, z1: float, thick: float, proj0: float, proj1: float) -> Any:
+    return FINK.FinOut((), face, z0, z1, thick, proj0, proj1)
+
+
 def _eave_out(sink: Any, *args: Any, **_: Any) -> Any:
     return SimpleNamespace(eave_line=_ring(((0.0, 0.0),), args[-1]))
 
@@ -82,7 +87,7 @@ def _place_on_pad(ctx: Any, key: str, build: Any, meets: str) -> tuple[F.Point2,
 def install() -> None:
     N.SKN.skin = _recorder("skin", _skin_out)
     N.BR.brackets = _recorder("brackets")
-    N.FIN.fin = _recorder("fin")
+    N.FIN.fin = _recorder("fin", _fin_out)
     N.RS.roof_stone = _recorder("roof_stone", _eave_out)
     N.CR.tier = _recorder("tier", _eave_out)
     N.CR.finial = _recorder("finial")
@@ -166,16 +171,17 @@ def check_built(out: N.NeedleOut) -> None:
     stones = of("roof_stone")
     check(len(stones) == len(S.ROOF_STONE_Z), "%d roof stones built (%d in the spec)" % (len(stones), len(S.ROOF_STONE_Z)))
     for kw, z in zip(stones, S.ROOF_STONE_Z):
-        present = [k for k, top in enumerate(S.FIN_TOPS) if S.fin_start(k) <= z < top]
+        present = S.roof_wraps(z)
         wraps = kw["wraps"]
         facing = sorted(_facing(w) for w in wraps)
         check(kw["args"][2] == z and facing == present,
-              "the roof stone at %g wraps fins %s (the fins standing there: %s)" % (z, facing, present))
+              "the roof stone at %g wraps fins %s (spec.roof_wraps: %s)" % (z, facing, present))
 
 
 def _facing(outline: F.Outline) -> int:
-    """The fin an outline belongs to: the compass direction from its inner end to its tip."""
-    d = (outline[1][0] - outline[0][0], outline[1][1] - outline[0][1])
+    """The fin an outline belongs to: the compass direction from the tower's centre to its middle."""
+    m = (sum(p[0] for p in outline) / len(outline), sum(p[1] for p in outline) / len(outline))
+    d = (m[0] - CENTRE[0], m[1] - CENTRE[1])
     return max(range(len(COMPASS)), key=lambda k: d[0] * COMPASS[k][0] + d[1] * COMPASS[k][1])
 
 

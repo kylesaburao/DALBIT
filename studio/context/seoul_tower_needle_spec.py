@@ -23,6 +23,7 @@ API
     fin_start(k): COLLAR_TOP for the drum-side fin, 0 for the others
     fin_normal(k, bearing) -> unit plan vector: fin k's face normal, k quarter turns clockwise from the drum side
     fins_at(z) -> [k]: the fins standing at z (fin_start(k) <= z < FIN_TOPS[k])
+    roof_wraps(z) -> [k]: the fins the roof stone at z wraps (fins_at less ROOF_UNWRAPPED)
     skin_spans() -> [(z0, z1)]: the skin's heights per block: each block from its foot (above the roof stone under it)
         to the roof stone's underside over it, the top block to TOP_Z
     TIERS ((w, z0, z1), ...), FINIAL_*: the crown, each piece standing on the one below
@@ -65,6 +66,8 @@ FIN_THICK = 120.0                    # item 7
 FIN_PROJ = 140.0                     # item 7: at the street, tapering to 0 at the fin's top
 FIN_TOPS = (2600.0, 2200.0, 1800.0, 1400.0)   # item 7: the drum side first, then clockwise seen from above
 FIN_DRUM = 0                         # the drum-side fin's index in FIN_TOPS
+# fins a roof stone leaves out of its wraps (b3's call): at 2,250 the drum-side fin projects about 19, inside the ring
+ROOF_UNWRAPPED = ((2250.0, FIN_DRUM),)
 
 # ---------------------------------------------------------------------------------------------------- the crown
 TIERS = ((470.0, TOP_Z, 3100.0), (400.0, 3100.0, 3200.0), (320.0, 3200.0, 3290.0))   # item 7: octagons (w, z0, z1)
@@ -117,6 +120,11 @@ def fin_normal(k: int, bearing: float) -> Tuple[float, float]:
 
 def fins_at(z: float) -> list[int]:
     return [k for k, top in enumerate(FIN_TOPS) if fin_start(k) <= z < top]
+
+
+def roof_wraps(z: float) -> list[int]:
+    """The fins the roof stone at z wraps: those standing there, less ROOF_UNWRAPPED's."""
+    return [k for k in fins_at(z) if (z, k) not in ROOF_UNWRAPPED]
 
 
 def skin_spans() -> list[Tuple[float, float]]:
