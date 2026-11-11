@@ -1,0 +1,267 @@
+#!/usr/bin/env python3
+"""The shared tower kit's pagoda roof stone (studio/context/seoul_towerkit_roofstone.py) round NEEDLE's 750 band with two
+fins wrapped. The eave law's body is the band's implementer's and lands separately, so this suite drives the roof stone
+through a stand-in eave_ring that follows seoul_towerkit_eave's documented contract (EaveSegment fields, shared end
+points, the lift and tip over the run, the miter at each vertex). Run from the repo root:
+    python3 studio/context/tests/seoul_towerkit_roofstone_test.py
+Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
+"""
+import math
+import sys
+from pathlib import Path
+
+CONTEXT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(CONTEXT))
+import seoul_rows as SR  # noqa: E402
+import seoul_stadium_checks as SC  # noqa: E402
+import seoul_towerkit_eave as E  # noqa: E402
+import seoul_towerkit_fin as FN  # noqa: E402
+import seoul_towerkit_form as F  # noqa: E402
+import seoul_towerkit_roofstone as RS  # noqa: E402
+import seoul_towerkit_sink as SK  # noqa: E402
+import seoul_towerkit_values as V  # noqa: E402
+import seoul_towers_rows as TR  # noqa: E402
+
+PREFIX = "RoofTest"
+TOL = 1e-6              # studs: float agreement
+Z = 750.0               # the stone's underside (NEEDLE's first pagoda band, brief 60 item 7)
+# NEEDLE's shaft at 750: 520 across, its chamfer 18.6% (15% at the foot to a regular octagon at 3,000); the fins on two
+# main faces, 120 thick, 100 out at the foot and 0 at 2,600 (a straight prism here: the suite reads one height)
+SHAFT_W, SHAFT_CHAMFER = 520.0, 0.186
+FIN_THICK, FIN_PROJ, FIN_TOP = 120.0, 100.0, 2600.0
+FIN_FACES = (0, 4)
+NARROW_W, NARROW_CHAMFER = 460.0, 0.257   # NEEDLE at 2,250: its main face narrower than a wrap
+SHAPE_COL, FINISH_COL = SR.FIELDS[SR.KEY_PARTS].index("shape"), SR.FIELDS[SR.KEY_PARTS].index("finish")
+
+
+# ---------------------------------------------------------------------------------------------------- stand-in eave law
+def _miter(outline, k, reach):
+    n = len(outline)
+    a = F.edge_normal(outline[k - 1], outline[k])
+    b = F.edge_normal(outline[k], outline[(k + 1) % n])
+    d = 1 + a[0] * b[0] + a[1] * b[1]
+    v = outline[k]
+    return (v[0] + reach * (a[0] + b[0]) / d, v[1] + reach * (a[1] + b[1]) / d)
+
+
+def _stations(length, r, segs):
+    ss = [r * k / segs for k in range(segs + 1)]
+    start = 0 if length - 2 * r > TOL else 1
+    return ss + [length - r + r * k / segs for k in range(start, segs + 1)]
+
+
+def stand_in_eave_ring(outline, z, h, proj, lift, run, tip, segs):
+    """seoul_towerkit_eave.eave_ring's contract: a quarter-sine ease over the last run before each vertex."""
+    n, out = len(outline), []
+    for i in range(n):
+        a, b = outline[i], outline[(i + 1) % n]
+        length = math.dist(a, b)
+        u = ((b[0] - a[0]) / length, (b[1] - a[1]) / length)
+        nrm = F.edge_normal(a, b)
+        r = min(run, length / 2)
+
+        def ease(s):
+            return 1 - math.cos(math.pi / 2 * max(0.0, (r - s) / r, (s - (length - r)) / r))
+
+        def outer(k, s):
+            if k == 0:
+                return _miter(outline, i, proj + tip)
+            if k == len(ss) - 1:
+                return _miter(outline, (i + 1) % n, proj + tip)
+            p = proj + tip * ease(s)
+            return (a[0] + u[0] * s + nrm[0] * p, a[1] + u[1] * s + nrm[1] * p)
+
+        ss = _stations(length, r, segs)
+        for k in range(len(ss) - 1):
+            s0, s1 = ss[k], ss[k + 1]
+            inner = tuple((a[0] + u[0] * s, a[1] + u[1] * s) for s in (s0, s1))
+            o = (outer(k, s0), outer(k + 1, s1))
+            lifts = (lift * ease(s0), lift * ease(s1))
+            out.append(E.EaveSegment(i, inner, tuple((*q, z) for q in o),
+                                     tuple((*q, z + h + l) for q, l in zip(o, lifts)),
+                                     (proj + tip * ease(s0), proj + tip * ease(s1)), lifts))
+    return out
+
+
+E.eave_ring = stand_in_eave_ring
+
+
+# ---------------------------------------------------------------------------------------------------- cases
+def fresh():
+    rows = SR.RowWriter()
+    parent = rows.model(PREFIX, stream=SR.STREAM_PERSISTENT)
+    return rows, SK.Sink(rows, TR.HouseIds(), parent, PREFIX, SR.STREAM_PERSISTENT)
+
+
+def needle(width=SHAFT_W, chamfer=SHAFT_CHAMFER, wrapped=FIN_FACES, proj=None):
+    """The shaft's outline at Z, its fins, and the roof stone wrapping them."""
+    rows, sink = fresh()
+    sh = F.chamfered((0.0, 0.0), width, width, chamfer, 0.0)
+    form = F.Form((F.Block(sh, sh, 0.0, FIN_TOP),))
+    fins = [FN.fin(sink, form.faces(0)[k], 0.0, FIN_TOP, FIN_THICK, FIN_PROJ, 0.0) for k in wrapped]
+    top = Z + V.ROOF_STONE_T
+    out = RS.roof_stone(sink, sh.points, Z, wraps=[f.footprint(top) for f in fins], proj=proj)
+    return rows, sink, sh.points, fins, out
+
+
+def area(points):
+    return abs(F.signed_area(tuple((p[0], p[1]) for p in points)))
+
+
+def hull_area(points):
+    pts = sorted(set((round(p[0], 9), round(p[1], 9)) for p in points))
+    if len(pts) < 3:
+        return 0.0
+
+    def half(seq):
+        h = []
+        for p in seq:
+            while len(h) >= 2 and ((h[-1][0] - h[-2][0]) * (p[1] - h[-2][1])
+                                   - (h[-1][1] - h[-2][1]) * (p[0] - h[-2][0])) <= 0:
+                h.pop()
+            h.append(p)
+        return h
+    return area(tuple(half(pts)[:-1] + half(pts[::-1])[:-1]))
+
+
+def stone_rows(rows, out):
+    return [i for i in out.parts if rows.part(i)[FINISH_COL] == V.STONE]
+
+
+# ---------------------------------------------------------------------------------------------------- checks
+def check_mid_side():
+    """Catches a mid-side projection other than ROOF_STONE_PROJ (or the proj override) on an unwrapped side."""
+    got = []
+    for proj, want in ((None, V.ROOF_STONE_PROJ), (V.CROWN_ROOF_PROJ, V.CROWN_ROOF_PROJ)):
+        rows, _, outline, _, out = needle(proj=proj)
+        side = RS.Side.of(outline, 2)
+        near = [c for i in stone_rows(rows, out) for c in rows.corners(i)
+                if out.run - TOL <= side.s(c) <= side.length - out.run + TOL and -TOL <= side.d(c)
+                and Z - TOL <= c[2] <= Z + V.ROOF_STONE_T + TOL]
+        got.append((max(side.d(c) for c in near), want))
+    return all(abs(g - w) <= TOL for g, w in got), "projection along a side's flat middle %s (got, want)" % got
+
+
+def check_corners():
+    """Catches a corner whose lift or tip isn't ROOF_LIFT and ROOF_TIP, or parts that miss it or rise past it."""
+    rows, _, outline, _, out = needle()
+    n, bad = len(outline), []
+    corners = [c for i in out.parts for c in rows.corners(i)]
+    for k, c in enumerate(out.corners):
+        a = RS.Side.of(outline, k - 1)
+        b = RS.Side.of(outline, k)
+        reach = (a.d(c), b.d(c))
+        lift = c[2] - Z - V.ROOF_STONE_T
+        hit = any(math.dist(c, p) <= TOL for p in corners)
+        if abs(lift - V.ROOF_LIFT) > TOL or any(abs(r - V.ROOF_STONE_PROJ - V.ROOF_TIP) > TOL for r in reach) or not hit:
+            bad.append((k, lift, reach, hit))
+    stone = [c for i in stone_rows(rows, out) for c in rows.corners(i)]
+    span = (min(c[2] for c in stone) - Z, max(c[2] for c in stone) - Z - V.ROOF_STONE_T - V.ROOF_LIFT)
+    ok = len(bad) == 0 and len(out.corners) == n and span[0] >= -TOL and span[1] <= TOL
+    return ok, "%d corners lift %r and reach %r further (bad %s); stone from the underside up to the lift (%.2g, %.2g)" % (
+        n, V.ROOF_LIFT, V.ROOF_TIP, bad, span[0], span[1])
+
+
+def check_wraps():
+    """Catches a wrap off its fin by other than the projection, or a gap or overlap between ring and wraps."""
+    rows, _, outline, fins, out = needle()
+    top = Z + V.ROOF_STONE_T
+    sides = [RS.Side.of(outline, i) for i in range(len(outline))]
+    line = [p for p, _ in out.eave_line]
+    bad = []
+    for f in fins:
+        w = RS.find_wrap(sides, f.footprint(top))
+        want = RS._wrap_points(sides[w.side], w, V.ROOF_STONE_PROJ, top)
+        if not all(any(math.dist(p, q) <= TOL for q in line) for p in want):
+            bad.append(w)
+    body = [i for i in stone_rows(rows, out) if min(c[2] for c in rows.corners(i)) <= Z + TOL]
+    got = sum(hull_area(rows.corners(i)) for i in body)
+    want_area = area(line[:-1]) - area(outline) - sum(area(f.footprint(top)) for f in fins)
+    parts = rows.decoded()[SR.KEY_PARTS]
+    deep = SC.solids([parts[i - 1] for i in body], SR.corners)["offenders"]
+    ok = len(bad) == 0 and abs(got - want_area) <= TOL * len(body) * 100 and deep == []
+    return ok, ("wraps proj round each fin (bad %s); the stone's plan %.3f = ring less shaft and fins %.3f; "
+                "body overlaps %s" % (bad, got, want_area, deep))
+
+
+def check_joints_and_limits():
+    """Catches two faces z-fighting (stone, bronze edge, fins and wraps) or a part past the part limits."""
+    rows, sink, _, fins, out = needle()
+    parts = rows.decoded()[SR.KEY_PARTS]
+    flat = SC.coplanar(parts, SR.corners)["offenders"]
+    sizes = [rows.part(i)[k] for i in out.parts for k in (4, 5, 6)]
+    fits = all(V.MIN_SIZE <= s <= V.MAX_SIZE for s in sizes)
+    counted = sink.counts().get(V.PIECE_ROOFSTONE) == len(out.parts)
+    return flat == [] and fits and counted, "coplanar overlaps %s; %d parts within %r..%r; counted %s" % (
+        flat, len(out.parts), V.MIN_SIZE, V.MAX_SIZE, sink.counts())
+
+
+def check_run():
+    """Catches the lift reaching into a wrap (run not shortened) or a wrap wider than its side accepted."""
+    _, _, outline, _, out = needle()
+    side = RS.Side.of(outline, 0)
+    room = (side.length - FIN_THICK) / 2 - V.ROOF_STONE_PROJ
+    _, _, _, _, bare = needle(wrapped=())
+    try:
+        needle(width=NARROW_W, chamfer=NARROW_CHAMFER, wrapped=(0,))
+        refused = False
+    except ValueError:
+        refused = True
+    ok = abs(out.run - room) <= TOL and bare.run == V.ROOF_LIFT_RUN and refused
+    return ok, "run %.2f with wraps (room %.2f), %.1f without; a wrap wider than its face refused: %s" % (
+        out.run, room, bare.run, refused)
+
+
+def _outside(poly, c):
+    """How far plan point c lies outside the closed polygon poly (0 inside)."""
+    n, inside = len(poly), False
+    for k in range(n):
+        a, b = poly[k], poly[(k + 1) % n]
+        if (a[1] > c[1]) != (b[1] > c[1]) and a[0] + (c[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1]) > c[0]:
+            inside = not inside
+    if inside:
+        return 0.0
+    best = math.inf
+    for k in range(n):
+        a, b = poly[k], poly[(k + 1) % n]
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        t = max(0.0, min(1.0, ((c[0] - a[0]) * dx + (c[1] - a[1]) * dy) / (dx * dx + dy * dy)))
+        best = min(best, math.hypot(c[0] - a[0] - t * dx, c[1] - a[1] - t * dy))
+    return best
+
+
+def check_inside():
+    """Catches stone standing out past the eave line in plan (a cap slab leaning out at a corner's tip), within the
+    thinnest part (MIN_SIZE: the miter caps' skins). The bronze edge's two members cross at each tip, as trim meets."""
+    worst = []
+    for wrapped in (FIN_FACES, ()):
+        rows, _, _, _, out = needle(wrapped=wrapped)
+        poly = [p for p, _ in out.eave_line][:-1]
+        worst.append(max(_outside(poly, c) for i in stone_rows(rows, out) for c in rows.corners(i)))
+    return max(worst) <= V.MIN_SIZE, "no stone past the eave line in plan (worst %s, with and without wraps)" % worst
+
+
+def check_eave_line():
+    """Catches an eave line that isn't closed, isn't counter-clockwise, or whose normals don't point out."""
+    _, _, outline, _, out = needle()
+    pts = [p for p, _ in out.eave_line]
+    closed = pts[0] == pts[-1]
+    ccw = F.signed_area(tuple((p[0], p[1]) for p in pts[:-1])) > 0
+    outward = all((p[0] * m[0] + p[1] * m[1]) > 0 and abs(math.hypot(m[0], m[1]) - 1) <= TOL for p, m in out.eave_line)
+    return closed and ccw and outward, "eave line of %d nodes: closed %s, ccw %s, normals out %s" % (
+        len(pts), closed, ccw, outward)
+
+
+def main():
+    results = [check_mid_side(), check_corners(), check_wraps(), check_inside(), check_joints_and_limits(),
+               check_run(), check_eave_line()]
+    bad = 0
+    for passed, msg in results:
+        bad += 0 if passed else 1
+        print(("PASS " if passed else "FAIL ") + msg)
+    print("ALL PASS" if bad == 0 else f"{bad} FAILED")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
