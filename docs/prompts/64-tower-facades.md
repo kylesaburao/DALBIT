@@ -40,3 +40,9 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
    There can be structural element that is not glass. The design doesn't require a total glass wraparound."): solid
    structure shows (piers, frames, cores, blank stone or metal panels, fins, the gate's legs, solid corners); glass fills
    the zones between.
+10. **Cohesion with Hanmadang** (the user: "there should be more visual cohesion with HANAMDANG stadium. The towers
+    currently look like out-of-place marble/granite monoliths next to a futuristic wood/concrete stadium."): the towers
+    take the stadium's material family: smooth light-grey architectural concrete (not textured granite or marble) where
+    "stone" stood in items 2 and 9, warm oak panel bands, dark steel structure, crisp cool-white linear light strips
+    picking out each tower's giant order, and dark glass. Brief 60 item 12 holds: X-diagonals only as accents. Each tower
+    stays distinct through its own giant-order system within the shared family.
