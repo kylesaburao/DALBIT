@@ -2001,6 +2001,7 @@ Catalogue.List = {
 	{ id = "title_barkeep", name = "BARKEEP", slot = "TITLE", earn = { stat = "drinksMixed", at = 50 } },
 	{ id = "title_maitre_d", name = "MAITRE D'", slot = "TITLE", earn = { stat = "guestsSeated", at = 100 } },
 	{ id = "title_selecta", name = "SELECTA", slot = "TITLE", earn = { shifts = "Dj", at = 10 } },
+	{ id = "title_headliner", name = "HEADLINER", slot = "TITLE", earn = { stat = "greatSets", at = 10 } },
 	{ id = "title_floor_captain", name = "FLOOR CAPTAIN", slot = "TITLE", earn = { shifts = "Server", at = 30 } },
 	{ id = "title_pass_master", name = "PASS MASTER", slot = "TITLE", earn = { shifts = "Pass", at = 30 } },
 	{ id = "title_door_captain", name = "DOOR CAPTAIN", slot = "TITLE", earn = { shifts = "Security", at = 30 } },
