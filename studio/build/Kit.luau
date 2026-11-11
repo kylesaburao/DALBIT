@@ -10011,12 +10011,113 @@ Kit.PhotoMode = {
 	SpeedValueWidth = 10 * Kit.Display.Unit, -- the SPEED group's value, its words centred: the narrower readout
 	FovValueWidth = 14 * Kit.Display.Unit, -- the FOV group's value, its words centred
 	FlyKeyWidth = 42 * Kit.Display.Unit, -- UP and DOWN: room for the word and its key cap at Control size
+	-- the extras (brief 61 item 33): the FILTER row, the FRAME row and the STAMP chip in the top plate, each a Control tall
+	-- row of chips with its label, for the PHOTO EXTRAS pass. PassAttribute is a player attribute the store sets true
+	-- on the server for a holder (staff, StaffAttribute, count as holders); without it the rows are dimmed and a tap
+	-- asks for the pass. The attribute PassRobuxName holds the pass's price (PhotoMode.server publishes it from
+	-- Kit.Store when there is one; unset, no price shows); PriceFormat writes it.
+	PassAttribute = "Pass_PhotoExtras",
+	PassRobuxName = "PassRobux", -- the attribute PhotoMode.server publishes the price under
+	PassText = "PHOTO EXTRAS",
+	PassKey = "PhotoExtras", -- the pass's key in Kit.Store.Passes: the BuyRobux request's key
+	PriceFormat = "R$ %d",
+	FilterText = "FILTER",
+	FrameText = "FRAME",
+	StampText = "STAMP",
+	LabelWidth = 22 * Kit.Display.Unit, -- the rows' labels, one width so their chips line up
+	-- the filters, each a client-local ColorCorrectionEffect under the photographing client's camera (Lighting is
+	-- frozen) with a BloomEffect only where Bloom* is set: Brightness, Contrast and Saturation as Roblox's effect takes
+	-- them, Tint a Color3. Order places a look's chip in its row. Published as child Configurations of PhotoMode.
+	Filters = {
+		Film = {
+			Chip = "FILM",
+			Order = 1,
+			Brightness = 0,
+			Contrast = 0.12,
+			Saturation = -0.15,
+			Tint = Color3.fromRGB(255, 244, 228),
+		},
+		Noir = {
+			Chip = "NOIR",
+			Order = 2,
+			Brightness = -0.02,
+			Contrast = 0.3,
+			Saturation = -1,
+			Tint = Color3.fromRGB(255, 255, 255),
+		},
+		NeonNight = {
+			Chip = "NEON NIGHT",
+			Order = 3,
+			Brightness = -0.05,
+			Contrast = 0.18,
+			Saturation = 0.4,
+			Tint = Color3.fromRGB(214, 190, 255),
+			BloomIntensity = 0.5,
+			BloomSize = 28,
+			BloomThreshold = 0.9,
+		},
+		WarmHanji = {
+			Chip = "WARM HANJI",
+			Order = 4,
+			Brightness = 0.05,
+			Contrast = -0.02,
+			Saturation = -0.05,
+			Tint = Color3.fromRGB(255, 236, 206),
+		},
+		CityCyan = {
+			Chip = "CITY CYAN",
+			Order = 5,
+			Brightness = -0.02,
+			Contrast = 0.1,
+			Saturation = 0.1,
+			Tint = Color3.fromRGB(190, 236, 255),
+		},
+		SoftGlow = {
+			Chip = "SOFT GLOW",
+			Order = 6,
+			Brightness = 0.04,
+			Contrast = -0.1,
+			Saturation = 0.05,
+			Tint = Color3.fromRGB(255, 246, 250),
+			BloomIntensity = 0.6,
+			BloomSize = 36,
+			BloomThreshold = 0.7,
+		},
+	},
+	-- the frames, screen overlays kept in the shot: Frames/UIStroke/UICorner, sized in shares of the screen (the
+	-- Frame* values below), never images. Keys are PhotoNames.Frame's.
+	Frames = {
+		Photocard = { Chip = "PHOTOCARD", Order = 1 },
+		Filmstrip = { Chip = "FILMSTRIP", Order = 2 },
+		Instant = { Chip = "INSTANT", Order = 3 },
+		BlackBorder = { Chip = "BLACK BORDER", Order = 4 },
+	},
+	FrameInk = Color3.fromRGB(8, 8, 10), -- a strip, a border: near black
+	FramePaper = Color3.fromRGB(244, 240, 232), -- a card's edge, an instant print's border
+	FrameCardInset = 0.035, -- PHOTOCARD: the card's outline in from each screen edge (a share of the height)
+	FrameCardStroke = 3, -- its line, px at ReferenceHeight
+	FrameCardRadius = 5 * Kit.Display.Unit, -- its corners, px at ReferenceHeight
+	FrameStrip = 0.09, -- FILMSTRIP: each strip's height (a share of the height)
+	FrameHoles = 20, -- the sprocket holes along each strip
+	FrameHoleHeight = 0.4, -- a hole's height, a share of its strip
+	FrameHoleWidth = 0.022, -- a hole's width (a share of the width)
+	FrameHoleRadius = 0.25, -- a hole's corners, a share of its height
+	FrameInstantSide = 0.04, -- INSTANT: the print's border at the sides and top (a share of the height) ...
+	FrameInstantBottom = 0.16, -- ... and its deeper one below
+	FrameBorder = 0.05, -- BLACK BORDER: the border on every side (a share of the height)
+	-- the STAMP: the wordmark (the loading screen's, Kit.Loading's two lines) in a corner of the shot, at StampMargin
+	-- from the edges, its lines StampGap apart, px at ReferenceHeight under the HUD scale
+	StampMargin = 5 * Kit.Display.Unit,
+	StampGap = Kit.Display.Unit,
+	StampKoreanSize = "Title", -- the Korean line's HudText.Size
+	StampLatinSize = "Label", -- the Latin line's
 }
 -- the spacing system (Kit.Display's grid, text sizes and HUD scale), one source
 Kit.displaySpacing(Kit.PhotoMode)
 -- shared with the dance HUD (Kit.ClubLife.Client): its DisplayOrder
 Kit.PhotoMode.DisplayOrder = Kit.House.HudDisplayOrder
 Kit.PhotoMode.LiftAttribute = Kit.Lifts.PlayerAttribute -- set while the character is in a car: no photo mode there
+Kit.PhotoMode.StaffAttribute = Kit.Atmosphere.Staff.attribute -- staff hold the PHOTO EXTRAS pass without buying it
 -- the hints, from the keys above (W, A, S and D are Roblox's own walk keys), written in the hint marks
 do
 	local photo = Kit.PhotoMode
@@ -10622,8 +10723,9 @@ Kit.Profile = {
 		StatsAttribute = "Stats",
 		StarsAttribute = "Stars",
 		EdgeName = "Moon",           -- the disc's name in Kit.Display.EdgeButtons
-		Tabs = { "Shop", "Owned", "Album", "Stats", "Events" }, -- the panel's tabs in order; EVENTS folded in (brief 25
-		                             -- Answers 1)
+		Tabs = { "Shop", "Store", "Owned", "Album", "Stats", "Goals", "Events" }, -- the panel's tabs in order; EVENTS
+		-- folded in (brief 25 Answers 1). A tab shows only once a module has registered it
+		-- (MoonTabs): GOALS is registered by the goals' own client
 	},
 	-- the server's area test (ProfileAreas: VISIT, UMBRA found, Sky Garden nights): seconds between reads of each
 	-- player's position. A walk through a doorway counts within a second, and one position read per player a second
@@ -10637,7 +10739,8 @@ Kit.Profile = {
 	PointsToast = "+%d MOON %s",
 	DebitToast = "-%d MOON %s", -- a rule's debit (SPILL): %d the MOON taken, %s the rule's word
 	ToastWords = { Welcome = "WELCOME", Meal = "MEAL", Toast = "TOAST", Job = "JOB", Shift = "SHIFT", Visit = "VISIT",
-		Daily = "DAILY", Celeb = "STAR MET", Umbra = "UMBRA FOUND", Chef = "CHEF", Spill = "SPILL" },
+		Daily = "DAILY", Celeb = "STAR MET", Umbra = "UMBRA FOUND", Chef = "CHEF", Spill = "SPILL",
+		Pack = "PACK" }, -- Pack: MOON bought with Robux, or a premium gift item turned into MOON at the pack rate
 	GiftToast = "GIFT FROM %s",
 	RefusedToast = "NOT ENOUGH MOON", -- a purchase or gift the stored balance refused at the save (review F3-03)
 	-- the table flair slots (Catalogue) by builder1's Setting.equip keys, which are TableDetail.flair's slots: the four
@@ -10674,6 +10777,24 @@ Kit.Profile = {
 	Held = { item = "HeldItem", kind = "HeldKind", card = "Card" },
 	-- the wearables' and the table flair's parts (Catalogue.Parts, built by ReplicatedStorage.DalbitProfile's
 	-- ProfileParts; decision 25 and 6a-14: part-built, welded on, the flair at the owner's seat)
+	-- the moving looks of worn pieces (script-only: ProfileFxClient and ProfileFxRules read it; no Build constructor
+	-- does), keyed by Catalogue.Fx's names. A piece carries its effect as the attribute Attr (a Drift piece's target
+	-- finish as ToAttr) and a worn one the tag Tag. A glow's level runs 1 (as built) down to 1 - Depth, shown by
+	-- raising the part's transparency that far toward clear
+	Effects = {
+		Tag = "ProfileFx",
+		Attr = "Fx",
+		ToAttr = "FxTo",
+		Pulse = { Depth = 0.55 }, -- the beat's dip: a glow falls this far and returns with each beat
+		Shimmer = {
+			PeriodA = 1.7,
+			PeriodB = 2.9, -- seconds: two slow sparkles that drift in and out of step
+			Depth = 0.35, -- their dip
+			BeatDepth = 0.4,
+		}, -- the beat's dip over them in ECLIPSE
+		Breathe = { Period = 5, Depth = 0.5 }, -- seconds a swell and fade of the glow takes
+		Drift = { Period = 18 }, -- seconds the colour takes to travel to its target and back
+	},
 	Parts = {
 		Model = "Profile_%s",    -- a worn slot's Model under the character, and a flair piece's, by Catalogue slot
 		Liquid = "Liquid",       -- a cup's liquid: the name FoodModels.setFill looks for, so the house's sip and pour
@@ -10705,8 +10826,179 @@ Kit.Profile = {
 -- The Request remote's actions (Client.Request's contract; ProfileRequests admits only these) and the server's limit:
 -- one applied request of an action per ServerGap per player (review F3-02), so flipping an equip or a held card can't
 -- rebuild the wearables, the table flair or the photocard faster. Runtime only: no Build or context constructor reads them
-Kit.Profile.Actions = table.freeze({ Buy = "Buy", Gift = "Gift", Equip = "Equip", Hold = "Hold" })
+Kit.Profile.Actions = table.freeze({
+	Buy = "Buy",
+	Gift = "Gift",
+	Equip = "Equip",
+	Hold = "Hold",
+	BuyRobux = "BuyRobux",
+	FreeMoment = "FreeMoment", -- no arguments: the VIP daily confetti
+})
 Kit.Profile.Client.ServerGap = Kit.Profile.Client.RequestGap * Kit.Profile.Client.ServerGapShare
+
+-- The Robux store (brief 61): what MOONLIGHT sells for Robux, read by the server's Store (ServerScriptService.
+-- DalbitProfile.Store, the one owner of MarketplaceService) and by the clients (ReplicatedStorage.DalbitProfile.
+-- StoreRules, through DalbitShared.Kit). Script-only values: no Build or context constructor reads them. Each entry is
+-- { Name, Robux (its price, shown as the plan's number: the product's own price is set in the Creator Hub), Line (a pass,
+-- pack or moment: the STORE row's few words), Description, Id }; Id is the Creator Hub's game pass or developer product id, nil until the user creates it, and an entry with no
+-- Id shows unavailable and never errors (USER_REQUIRED_ACTIONS.md). Passes are game passes, the rest developer
+-- products. Names and descriptions are the user's words (brief 61 answers); screen text goes through HudText's upper case.
+Kit.Store = {
+	-- the kinds of thing sold, the BuyRobux action's `kind`
+	Kinds = { Pass = "Pass", Pack = "Pack", Moment = "Moment", Item = "Item" },
+	PassOrder = { "Vip", "DoubleMoon", "GiftItems", "PhotoExtras", "Bartender", "Chef", "Dj" }, -- the order listed
+	PackOrder = { "Moon500", "Moon1650", "Moon6250" }, -- the packs, the moments and the moments bought only while in
+	MomentOrder = { "DroneShow", "Confetti" }, -- ECLIPSE (the confetti), in the order the STORE tab lists them
+	EclipseMoments = { "Confetti" },
+	VipPass = "Vip", -- the pass the VIP set and title are held by (Catalogue.Sale.Vip)
+	GiftPass = "GiftItems", -- the pass that lets its holder gift premium items
+	DoublePass = "DoubleMoon", -- the pass that doubles the MOON earned by play
+	VipTitle = "title_vip", -- the Catalogue title the VIP pass holds, shown in gold under the name
+	-- the multiplier on MOON earned by play (ProfileMultiplier): VIP alone, DOUBLE MOON alone, both passes together;
+	-- STAFF earn none. The welcome, goal rewards, rank-ups, set rewards, milestones, packs, gifts and refunds are never
+	-- multiplied, nor is any debit
+	Multiplier = { Vip = 1.5, DoubleMoon = 2, Both = 3 },
+	PassAttributePrefix = "Pass_", -- each held pass is published on its Player as the attribute Pass_<PassKey> (true or false)
+	MoonRate = "Moon500", -- the pack whose MOON per Robux a premium item is worth as MOON when it can't be granted
+	-- the bounded retry of the store's own DataStore and MarketplaceService calls: a call that fails is tried again
+	-- Gap seconds later, Tries times in all, then the receipt waits for Roblox's next delivery (NotProcessedYet)
+	Retry = { Tries = 3, Gap = 2 },
+	-- the bought moments (DalbitProfile's Moments): the server shows one at a time and the rest wait; a purchase is
+	-- never refused at receipt, so the waiting list can pass the max, which only the pre-prompt check reads. A moment
+	-- the show or the venue refuses for another reason than a live staff show is tried again Gap seconds later, Tries
+	-- times in all. MomentWords' %s is the buyer's DisplayName in upper case, cut to NameMax letters; Anonymous stands
+	-- in when the buyer is gone. The two modules are found by their dotted paths (ProfileWatch).
+	MomentQueueMax = 5,
+	MomentWords = { DroneShow = "%s STARTED A DRONE SHOW", Confetti = "%s FIRED THE CONFETTI" },
+	MomentAnonymous = "SOMEONE",
+	MomentNameMax = 20,
+	MomentRetry = { Tries = 12, Gap = 5 },
+	MomentModules = {
+		Sky = "ServerScriptService.DalbitSky.SkyMoments",
+		Club = "ServerScriptService.DalbitClub.ClubMoments",
+	},
+	-- the PolicyService keys read from a player's policy info (GetPolicyInfoForPlayerAsync)
+	PolicyKeys = { Gift = "IsPaidItemTradingAllowed", Buy = "IsEligibleToPurchaseCommerceProduct" },
+	-- Line: the few words a STORE row shows (one row wide, upper case); Description: the longer text of the product page
+	Passes = {
+		Vip = {
+			Name = "VIP",
+			Robux = 499,
+			Line = "GOLD TITLE, VIP SET, 1.5X MOON",
+			Description = "The gold VIP title, the VIP set, 1.5x MOON from play, a free confetti moment every day and first call on the ECLIPSE VIP booths.",
+		},
+		DoubleMoon = {
+			Name = "DOUBLE MOON",
+			Robux = 299,
+			Line = "2X MOON FROM PLAY",
+			Description = "Earn 2x MOON from everything you do in MOONLIGHT. 3x with VIP.",
+		},
+		GiftItems = {
+			Name = "GIFT PASS",
+			Robux = 99,
+			Line = "GIFT PREMIUM ITEMS",
+			Description = "Gift premium items to anyone in your server.",
+		},
+		PhotoExtras = {
+			Name = "PHOTO EXTRAS",
+			Robux = 149,
+			Line = "FILTERS, FRAMES, STAMP",
+			Description = "Six photo filters, four frames and the MOONLIGHT stamp for photo mode.",
+		},
+		Bartender = {
+			Name = "BARTENDER PASS",
+			Robux = 149,
+			Line = "UNLOCK THE BAR SHIFTS",
+			Description = "Unlock the bartender shift for good.",
+		},
+		Chef = {
+			Name = "CHEF PASS",
+			Robux = 199,
+			Line = "UNLOCK COOK AND PASS",
+			Description = "Unlock the cook and pass shifts for good.",
+		},
+		Dj = { Name = "DJ PASS", Robux = 299, Line = "UNLOCK THE DECKS", Description = "Unlock the DJ shift for good." },
+	},
+	Packs = {
+		Moon500 = {
+			Name = "500 MOON",
+			Robux = 99,
+			Moon = 500,
+			Line = "500 MOON",
+			Description = "500 MOON for the MOONLIGHT shop.",
+		},
+		Moon1650 = {
+			Name = "1,650 MOON",
+			Robux = 249,
+			Moon = 1650,
+			Line = "1,500 MOON +150 BONUS",
+			Description = "1,500 MOON plus 150 bonus.",
+		},
+		Moon6250 = {
+			Name = "6,250 MOON",
+			Robux = 699,
+			Moon = 6250,
+			Line = "5,000 MOON +1,250 BONUS",
+			Description = "5,000 MOON plus 1,250 bonus.",
+		},
+	},
+	Moments = {
+		DroneShow = {
+			Name = "DRONE SHOW",
+			Robux = 99,
+			Line = "OVER THE SKYLINE FOR ALL",
+			Description = "Start a drone show over the skyline for the whole server.",
+		},
+		Confetti = {
+			Name = "CONFETTI",
+			Robux = 25,
+			Line = "OVER THE ECLIPSE FLOOR",
+			Description = "Fire a confetti burst over the ECLIPSE floor.",
+		},
+	},
+	-- the premium items, by their Catalogue id (Catalogue.Sale.Robux)
+	Items = {
+		jade_tongs = { Robux = 49, Description = "Grill tongs with carved jade handles." },
+		obsidian_chopsticks = { Robux = 49, Description = "Black chopsticks with a softly lit seam." },
+		gold_leaf_plate = { Robux = 79, Description = "A grill plate finished in gold leaf." },
+		starlight_shades = { Robux = 79, Description = "Shades with glinting lenses." },
+		neon_fan = { Robux = 79, Description = "A hand fan edged in neon." },
+		aurora_scarf = { Robux = 99, Description = "A scarf whose colour slowly drifts." },
+		lantern_umbrella = { Robux = 99, Description = "An umbrella with a paper lantern glow." },
+		holo_lightstick = {
+			Robux = 149,
+			Description = "A shimmering lightstick that pulses on the beat in ECLIPSE.",
+		},
+		moon_halo = { Robux = 199, Description = "A softly glowing ring above your head." },
+	},
+}
+for _, group in { Kit.Store.Passes, Kit.Store.Packs, Kit.Store.Moments, Kit.Store.Items } do
+	for _, entry in group do
+		table.freeze(entry)
+	end
+	table.freeze(group)
+end
+table.freeze(Kit.Store.Kinds)
+table.freeze(Kit.Store.PassOrder)
+for _, key in Kit.Store.PackOrder do
+	assert(Kit.Store.Packs[key], "Kit.Store.PackOrder: no pack " .. key)
+end
+for _, key in Kit.Store.MomentOrder do
+	assert(Kit.Store.Moments[key], "Kit.Store.MomentOrder: no moment " .. key)
+end
+for _, key in Kit.Store.EclipseMoments do
+	assert(table.find(Kit.Store.MomentOrder, key), "Kit.Store.EclipseMoments: " .. key .. " is not a moment listed")
+end
+table.freeze(Kit.Store.PackOrder)
+table.freeze(Kit.Store.MomentOrder)
+table.freeze(Kit.Store.EclipseMoments)
+assert(Kit.Store.Passes[Kit.PhotoMode.PassKey], "Kit.PhotoMode.PassKey: no such pass in Kit.Store.Passes")
+table.freeze(Kit.Store.Retry)
+table.freeze(Kit.Store.PolicyKeys)
+table.freeze(Kit.Store.Multiplier)
+table.freeze(Kit.Store.MomentWords)
+table.freeze(Kit.Store.MomentRetry)
+table.freeze(Kit.Store.MomentModules)
 -- The parts' finishes by name (Catalogue.Parts' f): a Palette entry where one fits, else a composition of two
 -- ({ Base, Toward, Mix, Material, Transparency, Reflectance }, as Kit.Food.Models writes them) or the item's own
 -- colour, each with its reason. Built-in materials only.
@@ -12522,6 +12814,7 @@ end
 Kit.MoonPanel = {
 	ButtonText = "MOON",            -- the edge disc's word
 	PriceFormat = "MOON %s",        -- a SHOP item's price chip, the same way
+	RobuxFormat = "R$ %s",          -- a Robux price's chip (SHOP's premium items, STORE's rows), the same way
 	Thousands = ",",                -- between a number's groups of three digits ("1,240")
 	Unavailable = "PROFILE UNAVAILABLE", -- in place of the total until the first State arrives; the profile tabs
 	                                -- are Disabled until then
@@ -12546,6 +12839,17 @@ Kit.MoonPanel = {
 	Equip = "EQUIP",
 	GiftFrom = "GIFT FROM %s",      -- string.format with the sender's name (the server's `gifts`)
 	NothingOwned = "NOTHING YET",
+	-- STORE (brief 61 item 15): three sections of one-line rows, each with its price chip and its row action
+	StoreHeadingPasses = "PASSES",
+	StoreHeadingPacks = "MOON PACKS",
+	StoreHeadingMoments = "MOMENTS",
+	StoreFree = "FREE", -- the VIP daily confetti's action
+	StoreFreeLine = "VIP DAILY CONFETTI", -- its row's words
+	StoreFull = "FULL", -- a moment's action while the server's queue is full
+	StoreNow = "NOW", -- the moment on show; StoreNone with none
+	StoreNext = "NEXT", -- the moments waiting
+	StoreNone = "NONE",
+	StoreMomentFormat = "%s %s", -- a queued moment: its name, then the buyer's name
 	-- ALBUM (decision 29): a grid of cards, a collected one flips on a tap, a missing one an empty silhouette; a
 	-- group's members as a set under its name
 	Hold = "HOLD",                  -- under the grid for the tapped card: lit while it is in hand
@@ -12564,7 +12868,7 @@ Kit.MoonPanel = {
 	No = "NO",
 	YesNoStats = "umbraFound",      -- comma-separated
 	-- the panel, px at ReferenceHeight under the HUD scale (the spacing system's grid): the HUD spec's MOON panel, its
-	-- tab track of five across the content
+	-- tab track across the content
 	PanelWidth = 96 * Kit.Display.Unit,
 	-- the shop's played items outside the panel (decision 25), which ServerScriptService.DalbitPlayer.Emotes adds after
 	-- Kit.Emotes' own: the dances (a Catalogue.Anims name in Kit.ClubLife.Anim) among the free ones on their style's
@@ -12584,7 +12888,15 @@ do
 	assert(table.find(string.split(Kit.Display.EdgeButtons, ","), V.EdgeSelf),
 		"Kit.MoonPanel: no edge disc " .. V.EdgeSelf)
 	V.Tabs = table.concat(P.Tabs, ",")
-	local words = { Shop = "SHOP", Owned = "OWNED", Album = "ALBUM", Stats = "STATS", Events = "EVENTS" }
+	local words = {
+		Shop = "SHOP",
+		Store = "STORE",
+		Owned = "OWNED",
+		Album = "ALBUM",
+		Stats = "STATS",
+		Goals = "GOALS",
+		Events = "EVENTS",
+	}
 	for _, tab in P.Tabs do
 		V["Tab_" .. tab] = assert(words[tab], "Kit.MoonPanel: no word for the tab " .. tab)
 	end

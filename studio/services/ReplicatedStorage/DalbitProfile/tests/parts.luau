@@ -128,7 +128,8 @@ end
 local Inst = {}
 Inst.__index = Inst
 function Inst:IsA(class)
-	return class == self.ClassName or (class == "BasePart" and (self.ClassName == "Part" or self.ClassName == "WedgePart"))
+	return class == self.ClassName
+		or (class == "BasePart" and (self.ClassName == "Part" or self.ClassName == "WedgePart"))
 end
 function Inst:FindFirstChild(name)
 	for _, c in self.children do
@@ -157,9 +158,15 @@ end
 function Inst:GetAttribute(k)
 	return self.attributes[k]
 end
+function Inst:AddTag(tag)
+	self.tags[tag] = true
+end
+function Inst:HasTag(tag)
+	return self.tags[tag] == true
+end
 local instances = setmetatable({}, { __mode = "k" })
 local function newInstance(class)
-	local o = setmetatable({ ClassName = class, Name = class, children = {}, attributes = {} }, Inst)
+	local o = setmetatable({ ClassName = class, Name = class, children = {}, attributes = {}, tags = {} }, Inst)
 	local proxy = setmetatable({}, {
 		__index = o,
 		__newindex = function(_, k, v)
@@ -350,19 +357,63 @@ end
 
 -- ---------------------------------------------------------------- the built-in materials (Enum.Material's names)
 local BUILT_IN = {}
-for _, n in { "Plastic", "SmoothPlastic", "Neon", "Wood", "WoodPlanks", "Marble", "Slate", "Concrete", "Granite",
-	"Brick", "Pebble", "Cobblestone", "CorrodedMetal", "DiamondPlate", "Foil", "Metal", "Grass", "Sand", "Fabric", "Ice",
-	"Glass", "ForceField", "Basalt", "Asphalt", "LeafyGrass", "Salt", "Limestone", "Pavement", "Rock", "Ground",
-	"Mud", "Snow", "Sandstone", "CrackedLava", "Glacier", "Cardboard", "Carpet", "CeramicTiles", "ClayRoofTiles",
-	"RoofShingles", "Leather", "Plaster", "Rubber" } do
+for _, n in
+	{
+		"Plastic",
+		"SmoothPlastic",
+		"Neon",
+		"Wood",
+		"WoodPlanks",
+		"Marble",
+		"Slate",
+		"Concrete",
+		"Granite",
+		"Brick",
+		"Pebble",
+		"Cobblestone",
+		"CorrodedMetal",
+		"DiamondPlate",
+		"Foil",
+		"Metal",
+		"Grass",
+		"Sand",
+		"Fabric",
+		"Ice",
+		"Glass",
+		"ForceField",
+		"Basalt",
+		"Asphalt",
+		"LeafyGrass",
+		"Salt",
+		"Limestone",
+		"Pavement",
+		"Rock",
+		"Ground",
+		"Mud",
+		"Snow",
+		"Sandstone",
+		"CrackedLava",
+		"Glacier",
+		"Cardboard",
+		"Carpet",
+		"CeramicTiles",
+		"ClayRoofTiles",
+		"RoofShingles",
+		"Leather",
+		"Plaster",
+		"Rubber",
+	}
+do
 	BUILT_IN["Enum.Material." .. n] = true
 end
 
 -- ---------------------------------------------------------------- tests
 
 test("the stand-in rig stands about Plan.AVATAR_H tall", function()
-	check(math.abs(bodyMax.Y - bodyMin.Y - Plan.AVATAR_H) <= 0.05 * Plan.AVATAR_H,
-		`rig height {bodyMax.Y - bodyMin.Y} vs AVATAR_H {Plan.AVATAR_H}`)
+	check(
+		math.abs(bodyMax.Y - bodyMin.Y - Plan.AVATAR_H) <= 0.05 * Plan.AVATAR_H,
+		`rig height {bodyMax.Y - bodyMin.Y} vs AVATAR_H {Plan.AVATAR_H}`
+	)
 	check(math.abs(bodyMin.Y) < EPS, "the rig stands on the floor at 0")
 end)
 
@@ -380,9 +431,9 @@ test("every wearable and flair item has a spec, and only those", function()
 		check(item, "a spec for no item: " .. id)
 		check(kindOf(item.slot), "a spec in a slot without parts: " .. id)
 	end
-	-- decision 25's list: 23 wearables (4 PIN, 7 NECK, 5 HEAD, 3 FACE, 1 POCKET, 3 HAND) and 17 flair (4 CHOPSTICKS,
-	-- 6 CUP, 4 TONGS, 3 PLATE)
-	check(n == 40, "decision 25's 23 wearables and 17 flair items, got " .. n)
+	-- decision 25's list and brief 61's VIP set and premium line: 31 wearables (5 PIN, 9 NECK, 6 HEAD, 4 FACE, 1 POCKET,
+	-- 6 HAND) and 22 flair (6 CHOPSTICKS, 7 CUP, 5 TONGS, 4 PLATE)
+	check(n == 53, "31 wearables and 22 flair items, got " .. n)
 end)
 
 test("every slot with parts names its part, anchor and unit; every flair slot is a Kit.Profile.Flair slot", function()
@@ -434,23 +485,31 @@ test("every wearable builds on the rig, welded where it stands, within the body 
 			for _, p in parts do
 				check(p:IsA("BasePart"), item.id .. ": not a part")
 				check(sizeOk(p), `{item.id} {p.Name}: size`)
-				check(p.Massless and not p.CanCollide and not p.CanQuery and not p.CanTouch and not p.Anchored,
-					`{item.id} {p.Name}: not a massless decor piece`)
+				check(
+					p.Massless and not p.CanCollide and not p.CanQuery and not p.CanTouch and not p.Anchored,
+					`{item.id} {p.Name}: not a massless decor piece`
+				)
 				local w = p:FindFirstChild("Weld")
 				check(w and w.Part0 == body and w.Part1 == p, `{item.id} {p.Name}: not welded to {spec.on}`)
 				local at = (body.CFrame * w.C0).p
 				check((at - p.CFrame.p).Magnitude < EPS, `{item.id} {p.Name}: not where its weld holds it`)
 				for _, c in corners(p) do
 					check(c.Y > 0, `{item.id} {p.Name}: under the floor`)
-					check(c.X > bodyMin.X - K.Parts.Reach and c.X < bodyMax.X + K.Parts.Reach
-						and c.Y < bodyMax.Y + K.Parts.Reach
-						and c.Z > bodyMin.Z - K.Parts.Reach and c.Z < bodyMax.Z + K.Parts.Reach,
-						`{item.id} {p.Name}: outside the body's box by more than Reach`)
+					check(
+						c.X > bodyMin.X - K.Parts.Reach
+							and c.X < bodyMax.X + K.Parts.Reach
+							and c.Y < bodyMax.Y + K.Parts.Reach
+							and c.Z > bodyMin.Z - K.Parts.Reach
+							and c.Z < bodyMax.Z + K.Parts.Reach,
+						`{item.id} {p.Name}: outside the body's box by more than Reach`
+					)
 				end
 			end
 			if item.slot == "HEAD" then
-				check(top <= T.Offset - T.Height / 2,
-					`{item.id}: top {top} over the head's centre reaches the title (from {T.Offset - T.Height / 2})`)
+				check(
+					top <= T.Offset - T.Height / 2,
+					`{item.id}: top {top} over the head's centre reaches the title (from {T.Offset - T.Height / 2})`
+				)
 			end
 		end
 	end
@@ -473,17 +532,23 @@ test("every flair piece builds anchored at its house piece's foot, within its fo
 					check(c.Y > -EPS, `{item.id} {p.Name}: under its foot ({c.Y})`)
 					if spec.house == "Cup" or spec.house == "Plate" then
 						-- round pieces: within the house circle grown by FlairReach
-						check(math.sqrt(c.X * c.X + c.Z * c.Z) <= base.X / 2 + K.Parts.FlairReach + EPS,
-							`{item.id} {p.Name}: past the house footprint`)
+						check(
+							math.sqrt(c.X * c.X + c.Z * c.Z) <= base.X / 2 + K.Parts.FlairReach + EPS,
+							`{item.id} {p.Name}: past the house footprint`
+						)
 					else
-						check(math.abs(c.X) <= hx + EPS and math.abs(c.Z) <= hz + EPS,
-							`{item.id} {p.Name}: past the house footprint ({c.X}, {c.Z})`)
+						check(
+							math.abs(c.X) <= hx + EPS and math.abs(c.Z) <= hz + EPS,
+							`{item.id} {p.Name}: past the house footprint ({c.X}, {c.Z})`
+						)
 					end
 				end
 				if p.Name == K.Parts.Liquid then
 					liquids += 1
-					check(p.Shape == "Cylinder" and p:GetAttribute("FullH") == p.Size.X and p:GetAttribute("RelCF"),
-						item.id .. ": Liquid lacks the fill attributes")
+					check(
+						p.Shape == "Cylinder" and p:GetAttribute("FullH") == p.Size.X and p:GetAttribute("RelCF"),
+						item.id .. ": Liquid lacks the fill attributes"
+					)
 					check(p.Transparency == 1, item.id .. ": Liquid not laid empty")
 				end
 			end
@@ -504,7 +569,10 @@ test("every cup's liquid fits inside the hollow walls round it", function()
 			local lo, hi = liquid.p[2], liquid.p[2] + liquid.h
 			local function inside(y0, y1, inner, what)
 				if y1 > lo + EPS and y0 < hi - EPS then
-					check(inner > liquid.d, `{id}: the liquid ({liquid.d} across) pokes through {what} ({inner} inside)`)
+					check(
+						inner > liquid.d,
+						`{id}: the liquid ({liquid.d} across) pokes through {what} ({inner} inside)`
+					)
 				end
 			end
 			for _, op in spec.pieces do
@@ -537,7 +605,8 @@ test("every wearable and flair item builds on show: anchored, still, its base at
 			local m = ProfileParts.display(item.id, Kit, Catalogue)
 			check(m, item.id .. ": nothing on show")
 			local parts = m:GetChildren()
-			local built = if kind == "wear" then ProfileParts.wear(rig(), item.id, Kit, Catalogue)
+			local built = if kind == "wear"
+				then ProfileParts.wear(rig(), item.id, Kit, Catalogue)
 				else ProfileParts.flair(item.id, Kit, Catalogue)
 			-- a wearable on show stands on its slot's stand (Catalogue.PartSlots' `stand`), if any
 			local spec = ProfileParts.spec(Catalogue, item.id)
@@ -547,8 +616,10 @@ test("every wearable and flair item builds on show: anchored, still, its base at
 			local lo, hi = math.huge, -math.huge
 			local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
 			for _, p in parts do
-				check(p.Anchored == true and p.CanCollide == false and p.CanQuery == false and p.CanTouch == false,
-					item.id .. "." .. p.Name .. ": not still")
+				check(
+					p.Anchored == true and p.CanCollide == false and p.CanQuery == false and p.CanTouch == false,
+					item.id .. "." .. p.Name .. ": not still"
+				)
 				check(sizeOk(p), item.id .. "." .. p.Name .. ": a bad size")
 				for _, c in corners(p) do
 					lo, hi = math.min(lo, c.Y), math.max(hi, c.Y)
@@ -557,8 +628,10 @@ test("every wearable and flair item builds on show: anchored, still, its base at
 			end
 			check(lo >= pivot.Y - EPS, item.id .. ": below its base by " .. (pivot.Y - lo))
 			check(hi > pivot.Y, item.id .. ": nothing over its base")
-			check(pivot.X >= x0 - EPS and pivot.X <= x1 + EPS and pivot.Z >= z0 - EPS and pivot.Z <= z1 + EPS,
-				item.id .. ": its base outside its footprint")
+			check(
+				pivot.X >= x0 - EPS and pivot.X <= x1 + EPS and pivot.Z >= z0 - EPS and pivot.Z <= z1 + EPS,
+				item.id .. ": its base outside its footprint"
+			)
 		end
 	end
 	check(ProfileParts.display("title_vip", Kit, Catalogue) == nil, "a title on show")
@@ -601,8 +674,10 @@ test("Kit.Profile.Flair's slots are Setting's and the food recipes' TableDetail 
 	local seen = {}
 	for slot, name in K.Flair do
 		check(want[name], `{slot}: {name} is not a Kit.Food.Setting slot`)
-		check(Catalogue.PartSlots[slot] and Catalogue.PartSlots[slot].house == name,
-			`{slot}: no PartSlots house {name}`)
+		check(
+			Catalogue.PartSlots[slot] and Catalogue.PartSlots[slot].house == name,
+			`{slot}: no PartSlots house {name}`
+		)
 		seen[name] = true
 	end
 	for name in want do
@@ -681,6 +756,151 @@ test("the flair builders on the real TableDetail wear their slot's items and not
 		end
 	end
 	check(#warnings == 0, "TableDetail warned: " .. table.concat(warnings, "; "))
+end)
+
+test(
+	"moving looks: every fx names a Catalogue.Fx effect the real Kit tunes, a Drift one a finish, a worn one is tagged",
+	function()
+		local E = K.Effects
+		local fxIds = 0
+		for name in Catalogue.Fx do
+			check(E[name] ~= nil, `Kit.Profile.Effects has no entry for {name}`)
+		end
+		for _, item in Catalogue.List do
+			local spec = ProfileParts.spec(Catalogue, item.id)
+			for _, r in if spec then ProfileParts.pieces(spec, 1) else {} do
+				if r.fx ~= nil then
+					check(Catalogue.Fx[r.fx] == r.fx, `{item.id} {r.name}: unknown effect {r.fx}`)
+					check((r.fx == Catalogue.Fx.Drift) == (r.fxTo ~= nil), `{item.id} {r.name}: fxTo wrong for {r.fx}`)
+					if r.fxTo ~= nil then
+						check(K.Finish[r.fxTo] ~= nil, `{item.id} {r.name}: no finish {r.fxTo}`)
+					end
+				end
+			end
+			local model = ProfileParts.wear(rig(), item.id, Kit, Catalogue)
+			for _, p in if model then model:GetChildren() else {} do
+				local fx = p:GetAttribute(E.Attr)
+				check((fx ~= nil) == p:HasTag(E.Tag), `{item.id} {p.Name}: attribute and tag disagree`)
+				if fx ~= nil then
+					fxIds += 1
+				end
+			end
+		end
+		check(fxIds > 0, "no worn piece carries an effect")
+		for id, effect in
+			{
+				hand_unbroken_lightstick = Catalogue.Fx.Pulse,
+				holo_lightstick = Catalogue.Fx.Shimmer,
+				aurora_scarf = Catalogue.Fx.Drift,
+				moon_halo = Catalogue.Fx.Breathe,
+			}
+		do
+			local found = false
+			for _, p in ProfileParts.wear(rig(), id, Kit, Catalogue):GetChildren() do
+				found = found or p:GetAttribute(E.Attr) == effect
+			end
+			check(found, `{id} carries no {effect} part`)
+		end
+	end
+)
+
+-- ---------------------------------------------------------------- meshes
+-- a ready template of fake MeshParts: ProfileParts clones each, sizes and places it; a source that is not ready or
+-- cannot place leaves the parts version. These catch: a mesh item built at the wrong size or place (the unit not
+-- applied), the Liquid not matching the parts version's (the house's fill would then misplace it), a glow mesh losing
+-- its fx or tag, a not-ready source changing the parts build, and a failed placing not warning once.
+local E = K.Effects
+local function near(a, b)
+	return math.abs(a - b) < 1e-6
+end
+local function fakeSource(meshes, ready)
+	local parts = {}
+	for i, m in meshes do
+		local template = newInstance("MeshPart")
+		template.Name = m.name
+		template.Clone = function()
+			local c = newInstance("MeshPart")
+			c.Name = m.name
+			return c
+		end
+		parts[i] = template
+	end
+	local src = { faults = {} }
+	src.get = function()
+		return if ready then { meshes = meshes, parts = parts } else nil
+	end
+	src.fault = function(id, reason)
+		table.insert(src.faults, id .. ": " .. reason)
+	end
+	return src
+end
+
+local function meshOf(name, size, centre, extra)
+	local m = { name = name, maps = {}, want = {}, size = size, centre = centre }
+	for k, v in extra or {} do
+		m[k] = v
+	end
+	return m
+end
+
+test("a ready mesh template builds a worn item at its meshes' size and place, glow meshes carrying the fx", function()
+	local meshes = {
+		meshOf("ScarfTeal", { x = 0.5, y = 0.25, z = 0.75 }, { x = 0.1, y = -0.2, z = 0.3 }, { glow = "SilkTeal" }),
+		meshOf("ScarfViolet", { x = 0.5, y = 0.25, z = 0.75 }, { x = 0, y = 0, z = 0 }, { glow = "VisorEdge" }),
+	}
+	local character = rig()
+	local model = ProfileParts.wear(character, "aurora_scarf", Kit, Catalogue, fakeSource(meshes, true))
+	local spec = ProfileParts.spec(Catalogue, "aurora_scarf")
+	local u = character:FindFirstChild(spec.on).Size[spec.unit]
+	local kids = model:GetChildren()
+	check(#kids == 2 and kids[1].ClassName == "MeshPart", "built from the meshes only")
+	check(near(kids[1].Size.X, 0.5 * u) and near(kids[1].Size.Z, 0.75 * u), "size is the mesh's times the unit")
+	local weld = kids[1]:FindFirstChild("Weld")
+	local origin = spec.anchor
+	check(
+		weld ~= nil and near(weld.C0.p.X - origin[1] * character:FindFirstChild(spec.on).Size.X, 0.1 * u),
+		"placed at its centre times the unit from the anchor"
+	)
+	check(
+		kids[1]:GetAttribute(E.Attr) == Catalogue.Fx.Drift
+			and kids[1]:GetAttribute(E.ToAttr) == "SilkRoyal"
+			and kids[1]:HasTag(E.Tag),
+		"the glow mesh carries its piece's drift and the tag"
+	)
+	check(kids[2]:GetAttribute(E.Attr) == nil and not kids[2]:HasTag(E.Tag), "a glow with no fx piece carries none")
+end)
+
+test("a mesh cup's Liquid is the parts version's: size, cframe, fill attributes, laid empty", function()
+	local meshes = {
+		meshOf("MoonCup", { x = 1, y = 1, z = 1 }, { x = 0, y = 0.5, z = 0 }),
+		meshOf("MoonCupFill", { x = 0.5, y = 0.8, z = 0.8 }, nil, { liquid = true, finish = "Liquid" }),
+	}
+	local partsModel = ProfileParts.flair("gold_moon_cup", Kit, Catalogue)
+	local want = partsModel:FindFirstChild(K.Parts.Liquid)
+	local model = ProfileParts.flair("gold_moon_cup", Kit, Catalogue, fakeSource(meshes, true))
+	local liquid = model:FindFirstChild(K.Parts.Liquid)
+	check(liquid ~= nil and liquid.ClassName == "MeshPart", "a MeshPart named Liquid")
+	check(near(liquid.Size.X, want.Size.X) and near(liquid.Size.Y, want.Size.Y), "the parts liquid's size")
+	check(
+		liquid:GetAttribute("FullH") == want:GetAttribute("FullH") and liquid:GetAttribute("RelCF") ~= nil,
+		"the fill attributes"
+	)
+	check(liquid.Transparency == 1, "laid empty")
+	check(#model:GetChildren() == 2 and model.WorldPivot.p.Magnitude < EPS, "the cup and its liquid, pivot at the foot")
+end)
+
+test("a source not ready builds the parts version; a placing that fails warns and builds it too", function()
+	local meshes = { meshOf("X", { x = 1, y = 1, z = 1 }, { x = 0, y = 0, z = 0 }) }
+	local plain = ProfileParts.wear(rig(), "aurora_scarf", Kit, Catalogue)
+	local waiting = ProfileParts.wear(rig(), "aurora_scarf", Kit, Catalogue, fakeSource(meshes, false))
+	check(
+		#waiting:GetChildren() == #plain:GetChildren() and waiting:GetChildren()[1].ClassName == "Part",
+		"parts, same count"
+	)
+	local liquidOnly = { meshOf("L", { x = 1, y = 1, z = 1 }, nil, { liquid = true }) }
+	local src = fakeSource(liquidOnly, true)
+	local failed = ProfileParts.wear(rig(), "aurora_scarf", Kit, Catalogue, src)
+	check(#failed:GetChildren() == #plain:GetChildren() and #src.faults == 1, "parts, one fault reported")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
