@@ -10,6 +10,7 @@
 --     deps.led              Kit.Display.Led: the HIGH band, the lit cells, the ticks and the playhead
 --     deps.ledDim           Kit.Display.LedDim?: an unlit cell's transparency over led (nil: unlit cells are clear)
 --     deps.now()            the server time (workspace:GetServerTimeNow)
+--     Mount.levels()        each deck's level (the judge's) at the last state read, by deck id
 --     Mount.destroy()       stops drawing and removes what mount made (the slot Frames stay, the cells are cleared)
 -- Cost: mount makes every Frame once (the bars, the marks, the overview, the phase bars), none per frame. A RenderStepped
 -- connection, bound to the mount, moves each strip by its Position from the cached deck state and draws a bar only when its
@@ -45,7 +46,7 @@ export type Deps = {
 	ledDim: number?,
 	now: () -> number,
 }
-export type Mount = { destroy: () -> () }
+export type Mount = { destroy: () -> (), levels: () -> { [string]: number } }
 
 type Segments = { low: { Frame }, mid: { Frame }, high: { Frame } }
 type View = {
@@ -81,6 +82,7 @@ type Context = {
 	phaseBars: { reference: Frame, moving: Frame }?,
 	warned: { [string]: boolean },
 	created: { Instance },
+	levels: { [string]: number }, -- each deck's level at the last state read (the judge's, so the panel's air tags agree with the server)
 }
 
 local MixWave = {}
@@ -459,6 +461,7 @@ local function readState(ctx: Context)
 		levels[view.id] = level
 		updateCells(ctx, view, level)
 	end
+	ctx.levels = levels
 	updatePhase(ctx, levels, now)
 end
 
@@ -469,7 +472,7 @@ function MixWave.mount(slots: Slots, deps: Deps): Mount
 		High = { r = deps.led.R * 255, g = deps.led.G * 255, b = deps.led.B * 255 },
 	}
 	local ctx: Context =
-		{ slots = slots, deps = deps, views = {}, colors = colors, phaseBars = nil, warned = {}, created = {} }
+		{ slots = slots, deps = deps, views = {}, colors = colors, phaseBars = nil, warned = {}, created = {}, levels = {} }
 	for _, id in Deck.Ids do
 		local deckSlots: DeckSlots = { waveform = nil, overview = nil, cells = {} }
 		local given = slots.decks[id]
@@ -509,7 +512,12 @@ function MixWave.mount(slots: Slots, deps: Deps): Mount
 			end
 		end
 	end
-	return { destroy = destroy }
+	return {
+		destroy = destroy,
+		levels = function(): { [string]: number }
+			return ctx.levels
+		end,
+	}
 end
 
 return table.freeze(MixWave)
