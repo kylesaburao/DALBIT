@@ -1,9 +1,10 @@
 --!strict
--- MixLinePrompt: the console's ProximityPrompt (docs/detail-notes/61/dj-workflow.md section 1: JOIN DJ LINE, LEAVE DJ LINE and TAKE
--- THE DECKS on the console front). Roblox glue; requires MixLineConfig, MixLineNames and MixNames. One invisible part at the console's
--- front, one prompt on it, made at run time (the built console is the place's own). The prompt is shared by every player, so its
--- ActionText is the join words; what a press does is the server's state for the presser (MixLineAct.prompt), and each player's own
--- words are the Player attribute MixLineNames.Mine.Action, which the client's line HUD puts on the prompt it shows that player.
+-- MixLinePrompt: the console's ProximityPrompt (docs/detail-notes/61/dj-workflow.md section 1: JOIN DJ LINE, LEAVE DJ LINE and
+-- TAKE THE DECKS on the console front). Roblox glue; requires MixLineConfig, MixLineNames and MixNames. One invisible part on the
+-- console's hall side (the point Mix.server takes from MixLineSpot: just off the brass edge, at a standing player's middle), one
+-- prompt on it, made at run time (the built console is the place's own). The prompt is shared by every player, so its ActionText
+-- is the join words; what a press does is the server's state for the presser (MixLineAct.prompt), and each player's own words are
+-- the Player attribute MixLineNames.Mine.Action, which the client's line HUD puts on the prompt it shows that player.
 --   MixLinePrompt.create(parent, at, onPress) -> () -> ()   the part at the world position `at` under `parent`; onPress(player) on a
 --                                                           press; returns the destroy
 -- ModuleScript at ServerScriptService.DalbitMix.MixLinePrompt.

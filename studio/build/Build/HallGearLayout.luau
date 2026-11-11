@@ -3,15 +3,16 @@
 -- Build/HallGear makes into parts. Pure: no Roblox API; every size comes in (Gear, from Kit.HallGear), every place
 -- in plan studs (x east, y north, z up), and the row runs along plan x (yaw 0).
 -- Order of work: reserve(site, gear) fixes the keep-out volumes (the DJ's standing space at the DJ's spot, and the
--- console's front out to the line prompt's point, each as tall as the avatar); place(site, gear, keepOuts) then puts the
--- pieces inside the console's top and asserts none enters a volume, so a clearance holds by construction and the
--- assertion never fires. Each unit is an element (a Model of its own: PlayerA, PlayerB, Mixer, Cables, Phones) whose
--- fingerprint (fingerprint) is a checksum over its pieces' lines, the way Snapshot sums a Model.
+-- console's front out to Plan.DJ_FRONT, where the DJ line's prompt and its players stand, each as tall as the
+-- avatar); place(site, gear, keepOuts) then puts the pieces inside the console's top and asserts none enters a
+-- volume, so a clearance holds by construction and the assertion never fires. Each unit is an element (a Model of its
+-- own: PlayerA, PlayerB, Mixer, Cables, Phones) whose fingerprint (fingerprint) is a checksum over its pieces' lines,
+-- the way Snapshot sums a Model.
 -- A piece is a Box or a Disc (a vertical cylinder: sa and sb its diameter, sz its height) centred on x, y, z, its sides
 -- sa along x, sb along y and sz up; `pitch` turns it about its x axis (degrees: its far, north, end rises, or a standing
 -- piece's top leans south toward the DJ); `gui` names the self-lit screen it carries and the face it shows.
 --   HallGearLayout.Shape, .Role, .Face                -- piece shapes, finish roles and screen faces
---   HallGearLayout.siteOf(plan) -> Site               -- the console, the DJ's spot and the prompt's point, from Plan
+--   HallGearLayout.siteOf(plan) -> Site               -- the console, the DJ's spot and the hall's front point, from Plan
 --   HallGearLayout.reserve(site, gear) -> {Volume}    -- the keep-out volumes, in plan studs
 --   HallGearLayout.place(site, gear, keepOuts) -> {Element}
 --   HallGearLayout.boundsOf(piece) -> Volume          -- a piece's axis-aligned box (a pitched one's turned extent)
@@ -204,7 +205,8 @@ local function reserveVolumes(site: Site, g: Gear): { Volume }
 		y1 = site.spot[2] + g.StandHalf,
 		z1 = site.zPlinth + site.avatarH,
 	}
-	-- the console's north face out to the line prompt's point, over the whole console's width
+	-- the console's north face out to Plan.DJ_FRONT (the line prompt stands in it, DalbitMix's MixLineSpot), over the whole
+	-- console's width
 	local front: Volume = {
 		id = "ConsoleFront",
 		x0 = math.min(c[1], site.front[1] - g.FrontHalf),

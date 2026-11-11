@@ -2,11 +2,13 @@
 -- WorkAccess: the one seam between a WORK shift and the profile (brief 61 items 34 and 35, no trial): which chips a player
 -- may take (the role locks), the rank word of a role, the piping its uniform wears. It reads ProfileApi.read(player) (the
 -- roster roles the profile reports usable, and each ladder's rank) and nowhere else in the profile. A role with no lock
--- is free and needs no profile; a locked role is usable once the profile says so (opened with MOON, held by its pass, with a
--- saved shift, STAFF) and is not while the profile has not loaded. ModuleScript at ServerScriptService.DalbitWork.WorkAccess.
+-- is free and needs no profile; STAFF (the Player attribute Kit.Atmosphere.Staff.attribute, the profile's own staff test)
+-- may work every role, profile loaded or not; any other locked role is usable once the profile says so (opened with MOON,
+-- held by its pass, with a saved shift) and is not while the profile has not loaded. ModuleScript at
+-- ServerScriptService.DalbitWork.WorkAccess. Offline test: tests/workaccess.luau.
 --
 --   WorkAccess.new(ctx) -> Access   ctx: { api (ProfileApi: read), kit (Kit.Profile's RoleLocks and Ranks, Kit.Store's Passes
---                                   and PassOrder), say }
+--                                   and PassOrder, Kit.Atmosphere.Staff's attribute), say }
 --   access.read(player) -> Read?    the profile's read, nil while it has none; callers read once and pass it on
 --   access.may(player, chip) -> boolean   whether the player may take the chip: a free role, or a usable one
 --   access.mayRole(player, role) -> boolean   the same for a roster role (DeckHooks.may: a DJ who may not earns nothing)
@@ -15,18 +17,17 @@
 --   access.rankWord(read, role) -> string?   the rank word for the ON SHIFT pill ("SENIOR"), nil for NEW or no profile
 --   access.piping(read, role) -> string?     the Kit.Profile.Finish name of the piping the role's rank earns, else nil
 -- Types: Read, Api, Kit, Ctx, Access.
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
 local ProfileApi = require("../DalbitProfile/ProfileApi")
-local ProfileLocks = require(ReplicatedStorage.DalbitProfile.ProfileLocks)
-local ProfileRanks = require(ReplicatedStorage.DalbitProfile.ProfileRanks)
-local WorkLocks = require(ReplicatedStorage.DalbitWork.WorkLocks)
+local ProfileLocks = require("../../ReplicatedStorage/DalbitProfile/ProfileLocks")
+local ProfileRanks = require("../../ReplicatedStorage/DalbitProfile/ProfileRanks")
+local WorkLocks = require("../../ReplicatedStorage/DalbitWork/WorkLocks")
 
 export type Read = ProfileApi.Read
 export type Api = { read: (player: Player) -> Read? }
 export type Kit = {
 	Profile: { RoleLocks: ProfileLocks.Config, Ranks: ProfileRanks.Config },
 	Store: { Passes: { [string]: WorkLocks.Pass }, PassOrder: { string } },
+	Atmosphere: { Staff: { attribute: string } },
 }
 export type Chip = WorkLocks.Chip
 export type Ctx = { api: Api, kit: Kit, say: (reason: string, message: string) -> () }
@@ -63,6 +64,9 @@ function WorkAccess.new(ctx: Ctx): Access
 	function access.mayRole(player: Player, role: string): boolean
 		if locks.keyOf(role) == nil then
 			return true
+		end
+		if player:GetAttribute(ctx.kit.Atmosphere.Staff.attribute) == true then
+			return true -- STAFF works every role, before and after the profile loads
 		end
 		local read = access.read(player)
 		if read == nil then
