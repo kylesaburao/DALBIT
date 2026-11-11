@@ -1,0 +1,287 @@
+#!/usr/bin/env python3
+"""The shared tower kit's base collar (studio/context/seoul_towerkit_collar.py), measured from the rows it writes
+(seoul_rows' own transform): the outer outline, the drum's rhythm, the walkable top, nothing floating, holes left open.
+Run from the repo root:
+    python3 studio/context/tests/seoul_towerkit_collar_test.py
+Prints PASS or FAIL per check, the part counts of the representative collar, then ALL PASS or the failure count;
+exits 1 on a failure.
+"""
+import math
+import sys
+from pathlib import Path
+
+CONTEXT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(CONTEXT))
+import seoul_plan as P  # noqa: E402
+import seoul_rows as SR  # noqa: E402
+import seoul_stadium_dims as SD  # noqa: E402
+import seoul_towerkit_collar as C  # noqa: E402
+import seoul_towerkit_form as F  # noqa: E402
+import seoul_towerkit_sink as SK  # noqa: E402
+import seoul_towerkit_values as V  # noqa: E402
+import seoul_towers_lobby_design_plan as LDP  # noqa: E402
+import seoul_towers_rows as TR  # noqa: E402
+
+PREFIX = "Test"
+TOL = 1e-6           # studs: float agreement
+TOUCH = 1e-4         # studs: two parts this near count as touching (the tables keep 3 places; this is in memory)
+CLEAR = 1e-3         # studs: a hole's open box shrunk by this before parts are tested against it
+# The representative collar (the brief): a 560 x 430 base chamfered 0.15, from the street to the drum's top.
+SIZE_W, SIZE_D, CHAMFER = 560.0, 430.0, 0.15
+Z0 = 0.0
+
+
+class Ctx:
+    """The plan's stud conversion, as a section's ctx gives it."""
+
+    def studs(self, m):
+        return m / P.M_PER_STUD
+
+
+Z1 = Ctx().studs(SD.DRUM_TOP)
+F_FIELD = {name: k for k, name in enumerate(SR.FIELDS[SR.KEY_PARTS])}
+COMPONENT_COL = SR.FIELDS[SR.KEY_META].index("component")
+
+
+def build(holes=()):
+    rows = SR.RowWriter()
+    parent = rows.model(PREFIX, stream=SR.STREAM_PERSISTENT)
+    sink = SK.Sink(rows, TR.HouseIds(), parent, PREFIX, SR.STREAM_PERSISTENT)
+    shape = F.chamfered((0.0, 0.0), SIZE_W, SIZE_D, CHAMFER, 0.0)
+    return rows, sink, shape.points, C.collar(sink, shape.points, Z0, Z1, holes=holes)
+
+
+ROWS, SINK, SHAFT, OUT = build()
+
+
+# ---------------------------------------------------------------------------------------------------- solids
+class Solid:
+    """A part's oriented bounding box (a wedge by its box) and its finish and component."""
+
+    def __init__(self, rows, index):
+        row = rows.part(index)
+        self.index = index
+        self.finish = row[F_FIELD["finish"]]
+        self.component = rows.decoded()[SR.KEY_META][row[F_FIELD["meta"]] - 1][COMPONENT_COL]
+        self.centre = (row[F_FIELD["cx"]], row[F_FIELD["cy"]], row[F_FIELD["cz"]])
+        self.axes = TR.axes(row[F_FIELD["yaw"]], row[F_FIELD["pitch"]], row[F_FIELD["roll"]])
+        self.half = (row[F_FIELD["sx"]] / 2, row[F_FIELD["sz"]] / 2, row[F_FIELD["sy"]] / 2)
+        self.corners = rows.corners(index)
+        self.lo = tuple(min(p[k] for p in self.corners) for k in range(3))
+        self.hi = tuple(max(p[k] for p in self.corners) for k in range(3))
+
+
+def box_solid(centre, axes, half):
+    s = Solid.__new__(Solid)
+    s.centre, s.axes, s.half, s.finish, s.component = centre, axes, half, "", ""
+    s.corners = [TR.add(centre, TR.add(TR.add(TR.scale(axes[0], i * half[0]), TR.scale(axes[1], j * half[1])),
+                                       TR.scale(axes[2], k * half[2])))
+                 for i in (-1, 1) for j in (-1, 1) for k in (-1, 1)]
+    s.lo = tuple(min(p[k] for p in s.corners) for k in range(3))
+    s.hi = tuple(max(p[k] for p in s.corners) for k in range(3))
+    return s
+
+
+def gap(a, b):
+    """The largest separation of two boxes along the separating axes (negative when they interpenetrate)."""
+    axes = list(a.axes) + list(b.axes)
+    axes += [TR.cross(p, q) for p in a.axes for q in b.axes]
+    worst = -math.inf
+    for ax in axes:
+        if TR.length(ax) < TOL:
+            continue
+        ax = TR.unit(ax)
+        ra = sum(h * abs(TR.dot(ax, v)) for h, v in zip(a.half, a.axes))
+        rb = sum(h * abs(TR.dot(ax, v)) for h, v in zip(b.half, b.axes))
+        worst = max(worst, abs(TR.dot(TR.sub(b.centre, a.centre), ax)) - ra - rb)
+    return worst
+
+
+def near(a, b, tol):
+    return all(a.lo[k] <= b.hi[k] + tol and b.lo[k] <= a.hi[k] + tol for k in range(3))
+
+
+SOLIDS = [Solid(ROWS, i) for i in OUT.parts]
+
+
+# ---------------------------------------------------------------------------------------------------- checks
+def check_rhythm():
+    """Catches the collar's pier rhythm drifting from the drum's (its owner's derivation, seoul_towers_lobby_design_plan
+    ring_dims' pier_pitch)."""
+    want = LDP.ring_dims(Ctx())["pier_pitch"]
+    return abs(C.PIER_PITCH - want) < TOL, f"pier pitch {C.PIER_PITCH:.4f} is the drum's {want:.4f}"
+
+
+def check_outline():
+    """Catches an outer outline that isn't the shaft offset by COLLAR_PROUD (each edge parallel at that distance)."""
+    worst = 0.0
+    n = len(SHAFT)
+    for i in range(n):
+        a, b = SHAFT[i], SHAFT[(i + 1) % n]
+        nrm = F.edge_normal(a, b)
+        for p in (OUT.outline[i], OUT.outline[(i + 1) % n]):
+            worst = max(worst, abs((p[0] - a[0]) * nrm[0] + (p[1] - a[1]) * nrm[1] - V.COLLAR_PROUD))
+    return worst < TOL, f"outer edges parallel to the shaft's at COLLAR_PROUD {V.COLLAR_PROUD} (off {worst:.2e})"
+
+
+def outward(p, i):
+    """How far plan point p lies outside outer edge i."""
+    a, b = OUT.outline[i], OUT.outline[(i + 1) % len(OUT.outline)]
+    nrm = F.edge_normal(a, b)
+    return (p[0] - a[0]) * nrm[0] + (p[1] - a[1]) * nrm[1]
+
+
+def check_faces():
+    """Catches stone under the head standing proud of the outer outline, or piers short of it (measured from rows)."""
+    piers = [s for s in SOLIDS if s.component == C.COMPONENT_PIER]
+    n = len(OUT.outline)
+    proud = max(outward(p, i) for s in piers for p in s.corners for i in range(n) if 0 <= i)
+    on_face = [max(outward(p, i) for s in piers for p in s.corners) for i in range(n)]
+    ok = proud < TOL and all(abs(x) < TOL for x in on_face)
+    return ok, f"piers reach the outer face on every edge and nowhere past it (proud {proud:.2e})"
+
+
+def check_top():
+    """Catches a deck that isn't flat at z1, or anything standing on the walkable top along a run (the terrace's
+    COLLAR_PROUD), sampled at each edge's middle from the outer face to the shaft."""
+    deck = [s for s in SOLIDS if s.component == C.COMPONENT_DECK]
+    tops = {round(s.hi[2], 6) for s in deck}
+    head = Z1 - V.BAND_H
+    bottoms = {round(s.lo[2], 6) for s in deck}
+    n = len(OUT.outline)
+    blocked = 0
+    for i in range(n):
+        a, b = OUT.outline[i], OUT.outline[(i + 1) % n]
+        nrm = F.edge_normal(a, b)
+        mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+        for k in range(1, 10):
+            d = V.COLLAR_PROUD * k / 10
+            col = box_solid((mid[0] - nrm[0] * d, mid[1] - nrm[1] * d, Z1 + V.BAND_H / 2 + TOUCH),
+                            ((1, 0, 0), (0, 1, 0), (0, 0, 1)), (TOUCH, TOUCH, V.BAND_H / 2))
+            blocked += sum(1 for s in SOLIDS if near(s, col, 0) and gap(s, col) < -TOL)
+    ok = tops == {round(Z1, 6)} and bottoms == {round(head, 6)} and blocked == 0
+    return ok, f"deck flat at z1 {Z1:.3f} from {head:.3f}; walkable width {V.COLLAR_PROUD} clear ({blocked} blocked)"
+
+
+def check_floating(solids):
+    """Catches a part touching no stone, or stone not tied to the street through other stone (oriented boxes)."""
+    stone = [s for s in solids if s.finish == V.STONE]
+    grounded = {s.index for s in stone if s.lo[2] <= Z0 + TOUCH}
+    todo = [s for s in stone if s.index in grounded]
+    while todo:
+        cur = todo.pop()
+        for s in stone:
+            if s.index not in grounded and near(cur, s, TOUCH) and gap(cur, s) <= TOUCH:
+                grounded.add(s.index)
+                todo.append(s)
+    tied = [s for s in stone if s.index in grounded]
+    loose = [s.index for s in solids if s.finish != V.STONE
+             and not any(near(s, t, TOUCH) and gap(s, t) <= TOUCH for t in tied)]
+    ok = len(grounded) == len(stone) and loose == []
+    return ok, f"stone tied to the street ({len(grounded)} of {len(stone)}), every other part on it ({len(loose)} loose)"
+
+
+def check_x_planes():
+    """Catches an X's two diagonals in one plane (their crossing faces would z-fight)."""
+    xs = [s for s in SOLIDS if s.component == C.COMPONENT_X]
+    pairs = [(xs[k], xs[k + 1]) for k in range(0, len(xs), 2)]
+    worst = math.inf
+    for a, b in pairs:
+        n = a.axes[1]   # the depth axis (local Y along the face's normal)
+        worst = min(worst, abs(TR.dot(TR.sub(b.centre, a.centre), n)))
+    return len(xs) % 2 == 0 and worst >= C.SET - TOL, f"each X's diagonals {worst:.3f} apart in depth ({len(xs)} bars)"
+
+
+def hole_box(shaft_edge, s_mid, w, z0, z1):
+    """A hole's open box through the collar on outer edge i, shrunk by CLEAR."""
+    a, b = OUT.outline[shaft_edge], OUT.outline[(shaft_edge + 1) % len(OUT.outline)]
+    u = TR.unit((b[0] - a[0], b[1] - a[1], 0.0))
+    nrm = F.edge_normal(a, b)
+    centre = (a[0] + u[0] * s_mid - nrm[0] * V.COLLAR_PROUD / 2, a[1] + u[1] * s_mid - nrm[1] * V.COLLAR_PROUD / 2,
+              (z0 + z1) / 2)
+    axes = (u, (-nrm[0], -nrm[1], 0.0), (0.0, 0.0, 1.0))
+    return box_solid(centre, axes, (w / 2 - CLEAR, V.COLLAR_PROUD / 2 - CLEAR, (z1 - z0) / 2 - CLEAR))
+
+
+def holes():
+    """Two holes: one on the street on edge 0, one over a sill on edge 2, each a drum pitch wide."""
+    out = []
+    head = Z1 - V.BAND_H
+    for i, z0, z1 in ((0, Z0, (Z0 + head) / 2), (2, Z0 + 2 * V.FRAME_W, head - 2 * V.FRAME_W)):
+        a, b = OUT.outline[i], OUT.outline[(i + 1) % len(OUT.outline)]
+        mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+        out.append((i, math.dist(a, b) / 2, C.Hole((mid[0], mid[1], (z0 + z1) / 2), F.edge_normal(a, b),
+                                                    C.PIER_PITCH, z1 - z0)))
+    return out
+
+
+def check_holes():
+    """Catches a part left inside a hole's open box, a hole without its bronze surround, or what the hole displaces
+    left floating."""
+    spec = holes()
+    rows, _, _, out = build(tuple(h for _, _, h in spec))
+    solids = [Solid(rows, i) for i in out.parts]
+    inside = 0
+    for i, s_mid, h in spec:
+        box = hole_box(i, s_mid, h.w, h.at[2] - h.h / 2, h.at[2] + h.h / 2)
+        inside += sum(1 for s in solids if near(s, box, 0) and gap(s, box) < -TOL)
+    surround = sum(1 for s in solids if s.component == C.COMPONENT_SURROUND)
+    floating_ok, floating = check_floating(solids)
+    want = 2 * (2 + 1) + 1   # each hole: two jambs and a head; the raised hole adds its sill
+    ok = inside == 0 and surround == want and floating_ok
+    return ok, f"holes open ({inside} parts inside), {surround} surround bars, {floating}"
+
+
+def check_bad_holes():
+    """Catches a hole into the head or across a corner pier accepted instead of refused with its reason."""
+    a, b = OUT.outline[0], OUT.outline[1]
+    nrm = F.edge_normal(a, b)
+    refused = 0
+    head = Z1 - V.BAND_H
+    for at, w in ((((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, head), C.PIER_PITCH), ((a[0], a[1], head / 2), C.PIER_W)):
+        try:
+            build((C.Hole((at[0], at[1], at[2]), nrm, w, C.PIER_W),))
+        except ValueError:
+            refused += 1
+    return refused == 2, f"a hole into the head and one over a corner refused ({refused} of 2)"
+
+
+def check_eave_line():
+    """Catches an eave line that isn't a closed ring of unit outward normals for the show."""
+    pts = OUT.eave_line
+    ok = len(pts) > 2 and pts[0] == pts[-1]
+    ok = ok and all(abs(TR.length(nrm) - 1) < TOL and nrm[2] == 0 for _, nrm in pts)
+    return ok, f"eave line closed with unit normals ({len(pts)} nodes)"
+
+
+def lip_report():
+    """How far the eave's lip stands in over the deck near the vertices (the usable width's loss there)."""
+    eave = [s for s in SOLIDS if s.component == C.COMPONENT_EAVE]
+    n = len(OUT.outline)
+    worst = 0.0
+    for s in eave:
+        for p in s.corners:
+            if p[2] > Z1 + TOL:
+                worst = max(worst, -max(outward(p, i) for i in range(n)))
+    return worst
+
+
+def main():
+    results = [check_rhythm(), check_outline(), check_faces(), check_top(), check_floating(SOLIDS), check_x_planes(),
+               check_holes(), check_bad_holes(), check_eave_line()]
+    bad = 0
+    for passed, msg in results:
+        bad += 0 if passed else 1
+        print(("PASS " if passed else "FAIL ") + msg)
+    comps = {}
+    for s in SOLIDS:
+        comps[s.component] = comps.get(s.component, 0) + 1
+    print(f"parts: {len(OUT.parts)} for a {SIZE_W:g} x {SIZE_D:g} base chamfered {CHAMFER:g}, {Z0:g} to {Z1:g}: "
+          + ", ".join(f"{k} {v}" for k, v in sorted(comps.items())) + f"; lip in over the deck at most "
+          f"{lip_report():.2f} near the vertices")
+    print("ALL PASS" if bad == 0 else f"{bad} FAILED")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
