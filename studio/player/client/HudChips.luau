@@ -23,12 +23,12 @@
 --     in any role.
 --     `root` is a TextButton; `icon` and `key` are the drawn icon and cap when asked for. Corners fully round.
 --     Shapes: Chip `height` tall, ChipPaddingX each side of its label, as wide as its content (AutomaticSize X);
---     RowAction RowActionWidth wide, label centred; Footer and Cancel its parent's width, label centred (Cancel: the
---     CancelFill face, its ring the spec's matching border drawn over that fill, HudLayout.over of the fill on itself,
---     so it reads as a lighter edge; the label lit); Square `height` square, an icon only. On RowAction, Footer and
---     Cancel the label fills the chip's width less ChipPaddingX each side and any icon and key cap (with their gaps),
---     its words centred on one line and cut short at the end when too long (TextTruncate AtEnd), so a long label never
---     spills.
+--     RowAction RowActionWidth wide (or `width?` px: a row actions' column sized to its widest label), label centred;
+--     Footer and Cancel its parent's width, label centred (Cancel: the CancelFill face, its ring the spec's matching
+--     border drawn over that fill, HudLayout.over of the fill on itself, so it reads as a lighter edge; the label lit);
+--     Square `height` square, an icon only. On RowAction, Footer and Cancel the label fills the chip's width less
+--     ChipPaddingX each side and any icon and key cap (with their gaps), its words centred on one line and cut short at
+--     the end when too long (TextTruncate AtEnd), so a long label never spills.
 --     States, each the role's (ButtonRoles.paint): Rest its rest ring and text (Secondary's: ring Rest, text
 --     Secondary); Lit its lit ring (or the accent) and text (Secondary's: ring Lit, text Primary); Unavailable, for
 --     every role, the glass with the ring and text Disabled; it still sinks a press (Active), so the press never
@@ -89,6 +89,7 @@ export type ChipOptions = {
 	keep: string?,
 	maxWidth: number?,
 	pressable: boolean?,
+	width: number?,
 	role: HudNames.ButtonRole?,
 	onActivated: (() -> ())?,
 }
@@ -357,14 +358,15 @@ function HudChips.text(handle: Chip | Pill, text: string)
 	HudText.text(handle.label, text)
 end
 
--- a chip's size for its kind, `h` px tall; ChipPaddingX inside a Chip's sides (the others centre their label)
-local function shape(root: TextButton, kind: HudNames.ChipKind, h: number)
+-- a chip's size for its kind, `h` px tall (a RowAction `w` px wide); ChipPaddingX inside a Chip's sides (the others
+-- centre their label)
+local function shape(root: TextButton, kind: HudNames.ChipKind, h: number, w: number)
 	if kind == ChipKind.Chip then
 		root.Size = UDim2.fromOffset(0, h)
 		root.AutomaticSize = Enum.AutomaticSize.X
 		row(root, HudLook.number(N.ChipPaddingX))
 	elseif kind == ChipKind.RowAction then
-		root.Size = UDim2.fromOffset(HudLook.number(N.RowActionWidth), h)
+		root.Size = UDim2.fromOffset(w, h)
 		row(root)
 	elseif kind == ChipKind.Square then
 		root.Size = UDim2.fromOffset(h, h)
@@ -424,7 +426,11 @@ function HudChips.chip(parent: Instance?, opts: ChipOptions): Chip
 	local root: TextButton = HudText.new("TextButton", nil, { text = "" })
 	root.BorderSizePixel = 0
 	root.Active = true -- it sinks every press in every state (HudChips.state)
-	shape(root, kind, if opts.height ~= nil then opts.height else tokens.height)
+	if opts.width ~= nil and kind ~= ChipKind.RowAction then
+		warn("HudChips.chip: width applies to a RowAction only; this kind keeps its own width")
+	end
+	local w = if opts.width ~= nil then opts.width else HudLook.number(N.RowActionWidth)
+	shape(root, kind, if opts.height ~= nil then opts.height else tokens.height, w)
 	focusRing(root, tokens.focus)
 	HudLook.corner(root)
 	local icon = iconOf(root, opts.icon, TEXT_ROLE[State.Rest])

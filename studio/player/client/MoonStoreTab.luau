@@ -1,13 +1,14 @@
 --!strict
 -- The MOON panel's STORE tab (brief 61 item 15; README section 30): what MOONLIGHT sells for Robux, in three sections
--- (MoonStoreRules.sections): PASSES, MOON PACKS and MOMENTS. Every row is one line, Kit.MoonPanel's spacing: the name at the
--- left, its price chip ("R$ 499") and its row action in the row actions' column; a row's blurb (its Line) sits under it in
--- Secondary words on one line, cut short at its end. A pass shows OWNED once held; a product with no id yet (Kit.Store's Id)
--- is dimmed and has no action. A pack's second row is GIFT, with the picker of the other players in this server below it
--- while GIFT is lit (MoonRules.giftTo; the same picker as SHOP's). MOMENTS shows the moment on show (NOW) and the ones
--- waiting (NEXT) from State; BUY reads FULL while the server's queue is full, and the confetti's BUY (and its FREE row, the
--- VIP's daily one) is dimmed outside ECLIPSE (the local player's InClubAttribute, the DANCE HUD's venue flag; the server
--- checks).
+-- (MoonStoreRules.sections): PASSES, MOON PACKS and MOMENTS. Every row is one line, Kit.MoonPanel's spacing: the name
+-- at the left, its row action in the row actions' column and its price once: on its BUY ("BUY R$ 499", a Robux spend),
+-- else as a price chip ("R$ 499") before the column (OWNED, or no id yet); a row's blurb (its Line) sits under it in
+-- Secondary words on one line, cut short at its end. A pass shows OWNED once held; a product with no id yet
+-- (Kit.Store's Id) is dimmed and has no action. A pack's second row is GIFT, with the picker of the other players in
+-- this server below it while GIFT is lit (MoonRules.giftTo; the same picker as SHOP's). MOMENTS shows the moment on
+-- show (NOW) and the ones waiting (NEXT) from State; BUY reads FULL while the server's queue is full, and the
+-- confetti's BUY (and its FREE row, the VIP's daily one) is dimmed outside ECLIPSE (the local player's InClubAttribute,
+-- the DANCE HUD's venue flag; the server checks).
 --   MoonStoreTab.render(b, draw)   tab box b drawn from draw.state (b already cleared)
 -- The requests are the profile server's actions (Kit.Profile.Actions), sent through draw.send: BuyRobux (kind, key,
 -- recipient user id or nothing) and FreeMoment. The tab redraws when the player enters or leaves ECLIPSE (a connection
@@ -107,7 +108,9 @@ end
 
 local function drawRow(sec: Frame, r: Row, draw: Draw)
 	local main = r.main
-	line(sec, r.name, r.chip, r.dim, main, if main ~= nil and main.act == ACT.Buy then buyTap(r, draw) else nil, draw)
+	-- the price shows once: on a Robux spend's button, else as the row's chip
+	local chip = if main ~= nil and main.robux == true then nil else r.chip
+	line(sec, r.name, chip, r.dim, main, if main ~= nil and main.act == ACT.Buy then buyTap(r, draw) else nil, draw)
 	describe(sec, r.blurb, r.dim, draw)
 	local free = r.free
 	if free ~= nil then

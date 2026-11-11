@@ -3,8 +3,9 @@
 -- are made of, in the house look (Kit.Display through HudText) at Kit.MoonPanel's spacing. MoonHud makes one Look with
 -- new() and hands it to MoonPanel and to each tab's module.
 --   MoonLook.new(V, D) -> Look   V reads Kit.MoonPanel by name, D Kit.Display (each a Configuration's attributes)
---   look.<spacing>               panelPad, sectionGap, rowGap, labelH, chipH (Kit.MoonPanel), ringWidth and actionW (a
---                                row action's width, RowActionWidth) (Kit.Display)
+--   look.<spacing>               panelPad, sectionGap, rowGap, labelH, chipH (Kit.MoonPanel), ringWidth (Kit.Display)
+--                                and actionW (the row actions' column: MoonRules.actionWidth, RowActionWidth or
+--                                wider to fit the widest Robux spend's label)
 --   look.nameKeep                how the panel shows a player's name: a HudText.Keep reason (Typed, the name as typed) or
 --                                nil (the house capitals, as now); GIFT TO's names and OWNED's GIFT FROM tags read it
 --   look.round, look.cardCorner  a full round (the disc, chips and the toast's pill) and a card's CornerRadius
@@ -343,6 +344,7 @@ local function parts(look: Look)
 			text = a.text,
 			state = state,
 			role = roleOf(a),
+			width = look.actionW,
 			onActivated = onTap,
 		})
 		rightEnd(chip.root, f)
@@ -391,7 +393,7 @@ function MoonLook.new(V: any, D: any): Look
 		labelH = V.LabelHeight,
 		chipH = V.ChipHeight,
 		ringWidth = D.RingWidth,
-		actionW = D.RowActionWidth,
+		actionW = MoonRules.actionWidth(V, D.RowActionWidth, D.TextAdvanceEstimate),
 		nameKeep = nil,
 		round = UDim.new(0.5, 0),
 		cardCorner = UDim.new(0, V.CornerRadius),

@@ -13,6 +13,7 @@
 local MoonRules = require("../client/MoonRules")
 local MoonNames = require("../client/MoonNames")
 local MoonHudState = require("../client/MoonHudState")
+local HudLayout = require("../client/HudLayout")
 local Catalogue = require("../../build/Catalogue")
 local EmoteList = require("../EmoteList")
 
@@ -932,6 +933,31 @@ test("Kit: the STORE tab and SHOP's premium rows on Kit.Store as it stands (a pr
 		want += 1
 	end
 	eq(premium, want, "every Kit.Store item is a premium row in SHOP")
+end)
+
+-- docs/ops/ui-loop.md's worst case: no real string is cut short. The row actions' column fits BUY and SEND with every
+-- Kit.Store price and with RobuxWidestPrice (the rule's 5-digit price), by HudText's offline width bound
+-- (HudLayout.estimateWidth at Kit.Display.TextAdvanceEstimate) at the button's text size
+local WORST_DIGITS = 5
+test("Kit: the row actions' column fits every Robux spend's label, the 5-digit worst case too", function()
+	local D = Kit.Display
+	local w = MoonRules.actionWidth(M, D.RowActionWidth, D.TextAdvanceEstimate)
+	eq(w % D.Unit, 0, "the column on the grid")
+	truthy(w >= D.RowActionWidth, "never under RowActionWidth")
+	truthy(#tostring(M.RobuxWidestPrice) >= WORST_DIGITS, "RobuxWidestPrice is the 5-digit worst case")
+	local prices = { M.RobuxWidestPrice }
+	for _, group in { Kit.Store.Passes, Kit.Store.Packs, Kit.Store.Moments, Kit.Store.Items } do
+		for _, entry in group do
+			table.insert(prices, entry.Robux)
+		end
+	end
+	for _, price in prices do
+		for _, word in { M.Buy, M.Send } do
+			local text = string.format(M.RobuxActionFormat, word, MoonRules.robux(price, M))
+			local need = HudLayout.estimateWidth(text, M.ChipTextSize, D.TextAdvanceEstimate) + 2 * M.ChipPaddingX
+			truthy(need <= w, text .. " fits the column")
+		end
+	end
 end)
 
 -- the user's look round (brief 36, 07): MOON and the 56 px figure on one baseline. Both are bottom-aligned in the

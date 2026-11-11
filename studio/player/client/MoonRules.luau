@@ -122,12 +122,20 @@
 --   MoonRules.settled(was, now)            -- whether two frames' readings ({ at, canvas, window }: the row's place on
 --                                          -- the canvas, the canvas's and the window's heights) are the same, so the
 --                                          -- layout has settled; false without the earlier one
+--   MoonRules.actionWidth(T, rowActionWidth, advance)
+--                                          -- the row actions' one column's px: rowActionWidth (Kit.Display's
+--                                          -- RowActionWidth), or wider to fit the widest Robux spend label (BUY or
+--                                          -- SEND with RobuxWidestPrice) at ChipTextSize, by HudLayout.estimateWidth
+--                                          -- at `advance` (Kit.Display's TextAdvanceEstimate, a bound above the HUD
+--                                          -- face's advance), as MoonRules.chipWidth rounds it
 --   MoonRules.pricedWidth(nameW, priceW, T)
 --                                          -- a dimmed shop item's chip (a DANCE panel chip): its name nameW px wide,
 --                                          -- RowGap, then its smaller price priceW px wide on the same row, as
 --                                          -- MoonRules.chipWidth rounds them
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonRules. Mirror of studio/player/client/MoonRules.luau in the
 -- project folder.
+local HudLayout = require("./HudLayout")
+
 local MoonRules = {}
 
 local GROUP = 3 -- digits between a number's separators
@@ -781,6 +789,16 @@ end
 
 function MoonRules.chipWidth(textW: number, T: Words): number
 	return math.ceil((textW + 2 * T.ChipPaddingX) / T.Unit) * T.Unit
+end
+
+function MoonRules.actionWidth(T: Words, rowActionWidth: number, advance: number): number
+	local price = MoonRules.robux(T.RobuxWidestPrice, T)
+	local widest = 0
+	for _, word in { T.Buy, T.Send } do
+		local text = string.format(T.RobuxActionFormat, word, price)
+		widest = math.max(widest, HudLayout.estimateWidth(text, T.ChipTextSize, advance))
+	end
+	return math.max(rowActionWidth, MoonRules.chipWidth(widest, T))
 end
 
 function MoonRules.grid(contentW: number, T: Words): (number, number, number)
