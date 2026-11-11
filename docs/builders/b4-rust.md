@@ -6,32 +6,67 @@ updates this file at each step end and before the director stops or compacts. Th
 
 ## Live state
 
-- **Brief:** `docs/prompts/62-rust-tooling.md`. Rules: `docs/ops/rules.md` "Tooling is Rust", "Computed-result cache",
-  "Construction architecture".
-- **Landed:** item 1 (workspace, `common`: machine lock port, run log, status; `which_suites.py` treats `tools/rs/`
-  as covered by `tools/rs/check.sh`, which `land.sh` step 3 runs) at main bb7275857; item 2 (`mjob`, `mstatus`,
-  multi-slot takes through the `.multi` lock) at main 415ee9b9a. Both pushed without land.sh by the director's call
-  (main's full suite red after brief 60's train, outside this range); land.sh is the route again once main is green.
-- **Worktrees:** `../k-bbq-roblox-b4-rust` on `b4-62-rust` (the integration branch for the crates); crate branches
-  `b4-62-geom` (geom, spatial: in progress), `b4-62-graph` (cache, graph: f300c794e), `b4-62-rand` (pyrandom, checks:
-  5404330f6), each in `../k-bbq-roblox-b4-<name>`; `../k-bbq-roblox-b4-land` (item 1's landing, done).
-- **Next:** merge the crate branches into `b4-62-rust`, then poly (2D), kit and luaupage, then seoul-core and Roof's
-  interface nodes.
-- **Follow-ups queued:** `checks`' summary line must not contain the word FAIL (mjob's grep counts it); `graph`'s
-  `CODE_HASH` should cover `Cargo.lock`; `pyrandom` string seeds (SHA-512 seeding) for district, maple and skyceiling
-  at item 5; the tier table is built from `docs/detail-notes/62/check-review.md` once the director sends the final
-  table (retired checks aren't ported).
-- **The tier table is final** (the director, a3b5860d1): build it from `docs/detail-notes/62/check-review.md` plus
-  `docs/detail-notes/62/check-review-corrections.md` (about 740 checks after merging three duplicates), correcting
-  wrong descriptions rather than copying them, and add a new whole-place part-cap check, tiered blocking. Built with
-  seoul-core (each Python check mapped to its Rust check id).
-- **Named acceptance case for Roof** (the user, brief 60 Corrections): SKY GATE's skin hole and 0.608 joint at its
-  10-stud step at the seat-line corner (S 27 to 81 degrees steep), which no Python skin placement closes, wait for the
-  Rust roof; closure-by-construction skin must close it, shown as its own case in the Roof diff report. b3's analysis:
-  `scratchpad/b3/impl-gaps.md`.
+- **Brief:** `docs/prompts/62-rust-tooling.md`. Rules: `docs/ops/rules.md` "Tooling is Rust" (all future work on the
+  Rust tooling; improvements in scope; parity on outputs), "Computed-result cache", "Construction architecture", "Code
+  quality" "The fast gate".
+- **Split (the director, 2026-11-11):** b4 keeps the tools (the fast gate, the Rust which_suites with its switch and Kit
+  narrowing, the hold file, mjob, mstatus, mwait, the gate-runner switch); **b5 takes the Rust seoul rewrite** (item 3)
+  and then item 5 (the other generators), from "Rust seoul hand-over" below.
+- **On main:** items 1 and 2 (workspace, `common`, `mjob`, `mstatus`), `mwait` (installed at `~/.cargo/bin/mwait`),
+  the whole-tree stop (e3b3ceae2), and the crates `cache`, `checks`, `geom`, `graph`, `kit`, `luaupage`, `planar`,
+  `poly`, `pyrandom`, `spatial`.
+- **In progress (b4's tools):** `b4-62-which` (Rust which_suites, byte-parity run over 179 cases), `b4-62-gate` (the fast
+  gate: incremental, cached, one pass; parity batches over five main commits then the switch, whose guard.py diff goes
+  to the director), `b4-62-hold` (the hold file: `places.sh hold`, honoured by run_suites, which_suites, land.sh and
+  seoul_plan; built on the trap commit).
 - **Toolchain:** `1.99.1-aarch64-apple-darwin` (rustfmt, clippy).
-- **Seoul commits on main to carry into the Rust design:** since e25a6f24c (the survey's sha); listed as the Roof work
-  starts.
+
+## Rust seoul hand-over (to b5, 2026-11-11)
+
+- **Done:** the approved plan (below, "Plan: the construction crates and seoul", with the director's answers and
+  arch-fable's proposals adopted, deferred or rejected); the shared crates on main (interfaces next); no seoul code on
+  main yet.
+- **In flight when handed over** (b4's helpers, each one commit on its own branch from main 1f942d9d6, finishing at a
+  clean point and pushed for b5): `b4-62-score` (seoul-core: archive, frames, rows, elements, page assembly with the
+  Elements table, per-element compaction, the tolerance table, a decode and re-assemble round trip of the committed
+  pages); `b4-62-tiers` (the Seoul tier table, below); `b4-62-diff` (`plandiff`, the per-element diff report: added,
+  removed, moved over 0.1 stud, joined counts, regions such as "former ACCEPT regions", named cases such as SKY GATE's
+  corner); a read-only port spec for Roof's interface nodes at `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/roof-interfaces-spec.md` (the tower face query over
+  the roof band, `joints_at`, `rig_envelopes`, the seat constants, roof `inputs`). Their shas go to the director as
+  they land on the branches.
+- **Interfaces to build on** (each crate's `lib.rs` docs are the contract; `tools/rs/README.md` lists them):
+  - `geom`: `Vec2`, `Vec3`, the lattice (`Milli`, integer thousandths; `snap`), `Frame` (rows.md's exact transform),
+    `Aabb3`, `Solid` (Block, Wedge, Cylinder, Ball, ConvexHull, Prism, Capsule; `support`, `inflate`), `sat::overlap`
+    (the Python's SAT), `gjk::distance` and `proximity`, `cut::cut_linear`.
+  - `poly` (2D on `geom::Vec2`: clip, subtract convex, offsets, triangulate, convex parts, strip fill, rect fits,
+    boxes, spans) and `planar` (`cut_panel`, `coplanar`).
+  - `spatial`: `Grid3` (insert, remove, query, pairs).
+  - `graph`: `NodeId` (`<tool>.<section>.<kind>.<key>`), `Node::new(id, kind, code, params, inputs, build)`,
+    `Graph`, `select_only`, `select_element`, `Executor::new(&pool, Option<&Cache>, workers).run`, early cutoff,
+    `Manifest`, `tile_inputs` (keep-out tiles); `encode`/`decode` (postcard).
+  - `cache`: `Fingerprint`, `FingerprintBuilder`, `Cache` under `<worktree>/cache/<tool>/`, `code_hash_with_files`
+    (include the workspace `Cargo.lock`).
+  - `checks`: `CheckId`, `Tier`, `TierTable` (blocking by default for unlisted ids), `Outcome`, `Report` (PASS, FAIL,
+    WARN, EXCEPTED lines; the tally; `exit_code`); caller text may not contain FAIL or WARN.
+  - `kit`: `Kit::load`, typed lookups by path, `fingerprint(path)` per entry (static evaluation of Kit.luau, KitPalette
+    and Plan; 30 ms).
+  - `luaupage`: the value model, `Page`, `PageSet::split` at element boundaries (StyLua-formatted output, no
+    subprocess), `read_tree` (reads all SeoulPlan pages in 0.6 s).
+  - `pyrandom`: CPython 3.9's `random.Random` exactly (int seeds; string seeds not yet: district, maple, skyceiling).
+  - `common`: the machine pool (`Pool`, `take_many` for several slots), `runlog`, `status`; `mjob` and `mwait`.
+- **Tier table source:** `docs/detail-notes/62/check-review.md` (the user's "Accept, two tweaks") plus
+  `docs/detail-notes/62/check-review-corrections.md` (the director's rulings), and a new whole-place part-cap check,
+  blocking (`b4-62-tiers` builds it).
+- **Acceptance (brief 62 item 3):** zero blocking FAILs per section; the diff report reviewed by the director (with
+  "former ACCEPT regions" as one block); a Play look in a test place built from the Rust pages; the named case SKY
+  GATE's seat-line corner (b3's `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b3/impl-gaps.md`; corner at plan (1530.8, -410), the 0.608 joint at (1528.05,
+  -418.09), course 85) closed by construction. The Luau side (`SeoulRows.build` element filter and stamps,
+  `SeoulGraft` pairing by element id, the deploy reading the Elements table) is the seoul owner's, landing with the
+  switch.
+- **Seoul commits to carry over:** none with design intent since the plan's start sha e25a6f24c (only the Roof9 page
+  drop and its revert, and b4's `seoul_fork.py` process-group stop, which the Rust executor does natively). Pending
+  from others: b2's towerfix2 regeneration and b3's second-pass notes for E, the near-foot slot at GUST and SKY GATE
+  (`/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b3/impl-E.md`). b5 keeps this list from here.
 
 ## Plan: the construction crates and seoul (brief 62 item 3, item 5; rules.md "Construction architecture")
 
