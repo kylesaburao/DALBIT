@@ -86,29 +86,59 @@ the role passes can't be bought yet (MOON unlocks work).
   verb is the role check, no JobRoles.GrillFor.Cook); an unpaid finish runs Service.finish without done; the idle drop
   line NOTHING TO GRILL YET. g2 binds both hooks.
 
-**In flight:** item 37 (TestPlace held since 2026-11-11): the 24 icon renders into
-`/Users/kyle/Documents/MOONLIGHT/uploads/icons-61/` (gold edge Palette.Gold for passes, cyan Palette.BlueLed for products),
-then one Play run (DJ deck and MIX items left out: item 59 redesign).
+- 2026-11-11 session (builder g1, gameplay director "main"), all on main:
+  - b7bf2ca48: Kitchen.STATE names; Jobs and JobPress compare tickets against Kitchen.STATE.Ready (the PASS card and Match
+    were dead: Kit.Food.Kitchen.Ready does not exist).
+  - 5d4760e69: ClubMoments.inEclipse over Kit.clubBox (confetti could never be bought); LinePress.stamp creates the
+    payload on an NPC party's ticket; TablesidePress matches GrillFor jobs by TableJobs.party with the Grill spot;
+    TablesideHooks.grillStaff; the Work tick loop guards each step (warns once per distinct error).
+  - 2fdb32550: TopStack (top-centre pill stacking: ON SHIFT, its line, GOALS; Dj after Goals is g2's); the ON SHIFT
+    pill's second row shows the work goal only when it belongs to the shift's role (GoalsWorkId, items 84-87).
+  - 47c5a9b5c, af3c80251: the player-DJ seams (items 59-93): DeckHooks seat/unseat(Outcome Completed, Forfeit,
+    Left)/job/active/may/busy/renew/claimHall/line/remove; DeckSeats; the Forfeit and Completed ClockOut reasons
+    through ProfileShift; item 79 on our side (a DJ without the "Dj" unlock earns nothing, Completed never unlocks).
+  - bc4f42c11: studio/sound hand-over: Playlists.hand(zone) -> (key, start) / release(zone, endsAt), Handed_<zone>,
+    MusicSync holds a handed zone, setList waits for the release; the STAFF panel's PLAYER DJ ON with REMOVE DJ /
+    REMOVE AND BAR and /dj remove (SkyDj -> DeckHooks.remove); RoomAt (ReplicatedStorage.DalbitSound.RoomAt).
+  - 258fcf72e: the DJ console prompt on the hall side (MixLineSpot, tested on Plan); DeckHooks.may waits for Work's
+    attach (30 s); WorkAccess.mayRole true for STAFF before the profile loads.
+  - g1-moon-land: the wide MOON panel (items 83, 107-113, 121-128, 132, 134-136) and the HUD button roles (item 112:
+    Primary, Secondary, Tertiary, Spend, SpendMain, Robux, RobuxMain, Danger; RobuxGreen and DangerRed, HUD only),
+    selected tabs at a 14% Led tint, house-wide 44/52 px targets, day glass outdoors; see "MOON panel" below. Its sha is
+    in the landing message.
+  - Icons: 24 store icons in /Users/kyle/Documents/MOONLIGHT/uploads/icons-61/ (12 from the generated meshes, item 113),
+    upload_list.md beside them.
+- Item 88 (tool-based jobs) moved to builder g3, who edits DalbitWork, the WORK client and ProfileApi (owns) by
+  agreement; slice 1 is on main (ce11e5fa0).
 
-**On hold:** item 37 (the icon renders and the Play run) until a test place opens.
+**MOON panel (shipped whole):** MoonLayout (scales p and s, modes, lanes, compact rect), MoonType tiers, MoonCard,
+MoonScroller, MoonParts, MoonPreview/MoonPreviewRules (ViewportFrame previews, live budget 2 wide / 1 compact, lit-look
+glow frames), MoonPaneRules/MoonPane (States A-S; CONFIRM with the price; gifts confirm the recipient by name; answers on
+DalbitProfile's Result remote with GiftTargets, BuyAnswerSeconds timeout), MoonShopTab/MoonOwnedTab, MoonStoreTab
+(focusOn), MoonAlbumTab/MoonStatsTab/MoonEventsTab on MoonContentRules, MoonGlass (day glass outdoors), MoonInput
+(LB/RB/B), the tab contract (MoonTabs.register sizing Full/Pane/Content), TopStack rows and the staff banner hidden while
+open. Plan and gaps: the build plan was a scratch file; the decisions are brief 61 items 134-136.
 
 **Open items:**
-- Item 37's Play list (below).
-- (Held for item 59, the DJ redesign: no deck code.) Switch `FrontJobs.onPad` (the DJ DROP job) to mb2's `MixRules.landed(phrases, pressAt, padSeconds, tolerance)` once
-  mb2's MIX merge puts it on main (it lands after mb2's tableside merge; same meaning as `JobRules.dropLanded`, which
-  stays in place unused, add-only). mb2 sends the sha.
-- PERFECT DISHES STATS row: the director asks the user; a small add if yes.
-- The user's ids: passes and products into Kit.Store (through m1); mesh ids into `tools/meshes/ids.json` and a
-  regenerated CatalogueMeshes (mb3); the three premium animations' ids, then their catalogue entries and DanceBeats
-  entries (period 2, 4 beats, phase 0, not airborne) for SKY STEP and FLOAT.
-- SEAT VIP serves VIP-pass players' requests at the host desk only: no NPC party is routed to a VIP booth.
-- `Profile.server.luau`, `ProfileRules.luau` and `ProfileParts.luau` are not `--!strict` (each at 0 new diagnostics;
-  strict needs a typed rewrite). `HostDesk.luau` is 1,209 lines, unchanged by this brief (its VIP seams are in
-  `HostDeskVip.luau`); it still wants a split.
-- `Kit.Sound.Assets.HypeCheer` volume 0.6 is a starting value for the Play run.
+- Nothing is Play-tested by us (item 137: the user plays it). Expect findings on: the MOON panel at every size, previews
+  and the glow, gamepad focus rings, the DJ console prompt's reach, the hand-over (two clients), the STAFF PLAYER DJ ON row.
+- MOON panel gaps: MoonPane does not draw MoonStoreRules' PaneItem.extras (VIP set and filter tracks, moment rows, perk
+  lines, "BECOMES"); FULL and ECLIPSE ONLY replace a tile's price; MoonFixture skipped; the body cross-fade not built;
+  README section 30 not updated; MoonPaneRules is ~930 lines (split before adding); a VIP title draws in Led (needs a
+  HudText colour role from its owner).
+- DJ: SkyStaff is set after an async group check (a staff player can be refused for a moment at join); access.locks has
+  no profile before it loads (the DJ chip may draw locked); the NPC DJ may flicker once at a handover (a studio/npc
+  transfer call fixes it); `Sky.server.luau` is over the split size (1,021 lines); Workspace.README's sound section
+  lacks Handed_, hand/release and RoomAt.
+- `Profile.server.luau` (961 lines, not --!strict) needs a split and a typed rewrite before more is added.
+- PERFECT DISHES: counter only (the user, items 84-87); no STATS row.
+- `sky/tests/drones.luau` fails on main since the Towers regeneration (a swarm's clearance from the towers): not ours.
+- The user's ids: passes and products into Kit.Store; mesh ids (mb3's area); the three premium animations' ids, then their
+  catalogue and DanceBeats entries for SKY STEP and FLOAT.
+- SEAT VIP serves VIP-pass players at the host desk only; no NPC party is routed to a VIP booth.
+- `HostDesk.luau` is 1,209 lines and still wants a split.
 
-**Next steps for the replacement:** the open items above as their inputs arrive (ids from m1, mb2's MixRules sha), then
-item 37's Play run when m1 says a test place is open (a fresh Sonnet playtest per run, the list below).
+**Next steps for the replacement:** the user's Play findings come back as new work; then the open items above.
 
 ## Item 37 Play list
 - Store: test purchases of each pass/pack/moment/premium item; gift to a scripted second participant (incl. leaving before receipt); Pass_* attributes; GIFT hidden by policy.
