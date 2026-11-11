@@ -1,26 +1,29 @@
 #!/usr/bin/env python3
 """Where the stadium roof seats on the towers (studio/context/seoul_towers_roof_seat.py) on the plan core's real ctx,
 with every tower's design loft (as seoul_towers_loft_test switches it on): face_band's outline, facade depths, floor
-lines and drum-side facets for each tower over the roof's band; the separating-axis test on boxes and wedges; with a
-stub roof (STUB: springs on each design tower's drum-side face at STUB_Z on its bearing and its joint's two opening
-edges, an edge line SLOT_W off the outline through the spine's depth below it, between them, rising STUB_RISE at the
-bearing, an envelope STUB_REACH out from each spring), the shoes (one per spring, ids, sizes, front face on the
-bearing face; with the edge springs STUB_OUT off the outline, Proud, their shoes that much deeper, each front face
-SLOT_W from its spring's member end, each seated in the facade), slot_gap the least over the roof's band, the slot
-broken where a spine envelope passes (Spined) with check_slot passing, the seat's rows built on the design towers
-and every seat check passing on them (each spring's shoe, nothing meeting a shoe or an envelope, the slot following
-the edge, the shoes' front faces), the facade's count with the seat windows, a box on a facet outside the window
-caught by rule_hits, the envelope check's exempt rows the kit's fin and pilaster stone's only, nothing built for an
-archive tower; with a return on SKY GATE's nose (Tipped), its bearer in the
-plan, its plates' holes in the recess fill's cuts and every seat check (the bearer's too) passing; with SKY GATE's
-edge_r spring square to portal column 003's side face toward the arrival, SHOE_DEPTH out (Landed: the return's root on
-the column), its shoe seated wholly on that face, SHOE_DEPTH deep, and the other towers' seat lines unchanged, while
-a spring SKEW_DEG off the face's normal doesn't seat and a shoe past the face's end doesn't seat wholly; an edge
-shoe reaches the face (reach_proud on a square: a grazing spring's shoe deepened until its nearer back corner is SET
-past the face, one already in or one whose run misses left as it is; with GUST's edge_l spring GRAZE_DEG off tangent,
-GRAZE_OUT past where its shoe would reach, Grazed, its shoe seats only when the roof names its edge roles, the other
-shoes unchanged); without the roof, add builds nothing and prints one NOTE line, and the section's Facade carries no windows. Run from the repo
-root:
+lines and drum-side facets for each tower over the roof's band (a facet whose chord midpoint lies past the opening, as
+SKY GATE's nose sets them, an INFO); the separating-axis test on boxes and wedges. On today's kit towers, with the stub
+roof below: a shoe only for a spring whose back seats on an exposed member (a kit tower's stone takes the rest,
+STONE_SHOE_DEPTH), every seat check passing, the section's facade views counted, a kit tower's seat plan with no facade
+fill, recess or plan. Then off the kit (off_kit: the same records, ST.KIT None), with a stub roof (STUB: springs on each
+design tower's drum-side face at STUB_Z on its bearing and its joint's two opening edges, an edge line SLOT_W off the
+outline through the spine's depth below it, between them, rising STUB_RISE at the bearing, an envelope STUB_REACH out
+from each spring), the shoes (one per spring, ids, sizes, front face on the bearing face; with the edge springs STUB_OUT
+off the outline, Proud, their shoes that much deeper, each front face SLOT_W from its spring's member end, each seated
+in the facade), slot_gap the least over the roof's band, the slot broken where a spine envelope passes (Spined) with
+check_slot passing, the seat's rows built on the design towers and every seat check passing on them (each spring's shoe,
+nothing meeting a shoe or an envelope, the slot following the edge, the shoes' front faces), a box on a facet outside
+the seat window caught by rule_hits; with a return on SKY GATE's nose (Tipped), its bearer in the plan, its plates'
+holes in the recess fill's cuts and every seat check (the bearer's too) passing; with SKY GATE's edge_r spring square to
+portal column 003's side face toward the arrival, SHOE_DEPTH out (Landed: the return's root on the column), its shoe
+seated wholly on that face, SHOE_DEPTH deep, and the other towers' seat lines unchanged, while a spring SKEW_DEG off the
+face's normal doesn't seat and a shoe past the face's end doesn't seat wholly; an edge shoe reaches the face
+(reach_proud on a square: a grazing spring's shoe deepened until its nearer back corner is SET past the face, one
+already in or one whose run misses left as it is; with GUST's edge_l spring GRAZE_DEG off tangent, GRAZE_OUT past where
+its shoe would reach, Grazed, its shoe seats only when the roof names its edge roles, the other shoes unchanged). Back
+on the kit: the envelope check's exempt rows the kit's fin and pilaster stone's only, nothing built for an archive
+tower; without the roof, add builds nothing and prints one NOTE line, and the section's Facade carries no windows. Run
+from the repo root:
     python3 studio/context/tests/seoul_towers_roof_seat_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -42,6 +45,7 @@ import seoul_towers_loft as TL  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 import seoul_towers_facade_recess as RC  # noqa: E402
 import seoul_towers_facade_recess_geom as G  # noqa: E402
+import seoul_towers_fill_cuts as FC  # noqa: E402
 import seoul_towers_roof_seat as RS  # noqa: E402
 import seoul_towers_roof_seat_checks as RSC  # noqa: E402
 import seoul_towers_roof_brace as RB  # noqa: E402
@@ -74,6 +78,20 @@ TIP_BACK, TIP_LINE_DEG, TIP_LINE_LEN = 1.5, 45.0, 6.0   # the stub line crosses 
 GRAZE_TOWER, GRAZE_DEG, GRAZE_OUT = "Gust", 8.0, 0.5   # Grazed: the edge_l spring this far off tangent to the face,
                                                        # its shoe's nearer back corner this far out at its depth
 SQUARE_SIDE = 100.0                               # check_reach's square outline (room for a grazing run)
+
+
+@contextlib.contextmanager
+def off_kit():
+    """The design towers' records off the kit (ST.KIT None on today's design rings, as the brace suite's stand-in reads
+    SKY GATE): the seat's iteration 2 path (a shoe on every spring, the facade's own windows, recess cuts and slot
+    glass, the tip bearer on the facade) that a kit tower's stone leaves unbuilt. Every reader of the records goes
+    through seoul_towers.tower_records, so it is swapped for the call."""
+    records = ST.tower_records
+    ST.tower_records = lambda *args, **kw: [{**t, ST.KIT: None} for t in records(*args, **kw)]
+    try:
+        yield
+    finally:
+        ST.tower_records = records
 
 
 def report(ok, msg):
@@ -134,6 +152,15 @@ def check_face_band(ctx):
         nrm = RS.facet_normals(poly)
         facing = all(nrm[k][0] * (root[0] - poly[k][0]) + nrm[k][1] * (root[1] - poly[k][1]) > 0
                      for k in fb[RS.FB_DRUM_SIDE])
+        mid = ((poly[on][0] + poly[(on + 1) % len(poly)][0]) / 2, (poly[on][1] + poly[(on + 1) % len(poly)][1]) / 2)
+        off = DL.wrap(DL.angle_of(ctx, mid) - bearing)
+        half = j[TJ.J_OPENING][TJ.O_HALF]
+        if abs(off) > half:   # the contract's rule: a facet whose chord midpoint lies past the opening isn't drum side
+            report(facing and fb[RS.FB_CENTRE] == j[TJ.J_CENTRE] and on not in fb[RS.FB_DRUM_SIDE],
+                   f"{INFO} {key} face_band: the bearing meets facet {on} at a nose, its chord midpoint {off:.2f} "
+                   f"degrees off, past the opening's half angle {half:.2f}: drum side {fb[RS.FB_DRUM_SIDE]} leaves "
+                   f"it out, each facing the root")
+            continue
         report(on in fb[RS.FB_DRUM_SIDE] and facing and fb[RS.FB_CENTRE] == j[TJ.J_CENTRE],
                f"{key} face_band: drum side {fb[RS.FB_DRUM_SIDE]} holds the facet on the bearing ({on}), each "
                f"facing the root")
@@ -320,7 +347,7 @@ def check_landing(ctx, stub):
     landed = Landed(ctx)
     face = arrival_face(ctx, landed)
     sides = landed.bands[TIP_TOWER][RS.FB_MEMBER_SIDES]
-    pairs = list(zip(RS.shoes(ctx, landed), landed.roof_springs(ctx)))
+    pairs = RS.shoe_pairs(ctx, landed)
     shoe = next(s for s, sp in pairs if (sp[RS.SP_TOWER], sp[RS.SP_ROLE]) == (TIP_TOWER, ROLE_EDGE_R))
     seat = RSC.seat_of(shoe, sides)
     report(seat is not None and seat[RS.MF_ID] == COLUMN_003 and seat[RS.MF_OUT] == face[RS.MF_OUT]
@@ -388,7 +415,8 @@ def check_reach():
     away = dict(base, **{RS.SP_POINT: (SQUARE_SIDE * 2, SQUARE_SIDE / 2, STUB_Z), RS.SP_DIR: (-1.0, 0.0)})
     report(abs(got - want) <= TR.UNIT_EPS and near < SQUARE_SIDE and SQUARE_SIDE - near <= ST.SET
            and inside == 0.0 and RS.reach_proud(away, 0.0, square) == 0.0,
-           f"reach_proud: a spring GRAZE_DEG {GRAZE_DEG} off tangent, its back corner GRAZE_OUT {GRAZE_OUT} out, deepens "
+           f"reach_proud: a spring GRAZE_DEG {GRAZE_DEG} off tangent, its back corner GRAZE_OUT {GRAZE_OUT} out, "
+           f"deepens "
            f"by {got:.4f} (want {want:.4f}), the corner {SQUARE_SIDE - near:.4f} inside the face; a back corner in "
            f"keeps proud {inside}; a run that misses keeps it")
 
@@ -413,9 +441,12 @@ def check_grazed(ctx, stub):
     plain, named = Grazed(ctx), GrazedEdges(ctx)
     before = RS.shoes(ctx, stub)
     loose = RS.shoes(ctx, plain)
-    reached = RS.shoes(ctx, named)
-    which = [i for i, sp in enumerate(named.roof_springs(ctx))
-             if (sp[RS.SP_TOWER], sp[RS.SP_ROLE]) == (GRAZE_TOWER, ROLE_EDGE_L)]
+    pairs = RS.shoe_pairs(ctx, named)
+    reached = [s for s, _ in pairs]
+    which = [i for i, (_, sp) in enumerate(pairs) if (sp[RS.SP_TOWER], sp[RS.SP_ROLE]) == (GRAZE_TOWER, ROLE_EDGE_L)]
+    if not which:
+        report(False, f"grazed: no shoe for {GRAZE_TOWER}'s edge_l spring")
+        return
     i = which[0]
     same = all(reached[j] == before[j] for j in range(len(before)) if j != i)
     outline = named.bands[GRAZE_TOWER][RS.FB_OUTLINE_AT](STUB_Z)
@@ -458,13 +489,13 @@ def check_proud(ctx, stub):
     flat = {s[RS.ENV_ID]: s[RS.ENV_S][0] for s in RS.shoes(ctx, stub)}
     deep = {s[RS.ENV_ID]: s[RS.ENV_S][0] for s in RS.shoes(ctx, proud)}
     by_key = {t["key"]: t for t in ST.tower_records(ctx, sources=DESIGN)}
-    springs = {s[RS.ENV_ID]: sp for s, sp in zip(RS.shoes(ctx, proud), proud.roof_springs(ctx))}
+    springs = {s[RS.ENV_ID]: sp for s, sp in RS.shoe_pairs(ctx, proud)}
     roles = {i: sp[RS.SP_ROLE] for i, sp in springs.items()}
     edges = [i for i, r in roles.items() if r != ROLE_SPINE]
     offs = {i: RS.spring_proud(by_key[springs[i][RS.SP_TOWER]], springs[i]) for i in edges}
     grown = all(0 < offs[i] <= STUB_OUT + ST.SET and abs(deep[i] - flat[i] - offs[i]) <= ST.SET for i in edges)
     same = all(deep[i] == flat[i] for i, r in roles.items() if r == ROLE_SPINE)
-    report(grown and same and all(abs(flat[i] - RS.SHOE_DEPTH) <= ST.SET for i in edges),
+    report(edges and grown and same and all(abs(flat[i] - RS.SHOE_DEPTH) <= ST.SET for i in edges),
            f"shoes: an edge spring STUB_OUT {STUB_OUT} out along its dir deepens its shoe by its plan offset from the "
            f"outline ({ {i[-3:]: round(o, 3) for i, o in offs.items()} }; depths "
            f"{ {i[-3:]: round(deep[i], 3) for i in edges} }, on the outline SHOE_DEPTH {RS.SHOE_DEPTH}); the spines' "
@@ -502,14 +533,17 @@ def check_slot_gap_and_spines(ctx, stub):
     cut = sum(1 for key in RS.TOWER_KEYS for a, b in zip(spined.roof_edge(ctx, key), spined.roof_edge(ctx, key)[1:])
               if not RS.slot_clear(a, b, spines))
 
-    def lit(plans):
-        return sum(len(line) for p in plans for f in p[RS.P_FILLS] for line in f[RS.P_SLOT].values()) + sum(
-            len(cut_[1]) for p in plans for row in (p[RS.P_RECESS] or {}).values() for cut_ in row.values())
+    def breaks(plans):
+        """The slot lines' breaks (seoul_towers_fill_cuts.SLOT_GAP points), in the seat's own windows and the recess
+        fill's cuts."""
+        lines = [line for p in plans for f in p[RS.P_FILLS] for line in f[RS.P_SLOT].values()]
+        lines += [cut_[1] for p in plans for row in (p[RS.P_RECESS] or {}).values() for cut_ in row.values()]
+        return sum(1 for line in lines for _, z in line if z is FC.SLOT_GAP)
 
     report(len(spines) == len(RS.TOWER_KEYS) and RS.spine_boxes(ctx, stub) == [] and cut > 0
-           and lit(broken) != lit(plain),
+           and breaks(broken) > breaks(plain),
            f"spine_boxes: {len(spines)} spine envelopes (none on a roof naming no spine role); the slot breaks at "
-           f"{cut} edge runs where they pass ({lit(plain)} slot points without them, {lit(broken)} with)")
+           f"{cut} edge runs where they pass ({breaks(plain)} slot breaks without them, {breaks(broken)} with)")
     for ok, msg in RSC.check_slot(ctx, spined, broken):
         report(ok, "spined " + msg)
 
@@ -543,41 +577,64 @@ def seat_tables(ctx, stub):
     got = RS.add(ctx, rows, towers, roof=stub)
     ST.merge_module(extra, bands, "seoul_towers_roof_seat", got, windows, owners)
     tables = rows.tables()
+    views = [ST.facade_view(t) for t in towers]   # as the section: a kit tower's facade is empty
     tables["Facade"] = dict(detail=ST.facade_detail(),
-                            towers=[ST.facade_table(t, [], windows[t["key"]]) for t in towers])
-    tables["FacadeCount"] = {t["key"]: ST.facade_count(t, [], windows[t["key"]])[0] for t in towers}
+                            towers=[ST.facade_table(t, [], windows[t["key"]]) for t in views])
+    tables["FacadeCount"] = {t["key"]: ST.facade_count(t, [], windows[t["key"]])[0] for t in views}
     return towers, got.get(ST.FACADE_WINDOWS, {}), tables
 
 
 def check_shoes(ctx, stub):
+    """One shoe per spring, in roof_springs' order, but none for a spring bearing on a kit tower's stone
+    (STONE_SHOE_DEPTH): a shoe there only where its back seats on an exposed member's face."""
     springs = stub.roof_springs(ctx)
-    shoes = RS.shoes(ctx, stub)
+    pairs = RS.shoe_pairs(ctx, stub)
+    shoes = [s for s, _ in pairs]
+    want = [sp for sp in springs if not ST.is_kit(stub.towers[sp[RS.SP_TOWER]])
+            or RSC.seat_of(RS.shoe_box(sp), stub.bands[sp[RS.SP_TOWER]][RS.FB_MEMBER_SIDES]) is not None]
     ids = [s[RS.ENV_ID] for s in shoes]
-    want_ids = [f"house.skyscrapers.{RS.SHOE_ROLE}.{i:03d}" for i in range(1, len(springs) + 1)]
+    want_ids = [f"house.skyscrapers.{RS.SHOE_ROLE}.{i:03d}" for i in range(1, len(want) + 1)]
     sized = all(abs(s[RS.ENV_S][0] - RS.SHOE_DEPTH) <= ST.SET   # the stub's springs stand on the outline
                 and s[RS.ENV_S][1:] == (sp[RS.SP_SECTION][0] + 2 * RS.SHOE_MARGIN,
                                         sp[RS.SP_SECTION][1] + 2 * RS.SHOE_MARGIN) and s[RS.ENV_ROLE] == RS.SHOE_ROLE
-                for s, sp in zip(shoes, springs))
-    report(len(shoes) == len(springs) == 3 * len(RS.TOWER_KEYS) and ids == want_ids and sized,
-           f"shoes: {len(shoes)} for {len(springs)} springs, ids {ids[0]}..{ids[-1]}, each the section plus "
+                for s, sp in pairs)
+    kit = sorted(k for k, t in stub.towers.items() if ST.is_kit(t))
+    report(len(springs) == 3 * len(RS.TOWER_KEYS) and [sp for _, sp in pairs] == want and want
+           and ids == want_ids and sized,
+           f"shoes: {len(shoes)} for {len(springs)} springs (none on the stone of kit towers {kit}, "
+           f"STONE_SHOE_DEPTH {RS.STONE_SHOE_DEPTH}), ids {ids[:1]}..{ids[-1:]}, each the section plus "
            f"SHOE_MARGIN {RS.SHOE_MARGIN} a side, SHOE_DEPTH {RS.SHOE_DEPTH} deep")
     report(RS.shoes(ctx, None) == [] if RS.load_roof() is None else True,
            "shoes: none while seoul_roof doesn't exist")
 
 
 def check_seat(ctx, stub):
+    """The seat's checks on its rows; the facade's count with the seat windows (as the section counts it: a kit
+    tower's facade view is empty; off the kit the loft's rings aren't a curtain wall's, so it is counted only on the
+    kit); a seat plan per tower with shoes, a kit tower's with no facade fill, recess or plan; one filler per cell;
+    rule_hits on a facet outside a seat window (only off the kit: a kit tower has no window)."""
     towers, windows, tables = seat_tables(ctx, stub)
     for ok, msg in RS.checks(ctx, tables, roof=stub, sources=DESIGN):
         report(ok, msg)
-    for ok, msg in ST.check_facade(towers, tables):
-        report(ok, msg)
+    kit = sorted(t["key"] for t in towers if ST.is_kit(t))
+    if kit:
+        for ok, msg in ST.check_facade([ST.facade_view(t) for t in towers], tables):
+            report(ok, msg)
+    else:
+        report(True, f"{INFO} facade: off the kit the design rings' level steps aren't a curtain wall's; the kit run "
+                     f"counts the section's facade views")
     plans = RS.seat_plans(ctx, stub, towers)
     held = all(set(f[RS.P_HOLES]) <= {k - 1 for k in f[RS.P_WINDOW][RS.W_FACETS]} for p in plans
                for f in p[RS.P_FILLS])
     own = sorted(p[RS.P_TOWER]["key"] for p in plans if p[RS.P_FILLS])
-    report(len(plans) == len(RS.TOWER_KEYS) and held and sorted(windows) == own,
-           f"seat plans: one per design tower, every own hole's facet in its window "
-           f"({[[f[RS.P_WINDOW] for f in p[RS.P_FILLS]] for p in plans]})")
+    shod = [t["key"] for t in towers if any(sp[RS.SP_TOWER] == t["key"] for _, sp in RS.shoe_pairs(ctx, stub))]
+    bare = all(p[RS.P_FILLS] == [] and p[RS.P_RECESS] is None and p[RS.P_PLAN] is None for p in plans
+               if ST.is_kit(p[RS.P_TOWER]))
+    report([p[RS.P_TOWER]["key"] for p in plans] == shod and shod and held and bare and sorted(windows) == own
+           and not set(own) & set(kit),
+           f"seat plans: one per design tower with shoes {shod}, every own hole's facet in its window "
+           f"({[[f[RS.P_WINDOW] for f in p[RS.P_FILLS]] for p in plans]}); kit towers {kit} with no facade fill, "
+           f"recess or plan ({bare})")
     for p in plans:
         t, rec = p[RS.P_TOWER], p[RS.P_RECESS] or {}
         cells = {(k, row) for row, cuts in rec.items()
@@ -596,7 +653,10 @@ def check_seat(ctx, stub):
     on = None if seat is None else seat[RS.MF_ID]
     report(on == BEAM_002, f"SkyGate: the spine's shoe seats on {on} (answer 142: on exposed beam 002's drum-facing "
                            f"face)")
-    p = next(q for q in plans if q[RS.P_FILLS])
+    p = next((q for q in plans if q[RS.P_FILLS]), None)
+    if p is None:
+        report(bool(kit), f"{INFO} rule_hits: no seat window on kit towers {kit} (the run off the kit probes it)")
+        return
     t, w = p[RS.P_TOWER], p[RS.P_FILLS][0][RS.P_WINDOW]
     n = t["sides"]
     free = next(k for k in range(n) if all((k + d) % n + 1 not in w[RS.W_FACETS] for d in (-1, 0, 1)))
@@ -619,8 +679,9 @@ def check_archive_and_absent(ctx, stub):
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         got = RS.add(ctx, rows, towers, roof=stub)
-    report(got == {} and rows.count() == 0 and out.getvalue().count("NOTE") == len(RS.TOWER_KEYS),
-           "add builds nothing for an archive tower, with a NOTE for each")
+    shod = sorted({sp[RS.SP_TOWER] for _, sp in RS.shoe_pairs(ctx, stub)})   # a kit tower's stone takes no shoe
+    report(got == {} and rows.count() == 0 and shod and out.getvalue().count("NOTE") == len(shod),
+           f"add builds nothing for an archive tower, with a NOTE for each the roof shoes {shod}")
     if RS.load_roof() is not None:
         report(True, f"{INFO} seoul_roof exists: the absent-roof path isn't run")
         return
@@ -661,7 +722,8 @@ def check_shoe_pieces():
     rows = SR.RowWriter()
     model = rows.model("Probe", 0, SR.STREAM_DEFAULT)
     RS._build_shoe(rows, shoe, got, 0, model)
-    report(rows.count() >= 3, f"_build_shoe: a cut shoe builds its lower box and its fan's wedges ({rows.count()} rows)")
+    report(rows.count() >= 3,
+           f"_build_shoe: a cut shoe builds its lower box and its fan's wedges ({rows.count()} rows)")
 
 
 def check_oblique_seat_and_merge():
@@ -699,14 +761,18 @@ def main():
     check_overlap()
     stub = Stub(ctx)
     check_shoes(ctx, stub)
-    check_proud(ctx, stub)
-    check_slot_gap_and_spines(ctx, stub)
     check_seat(ctx, stub)
-    check_tip(ctx)
-    check_landing(ctx, stub)
+    with off_kit():
+        plain = Stub(ctx)
+        check_shoes(ctx, plain)
+        check_proud(ctx, plain)
+        check_slot_gap_and_spines(ctx, plain)
+        check_seat(ctx, plain)
+        check_tip(ctx)
+        check_landing(ctx, plain)
+        check_grazed(ctx, plain)
     check_reach()
     check_stone_through()
-    check_grazed(ctx, stub)
     check_archive_and_absent(ctx, stub)
     print("ALL PASS" if not FAILS else f"{len(FAILS)} FAILED")
     sys.exit(1 if FAILS else 0)
