@@ -102,10 +102,10 @@ the role passes can't be bought yet (MOON unlocks work).
     REMOVE AND BAR and /dj remove (SkyDj -> DeckHooks.remove); RoomAt (ReplicatedStorage.DalbitSound.RoomAt).
   - 258fcf72e: the DJ console prompt on the hall side (MixLineSpot, tested on Plan); DeckHooks.may waits for Work's
     attach (30 s); WorkAccess.mayRole true for STAFF before the profile loads.
-  - g1-moon-land: the wide MOON panel (items 83, 107-113, 121-128, 132, 134-136) and the HUD button roles (item 112:
+  - 7391c25f8: the wide MOON panel (items 83, 107-113, 121-128, 132, 134-136) and the HUD button roles (item 112:
     Primary, Secondary, Tertiary, Spend, SpendMain, Robux, RobuxMain, Danger; RobuxGreen and DangerRed, HUD only),
-    selected tabs at a 14% Led tint, house-wide 44/52 px targets, day glass outdoors; see "MOON panel" below. Its sha is
-    in the landing message.
+    selected tabs at a 14% Led tint, house-wide 44/52 px targets, day glass outdoors; see "MOON panel" below.
+
   - Icons: 24 store icons in /Users/kyle/Documents/MOONLIGHT/uploads/icons-61/ (12 from the generated meshes, item 113),
     upload_list.md beside them.
 - Item 88 (tool-based jobs) moved to builder g3, who edits DalbitWork, the WORK client and ProfileApi (owns) by
