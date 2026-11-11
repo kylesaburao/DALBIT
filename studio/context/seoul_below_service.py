@@ -19,7 +19,8 @@ Each is found by a search on gallery A's frame (s along its axis, t to its side)
   joins it, straight from A's wall, or in two mitred legs out of another gallery along its normal and then square
   into the hall (the towers stand against the drum, so a passage may have to leave the drum between them). The goods
   lift stands past the hall's far end along A, its door wall in the hall's end wall (a DOOR_LIFT door), its door
-  toward the pit onto the platform.
+  toward the pit onto the platform. None of them crosses the perimeter footing under a perimeter column
+  (_column_lines).
 A search that finds nothing leaves its element out and says so in the layout's notes (a FAIL line), naming it.
 """
 import math
@@ -354,7 +355,7 @@ def dock(L):
     depth = DOCK_D + APRON - L.RWT
     length = (O["street"] - (H["L1"] - DOCK_H)) / RAMP_SLOPE
     top = _a_limit(L)
-    blk = blocks(L, "L1", skip=(g["name"],)) + l12_reserve(L)
+    blk = blocks(L, "L1", skip=(g["name"],)) + l12_reserve(L) + _column_lines(L)
     reach_at = _passage_reach(L, g, side, top, blk)
     bends = _bend_starts(L, blk)
     low = blocks(L, "L2") + l2_reserve(L) + l12_reserve(L)
