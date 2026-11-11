@@ -49,6 +49,12 @@ all 20 files, upload under the DALBIT group; then right-click each and Copy Asse
 not Decal ids (a Creator Dashboard decal upload gives a Decal id, which won't work). Fill the id column of
 `upload_list.md` (or `.tsv`) in that folder and tell m1; the names must match the list.
 
+Brief 61 cosmetic meshes, batch 2 (8 premium items, for mb3): `/Users/kyle/Documents/MOONLIGHT/uploads/cosmetics-premium/`,
+42 files (21 .fbx, 21 .png), the same way as batch 1 (Studio Bulk Import, Image ids not Decal ids, fill the id column of
+`upload_list.md`). The 4 swatches listed as already uploaded come from batch 1 and aren't in this folder.
+Plus the MOON HALO add-on in the same folder: 3 files (HaloGlow.fbx, HaloGlass.fbx, HaloGlassColor.png), with ids in
+`upload_list_moon_halo.md`.
+
 ## Coming (not ready yet)
 
 - Brief 61 role passes (BARTENDER PASS 149, CHEF PASS 199, DJ PASS 299): wait for the strategy proposal's answers
