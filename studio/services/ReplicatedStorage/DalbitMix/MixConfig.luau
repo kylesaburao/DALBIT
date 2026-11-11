@@ -269,7 +269,7 @@ local MixConfig: MixConfig = {
 	Silence = table.freeze({
 		Audible = 0.1, -- a deck's level above this is audible
 		FillSeconds = 4, -- this long under it and the house fills
-		PauseGraceSeconds = 30, -- after a DJ's PAUSE the house waits this long before it fills: one 16-bar phrase at the hall's tempo
+		PauseGraceSeconds = 30, -- after a DJ's PAUSE (or a CUE that stops a playing deck) the house waits this long before it fills: one 16-bar phrase at the hall's tempo
 		CutGapSeconds = 1, -- an incoming deck within this of the outgoing going silent is a cut
 	}),
 	Takeback = table.freeze({
