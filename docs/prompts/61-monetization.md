@@ -436,3 +436,7 @@ three rounds (final A-). It is the player DJ's spec, with these answers:
     TestPlace2 before the build; if it fails, the fallback (no key lock or a narrower fader) goes to the user.
 82. The user (2026-11-11): "rename "PHONES" to "HEADPHONE"". The DJ-only monitor's button reads HEADPHONE and its knob
     HEADPHONE LEVEL (items 80, 81 and the workflow's PHONES).
+83. The user (2026-11-11): "Adjustment to the moon panel UI: Now that its complexity has grown and it has a store, it
+    should be a larger wide screen UI panel at least in desktop mode and the store items should have render preview of
+    the items being purchased". Next: a wireframe of the wide MOON panel (desktop, with the phone layout kept usable)
+    for the user to judge before any build; owner: the store area (DalbitProfile, the MOON panel's Moon*.luau clients).
