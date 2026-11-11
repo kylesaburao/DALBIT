@@ -8722,7 +8722,12 @@ Guest floor   A worked coat check, security podium or ECLIPSE bar sees a guest
               time (the user's rule, item 58). The rest of the crowd is unchanged.
               With the coat rail full, the coat post's guest collects the oldest
               NPC coat and waits for RETURN COAT; none hanging, no guest.
-DJ decks      The HALL DJ chip (Decks, hall zone; DecksHud): NEXT, SKIP, the
+DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
+              item 148): a press in WORK joins the line through DeckHooks.line,
+              never a clock-in, so the line is the only way to be hall DJ; the
+              hall's claim (DeckHooks.hallClaimed) only hands the deck to the
+              mixer and turns DROP off. The older deck controls below: the HALL
+              DJ chip (Decks, hall zone; DecksHud): NEXT, SKIP, the
               pads FILTER, ECHO and RISER, HYPE and CROSSFADE (the overlap of one
               track's end and the next's start, Decks.Fade 4 to 16 s, default 8;
               Playlists.fade, the client's MusicFade lays a ghost of the old
