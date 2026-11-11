@@ -25,6 +25,7 @@
 --   decks:release(endsAt)   the house takes the music back: Env.playlists.release(endsAt) (no seam: warned once), the owners are cleared
 --                           and the tick stops. Not taken: warned, nothing
 --   decks:louder() -> deck?   the deck that is the louder one now (nil while neither is audible)
+--   decks:trackOf(deck) -> string?   the hall track key loaded on that deck; nil when it is empty
 --   decks:endsAt(deck) -> number?   the server time that deck's loaded track reaches its end at its current speed; nil when the deck is
 --                           paused, empty, looping or its track has no analysis
 --   decks:forget(player)    drops the player's rate-limit record (call it when they leave)
@@ -183,6 +184,14 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 		setOwnerIds(core, nil, nil)
 		table.clear(core.locked)
 		Core.flush(core)
+	end
+
+	function decks.trackOf(_self: Decks<P>, deck: MixNames.DeckId): string?
+		local track = core.state.decks[deck].track
+		if track == MixNames.Encoding.NoTrack then
+			return nil
+		end
+		return track
 	end
 
 	function decks.louder(_self: Decks<P>): MixNames.DeckId?

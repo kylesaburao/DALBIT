@@ -13,6 +13,7 @@
 --       value of the wrong type counts as absent)
 --   MixLineView.mineOf(get) -> Mine      get(name) is the local Player's attribute MixLineNames.Mine names; no Action attribute
 --       reads as Join (a stranger), an empty one as None
+--   MixLineView.playedKeys(played) -> { string }   the track keys of a Strip's played text, in order
 --   MixLineView.clock(secondsLeft) -> "0:24"   whole seconds, rounded up
 --   MixLineView.model(strip, mine, now, inHall) -> Model   the rows to draw: Strip (the hall's one row while a player DJs or a result
 --       shows, only while inHall), Line (the waiting place with LEAVE DJ LINE, or the call-up with TAKE THE DECKS), Invite (B2B WITH
@@ -35,6 +36,7 @@ export type Strip = {
 	voteEndsAt: number?,
 	result: string?, -- DJ SKIPPED or VOTE FAILED, until resultEndsAt
 	resultEndsAt: number?,
+	played: string?, -- the track keys on air this turn, joined by MixLineNames.Encoding.PlayedSeparator
 }
 export type Mine = {
 	state: string?, -- a MixNames.LineState name, nil for a stranger
@@ -120,6 +122,7 @@ function MixLineView.strip(line: Line, now: number, nameOf: (number) -> string, 
 		voteEndsAt = if tally ~= nil then tally.endsAt else nil,
 		result = nil,
 		resultEndsAt = nil,
+		played = nil,
 	}
 	if result ~= nil and now < result.endsAt then
 		strip.result, strip.resultEndsAt = result.word, result.endsAt
@@ -185,7 +188,19 @@ function MixLineView.stripOf(get: (string) -> unknown): Strip
 		voteEndsAt = num(get, S.VoteEndsAt),
 		result = str(get, S.Result),
 		resultEndsAt = num(get, S.ResultEndsAt),
+		played = str(get, S.Played),
 	}
+end
+
+-- the track keys of a Strip's played text, in the order they went on air
+function MixLineView.playedKeys(played: string?): { string }
+	local keys: { string } = {}
+	if played ~= nil and played ~= "" then
+		for key in string.gmatch(played, "[^" .. MixLineNames.Encoding.PlayedSeparator .. "]+") do
+			table.insert(keys, key)
+		end
+	end
+	return keys
 end
 
 local ACTION_OF_WORD: { [string]: string } = {}
