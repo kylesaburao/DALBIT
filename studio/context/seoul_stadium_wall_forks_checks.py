@@ -1,6 +1,6 @@
 """The stadium wall's forks, the checks (brief 56 items 18, 21, 26, 40, 41 and 68): seoul_stadium_wall_forks.checks
-and fork_clearances, on the built rows (the Stadium section's tables and, once it has run, the Roof's in ctx.tables),
-never a rebuild of the rows. Plan studs.
+and fork_clearances, on the built rows (the Stadium section's tables and, once they have run, the Roof's and the
+Towers' in ctx.tables), never a rebuild of the rows. Plan studs.
 The suite: python3 studio/context/tests/seoul_stadium_wall_forks_test.py (with the module's)
 
 API
@@ -15,6 +15,10 @@ API
     source ids at the top); every top knuckle touching its shoe; every shoe's four caps square to its bottom, seated
     on it and inside a shoe row's bottom face; once the Roof section has run, every top shoe row's corners inside the
     plan of the edge beam rows it touches (the largest overhang reported).
+    The towers: once the Towers section has run, every fork row but the tie's (the tie's own line,
+    seoul_stadium_wall_forks_tie_checks) more than JOINT_TOL off every Towers row, the rows within it listed; PENDING
+    before. tower_gap(ctx, dec, idx) -> TowerGap or None: that measurement for any rows idx (both checks call it), None
+    before the Towers section has run; tower_lines(ctx, dec, idx) -> the fork rows' line.
     Pure parts, rows passed in: family_rows(dec) -> {component: [row index]}; socket_gaps(dec, fam) -> {source id
     stem: [each socket base's furthest end off its branch's axis]}; plan_hull(points) -> their plan's convex hull;
     overhang(points, hulls) -> how far plan points stand outside every hull (0 inside one);
@@ -26,7 +30,7 @@ from __future__ import annotations
 
 import collections
 import math
-from typing import Any, Sequence
+from typing import Any, NamedTuple, Sequence
 
 import seoul_roof_dims as rdims
 import seoul_roof_edges as redges
@@ -55,6 +59,7 @@ PARALLEL = redges.FIT_TOL                     # a socket runs along a branch row
 SHOE_CAPS = len(geom.CORNER_SIGNS)            # a top shoe's caps: one at each corner of its two ends' cheeks
 PREFIX = "wall forks: "
 MAX_LISTED = 5
+TOWERS = "Towers"                             # seoul_plan.SECTIONS' key
 
 
 class Decoded:
@@ -170,9 +175,12 @@ def checks(ctx: Any, tables: dict[str, Any], lay: Any) -> list[Check]:
     gaps = socket_gaps(dec, fam)
     import seoul_stadium_wall_forks_tie_checks as tie_checks  # loaded here: it imports this module
 
+    tied = set(tie_checks.tie_rows(dec, fam))
+    ours = sorted(i for idx in fam.values() for i in idx if i not in tied)
     return (_count_lines(dec, fam, lay) + _chunk_lines(dec) + _foot_lines(ctx, dec, fam, lay, gaps.get(FORK_STEM, []))
             + _landing_lines(dec, fam, lay, gaps.get(SHOE_STEM, [])) + _top_cap_lines(dec, fam, lay)
-            + _roof_lines(ctx, dec, fam) + tie_checks.tie_lines(ctx, tables, lay))
+            + _roof_lines(ctx, dec, fam) + tower_lines(ctx, dec, ours)
+            + tie_checks.tie_lines(ctx, tables, lay))
 
 
 def _count_lines(dec: Decoded, fam: dict[str, list[int]], lay: Any) -> list[Check]:
@@ -476,3 +484,53 @@ def _fronts(rf: Decoded, mine: set[int]) -> list[Any]:
         box = tuple(min(p[k] for p in sweep) for k in range(3)) + tuple(max(p[k] for p in sweep) for k in range(3))
         out.append(rc.Solid(rows.SHAPE_BOX, forks.ROOF, i, sweep, box))
     return out
+
+
+# --- the towers -------------------------------------------------------------------------------------------------------
+class TowerGap(NamedTuple):
+    """Rows against the built Towers rows: their least distance to any (REACH at most), the Towers rows looked at, and
+    each row within JOINT_TOL of one (its index, the nearest Towers row's model, the distance)."""
+    least: float
+    towers: int
+    near: list[tuple[int, str, float]]
+
+
+def tower_gap(ctx: Any, dec: Decoded, idx: Sequence[int]) -> TowerGap | None:
+    """How far the rows idx of dec stand off every built Towers row (ctx.tables); None before the Towers section has
+    run."""
+    import seoul_roof_checks as rc
+
+    tw_tables = getattr(ctx, "tables", {}).get(TOWERS, {})
+    if not tw_tables:
+        return None
+    tw = Decoded(tw_tables)
+    towers = _solids(tw, range(1, len(tw.parts) + 1), TOWERS)
+    ours = _solids(dec, idx, forks.STADIUM)
+    least = least_distance(ours, towers, forks.REACH)
+    near: list[tuple[int, str, float]] = []
+    if least <= forks.JOINT_TOL:
+        cells = rc.grid(towers)
+        for i, s in zip(idx, ours):
+            found = [(rc.convex_distance(s, towers[j]), j) for j in rc.near(cells, s.box, forks.JOINT_TOL)
+                     if rc.box_gap(s.box, towers[j].box) <= forks.JOINT_TOL]
+            d, j = min(found, default=(math.inf, -1))
+            if d <= forks.JOINT_TOL:
+                near.append((i, tw.model_name(j + 1), d))
+    return TowerGap(least, len(towers), near)
+
+
+def tower_lines(ctx: Any, dec: Decoded, idx: Sequence[int]) -> list[Check]:
+    """The rows idx (every fork row but the tie's) more than JOINT_TOL off every Towers row, those within it listed by
+    component and nearest first; PENDING before the Towers section has run."""
+    gap = tower_gap(ctx, dec, idx)
+    if gap is None:
+        return [(True, PREFIX + "%s the fork rows against the towers' rows: the %s section hasn't run" % (
+            forks.PENDING, TOWERS))]
+    per = collections.Counter(dec.meta(i)[META_COMPONENT] for i, _, _ in gap.near)
+    listed = ["%s %s / %s %.4f" % (dec.meta(i)[META_COMPONENT], dec.meta(i)[META_SOURCE], model, d)
+              for i, model, d in sorted(gap.near, key=lambda r: r[2])[:MAX_LISTED]]
+    return [(gap.least > forks.JOINT_TOL,
+             PREFIX + "against the towers' rows: every fork row but the tie's more than JOINT_TOL %g off them (least "
+             "%.4f, %d fork rows against %d %s rows; %d within: %s; nearest: %s)" % (
+                 forks.JOINT_TOL, gap.least, len(idx), gap.towers, TOWERS, len(gap.near),
+                 ", ".join("%s %d" % kv for kv in sorted(per.items())) or "none", listed))]
