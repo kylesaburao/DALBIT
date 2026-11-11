@@ -4,7 +4,7 @@
 -- no Roblox API, requires nothing. Spacing, text sizes and the 44 px target come from Kit.Display and MixConfig.Input; the
 -- hot cue count and the waveform colours are MixConfig's (HotCue.Count, Wave.Colors). This file holds what the panel itself
 -- decides, in px at scale 1.
---   Full      Width, Pad, MixerWidth, TransportCell, LeftUnits (the left edge in Kit.Display.Unit steps)
+--   Full      Width, Pad, MixerWidth, TransportCell
 --   Tabs      Width, Height, Pad, Tablet and Compact (the cluster's sizes at 750 wide and under it)
 --   Chat      Width, Top (the hall chat window, top left under the topbar)
 --   Units     Overview, Meter, Phase, Lane, LaneTag, KeyRow (multiples of Kit.Display.Unit)
@@ -16,8 +16,6 @@ return table.freeze({
 		Pad = 16, -- the board's side and bottom padding inside the panel
 		MixerWidth = 368, -- the mixer column between the decks: two 110 px knob grids, faders and meters with room between
 		TransportCell = 78, -- a transport pad's width: two columns of three beside the jog
-		LeftUnits = 6, -- the panel's left edge from the screen's, in Kit.Display.Unit steps (24 px at scale 1): the
-		-- right edge stays clear for the disc column
 	}),
 	Tabs = table.freeze({
 		Width = 750, -- the tab layout's panel at scale 1 (Metrics board)

@@ -20,7 +20,7 @@
 --   Rate        TransportPerSecond, ControlHz, ControlPerSecond, JoinLeaveSeconds, InviteGapSeconds
 --   Request     MaxTrackKeyLength
 --   Keys        the key table: Deck (per deck, by verb), Crossfader (Left, Right, TapTravel, HoldSeconds), FineScale
---   Input       KnobPixels, TouchTarget, TabsBelowWidth, TabsBelowHeight, StickSeconds
+--   Input       KnobPixels, TouchTarget, TabsBelowHeight, StickSeconds
 --   Wave        WindowSeconds, WindowBars, PlayheadShare, OverviewBars, StateHz, CurveHopSeconds, Colors (Low, Mid; RGB 0..255)
 --   Judge       SampleSeconds, Tempo/Beats/Phrase/Bass/Silence/Length (the clean measures), Smooth (the looser ones), Cut
 --   Rating      ShowSeconds; Set: GreatCleanBlends
@@ -94,7 +94,6 @@ export type MixConfig = {
 	Input: {
 		KnobPixels: number,
 		TouchTarget: number,
-		TabsBelowWidth: number,
 		TabsBelowHeight: number,
 		StickSeconds: number,
 	},
@@ -269,9 +268,8 @@ local MixConfig: MixConfig = {
 	Input = table.freeze({
 		KnobPixels = 200, -- a mouse drag turns a knob fully over this many pixels, whatever its drawn size
 		TouchTarget = 44, -- the smallest touch target, in pixels
-		TabsBelowWidth = 1200, -- below this screen width the panel splits into DECK A, MIXER, DECK B (item 129: the full panel
-		-- never scales below 1, so 12 px text and 44 px targets hold)
-		TabsBelowHeight = 640, -- and below this screen height
+		TabsBelowHeight = 640, -- below this screen height the panel splits into DECK A, MIXER, DECK B (item 129: the full panel
+		-- never scales below 1, so 12 px text and 44 px targets hold); the width threshold is MixPanelLayout.fullMinWidth
 		StickSeconds = 1, -- a pad's right stick moves a control its full travel in this long
 	}),
 	Wave = table.freeze({

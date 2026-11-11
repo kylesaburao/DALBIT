@@ -8,8 +8,8 @@
 --     result   mode (Mode: full, tabs), scale, panel (the panel's rect in viewport px), elements (name to Entry: rect in
 --              viewport px, kind, role, interactive, parent, text and textSize in px, cells for a meter), order (names,
 --              parents first), colors (the DJ waveforms'), tab (tabs mode only); a closed panel has no elements
---   Modes:    full at MixConfig.Input.TabsBelowWidth by TabsBelowHeight or more (item 129): the Main board at
---             clamp(height / ReferenceHeight, 1, MaxScale), anchored bottom left, with the hall chat window and the key hint
+--   Modes:    full when the screen is fullMinWidth (the panel, the margins and the DECKS disc column) by MixConfig.Input.TabsBelowHeight or more (item 129): the Main board at
+--             clamp(height / ReferenceHeight, 1, MaxScale) and never wider than the room left of the disc column, anchored bottom left, with the hall chat window and the key hint
 --             row placed clear above it. Under either size the DECK A, MIXER and DECK B tabs: the Tablet board's 750 px
 --             wide panel at max(1, min((width - 2 margins) / 750, (height - chat top and gap) / 325, MaxScale)), centred at
 --             the bottom, or the PhoneCompact board's (MixPanelConfig.Tabs.Compact) when the room is under 750. Both PLAY
@@ -38,6 +38,8 @@ export type Rgb = { r: number, g: number, b: number }
 export type Display = {
 	Unit: number,
 	ScreenMargin: number,
+	ButtonSize: number,
+	ButtonGap: number,
 	SectionGap: number,
 	RowGap: number,
 	ChipPaddingX: number,
@@ -236,29 +238,26 @@ local function addMoreMenu(ctx: Ctx)
 	})
 end
 
--- The deck's air tag at the right of its name row, and the notice that covers the tag's end for a moment.
-local function addAirAndNotice(ctx: Ctx, id: string, right: number, y: number, band: number, parent: string?): number
+-- The deck's air tag at the right of its name row; returns its width.
+local function addAir(ctx: Ctx, id: string, right: number, y: number, band: number, parent: string?): number
 	local m = ctx.m
-	local airW = textWidth(m, Text[DeckPart.Air]) + 2 * m.gap
+	local airW = textWidth(m, Text[DeckPart.Air]) + 2 * m.unit
 	putWord(ctx, deckName(id, DeckPart.Air), right - airW, y, band, airW, {
 		parent = parent,
 		text = Text[DeckPart.Air],
 	})
-	local noticeW = textWidth(m, Text[DeckPart.Notice]) + 2 * m.gap
-	put(
-		ctx,
-		deckName(id, DeckPart.Notice),
-		Kind.Overlay,
-		right - noticeW,
-		y + (band - m.textRowH) / 2,
-		noticeW,
-		m.textRowH,
-		{
-			parent = parent,
-			text = Text[DeckPart.Notice],
-		}
-	)
 	return airW
+end
+
+-- The track title's row, and the notice (LOAD AGAIN TO REPLACE, LOAD FAILED) that takes its place for a moment.
+local function addTrackAndNotice(ctx: Ctx, id: string, rect: Rect, parent: string?)
+	local m = ctx.m
+	local y = rect.y + (m.textRowH - rect.h) / 2
+	put(ctx, deckName(id, DeckPart.TrackRow), Kind.Text, rect.x, y, rect.w, rect.h, { parent = parent })
+	put(ctx, deckName(id, DeckPart.Notice), Kind.Overlay, rect.x, y, rect.w, rect.h, {
+		parent = parent,
+		text = Text[DeckPart.Notice],
+	})
 end
 
 local function knobCellW(m: Metrics): number
@@ -444,18 +443,9 @@ local function addFullDeck(ctx: Ctx, id: string, x: number, y: number, w: number
 	put(ctx, screen, Kind.Container, x, y, w, screenH)
 	local nameW = textWidth(m, Text[DeckPart.Name])
 	putWord(ctx, deckName(id, DeckPart.Name), x, y, m.textRowH, nameW, { parent = screen, text = Text[DeckPart.Name] })
-	local airW = addAirAndNotice(ctx, id, x + w, y, m.textRowH, screen)
+	local airW = addAir(ctx, id, x + w, y, m.textRowH, screen)
 	local trackX = x + nameW + m.gap
-	put(
-		ctx,
-		deckName(id, DeckPart.TrackRow),
-		Kind.Text,
-		trackX,
-		y,
-		x + w - airW - m.gap - trackX,
-		m.textRowH,
-		{ parent = screen }
-	)
+	addTrackAndNotice(ctx, id, { x = trackX, y = y, w = x + w - airW - m.gap - trackX, h = m.textRowH }, screen)
 	local readY = y + m.textRowH + m.unit
 	local bpmW = textWidth(m, Text[DeckPart.Bpm])
 	putWord(ctx, deckName(id, DeckPart.Bpm), x, readY, m.textRowH, bpmW, { parent = screen, text = Text[DeckPart.Bpm] })
@@ -568,7 +558,7 @@ local TABS = table.freeze({ Element.TabDeckA, Element.TabMixer, Element.TabDeckB
 local function addTabsTrack(ctx: Ctx, x: number, y: number): number
 	local m = ctx.m
 	local trackH = m.rowH + 2 * m.trackPad
-	local trackW = 2 * m.trackPad + (#TABS - 1) * m.gap
+	local trackW = 2 * m.trackPad + (#TABS - 1) * m.trackPad
 	for _, name in TABS do
 		trackW += chipWidth(m, Text[name])
 	end
@@ -577,7 +567,7 @@ local function addTabsTrack(ctx: Ctx, x: number, y: number): number
 	for _, name in TABS do
 		local tabW = chipWidth(m, Text[name])
 		put(ctx, name, Kind.Button, tx, y + m.trackPad, tabW, m.rowH, { parent = Element.Tabs, text = Text[name] })
-		tx += tabW + m.gap
+		tx += tabW + m.trackPad
 	end
 	return x + trackW
 end
@@ -594,7 +584,7 @@ local function addDeckHeader(ctx: Ctx, id: string, x: number, y: number, w: numb
 	local trackH = m.knob + 2 * m.trackPad
 	local tabsRight = addTabsTrack(ctx, x, y)
 	local right = addDecksDisc(ctx, x + w, y, trackH)
-	local rightEdge = right - addAirAndNotice(ctx, id, right, y, trackH, nil) - m.gap
+	local rightEdge = right - addAir(ctx, id, right, y, trackH, nil) - m.gap
 	if not compact then
 		local tempoW = textWidth(m, Text[DeckPart.Tempo])
 		putWord(
@@ -619,14 +609,11 @@ local function addDeckHeader(ctx: Ctx, id: string, x: number, y: number, w: numb
 		rightEdge -= tempoW + bpmW + 2 * m.gap
 	end
 	local trackX = tabsRight + m.gap
-	put(
+	addTrackAndNotice(
 		ctx,
-		deckName(id, DeckPart.TrackRow),
-		Kind.Text,
-		trackX,
-		y + (trackH - m.textRowH) / 2,
-		rightEdge - trackX,
-		m.textRowH
+		id,
+		{ x = trackX, y = y + (trackH - m.textRowH) / 2, w = rightEdge - trackX, h = m.textRowH },
+		nil
 	)
 	return trackH
 end
@@ -836,9 +823,15 @@ local function closed(input: Input): Result
 	}
 end
 
+-- The narrowest screen that shows the full panel at scale 1: its width, the screen margin each side, and the DECKS disc
+-- column (an edge disc and the gap to the panel) at the right. Under it, or under TabsBelowHeight, the tabs show.
+local function fullMinWidth(display: Display): number
+	return MixPanelConfig.Full.Width + 2 * display.ScreenMargin + display.ButtonSize + display.ButtonGap
+end
+
 local function isFull(input: Input): boolean
 	local view = input.viewport
-	return view.w >= MixConfig.Input.TabsBelowWidth and view.h >= MixConfig.Input.TabsBelowHeight
+	return view.w >= fullMinWidth(input.display) and view.h >= MixConfig.Input.TabsBelowHeight
 end
 
 -- The hall chat window and the key hint row, in screen px, clear above the panel (the Main board): the key row 8 px over
@@ -875,15 +868,12 @@ local function computeFull(input: Input): Result
 	local ctx = newCtx(d, input.kind == InputKind.Touch)
 	local height = buildFull(ctx)
 	local scale = math.clamp(view.h / d.ReferenceHeight, 1, d.MaxScale)
-	scale = math.min(
-		scale,
-		(view.w - 2 * d.ScreenMargin - MixPanelConfig.Full.LeftUnits * d.Unit) / MixPanelConfig.Full.Width
-	)
+	scale = math.min(scale, (view.w - fullMinWidth(d) + MixPanelConfig.Full.Width) / MixPanelConfig.Full.Width)
 	if input.moreOpen then
 		addMoreMenu(ctx)
 	end
 	local origin = {
-		x = MixPanelConfig.Full.LeftUnits * d.Unit * scale,
+		x = d.ScreenMargin,
 		y = view.h - d.ScreenMargin - height * scale,
 	}
 	local result = finish(ctx, input, Mode.Full, scale, origin)
@@ -919,4 +909,5 @@ end
 
 return table.freeze({
 	compute = compute,
+	fullMinWidth = fullMinWidth,
 })
