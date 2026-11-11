@@ -1,0 +1,12 @@
+[package]
+name = "kit"
+version = "0.1.0"
+description = "Kit's values (studio/build/Kit.luau and the modules it requires) read as typed values, each with a fingerprint of the source text that decides it."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+cache = { path = "../cache" }
+
+[lints]
+workspace = true
