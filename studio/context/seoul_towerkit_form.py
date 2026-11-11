@@ -35,6 +35,8 @@ API
     checks(form) -> list[(passed, message)]: per block: at least 3 points, counter-clockwise (positive area) top and
         bottom, z0 < z1, the same vertex count and kinds top and bottom, every plan edge between MIN_SIZE and MAX_SIZE
         (block heights aren't parts: NEEDLE's shaft is one block 3,000 tall). Blocks need not touch.
+    face_span(face, a, b) -> (s0, s1): the plan points a and b projected onto the face's bottom edge (a0 -> b0),
+        measured from a0 along it, s0 <= s1 (a face rectangle's run along the face; z is not an input).
     place(ctx, form, bearing_deg, meets) -> Point2: NOT IMPLEMENTED (raises). Its contract: the plan centre that puts
         the form against the stadium drum on its bearing from the drum's centre (replacing seoul_towers'
         design_centre for the three towers); `meets` names what meets the drum. Settled by the director: the collar
@@ -212,6 +214,14 @@ def checks(form: Form) -> list[tuple[bool, str]]:
         out += _shape_checks(label + " bottom", b.bottom)
         out += _shape_checks(label + " top", b.top)
     return out
+
+
+def face_span(face: Face, a: Point2, b: Point2) -> Tuple[float, float]:
+    """a and b projected onto face's bottom edge, measured from a0 (module docstring)."""
+    u = _unit((face.b0[0] - face.a0[0], face.b0[1] - face.a0[1]))
+    sa = (a[0] - face.a0[0]) * u[0] + (a[1] - face.a0[1]) * u[1]
+    sb = (b[0] - face.a0[0]) * u[0] + (b[1] - face.a0[1]) * u[1]
+    return (min(sa, sb), max(sa, sb))
 
 
 def place(ctx: Any, form: Form, bearing_deg: float, meets: str) -> Point2:
