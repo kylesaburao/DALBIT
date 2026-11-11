@@ -12123,20 +12123,16 @@ Kit.SeoulStadium = {
 	},
 }
 
--- Tower white's one swatch, named twice below: TowerWhite (the towers' lines) and TowerAccent (the brief 60 kit's
--- cool show line)
-Kit.Finish.SeoulTowerWhite = { M.Neon, rgb(236, 244, 255) }
-
 Kit.SeoulTowers = {
 	Finish = {
-		TowerWhite = Kit.Finish.SeoulTowerWhite,
+		TowerWhite = { M.Neon, rgb(236, 244, 255) },
 		LiftDoor = Kit.Finish.LiftDoorDark, -- the tower lift lobbies' door leaves: Moonlight's own leaf finish, by name
 		-- the brief 60 tower kit's finishes (studio/context/seoul_towerkit_values.py), each an existing swatch by name
 		TowerStone = Kit.Palette.BlackStone, -- placeholder: brief 60's colours are open with the user
 		TowerBand = Kit.Palette.Concrete, -- placeholder: brief 60's colours are open with the user
-		TowerAccent = Kit.Finish.SeoulTowerWhite, -- placeholder: brief 60's colours are open with the user
 		TowerGlow = Kit.Palette.Glow, -- placeholder: brief 60's colours are open with the user
 		TowerSeal = Kit.Palette.SealRed, -- placeholder: brief 60's colours are open with the user
+		TowerAccent = Kit.Palette.LedWhite, -- the cool show line; placeholder: brief 60's cyan is open with the user
 	},
 }
 
