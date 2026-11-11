@@ -9,7 +9,9 @@ local LinePress = require("../LinePress")
 local passed, failed = 0, {}
 
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local ok, err = pcall(function()
+		fn()
+	end)
 	if ok then
 		passed += 1
 		print("ok    " .. name)
@@ -81,13 +83,17 @@ end)
 
 test("unbind clears only its own binding", function()
 	-- catches a stale unbind removing a newer binding, and unbind not clearing
-	local first = LineHooks.bind({ step = function()
-		return false
-	end })
+	local first = LineHooks.bind({
+		step = function()
+			return false
+		end,
+	})
 	eq(LineHooks.step(player, "Flip", 1), false)
-	local second = LineHooks.bind({ step = function()
-		return false
-	end })
+	local second = LineHooks.bind({
+		step = function()
+			return false
+		end,
+	})
 	first()
 	eq(LineHooks.step(player, "Flip", 1), false, "second still bound after first's unbind")
 	second()
@@ -99,9 +105,11 @@ test("LinePress.stamp writes the mark under the key, only for a mark and a table
 	local payload: { [string]: unknown } = {}
 	LinePress.stamp(player, 7, payload, "k")
 	eq(payload.k, nil, "no handler")
-	local unbind = LineHooks.bind({ finished = function()
-		return "Perfect"
-	end })
+	local unbind = LineHooks.bind({
+		finished = function()
+			return "Perfect"
+		end,
+	})
 	LinePress.stamp(player, 7, payload, "k")
 	eq(payload.k, "Perfect")
 	LinePress.stamp(player, 7, "not a table", "k")
@@ -109,7 +117,7 @@ test("LinePress.stamp writes the mark under the key, only for a mark and a table
 	unbind()
 end)
 
-local offers = {
+local offers: { LinePress.StepOffer } = {
 	{ id = "Step:1:Fry", verb = STEP_VERB, step = "Fry", at = nil },
 	{ id = "Cook:1", verb = OTHER_VERB, step = nil, at = nil },
 	{ id = "Step:2:Flip", verb = STEP_VERB, step = nil, at = nil },
