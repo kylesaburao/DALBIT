@@ -10,7 +10,9 @@ What it builds, in the storey z0 to z1 (the caller's levels; the kit types none)
 - MOONLIGHT's two mega-decks, its plan frame placed so its deck bottom is z0: the floor deck from z0 to the floor top
   (MOONLIGHT's lower floor level) and the ceiling deck from the soffit to z1, their depths and offsets MOONLIGHT's own
   heights (plans/render_plan.py's Z_DECK_BOT, Z_LOWER, Z_SOFFIT, Z_DECK_TOP). Each fills the glazing outline; their
-  edges stand in the glass line, exposed as MOONLIGHT's are. z1 - z0 must be MOONLIGHT's storey (deck bottom to deck
+  edges stand in the glass line, exposed as MOONLIGHT's are. The ceiling deck is SOFFIT (the layered palette's
+  undersides: its underside is the storey's ceiling); the floor deck is MOONLIGHT's concrete (DECK), its underside
+  showing nowhere (it sits on block 3, inside the cap's ring). z1 - z0 must be MOONLIGHT's storey (deck bottom to deck
   top), else ValueError.
 - The glazing on the junction block's faces: the outline of the block below (lower) moved JUNCTION_INSET inward, so
   it turns with lower (GUST's form carries the same outline as the junction's own Block). One pane per side, centred
@@ -67,7 +69,8 @@ STOREY = Z_DECK_TOP - Z_DECK_BOT                 # the junction's height: MOONLI
 ACCENT_W, ACCENT_D = WD.BRANCH_SECTION           # the oak X's section: across the glazing, deep off it
 GLASS_T, MULLION_W, MULLION_D = TV.KIT_GLASS_T, TV.MULLION_W, TV.MULLION_D
 COPLANAR_SET = TV.SET                            # Kit.Detail.COPLANAR_SET: the crossing diagonal's set-in per face
-DECK = TV.FIN_CONCRETE                           # MOONLIGHT's mega-decks: its raw concrete
+DECK = TV.FIN_CONCRETE                           # the floor deck: MOONLIGHT's raw concrete
+CEILING = V.SOFFIT                               # the ceiling deck: an underside
 LOCKED = SR.FLAG_STRUCTURAL
 
 ROLE_DECK = "junction_deck"
@@ -186,10 +189,11 @@ def _at(side: _Side, s: float, off: float, z: float) -> F.Point3:
 
 
 # ---------------------------------------------------------------------------------------------------- the writes
-def _decks(sink: SK.Sink, glazing: F.Outline, levels: list[tuple[float, float]]) -> list[int]:
+def _decks(sink: SK.Sink, glazing: F.Outline, levels: list[tuple[tuple[float, float], str]]) -> list[int]:
+    """Each deck (bottom, top) and its finish, filling the glazing."""
     meta, yaw, out = sink.meta(ROLE_DECK, ROLE_DECK), _longest_yaw(glazing), []
-    for bottom, top in levels:
-        out += TL.plate(_PieceRows(sink), list(glazing), bottom, top, yaw, finish=DECK, meta=meta, flags=LOCKED)
+    for (bottom, top), finish in levels:
+        out += TL.plate(_PieceRows(sink), list(glazing), bottom, top, yaw, finish=finish, meta=meta, flags=LOCKED)
     return out
 
 
@@ -246,7 +250,7 @@ def junction(sink: SK.Sink, lower: F.Outline, upper: F.Outline, z0: float, z1: f
     band = B.band(sink, lower, z0)
     C.cap(sink, lower, glazing, z0)
     C.cap(sink, upper, glazing, z1, soffit=True)
-    parts = _decks(sink, glazing, [floor_deck, ceiling_deck])
+    parts = _decks(sink, glazing, [(floor_deck, DECK), (ceiling_deck, CEILING)])
     parts += _glazing(sink, sides, floor_deck[1], ceiling_deck[0])
     parts += _accents(sink, sides, bays, floor_deck[1], ceiling_deck[0])
     return JunctionOut(glazing, floor_deck, ceiling_deck, band, tuple(bays), parts)

@@ -2,7 +2,9 @@
 """The shared tower kit's pagoda roof stone (brief 60 item 7; docs/detail-notes/60-towers/kit.md "Pieces" 13): the
 eave law's roof preset (seoul_towerkit_eave.eave_ring with ROOF_STONE_T, ROOF_STONE_PROJ, ROOF_LIFT, ROOF_LIFT_RUN,
 ROOF_TIP, EAVE_SEGS), wrapping fins' footprints. Writes through a seoul_towerkit_sink.Sink (piece PIECE_ROOFSTONE):
-the stone in STONE, structural; the bronze edge in BRONZE. Pure Python 3, stdlib plus the kit modules.
+the stone in BAND (the layered palette's roof stones), structural; its lifted lip in the tower's accent metal
+(`accent`, seoul_towerkit_values.accent_metal). The underside is BAND too: the shared stone writer and a level box
+take one finish, so SOFFIT under the stone waits on seoul_towerkit_eave.stone taking an underside finish. Pure Python 3, stdlib plus the kit modules.
 
 Units: plan studs; z is above the street. Outlines are counter-clockwise.
 
@@ -20,7 +22,7 @@ What it builds
   the run is the smaller of ROOF_LIFT_RUN and the flat side left between each wrap and its side's ends (a NOTE on
   stderr names a shortened run); a wrap that doesn't fit on its side raises ValueError (leave that fin out of
   `wraps` where it hides inside the ring).
-- The bronze edge on the lifted top (item 9): EDGE_BRONZE_H tall, EDGE_BRONZE_D deep, on the stone's top along its
+- The lifted lip (item 9): the accent metal, EDGE_BRONZE_H tall, EDGE_BRONZE_D deep, on the stone's top along its
   outer edge over every lifted segment, its outer face flush with the stone's.
 - The cool-white eave line is returned, not built (the show builds it, item 14).
 
@@ -28,7 +30,8 @@ Callers pass the shape and the footprints at the stone's top (z + ROOF_STONE_T) 
 the fins lean into the stone rather than away from it.
 
 API
-    roof_stone(sink, shape, z, *, wraps=(), proj=None) -> RoofStoneOut. `shape` is a seoul_towerkit_form.Shape (or a
+    roof_stone(sink, shape, z, *, accent, wraps=(), proj=None) -> RoofStoneOut. `accent` is the lip's finish (the
+        tower's seoul_towerkit_values.accent_metal). `shape` is a seoul_towerkit_form.Shape (or a
         plain Outline, every edge a main face). proj overrides ROOF_STONE_PROJ (the crown's tiers pass
         CROWN_ROOF_PROJ; an addition to kit.md's signature).
     RoofStoneOut(parts, run, corners, eave_line):
@@ -145,7 +148,7 @@ def _box(sink: SK.Sink, side: Side, s: tuple[float, float], d: tuple[float, floa
          meta: int) -> int:
     c = side.at((s[0] + s[1]) / 2, (d[0] + d[1]) / 2, (z0 + z1) / 2)
     return sink.box(V.PIECE_ROOFSTONE, c[0], c[1], c[2], s[1] - s[0], d[1] - d[0], z1 - z0, side.yaw,
-                    finish=V.STONE, meta=meta, flags=FLAGS)
+                    finish=V.BAND, meta=meta, flags=FLAGS)
 
 
 def _segment(sink: SK.Sink, side: Side, seg: E.EaveSegment, spans: list[tuple[float, float]],
@@ -154,7 +157,7 @@ def _segment(sink: SK.Sink, side: Side, seg: E.EaveSegment, spans: list[tuple[fl
     s0, s1 = sorted((side.s(seg.inner[0]), side.s(seg.inner[1])))
     cut = [(a, b) for a, b in spans if a < s1 - TOL and b > s0 + TOL]
     if len(cut) == 0:
-        return E.stone(sink, V.PIECE_ROOFSTONE, seg, skin=SKIN, finish=V.STONE, meta=meta, flags=FLAGS)
+        return E.stone(sink, V.PIECE_ROOFSTONE, seg, skin=SKIN, finish=V.BAND, meta=meta, flags=FLAGS)
     if not seg.level:
         raise ValueError("seoul_towerkit_roofstone: a wrap reaches a lifted segment on side %d" % seg.side)
     z, depth, top = seg.bottom[0][2], seg.proj[0], seg.top[0][2]
@@ -177,8 +180,8 @@ def _wrap_parts(sink: SK.Sink, side: Side, w: Wrap, proj: float, z: float, meta:
 
 
 # ---------------------------------------------------------------------------------------------------- edge and line
-def _bronze(sink: SK.Sink, ring: Sequence[E.EaveSegment], meta: int) -> list[int]:
-    """The bronze edge along every lifted segment's top-outer edge."""
+def _bronze(sink: SK.Sink, ring: Sequence[E.EaveSegment], accent: str, meta: int) -> list[int]:
+    """The lifted lip: the accent metal along every lifted segment's top-outer edge."""
     parts = []
     for seg in ring:
         if seg.level:
@@ -190,7 +193,7 @@ def _bronze(sink: SK.Sink, ring: Sequence[E.EaveSegment], meta: int) -> list[int
         shift = TR.sub(TR.scale(y, V.EDGE_BRONZE_H / 2), (out[0] * V.EDGE_BRONZE_D / 2, out[1] * V.EDGE_BRONZE_D / 2,
                                                             0.0))
         parts.append(sink.member(V.PIECE_ROOFSTONE, TR.add(p0, shift), TR.add(p1, shift), V.EDGE_BRONZE_D,
-                                 V.EDGE_BRONZE_H, finish=V.BRONZE, meta=meta, flags=FLAGS, up=UP))
+                                 V.EDGE_BRONZE_H, finish=accent, meta=meta, flags=FLAGS, up=UP))
     return parts
 
 
@@ -238,8 +241,8 @@ def _corners(outline: F.Outline, ring: Sequence[E.EaveSegment]) -> tuple[F.Point
 
 
 # ---------------------------------------------------------------------------------------------------- the piece
-def roof_stone(sink: SK.Sink, shape: Union[F.Shape, F.Outline], z: float, *, wraps: Sequence[F.Outline] = (),
-               proj: Optional[float] = None) -> RoofStoneOut:
+def roof_stone(sink: SK.Sink, shape: Union[F.Shape, F.Outline], z: float, *, accent: str,
+               wraps: Sequence[F.Outline] = (), proj: Optional[float] = None) -> RoofStoneOut:
     """The roof stone (module docstring)."""
     p = V.ROOF_STONE_PROJ if proj is None else proj
     if p < V.MIN_SIZE:
@@ -258,6 +261,6 @@ def roof_stone(sink: SK.Sink, shape: Union[F.Shape, F.Outline], z: float, *, wra
         parts += _segment(sink, sides[seg.side], seg, spans, stone)
     for w in found:
         parts += _wrap_parts(sink, sides[w.side], w, p, z, stone)
-    parts += _bronze(sink, ring, sink.meta(V.PIECE_ROOFSTONE, COMPONENT_EDGE))
+    parts += _bronze(sink, ring, accent, sink.meta(V.PIECE_ROOFSTONE, COMPONENT_EDGE))
     line = _nodes(_outline_points(sides, ring, found, p))
     return RoofStoneOut(tuple(parts), run, _corners(outline, ring), line)

@@ -39,12 +39,14 @@ Developer products (name / Robux / description):
 - SKY STEP / 199 / A dance that steps across the sky.
 - FLOAT / 199 / A dance that drifts as if weightless.
 
+Brief 61 animations (for mb1, the premium line): `ServerStorage.DalbitAnims.premium` (repo `studio/anim/out/premium`,
+main 1d4e109d). Save each to Roblox under its own name and send m1 the three ids by name: SkyStep, Float,
+FireworkCheers.
+
 ## Coming (not ready yet)
 
 - Brief 61 role passes (BARTENDER PASS 149, CHEF PASS 199, DJ PASS 299): wait for the strategy proposal's answers
   (item 39), which may change them.
-- Brief 61 animations SKY STEP, FLOAT, FIREWORK CHEERS in `ServerStorage.DalbitAnims.premium`
-  (`studio/anim/out/premium`): once mb1 merges them.
 - Brief 61 icons for every pass and product: once a test place is open for the renders.
 
 ## Done
