@@ -32,6 +32,8 @@ API
         leaning face the pilaster's foot passes into the stone rather than standing off it. One box, capped by
         seoul_towerkit_cap.cap(outline, None, z1) (CAP_T on z1, piece PIECE_CAP). ValueError when z0..z1 isn't inside the face's heights, the envelope
         reaches behind the face, or PILASTER_COVER is under seoul_towers_values.SET (Kit.Detail.COPLANAR_SET).
+    pilaster_plan(face, envelope, z0, z1) -> PilasterOut: the same pilaster's outline, top and cut, writing nothing
+        (parts the empty tuple), for a tower's spec(); pilaster() builds from it, so the two can't differ.
     PilasterOut(outline, top, cut, parts): outline, the pilaster's plan (counter-clockwise: its two front corners,
         then its two back corners on the face's line); top, its cap's top (z1 + CAP_T); cut, the seoul_towerkit_spec.Cut on the face behind
         it (its back corners, z0, z1), for TowerSpec.cuts; parts, the Parts indices written.
@@ -42,7 +44,7 @@ from __future__ import annotations
 
 import math
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -166,8 +168,8 @@ def _back_line(face: F.Face, z0: float, z1: float) -> tuple[F.Point2, F.Point2]:
     return min(lines, key=lambda ab: ab[0][0] * face.normal[0] + ab[0][1] * face.normal[1])
 
 
-def pilaster(sink: SK.Sink, face: F.Face, envelope: F.Outline, z0: float, z1: float) -> PilasterOut:
-    """The pilaster housing a column (module docstring)."""
+def pilaster_plan(face: F.Face, envelope: F.Outline, z0: float, z1: float) -> PilasterOut:
+    """The pilaster's plan, top and cut (module docstring), writing no parts (its parts an empty tuple)."""
     if not face.z0 <= z0 < z1 <= face.z1:
         raise ValueError("seoul_towerkit_fin.pilaster: %r..%r isn't inside the face's %r..%r" % (z0, z1, face.z0,
                                                                                                  face.z1))
@@ -187,9 +189,17 @@ def pilaster(sink: SK.Sink, face: F.Face, envelope: F.Outline, z0: float, z1: fl
         return (a[0] + u[0] * s + n[0] * t, a[1] + u[1] * s + n[1] * t)
 
     outline = (at(s0, d), at(s1, d), at(s1, 0.0), at(s0, 0.0))
-    c = at((s0 + s1) / 2, d / 2)
+    return PilasterOut(outline, z1 + V.CAP_T, SP.Cut(outline[3], outline[2], z0, z1), ())
+
+
+def pilaster(sink: SK.Sink, face: F.Face, envelope: F.Outline, z0: float, z1: float) -> PilasterOut:
+    """The pilaster housing a column (module docstring): pilaster_plan's box and cap."""
+    plan = pilaster_plan(face, envelope, z0, z1)
+    front_l, front_r, back_r, back_l = plan.outline
+    c = tuple((front_l[k] + back_r[k]) / 2 for k in (0, 1))
+    yaw = math.degrees(math.atan2(back_r[1] - back_l[1], back_r[0] - back_l[0]))
     meta = sink.meta(V.PIECE_FIN, COMPONENT_PILASTER)
-    part = sink.box(V.PIECE_FIN, c[0], c[1], (z0 + z1) / 2, s1 - s0, d, z1 - z0, math.degrees(math.atan2(u[1], u[0])),
-                    finish=V.FIN, meta=meta, flags=FLAGS)
-    top = CP.cap(sink, outline, None, z1)
-    return PilasterOut(outline, z1 + V.CAP_T, SP.Cut(outline[3], outline[2], z0, z1), (part, *top))
+    part = sink.box(V.PIECE_FIN, c[0], c[1], (z0 + z1) / 2, math.dist(back_l, back_r), math.dist(back_r, front_r),
+                    z1 - z0, yaw, finish=V.FIN, meta=meta, flags=FLAGS)
+    top = CP.cap(sink, plan.outline, None, z1)
+    return replace(plan, parts=(part, *top))
