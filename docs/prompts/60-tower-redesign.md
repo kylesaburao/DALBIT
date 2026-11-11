@@ -230,6 +230,9 @@ show the three stone towers round the drum from the arrival, from above and NEED
   from 27.67 to 67, the lintel over the passage through the collar (0 to 26.67, the drum opening's head); the X lattice
   runs on the visible collar face; the white band at 27 to 30 runs round the collar and bridges to the drum's band
   unbroken. The tower-ring show runs go from 9 to 3 at the regeneration.
+- **GUST houses rig columns 005 and 006 in stone pilasters** (b1; the director's call, the same move as NEEDLE's fin):
+  from the collar top at 67 to just over each column's top (122.47) on block 1's drum-side face, the skin cut behind;
+  the rig doesn't move and GUST doesn't move off the drum. The rig rules read both housed over their full height.
 - **GUST's junction is MOONLIGHT's full storey** (the user: "Full 92"): 1,988 to 2,080, its floor on MOONLIGHT's floor
   level; block 4 starts above it. This replaces item 15's 2,000 to 2,045.
 - **The terrace is rebuilt on the collar's top** (the user: "Rebuild on the collar top"): a 25-wide ledge at 67 round
