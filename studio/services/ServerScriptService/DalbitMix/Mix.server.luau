@@ -1,0 +1,323 @@
+--!strict
+-- Mix: the hall player DJ's server runtime, thin wiring (docs/detail-notes/61/dj-workflow.md, brief 61 items 77 to 93). It builds
+-- MixDecks (the decks and the mixer) and MixLine (the line, the turns, B2B, the vote), claims the hall's DJ chip and binds
+-- DalbitWork's DeckHooks (line: a press of the WORK chip's JOIN DJ LINE, remove: the staff tools' REMOVE DJ, stopped: a shift that
+-- ended outside the line), makes the console prompt and the line's remote, publishes the strip and each player's view, and ticks the
+-- clocks and the hall's presence. The logic is MixLine's (MixLineRules under it); the glue modules are MixLinePrompt, MixLinePublish
+-- and MixLineProbe.
+-- MixDecks claims the hall itself (its Env's claimHall) and takes its requests on MixNames.Remote.Request; the line's verbs
+-- (MixNames.Verb's JoinLine, LeaveLine, TakeDecks, Leave, Invite, Accept, Decline, VoteStart, VoteYes, VoteNo) arrive on that same
+-- RemoteEvent, which MixDecks ignores them on, and run here one per MixLineArgs' gap per player.
+-- Needs of other systems, each warned once and degraded: DalbitSound's Playlists with hand and release (without them MixDecks
+-- cannot take the hall), DalbitSound's RoomAt (without it every player in the server counts as in the hall).
+-- Publishes: ReplicatedStorage.HallMixLine (MixLineNames.Strip's attributes), the Player attributes MixLineNames.Mine names, and under ServerStorage.DalbitMix the BindableEvents MixLineNames.Bus names: SetRated (player,
+-- set word, zone: a GOOD or GREAT SET, the Goals bus) and Crowd (rating word: NPC guests near the booth raise a glass).
+-- Connections: every one is held in `scope`, cleaned when the script is destroyed.
+-- Script (RunContext Legacy) at ServerScriptService.DalbitMix.Mix. Mirror of
+-- studio/services/ServerScriptService/DalbitMix/Mix.server.luau in the project folder.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Limiter = require(ReplicatedStorage.DalbitShared.Limiter)
+local PlaceNames = require(ReplicatedStorage.DalbitShared.PlaceNames)
+local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
+local Scope = require(ReplicatedStorage.DalbitShared.Scope)
+local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
+local DeckHooks = require(ServerScriptService.DalbitWork.DeckHooks)
+local WorkPaths = require(ServerScriptService.DalbitWork.WorkPaths)
+local MixLineConfig = require(ReplicatedStorage.DalbitMix.MixLineConfig)
+local MixLineNames = require(ReplicatedStorage.DalbitMix.MixLineNames)
+local MixNames = require(ReplicatedStorage.DalbitMix.MixNames)
+local MixDecks = require("./MixDecks")
+local MixDecksEnv = require("./MixDecksEnv")
+local MixLine = require("./MixLine")
+local MixLineAct = require("./MixLineAct")
+local MixLineArgs = require("./MixLineArgs")
+local MixLineDecks = require("./MixLineDecks")
+local MixLineProbe = require("./MixLineProbe")
+local MixLinePrompt = require("./MixLinePrompt")
+local MixLinePublish = require("./MixLinePublish")
+
+type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
+type PlanT = typeof(require(ServerStorage.DalbitBuild.Plan))
+type ProfileApiT = typeof(require(ServerScriptService.DalbitProfile.ProfileApi))
+
+local MODULE = "DalbitMix.Mix: "
+local say = SayOnce.new(warn)
+local scope = Scope.new()
+
+local build = ServerStorage:WaitForChild(PlaceNames.Build)
+local Kit = require(build:WaitForChild(PlaceNames.Kit)) :: KitT
+local Plan = require(build:WaitForChild(PlaceNames.Plan)) :: PlanT
+local ProfileApi =
+	require(ServerScriptService:WaitForChild(WorkPaths.ProfileServer):WaitForChild(WorkPaths.ProfileApi)) :: ProfileApiT
+
+-- the hall's DJ chip: the one chip a DJ line takes over
+local chip: WorkConfig.Chip? = nil
+for _, candidate in WorkConfig.build(Kit :: WorkConfig.KitView, Plan).Chips do
+	if candidate.line == true then
+		chip = candidate
+	end
+end
+if chip == nil then
+	warn(MODULE .. "the work config has no line chip, so the hall player DJ stays off")
+	return
+end
+local lineChip = chip :: WorkConfig.Chip
+local zone = lineChip.deck
+if zone == nil then
+	warn(MODULE .. "the line chip names no sound zone, so the hall player DJ stays off")
+	return
+end
+if table.find(Kit.Profile.Counters, MixLineNames.Stat.GreatSets) == nil then
+	say("stat", MODULE .. MixLineNames.Stat.GreatSets .. " is not in Kit.Profile.Counters: a good set counts nothing")
+end
+
+-- ---------------------------------------------------------------- what the clients and the other systems reach
+local config = Instance.new("Configuration")
+config.Name = MixLineNames.State.Name
+config.Parent = ReplicatedStorage
+scope:add(config)
+local bus = Instance.new("Folder")
+bus.Name = MixLineNames.Bus.Folder
+local setRatedBus = Instance.new("BindableEvent")
+setRatedBus.Name = MixLineNames.Bus.SetRated
+setRatedBus.Parent = bus
+local crowdBus = Instance.new("BindableEvent")
+crowdBus.Name = MixLineNames.Bus.Crowd
+crowdBus.Parent = bus
+bus.Parent = ServerStorage
+scope:add(bus)
+
+-- ---------------------------------------------------------------- the seams, by user id
+local function playerOf(id: number): Player?
+	return Players:GetPlayerByUserId(id)
+end
+
+local function nameOf(id: number): string
+	local player = playerOf(id)
+	if player == nil then
+		return tostring(id)
+	end
+	return string.upper(player.DisplayName)
+end
+
+local spot = Kit.world(Plan.DJ_SPOT[1], Plan.DJ_SPOT[2], Plan.Z_MAIN)
+
+local function distanceToSpot(id: number): number?
+	local player = playerOf(id)
+	local character = if player ~= nil then player.Character else nil
+	local root = if character ~= nil then character.PrimaryPart else nil
+	if root == nil then
+		return nil
+	end
+	local away = root.Position - spot
+	return Vector3.new(away.X, 0, away.Z).Magnitude
+end
+
+local function trackEndsAt(_deckId: string?): number
+	say("endsAt", MODULE .. "the decks give no end for the on-air track, so the house takes the hall back at once")
+	return workspace:GetServerTimeNow()
+end
+
+local hooks: MixLine.Hooks = {
+	seat = function(id, chipId, retireNpc)
+		local player = playerOf(id)
+		return player ~= nil and DeckHooks.seat(player, chipId, retireNpc)
+	end,
+	unseat = function(id, lineWord, outcome)
+		local player = playerOf(id)
+		if player ~= nil then
+			DeckHooks.unseat(player, lineWord, outcome)
+		end
+	end,
+	job = function(id)
+		local player = playerOf(id)
+		return player ~= nil and DeckHooks.job(player)
+	end,
+	busy = function(id)
+		local player = playerOf(id)
+		return player ~= nil and DeckHooks.busy(player)
+	end,
+	may = function(id)
+		local player = playerOf(id)
+		local role = lineChip.role
+		return player ~= nil and role ~= nil and DeckHooks.may(player, role)
+	end,
+}
+
+-- MixDecks' callbacks reach the line through this, set below once both exist
+local line: MixLine.MixLine? = nil
+
+local function idsOf(players: { Player }): { number }
+	local ids: { number } = {}
+	for _, player in players do
+		table.insert(ids, player.UserId)
+	end
+	return ids
+end
+
+-- the next shuffle track of the hall's zone, for the house's fill
+local function nextTrack(): string?
+	local keys = (Kit :: WorkConfig.KitView).Sound.Playlists[zone]
+	if keys == nil or #keys == 0 then
+		say(
+			"tracks",
+			MODULE .. "Kit.Sound.Playlists has no tracks for " .. zone .. ", so the house cannot fill silence"
+		)
+		return nil
+	end
+	return keys[math.random(#keys)]
+end
+
+local realDecks = MixDecks.new({
+	env = MixDecksEnv.runtime({
+		playlists = MixLineProbe.playlists(ServerScriptService, zone, say),
+		nextTrack = nextTrack,
+	}),
+	onRated = function(deckId, rating, owners)
+		if line ~= nil then
+			line.onRated(deckId, rating, idsOf(owners))
+		end
+	end,
+	onLouder = function(deckId)
+		if line ~= nil then
+			line.onLouder(deckId)
+		end
+	end,
+	onFilled = function(deckId)
+		if line ~= nil then
+			line.onFilled(deckId)
+		end
+	end,
+	onRequest = function(player)
+		if line ~= nil then
+			line.onRequest(player.UserId)
+		end
+	end,
+})
+scope:add(function()
+	realDecks:destroy()
+end)
+local decks = MixLineDecks.wrap(realDecks, playerOf, say)
+
+local publish = MixLinePublish.new(config, playerOf)
+line = MixLine.new({
+	decks = decks,
+	hooks = hooks,
+	outcomes = DeckHooks.Outcome,
+	chipId = lineChip.id,
+	lineWord = lineChip.word,
+	now = function()
+		return workspace:GetServerTimeNow()
+	end,
+	nameOf = nameOf,
+	bump = function(id, stat)
+		local player = playerOf(id)
+		return player ~= nil and ProfileApi.bump(player, stat, 1)
+	end,
+	setRated = function(id, setWord)
+		local player = playerOf(id)
+		if player ~= nil then
+			setRatedBus:Fire(player, setWord, zone)
+		end
+	end,
+	crowd = function(rating)
+		crowdBus:Fire(rating)
+	end,
+	trackEndsAt = trackEndsAt,
+	distanceToSpot = distanceToSpot,
+	publish = publish,
+	say = say,
+})
+local mixLine = line :: MixLine.MixLine
+
+-- ---------------------------------------------------------------- the player's requests
+local limiter = Limiter.new(MixLineArgs.gaps(), say)
+
+local function allowed(player: Player, verb: string): boolean
+	return limiter.allow(player, MixLineArgs.actOf(verb), os.clock())
+end
+
+local remote = ReplicatedStorage:WaitForChild(MixNames.Remote.Parent):WaitForChild(MixNames.Remote.Request)
+if remote:IsA("RemoteEvent") then
+	scope:add(remote.OnServerEvent:Connect(function(player: Player, payload: unknown)
+		local request, why = MixLineArgs.parse(payload)
+		if request == nil then
+			-- a verb that is not the line's is MixDecks' to check
+			if why ~= MixNames.Reject.Verb then
+				say(
+					"request:" .. tostring(why),
+					MODULE .. player.Name .. " sent a bad line request (" .. tostring(why) .. ")"
+				)
+			end
+			return
+		end
+		if request.guest ~= nil and playerOf(request.guest) == nil then
+			say("guest", MODULE .. player.Name .. " invited a player who is not in the server")
+			return
+		end
+		if allowed(player, request.verb) then
+			MixLineAct.request(mixLine, player.UserId, request)
+		end
+	end))
+else
+	warn(MODULE .. MixNames.Remote.Request .. " is not a RemoteEvent, so the line's requests are never heard")
+end
+
+-- ---------------------------------------------------------------- the console, the WORK chip and the staff tools
+local console = Instance.new("Folder")
+console.Name = MixLineNames.Console.Folder
+console.Parent = workspace
+scope:add(console)
+local rect = Plan.DJ_CONSOLE
+scope:add(
+	MixLinePrompt.create(
+		console,
+		Kit.world((rect[1] + rect[3]) / 2, rect[4], Plan.Z_MAIN + Plan.DJ_PLINTH + Plan.COUNTER_Z),
+		function(player)
+			if limiter.allow(player, MixLineArgs.Act.JoinLeave, os.clock()) then
+				MixLineAct.prompt(mixLine, player.UserId)
+			end
+		end
+	)
+)
+
+scope:add(DeckHooks.bind({
+	line = function(player)
+		if allowed(player, MixNames.Verb.JoinLine) then
+			mixLine.join(player.UserId)
+		end
+	end,
+	remove = function(_staff, bar)
+		mixLine.remove(bar)
+	end,
+	stopped = function(player)
+		mixLine.stopped(player.UserId)
+	end,
+}))
+
+-- ---------------------------------------------------------------- the clocks and the hall
+local inHall = MixLineProbe.presence(ReplicatedStorage, say)
+scope:add(Players.PlayerRemoving:Connect(function(player: Player)
+	mixLine.playerLeft(player.UserId)
+	realDecks:forget(player)
+	limiter.forget(player)
+end))
+local ticking = task.spawn(function()
+	while true do
+		for _, player in Players:GetPlayers() do
+			mixLine.setInHall(player.UserId, inHall(player))
+		end
+		mixLine.tick()
+		task.wait(MixLineConfig.Tick.Seconds)
+	end
+end)
+scope:add(function()
+	task.cancel(ticking)
+end)
+scope:add(script.Destroying:Connect(function()
+	scope:clean()
+end))
