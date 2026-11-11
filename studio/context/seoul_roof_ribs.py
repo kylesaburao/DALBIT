@@ -80,7 +80,6 @@ import math
 import os
 from typing import Any, Optional, Sequence
 
-import seoul_roof_fin_holes as fin_holes
 import seoul_roof_geom as geom
 import seoul_rows as rows
 import seoul_stadium_checks as sc
@@ -328,26 +327,21 @@ def _slice_solid(whole: Any, points: Sequence[Vec]) -> Any:
 
 
 def loose_ends(b: Any, ends: list[tuple[int, bool]], solids: list[Sequence[Vec]], shell: geom.Shell,
-               hub: float, cut: Sequence[fin_holes.Dropped] = ()) -> tuple[list[tuple[int, bool]], int, int]:
+               hub: float) -> tuple[list[tuple[int, bool]], int]:
     """The piece ends touching no other solid (a member's stand-in or a lattice part: the exact distance from the end
     to the solid at most JOINT_TOL, an end corner within JOINT_TOL of a solid's every face plane settling most at once),
-    how many lie at the crown hub's clearance and aren't asked to, and how many at a kit tower's fin's hole (an end
-    corner within JOINT_TOL of a part the hole left out, cut: the lattice's fin_cut). solids: the stand-ins, then b's
-    parts."""
+    and how many lie at the crown hub's clearance and aren't asked to. solids: the stand-ins, then b's parts."""
     grid: dict[tuple[int, int, int], list[int]] = {}
     for k, pts in enumerate(solids):
         lo, hi = _box_of(pts)
         for cell in _cells(lo, hi):
             grid.setdefault(cell, []).append(k)
     planes: dict[int, list[tuple[Vec, Vec]]] = {}
-    loose, at_hub, at_fin = [], 0, 0
+    loose, at_hub = [], 0
     for i, high in ends:
         corners = [b.corners[i][x] for x in END_CORNERS[high]]
         if min(math.dist(c[:2], shell.root) for c in corners) <= hub:
             at_hub += 1
-            continue
-        if any(fin_holes.left_open(cut, (c[0], c[1]), JOINT_TOL) for c in corners):
-            at_fin += 1
             continue
         lo, hi = _box_of(corners)
         cells = _cells([v - JOINT_TOL for v in lo], [v + JOINT_TOL for v in hi])
@@ -362,17 +356,17 @@ def loose_ends(b: Any, ends: list[tuple[int, bool]], solids: list[Sequence[Vec]]
                 break
         if not touch and not any(_end_touches(b.corners[i], high, solids[k]) for k in near - {own}):
             loose.append((i, high))
-    return loose, at_hub, at_fin
+    return loose, at_hub
 
 
 def _ends(b: Built, ends: list[tuple[int, bool]], solids: list[Sequence[Vec]], shell: geom.Shell,
-          hub: float, cut: Sequence[fin_holes.Dropped]) -> list[Check]:
+          hub: float) -> list[Check]:
     """Every piece end that is not a station touches another solid (loose_ends)."""
-    found, at_hub, at_fin = loose_ends(b, ends, solids, shell, hub, cut)
+    found, at_hub = loose_ends(b, ends, solids, shell, hub)
     loose = [i + 1 for i, _ in found]
     return [(len(loose) == 0, "every rib piece end off a station touches a member or another lattice part within "
-             "JOINT_TOL (%d ends, %d at the crown hub's clearance, %d at a kit tower's fin's hole; %d loose: %s)"
-             % (len(ends), at_hub, at_fin, len(loose), loose[:8]))]
+             "JOINT_TOL (%d ends, %d at the crown hub's clearance; %d loose: %s)"
+             % (len(ends), at_hub, len(loose), loose[:8]))]
 
 
 def _on_s_along(shell: geom.Shell, top: Vec, up: Vec) -> tuple[Vec, float]:
@@ -428,8 +422,7 @@ def checks(ctx: Any, tables: Any, shell: geom.Shell, dims: Any) -> list[Check]:
     members = [part_row(m) for m in Members(shell, dims, spines).boxes()]
     solids = [rows.corners(r) for r in members] + b.corners
     lines, ends = _stations(b, shell, sz.w * STATION_REACH_SHARE)
-    cut = lattice(shell, dims, spines).fin_cut   # the fins' holes (seoul_roof_fin_holes), memoized on the shell
-    lines += _ends(b, ends, solids, shell, dims.HUB_CLEAR + sz.w / 2 + sz.h + JOINT_TOL, cut)
+    lines += _ends(b, ends, solids, shell, dims.HUB_CLEAR + sz.w / 2 + sz.h + JOINT_TOL)
     lines += _check_nodes(b, shell, sz.h + COPLANAR_SET) + _check_volumes(b, members)
     chunk = _chunk()
     per_model: dict[int, int] = {}

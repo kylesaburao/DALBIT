@@ -11,7 +11,7 @@ API
       the checks' tolerances and sizes.
     F_*, COL, META_COL, META_SOURCE, META_COMPONENT, MODEL_COL, MODEL_NAME, MODEL_PARENT: the Parts, Meta and Models
       rows' fields and their columns (seoul_rows.FIELDS).
-    FIN_OWNERS, WALL_FORKS, MOUTH_BEAM, MOUTH_TRIM, ROOF_ROLES, ID, CENTRE, SIZE, YAW: the modules and roles the checks
+    WALL_FORKS, MOUTH_BEAM, MOUTH_TRIM, ROOF_ROLES, ID, CENTRE, SIZE, YAW: the modules and roles the checks
       read.
     PEER_*, TOWER_TAGS, EXEMPT, EXEMPT_WHY: a peer row's classes (Solid.tag) and those left out.
     LBL_*, LABELS: the clearance lines' labels, in the order they print.
@@ -57,8 +57,6 @@ F_NAME, F_PARENT = "name", "parent"               # the Models rows' fields
 MODEL_COL = {name: i for i, name in enumerate(sr.FIELDS[sr.KEY_MODELS])}
 MODEL_NAME, MODEL_PARENT = MODEL_COL[F_NAME], MODEL_COL[F_PARENT]
 F_MODEL = "model"         # a Parts row's model field
-FIN_OWNERS = ("seoul_roof_ribs", "seoul_roof_deck", "seoul_roof_skin", "seoul_roof_curb",   # the modules a fin's
-              "seoul_roof_edges")                                                         # hole keeps out
 WALL_FORKS = "seoul_stadium_wall_forks"   # w1's fork family and its measured clearances (brief 56), read in the checks
 MOUTH_BEAM = frozenset((edges.C_BEAM, edges.C_CORE, edges.C_END, edges.C_SPRINGER))   # a mouth's structural rows
 MOUTH_TRIM = frozenset((edges.C_LINE, edges.C_LINE_FILL, edges.C_UPLIGHT))   # its light line, fills and housings
@@ -67,7 +65,7 @@ ID, CENTRE, SIZE, YAW = "Id", "C", "S", "Yaw"   # the rig tables' and b3's shoes
 
 # a peer row's class (Solid.tag)
 PEER_DRUM = "drum"
-TOWER_TAGS = (tr.PEER_TOWER, tr.PEER_SHOE, tr.PEER_BEARER, tr.PEER_STONE)   # a Towers row's classes (seoul_roof_tower_rules)
+TOWER_TAGS = (tr.PEER_TOWER, tr.PEER_SHOE, tr.PEER_BEARER, tr.PEER_FIN)   # a Towers row's classes (tower rules)
 PEER_RIG, PEER_RING, PEER_HANGER, PEER_TRUSS, PEER_DROPPED, PEER_EXPOSED = (
     "rig", "ring", "hanger", "truss", "dropped", "exposed")
 PEER_HOUSED = "housed"    # a housed column's row over its housed z range: left out of LBL_RIG only
