@@ -233,7 +233,7 @@ def test_contract(ctx, ts):
     """Catches a spec the core can't read: a Cut not of (a, b, z0, z1), a Proud whose outlines isn't callable, a spec
     the core's registry refuses, or RUN_COUNTS naming other roles."""
     fields = [f.name for f in dataclasses.fields(SP.Cut)]
-    check(all(isinstance(c, SP.Cut) for c in ts.cuts) and fields == ["a", "b", "z0", "z1"],
+    check(all(isinstance(c, SP.Cut) for c in ts.cuts) and fields == ["a", "b", "z0", "z1", "kind"],
           "%d cuts, each a Cut%s" % (len(ts.cuts), tuple(fields)))
     check(all(callable(p.outlines) and len(p.outlines(p.z0)) > 0 for p in ts.proud),
           "every Proud's outlines is a callable giving outlines")
@@ -278,13 +278,15 @@ def test_pilaster(ctx, ts):
 
 
 def test_terrace(ctx, ts):
-    """Catches a terrace door off block 0's face at the collar's top, or its cut missing, stone, narrower than the
-    door or not from the collar's top."""
+    """Catches a terrace door off block 0's main faces at the collar's top (on a chamfer no open cut builds), or its
+    cut missing, stone, narrower than the door or not from the collar's top."""
     site = SG.terrace_site(ctx)
     face = ts.form.outlines_at(ts.collar[1])[0]
     door = site.doors[0]
-    worst = min(_on_line(door.at, *e) for e in _edges(face))
-    check(len(site.doors) == 1 and worst <= ON_LINE, "the terrace's door stands on block 0's face (%.2e)" % worst)
+    mains = [f for f in ts.form.faces(SG.BLOCK_BASE) if f.kind == F.FACE_MAIN]
+    worst = min(_on_line(door.at, f.a0, f.b0) for f in mains)
+    check(len(site.doors) == 1 and worst <= ON_LINE,
+          "the terrace's door stands on a main face of block 0 (%.2e)" % worst)
     cut = SG.site(ctx).terrace
     on = max(min(_on_line(p, *e) for e in _edges(face)) for p in (cut.a, cut.b))
     check(cut in ts.cuts and cut.kind == V.CUT_OPEN and on <= ON_LINE,

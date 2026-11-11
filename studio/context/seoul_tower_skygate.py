@@ -33,7 +33,8 @@ The tower (the user's numbers, brief 60 item 8)
   spec.Cut on that shaft face (site(ctx).door, which the lobby's hall reads, and one of the spec's cuts); the collar
   takes it moved out COLLAR_PROUD onto its outer face. Both doors and the joint opening's shaft edge are CUT_OPEN in
   the spec's cuts (the skin builds nothing inside an open cut); the seal's and the pilaster's are CUT_STONE.
-- The terrace door: seoul_towers_terrace_ledge.default_site's door (terrace_site) as an open cut on block 0's face
+- The terrace door: seoul_towers_terrace_ledge.default_site's door moved onto block 0's nearest main face, ENTRANCE_W
+  or more from its ends (terrace_site; the default can fall on a chamfer, where no open cut builds), as an open cut
   from the collar's top: seoul_towers_terrace_plan.door_row's cut for a door DOOR_H tall (terrace_cut).
 - Rig column 004 (HOUSED_COLUMN): housed in a stone pilaster (seoul_towerkit_fin.pilaster, FIN) on block 0's main face
   nearest it, from the collar's top to the column's shaft envelope's top + PILASTER_COVER; its cut runs to the cap's
@@ -653,16 +654,29 @@ def add(ctx: Any, rows: Any, ids: Any, parent_model: int, stream: str) -> AddOut
 
 
 # ---------------------------------------------------------------------------------------------------- the terrace
+def _on_main_face(fm: F.Form, p: F.Point2) -> F.Point2:
+    """p moved onto block 0's nearest main face, ENTRANCE_W or more from its ends (a door's leaves park beside it)."""
+    face = min((f for f in fm.faces(BLOCK_BASE) if f.kind == F.FACE_MAIN),
+               key=lambda f: _segment_distance(p, f.a0, f.b0))
+    a, b = face.a0, face.b0
+    u = _unit(_sub(b, a))
+    s = min(max(_dot(_sub(p, a), u), TLY.ENTRANCE_W), math.dist(a, b) - TLY.ENTRANCE_W)
+    return (a[0] + u[0] * s, a[1] + u[1] * s)
+
+
 def _terrace_site(ctx: Any, fr: Frame, fm: F.Form) -> TLG.TerraceSite:
     lay = LF.lift_layout(ctx, None, centre=fr.centre)
     mouth = (lay[LAY_X](lay[LAY_MOUTH]), lay[LAY_CY] + (lay[LAY_V0] + lay[LAY_V1]) * HALF)
     face = fm.outlines_at(ctx.studs(SDIM.DRUM_TOP))[0]
-    return TLG.default_site(face, mouth, lay[LAY_SIDE], TLY.ENTRANCE_W)
+    default = TLG.default_site(face, mouth, lay[LAY_SIDE], TLY.ENTRANCE_W)
+    doors = tuple(TLG.TerraceDoor(_on_main_face(fm, d.at), d.width) for d in default.doors)
+    return TLG.TerraceSite(doors, default.lift_side)
 
 
 def terrace_site(ctx: Any) -> TLG.TerraceSite:
-    """The terrace's default door (seoul_towers_terrace_ledge.default_site) on block 0's face, the lift hall laid out
-    from the tower's centre (seoul_towers_lift.lift_layout reads no tower record when given the centre)."""
+    """The terrace's door: seoul_towers_terrace_ledge.default_site's (the lift hall laid out from the tower's centre:
+    seoul_towers_lift.lift_layout reads no tower record when given the centre) moved onto block 0's nearest main face,
+    ENTRANCE_W or more from its ends, so its open cut lies on a main face (the default may fall on a chamfer)."""
     fr = frame(ctx)
     return _terrace_site(ctx, fr, _form_of(ctx, fr))
 
