@@ -9,7 +9,7 @@
 -- Types: StepOffer.
 local LineHooks = require("./LineHooks")
 
-export type StepOffer = { id: string, verb: string, step: string?, at: Vector3? }
+export type StepOffer = { id: string, verb: string, step: string?, at: Vector3?, [string]: any }
 
 local LinePress = {}
 
