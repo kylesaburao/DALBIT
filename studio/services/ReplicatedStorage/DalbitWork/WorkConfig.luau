@@ -4,13 +4,15 @@
 -- the NPC job queue (the cook's methods, the pass, the bar's back bar and recipes), the hall DJ's DECKS and the HUDs'
 -- contract. These values are DalbitWork's own, not Kit's. ModuleScript at ReplicatedStorage.DalbitWork.WorkConfig.
 -- Owners: WorkRules, JobRules and DeckRules (pure, ReplicatedStorage.DalbitWork) read it; the server's Work, Jobs,
--- Uniform and Decks and the HUDs follow. Requires only WorkNames, so offline tests drive it.
+-- Uniform and Decks and the HUDs follow. Requires FrontConfig, WorkNames and DalbitLine.LineRules (a held cook step's
+-- hold, Cook.Holds, is LineRules.holdCap: the seconds the prompt completes on its own), so offline tests drive it.
 --
 --   WorkConfig.build(kit, plan) -> Config   the frozen config. kit is the Kit values it derives from (the real Kit at
 --       runtime, the offline test's Kit) and plan the Plan values (KitView and PlanView below); nothing else is read,
 --       so a value Kit or Plan owns is never copied here.
 -- Types: Config and its parts, KitView, PlanView.
 local FrontConfig = require("./FrontConfig")
+local LineRules = require("../DalbitLine/LineRules")
 local WorkNames = require("./WorkNames")
 
 local Verb, Kind, Look, Prefix = WorkNames.Verb, WorkNames.Kind, WorkNames.Look, WorkNames.Prefix
@@ -368,20 +370,35 @@ local function uniformParts(kit: KitView): { Model: string, [string]: unknown }
 	}
 end
 
+-- a step's hold in seconds for every cook step THE LINE holds (LineRules.holdCap); a step it does not hold is a tap
+local function cookHolds(methods: { [string]: CookMethod }): { [string]: number }
+	local holds: { [string]: number } = {}
+	for _, method in methods do
+		for _, step in method.steps do
+			local cap = LineRules.holdCap(step)
+			if cap ~= nil then
+				holds[step] = cap
+			end
+		end
+	end
+	return holds
+end
+
 -- the cook's methods (decision 8): each a station and its steps in order; a step's hold in seconds, else a tap. The
 -- stations are found in the built kitchen by their parts' names (Stations)
 local function cook(): CookSection
+	local methods: { [string]: CookMethod } = {
+		Meat = { station = "Butcher", steps = { "Slice", "Plate" } },
+		Stew = { station = "Range", steps = { "Add", "Simmer", "Ladle" } },
+		Fry = { station = "Griddle", steps = { "Fry", "Flip", "Plate" } },
+		Cold = { station = "Cold", steps = { "Assemble" } },
+		Rice = { station = "Range", steps = { "Scoop" } },
+		Egg = { station = "Range", steps = { "Whisk", "Steam" } },
+		Tea = { station = "Range", steps = { "Brew" } },
+	}
 	return {
-		Methods = {
-			Meat = { station = "Butcher", steps = { "Slice", "Plate" } },
-			Stew = { station = "Range", steps = { "Add", "Simmer", "Ladle" } },
-			Fry = { station = "Griddle", steps = { "Fry", "Flip", "Plate" } },
-			Cold = { station = "Cold", steps = { "Assemble" } },
-			Rice = { station = "Range", steps = { "Scoop" } },
-			Egg = { station = "Range", steps = { "Whisk", "Steam" } },
-			Tea = { station = "Range", steps = { "Brew" } },
-		},
-		Holds = { Simmer = 3 },
+		Methods = methods,
+		Holds = cookHolds(methods),
 		Words = {
 			Slice = "SLICE",
 			Plate = "PLATE",

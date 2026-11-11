@@ -47,8 +47,8 @@ Then open a topic doc only when your task needs it:
   and pick the instance by placeId (`docs/ops/studio-mcp.md`).
 - Confirm with the user before modifying the place; an answered brief is a
   standing yes within its scope (the process rules in the role docs).
-- Read `Workspace.README` (mirror `studio/Workspace.README.lua`) in full
-  before exploring or changing the place, and keep it current.
+- Read `Workspace.README` (mirror `studio/Workspace.README.lua`) before exploring or changing the place,
+  by section: its opening, sections 1 to 4 (concept, coordinates, structure, clearance) and 17 (build workflow), and every numbered section the task touches, each in full; never the whole file at once (about 153,000 tokens; the user, 2026-11-11). The section list: `grep -n -B1 -E '^-{4,}$' studio/Workspace.README.lua`. Keep it current.
 - Layout changes go through `plans/render_plan.py` first, with both checks
   passing (`docs/ops/plan.md`).
 - **ECLIPSE or Hanmadang stage, fixture, movement, or repertoire changes:** follow

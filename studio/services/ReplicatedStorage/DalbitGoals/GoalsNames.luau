@@ -107,6 +107,7 @@ local GoalsNames = table.freeze({
 	Zone = table.freeze({ Eclipse = "Eclipse" }), -- the sound zone (a Kit.Sound.Playlists key) whose track changes count as songs
 	Stat = table.freeze({
 		PerfectPieces = "perfectPieces",
+		PerfectDishes = "perfectDishes",
 		NightsOut = "nightsOut",
 		PhotoTaken = "PhotoTaken",
 		SkyGardenNights = "skyGardenNights",
@@ -151,6 +152,7 @@ local GoalsNames = table.freeze({
 		Venues = "WeekVenues",
 		Card = "WeekCard",
 		Rank = "WeekRank",
+		PerfectDishes = "WeekPerfectDishes",
 	}),
 	First = table.freeze({
 		Order = "Order",
