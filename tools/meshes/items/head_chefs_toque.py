@@ -1,5 +1,5 @@
-"""CHEF'S TOQUE (HEAD): a short starched-white toque, one mesh, ChefsToque (colour map; uniform roughness and
-metalness). A plain headband with a rolled hem and a stitched line, a wall that flares a little over it carrying
+"""CHEF'S TOQUE (HEAD): a short starched-white toque, one mesh, ChefsToque (colour map and a baked cotton-weave normal
+map; uniform roughness and metalness). A plain headband with a rolled hem and a stitched line, a wall that flares a little over it carrying
 sixteen starched box pleats (a flat panel, a raised rib with sloping sides), and a puffed top that overhangs the
 pleats with soft gathers across its crown. Hollow, with the inside wall at the head's radius. Band, wall, pleat
 and puff sizes come from the dumped pieces.
@@ -8,7 +8,7 @@ Modelled in item units (the head's frame: x right, y up, front at -Z), converted
 import math
 
 from items import _hat_kit as kit
-from lib.ctx import KIND_TEXTURED, MAP_METALNESS, MAP_ROUGHNESS
+from lib.ctx import KIND_TEXTURED, MAP_COLOR, MAP_METALNESS, MAP_NORMAL, MAP_ROUGHNESS
 
 MESH_NAME = "ChefsToque"
 TOQUE_ROUGHNESS = 0.7  # starched cloth is matte; the dumped finish (SmoothPlastic) would read as glossy plastic
@@ -21,6 +21,10 @@ STARCH_FOLD = 0.004  # the soft fold across the flat panels
 GATHERS = 10  # soft gathers across the puff's crown
 GATHER_DEPTH = 0.01
 PUFF_SPLIT = 0.5  # where the puff's lip turns up from the pleats
+# cotton plain weave: three crossed families (one per axis, so every face of the round toque crosses two) of object-space bands (studs), baked to the normal map and shading the
+# colour a touch; a broad starch tone varies the white's value
+WEAVE_SCALE, WEAVE_SHADE, WEAVE_BUMP, WEAVE_DIST = 22.0, 0.025, 0.25, 0.003
+STARCH_SCALE, STARCH_AMOUNT = 3.0, 0.035
 
 DETAILS = (
     ("pleats and puff", (0.0, 0.15, -0.55), 0.8, 8, 12),
@@ -48,6 +52,11 @@ def build(ctx):
     mid_r = slabs[1][2]
 
     cloth = ctx.material(band["finish"])
+    for direction in ("X", "Y", "Z"):
+        w = kit.bands(cloth, WEAVE_SCALE, direction=direction, distortion=0.4, detail=1.0)
+        kit.shade_by(cloth, w, WEAVE_SHADE)
+        kit.bump(cloth, w, WEAVE_BUMP, WEAVE_DIST)
+    kit.vary_value(cloth, STARCH_SCALE, STARCH_AMOUNT, sat=0.15)
     mb = kit.MB()
 
     # ---- outer profile, bottom up: rolled hem, band with a stitched ridge, the fold where the wall starts, the
@@ -96,5 +105,5 @@ def build(ctx):
     obj = kit.to_object(ctx, MESH_NAME, mb, [cloth])
     bsdf = cloth.node_tree.nodes["Principled BSDF"]
     bsdf.inputs["Roughness"].default_value = TOQUE_ROUGHNESS
-    return [ctx.tag(obj, KIND_TEXTURED, uniform={MAP_ROUGHNESS: TOQUE_ROUGHNESS,
+    return [ctx.tag(obj, KIND_TEXTURED, maps=(MAP_COLOR, MAP_NORMAL), uniform={MAP_ROUGHNESS: TOQUE_ROUGHNESS,
                                                  MAP_METALNESS: bsdf.inputs["Metallic"].default_value})]

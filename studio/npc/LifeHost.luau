@@ -8,19 +8,24 @@
 --                            -- (StaffBus.clockOut); the host desk's lead set (a host desk that fails to load is warned
 --                            -- about and the house runs on without the lead)
 --   LifeHost.hostStep(now)   -- the host's step in the pass: players stepping out of the core queued (one out of
---                            -- GreetReach skipped), the greeting's end (its party Greeted), a new greeting's bow and line
+--                            -- GreetReach skipped), the greeting's end (its party Greeted), a new greeting's bow and line;
+--                            -- no greeting timer while a player stands in for the host (S.host.record retired)
+--   LifeHost.prune()         -- the host's queue without the arrivals gone on: a party no longer in Greet, a player gone
+--   LifeHost.greet(taker)    -- StaffBus.greet: the player standing in for the host greets the next arrival still waiting
+--                            -- (its party Greeted: an ignored one seeks its own table after Kit.Npc.GreetWait, as ever)
+--                            -- and HostLine goes up over the player's head; the party's size, 0 for a player, nil for none
+--                            -- or for a taker who is not the host's stand-in
 -- Kit values: Kit.Npc (GreetReach, TargetTries, SitReach, SpotReach), Kit.Party.LeadPause.
 -- Mirror of studio/npc/LifeHost.luau in the project folder.
 local Players = game:GetService("Players")
 
-local DalbitNpcs = script.Parent
-local D = require(DalbitNpcs.LifeDeps) :: any
-local S = require(DalbitNpcs.LifeState) :: any
-local N = require(DalbitNpcs.LifeNames) :: any
-local LifeGeo = require(DalbitNpcs.LifeGeo) :: any
-local LifePlaces = require(DalbitNpcs.LifePlaces) :: any
-local LifeBodies = require(DalbitNpcs.LifeBodies) :: any
-local LifeWalk = require(DalbitNpcs.LifeWalk) :: any
+local D = require("./LifeDeps")
+local S = require("./LifeState")
+local N = require("./LifeNames")
+local LifeGeo = require("./LifeGeo")
+local LifePlaces = require("./LifePlaces")
+local LifeBodies = require("./LifeBodies")
+local LifeWalk = require("./LifeWalk")
 
 local Kit, Machine, Staff, SeatGroups, NpcBody, NpcWalk, StaffBus =
 	D.Kit, D.Machine, D.Staff, D.SeatGroups, D.NpcBody, D.NpcWalk, D.StaffBus
@@ -48,7 +53,9 @@ local function hostStep(now: number)
 			end
 		end
 	end
-	local done = Staff.updateHost(S.host.m, now, C)
+	-- while a player stands in for the host, the player's GREET (StaffBus.greet) is the greeting, not a timer
+	local record = S.host.record
+	local done = if record ~= nil and record.retired == true then nil else Staff.updateHost(S.host.m, now, C)
 	if done then
 		if S.partySet[done.party] then
 			Machine.handle(done.party, Event.Greeted, now, C, S.rng)
@@ -69,7 +76,42 @@ local function hostStep(now: number)
 	S.host.greeting = current
 end
 
+function LifeHost.prune()
+	local queue = S.host.m.queue
+	for i = #queue, 1, -1 do
+		local a = queue[i]
+		local gone = if a.party ~= nil then a.party.state ~= N.State.Greet else a.key.Parent == nil
+		if gone then
+			table.remove(queue, i)
+		end
+	end
+end
+
+function LifeHost.greet(taker: Player): number?
+	local record = S.host.record
+	if record == nil or record.retired ~= true or StaffBus.holder(S.staffBook, record) ~= taker then
+		return nil
+	end
+	LifeHost.prune()
+	local m = S.host.m
+	local arrival = m.current or table.remove(m.queue, 1)
+	m.current, m.deadline, m.state = nil, nil, Staff.STATE.AtPost
+	if arrival == nil then
+		return nil
+	end
+	local head = if taker.Character ~= nil then taker.Character:FindFirstChild(N.Inst.Head) else nil
+	if head ~= nil then
+		S.hostLine:FireAllClients(head)
+	end
+	if S.partySet[arrival.party] then
+		Machine.handle(arrival.party, Event.Greeted, os.clock(), C, S.rng)
+		return arrival.party.size
+	end
+	return 0
+end
+
 function LifeHost.init()
+	StaffBus.greet = LifeHost.greet
 	local connection: any = Players.PlayerRemoving:Connect(function(player)
 		S.inCore[player] = nil
 		Staff.leave(S.host.m, player)
@@ -84,7 +126,7 @@ function LifeHost.init()
 	-- facing the greeting spot again, one lead at a time; no host, or one already leading, sends instead (false). A host
 	-- desk that fails to load is warned about and the house runs on without the lead
 	xpcall(function()
-		require(DalbitNpcs:WaitForChild(N.Module.HostDesk)).setLeader(function(seat)
+		require("./HostDesk").setLeader(function(seat)
 			local npc = S.host.npc
 			if not npc or S.host.leading or not npc.model.Parent then
 				return false

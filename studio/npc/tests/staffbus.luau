@@ -58,6 +58,18 @@ test("give: returns the NPC, frees it for the next taker; nil for a taker holdin
 	eq(StaffBus.take(book, "p2", records, "Cook"), a, "free again")
 end)
 
+test("take by names: a posted worker or any entry named; the first free of the set; role and names agree", function()
+	local book = StaffBus.new()
+	local a, b, dj = record("CookA", "Cook"), record("CookB", "Cook"), record("HallDj", "Dj")
+	local records = { dj, a, b }
+	eq(StaffBus.take(book, "p1", records, { HallDj = true }), dj, "a posted worker by name")
+	eq(StaffBus.take(book, "p2", records, { CookB = true, CookA = true }), a, "the first free of the set")
+	eq(StaffBus.take(book, "p3", records, { CookA = true }), nil, "its only name is held")
+	eq(StaffBus.take(book, "p3", records, { CookB = true }), b, "another name of the set")
+	eq(StaffBus.take(book, "p4", records, {}), nil, "an empty set names nobody")
+	eq(StaffBus.holder(book, dj), "p1")
+end)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("staffbus tests failed: " .. table.concat(failed, "; "))

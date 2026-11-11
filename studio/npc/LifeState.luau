@@ -25,7 +25,8 @@
 --   lookUses, clubberUses, eventUses -- look index -> how many NPCs wear it now (customers', clubbers', event dancers')
 --   held                      -- swing door -> true while the house holds it open
 --   visitOpen, visitGroup     -- the tables a player sits at (HouseRules.visits), and each visit or bill key's group
---   host                      -- { m (Staff.newHost), npc, greeting, leading }
+--   host                      -- { m (Staff.newHost), npc, record (the host's staff record), greeting, leading }; npc is
+--                             -- nil while a player stands in for the host
 --   inCore                    -- player -> inside the main lift core at the last pass (the host's greeting)
 --   dalbit, building          -- Workspace.Dalbit and the Building the tables were scanned from
 --   groups, seatsByZone, seatsTotal, clubSeats, doors -- LifeBuilding.scan's: seat groups, seats per zone, all seats,
@@ -46,7 +47,7 @@
 --   trayOps                   -- TrayCarry's Ops (LifeJobs.trayOps, filled by LifeJobs.init)
 --   ticketGroup               -- a player's ticket id -> its table's seat group (a bar ticket's: its seat's)
 --                             -- while the kitchen holds it (LifeFood: dropped on delivery, or pruned once it leaves)
---   staffBook                 -- the NPCs players stand in for (StaffBus)
+--   staffBook                 -- the NPCs players stand in for (StaffBus; LifeClock)
 --   menuItems                 -- the menu's items by key (ReplicatedStorage.DalbitFood.MenuData's), LifeLinks.menuItem's
 --                             -- cache: nil until looked for, false where absent
 --   tableJobs                 -- a table job's party (TableJobs.party) -> { key, spot } while it is on the queue

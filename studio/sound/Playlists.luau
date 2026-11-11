@@ -34,6 +34,9 @@
 -- event (the sky server's) calls setList(zone, Kit.Sound.Party[zone]) and back setList(zone, Kit.Sound.Rotation[zone]),
 -- as the house event does for its zones. placed(zone) returns whether a placed zone's player has appeared (nil for a
 -- zone that isn't placed).
+-- CROSSFADE (brief 61 item 44): fade(zone, seconds) sets a zone's overlap (the hall's, by its player DJ). With it set the
+-- next track is loaded that many seconds earlier and starts that long before the playing one ends, NextStart saying so
+-- (MusicFadeRules' plannedEnd); the clients overlap the tails (MusicFade). A skip or pick is a hard cut as before.
 -- The staff's controls (phase 5q, the STAFF panel's MUSIC and /music, through ServerScriptService.DalbitSky.Sky; README
 -- section 14) and the phase 6 DJ: skip(zone) starts the track after the one playing in the zone's list as the STAFF
 -- panel shows it (Shuffle.after; wrapping at the end, and after the track a SKIP is still loading, so presses in a row
@@ -95,6 +98,7 @@ type ShuffleT = typeof(require(script.Parent.Shuffle))
 local Transport =
 	require(ReplicatedStorage:WaitForChild(N.Module.Folder):WaitForChild(N.Module.Transport)) :: TransportT
 local Shuffle = require((script.Parent :: Instance):WaitForChild(N.Module.Shuffle)) :: ShuffleT
+local MusicFadeRules = require(ReplicatedStorage.DalbitSound.MusicFadeRules)
 local PlaylistRules = require("./PlaylistRules")
 local PlacedZones = require("./PlacedZones")
 local S = Kit.Sound
@@ -123,6 +127,7 @@ type Zone = {
 	token: number,
 	cued: string?,
 	cuedToken: number,
+	fade: number?, -- the CROSSFADE the zone's DJ set (seconds, see Playlists.fade), nil for none
 }
 
 local Playlists = {}
@@ -256,14 +261,16 @@ local function play(z: Zone, my: number, key: string, length: number, q: AudioPl
 	z.start = start
 	p:SetAttribute(N.Attr.Track, key)
 	p:SetAttribute(N.Attr.TrackStart, start)
-	p:SetAttribute(N.Attr.NextStart, go.nextStart)
+	-- with a CROSSFADE set the next track starts that long before this one ends, so it is loaded that much earlier
+	local fade = MusicFadeRules.seconds(z.fade, length)
+	p:SetAttribute(N.Attr.NextStart, if fade > 0 then MusicFadeRules.plannedEnd(start, length, fade) else go.nextStart)
 	p:SetAttribute(N.Attr.PausedAt, nil)
 	p:Play()
 	publish(z)
 	if q ~= nil then
 		q:Destroy()
 	end
-	task.delay(Transport.loadAt(start, length, S.Sync.lead, workspace:GetServerTimeNow()), function()
+	task.delay(Transport.loadAt(start, length, S.Sync.lead + fade, workspace:GetServerTimeNow()), function()
 		carryOn(z, my, start, length)
 	end)
 end
@@ -278,8 +285,10 @@ function carryOn(z: Zone, my: number, start: number, length: number)
 	if z.token ~= my then
 		return
 	end
-	-- at the end; loaded past it, one reach on (NextStart republished)
-	local at, moved = rules.carry(start, length, nextKey ~= nil, workspace:GetServerTimeNow(), S.Sync.PressLead)
+	-- at the end less the CROSSFADE, which the rule reads as a shorter track; loaded past it, one reach on (NextStart
+	-- republished)
+	local fade = MusicFadeRules.seconds(z.fade, length)
+	local at, moved = rules.carry(start, length - fade, nextKey ~= nil, workspace:GetServerTimeNow(), S.Sync.PressLead)
 	if moved then
 		z.player:SetAttribute(N.Attr.NextStart, at)
 	end
@@ -352,6 +361,7 @@ local function begin(name: string, player: AudioPlayer)
 		token = 0,
 		cued = nil,
 		cuedToken = 0,
+		fade = nil,
 	}
 	zones[name] = z
 	publish(z)
@@ -454,6 +464,24 @@ function Playlists.pick(zone: string, key: string)
 		return
 	end
 	task.spawn(advance, z, key)
+end
+
+-- the zone's CROSSFADE in seconds (the hall DJ's, through DalbitWork's decks), or nil to take it off: each next track after
+-- this one's load point starts that long before the playing one ends (never more than half of it), and every client lays
+-- the old track's tail under it (MusicFade). Published on SoundSync as Crossfade_<zone>. A call that is not a positive
+-- finite number warns once and leaves the zone as it was
+function Playlists.fade(zone: string, seconds: number?)
+	local z = zoneFor(zone, "fade")
+	if z == nil then
+		return
+	end
+	if seconds ~= nil and MusicFadeRules.seconds(seconds, math.huge) == 0 then
+		warnOnce(zone, "fade skipped: not a positive number of seconds")
+		return
+	end
+	z.fade = seconds
+	local sync = config :: Configuration
+	sync:SetAttribute(N.Prefix.Crossfade .. zone, seconds)
 end
 
 function Playlists.pause(zone: string)
