@@ -20,7 +20,8 @@ Each check names the failure it catches:
   junction) to under its band (a skin under the collar, or an end in a cap face's plane, z-fighting);
 - the junction builds block 3's top band and the storey's caps, and add() builds no band or cap there (twice built);
 - spec() gives the band tops, the collar and its proud solid, and the seal's cut (the face query reading GUST wrong);
-- add() makes every call kit.md's composition names, the show lines are the kit's Nodes, and checks() passes;
+- add() makes every call kit.md's composition names, the eave lines are closed rings and the show lines the kit's
+  Nodes (no line count: the kit may switch a role off), and checks() passes;
 - scratch() returns None (seoul_scratch raises TypeError on a returned value);
 - rig columns 005 and 006 (the director's call), read from rig_envelopes, each stand nearest a main face of block 1
   facing the drum, and add() builds exactly one pilaster for each with the plan spec() cut (a pilaster missing, on
@@ -29,8 +30,8 @@ Each check names the failure it catches:
   shaft's top: inside the pilaster in front of the face, or inside the stone the skin leaves RECESS deep behind the
   pilaster's cut, and the pilaster's top at least SET over the shaft's (a column poking out of its pilaster's sides,
   front, back or top);
-- no slot of block 1's skin lies behind a pilaster, and only the pilaster's face gets its cut (glass behind the stone,
-  or a stray cut on another face);
+- no slot of block 1's skin lies behind a pilaster or its cap, and only the pilaster's face gets its cut (glass
+  behind the stone, or a stray cut on another face);
 - each pilaster stands on the collar's top: its foot at the collar's top, every corner over the collar's built
   outline, its back on block 1's face line within the face (a pilaster floating over the collar or off the face).
 Run from the repo root:
@@ -274,12 +275,10 @@ def check_add(ctx, form):
     check(all(z not in G.SPEC.junction for z, _ in caps), "GUST builds no cap or soffit at the junction %r" % caps)
     check(gust_calls("junction") == [G.SPEC.junction] and gust_calls("collar") == [(G.STREET, G.SPEC.collar_top)],
           "one junction shell %r, one collar to %g" % (G.SPEC.junction, G.SPEC.collar_top))
-    check(len(out.eave_lines) == len(G.band_tops()) and all(len(line) > 2 for line in out.eave_lines),
-          "an eave line per band, the junction's included (%d)" % len(out.eave_lines))
-    chamfers = sum(1 for f, _, _, _, _ in skins if f.kind == KF.FACE_CHAMFER)
-    nodes = all(len(n) == 2 and len(n[0]) == 3 and len(n[1]) == 3 for line in out.chamfer_lines for n in line)
-    check(len(out.chamfer_lines) == chamfers and nodes, "the skin's chamfer line Nodes, one per chamfer face (%d)"
-          % len(out.chamfer_lines))
+    rings = all(len(line) > 2 and line[0] == line[-1] for line in out.eave_lines)
+    nodes = all(len(n) == 2 and len(n[0]) == 3 and len(n[1]) == 3
+                for line in out.eave_lines + out.chamfer_lines for n in line)
+    check(rings and nodes, "the eave lines are closed rings and every show line is the kit's Nodes")
     return out, skins
 
 
@@ -329,8 +328,8 @@ def check_pilaster_columns(ctx, form, out):
     spec_cuts = G.spec(ctx).cuts
     for p, (face, b) in zip(plans, built):
         check(face == form.faces(0)[p.face] and b.outline == p.plan.outline and b.cut == p.plan.cut
-              and b.cut in spec_cuts and b.top == p.plan.top,
-              "%s's built pilaster is the plan spec() cuts" % p.column.id)
+              and b.top == p.plan.top and G.pilaster_cut(b) in spec_cuts,
+              "%s's built pilaster is the plan spec() cuts to its top %g" % (p.column.id, b.top))
     return plans, built
 
 
@@ -352,14 +351,15 @@ def check_housed(ctx, plans, built):
 
 def check_no_slot_behind(form, built, skins):
     for face, b in built:
-        s0, s1 = KF.face_span(face, b.cut.a, b.cut.b)
+        cut = G.pilaster_cut(b)
+        s0, s1 = KF.face_span(face, cut.a, cut.b)
         on_face = [(cuts, sk) for f, cuts, _, _, sk in skins if f == face]
         behind = [sl for _, sk in on_face for sl in sk.slots
-                  if _overlaps(*KF.face_span(face, sl.a, sl.b), s0, s1) and _overlaps(sl.z0, sl.z1, b.cut.z0, b.cut.z1)]
-        stray = [f for f, cuts, _, _, _ in skins if f != face and b.cut in cuts]
-        check(len(on_face) == 1 and b.cut in on_face[0][0] and not behind and not stray,
-              "no slot behind the pilaster at %.1f to %.1f on its face (%d), no other face gets its cut (%d)"
-              % (s0, s1, len(behind), len(stray)))
+                  if _overlaps(*KF.face_span(face, sl.a, sl.b), s0, s1) and _overlaps(sl.z0, sl.z1, cut.z0, b.top)]
+        stray = [f for f, cuts, _, _, _ in skins if f != face and cut in cuts]
+        check(len(on_face) == 1 and cut in on_face[0][0] and not behind and not stray,
+              "no slot behind the pilaster and its cap at %.1f to %.1f, z %g to %g on its face (%d), no other face "
+              "gets its cut (%d)" % (s0, s1, cut.z0, b.top, len(behind), len(stray)))
 
 
 def check_on_collar(form, built):
