@@ -41,6 +41,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `kit` | none (library) | nothing; Kit's values (`studio/build/Kit.luau`, its sibling modules as `studio/gates/kit_source.py` lists them, and `Plan.luau`) read statically as typed values by path, each with a fingerprint of the source text that decides it; a value Kit only knows when it runs is a typed error naming its line |
 | `luaupage` | none (library) | nothing; the generated Luau data pages every plan generator writes: a value model, a writer already in StyLua's format for the repo's `stylua.toml` (no StyLua per run), paging under a byte cap at element boundaries, and the reader (the diff report's and the Roof-first inputs') |
 | `mjob` | `mjob`, `mwait` | nothing (a new tool): `mjob` runs a named check against a sha in its own worktree on the machine pool; `mwait` is the one wait on a run (DONE, the pid's exit or a deadline), in this crate because it reads mjob's job folders and groups FAIL lines as mjob's report does |
+| `msizes` | `msizes` | nothing (a new tool): the Source-size and duplicate check of `docs/ops/rojo.md` "Rojo quirks": every script Rojo maps from a checkout with its Source size, compared with the place's rows |
 | `mstatus` | `mstatus` | status messages: one screen of unlanded branches, jobs, the pool and the places |
 | `planar` | none (library) | nothing: planar operations on solids, `cut_panel` (a convex panel less every keep-out's footprint on its slab, as kept and dropped convex pieces) and the coplanar-face overlap test (`seoul_stadium_checks.coplanar`), on `geom` and `poly`, pure, no I/O |
 | `plandiff` | none (library) | nothing: the per-element diff report (brief 62 item 3): two plans' parts matched inside each element (shape, finish, size within a tolerance, then nearest solid), parts added, removed, moved more than `MOVE_TOL` (0.1 stud), turned or reflagged (lock flags differ), joined counts (touching blocks joined as `seoul_rows_compact.py` joins rows), region groups and named cases, as a text report and a CSV, deterministic, pure, no I/O |
@@ -171,20 +172,15 @@ the deadline.
   job whose meta can't be read) exits `USAGE_CODE` 2, and a log or pid that can't be read exits `ERROR_CODE` 1, each
   with one `mwait: <reason>` line.
 
-**Install:** one binary for the machine, on PATH, so every worktree and agent runs the same `mwait` without a build of
-its own (`target/` is per worktree and gitignored). From `tools/rs` in a worktree at main's sha (never the main checkout), after a change to mwait lands:
-
-```
-CARGO_BUILD_JOBS=2 cargo install --locked --path mjob --bin mwait
-```
-
-It lands at `~/.cargo/bin/mwait`. `runlog::WAIT_PROGRAM` is the command name `runlog::wait_command` prints.
+It is on PATH ("Installed binaries" below). `runlog::WAIT_PROGRAM` is the command name `runlog::wait_command` prints.
 
 ### mstatus
 
 ```
-tools/rs/target/debug/mstatus [--hours H]
+mstatus [--hours H]
 ```
+
+On PATH ("Installed binaries" below); run it inside any checkout of the repo.
 
 One screen, read-only, of four blocks, each under a heading line (H defaults to 24):
 
@@ -204,6 +200,119 @@ One screen, read-only, of four blocks, each under a heading line (H defaults to 
    line.
 
 A block whose source can't be read shows one `unavailable: <reason>` line; the rest of the screen still prints.
+
+### msizes
+
+The Source-size and duplicate check (`docs/ops/rojo.md` "Rojo quirks": a range that deletes and adds files in one
+folder can leave changes behind, and a stale duplicate can hide beside a synced script). It is its own crate, not an
+mstatus command: mstatus is a read-only screen whose only dependency is `common`, and msizes reads JSON (serde_json)
+and runs rojo. On PATH ("Installed binaries" below).
+
+```
+msizes disk [--project <file>] --out <disk.tsv> [<checkout>]
+msizes compare <disk.tsv> <place.tsv>
+```
+
+- **`disk`** runs a one-shot `rojo sourcemap <file> -o <temp>` in the checkout (default the current folder; `<file>`
+  defaults to `default.project.json`, a test place's is `testplace.project.json`), the temp file in the system's temp
+  folder, never the checkout. It writes the disk TSV and prints five lines: the script count, `disk tsv: <path>`,
+  `roots: { ... }` (the snippet's `ROOTS`), `place tsv: <path>` (`<disk>.tsv` becomes `<disk>.place.tsv`, where the
+  studio-reader saves the snippet's rows) and `compare: msizes compare <disk.tsv> <place.tsv>`. A script whose served
+  file isn't found in its mapped folder gets one `msizes: warning:` line on stderr, its file column the sourcemap's.
+- **`compare`** prints one line per full name that disagrees, sorted by kind then name, then one `probe folder <dir>`
+  line per folder holding a differing or missing script's file (the folders the probe-file remedy adds a file to),
+  then the verdict, `sizes: all N match` or `sizes: K differ of N (a differ, b missing, c duplicate, d unmapped)`:
+
+  | Line | When (per full name: d disk rows, p place rows) |
+  |---|---|
+  | `differ <name>: disk <class> <size> (<file>); place <class> <size>` | p = d, but the (class, size) pairs differ |
+  | `missing <name>: disk ...; place none` (or the copies it has) | p < d |
+  | `duplicate <name>: disk ...; place <class> <size>, ...` | p > d > 0: a stale copy beside the synced one |
+  | `unmapped <name>: disk none; place ...` | d = 0: a copy under a mapped root that Rojo doesn't map |
+
+  Rows are matched by full name as multisets, since one folder may map two scripts of one name (`Foo.luau` beside
+  `Foo.server.luau`). A place row under none of the disk TSV's roots is an error: the snippet ran with other roots.
+- Exit codes: 0 all match (or the disk TSV written), 1 any differ, 2 a bad command line, 3 a file or rojo that couldn't
+  be read or run, each error one `msizes: <reason>` line on stderr.
+- `tools/director/places.sh move` runs `disk` as its last step for the moved checkout (TSV
+  `/private/tmp/moonlight-director/sizes-<port>-<short sha>.tsv`), and `tools/land.sh` runs it after a push whose range
+  deletes and adds in one folder (TSV in the landing's logs dir). Without msizes on PATH, or when it fails, each prints
+  one `sizes: NOT RUN: <reason>` line and the move or landing keeps its result.
+
+**The rules msizes applies** (Rojo 7.7.1):
+
+- **Full name:** the sourcemap's names from the service down, joined by `.`, without the DataModel: what Studio's
+  `GetFullName` gives (`ServerScriptService.DalbitFood.Menu`, `Workspace.README`; no `game.` prefix).
+- **Class:** the sourcemap's `className`. Not the file name: the sourcemap's file paths are canonical, so a symlink shows
+  its target's name (`Workspace.README` is served from `studio/readme/README.server.lua`, a link to
+  `studio/Workspace.README.lua`), and with the project's `emitLegacyScripts: false` a `.client.luau` file is a `Script`
+  (`RunContext` Client), as Studio's `ClassName` shows.
+- **Source size**, measured with `rojo build` to `.rbxmx` and read back as bytes (the serve's sync path wasn't measured
+  separately):
+  - a `.lua` or `.luau` file (also `.server`, `.client`, `init`): its bytes with each CRLF pair turned into LF; a byte
+    order mark and a lone CR are kept; a file that isn't UTF-8 is an error (Rojo refuses it too). No file in the repo has
+    a CR or a byte order mark today.
+  - a `.model.json` file (`ReplicatedFirst.Loading`): the UTF-8 length of its decoded `properties.Source` string, 0
+    when it has none (Rojo then makes an empty Source). Whether Rojo turns CRLF into LF in it wasn't measured; no
+    model's Source holds a CR.
+  - any other kind (`.json`, `.toml`, `.txt`, a model file) or no file at all: an error naming the script, never a
+    guessed size.
+- **File column:** the file as the project serves it, relative to the checkout: the folder the script's parent maps
+  to under its deepest `$path` root, then the entry there that is the sourcemap's file, so a symlinked script keeps the
+  link's path (`studio/services/ReplicatedStorage/DalbitShared/Kit.luau`), whose folder is the one to probe. A folder
+  script (`init.luau`) names its own folder's `init` file.
+- **Roots:** every node of the project's tree with a `$path` (the sourcemap doesn't carry them, and leaves out services
+  that hold no script); the disk TSV and the `roots:` line list the topmost ones. `Workspace` is not a root, only
+  `Workspace.README`.
+
+**The disk TSV**, sorted, LF line ends:
+
+```
+#root<TAB><full name>                          one per topmost mapped root
+<full name><TAB><class><TAB><size><TAB><file>  one per script Rojo maps
+```
+
+**The place TSV:** `<full name><TAB><class><TAB><size>` per script, any order, no header; empty lines and lines
+starting with `#` are skipped and a CR before LF is dropped, so pages concatenate. The size is `#Source` (bytes). Each
+`# <total> rows` line (the snippet's first line per page) must equal the file's row count, so a page left out, or a place
+that changed between pages, is an error (exit 3) rather than a list of missing scripts.
+
+**The place snippet** (a template; the director reviews it before a studio-reader runs it with `execute_luau` in
+Edit). `ROOTS` is the disk run's `roots:` line. About 1,330 rows may not fit one MCP reply: run it with `FROM` 1, then
+`FROM + COUNT` and so on until a page holds fewer than `COUNT` rows, and save the pages one after another in the place
+TSV. Each page starts with a `# <total> rows` line.
+
+```lua
+local ROOTS = { "ReplicatedFirst", "ServerStorage", "Workspace.README" } -- the disk run's roots: line
+local FROM, COUNT = 1, 400
+local rows = {}
+for _, full in ROOTS do
+	local names = string.split(full, ".")
+	local root = game:GetService(names[1])
+	for i = 2, #names do
+		root = root:FindFirstChild(names[i]) or error("msizes: no root " .. full)
+	end
+	local list = root:GetDescendants()
+	table.insert(list, root)
+	for _, s in list do
+		if s:IsA("LuaSourceContainer") then
+			table.insert(rows, s:GetFullName() .. "\t" .. s.ClassName .. "\t" .. #s.Source)
+		end
+	end
+end
+table.sort(rows)
+return "# " .. #rows .. " rows\n" .. table.concat(rows, "\n", FROM, math.min(#rows, FROM + COUNT - 1))
+```
+
+## Installed binaries
+
+`mwait`, `mstatus` and `msizes` are installed once for the machine, on PATH at `~/.cargo/bin/`, so every worktree and
+agent runs the same build without one of its own (`target/` is per worktree and gitignored). After a change to any of
+them lands, b4 reinstalls all three from `tools/rs` in its own worktree at main's sha (never the main checkout):
+
+```
+CARGO_BUILD_JOBS=2 cargo install --locked --path mjob --bin mwait && CARGO_BUILD_JOBS=2 cargo install --locked --path mstatus && CARGO_BUILD_JOBS=2 cargo install --locked --path msizes
+```
 
 ## The jobs root
 

@@ -21,7 +21,9 @@
 #   5. git push origin <branch>:main, a fast-forward or nothing (never forced); --dry-run stops before it. If main moved
 #      during steps 3 and 4, it rebases and retries (PUSH_RETRIES): at once when the new commits change only docs/ .md
 #      files, after rerunning step 3 when they change other files but none of this branch's; a shared file stops it;
-#   6. a five-line summary: suites (and the Rust check), gate, main's sha, what the director must do.
+#   6. a five-line summary: suites (and the Rust check), gate, main's sha, what the director must do; after a push of
+#      a range that deletes and adds in one folder, then the disk side of the Source-size check (msizes, run here at
+#      the landed sha, its TSV in the logs dir), which prints its TSV and the compare command for the place side.
 # Logs go to a new temp dir, named in each stop line. Never run in the main checkout or a served test-place checkout.
 # A stop takes the whole tree (docs/BUILDER.md "Heavy runs" item 4): each long child (git fetch, rebase and push,
 # which_suites.py, run_suites.py, check.sh, the gate) runs through child(), as the leader of a process group of its own
@@ -52,6 +54,9 @@ PLACES=tools/director/places.sh
 RUST_TOOLS=tools/rs/
 RUST_CHECK=tools/rs/check.sh
 RUST_LOG=rust_check.log
+DELETE_ADD_REASON="deletes and adds in "  # director_reasons' reason that calls for the Source-size check
+SIZES=msizes                              # the Source-size check, on PATH (tools/rs/README.md "msizes")
+SIZES_TSV=sizes.tsv                       # its disk TSV in the logs dir
 HOLD_READER=(python3 studio/gates/hold.py)  # prints the hold's line, or nothing; exits nonzero when it can't read it
 HOLD_SUMMARY_FLAG=--summary                 # hold.py's SUMMARY_FLAG: `<held suites> (<setter>, <reason>)`
 HOLD_WAITS="hold verdict: lands after the clear: "  # hold.py's VERDICT_WAITS, before its reason
@@ -150,7 +155,7 @@ director_reasons() {  # what base..head holds that docs/DIRECTOR.md "Several dir
   (( $#generated )) && reasons+=("regenerated pages: ${(j:, :)generated[1,3]}${generated[4]:+ and $(( $#generated - 3 )) more}")
   (( $#show )) && reasons+=("show data: ${(j:, :)show[1,3]}${show[4]:+ and $(( $#show - 3 )) more}")
   (( $#vanish )) && reasons+=("folders vanish: ${(j:, :)vanish} (a serve plan)")
-  (( $#both )) && reasons+=("deletes and adds in ${(j:, :)both} (the director runs the Source-size check after)")
+  (( $#both )) && reasons+=("$DELETE_ADD_REASON${(j:, :)both} (the director runs the Source-size check after)")
   reasons=(${(u)reasons})
   (( $#reasons )) && print -r -- "${(j:; :)reasons}"
   return 0
@@ -339,13 +344,25 @@ land() {
 
   # 6. summary
   local deletes=$(git diff --name-only --no-renames --diff-filter=D $UPSTREAM $sha | wc -l | tr -d ' ')
-  local director_line="director: nothing to do"
-  (( deletes )) && director_line="director: nothing to do ($deletes file deletes; every folder survives, none adds files beside them)"
+  local director_line="director: nothing to do" sizes=0
+  [[ $director == *$DELETE_ADD_REASON* ]] && (( ! dry )) && sizes=1
+  if (( sizes )); then
+    director_line="director: the Source-size check (docs/ops/rojo.md \"Rojo quirks\"): its place side and the compare below"
+  elif (( deletes )); then
+    director_line="director: nothing to do ($deletes file deletes; every folder survives, none adds files beside them)"
+  fi
   print -r -- $head_line
   print -r -- $suites_line
   print -r -- $gate_line
   print -r -- $main_line
   print -r -- $director_line
+  (( sizes )) && sizes_disk $logs/$SIZES_TSV $top
+  return 0
+}
+
+sizes_disk() {  # the Source-size check's disk side for checkout $2 (at the landed sha), its TSV at $1; never fails
+  command -v $SIZES > /dev/null || { print -r -- "sizes: NOT RUN: $SIZES is not on PATH (tools/rs/README.md \"msizes\")"; return 0 }
+  $SIZES disk --out $1 $2 || print -r -- "sizes: NOT RUN: $SIZES disk failed, exit $?"
   return 0
 }
 
