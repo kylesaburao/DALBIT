@@ -1,0 +1,114 @@
+--!strict
+-- MixLineData: the DJ line's state types and the small helpers every line module shares. Pure Luau, no Roblox API; requires
+-- MixConfig and MixLineNames. The Line is a plain table the caller owns (new()); no module-level state.
+-- Types: Event (kind plus the fields that kind sets), Entry, Invite, Turn, Vote, Line, Tally.
+--   new()                      -- an empty Line
+--   emit(events, event)        -- appends an event
+--   refuse(events, id, reason) -- appends a Refused event with a MixLineNames.Refusal reason
+--   isPair(line, id)           -- the DJ or the guest of the current turn
+--   isSpent(turn)              -- every song counted and no handover begun
+--   isBarred(line, id, now)    -- a vote's bar is still running
+--   setLongestTrack(line, seconds or nil), capSeconds(line) -- the turn cap: songs x longest track + extra
+-- ModuleScript at ReplicatedStorage.DalbitMix.MixLineData. Tested through tests/mix_line_rules.luau.
+local MixConfig = require("./MixConfig")
+local MixLineNames = require("./MixLineNames")
+
+local Turns = MixConfig.Turn
+local Kind = MixLineNames.Kind
+
+export type Event = {
+	kind: string,
+	id: number?, -- the player the event is about
+	other: number?, -- the second player: the guest or host, the next DJ
+	place: number?,
+	outcome: string?,
+	reason: string?,
+	at: number?,
+	expiresAt: number?,
+	count: number?, -- songs counted, or declines so far
+	yes: number?,
+	needed: number?,
+	voters: number?,
+	approve: boolean?,
+	may: boolean?,
+	carryOn: boolean?, -- the turn ended on a rollover: the same DJ carries on in a new turn
+	rough: boolean?, -- the song counted was a house fill
+	blocked: boolean?,
+}
+export type Entry = { id: number, misses: number, calledAt: number?, outSince: number? }
+export type Invite = { guest: number, may: boolean, expiresAt: number }
+export type Turn = {
+	dj: number,
+	guest: number?,
+	may: boolean, -- the guest may DJ
+	startedAt: number,
+	counted: number,
+	onAirSince: number?,
+	fills: number,
+	handover: boolean,
+	voteSpent: boolean,
+	vote: Vote?,
+	invite: Invite?,
+	declines: { [string]: number },
+}
+export type Vote = {
+	turn: Turn,
+	voters: { [number]: boolean },
+	ballots: { [number]: boolean },
+	voterCount: number,
+	needed: number,
+	endsAt: number,
+}
+export type Line = {
+	entries: { [number]: Entry },
+	queue: { number },
+	hall: { [number]: boolean },
+	bars: { [number]: number },
+	turn: Turn?,
+	incoming: Turn?,
+	longestTrackSeconds: number?,
+}
+export type Tally = { yes: number, needed: number, voters: number, endsAt: number }
+
+local MixLineData = {}
+
+function MixLineData.new(): Line
+	return { entries = {}, queue = {}, hall = {}, bars = {}, turn = nil, incoming = nil, longestTrackSeconds = nil }
+end
+
+function MixLineData.emit(events: { Event }, event: Event)
+	table.insert(events, event)
+end
+
+function MixLineData.refuse(events: { Event }, id: number, reason: string)
+	local event: Event = { kind = Kind.Refused, id = id, reason = reason }
+	table.insert(events, event)
+end
+
+function MixLineData.setLongestTrack(line: Line, seconds: number?)
+	line.longestTrackSeconds = seconds
+end
+
+function MixLineData.capSeconds(line: Line): number
+	local longest = line.longestTrackSeconds
+	if longest == nil then
+		longest = Turns.CapFallbackTrackSeconds
+	end
+	return Turns.Songs * (longest :: number) + Turns.CapExtraSeconds
+end
+
+function MixLineData.isPair(line: Line, id: number): boolean
+	local t = line.turn
+	return t ~= nil and (t.dj == id or t.guest == id)
+end
+
+function MixLineData.isSpent(t: Turn): boolean
+	return t.counted >= Turns.Songs and not t.handover
+end
+
+function MixLineData.isBarred(line: Line, id: number, now: number): boolean
+	local barEnd = line.bars[id]
+	return barEnd ~= nil and now < barEnd
+end
+
+return table.freeze(MixLineData)

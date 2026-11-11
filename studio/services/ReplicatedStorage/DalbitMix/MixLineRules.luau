@@ -1,0 +1,178 @@
+--!strict
+-- MixLineRules: the hall player DJ's line, turn, back to back and SKIP DJ vote as a state machine over plain data
+-- (docs/detail-notes/61/dj-workflow.md sections 1, 2 and 4, brief 61 items 77 to 93). Pure Luau, no Roblox API: time is passed in
+-- (seconds on one clock), nothing runs by itself, and every call returns the Events it caused, so the server only applies them.
+-- This is the facade over MixLineQueue (the line and call-up), MixLineTurn (the turn and handover), MixLineB2b, MixLineVote (the vote
+-- and bars) and MixLinePresence (the hall); the names are MixLineNames'. Every number is MixConfig's, every screen word MixNames'.
+-- The state is a Line table the caller owns (MixLineRules.new()); no module-level state.
+-- Types: Line, Event (kind plus the fields that kind sets), Tally, Turn, Vote, Entry.
+-- Names: Kind, Outcome, Refusal, Reason (MixLineNames; see there).
+-- The line: new(), join(line, id, now), leaveLine(line, id, now), playerLeft(line, id, now) (leaving the server: drops at once, and
+--   ends a DJ or guest turn), setInHall(line, id, inHall, now) (every player in the hall, line or not; a waiting entry out of the
+--   hall for MixConfig.Line.OutOfHallSeconds is dropped, a called-up one is not), tick(line, now), placeOf(line, id), placeText(line, id)
+--   (YOU ARE 3RD), stateOf(line, id) (a MixNames.LineState name, nil for a stranger), djOf(line), guestOf(line).
+-- The decks: takeDecks(line, id, now), onAir(line, now), offAir(line), fill(line, now), leaveDecks(line, id, now),
+--   remove(line, now, bar) (staff), setLongestTrack(line, seconds or nil), capSeconds(line). See MixLineTurn.
+-- Back to back: invite(line, host, guest, now, may), accept(line, guest, now), decline(line, guest). `may` is whether the guest may
+--   DJ (WorkAccess.may); GuestJoined carries it, and only a guest who may is paid JOBs.
+-- The vote: canStartVote(line, now), voteStart(line, id, now), voteCast(line, id, approve, now), tally(line), tallyText(line) (YES 2 OF 3
+--   NEEDED), isBarred(line, id, now).
+-- Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_line_rules.luau.
+local MixLineB2b = require("./MixLineB2b")
+local MixLineData = require("./MixLineData")
+local MixLineNames = require("./MixLineNames")
+local MixLinePresence = require("./MixLinePresence")
+local MixLineQueue = require("./MixLineQueue")
+local MixLineTurn = require("./MixLineTurn")
+local MixLineVote = require("./MixLineVote")
+
+export type Event = MixLineData.Event
+export type Entry = MixLineData.Entry
+export type Invite = MixLineData.Invite
+export type Turn = MixLineData.Turn
+export type Vote = MixLineData.Vote
+export type Line = MixLineData.Line
+export type Tally = MixLineData.Tally
+
+local MixLineRules = {
+	Kind = MixLineNames.Kind,
+	Outcome = MixLineNames.Outcome,
+	Refusal = MixLineNames.Refusal,
+	Reason = MixLineNames.Reason,
+	new = MixLineData.new,
+	setLongestTrack = MixLineData.setLongestTrack,
+	capSeconds = MixLineData.capSeconds,
+	isBarred = MixLineData.isBarred,
+	setInHall = MixLinePresence.setInHall,
+	placeOf = MixLineQueue.placeOf,
+	placeText = MixLineQueue.placeText,
+	stateOf = MixLineQueue.stateOf,
+	offAir = MixLineTurn.offAir,
+	canStartVote = MixLineVote.canStartVote,
+	tally = MixLineVote.tally,
+	tallyText = MixLineVote.tallyText,
+}
+
+function MixLineRules.djOf(line: Line): number?
+	local t = line.turn
+	if t == nil then
+		return nil
+	end
+	return t.dj
+end
+
+function MixLineRules.guestOf(line: Line): number?
+	local t = line.turn
+	if t == nil then
+		return nil
+	end
+	return t.guest
+end
+
+function MixLineRules.join(line: Line, id: number, now: number): { Event }
+	local events: { Event } = {}
+	MixLineQueue.join(line, id, now, events)
+	MixLineTurn.advance(line, now, events)
+	return events
+end
+
+function MixLineRules.leaveLine(line: Line, id: number, now: number): { Event }
+	local events: { Event } = {}
+	MixLineQueue.leave(line, id, events)
+	MixLineTurn.advance(line, now, events)
+	return events
+end
+
+function MixLineRules.playerLeft(line: Line, id: number, now: number): { Event }
+	local events: { Event } = {}
+	line.hall[id] = nil
+	if line.entries[id] ~= nil then
+		MixLineQueue.leave(line, id, events)
+	end
+	local t, incoming = line.turn, line.incoming
+	if (t ~= nil and (t.dj == id or t.guest == id)) or (incoming ~= nil and incoming.dj == id) then
+		MixLineTurn.leaveDecks(line, id, now, events)
+	end
+	MixLineTurn.advance(line, now, events)
+	return events
+end
+
+function MixLineRules.takeDecks(line: Line, id: number, now: number): { Event }
+	local events: { Event } = {}
+	MixLineTurn.takeDecks(line, id, now, events)
+	MixLineTurn.advance(line, now, events)
+	return events
+end
+
+function MixLineRules.onAir(line: Line, now: number): { Event }
+	local events: { Event } = {}
+	MixLineTurn.onAir(line, now, events)
+	MixLineTurn.advance(line, now, events)
+	return events
+end
+
+function MixLineRules.fill(line: Line, now: number): { Event }
+	local events: { Event } = {}
+	MixLineTurn.fill(line, now, events)
+	MixLineTurn.advance(line, now, events)
+	return events
+end
+
+function MixLineRules.leaveDecks(line: Line, id: number, now: number): { Event }
+	local events: { Event } = {}
+	MixLineTurn.leaveDecks(line, id, now, events)
+	MixLineTurn.advance(line, now, events)
+	return events
+end
+
+function MixLineRules.remove(line: Line, now: number, barThem: boolean): { Event }
+	local events: { Event } = {}
+	MixLineVote.remove(line, now, barThem, events)
+	MixLineTurn.advance(line, now, events)
+	return events
+end
+
+function MixLineRules.invite(line: Line, host: number, guest: number, now: number, may: boolean): { Event }
+	local events: { Event } = {}
+	MixLineB2b.invite(line, host, guest, now, may, events)
+	return events
+end
+
+function MixLineRules.accept(line: Line, guest: number, now: number): { Event }
+	local events: { Event } = {}
+	MixLineB2b.accept(line, guest, now, events)
+	return events
+end
+
+function MixLineRules.decline(line: Line, guest: number): { Event }
+	local events: { Event } = {}
+	MixLineB2b.decline(line, guest, events)
+	return events
+end
+
+function MixLineRules.voteStart(line: Line, id: number, now: number): { Event }
+	local events: { Event } = {}
+	MixLineVote.start(line, id, now, events)
+	MixLineTurn.advance(line, now, events)
+	return events
+end
+
+function MixLineRules.voteCast(line: Line, id: number, approve: boolean, now: number): { Event }
+	local events: { Event } = {}
+	MixLineVote.cast(line, id, approve, now, events)
+	MixLineTurn.advance(line, now, events)
+	return events
+end
+
+function MixLineRules.tick(line: Line, now: number): { Event }
+	local events: { Event } = {}
+	MixLineB2b.expire(line, now, events)
+	MixLineQueue.expireCalls(line, now, events)
+	MixLinePresence.dropOutOfHall(line, now, events)
+	MixLineVote.check(line, now, events)
+	MixLineTurn.count(line, now, events)
+	MixLineTurn.advance(line, now, events)
+	return events
+end
+
+return table.freeze(MixLineRules)
