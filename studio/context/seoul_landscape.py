@@ -69,7 +69,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # the site's sibling modules
 from seoul_landscape_base import (  # noqa: E402
-    FACE_BACK, FACE_RIGHT, FACE_SIDE, BAND, BAND_EVERY, BENCH, BIN, BOLLARD, BRASS_W, D, DOOR_H, DOOR_SOUND, FACE_FRONT, FACE_LEFT, FLAG_D, FLAG_N,
+    FACE_BACK, FACE_RIGHT, FACE_SIDE, BAND, Fam, BAND_EVERY, BENCH, BIN, BOLLARD, BRASS_W, D, DOOR_H, DOOR_SOUND, FACE_FRONT, FACE_LEFT, FLAG_D, FLAG_N,
     FLAG_S, F_BAND, F_BED, F_BRASS, F_BRONZE, F_DARK, F_GLASS, F_GLOW, F_INK, F_LAWN, F_MARK, F_SLAB, F_YARD,
     F_YARD_BED, GRATE, GRID, JOINT, KEY_KINDS, KEY_LOWEST, KEY_PIECES, L, LAMP, L_BAY, L_COLLAR, L_EXIT, L_FRAME, L_PAD,
     S5, door_gap, door_point, head_door_point, L_EXIT_LINE, L_FACE, L_FOOT, L_MARK, L_THRESHOLD, L_THRESHOLD_LINE, L_WALK, MAX_PART, Out,
@@ -147,16 +147,16 @@ def plaza(s, o):
         r0, r1 = radii[k] + widths[k] / 2, radii[k + 1] - widths[k + 1] / 2
         for piece, _, _ in ring_pieces(s, r0, r1, GRID, JOINT):
             for rect in ring_cut(s, piece, JOINT):
-                o.box(rect, -tt, 0, F_SLAB, "PlazaSlabs", meta, surface=SURF_PAVE)
+                o.box(rect, -tt, 0, F_SLAB, Fam.PLAZA_SLABS, meta, surface=SURF_PAVE)
     for rr, is_band in lines:
         if is_band:
             for piece, _, _ in ring_pieces(s, rr - BAND / 2, rr + BAND / 2, D["band_arc"], JOINT):
                 for rect in ring_cut(s, piece, JOINT):
-                    o.box(rect, -tt, 0, F_BAND, "PlazaBands", meta, surface=SURF_PAVE)
+                    o.box(rect, -tt, 0, F_BAND, Fam.PLAZA_BANDS, meta, surface=SURF_PAVE)
     kmeta = house_meta(o, "plaza_kerb", "plaza")
     for piece, _, _ in ring_pieces(s, radii[-1] + JOINT / 2, D["plaza_r"], D["kerb_arc"], JOINT):
         for rect in ring_cut(s, piece, JOINT):
-            o.box(rect, -tt, 0, F_DARK, "PlazaKerb", kmeta, surface=SURF_PAVE, base=True)
+            o.box(rect, -tt, 0, F_DARK, Fam.PLAZA_KERB, kmeta, surface=SURF_PAVE, base=True)
     plaza_bed(s, o)
     foot_course(s, o)
     collars(s, o)
@@ -178,7 +178,7 @@ def plaza_bed(s, o):
             lv = ((k % 2) * 2 + i % 2) * SET   # tops and bottoms both stepped: no shared plane above or below
             for piece in tower_cut(s, clip_all(rect, s.galleries + [s.entry_band] + s.long_blocks, JOINT)):
                 for q in fit_all(carve_all([piece], s.columns, JOINT), s.small_blocks, JOINT, D["frame"]):
-                    o.box(q, ROAD_Z - lv, -tt - lv, F_BED, "PlazaBed", meta, base=True)
+                    o.box(q, ROAD_Z - lv, -tt - lv, F_BED, Fam.PLAZA_BED, meta, base=True)
         r, k = r1, k + 1
 
 
@@ -189,10 +189,10 @@ def foot_course(s, o):
     r0, r1 = s.drum + JOINT, s.drum + D["foot"]
     for rect, _, _ in ring_pieces(s, r0, r1, D["foot_arc"], JOINT):
         for q in tower_cut(s, clip_all(rect, s.galleries + s.columns, JOINT)):
-            o.box(q, -D["tile_t"], L(L_FOOT), F_DARK, "PlazaFoot", meta, surface=SURF_OVER, base=True)
+            o.box(q, -D["tile_t"], L(L_FOOT), F_DARK, Fam.PLAZA_FOOT, meta, surface=SURF_OVER, base=True)
     for rect, _, _ in ring_pieces(s, r1 - BRASS_W / 2, r1 + BRASS_W / 2, D["foot_arc"], 0):
         for q in tower_cut(s, clip_all(rect, s.galleries + s.columns, JOINT)):
-            o.box(q, 0, L(L_FOOT + 1), F_BRASS, "PlazaFoot", meta, flags=FLAG_S + FLAG_N)
+            o.box(q, 0, L(L_FOOT + 1), F_BRASS, Fam.PLAZA_FOOT, meta, flags=FLAG_S + FLAG_N)
 
 
 def collars(s, o):
@@ -212,7 +212,7 @@ def collars(s, o):
             for strip in ((c[0] + v[0] * sg * m, c[1] + v[1] * sg * m, h + w, w / 2, yaw),
                           (c[0] + u[0] * sg * m, c[1] + u[1] * sg * m, w / 2, h, yaw)):
                 for q in tower_cut(s, strip):
-                    o.box(q, -D["tile_t"], L(L_COLLAR), F_DARK, "PlazaFoot", meta, surface=SURF_OVER, base=True)
+                    o.box(q, -D["tile_t"], L(L_COLLAR), F_DARK, Fam.PLAZA_FOOT, meta, surface=SURF_OVER, base=True)
 
 
 def exits(s, o):
@@ -234,7 +234,7 @@ def exits(s, o):
             x, y = s.at(ang, (ra + rb) / 2)
             for q in fit_all(tower_cut(s, (x + nx * off, y + ny * off, (rb - ra) / 2, hw, yaw)), s.blocks, JOINT,
                              D["frame"]):
-                o.box(q, z0, z1, finish, "Exits", meta, flags, surface, base=surface is not None)
+                o.box(q, z0, z1, finish, Fam.EXITS, meta, flags, surface, base=surface is not None)
         along(r0, r1, 0, half, -D["tile_t"], L(L_EXIT), F_DARK, surface=SURF_OVER)
         for sg in (-1, 1):
             along(r0 + th, r1, sg * (half - BRASS_W / 2), BRASS_W / 2, L(L_EXIT), L(L_EXIT_LINE), F_BRASS,
@@ -426,7 +426,7 @@ def walks(s, o):
                          bed_lip=(-n[0], -n[1]))   # the bed runs on under the joint to the face
                 if end < b:
                     path(o, f"{walk_prefix(fi)}corner{i + 1}{k + 1}", at(end), at(b), W, "primary", top=L(L_WALK),
-                         family="Walks")
+                         family=Fam.WALKS)
                 if plaza is not None:
                     walk_pad(s, o, s.foundation_parts[fi], p, u, (a, b), plaza, f"{walk_prefix(fi)}walk{i + 1}{k + 1}")
     for gi, gal in enumerate(s.galleries):
@@ -442,7 +442,7 @@ def walks(s, o):
             off = sg * (near + W / 2)
             pa = (s.cx + ux * a0 - uy * off, s.cy + uy * a0 + ux * off)
             pb = (s.cx + ux * a1 - uy * off, s.cy + uy * a1 + ux * off)
-            path(o, f"gallery{gi + 1}_walk{k + 1}", pa, pb, W, "primary", top=L(L_WALK), family="Walks")
+            path(o, f"gallery{gi + 1}_walk{k + 1}", pa, pb, W, "primary", top=L(L_WALK), family=Fam.WALKS)
 
 
 def walk_pad(s, o, parts, p, u, span, plaza, name):
@@ -461,7 +461,7 @@ def walk_pad(s, o, parts, p, u, span, plaza, name):
         a, b = sorted((end, far))
         rect = clip_all(local_rect(p, u, a - pd, b + pd, g - pd, g + W + pd), parts + s.columns, JOINT)
         if rect is not None:
-            o.box(rect, -D["tile_t"], L(L_PAD), F_DARK, "Paths", house_meta(o, "path_pad", name), surface=SURF_OVER)
+            o.box(rect, -D["tile_t"], L(L_PAD), F_DARK, Fam.PATHS, house_meta(o, "path_pad", name), surface=SURF_OVER)
 
 
 def face_kerbs(s, o):
@@ -488,7 +488,7 @@ def face_kerbs(s, o):
                 for t0, t1, d0, d1 in kerb_pieces(centre, drum, p, u, (a, b), (g, K), near):
                     r = clip_all(local_rect(p, u, t0, t1, d0, d1), others, JOINT)
                     if r is not None:
-                        o.box(r, -D["tile_t"], L(level), F_DARK, "Kerbs", meta, surface=SURF_OVER, base=True)
+                        o.box(r, -D["tile_t"], L(level), F_DARK, Fam.KERBS, meta, surface=SURF_OVER, base=True)
         face_beds(s, o, poly, (centre, drum), others, meta)
 
 
@@ -508,11 +508,11 @@ def face_beds(s, o, poly, drum, others, meta):
                 bed = clip_all(local_rect(p, u, x + (y - x) * j / k, x + (y - x) * (j + 1) / k, 0.0, depth), others,
                                JOINT)
                 if bed is not None:
-                    o.box(bed, z0 + inset, z1 - inset, F_BED, "Kerbs", meta, base=True)
+                    o.box(bed, z0 + inset, z1 - inset, F_BED, Fam.KERBS, meta, base=True)
         if run > 0:
             block = clip_all(local_rect(p, u, b, b + run, 0.0, JOINT), others, JOINT)
             if block is not None:
-                o.box(block, z0 + SET, z1 - SET, F_BED, "Kerbs", meta, base=True)
+                o.box(block, z0 + SET, z1 - SET, F_BED, Fam.KERBS, meta, base=True)
 
 
 def bed_runs(s, poly):
@@ -714,24 +714,24 @@ def yard(s, o):
     meta = house_meta(o, "yard", "yard")
     x0, y0, x1, y1 = s.yard
     tt = D["tile_t"]
-    o.box(((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, 0), ROAD_Z, -tt, F_YARD_BED, "Yard", meta,
+    o.box(((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, 0), ROAD_Z, -tt, F_YARD_BED, Fam.YARD, meta,
           base=True)
     nx, ny = math.ceil((x1 - x0) / D["yard_panel"]), math.ceil((y1 - y0) / D["yard_panel"])
     pw, ph = (x1 - x0) / nx, (y1 - y0) / ny
     for i in range(nx):
         for j in range(ny):
             o.box((x0 + (i + 0.5) * pw, y0 + (j + 0.5) * ph, (pw - JOINT) / 2, (ph - JOINT) / 2, 0), -tt, 0, F_YARD,
-                  "Yard", meta, surface=SURF_PAVE)
+                  Fam.YARD, meta, surface=SURF_PAVE)
     m, k = D["mark"], D["mark_in"]
     xa, ya, xb, yb = x0 + k, y0 + k, x1 - k, y1 - k
     xm, ym, hx, hy = (xa + xb) / 2, (ya + yb) / 2, (xb - xa) / 2, (yb - ya) / 2
     for r in ((xm, ya, hx + m / 2, m / 2, 0), (xm, yb, hx + m / 2, m / 2, 0), (xa, ym, m / 2, hy - m / 2, 0),
               (xb, ym, m / 2, hy - m / 2, 0)):
-        o.box(r, 0, L(L_MARK), F_MARK, "Yard", meta, flags=FLAG_S + FLAG_N)
+        o.box(r, 0, L(L_MARK), F_MARK, Fam.YARD, meta, flags=FLAG_S + FLAG_N)
     bays, xm = D["bays"], (x0 + x1) / 2
     for i in range(bays + 1):
         o.box((xm + (i - bays / 2) * D["bay"], yb - m / 2 - D["bay_d"] / 2, m / 2, D["bay_d"] / 2, 0), 0, L(L_BAY),
-              F_MARK, "Yard", meta, flags=FLAG_S + FLAG_N)
+              F_MARK, Fam.YARD, meta, flags=FLAG_S + FLAG_N)
     clear = D["bay"] * bays / 2 + GRID
     for x in frange(x0 + GRID, x1 - GRID, GRID):
         if abs(x - xm) > clear:
@@ -748,18 +748,18 @@ def booth(o, cx, cy):
     meta = house_meta(o, "yard_booth", "yard")
     w, dpt, h, base = D["booth"]
     post, roof, t = 2 * D["post"], D["roof"], D["sign_t"]
-    o.box((cx, cy, w / 2, dpt / 2, 0), 0, base, F_DARK, "Yard", meta, surface=SURF_PAVE)
+    o.box((cx, cy, w / 2, dpt / 2, 0), 0, base, F_DARK, Fam.YARD, meta, surface=SURF_PAVE)
     for sx in (-1, 1):
         for sy in (-1, 1):
             o.box((cx + sx * (w - post) / 2, cy + sy * (dpt - post) / 2, post / 2, post / 2, 0), base, h - roof,
-                  F_BRONZE, "Yard", meta)
-    o.box((cx, cy - dpt / 2 + post / 2, w / 2 - post, t / 2, 0), base, h - roof, F_GLASS, "Yard", meta)
+                  F_BRONZE, Fam.YARD, meta)
+    o.box((cx, cy - dpt / 2 + post / 2, w / 2 - post, t / 2, 0), base, h - roof, F_GLASS, Fam.YARD, meta)
     for sx in (-1, 1):
-        o.box((cx + sx * (w / 2 - post / 2), cy, t / 2, dpt / 2 - post, 0), base, h - roof, F_GLASS, "Yard", meta)
-    o.box((cx, cy, w / 2 + post, dpt / 2 + post, 0), h - roof, h, F_BRONZE, "Yard", meta)
+        o.box((cx + sx * (w / 2 - post / 2), cy, t / 2, dpt / 2 - post, 0), base, h - roof, F_GLASS, Fam.YARD, meta)
+    o.box((cx, cy, w / 2 + post, dpt / 2 + post, 0), h - roof, h, F_BRONZE, Fam.YARD, meta)
     z = h - roof
     for text in ("경비실", "SECURITY"):
-        plate = o.box((cx, cy + dpt / 2 + t / 2, w / 2 - post, t / 2, 0), z - D["sign_h"], z, F_DARK, "Yard", meta)
+        plate = o.box((cx, cy + dpt / 2 + t / 2, w / 2 - post, t / 2, 0), z - D["sign_h"], z, F_DARK, Fam.YARD, meta)
         o.w.sign(plate, FACE_FRONT, text, SIGN_FONT, F_BRASS)
         z -= D["sign_h"] + D["sign_gap"]
 
@@ -844,7 +844,7 @@ def walls_round(o, box, opening, sides, h, face, owners, meta, span=None):
                 ((a0 + a1) / 2, (c0 + c1) / 2, (a1 - a0) / 2, (c1 - c0) / 2, 0)
             r = clip_all(r, owners, JOINT)
             if r is not None:
-                o.box(r, z0, z1, finish, "Service", meta, surface=surface, base=base)
+                o.box(r, z0, z1, finish, Fam.SERVICE, meta, surface=surface, base=base)
         if side != FACE_SIDE[face]:
             put(b0, b1, ROAD_Z, h, base=True)
             continue
@@ -869,25 +869,23 @@ def head_top(o, name, box, opening, door, h, sides, owners, meta):
     rx0, ry0, rx1, ry1 = x0 - over[0], y0 - over[1], x1 + over[2], y1 + over[3]
     ox0, oy0, ox1, oy1 = max(opening[0], x0), max(opening[1], y0), min(opening[2], x1), min(opening[3], y1)
     top = clip_all(((rx0 + rx1) / 2, (ry0 + ry1) / 2, (rx1 - rx0) / 2, (ry1 - ry0) / 2, 0), owners, JOINT)
-    o.box(top, h, h + roof, F_DARK, "Service", meta)
+    o.box(top, h, h + roof, F_DARK, Fam.SERVICE, meta)
     for side, y, planned in ((1, top[1] - top[3] - BRASS_W / 2, ry0), (3, top[1] + top[3] + BRASS_W / 2, ry1)):
         if side in sides and abs(abs(y - planned) - BRASS_W / 2) < JOINT:   # not where the roof was cut short
             o.box((top[0], y, top[2], BRASS_W / 2, 0), h + (roof - BRASS_W) / 2,
-                  h + (roof + BRASS_W) / 2, F_BRASS, "Service", meta, flags=FLAG_S + FLAG_N)
+                  h + (roof + BRASS_W) / 2, F_BRASS, Fam.SERVICE, meta, flags=FLAG_S + FLAG_N)
     face, edge, g0, g1 = door
     width, mid = g1 - g0, (g0 + g1) / 2
     along_x = face in ("S", "N")
     out = 1 if face in ("E", "N") else -1               # the door's outward direction along its wall's normal
     inner = edge - out * t / 2                          # the leaf in the wall's middle
-    gm = o.w.model(f"{name}Door")
+    gm = o.w.model(f"{name}{Fam.DOOR}")
     lt = 2 * D["sign_t"]
     if along_x:
-        leaf = o.w.box(mid, inner, DOOR_H / 2, width - JOINT, lt, DOOR_H - JOINT, 0, finish=F_BRONZE, meta=meta,
-                       flags="", model=gm)
+        leaf = o.leaf(gm, mid, inner, DOOR_H / 2, width - JOINT, lt, DOOR_H - JOINT, F_BRONZE, meta)
         o.w.gate(gm, g0, inner, 0, width, mid, inner, 90 * out, leaf, DOOR_SOUND)
     else:
-        leaf = o.w.box(inner, mid, DOOR_H / 2, lt, width - JOINT, DOOR_H - JOINT, 0, finish=F_BRONZE, meta=meta,
-                       flags="", model=gm)
+        leaf = o.leaf(gm, inner, mid, DOOR_H / 2, lt, width - JOINT, DOOR_H - JOINT, F_BRONZE, meta)
         o.w.gate(gm, inner, g0, 0, width, inner, mid, -90 * out, leaf, DOOR_SOUND)
     sh, gap, st = D["sign_h"], D["sign_gap"], D["sign_t"]
     z = h - gap
@@ -900,11 +898,11 @@ def head_top(o, name, box, opening, door, h, sides, owners, meta):
         if r is None:
             print(f"WARN seoul_landscape: {name}'s {text} sign isn't built: another owner's outline lies across it")
         else:
-            plate = o.box(r, z - sh, z, F_GLOW, "Service", meta, flags=FLAG_S + FLAG_N)
+            plate = o.box(r, z - sh, z, F_GLOW, Fam.SERVICE, meta, flags=FLAG_S + FLAG_N)
             o.w.sign(plate, FACE_NORMAL[face], text, SIGN_FONT, F_INK)
         z -= sh + gap
     light = o.box(((ox0 + ox1) / 2, (oy0 + oy1) / 2, (ox1 - ox0) / 2, (oy1 - oy0) / 2, 0), h - st, h, F_GLOW,
-                  "Service", meta, flags=FLAG_D + FLAG_N)
+                  Fam.SERVICE, meta, flags=FLAG_D + FLAG_N)
     o.w.light(light, PAVILION_LIGHT, "", 0, 0, 0, "")
 
 
@@ -945,7 +943,7 @@ def frames(s, o):
             for r in pieces:
                 if r is None or math.dist(r[:2], (s.cx, s.cy)) < s.drum + max(r[2], r[3]):
                     continue
-                o.box(r, -D["tile_t"], L(L_FRAME), F_DARK, "Kerbs", meta, surface=SURF_OVER, base=True)
+                o.box(r, -D["tile_t"], L(L_FRAME), F_DARK, Fam.KERBS, meta, surface=SURF_OVER, base=True)
                 o.frames.append((name, side, r))
             if railed:
                 for r in pieces:
@@ -981,7 +979,7 @@ def approaches(s, o):
         r = clip_all((x, y, a / 2, a / 2, 0), owners + s.long_blocks, JOINT)
         if r is None:
             raise ValueError(f"seoul_landscape: no room for a landing before {name}'s door")
-        o.box(r, -D["tile_t"], L(L_PAD), F_DARK, "Kerbs", meta, surface=SURF_OVER, base=True)
+        o.box(r, -D["tile_t"], L(L_PAD), F_DARK, Fam.KERBS, meta, surface=SURF_OVER, base=True)
         run = [(min(pa[1], pb[1]), max(pa[1], pb[1])) for n, _, _, pa, pb, _ in o.paths if n == YARD_LINK]
         link_x = getattr(s, "yard_link_x", None)
         if face not in ("E", "W") or link_x is None or not any(y0 <= r[1] <= y1 for y0, y1 in run):
@@ -999,10 +997,10 @@ def rail(o, r, side, meta):
     rh, pr = D["rail_h"], D["post"]
     along_x = side in (1, 3)
     half = hu if along_x else hv
-    o.box((cx, cy, half if along_x else pr / 2, pr / 2 if along_x else half, 0), rh - pr, rh, F_BRASS, "Kerbs", meta)
+    o.box((cx, cy, half if along_x else pr / 2, pr / 2 if along_x else half, 0), rh - pr, rh, F_BRASS, Fam.KERBS, meta)
     for d in frange(-half + pr, half - pr, D["rail_step"]):
         x, y = (cx + d, cy) if along_x else (cx, cy + d)
-        o.box((x, y, pr / 2, pr / 2, 0), L(L_FRAME), rh - pr, F_BRONZE, "Kerbs", meta)
+        o.box((x, y, pr / 2, pr / 2, 0), L(L_FRAME), rh - pr, F_BRONZE, Fam.KERBS, meta)
 
 
 def lawn_keep_out(s):
@@ -1051,7 +1049,7 @@ def lawn(s, o):
         for a, b in free_spans(x0, s.east_x1(a_, b_), cuts):
             while b - a > 1e-6:
                 e = min(b, a + MAX_PART)
-                o.box(((a + e) / 2, (a_ + b_) / 2, (e - a) / 2, (b_ - a_) / 2, 0), ROAD_Z, z, F_LAWN, "Lawn", meta,
+                o.box(((a + e) / 2, (a_ + b_) / 2, (e - a) / 2, (b_ - a_) / 2, 0), ROAD_Z, z, F_LAWN, Fam.LAWN, meta,
                       surface=SURF_LAWN, base=True)
                 a = e
     r1 = R + D["lawn_ring"]
@@ -1060,7 +1058,7 @@ def lawn(s, o):
     for rect, _, i in ring_pieces(s, R, r1 + sag, GRID, 0, outer=True):
         lv = SET * (1 + i % 2)
         for q in cut_round([rect], keep, JOINT):
-            o.box(q, ROAD_Z - lv, z - lv, F_LAWN, "Lawn", meta, surface=SURF_LAWN, base=True)
+            o.box(q, ROAD_Z - lv, z - lv, F_LAWN, Fam.LAWN, meta, surface=SURF_LAWN, base=True)
 
 
 def path_lamps(s, o):
