@@ -25,6 +25,15 @@ body { background: var(--bg); color: var(--fg); font-family: var(--mono); font-s
 #bar button[aria-pressed="true"] { background: var(--on); color: var(--on-fg); border-color: var(--on); }
 #bar button:focus-visible { outline: 2px solid var(--on); outline-offset: 1px; }
 #bar .gap { width: 8px; }
+#legend {
+  display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; background: var(--panel); color: var(--muted);
+  border-bottom: 1px solid var(--line); padding-block: 5px; font-size: 10px; letter-spacing: 0.04em;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+#legend .sw { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+#legend .sw i { display: inline-block; width: 16px; height: 12px; border: 1px solid var(--line); }
+#legend .sw i + i { margin-left: -5px; }
+#legend .key { color: var(--fg); }
 #stat { color: var(--muted); margin-left: auto; font-variant-numeric: tabular-nums; }
 #view { position: relative; flex: 1 1 auto; min-height: 0; min-width: 0; }
 #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
@@ -48,6 +57,7 @@ body { background: var(--bg); color: var(--fg); font-family: var(--mono); font-s
     <button type="button" id="b-p3" data-p="3" aria-pressed="false">04</button>
     <span id="stat"></span>
   </div>
+  <div id="legend"></div>
   <div id="view"><canvas id="c"></canvas></div>
 </div>
 
@@ -798,11 +808,12 @@ try { renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, loga
 catch (err) { statEl.textContent = 'WebGL unavailable'; return; }
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.outputEncoding = THREE.sRGBEncoding;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
+renderer.toneMapping = THREE.NoToneMapping;   // colours are judged here: a sunlit face renders near its hex
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
 
+var DAY_SUN = 0.56, DAY_HEMI = 0.76, ENV_SOLID = 0.0;   // tuned so a sunlit face reads within about 15% of its hex
 function col(hex) { return new THREE.Color(hex).convertSRGBToLinear(); }
 function litTexture(base, span, tones) {                                          // rooms: one cell a floor tall, some lit, some with blinds part-way
   var N = 256, px = 8, cv = document.createElement('canvas'); cv.width = cv.height = N * px;
@@ -837,9 +848,9 @@ var MAT = {
   stone: std(0x9c9fa2, 0.72, 0),          // smooth light-grey concrete, the stadium's
   oak: std(0x96683a, 0.7, 0),
   line: new THREE.MeshBasicMaterial({ color: col(0xf2f8ff) }),
-  giwa: std(0x2e3036, 0.5, 0.55),
-  bronze: std(0x3a3d43, 0.45, 0.7),      // dark steel: frames, blades, lattice
-  dark: std(0x2b2d32, 0.5, 0.7),
+  giwa: std(0x2e3036, 0.65, 0),
+  bronze: std(0x3a3d43, 0.6, 0),      // dark steel: frames, blades, lattice
+  dark: std(0x2b2d32, 0.6, 0),
   glass: std(0x1b1e24, 0.07, 0.92, { emissive: new THREE.Color(1, 1, 1), emissiveMap: lit, emissiveIntensity: 0.7 }),
   glass0: std(0x1c1e23, 0.07, 0.92, { emissive: new THREE.Color(1, 1, 1), emissiveMap: LIT[0], emissiveIntensity: 0.7 }),
   glass1: std(0x1a1d24, 0.07, 0.92, { emissive: new THREE.Color(1, 1, 1), emissiveMap: LIT[1], emissiveIntensity: 0.7 }),
@@ -855,13 +866,16 @@ var MAT = {
   bglass: new THREE.MeshStandardMaterial({ color: col(0xa9c4cc), roughness: 0.05, metalness: 0.6, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false }),
   rail: std(0xb4bec6, 0.3, 0.6),
   warm: std(0x2a1c10, 0.2, 0.5, { emissive: col(0xffb060), emissiveIntensity: 0.6 }),
-  titan: std(0x969ca4, 0.35, 0.8),
-  brass: std(0xb08c48, 0.35, 0.8),
-  abronze: std(0x9c6e3e, 0.38, 0.8),
+  titan: std(0x969ca4, 0.4, 0.35),
+  brass: std(0xb08c48, 0.4, 0.35),
+  abronze: std(0x9c6e3e, 0.4, 0.35),
   hanji: new THREE.MeshBasicMaterial({ color: col(0xf0c088) }),
   seal: new THREE.MeshBasicMaterial({ color: col(0xe0281c) }),
   white: new THREE.MeshBasicMaterial({ color: col(0xfff4e0) })
 };
+// the sky reflection is kept for glass and water only; on the solid finishes it would wash the palette out
+var ENV_KEEP = { glass: 1, glass0: 1, glass1: 1, glass2: 1, glassBox: 1, ggreen: 1, water: 1, bglass: 1, warm: 1 };
+Object.keys(MAT).forEach(function (k) { if (MAT[k].isMeshStandardMaterial) MAT[k].envMapIntensity = ENV_KEEP[k] ? 1 : ENV_SOLID; });
 MAT.sig_bronze = MAT.bronze; MAT.sig_dark = MAT.dark; MAT.sig_rail = MAT.rail; MAT.sig_abronze = MAT.abronze;   // ORIGINAL: no change
 // the proposed colour set: its own materials per tower, recoloured by palette (docs/detail-notes/64/colour-handoff.md)
 var PALS = [
@@ -874,9 +888,26 @@ var PM = {}, MATSETS = [MAT];
 ['gust', 'needle', 'gate'].forEach(function (key) {
   var o = {};
   Object.keys(MAT).forEach(function (k) { if (k.indexOf('sig_') !== 0) o[k] = MAT[k].clone(); });
-  o.sig_bronze = o.sig_dark = o.sig_rail = o.sig_abronze = std(0x969ca4, 0.38, 0.8);
+  o.sig_bronze = o.sig_dark = o.sig_rail = o.sig_abronze = std(0x969ca4, 0.4, 0.35);
+  o.sig_bronze.envMapIntensity = 0.6;
   PM[key] = o; MATSETS.push(o);
 });
+// flat swatches, not lit or tone-mapped: ORIGINAL's colour then the selected palette's
+var ORIG = { concrete: 0x9c9fa2, oak: 0x96683a, steel: 0x3a3d43, giwa: 0x2e3036, glass: 0x1b1e24, warm: 0xf0c088, seal: 0xe0281c, sig: { gust: 0x3a3d43, needle: 0x9c6e3e, gate: 0xb4bec6 } };
+function hex6(n) { return '#' + ('000000' + n.toString(16)).slice(-6); }
+function drawLegend(P) {
+  var rows = [['CONCRETE', ORIG.concrete, P.concrete], ['OAK', ORIG.oak, P.oak], ['STEEL', ORIG.steel, P.steel], ['GIWA', ORIG.giwa, P.giwa],
+    ['GLASS', ORIG.glass, P.glass], ['ROOMS', ORIG.warm, P.warm], ['SEAL', ORIG.seal, P.seal],
+    ['GUST', ORIG.sig.gust, P.sig.gust], ['NEEDLE', ORIG.sig.needle, P.sig.needle], ['GATE', ORIG.sig.gate, P.sig.gate]];
+  var el = document.getElementById('legend');
+  el.textContent = '';
+  var key = document.createElement('span'); key.className = 'key'; key.textContent = 'ORIGINAL | ' + P.name.slice(0, 2); el.appendChild(key);
+  rows.forEach(function (r) {
+    var sp = document.createElement('span'); sp.className = 'sw';
+    [r[1], r[2]].forEach(function (c) { var i = document.createElement('i'); i.style.background = hex6(c); i.title = hex6(c); sp.appendChild(i); });
+    sp.appendChild(document.createTextNode(r[0])); el.appendChild(sp);
+  });
+}
 var WARM_REF = col(0xF3C28B), palIndex = 0, propLabels = [];
 function applyPalette(i) {
   palIndex = i;
@@ -891,6 +922,7 @@ function applyPalette(i) {
     m.seal.color.copy(col(P.seal)); m.sig_bronze.color.copy(col(P.sig[key]));
   });
   propLabels.forEach(function (l) { l.userData.draw(l.userData.name, P.name); });
+  drawLegend(P);
   Array.prototype.forEach.call(document.querySelectorAll('#bar button[data-p]'), function (b) { b.setAttribute('aria-pressed', +b.getAttribute('data-p') === i ? 'true' : 'false'); });
 }
 var NOCAST = { bglass: 1, water: 1, line: 1, glass: 1, glass0: 1, glass1: 1, glass2: 1, glassBox: 1, ggreen: 1, hanji: 1, seal: 1, white: 1, warm: 1 };
@@ -921,10 +953,10 @@ function setSky(zen, hor, gnd) {
   scene.environment = envRT.texture;
 }
 
-var sun = new THREE.DirectionalLight(0xfff0dc, 1.25);
+var sun = new THREE.DirectionalLight(0xffffff, DAY_SUN);
 sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 2;
 scene.add(sun); scene.add(sun.target);
-var hemi = new THREE.HemisphereLight(0xc4d6ee, 0x6e675c, 0.6);
+var hemi = new THREE.HemisphereLight(0xffffff, 0x8c8c8c, DAY_HEMI);
 scene.add(hemi);
 var SUN_DIR = new THREE.Vector3(-0.62, 0.6, 0.5).normalize();
 function fitShadow(target, R) {                                   // the shadow map covers the framed tower or close-up only
@@ -1022,7 +1054,7 @@ function frame() {
   else {                                                         // a tower button frames both colourways side by side
     var pair = t.px !== undefined, cx = pair ? (t.x + t.px) / 2 : t.x;
     if (state.close) { target.set(cx, t.close, 0); dir.set(-0.5, -0.2, 1); h = 660; w = pair ? (t.px - t.x) + 560 : 520; R = pair ? 900 : 520; }
-    else { target.set(cx, t.H * 0.5, 0); dir.set(-0.42, -0.12, 1); h = t.H * 1.2; w = pair ? (t.px - t.x) + 1000 : 900; R = t.H * 0.62; }
+    else { target.set(cx, t.H * 0.5, 0); dir.set(-0.42, -0.12, 1); h = t.H * 1.27; w = pair ? (t.px - t.x) + 1000 : 900; R = t.H * 0.62; }
   }
   dir.normalize();
   var tf = Math.tan(camera.fov * D2R / 2), dist = Math.max(h / (2 * tf), w / (2 * tf * camera.aspect));
@@ -1033,13 +1065,13 @@ function frame() {
 }
 function setDusk(on) {
   state.dusk = on;
-  if (on) { setSky(0x1c2648, 0xe9a872, 0x2c2a2e); sun.color.set(0xffb478); sun.intensity = 0.75; hemi.intensity = 0.32; }
-  else { setSky(0x3d6cb2, 0xd6dfe8, 0x70757b); sun.color.set(0xfff0dc); sun.intensity = 1.25; hemi.intensity = 0.6; }
+  if (on) { setSky(0x1c2648, 0xe9a872, 0x2c2a2e); sun.color.set(0xffb478); sun.intensity = DAY_SUN * 0.55; hemi.intensity = DAY_HEMI * 0.55; }
+  else { setSky(0x3d6cb2, 0xd6dfe8, 0x70757b); sun.color.set(0xffffff); sun.intensity = DAY_SUN; hemi.intensity = DAY_HEMI; }
   MATSETS.forEach(function (m) {                                   // rooms and the junction's glow, for both colour sets
     m.glass0.emissiveIntensity = m.glass1.emissiveIntensity = m.glass2.emissiveIntensity = m.ggreen.emissiveIntensity = on ? 1.5 : 0.7;
     m.warm.emissiveIntensity = on ? 1.0 : 0.6;
   });
-  if (ceilMat) ceilMat.color.setScalar(on ? 1.25 : 0.72);
+  if (ceilMat) ceilMat.color.setScalar(on ? 1 : 0.72);
   document.getElementById('b-dusk').setAttribute('aria-pressed', on ? 'true' : 'false');
   request();
 }
