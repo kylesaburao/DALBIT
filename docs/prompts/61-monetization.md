@@ -206,3 +206,22 @@ Report format: `docs/ops/merge-and-record.md` "The report".
     MOONLIGHT) and marked where it would change an answer already given in items 1 to 24. mb1 keeps building items 25 to
     33; item 35 (role locks) and the role parts of 34 wait for the user's answers on the proposal, while the shift port
     itself goes ahead.
+
+## Answers, round 7 (the user, 2026-11-10; mb1's survey questions)
+
+40. **Animation folder: `premium`** (`studio/anim/out/premium`, ServerStorage.DalbitAnims.premium) for SKY STEP, FLOAT and
+    FIREWORK CHEERS.
+41. **Names kept: BARTENDER PASS and FIREWORK CHEERS** (against the rec of BAR SHIFT PASS and FIREWORK SALUTE).
+
+m1's decisions on mb1's survey (invisible; the user may overrule):
+- MOON multipliers round each grant to the nearest whole, halves up (TOAST 5 at 1.5x is 8).
+- PolicyService: GIFT for Robux items and Gift MOON is hidden when the buyer's or recipient's IsPaidItemTradingAllowed
+  is false; IsEligibleToPurchaseCommerceProduct is checked too; the MOON cosmetic gift is unchanged.
+- The gift recipient is saved in the buyer's profile before the prompt; with no intent found the grant goes to the buyer.
+- A paid consumable is never refused after the charge: the checks run before the prompt; at receipt a confetti still
+  fires, the queue may pass five, a gift whose recipient got the item meanwhile goes to the buyer, and if both own it
+  the buyer gets MOON at the 99 pack's rate.
+- A paid moment is saved as owed until it runs, and re-queues on the buyer's next join if the server dies first.
+- Kit.Work lives in DalbitWork's own WorkConfig, out of studio/build.
+- The ECLIPSE and stadium player DJ (which conflicts with briefs 41 and 53) is not built now; it goes to item 39's
+  proposal. The hall DJ's DECKS ports with the shifts.
