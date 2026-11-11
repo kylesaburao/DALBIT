@@ -33,6 +33,7 @@ local FrontJobs = require("./FrontJobs")
 local JobStations = require("./JobStations")
 local Jobs = require("./Jobs")
 local Uniform = require("./Uniform")
+local WorkAccess = require("./WorkAccess")
 local WorkClocks = require("./WorkClocks")
 local WorkHost = require("./WorkHost")
 local WorkPaths = require("./WorkPaths")
@@ -54,6 +55,7 @@ type GarmentsT = typeof(require(ServerScriptService.DalbitNpcs.Garments))
 type HouseLookDataT = typeof(require(ServerScriptService.DalbitNpcs.HouseLookData))
 type MenuDataT = typeof(require(ReplicatedStorage.DalbitFood.MenuData))
 type ProfilePartsT = typeof(require(ReplicatedStorage.DalbitProfile.ProfileParts))
+type ProfileApiT = typeof(require(ServerScriptService.DalbitProfile.ProfileApi))
 
 local say = SayOnce.new(warn)
 local scope = Scope.new()
@@ -68,6 +70,10 @@ local FoodBus = require(npcs:WaitForChild(WorkPaths.Npc.FoodBus)) :: FoodBusT
 local MenuData = require(ReplicatedStorage:WaitForChild(WorkPaths.Food):WaitForChild(WorkPaths.MenuData)) :: MenuDataT
 local ProfileParts =
 	require(ReplicatedStorage:WaitForChild(WorkPaths.Profile):WaitForChild(WorkPaths.ProfileParts)) :: ProfilePartsT
+
+local ProfileApi = require(
+	ServerScriptService:WaitForChild(WorkPaths.ProfileServer):WaitForChild(WorkPaths.ProfileApi)
+) :: ProfileApiT
 
 local W = WorkConfig.build(Kit :: WorkConfig.KitView, Plan)
 local chips, leftOut = WorkRules.chips(W, Kit.Npc.Staff)
@@ -213,7 +219,16 @@ local uniform = Uniform.new({
 	ProfileParts = ProfileParts,
 	say = say,
 })
-local views = WorkView.new({ state = state, jobs = jobs, decks = decks, host = host, event = remotes.state, say = say })
+local access = WorkAccess.new({ api = ProfileApi, kit = Kit :: WorkAccess.Kit, say = say })
+local views = WorkView.new({
+	state = state,
+	jobs = jobs,
+	decks = decks,
+	host = host,
+	access = access,
+	event = remotes.state,
+	say = say,
+})
 view = views
 local shifts = WorkShifts.new({
 	state = state,
@@ -223,6 +238,7 @@ local shifts = WorkShifts.new({
 	decks = decks,
 	uniform = uniform,
 	host = host,
+	access = access,
 	view = views,
 	event = remotes.shift,
 	say = say,

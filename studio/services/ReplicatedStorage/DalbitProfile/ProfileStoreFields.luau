@@ -6,16 +6,17 @@
 --   purchase is rare and a forgotten id would grant twice); `pendingGifts` { [product id] = { recipient = userId, from =
 --   the buyer's name? } } the gift a buyer is about to pay for, one per product, the latest wins; `owedMoments` a list of
 --   { kind, purchaseId }: the moments paid for and not yet shown; `lastFreeMoment` the UTC day number of the
---   VIP's last free daily moment (only grows).
+--   VIP's last free daily moment (only grows); `unlocked` { [lock key] = true } the role locks opened with MOON (brief 61
+--   item 35; Kit.Profile.RoleLocks' keys).
 --
---   ProfileStoreFields.decode(raw, p)   reads the five fields, `lastFreeMoment` and `sections` (ProfileSections), of a stored value `raw`
+--   ProfileStoreFields.decode(raw, p)   reads the five fields, `lastFreeMoment`, `unlocked` and `sections` (ProfileSections), of a stored value `raw`
 --                                       into the decoded profile `p`; a missing or wrongly typed field becomes empty
 --   ProfileStoreFields.apply(out, e)    applies an entry's store fields to the profile being merged: `passes` { [key] =
 --                                       held } sets or clears passes, `intent` { product, recipient, from } sets a gift
 --                                       intent and `intentClear` (a product id) clears one, `owed` { kind, purchaseId }
 --                                       adds an owed moment and `owedDone` (a purchaseId) removes it, and
 --                                       `sections` { [name] = data } replaces each named section whole, and
---                                       `freeMomentDay` raises lastFreeMoment to that day
+--                                       `freeMomentDay` raises lastFreeMoment to that day, `unlock` (a lock key) opens a role lock
 -- Owner: ProfileRules (the profile's merge). Offline test: tests/profile.luau and the store's (tests/store.luau).
 -- ModuleScript at ReplicatedStorage.DalbitProfile.ProfileStoreFields. Mirror of
 -- studio/services/ReplicatedStorage/DalbitProfile/ProfileStoreFields.luau.
@@ -70,6 +71,7 @@ function ProfileStoreFields.decode(raw: any, p: any)
 	p.pendingGifts = intentsOf(raw.pendingGifts)
 	p.owedMoments = momentsOf(raw.owedMoments)
 	p.sections = ProfileSections.decode(raw.sections)
+	p.unlocked = setOf(raw.unlocked)
 	p.lastFreeMoment = if isCount(raw.lastFreeMoment) then raw.lastFreeMoment else nil
 end
 
@@ -78,6 +80,9 @@ function ProfileStoreFields.apply(out: any, e: any)
 		for name, data in e.sections do
 			out.sections[name] = ProfileSections.copy(data) -- the later entry replaces the whole section
 		end
+	end
+	if e.unlock ~= nil then
+		out.unlocked[e.unlock] = true
 	end
 	if e.passes ~= nil then
 		for key, held in e.passes do

@@ -5,7 +5,8 @@
 --
 --   WorkPaths.Npcs     ServerScriptService's DalbitNpcs folder, and WorkPaths.Npc the modules WORK uses in it
 --   WorkPaths.Food     ReplicatedStorage's DalbitFood folder and its MenuData
---   WorkPaths.Profile  ReplicatedStorage's DalbitProfile folder and its ProfileParts
+--   WorkPaths.Profile  ReplicatedStorage's DalbitProfile folder and its ProfileParts; WorkPaths.ProfileServer
+--                      ServerScriptService's DalbitProfile folder and its ProfileApi
 --   WorkPaths.Rig      the character's rig part names the uniform hangs from and the station search reads
 --   WorkPaths.Garment  the prefix of the Folder Garments.dress makes under a character for each kind
 --   WorkPaths.Station  the pass's ticket rail, the part Build.Service.pass names
@@ -17,6 +18,8 @@ export type Paths = {
 	MenuData: string,
 	Profile: string,
 	ProfileParts: string,
+	ProfileServer: string,
+	ProfileApi: string,
 	Garment: string,
 	Station: { Rail: string },
 	Class: { Humanoid: string, Animator: string },
@@ -36,6 +39,8 @@ local WorkPaths: Paths = table.freeze({
 	MenuData = "MenuData",
 	Profile = "DalbitProfile",
 	ProfileParts = "ProfileParts",
+	ProfileServer = "DalbitProfile",
+	ProfileApi = "ProfileApi",
 	Garment = "Garment_",
 	Station = table.freeze({ Rail = "TicketRail" }),
 	Class = table.freeze({ Humanoid = "Humanoid", Animator = "Animator" }),

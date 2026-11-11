@@ -9,11 +9,15 @@
 --     T      WorkConfig.Client, by name (the words and sizes the rules read)
 --     chips  WorkConfig.Chips
 --   rules.list(text)                       a comma-separated Client list as { string }
---   rules.state(raw) -> View?              a State decoded: { open, chips = { { id, state } }, shift = { chip, since }?,
---                                          job?, host?, deck?, line? }; nil when raw is no State
+--   rules.state(raw) -> View?              a State decoded: { open, chips = { { id, state, lock? } }, locks = { { key, moon,
+--                                          robux, pass } }, shift = { chip, since, rank? }?, job?, host?, deck?, line? };
+--                                          nil when raw is no State
 --   rules.groups(view) -> { Group }        the WORK panel: each group in T.Groups' order with its chips { id, word, state,
 --                                          look (a HudNames state: Lit the chip on shift, Rest an OPEN chip, Unavailable
---                                          a FULL chip), tap (a Tap name, or nil) }; a group without chips left out
+--                                          a FULL or a LOCKED chip: T.Locked), tap (a Tap name, or nil) }; a group without
+--                                          chips left out
+--   rules.shiftWord(view) -> string?       the ON SHIFT pill's role word: the chip's word, with the rank word before it
+--                                          (T.RankFormat) when the State carries one
 --   rules.chipWord(id) -> string?          a chip's word
 --   rules.line(view) -> string?            the passing line on show: job.line, else the State's own line
 --   rules.lineNew(prev, now) -> string?    now when it is words and not the last one shown
@@ -65,10 +69,12 @@ export type Job = {
 	mix: { drink: string? }?,
 	line: string?,
 }
+export type LockRow = { key: string, moon: number, robux: number, pass: boolean }
 export type View = {
 	open: boolean,
-	chips: { { id: string, state: string } },
-	shift: { chip: string, since: number? }?,
+	chips: { { id: string, state: string, lock: string? } },
+	locks: { LockRow },
+	shift: { chip: string, since: number?, rank: string? }?,
 	job: Job?,
 	host: { [any]: any }?,
 	deck: { [any]: any }?,
@@ -109,6 +115,7 @@ export type Rules = {
 	state: (raw: unknown) -> View?,
 	groups: (view: View?) -> { Group },
 	chipWord: (chipId: string?) -> string?,
+	shiftWord: (view: View?) -> string?,
 	line: (view: View?) -> string?,
 	lineNew: (prev: string?, now: string?) -> string?,
 	pillTop: () -> number,
@@ -248,18 +255,25 @@ local function stateOf(raw: unknown): View?
 	if s == nil then
 		return nil
 	end
-	local chips: { { id: string, state: string } } = {}
+	local chips: { { id: string, state: string, lock: string? } } = {}
 	for _, c in rows(s.chips) do
 		if type(c) == "table" and str(c.id) ~= nil and str(c.state) ~= nil then
-			table.insert(chips, { id = c.id, state = c.state })
+			table.insert(chips, { id = c.id, state = c.state, lock = str(c.lock) })
+		end
+	end
+	local locks: { LockRow } = {}
+	for _, l in rows(s.locks) do
+		if type(l) == "table" and str(l.key) ~= nil and num(l.moon) ~= nil and num(l.robux) ~= nil then
+			table.insert(locks, { key = l.key, moon = l.moon, robux = l.robux, pass = l.pass == true })
 		end
 	end
 	local shift = tbl(s.shift)
 	return {
 		open = s.open == true,
 		chips = chips,
+		locks = locks,
 		shift = if shift ~= nil and str(shift.chip) ~= nil
-			then { chip = shift.chip, since = num(shift.since) }
+			then { chip = shift.chip, since = num(shift.since), rank = str(shift.rank) }
 			else nil,
 		job = jobOf(s.job),
 		host = tbl(s.host),
@@ -319,20 +333,21 @@ function WorkView.new(N: Names, T: Values, chips: { ChipRow }): Rules
 			byId[c.id] = c
 		end
 		local current = if view ~= nil and view.shift ~= nil then view.shift.chip else nil
-		local viewChips: { { id: string, state: string } } = if view ~= nil then view.chips else {}
+		local viewChips: { { id: string, state: string, lock: string? } } = if view ~= nil then view.chips else {}
 		local out: { Group } = {}
 		for _, group in listOf(T.Groups) do
 			local g: Group = { group = group, word = words(P.Group .. group) or group, chips = {} }
 			for _, s in viewChips do
 				local c = byId[s.id]
 				if c ~= nil and c.group == group then
-					local isOpen = s.state == N.State.Open
+					local locked = s.lock ~= nil
+					local isOpen = s.state == N.State.Open and not locked
 					local look = chipLook(s.id == current, isOpen)
 					local tap: string? = nil
 					if isOpen and s.id ~= current then
 						tap = if current ~= nil then TAP.Switch else TAP.ClockIn
 					end
-					local state = if isOpen then T.Open else T.Full
+					local state = if locked then T.Locked elseif isOpen then T.Open else T.Full
 					local entry: GroupChip = { id = s.id, word = c.word, state = state, look = look, tap = tap }
 					table.insert(g.chips, entry)
 				end
@@ -342,6 +357,18 @@ function WorkView.new(N: Names, T: Values, chips: { ChipRow }): Rules
 			end
 		end
 		return out
+	end
+
+	function R.shiftWord(view: View?): string?
+		local shift = if view ~= nil then view.shift else nil
+		if shift == nil then
+			return nil
+		end
+		local word = R.chipWord(shift.chip) or shift.chip
+		if shift.rank ~= nil then
+			return string.format(T.RankFormat, shift.rank, word)
+		end
+		return word
 	end
 
 	function R.line(view: View?): string?

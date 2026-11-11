@@ -59,6 +59,7 @@ local K = {
 	Spill = { Free = 2 },
 	Meal = { MinBites = 3, AwaySeconds = 120 },
 	Shift = { MinMinutes = 15, MinJobs = 3 },
+	FirstShift = { MinMinutes = 5, MinJobs = 3 },
 	VisitAreas = { "HwaMain", "Umbra" },
 	Stats = { Table = { "meals" } },
 	StatGroups = { "Table" },
@@ -124,7 +125,12 @@ local function rig(factor: number, loaded: boolean)
 		Rules = ProfileRules,
 		R = R,
 		Catalogue = Catalogue,
-		roles = { "Host", "Server" },
+		usable = function(_v: any, _staff: boolean): { string }
+			return { "Host", "Server" }
+		end,
+		ranksOf = function(_v: any): { [string]: ProfileApi.Rank }
+			return { Host = { shifts = 0, rank = "NEW", nextAt = 5 } }
+		end,
 		stateOf = function(_p: Player): ProfileState.State?
 			return if loaded then s else nil
 		end,
@@ -229,14 +235,14 @@ test("a section save publishes no grant (bookkeeping) but is saved", function()
 	eq(log.saves, 1, "saved")
 end)
 
-test("grantTitle gives an earned title once and read lists it; roles are the roster's, ranks empty", function()
+test("grantTitle gives an earned title once and read lists it; roles and ranks are the roles module's", function()
 	local player, _, b = rig(1, true)
 	eq(b.grantTitle(player, "title_head_chef"), true, "given")
 	eq(b.grantTitle(player, "title_head_chef"), false, "again")
 	local r = b.read(player)
 	eq(table.find(r.titles, "title_head_chef") ~= nil, true, "listed")
 	eq(table.concat(r.roles, ","), "Host,Server", "roles")
-	eq(next(r.ranks), nil, "ranks empty")
+	eq(r.ranks.Host.rank, "NEW", "ranks come from the roles module")
 	eq(r.nightsOut, 0, "nights out")
 end)
 

@@ -8,19 +8,27 @@
 -- centre: WORK and a CLOSE chip, then the groups in Client.Groups' order, each its word over a grid of WorkColumns
 -- chips, each chip its word at the left and OPEN or FULL at the right. An OPEN chip is at rest and a tap clocks in
 -- (WorkNames.Request.ClockIn, chip); on shift a tap on another OPEN chip clocks out and in there (ClockOut, then
--- ClockIn, chip); a FULL chip is dimmed and takes no tap; the chip on shift is lit. CLOSE shuts it at once and sends
+-- ClockIn, chip); a FULL chip is dimmed and takes no tap; a chip the player's roles don't open (a role lock) reads LOCKED, dimmed;
+-- the chip on shift is lit. After the groups, each lock covering a locked chip has a row (brief 61 item 35): its pass's name, then
+-- an UNLOCK chip with the MOON price (a tap sends the profile's UnlockRole) and a PASS chip with the Robux price (a tap sends
+-- BuyRobux, Pass, the key; UNAVAILABLE and dimmed while the pass has no Id). CLOSE shuts it at once and sends
 -- (Close, Panel.Work); it stays shut until the server's State has shut it too, so a State already on its way doesn't
 -- open it again.
 -- Sizes are px at ReferenceHeight under a UIScale of the HUD scale. Nothing waits on the shift server: the HUD builds
 -- itself from the config at once, and the widths of its chips a moment later (HudText.width yields).
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.WorkHud. Mirror of
 -- studio/player/client/WorkHud.client.luau in the project folder.
+local Players = game:GetService("Players")
+
 local WorkNames = require("../DalbitWork/WorkNames")
+local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
+local HudNames = require("./HudNames")
 local HudText = require("./HudText")
 local MoonRules = require("./MoonRules")
 local WorkCard = require("./WorkCard")
 local WorkClientNames = require("./WorkClientNames")
+local WorkGoal = require("./WorkGoal")
 local WorkPills = require("./WorkPills")
 local WorkPrompts = require("./WorkPrompts")
 local WorkState = require("./WorkState")
@@ -36,8 +44,10 @@ local gui = ui.gui(WorkClientNames.Gui.Work)
 local chipH: number = T.ChipHeight
 local ROLE, LEFT = HudText.Role, Enum.TextXAlignment.Left
 local TAP = WorkClientNames.Tap
+local ACTION, KINDS, CHIP = Kit.Profile.Actions, Kit.Store.Kinds, HudNames.State
 
 local pills = WorkPills.new(ui, state, gui, scope)
+WorkGoal.watch(Players.LocalPlayer, pills.goal, scope)
 local card = WorkCard.new(ui, gui, state)
 local prompts = WorkPrompts.new(state, scope)
 
@@ -72,6 +82,38 @@ local function stateChip(parent: Instance, c: WorkView.GroupChip)
 	end
 end
 
+-- a lock's row: its pass's name over the UNLOCK chip (MOON) and the PASS chip (Robux)
+local function lockRow(row: WorkView.LockRow)
+	local pass = Kit.Store.Passes[row.key]
+	look.note(drawn, ROLE.Primary, pass.Name)
+	local grid = ui.grid(drawn, workW :: number, T.WorkColumns)
+	local unlock, unlockRing = ui.pairChip(grid, 0, T.Unlock, MoonRules.price(row.moon, Kit.MoonPanel), ui.role(CHIP.Rest))
+	unlock.Size = UDim2.fromScale(1, 1)
+	ui.chipState(unlock, unlockRing, CHIP.Rest)
+	look.place(unlock, grid)
+	look.connect(
+		drawn,
+		unlock.Activated:Connect(function()
+			state.profile(ACTION.UnlockRole, row.key)
+		end)
+	)
+	local passLook = if row.pass then CHIP.Rest else CHIP.Unavailable
+	local passState = if row.pass then MoonRules.robux(row.robux, Kit.MoonPanel) else T.PassUnavailable
+	local buy, buyRing = ui.pairChip(grid, 0, T.PassWord, passState, ui.role(passLook))
+	buy.Size = UDim2.fromScale(1, 1)
+	buy.Active = row.pass
+	ui.chipState(buy, buyRing, passLook)
+	look.place(buy, grid)
+	if row.pass then
+		look.connect(
+			drawn,
+			buy.Activated:Connect(function()
+				state.profile(ACTION.BuyRobux, KINDS.Pass, row.key)
+			end)
+		)
+	end
+end
+
 local function renderWork(view: WorkView.View?)
 	local shown = view ~= nil and view.open and not dismissed and workW ~= nil
 	work.frame.Visible = shown
@@ -91,6 +133,12 @@ local function renderWork(view: WorkView.View?)
 			stateChip(grid, c)
 		end
 	end
+	if view ~= nil then
+		for _, row in view.locks do
+			look.rule(drawn)
+			lockRow(row)
+		end
+	end
 	work.fit()
 end
 
@@ -102,8 +150,7 @@ local function render()
 		dismissed = false
 	end
 	renderWork(view)
-	local shiftChip = if view ~= nil and view.shift ~= nil then view.shift.chip else nil
-	pills.shift(if shiftChip ~= nil then rules.chipWord(shiftChip) or shiftChip else nil)
+	pills.shift(rules.shiftWord(view))
 	card.render(view)
 	prompts.render(view)
 	local now = rules.line(view)
@@ -121,8 +168,14 @@ task.spawn(function()
 	for _, c in config.Chips do
 		wordW = math.max(wordW, HudText.width(c.word, HudText.Size.Chip))
 	end
-	for _, w in { config.Open, config.Full } do
+	for _, w in { config.Open, config.Full, T.Locked, T.PassUnavailable, T.Unlock, T.PassWord } do
 		stateW = math.max(stateW, HudText.width(w, HudText.Size.Chip))
+	end
+	for key, lock in Kit.Profile.RoleLocks do
+		local passes = Kit.Store.Passes[key]
+		for _, w in { MoonRules.price(lock.Moon, Kit.MoonPanel), MoonRules.robux(passes.Robux, Kit.MoonPanel) } do
+			stateW = math.max(stateW, HudText.width(w, HudText.Size.Chip))
+		end
 	end
 	local cell = MoonRules.chipWidth(wordW + T.ChipPaddingX + stateW, T) -- a word, a gap and a state, as wide as each
 	workW = cell

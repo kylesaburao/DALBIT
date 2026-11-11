@@ -118,6 +118,7 @@ export type Config = {
 	},
 	Uniforms: { [string]: Uniform },
 	UniformParts: { Model: string, [string]: unknown },
+	Piping: { Name: string, Part: string, Grow: number, Height: number, Rise: number },
 	Cook: CookSection,
 	Pass: { Bell: string, CallGlow: number },
 	Bar: BarSection,
@@ -583,6 +584,11 @@ local function clientWords(): { [string]: ClientValue }
 		ChipsAttribute = "Chips",
 		RecipesAttribute = "Recipes",
 		OnShift = "ON SHIFT", -- the pill at top centre
+		RankFormat = "%s %s", -- the pill's role word with its rank word before it: string.format(rank, chip word)
+		Locked = "LOCKED", -- a chip the player's roles don't open (a lock: brief 61 item 35)
+		Unlock = "UNLOCK", -- the UNLOCK row's MOON chip: its word (the price is its state)
+		PassWord = "PASS", -- the UNLOCK row's pass chip: its word (the Robux price, or PassUnavailable, is its state)
+		PassUnavailable = "UNAVAILABLE", -- the pass chip's state while its game pass has no Id
 		ClockOut = "CLOCK OUT",
 		Title = "WORK",
 		Released = "BACK TO THE TEAM", -- the card's line when a held job goes back (HoldSeconds)
@@ -763,6 +769,10 @@ function WorkConfig.build(kit: KitView, plan: PlanView): Config
 		-- Uniform's own small part pieces (UniformParts)
 		Uniforms = uniforms(),
 		UniformParts = uniformParts(kit),
+		-- a SENIOR or LEAD rank's piping (brief 61 item 34), a thin band round the uniform's hem: Name the part's, Part the
+		-- rig part it is welded to, Grow studs wider than that part on each side, Height studs tall, Rise studs over its
+		-- bottom edge; only a uniform with a garment or a jacket (a piece to pipe) wears one (WorkPiping)
+		Piping = { Name = "UniformPiping", Part = "LowerTorso", Grow = 0.04, Height = 0.08, Rise = 0.06 },
 		Cook = cook(),
 		-- the pass (decision 9): CALL rings the bell (the house's chime, the lift's ding: a Kit.Sound.Assets key) and
 		-- the tray glows for CallGlow seconds, long enough for a server to see it from the floor

@@ -1,8 +1,6 @@
--- The player profile's rules (phase 6c1; docs/detail-notes/6c-design.md decisions 17-30): pure Luau on plain values,
--- no Roblox API. Shared by the profile server (what a grant, a purchase or an equip may be; what a save writes) and the
--- MOON panel (the stats rows, what is owned), and driven by the offline tests
--- (studio/services/ReplicatedStorage/DalbitProfile/tests/profile.luau). Its values come in through `new` (Kit.Profile,
--- ServerStorage.DalbitBuild.Catalogue and Kit.Celeb.Stars); it requires only ProfileStoreFields.
+-- The player profile's rules (phase 6c1; docs/detail-notes/6c-design.md decisions 17-30): pure Luau on plain values, no
+-- Roblox API. Shared by the profile server (what a grant, a purchase or an equip may be; what a save writes) and the MOON
+-- panel, and driven by tests/profile.luau. Its values come in through `new` (Kit.Profile, Catalogue and Kit.Celeb.Stars).
 --
 -- The model: a session is the value stored at load (or nil: nothing stored, or the load failed) plus this session's
 -- LEDGER of deltas: entries (each with a grant id: points earned or spent, an item gained, stat increments, a set
@@ -12,27 +10,23 @@
 -- and a purchase (a BUY or a GIFT's payment) made while the store was known is charged only when the running balance
 -- covers it, else it is refused there (no item, no charge; the save warns). A purchase made while the load had failed
 -- (`blind`) is kept and the balance floors at 0 (DECISIONS b25-15), as it does for a rule's debit (SPILL).
--- Every entry's id is remembered in the stored `grants` (newest GrantMemory kept), so a ledger merged twice, or an
--- entry already merged by an earlier save, counts once. Once-ever grants (a visit, a card, UMBRA, the day's DAILY) are
--- also checked against the stored sets, so a session whose load failed can't earn them a second time. A successful
--- save drops the entries it covered (`saved`). What the player sees is `view`: the ledger merged onto the stored value.
+-- Every entry's id is remembered in the stored `grants` (newest GrantMemory kept), so an entry merged twice counts once.
+-- Once-ever grants (a visit, a card, UMBRA, the day's DAILY) are also checked against the stored sets, so a session whose
+-- load failed can't earn them twice. A successful save drops the entries it covered (`saved`). `view` is what the player
+-- sees: the ledger merged onto the stored value.
 --
 -- The grant rules each take the session, the event, the time and R, add an entry when the grant holds and return
 -- (true, entry) or (false, reason). Reasons: "event" (a malformed event), "granted" (that grant id already counted),
 -- "bites", "seating", "shift", "short", "jobs", "stat", "area", "once", "day", "star", "night", "item", "earned",
--- "owned", "balance", "self", "slot", "checked", "pieces", "burnt", "free".
--- CHEF and SPILL (brief 22 item 43, interfaces C7) are grant rules too: CHEF earns, SPILL takes MOON back as a ledger
--- entry with a price, like a purchase, never more than the balance it sees.
--- The Robux store (brief 61; ServerScriptService.DalbitProfile.Store builds the entries through `record`) adds five stored
--- fields, each changed only by ledger entries (ProfileStoreFields): passes, receipts, pendingGifts, owedMoments and lastFreeMoment. An
--- entry with `receipt` counts only when that id is not in `receipts`, and records it in the same merge; `bought` is MOON
--- bought with Robux (added to the balance, never to `earned`). A first-ever profile written by one of these entries (a
--- gift to a player who has never joined) gets the welcome MOON in that same merge, as any first write does, and shows no
--- welcome when they first join.
+-- "owned", "balance", "self", "slot", "checked", "pieces", "burnt", "free". CHEF earns; SPILL takes MOON back as a priced entry.
+-- The Robux store (brief 61; ServerScriptService.DalbitProfile.Store builds the entries through `record`) adds stored
+-- fields changed only by ledger entries (ProfileStoreFields): passes, receipts, pendingGifts, owedMoments, lastFreeMoment
+-- and unlocked (a role lock opened with MOON, a priced entry with `unlock`, refused like a purchase). An entry with
+-- `receipt` counts only when that id is not in `receipts`; `bought` is MOON bought with Robux (never `earned`). A first-ever
+-- profile written by one of these entries gets the welcome MOON in that same merge and shows no welcome when it joins.
 -- The play multiplier (ProfileMultiplier, Kit.Store.Multiplier): a grant of a kind earned by play (ProfileKinds.Multiplied)
--- is credited with its points already multiplied, by the factor the server gives the session (`setFactor`), so the entry
--- and the toast carry the final points; the merge adds them as they are. `fixed` and `play` are the grants other systems
--- make through ProfileApi (a fixed reward, never multiplied; a play earning, multiplied), each counted once per id.
+-- is credited with its points already multiplied by the session's `setFactor`, so the entry and the toast carry the final
+-- points. `fixed` (never multiplied) and `play` are the grants other systems make through ProfileApi, once per id.
 -- `sections` (ProfileSections) are saved sub-tables another system keeps: `section` and `setSection`.
 -- ModuleScript at ReplicatedStorage.DalbitProfile.ProfileRules. Mirror of
 -- studio/services/ReplicatedStorage/DalbitProfile/ProfileRules.luau in the project folder.
@@ -65,6 +59,7 @@ local KNOWN = {
 	equipped = true,
 	stats = true,
 	shifts = true,
+	unlocked = true,
 	best = true,
 	visits = true,
 	album = true,
@@ -118,6 +113,7 @@ function ProfileRules.new(K, catalogue, stars, vipPass: string?, store: any?)
 		spill = K.Spill,
 		meal = K.Meal,
 		shift = K.Shift,
+		firstShift = K.FirstShift,
 		daySeconds = K.DaySeconds,
 		grantMemory = K.GrantMemory,
 		areas = set(K.VisitAreas),
@@ -152,6 +148,7 @@ function ProfileRules.fresh()
 		equipped = {},
 		stats = {},
 		shifts = {},
+		unlocked = {},
 		best = {},
 		visits = {},
 		album = {},
@@ -366,6 +363,7 @@ local function claim(out, e): boolean
 		(e.once and out[e.once.set][e.once.key] ~= nil)
 		or (e.day and out.lastDaily and out.lastDaily >= e.day)
 		or (e.umbra and out.umbra)
+		or (e.unlock and out.unlocked[e.unlock]) -- a role lock opened already: no charge
 		or (e.item and out.owned[e.item]) -- owned already (bought or given on another server meanwhile): no charge,
 	then -- no ribbon
 		return false
@@ -385,7 +383,7 @@ end
 -- whether an entry is a purchase checked against the stored balance: a BUY or a GIFT's payment made while the store
 -- was known (not `blind`)
 local function checked(e): boolean
-	return e.price ~= nil and (e.item ~= nil or e.gave ~= nil) and e.blind ~= true
+	return e.price ~= nil and (e.item ~= nil or e.gave ~= nil or e.unlock ~= nil) and e.blind ~= true
 end
 
 -- The stored value after a session: the ledger's entries merged onto `stored` (a decoded profile, or nil when the
@@ -757,17 +755,19 @@ function ProfileRules.job(session, ev, now: number, R)
 end
 
 -- clocking out (or the idle clock-out): SHIFT (decision 18) when clocked in MinMinutes with MinJobs jobs at least,
--- counted for the role. The jobs' points have counted already either way.
+-- counted for the role; a profile with no shift saved yet is held to FirstShift's lower bar (brief 61 item 44). The jobs'
+-- points have counted already either way.
 function ProfileRules.clockOut(session, now: number, R)
 	local shift = session.memory.shift
 	if not shift then
 		return false, "shift"
 	end
 	session.memory.shift = nil
-	if now - shift.start < R.shift.MinMinutes * MINUTE then
+	local bar = if ProfileRules.stat(ProfileRules.view(session, R), "shifts") == 0 then R.firstShift else R.shift
+	if now - shift.start < bar.MinMinutes * MINUTE then
 		return false, "short"
 	end
-	if shift.jobs < R.shift.MinJobs then
+	if shift.jobs < bar.MinJobs then
 		return false, "jobs"
 	end
 	return credit(

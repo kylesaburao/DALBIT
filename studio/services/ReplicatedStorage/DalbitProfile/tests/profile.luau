@@ -99,6 +99,7 @@ local K = {
 	Spill = { Free = 2 },
 	Meal = { MinBites = 3, AwaySeconds = 120 },
 	Shift = { MinMinutes = 15, MinJobs = 3 },
+	FirstShift = { MinMinutes = 5, MinJobs = 3 },
 	VisitAreas = { "HwaMain", "HwaLower", "Umbra", "Eclipse", "Terrace", "SkyGarden", "Stadium", "Street" },
 	Stats = {
 		Table = { "meals", "perfectPieces", "burntPieces", "toasts", "refills" },
@@ -143,14 +144,14 @@ local function meal(session, mealId, seat, bites, start, now)
 end
 
 -- ---------------------------------------------------------------- the catalogue
-test("catalogue: 78 items by slot, in the panel's order", function()
-	eq(#Catalogue.List, 78, "items (decision 25, the VIP set and the premium line)")
+test("catalogue: 83 items by slot, in the panel's order", function()
+	eq(#Catalogue.List, 83, "items (decision 25, the VIP set and the premium line)")
 	local per = {}
 	for _, item in Catalogue.List do
 		per[item.slot] = (per[item.slot] or 0) + 1
 	end
 	local expect = { CHOPSTICKS = 6, CUP = 7, TONGS = 5, PLATE = 4, PIN = 5, NECK = 9, HEAD = 6, FACE = 4, POCKET = 1,
-		HAND = 6, MOVE = 6, EMOTE = 4, TITLE = 15 }
+		HAND = 6, MOVE = 6, EMOTE = 4, TITLE = 20 }
 	for slot, n in expect do
 		eq(per[slot], n, "items in " .. slot)
 	end
@@ -694,12 +695,12 @@ test("job and shift: on shift, minutes and jobs", function()
 	for _ = 1, 3 do
 		truthy(ProfileRules.job(s, {}, T0, R), "a job")
 	end
-	refused("short", "14 min 59 s", ProfileRules.clockOut(s, T0 + 899, R))
+	refused("short", "4 min 59 s of the first shift", ProfileRules.clockOut(s, T0 + 299, R))
 	eq(view(s).balance, 15, "the jobs still count")
 	ProfileRules.clockIn(s, "Cook", T0 + 1000)
 	ProfileRules.job(s, {}, T0, R)
 	ProfileRules.job(s, {}, T0, R)
-	refused("jobs", "15 min with 2 jobs", ProfileRules.clockOut(s, T0 + 1900, R))
+	refused("jobs", "5 min with 2 jobs", ProfileRules.clockOut(s, T0 + 1300, R))
 	ProfileRules.clockIn(s, "Bartender", T0 + 2000)
 	refused("stat", "an unknown stat", ProfileRules.job(s, { stat = "cocktails" }, T0, R))
 	for _ = 1, 3 do
@@ -712,6 +713,28 @@ test("job and shift: on shift, minutes and jobs", function()
 	eq(v.shifts.Cook, nil, "the short shifts aren't")
 	eq(v.stats.drinksMixed, 3, "drinks mixed")
 	eq(v.balance, 15 + 10 + 15 + 50, "8 jobs and a shift")
+	-- the first shift saved, the 15 minutes apply: a later shift of 14 min 59 s is short, one of 15 min pays
+	ProfileRules.clockIn(s, "Cook", T0 + 3000)
+	for _ = 1, 3 do
+		ProfileRules.job(s, {}, T0, R)
+	end
+	refused("short", "14 min 59 s after the first shift", ProfileRules.clockOut(s, T0 + 3899, R))
+	ProfileRules.clockIn(s, "Cook", T0 + 4000)
+	for _ = 1, 3 do
+		ProfileRules.job(s, {}, T0, R)
+	end
+	truthy(ProfileRules.clockOut(s, T0 + 4900, R), "15 min pays")
+end)
+
+test("the first shift ever pays after 5 minutes with 3 jobs, kept once saved: a fresh profile's 5 min counts", function()
+	local s = loaded(stored())
+	ProfileRules.clockIn(s, "Host", T0)
+	for _ = 1, 3 do
+		ProfileRules.job(s, {}, T0, R)
+	end
+	local ok, e = ProfileRules.clockOut(s, T0 + 300, R)
+	truthy(ok and e.points == 50, "5 min with 3 jobs is a SHIFT")
+	eq(view(s).shifts.Host, 1, "saved for the role")
 end)
 
 test("visit: each area once ever", function()
@@ -993,6 +1016,25 @@ test("Kit.Profile: the design's values", function()
 	eq(P.Meal.AwaySeconds, 120, "MEAL away")
 	eq(P.Shift.MinMinutes, 15, "SHIFT minutes")
 	eq(P.Shift.MinJobs, 3, "SHIFT jobs")
+	eq(P.FirstShift.MinMinutes, 5, "FIRST SHIFT minutes (item 44)")
+	eq(P.FirstShift.MinJobs, 3, "FIRST SHIFT jobs")
+	local steps = {}
+	for _, step in P.Ranks.Steps do
+		table.insert(steps, step.Name .. step.At)
+	end
+	eq(table.concat(steps, ","), "NEW0,CREW5,SENIOR15,LEAD30", "the ranks (items 34 and 49: the first is CREW)")
+	eq(P.Ranks.UpMoon, 25, "a rank-up's MOON")
+	eq(table.concat(P.Ranks.Roles, ","), "Host,Server,Cook,Pass,Bartender,Dj,CoatCheck,Security,VipHost", "the nine ladders")
+	eq(P.Ranks.Piping.SENIOR .. P.Ranks.Piping.LEAD, "BrassGold", "the piping")
+	truthy(P.Finish.Brass ~= nil and P.Finish.Gold ~= nil, "the piping's finishes are Kit.Profile.Finish's")
+	eq(P.Team.Moon, 5, "TEAM MOON")
+	eq(P.Team.Gap, 60, "TEAM at most one a minute")
+	eq(P.RoleLocks.Bartender.Moon .. "," .. P.RoleLocks.Chef.Moon .. "," .. P.RoleLocks.Dj.Moon, "1000,1500,2500", "the role locks")
+	eq(table.concat(P.RoleLocks.Chef.Roles, ","), "Cook,Pass", "Chef opens Cook and Pass")
+	for key in P.RoleLocks do
+		truthy(Kit.Store.Passes[key] ~= nil, key .. ": the lock's key is a Kit.Store pass")
+	end
+	eq(P.Actions.UnlockRole, "UnlockRole", "the UnlockRole action")
 	eq(table.concat(P.VisitAreas, ","), "HwaMain,HwaLower,Umbra,Eclipse,Terrace,SkyGarden,Stadium,Street", "the areas")
 	for _, group in P.StatGroups do
 		eq(#P.Stats[group], 5, "stats in " .. group)
@@ -1012,6 +1054,19 @@ test("Kit.Profile: the design's values", function()
 	end
 	truthy(roles[Catalogue.Items.title_head_chef.earn.shifts], "HEAD CHEF's role is Kit.Npc.Staff's")
 	truthy(roles[Catalogue.Items.title_selecta.earn.shifts], "SELECTA's role is Kit.Npc.Staff's")
+	for _, id in { "title_floor_captain", "title_pass_master", "title_door_captain", "title_coat_keeper", "title_vip_concierge" } do
+		local rule = Catalogue.Items[id].earn
+		truthy(roles[rule.shifts], id .. ": its role is Kit.Npc.Staff's")
+		eq(rule.at, 30, id .. ": earned at LEAD")
+	end
+	for _, role in P.Ranks.Roles do
+		truthy(roles[role], role .. ": a ladder's role is Kit.Npc.Staff's")
+	end
+	for key, lock in P.RoleLocks do
+		for _, role in lock.Roles do
+			truthy(roles[role], key .. ": " .. role .. " is Kit.Npc.Staff's")
+		end
+	end
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
