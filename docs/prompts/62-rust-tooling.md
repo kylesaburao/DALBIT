@@ -19,11 +19,10 @@ tools move by "Full rewrite per tool"; the owner is "New builder b4" (no test pl
    tests; named constants carrying the Python names (no magic values); small modules. `tools/rs/README.md` lists each
    crate, its binary and what it replaces.
 5. **The machine:** while the director has announced a delivery regeneration (`docs/BUILDER.md` "Heavy runs" item 3),
-   b4 builds with `CARGO_BUILD_JOBS=2` and starts no Python seoul_plan run. A Python seoul_plan parity run is a heavy
-   run: one at a time, on a sha, never beside a delivery regeneration, and the director is told before it starts.
-   Brief 62 is b4's top priority: b4 runs as many parallel helpers as the machine pool allows,
-   runs its parity batches without asking the director first (one heavy run at a time, never beside a delivery
-   regeneration), and starts the Rust seoul rewrite (order item 3) now, beside the remaining tooling items.
+   b4 and b5 build with `CARGO_BUILD_JOBS=2` and start no Python seoul_plan run. Brief 62 is top priority: b4 and b5 run
+   as many parallel helpers as the machine pool allows. A tool's parity batch (b4) runs without asking the director
+   first; a Python seoul_plan run (b5's acceptance diff) is announced to the director before it starts. Either is one
+   heavy run at a time, on a sha, never beside a delivery regeneration.
 6. **The cache** follows `docs/ops/rules.md` "Computed-result cache"; the Rust tools implement it in `cache/`.
    **Deliveries:** the train owner's pre-merge `seoul_plan --check` runs cold (no cache) until a cold and a warm run of the
    same sha have once been compared and match; the director records that result here before warm delivery runs start.
