@@ -474,3 +474,7 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     waveform, the DJM channel strip) and the hall booth's gear in the world, remodelled to match, both keeping the house's
     smoked glass and LED of 2100 Seoul. The panel goes back through the UI loop (research, design with a judge) before
     its build; the booth gear is a Build change at its owner's MOONLIGHT turn.
+95. **Deep Hotel Lobby (MusicDj, 135 BPM, 2:14) is replaced** (rec; the user asked "Should deep hotel lobby even be in the
+    hall?"). A deep house track of about 122 BPM and 3 to 5 minutes from the Roblox library: a builder shortlists by
+    `docs/ops/adding-music.md`, the user picks by ear, the new track gets its hall beat-log run, and the playlist change
+    goes through director-1 (Kit.Sound feeds the hashed show-data inputs). The ±8% tempo range stays.
