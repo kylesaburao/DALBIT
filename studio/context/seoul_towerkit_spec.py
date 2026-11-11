@@ -7,25 +7,30 @@ TowerSpec` (SPEC_FN). Pure Python 3: data only, frozen and checked on constructi
 Units: plan studs; z is above the street. Outlines are counter-clockwise.
 
 Types
-    TowerSpec(key, form, bands, pattern, collar, proud, cuts=()):
+    TowerSpec(key, form, bands, pattern, collar, proud, cuts=(), zones=()):
         key: the tower key (seoul_towerkit_values.TOWER_KEYS);
         form: its seoul_towerkit_form.Form, placed (plan coordinates, not local);
         bands: each band's top z, ascending: a band spans top - BAND_H to top, BAND_PROUD proud of the form all round
-            (more at its lifted eave corners, which the face query doesn't read); its bottom and top split each
-            block's faces into the spans the rhythm's frustum rule reads (seoul_towerkit_face.span_at);
+            (more at its lifted eave corners, which rise BAND_LIFT above its top: seoul_towerkit_face reads them); its
+            bottom and top split each block's faces into the spans the rhythm's frustum rule reads
+            (seoul_towerkit_face.span_at);
         pattern: its lattice pattern (seoul_towerkit_values.PATTERNS);
         collar: (z0, z1) the collar's heights, or None;
         proud: the other solids standing proud of the form, for the face query (the collar, the fins; the bands come
-            from `bands`);
+            from `bands`); a collar's (kind EDGE_COLLAR) outlines are its outer outline below its eave, and the face
+            query adds its eave from its z1;
         cuts: the face rectangles left as stone surrounds (collar, junction, truss holes, shoes): every slot a cut
-            overlaps reads as stone.
+            overlaps reads as stone;
+        zones: the height ranges whose slot rhythm keeps only every keep_every-th pier (seoul_towerkit_face "Zones"),
+            ascending and not overlapping.
+    Zone(z0, z1, keep_every): holding z0 <= z < z1; keep_every an int >= 1 (1 keeps every pier).
     Proud(kind, z0, z1, outlines): a proud solid holding z0 <= z < z1, kind one of PROUD_KINDS (EDGE_BAND, EDGE_FIN,
         EDGE_COLLAR); outlines(z) -> list[Outline] its plan outlines at z (each counter-clockwise; a list, so a
         tapering collar or two fins are one solid). Each outline reaches into the stone (its inner side lies inside
         the form's outline at that height), so the face query's union meets no shared edge.
     Cut(a, b, z0, z1): a world rectangle on a main face's plane: plan points a and b on the face (either order),
         holding z0 <= z < z1.
-    Both Proud and Cut answer holds(z).
+    Proud, Cut and Zone answer holds(z).
 """
 from __future__ import annotations
 
@@ -81,6 +86,21 @@ class Cut:
 
 
 @dataclass(frozen=True)
+class Zone:
+    z0: float
+    z1: float
+    keep_every: int
+
+    def __post_init__(self) -> None:
+        _check_range("Zone", self.z0, self.z1)
+        if isinstance(self.keep_every, bool) or not isinstance(self.keep_every, int) or self.keep_every < 1:
+            raise ValueError("seoul_towerkit_spec.Zone: keep_every %r isn't an int >= 1" % (self.keep_every,))
+
+    def holds(self, z: float) -> bool:
+        return self.z0 <= z < self.z1
+
+
+@dataclass(frozen=True)
 class TowerSpec:
     key: str
     form: F.Form
@@ -89,6 +109,7 @@ class TowerSpec:
     collar: Optional[Tuple[float, float]]
     proud: Tuple[Proud, ...]
     cuts: Tuple[Cut, ...] = ()
+    zones: Tuple[Zone, ...] = ()
 
     def __post_init__(self) -> None:
         if self.key not in V.TOWER_KEYS:
@@ -99,3 +120,7 @@ class TowerSpec:
             raise ValueError("seoul_towerkit_spec.TowerSpec: bands %r aren't ascending" % (self.bands,))
         if self.collar is not None:
             _check_range("TowerSpec collar", self.collar[0], self.collar[1])
+        for lower, upper in zip(self.zones, self.zones[1:]):
+            if upper.z0 < lower.z1:
+                raise ValueError("seoul_towerkit_spec.TowerSpec: zones %r and %r aren't ascending and apart"
+                                 % (lower, upper))
