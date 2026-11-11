@@ -34,7 +34,6 @@ API
         clear rectangle's s0 and s1 along that side from its first vertex; it spans the floor deck's top to the ceiling
         deck's bottom), and the Parts indices junction wrote itself (the band's and caps' are their pieces').
     ROLE_DECK, ROLE_GLASS, ROLE_MULLION, ROLE_ACCENT: the Meta roles (and components) of junction's own parts.
-    JUNCTION_BAY: a glazing bay's target width (b1's proposal for Kit.SeoulTowerKit's junction block).
     accent_diagonal(width, height, across) -> (angle, length): the member `across` wide that fits a width x height
         rectangle corner to corner, centred: its angle above the horizontal (radians) and its length. Pure.
 
@@ -64,10 +63,6 @@ import seoul_towers_values as TV  # noqa: E402
 Z_DECK_BOT, Z_LOWER = TL.RP["Z_DECK_BOT"], TL.RP["Z_LOWER"]
 Z_SOFFIT, Z_DECK_TOP = TL.RP["Z_SOFFIT"], TL.RP["Z_DECK_TOP"]
 STOREY = Z_DECK_TOP - Z_DECK_BOT                 # the junction's height: MOONLIGHT's full storey
-
-# b1's proposal, to move into Kit.SeoulTowerKit's junction block (read through seoul_towerkit_values): about the
-# glass's clear height, so each X runs near 45 degrees and a long side takes five
-JUNCTION_BAY = 70.0
 
 ACCENT_W, ACCENT_D = WD.BRANCH_SECTION           # the oak X's section: across the glazing, deep off it
 GLASS_T, MULLION_W, MULLION_D = TV.KIT_GLASS_T, TV.MULLION_W, TV.MULLION_D
@@ -145,7 +140,7 @@ def _post_reach(sides: list[_Side], k: int, side: _Side) -> float:
 
 
 def _bay_count(length: float) -> int:
-    return max(1, round(length / JUNCTION_BAY))
+    return max(1, round(length / V.JUNCTION_BAY))
 
 
 def _bays(sides: list[_Side]) -> list[Bay]:
