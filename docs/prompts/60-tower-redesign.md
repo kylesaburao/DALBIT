@@ -416,6 +416,11 @@ show the three stone towers round the drum from the arrival, from above and NEED
   - **The roof seat's slot check skips kit towers** (2026-11-11, b2): kit towers have no slot glass under the roof edge
     by design (the roof seats on the stone face), so `check_slot` skips them as `check_envelopes` already does; the
     kit's seat rules cover the seat. No geometry changes.
+- **Roof misses under 0.1 stud warn, not block (the user, 2026-11-11, asked to expedite after a stalled half hour: "Warn
+  under 0.1 stud").** For brief 60 only, a Roof plan-check FAIL whose measured miss is under 0.1 stud (E: 1.957 against
+  2.0 beside GUST and SKY GATE; the J landing pair touching 0.0738) counts as a warning: listed in the merge message and on
+  deploy.md's second-pass list, never hidden by changing a check, threshold or tolerance. Any bigger or visible FAIL still
+  blocks.
 - **No code-quality gate in this delivery (the user, 2026-11-11: "drop b2 code quality gate for pass 2").** b2 doesn't run
   the code-quality gate before the train's merge, and lands it without `tools/land.sh`'s gate step. The gate runs in the
   second pass instead: any count the train raised is fixed in code there and never rebaselined upward (CLAUDE.md "Gate
