@@ -28,6 +28,15 @@ local Verb, Filter = MixNames.Verb, MixNames.Filter
 
 type DeckState = MixState.DeckState
 export type Change = { verb: MixNames.VerbName, value: number?, track: string?, beats: { number }? }
+export type Patch = {
+	track: string?,
+	playing: boolean?,
+	preview: boolean?,
+	tempo: number?,
+	nudge: number?,
+	cue: number?,
+	loop: MixState.Loop?,
+}
 export type FilterSetting = { mode: MixNames.FilterMode, cutoffHz: number? }
 
 local DeckMath = {}
@@ -158,17 +167,31 @@ function DeckMath.eqGain(knob: number): number
 	return 10 ^ (db / DB_PER_BEL)
 end
 
--- A copy of the deck anchored at t on `pos`, with the given fields changed (and its loop dropped when dropLoop).
-local function moved(deck: DeckState, t: number, pos: number, patch: { [string]: any }, dropLoop: boolean?): DeckState
-	local out: { [string]: any } = table.clone(deck :: any)
-	out.anchor, out.pos = t, pos
-	if dropLoop == true then
-		out.loop = nil
+local function pick<T>(patched: T?, current: T): T
+	if patched ~= nil then
+		return patched
 	end
-	for k, v in patch do
-		out[k] = v
+	return current
+end
+
+-- A copy of the deck anchored at t on `pos`, with the patched fields changed (and its loop dropped when dropLoop).
+local function moved(deck: DeckState, t: number, pos: number, patch: Patch, dropLoop: boolean?): DeckState
+	local loop = patch.loop
+	if loop == nil and dropLoop ~= true then
+		loop = deck.loop
 	end
-	return out :: any
+	return {
+		track = pick(patch.track, deck.track),
+		anchor = t,
+		pos = pos,
+		playing = pick(patch.playing, deck.playing),
+		preview = pick(patch.preview, deck.preview),
+		tempo = pick(patch.tempo, deck.tempo),
+		nudge = pick(patch.nudge, deck.nudge),
+		cue = pick(patch.cue, deck.cue),
+		loop = loop,
+		owner = deck.owner,
+	}
 end
 
 -- The loop of `beats` beats from the beat nearest `pos`: its length is the track's own beat spacing there.
