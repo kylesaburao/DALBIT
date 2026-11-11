@@ -13,7 +13,8 @@
 --                                   retireNpc takes the chip's free roster name from the house as clockIn does, else the
 --                                   seat is named WorkNames.SeatName (chip id, UserId) and no NPC steps aside; then as
 --                                   clockIn. False when the player is on a shift or the name is not to be had
---   shifts.clockOut(player, line, why?)   the shift ended, the NPC back, the uniform off; line shows on the player's State;
+--   shifts.clockOut(player, line, why?)   the shift ended, the NPC back (or kept aside for a DJ seat still on the chip:
+--                                   WorkRules.heir), the uniform off; line shows on the player's State;
 --                                   why (a WorkNames.ClockOutWhy, nil for a plain clock-out) goes with the ClockOut event
 --   shifts.pass()                   each WorkConfig.Tick: every shift's move (WorkRules.moved on the root) and the idle
 --                                   clock-out (WorkRules.idle: the line Client.Idle), a player gone clocked out, the
@@ -51,6 +52,7 @@ export type Ctx = {
 	event: BindableEvent,
 	say: SayOnce.Say,
 	line: (player: Player) -> boolean, -- a press of a chip reading Line (DeckHooks.line)
+	handed: () -> boolean, -- the DJ line holds the hall (DeckHooks.hallClaimed): the line chip reads Line
 }
 export type Shifts = {
 	clockIn: (player: Player, chipId: string) -> (),
@@ -136,6 +138,7 @@ function WorkShifts.new(ctx: Ctx): Shifts
 		if chip == nil then
 			return
 		end
+		WorkRules.lineHeld(state.book, state.chips, ctx.handed()) -- the claim as it is now, not as the last pass saw it
 		-- the line is joined from any shift: the DJ seat clocks the player out of it when the turn comes (DeckSeats)
 		local chipState = WorkRules.state(state.book, chip)
 		if chipState == WorkNames.State.Line then
@@ -195,6 +198,22 @@ function WorkShifts.new(ctx: Ctx): Shifts
 		return true
 	end
 
+	-- the NPC an ended shift stepped aside stays aside for a DJ seat still on the chip (WorkRules.heir): the house takes it
+	-- again for that seat, which now holds its name
+	local function handOver(chip: WorkConfig.Chip, ended: WorkRules.Shift)
+		local heir = WorkRules.heir(state.book, chip, ended)
+		if heir == nil then
+			return
+		end
+		local shift = state.book.shifts[heir]
+		local name = nameFor(heir, chip)
+		if shift ~= nil and name ~= nil then
+			shift.name = name
+		else
+			ctx.say("handover:" .. chip.id, "DalbitWork.WorkShifts: the NPC of " .. chip.id .. " could not stay aside")
+		end
+	end
+
 	local function clockOut(player: Player, line: string?, why: string?)
 		local shift = WorkRules.clockOut(state.book, player)
 		if shift == nil then
@@ -209,8 +228,10 @@ function WorkShifts.new(ctx: Ctx): Shifts
 			ctx.host.release()
 		end
 		ctx.uniform.remove(player)
-		if state.chipById[shift.chip].seat ~= true then
+		local chip = state.chipById[shift.chip]
+		if chip.seat ~= true then
 			releaseNpc(player)
+			handOver(chip, shift)
 		end
 		WorkState.say(state, player, line)
 		ctx.view.pushAll()

@@ -227,7 +227,7 @@ test("unseat: Completed and Forfeit carry their ClockOut reason, Left none; off 
 	eq(log.said[#log.said], "unseat:Strange", "an unknown outcome is warned")
 end)
 
-test("job and active: on a DJ shift only; job pays the DECKS verb; may is the role lock", function()
+test("job and active: on the line chip's shift only; job pays the DECKS verb; may is the role lock", function()
 	-- catches a JOB paid off shift or to a cook, or the role lock skipped
 	local s, book, log = seats()
 	eq(s.job(playerA), false, "off shift")
@@ -235,6 +235,12 @@ test("job and active: on a DJ shift only; job pays the DECKS verb; may is the ro
 	WorkRules.seat(book, playerB, COOK, "Cook", 0, AT)
 	eq(s.job(playerB), false, "a cook earns no DJ JOB")
 	eq(s.active(playerB), false)
+	WorkRules.clockOut(book, playerB)
+	WorkRules.clockIn(book, playerB, ECLIPSE, ECLIPSE.id, 0, AT)
+	eq(s.active(playerB), false, "ECLIPSE's deck is not the line's")
+	eq(s.job(playerB), false, "nor paid through it")
+	s.unseat(playerB, nil, DeckHooks.Outcome.Completed)
+	eq(#log.outs, 0, "nor ended through it")
 	s.seat(playerA, HALL.id, true)
 	eq(s.active(playerA), true)
 	eq(s.job(playerA), true)

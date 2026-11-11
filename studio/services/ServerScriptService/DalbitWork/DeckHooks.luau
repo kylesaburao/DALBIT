@@ -25,13 +25,13 @@
 --                                 hall), else it books beside it (an incoming or back-to-back DJ: the one-name chip never reads
 --                                 FULL to them). A player on another shift is clocked out of it first; already on this chip:
 --                                 true. False when the chip is no line chip or the house has no NPC to step aside
---   DeckHooks.unseat(player, line, outcome)   a DJ shift ends, line shown on the player's State; outcome a DeckHooks.Outcome:
+--   DeckHooks.unseat(player, line, outcome)   a line chip's DJ shift ends, line shown on the player's State; outcome a DeckHooks.Outcome:
 --                                 Completed (SHIFT and a saved Dj shift whatever its length and jobs), Forfeit (no SHIFT),
 --                                 Left (the plain clock-out). It calls Decks' stopped, so the bound stopped handler runs
 --                                 inside it (a handler that unseats must guard its own re-entry)
---   DeckHooks.job(player) -> boolean   one JOB (Verb.Decks: its Job MOON and tracksPlayed) through Work's done; false off a
---                                 DJ shift
---   DeckHooks.active(player) -> boolean   on a DJ shift (any chip with a deck)
+--   DeckHooks.job(player) -> boolean   one JOB (Verb.Decks: its Job MOON and tracksPlayed) through Work's done, which also
+--                                 restarts the idle clock; false off a line chip's shift
+--   DeckHooks.active(player) -> boolean   on a line chip's shift (the hall's; ECLIPSE's deck is not these calls')
 --   DeckHooks.may(player, role) -> boolean   WorkAccess's role lock: a player who may not work the role earns nothing
 -- The hall claim (the binding system's; Work.server and Decks read it):
 --   DeckHooks.claimHall() -> () -> ()   the line chip's deck is the DJ line's: its NEXT, SKIP, pads, CROSSFADE and DROP off, the
