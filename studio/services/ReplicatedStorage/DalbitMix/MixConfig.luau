@@ -6,7 +6,7 @@
 --   Press       WindowSeconds (a press older than this at the server falls back to the receipt time), LocalHoldSeconds
 --   Listener    CheckSeconds, SeekSeconds, BandSeconds, BendMax, SkewSeconds (a listener's copy against the state)
 --   Tempo       Range, Step, FineStep, TouchStep; Nudge: Bend, MaxSeconds; Sync: Multipliers (tried in order)
---   Loop        Short, Long (beats); HotCue: Count (pads per deck), ClearHoldSeconds; Load: ReplaceSeconds, GapSeconds
+--   Loop        Short, Long (beats); HotCue: Count (pads per deck), ClearHoldSeconds; Load: ReplaceSeconds, GapSeconds, TimeoutSeconds, FailedSeconds
 --   Eq          MinDb, MaxDb, CentreKnob, CutExponent, Bands (centre Hz of low, mid, high)
 --   Filter      DeadZone, Lowpass and Highpass (OpenHz, ClosedHz)
 --   Defaults    Knob, Fader, Crossfader, Tempo
@@ -15,13 +15,13 @@
 --   Vote        Seconds, MajorityShare (more than), MinYes, MinVoters, NotBeforeSeconds, BarSeconds, ResultSeconds
 --   B2b         InviteSeconds, GuestOffsetStuds, DeclinesBlock
 --   Silence     Audible, FillSeconds, CutGapSeconds
---   Takeback    FlatBars, ChannelSeconds, OtherFadeSeconds, HandLeadSeconds
+--   Takeback    FlatBars, BeatsPerBar, ChannelSeconds, OtherFadeSeconds, HandLeadSeconds
 --   Afk         StandRadiusStuds
 --   Rate        TransportPerSecond, ControlHz, ControlPerSecond, JoinLeaveSeconds, InviteGapSeconds
 --   Request     MaxTrackKeyLength
 --   Keys        the key table: Deck (per deck, by verb), Crossfader (Left, Right, TapTravel, HoldSeconds), FineScale
---   Input       KnobPixels, TouchTarget, TabsBelowWidth, StickSeconds
---   Wave        WindowSeconds, WindowBars, PlayheadShare, OverviewBars, StateHz, CurveHopSeconds, Colors (RGB 0..255)
+--   Input       KnobPixels, TouchTarget, TabsBelowHeight, StickSeconds
+--   Wave        WindowSeconds, WindowBars, PlayheadShare, OverviewBars, StateHz, CurveHopSeconds, Colors (Low, Mid; RGB 0..255)
 --   Judge       SampleSeconds, Tempo/Beats/Phrase/Bass/Silence/Length (the clean measures), Smooth (the looser ones), Cut
 --   Rating      ShowSeconds; Set: GreatCleanBlends
 --   Crowd       RadiusStuds, StaggerSeconds
@@ -43,7 +43,7 @@ export type MixConfig = {
 	Sync: { Multipliers: { number } },
 	Loop: { Short: number, Long: number },
 	HotCue: { Count: number, ClearHoldSeconds: number },
-	Load: { ReplaceSeconds: number, GapSeconds: number },
+	Load: { ReplaceSeconds: number, GapSeconds: number, TimeoutSeconds: number, FailedSeconds: number },
 	Eq: { MinDb: number, MaxDb: number, CentreKnob: number, CutExponent: number, Bands: { number } },
 	Filter: {
 		DeadZone: number,
@@ -70,7 +70,13 @@ export type MixConfig = {
 	},
 	B2b: { InviteSeconds: number, GuestOffsetStuds: number, DeclinesBlock: number },
 	Silence: { Audible: number, FillSeconds: number, CutGapSeconds: number },
-	Takeback: { FlatBars: number, ChannelSeconds: number, OtherFadeSeconds: number, HandLeadSeconds: number },
+	Takeback: {
+		FlatBars: number,
+		BeatsPerBar: number,
+		ChannelSeconds: number,
+		OtherFadeSeconds: number,
+		HandLeadSeconds: number,
+	},
 	Afk: { StandRadiusStuds: number },
 	Rate: {
 		TransportPerSecond: number,
@@ -85,7 +91,12 @@ export type MixConfig = {
 		Crossfader: { Left: string, Right: string, TapTravel: number, HoldSeconds: number },
 		FineScale: number,
 	},
-	Input: { KnobPixels: number, TouchTarget: number, TabsBelowWidth: number, StickSeconds: number },
+	Input: {
+		KnobPixels: number,
+		TouchTarget: number,
+		TabsBelowHeight: number,
+		StickSeconds: number,
+	},
 	Wave: {
 		WindowSeconds: number,
 		WindowBars: number,
@@ -93,7 +104,7 @@ export type MixConfig = {
 		OverviewBars: number,
 		StateHz: number,
 		CurveHopSeconds: number,
-		Colors: { Bass: Rgb, Mid: Rgb, High: Rgb },
+		Colors: { Low: Rgb, Mid: Rgb },
 	},
 	Judge: {
 		SampleSeconds: number,
@@ -181,6 +192,8 @@ local MixConfig: MixConfig = {
 	Load = table.freeze({
 		ReplaceSeconds = 2, -- LOAD AGAIN TO REPLACE shows 2 s, and a second press inside it loads over an audible deck (item 93)
 		GapSeconds = 2, -- the most one deck loads: once per 2 s
+		TimeoutSeconds = 10, -- a track still not ready this long after it was set has failed to load
+		FailedSeconds = 4, -- LOAD FAILED shows this long in the deck's name row (the States board)
 	}),
 	Eq = table.freeze({
 		MinDb = -80, -- the kill
@@ -230,6 +243,7 @@ local MixConfig: MixConfig = {
 	}),
 	Takeback = table.freeze({
 		FlatBars = 2, -- a house-held deck's EQ, filter and loop go flat over this many bars
+		BeatsPerBar = 4, -- a bar of the hall's house and lounge tracks, for the flat time
 		ChannelSeconds = 4, -- its channel and the crossfader come to it over this long
 		OtherFadeSeconds = 4, -- the other deck fades out in the same time (a passed skip vote too)
 		HandLeadSeconds = 1, -- Playlists.hand: deck A takes over at a server time this far ahead
@@ -256,7 +270,8 @@ local MixConfig: MixConfig = {
 	Input = table.freeze({
 		KnobPixels = 200, -- a mouse drag turns a knob fully over this many pixels, whatever its drawn size
 		TouchTarget = 44, -- the smallest touch target, in pixels
-		TabsBelowWidth = 700, -- below this screen width the panel splits into DECK A, MIXER, DECK B
+		TabsBelowHeight = 640, -- below this screen height the panel splits into DECK A, MIXER, DECK B (item 129: the full panel
+		-- never scales below 1, so 12 px text and 44 px targets hold); the width threshold is MixPanelLayout.fullMinWidth
 		StickSeconds = 1, -- a pad's right stick moves a control its full travel in this long
 	}),
 	Wave = table.freeze({
@@ -266,11 +281,11 @@ local MixConfig: MixConfig = {
 		OverviewBars = 128,
 		StateHz = CONTROL_HZ, -- deck state drives the waveform at 10 Hz
 		CurveHopSeconds = 0.25, -- the hall analysis's curve spacing
-		-- the CDJ's three-band colours: blue bass, amber mids, white highs
+		-- the DJ waveforms' three bands (the user, brief 61 item 116): LOW #3D7BFF, MID #F2A43A; HIGH is the house Led
+		-- (Kit.Display.Led), passed in by the caller so no colour is copied here
 		Colors = table.freeze({
-			Bass = table.freeze({ r = 0, g = 90, b = 255 }),
-			Mid = table.freeze({ r = 255, g = 170, b = 40 }),
-			High = table.freeze({ r = 255, g = 255, b = 255 }),
+			Low = table.freeze({ r = 0x3D, g = 0x7B, b = 0xFF }),
+			Mid = table.freeze({ r = 0xF2, g = 0xA4, b = 0x3A }),
 		}),
 	}),
 	Judge = table.freeze({

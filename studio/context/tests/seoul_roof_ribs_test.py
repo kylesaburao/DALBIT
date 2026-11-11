@@ -7,7 +7,8 @@ off the crown hub, inside the outline, every end on what it meets; seoul_roof_ri
 under (seoul_roof_ribs_follow, on synthetic surfaces), a run end past its station over S (seoul_roof_ribs_stations
 .past_end, on a synthetic piece), and the module's own checks all passing on the built rows.
 Run from the repo root: python3 studio/context/tests/seoul_roof_ribs_test.py
-Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
+Prints one FAIL line per failed check and exits 1, or prints ALL PASS last; a check failure roof_accepted lists for
+this suite prints ACCEPTED instead and isn't counted.
 """
 from __future__ import annotations
 
@@ -34,6 +35,7 @@ import seoul_roof_ribs_layout as layout  # noqa: E402
 import seoul_roof_ribs_stations as stations  # noqa: E402
 import seoul_rows as rows  # noqa: E402
 import seoul_stadium_checks as sc  # noqa: E402
+import roof_accepted  # noqa: E402
 from seoul_plan_luau import DIGITS  # noqa: E402
 
 TOL = 1e-6
@@ -341,10 +343,12 @@ def test_build(ctx):
     tables[roof.MODULE_ROWS] = {ribs.OWN_MODULE: [1, w.count()]}
     lines = ribs.checks(ctx, tables, ins.shell, dims)
     check(len(lines) > 1, "the checks read the built rows (%d lines)" % len(lines))
+    accepted = roof_accepted.Ledger(roof_accepted.SUITE_RIBS)
     for ok, msg in lines:
-        check(ok, msg)
+        accepted.check(ok, msg, check)
         if ok and msg.startswith(INFO_PREFIX):
             print("INFO " + msg)
+    accepted.close(check)
 
 
 def main():

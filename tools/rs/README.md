@@ -36,6 +36,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `common` | none (library) | nothing; it shares `studio/gates/machine_lock.py`'s pool, so Python and Rust runs take slots from one pool |
 | `geom` | none (library) | nothing: the shared construction kernel (vectors, the output lattice, row frames, solids, SAT, GJK, `cut_linear`), pure, no I/O |
 | `graph` | none (library) | nothing; the shared build engine: element nodes keyed by fingerprints, early cutoff, a parallel deterministic executor on the machine pool, and the manifest |
+| `luaupage` | none (library) | nothing; the generated Luau data pages every plan generator writes: a value model, a writer already in StyLua's format for the repo's `stylua.toml` (no StyLua per run), paging under a byte cap at element boundaries, and the reader (the diff report's and the Roof-first inputs') |
 | `mjob` | `mjob` | nothing (a new tool): runs a named check against a sha in its own worktree on the machine pool |
 | `mstatus` | `mstatus` | status messages: one screen of unlanded branches, jobs, the pool and the places |
 | `planar` | none (library) | nothing: planar operations on solids, `cut_panel` (a convex panel less every keep-out's footprint on its slab, as kept and dropped convex pieces) and the coplanar-face overlap test (`seoul_stadium_checks.coplanar`), on `geom` and `poly`, pure, no I/O |

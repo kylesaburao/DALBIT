@@ -1,0 +1,197 @@
+--!strict
+-- MixDecksCore: the state one hall mixer server owns and what every helper reads of it (MixDecks, MixDecksRequests,
+-- MixDecksWatch, MixDecksFade). Requires the pure DalbitMix modules, DalbitShared.Limiter and SayOnce; no Roblox API.
+--   Core.new(env, gaps)               -- a core with both decks empty, nothing taken; gaps are the limiter's (act -> seconds)
+--   Core.flush(core)                  -- publishes every attribute that changed since the last flush (all of them the first time):
+--                                        MixState.encode plus the two per-deck timestamps (MixNames.Attr.Flag)
+--   Core.trackOf(core, deck)          -- the loaded track's TrackInfo, nil when the deck is empty or the key has no analysis
+--   Core.levels(core, deck, t)        -- { level, bass } of the deck at server time t, through MixJudge.deckLevels; a playing deck
+--                                        with no analysis reads UNANALYSED_LEVEL (it is playing, the curves just aren't known)
+--   Core.bpmOf(core, deck)            -- the deck's effective BPM (its track's own, with tempo and nudge), nil without an analysis
+--   Core.setControl(channel, control, value) / Core.getControl(channel, control)   -- one knob of a channel by MixNames.Control name
+--   Core.ownerIds(core)               -- the distinct nonzero owners of both decks, deck A's first
+--   Core.playersOf(core)              -- those owners as players (an owner never seen as a player is warned of and left out)
+--   Core.reset(core, state)           -- a fresh turn on `state`: serials, arms, locks, pending, judge, louder and silence cleared
+--   Core.MODULE                       -- the prefix every warning of the mixer server starts with
+-- Types are MixDecksTypes'. Tested by tests/mix_decks.luau through MixDecks.
+local DeckMath = require("../../ReplicatedStorage/DalbitMix/DeckMath")
+local MixBeat = require("../../ReplicatedStorage/DalbitMix/MixBeat")
+local MixConfig = require("../../ReplicatedStorage/DalbitMix/MixConfig")
+local MixJudge = require("../../ReplicatedStorage/DalbitMix/MixJudge")
+local MixNames = require("../../ReplicatedStorage/DalbitMix/MixNames")
+local MixState = require("../../ReplicatedStorage/DalbitMix/MixState")
+local Limiter = require("../../ReplicatedStorage/DalbitShared/Limiter")
+local SayOnce = require("../../ReplicatedStorage/DalbitShared/SayOnce")
+local Types = require("./MixDecksTypes")
+
+local Attr, Control, Deck, Encoding = MixNames.Attr, MixNames.Control, MixNames.Deck, MixNames.Encoding
+
+type Env<P> = Types.Env<P>
+type Core<P> = Types.Core<P>
+type TrackInfo = Types.TrackInfo
+
+local MODULE = "DalbitMix.MixDecks: "
+-- A playing deck whose track has no analysis is heard at full as far as the silence rule goes: the room hears it, the curves are unknown.
+local UNANALYSED_LEVEL = 1
+local NO_TIME = 0 -- a timestamp attribute that has not happened
+
+local MixDecksCore = {}
+MixDecksCore.MODULE = MODULE
+
+function MixDecksCore.new<P>(env: Env<P>, gaps: Limiter.Gaps): Core<P>
+	local say = SayOnce.new(env.warn)
+	return {
+		env = env,
+		say = say,
+		limiter = Limiter.new(gaps, say),
+		state = MixState.empty(),
+		sent = {},
+		armed = {},
+		loadAgainUntil = {},
+		syncRefusedAt = {},
+		loadSerial = { [Deck.A] = 0, [Deck.B] = 0 },
+		people = {},
+		locked = {},
+		pending = {},
+		judge = MixJudge.new(),
+		louder = nil,
+		silentSince = nil,
+		active = false,
+		houseHeld = false,
+		unclaim = nil,
+		stopTick = nil,
+		fade = nil,
+		warnedHand = false,
+		idleOwner = nil,
+		nextDj = {},
+		capLocked = {},
+	}
+end
+
+function MixDecksCore.flush<P>(core: Core<P>)
+	local attrs = MixState.encode(core.state)
+	for _, id in Deck.Ids do
+		local loadUntil, refusedAt = core.loadAgainUntil[id], core.syncRefusedAt[id]
+		attrs[Attr.key(id, Attr.Flag.LoadAgainUntil)] = if loadUntil ~= nil then loadUntil else NO_TIME
+		attrs[Attr.key(id, Attr.Flag.NextDj)] = core.nextDj[id] == true
+		attrs[Attr.key(id, Attr.Flag.SyncRefusedAt)] = if refusedAt ~= nil then refusedAt else NO_TIME
+	end
+	local changed: { [string]: MixState.AttrValue } = {}
+	local any = false
+	for key, value in attrs do
+		if core.sent[key] ~= value then
+			changed[key] = value
+			any = true
+		end
+	end
+	if any then
+		core.sent = attrs
+		core.env.publish(changed)
+	end
+end
+
+function MixDecksCore.trackOf<P>(core: Core<P>, id: MixNames.DeckId): TrackInfo?
+	local key = core.state.decks[id].track
+	if key == Encoding.NoTrack then
+		return nil
+	end
+	local info = core.env.track(key)
+	if info == nil then
+		core.say("analysis:" .. key, MODULE .. "track " .. key .. " has no analysis, so its deck is not judged")
+	end
+	return info
+end
+
+function MixDecksCore.levels<P>(core: Core<P>, id: MixNames.DeckId, t: number): MixJudge.DeckLevels
+	local deck = core.state.decks[id]
+	local info = MixDecksCore.trackOf(core, id)
+	if info == nil then
+		local heard = deck.playing and not deck.preview and deck.track ~= Encoding.NoTrack
+		return { level = if heard then UNANALYSED_LEVEL else 0, bass = 0 }
+	end
+	local curves = MixBeat.curvesAt(info.analysis, DeckMath.position(deck, t, info.duration))
+	return MixJudge.deckLevels(id, deck, curves, core.state.channels[id], core.state.crossfader)
+end
+
+function MixDecksCore.bpmOf<P>(core: Core<P>, id: MixNames.DeckId): number?
+	local info = MixDecksCore.trackOf(core, id)
+	if info == nil then
+		return nil
+	end
+	local deck = core.state.decks[id]
+	return DeckMath.effectiveBpm(MixBeat.bpmOf(info.analysis), deck.tempo, deck.nudge * MixConfig.Nudge.Bend)
+end
+
+function MixDecksCore.setControl(channel: MixState.ChannelState, control: string, value: number)
+	if control == Control.Low then
+		channel.low = value
+	elseif control == Control.Mid then
+		channel.mid = value
+	elseif control == Control.High then
+		channel.high = value
+	elseif control == Control.Filter then
+		channel.filter = value
+	else
+		channel.fader = value
+	end
+end
+
+function MixDecksCore.getControl(channel: MixState.ChannelState, control: string): number
+	if control == Control.Low then
+		return channel.low
+	elseif control == Control.Mid then
+		return channel.mid
+	elseif control == Control.High then
+		return channel.high
+	elseif control == Control.Filter then
+		return channel.filter
+	end
+	return channel.fader
+end
+
+function MixDecksCore.ownerIds<P>(core: Core<P>): { number }
+	local ids: { number } = {}
+	for _, id in Deck.Ids do
+		local owner = core.state.decks[id].owner
+		if owner ~= 0 and table.find(ids, owner) == nil then
+			table.insert(ids, owner)
+		end
+	end
+	return ids
+end
+
+function MixDecksCore.playersOf<P>(core: Core<P>): { P }
+	local players: { P } = {}
+	for _, owner in MixDecksCore.ownerIds(core) do
+		local player = core.people[owner]
+		if player ~= nil then
+			table.insert(players, player)
+		else
+			core.say(
+				"unseen:" .. owner,
+				MODULE .. "owner " .. owner .. " was never seen as a player, so they hear no rating"
+			)
+		end
+	end
+	return players
+end
+
+function MixDecksCore.reset<P>(core: Core<P>, state: MixState.MixState)
+	core.state = state
+	table.clear(core.armed)
+	table.clear(core.loadAgainUntil)
+	table.clear(core.syncRefusedAt)
+	table.clear(core.locked)
+	table.clear(core.nextDj)
+	table.clear(core.capLocked)
+	core.idleOwner = nil
+	table.clear(core.pending)
+	core.loadSerial = { [Deck.A] = 0, [Deck.B] = 0 }
+	core.louder = nil
+	core.silentSince = nil
+	core.fade = nil
+	core.houseHeld = false
+	MixJudge.reset(core.judge)
+end
+
+return table.freeze(MixDecksCore)

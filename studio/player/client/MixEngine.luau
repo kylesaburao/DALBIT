@@ -11,6 +11,9 @@
 --   MixEngine.setHeadphone(deck, on, level) PHONES for a deck, local to this client: it is heard only while this player
 --                                           owns the deck and it is on, as a branch from the shifter's output (after the
 --                                           key-lock shifter, before the equalizer) to an AudioDeviceOutput at level 0..1
+--   MixEngine.loadAttribute(deck)           the attribute on the local Player holding that deck's MixNames.LoadStatus (Loading while a set
+--                                           track is not ready, Failed for MixConfig.Load.FailedSeconds after it timed out or has no asset),
+--                                           nil otherwise: what the panel's LOADING and LOAD FAILED read
 --   MixEngine.errorAttribute(deck)          the attribute on the local Player holding that deck's error in ms (this copy's
 --                                           TimePosition minus the target, set each tick while the deck plays and cleared
 --                                           when it stops): what the two-client sync check reads
@@ -46,11 +49,17 @@ type Chain = {
 	crossfader: AudioFader,
 	track: string,
 	level: number,
+	startedAt: number?, -- the clock time the current track was set while it is still loading
+	failedAt: number?, -- the clock time the current track failed to load
 	phones: { fader: AudioFader, out: AudioDeviceOutput }?,
 }
 
 function MixEngine.errorAttribute(deck: string): string
 	return MixNames.Attr.key(deck, MixAudioRules.Names.ErrorAttribute)
+end
+
+function MixEngine.loadAttribute(deck: string): string
+	return MixNames.Attr.key(deck, MixAudioRules.Names.LoadAttribute)
 end
 
 local function phonesAttribute(deck: string): string
@@ -98,6 +107,8 @@ local function build(id: string, folder: Folder, windowSize: Enum.AudioWindowSiz
 		crossfader = placed(Instance.new("AudioFader"), Node.Crossfader, deck),
 		track = MixNames.Encoding.NoTrack,
 		level = 1,
+		startedAt = nil,
+		failedAt = nil,
 		phones = nil,
 	}
 	chain.player.Looping = false
@@ -210,6 +221,11 @@ function MixEngine.start(scope: Scope.Scope)
 				local asset = Kit.Sound.Assets[target.track]
 				chain.track = target.track
 				chain.player:Stop()
+				chain.startedAt = if target.track ~= MixNames.Encoding.NoTrack then os.clock() else nil
+				chain.failedAt = nil
+				if asset == nil and chain.startedAt ~= nil then
+					chain.failedAt, chain.startedAt = os.clock(), nil
+				end
 				if asset ~= nil then
 					chain.player.Asset = ASSET_URI .. asset.id
 					chain.level = asset.volume
@@ -230,6 +246,16 @@ function MixEngine.start(scope: Scope.Scope)
 			setNodes(chain, target, MixAudioRules.playback(target, decision, chain.level))
 			phones(id, chain, owned)
 			local ready = chain.player.IsReady and chain.player.TimeLength > 0
+			local clock = os.clock()
+			if ready then
+				chain.startedAt = nil
+			elseif chain.startedAt ~= nil and MixAudioRules.loadFailed(chain.startedAt, true, clock) then
+				chain.failedAt, chain.startedAt = clock, nil
+			end
+			local_:SetAttribute(
+				MixEngine.loadAttribute(id),
+				MixAudioRules.loadStatus(chain.startedAt, chain.failedAt, ready, clock)
+			)
 			if not ready or target.track == MixNames.Encoding.NoTrack then
 				local_:SetAttribute(MixEngine.errorAttribute(id), nil)
 				return

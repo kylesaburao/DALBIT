@@ -550,6 +550,12 @@ test("dance: the goal is in the night pool and takes two Song events", function(
 	local e = GoalsSignals.eventOfSong(rules)
 	expect(e.kind == N.Kind.Song and e.delta == 1, "a song is one event")
 end)
+test("sets: a rated set is one Set event, and PLAY A GOOD SET takes it", function()
+	local def = C.Week[N.Week.Set]
+	expect(def.need == 1 and def.kinds[1] == N.Kind.Set, "one Set event")
+	local e = GoalsSignals.eventOfSet(rules)
+	expect(e.kind == N.Kind.Set and e.delta == 1, "a set is one event")
+end)
 test("orders: an accepted order pays SIT AND ORDER, with the meal fallback kept", function()
 	local env = newEnv(0)
 	env.run.granted(me, { kind = G.Order, points = 0, id = "o1", tableKey = "T1" })

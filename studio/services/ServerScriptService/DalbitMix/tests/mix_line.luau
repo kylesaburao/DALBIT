@@ -1,0 +1,582 @@
+--!strict
+-- Offline test of the hall DJ line's server (DalbitMix/MixLine.luau, MixLineApply, MixLineView) over the real rules and MixConfig,
+-- with stub decks, a stub shift book and a stub clock. Each test names the failure it catches. Run from the repo root:
+--     luau studio/services/ServerScriptService/DalbitMix/tests/mix_line.luau
+-- It prints one line per test and the totals; it exits with an error when a test fails.
+local MixConfig = require("../../../ReplicatedStorage/DalbitMix/MixConfig")
+local MixLineConfig = require("../../../ReplicatedStorage/DalbitMix/MixLineConfig")
+local MixLineNames = require("../../../ReplicatedStorage/DalbitMix/MixLineNames")
+local MixLineRules = require("../../../ReplicatedStorage/DalbitMix/MixLineRules")
+local MixLineView = require("../../../ReplicatedStorage/DalbitMix/MixLineView")
+local MixNames = require("../../../ReplicatedStorage/DalbitMix/MixNames")
+local MixLine = require("../MixLine")
+local MixLineAct = require("../MixLineAct")
+local MixLineArgs = require("../MixLineArgs")
+
+local Turns, VoteCfg, LineCfg = MixConfig.Turn, MixConfig.Vote, MixConfig.Line
+local Rating, Deck = MixNames.Rating, MixNames.Deck
+local Action = MixLineNames.Action
+local CHIP, WORD = "ChipId", "ChipWord"
+local RENEW_OK, RENEW_REFUSED = "ok", "refused"
+local OUTCOMES = { Completed = "Completed", Forfeit = "Forfeit", Left = "Left" }
+
+local passed, failed = 0, {}
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(function(): string?
+		fn()
+		return nil
+	end)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+local function eq(a: unknown, b: unknown, what: string)
+	if a ~= b then
+		error(what .. ": " .. tostring(a) .. " ~= " .. tostring(b), 2)
+	end
+end
+
+-- a rig: the stubs, a log of every seam call and a clock the test moves
+type Rig = {
+	line: MixLine.MixLine,
+	log: { string },
+	clock: { now: number },
+	locked: { [number]: boolean },
+	refuseSeat: { [number]: boolean },
+	onAir: { deck: string? },
+	tracks: { [string]: string },
+	near: { [number]: boolean },
+	strip: { last: MixLineView.Strip?, mine: { [number]: MixLineView.Mine } },
+	said: { string },
+}
+
+local function count(log: { string }, entry: string): number
+	local n = 0
+	for _, e in log do
+		if e == entry then
+			n += 1
+		end
+	end
+	return n
+end
+
+local function newRig(renewMode: string?): Rig
+	local log: { string } = {}
+	local clock = { now = 1000 }
+	local locked: { [number]: boolean } = {}
+	local refuseSeat: { [number]: boolean } = {}
+	local onAir: { deck: string? } = { deck = nil }
+	local tracks: { [string]: string } = {}
+	local near: { [number]: boolean } = {}
+	local strip: { last: MixLineView.Strip?, mine: { [number]: MixLineView.Mine } } = { last = nil, mine = {} }
+	local said: { string } = {}
+	local function note(entry: string)
+		table.insert(log, entry)
+	end
+	local decks: MixLine.Decks = {
+		take = function(_self, owner)
+			note("take:" .. owner)
+		end,
+		setOwners = function(_self, a, b)
+			note("owners:" .. tostring(a) .. "," .. tostring(b))
+		end,
+		lockHandover = function(_self, outgoing)
+			note("lock:" .. outgoing)
+		end,
+		lockIdle = function(_self, outgoing)
+			note("idle:" .. outgoing)
+		end,
+		capLock = function(_self, owner)
+			note("cap:" .. owner)
+		end,
+		fadeToHouse = function(_self)
+			note("fade")
+		end,
+		release = function(_self, endsAt)
+			note("release:" .. endsAt)
+		end,
+		endsAt = function(_self, deckId)
+			note("endsAt:" .. deckId)
+			return clock.now + 90
+		end,
+		louder = function(_self)
+			return onAir.deck
+		end,
+		trackOf = function(_self, deckId)
+			return tracks[deckId]
+		end,
+		destroy = function(_self) end,
+	}
+	local line = MixLine.new({
+		decks = decks,
+		hooks = {
+			seat = function(id, chipId, retireNpc)
+				note("seat:" .. id .. ":" .. chipId .. ":" .. tostring(retireNpc))
+				return refuseSeat[id] ~= true
+			end,
+			unseat = function(id, lineWord, outcome)
+				note("unseat:" .. id .. ":" .. tostring(lineWord) .. ":" .. outcome)
+			end,
+			job = function(id)
+				note("job:" .. id)
+				return true
+			end,
+			busy = function(id)
+				note("busy:" .. id)
+				return true
+			end,
+			may = function(id)
+				return locked[id] ~= true
+			end,
+			renew = if renewMode ~= nil
+				then function(id)
+					note("renew:" .. id)
+					return renewMode == RENEW_OK
+				end
+				else nil,
+		},
+		outcomes = OUTCOMES,
+		chipId = CHIP,
+		lineWord = WORD,
+		now = function()
+			return clock.now
+		end,
+		nameOf = function(id)
+			return "P" .. id
+		end,
+		bump = function(id, stat)
+			note("bump:" .. id .. ":" .. stat)
+			return true
+		end,
+		setRated = function(id, word)
+			note("goals:" .. id .. ":" .. word)
+		end,
+		crowd = function(rating)
+			note("crowd:" .. rating)
+		end,
+		distanceToSpot = function(id)
+			if near[id] == true then
+				return 0
+			end
+			return MixConfig.Afk.StandRadiusStuds + 1
+		end,
+		publish = function(newStrip, newMine)
+			strip.last, strip.mine = newStrip, newMine
+		end,
+		say = function(reason, message)
+			table.insert(said, reason .. ": " .. message)
+		end,
+	})
+	return {
+		line = line,
+		log = log,
+		clock = clock,
+		locked = locked,
+		refuseSeat = refuseSeat,
+		onAir = onAir,
+		tracks = tracks,
+		near = near,
+		strip = strip,
+		said = said,
+	}
+end
+
+-- a song's worth of time on air: the deck becomes the louder one and the clock runs OnAirSeconds
+local function playSong(rig: Rig, deck: string)
+	rig.onAir.deck = deck
+	rig.line.onLouder(deck)
+	rig.clock.now += Turns.OnAirSeconds
+	rig.line.tick()
+end
+
+local function stripOf(rig: Rig): MixLineView.Strip
+	local strip = rig.strip.last
+	if strip == nil then
+		error("nothing was published", 2)
+	end
+	return strip
+end
+
+local function payload(verb: string, guest: unknown): { [string]: unknown }
+	local fields: { [string]: unknown } = { [MixNames.Field.Verb] = verb }
+	fields[MixNames.Field.Guest] = guest
+	return fields
+end
+
+local function seatDj(rig: Rig, id: number)
+	rig.line.setInHall(id, true)
+	rig.line.join(id)
+	rig.line.takeDecks(id)
+end
+
+test("join with nobody on calls the player up and the prompt reads TAKE THE DECKS", function()
+	local rig = newRig()
+	rig.line.join(1)
+	eq(rig.line.actionOf(1), Action.Take, "a called-up player's prompt")
+	eq(rig.strip.mine[1].state, MixNames.LineState.CalledUp, "the published state")
+	eq(rig.strip.mine[1].calledEndsAt, rig.clock.now + LineCfg.CallUpSeconds, "the call-up window")
+	eq(rig.line.actionOf(2), Action.Join, "a stranger's prompt")
+end)
+
+test("a second joiner waits and sees LEAVE DJ LINE and their place", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.line.join(2)
+	eq(rig.line.actionOf(2), Action.Leave, "a waiting player's prompt")
+	eq(rig.strip.mine[2].place, "YOU ARE 1ST", "their place")
+	eq(stripOf(rig).next, "NEXT P2", "the strip's next")
+	eq(stripOf(rig).onDecks, "ON THE DECKS P1", "the strip's DJ")
+end)
+
+test("a player without the DJ role is refused with UNLOCK and warned, and is not in the line", function()
+	local rig = newRig()
+	rig.locked[1] = true
+	rig.line.join(1)
+	eq(rig.line.actionOf(1), Action.Join, "still a stranger")
+	eq(rig.strip.mine[1], nil, "no line view for them")
+	eq(#rig.said, 1, "one warning")
+end)
+
+test("taking the decks seats the first DJ retiring the NPC and gives them the decks", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	eq(count(rig.log, "seat:1:" .. CHIP .. ":true"), 1, "the first DJ retires the NPC")
+	eq(count(rig.log, "take:1"), 1, "decks:take")
+	eq(rig.line.actionOf(1), Action.None, "no prompt action on the decks")
+end)
+
+test("a refused seat puts the player back out of the turn and warns", function()
+	local rig = newRig()
+	rig.refuseSeat[1] = true
+	seatDj(rig, 1)
+	eq(count(rig.log, "take:1"), 0, "the decks were not given")
+	eq(count(rig.log, "unseat:1:" .. WORD .. ":Left"), 0, "never booked, so never unseated")
+	eq(stripOf(rig).onDecks, nil, "nobody on the decks")
+	eq(#rig.said >= 1, true, "a warning")
+end)
+
+test("a 3-song turn handed over unseats Completed, bumps greatSets and fires Goals on a good set", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.line.setInHall(2, true)
+	rig.line.join(2)
+	for _ = 1, Turns.Songs do
+		rig.line.onRated(Deck.A, Rating.Clean, { 1 })
+		playSong(rig, Deck.A)
+	end
+	eq(rig.line.actionOf(2), Action.Take, "the next DJ is called up")
+	rig.line.takeDecks(2)
+	eq(count(rig.log, "idle:1"), 1, "the outgoing DJ's idle deck locks when the handover begins")
+	eq(count(rig.log, "cap:1"), 0, "no cap lock before the cap")
+	eq(count(rig.log, "lock:1"), 1, "the outgoing DJ's controls lock")
+	eq(count(rig.log, "seat:2:" .. CHIP .. ":false"), 1, "the incoming DJ books beside the NPC")
+	rig.onAir.deck = Deck.B
+	rig.line.onLouder(Deck.B)
+	eq(count(rig.log, "unseat:1:" .. WORD .. ":Completed"), 1, "the turn pays SHIFT")
+	eq(count(rig.log, "bump:1:" .. MixLineNames.Stat.GreatSets), 1, "greatSets bumped once")
+	eq(count(rig.log, "goals:1:GREAT SET"), 1, "the Goals bus")
+	eq(rig.strip.mine[1].setWord, MixNames.SetWord.GreatSet, "the DJ is shown the set word")
+	eq(
+		rig.strip.mine[1].setWordEndsAt,
+		rig.clock.now + MixLineConfig.SetWord.Seconds,
+		"the set word shows for its window"
+	)
+	eq(count(rig.log, "job:1"), Turns.Songs, "one JOB a clean blend, three a turn")
+	eq(count(rig.log, "owners:2,2"), 1, "the next DJ holds both decks")
+	eq(count(rig.log, "fade"), 0, "the house does not take the decks on a handover")
+end)
+
+test("at the turn cap the handover also locks the outgoing DJ's transport", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.line.setInHall(2, true)
+	rig.line.join(2)
+	rig.onAir.deck = Deck.A
+	rig.clock.now += MixLineRules.capSeconds(MixLineRules.new())
+	rig.line.setInHall(1, true)
+	rig.line.tick()
+	eq(count(rig.log, "cap:1"), 1, "capLock")
+	eq(count(rig.log, "idle:1"), 1, "lockIdle")
+end)
+
+test(
+	"the strip's played list holds each track once that was on air in the turn, and clears when the turn ends",
+	function()
+		local rig = newRig()
+		seatDj(rig, 1)
+		rig.tracks[Deck.A], rig.tracks[Deck.B] = "one", "two"
+		playSong(rig, Deck.A)
+		playSong(rig, Deck.B)
+		playSong(rig, Deck.A)
+		local sep = MixLineNames.Encoding.PlayedSeparator
+		eq(stripOf(rig).played, "one" .. sep .. "two", "each track once, in order")
+		eq(#MixLineView.playedKeys(stripOf(rig).played), 2, "playedKeys splits it")
+		rig.line.leaveDecks(1)
+		eq(stripOf(rig).played, nil, "a new turn starts empty")
+	end
+)
+
+test("a turn left before all songs counted pays no SHIFT and no set", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.line.onRated(Deck.A, Rating.Clean, { 1 })
+	playSong(rig, Deck.A)
+	rig.line.leaveDecks(1)
+	eq(count(rig.log, "unseat:1:" .. WORD .. ":Left"), 1, "unseated as Left")
+	eq(count(rig.log, "bump:1:" .. MixLineNames.Stat.GreatSets), 0, "no greatSets for a part set")
+	eq(rig.strip.mine[1] == nil or rig.strip.mine[1].setWord == nil, true, "a turn left early shows no set word")
+end)
+
+test("a rough blend makes the set SET DONE: Completed but no bump", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.line.setInHall(2, true)
+	rig.line.join(2)
+	rig.line.onRated(Deck.A, Rating.Clean, { 1 })
+	rig.line.onRated(Deck.A, Rating.Rough, { 1 })
+	for _ = 1, Turns.Songs do
+		playSong(rig, Deck.A)
+	end
+	rig.line.takeDecks(2)
+	rig.line.onLouder(Deck.B)
+	eq(count(rig.log, "unseat:1:" .. WORD .. ":Completed"), 1, "still a completed turn")
+	eq(count(rig.log, "bump:1:" .. MixLineNames.Stat.GreatSets), 0, "SET DONE counts nothing")
+	eq(rig.strip.mine[1].setWord, MixNames.SetWord.SetDone, "SET DONE is still shown")
+	eq(count(rig.log, "job:1"), 1, "only the clean blend paid")
+end)
+
+test("with nobody waiting a finished turn rolls over: Completed, then the same DJ is seated again", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	for _ = 1, Turns.Songs do
+		playSong(rig, Deck.A)
+	end
+	rig.line.onLouder(Deck.B)
+	eq(count(rig.log, "unseat:1:" .. WORD .. ":Completed"), 1, "the turn's SHIFT")
+	eq(count(rig.log, "seat:1:" .. CHIP .. ":false"), 1, "a new shift for the next turn")
+	eq(count(rig.log, "fade"), 0, "the house stays out")
+end)
+
+test("a passed vote unseats Forfeit, bars the DJ, fades to the house and shows DJ SKIPPED", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	for id = 11, 10 + VoteCfg.MinVoters do
+		rig.line.setInHall(id, true)
+	end
+	rig.clock.now += VoteCfg.NotBeforeSeconds + 1
+	rig.line.voteStart(11)
+	for id = 12, 10 + VoteCfg.MinVoters do
+		rig.line.vote(id, true)
+	end
+	eq(count(rig.log, "unseat:1:" .. WORD .. ":Forfeit"), 1, "no SHIFT")
+	eq(count(rig.log, "fade"), 1, "the house takes the decks")
+	eq(stripOf(rig).result, MixNames.Words.DjSkipped, "the result words")
+	rig.line.join(1)
+	eq(rig.line.actionOf(1), MixLineNames.Action.Join, "barred: rejoining does nothing")
+	eq(rig.strip.mine[1] == nil or rig.strip.mine[1].state == nil, true, "not in the line")
+end)
+
+test("a vote that runs out shows VOTE FAILED and leaves the DJ on", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	for id = 11, 10 + VoteCfg.MinVoters do
+		rig.line.setInHall(id, true)
+	end
+	rig.clock.now += VoteCfg.NotBeforeSeconds + 1
+	rig.line.voteStart(11)
+	eq(stripOf(rig).voteText ~= nil, true, "the tally shows")
+	rig.clock.now += VoteCfg.Seconds
+	rig.line.tick()
+	eq(stripOf(rig).result, MixNames.Words.VoteFailed, "the result words")
+	eq(stripOf(rig).onDecks, "ON THE DECKS P1", "the DJ stays on")
+	eq(count(rig.log, "unseat:1:" .. WORD .. ":Forfeit"), 0, "nobody forfeited")
+end)
+
+test("staff REMOVE DJ forfeits without a bar and REMOVE AND BAR bars", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.line.remove(false)
+	eq(count(rig.log, "unseat:1:" .. WORD .. ":Forfeit"), 1, "forfeit")
+	rig.line.join(1)
+	eq(rig.line.actionOf(1), Action.Take, "not barred: called up straight away")
+	rig.line.takeDecks(1)
+	rig.line.remove(true)
+	rig.line.join(1)
+	eq(rig.line.actionOf(1), Action.Join, "barred")
+end)
+
+test("with the line empty the house takes the decks and releases at the track's end", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.onAir.deck = Deck.B
+	rig.line.leaveDecks(1)
+	eq(count(rig.log, "fade"), 1, "fade to the house")
+	eq(count(rig.log, "release:" .. rig.clock.now + 90), 1, "released at the on-air track's end")
+	eq(count(rig.log, "endsAt:" .. Deck.B), 1, "asked the on-air deck's end")
+end)
+
+test("with someone called up the house holds the decks and does not release", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.line.join(2)
+	rig.line.leaveDecks(1)
+	eq(count(rig.log, "fade"), 1, "the house holds")
+	eq(count(rig.log, "release:" .. rig.clock.now + 90), 0, "not released with a DJ called")
+	rig.line.takeDecks(2)
+	eq(count(rig.log, "take:2"), 1, "the called DJ takes the decks")
+end)
+
+test("back to back: any guest in the hall, the other deck, JOB only if they may", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.locked[5] = true
+	rig.line.setInHall(5, true)
+	rig.onAir.deck = Deck.A
+	rig.line.invite(1, 5)
+	rig.line.accept(5)
+	eq(count(rig.log, "seat:5:" .. CHIP .. ":false"), 1, "the guest books beside the NPC")
+	eq(count(rig.log, "owners:1,5"), 1, "the host keeps the on-air deck A and the guest holds B")
+	rig.line.onRated(Deck.A, Rating.Clean, { 1, 5 })
+	eq(count(rig.log, "job:1"), 1, "the host is paid")
+	eq(count(rig.log, "job:5"), 0, "a guest without the role earns nothing")
+	rig.line.leaveDecks(5)
+	eq(count(rig.log, "unseat:5:" .. WORD .. ":Left"), 1, "the guest leaves")
+	eq(count(rig.log, "owners:1,1"), 1, "both decks go back to the host")
+end)
+
+test("a B2B host who leaves makes the guest the DJ with both decks", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.line.setInHall(5, true)
+	rig.line.invite(1, 5)
+	rig.line.accept(5)
+	rig.line.leaveDecks(1)
+	eq(count(rig.log, "unseat:1:" .. WORD .. ":Left"), 1, "the host is unseated")
+	eq(count(rig.log, "owners:5,5"), 1, "the guest holds both decks")
+	eq(stripOf(rig).onDecks, "ON THE DECKS P5", "the guest is the DJ")
+	eq(count(rig.log, "fade"), 0, "the turn goes on")
+end)
+
+test("a shift that ends outside the line (the stopped callback) ends the turn without a second unseat", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.line.stopped(1)
+	eq(stripOf(rig).onDecks, nil, "off the decks")
+	eq(count(rig.log, "unseat:1:" .. WORD .. ":Left"), 0, "the shift book already ended it")
+	eq(count(rig.log, "fade"), 1, "the house takes the decks")
+end)
+
+test("the AFK stamp: a deck on air with the owner near DJ_SPOT calls busy each tick, far away it does not", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.onAir.deck = Deck.A
+	rig.line.tick()
+	eq(count(rig.log, "busy:1"), 0, "out of the stand radius")
+	rig.near[1] = true
+	rig.line.tick()
+	eq(count(rig.log, "busy:1"), 1, "within the stand radius")
+	rig.onAir.deck = nil
+	rig.line.tick()
+	eq(count(rig.log, "busy:1"), 1, "no deck on air, no stamp")
+end)
+
+test("an accepted deck control restarts the idle clock", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.line.onRequest(1)
+	eq(count(rig.log, "busy:1"), 1, "busy")
+end)
+
+test("a line holder who leaves the server drops at once", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.line.join(2)
+	rig.line.playerLeft(2)
+	eq(stripOf(rig).next, nil, "nobody next")
+end)
+
+test("a request must be a table naming a line verb; an invite needs a whole positive user id", function()
+	local Verb, Reject = MixNames.Verb, MixNames.Reject
+	local _, why = MixLineArgs.parse("JoinLine")
+	eq(why, Reject.Shape, "a non-table")
+	_, why = MixLineArgs.parse(payload(Verb.Play, nil))
+	eq(why, Reject.Verb, "a transport verb is not the line's")
+	_, why = MixLineArgs.parse(payload(Verb.Invite, 0 / 0))
+	eq(why, Reject.Guest, "NaN guest")
+	_, why = MixLineArgs.parse(payload(Verb.Invite, 1.5))
+	eq(why, Reject.Guest, "fractional guest")
+	_, why = MixLineArgs.parse(payload(Verb.Invite, "7"))
+	eq(why, Reject.Guest, "string guest")
+	local request = MixLineArgs.parse(payload(Verb.Invite, 7))
+	eq(request ~= nil and request.guest, 7, "a good invite")
+	eq(MixLineArgs.gapOf(Verb.JoinLine), MixConfig.Rate.JoinLeaveSeconds, "join and leave share a gap")
+	eq(MixLineArgs.actOf(Verb.LeaveLine), MixLineArgs.actOf(Verb.JoinLine), "one act")
+end)
+
+test("a console press does what the server's state says: join, then leave, then (called up) take", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.line.setInHall(2, true)
+	MixLineAct.prompt(rig.line, 2)
+	eq(rig.line.actionOf(2), Action.Leave, "a stranger's press joined")
+	MixLineAct.prompt(rig.line, 2)
+	eq(rig.line.actionOf(2), Action.Join, "a waiting player's press left the line")
+	MixLineAct.prompt(rig.line, 1)
+	eq(stripOf(rig).onDecks, "ON THE DECKS P1", "the DJ's press does nothing")
+end)
+
+test("a client request runs the verb it names for the sender only", function()
+	local rig = newRig()
+	local request = MixLineArgs.parse(payload(MixNames.Verb.JoinLine, nil))
+	eq(request ~= nil, true, "parsed")
+	MixLineAct.request(rig.line, 4, request :: MixLineArgs.Request)
+	eq(rig.line.actionOf(4), Action.Take, "the sender joined and is called up")
+	eq(rig.line.actionOf(5), Action.Join, "nobody else moved")
+end)
+
+-- three clean songs, then the next song on air: the turn is spent and the same DJ carries on in a new turn
+local function rollOver(rig: Rig)
+	seatDj(rig, 1)
+	for _ = 1, Turns.Songs do
+		rig.line.onRated(Deck.A, Rating.Clean, { 1 })
+		playSong(rig, Deck.A)
+	end
+	rig.line.onLouder(nil)
+	rig.line.onLouder(Deck.A)
+end
+
+test("a rollover renews the shift through DeckHooks.renew and neither unseats nor seats again", function()
+	local rig = newRig(RENEW_OK)
+	rollOver(rig)
+	eq(count(rig.log, "renew:1"), 1, "the shift was renewed")
+	eq(count(rig.log, "unseat:1:" .. WORD .. ":Completed"), 0, "no unseat on a renew")
+	eq(count(rig.log, "seat:1:" .. CHIP .. ":true"), 1, "no second seat")
+	eq(count(rig.log, "bump:1:" .. MixLineNames.Stat.GreatSets), 1, "the set still counts")
+	eq(#rig.said, 0, "nothing to warn about")
+end)
+
+test("a rollover without DeckHooks.renew unseats Completed and seats again, warned once", function()
+	local rig = newRig()
+	rollOver(rig)
+	eq(count(rig.log, "unseat:1:" .. WORD .. ":Completed"), 1, "the shift closed as Completed")
+	eq(count(rig.log, "seat:1:" .. CHIP .. ":false"), 1, "seated again")
+	eq(#rig.said, 1, "one warning for the missing renew")
+end)
+
+test("a refused renew falls back to unseat and seat again with a warning", function()
+	local rig = newRig(RENEW_REFUSED)
+	rollOver(rig)
+	eq(count(rig.log, "renew:1"), 1, "tried")
+	eq(count(rig.log, "unseat:1:" .. WORD .. ":Completed"), 1, "the shift closed as Completed")
+	eq(count(rig.log, "seat:1:" .. CHIP .. ":false"), 1, "seated again")
+	eq(#rig.said, 1, "warned")
+end)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("failed: " .. table.concat(failed, "; "))
+end
