@@ -19,7 +19,7 @@
 --                           (job.duration, else Kit.Npc.ActTime), a lower tray's taken off the car first; the called trays
 --                           and passing lines expire
 --   jobs.view(player) -> JobView?  State.job: { offers, card, pass, mix, line }, nil off shift; every point a { x, y, z }.
---                           The card and the pass stay for the roles not yet on tools (brief 61 item 88)
+--                           The card and the pass stay for the roles whose offers have no target (brief 61 item 88)
 --   jobs.floor() -> Floor   the jobs' server state for the shared props (WorkProps reads it, never writes): plates (the
 --                           Ready tickets' ids in the pass's one order, JobRules.plates with the pass's seed), called
 --                           (the called trays' ticket ids, sorted) and held ({ HeldJob }: each clocked-in player's job
