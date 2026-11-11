@@ -2,9 +2,11 @@
 """하늘문 SKY GATE (studio/context/seoul_tower_skygate.py) on the plan core's real ctx: the form's sections (one block at
 500, two legs at 2,000, the lintel at 2,600), the opening's width and its axis on the drum's centre measured from the
 legs' facing edges, the legs' outer faces flush with the slab's, the placement on the slid pad with the collar meeting
-the drum's joint line, the bands on the banded block tops, the seal's face on the arrival side and its cut, the tower
-module contract (seoul_towers_kit: 4-field Cuts, callable Proud outlines, RUN_COUNTS against add's lines), every
-finish add() writes a values role, the pilaster round rig column 004 and the terrace's door. Run from the repo root:
+the drum's joint line, the bands on the banded block tops and the lintel's foot (none on the legs), the street door
+and the cuts' kinds, the seal's face on the arrival side and its cut, the tower module contract (seoul_towers_kit:
+Cuts, callable Proud outlines, RUN_COUNTS against add's lines, base_spec), every finish add() writes a values role, the
+pilaster round rig column 004 and its proud stone, the piers' courses (FIN on the legs and the lintel, STONE on block
+0), the terrace's door and its open cut, and the sky floor's level in the lintel. Run from the repo root:
     python3 studio/context/tests/seoul_tower_skygate_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -20,6 +22,7 @@ PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
 import seoul_rows as SR  # noqa: E402
 import seoul_stadium_dims as SDIM  # noqa: E402
 import seoul_tower_skygate as SG  # noqa: E402
+import seoul_towerkit_collar as CL  # noqa: E402
 import seoul_towerkit_face as FQ  # noqa: E402
 import seoul_towerkit_fin as FN  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
@@ -27,6 +30,7 @@ import seoul_towerkit_spec as SP  # noqa: E402
 import seoul_towerkit_values as V  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_kit as KT  # noqa: E402
+import seoul_towers_layout as TLY  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 
 ONE_BLOCK_Z, LEGS_Z, LINTEL_Z = 500.0, 2000.0, 2600.0   # the brief's sample heights: block 0, the legs, the lintel
@@ -38,6 +42,7 @@ BEARING_DEG = 1e-6      # degrees: the centre on its placement bearing (float on
 # its side (b3's tie probe, brief 60's later answers: "about 11.3"); b3's tie module isn't on this base to read it from
 TIE_SIDE_REACH = 11.3
 PARTS_FINISH = SR.FIELDS[SR.KEY_PARTS].index("finish")
+PARTS_AT = tuple(SR.FIELDS[SR.KEY_PARTS].index(k) for k in ("cx", "cy", "cz"))
 # every finish a values role names (seoul_towerkit_values: the palette's roles, the shared finishes, the accent metal)
 ROLES = set(V.FINISHES) | {V.PLINTH, V.STONE, V.FIN, V.BAND, V.SOFFIT, V.JOINT, V.accent_metal(SG.KEY)}
 
@@ -152,13 +157,61 @@ def test_placement(ctx, ts):
 
 
 def test_bands(ts):
-    """Catches a band off a banded block top or a band left on the legs (the kit's band refuses their square corners)."""
-    tops = sorted({ts.form.blocks[i].z1 for i in SG.BANDED})
-    check(list(ts.bands) == tops, "a band on each banded block's top %s" % [round(z, 3) for z in ts.bands])
-    check(SG.LINTEL_FOOT not in ts.bands and SG.rings(ts.form, SG.LINTEL_FOOT) == [],
-          "no band under the lintel (the legs run up to it)")
-    legs = [z1 for i, _, z1 in SG.skin_spans(ts) if i in SG.LEGS]
-    check(legs == [SG.LINTEL_FOOT] * len(SG.LEGS), "the legs' skins run to the lintel's foot %s" % legs)
+    """Catches a band off a banded block top, a band on the legs (their inner faces are the opening's sides), the
+    lintel's foot band missing or round another shape, a skin running into a band, or brackets on the opening's
+    sides."""
+    lintel = ts.form.blocks[SG.BLOCK_LINTEL]
+    foot = SG.LINTEL_FOOT + V.BAND_H
+    tops = sorted({ts.form.blocks[i].z1 for i in SG.BANDED} | {foot})
+    check(list(ts.bands) == tops, "a band on each banded block's top and the lintel's foot %s"
+          % [round(z, 3) for z in ts.bands])
+    check(SG.rings(ts.form, foot) == [lintel.bottom] and SG.rings(ts.form, SG.LINTEL_FOOT) == [],
+          "one band round the lintel's foot outline, its top at %.0f, none round the legs" % foot)
+    spans = {i: (z0, z1) for i, z0, z1 in SG.skin_spans(ts)}
+    ends = [spans[i][1] for i in SG.LEGS]
+    check(ends == [SG.LINTEL_FOOT] * len(SG.LEGS), "the legs' skins run to the lintel's foot %s" % ends)
+    start = spans[SG.BLOCK_LINTEL][0]
+    check(start == foot, "the lintel's skin starts on its foot band (%.2f)" % start)
+    sides = [sum(1 for f in ts.form.faces(i) if SG.opening_side(ts.form, i, f)) for i in SG.LEGS]
+    check(sides == [1] * len(SG.LEGS), "one opening side per leg, no brackets on it %s" % sides)
+
+
+def test_door(ctx, ts):
+    """Catches a street door the lobby can't read (site(ctx).door not a Cut), of another width than the lobby's
+    entrance, off block 0's face that turns most from the drum, too near the face's ends for its leaves, not from the
+    street to the collar's head, or missing from the spec's cuts."""
+    door = SG.site(ctx).door
+    check(isinstance(door, SP.Cut), "site(ctx).door is a Cut")
+    width = math.dist(door.a, door.b)
+    check(abs(width - TLY.ENTRANCE_W) <= ON_LINE, "the door is %.4f wide (ENTRANCE_W %.1f)" % (width, TLY.ENTRANCE_W))
+    root = (ctx.root.x, ctx.root.y)
+    centre = SG.placement(ctx)[0]
+    away = _sub(centre, root)
+    face = max((f for f in ts.form.faces(SG.BLOCK_BASE) if f.kind == F.FACE_MAIN), key=lambda f: _dot(f.normal, away))
+    worst = max(_on_line(p, face.a0, face.b0) for p in (door.a, door.b))
+    check(worst <= ON_LINE, "the door lies on block 0's face turned most from the drum (%.2e)" % worst)
+    mid = ((door.a[0] + door.b[0]) / 2, (door.a[1] + door.b[1]) / 2)
+    room = min(math.dist(mid, face.a0), math.dist(mid, face.b0))
+    check(room >= TLY.ENTRANCE_W,
+          "the door's middle stands %.2f from its face's ends (ENTRANCE_W for its leaves)" % room)
+    head = ts.collar[1] - CL.HEAD_H
+    check(door.z0 == ts.collar[0] and door.z1 == head,
+          "the door runs from the street to the collar's head (%.2f to %.2f)" % (door.z0, door.z1))
+    check(door in ts.cuts, "the door is one of the spec's cuts")
+    check(door.kind == V.CUT_OPEN, "the door is an open cut")
+
+
+def test_kinds(ctx, ts):
+    """Catches the seal's or the pilaster's cut left open (the skin would build nothing there), or the joint
+    opening's shaft edge as stone."""
+    fm = ts.form
+    stone = [SG.seal_cut(SG.seal_face(ctx, fm)), SG.pilaster_cut(SG.pilaster(ctx, fm).plan)]
+    check(all(c in ts.cuts and c.kind == V.CUT_STONE for c in stone), "the seal's and the pilaster's cuts are stone")
+    quad = SG.site(ctx).joint
+    joint = [c for c in ts.cuts if (c.a, c.b) == (quad.shaft_a, quad.shaft_b)]
+    check(len(joint) == 1 and joint[0].kind == V.CUT_OPEN, "the joint opening's shaft edge is an open cut")
+    base = SG.base_spec(ctx)
+    check(base.cuts == ts.cuts, "base_spec carries the spec's own cuts (SKY GATE takes no exported ones)")
 
 
 def test_seal(ctx, ts):
@@ -182,7 +235,7 @@ def test_contract(ctx, ts):
     """Catches a spec the core can't read: a Cut not of (a, b, z0, z1), a Proud whose outlines isn't callable, a spec
     the core's registry refuses, or RUN_COUNTS naming other roles."""
     fields = [f.name for f in dataclasses.fields(SP.Cut)]
-    check(all(isinstance(c, SP.Cut) for c in ts.cuts) and fields == ["a", "b", "z0", "z1"],
+    check(all(isinstance(c, SP.Cut) for c in ts.cuts) and fields == ["a", "b", "z0", "z1", "kind"],
           "%d cuts, each a Cut%s" % (len(ts.cuts), tuple(fields)))
     check(all(callable(p.outlines) and len(p.outlines(p.z0)) > 0 for p in ts.proud),
           "every Proud's outlines is a callable giving outlines")
@@ -204,6 +257,40 @@ def test_add(ctx):
     used = {rows.part(p)[PARTS_FINISH] for p in range(1, rows.count() + 1)}
     check(used <= ROLES, "every finish add() writes is a values role (others: %s)" % sorted(used - ROLES))
     check(V.FIN in used, "the pilaster writes FIN")
+    return rows
+
+
+def _mean(outline):
+    return (sum(p[0] for p in outline) / len(outline), sum(p[1] for p in outline) / len(outline))
+
+
+def _block_of(ts, spans, at):
+    """The block whose skin span holds the part's height; of blocks sharing it (the legs), the one whose outline's
+    vertex mean is nearest the part's plan point."""
+    held = [i for i, z0, z1 in spans if z0 <= at[2] <= z1]
+    return min(held, key=lambda i: math.dist(at[:2], _mean(ts.form.blocks[i].bottom.points)), default=None)
+
+
+def test_piers(rows, ts):
+    """Catches the legs' or the lintel's pier courses in another finish than FIN, or block 0's in another than STONE:
+    the finishes of the skin's slot parts (its Meta component the piece itself: the courses, heads, sills, fills and
+    the slots' screens) by the block whose span holds them, FIN among each leg's and the lintel's, block 0's STONE and
+    no FIN."""
+    metas = rows.decoded()[SR.KEY_META]
+    spans = SG.skin_spans(ts)
+    finishes = {}
+    for p in range(1, rows.count() + 1):
+        part = rows.part(p)
+        meta = part[SG.PARTS_META]
+        if meta == 0 or metas[meta - 1][SG.META_COMPONENT] != V.PIECE_SLOT:
+            continue
+        block = _block_of(ts, spans, tuple(part[k] for k in PARTS_AT))
+        finishes.setdefault(block, set()).add(part[PARTS_FINISH])
+    fin = SG.LEGS + (SG.BLOCK_LINTEL,)
+    base = finishes.get(SG.BLOCK_BASE, set())
+    check(all(V.FIN in finishes.get(i, set()) for i in fin) and V.STONE in base and V.FIN not in base,
+          "the legs' and lintel's pier courses are %s, block 0's %s (by block: %s)"
+          % (V.FIN, V.STONE, {i: sorted(f) for i, f in sorted(finishes.items(), key=lambda kv: str(kv[0]))}))
 
 
 def test_pilaster(ctx, ts):
@@ -220,14 +307,40 @@ def test_pilaster(ctx, ts):
           "the pilaster runs from the collar's top %.2f to the column's top + PILASTER_COVER %.2f" % (p.z0, p.z1))
     cut = SG.pilaster_cut(p.plan)
     check(cut in ts.cuts and cut.z1 == p.plan.top, "the pilaster's cut, to its cap's top, is in the spec's cuts")
+    fins = [q for q in ts.proud if q.kind == V.EDGE_FIN]
+    check(len(fins) == 1 and (fins[0].z0, fins[0].z1) == (p.z0, p.plan.top)
+          and fins[0].outlines(p.z0) == [tuple(p.plan.outline)],
+          "the pilaster is one EDGE_FIN proud solid, its plan's outline from %.2f to its cap's top" % p.z0)
 
 
 def test_terrace(ctx, ts):
-    """Catches a terrace door off block 0's face at the collar's top."""
+    """Catches a terrace door off block 0's main faces at the collar's top (on a chamfer no open cut builds), or its
+    cut missing, stone, narrower than the door or not from the collar's top."""
     site = SG.terrace_site(ctx)
     face = ts.form.outlines_at(ts.collar[1])[0]
-    worst = min(_on_line(site.doors[0].at, *e) for e in _edges(face))
-    check(len(site.doors) == 1 and worst <= ON_LINE, "the terrace's door stands on block 0's face (%.2e)" % worst)
+    door = site.doors[0]
+    mains = [f for f in ts.form.faces(SG.BLOCK_BASE) if f.kind == F.FACE_MAIN]
+    worst = min(_on_line(door.at, f.a0, f.b0) for f in mains)
+    check(len(site.doors) == 1 and worst <= ON_LINE,
+          "the terrace's door stands on a main face of block 0 (%.2e)" % worst)
+    cut = SG.site(ctx).terrace
+    on = max(min(_on_line(p, *e) for e in _edges(face)) for p in (cut.a, cut.b))
+    check(cut in ts.cuts and cut.kind == V.CUT_OPEN and on <= ON_LINE,
+          "the terrace door's open cut is in the spec's cuts, on block 0's face (%.2e)" % on)
+    check(math.dist(cut.a, cut.b) > door.width and cut.z0 == ts.collar[1] and cut.z1 > cut.z0,
+          "the cut spans the door (%.2f over %.2f) from the collar's top %.2f" % (math.dist(cut.a, cut.b), door.width,
+                                                                                cut.z0))
+
+
+def test_sky(ctx, ts):
+    """Catches a sky floor off the lintel: its slab not standing on the lintel's foot, or its floor at or over the
+    top."""
+    import seoul_towers_sky_values as SKV
+
+    z = SG.sky_z(ctx)
+    check(z - SKV.SLAB_T == SG.LINTEL_FOOT and z < ts.form.top,
+          "the sky floor's slab stands on the lintel's foot %.0f, its floor at %.2f under the top %.2f"
+          % (SG.LINTEL_FOOT, z, ts.form.top))
 
 
 def main():
@@ -239,11 +352,15 @@ def main():
     test_flush(ts)
     test_placement(ctx, ts)
     test_bands(ts)
+    test_door(ctx, ts)
+    test_kinds(ctx, ts)
     test_seal(ctx, ts)
     test_contract(ctx, ts)
-    test_add(ctx)
+    rows = test_add(ctx)
+    test_piers(rows, ts)
     test_pilaster(ctx, ts)
     test_terrace(ctx, ts)
+    test_sky(ctx, ts)
     failed = RESULTS.count(False)
     print("ALL PASS" if failed == 0 else "%d FAILED" % failed)
     sys.exit(1 if failed else 0)

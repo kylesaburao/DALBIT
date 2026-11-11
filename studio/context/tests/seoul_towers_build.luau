@@ -154,9 +154,10 @@ local function tally(rows: any): ({ [string]: { [string]: number } }, { [number]
 	return byTower, byModel
 end
 
+-- a tower with no facade part (a kit tower's empty facade, seoul_towers.facade_view) has no tally: every family 0
 local function familiesMatch(got: { [string]: number }?, want: any): (boolean, string)
 	local parts = {}
-	local ok = got ~= nil
+	local ok = true
 	for family, comp in FAMILY do
 		local n = if got ~= nil then got[comp] or 0 else 0
 		ok = ok and n == want[family]
