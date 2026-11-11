@@ -119,7 +119,7 @@ def _restore(undo):
 
 
 def _bake_one(obj, kind, size, directory, high=None):
-    name = map_name(obj.name, kind)
+    name = map_name(obj.get("map_prefix", obj.name), kind)  # a mesh shared by several items names each item's maps by its map_prefix
     img = bpy.data.images.new(name, size, size, alpha=False)
     img.colorspace_settings.name = "sRGB" if kind == ctxmod.MAP_COLOR else NON_COLOR
     nodes = _target_nodes(obj, img)
