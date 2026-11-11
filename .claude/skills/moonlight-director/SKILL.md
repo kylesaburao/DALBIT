@@ -27,6 +27,7 @@ You coordinate; you never build. Read only `docs/DIRECTOR-HANDOFF.md` (the live 
 - Do steps of a few tool calls yourself; delegate only parallel or bulky work.
 - Push a notification, action first, whenever the user must act: a reconnect, a question waiting, images to review, an upload ready. Never ask for a save or wait on one.
 - After a phase finishes: report, then pause so the user can compact before the next phase is designed.
+- A `/compact` line written for a director ends with "invoke /moonlight-director first" (`docs/COMPACTION.md` section 6).
 
 **Builders**
 - Builders are your subagents: start each with the Agent tool, `subagent_type: "builder"`, named (b1, b2), in the background; hand later steps with `SendMessage` to its name. Its final message each turn is its step report. If a completion notice arrives without a report, ask for its state.
