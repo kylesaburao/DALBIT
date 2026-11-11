@@ -75,6 +75,12 @@ every backup**. b2 fills each `<...>` at release. Without the release line fille
 
 ## Every turn (deploy.md "The turns")
 
+**Keep, resolve, resume** (the user: "Don't abort and revert if issue, keep and resolve then resume"; moonlight-writer.md):
+on any issue, pause and report. Keep every applied section and its backups, leave an unapplied kit where it is, and
+never run `SeoulGraft.revert` or swap a backup back unless the user asks. b2 resolves the issue (through the director
+when it needs a decision), and you resume from the pause. Every "stop" below means this pause.
+
+
 1. **Live:** read the root's live count (and stamp, for Seoul) at the turn's start.
 2. **Sibling build:** build from a fresh tree of `DalbitBuild` and `DalbitContext` clones, unparented. Use separate
    calls for the kit, the kit's rows (before the plan), `SeoulGraft.plan` (in `task.spawn`, polled, kept in `_G`), the
@@ -143,7 +149,9 @@ Each turn's route and expected changes are in deploy.md's turn sections. Only wh
     and folds f and g into this turn's expected list.
   - **Expected:** deploy.md "e".
 - **f. Roof:** label `60f_Roof`. Apply in slices of units with `task.wait()` between (brief 59: 61 chunks, about 50k
-  parts). Expected: deploy.md "f".
+  parts). Expected: deploy.md "f". Roof goes 55,685 to 47,789 (b3): about 4,300 parts are the fin holes round the kit
+  towers (ribs 1,952, skin 2,025, deck 317), and the rest is the roof re-landing on the larger towers. Roof losing parts
+  away from the three towers is unexpected: pause and report.
 - **g. Production** (from turn-g-brief and writer-notes-production): label `60g_Production`.
   - **Expected:** Compound03 and Compound04 moved whole 5.6 outward (pad, plinth, fence, gate, pylon and fixtures,
     cabinets, riser), clear of NEEDLE's drum-side fin (b1-60-pylons 8acb2d58); lasers 040 and 043 with them; NEEDLE's
