@@ -52,7 +52,7 @@ test("REACH is DeckMath.sync's: the same, half or double tempo within the range 
 	expect(not rows[2].reach, "160 against 122 is out of reach")
 	expect(rows[3].reach, "244 is double 122")
 	expect(rows[4].reach, "62 is half 122")
-	local near = MixTrackList.rows({ "a" }, { a = source("EDGE", 122 * (1 + range) + 0.5, 100) }, 122, {}, {})
+	local near = MixTrackList.rows({ "a" }, { a = source("EDGE", 122 / (1 - range) + 1, 100) }, 122, {}, {})
 	expect(not near[1].reach, "just past the range has a REACH mark")
 	-- failure caught: REACH disagreeing with what SYNC can do, or a half or double tempo pair never marked
 end)
