@@ -531,20 +531,17 @@ test("view lists FIRST NIGHT only while unfinished, swap per open slot, THIS WEE
 	GoalRules.swap(s, S.Table, MONDAY, c)
 	local first = GoalRules.view(s).sections[2].rows[1]
 	expect(first.swap == false, "swap is spent")
-	for _, id in GoalsConfig.FirstOrder do
-		for _, e in
-			{
-				ev(K.Order),
-				ev(K.Meal),
-				ev(K.Toast),
-				ev(K.Purchase, { currency = GoalsNames.Currency.Moon }),
-				ev(K.Shift),
-				ev(K.Visit, { area = GoalsNames.Area.Eclipse }),
-			}
-		do
-			FirstNightRules.apply(s.first :: any, e)
-		end
-		break
+	for _, e in
+		{
+			ev(K.Order),
+			ev(K.Meal),
+			ev(K.Toast),
+			ev(K.Purchase, { currency = GoalsNames.Currency.Moon }),
+			ev(K.Shift),
+			ev(K.Visit, { area = GoalsNames.Area.Eclipse }),
+		}
+	do
+		FirstNightRules.apply(s.first :: any, e)
 	end
 	v = GoalRules.view(s)
 	expect(v.sections[1].id == GoalsNames.Section.Tonight, "FIRST NIGHT hides once finished")
