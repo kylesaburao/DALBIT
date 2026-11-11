@@ -16,12 +16,18 @@ DASH = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, DASH)
 
 import journal  # noqa: E402
+import observe  # noqa: E402 - puts studio/gates on the path
+
+hold = observe.hold
 
 SERVER = os.path.join(DASH, "server.py")
 HOST = "127.0.0.1"
 START_TIMEOUT_S = 20.0
 HTTP_TIMEOUT_S = 5.0
 ABSENT_MCHECK = os.path.join(DASH, "tests", "absent-mcheck")  # no such file: the flush reports it missing
+TEST_POOL = "test-pool.lock"
+TEST_HOLD = "test-hold.json"
+PLACES_SILENT = "true"
 
 
 def stamp(offset_s: float = 0.0) -> str:
@@ -56,14 +62,20 @@ def once(root: str) -> dict:
 
 
 class Server:
-    """server.py on port 0 under root, with extra arguments; port is read from its LISTENING line."""
+    """server.py on port 0 under root, with extra arguments; port is read from its LISTENING line. Unless extra or env
+    names them, the mcheck is absent, the lock pool and the hold file are paths under root, and the places command
+    prints nothing, so a test never touches the real ones."""
 
     def __init__(self, root: str, *extra: str, env: dict | None = None) -> None:
-        if "--mcheck" not in extra:  # never the real mcheck in a test
-            extra = (*extra, "--mcheck", ABSENT_MCHECK)
+        defaults = {"--mcheck": ABSENT_MCHECK, "--lock-path": os.path.join(root, TEST_POOL),
+                    "--places-cmd": PLACES_SILENT}
+        for flag, value in defaults.items():
+            if flag not in extra:
+                extra = (*extra, flag, value)
+        full_env = dict(os.environ, **{hold.HOLD_FILE_ENV: os.path.join(root, TEST_HOLD)})
+        full_env.update(env or {})
         self.proc = subprocess.Popen([sys.executable, SERVER, "--port", "0", "--root", root, *extra],
-                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                                     env=dict(os.environ, **(env or {})))
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=full_env)
         self.port = self._read_port()
 
     def _read_port(self) -> int:

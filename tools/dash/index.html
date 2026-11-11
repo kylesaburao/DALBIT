@@ -34,6 +34,10 @@
 <h1 id="status"></h1>
 <div id="needs"></div>
 <div id="lanes"></div>
+<div id="unclaimed"></div>
+<div id="machine"></div>
+<div id="places"></div>
+<div id="main"></div>
 <div id="flush"></div>
 <div id="speed"></div>
 <div id="journals"></div>
@@ -191,6 +195,52 @@ function renderJournals() {
   section("journals", "journals", [table(["writer", "offset", "malformed", "resets", "pending"], rows), info]);
 }
 
+function errorLine(text) { return el("div", text, "bad"); }
+
+function renderUnclaimed() {
+  const u = state.unclaimed;
+  if (!u) return;
+  const nodes = [];
+  if (u.error) nodes.push(errorLine(u.error));
+  const rows = u.runs.map(r => [{text: r.pid, cls: "bad"}, r.source, r.slots, r.cwd || "", r.since || "",
+                                {text: r.command, cls: "wrap muted"}]);
+  nodes.push(rows.length ? table(["pid", "source", "slots", "cwd", "since", "command"], rows) : el("div", "none", "muted"));
+  section("unclaimed", "unclaimed", nodes);
+}
+
+function renderMachine() {
+  const m = state.machine;
+  if (!m) return;
+  const pool = m.pool || {};
+  const hold = m.hold || {};
+  const slots = pool.error ? {text: pool.error, cls: "bad"} : {text: `${pool.free}/${pool.size}`,
+                                                               cls: pool.free ? "" : "warn"};
+  const holdText = hold.error ? {text: hold.error, cls: "bad"} : {text: hold.line || "none", cls: hold.line ? "warn" : "muted"};
+  const nodes = [table(["load", "free", "regen", "hold"],
+                       [[m.load.join(" "), slots, hold.regen || "", Object.assign(holdText, {cls: holdText.cls + " wrap"})]])];
+  if ((pool.unparsed || []).length) nodes.push(errorLine(`unparsed holders: ${pool.unparsed.join("; ")}`));
+  section("machine", "machine", nodes);
+}
+
+function renderPlaces() {
+  const p = state.places;
+  if (!p) return;
+  const nodes = [el("pre", p.lines.join("\n"))];
+  if (p.error) nodes.push(errorLine(p.error));
+  section("places", "places", nodes);
+}
+
+function renderMain() {
+  const m = state.main;
+  if (!m) return;
+  const nodes = [];
+  if (m.error) nodes.push(errorLine(m.error));
+  nodes.push(table(["sha", "at", "author", "subject"],
+                   m.commits.map(c => [c.sha, clock(new Date(Number(c.t) * 1000)), c.author,
+                                       {text: c.subject, cls: "wrap"}])));
+  section("main", m.ref ? `main ${m.ref.replace("refs/remotes/", "").replace("refs/heads/", "")}` : "main", nodes);
+}
+
 function renderFlush() {
   const f = state.flush;
   if (!f) return;
@@ -242,6 +292,10 @@ function render() {
   if (!state) return;
   renderNeeds();
   renderLanes();
+  renderUnclaimed();
+  renderMachine();
+  renderPlaces();
+  renderMain();
   renderFlush();
   renderSpeed();
   renderJournals();
