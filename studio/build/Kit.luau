@@ -10724,14 +10724,14 @@ Kit.Profile = {
 	-- are Counters
 	Stats = {
 		Table = { "meals", "perfectPieces", "burntPieces", "toasts", "refills" },
-		Work = { "shifts", "traysCarried", "drinksMixed", "guestsSeated", "tracksPlayed" },
+		Work = { "shifts", "traysCarried", "drinksMixed", "guestsSeated", "tracksPlayed", "greatSets" },
 		Night = { "venues", "celebsMet", "photocards", "umbraFound", "nightsOut" },
 	},
 	StatGroups = { "Table", "Work", "Night" },
 	-- the counted stats a session adds to; skyGardenNights (server nights with a Sky Garden visit) is CLOUD WATCHER's,
 	-- not shown
 	Counters = { "meals", "perfectPieces", "burntPieces", "toasts", "refills", "traysCarried", "drinksMixed",
-		"guestsSeated", "tracksPlayed", "nightsOut", "skyGardenNights" },
+		"guestsSeated", "tracksPlayed", "greatSets", "nightsOut", "skyGardenNights" },
 	-- the best-ever stats, which a merge keeps the highest of: toastTable, the most at one table in a toast (FULL TABLE)
 	Best = { "toastTable" },
 	-- the shop's emotes (6c, brief 25 item 3; studio/anim/out/Shop, uploaded by the user), played whole-body from the
@@ -12882,7 +12882,7 @@ do
 		meals = "MEALS EATEN", perfectPieces = "PERFECTLY GRILLED", burntPieces = "BURNT", toasts = "TOASTS",
 		refills = "BANCHAN REFILLS",
 		shifts = "SHIFTS", traysCarried = "TRAYS CARRIED", drinksMixed = "DRINKS MIXED", guestsSeated = "GUESTS SEATED",
-		tracksPlayed = "TRACKS PLAYED",
+		tracksPlayed = "TRACKS PLAYED", greatSets = "GREAT SETS",
 		venues = "VENUES VISITED", celebsMet = "CELEBRITIES MET", photocards = "PHOTOCARDS", umbraFound = "UMBRA FOUND",
 		nightsOut = "NIGHTS OUT",
 	}
