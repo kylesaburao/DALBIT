@@ -52,13 +52,15 @@ enum Once {
 }
 
 /// A process's handle on the machine pool at `path` (`size` slots; every user of one path uses the same size), with
-/// the slots inherited from its parent ([`super::inherited_slots`]). Safe to share between threads.
+/// the slots inherited from its parent ([`super::inherited_slots`]). Safe to share between threads. Its
+/// [`LOCK_WAITING`] and [`LOCK_TAKEN`] lines go to stdout, or to the file [`Pool::with_output`] names.
 #[derive(Debug)]
 pub struct Pool {
     path: PathBuf,
     size: usize,
     details: String,
     inner: Mutex<Inner>,
+    output: Option<File>,
 }
 
 /// Holds one slot until dropped ([`Pool::slot`]).
@@ -106,7 +108,16 @@ impl Pool {
                 waiting_printed: false,
                 taken_printed: false,
             }),
+            output: None,
         })
+    }
+
+    /// The pool with its [`LOCK_WAITING`] and [`LOCK_TAKEN`] lines going to `output` (e.g. a run's log,
+    /// [`crate::runlog::RunLog::writer`]) instead of stdout.
+    #[must_use]
+    pub fn with_output(mut self, output: File) -> Self {
+        self.output = Some(output);
+        self
     }
 
     /// The pool's queue file.
@@ -123,7 +134,8 @@ impl Pool {
         self.inner.lock().map_err(|_| poisoned())
     }
 
-    /// Prints `line` to stdout (flushed) the first time `which` comes up in this pool.
+    /// Prints `line` to the pool's output (stdout, flushed, by default) the first time `which` comes up in this
+    /// pool.
     fn print_once(&self, which: Once, line: &str) -> io::Result<()> {
         {
             let mut inner = self.inner()?;
@@ -135,6 +147,9 @@ impl Pool {
                 return Ok(());
             }
             *printed = true;
+        }
+        if let Some(mut file) = self.output.as_ref() {
+            return writeln!(file, "{line}");
         }
         let mut out = io::stdout().lock();
         writeln!(out, "{line}")?;

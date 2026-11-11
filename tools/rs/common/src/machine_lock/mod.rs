@@ -5,7 +5,8 @@
 //! The pool at a path is a queue file (the path itself), a gate file (path + [`GATE_SUFFIX`]) and one slot file per
 //! slot ([`slot_path`]), each taken with flock(2) (std's `File::lock` family), so the OS frees a killed process's
 //! slots. [`Pool::take`] follows Python's `_take_machine_slot` step for step, and prints [`LOCK_WAITING`] and
-//! [`LOCK_TAKEN`] once per [`Pool`]. [`hold_full_suite`] takes the one full-suite lock.
+//! [`LOCK_TAKEN`] once per [`Pool`]. [`hold_full_suite`] takes the one full-suite lock and [`probe_full_suite`]
+//! says who holds it.
 //!
 //! Every constant carries the Python name and value; the interop tests compare them with the Python module.
 
@@ -19,7 +20,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub use full_suite::hold_full_suite;
+pub use full_suite::{hold_full_suite, probe_full_suite};
 pub use pool::{Pool, Slot, SlotGuard};
 
 use crate::template::fill;
