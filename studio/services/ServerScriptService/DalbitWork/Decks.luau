@@ -18,13 +18,21 @@
 --     shakes its camera (the HUD gates it by where the player is).
 --
 --   Decks.new(ctx) -> Decks   ctx: Ctx below
+--   decks.claim(player, chip) -> boolean  before the shift is booked: a seat chip (ECLIPSE's deck) takes the club's deck
+--                                 (DeckClub: the club says open, Hina steps aside); true for any other chip
 --   decks.start(player, chip)     the chip's deck zone opens for the player
---   decks.stop(player)            closes it: NEXT dropped
---   decks.step()                  each WorkConfig.Tick: track changes, NEXT's pick, the pause
+--   decks.stop(player)            closes it: NEXT dropped, a seat chip's deck given back to the club
+--   decks.step()                  each WorkConfig.Tick: track changes, NEXT's pick, the pause; ctx.closed says a seat
+--                                 chip's deck is closed while the club does, and a player whose deck the club took back
+--                                 (an event or a guest set needs the booth) is clocked out through ctx.out
 --   decks.view(player) -> DeckView?  State.deck, nil off the decks
 --   decks.request(player, verb, value) -> (ok, reason?)   verbs WorkNames.DeckVerb; reasons WorkNames.DeckRefusal
 --   decks.destroy()               the watches off
 -- Types: Ctx, DeckView, Decks.
+-- ECLIPSE's deck (the seat chip, WorkConfig's EclipseDj) goes through the same Playlists.pick and Playlists.skip as the
+-- hall's: both zones play one track at a time on the zone's shared clock (Track and TrackStart on its player), and the
+-- saved shows are keyed per track by that clock, so a pick or skip only changes which track plays. NEXT offers the zone's
+-- list in force (Playlists.list), each of whose tracks has a saved show (Kit's cue map per track and PreparedNumerics).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -35,6 +43,7 @@ local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
 local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
 local MusicState = require(ReplicatedStorage.DalbitSound.MusicState)
 local SoundNames = require(ReplicatedStorage.DalbitSound.SoundNames)
+local DeckClub = require("./DeckClub")
 local WorkWatch = require("./WorkWatch")
 
 type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
@@ -56,9 +65,13 @@ export type Ctx = {
 	push: (player: Player) -> (),
 	say: SayOnce.Say,
 	scope: Scope.Scope,
+	club: DeckClub.DeckClub,
+	closed: { [string]: boolean }, -- WorkRules' book.closed: a seat chip's id while the club says its deck is closed
+	out: (player: Player, line: string?) -> (), -- clocks the player out (WorkShifts.clockOut)
 }
 export type DeckView = DeckRules.View
 export type Decks = {
+	claim: (player: Player, chip: WorkConfig.Chip) -> boolean,
 	start: (player: Player, chip: WorkConfig.Chip) -> (),
 	stop: (player: Player) -> (),
 	step: () -> (),
@@ -69,6 +82,7 @@ export type Decks = {
 
 type On = {
 	zone: string,
+	seat: boolean, -- ECLIPSE's deck: the club's, held until stop
 	deck: DeckRules.Deck,
 	seenTrack: string?,
 	seenStart: number?,
@@ -174,6 +188,7 @@ function Decks.new(ctx: Ctx): Decks
 		local track, startAt, _, paused = music(zone)
 		on[player] = {
 			zone = zone,
+			seat = chip.seat == true,
 			deck = DeckRules.new(),
 			seenTrack = track,
 			seenStart = startAt,
@@ -182,15 +197,39 @@ function Decks.new(ctx: Ctx): Decks
 		}
 	end
 
+	local function claim(player: Player, chip: WorkConfig.Chip): boolean
+		if chip.seat ~= true then
+			return true
+		end
+		return (ctx.club.hold(player))
+	end
+
 	local function stop(player: Player)
 		local d = on[player]
 		if d ~= nil then
 			d.token += 1
 			on[player] = nil
 		end
+		ctx.club.release(player) -- a claim that never became a shift is given back too (no-op for anyone not holding it)
+	end
+
+	-- each seat chip's deck closed while the club says so; a player whose deck the club took back is sent off it
+	local function syncClub()
+		local open = ctx.club.open()
+		for _, chip in W.Chips do
+			if chip.seat == true then
+				ctx.closed[chip.id] = not open
+			end
+		end
+		for player, d in table.clone(on) do
+			if d.seat and not ctx.club.holds(player) then
+				ctx.out(player, D.RefusalWords[Refusal.Closed])
+			end
+		end
 	end
 
 	local function step()
+		syncClub()
 		local now = serverNow()
 		for player, d in table.clone(on) do
 			stepOne(player, d, now)
@@ -236,6 +275,9 @@ function Decks.new(ctx: Ctx): Decks
 			return false, Refusal.Busy
 		end
 		setSync(D.HypeAttribute .. d.zone, now)
+		if d.seat then
+			ctx.club.hype(now) -- ECLIPSE's clients shake through the club's own signal (ClubShake)
+		end
 		return true, nil
 	end
 
@@ -290,7 +332,7 @@ function Decks.new(ctx: Ctx): Decks
 		table.clear(on)
 	end
 
-	return { start = start, stop = stop, step = step, view = view, request = request, destroy = destroy }
+	return { claim = claim, start = start, stop = stop, step = step, view = view, request = request, destroy = destroy }
 end
 
 return Decks

@@ -34,6 +34,9 @@
 --   djs, primary             -- the booth's DJs (djs[1] is Hina, then the B2B DJs in rotation order) and the primary's
 --                            -- index
 --   guest                    -- the guest set under way (ClubLifeGuest), or nil
+--   deck, deckAside, deckWalking -- the player deck's seam over the club's Configuration (ClubDeck, made by ClubLifeDeck.step),
+--                            -- whether Hina stands aside for the player at the deck, and whether her walk to or from the
+--                            -- waiting spot is under way
 --   onAir                    -- the player on air (DjOnAir: Kit.ClubLife.Client.DjPlayers' first or second)
 --   trips, bodies, tripSide, kinds -- a trip's key (a B2B DJ's look, or the guest's star key) -> true while its body is
 --                            -- on its way, lounging or in the booth; its body once spawned or lent; the waiting spot's
@@ -63,6 +66,7 @@ local B2B = require("./B2B")
 local Venue = require("./ClubLifeVenue")
 local Geo = require("./ClubLifeGeo")
 local DoorHold = require("./DoorHold")
+local ClubDeck = require("./ClubDeck")
 
 -- the other folders' modules: each one's type from its fixed location (a type only, never run)
 type StaffSpeech = typeof(require(game:GetService("ServerScriptService").DalbitNpcs.StaffSpeech))
@@ -133,6 +137,9 @@ export type State = {
 	djs: { Npc },
 	primary: number,
 	guest: Guest?,
+	deck: ClubDeck.Deck?,
+	deckAside: boolean,
+	deckWalking: boolean,
 	onAir: string,
 	trips: { [TripKey]: boolean },
 	bodies: { [TripKey]: Npc },
@@ -176,6 +183,9 @@ local function new(venue: Venue.Venue, geo: Geo.Geo, rng: Random, sight: Raycast
 		djs = {},
 		primary = 1,
 		guest = nil,
+		deck = nil,
+		deckAside = false,
+		deckWalking = false,
 		onAir = "",
 		trips = {},
 		bodies = {},
