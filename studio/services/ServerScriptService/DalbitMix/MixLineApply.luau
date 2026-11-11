@@ -10,6 +10,7 @@
 --   TookDecks      seat the player (the first DJ retires the NPC DJ, an incoming DJ books beside it; a refused seat rolls them back),
 --                  lock the outgoing DJ's controls on a handover, give the decks over
 --   HandoverBegan  the outgoing DJ's idle deck locks; at the turn cap their transport and loop-in lock too
+--   HandoverCancelled   the turn's DJ (and guest) get the decks back with those locks lifted
 --   GuestJoined    seat the guest beside the host; the guest takes the deck that is not on air
 --   GuestLeft      the guest is unseated as Left and both decks go back to the host
 --   HostLeft       the host is unseated; the guest holds both decks
@@ -252,6 +253,14 @@ local function onHandoverBegan(ctx: Ctx, event: Event, now: number)
 	lockOutgoing(ctx, event.id :: number, now)
 end
 
+-- nobody is called any more: the turn's DJ (and guest) hold the decks again with no handover lock
+local function onHandoverCancelled(ctx: Ctx)
+	local turn = ctx.line.turn
+	if turn ~= nil then
+		ownPair(ctx, turn.dj, turn.guest)
+	end
+end
+
 local function onVote(ctx: Ctx, event: Event, now: number)
 	local word = nil
 	if event.kind == Kind.VotePassed then
@@ -290,6 +299,8 @@ local function handle(ctx: Ctx, event: Event, now: number, more: { Event })
 		onIncomingLeft(ctx, event, now)
 	elseif kind == Kind.HandoverBegan then
 		onHandoverBegan(ctx, event, now)
+	elseif kind == Kind.HandoverCancelled then
+		onHandoverCancelled(ctx)
 	elseif kind == Kind.TurnEnd then
 		onTurnEnd(ctx, event, now, more)
 	elseif kind == Kind.SongCounted then

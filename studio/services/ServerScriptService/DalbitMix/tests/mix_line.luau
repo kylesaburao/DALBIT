@@ -312,6 +312,22 @@ test(
 	end
 )
 
+test(
+	"a handover called off (the called player leaves the line) gives the DJ their decks back unlocked (the NEXT DJ lock stayed for good)",
+	function()
+		local rig = newRig()
+		seatDj(rig, 1)
+		rig.line.setInHall(2, true)
+		rig.line.join(2)
+		for _ = 1, Turns.Songs do
+			playSong(rig, Deck.A)
+		end
+		eq(count(rig.log, "idle:1"), 1, "the handover locks the idle deck")
+		rig.line.leaveLine(2)
+		eq(rig.log[#rig.log], "owners:1,1", "the decks are not given back when the handover is called off")
+	end
+)
+
 test("at the turn cap the handover also locks the outgoing DJ's transport", function()
 	local rig = newRig()
 	seatDj(rig, 1)
