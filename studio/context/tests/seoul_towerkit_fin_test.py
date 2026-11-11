@@ -28,6 +28,51 @@ SHAFT = ((0.0, 0.0), 550.0, 430.0, 0.15, F.CHAMFER_OCTAGON, 0.0, 3000.0)
 FIN = (0.0, 2600.0, 120.0, 140.0, 0.0)
 
 
+# ---------------------------------------------------------------------------------------------------- Luau's decode
+# The part as SeoulRows.build makes it, worked out here apart from seoul_rows.corners: the encoded tables read back
+# (seoul_rows.reader, as SeoulRowsRead reads SeoulPlan), Size = (sx, sz, sy), CFrame = CFrame.new(Kit.world(cx, cy,
+# cz)) * Kit.yaw(yaw) * CFrame.Angles(0, 0, pitch) * CFrame.Angles(roll, 0, 0) as matrices (Kit.world (x, y, z) ->
+# (x, z, -y); Kit.yaw = CFrame.Angles(0, yaw, 0)), and a WedgePart's solid: its bottom face and its full-height face at
+# local +Z, the slope falling to the bottom edge at local -Z (docs/detail-notes/seoul/rows.md "The exact transform").
+PART_FIELDS = SR.FIELDS[SR.KEY_PARTS]
+
+
+def _rx(a):
+    c, s = math.cos(a), math.sin(a)
+    return ((1, 0, 0), (0, c, -s), (0, s, c))
+
+
+def _ry(a):
+    c, s = math.cos(a), math.sin(a)
+    return ((c, 0, s), (0, 1, 0), (-s, 0, c))
+
+
+def _rz(a):
+    c, s = math.cos(a), math.sin(a)
+    return ((c, -s, 0), (s, c, 0), (0, 0, 1))
+
+
+def _mul(a, b):
+    return tuple(tuple(sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)) for i in range(3))
+
+
+def luau_corners(reader, index):
+    """A box's or wedge's plan corners as the Luau builder places the decoded row."""
+    row = dict(zip(PART_FIELDS, reader.part(index)))
+    m = _mul(_mul(_ry(math.radians(row["yaw"])), _rz(math.radians(row["pitch"]))), _rx(math.radians(row["roll"])))
+    hx, hy, hz = row["sx"] / 2, row["sz"] / 2, row["sy"] / 2
+    if row["shape"] == SR.SHAPE_WEDGE:
+        local = [(x, -hy, z) for x in (-hx, hx) for z in (-hz, hz)] + [(x, hy, hz) for x in (-hx, hx)]
+    else:
+        local = [(x, y, z) for x in (-hx, hx) for y in (-hy, hy) for z in (-hz, hz)]
+    centre = (row["cx"], row["cz"], -row["cy"])
+    out = []
+    for v in local:
+        w = [centre[i] + sum(m[i][k] * v[k] for k in range(3)) for i in range(3)]
+        out.append((w[0], -w[2], w[1]))
+    return out
+
+
 def needle_face(turn=0.0):
     centre, w0, w1, c0, c1, z0, z1 = SHAFT
     block = F.Block(F.chamfered(centre, w0, w0, c0, turn), F.chamfered(centre, w1, w1, c1, turn), z0, z1)
@@ -124,6 +169,37 @@ def check_limits_and_joints():
         % (len(out.parts), V.MIN_SIZE, V.MAX_SIZE, max(sizes), flat))
 
 
+def check_decoded():
+    """Catches a fin part that Roblox builds outside the fin (a wedge's slope facing the wrong way or its axes
+    swapped): each corner of each of NEEDLE's four fins, decoded as SeoulRows.build places it, lies on or behind the
+    fin's outer plane, on or in front of the face plane, and within the fin's width."""
+    centre, w0, w1, c0, c1, z0, z1 = SHAFT
+    block = F.Block(F.chamfered(centre, w0, w0, c0, 0.0), F.chamfered(centre, w1, w1, c1, 0.0), z0, z1)
+    faces = [f for f in F.Form((block,)).faces(0) if f.kind == F.FACE_MAIN]
+    rows = SR.RowWriter()
+    parent = rows.model(PREFIX, stream=SR.STREAM_PERSISTENT)
+    sink = SK.Sink(rows, TR.HouseIds(), parent, PREFIX, SR.STREAM_PERSISTENT)
+    fins = [(face, FN.fin(sink, face, *FIN)) for face in faces]
+    reader = SR.reader(rows.tables())
+    worst = [0.0, 0.0, 0.0]
+    for face, out in fins:
+        p0, n = plane(face)
+        o_l, o_r, _, _ = out.footprint(out.z0)
+        top_l = out.footprint(out.z1)[0]
+        outer_n = TR.unit(TR.cross(TR.sub((*o_r, out.z0), (*o_l, out.z0)), TR.sub((*top_l, out.z1), (*o_l, out.z0))))
+        outer_n = outer_n if TR.dot(outer_n, (face.normal[0], face.normal[1], 0.0)) > 0 else TR.scale(outer_n, -1)
+        a, b = face.a0, face.b0
+        mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+        u = TR.unit((b[0] - a[0], b[1] - a[1], 0.0))
+        for i in out.parts:
+            for c in luau_corners(reader, i):
+                worst[0] = max(worst[0], TR.dot(TR.sub(c, (*o_l, out.z0)), outer_n))
+                worst[1] = max(worst[1], -TR.dot(TR.sub(c, p0), n))
+                worst[2] = max(worst[2], abs((c[0] - mid[0]) * u[0] + (c[1] - mid[1]) * u[1]) - out.thick / 2)
+    return max(worst) <= TOL, ("four fins as Roblox builds them: past the outer plane %.2g, behind the face %.2g, "
+                               "outside the width %.2g" % tuple(worst))
+
+
 def check_refusals():
     """Catches a footprint asked outside the fin or a fin outside its face accepted."""
     face = needle_face()
@@ -200,8 +276,8 @@ def check_pilaster():
 
 
 def main():
-    results = [check_back_on_face(), check_projection(), check_width(), check_limits_and_joints(), check_refusals(),
-               check_pilaster()]
+    results = [check_back_on_face(), check_projection(), check_width(), check_decoded(), check_limits_and_joints(),
+               check_refusals(), check_pilaster()]
     bad = 0
     for passed, msg in results:
         bad += 0 if passed else 1
