@@ -42,8 +42,21 @@
 --                                connections disconnected, its counter reset
 --   look.beforeClear(box, fn) -> disconnect   fn run at each look.clear(box) before its rows are destroyed (a tab
 --                                that keeps instances across draws takes them out there), until disconnect() is called
+--   look.text(parent?, tier, words, opts?) -> TextLabel   words on a MoonType tier (MoonType.look: its HudText size and
+--                                role), as wide and tall as they are (AutomaticSize XY), on one line; opts: strength
+--                                (MoonType.Strength), align (an Enum.TextXAlignment, default Left; a Tag is always Right),
+--                                keep (a HudText.Keep reason), compact (true: the Figure at Kit.MoonPanel's
+--                                CompactFigureSize, HudText.scale)
+--   look.track(parent?, labels, opts?) -> HudTracks.Track   a pick-one selection track (HudTracks.track) of TargetHeight
+--                                options: across (the tab track) by default;
+--                                opts.vertical the slot index (its options
+--                                the parent's width, a NEW pill, Kit.MoonPanel.New with NewPillIndexPaddingX, on each label
+--                                in opts.pills); opts.selected, opts.onSelect(index, label) as HudTracks.track's
 --   MoonLook.Draw (a type)       what a tab's module draws with: the Look, the panel's state (MoonHudState), Kit.MoonPanel
---                                and Kit.Display by name, send (MoonRequests) and render (the shown tab drawn anew)
+--                                and Kit.Display by name, send (MoonRequests) and render (the shown tab drawn anew); and,
+--                                once the wide panel's frame sets them (each optional until then): mode
+--                                (MoonLayout.Mode), p (the panel's scale), type (MoonType) and focus ({ first }: the
+--                                GuiObject the tab wants focused after a tab switch)
 -- Text roles and chip states are HudText's role and ring-role names.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonLook. Mirror of studio/player/client/MoonLook.luau in the project
 -- folder.
@@ -52,10 +65,27 @@ local HudIcons = require("./HudIcons")
 local HudLines = require("./HudLines")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
+local HudTracks = require("./HudTracks")
 local MoonHudState = require("./MoonHudState")
+local MoonLayout = require("./MoonLayout")
 local MoonRules = require("./MoonRules")
+local MoonType = require("./MoonType")
 
 local MoonLook = {}
+
+export type TextOptions = {
+	strength: MoonType.Strength?,
+	align: Enum.TextXAlignment?,
+	keep: string?,
+	compact: boolean?,
+}
+
+export type TrackOptions = {
+	selected: number?,
+	vertical: boolean?,
+	pills: { [string]: boolean }?,
+	onSelect: ((index: number, label: string) -> ())?,
+}
 
 export type Look = {
 	panelPad: number,
@@ -99,6 +129,8 @@ export type Look = {
 	connect: (b: Instance, connection: RBXScriptConnection) -> (),
 	clear: (b: Frame) -> (),
 	beforeClear: (box: GuiObject, fn: () -> ()) -> () -> (),
+	text: (parent: Instance?, tier: MoonType.Tier, words: string, opts: TextOptions?) -> TextLabel,
+	track: (parent: Instance?, labels: { string }, opts: TrackOptions?) -> HudTracks.Track,
 }
 
 export type Draw = {
@@ -108,6 +140,10 @@ export type Draw = {
 	D: any,
 	send: (...any) -> (),
 	render: () -> (),
+	mode: MoonLayout.Mode?,
+	p: number?,
+	type: typeof(MoonType)?,
+	focus: { first: GuiObject? }?,
 }
 
 local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
@@ -388,6 +424,38 @@ local function parts(look: Look)
 	end
 end
 
+-- the MOON tiers and the selection track (see the header)
+local function tiers(look: Look, V: any, D: any)
+	function look.text(parent: Instance?, tier: MoonType.Tier, text: string, opts: TextOptions?): TextLabel
+		local o: TextOptions = if opts ~= nil then opts else {}
+		local t = MoonType.look(tier, o.strength)
+		local made: HudText.Options = { text = text, size = t.size, role = t.role, keep = o.keep }
+		local label: TextLabel = HudText.new("TextLabel", nil, made)
+		label.Size = UDim2.new()
+		label.AutomaticSize = Enum.AutomaticSize.XY
+		label.TextWrapped = false
+		label.TextXAlignment = if tier == MoonType.Tier.Tag then RIGHT elseif o.align ~= nil then o.align else LEFT
+		if o.compact == true and tier == MoonType.Tier.Figure then
+			HudText.scale(label, MoonType.figureScale(D, V))
+		end
+		label.Parent = parent
+		return label
+	end
+	function look.track(parent: Instance?, labels: { string }, opts: TrackOptions?): HudTracks.Track
+		local o: TrackOptions = if opts ~= nil then opts else {}
+		return HudTracks.track(parent, {
+			labels = labels,
+			height = D.TargetHeight,
+			selected = o.selected,
+			vertical = o.vertical,
+			pill = V.New,
+			pillPadX = V.NewPillIndexPaddingX,
+			pills = o.pills,
+			onSelect = o.onSelect,
+		})
+	end
+end
+
 function MoonLook.new(V: any, D: any): Look
 	local look = {
 		panelPad = V.PanelPadding,
@@ -407,6 +475,7 @@ function MoonLook.new(V: any, D: any): Look
 	frames(look)
 	words(look, D)
 	parts(look)
+	tiers(look, V, D)
 	return look
 end
 

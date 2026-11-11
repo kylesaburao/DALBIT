@@ -4,7 +4,10 @@
 -- HudNames.ButtonRole has every token, its colours are Kit.Palette entries', its text tokens are text roles, its
 -- heights are on the grid, the default role (Secondary) is today's chip look in every state, and each role reads as
 -- the brief asks (Primary a solid Led face with dark ink and taller than the base target, Tertiary no face or ring at
--- the full touch target, Spend brass, Robux the Robux green, Danger the danger red). Run from the repo root:
+-- the full touch target, Spend brass, Robux the Robux green, Danger the danger red; SpendMain and RobuxMain filled in
+-- brass and the Robux green with dark ink at the boards' 52 px main height), a view holds at most one filled button,
+-- and only a role with no face takes the focus tint (note n1: TERTIARY's focus is the Led ring plus the 14% tint).
+-- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/hud_roles.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`. It prints one line
 -- per test and ends with the totals; it exits with an error when a test fails.
@@ -18,6 +21,8 @@ local Role, State, Token = HudNames.ButtonRole, HudNames.State, ButtonRoles.Toke
 
 -- the spec's touch target (brief 61 item 112: "TERTIARY ... still a 44 px target"), px at ReferenceHeight
 local TOUCH_TARGET = 44
+-- the boards' main action's height (note n1: "SPEND Brass: filled and 52 px when it is the view's main action")
+local MAIN_HEIGHT = 52
 
 local passed, failed = 0, {}
 
@@ -94,7 +99,7 @@ local COLOUR_TOKENS = { Token.Fill, Token.Ring, Token.Focus }
 local NUMBER_TOKENS = { Token.FillTransparency, Token.RingTransparency, Token.RingLitTransparency, Token.Height }
 local TEXT_TOKENS = { Token.TextRest, Token.TextLit }
 
-test("the roles: HudNames, ButtonRoles.List and Kit.Display.ButtonRoles name the same six, in order", function()
+test("the roles: HudNames, ButtonRoles.List and Kit.Display.ButtonRoles name the same roles, in order", function()
 	local kitList = string.split(D.ButtonRoles, ",")
 	eq(#kitList, #ButtonRoles.List, "count")
 	for i, role in ButtonRoles.List do
@@ -223,6 +228,46 @@ end)
 
 test("the focus ring sits outside the button's own ring, a clear line between", function()
 	truthy(D.ButtonFocusGap > D.RingWidth, "ButtonFocusGap leaves no clear between the rings")
+end)
+
+test("SpendMain and RobuxMain: filled brass and Robux green, dark ink, 52 px, focus rings in their colour", function()
+	for _, pair in { { Role.SpendMain, Role.Spend, "Brass" }, { Role.RobuxMain, Role.Robux, "RobuxGreen" } } do
+		local main, ring, colour = tokensOf(pair[1]), tokensOf(pair[2]), pair[3]
+		local name = pair[1]
+		eq(paletteOf(main.fill), colour, name .. "'s face")
+		eq(main.fillTransparency, 0, name .. " solid")
+		truthy(ButtonRoles.filled(main), name .. " is not filled")
+		truthy(not ButtonRoles.filled(ring), pair[2] .. " (its ring look) is filled")
+		eq(main.textRest, "Inverted", name .. "'s ink at rest")
+		eq(main.textLit, "Inverted", name .. "'s ink lit")
+		eq(paletteOf(main.focus), colour, name .. "'s focus ring")
+		truthy(sameColour(main.focus, ring.focus), name .. " focuses as " .. pair[2])
+		eq(main.height, MAIN_HEIGHT, name .. "'s height")
+		eq(D.MainButtonHeight, MAIN_HEIGHT, "MainButtonHeight")
+		eq(D.TargetHeight, TOUCH_TARGET, "TargetHeight")
+		local lit = ButtonRoles.paint(main, State.Lit, OFF)
+		eq(lit.fillTransparency, 0, name .. " lit stays filled")
+		eq(lit.text, "Inverted", name .. " lit ink")
+		local off = ButtonRoles.paint(main, State.Unavailable, OFF)
+		eq(off.fillTransparency, D.ButtonTransparency, name .. " unavailable drops to the glass")
+		eq(off.text, "Disabled", name .. " unavailable text")
+	end
+end)
+
+test("oneFilled: a view never holds two filled buttons", function()
+	truthy(ButtonRoles.oneFilled({ Role.SpendMain, Role.Secondary, Role.Tertiary }, tokensOf), "BUY, GIFT, CANCEL")
+	truthy(ButtonRoles.oneFilled({ Role.Spend, Role.Secondary }, tokensOf), "BUY stepping back beside GIFT open")
+	truthy(ButtonRoles.oneFilled({}, tokensOf), "no buttons")
+	truthy(not ButtonRoles.oneFilled({ Role.Primary, Role.SpendMain }, tokensOf), "EQUIP beside a filled BUY")
+	truthy(not ButtonRoles.oneFilled({ Role.RobuxMain, Role.SpendMain }, tokensOf), "two filled spends")
+end)
+
+test("focusFill: only a role with no face (Tertiary) takes the focus tint", function()
+	for _, role: HudNames.ButtonRole in ButtonRoles.List do
+		local fill = ButtonRoles.focusFill(tokensOf(role), D.SelectedFillTransparency)
+		local expected = if role == Role.Tertiary then D.SelectedFillTransparency else 1
+		eq(fill, expected, role .. "'s focus fill")
+	end
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
