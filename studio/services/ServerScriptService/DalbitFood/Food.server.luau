@@ -42,7 +42,8 @@
 -- Seat's table key and menu place, a grill's or a tablet place's), trayFor, trayForJob and setDown (FoodTray's), hasFood,
 -- npcGrill, help and sendGift, and, once Eat has connected, collectEmpty (Eat.collectEmpty: the servers' tidy of an
 -- empty glass or cup laid back). The kitchen's time is Life's os.clock(); grill time is FoodWorld.now.
--- Connections: the Grill remote, FoodBus.Delivered, FoodBus.JobDone (the grate's) and the Players events last as long
+-- REQUEST GRILL (FoodGrillFor) rides the same wiring: MenuServer's onGrill and onOpen, FoodBus.visit and the grill's onClear.
+-- Connections: the Grill remote, FoodBus.Delivered, FoodBus.JobDone (the grate's and REQUEST GRILL's) and the Players events last as long
 -- as this script; each player's and character's last as long as that Instance; each prompt's as long as the prompt.
 -- Script at ServerScriptService.DalbitFood.Food. Mirror of studio/services/ServerScriptService/DalbitFood/Food.server.luau
 -- in the project folder.
@@ -77,6 +78,9 @@ type FoodBusT = typeof(require(game.ServerScriptService.DalbitNpcs.FoodBus))
 type EatT = typeof(require("./Eat"))
 type SpotsT = typeof(require(game.ReplicatedStorage.DalbitFood.Spots))
 type ServiceT = typeof(require(game.ServerScriptService.DalbitNpcs.Service))
+type TablesideRulesT = typeof(require(game.ReplicatedStorage.DalbitTableside.TablesideRules))
+type TablesideConfigT = typeof(require(game.ReplicatedStorage.DalbitTableside.TablesideConfig))
+type TablesideNamesT = typeof(require(game.ReplicatedStorage.DalbitTableside.TablesideNames))
 
 local here = script.Parent
 local function sibling(name: string): any
@@ -91,6 +95,7 @@ local shared = ReplicatedStorage:WaitForChild(MODULE.Shared)
 local npcs = ServerScriptService:WaitForChild(MODULE.Npcs)
 local FoodWire = require("./FoodWire")
 local FoodNotice = require("./FoodNotice")
+local FoodGrillFor = require("./FoodGrillFor")
 
 -- every warning of this script goes out here, once per reason (the loop's errors by their message)
 local report = FoodWire.sayOnce(warn)
@@ -293,6 +298,51 @@ do
 	grill.onSwapGrate(grateSwap.due)
 	FoodBus.JobDone.Event:Connect(grateSwap.done)
 end
+local grillStep: ((t: number) -> ())? = nil -- REQUEST GRILL's step (set below), run on the loop's tick
+-- REQUEST GRILL (brief 61 item 57): the chip's press posts a GrillFor job at the table's Grill spot at player priority, an NPC
+-- server's visit answers it (FoodBus.visit, FoodGrill.visit), and its JobDone, a sitting's end or an idle grill closes it
+-- (FoodGrillFor)
+do
+	local Spots = require(shared:WaitForChild(FoodTray.NAME.Spots)) :: SpotsT
+	local Service = require(npcs:WaitForChild(FoodTray.NAME.Service)) :: ServiceT
+	local tableside = ReplicatedStorage:WaitForChild(MODULE.Tableside)
+	local Rules = require(tableside:WaitForChild(MODULE.TablesideRules)) :: TablesideRulesT
+	local Names = require(tableside:WaitForChild(MODULE.TablesideNames)) :: TablesideNamesT
+	local Config = require(tableside:WaitForChild(MODULE.TablesideConfig)) :: TablesideConfigT
+	local grillFor = FoodGrillFor.new({
+		rules = Rules,
+		names = Names,
+		cfg = Config.from(Kit),
+		kind = Service.KIND.GrillFor,
+		spotId = Spots.KIND.Grill,
+		priority = Kit.Npc.Priority.Player,
+		post = function(kind: string, key: string, spotId: string?, opts: { priority: number? }?): number?
+			local post = FoodBus.postJob
+			return if post ~= nil then post(kind, key, spotId, opts) else nil
+		end,
+		drop = function(kind: string, key: string, spotId: string?)
+			local drop = FoodBus.dropJob
+			if drop ~= nil then
+				drop(kind, key, spotId)
+			end
+		end,
+		load = grill.load,
+		now = world.now,
+		seated = world.seatedPlayers,
+		send = m.MenuServer.showGrill,
+		say = report,
+	})
+	local mayOpen = m.MenuServer.hooks.onOpen
+	function m.MenuServer.hooks.onOpen(player: Player, key: string)
+		mayOpen(player, key)
+		grillFor.watch(player, key)
+	end
+	m.MenuServer.hooks.onGrill = grillFor.request
+	FoodBus.visit = grill.visit
+	grill.onClear(grillFor.cleared)
+	FoodBus.JobDone.Event:Connect(grillFor.done)
+	grillStep = grillFor.step
+end
 
 local dalbit = workspace:WaitForChild(MODULE.Dalbit)
 local building = nil
@@ -321,6 +371,9 @@ while true do
 			local t = world.now()
 			sittings.sittings(t)
 			grill.step(t)
+			if grillStep ~= nil then
+				grillStep(t)
+			end
 			tablets.syncPlaceTablets()
 			tablets.notes(meals.step(t))
 			if eatConnected then

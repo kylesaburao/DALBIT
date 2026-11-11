@@ -17,6 +17,7 @@
 --       Table.NpcOnGrill and Table.NpcPlaceGap has passed, then Grill.npcStep's flips, takes (onto the plate of an
 --       occupied seat that has one, FoodGrill.takerSeat; with none, the piece stays on the grill) and burns
 --   help(key) -> action?        a passing server's flip (FoodBus.help, Grill.helpStep)
+--   load(key) -> (pieces, plates)   what there is to grill: the pieces on the grill, the MeatPlates with meat left on the table
 --   visit(key) -> number        an NPC server's tableside visit (FoodBus.visit, Grill.visitStep): neglected pieces turned, done
 --       pieces taken onto the plate of an occupied seat that has one, at most Kit.Food.Grill.VisitPieces; the pieces
 --       taken. No CHEF credit
@@ -79,6 +80,7 @@ export type FoodGrill = {
 	forgetPlayer: (player: Inst) -> (),
 	npcGrill: (key: string, r: any) -> { any },
 	help: (key: string) -> any?,
+	load: (key: string) -> (number, number),
 	visit: (key: string) -> number,
 	turn: (key: string, id: any, actor: any) -> Piece?,
 	onClear: (fn: ((key: string) -> ())?) -> (),
@@ -388,6 +390,18 @@ function FoodGrillModule.new(m: any, world: any, st: State): FoodGrill
 		return nil
 	end
 
+	-- what there is to grill at key: the pieces on its grill and the MeatPlate entries with pieces left on its table
+	local function load(key: string): (number, number)
+		local rec = Tables.grillOf(key)
+		local plates = 0
+		for _, entry in TableItems.entries(world.tablesRoot:FindFirstChild(key)) do
+			if entry:GetAttribute(A.FoodKind) == KIND.Meat and (entry:GetAttribute(A.Pieces) or 0) > 0 then
+				plates += 1
+			end
+		end
+		return if rec ~= nil then #rec.pieces else 0, plates
+	end
+
 	-- a staff actor's turn of a piece (a player on shift: the actor is their UserId): Grill.flip with the actor, the slab turned
 	local function turn(key: string, id: any, actor: any): Piece?
 		local rec = Tables.grillOf(key)
@@ -457,6 +471,7 @@ function FoodGrillModule.new(m: any, world: any, st: State): FoodGrill
 		end,
 		npcGrill = npcGrill,
 		help = help,
+		load = load,
 		visit = visit,
 		turn = turn,
 		onClear = function(fn: ((key: string) -> ())?)

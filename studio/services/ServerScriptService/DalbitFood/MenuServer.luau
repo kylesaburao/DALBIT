@@ -14,6 +14,8 @@
 --       ticket) or refused, so the panel keeps the basket until then and puts a refused one back. A seq that is not a whole number gets no answer; it is only
 --       ever echoed.
 --     Check (client to server): the table's key.
+--     Grill (client to server): the table's key; REQUEST GRILL, a second press cancels (hooks.onGrill).
+--     GrillState (server to client): the table's key and its chip's state (TablesideNames.Chip), to every player seated there.
 --     Orders (server to client): the table's key, its open orders, a list of { id, items { [itemKey] = count },
 --       state "Sent" | "Cooking" | "ChefPlate" | "OnItsWay", step (one of Kit.Food.Menu.Steps: the word the line shows
 --       in StepState, MenuData.step) }, whether the check has been asked for, and the open items { player, table,
@@ -106,14 +108,17 @@ end
 local openMenu, order, check, orders =
 	remote(V.RemoteOpen), remote(V.RemoteOrder), remote(V.RemoteCheck), remote(V.RemoteOrders)
 local gifts, gift, giftResult = remote(V.RemoteGifts), remote(V.RemoteGift), remote(V.RemoteGiftResult)
+local grill, grillState = remote(V.RemoteGrill), remote(V.RemoteGrillState)
 
 -- ---------------------------------------------------------------- hooks for the kitchen and the tables
 export type Hooks = {
 	mayOrderAt: (player: Player, tableKey: string) -> boolean,
 	mayCheckAt: (player: Player, tableKey: string) -> boolean,
+	mayGrillAt: (player: Player, tableKey: string) -> boolean,
 	placeOf: (tableKey: string) -> string,
 	onOrder: (player: Player, tableKey: string, basket: { [string]: number }) -> boolean,
 	onCheck: (player: Player, tableKey: string) -> (),
+	onGrill: (player: Player, tableKey: string) -> (),
 	onGift: (player: Player, toKey: string, itemKey: string) -> (boolean, string?),
 	onOpen: (player: Player, tableKey: string) -> (),
 	openOf: (player: Player, tableKey: string) -> any,
@@ -132,6 +137,10 @@ hooks = {
 	mayCheckAt = function(player: Player, tableKey: string): boolean
 		return hooks.mayOrderAt(player, tableKey)
 	end,
+	-- Whether `player` may press REQUEST GRILL at the table `tableKey`: as for the check unless the runtime says otherwise.
+	mayGrillAt = function(player: Player, tableKey: string): boolean
+		return hooks.mayCheckAt(player, tableKey)
+	end,
 	-- The place the table `tableKey` serves (one of Kit.Food.Menu.Places): its items are the ones that may be ordered there.
 	placeOf = function(_tableKey: string): string
 		return V.DefaultPlace
@@ -143,6 +152,8 @@ hooks = {
 	end,
 	-- A request for the check at `tableKey`.
 	onCheck = function(_player: Player, _tableKey: string) end,
+	-- A press on REQUEST GRILL at `tableKey` (a second press cancels): the runtime opens or closes the request.
+	onGrill = function(_player: Player, _tableKey: string) end,
 	-- A clean gift: one `itemKey` from `player` to the table `toKey`; true, or false and why (the panel shows it).
 	onGift = function(_player: Player, _toKey: string, _itemKey: string): (boolean, string?)
 		return false, REASON.NoRule
@@ -215,6 +226,20 @@ function MenuServer.showOrders(player: Player, tableKey: string, list: { any }, 
 	orders:FireClient(player, tableKey, clean, checked == true, counts)
 end
 
+-- Sends `player` the REQUEST GRILL chip's state at the table (a TablesideNames.Chip name); a malformed one is dropped with a
+-- warning.
+function MenuServer.showGrill(player: Player, tableKey: string, chip: string)
+	if rules.tableKey(tableKey) == nil or type(chip) ~= "string" then
+		warn(
+			"MenuServer: a REQUEST GRILL state for "
+				.. tostring(tableKey)
+				.. " was not sent: it is not a key and a chip name"
+		)
+		return
+	end
+	grillState:FireClient(player, tableKey, chip)
+end
+
 -- Sends `player` whether gift orders are on and the tables a gift may go to ({ key, name, seated } each).
 function MenuServer.showGifts(player: Player, on: boolean, targets: { any })
 	local clean = {}
@@ -277,6 +302,15 @@ check.OnServerEvent:Connect(function(player: Player, tableKey: any)
 		return
 	end
 	hooks.onCheck(player, key)
+end)
+-- REQUEST GRILL: the key, the rate limit and the table's membership, as the check; what it does is hooks.onGrill's
+grill.OnServerEvent:Connect(function(player: Player, tableKey: any)
+	local key, why = admit(player, KIND.Grill, tableKey, hooks.mayGrillAt)
+	if key == nil then
+		refuse(player, KIND.Grill, why or REASON.BadKey)
+		return
+	end
+	hooks.onGrill(player, key)
 end)
 -- a gift: the table to send to is any table (the player sits at their own), so the key is not held to mayOrderAt; the
 -- item must be one a single order could carry to that table (its place, what the player has unlocked), and a free refill

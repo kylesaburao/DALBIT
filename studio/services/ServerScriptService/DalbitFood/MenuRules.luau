@@ -4,7 +4,7 @@
 -- a table's key must be a short string, a basket must name known items with whole counts inside the limits, the
 -- table's place and what the player has unlocked (an item's `unlock` names a player attribute that must be true; see
 -- MenuData), an order must fit the open-items caps (the player's and the table's open items, MenuData.full), and each
--- player's orders, checks and gifts are rate-limited. The open orders sent to the panel carry each one's step (the word
+-- player's orders, checks, gifts and REQUEST GRILL presses are rate-limited. The open orders sent to the panel carry each one's step (the word
 -- its line shows while cooking: MenuData.step).
 -- It needs no game access and requires nothing: MenuRules.new takes ReplicatedStorage.DalbitFood.MenuData (`data`), the
 -- item list the server publishes (`items`) and `V`, Kit.Food.Menu's values by name (MaxPerItem, MaxLines, MaxPerOrder,
@@ -33,7 +33,7 @@ MenuRules.Reason = {
 local Reason = MenuRules.Reason
 
 -- the kinds of request the limiter rates, each held to V[kind .. "Gap"]
-MenuRules.KIND = table.freeze({ Order = "Order", Check = "Check", Gift = "Gift" })
+MenuRules.KIND = table.freeze({ Order = "Order", Check = "Check", Gift = "Gift", Grill = "Grill" })
 
 -- MenuData's type (a type only, never run: MenuRules.new takes the module)
 type MenuDataT = typeof(require(game.ReplicatedStorage.DalbitFood.MenuData))
@@ -163,7 +163,7 @@ function MenuRules.new(data: MenuDataT, items: { any }, V: Values): Rules
 	end
 
 	-- A rate limiter, one per server: allow(player, kind, now) is true (and counts) when `now` is at least V[kind .. "Gap"]
-	-- seconds after the player's last allowed request of that kind ("Order", "Check" or "Gift"), false otherwise;
+	-- seconds after the player's last allowed request of that kind ("Order", "Check", "Gift" or "Grill"), false otherwise;
 	-- forget(player) drops the player's record (leaving). A refused request does not move the player's last.
 	function rules.limiter(): Limiter
 		local last = {} -- player -> kind -> now

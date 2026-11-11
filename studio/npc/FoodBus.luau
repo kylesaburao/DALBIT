@@ -27,12 +27,14 @@
 --                                   -- there gets (Kitchen.rekey), its Carry walking there (a server already walking it
 --                                   -- turns); returns the moved ticket, or nil when it stays
 --   FoodBus.postJob(kind, key, spotId?, opts?) -- a table's own job (contract C6; a Service.KIND table kind: WipeSpill,
---                                   -- SwapGrate, ReplaceWater, EmptyScrap, ClearPot, ClearOpenTable) at the table with
+--                                   -- SwapGrate, ReplaceWater, EmptyScrap, ClearPot, ClearOpenTable, GrillFor) at the table with
 --                                   -- that key (a grill key or a TabletPlace Key) and spot (a C1 spot id; nil: the whole
 --                                   -- table). Returns the job's id (Service's job.id, a number), or nil when nobody
 --                                   -- covers that table's area (the food side warns). One open job per (kind, key,
 --                                   -- spotId): a repost replaces one not yet taken, and returns the id of one a taker
 --                                   -- is already on. opts.priority (default Kit.Npc.Priority.Party). LifeJobs fills it
+--   FoodBus.dropJob(kind, key, spotId?) -- a table job taken off the queue (a cancelled REQUEST GRILL): the same (kind, key, spotId)
+--                                   -- postJob took; its taker, if any, turns back and no JobDone fires. LifeJobs fills it
 --   FoodBus.groupFor(key)           -- the seat group (SeatGroups' Group) a table key names, or nil: the tables an NPC
 --                                   -- party orders at with no grill and no tablet place (Food.foodSpec's g.key, a holder's
 --                                   -- full name, "#<k>" after it for one of several tables carved from it). Nil until Life
@@ -52,6 +54,9 @@
 --                                   -- (trayFor not filled, nil or empty, warned) fires with carried nil and is laid as
 --                                   -- before (Life's TrayCarry)
 -- The food runtime fills (the grills' state and models are its own):
+--   FoodBus.visit(key)              -- an NPC server's finished GrillFor job at that grill (TABLESIDE GRILL): FoodGrill.visit turns the
+--                                   -- neglected pieces and takes the done ones to the plates; the pieces taken. Life calls it just before
+--                                   -- JobDone fires, only when the taker is an NPC server (a player's visit is the player's own acts)
 --   FoodBus.keyOf(seat)             -- the grill key a Seat belongs to, or nil (grills only)
 --   FoodBus.placeOf(seat)           -- the key and menu place of a Seat's table: a grill's key and its tablet's Place, or
 --                                   -- a TabletPlace's Key and Place; nil, nil elsewhere (Life's NPC parties order by it)
@@ -160,6 +165,8 @@ FoodBus.placeOf = nil :: ((seat: any) -> (string?, string?))?
 FoodBus.hasFood = nil :: ((key: string) -> boolean)?
 FoodBus.npcGrill = nil :: ((key: string, rng: any) -> { any })?
 FoodBus.help = nil :: ((key: string) -> any?)?
+FoodBus.visit = nil :: ((key: string) -> number)?
+FoodBus.dropJob = nil :: ((kind: string, key: string, spotId: string?) -> ())?
 FoodBus.postJob = nil :: ((kind: string, key: string, spotId: string?, opts: { priority: number? }?) -> number?)?
 FoodBus.trayFor = nil :: ((ticket: any) -> { any })?
 FoodBus.trayForJob = nil :: ((kind: string, key: string, spotId: string?) -> { any })?
