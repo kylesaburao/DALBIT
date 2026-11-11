@@ -4,14 +4,15 @@
 -- nothing.
 --   Tick    Seconds (how often the line's clock, the hall's presence and the on-air stand check run)
 --   Prompt  Distance (studs the console prompt shows from), PartSize (the invisible part the prompt hangs on, a cube's side),
---           HoldSeconds (0: a press)
+--           HoldSeconds (0: a press), FrontGap (studs the prompt's part stands out from the console's DJ-side face, Plan.DJ_CONSOLE's
+--           low plan y edge, toward the DJ's spot)
 --   Notice  Seconds (how long a refusal's words, such as UNLOCK, show to the player)
 --   SetWord Seconds (how long a finished turn's set word, with its REJOIN LINE button, shows to the DJ)
 --   Rate    ActSeconds (the gap between one player's takes, votes, accepts, declines and leaves of the decks)
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLineConfig. Tested through the server's tests/mix_line.luau.
 export type MixLineConfig = {
 	Tick: { Seconds: number },
-	Prompt: { Distance: number, PartSize: number, HoldSeconds: number },
+	Prompt: { Distance: number, PartSize: number, HoldSeconds: number, FrontGap: number },
 	Notice: { Seconds: number },
 	SetWord: { Seconds: number },
 	Rate: { ActSeconds: number },
@@ -20,9 +21,12 @@ export type MixLineConfig = {
 local MixLineConfig: MixLineConfig = {
 	Tick = table.freeze({ Seconds = 1 }), -- the 30 s on-air clock and the 45 s call-up are read to the second
 	Prompt = table.freeze({
-		Distance = 10, -- the console is 20 studs wide; a guest at the front reaches the prompt from a stride away
+		-- the prompt's part sits on the console's DJ side: the DJ's spot is a few studs from it, and a guest on the hall floor
+		-- against the console's far face reaches it across the console's depth
+		Distance = 10,
 		PartSize = 1,
 		HoldSeconds = 0, -- JOIN, LEAVE and TAKE THE DECKS are single presses
+		FrontGap = 1, -- one part's side: the part stands clear of the console's face, in the DJ's space
 	}),
 	Notice = table.freeze({ Seconds = 3 }), -- as long as the vote's result words (MixConfig.Vote.ResultSeconds)
 	SetWord = table.freeze({ Seconds = 15 }), -- long enough to read the word and decide to rejoin
