@@ -353,8 +353,8 @@ from the HUD UI, english only"); the one exception is the loading screen's
 ## The user's global rules
 
 The user's global instructions (in `~/.claude/CLAUDE.md` and
-`~/.llm/AGENTS.md`) apply: read `Workspace.README` in full before exploring
-or changing the place; confirm before modifying the user's game (an answered
+`~/.llm/AGENTS.md`) apply: read `Workspace.README` by section before exploring
+or changing the place (CLAUDE.md: the opening, sections 1 to 4 and 17, and the sections the task touches); confirm before modifying the user's game (an answered
 brief is the standing yes within its scope); no magic values in code;
 current-state comments only.
 

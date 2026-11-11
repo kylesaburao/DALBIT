@@ -3,8 +3,10 @@ MOONLIGHT (달빛) — PLACE README
 ===============================
 This script holds the place's context: the design language, the spatial plan,
 the binding decisions, the build workflow and the open items. It contains no
-code and is disabled. Read it in full before exploring or changing the place,
-and keep it current when a change affects what it describes.
+code and is disabled. It is long: before exploring or changing the place, read
+this opening, sections 1 to 4 and 17, and every numbered section the task
+touches, each in full, never the whole file at once. Keep it current when a
+change affects what it describes.
 
 Companion files (outside the place, in the project folder k-bbq-roblox/):
   plans/sky-junction-c3.png   plan sheet: main floor, lower floor, section A-A
