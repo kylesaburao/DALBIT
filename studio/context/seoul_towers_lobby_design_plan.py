@@ -79,8 +79,6 @@ API (plan studs; z above the street)
     route_points(plan, lay) -> {name: (x, y)}: the routes' ends: ROUTE_OPENING, ROUTE_EXIT % n, ROUTE_HALL,
         ROUTE_STREET; head_route_points(plan, heads): ROUTE_STAIR off the stair's arrival, ROUTE_LIFT off the door
     fitout_spots(plan, lay, zone, site) -> {desk, groups, planters, pylon}: (along, across) about the centre
-    terrace_plan(plan, site) -> the Terraces table's row: {z, outline, outerEdge, ends, holes}: holes the rig columns'
-        cuts in the walkable outline (column_holes of the ring's roof, read even-odd with it)
     core_poly(lay), rect_poly((x0, y0, x1, y1)), xy_row(p): the core's plan footprint, a rect's polygon, a point's row
     glass_in() -> how far the glazing stands in from the ring glass's centre line (half the glass, a mullion's depth)
     ring_in(plan) -> how far the ring stands in from that line: the glazing or the ring's piers (brief 56 item 8),
@@ -919,14 +917,6 @@ def fitout_spots(plan, lay, zone, site):
 def xy_row(p):
     """A plan point as a table row {x, y}."""
     return dict(x=p[0], y=p[1])
-
-
-def terrace_plan(plan, site):
-    ends = plan["joint"][TJ.J_TERRACE][TJ.T_ENDS]
-    return dict(z=plan["z"]["terrace"], outline=[xy_row(p) for p in plan["band"]],
-                holes=[[xy_row(p) for p in hole] for hole in column_holes(plan["band"], site, ENV)],
-                outerEdge=[xy_row(p) for p in plan["outer"]],
-                ends=[{TJ.E_INNER: xy_row(e[TJ.E_INNER]), TJ.E_OUTER: xy_row(e[TJ.E_OUTER])} for e in ends])
 
 
 def openings(plan):
