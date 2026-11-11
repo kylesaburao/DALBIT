@@ -210,14 +210,15 @@ def test_return_smooth(s, e, j):
     check(got <= worst, "S's crease across E's ray stays within the springs' worst without the return (%.4f, %.4f)"
           % (got, worst))
     ray, h = s.bearing(e), geom.TANGENT_STEP
-    r = s.edge_radius(ray) - dims.OUTLINE_BAND * CREASE_SHARES[0]
+    beak = _arrival_mouth(s) in s._e_bridges   # E's corner points away from the root: bridged, read a band in as J's
+    r = s.edge_radius(ray) - dims.OUTLINE_BAND * (1.0 if beak else CREASE_SHARES[0])
 
     def turn(window):
         return abs(window(ray + h) - 2.0 * window(ray) + window(ray - h)) / h
 
     eased, raw = turn(lambda t: s._window(t, r)), turn(lambda t: s._window_in(s.edge_radius(t), r))
-    check(eased <= EASE_SHARE * raw, "the outline window turns smoothly across E's corner, which points at the root "
-          "(%.2e, %.2e following R)" % (eased, raw))
+    check(eased <= EASE_SHARE * raw, "the outline window turns smoothly across E's corner, which points %s the root%s "
+          "(%.2e, %.2e following R)" % ("away from" if beak else "at", ", a band in" if beak else "", eased, raw))
     test_return_bridge(s, j)
     nxt = _arrival_tower(s)
     full = list(s.seats[nxt].edge)

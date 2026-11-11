@@ -5,7 +5,8 @@ The suite: python3 studio/context/tests/seoul_roof_geom_test.py (test_return_smo
 
 Frame: seoul_roof_geom's (bearings in radians counter-clockwise about the shell's root, radii in plan studs).
 
-- E's ease: where E's corner points at the root (R's slope rises across E's ray by `jump`), the window reads R less
+- E's ease: where E's corner points at the root (where it points away, a beak, E is bridged as J is, from as far
+  before E's ray to the return's middle) (R's slope rises across E's ray by `jump`), the window reads R less
   jump x (1 - x / span) ** 2 over the return's first half (x past E's ray, span half the return's bearing width), so
   its slope runs on unbroken across E (corner_rise, eased).
 - J's bridge: where J's corner points away from the root (a beak: R's slope falls across J's ray, the return's chord
