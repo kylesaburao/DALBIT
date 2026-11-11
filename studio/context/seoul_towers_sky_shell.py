@@ -20,8 +20,8 @@ import seoul_towers as ST  # noqa: E402
 import seoul_towers_layout as LY  # noqa: E402
 from seoul_towers_sky_values import (  # noqa: E402
     BRASS_LINE, BRASS_LINE_D, CEIL_BOARD, CORE_WALL, D, EPS, FIN_BRASS, FIN_CONCRETE, FIN_GLASS, FIN_OAK, FIN_STONE,
-    GLASS_T, GROUP, GUARD_GLASS, GUARD_H, GUARD_RAIL, GUARD_RAIL_H, KIND_ENVELOPE, KIND_POD, KIND_ROOM, M_BAR, M_CORE,
-    M_DECK, M_GLAZING, M_LOUNGE, M_SHELL, M_SKY, MULLION_D, N, ROLE, S, SET, SHOE, SHOE_H, SLAB_T)
+    GLASS_T, GROUP, GUARD_GLASS, GUARD_H, GUARD_RAIL, GUARD_RAIL_H, KIND_ENVELOPE, KIND_POD, KIND_ROOM, M_SKY,
+    MULLION_D, N, ROLE, S, SET, SHELL_MODELS, SHOE, SHOE_H, SLAB_T)
 from seoul_towers_sky_geom import (  # noqa: E402
     _add, box_at, ccw, clip, _corner_extend, inset, _len, plate, _rect_poly, _ring_member, _sub, _unit)
 
@@ -34,7 +34,7 @@ def _models(rows, tower, ids):
         ST.ATTR_SOURCE: ids.next(ROLE["shell"]), ST.ATTR_GROUP: GROUP, ST.ATTR_COMPONENT: "sky_floor",
         ST.ATTR_PLACEMENT: placement})
     sub = {name: rows.model(name, sky, SR.STREAM_DEFAULT)
-           for name in (M_SHELL, M_GLAZING, M_CORE, M_DECK, M_BAR, M_LOUNGE)}
+           for name in SHELL_MODELS}
 
     def meta(role, model):
         return dict(meta=rows.meta(ids.next(ROLE[role]), GROUP, ROLE[role], placement), model=sub[model])

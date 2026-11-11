@@ -19,14 +19,18 @@ goes, and checks() fails it.
 
 API
     publish(w, roles) -> (domains, runs): the stamping above on writer w; runs the Show.Runs rows.
+    stadium_roles() -> roles, tower_roles() -> roles: the roles each section publishes. The towers' collar band
+        (TOWER_ROLES) is the Towers section's while the face seam (seoul_stadium_wall_forks_faces.FACES_FROM_KIT) is
+        off (the iteration 2 rings build it) and the Stadium's once it is on (seoul_stadium_wall_joints builds it).
     add(ctx, rows, towers) -> dict: the towers module's hook: {WALL_DOMAINS_KEY: domains, Show: {Venue, Runs}} for
-        TOWER_ROLES, {} when none is built.
+        tower_roles(), {} when none is built.
     line_checks(tables, roles, domains_key) -> [(passed, message)]: on a built section table: its Show.Runs of roles
         against seoul_show_runs.validate with those roles' STADIUM_RUNS (the roles with any run; the others one
         PENDING line); each run's Show model its line model; every strip of a run's model Tower white and LIT (the
         structural lock's flag allowed on top), carrying its run's ShowDomain and its place as ShowSample, sampleCount its strips, at most seoul_plan.CHUNK; no other
         part carrying a line run's ShowDomain.
-    checks(ctx, tables) -> [(passed, message)]: the towers module's: line_checks on TOWER_ROLES and WALL_DOMAINS_KEY.
+    checks(ctx, tables) -> [(passed, message)]: the towers module's: line_checks on tower_roles() and
+        WALL_DOMAINS_KEY ([] when it has none).
 """
 from __future__ import annotations
 
@@ -98,9 +102,26 @@ def publish(w: Any, roles: Sequence[str]) -> tuple[list[dict[str, Any]], list[di
     return domains, show
 
 
+def _kit_faces() -> bool:
+    import seoul_stadium_wall_forks_faces as faces   # lazily: the seam reads the roof and the towers' kit
+
+    return faces.FACES_FROM_KIT
+
+
+def stadium_roles() -> tuple[str, ...]:
+    return lines.STADIUM_ROLES + (lines.TOWER_ROLES if _kit_faces() else ())
+
+
+def tower_roles() -> tuple[str, ...]:
+    return () if _kit_faces() else lines.TOWER_ROLES
+
+
 def add(ctx: Any, rows_w: Any, towers: Any) -> dict[str, Any]:
     """The module docstring's add."""
-    domains, show = publish(rows_w, lines.TOWER_ROLES)
+    roles = tower_roles()
+    if len(roles) == 0:
+        return {}
+    domains, show = publish(rows_w, roles)
     if len(show) == 0:
         return {}
     return {show_runs.WALL_DOMAINS_KEY: domains,
@@ -190,4 +211,5 @@ def line_checks(tables: dict[str, Any], roles: Sequence[str], domains_key: str) 
 
 def checks(ctx: Any, tables: dict[str, Any]) -> list[Check]:
     """The module docstring's checks."""
-    return line_checks(tables, lines.TOWER_ROLES, show_runs.WALL_DOMAINS_KEY)
+    roles = tower_roles()
+    return line_checks(tables, roles, show_runs.WALL_DOMAINS_KEY) if len(roles) > 0 else []

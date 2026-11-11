@@ -41,7 +41,8 @@ root), the commits being deployed, the release from the director, and the gates 
 - Trial diff: `S.diff(live, kit, false)`. Compare it with the expected diff line by line. **Stop and report** on
   any change outside the expected diff, an unanchored part, a change outside `Workspace.Dalbit` (or the context
   root), a part-cap breach (the cap in `docs/ops/rules.md` "The part cap"), or a script error. Don't improvise a fix on the live
-  place: leave the kit unparented or remove it, and report.
+  place: leave the kit unparented where it is, and report.
+- **Keep, resolve, resume** (the user, 2026-11-11: "Don't abort and revert if issue, keep and resolve then resume"): an issue during a MOONLIGHT turn pauses it; it never undoes what is already applied. Keep every applied section and its backups, leave a built but unapplied kit where it is, report the issue with the place's state, and wait. The builder (through the director when it needs a decision) resolves it, and the turn resumes from where it paused. No `SeoulGraft.revert`, no backup swapped back, unless the user asks for it.
 - Swap, for a root-level swap: move the old root to ServerStorage as `<Root>_<turn name>` (the backup), then rename the kit to the live
   name, so two copies never overlap in Workspace.
 - Gates on the live root: the snapshot rows against `studio/snapshots/`, the locks and joints gates, anchoring,

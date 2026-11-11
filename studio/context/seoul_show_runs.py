@@ -15,8 +15,12 @@ Every domain row has DOMAIN_FIELDS, origin DOMAIN_ORIGIN and direction DOMAIN_DI
 SAMPLE_MIN. NNN counts from 001 within its (group, role).
 
 API
-    TOWER_RUNS                      {tower key: {role: (topology, count)}}: the towers' runs (agreed by s4 and s3
-                                    through d2); read-only
+    TOWER_RUNS                      {tower key: {role: (topology, count)}}: the towers' iteration 2 runs (agreed by
+                                    s4 and s3 through d2); read-only. A kit tower (brief 60, its tower module built:
+                                    seoul_towers_kit) runs the kit's show roles instead, eave_line rings and
+                                    chamfer_line paths (seoul_towerkit_values.SHOW_ROLES), counted by its module's
+                                    RUN_COUNTS: seoul_towers_kit.tower_runs(TOWER_RUNS) is the towers' table then,
+                                    which seoul_towers' venue checks pass to venue_checks
     STADIUM_RUNS                    {STADIUM_GROUP: {role: (topology, count)}}: the stadium wall's runs; read-only
     WALL_LINE_RUNS                  {role: (topology, count)}: the wall's white show lines' runs (the *_ROLE names),
                                     in their export order; read-only
@@ -31,10 +35,10 @@ API
         when expected is given (TOWER_RUNS' or STADIUM_RUNS' shape), the runs of its keys exactly that table's ids
         with its topologies.
     section_runs(table) -> [id]     a section table's run ids: Show.Runs' Run values, else its ShowLines' distinct runs
-    venue_checks(ctx) -> [(passed, message)]
+    venue_checks(ctx, towers_expected=TOWER_RUNS) -> [(passed, message)]
         Every section of VENUE_SECTIONS that has run (ctx.tables), validated together (each section's ArchDomains and
-        WALL_DOMAINS_KEY rows): ids unique venue-wide, the towers' set against TOWER_RUNS when the Towers section has
-        run, and, when the Stadium table carries a Show (its runs were published), the stadium's against STADIUM_RUNS
+        WALL_DOMAINS_KEY rows): ids unique venue-wide, the towers' set against towers_expected (TOWER_RUNS' shape) when
+        the Towers section has run, and, when the Stadium table carries a Show (its runs were published), the stadium's against STADIUM_RUNS
         for every role with a run anywhere; the roles with none are named PENDING in the INFO line. Call it from a
         section's checks that runs after them all (s4's towers checks).
     stadium_expected(roles) -> table   STADIUM_RUNS narrowed to roles (expected's shape)
@@ -110,12 +114,10 @@ LOUVRE_EDGE_ROLE = "louvre_edge"           # item 52: each louvre's inner edge
 RING_LINE_ROLE = "ring_beam_line"          # item 55: the ring beam's underside
 ARCH_LINE_ROLE = "arch_line"               # item 56: the arch's broad line
 INNER_PIER_ROLE = "inner_pier_line"        # item 58: up the inner piers, facing the crowd
-RING_BAND_ROLE = "tower_ring_band"         # item 59: the towers' base rings' band, louvre edges and lit flutes
-RING_LOUVRE_ROLE = "tower_ring_louvre"
-RING_GROOVE_ROLE = "tower_ring_groove"
+RING_BAND_ROLE = "tower_ring_band"         # item 59 (brief 60): the white band round each tower's collar
 WALL_SECTORS = 6                           # a drum role's runs: one per drum sector (the rig's sectors)
 WALL_ARCHES = 1                            # the arrival arch's line: one run
-WALL_TOWERS = 3                            # a ring role's runs: one per tower's base ring
+WALL_TOWERS = 3                            # the ring role's runs: one per tower's collar band
 WALL_LINE_RUNS = MappingProxyType({
     BASE_GROOVE_ROLE: (TOPOLOGY_PATH, WALL_SECTORS),
     BAND_ROLE: (TOPOLOGY_PATH, WALL_SECTORS),
@@ -124,8 +126,6 @@ WALL_LINE_RUNS = MappingProxyType({
     ARCH_LINE_ROLE: (TOPOLOGY_PATH, WALL_ARCHES),
     INNER_PIER_ROLE: (TOPOLOGY_PATH, WALL_SECTORS),
     RING_BAND_ROLE: (TOPOLOGY_PATH, WALL_TOWERS),
-    RING_LOUVRE_ROLE: (TOPOLOGY_PATH, WALL_TOWERS),
-    RING_GROOVE_ROLE: (TOPOLOGY_PATH, WALL_TOWERS),
 })
 # Every stadium run: the forks', then the wall's lines in their order
 STADIUM_RUNS = MappingProxyType({
@@ -327,7 +327,7 @@ def section_runs(table):
     return out
 
 
-def venue_checks(ctx):
+def venue_checks(ctx, towers_expected=TOWER_RUNS):
     """The module docstring's venue_checks."""
     present = [k for k in VENUE_SECTIONS if k in ctx.tables and len(ctx.section(k)) > 0]
     runs, domains, tally = [], [], []
@@ -337,7 +337,7 @@ def venue_checks(ctx):
         runs += mine
         domains += list(table.get(DOMAINS_KEY, [])) + list(table.get(WALL_DOMAINS_KEY, []))
         tally.append("%s %d" % (key, len(mine)))
-    towers = TOWER_RUNS if TOWERS_KEY in present else None
+    towers = towers_expected if TOWERS_KEY in present else None
     stadium = None
     if STADIUM_KEY in present and SHOW_KEY in ctx.section(STADIUM_KEY):
         built = {stadium_role(r) for r in runs}

@@ -42,6 +42,7 @@ local ProfileParts = require(folder:WaitForChild(NAME.Parts))
 local ProfileMeshes = require(folder:WaitForChild(NAME.Meshes))
 local Scope = require(ReplicatedStorage:WaitForChild(NAME.Shared):WaitForChild(NAME.Scope))
 local scope = Scope.new()
+local DisplaySpare = require("./DisplaySpare").new(D)
 
 -- the rules' values for the day alone (no star roster needed)
 local R = ProfileRules.new(K, Catalogue, nil)
@@ -127,6 +128,7 @@ local function show(a: Attachment, id: string?)
 		shown[a] = { item = id :: string, model = model }
 	end
 	a:SetAttribute(D.ItemAttribute, if model then id else nil)
+	DisplaySpare.apply(a, model ~= nil)
 end
 
 -- an anchor's index for ordering: its Index, or none (after every indexed one)

@@ -18,7 +18,8 @@ API (seoul_roof's module contract)
                      the tower edges' rows and their measured rib clearance from every other Roof row (WALL_FORKS'
                      fork_clearances(ctx));
                    Towers by seoul_roof_tower_rules: every row at least the slot (seoul_roof.slot_w), but the
-                     shoes, SKY GATE's tip beam and, a Roof row meeting a seat (seoul_roof_fit.seat_boxes: a spring's
+                     shoes, SKY GATE's tip beam, the kit's fin, pilaster and cap stone and, a Roof row meeting a
+                     seat (seoul_roof_fit.seat_boxes: a spring's
                      shoe and member end), a Towers row within two slot widths of that seat may touch, overlapping at
                      most JOINT_TOL; the light line, fills and housings keep LINE_REVEAL off the tip beam;
                    Production: the rings at least dims.RING_CLEAR, the exposed members' rows (s3's rig_envelopes
@@ -26,9 +27,15 @@ API (seoul_roof's module contract)
                      dims.BEAM_GAP, and every other row (fixtures, speakers, pylons, columns, cross members) at least
                      dims.FIXTURE_CLEAR, a Roof row at a seat at least dims.BEAM_GAP from any; the primary hangers
                      and their saddles (the spine-hanger contacts) may touch; the radial trusses (the spines replace them) and answer
-                     137's dropped beams (dims.DROPPED_RIG) are left out (INFO);
-                   and every Roof row over a terrace (the hull of its joint's end points) at least
-                     dims.TERRACE_HEADROOM over its floor (the joint's terrace z)
+                     137's dropped beams (dims.DROPPED_RIG) are left out (INFO); a housed column's rows
+                     (seoul_roof_fit.housed_ranges: its steel stands in the stone the roof meets) are left out of the
+                     rig's FIXTURE_CLEAR over its housed z ranges only (housed_pieces; an INFO line names them), and
+                     keep every other rule;
+                   and every Roof row over a terrace (its ledge outline, the Towers section's Terraces row) at least
+                     dims.TERRACE_HEADROOM over its floor (the row's z)
+      fins       no deck, skin, lattice, curb or edge row (FIN_OWNERS) inside a kit tower's fin
+                 (seoul_roof_fin_holes.KitFins' stone, at dims.TOWER_SAMPLES heights through the row's z range) by
+                 more than JOINT_TOL: the roof's hole round NEEDLE's drum-side fin and GUST's pilasters
       towers     no Roof row inside a tower's outline (the facade's stepped outline, seoul_roof.band_outlines through
                  the row's own z range: dims.TOWER_SAMPLES heights and either side of each recess step) by more than
                  JOINT_TOL, and every Roof row off the seats at least the slot outside it
@@ -47,7 +54,8 @@ API (seoul_roof's module contract)
                  (dims.GLOW) decor and not structural; no brass row (dims.BRASS, the bolt caps) structural; no row
                  both; every row stamped with a Meta row
     The pure parts (rows, solids and values passed in, no ctx), for the suite: solid_of, convex_distance,
-    clearance_lines, terrace_lines, tower_lines, overlap_lines, budget_lines, height_lines, lowest_lines, flag_lines.
+    housed_pieces, housed_line, clearance_lines, terrace_lines, fin_lines, tower_lines, overlap_lines, budget_lines, height_lines, lowest_lines,
+    flag_lines.
 
 The modules' rows are told apart by the section's MODULE_ROWS (each module's first and last Parts row, in MODULES'
 order); when the tables carry none, or its counts don't add up to the section's rows, every row is named ROOF (an INFO
@@ -61,7 +69,7 @@ import math
 import os
 from collections import Counter
 from dataclasses import dataclass
-from typing import Any, Callable, NamedTuple, Optional, Sequence
+from typing import Any, Callable, Mapping, NamedTuple, Optional, Sequence
 
 import seoul_roof as roof
 import seoul_roof_edges as edges   # its house ids' roles: the mouth edge beams' and the tower edges' rows
@@ -77,6 +85,7 @@ import seoul_stadium_checks as sc
 Check = tuple[bool, str]
 Vec = tuple[float, float, float]
 Box3 = tuple[float, float, float, float, float, float]
+Range = tuple[float, float]   # a z range, z0 to z1 (seoul_roof_fit.Range)
 INFO = True
 
 OWN_MODULE = os.path.splitext(os.path.basename(__file__))[0]   # this module's name in seoul_roof.MODULES
@@ -91,6 +100,7 @@ ON_FACE = 1e-6            # studs: a plan point this close to a face's plan poly
 MEMBER_TOL = 0.5          # studs: a member's top-face centre this close to S lies on the deck line (a piece's sag)
 PROBE_SIZE = 1e-6         # studs: a row's plan size shrunk to this leaves its top face's centre (top_centre)
 EPS = 1e-12
+HOUSED_TOL = 1e-6         # studs: a row's end this close to a housed range's end lies on it (the envelope's c +- s/2)
 MAX_LISTED = 5
 
 # the Parts rows' fields (seoul_rows.FIELDS["Parts"] names)
@@ -104,6 +114,8 @@ F_NAME, F_PARENT = "name", "parent"               # the Models rows' fields
 MODEL_COL = {name: i for i, name in enumerate(sr.FIELDS[sr.KEY_MODELS])}
 MODEL_NAME, MODEL_PARENT = MODEL_COL[F_NAME], MODEL_COL[F_PARENT]
 F_MODEL = "model"         # a Parts row's model field
+FIN_OWNERS = ("seoul_roof_ribs", "seoul_roof_deck", "seoul_roof_skin", "seoul_roof_curb",   # the modules a fin's
+              "seoul_roof_edges")                                                         # hole keeps out
 WALL_FORKS = "seoul_stadium_wall_forks"   # w1's fork family and its measured clearances (brief 56), read in the checks
 MOUTH_BEAM = frozenset((edges.C_BEAM, edges.C_CORE, edges.C_END, edges.C_SPRINGER))   # a mouth's structural rows
 MOUTH_TRIM = frozenset((edges.C_LINE, edges.C_LINE_FILL, edges.C_UPLIGHT))   # its light line, fills and housings
@@ -112,9 +124,10 @@ ID, CENTRE, SIZE, YAW = "Id", "C", "S", "Yaw"   # the rig tables' and b3's shoes
 
 # a peer row's class (Solid.tag)
 PEER_DRUM = "drum"
-TOWER_TAGS = (tr.PEER_TOWER, tr.PEER_SHOE, tr.PEER_BEARER)   # a Towers row's classes (seoul_roof_tower_rules)
+TOWER_TAGS = (tr.PEER_TOWER, tr.PEER_SHOE, tr.PEER_BEARER, tr.PEER_STONE)   # a Towers row's classes (seoul_roof_tower_rules)
 PEER_RIG, PEER_RING, PEER_HANGER, PEER_TRUSS, PEER_DROPPED, PEER_EXPOSED = (
     "rig", "ring", "hanger", "truss", "dropped", "exposed")
+PEER_HOUSED = "housed"    # a housed column's row over its housed z range: left out of LBL_RIG only
 EXEMPT = (PEER_TRUSS, PEER_DROPPED)
 EXEMPT_WHY = {PEER_TRUSS: "the radial trusses' rows (the spines replace them; s3's)",
               PEER_DROPPED: "answer 137's dropped beams' rows (dims.DROPPED_RIG; s3's)"}
@@ -169,6 +182,48 @@ def solid_of(row: Sequence[Any], owner: str, index: int, tag: str = "", zones: S
     shape = sr.SHAPE_WEDGE if row[COL[F_SHAPE]] == sr.SHAPE_WEDGE else sr.SHAPE_BOX
     box = _box3(points)
     return Solid(shape, owner, index, points, box, tag, seats_met(box, zones))
+
+
+def _slab(s: Solid, z0: float, z1: float, tag: str, zones: Sequence[Box3]) -> Solid:
+    """A plumb box's piece from z0 to z1 (its bottom corners to z0, its top corners to z1)."""
+    mid = (s.box[2] + s.box[5]) / 2
+    points = tuple((p[0], p[1], z0 if p[2] < mid else z1) for p in s.points)
+    box = _box3(points)
+    return Solid(s.shape, s.owner, s.index, points, box, tag, seats_met(box, zones))
+
+
+def housed_pieces(s: Solid, ranges: Sequence[Range], zones: Sequence[Box3] = ()) -> list[Solid]:
+    """A housed column's row split at its housed z ranges (seoul_roof_fit.housed_ranges, merged): its part in a range
+    tagged PEER_HOUSED, the rest keeping s's tag. A row in a range (within HOUSED_TOL) is one PEER_HOUSED piece; a
+    plumb box (its corners at its bottom and top only) crossing a range's end is cut there, a piece no thicker than
+    HOUSED_TOL dropped; any other row crossing one stays whole with its tag."""
+    lo, hi = s.box[2], s.box[5]
+    if any(z0 - HOUSED_TOL <= lo and hi <= z1 + HOUSED_TOL for z0, z1 in ranges):
+        return [s._replace(tag=PEER_HOUSED)]
+    cuts = sorted({lo, hi} | {z for r in ranges for z in r if lo < z < hi})
+    plumb = s.shape == sr.SHAPE_BOX and all(min(abs(p[2] - lo), abs(p[2] - hi)) <= HOUSED_TOL for p in s.points)
+    if not plumb or len(cuts) == 2:
+        return [s]
+    out = []
+    for z0, z1 in zip(cuts, cuts[1:]):
+        if z1 - z0 <= HOUSED_TOL:
+            continue
+        mid = (z0 + z1) / 2
+        inside = any(a <= mid <= b for a, b in ranges)
+        out.append(_slab(s, z0, z1, PEER_HOUSED if inside else s.tag, zones))
+    return out
+
+
+def housed_line(ranges: Mapping[str, Sequence[Range]], peers: Sequence[Solid]) -> list[Check]:
+    """The INFO line naming the housed columns left out of LBL_RIG over their ranges, with their pieces in reach."""
+    if len(ranges) == 0:
+        return []
+    named = ", ".join("%s z %s" % (key, " and ".join("%.1f to %.1f" % r for r in ranges[key]))
+                      for key in sorted(ranges))
+    n = sum(1 for p in peers if p.tag == PEER_HOUSED)
+    return [(INFO, "roof clear of %s leaves out the housed columns over their housed ranges (seoul_roof_fit."
+             "housed_ranges: the steel stands in the stone the roof meets): %s; %d of their rows' pieces in reach"
+             % (LBL_RIG, named, n))]
 
 
 def _corners_of(s: Solid) -> Sequence[Vec]:
@@ -330,6 +385,8 @@ def rule_of(v: Values, r: Solid, p: Solid) -> Optional[Rule]:
         return Rule(LBL_EXPOSED, v.beam_gap, False)
     if p.tag == PEER_RING:
         return Rule(LBL_RING, v.ring, False)
+    if p.tag == PEER_HOUSED:   # the steel stands in its tower's stone over the range (seoul_roof_fit.housed_ranges)
+        return None
     return Rule(LBL_RIG, v.fixture, False)
 
 
@@ -415,8 +472,8 @@ def clearance_lines(roof_solids: Sequence[Solid], peers: Sequence[Solid], v: Val
 
 class Terrace(NamedTuple):
     key: str
-    region: list[geom.Point2]   # the hull of its joint's terrace end points
-    floor: float                # the joint's terrace z
+    region: list[geom.Point2]   # its ledge's outline (its Terraces row, seoul_roof_fit.terrace_outline_of)
+    floor: float                # the terrace's floor z
 
 
 def _plan_hull(s: Solid) -> list[geom.Point2]:
@@ -434,7 +491,7 @@ def terrace_lines(roof_solids: Sequence[Solid], terraces: Sequence[Terrace], hea
         x1, y1 = max(p[0] for p in t.region), max(p[1] for p in t.region)
         least, worst, over = math.inf, "", 0
         for s in roof_solids:
-            if _plan_box_apart(s.box, x0, y0, x1, y1) or sc.polygon_distance(_plan_hull(s), t.region) > 0.0:
+            if _plan_box_apart(s.box, x0, y0, x1, y1) or plan_gap(_plan_hull(s), t.region) > 0.0:
                 continue
             over += 1
             if s.box[2] - t.floor < least:
@@ -451,6 +508,7 @@ def terrace_lines(roof_solids: Sequence[Solid], terraces: Sequence[Terrace], hea
 GAP_SLACK = 1e-6          # studs over a gap's lower bound before it rules an outline out: far above their rounding
 OutlineAt = Callable[[float], list[geom.Point2]]
 BandOutlines = Callable[[float, float], list[list[geom.Point2]]]
+BandStone = Callable[[float], list[list[geom.Point2]]]
 
 
 class TowerBand(NamedTuple):
@@ -557,6 +615,47 @@ def tower_lines(roof_solids: Sequence[Solid], bands: Sequence[TowerBand], slot: 
         off = "none" if free[1] == "" else "%.3f studs (%s)" % free
         out.append((ok, "roof outside %s: least %.3f studs outside its outline (%s; at most %g in), off the seats "
                     "least %s (the slot %g)" % (band.key, inside[0], inside[1], tol, off, slot)))
+    return out
+
+
+class FinBand(NamedTuple):
+    key: str
+    stone: BandStone             # z -> the tower's fins' stone outlines there (seoul_roof_fin_holes.KitFins.stone)
+    samples: int                 # heights sampled through a row's z range (dims.TOWER_SAMPLES)
+
+
+def _fin_gap(s: Solid, band: FinBand) -> float:
+    """The least plan_gap from the row's footprint to the tower's fins at its heights (inf where none holds)."""
+    hull: Optional[list[geom.Point2]] = None
+    least = math.inf
+    for k in range(band.samples):
+        z = s.box[2] + (s.box[5] - s.box[2]) * k / (band.samples - 1)
+        for outline in band.stone(z):
+            hull = _plan_hull(s) if hull is None else hull
+            least = min(least, plan_gap(hull, outline))
+    return least
+
+
+def fin_lines(roof_solids: Sequence[Solid], bands: Sequence[FinBand], owners: Sequence[str], tol: float
+              ) -> list[Check]:
+    """No row of the owners inside a kit tower's fin by more than tol (module docstring)."""
+    out: list[Check] = []
+    mine = [s for s in roof_solids if s.owner in owners]
+    for band in bands:
+        if len(mine) == 0:
+            out.append((INFO, "roof out of %s's fins: no %s rows measured" % (band.key, ", ".join(owners))))
+            continue
+        pts = [p for s in mine for z in (s.box[2], s.box[5]) for o in band.stone(z) for p in o]
+        if len(pts) == 0:
+            out.append((INFO, "roof out of %s's fins: none at the rows' heights" % band.key))
+            continue
+        x0, y0 = min(p[0] for p in pts) - tol, min(p[1] for p in pts) - tol
+        x1, y1 = max(p[0] for p in pts) + tol, max(p[1] for p in pts) + tol
+        gaps = sorted((_fin_gap(s, band), s.owner, s.index) for s in mine if not _plan_box_apart(s.box, x0, y0, x1, y1))
+        inside = [g for g in gaps if g[0] < -tol]
+        least = "none near" if len(gaps) == 0 else "least %.3f studs outside (%s row %d)" % gaps[0]
+        out.append((len(inside) == 0, "roof out of %s's fins: %d %s rows inside past %g (%s); %s"
+                    % (band.key, len(inside), "/".join(owners), tol, inside[:MAX_LISTED], least)))
     return out
 
 
@@ -869,10 +968,12 @@ def _model_names(models: Sequence[Sequence[Any]], index: int) -> list[str]:
 
 
 def peer_solids(tables: dict[str, Any], owner: str, tag_of: Callable[[str, str], str], region: Box3, pad: float,
-                zones: Sequence[Box3], family: Optional[fr.Family] = None) -> list[Solid]:
+                zones: Sequence[Box3], family: Optional[fr.Family] = None,
+                housed: Optional[Mapping[str, Sequence[Range]]] = None) -> list[Solid]:
     """A section's rows within pad of the region (the box round the Roof rows) as Solids, tag_of(archive id, Meta
     component) their class, but a row in the wall's fork family (when family is passed) classed by seoul_roof_fork_rules.in_family; a
-    row is first kept or left by its bounding sphere, before its corners are found."""
+    row is first kept or left by its bounding sphere, before its corners are found. A PEER_RIG row whose archive id is
+    in housed (seoul_roof_fit.housed_ranges) is split by housed_pieces."""
     if sr.KEY_PARTS not in tables:
         return []
     decoded = sr.reader(tables).decoded()
@@ -893,16 +994,20 @@ def peer_solids(tables: dict[str, Any], owner: str, tag_of: Callable[[str, str],
             tag = fr.in_family(family, names[model], m[META_COMPONENT])
         if tag == "":
             tag = tag_of("", "") if m is None else tag_of(m[META_SOURCE], m[META_COMPONENT])
-        out.append(solid_of(row, owner, i, tag, zones))
+        solid = solid_of(row, owner, i, tag, zones)
+        if housed is not None and m is not None and tag == PEER_RIG and m[META_SOURCE] in housed:
+            out += housed_pieces(solid, housed[m[META_SOURCE]], zones)
+        else:
+            out.append(solid)
     return out
 
 
-def _terraces(ins: Any) -> list[Terrace]:
+def _terraces(tables: dict[str, Any], ins: Any) -> list[Terrace]:
     out = []
     for t in ins.towers:
-        terrace = t.joint[stadium.J_TERRACE]
-        pts = [p for e in terrace[stadium.T_ENDS] for p in (e[stadium.E_INNER], e[stadium.E_OUTER])]
-        out.append(Terrace(t.key, sc.hull([(p[0], p[1]) for p in pts]), terrace[stadium.T_Z]))
+        terrace = fit.terrace_outline_of(tables, t.key)
+        if terrace is not None:
+            out.append(Terrace(t.key, terrace[0], terrace[1]))
     return out
 
 
@@ -951,18 +1056,22 @@ def _clearance(ctx: Any, ins: Any, dims: Any, solids: list[Solid], zones: list[B
     if family is not None:
         v = v._replace(rib=family.rib, tower_edge=family.tower_edge)
     peers: list[Solid] = []
+    housed: Mapping[str, Sequence[Range]] = {}
     if len(solids) > 0:
         region = (min(s.box[0] for s in solids), min(s.box[1] for s in solids), min(s.box[2] for s in solids),
                   max(s.box[3] for s in solids), max(s.box[4] for s in solids), max(s.box[5] for s in solids))
-        exposed = [e[ID] for e in roof.rig_envelopes(ctx) if fit.EXPOSED in e]
+        envelopes = roof.rig_envelopes(ctx)
+        exposed = [e[ID] for e in envelopes if fit.EXPOSED in e]
         tags = production_tags(ctx.tables.get(PRODUCTION, {}), dims, exposed)
+        housed = fit.housed_ranges(ctx, envelopes)
         near_seats = grown_zones(zones, 2 * v.slot)   # brief 46 item 15: Towers rows within two slot widths of a
                                                       # seat count as at that seat
         for key, tag_of, seats in ((STADIUM, lambda *_: PEER_DRUM, zones), (TOWERS, tr.tower_tag, near_seats),
                                    (PRODUCTION, lambda source, _: tags.get(source, PEER_RIG), zones)):
             peers += peer_solids(ctx.tables.get(key, {}), key, tag_of, region, reach(v), seats,
-                                 family if key == STADIUM else None)
-    return clearance_lines(solids, peers, v) + terrace_lines(solids, _terraces(ins), dims.TERRACE_HEADROOM)
+                                 family if key == STADIUM else None, housed if key == PRODUCTION else None)
+    return (clearance_lines(solids, peers, v) + housed_line(housed, peers) +
+            terrace_lines(solids, _terraces(ctx.tables, ins), dims.TERRACE_HEADROOM))
 
 
 def checks(ctx: Any, tables: dict[str, Any], shell: Any, dims: Any) -> list[Check]:
@@ -979,6 +1088,9 @@ def checks(ctx: Any, tables: dict[str, Any], shell: Any, dims: Any) -> list[Chec
     bands = [TowerBand(t.key, t.outline_at, dims.TOWER_SAMPLES, _held_outlines(t)) for t in ins.towers]
     out = _clearance(ctx, ins, dims, solids, zones, family)
     out += tower_lines(solids, bands, ins.slot_w, JOINT_TOL)
+    fins = [FinBand(t.key, t.fins.stone, dims.TOWER_SAMPLES) for t in ins.towers if t.fins is not None]
+    out += (fin_lines(solids, fins, FIN_OWNERS, JOINT_TOL) if attributed else
+            [(INFO, "roof out of the fins: the rows can't be told apart by module, so none is measured")])
     out += overlap_lines(rows, owner, JOINT_TOL, leftovers_of(shell, dims))
     if not attributed:
         why = ("the tables carry no %s" % roof.MODULE_ROWS if recorded is None else

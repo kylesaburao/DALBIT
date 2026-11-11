@@ -5,7 +5,7 @@ resolves them from (SeoulRowsRead's finishOf): "P:<entry>" Kit.Palette (KitPalet
 Python 3, stdlib plus seoul_rows, seoul_below_luau's table readers and studio/gates/kit_source.py (Kit's text).
 
 A swatch is { material, colour, Transparency?, Reflectance? }: its material the first item, an Enum.Material name
-(`M.<name>`, or `Kit.Palette.<entry>[1]`, that entry's), its transparency the Transparency field (0 when absent). An
+(`M.<name>`, or `Kit.Palette.<entry>[1]`, that entry's), its transparency the Transparency field (0 when absent; a literal, or `Kit.Palette.<entry>.Transparency`). An
 entry may name another swatch (`Kit.Palette.<entry>`, `Kit.Finish.<entry>`).
 
 API
@@ -39,6 +39,7 @@ KIT_TABLE_HEADER = r"^Kit\.%s\s*=\s*\{"
 KIT_FINISH_LINE = r"^Kit\.Finish\.%s\s*=\s*(.+)$"
 FINISH_TABLE = "Finish"           # Kit[table]'s finish table (SeoulNames.Rows' FinishTable)
 TRANSPARENCY = "Transparency"
+FIELD_REFERENCE = re.compile(r"^Kit\.Palette\.(\w+)\.Transparency$")   # a field naming a palette swatch's value
 MATERIAL = re.compile(r"^M\.(\w+)$")                              # local M = Enum.Material
 REFERENCE = re.compile(r"^Kit\.(Palette|Finish)\.(\w+)(\[1\])?$")  # another swatch, or its material
 PALETTE_TABLE = "Palette"              # a REFERENCE into Kit.Palette (else Kit.Finish)
@@ -113,8 +114,21 @@ class Finishes:
         found = MATERIAL.match(first)
         material = found.group(1) if found is not None else self._resolve(first, depth + 1)[0]
         fields = LV.luau_fields(src)
-        transparency = float(fields[TRANSPARENCY]) if TRANSPARENCY in fields else 0.0
+        transparency = self._number(fields[TRANSPARENCY], depth) if TRANSPARENCY in fields else 0.0
         return material, transparency
+
+    def _number(self, text: str, depth: int) -> float:
+        """A swatch field's number: a literal, or another swatch's Transparency named as Kit.Palette.<entry>.Transparency
+        (one value with one home: a finish taking the house glass's transparency)."""
+        text = text.strip()
+        ref = FIELD_REFERENCE.match(text)
+        if ref is None:
+            return float(text)
+        entry = ref.group(1)
+        target = self._palette.get(entry)
+        if target is None:
+            _fail("no Kit.%s.%s" % (PALETTE_TABLE, entry))
+        return self._resolve(target, depth + 1)[1]
 
     def swatch(self, key: str) -> tuple:
         """(material name, transparency) of a finish key."""

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """The design towers' lit lines (brief 42, s4; answers 63, 74, 82, 85, 86, 95, 101 and 102): a module of
 seoul_towers.py's section (MODULES), which loads it with runpy and calls `add(ctx, rows, towers)` then
-`checks(ctx, tables)`. It builds only for towers whose record source is seoul_towers_loft.DESIGN; the archive towers
-keep seoul_towers_frame's megaframe. Answer 85: no unlit member stands; every part here is a lit line.
+`checks(ctx, tables)`. It builds only for towers whose record source is seoul_towers_loft.DESIGN and that are off the
+kit (seoul_towers.design_towers: a kit tower's show lines are its module's); the archive towers keep
+seoul_towers_frame's megaframe. Answer 85: no unlit member stands; every part here is a lit line.
 
 Each lit line is one run (the contract agreed with s3, as the rig's LED strips):
 - its own Model (Persistent, under its tower's model, named by the run id), listed in the section's Show.Runs as
@@ -624,7 +625,7 @@ BUILDERS = {NEEDLE: lambda ctx, runs, record: ribbons(ctx, runs, record),
 
 
 def add(ctx, rows, towers):
-    design = [t for t in towers if t["source"] == TL.DESIGN]
+    design = ST.design_towers(towers, Path(__file__).stem)
     if not design:
         return {}
     ids = TR.HouseIds()

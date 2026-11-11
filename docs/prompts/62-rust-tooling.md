@@ -60,7 +60,11 @@ tools move by "Full rewrite per tool"; the owner is "New builder b4" (no test pl
 4. **Beside 3, by helpers:** `which_suites` rewritten whole with narrower selection (it reads which Kit section and
    which plan page a change touches, so a Kit.Sound edit runs the sound and club suites, not seoul_plan_check), parity
    first on the current cases, then the narrowing; the cache crate.
-5. Later tools, one at a time, by measured run time: district_plan, render_plan, the gate's runner.
+5. **Every other building generator, re-architected the same way** (the user, 2026-11-11: "I want this improved process
+   to be applied to all building scripts now and in the future"; `docs/ops/rules.md` "Construction architecture"):
+   district_plan, skygarden_plan, skyceiling_plan, render_plan and the remaining `*_plan.py`, one at a time after
+   seoul, each as a Rust crate on the shared kernel and graph, with item 3's acceptance (no byte parity). Then the
+   gate's runner (byte parity).
 
 ## Report
 
