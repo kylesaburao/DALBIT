@@ -258,6 +258,48 @@ test("the new front verbs have words, offers in the panel's order and a gap each
 	eq(out[1].id .. out[2].id .. out[3].id, Offer.HoldBack .. Offer.SeatVip .. Offer.PourTower, "in the panel's order")
 end)
 
+test(
+	"the guest floor sends a guest to a worked post only after the window with no guest: none early, none unworked",
+	function()
+		local f = FrontRules.newFloor()
+		FrontRules.floorSync(f, { Bar = true, Coat = false }, 100)
+		eq(#FrontRules.floorDue(f, 219, 120), 0, "a guest every two minutes, not sooner")
+		local due = FrontRules.floorDue(f, 220, 120)
+		eq(#due, 1, "the window ends")
+		eq(due[1], "Bar", "only the worked post")
+		FrontRules.floorJob(f, "Coat", 200)
+		eq(#FrontRules.floorDue(f, 221, 120), 1, "a job at an unworked post opens nothing")
+	end
+)
+
+test(
+	"a natural guest restarts the window and a post left forgets it: a floor guest on top would double the crowd",
+	function()
+		local f = FrontRules.newFloor()
+		FrontRules.floorSync(f, { Wave = true }, 0)
+		FrontRules.floorJob(f, "Wave", 100)
+		eq(#FrontRules.floorDue(f, 219, 120), 0, "the job at 100 holds it off until 220")
+		eq(#FrontRules.floorDue(f, 220, 120), 1)
+		FrontRules.floorSync(f, {}, 230)
+		eq(#FrontRules.floorDue(f, 999, 120), 0, "no player on the post: no change")
+		FrontRules.floorSync(f, { Wave = true }, 1000)
+		eq(#FrontRules.floorDue(f, 1119, 120), 0, "a post worked again starts a fresh window")
+		FrontRules.floorSync(f, { Wave = true }, 1050)
+		eq(#FrontRules.floorDue(f, 1119, 120), 0, "a sync of a worked post keeps its window")
+		eq(#FrontRules.floorDue(f, 900, 120), 0, "a clock gone back makes none due")
+	end
+)
+
+test("the guest floor is the user's two minutes and names three posts", function()
+	local f = FrontConfig.build({ Palette = { Brass = 1, Hood = 3 } }, { AVATAR_H = 5.5 })
+	eq(f.GuestFloorSeconds, 120, "two minutes")
+	eq(
+		f.Posts.Coat ~= f.Posts.Wave and f.Posts.Wave ~= f.Posts.Bar and f.Posts.Coat ~= f.Posts.Bar,
+		true,
+		"distinct posts"
+	)
+end)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("front tests failed: " .. table.concat(failed, "; "))

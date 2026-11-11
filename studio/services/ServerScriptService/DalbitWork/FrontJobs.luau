@@ -4,6 +4,7 @@
 -- takes) and the DJ's DROP. The rules are ReplicatedStorage.DalbitWork's FrontRules and JobRules, the values FrontConfig's (WorkConfig.Front),
 -- the rail FrontCoats'. ModuleScript at ServerScriptService.DalbitWork.FrontJobs.
 --
+-- A worked post that sees no guest for FrontConfig.GuestFloorSeconds gets one from ClubFront.visit (the guest floor, FrontRules.floor*).
 -- Guests come to the roles through ClubFront's slots (the club's, found by a nil-safe watch): ClubFront.arrive gives an
 -- arriving club guest the stops it makes, ClubFront.leaving tells it is on its way out. Every stop is asked only while a player
 -- works the chip it serves, one in CoatOneIn (the coat counter) or BarOneIn (the bar) of the arrivals, at most one per Gap
@@ -58,6 +59,7 @@ export type Worker = {
 export type ClubFront = {
 	arrive: ((npc: any) -> { any })?,
 	leaving: ((npc: any) -> ())?,
+	visit: ((make: (npc: any) -> { any }) -> boolean)?,
 	beatOf: ((key: string) -> { phrases: { number }, bpm: number }?)?,
 }
 export type Hooks = {
@@ -116,6 +118,7 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 	local workers: { [Player]: Worker } = {}
 	local gates: { [Player]: { [string]: number } } = {}
 	local rail = FrontRules.newRail(F.Rail.Slots)
+	local floor = FrontRules.newFloor()
 	local coatQ, waveQ, welcomeQ, orderQ =
 		FrontRules.newQueue(), FrontRules.newQueue(), FrontRules.newQueue(), FrontRules.newQueue()
 	-- by the club's NPC records: each entry is cleared when its stop finishes or its coat is lifted
@@ -129,7 +132,7 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 	local counts = { coat = 0, bar = 0, orders = 0 }
 	local drinks = FrontRules.drinks(ctx.items, F.BarPlace, F.BarClass, F.BarSkip)
 	local plan = (ctx.Plan :: unknown) :: { [string]: unknown }
-	local floor = plan.Z_LOWER
+	local floorZ = plan.Z_LOWER
 
 	local rack: { coats: FrontCoats.Coats? } = { coats = nil }
 	rack.coats = FrontCoats.new({
@@ -175,12 +178,12 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 	for _, name in { F.Places.Podium, F.Places.Coat } do
 		local r = placeRect(name)
 		if r ~= nil then
-			stands[name] = Kit.world((r[1] + r[3]) / TWO, r[2] - F.StandOff, floor)
+			stands[name] = Kit.world((r[1] + r[3]) / TWO, r[2] - F.StandOff, floorZ)
 		end
 	end
 	local barRect, barFront = placeRect(F.Places.Bar), FrontRules.numberOf(plan, F.Places.BarFront)
 	if barRect ~= nil and barFront ~= nil then
-		stands[F.Places.Bar] = Kit.world(barFront + F.StandOff, (barRect[2] + barRect[4]) / TWO, floor)
+		stands[F.Places.Bar] = Kit.world(barFront + F.StandOff, (barRect[2] + barRect[4]) / TWO, floorZ)
 	end
 	local ledgeRect = placeRect(F.Places.Ledge)
 
@@ -266,35 +269,113 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 		return barWorker() ~= nil
 	end
 
+	-- the stop of each post for npc, nil when the post has none now; each counts as a natural guest for the floor
+	local function waveStop(npc: Npc, now: number): any
+		local podium: Vector3? = stands[F.Places.Podium]
+		if podium == nil or workerWith(Offer.WaveIn) == nil then
+			return nil
+		end
+		FrontRules.floorJob(floor, F.Posts.Wave, now)
+		return stopOf(podium, waveQ, npc, hasWave)
+	end
+	local function coatStop(npc: Npc, now: number): any
+		local counter: Vector3? = stands[F.Places.Coat]
+		if counter == nil or workerWith(Offer.TakeCoat) == nil or FrontRules.full(rail) then
+			return nil
+		end
+		FrontRules.floorJob(floor, F.Posts.Coat, now)
+		return stopOf(counter, coatQ, npc, hasCoat)
+	end
+	local function orderStop(npc: Npc, now: number): any
+		local bar: Vector3? = stands[F.Places.Bar]
+		if bar == nil or barWorker() == nil or #drinks == 0 then
+			return nil
+		end
+		counts.orders += 1
+		local drink = FrontRules.pick(drinks, counts.orders)
+		if drink == nil then
+			return nil
+		end
+		FrontRules.floorJob(floor, F.Posts.Bar, now)
+		drinkOf[npc] = drink
+		return stopOf(bar, orderQ, npc, hasBar)
+	end
+
 	local function arrive(npc: Npc): { any }
 		local now = os.clock()
 		local out: { any } = {}
-		local podium: Vector3? = stands[F.Places.Podium]
-		if podium ~= nil and workerWith(Offer.WaveIn) ~= nil and spend(Offer.WaveIn, Gate.Wave, now) then
-			table.insert(out, stopOf(podium, waveQ, npc, hasWave))
+		if workerWith(Offer.WaveIn) ~= nil and spend(Offer.WaveIn, Gate.Wave, now) then
+			local stop = waveStop(npc, now)
+			if stop ~= nil then
+				table.insert(out, stop)
+			end
 		end
-		local counter: Vector3? = stands[F.Places.Coat]
-		if counter ~= nil and workerWith(Offer.TakeCoat) ~= nil and not FrontRules.full(rail) then
+		if workerWith(Offer.TakeCoat) ~= nil and not FrontRules.full(rail) then
 			counts.coat += 1
 			if
 				FrontRules.oneIn(FrontRules.unit(counts.coat), F.CoatOneIn) and spend(Offer.TakeCoat, Gate.Coat, now)
 			then
-				table.insert(out, stopOf(counter, coatQ, npc, hasCoat))
+				local stop = coatStop(npc, now)
+				if stop ~= nil then
+					table.insert(out, stop)
+				end
 			end
 		end
-		local bar: Vector3? = stands[F.Places.Bar]
-		if bar ~= nil and barWorker() ~= nil and #drinks > 0 then
+		if barWorker() ~= nil then
 			counts.bar += 1
 			if FrontRules.oneIn(FrontRules.unit(counts.bar), F.BarOneIn) then
-				counts.orders += 1
-				local drink = FrontRules.pick(drinks, counts.orders)
-				if drink ~= nil then
-					drinkOf[npc] = drink
-					table.insert(out, stopOf(bar, orderQ, npc, hasBar))
+				local stop = orderStop(npc, now)
+				if stop ~= nil then
+					table.insert(out, stop)
 				end
 			end
 		end
 		return out
+	end
+
+	-- the guest floor: the posts with a player on them now
+	local function workedPosts(): { [string]: boolean }
+		return {
+			[F.Posts.Wave] = workerWith(Offer.WaveIn) ~= nil,
+			[F.Posts.Coat] = workerWith(Offer.TakeCoat) ~= nil,
+			[F.Posts.Bar] = barWorker() ~= nil,
+		}
+	end
+
+	-- the guest floor's own stop for a post
+	local stopFor: { [string]: (npc: Npc, now: number) -> any } = {
+		[F.Posts.Wave] = waveStop,
+		[F.Posts.Coat] = coatStop,
+		[F.Posts.Bar] = orderStop,
+	}
+
+	-- a post with no natural guest for GuestFloorSeconds gets one guest from the club, who makes only that post's stop; its
+	-- window starts again whether or not the club could send one, so a refusal is said once, not every tick
+	local function stepFloor(now: number)
+		FrontRules.floorSync(floor, workedPosts(), now)
+		for _, post in FrontRules.floorDue(floor, now, F.GuestFloorSeconds) do
+			FrontRules.floorJob(floor, post, now)
+			local club = hooks.club
+			local visit = if club ~= nil then club.visit else nil
+			if visit == nil then
+				ctx.say(
+					"floor:" .. post,
+					"DalbitWork.FrontJobs: the club sends no visitor, so the " .. post .. " post gets no floor guest"
+				)
+			else
+				local make = stopFor[post]
+				local sent = visit(function(npc: Npc): { any }
+					local stop = make(npc, os.clock())
+					return if stop ~= nil then { stop } else {}
+				end)
+				if not sent then
+					ctx.say(
+						"floor-body:" .. post,
+						"DalbitWork.FrontJobs: the club could not bring a guest to the " .. post .. " post"
+					)
+				end
+			end
+		end
 	end
 
 	local function modelOf(npc: Npc): Model?
@@ -552,6 +633,7 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 	local function step(now: number)
 		stepLedge(now)
 		stepRail(now)
+		stepFloor(now)
 	end
 
 	-- a RISER pressed on a deck zone: a DROP job for its DJ when it lands on a phrase start of the zone's track

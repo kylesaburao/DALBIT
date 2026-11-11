@@ -35,7 +35,14 @@
 --   FrontRules.offers(s) -> { Offer }       the front prompts: s = { verbs (the chip's, a set of WorkNames.Verb), ready (a set
 --                                           of WorkNames.Offer names a guest is waiting for), at = each offer's place }
 --                                           each { id, verb, at } for a ready verb the chip has, in a panel's order
--- Types: Rail, Coat, Queue, Offer (JobRules.Offer), Item (a MenuData item's key, class and places), SeatView, Booth, OfferState.
+--   FrontRules.newFloor() -> Floor         the guest floor's book: per worked post, when a guest last came or the post opened
+--   FrontRules.floorSync(floor, worked, now)  worked (a set of post names) are the posts with a player on them now: a newly
+--                                           worked post starts its window at now, an unworked one is forgotten
+--   FrontRules.floorJob(floor, post, now)   a guest came to post (a natural job or the floor's own): its window starts again;
+--                                           nothing for an unworked post
+--   FrontRules.floorDue(floor, now, window) -> { string }  the worked posts that saw no guest for window seconds, sorted; a
+--                                           clock gone back makes none due
+-- Types: Floor, Rail, Coat, Queue, Offer (JobRules.Offer), Item (a MenuData item's key, class and places), SeatView, Booth, OfferState.
 local JobRules = require("./JobRules")
 local WorkNames = require("./WorkNames")
 
@@ -46,6 +53,7 @@ local FrontRules = {}
 local GOLDEN = 0.6180339887498949 -- the conjugate of the golden ratio: n * GOLDEN mod 1 spreads evenly whatever n counts to
 
 export type Coat = { slot: number, ticket: number, owner: any }
+export type Floor = { since: { [string]: number } }
 export type Rail = { slots: number, hooks: { [number]: Coat }, issued: number }
 export type Queue = { ids: { any }, since: { [any]: number } }
 export type Offer = JobRules.Offer
@@ -71,6 +79,40 @@ local ORDER: { string } = {
 
 function FrontRules.allow(last: number?, now: number, gap: number): boolean
 	return last == nil or (now >= last and now - last >= gap)
+end
+
+function FrontRules.newFloor(): Floor
+	return { since = {} }
+end
+
+function FrontRules.floorSync(floor: Floor, worked: { [string]: boolean }, now: number)
+	for post in floor.since do
+		if worked[post] ~= true then
+			floor.since[post] = nil
+		end
+	end
+	for post, on in worked do
+		if on and floor.since[post] == nil then
+			floor.since[post] = now
+		end
+	end
+end
+
+function FrontRules.floorJob(floor: Floor, post: string, now: number)
+	if floor.since[post] ~= nil then
+		floor.since[post] = now
+	end
+end
+
+function FrontRules.floorDue(floor: Floor, now: number, window: number): { string }
+	local out: { string } = {}
+	for post, since in floor.since do
+		if now >= since and now - since >= window then
+			table.insert(out, post)
+		end
+	end
+	table.sort(out)
+	return out
 end
 
 function FrontRules.oneIn(unit: number, n: number): boolean

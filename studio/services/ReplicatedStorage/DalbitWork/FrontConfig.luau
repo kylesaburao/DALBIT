@@ -7,6 +7,7 @@
 --   FrontConfig.build(kit, plan) -> Front   the frozen section WorkConfig.build puts at Config.Front. kit is the Palette
 --       finishes it reads and plan the AVATAR_H and the places' rects { x0, y0, x1, y1 } (FrontKit and FrontPlan below)
 --   FrontConfig.Gate    the kinds of job the gaps rate-limit (Coat, Wave, Hold, Welcome, Seat, Pour, Drop)
+--   Front.GuestFloorSeconds, Front.Posts   the guest floor's window and the names of the posts it keeps
 -- Types: Front, Places, FrontKit, FrontPlan.
 export type Rect = { number }
 export type Finish = unknown
@@ -23,6 +24,8 @@ export type Front = {
 	Places: Places,
 	Gap: { [string]: number },
 	AutoSeconds: number,
+	GuestFloorSeconds: number,
+	Posts: { Coat: string, Wave: string, Bar: string },
 	CoatOneIn: number,
 	BarOneIn: number,
 	BarPlace: string,
@@ -102,6 +105,11 @@ function FrontConfig.build(kit: FrontKit, plan: FrontPlan): Front
 		-- how long a guest waits at the counter or the podium before it walks on by itself, so nothing ever stalls (the
 		-- brief's twenty seconds for WAVE IN; the coat counter's wait is the same)
 		AutoSeconds = 20,
+		-- a worked coat check, podium or ECLIPSE bar sees a guest at least this often (the user's rule, brief 61 item 58, two
+		-- minutes) even at a Low crowd; a floor guest is sent when no natural job came within it
+		GuestFloorSeconds = 120,
+		-- the posts the floor keeps by name (the keys of FrontRules.floor)
+		Posts = { Coat = "Coat", Wave = "Wave", Bar = "Bar" },
 		-- of the arrivals asked while a gate is open: one in CoatOneIn stops at the coat counter ("some of them"), one in
 		-- BarOneIn walks to the bar and orders (the brief's one in twenty)
 		CoatOneIn = 3,
