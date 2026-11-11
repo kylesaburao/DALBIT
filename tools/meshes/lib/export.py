@@ -5,6 +5,7 @@ the item's frame and units; the game places the MeshPart there. Roblox -> Blende
 -> (x, y, z) with Blender's default FBX axes (forward -Z, up Y). File coordinates are studs: one Blender unit, one FBX
 unit (no unit scaling).
 """
+import hashlib
 import json
 import os
 import re
@@ -81,6 +82,24 @@ def to_liquid_frame(ctx, obj):
     obj.data.transform(frames.P4 @ cf.inverted() @ frames.P4.inverted())
 
 
+HASH_DIGITS = 5  # rounding before hashing, so float noise between identical builds doesn't count as a difference
+
+
+def geometry_hash(obj):
+    """A hash of every face corner's position and UV, in loop order. A mesh shared by several items (one upload, each
+    item's own maps) must hash the same in each, or one item's maps would sit on another item's UV layout."""
+    me = obj.data
+    uv = me.uv_layers.active.data if me.uv_layers.active else None
+    h = hashlib.sha1()
+    for loop in me.loops:
+        co = me.vertices[loop.vertex_index].co
+        parts = [round(c, HASH_DIGITS) for c in co]
+        if uv is not None:
+            parts += [round(c, HASH_DIGITS) for c in uv[loop.index].uv]
+        h.update(repr(parts).encode())
+    return h.hexdigest()[:16]
+
+
 def export_item(ctx, objs, maps_by_obj, directory, size_px, swatch_dir):
     """Exports every textured and glow mesh; returns the item's manifest (a dict, also written as manifest.json)."""
     meshes = []
@@ -93,6 +112,7 @@ def export_item(ctx, objs, maps_by_obj, directory, size_px, swatch_dir):
             to_liquid_frame(ctx, obj)
         lo, hi = frames.bbox_roblox([obj])
         tris = geometry.tri_count([obj])
+        ghash = geometry_hash(obj)
         fbx = os.path.join(directory, obj.name + ".fbx")
         export_fbx(obj, fbx)
         r_lo, r_hi = reimport_box(fbx)
@@ -113,6 +133,7 @@ def export_item(ctx, objs, maps_by_obj, directory, size_px, swatch_dir):
             "box_size": [(h - l) / ctx.unit for l, h in zip(lo, hi)],
             "box_centre": [(h + l) / 2 / ctx.unit for l, h in zip(lo, hi)],
             "reimport_error_studs": err,
+            "geometry_hash": ghash,
         }
         if kind == ctxmod.KIND_GLOW:
             entry["glow_finish"] = obj["glow_finish"]
@@ -135,12 +156,16 @@ def upload_rows(out_root):
     """One row per file the user uploads, from every manifest under out_root: (upload name, type, file relative to
     out_root, item id). A swatch appears once, its item column "shared"."""
     rows = {}
+    hashes = {}
     for item in sorted(os.listdir(out_root)):
         path = os.path.join(out_root, item, MANIFEST)
         if not os.path.isfile(path):
             continue
         m = json.load(open(path))
         for mesh in m["meshes"]:
+            first = hashes.setdefault(mesh["name"], (mesh.get("geometry_hash"), m["item"]))
+            assert first[0] == mesh.get("geometry_hash"), "shared mesh %s differs between %s and %s (positions or UVs)" % (
+                mesh["name"], first[1], m["item"])
             rows.setdefault(mesh["name"], (mesh["name"], UPLOAD_MESH, os.path.join(item, mesh["file"]), m["item"]))
             for mp in mesh["maps"].values():
                 rows.setdefault(mp["upload"], (mp["upload"], UPLOAD_IMAGE, os.path.normpath(os.path.join(item, mp["file"])),
