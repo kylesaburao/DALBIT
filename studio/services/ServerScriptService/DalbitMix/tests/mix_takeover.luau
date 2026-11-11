@@ -61,6 +61,8 @@ local HOUSE_KEY, QUIET_INTRO_KEY = "MusicDj", "DjAfterhours"
 local HOUSE_STARTED = 60 -- seconds the house track had played when the hall was handed over
 local OFF_PHASE = MixConfig.Judge.SampleSeconds * 1.2 -- a tick step off the analysis's knots
 local LINE_TICK = 1 -- seconds between the line's own ticks, as Mix.server runs them
+-- a DJ's PAUSE silences the hall: the house fills after the silence rule's own wait and the pause's grace, whichever is longer
+local PAUSE_FILL = math.max(MixConfig.Silence.FillSeconds, MixConfig.Silence.PauseGraceSeconds)
 
 local cache: { [string]: MixDecks.TrackInfo } = {}
 local function trackInfo(key: string): MixDecks.TrackInfo?
@@ -279,7 +281,7 @@ test(
 		run(rig, OFF_PHASE)
 		press(rig, NEXT, Verb.Pause, Deck.A)
 		expect(playing(rig, Deck.A) == false, "the next DJ's press was refused")
-		run(rig, MixConfig.Silence.FillSeconds + OFF_PHASE * 2)
+		run(rig, PAUSE_FILL + OFF_PHASE * 2)
 		expect(#rig.filled >= 1, "the silence rule stayed off once the next DJ held the decks")
 	end
 )
@@ -313,7 +315,7 @@ test(
 		lineOf(rig).takeDecks(DJ)
 		run(rig, MixConfig.Takeback.HandLeadSeconds + LINE_TICK)
 		press(rig, DJ, Verb.Pause, Deck.A)
-		run(rig, MixConfig.Silence.FillSeconds * 6)
+		run(rig, PAUSE_FILL + MixConfig.Silence.FillSeconds * 6)
 		expect(#rig.filled == 1, "filled " .. #rig.filled .. " times, not once")
 		expect(#rig.unseated == 0, "the turn ended: " .. table.concat(rig.unseated, ", "))
 		expect(#rig.releases == 0, "the house took the hall back")
@@ -359,10 +361,10 @@ test(
 		lineOf(rig).takeDecks(DJ)
 		run(rig, MixConfig.Takeback.HandLeadSeconds + LINE_TICK)
 		press(rig, DJ, Verb.Pause, Deck.A)
-		run(rig, MixConfig.Silence.FillSeconds + LINE_TICK)
+		run(rig, PAUSE_FILL + LINE_TICK)
 		expect(#rig.filled == 1 and playing(rig, Deck.A) == true, "the first fill did not play on deck A")
 		press(rig, DJ, Verb.Pause, Deck.A)
-		run(rig, MixConfig.Silence.FillSeconds + LINE_TICK)
+		run(rig, PAUSE_FILL + LINE_TICK)
 		expect(#rig.filled == 2 and #rig.unseated == 1, "the second fill did not end the turn")
 		local info = trackInfo(rig.attrs[Attr.key(Deck.A, Attr.Deck.Track)] :: string)
 		local anchor = rig.attrs[Attr.key(Deck.A, Attr.Deck.Anchor)] :: number
@@ -388,6 +390,35 @@ local function soloOnAir(): Rig
 	run(rig, LINE_TICK * 2) -- clear of the break's quiet tail
 	return rig
 end
+test(
+	"a DJ's PAUSE of the only playing deck gets Silence.PauseGraceSeconds before the house fills (the house filled 4 s after a pause)",
+	function()
+		local rig = soloOnAir()
+		press(rig, DJ, Verb.Pause, Deck.A)
+		local grace = MixConfig.Silence.PauseGraceSeconds
+		run(rig, grace - LINE_TICK)
+		expect(#rig.filled == 0, "the house filled inside the pause's grace")
+		run(rig, LINE_TICK + OFF_PHASE * 2)
+		expect(#rig.filled == 1, "the house did not fill once the pause's grace was over")
+	end
+)
+
+test(
+	"a track that plays out on its own is filled after Silence.FillSeconds, with no pause grace (the end of a track waited out the grace)",
+	function()
+		local rig = soloOnAir()
+		local info = trackInfo(HOUSE_KEY) :: MixDecks.TrackInfo
+		local anchor = rig.attrs[Attr.key(Deck.A, Attr.Deck.Anchor)] :: number
+		local pos = rig.attrs[Attr.key(Deck.A, Attr.Deck.Pos)] :: number
+		local trackEnd = anchor + (info.duration - pos)
+		run(rig, trackEnd - rig.clock.now + MixConfig.Silence.FillSeconds + OFF_PHASE * 2)
+		expect(
+			#rig.filled >= 1,
+			"the house did not fill " .. MixConfig.Silence.FillSeconds .. " s after the track's end"
+		)
+	end
+)
+
 local function send(rig: Rig, id: number, request: { [string]: unknown })
 	rig.handler(rig.people[id], request)
 end
