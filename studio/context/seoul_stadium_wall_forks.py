@@ -70,13 +70,16 @@ API
         tie_node(lay, j) -> crossing j's frame for the tie; node_solids(lay, j) -> the parts the tie stops on there.
     face_cuts(ctx) -> {tower key: [(a, b, z0, z1)]}: per tower in the shell's seat order, the rect each tie end plate
         covers on its face (its two side edges' plan points on the facet's plane, a before b along the facet, and its
-        bottom and top), from the plates layout(ctx) builds; the towers cut their stone there.
+        bottom and top), from the plates layout(ctx) builds; the towers cut their stone there. Through
+        seoul_face_cuts.exported: {} while a placement runs on ctx (the towers' specs read to place the tie carry
+        none), else built once per ctx.
 """
 from __future__ import annotations
 
 import math
 from typing import Any, NamedTuple, Optional
 
+import seoul_face_cuts
 import seoul_memo
 import seoul_roof as roof
 import seoul_roof_dims as rdims
@@ -141,6 +144,7 @@ RIB_CLEAR, TOWER_EDGE_CLEAR = "rib_clear", "tower_edge_clear"   # fork_clearance
 ROOF, STADIUM = "Roof", "Stadium"                        # seoul_plan.SECTIONS' keys
 PENDING = "PENDING"
 LAYOUT_MEMO = "wall_forks_layout"                        # seoul_memo.on_object's name on the roof's shell
+FACE_CUTS_MEMO = "wall_forks_face_cuts"                  # seoul_face_cuts.exported's name on the ctx
 
 OAK = rows.FINISH_PALETTE + rdims.OAK
 BRONZE = rows.FINISH_PALETTE + rdims.BRONZE
@@ -273,6 +277,10 @@ def face_cuts(ctx: Any) -> dict[str, list[FaceCut]]:
     cuts so the plate bears on a pier): its built plate's back face (layout(ctx)'s shoe plates, as emit writes them)
     moved along the facet's normal onto the facet's plane, as (a, b, z0, z1): a and b its two side edges' points
     (plan, a before b along the facet's direction), z0 and z1 its bottom and top."""
+    return seoul_face_cuts.exported(ctx, FACE_CUTS_MEMO, lambda: _face_cuts(ctx))
+
+
+def _face_cuts(ctx: Any) -> dict[str, list[FaceCut]]:
     out: dict[str, list[FaceCut]] = {t.key: [] for t in faces.towers(ctx)}
     for t in layout(ctx).ties:
         for key, shoe in t.shoes:
