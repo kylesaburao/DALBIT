@@ -129,6 +129,7 @@ fn kit_lines(result: &Analysis) -> Vec<String> {
             lines.push(format!("{KIT_FIELDS}{}", fields.join(COMMA)));
         }
     }
+    lines.extend(result.kit_rule.as_ref().map(crate::kitrule::KitRule::line));
     lines
 }
 
@@ -191,7 +192,7 @@ pub fn proof_lines(
                 files,
                 reach_folders: folders,
             };
-            reason = kit_hit(&probe, &mut readers, kit_change.unwrap_or(&every), &all_blocks);
+            reason = kit_hit(&probe, &mut readers, kit_change.unwrap_or(&every), &all_blocks).map(|hit| hit.reason);
             note = STADIUM_NOTE;
         }
         if let Some(reason) = reason {

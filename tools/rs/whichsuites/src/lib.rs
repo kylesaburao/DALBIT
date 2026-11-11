@@ -43,6 +43,19 @@
 //! no name text can see. A hunk that can't be attributed makes the set above the run command, with no wider line. The
 //! ECLIPSE proofs' reminders use the set above either way.
 //!
+//! Kit, by section (docs/BUILDER.md "Heavy runs" item 3a, [`kitrule`]): a branch whose Kit edits only change or add
+//! values in named sections runs its own suites, the kit-field readers above, `prepared_freshness` and the gate. When
+//! every changed Kit line is placed on a section ([`kitmap::sections`] says how and what can't be placed: a function's
+//! code, a whole block's opening, a statement that writes no Kit value, a local that reaches none, a line past Kit's last
+//! statement), no hunk deletes a key, section or local, Kit.Palette is unchanged and the diff has line ranges, the
+//! sections the change touches and the ones Kit computes from them are checked against what the build reads
+//! ([`buildread`]: the Seoul generators, the constructors and the show data, each with what it reads). When none of them
+//! is build-read, the run command leaves out the kit-field picks whose reason is generic (a whole tree, Kit indexed or
+//! iterated, no block named: the wide set) and the Seoul suites (SEOUL_SUITES_PREFIX); `prepared_freshness`
+//! (EVERY_KIT_FIELD) and every direct, closure and folder pick stay, and the set without the rule follows on the
+//! `wider` line. A `kit:` line says which part of the rule applied: the sections and that they aren't build-read, the
+//! build-read section and what reads it, or why every Kit reader stays.
+//!
 //! Shared test infrastructure (FULL_SUITE_FILES) means the full suite, and so does a changed code or data file no suite
 //! is found to read, since that can't be attributed. Other docs and assets say nothing. A changed file counts as read
 //! when any suite reads it at any tier, whatever tier that suite is listed at: a test fixture its suite requires is
@@ -76,7 +89,8 @@
 //! - [`cli`]: argparse's parse of the command line;
 //! - [`analyze`]: the pure core, on a [`tree::Tree`] and the changed paths;
 //! - [`reads`] and [`suites`]: the transitive read walk and each suite's closure;
-//! - [`kitmap`] and [`kitreaders`]: Kit's changed blocks and fields, and the suites that read them;
+//! - [`kitmap`] and [`kitreaders`]: Kit's changed blocks, fields and sections, and the suites that read them;
+//! - [`kitrule`] and [`buildread`]: BUILDER.md 3a's narrowing, and what the build reads of Kit;
 //! - [`report`] and [`numerics`]: the printed lines and the reminders;
 //! - [`hold`] and [`holdreport`]: the hold and which_suites under it;
 //! - [`discover`]: run_suites' suite discovery (ported from run_suites.py), and the run commands past the header it would miss;
@@ -90,6 +104,7 @@
 //! - [`consts`] and [`patterns`]: the named constants and patterns.
 
 pub mod analyze;
+pub mod buildread;
 pub mod cli;
 pub mod closures;
 pub mod consts;
@@ -102,6 +117,7 @@ pub mod hold;
 pub mod holdreport;
 pub mod kitmap;
 pub mod kitreaders;
+pub mod kitrule;
 pub mod numerics;
 pub mod parity;
 pub mod patterns;

@@ -85,6 +85,9 @@ pub const FULL_SUITE_FILES: [&str; 7] = [
 ];
 /// Checks Kit's whole text against the numerics' hash (`EVERY_KIT_FIELD`).
 pub const EVERY_KIT_FIELD: [&str; 1] = ["club/tests/prepared_freshness.py"];
+/// The Seoul suites' name prefix (studio/context/tests/seoul_*): docs/BUILDER.md "Heavy runs" item 3a runs them for a
+/// Kit change only when a touched section is build-read.
+pub const SEOUL_SUITES_PREFIX: &str = "context/tests/seoul_";
 
 /// `NUMERICS_TOOLS`.
 pub const NUMERICS_TOOLS: &str = "docs/detail-notes/45-precomputed-shows/tools";
@@ -133,6 +136,11 @@ pub const LS_FILES: &str = "ls-files";
 /// Whether `path` ends with any of `exts` (`str.endswith(tuple)`).
 pub fn ends_with_any(path: &str, exts: &[&str]) -> bool {
     exts.iter().any(|e| path.ends_with(e))
+}
+
+/// Whether a suite is a Seoul suite (SEOUL_SUITES_PREFIX).
+pub fn is_seoul_suite(name: &str) -> bool {
+    name.starts_with(SEOUL_SUITES_PREFIX)
 }
 
 /// Whether `path` is shared test infrastructure.
