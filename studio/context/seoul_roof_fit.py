@@ -24,7 +24,8 @@ API
                     outline at every height of the roof's band there
           fins      the open band from the drum's fin crown (seoul_stadium_dims.DRUM_TOP) to the roof's underside over
                     the fins at least dims.OPEN_BAND_MIN, and the mouths at least dims.DRY_MARGIN past the fins
-          terraces  the roof's underside over each joint's terrace ends at least dims.TERRACE_HEADROOM over its floor
+          terraces  the roof's underside over each terrace's ends (the Towers section's Terraces row, terrace_of: the
+                    ledge's ends) at least dims.TERRACE_HEADROOM over its floor; INFO for a tower with no row
           rings     each rig ring's top at least dims.RING_CLEAR under the spines' and the shell's underside (the
                     hangers' length at the spines, INFO)
           rig       every rig envelope inside the outline but the trusses (the spines replace them) and answer 137's
@@ -44,7 +45,7 @@ from __future__ import annotations
 import importlib
 import importlib.util
 import math
-from typing import Any, Sequence
+from typing import Any, Optional, Sequence
 
 import seoul_roof_dims as dims
 import seoul_roof_geom as geom
@@ -60,6 +61,8 @@ PRODUCTION, RIG, RINGS, FIXTURES = "Production", "Rig", "Rings", "Fixtures"
 RING_ID, RING_IN, RING_OUT, RING_TOP = "Id", "InnerR", "OuterR", "ZMax"
 FX_ID, FX_POS, FX_SIZE = "Id", "Position", "Size"
 X, Y, Z = "x", "y", "z"
+TOWERS, TERRACES = "Towers", "Terraces"   # seoul_plan.SECTIONS' key; seoul_towers_layout.KEY_TERRACES
+TERRACE_ENDS = "ends"     # a Terraces row's ends (seoul_towers_terrace.terrace_row); its z is Z, its points X and Y
 E_ID, E_ROLE, E_C, E_S, E_YAW = "Id", "Role", "C", "S", "Yaw"
 K_TOWER, K_ROLE, K_POINT, K_DIR, K_SECTION, K_POINTS = "tower", "role", "point", "dir", "section", "points"
 ROLE_SPINE = "spine"      # seoul_roof.ROLE_SPINE
@@ -247,18 +250,33 @@ def _fins(ctx: Any, ins: Any, depth: float) -> list[Check]:
              "the fins (r %.1f; at least %g)" % (reach, fin_r, dims.DRY_MARGIN))]
 
 
-def _terraces(ins: Any, depth: float) -> list[Check]:
+def terrace_of(tables: dict[str, Any], key: str) -> Optional[tuple[list[geom.Point2], float]]:
+    """The tower's terrace as the Towers section built it (its Terraces row, seoul_towers_terrace.terrace_row): its two
+    ends' inner and outer points (seoul_towers_terrace_ledge: where the roof's headroom over the ledge runs out) and
+    its floor z; None when the tables hold no row for it. Never the tower's joint: the ledge's ends come from the
+    roof's underside, so the roof's own geometry never reads them."""
+    row = tables.get(TOWERS, {}).get(TERRACES, {}).get(key)
+    if row is None:
+        return None
+    pts = [(e[f][X], e[f][Y]) for e in row[TERRACE_ENDS] for f in (stadium.E_INNER, stadium.E_OUTER)]
+    return pts, row[Z]
+
+
+def _terraces(tables: dict[str, Any], ins: Any, depth: float) -> list[Check]:
     s, out = ins.shell, []
     for t in ins.towers:
-        terrace = t.joint[stadium.J_TERRACE]
-        pts = [p for e in terrace[stadium.T_ENDS] for p in (e[stadium.E_INNER], e[stadium.E_OUTER])]
+        terrace = terrace_of(tables, t.key)
+        if terrace is None:
+            out.append((INFO, "roof over %s's terrace: the tables hold no %s row for it" % (t.key, TERRACES)))
+            continue
+        pts, floor = terrace
         inside = [p for p in pts if s.inside(*p)]
         if len(inside) == 0:
             out.append((INFO, "roof over %s's terrace: its ends lie outside the roof's plan" % t.key))
             continue
-        head = min(s.height(*p) - depth for p in inside) - terrace[stadium.T_Z]
+        head = min(s.height(*p) - depth for p in inside) - floor
         out.append((head >= dims.TERRACE_HEADROOM, "roof over %s's terrace: underside %.1f studs over its floor "
-                    "(z %g; at least %g)" % (t.key, head, terrace[stadium.T_Z], dims.TERRACE_HEADROOM)))
+                    "(z %g; at least %g)" % (t.key, head, floor, dims.TERRACE_HEADROOM)))
     return out
 
 
@@ -416,7 +434,7 @@ def checks(ctx: Any, tables: dict[str, Any], ins: Any, springs: list[dict[str, A
            depth: float, envelopes: list[dict[str, Any]]) -> list[Check]:
     band = _seat_band(ctx, ins, springs)
     return (_heights(ctx, ins, springs) + _springs_on_faces(ins, springs) + _soffit(ins, springs, band)
-            + _tower_clear(ins, depth) + _fins(ctx, ins, depth) + _terraces(ins, depth)
+            + _tower_clear(ins, depth) + _fins(ctx, ins, depth) + _terraces(tables, ins, depth)
             + _rings(tables, ins, spines, depth)
             + _dropped(envelopes) + _rig_clear(tables, ins, depth, envelopes) + _seats(ctx, ins, springs, envelopes)
             + _estimate(ins))
