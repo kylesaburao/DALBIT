@@ -188,6 +188,12 @@ show the three stone towers round the drum from the arrival, from above and NEED
 - **Deployment calls** (b2's pack, docs/detail-notes/60-towers/deploy.md; the director's calls): no Play in MOONLIGHT
   between turns, only each turn's console check and gates; the one Play is the rehearsal's in TestPlace2. Turn e may
   fall back to a whole-root swap folding in turn g if the chunked swap fails.
+- **Ship on essentials** (the user: "a lot of time is being spent on random test failures and not a lot on progress",
+  then "Ship on essentials"). This delivery deploys once these pass: the one regeneration, the plan checks
+  (seoul_plan --check, district_plan's checks, numerics --check), the code-quality gate, the TestPlace2 rehearsal build
+  and one Play. Every other failing suite is listed in deploy.md and fixed in the second pass; this covers this
+  delivery only. Builders stop chasing individual suite failures; a failure is fixed now only if it breaks one of the
+  essentials or the built output.
 - **MOONLIGHT first, details after** (the user: "dont block on the lobby planners, get the builder rebuild in moonlight
   then worry about minor details after"). Nothing waits on the lobby designs or on capture rounds. The train ships
   what passes its suites, the gate, the rehearsal and one Play; the MOONLIGHT turns run back to back. GUST's junction
