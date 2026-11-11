@@ -13,7 +13,10 @@ each framing tower's arch spring on its arrival side; answer 112's slide: each f
 from where it stands with the slide off, away from the arrival axis, the two equal and opposite, still against the
 drum, its joint's opening still exit to exit on the drum's gallery axis with the tower's face inside it and the end
 gaps uneven, NEEDLE unmoved, and SKY GATE's west edge
-at least ROAD_ROOM further east. Run from the repo root:
+at least ROAD_ROOM further east; for a kit SKY GATE, whose footprint isn't the one answer 112 measured, the T's room
+itself (seoul_site.check_road's: the Bamboo Prism's slot and the footprint, each less the setback, half width and
+sidewalk, at least 0). NEEDLE's width law and SKY GATE's foot, waist and crown are checked on towers off the kit.
+Run from the repo root:
     python3 studio/context/tests/seoul_towers_loft_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -33,6 +36,8 @@ import seoul_towers_kit as KT  # noqa: E402
 import seoul_towers_layout as TLY  # noqa: E402
 import seoul_towers_lift as TLIFT  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
+
+SITE = runpy.run_path(str(CONTEXT / "seoul_site.py"), run_name="notmain")
 
 TURN_TOL = 0.5          # degrees: GUST's top against its base after FACADE_DIGITS rounding
 FOOTPRINT_PARTS = (ST.FOOTPRINT_TOWER, ST.FOOTPRINT_GALLERY)
@@ -146,7 +151,21 @@ def check_placed(ctx, report):
 
 def check_shapes(ctx, report):
     towers = _design_towers(ctx)
-    needle, spec = towers[NEEDLE], TL.DESIGN_SPECS[NEEDLE]
+    check_needle_shape(ctx, towers[NEEDLE], report)
+    check_sky_gate_shape(ctx, towers[SKY_GATE], report)
+    gust = towers[GUST]
+    if ST.is_kit(gust):   # GUST's kit form has its own top (seoul_tower_gust)
+        return
+    archive_top = TL.record_base(ctx, GUST)["rings"][-1][0]
+    report(abs(gust["top"] - archive_top * TL.GUST_TOP_SHARE) <= ST.TOP_TOL,
+           f"Gust design: top {gust['top']}, {gust['top'] / archive_top:.3f} of the archive's {archive_top}")
+
+
+def check_needle_shape(ctx, needle, report):
+    """NEEDLE's design loft: its width law (answer 95) and its top at z800."""
+    if ST.is_kit(needle):   # NEEDLE's kit form has its own taper (seoul_tower_needle; seoul_towers_kit_test)
+        return
+    spec = TL.DESIGN_SPECS[NEEDLE]
     yaw = TL.design_axes(ctx, TL.record_base(ctx, NEEDLE), spec)
     z800 = ctx.z(TL.NEEDLE_SKY_M)
     foot = _width(needle["rings"][0][1], yaw, needle["centre"])[1]
@@ -161,13 +180,6 @@ def check_shapes(ctx, report):
     report(abs(half - law(z800 / 2)) <= HALF_LAW_TOL and abs(law(0) - 1) < LAW_TOL,
            f"Needle design: width 1.0 at z 0, {half:.3f} at z800 / 2 (the law {law(z800 / 2):.3f}), "
            f"{law(z800):.3f} at z800")
-    check_sky_gate_shape(ctx, towers[SKY_GATE], report)
-    gust = towers[GUST]
-    if ST.is_kit(gust):   # GUST's kit form has its own top (seoul_tower_gust)
-        return
-    archive_top = TL.record_base(ctx, GUST)["rings"][-1][0]
-    report(abs(gust["top"] - archive_top * TL.GUST_TOP_SHARE) <= ST.TOP_TOL,
-           f"Gust design: top {gust['top']}, {gust['top'] / archive_top:.3f} of the archive's {archive_top}")
 
 
 def check_sky_gate_shape(ctx, sky, report):
@@ -468,12 +480,30 @@ def check_slide(report):
     report(slid[NEEDLE]["centre"] == unslid[NEEDLE]["centre"] and TL.pad_slide(ctx, NEEDLE) == 0.0,
            f"Needle slide: none, centre {slid[NEEDLE]['centre']}")
     west = {k: min(p[0] for p in v[NAME_EN[SKY_GATE]]) for k, v in (("slid", prints), ("unslid", unslid_prints))}
-    report(west["slid"] - west["unslid"] >= ROAD_ROOM,
-           f"SKY GATE's west edge x {west['unslid']:.2f} -> {west['slid']:.2f}, {west['slid'] - west['unslid']:.2f} "
-           f"east (answer 112: at least {ROAD_ROOM})")
+    if ST.is_kit(slid[SKY_GATE]):   # the kit footprint isn't the one answer 112 measured: the T's room itself
+        check_road_room(report)
+    else:
+        report(west["slid"] - west["unslid"] >= ROAD_ROOM,
+               f"SKY GATE's west edge x {west['unslid']:.2f} -> {west['slid']:.2f}, "
+               f"{west['slid'] - west['unslid']:.2f} east (answer 112: at least {ROAD_ROOM})")
     gap = {k: min(p[1] for p in v[NAME_EN[GUST]]) - max(p[1] for p in v[NAME_EN[SKY_GATE]])
            for k, v in (("slid", prints), ("unslid", unslid_prints))}
     report(True, f"{INFO} slide: GUST's south edge less SKY GATE's north edge {gap['unslid']:.2f} -> {gap['slid']:.2f}")
+
+
+def check_road_room(report):
+    """Answer 112's room at Hanmadang-gil's T, as the site's own check reads it (seoul_site.check_road): between the
+    Bamboo Prism's slot and the south tower's footprint (SKY GATE's, slid), each less the setback, the road's half
+    width and its sidewalk (the district's SITE_PROFILE), at least 0."""
+    ctx = make_ctx()
+    profile = ctx.district()["SITE_PROFILE"]
+    reach = profile["setback"] + profile["half"] + profile["sidewalk"]
+    prism = SITE["tower_slot"](SITE["BAMBOO_PRISM"])[2]
+    south = SITE["footprint_bounds"](ctx, SITE["south_tower"](ctx))[0]
+    room = (south - reach) - (prism + reach)
+    report(room >= 0, f"SKY GATE (a kit tower): the T's room between the {SITE['BAMBOO_PRISM']} slot (east x "
+                      f"{prism:.2f}) and its footprint (west x {south:.2f}), each less the setback, half width and "
+                      f"sidewalk ({reach:g}): {room:.2f} (answer 112: at least 0)")
 
 
 def main():
