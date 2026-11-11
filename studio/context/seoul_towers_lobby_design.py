@@ -56,7 +56,7 @@ API
         design towers (seoul_towers_lobby.add merges them with the archive towers')
     slabs, trapezoids(rings, yaw), apron(ctx, rows, plan, footprint, kw), stair_guard(rows, plan, stair, kw,
         trim_kw), service_shaft(rows, plan, shaft, kw, door_kw), ring_lobby(ctx, rows, plan, lobby, tower, meta),
-        hall_lobby(rows, plan, meta), neck_walls(rows, plan, kw) and the rest: the pieces build_design_lobby calls
+        hall_lobby(rows, plan, mine, meta), neck_walls(rows, plan, kw) and the rest: the pieces build_design_lobby calls
 
 The `Arrivals` table (answer 100, for s5): per tower key {x0, y0, x1, y1, z, stairW, liftW, depth}: the plan rect
 round the below-street heads (s4 publishes the heads' rects in BelowHeads; Below fits under them), z the floor's top,
@@ -79,6 +79,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "gates"))
 import seoul_rows as SR  # noqa: E402
 import seoul_stadium_drum as SD  # noqa: E402
+import seoul_towerkit_stair as KS  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_gallery as TG  # noqa: E402
@@ -94,8 +95,8 @@ from seoul_towers_layout import (  # noqa: E402
     FIN_BLACKSTONE, FIN_BRASS, FIN_CONCRETE, FIN_GLASS, FIN_GLOW, FIN_OAK, FIN_STAINLESS, FIN_STONE, FLOOR,
     FLOOR_LOBBY, GLASS_T, GROUP, KEY_ARRIVALS, KEY_LIFTS, KEY_OPENINGS, KEY_TERRACES, LIGHT_COVE, LIGHT_DOWN,
     M_CEILING, M_CORE, M_FITOUT, M_GLAZING, M_LOBBY, M_RING, M_SHELL, N_COVE, N_SHAFT, N_WALL, PATH_SEP, RECESS, ROLE,
-    S, SET, STADIUM_EN, STADIUM_KO, ZC, box_at, ccw, clip, facing, hull, offset_chain, plate, region_plate, vdot, vlen,
-    vlerp, vsub, vunit)
+    S, SET, STADIUM_EN, STADIUM_KO, ZC, Chain, Ring, box_at, ccw, clip, facing, hull, offset_chain, plate,
+    region_plate, vdot, vlen, vlerp, vsub, vunit)
 from seoul_towers_lift import door_leaves, lift_layout, lift_lobby, local_box, local_rect  # noqa: E402
 
 HEAD_H = L.HEAD_H              # the entrance's head member (seoul_towers_lobby's)
@@ -122,24 +123,70 @@ def _models(rows, tower, ids):
 
 
 # ---------------------------------------------------------------------------------------------------- slabs
-def slabs(rows, plan, lay, site, heads, well, regions, kw):
+def slabs(rows, plan, lay, site, heads, stair, regions, kw):
     """The floor (cut round the core's shafts, the columns' foot zones, the stair's cut and the service lift's shaft),
     the hall's ceiling (cut round the core's shafts, which run on to the terrace's landing, and the open stair's well),
+    the floor and the ceiling SET off the open stair's stringers (stair_holes; stair: the terrace's StairSpot),
     the ring's roof layer and the neck's roof (each cut round the columns' envelopes), every column cut COLUMN_GAP
     clear (DP.column_holes). regions: (hall, band), the ceiling's and the ring roof's outlines, which stop on the ring
     beam's inner face (seoul_towers_ring_plan.slab_regions); band None for a kit tower (its hall's ceiling stops on
     the skin, and the collar's top is the terrace). kw: {floor, ceiling, roof, neck} -> row kwargs."""
     z, yaw = plan["z"], plan["bearing"]
     core = DP.rect_poly(local_rect(lay, lay["ub"], lay["uf"], lay["vb0"], lay["vb1"]))
-    floor_holes = [core, heads[DP.HEAD_STAIR]["poly"], heads[DP.HEAD_SHAFT]["poly"]]
+    stringers, well = stair_holes(stair.layout, stair.lobby_well, z)
+    floor_holes = [core, heads[DP.HEAD_STAIR]["poly"], heads[DP.HEAD_SHAFT]["poly"]] + stringers
     layers = [(plan["lobby"], floor_holes, DP.FOOT, z["floor_bottom"], z["floor_top"], FIN_STONE, kw["floor"]),
-              (regions[0], [core, ccw(well)], DP.ENV, z["ceiling"], z["top_glass"], FIN_OAK, kw["ceiling"]),
+              (regions[0], [core, well], DP.ENV, z["ceiling"], z["top_glass"], FIN_OAK, kw["ceiling"]),
               (plan["neck"], [], DP.ENV, z["head"], z["neck_top"], FIN_CONCRETE, kw["neck"])]
     if regions[1] is not None:
         layers.append((regions[1], [], DP.ENV, z["top_glass"], z["terrace"], FIN_CONCRETE, kw["roof"]))
     for region, holes, field, z0, z1, finish, row_kw in layers:
         region_plate(rows, [region] + holes + DP.column_holes(region, site, field), z0, z1, yaw, finish=finish,
                      flags=S, **row_kw)
+
+
+def stringer_boxes(sp):
+    """The open stair's two stringers as seoul_towerkit_stair.stair builds them from its layout sp (each a member
+    STRINGER_W wide and STRINGER_D deep, its top on its flight's nosing line): per stringer its eight corners."""
+    r = sp.riser
+    drop = KS.STRINGER_D / 2 / math.cos(math.atan2(r, KS.STAIR_TREAD))
+    out = []
+    for c, za, zb in ((sp.outer[0] + KS.STRINGER_W / 2, sp.foot_z + r, sp.land_z),
+                      (sp.outer[1] - KS.STRINGER_W / 2, sp.top_z, sp.land_z + r)):
+        p0, p1 = sp.point(0.0, c, za - drop), sp.point(sp.end, c, zb - drop)
+        x = tuple(b - a for a, b in zip(p0, p1))
+        x = tuple(v / math.sqrt(sum(w * w for w in x)) for v in x)
+        h = (x[1], -x[0], 0.0)
+        h = tuple(v / math.hypot(h[0], h[1]) for v in h)
+        v = (h[1] * x[2] - h[2] * x[1], h[2] * x[0] - h[0] * x[2], h[0] * x[1] - h[1] * x[0])
+        out.append([tuple(e[i] + sa * KS.STRINGER_W / 2 * h[i] + sb * KS.STRINGER_D / 2 * v[i] for i in range(3))
+                    for e in (p0, p1) for sa in (-1, 1) for sb in (-1, 1)])
+    return out
+
+
+def box_band(corners, z0, z1):
+    """The plan hull of a box (its eight corners, as stringer_boxes gives them: two ends, each four) between z0 and
+    z1, or None when it stands clear of that range."""
+    edges = [(i, j) for i in range(8) for j in range(i + 1, 8) if bin(i ^ j).count("1") == 1]
+    pts = [(q[0], q[1]) for q in corners if z0 <= q[2] <= z1]
+    for i, j in edges:
+        a, b = corners[i], corners[j]
+        for z in (z0, z1):
+            if (a[2] - z) * (b[2] - z) < 0:
+                f = (z - a[2]) / (b[2] - a[2])
+                pts.append((a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1])))
+    return ccw(hull(pts)) if len(pts) >= 3 and len(hull(pts)) >= 3 else None
+
+
+def stair_holes(sp, well, z):
+    """The floor's and the ceiling's holes for the open stair (sp its layout, well its lobby well): the floor's round
+    each stringer where it reaches into the slab, the ceiling's the well grown to take in each stringer reaching its
+    slab; each SET off the stringers. (floor holes, ceiling hole)."""
+    boxes = stringer_boxes(sp)
+    floor = [ccw(DL.offset(b, SET)) for b in (box_band(c, z["floor_bottom"], z["floor_top"]) for c in boxes)
+             if b is not None]
+    ceiling = [b for b in (box_band(c, z["ceiling"], z["top_glass"]) for c in boxes) if b is not None]
+    return floor, ccw(hull(list(well) + [p for b in ceiling for p in DL.offset(b, SET)]))
 
 
 def trapezoids(rings, yaw):
@@ -455,11 +502,54 @@ def neck_walls(rows, plan, kw):
 def chain_cove(rows, plan, kw):
     """Fitout.cove's ledge, lip and glow along the ring's glass under the ceiling, stopping COVE_D short of its ends."""
     glass = plan["glass"]
-    pts = glass.part(ST.COVE_D, glass.length - ST.COVE_D)
-    wall = offset_chain(pts, GLASS_T / 2)
-    inner = offset_chain(pts, GLASS_T / 2 + ST.COVE_D)
-    lip = offset_chain(pts, GLASS_T / 2 + ST.COVE_D - ST.COVE_T / 2)
-    glow = offset_chain(pts, GLASS_T / 2 + ST.COVE_D - ST.COVE_T - ST.GLOW_W / 2)
+    cove_run(rows, glass.part(ST.COVE_D, glass.length - ST.COVE_D), GLASS_T / 2, kw)
+
+
+def hall_cove(rows, plan, site, kw):
+    """The cove round a kit tower's hall walls: one closed ring (L.cove), or where a megacolumn's envelope reaching
+    the cove's height comes within COLUMN_GAP of its band (the walls to COVE_D in), open runs (cove_run) that stop
+    where the envelope grown by COLUMN_GAP projects on the walls."""
+    hall = plan["hall"]
+    ring = Ring(hall)
+    z0 = ZC - ST.COVE_DROP
+    cut = []
+    for c in site[DP.COLUMNS]:
+        if c["z1"] <= z0 or c["z0"] >= ZC:
+            continue
+        grown = ccw(DL.offset(c["env"], DP.COLUMN_GAP))
+        for k in range(ring.n):
+            a, b, t = ring.edge(k)
+            n_in = (-t[1], t[0])
+            band = ccw([a, b, (b[0] + n_in[0] * ST.COVE_D, b[1] + n_in[1] * ST.COVE_D),
+                        (a[0] + n_in[0] * ST.COVE_D, a[1] + n_in[1] * ST.COVE_D)])
+            if DL.clearance(band, c["env"]) >= DP.COLUMN_GAP:
+                continue
+            along = [vdot(vsub(q, a), t) for q in grown]
+            span = ring.cum[k + 1] - ring.cum[k]
+            cut.append((ring.cum[k] + max(0.0, min(along)), ring.cum[k] + min(span, max(along))))
+    if len(cut) == 0:
+        L.cove(rows, ccw(DL.offset(hall, GLASS_T / 2)), kw)   # L.cove's glass line GLASS_T / 2 out: its wall the hall's
+        return
+    cut.sort()
+    merged = [list(cut[0])]
+    for c0, c1 in cut[1:]:
+        if c0 <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], c1)
+        else:
+            merged.append([c0, c1])
+    twice = Chain(hall + hall + hall[:1])   # the walls twice round, so a run may pass the ring's start
+    for (_, s0), (s1, _) in zip(merged, merged[1:] + [[merged[0][0] + ring.length, 0.0]]):
+        if s1 - s0 > ST.COVE_D:
+            cove_run(rows, twice.part(s0, s1), 0.0, kw)
+
+
+def cove_run(rows, pts, wall_in, kw):
+    """Fitout.cove's ledge, lip and glow under the ceiling along an open chain whose inside is on its left, the
+    cove's wall wall_in in from it."""
+    wall = offset_chain(pts, wall_in)
+    inner = offset_chain(pts, wall_in + ST.COVE_D)
+    lip = offset_chain(pts, wall_in + ST.COVE_D - ST.COVE_T / 2)
+    glow = offset_chain(pts, wall_in + ST.COVE_D - ST.COVE_T - ST.GLOW_W / 2)
     z0 = ZC - ST.COVE_DROP
     z_top = z0 + ST.COVE_T
     z_lip = ZC - ST.COVE_DROP / 2
@@ -548,15 +638,17 @@ def ring_lobby(ctx, rows, plan, lobby, tower, meta):
     chain_cove(rows, plan, meta("cove", M_SHELL))
 
 
-def hall_lobby(rows, plan, meta):
-    """A kit tower's hall's own parts: the street door's leaves parked inside its walls (when it has a street door),
-    the neck's glass end walls and the cove round the walls under the ceiling (L.cove's glass line GLASS_T / 2 out, so
-    its wall is the hall's)."""
-    if plan["street_door"]:
+def hall_lobby(rows, plan, site, meta):
+    """A kit tower's hall's own parts: the street door's leaves parked inside its walls (when it has a street door;
+    else HALL's NOTE, once per build), the neck's glass end walls and the cove round the walls under the ceiling
+    (hall_cove)."""
+    if not plan["street_door"]:
+        print(HALL.no_door_note(plan["key"]))
+    else:
         L.entrance_leaves(rows, dict(glass=plan["wall"], entrance=plan["entrance"]), meta("entrance", M_GLAZING),
                           set_in=HALL.LEAF_SET_IN)
     neck_walls(rows, plan, meta("neck_glass", M_GLAZING))
-    L.cove(rows, ccw(DL.offset(plan["hall"], GLASS_T / 2)), meta("cove", M_SHELL))
+    hall_cove(rows, plan, site, meta("cove", M_SHELL))
 
 
 def build_design_lobby(ctx, rows, tower, ids, site, footprint):
@@ -570,7 +662,7 @@ def build_design_lobby(ctx, rows, tower, ids, site, footprint):
     lobby, meta = _models(rows, tower, ids)
     regions = (plan["hall"], None) if kit else RP.slab_regions(ctx, plan)
     st = T.stair_plan(ctx, tower, plan, lay, zone, mine, spots)
-    slabs(rows, plan, lay, mine, heads, st.lobby_well, regions, dict(floor=meta("floor", M_SHELL),
+    slabs(rows, plan, lay, mine, heads, st, regions, dict(floor=meta("floor", M_SHELL),
                                                                       ceiling=meta("ceiling", M_CEILING),
                                                                       roof=meta("roof", M_RING),
                                                                       neck=meta("neck", M_SHELL)))
@@ -578,7 +670,7 @@ def build_design_lobby(ctx, rows, tower, ids, site, footprint):
     stair_guard(rows, plan, heads[DP.HEAD_STAIR], meta("guard", DP.M_HEADS), meta("guard", DP.M_HEADS))
     service_shaft(rows, plan, heads[DP.HEAD_SHAFT], meta("shaft", DP.M_HEADS), meta("shaft_door", DP.M_HEADS))
     if kit:
-        hall_lobby(rows, plan, meta)
+        hall_lobby(rows, plan, mine, meta)
     else:
         ring_lobby(ctx, rows, plan, lobby, tower, meta)
     neck_lights(rows, plan, meta("light", M_SHELL))

@@ -11,7 +11,8 @@ the tower's skin starts at the collar's top). The collar closes the hall but for
   continues to s2's seam; its glass end walls run along the end rays from the seam to the collar's face, where the
   collar's own stone takes over as the passage's jambs;
 - the street door: where the tower module puts it (DOOR_FN: the module's site(ctx) carries it as DOOR_FIELD, a
-  seoul_towerkit_spec.Cut on the shaft's face). A module without one gets no street door (NOTE_NO_DOOR says so): the
+  seoul_towerkit_spec.Cut on the shaft's face). A module without one gets no street door (the lobby's build prints
+  NOTE_NO_DOOR once per tower): the
   plan's street_door is False and its entrance keys stand where the axis meets the far wall, a reference for the
   fit-out and the routes only (no leaves, canopy or entrance opening are built or published there).
 No foot ring, ring glass, ring roof, end runs or clerestory: the joint block closes the drum side above the neck's roof,
@@ -38,7 +39,8 @@ API (plan studs; polygons counter-clockwise)
         canopy      the street canopy's (u0, u1, half) in the entrance's frame: from SET off the collar's face out
                     CANOPY_D, CANOPY_W wide
     door_cut(ctx, tower) -> seoul_towerkit_spec.Cut or None: the street door from the tower module (DOOR_FN,
-        DOOR_FIELD), None with NOTE_NO_DOOR when it gives none
+        DOOR_FIELD), None when it gives none
+    no_door_note(key) -> str: NOTE_NO_DOOR for the tower key, which the lobby's build prints once per tower
     far_chain(poly, root, lo, hi) -> [points]: poly's boundary from the ray lo's first crossing round the side away
         from root to the ray hi's (rays from root at plan degrees, lo < hi, counter-clockwise)
     near_chain(poly, root, lo, hi) -> [points]: the rest: from the ray lo's first crossing to the ray hi's, facing root
@@ -96,13 +98,14 @@ def near_chain(poly, root, lo, hi):
     return dedupe([p_hi] + [poly[(k_hi + 1 + i) % n] for i in range(count)] + [p_lo])[::-1]
 
 
+def no_door_note(key):
+    return NOTE_NO_DOOR % (key, DOOR_FN, DOOR_FIELD)
+
+
 def door_cut(ctx, tower):
     mod = KT.module(tower["key"])
     site = getattr(mod, DOOR_FN, None) if mod is not None else None
-    door = getattr(site(ctx), DOOR_FIELD, None) if site is not None else None
-    if door is None:
-        print(NOTE_NO_DOOR % (tower["key"], DOOR_FN, DOOR_FIELD))
-    return door
+    return getattr(site(ctx), DOOR_FIELD, None) if site is not None else None
 
 
 def _axis_point(hall, centre, d):
