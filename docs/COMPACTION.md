@@ -112,3 +112,6 @@ the goal, decisions, rejected approaches with reasons, open items, the next
 action, and the paths of the files that hold the state (the brief, the notes,
 `DIRECTOR-HANDOFF.md`). Point to files; don't restate them. The compacting
 session's own files and memory are restored automatically, so leave them out.
+
+A director's `/compact` line ends by telling the resumed session to invoke `/moonlight-director` first (the user,
+2026-11-11), so the role's rules are reloaded before it acts; a builder's names `/moonlight-builder` the same way.
