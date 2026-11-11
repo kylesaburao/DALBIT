@@ -4,7 +4,7 @@
 
 **Places and serves (on; the director owns them; compaction keeps them on).**
 - MOONLIGHT: Rojo 34872 from the main checkout, plus the main auto-pull loop.
-- TestPlace: 34874; TestPlace2: 34873; TestPlace3: 34875. Checkouts: TestPlace at b1-60-gustbuild 2ad41b08, TestPlace2 at b2-60-kit 1d5c014c, TestPlace3 at b3-60-needle-rebased 3680a18f (each for the kit's finishes); each and serves an
+- TestPlace: 34874; TestPlace2: 34873; TestPlace3: 34875. Checkouts: TestPlace at b1-60-gustbuild 2ad41b08, TestPlace2 at b2-60-kit 1d5c014c, TestPlace3 at b3-60-needle-rebased 2975f607 (each for the kit's finishes); each and serves an
   untracked `testplace.project.json`.
 - All four places are open and connected (the user restarted MOONLIGHT, TestPlace and TestPlace3 after they dropped out
   of Studio).
@@ -32,6 +32,12 @@ and "Corrections and later answers", which supersede the items above them).
 - **Second pass, after the towers are live:** junction polish and the X screens, the three grand lobbies
   (`docs/detail-notes/60-towers/lobbies/`, about a dozen user questions), lifts at any heading, look fixes; it reruns
   only the turns whose roots it touches.
+
+**Builder replacements in progress (2026-11-10, the user flagged b2 at 750k, b3 at 609k, b1 at 496k tokens):** the
+overlapped trial (docs/builders/README.md). Old builders wind down and write docs/builders/b1-gust.md, b2-towers.md,
+b3-needle.md; replacements ramp up read-only: b1 a2c7f2db229a489bc, b2 a31ecfe3e59434cc2, b3 a2085a2e8ebb0746a. On each
+old builder's final report, tell its replacement to re-read the file at that sha and take over, and give the others the
+new ids. The old ids below are never resumed after that.
 
 **Builders (fresh, started for brief 60).** They are not registered by name; the names b1, b2 and b3 point to the old,
 stopped builders. Always message by id; they reach me at "main".

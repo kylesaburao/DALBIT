@@ -157,9 +157,15 @@ end
 function Inst:GetAttribute(k)
 	return self.attributes[k]
 end
+function Inst:AddTag(tag)
+	self.tags[tag] = true
+end
+function Inst:HasTag(tag)
+	return self.tags[tag] == true
+end
 local instances = setmetatable({}, { __mode = "k" })
 local function newInstance(class)
-	local o = setmetatable({ ClassName = class, Name = class, children = {}, attributes = {} }, Inst)
+	local o = setmetatable({ ClassName = class, Name = class, children = {}, attributes = {}, tags = {} }, Inst)
 	local proxy = setmetatable({}, {
 		__index = o,
 		__newindex = function(_, k, v)
@@ -380,9 +386,9 @@ test("every wearable and flair item has a spec, and only those", function()
 		check(item, "a spec for no item: " .. id)
 		check(kindOf(item.slot), "a spec in a slot without parts: " .. id)
 	end
-	-- decision 25's list: 23 wearables (4 PIN, 7 NECK, 5 HEAD, 3 FACE, 1 POCKET, 3 HAND) and 17 flair (4 CHOPSTICKS,
-	-- 6 CUP, 4 TONGS, 3 PLATE)
-	check(n == 40, "decision 25's 23 wearables and 17 flair items, got " .. n)
+	-- decision 25's list and brief 61's VIP set and premium line: 31 wearables (5 PIN, 9 NECK, 6 HEAD, 4 FACE, 1 POCKET,
+	-- 6 HAND) and 22 flair (6 CHOPSTICKS, 7 CUP, 5 TONGS, 4 PLATE)
+	check(n == 53, "31 wearables and 22 flair items, got " .. n)
 end)
 
 test("every slot with parts names its part, anchor and unit; every flair slot is a Kit.Profile.Flair slot", function()
@@ -681,6 +687,43 @@ test("the flair builders on the real TableDetail wear their slot's items and not
 		end
 	end
 	check(#warnings == 0, "TableDetail warned: " .. table.concat(warnings, "; "))
+end)
+
+test("moving looks: every fx names a Catalogue.Fx effect the real Kit tunes, a Drift one a finish, a worn one is tagged", function()
+	local E = K.Effects
+	local fxIds = 0
+	for name in Catalogue.Fx do
+		check(E[name] ~= nil, `Kit.Profile.Effects has no entry for {name}`)
+	end
+	for _, item in Catalogue.List do
+		local spec = ProfileParts.spec(Catalogue, item.id)
+		for _, r in if spec then ProfileParts.pieces(spec, 1) else {} do
+			if r.fx ~= nil then
+				check(Catalogue.Fx[r.fx] == r.fx, `{item.id} {r.name}: unknown effect {r.fx}`)
+				check((r.fx == Catalogue.Fx.Drift) == (r.fxTo ~= nil), `{item.id} {r.name}: fxTo wrong for {r.fx}`)
+				if r.fxTo ~= nil then
+					check(K.Finish[r.fxTo] ~= nil, `{item.id} {r.name}: no finish {r.fxTo}`)
+				end
+			end
+		end
+		local model = ProfileParts.wear(rig(), item.id, Kit, Catalogue)
+		for _, p in if model then model:GetChildren() else {} do
+			local fx = p:GetAttribute(E.Attr)
+			check((fx ~= nil) == p:HasTag(E.Tag), `{item.id} {p.Name}: attribute and tag disagree`)
+			if fx ~= nil then
+				fxIds += 1
+			end
+		end
+	end
+	check(fxIds > 0, "no worn piece carries an effect")
+	for id, effect in { hand_unbroken_lightstick = Catalogue.Fx.Pulse, holo_lightstick = Catalogue.Fx.Shimmer,
+		aurora_scarf = Catalogue.Fx.Drift, moon_halo = Catalogue.Fx.Breathe } do
+		local found = false
+		for _, p in ProfileParts.wear(rig(), id, Kit, Catalogue):GetChildren() do
+			found = found or p:GetAttribute(E.Attr) == effect
+		end
+		check(found, `{id} carries no {effect} part`)
+	end
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))

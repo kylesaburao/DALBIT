@@ -51,7 +51,9 @@ def fresh_scene():
 def build_item(item_id, specs):
     fresh_scene()
     mod = importlib.import_module("items." + item_id)
-    ctx = Ctx(getattr(mod, "ITEM_ID", item_id), specs)  # a module may build another item's spec (the throwaway sample)
+    # a module may build another item's spec (the throwaway sample); FRAME_FROM names a same-slot item whose dumped
+    # frame, unit and parts stand in for an item the dump doesn't have yet
+    ctx = Ctx(getattr(mod, "ITEM_ID", item_id), specs, getattr(mod, "FRAME_FROM", None))
     refs = reference.build(ctx)
     ctx.details = list(getattr(mod, "DETAILS", ()))  # close-up views for the turnaround sheet
     objs = list(mod.build(ctx))
