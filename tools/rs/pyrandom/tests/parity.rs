@@ -11,9 +11,9 @@ use pyrandom::Random;
 const PYTHON: &str = "python3";
 const PYTHON_VERSION: &str = "3.9";
 
-/// The seeds every program runs under: zero, the plan's kind of small seed, one over 2^32, negatives, one over 2^64
+/// The int seeds every program runs under: zero, the plan's kind of small seed, one over 2^32, negatives, one over 2^64
 /// and the generators' own seeds.
-const SEEDS: [i128; 9] = [
+const INT_SEEDS: [i128; 9] = [
     0,
     1,
     4207,
@@ -24,6 +24,73 @@ const SEEDS: [i128; 9] = [
     (1 << 64) + 7,
     20_261_030,
 ];
+
+/// The str seeds every program runs under: empty; the strings the plan generators seed with (district_plan.py's
+/// `lot_rng` and `st_maple`, maple_plan.py's limb stream and skyceiling_plan.py's `rng` and `shape_rng`, built from
+/// their formats); an int's digits, which seed differently from the int; and unicode.
+const TEXT_SEEDS: [&str; 15] = [
+    "",
+    "20261030 SW S",
+    "20261030 DALBIT Dalbit back alley N",
+    "20261030 SE back",
+    "20261030 edge W",
+    "20261035 12.000 -146.500",
+    "12.000 -146.500 0 7.250000",
+    "-393.125 100.000 0 11.062500",
+    "2026103016:birobong:1",
+    "2026103016:birobong",
+    "2026103016:clefts:2",
+    "2026103016:forest3g",
+    "4207",
+    "\u{b2ec}\u{bc1b} Moonlight \u{1f319} \u{fc}n\u{ef}c\u{f6}d\u{e9}",
+    "\0 nul and \"quotes\" and 'apostrophes' \\ \n",
+];
+
+/// The long str seeds' text and repeats: about 20 KB of ASCII, and unicode of every UTF-8 width.
+const LONG_ASCII: &str = "moonlight ";
+const LONG_ASCII_REPEATS: usize = 2000;
+const LONG_UNICODE: &str = "a\u{e9}\u{b2ec}\u{1f319}";
+const LONG_UNICODE_REPEATS: usize = 999;
+
+/// A seed a program runs under.
+#[derive(Clone, Debug)]
+enum Seed {
+    Int(i128),
+    Text(String),
+}
+
+impl Seed {
+    /// The seed as a Python expression.
+    fn python(&self) -> String {
+        match self {
+            Self::Int(n) => n.to_string(),
+            Self::Text(s) => python_str(s),
+        }
+    }
+
+    /// A Rust generator seeded with it.
+    fn random(&self) -> Random {
+        match self {
+            Self::Int(n) => Random::new(*n),
+            Self::Text(s) => Random::new_str(s),
+        }
+    }
+}
+
+/// Every seed: the int seeds, the str seeds and the long str seeds.
+fn seeds() -> Vec<Seed> {
+    let mut out: Vec<Seed> = INT_SEEDS.into_iter().map(Seed::Int).collect();
+    out.extend(TEXT_SEEDS.into_iter().map(|s| Seed::Text(s.to_string())));
+    out.push(Seed::Text(LONG_ASCII.repeat(LONG_ASCII_REPEATS)));
+    out.push(Seed::Text(LONG_UNICODE.repeat(LONG_UNICODE_REPEATS)));
+    out
+}
+
+/// A str as a Python expression: its UTF-8 bytes in hex, decoded, so no character needs escaping.
+fn python_str(s: &str) -> String {
+    let hex: String = s.bytes().map(|b| format!("{b:02x}")).collect();
+    format!("bytes.fromhex('{hex}').decode()")
+}
 
 /// `random()` calls per seed: each draws two words, so 700 calls cross the 624-word state's twist twice.
 const RANDOM_CALLS: usize = 700;
@@ -41,6 +108,7 @@ enum Op {
     Choice(usize),
     Sample(usize, usize),
     Reseed(i128),
+    ReseedText(&'static str),
 }
 
 /// The Python call for an op on `r`, printing one line: an int, a float's bits, a list, or `ERR <message>`. Floats
@@ -57,6 +125,7 @@ fn python_line(op: Op) -> String {
         Op::Choice(n) => format!("r.choice(range({n}))"),
         Op::Sample(n, k) => format!("','.join(map(str, r.sample(range({n}), {k})))"),
         Op::Reseed(s) => format!("r.seed({s}) or 'seeded'"),
+        Op::ReseedText(s) => format!("r.seed({}) or 'seeded'", python_str(s)),
     };
     format!("run(lambda: {call})")
 }
@@ -84,6 +153,10 @@ fn rust_line(r: &mut Random, op: Op) -> String {
             r.seed(s);
             "seeded".to_string()
         }
+        Op::ReseedText(s) => {
+            r.seed_str(s);
+            "seeded".to_string()
+        }
     }
 }
 
@@ -105,8 +178,9 @@ fn check_program(ops: &[Op]) {
     for &op in ops {
         script.push_str(&format!("    {}\n", python_line(op)));
     }
-    for seed in SEEDS {
-        script.push_str(&format!("program(random.Random({seed}))\n"));
+    let seeds = seeds();
+    for seed in &seeds {
+        script.push_str(&format!("program(random.Random({}))\n", seed.python()));
     }
     let out = Command::new(PYTHON)
         .args(["-I", "-c", &script])
@@ -119,11 +193,11 @@ fn check_program(ops: &[Op]) {
     );
     let python = String::from_utf8(out.stdout).unwrap();
     let mut lines = python.lines();
-    for seed in SEEDS {
-        let mut r = Random::new(seed);
+    for seed in &seeds {
+        let mut r = seed.random();
         for &op in ops {
             let want = lines.next().expect("a python line per op");
-            assert_eq!(rust_line(&mut r, op), want, "seed {seed}, {op:?}");
+            assert_eq!(rust_line(&mut r, op), want, "seed {seed:?}, {op:?}");
         }
     }
     assert!(lines.next().is_none(), "python printed extra lines");
@@ -254,6 +328,14 @@ fn reseeding_restarts() {
         Op::Uniform(-1.0, 1.0),
         Op::Reseed(0),
         Op::Below(10),
+        Op::ReseedText("2026103016:rim"),
+        Op::Random,
+        Op::Int(3, 7),
+        Op::ReseedText(""),
+        Op::Choice(17),
+        Op::Reseed(4207),
+        Op::ReseedText("4207"),
+        Op::Sample(30, 5),
     ]);
 }
 

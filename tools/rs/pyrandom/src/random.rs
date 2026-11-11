@@ -1,9 +1,10 @@
-//! [`Random`]: CPython 3.9's `random.Random` with an int seed, method by method (`Lib/random.py` and
+//! [`Random`]: CPython 3.9's `random.Random` with an int or str seed, method by method (`Lib/random.py` and
 //! `Modules/_randommodule.c` of 3.9). Each method draws the same words from the generator in the same order as its
 //! Python namesake, so a seeded sequence of calls gives the same values, bit for bit.
 
 use crate::error::Error;
 use crate::mt::Mt19937;
+use crate::seed::{key_from_int, key_from_str};
 
 /// The widest `getrandbits` this crate returns, the bits of a `u128`.
 pub const GETRANDBITS_MAX: u32 = u128::BITS;
@@ -34,6 +35,19 @@ impl Random {
     /// `seed(seed)` for an int seed: restarts the generator as [`Random::new`] does.
     pub fn seed(&mut self, seed: i128) {
         *self = Self::new(seed);
+    }
+
+    /// `random.Random(seed)` for a str seed, with 3.9's default version-2 seeding: the int
+    /// `int.from_bytes(seed.encode() + sha512(seed.encode()).digest(), 'big')`, all of whose bits are used.
+    pub fn new_str(seed: &str) -> Self {
+        Self {
+            mt: Mt19937::from_key(&key_from_str(seed)),
+        }
+    }
+
+    /// `seed(seed)` for a str seed: restarts the generator as [`Random::new_str`] does.
+    pub fn seed_str(&mut self, seed: &str) {
+        *self = Self::new_str(seed);
     }
 
     /// `random()`: a float in [0, 1) from two words, 27 and 26 of their bits, as 53-bit `(a * 2^26 + b) / 2^53`.
@@ -158,21 +172,6 @@ impl Random {
     }
 }
 
-/// `random_seed`'s key for an int: the 32-bit words of `abs(seed)`, least significant first, as many as its bit
-/// length needs, and at least one (seed 0 gives `[0]`).
-fn key_from_int(seed: i128) -> Vec<u32> {
-    let mut n = seed.unsigned_abs();
-    let mut key = Vec::new();
-    loop {
-        // The mask keeps the low word, so the cast is exact.
-        key.push((n & u128::from(u32::MAX)) as u32);
-        n >>= WORD_BITS;
-        if n == 0 {
-            return key;
-        }
-    }
-}
-
 /// Python's `//` on integers: the quotient rounded toward negative infinity. `d` is non-zero.
 fn floor_div(n: i128, d: i128) -> i128 {
     let q = n / d;
@@ -182,14 +181,6 @@ fn floor_div(n: i128, d: i128) -> i128 {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn key_words() {
-        assert_eq!(key_from_int(0), vec![0]);
-        assert_eq!(key_from_int(-5), vec![5]);
-        assert_eq!(key_from_int(1 << 32), vec![0, 1]);
-        assert_eq!(key_from_int(i128::MIN), vec![0, 0, 0, 1 << 31]);
-    }
 
     #[test]
     fn floor_division() {

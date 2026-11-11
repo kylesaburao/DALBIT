@@ -5,6 +5,8 @@
 //! `Lib/random.py` and `Modules/_randommodule.c`. [`Random`] carries:
 //! - seeding from an int ([`Random::new`], [`Random::seed`]): MT19937's `init_by_array` over the 32-bit words of
 //!   `abs(seed)`, least significant first (seed 0 gives the key `[0]`);
+//! - seeding from a str ([`Random::new_str`], [`Random::seed_str`]), 3.9's default version 2: the int
+//!   `int.from_bytes(s.encode() + sha512(s.encode()).digest(), 'big')`, then seeded as an int;
 //! - [`Random::random`] (53 bits from two words), [`Random::getrandbits`] and [`Random::randbelow`]
 //!   (`_randbelow_with_getrandbits`);
 //! - the methods the plan generators in `studio/context/*.py` call: [`Random::uniform`], [`Random::randrange`] and
@@ -13,14 +15,15 @@
 //!
 //! Each method draws the same words in the same order as its Python namesake and checks its arguments the same way,
 //! before drawing; the refusals are [`Error`]s, with CPython's messages where CPython raises the same refusal. Not
-//! carried: str, bytes and float seeds (str seeding hashes with SHA-512), the `counts` argument of `sample`,
-//! `shuffle`, `choices` and the distributions.
-//! Integers are i64 arguments (Python's are unbounded); seeds are i128.
+//! carried: bytes, bytearray and float seeds, version-1 seeding, the `counts` argument of `sample`, `shuffle`,
+//! `choices` and the distributions.
+//! Integers are i64 arguments (Python's are unbounded); int seeds are i128.
 
 mod error;
 mod mt;
 mod random;
 mod sample;
+mod seed;
 
 pub use error::Error;
 pub use random::{GETRANDBITS_MAX, Random};
