@@ -147,6 +147,12 @@ API (plan studs; z above the street; a tower is its key, "Needle", "Gust" or "Sk
         parts a model: past that in chunk models SEAT_CHUNK (M_SEAT_2, ...) under M_SEAT
     checks(ctx, tables, roof=None, sources=None) -> [(passed, message)]: seoul_towers_roof_seat_checks.checks, then
         check_shoe_fronts
+    face_cuts(ctx) -> {tower key: [(a, b, z0, z1)]}: per kit tower, the rect each shoe bearing on its stone covers on
+        its face (seoul_stadium_wall_forks.face_cuts' format; face_rect on seoul_roof_kit_faces.bearing_edge's line),
+        for the tower's spec cuts (the skin snaps them to whole piers); none for a spring bearing on a rig member
+        (answer 142) or on fin stone (no skin there). seoul_face_cuts.exported: {} while a placement runs
+    face_rect(spring, a, b) -> (a, b, z0, z1): one shoe's rect on the face line a -> b: the member's end and its run
+        back along -SP_DIR to the line, projected onto it
 The suite: python3 studio/context/tests/seoul_towers_roof_seat_test.py
 """
 import functools
@@ -894,6 +900,57 @@ def checks(ctx, tables, roof=None, sources=None):
 
 
 
+
 def face_cuts(ctx):
-    """The roof's shoes on the towers' faces as world rects (module docstring)."""
-    return FCX.exported(ctx, FACE_CUTS_MEMO, lambda: {})
+    """The roof's shoes on the kit towers' faces as world rects (module docstring), through seoul_face_cuts.exported:
+    {} while a placement runs on ctx, else built once per ctx."""
+    return FCX.exported(ctx, FACE_CUTS_MEMO, lambda: _face_cuts(ctx))
+
+
+def _face_cuts(ctx):
+    roof = load_roof()
+    if roof is None:
+        return {}
+    import seoul_roof_kit_faces as RK   # lazily: the roof reads this module through its own import
+    import seoul_towers_roof_seat_checks as RSC   # lazily: it imports this module at its top level
+    import seoul_towerkit_face as KF   # lazily: the face query loads the tower modules, which read this module
+
+    out, specs, sides = {}, {}, {}
+    for spring in roof.roof_springs(ctx):
+        key = spring[SP_TOWER]
+        if not ST.is_kit(design_record(ctx, key)):
+            continue
+        if key not in specs:
+            specs[key], sides[key] = KF.tower_spec(ctx, key), kit_band(ctx, key, roof)[FB_MEMBER_SIDES]
+            out[key] = []
+        if RSC.seat_of(shoe_box(spring), sides[key]) is not None:   # answer 142: it bears on a rig member
+            continue
+        edge = RK.bearing_edge(specs[key], spring[SP_POINT])
+        if edge.kind == KF.EDGE_FIN:   # solid stone: no skin to cut (NEEDLE's spine on its fin's toe)
+            continue
+        out[key].append(face_rect(spring, edge.a, edge.b))
+    return out
+
+
+def face_rect(spring, a, b):
+    """The shoe's rect on the face line a -> b: the member's end (its section plus SHOE_MARGIN each side, square to
+    SP_DIR through SP_POINT) and its run back along -SP_DIR to the line, projected square onto the line, a before b
+    along it; its heights the section's plus SHOE_MARGIN above and below."""
+    (px, py, pz), (dx, dy), (w, h) = spring[SP_POINT], spring[SP_DIR], spring[SP_SECTION]
+    half = w / 2 + SHOE_MARGIN
+    ln = math.hypot(b[0] - a[0], b[1] - a[1])
+    t = ((b[0] - a[0]) / ln, (b[1] - a[1]) / ln)
+    corners = [(px - dy * k, py + dx * k) for k in (-half, half)]
+    corners += [hit for q in corners if (hit := _back_to_line(q, (-dx, -dy), a, t)) is not None]
+    along = [(q[0] - a[0]) * t[0] + (q[1] - a[1]) * t[1] for q in corners]
+    ends = [(a[0] + t[0] * u, a[1] + t[1] * u) for u in (min(along), max(along))]
+    return ends[0], ends[1], pz - h / 2 - SHOE_MARGIN, pz + h / 2 + SHOE_MARGIN
+
+
+def _back_to_line(q, d, a, t):
+    """Where the ray from q along unit d meets the line through a along unit t (None when it runs parallel or away)."""
+    den = d[0] * t[1] - d[1] * t[0]
+    if abs(den) < G.SAT_EPS:
+        return None
+    run = ((a[0] - q[0]) * t[1] - (a[1] - q[1]) * t[0]) / den
+    return None if run < 0 else (q[0] + d[0] * run, q[1] + d[1] * run)

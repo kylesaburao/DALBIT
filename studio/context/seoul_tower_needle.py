@@ -43,12 +43,16 @@ API
     site(ctx, inputs=Inputs(), door=None) -> Site(centre, bearing, form, door, terrace, joint, cuts):
         NEEDLE placed
         with every world cut the skin and the spec read; add() and spec() share it
-    spec_of(site) -> TowerSpec; spec(ctx, inputs=Inputs()) -> TowerSpec (SPEC_FN: the face query's entry)
+    exported(ctx) -> Inputs: the tie's plates (seoul_stadium_wall_forks.face_cuts) as Inputs.ties and the roof's shoes
+        (seoul_towers_roof_seat.face_cuts) as Inputs.shoes
+    spec_of(site) -> TowerSpec; spec(ctx, inputs=None) -> TowerSpec (SPEC_FN: the face query's entry; inputs None reads
+        exported(ctx))
     terrace_site(ctx) -> TerraceSite: the terrace's door (seoul_tower_needle_plan.terrace_door) and the lift's side
         (seoul_towers_terrace_plan's SITE_FN)
     build(ctx, sink, *, inputs=Inputs(), door=None) -> NeedleOut: the composition through sink
     NeedleOut(centre, bearing, form, collar, fins, door, chamfer_lines, eave_lines): what other sections read
-    add(ctx, rows, ids, parent_model, stream) -> AddOut(counts, eave_lines, chamfer_lines): the Towers core's entry
+    add(ctx, rows, ids, parent_model, stream) -> AddOut(counts, eave_lines, chamfer_lines): the Towers core's entry,
+        on exported(ctx)
         (seoul_towers_kit's contract): build on a Sink of rows under parent_model
     RUN_COUNTS {role: lines}: the show lines add() returns per role
     scratch(ctx, writer): the shared scratch-build harness's entry ("seoul_tower_needle:scratch"):
@@ -180,8 +184,20 @@ def spec_of(st: Site) -> SP.TowerSpec:
                         tuple(P.proud(st.centre, st.bearing)), st.cuts)
 
 
-def spec(ctx: Any, inputs: Inputs = Inputs()) -> SP.TowerSpec:
-    return spec_of(site(ctx, inputs))
+def exported(ctx: Any) -> Inputs:
+    """NEEDLE's cuts other sections export: the tie's plates (seoul_stadium_wall_forks.face_cuts) and the roof's spring
+    shoes (seoul_towers_roof_seat.face_cuts); none while a placement runs (seoul_face_cuts)."""
+    import seoul_stadium_wall_forks as FORKS   # lazily: both load the towers, whose kit glue loads this module
+    import seoul_towers_roof_seat as SEAT
+
+    def cuts(rects: Any) -> Cuts:
+        return tuple(SP.Cut(a, b, z0, z1) for a, b, z0, z1 in rects.get(S.TOWER_KEY, []))
+
+    return Inputs(ties=cuts(FORKS.face_cuts(ctx)), shoes=cuts(SEAT.face_cuts(ctx)))
+
+
+def spec(ctx: Any, inputs: Optional[Inputs] = None) -> SP.TowerSpec:
+    return spec_of(site(ctx, exported(ctx) if inputs is None else inputs))
 
 
 def terrace_site(ctx: Any) -> TLG.TerraceSite:
@@ -273,7 +289,7 @@ def build(ctx: Any, sink: SK.Sink, *, inputs: Inputs = Inputs(), door: Optional[
 def add(ctx: Any, rows: Any, ids: Any, parent_model: int, stream: str) -> AddOut:
     """The Towers core's entry (seoul_towers_kit): build on a Sink of the core's writer under parent_model."""
     sink = SK.Sink(rows, ids, parent_model, S.TOWER_KEY, stream)
-    out = build(ctx, sink)
+    out = build(ctx, sink, inputs=exported(ctx))
     return AddOut(sink.counts(), out.eave_lines, out.chamfer_lines)
 
 
