@@ -111,6 +111,7 @@ ClubLifeNames.Module = keyed({
 	"ClubThrowNames",
 	"ClubLightsNames",
 	"ClubLightsConfig",
+	"ClubBlastsConfig",
 	-- the sound's
 	"DalbitSound",
 	"Transport",
