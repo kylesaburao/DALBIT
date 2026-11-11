@@ -1,13 +1,14 @@
 --!strict
 -- MixState: the hall mix's state contract. Pure Luau, no Roblox API; requires MixNames and MixConfig.
--- The types: DeckState (one deck: track, anchor, pos, playing, preview, tempo, nudge, cue, loop, owner), ChannelState (low, mid,
+-- The types: DeckState (one deck: track, anchor, pos, playing, preview, tempo, nudge, cue, hotCues, loop, owner), ChannelState (low, mid,
 -- high, filter, fader knobs 0..1), MixState (both decks, both channels, the crossfader 0..1 with deck A at 0, and who owns it),
 -- and Request, the one table a client sends through MixNames.Remote.Request: one shape per verb, listed in MixState.Shape.
 --   MixState.empty()               -- a state with both decks empty and every control at MixConfig.Defaults
 --   MixState.encode(state)         -- the attributes of ReplicatedStorage.HallMix: { [key]: string | number | boolean }. A deck's
 --                                     field is MixNames.Attr.key(deck, Attr.Deck.<Field>), a control's is key(deck, Control.<Name>),
 --                                     the shared two are Attr.Shared.*. An empty deck's Track is Encoding.NoTrack; no loop is
---                                     LoopLength = Encoding.NoLoop. nudge is -1, 0 or 1 (the sign of the held button).
+--                                     LoopLength = Encoding.NoLoop. A hot cue pad is
+--                                     Attr.hotCue(deck, pad), its song time or Encoding.NoHotCue when empty. nudge is -1, 0 or 1 (the sign of the held button).
 --   MixState.decode(attributes)    -- the inverse, for Instance:GetAttributes(): (MixState, nil), or (nil, "missing or wrong type: <key>")
 --   MixState.Shape[verb]           -- the Request fields a verb carries (MixNames.Field names), in the order parseRequest reads them
 --   MixState.parseRequest(raw)     -- the server's check of an untrusted remote argument: (Request, nil), or (nil, MixNames.Reject
@@ -35,6 +36,7 @@ export type DeckState = {
 	tempo: number, -- the fader as a fraction: 0.03 is +3%
 	nudge: number, -- -1, 0 or 1: a held nudge button's direction
 	cue: number,
+	hotCues: { [number]: number }, -- pad 1..MixConfig.HotCue.Count to song time; an empty pad has no entry
 	loop: Loop?,
 	owner: number, -- the controlling player's UserId, 0 for the house
 }
@@ -53,6 +55,7 @@ export type LoadRequest = { verb: "Load", deck: DeckId, track: string, at: numbe
 export type TempoRequest = { verb: "Tempo", deck: DeckId, value: number, at: number }
 export type ChannelRequest = { verb: "Channel", deck: DeckId, control: ControlName, value: number }
 export type CrossfaderRequest = { verb: "Crossfader", value: number }
+export type HotCueRequest = { verb: PressVerb, deck: DeckId, pad: number, at: number }
 export type InviteRequest = { verb: "Invite", guest: number }
 export type PlainRequest = { verb: PlainVerb }
 export type Request =
@@ -61,6 +64,7 @@ export type Request =
 	| TempoRequest
 	| ChannelRequest
 	| CrossfaderRequest
+	| HotCueRequest
 	| InviteRequest
 	| PlainRequest
 
@@ -77,6 +81,9 @@ local Shape: { [string]: { string } } = {
 	[Verb.Channel] = { Field.Deck, Field.Control, Field.Value },
 	[Verb.Crossfader] = { Field.Value },
 	[Verb.Invite] = { Field.Guest },
+	[Verb.HotCueSet] = { Field.Deck, Field.Pad, Field.At },
+	[Verb.HotCueJump] = { Field.Deck, Field.Pad, Field.At },
+	[Verb.HotCueClear] = { Field.Deck, Field.Pad, Field.At },
 }
 local PRESS_VERBS: { string } = {
 	Verb.Play,
@@ -127,6 +134,7 @@ local function emptyDeck(): DeckState
 		tempo = MixConfig.Defaults.Tempo,
 		nudge = 0,
 		cue = 0,
+		hotCues = {},
 		loop = nil,
 		owner = 0,
 	}
@@ -159,6 +167,9 @@ local function encodeDeck(out: { [string]: AttrValue }, id: DeckId, deck: DeckSt
 	out[Attr.key(id, DeckField.LoopStart)] = if loop ~= nil then loop.start else 0
 	out[Attr.key(id, DeckField.LoopLength)] = if loop ~= nil then loop.length else Encoding.NoLoop
 	out[Attr.key(id, DeckField.Owner)] = deck.owner
+	for pad = 1, MixConfig.HotCue.Count do
+		out[Attr.hotCue(id, pad)] = if deck.hotCues[pad] ~= nil then deck.hotCues[pad] else Encoding.NoHotCue
+	end
 end
 
 local function encodeChannel(out: { [string]: AttrValue }, id: DeckId, channel: ChannelState)
@@ -221,6 +232,16 @@ local function decodeDeck(attrs: { [string]: unknown }, id: DeckId): (DeckState?
 	if owner == nil then
 		return nil, key(DeckField.Owner)
 	end
+	local hotCues: { [number]: number } = {}
+	for pad = 1, MixConfig.HotCue.Count do
+		local cue = readNumber(attrs, Attr.hotCue(id, pad))
+		if cue == nil then
+			return nil, Attr.hotCue(id, pad)
+		end
+		if cue ~= Encoding.NoHotCue then
+			hotCues[pad] = cue
+		end
+	end
 	local loop: Loop? = nil
 	if length ~= Encoding.NoLoop then
 		loop = { start = numbers[DeckField.LoopStart], length = length }
@@ -234,6 +255,7 @@ local function decodeDeck(attrs: { [string]: unknown }, id: DeckId): (DeckState?
 		tempo = numbers[DeckField.Tempo],
 		nudge = numbers[DeckField.Nudge],
 		cue = numbers[DeckField.Cue],
+		hotCues = hotCues,
 		loop = loop,
 		owner = owner,
 	},
@@ -305,6 +327,10 @@ local function readField(raw: { [string]: unknown }, name: string): (unknown, Re
 	elseif name == Field.Track then
 		local ok = type(v) == "string" and #v > 0 and #v <= MixConfig.Request.MaxTrackKeyLength
 		return v, if ok then nil else Reject.Track
+	elseif name == Field.Pad then
+		local n = finite(v)
+		local ok = n ~= nil and n == math.floor(n) and n >= 1 and n <= MixConfig.HotCue.Count
+		return v, if ok then nil else Reject.Pad
 	elseif name == Field.Guest then
 		local n = finite(v)
 		return v, if n ~= nil and n > 0 and n == math.floor(n) then nil else Reject.Guest
@@ -318,8 +344,8 @@ end
 
 -- The checked fields as the Request of `verb`, or nil when a field the shape needs is not there.
 local function buildRequest(verb: string, v: { [string]: unknown }): Request?
-	local deck, at, value, track, control, guest =
-		v[Field.Deck], v[Field.At], v[Field.Value], v[Field.Track], v[Field.Control], v[Field.Guest]
+	local deck, at, value, track, control, guest, pad =
+		v[Field.Deck], v[Field.At], v[Field.Value], v[Field.Track], v[Field.Control], v[Field.Guest], v[Field.Pad]
 	if verb == Verb.Load then
 		if type(deck) == "string" and type(track) == "string" and type(at) == "number" then
 			return { verb = Verb.Load, deck = deck, track = track, at = at }
@@ -335,6 +361,11 @@ local function buildRequest(verb: string, v: { [string]: unknown }): Request?
 	elseif verb == Verb.Crossfader then
 		if type(value) == "number" then
 			return { verb = Verb.Crossfader, value = value }
+		end
+	elseif verb == Verb.HotCueSet or verb == Verb.HotCueJump or verb == Verb.HotCueClear then
+		if type(deck) == "string" and type(pad) == "number" and type(at) == "number" then
+			local cue: HotCueRequest = { verb = verb, deck = deck, pad = pad, at = at }
+			return cue
 		end
 	elseif verb == Verb.Invite then
 		if type(guest) == "number" then
