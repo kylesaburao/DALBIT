@@ -310,6 +310,39 @@ test("diff: add, change and remove by id", function()
 	eq(two.remove[2], "Z")
 end)
 
+test("tools: offers keep their tool and target; targeted offers lose their prompt, the card and the rim's key", function()
+	local O = WorkNames.Offer
+	local food = "Food:7"
+	local v = R.state({
+		shift = { chip = C.Chips[1].id },
+		job = {
+			offers = {
+				{ id = "S", verb = O.Step, step = "Simmer", at = { 1, 2, 3 }, tool = "Ladle", target = food },
+				{ id = "M", verb = O.Mix, at = { 1, 2, 3 }, tool = 5, target = "" },
+			},
+		},
+	})
+	local offers = v.job.offers
+	eq(offers[1].tool, "Ladle")
+	eq(offers[1].target, food)
+	eq(offers[2].tool, nil, "a tool that is no word is none")
+	eq(offers[2].target, nil, "an empty target is none")
+	local kept = R.prompted(offers)
+	eq(#kept, 1)
+	eq(kept[1].id, "M")
+	eq(R.stepTarget(v, "Simmer"), food)
+	eq(R.stepTarget(v, "Steam"), nil, "another step has no target")
+	eq(R.stepTarget(nil, "Simmer"), nil)
+	eq(R.cardShown(v), true, "an untargeted offer keeps the card")
+	local cook = R.state({ shift = { chip = C.Chips[1].id }, job = { offers = { offers[1] }, card = { verb = O.Cook } } })
+	eq(R.cardShown(cook), false, "every offer targeted: the card hides")
+	local pass = R.state({ shift = { chip = C.Chips[1].id }, job = { offers = {}, pass = { plates = {}, tickets = {} } } })
+	eq(R.cardShown(pass), false, "a PASS card with no offer hides")
+	local front = R.state({ shift = { chip = C.Chips[1].id }, job = { offers = {}, card = { verb = O.Cook } } })
+	eq(R.cardShown(front), true, "no offer and no pass: the card stays")
+	eq(R.cardShown(R.state({ job = { offers = {}, card = { verb = O.Cook } } })), false, "off shift: none")
+end)
+
 -- ---------------------------------------------------------------- the job card and the PASS card
 test("dishWord and tableWord", function()
 	eq(R.dishWord("Soju", items), "SOJU")

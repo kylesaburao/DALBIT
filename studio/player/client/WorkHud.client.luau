@@ -2,8 +2,9 @@
 -- The WORK panel, the ON SHIFT pill, the job card, the PASS card and the station prompts (6c-design.md decisions 5, 7
 -- to 10 and 14), on each client, for every player. Everything it shows is the player's State from the shift server
 -- (WorkState, the one listener), and every word is WorkConfig.Client's or a menu item's name (MenuData); the rules are
--- WorkView's. The pieces: WorkPills (ON SHIFT and the line), WorkCard (the job and PASS card), WorkPrompts (the stations
--- and the clock's words); this script is the WORK panel and the wiring.
+-- WorkView's. The pieces: WorkPills (ON SHIFT and the line), WorkCard (the job and PASS card, hidden while the job's
+-- offers are all a work tool's: rules.cardShown), WorkPrompts (the untargeted stations and the clock's words); this script
+-- is the WORK panel and the wiring.
 -- The WORK panel (a time clock's CLOCK IN prompt opens it: the State's open). One black-glass panel at the screen's
 -- centre: WORK and a CLOSE chip, then the groups in Client.Groups' order, each its word over a grid of WorkColumns
 -- chips, each chip its word at the left and OPEN, FULL or JOIN DJ LINE at the right. An OPEN chip is at rest and a tap clocks in
@@ -184,7 +185,7 @@ local function render()
 	renderWork(view)
 	readGoal()
 	pills.shift(rules.shiftWord(view))
-	card.render(view)
+	card.render(if rules.cardShown(view) then view else nil)
 	prompts.render(view)
 	local now = rules.line(view)
 	local fresh = rules.lineNew(lastLine, now)
