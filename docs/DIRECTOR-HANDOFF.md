@@ -38,6 +38,9 @@ holds NEEDLE, the roof and the Stadium.
   rebaseline). Until then the director lands gameplay's branches if main's gate fails on the train's files only.
 - Director's calls this session are in brief 60 "The director's calls" (housed columns, slot check, beam end, G,
   corner smoothing). The user kept brief 60 on "plan checks must pass" (visible-only blocking starts after it).
+- **Regeneration runs alone** (BUILDER.md "Heavy runs" item 3): gameplay holds landings and suites with seoul_plan_check
+  or prepared_freshness until I say b2's regeneration is done; tell gameplay then. My g2-musicdj landing (scratch worktree
+  scratchpad/land-musicdj, branch g2-musicdj-land) was stopped for it: rerun `tools/land.sh --director g2-musicdj-land` after.
 - Gameplay's hall MusicDj change (g2-musicdj fa4df13fb, brief 61 items 95 and 97) needs no regeneration: no constructor
   reads it and TrackData is unchanged. Gameplay lands it with land.sh.
 - Project hooks (`.claude/hooks/guard.py`, `docs/ops/rules.md` "Hooks") and `tools/land.sh` are on main 7d1fe04b2.
