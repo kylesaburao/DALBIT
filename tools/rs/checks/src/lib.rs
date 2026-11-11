@@ -20,15 +20,17 @@
 //! WARN <check id> <element>: <message>         writes `<element> <partner>` in the element field
 //! EXCEPTED <check id> <element> <partner>: <message>
 //! <count> <check id>                           the tally: one line per failing blocking check, the most first
-//! blocking FAIL <n>, WARN <m>, PASS <p>        the summary, last
+//! blocking failures <n>, warnings <m>, passed <p>   the summary, last
 //! ```
 //!
 //! `FAIL` is a blocking check's failure and `WARN` a warning-tier check's. A failure between a pair the table
 //! excepts, in either order, is `EXCEPTED` and fails nothing, whatever the tier. The tally is the grouping
 //! `docs/BUILDER.md` reads a log with (`grep FAIL <log> | sed -E 's/[0-9.-]+/#/g' | sort | uniq -c | sort -rn`), per
 //! check id instead of per normalised line, as `<count> <check id>` (the count unpadded, as `mjob`'s report writes it).
-//! Tally lines never hold the word `FAIL`, so that grep doesn't count them; the summary line does, so the grep (and
-//! `mjob`'s report) counts it as one more line, `blocking FAIL #, WARN #, PASS #`.
+//! Only a blocking failure's line holds `FAIL` and only a warning's holds `WARN`: the tally and the summary
+//! ([`SUMMARY_WORD`]) hold neither, and a note, a message or an element id holding either is an
+//! [`Error::ReservedWord`] ([`RESERVED_WORDS`]). So `grep FAIL` (and `mjob`'s report) counts exactly the blocking
+//! failures, and a clean run has no line it matches.
 //!
 //! # Differences from `seoul_plan.py`'s lines
 //!
@@ -55,8 +57,8 @@ pub use error::{Error, TableProblem};
 pub use id::{CHECK_ID_CHARS, CHECK_ID_MIN_SEGMENTS, CHECK_ID_SEPARATOR, CheckId, ELEMENT_ID_FORBIDDEN, ElementId};
 pub use outcome::Outcome;
 pub use report::{
-    Counts, EXCEPTED_WORD, FAIL_EXIT, FAIL_WORD, GATED_WORD, INFO_WORD, PASS_EXIT, PASS_WORD, Report, SUMMARY_WORD,
-    Verdict, WARN_WORD,
+    Counts, EXCEPTED_WORD, FAIL_EXIT, FAIL_WORD, GATED_WORD, INFO_WORD, PASS_EXIT, PASS_WORD, RESERVED_WORDS, Report,
+    SUMMARY_FAILURES, SUMMARY_PASSED, SUMMARY_WARNINGS, SUMMARY_WORD, Verdict, WARN_WORD,
 };
 pub use table::TierTable;
 pub use tier::{BLOCKING_WORD, DEFAULT_TIER, Tier, TierOf, TierSource, WARNING_WORD};

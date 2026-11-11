@@ -22,6 +22,7 @@
 local RunService = game:GetService("RunService")
 
 local DeckMath = require("../DalbitMix/DeckMath")
+local HudText = require("./HudText")
 local MixBeat = require("../DalbitMix/MixBeat")
 local MixConfig = require("../DalbitMix/MixConfig")
 local MixJudge = require("../DalbitMix/MixJudge")
@@ -411,7 +412,7 @@ local function showPhase(ctx: Context, offset: MixWaveRules.PhaseOffset?, incomi
 		end
 	end
 	if readout ~= nil then
-		readout.Text = if offset ~= nil then MixWaveRules.phaseText(incomingId, offset.ms) else ""
+		HudText.text(readout, if offset ~= nil then MixWaveRules.phaseText(incomingId, offset.ms) else "")
 	end
 end
 

@@ -7,11 +7,14 @@
 //! - [`report`]: the grouped report;
 //! - [`workers`]: a slot count read from a source constant;
 //! - [`git`]: the git calls;
-//! - [`cli`]: the command line.
+//! - [`cli`]: the command line;
+//! - [`wait`]: `mwait`, the crate's second binary, the one wait on a run (it reads mjob's job folders and groups
+//!   FAIL lines as the report does, so it lives here).
 
 pub mod checks;
 pub mod cli;
 pub mod git;
 pub mod report;
 pub mod runner;
+pub mod wait;
 pub mod workers;

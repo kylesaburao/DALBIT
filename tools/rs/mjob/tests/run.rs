@@ -19,7 +19,7 @@ use common::status;
 use mjob::checks::{Args, Check, Slots};
 use mjob::runner::{
     self, PRINT_JOB, PRINT_LOG, PRINT_PID, PRINT_STATUS, PRINT_WAIT, RunError, STAGE_CLEANUP, STEP_FAILED_EXIT, STEPS,
-    make_job_dir,
+    WAIT_DEADLINE, make_job_dir,
 };
 use support::{Fixture, POOL_SIZE, assert_done, git, log_text, shell};
 
@@ -92,7 +92,7 @@ fn failing_check_report_log_and_status() {
             format!("{PRINT_LOG} {}", outcome.paths.log.display()),
             format!("{PRINT_STATUS} {}", outcome.paths.status.display()),
             format!("{PRINT_PID} {pid}"),
-            format!("{PRINT_WAIT} {}", wait_command(&outcome.paths.log, pid)),
+            format!("{PRINT_WAIT} {}", wait_command(&outcome.paths.log, pid, WAIT_DEADLINE)),
         ]
     );
     let short = &fixture.first[..9];
