@@ -223,6 +223,22 @@ try:
 finally:
     FACE.tower_spec = real_tower_spec   # type: ignore[assignment]
 
+# --- open cuts: cuts=True reads an open cut's stretch, snapped out to whole slots and piers, as one EDGE_RECESS
+# SLOT_RECESS deep (the skin's pocket depth), its slots gone; cuts=False ignores it (catches an open cut read as stone,
+# a stretch not snapped out, or the wrong depth)
+open_lo, open_hi = designed[k - 1][1] + 1, designed[k + 1][1] - 1     # from inside a pier to inside a slot
+open_cut = SP.Cut((a0[0] + u0[0] * open_lo, a0[1] + u0[1] * open_lo),
+                  (a0[0] + u0[0] * open_hi, a0[1] + u0[1] * open_hi), MID - 1, MID + 1, V.CUT_OPEN)
+open_spec = spec([block()], cuts=[open_cut])
+snapped = (designed[k - 1][1], designed[k + 1][1])
+open_sec = FACE.face_section(open_spec, MID)
+deep = [e for e in open_sec.edges if e.kind == FACE.EDGE_RECESS and e.depth == V.SLOT_RECESS]
+check(same_spans(recess_on(open_sec, a0, c0), designed[:k] + [snapped] + designed[k + 2:]) and len(deep) == 1,
+      "cuts=True: an open cut is one recess SLOT_RECESS deep over the whole slots and piers it overlaps")
+check(same_spans(FACE.slots_at(open_spec, 0, fi0, MID), designed[:k] + designed[k + 2:])
+      and same_spans(recess_on(FACE.face_section(open_spec, MID, cuts=False), a0, c0), designed),
+      "an open cut drops the slots it overlaps; cuts=False ignores it")
+
 # --- the z range (catches a query below the street or over the top answering silently)
 for z in (-1.0, H + 1):
     try:
