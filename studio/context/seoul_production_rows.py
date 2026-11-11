@@ -14,8 +14,9 @@ API
         (seoul_production_fixtures), handing them the surfaces of the mounts written before them, every Fixtures row
         but the strips' (STRIP_FAMILY) and the live StageSets (the lens-height rule's exempt sets), then the rings'
         Tower white underside lines (seoul_production_rig.underside_rows), broken round every part the fixtures
-        wrote, every part under the rig's Frame locked (FLAG_STRUCTURAL, its lit lines too), then the LED strips
-        (seoul_production_strips) last, under the fixtures' Rig.
+        wrote, then the LED strips (seoul_production_strips) last, under the fixtures' Rig. Each runs on its piece's
+        seoul_production_locks.Writer over the one writer, which refuses a part without its lock flags (every part
+        locked but the lights: seoul_production_locks).
         show is {Venue: Names.Venue, Rig: the fixtures' Rig Models index, Runs: [{Model, Run}] each LED strip run's
         Models index and id}.
     mount_surfaces(table, decoded, fascia) -> {mount id: surface}: the surface each built fixture's Mount offers,
@@ -34,6 +35,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import seoul_rows as sr  # noqa: E402
 import seoul_production_compounds as compounds  # noqa: E402
 import seoul_production_fixtures as fixtures  # noqa: E402
+import seoul_production_locks as locks  # noqa: E402
 import seoul_production_rig as rig  # noqa: E402
 import seoul_production_rams as rams  # noqa: E402
 import seoul_production_strips as strips  # noqa: E402
@@ -85,17 +87,18 @@ def mount_surfaces(table, decoded, fascia):
 def build(ctx, table, fascia, runs):
     """The module docstring's build."""
     rs = ctx.rows()
-    compounds.rows(rs, table)
-    structure = rig.rows(rs, table)
-    rams.rows(rs, table, structure)
+    piece = {p: locks.Writer(rs, p, table[rig.FINISH]) for p in locks.PIECES}
+    compounds.rows(piece[locks.PIECE_COMPOUNDS], table)
+    structure = rig.rows(piece[locks.PIECE_RIG], table)
+    rams.rows(piece[locks.PIECE_RIG], table, structure)
     live = runpy.run_path(LASERROWS, run_name="notmain")["live"](ctx, table)
     rig.post_rows(structure, table, live["Posts"])
     strip = table["Names"]["Family"][STRIP_FAMILY]
     hung = dict(table, Fixtures=[f for f in table["Fixtures"] if f["Family"] != strip], StageSets=live["StageSets"])
     mounts = mount_surfaces(hung, rs.decoded(), fascia)
     before = rs.count()
-    report = fixtures.rows(rs, dict(hung, Mounts=mounts))
-    rig.underside_rows(rs, table, structure, [rs.corners(i) for i in range(before + 1, rs.count() + 1)])
-    rs.structural_all(within=structure["frame"])
-    show_runs = strips.rows(rs, table, report["Rig"], runs)
+    report = fixtures.rows(piece[locks.PIECE_FIXTURES], dict(hung, Mounts=mounts))
+    rig.underside_rows(piece[locks.PIECE_RIG], table, structure,
+                       [rs.corners(i) for i in range(before + 1, rs.count() + 1)])
+    show_runs = strips.rows(piece[locks.PIECE_STRIPS], table, report["Rig"], runs)
     return rs.tables(), dict(Venue=table["Names"]["Venue"], Rig=report["Rig"], Runs=show_runs)

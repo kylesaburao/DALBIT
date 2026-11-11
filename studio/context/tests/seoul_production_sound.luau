@@ -1,11 +1,12 @@
 -- Offline test of the Seoul 2100 stadium's music zone (brief 42, studio/context/SeoulProductionSound.luau) on
 -- seoul_mock with the real Kit's audio helpers and names. The kit it passes is a SeoulKit record ({ Kit, Finish }, as
--- SeoulBuild hands every constructor): first one whose Kit is the real Kit's Audio, PlacedTag and PlacedZoneAttribute
--- with the test's own Kit.ShowVenues and Kit.Sound.Placed, then the real Kit itself (Kit.ShowVenues.hanmadang and
--- Kit.Sound.Placed.Hanmadang). It builds 18 sound points (8 pylons, 10 PA hangs) with a mock Placed row (the real
--- sound, the test's own roll-off), with the real row, and with the real Kit, and checks the named emitters at their
--- world positions with the row's roll-off, the one player wired to all of them, its zone attribute and tag; then the
--- missing inputs: each warns once naming the module and builds nothing.
+-- SeoulBuild hands every constructor): first one whose Kit is the real Kit's Audio, structural, PlacedTag and
+-- PlacedZoneAttribute with the test's own Kit.ShowVenues and Kit.Sound.Placed, then the real Kit itself
+-- (Kit.ShowVenues.hanmadang and Kit.Sound.Placed.Hanmadang). It builds 18 sound points (8 pylons, 10 PA hangs) with a
+-- mock Placed row (the real sound, the test's own roll-off), with the real row, and with the real Kit, and checks the
+-- named emitters at their world positions with the row's roll-off, their carriers locked (Kit.structural), the one
+-- player wired to all of them, its zone attribute and tag; then the missing inputs: each warns once naming the module
+-- and builds nothing.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_production_sound.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulProductionSound.luau
 -- Prints FAIL per failing check and one DONE line; errors on a failure.
@@ -82,6 +83,7 @@ local function kitWith(row, venues)
 				PlacedZoneAttribute = S.PlacedZoneAttribute,
 			},
 			Audio = Kit.Audio,
+			structural = Kit.structural,
 		},
 		Finish = realKit.Finish,
 	}
@@ -128,6 +130,10 @@ local function checkBuild(label: string, row, kit)
 		if e ~= nil then
 			local carrier = e.Parent
 			check(carrier ~= nil and carrier.Name == p.Name, p.Name .. "'s carrier is named by the point")
+			check(
+				carrier.Locked == true and carrier:GetAttribute(Kit.STRUCTURAL) == true,
+				p.Name .. "'s carrier is locked (Kit.structural): it gives no light"
+			)
 			local at = carrier.CFrame.Position
 			local x, y, z = p.Position[1], SeoulPlan.Root.z + p.Position[3], -p.Position[2]
 			check(
