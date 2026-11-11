@@ -5,8 +5,8 @@ legs' facing edges, the legs' outer faces flush with the slab's, the placement o
 the drum's joint line, the bands on the banded block tops and the lintel's foot (none on the legs), the street door
 and the cuts' kinds, the seal's face on the arrival side and its cut, the tower module contract (seoul_towers_kit:
 Cuts, callable Proud outlines, RUN_COUNTS against add's lines, base_spec), every finish add() writes a values role, the
-pilaster round rig column 004 and its proud stone, the terrace's door and its open cut, and the sky floor's level in
-the lintel. Run from the repo root:
+pilaster round rig column 004 and its proud stone, the piers' courses (FIN on the legs and the lintel, STONE on block
+0), the terrace's door and its open cut, and the sky floor's level in the lintel. Run from the repo root:
     python3 studio/context/tests/seoul_tower_skygate_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -42,6 +42,7 @@ BEARING_DEG = 1e-6      # degrees: the centre on its placement bearing (float on
 # its side (b3's tie probe, brief 60's later answers: "about 11.3"); b3's tie module isn't on this base to read it from
 TIE_SIDE_REACH = 11.3
 PARTS_FINISH = SR.FIELDS[SR.KEY_PARTS].index("finish")
+PARTS_AT = tuple(SR.FIELDS[SR.KEY_PARTS].index(k) for k in ("cx", "cy", "cz"))
 # every finish a values role names (seoul_towerkit_values: the palette's roles, the shared finishes, the accent metal)
 ROLES = set(V.FINISHES) | {V.PLINTH, V.STONE, V.FIN, V.BAND, V.SOFFIT, V.JOINT, V.accent_metal(SG.KEY)}
 
@@ -256,6 +257,40 @@ def test_add(ctx):
     used = {rows.part(p)[PARTS_FINISH] for p in range(1, rows.count() + 1)}
     check(used <= ROLES, "every finish add() writes is a values role (others: %s)" % sorted(used - ROLES))
     check(V.FIN in used, "the pilaster writes FIN")
+    return rows
+
+
+def _mean(outline):
+    return (sum(p[0] for p in outline) / len(outline), sum(p[1] for p in outline) / len(outline))
+
+
+def _block_of(ts, spans, at):
+    """The block whose skin span holds the part's height; of blocks sharing it (the legs), the one whose outline's
+    vertex mean is nearest the part's plan point."""
+    held = [i for i, z0, z1 in spans if z0 <= at[2] <= z1]
+    return min(held, key=lambda i: math.dist(at[:2], _mean(ts.form.blocks[i].bottom.points)), default=None)
+
+
+def test_piers(rows, ts):
+    """Catches the legs' or the lintel's pier courses in another finish than FIN, or block 0's in another than STONE:
+    the finishes of the skin's slot parts (its Meta component the piece itself: the courses, heads, sills, fills and
+    the slots' screens) by the block whose span holds them, FIN among each leg's and the lintel's, block 0's STONE and
+    no FIN."""
+    metas = rows.decoded()[SR.KEY_META]
+    spans = SG.skin_spans(ts)
+    finishes = {}
+    for p in range(1, rows.count() + 1):
+        part = rows.part(p)
+        meta = part[SG.PARTS_META]
+        if meta == 0 or metas[meta - 1][SG.META_COMPONENT] != V.PIECE_SLOT:
+            continue
+        block = _block_of(ts, spans, tuple(part[k] for k in PARTS_AT))
+        finishes.setdefault(block, set()).add(part[PARTS_FINISH])
+    fin = SG.LEGS + (SG.BLOCK_LINTEL,)
+    base = finishes.get(SG.BLOCK_BASE, set())
+    check(all(V.FIN in finishes.get(i, set()) for i in fin) and V.STONE in base and V.FIN not in base,
+          "the legs' and lintel's pier courses are %s, block 0's %s (by block: %s)"
+          % (V.FIN, V.STONE, {i: sorted(f) for i, f in sorted(finishes.items(), key=lambda kv: str(kv[0]))}))
 
 
 def test_pilaster(ctx, ts):
@@ -321,7 +356,8 @@ def main():
     test_kinds(ctx, ts)
     test_seal(ctx, ts)
     test_contract(ctx, ts)
-    test_add(ctx)
+    rows = test_add(ctx)
+    test_piers(rows, ts)
     test_pilaster(ctx, ts)
     test_terrace(ctx, ts)
     test_sky(ctx, ts)
