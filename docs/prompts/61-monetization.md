@@ -779,3 +779,15 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     4. **Taking the decks places the DJ** at the DJ spot behind the console, and a B2B guest 3 studs beside it, so the
        room sees who is DJing and the on-air stamp runs.
     These are the fresh g2's queue after item 151's rail work.
+154. **Item 149 follow-ups** (the director, under items 145 and 149 and ui-loop metrics 6 and 7), the fresh g2's queue:
+    1. ButtonSize as the centre-column keep-out stands.
+    2. While the DJ panel is open the left cards stay hidden; the panel itself shows the strip's state and the
+       live SKIP vote tally, so the DJ loses nothing.
+    3. Cards never shrink or grow while the stack is up: each card reserves its wrapped height from the start
+       (item 145's rule), so a first wrap moves nothing.
+    4. The left stack clears the touch thumbstick and the wide top-centre pills: on a phone it shows only the strip
+       and the one card the player acts on, the rest folded behind the strip's count, and it never runs off the
+       bottom at 667 x 375.
+    5. The next Play batch checks that ChatWindowConfiguration's position matches a GUI's AbsolutePosition and that
+       the cards rise when chat collapses.
+    6. The Metrics board (`docs/detail-notes/61/dj-ui/Metrics.dc.html`) is brought to the left-stack placement.
