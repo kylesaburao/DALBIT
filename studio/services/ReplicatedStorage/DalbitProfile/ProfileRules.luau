@@ -251,7 +251,14 @@ end
 
 -- whether an earned title's rule (Catalogue's `earn`) holds for a profile
 function ProfileRules.holds(p, rule, R): boolean
-	if rule.stat then
+	if rule.any then
+		for _, sub in rule.any do
+			if ProfileRules.holds(p, sub, R) then
+				return true
+			end
+		end
+		return false
+	elseif rule.stat then
 		return (p.stats[rule.stat] or 0) >= rule.at
 	elseif rule.shifts then
 		return (p.shifts[rule.shifts] or 0) >= rule.at

@@ -10731,7 +10731,7 @@ Kit.Profile = {
 	-- the counted stats a session adds to; skyGardenNights (server nights with a Sky Garden visit) is CLOUD WATCHER's,
 	-- not shown
 	Counters = { "meals", "perfectPieces", "burntPieces", "toasts", "refills", "traysCarried", "drinksMixed",
-		"guestsSeated", "tracksPlayed", "greatSets", "nightsOut", "skyGardenNights" },
+		"guestsSeated", "tracksPlayed", "greatSets", "nightsOut", "skyGardenNights", "perfectDishes" },
 	-- the best-ever stats, which a merge keeps the highest of: toastTable, the most at one table in a toast (FULL TABLE)
 	Best = { "toastTable" },
 	-- the shop's emotes (6c, brief 25 item 3; studio/anim/out/Shop, uploaded by the user), played whole-body from the
