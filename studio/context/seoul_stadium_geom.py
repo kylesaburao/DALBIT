@@ -26,6 +26,8 @@ API:
   thinner than its tolerance leaves that strip open and accounts for its area). strip_fill is its `kept` with
   min_height LENGTH_EPS (nothing dropped).
 - trapezoid_polygon(trap) -> list[Point]: a trapezoid's four corners, CCW.
+- convex_ccw(points, name) -> list[Point]: the polygon counter-clockwise; ValueError naming it when it is degenerate
+  or not convex.
 - bbox(points) -> Box: (x0, y0, x1, y1). bbox_meet(a, b) -> bool: the two boxes overlap or touch.
 - trapezoid_pieces(trap) -> list[Piece]: right triangles and boxes that tile the trapezoid exactly. With a common
   span (max(xl0, xl1) <= min(xr0, xr1) within LENGTH_EPS): one box over it (omitted when it has no width) plus a
@@ -136,7 +138,7 @@ def _ccw(points: Sequence[Point]) -> list[Point]:
     return pts if _signed_area(pts) >= 0 else pts[::-1]
 
 
-def _convex_ccw(points: Sequence[Point], name: str) -> list[Point]:
+def convex_ccw(points: Sequence[Point], name: str) -> list[Point]:
     pts = _ccw(points)
     if len(pts) < MIN_POLYGON_SIDES or polygon_area(pts) < AREA_EPS:
         raise ValueError("seoul_stadium_geom: the %s polygon is degenerate" % name)
@@ -341,11 +343,11 @@ class StripFill(NamedTuple):
 
 def strip_fill_parts(outer: Sequence[Point], inner: Optional[Sequence[Point]] = None,
                      holes: Sequence[Sequence[Point]] = (), min_height: float = LENGTH_EPS) -> StripFill:
-    out_poly = _convex_ccw(outer, "outer")
-    in_poly = _convex_ccw(inner, "inner") if inner is not None else None
+    out_poly = convex_ccw(outer, "outer")
+    in_poly = convex_ccw(inner, "inner") if inner is not None else None
     if in_poly is not None:
         _check_inside_outer(out_poly, in_poly, "inner")
-    hole_polys = [_convex_ccw(h, "hole %d" % i) for i, h in enumerate(holes)]
+    hole_polys = [convex_ccw(h, "hole %d" % i) for i, h in enumerate(holes)]
     rings = [out_poly] + ([in_poly] if in_poly is not None else [])
     cutters = rings[1:] + hole_polys
     values = [p[1] for poly in rings + hole_polys for p in poly] + _crossing_ys(rings, hole_polys)
