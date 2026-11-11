@@ -13,6 +13,10 @@ dispatches the work to subagents and keeps only their conclusions.
   test runs and code changes go to subagents; so do surveys, crop
   inspection, building and gate runs, measurements and walk tests.
 - The session doesn't read large outputs, logs or transcripts itself.
+- **Small steps stay in-house** (the user, 2026-10-29: "You do it yourself", after a subagent was spawned to sync
+  the README into the place, and "over-engineering", to a Play agent with too deep a measurement plan). A step of a
+  few tool calls is done directly, even by an orchestrator; delegate only parallel or bulky work, and keep checks
+  proportionate to the change.
 - It keeps: decisions, questions to the director, confirmations with the
   user, and commits.
 - Brief each subagent with files and the exact question, not your

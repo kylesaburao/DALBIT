@@ -1,0 +1,275 @@
+#!/usr/bin/env python3
+"""Feeds sample tool inputs to .claude/hooks/guard.py and checks each is allowed or denied, and fast.
+
+Run from the repo root: python3 .claude/hooks/tests/guard_test.py
+
+Each case runs the hook as Claude Code does (JSON on stdin, a fresh process) against a fixture tree in a temp dir: a main
+checkout with studio/ and a builder worktree nested under .claude/worktrees, and the test-place checkouts the real
+tools/director/places.sh table names, beside it. The hook reads the fixture main checkout from MOONLIGHT_GUARD_MAIN and
+the running processes from MOONLIGHT_GUARD_PS_FILE, so no live checkout or Seoul run is touched or read. It prints PASS or
+FAIL per case with its CPU time, the slowest case, then `DONE <n> passed, <m> failed`, and exits nonzero on a failure.
+"""
+from __future__ import annotations
+
+import json
+import os
+import resource
+import subprocess
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.abspath(__file__))
+HOOKS = os.path.dirname(HERE)
+REPO = os.path.dirname(os.path.dirname(HOOKS))
+SETTINGS = os.path.join(REPO, ".claude", "settings.json")
+PROJECT_DIR_ENV = "CLAUDE_PROJECT_DIR"
+GUARD_NAME = "guard.py"
+sys.path.insert(0, HOOKS)
+import guard_rules as rules  # noqa: E402
+
+ALLOW, DENY = "allow", "deny"
+# The budget per hook call (the brief, 2026-11-11: "under about 100 ms"), as CPU time (user plus sys, the shell that
+# starts the hook included): wall time on a loaded machine measures the load (docs/BUILDER.md "Timing comparisons").
+SLOW_MS = 100
+BG = {"run_in_background": True}
+
+
+def gate_baseline_path() -> str:
+    """The gate's own BASELINE constant, so the hook's copy of the path is checked against its source."""
+    sys.path.insert(0, os.path.join(REPO, "studio", "gates", "tests"))
+    sys.path.insert(0, os.path.join(REPO, "studio", "gates"))
+    import code_quality_test  # noqa: E402
+    return code_quality_test.BASELINE
+
+
+def fixture(root: str) -> dict:
+    main = os.path.join(root, "k-bbq-roblox")
+    worktree = os.path.join(main, ".claude", "worktrees", "agent-x")
+    os.environ[rules.MAIN_ENV] = main
+    served = rules.Places.load(REPO).served  # places.sh's checkout names, beside the fixture main checkout
+    test_place = served[0]
+    for d in (os.path.join(main, ".git"), os.path.join(main, "studio", "npc", "client"), os.path.join(main, "docs"),
+              os.path.join(worktree, "studio", "npc"), os.path.join(test_place, "studio", "club", "client")):
+        os.makedirs(d, exist_ok=True)
+    for checkout in (worktree, test_place):
+        with open(os.path.join(checkout, ".git"), "w") as f:
+            f.write(f"gitdir: {main}/.git/worktrees/{os.path.basename(checkout)}\n")
+    ps_none = os.path.join(root, "ps-none.txt")
+    ps_one = os.path.join(root, "ps-one.txt")
+    with open(ps_none, "w") as f:
+        f.write("  101     1 /bin/zsh -c python3 studio/context/seoul_plan.py --check > log 2>&1\n"
+                "  102   101 /usr/bin/python3 studio/context/seoul_plan_diff.py a b\n")
+    with open(ps_one, "w") as f:
+        f.write("  201     1 /bin/zsh -c python3 studio/context/seoul_plan.py --check > log 2>&1\n"
+                "  202   201 /Library/Frameworks/Python.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python "
+                "studio/context/seoul_plan.py --check\n"
+                "  203   202 /Library/Frameworks/Python.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python "
+                "studio/context/seoul_plan.py --check\n")
+    return {"main": main, "worktree": worktree, "test_place": test_place, "root": root, "ps_none": ps_none,
+            "ps_one": ps_one}
+
+
+def cases(fx: dict) -> list[tuple]:
+    m, w, t = fx["main"], fx["worktree"], fx["test_place"]
+    gate = rules.GATE_SCRIPT
+    base = rules.BASELINE
+    bash = lambda cmd, **extra: ("Bash", {"command": cmd, **extra})  # noqa: E731
+    return [
+        # 1. the gate's files
+        ("edit baseline", ("Edit", {"file_path": f"{w}/{base}", "old_string": "1", "new_string": "0"}), w, DENY),
+        ("write gate script", ("Write", {"file_path": f"{w}/{gate}", "content": ""}), w, DENY),
+        ("multiedit baseline relative", ("MultiEdit", {"file_path": base, "edits": []}), w, DENY),
+        ("edit another gate test", ("Edit", {"file_path": f"{w}/studio/gates/tests/code_quality_crash_test.py"}), w,
+         ALLOW),
+        ("edit a module", ("Edit", {"file_path": f"{w}/studio/npc/Machine.luau"}), w, ALLOW),
+        ("gate run with log", bash(f"python3 {gate} > /tmp/g.log 2>&1; echo DONE $?", **BG), w, ALLOW),
+        ("gate rebaseline", bash(f"python3 {gate} --rebaseline > log 2>&1", **BG), w, ALLOW),
+        ("gate self-test", bash(f"python3 {gate} --self-test"), w, ALLOW),
+        ("gate dump-analyze", bash(f"python3 {gate} --dump-analyze /tmp/a.json", **BG), w, ALLOW),
+        ("allow-raise", bash(f"python3 {gate} --rebaseline --allow-raise", **BG), w, DENY),
+        ("allow-raise in bash -c", bash(f"bash -c 'python3 {gate} --rebaseline --allow-raise'", **BG), w, DENY),
+        ("grep for allow-raise", bash("grep -rn -- --allow-raise docs/ops/rules.md"), w, ALLOW),
+        ("commit message naming allow-raise",
+         bash(f'git commit -m "hooks: deny --allow-raise and writes to {base}"'), w, ALLOW),
+        ("sed -n read of gate", bash(f"sed -n 60,130p {gate}"), w, ALLOW),
+        ("head of baseline", bash(f"head -c 1500 {base}"), w, ALLOW),
+        ("python reads baseline", bash(f"python3 -c \"import json; d=json.load(open('{base}')); print(len(d))\""), w,
+         ALLOW),
+        ("jq read", bash(f"jq '.[\"x\"]' {base} | head"), w, ALLOW),
+        ("git show baseline to stdout", bash(f"git show origin/main:{base} | head -5"), w, ALLOW),
+        ("git add baseline", bash(f"git add {base} && git commit -m merge"), w, ALLOW),
+        ("merge script", bash(f"python3 tools/gate/merge_baseline_lower.py /tmp/o.json /tmp/t.json {base}"), w, ALLOW),
+        ("sed -i baseline", bash(f"sed -i '' 's/\"literals\": 3/\"literals\": 4/' {base}"), w, DENY),
+        ("sed -Ei gate", bash(f"sed -Ei 's/120/600/' {gate}"), w, DENY),
+        ("perl -pi baseline", bash(f"perl -pi -e 's/3/4/' {base}"), w, DENY),
+        ("jq redirect onto baseline", bash(f"jq . /tmp/x.json > {base}"), w, DENY),
+        ("cat append onto gate", bash(f"cat /tmp/p >> {gate}"), w, DENY),
+        ("tee baseline", bash(f"jq . /tmp/x.json | tee {base}"), w, DENY),
+        ("cp onto baseline", bash(f"cp /tmp/x.json {base}"), w, DENY),
+        ("cp baseline out", bash(f"cp {base} /tmp/x.json"), w, ALLOW),
+        ("mv onto baseline after cd", bash("cd studio/gates && mv /tmp/x.json code_quality_baseline.json"), w, DENY),
+        ("git checkout main -- baseline", bash(f"git checkout origin/main -- {base}"), w, DENY),
+        ("git checkout --theirs baseline", bash(f"git checkout --theirs {base}"), w, DENY),
+        ("git restore --source baseline", bash(f"git restore --source=HEAD~3 {base}"), w, DENY),
+        ("git show onto baseline", bash(f"git show main:{base} > {base}"), w, DENY),
+        ("python writes baseline", bash(f"python3 -c \"open('{base}','w').write('{{}}')\""), w, DENY),
+        ("python heredoc writes baseline",
+         bash(f"python3 - <<'EOF'\nimport json\nd = json.load(open('{base}'))\njson.dump(d, open('{base}', 'w'))\nEOF"),
+         w, DENY),
+        ("other script given baseline", bash(f"python3 /tmp/fix.py {base}"), w, DENY),
+        ("json.tool read", bash(f"python3 -m json.tool {base}"), w, ALLOW),
+        # 2. checkouts
+        ("checkout in test place", bash(f"cd {t} && git checkout --detach abc123"), w, DENY),
+        ("git -C test place reset", bash(f"git -C {t} reset --hard origin/main"), w, DENY),
+        ("pull with cwd in test place", bash("git pull"), os.path.join(t, "studio"), DENY),
+        ("stash in test place", bash(f"git -C {t} stash push -m x"), w, DENY),
+        ("stash list in test place", bash(f"git -C {t} stash list"), w, ALLOW),
+        ("status in test place", bash(f"git -C {t} status --short"), w, ALLOW),
+        ("fetch and diff in test place", bash(f"git -C {t} fetch -q origin && git -C {t} diff HEAD origin/main"), w,
+         ALLOW),
+        ("places.sh move", bash("tools/director/places.sh move 34873 abc123"), m, ALLOW),
+        ("checkout branch in main", bash(f"git -C {m} checkout b2-60-train"), w, DENY),
+        ("stash in main", bash("git stash"), m, DENY),
+        ("checkout docs file in main", bash("git checkout -- docs/HANDOFF.md"), m, ALLOW),
+        ("checkout studio file in main", bash("git checkout -- studio/npc/Machine.luau"), m, DENY),
+        ("checkout in own worktree", bash("git checkout -b land-test origin/main"), w, ALLOW),
+        ("rebase in own worktree", bash("git fetch -q origin && git rebase origin/main"), w, ALLOW),
+        ("merge in main (auto-pull)", bash("git merge -q --ff-only origin/main"), m, ALLOW),
+        # 3. Seoul plan runs
+        ("seoul piped to head", bash("python3 studio/context/seoul_plan.py --check 2>&1 | head -60", **BG), w, DENY,
+         "ps_none"),
+        ("seoul piped to tail -n", bash("python3 studio/context/seoul_plan.py --check | tail -n 40", **BG), w, DENY,
+         "ps_none"),
+        ("seoul tee then grep", bash("python3 studio/context/seoul_plan.py --check 2>&1 | tee log | grep FAIL", **BG),
+         w, ALLOW, "ps_none"),
+        ("seoul log then tail", bash("python3 studio/context/seoul_plan.py --check > log 2>&1; tail -n 40 log", **BG),
+         w, ALLOW, "ps_none"),
+        ("grep seoul_plan.py piped to head", bash("grep -n add_argument studio/context/seoul_plan.py | head -30"), w,
+         ALLOW, "ps_none"),
+        ("seoul_plan_diff to head", bash("python3 studio/context/seoul_plan_diff.py a b | head"), w, ALLOW, "ps_none"),
+        ("second full run", bash("python3 studio/context/seoul_plan.py --check > log 2>&1", **BG), w, DENY, "ps_one"),
+        ("first full run", bash("python3 studio/context/seoul_plan.py --check > log 2>&1", **BG), w, ALLOW, "ps_none"),
+        ("--only is full until seoul_plan has a section mode", bash("python3 studio/context/seoul_plan.py --only roof > log 2>&1"),
+         w, DENY, "ps_one"),
+        # 4. long runs in the foreground
+        ("full suite foreground", bash("python3 studio/gates/run_suites.py > log 2>&1"), w, DENY),
+        ("full suite with skip foreground", bash("python3 studio/gates/run_suites.py --skip seoul > log 2>&1"), w,
+         DENY),
+        ("full suite background", bash("python3 studio/gates/run_suites.py > log 2>&1; echo DONE $?", **BG), w, ALLOW),
+        ("only suites foreground", bash("python3 studio/gates/run_suites.py --only npc/tests/run.luau"), w, ALLOW),
+        ("list suites", bash("python3 studio/gates/run_suites.py --list | grep code_quality"), w, ALLOW),
+        ("self-test-lock", bash("python3 studio/gates/run_suites.py --self-test-lock"), w, ALLOW),
+        ("full seoul foreground", bash("python3 studio/context/seoul_plan.py --check > log 2>&1"), w, DENY, "ps_none"),
+        ("gate foreground", bash(f"python3 {gate} > log 2>&1"), w, DENY),
+        ("land.sh foreground", bash("tools/land.sh --dry-run b2-fix"), w, DENY),
+        ("land.sh background", bash("tools/land.sh b2-fix > log 2>&1", **BG), w, ALLOW),
+        # 5. HttpEnabled
+        ("http true", ("mcp__Roblox_Studio__execute_luau",
+                       {"code": 'game:GetService("HttpService").HttpEnabled = true', "datamodel_type": "Edit"}), w,
+         DENY),
+        ("http bracket true", ("mcp__Roblox_Studio__execute_luau",
+                               {"code": 'local h = game:GetService("HttpService")\nh["HttpEnabled"] = true'}), w, DENY),
+        ("http variable", ("mcp__Roblox_Studio__execute_luau", {"code": "HttpService.HttpEnabled = wanted"}), w, DENY),
+        ("http false", ("mcp__Roblox_Studio__execute_luau",
+                        {"code": 'game:GetService("HttpService").HttpEnabled = false'}), w, ALLOW),
+        ("http read", ("mcp__Roblox_Studio__execute_luau",
+                       {"code": 'print(game:GetService("HttpService").HttpEnabled)\nif h.HttpEnabled == true then end'}),
+         w, ALLOW),
+        ("http true in a comment", ("mcp__Roblox_Studio__execute_luau",
+                                    {"code": "-- never set HttpEnabled = true here\nprint(1)"}), w, ALLOW),
+        ("http true with marker", ("mcp__Roblox_Studio__execute_luau",
+                                   {"code": "-- band-log run TestPlace2\nHttpService.HttpEnabled = true"}), w, ALLOW),
+        # 6. folder deletes
+        ("rm -rf served folder", bash(f"rm -rf {t}/studio/club/client"), w, DENY),
+        ("rm -r main studio folder", bash("rm -r studio/npc/client"), m, DENY),
+        ("git rm -r main studio folder", bash(f"git -C {m} rm -r studio/npc"), w, DENY),
+        ("rmdir served folder", bash(f"rmdir {t}/studio/club/client"), w, DENY),
+        ("rm -rf a served checkout", bash(f"rm -rf {t}"), w, DENY),
+        ("rm -r own worktree folder", bash("rm -r studio/npc"), w, ALLOW),
+        ("rm -r main docs folder", bash("rm -r docs"), m, ALLOW),
+        ("rm file in served checkout", bash(f"rm {t}/studio/club/client/x.luau"), w, ALLOW),
+        ("rm -rf missing folder", bash(f"rm -rf {t}/studio/nothing-here"), w, ALLOW),
+        ("rm -rf scratch", bash("rm -rf /private/tmp/claude-501/x/scratch"), w, ALLOW),
+        # untouched tools
+        ("plain ls", bash("ls -la"), w, ALLOW),
+        ("read tool", ("Read", {"file_path": f"{w}/{base}"}), w, ALLOW),
+        # allowed lookalikes (each was a false deny once)
+        ("shell syntax check of land.sh", bash("zsh -n tools/land.sh && echo ok"), w, ALLOW),
+        ("bash -lc reading land.sh", bash("bash -lc 'cat tools/land.sh'"), w, ALLOW),
+        ("http read into a local", ("mcp__Roblox_Studio__execute_luau",
+                                    {"code": "local wasHttpEnabled = svc.HttpEnabled\nreturn wasHttpEnabled"}), w, ALLOW),
+        ("http read into a table", ("mcp__Roblox_Studio__execute_luau",
+                                    {"code": "return { HttpEnabled = svc.HttpEnabled }"}), w, ALLOW),
+        ("restore --staged in main", bash("git restore --staged docs/HANDOFF.md"), m, ALLOW),
+        ("restore docs file in main", bash("git restore docs/HANDOFF.md"), m, ALLOW),
+        ("checkout docs folder in main, no --", bash("git checkout docs"), m, ALLOW),
+        ("restore studio file in main", bash("git restore studio/npc"), m, DENY),
+        ("restore . in main", bash("git restore ."), m, DENY),
+        ("which_suites given the baseline", bash(f"python3 studio/gates/which_suites.py --files {base}"), w, ALLOW),
+        # a missing hook file lets every call through (Python's exit 2 for it would block)
+        ("hook file missing", bash(f"python3 {gate} --rebaseline --allow-raise", **BG), w, ALLOW,
+         {PROJECT_DIR_ENV: fx["root"]}),
+    ]
+
+
+def hook_command() -> str:
+    """The guard's command line exactly as .claude/settings.json gives it, so the test runs what Claude Code runs."""
+    with open(SETTINGS, encoding="utf-8") as f:
+        settings = json.load(f)
+    return next(h["command"] for group in settings["hooks"]["PreToolUse"] for h in group["hooks"]
+                if GUARD_NAME in h["command"])
+
+
+def run_case(case: tuple, fx: dict, env: dict) -> tuple[bool, str, float]:
+    """A case is (name, (tool, input), cwd, want[, fixture key of a process list, or env overrides])."""
+    name, (tool, tool_input), cwd, want = case[:4]
+    case_env = dict(env)
+    if len(case) > 4:
+        extra = case[4]
+        case_env.update(extra if isinstance(extra, dict) else {rules.PS_FILE_ENV: fx[extra]})
+    event = {"session_id": "test", "hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": tool_input,
+             "cwd": cwd}
+    before = resource.getrusage(resource.RUSAGE_CHILDREN)
+    out = subprocess.run(["/bin/sh", "-c", hook_command()], input=json.dumps(event), capture_output=True,
+                         text=True, env=case_env, timeout=10)
+    after = resource.getrusage(resource.RUSAGE_CHILDREN)
+    ms = ((after.ru_utime - before.ru_utime) + (after.ru_stime - before.ru_stime)) * 1000
+    if out.returncode != 0 or out.stderr:
+        return False, f"hook failed: exit {out.returncode} {out.stderr.strip()[-300:]}", ms
+    got, reason = ALLOW, ""
+    if out.stdout.strip():
+        decision = json.loads(out.stdout)["hookSpecificOutput"]
+        got, reason = decision["permissionDecision"], decision["permissionDecisionReason"]
+    if got == DENY and "\n" in reason:
+        return False, "reason is not one line", ms
+    return got == want, f"got {got}" + (f": {reason}" if reason else ""), ms
+
+
+def main() -> int:
+    passed = failed = 0
+    slowest = (0.0, "")
+    ok = gate_baseline_path() == rules.BASELINE
+    print(f"{'PASS' if ok else 'FAIL'} the hook's baseline path is the gate's BASELINE")
+    passed, failed = (1, 0) if ok else (0, 1)
+    with tempfile.TemporaryDirectory() as root:
+        fx = fixture(os.path.realpath(root))
+        env = {**os.environ, rules.MAIN_ENV: fx["main"], rules.PS_FILE_ENV: fx["ps_none"], PROJECT_DIR_ENV: REPO}
+        for case in cases(fx):
+            good, detail, ms = run_case(case, fx, env)
+            slowest = max(slowest, (ms, case[0]))
+            if good:
+                passed += 1
+                print(f"PASS {case[3]} {case[0]} ({ms:.0f} ms CPU)")
+            else:
+                failed += 1
+                print(f"FAIL want {case[3]} {case[0]}: {detail}")
+    slow_ok = slowest[0] < SLOW_MS
+    print(f"{'PASS' if slow_ok else 'FAIL'} slowest case {slowest[1]}: {slowest[0]:.0f} ms CPU (budget {SLOW_MS} ms)")
+    passed, failed = passed + slow_ok, failed + (not slow_ok)
+    print(f"DONE {passed} passed, {failed} failed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

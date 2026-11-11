@@ -9,10 +9,12 @@
 -- player's State sent when its JSON changed. Shift times are the server clock (workspace:GetServerTimeNow()), the queue's
 -- Life's (os.clock()). Destroying this script clocks every player out and removes what it made.
 -- The profile's seam: the BindableEvent ServerStorage.<Client.Folder>.<Client.Event> carries (player,
--- WorkNames.ShiftEvent.ClockIn, role), (player, Job, stat or nil) and (player, ClockOut).
+-- WorkNames.ShiftEvent.ClockIn, role), (player, Job, stat or nil) and (player, ClockOut, WorkNames.ClockOutWhy or nil).
 -- Hooks found by a nil-safe watch, none needed: the host desk (WorkHost), the food's Tables and Setting (the jobs' tables)
 -- and the music's Playlists and the club's player deck (DeckClub: ECLIPSE's seat chip) (the decks). The decks' hooks for
--- another system (the MIX minigame) are DeckHooks'.
+-- another system (the DJ line's mixer) are DeckHooks', both ways: Work attaches the decks and the shift seam (DeckSeats), and
+-- the hall claim turns the line chip to JOIN DJ LINE and its deck over to the mixer. TablesideHooks gets the shift question of the food side (a player holds a
+-- shift seat) and the NPC side's grill question (a player on shift holds a chip with the Grill verb).
 -- Script (RunContext Legacy) at ServerScriptService.DalbitWork.Work. Mirror of
 -- studio/services/ServerScriptService/DalbitWork/Work.server.luau in the project folder.
 local Players = game:GetService("Players")
@@ -31,10 +33,12 @@ local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
 local WorkRules = require(ReplicatedStorage.DalbitWork.WorkRules)
 local DeckClub = require("./DeckClub")
 local DeckHooks = require("./DeckHooks")
+local DeckSeats = require("./DeckSeats")
 local Decks = require("./Decks")
 local FrontJobs = require("./FrontJobs")
 local JobStations = require("./JobStations")
 local Jobs = require("./Jobs")
+local TablesideHooks = require("./TablesideHooks")
 local Uniform = require("./Uniform")
 local WorkAccess = require("./WorkAccess")
 local WorkClocks = require("./WorkClocks")
@@ -55,9 +59,11 @@ type StaffBusT = typeof(require(ServerScriptService.DalbitNpcs.StaffBus))
 type FoodBusT = typeof(require(ServerScriptService.DalbitNpcs.FoodBus))
 type ServiceT = typeof(require(ServerScriptService.DalbitNpcs.Service))
 type KitchenT = typeof(require(ServerScriptService.DalbitNpcs.Kitchen))
+type TableJobsT = typeof(require(ServerScriptService.DalbitNpcs.TableJobs))
 type GarmentsT = typeof(require(ServerScriptService.DalbitNpcs.Garments))
 type HouseLookDataT = typeof(require(ServerScriptService.DalbitNpcs.HouseLookData))
 type MenuDataT = typeof(require(ReplicatedStorage.DalbitFood.MenuData))
+type SpotsT = typeof(require(ReplicatedStorage.DalbitFood.Spots))
 type ProfilePartsT = typeof(require(ReplicatedStorage.DalbitProfile.ProfileParts))
 type ProfileApiT = typeof(require(ServerScriptService.DalbitProfile.ProfileApi))
 
@@ -72,6 +78,7 @@ local npcs = ServerScriptService:WaitForChild(WorkPaths.Npcs)
 local StaffBus = require(npcs:WaitForChild(WorkPaths.Npc.StaffBus)) :: StaffBusT
 local FoodBus = require(npcs:WaitForChild(WorkPaths.Npc.FoodBus)) :: FoodBusT
 local MenuData = require(ReplicatedStorage:WaitForChild(WorkPaths.Food):WaitForChild(WorkPaths.MenuData)) :: MenuDataT
+local Spots = require(ReplicatedStorage:WaitForChild(WorkPaths.Food):WaitForChild(WorkPaths.Spots)) :: SpotsT
 local ProfileParts =
 	require(ReplicatedStorage:WaitForChild(WorkPaths.Profile):WaitForChild(WorkPaths.ProfileParts)) :: ProfilePartsT
 
@@ -105,7 +112,7 @@ end
 -- the hooks: the food's Tables and Setting, found when they appear
 local hooks: JobStations.Hooks = { tables = nil, setting = nil }
 WorkWatch.at(scope, W.Hooks.Tables, function(m)
-	hooks.tables = WorkWatch.module(m, { "partOf", "anchorOf" }, say)
+	hooks.tables = WorkWatch.module(m, { "partOf", "anchorOf", "all" }, say)
 end)
 WorkWatch.at(scope, W.Hooks.Setting, function(m)
 	hooks.setting = WorkWatch.module(m, { "numberOf" }, say)
@@ -143,6 +150,7 @@ local front = FrontJobs.new({
 		local music = if source ~= nil then MusicState.read(source) else nil
 		return if music ~= nil then music.key else nil, if music ~= nil then music.start else nil
 	end,
+	handed = DeckHooks.hallClaimed,
 })
 WorkWatch.at(scope, W.Hooks.ClubFront, function(m)
 	local club = WorkWatch.module(m, {}, say)
@@ -188,6 +196,7 @@ scope:add(Players.PlayerRemoving:Connect(function(player: Player)
 	team.left(player.UserId)
 end))
 
+local TableJobs = require(npcs:WaitForChild(WorkPaths.Npc.TableJobs)) :: TableJobsT
 local jobs = Jobs.new({
 	Kit = Kit,
 	Plan = Plan,
@@ -200,6 +209,10 @@ local jobs = Jobs.new({
 	StaffBus = StaffBus,
 	Service = require(npcs:WaitForChild(WorkPaths.Npc.Service)) :: ServiceT,
 	KitchenModule = require(npcs:WaitForChild(WorkPaths.Npc.Kitchen)) :: KitchenT,
+	-- a GrillFor's party: the food side posts it at the table's Grill spot (FoodTableside, FoodGrillFor)
+	tableParty = function(kind: string, key: string): string
+		return TableJobs.party(kind, key, Spots.KIND.Grill)
+	end,
 	menu = menu,
 	held = function()
 		local held: { [string]: boolean } = {}
@@ -231,8 +244,23 @@ local decks = Decks.new({
 	played = DeckHooks.played,
 	padFired = DeckHooks.padFired,
 	stopped = DeckHooks.stopped,
+	handed = DeckHooks.hallClaimed,
 })
 scope:add(DeckHooks.attach(decks))
+-- the food side asks whether a player holds a shift seat (a staff player at a table has no meal)
+scope:add(TablesideHooks.attachOnShift(function(player: Player): boolean
+	return state.book.shifts[player] ~= nil
+end))
+-- the NPC side asks whether a player on shift may grill for guests (it leaves a young GrillFor to them while one is)
+scope:add(TablesideHooks.attachGrillStaff(function(): boolean
+	for _, shift in state.book.shifts do
+		local chip = state.chipById[shift.chip]
+		if chip ~= nil and table.find(chip.jobs, WorkNames.Verb.Grill) ~= nil then
+			return true
+		end
+	end
+	return false
+end))
 local host = WorkHost.new({ W = W, state = state, numberOf = jobs.numberOf, push = push, say = say, scope = scope })
 local uniform = Uniform.new({
 	W = W,
@@ -266,8 +294,23 @@ local shifts = WorkShifts.new({
 	view = views,
 	event = remotes.shift,
 	say = say,
+	line = DeckHooks.line,
+	handed = DeckHooks.hallClaimed,
 })
 clockOut = shifts.clockOut
+-- the DJ line's shift seam (DeckSeats): seat, unseat, a JOB, on a DJ shift, the role lock
+scope:add(DeckHooks.attachWork(DeckSeats.new({
+	book = state.book,
+	chipById = state.chipById,
+	seat = shifts.seat,
+	clockOut = shifts.clockOut,
+	mayRole = access.mayRole,
+	done = done,
+	say = say,
+	now = function(): number
+		return workspace:GetServerTimeNow()
+	end,
+})))
 WorkRequests.new({
 	state = state,
 	request = remotes.request,
@@ -291,19 +334,28 @@ WorkClocks.build({
 	end,
 })
 
--- the shift pass: idle clock-outs, the uniforms, the jobs' holds and cover, the decks, each State
+-- one step of the shift pass in pcall, so a throw never ends the loop: warned once per distinct error, by name
+local function guarded(name: string, fn: (...any) -> (), ...: any)
+	local ok: boolean, err: unknown = pcall(fn, ...)
+	if not ok then
+		local text = tostring(err)
+		say(name .. ":" .. text, "DalbitWork: the " .. name .. " step: " .. text)
+	end
+end
+
+-- the line chip reads Line while the DJ line holds the hall (DeckHooks.claimHall)
+local function lineHeld()
+	WorkRules.lineHeld(state.book, state.chips, DeckHooks.hallClaimed())
+end
+
+-- the shift pass: idle clock-outs, the uniforms, the jobs' holds and cover, the decks, the line chip, each State
 task.spawn(function()
 	while state.alive do
-		shifts.pass()
-		local ok: boolean, err: unknown = pcall(jobs.step, os.clock())
-		if not ok then
-			say("jobs", "DalbitWork: the jobs' step: " .. tostring(err))
-		end
-		ok, err = pcall(decks.step)
-		if not ok then
-			say("decks", "DalbitWork: the decks' step: " .. tostring(err))
-		end
-		views.pushAll()
+		guarded("shifts", shifts.pass)
+		guarded("line", lineHeld)
+		guarded("jobs", jobs.step, os.clock())
+		guarded("decks", decks.step)
+		guarded("views", views.pushAll)
 		task.wait(W.Tick)
 	end
 end)

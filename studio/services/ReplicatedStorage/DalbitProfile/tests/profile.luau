@@ -8,6 +8,7 @@
 -- and a stand-in star roster with builder4's ids; every expected number is worked by hand from those. Kit.Profile is
 -- checked against the design at the end.
 local ProfileRules = require("../ProfileRules")
+local ProfileShift = require("../ProfileShift")
 local Catalogue = require("../../../../build/Catalogue")
 
 local planSrc, kitSrc = ...
@@ -762,6 +763,29 @@ test("a session whose load failed is held to the normal bar, never the first shi
 	truthy(ok and e.points == 50, "15 min pays SHIFT even blind")
 end)
 
+test("a DJ turn: Completed pays SHIFT whatever its length and jobs, Forfeit pays none and ends the shift", function()
+	-- catches a completed turn held to the bar (item 78), a forfeited one paid, or a forfeit that leaves the shift open
+	local s = loaded(stored({ shifts = { Dj = 1 } }))
+	ProfileRules.clockIn(s, "Dj", T0)
+	local ok, e = ProfileRules.clockOut(s, T0 + 60, R, ProfileShift.How.Completed)
+	truthy(ok and e.points == 50, "a minute with no jobs, completed: a SHIFT of 50")
+	eq(view(s).shifts.Dj, 2, "saved as a Dj shift")
+	ProfileRules.clockIn(s, "Dj", T0 + 100)
+	for _ = 1, 3 do
+		ProfileRules.job(s, {}, T0, R)
+	end
+	refused(
+		"forfeit",
+		"a forfeit after 15 min with 3 jobs",
+		ProfileRules.clockOut(s, T0 + 1100, R, ProfileShift.How.Forfeit)
+	)
+	eq(view(s).shifts.Dj, 2, "not saved")
+	eq(view(s).balance, 50 + 15, "the SHIFT and the jobs only")
+	refused("shift", "the forfeit ended the shift", ProfileRules.clockOut(s, T0 + 1200, R))
+	ProfileRules.clockIn(s, "Dj", T0 + 2000)
+	refused("short", "no reason: the bar as ever", ProfileRules.clockOut(s, T0 + 2060, R))
+end)
+
 test("visit: each area once ever", function()
 	local s = loaded(stored({ visits = { Umbra = true } }))
 	refused("area", "not an area", ProfileRules.visit(s, "Kitchen", T0, R))
@@ -877,6 +901,17 @@ test("titles from stats, unlocked in the merge", function()
 	local d = loaded(stored({ shifts = { Dj = 9 }, stats = { drinksMixed = 49, guestsSeated = 100 } }))
 	truthy(view(d).owned.title_maitre_d, "100 guests seated: MAITRE D'")
 	truthy(not view(d).owned.title_barkeep and not view(d).owned.title_selecta, "49 drinks, 9 DJ shifts")
+end)
+
+test("HEAD CHEF: 25 Cook shifts or 40 perfect dishes, neither one short", function()
+	local function chef(fields)
+		return view(loaded(stored(fields))).owned.title_head_chef
+	end
+	truthy(chef({ shifts = { Cook = 25 } }), "25 Cook shifts must unlock it (the shifts arm is dead if not)")
+	truthy(not chef({ shifts = { Cook = 24 } }), "24 Cook shifts must not (off by one in the shifts arm)")
+	truthy(chef({ stats = { perfectDishes = 40 } }), "40 perfect dishes must unlock it (the stat arm is dead if not)")
+	truthy(not chef({ stats = { perfectDishes = 39 } }), "39 perfect dishes must not (off by one in the stat arm)")
+	truthy(not chef({ shifts = { Cook = 24 }, stats = { perfectDishes = 39 } }), "two near misses must not add up")
 end)
 
 test("sky garden nights: once per server night, CLOUD WATCHER at 10", function()
@@ -1077,9 +1112,12 @@ test("Kit.Profile: the design's values", function()
 	local KR = ProfileRules.new(P, Catalogue, STARS) -- asserts the names the rules write are Kit's
 	for _, item in Catalogue.List do
 		local rule = item.earn
-		if rule and rule.stat then
-			truthy(KR.counters[rule.stat], item.id .. ": its stat is a Kit.Profile counter")
-		elseif rule and rule.best then
+		for _, r in (if rule and rule.any then rule.any else { rule }) do
+			if r.stat then
+				truthy(KR.counters[r.stat], item.id .. ": its stat is a Kit.Profile counter")
+			end
+		end
+		if rule and rule.best then
 			truthy(KR.best[rule.best], item.id .. ": its best is Kit.Profile's")
 		end
 	end
@@ -1087,7 +1125,7 @@ test("Kit.Profile: the design's values", function()
 	for _, staff in Kit.Npc.Staff do
 		roles[staff.role] = true
 	end
-	truthy(roles[Catalogue.Items.title_head_chef.earn.shifts], "HEAD CHEF's role is Kit.Npc.Staff's")
+	truthy(roles[Catalogue.Items.title_head_chef.earn.any[1].shifts], "HEAD CHEF's role is Kit.Npc.Staff's")
 	truthy(roles[Catalogue.Items.title_selecta.earn.shifts], "SELECTA's role is Kit.Npc.Staff's")
 	for _, id in { "title_floor_captain", "title_pass_master", "title_door_captain", "title_coat_keeper", "title_vip_concierge" } do
 		local rule = Catalogue.Items[id].earn

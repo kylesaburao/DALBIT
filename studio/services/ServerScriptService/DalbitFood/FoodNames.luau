@@ -39,6 +39,10 @@ FoodNames.MODULE = table.freeze({
 	TablesideRules = "TablesideRules",
 	TablesideConfig = "TablesideConfig",
 	TablesideNames = "TablesideNames",
+	-- ReplicatedStorage.DalbitLine (THE LINE's rules: the mark a cooked dish's payload carries)
+	Line = "DalbitLine",
+	LineRules = "LineRules",
+	LineNames = "LineNames",
 	-- ReplicatedStorage.DalbitFood and its modules
 	Shared = "DalbitFood",
 	Grill = "Grill",

@@ -364,3 +364,204 @@ is on main.
       5. Which tracks: the zone's existing playlists only (no uploads), and whether the hall's 6 tracks' beat analysis
          (TestPlace2 band-log run) is still needed (yes, for beat alignment).
     - The stadium stays NPC-only (item 52).
+
+## Answers, round 12: the player DJ redesign (the user, 2026-11-11; item 59's design round, gameplay director)
+
+60. **Where: hall first, ECLIPSE after** (rec). The hall's DJ deck gets the full mixer now. ECLIPSE keeps today's deck
+    until a show rule is agreed with director-1, then gets the mixer, with the show following whichever track is louder.
+    director-1 agreed (2026-11-11); any change to the club show's hashed inputs (Show/Transport, TrackData) is a show-data
+    regeneration through director-1.
+61. **Controls: the full CDJ set** (rec). Each deck: load any of the zone's tracks, PLAY, CUE, a tempo fader (±8%),
+    nudge, 4- and 8-beat loops. The mixer: LOW, MID and HIGH EQ, a filter knob and a volume fader per deck, a crossfader.
+62. **SYNC matches tempo only** (rec). A SYNC button sets the tempo to the other deck's; the DJ drops the track in on the
+    beat with PLAY timing and nudge. Tempo changes keep the track's pitch (key lock).
+63. **A good mix pays a job, plus the crowd** (rec). A good mix (tempos matched, beats lined up, the change at a phrase
+    start, no two basslines clashing at full volume, no silence) pays like any shift job (JOB, 5 MOON, multiplied as
+    play) and replaces the DROP job. The crowd reacts, a rating word shows after the blend, and good sets count toward
+    HEADLINER. This overrides item 52's "a rating must pay nothing" for mixes.
+64. **Deck screen: waveform and beat marks** (rec). Like a CDJ screen: a scrolling waveform with beat and phrase marks, a
+    phase meter showing whether the two decks' beats line up, the BPM and the tempo %. No target windows or timing
+    prompts.
+65. **Tracks: all six hall tracks** (rec): the four normal hall tracks and the two party tracks, any time. With no player
+    DJ the hall's playlist runs as today.
+66. **Inputs: panel plus keys** (rec). An on-screen mixer panel (drag faders and knobs, tap buttons; mouse and touch);
+    keys for PLAY and CUE per deck, nudge and the crossfader; a gamepad moves between controls with the D-pad.
+67. **Ratings: DJ only** (against the rec of naming great sets to the room). After each blend the DJ sees CLEAN, SMOOTH
+    or ROUGH (CLEAN and SMOOTH are good and pay the JOB); the set rating shows to the DJ only. Nobody else is told; the
+    crowd reaction stays (NPC guests near the booth raise a glass, the HYPE cheer).
+68. The user: "Ensure this dj gameplay is consider multiplayer gameplay too. A player can't be DJ indefinitely, and there
+    should be a voting mechanism to kick a DJ." Settled in round 14 below.
+
+## Answers, round 14: the player DJ in multiplayer (the user, 2026-11-11)
+
+69. **Turn length: "These options are too long, I was thinking of 2 or 3 songs then back to queue or the player if queue
+    is empty."** A turn is 2 or 3 songs; then the deck passes to the next in the DJ line, or stays with the same DJ when
+    the line is empty. (The exact count goes back to the user in the gameplay workflow, below.)
+70. **A DJ line at the booth** (rec). A JOIN DJ LINE prompt at the hall booth; everyone in the hall sees who is on the deck
+    and who is next; leaving the hall for more than a minute drops you from the line.
+71. **Vote kick: a majority of the hall** (rec). Anyone in the hall can start a SKIP DJ vote; it passes when more than
+    half the players in the hall vote yes within 30 seconds, with at least 3 yes votes. The DJ is clocked out with no
+    shift pay for that turn, the playing track finishes, the next in line takes over, and that player can't DJ for 15
+    minutes. One vote per DJ turn, none in the DJ's first 2 minutes. Staff can remove a DJ directly.
+72. **Back to back: yes** (rec). The DJ can invite a second player into the booth; each runs one deck on the shared mixer;
+    a good mix pays the JOB to both; the turn and the vote cover the pair.
+73. The user: "Use an opus agent to elaborate out the entire gameplay workflow first." The gameplay director has an Opus
+    agent write out the whole player DJ workflow; it comes back to the user in chat before any build.
+
+## The gameplay director's decisions on THE LINE (2026-11-11; invisible matters, the user may overrule)
+
+74. **Held steps finish on their own** at amberTo plus one more amber band (SIMMER 6.2 s, STEAM 5.7 s, BREW 7.2 s). A
+    full hold grades PLAIN and still completes, which is the design's "red after". Not chosen: capping at amberTo, so a
+    hold could never grade PLAIN.
+75. **Ring taps allow for ping**: PLATE, ASSEMBLE and SCOOP are judged at the server arrival minus half the player's
+    network ping, so a laggy player isn't graded late. Not chosen: arrival time only.
+76. The user (2026-11-11): "Note that this is a game which requires 18+ verification, so don't dumb it down. Make it
+    closer to an enjoyable experience for adults." Applies to every gameplay design in this brief (the player DJ first,
+    THE LINE, TABLESIDE): real depth and adult pacing, no hand-holding, no childish words or feedback.
+
+## Answers, round 15: the player DJ workflow (the user, 2026-11-11)
+
+The workflow (`docs/detail-notes/61/dj-workflow.md`) was written by an Opus planner and refined with an Opus grader over
+three rounds (final A-). It is the player DJ's spec, with these answers:
+
+77. **A turn is 3 songs** (rec).
+78. **A completed turn pays SHIFT** (rec): all its songs, not voted off, not left; it saves a Dj shift whatever the
+    ratings.
+79. **Back-to-back guests: anyone in the hall** (against the rec of DJ-unlocked players and staff only). A guest without
+    the DJ unlock earns nothing; one with it (or staff) earns the JOBs.
+80. **PHONES: included** (rec), a DJ-only monitor per deck with a PHONES LEVEL knob.
+81. The planner's additions stand unless the user objects (told in chat): entry at the booth (the WORK chip becomes JOIN
+    DJ LINE), the 45 s take-the-decks window, the turn cap while the line waits, staff REMOVE AND BAR, PLAYED and REACH
+    marks, the second press to load over an on-air deck, voters fixed at the vote's start. Key lock is tested in
+    TestPlace2 before the build; if it fails, the fallback (no key lock or a narrower fader) goes to the user.
+82. The user (2026-11-11): "rename "PHONES" to "HEADPHONE"". The DJ-only monitor's button reads HEADPHONE and its knob
+    HEADPHONE LEVEL (items 80, 81 and the workflow's PHONES).
+83. The user (2026-11-11): "Adjustment to the moon panel UI: Now that its complexity has grown and it has a store, it
+    should be a larger wide screen UI panel at least in desktop mode and the store items should have render preview of
+    the items being purchased". Next: a wireframe of the wide MOON panel (desktop, with the phone layout kept usable)
+    for the user to judge before any build; owner: the store area (DalbitProfile, the MOON panel's Moon*.luau clients).
+84. **The ON SHIFT pill shows only the current role's work goal** (rec; the user found "TAKE 6 COATS" on a COOK shift in
+    TestPlace Play, 2026-11-11). The GOALS tab still lists tonight's work goal whatever the shift.
+85. **The goal sits on a second line inside the pill** (rec): ON SHIFT, the role and CLOCK OUT on the first row, the
+    goal and its count under it.
+86. **PERFECT DISHES: counter only** (rec), no STATS row; it feeds HEAD CHEF.
+87. Top-centre pills overlapped (the user's capture: ON SHIFT over FIRST NIGHT). One TopStack module (store and shifts
+    area) stacks every top-centre pill: ON SHIFT, then GOALS, a Kit.Display row gap apart.
+88. The user (2026-11-11): "Note, game play mechanisms other than DJ should leverage traditional roblox game play UI
+    design elements and tool usage rather than being purely press a button on the screen. Research on this aspect and
+    apply it". Applies to the shifts and their jobs (THE LINE, TABLESIDE, bar, serving, front roles): in-world tools
+    (Roblox Tools in the backpack, held and used on the world), proximity prompts, carried objects and world feedback,
+    not screen buttons. Next: research (ops/ui-loop.md stage 1), then a design with a judge, then the user's answers,
+    before any rework.
+    The user's examples: "i.e. a knife tool is used on a piece of meat, drinks on carried on a tray tool, etc."
+
+## Answers, round 16: the player DJ UI (the user, 2026-11-11)
+
+The UI wireframes (canvas https://claude.ai/artifact/QMFyyPeTZzkTCGR9cTu6dx, sources in `docs/detail-notes/61/dj-ui/`)
+passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's spec, with these answers:
+
+89. **Phone layout: tabs on short or narrow screens** (rec): under 500 px tall or under 700 px wide; the full panel scales
+    down between 700 and 1280 px wide.
+90. **Waveforms in real CDJ colours** (against the rec of white brightness tiers): blue bass, amber mids, white highs,
+    as Pioneer's RGB waveform. The user opens the palette for the DJ panel's waveforms only.
+91. **Screen coverage as drawn** (rec): the open mixer covers about the bottom two thirds; the DECKS disc closes and
+    reopens it without leaving the decks.
+92. **Fine tempo buttons on touch** (rec): TEMPO - and + beside each phone tempo fader, 0.05% a step.
+93. The director's calls from the loop (the user may overrule): the vote reads YES 2 OF 3 NEEDED (the needed count, not
+    the voters); LOAD AGAIN TO REPLACE shows in the deck's name row for 2 s.
+94. The user (2026-11-11): "I want the CDJ equipment to follow design language from pioneer, Serato, etc, while still
+    keeping the futuristic seoul feel". **Both** (rec): the on-screen mixer panel (jog wheels, hot cue pads, the RGB
+    waveform, the DJM channel strip) and the hall booth's gear in the world, remodelled to match, both keeping the house's
+    smoked glass and LED of 2100 Seoul. The panel goes back through the UI loop (research, design with a judge) before
+    its build; the booth gear is a Build change at its owner's MOONLIGHT turn.
+95. **Deep Hotel Lobby (MusicDj, 135 BPM, 2:14) is replaced** (rec; the user asked "Should deep hotel lobby even be in the
+    hall?"). A deep house track of about 122 BPM and 3 to 5 minutes from the Roblox library: a builder shortlists by
+    `docs/ops/adding-music.md`, the user picks by ear, the new track gets its hall beat-log run, and the playlist change
+    goes through director-1 (Kit.Sound feeds the hashed show-data inputs). The ±8% tempo range stays.
+96. **The candidate band-log run in TestPlace4** (the user, 2026-11-11, "Yes, this run"): measuring the three
+    replacement candidates (item 95) runs the beat logger's sender as an ordinary Script in TestPlace4, with HttpEnabled
+    on for that run only and off before the report, sending only to 127.0.0.1:8791, deleted after, nothing saved. This is
+    a one-run exception to the TestPlace2-only rule; later runs need the user's yes again.
+97. **Terrace After Dark replaces Deep Hotel Lobby** (rec; the user, 2026-11-11): asset 105297737079379, soulful deep
+    house, 256.4 s, logged at 119.00 BPM with a constant grid (TestPlace4 run, item 96). Midnight Smoke & Rhodes and Velvet
+    Current failed to load (HttpError NetFail) and were not measured. The Kit.Sound change and its hall beat data go on a
+    branch for director-1 (item 95).
+98. **Tool-based jobs (item 88): the design** is `docs/detail-notes/61/mech-design.md` (mech-designer, graded A- by
+    mech-judge). Tools come as gear on the house hotbar at clock-in; built in three slices, one Play run each: the
+    shared frame, kitchen and trays; the bars; tableside and the front roles. The user's answers (2026-11-11):
+99. THE LINE's guides (rec): world cues (bubbling, lid rattle, the meat's colour) plus a thin guide rim on holds; FLIP's
+    bar is dropped.
+100. Bar recipes (rec): the slip shows the drink's name; a SPEC card on the bar lists the recipes.
+101. A wrong tool (rec): a soft tick only; the player switches tools.
+102. A free-mixed drink matching no ticket (rec): it is made and the bartender holds it.
+103. Staff tongs (the user's pick, not the rec): a player who owns the JADE TONGS uses them on shift too; others get steel.
+104. Gestures (rec): reuse the uploaded staff animations and add two new ones (WorkShake, WorkPoint) to the upload batch.
+105. HOST (rec): keep the tablet (6c item 14); MENUS greets the party, the tablet picks the table.
+106. Trays (rec): one ticket per tray for now.
+107. **The wide MOON panel (item 83): the boards** are `docs/detail-notes/61/moon-ui/` (moon-designer, graded A- by
+    moon-judge; canvas https://claude.ai/artifact/EhCCG39hu7i3Qub2knAEPM). 1168 x 630 at HUD scale 1: slot index, item
+    grid, a 356 px detail pane with a live preview by item kind; the phone layout is one column, preview on top. Before
+    the build, Studio checks whether a rig animates in a ViewportFrame (dance preview loop or still) and how Neon reads
+    in the previews. The user's answers (2026-11-11), all rec:
+108. SHOP and OWNED cards 2 across, names on one line.
+109. MOON buys get a CONFIRM step (BUY becomes CONFIRM with the price); gifts confirm the recipient by name before
+    Roblox's prompt.
+110. GET MOON when a player is short; VIEW PASS when gifting needs the GIFT PASS; EQUIP right after a SHOP buy; a star's
+    role (from Kit.Celeb.Stars) in the ALBUM pane.
+111. **Key lock stays on at ±8%** (rec; the user, 2026-11-11). Real key-lock retest (TestPlace4, speed s with pitch 1/s,
+    s = 1.08 and 0.92): a constant make-up gain of about +2.4 dB holds the level to ±0.11 dB, delay is a constant 25 ms,
+    no dropouts. DjPartyMesmerize passes every band; DjSmoothHorizon misses only on highs (3.3 and 4.1 dB against 2).
+    The user judges it by ear at the DJ Play review; MixConfig keeps a switch.
+112. **Button roles** (rec; the user, 2026-11-11: "Buttons of different semantic meaning should have different colors,
+    sizing, focus, etc"; a palette exception for the HUD, approved with the scheme). Every HUD button takes one role:
+    - PRIMARY (the view's one main action): solid Led fill, dark text, taller than the base target;
+    - SECONDARY: the Led ring (today's button);
+    - TERTIARY (minor, navigation): text only, still a 44 px target;
+    - SPEND (anything that spends MOON or Robux: BUY, CONFIRM, GET MOON, pass and pack buys): Palette Brass;
+    - DANGER (risky or irreversible: SKIP DJ, REMOVE DJ, CLOCK OUT, LEAVE, forfeit): a ring in Palette SealRed;
+    each role with its own focus ring for gamepad. Colours are named in Kit.Display from Kit.Palette, never literals.
+113. **Icons render the meshes, not the parts** (the user, 2026-11-11: "We generated meshes. This icons should use the
+    meshes, not blocs"). Every pass and product icon in `uploads/icons-61/` that shows a cosmetic is re-rendered from its
+    generated mesh (`tools/meshes/`, Blender, textured), same framing, house black and Brass ring; icons with no mesh
+    (moments, packs) stay. The current set is not uploaded until the re-render replaces it.
+114. **The CDJ redesign (item 94)**: cdj-designer's boards (graded A- by cdj-judge; DJ canvas
+    https://claude.ai/artifact/QMFyyPeTZzkTCGR9cTu6dx), research `cdj-research.md`, booth `cdj-booth.md`. The user's
+    answers (2026-11-11):
+115. Hot cues (the user's pick, not the rec): add a row of hot cue pads per deck now; the panel grows to fit, and the spec
+    gains their set, recall and clear rules.
+116. Waveforms are 3-band (rec): LOW #3D7BFF, MID #F2A43A, HIGH the house Led; DJ waveforms only (item 90's exception).
+117. The panel additions are accepted (rec): mixer level meters, LOADING and LOAD FAILED, drag-round nudge on the jog, the
+    empty-deck crescent, and the 1152 x 432 size (item 91 updated; it grows for item 115). The user: "Accept all, but
+    the NUDGE text is way too large and probably not even required": the jog's NUDGE labels go (or shrink to a small
+    hint), the jog halves carry the action.
+118. The booth gear as proposed (rec): hall-only HallGear at about 2x plan and 1.4x height, house finishes, SurfaceGui
+    light and no Neon, screens mirror HallMix in 3-band colour, moving caps, idle screens show the house track; ECLIPSE
+    unchanged; Build at its owner's MOONLIGHT turn through director-1.
+119. **The hall's lights follow the player mix** (rec; the user, 2026-11-11: "Go"). A live, client-side light layer in
+    the hall driven by HallMix and HallTrackData, no saved show: beat pulses on the louder deck's grid (the pulse follows
+    the crossfader through a blend), level from the mix's effective bass after the faders and EQ (a bass kill calms the
+    room), a larger lift on phrase lines, and an honest mess when the grids clash. The lightsticks' beat pulse extends to
+    the hall. Needs hall fixtures (a Build change at a MOONLIGHT turn through director-1, inside the frozen palette;
+    Lighting untouched); ECLIPSE unchanged. Design first: cdj-designer proposes the fixtures and behaviour for the
+    user's approval before any build.
+120. **The MOON boards after the Fable review** (moon-judge-fable, A- in round 3; boards `docs/detail-notes/61/moon-ui/`,
+    22 boards; canvas https://claude.ai/artifact/EhCCG39hu7i3Qub2knAEPM). Item 107's 1168 x 630 holds for SHOP, OWNED
+    and STORE; STATS, GOALS, EVENTS and ALBUM size to their content. The user's answers (2026-11-11), all rec:
+121. Selected tabs and chips, house-wide: a 14% Led tint in the track, not a solid fill (solid Led means PRIMARY, item
+    112). This changes HUD spec 5.5 for every panel's tab track.
+122. Resting (secondary) text, house-wide: 55% Led, not 50%, so it passes 4.5:1 on the glass and the card fill.
+123. An empty OWNED tab shows NOTHING YET with OPEN SHOP (PRIMARY). STATS and EVENTS keep the header's 880 px minimum
+    width (about 250 px clear on the right is accepted; the tab row never moves between tabs). The director's call:
+    the gift list leaves out players who already own the item.
+124. **Text hierarchy and alignment** (the user, 2026-11-11, on the MOON moments pane: "text itself should have hiearchy
+    and consistent alignment"): the pane's rows ran name and price together ("DRONE SHOW R$ 99") at one size, with the
+    status words (FULL, IN ECLIPSE ONLY) floating mid-row instead of on the right edge under MOMENT. A standing UI
+    principle now (`docs/ops/ui-loop.md`); every MOON and DJ board gets a pass for it.
+125. **Daylight contrast** (rec; the user, 2026-11-11): the panel glass darkens (grows more opaque) when the world behind
+    it is bright, so text and rings keep 4.5:1 and 3:1 in daylight without raising their alpha. House-wide; the glass
+    values are Kit.Display tokens.
+126. **Robux spends get their own colour** (the user's pick over the rec): MOON spends stay Brass; a Robux spend (passes,
+    products, MOON packs, moments) is a muted Robux green, about #3FA66B, with the R$ price on the button. A palette
+    addition for the HUD only (refines item 112).
+127. **Console is not a target now** (rec): desktop and phone, with gamepad on PC; TV sizes leave the screen-size matrix.
+    The UI's production metrics are `docs/ops/ui-loop.md` (from moon-judge-fable, applied at the user's word).

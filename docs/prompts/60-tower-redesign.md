@@ -401,6 +401,37 @@ show the three stone towers round the drum from the arrival, from above and NEED
   - NEEDLE's entrance is one door on its east face beside the fin.
   - NEEDLE's finial top is 3,333, and today's mast goes.
   - The slots are 14 wide with a 12-stud lattice cell.
+  - **Housed rig columns in the Towers rig check** (2026-11-11, b2 and b3): the check that no Towers row sits more than
+    SET into a rig envelope leaves out a housed member's envelope, over its housed height, against its own tower's
+    stone. The HOUSED check still proves the stone wraps the steel, as with the roof's housed-rig exemption. SKY GATE's
+    rig rules follow the spec: 004 housed, 003 exposed. No geometry changes.
+    A beam's end may sit inside the stone housing of the column it frames into, over that column's housed height (SKY
+    GATE's beam 002 into column 004's pilaster), as the roof reads a beam framing into a housed column; the beam's open
+    span stays exposed and checked.
+    The roof's clearance from the rig and fixtures leaves out a housed column over its housed height in the same way
+    (GUST's curb round its pilasters meets the stone, not the steel of columns 005 and 006).
+  - **The roof skin rounds SKY GATE's seat-line corner** (2026-11-11, b3): where SKY GATE's kit outline steps out about
+    10 studs (1530.8, -410), the roof surface gets the same smoothing bridge the return's corners already have, over
+    about 16 studs of arc each side; the spines and the surface on the outline don't move.
+  - **The roof seat's slot check skips kit towers** (2026-11-11, b2): kit towers have no slot glass under the roof edge
+    by design (the roof seats on the stone face), so `check_slot` skips them as `check_envelopes` already does; the
+    kit's seat rules cover the seat. No geometry changes.
+- **Roof misses under 0.1 stud warn, not block (the user, 2026-11-11, asked to expedite after a stalled half hour: "Warn
+  under 0.1 stud").** For brief 60 only, a Roof plan-check FAIL whose measured miss is under 0.1 stud (E: 1.957 against
+  2.0 beside GUST and SKY GATE; the J landing pair touching 0.0738) counts as a warning: listed in the merge message and on
+  deploy.md's second-pass list, never hidden by changing a check, threshold or tolerance. Any bigger or visible FAIL still
+  blocks.
+- **Ship now: the remaining Roof FAILs warn (the user, 2026-11-11, "Ship now, all warn").** After b2's regeneration on
+  train 1bc09b9c (roofskin 8f0ac257), every section passed but Roof, with 10 FAILs. All of them go to the second pass as
+  warnings, gaps included: a lattice part 0.123 inside a spine, a 4-sample skin hole by J's beak, a skin head joint
+  0.608 open, skin-in-skin 0.200 (67 pairs, 65 allowed), edges into plate 0.200, interpenetration 74 past brief 46's
+  figures, and the under-0.1 ones (E, J's landing). No check, threshold or tolerance changes; the merge message and
+  deploy.md's second-pass list carry every line. The Play in MOONLIGHT looks at the hole and the open joint.
+- **No code-quality gate in this delivery (the user, 2026-11-11: "drop b2 code quality gate for pass 2").** b2 doesn't run
+  the code-quality gate before the train's merge, and lands it without `tools/land.sh`'s gate step. The gate runs in the
+  second pass instead: any count the train raised is fixed in code there and never rebaselined upward (CLAUDE.md "Gate
+  tampering is forbidden" stands for everyone else, and for the second pass). Until that pass lands, a gate failure on main
+  from the train's files is known, and gameplay's landings go through the director.
 
 ## Checks
 

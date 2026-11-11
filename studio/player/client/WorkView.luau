@@ -15,14 +15,13 @@
 --   rules.groups(view) -> { Group }        the WORK panel: each group in T.Groups' order with its chips { id, word, state,
 --                                          look (a HudNames state: Lit the chip on shift, Rest an OPEN chip, Unavailable
 --                                          a FULL or a LOCKED chip: T.Locked), tap (a Tap name, or nil) }; a group without
---                                          chips left out
+--                                          chips left out. A chip in N.State.Line (a DJ line holds it) reads T.JoinLine at
+--                                          rest and its tap is ClockIn from any shift (the server sends it to the line)
 --   rules.shiftWord(view) -> string?       the ON SHIFT pill's role word: the chip's word, with the rank word before it
 --                                          (T.RankFormat) when the State carries one
 --   rules.chipWord(id) -> string?          a chip's word
 --   rules.line(view) -> string?            the passing line on show: job.line, else the State's own line
 --   rules.lineNew(prev, now) -> string?    now when it is words and not the last one shown
---   rules.pillTop() -> number              the ON SHIFT pill's top, px under the topbar at HUD scale 1: ScreenMargin and a
---                                          Large pill (ChipHeight inside its ring) and RowGap below it, up to a whole Unit
 --   rules.offerWord(offer) / offerHold(offer) / offerPoint(offer) / offerKey(offer)
 --                                          a station prompt's ActionText (Step_<step>, Verb_<verb>, then T[verb] for
 --                                          Deliver, else the verb), its HoldDuration (the offer's hold, else Hold_<step>,
@@ -61,6 +60,7 @@ export type ChipRow = {
 	role: string?,
 	fade: boolean?,
 	seat: boolean?,
+	line: boolean?,
 }
 export type Names = typeof(require("../DalbitWork/WorkNames"))
 export type OfferRaw = { id: string, verb: string, step: string?, at: { number }, hold: number? }
@@ -120,7 +120,6 @@ export type Rules = {
 	shiftWord: (view: View?) -> string?,
 	line: (view: View?) -> string?,
 	lineNew: (prev: string?, now: string?) -> string?,
-	pillTop: () -> number,
 	offerWord: (offer: OfferRaw) -> string,
 	offerHold: (offer: OfferRaw) -> number,
 	offerPoint: (offer: OfferRaw) -> { number },
@@ -343,13 +342,20 @@ function WorkView.new(N: Names, T: Values, chips: { ChipRow }): Rules
 				local c = byId[s.id]
 				if c ~= nil and c.group == group then
 					local locked = s.lock ~= nil
+					local isLine = s.state == N.State.Line and not locked
 					local isOpen = s.state == N.State.Open and not locked
-					local look = chipLook(s.id == current, isOpen)
+					local look = chipLook(s.id == current, isOpen or isLine)
 					local tap: string? = nil
-					if isOpen and s.id ~= current then
+					if isLine and s.id ~= current then
+						tap = TAP.ClockIn -- joining the line keeps the shift the player is on
+					elseif isOpen and s.id ~= current then
 						tap = if current ~= nil then TAP.Switch else TAP.ClockIn
 					end
-					local state = if locked then T.Locked elseif isOpen then T.Open else T.Full
+					local state = if locked
+						then T.Locked
+						elseif isLine then T.JoinLine
+						elseif isOpen then T.Open
+						else T.Full
 					local entry: GroupChip = { id = s.id, word = c.word, state = state, look = look, tap = tap }
 					table.insert(g.chips, entry)
 				end
@@ -388,13 +394,6 @@ function WorkView.new(N: Names, T: Values, chips: { ChipRow }): Rules
 			return now
 		end
 		return nil
-	end
-
-	-- under the band the MOON toast and the staff's banner take: ScreenMargin, a Large pill (ChipHeight in its ring),
-	-- RowGap below it, up to a whole Unit
-	function R.pillTop(): number
-		local band = T.ChipHeight + 2 * T.RingWidth
-		return math.ceil((T.ScreenMargin + band + T.RowGap) / T.Unit) * T.Unit
 	end
 
 	function R.offerWord(offer: OfferRaw): string

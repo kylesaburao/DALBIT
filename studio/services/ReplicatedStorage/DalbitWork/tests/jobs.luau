@@ -94,25 +94,28 @@ local function byId(list, id)
 end
 
 -- ---------------------------------------------------------------- the clocks
-test("clocks: south of the main service door on the core's west face, west of the lower door on its north face", function()
-	local L, C = Kit.Lifts, W.Clock
-	local clocks = WorkRules.clocks(Plan, W, L.Floors, L.MAIN, L.LOWER)
-	eq(#clocks, 2)
-	local main, lower = clocks[1], clocks[2]
-	eq(main.floor, L.MAIN)
-	near(main.at[1], Plan.CORE[1] - C.Depth / 2, "half its depth off the west face")
-	assert(main.at[2] + C.Width / 2 <= Plan.SVC_DOOR_MAIN[1] - C.Jamb + 1e-6, "clear of the door by the jamb")
-	assert(main.at[2] - C.Width / 2 >= Plan.CORE[2], "on the core's face")
-	near(main.at[3], Plan.Z_MAIN + C.Mount)
-	eq(main.face[1], -1, "the main clock faces west")
-	eq(lower.floor, L.LOWER)
-	near(lower.at[2], Plan.CORE[4] + C.Depth / 2, "half its depth off the north face")
-	assert(lower.at[1] + C.Width / 2 <= Plan.SVC_DOOR_LOWER[1] - C.Jamb + 1e-6, "clear of the door by the jamb")
-	assert(lower.at[1] - C.Width / 2 >= Plan.CORE[1], "on the core's face")
-	near(lower.at[3], Plan.Z_LOWER + C.Mount)
-	eq(lower.face[2], 1, "the lower clock faces north")
-	assert(C.Depth < Plan.CLEAR_AISLE / 2, "shallower than any aisle's slack")
-end)
+test(
+	"clocks: south of the main service door on the core's west face, west of the lower door on its north face",
+	function()
+		local L, C = Kit.Lifts, W.Clock
+		local clocks = WorkRules.clocks(Plan, W, L.Floors, L.MAIN, L.LOWER)
+		eq(#clocks, 2)
+		local main, lower = clocks[1], clocks[2]
+		eq(main.floor, L.MAIN)
+		near(main.at[1], Plan.CORE[1] - C.Depth / 2, "half its depth off the west face")
+		assert(main.at[2] + C.Width / 2 <= Plan.SVC_DOOR_MAIN[1] - C.Jamb + 1e-6, "clear of the door by the jamb")
+		assert(main.at[2] - C.Width / 2 >= Plan.CORE[2], "on the core's face")
+		near(main.at[3], Plan.Z_MAIN + C.Mount)
+		eq(main.face[1], -1, "the main clock faces west")
+		eq(lower.floor, L.LOWER)
+		near(lower.at[2], Plan.CORE[4] + C.Depth / 2, "half its depth off the north face")
+		assert(lower.at[1] + C.Width / 2 <= Plan.SVC_DOOR_LOWER[1] - C.Jamb + 1e-6, "clear of the door by the jamb")
+		assert(lower.at[1] - C.Width / 2 >= Plan.CORE[1], "on the core's face")
+		near(lower.at[3], Plan.Z_LOWER + C.Mount)
+		eq(lower.face[2], 1, "the lower clock faces north")
+		assert(C.Depth < Plan.CLEAR_AISLE / 2, "shallower than any aisle's slack")
+	end
+)
 
 -- ---------------------------------------------------------------- the press
 test("skip: only an open job of the kind, not waiting, of the ticket asked for, at a place", function()
@@ -122,16 +125,29 @@ test("skip: only an open job of the kind, not waiting, of the ticket asked for, 
 	eq(JobRules.skip(WorkNames.Kind.Carry)({ kind = "Carry", ticket = 4, waiting = true }), true, "still riding")
 	eq(JobRules.skip("Carry", { ticket = 5 })(carry), true, "another ticket")
 	eq(JobRules.skip("Carry", { ticket = 4 })(carry), false)
-	eq(JobRules.skip("Carry", { can = function()
-		return false
-	end })(carry), true, "no place for its table")
+	eq(
+		JobRules.skip("Carry", {
+			can = function()
+				return false
+			end,
+		})(carry),
+		true,
+		"no place for its table"
+	)
 end)
 
 -- ---------------------------------------------------------------- the prompts
-local AT = { rail = "rail", lift = "lift", pickup = "pickup", bar = "bar", desk = "desk", table = "table",
+local AT = {
+	rail = "rail",
+	lift = "lift",
+	pickup = "pickup",
+	bar = "bar",
+	desk = "desk",
+	table = "table",
 	station = function(key)
 		return "station:" .. key
-	end }
+	end,
+}
 
 test("offers: free hands show the chip's verbs where a job is open; MIX and GREET always", function()
 	local cook = JobRules.offers({ verbs = { Cook = true }, open = { Cook = true }, at = AT }, W)
@@ -143,7 +159,8 @@ test("offers: free hands show the chip's verbs where a job is open; MIX and GREE
 	eq(#pass, 1)
 	eq(pass[1].id, "Run")
 	eq(pass[1].at, "lift")
-	local runner = JobRules.offers({ verbs = { Run = true, Carry = true }, open = { Carry = true }, glow = true, at = AT }, W)
+	local runner =
+		JobRules.offers({ verbs = { Run = true, Carry = true }, open = { Carry = true }, glow = true, at = AT }, W)
 	eq(#runner, 1)
 	eq(runner[1].verb, "Carry")
 	eq(runner[1].glow, true, "a called tray")
@@ -172,13 +189,25 @@ test("offers: a job in hand shows its next step only", function()
 	eq(o[1].step, "Simmer")
 	eq(o[1].hold, W.Cook.Holds.Simmer, "SIMMER is a hold")
 	assert(o[1].id ~= "Step:7:1", "a new step is a new prompt")
-	local carry = JobRules.offers({ verbs = { Carry = true }, open = { Carry = true }, job = { kind = "Carry", ticket = 3 },
-		at = AT }, W)
+	local carry = JobRules.offers(
+		{ verbs = { Carry = true }, open = { Carry = true }, job = { kind = "Carry", ticket = 3 }, at = AT },
+		W
+	)
 	eq(#carry, 1)
 	eq(carry[1].verb, "Deliver")
 	eq(carry[1].at, "table")
 	local mix = JobRules.offers({ verbs = { Mix = true }, job = { kind = "Plate", ticket = 2 }, at = AT }, W)
 	eq(mix[1].verb, "Mix", "the mixer opens again at the bar")
+end)
+
+test("isNext: only the current step, and it advances nothing", function()
+	local progress = JobRules.newCook("Stew")
+	eq(JobRules.isNext(progress, "Add", W), true)
+	eq(JobRules.isNext(progress, "Simmer", W), false, "a later step is not next")
+	eq(progress.i, 1, "asking advances nothing")
+	JobRules.step(progress, "Add", W)
+	eq(JobRules.isNext(progress, "Add", W), false)
+	eq(JobRules.isNext(progress, "Simmer", W), true)
 end)
 
 -- ---------------------------------------------------------------- the cards
@@ -192,14 +221,28 @@ test("card: the cook's dish and steps; the tray's table; the drink and its look"
 	eq(c.step, 1)
 	eq(c.table, 12)
 	eq(c.key, "G12")
-	local carry = JobRules.card({ kind = "Carry" }, { id = 1, key = {}, items = { MeatSet = 1 } }, nil, menu, W, nil,
-		{ called = true })
+	local carry = JobRules.card(
+		{ kind = "Carry" },
+		{ id = 1, key = {}, items = { MeatSet = 1 } },
+		nil,
+		menu,
+		W,
+		nil,
+		{ called = true }
+	)
 	eq(carry.verb, "Carry")
 	eq(carry.dish, "MeatSet", "an NPC party's: its class")
 	eq(carry.key, nil, "a seat group's key is no table key")
 	eq(carry.called, true)
-	local drink = JobRules.card({ kind = "Plate" }, { id = 2, items = { Drink = 1 },
-		payload = { basket = { Halo = 1, Japchae = 1 } } }, nil, menu, W, 3, { look = W.Bar.Looks.Cloudy })
+	local drink = JobRules.card(
+		{ kind = "Plate" },
+		{ id = 2, items = { Drink = 1 }, payload = { basket = { Halo = 1, Japchae = 1 } } },
+		nil,
+		menu,
+		W,
+		3,
+		{ look = W.Bar.Looks.Cloudy }
+	)
 	eq(drink.verb, "Mix")
 	eq(drink.dish, "Halo", "the drink, not the first item")
 	eq(drink.look, W.Bar.Looks.Cloudy)
@@ -207,8 +250,11 @@ test("card: the cook's dish and steps; the tray's table; the drink and its look"
 end)
 
 test("passCard: every Ready ticket as a plate, shuffled, and on the rail in order with its table", function()
-	local ready = { { id = 3, key = "A", items = { Drink = 1 } }, { id = 5, key = "B", items = { Plate = 1 },
-		payload = { basket = { Japchae = 1 } } }, { id = 8, key = {}, items = { Stew = 1 } } }
+	local ready = {
+		{ id = 3, key = "A", items = { Drink = 1 } },
+		{ id = 5, key = "B", items = { Plate = 1 }, payload = { basket = { Japchae = 1 } } },
+		{ id = 8, key = {}, items = { Stew = 1 } },
+	}
 	local numbers = { A = 4, B = 9 }
 	local card = JobRules.passCard(ready, menu, 1, function(key)
 		return numbers[key]
@@ -226,7 +272,8 @@ test("passCard: every Ready ticket as a plate, shuffled, and on the rail in orde
 end)
 
 test("passCard: a ticket for a player's table carries the moon flag (the PASS card draws a moon glyph)", function()
-	local ready = { { id = 3, key = "A", items = { Drink = 1 }, isPlayer = true }, { id = 4, key = "B", items = { Drink = 1 } } }
+	local ready =
+		{ { id = 3, key = "A", items = { Drink = 1 }, isPlayer = true }, { id = 4, key = "B", items = { Drink = 1 } } }
 	local card = JobRules.passCard(ready, menu, 1, function()
 		return 1
 	end, nil, {})
@@ -244,14 +291,86 @@ test("named: free mixing names the recipe the taps make", function()
 	eq((JobRules.named({ "Cream", "Charcoal" }, "Pour", W)), nil, "no recipe")
 end)
 
+-- ---------------------------------------------------------------- GRILL FOR GUESTS
+local OfferNames = WorkNames.Offer
+local function grillOffers(verbs, job, grill)
+	return JobRules.offers({ verbs = verbs, job = job, open = {}, at = {}, grill = grill }, W)
+end
+local function verbsOf(offers)
+	local out = {}
+	for _, o in offers do
+		table.insert(out, o.verb)
+	end
+	return table.concat(out, ",")
+end
+local GRILL_TABLES = { { key = "T1", at = "a", start = true }, { key = "T2", at = "b", start = false } }
+
+test("offers: GRILL at a table where a visit may start, only with the Grill verb and no job", function()
+	-- catches GRILL offered to a chip without the verb, at a table that may not start, or while holding a job
+	local out = grillOffers({ [WorkNames.Verb.Grill] = true }, nil, { tables = GRILL_TABLES })
+	eq(#out, 1, "one table may start")
+	eq(out[1].verb, OfferNames.Grill)
+	eq(out[1].key, "T1")
+	eq(out[1].id, string.format(WorkNames.OfferId.Grill, "T1"))
+	eq(#grillOffers({}, nil, { tables = GRILL_TABLES }), 0, "no Grill verb")
+	eq(
+		#grillOffers({ [WorkNames.Verb.Grill] = true }, { kind = WorkNames.Kind.Cook }, { tables = GRILL_TABLES }),
+		0,
+		"a job in hand"
+	)
+end)
+
+test("offers: a held visit shows TURN and TAKE as can says and DONE only after an act", function()
+	-- catches TURN or TAKE shown against can, DONE shown before the player has turned or taken, or any at another kind's job
+	local job = { kind = WorkNames.Kind.GrillFor }
+	local held = { key = "T1", at = "a", turn = true, take = false, acted = false }
+	eq(verbsOf(grillOffers({ [WorkNames.Verb.Grill] = true }, job, { tables = {}, held = held })), OfferNames.Turn)
+	held = { key = "T1", at = "a", turn = true, take = true, acted = true }
+	eq(
+		verbsOf(grillOffers({ [WorkNames.Verb.Grill] = true }, job, { tables = {}, held = held })),
+		OfferNames.Turn .. "," .. OfferNames.Take .. "," .. OfferNames.GrillDone
+	)
+	eq(#grillOffers({ [WorkNames.Verb.Grill] = true }, { kind = WorkNames.Kind.Cook }, { tables = {}, held = held }), 0)
+end)
+
+test("card: a held GrillFor reads the Grill verb with its table number and DONE once acted", function()
+	-- catches the card reading the raw kind, losing the table number or never flagging DONE
+	local card = JobRules.card({ kind = WorkNames.Kind.GrillFor }, nil, nil, {}, W, 12, { done = true })
+	eq(card.verb, WorkNames.Verb.Grill)
+	eq(card.table, 12)
+	eq(card.done, true)
+	eq(W.Verbs[WorkNames.Verb.Grill].word, "GRILL FOR GUESTS")
+end)
+
+test("config: the Grill verb is on the cook and the three floor chips only", function()
+	-- catches the verb missing from a chip the design names, or given to a bar or front chip
+	local has = {}
+	for _, chip in W.Chips do
+		if table.find(chip.jobs, WorkNames.Verb.Grill) ~= nil then
+			has[chip.id] = true
+		end
+	end
+	eq(has.Cook and has.Server and has.LowerServer and has.Runner, true)
+	local n = 0
+	for _ in has do
+		n += 1
+	end
+	eq(n, 4, "only those four")
+	eq(W.Verbs[WorkNames.Verb.Grill].kind, WorkNames.Kind.GrillFor)
+	eq(W.OfferWords[OfferNames.GrillDone], "DONE")
+end)
+
 -- ---------------------------------------------------------------- cover and the gap
 test("stalled: the cover's job is one only held entries could take", function()
 	local JR, K = N.JobRoles, F.Kitchen
 	eq(WorkRules.stalled(N.Staff, {}, "Cook", K.Zone, JR, K), false, "the cooks are in")
 	eq(WorkRules.stalled(N.Staff, { CookA = true }, "Cook", K.Zone, JR, K), false, "one cook still in")
 	eq(WorkRules.stalled(N.Staff, { CookA = true, CookB = true }, "Cook", K.Zone, JR, K), true, "both cooks held")
-	eq(WorkRules.stalled(N.Staff, { CookA = true, CookB = true }, "Cook", "Nowhere", JR, K), false,
-		"a zone no entry works is never the cover's")
+	eq(
+		WorkRules.stalled(N.Staff, { CookA = true, CookB = true }, "Cook", "Nowhere", JR, K),
+		false,
+		"a zone no entry works is never the cover's"
+	)
 end)
 
 test("gap: a repeat inside the gap is dropped, per key", function()

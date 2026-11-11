@@ -18,6 +18,7 @@
 --     step(t)                once a Table.Tick: a request with nothing on the grill for IdleSeconds is dropped (unpaid); a
 --         watched table whose chip changed tells its diners; a table nobody sits at is forgotten
 --     isOpen(key) -> boolean
+--     requester(key) -> Player?   who pressed the chip for the open request (nil when none is open)
 -- Types: Deps, GrillFor, Rules, Names.
 local FoodGrillFor = {}
 
@@ -55,11 +56,12 @@ export type GrillFor = {
 	cleared: (key: string) -> (),
 	step: (t: number) -> (),
 	isOpen: (key: string) -> boolean,
+	requester: (key: string) -> Inst?,
 }
 
 local REASON = table.freeze({ taker = "FoodGrillFor.taker" })
 
-type Open = { id: number, since: number }
+type Open = { id: number, since: number, by: Inst }
 
 function FoodGrillFor.new(d: Deps): GrillFor
 	local open: { [string]: Open } = {} -- table key -> its open request
@@ -86,7 +88,7 @@ function FoodGrillFor.new(d: Deps): GrillFor
 
 	local grillFor = {} :: GrillFor
 
-	function grillFor.request(_player: Inst, key: string)
+	function grillFor.request(player: Inst, key: string)
 		local onGrill, plates = d.load(key)
 		local press = d.rules.press(open[key] ~= nil, onGrill, plates)
 		if press == d.names.Press.Cancel then
@@ -94,7 +96,7 @@ function FoodGrillFor.new(d: Deps): GrillFor
 		elseif press == d.names.Press.Post then
 			local id = d.post(d.kind, key, d.spotId, { priority = d.priority })
 			if id ~= nil then
-				open[key] = { id = id, since = d.now() }
+				open[key] = { id = id, since = d.now(), by = player }
 			else
 				d.say(REASON.taker, "FoodGrillFor: nobody covers " .. key .. ": its REQUEST GRILL is not posted")
 			end
@@ -147,6 +149,11 @@ function FoodGrillFor.new(d: Deps): GrillFor
 
 	function grillFor.isOpen(key: string): boolean
 		return open[key] ~= nil
+	end
+
+	function grillFor.requester(key: string): Inst?
+		local rec = open[key]
+		return if rec ~= nil then rec.by else nil
 	end
 
 	return grillFor

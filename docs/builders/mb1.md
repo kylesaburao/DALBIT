@@ -73,21 +73,31 @@ the role passes can't be bought yet (MOON unlocks work).
 - e725df8d: MixSlot grows to its content (AutomaticSize Y), hides its section while empty and refits the plate; MixHud
   parents its strip only while a track has a target.
 
-**In flight:** nothing.
+- 646aa6164 (g1, brief 61 item 52): THE LINE seams: `DalbitWork/LineHooks` (bind { began, holdBegan, step -> boolean before
+  the advance, finished(player, ticketId) -> mark? written on the payload under LineRules.payloadKey(), stopped on every
+  exit }), `LinePress`, `WorkNames.Request.Hold` (the WorkPrompts hold prompt: HoldDuration = LineRules.holdCap, Hold on
+  begin, one Do per hold on release or trigger, `WorkHoldPress`), `WorkConfig.Cook.Holds` derived from holdCap;
+  `Kit.Profile.Counters.perfectDishes` (counter only; the STATS row waits on the user) bumped by g2's Line through
+  ProfileApi.bump; HEAD CHEF `earn = { any = { Cook shifts 25, perfectDishes 40 } }` (ProfileRules.holds `any`).
+- db7b0ebfd (g1, item 57): TABLESIDE staff paths: `DalbitWork/TablesideHooks` (bind { offerable, start, turn, take, can,
+  finished -> (done, paid), stopped }; attachOnShift/onShift for FoodMeals.setOnShift), `TablesidePress`, `TablesideRules`;
+  Verb.Grill in COOK, SERVER, LOWER SERVER, RUNNER; offers Grill/Turn/Take/GrillDone at the table's Grill spot (DONE is a
+  table prompt after the first act, director-accepted); the job taken by Service.take matched by TableJobs.party (the chip's
+  verb is the role check, no JobRoles.GrillFor.Cook); an unpaid finish runs Service.finish without done; the idle drop
+  line NOTHING TO GRILL YET. g2 binds both hooks.
+
+**In flight:** item 37 (TestPlace held since 2026-11-11): the 24 icon renders into
+`/Users/kyle/Documents/MOONLIGHT/uploads/icons-61/` (gold edge Palette.Gold for passes, cyan Palette.BlueLed for products),
+then one Play run (DJ deck and MIX items left out: item 59 redesign).
 
 **On hold:** item 37 (the icon renders and the Play run) until a test place opens.
 
 **Open items:**
 - Item 37's Play list (below).
-- Switch `FrontJobs.onPad` (the DJ DROP job) to mb2's `MixRules.landed(phrases, pressAt, padSeconds, tolerance)` once
+- (Held for item 59, the DJ redesign: no deck code.) Switch `FrontJobs.onPad` (the DJ DROP job) to mb2's `MixRules.landed(phrases, pressAt, padSeconds, tolerance)` once
   mb2's MIX merge puts it on main (it lands after mb2's tableside merge; same meaning as `JobRules.dropLanded`, which
   stays in place unused, add-only). mb2 sends the sha.
-- mb2's next seams in DalbitWork (not started; recorded in docs/builders/mb2.md as the next step to agree): THE LINE's
-  LineHooks (stepBegan, stepEnded, finished -> mark; a hold-begin Request verb; the mark on the Cook ticket; perfectDishes
-  counter and HEAD CHEF as 25 cook shifts OR 40 perfectDishes; JobOffers marking timed steps) and TABLESIDE's Grill verb,
-  GrillFor kind and offer, TablesideHooks (turn, take, finish) through JobPress, a cook's table zones for GrillFor,
-  FoodMeals.setOnShift wired to the on-shift test, Kit.Npc.JobRoles.GrillFor.Cook. Agree the shapes with mb2 (THE LINE
-  first), then land them as DeckHooks did.
+- PERFECT DISHES STATS row: the director asks the user; a small add if yes.
 - The user's ids: passes and products into Kit.Store (through m1); mesh ids into `tools/meshes/ids.json` and a
   regenerated CatalogueMeshes (mb3); the three premium animations' ids, then their catalogue entries and DanceBeats
   entries (period 2, 4 beats, phase 0, not airborne) for SKY STEP and FLOAT.

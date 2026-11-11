@@ -3,7 +3,8 @@
 -- GoalsNames. ReplicatedStorage.DalbitGoals.GoalsConfig.
 --
 -- A goal definition (Def): words (the row's words), need (the count), kinds (the event kinds that advance it), and
--- optionally stat (a Stat event's stat), area, roles (any of these; empty or absent means any role), minCount (a Toast's
+-- optionally stat (a Stat event's stat), area, roles (any of these; empty or absent means any role; an event must carry one), drawRoles (the same
+-- for the draw only, with requires = Roles: the goal is offered with one of them usable, and its events need no role), minCount (a Toast's
 -- people), gift and currency (a Purchase's), distinct ("role" or "area": count different values), perDay (the distinct
 -- values reset each UTC day), requires (a Need the context must meet), either (offered only as one of two goals in a slot).
 -- TONIGHT's dance goal counts Song events: the runtime (GoalsDance, GoalsDanceWatch) makes one for each ECLIPSE track change
@@ -18,6 +19,7 @@ export type Def = {
 	stat: string?,
 	area: string?,
 	roles: { string }?,
+	drawRoles: { string }?,
 	minCount: number?,
 	gift: boolean?,
 	currency: string?,
@@ -32,6 +34,7 @@ export type Extra = {
 	stat: string?,
 	area: string?,
 	roles: { string }?,
+	drawRoles: { string }?,
 	minCount: number?,
 	gift: boolean?,
 	currency: string?,
@@ -51,6 +54,7 @@ local function def(words: string, need: number, kinds: { string }, extra: Extra?
 		d.stat = extra.stat
 		d.area = extra.area
 		d.roles = extra.roles
+		d.drawRoles = extra.drawRoles
 		d.minCount = extra.minCount
 		d.gift = extra.gift
 		d.currency = extra.currency
@@ -168,7 +172,7 @@ local GoalsConfig = {
 		[T.Gift] = def("GIFT SOMEONE", 1, { K.Purchase }, { gift = true }),
 		[T.Dance] = def("DANCE IN ECLIPSE FOR 2 SONGS", 2, { K.Song }),
 	},
-	WeekOrder = { W.Shifts, W.Roles, W.Meals, W.Venues, W.Card, W.Rank },
+	WeekOrder = { W.Shifts, W.Roles, W.Meals, W.Venues, W.Card, W.Rank, W.PerfectDishes },
 	Week = {
 		[W.Shifts] = def("WORK 3 SHIFTS", 3, { K.Shift }),
 		[W.Roles] = def("WORK 2 DIFFERENT ROLES", 2, { K.Shift }, { distinct = "role", requires = N.Need.ManyRoles }),
@@ -176,6 +180,12 @@ local GoalsConfig = {
 		[W.Venues] = def("VISIT 4 VENUES IN ONE NIGHT", 4, { K.Visit, K.Enter }, { distinct = "area", perDay = true }),
 		[W.Card] = def("COLLECT A NEW PHOTOCARD", 1, { K.Card }, { requires = N.Need.MissingCard }),
 		[W.Rank] = def("REACH A NEW RANK", 1, { K.Rank }, { requires = N.Need.RankNear }),
+		[W.PerfectDishes] = def(
+			"COOK 3 PERFECT DISHES",
+			3,
+			{ K.Stat },
+			{ stat = N.Stat.PerfectDishes, drawRoles = { R.Cook }, requires = N.Need.Roles }
+		),
 	},
 	FirstOrder = { F.Order, F.Meal, F.Toast, F.Buy, F.Shift, F.Eclipse },
 	First = {

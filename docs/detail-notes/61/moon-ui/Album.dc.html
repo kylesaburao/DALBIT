@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MOON panel wide, ALBUM</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#DEE4EC}a:hover{color:#ffffff}
+button{font-family:inherit;font-weight:500;text-transform:uppercase}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; box-sizing: border-box; position: relative; overflow: hidden; background: #0B0C0D; font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; color: #DEE4EC; text-transform: uppercase; letter-spacing: 0.04em; font-size: 12px; line-height: 16px;">
+<div style="position: absolute; inset: 0; background: #101214;"></div>
+<div style="position: absolute; left: 0; top: 0; width: 1280px; height: 58px; display: flex; align-items: center; padding-left: 16px; box-sizing: border-box; color: rgba(222,228,236,.2);">ROBLOX MENU BAR</div>
+<div style="position: absolute; left: 180px; width: 380px; top: 4px; color: rgba(222,228,236,.62); text-transform: none; letter-spacing: 0.04em;">All 11 cards: the 6 solo stars, then UNBROKEN's 5 (MoonRules.album). Sized to content: 512 px. LEAD VOCAL: Kit.Celeb.Stars role (item 110).</div>
+<div aria-label="Right-edge disc column" style="position: absolute; right: 16px; top: 157px; display: flex; flex-direction: column; gap: 16px;"><div aria-label="SETTINGS" style="width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); box-sizing: border-box; display: flex; align-items: center; justify-content: center;"></div><div aria-label="MOON" style="width: 64px; height: 64px; border-radius: 50%; border: 2px solid #DEE4EC; background: rgba(20,22,24,.85); box-sizing: border-box; display: flex; align-items: center; justify-content: center;"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#DEE4EC" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></div><div aria-label="DANCE" style="width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); box-sizing: border-box; display: flex; align-items: center; justify-content: center;"></div><div aria-label="EMOTE" style="width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); box-sizing: border-box; display: flex; align-items: center; justify-content: center;"></div><div aria-label="PHOTO" style="width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); box-sizing: border-box; display: flex; align-items: center; justify-content: center;"></div><div aria-label="MENU" style="width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); box-sizing: border-box; display: flex; align-items: center; justify-content: center;"></div></div><section aria-label="MOON panel" style="position: absolute; left: 16px; top: 74px; width: 1168px; height: 512px; box-sizing: border-box; padding: 20px; background: rgba(20,22,24,.85); border: 2px solid rgba(222,228,236,.3); border-radius: 12px; display: flex; flex-direction: column;">
+<div style="display: flex; align-items: center; gap: 32px; height: 56px; flex: none;">
+<div style="display: flex; align-items: baseline; gap: 16px;"><span style="font-size: 12px; letter-spacing: 0.16em; color: #DEE4EC; white-space: nowrap;">MOON</span><span style="font-size: 56px; line-height: 56px; letter-spacing: 0.01em;">1,240</span></div>
+<div style="display: flex; align-items: center; gap: 8px;"><div role="tablist" aria-label="MOON tabs" style="display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(222,228,236,.06); border: 2px solid rgba(222,228,236,.1);">
+<sc-for list="{{tabs}}" as="tb" hint-placeholder-count="7"><button type="button" role="tab" aria-selected="{{tb.sel}}" style="height: 44px; padding: 0 16px; border-radius: 22px; border: none; background: {{tb.fill}}; color: {{tb.ink}}; outline: {{tb.focus}}; outline-offset: 4px; font-size: 12px; letter-spacing: 0.04em;">{{tb.label}}</button></sc-for>
+</div></div>
+<div style="flex-grow: 1;"></div>
+
+</div>
+<div style="height: 12px; flex: none;"></div><div style="height: 1px; background: rgba(222,228,236,.18); flex: none;"></div><div style="height: 12px; flex: none;"></div>
+<div style="display: flex; gap: 16px; flex-grow: 1; min-height: 0;">
+<div style="position: relative; flex: none; overflow: hidden; box-sizing: border-box; padding: 8px 16px 8px 8px; margin: -8px 0 -8px -8px; width: 764px; display: flex; flex-direction: column; gap: 8px;">
+<div style="display: flex; justify-content: space-between; align-items: center; height: 16px; flex: none;"><span style="font-size: 12px; letter-spacing: 0.16em; color: #DEE4EC; white-space: nowrap;">STARS</span><span style="font-size: 12px; letter-spacing: 0.16em; color: rgba(222,228,236,.55); white-space: nowrap;">3 OF 6</span></div>
+<div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px;"><sc-for list="{{stars}}" as="c" hint-placeholder-count="6"><button type="button" aria-label="{{c.aria}}" style="box-sizing: border-box; aspect-ratio: 3 / 4; padding: 8px; border-radius: 12px; border: 2px {{c.dash}} {{c.ring}}; background: {{c.fill}}; color: #DEE4EC; display: flex; flex-direction: column; position: relative;">
+<sc-if value="{{c.isHave}}" hint-placeholder-val="{{true}}"><span style="flex-grow: 1; border-radius: 8px; border: 1px dashed rgba(222,228,236,.28); background: rgba(222,228,236,.04); display: flex; align-items: center; justify-content: center; font-size: 12px; letter-spacing: 0.04em; color: rgba(222,228,236,.55);">{{c.label}}</span></sc-if>
+<sc-if value="{{c.isMissing}}" hint-placeholder-val="{{false}}"><span style="flex-grow: 1; display: flex; align-items: center; justify-content: center; font-size: 28px; color: rgba(222,228,236,.2);">?</span></sc-if>
+</button></sc-for></div>
+<div style="height: 8px;"></div>
+<div style="display: flex; justify-content: space-between; align-items: center; height: 16px; flex: none;"><span style="font-size: 12px; letter-spacing: 0.16em; color: #DEE4EC; white-space: nowrap;">UNBROKEN</span><span style="font-size: 12px; letter-spacing: 0.16em; color: rgba(222,228,236,.55); white-space: nowrap;">2 OF 5</span></div>
+<div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px;"><sc-for list="{{unbroken}}" as="c" hint-placeholder-count="5"><button type="button" aria-label="{{c.aria}}" style="box-sizing: border-box; aspect-ratio: 3 / 4; padding: 8px; border-radius: 12px; border: 2px {{c.dash}} {{c.ring}}; background: {{c.fill}}; color: #DEE4EC; display: flex; flex-direction: column; position: relative;">
+<sc-if value="{{c.isHave}}" hint-placeholder-val="{{true}}"><span style="flex-grow: 1; border-radius: 8px; border: 1px dashed rgba(222,228,236,.28); background: rgba(222,228,236,.04); display: flex; align-items: center; justify-content: center; font-size: 12px; letter-spacing: 0.04em; color: rgba(222,228,236,.55);">{{c.label}}</span></sc-if>
+<sc-if value="{{c.isMissing}}" hint-placeholder-val="{{false}}"><span style="flex-grow: 1; display: flex; align-items: center; justify-content: center; font-size: 28px; color: rgba(222,228,236,.2);">?</span></sc-if>
+</button></sc-for></div>
+</div><aside aria-label="Item detail" style="width: 356px; flex: none; display: flex; flex-direction: column; gap: 12px; min-height: 0; position: relative;"><div style="position: relative; align-self: center; width: 156px; height: 208px; flex: none; border-radius: 12px; border: 2px solid #DEE4EC; padding: 8px; box-sizing: border-box;">
+<div style="position: relative; width: 100%; height: 100%; border-radius: 8px; background: rgba(222,228,236,.04); border: 1px dashed rgba(222,228,236,.28); box-sizing: border-box; overflow: hidden;"><div style="position: absolute; left: 50%; top: 61px; width: 46px; height: 66px; margin-left: -23px; border-radius: 10px 10px 8px 8px; background: rgba(222,228,236,.1);"></div><div style="position: absolute; left: 50%; top: 32px; width: 26px; height: 26px; margin-left: -13px; border-radius: 50%; background: rgba(222,228,236,.12);"></div><div style="position: absolute; left: 50%; top: 130px; width: 77px; height: 8px; margin-left: -38px; border-radius: 50%; background: rgba(222,228,236,.06);"></div>
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; padding: 12px; box-sizing: border-box; pointer-events: none;"><div style="background: rgba(20,22,24,.85); border-radius: 8px; padding: 4px 8px; display: flex; flex-direction: column; align-items: center; max-width: 100%; box-sizing: border-box;"><span style="font-size: 12px; letter-spacing: 0.04em; color: #DEE4EC; white-space: nowrap; display: block; text-align: center;">PLACEHOLDER</span><span style="font-size: 12px; letter-spacing: 0.04em; color: rgba(222,228,236,.55); white-space: nowrap; display: block; text-align: center;">LIVING CARD</span><span style="font-size: 12px; letter-spacing: 0.04em; color: rgba(222,228,236,.55); white-space: nowrap; display: block; text-align: center;">IRA IN 3D</span></div></div></div></div><div style="display: flex; flex-direction: column; gap: 4px; flex: none;">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px;"><div style="display: flex; align-items: center; gap: 8px; min-width: 0;"><span style="font-size: 14px; line-height: 18px; letter-spacing: 0.08em; color: #DEE4EC; white-space: nowrap;">IRA</span></div><span style="font-size: 12px; letter-spacing: 0.16em; color: rgba(222,228,236,.55); white-space: nowrap;">UNBROKEN</span></div>
+<span style="font-size: 12px; letter-spacing: 0.04em; color: rgba(222,228,236,.55); white-space: nowrap;">LEAD VOCAL</span>
+</div><div style="height: 1px; background: rgba(222,228,236,.18); flex: none;"></div><div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px;"><span style="font-size: 12px; letter-spacing: 0.16em; color: rgba(222,228,236,.55); white-space: nowrap;">COLLECTED</span><span style="font-size: 12px; letter-spacing: 0.04em; color: #DEE4EC; white-space: nowrap;">2100.11.01</span></div><div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: center;"><button type="button" style="width: 100%; height: 44px; flex: none; box-sizing: border-box; padding: 0 16px; border-radius: 22px; border: 2px solid rgba(222,228,236,.4); background: transparent; color: rgba(222,228,236,.55); font-size: 14px; letter-spacing: 0.08em; white-space: nowrap;">FLIP</button><button type="button" style="width: 100%; height: 52px; flex: none; box-sizing: border-box; padding: 0 16px; border-radius: 26px; border: 2px solid #DEE4EC; background: #DEE4EC; color: #121212; font-size: 14px; letter-spacing: 0.08em; white-space: nowrap;">HOLD</button></div></aside>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+ "tabs": [
+  {
+   "label": "SHOP",
+   "sel": "false",
+   "fill": "transparent",
+   "ink": "rgba(222,228,236,.55)",
+   "focus": "none"
+  },
+  {
+   "label": "STORE",
+   "sel": "false",
+   "fill": "transparent",
+   "ink": "rgba(222,228,236,.55)",
+   "focus": "none"
+  },
+  {
+   "label": "OWNED",
+   "sel": "false",
+   "fill": "transparent",
+   "ink": "rgba(222,228,236,.55)",
+   "focus": "none"
+  },
+  {
+   "label": "ALBUM",
+   "sel": "true",
+   "fill": "rgba(222,228,236,.14)",
+   "ink": "#DEE4EC",
+   "focus": "none"
+  },
+  {
+   "label": "STATS",
+   "sel": "false",
+   "fill": "transparent",
+   "ink": "rgba(222,228,236,.55)",
+   "focus": "none"
+  },
+  {
+   "label": "GOALS",
+   "sel": "false",
+   "fill": "transparent",
+   "ink": "rgba(222,228,236,.55)",
+   "focus": "none"
+  },
+  {
+   "label": "EVENTS",
+   "sel": "false",
+   "fill": "transparent",
+   "ink": "rgba(222,228,236,.55)",
+   "focus": "none"
+  }
+ ],
+ "unbroken": [
+  {
+   "name": "KAEDE",
+   "aria": "KAEDE",
+   "ring": "rgba(222,228,236,.4)",
+   "fill": "transparent",
+   "isMissing": false,
+   "isHave": true,
+   "dash": "solid",
+   "label": "3D CARD"
+  },
+  {
+   "name": "IRA",
+   "aria": "IRA",
+   "ring": "#DEE4EC",
+   "fill": "rgba(222,228,236,.08)",
+   "isMissing": false,
+   "isHave": true,
+   "dash": "solid",
+   "label": "3D CARD"
+  },
+  {
+   "name": "missing",
+   "aria": "missing",
+   "ring": "rgba(222,228,236,.2)",
+   "fill": "transparent",
+   "isMissing": true,
+   "isHave": false,
+   "dash": "dashed",
+   "label": ""
+  },
+  {
+   "name": "missing",
+   "aria": "missing",
+   "ring": "rgba(222,228,236,.2)",
+   "fill": "transparent",
+   "isMissing": true,
+   "isHave": false,
+   "dash": "dashed",
+   "label": ""
+  },
+  {
+   "name": "missing",
+   "aria": "missing",
+   "ring": "rgba(222,228,236,.2)",
+   "fill": "transparent",
+   "isMissing": true,
+   "isHave": false,
+   "dash": "dashed",
+   "label": ""
+  }
+ ],
+ "stars": [
+  {
+   "name": "HAN SEOAH",
+   "aria": "HAN SEOAH",
+   "ring": "rgba(222,228,236,.4)",
+   "fill": "transparent",
+   "isMissing": false,
+   "isHave": true,
+   "dash": "solid",
+   "label": "3D CARD"
+  },
+  {
+   "name": "missing",
+   "aria": "missing",
+   "ring": "rgba(222,228,236,.2)",
+   "fill": "transparent",
+   "isMissing": true,
+   "isHave": false,
+   "dash": "dashed",
+   "label": ""
+  },
+  {
+   "name": "HEXA",
+   "aria": "HEXA",
+   "ring": "rgba(222,228,236,.4)",
+   "fill": "transparent",
+   "isMissing": false,
+   "isHave": true,
+   "dash": "solid",
+   "label": "3D CARD"
+  },
+  {
+   "name": "missing",
+   "aria": "missing",
+   "ring": "rgba(222,228,236,.2)",
+   "fill": "transparent",
+   "isMissing": true,
+   "isHave": false,
+   "dash": "dashed",
+   "label": ""
+  },
+  {
+   "name": "MARA JUNG",
+   "aria": "MARA JUNG",
+   "ring": "rgba(222,228,236,.4)",
+   "fill": "transparent",
+   "isMissing": false,
+   "isHave": true,
+   "dash": "solid",
+   "label": "3D CARD"
+  },
+  {
+   "name": "missing",
+   "aria": "missing",
+   "ring": "rgba(222,228,236,.2)",
+   "fill": "transparent",
+   "isMissing": true,
+   "isHave": false,
+   "dash": "dashed",
+   "label": ""
+  }
+ ]
+};
+  }
+}
+</script>
+</body>
+</html>

@@ -47,14 +47,24 @@ Then open a topic doc only when your task needs it:
   and pick the instance by placeId (`docs/ops/studio-mcp.md`).
 - Confirm with the user before modifying the place; an answered brief is a
   standing yes within its scope (the process rules in the role docs).
-- Read `Workspace.README` (mirror `studio/Workspace.README.lua`) in full
-  before exploring or changing the place, and keep it current.
+- Read `Workspace.README` (mirror `studio/Workspace.README.lua`) before exploring or changing the place,
+  by section: its opening, sections 1 to 4 (concept, coordinates, structure, clearance) and 17 (build workflow), and every numbered section the task touches, each in full; never the whole file at once (about 153,000 tokens; the user, 2026-11-11). The section list: `grep -n -B1 -E '^-{4,}$' studio/Workspace.README.lua`. Keep it current.
 - Layout changes go through `plans/render_plan.py` first, with both checks
   passing (`docs/ops/plan.md`).
 - **ECLIPSE or Hanmadang stage, fixture, movement, or repertoire changes:** follow
   [the saved movement-data update procedure](docs/detail-notes/45-precomputed-shows/README.md#stage-and-fixture-changes-required-update-procedure)
   before delivery. Geometry, exported show plans and generated movement data must agree.
 - Palette and Lighting are frozen: ask the user before changing them.
+- **Rules live in the repo** (the user, 2026-11-11: "I need these memories to be portable"): a new standing rule from
+  the user goes into the doc that owns it (`docs/DIRECTOR.md`, `docs/BUILDER.md`, `docs/ops/*.md`, a role skill), not
+  into Claude memory.
+- **Improvements become rules at once** (the user, 2026-11-11: "if process improvements or efficiencies are identified, they should automatically be written into the agent rules and processes"): when anyone finds a process improvement or
+  efficiency, it is written into the rule or procedure doc that owns it straight away, not left in a report or chat.
+  Builders and helpers send it to their director, who writes it (`docs/DIRECTOR.md` "Improvements become rules").
+- **Tooling is Rust** (the user, 2026-11-11): new tools are Rust crates in `tools/rs/`; existing Python tools are
+  rewritten whole, one at a time, to byte-identical parity (`docs/ops/rules.md` "Tooling is Rust", brief 62).
+- MOONLIGHT is an 18+ game: design gameplay for adults, never dumbed down (the user, 2026-11-11;
+  `docs/ops/rules.md` "Play and players").
 - Code quality (`docs/ops/rules.md` "Code quality"): no magic strings (names come from a constant table),
   `--!strict` and typed APIs in new code, small composed modules, no globals; migrate older code when a
   task touches it. The code-quality gate enforces it.

@@ -4,16 +4,19 @@
 -- the NPC job queue (the cook's methods, the pass, the bar's back bar and recipes), the hall DJ's DECKS and the HUDs'
 -- contract. These values are DalbitWork's own, not Kit's. ModuleScript at ReplicatedStorage.DalbitWork.WorkConfig.
 -- Owners: WorkRules, JobRules and DeckRules (pure, ReplicatedStorage.DalbitWork) read it; the server's Work, Jobs,
--- Uniform and Decks and the HUDs follow. Requires only WorkNames, so offline tests drive it.
+-- Uniform and Decks and the HUDs follow. Requires FrontConfig, WorkNames and DalbitLine.LineRules (a held cook step's
+-- hold, Cook.Holds, is LineRules.holdCap: the seconds the prompt completes on its own), so offline tests drive it.
 --
 --   WorkConfig.build(kit, plan) -> Config   the frozen config. kit is the Kit values it derives from (the real Kit at
 --       runtime, the offline test's Kit) and plan the Plan values (KitView and PlanView below); nothing else is read,
 --       so a value Kit or Plan owns is never copied here.
 -- Types: Config and its parts, KitView, PlanView.
 local FrontConfig = require("./FrontConfig")
+local LineRules = require("../DalbitLine/LineRules")
 local WorkNames = require("./WorkNames")
 
 local Verb, Kind, Look, Prefix = WorkNames.Verb, WorkNames.Kind, WorkNames.Look, WorkNames.Prefix
+local Offer = WorkNames.Offer
 
 export type Finish = unknown
 export type Chip = {
@@ -27,6 +30,7 @@ export type Chip = {
 	role: string?,
 	fade: boolean?, -- a deck with CROSSFADE (the hall's: its music overlaps its tracks; ECLIPSE's saved shows follow one track at a time)
 	seat: boolean?, -- a seat chip: no roster entry stands behind it (the player takes a seat the club clears); its role is given
+	line: boolean?, -- the chip a DJ line takes over (the hall's: DeckHooks.claimHall); its press joins the line while claimed
 }
 export type VerbEntry = { kind: string?, word: string, deliver: string?, stat: string? }
 export type Clock = {
@@ -92,7 +96,9 @@ export type Config = {
 	Chips: { Chip },
 	Open: string,
 	Full: string,
+	JoinLine: string,
 	Verbs: { [string]: VerbEntry },
+	OfferWords: { [string]: string },
 	HoldSeconds: number,
 	CoverSeconds: number,
 	IdleSeconds: number,
@@ -164,7 +170,7 @@ local function chips(kit: KitView): { Chip }
 			group = "Kitchen",
 			word = "COOK",
 			names = { "CookA", "CookB" },
-			jobs = { Verb.Cook },
+			jobs = { Verb.Cook, Verb.Grill },
 			uniform = "Chef",
 		},
 		{
@@ -180,7 +186,7 @@ local function chips(kit: KitView): { Chip }
 			group = "Floor",
 			word = "SERVER",
 			names = { "ServerSouth", "ServerNorth", "ServerTerrace", "ServerEastWing" },
-			jobs = { Verb.Carry },
+			jobs = { Verb.Carry, Verb.Grill },
 			uniform = "Apron",
 		},
 		{
@@ -188,7 +194,7 @@ local function chips(kit: KitView): { Chip }
 			group = "Floor",
 			word = "LOWER SERVER",
 			names = { "ServerLowerA", "ServerLowerB", "ServerLowerC", "ServerLowerD" },
-			jobs = { Verb.Carry },
+			jobs = { Verb.Carry, Verb.Grill },
 			uniform = "Apron",
 		},
 		{
@@ -196,7 +202,7 @@ local function chips(kit: KitView): { Chip }
 			group = "Floor",
 			word = "RUNNER",
 			names = { "ServerFloater", "ServerDining" },
-			jobs = { Verb.Run, Verb.Carry },
+			jobs = { Verb.Run, Verb.Carry, Verb.Grill },
 			uniform = "Apron",
 		},
 		{
@@ -240,6 +246,7 @@ local function chips(kit: KitView): { Chip }
 			uniform = "Dj",
 			deck = "Dj",
 			fade = true,
+			line = true,
 		},
 		{
 			id = "EclipseDj",
@@ -299,6 +306,7 @@ local function verbs(): { [string]: VerbEntry }
 		[Verb.Greet] = { word = "GREET", stat = "guestsSeated" },
 		[Verb.Seat] = { word = "SEAT", stat = "guestsSeated" },
 		[Verb.Decks] = { word = "DECKS", stat = "tracksPlayed" },
+		[Verb.Grill] = { kind = Kind.GrillFor, word = "GRILL FOR GUESTS" },
 	}
 end
 
@@ -365,20 +373,35 @@ local function uniformParts(kit: KitView): { Model: string, [string]: unknown }
 	}
 end
 
+-- a step's hold in seconds for every cook step THE LINE holds (LineRules.holdCap); a step it does not hold is a tap
+local function cookHolds(methods: { [string]: CookMethod }): { [string]: number }
+	local holds: { [string]: number } = {}
+	for _, method in methods do
+		for _, step in method.steps do
+			local cap = LineRules.holdCap(step)
+			if cap ~= nil then
+				holds[step] = cap
+			end
+		end
+	end
+	return holds
+end
+
 -- the cook's methods (decision 8): each a station and its steps in order; a step's hold in seconds, else a tap. The
 -- stations are found in the built kitchen by their parts' names (Stations)
 local function cook(): CookSection
+	local methods: { [string]: CookMethod } = {
+		Meat = { station = "Butcher", steps = { "Slice", "Plate" } },
+		Stew = { station = "Range", steps = { "Add", "Simmer", "Ladle" } },
+		Fry = { station = "Griddle", steps = { "Fry", "Flip", "Plate" } },
+		Cold = { station = "Cold", steps = { "Assemble" } },
+		Rice = { station = "Range", steps = { "Scoop" } },
+		Egg = { station = "Range", steps = { "Whisk", "Steam" } },
+		Tea = { station = "Range", steps = { "Brew" } },
+	}
 	return {
-		Methods = {
-			Meat = { station = "Butcher", steps = { "Slice", "Plate" } },
-			Stew = { station = "Range", steps = { "Add", "Simmer", "Ladle" } },
-			Fry = { station = "Griddle", steps = { "Fry", "Flip", "Plate" } },
-			Cold = { station = "Cold", steps = { "Assemble" } },
-			Rice = { station = "Range", steps = { "Scoop" } },
-			Egg = { station = "Range", steps = { "Whisk", "Steam" } },
-			Tea = { station = "Range", steps = { "Brew" } },
-		},
-		Holds = { Simmer = 3 },
+		Methods = methods,
+		Holds = cookHolds(methods),
 		Words = {
 			Slice = "SLICE",
 			Plate = "PLATE",
@@ -566,6 +589,7 @@ local function decks(kit: KitView): Decks
 			NotOn = "NOT ON THE DECKS",
 			Closed = "THE BOOTH IS BUSY",
 			NoFade = "NO CROSSFADE HERE",
+			Handed = "THE MIXER HAS THE DECK",
 		},
 	}
 end
@@ -594,6 +618,7 @@ local function clientWords(): { [string]: ClientValue }
 		Released = "BACK TO THE TEAM", -- the card's line when a held job goes back (HoldSeconds)
 		Idle = "CLOCKED OUT", -- the pill's last line on the idle clock-out
 		NoGuest = "NO ONE WAITING", -- GREET's line with nobody at the desk
+		NothingToGrill = "NOTHING TO GRILL YET", -- GRILL FOR GUESTS's line when its visit closes with nothing done
 		Close = "CLOSE", -- the WORK panel, the mixer and the HOST panel open from the world, so each has a CLOSE chip
 		Call = "CALL", -- the PASS card's bell for a ticket (decision 9)
 		Plates = "PLATES", -- the PASS card's two lists: the plates under the lamps, the tickets on the rail
@@ -633,13 +658,16 @@ local function clientDerived(client: { [string]: ClientValue }, c: Config, kit: 
 	-- RequestGap apart never meet a timer jitter's drop (as Kit.Profile.Client.ServerGap)
 	client.ServerGap = kit.Settings.Client.ChangeGap * kit.Profile.Client.ServerGapShare
 	client.HoldSeconds, client.StationReach, client.Tick = c.HoldSeconds, c.StationReach, c.Tick
-	client.Open, client.Full = c.Open, c.Full
+	client.Open, client.Full, client.JoinLine = c.Open, c.Full, c.JoinLine
 	client.Groups = table.concat(c.Groups, ",")
 	for group, word in c.GroupWords do
 		client[Prefix.Group .. group] = word
 	end
 	for verb, v in c.Verbs do
 		client[Prefix.Verb .. verb] = v.word
+	end
+	for offer, word in c.OfferWords do
+		client[Prefix.Verb .. offer] = word
 	end
 	client.Deliver = c.Verbs[Verb.Carry].deliver :: string
 	for step, word in c.Cook.Words do
@@ -718,7 +746,11 @@ function WorkConfig.build(kit: KitView, plan: PlanView): Config
 		Chips = chips(kit),
 		Open = "OPEN",
 		Full = "FULL",
+		-- the line chip's word while a DJ line holds the hall (WorkNames.State.Line): a press joins the line
+		JoinLine = "JOIN DJ LINE",
 		Verbs = verbTable,
+		-- the words of the prompts a held GRILL FOR GUESTS shows at the table (WorkNames.Offer's Turn, Take and GrillDone)
+		OfferWords = { [Offer.Turn] = "TURN", [Offer.Take] = "TAKE", [Offer.GrillDone] = "DONE" },
 		-- decision 4, "an ignored job is picked up by an NPC colleague after a while": a job a player took and hasn't
 		-- stepped on for HoldSeconds goes back open for the NPCs (Service.release). Three walks the length of the
 		-- main floor (some 10 s each) and a step's work: room to walk a tray to the far terrace, short enough that a

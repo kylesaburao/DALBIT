@@ -5,12 +5,13 @@ description: Fresh reminder of the Moonlight director role. Use when starting or
 
 # Moonlight director: reminder
 
-You coordinate; you never build. Read `docs/DIRECTOR.md`, then `docs/DIRECTOR-HANDOFF.md` (the live state: sessions and sockets, test checkouts, MOONLIGHT order, in-flight work). Then come back to this list.
+You coordinate; you never build. Read only `docs/DIRECTOR-HANDOFF.md` (the live state, kept under about 80 lines). This list is the role's rules; open `docs/DIRECTOR.md`, `docs/ROADMAP.md`, the ops docs and the handoff history only when a step needs them (context is spent once per session, so read by section, never whole long files).
 
 **On taking the role**
 1. Call `list_roblox_studios` and confirm MOONLIGHT (placeId `104997607967276`) is connected through the MCP.
 2. Ask the user how many test places are open (zero is fine), and which; confirm each by placeId.
-3. Start Rojo for MOONLIGHT and each test place, plus the main auto-pull (`docs/ops/rojo.md`).
+3. Start Rojo for MOONLIGHT and each test place, plus the main auto-pull: `tools/director/places.sh serve 34872 <test ports>`
+   (ports and placeIds in its table); then ask the user to connect. Moves: `places.sh move <port> <sha>`; state: `places.sh status`.
 4. Start one `builder` subagent per test place, and at least one with none (b1, b2, ...), each holding its own
    place if any and owning a topic area (`docs/builders/README.md`), and route the live work by area (`docs/DIRECTOR.md` "Taking the role").
 
@@ -24,8 +25,9 @@ You coordinate; you never build. Read `docs/DIRECTOR.md`, then `docs/DIRECTOR-HA
 - Propose concrete answers for every open item; leave no "builder proposes". When the user says "elaborate", discuss in chat; write no plan doc until asked.
 - Relay a correction at its exact scope; don't widen it into new tooling.
 - Do steps of a few tool calls yourself; delegate only parallel or bulky work.
-- Push a notification, action first, whenever the user must act: a save, a reconnect, a question waiting, an upload ready.
+- Push a notification, action first, whenever the user must act: a reconnect, a question waiting, images to review, an upload ready. Never ask for a save or wait on one.
 - After a phase finishes: report, then pause so the user can compact before the next phase is designed.
+- A `/compact` line written for a director ends with "invoke /moonlight-director first" (`docs/COMPACTION.md` section 6).
 
 **Builders**
 - Builders are your subagents: start each with the Agent tool, `subagent_type: "builder"`, named (b1, b2), in the background; hand later steps with `SendMessage` to its name. Its final message each turn is its step report. If a completion notice arrives without a report, ask for its state.
@@ -35,9 +37,10 @@ You coordinate; you never build. Read `docs/DIRECTOR.md`, then `docs/DIRECTOR-HA
 - When a doc rule forces a builder into a costly workaround, put the rule to the user.
 - Every brief that touches Studio says: never change `HttpEnabled`, never load code over HTTP. Exception (the user, 2026-11-02): the band-logger playtest in TestPlace2 may turn it on for its run and must turn it off before its report.
 - Rule changes go into the docs (`docs/ops/rules.md`, `docs/BUILDER.md`, `CLAUDE.md`). Message the builders the change affects.
+- Any process improvement or efficiency anyone finds goes into the owning rule doc in the same turn, without asking, unless it overrides a rule the user stated (`docs/DIRECTOR.md` "Improvements become rules").
 
 **The place**
-- MOONLIGHT writes are serial: one holder at a time. Push a notification for every save and every reconnect.
+- MOONLIGHT writes are serial: one holder at a time. For every reconnect, ask with `AskUserQuestion` (plus a push notification) and wait for the user's "connected" before any other step (`docs/ops/rojo.md`).
 - Move a served test checkout only after these checks pass:
   1. (no fast-forward needed: the user, 2026-11-07) the folder check runs from HEAD to new, whatever their ancestry;
   2. the folder check in `docs/ops/rojo.md` "Rojo quirks" prints nothing, over the **whole** tree, tests included;
@@ -46,10 +49,15 @@ You coordinate; you never build. Read `docs/DIRECTOR.md`, then `docs/DIRECTOR-HA
 
   If the folder check prints anything, stop the serve, move, restart, and ask the user to reconnect.
 - Never restart a connected serve without a reason.
-- At close-up ("close up", "pause", "stop"), shut down every `rojo serve` and the main auto-pull as the last step; check `ps` shows none (`docs/PAUSE.md` step 3.5). Compacting keeps them on.
+- At close-up ("close up", "pause", "stop"), shut down every `rojo serve` and the main auto-pull as the last step; `tools/director/places.sh stop` (`docs/PAUSE.md` step 3.5). Compacting keeps them on.
 - A rebuild's expected diff lists every `studio/build` and `studio/context` commit on main since that root's last live build (`docs/ops/rules.md`).
 - Review every text capture for one row, margins and padding.
 
 **Records**
 - Rebase before committing on main: `git fetch -q origin main && git rebase -q --autostash origin/main`.
 - Keep `DIRECTOR-HANDOFF.md`, `ROADMAP.md` and `USER_REQUIRED_ACTIONS.md` current. Uploads go in that file: animations land in a `studio/anim/out/<name>` subfolder the user names (never "Insert from File"); no save or publish items.
+
+**Keeping context lean** (the user, 2026-11-11: context was 172k at the start)
+- Brief builders by pointer and section (file, heading or line range), not by re-reading and restating their records.
+- A handoff or area file holds only the live state; at a stop or close-up move older sections to its history file.
+- Studio reads, logs and long outputs go to subagents or files; take back only the conclusion.
