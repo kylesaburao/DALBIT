@@ -440,3 +440,10 @@ three rounds (final A-). It is the player DJ's spec, with these answers:
     should be a larger wide screen UI panel at least in desktop mode and the store items should have render preview of
     the items being purchased". Next: a wireframe of the wide MOON panel (desktop, with the phone layout kept usable)
     for the user to judge before any build; owner: the store area (DalbitProfile, the MOON panel's Moon*.luau clients).
+84. **The ON SHIFT pill shows only the current role's work goal** (rec; the user found "TAKE 6 COATS" on a COOK shift in
+    TestPlace Play, 2026-11-11). The GOALS tab still lists tonight's work goal whatever the shift.
+85. **The goal sits on a second line inside the pill** (rec): ON SHIFT, the role and CLOCK OUT on the first row, the
+    goal and its count under it.
+86. **PERFECT DISHES: counter only** (rec), no STATS row; it feeds HEAD CHEF.
+87. Top-centre pills overlapped (the user's capture: ON SHIFT over FIRST NIGHT). One TopStack module (store and shifts
+    area) stacks every top-centre pill: ON SHIFT, then GOALS, a Kit.Display row gap apart.
