@@ -10,7 +10,8 @@
 --                               owners); a change of the louder deck calls deps.onLouder; Silence.FillSeconds of summed level under
 --                               Silence.Audible loads Env.nextTrack onto the stopped or quieter deck, plays it with its strip flat
 --                               and the crossfader at it from where its level holds (MixJudge.heldFrom; from 0, warned once per
---                               track, when it never holds), and calls deps.onFilled(deck)
+--                               track, when it never holds), makes it the louder deck and calls deps.onFilled(deck), then (while the
+--                               players still hold the hall) deps.onLouder(deck)
 -- Types are MixDecksTypes'.
 local DeckMath = require("../../ReplicatedStorage/DalbitMix/DeckMath")
 local MixBeat = require("../../ReplicatedStorage/DalbitMix/MixBeat")
@@ -177,7 +178,12 @@ local function fill<P>(core: Core<P>, deps: Deps<P>, now: number, levels: { [str
 	core.state.decks[id] = played
 	core.loadSerial[id] += 1
 	core.armed[id], core.loadAgainUntil[id] = nil, nil
+	-- the fill is the louder deck from its start, so a turn the fill ends holds it (and is released at its end)
+	core.louder = id
 	deps.onFilled(id)
+	if core.active then
+		deps.onLouder(id)
+	end
 end
 
 local function judgeAndWatch<P>(core: Core<P>, deps: Deps<P>, now: number)
