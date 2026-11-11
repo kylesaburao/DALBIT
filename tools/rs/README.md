@@ -34,12 +34,12 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `cache` | none (library) | nothing; the computed-result cache (`docs/ops/rules.md` "Computed-result cache"): sha256 fingerprints, crate code hashes for `build.rs`, and atomic entries at `<worktree>/cache/<tool>/<item>.<fingerprint>.bin` |
 | `checks` | none (library) | nothing; the plan generators' check tiers (a checked-in tier table with named exception pairs), their PASS, FAIL, WARN and EXCEPTED lines, the tally and the exit code |
 | `common` | none (library) | nothing; it shares `studio/gates/machine_lock.py`'s pool, so Python and Rust runs take slots from one pool |
-| `district` | in `studio/context`: `python3 district_plan.py <jobdir>/District.svg <jobdir>/DistrictPlan.luau` | 1 |
-| `full-suite` | `python3 studio/gates/run_suites.py` | 0 (it takes its own) |
-| `gate` | `python3 studio/gates/tests/code_quality_test.py` | 0 (it takes its own) |
 | `geom` | none (library) | nothing: the shared construction kernel (vectors, the output lattice, row frames, solids, SAT, GJK, `cut_linear`), pure, no I/O |
 | `graph` | none (library) | nothing; the shared build engine: element nodes keyed by fingerprints, early cutoff, a parallel deterministic executor on the machine pool, and the manifest |
-| `job.log.status` | the status line (below): stages `worktree`, `slots`, `run`, `report`, `cleanup`, 5 steps |
+| `mjob` | `mjob` | nothing (a new tool): runs a named check against a sha in its own worktree on the machine pool |
+| `mstatus` | `mstatus` | status messages: one screen of unlanded branches, jobs, the pool and the places |
+| `pyrandom` | none (library) | nothing; CPython 3.9's `random.Random` reproduced exactly (MT19937, int seeds and the methods the plan generators call), so seeded parts don't move between the Python and Rust plans |
+| `spatial` | none (library) | nothing: one deterministic 3D index (a uniform grid over AABBs) for keep-outs and local checks |
 
 ### common
 
@@ -103,13 +103,13 @@ The checks (`mjob checks`; one constant each in `mjob/src/checks.rs`, in the tab
 
 | Check | Command (in the job's worktree) | Slots mjob holds |
 |---|---|---|
-| `job.log` | mjob's own `mjob: ` lines and the check's stdout and stderr, then `DONE exit <code>` |
-| `job.meta` | one `<key> <value>` line per key: `id`, `sha`, `ref`, `check`, `args` (space-joined), `repo`, `cwd`, `pid`, `started` (unix seconds) |
-| `job.report` | the grouped report (below) |
-| `mjob` | `mjob` | nothing (a new tool): runs a named check against a sha in its own worktree on the machine pool |
-| `mstatus` | `mstatus` | status messages: one screen of unlanded branches, jobs, the pool and the places |
-| `numerics-plain` | the same with `--check --plain` | 1 |
+| `suites <name>...` | `python3 studio/gates/run_suites.py --only <n1> --only <n2> ...` (at least one name) | 0 (it takes its own) |
+| `full-suite` | `python3 studio/gates/run_suites.py` | 0 (it takes its own) |
+| `gate` | `python3 studio/gates/tests/code_quality_test.py` | 0 (it takes its own) |
+| `seoul-check` | `python3 studio/context/seoul_plan.py --check` | `WORKERS_MAX` of the job's `studio/context/seoul_fork.py` (an error if missing) |
 | `numerics` | `python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py --check` | 1 |
+| `numerics-plain` | the same with `--check --plain` | 1 |
+| `district` | in `studio/context`: `python3 district_plan.py <jobdir>/District.svg <jobdir>/DistrictPlan.luau` | 1 |
 
 Extra arguments are appended to the command (each after `--only`, for `suites`).
 
@@ -147,10 +147,10 @@ its id, `<UTC yyyymmdd-HHMMSS>-<short sha>-<check>` (the sha piece is `unresolve
 
 | File | What it holds |
 |---|---|
-| `pyrandom` | none (library) | nothing; CPython 3.9's `random.Random` reproduced exactly (MT19937, int seeds and the methods the plan generators call), so seeded parts don't move between the Python and Rust plans |
-| `seoul-check` | `python3 studio/context/seoul_plan.py --check` | `WORKERS_MAX` of the job's `studio/context/seoul_fork.py` (an error if missing) |
-| `spatial` | none (library) | nothing: one deterministic 3D index (a uniform grid over AABBs) for keep-outs and local checks |
-| `suites <name>...` | `python3 studio/gates/run_suites.py --only <n1> --only <n2> ...` (at least one name) | 0 (it takes its own) |
+| `job.meta` | one `<key> <value>` line per key: `id`, `sha`, `ref`, `check`, `args` (space-joined), `repo`, `cwd`, `pid`, `started` (unix seconds) |
+| `job.log` | mjob's own `mjob: ` lines and the check's stdout and stderr, then `DONE exit <code>` |
+| `job.log.status` | the status line (below): stages `worktree`, `slots`, `run`, `report`, `cleanup`, 5 steps |
+| `job.report` | the grouped report (below) |
 | `wt/` | the detached worktree at the job's sha while the job runs (kept with `--keep`) |
 
 ### The report
