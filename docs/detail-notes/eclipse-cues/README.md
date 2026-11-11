@@ -13,7 +13,9 @@ chosen fix (per-track cue maps, approved for after the publish). Run the tools f
   TestPlace2's Game Settings by the user). Studio's Assistant also gates HTTP from code run through MCP: in TestPlace2's
   own window, MCP (bottom right) > MCP Permissions > Connect to the internet set to Allow, with `127.0.0.1:8791` on the
   HTTP domain allow list. The list matches host and port, so a bare `127.0.0.1` is refused ("domain 127.0.0.1:8791 is
-  not in the Assistant HTTP allowlist"), and the permissions are saved per game (the user, 2026-11-11). It samples three tracks at a time, never more, however many are listed (the user, 2026-11-02,
+  not in the Assistant HTTP allowlist"), and the permissions are saved per game (the user, 2026-11-11). They don't reach
+  Play's Server datamodel ("Assistant HTTP permissions are not configured"), so the relay runs as an ordinary Script in
+  ServerScriptService, put in before Play and deleted after, unsaved (the user's yes, 2026-11-11). It samples three tracks at a time, never more, however many are listed (the user, 2026-11-02,
   after a ten-track run overloaded Studio and lost posts); the relay posts one batch at a time with a bounded retry
   and answers each, and the logger prints a `lost` line for any batch that failed (re-log one track by setting `KEYS`
   to its key). It writes `<key>.csv` with the columns `t,rms,peak,bass,mid,high,wall`: the
