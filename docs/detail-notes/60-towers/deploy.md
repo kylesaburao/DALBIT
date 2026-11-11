@@ -31,7 +31,7 @@ train at the step it names, before turn a. The turn e fallback is my call, for t
 
 1. The Rojo folder check (`docs/ops/rojo.md` "Rojo quirks") on `origin/main..b2-60-train` prints nothing.
 2. `cd studio/context && python3 context_plan.py ContextPlan.luau` writes ContextPlan, with the Bamboo Prism's slot
-   ESE-mid moved to centre (910, -880).
+   ESE-mid moved to centre (870, -920).
 3. `python3 studio/context/seoul_plan.py` writes every SeoulPlan page (Site, Stadium, Production, Towers, Below, Roof),
    plus `DalbitShared/SeoulShowPlan.luau` and SeoulNames. It must end ALL PASS.
 4. `python3 studio/context/district_plan.py studio/context/DistrictPlan.luau` writes DistrictPlan and must end
@@ -200,6 +200,15 @@ The backups stay until this passes. A FAIL goes back to the section that owns it
 - **Roof, deck/ribs (b3):** rib 1.0.020's fill stands 0.1045 over S against RIB_RISE 0.005. Fix it at its source in the
   ribs' fill placement, so it stays within RIB_RISE. Then remove CLEAR_ROUNDS and the clear pass from seoul_roof_deck
   (2562ea77), which the Construction architecture rule forbids as a fix-up loop.
+- **Looks to finish from the MOONLIGHT Play:** walk a street door into each tower and through to the concourse (item 3
+  was pathfinding only); walk GUST's and SKY GATE's ledge and stair end to end (item 4; NEEDLE's was walked); say whether
+  the skin gap by J's beak and the 0.608 joint can be seen from where a player can stand (item 7); RoofReturnSkyGate's
+  free end post at (1487.8, 396.1), 0.75 off SKY GATE's RoofSeat (item 5).
+- **From the MOONLIGHT Play (2026-11-11):** RoofReturnSkyGate's free end post at plan (1487.8, 396.1) stands 0.75 off
+  SKY GATE's RoofSeat, touching nothing; the pathfinder finds no route up NEEDLE's open stair (walkable step by step; the
+  mid landing's 99 x 38 wall ends at x 2322.3); each terrace guard is 2 runs with gaps of 48, 48 and 110 studs closed by
+  tower parts, to walk end to end; the Site lost one seat (5 to 4), not yet identified; DisplaySpare warns "RiserTop has
+  no RiserBlock" from the backup SeoulGraft_60a_District until it is deleted.
 - **Roof, more:** seoul_roof_skin.py and seoul_roof_edges.py over 1,000 lines; the roof-seat suite's kit-tower FAILs and
   a StopIteration at check_seat 599; the curb (30 tall, 28 to 45 wide; GUST's curb boxes stand above its pilaster tops
   at 128.47).

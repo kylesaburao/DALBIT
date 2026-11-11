@@ -359,30 +359,12 @@ function Props.tongs(m: Instance, x: number, y: number, z: number, yaw: number):
 end
 
 -- ---------------------------------------------------------------- DJ gear
--- Deck: a matte black body with a stainless platter, its width along plan yaw `yaw` (default 0).
-function Props.deck(m: Instance, x: number, y: number, z: number, yaw: number?): number
-	local top = Props.block(m, "Deck", x, y, z, D.DECK_W, D.DECK_D, D.DECK_H, if yaw ~= nil then yaw else 0, P.Hood)
-	return Props.disc(m, "Platter", x, y, top, D.PLATTER_R, D.PLATTER_T, P.Stainless)
-end
-
 -- Mixer: a matte black body, its width along plan yaw `yaw` (default 0), with a brass fader strip
 -- running across it.
 function Props.mixer(m: Instance, x: number, y: number, z: number, yaw: number?): number
 	local turn = if yaw ~= nil then yaw else 0
 	local top = Props.block(m, "Mixer", x, y, z, D.MIXER_W, D.DECK_D, D.MIXER_H, turn, P.Hood)
 	return Props.block(m, "Fader", x, y, top, D.FADER_W, D.FADER_L, D.FADER_T, turn, P.Brass)
-end
-
--- Two decks either side of a mixer centred on (x, y), along plan yaw `yaw` (default 0, plan x).
-function Props.djGear(m: Instance, x: number, y: number, z: number, yaw: number?): Instance
-	local turn = if yaw ~= nil then yaw else 0
-	Props.mixer(m, x, y, z, turn)
-	local at = D.MIXER_W / 2 + D.DECK_GAP + D.DECK_W / 2
-	for _, s in { -1, 1 } do
-		local dx, dy = toward(turn, s * at)
-		Props.deck(m, x + dx, y + dy, z, turn)
-	end
-	return m
 end
 
 -- ---------------------------------------------------------------- bar ware and bottle service (phase 5c1)

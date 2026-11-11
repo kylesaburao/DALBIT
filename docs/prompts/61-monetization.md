@@ -584,3 +584,15 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     the full DJ panel shows only where it fits beside the disc column with house margins (panel width + 2 ScreenMargin +
     ButtonSize + ButtonGap, from Kit.Display, at scale 1) and the height is 640 or more; the board's 1200 overlapped the
     disc column. On tablets the LOAD AGAIN TO REPLACE notice takes the track-title row for its 2 s, never BPM and TEMPO.
+134. **HUD control sizes, house-wide** (rec; the user, 2026-11-11): every HUD panel moves to 44 px chips and tabs and
+    52 px PRIMARY buttons (the MOON boards' sizes and the house 44 px touch rule), as Kit.Display tokens; each panel's
+    layout is re-checked as it moves.
+135. **While the wide MOON panel is open** (rec): the FIRST NIGHT and ON SHIFT pills and the staff banner hide, and come
+    back when it closes.
+136. The director's calls for the MOON build (the user may overrule): the compact layout uses UIScale 1 (board numbers
+    are device px); with the price on CONFIRM the question line names the item ("BUY GAT 2100?"); day glass applies
+    only where the world behind is bright (outdoor places during sky day: the terrace, the Sky Garden, the street), night
+    glass indoors; the lit look uses stacked translucent frames until a glow image is uploaded; the profile server gets
+    a result channel (pending, failed, sent, recipient left) and a gift-target list that leaves out owners; the
+    index lane 160 with the grid 512 to 580 makes room for NEW on Wide1440; Roblox text has no letter-spacing, so the
+    tiers drop their em spacing; a Robux gift goes CONFIRM, then Roblox's prompt; the hidden pills follow item 135.
