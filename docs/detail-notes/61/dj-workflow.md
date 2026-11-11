@@ -225,7 +225,7 @@ The user then hears it at their normal Play review. If it fails, it goes to the 
 - **Events:** an event's `setList` made while handed waits for the release.
 
 **The beat data.**
-- The six hall tracks are analysed in the TestPlace2 band-log run, through mb2-mix's second output of `track_analysis.py` (`Show/HallTrackData.luau`). It gives beats, phrases and the rms, bass, mid and high curves.
+- The six hall tracks are analysed (the TestPlace2 band-log run, 0 lost batches) by `track_analysis.py`'s second output, `studio/club/client/HallTrackData.luau` (on main at 222eccee5). It sits beside `Show/`, not in it, because the saved show data hashes every `Show/*.luau`. The raw logs are kept outside the repo. It gives beats, phrases and the rms, bass, mid and high curves.
 - Track lengths and BPMs aren't recorded yet. I've assumed 3 to 5 minutes and roughly 100 to 128 BPM.
 - **Show data:** the hashed manifest covers `TrackData.luau` and the club's `Show/Transport.luau`, plus Kit reads of `Kit.Sound.Playlists` and `Party`, `.Eclipse` and `.Hanmadang`. This build touches none of them and no `Kit.ClubLife` key. HallTrackData is a new file and TrackData stays byte-identical. director-1 confirms the generator change (item 59).
 
