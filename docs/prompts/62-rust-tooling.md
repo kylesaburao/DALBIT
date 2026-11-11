@@ -12,6 +12,9 @@ tools move by "Full rewrite per tool"; the owner is "New builder b4" (no test pl
 2. **Existing tools are rewritten whole, one tool at a time** (no Python and Rust mixed in one tool, no PyO3). The Python
    tool stays the one everyone runs until the Rust tool reaches parity; then one switch commit moves every call site
    (docs, land.sh, hooks, which_suites, briefs' commands) to the Rust binary and deletes the Python tool and its tests.
+   A Rust tool never reads the Python's files at run time (b5, 2026-11-11): a ported constant is a Rust named const with
+   the Python name and a `file:line` comment, covered by the crate's code hash; a dev-only drift test reads the Python
+   and fails until the port follows a Python change, and is deleted with the Python at the switch.
 3. **Parity** (every tool but seoul, which order item 3 covers) means the same inputs give byte-identical outputs at the same sha: every generated page, and every
    PASS, FAIL and WARN line with its numbers. A parity run compares both on main's head; the tool's tests are ported.
 4. **Quality:** `rust-toolchain.toml` pins the installed toolchain (1.99.1); `cargo fmt --check`, `cargo clippy
