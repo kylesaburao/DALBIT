@@ -29,11 +29,11 @@ API
         housing a column whose plan envelope is `envelope` (an Outline) in front of `face`, from z0 to z1, no taper.
         Its plan is the envelope's extent along and out of the face, PILASTER_COVER more on every side but the face
         side, run back to the face's line: at z0 or z1, whichever lies further in along the face's normal, so on a
-        leaning face the pilaster's foot passes into the stone rather than standing off it. Its top is the plain stone
-        top at z1, as the fin's: no cap. One box. ValueError when z0..z1 isn't inside the face's heights, the envelope
+        leaning face the pilaster's foot passes into the stone rather than standing off it. One box, capped by
+        seoul_towerkit_cap.cap(outline, None, z1) (CAP_T on z1, piece PIECE_CAP). ValueError when z0..z1 isn't inside the face's heights, the envelope
         reaches behind the face, or PILASTER_COVER is under seoul_towers_values.SET (Kit.Detail.COPLANAR_SET).
     PilasterOut(outline, top, cut, parts): outline, the pilaster's plan (counter-clockwise: its two front corners,
-        then its two back corners on the face's line); top, z1; cut, the seoul_towerkit_spec.Cut on the face behind
+        then its two back corners on the face's line); top, its cap's top (z1 + CAP_T); cut, the seoul_towerkit_spec.Cut on the face behind
         it (its back corners, z0, z1), for TowerSpec.cuts; parts, the Parts indices written.
 
 The suite: python3 studio/context/tests/seoul_towerkit_fin_test.py
@@ -48,6 +48,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import seoul_rows as SR  # noqa: E402
+import seoul_towerkit_cap as CP  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
 import seoul_towerkit_sink as SK  # noqa: E402
 import seoul_towerkit_spec as SP  # noqa: E402
@@ -190,4 +191,5 @@ def pilaster(sink: SK.Sink, face: F.Face, envelope: F.Outline, z0: float, z1: fl
     meta = sink.meta(V.PIECE_FIN, COMPONENT_PILASTER)
     part = sink.box(V.PIECE_FIN, c[0], c[1], (z0 + z1) / 2, s1 - s0, d, z1 - z0, math.degrees(math.atan2(u[1], u[0])),
                     finish=V.STONE, meta=meta, flags=FLAGS)
-    return PilasterOut(outline, z1, SP.Cut(outline[3], outline[2], z0, z1), (part,))
+    top = CP.cap(sink, outline, None, z1)
+    return PilasterOut(outline, z1 + V.CAP_T, SP.Cut(outline[3], outline[2], z0, z1), (part, *top))

@@ -14,8 +14,8 @@ finial through its ring) share no face plane.
 
 API
     tier(sink, centre, w, z0, z1, *, turn_deg=0.0) -> TierOut: a regular stone octagon (STONE, structural) w across
-        its flats from z0, carrying its roof stone (seoul_towerkit_roofstone.roof_stone with proj CROWN_ROOF_PROJ,
-        lifted corners) with its underside at z1. The octagon rises on through the roof stone to its flat top,
+        its flats from z0, carrying its roof stone (seoul_towerkit_roofstone.roof_stone on the octagon's Shape, main and
+        chamfer faces alternating, with proj CROWN_ROOF_PROJ, lifted corners) with its underside at z1. The octagon rises on through the roof stone to its flat top,
         z1 + ROOF_STONE_T, so the stone reads as one roof over the tier; the next tier or the finial stands on that top
         or rises from z1 through it (no faces shared). turn_deg (an addition to kit.md) turns the octagon with its
         shaft.
@@ -91,8 +91,8 @@ def tier(sink: SK.Sink, centre: F.Point2, w: float, z0: float, z1: float, *, tur
     top = z1 + V.ROOF_STONE_T
     meta = sink.meta(V.PIECE_CROWN, COMPONENT_TIER)
     parts = octagon(sink, V.PIECE_CROWN, centre, w, z0, top, turn_deg, finish=V.STONE, meta=meta)
-    outline = F.chamfered(centre, w, w, F.CHAMFER_OCTAGON, turn_deg).points
-    roof = RS.roof_stone(sink, outline, z1, proj=V.CROWN_ROOF_PROJ)
+    shape = F.chamfered(centre, w, w, F.CHAMFER_OCTAGON, turn_deg)
+    roof = RS.roof_stone(sink, shape, z1, proj=V.CROWN_ROOF_PROJ)
     return TierOut(tuple(parts) + roof.parts, top, roof.corners, roof.eave_line)
 
 
