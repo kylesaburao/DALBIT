@@ -31,7 +31,14 @@ reference image). Answers so far:
 - stepped monoliths, bold (over the reference forms);
 - heights kept: NEEDLE 3,333, GUST 3,000, SKY GATE 2,667;
 - names kept;
-- part budget raised as needed.
+- part budget raised as needed;
+- massing option A (picked over B):
+  - GUST "pinwheel": four blocks, each turned 30 degrees on the one below;
+  - NEEDLE "lean": sheer toward the drum, every step-back taken away from it, stepped stone crown and bronze mast;
+  - SKY GATE "gate": an opening through the top third facing the drum, over a planted ledge;
+- about twice as wide: bases about 600 to 660 studs, tower centres at r 620;
+- moves moderately harder: turns of 30 degrees, step-backs of about 100;
+- the scratch model Massing59_A, at 1/10 scale, stays in TestPlace (unsaved); its sizes are in b1's messages.
 
 Next: b1 builds two massing options per tower in TestPlace (scratch, no repo change), and b2 captures today's towers from
 the reference's viewpoint. I check both before they go to the user. Then a brief, once the user asks.
