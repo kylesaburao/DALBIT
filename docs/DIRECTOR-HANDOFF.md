@@ -16,6 +16,11 @@ logs and pids are in this session's scratchpad (`rojo/`).
 GUST and Production (b1's area; laser_aim_windows after the regeneration). b3 holds NEEDLE, the roof and the Stadium.
 Both resume from the pause record below.
 
+**Queued after brief 60 is live (the user, 2026-11-11):** merge the builder process docs (`.claude/agents/builder.md`,
+the builder skill, `docs/BUILDER.md`, `docs/ops/rules.md`, `docs/HANDOFF.md`, about 21k tokens with repeats) into one
+shorter doc, keeping every rule; a reviewer checks no rule was lost. Each builder splits its area file into a short live
+record plus history at its close-out.
+
 ## Paused (2026-11-11, the user: "this has been 6 hours of virtually no progress. prepare for shutdown")
 
 Full stop. Every Rojo serve and the auto-pull are off. MOONLIGHT is unchanged: brief 59 is still live, Seoul sections
