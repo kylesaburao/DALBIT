@@ -9,7 +9,8 @@ the glazing's outer face to the slab's edge split exactly into the cut and the k
 record's fields and its derived values (edges on the seam, the width, the arch spring the end nearer the arrival,
 none for the tower at GalleryA), that which tower stands at which joint follows the records' centres and not their
 names (swapped records swap the joints; two towers nearest one joint raise), the arch springs as angles and the end
-screens' bays covering each terrace end; then builds the
+screens (one per joint, its bays covering the joint's arc end ray to end ray, its floor the ring top and not the
+terrace's floor); then builds the
 section and runs the joint checks on its parts, and that a part dropped into a joint's middle lane fails them. The
 seam's facets' concourse regions cover the band from the concourse's edge to the slab's edge less the seam cut. The
 lobby cut: a fake lobby outline per tower (notched, reaching inside the seam and past the slab's edge, its radii from
@@ -178,18 +179,32 @@ def test_springs_and_screens(ctx: Any) -> None:
     springs = joints.arch_springs(ctx)
     check(sorted(springs) == sorted(facade_arch_keys()), "arch springs for %s at %s deg" % (
         ", ".join(sorted(springs)), ", ".join("%.2f" % springs[k] for k in sorted(springs))))
-    ok = True
+    # one screen per joint over its whole arc: catches a screen left per terrace end (the joint's middle bays behind
+    # the joint block would stay unglazed) or a span short of an end ray
     screens = joints.screens(ctx)
-    for (key, deg, _, record), pair in zip(facade.joints_at(ctx), zip(screens[::2], screens[1::2])):
-        ends = record[facade.J_TERRACE][facade.T_ENDS]
-        for screen, end in zip(pair, ends):
-            for p in end.values():
-                a = deg + facade.wrap(facade.archive_angle(ctx, p) - deg)
-                ok = ok and dims.RING_PHASE + screen.k0 * dims.BAY_DEG <= a
-                ok = ok and a <= dims.RING_PHASE + (screen.k1 + 1) * dims.BAY_DEG
-            ok = ok and screen.key == key
-    check(ok and len(screens) == 2 * len(dims.GALLERIES), "%d end screens, each over its terrace end's bays" % len(
-        screens))
+    ok = len(screens) == len(dims.GALLERIES)
+    for (key, deg, _, record), screen in zip(facade.joints_at(ctx), screens):
+        lo, hi = dims.RING_PHASE + screen.k0 * dims.BAY_DEG, dims.RING_PHASE + (screen.k1 + 1) * dims.BAY_DEG
+        a0, a1 = deg - dims.JOINT_HALF_DEG, deg + dims.JOINT_HALF_DEG
+        ok = ok and screen.key == key and lo <= a0 < lo + dims.BAY_DEG and hi - dims.BAY_DEG < a1 <= hi
+        ok = ok and abs(screen.z0 - record[facade.J_RING][facade.R_TOP] / ctx.studs(1.0)) < 1e-9
+    check(ok, "%d end screens, one per joint, each over its end rays' bays grown to bay lines, from its ring top: %s"
+          % (len(screens), ", ".join("%s bays %d to %d from %.2f m" % (s.key, s.k0, s.k1, s.z0) for s in screens)))
+    # the floor is the ring top even where the terrace's floor differs: catches a screen still standing on T_Z
+    real = facade.joints_at
+    lifted = []
+    for j in real(ctx):
+        record = dict(j.record)
+        record[facade.J_TERRACE] = dict(record[facade.J_TERRACE])
+        record[facade.J_TERRACE][facade.T_Z] = record[facade.J_RING][facade.R_TOP] + ctx.z(dims.DRUM_TOP)
+        lifted.append(j._replace(record=record))
+    facade.joints_at = lambda c, log=None: lifted
+    try:
+        moved = joints.screens(ctx)
+    finally:
+        facade.joints_at = real
+    check([s.z0 for s in moved] == [s.z0 for s in screens], "the screens' floors stay on the ring top with the "
+          "terrace's floor raised (%s m)" % ", ".join("%.2f" % s.z0 for s in moved))
 
 
 def test_section(ctx: Any) -> None:

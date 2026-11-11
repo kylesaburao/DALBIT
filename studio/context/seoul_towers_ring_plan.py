@@ -96,6 +96,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import seoul_roof_dims as RD  # noqa: E402
 import seoul_roof_edges as RE  # noqa: E402
+import seoul_stadium_joint_band as JBD  # noqa: E402
 import seoul_stadium_wall_dims as WD  # noqa: E402
 import seoul_stadium_wall_lines as WL  # noqa: E402
 import seoul_towers as ST  # noqa: E402
@@ -593,15 +594,7 @@ def band_obstacles(ctx, plan):
     return out
 
 
-class Front(NamedTuple):
-    """A grade drum pier's front band strip (the drum's band wrapped round the pier, seoul_stadium_wall_band) as plan
-    studs about the drum's centre: u its bearing's unit direction, t square to it (counter-clockwise), face its outer
-    face's distance along u (the pier's outer face and LINE_T), half its half-length along t (the pier's half-width and
-    LINE_T, so it covers the side strips' ends)."""
-    u: tuple
-    t: tuple
-    face: float
-    half: float
+Front = JBD.Front   # a grade drum pier's front band strip (seoul_stadium_joint_band's, shared with the collar band)
 
 
 class BandStops(NamedTuple):
@@ -611,16 +604,8 @@ class BandStops(NamedTuple):
 
 
 def band_fronts(ctx, plan):
-    """The front band strips of the drum's grade piers (seoul_stadium_wall_grid.GRADE_KINDS, the piers the drum's band
-    wraps), [Front], each on its bearing (seoul_stadium_wall_dims.pier_r, PIER_W)."""
-    import seoul_stadium_wall_grid as WG   # lazily: the table reads seoul_stadium, which loads the towers' modules
-    face = WD.pier_r(ctx)[1] + LINE_T
-    out = []
-    for pier in WG.table(ctx):
-        if pier.kind in WG.GRADE_KINDS:
-            a = math.radians(DL.archive_dir(ctx, pier.bearing))
-            out.append(Front((math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a)), face, WD.PIER_W / 2 + LINE_T))
-    return out
+    """The front band strips of the drum's grade piers (seoul_stadium_joint_band.band_fronts), [Front]."""
+    return JBD.band_fronts(ctx)
 
 
 def band_stops(ctx, plan):
@@ -630,14 +615,12 @@ def band_stops(ctx, plan):
 
 def front_local(plan, front, q):
     """q in a front's frame: (along t, out along u) from the drum's centre."""
-    d = vsub(q, plan["root"])
-    return vdot(front.t, d), vdot(front.u, d)
+    return JBD.front_local(plan["root"], front, q)
 
 
 def _front_of(plan, pieces, fronts):
-    """The front an end's carried pieces join: the nearest along to their point nearest the drum's centre."""
-    q = min((p for piece in pieces for p in piece), key=lambda p: vlen(vsub(p, plan["root"])))
-    return min((f for f in fronts if front_local(plan, f, q)[1] > 0), key=lambda f: abs(front_local(plan, f, q)[0]))
+    """The front an end's carried pieces join (seoul_stadium_joint_band.front_of)."""
+    return JBD.front_of(plan["root"], pieces, fronts)
 
 
 def _raised(plan, poly):
@@ -726,18 +709,14 @@ def band_returns(plan, stops=(), fronts=()):
     root = plan["root"]
     d0, d1 = _carrier_depths(plan)
     for f, on, z0, z1 in landed.values():
-        if len(on) == 0 or (min(on) >= -f.half and max(on) <= f.half):
+        got = JBD.return_strip(root, f, on)
+        if got is None:
             continue
-        side = 1.0 if sum(on) > 0 else -1.0
-        far = max(on) if side > 0 else min(on)
-
-        def box(a0, a1, r0, r1):
-            return ccw([(root[0] + f.t[0] * a + f.u[0] * r, root[1] + f.t[1] * a + f.u[1] * r)
-                        for a, r in ((a0, r0), (a1, r0), (a1, r1), (a0, r1))])
-
+        strip, side, far = got
         rim = f.face - LINE_T
-        back = box(side * (f.half + SET), far, rim - d1, rim - d0) if side * far > f.half + SET + EPS else None
-        out.append((box(side * f.half, far, rim, f.face), back, z0, z1))
+        back = (JBD.front_box(root, f, side * (f.half + SET), far, rim - d1, rim - d0)
+                if side * far > f.half + SET + EPS else None)
+        out.append((strip, back, z0, z1))
     return out
 
 
@@ -753,27 +732,8 @@ def band_carriers(plan, piers, stops=(), fronts=()):
     return out + [(carrier, z0, z1) for _, carrier, z0, z1 in band_returns(plan, stops, fronts) if carrier is not None]
 
 
-def face_box(poly, nrm):
-    """A thin convex piece on a face as one box: (centre, tangent, length, depth), its length the part of the piece's
-    extent along the face that both its faces span (so it stays inside the piece at a corner or a slanted cut)."""
-    t = (-nrm[1], nrm[0])
-    vs = [vdot(nrm, p) for p in poly]
-    lo, hi = min(vs), max(vs)
-    sides = []
-    for v in (lo, hi):
-        us = [vdot(t, p) for p, pv in zip(poly, vs) if abs(pv - v) <= EPS]
-        sides.append((min(us), max(us)))
-    u0, u1 = max(sides[0][0], sides[1][0]), min(sides[0][1], sides[1][1])
-    u, v = (u0 + u1) / 2, (lo + hi) / 2
-    return (t[0] * u + nrm[0] * v, t[1] * u + nrm[1] * v), t, u1 - u0, hi - lo
-
-
-def _normal_of(poly):
-    """The outward normal of a piece along the ring's face: square to its longest edge, away from the hall."""
-    n = len(poly)
-    a, b = max(((poly[k], poly[(k + 1) % n]) for k in range(n)), key=lambda e: vlen(vsub(e[1], e[0])))
-    t = vunit(vsub(b, a))
-    return (t[1], -t[0]) if vdot((t[1], -t[0]), vsub(a, centroid(poly))) >= 0 else (-t[1], t[0])
+face_box = JBD.face_box
+_normal_of = JBD.normal_of
 
 
 def band_samples(plan, stops=(), fronts=()):
@@ -783,15 +743,7 @@ def band_samples(plan, stops=(), fronts=()):
     bay = plan["ring"]["pier_pitch"] / 2
     faces = [(q, z0, z1) for q, z0, z1, _ in band_layer(plan, -LINE_T, 0.0, stops, fronts)]
     faces += [(strip, z0, z1) for strip, _, z0, z1 in band_returns(plan, stops, fronts)]
-    out = []
-    for piece, z0, z1 in faces:
-        nrm = _normal_of(piece)
-        c, t, length, _ = face_box(piece, nrm)
-        n = max(1, math.ceil(length / bay - EPS))
-        for k in range(n):
-            u = (k + 0.5 - n / 2) * length / n
-            out.append(((c[0] + t[0] * u, c[1] + t[1] * u), t, length / n, z0, z1))
-    return clockwise(plan, out, lambda s: s[0])
+    return clockwise(plan, JBD.split(faces, bay), lambda s: s[0])
 
 
 def plinth_flutes(plan, piece):
@@ -813,16 +765,8 @@ def plinth_flutes(plan, piece):
 
 
 def clockwise(plan, items, where):
-    """items in show sample order: clockwise about the tower's centre from the ring's counter-clockwise end (the
-    seoul_stadium_wall_lines contract), by the bearing of where(item) measured from the drum's direction."""
-    c, root = plan["centre"], plan["root"]
-    ref = math.atan2(root[1] - c[1], root[0] - c[0])
-
-    def turn(item):
-        p = where(item)
-        return (math.atan2(p[1] - c[1], p[0] - c[0]) - ref) % (2 * math.pi)
-
-    return sorted(items, key=turn, reverse=True)
+    """items in show sample order about the tower's centre (seoul_stadium_joint_band.clockwise)."""
+    return JBD.clockwise(plan["centre"], plan["root"], items, where)
 
 
 def ring_number(ctx, plan):
