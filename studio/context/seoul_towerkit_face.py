@@ -30,8 +30,8 @@ API
     face_section(spec, z, *, cuts=True) -> FaceSection: pure, from a seoul_towerkit_spec.TowerSpec. Valid for
         0 <= z <= spec.form.top (ValueError otherwise). A form has no gaps (GUST's junction storey is a block of its
         own), so a z no block covers raises ValueError too.
-    cuts_on(spec, block_index, face_index, z) -> tuple[Cut]: the spec's cuts holding z that the nearest-face rule
-        gives that main face: what a tower module passes to skin() for the span holding z.
+    cuts_on(spec, block_index, face_index, z0, z1) -> tuple[Cut]: the spec's cuts overlapping z0..z1 that the
+        nearest-face rule (at each cut's overlap middle) gives that main face: what a tower passes to skin() for a span.
     slots_at(spec, block_index, face_index, z, *, cuts=True) -> list[(s0, s1)]: the slot spans along that main face's
         edge at z, measured from its first (CCW) point; [] on a chamfer face. ValueError when the block doesn't hold z.
     span_at(spec, block_index, z) -> (lo, hi): the span of the block holding z (the frustum rule).
@@ -193,10 +193,19 @@ def _cut_faces(spec: SP.TowerSpec, z: float) -> list[Tuple[int, int, F.Point2, F
     return out
 
 
-def cuts_on(spec: SP.TowerSpec, block_index: int, face_index: int, z: float) -> Tuple[SP.Cut, ...]:
-    """The spec's cuts holding z that belong to that main face (the nearest-face rule): what a tower module passes
-    to skin() for the span holding z, so the skin and the face query cut the same slots."""
-    return tuple(c for bi, fi, _a, _b, c in _cut_faces(spec, z) if (bi, fi) == (block_index, face_index))
+def cuts_on(spec: SP.TowerSpec, block_index: int, face_index: int, z0: float, z1: float) -> Tuple[SP.Cut, ...]:
+    """The spec's cuts overlapping the height range z0..z1 that belong to that main face, each judged by the
+    nearest-face rule at the middle of its overlap with the range: what a tower module passes to skin() for the span
+    z0..z1, so the skin and the face query cut the same slots (a cut shorter than the span is still found)."""
+    out = []
+    for cut in spec.cuts:
+        lo, hi = max(cut.z0, z0), min(cut.z1, z1)
+        if hi <= lo:
+            continue
+        zm = (lo + hi) / 2
+        if any(c is cut and (bi, fi) == (block_index, face_index) for bi, fi, _a, _b, c in _cut_faces(spec, zm)):
+            out.append(cut)
+    return tuple(out)
 
 
 def _cut_spans(spec: SP.TowerSpec, z: float) -> dict[Tuple[int, int], list[Span]]:
