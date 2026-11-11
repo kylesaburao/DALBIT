@@ -22,11 +22,13 @@ What it owns
   the roof's edge light, seoul_roof_dims.EDGE_LIGHT_W, EDGE_LIGHT_T); PLANTER_H (a planter's height, the house's
   guard height: Plan.BALUSTRADE_H, through context_plan's P); LAWN_INSET, LAWN_H (a planter's lawn in from the
   stone's edge, and its height: context_plan.DETAIL's lawn). All already studs.
-- The finish keys (seoul_rows finish keys). The five K: entries are named Kit.SeoulTowers.Finish placeholders, so a
+- The finish keys (seoul_rows finish keys). The K: entries are named Kit.SeoulTowers.Finish placeholders, so a
   colour the user settles drops into Kit with no code change: STONE (the tower stone), BAND (the band), ACCENT (the
-  cool-white show lines on eaves and chamfers), GLOW (the warm lines and lit screens), SEAL (the seal block). WHITE
-  is the towers' existing Tower white (K:SeoulTowers.TowerWhite), the seal's steady strokes. The palette ones: BRONZE (P:Fin, approved), BAND_LINE (P:Brass, the band's recessed line), OAK, GLASS, DARK_SCREEN (a
-  dark slot's screen, P:Hood), LAWN (P:Lawn) and FOLIAGE (P:Foliage), a planter's lawn and shrubs.
+  cool-white show lines on eaves and chamfers), GLOW (the warm lines and lit screens), SEAL (the seal block),
+  SEAL_STROKE_FINISH (the seal's steady strokes, a low-value Neon so the glow fills no gap). WHITE is the towers'
+  existing Tower white (K:SeoulTowers.TowerWhite). The palette ones: BRONZE (P:Fin, approved), BAND_LINE (P:Brass,
+  the band's recessed line), OAK, GLASS, DARK_SCREEN (a dark slot's screen, P:Hood), LAWN (P:Lawn) and FOLIAGE
+  (P:Foliage), a planter's lawn and shrubs.
 - The piece names (PIECE_*, PIECES): a Sink counts parts per piece and refuses any other name.
 - The lattice patterns (PATTERN_BITSAL for GUST, PATTERN_AJASAL for NEEDLE, PATTERN_TTEULSAL for SKY GATE; PATTERNS).
 - The tower keys (TOWER_NEEDLE, TOWER_GUST, TOWER_SKYGATE; TOWER_KEYS) and Korean names (HANGUL), from
@@ -186,6 +188,7 @@ JOINT = _K + "TowerJoint"          # the pier faces' recessed panel joints
 ACCENT = _K + "TowerAccent"
 GLOW = _K + "TowerGlow"
 SEAL = _K + "TowerSeal"
+SEAL_STROKE_FINISH = _K + "TowerSealStroke"
 WHITE = _K + "TowerWhite"
 BRONZE = _K + "TowerBronze"        # brackets and lattice frames
 BAND_LINE = SR.FINISH_PALETTE + "Brass"
@@ -194,7 +197,8 @@ GLASS = _K + "TowerGlass"          # the slot glass: smoked charcoal
 DARK_SCREEN = SR.FINISH_PALETTE + "Hood"
 LAWN = SR.FINISH_PALETTE + "Lawn"
 FOLIAGE = SR.FINISH_PALETTE + "Foliage"
-FINISHES = (STONE, BAND, ACCENT, GLOW, SEAL, WHITE, BRONZE, BAND_LINE, OAK, GLASS, DARK_SCREEN, LAWN, FOLIAGE)
+FINISHES = (STONE, BAND, ACCENT, GLOW, SEAL, SEAL_STROKE_FINISH, WHITE, BRONZE, BAND_LINE, OAK, GLASS, DARK_SCREEN,
+            LAWN, FOLIAGE)
 
 # ---------------------------------------------------------------------------------------------------- pieces
 PIECE_BAND = "band"

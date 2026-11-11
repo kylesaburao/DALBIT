@@ -8,14 +8,21 @@ stamp); the seal (seoul_towerkit_seal) scales it inside its margin.
 
 The drawing
 - Each name is drawn on one square grid of equal modules (ART: rows top to bottom, INK a stroke's module, BLANK an
-  empty one). A stroke is one module wide; strokes turn at right angles; two strokes that don't join are at least one
-  module apart (the gap), and a letter's own counters (the inside of ㅁ, ㅇ, ㄹ) may be wider. Every syllable of a
-  name is drawn on the same module, so its strokes have one width. The jamo are square: ㅇ a square ring, ㅎ a short
-  tick bar over a bar over a square ring, ㅁ a square ring, ㄹ a three-bar zigzag.
-- The layout is a real seal's, read right to left and top to bottom: 바람 and 바늘 as two columns, the first syllable
-  (바) on the right; 하늘문 as two on the right and one on the left (右二左一): 하 over 늘 in the right column, 문 the
-  left column's full height (문's ㅁ, ㅜ and ㄴ stack into a tall column; 하 alone in a column would be one tall ring,
-  and 늘 over 문 a ladder of seven bars).
+  empty one). A stroke is one module wide and strokes turn at right angles. Every syllable of a name is drawn on the
+  same module, so its strokes have one width.
+- The spacing reads in three steps, each at least a stroke: a letter's own gaps and counters (the inside of ㅁ, ㅇ, ㄹ,
+  ㅎ's tick over its bar) at least one module; two jamo of a syllable two modules apart; two syllables three apart.
+  So no two jamo touch and no letter runs into the next.
+- Each syllable sits on a jamo grid with its jamo in their standard places. A consonant with ㅏ (바, 하): the
+  consonant on the left, ㅏ a full-height stem on the right with its tick pointing right at mid-height. A consonant,
+  a horizontal vowel and a final (늘: ㄴ over ㅡ over ㄹ; 문: ㅁ over ㅜ over ㄴ): three bands top to bottom, the vowel
+  the widest so it reads apart from the consonants' bars. A consonant with ㅏ and a final (람): ㄹ left of ㅏ in the
+  top band, ㅁ the bottom band.
+- The jamo: ㅂ two stems, a middle bar and a bottom bar; ㅎ a short top tick, a bar and a square ring; ㅁ and ㅇ square
+  rings; ㄴ a stem turning into a bottom bar; ㄹ an S of three bars (top bar, right drop, middle bar, left drop,
+  bottom bar).
+- The layout reads left to right and top to bottom, as the face reads from in front: 바람 and 바늘 as two tall
+  columns, 바 on the left; 하늘문 as 하늘 across the top (하 left, 늘 right) and 문 centred below.
 - strokes() cuts a name's modules into bars: repeatedly the longest straight run of modules not yet taken (ties by
   the top row, then the left column, then across before down), so a crossing or a turn becomes bars that abut and
   never overlap.
@@ -26,6 +33,8 @@ API
     INK, BLANK: ART's two characters.
     ART: {name key: its grid, a tuple of equal-length rows, top first, as many rows as columns}.
     GLYPHS: {name key: tuple of Rect2 strokes}, cut from ART at import.
+    SYLLABLES: {name key: tuple of (syllable, Rect2 box)}, one per syllable of HANGUL in reading order, each box the
+        unit-square region that syllable's strokes lie in.
     modules(name_key) -> int: the name's grid side in modules (a stroke is 1 / modules of the unit square).
     strokes(name_key) -> list[Rect2]: that name's strokes. ValueError on an unknown key.
 
@@ -54,68 +63,97 @@ BLANK = "."
 Grid = Tuple[str, ...]
 Run = Tuple[int, int, int, int]   # (row, column, rows, columns) in modules, row 0 the top
 
-# 바람: 람 (ㄹ and ㅏ over ㅁ) on the left, 바 (ㅂ and ㅏ) on the right
+# 바람: 바 (ㅂ, ㅏ) the left column; 람 (ㄹ beside ㅏ over ㅁ) the right
 _GUST: Grid = (
-    "####.#..#..#.#.",
-    "...#.#..#..#.#.",
-    "...#.#..#..#.#.",
-    "####.##.#..#.#.",
-    "#....#..#..#.#.",
-    "#....#..#..#.#.",
-    "####.#..#..#.#.",
-    "........####.##",
-    "#######.#..#.#.",
-    "#.....#.#..#.#.",
-    "#.....#.#..#.#.",
-    "#.....#.#..#.#.",
-    "#.....#.#..#.#.",
-    "#.....#.#..#.#.",
-    "#######.####.#.",
+    "#..#..#.....####..#..",
+    "#..#..#........#..#..",
+    "#..#..#........#..#..",
+    "#..#..#........#..#..",
+    "#..#..#.....####..###",
+    "#..#..#.....#.....#..",
+    "#..#..#.....#.....#..",
+    "#..#..#.....#.....#..",
+    "#..#..#.....####..#..",
+    "#..#..#..............",
+    "####..###............",
+    "#..#..#..............",
+    "#..#..#.....#########",
+    "#..#..#.....#.......#",
+    "#..#..#.....#.......#",
+    "#..#..#.....#.......#",
+    "#..#..#.....#.......#",
+    "#..#..#.....#.......#",
+    "#..#..#.....#.......#",
+    "#..#..#.....#.......#",
+    "####..#.....#########",
 )
-# 바늘: 늘 (ㄴ over ㅡ over ㄹ) on the left, 바 on the right
+# 바늘: 바 the left column; 늘 (ㄴ over ㅡ over ㄹ) the right
 _NEEDLE: Grid = (
-    "#.......#..#.#.",
-    "#.......#..#.#.",
-    "#.......#..#.#.",
-    "#.......#..#.#.",
-    "#######.#..#.#.",
-    "........#..#.#.",
-    "#######.#..#.#.",
-    "........####.##",
-    "#######.#..#.#.",
-    "......#.#..#.#.",
-    "......#.#..#.#.",
-    "#######.#..#.#.",
-    "#.......#..#.#.",
-    "#.......#..#.#.",
-    "#######.####.#.",
+    "#..#..#......#.......",
+    "#..#..#......#.......",
+    "#..#..#......#.......",
+    "#..#..#......#.......",
+    "#..#..#......#.......",
+    "#..#..#......#######.",
+    "#..#..#..............",
+    "#..#..#..............",
+    "#..#..#.....#########",
+    "#..#..#..............",
+    "####..###............",
+    "#..#..#..............",
+    "#..#..#......#######.",
+    "#..#..#............#.",
+    "#..#..#............#.",
+    "#..#..#............#.",
+    "#..#..#......#######.",
+    "#..#..#......#.......",
+    "#..#..#......#.......",
+    "#..#..#......#.......",
+    "####..#......#######.",
 )
-# 하늘문: 문 (ㅁ over ㅜ over ㄴ) the left column; 하 (ㅎ and ㅏ) over 늘 the right column
+# 하늘문: 하 (ㅎ, ㅏ) top left, 늘 top right, 문 (ㅁ over ㅜ over ㄴ) centred below
 _SKYGATE: Grid = (
-    "#######....###....#..",
-    "#.....#...........#..",
-    "#.....#.#########.#..",
-    "#.....#...........#..",
-    "#.....#.#########.###",
-    "#.....#.#.......#.#..",
-    "#.....#.#.......#.#..",
-    "#.....#.#.......#.#..",
-    "#######.#########.#..",
-    ".....................",
-    "#######.#............",
-    "...#....#............",
-    "#..#....#############",
-    "#....................",
-    "#.......#############",
-    "#....................",
-    "#.......#############",
-    "#...................#",
-    "#.......#############",
-    "#.......#............",
-    "#######.#############",
+    "....##......#......#...........",
+    "............#......#...........",
+    "##########..#......###########.",
+    "............#..................",
+    "............#..................",
+    "##########..#.....#############",
+    "#........#..#..................",
+    "#........#..###................",
+    "#........#..#......###########.",
+    "#........#..#................#.",
+    "#........#..#................#.",
+    "#........#..#......###########.",
+    "#........#..#......#...........",
+    "#........#..#......#...........",
+    "##########..#......###########.",
+    "...............................",
+    "...............................",
+    "...............................",
+    ".........#############.........",
+    ".........#...........#.........",
+    ".........#...........#.........",
+    ".........#...........#.........",
+    ".........#############.........",
+    "...............................",
+    "...............................",
+    "........###############........",
+    "...............#...............",
+    "...............#...............",
+    ".........#.....................",
+    ".........#.....................",
+    ".........#############.........",
 )
 
 ART: Mapping[str, Grid] = MappingProxyType({NAME_GUST: _GUST, NAME_NEEDLE: _NEEDLE, NAME_SKYGATE: _SKYGATE})
+
+# Each name's syllable boxes as runs on its grid, in reading order (HANGUL's order)
+_SYLLABLE_RUNS: Mapping[str, Tuple[Run, ...]] = MappingProxyType({
+    NAME_GUST: ((0, 0, 21, 9), (0, 12, 21, 9)),
+    NAME_NEEDLE: ((0, 0, 21, 9), (0, 12, 21, 9)),
+    NAME_SKYGATE: ((0, 0, 15, 15), (0, 18, 15, 13), (18, 8, 13, 15)),
+})
 
 
 def _check_grid(name_key: str, grid: Grid) -> None:
@@ -156,16 +194,27 @@ def _cut(grid: Grid) -> list[Run]:
     return runs
 
 
-def _rects(grid: Grid) -> Tuple[F.Rect2, ...]:
-    """The grid's bars as unit-square rectangles, y up."""
-    side = len(grid)
-    return tuple((c / side, (side - r - rows) / side, (c + cols) / side, (side - r) / side)
-                 for r, c, rows, cols in _cut(grid))
+def _rect(side: int, run: Run) -> F.Rect2:
+    """A run on a grid of `side` modules as a unit-square rectangle, y up."""
+    r, c, rows, cols = run
+    return (c / side, (side - r - rows) / side, (c + cols) / side, (side - r) / side)
+
+
+def _syllables(name_key: str) -> Tuple[Tuple[str, F.Rect2], ...]:
+    """The name's syllables with their boxes, in reading order."""
+    runs = _SYLLABLE_RUNS[name_key]
+    if len(runs) != len(HANGUL[name_key]):
+        raise ValueError("seoul_towerkit_glyphs: %s has %d syllable boxes for %d syllables" % (
+            HANGUL[name_key], len(runs), len(HANGUL[name_key])))
+    side = len(ART[name_key])
+    return tuple((syl, _rect(side, run)) for syl, run in zip(HANGUL[name_key], runs))
 
 
 for _key, _grid in ART.items():
     _check_grid(_key, _grid)
-GLYPHS: Mapping[str, Tuple[F.Rect2, ...]] = MappingProxyType({k: _rects(g) for k, g in ART.items()})
+GLYPHS: Mapping[str, Tuple[F.Rect2, ...]] = MappingProxyType(
+    {k: tuple(_rect(len(g), run) for run in _cut(g)) for k, g in ART.items()})
+SYLLABLES: Mapping[str, Tuple[Tuple[str, F.Rect2], ...]] = MappingProxyType({k: _syllables(k) for k in ART})
 
 
 def _known(name_key: str) -> None:
