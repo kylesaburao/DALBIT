@@ -1,6 +1,7 @@
 """SMOKE GLASS SOJU CUP (CUP slot): a heavy smoked-glass cup: a thick round puck of a base, an eight-sided wall flaring
 to a lip, crisp bevelled ridges between the facets, a thick polished lip and a faceted inside. One textured
-transparent mesh SmokeCup (the glass, uniform roughness) and the KIND_LIQUID SmokeCupFill, eight-sided like the inside.
+transparent mesh SmokeCup (the glass: a colour map, uniform roughness and metalness) and the KIND_LIQUID SmokeCupFill,
+eight-sided like the inside. Colour: a faint cloudiness in the smoked glass, deeper through the thick base.
 
 Item units (origin the centre of the base underside, y up); Blender axes: item y is Blender Z."""
 from items import _cup_kit as kit
@@ -16,8 +17,11 @@ CHAIKIN_PASSES = 1
 BEVEL = 0.0025  # studs: the ridge bevel between facets
 BEVEL_SEGMENTS = 3
 
+TONE = (15.0, 0.06)  # (cells per item unit, value swing): uneven smoke in the glass
+THICK_BASE = (0.24, 0.12, 0.18)  # (fades by y, full at y, value): the thick base reads darker
+
 DETAILS = (
-    ("facet ridges, lip", (0.0, 0.85, -0.55), 0.6, 20, 20),
+    ("lip and facet ridges", (0.0, 0.93, -0.58), 0.42, 22, -5),
     ("base and wall join", (0.0, 0.2, -0.5), 0.6, 20, 20),
     ("inside, top", (0.0, 0.5, 0.0), 1.2, 0, 70),
 )
@@ -39,7 +43,10 @@ def build(ctx):
     geometry.bevel(body, BEVEL, BEVEL_SEGMENTS)
     geometry.apply_modifiers(body)
     kit.shade(body, 25)
-    kit.glassy(ctx.material("SmokedGlass"))
+    glass = ctx.material("SmokedGlass")
+    kit.glassy(glass)
+    kit.mottle(glass, u, TONE[0], TONE[1])
+    kit.shift(glass, kit.height(glass, u, THICK_BASE[0], THICK_BASE[1]), value=-THICK_BASE[2])
     ctx.tag(body, KIND_TEXTURED, uniform={MAP_METALNESS: 0.0, MAP_ROUGHNESS: kit.roughness_of(ctx.material("SmokedGlass"))})
     fill = kit.fill_mesh(ctx, FILL_NAME, base, SEGMENTS, facets=FACETS)
     return [body, fill]

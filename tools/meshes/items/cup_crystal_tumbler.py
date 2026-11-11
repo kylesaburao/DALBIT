@@ -1,6 +1,7 @@
 """CRYSTAL TUMBLER (CUP slot): a heavy cut-crystal tumbler: a thick round base, a twelve-sided wall, a band of diamond
-cuts (pyramid pits across each facet) and a fine rounded rim. One textured transparent mesh CrystalTumbler (the glass,
-uniform roughness) and the KIND_LIQUID CrystalTumblerFill, twelve-sided like the inside.
+cuts (pyramid pits across each facet) and a fine rounded rim. One textured transparent mesh CrystalTumbler (the glass:
+a colour map, uniform roughness and metalness) and the KIND_LIQUID CrystalTumblerFill, twelve-sided like the inside.
+Colour: faint cloudiness, the thick base a shade deeper, the cut band's pits catching a little darker.
 
 Item units (origin the centre of the base underside, y up); Blender axes: item y is Blender Z."""
 import math
@@ -23,10 +24,14 @@ BAND_RINGS = 4  # rings above and below the band's centre
 PIT_DEPTH = 0.06  # leaves 0.02 of the 0.08 wall
 TAPER_FROM = 3  # the pits fade out over the last ring pitch of the band
 
+TONE = (12.5, 0.04)  # (cells per item unit, value swing)
+THICK_BASE = (0.3, 0.15, 0.1)  # (fades by y, full at y, value)
+PIT_SHADE = (0.04, 0.12)  # (reach item units, value): the cut pits read a touch deeper
+
 DETAILS = (
-    ("diamond cuts", (0.0, 0.55, -0.8), 0.7, 10, 15),
-    ("rim and facets", (0.0, 1.15, -0.8), 0.7, 10, 20),
-    ("base, underside", (0.0, 0.0, 0.0), 1.6, 0, -50),
+    ("diamond cuts, edge on", (0.7, 0.55, -0.6), 0.55, 0, -8),
+    ("rim and facets", (0.0, 1.15, -0.8), 0.45, 15, -5),
+    ("base, edge on", (0.72, 0.15, -0.6), 0.5, 0, -8),
 )
 
 
@@ -78,7 +83,11 @@ def build(ctx):
     body = kit.revolve(BODY_NAME, base, SEGMENTS, u, facets=FACETS, disp=cuts, diag=diagonal)
     body.data.materials.append(ctx.material("Crystal"))
     kit.shade(body, 8)
-    kit.glassy(ctx.material("Crystal"))
+    glass = ctx.material("Crystal")
+    kit.glassy(glass)
+    kit.mottle(glass, u, TONE[0], TONE[1])
+    kit.shift(glass, kit.height(glass, u, THICK_BASE[0], THICK_BASE[1]), value=-THICK_BASE[2])
+    kit.shift(glass, kit.hollows(glass, u, PIT_SHADE[0]), value=-PIT_SHADE[1])
     ctx.tag(body, KIND_TEXTURED, uniform={MAP_METALNESS: 0.0, MAP_ROUGHNESS: kit.roughness_of(ctx.material("Crystal"))})
     fill = kit.fill_mesh(ctx, FILL_NAME, base, SEGMENTS, facets=FACETS)
     return [body, fill]

@@ -1,7 +1,10 @@
 """ONGGI SHOT CUP (CUP slot): a squat earthenware cup: a raw unglazed clay foot (OnggiClay) with a wavy glaze line,
 a brown glazed body (Onggi) swelling and closing to a rolled rim, two incised lines showing the clay, faint throwing
-ridges. One textured mesh OnggiCup (colour and roughness maps: the matte raw clay and the glossy glaze differ) and the
-KIND_LIQUID OnggiCupFill shaped to the bowl.
+ridges. One textured mesh OnggiCup (colour and roughness maps, uniform metalness) and the KIND_LIQUID
+OnggiCupFill shaped to the bowl. Colour: the glaze mottles, pools darker in the incised lines and along its wavy edge,
+runs in faint streaks down the body, thins lighter over the rolled rim and carries dark iron flecks; the raw clay is
+grainy with pale grog flecks. Roughness: the matte clay against the glossy, slightly uneven glaze. (No normal map:
+grain and orange peel fall below a texel at this cup's size.)
 
 Item units (origin the centre of the base underside, y up); Blender axes: item y is Blender Z."""
 import math
@@ -28,9 +31,18 @@ LINES = (0.3, 0.5)  # y of the two incised lines
 LINE_HALF = 0.012  # half-height of an incised line
 LINE_DEPTH = 0.012
 
+GLAZE_TONE = (17.5, 0.12, 0.08)  # (cells per item unit, value swing, saturation swing)
+GLAZE_POOL = (0.035, 0.28, 0.12)  # (reach item units, value, saturation): glaze pooled thick in hollows
+GLAZE_RUNS = (30.0, 0.08, 0.2)  # (cells per item unit round the cup, vertical stretch, value): streaks down the body
+RIM_THIN = (0.76, 0.83, 0.16, 0.12)  # (from y, full at y, value, -saturation): glaze breaking thin over the rim
+IRON = (40.0, 0.12, -0.45)  # (flecks per item unit, density, value): iron spots in the glaze
+GLAZE_ROUGH = (0.6, 1.4)  # the glaze's roughness runs between these multiples of its finish value
+CLAY_TONE = (40.0, 0.1, 0.05)
+GROG = (60.0, 0.12, 0.3)  # (flecks per item unit, density, value): pale grog in the raw clay
+
 DETAILS = (
-    ("glaze edge, foot", (0.0, 0.12, -0.5), 0.55, 0, 18),
-    ("incised lines", (0.0, 0.4, -0.55), 0.55, 0, 8),
+    ("glaze edge, foot", (0.0, 0.12, -0.5), 0.55, 0, -15),
+    ("incised lines", (0.0, 0.4, -0.55), 0.55, 0, -15),
     ("rolled rim, top", (0.0, 0.8, 0.0), 0.9, 0, 60),
 )
 
@@ -82,6 +94,24 @@ def warp(a, h, s):
     return h + (glaze_edge(a) - GLAZE_LINE) * w if s > 0.5 else h
 
 
+def glaze_surface(mat, u):
+    base = kit.roughness_of(mat)
+    tone = kit.noise(mat, u, GLAZE_TONE[0])
+    kit.mottle(mat, u, GLAZE_TONE[0], GLAZE_TONE[1], GLAZE_TONE[2])
+    runs = kit.noise(mat, u, GLAZE_RUNS[0], detail=3.0, stretch=(1.0, 1.0, GLAZE_RUNS[1]))
+    kit.shift(mat, kit.remap(mat, runs, 0.5, kit.NOISE_BAND[1], 0.0, 1.0), value=-GLAZE_RUNS[2])
+    kit.shift(mat, kit.hollows(mat, u, GLAZE_POOL[0]), value=-GLAZE_POOL[1], sat=GLAZE_POOL[2])
+    kit.shift(mat, kit.height(mat, u, RIM_THIN[0], RIM_THIN[1]), value=RIM_THIN[2], sat=-RIM_THIN[3])
+    kit.speckle(mat, u, IRON[0], IRON[1], IRON[2])
+    mat.node_tree.links.new(kit.remap(mat, tone, kit.NOISE_BAND[0], kit.NOISE_BAND[1], base * GLAZE_ROUGH[0],
+                                      base * GLAZE_ROUGH[1]), kit.principled(mat).inputs["Roughness"])
+
+
+def clay_surface(mat, u):
+    kit.mottle(mat, u, CLAY_TONE[0], CLAY_TONE[1], CLAY_TONE[2])
+    kit.speckle(mat, u, GROG[0], GROG[1], GROG[2])
+
+
 def build(ctx):
     u = ctx.unit
     base = kit.chaikin(profile(), CHAIKIN_PASSES)
@@ -98,8 +128,11 @@ def build(ctx):
         return 1 if any(abs(mid - yc) < LINE_HALF * 0.8 for yc in LINES) else 0
 
     body = kit.revolve(BODY_NAME, prof, SEGMENTS, u, disp=ridges, mat_fn=mat_fn, warp=warp)
-    body.data.materials.append(ctx.material("Onggi"))
-    body.data.materials.append(ctx.material("OnggiClay"))
+    glaze, clay = ctx.material("Onggi"), ctx.material("OnggiClay")
+    body.data.materials.append(glaze)
+    body.data.materials.append(clay)
+    glaze_surface(glaze, u)
+    clay_surface(clay, u)
     kit.shade(body, 40)
     ctx.tag(body, KIND_TEXTURED, maps=[MAP_COLOR, MAP_ROUGHNESS], uniform={MAP_METALNESS: 0.0})
     fill = kit.fill_mesh(ctx, FILL_NAME, base, SEGMENTS)

@@ -1,7 +1,8 @@
 """GOLD-RIM COUPE (CUP slot): a clear glass coupe: a domed foot, a slim stem with a round knop, a solid glass base
 under a wide shallow bowl curving out to a gold-wrapped lip. Two textured meshes: GoldRimCoupe (the glass,
-transparent, uniform roughness) and GoldRimCoupeBand (the gold lip sleeve, uniform metal), and the KIND_LIQUID
-GoldRimCoupeFill shaped to the bowl.
+transparent, a colour map, uniform roughness) and GoldRimCoupeBand (the gold lip sleeve: a colour map, uniform metal
+and roughness), and the KIND_LIQUID GoldRimCoupeFill shaped to the bowl. Colour: faint cloudiness in the glass; the
+hand-laid gold slightly uneven.
 
 Item units (origin the centre of the base underside, y up); Blender axes: item y is Blender Z."""
 from items import _cup_kit as kit
@@ -19,10 +20,13 @@ BAND_BOX = (0.79, 0.89, 1.03, 1.07)  # r in, r out, y low, y high: the parts rim
 BAND_PASSES = 2
 BAND_SEGMENTS = 64
 
+GLASS_TONE = (12.5, 0.04)  # (cells per item unit, value swing)
+GOLD_TONE = (45.0, 0.07, 0.04)  # (cells per item unit, value swing, saturation swing)
+
 DETAILS = (
-    ("stem and knop", (0.0, 0.4, -0.12), 0.7, 0, 5),
+    ("stem and knop", (0.0, 0.4, -0.12), 0.7, 0, -10),
     ("gold lip", (0.0, 1.05, -0.88), 0.45, 0, 25),
-    ("foot, underside", (0.0, 0.0, 0.0), 1.3, 0, -50),
+    ("domed foot", (0.0, 0.06, -0.5), 0.6, 0, 10),
 )
 
 
@@ -46,7 +50,9 @@ def build(ctx):
     glass = kit.revolve(GLASS_NAME, prof, SEGMENTS, u)
     glass.data.materials.append(ctx.material("Glass"))
     kit.shade(glass, 40)
-    kit.glassy(ctx.material("Glass"))
+    glass_mat = ctx.material("Glass")
+    kit.glassy(glass_mat)
+    kit.mottle(glass_mat, u, GLASS_TONE[0], GLASS_TONE[1])
     ctx.tag(glass, KIND_TEXTURED, uniform={MAP_METALNESS: 0.0, MAP_ROUGHNESS: kit.roughness_of(ctx.material("Glass"))})
 
     r0, r1, y0, y1 = BAND_BOX
@@ -55,6 +61,7 @@ def build(ctx):
     band.data.materials.append(ctx.material("Gold"))
     kit.shade(band, 40)
     gold = ctx.material("Gold")
+    kit.mottle(gold, u, GOLD_TONE[0], GOLD_TONE[1], GOLD_TONE[2])
     ctx.tag(band, KIND_TEXTURED, uniform={MAP_METALNESS: kit.metallic_of(gold), MAP_ROUGHNESS: kit.roughness_of(gold)})
     fill = kit.fill_mesh(ctx, FILL_NAME, base, SEGMENTS)
     return [glass, band, fill]
