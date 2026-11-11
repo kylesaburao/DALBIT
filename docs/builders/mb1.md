@@ -82,6 +82,12 @@ the role passes can't be bought yet (MOON unlocks work).
 - Switch `FrontJobs.onPad` (the DJ DROP job) to mb2's `MixRules.landed(phrases, pressAt, padSeconds, tolerance)` once
   mb2's MIX merge puts it on main (it lands after mb2's tableside merge; same meaning as `JobRules.dropLanded`, which
   stays in place unused, add-only). mb2 sends the sha.
+- mb2's next seams in DalbitWork (not started; recorded in docs/builders/mb2.md as the next step to agree): THE LINE's
+  LineHooks (stepBegan, stepEnded, finished -> mark; a hold-begin Request verb; the mark on the Cook ticket; perfectDishes
+  counter and HEAD CHEF as 25 cook shifts OR 40 perfectDishes; JobOffers marking timed steps) and TABLESIDE's Grill verb,
+  GrillFor kind and offer, TablesideHooks (turn, take, finish) through JobPress, a cook's table zones for GrillFor,
+  FoodMeals.setOnShift wired to the on-shift test, Kit.Npc.JobRoles.GrillFor.Cook. Agree the shapes with mb2 (THE LINE
+  first), then land them as DeckHooks did.
 - The user's ids: passes and products into Kit.Store (through m1); mesh ids into `tools/meshes/ids.json` and a
   regenerated CatalogueMeshes (mb3); the three premium animations' ids, then their catalogue entries and DanceBeats
   entries (period 2, 4 beats, phase 0, not airborne) for SKY STEP and FLOAT.
