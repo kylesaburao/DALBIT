@@ -33,7 +33,8 @@ RIM = (2.5, 120, 160)  # from behind, for edges
 WORLD_STRENGTH = 0.6  # the grey environment metals reflect
 BG_FLOAT = tuple(c / 255 for c in BG_RGB)
 WHITE = (1.0, 1.0, 1.0)
-DETAIL_SPEC = (8.0, 2.0, 40, -15)  # (strength, sun angle degrees, tilt, pan): a tight light that gives metal sharp highlights
+CLIP_START_SHARE = 0.01  # the near clip as a share of the framed width: the camera sits at twice the width
+DETAIL_SPEC = (4.0, 2.0, 40, -15)  # (strength, sun angle degrees, tilt, pan): a tight light that gives metal sharp highlights
 DETAIL_LABEL_LINE = 30  # px, a detail tile's label strip
 
 
@@ -107,6 +108,7 @@ def _render_view(objs, cam, centre, az, el, scale, res, path):
     cam.data.ortho_scale = scale
     _aim(cam, centre, az, el, scale * 2)
     cam.data.clip_end = scale * 8
+    cam.data.clip_start = scale * CLIP_START_SHARE  # Blender's default 0.1 studs clips small close-ups
     _show_only(objs)
     sc.render.filepath = path
     bpy.ops.render.render(write_still=True)
