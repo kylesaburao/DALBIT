@@ -11,6 +11,7 @@ import bpy
 import mathutils
 import numpy as np
 
+from . import ctx as ctxmod
 from . import fit, frames, geometry, reference
 
 ENGINE = "BLENDER_EEVEE"
@@ -205,7 +206,9 @@ def _detail_row(ctx, mesh_set, cam, tmp, width):
 
 def turnaround(ctx, mesh_objs, ref_objs, path, tmp):
     """Writes the sheet to `path`. mesh_objs: the item's meshes (every kind). ref_objs: all reference objects."""
-    parts_drawn = reference.kept_as_parts(ref_objs)
+    has_liquid_mesh = any(o["kind"] == ctxmod.KIND_LIQUID for o in mesh_objs)
+    # a liquid mesh is drawn in place of the reference parts Liquid
+    parts_drawn = [o for o in reference.kept_as_parts(ref_objs) if not (has_liquid_mesh and o["piece_liquid"])]
     mesh_set = list(mesh_objs) + parts_drawn
     ref_set = list(ref_objs)
     sc = _setup_scene(TILE)

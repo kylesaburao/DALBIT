@@ -7,7 +7,8 @@ from . import frames, materials
 KIND_TEXTURED = "textured"  # exported with maps
 KIND_GLOW = "glow"  # exported without maps; the game sets its colour or glow at run time
 KIND_PARTS = "parts"  # not exported; drawn in renders (a cup's Liquid, a stand)
-KINDS = (KIND_TEXTURED, KIND_GLOW, KIND_PARTS)
+KIND_LIQUID = "liquid"  # a cup's drink: exported with no maps, authored in the spec Liquid piece's own frame
+KINDS = (KIND_TEXTURED, KIND_GLOW, KIND_PARTS, KIND_LIQUID)
 MAP_COLOR = "color"
 MAP_NORMAL = "normal"
 MAP_ROUGHNESS = "roughness"
@@ -58,12 +59,19 @@ class Ctx:
     def material(self, finish_name):
         return materials.for_finish(finish_name, self.specs)
 
+    def liquid_piece(self):
+        """The spec's Liquid piece (the part the game's pour resizes along its local X), or None."""
+        return next((p for p in self.pieces if p["liquid"]), None)
+
     def tag(self, obj, kind, maps=None, glow_finish=None, uniform=None):
         """Marks a mesh object for the pipeline. kind: KIND_*. maps (textured only): which maps to bake, default
         colour only; ask for normal, roughness or metalness only when the look needs them. uniform (textured only):
         {map kind: value 0..1} for a roughness or metalness that is one value over the whole mesh: not baked, the
         export points it at a shared swatch PNG uploaded once for every mesh that uses that value. glow_finish (glow
-        only): the finish name the game colours it with."""
+        only): the finish name the game colours it with. A KIND_LIQUID mesh is modelled in the item frame, in place at
+        full fill like any mesh; the export re-frames it into the Liquid piece's own frame (height along local +X,
+        origin at the box centre, the spec Liquid's size and cf are what the game gives it) and marks it liquid in the
+        manifest with the Liquid piece's finish name."""
         assert kind in KINDS, kind
         obj["kind"] = kind
         if kind == KIND_TEXTURED:
@@ -76,6 +84,10 @@ class Ctx:
         if kind == KIND_GLOW:
             assert glow_finish, "a glow mesh names its finish"
             obj["glow_finish"] = glow_finish
+        if kind == KIND_LIQUID:
+            piece = self.liquid_piece()
+            assert piece, "a liquid mesh needs the spec's Liquid piece"
+            obj["liquid_finish"] = piece["finish"]
         return obj
 
     def high(self, obj, high_obj):

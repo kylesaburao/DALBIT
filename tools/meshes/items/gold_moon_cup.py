@@ -10,10 +10,14 @@ import bmesh
 import mathutils
 
 from lib import geometry
-from lib.ctx import KIND_PARTS, KIND_TEXTURED, MAP_METALNESS, MAP_ROUGHNESS
+from lib.ctx import KIND_LIQUID, KIND_TEXTURED, MAP_METALNESS, MAP_ROUGHNESS
 
 CRYSTAL_NAME = "MoonCup"
 RIM_NAME = "MoonCupRim"
+FILL_NAME = "MoonCupFill"
+FILL_GAP = 0.004  # item units between the fill and the glass, so they never z-fight
+FILL_WALL_SHARE = 0.9  # the fill's top radius is at most the floor's inner radius plus this share of the wall there
+FILL_RING_HEIGHTS = 6  # rings along the fill's side
 SEGMENTS = 40  # a multiple of 8, so the foot's facets land on whole segments
 CHAIKIN_PASSES = 2  # corner rounding of the hand-placed control polygons
 RELIEF_HEIGHT = 0.02  # the cutter reaches this far (item units) outside the wall, so it cuts clean through
@@ -60,6 +64,29 @@ def wall_radius(outer, y):
         if y0 <= y <= y1 and y1 > y0:
             return r0 + (r1 - r0) * (y - y0) / (y1 - y0)
     return outer[-1][0]
+
+
+def inner_radius(profile, y):
+    """The crystal's inner radius at height y, from the smoothed full profile (the stretch after its top)."""
+    top = max(range(len(profile)), key=lambda i: profile[i][1])
+    inner = profile[top:][::-1]  # ascending height
+    return wall_radius(inner, y)
+
+
+def fill_profile(ctx, profile, outer):
+    """The drink as a revolved profile (item units, (radius, height)): from the floor, its side follows the bowl's
+    inner wall (less FILL_GAP) but never wider than the cap, a flat disc on top. The Liquid piece gives the span; the
+    cap is the inner radius at the floor plus FILL_WALL_SHARE of the wall's thickness there, so a pour squashed to
+    nearly nothing (the game squashes it, it does not cut it) keeps its edge inside the glass."""
+    piece = ctx.liquid_piece()
+    h = piece["size"][0]
+    y0 = piece["cf"]["pos"][1] - h / 2
+    y1 = y0 + h
+    r_floor = inner_radius(profile, y0)
+    cap = r_floor + FILL_WALL_SHARE * (wall_radius(outer, y0) - r_floor)
+    ys = [y0 + h * k / FILL_RING_HEIGHTS for k in range(FILL_RING_HEIGHTS + 1)]
+    side = [(min(inner_radius(profile, y) - FILL_GAP, cap), y) for y in ys]
+    return [(0, y0)] + side + [(0, y1)]
 
 
 def relief(name, face_pts, centre, outer, mat, unit):
@@ -175,4 +202,8 @@ def build(ctx):
     gold = ctx.material("Gold").node_tree.nodes["Principled BSDF"]
     ctx.tag(rim, KIND_TEXTURED, uniform={MAP_METALNESS: gold.inputs["Metallic"].default_value,
                                          MAP_ROUGHNESS: gold.inputs["Roughness"].default_value})
-    return [cup, rim]
+    fill = geometry.lathe(FILL_NAME, scaled(fill_profile(ctx, profile, outer), u), segments=SEGMENTS)
+    fill.data.materials.append(ctx.material(ctx.liquid_piece()["finish"]))
+    geometry.smooth(fill, weighted=False)
+    ctx.tag(fill, KIND_LIQUID)
+    return [cup, rim, fill]
