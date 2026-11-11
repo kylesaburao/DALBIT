@@ -272,3 +272,20 @@ The sample went wider than 60 rows, weighted to retire and then to block. Many r
 - The overlap and coverage block rows are sampled thinly: only stadium.floor_openings_apart and the stadium opening
   rows. No coplanar or interpenetration tuple was read.
 - Wrong-description count: 11 entries covering 20 rows (entry 4 has 2 rows, entry 9 has 8 rows, entry 10 has 2 rows).
+
+## Addendum: the director's rulings on b4's open rows (2026-11-11)
+
+Principle: a check blocks where a player sees the failure or the runtime reads the data.
+
+| Row | Tier | Reason |
+|---|---|---|
+| stadium.sign_middle_dot | retired | It can't fail: the writer refuses a middle dot. |
+| production.built-id-once | blocking | A doubled part is a visible z-fight. |
+| towers.crown_reserved_names | blocking | CityLights reads the names. |
+| district.street_lamp_slots | blocking | A missing lamp is visible. |
+| production.riser-access-faces-centre | blocking | Access is a player path. |
+| towers.sky-lift-row | blocking | Same as its twin lobby-lift-row: the runtime reads lift rows. |
+
+The ids in the director's earlier notes are the record and stay as applied; his counts were a miscount.
+
+core.place_part_cap stays blocking. The cap is 500,000, from rules.md "The part cap" (matching docs/STATE.md); DECISIONS 5o-1's 250,000 is a dated record.

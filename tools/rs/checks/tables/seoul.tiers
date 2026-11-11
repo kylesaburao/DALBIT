@@ -393,7 +393,7 @@ production.spine-seats warning  # Each spine curve starts at its seat (or each t
 production.ring-heights warning  # Each ring's top is at the archive height and its depth is THICKEN times the archive's. Protects: a ring off its archive height or depth
 production.hanger-on-spine warning  # Every ring hanger's top is on a spine Hang line (SEAT_TOL) and its foot inside its ring's band. Protects: a hanger off its spine
 production.riser-square warning  # Every riser is square to its compound (a whole quarter turn). Protects: A crooked riser hatch
-production.riser-access-faces-centre retired  # Every riser's access wall faces its pad's centre. Guards: Hatch facing the wrong way. Retired: orientation boolean, nothing a player relies on
+production.riser-access-faces-centre blocking  # Every riser's access wall faces its pad's centre. Protects: a hatch facing the wrong way, a player path
 production.monitor-on-ring warning  # Each moved monitor stays on its archive ring and height. Protects: A moved monitor off its ring by under a stud
 production.fixture-mount-gap warning  # Every fixture's mount part touches its mount within MOUNT_TOL. Protects: a fixture floating off its mount
 production.led-strip-on-ring warning  # Every LED strip part meets its ring within MOUNT_TOL. Protects: a strip floating off its ring
@@ -574,7 +574,7 @@ stadium.perimeter_column_omitted retired  # Omitted perimeter_column ids are abs
 stadium.entrance_records retired  # Entrance record count and keys. Retired: data bookkeeping
 stadium.entrance_kinds retired  # Entrance kind counts. Retired: data bookkeeping
 stadium.entrances_table_match retired  # The section's entrances table equals this module's records. Retired: self-consistency
-stadium.sign_middle_dot warning  # Entrance sign text holds no middle dot. Protects: the user's rule against the middle dot in game text (the row writer already refuses one, so this can't fail)
+stadium.sign_middle_dot retired  # Entrance sign text holds no middle dot. Guards: the user's rule against the middle dot in game text. Retired: always passes: the row writer refuses a middle dot
 stadium.sign_text_middle_dot retired  # No sign text anywhere in the section holds the middle dot (the section-wide superset of stadium.sign_middle_dot). Guards: the user's rule against the middle dot in game text. Retired: always passes: the row writer refuses a middle dot
 stadium.inner_pier_count retired  # Inner piers: the built piers and their parts each equal the expected count. Retired: per-model count bookkeeping
 stadium.inner_pier_lines warning  # Inner pier lines: runs, lit piers, 90 strips each Tower white and LIT, clockwise, at most 0.2 studs inside the plane, under the washes. Protects: Light strip colour/lit flag wrong or floating off the pier face
@@ -632,7 +632,7 @@ towers.street-door-absent-note retired  # Note that a kit module gives no street
 towers.terrace-trees warning  # Tree spacing along the bays lies within the design range. Protects: Planting rhythm
 towers.terrace-bollards warning  # Every bollard is lit (has a light row); counts printed. Protects: A dark bollard
 towers.terraces-row warning  # The Terraces row's z, door count and door fields match the plan and ledge. Protects: The skin's cut for terrace doors
-towers.sky-lift-row warning  # The SkyFloor LiftLobby model and Lifts row path and z. Protects: Sky lift not registered
+towers.sky-lift-row blocking  # The SkyFloor LiftLobby model and Lifts row path and z. Protects: Sky lift not registered
 towers.sky-widest-agent retired  # Prints the widest agent that fits round the core (INFO). Retired: INFO
 towers.sky-empty-shell retired  # The sky floor has no Seats and no models other than shell, glazing, core and lift. Retired: bookkeeping
 towers.venue-run-ids blocking  # Show-run and domain ids all follow the house id formats. Protects: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
@@ -660,7 +660,7 @@ towers.roof_seat_window retired  # Each seat window is in the Facade table with 
 towers.roof_seat_counts retired  # INFO: parts, shoes and lit wedges of a seat model; passes only if the model exists. Retired: information and part-count bookkeeping
 towers.bearer_plates_room warning  # A design tower's plates sit wholly on a facet's plain stretch at every height and off floor lines. Protects: Plates straddling facet corners or floor lines
 towers.bearer_row_count retired  # The bearer's row count is as built and meets no Towers row or facade rule. Retired: per-model count bookkeeping
-towers.crown_reserved_names retired  # No crown part carries a CityLights reserved name, and the Needle has exactly one mast lamp. Retired: naming
+towers.crown_reserved_names blocking  # No crown part carries a CityLights reserved name, and the Needle has exactly one mast lamp. Protects: CityLights, which reads the names
 towers.crown_info retired  # INFO: crown part and chunk counts, runs, core offset. Retired: information only
 towers.crown_runs_ids blocking  # Crown run ids are unique and each has one well formed ArchDomains row (format, topology, origin, direction, radius, sampleCount). Protects: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
 towers.crown_runs_models blocking  # Each crown run model holds exactly its white strips, samples 1..sampleCount once. Protects: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
@@ -673,7 +673,7 @@ towers.note_frame_crown_lines retired  # NOTEs: seoul_towers_frame v2 and lines 
 production.one-for-one warning  # Each archive object of a role is built exactly once (none missing, none doubled). Protects: an archive object missing or built twice
 production.dropped-beams retired  # The collecting beams the user dropped (answer 137) are not built. Retired: records a past decision
 production.dropped-ring-heads retired  # The ring heads dropped in brief 46 are not built. Retired: records a past decision
-production.built-id-once retired  # No built id appears twice, over every built id, including roles production.one-for-one does not list (a superset of it, not a duplicate). Guards: a doubled part. Retired: id bookkeeping, as the review tiered it
+production.built-id-once blocking  # No built id appears twice, over every built id, including roles production.one-for-one does not list (a superset of it, not a duplicate). Protects: a doubled part, a visible z-fight
 production.fixture-ids-unique warning  # Fixture row ids are unique. Protects: a fixture Id keying two runtime rig rows (RigTypes)
 production.fixture-sector blocking  # Every fixture's Sector is in 1..SECTOR_COUNT. Protects: Sector groups the runtime patterns (StadiumLedPatterns, Show/Groupings)
 production.fixture-mount-exists blocking  # Every fixture's Mount names an existing member. Protects: Mount is read at runtime (StadiumRings, StadiumLaserStops)
@@ -755,7 +755,7 @@ district.boutique_signs blocking  # The boutique's signs are lit (blade and lit 
 district.boutique_items_on_show blocking  # Every slot shown in the boutique has room for at least one item (its place's item count above 0). Protects: an empty boutique display DalbitProfile/Displays fills by Slot
 district.boutique_slots blocking  # One place per equipped slot. Protects: A missing display
 district.boutique_slot_room blocking  # Every slot's room holds its sold items with spare. Protects: A missing display
-district.street_lamp_slots retired  # Bronze poles plus seokdeung equal the lamp slots. Guards: A missing lamp. Retired: count bookkeeping
+district.street_lamp_slots blocking  # Bronze poles plus seokdeung equal the lamp slots. Protects: a missing lamp, which is visible
 district.street_walk_room_report retired  # Counts pieces at WALK_ROOM or more off the legs (always PASS). Retired: always true report
 numerics.inputs_fresh warning  # The saved numerical package's formatVersion, sourceDigest and dependencies match the current compiler, plan and generator inputs. Protects: Stale precomputed show data: shows may not match current stage geometry
 numerics.kit_reads_fresh warning  # The Kit read paths recorded in the manifest equal the current Kit's read digests. Protects: Show data computed from old Kit values
@@ -766,4 +766,4 @@ numerics.module_hashes blocking  # Every generated numerical module is present, 
 numerics.plain_mode retired  # The manifest was generated on plain Luau (only with --plain; otherwise a NOTE). Retired: delivery bookkeeping
 
 # the whole place
-core.place_part_cap blocking  # The place's total parts (every Seoul section's built parts with the district, the Building and the Sky Garden) are at most the part cap in docs/ops/rules.md "The part cap", its single source; no code constant holds it. Protects: a place over the part budget the user set
+core.place_part_cap blocking  # The place's total parts (every Seoul section's built parts with the district, the Building and the Sky Garden) are at most the part cap in docs/ops/rules.md "The part cap", its single source; no code constant holds it (rules.md "The part cap"). Protects: a place over the part budget the user set
