@@ -87,14 +87,31 @@ constants in `seoul_towerkit_values`). Every function writes through a `Sink` an
    or reveal (SKY GATE's lintel and legs).
 7. `seoul_towerkit_bracket`: `bracket(sink, at, normal, top_z)` and `brackets(sink, piers, top_z)`: an oak and bronze
    gongpo cluster under a band, one over each pier (item 9).
-8. `seoul_towerkit_lattice`: pure, `bars(pattern, w, h) -> list[Segment2]` for `bitsal` (GUST), `ajasal` (NEEDLE),
-   `tteulsal` (SKY GATE): one frame, one bar section, one glow (item 9).
-9. `seoul_towerkit_skin`: `skin(sink, face, z0, z1, *, pattern, cuts=()) -> SkinOut(piers, slots)`: stone piers and
-   slots at SLOT_W with piers PIER_SLOTS times wider, centred on the face, the remainder in the end piers; the glass
-   GLASS_SET back; the bronze screen frame SCREEN_SET behind the glass; the lattice; the glow panels split every
-   NIGHT_PANEL_H and named `Lit`, NIGHT_DARK_SHARE of slots (seeded per tower) built dark with no glow. `cuts`:
-   face rectangles (s0, s1, z0, z1) left as stone surrounds (collar, junction, truss holes, shoes). A `chamfer` face is
-   solid stone with the cool-white chamfer line (item 14).
+8. `seoul_towerkit_lattice`: pure, `bars(pattern, w, h) -> list[Segment2]`: the bar centrelines of a slot's screen, clipped
+   to a w by h panel, repeating every LATTICE_CELL and centred on the panel. Patterns: `bitsal` (GUST, crossing
+   diagonals), `ajasal` (NEEDLE, the 亞 motif), `tteulsal` (SKY GATE, the open square grid) and `x` (one X per panel,
+   corner to corner, whatever its size). A bar along an edge the frame covers, or a piece under MIN_SIZE, is dropped;
+   an unknown pattern or a non-positive side raises ValueError. The skin builds the bars, with the one frame, bar
+   section and glow every pattern shares (item 9).
+9. `seoul_towerkit_skin`: `skin(sink, face, z0, z1, *, pattern, joint_pitch, graded=False, cuts=(), screens=(),
+   pier_finish=STONE) -> SkinOut(piers, slots, chamfer_line)`: stone piers and slots on one span of a face. The slots
+   and piers come from `seoul_towerkit_rhythm` (slots at SLOT_W, piers PIER_SLOTS times wider, centred on the face,
+   the remainder in the end piers), the same rule `face.slots_at` reads. Each slot has its glass GLASS_SET back, the
+   bronze screen frame SCREEN_SET behind it, the lattice, glow panels split every NIGHT_PANEL_H and named `Lit`
+   (NIGHT_DARK_SHARE of slots built dark, seeded per tower), and a dark back; its own stone head and sill close the
+   pocket. The piers are `pier_finish` courses with a recessed panel joint at each multiple of the caller's
+   `joint_pitch`, and a reveal plate on each side facing a slot; `graded` makes the reveals BAND and changes nothing
+   else. `screens`: `ScreenZone(z0, z1, pattern, role, glass_set=None, keep_every=1, opening=None)` swaps the
+   slots' screen between its heights (pattern None is the frame alone; the glass sits `glass_set` back, a step plate
+   closing the pocket where the depth changes) and, with `keep_every` above 1, keeps the piers
+   `rhythm.kept_piers` names and leaves the others out over its opening, so the slots either side merge into one
+   there. `cuts`: `spec.Cut` rectangles on the face. A `CUT_STONE` cut snaps outward to whole piers and stops every
+   slot it overlaps with stone (collar, truss holes, shoes). A `CUT_OPEN` cut snaps outward to whole slots and
+   piers and builds nothing inside; its stone reveals line the jambs, with a head over it and a sill under it
+   unless its foot is the span's foot. A cut may not overlap a zone in z. `joint_count(face, z0, z1, pitch, *,
+   cuts=(), screens=()) -> int` counts the joint strips `skin` would write, writing nothing. `Pier` and `Slot`
+   describe what was built (a slot a cut or zone line crosses is two or more `Slot`s). A `chamfer` face is solid
+   stone with the cool-white chamfer line as `chamfer_line` nodes (item 14).
 10. `seoul_towerkit_face`: the one query other sections read (b3's signature):
     - `face_at(ctx, tower_key, z) -> FaceSection(outlines, edges)`: the outermost built stone at z (collar where it is,
       else piers, bands, fins), not necessarily convex; each edge `(a, b, normal, kind, depth)`, kind `stone | band |
@@ -113,8 +130,15 @@ constants in `seoul_towerkit_values`). Every function writes through a `Sink` an
     centre, d, z0, z1, ring_d)` (bronze, item 7).
 15. `seoul_towerkit_collar`: `collar(sink, outline, z0, z1, *, holes=()) -> CollarOut`: COLLAR_PROUD stone ring with eave
     corners, the X-lattice inside it, holes with steel collars for the rig's trusses (item 13).
-16. `seoul_towerkit_junction`: `junction(sink, lower, upper, z0, z1)`: GUST's shell (item 15): its band, glazing, X
-    accents, floor and ceiling slabs, JUNCTION_INSET inside the block below.
+16. `seoul_towerkit_junction`: MOONLIGHT's full storey inside GUST's block 4, one structural unit with it: its slabs
+    and its slab-edge spandrels only, with block 4's skin built by the tower. `levels(z0) -> Levels(floor, main,
+    ceiling)` gives MOONLIGHT's three slabs for a storey from z0; `opening(z0) -> (o0, o1)` is the floor deck's top to
+    the ceiling deck's bottom; `zone(z0, z1, pattern, role, keep_every) -> ScreenZone` is the storey's screen zone
+    for the skin, which keeps every `keep_every`-th pier through the storey and glazes the symmetric openings flush
+    behind the spandrels. `junction(sink, outline, z0, z1, *, slots=()) -> JunctionOut(slab_line, levels, spandrels,
+    parts)` builds the three slabs inset behind the skin and a SLAB_EDGE spandrel at each level across each slot
+    opening passed (the skin's `SkinOut.slots` on block 4's faces); a clockwise outline or a storey that isn't
+    MOONLIGHT's raises ValueError.
 17. `seoul_towerkit_show`: `show_line(sink, runs, role, polyline)` on `seoul_towers_lines`' Runs API: the eave and
     chamfer lines as show runs (item 14; question 8).
 
@@ -135,7 +159,6 @@ From the user (brief 60) or the accepted massing:
 | ROOF_STONE_T, ROOF_STONE_PROJ | 30, 60 | item 7 |
 | ROOF_LIFT, ROOF_LIFT_RUN, ROOF_TIP | 40, 150, 25 | item 7 |
 | CROWN_ROOF_PROJ | 40 | item 7 |
-| JUNCTION_INSET | 30 | item 15 |
 | BAND_H, BAND_PROUD | 30, 7 | the accepted massing (`docs/ops/massing.md`) |
 
 Proposed by b2 (question 5 for the densities):
