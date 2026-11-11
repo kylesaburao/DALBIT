@@ -508,3 +508,7 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     Roblox's prompt.
 110. GET MOON when a player is short; VIEW PASS when gifting needs the GIFT PASS; EQUIP right after a SHOP buy; a star's
     role (from Kit.Celeb.Stars) in the ALBUM pane.
+111. **Key lock stays on at ±8%** (rec; the user, 2026-11-11). Real key-lock retest (TestPlace4, speed s with pitch 1/s,
+    s = 1.08 and 0.92): a constant make-up gain of about +2.4 dB holds the level to ±0.11 dB, delay is a constant 25 ms,
+    no dropouts. DjPartyMesmerize passes every band; DjSmoothHorizon misses only on highs (3.3 and 4.1 dB against 2).
+    The user judges it by ear at the DJ Play review; MixConfig keeps a switch.
