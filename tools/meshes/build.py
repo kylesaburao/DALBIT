@@ -36,6 +36,8 @@ def parse():
     ap.add_argument("--tex-size", type=int, default=DEFAULT_TEX_SIZE, help="atlas side in px (512 or 1024)")
     ap.add_argument("--upload", help="folder to fill with only the files to upload (FBX, PNG, upload_list.md/.tsv) "
                                      "from every item exported under --out")
+    ap.add_argument("--uploaded", action="append", default=[],
+                    help="an earlier batch's upload folder (repeatable): its files are listed as already uploaded")
     ap.add_argument("--items-dir", help="an extra folder of item modules (a throwaway test item), searched first")
     ap.add_argument("--ids", default=IDS_FILE, help="ids.json (upload name -> id, null until filled)")
     return ap.parse_args(argv)
@@ -94,7 +96,7 @@ def main():
     if a.export:
         export.write_batch(a.out, a.ids)
     if a.upload:
-        rows = export.write_upload_folder(a.out, a.upload)
+        rows = export.write_upload_folder(a.out, a.upload, a.uploaded)
         print("upload folder", a.upload, "files", len(rows))
     print("DONE")
 
