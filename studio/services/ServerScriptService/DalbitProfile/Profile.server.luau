@@ -46,7 +46,7 @@
 --     lands, ProfileAreaRun each area entry, and the request and store paths each purchase.
 --   Result (ProfileResultRuntime, the contract ReplicatedStorage.DalbitProfile.ProfileResult): each Buy, Gift, BuyRobux and
 --     GiftTargets request answered to its sender: pending, ok, failed with a reason, sent, recipient left; GiftTargets
---     (a Request action of ProfileResult's) answers who a gift can go to (never the asker or an owner of the item).
+--     answers who a gift can go to (never the asker, an owner of the item or one it is held for: ProfileRules.owns).
 -- State's JSON (ProfileView), to its own player only (points and stats stay private).
 -- Script (RunContext Legacy) at ServerScriptService.DalbitProfile.Profile. Mirror of
 -- studio/services/ServerScriptService/DalbitProfile/Profile.server.luau in the project folder.
@@ -290,27 +290,36 @@ local schedule -- ProfileSaves' (below)
 local result: ProfileResultRuntime.Runtime<Player> -- the Result remote's answers (below, once the store exists)
 
 -- a held gift whose payment landed (ProfileRules.saved's deliver): the item into its recipient's ledger, if they are
--- still here (their state stays while they leave); else the gift is cancelled and the giver refunded
--- (ProfileRules.refund, saved with their next save), with a warning and no toast (they had the MOON)
+-- still here (their state stays while they leave) and don't own it already; else the gift is cancelled and the giver
+-- refunded (ProfileRules.deliver's or refund's entry, saved with their next save), with a warning and no toast
 local function deliverGift(player: Player, s, g)
-	for target, ts in states do
-		if ts.session == g.recipient then
-			ProfileRules.deliver(ts.session, g.entry)
-			schedule(target, ts, K.SaveDelay)
-			publish(target, ts)
-			if not ts.leaving then
-				toast(target, string.format(K.GiftToast, g.entry.from))
-			end
-			result.giftDelivered(g.entry)
-			return
+	local target, ts = nil, nil
+	for other, state in states do
+		if state.session == g.recipient then
+			target, ts = other, state
 		end
 	end
-	ProfileRules.refund(s.session, g)
-	result.giftRefunded(g.entry)
+	if target ~= nil and ts ~= nil and ProfileRules.deliver(s.session, g, R) then
+		schedule(target, ts, K.SaveDelay)
+		publish(target, ts)
+		if not ts.leaving then
+			toast(target, string.format(K.GiftToast, g.entry.from))
+		end
+		result.giftDelivered(g.entry)
+		return
+	end
+	local why = "its recipient left"
+	if ts ~= nil then
+		why = "its recipient owns it already" -- deliver refunded the giver
+		result.giftOwned(g.entry)
+	else
+		ProfileRules.refund(s.session, g)
+		result.giftRefunded(g.entry)
+	end
 	schedule(player, s, K.SaveDelay)
 	publish(player, s)
 	local item, from = tostring(g.entry.item), tostring(g.entry.from)
-	warn(string.format("DalbitProfile: gift %s from %s paid after its recipient left: cancelled, refunded", item, from))
+	warn(string.format("DalbitProfile: gift %s from %s paid, %s: cancelled, refunded", item, from, why))
 end
 
 -- a landed save's outcome (ProfileSaves): NOT ENOUGH MOON for a refused purchase or gift, the paid gifts delivered
@@ -514,7 +523,7 @@ result = ProfileResultRuntime.new({
 	end,
 	owns = function(player: Player, key: string): boolean
 		local s = states[player]
-		return s ~= nil and ProfileRules.view(s.session, R).owned[key] ~= nil
+		return s ~= nil and ProfileRules.owns(s.session, key, R)
 	end,
 	isStaff = isStaff,
 	items = R.items,

@@ -488,6 +488,8 @@ end
 
 -- ---------------------------------------------------------------- the session
 
+local shop: ProfileShop.Shop -- the shop rules, built below on the entry helpers
+
 -- A player's session: `id` unique across servers and joins (the server's JobId, the UserId and the join time), the
 -- decoded stored value (nil: none stored, or the load failed) and whether the load succeeded.
 function ProfileRules.session(id: string, stored, loaded: boolean)
@@ -497,8 +499,8 @@ function ProfileRules.session(id: string, stored, loaded: boolean)
 		ledger = { loaded = loaded, entries = {}, equips = {} },
 		-- this session's memory, never stored: each seat's last sitting ({ left, granted }), the meals (by meal id)
 		-- that earned a toast, the shift on, the entry count for grant ids, the gifts held for their payment (gift), the
-		-- play multiplier's function (setFactor)
-		memory = { seats = {}, toasted = {}, shift = nil, seq = 0, gifts = {}, factor = nil },
+		-- gifts held for this player by others (ProfileShop's incoming), the play multiplier's function (setFactor)
+		memory = { seats = {}, toasted = {}, shift = nil, seq = 0, gifts = {}, incoming = {}, factor = nil },
 	}
 end
 
@@ -515,8 +517,9 @@ end
 -- function(old) return encode(merge(decode(old, R), ledger, R), R) end, safe to run more than once: merge changes
 -- neither its arguments. `refused` is merge's third value. Returns what the save settled (review F3-03, the user's
 -- answer): { notEnough = a purchase or a gift's payment was refused (the server toasts Kit.Profile.RefusedToast),
--- deliver = the held gifts whose payment landed (each { recipient, entry }: the server hands the entry to the
--- recipient, deliver), cancelled = the held gifts whose payment was refused (the recipient gets nothing) }.
+-- deliver = the held gifts whose payment landed (each { recipient, entry, price }: the server hands it to deliver),
+-- cancelled = the held gifts whose payment was refused (the recipient gets nothing) }. Each one's hold ends here
+-- (ProfileShop's settle).
 function ProfileRules.saved(session, stored, covered: number, refused)
 	local entries = session.ledger.entries
 	local outcome = { notEnough = false, deliver = {}, cancelled = {} }
@@ -525,11 +528,9 @@ function ProfileRules.saved(session, stored, covered: number, refused)
 		refusedIds[e.id] = true
 		outcome.notEnough = true
 	end
-	local held = session.memory.gifts
 	for i = 1, covered do
-		local g = held[entries[i].id]
+		local g = shop.settle(session, entries[i].id)
 		if g ~= nil then
-			held[entries[i].id] = nil
 			table.insert(if refusedIds[entries[i].id] then outcome.cancelled else outcome.deliver, g)
 		end
 	end
@@ -620,7 +621,7 @@ local shift = ProfileShift.new({
 	end,
 })
 ProfileRules.clockIn, ProfileRules.job, ProfileRules.clockOut = shift.clockIn, shift.job, shift.clockOut
-local shop = ProfileShop.new({
+shop = ProfileShop.new({
 	add = add,
 	newId = newId,
 	view = function(session, R)
@@ -629,6 +630,25 @@ local shop = ProfileShop.new({
 })
 ProfileRules.buy, ProfileRules.gift, ProfileRules.deliver, ProfileRules.refund =
 	shop.buy, shop.gift, shop.deliver, shop.refund
+
+-- whether a session owns an item for the shop: in its view, or held for it by a giver here (ProfileShop.owns; the
+-- profile server's GiftTargets asks this)
+function ProfileRules.owns(session, id: string, R): boolean
+	return ProfileShop.owns(ProfileRules.view(session, R), session.memory.incoming, id)
+end
+
+-- A session's state goes with gifts still held (a leave that couldn't save their payments): each hold ends, so its
+-- recipient may buy or be given the item; the unsaved payment is never charged. Returns the gifts released.
+function ProfileRules.release(session): { ProfileShop.Held }
+	local released = {}
+	for paidId in table.clone(session.memory.gifts) do
+		local g = shop.settle(session, paidId)
+		if g ~= nil then
+			table.insert(released, g)
+		end
+	end
+	return released
+end
 
 -- An entry of the Robux store's (see the header): `fields` are its fields (receipt, bought, passes, intent and the
 -- rest), `kind` its ledger kind, `id` its grant id (a receipt's is its own: `receipt:<PurchaseId>`, so the same receipt

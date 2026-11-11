@@ -478,7 +478,7 @@ test("gift: held until its payment lands; a refused payment gives the recipient 
 	local landed = save(c, stored({ balance = 300 }))
 	truthy(not landed.notEnough, "no toast")
 	eq(#landed.deliver, 1, "one to deliver")
-	ProfileRules.deliver(landed.deliver[1].recipient, landed.deliver[1].entry)
+	ProfileRules.deliver(c, landed.deliver[1], R)
 	truthy(view(d).owned.tongs_gilt, "the recipient owns it")
 	eq(view(d).gifts.tongs_gilt, "MINA", "with the ribbon")
 	-- no store, or a giver whose load failed (merge never refuses that payment): at once, as before
@@ -508,6 +508,67 @@ test("gift: the recipient gone when the payment lands: cancelled, the giver refu
 	eq(after.earned, 400, "a refund isn't earned")
 	eq(ProfileRules.merge(after, a.ledger, R).balance, 300, "refunded once")
 	truthy(not after.owned.tongs_gilt and #b.ledger.entries == 0, "nobody got the item")
+end)
+
+-- MOON-R1-1: a gift held for its payment's save counts as owned, so one item is never paid for twice
+test("gift: a held gift counts as owned for a second gift, the recipient's BUY and GiftTargets", function()
+	-- the same giver twice: 700 covers both, the second is refused
+	local a = loaded(stored({ balance = 700 }), "jobA:1:0")
+	local b = loaded(stored({ balance = 500 }), "jobA:2:0")
+	local ok, _, _, held = ProfileRules.gift(a, b, "tongs_gilt", "JUN", T0, R, true)
+	truthy(ok and held, "the first gift held")
+	truthy(ProfileRules.owns(b, "tongs_gilt", R), "owned for GiftTargets while held")
+	local twice, twiceWhy = ProfileRules.gift(a, b, "tongs_gilt", "JUN", T0, R, true)
+	refused("owned", "given twice while held", twice, twiceWhy)
+	-- two givers to one recipient
+	local c = loaded(stored({ balance = 700 }), "jobA:3:0")
+	local second, secondWhy = ProfileRules.gift(c, b, "tongs_gilt", "MINA", T0, R, true)
+	refused("owned", "a second giver while held", second, secondWhy)
+	-- the recipient buying during the hold
+	refused("owned", "bought while held", ProfileRules.buy(b, "tongs_gilt", T0, R))
+	-- the payment lands once: one item owned, 300 spent, nobody else charged
+	local outcome, out = save(a, stored({ balance = 700 }))
+	eq(#outcome.deliver, 1, "one gift to deliver")
+	eq(out.balance, 400, "one payment of 300")
+	truthy(ProfileRules.deliver(a, outcome.deliver[1], R), "delivered")
+	truthy(view(b).owned.tongs_gilt, "the recipient owns it")
+	eq(view(b).balance, 500, "the recipient spent nothing")
+	eq(view(c).balance, 700, "the second giver spent nothing")
+	eq(ProfileRules.merge(out, a.ledger, R).balance, 400, "and no refund to the giver")
+end)
+
+test("gift: a held gift's hold ends when it is cancelled or its giver's state goes", function()
+	local a = loaded(stored({ balance = 300 }), "jobA:1:0")
+	local b = loaded(stored({ balance = 300 }), "jobA:2:0")
+	ProfileRules.gift(a, b, "tongs_gilt", "JUN", T0, R, true)
+	local outcome = save(a, stored({ balance = 100 })) -- refused at the store: cancelled
+	eq(#outcome.cancelled, 1, "cancelled")
+	truthy(not ProfileRules.owns(b, "tongs_gilt", R), "no longer held")
+	truthy(ProfileRules.buy(b, "tongs_gilt", T0, R), "the recipient may buy it again")
+	-- a giver whose state goes with the gift still held (a leave that couldn't save)
+	local c = loaded(stored({ balance = 300 }), "jobA:3:0")
+	local d = loaded(stored({ balance = 300 }), "jobA:4:0")
+	ProfileRules.gift(c, d, "tongs_gilt", "MINA", T0, R, true)
+	truthy(ProfileRules.owns(d, "tongs_gilt", R), "held")
+	ProfileRules.release(c)
+	truthy(not ProfileRules.owns(d, "tongs_gilt", R), "released with its giver")
+	eq(next(c.memory.gifts), nil, "the giver holds nothing")
+end)
+
+-- a held gift whose recipient came to own the item another way (a Robux gift, another server): the giver refunded
+test("gift: delivered onto an item the recipient owns: the giver refunded, no duplicate", function()
+	local a = loaded(stored({ balance = 300, earned = 400 }), "jobA:1:0")
+	local b = loaded(stored(), "jobA:2:0")
+	ProfileRules.gift(a, b, "tongs_gilt", "JUN", T0, R, true)
+	b.stored = stored({ owned = { tongs_gilt = true } }) -- the recipient's store gained it meanwhile
+	local outcome, out = save(a, stored({ balance = 300, earned = 400 }))
+	eq(out.balance, 0, "the payment landed")
+	refused("owned", "not delivered", ProfileRules.deliver(a, outcome.deliver[1], R))
+	eq(#b.ledger.entries, 0, "no duplicate entry")
+	eq(view(a).balance, 300, "the 300 back in the view")
+	local after = ProfileRules.merge(out, a.ledger, R)
+	eq(after.balance, 300, "the 300 back in the store")
+	eq(after.earned, 400, "a refund isn't earned")
 end)
 
 test("merge: a purchase made while the load had failed is kept, floored at 0 (b25-15)", function()
