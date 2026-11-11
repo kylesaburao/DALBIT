@@ -63,7 +63,8 @@ seoul_towers_sky, seoul_towers_lines, seoul_towers_facade_recess, seoul_towers_r
         modules return merge by merge_module: NESTED_TABLES (Lifts) a tower and floor at a time ({towerKey: {floorKey:
         row}}; the same tower and floor from two modules raises), LIST_TABLES (ArchDomains) concatenated in MODULES
         order, SHOW_TABLES (Show = {Venue, Runs}) by merge_show (one venue, else it raises; the runs concatenated); any
-        other key from two modules raises
+        other key from two modules raises. The merged Lifts rows go through seoul_towers_lift.refuse_banks: a bank
+        LiftTowerRows would refuse raises here
     merge_module(extra, bands, stem, got, windows=None, owners=None): one module's add() output into the section's
         tables, clear bands and facade windows (section() calls it per module with the towers' windows; tests that
         build a few modules on their own writer merge through it too; a module's FacadeWindows with windows None
@@ -395,6 +396,7 @@ def merge_module(extra, bands, stem, got, windows=None, owners=None):
 
 def section(ctx):
     import seoul_towers_kit as KT   # lazily: the kit's values import modules that import this one
+    import seoul_towers_lift as LF  # lazily: it imports this one
     rows = ctx.rows()
     ids = TR.HouseIds()
     towers = tower_records(ctx, rows)
@@ -419,6 +421,7 @@ def section(ctx):
         if BANDS_PARAM in inspect.signature(add).parameters:
             kw[BANDS_PARAM] = {key: [dict(b) for b in got] for key, got in bands.items()}
         merge_module(extra, bands, stem, add(ctx, rows, towers, **kw), windows, owners)
+    LF.refuse_banks(extra)
     out = rows.tables()
     out.update(extra)
     views = [facade_view(t) for t in towers]
