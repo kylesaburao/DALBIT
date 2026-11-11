@@ -108,6 +108,15 @@ test("a meal's late tool bites count once: the kept meal's bites, then completio
 	eq(MealMoon.keeps("t1", {}, false), false, "the last tool eaten: the meal completes")
 end)
 
+test("perfectPieces: grilled pieces count only for the open meal", function()
+	eq(MealMoon.perfectPieces(MealMoon.CREDIT.Open, 1), 1, "an open meal's piece")
+	eq(MealMoon.perfectPieces(MealMoon.CREDIT.Open, 3), 3, "each piece")
+	eq(MealMoon.perfectPieces(MealMoon.CREDIT.Open, 0), 0, "a burnt note adds none")
+	eq(MealMoon.perfectPieces(MealMoon.CREDIT.Kept, 1), 0, "a kept meal counts none")
+	eq(MealMoon.perfectPieces(nil, 1), 0, "no meal counts none")
+	eq(MealMoon.perfectPieces(MealMoon.CREDIT.Open, 0.5), 0, "a fraction counts none")
+end)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, "; "))
