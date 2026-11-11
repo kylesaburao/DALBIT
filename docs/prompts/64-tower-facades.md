@@ -58,3 +58,13 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
     turned top block above the junction is accepted, but the junction storey (MOONLIGHT's future transfer point) is
     covered over its whole footprint: the band at 2,045 extends as a roof over every part of the junction the turned
     block above leaves open, so no part of it is open to the sky.
+13. **SKY GATE's sky park and terraces** (the user, on the study's opening: "for skygate design, fully detail out the park
+    in the sky gate void gap. Also extend out the balconies to be 3x longer with their own patio and seating areas"):
+    - **The park** on the ledge at the opening's foot (325 x 220, at 1,700), fully detailed as a Korean sky garden in the
+      house's language: paths in pale paving with stepping stones, a small open pavilion (jeongja) with an upturned roof,
+      a shallow reflecting pond, planting beds (pine, maple, bamboo, low shrubs, lawn), benches and seating walls, path
+      and bollard lighting, a glass balustrade with a rail at both open edges, and the lift lobby's doors where the legs
+      meet it.
+    - **The terraces** on the opening's inner faces project three times as far (about 100 studs instead of 34), each with
+      its own paved patio, seating (benches, tables, a few umbrellas or a pergola), planters and a glass balustrade, the
+      levels staggered so the two faces' terraces don't meet across the gap.
