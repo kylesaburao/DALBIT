@@ -20,9 +20,9 @@
 --   MenuShell.new(deps) -> Shell     deps: chrome (MenuChrome), parts (MenuParts), HudText, V (Kit.Food.Menu), L
 --                                    (MenuLayout's boxes), look (Kit.Display by name), SettingsRules
 --                                    (ReplicatedStorage.DalbitPlayer.SettingsRules), checkW (the check glyph's size)
---   shell.place(shown, ordersOpen) -> boolean   the panel's size and place on the screen now, with `shown` tabs and
+--   shell.place(shown, ordersOpen, grill) -> boolean   the panel's size and place on the screen now, with `shown` tabs and
 --                                    YOUR ORDERS opened by a tap or not (MenuLayout.fit: the list's rows, YOUR ORDERS'
---                                    lines or folded to its heading, the bar's rails folded or not); whether the tabs
+--                                    lines or folded to its heading, the bar's rails folded or not, REQUEST GRILL's row there or not: `grill`); whether the tabs
 --                                    stand in one scrolling row
 --   shell.ordersTap                  the clear button over YOUR ORDERS' heading (the panel opens a folded one on a tap)
 --   shell.showTabs(track, onChosen)  the tab track (MenuParts' tabs) for MenuTabs.track's `track`, ChipColumns a row or
@@ -100,9 +100,10 @@ export type Shell = {
 	orderChip: OrderBarDraw.Footer,
 	checkChip: OrderBarDraw.Footer,
 	joinChip: OrderBarDraw.Footer,
+	grillChip: OrderBarDraw.Footer,
 	bar: OrderBar.Bar,
 	orderList: ScrollingFrame,
-	place: (shown: number, ordersOpen: boolean) -> boolean,
+	place: (shown: number, ordersOpen: boolean, grill: boolean) -> boolean,
 	ordersTap: TextButton,
 	showTabs: (track: MenuTabs.Track, onChosen: (category: string) -> ()) -> (),
 }
@@ -236,13 +237,13 @@ function MenuShell.new(deps: Deps): Shell
 	end
 
 	local referenceH: number, screenMargin: number = V.ReferenceHeight, V.ScreenMargin
-	local function place(shown: number, ordersOpen: boolean): boolean
+	local function place(shown: number, ordersOpen: boolean, grill: boolean): boolean
 		local camera = workspace.CurrentCamera
 		local screen = gui.AbsoluteSize
 		local s = deps.SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else referenceH, V)
 		-- the panel's height: the list as many whole rows as fit inside the screen's margins, the chips in their grid or
 		-- one scrolling row (MenuLayout.fit)
-		local fit = MenuLayout.fit(L, V, shown, screen.Y / s - 2 * screenMargin, ordersOpen)
+		local fit = MenuLayout.fit(L, V, shown, screen.Y / s - 2 * screenMargin, ordersOpen, grill)
 		local contentH, listH, scroll, headH = fit.contentH, fit.listH, fit.scroll, fit.headH
 		columnsNow, shownNow, scrollNow = if scroll then math.max(1, shown) else chipCols, shown, scroll
 		sizeTabs()
@@ -250,7 +251,7 @@ function MenuShell.new(deps: Deps): Shell
 		ordersBox.Size = UDim2.new(1, 0, 0, L.orders(fit.lines))
 		ordersWindow.Size = UDim2.new(1, 0, 0, L.window(fit.lines))
 		ordersWindow.Visible = fit.lines > 0
-		orderBar.fold(fit.folded)
+		orderBar.fold(fit.folded, grill)
 		grid.Size = UDim2.new(1, 0, 0, headH - chipH - rowGap) -- under the title row and a RowGap
 		chipScroll.CanvasSize = if scroll
 			then UDim2.fromOffset(L.chipsW(shown) + 2 * ringWidth, headH - chipH - rowGap + 2 * ringWidth)
@@ -317,6 +318,7 @@ function MenuShell.new(deps: Deps): Shell
 		orderChip = orderBar.orderChip,
 		checkChip = orderBar.checkChip,
 		joinChip = orderBar.joinChip,
+		grillChip = orderBar.grillChip,
 		bar = orderBar,
 		orderList = orderList,
 		place = place,

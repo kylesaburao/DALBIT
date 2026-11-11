@@ -1,6 +1,6 @@
 --!strict
 -- The MENU panel's remotes, client side (README section 15 "House UI kit"; ReplicatedStorage.DalbitFood.MenuPanel wires
--- them): the seven RemoteEvents ServerScriptService.DalbitFood.Menu makes in ReplicatedStorage.DalbitFood.Remotes, by
+-- them): the nine RemoteEvents ServerScriptService.DalbitFood.Menu makes in ReplicatedStorage.DalbitFood.Remotes, by
 -- Kit.Food.Menu's Remote<name> names. What the server sends is checked for its shape here, before the panel reads it;
 -- the server checks everything the panel sends (MenuRules).
 --
@@ -10,6 +10,7 @@
 --                                    (MenuBasket.send's)
 --           check(key)               CHECK: the check asked for at table `key`
 --           gift(tableKey, itemKey)  SEND: a gift of the item to the table
+--           grill(key)               REQUEST GRILL: the request asked for at table `key` (a second press cancels)
 --   hears:  onOpen(fn(key?, place, where, from?))   OpenMenu: key (nil unless a string: the meal is over), the table's
 --                                    place and where the player sits (as sent; the panel reads them), and from (the table
 --                                    the player's place moved from, nil unless a string)
@@ -20,6 +21,8 @@
 --                                    to (none unless a table)
 --           onGiftResult(fn(sent, reason?))   GiftResult: whether the gift went (true only for true), and why not (nil
 --                                    unless a string)
+--           onGrillState(fn(key, chip))   GrillState: the REQUEST GRILL chip's state at table `key` (a TablesideNames.Chip name);
+--                                    dropped (one warning) unless key is a string and chip one of those names
 --           onOrderResult(fn(seq, taken))   the server's answer on Order itself (MenuServer): the order sent with `seq`
 --                                    was taken (true only for true) or refused (the player's toast says why); dropped
 --                                    (one warning) unless seq is a whole number
@@ -27,6 +30,7 @@
 -- studio/services/ReplicatedStorage/DalbitFood/MenuRemotes.luau in the project folder.
 local MenuData = require("./MenuData")
 local MenuState = require("./MenuState")
+local TablesideNames = require("../DalbitTableside/TablesideNames")
 
 local MenuRemotes = {}
 
@@ -34,10 +38,12 @@ export type Remotes = {
 	order: (key: string, basket: MenuData.Basket, seq: number) -> (),
 	check: (key: string) -> (),
 	gift: (tableKey: string, itemKey: string) -> (),
+	grill: (key: string) -> (),
 	onOpen: (fn: (key: string?, place: any, where: any, from: string?) -> ()) -> (),
 	onOrders: (fn: (key: string, orders: { MenuState.Entry }, checked: boolean, open: MenuData.Open?) -> ()) -> (),
 	onGifts: (fn: (on: boolean, targets: { MenuState.Target }) -> ()) -> (),
 	onGiftResult: (fn: (sent: boolean, reason: string?) -> ()) -> (),
+	onGrillState: (fn: (key: string, chip: TablesideNames.Chip) -> ()) -> (),
 	onOrderResult: (fn: (seq: number, taken: boolean) -> ()) -> (),
 }
 
@@ -52,6 +58,9 @@ function MenuRemotes.new(remotes: Instance, V: any, connections: { RBXScriptConn
 	local OpenMenu, Order, Check = remote(V.RemoteOpen), remote(V.RemoteOrder), remote(V.RemoteCheck)
 	local Orders, Gifts, Gift, GiftResult =
 		remote(V.RemoteOrders), remote(V.RemoteGifts), remote(V.RemoteGift), remote(V.RemoteGiftResult)
+	local Grill, GrillState = remote(V.RemoteGrill), remote(V.RemoteGrillState)
+	local Chip = TablesideNames.Chip
+	local chips: { [string]: boolean } = { [Chip.Request] = true, [Chip.Asked] = true, [Chip.OrderFirst] = true }
 
 	local function hear(event: RemoteEvent, fn: (...any) -> ())
 		connections[#connections + 1] = event.OnClientEvent:Connect(fn)
@@ -74,6 +83,18 @@ function MenuRemotes.new(remotes: Instance, V: any, connections: { RBXScriptConn
 		end,
 		gift = function(tableKey: string, itemKey: string)
 			Gift:FireServer(tableKey, itemKey)
+		end,
+		grill = function(key: string)
+			Grill:FireServer(key)
+		end,
+		onGrillState = function(fn)
+			hear(GrillState, function(key: any, chip: any)
+				if type(key) == "string" and type(chip) == "string" and chips[chip] == true then
+					fn(key, chip)
+				else
+					drop(V.RemoteGrillState)
+				end
+			end)
 		end,
 		onOpen = function(fn)
 			hear(OpenMenu, function(key: any, place: any, where: any, from: any)

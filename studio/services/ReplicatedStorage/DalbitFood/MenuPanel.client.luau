@@ -11,7 +11,7 @@
 --   MenuOrders   YOUR ORDERS' lines;
 --   MenuBasket   the unsent basket and its limits (pure);
 --   MenuState    which table the panel is open at, its mode and what the server last sent (pure);
---   MenuRemotes  the seven remotes, with the server's messages checked for their shape;
+--   MenuRemotes  the nine remotes, with the server's messages checked for their shape;
 --   MenuChrome   the building blocks (frames, labels, chips);
 --   MenuCard, MenuCardFood   the ordering card (the shared card, with the MOON panel's SHOP) and an item's model for it;
 --   MenuLayout   every box's arithmetic (pure); MenuData   the menu's data and rules (pure).
@@ -87,6 +87,8 @@ local NAMES = table.freeze({
 	MenuParts = "MenuParts",
 	MenuSend = "MenuSend",
 	MenuTabs = "MenuTabs",
+	Tableside = "DalbitTableside",
+	TablesideNames = "TablesideNames",
 })
 local GIFT_WORD_PREFIX = "GiftWord" -- Kit.Food.Menu's GiftWord<Reason>
 local LIST_SEPARATOR = "," -- Kit.Food.Menu's JoinPlaces list
@@ -114,6 +116,9 @@ local MenuSend = module(NAMES.MenuSend)
 local MenuCardLayout = module(NAMES.MenuCardLayout)
 local MenuCardText = module(NAMES.MenuCardText)
 local MenuTabs = module(NAMES.MenuTabs)
+type TablesideNamesT = typeof(require(game.ReplicatedStorage.DalbitTableside.TablesideNames))
+local TablesideNames =
+	require(ReplicatedStorage:WaitForChild(NAMES.Tableside):WaitForChild(NAMES.TablesideNames)) :: TablesideNamesT
 type EdgeSlotT = typeof(require(game.ReplicatedStorage.DalbitPlayer.EdgeSlot))
 type EdgeBoxT = typeof(require(game.ReplicatedStorage.DalbitPlayer.EdgeBox))
 type HudTextT = typeof(require(game.ReplicatedStorage.DalbitPlayer.HudText))
@@ -155,6 +160,7 @@ local items: { any } = HttpService:JSONDecode(V[V.ItemsAttribute])
 local categories: { string } = MenuData.categories(V)
 local EDGE_OPEN: string, PRESENCE: string, SELF: string = look("EdgeOpenAttribute"), look("EdgePresence"), V.EdgeSelf
 local JOIN_PLACES = string.split(V.JoinPlaces, LIST_SEPARATOR)
+local GRILL_PLACES = string.split(V.GrillPlaces, LIST_SEPARATOR)
 local chipCols: number = V.ChipColumns
 -- the Kit.Display sizes the panel reads (b5's names)
 local LOOK = table.freeze({ RowActionWidth = "RowActionWidth", IconRegular = "IconRegular" })
@@ -183,6 +189,10 @@ local S = MenuState.new(V.DefaultPlace, categories[1])
 local basket = MenuBasket.new(V) -- the unsent basket, kept for the sitting at its table
 local panel = shell.panel
 
+local grillAt: { [string]: string } = {} -- table key -> its REQUEST GRILL chip's state (the server's GrillState)
+local function grillHere(): boolean
+	return table.find(GRILL_PLACES, S.place) ~= nil
+end
 local shownTabs = chipCols -- the tabs on the track now (refreshTabs)
 local render: () -> () -- the whole panel made again for the state (below)
 
@@ -197,6 +207,18 @@ local function refreshBar()
 	-- JOIN at a grill table while builder1's module is there
 	local join = table.find(JOIN_PLACES, S.place) ~= nil and folder:FindFirstChild(V.JoinModule) ~= nil
 	shell.joinChip.button.Visible = join
+	-- REQUEST GRILL at a table of GrillPlaces: its words and ring follow the server's state for the table
+	local chip = if S.tableKey ~= nil then grillAt[S.tableKey] else nil
+	if chip == TablesideNames.Chip.Asked then
+		shell.grillChip.text(V.GrillAskedText)
+		shell.grillChip.set(Ring.Lit)
+	elseif chip == TablesideNames.Chip.OrderFirst then
+		shell.grillChip.text(V.GrillOrderFirstText)
+		shell.grillChip.set(Ring.Disabled)
+	else
+		shell.grillChip.text(V.GrillText)
+		shell.grillChip.set(Ring.Rest)
+	end
 	shell.bar.refresh(open, n, held) -- the counters' words and rails and ORDER's words (OrderBar)
 end
 
@@ -333,7 +355,7 @@ end
 -- the panel's size and the list's (MenuShell.place) for the tabs on the track now
 local ordersOpen = false -- YOUR ORDERS opened by a tap on its heading while the fit folds it (answer 24)
 local function place()
-	shell.place(shownTabs, ordersOpen)
+	shell.place(shownTabs, ordersOpen, grillHere())
 end
 
 -- The tab track (MenuTabs.track): the tabs with something to list here for this player, a gated one only once its
@@ -543,6 +565,13 @@ remotes.onGiftResult(function(sent: boolean, reason: string?)
 	holdResult(sent, if words ~= nil then words else V.GiftRefused)
 end)
 
+remotes.onGrillState(function(key: string, chip: string)
+	grillAt[key] = chip
+	if key == S.tableKey then
+		refreshBar()
+	end
+end)
+
 -- ---------------------------------------------------------------- the bar and SEND
 own(shell.orderChip.button.Activated:Connect(function()
 	local key = S.tableKey
@@ -563,6 +592,14 @@ own(shell.checkChip.button.Activated:Connect(function()
 	remotes.check(key)
 	shell.checkChip.set(Ring.Lit)
 	task.delay(V.FlashSeconds, refreshBar)
+end))
+
+-- REQUEST GRILL: sent to the server, which answers with the chip's state (a second press cancels)
+own(shell.grillChip.button.Activated:Connect(function()
+	local key = S.tableKey
+	if key ~= nil and grillHere() then
+		remotes.grill(key)
+	end
 end))
 
 -- YOUR ORDERS' heading: a tap opens it while the fit has folded it to its heading, and folds it again

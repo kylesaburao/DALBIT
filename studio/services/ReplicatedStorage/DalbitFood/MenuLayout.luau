@@ -59,10 +59,10 @@ export type Layout = {
 	head: (shown: number, scroll: boolean?) -> (number, number),
 	chipsW: (shown: number) -> number,
 	list: (rows: number) -> number,
-	bar: (folded: boolean) -> number,
+	bar: (folded: boolean, grill: boolean?) -> number,
 	window: (lines: number) -> number,
 	orders: (lines: number) -> number,
-	fixed: (headH: number, lines: number, folded: boolean) -> number,
+	fixed: (headH: number, lines: number, folded: boolean, grill: boolean?) -> number,
 }
 
 -- the panel on a screen (MenuLayout.fit): its height, its list's height and rows, whether the tabs scroll, the head's
@@ -131,8 +131,8 @@ function MenuLayout.new(V: any, measure: Measure, trackH: (rows: number) -> numb
 		return rows * V.RowHeight + (rows - 1) * gap
 	end
 	-- the order bar, its rails shown or folded (OrderBarRules.layout)
-	function L.bar(folded: boolean): number
-		return OrderBarRules.layout(V, folded).height
+	function L.bar(folded: boolean, grill: boolean?): number
+		return OrderBarRules.layout(V, folded, grill).height
 	end
 	-- YOUR ORDERS' window `lines` order rows tall, and the section: its heading, RowGap, the window (0 lines: folded
 	-- down to its heading)
@@ -144,8 +144,8 @@ function MenuLayout.new(V: any, measure: Measure, trackH: (rows: number) -> numb
 	end
 	-- the panel's height less its item list: PanelPadding over and under, the head, the bar and YOUR ORDERS, the four
 	-- sections SectionGap apart
-	function L.fixed(headH: number, lines: number, folded: boolean): number
-		return 2 * V.PanelPadding + headH + L.bar(folded) + L.orders(lines) + 3 * V.SectionGap
+	function L.fixed(headH: number, lines: number, folded: boolean, grill: boolean?): number
+		return 2 * V.PanelPadding + headH + L.bar(folded, grill) + L.orders(lines) + 3 * V.SectionGap
 	end
 	return L
 end
@@ -155,11 +155,11 @@ end
 -- YOUR ORDERS folded to its heading unless `ordersOpen`) whose list
 -- reaches one card row, with the tabs in their grid, else in one scrolling row; failing that, the first that reaches
 -- MinListRows rows the same way; failing that, the last step's. The height passes maxH only when one row does not fit.
-function MenuLayout.fit(L: Layout, V: any, shown: number, maxH: number, ordersOpen: boolean?): Fit
+function MenuLayout.fit(L: Layout, V: any, shown: number, maxH: number, ordersOpen: boolean?, grill: boolean?): Fit
 	local canScroll = L.head(shown) > 1
 	local function at(lines: number, folded: boolean, scroll: boolean): Fit
 		local _, headH = L.head(shown, scroll)
-		local fixed = L.fixed(headH, lines, folded)
+		local fixed = L.fixed(headH, lines, folded, grill)
 		local rows = math.clamp(math.floor((maxH - fixed + V.RowGap) / (V.RowHeight + V.RowGap)), 1, V.ListRows)
 		local listH = L.list(rows)
 		return {
