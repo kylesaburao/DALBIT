@@ -10,7 +10,9 @@
 --
 -- The tools (brief 61 item 88; mech-design.md section 2): a press on an offer with a target (JobRules.offers) needs a work
 -- Tool out (ctx.heldTool, WorkGear.held: the server reads it, never the client's word), and the offer's tool when it names
--- one (WorkGearRules.toolOk); a Hold is checked as its Step. MATCH needs the CLOTH. A refusal takes, loses and locks
+-- one (WorkGearRules.toolOk); a Hold is checked as its Step. A held step's closing Do (holdAt set, on the cook's current
+-- step) is graded with any tool or none, since its hold began with the step's tool: switching or stowing the tool
+-- mid-hold is its release (brief 61 item 150); refused out of reach, it still ends the hold. MATCH needs the CLOTH. A refusal takes, loses and locks
 -- nothing (the client plays its own soft tick). An offer with no target (the bars, tableside, the front roles) is pressed
 -- with any tool or none.
 -- The presses (offer verbs): Cook (COOK at the ticket rail: the oldest Cook job in the entry's zones, its method by
@@ -356,6 +358,16 @@ local function validTaps(env: JobTypes.Env, taps: unknown): boolean
 	return true
 end
 
+-- whether a Do on offer closes the player's hold: a hold is on (holdAt) and the offer is the cook's current step
+local function closesHold(env: JobTypes.Env, p: JobTypes.PlayerJob, offer: JobRules.Offer): boolean
+	local cook, step = p.cook, offer.step
+	return p.holdAt ~= nil
+		and offer.verb == Offer.Step
+		and cook ~= nil
+		and step ~= nil
+		and JobRules.isNext(cook, step, env.ctx.W)
+end
+
 local function doPress(env: JobTypes.Env, p: JobTypes.PlayerJob, offerVerb: unknown, offerId: unknown): boolean
 	local front = env.ctx.front.press(p, offerId, offerVerb, function(at: Vector3): boolean
 		return inReach(env, p.player, at)
@@ -369,8 +381,15 @@ local function doPress(env: JobTypes.Env, p: JobTypes.PlayerJob, offerVerb: unkn
 	end
 	for _, o in JobOffers.offers(env, p) do
 		if o.id == offerId and o.verb == offerVerb then
-			if not inReach(env, p.player, o.at) or not toolPasses(env, p.player, o.target, o.tool) then
-				return false -- out of reach, or the wrong tool out: nothing taken
+			-- a held step's closing Do: its hold began with the step's tool (doHold), so it is graded wherever the tool is
+			local closing = closesHold(env, p, o)
+			if
+				not inReach(env, p.player, o.at) or (not closing and not toolPasses(env, p.player, o.target, o.tool))
+			then
+				if closing then
+					p.holdAt = nil -- out of reach: the hold still ends
+				end
+				return closing -- out of reach, or the wrong tool out: nothing taken
 			end
 			press(env, p, q, k, o)
 			return true
