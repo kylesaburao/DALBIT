@@ -103,10 +103,9 @@ end
 
 -- ---------------------------------------------------------------- the State
 
--- an offer as the use press reads it. WorkView.OfferRaw carries no tool or target yet (WorkView's offersOf keeps id,
--- verb, step, at and hold), so every offer reads as target-less and keeps its prompt until it does
+-- an offer as the use press reads it: an offer with no target keeps its prompt and is never aimed at
 local function offerOf(o: WorkView.OfferRaw): WorkToolsRules.Offer
-	return { id = o.id, verb = o.verb, step = o.step, at = o.at, hold = o.hold, tool = nil, target = nil }
+	return { id = o.id, verb = o.verb, step = o.step, at = o.at, hold = o.hold, tool = o.tool, target = o.target }
 end
 
 local function pickedPart(l: Live): BasePart?

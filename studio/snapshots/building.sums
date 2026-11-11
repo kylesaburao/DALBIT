@@ -35,8 +35,8 @@ Main count 577 checksum 614118857
 Main/Architecture count 944 checksum 991580886
 Main/Dining count 8526 checksum 453118673
 Main/Dining/Props count 1943 checksum 216257693
-Main/Hall count 1661 checksum 302835303
-Main/Hall/Props count 400 checksum 43631528
+Main/Hall count 1694 checksum 113832810
+Main/Hall/Props count 493 checksum 662035227
 Main/Kitchen count 307 checksum 500633571
 Main/Kitchen/Props count 180 checksum 541434430
 Main/Lobby count 91 checksum 93970204
@@ -53,4 +53,4 @@ Sound count 696 checksum 157493988
 Spawn count 1 checksum 928018657
 Stair count 56 checksum 230857394
 Structure count 443 checksum 967227558
-(total) count 55839 checksum 164495379
+(total) count 55965 checksum 682961077

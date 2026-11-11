@@ -17,8 +17,7 @@
 //! on the keep-outs it meets in f64; once its block is put on the lattice an end can move by up to half a thousandth
 //! of a stud (`crate::lattice`), so a check of the shipped pieces needs a tolerance at least that.
 //!
-//! `cut_panel` (a planar piece minus keep-outs, in its own plane) needs 2D polygon clipping and comes with the polygon
-//! crate.
+//! `cut_panel` (a planar piece minus keep-outs, in its own plane) needs 2D polygon clipping and is the `planar` crate's.
 
 use crate::error::{Result, non_negative};
 use crate::solid::polyhedron::{AXIS_EPS, Polyhedron, add_axis};
