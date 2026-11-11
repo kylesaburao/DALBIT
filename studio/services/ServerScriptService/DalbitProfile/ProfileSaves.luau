@@ -12,6 +12,9 @@
 --   leave(player, s): the leave (and shutdown) saves (ProfileLeave.settle: LeaveGrace, then up to LeaveRounds writes of
 --     LeaveTries tries LeaveGap apart). The state stays in `states`, taking grants, until they settle; a leave that
 --     can't save warns. Then the state goes, and s.left is set.
+--   flush(player, s): one write of what is unsaved now (waiting for one in flight) with SaveTries tries, for a caller that
+--     needs its entry saved before it goes on (the store's receipts and gift intents): (true) when it landed or there was
+--     nothing to write, (false, why) otherwise, with no store included.
 --   closeAll(): BindToClose's: leaves every state still here and waits (on events, not a poll) until every leave has
 --     settled.
 -- Deps: the store, the key, the server's publish, landed and states, ProfileRules and its values R, StoreRetry,
@@ -21,6 +24,7 @@
 -- LeaveRounds). ModuleScript at ServerScriptService.DalbitProfile.ProfileSaves. Mirror of
 -- studio/services/ServerScriptService/DalbitProfile/ProfileSaves.luau.
 local ProfileLeave = require("./ProfileLeave")
+local ProfileState = require("./ProfileState")
 
 type Retry = { tries: number, gap: number } -- StoreRetry's Retry
 -- the shared retry (ReplicatedStorage.DalbitShared.StoreRetry), passed in by the server
@@ -28,6 +32,7 @@ export type StoreRetry = {
 	save: (update: () -> any, retry: Retry, wait: (seconds: number) -> ()) -> (boolean, string?),
 }
 
+local NO_STORE = "no DataStore"
 local NO_TRANSFORM = "UpdateAsync returned without running the transform"
 -- the warnings: a refused purchase (the item, the player, its price), a failed scheduled save (the player, the error,
 -- AutosaveEvery) and a failed leave (the player, the error)
@@ -37,23 +42,9 @@ local NOT_SAVED_ON_LEAVING =
 	"DalbitProfile: profile of %s not saved on leaving (%s): its unsaved MOON and items are lost"
 local SAVE_WARNING = "save" -- the warned key of a failed scheduled save
 
--- the ProfileRules session's parts a write reads (ProfileRules.session)
-export type Ledger = { loaded: boolean, entries: { any }, equips: { [string]: any } }
-export type Session = { stored: any, ledger: Ledger }
--- the profile server's per-player state, the fields used here (the server's header lists them all)
-export type State = {
-	session: Session,
-	saving: boolean,
-	saveWaiters: { thread },
-	leaving: boolean,
-	left: boolean,
-	leftWaiters: { thread },
-	due: number?,
-	token: number,
-	equipsDirty: boolean,
-	welcomeSaved: boolean,
-	warned: { [string]: boolean },
-}
+-- the profile server's per-player state (ProfileState), the fields used here: the session's ledger and stored value, the
+-- save flags and the leave's
+export type State = ProfileState.State
 -- what a landed write settled (ProfileRules.saved): a refusal to toast, the held gifts delivered or cancelled
 export type Outcome = { notEnough: boolean, deliver: { any }, cancelled: { any } }
 -- ProfileRules' functions a write calls, with the rules' values R
@@ -85,6 +76,7 @@ export type Saves = {
 	schedule: (player: Player, s: State, delay: number) -> (),
 	leave: (player: Player, s: State) -> (),
 	closeAll: () -> (),
+	flush: (player: Player, s: State) -> (boolean, string?),
 }
 
 -- a thread parked on `list` until wakeAll; the caller rechecks its condition
@@ -250,7 +242,16 @@ function ProfileSaves.new(d: Deps): Saves
 		end
 	end
 
-	return { schedule = schedule, leave = leave, closeAll = closeAll }
+	-- a write of what is unsaved now, waiting for one in flight: true when it landed or there was nothing to write
+	local function flush(player: Player, s: State): (boolean, string?)
+		local store = d.store
+		if store == nil then
+			return false, NO_STORE
+		end
+		return write(store, player, s, saveRetry)
+	end
+
+	return { schedule = schedule, leave = leave, closeAll = closeAll, flush = flush }
 end
 
 return table.freeze(ProfileSaves)

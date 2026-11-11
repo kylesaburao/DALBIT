@@ -18,6 +18,10 @@
 -- State: this module owns one MenuCard set per panel body (the ScrollingFrame holding tab box b; weak keys), made at
 -- the first render so each item's model template is built once; each render ends its cards' connections and pending
 -- pictures (cards.clear) before the cards are drawn anew.
+-- A premium item (Catalogue.Sale.Robux, Kit.Store.Items) is listed by its slot beside the MOON items with its Robux price
+-- chip ("R$ 49"); BUY sends BuyRobux (Item, id) and SEND BuyRobux (Item, id, user id); GIFT shows only with the GIFT PASS
+-- held (or STAFF) and the player's own gifting policy on (State's canGift). The VIP set (Catalogue.Sale.Vip) is not here:
+-- OWNED lists it for VIP holders.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonShopTab. Mirror of studio/player/client/MoonShopTab.luau in the
 -- project folder.
 local Players = game:GetService("Players")
@@ -27,12 +31,14 @@ local HudText = require("./HudText")
 local MoonHudState = require("./MoonHudState")
 local MoonLook = require("./MoonLook")
 local MoonRules = require("./MoonRules")
+local MoonStoreRules = require("./MoonStoreRules")
 
 type Draw = MoonLook.Draw
 type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
 type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
 type CatalogueT = typeof(require(ReplicatedStorage.DalbitShared.Catalogue))
 type ProfilePartsT = typeof(require(ReplicatedStorage.DalbitProfile.ProfileParts))
+type ProfileMeshesT = typeof(require(ReplicatedStorage.DalbitProfile.ProfileMeshes))
 type MenuCardT = typeof(require(ReplicatedStorage.DalbitFood.MenuCard))
 
 -- the modules this tab finds by name: the shared folder's names module, the profile's parts, the shared card
@@ -40,8 +46,12 @@ local NAMES = table.freeze({
 	Shared = "DalbitShared",
 	PlaceNames = "PlaceNames",
 	ProfileParts = "ProfileParts",
+	ProfileMeshes = "ProfileMeshes",
 	MenuCard = "MenuCard",
 })
+
+-- the card template key's format for an item built from meshes
+local KEY = table.freeze({ Meshed = "%s.meshes" })
 
 local shared = ReplicatedStorage:WaitForChild(NAMES.Shared)
 local PlaceNames = require(shared:WaitForChild(NAMES.PlaceNames) :: ModuleScript) :: PlaceNamesT
@@ -50,6 +60,7 @@ type Display = typeof(Kit.Display)
 local Catalogue = require(shared:WaitForChild(PlaceNames.Catalogue) :: ModuleScript) :: CatalogueT
 local profileFolder = ReplicatedStorage:WaitForChild(Kit.Profile.Client.Folder)
 local ProfileParts = require(profileFolder:WaitForChild(NAMES.ProfileParts) :: ModuleScript) :: ProfilePartsT
+local ProfileMeshes = require(profileFolder:WaitForChild(NAMES.ProfileMeshes) :: ModuleScript) :: ProfileMeshesT
 local foodFolder = ReplicatedStorage:WaitForChild(Kit.Food.Menu.Folder)
 local MenuCard = require(foodFolder:WaitForChild(NAMES.MenuCard) :: ModuleScript) :: MenuCardT
 
@@ -59,6 +70,8 @@ local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
 local ROLE, RING = HudText.Role, HudText.RingRole
 local ACT, REQUEST = MoonRules.Act, Kit.Profile.Actions
 local COLUMNS: number = Kit.Food.Menu.Card.ShopColumns
+local STORE = MoonStoreRules.shopStore(Kit.Store, Catalogue.Sale)
+local BOUGHT = Kit.Store.Kinds.Item -- what a premium item is, in a BuyRobux request
 
 -- a card set scrolling in `body`, its looks read from Kit.Display by name (D)
 local function newCards(body: ScrollingFrame, D: Display)
@@ -90,10 +103,19 @@ local function cardsFor(body: ScrollingFrame, draw: Draw): Cards
 	return cards
 end
 
+-- a card's template key: the item's id, with the meshes' mark once its mesh template is ready (so a card drawn after
+-- that builds its preview from the meshes, and the parts template, if cached, is not reused)
+local function cardKey(id: string): string
+	if ProfileMeshes.session().get(id) ~= nil then
+		return string.format(KEY.Meshed, id)
+	end
+	return id
+end
+
 -- an item's model on show, built when its card first scrolls into view
 local function builder(id: string): () -> Model?
 	return function(): Model?
-		return ProfileParts.display(id, Kit, Catalogue)
+		return ProfileParts.display(id, Kit, Catalogue, ProfileMeshes.session())
 	end
 end
 
@@ -102,7 +124,11 @@ local function tapFor(a: MoonRules.Action, r: MoonRules.ShopItem, draw: Draw): (
 	local state, act = draw.state, a.act
 	if act == ACT.Buy then
 		return function()
-			draw.send(REQUEST.Buy, r.item)
+			if r.robux then
+				draw.send(REQUEST.BuyRobux, BOUGHT, r.item)
+			else
+				draw.send(REQUEST.Buy, r.item)
+			end
 		end
 	elseif act == ACT.Gift then
 		return function()
@@ -116,7 +142,11 @@ local function tapFor(a: MoonRules.Action, r: MoonRules.ShopItem, draw: Draw): (
 	elseif act == ACT.Send then
 		local target = a.target
 		return function()
-			draw.send(REQUEST.Gift, r.item, target)
+			if r.robux then
+				draw.send(REQUEST.BuyRobux, BOUGHT, r.item, target)
+			else
+				draw.send(REQUEST.Gift, r.item, target)
+			end
 			state.giftFor = nil
 			draw.render()
 		end
@@ -187,7 +217,7 @@ local function itemCard(cards: Cards, grid: Frame, cardBox: CardBox, order: numb
 	local look, state, V = draw.look, draw.state, draw.V
 	local picked = state.pickedItem == r.item
 	local card = cards.card(grid, cardBox, {
-		key = r.item,
+		key = cardKey(r.item),
 		name = r.name,
 		order = order,
 		wholeCard = true,
@@ -199,7 +229,7 @@ local function itemCard(cards: Cards, grid: Frame, cardBox: CardBox, order: numb
 	})
 	card.ring(if picked then RING.Lit elseif r.buy or r.gift then RING.Rest else RING.Disabled)
 	HudText.role(card.name, if picked then ROLE.Primary elseif r.gift then ROLE.Secondary else ROLE.Disabled)
-	look.label(card.footer, LEFT, ROLE.Secondary, MoonRules.price(r.price, V))
+	look.label(card.footer, LEFT, ROLE.Secondary, r.priceText)
 	if r.worn or r.owned then
 		look.label(card.footer, RIGHT, ROLE.Primary, if r.worn then V.Worn else V.Owned)
 	end
@@ -224,7 +254,7 @@ function MoonShopTab.render(b: Frame, draw: Draw)
 	local cardBox = cards.box(state.panelW - 2 * look.panelPad, COLUMNS, look.labelH)
 	local nextSection = look.sections(b)
 	local sec: Frame?, grid: Frame?, pickedSec: Frame?, pickedRow: MoonRules.ShopItem? = nil, nil, nil, nil
-	for i, row in MoonRules.shop(catalogue, view, V) do
+	for i, row in MoonRules.shop(catalogue, view, V, STORE) do
 		local heading = (row :: MoonRules.Heading).heading
 		if heading ~= nil then
 			local into = nextSection()

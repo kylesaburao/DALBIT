@@ -1,5 +1,8 @@
 -- The player profile's server (phase 6c1; docs/detail-notes/6c-design.md decisions 17-30, Kit.Profile): each player's
--- MOON points, cosmetics, stats, album and UMBRA discovery.
+-- MOON points, cosmetics, stats, album and UMBRA discovery. This script is the wiring; the parts it composes are
+-- ProfileState (the per-player state), ProfileConfig (what it publishes), ProfileLook (title and wearables),
+-- ProfileView (the State's JSON), ProfileSaves (the writes), ProfileRequests (the Request remote's admission),
+-- ProfileAreaRun and ProfileHooks (the earnings) and ProfileWatch (finding 6b's modules).
 --   Session: on joining, a ProfileRules session (the value stored at load plus this session's ledger), its id this
 --     server's JobId, the UserId and the join time. Times are the server clock (workspace:GetServerTimeNow(), Unix
 --     seconds, UTC), the clock builder2's meal ids carry. In Studio the JobId is "", so the per-night grants (a star
@@ -24,17 +27,10 @@
 --     equipped title's id, "" for none) and Client.UmbraAttribute; a grant's points as a Toast ("+20 MOON MEAL"), a
 --     rule's debit as one too ("-5 MOON SPILL").
 --   Earnings: DAILY on joining; VISIT, UMBRA found (and its badge) and Sky Garden nights from the area test
---     (ProfileAreas, each player's root every AreaTick); MEAL and CHEF, SPILL's debit, toasts, cards and stars met
---     from 6b's events
---     (Kit.Profile.Hooks), each hooked when it appears, so none needs to be there.
---   The title under the name (decision 23): a BillboardGui on each character's head (Kit.Profile.Title), set on equip
---     and on respawn; none without a title. It stands over any item worn on the head, raised when a big head's item
---     would reach it.
---   Wearables (decision 25, 6a-14): each equipped PIN, NECK, HEAD, FACE, POCKET and HAND item is built by
---     ProfileParts and welded to the character's rig part, one Model per slot under the character (Kit.Profile.Parts'
---     Model name), rebuilt when the slot's item changes, removed when it is cleared; built again on respawn and once
---     the character's appearance has loaded (its body parts and their scale are final then). Cosmetic: massless, no
---     collision. A rig part a character lacks wears nothing there.
+--     (ProfileAreaRun, each player's root every AreaTick); MEAL and CHEF, SPILL's debit, toasts, cards and stars met
+--     from 6b's events (ProfileHooks, Kit.Profile.Hooks), each hooked when it appears, so none needs to be there.
+--   The title under the name (decision 23) and the wearables (decision 25, 6a-14): ProfileLook, set on equip, on respawn
+--     and once the character's appearance has loaded.
 --   Table flair: the equipped CHOPSTICKS, CUP, PLATE and TONGS go to builder1's Setting (equip, the set keyed by
 --     Kit.Profile.Flair's values), which writes each as the FlairId of the owner's place (the Tongs on the table's
 --     ToolRest). TableDetail builds it from that id through ProfileParts.flairs, registered by ProfileFlair: here on the
@@ -43,40 +39,72 @@
 --     use every item the shop sells without owning it (ProfileRules.usable): their view shows those equips, the save
 --     never stores them, and when the attribute goes the session's equips of items they don't own are dropped
 --     (ProfileRules.revoke). GIFT still costs the giver MOON; earned things stay earned.
--- State's JSON, to its own player only (points and stats stay private): { balance: number, earned: number, owned:
--- [{ id, from (the giver's display name, absent unless a gift) }] in the catalogue's order, equipped: [{ slot, id }] in
--- Catalogue.Slots' order, album: [{ star, at (the card's time) }] oldest first, statRows: [{ group, name, value }] in
--- the STATS tab's order, saving: boolean (the store is known, so this session saves), welcome: boolean (true in the
--- one State that first shows the welcome), staff: boolean (STAFF: every sold item usable, none of it owned unless in
--- owned) }. Arrays throughout: JSON makes an empty table an array.
+--   Play multiplier (ProfileMultiplier, Kit.Store.Multiplier): VIP 1.5x, DOUBLE MOON 2x, both 3x, STAFF none, applied when
+--     a play grant is credited (ProfileRules.setFactor reads the passes held and STAFF at each credit), so the entry, the
+--     toast and State's `multiplier` carry the final value.
+--   ProfileApi (ProfileApiRuntime): the grants, sections and signals other systems use; grant() tells it each grant that
+--     lands, ProfileAreaRun each area entry, and the request and store paths each purchase.
+-- State's JSON (ProfileView), to its own player only (points and stats stay private).
 -- Script (RunContext Legacy) at ServerScriptService.DalbitProfile.Profile. Mirror of
 -- studio/services/ServerScriptService/DalbitProfile/Profile.server.luau in the project folder.
 local BadgeService = game:GetService("BadgeService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local PolicyService = game:GetService("PolicyService")
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local build = ServerStorage:WaitForChild("DalbitBuild")
-local P = require(build:WaitForChild("PlaceNames"))
+-- the instances this script finds by name: the build folder and its place names, the context plan, the rules' modules
+-- under ReplicatedStorage.DalbitProfile and the character's head
+local NAME = table.freeze({
+	Build = "DalbitBuild",
+	PlaceNames = "PlaceNames",
+	ContextPlan = "ContextPlan",
+	Rules = "ProfileRules",
+	Areas = "ProfileAreas",
+	Parts = "ProfileParts",
+	Meshes = "ProfileMeshes",
+	Flair = "ProfileFlair",
+	StoreRules = "StoreRules",
+	Head = "Head",
+})
+local build = ServerStorage:WaitForChild(NAME.Build)
+local P = require(build:WaitForChild(NAME.PlaceNames))
 local Kit = require(build:WaitForChild(P.Kit))
 local Catalogue = require(build:WaitForChild(P.Catalogue))
 local context = ServerStorage:WaitForChild(P.Context)
-local ContextPlan = require(context:WaitForChild("ContextPlan"))
+local ContextPlan = require(context:WaitForChild(NAME.ContextPlan))
 local SkyGardenPlan = require(context:WaitForChild(P.SkyGardenPlan))
 local SeoulShowPlan = require(ReplicatedStorage:WaitForChild(P.Shared):WaitForChild(Kit.ShowVenues.hanmadang.Plan))
 local K = Kit.Profile
 local C = K.Client
 local EN = Kit.Atmosphere.EventNights
 local folder = ReplicatedStorage:WaitForChild(C.Folder)
-local ProfileRules = require(folder:WaitForChild("ProfileRules"))
-local ProfileAreas = require(folder:WaitForChild("ProfileAreas"))
-local ProfileParts = require(folder:WaitForChild("ProfileParts"))
-local ProfileFlair = require(folder:WaitForChild("ProfileFlair"))
+local ProfileRules = require(folder:WaitForChild(NAME.Rules))
+local ProfileAreas = require(folder:WaitForChild(NAME.Areas))
+local ProfileParts = require(folder:WaitForChild(NAME.Parts))
+local ProfileMeshes = require(folder:WaitForChild(NAME.Meshes))
+local ProfileFlair = require(folder:WaitForChild(NAME.Flair))
+local StoreRules = require(folder:WaitForChild(NAME.StoreRules))
 local ProfileSaves = require("./ProfileSaves")
 local ProfileRequests = require("./ProfileRequests")
+local ProfileState = require("./ProfileState")
+local ProfileConfig = require("./ProfileConfig")
+local ProfileLook = require("./ProfileLook")
+local ProfileView = require("./ProfileView")
+local ProfileWatch = require("./ProfileWatch")
+local ProfileHooks = require("./ProfileHooks")
+local Store = require("./Store")
+local Moments = require("./Moments")
+local MomentsRuntime = require("./MomentsRuntime")
+local MomentRules = require("./MomentRules")
+local ProfileAreaRun = require("./ProfileAreaRun")
+local ProfileApi = require("./ProfileApi")
+local ProfileApiRuntime = require("./ProfileApiRuntime")
 local Limiter = require(ReplicatedStorage.DalbitShared.Limiter)
+local Scope = require(ReplicatedStorage.DalbitShared.Scope)
 -- the shared helpers' names under ReplicatedStorage
 local MODULE = table.freeze({ Shared = "DalbitShared", SayOnce = "SayOnce", StoreRetry = "StoreRetry" })
 local shared = ReplicatedStorage:WaitForChild(MODULE.Shared)
@@ -84,20 +112,10 @@ local SayOnce = require(shared:WaitForChild(MODULE.SayOnce))
 local StoreRetry = require(shared:WaitForChild(MODULE.StoreRetry))
 local H = K.Hooks
 
--- the wearable slots (a rig part to weld to) in the catalogue's order, and those worn on the head (the title stands over
--- them)
-local WEARABLE, ON_HEAD = {}, {}
-for _, slot in Catalogue.Slots do
-	local d = Catalogue.PartSlots[slot]
-	if d and d.on then
-		table.insert(WEARABLE, slot)
-		ON_HEAD[slot] = d.on == "Head" or nil
-	end
-end
-
 -- the star roster (builder4's Kit.Celeb.Stars), empty until it lands: no card or star grant holds without it
 local stars = Kit.Celeb and Kit.Celeb.Stars or nil
-local R = ProfileRules.new(K, Catalogue, stars)
+local storeRules = StoreRules.new(Kit.Store)
+local R = ProfileRules.new(K, Catalogue, stars, Kit.Store.VipPass, Kit.Store)
 
 local clubMin, clubMax = Kit.clubBox()
 local umbraMin, umbraMax = Kit.umbraBox()
@@ -113,53 +131,17 @@ local boxes = ProfileAreas.boxes({
 
 -- ---------------------------------------------------------------- the published values and the remotes
 
-local function fresh(className: string, name: string)
-	local old = folder:FindFirstChild(name)
-	if old then
-		old:Destroy()
-	end
-	local x = Instance.new(className)
-	x.Name = name
-	return x
-end
-
-do
-	local config = fresh("Configuration", C.Config)
-	-- every Client value, a list joined with commas (as the settings publish theirs)
-	for name, v in C do
-		config:SetAttribute(name, if type(v) == "table" then table.concat(v, ",") else v)
-	end
-	local items = {}
-	for _, item in Catalogue.List do
-		table.insert(items, { id = item.id, name = item.name, slot = item.slot, price = item.price,
-			earned = item.earn ~= nil })
-	end
-	local played = {}
-	for _, slot in Catalogue.Slots do
-		if Catalogue.Played[slot] then
-			table.insert(played, slot)
-		end
-	end
-	config:SetAttribute(C.CatalogueAttribute, HttpService:JSONEncode({ slots = Catalogue.Slots,
-		title = Catalogue.Title, played = played, items = items }))
-	config:SetAttribute(C.StatsAttribute, HttpService:JSONEncode({ groups = K.StatGroups, stats = K.Stats }))
-	local roster = {}
-	for id, star in stars or {} do
-		table.insert(roster, { id = id, name = star.name, group = star.group })
-	end
-	table.sort(roster, function(a, b)
-		return a.id < b.id
-	end)
-	config:SetAttribute(C.StarsAttribute, HttpService:JSONEncode(roster))
-	config.Parent = folder
-end
-
-local request = fresh("RemoteEvent", C.Request)
-request.Parent = folder
-local stateRemote = fresh("RemoteEvent", C.State)
-stateRemote.Parent = folder
-local toastRemote = fresh("RemoteEvent", C.Toast)
-toastRemote.Parent = folder
+local remotes = ProfileConfig.publish({
+	folder = folder,
+	Client = C,
+	Kit = Kit,
+	Catalogue = Catalogue,
+	stars = stars,
+	encode = function(value)
+		return HttpService:JSONEncode(value)
+	end,
+})
+local request, stateRemote, toastRemote = remotes.request, remotes.state, remotes.toast
 
 -- the store, or nil where DataStores can't be reached (a place not published)
 local okStore, store = pcall(DataStoreService.GetDataStore, DataStoreService, K.Store)
@@ -167,24 +149,22 @@ if not okStore then
 	store = nil
 end
 
+local scope = Scope.new() -- the server's connections to 6b's events; the server lives as long as they do
+local watcher = ProfileWatch.new(scope, warn)
+local watch, module = watcher.watch, watcher.module
+
 -- ---------------------------------------------------------------- 6b's modules, once they appear
 
 local Setting = nil -- builder1's ServerScriptService.DalbitFood.Setting: the table flair at the owner's seat
-local Celeb = nil   -- builder4's ServerScriptService.DalbitCeleb.Celeb: a held photocard
-local sky = nil     -- ReplicatedStorage.SkySync: the night count
+local Celeb = nil -- builder4's ServerScriptService.DalbitCeleb.Celeb: a held photocard
+local sky = nil -- ReplicatedStorage.SkySync: the night count
 
 -- ---------------------------------------------------------------- per player
 
--- per player: session (ProfileRules'), ready (the load has been tried: requests apply from then), saving (a save in
--- flight), saveWaiters (threads waiting for it to end), leaving (the player has left: the leave's saves own the state),
--- left (the leave has settled) and leftWaiters (threads waiting for that: BindToClose), due (os.clock of the next save,
--- nil when none is set), token (the save timer's), equipsDirty (an equip unsaved), title (the title shown, "" for none),
--- flairKey (the flair last sent to Setting), welcomeSent, welcomeSaved (a save granted the welcome), areas (entered
--- this session), umbraEntered, skyNight (the night last counted in the Sky Garden), warned (load and save warnings
--- given), worn (by wearable slot: { id, model, top (its highest point over its rig part's centre) }) and wornIn (the
--- character they are on)
-local states = {}
+local states: { [Player]: ProfileState.State } = {}
 local say = SayOnce.new(warn) -- the warnings that can repeat: a MOON event for a player with no state here
+local look =
+	ProfileLook.new({ Kit = Kit, Catalogue = Catalogue, ProfileParts = ProfileParts, Meshes = ProfileMeshes.session() })
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -195,6 +175,7 @@ local function keyOf(player: Player): string
 end
 
 local STAFF = Kit.Atmosphere.Staff.attribute
+local PASS_ATTRIBUTE = Kit.Store.PassAttributePrefix
 local function isStaff(player: Player): boolean
 	return player:GetAttribute(STAFF) == true
 end
@@ -217,7 +198,10 @@ end
 local function grantState(player, hook: string)
 	local s = stateOf(player)
 	if not s then
-		say(hook, "DalbitProfile: " .. hook .. " for " .. tostring(player) .. ", who has no profile here: its MOON is lost")
+		say(
+			hook,
+			"DalbitProfile: " .. hook .. " for " .. tostring(player) .. ", who has no profile here: its MOON is lost"
+		)
 	end
 	return s
 end
@@ -226,113 +210,20 @@ local function toast(player: Player, words: string)
 	toastRemote:FireClient(player, (string.gsub(words, "\u{00B7}", " "))) -- never a middle dot (the user's rule)
 end
 
--- the title's height over the head's centre: Title.Offset, or higher when an item on the head reaches the title's
--- bottom there (a scaled-up head's)
-local function titleOffset(s): number
-	local T = K.Title
-	local top = -math.huge
-	for slot, w in s.worn do
-		if ON_HEAD[slot] and w.top then
-			top = math.max(top, w.top)
-		end
-	end
-	return math.max(T.Offset, top + T.Height / 2)
-end
-
-local function showTitle(player: Player, s)
-	local character = player.Character
-	local head = character and character:FindFirstChild("Head")
-	if not head then
-		return
-	end
-	local T = K.Title
-	local gui = head:FindFirstChild(T.Name)
-	local item = Catalogue.Items[s.title or ""]
-	if not item then
-		if gui then
-			gui:Destroy()
-		end
-		return
-	end
-	if not gui then
-		gui = Instance.new("BillboardGui")
-		gui.Name = T.Name
-		gui.Size = UDim2.new(T.Width, 0, T.Height, 0)
-		gui.MaxDistance = T.MaxDistance
-		gui.LightInfluence = 0 -- an LED's light, never shaded by the room
-		gui.Adornee = head
-		local label = Instance.new("TextLabel")
-		label.Name = "Label"
-		label.Size = UDim2.fromScale(1, 1) -- the whole billboard
-		label.BackgroundTransparency = 1 -- no plate: the words alone
-		label.TextScaled = true
-		label.FontFace = Font.new(Kit.Display.LabelFont, Enum.FontWeight[Kit.Display.LabelFontWeight])
-		label.TextColor3 = Kit.Display.Led
-		label.TextStrokeColor3 = Kit.Display.Glass
-		label.TextStrokeTransparency = Kit.Display.GlassTransparency
-		label.Parent = gui
-		gui.Parent = head
-	end
-	gui.StudsOffset = Vector3.new(0, titleOffset(s), 0)
-	gui.Label.Text = item.name
-end
-
--- the equipped wearables on the player's character (the view's equips): each slot's Model rebuilt when its item
--- changes or its Model is gone, removed when cleared; fresh, every one rebuilt (a new character, or its appearance
--- loaded). An item whose rig part is missing is tried again at the next call
-local function wear(player: Player, s, v, fresh: boolean?)
-	local character = player.Character
-	if not character then
-		return
-	end
-	if fresh or s.wornIn ~= character then
-		for _, w in s.worn do
-			w.model:Destroy()
-		end
-		table.clear(s.worn)
-		s.wornIn = character
-	end
-	for _, slot in WEARABLE do
-		local want = v.equipped[slot]
-		local cur = s.worn[slot]
-		if cur and (cur.id ~= want or cur.model.Parent ~= character) then
-			cur.model:Destroy()
-			s.worn[slot] = nil
-			cur = nil
-		end
-		if want and not cur then
-			local ok, model, top = pcall(ProfileParts.wear, character, want, Kit, Catalogue)
-			if ok and model then
-				model.Parent = character
-				s.worn[slot] = { id = want, model = model, top = top }
-			elseif not ok then
-				warn("DalbitProfile: " .. want .. " on " .. player.Name .. ": " .. tostring(model))
-			end
-		end
-	end
-end
-
--- the table flair Setting.equip takes (ProfileParts.flairSet) and a key for it
-local function flairOf(v)
-	local set, parts = ProfileParts.flairSet(Kit, v.equipped), {}
-	for name, id in set do
-		table.insert(parts, name .. "=" .. id)
-	end
-	table.sort(parts)
-	return set, table.concat(parts, ",")
-end
-
 -- what others see and what other scripts read: the title, UMBRA found, the table flair
 local function applyPublic(player: Player, s, v)
-	wear(player, s, v)
+	look.wear(player, s, v)
 	local title = v.equipped[Catalogue.Title] or ""
 	if title ~= s.title then
 		s.title = title
 		player:SetAttribute(C.TitleAttribute, title)
 	end
-	showTitle(player, s)
+	look.showTitle(player, s)
 	player:SetAttribute(C.UmbraAttribute, v.umbra ~= nil)
-	local set, key = flairOf(v)
+	for _, key in storeRules.passKeys() do
+		player:SetAttribute(PASS_ATTRIBUTE .. key, v.passes[key] ~= nil) -- the held passes, for the other systems
+	end
+	local set, key = look.flairOf(v)
 	if Setting and key ~= s.flairKey then
 		s.flairKey = key
 		local ok, err = pcall(Setting.equip, player, set)
@@ -342,37 +233,25 @@ local function applyPublic(player: Player, s, v)
 	end
 end
 
--- the player's State as JSON (the shape in the header)
-local function viewJson(s, v, welcome: boolean, staff: boolean): string
-	local owned, equipped, album = {}, {}, {}
-	for _, item in Catalogue.List do
-		if v.owned[item.id] then
-			table.insert(owned, { id = item.id, from = v.gifts[item.id] })
-		end
-	end
-	for _, slot in Catalogue.Slots do
-		if v.equipped[slot] then
-			table.insert(equipped, { slot = slot, id = v.equipped[slot] })
-		end
-	end
-	for star, at in v.album do
-		table.insert(album, { star = star, at = at })
-	end
-	table.sort(album, function(a, b)
-		return if a.at ~= b.at then a.at < b.at else a.star < b.star
-	end)
-	return HttpService:JSONEncode({
-		balance = v.balance,
-		earned = v.earned,
-		owned = owned,
-		equipped = equipped,
-		album = album,
-		statRows = ProfileRules.statRows(v, R),
-		saving = s.session.ledger.loaded,
-		welcome = welcome,
-		staff = staff,
-	})
-end
+-- the bought moments (MomentsRuntime.start, after the store): nil until then
+local moments: Moments.Moments? = nil
+local NO_MOMENTS = MomentRules.view(nil, {}, false, false)
+
+local viewDeps: ProfileView.Deps = {
+	encode = function(value)
+		return HttpService:JSONEncode(value)
+	end,
+	Catalogue = Catalogue,
+	Rules = ProfileRules,
+	R = R,
+	passKeys = storeRules.passKeys(),
+	multiplier = R.multiplier,
+	momentsOf = function(v, staff: boolean)
+		return if moments ~= nil then moments.view(v, staff) else NO_MOMENTS
+	end,
+}
+
+local mayGift: (buyerId: number, recipientId: number) -> boolean -- the store's (set where it is made, below)
 
 local function publish(player: Player, s)
 	if states[player] ~= s or s.leaving then
@@ -385,7 +264,17 @@ local function publish(player: Player, s)
 		s.welcomeSent = true
 		toast(player, string.format(K.PointsToast, K.Earn.Welcome, K.ToastWords.Welcome))
 	end
-	stateRemote:FireClient(player, viewJson(s, v, welcome, isStaff(player)))
+	stateRemote:FireClient(
+		player,
+		ProfileView.json(
+			viewDeps,
+			v,
+			s.session.ledger.loaded,
+			welcome,
+			isStaff(player),
+			mayGift(player.UserId, player.UserId)
+		)
+	)
 end
 
 local schedule -- ProfileSaves' (below)
@@ -442,23 +331,203 @@ local function changed(player: Player, s)
 	publish(player, s)
 end
 
+-- ---------------------------------------------------------------- the Robux store
+
+-- the Player of a UserId whose profile is loaded here, with its state: nil while it loads, after a failed load or on leaving
+local function liveState(userId: number)
+	local player = Players:GetPlayerByUserId(userId)
+	local s = if player ~= nil then states[player] else nil
+	if player == nil or s == nil or not s.ready or s.leaving or not s.session.ledger.loaded then
+		return nil, nil
+	end
+	return player, s
+end
+
+local api -- ProfileApiRuntime's (below, once grant exists): the signals' firing
+local NO_STORE = "no DataStore"
+local EVENT_ITEM, EVENT_MOON = "Item", "Moon" -- Store's notify kinds (StoreTypes.Event)
+local disconnects = {}
+local robux = Store.new({
+	cfg = Kit.Store,
+	rules = storeRules,
+	Rules = ProfileRules,
+	R = R,
+	market = {
+		userOwnsPass = function(userId, passId)
+			return MarketplaceService:UserOwnsGamePassAsync(userId, passId)
+		end,
+		promptProduct = function(player, productId)
+			MarketplaceService:PromptProductPurchase(player, productId)
+		end,
+		promptPass = function(player, passId)
+			MarketplaceService:PromptGamePassPurchase(player, passId)
+		end,
+		onPassFinished = function(cb)
+			local conn = MarketplaceService.PromptGamePassPurchaseFinished:Connect(cb)
+			return function()
+				conn:Disconnect()
+			end
+		end,
+		onProductFinished = function(cb)
+			local conn = MarketplaceService.PromptProductPurchaseFinished:Connect(cb)
+			return function()
+				conn:Disconnect()
+			end
+		end,
+		setReceiptHandler = function(cb)
+			MarketplaceService.ProcessReceipt = cb
+		end,
+	},
+	data = {
+		get = function(key)
+			assert(store ~= nil, NO_STORE)
+			return store:GetAsync(key)
+		end,
+		update = function(key, transform)
+			assert(store ~= nil, NO_STORE)
+			return store:UpdateAsync(key, transform)
+		end,
+	},
+	sessions = {
+		live = function(userId)
+			local _, s = liveState(userId)
+			if s == nil then
+				return nil
+			end
+			return {
+				session = s.session,
+				view = function()
+					return (ProfileRules.view(s.session, R))
+				end,
+			}
+		end,
+		player = function(userId)
+			return Players:GetPlayerByUserId(userId)
+		end,
+		flush = function(userId)
+			local player, s = liveState(userId)
+			return player ~= nil and (saves.flush(player, s))
+		end,
+		changed = function(userId)
+			local player, s = liveState(userId)
+			if player ~= nil then
+				changed(player, s)
+			end
+		end,
+		notify = function(userId, event)
+			local player, s = liveState(userId)
+			if player == nil then
+				return
+			end
+			if event.from ~= nil and (event.kind == EVENT_ITEM or event.kind == EVENT_MOON) then
+				toast(player, string.format(K.GiftToast, event.from))
+			elseif event.kind == EVENT_MOON and event.moon ~= nil then
+				toast(player, string.format(K.PointsToast, event.moon, K.ToastWords.Pack))
+			end
+			publish(player, s)
+			if event.kind == EVENT_ITEM and event.item ~= nil then
+				local buyer = if event.buyer ~= nil then Players:GetPlayerByUserId(event.buyer) else nil
+				api.storeItem(player, s, event.item, event.from ~= nil, buyer)
+			elseif event.kind == EVENT_MOON and event.moon ~= nil then
+				api.storeMoon(player, s, event.moon, event.item)
+			end
+		end,
+		isStaff = function(userId)
+			local player = Players:GetPlayerByUserId(userId)
+			return player ~= nil and isStaff(player)
+		end,
+		nameOf = function(userId)
+			local player = Players:GetPlayerByUserId(userId)
+			return if player ~= nil then player.DisplayName else nil
+		end,
+		userId = function(player)
+			return player.UserId
+		end,
+	},
+	policyOf = function(userId)
+		local player = Players:GetPlayerByUserId(userId)
+		assert(player ~= nil, "player is gone")
+		return PolicyService:GetPolicyInfoForPlayerAsync(player)
+	end,
+	key = function(userId)
+		return K.KeyPrefix .. userId
+	end,
+	StoreRetry = StoreRetry,
+	wait = task.wait,
+	say = SayOnce.new(warn),
+	Decision = {
+		Granted = Enum.ProductPurchaseDecision.PurchaseGranted,
+		NotProcessedYet = Enum.ProductPurchaseDecision.NotProcessedYet,
+	},
+	momentOk = function(kind: string, userId: number): (boolean, string?)
+		if moments == nil then
+			return false, nil
+		end
+		return moments.canBuy(kind, userId)
+	end,
+	disconnects = disconnects,
+})
+mayGift = robux.mayGift
+robux.start()
+for _, disconnect in disconnects do
+	scope:add(disconnect)
+end
+local saySkipped = SayOnce.new(warn)
+moments = MomentsRuntime.start({
+	cfg = Kit.Store,
+	watch = watch,
+	scope = scope,
+	store = robux,
+	ProfileRules = ProfileRules,
+	R = R,
+	liveState = liveState,
+	changed = changed,
+	publishAll = function()
+		for player, s in states do
+			if s.ready then
+				publish(player, s)
+			end
+		end
+	end,
+	now = now,
+	say = SayOnce.new(warn),
+})
+
 -- a grant rule's result: its points toasted (a rule's debit, SPILL's price, toasted as taken), the change published
 local function grant(player: Player, s, ok, e): boolean
 	if not ok then
 		return false
 	end
+	api.landed(player, e)
 	if s.leaving then
 		changed(player, s) -- counted and saved by the leave; nobody to toast
 		return true
 	end
 	if type(e) == "table" and (e.points or 0) > 0 then
-		toast(player, string.format(K.PointsToast, e.points, K.ToastWords[e.kind] or ""))
+		toast(player, string.format(K.PointsToast, e.points, e.word or K.ToastWords[e.kind] or ""))
 	elseif type(e) == "table" and (e.price or 0) > 0 then
 		toast(player, string.format(K.DebitToast, e.price, K.ToastWords[e.kind] or ""))
 	end
 	changed(player, s)
 	return true
 end
+
+-- ProfileApi: its grants and sections through this server's grant and changed, and its signals fired as they land
+api = ProfileApiRuntime.new({
+	api = ProfileApi,
+	Rules = ProfileRules,
+	R = R,
+	Catalogue = Catalogue,
+	roles = ProfileApiRuntime.rolesOf(Kit.Npc.Staff),
+	stateOf = stateOf,
+	viewOf = function(player: Player, s)
+		return (viewOf(player, s))
+	end,
+	isStaff = isStaff,
+	grant = grant,
+	changed = changed,
+	say = say,
+})
 
 -- the night count (SkySync's): the night under way, and whether it is dark
 local function night(): (number, boolean)
@@ -485,6 +554,7 @@ local function retryLoad(player: Player, s)
 		if ok and states[player] == s and not s.session.ledger.loaded then
 			ProfileRules.loaded(s.session, ProfileRules.decode(raw, R))
 			changed(player, s)
+			api.loaded(player, s)
 			return
 		end
 	end
@@ -495,11 +565,10 @@ local function join(player: Player)
 		return
 	end
 	local id = string.format("%s:%d:%d", game.JobId, player.UserId, math.floor(now() * 1000))
-	local s = { session = ProfileRules.session(id, nil, false), ready = false, saving = false, saveWaiters = {},
-		leaving = false, left = false, leftWaiters = {}, due = nil, token = 0, equipsDirty = false,
-		title = nil, flairKey = nil,
-		welcomeSent = false, welcomeSaved = false, areas = {}, umbraEntered = false, skyNight = nil, warned = {},
-		worn = {}, wornIn = nil }
+	local s = ProfileState.new(ProfileRules.session(id, nil, false))
+	ProfileRules.setFactor(s.session, function(): number
+		return R.multiplier.of((viewOf(player, s)).passes, isStaff(player))
+	end)
 	states[player] = s
 	local ok, raw = false, nil
 	if store then
@@ -520,14 +589,30 @@ local function join(player: Player)
 			schedule(player, s, K.SaveDelay) -- a first-ever profile: its welcome is saved even if nothing else is
 		end
 	else
-		warn("DalbitProfile: profile of " .. player.Name .. " not loaded (" .. tostring(raw or "no DataStore")
-			.. "): this session's points and items work, saving off" .. (if store then ", retried every "
-			.. K.RetryEvery .. " s" else ""))
+		warn(
+			"DalbitProfile: profile of "
+				.. player.Name
+				.. " not loaded ("
+				.. tostring(raw or "no DataStore")
+				.. "): this session's points and items work, saving off"
+				.. (if store then ", retried every " .. K.RetryEvery .. " s" else "")
+		)
 		if store then
 			task.spawn(retryLoad, player, s)
 		end
 	end
 	s.ready = true
+	if s.session.ledger.loaded then
+		api.loaded(player, s)
+	end
+	if moments ~= nil then
+		moments.playerReady(player.UserId)
+	end
+	-- the player's policy and passes, which ask Roblox; the State is sent again once they are known (canGift)
+	task.spawn(function()
+		robux.join(player.UserId)
+		publish(player, s)
+	end)
 	if not grant(player, s, ProfileRules.daily(s.session, now(), R)) then
 		publish(player, s)
 	end
@@ -548,6 +633,32 @@ local function hold(player: Player, s, star)
 	end
 end
 
+-- a GIFT request: the sender pays for an item to a player in this server (ProfileRules.gift)
+local function giftTo(player: Player, s, id: string, userId: number, t: number)
+	local target = Players:GetPlayerByUserId(userId)
+	local ts = target and stateOf(target)
+	if not ts then
+		return
+	end
+	local gave, _, _, isHeld = ProfileRules.gift(s.session, ts.session, id, player.DisplayName, t, R, store ~= nil)
+	if not gave then
+		return
+	end
+	changed(player, s)
+	api.purchased(player, id, ProfileApi.Currency.Moon, true)
+	if isHeld == true then
+		schedule(player, s, 0) -- the payment's save at once: the gift lands when it does (landed)
+	else
+		changed(target, ts)
+		toast(target, string.format(K.GiftToast, player.DisplayName))
+	end
+end
+
+-- a BuyRobux request's optional recipient: nil, or a whole number
+local function isUserId(x): boolean
+	return x == nil or (type(x) == "number" and x == math.floor(x))
+end
+
 -- the Request remote's actions, their gaps and the per-player limiter (ProfileRequests.admit); a dropped request's
 -- warning, once per reason; PlayerRemoving forgets a leaving player
 local ACTION = Kit.Profile.Actions
@@ -555,7 +666,7 @@ local requestGaps = ProfileRequests.requestGaps(ACTION, C.ServerGap)
 local requests: Limiter.Limiter<Player> = Limiter.new(requestGaps, SayOnce.new(warn))
 local sayDropped = SayOnce.new(warn)
 
-request.OnServerEvent:Connect(function(player, action, a, b)
+scope:add(request.OnServerEvent:Connect(function(player, action, a, b, c)
 	local name = ProfileRequests.admit(action, requestGaps, function(act: string): boolean
 		return requests.allow(player, act, os.clock())
 	end, sayDropped)
@@ -570,25 +681,10 @@ request.OnServerEvent:Connect(function(player, action, a, b)
 	if name == ACTION.Buy and type(a) == "string" then
 		if ProfileRules.buy(s.session, a, t, R) then
 			changed(player, s)
+			api.purchased(player, a, ProfileApi.Currency.Moon, false)
 		end
 	elseif name == ACTION.Gift and type(a) == "string" and type(b) == "number" and b == math.floor(b) then
-		local target = Players:GetPlayerByUserId(b)
-		local ts = target and stateOf(target)
-		local ok, held = false, false
-		if ts then
-			local gave, _, _, isHeld =
-				ProfileRules.gift(s.session, ts.session, a, player.DisplayName, t, R, store ~= nil)
-			ok, held = gave, isHeld == true
-		end
-		if ok then
-			changed(player, s)
-			if held then
-				schedule(player, s, 0) -- the payment's save at once: the gift lands when it does (landed)
-			else
-				changed(target, ts)
-				toast(target, string.format(K.GiftToast, player.DisplayName))
-			end
-		end
+		giftTo(player, s, a, b, t)
 	elseif name == ACTION.Equip and type(a) == "string" and (b == nil or type(b) == "string") then
 		if ProfileRules.equip(s.session, a, b, t, R, isStaff(player)) then
 			s.equipsDirty = true
@@ -596,203 +692,62 @@ request.OnServerEvent:Connect(function(player, action, a, b)
 		end
 	elseif name == ACTION.Hold and (a == nil or type(a) == "string") then
 		hold(player, s, a)
-	end
-end)
-
--- ---------------------------------------------------------------- the area test
-
-local function enterArea(player: Player, s, area: string)
-	if not s.areas[area] then
-		s.areas[area] = true
-		grant(player, s, ProfileRules.visit(s.session, area, now(), R))
-	end
-	if area == "Umbra" and not s.umbraEntered then
-		s.umbraEntered = true
-		grant(player, s, ProfileRules.umbra(s.session, now(), R))
-		-- the badge on each session's first entry while it has an id: awarding a held badge changes nothing, and a
-		-- player whose award failed once gets it on the next visit
-		if K.UmbraBadgeId ~= 0 then
-			task.spawn(function()
-				local ok, err = pcall(BadgeService.AwardBadge, BadgeService, player.UserId, K.UmbraBadgeId)
-				if not ok then
-					warn("DalbitProfile: UMBRA FOUND badge for " .. player.Name .. ": " .. tostring(err))
-				end
-			end)
-		end
-	end
-	if area == "SkyGarden" then
-		local count, dark = night()
-		-- a night in the garden (CLOUD WATCHER): only while the night is dark, once per night
-		if dark and s.skyNight ~= count then
-			s.skyNight = count
-			grant(player, s, ProfileRules.skyGarden(s.session, game.JobId, count, now(), R))
-		end
-	end
-end
-
-task.spawn(function()
-	while true do
-		task.wait(K.AreaTick)
-		for player, s in states do
-			local character = s.ready and not s.leaving and player.Character
-			local root = character and character:FindFirstChild("HumanoidRootPart")
-			local area = root and ProfileAreas.areaOf(root.Position, boxes)
-			if area then
-				enterArea(player, s, area)
+	elseif name == ACTION.FreeMoment then
+		if moments ~= nil then
+			local ok, reason = moments.freeRequest(player.UserId)
+			if not ok then
+				saySkipped(
+					"FreeMoment:" .. tostring(reason),
+					"DalbitProfile: a FreeMoment request is refused: " .. tostring(reason)
+				)
 			end
 		end
+	elseif name == ACTION.BuyRobux and type(a) == "string" and type(b) == "string" and isUserId(c) then
+		local ok, reason = robux.buy(player.UserId, a, b, c)
+		if not ok then
+			saySkipped(
+				"BuyRobux:" .. tostring(reason),
+				"DalbitProfile: a BuyRobux request is not prompted: " .. tostring(reason)
+			)
+		end
 	end
-end)
+end))
 
--- ---------------------------------------------------------------- 6b's hooks
+-- ---------------------------------------------------------------- the area test and 6b's hooks
 
--- Watch for the instance at a dotted path (Kit.Profile.Hooks) and call onFound with it whenever it appears, again if
--- it (or a folder on its path) is replaced; it never waits on anything.
-local function watch(path: string, onFound: (Instance) -> ())
-	local names = string.split(path, ".")
-	local function step(parent: Instance, i: number)
-		if i > #names then
-			onFound(parent)
-			return
+ProfileAreaRun.start({
+	K = K,
+	states = states,
+	boxes = boxes,
+	Areas = ProfileAreas,
+	Rules = ProfileRules,
+	R = R,
+	grant = grant,
+	night = night,
+	now = now,
+	serverId = game.JobId,
+	enter = function(player: Player, s, area: string)
+		api.enter(player, s, area)
+	end,
+	badge = function(player: Player, badgeId: number)
+		local ok, err = pcall(BadgeService.AwardBadge, BadgeService, player.UserId, badgeId)
+		if not ok then
+			warn("DalbitProfile: UMBRA FOUND badge for " .. player.Name .. ": " .. tostring(err))
 		end
-		local conn
-		local function try(child: Instance)
-			if not conn or child.Name ~= names[i] then
-				return
-			end
-			conn:Disconnect()
-			conn = nil
-			local gone
-			gone = child.AncestryChanged:Connect(function()
-				if child.Parent ~= parent then
-					gone:Disconnect()
-					step(parent, i) -- look for its replacement under the same parent
-				end
-			end)
-			step(child, i + 1)
-		end
-		conn = parent.ChildAdded:Connect(try)
-		local found = parent:FindFirstChild(names[i])
-		if found then
-			try(found)
-		end
-	end
-	step(game:GetService(names[1]), 2)
-end
+	end,
+})
 
--- a ModuleScript's table, or nil: a module that errors, or lacks a function in needs, is left out with one warning
--- (naming what it lacks) per module instance
-local unused = setmetatable({}, { __mode = "k" })
-local function module(m: Instance, needs: { string })
-	if not m:IsA("ModuleScript") then
-		return nil
-	end
-	local ok, t = pcall(require, m)
-	local why
-	if ok and type(t) == "table" then
-		local missing = {}
-		for _, fn in needs do
-			if type(t[fn]) ~= "function" then
-				table.insert(missing, fn)
-			end
-		end
-		if #missing == 0 then
-			return t
-		end
-		why = "it lacks " .. table.concat(missing, ", ")
-	else
-		why = tostring(t)
-	end
-	if not unused[m] then
-		unused[m] = true
-		warn("DalbitProfile: " .. m:GetFullName() .. " not used: " .. why)
-	end
-	return nil
-end
-
--- MEAL and CHEF (builder2): (player, mealId "<tableKey>:<userId>:<sitting start ms>", { items, bites, checked, chef =
--- { grilled, burnt }, left = when the player left the seat, the server clock's seconds })
-watch(H.MealComplete, function(e)
-	if not e:IsA("BindableEvent") then
-		return
-	end
-	e.Event:Connect(function(player, mealId, info)
-		local s = grantState(player, H.MealComplete)
-		if not s or type(mealId) ~= "string" or type(info) ~= "table" then
-			return
-		end
-		local tableKey, startMs = string.match(mealId, "^(.+):[^:]*:([^:]*)$")
-		if not tableKey then
-			return
-		end
-		local start = tonumber(startMs)
-		grant(player, s, ProfileRules.meal(s.session, { id = mealId, seat = tableKey, bites = info.bites,
-			start = start and start / 1000, left = info.left }, now(), R)) -- the ms to the server clock's seconds
-		local chef = info.chef
-		if type(chef) == "table" then
-			local ev = { id = mealId, checked = info.checked == true, grilled = chef.grilled, burnt = chef.burnt }
-			grant(player, s, ProfileRules.chef(s.session, ev, now(), R))
-		end
-	end)
-end)
-
--- SPILL (builder2's FoodMeals): (player, mealId, count), each spill in a meal; the rule takes its MOON back once
-watch(H.Spill, function(e)
-	if not e:IsA("BindableEvent") then
-		return
-	end
-	e.Event:Connect(function(player, mealId, n)
-		local s = grantState(player, H.Spill)
-		if s and type(mealId) == "string" and type(n) == "number" then
-			grant(player, s, ProfileRules.spill(s.session, { id = mealId, count = n }, now(), R))
-		end
-	end)
-end)
-
--- a toast (builder2): (tableKey or nil for a standing toast, players, count clinking with NPCs, kind "Toast" or
--- "Tower", counted alike, meals: meals[i] players[i]'s served meal's id or false). Only a toast during a meal earns
--- Toast, each meal's first (review F3-04, the user: "the toast's +5 MOON pays only during a meal"); every one counts,
--- and at a table the count is FULL TABLE's
-watch(H.ToastDone, function(e)
-	if not e:IsA("BindableEvent") then
-		return
-	end
-	e.Event:Connect(function(key, players, count, _kind, meals)
-		if type(players) ~= "table" then
-			return
-		end
-		local atTable = if type(key) == "string" and type(count) == "number" then count else nil
-		for i, player in players do
-			local s = grantState(player, H.ToastDone)
-			if s then
-				local meal = if type(meals) == "table" then meals[i] else nil
-				local ev = { meal = if type(meal) == "string" then meal else nil, atTable = atTable }
-				grant(player, s, ProfileRules.toast(s.session, ev, now(), R))
-			end
-		end
-	end)
-end)
-
--- a photocard given (builder4): (player, starId), the album's card and the star met (an autograph)
-watch(H.CardGranted, function(e)
-	if not e:IsA("BindableEvent") then
-		return
-	end
-	e.Event:Connect(function(player, star)
-		local s = grantState(player, H.CardGranted)
-		if s and type(star) == "string" then
-			grant(player, s, ProfileRules.card(s.session, star, now(), R))
-			met(player, star)
-		end
-	end)
-end)
-
--- a toast with a star (builder4): (player, starId), the star met
-watch(H.ToastedWith, function(e)
-	if e:IsA("BindableEvent") then
-		e.Event:Connect(met)
-	end
-end)
+ProfileHooks.connect({
+	H = H,
+	watch = watch,
+	scope = scope,
+	Rules = ProfileRules,
+	R = R,
+	now = now,
+	grantState = grantState,
+	grant = grant,
+	met = met,
+})
 
 -- gift orders (builder2's FoodBus): the menu's SEND chip is free; a gift goes out when its sender is a player in this
 -- server, and only a malformed call is refused
@@ -874,24 +829,29 @@ local _ = Shifts -- unhooked until 6c2
 
 -- a character's wearables built afresh and its title shown, once its head is there (Title.HeadWait at most)
 local function dressCharacter(player: Player, character: Model)
-	local head = character:WaitForChild("Head", K.Title.HeadWait)
+	local head = character:WaitForChild(NAME.Head, K.Title.HeadWait)
 	local s = stateOf(player)
 	if head and s and player.Character == character then
-		wear(player, s, (viewOf(player, s)), true)
-		showTitle(player, s)
+		look.wear(player, s, (viewOf(player, s)), true)
+		look.showTitle(player, s)
 	end
 end
 
+-- a player's own connections, cleaned when they leave (the server's `scope` lives as long as the server)
+local playerScopes: { [Player]: Scope.Scope } = {}
+
 local function track(player: Player)
-	player.CharacterAdded:Connect(function(character)
+	local mine = Scope.new()
+	playerScopes[player] = mine
+	mine:add(player.CharacterAdded:Connect(function(character)
 		dressCharacter(player, character)
-	end)
+	end))
 	-- the appearance loaded: the body parts and their scale are final, so the welded pieces are fitted again
-	player.CharacterAppearanceLoaded:Connect(function(character)
+	mine:add(player.CharacterAppearanceLoaded:Connect(function(character)
 		dressCharacter(player, character)
-	end)
+	end))
 	-- STAFF granted or revoked: on revoke the equips of items not owned go; either way the view changes
-	player:GetAttributeChangedSignal(STAFF):Connect(function()
+	mine:add(player:GetAttributeChangedSignal(STAFF):Connect(function()
 		local s = stateOf(player)
 		if not s then
 			return
@@ -900,17 +860,23 @@ local function track(player: Player)
 			ProfileRules.revoke(s.session, R)
 		end
 		publish(player, s)
-	end)
+	end))
 	join(player)
 end
 
-Players.PlayerAdded:Connect(track)
+scope:add(Players.PlayerAdded:Connect(track))
 for _, player in Players:GetPlayers() do
 	task.spawn(track, player)
 end
 
-Players.PlayerRemoving:Connect(function(player)
+scope:add(Players.PlayerRemoving:Connect(function(player)
 	requests.forget(player)
+	robux.leave(player.UserId)
+	local mine = playerScopes[player]
+	if mine ~= nil then
+		mine:clean()
+		playerScopes[player] = nil
+	end
 	local s = states[player]
 	if not s then
 		return
@@ -922,6 +888,6 @@ Players.PlayerRemoving:Connect(function(player)
 		end
 	end
 	saves.leave(player, s)
-end)
+end))
 
 game:BindToClose(saves.closeAll)

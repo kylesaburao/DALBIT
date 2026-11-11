@@ -5,9 +5,12 @@
 -- the warn icon at the row's right end while saving is off: look.warn; the tab track, HudTracks.tabs), the edge line
 -- and the scrolling body with one box per tab; and their layout on the screen. MoonHud makes it once with new() and
 -- draws the tabs into its boxes.
---   MoonPanel.new(V, D, look, tabs, onTab) -> Panel
---                                                V Kit.MoonPanel and D Kit.Display read by name; tabs Kit.MoonPanel.Tabs;
---                                                onTab(name) on a tap on a selectable tab not shown
+--   MoonPanel.new(V, D, look, order, tabs, onTab) -> Panel
+--                                                V Kit.MoonPanel and D Kit.Display read by name; order Kit.MoonPanel.Tabs
+--                                                (a box for each); tabs the registered ones (MoonTabs.names) the track
+--                                                starts with; onTab(name) on a tap on a selectable tab not shown
+--   panel.setTabs(tabs)                          the track anew for these tabs (a registration changed them); nothing when
+--                                                they are the ones shown
 --   panel.drawHeader(state, always)              the header from the state (MoonHudState): the figure, the warn icon,
 --                                                the tab track (MoonRules.track; the tab shown written to state.shown):
 --                                                the profile tabs unavailable until a State arrives, the shown one
@@ -47,6 +50,7 @@ export type Panel = {
 	bodyLayout: UIListLayout,
 	tabs: HudTracks.Tabs,
 	tabBoxes: { [string]: Frame },
+	setTabs: (tabs: { string }) -> (),
 	drawHeader: (state: State, always: string) -> (),
 	layout: (player: Player, s: number) -> boolean,
 	left: (state: State) -> number?,
@@ -143,7 +147,15 @@ local function makeTabs(
 	return track
 end
 
-function MoonPanel.new(V: any, D: any, look: Look, tabs: { string }, onTab: (name: string) -> ()): Panel
+function MoonPanel.new(
+	V: any,
+	D: any,
+	look: Look,
+	order: { string },
+	initial: { string },
+	onTab: (name: string) -> ()
+): Panel
+	local tabs = initial
 	local gui = makeGui(V)
 	local disc = makeDisc(V, gui)
 	local frame, scale = makeFrame(V, look, gui)
@@ -181,7 +193,7 @@ function MoonPanel.new(V: any, D: any, look: Look, tabs: { string }, onTab: (nam
 	local track = makeTabs(V, look, header, tabs, onTab)
 	look.padTwo(header, look.panelPad, true)
 	look.padTwo(look.rule(frame), look.panelPad, true)
-	local body, bodyLayout, tabBoxes = makeBody(D, look, frame, tabs)
+	local body, bodyLayout, tabBoxes = makeBody(D, look, frame, order)
 
 	local p = {
 		gui = gui,
@@ -193,6 +205,16 @@ function MoonPanel.new(V: any, D: any, look: Look, tabs: { string }, onTab: (nam
 		tabs = track,
 		tabBoxes = tabBoxes,
 	} :: Panel
+
+	function p.setTabs(names: { string })
+		if table.concat(names, ",") == table.concat(tabs, ",") then
+			return
+		end
+		tabs = names
+		track.root:Destroy()
+		track = makeTabs(V, look, header, tabs, onTab)
+		p.tabs = track
+	end
 
 	function p.drawHeader(state: State, always: string)
 		local h = MoonRules.header(state.view, V)
