@@ -303,19 +303,22 @@ test("at the turn cap the handover also locks the outgoing DJ's transport", func
 	eq(count(rig.log, "idle:1"), 1, "lockIdle")
 end)
 
-test("the strip's played list holds each track once that was on air in the turn, and clears when the turn ends", function()
-	local rig = newRig()
-	seatDj(rig, 1)
-	rig.tracks[Deck.A], rig.tracks[Deck.B] = "one", "two"
-	playSong(rig, Deck.A)
-	playSong(rig, Deck.B)
-	playSong(rig, Deck.A)
-	local sep = MixLineNames.Encoding.PlayedSeparator
-	eq(stripOf(rig).played, "one" .. sep .. "two", "each track once, in order")
-	eq(#MixLineView.playedKeys(stripOf(rig).played), 2, "playedKeys splits it")
-	rig.line.leaveDecks(1)
-	eq(stripOf(rig).played, nil, "a new turn starts empty")
-end)
+test(
+	"the strip's played list holds each track once that was on air in the turn, and clears when the turn ends",
+	function()
+		local rig = newRig()
+		seatDj(rig, 1)
+		rig.tracks[Deck.A], rig.tracks[Deck.B] = "one", "two"
+		playSong(rig, Deck.A)
+		playSong(rig, Deck.B)
+		playSong(rig, Deck.A)
+		local sep = MixLineNames.Encoding.PlayedSeparator
+		eq(stripOf(rig).played, "one" .. sep .. "two", "each track once, in order")
+		eq(#MixLineView.playedKeys(stripOf(rig).played), 2, "playedKeys splits it")
+		rig.line.leaveDecks(1)
+		eq(stripOf(rig).played, nil, "a new turn starts empty")
+	end
+)
 
 test("a turn left before all songs counted pays no SHIFT and no set", function()
 	local rig = newRig()

@@ -196,6 +196,12 @@ test("every element the layout can place resolves to a target (an unmapped name 
 	expect(Rules.target("nothing") == nil)
 end)
 
+test("invite is an Invite request carrying the guest's user id that the server's parse accepts", function()
+	local parsed, why = MixState.parseRequest(Rules.invite(12345))
+	expect(parsed ~= nil, tostring(why))
+	expect(parsed.verb == Verb.Invite and (parsed :: any).guest == 12345, "the guest was lost")
+end)
+
 print(`{passed} passed, {#failed} failed`)
 if #failed > 0 then
 	error(table.concat(failed, "\n"))

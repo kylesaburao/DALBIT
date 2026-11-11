@@ -471,8 +471,16 @@ function MixWave.mount(slots: Slots, deps: Deps): Mount
 		Mid = Wave.Colors.Mid,
 		High = { r = deps.led.R * 255, g = deps.led.G * 255, b = deps.led.B * 255 },
 	}
-	local ctx: Context =
-		{ slots = slots, deps = deps, views = {}, colors = colors, phaseBars = nil, warned = {}, created = {}, levels = {} }
+	local ctx: Context = {
+		slots = slots,
+		deps = deps,
+		views = {},
+		colors = colors,
+		phaseBars = nil,
+		warned = {},
+		created = {},
+		levels = {},
+	}
 	for _, id in Deck.Ids do
 		local deckSlots: DeckSlots = { waveform = nil, overview = nil, cells = {} }
 		local given = slots.decks[id]

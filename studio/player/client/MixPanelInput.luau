@@ -6,8 +6,8 @@
 -- caller needs.
 --   MixPanelInput.new(deps) -> Input
 --     deps.view, deps.holds (MixPanelInputRules.Hold), deps.scope, deps.now() (the server time), deps.send(request),
---     deps.getState(), deps.trackKeys (the hall's track keys, in the order LOAD walks them), deps.setHeadphone(deck, on, level),
---     deps.panel (PanelHooks: close, toggle, toggleMore, setTab, leave, isOpen)
+--     deps.getState(), deps.setHeadphone(deck, on, level),
+--     deps.panel (PanelHooks: close, toggle, toggleMore, toggleList, toggleInvite, setTab, leave, isOpen)
 --   input.onFrame(name, frame, entry)    pass to MixPanelView.new as onCreate: connects a frame's pointer input once
 --   input.setLayout(result)              the elements now on screen (the focus grid follows them)
 --   input.setOpen(open)                  binds the keys while the panel is open (and releases every held control on close)
@@ -16,8 +16,7 @@
 -- Keys work only while no TextBox has focus and are bound above the house prompts (the emote wheel's page keys bind one
 -- above Roblox's High; these bind two) returning Sink. Continuous controls (knobs, faders, the crossfader, the tempo fader)
 -- send at MixConfig.Rate.ControlHz, the latest value only, and the DJ's own value is held Press.LocalHoldSeconds. HEADPHONE
--- and HEADPHONE LEVEL never leave the client. LOAD walks the hall's tracks: a second press inside the replace window
--- picks the same track again, since nothing has changed.
+-- and HEADPHONE LEVEL never leave the client. LOAD opens the deck's track list (MixPanelLists); picking a row sends the Load.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MixPanelInput. Mirror of studio/player/client/MixPanelInput.luau.
 local ContextActionService = game:GetService("ContextActionService")
 local RunService = game:GetService("RunService")
@@ -53,6 +52,8 @@ export type PanelHooks = {
 	close: () -> (),
 	toggle: () -> (),
 	toggleMore: () -> (),
+	toggleList: (string) -> (), -- LOAD: the deck's track list opens or closes
+	toggleInvite: () -> (), -- INVITE B2B: the guest picker opens or closes
 	setTab: (string) -> (),
 	leave: () -> (),
 	isOpen: () -> boolean,
@@ -64,7 +65,6 @@ export type Deps = {
 	now: () -> number,
 	send: (MixPanelInputRules.Request) -> (),
 	getState: () -> MixState.MixState?,
-	trackKeys: { string },
 	setHeadphone: (string, boolean, number) -> (),
 	panel: PanelHooks,
 }
@@ -241,28 +241,6 @@ local function newInput(deps: Deps): Input
 		setDriver(false)
 	end)
 
-	local function nextTrack(id: string): string?
-		local keys = deps.trackKeys
-		local own, other = deckState(id), deckState(if id == Deck.A then Deck.B else Deck.A)
-		local from = if own ~= nil then table.find(keys, own.track) else nil
-		for step = 1, #keys do
-			local key = keys[((from or 0) + step - 1) % #keys + 1]
-			if other == nil or other.track ~= key or #keys == 1 then
-				return key
-			end
-		end
-		return nil
-	end
-
-	local function loadDeck(id: string)
-		local key = nextTrack(id)
-		if key == nil then
-			warnOnce("no hall track to load")
-			return
-		end
-		sendNow(Rules.load(id, key, deps.now()))
-	end
-
 	local function togglePhones(id: string)
 		phonesOn[id] = not phonesOn[id]
 		deps.setHeadphone(id, phonesOn[id], level)
@@ -287,7 +265,7 @@ local function newInput(deps: Deps): Input
 		lastDeck = id
 		local part = target.part
 		if part == DeckPart.Load then
-			loadDeck(id)
+			deps.panel.toggleList(id)
 		elseif part == DeckPart.Play then
 			press(Rules.playVerb(deck.playing), id)
 		elseif part == DeckPart.Cue then
@@ -323,7 +301,7 @@ local function newInput(deps: Deps): Input
 			deps.panel.toggleMore()
 			deps.panel.leave()
 		elseif name == Element.MoreInvite then
-			warnOnce("INVITE B2B needs a guest picker the layout does not place; nothing is sent")
+			deps.panel.toggleInvite()
 		elseif name == Element.DecksDisc then
 			deps.panel.toggle()
 		elseif TAB_OF[name] ~= nil then

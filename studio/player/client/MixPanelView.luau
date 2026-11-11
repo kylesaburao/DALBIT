@@ -22,8 +22,10 @@
 local HudIcons = require("./HudIcons")
 local HudLook = require("./HudLook")
 local HudText = require("./HudText")
+local MixDanger = require("./MixDanger")
 local DeckMath = require("../DalbitMix/DeckMath")
 local MixConfig = require("../DalbitMix/MixConfig")
+local MixPanelAir = require("../DalbitMix/MixPanelAir")
 local MixNames = require("../DalbitMix/MixNames")
 local MixPanelClientConfig = require("../DalbitMix/MixPanelClientConfig")
 local MixPanelInputRules = require("../DalbitMix/MixPanelInputRules")
@@ -39,7 +41,6 @@ local Deck, Words = MixNames.Deck, MixNames.Words
 local Name = HudLook.Name
 local MODULE = "MixPanelView"
 local SIZE_SUFFIX = "TextSize" -- Kit.Display's <size>TextSize, the way HudText names a text size
-local DANGER_RING = "Danger" -- the DANGER role's ring in Kit.Display's RingRoles (item 132), when the kit has it
 local CLEAR = 1
 local HALF = 0.5
 
@@ -51,6 +52,8 @@ export type Extras = {
 	flags: { [string]: { loadAgainUntil: number, syncRefusedAt: number, nextDj: boolean } }, -- by deck id
 	rated: { [string]: string }, -- the rating word each deck shows now
 	phonesOn: { [string]: boolean },
+	levels: { [string]: number }, -- each deck's level (MixWave's), empty while the waves are not mounted
+	loads: { [string]: string? }, -- each deck's MixNames.LoadStatus from MixEngine, by deck id
 	held: (name: string, published: number, now: number) -> number, -- the DJ's own value while it is held, else the published
 }
 export type View = {
@@ -76,6 +79,8 @@ function MixPanelView.display(): MixPanelLayout.Display
 	return {
 		Unit = HudLook.number(Name.Unit),
 		ScreenMargin = HudLook.number(Name.ScreenMargin),
+		ButtonSize = HudLook.number(Name.ButtonSize),
+		ButtonGap = HudLook.number(Name.ButtonGap),
 		SectionGap = HudLook.number(Name.SectionGap),
 		RowGap = HudLook.number(Name.RowGap),
 		ChipPaddingX = HudLook.number(Name.ChipPaddingX),
@@ -106,15 +111,6 @@ local function glass(frame: GuiObject)
 	frame.BackgroundColor3 = HudLook.color(Name.Button)
 	frame.BackgroundTransparency = HudLook.number(Name.ButtonTransparency)
 	frame.BorderSizePixel = 0
-end
-
-local function dangerRole(): string
-	local roles = HudText.RingRole :: { [string]: string }
-	local role = roles[DANGER_RING]
-	if role ~= nil then
-		return role
-	end
-	return HudText.RingRole.Strong
 end
 
 type Piece = { frame: GuiObject, ring: UIStroke?, mark: Frame?, handle: Frame?, label: TextLabel? }
@@ -153,16 +149,21 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			return
 		end
 		local role = ringRole.Rest
-		if entry.role == Role.Danger then
-			role = dangerRole()
-		end
+		local danger = if entry.role == Role.Danger then MixDanger.ring() else nil
 		if lit[name] == true then
 			role = ringRole.Lit
 		end
 		if focused == name then
 			role = ringRole.Strong
 		end
-		HudText.ringRole(piece.ring :: UIStroke, role)
+		if entry.role == Role.Danger and danger == nil and role == ringRole.Rest then
+			role = ringRole.Strong -- without a danger ring colour the button still stands out
+		end
+		local ring = piece.ring :: UIStroke
+		HudText.ringRole(ring, role)
+		if danger ~= nil and role == ringRole.Rest then
+			ring.Color = danger
+		end
 	end
 
 	local function makeKnob(entry: MixPanelLayout.Entry): Piece
@@ -471,13 +472,23 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			timeText ..= ` / -{clock(math.max(0, duration - pos))}`
 		end
 		setText(MixPanelNames.deck(id, DeckPart.Time), timeText)
-		local air = extras.rated[id]
-		if air == nil and flags ~= nil and flags.nextDj then
-			air = Words.NextDj
-		end
-		setText(MixPanelNames.deck(id, DeckPart.Air), if air ~= nil then air else "")
+		local load = extras.loads[id]
+		setText(
+			MixPanelNames.deck(id, DeckPart.Air),
+			MixPanelAir.word({
+				deck = id,
+				rated = extras.rated[id],
+				nextDj = flags ~= nil and flags.nextDj,
+				load = load,
+				levels = extras.levels,
+			})
+		)
 		local notice = MixPanelNames.deck(id, DeckPart.Notice)
-		setVisible(notice, flags ~= nil and flags.loadAgainUntil > now and pieces[notice] ~= nil)
+		local noticeWord = MixPanelAir.notice(load, flags ~= nil and flags.loadAgainUntil > now)
+		if noticeWord ~= nil then
+			setText(notice, noticeWord)
+		end
+		setVisible(notice, noticeWord ~= nil and pieces[notice] ~= nil)
 		if flags ~= nil and flags.syncRefusedAt ~= seenRefusal[id] then
 			if seenRefusal[id] ~= nil and flags.syncRefusedAt > 0 then
 				flashUntil[id] = now + MixPanelClientConfig.Look.FlashSeconds
@@ -491,6 +502,9 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		end
 		setLit(MixPanelNames.deck(id, DeckPart.Play), deck.playing and not deck.preview)
 		setLit(MixPanelNames.deck(id, DeckPart.Cue), deck.preview)
+		local loopBeats = if analysis ~= nil then DeckMath.loopCount(deck.loop, analysis.beats) else nil
+		setLit(MixPanelNames.deck(id, DeckPart.Loop4), loopBeats == MixConfig.Loop.Short)
+		setLit(MixPanelNames.deck(id, DeckPart.Loop8), loopBeats == MixConfig.Loop.Long)
 		for index, part in MixPanelNames.PadParts do
 			setLit(MixPanelNames.deck(id, part), deck.hotCues[index] ~= nil)
 		end

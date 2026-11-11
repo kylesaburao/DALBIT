@@ -419,7 +419,11 @@ test(
 )
 
 test("loopCount names the loop pad an active loop belongs to, and nothing for no loop or a foreign one", function()
-	local short = DeckMath.reanchor(deck({ playing = true, anchor = 0, pos = 1.2 }), 0, change(Verb.Loop4, { beats = BEATS })).loop
+	local short = DeckMath.reanchor(
+		deck({ playing = true, anchor = 0, pos = 1.2 }),
+		0,
+		change(Verb.Loop4, { beats = BEATS })
+	).loop
 	local long = DeckMath.reanchor(deck({ pos = 1.3, playing = true }), 0, change(Verb.Loop8, { beats = BEATS })).loop
 	expect(DeckMath.loopCount(short, BEATS) == MixConfig.Loop.Short, "a LOOP 4 loop is not Short")
 	expect(DeckMath.loopCount(long, BEATS) == MixConfig.Loop.Long, "a LOOP 8 loop is not Long")

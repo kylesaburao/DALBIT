@@ -49,9 +49,7 @@ function MixTrackList.rows(
 				title = source.title,
 				bpm = bpm,
 				duration = source.duration,
-				reach = bpm ~= nil
-					and otherBpm ~= nil
-					and DeckMath.sync(bpm, otherBpm, MixConfig.Tempo.Range) ~= nil,
+				reach = bpm ~= nil and otherBpm ~= nil and DeckMath.sync(bpm, otherBpm, MixConfig.Tempo.Range) ~= nil,
 				played = table.find(played, key) ~= nil,
 				onDeck = onDecks[key],
 			})

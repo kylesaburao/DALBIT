@@ -166,18 +166,24 @@ test("playback: the shifter covers a bend and the make-up stays off at speed 1",
 	-- failure caught: a 1% bend audibly detuning the deck, or the level stepping each time a bend starts
 end)
 
-test("a load is Loading until ready, Failed for FailedSeconds after a timeout or an unknown asset, then clear", function()
-	local C, S = MixConfig.Load, MixNames.LoadStatus
-	expect(MixAudioRules.loadStatus(nil, nil, true, 100) == nil, "no track set shows nothing")
-	expect(MixAudioRules.loadStatus(100, nil, false, 101) == S.Loading, "a set track that is not ready is Loading")
-	expect(MixAudioRules.loadStatus(100, nil, true, 101) == nil, "a ready track is not Loading")
-	expect(not MixAudioRules.loadFailed(100, true, 100 + C.TimeoutSeconds - 0.1), "not failed before the timeout")
-	expect(MixAudioRules.loadFailed(100, true, 100 + C.TimeoutSeconds), "failed at the timeout")
-	expect(MixAudioRules.loadFailed(100, false, 100), "an asset Kit does not list fails at once")
-	expect(MixAudioRules.loadStatus(nil, 200, false, 200 + C.FailedSeconds - 0.1) == S.Failed, "Failed shows")
-	expect(MixAudioRules.loadStatus(nil, 200, false, 200 + C.FailedSeconds) == nil, "Failed clears after FailedSeconds")
-	-- failure caught: LOADING forever on a track that never arrives, or LOAD FAILED that never goes
-end)
+test(
+	"a load is Loading until ready, Failed for FailedSeconds after a timeout or an unknown asset, then clear",
+	function()
+		local C, S = MixConfig.Load, MixNames.LoadStatus
+		expect(MixAudioRules.loadStatus(nil, nil, true, 100) == nil, "no track set shows nothing")
+		expect(MixAudioRules.loadStatus(100, nil, false, 101) == S.Loading, "a set track that is not ready is Loading")
+		expect(MixAudioRules.loadStatus(100, nil, true, 101) == nil, "a ready track is not Loading")
+		expect(not MixAudioRules.loadFailed(100, true, 100 + C.TimeoutSeconds - 0.1), "not failed before the timeout")
+		expect(MixAudioRules.loadFailed(100, true, 100 + C.TimeoutSeconds), "failed at the timeout")
+		expect(MixAudioRules.loadFailed(100, false, 100), "an asset Kit does not list fails at once")
+		expect(MixAudioRules.loadStatus(nil, 200, false, 200 + C.FailedSeconds - 0.1) == S.Failed, "Failed shows")
+		expect(
+			MixAudioRules.loadStatus(nil, 200, false, 200 + C.FailedSeconds) == nil,
+			"Failed clears after FailedSeconds"
+		)
+		-- failure caught: LOADING forever on a track that never arrives, or LOAD FAILED that never goes
+	end
+)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
