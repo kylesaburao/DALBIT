@@ -1,0 +1,185 @@
+--!strict
+-- MixPanelCtx: the shared ground of the DJ panel layout modules (MixPanelLayout and the modules it composes): the
+-- public layout types, the build context (the metrics and the entries in order) and the primitives that place one entry
+-- or one word. Pure numbers, no Roblox API; requires MixConfig and MixPanelNames.
+--   newCtx(display, fine, listDeck): Ctx        a context at scale 1 for one layout
+--   put(ctx, name, kind, x, y, w, h, extra?)    adds an entry; its parent is the panel unless extra says otherwise
+--   putWord(ctx, name, x, y, band, w, extra?)   a text row of one word, centred in a band of height band from y
+--   textWidth(m, text), chipWidth(m, text), deckName(id, part), channelName(id, part)
+-- ModuleScript at ReplicatedStorage.DalbitMix.MixPanelCtx. Tested through tests/mix_panel_layout.luau.
+
+local MixConfig = require("./MixConfig")
+local MixPanelNames = require("./MixPanelNames")
+
+local Element = MixPanelNames.Element
+local Kind = MixPanelNames.Kind
+local Role = MixPanelNames.Role
+local Text = MixPanelNames.Text
+
+export type Rect = { x: number, y: number, w: number, h: number }
+export type Rgb = { r: number, g: number, b: number }
+export type Display = {
+	Unit: number,
+	ScreenMargin: number,
+	ButtonSize: number,
+	ButtonGap: number,
+	SectionGap: number,
+	RowGap: number,
+	ChipPaddingX: number,
+	TrackPadding: number,
+	LabelTextSize: number,
+	TextAdvanceEstimate: number,
+	ReferenceHeight: number,
+	MaxScale: number,
+	Led: Color3,
+}
+export type Input = {
+	viewport: { w: number, h: number },
+	kind: string,
+	display: Display,
+	open: boolean,
+	tab: string,
+	moreOpen: boolean,
+	listDeck: string?, -- the deck whose LOAD list is open, nil for none
+	pickerOpen: boolean?, -- the INVITE B2B guest picker is open
+}
+export type Entry = {
+	rect: Rect,
+	kind: string,
+	role: string,
+	interactive: boolean,
+	parent: string?,
+	text: string?,
+	textSize: number?,
+	cells: number?,
+}
+export type Colors = { Low: Rgb, Mid: Rgb, High: Color3 }
+export type Result = {
+	open: boolean,
+	mode: string,
+	scale: number,
+	tab: string?,
+	panel: Rect,
+	elements: { [string]: Entry },
+	order: { string },
+	colors: Colors,
+}
+
+export type Metrics = {
+	unit: number,
+	rowH: number,
+	textRowH: number,
+	knob: number,
+	gap: number,
+	section: number,
+	chipPad: number,
+	trackPad: number,
+	textSize: number,
+	advance: number,
+	fine: boolean,
+}
+export type Ctx =
+	{ m: Metrics, entries: { [string]: Entry }, order: { string }, listDeck: string?, pickerOpen: boolean }
+export type Extra = { parent: string?, text: string?, cells: number?, role: string?, root: boolean? }
+export type Profile = { Cell: number, Hot: number, Jog: number, Fine: number, Gap: number, Lane: number }
+
+local INTERACTIVE = table.freeze({
+	[Kind.Button] = true,
+	[Kind.Knob] = true,
+	[Kind.Fader] = true,
+	[Kind.Jog] = true,
+})
+
+local function textWidth(m: Metrics, text: string): number
+	return math.ceil(#text * m.textSize * m.advance)
+end
+
+local function newCtx(display: Display, fine: boolean, listDeck: string?): Ctx
+	local touch = MixConfig.Input.TouchTarget
+	return {
+		m = {
+			unit = display.Unit,
+			rowH = touch,
+			textRowH = display.LabelTextSize + 2 * display.Unit,
+			knob = touch,
+			gap = display.RowGap,
+			section = display.SectionGap,
+			chipPad = display.ChipPaddingX,
+			trackPad = display.TrackPadding,
+			textSize = display.LabelTextSize,
+			advance = display.TextAdvanceEstimate,
+			fine = fine,
+		},
+		entries = {},
+		order = {},
+		listDeck = listDeck,
+		pickerOpen = false,
+	}
+end
+
+local function put(ctx: Ctx, name: string, kind: string, x: number, y: number, w: number, h: number, extra: Extra?)
+	local parent: string? = Element.Panel
+	local text: string? = nil
+	local cells: number? = nil
+	local role = Role.Plain
+	if extra ~= nil then
+		if extra.parent ~= nil then
+			parent = extra.parent
+		end
+		if extra.root == true then
+			parent = nil
+		end
+		text = extra.text
+		cells = extra.cells
+		if extra.role ~= nil then
+			role = extra.role
+		end
+	end
+	if name == Element.Panel then
+		parent = nil
+	end
+	ctx.entries[name] = {
+		rect = { x = x, y = y, w = w, h = h },
+		kind = kind,
+		role = role,
+		interactive = INTERACTIVE[kind] == true,
+		parent = parent,
+		text = text,
+		textSize = if text ~= nil then ctx.m.textSize else nil,
+		cells = cells,
+	}
+	table.insert(ctx.order, name)
+end
+
+-- A header button's width: its word with the chip's own side padding, never under a target.
+local function chipWidth(m: Metrics, text: string): number
+	return math.max(textWidth(m, text) + 2 * m.chipPad, m.knob)
+end
+
+local function deckName(id: string, part: string): string
+	return MixPanelNames.deck(id, part)
+end
+
+local function channelName(id: string, part: string): string
+	return MixPanelNames.channel(id, part)
+end
+
+-- A text row of one word, vertically centred in a band of height band from y.
+local function putWord(ctx: Ctx, name: string, x: number, y: number, band: number, w: number, extra: Extra?)
+	local text = Text[string.match(name, "[^%.]+$") or name]
+	local settings: Extra = { parent = Element.Panel, text = text }
+	if extra ~= nil then
+		settings = extra
+	end
+	put(ctx, name, Kind.Text, x, y + (band - ctx.m.textRowH) / 2, w, ctx.m.textRowH, settings)
+end
+
+return table.freeze({
+	newCtx = newCtx,
+	put = put,
+	putWord = putWord,
+	textWidth = textWidth,
+	chipWidth = chipWidth,
+	deckName = deckName,
+	channelName = channelName,
+})

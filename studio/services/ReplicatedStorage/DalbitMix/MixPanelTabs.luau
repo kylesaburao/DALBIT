@@ -1,0 +1,253 @@
+--!strict
+-- MixPanelTabs: the DJ panel's tabs mode at its design size from the origin (the Tablet and PhoneCompact boards): the
+-- DECK A, MIXER and DECK B tabs, each tab's header and body, the LOAD list over a deck tab's body, and the PLAY buttons
+-- and crossfader pinned along the bottom. Pure numbers; requires MixPanelCtx, MixPanelOverlays, MixPanelParts,
+-- MixPanelConfig, MixNames and MixPanelNames.
+--   buildTabs(ctx, tab, panelW): number   fills ctx for the tab at panel width panelW and returns the panel's height
+-- ModuleScript at ReplicatedStorage.DalbitMix.MixPanelTabs. Tested through tests/mix_panel_layout.luau.
+
+local MixNames = require("./MixNames")
+local MixPanelConfig = require("./MixPanelConfig")
+local MixPanelNames = require("./MixPanelNames")
+local MixPanelCtx = require("./MixPanelCtx")
+local MixPanelOverlays = require("./MixPanelOverlays")
+local MixPanelParts = require("./MixPanelParts")
+
+local Element, DeckPart = MixPanelNames.Element, MixPanelNames.DeckPart
+local Tab, Kind = MixPanelNames.Tab, MixPanelNames.Kind
+local Text = MixPanelNames.Text
+local Deck = MixNames.Deck
+type Ctx = MixPanelCtx.Ctx
+type Profile = MixPanelCtx.Profile
+local put, putWord, textWidth, chipWidth, deckName =
+	MixPanelCtx.put, MixPanelCtx.putWord, MixPanelCtx.textWidth, MixPanelCtx.chipWidth, MixPanelCtx.deckName
+local addHype, addMore, addList = MixPanelOverlays.addHype, MixPanelOverlays.addMore, MixPanelOverlays.addList
+local addAir, addTrackAndNotice, addStrip, stripWidth, addHeadphoneLevel, headphoneLevelWidth, addCrossfader, addTransport, addHotPads, addJog =
+	MixPanelParts.addAir,
+	MixPanelParts.addTrackAndNotice,
+	MixPanelParts.addStrip,
+	MixPanelParts.stripWidth,
+	MixPanelParts.addHeadphoneLevel,
+	MixPanelParts.headphoneLevelWidth,
+	MixPanelParts.addCrossfader,
+	MixPanelParts.addTransport,
+	MixPanelParts.addHotPads,
+	MixPanelParts.addJog
+local HOT_TABS_COLUMNS = 2 -- the tabs' hot cues: two columns of two
+
+-- ===== The tabs =====
+
+local TABS = table.freeze({ Element.TabDeckA, Element.TabMixer, Element.TabDeckB })
+
+-- The track of three tabs at (x, y); returns its right edge.
+local function addTabsTrack(ctx: Ctx, x: number, y: number): number
+	local m = ctx.m
+	local trackH = m.rowH + 2 * m.trackPad
+	local trackW = 2 * m.trackPad + (#TABS - 1) * m.trackPad
+	for _, name in TABS do
+		trackW += chipWidth(m, Text[name])
+	end
+	put(ctx, Element.Tabs, Kind.Container, x, y, trackW, trackH)
+	local tx = x + m.trackPad
+	for _, name in TABS do
+		local tabW = chipWidth(m, Text[name])
+		put(ctx, name, Kind.Button, tx, y + m.trackPad, tabW, m.rowH, { parent = Element.Tabs, text = Text[name] })
+		tx += tabW + m.trackPad
+	end
+	return x + trackW
+end
+
+local function addDecksDisc(ctx: Ctx, right: number, y: number, band: number): number
+	local m = ctx.m
+	put(ctx, Element.DecksDisc, Kind.Button, right - m.knob, y + (band - m.knob) / 2, m.knob, m.knob)
+	return right - m.knob - m.gap
+end
+
+-- The deck tab's header: tabs, the track title, BPM and TEMPO (tablet only), the air tag and the DECKS disc.
+local function addDeckHeader(ctx: Ctx, id: string, x: number, y: number, w: number, compact: boolean): number
+	local m = ctx.m
+	local trackH = m.knob + 2 * m.trackPad
+	local tabsRight = addTabsTrack(ctx, x, y)
+	local right = addDecksDisc(ctx, x + w, y, trackH)
+	local rightEdge = right - addAir(ctx, id, right, y, trackH, nil) - m.gap
+	if not compact then
+		local tempoW = textWidth(m, Text[DeckPart.Tempo])
+		putWord(
+			ctx,
+			deckName(id, DeckPart.Tempo),
+			rightEdge - tempoW,
+			y,
+			trackH,
+			tempoW,
+			{ text = Text[DeckPart.Tempo] }
+		)
+		local bpmW = textWidth(m, Text[DeckPart.Bpm])
+		putWord(
+			ctx,
+			deckName(id, DeckPart.Bpm),
+			rightEdge - tempoW - m.gap - bpmW,
+			y,
+			trackH,
+			bpmW,
+			{ text = Text[DeckPart.Bpm] }
+		)
+		rightEdge -= tempoW + bpmW + 2 * m.gap
+	end
+	local trackX = tabsRight + m.gap
+	addTrackAndNotice(
+		ctx,
+		id,
+		{ x = trackX, y = y + (trackH - m.textRowH) / 2, w = rightEdge - trackX, h = m.textRowH },
+		nil
+	)
+	return trackH
+end
+
+-- The mixer tab's header: tabs, HYPE, MORE and the DECKS disc.
+local function addMixerHeader(ctx: Ctx, x: number, y: number, w: number): number
+	local m = ctx.m
+	local trackH = m.knob + 2 * m.trackPad
+	addTabsTrack(ctx, x, y)
+	local right = addDecksDisc(ctx, x + w, y, trackH)
+	local moreW = addMore(ctx, right, y, trackH)
+	addHype(ctx, right - moreW - m.gap, y, trackH)
+	return trackH
+end
+
+-- The deck tab's cluster as on a player, centred: transport pads, hot cues, jog, fine tempo buttons (touch), tempo fader.
+local function addCluster(ctx: Ctx, id: string, x: number, y: number, w: number, h: number, p: Profile)
+	local m = ctx.m
+	local gridW = 3 * p.Cell + 2 * m.gap
+	local gridH = 2 * m.rowH + m.gap
+	local hotW = HOT_TABS_COLUMNS * p.Hot + m.gap
+	local parts = { gridW, hotW, p.Jog, m.knob }
+	if m.fine then
+		table.insert(parts, 3, p.Fine)
+	end
+	local total = p.Gap * (#parts - 1)
+	for _, width in parts do
+		total += width
+	end
+	local cx = x + (w - total) / 2
+	local function mid(size: number): number
+		return y + (h - size) / 2
+	end
+	addTransport(ctx, id, MixPanelNames.TransportTabs, cx, mid(gridH), p.Cell, false)
+	cx += gridW + p.Gap
+	addHotPads(ctx, id, cx, mid(gridH), p.Hot, HOT_TABS_COLUMNS)
+	cx += hotW + p.Gap
+	addJog(ctx, id, cx, mid(p.Jog), p.Jog)
+	cx += p.Jog + p.Gap
+	if m.fine then
+		put(
+			ctx,
+			deckName(id, DeckPart.TempoFineDown),
+			Kind.Button,
+			cx,
+			mid(gridH),
+			p.Fine,
+			m.rowH,
+			{ text = Text[DeckPart.TempoFineDown] }
+		)
+		put(ctx, deckName(id, DeckPart.TempoFineUp), Kind.Button, cx, mid(gridH) + m.rowH + m.gap, p.Fine, m.rowH, {
+			text = Text[DeckPart.TempoFineUp],
+		})
+		cx += p.Fine + p.Gap
+	end
+	put(ctx, deckName(id, DeckPart.TempoFader), Kind.Fader, cx, y, m.knob, h)
+end
+
+-- The deck tab's body: the waveform lane, the time row (time, overview, phase readout) and the cluster.
+local function addDeckBody(ctx: Ctx, id: string, x: number, y: number, w: number, h: number, p: Profile)
+	local m = ctx.m
+	local tagW = MixPanelConfig.Units.LaneTag * m.unit + m.gap
+	put(ctx, deckName(id, DeckPart.Waveform), Kind.Graphic, x + tagW, y, w - tagW, p.Lane)
+	local timeY = y + p.Lane + m.gap
+	local timeW = textWidth(m, Text[DeckPart.Time])
+	putWord(ctx, deckName(id, DeckPart.Time), x, timeY, m.textRowH, timeW, { text = Text[DeckPart.Time] })
+	local readoutW = textWidth(m, Text[Element.PhaseReadout])
+	putWord(ctx, Element.PhaseReadout, x + w - readoutW, timeY, m.textRowH, readoutW)
+	local overX = x + timeW + m.gap
+	local overH = MixPanelConfig.Units.Overview * m.unit
+	put(
+		ctx,
+		deckName(id, DeckPart.Overview),
+		Kind.Graphic,
+		overX,
+		timeY + (m.textRowH - overH) / 2,
+		x + w - readoutW - m.gap - overX,
+		overH
+	)
+	local clusterY = timeY + m.textRowH + m.gap
+	addCluster(ctx, id, x, clusterY, w, y + h - clusterY, p)
+end
+
+-- The mixer tab's body: the strips at the ends, the lanes, phase meter and headphone level between them.
+local function addMixerBody(ctx: Ctx, x: number, y: number, w: number, h: number, p: Profile)
+	local m = ctx.m
+	local stripW = stripWidth(m)
+	addStrip(ctx, Deck.A, x, y, h)
+	addStrip(ctx, Deck.B, x + w - stripW, y, h)
+	local cx, cw = x + stripW + p.Gap, w - 2 * stripW - 2 * p.Gap
+	putWord(
+		ctx,
+		Element.Title,
+		cx,
+		y,
+		m.textRowH,
+		math.min(cw, textWidth(m, Text.TitleTabs)),
+		{ text = Text.TitleTabs }
+	)
+	local waveY = y + m.textRowH + m.gap
+	put(ctx, deckName(Deck.A, DeckPart.Waveform), Kind.Graphic, cx, waveY, cw, p.Lane)
+	local phaseY = waveY + p.Lane + m.unit
+	local phaseH = MixPanelConfig.Units.Phase * m.unit
+	local readoutW = textWidth(m, Text[Element.PhaseReadout])
+	put(ctx, Element.PhaseMeter, Kind.Graphic, cx, phaseY, cw - readoutW - m.gap, phaseH)
+	putWord(ctx, Element.PhaseReadout, cx + cw - readoutW, phaseY, phaseH, readoutW)
+	put(ctx, deckName(Deck.B, DeckPart.Waveform), Kind.Graphic, cx, phaseY + phaseH + m.unit, cw, p.Lane)
+	local levelW = headphoneLevelWidth(m)
+	addHeadphoneLevel(ctx, cx + (cw - levelW) / 2, y + h - m.knob, levelW)
+end
+
+local function addPinned(ctx: Ctx, x: number, y: number, w: number)
+	local m = ctx.m
+	local playW = MixPanelConfig.Tabs.PlayWidth
+	put(ctx, deckName(Deck.A, DeckPart.Play), Kind.Button, x, y, playW, m.rowH, { text = Text.PlayA })
+	put(ctx, deckName(Deck.B, DeckPart.Play), Kind.Button, x + w - playW, y, playW, m.rowH, { text = Text.PlayB })
+	addCrossfader(ctx, x + playW + m.gap, y, w - 2 * playW - 2 * m.gap)
+end
+
+-- The tabs panel at its design size from the origin, width panelW; returns its height (the board's).
+local function buildTabs(ctx: Ctx, tab: string, panelW: number): number
+	local m, tabs = ctx.m, MixPanelConfig.Tabs
+	local compact = panelW < tabs.Width
+	local profile: Profile = if compact then tabs.Compact else tabs.Tablet
+	local pad = tabs.Pad
+	local inner = panelW - 2 * pad
+	put(ctx, Element.Panel, Kind.Container, 0, 0, panelW, tabs.Height)
+	local headerH
+	if tab == Tab.Mixer then
+		headerH = addMixerHeader(ctx, pad, pad, inner)
+	else
+		headerH = addDeckHeader(ctx, if tab == Tab.DeckA then Deck.A else Deck.B, pad, pad, inner, compact)
+	end
+	local bodyY = pad + headerH + m.gap
+	local pinnedY = tabs.Height - pad - m.rowH
+	local bodyH = pinnedY - m.gap - bodyY
+	if tab == Tab.Mixer then
+		addMixerBody(ctx, pad, bodyY, inner, bodyH, profile)
+	else
+		local id = if tab == Tab.DeckA then Deck.A else Deck.B
+		addDeckBody(ctx, id, pad, bodyY, inner, bodyH, profile)
+		if ctx.listDeck == id then
+			addList(ctx, deckName(id, DeckPart.TrackList), { x = pad, y = bodyY, w = inner, h = 0 }, bodyH)
+		end
+	end
+	addPinned(ctx, pad, pinnedY, inner)
+	return tabs.Height
+end
+
+return table.freeze({
+	buildTabs = buildTabs,
+})
