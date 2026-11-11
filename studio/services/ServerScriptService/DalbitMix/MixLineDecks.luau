@@ -15,6 +15,7 @@ export type Real<P> = {
 	capLock: (self: Real<P>, owner: P) -> (),
 	fadeToHouse: (self: Real<P>) -> (),
 	release: (self: Real<P>, endsAt: number) -> (),
+	endsAt: (self: Real<P>, deck: string) -> number?,
 	louder: (self: Real<P>) -> string?,
 	destroy: (self: Real<P>) -> (),
 }
@@ -68,6 +69,9 @@ function MixLineDecks.wrap<P>(
 		end,
 		release = function(_self, endsAt)
 			decks:release(endsAt)
+		end,
+		endsAt = function(_self, deckId)
+			return decks:endsAt(deckId)
 		end,
 		louder = function(_self)
 			return decks:louder()

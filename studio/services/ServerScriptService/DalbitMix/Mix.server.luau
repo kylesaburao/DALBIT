@@ -27,6 +27,7 @@ local Scope = require(ReplicatedStorage.DalbitShared.Scope)
 local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
 local DeckHooks = require(ServerScriptService.DalbitWork.DeckHooks)
 local WorkPaths = require(ServerScriptService.DalbitWork.WorkPaths)
+local MixConfig = require(ReplicatedStorage.DalbitMix.MixConfig)
 local MixLineConfig = require(ReplicatedStorage.DalbitMix.MixLineConfig)
 local MixLineNames = require(ReplicatedStorage.DalbitMix.MixLineNames)
 local MixNames = require(ReplicatedStorage.DalbitMix.MixNames)
@@ -66,11 +67,7 @@ if chip == nil then
 	return
 end
 local lineChip = chip :: WorkConfig.Chip
-local zone = lineChip.deck
-if zone == nil then
-	warn(MODULE .. "the line chip names no sound zone, so the hall player DJ stays off")
-	return
-end
+local zone = MixConfig.Audio.HallZone
 if table.find(Kit.Profile.Counters, MixLineNames.Stat.GreatSets) == nil then
 	say("stat", MODULE .. MixLineNames.Stat.GreatSets .. " is not in Kit.Profile.Counters: a good set counts nothing")
 end
@@ -117,10 +114,9 @@ local function distanceToSpot(id: number): number?
 	return Vector3.new(away.X, 0, away.Z).Magnitude
 end
 
-local function trackEndsAt(_deckId: string?): number
-	say("endsAt", MODULE .. "the decks give no end for the on-air track, so the house takes the hall back at once")
-	return workspace:GetServerTimeNow()
-end
+-- DeckHooks.renew (a rollover's fresh shift) is optional: the line unseats and seats again while it is absent
+type RenewHooks = { renew: ((player: Player) -> boolean)? }
+local renewHooks = DeckHooks :: typeof(DeckHooks) & RenewHooks
 
 local hooks: MixLine.Hooks = {
 	seat = function(id, chipId, retireNpc)
@@ -143,9 +139,15 @@ local hooks: MixLine.Hooks = {
 	end,
 	may = function(id)
 		local player = playerOf(id)
-		local role = lineChip.role
-		return player ~= nil and role ~= nil and DeckHooks.may(player, role)
+		return player ~= nil and DeckHooks.may(player, MixLineNames.Role.Dj)
 	end,
+	renew = if renewHooks.renew ~= nil
+		then function(id)
+			local player = playerOf(id)
+			local renew = renewHooks.renew
+			return player ~= nil and renew ~= nil and renew(player)
+		end
+		else nil,
 }
 
 -- MixDecks' callbacks reach the line through this, set below once both exist
@@ -227,7 +229,6 @@ line = MixLine.new({
 	crowd = function(rating)
 		crowdBus:Fire(rating)
 	end,
-	trackEndsAt = trackEndsAt,
 	distanceToSpot = distanceToSpot,
 	publish = publish,
 	say = say,

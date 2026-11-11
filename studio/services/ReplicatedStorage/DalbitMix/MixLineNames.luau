@@ -1,6 +1,6 @@
 --!strict
 -- MixLineNames: the names the DJ line rules share, defined once (docs/detail-notes/61/dj-workflow.md sections 1, 2 and 4). Pure Luau,
--- no Roblox API; requires nothing.
+-- no Roblox API; requires WorkNames (the shift book's names).
 --   Kind     -- event kinds: Joined, LeftLine, CallUp, Missed, Dropped, TookDecks, HandoverBegan, HandoverCancelled, TurnEnd,
 --               SongCounted, InviteSent, InviteExpired, InviteDeclined, GuestJoined, GuestLeft, HostLeft, IncomingLeft, VoteStarted,
 --               VoteBallot, VotePassed, VoteFailed, Barred, Refused
@@ -22,7 +22,9 @@
 --               Playlists (the music's server), Room (ReplicatedStorage.DalbitSound's hall presence module)
 --   Stat     -- the profile counter a good set bumps: GreatSets
 --   Words    -- the strip's own formats (NextOne), beside MixNames.Words
+--   Role     -- the roster role the DJ line asks DeckHooks.may about: Dj (WorkNames.Role.Dj)
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLineNames. Tested through tests/mix_line_rules.luau and the server's tests/mix_line.luau.
+local WorkNames = require("../DalbitWork/WorkNames")
 
 local Kind = table.freeze({
 	Joined = "Joined" :: "Joined",
@@ -124,6 +126,7 @@ local Path = table.freeze({
 })
 local Stat = table.freeze({ GreatSets = "greatSets" })
 local Words = table.freeze({ NextOne = "NEXT %s" })
+local Role = table.freeze({ Dj = WorkNames.Role.Dj })
 
 return table.freeze({
 	Kind = Kind,
@@ -140,4 +143,5 @@ return table.freeze({
 	Path = Path,
 	Stat = Stat,
 	Words = Words,
+	Role = Role,
 })

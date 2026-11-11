@@ -16,6 +16,7 @@ local Turns, VoteCfg, LineCfg = MixConfig.Turn, MixConfig.Vote, MixConfig.Line
 local Rating, Deck = MixNames.Rating, MixNames.Deck
 local Action = MixLineNames.Action
 local CHIP, WORD = "ChipId", "ChipWord"
+local RENEW_OK, RENEW_REFUSED = "ok", "refused"
 local OUTCOMES = { Completed = "Completed", Forfeit = "Forfeit", Left = "Left" }
 
 local passed, failed = 0, {}
@@ -61,7 +62,7 @@ local function count(log: { string }, entry: string): number
 	return n
 end
 
-local function newRig(): Rig
+local function newRig(renewMode: string?): Rig
 	local log: { string } = {}
 	local clock = { now = 1000 }
 	local locked: { [number]: boolean } = {}
@@ -95,6 +96,10 @@ local function newRig(): Rig
 		release = function(_self, endsAt)
 			note("release:" .. endsAt)
 		end,
+		endsAt = function(_self, deckId)
+			note("endsAt:" .. deckId)
+			return clock.now + 90
+		end,
 		louder = function(_self)
 			return onAir.deck
 		end,
@@ -121,6 +126,12 @@ local function newRig(): Rig
 			may = function(id)
 				return locked[id] ~= true
 			end,
+			renew = if renewMode ~= nil
+				then function(id)
+					note("renew:" .. id)
+					return renewMode == RENEW_OK
+				end
+				else nil,
 		},
 		outcomes = OUTCOMES,
 		chipId = CHIP,
@@ -140,10 +151,6 @@ local function newRig(): Rig
 		end,
 		crowd = function(rating)
 			note("crowd:" .. rating)
-		end,
-		trackEndsAt = function(deckId)
-			note("endsAt:" .. tostring(deckId))
-			return clock.now + 90
 		end,
 		distanceToSpot = function(id)
 			if near[id] == true then
@@ -497,6 +504,44 @@ test("a client request runs the verb it names for the sender only", function()
 	MixLineAct.request(rig.line, 4, request :: MixLineArgs.Request)
 	eq(rig.line.actionOf(4), Action.Take, "the sender joined and is called up")
 	eq(rig.line.actionOf(5), Action.Join, "nobody else moved")
+end)
+
+-- three clean songs, then the next song on air: the turn is spent and the same DJ carries on in a new turn
+local function rollOver(rig: Rig)
+	seatDj(rig, 1)
+	for _ = 1, Turns.Songs do
+		rig.line.onRated(Deck.A, Rating.Clean, { 1 })
+		playSong(rig, Deck.A)
+	end
+	rig.line.onLouder(nil)
+	rig.line.onLouder(Deck.A)
+end
+
+test("a rollover renews the shift through DeckHooks.renew and neither unseats nor seats again", function()
+	local rig = newRig(RENEW_OK)
+	rollOver(rig)
+	eq(count(rig.log, "renew:1"), 1, "the shift was renewed")
+	eq(count(rig.log, "unseat:1:" .. WORD .. ":Completed"), 0, "no unseat on a renew")
+	eq(count(rig.log, "seat:1:" .. CHIP .. ":true"), 1, "no second seat")
+	eq(count(rig.log, "bump:1:" .. MixLineNames.Stat.GreatSets), 1, "the set still counts")
+	eq(#rig.said, 0, "nothing to warn about")
+end)
+
+test("a rollover without DeckHooks.renew unseats Completed and seats again, warned once", function()
+	local rig = newRig()
+	rollOver(rig)
+	eq(count(rig.log, "unseat:1:" .. WORD .. ":Completed"), 1, "the shift closed as Completed")
+	eq(count(rig.log, "seat:1:" .. CHIP .. ":false"), 1, "seated again")
+	eq(#rig.said, 1, "one warning for the missing renew")
+end)
+
+test("a refused renew falls back to unseat and seat again with a warning", function()
+	local rig = newRig(RENEW_REFUSED)
+	rollOver(rig)
+	eq(count(rig.log, "renew:1"), 1, "tried")
+	eq(count(rig.log, "unseat:1:" .. WORD .. ":Completed"), 1, "the shift closed as Completed")
+	eq(count(rig.log, "seat:1:" .. CHIP .. ":false"), 1, "seated again")
+	eq(#rig.said, 1, "warned")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
