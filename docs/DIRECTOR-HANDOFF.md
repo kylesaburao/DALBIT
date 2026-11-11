@@ -61,6 +61,12 @@ section's sibling build, trial diff, graft and gates as one short call from a ge
 verdict); `places.sh move` ending with the script-to-disk size and duplicate check; a generated expected-diff list from the
 live build stamps; a fixed console error gate for Play runs; and a `status` command from git, jobs and places instead of
 status messages. Built now (the user): project hooks that block rule violations, and `land.sh` for builders.
+Also queued (the user, 2026-11-11, after brief 60): **narrower test selection**: which_suites.py reads which Kit
+section (and which plan page) a change touches, so a Kit.Sound edit runs the sound and club suites, not seoul_plan_check
+(a one-line MusicDj change ran the whole Seoul plan suite); and **the computed-result cache** (`docs/ops/rules.md`
+"Computed-result cache", rule written): a `cache/` helper keyed by input fingerprints, written atomically with the old
+entry deleted, used first by the Seoul section runs; a hook check that refuses `git add` of `cache/`; one cold and warm
+comparison before deliveries use it.
 After brief 60, first (the user, 2026-11-11, `DIRECTOR.md` "Game-scale checks"): the check review (each Seoul check, what it
 protects, would a player notice; the user picks block, warn or retire), then the blocking/warning split in seoul_plan's
 output, then the changed-rows-only iteration mode.
