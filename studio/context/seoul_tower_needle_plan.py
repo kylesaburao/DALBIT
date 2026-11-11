@@ -12,9 +12,11 @@ API
     form(centre, bearing) -> Form: one prism per course (spec.SPANS), block i the span i, a roof stone's gap
         between the blocks
     main_face(form, i, normal) -> Face: block i's main face facing `normal`
-    fin_outline(centre, bearing, k, z, grow=0) -> Outline: fin k's plan rectangle at z, FIN_THICK across, from the
-        centre out to its reach past its course's face (so it reaches into the stone, as the face query and the
-        wraps want), grown by `grow` on its three outer sides
+    fin_outline(centre, bearing, k, z, grow=0, reach=None) -> Outline: fin k's plan rectangle at z, FIN_THICK across,
+        from the centre out to its reach past its course's face (so it reaches into the stone, as the face query and
+        the wraps want; `reach` in place of the fin's own), grown by `grow` on its three outer sides
+    face_run(centre, bearing, k, z, origin) -> run: the middle of fin k's face at z, its plan distance along the fin's
+        normal from origin (a seoul_towerkit_fin.Trim's runs)
     face_point(centre, bearing, k, z, below=False) -> Point2: the middle of fin k's face at z (with below, the face of
         the course under a step at z)
     door_cut(centre, bearing, w, h) -> Cut: the east door, w wide and h tall, beside the east fin on DOOR_TOWARD's
@@ -37,8 +39,10 @@ API
     face_cuts(form, i, cuts, z0, z1) -> {face index: [Cut]}: the cuts holding part of z0..z1, each on block i's main
         face whose edge at the cut's middle height lies nearest its midpoint (the face query's rule), its heights
         clipped to z0..z1, its kind kept; the skin converts each to a span along its face
-    proud(centre, bearing) -> [Proud]: the solids standing proud of the form for the face query: the collar (round
-        the shaft and the three outer fins, COLLAR_PROUD), each fin, and each roof stone (ROOF_STONE_PROJ round the
+    proud(centre, bearing, trim=None) -> [Proud]: the solids standing proud of the form for the face query: the collar
+        (round the shaft and the three outer fins, COLLAR_PROUD), each fin (the drum-side fin cut to trim() where trim,
+        a function giving a seoul_towerkit_fin.Trim or None, is given: read only when the stone is asked, since it
+        reads the roof, which reads this spec), and each roof stone (ROOF_STONE_PROJ round the
         course standing on it, and ROOF_WRAP_PROJ round each fin spec.roof_wraps names, at its line at the underside;
         ROOF_STONE_T tall; the eave's lifted corners aren't read)
     tier_outline(centre, bearing, w) -> Outline: a crown octagon w across
@@ -48,7 +52,7 @@ from __future__ import annotations
 import math
 import sys
 from pathlib import Path
-from typing import Any, Callable, Tuple
+from typing import Any, Callable, Optional, Tuple
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -65,6 +69,7 @@ import seoul_towers_terrace_ledge as TLG  # noqa: E402
 import seoul_towers_values as TV  # noqa: E402
 
 Node = Tuple[F.Point3, F.Point3]   # seoul_towerkit_show.Node: a show line's point and outward normal
+Trimmer = Callable[[], Optional[FIN.Trim]]   # the drum-side fin's trim, read when the stone is asked
 _KEY, _GALLERY = 0, 7              # seoul_towers_values.TOWERS columns: the tower key, its gallery (s2's axis)
 
 
@@ -103,11 +108,19 @@ def face_point(centre: F.Point2, bearing: float, k: int, z: float, below: bool =
     return _add(centre, S.fin_normal(k, bearing), S.width_at(z, below) / 2)
 
 
-def fin_outline(centre: F.Point2, bearing: float, k: int, z: float, grow: float = 0.0) -> F.Outline:
+def fin_outline(centre: F.Point2, bearing: float, k: int, z: float, grow: float = 0.0,
+                reach: Optional[float] = None) -> F.Outline:
     n = S.fin_normal(k, bearing)
     t, h = _left(n), S.FIN_THICK / 2 + grow
-    tip = _add(centre, n, S.width_at(z) / 2 + max(0.0, S.fin_reach(k, z)) + grow)
+    out = max(0.0, S.fin_reach(k, z)) if reach is None else reach
+    tip = _add(centre, n, S.width_at(z) / 2 + out + grow)
     return (_add(centre, t, -h), _add(tip, t, -h), _add(tip, t, h), _add(centre, t, h))
+
+
+def face_run(centre: F.Point2, bearing: float, k: int, z: float, origin: F.Point2) -> float:
+    n = S.fin_normal(k, bearing)
+    p = face_point(centre, bearing, k, z)
+    return _dot((p[0] - origin[0], p[1] - origin[1]), n)
 
 
 def door_cut(centre: F.Point2, bearing: float, w: float, h: float) -> SP.Cut:
@@ -236,8 +249,18 @@ def _collar_outlines(centre: F.Point2, bearing: float) -> Callable[[float], list
     return at
 
 
-def _fin_outlines(centre: F.Point2, bearing: float, k: int) -> Callable[[float], list[F.Outline]]:
-    return lambda z: [fin_outline(centre, bearing, k, z)]
+def _fin_outlines(centre: F.Point2, bearing: float, k: int, trim: Optional[Trimmer] = None
+                  ) -> Callable[[float], list[F.Outline]]:
+    """Fin k at z: its whole outline, or (with trim giving a Trim) one per stretch the trim keeps, each from the
+    centre out to that stretch's end."""
+    def at(z: float) -> list[F.Outline]:
+        got = None if trim is None else trim()
+        if got is None:
+            return [fin_outline(centre, bearing, k, z)]
+        qb = face_run(centre, bearing, k, z, got.origin)
+        return [fin_outline(centre, bearing, k, z, reach=q1 - qb)
+                for _, q1 in got.runs(qb, qb + max(0.0, S.fin_reach(k, z)), z)]
+    return at
 
 
 def _roof_outlines(centre: F.Point2, bearing: float, z0: float) -> Callable[[float], list[F.Outline]]:
@@ -251,9 +274,10 @@ def _roof_outlines(centre: F.Point2, bearing: float, z0: float) -> Callable[[flo
     return at
 
 
-def proud(centre: F.Point2, bearing: float) -> list[SP.Proud]:
+def proud(centre: F.Point2, bearing: float, trim: Optional[Trimmer] = None) -> list[SP.Proud]:
     out = [SP.Proud(KV.EDGE_COLLAR, S.COLLAR_Z0, S.COLLAR_TOP, _collar_outlines(centre, bearing))]
-    out += [SP.Proud(KV.EDGE_FIN, S.fin_start(k), S.fin_end(k), _fin_outlines(centre, bearing, k))
+    out += [SP.Proud(KV.EDGE_FIN, S.fin_start(k), S.fin_end(k),
+                     _fin_outlines(centre, bearing, k, trim if k == S.FIN_DRUM else None))
             for k in range(len(S.FIN_TOPS))]
     out += [SP.Proud(KV.EDGE_BAND, z, z + KV.ROOF_STONE_T, _roof_outlines(centre, bearing, z)) for z in S.ROOF_STONE_Z]
     return out
