@@ -22,7 +22,25 @@ cap, whichever comes first; what is still open at the cap goes to the user as a 
   bottom), drawn in the house look (12 px minimum, weight 500, LED alpha 100/50/20, rings for state, 44 px targets,
   upper case, no middle dot).
 - The judge grades each round A to F on spec coverage, house look, usability for the game's adult players, layout and
-  legibility (sizes computed from the source), and mobile and inputs, and sends numbered fixes, blocking first.
+  legibility (sizes computed from the source), mobile and inputs, and production UI principles, and sends numbered
+  fixes, blocking first.
+- Production UI principles (the user, 2026-11-11: "Ensure the UI still complies to UI design principles: progressive
+  disclosure, spacing, etc, whatever is required for a production UI"), each graded from the boards:
+  - progressive disclosure: the primary task and action first, details and rare actions one step in, nothing shown
+    that the current state can't use;
+  - spacing on one scale (the Kit.Display Unit and its multiples), consistent gaps between like elements, and room
+    around groups that is larger than the room inside them;
+  - visual hierarchy: one primary action per view, and size, weight and alpha ranked by importance;
+  - alignment to a shared grid and edges, and consistent placement of like controls across tabs and states;
+  - feedback and state: every action shows its result (pressed, pending, done, failed), with empty, loading,
+    unavailable and error states drawn;
+  - error prevention: a confirm before spending or anything irreversible, and disabled states that say why;
+  - consistency with the other house panels (the same words, controls and patterns for the same jobs);
+  - readable contrast (4.5:1 for text on its real background), and nothing conveyed by colour alone;
+  - scannability: short labels and numbers, and no wall of text;
+  - the same principles hold in the phone layout and with a gamepad (focus order, a visible focus ring, back always
+    available).
+  The verifier in stage 4 checks the built screen against the same list.
 - Exit: overall A- with nothing blocking, or 4 rounds. The judge stays in the loop until then; neither hands back early.
 - The director publishes the canvas as a private Artifact and asks the user only what the loop left for them (layout
   choices, palette questions). Answers go into the brief before stage 3.
@@ -40,7 +58,7 @@ cap, whichever comes first; what is still open at the cap goes to the user as a 
   and in the phone layout (forced through the layout module's mode when Studio can't emulate the device), and saves a
   capture of each under `docs/*-captures/` (local only, `ops/captures.md`).
 - An Opus verifier compares each capture with its board and the house rules (one row per label, margins and padding,
-  12 px text, 44 px targets, nothing clipped or overlapping) and sends the builder numbered fixes.
+  12 px text, 44 px targets, nothing clipped or overlapping) and the production UI principles (stage 2), and sends the builder numbered fixes.
 - The builder fixes through an implementer; the playtest recaptures only the states that changed.
 - Exit: the verifier passes every state, or 3 rounds. Then the director opens the final captures for the user once
   (`ops/captures.md`), with anything left open.
