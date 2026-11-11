@@ -32,6 +32,7 @@ type Rig = {
 	louder: string?, -- the louder deck as MixDecks last called onLouder
 	people: { [number]: P },
 	fillKey: { key: string },
+	houseStarted: number, -- seconds the house track had played when the hall was handed over
 }
 
 -- the hall zone as Playlists keeps it: whether the decks have it, the end of a release pending (nil with none), the
@@ -109,6 +110,7 @@ local function newRig(): Rig
 		louder = nil,
 		people = { [DJ] = { UserId = DJ }, [NEXT] = { UserId = NEXT }, [GUEST] = { UserId = GUEST } },
 		fillKey = { key = QUIET_INTRO_KEY },
+		houseStarted = HOUSE_STARTED,
 	}
 	local env: MixDecks.Env<P> = {
 		now = function()
@@ -148,7 +150,7 @@ local function newRig(): Rig
 					return nil, false
 				end
 				rig.zone.handed = true
-				return { key = HOUSE_KEY, start = at - HOUSE_STARTED }, true
+				return { key = HOUSE_KEY, start = at - rig.houseStarted }, true
 			end,
 			release = function(endsAt: number)
 				table.insert(rig.releases, endsAt)
@@ -548,6 +550,52 @@ test(
 		run(rig, MixConfig.Takeback.HandLeadSeconds + OFF_PHASE)
 		press(rig, DJ, Verb.Pause, Deck.A)
 		expect(playing(rig, Deck.A) == false, "the DJ's press after the second take was refused")
+	end
+)
+
+test(
+	"while the house holds the decks with a player called, a held track that runs out is filled after Silence.FillSeconds and the fill is nobody's song: the called player takes, pauses once and keeps the turn through their first fill (the hall stayed silent until the take)",
+	function()
+		local info = trackInfo(HOUSE_KEY) :: MixDecks.TrackInfo
+		-- the house track ends inside the next player's call-up window, with the fill's wait to spare
+		local left = MixConfig.Line.CallUpSeconds - MixConfig.Silence.FillSeconds * 2
+		local rig = newRig()
+		rig.houseStarted = info.duration - left
+		lineOf(rig).setInHall(DJ, true)
+		lineOf(rig).setInHall(NEXT, true)
+		lineOf(rig).join(DJ)
+		lineOf(rig).takeDecks(DJ)
+		lineOf(rig).join(NEXT)
+		run(rig, MixConfig.Takeback.HandLeadSeconds + LINE_TICK)
+		lineOf(rig).leaveDecks(DJ)
+		expect(#rig.releases == 0, "the house was released with a player called")
+		local anchor = rig.attrs[Attr.key(Deck.A, Attr.Deck.Anchor)] :: number
+		local pos = rig.attrs[Attr.key(Deck.A, Attr.Deck.Pos)] :: number
+		local trackEnd = anchor + (info.duration - pos)
+		run(rig, trackEnd - rig.clock.now + MixConfig.Silence.FillSeconds + OFF_PHASE * 2)
+		-- the house's own fill reaches no turn (onFilled), so it is seen on the decks: the fill track loaded and playing
+		local filledDeck: string? = nil
+		for _, id in Deck.Ids do
+			if rig.attrs[Attr.key(id, Attr.Deck.Track)] == rig.fillKey.key and playing(rig, id) == true then
+				filledDeck = id
+			end
+		end
+		expect(filledDeck ~= nil, "the house did not fill the held track's end while it held the decks")
+		expect(#rig.filled == 0, "the house's fill was counted as a song of a turn")
+		run(rig, MixConfig.Takeback.ChannelSeconds)
+		expect(
+			knob(rig, filledDeck :: string, Control.Fader) == MixConfig.Defaults.Fader
+				and rig.attrs[Attr.Shared.Crossfader] == MixDecksFade.crossfaderToward(filledDeck :: string),
+			"the hand-back fade pulled the house's fill down"
+		)
+		expect(#rig.releases == 0, "the house was released with a player in the line")
+		expect(lineOf(rig).actionOf(NEXT) == MixLineNames.Action.Take, "the player in the line is not called")
+		lineOf(rig).takeDecks(NEXT)
+		run(rig, MixConfig.Takeback.HandLeadSeconds + OFF_PHASE)
+		press(rig, NEXT, Verb.Pause, filledDeck :: string)
+		run(rig, PAUSE_FILL + LINE_TICK)
+		expect(#rig.filled == 1, "the next DJ's pause was not filled once")
+		expect(table.find(rig.unseated, NEXT .. ":Left") == nil, "the next DJ's turn ended at its first fill")
 	end
 )
 

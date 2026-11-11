@@ -28,11 +28,12 @@
 --   decks:fadeToHouse()     case 1: nobody owns either deck; the held deck (the louder one; with none, A when it plays, else B)
 --                           is the house's (decks:heldDeck); its EQ, filter and loop go flat over Takeback.FlatBars bars,
 --                           its fader and the crossfader come to it over Takeback.ChannelSeconds and the other deck fades out; nothing
---                           is rated or filled after, and a DJ's pause grace (MixDecksWatch) ends. Not taken: warned, nothing
+--                           is rated after, a held track that runs out is filled for the house (MixDecksWatch; the fill becomes
+--                           the held deck), and a DJ's pause grace ends. Not taken: warned, nothing
 --   decks:release(endsAt)   the house takes the music back: Env.playlists.release(endsAt) (no seam: warned once), the owners are cleared
 --                           and the tick stops (with a hand-back fade running, once it is done). Not taken: warned, nothing
 --   decks:louder() -> deck?   the deck that is the louder one now (nil while neither is audible)
---   decks:heldDeck() -> deck?   the deck the house holds since fadeToHouse, whose end a release waits for; nil when the house
+--   decks:heldDeck() -> deck?   the deck the house holds since fadeToHouse (or its fill since), whose end a release waits for; nil when the house
 --                           holds none (taken again, released or never faded)
 --   decks:trackOf(deck) -> string?   the hall track key loaded on that deck; nil when it is empty
 --   decks:endsAt(deck) -> number?   the server time that deck's loaded track reaches its end at its current speed; nil when the deck is
