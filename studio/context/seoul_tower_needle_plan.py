@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """NEEDLE's plan geometry (brief 60 item 7): its numbers (seoul_tower_needle_spec) turned into the kit's form, faces,
-fin outlines, world cuts, proud solids and show-line nodes at a centre and bearing. Pure Python 3, stdlib plus the
+fin outlines, world cuts and proud solids at a centre and bearing. Pure Python 3, stdlib plus the
 kit's form and spec types; no rows. seoul_tower_needle composes the pieces and the TowerSpec from it.
 
 Units: plan studs, z above the street. Outlines are counter-clockwise. Cuts are the kit's world rectangles
@@ -26,7 +26,6 @@ API
     proud(centre, bearing) -> [Proud]: the solids standing proud of the form for the face query: the collar (round
         the shaft and the three outer fins, COLLAR_PROUD), each fin, and each roof stone (ROOF_STONE_PROJ round the
         shaft and the fins standing there, ROOF_STONE_T tall; the eave's lifted corners aren't read)
-    chamfer_lines(form, spans) -> [[Node]]: per skin span, a path up the middle of each chamfer face, bottom up
     tier_outline(centre, bearing, w) -> Outline: a crown octagon w across
 """
 from __future__ import annotations
@@ -44,7 +43,7 @@ import seoul_towerkit_spec as SP  # noqa: E402
 import seoul_towerkit_values as KV  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
 
-Node = Tuple[F.Point3, F.Point3]
+Node = Tuple[F.Point3, F.Point3]   # seoul_towerkit_show.Node: a show line's point and outward normal
 
 
 def _add(p: F.Point2, v: F.Point2, k: float) -> F.Point2:
@@ -165,25 +164,6 @@ def proud(centre: F.Point2, bearing: float) -> list[SP.Proud]:
     out += [SP.Proud(KV.EDGE_FIN, S.fin_start(k), top, _fin_outlines(centre, bearing, k))
             for k, top in enumerate(S.FIN_TOPS)]
     out += [SP.Proud(KV.EDGE_BAND, z, z + KV.ROOF_STONE_T, _roof_outlines(centre, bearing, z)) for z in S.ROOF_STONE_Z]
-    return out
-
-
-def _chamfer_node(block: F.Block, edge: int, z: float) -> Node:
-    pts = block.outline_at(z)
-    a, b = pts[edge], pts[(edge + 1) % len(pts)]
-    n = F.edge_normal(a, b)
-    m = _lerp2(a, b, 0.5)
-    return ((m[0], m[1], z), (n[0], n[1], 0.0))
-
-
-def chamfer_lines(fm: F.Form, spans: list[Tuple[float, float]]) -> list[list[Node]]:
-    out = []
-    for i, (z0, z1) in enumerate(spans):
-        block = fm.blocks[i]
-        lo = max(z0, S.COLLAR_TOP)
-        for edge, kind in enumerate(block.bottom.kinds):
-            if kind == F.FACE_CHAMFER:
-                out.append([_chamfer_node(block, edge, lo), _chamfer_node(block, edge, z1)])
     return out
 
 

@@ -19,7 +19,7 @@ The composition (docs/detail-notes/60-towers/kit.md "Composition"):
 6. the collar from the street to the drum's top round the shaft, wrapping the three outer fins, with the east door and
    the joint opening through it;
 7. the seal on the drum-side face, facing the arrival;
-8. the show lines (item 14): a chamfer line up each chamfer face per block and the eave lines of the roof stones, the
+8. the show lines (item 14): the chamfer line the skin gives up each chamfer face per block and the eave lines of the roof stones, the
    tiers and the collar, through `runs` (a seoul_towers_lines.Runs for the tower); without runs none are built and a
    NOTE says so.
 
@@ -41,8 +41,8 @@ API
         entry)
     add(ctx, sink, runs=None, *, inputs=Inputs(), door=None) -> NeedleOut
     NeedleOut(centre, bearing, form, collar, fins, door, chamfer_lines, eave_lines): what other sections read
-    scratch(ctx, writer): the shared scratch-build harness's entry ("seoul_tower_needle:scratch"): wraps writer in a
-        Sink and calls add.
+    scratch(ctx, writer): the shared scratch-build harness's entry ("seoul_tower_needle:scratch"):
+        seoul_tower_needle_scratch.run (a Sink round writer, the kit's stubs skipped while SKIP_STUBS).
 """
 from __future__ import annotations
 
@@ -53,7 +53,6 @@ from typing import Any, Optional, Tuple
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import seoul_rows as SR  # noqa: E402
 import seoul_tower_needle_plan as P  # noqa: E402
 import seoul_tower_needle_spec as S  # noqa: E402
 import seoul_towerkit_bracket as BR  # noqa: E402
@@ -69,10 +68,8 @@ import seoul_towerkit_sink as SK  # noqa: E402
 import seoul_towerkit_skin as SKN  # noqa: E402
 import seoul_towerkit_spec as SP  # noqa: E402
 import seoul_towerkit_values as KV  # noqa: E402
-import seoul_towers_rows as TR  # noqa: E402
 
 ORIGIN = (0.0, 0.0)            # build_form's centre: place_on_pad translates the form from there
-SCRATCH_PARENT = 0             # the Sink's parent model in a scratch build: the section's own model
 NOTE_NO_RUNS = "NOTE seoul_tower_needle: no Runs given, so NEEDLE's %d show lines are not built"
 Cuts = Tuple[SP.Cut, ...]
 
@@ -141,17 +138,19 @@ def spec(ctx: Any, inputs: Inputs = Inputs()) -> SP.TowerSpec:
     return spec_at(centre, bearing, cuts(centre, bearing, inputs, P.door_cut(centre, bearing, size.w, size.h)))
 
 
-def _skins(sink: SK.Sink, fm: F.Form, all_cuts: Cuts) -> list[list[SKN.Pier]]:
-    """Step 2's skin, per block; returns each block's piers."""
-    piers = []
+def _skins(sink: SK.Sink, fm: F.Form, all_cuts: Cuts) -> Tuple[list[list[SKN.Pier]], list[list[P.Node]]]:
+    """Step 2's skin, per block; returns each block's piers and every chamfer face's line."""
+    piers, chamfers = [], []
     for i, (z0, z1) in enumerate(S.skin_spans()):
         on_face = P.face_cuts(fm, i, all_cuts, z0, z1)
         row: list[SKN.Pier] = []
         for face in fm.faces(i):
             out = SKN.skin(sink, face, z0, z1, pattern=S.PATTERN, cuts=tuple(on_face.get(face.index, ())))
             row += out.piers
+            if len(out.chamfer_line) > 0:
+                chamfers.append(out.chamfer_line)
         piers.append(row)
-    return piers
+    return piers, chamfers
 
 
 def _fins(sink: SK.Sink, fm: F.Form, bearing: float) -> Tuple[FinPiece, ...]:
@@ -207,7 +206,7 @@ def add(ctx: Any, sink: SK.Sink, runs: Any = None, *, inputs: Inputs = Inputs(),
     size = door_size() if door is None else door
     fm = P.form(centre, brg)
     door_cut = P.door_cut(centre, brg, size.w, size.h)
-    piers = _skins(sink, fm, cuts(centre, brg, inputs, door_cut))
+    piers, chamfers = _skins(sink, fm, cuts(centre, brg, inputs, door_cut))
     for z, row in zip(S.ROOF_STONE_Z, piers):
         BR.brackets(sink, row, z)
     fins = _fins(sink, fm, brg)
@@ -216,10 +215,11 @@ def add(ctx: Any, sink: SK.Sink, runs: Any = None, *, inputs: Inputs = Inputs(),
     collar = _collar(sink, fm, centre, brg, inputs, door_cut)
     SEAL.seal(sink, P.seal_point(centre, brg), S.fin_normal(S.FIN_DRUM, brg), S.NAME_KEY)
     eaves.append(collar.eave_line)
-    chamfers = P.chamfer_lines(fm, S.skin_spans())
     _show(sink, runs, chamfers, eaves)
     return NeedleOut(centre, brg, fm, collar, fins, door_cut, chamfers, eaves)
 
 
 def scratch(ctx: Any, writer: Any) -> None:
-    add(ctx, SK.Sink(writer, TR.HouseIds(), SCRATCH_PARENT, S.TOWER_KEY, SR.STREAM_PERSISTENT))
+    import seoul_tower_needle_scratch as SC   # loaded here: it reads this module's add
+
+    SC.run(ctx, writer, add)

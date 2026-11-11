@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """NEEDLE's spec, plan, composition and TowerSpec (studio/context/seoul_tower_needle.py, _spec.py, _plan.py),
-offline: the kit's pieces that still raise or haven't landed (place_on_pad, MEETS_COLLAR, the eave lines' returns,
-the collar's wraps and openings) are faked here by recorders (each records its piece and arguments), so add() runs on
+offline: the kit's pieces (place_on_pad, which needs the archive, the skin, and the pieces that still raise or haven't
+taken b2's rulings: the eave lines' returns, the collar's wraps and openings) are faked here by recorders (each records its piece and arguments), so add() runs on
 a tiny fake ctx with no archive; the TowerSpec is read through the kit's real face query (face_section). Each check
 names the failure it catches. Run from the repo root:
     python3 studio/context/tests/seoul_tower_needle_test.py
@@ -34,7 +34,6 @@ COMPASS = (WEST, NORTH, EAST, SOUTH)   # the settled fin order: drum side first,
 ROOT = SimpleNamespace(x=1700.0, y=-200.0)   # a fake drum centre: any point serves
 DOOR = N.DoorSize(1.0, 1.0)   # a fake door: the composition doesn't read its size
 CENTRE = (ROOT.x + S.SHAFT_FOOT, ROOT.y)      # the fake place_on_pad's answer: any point on the bearing serves
-MEETS_COLLAR = "collar"       # the fake kit name place_on_pad's branch defines
 SECTION_Z = (30.0, 100.0, 1600.0, 2900.0)     # the face query's heights: collar, drum fin, three fins, no fin
 # the pieces in kit.md's composition order (form and place, skin, brackets, fins, roof stones, crown, collar, seal,
 # show), each run of one piece's calls counted once
@@ -59,7 +58,8 @@ def _recorder(name: str, returns: Any = None) -> Any:
 
 
 def _skin_out(sink: Any, face: F.Face, z0: float, z1: float, **_: Any) -> SKN.SkinOut:
-    return SKN.SkinOut([SKN.Pier((face.a1[0], face.a1[1], z1), 1.0, face.normal)], [])
+    line = _ring((face.a0,), z0) if face.kind == F.FACE_CHAMFER else []
+    return SKN.SkinOut([SKN.Pier((face.a1[0], face.a1[1], z1), 1.0, face.normal)], [], line)
 
 
 def _ring(outline: F.Outline, z: float) -> list[tuple[F.Point3, F.Point3]]:
@@ -91,7 +91,6 @@ def install() -> None:
     N.SEAL.seal = _recorder("seal")
     N.SHOW.show_line = _recorder("show_line")
     N.F.place_on_pad = _place_on_pad
-    N.F.MEETS_COLLAR = MEETS_COLLAR
 
 
 def of(name: str) -> list[dict[str, Any]]:
@@ -233,7 +232,7 @@ def check_place() -> None:
     """Catches NEEDLE placed under another key, with the shaft meeting the drum, or by a form not its own."""
     kw = of("place")[0]
     form = kw["form"]
-    check(kw["key"] == S.TOWER_KEY and kw["meets"] == MEETS_COLLAR and form.blocks == N.build_form(BEARING).blocks,
+    check(kw["key"] == S.TOWER_KEY and kw["meets"] == F.MEETS_COLLAR and form.blocks == N.build_form(BEARING).blocks,
           "place_on_pad: NEEDLE's key, the collar meeting the drum, its form about the origin")
 
 
