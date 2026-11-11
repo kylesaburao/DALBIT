@@ -6,6 +6,12 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+# Optional serde derives on the value types a Solid holds (Vec2, Vec3, Mat3, Frame, every solid kind and its parts), so
+# other crates can cache solids as graph node outputs. Off by default.
+serde = { workspace = true, optional = true }
+
+[features]
+serde = ["dep:serde"]
 
 [lints]
 workspace = true

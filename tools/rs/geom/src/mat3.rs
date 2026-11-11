@@ -6,6 +6,7 @@ use crate::vec::Vec3;
 
 /// A 3x3 matrix, `rows[i][j]` the entry in row i and column j.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Mat3 {
     /// The rows.
     pub rows: [[f64; 3]; 3],

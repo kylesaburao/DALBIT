@@ -14,6 +14,11 @@
 //! The 2D polygon operations are the `poly` crate's, and `cut_panel` (a planar piece minus keep-outs) and the
 //! coplanar-face overlap test (`seoul_stadium_checks.coplanar`), which need polygon clipping, the `planar` crate's: both
 //! build on this one, which depends on neither.
+//!
+//! The optional `serde` feature (off by default) derives serde's `Serialize` and `Deserialize` on [`Vec2`], [`Vec3`],
+//! [`Mat3`], [`Frame`], [`Solid`] and every solid kind and part a solid holds, so a crate can cache solids as graph node
+//! outputs. Decoding builds the values field by field, without the constructors' checks: decode only bytes this
+//! crate's own values encoded.
 
 pub mod aabb;
 pub mod cut;

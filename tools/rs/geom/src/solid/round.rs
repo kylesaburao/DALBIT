@@ -20,6 +20,7 @@ const RADIAL_EPS: f64 = 1e-15;
 
 /// Roblox's cylinder part: its axis the frame's local `u` (a row's `sx`), `length` long, `radius` round.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Cylinder {
     frame: Frame,
     length: f64,
@@ -129,6 +130,7 @@ impl Cylinder {
 
 /// A ball: a centre and a radius.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Ball {
     centre: Vec3,
     radius: f64,
@@ -172,6 +174,7 @@ impl Ball {
 
 /// A capsule: the segment from `a` to `b` grown by `radius` (`a == b` is a ball).
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Capsule {
     a: Vec3,
     b: Vec3,

@@ -186,6 +186,9 @@ dependencies = [
 [[package]]
 name = "geom"
 version = "0.1.0"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "graph"
@@ -230,6 +233,17 @@ dependencies = [
  "cfg-if",
  "futures-util",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "keepout"
+version = "0.1.0"
+dependencies = [
+ "geom",
+ "graph",
+ "planar",
+ "serde",
+ "spatial",
 ]
 
 [[package]]

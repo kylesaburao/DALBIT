@@ -35,6 +35,7 @@ pub struct RowAngles {
 
 /// A rigid frame: a position and a rotation (plan space, local axes as the module doc says).
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Frame {
     /// The origin (a row's centre).
     pub position: Vec3,

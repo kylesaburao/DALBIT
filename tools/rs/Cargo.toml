@@ -1,7 +1,7 @@
 # The Rust tooling workspace (brief 62, docs/ops/rules.md "Tooling is Rust"). One crate per tool; README.md lists them.
 [workspace]
 resolver = "3"
-members = ["cache", "checks", "common", "geom", "graph", "kit", "luaupage", "mjob", "mstatus", "planar", "poly", "pyrandom", "spatial"]
+members = ["cache", "checks", "common", "geom", "graph", "keepout", "kit", "luaupage", "mjob", "mstatus", "planar", "poly", "pyrandom", "spatial"]
 
 [workspace.package]
 edition = "2024"

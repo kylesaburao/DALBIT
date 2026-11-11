@@ -14,6 +14,7 @@ const TURN_EPS: f64 = 1e-9;
 
 /// A convex plan polygon (counter-clockwise, as stored) from `z0` up to `z1`.
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Prism {
     polygon: Vec<Vec2>,
     z0: f64,

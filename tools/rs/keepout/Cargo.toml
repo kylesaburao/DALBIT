@@ -1,0 +1,16 @@
+[package]
+name = "keepout"
+version = "0.1.0"
+description = "Keep-outs for every plan generator: the reserved volumes, their registry, keep-out tiles for the graph, placement against them by construction and the violation assertion. Pure, no I/O."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+geom = { path = "../geom", features = ["serde"] }
+graph = { path = "../graph" }
+planar = { path = "../planar" }
+spatial = { path = "../spatial" }
+serde.workspace = true
+
+[lints]
+workspace = true

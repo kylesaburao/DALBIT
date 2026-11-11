@@ -26,6 +26,7 @@ pub use round::{Ball, CYLINDER_FACETS, Capsule, Cylinder};
 
 /// A convex hull: a polyhedron built from points ([`hull::hull`]), from planes or from known faces.
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ConvexHull {
     poly: Polyhedron,
 }
@@ -53,6 +54,7 @@ impl ConvexHull {
 
 /// One solid of any kind.
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Solid {
     /// An oriented box.
     Block(Block),
