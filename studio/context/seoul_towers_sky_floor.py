@@ -2,6 +2,12 @@
 """The towers' sky floors' levels and floor plan (brief 42, s4), as seoul_towers_sky.py's header describes.
 
     level(ctx, key, levels=LEVEL_M), design_level(ctx, tower), is_design(tower), sky_towers(towers, stem=None)
+    kind(tower) -> the floor's kind: a design tower's DESIGN_KIND, but KIND_ENVELOPE for a kit tower (brief 60: its sky
+        floor an empty shell inside its form at its sky z, none of the iteration 2 crowns' rooms or pods); an archive
+        tower's is Floor's to settle
+    glass_in(tower) -> how far the glass's inner face stands in from the tower's outline: the kit skin's for a kit
+        tower (seoul_towerkit_values GLASS_SET and GLASS_T), else the facade's (GLASS_IN and GLASS_T)
+    outline(tower, z) -> the tower's plan outline at z: a kit tower's form's (its one outline there), else its envelope
     Floor(ctx, tower): one sky floor's plan (z, glass line, deck, lift layout, the core's faces, the guards' runs).
         A design pod's Floor (fl.gate) also holds its lobby in the crown's body and the door between them:
         pod {x0, y0, x1, y1, z0, level, z1}, door (seoul_towers_crown.sky_gate_door's), door_y (the door wall's glass
@@ -20,6 +26,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import seoul_towerkit_values as KV  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_layout as LY  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
@@ -27,7 +34,7 @@ import seoul_towers_lift as LF  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
 from seoul_towers_sky_values import (  # noqa: E402
     BAND_H, CLEAR_AISLE, CLEAR_PRIMARY, DESIGN_BUILT, DESIGN_KIND, DESIGN_LEVEL_M, DOOR_H, EPS, FLOOR, FLOOR_IN,
-    GLASS_T, GUARD_SET, KIND_ENVELOPE, KIND_POD, KIND_ROOM, LEVEL_M, LOBBY_TOP, MULLION_D, POD_GLASS_IN, SET, SHOE,
+    GLASS_IN, GLASS_T, GUARD_SET, KIND_ENVELOPE, KIND_POD, KIND_ROOM, LEVEL_M, LOBBY_TOP, MULLION_D, POD_GLASS_IN, SET, SHOE,
     SKIP_NOTE, SLAB_T, STAND_Z, WALL_NORMALS)
 from seoul_towers_sky_geom import (  # noqa: E402
     _add, _dot, _len, _sub, ccw, inset, inside, ray_hit, _rect_poly)
@@ -45,12 +52,12 @@ def level(ctx, key, levels=None):
 
 def design_level(ctx, tower):
     """A design tower's sky floor (z, j): NEEDLE's its crown room's finished floor (needle_room's level), SKY GATE's its
-    pod's (sky_gate_pod's level), j the floor line nearest it; GUST's the floor line nearest DESIGN_LEVEL_M (as
-    level())."""
+    pod's (sky_gate_pod's level), j the floor line nearest it; GUST's and every kit tower's the floor line nearest
+    DESIGN_LEVEL_M (as level())."""
     key = tower["key"]
-    if DESIGN_KIND[key] == KIND_ROOM:
+    if kind(tower) == KIND_ROOM:
         z = crown().needle_room(ctx, tower)["level"]
-    elif DESIGN_KIND[key] == KIND_POD:
+    elif kind(tower) == KIND_POD:
         z = crown().sky_gate_pod(ctx, tower)["level"]
     else:
         return level(ctx, key, DESIGN_LEVEL_M)
@@ -61,14 +68,32 @@ def is_design(tower):
     return tower["source"] == TL.DESIGN
 
 
+def kind(tower):
+    return KIND_ENVELOPE if ST.is_kit(tower) else DESIGN_KIND[tower["key"]]
+
+
+def glass_in(tower):
+    return KV.GLASS_SET + KV.GLASS_T if ST.is_kit(tower) else GLASS_IN + GLASS_T
+
+
+def outline(tower, z):
+    if not ST.is_kit(tower):
+        return ST.envelope(tower, z)
+    got = tower[ST.KIT].form.outlines_at(z)
+    if len(got) != 1:
+        raise ValueError("seoul_towers_sky: %s's form has %d outlines at its sky floor's z %g, not one"
+                         % (tower["key"], len(got), z))
+    return list(got[0])
+
+
 def sky_towers(towers, stem=None):
     """The towers built here: the archive towers and the design towers whose kind is in DESIGN_BUILT; given stem, a
     SKIP_NOTE line for each design tower left out."""
     out = []
     for t in towers:
-        if is_design(t) and DESIGN_KIND[t["key"]] not in DESIGN_BUILT:
+        if is_design(t) and kind(t) not in DESIGN_BUILT:
             if stem is not None:
-                print(SKIP_NOTE % (stem, t["key"], DESIGN_KIND[t["key"]]))
+                print(SKIP_NOTE % (stem, t["key"], kind(t)))
             continue
         out.append(t)
     return out
@@ -84,7 +109,7 @@ class Floor:
         self.design = is_design(tower)
         if self.design:
             self.z, self.j = design_level(ctx, tower)
-            self.kind = DESIGN_KIND[self.key]
+            self.kind = kind(tower)
             if self.kind not in DESIGN_BUILT:
                 raise ValueError("seoul_towers_sky: %s's design %s floor isn't built here" % (self.key, self.kind))
         else:
@@ -109,8 +134,9 @@ class Floor:
             self.ceiling_poly = self.glass
         else:
             self.pod = None
-            self.glass = ccw(inset(ccw(ST.envelope(tower, self.z)), FLOOR_IN))
-            self.ceiling_poly = ccw(inset(ccw(ST.envelope(tower, self.top)), FLOOR_IN))
+            floor_in = glass_in(tower) + SET   # FLOOR_IN's rule on the tower's own glass
+            self.glass = ccw(inset(ccw(outline(tower, self.z)), floor_in))
+            self.ceiling_poly = ccw(inset(ccw(outline(tower, self.top)), floor_in))
         self.deck = ccw(inset(self.glass, GUARD_SET + SHOE))
         self.centre = (self.lay["cx"], self.lay["cy"])
 

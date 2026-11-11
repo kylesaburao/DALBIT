@@ -556,7 +556,10 @@ def beam_ends(plan):
 
 def slab_regions(ctx, plan):
     """(hall, band): the lobby's ceiling and the ring's roof as the lobby builds them, their outer edge on the beam's
-    inner face (the base offset TERRACE_OUT - BEAM_W) instead of the ring's outer face."""
+    inner face (the base offset TERRACE_OUT - BEAM_W) instead of the ring's outer face. A kit tower has no ring
+    (its collar stands there): its hall is the shaft's outline (the base) and it has no ring roof (None)."""
+    if plan["kit"]:
+        return ccw(plan["base"]), None
     out = TJ.TERRACE_OUT - BEAM_W
     hall = ccw(TJ.foot_ring(ctx, plan["base"], out)[0])
     o_in = DL.split(DL.offset(plan["base"], out), plan["end_line"])[0]

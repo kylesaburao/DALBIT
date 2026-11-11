@@ -215,25 +215,17 @@ def test_joint(ctx, ts):
     with kit_fixture():
         j = ST.joint(ctx, NAME)
     collar = KT.collar_outline(ts)
-    shaft = ts.form.outlines_at(ts.collar[1])[0]
-    root = (ctx.root.x, ctx.root.y)
     check(math.dist(j[TJ.J_CENTRE], KT.centre(ts)) <= TOL, "joint: centre the spec's %r" % (j[TJ.J_CENTRE],))
     check(j[TJ.J_RING][TJ.R_OUTLINE] == list(collar) and j[TJ.J_RING][TJ.R_TOP] == TJ.TERRACE_Z,
           "joint: ring the collar's outline, its top TERRACE_Z")
-    check(j[TJ.J_TERRACE][TJ.T_Z] == ts.collar[1], "joint: terrace on the collar's top z %r" % j[TJ.J_TERRACE][TJ.T_Z])
+    check(j[TJ.J_TERRACE] == {TJ.T_Z: ts.collar[1]},
+          "joint: terrace on the collar's top z %r, no ends (the terrace module's)" % j[TJ.J_TERRACE][TJ.T_Z])
     check(len(j[TJ.J_FACE]) >= 2 and all(on_outline(p, collar) for p in j[TJ.J_FACE]),
           "joint: face %d points on the collar's outline" % len(j[TJ.J_FACE]))
     half = j[TJ.J_OPENING][TJ.O_HALF]
     bearing = DL.angle_of(ctx, ((j[TJ.J_OPENING][TJ.O_EDGES][0][0] + j[TJ.J_OPENING][TJ.O_EDGES][1][0]) / 2,
                                 (j[TJ.J_OPENING][TJ.O_EDGES][0][1] + j[TJ.J_OPENING][TJ.O_EDGES][1][1]) / 2))
-    ends = j[TJ.J_TERRACE][TJ.T_ENDS]
     rays = [DL.wrap(bearing + s * half) for s in (-1, 1)]
-    ok = len(ends) == 2
-    for e in ends:   # where along the shaft they sit is joint.kit_ends' STUB, so only what holds either way
-        inner, outer = e[TJ.E_INNER], e[TJ.E_OUTER]
-        ok = ok and on_outline(inner, shaft) and on_outline(outer, collar)
-        ok = ok and math.dist(outer, root) < math.dist(inner, root)
-    check(ok, "joint: two terrace ends, inner on the shaft, outer on the collar nearer the drum")
     check(all(g >= ST.SET - ST.TOUCH_TOL for g in j[TJ.J_GAPS]), "joint: gaps %r at least SET" % (j[TJ.J_GAPS],))
     check(ST.simple_ccw(j[TJ.J_CRESCENT]), "joint: crescent simple and CCW")
     arch = j[TJ.J_ARCH]

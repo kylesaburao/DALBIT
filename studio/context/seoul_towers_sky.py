@@ -91,7 +91,7 @@ from seoul_towers_sky_geom import (  # noqa: E402,F401
 from seoul_towers_sky_pod import (  # noqa: E402,F401
     crown, gate_box, gate_glazing, pod_box, pod_glazing, _wall)
 from seoul_towers_sky_floor import (  # noqa: E402,F401
-    CORE_FACES, design_level, Floor, is_design, level, sky_towers)
+    CORE_FACES, design_level, Floor, glass_in, is_design, level, outline, sky_towers)
 from seoul_towers_sky_shell import (  # noqa: E402,F401
     _ceiling_z, cove_glass, floor_pieces, guard_line, guards, lobby_glass, _models, shell)
 from seoul_towers_sky_bench import (  # noqa: E402,F401

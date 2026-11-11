@@ -3,10 +3,11 @@
 seoul_towers_lobby_design_plan.design_plan): far_chain and near_chain on a made-up square split by two rays (every
 vertex once between them, each from the lo ray's crossing to the hi ray's, the crossings on the rays); then on the plan
 core's real ctx, for every kit tower: the lobby one simple CCW polygon holding the hall, the neck and the collar's
-opening (its four corners on the lobby's edge or inside it), the hall the shaft's face RECESS in, the neck's glass end
-walls from the seam's edges to the collar's corners along the end rays, the street door the tower module's (its middle
-moved onto the hall's walls, the normal facing out of the shaft), the canopy starting SET off the collar's face; and a
-kit module without a street door raises.
+opening (its four corners on the lobby's edge or inside it), the hall's walls the shaft's face (the collar's inner
+face), the neck's glass end walls from the seam's edges to the collar's corners along the end rays, the street door
+the tower module's (its middle on the hall's walls, the normal facing out of the shaft), the canopy starting SET off
+the collar's face; and a kit module without a street door gives a plan with none (street_door False, no entrance
+opening) whose stand-in entrance lies on the hall's walls on the axis.
 Run from the repo root:
     python3 studio/context/tests/seoul_towers_lobby_hall_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -81,37 +82,45 @@ def tower_case(ctx, tower):
     key = tower["key"]
     plan = DP.design_plan(ctx, tower)
     lobby, hall, base, q = plan["lobby"], plan["hall"], plan["base"], plan["quad"]
-    check(area(lobby) > 0 and simple(lobby) and all(contains([lobby], p) for p in hall),
+    check(area(lobby) > 0 and simple(lobby) and all(on_or_in(lobby, p) for p in hall),
           f"{key}: the lobby one simple CCW polygon ({len(lobby)} points) holding the hall")
     check(all(on_or_in(lobby, p) for p in plan["neck"] + [q.face_a, q.face_b, q.shaft_a, q.shaft_b]),
           f"{key}: the neck and the collar's opening on or inside the lobby")
-    inset = [min(seg_dist(p, base[k], base[(k + 1) % len(base)]) for k in range(len(base))) for p in hall]
-    check(all(abs(d - H.RECESS) <= TOL for d in inset), f"{key}: the hall's walls RECESS {H.RECESS} inside the shaft")
+    check(hall == base and plan["room"] == base, f"{key}: the hall's walls the shaft's face")
     rays_ok = all(abs(DL.wrap(DL.angle_of(ctx, e) - DL.angle_of(ctx, face))) <= TOL for e, face in plan["neck_walls"])
     check(rays_ok and plan["neck_walls"][0][1] == q.face_a and plan["neck_walls"][1][1] == q.face_b,
           f"{key}: the neck's end walls from the seam's edges to the collar's corners along the end rays")
     door = H.door_cut(ctx, tower)
+    if door is None:
+        check(not plan["street_door"], f"{key}: its module gives no street door yet, and its plan has none")
+        return
     mid = ((door.a[0] + door.b[0]) / 2, (door.a[1] + door.b[1]) / 2)
     at, nrm = plan["entrance_at"], plan["entrance_normal"]
-    moved = vsub(mid, at)
-    check(abs(math.hypot(*moved) - H.RECESS) <= TOL and vdot(moved, nrm) > 0
-          and vdot(nrm, vsub(at, plan["centre"])) > 0,
-          f"{key}: the street door the module's, its middle RECESS in on the hall's walls, facing out of the shaft")
-    check(abs(plan["canopy"][0] - (H.RECESS + KV.COLLAR_PROUD + SET)) <= TOL,
+    check(plan["street_door"] and math.hypot(*vsub(mid, at)) <= TOL and vdot(nrm, vsub(at, plan["centre"])) > 0,
+          f"{key}: the street door the module's, its middle on the hall's walls, facing out of the shaft")
+    check(abs(plan["canopy"][0] - (KV.COLLAR_PROUD + SET)) <= TOL,
           f"{key}: the canopy starts SET off the collar's face ({plan['canopy']})")
 
 
 def no_door_case(ctx, tower):
-    real = KT.module
+    real, real_cut = KT.module, H.door_cut
     KT.module = lambda key: SimpleNamespace()
     try:
-        H.door_cut(ctx, tower)
-        raised = False
-    except ValueError:
-        raised = True
+        door = H.door_cut(ctx, tower)
     finally:
         KT.module = real
-    check(raised, f"{tower['key']}: a kit module without {H.DOOR_FN}(ctx) raises")
+    H.door_cut = lambda ctx, tower: None   # the plan as built for that module (TJ.joint still reads the real one)
+    try:
+        plan = DP.design_plan(ctx, tower)
+    finally:
+        H.door_cut = real_cut
+    at, f = plan["entrance_at"], plan["frame"]
+    hall = plan["hall"]
+    on_wall = min(seg_dist(at, hall[k], hall[(k + 1) % len(hall)]) for k in range(len(hall))) <= TOL
+    kinds = [kind for kind, _, _, _ in DP.openings(plan)]
+    check(door is None and not plan["street_door"] and on_wall and abs(f.uv(at)[1]) <= TOL and kinds == [DP.KIND_JOINT],
+          f"{tower['key']}: a kit module without {H.DOOR_FN}(ctx) gives no street door (openings {kinds}), the "
+          f"stand-in entrance on the hall's walls on the axis")
 
 
 def main():
