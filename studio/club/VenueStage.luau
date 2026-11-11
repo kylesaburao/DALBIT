@@ -13,7 +13,8 @@
 --       --   the crowd (Crowd.Runner on): a VenueCrowd runner on the geometry's Floor (VenueRun.crowd's spots), through its
 --       --   Entrances and Exits, at the venue's crowd level (VenueSignals.level), its bodies in Workspace.<Names.Crowd>,
 --       --   each built on a thread of its own so the venue's tick never waits on a build (VenueBuilds), walked on the
---       --   navmesh (NpcWalk) and dancing through the venue's controller from its arrival (VenueDance):
+--       --   navmesh (NpcWalk; through the stadium's sliding doors, held open for the pass: StadiumDoorPass) and dancing
+--       --   through the venue's controller from its arrival (VenueDance):
 --       --   its moves by ClubDance's draw at the music's tempo and on its beat, a new one every Kit.ClubLife.MoveChange,
 --       --   moments, pairs and glowsticks at ECLIPSE's shares, its sticks gone as it walks out; its drift over the floor's
 --       --   spots (VenueFloor, up to Crowd.DriftRoom spots a dancer), pushed off its spot it walks back, all on ECLIPSE's one
@@ -80,6 +81,7 @@ local VenueGeometry = require("./VenueGeometry")
 local VenueLooks = require("./VenueLooks")
 local VenueRun = require("./VenueRun")
 local VenueSignals = require("./VenueSignals")
+local StadiumDoorPass = require("./StadiumDoorPass")
 
 local Kit, NpcBody, NpcWalk, ClubLooks, KeyedRandom, ClubWarn, VenueCrowdRules =
 	D.Kit, D.NpcBody, D.NpcWalk, D.ClubLooks, D.KeyedRandom, D.ClubWarn, D.VenueCrowdRules
@@ -331,6 +333,8 @@ local function stopDj(npc: Npc)
 end
 
 local function crowdFloor(st: Stage, looks: { Look }, spots: { Point }, room: number): VenueFloor.Floor
+	local doors = StadiumDoorPass.new({ tick = st.tick, wait = task.wait })
+	table.insert(st.stops, doors.stop)
 	return VenueFloor.new({
 		spots = spots,
 		world = world,
@@ -344,7 +348,9 @@ local function crowdFloor(st: Stage, looks: { Look }, spots: { Point }, room: nu
 		end,
 		dance = st.dance,
 		walkTo = function(npc: Npc, feet: Vector3): boolean
-			return (NpcWalk.walkTo(npc, feet, C.SpotReach))
+			return doors.walk(npc.root, feet, function(): boolean
+				return (NpcWalk.walkTo(npc, feet, C.SpotReach))
+			end)
 		end,
 		setOnto = function(npc: Npc, feet: Vector3)
 			NpcWalk.setOnto(npc, feet)
