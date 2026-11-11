@@ -20,7 +20,8 @@
 -- under it while the held kind pours (outlined, and a click pours into it), else the spot under its point; your head is
 -- no target (brief 37 answer 8: a bite or sip is a tool's). Over UI nothing is targeted;
 -- in photo mode (Kit.PhotoMode.Attribute on the LocalPlayer; InputGate) nothing is targeted, nothing glows, no ghost shows
--- and no press, tap or right click acts, as over UI;
+-- and no press, tap or right click acts, as over UI; so too while a work tool is out (WorkStandDown: a Tool whose
+-- Kit.Food.Tools.GearAttribute is ToolNames.GEAR.Work; the work client has the press);
 -- the mouse icon always stays shown. An IKControl on the right arm (LEFT-HANDED in SETTINGS: the left) only animates
 -- toward the cursor: it hovers over what is under it, waits at the table's edge when the cursor is off it and freezes
 -- over UI. While Hand.ATTR.HandPause (a server time) is ahead, an animation has the arm: the IK lets go and the target
@@ -70,6 +71,7 @@ local ToolIntent = require("./ToolIntent")
 local Interact = require("./Interact")
 local Scope = require("./Scope")
 local InputGate = require("./InputGate")
+local WorkStandDown = require("./WorkStandDown")
 local SHARED = table.freeze({ Folder = "DalbitShared", Kit = "Kit" })
 type Kit = typeof(require(ReplicatedStorage.DalbitShared.Kit)) -- a type only, never run
 local Kit = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.Kit)) :: Kit
@@ -210,7 +212,7 @@ type Life = {
 	putBackSeq: number?, -- on foot: the seq of the right click's Place waiting on its HandResult (HandStand.retry)
 	placeSeq: number?, -- the seq of the last click's Place of a drink: refused Spot, it plays no tick (answer 138)
 	uiUnder: boolean, -- the mouse's last move was over UI (input.overUi adds photo mode to it)
-	still: boolean, -- photo mode stands the hand down (InputGate): no target, no glow, no ghost
+	still: boolean, -- photo mode or a work tool out stands the hand down (reaches): no target, no glow, no ghost
 }
 
 local life: Life? = nil
@@ -218,9 +220,10 @@ local seq = 0
 local limiter = Interact.limiter(T.Gaps)
 local touchOnly = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 
--- whether an input reaches the table: no UI took it and photo mode is off (InputGate)
+-- whether an input reaches the table: no UI took it, photo mode is off (InputGate) and no work tool is out
 local function reaches(processed: boolean): boolean
 	return InputGate.reaches(processed, player:GetAttribute(PHOTO))
+		and not WorkStandDown.out(player.Character, Kit.Food.Tools.GearAttribute)
 end
 
 local function heldState(l: Life): HandIntent.HeldState

@@ -11,10 +11,12 @@
 --   food or drink, at rest: the bites left at V.RestTransparency, the eaten V.EatenTransparency;
 --   an empty glass or cup (a vessel with no sips left): every segment V.EatenTransparency, equipped or not, the model
 --     at V.EmptyScale of full strength and V.EmptyText under it (answer 39);
---   gear: no bite segments, one whole ring lit when equipped and at rest otherwise, in the DANCE tone for glowsticks
---     and the plain tone for the rest (answer 44).
+--   gear: no bite segments, one whole ring lit when equipped and at rest otherwise, in the DANCE tone for glowsticks,
+--     the WORK tone for a role kit's work tool (ToolNames.GEAR.Work) and the plain tone for the rest (answer 44).
 -- Nothing marks a bite in progress: a segment drops when the server's bite lands and `left` falls (answer 92).
---   HotbarRing.TONE                                  the ring's tones: Plain (the LED white) or Dance (V.DanceRing)
+--   HotbarRing.TONE                                  the ring's tones: Plain (the LED white), Dance (V.DanceRing) or
+--                                                    Work (the colour HotbarSlot's caller passes in, Kit.Food.Hand's
+--                                                    GlowColor)
 --   HotbarRing.perimeter(size, corner) -> number     px round a size-px square with corner-px rounded corners
 --   HotbarRing.arcs(V, n) -> { Arc }                 n segments' spans along the ring, px from twelve o'clock
 --   HotbarRing.ring(V, item, equipped) -> Ring       the slot's ring for `item` (Item's type)
@@ -23,7 +25,7 @@
 -- studio/services/ReplicatedStorage/DalbitFood/HotbarRing.luau in the project folder.
 local HotbarRing = {}
 
-HotbarRing.TONE = table.freeze({ Plain = "Plain", Dance = "Dance" })
+HotbarRing.TONE = table.freeze({ Plain = "Plain", Dance = "Dance", Work = "Work" })
 
 -- Kit.Food.Tools.Hotbar's values read here
 export type Config = {
@@ -43,6 +45,7 @@ export type Item = {
 	vessel: boolean, -- a glass or cup: empty, it stays in the bar
 	gear: boolean, -- not food or drink (glowsticks and other gear): no bite segments
 	dance: boolean, -- glowsticks: the DANCE tone
+	work: boolean, -- a role kit's work tool: the WORK tone
 }
 
 export type Arc = { start: number, length: number } -- px along the ring, clockwise from twelve o'clock
@@ -83,7 +86,10 @@ end
 local function gearRing(V: Config, item: Item, equipped: boolean): Ring
 	local around = HotbarRing.perimeter(V.Slot, V.Corner)
 	return {
-		tone = if item.dance then HotbarRing.TONE.Dance else HotbarRing.TONE.Plain,
+		tone = if item.dance
+			then HotbarRing.TONE.Dance
+			elseif item.work then HotbarRing.TONE.Work
+			else HotbarRing.TONE.Plain,
 		perimeter = around,
 		segments = {
 			{

@@ -1,13 +1,14 @@
--- Offline tests for the tools' hold pose (brief 37 answers 94, 130, 82: ToolWorld.holdPose,
--- ServerScriptService/DalbitFood/ToolWorld.luau). Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitFood/tests/tool_pose.luau studio/services/ServerScriptService/DalbitFood/ToolWorld.luau
--- ToolWorld's source is passed in and loaded on the new-wrapper stand-ins (tests/wrap_stage.luau): each read of an
--- Instance hands out a new wrapper, as Roblox does once the old one has been collected, so every call here passes the
--- character as a new wrapper. A stow has to stop the looped pose and an equip must load no second track whichever
--- wrapper it gets; the track is only found again on the character's Animator. The values are the tests' own (not
--- Kit's). Exits with an error when a test fails.
-local twSrc = ...
-assert(twSrc ~= nil, "pass ToolWorld.luau's source (see the header)")
+-- Offline tests for the tools' hold pose (brief 37 answers 94, 130, 82; brief 61's tray: ToolWorld.holdPose over
+-- ToolPose, ServerScriptService/DalbitFood/ToolWorld.luau and ToolPose.luau). Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitFood/tests/tool_pose.luau studio/services/ServerScriptService/DalbitFood/ToolWorld.luau studio/services/ServerScriptService/DalbitFood/ToolPose.luau
+-- ToolWorld's and ToolPose's sources are passed in and loaded on the new-wrapper stand-ins (tests/wrap_stage.luau):
+-- each read of an Instance hands out a new wrapper, as Roblox does once the old one has been collected, so every call
+-- here passes the character as a new wrapper. A stow has to stop the looped pose and an equip must load no second track
+-- whichever wrapper it gets; the track is only found again on the character's Animator. A tray in hand (ToolPose.tray)
+-- rides on the character's attribute for the same reason. The values are the tests' own (not Kit's). Exits with an
+-- error when a test fails.
+local twSrc, tpSrc = ...
+assert(twSrc ~= nil and tpSrc ~= nil, "pass ToolWorld.luau's and ToolPose.luau's sources (see the header)")
 
 local PourRules = require("../PourRules")
 local ToolFlip = require("../ToolFlip")
@@ -68,10 +69,12 @@ local Enum = {
 	},
 }
 local warnings = {}
+local ToolPose = Stage.load(tpSrc, "ToolPose", {}, { Enum = Enum }, warnings)
 local ToolWorld = Stage.load(twSrc, "ToolWorld", {
 	["./CarriedItems"] = {},
 	["./PourRules"] = PourRules,
 	["./ToolFlip"] = ToolFlip,
+	["./ToolPose"] = ToolPose,
 	["./ToolStore"] = {},
 }, { game = game, Enum = Enum }, warnings)
 
@@ -190,6 +193,55 @@ test("an id not uploaded yet is skipped and warned", function()
 	world.holdPose(again(char), true)
 	eq(loaded(char), 0, "nothing loaded")
 	eq(#warnings, before + 1, "warned")
+end)
+
+-- ---------------------------------------------------------------- a tray in hand (ToolPose.tray, brief 61)
+local function directPose()
+	return ToolPose.new({
+		ids = KIT.Npc.Anim,
+		hold = KIT.Food.Tools.Anims.Hold,
+		holdLeft = KIT.Food.Tools.Anims.HoldLeft,
+		priority = KIT.Food.Tools.HoldPriority,
+	}, "test")
+end
+
+test("a tray in hand stops the hold pose and an equip plays none", function()
+	local world = newWorld()
+	local char = character()
+	world.holdPose(again(char), true)
+	directPose().tray(again(char), true)
+	eq(ToolPose.trayHeld(again(char)), true, "held, read on a new wrapper")
+	eq(playing(char), "", "stopped by the tray")
+	world.holdPose(again(char), true)
+	eq(playing(char), "", "no pose while the tray is in hand")
+end)
+
+test("the tray set down plays nothing until the tool's owner asks again", function()
+	local world = newWorld()
+	local char = character()
+	local pose = directPose()
+	pose.tray(again(char), true)
+	pose.tray(again(char), false)
+	eq(ToolPose.trayHeld(again(char)), false, "cleared")
+	eq(playing(char), "", "nothing played by the set-down")
+	world.holdPose(again(char), true)
+	eq(playing(char), HOLD, "the pose again")
+end)
+
+test("a second caller's pose (a work tool's) finds the first's track: one pose", function()
+	local world = newWorld()
+	local char = character()
+	world.holdPose(again(char), true)
+	directPose().hold(again(char), true, false)
+	eq(loaded(char), 1, "one track loaded")
+	directPose().hold(again(char), false, false)
+	eq(playing(char), "", "and either caller stops it")
+end)
+
+test("the left hand's pose by the caller's word", function()
+	local char = character()
+	directPose().hold(again(char), true, true)
+	eq(playing(char), HOLD_LEFT, "left")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

@@ -14,6 +14,10 @@
 --                          among them
 --   ToolNames.REMOTE       the remote names under ReplicatedStorage.DalbitFood.Remotes
 --   ToolNames.REMOTE_CLASS each remote's class (both RemoteEvents, as Hand's)
+--   ToolNames.GEAR         gear values of Kit.Food.Tools.GearAttribute that DalbitFood owns: Work, a role kit's work
+--                          tool (brief 61, WorkGear): the hotbar's WORK tone (HotbarRing), never counted toward
+--                          Kit.Food.Tools.Max (ToolRules.isGear), and the food hand stands down while one is out
+--                          (WorkStandDown). Kit.Food.Tools.GearDance is Kit's own
 -- Types: ToolKind, ToolAct.
 -- ModuleScript at ReplicatedStorage.DalbitFood.ToolNames. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/ToolNames.luau.
@@ -78,5 +82,9 @@ ToolNames.REMOTE_CLASS = table.freeze({
 	[ToolNames.REMOTE.Tools] = EVENT,
 	[ToolNames.REMOTE.ToolsResult] = EVENT,
 } :: { [string]: string })
+
+ToolNames.GEAR = table.freeze({
+	Work = "Work",
+})
 
 return table.freeze(ToolNames)
