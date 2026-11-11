@@ -9,9 +9,8 @@
         ceiling and the slab's bottom and the room's top, and the far face's across there), walls (the pod's, in
         faces()' form), door_wall and route (the door's way in, CLEAR_PRIMARY deep)
     Floor.faces() -> the furniture plan's faces: the core's (core_faces()), or a design pod's walls (inward normals)
-    Floor.plan_faces() -> (bar faces, lounge faces, bench faces, bench variants): the faces each piece tries, in order
-    Floor.guard_runs(), lobby_runs(), scope_runs() -> [(a, b)]: the guards' centre lines (a design pod's open across
-        its door, its lobby's across the landing) and the runs the telescopes stand on (a design pod's end walls)
+    Floor.guard_runs(), lobby_runs() -> [(a, b)]: the guards' centre lines (a design pod's open across its door, its
+        lobby's across the landing)
     Floor.regions(), contains(p, tol), passage(), arrival(): a design pod's walkable plan (the lobby, the landing, the
         pod), its parts' bounds, the door's clear way and the point CLEAR_PRIMARY / 2 inside the pod's door
 The suite: python3 studio/context/tests/seoul_towers_sky_test.py
@@ -36,7 +35,6 @@ from seoul_towers_sky_pod import (  # noqa: E402
     crown, gate_box, pod_box)
 
 CORE_FACES = ("back", "north", "south", "hall")   # the core's faces (Floor.core_faces' names)
-BAR_FACES = ("back", "north", "south")            # the core faces a bar may take (never the hall's)
 
 
 # ---------------------------------------------------------------------------------------------------- levels
@@ -151,22 +149,6 @@ class Floor:
         hit = ray_hit(self.lobby["deck"] if self.gate else self.deck, c, n)
         return 0.0 if hit is None else hit
 
-    def plan_faces(self):
-        """(bar faces, lounge faces, bench faces, bench variants): the core's faces (the lounge's and the benches' the
-        deepest first, a bench along a face or out from it), or a design pod's walls: the bar's the wall across from
-        the door, facing it; the lounge's every wall, the deepest first and of equal depths the nearer the door (the
-        lounge meets the arrival; the far end keeps room for benches); the benches' the walls along the axis, a bench
-        square to them so its sitters face the frame's mouths."""
-        if not self.gate:
-            order = tuple(sorted(CORE_FACES, key=lambda f: -self.depth(f)))
-            return BAR_FACES, order, order, (False, True)
-        n_door = self.walls[self.door_wall][0]
-        bar = next(k for k, w in self.walls.items() if _dot(w[0], n_door) < -0.5)
-        lounge = tuple(sorted(self.walls, key=lambda k: (-round(self.depth(k), 6),
-                                                         _len(_sub(self.walls[k][1], self.door["centre"])))))
-        benches = tuple(k for k in lounge if abs(_dot(self.walls[k][0], self.door["along"])) < 0.5)
-        return (bar,), lounge, benches, (True,)
-
     def guard_runs(self):
         """The guards' centre-line runs: [(a, b)] plan segments along the glass, GUARD_SET + SHOE / 2 in (a design
         pod's open across its door)."""
@@ -193,13 +175,6 @@ class Floor:
         """A design pod's lobby guards inside the body's glass, open across the landing (the door's frame wide)."""
         line = ccw(inset(self.lobby["floor"], GUARD_SET + SHOE / 2))
         return _open(_runs(line), self.door, self.door["width"] / 2 + self.door["frame"], 1)
-
-    def scope_runs(self):
-        """The runs the telescopes stand on: the guards', a design pod's on its end walls (looking out through the
-        frame's mouths; its long walls look at the body and the post)."""
-        if not self.gate:
-            return self.guard_runs()
-        return [(a, b) for a, b in self.guard_runs() if abs(_t(self.door, a) - _t(self.door, b)) < EPS]
 
     # ------------------------------------------------------------------------------------------ a design pod's checks
     def regions(self):
