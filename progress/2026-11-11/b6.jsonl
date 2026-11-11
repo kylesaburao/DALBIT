@@ -2,3 +2,4 @@
 {"id":"b6:2","writer":"b6","seq":2,"t":"2026-11-11T23:25:20.529Z","task":"brief64:spec-survey","kind":"start","owner":"b6","title":"Spec survey of facade-3d.html","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":69113}
 {"id":"b6:3","writer":"b6","seq":3,"t":"2026-11-11T23:25:21.848Z","task":"brief64:crates-survey","kind":"start","owner":"b6","title":"Survey Rust seoul crates for facades","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":69232}
 {"id":"b6:4","writer":"b6","seq":4,"t":"2026-11-11T23:25:21.879Z","task":"brief64:towers-survey","kind":"start","owner":"b6","title":"Survey Towers section pages and readers","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":69236}
+{"id":"b6:5","writer":"b6","seq":5,"t":"2026-11-11T23:35:19.463Z","task":"brief64:crates-survey","kind":"done","result":"pass"}
