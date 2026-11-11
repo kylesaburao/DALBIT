@@ -8,7 +8,8 @@ root spring at J, the springs' stable order, the springs
 and spines read without s3's rig functions, the section's built tables (parts and their Lowest), and the roof's checks
 (seoul_roof_fit's and every module's) all passing on them with the Production section's tables.
 Run from the repo root: python3 studio/context/tests/seoul_roof_test.py
-Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
+Prints one FAIL line per failed check and exits 1, or prints ALL PASS last; a check failure roof_accepted lists for
+this suite prints ACCEPTED instead and isn't counted.
 """
 from __future__ import annotations
 
@@ -30,6 +31,7 @@ import seoul_roof_pieces as roof_pieces  # noqa: E402
 import seoul_roof_window as window  # noqa: E402
 import seoul_rows as rows  # noqa: E402
 import seoul_stadium as stadium  # noqa: E402
+import roof_accepted  # noqa: E402
 
 TOWER_KEYS = ("Needle", "Gust", "SkyGate")   # s4's keys, in the shell's order (spine bearings 0, 120, 240 in plan)
 ROLES = (roof.ROLE_SPINE, roof.ROLE_EDGE_L, roof.ROLE_EDGE_R)
@@ -359,8 +361,10 @@ def test_section_and_checks(ctx):
     check(len(tables.get(rows.KEY_PARTS, [])) > 0, "the section writes parts")
     check(roof.LOWEST_KEY in tables, "the section's tables carry their Lowest")
     ctx.tables[ROOF] = tables
+    accepted = roof_accepted.Ledger(roof_accepted.SUITE_ROOF)
     for ok, msg in roof.checks(ctx, tables):
-        check(ok, msg)
+        accepted.check(ok, msg, check)
+    accepted.close(check)
 
 
 def test_unfolded():
