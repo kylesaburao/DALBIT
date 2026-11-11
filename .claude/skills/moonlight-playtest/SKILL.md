@@ -24,7 +24,14 @@ checklist in the brief that asked for this run. Then follow this list.
   anything that unfolds over minutes (a visit, a set, an NPC evening), install a server-side recorder that
   logs events with timestamps, then read it back with short calls. Do the waiting outside Studio
   (run_in_background or Monitor), never with inline `sleep`, `pgrep` loops or foreground `until` loops.
-- Two-player checks use a scripted second participant in Play. The user never runs manual tests.
+- Two-player checks use a scripted second participant in Play, through the same remotes and handlers. The user never
+  runs manual tests (the user, 2026-10-31: "I am not going to be testing manually"); report what was verified live and
+  what only by reading code.
+- **Raw timings, no lag stories** (the user, 2026-11-01: "I meant your agents keep thinking the server is falling
+  behind"; timing artifacts were blamed for the slow-NPC bug run after run). Measure with
+  `workspace:GetServerTimeNow()` or `DateTime` and report the raw numbers. Never conclude from clock comparisons
+  (`os.clock` against wall time, an unfocused Studio) that the server is falling behind, physics is throttled or game
+  time ran slow.
 - Force rare events from a server script (a visit, an order, a flare-up) rather than waiting for chance.
 - No captures and no look-check unless the brief says the user asked for one.
 - No FPS, frame-time or MicroProfiler checks.

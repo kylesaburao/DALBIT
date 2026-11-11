@@ -4,7 +4,7 @@
 -- nothing. ModuleScript at ServerScriptService.DalbitWork.WorkPaths.
 --
 --   WorkPaths.Npcs     ServerScriptService's DalbitNpcs folder, and WorkPaths.Npc the modules WORK uses in it
---   WorkPaths.Food     ReplicatedStorage's DalbitFood folder and its MenuData
+--   WorkPaths.Food     ReplicatedStorage's DalbitFood folder, its MenuData and its Spots (a table's spot ids)
 --   WorkPaths.Profile  ReplicatedStorage's DalbitProfile folder and its ProfileParts; WorkPaths.ProfileServer
 --                      ServerScriptService's DalbitProfile folder and its ProfileApi
 --   WorkPaths.Rig      the character's rig part names the uniform hangs from and the station search reads
@@ -13,9 +13,18 @@
 --   WorkPaths.Class    the Roblox class names a character's animation is found by
 export type Paths = {
 	Npcs: string,
-	Npc: { StaffBus: string, FoodBus: string, Service: string, Kitchen: string, Garments: string, HouseLookData: string },
+	Npc: {
+		StaffBus: string,
+		FoodBus: string,
+		Service: string,
+		Kitchen: string,
+		TableJobs: string,
+		Garments: string,
+		HouseLookData: string,
+	},
 	Food: string,
 	MenuData: string,
+	Spots: string,
 	Profile: string,
 	ProfileParts: string,
 	ProfileServer: string,
@@ -32,11 +41,13 @@ local WorkPaths: Paths = table.freeze({
 		FoodBus = "FoodBus",
 		Service = "Service",
 		Kitchen = "Kitchen",
+		TableJobs = "TableJobs",
 		Garments = "Garments",
 		HouseLookData = "HouseLookData",
 	}),
 	Food = "DalbitFood",
 	MenuData = "MenuData",
+	Spots = "Spots",
 	Profile = "DalbitProfile",
 	ProfileParts = "ProfileParts",
 	ProfileServer = "DalbitProfile",

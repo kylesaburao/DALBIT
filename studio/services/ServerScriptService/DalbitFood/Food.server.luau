@@ -43,6 +43,7 @@
 -- npcGrill, help and sendGift, and, once Eat has connected, collectEmpty (Eat.collectEmpty: the servers' tidy of an
 -- empty glass or cup laid back). The kitchen's time is Life's os.clock(); grill time is FoodWorld.now.
 -- REQUEST GRILL (FoodGrillFor) rides the same wiring: MenuServer's onGrill and onOpen, FoodBus.visit and the grill's onClear.
+-- A staff player's GRILL FOR GUESTS visit gets FoodBus.grillSeam (FoodTableside) and the meals' onShift (DalbitWork's TablesideHooks).
 -- Connections: the Grill remote, FoodBus.Delivered, FoodBus.JobDone (the grate's and REQUEST GRILL's) and the Players events last as long
 -- as this script; each player's and character's last as long as that Instance; each prompt's as long as the prompt.
 -- Script at ServerScriptService.DalbitFood.Food. Mirror of studio/services/ServerScriptService/DalbitFood/Food.server.luau
@@ -80,7 +81,10 @@ type SpotsT = typeof(require(game.ReplicatedStorage.DalbitFood.Spots))
 type ServiceT = typeof(require(game.ServerScriptService.DalbitNpcs.Service))
 type TablesideRulesT = typeof(require(game.ReplicatedStorage.DalbitTableside.TablesideRules))
 type TablesideConfigT = typeof(require(game.ReplicatedStorage.DalbitTableside.TablesideConfig))
+type LineRulesT = typeof(require(game.ReplicatedStorage.DalbitLine.LineRules))
+type LineNamesT = typeof(require(game.ReplicatedStorage.DalbitLine.LineNames))
 type TablesideNamesT = typeof(require(game.ReplicatedStorage.DalbitTableside.TablesideNames))
+type TablesideHooksT = typeof(require(game.ServerScriptService.DalbitWork.TablesideHooks))
 
 local here = script.Parent
 local function sibling(name: string): any
@@ -93,9 +97,11 @@ local BuildNames = require(build:WaitForChild(MODULE.BuildNames)) :: BuildNamesT
 local T = Kit.Food.Table
 local shared = ReplicatedStorage:WaitForChild(MODULE.Shared)
 local npcs = ServerScriptService:WaitForChild(MODULE.Npcs)
+local line = ReplicatedStorage:WaitForChild(MODULE.Line)
 local FoodWire = require("./FoodWire")
 local FoodNotice = require("./FoodNotice")
 local FoodGrillFor = require("./FoodGrillFor")
+local FoodTableside = require("./FoodTableside")
 
 -- every warning of this script goes out here, once per reason (the loop's errors by their message)
 local report = FoodWire.sayOnce(warn)
@@ -131,6 +137,8 @@ local m = {
 	TableItems = require(shared:WaitForChild(MODULE.TableItems)) :: TableItemsT,
 	FoodBus = require(npcs:WaitForChild(MODULE.FoodBus)) :: FoodBusT,
 	Kitchen = require(npcs:WaitForChild(MODULE.Kitchen)) :: KitchenT,
+	LineRules = require(line:WaitForChild(MODULE.LineRules)) :: LineRulesT,
+	LineNames = require(line:WaitForChild(MODULE.LineNames)) :: LineNamesT,
 	shared = shared,
 	npcs = npcs,
 	notice = notice,
@@ -339,9 +347,41 @@ do
 	end
 	m.MenuServer.hooks.onGrill = grillFor.request
 	FoodBus.visit = grill.visit
-	grill.onClear(grillFor.cleared)
 	FoodBus.JobDone.Event:Connect(grillFor.done)
 	grillStep = grillFor.step
+	-- a staff player's GRILL FOR GUESTS visit (DalbitTableside.Tableside): the grill's side on FoodBus.grillSeam, and the
+	-- shift question the meals' CHEF note asks (DalbitWork's TablesideHooks)
+	local rng = Random.new()
+	local built = FoodTableside.new({
+		grill = grill,
+		takerSeat = FoodGrill.takerSeat,
+		grillFor = grillFor,
+		tables = Tables,
+		setting = Setting,
+		world = world,
+		post = function(key: string): boolean
+			local post = FoodBus.postJob
+			if post == nil then
+				return false
+			end
+			return post(Service.KIND.GrillFor, key, Spots.KIND.Grill, { priority = Kit.Npc.Priority.Player }) ~= nil
+		end,
+		pick = function(n: number): number
+			return rng:NextInteger(1, n)
+		end,
+	})
+	FoodBus.grillSeam = built.seam
+	grill.onClear(function(key: string)
+		grillFor.cleared(key)
+		built.cleared(key)
+	end)
+	local work = ServerScriptService:FindFirstChild(Names.Module.Work)
+	local shiftHooks = if work ~= nil then work:FindFirstChild(Names.Module.TablesideHooks) else nil
+	if shiftHooks ~= nil then
+		meals.setOnShift((require(shiftHooks) :: TablesideHooksT).onShift)
+	else
+		report(Names.Module.Work, "Food: DalbitWork.TablesideHooks is not there: a staff actor's CHEF note warns")
+	end
 end
 
 local dalbit = workspace:WaitForChild(MODULE.Dalbit)

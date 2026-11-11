@@ -76,6 +76,11 @@ HudLook.Name = table.freeze({
 	IconStroke = "IconStroke",
 	-- spacing and sizes (px at ReferenceHeight)
 	Unit = "Unit",
+	ScreenMargin = "ScreenMargin",
+	ReferenceHeight = "ReferenceHeight",
+	MinScale = "MinScale",
+	ButtonGap = "ButtonGap",
+	MaxScale = "MaxScale",
 	RowGap = "RowGap",
 	SectionGap = "SectionGap",
 	PanelPadding = "PanelPadding",

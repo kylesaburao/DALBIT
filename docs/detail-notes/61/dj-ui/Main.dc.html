@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hall mixer panel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#DEE4EC}a:hover{color:#ffffff}
+button{font-family:inherit;font-weight:500}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; box-sizing: border-box; position: relative; overflow: hidden; background: #0B0C0D; font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; color: #DEE4EC; text-transform: uppercase; letter-spacing: 0.04em; font-size: 12px;">
+
+<div style="position: absolute; left: 0; top: 0; width: 1280px; height: 166px; background: #101214; display: flex; align-items: center; justify-content: center;">
+<span style="color: rgba(222,228,236,.55);">THE HALL AND THE BOOTH STAY VISIBLE ABOVE THE PANEL</span>
+</div>
+
+<div aria-label="Hall strip, as everyone in the hall sees it" style="position: absolute; left: 50%; top: 16px; transform: translateX(-50%); height: 52px; box-sizing: border-box; padding: 0 20px; display: flex; align-items: center; gap: 14px; background: rgba(20,22,24,.85); border: 2px solid rgba(222,228,236,.3); border-radius: 26px; font-size: 14px; white-space: nowrap;">
+<span>ON THE DECKS MINA</span>
+<span style="color: rgba(222,228,236,.55);">NEXT JOON +2</span>
+</div>
+
+<div aria-label="Chat window while the panel is open: top-left under the topbar, ending 8 px above the key row" style="position: absolute; left: 16px; top: 58px; width: 360px; height: 106px; box-sizing: border-box; border: 1px dashed rgba(222,228,236,.4); border-radius: 8px; display: flex; align-items: center; justify-content: center;"><span style="color: rgba(222,228,236,.55);">CHAT, WHILE THE PANEL IS OPEN</span></div>
+<div aria-label="Right-edge disc column" style="position: absolute; right: 16px; top: 160px; display: flex; flex-direction: column; gap: 16px;">
+<sc-for list="{{discs}}" as="d" hint-placeholder-count="6"><button type="button" aria-label="{{d.aria}}" style="width: 64px; height: 64px; border-radius: 50%; border: 2px solid {{d.ring}}; background: rgba(20,22,24,.85); box-sizing: border-box;"></button></sc-for>
+</div>
+
+<div aria-label="Keyboard keys, shown while a keyboard is in use" style="position: absolute; left: 24px; top: 172px; height: 40px; box-sizing: border-box; padding: 0 14px; display: flex; align-items: center; gap: 10px; color: rgba(222,228,236,.55); background: rgba(20,22,24,.85); border: 2px solid rgba(222,228,236,.3); border-radius: 20px;">
+<sc-for list="{{keys}}" as="k" hint-placeholder-count="10">
+<sc-if value="{{k.isCap}}" hint-placeholder-val="{{true}}"><span style="min-width: 28px; height: 28px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; border-radius: 6px; border: 2px solid rgba(222,228,236,.55); color: #DEE4EC;">{{k.t}}</span></sc-if>
+<sc-if value="{{k.isWord}}" hint-placeholder-val="{{false}}"><span style="margin-right: 10px;">{{k.t}}</span></sc-if>
+</sc-for>
+</div>
+
+<section aria-label="Hall mixer" style="position: absolute; left: 24px; top: 220px; width: 1152px; height: 484px; box-sizing: border-box; padding: 14px 16px 16px; background: rgba(20,22,24,.85); border: 2px solid rgba(222,228,236,.3); border-radius: 12px; display: flex; flex-direction: column; gap: 10px;">
+
+<div style="display: flex; align-items: center; gap: 20px; height: 44px;">
+<span style="font-size: 14px;">HALL DECKS</span>
+<span style="display: flex; align-items: baseline; gap: 8px;"><span style="color: rgba(222,228,236,.55);">SONG</span><span style="font-size: 14px;">2 OF 3</span></span>
+<span style="display: flex; align-items: baseline; gap: 8px;"><span style="color: rgba(222,228,236,.55);">TURN CAP</span><span style="font-size: 14px;">9:19</span></span>
+<div style="flex-grow: 1;"></div>
+<button type="button" style="height: 44px; padding: 0 20px; border-radius: 22px; border: 2px solid #DEE4EC; background: transparent; color: #DEE4EC; font-size: 12px; letter-spacing: 0.02em;">HYPE</button>
+<button type="button" aria-label="MORE: INVITE B2B and LEAVE DECKS, one step in" aria-haspopup="menu" style="height: 44px; padding: 0 20px; border-radius: 22px; border: 2px solid transparent; background: transparent; color: #DEE4EC; font-size: 12px; letter-spacing: 0.02em;">MORE</button>
+</div>
+
+<div aria-label="Parallel 3-band waveforms and phase" style="display: flex; flex-direction: column; gap: 3px;">
+<sc-for list="{{lanes}}" as="lane" hint-placeholder-count="3">
+<sc-if value="{{lane.isWave}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; align-items: center; gap: 10px;">
+<span style="width: 18px;">{{lane.tag}}</span>
+<div style="position: relative; flex-grow: 1; height: 32px; box-sizing: border-box; border-radius: 8px; background: rgba(222,228,236,.06); border: 1px solid rgba(222,228,236,.1); display: flex; align-items: stretch; gap: 1px; padding: 0 4px; overflow: hidden;">
+<sc-if value="{{lane.loopShow}}" hint-placeholder-val="{{true}}"><div aria-label="Loop region" style="position: absolute; left: {{lane.loopL}}%; width: {{lane.loopW}}%; top: 0; bottom: 0; background: rgba(222,228,236,.08); border-left: 1px solid #DEE4EC; border-right: 1px solid #DEE4EC;"></div></sc-if>
+<sc-for list="{{lane.wave}}" as="bar" hint-placeholder-count="64"><div style="flex: 1 1 0; position: relative;"><div style="position: absolute; left: 0; right: 0; top: 50%; height: {{bar.lo}}px; margin-top: -{{bar.loHalf}}px; background: {{bar.cLo}}; border-radius: 1px;"></div><div style="position: absolute; left: 0; right: 0; top: 50%; height: {{bar.mid}}px; margin-top: -{{bar.midHalf}}px; background: {{bar.cMid}}; border-radius: 1px;"></div><div style="position: absolute; left: 0; right: 0; top: 50%; height: {{bar.hi}}px; margin-top: -{{bar.hiHalf}}px; background: {{bar.cHi}}; border-radius: 1px;"></div></div></sc-for>
+<sc-for list="{{lane.ticks}}" as="t" hint-placeholder-count="32"><div style="position: absolute; left: {{t.x}}%; top: 0; width: {{t.w}}px; height: {{t.len}}px; background: {{t.c}};"></div></sc-for>
+<sc-if value="{{lane.cueShow}}" hint-placeholder-val="{{true}}"><div aria-label="Cue point" style="position: absolute; left: {{lane.cueX}}%; bottom: 0; width: 2px; height: 10px; background: #DEE4EC;"></div></sc-if><sc-for list="{{lane.hots}}" as="m" hint-placeholder-count="1"><div aria-label="Hot cue {{m.n}}" style="position: absolute; left: {{m.x}}%; top: 0; bottom: 0; width: 2px; background: #DEE4EC; box-shadow: 0 0 0 1px #0B0C0D;"><span style="position: absolute; left: 2px; top: 0; height: 16px; line-height: 16px; padding: 0 4px; background: #0B0C0D; border-radius: 0 0 4px 0; font-size: 12px;">{{m.n}}</span></div></sc-for>
+<div aria-label="Playhead" style="position: absolute; left: 33%; top: 0; bottom: 0; width: 2px; background: #DEE4EC; box-shadow: 0 0 0 1px #0B0C0D;"></div>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{lane.isPhase}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; align-items: center; gap: 10px;">
+<span style="width: 18px; line-height: 15px;">A<br>B</span>
+<div aria-label="Phase meter" style="flex-grow: 1; display: flex; flex-direction: column; gap: 3px;">
+<div style="display: flex; gap: 3px;"><sc-for list="{{lane.cellsA}}" as="p" hint-placeholder-count="16"><div style="flex: 1 1 0; height: 12px; border-radius: 2px; background: {{p.c}};"></div></sc-for></div>
+<div style="display: flex; gap: 3px;"><sc-for list="{{lane.cellsB}}" as="p" hint-placeholder-count="16"><div style="flex: 1 1 0; height: 12px; border-radius: 2px; background: {{p.c}};"></div></sc-for></div>
+</div>
+<span style="width: 120px; text-align: right; font-size: 14px;">A +12 MS</span>
+</div>
+</sc-if>
+</sc-for>
+</div>
+
+<div style="display: grid; grid-template-columns: 358px 368px 358px; gap: 16px; flex-grow: 1; min-height: 0;">
+
+<sc-for list="{{decks}}" as="deck" hint-placeholder-count="1">
+<sc-if value="{{deck.isA}}" hint-placeholder-val="{{true}}">
+<div aria-label="{{deck.name}}, a player: screen on top, pads and transport left of the jog, tempo right" style="display: flex; flex-direction: column; gap: 6px; min-width: 0;">
+<div aria-label="Deck screen" style="display: flex; flex-direction: column; gap: 4px;">
+<div style="display: flex; align-items: center; gap: 10px; height: 20px;">
+<span style="font-size: 14px;">{{deck.name}}</span>
+<span style="flex-grow: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{deck.track}}</span>
+<span style="padding: 0 8px; border-radius: 10px; border: 2px solid {{deck.airRing}}; color: {{deck.airText}}; letter-spacing: 0.02em;">{{deck.air}}</span>
+</div>
+<div style="display: flex; gap: 8px; height: 20px; align-items: center; white-space: nowrap;">
+<span style="color: rgba(222,228,236,.55);">BPM</span><span style="font-size: 14px;">{{deck.bpm}}</span>
+<span style="color: rgba(222,228,236,.55); margin-left: 8px;">TEMPO</span><span style="font-size: 14px;">{{deck.tempo}}</span>
+<span style="margin-left: auto; font-size: 14px;">{{deck.time}}</span>
+</div>
+<div aria-label="Track overview, 128 bars, 3-band" style="position: relative; height: 14px; display: flex; align-items: stretch; gap: 1px;">
+<sc-for list="{{deck.over}}" as="o" hint-placeholder-count="128"><div style="flex: 1 1 0; position: relative; opacity: {{o.op}};"><div style="position: absolute; left: 0; right: 0; top: 50%; height: {{o.lo}}px; margin-top: -{{o.loHalf}}px; background: #3D7BFF;"></div><div style="position: absolute; left: 0; right: 0; top: 50%; height: {{o.mid}}px; margin-top: -{{o.midHalf}}px; background: #F2A43A;"></div><div style="position: absolute; left: 0; right: 0; top: 50%; height: {{o.hi}}px; margin-top: -{{o.hiHalf}}px; background: #DEE4EC;"></div></div></sc-for>
+<div aria-label="Cue point" style="position: absolute; left: {{deck.cueOver}}%; top: 0; bottom: 0; width: 2px; background: #DEE4EC; box-shadow: 0 0 0 1px #0B0C0D;"></div><sc-for list="{{deck.hotOver}}" as="m" hint-placeholder-count="3"><div aria-label="Hot cue {{m.n}}" style="position: absolute; left: {{m.x}}%; top: -3px; width: 4px; height: 4px; margin-left: -1px; border-radius: 1px; background: #DEE4EC;"></div></sc-for>
+</div>
+</div>
+<div aria-label="Hot cues 1 to 4: press an empty pad to set, a set pad to recall; on a paused deck, Ctrl-click (Cmd on a Mac) or a long press clears" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;">
+<sc-for list="{{deck.hot}}" as="h" hint-placeholder-count="4"><button type="button" style="height: 44px; border-radius: 10px; border: 2px solid {{h.ring}}; background: {{h.fill}}; color: {{h.ink}}; font-size: 12px; letter-spacing: 0.02em; padding: 0; display: flex; align-items: center; justify-content: center; gap: 8px;"><span style="font-size: 14px;">{{h.n}}</span><span>{{h.t}}</span></button></sc-for>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; flex-grow: 1; min-height: 0;">
+<div aria-label="Pads and transport" style="width: 156px; flex-shrink: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; grid-template-rows: repeat(3, 44px); gap: 8px;">
+<sc-for list="{{deck.buttons}}" as="b" hint-placeholder-count="6">
+<button type="button" style="height: 44px; border-radius: {{b.radius}}; border: 2px solid {{b.ring}}; outline: {{b.focus}}; outline-offset: 4px; background: transparent; color: {{b.ink}}; font-size: 12px; letter-spacing: 0.02em; padding: 0;">{{b.label}}</button>
+</sc-for>
+</div>
+<div role="img" aria-label="Jog A: hold the left half for NUDGE -, the right half for NUDGE +, or drag round it; the ring lights while the deck is on air" style="position: relative; width: 142px; height: 142px; flex-shrink: 0;"><div style="position: absolute; inset: 0; border-radius: 50%; border: 2px solid #DEE4EC; background: rgba(222,228,236,.06); box-sizing: border-box;"></div><div aria-hidden="true" style="position: absolute; inset: 0; border-radius: 50%; background: repeating-conic-gradient(rgba(222,228,236,.2) 0deg 1deg, transparent 1deg 6deg); -webkit-mask: radial-gradient(circle at 50% 50%, transparent 61px, #000 61px, #000 65px, transparent 65px); mask: radial-gradient(circle at 50% 50%, transparent 61px, #000 61px, #000 65px, transparent 65px);"></div><div aria-hidden="true" style="position: absolute; left: 70.5px; top: 2px; width: 1px; height: 33.0px; background: rgba(222,228,236,.18);"></div><div aria-hidden="true" style="position: absolute; left: 70.5px; bottom: 2px; width: 1px; height: 33.0px; background: rgba(222,228,236,.18);"></div><span aria-hidden="true" style="position: absolute; left: 29.6px; top: 98.4px; width: 12px; height: 16px; line-height: 16px; text-align: center; font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; font-size: 12px; color: rgba(222,228,236,.55);">-</span><span aria-hidden="true" style="position: absolute; left: 100.4px; top: 98.4px; width: 12px; height: 16px; line-height: 16px; text-align: center; font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; font-size: 12px; color: rgba(222,228,236,.55);">+</span><div style="position: absolute; left: 35.0px; top: 35.0px; width: 72px; height: 72px; border-radius: 50%; background: #0B0C0D; border: 1px solid rgba(222,228,236,.3); box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;"><span style="font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; font-size: 12px; line-height: 16px; color: rgba(222,228,236,.55);">A</span><span style="font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; font-size: 14px; line-height: 18px; color: #DEE4EC;">-0:16</span></div><div aria-label="Cue point" style="position: absolute; inset: 0; transform: rotate(306deg);"><div style="position: absolute; left: 70.0px; top: 34.0px; width: 2px; height: 7px; background: #DEE4EC;"></div></div><div aria-label="Position" style="position: absolute; inset: 0; transform: rotate(128deg);"><div style="position: absolute; left: 68.0px; top: 35.0px; width: 6px; height: 4px; border-radius: 1px; background: #DEE4EC;"></div></div></div>
+<div aria-label="Tempo fader {{deck.letter}}" style="width: 44px; align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 2px;">
+<span style="color: rgba(222,228,236,.55);">-8</span>
+<div style="position: relative; flex-grow: 1; width: 12px; border-radius: 6px; background: rgba(222,228,236,.06); border: 1px solid rgba(222,228,236,.2);">
+<div aria-label="Centre mark, lit at 0.0%" style="position: absolute; left: -8px; top: 50%; width: 26px; height: 2px; background: {{deck.zeroMark}};"></div>
+<div style="position: absolute; left: -16px; top: {{deck.faderTop}}%; margin-top: -8px; width: 44px; height: 16px; border-radius: 4px; background: #141618; border: 2px solid #DEE4EC; box-sizing: border-box;"></div>
+</div>
+<span style="color: rgba(222,228,236,.55);">+8</span>
+</div>
+</div>
+</div>
+</sc-if>
+</sc-for>
+
+<div aria-label="Mixer" style="display: flex; flex-direction: column; gap: 8px; padding: 0 10px; border-left: 1px solid rgba(222,228,236,.18); border-right: 1px solid rgba(222,228,236,.18);">
+<div aria-label="Headphone section, level for both HEADPHONE cues" style="height: 44px; display: flex; align-items: center; justify-content: center; gap: 16px;"><span style="color: rgba(222,228,236,.55);">HEADPHONE LEVEL</span>
+<div style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); position: relative; box-sizing: border-box;"><div style="position: absolute; left: 19px; top: 4px; width: 2px; height: 14px; background: #DEE4EC; transform-origin: 1px 16px; transform: rotate(40deg);"></div></div></div>
+<div style="display: flex; justify-content: space-between; flex-grow: 1; min-height: 0;">
+<sc-for list="{{strips}}" as="s" hint-placeholder-count="2">
+<div aria-label="{{s.aria}}" style="display: flex; gap: 4px; flex-direction: {{s.dir}};">
+<div style="display: flex; flex-direction: column; gap: 8px; width: 110px;">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 6px; align-content: start;">
+<sc-for list="{{s.knobs}}" as="k" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 2px;">
+<div style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid {{k.ring}}; outline: {{k.focus}}; outline-offset: 4px; position: relative; box-sizing: border-box;"><div aria-label="Centre click, lit at centre" style="position: absolute; left: 18px; top: -7px; width: 4px; height: 3px; border-radius: 1px; background: {{k.centre}};"></div><div style="position: absolute; left: 19px; top: 4px; width: 2px; height: 14px; background: #DEE4EC; transform-origin: 1px 16px; transform: rotate({{k.deg}}deg);"></div></div>
+<span style="color: rgba(222,228,236,.55); line-height: 16px;">{{k.label}}</span>
+</div>
+</sc-for>
+</div>
+<button type="button" style="height: 44px; border-radius: 22px; border: 2px solid {{s.hpRing}}; background: transparent; color: {{s.hpInk}}; font-size: 12px; letter-spacing: 0.02em; padding: 0;">HEADPHONE</button>
+</div>
+<div aria-label="Channel fader {{s.tag}}" style="width: 44px; display: flex; flex-direction: column; align-items: center; gap: 2px;">
+<div style="position: relative; flex-grow: 1; width: 12px; border-radius: 6px; background: rgba(222,228,236,.06); border: 1px solid rgba(222,228,236,.2);">
+<div style="position: absolute; left: -16px; top: {{s.top}}%; width: 44px; height: 16px; border-radius: 4px; background: #141618; border: 2px solid #DEE4EC; box-sizing: border-box;"></div>
+</div>
+<span>{{s.tag}}</span>
+</div>
+<div aria-label="Channel {{s.tag}} level, 15 cells, before the fader" style="width: 8px; display: flex; flex-direction: column; gap: 2px; padding-bottom: 18px;">
+<sc-for list="{{s.meter}}" as="m" hint-placeholder-count="15"><div style="flex: 1 1 0; border-radius: 1px; background: {{m.c}};"></div></sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+<div aria-label="Crossfader" style="display: flex; align-items: center; gap: 10px; height: 44px;">
+<span>A</span>
+<div style="position: relative; flex-grow: 1; height: 12px; border-radius: 6px; background: rgba(222,228,236,.06); border: 1px solid rgba(222,228,236,.2);">
+<div style="position: absolute; left: 50%; top: -6px; width: 2px; height: 22px; margin-left: -1px; background: rgba(222,228,236,.4);"></div>
+<div style="position: absolute; top: -16px; left: 44%; width: 22px; height: 44px; border-radius: 4px; background: #141618; border: 2px solid #DEE4EC; box-sizing: border-box;"></div>
+</div>
+<span>B</span>
+</div>
+</div>
+
+<sc-for list="{{decks}}" as="deck" hint-placeholder-count="1">
+<sc-if value="{{deck.isB}}" hint-placeholder-val="{{false}}">
+<div aria-label="{{deck.name}}, a player: the same layout as deck A, as a real pair is" style="display: flex; flex-direction: column; gap: 6px; min-width: 0;">
+<div aria-label="Deck screen" style="display: flex; flex-direction: column; gap: 4px;">
+<div style="display: flex; align-items: center; gap: 10px; height: 20px;">
+<span style="font-size: 14px;">{{deck.name}}</span>
+<span style="flex-grow: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{deck.track}}</span>
+<span style="padding: 0 8px; border-radius: 10px; border: 2px solid {{deck.airRing}}; color: {{deck.airText}}; letter-spacing: 0.02em;">{{deck.air}}</span>
+</div>
+<div style="display: flex; gap: 8px; height: 20px; align-items: center; white-space: nowrap;">
+<span style="color: rgba(222,228,236,.55);">BPM</span><span style="font-size: 14px;">{{deck.bpm}}</span>
+<span style="color: rgba(222,228,236,.55); margin-left: 8px;">TEMPO</span><span style="font-size: 14px;">{{deck.tempo}}</span>
+<span style="margin-left: auto; font-size: 14px;">{{deck.time}}</span>
+</div>
+<div aria-label="Track overview, 128 bars, 3-band" style="position: relative; height: 14px; display: flex; align-items: stretch; gap: 1px;">
+<sc-for list="{{deck.over}}" as="o" hint-placeholder-count="128"><div style="flex: 1 1 0; position: relative; opacity: {{o.op}};"><div style="position: absolute; left: 0; right: 0; top: 50%; height: {{o.lo}}px; margin-top: -{{o.loHalf}}px; background: #3D7BFF;"></div><div style="position: absolute; left: 0; right: 0; top: 50%; height: {{o.mid}}px; margin-top: -{{o.midHalf}}px; background: #F2A43A;"></div><div style="position: absolute; left: 0; right: 0; top: 50%; height: {{o.hi}}px; margin-top: -{{o.hiHalf}}px; background: #DEE4EC;"></div></div></sc-for>
+<div aria-label="Cue point" style="position: absolute; left: {{deck.cueOver}}%; top: 0; bottom: 0; width: 2px; background: #DEE4EC; box-shadow: 0 0 0 1px #0B0C0D;"></div><sc-for list="{{deck.hotOver}}" as="m" hint-placeholder-count="3"><div aria-label="Hot cue {{m.n}}" style="position: absolute; left: {{m.x}}%; top: -3px; width: 4px; height: 4px; margin-left: -1px; border-radius: 1px; background: #DEE4EC;"></div></sc-for>
+</div>
+</div>
+<div aria-label="Hot cues 1 to 4: press an empty pad to set, a set pad to recall; on a paused deck, Ctrl-click (Cmd on a Mac) or a long press clears" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;">
+<sc-for list="{{deck.hot}}" as="h" hint-placeholder-count="4"><button type="button" style="height: 44px; border-radius: 10px; border: 2px solid {{h.ring}}; background: {{h.fill}}; color: {{h.ink}}; font-size: 12px; letter-spacing: 0.02em; padding: 0; display: flex; align-items: center; justify-content: center; gap: 8px;"><span style="font-size: 14px;">{{h.n}}</span><span>{{h.t}}</span></button></sc-for>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; flex-grow: 1; min-height: 0;">
+<div aria-label="Pads and transport" style="width: 156px; flex-shrink: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; grid-template-rows: repeat(3, 44px); gap: 8px;">
+<sc-for list="{{deck.buttons}}" as="b" hint-placeholder-count="6">
+<button type="button" style="height: 44px; border-radius: {{b.radius}}; border: 2px solid {{b.ring}}; outline: {{b.focus}}; outline-offset: 4px; background: transparent; color: {{b.ink}}; font-size: 12px; letter-spacing: 0.02em; padding: 0;">{{b.label}}</button>
+</sc-for>
+</div>
+<div role="img" aria-label="Jog B, NUDGE + held: hold the left half for NUDGE -, the right half for NUDGE +, or drag round it" style="position: relative; width: 142px; height: 142px; flex-shrink: 0;"><div style="position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); background: rgba(222,228,236,.16); box-sizing: border-box;"></div><div aria-hidden="true" style="position: absolute; inset: 0; border-radius: 50%; background: repeating-conic-gradient(rgba(222,228,236,.2) 0deg 1deg, transparent 1deg 6deg); -webkit-mask: radial-gradient(circle at 50% 50%, transparent 61px, #000 61px, #000 65px, transparent 65px); mask: radial-gradient(circle at 50% 50%, transparent 61px, #000 61px, #000 65px, transparent 65px);"></div><div aria-hidden="true" style="position: absolute; left: 70.5px; top: 2px; width: 1px; height: 33.0px; background: rgba(222,228,236,.18);"></div><div aria-hidden="true" style="position: absolute; left: 70.5px; bottom: 2px; width: 1px; height: 33.0px; background: rgba(222,228,236,.18);"></div><span aria-hidden="true" style="position: absolute; left: 29.6px; top: 98.4px; width: 12px; height: 16px; line-height: 16px; text-align: center; font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; font-size: 12px; color: rgba(222,228,236,.55);">-</span><span aria-hidden="true" style="position: absolute; left: 100.4px; top: 98.4px; width: 12px; height: 16px; line-height: 16px; text-align: center; font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; font-size: 12px; color: #DEE4EC;">+</span><div style="position: absolute; left: 35.0px; top: 35.0px; width: 72px; height: 72px; border-radius: 50%; background: #0B0C0D; border: 1px solid rgba(222,228,236,.3); box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;"><span style="font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; font-size: 12px; line-height: 16px; color: rgba(222,228,236,.55);">B</span><span style="font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; font-size: 14px; line-height: 18px; color: #DEE4EC;">-2:20</span></div><div aria-label="Cue point" style="position: absolute; inset: 0; transform: rotate(0deg);"><div style="position: absolute; left: 70.0px; top: 34.0px; width: 2px; height: 7px; background: #DEE4EC;"></div></div><div aria-label="Position" style="position: absolute; inset: 0; transform: rotate(212deg);"><div style="position: absolute; left: 68.0px; top: 35.0px; width: 6px; height: 4px; border-radius: 1px; background: #DEE4EC;"></div></div></div>
+<div aria-label="Tempo fader {{deck.letter}}" style="width: 44px; align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 2px;">
+<span style="color: rgba(222,228,236,.55);">-8</span>
+<div style="position: relative; flex-grow: 1; width: 12px; border-radius: 6px; background: rgba(222,228,236,.06); border: 1px solid rgba(222,228,236,.2);">
+<div aria-label="Centre mark, lit at 0.0%" style="position: absolute; left: -8px; top: 50%; width: 26px; height: 2px; background: {{deck.zeroMark}};"></div>
+<div style="position: absolute; left: -16px; top: {{deck.faderTop}}%; margin-top: -8px; width: 44px; height: 16px; border-radius: 4px; background: #141618; border: 2px solid #DEE4EC; box-sizing: border-box;"></div>
+</div>
+<span style="color: rgba(222,228,236,.55);">+8</span>
+</div>
+</div>
+</div>
+</sc-if>
+</sc-for>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  // The 3-band waveform colours (brief 61 item 90: blue lows, amber mids, white highs; the palette opened for the DJ
+  // waveforms only). The values are proposals for the user; HIGH is the house LED white.
+  band() { return { lo: '#3D7BFF', mid: '#F2A43A', hi: '#DEE4EC' }; }
+  // One 3-band bar: each band's own height, centred on the lane and drawn lows first, highs on top.
+  layers(lo, mid, hi) {
+    const r = (v) => Math.max(2, Math.round(v));
+    const L = r(lo), M = r(mid), H = r(hi);
+    return { lo: L, loHalf: L / 2, mid: M, midHalf: M / 2, hi: H, hiHalf: H / 2 };
+  }
+  wave(seed) {
+    const out = [];
+    const c = this.band();
+    let s = seed;
+    for (let i = 0; i < 64; i++) {
+      s = (s * 9301 + 49297) % 233280;
+      const r = s / 233280;
+      const kick = i % 2 === 0;
+      // lane inner height 30 px: a kick bar is bass-heavy and tall, an off-beat bar carries more mids and highs
+      const lo = kick ? 24 + r * 6 : 12 + r * 4;
+      const mid = kick ? 9 + r * 5 : 10 + r * 6;
+      const hi = kick ? 3 + r * 2 : 5 + r * 3;
+      out.push(Object.assign(this.layers(lo, mid, hi), { cLo: c.lo, cMid: c.mid, cHi: c.hi }));
+    }
+    return out;
+  }
+  ticks(offset, phraseAt) {
+    const out = [];
+    for (let i = 0; i < 32; i++) {
+      const phrase = i === phraseAt;
+      out.push({ x: offset + i * 3.1, w: phrase ? 3 : 1, len: phrase ? 32 : 8, c: phrase ? '#DEE4EC' : 'rgba(222,228,236,.55)' });
+    }
+    return out;
+  }
+  over(seed, upto) {
+    const out = [];
+    let s = seed;
+    for (let i = 0; i < 128; i++) {
+      s = (s * 9301 + 49297) % 233280;
+      const r = s / 233280;
+      // 14 px lane; the played part dimmed
+      out.push(Object.assign(this.layers(6 + r * 8, 4 + r * 5, 2 + r * 3), { op: i < upto ? 0.3 : 1 }));
+    }
+    return out;
+  }
+  // Transport is a pill (as the house chips); the loop pads take a 10 px radius so the deck reads as a player.
+  btn(label, lit, pad, focus) {
+    return { label, radius: pad ? '10px' : '22px', ring: lit ? '#DEE4EC' : 'rgba(222,228,236,.4)', ink: lit ? '#DEE4EC' : 'rgba(222,228,236,.55)', focus: focus ? '2px solid #DEE4EC' : 'none' };
+  }
+  // A hot cue pad: empty (ring 40%, number 55%), set (lit ring, number and time), recalled (lit ring and a 14% tint, while held).
+  hot(n, t, pressed) {
+    if (pressed) return { n, t, ring: '#DEE4EC', fill: 'rgba(222,228,236,.14)', ink: '#DEE4EC' };
+    if (t) return { n, t, ring: '#DEE4EC', fill: 'transparent', ink: '#DEE4EC' };
+    return { n, t: '', ring: 'rgba(222,228,236,.4)', fill: 'transparent', ink: 'rgba(222,228,236,.55)' };
+  }
+  meter(lit) {
+    const out = [];
+    // 15 cells, top first; LED tiers only (no coloured zones: the palette is closed)
+    for (let i = 14; i >= 0; i--) out.push({ c: i < lit ? '#DEE4EC' : 'rgba(222,228,236,.2)' });
+    return out;
+  }
+  renderVals() {
+    const cellsA = [], cellsB = [];
+    for (let i = 0; i < 16; i++) {
+      // One cell is a 16th of a bar, about 123 ms at 122 BPM, so A +12 MS lights the same cell on both rows.
+      cellsA.push({ c: i === 8 ? '#DEE4EC' : 'rgba(222,228,236,.2)' });
+      cellsB.push({ c: i === 8 ? 'rgba(222,228,236,.55)' : 'rgba(222,228,236,.2)' });
+    }
+    const knob = (label, deg, lit, focus) => ({ label, deg, ring: lit ? '#DEE4EC' : 'rgba(222,228,236,.4)', focus: focus ? '2px solid #DEE4EC' : 'none', centre: deg === 0 ? '#DEE4EC' : 'rgba(222,228,236,.2)' });
+    const keys = [];
+    const cap = (t) => keys.push({ isCap: true, t });
+    const word = (t) => keys.push({ isWord: true, t });
+    cap('Z'); word('CUE A'); cap('X'); word('PLAY A'); cap('C'); cap('V'); word('NUDGE A');
+    cap('F'); cap('G'); word('CROSSFADER');
+    cap('N'); cap('M'); word('NUDGE B'); cap(','); word('CUE B'); cap('.'); word('PLAY B');
+    cap('CTRL'); word('FINE');
+    // Grid order is column-major: left column LOAD, CUE, PLAY (CUE over PLAY at the bottom-left of the jog, as on a
+    // player); right column SYNC, LOOP 4, LOOP 8.
+    const deckButtons = (playLit, loop8Lit) => [this.btn('LOAD'), this.btn('CUE'), this.btn('PLAY', playLit), this.btn('SYNC'), this.btn('LOOP 4', false, true), this.btn('LOOP 8', loop8Lit, true)];
+    return {
+      discs: [
+        { aria: 'DECKS, lit while you hold the decks; closes and reopens this panel', ring: '#DEE4EC' },
+        { aria: 'MOON', ring: 'rgba(222,228,236,.4)' }, { aria: 'WORK', ring: 'rgba(222,228,236,.4)' },
+        { aria: 'MENU', ring: 'rgba(222,228,236,.4)' }, { aria: 'DANCE', ring: 'rgba(222,228,236,.4)' },
+        { aria: 'SETTINGS', ring: 'rgba(222,228,236,.4)' }
+      ],
+      keys,
+      lanes: [
+        // LOOP 8 on deck A: 8 beats at 122 BPM is 3.9 s, 16 of the 64 bars in the 16 s window.
+        // hot cue 3 at 2:04 sits in A's window (1:52.7 to 2:08.7): 70% across
+        { isWave: true, tag: 'A', wave: this.wave(7), ticks: this.ticks(1.2, 20), loopShow: true, loopL: 25, loopW: 25, cueShow: true, cueX: 8, hots: [{ n: 3, x: 70 }] },
+        { isPhase: true, cellsA, cellsB },
+        { isWave: true, tag: 'B', wave: this.wave(3), ticks: this.ticks(1.4, 20), loopShow: false, cueShow: false, hots: [] }
+      ],
+      decks: [
+        // A is on air (jog ring lit); B is in the mix with NUDGE + held (its band fills, its right label lights).
+        // posDeg: the jog's position notch, one turn per 1.8 s while playing, not tied to the beat (item 64).
+        { isA: true, letter: 'A', name: 'DECK A', air: 'ON AIR', airRing: '#DEE4EC', airText: '#DEE4EC', track: 'TERRACE AFTER DARK', bpm: '122.0', tempo: '+0.0%', time: '1:58 / -0:16', remain: '-0:16', faderTop: 50, zeroMark: '#DEE4EC', over: this.over(11, 113), cueOver: 85,
+          // 2:14 long: hot cues 1 at 0:16, 2 at 1:04, 3 at 2:04; 4 empty
+          hot: [this.hot(1, '0:16'), this.hot(2, '1:04'), this.hot(3, '2:04'), this.hot(4)], hotOver: [{ n: 1, x: 12 }, { n: 2, x: 48 }, { n: 3, x: 92.5 }],
+          jogRing: '#DEE4EC', band: 'rgba(222,228,236,.06)', minusInk: 'rgba(222,228,236,.55)', plusInk: 'rgba(222,228,236,.55)', posDeg: 128, cueDeg: 306,
+          buttons: deckButtons(true, true) },
+        { isB: true, letter: 'B', name: 'DECK B', air: 'IN MIX', airRing: 'rgba(222,228,236,.4)', airText: 'rgba(222,228,236,.55)', track: 'AFTERHOURS', bpm: '122.0', tempo: '+1.6%', time: '0:40 / -2:20', remain: '-2:20', faderTop: 60, zeroMark: 'rgba(222,228,236,.4)', over: this.over(5, 28), cueOver: 0,
+          // 3:00 long: hot cue 1 at 0:00, 2 at 0:32 held (recalled); 3 and 4 empty
+          hot: [this.hot(1, '0:00'), this.hot(2, '0:32', true), this.hot(3), this.hot(4)], hotOver: [{ n: 1, x: 0 }, { n: 2, x: 17.8 }],
+          jogRing: 'rgba(222,228,236,.4)', band: 'rgba(222,228,236,.16)', minusInk: 'rgba(222,228,236,.55)', plusInk: '#DEE4EC', posDeg: 212, cueDeg: 0,
+          buttons: deckButtons(true, false) }
+      ],
+      strips: [
+        // Meters are pre-fader, from the judge's deck level with EQ and filter folded in (workflow section 3).
+        { aria: 'Channel A', dir: 'row', tag: 'A', top: 12, meter: this.meter(11), hpRing: 'rgba(222,228,236,.4)', hpInk: 'rgba(222,228,236,.55)', knobs: [knob('HIGH', 0), knob('MID', 0), knob('LOW', 0), knob('FILTER', 0)] },
+        { aria: 'Channel B', dir: 'row-reverse', tag: 'B', top: 20, meter: this.meter(8), hpRing: '#DEE4EC', hpInk: '#DEE4EC', knobs: [knob('HIGH', -40, true), knob('MID', 0), knob('LOW', -135, true, true), knob('FILTER', 0)] }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

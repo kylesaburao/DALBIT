@@ -6,9 +6,10 @@
 -- and the clock's words); this script is the WORK panel and the wiring.
 -- The WORK panel (a time clock's CLOCK IN prompt opens it: the State's open). One black-glass panel at the screen's
 -- centre: WORK and a CLOSE chip, then the groups in Client.Groups' order, each its word over a grid of WorkColumns
--- chips, each chip its word at the left and OPEN or FULL at the right. An OPEN chip is at rest and a tap clocks in
+-- chips, each chip its word at the left and OPEN, FULL or JOIN DJ LINE at the right. An OPEN chip is at rest and a tap clocks in
 -- (WorkNames.Request.ClockIn, chip); on shift a tap on another OPEN chip clocks out and in there (ClockOut, then
--- ClockIn, chip); a FULL chip is dimmed and takes no tap; a chip the player's roles don't open (a role lock) reads LOCKED, dimmed;
+-- ClockIn, chip); a JOIN DJ LINE chip (the hall's while a DJ line holds it) is at rest and a tap sends ClockIn alone, from any
+-- shift (the server puts the player in the line); a FULL chip is dimmed and takes no tap; a chip the player's roles don't open (a role lock) reads LOCKED, dimmed;
 -- the chip on shift is lit. After the groups, each lock covering a locked chip has a row (brief 61 item 35): its pass's name, then
 -- an UNLOCK chip with the MOON price (a tap sends the profile's UnlockRole) and a PASS chip with the Robux price (a tap sends
 -- BuyRobux, Pass, the key; UNAVAILABLE and dimmed while the pass has no Id). CLOSE shuts it at once and sends
@@ -29,6 +30,7 @@ local MoonRules = require("./MoonRules")
 local WorkCard = require("./WorkCard")
 local WorkClientNames = require("./WorkClientNames")
 local WorkGoal = require("./WorkGoal")
+local GoalsConfig = require("../DalbitGoals/GoalsConfig")
 local GoalsNames = require("../DalbitGoals/GoalsNames")
 local WorkPills = require("./WorkPills")
 local WorkPrompts = require("./WorkPrompts")
@@ -48,13 +50,33 @@ local TAP = WorkClientNames.Tap
 local ACTION, KINDS, CHIP = Kit.Profile.Actions, Kit.Store.Kinds, HudNames.State
 
 local pills = WorkPills.new(ui, state, gui, scope)
-local goalName = WorkGoal.attribute(GoalsNames)
+local goalName, goalIdName = WorkGoal.attribute(GoalsNames), WorkGoal.idAttribute(GoalsNames)
+local readGoal: () -> ()
 do
 	local me = Players.LocalPlayer
-	local function readGoal()
-		pills.goal(WorkGoal.words(me:GetAttribute(goalName)))
+	local warned = false
+	local function rolesOf(id: string): { string }?
+		local def = GoalsConfig.Tonight[id]
+		if def == nil then
+			if not warned then
+				warned = true
+				warn(
+					"WorkHud: the work goal id "
+						.. id
+						.. " is in no GoalsConfig.Tonight def: it is not shown on the ON SHIFT pill"
+				)
+			end
+			return nil
+		end
+		return def.roles or {}
+	end
+	function readGoal()
+		local view = state.view()
+		local chip = if view ~= nil and view.shift ~= nil then view.shift.chip else nil
+		pills.goal(WorkGoal.shown(me:GetAttribute(goalName), me:GetAttribute(goalIdName), rolesOf, chip))
 	end
 	scope:add(me:GetAttributeChangedSignal(goalName):Connect(readGoal))
+	scope:add(me:GetAttributeChangedSignal(goalIdName):Connect(readGoal))
 	readGoal()
 end
 local card = WorkCard.new(ui, gui, state)
@@ -160,6 +182,7 @@ local function render()
 		dismissed = false
 	end
 	renderWork(view)
+	readGoal()
 	pills.shift(rules.shiftWord(view))
 	card.render(view)
 	prompts.render(view)
@@ -178,7 +201,7 @@ task.spawn(function()
 	for _, c in config.Chips do
 		wordW = math.max(wordW, HudText.width(c.word, HudText.Size.Chip))
 	end
-	for _, w in { config.Open, config.Full, T.Locked, T.PassUnavailable, T.Unlock, T.PassWord } do
+	for _, w in { config.Open, config.Full, T.JoinLine, T.Locked, T.PassUnavailable, T.Unlock, T.PassWord } do
 		stateW = math.max(stateW, HudText.width(w, HudText.Size.Chip))
 	end
 	for key, lock in Kit.Profile.RoleLocks do

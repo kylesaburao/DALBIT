@@ -35,6 +35,7 @@ local LifeWalk = require("./LifeWalk")
 local LifeWalkers = require("./LifeWalkers")
 local Food = require("./LifeFood")
 local LifeJobs = require("./LifeJobs")
+local TableJobs = require("./TableJobs")
 local LifeSpeech = require("./LifeSpeech")
 
 local Kit, Machine, Staff, HouseLooks = D.Kit, D.Machine, D.Staff, D.HouseLooks
@@ -58,6 +59,28 @@ type Staffer = any
 type WantRecord = any
 
 local LifeStaff = {}
+
+local grillWarned: { [string]: number } = {}
+
+-- the skip a server's job taking adds while a player on shift could take a GrillFor (FoodBus.grillStaff): nil otherwise
+local function grillPassOver(now: number): ((any) -> boolean)?
+	local staffOn = FoodBus.grillStaff
+	if staffOn == nil or not staffOn() then
+		return nil
+	end
+	local cover = FoodBus.grillCoverSeconds
+	if cover == nil then
+		if TableJobs.warnDue(grillWarned, "cover", now, C.JobWarnGap) then
+			warn(
+				"LifeStaff: FoodBus.grillStaff is set but FoodBus.grillCoverSeconds is not: servers take a GrillFor at once"
+			)
+		end
+		return nil
+	end
+	return function(job: any): boolean
+		return TableJobs.skipGrillFor(job, now, true, cover)
+	end
+end
 
 -- the roles that work the kitchen's line and pass (Kit.Npc.JobRoles' Cook and Plate takers but the bars' own)
 local KITCHEN_ROLES: { [string]: boolean } = {}
@@ -277,7 +300,7 @@ local function serverStep(s: Staffer, now: number)
 		end
 	end
 	local acted = if s.m.state == N.Server.Acting then s.m.job else nil -- a Carry whose act ends sets its trays down
-	local done = Staff.update(s.m, S.q, now, C)
+	local done = Staff.update(s.m, S.q, now, C, grillPassOver(now))
 	if done and S.partySet[done.party] then
 		Machine.handle(done.party, done.event, now, C, S.rng)
 	end

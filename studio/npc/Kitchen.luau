@@ -31,6 +31,9 @@
 -- count), cooks (it has a cook step), lift (it rides the service lift), payload (the caller's, opaque), state, born,
 -- times (the milestones' times: released, cooked, plated, loaded, arrived, served).
 --
+-- A ticket's state is one of Kitchen.STATE's names (Kitchen.STATE.Ready == "Ready"; Kitchen.STATES lists them in
+-- order). Compare t.state with Kitchen.STATE, never with Kit.Food.Kitchen or a literal.
+--
 -- The ticket's life, one job at a time (Service):
 --   Held       over the table's soft cap: printed on the rail, not yet released to the cooks   (no job)
 --   Rail       released, waiting for a cook                                                   (Cook, open)
@@ -125,8 +128,14 @@ type Batch = { id: number, owner: any, key: any, released: boolean, open: number
 export type Kitchen = { q: Service.Queue, cfg: any, tickets: { Ticket }, batches: { Batch }, nextTicket: number,
 	nextBatch: number }
 
-Kitchen.STATES = table.freeze({ "Held", "Rail", "Cooking", "Ready", "Plating", "Plated", "Loading", "InLift",
-	"Arrived", "Carried", "Served" })
+local STATE_LIST = { "Held", "Rail", "Cooking", "Ready", "Plating", "Plated", "Loading", "InLift", "Arrived", "Carried",
+	"Served" }
+local stateNames: { [string]: string } = {}
+for _, name in STATE_LIST do
+	stateNames[name] = name
+end
+Kitchen.STATES = table.freeze(STATE_LIST)
+Kitchen.STATE = table.freeze(stateNames)
 
 function Kitchen.new(q: Service.Queue, cfg): Kitchen
 	return { q = q, cfg = cfg, tickets = {}, batches = {}, nextTicket = 1, nextBatch = 1 }

@@ -5,10 +5,13 @@
 --
 --   Job, Ticket, Kitchen  Service's job, Kitchen's ticket and the kitchen record (FoodBus.kitchen: q the queue); loose,
 --                         the npc modules own their fields
+--   Grill                 a held GRILL FOR GUESTS visit: its table's grill key and whether the player has turned or taken
 --   PlayerJob             a clocked-in player's record: the chip, the roster entry, its verbs, role, zones and places,
 --                         the job in hand (job, ticket, cook, mix), when it was last stepped, the passing line and the
---                         last mixed drink (result)
---   Ctx                   what Work passes Jobs.new (with the front roles' FrontJobs and the TEAM bonus's WorkTeam)
+--                         last mixed drink (result), and the visit in hand (grill)
+--   Ctx                   what Work passes Jobs.new (with the front roles' FrontJobs, the TEAM bonus's WorkTeam and
+--                         tableParty, TableJobs.party at the table's Grill spot: the party string of a table's GrillFor,
+--                         as the food side posts it)
 --   Env                   the shared environment: ctx, the stations, the menu, the players, the called trays and the npc
 --                         modules (Service, Kitchen)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,6 +29,7 @@ export type Job = { [string]: any }
 export type Ticket = { [string]: any }
 export type Kitchen = { q: { jobs: { Job } }, [string]: any }
 export type Mix = { drink: string?, order: boolean? }
+export type Grill = { key: string, acted: boolean }
 export type Result = { dish: string?, look: string?, table: number?, untilAt: number }
 export type PlayerJob = {
 	player: Player,
@@ -46,6 +50,7 @@ export type PlayerJob = {
 	lineAt: number,
 	result: Result?,
 	picked: number?,
+	grill: Grill?,
 }
 export type StaffBusApi = {
 	postOf: ((name: string) -> (Vector3?, Vector3?))?,
@@ -68,6 +73,7 @@ export type Ctx = {
 	done: (player: Player, verb: string) -> (),
 	front: FrontJobs.FrontJobs,
 	team: WorkTeam.Team,
+	tableParty: (kind: string, key: string) -> string,
 }
 export type Env = {
 	ctx: Ctx,

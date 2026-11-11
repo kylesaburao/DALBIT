@@ -18,6 +18,7 @@
 --                                           -- the config doesn't have is an error
 --   JobRules.newCook(method)                -- a cook's progress { method, i = 1 }
 --   JobRules.step(progress, step, config)   -- ok (the expected step), done (that was the last)
+--   JobRules.isNext(progress, step, config) -- whether `step` is the cook's current step (advances nothing)
 --   JobRules.holdOf(step, config)           -- a step's hold in seconds, or nil for a tap
 --   JobRules.dish(ticket, menu)             -- the word a ticket shows as a plate: its basket's first item by key, or
 --                                           -- its first kitchen class by name for an NPC party's
@@ -43,9 +44,15 @@
 --                                           -- next step (a cook step at its station, DELIVER at the table, MIX at the
 --                                           -- bar); else COOK at the rail, RUN at the lift, TAKE TRAY at the pickup
 --                                           -- while one is open, MIX at the bar and GREET at the desk always (free
---                                           -- mixing; a greeting finds its own arrival)
+--                                           -- mixing; a greeting finds its own arrival). TABLESIDE GRILL (s.grill = { tables
+--                                           -- = { { key, at, start } }, held = { key, at, turn, take, acted }? }): with no job
+--                                           -- and the Grill verb, GRILL at each table with start; holding a GrillFor job, TURN
+--                                           -- and TAKE at its table as held.turn and held.take say, and GRILL DONE once
+--                                           -- held.acted; each of these carries key
 --   JobRules.card(job, ticket, cook, menu, config, number, extra) -- the job card: { verb, dish, steps?, step?, table?,
---                                           -- key?, look?, called? } (extra: { look, called }), nil with no job
+--                                           -- key?, look?, called?, done? } (extra: { look, called, done }), nil with no job;
+--                                           -- a held GRILL FOR GUESTS reads the Grill verb with its table's number, done once
+--                                           -- the player has acted (DONE may be pressed)
 --   JobRules.passCard(ready, menu, seed, numberOf, picked, called) -- the PASS card from the Ready tickets in the rail's
 --                                           -- order: plates { { id, dish } } shuffled (JobRules.plates), tickets
 --                                           -- { { id, dish, table?, key?, player } } in order (player: the ticket's table holds a
@@ -57,7 +64,7 @@
 --   JobRules.dropLanded(phrases, pressAt, padSeconds, tolerance) -- a RISER pressed at song second pressAt, its effect
 --                                           -- running padSeconds, lands on a phrase start when one of phrases (the song
 --                                           -- seconds of each phrase start) is within tolerance seconds of where it ends
--- Types: Ticket, Menu, Progress, Job, Offer, AtPlaces, OfferState, Extra, Card, Plate, RailTicket, PassCard.
+-- Types: Ticket, Menu, Progress, Job, Offer, AtPlaces, GrillTable, GrillHeld, GrillState, OfferState, Extra, Card, Plate, RailTicket, PassCard.
 local WorkConfig = require("./WorkConfig")
 local WorkNames = require("./WorkNames")
 
@@ -69,7 +76,7 @@ export type Ticket = { id: number, key: any?, items: { [string]: number }?, payl
 export type Menu = { [string]: string }
 export type Progress = { method: string, i: number }
 export type Job = { kind: string, ticket: number?, waiting: boolean? }
-export type Offer = { id: string, verb: string, at: any, step: string?, hold: number?, glow: boolean? }
+export type Offer = { id: string, verb: string, at: any, step: string?, hold: number?, glow: boolean?, key: string? }
 export type AtPlaces = {
 	rail: any?,
 	lift: any?,
@@ -79,6 +86,9 @@ export type AtPlaces = {
 	table: any?,
 	station: ((string) -> any)?,
 }
+export type GrillTable = { key: string, at: any, start: boolean }
+export type GrillHeld = { key: string, at: any, turn: boolean, take: boolean, acted: boolean }
+export type GrillState = { tables: { GrillTable }, held: GrillHeld? }
 export type OfferState = {
 	verbs: { [string]: boolean },
 	job: Job?,
@@ -86,8 +96,9 @@ export type OfferState = {
 	open: { [string]: boolean }?,
 	glow: boolean?,
 	at: AtPlaces?,
+	grill: GrillState?,
 }
-export type Extra = { look: string?, called: boolean? }
+export type Extra = { look: string?, called: boolean?, done: boolean? }
 export type Card = {
 	verb: string,
 	table: number?,
@@ -97,6 +108,7 @@ export type Card = {
 	step: number?,
 	look: string?,
 	called: boolean?,
+	done: boolean?,
 }
 export type Plate = { id: number, dish: string? }
 export type RailTicket = { id: number, dish: string?, table: number?, key: string?, player: boolean }
@@ -170,6 +182,11 @@ end
 
 function JobRules.newCook(method: string): Progress
 	return { method = method, i = 1 }
+end
+
+function JobRules.isNext(progress: Progress, step: string, config: CookConfig): boolean
+	local steps = JobRules.steps(progress.method, config)
+	return steps[progress.i] == step
 end
 
 function JobRules.step(progress: Progress, step: string, config: CookConfig): (boolean, boolean)
@@ -307,7 +324,7 @@ local function offerAt(out: { Offer }, id: string, verb: string, where: any?, ex
 	end
 	local o: Offer = { id = id, verb = verb, at = where }
 	if extra ~= nil then
-		o.step, o.hold, o.glow = extra.step, extra.hold, extra.glow
+		o.step, o.hold, o.glow, o.key = extra.step, extra.hold, extra.glow, extra.key
 	end
 	table.insert(out, o)
 end
@@ -333,11 +350,37 @@ local function heldOffers(out: { Offer }, s: OfferState, job: Job, at: AtPlaces,
 	end
 end
 
+-- a held GRILL FOR GUESTS: TURN and TAKE at the table as the binder says, DONE once the player has acted
+local function grillHeldOffers(out: { Offer }, held: GrillHeld)
+	local at, key = held.at, { key = held.key }
+	if held.turn then
+		offerAt(out, string.format(OfferId.Turn, held.key), OfferName.Turn, at, key)
+	end
+	if held.take then
+		offerAt(out, string.format(OfferId.Take, held.key), OfferName.Take, at, key)
+	end
+	if held.acted then
+		offerAt(out, string.format(OfferId.GrillDone, held.key), OfferName.GrillDone, at, key)
+	end
+end
+
+-- GRILL FOR GUESTS at each grill table where one may start (a requested visit waits, or an unrequested one is allowed)
+local function grillStartOffers(out: { Offer }, tables: { GrillTable })
+	for _, t in tables do
+		if t.start then
+			offerAt(out, string.format(OfferId.Grill, t.key), OfferName.Grill, t.at, { key = t.key })
+		end
+	end
+end
+
 function JobRules.offers(s: OfferState, config: CookConfig): { Offer }
 	local out: { Offer } = {}
 	local at: AtPlaces = s.at or {}
 	if s.job ~= nil then
 		heldOffers(out, s, s.job, at, config)
+		if s.job.kind == Kind.GrillFor and s.grill ~= nil and s.grill.held ~= nil then
+			grillHeldOffers(out, s.grill.held)
+		end
 		return out
 	end
 	local open = s.open or {}
@@ -350,6 +393,9 @@ function JobRules.offers(s: OfferState, config: CookConfig): { Offer }
 	if s.verbs[Verb.Carry] == true and open[Kind.Carry] == true then
 		local glow = if s.glow == true then true else nil
 		offerAt(out, OfferName.Carry, OfferName.Carry, at.pickup, { glow = glow })
+	end
+	if s.verbs[Verb.Grill] == true and s.grill ~= nil then
+		grillStartOffers(out, s.grill.tables)
 	end
 	if s.verbs[Verb.Mix] == true then
 		offerAt(out, OfferName.Mix, OfferName.Mix, at.bar)
@@ -365,6 +411,7 @@ local CARD_VERB: { [string]: string } = {
 	[Kind.Cook] = Verb.Cook,
 	[Kind.Carry] = Verb.Carry,
 	[Kind.Plate] = Verb.Mix,
+	[Kind.GrillFor] = Verb.Grill,
 }
 
 function JobRules.card(
@@ -394,7 +441,7 @@ function JobRules.card(
 		card.step = cook.i
 	end
 	if extra ~= nil then
-		card.look, card.called = extra.look, extra.called
+		card.look, card.called, card.done = extra.look, extra.called, extra.done
 	end
 	return card
 end

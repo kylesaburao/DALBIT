@@ -50,3 +50,4 @@ Read `docs/HANDOFF.md`, then `docs/BUILDER.md` (its process rules override every
 - Send shas at once.
 - Questions go to the director, never straight to the user.
 - No time estimates.
+- A process improvement or efficiency you or a helper find goes to the director at once, so it becomes a rule (`docs/BUILDER.md` "Send improvements to the director").

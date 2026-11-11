@@ -69,7 +69,8 @@
 --   Staff.new(id, role, zones, now, slots, trays) -- zones: a set { [zone] = true }; slots: jobs done at the post
 --                                        -- at once; trays: Carry jobs taken on one trip (default 1)
 --   Staff.newServer(id, zones, now)      -- Staff.new with the role Server
---   Staff.update(s, q, now, cfg)         -- moves a worker on by the queue and its timers; returns { party, event }
+--   Staff.update(s, q, now, cfg, passOver?) -- moves a worker on by the queue and its timers; returns { party, event }.
+--                                        -- passOver(job), when given, is a further skip on every job it would take
 --                                        -- when it finished a party's job (send event to that party), else nil
 --   Staff.handle(s, event, now, q, cfg)  -- Arrived or Failed for the worker's walk; true when the state changed
 --                                        -- (a Failed walk with a job counts on it: job.fails)
@@ -213,7 +214,7 @@ local PREEMPTS: { [string]: boolean } = table.freeze({
 
 -- a waiting job above a player's ticket and above what the worker holds, taken for it; the job it held goes back open.
 -- Nil when there is none, or the worker has a tray or a table job's thing in hand
-local function preempt(s: Server, q: any, now: number, cfg: any): any
+local function preempt(s: Server, q: any, now: number, cfg: any, passOver: ((any) -> boolean)?): any
 	if
 		not PREEMPTS[s.state]
 		or (s.state == STATE.ToTable and #s.carry > 0)
@@ -225,7 +226,10 @@ local function preempt(s: Server, q: any, now: number, cfg: any): any
 	end
 	local held = math.max(cfg.Priority.Player, if s.job ~= nil then s.job.priority else cfg.Priority.Player)
 	local job = Service.takeAs(q, s.id, s.role, s.zones, now, cfg, function(j)
-		return j.priority <= held or s.cooldown[j] ~= nil or AT_POST[j.kind] == true
+		return j.priority <= held
+			or s.cooldown[j] ~= nil
+			or AT_POST[j.kind] == true
+			or (passOver ~= nil and passOver(j))
 	end)
 	if job ~= nil and s.job ~= nil then
 		Service.release(q, s.job)
@@ -313,7 +317,13 @@ local function takeTrays(s: Server, q: any, now: number, cfg: any)
 	end
 end
 
-function Staff.update(s: Server, q: any, now: number, cfg: any): { party: any, event: string }?
+function Staff.update(
+	s: Server,
+	q: any,
+	now: number,
+	cfg: any,
+	passOver: ((any) -> boolean)?
+): { party: any, event: string }?
 	if s.state == STATE.AtPost or (s.state == STATE.Acting and #s.acts > 0) then
 		-- the jobs done at the post run side by side, up to s.slots: those that ran their time are finished, those
 		-- whose ticket was dropped are let go
@@ -335,7 +345,7 @@ function Staff.update(s: Server, q: any, now: number, cfg: any): { party: any, e
 		while #s.acts < s.slots do
 			local busy = #s.acts > 0 -- a worker at its pans takes no job that would walk it away
 			local job = Service.takeAs(q, s.id, s.role, s.zones, now, cfg, function(j)
-				return s.cooldown[j] ~= nil or (busy and not AT_POST[j.kind])
+				return s.cooldown[j] ~= nil or (busy and not AT_POST[j.kind]) or (passOver ~= nil and passOver(j))
 			end)
 			if not job then
 				break
@@ -392,7 +402,7 @@ function Staff.update(s: Server, q: any, now: number, cfg: any): { party: any, e
 	if (WALKING[s.state] or s.state == STATE.AtPickup or s.state == STATE.Acting) and abandoned(s, q, now) then
 		return nil
 	end
-	local better = preempt(s, q, now, cfg)
+	local better = preempt(s, q, now, cfg, passOver)
 	if better then
 		start(s, better, now)
 		return nil

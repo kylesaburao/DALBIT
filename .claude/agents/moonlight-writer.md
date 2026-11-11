@@ -10,7 +10,8 @@ root), the commits being deployed, the release from the director, and the gates 
 **Before writing**
 - Read `docs/ops/place.md`, `docs/ops/build.md` ("Recipes"), `docs/ops/gates.md`, `docs/ops/studio-mcp.md`
   and `docs/ops/rules.md` ("When studio/build merges", "Build code on main isn't live until its root is
-  rebuilt"). Read `Workspace.README` (mirror `studio/Workspace.README.lua`).
+  rebuilt"). Read `Workspace.README` (mirror `studio/Workspace.README.lua`) by section: the opening, sections 1 to 4, 17
+  and the sections of the roots this turn rebuilds; never the whole file (CLAUDE.md).
 - Confirm the brief says the director released this turn. Without that, stop.
 - Pick MOONLIGHT by placeId from `list_roblox_studios`. Confirm it is in Edit mode, nobody else is writing, and
   Rojo has synced main (the modules in `ServerStorage.DalbitBuild`/`DalbitContext` match main's head for the

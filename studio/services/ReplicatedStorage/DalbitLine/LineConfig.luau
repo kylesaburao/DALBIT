@@ -7,7 +7,7 @@ local LineNames = require("./LineNames")
 
 local Step, Kind = LineNames.Step, LineNames.Kind
 
-export type HoldBand = { greenFrom: number, greenTo: number, amberTo: number }
+export type HoldBand = { greenFrom: number, greenTo: number, amberTo: number, capTo: number }
 export type RingBand = { period: number, greenFrom: number, greenTo: number, amberFrom: number }
 export type FlipShares = {
 	BrowningAt: number,
@@ -17,7 +17,18 @@ export type FlipShares = {
 	BurntDeepen: number,
 	BrowningGoodFrom: number,
 }
+-- the cook's HUD (studio/player/client/LineHud*): sizes are multiples of Kit.Display.Unit, so they sit on the spacing grid
+export type HudConfig = {
+	RingUnits: number, -- the ring's diameter
+	BarUnits: number, -- FLIP's bar's width
+	LiftStuds: number, -- how far above the station part's centre the HUD floats
+	MaxStuds: number, -- the farthest from the camera it shows
+	TickUnits: number, -- the band ticks' length across the ring's thickness
+	GlintSeconds: number, -- how long a Perfect dish's sheen takes to fade
+	GlintFill: number, -- the sheen's starting transparency (1 is none)
+}
 export type Config = {
+	Hud: HudConfig,
 	Kinds: { [string]: string },
 	Holds: { [string]: HoldBand },
 	Rings: { [string]: RingBand },
@@ -39,12 +50,13 @@ local LineConfig: Config = {
 		[Step.Scoop] = Kind.Ring,
 	},
 	-- a held step's bands in seconds: released before greenFrom cancels silently, green to greenTo is PERFECT, amber to
-	-- amberTo is GOOD, later is PLAIN (it still completes). SIMMER is the user's (3.0 to 3.8, amber to 5); STEAM and
-	-- BREW are proposed
+	-- amberTo is GOOD, later is PLAIN (it still completes). capTo is the hold at which the prompt completes on its own,
+	-- the end of the PLAIN tail: amberTo plus one more amber band (amberTo - greenTo), so a full hold is PLAIN and still
+	-- completes. SIMMER's bands are the user's (3.0 to 3.8, amber to 5); STEAM, BREW and every capTo are proposed
 	Holds = {
-		[Step.Simmer] = { greenFrom = 3.0, greenTo = 3.8, amberTo = 5.0 },
-		[Step.Steam] = { greenFrom = 2.5, greenTo = 3.3, amberTo = 4.5 }, -- proposed
-		[Step.Brew] = { greenFrom = 4.0, greenTo = 4.8, amberTo = 6.0 }, -- proposed
+		[Step.Simmer] = { greenFrom = 3.0, greenTo = 3.8, amberTo = 5.0, capTo = 6.2 },
+		[Step.Steam] = { greenFrom = 2.5, greenTo = 3.3, amberTo = 4.5, capTo = 5.7 }, -- proposed
+		[Step.Brew] = { greenFrom = 4.0, greenTo = 4.8, amberTo = 6.0, capTo = 7.2 }, -- proposed
 	},
 	-- a cycling ring's period in seconds and its bands as shares of the cycle (it closes at 1): a tap from amberFrom
 	-- is GOOD, from greenFrom to greenTo PERFECT, earlier PLAIN. All proposed
@@ -68,6 +80,16 @@ local LineConfig: Config = {
 	FlipClass = "Fry", -- the synthetic class's key in that config
 	-- a step's points; a dish is graded from its steps' marks (LineRules.dishMark)
 	Points = { [LineNames.Mark.Perfect] = 2, [LineNames.Mark.Good] = 1, [LineNames.Mark.Plain] = 0 },
+	-- the cook's HUD over the station and the Perfect dish's sheen. All proposed
+	Hud = {
+		RingUnits = 20,
+		BarUnits = 32,
+		LiftStuds = 3,
+		MaxStuds = 40,
+		TickUnits = 1,
+		GlintSeconds = 3,
+		GlintFill = 0.75,
+	},
 	-- ORDER RUSH: tickets on the rail that switch the light on, and the count at or under which it goes off
 	Rush = { On = 6, Off = 3 },
 }
@@ -84,5 +106,6 @@ table.freeze(LineConfig.Rings)
 table.freeze(LineConfig.FlipShares)
 table.freeze(LineConfig.Points)
 table.freeze(LineConfig.Rush)
+table.freeze(LineConfig.Hud)
 
 return table.freeze(LineConfig)

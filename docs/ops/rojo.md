@@ -112,7 +112,6 @@ run detached and outlive the session otherwise.
   the place at once. So no session edits, checks out, stashes, pulls or
   rebases files under `studio/` in the main checkout; changes arrive there
   only by merges into main. Two-Way Sync stays off.
-- Tell the user to save after any durable push.
 
 ## Ports
 
@@ -132,6 +131,10 @@ MOONLIGHT is on 34872 (main) only. The scratch places are described in
 [studio-mcp.md](studio-mcp.md).
 
 ## The director: serving
+
+`tools/director/places.sh` does all of this: `serve <ports>` (34872 also starts the auto-pull), `move <port> <sha>`
+(the folder check, the project-file check, the detach and the HTTP check), `status` and `stop`. Its table is the one
+source for ports, checkouts and placeIds. The steps it runs:
 
 1. Run `rojo serve default.project.json` from the main checkout, in the
    background. Check it with `curl -s localhost:34872/api/rojo`.
@@ -153,7 +156,7 @@ MOONLIGHT is on 34872 (main) only. The scratch places are described in
   output blocks it:
 
   ```sh
-  git diff --name-only --no-renames --diff-filter=D <old> <new> | while IFS= read -r p; do git cat-file -e "<new>:$(dirname "$p")" 2>/dev/null || echo "VANISHES $(dirname "$p")"; done | sort -u
+  git diff --name-only --no-renames --diff-filter=D <old> <new> | grep / | while IFS= read -r p; do git cat-file -e "<new>:$(dirname "$p")" 2>/dev/null || echo "VANISHES $(dirname "$p")"; done | sort -u
   ```
 
   Keep a folder at risk non-empty with an ignored placeholder such as `.gitkeep`. Rapid temp-file saves (five or more
@@ -211,6 +214,12 @@ connection ends when Studio closes or `rojo serve` stops.
      the Rojo plugin (Plugins tab) with Two-Way Sync off, and to reply when
      it is connected; then relays the reply. These block the builder's
      module pushes.
+- **Wait for the answer** (the user, 2026-10-31, after the director asked for
+  a reconnect and then committed and pushed: "You never waited for my
+  answer"). At every serve start or restart, the next tool call is that
+  `AskUserQuestion`, and nothing else happens (commits, builders) until the
+  user says it's connected. A chat line or a push notification is not a
+  question.
 - Until Rojo is connected, push no modules and build nothing that depends on
   a module change. Never retype modules through a tool call as a stand-in.
 

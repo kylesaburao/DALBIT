@@ -133,7 +133,8 @@ its own scope.
     "known" to get past it;
   - reasoning that a raise "isn't really a raise", "only matches HEAD" or "is just noise".
   If the code can't meet the count, stop and report it up; only the user can accept a raise. A baseline merge
-  conflict takes the lower count per entry, then the code is fixed.
+  conflict takes the lower count per entry (`python3 tools/gate/merge_baseline_lower.py <ours> <theirs> <out>`), then
+  the code is fixed.
   A new file starts at 0 analyze diagnostics (the user, 2026-10-31: recording a new file's diagnostics counts as
   adding debt). The gate gets Roblox type definitions so runtime scripts can reach 0 (task pending, after the
   subagent pause); until then no new file's non-zero count is accepted as settled.
@@ -256,6 +257,12 @@ filter rejected "TipsySway" (the user uploaded it as "CannotWalk"), so:
   no MaterialVariants, no uploaded textures). The exceptions the user chose:
   6e's uploaded animations, and catalog clothing and accessories for avatar
   items in 6a (ROADMAP).
+- **Detail over low poly, even for distant context** (the user, 2026-10-28,
+  on a 49-part test tower: "Please add more detail. This is too low poly.";
+  DECISIONS C3). The world reads as real architecture: fins, floor edges,
+  lit windows, crowns. When proposing part budgets, lead with the detailed
+  option and present its part cost as the user's trade-off, even when a
+  brief says "cheap in parts", and prototype at the detail you'd ship.
 - **Single height datum:** lower finished floor = ±0. Main floor +20, rafts
   +44, soffit +68, deck top +80, deck bottom −12, dance pit −2, VIP ledge +1.
 - **World mapping:** plan x → world +X, plan y → world −Z, plan z → world +Y,
@@ -313,6 +320,18 @@ filter rejected "TipsySway" (the user uploaded it as "CannotWalk"), so:
   everywhere in the game, and document to not add it ever again"): no sign,
   label, UI text or script string in the place uses U+00B7. Use a space or a
   line break. The wordmark is "달빛 MOONLIGHT" (README §15).
+- **The game's name is MOONLIGHT** (the user, 2026-11-01: "There should be no
+  recorded rule on the "DALBIT" claim. It's always "MOONLIGHT""; the HUD
+  spec's decisions say the same). Player-facing text never says "DALBIT";
+  game text that still does is to become MOONLIGHT. Code identifiers
+  (`DalbitBuild`, `DalbitFood`), the DALBIT GitHub repo and the Roblox group
+  are names, not wordmarks, and stay.
+- **An adults' game** (the user, 2026-11-11: "don't dumb it down. Make it
+  closer to an enjoyable experience for adults"). MOONLIGHT requires 18+
+  verification. Every gameplay design proposes real-world depth and adult
+  pacing: no hand-holding, childish feedback words or toy-like
+  simplifications (the user chose a true CDJ mixer over a DJ timing game).
+  Asset names still follow "Asset names".
 - **Character clothing** (the user, 2026-10-28): a Sonnet subagent visually
   judges every NPC or uniform outfit against its intended look (from
   captures) before it is accepted. Every brief that builds characters
@@ -320,7 +339,10 @@ filter rejected "TipsySway" (the user uploaded it as "CannotWalk"), so:
 - **The part cap:** total parts in the whole place (`Workspace.Dalbit`,
   `Workspace.DalbitContext` with the Sky Garden, and `Workspace.DalbitDistrict`)
   at most about 500,000, with streaming (the user, 2026-11-02: "I am raising the build limit to 500k";
-  brief 15 section 1, DECISIONS 5o-1).
+  brief 15 section 1, DECISIONS 5o-1). When the user says "build limit" or
+  "Roblox token count", they mean this part count, not the builder
+  replacement token trigger in [`builders/README.md`](../builders/README.md);
+  ask one plain question before editing rules over an ambiguous limit.
 
 ## Screen UI
 
@@ -353,14 +375,77 @@ from the HUD UI, english only"); the one exception is the loading screen's
 ## The user's global rules
 
 The user's global instructions (in `~/.claude/CLAUDE.md` and
-`~/.llm/AGENTS.md`) apply: read `Workspace.README` in full before exploring
-or changing the place; confirm before modifying the user's game (an answered
+`~/.llm/AGENTS.md`) apply: read `Workspace.README` by section before exploring
+or changing the place (CLAUDE.md: the opening, sections 1 to 4 and 17, and the sections the task touches); confirm before modifying the user's game (an answered
 brief is the standing yes within its scope); no magic values in code;
 current-state comments only.
 
 ## No invented checks (the user, 2026-11-07)
 
 "Please stop all of these arbitrary checks", on a 90% beam pass share and a 0.54 lit-share floor that no brief asked for. A check, threshold, floor, share or tolerance goes into code, tests or a gate only when it enforces a rule the user answered, or the code-quality gate. Don't invent a number to judge a look or to accept partial failure. If a rule seems to need a number the user never gave, bring it to the director as a question instead of picking one. Don't add in-game work (casting, sampling, preparation) to settle something the data already fixes.
+
+## Computed-result cache (the user, 2026-11-11)
+
+"Add a cache but strictly gitignored and new cache updates directly invalidate the old one (a cache folder in the repo
+that cannot be missed or hidden in tmp)". This replaces the earlier "don't persist anything to disk" (2026-11-06) and its
+scratch-file exception for section fixes. Still make the computation itself cheaper first; the cache is for results
+that don't change between rounds (the Seoul sections before the one being fixed, a section whose inputs are unchanged).
+
+- **One place:** `cache/` at the worktree's root, listed in `.gitignore` (`/cache/`). Never a computed result in
+  the scratchpad, `/tmp` or any other folder, never a hidden folder, and never committed (`git add -f` included).
+- **Keyed by every input:** each entry's name carries a fingerprint (a hash) of everything that produced it: the source
+  of every module it imports and every parameter. A read uses an entry only on an exact fingerprint match; anything
+  else is a miss, recomputed.
+- **A write invalidates the old one:** an entry is written to a temp name inside `cache/` and renamed into place, and
+  the same write deletes every older entry for the same item, so each item has at most one entry and a stale one
+  can't be read.
+- **Deleting is always safe:** removing the `cache/` folder costs only a rebuild; a tool never depends on an entry
+  being there.
+- **Deliveries:** the train owner's pre-merge `seoul_plan --check` runs cold (no cache) until a cold and a warm run of the
+  same sha have once been compared and match; the director records that result here before warm delivery runs start.
+- Generated files the repo already tracks are unaffected (the committed `numerics_manifest.json` included). State a
+  cost or saving only once it's measured.
+
+## Tooling is Rust (the user, 2026-11-11)
+
+"Immediately begin Rust tooling adoption, and new tooling is Rust". Every new tool, checker, generator or runner is a
+Rust crate in the workspace `tools/rs/`; existing Python and zsh tools are rewritten whole, one tool at a time, and keep
+running until their Rust rewrite reaches byte-identical parity ("Full rewrite per tool": no Python and Rust mixed in one
+tool). Fixes to an existing tool stay in its language until then. The game's Luau code is unaffected. The procedure,
+quality bar and order: `docs/prompts/62-rust-tooling.md`; owner b4 (`docs/builders/b4-rust.md`).
+
+## Hooks (the user, 2026-11-11)
+
+Project hooks (`.claude/settings.json`, checked in) run `.claude/hooks/guard.py` before every Bash, Edit, Write,
+MultiEdit, NotebookEdit and `execute_luau` call. A call that breaks one of these rules is denied with a one-line reason
+naming the rule and the allowed route:
+- **The gate's files** ("No working around the gate" above): an edit of `studio/gates/code_quality_baseline.json` or
+  `studio/gates/tests/code_quality_test.py`, or a Bash write of either (sed or perl in place, a redirect, tee, cp or mv
+  onto it, git checkout or restore of it from any ref, inline Python that writes it, another script handed its path),
+  and any `--allow-raise`. Allowed: the gate itself (`--rebaseline` only ratchets down), and for a baseline merge
+  conflict `python3 tools/gate/merge_baseline_lower.py <ours> <theirs> <out>` (the lower count per entry; its header
+  gives the git stage commands), then `git add`.
+- **Served checkouts** ([rojo.md](rojo.md) "The test places' project files"; BUILDER.md "Never write into the main
+  checkout"): git checkout, switch, pull, reset, rebase, merge, stash or restore inside, or with `-C` on, a test-place
+  checkout `tools/director/places.sh` serves; a checkout, switch, restore or stash that changes the main checkout's
+  `studio/`. Allowed: `places.sh move` (the director), MCP source writes, and every git command in your own worktree.
+- **Seoul plan runs** (BUILDER.md "Seoul plan runs"): `seoul_plan.py` piped through `head` or `tail`, and a second full
+  run (not `--only`) while one is running (found with `ps`; the reason gives its pid).
+- **Long runs in the foreground** (BUILDER.md "Never block on long runs"): a full `run_suites.py` (no `--only`), a full
+  `seoul_plan.py`, the gate (other than `--self-test`) or `tools/land.sh` without `run_in_background`.
+- **HttpEnabled** ([adding-music.md](adding-music.md) step 3): `execute_luau` code that sets `HttpEnabled` to anything
+  but `false`. The one exception is the band-logger playtest in TestPlace2, whose code carries the marker comment
+  `-- band-log run TestPlace2`. Setting it false is always allowed.
+- **Folder deletes** ([rojo.md](rojo.md) "Rojo quirks"): `rm -r`, `rmdir` or `git rm -r` of a folder inside a served
+  checkout or under the main checkout's `studio/`. Delete the files and keep the folder, or bring the range to the
+  director.
+
+The hooks read the command line or the edit only: a script file's contents, a Monitor command and what the shell
+expands at run time are not seen, so the rules still bind there. A hook bug lets the call through: a missing
+`guard.py` is skipped and an error is reported, never a block. A session loads the hooks when it starts (or from the
+`/hooks` menu). Test them with
+`python3 .claude/hooks/tests/guard_test.py`, which feeds sample inputs against a fixture tree and checks each allow and
+deny and each call's CPU time.
 
 ## When a rule gets in the way
 

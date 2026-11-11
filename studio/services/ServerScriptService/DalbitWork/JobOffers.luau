@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local JobRules = require(ReplicatedStorage.DalbitWork.JobRules)
 local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
 local JobTypes = require("./JobTypes")
+local TablesidePress = require("./TablesidePress")
 local WorkPaths = require("./WorkPaths")
 
 local Kind, Verb = WorkNames.Kind, WorkNames.Verb
@@ -89,7 +90,15 @@ local function kitchenOffers(env: JobTypes.Env, p: JobTypes.PlayerJob): { JobRul
 			return if s ~= nil then s.Position else nil
 		end,
 	}
-	return JobRules.offers({ verbs = p.verbs, job = p.job, cook = p.cook, open = open, glow = glow, at = at }, ctx.W)
+	return JobRules.offers({
+		verbs = p.verbs,
+		job = p.job,
+		cook = p.cook,
+		open = open,
+		glow = glow,
+		at = at,
+		grill = TablesidePress.grillState(env, p),
+	}, ctx.W)
 end
 
 -- the front roles' prompts (FrontJobs: no kitchen needed), then the kitchen's
