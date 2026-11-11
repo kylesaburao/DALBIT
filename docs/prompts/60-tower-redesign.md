@@ -216,7 +216,13 @@ show the three stone towers round the drum from the arrival, from above and NEED
   ground plate ends (the district's bounds grown by the haze reach). The ground plate extends east only, to about
   x 2780 over the site's y band, covering NEEDLE's footprint, the 30 setback and a lawn margin; the site's lawn and
   walk carry round NEEDLE's east face, and the haze fade carries on beyond. The NE service stair moves to (1840, 150),
-  59 clear of NEEDLE and inside T_MAX. The plan regeneration comes through the director.
+  59 clear of NEEDLE and inside T_MAX; its passage from gallery A bends round the reserved Stair L1-L2 A (north from
+  x 1890 to y -100, west to x 1824, north to the well). The plan regeneration comes through the director.
+- **The Bamboo Prism moves south-west** (the user: "Move the Prism south-west"): SKY GATE's base touches its slot
+  (ESE-mid, centre (1050, -420)) and leaves no room for Hanmadang-gil's T; the slot moves to centre (910, -880), the T
+  derives to about x 1079, and the legs and walks follow.
+- **The truck ramp and yard re-place** by the dock search on the real footprints (ramp about x 1844 to 1868, y -790.6
+  to -598.6; yard about x 1875 to 1975, y -880.6 to -790.6); HY and HE_N need no change.
 - **GUST's seal meets block 4's brackets** (b1; the director's call, shown in the sample bay for the user's acceptance):
   the 80 seal at 2,925 (2,885 to 2,965) overlaps the brackets hanging to 2,952 under the 2,970 band. The brackets are
   left out over the seal's width, so the seal reads as a plaque hung under the band, the skin cut behind it. The
