@@ -83,3 +83,9 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
     and wider glass bays between them, the oak spandrels only at the pagoda tiers (not every course), the fine filigree
     only in a few zones, the ajasal screens on the chamfers only in the upper zone, so it reads as calm and vertical
     beside GUST and SKY GATE.
+16. **A colour proposal to compare** (the user: "this is a proposal for another color scheme to try ... I want the tower
+    design artifact to keep the original color set, and also show next to it the towers with the proposed color set"):
+    the proposal is docs/detail-notes/64/colour-handoff.md (four master palettes, 01 Moonlit Seoul to 04 Seoul Nocturne,
+    one signature metal per tower: GUST titanium, NEEDLE aged bronze, SKY GATE muted brass; recolour only). The study
+    shows the original colours and, beside them, the same towers in a proposed palette (switchable 01 to 04), from the
+    same views. No palette is chosen yet; the game palette stays frozen until the user picks.
