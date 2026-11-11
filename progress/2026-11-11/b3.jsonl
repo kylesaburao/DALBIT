@@ -1,3 +1,4 @@
 {"id":"b3:1","writer":"b3","seq":1,"t":"2026-11-11T22:26:37.706Z","task":"b3-needle-roof","kind":"start","owner":"b3","title":"NEEDLE mass through the stadium roof into the rig rings: identify, trim at the roof's inner skin and rig clearance","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":57869}
 {"id":"b3:2","writer":"b3","seq":2,"t":"2026-11-11T22:28:37.250Z","task":"b3-65-dark","kind":"start","owner":"b3","title":"Brief 65: stadium lighting zone and sliding doors (game code)","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":66136}
 {"id":"b3:3","writer":"b3","seq":3,"t":"2026-11-11T22:28:37.272Z","task":"b3-needle-roof","kind":"step","stage":"identify","n":1,"total":4}
+{"id":"b3:4","writer":"b3","seq":4,"t":"2026-11-11T22:40:40.373Z","task":"b3-needle-roof","kind":"block","reason":"design call with the director: portal columns rise above the roof skin; options in scratchpad/b3/needle-roof.md"}
