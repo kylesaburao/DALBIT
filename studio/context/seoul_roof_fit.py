@@ -46,7 +46,9 @@ API
     terrace_of(tables, key) -> (its ends' points, floor z) or None; terrace_outline_of(tables, key) -> (its ledge's
         outline, floor z) or None: a tower's Terraces row (seoul_roof_checks' terrace region).
     housed_ids(ctx, envelopes) -> frozenset of rig envelope Ids whose columns their towers house (the rig rules'
-        HOUSED columns, and a tower's collecting beams when every one of its columns is).
+        HOUSED columns, and each collecting beam that frames into one: frames_into).
+    frames_into(beam, column) -> whether a collecting beam's envelope has an end (along its yaw) in the column
+        envelope's plan box.
 """
 from __future__ import annotations
 
@@ -364,28 +366,29 @@ def _beam_role() -> str:
     return venue.PR.ENVELOPE_BEAM
 
 
+def frames_into(beam: dict[str, Any], column: dict[str, Any]) -> bool:
+    """Whether an end of the beam's envelope (its length along its yaw, plan) stands in the column envelope's plan box:
+    the beam frames into that column."""
+    t = math.radians(beam[E_YAW])
+    half = (math.cos(t) * beam[E_S][0] / 2, math.sin(t) * beam[E_S][0] / 2)
+    box = _box_corners(column[E_C], column[E_S], column[E_YAW])
+    return any(geom.point_in_polygon(box, (beam[E_C][0] + k * half[0], beam[E_C][1] + k * half[1])) for k in (-1, 1))
+
+
 def housed_ids(ctx: Any, envelopes: Sequence[dict[str, Any]]) -> frozenset:
     """The rig envelopes whose columns their towers house (seoul_towers_venue_checks.RIG_RULES, HOUSED over every
-    rule covering them): each such column, and each collecting beam of a tower (tower_of) all of whose columns are."""
+    rule covering them): each such column (tower_of's tower's rules), and each collecting beam framing into one."""
     import seoul_towers as towers_mod   # lazily: the tower modules read the roof back
     import seoul_towers_venue_checks as venue
 
     records = towers_mod.tower_records(ctx)
-    roles = (venue.PR.ENVELOPE_COLUMN, venue.PR.ENVELOPE_BEAM)
-    by_tower: dict[str, list[dict[str, Any]]] = {}
-    for e in envelopes:
-        if e[E_ROLE] in roles:
-            by_tower.setdefault(venue.tower_of(e[E_C][:2], records)["key"], []).append(e)
-    out: set[str] = set()
-    for key, mine in by_tower.items():
-        columns = [e for e in mine if e[E_ROLE] == venue.PR.ENVELOPE_COLUMN]
-        housed = {e[E_ID] for e in columns
-                  if len(venue.rules_for(e, key)) > 0 and all(r.mode == venue.HOUSED for r, _, _ in
-                                                              venue.rules_for(e, key))}
-        out |= housed
-        if len(columns) > 0 and len(housed) == len(columns):
-            out |= {e[E_ID] for e in mine if e[E_ROLE] == venue.PR.ENVELOPE_BEAM}
-    return frozenset(out)
+    housed = []
+    for e in (e for e in envelopes if e[E_ROLE] == venue.PR.ENVELOPE_COLUMN):
+        rules = venue.rules_for(e, venue.tower_of(e[E_C][:2], records)["key"])
+        if len(rules) > 0 and all(r.mode == venue.HOUSED for r, _, _ in rules):
+            housed.append(e)
+    beams = [e for e in envelopes if e[E_ROLE] == venue.PR.ENVELOPE_BEAM and any(frames_into(e, c) for c in housed)]
+    return frozenset(e[E_ID] for e in housed + beams)
 
 
 def _rig_clear(ctx: Any, tables: dict[str, Any], ins: Any, depth: float, envelopes: list[dict[str, Any]]
