@@ -27,6 +27,7 @@ end
 local T = {
 	PriceFormat = "M %s",
 	RobuxFormat = "R %s",
+	RobuxActionFormat = "%s+%s",
 	Thousands = ",",
 	Owned = "OWNED",
 	Buy = "BUY",
@@ -101,6 +102,8 @@ test("PASSES: OWNED when held, BUY with an id, nothing and dim without one", fun
 	eq(s.passes[2].dim, true, "no id: dim")
 	local free = MoonStoreRules.sections(view({}), S, T, order, false)
 	eq(assert(free.passes[1].main).act, MoonRules.Act.Buy, "not held: BUY")
+	eq(assert(free.passes[1].main).robux, true, "a Robux spend")
+	eq(assert(free.passes[1].main).text, string.format(T.RobuxActionFormat, T.Buy, "R 499"), "BUY with its R$ price")
 	eq(free.passes[1].dim, false, "available")
 end)
 
@@ -108,6 +111,7 @@ test("MOON PACKS: BUY with an id, GIFT only when the player may gift", function(
 	local off = MoonStoreRules.sections(view({}), S, T, order, false)
 	eq(off.packs[1].key, "P1", "order")
 	eq(assert(off.packs[1].main).act, MoonRules.Act.Buy, "BUY")
+	eq(assert(off.packs[1].main).robux, true, "a pack's BUY is a Robux spend")
 	eq(off.packs[1].gift, nil, "no gift without canGift")
 	eq(off.packs[2].main, nil, "no id")
 	local on = MoonStoreRules.sections(view({ canGift = true }), S, T, order, false)

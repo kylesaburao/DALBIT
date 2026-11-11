@@ -89,6 +89,9 @@ local Palette: { [string]: Swatch } = {
 	-- brief 36 answer 5 (the user's yes to the frozen Palette): the HUD spec's photo plate near-black, for photo
 	-- mode's plates only, in screen UI (Kit.Display.PlateSolid); never a part's finish
 	PlateBlack = { M.SmoothPlastic, rgb(10, 11, 12) },
+	-- brief 61 item 126 (the user's pick, a palette addition for the HUD only): a muted Robux green, a Robux spend's
+	-- button in screen UI only (Kit.Display's Robux button role); never a part's finish
+	RobuxGreen = { M.SmoothPlastic, rgb(63, 166, 107) },
 }
 
 return Palette

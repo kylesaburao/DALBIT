@@ -11,8 +11,8 @@
 --   HudNames.IconSize.<i>  an icon's size: S (IconSmall), M (IconMedium), Default (IconRegular), L (IconLarge)
 --   HudNames.ButtonRole.<r>  a button's semantic role (brief 61 item 112; its look is Kit.Display's
 --                          Button<Role><Token>, ButtonRoles): Primary (the view's one main action), Secondary (the
---                          default: the Led ring), Tertiary (minor or navigation: words only), Spend (spends MOON or
---                          Robux), Danger (risky or irreversible)
+--                          default: the Led ring), Tertiary (minor or navigation: words only), Spend (spends MOON),
+--                          Robux (spends Robux, its R$ price on it), Danger (risky or irreversible)
 --   HudNames.Attr.<a>      instance attributes: PromptOff (a ProximityPrompt's; true = the house prompt renderer leaves
 --                          it alone), PromptHouse (a ProximityPrompt's house mark, set on the client only by
 --                          HousePrompts: true = restyled by it, false = given back to Roblox's style)
@@ -24,7 +24,7 @@ export type ChipKind = "Chip" | "RowAction" | "Footer" | "Cancel" | "Square"
 export type PillSize = "Small" | "Large"
 export type Motion = "Still" | "Breathe" | "Pulse"
 export type IconSize = "S" | "M" | "Default" | "L"
-export type ButtonRole = "Primary" | "Secondary" | "Tertiary" | "Spend" | "Danger"
+export type ButtonRole = "Primary" | "Secondary" | "Tertiary" | "Spend" | "Robux" | "Danger"
 
 local State: { Rest: State, Lit: State, Unavailable: State } = table.freeze({
 	Rest = "Rest" :: State,
@@ -64,6 +64,7 @@ local ButtonRole: {
 	Secondary: ButtonRole,
 	Tertiary: ButtonRole,
 	Spend: ButtonRole,
+	Robux: ButtonRole,
 	Danger: ButtonRole,
 } =
 	table.freeze({
@@ -71,6 +72,7 @@ local ButtonRole: {
 		Secondary = "Secondary" :: ButtonRole,
 		Tertiary = "Tertiary" :: ButtonRole,
 		Spend = "Spend" :: ButtonRole,
+		Robux = "Robux" :: ButtonRole,
 		Danger = "Danger" :: ButtonRole,
 	})
 

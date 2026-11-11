@@ -63,7 +63,8 @@ local PREFIX = "Button"
 local ButtonRoles = {}
 
 ButtonRoles.Token = Token
-local LIST: { HudNames.ButtonRole } = { Role.Primary, Role.Secondary, Role.Tertiary, Role.Spend, Role.Danger }
+local LIST: { HudNames.ButtonRole } =
+	{ Role.Primary, Role.Secondary, Role.Tertiary, Role.Spend, Role.Robux, Role.Danger }
 ButtonRoles.List = table.freeze(LIST)
 
 function ButtonRoles.attr(role: HudNames.ButtonRole, token: string): string

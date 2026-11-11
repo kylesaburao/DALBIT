@@ -92,7 +92,7 @@ end
 
 -- the tests' own words and sizes (Kit.MoonPanel's shape)
 local W = {
-	PriceFormat = "M%s", Thousands = ",", Owned = "OWNED", GiftFrom = "FROM %s",
+	PriceFormat = "M%s", RobuxActionFormat = "%s+%s", Thousands = ",", Owned = "OWNED", GiftFrom = "FROM %s",
 	DateFormat = "!%Y-%m-%d", SetFormat = "%d/%d", Yes = "Y", No = "N", YesNoStats = "umbraFound",
 	Group_Table = "TABLE", Group_Work = "WORK", Group_Night = "NIGHT",
 	PulseBreaths = 2, PulsePeriod = 3, ToastSeconds = 3, ToastFade = 1, BannerHold = 8, BannerFade = 1,
@@ -747,6 +747,22 @@ test("opened: GIFT lit with GIFT TO, each player with SEND to its id, NO ONE ELS
 	local worn = MoonRules.opened(shopItem({ equip = true, worn = true }), false, {}, W)
 	eq(worn.lines[3].action.text, "W", "WORN")
 	eq(worn.lines[3].action.look, LOOK.Lit, "WORN lit")
+end)
+
+test("opened: MOON BUY and SEND are MOON spends; a premium item's are Robux spends, its price on them", function()
+	local moon = MoonRules.opened(shopItem({}), true, { { id = 7, name = "Minji" } }, W)
+	eq(moon.lines[1].action.robux, nil, "MOON BUY")
+	eq(moon.lines[1].action.text, "B", "MOON BUY's word alone")
+	eq(assert(moon.giftTo).lines[1].action.robux, nil, "MOON SEND")
+	local premium = shopItem({ robux = true, price = 49, priceText = "R49", chip = "R49" })
+	local o = MoonRules.opened(premium, true, { { id = 7, name = "Minji" } }, W)
+	eq(o.lines[1].action.robux, true, "Robux BUY")
+	eq(o.lines[1].action.text, string.format(W.RobuxActionFormat, "B", "R49"), "BUY with its R$ price")
+	eq(o.lines[1].action.act, ACT.Buy, "still a BUY")
+	local send = assert(o.giftTo).lines[1].action
+	eq(send.robux, true, "Robux SEND")
+	eq(send.text, string.format(W.RobuxActionFormat, "S", "R49"), "SEND with its R$ price")
+	eq(send.target, 7, "to that player")
 end)
 
 test("ownedAction: WORN lit on what's worn, EQUIP otherwise, none in a played slot", function()

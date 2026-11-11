@@ -11,9 +11,9 @@
 -- ClockIn, chip); a FULL chip is dimmed and takes no tap; a chip the player's roles don't open (a role lock) reads
 -- LOCKED, dimmed; the chip on shift is lit. After the groups, each lock covering a locked chip has a row (brief 61 item
 -- 35): its pass's name, then an UNLOCK chip with the MOON price (the Spend button role; a tap sends the profile's
--- UnlockRole) and a PASS chip with the Robux price (Spend too; a tap sends BuyRobux, Pass, the key; UNAVAILABLE and
--- dimmed while the pass has no Id). CLOSE shuts it at once and sends (Close, Panel.Work); it stays shut until the
--- server's State has shut it too, so a State already on its way doesn't open it again.
+-- UnlockRole) and a PASS chip with the Robux price (the Robux button role; a tap sends BuyRobux, Pass, the key;
+-- UNAVAILABLE and dimmed while the pass has no Id). CLOSE shuts it at once and sends (Close, Panel.Work); it stays shut
+-- until the server's State has shut it too, so a State already on its way doesn't open it again.
 -- Sizes are px at ReferenceHeight under a UIScale of the HUD scale. Nothing waits on the shift server: the HUD builds
 -- itself from the config at once, and the widths of its chips a moment later (HudText.width yields).
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.WorkHud. Mirror of
@@ -134,7 +134,7 @@ local function lockRow(row: WorkView.LockRow)
 	local buy, buyRing = ui.pairChip(grid, 0, T.PassWord, passState, ui.role(passLook))
 	buy.Size = UDim2.fromScale(1, 1)
 	buy.Active = row.pass
-	HudChips.dress(buy, buyRing, HudNames.ButtonRole.Spend, passLook)
+	HudChips.dress(buy, buyRing, HudNames.ButtonRole.Robux, passLook)
 	look.place(buy, grid)
 	if row.pass then
 		look.connect(

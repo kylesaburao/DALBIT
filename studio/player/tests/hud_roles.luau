@@ -4,7 +4,7 @@
 -- HudNames.ButtonRole has every token, its colours are Kit.Palette entries', its text tokens are text roles, its
 -- heights are on the grid, the default role (Secondary) is today's chip look in every state, and each role reads as
 -- the brief asks (Primary a solid Led face with dark ink and taller than the base target, Tertiary no face or ring at
--- the full touch target, Spend brass, Danger the seal red). Run from the repo root:
+-- the full touch target, Spend brass, Robux the Robux green, Danger the seal red). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/hud_roles.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`. It prints one line
 -- per test and ends with the totals; it exits with an error when a test fails.
@@ -94,7 +94,7 @@ local COLOUR_TOKENS = { Token.Fill, Token.Ring, Token.Focus }
 local NUMBER_TOKENS = { Token.FillTransparency, Token.RingTransparency, Token.RingLitTransparency, Token.Height }
 local TEXT_TOKENS = { Token.TextRest, Token.TextLit }
 
-test("the roles: HudNames, ButtonRoles.List and Kit.Display.ButtonRoles name the same five, in order", function()
+test("the roles: HudNames, ButtonRoles.List and Kit.Display.ButtonRoles name the same six, in order", function()
 	local kitList = string.split(D.ButtonRoles, ",")
 	eq(#kitList, #ButtonRoles.List, "count")
 	for i, role in ButtonRoles.List do
@@ -202,7 +202,7 @@ test("Tertiary: words only, no face or ring in any state", function()
 	eq(ButtonRoles.paint(t, State.Lit, OFF).text, "Primary", "lit text")
 end)
 
-test("Spend is brass and Danger the seal red: their rings and their focus rings", function()
+test("Spend is brass, Robux the Robux green and Danger the seal red: their rings and focus rings", function()
 	local spend, danger = tokensOf(Role.Spend), tokensOf(Role.Danger)
 	eq(paletteOf(spend.ring), "Brass", "Spend's ring")
 	eq(paletteOf(spend.focus), "Brass", "Spend's focus ring")
@@ -211,6 +211,11 @@ test("Spend is brass and Danger the seal red: their rings and their focus rings"
 	truthy(spend.ringTransparency < 1 and danger.ringTransparency < 1, "a ring shows at rest")
 	eq(ButtonRoles.paint(spend, State.Lit, OFF).ringTransparency, D.RingLitTransparency, "Spend lit")
 	eq(ButtonRoles.paint(danger, State.Unavailable, OFF).text, "Disabled", "Danger unavailable")
+	local robux = tokensOf(Role.Robux)
+	eq(paletteOf(robux.ring), "RobuxGreen", "Robux's ring")
+	eq(paletteOf(robux.focus), "RobuxGreen", "Robux's focus ring")
+	eq(robux.ringTransparency, spend.ringTransparency, "Robux rings as Spend does")
+	eq(robux.height, spend.height, "Robux as tall as Spend")
 end)
 
 test("the focus ring sits outside the button's own ring, a clear line between", function()

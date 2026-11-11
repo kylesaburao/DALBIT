@@ -87,7 +87,7 @@ local function giftRows(sec: Frame, r: Row, a: MoonRules.Action, draw: Draw)
 	for _, p in Players:GetPlayers() do
 		table.insert(people, { id = p.UserId, name = p.DisplayName })
 	end
-	local to = MoonRules.giftTo(MoonRules.giftTargets(people, Players.LocalPlayer.UserId), draw.V)
+	local to = MoonRules.giftTo(MoonRules.giftTargets(people, Players.LocalPlayer.UserId), draw.V, r.chip)
 	look.note(sec, ROLE.Secondary, to.heading)
 	local room = look.actionW + look.rowGap
 	for _, l in to.lines do

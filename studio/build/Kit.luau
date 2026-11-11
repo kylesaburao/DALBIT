@@ -282,6 +282,13 @@ do
 	-- a selected tab's or list option's tint at 14% (brief 61 item 121), its words lit (Primary): it marks the choice
 	-- in its track; a solid Led face means the PRIMARY button role
 	D.SelectedFillTransparency = 0.86
+	-- the panel glass by daylight (brief 61 item 125): the glass darkens (grows more opaque) while the world behind it
+	-- is bright, so text and rings keep their contrast without raising their own alpha. GlassDaylight.transparency
+	-- picks GlassTransparencyDay while the sun is up at the sky's ClockTime (Kit.Atmosphere.Sun) and more than
+	-- GlassDayMarginHours past sunrise and before sunset, else GlassTransparencyNight
+	D.GlassTransparencyDay = D.GlassTransparency -- placeholder (item 125): moon-designer states the value
+	D.GlassTransparencyNight = D.GlassTransparency -- placeholder (item 125): moon-designer states the value
+	D.GlassDayMarginHours = 0 -- placeholder (item 125): moon-designer states the value
 	-- an LED strip's glow line at 10% (brief 36 answer 14): fainter than RuleTransparency, a glow, never a divider
 	D.StripGlowTransparency = 0.9
 	-- a list box's scrollbar thumb: its smallest share of the track (the spec's calculations, section 3), so a long
@@ -460,12 +467,13 @@ end
 -- Focus (the gamepad focus ring's colour) and Height (px, on the grid). An unavailable button of any role is the glass
 -- with the Disabled ring and text. Primary: the view's one main action, a solid Led face with dark ink, taller than
 -- the base target; Secondary: the Led ring, the house's button and the default; Tertiary: minor or navigation, words
--- only, still a full touch target; Spend: anything that spends MOON or Robux, a ring in the house's brass; Danger: risky
--- or irreversible, a ring in the seal red.
+-- only, still a full touch target; Spend: anything that spends MOON, a ring in the house's brass; Robux: anything that
+-- spends Robux (passes, products, MOON packs, moments; brief 61 item 126), Spend's look in the Robux green, its R$
+-- price on the button; Danger: risky or irreversible, a ring in the seal red.
 do
 	local D = Kit.Display
 	local U = D.Unit
-	local brass, red = Kit.Palette.Brass[2], Kit.Palette.SealRed[2]
+	local brass, red, robux = Kit.Palette.Brass[2], Kit.Palette.SealRed[2], Kit.Palette.RobuxGreen[2]
 	D.ButtonPrimaryFill, D.ButtonPrimaryFillTransparency = D.Led, 0
 	D.ButtonPrimaryTextRest, D.ButtonPrimaryTextLit = "Inverted", "Inverted"
 	D.ButtonPrimaryRing, D.ButtonPrimaryRingTransparency = D.Led, 0
@@ -491,6 +499,13 @@ do
 	D.ButtonSpendRingLitTransparency = D.RingLitTransparency
 	D.ButtonSpendFocus = brass
 	D.ButtonSpendHeight = D.ChipHeight
+	D.ButtonRobuxFill, D.ButtonRobuxFillTransparency = D.Button, D.ButtonTransparency
+	D.ButtonRobuxTextRest, D.ButtonRobuxTextLit = "Secondary", "Primary"
+	D.ButtonRobuxRing = robux
+	D.ButtonRobuxRingTransparency = D.ButtonSpendRingTransparency -- as Spend's brass: plainly green, short of lit
+	D.ButtonRobuxRingLitTransparency = D.RingLitTransparency
+	D.ButtonRobuxFocus = robux
+	D.ButtonRobuxHeight = D.ChipHeight
 	D.ButtonDangerFill, D.ButtonDangerFillTransparency = D.Button, D.ButtonTransparency
 	D.ButtonDangerTextRest, D.ButtonDangerTextLit = "Secondary", "Primary"
 	D.ButtonDangerRing = red
@@ -498,7 +513,7 @@ do
 	D.ButtonDangerRingLitTransparency = D.RingLitTransparency
 	D.ButtonDangerFocus = red
 	D.ButtonDangerHeight = D.ChipHeight
-	D.ButtonRoles = "Primary,Secondary,Tertiary,Spend,Danger"
+	D.ButtonRoles = "Primary,Secondary,Tertiary,Spend,Robux,Danger"
 	-- the gamepad focus ring (a button's SelectionImageObject): RingWidth wide in its role's Focus colour, this many
 	-- px outside the button's edge, so a RingWidth of clear shows between it and the button's own ring
 	D.ButtonFocusGap = 2 * D.RingWidth
@@ -12882,6 +12897,8 @@ Kit.MoonPanel = {
 	-- (ReplicatedStorage.DalbitPlayer.ProfileState)
 	EmotePage = "MoonEmotes",       -- the wheel page's key
 }
+-- a Robux spend's button: its word, then its R$ price ("BUY R$ 49"; brief 61 item 126)
+Kit.MoonPanel.RobuxActionFormat = "%s %s"
 do
 	local V, P = Kit.MoonPanel, Kit.Profile.Client
 	-- the spacing system (Kit.Display's grid, text sizes and HUD scale), one source
