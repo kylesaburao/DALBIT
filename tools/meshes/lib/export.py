@@ -86,18 +86,18 @@ HASH_DIGITS = 5  # rounding before hashing, so float noise between identical bui
 
 
 def geometry_hash(obj):
-    """A hash of every face corner's position and UV, in loop order. A mesh shared by several items (one upload, each
-    item's own maps) must hash the same in each, or one item's maps would sit on another item's UV layout."""
+    """A hash of the set of face corners (position and UV), independent of their order. A mesh shared by several items
+    (one upload, each item's own maps) must hash the same in each, or one item's maps would sit on another item's UV
+    layout; the order may differ between builds, since each item's maps are baked against the same point-to-UV map."""
     me = obj.data
     uv = me.uv_layers.active.data if me.uv_layers.active else None
-    h = hashlib.sha1()
+    corners = []
     for loop in me.loops:
-        co = me.vertices[loop.vertex_index].co
-        parts = [round(c, HASH_DIGITS) for c in co]
+        parts = [round(c, HASH_DIGITS) for c in me.vertices[loop.vertex_index].co]
         if uv is not None:
             parts += [round(c, HASH_DIGITS) for c in uv[loop.index].uv]
-        h.update(repr(parts).encode())
-    return h.hexdigest()[:16]
+        corners.append(tuple(parts))
+    return hashlib.sha1(repr(sorted(corners)).encode()).hexdigest()[:16]
 
 
 def export_item(ctx, objs, maps_by_obj, directory, size_px, swatch_dir):

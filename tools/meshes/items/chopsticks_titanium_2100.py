@@ -13,6 +13,8 @@ import math
 from items import _chop_kit as K
 from lib.ctx import KIND_GLOW, KIND_TEXTURED, MAP_COLOR, MAP_METALNESS, MAP_NORMAL, MAP_ROUGHNESS
 
+TEX_SIZE = 1024  # the user: chopsticks' fine normal detail (stipple, knurl, hammer marks) needs the larger atlas
+
 DETAILS = (
     ("grip: grooves and knurl", (-0.4, 0.015, 0.0), 0.24, 25, 45),
     ("ring", (-0.13, 0.015, 0.0), 0.16, 25, 45),

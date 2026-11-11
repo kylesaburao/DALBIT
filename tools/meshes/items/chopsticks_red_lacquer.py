@@ -7,6 +7,8 @@ is a sleeve over the grip end with a small lip where it meets the line, domed at
 from items import _chop_kit as K
 from lib.ctx import KIND_TEXTURED, MAP_METALNESS, MAP_ROUGHNESS
 
+TEX_SIZE = 1024  # the user: chopsticks' fine normal detail (stipple, knurl, hammer marks) needs the larger atlas
+
 DETAILS = (
     ("grip: cap and line", (-0.45, 0.015, 0.0), 0.2, 25, 40),
     ("grip, top", (-0.4, 0.02, 0.0), 0.24, 0, 80),
