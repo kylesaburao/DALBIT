@@ -46,3 +46,6 @@
 {"id":"b4:46","writer":"b4","seq":46,"t":"2026-11-11T23:11:44.462Z","task":"b4:suites-switch","kind":"step","stage":"callsites","n":2,"total":6}
 {"id":"b4:47","writer":"b4","seq":47,"t":"2026-11-11T23:14:26.404Z","task":"b4:kit-narrowing2","kind":"step","stage":"rebase","n":2,"total":5}
 {"id":"b4:48","writer":"b4","seq":48,"t":"2026-11-11T23:15:24.718Z","task":"b4:kit-narrowing2","kind":"step","stage":"replay","n":3,"total":5}
+{"id":"b4:49","writer":"b4","seq":49,"t":"2026-11-11T23:17:08.092Z","task":"b4:kit-narrowing2","kind":"step","stage":"parity","n":4,"total":5}
+{"id":"b4:50","writer":"b4","seq":50,"t":"2026-11-11T23:17:21.719Z","task":"b4:suites-switch","kind":"step","stage":"folder-check","n":3,"total":6}
+{"id":"b4:51","writer":"b4","seq":51,"t":"2026-11-11T23:17:28.723Z","task":"b4:suites-switch","kind":"step","stage":"check-sh","n":4,"total":6}
