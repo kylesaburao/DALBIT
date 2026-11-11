@@ -8,3 +8,4 @@
 {"id":"b4:8","writer":"b4","seq":8,"t":"2026-11-11T22:32:54.082Z","task":"b4:gate-switch","kind":"note","text":"parity sha 12ba066c3 running (gate-parity2/run.log), heavy"}
 {"id":"b4:9","writer":"b4","seq":9,"t":"2026-11-11T22:32:54.099Z","task":"b4:dash-sections","kind":"start","owner":"b4","title":"brief63 dash: untracked runs, machine and top cpu","expect_s":3600,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-rust","branch":"b4-62-rust","host_pid":95381}
 {"id":"b4:10","writer":"b4","seq":10,"t":"2026-11-11T22:33:04.245Z","task":"b4:gate-switch","kind":"step","stage":"landing","n":2,"total":4}
+{"id":"b4:11","writer":"b4","seq":11,"t":"2026-11-11T22:35:01.531Z","task":"b4:checksh-narrow","kind":"done","result":"pass","sha":"b2a66b5d8"}
