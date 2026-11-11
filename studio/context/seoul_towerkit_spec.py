@@ -10,11 +10,13 @@ Types
     TowerSpec(key, form, bands, pattern, collar, proud, cuts=()):
         key: the tower key (seoul_towerkit_values.TOWER_KEYS);
         form: its seoul_towerkit_form.Form, placed (plan coordinates, not local);
-        bands: each band's bottom z, ascending: they split each block's faces into the spans the rhythm's frustum rule
-            reads (seoul_towerkit_face.span_at);
+        bands: each band's top z, ascending: a band spans top - BAND_H to top, BAND_PROUD proud of the form all round
+            (more at its lifted eave corners, which the face query doesn't read); its bottom and top split each
+            block's faces into the spans the rhythm's frustum rule reads (seoul_towerkit_face.span_at);
         pattern: its lattice pattern (seoul_towerkit_values.PATTERNS);
         collar: (z0, z1) the collar's heights, or None;
-        proud: the solids standing proud of the form, for the face query (the collar, the bands, the fins);
+        proud: the other solids standing proud of the form, for the face query (the collar, the fins; the bands come
+            from `bands`);
         cuts: the face rectangles left as stone surrounds (collar, junction, truss holes, shoes): every slot a cut
             overlaps reads as stone.
     Proud(kind, z0, z1, outlines): a proud solid holding z0 <= z < z1, kind one of PROUD_KINDS (EDGE_BAND, EDGE_FIN,
