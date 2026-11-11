@@ -333,3 +333,34 @@ nil until the user creates the passes and products, so every Robux row shows una
 Brief 61 is paused. The full state and resume order are in `docs/M1-HANDOFF.md`; the area files are
 `docs/builders/mb1.md`, `mb2.md` and `mb3.md`. MIX is WIP on `origin/mb2-mix` (b4de46958); everything else listed there
 is on main.
+
+## Adjustment: the player DJ (the user, 2026-11-11, after the pause)
+
+59. The user: "Document for adjustment for player dj: I don't want this to be a fixed timing game. I want the DJ
+    capability to be closer to a true CDJ function where tracks can be mixed. It just so happens that the system rewards
+    for "good" mixes."
+    - **What changes.** MIX as designed in `docs/detail-notes/61/phase2-design.md` and taken in item 52 (hit drops inside
+      fixed ON / CLOSE windows, sets rated by hit count) is superseded. The player DJ becomes a mixing tool modelled on a
+      CDJ setup: two decks, each with a loaded track, play/cue, tempo, and a mixer between them, so the DJ really blends
+      one track into the next. Scoring is no longer the game; the system watches the mix and rewards good ones (for
+      example tempo matched, beats aligned, a smooth blend at a phrase boundary).
+    - **Held.** `origin/mb2-mix` (b4de46958) is not merged as it is. Its parts that still fit (the DeckHooks seams on
+      main, `ProfileApi.bump`, greatSets and HEADLINER, the MixSlot on the DECKS panel, the beat data path through
+      ClubBeat and the hall track analysis) are reused; its fixed-window judging and client strip are reworked.
+    - **Next: a design round with the user before any build**, owner: the monetization director, next session. Items to
+      settle, each to be proposed concretely:
+      1. The controls: which CDJ and mixer functions (deck load from the zone's tracks, play/cue, tempo fader and SYNC or
+         not, nudge, EQ low/mid/high, channel faders, crossfader, loops, filter), and how they map to mouse, touch and
+         gamepad.
+      2. Audio: two tracks playing at once, tempo change by PlaybackSpeed (pitch follows unless a key-lock is possible),
+         and everyone in the zone hearing the same mix (server-timed).
+      3. ECLIPSE: its lights, lasers and rig run saved shows keyed to one track at a time (the reason CROSSFADE is off
+         there, item 44). A real blend there needs a rule for the show during the overlap (follow the outgoing track
+         until the crossfader passes the middle, or a generic show while blending) and must stay within the
+         movement-data procedure; settle with director-1. The hall has no saved shows and can take the full mixer first.
+      4. What "good" is and what it pays: the measures (tempo match, beat alignment, phrase-boundary transitions, no
+         clashing or silence) and the rewards (HEADLINER and greatSets as now, crowd reaction, a set rating shown after,
+         never extra MOON per item 52's "a rating must pay nothing", unless the user changes it).
+      5. Which tracks: the zone's existing playlists only (no uploads), and whether the hall's 6 tracks' beat analysis
+         (TestPlace2 band-log run) is still needed (yes, for beat alignment).
+    - The stadium stays NPC-only (item 52).

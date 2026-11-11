@@ -27,7 +27,7 @@ ephemeral) from their area files.
 
 ## Paused, not merged
 
-- **MIX** (item 52): `origin/mb2-mix` at b4de46958, WIP. Remaining: the downward rebaseline for its 14 new files, one
+- **MIX** (item 52, superseded in design by item 59): `origin/mb2-mix` at b4de46958, WIP; reuse what fits after the redesign. Remaining: the downward rebaseline for its 14 new files, one
   gate run, the which_suites list, the folder check, the merge; then mb1's area switches `FrontJobs.onPad` to
   `MixRules.landed`.
 - **Boutique spare anchors** (item 53): `origin/mb2-boutique` c8e30dcef rides director-1's brief 60 District turn (b2's
@@ -39,7 +39,9 @@ ephemeral) from their area files.
    in `/Users/kyle/Documents/MOONLIGHT/uploads/cosmetics-*`. Relay the ids: passes and products to Kit.Store, animations
    to the SKY STEP and FLOAT catalogue and DanceBeats entries (mb1's area), mesh ids to `tools/meshes/ids.json` and a
    CatalogueMeshes regeneration (mb3's area; its file says how to rebuild the manifests if the scratchpad is gone).
-2. **Finish MIX** (above), then THE LINE runtime and the tableside staff paths (seams agreed between the two areas, THE
+2. **The player DJ redesign first** (brief 61 item 59, the user after the pause: a CDJ-style mixing tool, not a fixed
+   timing game; good mixes are rewarded). Run its design round with the user before building; `origin/mb2-mix` is not
+   merged as it is. Then THE LINE runtime and the tableside staff paths (seams agreed between the two areas, THE
    LINE first), then the hall band-log run in TestPlace2 on director-1's loan (HttpEnabled on for that run only).
 3. **Item 37** when a test place opens: the icon renders for every pass and product, and one Play run on a fresh Sonnet
    playtest subagent from the checklists in mb1.md and mb2.md (test purchases, a scripted second participant for gifts,
