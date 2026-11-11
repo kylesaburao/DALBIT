@@ -16,12 +16,14 @@ local Limiter = require("../../ReplicatedStorage/DalbitShared/Limiter")
 local SayOnce = require("../../ReplicatedStorage/DalbitShared/SayOnce")
 
 export type TrackInfo = { analysis: MixBeat.Track, duration: number } -- a hall track's beat analysis and length in seconds
--- Playlists.hand(at): the hall zone's player stops, and the playing track's key and the server time it started come back (Handed);
--- deck A takes it over at server time `at` at the position the track has reached. Playlists.release(endsAt): the house
--- starts its next drawn track at the on-air deck's end, overlapped by the decks' own fade.
+-- Playlists.hand(at): the hall zone's player stops, and the playing track's key and the server time it started come back (Handed),
+-- with true; deck A takes it over at server time `at` at the position the track has reached. A zone still handed (a release
+-- pending) comes back as nil and true: the release is called off and the decks keep what they hold. Nothing to hand: nil and
+-- false. Playlists.release(endsAt): the house starts its next drawn track at the on-air deck's end, overlapped by the decks'
+-- own fade.
 export type Handed = { key: string, start: number } -- the track the house was playing and the server time it started
 export type Playlists = {
-	hand: (at: number) -> Handed?,
+	hand: (at: number) -> (Handed?, boolean), -- the track handed, and whether the zone is the decks' after the call
 	release: (endsAt: number) -> (),
 }
 export type Env<P> = {

@@ -129,9 +129,9 @@ local function harness(withPlaylists: boolean): Harness
 	local playlists: MixDecks.Playlists? = nil
 	if withPlaylists then
 		playlists = {
-			hand = function(at: number)
+			hand = function(at: number): (MixDecks.Handed?, boolean)
 				table.insert(h.hands, at)
-				return { key = "t1", start = at - 12 }
+				return { key = "t1", start = at - 12 }, true
 			end,
 			release = function(endsAt: number)
 				table.insert(h.releases, endsAt)

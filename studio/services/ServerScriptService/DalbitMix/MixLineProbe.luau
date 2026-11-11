@@ -2,7 +2,8 @@
 -- MixLineProbe: the seams of other systems that are not on every branch yet, looked for at run time so the line degrades with one
 -- warning instead of failing (docs/detail-notes/61/dj-workflow.md section 5). Roblox glue; requires MixLineNames and SayOnce's type.
 --   MixLineProbe.playlists(serverScriptService, zone, say) -> Playlists?   DalbitSound's Playlists as MixDecks' seam: hand(at) is
---       Playlists.hand(zone) as { key, start } (nil with no track), release(endsAt) Playlists.release(zone, endsAt); nil, said once,
+--       Playlists.hand(zone) as { key, start } (nil with no track) and whether the zone is the decks' (true while still handed),
+--       release(endsAt) Playlists.release(zone, endsAt); nil, said once,
 --       when the module or either function is missing (MixDecks then cannot take the hall)
 --   MixLineProbe.presence(replicatedStorage, say) -> (Player) -> boolean   whether a player is in the hall: without DalbitSound's
 --       RoomAt, everyone in the server counts as in the hall (said once). With it present its shape is not wired yet: the same
@@ -12,7 +13,7 @@ local MixLineNames = require("../../ReplicatedStorage/DalbitMix/MixLineNames")
 
 local Path = MixLineNames.Path
 export type Handed = { key: string, start: number }
-export type Playlists = { hand: (at: number) -> Handed?, release: (endsAt: number) -> () }
+export type Playlists = { hand: (at: number) -> (Handed?, boolean), release: (endsAt: number) -> () }
 
 local MODULE = "DalbitMix.MixLineProbe: "
 local HAND, RELEASE = "hand", "release"
@@ -52,15 +53,15 @@ function MixLineProbe.playlists(
 			return nil
 		end
 	end
-	local hand = playlists[HAND] :: (zone: string) -> (string?, number?)
+	local hand = playlists[HAND] :: (zone: string) -> (string?, number?, boolean)
 	local release = playlists[RELEASE] :: (zone: string, endsAt: number) -> ()
 	return {
-		hand = function(_at: number): Handed?
-			local key, start = hand(zone)
+		hand = function(_at: number): (Handed?, boolean)
+			local key, start, held = hand(zone)
 			if key == nil or start == nil then
-				return nil
+				return nil, held == true
 			end
-			return { key = key, start = start }
+			return { key = key, start = start }, held == true
 		end,
 		release = function(endsAt: number)
 			release(zone, endsAt)
