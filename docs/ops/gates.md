@@ -105,6 +105,38 @@ can accept a raise, and the hook denies the flag ([rules.md](rules.md) "No
 working around the gate"). Regenerate `roblox.yml` (`selene generate-roblox-std`) only in
 its own commit with a rebaseline, since a new API dump moves the selene counts.
 
+- **Analyze in batches (the user, 2026-11-01).** "I want the lock to compass a batch for parallelism rather than
+  waste trying to pipeline one script at a time." The gate's analyze step runs one `luau-lsp analyze` process per
+  batch of files, each holding one slot of the machine pool, with a few batches per slot for load balance. Attribution
+  is unchanged: a sentinel file after each file ends its block of output, and each file is charged only the
+  diagnostics on its own lines in its own block, exactly as when analyzed alone (too-complex per file, a mirror charged
+  to its own entry). A batch that times out or can't be split is analyzed file by file. Thresholds, the file list and
+  the baseline are unchanged; `--per-file` and `--dump-analyze <out.json>` compare the two paths on one commit.
+- **luau-lsp, the Roblox-aware type checker** (the user, 2026-10-31). The code-quality gate's analyze step runs
+  `luau-lsp` 1.70.1, installed at `~/.local/bin/luau-lsp` (on PATH) from its official GitHub release
+  (`JohnnyMorganz/luau-lsp`, `luau-lsp-macos.zip`); there is no Homebrew formula.
+  - Per file, the gate runs `luau-lsp analyze --formatter=plain --defs=<repo>/tools/luau/globalTypes.None.d.luau
+    --sourcemap=<temp> <absolute file path>` and charges each file only its own diagnostics.
+  - The Roblox type definitions are pinned at `tools/luau/globalTypes.None.d.luau` (tag 1.70.1; `tools/` isn't
+    Rojo-mapped or in the gate's scope). A copy for ad-hoc runs is at `~/.local/share/luau-lsp/globalTypes.None.d.luau`.
+  - The sourcemap comes from a one-shot `rojo sourcemap default.project.json -o <temp>` per run (not a serve), so
+    `require(script.Parent.X)` and relative string requires resolve.
+  - Plain `luau-analyze` (Homebrew `luau`) can't load definitions and reports every Roblox global and type
+    (`game`, `Instance`, `Vector3`, `BasePart`) as unknown: about 96% of its count was that noise (5,139
+    diagnostics under it, 180 under luau-lsp with the definitions).
+- **The fast gate (the user, 2026-11-11: "Improve whatever necessary. This project has bloated to checks and processes
+  rather than actually getting work done"; asked directly, "Yes, both").** The gate's runner is rewritten in Rust (brief
+  62 order item 5's "gate's runner", moved ahead) with two speed changes the user approved, which are not tampering:
+  (1) **incremental and cached**: it analyzes the changed files plus their reverse dependents (the sourcemap and require
+  graph) and reuses every other file's result from `cache/`, keyed by a fingerprint of the file, its dependencies, the
+  luau-lsp version, the definitions file and the configs (selene, StyLua, the gate's own); (2) **one pass per landing**:
+  the downward `--rebaseline` and the gate share one analysis. The checks, counts, ratchet, file list and baseline stay
+  exactly as they are. Before the switch: a full run and an incremental run at the same sha give byte-identical output,
+  over at least five landed commits on main; after it, `--full` stays available and runs on demand. The switch commit
+  moves the hook's protected paths ([rules.md](rules.md) "Hooks") to the Rust gate's files. Faster algorithms and runtime inside the
+  runner are in scope ([rules.md](rules.md) "Tooling is Rust", the user's 2026-11-11 scope line) as long as the output stays byte-identical;
+  any change to the checks, counts, thresholds, file list, ratchet or baseline is still tampering.
+
 ## Snapshots: prove two builds are the same
 
 Gates call `Snapshot.rows` and `Snapshot.diff` in Studio, so only numbers and
