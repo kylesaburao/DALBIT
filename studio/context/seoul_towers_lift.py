@@ -4,9 +4,16 @@
 
 API
     lift_layout(ctx, tower, centre=None) -> dict: the lift bank's plan geometry (the same for every floor of the
-        tower, so landings stack): s (the hall's side along plan x, +1 or -1), faceX, door spans, shaft voids, the hall,
-        the core, about core_centre(ctx, tower), or about centre (x, y) when given (SKY GATE's crown measures its core
-        offset from the tower's own centre this way, so it never reads the offset back)
+        tower, so landings stack): s (the hall's side along plan x, +1 or -1: hall_side), faceX, door spans, shaft
+        voids, the hall, the core, about core_centre(ctx, tower), or about centre (x, y) when given (SKY GATE's crown
+        measures its core offset from the tower's own centre this way, so it never reads the offset back). The core is
+        always square to the plan's axes, its hall's axis along plan x (LiftTowerRows builds a bank on a wall across
+        plan x only), at one x, y on every floor
+    hall_side(ctx, tower, cx) -> +1 or -1: the way the hall opens along plan x: the tower's kit module's
+        terrace_site(ctx).lift_side (seoul_towers_kit.module, seoul_towers_terrace_plan.SITE_FN) when tower is given
+        and its module supplies one, so the hall faces its terrace door; else +1 when cx stands at or past ctx.root.x,
+        -1 before it (the hall opens toward the street entrance's side). A module's terrace_site lays its hall out
+        with tower None, so it reads the second rule and never recurses; ValueError when a lift_side is not +1 or -1
     core_centre(ctx, tower) -> (x, y): the core's plan centre: the tower's centre, a design tower's off the kit moved
         by DESIGN_CORE_OFFSET[key] (plan dx, dy studs, or a function (ctx, tower) -> (dx, dy) where the offset is
         derived), so its Lobby, Terrace and SkyFloor landings stack; a kit tower's (seoul_towers.is_kit) its centre
@@ -36,6 +43,14 @@ API
     floor_storey(floor_key, z_floor) -> int: a landing's figure: Kit's storey for a floor Kit names one for
         (KIT_STOREYS: the terrace's, TERRACE_STOREY), else storey(z_floor)
     check_doors, check_clear, check_wall (view, ...): b3's doors, voids, the clear floor and the bare lift wall
+    bank_problems(lifts) -> [str]: why LiftTowerRows would refuse each bank of a Lifts table ({towerKey: {floorKey:
+        row}}), its rules mirrored: a row's wall not across plan x (inward not +1 or -1, the call panel off the wall's
+        face, the directory behind it), a pitch not LIFT_PITCH, doors not a count, a Terrace or SkyFloor storey not
+        whole, or two of the tower's rows on two walls (WALL_FIELDS, the call panel's and directory's y). A tower with
+        no SkyFloor row yet is no problem (LiftTowerRows leaves it out with its own line)
+    refuse_banks(tables): ValueError naming every bank_problems line of tables' Lifts table (KEY_LIFTS), so a bank
+        LiftTowerRows can't place fails the export (seoul_towers.section calls it once the modules' tables are merged)
+        instead of being left out at server start
 
 The `Lifts` table (b3's fields; one row per tower and landing): Lifts[towerKey][floorKey] with floorKey "Lobby" (here),
 "Terrace" (a design tower's terrace hall on the collar's top: seoul_towers_terrace) or "SkyFloor" (the sky floors),
@@ -82,6 +97,7 @@ from seoul_towers_layout import (  # noqa: E402
     MCOL, MULLION_W, M_LIFT, N_CEILING, N_DOOR, N_HALL_CEILING, N_INFILL, N_PANEL, N_SEAM, N_SHAFT, N_SILL, N_SLOT,
     N_SPOT, N_WAINSCOT, N_WALL, N_ZONE, PATH_ROOT, PATH_SEP, RECESS, ROLE, RP, S, SEAM_W, SET, STAND_Z, WAINSCOT_H,
     hits, kit_detail, kit_field, kit_number)
+from seoul_towers_layout import FLOOR_LOBBY, FLOOR_SKY, KEY_LIFTS  # noqa: E402
 
 # ---------------------------------------------------------------------------------------------------- plan values
 LIFT_DOOR, LIFT_DOOR_H, LIFT_SIZE = RP["LIFT_DOOR"], RP["LIFT_DOOR_H"], RP["LIFT_SIZE"]
@@ -120,6 +136,12 @@ LOBBY_STOREY = 1               # the street lobby's figure (b3 shows it as L)
 TERRACE_STOREY = int(kit_number(r"^Kit\.Lifts\.TowerFloors = \{\n(?:\t[^\n]*\n)*?\tTerrace = \{[^\n}]*\bstorey = (\d+)",
                                 "Kit.Lifts.TowerFloors.Terrace.storey"))
 KIT_STOREYS = {TN.FLOOR_TERRACE: TERRACE_STOREY}   # the floors whose figure Kit names, by floor key
+# LiftTowerRows' one-wall rule: the fields every row of a tower's bank gives alike (sameWall; an optional one absent
+# on a row agrees with any), and the points whose y it compares
+WALL_FIELDS = ("faceX", "inward", "door1Y", "pitch", "doors")
+WALL_OPTIONAL = ("depth", "panelD", "bayWidth")
+WALL_POINTS = ("callPanel", "directory")
+SIDES = (1, -1)                # a hall's side along plan x
 FRAMED = False                 # the doors open in the lift wall's plain reveal: no brass architrave (Kit.Lifts.Floors'
                                # framed), so b3's held strip runs tight round the opening on the wall's face
 
@@ -145,7 +167,7 @@ DESIGN_CORE_OFFSET = dict(Needle=(0.0, 0.0), Gust=(0.0, 0.0), SkyGate=pod_core_o
 def lift_layout(ctx, tower, centre=None):
     """The bank's plan geometry for the tower (every floor's): see the module docstring."""
     cx, cy = core_centre(ctx, tower) if centre is None else centre
-    s = 1 if cx >= ctx.root.x else -1     # the hall opens toward the street entrance's side along plan x
+    s = hall_side(ctx, tower, cx)
     l_u = CORE_WALL + SHAFT_D + LOBBY_WALL + HALL_D
     ub = -l_u / 2
     u_shaft = ub + CORE_WALL
@@ -166,6 +188,22 @@ def lift_layout(ctx, tower, centre=None):
     return dict(s=s, cx=cx, cy=cy, x=x, ub=ub, u_shaft=u_shaft, u_back=u_back, uf=uf, um=um, v0=v0, v1=v1,
                 vb0=v0 - CORE_WALL, vb1=v1 + CORE_WALL, bank=bank, doors=doors, shafts=shafts,
                 faceX=x(uf), dir_v=(doors[-1][1] + v1) / 2, call_v=(doors[0][1] + doors[1][0]) / 2)
+
+
+def hall_side(ctx, tower, cx):
+    """The way the hall opens along plan x (module docstring)."""
+    if tower is not None:
+        import seoul_towers_kit as KT          # lazily: the kit glue loads the tower modules, which load this one
+        import seoul_towers_terrace_plan as TP
+        module = KT.module(tower["key"])
+        provider = getattr(module, TP.SITE_FN, None) if module is not None else None
+        if provider is not None:
+            side = provider(ctx).lift_side
+            if side not in SIDES:
+                raise ValueError(f"seoul_towers_lift: {tower['key']}'s {TP.SITE_FN} gives lift_side {side!r}, not "
+                                 f"+1 or -1")
+            return side
+    return 1 if cx >= ctx.root.x else -1     # toward the street entrance's side along plan x
 
 
 def core_centre(ctx, tower):
@@ -418,3 +456,50 @@ def check_wall(view, lift, lay, z_floor, key):
              f"{key}: the lift wall's face bare ({len(hit)} parts on it); the call panel between the doors, the "
              f"displays {DISPLAY_Z0:.2f} to {DISPLAY_Z0 + DISPLAY_H:.2f} under the hall ceiling {LOBBY_H}, the "
              f"directory in the bay past door {LIFTS}")]
+
+
+def _row_problem(row, floor_key):
+    """Why LiftTowerRows' rowRefusal refuses row (one of lifts_row's), or None."""
+    if row["inward"] not in SIDES:
+        return "inward is not +1 or -1"
+    if row["callPanel"]["x"] != row["faceX"]:
+        return "its call panel is off its wall: only a wall across plan x is built"
+    if row["inward"] * (row["directory"]["x"] - row["faceX"]) < 0:
+        return "its directory plate stands behind its wall"
+    if row["pitch"] != LIFT_PITCH:
+        return f"its pitch {row['pitch']} is not the house's LIFT_PITCH {LIFT_PITCH}"
+    if row["doors"] < 1 or row["doors"] != int(row["doors"]):
+        return "doors is not a count of cars"
+    if floor_key != FLOOR_LOBBY and row["storey"] != int(row["storey"]):
+        return "storey (the floor's figure) is not a whole number"
+    return None
+
+
+def _same_wall(a, b):
+    """LiftTowerRows' sameWall: the two rows give one lift wall."""
+    return all(a[f] == b[f] for f in WALL_FIELDS) and all(a[p]["y"] == b[p]["y"] for p in WALL_POINTS) and \
+        all(a.get(f) is None or b.get(f) is None or a[f] == b[f] for f in WALL_OPTIONAL)
+
+
+def bank_problems(lifts):
+    """Why LiftTowerRows would refuse each bank of the Lifts table (module docstring)."""
+    out = []
+    for key, floors in lifts.items():
+        if FLOOR_SKY not in floors:
+            continue
+        for floor_key, row in floors.items():
+            why = _row_problem(row, floor_key)
+            if why is not None:
+                out.append(f"{key}'s {floor_key} row: {why}")
+        keys = list(floors)
+        out += [f"{key}'s {a} and {b} rows' lift walls differ" for i, a in enumerate(keys) for b in keys[i + 1:]
+                if not _same_wall(floors[a], floors[b])]
+    return out
+
+
+def refuse_banks(tables):
+    """ValueError naming every bank LiftTowerRows can't place (module docstring)."""
+    problems = bank_problems(tables.get(KEY_LIFTS, {}))
+    if problems:
+        raise ValueError(f"seoul_towers_lift: {len(problems)} lift bank problems LiftTowerRows would refuse the bank "
+                         f"for (no bank in game): " + "; ".join(problems))

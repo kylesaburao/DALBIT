@@ -109,7 +109,7 @@ local Q = DP.DETAIL_SHOPS.kinds.boutique
 local wall_n, flair_n = #Q.wall_slots, #Q.table_slots
 local DisplayRules = assert(loadstring(srcs.DisplayRules, "DisplayRules"))()
 local Catalogue = requireModule(kit.Catalogue)
-check("an anchor per sold item: every slot's place holds its slot's sold items (DisplayRules.slotItems)", function()
+check("an anchor per sold item and per spare: every slot's place holds its sold items and its spares", function()
 	local per = {}
 	for _, a in tags[X.AnchorTag] or {} do
 		assert(a.ClassName == "Attachment", "an anchor is not an Attachment")
@@ -122,10 +122,18 @@ check("an anchor per sold item: every slot's place holds its slot's sold items (
 	for _, list in { Q.wall_slots, Q.table_slots } do
 		for _, slot in list do
 			local sold = #DisplayRules.slotItems(slot, Catalogue)
-			assert(Q.items[slot] == sold, string.format("%s: the plan counts %s sold items, the catalogue %d (re-export "
-				.. "DistrictPlan)", slot, tostring(Q.items[slot]), sold))
-			assert(per[slot] and #per[slot] == sold, string.format("%s: %d anchors for %d sold items", slot,
-				per[slot] and #per[slot] or 0, sold))
+			local room = Q.items[slot]
+			assert(room ~= nil and room >= sold, string.format("%s: the plan's room %s is under the catalogue's %d sold "
+				.. "items (enlarge DistrictPlan's room)", slot, tostring(room), sold))
+			assert(per[slot] and #per[slot] == room, string.format("%s: %d anchors for a room of %d", slot,
+				per[slot] and #per[slot] or 0, room))
+			-- a later month's items fill the spare anchors one each, up to the slot's room
+			local grown = table.clone(Catalogue.List)
+			for k = 1, room - sold do
+				table.insert(grown, { id = slot .. "_later" .. k, slot = slot, price = 1 })
+			end
+			local fit = #DisplayRules.slotItems(slot, { List = grown })
+			assert(fit == room and fit <= #per[slot], slot .. ": a room's worth of sold items does not fit its anchors")
 		end
 	end
 	for slot, idx in per do

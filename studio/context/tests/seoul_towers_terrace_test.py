@@ -11,7 +11,11 @@ storey) on the Lobby row's wall; the Terraces row carries the ledge's ends and t
 columns' holes; the open stair (the kit's) climbs from the lobby's floor to the hall, its checks among the
 terrace's; answer 105's bands make the ledge's width (the collar's proud); a synthetic rig envelope across the ledge
 breaks the guard and keeps every feature RIG_GAP off it (answer 117); the checks catch a part past an end's ray, a
-block on the walk and a part in a rig envelope; the rows are the same on a second run.
+block on the walk and a part in a rig envelope; the rows are the same on a second run. Then the whole section
+(seoul_towers.section) on the same ctx: every tower's bank has the stops Lobby at the design lobby's floor, Terrace at
+its joint's terrace z (a kit tower's: its collar's top) with Kit's storey (Kit.Lifts.TowerFloors.Terrace) and SkyFloor
+at its SkyFloors row's z, all on one lift wall at one x, y, none LiftTowerRows would refuse
+(seoul_towers_lift.bank_problems).
 The ledge's z and the collar's edge come through seoul_towers_joint (the joint's terrace z: the collar's top once the
 core reads the kit). seoul_towers_terrace_ledge_test.py checks the ledge on a contract fixture.
 Run from the repo root:
@@ -39,6 +43,7 @@ import seoul_towers_terrace_checks as TC  # noqa: E402
 import seoul_towers_terrace_joint as J  # noqa: E402
 import seoul_towers_joint as TJ  # noqa: E402
 import seoul_towers_terrace_plan as TP  # noqa: E402
+import seoul_towers_sky_values as SV  # noqa: E402
 
 L = runpy.run_path(str(CONTEXT / "seoul_towers_lobby.py"), run_name="notmain")
 DESIGN = ST.TL.DESIGN
@@ -147,6 +152,30 @@ def _context(ctx, tower, site):
     zone = DP.arrival_zone(heads)                 # the heads' rect, as the lobby places them
     st = T.stair_plan(ctx, tower, plan, lay, zone, mine, DP.fitout_spots(plan, lay, zone, mine))
     return plan, lay, mine, led, spots, st
+
+
+def bank_case(ctx):
+    """The whole section on ctx (seoul_towers.section, the export's run): every tower has its bank with the stops Lobby
+    at the design lobby's floor, Terrace at its joint's terrace z (a kit tower's: its collar's top) with Kit's storey,
+    and SkyFloor at its SkyFloors row's z, every stop on one lift wall at one x, y, none LiftTowerRows would refuse."""
+    tables = ST.section(ctx)
+    lifts, sky = tables[LY.KEY_LIFTS], {f["key"]: f for f in tables[SV.KEY_FLOORS]}
+    for tower in ST.tower_records(ctx, ctx.rows()):
+        key = tower["key"]
+        rows = lifts.get(key, {})
+        want = {LY.FLOOR_LOBBY: DP.design_plan(ctx, tower)["z"]["floor_top"],
+                T.FLOOR_TERRACE: TJ.joint(ctx, tower["nameEn"])[TJ.J_TERRACE][TJ.T_Z],
+                LY.FLOOR_SKY: sky[key]["z"] if key in sky else None}
+        collar = tower[ST.KIT].collar[1] if ST.is_kit(tower) else want[T.FLOOR_TERRACE]
+        got = {f: rows[f]["z"] if f in rows else None for f in want}
+        walls = {(r["faceX"], r["door1Y"], r["inward"]) for r in rows.values()}
+        problems = LF.bank_problems({key: rows})
+        check(set(rows) == set(want) and got == want and None not in got.values()
+              and want[T.FLOOR_TERRACE] == collar and rows[T.FLOOR_TERRACE]["storey"] == LF.TERRACE_STOREY
+              and len(walls) == 1 and not problems,
+              f"{key}{' (kit)' if ST.is_kit(tower) else ''}: its bank's stops {list(rows)} at z {got} (want {want}, "
+              f"the terrace at the collar's top {collar}, storey {rows.get(T.FLOOR_TERRACE, {}).get('storey')} of "
+              f"Kit's {LF.TERRACE_STOREY}), on one wall (faceX, door1Y, inward) {sorted(walls)}; {problems}")
 
 
 def row_cases(ctx, towers, extra, site):
@@ -259,6 +288,7 @@ def design_cases():
     check(rows2.tables()[SR.KEY_PARTS] == rows.tables()[SR.KEY_PARTS] and extra2 == extra,
           f"terrace stable: {rows.count()} rows and the same tables on both runs")
     negatives(ctx, towers, rows, extra, site)
+    bank_case(ctx)
 
 
 def main():

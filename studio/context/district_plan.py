@@ -1917,8 +1917,40 @@ def catalogue_field(name):
 _SHOWN = [s for s in catalogue_field("Slots") if s not in catalogue_field("Played") and s != catalogue_field("Title")]
 _FLAIR = set(re.findall(r"^\t([A-Z]+) = \{ house = ", _CAT_TEXT, re.M))   # Catalogue.PartSlots' table flair
 _SOLD = {}                  # each slot's sold items (a price) in Catalogue.List: the boutique shows every one
-for _slot in re.findall(r'slot = "([A-Z]+)", price = ', _CAT_TEXT):
-    _SOLD[_slot] = _SOLD.get(_slot, 0) + 1
+
+
+def catalogue_rows():
+    """Each item row of Catalogue.List's text, whatever its line breaks (StyLua wraps long rows): the top-level
+    { ... } groups between `Catalogue.List = {` and its closing brace."""
+    start = _CAT_TEXT.index("\nCatalogue.List = {") + len("\nCatalogue.List = {")
+    rows, depth, begin = [], 1, 0
+    for i in range(start, len(_CAT_TEXT)):
+        ch = _CAT_TEXT[i]
+        if ch == "{":
+            if depth == 1:
+                begin = i
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 1:
+                rows.append(_CAT_TEXT[begin:i + 1])
+            elif depth == 0:
+                break
+    return rows
+
+
+for _row in catalogue_rows():   # a sold item has a price; `boutique = false` keeps it out of the cases
+    _m = re.search(r'\bslot = "([A-Z]+)"', _row)
+    if _m and re.search(r"\bprice = \d", _row) and not re.search(r"\bboutique = false\b", _row):
+        _SOLD[_m.group(1)] = _SOLD.get(_m.group(1), 0) + 1
+# Each shown slot's anchors (the place's room): its sold items, this month's NEW IN SHOP items and spare anchors, so a
+# later month's items take an empty anchor and no rebuild. The room is fixed here, never counted from the catalogue: a
+# slot's sold items passing its room fails check_boutique (a rebuild with a larger room). A wall vitrine's room is whole
+# levels (its case's height is checked under the cove and the wordmark), a table group's a grid whose cells stay at
+# least the table's cell_min. HEAD and FACE, the corner's two cases, differ by an odd number of levels, so their shelf
+# glows never meet at one height across the corner (the joints gate).
+_ROOM = dict(CHOPSTICKS=7, CUP=8, TONGS=8, PLATE=7, PIN=10, NECK=9, HEAD=10, FACE=7, POCKET=4, HAND=6)
+_HAND_PER_SHELF = 3         # the held items a level: the umbrella's width; a level is two ordinary levels tall
 DETAIL_SHOPS["kinds"]["boutique"] = dict(
     # black glass and brass (the director, 6c1's captures): the house's black lacquer (Palette.Lacquer: SmoothPlastic, a
     # faint gloss) for the walls, the counter and the cases' bodies, as UMBRA's walls; Water's Glass material mirrors
@@ -1942,14 +1974,14 @@ DETAIL_SHOPS["kinds"]["boutique"] = dict(
                    "jeweller's block that lifts it off the shelf, topped in the house's oatmeal linen (the main "
                    "floor's upholstery), a light warm ground under the case light: black items stand out on it, and "
                    "brass, darker and more saturated, and the silks' colours still read"),
-    items={sl: n for sl, n in _SOLD.items() if sl in _SHOWN},   # each shown slot's sold items: a vitrine's levels
-                                                               # and a flair group's rows hold every one
+    items={sl: _ROOM[sl] for sl in _SHOWN},   # each shown slot's anchors (_ROOM): a vitrine's levels and a flair
+                                              # group's rows hold every one, sold or spare
     wall_slots=[s for s in _SHOWN if s not in _FLAIR],   # the wearables: the right wall front to back, then the back
                                                          # wall right to left, half on each
     table_slots=["PLATE", "CUP", "TONGS", "CHOPSTICKS"],   # the table flair's groups in a row along the table from
                                                            # its left end seen from the door (brief 25 answers 5 and 6)
     table=dict(w=3, h=plan_scalar("SOBAN_Z"), top="Walnut", frame="Lacquer", pad="OatmealLinen", light="Glow",
-               tray=0.1, inset=0.3, down=2,
+               tray=0.1, inset=0.3, down=2, cell_min=0.5,   # the least side of an item's cell on a flair pad: the tightest group built now is 0.525
                why="one long, low display table 0.9 m wide at a soban's height across the room: a walnut top edged "
                    "in brass on a black-lacquer frame, the four flair groups in a row on it, each on a linen pad 0.03 m "
                    "thick in a brass rim, 0.09 m in from its share of the top, its items in a grid that gives each the "
@@ -1962,7 +1994,7 @@ DETAIL_SHOPS["kinds"]["boutique"] = dict(
     mirror_finish="Mirror",    # Kit.Profile.Display.Finish.Mirror: a smoked mirror, dark reflective glass
     panel=dict(pitch=4, why="the black-glass walls panelled about every 1.2 m by brass reveals proud of the lining, "
                             "skirting to ceiling, broken by the fittings and the wordmark"),
-    sign=dict(w=10, h=2, z=8.75, t=0.2, why="a brass 달빛 MOONLIGHT BOUTIQUE wordmark 3 x 0.6 m on the back wall "
+    sign=dict(w=7, h=2, z=8.75, t=0.2, why="a brass 달빛 MOONLIGHT BOUTIQUE wordmark 2.1 x 0.6 m on the back wall "
                                                "over the middle back vitrine, facing the shopfront, under the cove"),
     fascia=dict(drop=2, top=0.25, why="decision 27's lit sign 달빛 MOONLIGHT BOUTIQUE on the shopfront: a light box "
                                       "across the front between the unit's walls, on the unit ceiling's face and over "
@@ -1975,8 +2007,8 @@ DETAIL_SHOPS["kinds"]["boutique"] = dict(
 _BOUTIQUE_CASE = DETAIL_SHOPS["kinds"]["boutique"]["case"]
 # a slot whose items stand otherwise than per_shelf to a level case.level tall: its own per_shelf and level
 _BOUTIQUE_CASE["slot_layout"] = {
-    "HAND": dict(per_shelf=_SOLD["HAND"], level=2 * _BOUTIQUE_CASE["level"],
-                 why="the held items side by side on one level two levels tall, the case as tall as a two-level one: "
+    "HAND": dict(per_shelf=_HAND_PER_SHELF, level=2 * _BOUTIQUE_CASE["level"],
+                 why="the held items side by side, three to a level, each level as tall as two ordinary ones: "
                      "the furled umbrella, about 0.55 m long, shows near life size, where a 0.45 m level would scale "
                      "it to half, small and spindly"),
 }
@@ -2213,6 +2245,55 @@ def boutique_export(bld):
                 sign=dict(frame=rr(sign), rect=rr(_plan_rect(I, sign)), text=DETAIL_BUILDINGS["shops"]["boutique"]))
 
 
+def _kit_detail(name):
+    """A plain number of Kit.Detail in Kit's text, set as `Name = n,` or `d.Name = n` (kit_scalar's other form)."""
+    return float(re.search(r"^\t(?:d\.)?" + name + r" = (-?[\d.]+)", _KIT_TEXT, re.M).group(1))
+
+
+def _flair_cell(n, w, d):
+    """The side of an item's cell when n items stand on a pad w by d in the grid that gives each the most room
+    (Shops.luau's flairGrid)."""
+    return max(min(w / c, d / math.ceil(n / c)) for c in range(1, n + 1))
+
+
+def check_boutique_room(fitsl, sign, I, b):
+    """Every slot's room holds its sold items; a vitrine's case stays under the cove's ledge and a wordmark's plate it
+    overlaps; a flair group's cells stay at least the table's cell_min (Shops.luau's caseLayout and vitrine)."""
+    S = DETAIL_SHOPS["kinds"]["boutique"]
+    cs, tb, sg = S["case"], S["table"], S["sign"]
+    fw, dt, drop = _kit_detail("FRAME_W"), _kit_detail("DIFFUSER_T"), _kit_detail("COVE_DROP")
+    ceil_abs = ROAD_Z - DETAIL_GROUND["ground_t"] if b["level"] == "sunken" else DETAIL_BUILDINGS["shop"]["ceil"]
+    head = ceil_abs - _FT - I["z"]                   # the floor to the ceiling plane
+    short = {sl: (_SOLD.get(sl, 0), n) for sl, n in S["items"].items() if _SOLD.get(sl, 0) > n}
+    ok = report(not short, "every slot's room holds its sold items, the rest spare: " + ", ".join(
+        f"{sl} {n} ({n - _SOLD.get(sl, 0)} spare)" for sl, n in S["items"].items()) +
+        ("" if not short else "; over its room: " + ", ".join(f"{sl} {v[0]} > {v[1]}" for sl, v in short.items())))
+
+    def levels(slot):
+        own = cs["slot_layout"].get(slot, {})
+        per, lv = own.get("per_shelf", cs["per_shelf"]), own.get("level", cs["level"])
+        return lv, max(1, math.ceil(S["items"][slot] / per))
+    vit = [f for f in fitsl if f["name"] == "vitrine"]
+    most = max(lv * n for lv, n in map(levels, (f["slot"] for f in vit)))
+    mid = cs["plinth"] + (most + fw + dt) / 2        # every case centred on the tallest's middle
+    tops = {f["slot"]: mid + (levels(f["slot"])[0] * levels(f["slot"])[1] + fw + dt) / 2 for f in vit}
+    s0, s1 = sign[0], sign[2]
+    plate = sg["z"] - sg["h"] / 2
+    over = [f["slot"] for f in vit if f["face"] == "d-" and f["rect"][0] < s1 + S["margin"] and s0 - S["margin"] < f["rect"][2] and tops[f["slot"]] > plate]
+    high = [sl for sl, z in tops.items() if z > head - drop]
+    ok &= report(not high and not over, f"every case under the cove's ledge ({head - drop:g} over the floor; the tallest "
+                 f"{max(tops.values()):.2f}) and clear of the wordmark plate's foot ({plate:g})" +
+                 ("" if not high and not over else ": " + ", ".join(high + over)))
+    edge = _kit_detail("BRASS_LINE_D")
+    cells = {f["slot"]: _flair_cell(S["items"][f["slot"]], f["rect"][2] - f["rect"][0] - 2 * (tb["inset"] + edge),
+                                    f["rect"][3] - f["rect"][1] - 2 * (tb["inset"] + edge))
+             for f in fitsl if f["name"] == "flair"}
+    tight = [sl for sl, c in cells.items() if c < tb["cell_min"]]
+    ok &= report(not tight, "every flair group's cells at least " + f"{tb['cell_min']:g} a side: " +
+                 ", ".join(f"{sl} {c:.2f}" for sl, c in cells.items()) + ("" if not tight else "; too tight: " + ", ".join(tight)))
+    return ok
+
+
 def check_boutique(bld):
     """The boutique: the pick (the glazed shopfront nearest the G hall door), a vitrine per equipped slot, the door's
     way in clear, every fitting reached at the aisle from the door, and a loop round the table."""
@@ -2307,6 +2388,7 @@ def check_boutique(bld):
     ok &= report(worst >= h - 1e-9 and min(gaps.values()) >= ai - 1e-9,
                  f"a loop round the table ({a1 - a0:.2f} long, {d1 - d0:.2f} wide): aisles " +
                  ", ".join(f"{k} {v:.2f}" for k, v in gaps.items()) + f" (min {ai}); its ring {worst:.2f} clear (min {h})")
+    ok &= check_boutique_room(fitsl, sign, I, b)
     k = shop_keepers(bld)["boutique"]
     print(f"    clerk at ({k['at'][0]:.1f}, {k['at'][1]:.1f}) facing ({k['faces'][0]:.1f}, {k['faces'][1]:.1f}); "
           f"sign {DETAIL_BUILDINGS['shops']['boutique']} on the fascia and over the back wall's middle vitrine at "
@@ -4818,6 +4900,8 @@ DETAIL_GROUND = dict(
     plate_t=0.05,             # plates laid on a surface (markings, bands, aprons, grates): flush to the eye
     ground_t=2,               # the ground plate under the asphalt
     reach=CP["FADE_GONE"],    # the ground runs on past the district to where the haze ends
+    east_lawn=4 * DETAIL_PLACES["joint_step"],   # where a Seoul tower stands past the plate's east edge, the ground
+                              # runs on east (g_plate_east) this much lawn past its setback: four of the house's tiles
     max_part=2048,            # Roblox's largest part dimension
     curb_w=0.6,               # 18 cm granite curb
     turns=6,                  # turns in each curb fillet: 15 degrees each, chords about 6 studs
@@ -4996,8 +5080,28 @@ def g_district_bounds():
 
 
 def g_plate_tiles():
-    """The ground's tiling: the district's bounds grown to the haze, in plates no larger than a part may be."""
-    return g_split_long(grow(g_district_bounds(), G["reach"]), G["max_part"])
+    """The ground's tiling: the district's bounds grown to the haze, and its run east (g_plate_east), in plates no
+    larger than a part may be."""
+    east = g_plate_east()
+    tiles = g_split_long(grow(g_district_bounds(), G["reach"]), G["max_part"])
+    return tiles if east is None else tiles + g_split_long(east, G["max_part"])
+
+
+def g_plate_east():
+    """The ground's run east of the plate's east edge (the district's bounds grown by the haze reach), or None: under
+    the Seoul tower whose footprint reaches furthest east, when it stands within SETBACK and east_lawn of that edge or
+    past it; east to its footprint's east edge plus both, across its footprint's y range grown by both. The haze fade
+    carries on beyond; the Seoul site's lawn and walks run on over it (seoul_landscape_base.Site)."""
+    plate = grow(g_district_bounds(), G["reach"])
+    towers = [f[FP_POINTS] for f in SITE[SEOUL["FOOTPRINTS_KEY"]] if f[FP_PART] == SEOUL["PART_TOWER"]]
+    if not towers:
+        return None
+    pts = max(towers, key=lambda q: max(p[0] for p in q))
+    reach = SETBACK + G["east_lawn"]
+    x1 = max(p[0] for p in pts) + reach
+    if x1 <= plate[2]:
+        return None
+    return (plate[2], min(p[1] for p in pts) - reach, x1, max(p[1] for p in pts) + reach)
 
 
 def rect_of(d):

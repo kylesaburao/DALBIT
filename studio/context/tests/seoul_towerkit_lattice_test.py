@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The kit's lattice screens (studio/context/seoul_towerkit_lattice.py), at the slot's real screen size (SLOT_W less
 the frame both sides) and at a wide panel: every bar inside the panel, each pattern non-empty and distinct from the
-others, the same bars on every call, and an unknown pattern refused.
+others, the same bars on every call, the X screen's two diagonals, and an unknown pattern refused.
 Run from the repo root:
     python3 studio/context/tests/seoul_towerkit_lattice_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -41,7 +41,7 @@ def check_patterns() -> tuple[bool, str]:
                 return False, "%s draws no bar at %r x %r" % (p, w, h)
         if len(set(drawn.values())) != len(V.PATTERNS):
             return False, "two patterns draw the same bars at %r x %r" % (w, h)
-    return True, "each pattern draws bars, and the three differ, at the slot's screen and a wide panel"
+    return True, "each pattern draws bars, and the %d differ, at the slot's screen and a wide panel" % len(V.PATTERNS)
 
 
 def check_deterministic() -> tuple[bool, str]:
@@ -51,6 +51,15 @@ def check_deterministic() -> tuple[bool, str]:
             if LT.bars(p, w, h) != LT.bars(p, w, h):
                 return False, "%s gives different bars on two calls" % p
     return True, "the same bars, in the same order, on every call"
+
+
+def check_x() -> tuple[bool, str]:
+    """Catches the X screen drawing anything but its panel's two diagonals, corner to corner."""
+    for w, h in PANELS:
+        want = {((0.0, 0.0), (w, h)), ((0.0, h), (w, 0.0))}
+        if set(LT.bars(V.PATTERN_X, w, h)) != want:
+            return False, "x at %r x %r draws %r" % (w, h, LT.bars(V.PATTERN_X, w, h))
+    return True, "x draws one X per panel, corner to corner"
 
 
 def check_refuses() -> tuple[bool, str]:
@@ -66,7 +75,7 @@ def check_refuses() -> tuple[bool, str]:
 
 def main() -> int:
     failed = 0
-    for check in (check_inside, check_patterns, check_deterministic, check_refuses):
+    for check in (check_inside, check_patterns, check_deterministic, check_x, check_refuses):
         ok, msg = check()
         print("%s %s: %s" % ("PASS" if ok else "FAIL", check.__name__, msg))
         failed += 0 if ok else 1
