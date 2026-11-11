@@ -54,7 +54,6 @@ import seoul_towerkit_collar as KCO  # noqa: E402
 import seoul_towerkit_fin as KFI  # noqa: E402
 import seoul_towerkit_form as KF  # noqa: E402
 import seoul_towerkit_junction as KJ  # noqa: E402
-import seoul_towerkit_sink as KSI  # noqa: E402
 import seoul_towerkit_skin as KSK  # noqa: E402
 import seoul_towerkit_values as KV  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
@@ -63,8 +62,9 @@ import seoul_towers_sky_values as SKY  # noqa: E402
 import seoul_towers_values as TV  # noqa: E402
 
 FAILS = []
-CALLS = {}                 # piece name -> [(arguments, whether the junction made the call)], filled by the doubles
-IN_JUNCTION = [False]      # set while the real junction runs, so its own band and caps are told apart
+CALLS = {}                 # piece name -> [(arguments, the piece making the call or None)], filled by the doubles
+OWNER = [None]             # the kit piece running (BY_JUNCTION, BY_PILASTER), so its own bands and caps are told apart
+BY_JUNCTION, BY_PILASTER, BY_PLAN = "junction", "pilaster", "plan"   # BY_PLAN: spec()'s pilaster_plan
 
 
 def check(passed, message):
@@ -80,7 +80,17 @@ def make_ctx():
 
 # ---------------------------------------------------------------------------------------------------- doubles
 def _record(name, value):
-    CALLS.setdefault(name, []).append((value, IN_JUNCTION[0]))
+    CALLS.setdefault(name, []).append((value, OWNER[0]))
+
+
+def _as(owner, run):
+    """run() with OWNER set to owner (unless a piece already owns the calls)."""
+    outer = OWNER[0]
+    OWNER[0] = owner if outer is None else outer
+    try:
+        return run()
+    finally:
+        OWNER[0] = outer
 
 
 def _nodes(outline, z):
@@ -92,7 +102,7 @@ def fake_collar(sink, outline, z0, z1, *, holes=()):
     return KCO.CollarOut([], tuple(outline), [n[0] for n in _nodes(outline, z1)])
 
 
-REAL_SKIN, REAL_JUNCTION, REAL_PILASTER = KSK.skin, KJ.junction, KFI.pilaster
+REAL_SKIN, REAL_JUNCTION, REAL_PILASTER, REAL_PILASTER_PLAN = KSK.skin, KJ.junction, KFI.pilaster, KFI.pilaster_plan
 REAL_BAND, REAL_CAP, REAL_BRACKETS = KB.band, KC.cap, KBR.brackets
 
 
@@ -119,25 +129,24 @@ def wrapped_skin(sink, face, z0, z1, *, pattern, cuts=()):
 
 
 def wrapped_junction(sink, lower, upper, z0, z1):
-    IN_JUNCTION[0] = True
-    try:
-        out = REAL_JUNCTION(sink, lower, upper, z0, z1)
-    finally:
-        IN_JUNCTION[0] = False
+    out = _as(BY_JUNCTION, lambda: REAL_JUNCTION(sink, lower, upper, z0, z1))
     _record("junction", (z0, z1))
     return out
 
 
 def wrapped_pilaster(sink, face, envelope, z0, z1):
-    out = REAL_PILASTER(sink, face, envelope, z0, z1)
-    if isinstance(sink, KSI.Sink):          # built, not spec()'s plan (seoul_towerkit_fin.pilaster_plan)
-        _record("pilaster", (face, out))
+    out = _as(BY_PILASTER, lambda: REAL_PILASTER(sink, face, envelope, z0, z1))
+    _record("pilaster", (face, out))
     return out
+
+
+def wrapped_pilaster_plan(face, envelope, z0, z1):
+    return _as(BY_PLAN, lambda: REAL_PILASTER_PLAN(face, envelope, z0, z1))
 
 
 DOUBLES = ((KB, "band", wrapped_band), (KC, "cap", wrapped_cap), (KCO, "collar", fake_collar),
            (KBR, "brackets", wrapped_brackets), (KSK, "skin", wrapped_skin), (KJ, "junction", wrapped_junction),
-           (KFI, "pilaster", wrapped_pilaster))
+           (KFI, "pilaster", wrapped_pilaster), (KFI, "pilaster_plan", wrapped_pilaster_plan))
 
 
 def install():
@@ -146,8 +155,8 @@ def install():
 
 
 def gust_calls(name):
-    """The calls add() made itself, not through the junction."""
-    return [value for value, by_junction in CALLS.get(name, []) if not by_junction]
+    """The calls add() made itself, not through another piece or spec()'s plan."""
+    return [value for value, owner in CALLS.get(name, []) if owner is None]
 
 
 # ---------------------------------------------------------------------------------------------------- checks
@@ -255,7 +264,7 @@ def check_add(ctx, form):
     check_seal_skin(ctx, form, skins)
     check_skin_ranges(form, skins)
     bands = gust_calls("band")
-    by_junction = [z for z, inside in CALLS["band"] if inside]
+    by_junction = [z for z, owner in CALLS["band"] if owner == BY_JUNCTION]
     check(bands == [z for z in G.band_tops() if z != G.SPEC.junction[0]] and by_junction == [G.SPEC.junction[0]],
           "GUST's bands at %r, block 3's by the junction at %r" % (bands, by_junction))
     caps = gust_calls("cap")
@@ -314,6 +323,8 @@ def check_pilaster_columns(ctx, form, out):
         check(face.kind == KF.FACE_MAIN and toward > 0, "%s's pilaster on block 1's main face %d, facing the drum"
               % (p.column.id, p.face))
     built = gust_calls("pilaster")
+    caps = [z for z, owner in CALLS.get("cap", []) if owner == BY_PILASTER]
+    check(len(caps) == len(built), "each built pilaster caps itself (%d caps)" % len(caps))
     check(len(built) == len(columns) == len(out.pilasters), "one pilaster per housed column (%d built)" % len(built))
     spec_cuts = G.spec(ctx).cuts
     for p, (face, b) in zip(plans, built):
