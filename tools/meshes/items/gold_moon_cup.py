@@ -1,0 +1,178 @@
+"""GOLD MOON CUP (CUP slot): a small heavy-based crystal cup, the wall flaring to a gold rim, a frosted crescent moon
+and a small star recessed into its front (-Z). Two textured meshes: MoonCup (the crystal, with the etching cut into
+the wall as Nacre-coloured recesses, and a faceted star cut on the underside of the foot) and MoonCupRim (the gold band). The Liquid piece stays parts and sits in the cup.
+
+Modelled in item units (the cup's origin is the centre of its base underside, y up), scaled to studs at the end.
+Blender axes: item y is Blender Z; the front (Roblox -Z) is Blender +Y."""
+import math
+
+import bmesh
+import mathutils
+
+from lib import geometry
+from lib.ctx import KIND_PARTS, KIND_TEXTURED, MAP_METALNESS, MAP_ROUGHNESS
+
+CRYSTAL_NAME = "MoonCup"
+RIM_NAME = "MoonCupRim"
+SEGMENTS = 40  # a multiple of 8, so the foot's facets land on whole segments
+CHAIKIN_PASSES = 2  # corner rounding of the hand-placed control polygons
+RELIEF_HEIGHT = 0.02  # the cutter reaches this far (item units) outside the wall, so it cuts clean through
+RELIEF_EMBED = 0.012  # the etching is recessed this far into the wall (a matte frosted patch)
+RELIEF_CUTS = 2  # edge subdivisions so the flat patch can wrap onto the wall
+
+# Control polygons, (radius, height) in item units. Why each: the foot is narrower than the wall so the base reads
+# heavy and chamfered; the wall flares to the lip; the floor is a thick slab (inner floor at LIQUID bottom minus a hair)
+# and the inner wall stays outside the liquid cylinder (r 0.41 from y 0.15) so the house pour fits.
+CRYSTAL_OUTER = [(0, 0), (0.12, 0), (0.24, 0), (0.35, 0), (0.40, 0.02), (0.42, 0.08), (0.455, 0.17), (0.48, 0.3), (0.50, 0.5),
+                 (0.525, 0.7), (0.55, 0.88), (0.55, 0.915)]
+CRYSTAL_LIP = [(0.535, 0.935), (0.505, 0.935)]
+CRYSTAL_INNER = [(0.49, 0.915), (0.475, 0.8), (0.455, 0.6), (0.435, 0.4), (0.425, 0.22), (0.41, 0.15), (0.38, 0.14),
+                 (0, 0.14)]
+RIM_BOX = (0.485, 0.565, 0.885, 0.955)  # r in, r out, y low, y high: the parts rim's band, wrapped over the lip
+FOOT_FACETS = 8  # lobes of the star cut under the foot
+FOOT_CUT_DEPTH = 0.05  # how far (item units) the cut climbs into the floor at the foot's edge
+FOOT_CUT_RADIUS = 0.35  # the cut covers the flat underside out to here
+STAR_POINTS = 5
+STAR_OUTER, STAR_INNER = 0.05, 0.022
+STAR_AT = (0.1, 0.7)
+MOON_AT = (0.0765, 0.66)
+MOON_R, MOON_INNER_R, MOON_INNER_D = 0.1815, 0.29, 0.1387  # the lune through the parts' etching arc
+
+
+def chaikin(pts, passes, closed=False):
+    for _ in range(passes):
+        out = [] if closed else [pts[0]]
+        n = len(pts)
+        for i in range(n if closed else n - 1):
+            a, b = pts[i], pts[(i + 1) % n]
+            out.append((0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]))
+            out.append((0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]))
+        if not closed:
+            out.append(pts[-1])
+        pts = out
+    return pts
+
+
+def wall_radius(outer, y):
+    """The crystal's outer radius at height y (item units), from the smoothed outline."""
+    ys = [p[1] for p in outer]
+    for (r0, y0), (r1, y1) in zip(outer, outer[1:]):
+        if y0 <= y <= y1 and y1 > y0:
+            return r0 + (r1 - r0) * (y - y0) / (y1 - y0)
+    return outer[-1][0]
+
+
+def relief(name, face_pts, centre, outer, mat, unit):
+    """A raised patch from a 2D outline (x, y in the front plane), wrapped onto the wall at `centre` (item x, y)."""
+    thick = RELIEF_HEIGHT + RELIEF_EMBED
+    bm = bmesh.new()
+    face = bm.faces.new([bm.verts.new((x, y, 0)) for x, y in face_pts])
+    bmesh.ops.triangulate(bm, faces=[face])
+    bmesh.ops.subdivide_edges(bm, edges=list(bm.edges), cuts=RELIEF_CUTS, use_grid_fill=True)
+    top = list(bm.faces)
+    ext = bmesh.ops.extrude_face_region(bm, geom=top)
+    moved = [v for v in ext["geom"] if isinstance(v, bmesh.types.BMVert)]
+    bmesh.ops.translate(bm, verts=moved, vec=(0, 0, thick))
+    for v in bm.verts:
+        x, y, z = v.co
+        iy = centre[1] + y
+        r0 = wall_radius(outer, iy)
+        ang = (centre[0] + x) / r0
+        rr = r0 - RELIEF_EMBED + z
+        v.co = mathutils.Vector((rr * math.sin(ang), rr * math.cos(ang), iy)) * unit
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = geometry.bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = geometry.bpy.data.objects.new(name, mesh)
+    geometry.bpy.context.collection.objects.link(obj)
+    obj.data.materials.append(mat)
+    return obj
+
+
+def lune_outline():
+    """The crescent's outline from geometry.crescent's maths (horns toward +X), as 2D points."""
+    R, r, d = MOON_R, MOON_INNER_R, MOON_INNER_D
+    cx = (R * R - r * r + d * d) / (2 * d)
+    a = math.acos(cx / R)
+    n = 40
+    outer = [(R * math.cos(t), R * math.sin(t)) for t in (a + (2 * math.pi - 2 * a) * k / n for k in range(n + 1))]
+    ia = math.acos((cx - d) / r)
+    inner = [(d + r * math.cos(t), r * math.sin(t)) for t in
+             (ia + (2 * math.pi - 2 * ia) * k / n for k in range(n + 1))][::-1]
+    return outer + inner[1:-1]
+
+
+def star_outline():
+    pts = []
+    for k in range(STAR_POINTS * 2):
+        rad = STAR_OUTER if k % 2 == 0 else STAR_INNER
+        a = math.pi / 2 + math.pi * k / STAR_POINTS
+        pts.append((rad * math.cos(a), rad * math.sin(a)))
+    return pts
+
+
+def scaled(pts, unit):
+    return [(r * unit, h * unit) for r, h in pts]
+
+
+def star_cut(obj, unit):
+    """Shallow radial facets on the flat underside of the foot: the floor's underside climbs in 8 lobes toward the
+    edge, so the thick foot catches light like cut crystal."""
+    lim = FOOT_CUT_RADIUS * unit * 1.001
+    for v in obj.data.vertices:
+        r = math.hypot(v.co.x, v.co.y)
+        if abs(v.co.z) < 1e-9 and 0 < r <= lim:
+            lobe = 0.5 - 0.5 * math.cos(FOOT_FACETS * math.atan2(v.co.y, v.co.x))
+            v.co.z = FOOT_CUT_DEPTH * unit * lobe * (r / lim)
+
+
+def glassy(mat):
+    """Clear polished glass: the Glass surface's roughness, a stronger specular, and no back faces drawn
+    (the streaks on the walls: the walls' back faces are culled)."""
+    from lib import materials
+    b = materials.principled(mat)
+    b.inputs["Roughness"].default_value = materials.SURFACE["Glass"][0]
+    b.inputs["Specular IOR Level"].default_value = 1.0
+    mat.surface_render_method = "BLENDED"
+    mat.use_backface_culling = True
+
+
+def build(ctx):
+    u = ctx.unit
+    outer = chaikin(CRYSTAL_OUTER, CHAIKIN_PASSES)
+    profile = chaikin(CRYSTAL_OUTER + CRYSTAL_LIP + CRYSTAL_INNER, CHAIKIN_PASSES)
+    crystal = geometry.lathe(CRYSTAL_NAME + "Body", scaled(profile, u), segments=SEGMENTS)
+    crystal.data.materials.append(ctx.material("Crystal"))
+
+    moon = relief("Moon", lune_outline(), MOON_AT, outer, ctx.material("Nacre"), u)
+    star = relief("Star", star_outline(), STAR_AT, outer, ctx.material("Nacre"), u)
+    # the etching: recesses cut into the wall, their cut faces carrying the Nacre material
+    crystal.data.materials.append(ctx.material("Nacre"))
+    for cutter in (moon, star):
+        for poly in cutter.data.polygons:
+            poly.material_index = len(crystal.data.materials) - 1  # the cut faces take the Nacre slot
+        m = crystal.modifiers.new("Etch", "BOOLEAN")
+        m.operation = "DIFFERENCE"
+        m.solver = "MANIFOLD"  # the exact solver drops these thin cuts
+        m.object = cutter
+        m.material_mode = "INDEX"
+        geometry.apply_modifiers(crystal)
+        geometry.bpy.data.objects.remove(cutter)
+    cup = crystal
+    cup.name = cup.data.name = CRYSTAL_NAME
+    star_cut(cup, u)
+    geometry.smooth(cup, weighted=False)  # a revolved wall shades cleanly without the weighting
+    glassy(ctx.material("Crystal"))
+    rough = ctx.material("Crystal").node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value
+    ctx.tag(cup, KIND_TEXTURED, uniform={MAP_METALNESS: 0.0, MAP_ROUGHNESS: rough})
+
+    r0, r1, y0, y1 = RIM_BOX
+    band = chaikin([(r0, y0), (r1, y0), (r1, y1), (r0, y1)], CHAIKIN_PASSES, closed=True)
+    rim = geometry.lathe(RIM_NAME, scaled(band, u), segments=SEGMENTS, closed=True)
+    rim.data.materials.append(ctx.material("Gold"))
+    geometry.smooth(rim)
+    gold = ctx.material("Gold").node_tree.nodes["Principled BSDF"]
+    ctx.tag(rim, KIND_TEXTURED, uniform={MAP_METALNESS: gold.inputs["Metallic"].default_value,
+                                         MAP_ROUGHNESS: gold.inputs["Roughness"].default_value})
+    return [cup, rim]
