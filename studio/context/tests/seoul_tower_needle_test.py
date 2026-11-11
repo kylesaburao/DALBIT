@@ -384,6 +384,9 @@ def check_terrace() -> None:
     cut = [c for c in st.cuts if c.z0 == S.TERRACE_Z and near(math.dist(c.a, c.b), door.width)]
     check(on_face and clear and len(cut) == 1, "the terrace door stands on the east face at the collar's top, past the "
                                                "fin's wrap away from the street door, and cuts the skin")
+    skinned = [c for kw in of("skin") for c in kw["cuts"] if c.kind == KV.CUT_OPEN]
+    check(len(cut) == 1 and cut[0].kind == KV.CUT_OPEN and len(skinned) == 1 and skinned[0].z0 == S.TERRACE_Z,
+          "the terrace door is the skin's one open cut, at the foot of the lowest span (the rest are stone)")
     check(P.lift_side(SimpleNamespace(root=ROOT), CENTRE) == 1, "the lift hall opens toward +x (east of the drum)")
 
 
