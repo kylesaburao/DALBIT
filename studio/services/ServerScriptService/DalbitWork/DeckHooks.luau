@@ -1,7 +1,9 @@
 --!strict
--- The one place another system binds to the DJ decks (Decks): ServerScriptService.DalbitMix's MixSession binds it, so
--- Work.server and Decks need nothing of the MIX minigame. Work.server attaches the Decks it made and forwards Decks'
--- played, padFired and stopped hooks to the bound handlers; a system without a bound handler loses nothing.
+-- The one place another system binds to the DJ decks (Decks) and the DJ's shifts, both ways: ServerScriptService.DalbitMix
+-- binds it, so Work.server and Decks need nothing of the mixer or its DJ line. Work.server attaches the Decks it made and its
+-- shift seam (WorkSeam: DeckSeats'), and forwards Decks' played, padFired and stopped hooks to the bound handlers; a system
+-- without a bound handler loses nothing, and with no hall claim the decks and the WORK panel are exactly as without this
+-- module's claim.
 --
 --   DeckHooks.bind(h: Handlers) -> () -> ()   the handlers (Decks.Ctx.played, padFired and stopped) take over, replacing any bound
 --                                 before; returns the unbind, which clears them only while they are still the bound ones
@@ -11,29 +13,90 @@
 --                                 Scope runs (a stale detach leaves a newer attach alone)
 --   DeckHooks.played(player, zone, key, start, mixed) / DeckHooks.padFired(player, zone, pad, at) / DeckHooks.stopped(player)   Work.server's
 --                                 forwards into the bound handlers (nil-safe)
--- Types: Handlers, HypeSeam.
--- State (the bound handlers, the attached decks, the warn flag) lives in this module; its owner is Work.server for the
--- attach and detach, and the binding system (MixSession) for bind and unbind.
+--   DeckHooks.line(player) -> boolean   Work.server: a press of the line chip (the WORK panel's HALL DJ while claimed) goes
+--                                 to the bound line handler; false when none is bound (a warn, once until one binds)
+--   DeckHooks.remove(staffPlayer, bar)   the staff tools' REMOVE DJ (bar: and bar them) into the bound remove handler; a
+--                                 no-op when none is bound (a warn, once until one binds)
+-- The shift seam (Work.server attaches it; the binding system calls these; each is false or a no-op with a warn, once until
+-- it attaches, while nothing is attached):
+--   DeckHooks.attachWork(w: WorkSeam) -> () -> ()   the detach (a stale detach leaves a newer attach alone)
+--   DeckHooks.seat(player, chipId, retireNpc) -> boolean   the player clocked in on the DJ chip as a DJ seat, without the WORK
+--                                 panel and its role lock: retireNpc steps the chip's NPC DJ aside (the first DJ of the
+--                                 hall), else it books beside it (an incoming or back-to-back DJ: the one-name chip never reads
+--                                 FULL to them). A player on another shift is clocked out of it first; already on this chip:
+--                                 true. False when the chip is no line chip or the house has no NPC to step aside
+--   DeckHooks.unseat(player, line, outcome)   a DJ shift ends, line shown on the player's State; outcome a DeckHooks.Outcome:
+--                                 Completed (SHIFT and a saved Dj shift whatever its length and jobs), Forfeit (no SHIFT),
+--                                 Left (the plain clock-out). It calls Decks' stopped, so the bound stopped handler runs
+--                                 inside it (a handler that unseats must guard its own re-entry)
+--   DeckHooks.job(player) -> boolean   one JOB (Verb.Decks: its Job MOON and tracksPlayed) through Work's done; false off a
+--                                 DJ shift
+--   DeckHooks.active(player) -> boolean   on a DJ shift (any chip with a deck)
+--   DeckHooks.may(player, role) -> boolean   WorkAccess's role lock: a player who may not work the role earns nothing
+-- The hall claim (the binding system's; Work.server and Decks read it):
+--   DeckHooks.claimHall() -> () -> ()   the line chip's deck is the DJ line's: its NEXT, SKIP, pads, CROSSFADE and DROP off, the
+--                                 chip reading WorkConfig.JoinLine and its press going to the line handler; returns the unclaim
+--                                 (a stale unclaim leaves a newer claim alone)
+--   DeckHooks.hallClaimed() -> boolean
+--   DeckHooks.Outcome             frozen { Completed, Forfeit, Left }
+-- Types: Handlers, HypeSeam, WorkSeam, Outcome.
+-- State (the bound handlers, the attached decks and shift seam, the claim, the warn flags) lives in this module; its owner
+-- is Work.server for the attaches and detaches, and the binding system (DalbitMix) for bind, unbind, claim and unclaim.
 -- ModuleScript at ServerScriptService.DalbitWork.DeckHooks.
 export type Handlers = {
 	played: ((player: Player, zone: string, key: string, start: number, mixed: boolean) -> ())?,
 	padFired: ((player: Player, zone: string, pad: string, at: number) -> ())?,
 	stopped: ((player: Player) -> ())?,
+	line: ((player: Player) -> ())?,
+	remove: ((staffPlayer: Player, bar: boolean) -> ())?,
 }
 export type HypeSeam = { hype: (player: Player) -> boolean }
+export type Outcome = string -- a DeckHooks.Outcome value
+export type WorkSeam = {
+	seat: (player: Player, chipId: string, retireNpc: boolean) -> boolean,
+	unseat: (player: Player, line: string?, outcome: Outcome) -> (),
+	job: (player: Player) -> boolean,
+	active: (player: Player) -> boolean,
+	may: (player: Player, role: string) -> boolean,
+}
 
 local DeckHooks = {
 	warn = function(message: string) -- where a refusal is said; a test swaps it
 		warn(message)
 	end,
+	Outcome = table.freeze({ Completed = "Completed", Forfeit = "Forfeit", Left = "Left" }),
 }
+
+local MODULE = "DalbitWork.DeckHooks: "
 
 local bound: Handlers? = nil
 local attached: HypeSeam? = nil
 local warned = false
+local work: WorkSeam? = nil
+local warnedWork: { [string]: boolean } = {} -- per call, until a shift seam attaches
+local warnedBound: { [string]: boolean } = {} -- per handler, until handlers bind
+local claim: number? = nil -- the claim in force
+local claims = 0 -- each claim's token
+
+-- a call refused for want of what it forwards to, warned once per call until that attaches
+local function refuse(flags: { [string]: boolean }, call: string, why: string)
+	if flags[call] ~= true then
+		flags[call] = true
+		DeckHooks.warn(MODULE .. call .. " " .. why)
+	end
+end
+
+local function seam(call: string): WorkSeam?
+	local w = work
+	if w == nil then
+		refuse(warnedWork, call, "asked before Work attached its shifts; refused")
+	end
+	return w
+end
 
 function DeckHooks.bind(h: Handlers): () -> ()
 	bound = h
+	table.clear(warnedBound)
 	return function()
 		if bound == h then
 			bound = nil
@@ -82,6 +145,77 @@ function DeckHooks.stopped(player: Player)
 	if h ~= nil and h.stopped ~= nil then
 		h.stopped(player)
 	end
+end
+
+function DeckHooks.line(player: Player): boolean
+	local h = bound
+	if h == nil or h.line == nil then
+		refuse(warnedBound, "line", "pressed with no DJ line bound; nothing joined")
+		return false
+	end
+	h.line(player)
+	return true
+end
+
+function DeckHooks.remove(staffPlayer: Player, bar: boolean)
+	local h = bound
+	if h == nil or h.remove == nil then
+		refuse(warnedBound, "remove", "asked with no DJ line bound; nobody removed")
+		return
+	end
+	h.remove(staffPlayer, bar)
+end
+
+function DeckHooks.attachWork(w: WorkSeam): () -> ()
+	work = w
+	table.clear(warnedWork)
+	return function()
+		if work == w then
+			work = nil
+		end
+	end
+end
+
+function DeckHooks.seat(player: Player, chipId: string, retireNpc: boolean): boolean
+	local w = seam("seat")
+	return w ~= nil and w.seat(player, chipId, retireNpc)
+end
+
+function DeckHooks.unseat(player: Player, line: string?, outcome: Outcome)
+	local w = seam("unseat")
+	if w ~= nil then
+		w.unseat(player, line, outcome)
+	end
+end
+
+function DeckHooks.job(player: Player): boolean
+	local w = seam("job")
+	return w ~= nil and w.job(player)
+end
+
+function DeckHooks.active(player: Player): boolean
+	local w = seam("active")
+	return w ~= nil and w.active(player)
+end
+
+function DeckHooks.may(player: Player, role: string): boolean
+	local w = seam("may")
+	return w ~= nil and w.may(player, role)
+end
+
+function DeckHooks.claimHall(): () -> ()
+	claims += 1
+	local token = claims
+	claim = token
+	return function()
+		if claim == token then
+			claim = nil
+		end
+	end
+end
+
+function DeckHooks.hallClaimed(): boolean
+	return claim ~= nil
 end
 
 return DeckHooks

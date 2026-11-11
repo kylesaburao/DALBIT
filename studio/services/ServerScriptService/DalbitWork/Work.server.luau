@@ -12,7 +12,8 @@
 -- WorkNames.ShiftEvent.ClockIn, role), (player, Job, stat or nil) and (player, ClockOut).
 -- Hooks found by a nil-safe watch, none needed: the host desk (WorkHost), the food's Tables and Setting (the jobs' tables)
 -- and the music's Playlists and the club's player deck (DeckClub: ECLIPSE's seat chip) (the decks). The decks' hooks for
--- another system (the MIX minigame) are DeckHooks'. TablesideHooks gets the shift question of the food side (a player holds a
+-- another system (the DJ line's mixer) are DeckHooks', both ways: Work attaches the decks and the shift seam (DeckSeats), and
+-- the hall claim turns the line chip to JOIN DJ LINE and its deck over to the mixer. TablesideHooks gets the shift question of the food side (a player holds a
 -- shift seat) and the NPC side's grill question (a player on shift holds a chip with the Grill verb).
 -- Script (RunContext Legacy) at ServerScriptService.DalbitWork.Work. Mirror of
 -- studio/services/ServerScriptService/DalbitWork/Work.server.luau in the project folder.
@@ -32,6 +33,7 @@ local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
 local WorkRules = require(ReplicatedStorage.DalbitWork.WorkRules)
 local DeckClub = require("./DeckClub")
 local DeckHooks = require("./DeckHooks")
+local DeckSeats = require("./DeckSeats")
 local Decks = require("./Decks")
 local FrontJobs = require("./FrontJobs")
 local JobStations = require("./JobStations")
@@ -148,6 +150,7 @@ local front = FrontJobs.new({
 		local music = if source ~= nil then MusicState.read(source) else nil
 		return if music ~= nil then music.key else nil, if music ~= nil then music.start else nil
 	end,
+	handed = DeckHooks.hallClaimed,
 })
 WorkWatch.at(scope, W.Hooks.ClubFront, function(m)
 	local club = WorkWatch.module(m, {}, say)
@@ -241,6 +244,7 @@ local decks = Decks.new({
 	played = DeckHooks.played,
 	padFired = DeckHooks.padFired,
 	stopped = DeckHooks.stopped,
+	handed = DeckHooks.hallClaimed,
 })
 scope:add(DeckHooks.attach(decks))
 -- the food side asks whether a player holds a shift seat (a staff player at a table has no meal)
@@ -290,8 +294,19 @@ local shifts = WorkShifts.new({
 	view = views,
 	event = remotes.shift,
 	say = say,
+	line = DeckHooks.line,
 })
 clockOut = shifts.clockOut
+-- the DJ line's shift seam (DeckSeats): seat, unseat, a JOB, on a DJ shift, the role lock
+scope:add(DeckHooks.attachWork(DeckSeats.new({
+	book = state.book,
+	chipById = state.chipById,
+	seat = shifts.seat,
+	clockOut = shifts.clockOut,
+	mayRole = access.mayRole,
+	done = done,
+	say = say,
+})))
 WorkRequests.new({
 	state = state,
 	request = remotes.request,
@@ -324,10 +339,16 @@ local function guarded(name: string, fn: (...any) -> (), ...: any)
 	end
 end
 
--- the shift pass: idle clock-outs, the uniforms, the jobs' holds and cover, the decks, each State
+-- the line chip reads Line while the DJ line holds the hall (DeckHooks.claimHall)
+local function lineHeld()
+	WorkRules.lineHeld(state.book, state.chips, DeckHooks.hallClaimed())
+end
+
+-- the shift pass: idle clock-outs, the uniforms, the jobs' holds and cover, the decks, the line chip, each State
 task.spawn(function()
 	while state.alive do
 		guarded("shifts", shifts.pass)
+		guarded("line", lineHeld)
 		guarded("jobs", jobs.step, os.clock())
 		guarded("decks", decks.step)
 		guarded("views", views.pushAll)
