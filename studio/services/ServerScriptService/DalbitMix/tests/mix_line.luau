@@ -110,6 +110,9 @@ local function newRig(renewMode: string?): Rig
 		heldDeck = function(_self)
 			return onAir.deck
 		end,
+		airDeck = function(_self)
+			return if onAir.deck ~= nil then onAir.deck else Deck.A
+		end,
 		trackOf = function(_self, deckId)
 			return tracks[deckId]
 		end,

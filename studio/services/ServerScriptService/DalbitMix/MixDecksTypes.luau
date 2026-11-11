@@ -102,6 +102,7 @@ export type Decks<P> = {
 	release: (self: Decks<P>, endsAt: number) -> (),
 	louder: (self: Decks<P>) -> MixNames.DeckId?,
 	heldDeck: (self: Decks<P>) -> MixNames.DeckId?,
+	airDeck: (self: Decks<P>) -> MixNames.DeckId, -- the held-deck rule: the louder deck; with none, A when it plays, else B
 	endsAt: (self: Decks<P>, deck: MixNames.DeckId) -> number?,
 	trackOf: (self: Decks<P>, deck: MixNames.DeckId) -> string?,
 	forget: (self: Decks<P>, player: P) -> (),
