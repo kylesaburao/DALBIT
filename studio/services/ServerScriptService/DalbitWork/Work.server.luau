@@ -315,19 +315,22 @@ WorkClocks.build({
 	end,
 })
 
+-- one step of the shift pass in pcall, so a throw never ends the loop: warned once per distinct error, by name
+local function guarded(name: string, fn: (...any) -> (), ...: any)
+	local ok: boolean, err: unknown = pcall(fn, ...)
+	if not ok then
+		local text = tostring(err)
+		say(name .. ":" .. text, "DalbitWork: the " .. name .. " step: " .. text)
+	end
+end
+
 -- the shift pass: idle clock-outs, the uniforms, the jobs' holds and cover, the decks, each State
 task.spawn(function()
 	while state.alive do
-		shifts.pass()
-		local ok: boolean, err: unknown = pcall(jobs.step, os.clock())
-		if not ok then
-			say("jobs", "DalbitWork: the jobs' step: " .. tostring(err))
-		end
-		ok, err = pcall(decks.step)
-		if not ok then
-			say("decks", "DalbitWork: the decks' step: " .. tostring(err))
-		end
-		views.pushAll()
+		guarded("shifts", shifts.pass)
+		guarded("jobs", jobs.step, os.clock())
+		guarded("decks", decks.step)
+		guarded("views", views.pushAll)
 		task.wait(W.Tick)
 	end
 end)
