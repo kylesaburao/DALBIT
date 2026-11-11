@@ -39,9 +39,7 @@ GATE_BUILDS = (f"{SHARED_TARGET}/release/{GATE_BINARY}", f"{SHARED_TARGET}/{GATE
 PROTECTED_FILES = (BASELINE, GATE_WRAPPER)
 PROTECTED_DIRS = (GATE_CRATE,)
 WRITE_ONLY_PATHS = (GATE_CACHE, *GATE_BUILDS)
-PYTHON_GATE = "studio/gates/tests/code_quality_test.py"  # the Python gate: a gate run while the file exists
 MERGE_SUBCOMMAND = "merge-baseline-lower"  # the gate's baseline merge (tools/rs/gate/src/merge.rs's SUBCOMMAND)
-MERGE_SCRIPT = "tools/gate/merge_baseline_lower.py"  # its Python form, allowed while the file exists
 ALLOW_RAISE = "--allow-raise"
 SELF_TEST = "--self-test"
 OPTION_VALUE = "="
@@ -312,13 +310,12 @@ def _gate_args(cmd: Command) -> list[str] | None:
 def _gate_run_args(cmd: Command) -> list[str] | None:
     """The arguments when cmd runs the gate's binary, else None: the wrapper or the binary (by path, or through a
     shell), `cargo run` (or `cargo r`) of its package or binary, or with neither named from inside its crate (the words
-    after `--`), mjob's gate check (the words after it), or the Python gate while it exists."""
+    after `--`) or mjob's gate check (the words after it)."""
     if not cmd.words:
         return None
-    for runner in (GATE_WRAPPER, PYTHON_GATE):
-        args = _runs(cmd, runner)
-        if args is not None:
-            return args
+    args = _runs(cmd, GATE_WRAPPER)
+    if args is not None:
+        return args
     words = _args(cmd)
     sub = next((w for w in words if not w.startswith(("-", "+"))), "")
     if cmd.name == CARGO and sub in CARGO_RUN:
@@ -458,7 +455,7 @@ def _gate_write(cmd: Command) -> str | None:
         if code is not None:
             if _code_writes(name, code):
                 return _gate_reason(f"inline {name} code that writes the gate's file")
-        elif script is not None and os.path.basename(script) not in {os.path.basename(MERGE_SCRIPT)}:
+        elif script is not None:
             positional = _positionals(rest)
             for k, a in enumerate(positional):
                 if _protected(a, cwd) and not (k == 0 and module):
