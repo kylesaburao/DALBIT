@@ -5,6 +5,8 @@
 -- the rail FrontCoats'. ModuleScript at ServerScriptService.DalbitWork.FrontJobs.
 --
 -- A worked post that sees no guest for FrontConfig.GuestFloorSeconds gets one from ClubFront.visit (the guest floor, FrontRules.floor*).
+-- With the coat rail full, the coat post's floor guest instead collects the oldest NPC-owned coat (FrontRules.oldestCoat, rekey):
+-- it waits at the counter, leaving, for RETURN COAT; with no NPC coat hanging there is no guest.
 -- Guests come to the roles through ClubFront's slots (the club's, found by a nil-safe watch): ClubFront.arrive gives an
 -- arriving club guest the stops it makes, ClubFront.leaving tells it is on its way out. Every stop is asked only while a player
 -- works the chip it serves, one in CoatOneIn (the coat counter) or BarOneIn (the bar) of the arrivals, at most one per Gap
@@ -119,8 +121,12 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 	local gates: { [Player]: { [string]: number } } = {}
 	local rail = FrontRules.newRail(F.Rail.Slots)
 	local floor = FrontRules.newFloor()
-	local coatQ, waveQ, welcomeQ, orderQ =
-		FrontRules.newQueue(), FrontRules.newQueue(), FrontRules.newQueue(), FrontRules.newQueue()
+	local coatQ, waveQ, welcomeQ, orderQ, collectQ =
+		FrontRules.newQueue(),
+		FrontRules.newQueue(),
+		FrontRules.newQueue(),
+		FrontRules.newQueue(),
+		FrontRules.newQueue()
 	-- by the club's NPC records: each entry is cleared when its stop finishes or its coat is lifted
 	local drinkOf: { [Npc]: string } = {}
 	local claimed: { [Npc]: Player } = {}
@@ -333,6 +339,49 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 		return out
 	end
 
+	local function modelOf(npc: Npc): Model?
+		local m = if type(npc) == "table" then npc.model else nil
+		return if typeof(m) == "Instance" and m:IsA("Model") then m else nil
+	end
+
+	local function gone(owner: any): boolean
+		if typeof(owner) == "Instance" then
+			return owner.Parent == nil
+		end
+		local m = modelOf(owner)
+		return leaving[owner] == true or m == nil or m.Parent == nil
+	end
+
+	-- the floor guest of a full rail comes to collect the oldest NPC coat still hanging: the coat is re-keyed to the guest (its
+	-- ticket and hook stay), who is leaving, so RETURN COAT opens; it waits at the counter until the coat is returned, the
+	-- attendant leaves or AutoSeconds pass (collectQ times the wait, apart from coatQ so TAKE COAT never sees it)
+	local function oldestToCollect(): FrontRules.Coat?
+		return FrontRules.oldestCoat(rail, function(owner: any): boolean
+			return typeof(owner) ~= "Instance" and not gone(owner)
+		end)
+	end
+	local function collectStop(npc: Npc, now: number): any
+		local counter: Vector3? = stands[F.Places.Coat]
+		local coat = oldestToCollect()
+		if counter == nil or coat == nil or FrontRules.rekey(rail, coat.ticket, npc) == nil then
+			return nil
+		end
+		leaving[npc] = true
+		FrontRules.floorJob(floor, F.Posts.Coat, now)
+		local inner = waits(collectQ, npc, function(): boolean
+			return workerWith(Offer.ReturnCoat) ~= nil
+		end)
+		return {
+			at = counter,
+			wait = function(): boolean
+				return FrontRules.coatOf(rail, npc) ~= nil and inner()
+			end,
+			finish = function()
+				FrontRules.leave(collectQ, npc)
+			end,
+		}
+	end
+
 	-- the guest floor: the posts with a player on them now
 	local function workedPosts(): { [string]: boolean }
 		return {
@@ -357,13 +406,19 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 			FrontRules.floorJob(floor, post, now)
 			local club = hooks.club
 			local visit = if club ~= nil then club.visit else nil
-			if visit == nil then
+			local collect = post == F.Posts.Coat and FrontRules.full(rail)
+			if collect and oldestToCollect() == nil then
+				ctx.say(
+					"floor-coats:" .. post,
+					"DalbitWork.FrontJobs: the rail is full and holds no NPC coat, so the coat post gets no floor guest"
+				)
+			elseif visit == nil then
 				ctx.say(
 					"floor:" .. post,
 					"DalbitWork.FrontJobs: the club sends no visitor, so the " .. post .. " post gets no floor guest"
 				)
 			else
-				local make = stopFor[post]
+				local make: (npc: Npc, now: number) -> any = if collect then collectStop else stopFor[post]
 				local sent = visit(function(npc: Npc): { any }
 					local stop = make(npc, os.clock())
 					return if stop ~= nil then { stop } else {}
@@ -376,19 +431,6 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 				end
 			end
 		end
-	end
-
-	local function modelOf(npc: Npc): Model?
-		local m = if type(npc) == "table" then npc.model else nil
-		return if typeof(m) == "Instance" and m:IsA("Model") then m else nil
-	end
-
-	local function gone(owner: any): boolean
-		if typeof(owner) == "Instance" then
-			return owner.Parent == nil
-		end
-		local m = modelOf(owner)
-		return leaving[owner] == true or m == nil or m.Parent == nil
 	end
 
 	local function nod(npc: Npc)
