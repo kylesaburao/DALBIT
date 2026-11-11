@@ -9,6 +9,7 @@
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local WorkView = require("../client/WorkView")
 local WorkClientNames = require("../client/WorkClientNames")
+local WorkGoal = require("../client/WorkGoal")
 local HudNames = require("../client/HudNames")
 local WorkConfig = require("../../services/ReplicatedStorage/DalbitWork/WorkConfig")
 local WorkNames = require("../../services/ReplicatedStorage/DalbitWork/WorkNames")
@@ -415,6 +416,37 @@ test("deck: the view's fields kept, the rest left out", function()
 	eq(deck.hypeAt, 30)
 	eq(deck.paused, nil)
 	eq(R.deck(nil), nil)
+end)
+
+test("goal: the attribute's text is the pill's words, an empty or other value is none; no name is wired yet", function()
+	eq(WorkGoal.words("CARRY 8 TRAYS"), "CARRY 8 TRAYS")
+	eq(WorkGoal.words(""), nil)
+	eq(WorkGoal.words(nil), nil)
+	eq(WorkGoal.words(5), nil)
+	eq(WorkGoal.attribute(), nil)
+end)
+
+test("locks: a locked chip is LOCKED and tapless, the State's rows and rank are read", function()
+	local raw = {
+		open = true,
+		chips = { { id = "Cook", state = WorkNames.State.Open, lock = "Chef" }, { id = 3 } },
+		locks = { { key = "Chef", moon = 1500, robux = 199, pass = true }, { key = "x" }, { key = "Dj", moon = 2500, robux = 299 } },
+		shift = { chip = "Cook", since = 5, rank = "SENIOR" },
+	}
+	local v = R.state(raw)
+	assert(v ~= nil)
+	eq(#v.locks, 2, "the malformed row is left out")
+	eq(v.locks[1].pass, true, "pass available")
+	eq(v.locks[2].pass, false, "a pass field left out reads unavailable")
+	eq(v.chips[1].lock, "Chef", "the chip's lock")
+	eq(v.shift.rank, "SENIOR", "the rank")
+	for _, g in R.groups(v) do
+		for _, c in g.chips do
+			eq(c.state, T.Locked, "reads LOCKED")
+			eq(c.tap, nil, "no tap")
+		end
+	end
+	eq(R.shiftWord(v), string.format(T.RankFormat, "SENIOR", R.chipWord("Cook")), "rank word before the role")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

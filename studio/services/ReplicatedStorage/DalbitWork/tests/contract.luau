@@ -10,6 +10,7 @@ local DeckRules = require("../DeckRules")
 local JobRules = require("../JobRules")
 local WorkArgs = require("../WorkArgs")
 local WorkConfig = require("../WorkConfig")
+local WorkLocks = require("../WorkLocks")
 local WorkNames = require("../WorkNames")
 local WorkRules = require("../WorkRules")
 local WorkViewRules = require("../WorkViewRules")
@@ -63,12 +64,16 @@ end
 local chips = WorkRules.chips(W, Kit.Npc.Staff)
 local now = 1000
 local seat: WorkViewRules.Seat = { line = nil, lineAt = 0, deckLine = nil, deckLineAt = 0 }
-local function state(player: any, book: any, open: boolean, job: any, host: any, deck: any): any
+local function state(player: any, book: any, open: boolean, job: any, host: any, deck: any, locks: any?): any
+	local held = locks or { locked = {}, rows = {}, rank = nil }
 	return R.state(WorkViewRules.build({
 		panel = WorkRules.view(book, chips, player, open),
 		seat = seat,
 		now = now,
 		seconds = T.LineSeconds,
+		locked = held.locked,
+		locks = held.rows,
+		rank = held.rank,
 		job = job,
 		host = host,
 		deck = deck,
@@ -123,6 +128,47 @@ test("on shift the State names the chip and a switch sends ClockOut then ClockIn
 			end
 		end
 	end
+end)
+
+test("role locks: a locked chip reads LOCKED with no tap, its row reads whole, and the rank word joins the pill's role", function()
+	local locked = WorkLocks.chipLocks(chips, function(role: string): string?
+		return if role == "Bartender" then "Bartender" else nil
+	end, {})
+	local expected = 0
+	for _ in locked do
+		expected += 1
+	end
+	assert(expected > 0, "a bartender chip is locked")
+	local rows = WorkLocks.rows(
+		locked,
+		{ Bartender = { Moon = 1000, Roles = { "Bartender" } } },
+		{ Bartender = { Robux = 149, Id = nil } },
+		{ "Bartender" }
+	)
+	local book, player = WorkRules.new(), {}
+	local view = state(player, book, true, nil, nil, nil, { locked = locked, rows = rows, rank = nil })
+	assert(view ~= nil)
+	eq(#view.locks, 1, "one row")
+	eq(view.locks[1].key, "Bartender", "its key")
+	eq(view.locks[1].moon, 1000, "its MOON")
+	eq(view.locks[1].robux, 149, "its Robux")
+	eq(view.locks[1].pass, false, "a pass with no Id is unavailable")
+	local lockedChips = 0
+	for _, g in R.groups(view) do
+		for _, c in g.chips do
+			if locked[c.id] ~= nil then
+				lockedChips += 1
+				eq(c.state, T.Locked, c.id .. " reads LOCKED")
+				eq(c.tap, nil, c.id .. " takes no tap")
+			end
+		end
+	end
+	eq(lockedChips, expected, "every locked chip is in a group")
+	local on, p2 = onShift(chips[1].id)
+	local ranked = state(p2, on, false, nil, nil, nil, { locked = {}, rows = {}, rank = "SENIOR" })
+	eq(R.shiftWord(ranked), string.format(T.RankFormat, "SENIOR", chips[1].word), "the pill's role word carries the rank")
+	eq(R.shiftWord(state(p2, on, false, nil, nil, nil)), chips[1].word, "NEW shows the role word alone")
+	eq(R.shiftWord(state(player, book, false, nil, nil, nil)), nil, "no shift, no word")
 end)
 
 local places = { rail = { 1, 2, 3 }, lift = { 4, 5, 6 }, pickup = { 7, 8, 9 }, bar = { 1, 1, 1 }, desk = { 2, 2, 2 } }
