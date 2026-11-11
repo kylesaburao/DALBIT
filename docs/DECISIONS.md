@@ -2414,3 +2414,9 @@ The answers of `docs/prompts/61-monetization.md` that mb1 built (answers 1 to 24
 | b61-33 | Owed moments (m1) | Lose on a crash / **save as owed** | A paid moment is recorded in the buyer's profile until it runs and re-queues on their next join |
 | b61-34 | Kit.Work (m1) | In Kit / **DalbitWork's own WorkConfig** | Shift values live out of studio/build |
 | b61-35 | The deck taken back for an event (m1, D6) | Refuse the event / **the club takes the deck back** | The player is clocked out with a line (RefusalWords.Closed) and Hina returns |
+
+## Gameplay director, 2026-11-11
+
+| # | Decision | Options | Chosen |
+|---|---|---|---|
+| gd-1 | The smog look (the user: "remove the smog look from MOONLIGHT which it tends to have by default") | Clear air / thin it, keep warm / remove it fully | **Clear air**: every sky key's Atmosphere Color turns pale blue-grey (Decay a light warm tint near the sun at Golden, Sunset and Sunrise), Haze drops by more than half (Golden, Sunset, Sunrise 1.0; Blue, Dawn 0.8; Night 0.7; Noon 0.5). Density is unchanged, so the far towers still fade and the city's edge stays hidden. The saved Lighting.Atmosphere takes the new Golden key |

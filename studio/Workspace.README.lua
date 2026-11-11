@@ -1452,8 +1452,9 @@ service)          cast shadows), PrioritizeLightingQuality on. ClockTime 17.65 w
                   ColorShift_Top 255,206,160, ColorShift_Bottom 0,0,0,
                   EnvironmentDiffuseScale 1, EnvironmentSpecularScale 0.6,
                   GlobalShadows on, ShadowSoftness 0.2.
-                  Atmosphere: Density 0.35, Offset 0.2, Color 250,180,120,
-                  Decay 230,140,80, Glare 0.6, Haze 2.6. Sky: default
+                  Atmosphere: Density 0.35, Offset 0.2, Color 200,210,222,
+                  Decay 232,200,168, Glare 0.6, Haze 1.0 (clear air,
+                  no smog; DECISIONS gd-1). Sky: default
                   skybox (its moon kept), StarCount 0, SunAngularSize 21.
                   Bloom: Intensity 0.5, Size 24, Threshold 1.8. SunRays:
                   Intensity 0.05, Spread 0.5. ColorCorrection: Saturation
