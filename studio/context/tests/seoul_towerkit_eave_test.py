@@ -142,7 +142,8 @@ def check_count():
 
 def check_lift_law():
     """Catches a lift that isn't 0 mid-side or BAND_LIFT at a vertex, a projection that isn't BAND_PROUD + BAND_TIP
-    at the vertex, or a top not level across the depth."""
+    at the vertex, a top not level across the depth, or a slab that lifts by thickening (the outer face's bottom must
+    rise with the lift, the soffit's wall line stay at z)."""
     ring = band_ring()
     pts = outline()
     ok = True
@@ -152,11 +153,13 @@ def check_lift_law():
             if at_vertex:
                 ok = ok and seg.lift[e] == V.BAND_LIFT and abs(seg.proj[e] - (V.BAND_PROUD + V.BAND_TIP)) <= TOL
                 ok = ok and abs(seg.top[e][2] - (V.BAND_H + V.BAND_LIFT)) <= TOL
-            ok = ok and seg.top_inner[e][2] == seg.top[e][2] and seg.bottom[e][2] == 0.0
+            ok = ok and seg.top_inner[e][2] == seg.top[e][2] and seg.bottom_inner[e][2] == 0.0
+            ok = ok and abs(seg.top[e][2] - seg.bottom[e][2] - V.BAND_H) <= TOL and seg.bottom[e][2] == seg.lift[e]
         if seg.level:
             ok = ok and seg.lift == (0.0, 0.0) and seg.top[0][2] == V.BAND_H
     mids = [s for s in ring if s.level]
-    return ok and len(mids) > 0, "lift 0 on the level runs (mid-side), BAND_LIFT and BAND_PROUD + BAND_TIP at vertices"
+    return ok and len(mids) > 0, ("lift 0 on the level runs (mid-side), BAND_LIFT and BAND_PROUD + BAND_TIP at "
+                                  "vertices, the face BAND_H tall from the lift")
 
 
 def check_ease():
@@ -320,7 +323,8 @@ def _stone_rows(ring, breaks=None):
 
 
 def _samples(seg):
-    """(point, outward normal, finish) on the segment's outer face, underside and top (seoul_towerkit_band_test's)."""
+    """(point, outward normal, finish) on the segment's outer face (down to just over its bottom arris), underside
+    and top (seoul_towerkit_band_test's)."""
     import seoul_towerkit_band_test as BT
     n = (seg.normal[0], seg.normal[1], 0.0)
     out = []
@@ -328,9 +332,7 @@ def _samples(seg):
         o = BT.lerp(seg.bottom[0], seg.bottom[1], u)
         top = seg.top[0][2] + (seg.top[1][2] - seg.top[0][2]) * u
         out += [((o[0], o[1], o[2] + (top - o[2]) * h), n, V.BAND) for h in BT.GRID]
-        for h in BT.GRID:
-            i = BT.lerp(seg.bottom_inner[0], seg.bottom_inner[1], u)
-            out.append((BT.lerp(i, o, h), (0.0, 0.0, -1.0), V.SOFFIT))
+    out += BT.arris_samples(seg) + [(p, nn, V.SOFFIT) for p, nn in BT.soffit_samples(seg)]
     return out + [(p, nn, V.BAND) for p, nn in BT.top_samples(seg)]
 
 
@@ -413,6 +415,72 @@ def check_breaks():
         f"a broken ring's {len(breaks)} ends closed by their plates ({bad[:4]}), {len(fights)} z-fights")
 
 
+SCAN = 0.02            # studs: the vertical scan's step before its ends are bisected
+SCAN_IN = 1e-4         # studs: the scan line's depth behind the outer face
+THICK_TOL = 1e-3       # studs: the read-back thickness's agreement (the scan line's depth times the soffit's slope)
+NEAR_TIP = 0.05        # share of a corner segment from its vertex where the face is read
+
+
+def stone_span(parts, p2, lo, hi):
+    """The lowest and highest z of stone (BAND or SOFFIT parts) on the vertical line at plan point p2 between lo and
+    hi, read back from the rows: a scan, its ends bisected."""
+    stone = [r for r in parts if r[COL["finish"]] in (V.BAND, V.SOFFIT)]
+
+    def solid(z):
+        return any(inside(r, (p2[0], p2[1], z)) for r in stone)
+    zs = [lo + SCAN * k for k in range(int((hi - lo) / SCAN) + 1)]
+    hit = [z for z in zs if solid(z)]
+    if len(hit) == 0:
+        return None
+    ends = []
+    for z_in, z_out in ((hit[0], hit[0] - SCAN), (hit[-1], hit[-1] + SCAN)):
+        for _ in range(40):
+            mid = (z_in + z_out) / 2
+            z_in, z_out = (mid, z_out) if solid(mid) else (z_in, mid)
+        ends.append(z_in)
+    return ends[0], ends[1]
+
+
+def face_span(parts, seg, u):
+    """The stone's (bottom, top) just behind the outer face at share u of seg, and the face's own there."""
+    o = TR.add(TR.add(seg.bottom[0], TR.scale(TR.sub(seg.bottom[1], seg.bottom[0]), u)),
+               (-seg.normal[0] * SCAN_IN, -seg.normal[1] * SCAN_IN, 0.0))
+    want = (seg.bottom[0][2] + (seg.bottom[1][2] - seg.bottom[0][2]) * u,
+            seg.top[0][2] + (seg.top[1][2] - seg.top[0][2]) * u)
+    return stone_span(parts, o[:2], want[0] - 2 * V.BAND_H, want[1] + 2 * V.BAND_H), want
+
+
+def check_thickness():
+    """Catches an eave that lifts by thickening, read back from stone's rows round the Shape: beside each corner the
+    stone behind the outer face must be exactly BAND_H thick, from z + the lift up (the soffit at the outer edge
+    rising by the lift, BAND_LIFT at a chamfer face), and mid-side BAND_H thick from z, as before."""
+    ring = band_ring(shape())
+    parts = _stone_rows(ring)
+    bad, seen = [], 0
+    for k, seg in enumerate(ring):
+        if seg.level:
+            cases = [(0.5, 0.0)]
+        elif seg.lift == (V.BAND_LIFT, V.BAND_LIFT):
+            cases = [(0.5, V.BAND_LIFT)]
+        else:
+            continue
+        for u, lift in cases:
+            got, want = face_span(parts, seg, u)
+            seen += 1
+            if got is None or abs(got[1] - got[0] - V.BAND_H) > THICK_TOL or abs(got[0] - lift) > THICK_TOL:
+                bad.append((k, got, want))
+    for k, seg in enumerate(ring):
+        for e in (0, 1):
+            nxt = ring[(k + 1) % len(ring)]
+            if e == 1 and nxt.lift == (V.BAND_LIFT, V.BAND_LIFT) and not seg.level:
+                got, want = face_span(parts, seg, 1 - NEAR_TIP)
+                seen += 1
+                if got is None or abs(got[1] - got[0] - V.BAND_H) > THICK_TOL or abs(got[0] - want[0]) > THICK_TOL:
+                    bad.append((k, got, want))
+    return len(bad) == 0 and seen > 0, (f"stone behind the face BAND_H thick at {seen} reads (the chamfer faces' "
+                                        f"soffits at BAND_LIFT, mid-side at z; off {bad[:3]})")
+
+
 def check_slabs():
     """Catches a slab whose footprint read back from its rows isn't the polygon given (a mirrored or misplaced
     wedge), or more parts than the shape needs."""
@@ -475,7 +543,7 @@ def main():
     results = [check_joints(), check_joints(shape()), check_joints(wrapped()), check_count(), check_lift_law(),
                check_ease(), check_chamfer_share(), check_shape_corners(), check_shape_clamp(), check_mitre(),
                check_refusals(), check_reflex(), check_split(), check_slabs(), check_course(), check_reflex_stone(),
-               check_square_corners(), check_breaks()]
+               check_square_corners(), check_breaks(), check_thickness()]
     bad = 0
     for passed, msg in results:
         bad += 0 if passed else 1
