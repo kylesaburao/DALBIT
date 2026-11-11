@@ -210,6 +210,12 @@ PanelUi.WORDS = table.freeze({
 	Tracks = "Tracks",
 	House = "House",
 	Acts = "Acts",
+	-- a zone handed to a player DJ's decks (HallDj): its heading, its two actions, and what a refused skip, pause or
+	-- pick shows
+	PlayerDj = "Player DJ on",
+	RemoveDj = "Remove DJ",
+	RemoveBar = "Remove and bar",
+	DjRefused = "A player DJ has the decks",
 })
 
 function PanelUi.split(list: string): { string }

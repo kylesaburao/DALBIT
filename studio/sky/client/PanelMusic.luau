@@ -11,6 +11,11 @@
 -- press's outline pends (ui.pending, one per zone): SKIP's and a row's until Track_<zone> or Paused_<zone> changes,
 -- PAUSE's until Paused_<zone> does; SKIP starts none where nothing would come back (no list, or one track playing
 -- unpaused; PanelLayout.skipPends).
+-- A zone handed to a player DJ's decks (SoundSync's Handed_<zone> true; DalbitSound.Playlists.hand): over its TRACKS
+-- the zone shows PLAYER DJ ON with REMOVE DJ and REMOVE AND BAR as action pills, each asking for ("Dj", HallDj.Value's
+-- Remove or Bar), its outline pending until Handed_<zone> changes; SKIP, PAUSE and a row are refused there
+-- (HallDj.refuses): nothing is sent and the refusal (PanelUi.WORDS.DjRefused) stands on one line in the Disabled role
+-- under TRACKS until the zone is handed back. Both rows are built at the start and shown or hidden.
 --   PanelMusic.new(ui, page, titles, changed, here) -> PanelUi.Section
 --     ui: PanelUi's kit; page: the category's page in the pane; titles: the Panel's TrackTitles Configuration (each
 --     track's title by key); changed: the panel's refresh, called when SoundSync arrives, on each change of its
@@ -25,6 +30,7 @@ local PanelUi = require("./PanelUi")
 local PanelLayout = require("./PanelLayout")
 local PanelControls = require("./PanelControls")
 local PendingRules = require("./PendingRules")
+local HallDj = require("./HallDj")
 
 type SoundNamesApi = typeof(require(ReplicatedStorage.DalbitSound.SoundNames))
 
@@ -32,11 +38,15 @@ local PanelMusic = {}
 
 local WORD_SEPARATOR = " " -- between the words of a music request
 
--- what a zone's presses wait on, each read by the zone: the playing track and pause, and the pause alone
-type Reads = { play: (zone: string) -> string, paused: (zone: string) -> string }
+-- what a zone's presses wait on, each read by the zone: the playing track and pause, the pause alone, and the hand-over
+type Reads = {
+	play: (zone: string) -> string,
+	paused: (zone: string) -> string,
+	handed: (zone: string) -> string,
+}
 
 -- a zone's controls: its frame (shown while chosen), its SKIP and PAUSE pills, its rows, the list's keys in order, its
--- playing key and its pause
+-- playing key and its pause; the player DJ's row (shown while handed), the refusal line, and whether it is handed
 type Zone = {
 	box: Frame,
 	skip: PanelUi.Chip,
@@ -45,10 +55,46 @@ type Zone = {
 	keys: { string },
 	track: unknown,
 	paused: boolean,
+	dj: Frame,
+	refusal: TextLabel,
+	handed: boolean,
 }
 
--- the zone's controls: TRACKS with SKIP and PAUSE, its rows
-local function zoneOf(ui: PanelUi.Ui, page: Frame, zone: string, ask: (...string) -> (), reads: Reads): Zone
+-- the refusal line under TRACKS, hidden until a refused press
+local function refusalOf(ui: PanelUi.Ui, box: Frame): TextLabel
+	local line = ui.label(box, PanelUi.WORDS.DjRefused, UDim2.new(1, 0, 0, ui.values.LabelHeight), N.Role.Disabled)
+	line.TextXAlignment = Enum.TextXAlignment.Left
+	line.TextTruncate = Enum.TextTruncate.AtEnd
+	line.LayoutOrder = ui.nextOrder()
+	line.Visible = false
+	return line
+end
+
+-- the player DJ's row: PLAYER DJ ON with REMOVE DJ and REMOVE AND BAR, each asking the sky server to remove the DJ
+local function djOf(ui: PanelUi.Ui, box: Frame, zone: string, changed: () -> (), reads: Reads): Frame
+	local W = PanelUi.WORDS
+	local dj = PanelControls.group(ui, box)
+	dj.Visible = false
+	local pills: { PanelUi.Chip }
+	pills = PanelControls.headed(ui, dj, W.PlayerDj, { W.RemoveDj, W.RemoveBar }, function(index: number)
+		ui.pending.chip(dj, pills[index], function(): string
+			return reads.handed(zone)
+		end)
+		ui.ask(N.Request.Dj, if index == 1 then HallDj.Value.Remove else HallDj.Value.Bar)
+		changed()
+	end)
+	return dj
+end
+
+-- the zone's controls: the player DJ's row, TRACKS with SKIP and PAUSE, the refusal line, its rows
+local function zoneOf(
+	ui: PanelUi.Ui,
+	page: Frame,
+	zone: string,
+	ask: (...string) -> (),
+	reads: Reads,
+	changed: () -> ()
+): Zone
 	local v, W = ui.values, PanelUi.WORDS
 	local box = PanelControls.group(ui, page)
 	box.Visible = false
@@ -56,8 +102,19 @@ local function zoneOf(ui: PanelUi.Ui, page: Frame, zone: string, ask: (...string
 		return reads.play(zone)
 	end
 	local z: Zone
+	-- a press refused while a player DJ has the zone: nothing sent, the refusal shown
+	local function refused(): boolean
+		if HallDj.refuses(z.handed) then
+			z.refusal.Visible = true
+			return true
+		end
+		return false
+	end
+	local dj = djOf(ui, box, zone, changed, reads)
 	local pills = PanelControls.headed(ui, box, W.Tracks, { v.MusicSkip, v.MusicPause }, function(index: number)
-		if index == 1 then
+		if refused() then
+			return
+		elseif index == 1 then
 			if PanelLayout.skipPends(z.keys, z.track, z.paused) then
 				ui.pending.chip(box, z.skip, readPlay)
 			end
@@ -69,6 +126,7 @@ local function zoneOf(ui: PanelUi.Ui, page: Frame, zone: string, ask: (...string
 			ask(zone, if z.paused then v.MusicResume else v.MusicPause)
 		end
 	end, { {}, { v.MusicResume } })
+	local refusal = refusalOf(ui, box)
 	local list: PanelControls.List
 	list = PanelControls.list(ui, box, {
 		tags = { W.Playing, W.Paused },
@@ -76,13 +134,24 @@ local function zoneOf(ui: PanelUi.Ui, page: Frame, zone: string, ask: (...string
 		onSelect = function(index: number)
 			local key = z.keys[index]
 			local row = list.rows[index]
-			if key ~= nil and row ~= nil then
+			if key ~= nil and row ~= nil and not refused() then
 				ui.pending.row(box, row.row.button, readPlay)
 				ask(zone, v.MusicPick, key)
 			end
 		end,
 	})
-	z = { box = box, skip = pills[1], hold = pills[2], list = list, keys = {}, track = nil, paused = false }
+	z = {
+		box = box,
+		skip = pills[1],
+		hold = pills[2],
+		list = list,
+		keys = {},
+		track = nil,
+		paused = false,
+		dj = dj,
+		refusal = refusal,
+		handed = false,
+	}
 	return z
 end
 
@@ -103,6 +172,7 @@ function PanelMusic.new(
 	local sound = ReplicatedStorage:WaitForChild(N.Other.DalbitSound)
 	local SoundNames = require(sound:WaitForChild(N.Other.SoundNames)) :: SoundNamesApi
 	local LIST, TRACK, PAUSED = SoundNames.Prefix.List, SoundNames.Prefix.Track, SoundNames.Prefix.Paused
+	local HANDED = SoundNames.Prefix.Handed
 	local soundSync: Instance? = nil -- the playlists' state, once it is here
 	local function soundAttr(name: string): unknown
 		return if soundSync ~= nil then soundSync:GetAttribute(name) else nil
@@ -114,6 +184,9 @@ function PanelMusic.new(
 		paused = function(zone: string): string
 			return PendingRules.token(soundAttr(PAUSED .. zone))
 		end,
+		handed = function(zone: string): string
+			return PendingRules.token(soundAttr(HANDED .. zone))
+		end,
 	}
 	local rows: { [string]: Zone } = {}
 	local choice = PanelControls.choice(ui, page, labels, function(index: number)
@@ -123,7 +196,7 @@ function PanelMusic.new(
 		changed()
 	end)
 	for _, zone in zones do
-		rows[zone] = zoneOf(ui, page, zone, ask, reads)
+		rows[zone] = zoneOf(ui, page, zone, ask, reads, changed)
 	end
 	-- each track's title by key (the Panel's TrackTitles, published once)
 	local titleOf: { [string]: string } = {}
@@ -160,9 +233,14 @@ function PanelMusic.new(
 	end)
 
 	return {
-		-- each zone's chosen row, its PAUSE pill
+		-- each zone's chosen row, its PAUSE pill, and its player DJ's row while handed (a refusal shown until handed back)
 		refresh = function()
 			for zone, z in rows do
+				z.handed = soundAttr(HANDED .. zone) == true
+				z.dj.Visible = z.handed
+				if not z.handed then
+					z.refusal.Visible = false
+				end
 				z.paused = soundAttr(PAUSED .. zone) == true
 				z.track = soundAttr(TRACK .. zone)
 				local view = PanelLayout.music(z.keys, titleOf, z.track, z.paused, W, v.MusicPause, v.MusicResume)
