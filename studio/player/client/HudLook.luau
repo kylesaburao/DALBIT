@@ -105,7 +105,6 @@ HudLook.Name = table.freeze({
 	TabHeight = "TabHeight",
 	MainButtonHeight = "MainButtonHeight", -- a view's main action (Primary, SpendMain, RobuxMain)
 	TargetHeight = "TargetHeight", -- every other target: a ring button, a tab, a track option
-	LineHeight = "LineHeight", -- a line of text's height over its size
 	TrackPadding = "TrackPadding",
 	TrackRadius = "TrackRadius",
 	ListRadius = "ListRadius",

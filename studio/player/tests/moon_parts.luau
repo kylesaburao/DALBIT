@@ -100,7 +100,7 @@ test("tiers: every size and role is Kit.Display's; the compact figure is n1's 24
 	for name, role in ROLE do
 		truthy(table.find(roles, role) ~= nil, "Kit.Display.TextRoles has no " .. name)
 	end
-	for name, size in HudNames.TextSize do
+	for name, size in HudNames.TextSizeName do
 		eq(type(D[size .. "TextSize"]), "number", "Kit.Display's " .. name .. "TextSize")
 	end
 	eq(MoonType.figureScale(D, V) * D.TitleTextSize, N1_COMPACT_FIGURE, "the compact figure's px")

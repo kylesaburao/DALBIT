@@ -14,7 +14,8 @@
 --                          default: the Led ring), Tertiary (minor or navigation: words only), Spend (spends MOON),
 --                          Robux (spends Robux, its R$ price on it), Danger (risky or irreversible), SpendMain and
 --                          RobuxMain (Spend and Robux as the view's main action: filled in their colour, MainButtonHeight)
---   HudNames.TextSize.<s>  HudText's text sizes (Kit.Display's <Size>TextSize): Chip, Label, Title, Message, Control
+--   HudNames.TextSizeName.<s>  HudText's text sizes (Kit.Display's <Size>TextSize): Chip, Label, Title, Message,
+--                          Control
 --   HudNames.TextRole.<r>  HudText's text roles (Kit.Display.TextRoles): Primary, Secondary, Disabled, Inverted
 --   HudNames.Attr.<a>      instance attributes: PromptOff (a ProximityPrompt's; true = the house prompt renderer leaves
 --                          it alone), PromptHouse (a ProximityPrompt's house mark, set on the client only by
@@ -28,7 +29,7 @@ export type PillSize = "Small" | "Large"
 export type Motion = "Still" | "Breathe" | "Pulse"
 export type IconSize = "S" | "M" | "Default" | "L"
 export type ButtonRole = "Primary" | "Secondary" | "Tertiary" | "Spend" | "Robux" | "Danger" | "SpendMain" | "RobuxMain"
-export type TextSize = "Chip" | "Label" | "Title" | "Message" | "Control"
+export type TextSizeName = "Chip" | "Label" | "Title" | "Message" | "Control"
 export type TextRole = "Primary" | "Secondary" | "Disabled" | "Inverted"
 
 local State: { Rest: State, Lit: State, Unavailable: State } = table.freeze({
@@ -85,13 +86,13 @@ local ButtonRole: {
 		RobuxMain = "RobuxMain" :: ButtonRole,
 	})
 
-local TextSize: { Chip: TextSize, Label: TextSize, Title: TextSize, Message: TextSize, Control: TextSize } =
+local TextSizeName: { Chip: TextSizeName, Label: TextSizeName, Title: TextSizeName, Message: TextSizeName, Control: TextSizeName } =
 	table.freeze({
-		Chip = "Chip" :: TextSize,
-		Label = "Label" :: TextSize,
-		Title = "Title" :: TextSize,
-		Message = "Message" :: TextSize,
-		Control = "Control" :: TextSize,
+		Chip = "Chip" :: TextSizeName,
+		Label = "Label" :: TextSizeName,
+		Title = "Title" :: TextSizeName,
+		Message = "Message" :: TextSizeName,
+		Control = "Control" :: TextSizeName,
 	})
 
 local TextRole: { Primary: TextRole, Secondary: TextRole, Disabled: TextRole, Inverted: TextRole } = table.freeze({
@@ -113,7 +114,7 @@ return table.freeze({
 	Motion = Motion,
 	IconSize = IconSize,
 	ButtonRole = ButtonRole,
-	TextSize = TextSize,
+	TextSizeName = TextSizeName,
 	TextRole = TextRole,
 	Attr = Attr,
 })

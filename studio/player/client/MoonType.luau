@@ -9,7 +9,7 @@
 --                            Rest), Body (labels, descriptions, hints)
 --   MoonType.Strength.<s>    Full (the tier's own role), Rest (a Primary tier at 55%: a row's label, a card's price),
 --                            Dim (a dimmed name or price, the Disabled role)
---   MoonType.look(tier, strength?) -> Look   { size: HudNames.TextSize, role: HudNames.TextRole }: Figure Title size,
+--   MoonType.look(tier, strength?) -> Look   { size: HudNames.TextSizeName, role: HudNames.TextRole }: Figure Title size,
 --                            Price Message, Item Chip, Title, Tag, Value and Body Label; Figure, Price, Item, Title and
 --                            Value Primary, Tag and Body Secondary; Rest takes Primary to Secondary, Dim any tier to
 --                            Disabled. An unknown tier or strength is the caller's error and raises
@@ -21,7 +21,7 @@ local HudNames = require("./HudNames")
 
 export type Tier = "Figure" | "Price" | "Item" | "Title" | "Tag" | "Value" | "Body"
 export type Strength = "Full" | "Rest" | "Dim"
-export type Look = { size: HudNames.TextSize, role: HudNames.TextRole }
+export type Look = { size: HudNames.TextSizeName, role: HudNames.TextRole }
 
 -- Kit.Display and Kit.MoonPanel, as far as the figure's scale reads them
 export type Display = { TitleTextSize: number }
@@ -52,7 +52,7 @@ local Strength: { Full: Strength, Rest: Strength, Dim: Strength } = table.freeze
 	Dim = "Dim" :: Strength,
 })
 
-local SIZE, ROLE = HudNames.TextSize, HudNames.TextRole
+local SIZE, ROLE = HudNames.TextSizeName, HudNames.TextRole
 
 -- each tier at its Full strength
 local TIERS: { [Tier]: Look } = table.freeze({

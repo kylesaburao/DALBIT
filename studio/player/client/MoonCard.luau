@@ -22,6 +22,8 @@
 --   card.destroy()             its connections ended, its root destroyed.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonCard. Mirror of studio/player/client/MoonCard.luau in the project
 -- folder.
+local Kit = require("../DalbitShared/Kit")
+
 local HudChips = require("./HudChips")
 local HudIcons = require("./HudIcons")
 local HudLook = require("./HudLook")
@@ -74,14 +76,7 @@ MoonCard.State = STATE
 
 -- Kit.Display's spacing as MoonParts reads it
 local function display(): MoonParts.Display
-	return {
-		Unit = HudLook.number(N.Unit),
-		RowGap = HudLook.number(N.RowGap),
-		ChipPaddingX = HudLook.number(N.ChipPaddingX),
-		ChipTextSize = HudLook.number(N.ChipTextSize),
-		LabelHeight = HudLook.number(N.LabelHeight),
-		LineHeight = HudLook.number(N.LineHeight),
-	}
+	return Kit.Display
 end
 
 -- words on a tier, one line, in `parent`
