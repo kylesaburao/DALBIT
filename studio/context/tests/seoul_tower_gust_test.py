@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """GUST's spec and composition (studio/context/seoul_tower_gust.py) on the plan core's real ctx, through the kit's real
-placement, skin, junction, seal, pilaster, band, cap and brackets, each wrapped to record its calls. The collar, whose
-body the kit doesn't have yet, is a recording double returning its documented shape.
+placement, skin, junction, seal, pilaster, band, cap, brackets and collar, each wrapped to record its calls (the
+wrappers carry the real piece's signature, so GUST's accent keyword check sees the kit's).
 Each check names the failure it catches:
 - the blocks rise and touch with no gap, the junction storey a block of its own (a gap or overlap that floats or
   z-fights a block);
@@ -19,6 +19,12 @@ Each check names the failure it catches:
 - each skin runs from the stone under it (the collar's top on block 1, CAP_T over a top cap, the foot over the
   junction) to under its band (a skin under the collar, or an end in a cap face's plane, z-fighting);
 - the junction builds block 3's top band and the storey's caps, and add() builds no band or cap there (twice built);
+- every skin add() runs shares one joint pitch, V.joint_pitch of GUST's joint count at V.JOINT_PITCH, and the
+  joints built stay within JOINT_CAP at the narrow pitch (a skin off the tower's joint lines, or a tower over its
+  joint budget);
+- a skin span is graded exactly when it starts at GRADE_Z or above, and both kinds occur (block 4's reveals not
+  turning BAND, or a lower block's turning);
+- the real collar's built outline is the outline placement meets the drum with (a collar off its placed line);
 - spec() gives the band tops, the collar and its proud solid, and the seal's cut (the face query reading GUST wrong);
 - add() makes every call kit.md's composition names, the eave lines are closed rings and the show lines the kit's
   Nodes (no line count: the kit may switch a role off), and checks() passes;
@@ -38,6 +44,7 @@ Run from the repo root:
     python3 studio/context/tests/seoul_tower_gust_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
+import functools
 import math
 import runpy
 import sys
@@ -46,6 +53,7 @@ from pathlib import Path
 CONTEXT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(CONTEXT))
 PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
+import seoul_rows as SR  # noqa: E402
 import seoul_stadium_dims as SDIM  # noqa: E402
 import seoul_tower_gust as G  # noqa: E402
 import seoul_towerkit_band as KB  # noqa: E402
@@ -66,6 +74,9 @@ FAILS = []
 CALLS = {}                 # piece name -> [(arguments, the piece making the call or None)], filled by the doubles
 OWNER = [None]             # the kit piece running (BY_JUNCTION, BY_PILASTER), so its own bands and caps are told apart
 BY_JUNCTION, BY_PILASTER, BY_PLAN = "junction", "pilaster", "plan"   # BY_PLAN: spec()'s pilaster_plan
+BY_COUNT = "count"         # skins on another sink than check_add's: joints_at_base's dry run and scratch()
+ADD_SINK = [None]          # check_add's sink
+SKIN_KEYS = []             # (z0, joint_pitch, graded) of each skin on ADD_SINK
 
 
 def check(passed, message):
@@ -98,18 +109,23 @@ def _nodes(outline, z):
     return [((p[0], p[1], z), (0.0, 0.0, 0.0)) for p in tuple(outline) + tuple(outline[:1])]
 
 
-def fake_collar(sink, outline, z0, z1, *, holes=()):
-    _record("collar", (z0, z1))
-    return KCO.CollarOut([], tuple(outline), [n[0] for n in _nodes(outline, z1)])
-
-
 REAL_SKIN, REAL_JUNCTION, REAL_PILASTER, REAL_PILASTER_PLAN = KSK.skin, KJ.junction, KFI.pilaster, KFI.pilaster_plan
-REAL_BAND, REAL_CAP, REAL_BRACKETS = KB.band, KC.cap, KBR.brackets
+REAL_BAND, REAL_CAP, REAL_BRACKETS, REAL_COLLAR = KB.band, KC.cap, KBR.brackets, KCO.collar
+BUILT_COLLARS = []         # each CollarOut the real collar returned
 
 
-def wrapped_band(sink, shape, z):
+@functools.wraps(REAL_COLLAR)
+def wrapped_collar(sink, outline, z0, z1, **kw):
+    out = REAL_COLLAR(sink, outline, z0, z1, **kw)
+    _record("collar", (z0, z1))
+    BUILT_COLLARS.append(out)
+    return out
+
+
+@functools.wraps(REAL_BAND)
+def wrapped_band(sink, shape, z, **kw):
     _record("band", z)
-    return REAL_BAND(sink, shape, z)
+    return REAL_BAND(sink, shape, z, **kw)
 
 
 def wrapped_cap(sink, outer, inner, z, *, soffit=False):
@@ -123,14 +139,18 @@ def wrapped_brackets(sink, piers, top_z):
     return REAL_BRACKETS(sink, piers, top_z)
 
 
-def wrapped_skin(sink, face, z0, z1, *, pattern, cuts=()):
-    out = REAL_SKIN(sink, face, z0, z1, pattern=pattern, cuts=cuts)
-    _record("skin", (face, tuple(cuts), z0, z1, out))
+@functools.wraps(REAL_SKIN)
+def wrapped_skin(sink, face, z0, z1, *, pattern, joint_pitch, graded=False, cuts=()):
+    out = REAL_SKIN(sink, face, z0, z1, pattern=pattern, joint_pitch=joint_pitch, graded=graded, cuts=cuts)
+    if sink is ADD_SINK[0]:
+        SKIN_KEYS.append((z0, joint_pitch, graded))
+    _as(None if sink is ADD_SINK[0] else BY_COUNT, lambda: _record("skin", (face, tuple(cuts), z0, z1, out)))
     return out
 
 
-def wrapped_junction(sink, lower, upper, z0, z1):
-    out = _as(BY_JUNCTION, lambda: REAL_JUNCTION(sink, lower, upper, z0, z1))
+@functools.wraps(REAL_JUNCTION)
+def wrapped_junction(sink, lower, upper, z0, z1, **kw):
+    out = _as(BY_JUNCTION, lambda: REAL_JUNCTION(sink, lower, upper, z0, z1, **kw))
     _record("junction", (z0, z1))
     return out
 
@@ -145,7 +165,7 @@ def wrapped_pilaster_plan(face, envelope, z0, z1):
     return _as(BY_PLAN, lambda: REAL_PILASTER_PLAN(face, envelope, z0, z1))
 
 
-DOUBLES = ((KB, "band", wrapped_band), (KC, "cap", wrapped_cap), (KCO, "collar", fake_collar),
+DOUBLES = ((KB, "band", wrapped_band), (KC, "cap", wrapped_cap), (KCO, "collar", wrapped_collar),
            (KBR, "brackets", wrapped_brackets), (KSK, "skin", wrapped_skin), (KJ, "junction", wrapped_junction),
            (KFI, "pilaster", wrapped_pilaster), (KFI, "pilaster_plan", wrapped_pilaster_plan))
 
@@ -254,13 +274,41 @@ def check_skin_ranges(form, skins):
     check(all(f.z0 != G.SPEC.junction[0] for f, _, _, _, _ in skins), "the junction storey gets no skin")
 
 
+def check_joints_and_grading(ctx, rows):
+    s = G.spec(ctx)
+    base, pitch = G.joints_at_base(s), G.joint_pitch(s)
+    metas = rows.decoded()[SR.KEY_META]
+    built = sum(1 for i in range(1, rows.count() + 1)
+                if metas[rows.part(i)[G.PARTS_META] - 1][G.META_COMPONENT] == KSK.COMPONENT_JOINT)
+    pitches = {p for _, p, _ in SKIN_KEYS}
+    within = built <= KV.JOINT_CAP if pitch == KV.JOINT_PITCH else base > KV.JOINT_CAP
+    check(pitches == {pitch} and pitch == KV.joint_pitch(base) and within,
+          "every skin's joint pitch %r is V.joint_pitch of %d joints at JOINT_PITCH (%g), %d joints built, JOINT_CAP %d"
+          % (sorted(pitches), base, KV.JOINT_PITCH, built, KV.JOINT_CAP))
+    graded = [g for _, _, g in SKIN_KEYS]
+    check(all(g == (z0 >= G.GRADE_Z) for z0, _, g in SKIN_KEYS) and any(graded) and not all(graded),
+          "the skins from GRADE_Z %g up are graded (%d of %d)" % (G.GRADE_Z, sum(graded), len(graded)))
+
+
 def check_add(ctx, form):
     CALLS.clear()
-    sink = G.sink_on(ctx.rows())
+    SKIN_KEYS.clear()
+    BUILT_COLLARS.clear()
+    rows = ctx.rows()
+    sink = G.sink_on(rows)
+    ADD_SINK[0] = sink
     out = G.add(ctx, sink)
+    ADD_SINK[0] = None
     counts = sink.counts()
-    print("INFO GUST's parts from the sink (the collar a double, none): %d, %s"
+    print("INFO GUST's parts from the sink: %d, %s"
           % (sum(counts.values()), ", ".join("%s %d" % kv for kv in sorted(counts.items()))))
+    check_joints_and_grading(ctx, rows)
+    meets = KF.meeting_outlines(form, KF.MEETS_COLLAR)
+    built = BUILT_COLLARS[0].outline if len(BUILT_COLLARS) == 1 else ()
+    off = max((math.dist(p, q) for p, q in zip(built, meets[0])), default=math.inf)
+    check(len(meets) == 1 and len(built) == len(meets[0]) and off <= TV.SET,
+          "the built collar's outline is the one placement meets the drum with (corners %.4f apart, SET %g)"
+          % (off, TV.SET))
     skins = gust_calls("skin")
     check_seal_skin(ctx, form, skins)
     check_skin_ranges(form, skins)

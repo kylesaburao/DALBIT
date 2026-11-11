@@ -40,11 +40,20 @@ API
     skin_range(form, i) -> (z0, z1): block i's skin, to the bottom of its band, from: the collar's top on block 1 (no
         skin under the collar); its foot + CAP_T where the block below carries a top cap (its stone z to z + CAP_T);
         its foot over the junction storey (only the junction's soffit, below the foot)
+    GRADE_Z: V.grade_z of GUST, block 4's foot; a skin span from it up is graded (skin(graded=True)).
+    accent(piece) -> {ACCENT: V.accent_metal(GUST)} when the kit piece's signature takes ACCENT, else {}: band,
+        junction and collar get it this way (the seal takes it always)
+    joints_at_base(spec) -> int: GUST's joint parts at V.JOINT_PITCH, the skins run on a throwaway sink and their
+        parts of Meta component seoul_towerkit_skin.COMPONENT_JOINT counted; joint_pitch(spec) -> float:
+        V.joint_pitch of it, computed once per add() and passed to every skin
     add(ctx, sink) -> GustOut(eave_lines, chamfer_lines, pilasters): GUST through the kit: per block the skin of every
-        face (its cuts seoul_towerkit_face.cuts_on over the skin's span), its brackets (none under the seal's width:
+        face (its cuts seoul_towerkit_face.cuts_on over the skin's span, joint_pitch(spec), graded from GRADE_Z up),
+        its brackets (none under the seal's width:
         the seal hangs as a plaque under block 4's band) and its band; the junction storey's shell, which builds block
         3's top band and the caps at the storey itself; a cap on each other block's top, a soffit under each overhang
-        and the roof cap; the collar; the pilasters (seoul_towerkit_fin.pilaster); the seal. Returns the show lines as
+        and the roof cap; the collar round block 1 from the street to its top (no holes: rig columns 005 and 006 rise
+        through it, and the collar has no parameter for a member through its head); the pilasters
+        (seoul_towerkit_fin.pilaster); the seal, in GUST's accent metal. Returns the show lines as
         the kit's Nodes (the bands' eave lines, the junction's band's included, and the skin's chamfer lines) and the
         pilasters as built
     show(sink, runs, out): out's lines as show runs (seoul_towerkit_show.show_line; runs a seoul_towers_lines Runs)
@@ -61,6 +70,7 @@ The suite: python3 studio/context/tests/seoul_tower_gust_test.py
 """
 from __future__ import annotations
 
+import inspect
 import math
 import sys
 from dataclasses import dataclass
@@ -162,6 +172,10 @@ SPEC = GustSpec(key=V.TOWER_GUST, blocks=_blocks(), chamfer=CHAMFER, junction=(J
                 junction_floor=JUNCTION_FLOOR, collar_top=COLLAR_TOP, seal_z=SEAL_Z, pattern=V.PATTERN_BITSAL)
 JUNCTION = next(i for i, b in enumerate(SPEC.blocks) if b.inset > 0)   # the junction storey's block index
 TOP = len(SPEC.blocks) - 1                                              # block 4, the seal's
+GRADE_Z = V.grade_z(SPEC.key)     # height grading: a skin span from here up is graded (its piers' reveals BAND)
+ACCENT = "accent"                 # the kit pieces' keyword for the tower's accent metal (V.accent_metal)
+PARTS_META = SR.FIELDS[SR.KEY_PARTS].index("meta")         # seoul_rows' Parts column naming a part's Meta row
+META_COMPONENT = SR.FIELDS[SR.KEY_META].index("component")  # seoul_rows' Meta column naming its component
 
 
 @dataclass(frozen=True)
@@ -319,6 +333,12 @@ def spec(ctx: Any) -> KSP.TowerSpec:
 
 
 # ---------------------------------------------------------------------------------------------------- add
+def accent(piece: Any) -> dict[str, str]:
+    """The accent keyword for a kit piece that takes it (ACCENT in its signature), else none: band, junction and
+    collar gain the keyword in the kit's next branches."""
+    return {ACCENT: V.accent_metal(SPEC.key)} if ACCENT in inspect.signature(piece).parameters else {}
+
+
 def skin_range(f: F.Form, i: int) -> tuple[float, float]:
     b = f.blocks[i]
     if i == 0:
@@ -334,23 +354,48 @@ def _skin_blocks() -> list[int]:
     return [i for i in range(len(SPEC.blocks)) if i != JUNCTION]
 
 
-def _block(sink: Any, s: KSP.TowerSpec, i: int, seal_at: F.Face) -> tuple[Line | None, list[Line]]:
+def _skin(sink: Any, s: KSP.TowerSpec, i: int, k: int, pitch: float) -> KSK.SkinOut:
+    """Block i's face k skinned over skin_range, graded from GRADE_Z up, its joints at pitch."""
+    face = s.form.faces(i)[k]
+    z0, z1 = skin_range(s.form, i)
+    cuts = FQ.cuts_on(s, i, k, z0, z1) if face.kind == F.FACE_MAIN else ()
+    return KSK.skin(sink, face, z0, z1, pattern=SPEC.pattern, joint_pitch=pitch, graded=z0 >= GRADE_Z, cuts=cuts)
+
+
+def joints_at_base(s: KSP.TowerSpec) -> int:
+    """GUST's joint parts at V.JOINT_PITCH: every skin run on a throwaway sink, its parts under a Meta of component
+    seoul_towerkit_skin.COMPONENT_JOINT counted (the skin places the joints; GUST counts what it builds)."""
+    rows = SR.RowWriter()
+    dry = KSI.Sink(rows, TR.HouseIds(), 0, SPEC.key, SR.STREAM_PERSISTENT)
+    for i in _skin_blocks():
+        for k in range(len(s.form.faces(i))):
+            _skin(dry, s, i, k, V.JOINT_PITCH)
+    metas = rows.decoded()[SR.KEY_META]
+    joint = {m + 1 for m, row in enumerate(metas) if row[META_COMPONENT] == KSK.COMPONENT_JOINT}
+    return sum(1 for p in range(1, rows.count() + 1) if rows.part(p)[PARTS_META] in joint)
+
+
+def joint_pitch(s: KSP.TowerSpec) -> float:
+    """GUST's panel joints' pitch: V.joint_pitch of its joint count at V.JOINT_PITCH."""
+    return V.joint_pitch(joints_at_base(s))
+
+
+def _block(sink: Any, s: KSP.TowerSpec, i: int, seal_at: F.Face, pitch: float) -> tuple[Line | None, list[Line]]:
     """One block's skin and brackets, and its band unless the junction builds it (block 3's); its eave line (None
     for block 3's) and chamfer lines."""
     f = s.form
-    skin_z0, skin_top = skin_range(f, i)
+    skin_top = skin_range(f, i)[1]
     piers: list[KSK.Pier] = []
     chamfers: list[Line] = []
     for k, face in enumerate(f.faces(i)):
-        cuts = FQ.cuts_on(s, i, k, skin_z0, skin_top) if face.kind == F.FACE_MAIN else ()
-        out = KSK.skin(sink, face, skin_z0, skin_top, pattern=SPEC.pattern, cuts=cuts)
+        out = _skin(sink, s, i, k, pitch)
         piers.extend(clear_of_seal(face, out.piers) if face == seal_at else out.piers)
         if face.kind == F.FACE_CHAMFER:
             chamfers.append(out.chamfer_line)
     KBR.brackets(sink, piers, skin_top)
     if i == JUNCTION - 1:
         return None, chamfers
-    return KB.band(sink, f.blocks[i].top, f.blocks[i].z1).eave_line, chamfers   # the Shape: its chamfers lift
+    return KB.band(sink, f.blocks[i].top, f.blocks[i].z1, **accent(KB.band)).eave_line, chamfers   # the Shape: its chamfers lift
 
 
 def overhangs(upper: F.Outline, lower: F.Outline) -> bool:
@@ -376,20 +421,22 @@ def add(ctx: Any, sink: Any) -> GustOut:
     s = spec(ctx)
     f = s.form
     seal_at = seal_face(ctx, f)
+    pitch = joint_pitch(s)
     eaves: list[Line] = []
     chamfers: list[Line] = []
     for i in _skin_blocks():
-        eave, lines = _block(sink, s, i, seal_at)
+        eave, lines = _block(sink, s, i, seal_at, pitch)
         if eave is not None:
             eaves.append(eave)
         chamfers.extend(lines)
     j = f.blocks[JUNCTION]
-    shell = KJ.junction(sink, f.blocks[JUNCTION - 1].top.points, f.blocks[JUNCTION + 1].bottom.points, j.z0, j.z1)
+    shell = KJ.junction(sink, f.blocks[JUNCTION - 1].top.points, f.blocks[JUNCTION + 1].bottom.points, j.z0, j.z1,
+                        **accent(KJ.junction))
     eaves.append(shell.band.eave_line)                      # block 3's top band, the junction's
     _caps(sink, f)
-    KCO.collar(sink, f.blocks[0].bottom.points, STREET, SPEC.collar_top)
+    KCO.collar(sink, f.blocks[0].bottom.points, STREET, SPEC.collar_top, **accent(KCO.collar))
     built = tuple(KFI.pilaster(sink, f.faces(0)[p.face], p.envelope, p.z0, p.z1) for p in pilasters(ctx, f))
-    KSE.seal(sink, seal_centre(seal_at), seal_at.normal, SPEC.key)
+    KSE.seal(sink, seal_centre(seal_at), seal_at.normal, SPEC.key, accent=V.accent_metal(SPEC.key))
     return GustOut(tuple(eaves), tuple(chamfers), built)
 
 
