@@ -155,7 +155,7 @@ ROLE = dict(glazing="lobby_glazing", floor="lobby_floor", ceiling="lobby_ceiling
 # the plates cut round every rig column they meet, COLUMN_GAP clear: the design lobby's
 # (seoul_towers_lobby_design.slabs, seoul_towers_lobby_design_plan.column_holes;
 # seoul_towers_lobby_design_checks.check_rig holds that gap) and the terrace hall's floor and ceiling
-# (seoul_towers_terrace.hall, seoul_towers_terrace_stair.hall_rings)
+# (seoul_towers_terrace.hall, seoul_towers_terrace_hall.hall_rings)
 COLUMN_HOLED = (frozenset(ROLE[k] for k in ("floor", "ceiling", "roof", "neck"))
                 | frozenset(TN.ROLE[k] for k in ("floor", "ceiling")))
 # a design tower's lobby (seoul_towers_lobby_design): its sub-models beside M_SHELL, M_GLAZING, M_CORE and M_FITOUT,
