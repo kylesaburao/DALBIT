@@ -418,3 +418,19 @@ is on main.
 76. The user (2026-11-11): "Note that this is a game which requires 18+ verification, so don't dumb it down. Make it
     closer to an enjoyable experience for adults." Applies to every gameplay design in this brief (the player DJ first,
     THE LINE, TABLESIDE): real depth and adult pacing, no hand-holding, no childish words or feedback.
+
+## Answers, round 15: the player DJ workflow (the user, 2026-11-11)
+
+The workflow (`docs/detail-notes/61/dj-workflow.md`) was written by an Opus planner and refined with an Opus grader over
+three rounds (final A-). It is the player DJ's spec, with these answers:
+
+77. **A turn is 3 songs** (rec).
+78. **A completed turn pays SHIFT** (rec): all its songs, not voted off, not left; it saves a Dj shift whatever the
+    ratings.
+79. **Back-to-back guests: anyone in the hall** (against the rec of DJ-unlocked players and staff only). A guest without
+    the DJ unlock earns nothing; one with it (or staff) earns the JOBs.
+80. **PHONES: included** (rec), a DJ-only monitor per deck with a PHONES LEVEL knob.
+81. The planner's additions stand unless the user objects (told in chat): entry at the booth (the WORK chip becomes JOIN
+    DJ LINE), the 45 s take-the-decks window, the turn cap while the line waits, staff REMOVE AND BAR, PLAYED and REACH
+    marks, the second press to load over an on-air deck, voters fixed at the vote's start. Key lock is tested in
+    TestPlace2 before the build; if it fails, the fallback (no key lock or a narrower fader) goes to the user.
