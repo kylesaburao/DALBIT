@@ -14,7 +14,8 @@
 --     (`receipt:<PurchaseId>`) and a forced save, counted when that save landed; any other (left, never here, a failed
 --     load) is written to their key directly (StoreSaves). Packs grant Moon MOON, never multiplied; a moment is recorded
 --     in the buyer's `owedMoments` and announced on momentBought; a premium item is added to `owned` (with the giver's
---     name as the ribbon when gifted) and a live recipient is notified.
+--     name as the ribbon when gifted) and a live recipient is notified. A pack can be gifted to another player here (both
+--     policies allow it, no Gift pass): the recipient gets the MOON and the buyer none, by the same intent.
 --   Gifts (decision D2): before a gift prompt the buyer's profile saves the intent { recipient, from } by product id;
 --     the receipt sends the grant to that recipient, then writes the buyer's receipt and clears the intent in one write (a
 --     replay after that finds the receipt; the recipient's own write records the PurchaseId in their `receipts`, and a
@@ -267,6 +268,30 @@ function Store.new(d: Deps): Store
 		return grantBuyer(info, key, buyerP, product)
 	end
 
+	-- a pack: MOON to the buyer, or to the recipient of a gift (never multiplied, no Gift pass), with the buyer's receipt
+	-- and the intent cleared in one write
+	local function grantPack(info: StoreTypes.Receipt, key: string, buyerP: any): boolean
+		local pid, buyerId = info.PurchaseId, info.PlayerId
+		local product = tostring(info.ProductId)
+		local moon: number = cfg.Packs[key].Moon
+		local intent = if buyerP ~= nil then buyerP.pendingGifts[product] else nil
+		if intent == nil or intent.recipient == buyerId then
+			local fields = { receipt = pid, bought = moon, intentClear = product }
+			if not writeEntries(buyerId, { { kind = KIND.Pack, id = receiptId(pid), fields = fields } }, pid) then
+				return false
+			end
+			tell(buyerId, { kind = EVENT.Moon, item = key, moon = moon })
+			return true
+		end
+		local fields = { receipt = pid, bought = moon }
+		if not writeEntries(intent.recipient, { { kind = KIND.Pack, id = receiptId(pid), fields = fields } }, pid) then
+			return false
+		end
+		tell(intent.recipient, { kind = EVENT.Moon, item = key, moon = moon, from = intent.from, buyer = buyerId })
+		local marker = { kind = KIND.Receipt, id = receiptId(pid), fields = { receipt = pid, intentClear = product } }
+		return (writeEntries(buyerId, { marker }, pid))
+	end
+
 	local function processBody(info: StoreTypes.Receipt): any
 		local D = d.Decision
 		local pid, buyerId = info.PurchaseId, info.PlayerId
@@ -288,11 +313,7 @@ function Store.new(d: Deps): Store
 		end
 		local landed = false
 		if product.kind == kinds.Pack then
-			local fields = { receipt = pid, bought = cfg.Packs[product.key].Moon }
-			landed = writeEntries(buyerId, { { kind = KIND.Pack, id = receiptId(pid), fields = fields } }, pid)
-			if landed then
-				tell(buyerId, { kind = EVENT.Moon, item = product.key, moon = fields.bought })
-			end
+			landed = grantPack(info, product.key, buyerP)
 		elseif product.kind == kinds.Moment then
 			local fields = { receipt = pid, owed = { kind = product.key, purchaseId = pid } }
 			landed = writeEntries(buyerId, { { kind = KIND.Moment, id = receiptId(pid), fields = fields } }, pid)
@@ -321,6 +342,23 @@ function Store.new(d: Deps): Store
 		return result
 	end
 
+	-- a pack for oneself always; as a gift to another player here when both players' policies allow gifts (no Gift pass)
+	local function canPromptPack(userId: number, recipientId: number?): (boolean, string?)
+		if recipientId == nil then
+			return true, nil
+		end
+		if recipientId == userId then
+			return false, REASON.Self
+		end
+		if d.sessions.live(recipientId) == nil then
+			return false, REASON.NoRecipient
+		end
+		if not policy.mayGift(userId, recipientId) then
+			return false, REASON.GiftOff
+		end
+		return true, nil
+	end
+
 	local function canPrompt(userId: number, kind: string, key: string, recipientId: number?): (boolean, string?)
 		local entry = rules.entry(kind, key)
 		if entry == nil then
@@ -340,6 +378,9 @@ function Store.new(d: Deps): Store
 		if recipientId ~= nil and (kind == kinds.Pass or kind == kinds.Moment) then
 			return false, REASON.NotGiftable
 		end
+		if kind == kinds.Pack then
+			return canPromptPack(userId, recipientId)
+		end
 		if kind == kinds.Pass then
 			return view.passes[key] == nil, if view.passes[key] ~= nil then REASON.Owned else nil
 		elseif kind == kinds.Moment then
@@ -348,7 +389,7 @@ function Store.new(d: Deps): Store
 				return ok, if ok then nil else REASON.Moment
 			end
 			return true, nil
-		elseif kind ~= kinds.Item or (recipientId ~= nil and not rules.giftable(kind)) then
+		elseif kind ~= kinds.Item then
 			return recipientId == nil, if recipientId == nil then nil else REASON.NotGiftable
 		end
 		if recipientId == nil then
@@ -403,7 +444,7 @@ function Store.new(d: Deps): Store
 			d.market.promptPass(player, id)
 			return true, nil
 		end
-		if kind == kinds.Item and not saveIntent(userId, id, recipientId, d.sessions.nameOf(userId)) then
+		if (kind == kinds.Item or kind == kinds.Pack) and not saveIntent(userId, id, recipientId, d.sessions.nameOf(userId)) then
 			d.say("intent:" .. userId, "Store: gift intent of " .. userId .. " not saved: no prompt")
 			return false, REASON.Saving
 		end
