@@ -16,8 +16,6 @@
 -- folder.
 local TweenService = game:GetService("TweenService")
 
-local PADDING_CLASS = "UIPadding" -- the class of a line sheet's inset
-
 local Scope = require("../DalbitShared/Scope")
 local WorkNames = require("../DalbitWork/WorkNames")
 local HudNames = require("./HudNames")
@@ -94,7 +92,7 @@ function WorkPills.new(ui: WorkUi.Ui, state: WorkState.State, gui: ScreenGui, sc
 
 	-- the line pill: words only, so its right inset matches its left
 	local linePill, lineSheet, lineScale = shell(PILL.Line)
-	local lineInset = lineSheet:FindFirstChildOfClass(PADDING_CLASS)
+	local lineInset = lineSheet:FindFirstChildWhichIsA("UIPadding")
 	if lineInset ~= nil then
 		lineInset.PaddingRight = lineInset.PaddingLeft
 	end
