@@ -100,6 +100,39 @@ Kept from b4's list (none with design intent since e25a6f24c) and added to as fi
    the fin-side facets. The rule: each plate seats whole on one face within COPLANAR_SET, re-aimed per the brief's list.
 6. **Pending:** b3's second-pass notes for E, the near-foot slot at GUST and SKY GATE (`/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b3/impl-E.md`).
 
+## Design additions to the approved plan (adopted by the director, 2026-11-11)
+
+From the Seoul analyst's report (`fable-seoul-efficiency.md`, measured shares marked there) and the generators analyst's
+(`fable-generators-efficiency.md`), on top of b4-rust.md's plan:
+1. **Every check is a cached graph node** keyed by its check id, the element's output hash and its neighbours' output
+   hashes, selectable with `seoul --check-id <id>`. A suite is one `seoul --check` over cached outputs and no suite
+   builds a section once the tool switches; the suite rewrites are part of the switch commit.
+2. **Fills never call the set checker per candidate:** a candidate is tested against the keep-out registry (one solid
+   against the registry). `geom::sat` gets prepared solids (polyhedron, face axes and edge directions built once; box
+   against box on its fixed 15 axes), which the registry stores. Roof's rib mitres and pads are ported as keep-out
+   queries first (the Python spent 72% of the lattice build's first 21 s in `mitre.clear`'s per-candidate checks).
+3. **Checks split per element and check id** (Towers per tower, band and check). The run summary prints the ten slowest
+   nodes and the critical path (graph's `RunReport`).
+4. **Pages:** luaupage's pack writes them; `Root.version` comes from the element hashes; a page whose bytes are unchanged
+   isn't rewritten.
+5. **Node outputs are immutable and shared** (no deep copies); a fill node exports the layout facts its checks read
+   (joints, cuts, dropped pieces), so no check rebuilds a layout or re-emits rows.
+6. **One `contacts(a, b)` node** per neighbouring element pair, which every overlap, coplanar and clearance check
+   filters (the per-solid preparation, not the broad phase, was over 60% of a Python sweep).
+7. **`datum`** (context_plan's values, read through `kit` for Plan) is layer 0 now, inside the seoul work; district's
+   street network and Site interface are designed as nodes during seoul's Site section.
+8. Shared crates (`geom`, `graph`, `planar`, `spatial`) take these changes on b5's branches, existing tests kept green;
+   b4 gets each sha. The graph cache is the shared one (the main checkout's `cache/`, `cache::shared_root`).
+
+## Item 5 order (the director, 2026-11-11, from the generators analyst)
+
+1. `datum` now, inside the seoul work; 2. district's street network and Site interface as nodes during seoul's Site
+section, then the rest of district (its six fix-up loops replaced by keep-out placement; `check_traffic` tests loop
+pairs only where their paths come near); 3. one walk-clearance module (a clearance field plus a widest-path pass), then
+npc_approaches and render_plan (`Plan.luau` stays byte-identical through render_plan's rewrite); 4. skygarden and
+skyceiling; 5. render_elevations, if still used. No new "committed pages equal generator output" suite: the graph's
+generated expected diff covers it. The numerics driver is b4's.
+
 ## Live state
 
 - **Landed:** this file and the README row (main 2be6f748d).
