@@ -108,3 +108,11 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
     three towers only. Where a Kit entry the towers use is shared with another building (the stadium, the district),
     the towers get their own entries at the 01 values and the shared entry is unchanged. Surfaces the palette doesn't
     name (paving, planting, water, balustrade glass) keep their ORIGINAL colours.
+20. **The study's code is the build** (the user, 2026-11-11: "the Fable agent itself basically rebuilt the whole thing at
+    a detail level so extremely high that it basically has 0 overlap with the current game build. I want the Fable
+    agent work in"): the towers are rebuilt from the study, not from today's Towers section. The study's build functions
+    (`buildGust`, `buildNeedle`, `buildGate`, `buildPark`, `ceilingArt` in the spec file) are ported to Rust as written,
+    seeded random sequence included. The port is proved by parity: the study exports every piece it draws, per tower
+    (box transforms, triangle faces, blobs, material keys), and the Rust output matches that export within float
+    tolerance. Today's built tower parts are replaced whole. Only each tower's site position and turn come from the
+    plan. Conflicts with the place (the stadium envelope, the part count, how triangles become parts) go to the user.
