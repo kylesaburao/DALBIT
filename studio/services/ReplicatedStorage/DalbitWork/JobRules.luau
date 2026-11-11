@@ -1,7 +1,8 @@
 --!strict
 -- The roles' jobs as rules (6c-design.md decisions 8-11): a ticket's cook method and its steps, a step's check, the
 -- pass's plates and rail, and a drink's mix and how it looks. Pure Luau on plain values, no game access; its only
--- requires are WorkNames and WorkConfig (types only), so the offline tests drive it
+-- requires are WorkNames, WorkGearRules and WorkGearNames (the offers' tools and targets) and WorkConfig (types only), so the
+-- offline tests drive it
 -- (studio/services/ReplicatedStorage/DalbitWork/tests/jobs.luau).
 -- ModuleScript at ReplicatedStorage.DalbitWork.JobRules.
 --
@@ -23,7 +24,8 @@
 --   JobRules.dish(ticket, menu)             -- the word a ticket shows as a plate: its basket's first item by key, or
 --                                           -- its first kitchen class by name for an NPC party's
 --   JobRules.plates(tickets, seed)          -- the pass's plates: the Ready tickets' ids in a shuffled order (the match
---                                           -- is the job: the rail keeps the tickets' own order), stable for a seed
+--                                           -- is the job: the rail keeps the tickets' own order), stable for a seed. The
+--                                           -- seed is the pass's (Jobs holds one), so every PASS worker sees one pass
 --   JobRules.match(plateId, ticketId)       -- a plate goes with its own ticket
 --   JobRules.mix(item, taps, method, config) -- how the drink comes out: WorkNames.Look's Right, Off (the taps are
 --                                           -- wrong) or Cloudy (only the method is); an item with no recipe is Right
@@ -48,7 +50,24 @@
 --                                           -- = { { key, at, start } }, held = { key, at, turn, take, acted }? }): with no job
 --                                           -- and the Grill verb, GRILL at each table with start; holding a GrillFor job, TURN
 --                                           -- and TAKE at its table as held.turn and held.take say, and GRILL DONE once
---                                           -- held.acted; each of these carries key
+--                                           -- held.acted; each of these carries key.
+--                                           -- The tools (brief 61 item 88; mech-design.md sections 2 and 3): an offer slice 1
+--                                           -- converts names its target (a WorkGearRules.targetKey) and its tool
+--                                           -- (WorkGearRules.toolFor; nil when any work tool does): COOK on any Slip; a step on
+--                                           -- Food:<ticket> with its method's tool; RUN in two presses, TRAY on
+--                                           -- PassTray:<ticket> for each of s.runTickets (the open Lift jobs' tickets; its id is
+--                                           -- the target key, at the rail) and, holding the Lift job, TRAY on the LiftRack at the
+--                                           -- lift; TAKE TRAY by s.carry (CarryOpen: pass a PassTray offer, rack a LiftRack one,
+--                                           -- each id its target key; prompt the untargeted one, id Carry); DELIVER on
+--                                           -- Table:<s.tableKey> (an id-less Table when the ticket has no table key) when
+--                                           -- s.heldFrom (the held ticket's JobRules.carryFrom) is set; a bar lane's DELIVER
+--                                           -- (heldFrom nil) keeps its prompt, as its TAKE TRAY does. RUN's and
+--                                           -- DELIVER's offers carry ticket. Every other offer has no target and no tool, so it
+--                                           -- keeps its prompt; s.runTickets nil gives one untargeted RUN at the lift, s.carry nil
+--                                           -- one untargeted TAKE TRAY
+--   JobRules.carryFrom(ticket, kitchenZone) -- the target kind a Carry of this ticket is taken at: LiftRack for a tray
+--                                           -- that rides the service lift (ticket.lift), PassTray for the kitchen's lane
+--                                           -- (ticket.lane == kitchenZone), nil for a bar lane's (its prompt stays)
 --   JobRules.card(job, ticket, cook, menu, config, number, extra) -- the job card: { verb, dish, steps?, step?, table?,
 --                                           -- key?, look?, called?, done? } (extra: { look, called, done }), nil with no job;
 --                                           -- a held GRILL FOR GUESTS reads the Grill verb with its table's number, done once
@@ -64,19 +83,43 @@
 --   JobRules.dropLanded(phrases, pressAt, padSeconds, tolerance) -- a RISER pressed at song second pressAt, its effect
 --                                           -- running padSeconds, lands on a phrase start when one of phrases (the song
 --                                           -- seconds of each phrase start) is within tolerance seconds of where it ends
--- Types: Ticket, Menu, Progress, Job, Offer, AtPlaces, GrillTable, GrillHeld, GrillState, OfferState, Extra, Card, Plate, RailTicket, PassCard.
+-- Types: Ticket, Menu, Progress, Job, Offer, AtPlaces, GrillTable, GrillHeld, GrillState, CarryOpen, OfferState, Extra,
+-- Card, Plate, RailTicket, PassCard.
 local WorkConfig = require("./WorkConfig")
+local WorkGearNames = require("./WorkGearNames")
+local WorkGearRules = require("./WorkGearRules")
 local WorkNames = require("./WorkNames")
 
 local Kind, Verb, OfferName, OfferId = WorkNames.Kind, WorkNames.Verb, WorkNames.Offer, WorkNames.OfferId
+local Target = WorkGearNames.Target
+local targetKey, toolFor = WorkGearRules.targetKey, WorkGearRules.toolFor
 
 local JobRules = {}
 
-export type Ticket = { id: number, key: any?, items: { [string]: number }?, payload: any?, isPlayer: boolean? }
+export type Ticket = {
+	id: number,
+	key: any?,
+	items: { [string]: number }?,
+	payload: any?,
+	isPlayer: boolean?,
+	lift: boolean?,
+	lane: string?,
+}
 export type Menu = { [string]: string }
 export type Progress = { method: string, i: number }
 export type Job = { kind: string, ticket: number?, waiting: boolean? }
-export type Offer = { id: string, verb: string, at: any, step: string?, hold: number?, glow: boolean?, key: string? }
+export type Offer = {
+	id: string,
+	verb: string,
+	at: any,
+	step: string?,
+	hold: number?,
+	glow: boolean?,
+	key: string?,
+	tool: string?,
+	target: string?,
+	ticket: number?,
+}
 export type AtPlaces = {
 	rail: any?,
 	lift: any?,
@@ -89,6 +132,8 @@ export type AtPlaces = {
 export type GrillTable = { key: string, at: any, start: boolean }
 export type GrillHeld = { key: string, at: any, turn: boolean, take: boolean, acted: boolean }
 export type GrillState = { tables: { GrillTable }, held: GrillHeld? }
+-- the open Carries a player may take, by where they are taken: at the pass, off the lift's rack, or by its prompt (no target)
+export type CarryOpen = { pass: boolean, rack: boolean, prompt: boolean }
 export type OfferState = {
 	verbs: { [string]: boolean },
 	job: Job?,
@@ -97,6 +142,10 @@ export type OfferState = {
 	glow: boolean?,
 	at: AtPlaces?,
 	grill: GrillState?,
+	runTickets: { number }?,
+	carry: CarryOpen?,
+	tableKey: string?,
+	heldFrom: string?,
 }
 export type Extra = { look: string?, called: boolean?, done: boolean? }
 export type Card = {
@@ -325,11 +374,12 @@ local function offerAt(out: { Offer }, id: string, verb: string, where: any?, ex
 	local o: Offer = { id = id, verb = verb, at = where }
 	if extra ~= nil then
 		o.step, o.hold, o.glow, o.key = extra.step, extra.hold, extra.glow, extra.key
+		o.tool, o.target, o.ticket = extra.tool, extra.target, extra.ticket
 	end
 	table.insert(out, o)
 end
 
--- the next prompt of the job in hand: its next cook step, DELIVER at the table, MIX at the bar
+-- the next prompt of the job in hand: its next cook step, DELIVER at the table, RUN's load at the lift, MIX at the bar
 local function heldOffers(out: { Offer }, s: OfferState, job: Job, at: AtPlaces, config: CookConfig)
 	if job.kind == Kind.Cook and s.cook ~= nil then
 		local steps, station = JobRules.steps(s.cook.method, config)
@@ -340,11 +390,31 @@ local function heldOffers(out: { Offer }, s: OfferState, job: Job, at: AtPlaces,
 				string.format(OfferId.Step, tostring(job.ticket), s.cook.i),
 				OfferName.Step,
 				at.station(station),
-				{ step = step, hold = JobRules.holdOf(step, config) }
+				{
+					step = step,
+					hold = JobRules.holdOf(step, config),
+					tool = toolFor(OfferName.Step, step, s.cook.method),
+					target = targetKey(Target.Food, tostring(job.ticket)),
+				}
 			)
 		end
 	elseif job.kind == Kind.Carry then
-		offerAt(out, string.format(OfferId.Deliver, tostring(job.ticket)), OfferName.Deliver, at.table)
+		local id = string.format(OfferId.Deliver, tostring(job.ticket))
+		if s.heldFrom ~= nil then
+			offerAt(out, id, OfferName.Deliver, at.table, {
+				tool = toolFor(OfferName.Deliver),
+				target = targetKey(Target.Table, s.tableKey),
+				ticket = job.ticket,
+			})
+		else
+			offerAt(out, id, OfferName.Deliver, at.table, { ticket = job.ticket })
+		end
+	elseif job.kind == Kind.Lift then
+		offerAt(out, OfferName.Run, OfferName.Run, at.lift, {
+			tool = toolFor(OfferName.Run),
+			target = targetKey(Target.LiftRack),
+			ticket = job.ticket,
+		})
 	elseif job.kind == Kind.Plate and s.verbs[Verb.Mix] == true then
 		offerAt(out, OfferName.Mix, OfferName.Mix, at.bar)
 	end
@@ -373,6 +443,67 @@ local function grillStartOffers(out: { Offer }, tables: { GrillTable })
 	end
 end
 
+-- RUN's first press: TRAY on each open Lift job's tray at the pass; with no tickets given, one untargeted RUN at the lift
+local function runOffers(out: { Offer }, s: OfferState, at: AtPlaces)
+	if s.runTickets == nil then
+		local open = s.open or {}
+		if open[Kind.Lift] == true then
+			offerAt(out, OfferName.Run, OfferName.Run, at.lift)
+		end
+		return
+	end
+	for _, ticket in s.runTickets do
+		local target = targetKey(Target.PassTray, tostring(ticket))
+		offerAt(
+			out,
+			target,
+			OfferName.Run,
+			at.rail,
+			{ tool = toolFor(OfferName.Run), target = target, ticket = ticket }
+		)
+	end
+end
+
+-- TAKE TRAY: at the pass, off the lift's rack, or its prompt (no target); with no CarryOpen given, one untargeted prompt
+local function carryOffers(out: { Offer }, s: OfferState, at: AtPlaces)
+	local glow = if s.glow == true then true else nil
+	local c = s.carry
+	if c == nil then
+		local open = s.open or {}
+		if open[Kind.Carry] == true then
+			offerAt(out, OfferName.Carry, OfferName.Carry, at.pickup, { glow = glow })
+		end
+		return
+	end
+	local kinds: { string } = {}
+	if c.pass then
+		table.insert(kinds, Target.PassTray)
+	end
+	if c.rack then
+		table.insert(kinds, Target.LiftRack)
+	end
+	for _, kind in kinds do
+		local target = targetKey(kind)
+		offerAt(
+			out,
+			target,
+			OfferName.Carry,
+			at.pickup,
+			{ glow = glow, tool = toolFor(OfferName.Carry), target = target }
+		)
+	end
+	if c.prompt then
+		offerAt(out, OfferName.Carry, OfferName.Carry, at.pickup, { glow = glow })
+	end
+end
+
+function JobRules.carryFrom(ticket: Ticket, kitchenZone: string): string?
+	if ticket.lift == true then
+		return Target.LiftRack
+	end
+	return if ticket.lane == kitchenZone then Target.PassTray else nil
+end
+
 function JobRules.offers(s: OfferState, config: CookConfig): { Offer }
 	local out: { Offer } = {}
 	local at: AtPlaces = s.at or {}
@@ -385,14 +516,19 @@ function JobRules.offers(s: OfferState, config: CookConfig): { Offer }
 	end
 	local open = s.open or {}
 	if s.verbs[Verb.Cook] == true and open[Kind.Cook] == true then
-		offerAt(out, OfferName.Cook, OfferName.Cook, at.rail)
+		offerAt(
+			out,
+			OfferName.Cook,
+			OfferName.Cook,
+			at.rail,
+			{ tool = toolFor(OfferName.Cook), target = targetKey(Target.Slip) }
+		)
 	end
-	if s.verbs[Verb.Run] == true and open[Kind.Lift] == true then
-		offerAt(out, OfferName.Run, OfferName.Run, at.lift)
+	if s.verbs[Verb.Run] == true then
+		runOffers(out, s, at)
 	end
-	if s.verbs[Verb.Carry] == true and open[Kind.Carry] == true then
-		local glow = if s.glow == true then true else nil
-		offerAt(out, OfferName.Carry, OfferName.Carry, at.pickup, { glow = glow })
+	if s.verbs[Verb.Carry] == true then
+		carryOffers(out, s, at)
 	end
 	if s.verbs[Verb.Grill] == true and s.grill ~= nil then
 		grillStartOffers(out, s.grill.tables)

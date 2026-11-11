@@ -6,7 +6,7 @@
 -- its post. Life owns the posts and pickups, so the places a player works are read here (postOf, liftLoad), and the
 -- service car's trays (unload).
 --
---   LifeClock.init()      -- at start: StaffBus.clockIn, clockOut, postOf, liftLoad and unload filled (greet is
+--   LifeClock.init()      -- at start: StaffBus.clockIn, clockOut, postOf, liftLoad, lowerPickup and unload filled (greet is
 --                         -- LifeHost's: it owns the host's queue)
 --   LifeClock.unpost(r)   -- a posted worker (no queue machine) leaves its post: its busy mark and hold dropped, the
 --                         -- host's body unset, a walker loop of its own started once
@@ -156,6 +156,9 @@ function LifeClock.init()
 	StaffBus.clockOut = clockOut
 	StaffBus.postOf = postOf
 	StaffBus.liftLoad = LifePlaces.liftLoad
+	StaffBus.lowerPickup = function(): Vector3?
+		return LifePlaces.landing(Kit.Lifts.LOWER)
+	end
 	StaffBus.unload = unload
 end
 
