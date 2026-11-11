@@ -302,6 +302,13 @@ show the three stone towers round the drum from the arrival, from above and NEED
   their own side (turns of 6.2 to 6.7 degrees), plates whole on stone at z 74 to 79, level with NEEDLE's fin-side
   plates. SKY GATE's rig column 004 is housed in a stone pilaster like GUST's (b2), and the SKY GATE to NEEDLE run
   keeps its straight line, landing on the pilaster's side at about 77.8.
+- **GUST's junction is inline with block 4** (the user, on a capture of the recessed glass junction: "I wasn't
+  expecting this disjointness. I was expected the kbbq 2 floors would be inline with the structure of the top section
+  in gust"). This replaces the set-in glass storey. Block 4 starts at 1,988 with its own outline and turn, flush, and
+  its piers and slots run unbroken through MOONLIGHT's two floors; block 3's top band sits under it as at every other
+  step. The floors read from inside the skin: the slab edges at MOONLIGHT's floor levels behind the glass and the X
+  accent as the lattice screens in those two floors' slots (dark bronze, in place of bitsal there). The shell behind
+  stays empty until item 18.
 - **GUST's junction is MOONLIGHT's full storey** (the user: "Full 92"): 1,988 to 2,080, its floor on MOONLIGHT's floor
   level; block 4 starts above it. This replaces item 15's 2,000 to 2,045.
 - **The terrace is rebuilt on the collar's top** (the user: "Rebuild on the collar top"): a 25-wide ledge at 67 round
