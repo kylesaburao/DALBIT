@@ -17,6 +17,8 @@ journal from byte 0, and the state's server.snapshot says which happened and why
 
 It also runs `mcheck flush` (flush.py: --mcheck names the binary, --flush-delay-s shortens the window for a test) and
 reads the progress branch's files every speed.SPEED_S for the speed view (speed.py: --progress names the worktree).
+The reconciler (watch.py) runs every watch.RECONCILE_S: --lock-path names the machine-lock pool and --places-cmd the
+places command, so a test touches neither real one.
 
 --port 0 takes a free port. Once serving it prints LISTENING with the port, so a test can read it.
 --once folds every journal from byte 0, prints the folded state (tasks, needs_user, journals) as JSON and exits; it
@@ -30,6 +32,7 @@ import http.server
 import json
 import os
 import queue
+import shlex
 import signal
 import sys
 import threading
@@ -41,7 +44,9 @@ import events as ev  # noqa: E402
 import flush  # noqa: E402
 import hub as hub_mod  # noqa: E402
 import journal  # noqa: E402
+import observe  # noqa: E402
 import speed  # noqa: E402
+import watch  # noqa: E402
 
 HOST = "127.0.0.1"
 PORT = 34900
@@ -203,7 +208,10 @@ class App:
                                      lambda state: self.hub.set_part(PART_FLUSH, state), args.flush_delay_s)
         self.hub.on_event.append(self.flusher.arm)
         self.speed = speed.SpeedReader(root, args.progress)
-        self.loops: list = [(POLL_S, self._tail_once), (speed.SPEED_S, self._speed_once)]
+        places = shlex.split(args.places_cmd) if args.places_cmd is not None else list(observe.PLACES_COMMAND)
+        self.watch = watch.Watch(root, self.hub, args.lock_path, places)
+        self.loops: list = [(POLL_S, self._tail_once), (speed.SPEED_S, self._speed_once),
+                            (watch.RECONCILE_S, self.watch.reconcile), (observe.PLACES_S, self.watch.places)]
 
     def _tail_once(self) -> None:
         self.tail.poll()
@@ -258,6 +266,8 @@ def main(argv: list) -> int:
     parser.add_argument("--mcheck", default=flush.MCHECK, help="the mcheck binary the flush runs")
     parser.add_argument("--flush-delay-s", type=float, default=flush.FLUSH_DELAY_S, help="the flush window (tests)")
     parser.add_argument("--progress", help="the progress worktree (default: beside the main checkout)")
+    parser.add_argument("--lock-path", default=observe.machine_lock.FULL_RUN_LOCK, help="the machine-lock pool's path")
+    parser.add_argument("--places-cmd", help="the places command (default: tools/director/places.sh status)")
     args = parser.parse_args(argv)
     root = os.path.abspath(args.root) if args.root else journal.find_root()
     if args.once:
