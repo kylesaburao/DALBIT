@@ -1,8 +1,9 @@
 --!strict
 -- The points toast (README section 30; brief 36 panel 16): each Toast (the profile server's words, "+20 MOON MEAL", in
 -- their own case: Kit's capitals, a player's name as typed) shows as a pill with its glyph (MoonToastRules: a MOON
--- change the crescent, a gift the gift glyph, other words none), ScreenMargin under the top bar, centred on the screen
--- or, while the MOON panel is open, in the strip left of it (MoonRules.toastX), fading in and out over ToastFade and
+-- change the crescent, a gift the gift glyph, other words none), ScreenMargin under the top bar centred on the screen
+-- or, while the MOON panel is open, centred in the topbar strip above it (MoonLayout.toastSlot), fading in and out over
+-- ToastFade and
 -- shown ToastSeconds; one at a time in order, and none while the staff's banner holds the top of the screen
 -- (MoonRules.push, by SkySync's banner attribute, Kit.MoonPanel.BannerAttribute). Words that aren't text are dropped
 -- with a warning, once per type.
@@ -17,9 +18,9 @@
 -- margins, where it spills least, with a warning of that width and the room, once. A notice reports once whether it
 -- was seen: true the moment it has been in view (on the GUI, not hidden, before its fade out) for ToastSeconds in
 -- all, the time a points toast gets (FlashNoticeRules.sighting); false once it has gone if its show ended short of that.
---   MoonToast.new(gui, look, state, V, sync, panelLeft) -> Toast
---       gui the panel's ScreenGui, look MoonLook's, state MoonHudState's (its HUD scale), V Kit.MoonPanel by name, sync
---       ReplicatedStorage.SkySync, panelLeft() the open panel's left edge in screen px (nil while closed: MoonPanel.left)
+--   MoonToast.new(gui, look, state, V, sync) -> Toast
+--       gui the panel's ScreenGui, look MoonLook's, state MoonHudState's (open, its HUD scale and the GUI's top inset, as
+--       MoonPanel.layout wrote them), V Kit.MoonPanel by name, sync ReplicatedStorage.SkySync
 --   toast.show(words)   queues the server's words (the Toast RemoteEvent's argument)
 --   toast.fits(forms) -> boolean   whether a notice of forms { full, tight } would show now (FlashNoticeRules.pick, at
 --                       either size); yields while measuring them
@@ -40,6 +41,7 @@ local HudLook = require("./HudLook")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
 local MoonHudState = require("./MoonHudState")
+local MoonLayout = require("./MoonLayout")
 local MoonLook = require("./MoonLook")
 local MoonNames = require("./MoonNames")
 local MoonRules = require("./MoonRules")
@@ -120,14 +122,7 @@ local function wrap(look: MoonLook.Look, words: string, icon: string?, s: number
 	return p, pill
 end
 
-function MoonToast.new(
-	gui: ScreenGui,
-	look: MoonLook.Look,
-	state: MoonHudState.State,
-	V: any,
-	sync: Instance,
-	panelLeft: () -> number?
-): Toast
+function MoonToast.new(gui: ScreenGui, look: MoonLook.Look, state: MoonHudState.State, V: any, sync: Instance): Toast
 	local queue = MoonRules.queue()
 	local fade = TweenInfo.new(V.ToastFade, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	local Kit = sharedKit()
@@ -154,13 +149,13 @@ function MoonToast.new(
 	-- (FlashNoticeRules.pick)
 	local function pick(forms: FlashNoticeRules.Forms): (string?, boolean)
 		local s = state.hudScale
-		local left = panelLeft()
 		local padX = HudLook.number(HudLook.Name.PillLargePaddingX)
 		local fullW = MoonRules.toastWidth(atChip[forms.full], padX, look.ringWidth, s)
-		local room = MoonRules.toastRoom(gui.AbsoluteSize.X, left, s, V)
+		-- the strip the toast stands in spans the screen, open or closed
+		local room = MoonRules.toastRoom(gui.AbsoluteSize.X, nil, s, V)
 		local tightW = MoonRules.toastWidth(atChip[forms.tight], padX, look.ringWidth, s)
 		local tightSmallW = MoonRules.toastWidth(atLabel[forms.tight], padX, look.ringWidth, s)
-		local words, small = FlashNoticeRules.pick(forms, fullW, tightW, tightSmallW, room, left ~= nil)
+		local words, small = FlashNoticeRules.pick(forms, fullW, tightW, tightSmallW, room, state.open)
 		if words == forms.tight and tightSmallW > room and not spilled then
 			spilled = true
 			warn(string.format("%s: %s is %.0f px on %.0f px of room", MODULE, forms.tight, tightSmallW, room))
@@ -208,7 +203,8 @@ function MoonToast.new(
 		watchSight(now)
 	end
 
-	-- ScreenMargin under the top bar, centred on the screen, or in the strip left of the open panel (MoonRules.toastX)
+	-- ScreenMargin under the top bar, centred on the screen, or centred in the topbar strip over the open panel
+	-- (MoonLayout.toastSlot)
 	function toast.place()
 		local now = shown
 		if now == nil then
@@ -219,8 +215,16 @@ function MoonToast.new(
 		end
 		local p = now.group
 		local s = state.hudScale
-		local w = p.AbsoluteSize.X -- the wrapper's width on screen, its UIScale applied
-		p.Position = UDim2.fromOffset(MoonRules.toastX(gui.AbsoluteSize.X, w, panelLeft(), s, V), V.ScreenMargin * s)
+		local size = p.AbsoluteSize -- the wrapper's size on screen, its UIScale applied
+		local x, y = MoonLayout.toastSlot(
+			gui.AbsoluteSize.X,
+			{ width = size.X, height = size.Y },
+			state.open,
+			state.topInset,
+			s,
+			V
+		)
+		p.Position = UDim2.fromOffset(x, y)
 	end
 
 	local function play(t: MoonRules.Toast, now: number, forms: FlashNoticeRules.Forms?, sight: Sight?)

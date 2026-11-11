@@ -202,6 +202,74 @@ test("CONFIRM with the worst-case MOON price fits ConfirmWidth at the ITEM tier"
 	assert(V.ConfirmWidth % D.Unit == 0, "ConfirmWidth is off the grid")
 end)
 
+test("the disc column as EdgeSlot stands it: one column, and two on a phone", function()
+	-- 1280 x 600 under a 58 topbar: a GUI 542 tall at s 600 / 720; six discs fit one column at ButtonGap
+	local s = 600 / 720
+	local one = MoonLayout.discColumn(1280, 542, s, 6, D)
+	near(one.left, 1280 - 16 * s - 64 * s, PX_TOL, "one column's left")
+	near(one.gap, 16 * s, PX_TOL, "ButtonGap")
+	-- a phone's safe GUI 750 x 325 at s 0.7: seven discs don't fit at ButtonGap (5 rows) nor RowGap (6 rows), so two
+	-- columns RowGap apart: 750 - 11.2 (margin) - 50.4 (a pitch) - 44.8 (a disc) = 643.6
+	local two = MoonLayout.discColumn(750, 325, 0.7, 7, D)
+	near(two.left, 643.6, PX_TOL, "two columns' left")
+	near(two.gap, 5.6, PX_TOL, "RowGap")
+end)
+
+test("the wide panel's origin: ScreenMargin in and under the top inset, or flush to a wider inset", function()
+	local x, y = MoonLayout.wideOrigin(DESKTOP, 1, D)
+	eq(x, 16, "desktop left")
+	eq(y, 74, "desktop top (the Shop board's 74)")
+	x, y = MoonLayout.wideOrigin({ top = 58, left = 47, right = 0, bottom = 0 }, 1.2, D)
+	eq(x, 47, "a wider left inset")
+	near(y, 58 + 19.2, PX_TOL, "ScreenMargin at s 1.2")
+end)
+
+test("tabSize: Full the room, Pane the room's width by its rows, Content its rows from the header's floor", function()
+	local SZ = MoonLayout.Sizing
+	local room = { width = 1168, height = 630 }
+	local w, h = MoonLayout.tabSize(SZ.Full, { width = 300, height = 200 }, 700, room, V)
+	eq(w, 1168, "Full width")
+	eq(h, 630, "Full height")
+	w, h = MoonLayout.tabSize(SZ.Pane, { width = 300, height = 400 }, 700, room, V)
+	eq(w, 1168, "Pane width")
+	eq(h, 400, "Pane height")
+	w, h = MoonLayout.tabSize(SZ.Content, { width = 500, height = 900 }, 700, room, V)
+	eq(w, 880, "Content at HeaderMinWidth")
+	eq(h, 630, "Content cut at the full height")
+	w = MoonLayout.tabSize(SZ.Content, { width = 500, height = 300 }, 940, room, V)
+	eq(w, 940, "Content at a header grown by its figure")
+	w, h = MoonLayout.tabSize(SZ.Content, { width = 1000, height = 281 }, 700, room, V)
+	eq(w, 1000, "Content at its rows' width")
+	eq(h, 281, "Content at its rows' height")
+	eq(MoonLayout.tabSize(SZ.Content, { width = 1300, height = 281 }, 700, room, V), 1168, "never past the room")
+end)
+
+test("contentColumns: the longest label, LabelValueGap and the longest value per group", function()
+	local widths = MoonLayout.contentColumns({
+		{ labels = { 100, 140 }, values = { 30, 60 } },
+		{ labels = { 80 }, values = { 20 } },
+	}, V)
+	eq(widths[1], 140 + 24 + 60, "the first group")
+	eq(widths[2], 80 + 24 + 20, "the second group")
+end)
+
+test("figure: grouped up to 9,999,999, in millions from 10,000,000", function()
+	eq(MoonLayout.figure(1240, V), "1,240", "1,240")
+	eq(MoonLayout.figure(9999999, V), "9,999,999", "the worst case grouped")
+	eq(MoonLayout.figure(10000000, V), "10.0M", "the first in millions")
+end)
+
+test("toastSlot: closed ScreenMargin under the inset, open centred in the topbar strip", function()
+	local x, y = MoonLayout.toastSlot(1280, { width = 200, height = 40 }, false, 58, 1, D)
+	eq(x, 640, "closed: centred")
+	eq(y, 16, "closed: ScreenMargin under the inset")
+	x, y = MoonLayout.toastSlot(1280, { width = 200, height = 40 }, true, 58, 1, D)
+	eq(x, 640, "open: centred")
+	eq(y, -49, "open: centred in the 58 px strip above the GUI's origin")
+	x = MoonLayout.toastSlot(300, { width = 400, height = 40 }, true, 58, 1, D)
+	eq(x, 216, "a toast wider than the screen keeps ScreenMargin at its left")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("moon_layout: " .. table.concat(failed, "; "))

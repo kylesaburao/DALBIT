@@ -23,8 +23,33 @@
 --                                             in where the inset is smaller, on its left, top and bottom; its right
 --                                             edge the disc column's gap short of the column's left edge (`disc`:
 --                                             EdgeSlot's placed discs, read at run time)
+--   MoonLayout.discColumn(screenW, screenH, s, count, E) -> DiscColumn   where EdgeSlot stands `count` present discs on
+--                                             a ScreenGui screenW x screenH (device px) at HUD scale s: the innermost
+--                                             column's left edge and the gap between discs (E: EdgeSlot.Spacing)
+--   MoonLayout.wideOrigin(insets, s, D) -> (x, y)   the wide panel's top-left in the viewport's device px: ScreenMargin
+--                                             x s in from the left (or flush to a wider safe inset), ScreenMargin x s
+--                                             under the top inset
+--   MoonLayout.Sizing.<z>                     Full, Pane, Content: how a tab sizes the panel (MoonTabs.register)
+--   MoonLayout.tabSize(sizing, content, headerW, room, V) -> (w, h)   the wide panel's size in reference px for a tab
+--                                             of that sizing: Full the room's width and height; Pane the room's width
+--                                             and the content's height; Content the widest of HeaderMinWidth, the
+--                                             header's own width (headerW: MOON, the figure and the tab track) and the
+--                                             content's, by the content's height; never past the room (`room`: the
+--                                             panel's width and full height; `content`: the tab's measured size)
+--   MoonLayout.contentColumns(groups, V) -> { px }   each group's width in a content-sized tab: its longest label,
+--                                             LabelValueGap, its longest value (each group { labels, values } of
+--                                             measured widths)
+--   MoonLayout.figure(n, T) -> words          the balance's figure: grouped ("9,999,999"), or from FigureCompactFrom
+--                                             in millions by FigureCompactFormat ("10.0M")
+--   MoonLayout.toastSlot(screenW, toast, open, topInset, s, D) -> (x, y)   the points toast's top centre in the
+--                                             panel's ScreenGui (its origin under the top inset): closed, centred
+--                                             ScreenMargin x s under the inset; open, centred in the topbar strip
+--                                             above the panel (`toast`: its size, device px), kept ScreenMargin x s
+--                                             inside the screen's sides
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonLayout. Mirror of studio/player/client/MoonLayout.luau in the
 -- project folder.
+local EdgeSlot = require("./EdgeSlot")
+local MoonRules = require("./MoonRules")
 local SettingsRules = require("./SettingsRules")
 
 -- Kit.Display's spacing system, as far as the layout reads it
@@ -48,6 +73,8 @@ export type Panel = {
 	GridMax: number,
 	PaneWidth: number,
 	ColumnGap: number,
+	HeaderMinWidth: number,
+	LabelValueGap: number,
 }
 
 export type Mode = "Wide" | "Compact"
@@ -57,15 +84,34 @@ export type Rect = { x: number, y: number, width: number, height: number }
 -- the edge disc column as EdgeSlot placed it, device px: its left edge from the viewport's left, and its gap between
 -- discs (ButtonGap, or RowGap where the column tightens), kept between the column and the panel too
 export type DiscColumn = { left: number, gap: number }
+export type Sizing = "Full" | "Pane" | "Content"
+-- a size in px (reference px for the panel and its content, device px for the toast)
+export type Size = { width: number, height: number }
+-- a content-sized tab's group: its labels' and values' measured widths
+export type Group = { labels: { number }, values: { number } }
+-- Kit.MoonPanel's figure words, as far as MoonLayout.figure reads them
+export type FigureWords = {
+	Thousands: string,
+	FigureCompactFrom: number,
+	FigureCompactUnit: number,
+	FigureCompactFormat: string,
+}
 
-local MODE = table.freeze({
+local MODE: { Wide: Mode, Compact: Mode } = table.freeze({
 	Wide = "Wide" :: Mode,
 	Compact = "Compact" :: Mode,
+})
+
+local SIZING: { Full: Sizing, Pane: Sizing, Content: Sizing } = table.freeze({
+	Full = "Full" :: Sizing,
+	Pane = "Pane" :: Sizing,
+	Content = "Content" :: Sizing,
 })
 
 local MoonLayout = {}
 
 MoonLayout.Mode = MODE
+MoonLayout.Sizing = SIZING
 
 function MoonLayout.hudScale(h: number, D: Display): number
 	return SettingsRules.scale(h, D)
@@ -115,6 +161,68 @@ function MoonLayout.compact(h: number, insets: Insets, disc: DiscColumn, D: Disp
 	local top = math.max(insets.top, D.ScreenMargin)
 	local bottom = h - math.max(insets.bottom, D.ScreenMargin)
 	return { x = left, y = top, width = disc.left - disc.gap - left, height = bottom - top }
+end
+
+function MoonLayout.discColumn(
+	screenW: number,
+	screenH: number,
+	s: number,
+	count: number,
+	E: EdgeSlot.Spacing
+): DiscColumn
+	local gap = EdgeSlot.gap(count, screenH, s, E)
+	local rows = EdgeSlot.rows(screenH, s, E, gap)
+	local columns = math.max(1, math.ceil(count / rows))
+	local pitch = (E.ButtonSize + gap) * s
+	return { left = screenW - E.ScreenMargin * s - (columns - 1) * pitch - E.ButtonSize * s, gap = gap * s }
+end
+
+function MoonLayout.wideOrigin(insets: Insets, s: number, D: Display): (number, number)
+	local margin = D.ScreenMargin * s
+	return math.max(insets.left, margin), insets.top + margin
+end
+
+function MoonLayout.tabSize(sizing: Sizing, content: Size, headerW: number, room: Size, V: Panel): (number, number)
+	if sizing == SIZING.Full then
+		return room.width, room.height
+	end
+	local h = math.min(content.height, room.height)
+	if sizing == SIZING.Pane then
+		return room.width, h
+	end
+	return math.min(room.width, math.max(V.HeaderMinWidth, headerW, content.width)), h
+end
+
+function MoonLayout.contentColumns(groups: { Group }, V: Panel): { number }
+	local out: { number } = {}
+	for i, g in groups do
+		out[i] = math.max(0, table.unpack(g.labels)) + V.LabelValueGap + math.max(0, table.unpack(g.values))
+	end
+	return out
+end
+
+function MoonLayout.figure(n: number, T: FigureWords): string
+	if n >= T.FigureCompactFrom then
+		return string.format(T.FigureCompactFormat, n / T.FigureCompactUnit)
+	end
+	return MoonRules.number(n, T.Thousands)
+end
+
+function MoonLayout.toastSlot(
+	screenW: number,
+	toast: Size,
+	open: boolean,
+	topInset: number,
+	s: number,
+	D: Display
+): (number, number)
+	local margin = D.ScreenMargin * s
+	if not open then
+		return screenW / 2, margin
+	end
+	local half = toast.width / 2
+	return math.clamp(screenW / 2, margin + half, math.max(margin + half, screenW - margin - half)),
+		(topInset - toast.height) / 2 - topInset
 end
 
 return table.freeze(MoonLayout)

@@ -93,6 +93,7 @@ end
 
 -- the tests' own words and sizes (Kit.MoonPanel's shape)
 local W = {
+	SavingOff = "SO",
 	PriceFormat = "M%s", RobuxActionFormat = "%s+%s", Thousands = ",", Owned = "OWNED", GiftFrom = "FROM %s",
 	DateFormat = "!%Y-%m-%d", SetFormat = "%d/%d", Yes = "Y", No = "N", YesNoStats = "umbraFound",
 	Group_Table = "TABLE", Group_Work = "WORK", Group_Night = "NIGHT",
@@ -672,6 +673,9 @@ test("header: MOON and the balance's figure, the warn mark while not saving; PRO
 	eq(none.figure, nil, "no figure without a view")
 	eq(none.unavailable, "NA", "PROFILE UNAVAILABLE in its place")
 	eq(none.warn, false, "no warn mark without a view")
+	eq(none.savingOff, nil, "no SAVING OFF without a view")
+	eq(h.savingOff, nil, "saving: no SAVING OFF")
+	eq(MoonRules.header(assert(MoonRules.state({ saving = false })), W).savingOff, "SO", "not saving: SAVING OFF")
 end)
 
 test("track: labels in order, the shown tab selected, EVENTS alone enabled before a State", function()

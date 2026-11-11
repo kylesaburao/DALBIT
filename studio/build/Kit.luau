@@ -13180,6 +13180,19 @@ do
 	for _, area in string.split(D.GlassDayAreas, ",") do
 		assert(table.find(Kit.Profile.VisitAreas, area), "Kit.Display.GlassDayAreas: no profile area " .. area)
 	end
+	-- the header: SectionGap between MOON and the figure, HeaderGap between them and the tab track; the edge line
+	-- under it PaneGap clear above and below
+	V.HeaderGap = 2 * D.SectionGap
+	-- the wide panel's frame round its body, reference px: its padding, the header and the edge line's row
+	V.PanelChrome = 2 * D.PanelPadding + V.HeaderHeight + 2 * V.PaneGap
+	-- a gamepad's keys while the panel is open (the Focus board): LB and RB step through the tabs, B closes
+	V.TabBackKey = "ButtonL1"
+	V.TabNextKey = "ButtonR1"
+	V.CloseKey = "ButtonB"
+	-- the staff's banner hides while the MOON panel is open over the top of the screen (brief 61 item 135, Q12): the
+	-- Banner reads the LocalPlayer's open edge panel (EdgeSlot's attribute) against this disc's name
+	Kit.Atmosphere.Banner.CoverAttribute = Kit.Display.EdgeOpenAttribute
+	Kit.Atmosphere.Banner.CoveredBy = V.EdgeSelf
 end
 -- The wide panel's parts (brief 61 S2; studio/player/client/MoonParts.luau, MoonCard.luau and MoonLook.track read them)
 do
