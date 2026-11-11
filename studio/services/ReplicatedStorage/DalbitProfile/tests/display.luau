@@ -101,6 +101,15 @@ test("slotItems: a slot's sold items in the catalogue's order", function()
 	eq(#DisplayRules.slotItems("NOSUCH", Catalogue), 0, "an unknown slot")
 end)
 
+test("boutiqueItems: slotItems less the items the boutique leaves out", function()
+	eq(table.concat(DisplayRules.boutiqueItems("POCKET", Catalogue), ","), "pocket_umbra_square", "POCKET")
+	eq(#DisplayRules.boutiqueItems("HEAD", Catalogue), #DisplayRules.slotItems("HEAD", Catalogue) - 1, "HEAD")
+	eq(#DisplayRules.boutiqueItems("NOSUCH", Catalogue), 0, "an unknown slot")
+	eq(Catalogue.inBoutique(Catalogue.Items.pocket_norigae_charm), false, "left out")
+	eq(Catalogue.inBoutique(Catalogue.Items.pocket_umbra_square), true, "kept")
+	eq(Catalogue.inBoutique(nil), false, "no item")
+end)
+
 test("slotItems: every item of every part slot, each sold, each in its slot, none twice", function()
 	local seen, total = {}, 0
 	for _, slot in DisplayRules.slots(Catalogue) do

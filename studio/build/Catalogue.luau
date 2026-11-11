@@ -8,7 +8,7 @@
 -- An item is keyed by a stable lower_snake id that outlives a renamed item (a stored profile keeps ids, never names):
 -- the slot's word, then the item's own. Fields: id; name, its display name in UPPER CASE as on screen (MAITRE D' has
 -- an apostrophe; no middle dot anywhere); slot, one of Slots; price in MOON, nil for an item that is earned or sold another
--- way; new, the month key ("YYYY-MM") of the month an item is NEW IN SHOP, optional (Catalogue.isNew); earn, an earned title's rule (below); sale, a kind in Catalogue.Sale for an item with no MOON price that is
+-- way; new, the month key ("YYYY-MM") of the month an item is NEW IN SHOP, optional (Catalogue.isNew); boutique, false for a sold item the MOONLIGHT boutique's cases leave out (it still shows in SHOP and the vitrine), optional (Catalogue.inBoutique); earn, an earned title's rule (below); sale, a kind in Catalogue.Sale for an item with no MOON price that is
 -- bought with Robux or held with the VIP pass; look, what it is, for whoever builds its parts. An item has exactly one
 -- of price, earn and sale.
 --
@@ -1659,6 +1659,7 @@ Catalogue.List = {
 		slot = "CHOPSTICKS",
 		price = 300,
 		new = "2026-11",
+		boutique = false,
 		look = "black lacquer, nacre inlay",
 	},
 	{
@@ -1804,6 +1805,7 @@ Catalogue.List = {
 		slot = "HEAD",
 		price = 450,
 		new = "2026-11",
+		boutique = false,
 		look = "black brimmed hat",
 	},
 	{ id = "head_charcoal_beret", name = "CHARCOAL BERET", slot = "HEAD", price = 300, look = "charcoal beret" },
@@ -1853,6 +1855,7 @@ Catalogue.List = {
 		slot = "POCKET",
 		price = 250,
 		new = "2026-11",
+		boutique = false,
 		look = "moonstone bead knot, signal red tassel",
 	},
 	-- HAND (wearable)
@@ -1862,6 +1865,7 @@ Catalogue.List = {
 		slot = "HAND",
 		price = 350,
 		new = "2026-11",
+		boutique = false,
 		look = "white rose-of-sharon in black wrap",
 	},
 	{ id = "hand_brass_fan", name = "BRASS FAN", slot = "HAND", price = 300, look = "brass fan" },
@@ -1946,6 +1950,11 @@ Catalogue.List = {
 -- whether an item is new in the month with this key ("YYYY-MM"; a nil item is not)
 function Catalogue.isNew(item, monthKey: string): boolean
 	return item ~= nil and item.new ~= nil and item.new == monthKey
+end
+
+-- whether the boutique's cases hold an item (every item does unless its `boutique` is false; a nil item does not)
+function Catalogue.inBoutique(item): boolean
+	return item ~= nil and item.boutique ~= false
 end
 
 -- every item by its id, each with `order`, its place in List

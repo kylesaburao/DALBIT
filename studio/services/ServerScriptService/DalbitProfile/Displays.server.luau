@@ -4,7 +4,7 @@
 --     WorldCFrame is where an item's base sits, up its UpVector, the item's front (the wearer's -Z, a flair piece's
 --     as it lies at a seat) toward its LookVector, out of the case to the viewer.
 --   The boutique (Display = Places.Boutique): each slot's anchors (Slot attribute) take the slot's sold items in the
---     catalogue's order (DisplayRules.slotItems), one each, in the anchors' Index order (then their names); an anchor
+--     catalogue's order (DisplayRules.boutiqueItems), one each, in the anchors' Index order (then their names); an anchor
 --     past the slot's items stays empty.
 --   The vitrine (Display = Places.Lift): the anchor of Index i shows the day's i-th featured item (DisplayRules.featured,
 --     Featured of them). The day is the UTC day (ProfileRules.day on the server clock, the profile server's DAILY day),
@@ -42,10 +42,10 @@ local function today(): number
 	return ProfileRules.day(workspace:GetServerTimeNow(), R)
 end
 
--- each slot's sold items, in the catalogue's order
+-- each slot's boutique items, in the catalogue's order
 local bySlot = {}
 for _, slot in DisplayRules.slots(Catalogue) do
-	bySlot[slot] = DisplayRules.slotItems(slot, Catalogue)
+	bySlot[slot] = DisplayRules.boutiqueItems(slot, Catalogue)
 end
 
 local day = today()

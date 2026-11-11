@@ -8,6 +8,8 @@
 --   DisplayRules.slotItems(slot, catalogue) -> { string }    the slot's sold items (with a price) in the catalogue's
 --                                                            order: the boutique's anchors of that slot take them in
 --                                                            their Index order, one each
+--   DisplayRules.boutiqueItems(slot, catalogue) -> { string }  slotItems less the items Catalogue.inBoutique leaves out:
+--                                                            what the boutique's anchors of that slot take
 --   DisplayRules.featured(day, catalogue, count) -> { string }  the vitrine's items on that day, in its Index order
 --   DisplayRules.monthKey(day) -> string                     the "YYYY-MM" month (UTC) of a UTC day number, the key
 --                                                            Catalogue.isNew compares an item's `new` with
@@ -77,6 +79,16 @@ function DisplayRules.slotItems(slot: string, catalogue): { string }
 	for _, item in catalogue.List do
 		if item.slot == slot and item.price ~= nil then
 			table.insert(out, item.id)
+		end
+	end
+	return out
+end
+
+function DisplayRules.boutiqueItems(slot: string, catalogue): { string }
+	local out = {}
+	for _, id in DisplayRules.slotItems(slot, catalogue) do
+		if catalogue.inBoutique(catalogue.Items[id]) then
+			table.insert(out, id)
 		end
 	end
 	return out
