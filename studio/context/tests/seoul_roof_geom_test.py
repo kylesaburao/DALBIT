@@ -63,6 +63,7 @@ CREASE_RADII = (0.25, 0.5, 0.75)   # shares of OUTLINE_BAND in from the outline 
 CUT_DEPTH = 3.3           # the return's end stands this far off the landing member's arrival face (a shoe's depth)
 BEAK_R, BEAK_RISE, BEAK_FALL = 270.0, 200.0, 1500.0   # the stand-in beak: R at its peak, its slope (per radian) before
 BEAK_END, BEAK_HALF = 0.004, 0.04                     # and after; it falls this far past the peak; the bridge's half span
+OPEN_DEPTHS = 16          # depths over the outline band the bridge's blend is read at
 BEAK_STEP = 1e-7          # radians: the bridge's slope at its ends is read over this step
 BEAK_SLOPE_TOL = 1e-2     # per radian: how far that slope may stand off R's (the step's own error is under a tenth)
 
@@ -390,7 +391,7 @@ def test_return_smooth(a):
 
 def test_cut(a):
     """The return's end cut parallel to the landing member's arrival face, CUT_DEPTH off it: J on the line from E
-    through the uncut landing, return_cut across the beam's width along that plane; and the outline window following R
+    through the uncut landing, return_cut across the beam's width along that plane; and the outline window bridged
     across a corner E that points away from the root."""
     k, nxt = ARRIVAL_MOUTH, (ARRIVAL_MOUTH + 1) % len(a.seats)
     c = geom.Shell(ROOT, a.seats, a.params._replace(landing_depth=CUT_DEPTH))
@@ -413,12 +414,16 @@ def test_cut(a):
     check(outer == j and abs((inner[0] - corner[0]) * normal[0] + (inner[1] - corner[1]) * normal[1] - CUT_DEPTH) < TOL
           and abs(across - w) < TOL and geom._sub(inner, j)[0] * toward[0] + geom._sub(inner, j)[1] * toward[1] > 0,
           "the cut runs from J along the plane to the beam's inner side, its width across on the stage's side")
-    ray = c.bearing(e)
+    ray, h = c.bearing(e), geom.TANGENT_STEP
     r = c.edge_radius(ray) - OUTLINE_BAND * CREASE_RADII[0]
-    same = all(abs(c._window(ray + q * geom.TANGENT_STEP, r) - c._window_in(c.edge_radius(ray + q * geom.TANGENT_STEP),
-                                                                            r)) < TOL for q in range(-2, 3))
-    check(c._eases[k] == 0.0 and same, "where E's corner points away from the root (the stand-in's) the outline window "
-          "follows R across it (the real roof's eased corner: seoul_roof_test)")
+
+    def turn(window):
+        return abs(window(ray + h) - 2.0 * window(ray) + window(ray - h)) / h
+
+    bridged, raw = turn(lambda t: c._window(t, r)), turn(lambda t: c._window_in(c.edge_radius(t), r))
+    check(c._eases[k] == 0.0 and k in c._e_bridges and bridged < raw, "where E's corner points away from the root (the "
+          "stand-in's) the outline window is bridged across it, not eased, turning less than following R would "
+          "(%.2e, %.2e)" % (bridged, raw))
 
 
 def test_window_bridge():
@@ -438,9 +443,17 @@ def test_window_bridge():
     check(max(ends) < TOL and max(slopes) < BEAK_SLOPE_TOL, "the bridge meets R and its slope at both ends (%.2e, %.2e)"
           % (max(ends), max(slopes)))
     r, br = beak(0.0), b.radius(BEAK_HALF)
-    check(window.blended(r, br, 0.0, OUTLINE_BAND) == r and abs(window.blended(r, br, OUTLINE_BAND, OUTLINE_BAND) - br)
-          < TOL and window.blended(r, br, OUTLINE_BAND, 0.0) == r,
-          "the blend reads R on the outline (and without a band) and the bridge a band in")
+    check(window.blended(r, br, 0.0, OUTLINE_BAND) == r and window.blended(r, br, OUTLINE_BAND, 0.0) == r,
+          "the blend reads R on the outline (and without a band)")
+    depths = [OUTLINE_BAND * q / OPEN_DEPTHS for q in range(1, OPEN_DEPTHS + 1)]
+    taken = [r - window.blended(r, br, d, OUTLINE_BAND) for d in depths]
+    # Catches a blend that shuts the window short of the outline (takes back the whole depth in) or runs past the bridge.
+    check(all(0.0 < t < min(d, r - br) for t, d in zip(taken, depths)) and taken == sorted(taken),
+          "the blend takes back less than the depth in and the bridge's depth under R, more the deeper in (%s)"
+          % ", ".join("%.3f" % t for t in taken))
+    check(r - br - taken[-1] <= (r - br) * math.exp(-OUTLINE_BAND / (r - br)) + TOL,
+          "a band in, the blend reads the bridge within e^(-band / its depth under R) of that depth (%.2e)"
+          % (r - br - taken[-1]))
     check(window.eased(r, 1.0, BEAK_HALF, BEAK_HALF) == r and window.eased(r, 1.0, BEAK_HALF / 2, BEAK_HALF) < r,
           "E's ease takes R back inside its span and nothing at its end")
 
