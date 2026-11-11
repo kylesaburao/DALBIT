@@ -10,7 +10,7 @@
 -- while paused); NEXT, a chip with the queued title or NONE (lit while one is queued) that opens the picker: a chip per
 -- track of the zone's list, the queued one lit, a tap queueing it (the queued one again unqueues it) and closing the
 -- picker; SKIP; the pads (Client.Pads), each lit while it plays (the deck's pads, until their end times); HYPE, dimmed
--- until the deck's hypeAt; the CROSSFADE slider (a deck with one: the view's fade, FadeLeast to FadeMost seconds); then one row for the server's word on a refused press (the deck's line), shown while it has one; last, an empty row named WorkClientNames.Gui.MixSlot for the MIX minigame's client.
+-- until the deck's hypeAt; the CROSSFADE slider (a deck with one: the view's fade, FadeLeast to FadeMost seconds); then one row for the server's word on a refused press (the deck's line), shown while it has one; last, a slot named WorkClientNames.Gui.MixSlot for the MIX minigame's client (it grows to its content, takes no room and hides its section while empty, and the plate refits as it resizes).
 -- Every press goes to the server as (WorkNames.Request.Deck, a DeckVerb, its value), queued
 -- one each RequestGap (WorkState.send); the server's answer is the next State. The time reads again only when its
 -- second changes, on a Heartbeat connected only while the panel shows.
@@ -189,9 +189,22 @@ scope:add(function()
 	HudInputs.destroy(fadeSlider)
 end)
 
--- the MIX slot: one empty row under the plate's sections, the minigame's client builds into it (DecksHud needs nothing of MIX)
-local mixSlot = look.row(section(), chipH)
+-- the MIX slot: a zero-height row under the plate's sections that grows to what the minigame's client builds into it
+-- (DecksHud needs nothing of MIX); its section is hidden while the slot is empty so no gap is left, and the plate refits
+-- when the slot's size changes
+local mixBox = section()
+local mixSlot = look.row(mixBox, 0)
 mixSlot.Name = WorkClientNames.Gui.MixSlot
+mixSlot.AutomaticSize = Enum.AutomaticSize.Y
+local function showMixBox()
+	mixBox.Visible = #mixSlot:GetChildren() > 0
+end
+showMixBox()
+scope:add(mixSlot.ChildAdded:Connect(showMixBox))
+scope:add(mixSlot.ChildRemoved:Connect(showMixBox))
+scope:add(mixSlot:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+	panel.fit()
+end))
 
 scope:add(title.Activated:Connect(function()
 	body.Visible = not body.Visible
