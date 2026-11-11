@@ -307,6 +307,9 @@ scope:add(DeckHooks.attachWork(DeckSeats.new({
 	mayRole = access.mayRole,
 	done = done,
 	say = say,
+	now = function(): number
+		return workspace:GetServerTimeNow()
+	end,
 })))
 WorkRequests.new({
 	state = state,

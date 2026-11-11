@@ -10,8 +10,13 @@
 --                                 then ctx.seat books it (WorkShifts.seat). Every refusal is warned
 --   unseat(player, line, outcome)  a DJ shift on a line chip ends: Completed and Forfeit clock out with that
 --                                 WorkNames.ClockOutWhy, Left with none (the plain clock-out); an unknown outcome is warned
---                                 and ends as Left; off one it is warned and does nothing
---   job(player) -> boolean        one JOB of the DECKS verb through ctx.done, on a line chip's shift only
+--                                 and ends as Left; off one it is warned and does nothing. A player who may not work the
+--                                 chip's role (ctx.mayRole: a guest without the DJ unlock, brief 61 item 79) earns nothing:
+--                                 Completed ends as Left, so a completed turn never saves the shift that would unlock it
+--   job(player) -> boolean        one JOB of the DECKS verb through ctx.done, on a line chip's shift by a player who may work
+--                                 its role only (else false, nothing paid)
+--   busy(player) -> boolean       the DJ's idle clock restarted (WorkRules.jobDone at ctx.now) with nothing paid, on a line
+--                                 chip's shift only (DeckHooks.busy: the mixer's on-air tick)
 --   active(player) -> boolean     on a line chip's shift (ECLIPSE's deck is none of these calls')
 --   may(player, role) -> boolean  ctx.mayRole (WorkAccess)
 -- Types: Ctx.
@@ -28,6 +33,7 @@ export type Ctx = {
 	mayRole: (player: Player, role: string) -> boolean, -- WorkAccess.mayRole
 	done: (player: Player, verb: string) -> (), -- Work.server's: a job's stat and MOON, the idle clock restarted
 	say: (key: string, message: string) -> (),
+	now: () -> number, -- the shift clock (the server's time, as WorkShifts')
 }
 
 local DeckSeats = {}
@@ -43,6 +49,13 @@ function DeckSeats.new(ctx: Ctx): DeckHooks.WorkSeam
 		local shift = ctx.book.shifts[player]
 		local chip = if shift ~= nil then ctx.chipById[shift.chip] else nil
 		return if chip ~= nil and chip.line == true then chip else nil
+	end
+
+	-- whether the player on a line chip may work its role, so earns JOBs and SHIFT there
+	local function earns(player: Player): boolean
+		local chip = djChip(player)
+		local role = if chip ~= nil then chip.role else nil
+		return role ~= nil and ctx.mayRole(player, role)
 	end
 
 	local function seat(player: Player, chipId: string, retireNpc: boolean): boolean
@@ -65,8 +78,10 @@ function DeckSeats.new(ctx: Ctx): DeckHooks.WorkSeam
 			ctx.say("unseat:off", MODULE .. "unseat asked of a player on no DJ shift; nothing ended")
 			return
 		end
-		local why = WHY[outcome]
-		if why == nil and outcome ~= Outcome.Left then
+		local why: string? = WHY[outcome]
+		if why == Why.Completed and not earns(player) then
+			why = nil -- a guest without the role earns no SHIFT and saves no shift (item 79)
+		elseif why == nil and outcome ~= Outcome.Left then
 			ctx.say(
 				"unseat:" .. tostring(outcome),
 				MODULE .. "an unknown outcome " .. tostring(outcome) .. " ends as Left"
@@ -80,7 +95,20 @@ function DeckSeats.new(ctx: Ctx): DeckHooks.WorkSeam
 			ctx.say("job:off", MODULE .. "a JOB asked for a player on no DJ shift; not paid")
 			return false
 		end
+		if not earns(player) then
+			return false -- a guest without the role earns nothing (item 79)
+		end
 		ctx.done(player, WorkNames.Verb.Decks)
+		return true
+	end
+
+	local function busy(player: Player): boolean
+		local shift = ctx.book.shifts[player]
+		if shift == nil or djChip(player) == nil then
+			ctx.say("busy:off", MODULE .. "busy asked for a player on no DJ shift; no idle clock to restart")
+			return false
+		end
+		WorkRules.jobDone(shift, ctx.now())
 		return true
 	end
 
@@ -88,7 +116,7 @@ function DeckSeats.new(ctx: Ctx): DeckHooks.WorkSeam
 		return djChip(player) ~= nil
 	end
 
-	return table.freeze({ seat = seat, unseat = unseat, job = job, active = active, may = ctx.mayRole })
+	return table.freeze({ seat = seat, unseat = unseat, job = job, busy = busy, active = active, may = ctx.mayRole })
 end
 
 return table.freeze(DeckSeats)

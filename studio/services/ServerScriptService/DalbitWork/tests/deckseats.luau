@@ -71,6 +71,9 @@ local function seats()
 		say = function(key: string, _message: string)
 			table.insert(log.said, key)
 		end,
+		now = function(): number
+			return log.now or 0
+		end,
 	}
 	return DeckSeats.new(ctx), book, log
 end
@@ -91,11 +94,13 @@ test("shift forwards: false or a no-op with one warn each until Work attaches", 
 	eq(DeckHooks.job(playerA), false, "job")
 	eq(DeckHooks.active(playerA), false, "active")
 	eq(DeckHooks.may(playerA, WorkNames.Role.Dj), false, "may")
+	eq(DeckHooks.busy(playerA), false, "busy")
 	DeckHooks.unseat(playerA, nil, DeckHooks.Outcome.Left)
-	eq(#warned, 5, "one warn per call")
+	eq(#warned, 6, "one warn per call")
 	DeckHooks.seat(playerA, HALL.id, true)
 	DeckHooks.job(playerA)
-	eq(#warned, 5, "no second warn")
+	DeckHooks.busy(playerA)
+	eq(#warned, 6, "no second warn")
 end)
 
 test("attachWork: forwards each call; a stale detach leaves a newer attach alone", function()
@@ -112,6 +117,10 @@ test("attachWork: forwards each call; a stale detach leaves a newer attach alone
 			end,
 			job = function()
 				table.insert(calls, tag .. ":job")
+				return true
+			end,
+			busy = function()
+				table.insert(calls, tag .. ":busy")
 				return true
 			end,
 			active = function()
@@ -134,6 +143,8 @@ test("attachWork: forwards each call; a stale detach leaves a newer attach alone
 	eq(calls[1], "new:seat:HallDj:false")
 	eq(calls[2], "new:unseat:BYE:" .. DeckHooks.Outcome.Forfeit)
 	eq(calls[3], "new:job")
+	eq(DeckHooks.busy(playerA), true, "busy")
+	eq(calls[4], "new:busy")
 	detachNew()
 	eq(DeckHooks.active(playerA), false, "detached")
 end)
@@ -248,6 +259,38 @@ test("job and active: on the line chip's shift only; job pays the DECKS verb; ma
 	eq(log.done[1].verb, WorkNames.Verb.Decks)
 	eq(s.may(playerA, WorkNames.Role.Dj), true, "unlocked")
 	eq(s.may(playerB, WorkNames.Role.Dj), false, "locked")
+end)
+
+test("item 79: a DJ who may not work the role earns no JOB, and a Completed turn ends as a plain clock-out", function()
+	-- catches a guest without the DJ unlock paid a JOB, or paid SHIFT and saved the Dj shift that would unlock the role
+	local s, _, log = seats()
+	s.seat(playerB, HALL.id, false)
+	eq(s.active(playerB), true, "the guest is on the deck")
+	eq(s.job(playerB), false, "no JOB")
+	eq(#log.done, 0, "nothing paid")
+	s.unseat(playerB, nil, DeckHooks.Outcome.Completed)
+	eq(#log.outs, 1, "the turn ends")
+	eq(log.outs[1].why, nil, "as Left: no Completed reason reaches the profile")
+	s.seat(playerB, HALL.id, false)
+	s.unseat(playerB, nil, DeckHooks.Outcome.Forfeit)
+	eq(log.outs[2].why, WorkNames.ClockOutWhy.Forfeit, "a forfeit is still a forfeit")
+	s.seat(playerA, HALL.id, true)
+	s.unseat(playerA, nil, DeckHooks.Outcome.Completed)
+	eq(log.outs[3].why, WorkNames.ClockOutWhy.Completed, "an unlocked DJ keeps Completed")
+end)
+
+test("busy: restarts a line DJ's idle clock and pays nothing; off a line chip's shift false", function()
+	-- catches a busy tick that pays a JOB, misses the idle clock, or touches a cook's or ECLIPSE DJ's shift
+	local s, book, log = seats()
+	eq(s.busy(playerA), false, "off shift")
+	s.seat(playerB, HALL.id, false)
+	log.now = 250
+	eq(s.busy(playerB), true, "a guest DJ is kept from idling too")
+	eq(book.shifts[playerB].jobAt, 250, "the idle clock restarted")
+	eq(#log.done, 0, "nothing paid")
+	WorkRules.clockIn(book, playerA, ECLIPSE, ECLIPSE.id, 0, AT)
+	eq(s.busy(playerA), false, "ECLIPSE's deck is not the line's")
+	eq(book.shifts[playerA].jobAt, 0, "untouched")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
