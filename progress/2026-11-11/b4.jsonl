@@ -41,3 +41,5 @@
 {"id":"b4:41","writer":"b4","seq":41,"t":"2026-11-11T23:10:42.760Z","task":"b4:kit-narrowing","kind":"note","text":"helper cut off by the old b4's stop; restarted as b4:kit-narrowing2"}
 {"id":"b4:42","writer":"b4","seq":42,"t":"2026-11-11T23:10:42.772Z","task":"b4:suites-switch","kind":"start","owner":"b4","title":"brief62 run_suites switch dfebb6314: land","expect_s":3600,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":81948}
 {"id":"b4:43","writer":"b4","seq":43,"t":"2026-11-11T23:10:42.782Z","task":"b4:run-suites-adapter","kind":"done","result":"pass","sha":"dfebb6314"}
+{"id":"b4:44","writer":"b4","seq":44,"t":"2026-11-11T23:11:06.634Z","task":"b4:kit-narrowing2","kind":"step","stage":"orient","n":1,"total":5}
+{"id":"b4:45","writer":"b4","seq":45,"t":"2026-11-11T23:11:13.982Z","task":"b4:suites-switch","kind":"step","stage":"rebase","n":1,"total":6}
