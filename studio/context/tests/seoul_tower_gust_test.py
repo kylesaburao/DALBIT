@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """GUST's spec and composition (studio/context/seoul_tower_gust.py) on the plan core's real ctx, through the kit's real
-placement, skin, junction, seal and pilaster. The pieces whose bodies the kit doesn't have yet (band, cap, collar,
-brackets) are recording doubles returning their documented shapes; the real skin, junction and pilaster are wrapped to
-record their calls.
+placement, skin, junction, seal, pilaster, band, cap and brackets, each wrapped to record its calls. The collar, whose
+body the kit doesn't have yet, is a recording double returning its documented shape.
 Each check names the failure it catches:
 - the blocks rise and touch with no gap, the junction storey a block of its own (a gap or overlap that floats or
   z-fights a block);
@@ -88,28 +87,29 @@ def _nodes(outline, z):
     return [((p[0], p[1], z), (0.0, 0.0, 0.0)) for p in tuple(outline) + tuple(outline[:1])]
 
 
-def fake_band(sink, outline, z):
-    _record("band", z)
-    nodes = _nodes(outline, z)
-    return KB.BandOut([n[0] for n in nodes[:-1]], nodes)
-
-
-def fake_cap(sink, outer, inner, z, *, soffit=False):
-    _record("cap", (z, soffit))
-    return []
-
-
 def fake_collar(sink, outline, z0, z1, *, holes=()):
     _record("collar", (z0, z1))
     return KCO.CollarOut([], tuple(outline), [n[0] for n in _nodes(outline, z1)])
 
 
-def fake_brackets(sink, piers, top_z):
-    _record("brackets", (list(piers), top_z))
-    return []
-
-
 REAL_SKIN, REAL_JUNCTION, REAL_PILASTER = KSK.skin, KJ.junction, KFI.pilaster
+REAL_BAND, REAL_CAP, REAL_BRACKETS = KB.band, KC.cap, KBR.brackets
+
+
+def wrapped_band(sink, shape, z):
+    _record("band", z)
+    return REAL_BAND(sink, shape, z)
+
+
+def wrapped_cap(sink, outer, inner, z, *, soffit=False):
+    _record("cap", (z, soffit))
+    return REAL_CAP(sink, outer, inner, z, soffit=soffit)
+
+
+def wrapped_brackets(sink, piers, top_z):
+    piers = list(piers)
+    _record("brackets", (piers, top_z))
+    return REAL_BRACKETS(sink, piers, top_z)
 
 
 def wrapped_skin(sink, face, z0, z1, *, pattern, cuts=()):
@@ -135,8 +135,8 @@ def wrapped_pilaster(sink, face, envelope, z0, z1):
     return out
 
 
-DOUBLES = ((KB, "band", fake_band), (KC, "cap", fake_cap), (KCO, "collar", fake_collar),
-           (KBR, "brackets", fake_brackets), (KSK, "skin", wrapped_skin), (KJ, "junction", wrapped_junction),
+DOUBLES = ((KB, "band", wrapped_band), (KC, "cap", wrapped_cap), (KCO, "collar", fake_collar),
+           (KBR, "brackets", wrapped_brackets), (KSK, "skin", wrapped_skin), (KJ, "junction", wrapped_junction),
            (KFI, "pilaster", wrapped_pilaster))
 
 
@@ -246,7 +246,11 @@ def check_skin_ranges(form, skins):
 
 def check_add(ctx, form):
     CALLS.clear()
-    out = G.add(ctx, G.sink_on(ctx.rows()))
+    sink = G.sink_on(ctx.rows())
+    out = G.add(ctx, sink)
+    counts = sink.counts()
+    print("INFO GUST's parts from the sink (the collar a double, none): %d, %s"
+          % (sum(counts.values()), ", ".join("%s %d" % kv for kv in sorted(counts.items()))))
     skins = gust_calls("skin")
     check_seal_skin(ctx, form, skins)
     check_skin_ranges(form, skins)

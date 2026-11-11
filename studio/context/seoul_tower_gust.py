@@ -342,7 +342,7 @@ def _block(sink: Any, s: KSP.TowerSpec, i: int, seal_at: F.Face) -> tuple[Line |
     KBR.brackets(sink, piers, skin_top)
     if i == JUNCTION - 1:
         return None, chamfers
-    return KB.band(sink, f.blocks[i].top.points, f.blocks[i].z1).eave_line, chamfers
+    return KB.band(sink, f.blocks[i].top, f.blocks[i].z1).eave_line, chamfers   # the Shape: its chamfers lift
 
 
 def overhangs(upper: F.Outline, lower: F.Outline) -> bool:
