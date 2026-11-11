@@ -40,12 +40,18 @@ API (plan studs; led a Ledge)
         (0-based, the face's order), t along it, n out, lane its CLEAR_PRIMARY wide path across the bays to the walk
     door_row(spot) -> the Terraces row's door {x, y, tx, ty, nx, ny, width, z0, z1, facet, cut}: cut the skin's world
         rect {ax, ay, bx, by, z0, z1}: the opening and its frame (the jambs FIN2_W each side, the head HEAD_H over)
-    features(led, spots, keep) -> {trees, benches, bollards, beds}: trees [(p, t)] at one even spacing along the bays'
-        middle with the first door midway between two, the first of TREE_STEP and then SET further each way within
-        TREE_MIN..TREE_MAX that puts no tree inside the row on a facet corner, in a door's lane or in a keep-out (only
-        an end tree, within END_CLEAR of an end cut, drops; ValueError when none does); benches [(p, t, n)] in
-        BENCHES_MAX gaps at most, BENCHES_MIN at least, each CLEAR_AISLE or more off the skin's glass (glass_line) and
-        FLOAT_GAP off the face; bollards [p] in the other gaps; beds [quad] filling each facet's bays round them
+    fins(ctx, tower, led) -> [polygon]: a kit tower's fins and pilasters at the ledge's z (its base spec's EDGE_FIN
+        proud solids, seoul_towerkit_face.tower_spec); [] off the kit. The walk and the seats end at them: walls
+    reach_span(chain, at, walls) -> (s0, s1): the arc span of an open chain reachable from its point nearest at, each
+        way to the last sample a half CLEAR_PRIMARY and a route cell clear of every wall (the chain's end when none
+        blocks that way)
+    features(led, spots, keep, walls=()) -> {trees, benches, bollards, beds}: trees [(p, t)] at one even spacing along
+        the bays' middle with the first door midway between two, the first of TREE_STEP and then SET further each way
+        within TREE_MIN..TREE_MAX that puts no tree inside the row on a facet corner, in a door's lane or in a keep-out
+        (only an end tree, within END_CLEAR of an end cut, drops; ValueError when none does); benches [(p, t, n)] in
+        BENCHES_MAX gaps at most, BENCHES_MIN at least, only in the gaps a door reaches (reach_span on walls), each
+        CLEAR_AISLE or more off the skin's glass (glass_line) and FLOAT_GAP off the face; bollards [p] in the other
+        gaps; beds [quad] filling each facet's bays round them
     glass_line(led) -> polygon: the skin's glass, the face moved the kit's GLASS_SET in
     footprints(fe) -> [(kind, polygon)]
     ledge_of(ctx, tower, plan) -> Ledge: the tower's ledge: z the joint's terrace z (seoul_towers_joint's T_Z), the
@@ -362,18 +368,46 @@ def _trees(led, mid, s_door, blocks):
                      f"{TREE_MAX} with door 1 midway between two trees and no tree inside the row dropped")
 
 
-def features(led, spots, keep):
+def fins(ctx, tower, led):
+    import seoul_towerkit_face as FQ   # lazily: the face query loads the tower modules, which read this module
+    import seoul_towers as ST
+
+    if not ST.is_kit(tower):
+        return []
+    spec = FQ.tower_spec(ctx, tower["key"], cuts=False)
+    return [ccw(list(o)) for p in spec.proud if p.kind == KV.EDGE_FIN and p.holds(led.z) for o in p.outlines(led.z)]
+
+
+def reach_span(chain, at, walls):
+    clear, step = CLEAR_PRIMARY / 2 + DP.DESIGN_ROUTE_CELL, DP.DESIGN_ROUTE_CELL
+    s = chain.nearest(at)
+    samples = [chain.length * i / max(1, int(chain.length / step)) for i in range(int(chain.length / step) + 1)]
+
+    def last_clear(way):
+        prev = s
+        for x in way:
+            if any(_dist_poly(chain.point(x)[0], w) <= clear for w in walls):
+                return prev
+            prev = x
+        return prev
+
+    return last_clear([x for x in reversed(samples) if x <= s]), last_clear([x for x in samples if x >= s])
+
+
+def features(led, spots, keep, walls=()):
     b0, b1 = bands()[BAND_BAYS]
     mid = Chain(terrace_chain(led, (b0 + b1) / 2))
     blocks = keep + [s["lane"] for s in spots]
     trees = _trees(led, mid, mid.nearest(spots[0]["at"]), blocks)
     doors = [mid.nearest(s["at"]) for s in spots]
     gaps = [(a[0], b[0]) for a, b in zip(trees, trees[1:]) if not any(a[0] < d < b[0] for d in doors)]
-    benches = _benches(led, mid, gaps, blocks)
-    taken = {g for g, _ in benches}
+    spans = [reach_span(mid, s["at"], walls) for s in spots]
+    near = [g for g in gaps if any(s0 <= g[0] and g[1] <= s1 for s0, s1 in spans)]
+    benches = _benches(led, mid, near, blocks)
+    taken = {near[g] for g, _ in benches}
     bollards = []
-    for i, (a, b) in enumerate(gaps):
-        if i in taken:
+    for a, b in gaps:
+        if (a, b) in taken:
             continue
         p, _, t = mid.point((a + b) / 2)
         n = _outward(led, p, t)
