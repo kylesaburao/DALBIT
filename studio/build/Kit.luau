@@ -339,6 +339,8 @@ do
 	D.MaxScale = 1.4          -- and not huge on a 4K screen
 	D.Unit = 4                -- the base step
 	local U = D.Unit
+	D.MainButtonHeight = 13 * U -- a view's main action (brief 61 items 112 and 134)
+	D.TargetHeight = 11 * U     -- every other target: a chip, a tab, a ring button
 	D.ScreenMargin = 4 * U    -- from the screen's edges (and the topbar's inset) to any HUD: a panel, a disc
 	D.ButtonSize = 16 * U     -- an edge disc's diameter: a comfortable thumb target
 	D.ButtonGap = 4 * U       -- between edge discs, and between a disc and the panel it opens: ScreenMargin's
@@ -346,7 +348,7 @@ do
 	                          -- edge line
 	D.SectionGap = 4 * U      -- between a panel's sections (its heading, its groups of buttons)
 	D.RowGap = 2 * U          -- between buttons in a row and between the rows of a section
-	D.ChipHeight = 9 * U      -- every button and chip: a usable touch target
+	D.ChipHeight = D.TargetHeight -- every button and chip: the house's 44 px touch target
 	D.ChipPaddingX = 3 * U    -- a button's text inset from its sides; chips are sized from their longest label
 	D.LabelHeight = 4 * U     -- a heading row: one line of LabelTextSize
 	D.SliderHitHeight = 8 * U -- a slider's touch area; its rail sits across it
@@ -355,7 +357,7 @@ do
 	D.GlyphWeight = U         -- a drawn glyph's bar, as thick as one step: the lift HUD's door symbols (round ended)
 	                          -- and the settings gear's ring
 	-- the HUD spec's components (brief 36; docs/detail-notes/36/hud-components.md), on the grid
-	D.TabHeight = 7 * U -- a tab in its track: shorter than a chip, so the track and its padding stay a chip's height
+	D.TabHeight = D.TargetHeight -- a tab in its track: the house's 44 px touch target, as tall as a chip
 	D.TrackPadding = U -- inside a tab track or list box, and between its tabs: one step
 	D.OptionHeight = 8 * U -- a list box's option row: a usable touch target, tighter than a chip
 	D.RowActionWidth = 30 * U -- a row's action button and a stepper: room for the longest action word
@@ -482,7 +484,7 @@ do
 	D.ButtonPrimaryRing, D.ButtonPrimaryRingTransparency = D.Led, 0
 	D.ButtonPrimaryRingLitTransparency = D.RingLitTransparency
 	D.ButtonPrimaryFocus = D.Led
-	D.ButtonPrimaryHeight = 12 * U -- a step past Tertiary's full touch target
+	D.ButtonPrimaryHeight = D.MainButtonHeight -- a view's main action: the house's 52 px main button
 	D.ButtonSecondaryFill, D.ButtonSecondaryFillTransparency = D.Button, D.ButtonTransparency
 	D.ButtonSecondaryTextRest, D.ButtonSecondaryTextLit = "Secondary", "Primary"
 	D.ButtonSecondaryRing, D.ButtonSecondaryRingTransparency = D.RingRest, D.RingRestTransparency
@@ -518,8 +520,6 @@ do
 	D.ButtonDangerHeight = D.ChipHeight
 	-- the MOON boards' control sizes (brief 61 items 112 and 134): a view's main action is MainButtonHeight tall, every
 	-- other target (a ring button, a tab, a track option) TargetHeight, the house's 44 px touch target
-	D.MainButtonHeight = 13 * U
-	D.TargetHeight = 11 * U
 	-- SpendMain and RobuxMain: Spend and Robux as the view's main action (note n1), filled in their colour with dark
 	-- ink, MainButtonHeight tall; Spend and Robux are their ring looks, when the action steps back beside another
 	D.ButtonSpendMainFill, D.ButtonSpendMainFillTransparency = brass, 0
