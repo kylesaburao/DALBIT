@@ -3,9 +3,15 @@
 //!
 //! The member is a [`Block`] whose long axis is its local `u` (a row's `sx`, the axis `seoul_rows.member` lays a member
 //! along). Along `u`, at parameter `t` from its centre (`-sx/2 <= t <= sx/2`), its cross-section is the rectangle of
-//! half-sizes `(sy/2 - tol, sz/2 - tol)` (at least 0) on `(v, w)`: the cross-section shrunk by the tolerance, so a
-//! member lying flush against a keep-out, or meeting it within `tol` across, isn't cut. A keep-out removes the open
-//! interval of `t` where that rectangle meets it. For a convex polyhedron the set is an interval and is exact by SAT
+//! half-sizes `(sy/2 - s, sz/2 - s)` (each at least 0) on `(v, w)`, with `s = tol *` [`CROSS_TOL_SHARE`]. A keep-out
+//! removes the open interval of `t` where that shrunk rectangle meets it.
+//!
+//! **The tolerance rule.** A kept piece never overlaps a keep-out deeper than `tol` under [`crate::sat::overlap`] at the
+//! same `tol`, which measures overlap along one separating axis. The piece's shrunk core (the shrunk rectangle swept
+//! along it) is convex and clear of the keep-out, so some SAT axis `a` separates the two, and on `a` the whole piece
+//! reaches past its core by `s * (|v . a| + |w . a|)`, at most `s * sqrt(2) = tol` (the shrunk rectangle's corners lie
+//! `tol` inside the member's). Ends sit on the keep-outs they meet (nothing is shrunk along `u`), and a member lying
+//! flush against a keep-out, or meeting it within `s` across, isn't cut. For a convex polyhedron the set is an interval and is exact by SAT
 //! on the slice: on every axis (`u`, `v`, `w`, the keep-out's face normals and the cross products of its edges with
 //! `u`, `v` and `w`) the slice's span, which moves linearly with `t`, must meet the keep-out's span, so each axis gives
 //! a range of `t` and the interval is their intersection. A block, wedge, prism or hull keep-out is exact; a cylinder
@@ -23,6 +29,11 @@ use crate::error::{Result, non_negative};
 use crate::solid::polyhedron::{AXIS_EPS, Polyhedron, add_axis};
 use crate::solid::{Block, Solid};
 use crate::vec::Vec3;
+
+/// The share of `tol` the cross-section shrinks by on its width and on its height: `1 / sqrt(2)`, so the shrunk
+/// rectangle's corners lie `tol` inside the member's and no axis sees the member reach more than `tol` past it (module
+/// doc).
+pub const CROSS_TOL_SHARE: f64 = std::f64::consts::FRAC_1_SQRT_2;
 
 /// One kept or dropped piece: the range `[from, to]` of the member's axis parameter (from its centre, along local `u`)
 /// and its block.
@@ -93,7 +104,8 @@ fn removed_interval(member: &Block, k: &Polyhedron, tol: f64) -> (f64, f64) {
     let [u, v, w] = member.frame().axes();
     let centre = member.frame().position;
     let half = member.half();
-    let (hv, hw) = ((half.y - tol).max(0.0), (half.z - tol).max(0.0));
+    let shrink = tol * CROSS_TOL_SHARE;
+    let (hv, hw) = ((half.y - shrink).max(0.0), (half.z - shrink).max(0.0));
     let mut axes = vec![u, v, w];
     for n in k.face_axes() {
         add_axis(&mut axes, n);
