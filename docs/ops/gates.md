@@ -100,9 +100,9 @@ python3 studio/gates/tests/code_quality_test.py --rebaseline
 ```
 
 Counts only go down and `strict` only goes from false to true: a count that
-rose keeps its old value and fails. `--allow-raise` (with `--rebaseline` only)
-records a rise, and a new file that isn't strict; use it only with the
-director's yes. Regenerate `roblox.yml` (`selene generate-roblox-std`) only in
+rose keeps its old value and fails. Nobody runs `--allow-raise`: only the user
+can accept a raise, and the hook denies the flag ([rules.md](rules.md) "No
+working around the gate"). Regenerate `roblox.yml` (`selene generate-roblox-std`) only in
 its own commit with a rebaseline, since a new API dump moves the selene counts.
 
 ## Snapshots: prove two builds are the same

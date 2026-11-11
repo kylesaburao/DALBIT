@@ -45,9 +45,11 @@ root), the commits being deployed, the release from the director, and the gates 
 - **Keep, resolve, resume** (the user, 2026-11-11: "Don't abort and revert if issue, keep and resolve then resume"): an issue during a MOONLIGHT turn pauses it; it never undoes what is already applied. Keep every applied section and its backups, leave a built but unapplied kit where it is, report the issue with the place's state, and wait. The builder (through the director when it needs a decision) resolves it, and the turn resumes from where it paused. No `SeoulGraft.revert`, no backup swapped back, unless the user asks for it.
 - Swap, for a root-level swap: move the old root to ServerStorage as `<Root>_<turn name>` (the backup), then rename the kit to the live
   name, so two copies never overlap in Workspace.
-- Gates on the live root: the snapshot rows against `studio/snapshots/`, the locks and joints gates, anchoring,
-  nothing stray in Workspace, and the console clean. Numbers only, never whole snapshot text. Joints on a whole
-  district run offline only.
+- Gates, by route. A root-level swap of the Building or the context: the snapshot rows against `studio/snapshots/`
+  (`building.sums`, `context.sums`), the locks and joints gates, anchoring, nothing stray in Workspace, and the console
+  clean. A chunk-route section (Seoul, the district, the Sky Garden): the locks gate on the section,
+  `Build5o.counts(section)` against the kit's counts, nothing stray and the console (`docs/ops/build.md` step 6); no
+  snapshot rows, and joints run offline. Numbers only, never whole snapshot text.
 - A Play smoke check, if the brief asks for one, goes to a new `playtest` subagent on MOONLIGHT, short.
 - Delete your own backups only after the gates pass, and only if the brief says so. No turn waits on a save. Never
   delete anything else.
