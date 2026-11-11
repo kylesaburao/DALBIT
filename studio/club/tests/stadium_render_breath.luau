@@ -6,8 +6,9 @@
 -- shows, on the real stadium rig with stand-in fork-line parts (a Fixture-tagged model outside the rig). StadiumRenderKit
 -- builds the world; the sky's lit rule is the real SkyLit, the event VenueEvent's stand-in (K.eventOn).
 -- It checks:
---   RigStadiumSetup.stadiumRunsOf: exactly the plan's Stadium.Show.Runs ids and its Towers.WallLineDomains ids (the
---     towers' base ring lines, the wall's show lines, brief 56 item 59), none of the rig's;
+--   RigStadiumSetup.stadiumRunsOf: exactly the plan's Stadium.Show.Runs ids and its Towers.WallLineDomains ids when the
+--     Towers section publishes the towers' collar band (seoul_stadium_wall_line_runs.tower_roles; else the Stadium's
+--     runs carry it), none of the rig's;
 --   StadiumStrips.breathLevel: Low at 0, High at half a Period, a quarter halfway, never more than Steps + 1 levels a breath;
 --   white only: by day a stadium run follows the show's level and keeps its built colour under the accent, the rig's strips
 --     tint;
@@ -33,15 +34,18 @@ local NOON = (SUN.rise + SUN.set) / 2
 local DUSK = K.Kit.Atmosphere.DayNight.kinds.GardenUplight
 local CREST = B.Period / 2
 
--- the stadium runs: the plan's Stadium.Show.Runs and the towers' ring lines (Towers.WallLineDomains), by rule from the
--- shared plan's rows
+-- the stadium runs: the plan's Stadium.Show.Runs and the towers' collar band (Towers.WallLineDomains, present only while
+-- the Towers section publishes it), by rule from the shared plan's rows
 local runs = K.modules.RigStadiumSetup.stadiumRunsOf(K.SeoulShowPlan)
 local expected: { [string]: boolean } = {}
 for _, row in K.SeoulPlan.Stadium.Show.Runs do
 	expected[row.Run] = true
 end
-for _, row in K.SeoulPlan.Towers.WallLineDomains do
-	expected[row.id] = true
+local towerLines = K.SeoulPlan.Towers.WallLineDomains
+if towerLines ~= nil then
+	for _, row in towerLines do
+		expected[row.id] = true
+	end
 end
 local same, count = runs ~= nil, 0
 for id in expected do
