@@ -10686,8 +10686,9 @@ Kit.Profile = {
 		Piping = { SENIOR = "Brass", LEAD = "Gold" },
 	},
 	-- TEAM (brief 61 item 43): Moon (played, so multiplied) with Word on its toast, to each player in a dish's chain of at
-	-- least MinPlayers, at most one each Gap seconds per player
-	Team = { Moon = 5, Word = "TEAM", MinPlayers = 2, Gap = 60 },
+	-- least MinPlayers, at most one each Gap seconds per player; a chain whose tray is never delivered is dropped after
+	-- KeepSeconds (far longer than a dish's life)
+	Team = { Moon = 5, Word = "TEAM", MinPlayers = 2, Gap = 60, KeepSeconds = 1800 },
 	-- ROLE LOCKS (brief 61 item 35, no trial): a lock key is the Kit.Store.Passes key that opens it; Moon the price, Roles the
 	-- roster roles it opens. The other roles are free
 	RoleLocks = {
@@ -13333,6 +13334,9 @@ Kit.Food = {
 			                    -- a 20-character name fits the face's width at this size (tests/menulayout.luau), a wider
 			                    -- one is set smaller, still one row (FoodModels.giftCard)
 			From = "FROM",      -- the first row; the sender's name, in capitals, is the second
+			KitchenFrom = "FROM THE KITCHEN", -- the first row of the card a player's cook or bartender sends with a tray
+			                    -- for a player diner (TEAM, brief 61 item 43): set smaller when too wide for the face, as the name
+			KitchenKey = "kitchenFrom", -- the tray payload's field that carries that name (Work writes it, Food lays the card)
 			GuiName = "GiftFrom", -- the SurfaceGui's name on each face
 		}
 		do

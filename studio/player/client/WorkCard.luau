@@ -4,7 +4,8 @@
 -- the card's table at the right; then the card (the dish, the steps as chips with the current one lit and those done
 -- dimmed, how a drink came out); then the PASS card: PLATES (each plate a chip with its dish; a tap picks it, lit, or
 -- unpicks it) and TICKETS (each ticket its dish and table, a tap matching the picked plate to it:
--- WorkNames.Request.Match, plate, ticket; and a CALL chip: WorkNames.Request.Call, ticket, lit once called). A wrong
+-- WorkNames.Request.Match, plate, ticket; and a CALL chip: WorkNames.Request.Call, ticket, lit once called; a drawn moon
+-- before a ticket whose table holds a player). A wrong
 -- match (JobRules.match) blinks both rings lit for Client.Flash seconds; the server takes nothing for it.
 --   WorkCard.new(ui, gui, state) -> Card     a dish's words are state.dishes'; its connections are held by its rows
 --   card.setWidths(stepW, dishW, callW)   the measured chip widths (HudText.width yields, so they arrive after the GUI);
@@ -14,6 +15,8 @@
 -- folder.
 local WorkNames = require("../DalbitWork/WorkNames")
 local JobRules = require("../DalbitWork/JobRules")
+local Kit = require("../DalbitShared/Kit")
+local HudIcons = require("./HudIcons")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
 local WorkClientNames = require("./WorkClientNames")
@@ -76,8 +79,21 @@ function WorkCard.new(ui: WorkUi.Ui, gui: ScreenGui, state: WorkState.State): Ca
 		end
 	end
 
+	local iconW: number = Kit.Display.IconSmall -- the moon's cell at the start of each ticket row
+
 	local function drawTicket(box: Frame, t: WorkView.TicketView, rings: { [number]: UIStroke }, dishCell: number)
 		local r = look.row(box, chipH)
+		-- a moon (a drawn glyph) when the ticket's table holds a player, so the kitchen sees who it is feeding; an empty
+		-- cell of the same width otherwise, so the chips line up
+		local mark = Instance.new("Frame")
+		mark.BackgroundTransparency = 1
+		mark.Size = UDim2.fromOffset(iconW, chipH)
+		if t.player then
+			local moon = HudIcons.new(mark, HudIcons.Name.moon, { size = HudNames.IconSize.S, role = ROLE.Primary })
+			moon.AnchorPoint = Vector2.new(0.5, 0.5)
+			moon.Position = UDim2.fromScale(0.5, 0.5)
+		end
+		mark.Parent = r
 		local role = if picked ~= nil then ROLE.Primary else ROLE.Secondary
 		local b, ring = ui.pairChip(r, dishCell, t.word or "", t.table or "", role)
 		look.connect(
@@ -152,7 +168,9 @@ function WorkCard.new(ui: WorkUi.Ui, gui: ScreenGui, state: WorkState.State): Ca
 			return
 		end
 		picked = if p ~= nil then p.picked else nil
-		panel.setWidth(math.max(rules.panelWidth(sW, T.WorkColumns), dW + T.RowGap + cW + 2 * T.PanelPadding))
+		panel.setWidth(
+			math.max(rules.panelWidth(sW, T.WorkColumns), iconW + dW + 2 * T.RowGap + cW + 2 * T.PanelPadding)
+		)
 		HudText.text(title, if c ~= nil then c.title else (rules.chipWord(view.shift.chip) or ""))
 		HudText.text(tableWord, if c ~= nil then c.table or "" else "")
 		look.clear(drawn)

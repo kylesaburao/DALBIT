@@ -41,6 +41,7 @@ local WorkRemotes = require("./WorkRemotes")
 local WorkRequests = require("./WorkRequests")
 local WorkShifts = require("./WorkShifts")
 local WorkState = require("./WorkState")
+local WorkTeam = require("./WorkTeam")
 local WorkView = require("./WorkView")
 local WorkWatch = require("./WorkWatch")
 
@@ -169,6 +170,19 @@ WorkWatch.at(scope, W.Hooks.Claims, function(m)
 end)
 WorkWatch.at(scope, "ReplicatedStorage." .. SoundNames.Inst.SoundSync, front.bindSync)
 
+-- the TEAM bonus: each finish of an order's job noted (Jobs), each tray delivered settled (FoodBus.Delivered)
+local team = WorkTeam.new({
+	api = ProfileApi,
+	cfg = Kit.Profile.Team,
+	kitchenKey = Kit.Food.Models.GiftCard.KitchenKey,
+	server = if game.JobId ~= "" then game.JobId else tostring(os.time()),
+	now = function(): number
+		return workspace:GetServerTimeNow()
+	end,
+	say = say,
+})
+scope:add(FoodBus.Delivered.Event:Connect(team.delivered))
+
 local jobs = Jobs.new({
 	Kit = Kit,
 	Plan = Plan,
@@ -191,6 +205,7 @@ local jobs = Jobs.new({
 	end,
 	done = done,
 	front = front,
+	team = team,
 })
 -- clocking a player out is WorkShifts' (made below, once the decks it takes exist)
 local clockOut: ((player: Player, line: string?) -> ())? = nil

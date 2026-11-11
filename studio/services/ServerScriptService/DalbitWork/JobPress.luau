@@ -18,7 +18,8 @@
 -- ticket's Plate job when the plate is its own (a wrong one takes nothing); Call rings the bell at the ticket rail and marks
 -- the tray called for CallGlow seconds. Mix (the mixer's SHAKE, STIR or POUR): with a lane's job, JobRules.mix's look is
 -- kept on the ticket's payload under Bar.LookKey and the Plate finished; without one, free mixing names the recipe
--- (JobRules.named) and finishes nothing. No press can block, move or touch another player.
+-- (JobRules.named) and finishes nothing. Every finish of a ticket's job tells the TEAM bonus (ctx.team.hand) whose hand it
+-- was. No press can block, move or touch another player.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local JobRules = require(ReplicatedStorage.DalbitWork.JobRules)
@@ -67,6 +68,11 @@ local function drop(p: JobTypes.PlayerJob, line: string?)
 end
 
 local function finish(env: JobTypes.Env, p: JobTypes.PlayerJob, q: { jobs: { JobTypes.Job } }, verb: string)
+	-- the player's hand on the order's ticket, for the TEAM bonus (before the job leaves their hand)
+	local k, ticket = env.ctx.kitchen(), p.ticket
+	if k ~= nil and ticket ~= nil then
+		env.ctx.team.hand(p.player, env.ctx.KitchenModule.get(k, ticket), verb)
+	end
 	if p.job ~= nil and table.find(q.jobs, p.job) ~= nil then
 		env.ctx.Service.finish(q, p.job)
 	end

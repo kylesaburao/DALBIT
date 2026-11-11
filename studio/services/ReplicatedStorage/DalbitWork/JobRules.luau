@@ -48,7 +48,8 @@
 --                                           -- key?, look?, called? } (extra: { look, called }), nil with no job
 --   JobRules.passCard(ready, menu, seed, numberOf, picked, called) -- the PASS card from the Ready tickets in the rail's
 --                                           -- order: plates { { id, dish } } shuffled (JobRules.plates), tickets
---                                           -- { { id, dish, table?, key? } } in order, picked, called (a list of ids)
+--                                           -- { { id, dish, table?, key?, player } } in order (player: the ticket's table holds a
+--                                           -- player), picked, called (a list of ids)
 -- The DJ's jobs:
 --   JobRules.djPays(change)                 -- whether a zone's track change pays the DJ a job: only WorkNames.DeckChange's
 --                                           -- Next (a track the DJ queued with NEXT that played); a SKIP, the staff's pick
@@ -64,7 +65,7 @@ local Kind, Verb, OfferName, OfferId = WorkNames.Kind, WorkNames.Verb, WorkNames
 
 local JobRules = {}
 
-export type Ticket = { id: number, key: any?, items: { [string]: number }?, payload: any? }
+export type Ticket = { id: number, key: any?, items: { [string]: number }?, payload: any?, isPlayer: boolean? }
 export type Menu = { [string]: string }
 export type Progress = { method: string, i: number }
 export type Job = { kind: string, ticket: number?, waiting: boolean? }
@@ -98,7 +99,7 @@ export type Card = {
 	called: boolean?,
 }
 export type Plate = { id: number, dish: string? }
-export type RailTicket = { id: number, dish: string?, table: number?, key: string? }
+export type RailTicket = { id: number, dish: string?, table: number?, key: string?, player: boolean }
 export type PassCard = { plates: { Plate }, tickets: { RailTicket }, picked: number?, called: { number } }
 type CookConfig = { Cook: WorkConfig.CookSection }
 type BarConfig = { Bar: WorkConfig.BarSection }
@@ -420,6 +421,7 @@ function JobRules.passCard(
 			dish = JobRules.dish(t, menu),
 			table = numberOf(t.key),
 			key = if type(t.key) == "string" then t.key else nil,
+			player = t.isPlayer == true,
 		})
 	end
 	return { plates = plates, tickets = tickets, picked = picked, called = called or {} }
