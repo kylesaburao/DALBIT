@@ -131,7 +131,7 @@ ACCENT_LINE_W = WL.LINE_W          # the cool-white line's breadth: the stadium 
 ACCENT_LINE_T = WL.LINE_T          # its proudness
 GLOW_LINE_W = RD.EDGE_LIGHT_W      # the warm line under a band: the roof's edge light
 GLOW_LINE_T = RD.EDGE_LIGHT_T
-# STUB (b1, the skin's; for b2 to adopt): the slot's pane and its glow and back panels
+# the slot's pane and its glow and back panels (b1's skin), read from their owners
 GLASS_T = SC.kit_number("Detail", "GLASS_T")      # a slot's pane: the house's glass (Kit.Detail.GLASS_T)
 SCREEN_PANEL_T = TV.DETAIL["floor"]["lit_t"]      # a slot's glow panels and back: the city's lit panel
 
