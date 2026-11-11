@@ -6487,7 +6487,7 @@ STORE         What MOONLIGHT sells for Robux (brief 61 item 15;
               its row action: OWNED while the pass is held (State passes), BUY
               otherwise; an entry with no product id yet is dimmed with no
               action. The description sits under the row in Secondary words,
-              wrapped to the panel's width. A pack has a GIFT row (only with
+              on one line, cut short at its end. A pack has a GIFT row (FOR SOMEONE HERE) (only with
               State's canGift) opening the same picker as SHOP's; MOMENTS
               shows NOW and NEXT from State's moments, FULL in place of BUY
               while the queue is full, BUY on the confetti and its VIP

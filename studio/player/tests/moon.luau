@@ -126,7 +126,7 @@ local function houseJson()
 	local items, played = {}, {}
 	for _, item in Catalogue.List do
 		table.insert(items, { id = item.id, name = item.name, slot = item.slot, price = item.price,
-			earned = item.earn ~= nil })
+			earned = item.earn ~= nil, sale = item.sale })
 	end
 	for _, slot in Catalogue.Slots do
 		if Catalogue.Played[slot] then
@@ -875,6 +875,36 @@ test("Kit: the words are upper-case English, no middle dot, every tab and stat h
 	eq(MoonRules.price(300, M), "MOON 300", "Kit's price chip")
 	eq(MoonRules.welcomeUntil(0, M), Kit.Profile.Client.PulseBreaths * Kit.Events.PulsePeriod, "Kit's welcome")
 	eq(MoonRules.bannerUntil(0, M), Kit.Atmosphere.Banner.Hold + Kit.Atmosphere.Banner.Fade, "Kit's banner")
+end)
+
+test("Kit: the STORE tab and SHOP's premium rows on Kit.Store as it stands (a product with no id is dimmed, never an error)", function()
+	local MoonStoreRules = require("../client/MoonStoreRules")
+	local order = MoonStoreRules.orderOf(Kit.Store)
+	local v = assert(MoonRules.state({ canGift = true, moments = { freeConfetti = true, now = Kit.Store.MomentOrder[1] } }))
+	local s = MoonStoreRules.sections(v, Kit.Store, M, order, true)
+	eq(#s.passes, #Kit.Store.PassOrder, "every pass listed")
+	eq(#s.packs, #Kit.Store.PackOrder, "every pack listed")
+	eq(#s.moments, #Kit.Store.MomentOrder, "every moment listed")
+	for _, pair in { { s.passes, Kit.Store.Passes }, { s.packs, Kit.Store.Packs }, { s.moments, Kit.Store.Moments } } do
+		for _, r in pair[1] do
+			truthy(type(r.chip) == "string" and type(r.name) == "string", r.key .. " has its words")
+			eq(r.dim, pair[2][r.key].Id == nil, r.key .. " is dimmed exactly while it has no id")
+		end
+	end
+	local store = MoonStoreRules.shopStore(Kit.Store, Catalogue.Sale)
+	local cat = assert(MoonRules.catalogue(houseJson()))
+	local premium = 0
+	for _, r in MoonRules.shop(cat, v, M, store) do
+		if r.robux == true then
+			premium += 1
+			eq(r.priceText, MoonRules.robux(r.price, M), "a premium item's chip")
+		end
+	end
+	local want = 0
+	for _ in Kit.Store.Items do
+		want += 1
+	end
+	eq(premium, want, "every Kit.Store item is a premium row in SHOP")
 end)
 
 -- the user's look round (brief 36, 07): MOON and the 56 px figure on one baseline. Both are bottom-aligned in the

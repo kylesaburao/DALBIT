@@ -2,7 +2,7 @@
 -- The MOON panel's STORE tab (brief 61 item 15; README section 30): what MOONLIGHT sells for Robux, in three sections
 -- (MoonStoreRules.sections): PASSES, MOON PACKS and MOMENTS. Every row is one line, Kit.MoonPanel's spacing: the name at the
 -- left, its price chip ("R$ 499") and its row action in the row actions' column; a row's description sits under it in
--- Secondary words, wrapped to the panel's width. A pass shows OWNED once held; a product with no id yet (Kit.Store's Id)
+-- Secondary words on one line, cut short at its end. A pass shows OWNED once held; a product with no id yet (Kit.Store's Id)
 -- is dimmed and has no action. A pack's second row is GIFT, with the picker of the other players in this server below it
 -- while GIFT is lit (MoonRules.giftTo; the same picker as SHOP's). MOMENTS shows the moment on show (NOW) and the ones
 -- waiting (NEXT) from State; BUY reads FULL while the server's queue is full, and the confetti's BUY (and its FREE row, the
@@ -21,6 +21,7 @@ local Kit = require("../DalbitShared/Kit")
 local HudText = require("./HudText")
 local MoonHudState = require("./MoonHudState")
 local MoonLook = require("./MoonLook")
+local MoonNames = require("./MoonNames")
 local MoonRules = require("./MoonRules")
 local MoonStoreRules = require("./MoonStoreRules")
 
@@ -30,23 +31,16 @@ type Row = MoonStoreRules.Row
 local MoonStoreTab = {}
 
 local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
-local ROLE, SIZE = HudText.Role, HudText.Size
+local ROLE = HudText.Role
 local ACT, LOOK = MoonRules.Act, MoonRules.Look
 local REQUEST = Kit.Profile.Actions
 local IN_ECLIPSE = Kit.ClubLife.Client.InClubAttribute
 
--- the description under a row: Secondary words wrapped to the panel's width
+-- the description under a row: one line of Secondary words, cut short at its end
 local function describe(sec: Frame, words: string, dim: boolean, draw: Draw)
-	local t = HudText.new("TextLabel", nil, {
-		text = words,
-		size = SIZE.Chip,
-		role = if dim then ROLE.Disabled else ROLE.Secondary,
-		lines = true,
-	}) :: TextLabel
-	t.TextWrapped = true
-	t.TextXAlignment = LEFT
-	t.Size = UDim2.fromScale(1, 0)
-	draw.look.place(t, sec)
+	local look = draw.look
+	local t = look.label(look.row(sec, look.labelH), LEFT, if dim then ROLE.Disabled else ROLE.Secondary, words)
+	t.TextTruncate = Enum.TextTruncate.AtEnd
 end
 
 -- a row's one line: its name at the left, `chip` before the action column, `a` in the column (nil: none), tapped to `tap`
@@ -82,7 +76,7 @@ local function giftRows(sec: Frame, r: Row, a: MoonRules.Action, draw: Draw)
 	local look, state = draw.look, draw.state
 	local open = state.giftFor == r.key
 	local shown = if open then MoonRules.action(a.act, a.text, LOOK.Lit) else a
-	line(sec, draw.V.StoreGiftLine, nil, false, shown, function()
+	line(sec, draw.V.ForSomeoneHere, nil, false, shown, function()
 		MoonHudState.toggleGift(state, r.key)
 		draw.render()
 	end, draw)
@@ -144,7 +138,14 @@ function MoonStoreTab.render(b: Frame, draw: Draw)
 		return
 	end
 	local player = Players.LocalPlayer
-	look.connect(b, player:GetAttributeChangedSignal(IN_ECLIPSE):Connect(draw.render))
+	look.connect(
+		b,
+		player:GetAttributeChangedSignal(IN_ECLIPSE):Connect(function()
+			if draw.state.shown == MoonNames.Tab.Store then -- the box's rows stay until it is drawn anew
+				draw.render()
+			end
+		end)
+	)
 	local order = MoonStoreRules.orderOf(Kit.Store)
 	local s = MoonStoreRules.sections(view, Kit.Store, V, order, player:GetAttribute(IN_ECLIPSE) == true)
 	local nextSection = look.sections(b)

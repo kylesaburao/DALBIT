@@ -209,7 +209,7 @@ end
 export type StatRow = { group: string, name: string, value: number }
 
 export type QueuedMoment = { kind: string, name: string }
--- State's moments: the one on show (its words), the ones waiting, whether the server's queue is full, and whether the
+-- State's moments: the one on show (its kind, a Kit.Store.Moments key), the ones waiting, whether the server's queue is full, and whether the
 -- VIP's free confetti of the day is unused
 export type Moments = { now: string?, next: { QueuedMoment }, full: boolean, freeConfetti: boolean }
 
