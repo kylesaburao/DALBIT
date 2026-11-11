@@ -150,6 +150,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import seoul_face_cuts as FCX  # noqa: E402
 import seoul_rows as SR  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
@@ -196,6 +197,7 @@ SEAT_CHUNK = "%s_%d"     # a further chunk model of the seat's parts under M_SEA
 PUT_MOST = 2             # the parts one put() serves at most (a glass triangle's two wedges)
 SHOE_ROLE = "roofseat_shoe"                              # the shoes' house role, Meta component and ENV_ROLE
 SEAT_COMPONENT = "roof_seat"                             # the seat model's component attribute
+FACE_CUTS_MEMO = "roof_seat_face_cuts"                   # seoul_face_cuts.exported's name on the ctx
 TOWER_KEYS = tuple(row[0] for row in ST.TOWERS)
 NAME_EN = {row[0]: row[3] for row in ST.TOWERS}          # joint() takes the English name
 PLACES = 10 ** ST.FACADE_DIGITS
@@ -843,7 +845,7 @@ def checks(ctx, tables, roof=None, sources=None):
     return RSC.checks(ctx, tables, roof, sources) + check_shoe_fronts(ctx, roof)
 
 
+
 def face_cuts(ctx):
-    """STUB (drop on rebase): the roof seat's shoes on the towers' faces, {tower_key: [(a, b, z0, z1)]} (b2's export);
-    none yet."""
-    return {}
+    """The roof's shoes on the towers' faces as world rects (module docstring)."""
+    return FCX.exported(ctx, FACE_CUTS_MEMO, lambda: {})

@@ -106,6 +106,7 @@ import seoul_roof_pieces as roof_pieces  # noqa: E402
 import seoul_roof_ribs_layout as ribs_layout  # noqa: E402
 import seoul_roof_skin as skin  # noqa: E402
 import seoul_roof_slot as roof_slot  # noqa: E402
+import seoul_face_cuts as face_cuts  # noqa: E402
 import seoul_memo  # noqa: E402
 import seoul_stadium as stadium  # noqa: E402
 import seoul_stadium_dims as sdims  # noqa: E402
@@ -573,11 +574,13 @@ def roof_band(ctx: Any, all_trusses: Sequence[Truss]) -> tuple[float, float]:
 def inputs(ctx: Any, log: Optional[Log] = None) -> Inputs:
     """The roof's inputs from the archive and the towers alone: never s3's rig functions or tables, which read the
     roof's springs and spines. Built once per ctx (held on it as INPUTS_MEMO, with the lines the build
-    logged, which every call's log receives)."""
+    logged, which every call's log receives), as a placement (seoul_face_cuts.placing): the towers' specs it reads
+    carry none of the face cuts placed from it."""
     memo = getattr(ctx, INPUTS_MEMO, None)
     if memo is None:
         lines: list[str] = []
-        memo = (_build_inputs(ctx, lines.append), lines)
+        with face_cuts.placing(ctx):   # the towers' specs read here carry no exported cuts (seoul_face_cuts)
+            memo = (_build_inputs(ctx, lines.append), lines)
         setattr(ctx, INPUTS_MEMO, memo)
     if log is not None:
         for line in memo[1]:
