@@ -33,8 +33,8 @@ holds NEEDLE, the roof and the Stadium.
   moonlight-writer for every section, one fresh Sonnet Play in MOONLIGHT.
 - Director's calls this session are in brief 60 "The director's calls" (housed columns, slot check, beam end, G,
   corner smoothing). The user kept brief 60 on "plan checks must pass" (visible-only blocking starts after it).
-- Gameplay's hall MusicDj track change (brief 61 item 95) touches the show-data hash: fold it into b2's regeneration if
-  ready, else its own regeneration after the deploy.
+- Gameplay's hall MusicDj change (g2-musicdj fa4df13fb, brief 61 items 95 and 97) needs no regeneration: no constructor
+  reads it and TrackData is unchanged. Gameplay lands it with land.sh.
 - Project hooks (`.claude/hooks/guard.py`, `docs/ops/rules.md` "Hooks") and `tools/land.sh` are on main 7d1fe04b2.
 
 **Queued after brief 60 (tool speed, from the pipeline measurement, 2026-11-11):** seoul_fork's `run_ordered` stops the
