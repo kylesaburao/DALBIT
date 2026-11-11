@@ -25,8 +25,8 @@ API
     fins_at(z) -> [k]: the fins standing at z (fin_start(k) <= z < FIN_TOPS[k])
     roof_wraps(z) -> [k]: the fins the roof stone at z wraps: those standing there whose projection at the stone's top
         (z + ROOF_STONE_T) is greater than ROOF_STONE_PROJ; the rest sit inside its ring
-    skin_spans() -> [(z0, z1)]: the skin's heights per block: each block from its foot (above the roof stone under it)
-        to the roof stone's underside over it, the top block to TOP_Z
+    skin_spans() -> [(z0, z1)]: the skin's heights per block: the lowest from the collar's top (the collar is solid
+        stone below it), each other from above the roof stone under it, to the roof stone's underside over it or TOP_Z
     TIERS ((w, z0, z1), ...), FINIAL_*: the crown, each piece standing on the one below
     sky_shell(ctx) -> SkyShell: the 800 m sky floor as an envelope shell (the sky modules' level and kind)
     terrace_storey() -> int: the lift's figure for a stop at TERRACE_Z (seoul_towers_lift.storey)
@@ -131,7 +131,15 @@ def roof_wraps(z: float) -> list[int]:
 
 
 def skin_spans() -> list[Tuple[float, float]]:
-    return [(z0 if z0 not in ROOF_STONE_Z else z0 + KV.ROOF_STONE_T, z1) for z0, z1 in BLOCKS]
+    """Each block's skin: from the collar's top (the lowest; below it the solid collar is the wall) or the roof stone
+    under it, to the roof stone over it or TOP_Z."""
+    return [(_skin_foot(z0), z1) for z0, z1 in BLOCKS]
+
+
+def _skin_foot(z0: float) -> float:
+    if z0 < COLLAR_TOP:
+        return COLLAR_TOP
+    return z0 + KV.ROOF_STONE_T if z0 in ROOF_STONE_Z else z0
 
 
 @dataclass(frozen=True)

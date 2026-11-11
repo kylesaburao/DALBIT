@@ -237,6 +237,17 @@ def check_skin(out: N.NeedleOut) -> None:
         check(len(centred) == 1, "fin %d's cut is centred on its face in span %d (half length %.2f)" % (f.k, i, half))
 
 
+def check_skin_foot() -> None:
+    """Catches skin built behind the solid collar (or none above it), or a skin cut below the collar's top (the street
+    door and the joint passage are the collar's openings, not the skin's)."""
+    spans = S.skin_spans()
+    lows = [c.z0 for kw in of("skin") for c in kw["cuts"]]
+    check(spans[0][0] == S.COLLAR_TOP and min(z0 for z0, _ in spans) == S.COLLAR_TOP
+          and all(z >= S.COLLAR_TOP for z in lows),
+          "the skin starts at the collar's top %.2f and no skin cut reaches below it (lowest %.2f)"
+          % (spans[0][0], min(lows)))
+
+
 def check_crown() -> None:
     """Catches a gap or overlap in the crown's stack, or a finial top other than 1,000 m."""
     stack = [S.TOP_Z] + [z for _, z0, z1 in S.TIERS for z in (z0, z1)] + [S.FINIAL_Z0]
@@ -399,6 +410,7 @@ def main() -> int:
     check_built(out)
     check_wrap_rule()
     check_skin(out)
+    check_skin_foot()
     check_crown()
     check_collar(out)
     check_place()

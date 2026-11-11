@@ -9,10 +9,11 @@ Units: plan studs, z above the street.
 The composition (docs/detail-notes/60-towers/kit.md "Composition"):
 1. the form (one frustum per block between the roof stones) placed on NEEDLE's pad against the drum, the collar
    meeting it (seoul_towerkit_form.place_on_pad, MEETS_COLLAR);
-2. per block, the skin (ajasal) on each face from its foot to the roof stone over it, at one joint pitch for the tower
-   (seoul_towerkit_values.joint_pitch of the joint count at JOINT_PITCH) and graded from GRADE_Z up, given the world
-   cuts on that face (the fins' footprints, the street door, the terrace door, the joint's opening, the seal, the tie
-   plates and the roof's shoes); the bracket row under each roof stone, one over each pier;
+2. per block, the skin (ajasal) on each face from its foot (the lowest from the collar's top: below it the solid
+   collar is the wall, the street door and the joint passage its openings) to the roof stone over it, at one joint
+   pitch for the tower (seoul_towerkit_values.joint_pitch of the joint count at JOINT_PITCH) and graded from GRADE_Z
+   up, given the world cuts on that face (the fins' footprints, the terrace door, the seal, the tie plates and the
+   roof's shoes); the bracket row under each roof stone, one over each pier;
 3. the fins, per block, each tapering from its projection at its foot to 0 at its top;
 4. the roof stones at ROOF_STONE_Z, each round the shaft's Shape and wrapping the fins that project past it there
    (spec.roof_wraps; their FinOut footprints), with NEEDLE's accent metal;
@@ -79,6 +80,8 @@ import seoul_towerkit_values as KV  # noqa: E402
 import seoul_towers_terrace_ledge as TLG  # noqa: E402
 
 ORIGIN = (0.0, 0.0)            # build_form's centre: place_on_pad translates the form from there
+NOTE_TERRACE_CUT = ("NOTE seoul_tower_needle: the terrace door is a stone-surround skin cut until the skin's open cut "
+                    "kind lands (b1, on b2's ruling)")
 NOTE_JOINT_RECT = ("NOTE seoul_tower_needle: the collar takes rect openings, so the joint's opening goes as its quad's "
                    "face edge, up to the joint block's soffit, until the collar takes the Quad (b2)")
 Cuts = Tuple[SP.Cut, ...]
@@ -179,8 +182,7 @@ def site(ctx: Any, inputs: Inputs = Inputs(), door: Optional[DoorSize] = None) -
     quad = joint_quad(ctx, fm, centre, bearing)
     fins = tuple(P.fin_cut(centre, bearing, k, z0, z1)
                  for k in range(len(S.FIN_TOPS)) for _, z0, z1 in P.fin_segments(k))
-    own = (street, P.terrace_cut(terrace, bearing, size.terrace_h), SP.Cut(quad.shaft_a, quad.shaft_b, quad.z0, quad.z1),
-           P.seal_cut(centre, bearing))
+    own = (P.terrace_cut(terrace, bearing, size.terrace_h), P.seal_cut(centre, bearing))
     return Site(centre, bearing, fm, street, terrace, quad, joint_soffit(ctx), fins + own + inputs.ties + inputs.shoes)
 
 
@@ -269,6 +271,7 @@ def build(ctx: Any, sink: SK.Sink, *, inputs: Inputs = Inputs(), door: Optional[
     """The composition (module docstring) through sink."""
     st = site(ctx, inputs, door)
     fm, centre, brg = st.form, st.centre, st.bearing
+    print(NOTE_TERRACE_CUT)
     piers, chamfers = _skins(sink, fm, st.cuts)
     for z, row in zip(S.ROOF_STONE_Z, piers):
         BR.brackets(sink, row, z)
