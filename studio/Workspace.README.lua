@@ -6984,7 +6984,8 @@ Build         Facade.portalEnd builds the balustrade's shoe and glass, with
 
 33. THE SEOUL 2100 DEVELOPMENT: 한마당 CONVERGENCE (brief 42)
 ------------------------------------------------------------
-Status: built offline; TestPlace5 builds in progress; not in MOONLIGHT.
+Status: live in MOONLIGHT; brief 60's kit towers (NEEDLE, GUST, SKY GATE) from main 37ce675e,
+section stamps ea47fef26d93 (2026-11-11).
 A stadium and three towers east of the city, built from the Seoul_2100
 archive (1,806 objects) one for one, at full scale (0.3 m a stud), from parts
 and built-in materials. Finishes are Kit.Palette and Context.Finish only,

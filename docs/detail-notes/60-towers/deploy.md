@@ -200,6 +200,10 @@ The backups stay until this passes. A FAIL goes back to the section that owns it
 - **Roof, deck/ribs (b3):** rib 1.0.020's fill stands 0.1045 over S against RIB_RISE 0.005. Fix it at its source in the
   ribs' fill placement, so it stays within RIB_RISE. Then remove CLEAR_ROUNDS and the clear pass from seoul_roof_deck
   (2562ea77), which the Construction architecture rule forbids as a fix-up loop.
+- **Looks to finish from the MOONLIGHT Play:** walk a street door into each tower and through to the concourse (item 3
+  was pathfinding only); walk GUST's and SKY GATE's ledge and stair end to end (item 4; NEEDLE's was walked); say whether
+  the skin gap by J's beak and the 0.608 joint can be seen from where a player can stand (item 7); RoofReturnSkyGate's
+  free end post at (1487.8, 396.1), 0.75 off SKY GATE's RoofSeat (item 5).
 - **From the MOONLIGHT Play (2026-11-11):** RoofReturnSkyGate's free end post at plan (1487.8, 396.1) stands 0.75 off
   SKY GATE's RoofSeat, touching nothing; the pathfinder finds no route up NEEDLE's open stair (walkable step by step; the
   mid landing's 99 x 38 wall ends at x 2322.3); each terrace guard is 2 runs with gaps of 48, 48 and 110 studs closed by
