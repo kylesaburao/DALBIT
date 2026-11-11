@@ -7,6 +7,9 @@
 //! The two must print the same lines (after [`mask`]) and exit alike: every cached verdict equals a fresh run. Across
 //! commits, a key the fresh runs met before must give the same printed lines (the lines' hash in the times file).
 //! Only fast non-seoul suites are replayed; the suites are the caller's `--only` arguments.
+//!
+//! The replay starts cold: run it from a fresh clone (`git clone --no-checkout`), whose `cache/` is its own and empty
+//! (the worktrees' shared cache is the clone's), and the first commit must have no hit, or the replay fails.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -70,6 +73,7 @@ fn replay_one(
     sha: &str,
     args: &[String],
     seen: &mut Fresh,
+    first: bool,
 ) -> Result<(String, bool), String> {
     let short = sha.get(..SHORT).unwrap_or(sha);
     let wt = scratch.join(format!("{WORKTREE_PREFIX}{short}"));
@@ -83,6 +87,9 @@ fn replay_one(
         let hits = times(&cached_log)?.values().filter(|(s, _, _)| s == SOURCE_HIT).count();
         let fresh_times = times(&fresh_log)?;
         let mut problems = Vec::new();
+        if first && hits > 0 {
+            problems.push(format!("not cold: {hits} hits at the first commit"));
+        }
         if mask(&cached) != mask(&fresh) || cached_code != fresh_code {
             problems.push(format!("cached and fresh differ (exit {cached_code} and {fresh_code})"));
         }
@@ -124,8 +131,8 @@ fn replay_one(
 pub fn run_replay(root: &Path, rust: &Path, scratch: &Path, args: &[String], shas: &[String]) -> i32 {
     let mut seen = Fresh::new();
     let mut failed = 0;
-    for sha in shas {
-        let line = match replay_one(root, rust, scratch, sha, args, &mut seen) {
+    for (i, sha) in shas.iter().enumerate() {
+        let line = match replay_one(root, rust, scratch, sha, args, &mut seen, i == 0) {
             Ok((line, passed)) => {
                 failed += usize::from(!passed);
                 line
