@@ -1,7 +1,8 @@
 --!strict
 -- The shift's prompts in the world (6c-design.md decisions 5 and 8 to 11), WorkHud's: the station prompts and the time
 -- clock's WORK words.
--- The station prompts. Each of the State's job.offers is a ProximityPrompt made on this client only, in the default look
+-- The station prompts. Each of the State's job.offers with no target (rules.prompted: the bars, tableside and the front
+-- roles; a targeted offer is a work tool's press on its pick box, WorkTools') is a ProximityPrompt made on this client only, in the default look
 -- (HousePrompts draws it), on an Attachment in an invisible anchored part Client.PromptPart studs across at the offer's
 -- point, in the client's own Folder Client.PromptFolder in Workspace, which never replicates: ActionText the offer's
 -- word (rules.offerWord), HoldDuration its hold, MaxActivationDistance Client.StationReach, no line of sight needed (the
@@ -138,7 +139,7 @@ function WorkPrompts.new(state: WorkState.State, scope: Scope.Scope): Prompts
 		end
 		local list: { WorkView.OfferRaw } = {}
 		if view ~= nil and view.shift ~= nil and view.job ~= nil then
-			list = view.job.offers
+			list = rules.prompted(view.job.offers)
 		end
 		local d = rules.diff(shown, list)
 		for _, id in d.remove do
