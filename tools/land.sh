@@ -238,7 +238,7 @@ plan_suites() {  # which_suites for $UPSTREAM..HEAD and the hold's verdict; sets
 listed_suites() {  # runs the caller's run (plan_suites), if any; sets the caller's suites_line
   local logs=$1 rc done_line kind
   (( $#run )) || return 0
-  child ${run[@]} > $logs/suites.log 2>&1
+  child ${run[@]} --cache --known-red > $logs/suites.log 2>&1  # a hit reuses a result; an unchanged FAIL on main is KNOWN RED
   rc=$?
   done_line=$(grep '^DONE' $logs/suites.log | tail -1)
   if (( rc != 0 )); then
@@ -247,7 +247,7 @@ listed_suites() {  # runs the caller's run (plan_suites), if any; sets the calle
     return 1
   fi
   kind="listed by which_suites"
-  [[ ${run[(Ie)--skip]} != 0 ]] && kind="the full suite (which_suites: ${$(grep "^$FULL_REASON" $logs/which.txt)#$FULL_REASON})"
+  [[ ${run[(Ie)--only]} == 0 ]] && kind="the full suite (which_suites: ${$(grep "^$FULL_REASON" $logs/which.txt)#$FULL_REASON})"
   suites_line="suites: ${done_line#DONE } ($kind)$hold_note"
 }
 
