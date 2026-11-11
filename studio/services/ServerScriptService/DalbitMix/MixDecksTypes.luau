@@ -80,6 +80,7 @@ export type Core<P> = {
 	pausedAt: number?, -- a DJ's PAUSE that left the hall silent: the fill waits Silence.PauseGraceSeconds from it
 	active: boolean, -- the players hold the hall
 	houseHeld: boolean, -- the decks are handed back: no rating, no fill
+	heldDeck: MixNames.DeckId?, -- the deck the house hands back from (fadeToHouse's target), nil when it holds none
 	unclaim: (() -> ())?,
 	stopTick: (() -> ())?,
 	fade: FadePlan?,
@@ -97,6 +98,7 @@ export type Decks<P> = {
 	fadeToHouse: (self: Decks<P>) -> (),
 	release: (self: Decks<P>, endsAt: number) -> (),
 	louder: (self: Decks<P>) -> MixNames.DeckId?,
+	heldDeck: (self: Decks<P>) -> MixNames.DeckId?,
 	endsAt: (self: Decks<P>, deck: MixNames.DeckId) -> number?,
 	trackOf: (self: Decks<P>, deck: MixNames.DeckId) -> string?,
 	forget: (self: Decks<P>, player: P) -> (),

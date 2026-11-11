@@ -75,7 +75,6 @@ local function newCtx(deps: Deps): Ctx
 		jobs = {},
 		ending = {},
 		houseHeld = false,
-		heldDeck = nil,
 		result = nil,
 		notices = {},
 		sets = {},

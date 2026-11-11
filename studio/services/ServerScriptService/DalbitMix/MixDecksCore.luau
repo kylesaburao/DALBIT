@@ -58,6 +58,7 @@ function MixDecksCore.new<P>(env: Env<P>, gaps: Limiter.Gaps): Core<P>
 		pausedAt = nil,
 		active = false,
 		houseHeld = false,
+		heldDeck = nil,
 		unclaim = nil,
 		stopTick = nil,
 		fade = nil,
@@ -192,6 +193,7 @@ function MixDecksCore.reset<P>(core: Core<P>, state: MixState.MixState)
 	core.pausedAt = nil
 	core.fade = nil
 	core.houseHeld = false
+	core.heldDeck = nil
 	MixJudge.reset(core.judge)
 end
 

@@ -4,7 +4,8 @@
 -- view's types. Every player is a user id; Mix.server maps a Player to its id and back.
 --   Decks    -- MixDecks' interface as the line uses it (by user id: MixLineDecks wraps the real one): take(owner),
 --               setOwners(aOwner, bOwner), lockHandover(outgoing), lockIdle(outgoing), capLock(owner),
---               fadeToHouse(), release(endsAt), endsAt(deckId) (the deck's track end, nil when it has none), louder() (the on-air deck's id, nil with none), destroy()
+--               fadeToHouse(), release(endsAt), endsAt(deckId) (the deck's track end, nil when it has none), louder() (the on-air deck's id, nil with none),
+--               heldDeck() (the deck the house holds since fadeToHouse, nil with none), destroy()
 --   Hooks    -- DeckHooks' calls by user id: seat, unseat, job, busy, may, and renew (optional: a rollover's fresh shift on the same
 --               chip; absent, the line unseats and seats again)
 --   Outcomes -- DeckHooks.Outcome's values
@@ -27,6 +28,7 @@ export type Decks = {
 	release: (self: Decks, endsAt: number) -> (),
 	endsAt: (self: Decks, deckId: string) -> number?,
 	louder: (self: Decks) -> string?,
+	heldDeck: (self: Decks) -> string?, -- the deck the house holds since fadeToHouse, nil with none
 	trackOf: (self: Decks, deckId: string) -> string?, -- the track key loaded on a deck, nil when empty
 	destroy: (self: Decks) -> (),
 }
@@ -63,7 +65,6 @@ export type Ctx = {
 	jobs: { [number]: number },
 	ending: { [number]: boolean },
 	houseHeld: boolean,
-	heldDeck: string?,
 	result: MixLineView.Result?,
 	notices: { [number]: MixLineView.Result },
 	played: { string }, -- the track keys that were on air this turn, in order (the strip's Played)

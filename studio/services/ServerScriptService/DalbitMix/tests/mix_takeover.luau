@@ -12,6 +12,7 @@ local MixNames = require("../../../ReplicatedStorage/DalbitMix/MixNames")
 local MixState = require("../../../ReplicatedStorage/DalbitMix/MixState")
 local MixDecks = require("../MixDecks")
 local MixLine = require("../MixLine")
+local MixDecksFade = require("../MixDecksFade")
 local MixLineDecks = require("../MixLineDecks")
 
 local Attr, Control, Deck, Field, Verb = MixNames.Attr, MixNames.Control, MixNames.Deck, MixNames.Field, MixNames.Verb
@@ -61,6 +62,7 @@ local HOUSE_KEY, QUIET_INTRO_KEY = "MusicDj", "DjAfterhours"
 local HOUSE_STARTED = 60 -- seconds the house track had played when the hall was handed over
 local OFF_PHASE = MixConfig.Judge.SampleSeconds * 1.2 -- a tick step off the analysis's knots
 local LINE_TICK = 1 -- seconds between the line's own ticks, as Mix.server runs them
+local UNTIL_QUIET_SECONDS = 120 -- a bound on waiting for a filtered loop to dip under Silence.Audible: two minutes of the track
 -- a DJ's PAUSE silences the hall: the house fills after the silence rule's own wait and the pause's grace, whichever is longer
 local PAUSE_FILL = math.max(MixConfig.Silence.FillSeconds, MixConfig.Silence.PauseGraceSeconds)
 
@@ -477,6 +479,49 @@ test(
 		expect(
 			math.abs(releaseAt - trackEnd) < 1e-6,
 			"released at " .. releaseAt .. ", not at the deck's end " .. trackEnd
+		)
+	end
+)
+
+test(
+	"a solo DJ who leaves while no deck is the louder one: the house holds the fade's own target and is released at its end after the loop exit, not at once (the target played on at full under the house's next track)",
+	function()
+		local rig = soloOnAir()
+		send(rig, DJ, {
+			[Field.Verb] = Verb.Load,
+			[Field.Deck] = Deck.B,
+			[Field.Track] = QUIET_INTRO_KEY,
+			[Field.At] = rig.clock.now,
+		})
+		run(rig, OFF_PHASE)
+		press(rig, DJ, Verb.Play, Deck.B)
+		send(rig, DJ, {
+			[Field.Verb] = Verb.Channel,
+			[Field.Deck] = Deck.A,
+			[Field.Control] = Control.Filter,
+			[Field.Value] = 0.1,
+		})
+		send(rig, DJ, { [Field.Verb] = Verb.Crossfader, [Field.Value] = MixDecksFade.crossfaderToward(Deck.A) })
+		press(rig, DJ, Verb.Loop4, Deck.A)
+		local waited = 0
+		while rig.louder ~= nil and waited < UNTIL_QUIET_SECONDS do
+			run(rig, OFF_PHASE)
+			waited += OFF_PHASE
+		end
+		expect(rig.louder == nil, "no deck went under Silence.Audible within " .. UNTIL_QUIET_SECONDS .. " s")
+		expect(playing(rig, Deck.A) == true, "deck A is not playing")
+		lineOf(rig).leaveDecks(DJ)
+		expect(#rig.releases == 1 and rig.releases[1] > rig.clock.now + LINE_TICK, "the house was released at once")
+		local releaseAt = rig.releases[1]
+		run(rig, 30)
+		expect(rig.attrs[Attr.key(Deck.A, Attr.Deck.LoopLength)] == MixNames.Encoding.NoLoop, "the loop did not exit")
+		local info = trackInfo(HOUSE_KEY) :: MixDecks.TrackInfo
+		local anchor = rig.attrs[Attr.key(Deck.A, Attr.Deck.Anchor)] :: number
+		local pos = rig.attrs[Attr.key(Deck.A, Attr.Deck.Pos)] :: number
+		local trackEnd = anchor + (info.duration - pos)
+		expect(
+			math.abs(releaseAt - trackEnd) < 1e-6,
+			"released at " .. releaseAt .. ", not at the held deck's end " .. trackEnd
 		)
 	end
 )
