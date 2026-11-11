@@ -31,7 +31,7 @@ club, HANMADANG the stadium, and the hall is the entrance hall's DJ booth, the o
 |---|---|---|---|
 | Built gear | 2 decks and a mixer on the console (`build/Build/init.luau` about 4613, `Props.djGear`; remodel proposed in `docs/detail-notes/61/cdj-booth.md`) | Two CDJs, a 4-channel mixer, laptop, headphones (`build/Build/Club.luau:674-782`, `Club.djGear` at `Club.djGearSite()` :709-712; built at `build/Build/init.luau:5164-5166`) | Two DJ sets on the stage podium, `Set01` and `Set02`, each a counter with a mixer and 4 media players (`context/seoul_stadium_djgear.py:1-34`, `DJ_SET_DJS = 4` at `context/seoul_stadium_dims.py:97`) |
 | Plan keys | `DJ_CONSOLE` {58,10,78,15}, `DJ_SPOT` (68,7), `DJ_FRONT` (68,22), `DJ_BASE`, `DJ_PLINTH` 1 (`build/Plan.luau:411-422`) | `DJ_CLUB` {223,158,227,182} (the console), `DJ_PLATFORM` {223,150,237,190}, `DJ_CLUB_SPEAKERS`, `CLUB_LED_WALL`, `CLUB_LASERS_BOOTH` (`build/Plan.luau:186-207, 413-420`) | None in `Plan.luau`. The stadium's plan is the context's: `Spots.Sets` in `context/SeoulPlanProduction.luau:21176-21198` (also `context/SeoulPlanStadium.luau:9822-9853`) |
-| Where the DJ stands | `DJ_SPOT` (68, 7) at +20, facing north | `Kit.ClubLife.B2B.Deck` = console east edge + WorkGap, y 170 (`build/Kit.luau:6413-6420`), about (227.9, 170) on the plinth at +1, back to the east glass | Set01's stands 1-4 at about x 1673, y -204.5 to -195.5, z 8.333, facing outward over the mixer at (1669.4, -200, 11.7). The podium is reached only by the spiral stair inside the stage's centre opening (Workspace.README 33.2, lines 7615-7619) |
+| Where the DJ stands | `DJ_SPOT` (68, 7) at +20, facing north | `Kit.ClubLife.B2B.Deck` = console east edge + WorkGap, y 170 (`build/Kit.luau:6413-6420`), about (227.9, 170) on the plinth at +1, back to the east glass | Set01's stands 1-4 at about x 1673, y -204.5 to -195.5, z 8.333, facing outward over the mixer at (1669.4, -200, 11.7). The podium's one way is the spiral stair in the deck's centre opening, down to the pit under the stage (Workspace.README 33.2, lines 7615-7619; its walkability is checked, 7686-7690). Whether a player can reach that pit from the crowd floor is to be checked |
 | Touch points | none | `Club.djGearPoints` (`build/Build/Club.luau:714-760`): jogs, PLAY, CUE, pitch, faders, knobs, cue buttons | set attributes `Station`, `FacingYaw`, per-stand DjFront lights (`context/SeoulPlanStadium.luau:8680-8710`) |
 
 Rule for this round: no new booth model is proposed anywhere. ECLIPSE's player uses the club's existing gear, and the
@@ -119,9 +119,12 @@ Both venues share one show runtime:
   - A track with no analysis plays BASELINE on a steady tempo (`VenueShow.luau:292-296`).
   - A shipped track missing its numerics plays an empty frame (:306-309).
   - The player missing altogether leaves the stadium rig resting dark (`RigStadium.luau:385-411`).
-- **Comfort.** The flash cap is applied last, on wall time: `room.clock += input.dt` and
-  `FlashGuard.emitter(..., room.clock, input.flashMaxRate)` (`club/client/RoomLights.luau:369, 422`). So a show played
-  fast still never flashes above the cap; flashes that would exceed it ramp instead.
+- **Comfort (partly checked).** One flash cap is applied last, on the room's frame clock:
+  `room.clock += input.dt` and `FlashGuard.emitter(..., room.clock, input.flashMaxRate)`
+  (`club/client/RoomLights.luau:369, 422`). Its header says it covers laser projectors and arch domains. I did not
+  trace what feeds `input.dt`, nor whether the heads, the room strobes and ClubRig's own strobes have any wall-time
+  cap, or rely only on the compiled plan, which is planned in song time. A show played 12% fast could then flash up
+  to 12% over the plan's rate. **To be checked** (section 6, point 9).
 
 ### 1.5 What drives the lights, lasers and screens
 
@@ -241,7 +244,9 @@ export type Booth = {
 	stand: Point, -- where the DJ stands at the decks (hall: Plan.DJ_SPOT at Z_MAIN; ECLIPSE: Kit.ClubLife.B2B.Deck on
 	-- the plinth; HANMADANG: Set01's stands 2 and 3 midpoint, from SeoulPlanProduction Spots.Sets)
 	facing: number, -- the yaw the DJ faces, so the prompt and the stand follow the booth, not +y
-	prompt: Point, -- the JOIN DJ LINE prompt's place (made at runtime, never built)
+	prompt: Point, -- the JOIN DJ LINE prompt's place (made at runtime, never built). Hall: today's, off DJ_CONSOLE's
+	-- north edge. ECLIPSE: off DJ_CLUB's pit (west) face at y 170, between the pit rim (x 214) and the console (x 223),
+	-- to be checked. HANMADANG: on the floor at the stage front, to be checked (the floor starts at InnerR 40)
 	busyRadius: number, -- the idle clock's "at the decks" radius (today 12 at the hall)
 	arrive: "Walk" | "Carry", -- Carry: the called-up DJ is moved to the stand and back (the stadium podium)
 }
@@ -307,7 +312,8 @@ Whether one player may queue at two venues is question 9.
 ### 2.6 Open DJ bugs that would affect a venue
 
 From `docs/builders/mb2.md` open item 0 and `docs/reviews/61-dj-review.md`. g2 and bug-review are working on them now,
-and none has landed since 123aece04.
+and landings continue. Main moved after 123aece04 with f92a78c75, 7d0138542 (B6, below, now fixed) and 21b9262df
+(panel waveform ticks); items 1 to 5 and 7 below were still open at that point.
 1. **Presence isn't wired (G1).** `MixLineProbe.presence` returns true for everyone (`MixLineProbe.luau:71-90`). With
    two venues, the hall's vote and B2B invites would count the stadium's players. This blocks slice 1.
 2. **Retake during a pending release (item 142).** `hand` refuses while the zone is still handed, so the DJ is seated
@@ -317,8 +323,9 @@ and none has landed since 123aece04.
 4. **A genuine second fill hands back at once** (`heldDeck` is nil, so `releaseAt = now`; `MixLineApply.luau:324-333`).
 5. **An ended track is never filled while the house holds and a line waits.** Outro quiet stretches trigger fills.
    Every venue track needs the same check against its analysis; the hard sets have long breakdowns.
-6. **HallPulse's house branch is unreachable (B6).** This is hall-only, but the same mistake ("the state always
-   exists") must not be copied into the venues' on-air source.
+6. **HallPulse's house branch was unreachable (B6)**, fixed at 7d0138542: the house track now drives the hall
+   lights whenever the hall isn't handed. The lesson carries over: the venues' on-air source must key on "handed",
+   not on "the state exists".
 7. **The item 141 fixes are not Play-tested.**
 
 ## 3. The light through a mix
@@ -328,11 +335,18 @@ and none has landed since 123aece04.
   `RigClub.luau:487-492, 620-660` and `RigStadium.luau:413-432`.
 - On a client, the deck's player is the local AudioPlayer that MixEngine already builds. Its `TimePosition` is song
   seconds, and its `PlaybackSpeed` is the deck's speed (plus the ±1% sync bend), so `VenueStep.jumped` stays right.
-- ECLIPSE's live analyzer gets a wire from the mix's output (`ClubRigLevels.luau:39-47`).
+- ECLIPSE's live analyzer gets a wire from the mix's output (`ClubRigLevels.luau:39-47`). `RigClub` gives the show
+  no input unless ClubRig answers RaveRig's ask (`RigClub.luau:607, 633-636`, the `unanswered` branch). ClubRigHook's
+  answer reads as independent of the analyzer's level (`club/client/ClubRigHook.luau:4-15`), so the analyzer wire
+  should matter for the base layer only. That is to be confirmed in the ECLIPSE Play run. If silence does stop the
+  answer, the wire becomes a prerequisite for the whole ECLIPSE show.
 - On the server, `ClubLifeMusic.playingOf` and `CueClock` read the same source with its speed.
 - When a deck LOADs, the client calls `session.prepare(key, ...)`, so the switch never compiles on its first frame.
 
-**None of these files is fingerprinted by the saved show data.** I checked each against the dependency list in
+**None of these files is fingerprinted by the saved show data, on one condition.** The condition: the seam's new
+names and types must live in unlisted modules (for example a new names module beside the seam), because the
+no-magic-strings rule would otherwise pull them into `RigTypes`, `RaveRigNames`, `VenueNames`, `ClubNames` or
+`RaveNames`, which are in the list. I checked each against the dependency list in
 `docs/detail-notes/45-precomputed-shows/tools/numerics_manifest.json`:
 - **Not in the list:** `RigClub`, `RigStadium`, `RigSession`, `VenueStep`, `ClubRigLevels`, `ClubBeat`, `CueClock`,
   `ClubLifeMusic`, `DjScreens`, `DjPlan` and all of DalbitMix.
@@ -360,8 +374,9 @@ and none has landed since 123aece04.
   - A moving head can't aim two ways: interpolating two choreographies points the beams at nothing in particular.
     Lasers have the same problem. A real dissolve has to live in the compositor, `ShowCore` and `VenueShow`, which are
     fingerprinted, so it needs **a regeneration and new proofs**.
-  - Two flash budgets add up. The final wall-clock cap (`RoomLights.luau:369, 422`) keeps it safe, but would ramp
-    away most of both shows' hits during the overlap.
+  - Two flash budgets add up. The final cap in `RoomLights.luau:369, 422` would ramp away many of both shows' hits
+    for the projectors it covers; whether the heads and strobes are capped at all is to be checked (1.4). So two
+    shows could exceed the flash cap, which on its own may rule this option out.
   - The stadium's 168-head rig would run two full evaluations a frame.
 - **The movement-data procedure.** Yes: a show-input change, a full `generate_numerics.py --plain` and `--check
   --plain`, and both proofs. The saved scene numerics themselves wouldn't change, but every fingerprint would.
@@ -412,8 +427,9 @@ made precise.
   `rave_show` suites.
 - **Network.** Two attributes per blend.
 - **Tempo and nudge.** Kept by reading the deck's song position. Up to 12% fast (+8% tempo, +4% nudge) the show runs
-  12% fast. Its planned flashes then come 12% closer together, and the wall-clock cap ramps any above the venue's
-  rate, so comfort holds with no change. Key lock doesn't touch the show.
+  12% fast. Its planned flashes then come up to 12% closer together. Whether every family's flashes stay under the
+  venue's cap at that speed is to be checked (1.4, and section 6 point 9). If they don't, the fix is a runtime cap in
+  an unlisted file, or a plan margin of 12% (a regeneration). Key lock doesn't touch the show.
 - **Where it costs a little.**
   - Each switch enters the incoming show mid-song, so its scene starts cold, without its build-up. That is acceptable
     on a bass-swap downbeat and is what a seek does today.
@@ -440,8 +456,9 @@ exact under tempo, nudge and loops, and needs no show-data regeneration.
 
 **HANMADANG (the `StadiumStage` adapter; new, in `VenueStage`/`VenueDjs`).**
 - **Yield.**
-  - At call-up, the group walks to Set02, or to the green room (question 5). The rotation's play counter holds.
-  - The player is carried to Set01's middle stands (question 6), facing the floor.
+  - At call-up, the group walks off the stage to its waiting spots (the recommendation in question 5; the other
+    answers keep them on stage as hype DJs or move them to Set02). The rotation's play counter holds.
+  - The player reaches Set01's middle stands, carried or walking (question 6), facing the floor.
   - `DjSet` and `DjStand` are published as the player's stand, so the DjFront light over the player plays and the
     others go dark (`StadiumDjLights`).
 - **Return.** On release, the next track starts 8 s under the last. The group walks back so the next NPC is on the deck
@@ -464,6 +481,9 @@ Plain words, recommended option first, at most 4 per batch.
    - When the crossfader passes the middle, on the next 32-beat line. This never fires if the DJ blends on the
      channel faders with the crossfader centred.
    - A plain beat show for the whole overlap, then the new song's full show. The room goes simpler during every blend.
+   - Both songs' shows blended by the crossfader. This is the most work: it means rebuilding the show data, the moving
+     lights can't point two ways at once so they wander between the two, and two shows' flashes together may pass the
+     flash limit.
 2. **Which venue opens first?**
    - **ECLIPSE first, then HANMADANG (recommended).** ECLIPSE has the gear and an NPC hand-over already.
    - Both together.
@@ -488,7 +508,9 @@ Plain words, recommended option first, at most 4 per batch.
 6. **How the player gets up onto the stage:**
    - **A JOIN DJ LINE point on the floor at the stage front. When called up, the player is moved onto the stage, and
      back to the floor after the turn, as the lifts move riders (recommended).**
-   - A walkable stair to the stage. This means rebuilding the stadium.
+   - The player walks up the stage's existing spiral stair from the area under the stage. This works only if players
+     can reach that area from the floor, which is to be checked; if they can't, it means rebuilding part of the
+     stadium.
 7. **The stadium DJ role:**
    - **A new HANMADANG DJ role with the same unlock and pay as the hall DJ (recommended).**
    - One DJ unlock and role for all three venues.
@@ -524,8 +546,9 @@ director-1 owns the serves, the MOONLIGHT turns, the show-data regenerations and
    <base>` and `rave_golden.sh <base>` by hand (the 45 README). Both must read SAME, since house playback is unchanged.
    director-1 approves that run's slot. When: at slice 3's landing.
 3. **No `Plan.luau` edit, no context edit.** Spots are derived from existing Plan, Kit and SeoulPlan values, and the
-   stadium prompt is made at runtime. If the user picks a walkable stair (question 6), that is a stadium context
-   rebuild plus a full numerics regeneration on director-1's schedule, and the stadium slice waits for it.
+   stadium prompt is made at runtime. If the user picks walking (question 6) and the area under the stage is not
+   reachable from the floor, opening a route is a stadium context rebuild plus a full numerics regeneration on
+   director-1's schedule, and the stadium slice waits for it.
 4. **ECLIPSE's live analyzer** is wired in `build/Build/ClubRig.client.luau`, a Build file that merges only at its
    owner's MOONLIGHT turn.
    - **Preferred:** the mix's client adds a wire into the analyzer at runtime, with no Build change.
@@ -537,6 +560,10 @@ director-1 owns the serves, the MOONLIGHT turns, the show-data regenerations and
    director-1's regeneration with new proofs. Not proposed now.
 8. **Item 60's record.** director-1 agreed the show follows the louder track. Option 4 defines "louder" as the
    bassline with a one-bar snap; director-1 confirms that refinement.
+9. **Flash caps under tempo (to be checked before slice 3).** Trace whether the heads, the room strobes and ClubRig's
+   strobes are capped at runtime in wall time, or only by the compiled song-time plan. If only by the plan, at 12% fast
+   they can run up to 12% over its rate; the choice is then a runtime cap in an unlisted file, or a 12% margin in the
+   plan (a regeneration). The probe for it is `flash_probe`'s ROOMRATE lines at a 1.12 rate.
 
 ## 7. Build sketch (pending the design round; not a brief)
 
@@ -570,6 +597,6 @@ by the director).
      a loop, a vote, the hand-back and Hina's return.
 5. **HANMADANG on.** The stadium entry, the `StadiumStage` adapter (hold, walk-off and resume in `VenueDjs`), the
    carry to and from Set01, the runtime prompt, and the stadium chip.
-   - Suites: the venue and stadium club suites (not the Seoul generators, unless question 6 chose a stair), plus the
+   - Suites: the venue and stadium club suites (not the Seoul generators, unless question 6 needs a new route), plus the
      gate.
    - One two-client Play run at the stadium.
