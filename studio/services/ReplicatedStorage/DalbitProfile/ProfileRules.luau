@@ -23,6 +23,17 @@
 -- "owned", "balance", "self", "slot", "checked", "pieces", "burnt", "free".
 -- CHEF and SPILL (brief 22 item 43, interfaces C7) are grant rules too: CHEF earns, SPILL takes MOON back as a ledger
 -- entry with a price, like a purchase, never more than the balance it sees.
+-- The Robux store (brief 61; ServerScriptService.DalbitProfile.Store builds the entries through `record`) writes four more
+-- stored fields, each changed only by ledger entries: `passes` (the game passes held, as the last ownership check found
+-- them: { [pass key] = true }), `receipts` (the PurchaseIds granted: a set that only grows, so a receipt delivered
+-- again grants nothing; kept whole because a purchase is rare and a forgotten id would grant twice), `pendingGifts`
+-- (by product id: { recipient = userId }, the gift a buyer is about to pay for, one per product, the latest wins) and
+-- `owedMoments` (a list of { kind, purchaseId }: the moments paid for and not yet shown). An entry with `receipt` counts
+-- only when that id is not in `receipts`, and records it in the same merge; `bought` is MOON bought with Robux (added to
+-- the balance, never to `earned`); `passes` { [key] = held } sets or clears passes; `intent` { product, recipient } and
+-- `intentClear` (a product id) set and clear a gift intent; `owed` { kind, purchaseId } and `owedDone` (a purchaseId)
+-- add and remove an owed moment. A first-ever profile written by one of these (a gift to a player who has never
+-- joined) gets the welcome MOON in that same merge, as any first write does, and shows no welcome when they first join.
 -- ModuleScript at ReplicatedStorage.DalbitProfile.ProfileRules. Mirror of
 -- studio/services/ReplicatedStorage/DalbitProfile/ProfileRules.luau in the project folder.
 local ProfileRules = {}
@@ -42,6 +53,7 @@ local MINUTE = 60 -- seconds in a minute: Kit.Profile.Shift.MinMinutes against o
 local KNOWN = {
 	v = true, balance = true, earned = true, owned = true, gifts = true, equipped = true, stats = true, shifts = true,
 	best = true, visits = true, album = true, met = true, umbra = true, lastDaily = true, grants = true,
+	passes = true, receipts = true, pendingGifts = true, owedMoments = true,
 }
 
 local function set(list)
@@ -73,7 +85,7 @@ end
 
 -- The rules' values: Kit.Profile (K), the catalogue (Catalogue: Items, Slots, Title, Played) and the stars
 -- (Kit.Celeb.Stars: id -> { group, ... }; nil until the roster lands, when no card or star rule can hold).
-function ProfileRules.new(K, catalogue, stars)
+function ProfileRules.new(K, catalogue, stars, vipPass: string?)
 	local R = {
 		version = K.Version,
 		earn = K.Earn,
@@ -93,6 +105,8 @@ function ProfileRules.new(K, catalogue, stars)
 		slots = set(catalogue.Slots),
 		played = catalogue.Played,
 		stars = stars or {},
+		sale = catalogue.Sale or {},
+		vipPass = vipPass,
 	}
 	for _, name in { MEALS, TOASTS, NIGHTS_OUT, SKY_NIGHTS } do
 		assert(R.counters[name], "ProfileRules: " .. name .. " is not in Kit.Profile.Counters")
@@ -107,7 +121,8 @@ end
 function ProfileRules.fresh()
 	return {
 		balance = 0, earned = 0, owned = {}, gifts = {}, equipped = {}, stats = {}, shifts = {}, best = {}, visits = {},
-		album = {}, met = {}, umbra = nil, lastDaily = nil, grants = {}, extra = {},
+		album = {}, met = {}, umbra = nil, lastDaily = nil, grants = {}, extra = {}, passes = {}, receipts = {},
+		pendingGifts = {}, owedMoments = {},
 	}
 end
 
@@ -130,6 +145,27 @@ local function isTrue(v)
 end
 local function isString(v)
 	return if type(v) == "string" then v else nil
+end
+
+-- a gift intent { recipient = userId }, or nil
+local function intentOf(v)
+	if type(v) == "table" and count(v.recipient) ~= nil then
+		return { recipient = v.recipient }
+	end
+	return nil
+end
+
+-- the owed moments in a stored value: each { kind: string, purchaseId: string }, in order
+local function momentsOf(raw)
+	local list = {}
+	if type(raw) == "table" then
+		for _, m in raw do
+			if type(m) == "table" and type(m.kind) == "string" and type(m.purchaseId) == "string" then
+				table.insert(list, { kind = m.kind, purchaseId = m.purchaseId })
+			end
+		end
+	end
+	return list
 end
 
 -- The profile in a stored value: nil when nothing is stored; a fresh profile when the value isn't a table (never a
@@ -161,6 +197,10 @@ function ProfileRules.decode(raw, R)
 	p.visits = mapOf(raw.visits, isTrue)
 	p.album = mapOf(raw.album, count)
 	p.met = mapOf(raw.met, isTrue)
+	p.passes = mapOf(raw.passes, isTrue)
+	p.receipts = mapOf(raw.receipts, isTrue)
+	p.pendingGifts = mapOf(raw.pendingGifts, intentOf)
+	p.owedMoments = momentsOf(raw.owedMoments)
 	p.umbra = count(raw.umbra)
 	p.lastDaily = count(raw.lastDaily)
 	if type(raw.grants) == "table" then
@@ -274,8 +314,9 @@ end
 
 -- ---------------------------------------------------------------- what a player may use
 
--- Whether a profile may use an item (equip it, wear it, play it): one it owns, or, for a STAFF player (brief 25 answer
--- 3: the sky's staff grant), any item the shop sells (wearables, table flair, moves, emotes, bought titles). A STAFF
+-- Whether a profile may use an item (equip it, wear it, play it): one it owns, an item of the VIP set (Catalogue.Sale.Vip)
+-- while the profile holds the VIP pass, or, for a STAFF player (brief 25 answer 3: the sky's staff grant), any item the
+-- shop sells (wearables, table flair, moves, emotes, bought titles, premium items). A STAFF
 -- player's use is never ownership: nothing is stored as owned and no MOON is spent, so revoking STAFF takes the items
 -- away; earned titles, cards and the album are only ever the profile's own.
 function ProfileRules.usable(p, id: string, staff: boolean?, R): boolean
@@ -283,7 +324,14 @@ function ProfileRules.usable(p, id: string, staff: boolean?, R): boolean
 		return true
 	end
 	local item = R.items[id]
-	return staff == true and item ~= nil and item.price ~= nil
+	if item == nil then
+		return false
+	end
+	if staff == true and (item.price ~= nil or item.sale ~= nil) then
+		return true
+	end
+	-- an item of the VIP set is usable while the VIP pass is held (the profile's `passes`)
+	return item.sale ~= nil and item.sale == R.sale.Vip and R.vipPass ~= nil and p.passes[R.vipPass] ~= nil
 end
 
 -- whether a profile may hold a star's photocard (decision 29): a card in its album
@@ -320,6 +368,29 @@ local function checked(e): boolean
 	return e.price ~= nil and (e.item ~= nil or e.gave ~= nil) and e.blind ~= true
 end
 
+-- the store's fields an entry changes (see the header): passes, a gift intent, an owed moment
+local function applyStore(out, e)
+	for key, held in e.passes or {} do
+		out.passes[key] = if held then true else nil
+	end
+	if e.intent ~= nil then
+		out.pendingGifts[e.intent.product] = { recipient = e.intent.recipient }
+	end
+	if e.intentClear ~= nil then
+		out.pendingGifts[e.intentClear] = nil
+	end
+	if e.owed ~= nil then
+		table.insert(out.owedMoments, { kind = e.owed.kind, purchaseId = e.owed.purchaseId })
+	end
+	if e.owedDone ~= nil then
+		for i = #out.owedMoments, 1, -1 do
+			if out.owedMoments[i].purchaseId == e.owedDone then
+				table.remove(out.owedMoments, i)
+			end
+		end
+	end
+end
+
 -- The stored value after a session: the ledger's entries merged onto `stored` (a decoded profile, or nil when the
 -- store holds none), whether this merge granted the welcome, and the purchases it refused (their entries in order: a
 -- stored balance that can't cover them, as when another server spent it meanwhile; their ids are remembered, so a
@@ -343,6 +414,12 @@ function ProfileRules.merge(stored, ledger, R, staff: boolean?)
 		end
 		seen[e.id] = true
 		table.insert(out.grants, e.id)
+		if e.receipt ~= nil then
+			if out.receipts[e.receipt] ~= nil then
+				continue -- a receipt already granted: nothing more
+			end
+			out.receipts[e.receipt] = true
+		end
 		if not claim(out, e) then
 			continue
 		end
@@ -352,7 +429,9 @@ function ProfileRules.merge(stored, ledger, R, staff: boolean?)
 			continue
 		end
 		earned += points
-		balance += points - price + (e.refund or 0) -- a refund gives MOON back without earning it
+		-- a refund gives MOON back, and bought MOON arrives, without earning it
+		balance += points - price + (e.refund or 0) + (e.bought or 0)
+		applyStore(out, e)
 		if e.item then
 			out.owned[e.item] = true
 			out.gifts[e.item] = e.from
@@ -456,10 +535,10 @@ end
 -- STAFF revoked: the session's equips of items it doesn't own are dropped, so each such slot shows its stored equip
 -- again (always an owned item, or none). Returns whether any was dropped.
 function ProfileRules.revoke(session, R): boolean
-	local owned = ProfileRules.view(session, R).owned
+	local view = ProfileRules.view(session, R)
 	local dropped = false
 	for slot, id in session.ledger.equips do
-		if id ~= false and not owned[id] then
+		if id ~= false and not ProfileRules.usable(view, id, false, R) then
 			session.ledger.equips[slot] = nil
 			dropped = true
 		end
@@ -493,6 +572,23 @@ end
 local function add(session, e)
 	table.insert(session.ledger.entries, e)
 	return true, e
+end
+
+-- An entry of the Robux store's (see the header): `fields` are its fields (receipt, bought, passes, intent and the
+-- rest), `kind` its ledger kind, `id` its grant id (a receipt's is its own: `receipt:<PurchaseId>`, so the same receipt
+-- is never added twice), else a session-unique one. Returns (true, entry), or (false, "granted") when that id counts.
+function ProfileRules.record(session, kind: string, fields, id: string?)
+	local e = table.clone(fields)
+	e.kind = kind
+	if id ~= nil then
+		if known(session, id) then
+			return false, "granted"
+		end
+		e.id = id
+	else
+		e.id = newId(session, string.lower(kind))
+	end
+	return add(session, e)
 end
 
 -- ---------------------------------------------------------------- the grants
@@ -728,7 +824,7 @@ local function priced(id, R)
 		return nil, "item"
 	end
 	if not item.price then
-		return nil, "earned"
+		return nil, if item.sale ~= nil then "sale" else "earned"
 	end
 	return item
 end

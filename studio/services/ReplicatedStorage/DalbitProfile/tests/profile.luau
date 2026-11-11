@@ -172,7 +172,8 @@ test("catalogue: names, ids, prices and earn rules", function()
 		eq(item.id, id, "keyed by its id")
 	end
 	eq(Catalogue.Items.title_maitre_d.name, "MAITRE D'", "MAITRE D' with an apostrophe")
-	eq(Catalogue.Items.title_vip.price, 1000, "VIP")
+	eq(Catalogue.Items.title_vip.price, nil, "VIP has no MOON price")
+	eq(Catalogue.Items.title_vip.sale, Catalogue.Sale.Vip, "VIP is held by the pass, never sold")
 	eq(Catalogue.Items.face_hexa_mask.price, 600, "HEXA MASK")
 	eq(Catalogue.Items.tongs_copper.price, 100, "COPPER TONGS")
 	eq(Catalogue.Items.hand_unbroken_lightstick.price, 500, "UNBROKEN LIGHTSTICK")
@@ -184,13 +185,13 @@ test("catalogue: names, ids, prices and earn rules", function()
 			if item.earn then
 				earned += 1
 				eq(item.price, nil, item.id .. ": earned, not sold")
-			else
+			elseif item.sale == nil then
 				bought += 1
 			end
 		end
 	end
 	eq(earned, 10, "earned titles")
-	eq(bought, 5, "bought titles")
+	eq(bought, 4, "bought titles")
 	truthy(Catalogue.Played.MOVE and Catalogue.Played.EMOTE and not Catalogue.Played.HAND, "played slots")
 	-- the part specs are checked against the items by tests/parts.luau
 	truthy(next(Catalogue.Parts), "Parts holds the wearables' and the flair's specs")
