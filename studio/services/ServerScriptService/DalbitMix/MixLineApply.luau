@@ -12,8 +12,8 @@
 --   HandoverBegan  the outgoing DJ's idle deck locks; at the turn cap their transport and loop-in lock too
 --   HandoverCancelled   the turn's DJ (and guest) get the decks back with those locks lifted
 --   GuestJoined    seat the guest beside the host; the guest takes the deck that is not on air
---   GuestLeft      the guest is unseated as Left and both decks go back to the host
---   HostLeft       the host is unseated; the guest holds both decks
+--   GuestLeft      the guest is unseated as Left and both decks go back to the host (an incoming DJ holding them keeps them)
+--   HostLeft       the host is unseated; the guest holds both decks (an incoming DJ holding them keeps them)
 --   IncomingLeft   the incoming DJ is unseated as Left; the turn's DJ (and guest) get the decks back unlocked, and their idle deck
 --                  locks again while the handover goes on (another player is called); with no turn the house holds the decks
 --   TurnEnd        a Completed turn with a GOOD or GREAT SET bumps the stat and fires the Goals bus for each paid player; the turn's
@@ -133,10 +133,13 @@ local function onGuestJoined(ctx: Ctx, event: Event, now: number, more: { Event 
 	ownPair(ctx, host, guest)
 end
 
+-- an incoming DJ who has taken the decks keeps them while the outgoing pair leaves
 local function onGuestLeft(ctx: Ctx, event: Event)
 	unseat(ctx, event.id :: number, ctx.deps.outcomes.Left)
-	local host = event.other :: number
-	ctx.deps.decks:setOwners(host, host)
+	if ctx.line.incoming == nil then
+		local host = event.other :: number
+		ctx.deps.decks:setOwners(host, host)
+	end
 end
 
 local function onHostLeft(ctx: Ctx, event: Event)
@@ -145,8 +148,10 @@ local function onHostLeft(ctx: Ctx, event: Event)
 		outcome = ctx.deps.outcomes.Completed
 	end
 	unseat(ctx, event.id :: number, outcome)
-	local guest = event.other :: number
-	ctx.deps.decks:setOwners(guest, guest)
+	if ctx.line.incoming == nil then
+		local guest = event.other :: number
+		ctx.deps.decks:setOwners(guest, guest)
+	end
 end
 
 -- the outgoing DJ's idle deck locks for the handover, and at the turn cap their transport and loop-in too

@@ -55,7 +55,7 @@ local function expect(ok: boolean, what: string)
 	end
 end
 
-local DJ, NEXT = 11, 22
+local DJ, NEXT, GUEST = 11, 22, 33
 -- the house track the first DJ takes over, and the fill whose intro sits under Silence.Audible for seconds
 local HOUSE_KEY, QUIET_INTRO_KEY = "MusicDj", "DjAfterhours"
 local HOUSE_STARTED = 60 -- seconds the house track had played when the hall was handed over
@@ -101,7 +101,7 @@ local function newRig(): Rig
 		releases = {},
 		zone = { handed = false, pendingEnd = nil, fired = {} },
 		louder = nil,
-		people = { [DJ] = { UserId = DJ }, [NEXT] = { UserId = NEXT } },
+		people = { [DJ] = { UserId = DJ }, [NEXT] = { UserId = NEXT }, [GUEST] = { UserId = GUEST } },
 		fillKey = { key = QUIET_INTRO_KEY },
 	}
 	local env: MixDecks.Env<P> = {
@@ -449,6 +449,31 @@ test(
 		)
 	end
 )
+
+for _, leaving in { GUEST, DJ } do
+	test(
+		"in a back to back handover, the outgoing "
+			.. (if leaving == GUEST then "guest" else "host")
+			.. " leaving changes no deck: the incoming DJ keeps both and acts (the decks went back to the outgoing pair)",
+		function()
+			local rig = withLine()
+			lineOf(rig).setInHall(GUEST, true)
+			lineOf(rig).invite(DJ, GUEST)
+			lineOf(rig).accept(GUEST)
+			-- the turn reaches its cap on the line's clock alone, so no house fill ends it first
+			rig.clock.now += MixConfig.Turn.CapFallbackTrackSeconds * MixConfig.Turn.Songs + MixConfig.Turn.CapExtraSeconds
+			lineOf(rig).tick()
+			lineOf(rig).takeDecks(NEXT)
+			expect(owner(rig, Deck.A) == NEXT and owner(rig, Deck.B) == NEXT, "the incoming DJ was not given the decks")
+			lineOf(rig).leaveDecks(leaving)
+			expect(owner(rig, Deck.A) == NEXT and owner(rig, Deck.B) == NEXT, "the decks left the incoming DJ")
+			run(rig, OFF_PHASE)
+			local wasPlaying = playing(rig, Deck.A)
+			press(rig, NEXT, if wasPlaying then Verb.Pause else Verb.Play, Deck.A)
+			expect(playing(rig, Deck.A) ~= wasPlaying, "the incoming DJ's press was refused")
+		end
+	)
+end
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
