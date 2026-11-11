@@ -5,13 +5,13 @@
 Run from the repo root: python3 studio/context/tests/seoul_stadium_wall_line_runs_test.py
 
 On made-up line models in a row writer (no plan core): publish gives the runs present in the roles' contract order
-(whatever order the models were written in), each strip's ShowDomain its run and ShowSample its row's place, each
-domain a stadium path of its strips; add publishes only the ring roles, into WallLineDomains and Show, and {} with
-none; line_checks passes on a complete role (its strips with or without the structural lock's flag) and names the
-absent roles PENDING; it fails a role short of its runs, a strip not Tower white, a strip not LIT, a sampleCount off
-its strips, a run whose Show model is another model and a part outside a run carrying its ShowDomain; checks reads the
-Towers' table; loaded by runpy and merged through seoul_towers.merge_module after a tower lines' Show, the ring runs
-follow the tower runs and their domains stay apart.
+(whatever order the models were written in), each strip's ShowDomain its run and ShowSample its row's place, each domain
+a stadium path of its strips; add publishes only tower_roles() into WallLineDomains and Show, and {} with none (with the
+face seam on it has none, and stadium_roles() holds the ring roles); line_checks passes on a complete role (its strips
+with or without the structural lock's flag) and names the absent roles PENDING; it fails a role short of its runs, a
+strip not Tower white, a strip not LIT, a sampleCount off its strips, a run whose Show model is another model and a part
+outside a run carrying its ShowDomain; checks reads the Towers' table; loaded by runpy and merged through
+seoul_towers.merge_module after a tower lines' Show, the ring runs follow the tower runs and their domains stay apart.
 Ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
 """
 from __future__ import annotations
@@ -158,6 +158,10 @@ def test_towers() -> None:
             emit(w, role, n)
     emit(w, lines.BAND, 1)
     out = line_runs.add(None, w, [])
+    if len(line_runs.tower_roles()) == 0:
+        check(out == {} and set(lines.TOWER_ROLES) <= set(line_runs.stadium_roles()),
+              "the face seam on: add gives {} with the ring models present, the Stadium publishes the ring roles")
+        return
     check(set(out) == {show_runs.WALL_DOMAINS_KEY, show_runs.SHOW_KEY}, "add gives WallLineDomains and Show")
     ids = [r[show_runs.SHOW_RUN] for r in out[show_runs.SHOW_KEY][show_runs.SHOW_RUNS_KEY]]
     check(ids == [i for role in lines.TOWER_ROLES for i in lines.run_ids(role)], "add publishes the ring roles only")
@@ -189,9 +193,9 @@ def test_towers_hook() -> None:
             emit(w, role, n)
     seoul_towers.merge_module(extra, bands, "seoul_stadium_wall_line_runs", mod["add"](None, w, []))
     runs = [r[show_runs.SHOW_RUN] for r in extra[show_runs.SHOW_KEY][show_runs.SHOW_RUNS_KEY]]
-    rings = [i for role in lines.TOWER_ROLES for i in lines.run_ids(role)]
+    rings = [i for role in line_runs.tower_roles() for i in lines.run_ids(role)]     # none with the face seam on
     check(runs == [tower_run] + rings and [d["id"] for d in extra[show_runs.DOMAINS_KEY]] == [tower_run]
-          and [d["id"] for d in extra[show_runs.WALL_DOMAINS_KEY]] == rings,
+          and [d["id"] for d in extra.get(show_runs.WALL_DOMAINS_KEY, [])] == rings,
           "merged by seoul_towers: the ring runs after the tower lines' in Show, their domains apart from ArchDomains")
     got = mod["checks"](None, dict(w.tables(), **extra))
     check(all(ok for ok, _ in got), "the runpy-loaded checks pass on the merged Towers table (%s)"
