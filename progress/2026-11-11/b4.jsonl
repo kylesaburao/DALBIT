@@ -35,3 +35,9 @@
 {"id":"b4:35","writer":"b4","seq":35,"t":"2026-11-11T23:05:52.825Z","task":"b4:gate-delete","kind":"step","stage":"commit","n":7,"total":7}
 {"id":"b4:36","writer":"b4","seq":36,"t":"2026-11-11T23:09:12.857Z","task":"b4:gate-delete","kind":"step","stage":"gate","n":5,"total":7}
 {"id":"b4:37","writer":"b4","seq":37,"t":"2026-11-11T23:09:45.626Z","task":"b4:gate-delete","kind":"done","result":"pass","sha":"dfad53682"}
+{"id":"b4:38","writer":"b4","seq":38,"t":"2026-11-11T23:10:35.851Z","task":"b4:kit-narrowing2","kind":"start","owner":"b4","title":"which_suites Kit-section narrowing (restart)","expect_s":5400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":81624}
+{"id":"b4:39","writer":"b4","seq":39,"t":"2026-11-11T23:10:36.156Z","task":"b4:gate-key","kind":"start","owner":"b4","title":"gate analyze key without the whole sourcemap","expect_s":5400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":81647}
+{"id":"b4:40","writer":"b4","seq":40,"t":"2026-11-11T23:10:42.747Z","task":"b4:kit-narrowing","kind":"done","result":"fail"}
+{"id":"b4:41","writer":"b4","seq":41,"t":"2026-11-11T23:10:42.760Z","task":"b4:kit-narrowing","kind":"note","text":"helper cut off by the old b4's stop; restarted as b4:kit-narrowing2"}
+{"id":"b4:42","writer":"b4","seq":42,"t":"2026-11-11T23:10:42.772Z","task":"b4:suites-switch","kind":"start","owner":"b4","title":"brief62 run_suites switch dfebb6314: land","expect_s":3600,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":81948}
+{"id":"b4:43","writer":"b4","seq":43,"t":"2026-11-11T23:10:42.782Z","task":"b4:run-suites-adapter","kind":"done","result":"pass","sha":"dfebb6314"}
