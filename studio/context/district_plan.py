@@ -1907,7 +1907,7 @@ _CAT_TEXT = (HERE.parent / "build" / "Catalogue.luau").read_text()
 def catalogue_field(name):
     """Catalogue.<name> in studio/build/Catalogue.luau: a list of strings ({ "A", "B" }) in order, a set's keys
     ({ A = true }) in order, or a string ("A")."""
-    m = re.search(r"^Catalogue\." + name + r" = (\{.*?\}|\"[A-Z]+\")", _CAT_TEXT, re.M | re.S)
+    m = re.search(r"^Catalogue\." + name + r"\s*=\s*(\{.*?\}|\"[A-Z]+\")", _CAT_TEXT, re.M | re.S)
     body = m.group(1)
     if body.startswith('"'):
         return body.strip('"')
@@ -1917,8 +1917,32 @@ def catalogue_field(name):
 _SHOWN = [s for s in catalogue_field("Slots") if s not in catalogue_field("Played") and s != catalogue_field("Title")]
 _FLAIR = set(re.findall(r"^\t([A-Z]+) = \{ house = ", _CAT_TEXT, re.M))   # Catalogue.PartSlots' table flair
 _SOLD = {}                  # each slot's sold items (a price) in Catalogue.List: the boutique shows every one
-for _slot in re.findall(r'slot = "([A-Z]+)", price = ', _CAT_TEXT):
-    _SOLD[_slot] = _SOLD.get(_slot, 0) + 1
+
+
+def catalogue_rows():
+    """Each item row of Catalogue.List's text, whatever its line breaks (StyLua wraps long rows): the top-level
+    { ... } groups between `Catalogue.List = {` and its closing brace."""
+    start = _CAT_TEXT.index("\nCatalogue.List = {") + len("\nCatalogue.List = {")
+    rows, depth, begin = [], 1, 0
+    for i in range(start, len(_CAT_TEXT)):
+        ch = _CAT_TEXT[i]
+        if ch == "{":
+            if depth == 1:
+                begin = i
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 1:
+                rows.append(_CAT_TEXT[begin:i + 1])
+            elif depth == 0:
+                break
+    return rows
+
+
+for _row in catalogue_rows():   # a sold item has a price; `boutique = false` keeps it out of the cases
+    _m = re.search(r'\bslot = "([A-Z]+)"', _row)
+    if _m and re.search(r"\bprice = \d", _row) and not re.search(r"\bboutique = false\b", _row):
+        _SOLD[_m.group(1)] = _SOLD.get(_m.group(1), 0) + 1
 DETAIL_SHOPS["kinds"]["boutique"] = dict(
     # black glass and brass (the director, 6c1's captures): the house's black lacquer (Palette.Lacquer: SmoothPlastic, a
     # faint gloss) for the walls, the counter and the cases' bodies, as UMBRA's walls; Water's Glass material mirrors

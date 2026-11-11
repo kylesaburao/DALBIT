@@ -10,6 +10,7 @@
 local WorkView = require("../client/WorkView")
 local WorkClientNames = require("../client/WorkClientNames")
 local WorkGoal = require("../client/WorkGoal")
+local GoalsNames = require("../../services/ReplicatedStorage/DalbitGoals/GoalsNames")
 local HudNames = require("../client/HudNames")
 local WorkConfig = require("../../services/ReplicatedStorage/DalbitWork/WorkConfig")
 local WorkNames = require("../../services/ReplicatedStorage/DalbitWork/WorkNames")
@@ -423,7 +424,7 @@ test("goal: the attribute's text is the pill's words, an empty or other value is
 	eq(WorkGoal.words(""), nil)
 	eq(WorkGoal.words(nil), nil)
 	eq(WorkGoal.words(5), nil)
-	eq(WorkGoal.attribute(), nil)
+	eq(WorkGoal.attribute(GoalsNames), GoalsNames.Attr.Work)
 end)
 
 test("locks: a locked chip is LOCKED and tapless, the State's rows and rank are read", function()

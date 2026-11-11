@@ -29,6 +29,7 @@ local MoonRules = require("./MoonRules")
 local WorkCard = require("./WorkCard")
 local WorkClientNames = require("./WorkClientNames")
 local WorkGoal = require("./WorkGoal")
+local GoalsNames = require("../DalbitGoals/GoalsNames")
 local WorkPills = require("./WorkPills")
 local WorkPrompts = require("./WorkPrompts")
 local WorkState = require("./WorkState")
@@ -47,8 +48,8 @@ local TAP = WorkClientNames.Tap
 local ACTION, KINDS, CHIP = Kit.Profile.Actions, Kit.Store.Kinds, HudNames.State
 
 local pills = WorkPills.new(ui, state, gui, scope)
-local goalName = WorkGoal.attribute()
-if goalName ~= nil then
+local goalName = WorkGoal.attribute(GoalsNames)
+do
 	local me = Players.LocalPlayer
 	local function readGoal()
 		pills.goal(WorkGoal.words(me:GetAttribute(goalName)))

@@ -8737,5 +8737,5 @@ clock-out     for WorkConfig.IdleSeconds (300) is clocked out softly (the
               take is finished by the house after CoverSeconds (90).
 Open          Nothing here has run in a place (the item 37 Play list). The goals
               tab's WORK goal line reads the attribute WorkGoal.attribute()
-              names; mb2's GoalsWork attribute is not wired yet.
+              names, GoalsNames.Attr.Work (wired; WorkHud passes GoalsNames in).
 ]==]
