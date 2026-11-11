@@ -229,7 +229,8 @@ function taskRow(task) {
     st ? st.stage : task.stage || "",
     st ? `${st.step}/${st.steps}` : task.n === null ? "" : `${task.n}/${task.total}`,
     st ? duration(statusElapsed(st, lost)) : since(task.started, task.ended),
-    st ? duration(Date.now() / 1000 - statusWritten(st)) : since(task.updated),
+    st ? duration(Math.min(Date.now() / 1000 - statusWritten(st), (Date.now() - when(task.updated)) / 1000))
+       : since(task.updated),
     where(task),
     {text: base(task.log), tip: task.log || ""},
     task.title,
