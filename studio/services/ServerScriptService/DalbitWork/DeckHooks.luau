@@ -29,13 +29,19 @@
 --                                 Completed (SHIFT and a saved Dj shift whatever its length and jobs), Forfeit (no SHIFT),
 --                                 Left (the plain clock-out). It calls Decks' stopped, so the bound stopped handler runs
 --                                 inside it (a handler that unseats must guard its own re-entry)
+--   DeckHooks.renew(player) -> boolean   a line chip's DJ shift closed as Completed (pay and save as unseat's Completed, a plain
+--                                 close for a player who may not work the role) and a fresh one opened on the same chip and
+--                                 booking: the NPC DJ is left as it is (no retire, no return) and Decks' stopped does not run.
+--                                 False, nothing changed, when the player is not on a line chip's shift
 --   DeckHooks.job(player) -> boolean   one JOB (Verb.Decks: its Job MOON and tracksPlayed) through Work's done, which also
 --                                 restarts the idle clock; false off a line chip's shift or for a player who may not work the
 --                                 role (a guest without the DJ unlock earns nothing, and a Completed unseat ends as Left)
 --   DeckHooks.busy(player) -> boolean   the DJ's idle clock restarted, nothing paid (the mixer calls it each tick a deck is
 --                                 on air with the DJ in reach); false off a line chip's shift
 --   DeckHooks.active(player) -> boolean   on a line chip's shift (the hall's; ECLIPSE's deck is not these calls')
---   DeckHooks.may(player, role) -> boolean   WorkAccess's role lock: a player who may not work the role earns nothing
+--   DeckHooks.may(player, role) -> boolean   WorkAccess's role lock: a player who may not work the role earns nothing. The line chip's
+--                                 role is WorkNames.Role.Dj ("Dj"), the roster role of its NPC (WorkRules.chips) and the key of
+--                                 Kit.Profile.RoleLocks, so the DJ unlock and this agree
 -- The hall claim (the binding system's; Work.server and Decks read it):
 --   DeckHooks.claimHall() -> () -> ()   the line chip's deck is the DJ line's: its NEXT, SKIP, pads, CROSSFADE and DROP off, the
 --                                 chip reading WorkConfig.JoinLine and its press going to the line handler; returns the unclaim
@@ -58,6 +64,7 @@ export type Outcome = string -- a DeckHooks.Outcome value
 export type WorkSeam = {
 	seat: (player: Player, chipId: string, retireNpc: boolean) -> boolean,
 	unseat: (player: Player, line: string?, outcome: Outcome) -> (),
+	renew: (player: Player) -> boolean,
 	job: (player: Player) -> boolean,
 	busy: (player: Player) -> boolean,
 	active: (player: Player) -> boolean,
@@ -190,6 +197,11 @@ function DeckHooks.unseat(player: Player, line: string?, outcome: Outcome)
 	if w ~= nil then
 		w.unseat(player, line, outcome)
 	end
+end
+
+function DeckHooks.renew(player: Player): boolean
+	local w = seam("renew")
+	return w ~= nil and w.renew(player)
 end
 
 function DeckHooks.job(player: Player): boolean

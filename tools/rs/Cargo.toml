@@ -1,0 +1,22 @@
+# The Rust tooling workspace (brief 62, docs/ops/rules.md "Tooling is Rust"). One crate per tool; README.md lists them.
+[workspace]
+resolver = "3"
+members = ["cache", "checks", "common", "geom", "graph", "luaupage", "mjob", "mstatus", "planar", "poly", "pyrandom", "spatial"]
+
+[workspace.package]
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+# sha256 for fingerprints (cache).
+sha2 = "0.10"
+# The node output codec (graph): serde's traits and derive, with postcard as the compact deterministic format.
+serde = { version = "1", features = ["derive"] }
+postcard = { version = "1", default-features = false, features = ["alloc"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

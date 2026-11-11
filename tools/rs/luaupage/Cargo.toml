@@ -1,0 +1,12 @@
+[package]
+name = "luaupage"
+version = "0.1.0"
+description = "Generated Luau data pages: a value model, a writer already in StyLua's format, paging at element boundaries, and the reader."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+geom = { path = "../geom" }
+
+[lints]
+workspace = true

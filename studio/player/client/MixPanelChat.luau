@@ -37,7 +37,7 @@ function MixPanelChat.new(scope: Scope.Scope): Chat
 	local warned = false
 
 	local function windowConfig(): ChatWindowConfiguration?
-		local config = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
+		local config = TextChatService:FindFirstChildWhichIsA("ChatWindowConfiguration")
 		if config == nil and not warned then
 			warned = true
 			warn(`{MODULE}: TextChatService has no ChatWindowConfiguration, so the chat window stays where it is`)
@@ -47,7 +47,7 @@ function MixPanelChat.new(scope: Scope.Scope): Chat
 
 	local function restore()
 		local before = saved
-		local config = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
+		local config = TextChatService:FindFirstChildWhichIsA("ChatWindowConfiguration")
 		if before == nil or config == nil then
 			return
 		end
