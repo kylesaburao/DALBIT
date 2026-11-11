@@ -5,7 +5,7 @@
 -- the rules are MixHudRules', the clock and the taps are MixHud's.
 --   MixHudView.new(slot, ui, scope) -> View   the strip under slot (hidden), its connections and instances the scope's
 --   view.tap                the TAP chip's button (MixHud connects its presses)
---   view.show(shown)        the strip in or out of its slot
+--   view.show(shown)        the strip parented into its slot or out of it (the slot's section shows only while it has a child)
 --   view.beat(share)        the beat ring's growth on the beat, share 0 to 1 (MixHudRules.beatPulse)
 --   view.cue(share)         the drop ring's closing: nil hides it, else it is open by that share (MixHudRules.cueShare)
 --   view.pips(states)       the pips' looks (MixHudRules.PipState each)
@@ -85,7 +85,7 @@ function MixHudView.new(slot: Frame, ui: WorkUi.Ui, scope: Scope.Scope): View
 	local ringPx = MixHudConfig.Size.RingUnits * unit
 	local pipPx = MixHudConfig.Size.PipUnits * unit
 	local box = look.box(slot, look.rowGap)
-	box.Visible = false
+	box.Parent = nil
 
 	local beatRow = centred(look, box, ringPx * (1 + MixHudConfig.Beat.Grow))
 	local beatRing = disc(beatRow, ringPx, RING.Lit)
@@ -135,7 +135,7 @@ function MixHudView.new(slot: Frame, ui: WorkUi.Ui, scope: Scope.Scope): View
 	local view: View = {
 		tap = tap.root,
 		show = function(shown: boolean)
-			box.Visible = shown
+			box.Parent = if shown then slot else nil
 		end,
 		beat = function(share: number)
 			local px = ringPx * (1 + MixHudConfig.Beat.Grow * share)
