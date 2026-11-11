@@ -308,3 +308,9 @@ m1's decisions on mb1's survey (invisible; the user may overrule):
     picks a candidate from Roblox's licensed audio library first (no upload); if none fits, a file for the user to upload
     joins the brief's one upload request at the end. m1's decision (overrulable): if an event or a guest B2B set starts
     while a player holds the ECLIPSE deck, the club takes the deck back and the player is clocked out with a line.
+56. **Final 25 items: HEXA MASK solid as today** (no eye slits; against the rec) and **NORIGAE CHARM at the breast pocket**
+    (rec). The look review answer was "Changes" with no detail; then the user: "Do a pass with opus agents to further refine
+    all the meshes and fixtures", and on "fixtures": "Textures", "and textures". So every one of the 66 cosmetic meshes and
+    their textures, including the approved and exported ones, gets a refinement pass by Opus agents (the user's model choice
+    for this pass), then one combined review of all 66, then one export and the one upload request. HYPE's cheer (item 55)
+    is the licensed library sound 9120974708 (Pro Sound Effects, 3.8 s crowd cheers), no upload; the Play run judges it.
