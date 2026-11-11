@@ -58,6 +58,8 @@
 --       the piece's outcome is settled (grilled 1 when a Done piece is taken off the grill, burnt 1 on its Burn). An
 --       NPC's key or nobody counts for no meal (false, quietly); a player with no meal, or counts that are not whole
 --       numbers, warns once until their next meal. MealComplete's `chef` is the meal's { grilled, burnt } (MealMoon)
+--   setOnShift(fn)              fn(player) -> boolean: whether the player is on shift (DalbitWork's); a staff actor's CHEF note
+--       with no meal is then skipped with no warning (MealMoon.staffSkips). Unset, no one is on shift
 --   setFollow(fn)               the follow from a tablet place: fn(player, fromKey, toKey, toSeat?) moves the meal to
 --       toKey (FoodMoves.followFromTablet); unset, such a meal ends as any other. An error in it warns, and the meal
 --       ends unless it had moved
@@ -111,6 +113,7 @@ export type FoodMeals = {
 	noteChef: (actor: any, grilled: number, burnt: number) -> boolean,
 	noteSpill: (player: Inst) -> number?,
 	setFollow: (fn: Follow) -> (),
+	setOnShift: (fn: ((player: Inst) -> boolean)?) -> (),
 	mealIdOf: (player: Inst) -> string?,
 }
 
@@ -132,6 +135,12 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 	local kept: { [Inst]: Kept } = {}
 	local TA = Kit.Food.Tools.ToolAttr
 	local ServerStorage = game:GetService("ServerStorage")
+	-- whether a player is on shift (setOnShift: DalbitWork's), false until the runtime sets it
+	local onShiftFn: ((player: Inst) -> boolean)? = nil
+	local function onShift(player: Inst): boolean
+		local fn = onShiftFn
+		return fn ~= nil and fn(player) == true
+	end
 	-- the follow from a tablet place (setFollow), nil until the runtime sets it
 	local follow: Follow? = nil
 
@@ -660,6 +669,9 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		end
 		local _, rec = creditMeal(player)
 		if rec == nil then
+			if MealMoon.staffSkips(false, onShift(player)) then
+				return false -- a staff actor's piece: no meal, no warning
+			end
 			lost(player, "a CHEF piece outside a meal")
 			return false
 		end
@@ -693,6 +705,9 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		served = served,
 		noteChef = noteChef,
 		noteSpill = noteSpill,
+		setOnShift = function(fn: ((player: Inst) -> boolean)?)
+			onShiftFn = fn
+		end,
 		setFollow = function(fn: Follow)
 			follow = fn
 		end,
