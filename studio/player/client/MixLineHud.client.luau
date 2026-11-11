@@ -26,10 +26,16 @@ local LineWhenChild = require("./LineWhenChild")
 local MixLineHudView = require("./MixLineHudView")
 local PlayerNames = require("./PlayerNames")
 
+type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
+type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
+
 local MODULE = "MixLineHud: "
 local DANGER_RING = "RingDanger" -- Kit.Display's DANGER ring colour (brief 61 item 128)
 
 local player = Players.LocalPlayer
+local SHARED = PlayerNames.Shared
+local P = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
+local Kit = require(ReplicatedStorage:WaitForChild(P.Shared):WaitForChild(P.Kit)) :: KitT
 local scope = Scope.new()
 local warned: { [string]: boolean } = {}
 
@@ -76,8 +82,13 @@ end)
 
 -- ---------------------------------------------------------------- the rows
 local config: Instance? = nil
-local view =
-	MixLineHudView.new(player:WaitForChild(PlayerNames.Roblox.PlayerGui), { send = send, danger = dangerRing() }, scope)
+local view = MixLineHudView.new(player:WaitForChild(PlayerNames.Roblox.PlayerGui), {
+	send = send,
+	danger = dangerRing(),
+	player = player,
+	edgeOpen = Kit.Display.EdgeOpenAttribute,
+	edgeBox = Kit.Display.EdgeBoxAttribute,
+}, scope)
 local pending: thread? = nil
 local timed: thread? = nil
 local prompt: ProximityPrompt? = nil

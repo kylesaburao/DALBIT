@@ -75,6 +75,7 @@ local function newCtx(deps: Deps): Ctx
 		heldDeck = nil,
 		result = nil,
 		notices = {},
+		sets = {},
 	}
 end
 
@@ -106,6 +107,12 @@ local function publish(ctx: Ctx, now: number)
 		local notice = ctx.notices[id]
 		if notice ~= nil and now < notice.endsAt then
 			view.notice = notice.word
+		end
+		local set = ctx.sets[id]
+		if set ~= nil and now < set.endsAt then
+			view.setWord, view.setWordEndsAt = set.word, set.endsAt
+		elseif set ~= nil then
+			ctx.sets[id] = nil
 		end
 		mine[id] = view
 	end
