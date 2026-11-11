@@ -300,6 +300,41 @@ test("the guest floor is the user's two minutes and names three posts", function
 	)
 end)
 
+test(
+	"a full rail's floor guest collects the oldest NPC coat: wrong pick or a changed ticket leaves the coat post idle or the coat lost",
+	function()
+		local rail = FrontRules.newRail(3)
+		local player = { isPlayer = true }
+		FrontRules.hang(rail, "a", 5)
+		FrontRules.hang(rail, player, 5)
+		FrontRules.hang(rail, "b", 5)
+		FrontRules.lift(rail, 1)
+		FrontRules.hang(rail, "c", 5) -- fills the freed first hook, newest
+		local function npc(owner: any): boolean
+			return owner ~= player
+		end
+		local oldest = FrontRules.oldestCoat(rail, npc)
+		assert(oldest ~= nil, "an NPC coat hangs")
+		eq(oldest.owner, "b", "the oldest NPC coat, not the first hook and not the player's")
+		local ticket, slot = oldest.ticket, oldest.slot
+		eq(FrontRules.rekey(rail, ticket, "guest") ~= nil, true, "re-keyed")
+		local kept = FrontRules.coatOf(rail, "guest")
+		assert(kept ~= nil, "the guest holds a coat")
+		eq(kept.ticket, ticket, "ticket stays")
+		eq(kept.slot, slot, "hook stays")
+		eq(FrontRules.coatOf(rail, "b"), nil, "the old owner has none")
+		eq(FrontRules.full(rail), true, "still full")
+		eq(FrontRules.rekey(rail, ticket, player), nil, "an owner with a coat takes no second")
+		eq(
+			FrontRules.oldestCoat(rail, function()
+				return false
+			end),
+			nil,
+			"no acceptable coat: no guest"
+		)
+	end
+)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("front tests failed: " .. table.concat(failed, "; "))
