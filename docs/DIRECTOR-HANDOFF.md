@@ -27,7 +27,7 @@ current (b2's bbeec4dc, w1's a63712f5). Next: wait for the user's next phase.
 stadium's design language; "remain bold"; "thick and chunky super massive"; the build came out generic against the
 reference image). Answers so far:
 - stone-dominant skin, with glass set deep between thick stone piers;
-- a full-height oak and bronze lattice, recessed in the slots, not a dominant visual;
+- the oak and bronze lattice: accents only (superseding the first answer's full-height recessed lattice; see below);
 - stepped monoliths, bold (over the reference forms);
 - heights kept: NEEDLE 3,333, GUST 3,000, SKY GATE 2,667;
 - names kept;
