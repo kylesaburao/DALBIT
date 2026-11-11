@@ -157,10 +157,12 @@ def check_ends(view, led, parts):
 
 # ---------------------------------------------------------------------------------------------------- routes
 def _walk_points(led, door):
-    """On the walk's clear middle (walk_mid): the point the door's lane meets it, and both trimmed ends."""
+    """On the walk's clear middle (walk_mid): the point the door's lane meets it, and both ends: where the walk's middle
+    stands half a CLEAR_PRIMARY and a route cell clear of each end planter's cut, measured square to the cut."""
     c = Chain(TP.terrace_chain(led, TP.walk_mid()))
     start = c.point(c.nearest(door["at"]))[0]
-    return start, [c.point(CLEAR_PRIMARY / 2)[0], c.point(c.length - CLEAR_PRIMARY / 2)[0]]
+    ends = TP.terrace_chain(led, TP.walk_mid(), TP.TRIM + CLEAR_PRIMARY / 2 + DP.DESIGN_ROUTE_CELL)
+    return start, [ends[0], ends[-1]]
 
 
 def _seats_lost(view, parts, walk, x0, y0, step):
