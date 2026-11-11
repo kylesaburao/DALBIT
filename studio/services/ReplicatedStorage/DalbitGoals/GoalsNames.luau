@@ -6,6 +6,7 @@
 --   Kind       the normalized event kinds the runtime turns each profile signal into (GoalRules.apply)
 --   Slot       TONIGHT's slots, one per pool
 --   Role       the work roles' ids: copied from DalbitWork's WorkConfig.Roles (the chips' ids)
+--   Zone       the sound zone whose track changes are songs (Kit.Sound.Playlists' key)
 --   Area       the visit areas the goals name: Kit.Profile.VisitAreas' own spellings
 --   Stat       the counted stats the goals read: Kit.Profile.Counters' own spellings (PhotoTaken is the photo mode's)
 --   Currency   the purchase currencies (ProfileApi.purchased)
@@ -40,6 +41,7 @@ local GoalsNames = table.freeze({
 		Rank = "Rank",
 		Purchase = "Purchase",
 		Stat = "Stat",
+		Song = "Song",
 	}),
 	Grant = table.freeze({
 		Meal = "Meal",
@@ -72,6 +74,11 @@ local GoalsNames = table.freeze({
 		Food = "DalbitFood",
 		Setting = "Setting",
 		Npcs = "DalbitNpcs",
+		Sound = "DalbitSound",
+		SoundNames = "SoundNames",
+		Player = "DalbitPlayer",
+		EmoteNames = "EmoteNames",
+		FoodNames = "FoodNames",
 		FriendCache = "FriendCache",
 		GoalRules = "GoalRules",
 		FirstNightRules = "FirstNightRules",
@@ -97,6 +104,7 @@ local GoalsNames = table.freeze({
 		CoatCheck = "CoatCheck",
 	}),
 	Area = table.freeze({ Eclipse = "Eclipse", Umbra = "Umbra", Terrace = "Terrace" }),
+	Zone = table.freeze({ Eclipse = "Eclipse" }), -- the sound zone (a Kit.Sound.Playlists key) whose track changes count as songs
 	Stat = table.freeze({
 		PerfectPieces = "perfectPieces",
 		NightsOut = "nightsOut",
@@ -134,6 +142,7 @@ local GoalsNames = table.freeze({
 		SkyGarden = "TonightSkyGarden",
 		Star = "TonightStar",
 		Gift = "TonightGift",
+		Dance = "TonightDance",
 	}),
 	Week = table.freeze({
 		Shifts = "WeekShifts",

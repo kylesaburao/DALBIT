@@ -439,7 +439,6 @@ test("FIRST NIGHT steps finish in any order, each pays once, the finish pays onc
 		ev(K.Purchase, { currency = GoalsNames.Currency.Moon }),
 		ev(K.Toast),
 		ev(K.Shift),
-		ev(K.Meal),
 	}
 	local total, all = 0, 0
 	for _, e in order do
@@ -450,10 +449,14 @@ test("FIRST NIGHT steps finish in any order, each pays once, the finish pays onc
 		end
 	end
 	expect(FirstNightRules.current(s) == GoalsConfig.First[F.Order].words, "SIT AND ORDER is still first")
-	expect(total == 5 * GoalsConfig.Points.Step)
-	local _, last = FirstNightRules.apply(s, ev(K.Order))
+	expect(total == 4 * GoalsConfig.Points.Step)
+	local _, ordered = FirstNightRules.apply(s, ev(K.Order))
+	expect(#ordered == 1 and ordered[1].points == GoalsConfig.Points.Step, "an order pays its step only")
+	local _, last = FirstNightRules.apply(s, ev(K.Meal))
 	expect(#last == 2 and last[1].points == GoalsConfig.Points.Step and last[2].points == GoalsConfig.Points.FirstAll)
 	expect(FirstNightRules.finished(s) and FirstNightRules.current(s) == nil)
+	table.insert(order, ev(K.Order))
+	table.insert(order, ev(K.Meal))
 	for _, e in order do
 		local _, more = FirstNightRules.apply(s, e)
 		all += #more

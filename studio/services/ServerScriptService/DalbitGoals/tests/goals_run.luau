@@ -5,6 +5,7 @@
 --     luau studio/services/ServerScriptService/DalbitGoals/tests/goals_run.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local GoalsContext = require("../GoalsContext")
+local GoalsDance = require("../GoalsDance")
 local GoalsFriends = require("../GoalsFriends")
 local GoalsRequests = require("../GoalsRequests")
 local GoalsRun = require("../GoalsRun")
@@ -491,6 +492,61 @@ test("run: finishing the work goal pays its slot once and clears GoalsWork", fun
 	end
 	expect(count == 1, "the slot paid once, got " .. tostring(count))
 	expect(env.work[#env.work] == "", "GoalsWork clear")
+end)
+
+-- ---------------------------------------------------------------- dancing in ECLIPSE and orders
+local ECLIPSE = N.Area.Eclipse
+test("dance: a song counts only when dancing was seen, the player is in ECLIPSE and the track changed", function()
+	for _, seen in { true, false } do
+		for _, inEclipse in { true, false } do
+			for _, changed in { true, false } do
+				expect(
+					GoalsDance.counts(seen, inEclipse, changed) == (seen and inEclipse and changed),
+					"the truth table"
+				)
+			end
+		end
+	end
+end)
+test("dance: dancing in ECLIPSE through a track change counts once; the next track needs new dancing", function()
+	local t = GoalsDance.new(ECLIPSE)
+	t.setArea(ECLIPSE)
+	t.setDancing(true)
+	t.setDancing(false)
+	expect(t.trackChanged(), "danced during the track, stopped before the change")
+	expect(not t.trackChanged(), "no dancing in the next track")
+end)
+test("dance: dancing still on at a change carries into the next track", function()
+	local t = GoalsDance.new(ECLIPSE)
+	t.setArea(ECLIPSE)
+	t.setDancing(true)
+	expect(t.trackChanged(), "first song")
+	expect(t.trackChanged(), "still dancing: second song")
+end)
+test("dance: dancing outside ECLIPSE, or leaving before the change, counts nothing", function()
+	local t = GoalsDance.new(ECLIPSE)
+	t.setArea(N.Area.Umbra)
+	t.setDancing(true)
+	expect(not t.trackChanged(), "danced elsewhere")
+	t.setArea(ECLIPSE)
+	expect(t.trackChanged(), "dancing carried in on entry counts")
+	t.setArea(N.Area.Umbra)
+	expect(not t.trackChanged(), "left ECLIPSE")
+	t.setArea(nil)
+	expect(not t.trackChanged(), "no area")
+end)
+test("dance: the goal is in the night pool and takes two Song events", function()
+	local def = C.Tonight[N.Tonight.Dance]
+	expect(table.find(C.Pools[N.Slot.Night], N.Tonight.Dance) ~= nil, "in Pools.Night")
+	expect(def.need == 2 and def.kinds[1] == N.Kind.Song, "two songs")
+	local e = GoalsSignals.eventOfSong(rules)
+	expect(e.kind == N.Kind.Song and e.delta == 1, "a song is one event")
+end)
+test("orders: an accepted order pays SIT AND ORDER, with the meal fallback kept", function()
+	local env = newEnv(0)
+	env.run.ordered(me)
+	expect(table.find(paidIds(env, "fixed"), string.format(N.RewardId.First, N.First.Order)) ~= nil, "the step paid")
+	expect(table.find(C.First[N.First.Order].kinds, N.Kind.Meal) ~= nil, "a meal also counts")
 end)
 
 print(("%d passed, %d failed"):format(passed, failed))

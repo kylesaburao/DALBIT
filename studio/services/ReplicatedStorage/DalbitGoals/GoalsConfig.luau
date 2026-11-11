@@ -6,9 +6,9 @@
 -- optionally stat (a Stat event's stat), area, roles (any of these; empty or absent means any role), minCount (a Toast's
 -- people), gift and currency (a Purchase's), distinct ("role" or "area": count different values), perDay (the distinct
 -- values reset each UTC day), requires (a Need the context must meet), either (offered only as one of two goals in a slot).
--- TONIGHT's NIGHT pool has no dance goal: nothing says a player is dancing, only that they emote or dance (the character's
--- StowFood attribute, set for both), and no song-change event pairs with it; a goal for it joins Pools.Night when a
--- dance-only signal exists.
+-- TONIGHT's dance goal counts Song events: the runtime (GoalsDance, GoalsDanceWatch) makes one for each ECLIPSE track change
+-- during which the player's character had EmoteNames.State.DancingAttribute true while the player was in ECLIPSE (their
+-- last area entry, Enter or Visit).
 local N = require("./GoalsNames")
 
 export type Def = {
@@ -113,7 +113,7 @@ local GoalsConfig = {
 	Pools = {
 		[N.Slot.Table] = { T.Meals, T.Perfect, T.ToastThree, T.UmbraMeal, T.TerraceMeal },
 		[N.Slot.Work] = { T.Carry, T.Seat, T.Coats, T.Wave, T.Welcome, T.Mix, T.Cook, T.Call, T.Play, T.Feed },
-		[N.Slot.Night] = { T.Photo, T.SkyGarden, T.Star, T.Gift },
+		[N.Slot.Night] = { T.Photo, T.SkyGarden, T.Star, T.Gift, T.Dance },
 	},
 	Tonight = {
 		[T.Meals] = def("EAT 2 MEALS", 2, { K.Meal }),
@@ -130,12 +130,7 @@ local GoalsConfig = {
 		[T.Seat] = def("SEAT 4 PARTIES", 4, { K.Job }, { roles = { R.Host }, requires = N.Need.Roles }),
 		[T.Coats] = def("TAKE 6 COATS", 6, { K.Job }, { roles = { R.CoatCheck }, requires = N.Need.Roles }),
 		[T.Wave] = def("WAVE IN 6 GROUPS", 6, { K.Job }, { roles = { R.Security }, requires = N.Need.Roles }),
-		[T.Welcome] = def(
-			"WELCOME 6 GUESTS",
-			6,
-			{ K.Job },
-			{ roles = { R.VipHost }, requires = N.Need.Roles }
-		),
+		[T.Welcome] = def("WELCOME 6 GUESTS", 6, { K.Job }, { roles = { R.VipHost }, requires = N.Need.Roles }),
 		[T.Mix] = def(
 			"MIX 6 DRINKS",
 			6,
@@ -150,6 +145,7 @@ local GoalsConfig = {
 		[T.SkyGarden] = def("SEE THE SKY GARDEN AT NIGHT", 1, { K.Stat }, { stat = N.Stat.SkyGardenNights }),
 		[T.Star] = def("MEET A STAR", 1, { K.Celeb }, { either = true }),
 		[T.Gift] = def("GIFT SOMEONE", 1, { K.Purchase }, { gift = true }),
+		[T.Dance] = def("DANCE IN ECLIPSE FOR 2 SONGS", 2, { K.Song }),
 	},
 	WeekOrder = { W.Shifts, W.Roles, W.Meals, W.Venues, W.Card, W.Rank },
 	Week = {
@@ -162,7 +158,7 @@ local GoalsConfig = {
 	},
 	FirstOrder = { F.Order, F.Meal, F.Toast, F.Buy, F.Shift, F.Eclipse },
 	First = {
-		[F.Order] = def("SIT AND ORDER", 1, { K.Order, K.Meal }), -- a meal also counts: the profile has no tablet-order hook yet
+		[F.Order] = def("SIT AND ORDER", 1, { K.Order, K.Meal }), -- an accepted tablet order counts; a meal also counts
 		[F.Meal] = def("EAT A MEAL", 1, { K.Meal }),
 		[F.Toast] = def("RAISE A TOAST", 1, { K.Toast }),
 		[F.Buy] = def("BUY YOUR FIRST ITEM", 1, { K.Purchase }, { currency = N.Currency.Moon }),
