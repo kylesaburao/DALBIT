@@ -4,264 +4,102 @@ b4's durable state (docs/builders/README.md). Created by the director on 2026-11
 begin Rust tooling adoption, and new tooling is Rust"; "Full rewrite per tool"; "New builder b4"). No test place. b4
 updates this file at each step end and before the director stops or compacts. The earlier b4's club record is `b4.md`.
 
-## Live state
+## Live state (2026-11-11 night, at the first b4's replacement)
 
-- **Brief:** `docs/prompts/62-rust-tooling.md`. Rules: `docs/ops/rules.md` "Tooling is Rust" (all future work on the
-  Rust tooling; improvements in scope; parity on outputs), "Computed-result cache", "Construction architecture", "Code
-  quality" "The fast gate".
-- **Split (the director, 2026-11-11):** b4 keeps the tools (the fast gate, the Rust which_suites with its switch and Kit
-  narrowing, the hold file, mjob, mstatus, mwait, the gate-runner switch); **b5 takes the Rust seoul rewrite** (item 3)
-  and then item 5 (the other generators), from "Rust seoul hand-over" below.
-- **On main:** items 1 and 2 (workspace, `common`, `mjob`, `mstatus`), `mwait` (installed at `~/.cargo/bin/mwait`),
-  the whole-tree stop (e3b3ceae2), and the crates `cache`, `checks`, `geom`, `graph`, `kit`, `luaupage`, `planar`,
-  `poly`, `pyrandom`, `spatial`.
-- **In progress (b4's tools):** `b4-62-which` (Rust which_suites, byte-parity run over 179 cases), `b4-62-gate` (the fast
-  gate: incremental, cached, one pass; parity batches over five main commits then the switch, whose guard.py diff goes
-  to the director), `b4-62-hold` (the hold file: `places.sh hold`, honoured by run_suites, which_suites, land.sh and
-  seoul_plan; built on the trap commit).
-- **Toolchain:** `1.99.1-aarch64-apple-darwin` (rustfmt, clippy).
+- **Brief:** `docs/prompts/62-rust-tooling.md` (b4's tools: items 1, 2, 4, 6 and the gate's runner) and
+  `docs/prompts/63-status-dashboard.md`. Rules: `docs/ops/rules.md` "Tooling is Rust" (all future work on the Rust
+  tools; improvements in scope; parity on outputs; rule 2: no run-time reads of a Python tool's files), "Computed-result
+  cache" ("One place, shared": the main checkout's `cache/`; an unwritable cache is a miss that warns once), "Code
+  quality" "The fast gate", "Hooks". b5 owns seoul and the generator crates (geom, poly, planar, spatial, graph,
+  checks, luaupage, kit, pyrandom, datum, keepout, seoul-core, plandiff); b4 owns common, cache, mjob (mwait), mstatus,
+  msizes, mcheck, whichsuites, gate, suites, checkset, tools/dash, and the tool sides of land.sh and places.sh (both
+  the director's files: send diffs).
+- **Shared build folder:** every `tools/rs/bin/<tool>` wrapper builds into `/private/tmp/moonlight-rs-target`
+  (SHARED_TARGET; lock and per-checkout hard link). Installed on PATH (`~/.cargo/bin`): mwait, mstatus, msizes, mcheck;
+  reinstall from a worktree at main's sha after a change lands (tools/rs/README.md "Installed binaries").
+- **Landing:** `tools/land.sh` runs which_suites (Rust) and the hold verdict, then the Rust gate first, then the suites
+  and `tools/rs/check.sh` (now via `checkset`: changed crates plus reverse dependents; fmt and clippy whole). Process
+  scripts (land.sh, run_suites.py, places.sh) still make which_suites ask for the full suite until the process-script
+  narrowing; those land by the director's hand route: `git rebase origin/main || stop`, check.sh, the direct suites,
+  the gate through `tools/rs/bin/code_quality`, fast-forward push, the commit naming the skipped full suite. The
+  recurring tools/rs conflict (Cargo.toml `members`, README crate rows) is resolved by
+  `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/resolve_rs.py` (members union; rows union; refuses anything else). Improvement queued: make `members` a glob
+  with `exclude` so it never conflicts.
+- **The gate-change route (the director and the user, 2026-11-11; docs/ops/gates.md fast gate):** the hook protects
+  `tools/rs/gate/`, the baseline, the wrapper, `cache/gate/` and the gate's build in every checkout. A gate change is
+  written as a diff OUTSIDE every checkout (work on a copy of the workspace whose path doesn't contain
+  `tools/rs/gate/`), with parity evidence (full vs incremental byte-identical on five main shas, plus a test of the
+  point); the director reviews; the user applies and commits. Nobody unprotects the gate.
+- **Check in with `mcheck`** (BUILDER.md "Reporting"): open b4 tasks in the journal: `b4:gate-switch` (step 4/4,
+  the delete), `b4:kit-narrowing`, `b4:run-suites-adapter`, `b4:dash-sections`. The dashboard: http://127.0.0.1:34900/.
 
-## Rust seoul hand-over (to b5, 2026-11-11)
+## On main (b4's, 2026-11-11)
 
-- **Done:** the approved plan (below, "Plan: the construction crates and seoul", with the director's answers and
-  arch-fable's proposals adopted, deferred or rejected); the shared crates on main (interfaces next); no seoul code on
-  main yet.
-- **In flight when handed over** (b4's helpers, each one commit on its own branch from main 1f942d9d6, finishing at a
-  clean point and pushed for b5): `b4-62-score` (seoul-core: archive, frames, rows, elements, page assembly with the
-  Elements table, per-element compaction, the tolerance table, a decode and re-assemble round trip of the committed
-  pages); `b4-62-tiers` (the Seoul tier table, below); `b4-62-diff` (`plandiff`, the per-element diff report: added,
-  removed, moved over 0.1 stud, joined counts, regions such as "former ACCEPT regions", named cases such as SKY GATE's
-  corner); a read-only port spec for Roof's interface nodes at `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/roof-interfaces-spec.md` (the tower face query over
-  the roof band, `joints_at`, `rig_envelopes`, the seat constants, roof `inputs`). Their shas go to the director as
-  they land on the branches.
-- **Interfaces to build on** (each crate's `lib.rs` docs are the contract; `tools/rs/README.md` lists them):
-  - `geom`: `Vec2`, `Vec3`, the lattice (`Milli`, integer thousandths; `snap`), `Frame` (rows.md's exact transform),
-    `Aabb3`, `Solid` (Block, Wedge, Cylinder, Ball, ConvexHull, Prism, Capsule; `support`, `inflate`), `sat::overlap`
-    (the Python's SAT), `gjk::distance` and `proximity`, `cut::cut_linear`.
-  - `poly` (2D on `geom::Vec2`: clip, subtract convex, offsets, triangulate, convex parts, strip fill, rect fits,
-    boxes, spans) and `planar` (`cut_panel`, `coplanar`).
-  - `spatial`: `Grid3` (insert, remove, query, pairs).
-  - `graph`: `NodeId` (`<tool>.<section>.<kind>.<key>`), `Node::new(id, kind, code, params, inputs, build)`,
-    `Graph`, `select_only`, `select_element`, `Executor::new(&pool, Option<&Cache>, workers).run`, early cutoff,
-    `Manifest`, `tile_inputs` (keep-out tiles); `encode`/`decode` (postcard).
-  - `cache`: `Fingerprint`, `FingerprintBuilder`, `Cache` under `<worktree>/cache/<tool>/`, `code_hash_with_files`
-    (include the workspace `Cargo.lock`).
-  - `checks`: `CheckId`, `Tier`, `TierTable` (blocking by default for unlisted ids), `Outcome`, `Report` (PASS, FAIL,
-    WARN, EXCEPTED lines; the tally; `exit_code`); caller text may not contain FAIL or WARN.
-  - `kit`: `Kit::load`, typed lookups by path, `fingerprint(path)` per entry (static evaluation of Kit.luau, KitPalette
-    and Plan; 30 ms).
-  - `luaupage`: the value model, `Page`, `PageSet::split` at element boundaries (StyLua-formatted output, no
-    subprocess), `read_tree` (reads all SeoulPlan pages in 0.6 s).
-  - `pyrandom`: CPython 3.9's `random.Random` exactly (int seeds; string seeds not yet: district, maple, skyceiling).
-  - `common`: the machine pool (`Pool`, `take_many` for several slots), `runlog`, `status`; `mjob` and `mwait`.
-- **Tier table source:** `docs/detail-notes/62/check-review.md` (the user's "Accept, two tweaks") plus
-  `docs/detail-notes/62/check-review-corrections.md` (the director's rulings), and a new whole-place part-cap check,
-  blocking (`b4-62-tiers` builds it).
-- **Acceptance (brief 62 item 3):** zero blocking FAILs per section; the diff report reviewed by the director (with
-  "former ACCEPT regions" as one block); a Play look in a test place built from the Rust pages; the named case SKY
-  GATE's seat-line corner (b3's `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b3/impl-gaps.md`; corner at plan (1530.8, -410), the 0.608 joint at (1528.05,
-  -418.09), course 85) closed by construction. The Luau side (`SeoulRows.build` element filter and stamps,
-  `SeoulGraft` pairing by element id, the deploy reading the Elements table) is the seoul owner's, landing with the
-  switch.
-- **Seoul commits to carry over:** none with design intent since the plan's start sha e25a6f24c (only the Roof9 page
-  drop and its revert, and b4's `seoul_fork.py` process-group stop, which the Rust executor does natively). Pending
-  from others: b2's towerfix2 regeneration and b3's second-pass notes for E, the near-foot slot at GUST and SKY GATE
-  (`/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b3/impl-E.md`). b5 keeps this list from here.
+Items 1 and 2 (workspace, common, mjob, mstatus); mwait (9724043ff); the whole-tree stop (e3b3ceae2); the hold file
+(ec89c8c1f); msizes and mstatus on PATH (7b074c578); pyrandom string seeds (7f7f18d09); which_suites in Rust with the
+switch, narrowing 1 (sys.path) and 2 (tools/dash) and the shared build folder (d237c3256); brief 63's mcheck, flush
+(`origin/progress`, worktree `k-bbq-roblox-progress`) and the dashboard (7c0aca4d1); places.sh dash (4aee2429d); the
+fast gate, its switch, the gate first in land.sh, merge-baseline-lower and the parity record (2fa7d8e17); checkset
+(335e9ce55). The guard for the gate is on main (the director's, 9f4194a33).
 
-## Plan: the construction crates and seoul (brief 62 item 3, item 5; rules.md "Construction architecture")
+## In flight (each: branch, sha, worktree, helper, next step)
 
-Status: approved by the director (2026-11-11). Facts below were read from origin/main e25a6f24c (a survey; nothing run).
+1. **Gate switch part 2, the delete** (`b4:gate-switch` 4/4). Branch `b4-62-gatedel` at main 2d407c078, worktree
+   `../k-bbq-roblox-b4-gatedel`, clean. Script `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/gate-delete.sh` (deletes code_quality_test.py,
+   code_quality_crash_test.py, tools/gate/merge_baseline_lower.py and its test; tools/gate/ vanishes, not served). It
+   STOPPED on its safety check: `tools/dash/reconcile.py` HEAVY_SCRIPTS names code_quality_test.py; the dash fix (item
+   3) replaces that. Next: after item 3 lands, rerun the script (a new implementer; brief in this file's history is not
+   needed: the script's header lists the hand edits: land.sh drops GATE_SUITE), land by the director's hand route, and
+   send the director the dead hook references as a diff (PYTHON_GATE in `_gate_run_args`, MERGE_SCRIPT and its
+   exemption in `_gate_write`, the "merge script" case in guard_test.py) for the user.
+2. **Gate key diff** (the sourcemap out of the analyze key; ends cross-worktree eviction). Helper `a91cb08be270fa756`
+   (implementer), working on a copy at `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/gatekey/src/ws`, outputs `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/gatekey/gate-key.diff` and
+   `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/gatekey/EVIDENCE.txt`. Next: review its evidence, send both paths to the director (the user applies).
+3. **Dash sections fix** (`b4:dash-sections`; the user's "make no sense" and "spacing and alignment"): `untracked
+   runs` (what, who, slots, elapsed, pid; walk past shell wrappers), the machine block (`load 1m 5m 15m`, `pool free`,
+   `regen`, `hold`, `none` when empty) and `top cpu` (CPU% per owner, top 6, every 5 s); one aligned task table, no
+   wrapping, ellipsis plus tooltip, HH:MM:SS and 12m04s times, no page scroll; heavy-run matching by named patterns
+   covering the Rust tools. Helper `a61c949ad5faf45be`, branch `b4-63-dashfix` at e2ed4198e (committed), worktree
+   `../k-bbq-roblox-b4-dashfix`. Next: its report (live rows, refresh cost, desktop and phone check); each tools/dash
+   test alone; land.sh (tools/dash maps to its own tests); tell the director (he restarts the dash).
+4. **Rust run_suites** (`b4:run-suites-adapter`). Branch `b4-62-suites` at f65765b8e (detached worktree
+   `../k-bbq-roblox-b4-suites` at cac9a9263; the helper commits on the branch), helper `ad1d359da936c1612`. Done:
+   parity with the Python (all cases), the result cache (off by default; key = code hash, interpreters, env vars,
+   closure, FULL_SUITE_FILES, Kit, git blobs, luau_bundle files, hold file), batching, per-suite times, KNOWN RED,
+   discovery owned by whichsuites, the exact per-language scan, a truly cold replay (6 commits, 0 differ). Its brief's
+   remaining items: one hold port, scan FULL_SUITE_FILES, pure tools (stylua, selene, luau-lsp) keyed not uncacheable,
+   seoul_fork.py's grace wait without a clock (b4's own code; makes the Seoul suites cacheable), rule 2 file:line gaps,
+   then the switch commit (wrapper `tools/rs/bin/run_suites`; every caller incl. which_suites' printed run line and
+   mjob; port the Python tests; delete run_suites.py after checking its importers; folder check; the hook's
+   run_suites.py references listed for the director). Next: its report; land by the hand route; the director signs off
+   `--cache` and `--known-red` on by default in land.sh (his conditions met: key, replay, uncacheable rule).
+5. **Kit-section narrowing** (BUILDER.md 3a, the user: "That's idiotic you don't need a heavy compute test to change
+   lighting"; `b4:kit-narrowing`). Helper `a8e1d6df755c14e19`, branch `b4-62-kitnarrow`, worktree
+   `../k-bbq-roblox-b4-kitnarrow` (uncommitted when handed over). Build-read sections from the Seoul generators, the
+   constructors and the show data; a non-build-read Kit change runs its readers, prepared_freshness and the gate; replay
+   proof over the corpus plus 10 or more real Kit commits incl. a haze case. Next: its report; land.sh (tools/rs only);
+   report the replay table to the director.
+6. **Queued (the director's order):** the process-script narrowing (land.sh, run_suites, machine_lock, hold.py,
+   places.sh, which_suites map to their own tests plus one smoke run; luau_bundle, kit_source, build_mock_test stay
+   full-suite); checkset's external-inputs map (kit reads Kit.luau, datum context_plan.py, common machine_lock.py, msizes
+   the rojo project, whichsuites the studio tree: a change there runs that crate's tests, and land.sh runs check.sh for
+   it); Cargo `members` as a glob; then the numerics generator in Rust (byte parity, per-track cache; its check stays a
+   content hash). Brief 63 left: reading runs' `.status` files and main's known-red suites on the page; wiring mcheck
+   into mjob, land.sh, run_suites, seoul_plan and places.sh (after the run_suites switch).
 
-### What the Python tool is today (the facts the design answers)
+## Measured (2026-11-11; "before" from the recorded baselines, never Python A/B timing runs)
 
-- 241 files, about 91,000 lines: core 4.3k, Site 3.4k, Stadium 16.4k, Production 8.2k, Towers 30.9k, Below 14.8k,
-  Roof 14.0k. 192,074 Parts rows in 19.6 MB of pages (Towers 85k, Roof 48k, Below 24k, Stadium 17k, Production 12k,
-  Site 6k). Runs 3.2 min alone; no per-section timing exists.
-- Sections run in a fixed order, but the real dependencies run both ways through function calls: Towers and Production
-  call Roof (`roof_springs`, `roof_edge`, `roof_envelopes`), Roof calls Towers (`face_section`, `face_band`,
-  `kit_members`) and Stadium (`joints_at`); the cycle is held off by "no cuts while a placement runs"
-  (`seoul_face_cuts.py`). Every section imports 3 or 4 others.
-- Clearances are found after the fact: about 20 fix-up loops (Roof alone: `ribs_resolve` 4 rounds, deck lift 4, clear 2,
-  chain 8, stations settle 64, curb 8, fin holes dropping parts) and accepted give-up counts in `seoul_roof_dims.py`
-  (`ACCEPT_DECK_SKIN` 285, `ACCEPT_MISFIT_BOARDS` 119, ...). Checks use about 6 ad-hoc hash grids and `PairSweep`; no
-  shared index. A part row has no id: only its position, plus Meta `sourceId` per group (Site 31 ... Roof 4,539).
-- Determinism: numbers `round(v, 3)`; two seeded `random.Random` users (landscape groves, tower-kit night slots).
+- which_suites: Python 7.49 s average (max 44.8 s) on the parity corpus, Rust 0.50 s; wrapper warm overhead 0.16 s;
+  a baseline-only change lists 4 suites (was 117).
+- The gate: recorded 38 to 402 s; Python 106.7 s and Rust 89.3 s (mostly cold) at load 37 to 48; Rust warm 9.4 s at
+  2fa7d8e17; the first real landing on it (checkset, load 40 to 45) about 86 s (cold after a code-hash change).
+- check.sh: 185 s at load 47 (everything); checkset: 2.8 s for a one-crate change, 63.8 s warm for everything.
+- run_suites (10 fast suites, load 18 to 33): Python 1.67 s, Rust 1.5 s, Rust warm cache 0.73 s; `--list` 0.12 s vs
+  1.9 s.
+- mcheck: 11 to 13 ms a call; dashboard: notify to page 1 to 22 ms, tail-only 0.47 to 0.5 s, lost shown 4.0 to 4.1 s.
+- plandiff self-diff of 192,074 parts: 0.17 to 0.46 s release; luaupage reads every SeoulPlan page in 0.6 s.
 
-### Crates (`tools/rs/`), shared by every generator
+## Helpers at hand-over
 
-Generator-agnostic (district_plan, skygarden, skyceiling, render_plan and later ones use the same ones):
-1. `geom`, the kernel: f64 vectors and frames (Roblox yaw/pitch/roll as Python writes them), the solid kinds the rows
-   build (block, wedge, cylinder as its row), convex polyhedra, prisms (a plan polygon times a z range), capsules for
-   members; 2D polygon clip, offset, convex split and triangulation (the `landscape_geom`, `stadium_geom`, `roof_geom`
-   operations); SAT overlap and exact convex distance (GJK) for clearances; and the two cut operations every
-   generator needs: `cut_linear` (a member or board minus keep-outs along its axis, as kept intervals) and
-   `cut_panel` (a planar piece minus keep-outs, in its own plane). Pure, no I/O.
-2. `spatial`: one index (a uniform 3D grid over AABBs, cell size per use) with `query(aabb)` and `neighbours(element)`;
-   the keep-out registry and the local checks both use it.
-3. `graph`: the build engine (with `datum`, a small crate of the values generators share, as its layer 0). A node is an element: a stable id (`<tool>.<section>.<kind>.<key>`, e.g.
-   `seoul.roof.deck.lobe2.run031`), named inputs (other nodes, source items, parameters), and a pure build function
-   returning its output (rows, keep-outs it reserves, exported facts other nodes read). It evaluates in dependency
-   order on worker threads, each holding a slot of the machine pool (`common::machine_lock`), so it shares the machine
-   with the Python runs. `--only <section>` and `--element <id>` select nodes; their inputs come from `cache/` or are
-   built.
-4. `cache` (brief item 4): `cache/<tool>/<node id>.<fingerprint>.bin`, written to a temp name and renamed, the same write
-   deleting every older entry for that node; a miss rebuilds; deleting `cache/` is always safe.
-5. `checks`: the tier model (below), the PASS / FAIL / WARN line writer and the grouped tally.
-6. `kit`: reads `studio/build/Kit.luau` text into typed values with a fingerprint per top-level field, so a node that
-   reads `Kit.Seoul.Roof` rebuilds on that field only (the port of `studio/gates/kit_source.py`'s reading).
-7. `luaupage`: writes generated pages in their current shape (flat numeric rows, a `Strings` list, paging at
-   `MODULE_CAP`, `Generated by` header) already in StyLua's format (tested with `stylua --check`, no subprocess per
-   run), and reads them back (the diff report and the Roof-first inputs use the reader).
-8. `plandiff`: the per-element diff report (below).
-
-Seoul-specific: `seoul-core` (archive load, frames, `Ctx`'s constants, the row encoding of `seoul_rows`, and the
-types of every fact one section exports to another: tower face sections, rig envelopes, roof springs and edges, stadium
-joints), one crate per section (`seoul-roof`, `seoul-towers`, `seoul-production`, `seoul-stadium`, `seoul-below`,
-`seoul-site`) so a section's code hash only invalidates its own nodes, and the `seoul` binary (`--check`, write,
-`--only`, `--element`, `--diff <python pages ref>`). **Section crates never depend on each other** (Cargo forbids the
-cycle the Python has): they depend on `seoul-core` and the shared crates only, and read each other's facts only as
-graph inputs, typed by `seoul-core`. The binary links them all and registers their node kinds.
-
-### The graph and node granularity (seoul)
-
-- **Source items:** one per archive object (its ndjson line hashed), one per Kit field read, one per
-  `context_plan.py` constant read (GROUND_Z, M_PER_STUD, FALL_Z), the section's fixed parameters.
-- **Keep-out producers first,** as their own nodes, built before anything that must clear them: per tower (Needle,
-  Gust, SkyGate) the structure and the face sections (`face_section`, `face_band`, `kit_members`, the shoe slots); per
-  rig member (6 footings, 6 columns, 1 beam, 30 hangers, 5 rings, 36 cross members) its envelope; per compound (8) its
-  fixtures' envelopes (376); the stadium joints and interfaces; the roof's primaries (3 spines, the edges and return,
-  the springs and envelopes the towers read); NEEDLE's fin as a keep-out (replacing `roof_fin_holes`).
-- **Fill nodes** read those: Roof per lobe and module (ribs per family, deck runs about 116, skin courses grouped per
-  lobe and band, the curb), Towers per tower, band and face, Production's rig dressing and monitors, Stadium per bowl
-  sector, Below per room (33), corridor (51), stair (12), lift (4), Site per district block and landscape zone.
-  Order of a few hundred to about 2,000 nodes; the split is set per section when it is built, measured, not guessed.
-- **The DAG, checked** (a read-only trace on origin/main): no primary's *value* depends on a fill; the cycle is only in
-  the calls, broken today by the placing depth. The Rust graph splits it in four places:
-  - the tower kit's spec becomes `base_spec` (uncut) for every primary that reads it (`joint`, `tower_records`,
-    `footprints`, `face_band`, `kit_members`, and the roof's, forks' and wall joints' reads); the exported face cuts
-    (fork tie plates, roof shoes) apply only in the skin fill stage and in checks;
-  - the roof shoes (`shoe_pairs`) are their own tier: `roof_springs` -> shoes -> `roof_envelopes`;
-  - `Stadium.interfaces` becomes fill-free, and `djApproach` is published by the stage fill (it comes from Below's
-    heads today);
-  - Below's layout, built three times today from different table sets, is one node with declared inputs.
-  The layers in order: datum; primaries (archive geometry, `rig_envelopes`, `joints_at`, the uncut tower spec, roof
-  `inputs`, springs, edge, return, spine curves); the shoes; `roof_envelopes`; then the fills; then the cross-element
-  assertions.
-- **Compaction** (joining touching boxes, dropping hidden rows) runs inside each element's node, never across elements,
-  so an element's rows are final when it is cached.
-
-### The keep-out model
-
-- `KeepOut { owner: ElementId, class, solid, clearance }`: the solid is a convex polyhedron, a prism or a capsule,
-  already inflated by its clearance (the clearance values are the Python's named constants, carried by name). `class`
-  names what it protects (structure, headroom, fixture, fin, walkway) and each placement rule says which classes it
-  must clear.
-- A **registry** per run, filled in graph order, indexed by `spatial`. Keep-outs reach fills through **keep-out tiles**:
-  one graph node per tile of a coarse grid, whose input is every producer whose keep-out bounds touch the tile, so its
-  fingerprint changes when any keep-out entering that tile changes. A fill node's region (its AABB from its own
-  placement inputs, never from keep-outs) names the tiles it reads, and those tiles are its inputs, so a new keep-out in
-  its region rebuilds it and nothing else can. It queries them by its AABB and places with `cut_linear`, `cut_panel` or a
-  candidate rule that picks the first clear candidate from a fixed list. Never place, test and nudge in rounds.
-- The Python's fix-up loops and accepted counts are each mapped to the keep-out or rule that replaces it, section by
-  section, when that section is built (Roof's list above first). A conflict found then is fixed at its source.
-
-### Page assembly
-
-Nodes return rows in element-local form. Page-global numbering (the `Strings` list, Meta by first use, `ModuleRows`
-ranges, paging) is assigned when the pages are assembled, in a fixed element order (the graph's id order, not
-completion order), so a parallel run and a cold or warm run give byte-identical pages.
-
-### The expected diff, from the graph
-
-Each write also emits an element manifest: element id, output hash, page and row range. A deploy's expected diff is
-the elements whose output hash differs between the live build's manifest and the new one, as chunks. Using it on the
-place needs the Luau side to read the manifest (`SeoulGraft`, `SeoulFingerprint`, `SeoulPatch`, owned by others).
-
-### Cache keys
-
-`fingerprint(node) = sha256(tool, node kind, the code hash of the node's section crate and of the shared crates it
-links (build.rs hashes their sources), the node's parameters, each input's fingerprint in input order)`. A source
-item's fingerprint is the hash of its own text (the archive line, the Kit field's text, the constant's line).
-A built node's **output** also gets a hash; readers key on the output hash, so a rebuild that produces the same output
-stops the rebuild there. The cold and warm comparison the rule asks for before deliveries is a test of the binary:
-the same sha cold and warm gives byte-identical pages.
-
-### The tiers
-
-- Every check has a stable id (`seoul.roof.deck.clear_of_fills`), a tier (`Blocking` or `Warning`) and a scope (the
-  element it checks and the neighbours `spatial` gives it). The tiers live in one checked-in table (`tiers.toml` in the
-  crate) that the user's check review fills; the binary refuses to run with a check missing from it.
-- Lines: `PASS`, `FAIL` (blocking), `WARN` (a warning-tier failure), each with its check id, element and numbers;
-  `GATED` and `INFO` as today. The exit status is 1 only on a blocking FAIL. A grouped tally ends the run (one line per
-  distinct check, as BUILDER.md's grep).
-- Since clearances hold by construction, the clearance checks become assertions over each changed element and its
-  neighbours.
-
-### The diff report (the acceptance the director reviews)
-
-`seoul --diff <ref>` reads the Python pages at a main sha (through `luaupage`'s reader) and the Rust output, groups
-both by element (Meta `sourceId` and group; the Rust rows keep the Python's `sourceId` so the two line up), matches
-parts inside each element by shape, finish and size, then nearest centre, and lists per element: parts added, removed,
-and moved more than 0.1 stud (`MOVE_TOL`, from the brief), with counts first and the worst moves. Output: one text
-report plus a CSV, in the job's log folder.
-
-### Development order
-
-1. `geom`, `spatial`, `graph`, `cache`, `checks`, `kit`, `luaupage` with their own tests (helpers in parallel).
-2. `seoul-core`, then the interface nodes Roof reads that no committed page carries: each tower's outline over the roof
-   band (`seoul_roof.towers`, `seoul_roof.py:282`: `outline_at`, edges, members, stone and fins from the tower kit's
-   face query), the stadium joints, `rig_envelopes` and the seat constants. These are ported as early Rust interface
-   nodes (not a one-off dump of the Python values, which would freeze them while brief 60's Towers fixes keep landing),
-   so "Roof first" builds those nodes first; Roof's peers in its checks (their Parts rows, `Towers.Terraces`, `Production.Rig.Rings`,
-   `Stadium.interfaces`) come from the committed pages through `luaupage`.
-3. Roof, then Towers, Production, Stadium, Below, Site; each section's diff report to the director as it reaches zero
-   blocking FAILs. The switch is one commit once all six are done.
-- Seoul commits on main since the plan's start sha are listed below and carried into the design as they land.
-
-### arch-fable's proposals (static reading at main bda149003): adopt, defer, reject
-
-1. **Checks see what ships** (lattice of integer thousandths in the kernel; join and hidden removal inside the element
-   before its checks; one tolerance table). **Adopt**, in `geom` and `graph` from the start: it is why compaction runs
-   inside each node above, and it removes the half-tolerance fitting. The tolerance values keep their Python names, each
-   a named row of one table (the director: Below's 1e-3 and the 0.01 stay separate rows).
-2. **Closure by construction** (a covering surface is a partition of its domain minus keep-out footprints; shared
-   edges; a topological closure assertion replacing sampled cover checks). **Adopt** for Roof's deck and skin and later
-   the ground plates; the skin's lap rules come from b3. Anything that changes a visible joint goes to the director.
-3. **Interfaces are nodes; four layers** (datum; interfaces, which publish keep-outs; element geometry; cross-element
-   assertions), with a small datum crate shared by district and Seoul. **Adopt**: this is the primaries and fills split
-   above, named better; the `datum` crate joins the shared list and ends the runpy loop when district_plan moves.
-4. **The element is the unit downstream** (chunk model = element id; pages cut at element boundaries with an Elements
-   table; `SeoulRows.build` with an element filter and stamps). **Adopt on the generator side** (the manifest above
-   becomes the Elements table on the pages). The Luau side (`SeoulRows`, `SeoulGraft`, placement Meta) is other
-   owners' code and changes how deploys run: **for the director to assign**.
-5. **One checker for every pipeline** (Luau constructors dump element-tagged parts in the row schema; the kernel checks
-   them). **Defer** to after seoul's switch; the row schema stays the interchange so it remains possible.
-6. **Templates** (Protos plus Instances rows for Towers and Production). **Defer**: it changes the page format and the
-   Luau reader, and saves bytes, not rounds. Revisit when Towers is built. Fewer or larger parts for repeated detail
-   (bolts, tenons, shingles) is left out: it changes the look (the director).
-7. **Accepted exceptions as named element pairs, not count budgets.** **Adopt** (the director, 2026-11-11: accepted for
-   the Rust design; no accepted number changes): the tier table carries the named pairs.
-8. **Index and runner specifics** (3-D index; one decoded part store for all checks; no re-emission to check; "pages
-   are current" as a fingerprint compare). **Adopt**: `spatial` is 3-D, checks read node outputs, and the freshness
-   check compares the manifest's hashes instead of generating twice.
-9. **A small runtime module beside the geometry pages** (banks and landmarks, so `SeoulBanks` stops requiring all of
-   SeoulPlan). **Defer** to the switch: a game-code change for the lifts' owner, noted for the director.
-10. **Parts per element and per root against the cap on every run.** **Adopt**: one summary block from the manifest.
-11. **District and render_plan notes:** read when order item 5 starts.
-
-### The director's answers (2026-11-11; the plan approved as written)
-
-1. Checks without a tier from the user's review are **blocking** until the review assigns them (the director brings the
-   review to the user after brief 60's Play; the table takes its answers).
-2. Port Python's **MT19937**, `uniform`, `randrange` and `sample` exactly, so seeded parts don't show as moved (a small
-   `pyrandom` crate).
-3. The diff report **may join touching parts** within an element on both sides before matching, printing raw and joined
-   counts.
-4. The `ACCEPT_*` give-ups disappearing is expected; the diff report groups those regions as their own section,
-   **"former ACCEPT regions"**, reviewed as one block. A look question for the user only if a region changes shape a
-   player would notice beyond removing the defect; the Play look covers that.
-5. **b4 owns the Luau side too:** `SeoulRows.build`'s element filter and stamps, `SeoulGraft` pairing by element id,
-   the deploy reading the Elements table (Edit-time build code, stays Luau); it lands with the switch and the acceptance
-   Play exercises it. Ask the director for a test place then.
-6. Roof first, its interface nodes ported as Rust nodes, not a dump.
-
+a91cb08be270fa756 (gate key diff), a61c949ad5faf45be (dash sections), ad1d359da936c1612 (run_suites switch prep),
+a8e1d6df755c14e19 (Kit narrowing). Their reports go to the director, who forwards them to the new b4.
