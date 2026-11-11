@@ -263,13 +263,13 @@ local Gear: Gear = {
 		[Verb.Decks] = {}, -- the DJs work the decks, not tools (item 88 leaves the DJ out)
 	},
 	Tools = tools(),
-	-- KITCHEN_PASS's 30 studs hold 12 plates, twice ORDER RUSH's On of 6
+	-- Plan.KITCHEN_PASS's length holds twice ORDER RUSH's On (LineRush) in plates at this pitch
 	Pass = { SlotPitch = 2.5 },
 	Bar = {
 		ShakeSeconds = 1.2, -- two hard throws, long enough for the room to see
 		StirSeconds = 1.6,
-		-- 19 bottles in two tiers; 1.2 studs gives a label readable from the bar's front, and the CART's 10-stud strip
-		-- falls to 1.0
+		-- WorkConfig.Bar.BackBar's bottles in two tiers; Pitch gives a label readable from the bar's front, and a short
+		-- strip (the CART's) falls below it
 		Rail = { Tiers = { 10, 9 }, Pitch = 1.2 },
 		TapGap = 0.3, -- under the Pour gesture's length, so a fast bartender's 4 to 6 pours are never refused
 		DumpGap = 1, -- one dump at a time
