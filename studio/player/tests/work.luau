@@ -423,20 +423,35 @@ end)
 
 test("goal role: a goal for other roles than the shift's is not shown; no roles means any role", function()
 	local tonight = GoalsConfig.Tonight
-	local cook = tonight[GoalsNames.Tonight.Cook]
-	eq(WorkGoal.shown(cook.words .. "  1 / 6", tonight, GoalsNames.Role.Cook), cook.words .. "  1 / 6")
-	eq(WorkGoal.shown(cook.words .. "  1 / 6", tonight, GoalsNames.Role.Host), nil, "a Host shift hides the cook goal")
-	eq(WorkGoal.shown(cook.words .. "  1 / 6", tonight, nil), nil, "no shift hides a role goal")
-	local feed = tonight[GoalsNames.Tonight.Feed]
-	eq(WorkGoal.shown(feed.words .. "  0 / 1", tonight, GoalsNames.Role.Cook), feed.words .. "  0 / 1", "no roles: any")
-	eq(WorkGoal.shown("NO SUCH GOAL  0 / 1", tonight, GoalsNames.Role.Cook), nil, "an unknown goal is not shown")
-	eq(WorkGoal.shown("", tonight, GoalsNames.Role.Cook), nil, "no goal")
+	local function rolesOf(id)
+		local def = tonight[id]
+		if def == nil then
+			return nil
+		end
+		return def.roles or {}
+	end
+	local cookId, feedId = GoalsNames.Tonight.Cook, GoalsNames.Tonight.Feed
+	local cookText = tonight[cookId].words .. "  1 / 6"
+	eq(WorkGoal.shown(cookText, cookId, rolesOf, GoalsNames.Role.Cook), cookText)
+	eq(WorkGoal.shown(cookText, cookId, rolesOf, GoalsNames.Role.Host), nil, "a Host shift hides the cook goal")
+	eq(WorkGoal.shown(cookText, cookId, rolesOf, nil), nil, "no shift hides a role goal")
+	local feedText = tonight[feedId].words .. "  0 / 1"
+	eq(WorkGoal.shown(feedText, feedId, rolesOf, GoalsNames.Role.Cook), feedText, "no roles: any")
+	eq(
+		WorkGoal.shown("ANY WORDS  0 / 1", feedId, rolesOf, GoalsNames.Role.Cook),
+		"ANY WORDS  0 / 1",
+		"found by id, not words"
+	)
+	eq(WorkGoal.shown(cookText, "NoSuchId", rolesOf, GoalsNames.Role.Cook), nil, "an unknown id is not shown")
+	eq(WorkGoal.shown(cookText, nil, rolesOf, GoalsNames.Role.Cook), nil, "no id")
+	eq(WorkGoal.shown("", cookId, rolesOf, GoalsNames.Role.Cook), nil, "no goal")
+	eq(WorkGoal.idAttribute(GoalsNames), GoalsNames.Attr.WorkId)
 end)
 
 test("goal role: a drink goal fits every bar chip, and every GoalsNames.Role is a WorkConfig chip id", function()
 	local mix = GoalsConfig.Tonight[GoalsNames.Tonight.Mix]
 	for _, r in { GoalsNames.Role.GlassBar, GoalsNames.Role.UmbraBar, GoalsNames.Role.Cart, GoalsNames.Role.EclipseBar } do
-		assert(WorkGoal.forRole(mix, r), r .. " mixes")
+		assert(WorkGoal.forRole(mix.roles, r), r .. " mixes")
 	end
 	local ids = {}
 	for _, chip in C.Chips do
@@ -451,7 +466,11 @@ test("locks: a locked chip is LOCKED and tapless, the State's rows and rank are 
 	local raw = {
 		open = true,
 		chips = { { id = "Cook", state = WorkNames.State.Open, lock = "Chef" }, { id = 3 } },
-		locks = { { key = "Chef", moon = 1500, robux = 199, pass = true }, { key = "x" }, { key = "Dj", moon = 2500, robux = 299 } },
+		locks = {
+			{ key = "Chef", moon = 1500, robux = 199, pass = true },
+			{ key = "x" },
+			{ key = "Dj", moon = 2500, robux = 299 },
+		},
 		shift = { chip = "Cook", since = 5, rank = "SENIOR" },
 	}
 	local v = R.state(raw)

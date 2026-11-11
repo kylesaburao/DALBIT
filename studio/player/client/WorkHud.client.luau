@@ -49,27 +49,33 @@ local TAP = WorkClientNames.Tap
 local ACTION, KINDS, CHIP = Kit.Profile.Actions, Kit.Store.Kinds, HudNames.State
 
 local pills = WorkPills.new(ui, state, gui, scope)
-local goalName = WorkGoal.attribute(GoalsNames)
+local goalName, goalIdName = WorkGoal.attribute(GoalsNames), WorkGoal.idAttribute(GoalsNames)
 local readGoal: () -> ()
 do
 	local me = Players.LocalPlayer
 	local warned = false
+	local function rolesOf(id: string): { string }?
+		local def = GoalsConfig.Tonight[id]
+		if def == nil then
+			if not warned then
+				warned = true
+				warn(
+					"WorkHud: the work goal id "
+						.. id
+						.. " is in no GoalsConfig.Tonight def: it is not shown on the ON SHIFT pill"
+				)
+			end
+			return nil
+		end
+		return def.roles or {}
+	end
 	function readGoal()
 		local view = state.view()
 		local chip = if view ~= nil and view.shift ~= nil then view.shift.chip else nil
-		local raw = me:GetAttribute(goalName)
-		local text = WorkGoal.words(raw)
-		if text ~= nil and WorkGoal.def(text, GoalsConfig.Tonight) == nil and not warned then
-			warned = true
-			warn(
-				"WorkHud: the work goal "
-					.. text
-					.. " is in no GoalsConfig.Tonight def: it is not shown on the ON SHIFT pill"
-			)
-		end
-		pills.goal(WorkGoal.shown(raw, GoalsConfig.Tonight, chip))
+		pills.goal(WorkGoal.shown(me:GetAttribute(goalName), me:GetAttribute(goalIdName), rolesOf, chip))
 	end
 	scope:add(me:GetAttributeChangedSignal(goalName):Connect(readGoal))
+	scope:add(me:GetAttributeChangedSignal(goalIdName):Connect(readGoal))
 	readGoal()
 end
 local card = WorkCard.new(ui, gui, state)
