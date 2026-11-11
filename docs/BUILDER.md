@@ -46,6 +46,14 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
      Kit file needs `prepared_freshness` (it hashes Kit's whole text), so it lands after the clear. `land.sh` prints
      which of the two applies and what it left out. A landing by hand stops on the rebase's exit code
      (`git rebase origin/main || exit`) before any check, so no check runs on a conflicted tree.
+  3a. **A Kit value change runs only its readers' suites** (the user, 2026-11-11, on a haze-colour change that pulled in
+     the Seoul suites: "That's idiotic you don't need a heavy compute test to change lighting"). A branch whose Kit
+     edits only change or add values in named Kit sections lands on: its own direct suites, the suites that read those
+     sections (`grep -rl 'Kit.<Section>'` over the tests and the code they load), `prepared_freshness`, and the gate.
+     The wide Kit set and the Seoul suites run only when the branch touches a section a Seoul generator, a constructor
+     or the show data reads. Until `which_suites` picks suites by Kit section (b4), land such a branch by hand: rebase
+     (`git rebase origin/main || exit`), run those suites through `run_suites.py --only`, run the gate, push, and
+     name the sections and suites in the commit or report.
   4. Stop only a run you started: `kill -TERM <pid>` to the run's own `land.sh`, `run_suites.py`, `seoul_plan.py`,
      `seoul_plan_check.py` or `mjob` pid, then TaskStop its task (TaskStop alone ends only the wrapper shell), and
      confirm with `kill -0 <pid>`. The tools trap TERM and end their whole tree, printing `STOPPED by signal`. Never
