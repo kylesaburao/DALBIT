@@ -91,3 +91,10 @@ The director proposes every number (the designer's rule: no "builder proposes").
 The chosen massing's numbers go into the brief as the form's spec, with the user's words for each choice. The capture
 paths are cited in words, since the files are local. The real build then adds what massing leaves out: the skin, the
 openings, the structure and the light.
+
+An accepted massing is the base look, not a sketch (the user, 2026-11-10: "My expectation for the actual build out is
+taking that and adding even more detail"). The real build is checked against it at 1/10 from the same cameras, the
+massing and the real copy swapped in place, and any loss of form is a defect. Never call the massing "exaggerated".
+
+Keep each variant distinct from the other structures' moves: the user rejected NEEDLE's "eye" as too like SKY GATE's
+gate.
