@@ -304,6 +304,7 @@ scope:add(DeckHooks.attachWork(DeckSeats.new({
 	chipById = state.chipById,
 	seat = shifts.seat,
 	clockOut = shifts.clockOut,
+	renew = shifts.renew,
 	mayRole = access.mayRole,
 	done = done,
 	say = say,

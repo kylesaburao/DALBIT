@@ -13,6 +13,10 @@
 --                                 and ends as Left; off one it is warned and does nothing. A player who may not work the
 --                                 chip's role (ctx.mayRole: a guest without the DJ unlock, brief 61 item 79) earns nothing:
 --                                 Completed ends as Left, so a completed turn never saves the shift that would unlock it
+--   renew(player) -> boolean      a line chip's shift closed as Completed and a fresh one opened on the same chip and booking
+--                                 (ctx.renew), the NPC DJ untouched and no stop: pays as unseat's Completed does, so a player
+--                                 who may not work the role gets the plain close (nothing paid) and still renews. False,
+--                                 nothing changed, off a line chip's shift (warned)
 --   job(player) -> boolean        one JOB of the DECKS verb through ctx.done, on a line chip's shift by a player who may work
 --                                 its role only (else false, nothing paid)
 --   busy(player) -> boolean       the DJ's idle clock restarted (WorkRules.jobDone at ctx.now) with nothing paid, on a line
@@ -30,6 +34,7 @@ export type Ctx = {
 	chipById: { [string]: WorkConfig.Chip },
 	seat: (player: Player, chip: WorkConfig.Chip, retireNpc: boolean) -> boolean, -- WorkShifts.seat
 	clockOut: (player: Player, line: string?, why: string?) -> (), -- WorkShifts.clockOut
+	renew: (player: Player, why: string?) -> (), -- WorkShifts.renew
 	mayRole: (player: Player, role: string) -> boolean, -- WorkAccess.mayRole
 	done: (player: Player, verb: string) -> (), -- Work.server's: a job's stat and MOON, the idle clock restarted
 	say: (key: string, message: string) -> (),
@@ -73,14 +78,19 @@ function DeckSeats.new(ctx: Ctx): DeckHooks.WorkSeam
 		return ctx.seat(player, chip, retireNpc)
 	end
 
+	-- the ClockOut reason of a Completed close: none for a player who may not work the role (item 79)
+	local function completedWhy(player: Player): string?
+		return if earns(player) then Why.Completed else nil
+	end
+
 	local function unseat(player: Player, line: string?, outcome: DeckHooks.Outcome)
 		if djChip(player) == nil then
 			ctx.say("unseat:off", MODULE .. "unseat asked of a player on no DJ shift; nothing ended")
 			return
 		end
 		local why: string? = WHY[outcome]
-		if why == Why.Completed and not earns(player) then
-			why = nil -- a guest without the role earns no SHIFT and saves no shift (item 79)
+		if why == Why.Completed then
+			why = completedWhy(player) -- a guest without the role earns no SHIFT and saves no shift (item 79)
 		elseif why == nil and outcome ~= Outcome.Left then
 			ctx.say(
 				"unseat:" .. tostring(outcome),
@@ -88,6 +98,15 @@ function DeckSeats.new(ctx: Ctx): DeckHooks.WorkSeam
 			)
 		end
 		ctx.clockOut(player, line, why)
+	end
+
+	local function renew(player: Player): boolean
+		if djChip(player) == nil then
+			ctx.say("renew:off", MODULE .. "renew asked for a player on no DJ shift; nothing changed")
+			return false
+		end
+		ctx.renew(player, completedWhy(player))
+		return true
 	end
 
 	local function job(player: Player): boolean
@@ -116,7 +135,7 @@ function DeckSeats.new(ctx: Ctx): DeckHooks.WorkSeam
 		return djChip(player) ~= nil
 	end
 
-	return table.freeze({ seat = seat, unseat = unseat, job = job, busy = busy, active = active, may = ctx.mayRole })
+	return table.freeze({ seat = seat, unseat = unseat, renew = renew, job = job, busy = busy, active = active, may = ctx.mayRole })
 end
 
 return table.freeze(DeckSeats)
