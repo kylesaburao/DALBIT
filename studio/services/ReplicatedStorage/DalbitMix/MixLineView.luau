@@ -16,7 +16,8 @@
 --   MixLineView.playedKeys(played) -> { string }   the track keys of a Strip's played text, in order
 --   MixLineView.clock(secondsLeft) -> "0:24"   whole seconds, rounded up
 --   MixLineView.model(strip, mine, now, inHall) -> Model   the rows to draw: Strip (the hall's one row while a player DJs or a result
---       shows, only while inHall), Line (the waiting place with LEAVE DJ LINE, or the call-up with TAKE THE DECKS), Invite (B2B WITH
+--       shows, only while inHall; while inHall and any other row shows it keeps its place as one empty text part, so a skip or
+--       the decks emptying moves no card), Line (the waiting place with LEAVE DJ LINE, or the call-up with TAKE THE DECKS), Invite (B2B WITH
 --       <NAME> with ACCEPT and DECLINE), Set (the finished turn's GREAT SET, GOOD SET or SET DONE, with REJOIN LINE for a player not in the line), Notice (a refusal's words). Each part is Text (dim or not) or Button (a MixNames.Verb the
 --       press sends, a PartRole). refreshAt is the server time the words next change (a clock's next second or an expiry), nil when
 --       they never do on their own.
@@ -350,9 +351,16 @@ local function setRow(mine: Mine, now: number): Draft?
 	return d
 end
 
+-- the strip's kept place while any card shows: one empty text part, so it keeps a label's height and a skip result or the decks
+-- emptying never moves the cards under it
+local function keptStrip(): Draft
+	local d = draft()
+	add(d, text("", false))
+	return d
+end
+
 function MixLineView.model(strip: Strip, mine: Mine, now: number, inHall: boolean): Model
-	local drafts: { { id: string, draft: Draft? } } = {
-		{ id = RowId.Strip, draft = if inHall then stripRow(strip, mine, now) else nil },
+	local cards: { { id: string, draft: Draft? } } = {
 		{ id = RowId.Line, draft = lineRow(mine, now) },
 		{ id = RowId.Invite, draft = inviteRow(mine, now) },
 		{ id = RowId.Set, draft = setRow(mine, now) },
@@ -361,8 +369,18 @@ function MixLineView.model(strip: Strip, mine: Mine, now: number, inHall: boolea
 			draft = if mine.notice ~= nil then { parts = { text(mine.notice, false) }, changes = {} } else nil,
 		},
 	}
+	local stripDraft = if inHall then stripRow(strip, mine, now) else nil
+	if inHall and stripDraft == nil then
+		for _, card in cards do
+			if card.draft ~= nil then
+				stripDraft = keptStrip()
+				break
+			end
+		end
+	end
+	table.insert(cards, 1, { id = RowId.Strip, draft = stripDraft })
 	local model: Model = { rows = {}, refreshAt = nil }
-	for _, entry in drafts do
+	for _, entry in cards do
 		local d = entry.draft
 		if d ~= nil then
 			table.insert(model.rows, { id = entry.id, parts = d.parts })

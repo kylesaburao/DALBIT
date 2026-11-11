@@ -3,16 +3,18 @@
 -- line under it. Each is a black-glass pill, fully round, in a CanvasGroup so it fades whole over Client.LineFade.
 -- The ON SHIFT pill. While the player's State has a shift it shows two rows: ON SHIFT, the chip's word (with the rank
 -- word before it, WorkView's shiftWord) and a CLOCK OUT chip (WorkNames.Request.ClockOut; HudChips' Danger role), then
--- under them the goal's words and count when the goals system has a work goal for the role (WorkGoal); the second row
--- is absent without one. It fades out when the shift ends. It claims TopStack's Shift slot, under the band the MOON
--- toast and the staff's banner take.
+-- under them the goal's words and count when the goals system has a work goal for the role (WorkGoal). The goal row is
+-- reserved (TopStackRules.reserved): shown for the whole shift and drawn empty without a goal, and the pill's height is
+-- TopStackRules.stackedHeight of its two rows, so a goal appearing, completing or clearing never moves the controls under
+-- it. It fades out when the shift ends. It claims TopStack's Shift slot, under the band the MOON toast and the staff's
+-- banner take.
 -- The line pill. A passing line (a job's line, or the State's own, CLOCKED OUT on the idle clock-out) shows in a pill for
 -- Client.LineSeconds and fades over Client.LineFade; an older line's fade leaves a newer line be. It claims TopStack's
 -- WorkLine slot, a message's: it stands under the stack's controls (this pill, the FIRST NIGHT row, the DJ line's cards)
 -- and never moves them.
 --   WorkPills.new(ui, state, gui, scope) -> Pills
 --   pills.shift(word)     the shift's role word (rank included), or nil when there is no shift
---   pills.goal(words)     the goal's words after the role, or nil for none
+--   pills.goal(words)     the goal's words after the role, or nil for none (the row stays, empty)
 --   pills.line(words)     a line to show now
 -- Sizes are px at ReferenceHeight under a UIScale of the HUD scale; TopStack sets each pill's top.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.WorkPills. Mirror of studio/player/client/WorkPills.luau in the project
@@ -25,6 +27,7 @@ local HudChips = require("./HudChips")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
 local TopStack = require("./TopStack")
+local TopStackRules = require("./TopStackRules")
 local WorkClientNames = require("./WorkClientNames")
 local WorkState = require("./WorkState")
 local WorkUi = require("./WorkUi")
@@ -98,8 +101,8 @@ function WorkPills.new(ui: WorkUi.Ui, state: WorkState.State, gui: ScreenGui, sc
 	local shiftPill, shiftSheet, shiftScale = shell(PILL.OnShift, true)
 	local roleRow = across(shiftSheet)
 	local goalRow = across(shiftSheet)
-	goalRow.Visible = false
-	HudText.text(word(roleRow, ROLE.Secondary), T.OnShift)
+	local roleState = TopStackRules.reserved(T.OnShift)
+	HudText.text(word(roleRow, ROLE.Secondary), roleState.text)
 	local chipWord = word(roleRow, ROLE.Primary)
 	local goalWord = word(goalRow, ROLE.Secondary)
 	local clockOut = HudChips.chip(nil, {
@@ -146,11 +149,12 @@ function WorkPills.new(ui: WorkUi.Ui, state: WorkState.State, gui: ScreenGui, sc
 	end
 
 	function pills.goal(words: string?)
-		goalRow.Visible = words ~= nil
-		if words ~= nil then
-			HudText.text(goalWord, words)
-		end
+		local goal = TopStackRules.reserved(words)
+		goalRow.Visible = goal.shown
+		HudText.text(goalWord, goal.text)
+		shiftPill.Size = UDim2.fromOffset(0, TopStackRules.stackedHeight(T, { roleState, goal }))
 	end
+	pills.goal(nil)
 
 	local lineCount = 0 -- the lines shown, so an older line's fade leaves a newer one be
 	function pills.line(words: string)

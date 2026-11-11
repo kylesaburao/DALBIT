@@ -14,8 +14,15 @@
 --   TopStackRules.gap(T, s) -> number        the gap between rows, screen px
 --   TopStackRules.tops(rows, first, gap) -> { [string]: number }   each shown row's top by slot name; rows is
 --                                  { [slot]: Row } (a slot with no row is absent from the result)
+-- A control keeps its height while it is up: a row inside it that comes and goes with a passing state (the ON SHIFT pill's goal
+-- row) is reserved, shown for as long as the control is and drawn empty when it has nothing to say.
+--   TopStackRules.reserved(words) -> Reserved   a reserved row: shown, its words or "" for none
+--   TopStackRules.stackedHeight(P, rows) -> number   a stacked pill's height, px before the HUD scale: the shown rows each a
+--                                  ChipHeight, RowGap apart, inside a RowGap inset and a RingWidth edge (P: PillSpacing)
 export type Spacing = { ScreenMargin: number, ChipHeight: number, RowGap: number }
 export type Row = { visible: boolean, height: number }
+export type PillSpacing = { ChipHeight: number, RowGap: number, RingWidth: number }
+export type Reserved = { shown: boolean, text: string }
 
 local TopStackRules = {}
 
@@ -60,6 +67,21 @@ function TopStackRules.tops(rows: { [string]: Row }, first: number, gap: number)
 	local K = TopStackRules.Kind
 	place(rows, K.Message, place(rows, K.Control, first, gap, out), gap, out)
 	return out
+end
+
+function TopStackRules.reserved(words: string?): Reserved
+	return { shown = true, text = if words ~= nil then words else "" }
+end
+
+function TopStackRules.stackedHeight(P: PillSpacing, rows: { Reserved }): number
+	local shown = 0
+	for _, row in rows do
+		if row.shown then
+			shown += 1
+		end
+	end
+	local inner = shown * P.ChipHeight + math.max(0, shown - 1) * P.RowGap
+	return inner + 2 * (P.RowGap + P.RingWidth)
 end
 
 return table.freeze(TopStackRules)
