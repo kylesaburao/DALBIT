@@ -10,7 +10,8 @@ SLOT_W from its spring's member end, each seated in the facade), slot_gap the le
 broken where a spine envelope passes (Spined) with check_slot passing, the seat's rows built on the design towers
 and every seat check passing on them (each spring's shoe, nothing meeting a shoe or an envelope, the slot following
 the edge, the shoes' front faces), the facade's count with the seat windows, a box on a facet outside the window
-caught by rule_hits, nothing built for an archive tower; with a return on SKY GATE's nose (Tipped), its bearer in the
+caught by rule_hits, the envelope check's exempt rows the kit's fin and pilaster stone's only, nothing built for an
+archive tower; with a return on SKY GATE's nose (Tipped), its bearer in the
 plan, its plates' holes in the recess fill's cuts and every seat check (the bearer's too) passing; with SKY GATE's
 edge_r spring square to portal column 003's side face toward the arrival, SHOE_DEPTH out (Landed: the return's root on
 the column), its shoe seated wholly on that face, SHOE_DEPTH deep, and the other towers' seat lines unchanged, while
@@ -392,6 +393,19 @@ def check_reach():
            f"keeps proud {inside}; a run that misses keeps it")
 
 
+def check_stone_through():
+    """The envelope check's exempt rows are those whose Meta component is the kit's fin or pilaster stone."""
+    class Stub:
+        metas = [("a", "g", c, "p") for c in sorted(RSC.STONE_THROUGH)] + [("b", "g", "other", "p")]
+        parts = [1, 2, 3, 0, 1]
+
+        def col(self, i, name):
+            return self.parts[i - 1]
+
+    got = RSC._rows_of(Stub(), RSC.STONE_THROUGH)
+    report(got == {1, 2, 5}, f"the envelope check exempts the kit's fin and pilaster rows only ({sorted(got)})")
+
+
 def check_grazed(ctx, stub):
     """With the roof naming its edge roles, GRAZE_TOWER's grazing edge_l shoe reaches the face and seats in the
     facade; without them it doesn't; every other shoe as the stub's."""
@@ -691,6 +705,7 @@ def main():
     check_tip(ctx)
     check_landing(ctx, stub)
     check_reach()
+    check_stone_through()
     check_grazed(ctx, stub)
     check_archive_and_absent(ctx, stub)
     print("ALL PASS" if not FAILS else f"{len(FAILS)} FAILED")
