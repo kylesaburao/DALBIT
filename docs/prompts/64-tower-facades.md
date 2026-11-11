@@ -97,7 +97,8 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
     their own switch (brief 62 item 3). Area and order: `docs/builders/b6-rust-facades.md`.
 18. **The study's geometry is the spec** (the user, 2026-11-11, on version 5 with the calmer NEEDLE: "Accept the
     geometry now"): `docs/detail-notes/64/facade-3d.html` is the accepted design; the game build matches it
-    (`docs/ops/rules.md` "Building in the place"). The colours stay ORIGINAL (today's Kit Palette) until the user picks
+    (`docs/ops/rules.md` "Building in the place"), as drawn, not adapted (the user: "I am approving the artifact
+    design, not an adaptation of the design onto existing constraints"). The colours stay ORIGINAL (today's Kit Palette) until the user picks
     a palette (item 16); the study's later lighting and swatch fix changes no geometry.
 19. **Palette 01, Moonlit Seoul** (the user, 2026-11-11, on the study's true-colour version 6: "Take Moonlit Seoul
     color"): the towers take palette 01 of `docs/detail-notes/64/colour-handoff.md`, exactly as the study's proposed set

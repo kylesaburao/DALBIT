@@ -191,7 +191,9 @@ accepted, the game build MUST match it. I am approving what I see in the artifac
 - When the user accepts a design shown in an artifact (a 3D study, a render, a drawing), its source is committed beside
   its brief (`docs/detail-notes/<brief>/`) at the accepted version, and the brief records that version.
 - The build takes its geometry, proportions, counts, materials and colours from that source, not from a description of
-  it; a value the artifact does not fix is the builder's, recorded as such.
+  it; a value the artifact does not fix is the builder's, recorded as such. The design is never laid onto existing forms
+  or constraints (the user: "I am approving the artifact design, not an adaptation of the design onto existing
+  constraints"): what exists changes to match it, or the conflict goes to the user (below).
 - Acceptance compares the build with the artifact from the same named views (a capture of each beside the artifact's
   view); every visible difference is listed. A difference ships only with the user's word; otherwise the build is fixed.
 - A builder who finds the artifact can't be built as drawn (a part cap, a clearance, an engine limit) stops and brings it
