@@ -13,6 +13,10 @@
 --           here: its tools are the distinct tools of Steps. A verb with an empty list (the DJ's Decks) adds none
 --   Live    the chip verbs whose jobs are worked with the tools in this slice (a set of WorkNames.Verb): WorkGear issues
 --           only their tools (WorkGearRules.liveKit). Slice 1: Cook, Plate, Run and Carry; slices 2 and 3 add the rest
+--   Beside  the verbs a live chip may also hold while their jobs keep today's prompts this slice (a set of
+--           WorkNames.Verb; slice 1: Grill, tableside). A chip is live when every verb it holds is in Live or Beside
+--           (WorkGearRules.liveChips, read from WorkConfig.Chips): slice 1's are COOK, PASS, SERVER, LOWER SERVER and
+--           RUNNER, and a chip that also holds a verb still to convert (the bars' Mix) gets no tools yet
 --   Tools   each tool's word (screen text, upper case), parts (or kitModel, a Kit-owned model WorkGear reads), gesture
 --           and grip. A part's size and at are { x, y, z } in studs in the tool's own frame: y up the handle, the
 --           fist at the origin, -z ahead. finish is a Kit.Palette key, read by WorkGear at run time. round: a cylinder
@@ -48,6 +52,7 @@ export type Gear = {
 	Uses: { [string]: string },
 	VerbKit: { [string]: { string } },
 	Live: { [string]: boolean },
+	Beside: { [string]: boolean },
 	Tools: { [string]: ToolSpec },
 	Pass: { SlotPitch: number },
 	Bar: {
@@ -271,6 +276,10 @@ local Gear: Gear = {
 		[Verb.Plate] = true,
 		[Verb.Run] = true,
 		[Verb.Carry] = true,
+	},
+	-- slice 1: tableside grilling stays on its prompts beside the kitchen's and the trays' tools
+	Beside = {
+		[Verb.Grill] = true,
 	},
 	Tools = tools(),
 	-- Plan.KITCHEN_PASS's length holds twice ORDER RUSH's On (LineRush) in plates at this pitch

@@ -121,24 +121,34 @@ test("the kits follow the design", function()
 	eq(pcall(R.kitFor, "Nobody", W), false, "an unknown chip")
 end)
 
--- catches: a slice issuing a tool whose job is not worked with tools yet (TONGS before tableside, the bar's tools
--- before the bars), or a live verb's tool left out
+-- catches: a slice issuing a tool whose job is not worked with tools yet (TONGS before tableside, any tool to a
+-- bartender before the bars), a chip outside the kitchen and the trays made live, or a live verb's tool left out
 test("the live kits issue only this slice's tools", function()
 	eq(list(R.liveKit("Cook", W)), "Knife,Spatula,Ladle,Chopsticks", "COOK: no TONGS until tableside")
 	eq(list(R.liveKit("Pass", W)), "Cloth,Tray", "PASS")
 	eq(list(R.liveKit("Server", W)), "Tray", "SERVER")
 	eq(list(R.liveKit("Runner", W)), "Tray", "RUNNER")
-	eq(list(R.liveKit("GlassBar", W)), "Tray", "GLASS BAR: its Carry's TRAY only")
+	eq(#R.liveKit("GlassBar", W), 0, "GLASS BAR: the bars wait for slice 2")
+	eq(#R.liveKit("EclipseBar", W), 0, "ECLIPSE BAR")
 	eq(#R.liveKit("VipHost", W), 0, "VIP HOST")
 	eq(#R.liveKit("CoatCheck", W), 0, "COAT CHECK")
 	eq(#R.liveKit("HallDj", W), 0, "the DJ")
 	eq(pcall(R.liveKit, "Nobody", W), false, "an unknown chip")
-	for verb in WorkGearConfig.Live do
-		local known = false
-		for _, v in WorkNames.Verb do
-			known = known or v == verb
+	local ids = {}
+	for id in R.liveChips(W) do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	eq(table.concat(ids, ","), "Cook,LowerServer,Pass,Runner,Server", "slice 1's live chips")
+	for _, set in { WorkGearConfig.Live, WorkGearConfig.Beside } do
+		for verb in set do
+			local known = false
+			for _, v in WorkNames.Verb do
+				known = known or v == verb
+			end
+			assert(known, tostring(verb) .. " is no WorkNames.Verb")
+			assert(WorkGearConfig.Live[verb] == nil or WorkGearConfig.Beside[verb] == nil, verb .. " is in both")
 		end
-		assert(known, tostring(verb) .. " is no WorkNames.Verb")
 	end
 end)
 

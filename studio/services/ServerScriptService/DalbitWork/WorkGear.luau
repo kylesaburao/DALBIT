@@ -3,37 +3,36 @@
 -- gives, reissues and takes back the Tools of the player's chip, and welds each one's model in the grip hand.
 -- ModuleScript at ServerScriptService.DalbitWork.WorkGear; Work.server starts it.
 --
--- The kit is WorkGearRules.liveKit(chip): the tools of the chip's verbs this slice works with tools
--- (WorkGearConfig.Live). Every Shift event (Work's BindableEvent: ClockIn, ClockOut, so a clock-out, the idle clock-out,
--- a lost shift and a renewed one alike) sets the player's Tools to the kit of the shift they hold now (WorkGearPlan.diff:
--- a renewed shift on the same chip changes nothing). A new character while on shift gets the kit again; leaving drops
--- the player's record. Each Tool goes in the Backpack in the kit's order: RequiresHandle false, ManualActivationOnly
--- true, CanBeDropped false, Name its key and ToolTip its word (WorkGearConfig.Tools), Kit.Food.Tools.GearAttribute set
--- to ToolNames.GEAR.Work (the hotbar's WORK tone, never counted toward the food's Max, the food hand stands down), and
--- WorkGearNames.Attr's Gear (true) and Tool (its key).
+-- The kit is WorkGearRules.liveKit(chip): for a chip live this slice (WorkGearRules.liveChips), the tools of its verbs
+-- worked with tools (WorkGearConfig.Live); any other chip gets none. Every Shift event (Work's BindableEvent: ClockIn,
+-- ClockOut, so a clock-out, the idle clock-out, a lost shift and a renewed one alike) sets the player's Tools to the
+-- kit of the shift they hold now (WorkGearPlan.diff: a renewed shift on the same chip changes nothing). A new character
+-- on shift gets the kit again; leaving drops the player's record. Each Tool goes in the Backpack in the kit's order:
+-- RequiresHandle false, ManualActivationOnly true, CanBeDropped false, Name its key and ToolTip its word
+-- (WorkGearConfig.Tools), Kit.Food.Tools.GearAttribute set to ToolNames.GEAR.Work (the hotbar's WORK tone, never counted
+-- toward the food's Max, the food hand stands down), and WorkGearNames.Attr's Gear (true) and Tool (its key).
 --
 -- The model: an invisible root at the fist (Kit.Detail.CARRIER_T on a side) and the tool's parts welded to it in the
--- tool's frame (WorkGearConfig: y up the handle, -z ahead), each part's finish Kit.Palette's entry by its key; TRAY is
--- the walnut board (FoodModels.tray, Kit.Food.Models.Tray) resting on the fist (WorkGearPlan.trayAt); TONGS is the
--- steel pair (Kit.Food.Hand.Tools.Tongs' size and finish), or for a player whose profile owns the JADE TONGS
--- (ProfileApi.read(player).owns(WorkGearPlan.FLAIR's id)) that flair (ProfileParts.flair with the session's meshes),
--- scaled to the steel pair's length, its hinge end at the fist. Every part is unanchored, massless and never collides,
--- touches or is queried (the WorkTools aim ray passes through). The model rides in its Tool only while the Tool is in
--- hand and its weld is made: Equipped and Unequipped apply at most once per Kit.Food.Tools.Gaps.Equip per Tool
--- (ToolFlip; a flip inside the gap waits it out, then the Tool's state then applies). In hand the root is welded at the
--- grip hand's attachment (WorkGearPlan.hand: the left for a LEFT-HANDED player, Kit.Food.Hand.LeftHandedAttr, read at
--- each equip; Kit.Food.Eat's names), tipped forward by the tool's grip.pitch, and ToolPose's hold pose plays; out of
--- hand the weld goes and the pose stops unless another Tool is in hand. TRAY out calls StaffBus.unstow(player) and TRAY put
--- away StaffBus.stow(player, tool) at once, on the Tool's own Equipped and Unequipped (Life's TrayCarry hand rides inside
--- the Tool while stowed); taking the TRAY back unstows first, so a stowed set outlives its Tool.
+-- tool's frame (WorkGearConfig: y up the handle, -z ahead), each part's finish Kit.Palette's entry by its key. TRAY is
+-- the walnut board (FoodModels.tray, Kit.Food.Models.Tray; its board FoodNames.TRAY.Base) resting on the fist
+-- (WorkGearPlan.trayAt). TONGS is the steel pair (Kit.Food.Hand.Tools.Tongs' size and finish), or, for a player whose
+-- profile owns the JADE TONGS (ProfileApi.read(player).owns(WorkGearPlan.FLAIR's id)), that flair (ProfileParts.flair
+-- with the session's meshes) scaled to the steel pair's length, its hinge end at the fist. Every part is unanchored,
+-- massless and never collides, touches or is queried (the WorkTools aim ray passes through).
 --
--- A tray set in hand: gear.trayHeld(player, held) sets ToolPose's tray flag (pose.tray); the caller that holds or lets
--- go of a set calls it. While the character's
--- ToolPose.ATTR.Tray is set the TRAY's own board hides; when it clears with a work Tool in hand, the hold pose plays
--- again. Taking the kit back clears the flag.
+-- In hand: the model rides in its Tool only while its weld is made. Equipped and Unequipped apply at most once per
+-- Kit.Food.Tools.Gaps.Equip per Tool (ToolFlip; a flip inside the gap waits it out, then the Tool's state then
+-- applies). The root is welded at the grip hand's attachment (WorkGearPlan.hand: the left for a LEFT-HANDED player,
+-- Kit.Food.Hand.LeftHandedAttr, read at each equip; Kit.Food.Eat's names), tipped forward by the tool's grip.pitch,
+-- and ToolPose's hold pose plays; put away, the weld goes and the pose stops unless another Tool is in hand.
 --
---   WorkGear.start(deps) -> Gear     deps: Deps below. gear.trayHeld(player, held); gear.destroy() takes every kit back
---                                    and ends every connection
+-- The TRAY's set: TRAY out calls StaffBus.unstow(player) and TRAY put away StaffBus.stow(player, tool) at once, on the
+-- Tool's own Equipped and Unequipped (Life's TrayCarry hand rides inside the Tool while stowed). Taking the TRAY back,
+-- and the character's removal with a set stowed in it, unstow first, so the set outlives the Tool and the next
+-- character's TRAY picks it up. The tray flag (ToolPose.ATTR.Tray on the character) is LifeHands': while it is set the
+-- TRAY's own board hides, and when it clears with a work Tool in hand the hold pose plays again.
+--
+--   WorkGear.start(deps) -> Gear     deps: Deps below. gear.destroy() takes every kit back and ends every connection
 --   WorkGear.held(player) -> string?  the key of the work Tool the character has in hand now (its Attr.Tool), or nil;
 --                                    read from the Tool itself, so it needs no start
 --   WorkGear.tool(player, key) -> Tool?   the player's work Tool of that key, in hand or in the Backpack, or nil
@@ -78,7 +77,6 @@ export type Deps = {
 	say: SayOnce.Say,
 }
 export type Gear = {
-	trayHeld: (player: Player, held: boolean) -> (),
 	destroy: () -> (),
 }
 
@@ -542,10 +540,6 @@ function WorkGear.start(d: Deps): Gear
 		for _, h in rec.held do
 			drop(player, h)
 		end
-		local char = player.Character
-		if char ~= nil and ToolPose.trayHeld(char) then
-			pose.tray(char, false)
-		end
 		rec.charScope:clean()
 		rec.scope:clean()
 	end
@@ -557,6 +551,20 @@ function WorkGear.start(d: Deps): Gear
 		end
 		local made: Record = { kit = {}, held = {}, charScope = Scope.new(), scope = Scope.new() }
 		records[player] = made
+		-- a set stowed in the TRAY (put away, the Tool holding more than its own model) is unstowed before the Backpack
+		-- goes, so LifeHands keeps it as for a removed character
+		made.scope:add(player.CharacterRemoving:Connect(function()
+			local h = made.held[Names.Tool.Tray]
+			if h == nil or h.tool.Parent == player.Character then
+				return
+			end
+			for _, child in h.tool:GetChildren() do
+				if child ~= h.model then
+					stowCall(player, h, true)
+					return
+				end
+			end
+		end))
 		made.scope:add(player.CharacterAdded:Connect(function(char: Model)
 			watchCharacter(player, made, char)
 			fill(player, made)
@@ -608,15 +616,6 @@ function WorkGear.start(d: Deps): Gear
 	end))
 	scope:add(Players.PlayerRemoving:Connect(release))
 
-	local function trayHeld(player: Player, held: boolean)
-		local char = player.Character
-		if char == nil then
-			d.say("trayNoChar", "WorkGear: a tray set for a player with no character: the pose is unchanged")
-			return
-		end
-		pose.tray(char, held)
-	end
-
 	local function destroy()
 		scope:clean()
 		for player in table.clone(records) do
@@ -624,7 +623,7 @@ function WorkGear.start(d: Deps): Gear
 		end
 	end
 
-	return { trayHeld = trayHeld, destroy = destroy }
+	return { destroy = destroy }
 end
 
 return table.freeze(WorkGear)
