@@ -122,3 +122,36 @@ their branches merge.
 4. The second pass (after the towers are live): GUST's junction facade polish and kinetic fins, the three grand lobbies
    (brief 60 item 17 designs, parked), lifts at any heading, look fixes; deploy.md lists which roots each touches.
 5. The towers' interiors (item 17) and MOONLIGHT's move into GUST (item 18): placeholders owned by the director.
+
+## Addendum (after the hand-off)
+- Train now origin/b2-60-train 91abac3a: b1's integrated GUST 1b491f59 (25,156 parts), pylons 8acb2d58 and exposed
+  21b312a2 merged clean; GUST/kit/terrace suites rerun log scratchpad b2/train/t2.log. Collar deck holes dropped for GUST
+  (columns 005/006 reach behind block 1's face; the kit refuses the rings): restoring them is second pass, a kit change.
+- terrace2 (on b3's b77ab540) stopped early with no edits; its diagnosis, for the replacement to implement:
+  1. Walks: the bands fit (1 guard + 4 planter + 13 walk + 6 bays + 1 clear = 25; walk clear 14.6). The 6 FAILs are in
+     the check: _walk_points puts each end target 6 along the chain from the TRIM cut (the end planter's face), which the
+     chain meets at an angle, so it lands under 6 from the planter. Fix: take the ends from
+     TP.terrace_chain(led, TP.walk_mid(), TP.TRIM + CLEAR_PRIMARY/2 + DP.DESIGN_ROUTE_CELL), measured square to the cut.
+  2. Trees: only GUST fails (a slot at 1395.9 dropped). Fix: one uniform step in 30..40 (TREE_STEP first), door 1
+     midway between two trees, only end slots may drop; keep TREE_STEP (HALL_LIGHT_STEP and a negative test read it).
+  3. Unassigned overlaps: NEEDLE's terrace_door vs terrace_floor; stair_guard vs stair_guard and vs stair_stringer on all
+     three towers (the stair kit piece, mine). b3's: lobby floor/ceiling vs stair stringer. SKY GATE's z 40 rows and its
+     ring roof vs the terrace door clear once the kit SKY GATE (b2-60-skygate2) is in.
+- terrace2's tree cause (diag2): GUST's dropped slot at 1395.9 lands on a facet corner (1396.2) where the 4.8 pot can't
+  fit in the bays band. Trees can't stand at facet corners (~0.5-1), door 1's lane (~16.5: NEEDLE 763.5-780.0, GUST
+  1230.0-1246.5) or 10 at each end. Fix in seoul_towers_terrace_plan._trees: one even spacing in TREE_MIN..TREE_MAX
+  (TREE_STEP first), door 1 midway between two trees, reject a spacing that puts an interior tree on a corner or in a
+  lane; only end trees may drop. The walk fix is in seoul_towers_terrace_checks._walk_points (above).
+- Train 91abac3a rerun (scratchpad b2/train/t2.log): seoul_towers_kit and GUST PASS; GUST builds in the section (25,156
+  parts) and every tower's lift bank PASSes (bank_case: GUST 0/67/2840; NEEDLE and SKY GATE still on the old path at 40
+  until their kit modules merge). FAIL: seoul_towers_terrace_test (14: the terrace2 items above plus the non-kit
+  NEEDLE/SKY GATE ones) and seoul_tower_gust_interior_test ("rigging.portal_column.001 stands in GUST with no pilaster
+  above the collar": on the train's placement, column 001 now falls inside GUST; b1's replacement or a pilaster for it,
+  ask b1-gust.md's owner).
+- eave3 (the whole-slab eave lift, high priority) is pushed as WIP: origin/b2-60-eave3 64d7c28a (on kit 8b9cc22b). Band,
+  roof stone, face and collar suites pass; eave and crown were rerunning (scratchpad eave4.log, crown4.log). To finish:
+  read those, rebase onto the current kit (03a9e918 or later), run_suites --only seoul_towerkit, merge into the kit, send
+  the sha to b3 and b1's replacement. Law: an EaveSegment's `bottom` (outer face bottom) at z + lift, `bottom_inner` at z
+  on the wall line, face h tall; new eave.soffit(seg); band.band_eave(shape, z) shared by band, collar and face. Part
+  counts: band (560x430 Shape) 716 -> 788, roof stone (500 octagon) 440 -> 512. Open: should face_at follow the soffit's
+  slope under a lifted corner (today it reads the full projection there)? kit.md items 4 and 5 need soffit() and band_eave.

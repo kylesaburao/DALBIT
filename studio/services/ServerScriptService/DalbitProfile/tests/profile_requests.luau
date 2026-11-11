@@ -32,7 +32,15 @@ local function eq(actual: any, expected: any, what: string)
 end
 
 local ACTIONS: ProfileRequests.Actions =
-	{ Buy = "Buy", Gift = "Gift", Equip = "Equip", Hold = "Hold", BuyRobux = "BuyRobux", FreeMoment = "FreeMoment" }
+	{
+		Buy = "Buy",
+		Gift = "Gift",
+		Equip = "Equip",
+		Hold = "Hold",
+		BuyRobux = "BuyRobux",
+		FreeMoment = "FreeMoment",
+		UnlockRole = "UnlockRole",
+	}
 local GAP = 0.25 -- a binary fraction, so a time exactly one gap on adds up exactly
 local D = ProfileRequests.Dropped
 
@@ -74,14 +82,15 @@ end
 
 test("the gaps hold every action and nothing else", function()
 	local gaps = ProfileRequests.requestGaps(ACTIONS, GAP)
-	for _, name in { ACTIONS.Buy, ACTIONS.Gift, ACTIONS.Equip, ACTIONS.Hold, ACTIONS.BuyRobux, ACTIONS.FreeMoment } do
+	for _, name in { ACTIONS.Buy, ACTIONS.Gift, ACTIONS.Equip, ACTIONS.Hold, ACTIONS.BuyRobux, ACTIONS.FreeMoment,
+		ACTIONS.UnlockRole } do
 		eq(gaps[name], GAP, name)
 	end
 	local count = 0
 	for _ in gaps do
 		count += 1
 	end
-	eq(count, 6, "the gaps count")
+	eq(count, 7, "the gaps count")
 end)
 
 test("junk never reaches the limiter and is warned under its fixed reason", function()

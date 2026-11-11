@@ -14,12 +14,14 @@ What it builds (plan studs, z above the street), per mouth edge beam (RoofMouth<
   branches spring from, a bronze socket on each branch's axis that its end seats into (a base and four cheeks), and
   the uplight's bronze housing (seoul_roof_edges' size) on the knuckle carrying a Kit.Light.GardenUplight facing up
   the fork, which seoul_rows' builder tags for the sky's DayNight (Kit.Atmosphere.DayNight.kinds), so it lights from
-  dusk as the roof's own uplights do. The branches' axes meet on the ring beam's top at the pier's bearing. Per branch
-  its oak pieces (a through branch whole, a stopped branch in two with its two oak fills); per crossing its two
-  bronze node plates, any packed plates, eight brass bolt caps and four oak tenon ends; per landing the bronze top
-  shoe's pieces, wholly inside the edge beam's underside (each two cheeks either side of the slot the beam's light
-  line runs on through, a piece with no line over it whole; seoul_stadium_wall_forks_ends' slot, round the roof
-  edges' own line rows), four brass bolt caps at its ends, and the bronze knuckle hung from the cheek on the
+  dusk as the roof's own uplights do. The branches' axes meet on the ring beam's top at the pier's bearing. A branch
+  piece a tower's own member (the roof's tip bearer) passes through gives way: it stops COPLANAR_SET short of it on
+  both sides, with a NOTE (seoul_stadium_wall_forks_give, Layout.gaps; GIVE_DEPTH its depth with its strips).
+  Per branch its oak pieces (a through branch whole, a stopped branch in two with its two oak fills); per crossing
+  its two bronze node plates, any packed plates, eight brass bolt caps and four oak tenon ends; per landing the
+  bronze top shoe's pieces, wholly inside the edge beam's underside (each two cheeks either side of the slot the
+  beam's light line runs on through, a piece with no line over it whole; seoul_stadium_wall_forks_ends' slot, round
+  the roof edges' own line rows), four brass bolt caps at its ends, and the bronze knuckle hung from the cheek on the
   branches' side down to a socket on each arriving branch's axis (seoul_stadium_wall_forks_knuckle.top), kept
   BEAM_KEEP off the edge beam and LINE_REVEAL off its line, fills, housings and the space under each lit strip.
   Per mouth the bronze tie through its crossings (brief 59 item 5, seoul_stadium_wall_forks_tie): its pieces from
@@ -90,6 +92,7 @@ import seoul_stadium_wall_dims as wd
 import seoul_stadium_wall_forks_ends as ends
 import seoul_stadium_wall_forks_faces as faces
 import seoul_stadium_wall_forks_geom as geom
+import seoul_stadium_wall_forks_give as give
 import seoul_stadium_wall_forks_knuckle as knuckle
 import seoul_stadium_wall_forks_land as landing
 import seoul_stadium_wall_forks_tie as tie
@@ -157,6 +160,7 @@ UPLIGHT_KIND = rows.LIGHT_KIT + rdims.UPLIGHT_KIND       # the roof's uplights' 
 STRIP_W = frame_values.STRIP                             # the towers' lit strip's width
 STRIP_T = rdims.EDGE_LIGHT_T                             # proud of the branch face: the roof edge's light line's
 STRIP_END = geom.W / 2                                   # short of a piece's ends
+GIVE_DEPTH = geom.H + 2 * STRIP_T                        # a branch with its two faces' strips, as it gives way
 STRIP_CLEAR = geom.NODE_SIDE / math.sqrt(2) + STRIP_W    # clear of a crossing's centre: past the node plate's corner
 BRIEF_PARTS = (10000, 14000)                             # item 18's figure for the whole wall (the survey: lower)
 REACH = rdims.OPEN_BAND_MIN                              # fork_clearances looks this far; a clearance past it reads it
@@ -222,6 +226,7 @@ class Layout(NamedTuple):
     foot_end: list[Vec]       # each branch's end face at its foot
     top_end: list[Vec]        # and at its shoe
     ties: list[Tie]
+    gaps: dict[int, list[tuple[Vec, Vec]]]   # per branch the stretches it gives way over (wall_forks_give)
 
 
 def fork_bearings(ctx: Any) -> tuple[float, ...]:
@@ -252,7 +257,8 @@ def layout(ctx: Any) -> Layout:
     foot_r, foot_z, fr, plate, ground = _layout_inputs(ctx)
 
     def build() -> Layout:
-        return _layout(ins.shell, fr, foot_r, foot_z, plate, ground, faces.towers(ctx))   # the shell's seat order
+        return _layout(ins.shell, fr, foot_r, foot_z, plate, ground, faces.towers(ctx),   # the shell's seat order
+                       give.member_solids(ctx))
 
     return seoul_memo.on_object(ins.shell, LAYOUT_MEMO, build,
                                 key=(foot_r, foot_z, fr, plate, ground, tuple(t.key for t in ins.towers)))
@@ -261,7 +267,7 @@ def layout(ctx: Any) -> Layout:
 def layout_on(ctx: Any, towers: list[faces.TowerFace]) -> Layout:
     """layout(ctx) on the given tower faces (in the shell's seat order), not memoised."""
     foot_r, foot_z, fr, plate, ground = _layout_inputs(ctx)
-    return _layout(roof.inputs(ctx).shell, fr, foot_r, foot_z, plate, ground, towers)
+    return _layout(roof.inputs(ctx).shell, fr, foot_r, foot_z, plate, ground, towers, give.member_solids(ctx))
 
 
 def _layout_inputs(ctx: Any) -> tuple[float, float, geom.Frame, knuckle.Plate, knuckle.Ground]:
@@ -356,7 +362,7 @@ def _near(keep: knuckle.Keep, p: Vec, reach: float) -> knuckle.Keep:
 
 
 def _layout(shell: Any, fr: geom.Frame, foot_r: float, foot_z: float, plate: knuckle.Plate,
-            ground: knuckle.Ground, towers: list[faces.TowerFace]) -> Layout:
+            ground: knuckle.Ground, towers: list[faces.TowerFace], members: list[Any]) -> Layout:
     w = rows.RowWriter()
     rec, edge_plan = redges.emit(w, shell, rdims)   # the roof's own rows: the shoes slot round its light line
     beams = [geom.beam_of(m, mouth_key(m.name)) for m in edge_plan.mouths]
@@ -392,7 +398,9 @@ def _layout(shell: Any, fr: geom.Frame, foot_r: float, foot_z: float, plate: knu
         for i, e in zip(mine, k.ends):
             top_end[i] = e
         shoes.append(Landed(key, deg, mine, s, k))
-    lay = Layout(fr, beams, bs, skipped, ps, crossings, ups, forks, shoes, foot_end, top_end, [])
+    lay = Layout(fr, beams, bs, skipped, ps, crossings, ups, forks, shoes, foot_end, top_end, [], {})
+    cuts = {i: give.gaps(branch_pieces(lay, i)[0], ups[i], GIVE_DEPTH, members) for i in range(len(bs))}
+    lay = lay._replace(gaps={i: c for i, c in cuts.items() if len(c) > 0})
     ends_of = {mouth_key(m.name): (towers[m.k], towers[(m.k + 1) % len(towers)]) for m in edge_plan.mouths}
     return _tied(lay, ends_of)
 
@@ -505,7 +513,13 @@ def _fit_nodes(lay: Layout, crossings: list[geom.Crossing], order: list[int], li
 
 # --- the pieces -------------------------------------------------------------------------------------------------------
 def branch_pieces(lay: Layout, i: int) -> tuple[list[tuple[Vec, Vec]], list[geom.Tri], Optional[Vec]]:
-    """A branch's oak pieces (end to end, foot first), its fills and its crossing's centre (None unpaired)."""
+    """A branch's oak pieces (end to end, foot first, less the stretches it gives way over), its fills and its
+    crossing's centre (None unpaired)."""
+    pieces, fills, centre = _whole_pieces(lay, i)
+    return give.split(pieces, lay.gaps.get(i, [])), fills, centre
+
+
+def _whole_pieces(lay: Layout, i: int) -> tuple[list[tuple[Vec, Vec]], list[geom.Tri], Optional[Vec]]:
     for p, cr in zip(lay.pairs, lay.crossings):
         if p.through == i:
             return [(lay.foot_end[i], lay.top_end[i])], [], cr.centre
@@ -663,6 +677,11 @@ def build(ctx: Any, w: Any, openings: Any) -> dict[str, Any]:
     lay = layout(ctx)
     for s in lay.skipped:
         print("NOTE wall forks: %s's branch from %.0f to %.0f is not built: %s" % (s.key, s.pier, s.to, s.reason))
+    for i, cut in sorted(lay.gaps.items()):
+        b = lay.branches[i]
+        stretch = ", ".join("%.2f" % tr.length(tr.sub(q, p)) for p, q in cut)
+        print("NOTE wall forks: %s's branch from %.0f to %.0f gives way to a tower's member over %s studs of its axis "
+              "(seoul_stadium_wall_forks_give)" % (b.key, b.pier, b.to, stretch))
     emit(lay, w, _chunk())
     return {}
 

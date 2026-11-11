@@ -222,7 +222,14 @@ class Site:
         self.east = None if east is None else (east[0], max(east[1], south), east[2], min(east[3], self.bounds[3]))
         self.walk_w = (bv[1] - bv[0]) / 2 - DP["ST"]["BV"]["half"]   # the boulevard's sidewalk
         self.end_x = district["boulevard_end_x"]
-        self.boulevard = (self.bounds[0], bv[0], self.end_x, bv[1])
+        # the district's boulevard: its roadway and end walk to the paving's end, its walks to where each ends
+        # (boulevard_walk_ends); the forecourt: each walk's strip on from there to the paving's end (None: none)
+        ends, w = district["boulevard_walk_ends"], self.walk_w
+        x0 = self.bounds[0]
+        self.boulevard = [(x0, bv[0], ends[0], bv[0] + w), (x0, bv[0] + w, self.end_x, bv[1] - w),
+                          (x0, bv[1] - w, ends[1], bv[1])]
+        self.forecourt = [(ends[0], bv[0], self.end_x, bv[0] + w) if ends[0] < self.end_x else None,
+                          (ends[1], bv[1] - w, self.end_x, bv[1]) if ends[1] < self.end_x else None]
         self.roads = []
         last = len(self.legs) - 2
         for i, (a, b) in enumerate(zip(self.legs, self.legs[1:])):
@@ -239,7 +246,7 @@ class Site:
         self.yard = tuple(district["yard"])
         self.cuts = [tuple(c) for c in district["plate_cuts"]]
         self.entry_band = box_poly((self.bounds[0] - MAX_PART, bv[0], self.cx, bv[1]))
-        self.district_boxes = [self.boulevard, *self.roads, self.slot]
+        self.district_boxes = [*self.boulevard, *self.roads, self.slot]
         # s5's: the truck ramp's open trench (from the road's end north) and the openings it builds heads on
         self.ramp = tuple(district["ramp"])
         # s5's openings on the site (one inside the drum or another owner's outline isn't the site's)
@@ -283,7 +290,7 @@ class Site:
         # the road's last leg: its band beside the roadway ends short of a service head it meets (dead_end_bands), so
         # the head's walls stand on the site
         self.roads[-1:] = dead_end_bands(self.roads[-1], self.legs[-2:], sr["half"], self.head_boxes)
-        self.district_boxes = [self.boulevard, *self.roads, self.slot]
+        self.district_boxes = [*self.boulevard, *self.roads, self.slot]
         self.lost_doors = []   # (name, why): each head with no face its door clears the other owners on (a FAIL)
         for h in self.heads:
             self.fit_head(h)

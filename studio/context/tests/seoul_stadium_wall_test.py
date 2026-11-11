@@ -34,6 +34,7 @@ import seoul_stadium_wall as wall  # noqa: E402
 import seoul_stadium_wall_beams as beams  # noqa: E402
 import seoul_stadium_wall_dims as wdims  # noqa: E402
 import seoul_stadium_wall_grid as grid  # noqa: E402
+import seoul_stadium_wall_joints as wall_joints  # noqa: E402
 import seoul_stadium_wall_lines as lines  # noqa: E402
 import seoul_stadium_wall_strips as strips  # noqa: E402
 
@@ -264,7 +265,9 @@ def main() -> int:
     out = wall.build(ctx, w, {})
     check(len(out[wall.RECORD_KEY][wall.RECORD_MODELS]) == wall.SECTORS, "build records %d models" % wall.SECTORS)
     rec, plan = wall.emit(ctx, ctx.rows())
-    check(sum(rec.counts.values()) == w.count(), "build and emit agree: %d parts" % w.count())
+    joints = wall_joints.build(ctx, ctx.rows())   # build writes the kit towers' joint blocks and bands after the wall
+    check(sum(rec.counts.values()) + joints == w.count(), "build and emit agree: %d parts (%d the joints' blocks and "
+          "bands)" % (w.count(), joints))
     for name, n in sorted(rec.counts.items()):
         print("  %s %d parts" % (name, n))
     check(len(plan.piers) == len([p for p in grid.table(ctx) if p.kind in grid.BUILT_KINDS]), "the plan's piers")

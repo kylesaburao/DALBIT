@@ -177,3 +177,190 @@ def fill_mesh(ctx, name, profile, segments, facets=0):
     shade(fill)
     ctx.tag(fill, KIND_LIQUID)
     return fill
+
+
+# ---------------------------------------------------------------- surface detail (procedural, baked by the export)
+# Every helper works in item units (the cup's own scale) and only moves value and saturation, never the hue: colours
+# stay the finish's own. Patterns use object coordinates, so the render and the bake agree.
+
+NOISE_BAND = (0.3, 0.7)  # where a Noise texture's Fac mostly lies: mapped onto the full -1..1 swing
+
+
+def _nodes(mat):
+    return mat.node_tree.nodes, mat.node_tree.links
+
+
+def coords(mat, unit, freq, stretch=(1.0, 1.0, 1.0)):
+    """Object coordinates scaled so one pattern cell is 1/freq item units (stretch per Blender axis)."""
+    nodes, links = _nodes(mat)
+    tc = nodes.new("ShaderNodeTexCoord")
+    mp = nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = tuple(freq / unit * s for s in stretch)
+    links.new(tc.outputs["Object"], mp.inputs["Vector"])
+    return mp.outputs["Vector"]
+
+
+def noise(mat, unit, freq, detail=4.0, rough=0.55, stretch=(1.0, 1.0, 1.0), distortion=0.0):
+    """A Noise texture's Fac (about 0.3..0.7)."""
+    nodes, links = _nodes(mat)
+    n = nodes.new("ShaderNodeTexNoise")
+    n.inputs["Scale"].default_value = 1.0  # coords() sets the frequency
+    n.inputs["Detail"].default_value = detail
+    n.inputs["Roughness"].default_value = rough
+    n.inputs["Distortion"].default_value = distortion
+    links.new(coords(mat, unit, freq, stretch), n.inputs["Vector"])
+    return n.outputs["Fac"]
+
+
+def remap(mat, socket, lo_in, hi_in, lo_out, hi_out, smooth=False):
+    nodes, links = _nodes(mat)
+    mr = nodes.new("ShaderNodeMapRange")
+    if smooth:
+        mr.interpolation_type = "SMOOTHSTEP"
+    mr.inputs["From Min"].default_value = lo_in
+    mr.inputs["From Max"].default_value = hi_in
+    mr.inputs["To Min"].default_value = lo_out
+    mr.inputs["To Max"].default_value = hi_out
+    mr.clamp = True
+    links.new(socket, mr.inputs["Value"])
+    return mr.outputs["Result"]
+
+
+def math_op(mat, op, a, b=None, clamp=True):
+    """A Math node; a and b are sockets or numbers."""
+    nodes, links = _nodes(mat)
+    m = nodes.new("ShaderNodeMath")
+    m.operation = op
+    m.use_clamp = clamp
+    for i, v in enumerate((a, b)):
+        if v is None:
+            continue
+        if isinstance(v, (int, float)):
+            m.inputs[i].default_value = v
+        else:
+            links.new(v, m.inputs[i])
+    return m.outputs[0]
+
+
+def height(mat, unit, y0, y1):
+    """0 at item height y0 rising smoothly to 1 at y1 (y0 > y1 runs the other way)."""
+    nodes, links = _nodes(mat)
+    tc = nodes.new("ShaderNodeTexCoord")
+    sep = nodes.new("ShaderNodeSeparateXYZ")
+    links.new(tc.outputs["Object"], sep.inputs["Vector"])
+    if y0 <= y1:
+        return remap(mat, sep.outputs["Z"], y0 * unit, y1 * unit, 0.0, 1.0, smooth=True)
+    return remap(mat, sep.outputs["Z"], y1 * unit, y0 * unit, 1.0, 0.0, smooth=True)
+
+
+def hollows(mat, unit, reach):
+    """1 in hollows and tight corners (ambient occlusion within `reach` item units, the mesh itself only: the parts
+    reference shares the scene at bake time), 0 on open surfaces."""
+    nodes, links = _nodes(mat)
+    ao = nodes.new("ShaderNodeAmbientOcclusion")
+    ao.inputs["Distance"].default_value = reach * unit
+    ao.only_local = True
+    ao.samples = 16
+    return remap(mat, ao.outputs["AO"], 0.55, 1.0, 1.0, 0.0, smooth=True)
+
+
+def _base(mat):
+    """The socket feeding Base Color, or a fresh RGB node holding its value."""
+    nodes, links = _nodes(mat)
+    b = materials.principled(mat)
+    if b.inputs["Base Color"].is_linked:
+        return b.inputs["Base Color"].links[0].from_socket
+    rgb = nodes.new("ShaderNodeRGB")
+    rgb.outputs[0].default_value = b.inputs["Base Color"].default_value
+    return rgb.outputs[0]
+
+
+def shift(mat, fac, value=0.0, sat=0.0):
+    """Moves the base colour's value and saturation by the given fractions where `fac` (a socket or number) is 1.
+    The hue never moves."""
+    nodes, links = _nodes(mat)
+    b = materials.principled(mat)
+    src = _base(mat)
+    hsv = nodes.new("ShaderNodeHueSaturation")
+    hsv.inputs["Hue"].default_value = 0.5
+    hsv.inputs["Saturation"].default_value = 1.0 + sat
+    hsv.inputs["Value"].default_value = 1.0 + value
+    if isinstance(fac, (int, float)):
+        hsv.inputs["Fac"].default_value = fac
+    else:
+        links.new(fac, hsv.inputs["Fac"])
+    links.new(src, hsv.inputs["Color"])
+    links.new(hsv.outputs["Color"], b.inputs["Base Color"])
+
+
+def mottle(mat, unit, freq, value, sat=0.0, detail=4.0, stretch=(1.0, 1.0, 1.0)):
+    """A soft cloudy tone over the whole surface: value (and saturation) swing by +-value (+-sat)."""
+    n = noise(mat, unit, freq, detail=detail, stretch=stretch)
+    # two shifts, darker and lighter, each over its half of the noise
+    shift(mat, remap(mat, n, 0.5, NOISE_BAND[0], 0.0, 1.0), value=-value, sat=sat)
+    shift(mat, remap(mat, n, 0.5, NOISE_BAND[1], 0.0, 1.0), value=value, sat=-sat)
+
+
+def speckle(mat, unit, freq, density, value, sat=0.0):
+    """Small dark (value < 0) or light flecks: the peaks of a fine Voronoi, `density` 0..1 of the surface."""
+    nodes, links = _nodes(mat)
+    v = nodes.new("ShaderNodeTexVoronoi")
+    v.feature = "F1"
+    v.inputs["Scale"].default_value = 1.0  # coords() sets the frequency
+    links.new(coords(mat, unit, freq), v.inputs["Vector"])
+    fleck = remap(mat, v.outputs["Distance"], 0.0, density, 1.0, 0.0, smooth=True)
+    shift(mat, fleck, value=value, sat=sat)
+    return fleck
+
+
+def crackle(mat, unit, freq, width, distortion=0.25):
+    """A crackle network (glaze crazing): 1 on the crack lines, 0 between; cells about 1/freq item units."""
+    nodes, links = _nodes(mat)
+    vec = coords(mat, unit, freq)
+    warp = nodes.new("ShaderNodeTexNoise")
+    warp.inputs["Scale"].default_value = 1.5
+    warp.inputs["Detail"].default_value = 2.0
+    links.new(vec, warp.inputs["Vector"])
+    mix = nodes.new("ShaderNodeMix")
+    mix.data_type = "VECTOR"
+    mix.inputs["Factor"].default_value = distortion
+    links.new(vec, mix.inputs["A"])
+    links.new(warp.outputs["Color"], mix.inputs["B"])
+    v = nodes.new("ShaderNodeTexVoronoi")
+    v.feature = "DISTANCE_TO_EDGE"
+    v.inputs["Scale"].default_value = 1.0  # coords() sets the frequency
+    links.new(mix.outputs["Result"], v.inputs["Vector"])
+    return remap(mat, v.outputs["Distance"], 0.0, width, 1.0, 0.0, smooth=True)
+
+
+def bump(mat, height_socket, strength, depth, unit):
+    """Feeds a height (0..1) into the normal as relief `depth` item units deep (chained after any earlier bump)."""
+    nodes, links = _nodes(mat)
+    b = materials.principled(mat)
+    bn = nodes.new("ShaderNodeBump")
+    bn.inputs["Strength"].default_value = strength
+    bn.inputs["Distance"].default_value = depth * unit
+    links.new(height_socket, bn.inputs["Height"])
+    if b.inputs["Normal"].is_linked:
+        links.new(b.inputs["Normal"].links[0].from_socket, bn.inputs["Normal"])
+    links.new(bn.outputs["Normal"], b.inputs["Normal"])
+
+
+def roughness(mat, fac, lo, hi):
+    """Roughness runs from lo (fac 0) to hi (fac 1)."""
+    nodes, links = _nodes(mat)
+    links.new(remap(mat, fac, 0.0, 1.0, lo, hi), materials.principled(mat).inputs["Roughness"])
+
+
+def principled(mat):
+    return materials.principled(mat)
+
+
+def drop_empty_slots(obj):
+    """Removes the empty material slots a Boolean with an unmaterialled cutter appends (unused by any face; the bake
+    refuses an empty slot)."""
+    used = {p.material_index for p in obj.data.polygons}
+    for i in reversed(range(len(obj.data.materials))):
+        if obj.data.materials[i] is None:
+            assert i not in used, "%s: faces use empty slot %d" % (obj.name, i)
+            obj.data.materials.pop(index=i)

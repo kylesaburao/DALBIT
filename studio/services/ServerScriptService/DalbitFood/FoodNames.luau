@@ -73,6 +73,7 @@ FoodNames.KIND = table.freeze({
 
 FoodNames.RECIPE = table.freeze({
 	GiftCard = "GiftCard",
+	KitchenCard = "KitchenCard",
 	Piece = "Piece",
 })
 

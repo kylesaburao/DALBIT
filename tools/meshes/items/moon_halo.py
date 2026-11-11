@@ -20,7 +20,10 @@ DETAILS = (
 # MOON_BASE + 2 * MOON_R, about 0.13 above the ring.
 MOON_R, MOON_INNER_R, MOON_INNER_D, MOON_THICK = 0.065, 0.052, 0.03, 0.02
 MOON_EMBED = 0.01  # the crescent's foot sinks this far into the ring
-STAR_ARM, STAR_WAIST, STAR_DEPTH = 0.022, 0.005, 0.006
+STAR_ARM, STAR_WAIST, STAR_DEPTH = 0.022, 0.0042, 0.006
+STAR_SHORT = 0.42  # a diagonal ray's length over a main ray's
+MOON_SEGMENTS = 72
+MOON_BEVEL = 0.15  # the crescent's edge bevel over its thickness: small, so the horn tips stay sharp
 STARS = ((55, 0.0), (-70, 0.04), (125, 0.0), (-150, 0.06))  # (azimuth from the front, deg; height above the ring, item units)
 STAR_RADIUS = 0.45
 STAR_FLOAT_BASE = 0.03  # a star's centre sits this far above the ring's top when its height is 0, so it rests on it
@@ -58,8 +61,8 @@ def crescent(ctx, ring_top):
     """The moon: geometry.crescent (horns +X, in Blender's XY plane) stood upright in the item's XY plane, horns up,
     thickness toward the front, its foot sunk into the ring's front (-Z)."""
     u = ctx.unit
-    moon = geometry.crescent("Moon", MOON_R * u, MOON_INNER_R * u, MOON_INNER_D * u, MOON_THICK * u, segments=48,
-                             bevel_width=MOON_THICK * u * 0.3)
+    moon = geometry.crescent("Moon", MOON_R * u, MOON_INNER_R * u, MOON_INNER_D * u, MOON_THICK * u,
+                             segments=MOON_SEGMENTS, bevel_width=MOON_THICK * u * MOON_BEVEL)
     geometry.apply_modifiers(moon)
     # lune plane XY -> XZ (rotate about X by 90), then horns +X -> +Z (rotate about Y by -90 turns +X to +Z)
     moon.data.transform(mathutils.Matrix.Rotation(math.pi / 2, 4, "X"))
@@ -71,12 +74,14 @@ def crescent(ctx, ring_top):
 
 
 def star(ctx, azimuth, height, ring_top):
+    """A twinkle: four long rays and four short diagonal ones between them, with fine waists, so the silhouette (all a lit
+    mesh shows) reads as a star rather than a cross."""
     u = ctx.unit
     bm = bmesh.new()
     pts = []
-    for k in range(8):
-        rad = STAR_ARM if k % 2 == 0 else STAR_WAIST
-        a = math.pi / 4 * k
+    for k in range(16):
+        rad = (STAR_ARM if k % 4 == 0 else STAR_ARM * STAR_SHORT) if k % 2 == 0 else STAR_WAIST
+        a = math.pi / 8 * k
         pts.append((rad * math.cos(a), rad * math.sin(a)))
     face = bm.faces.new([bm.verts.new((x * u, 0, y * u)) for x, y in pts])
     ext = bmesh.ops.extrude_face_region(bm, geom=[face])
