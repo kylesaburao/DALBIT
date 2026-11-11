@@ -5,8 +5,10 @@
 -- MixPanelInput. Thin wiring: it decodes the state when an attribute changes (event driven, one decode per change burst),
 -- re-lays the panel out when the screen size or the input kind (inputKind) changes, draws the state at MixConfig.Wave.StateHz while
 -- the panel is open, shows the rating word MixNames.Remote.Rated brings for MixConfig.Rating.ShowSeconds, and sends the DJ's
--- requests through MixNames.Remote.Request. The panel opens when the player takes a deck and the DECKS disc (a right edge
--- disc, and a button in the tab layout) closes and reopens it. The edge disc (Kit.Display.EdgeDecks) stands among the
+-- requests through MixNames.Remote.Request. The panel is one of the edge panels (MixPanelEdge over EdgeSlot.panel, one open
+-- at a time by Kit.Display.EdgeOpenAttribute, under Kit.Display.EdgeDecks): it opens when the player takes a deck, closing
+-- whichever other edge panel is open, and closes when another opens or the player no longer owns a deck; the DECKS disc
+-- (a right edge disc, and a button in the tab layout) closes and reopens it, and the panel's own close closes it. The edge disc (Kit.Display.EdgeDecks) stands among the
 -- right-edge discs by EdgeSlot, in a GUI of its own under the topbar's inset as theirs are, present while the LocalPlayer
 -- attribute Kit.Display.EdgeDecksAttribute is true, which this script sets locally while the player owns a deck and the
 -- layout draws no DECKS disc of its own. While the panel shows it publishes the Panel frame's box (EdgeBox, under
@@ -36,6 +38,7 @@ local MixLineNames = require("../DalbitMix/MixLineNames")
 local MixLineView = require("../DalbitMix/MixLineView")
 local MixPanelChat = require("./MixPanelChat")
 local MixPanelInput = require("./MixPanelInput")
+local MixPanelEdge = require("./MixPanelEdge")
 local MixPanelLists = require("./MixPanelLists")
 local MixTrackList = require("../DalbitMix/MixTrackList")
 local MixPanelInputRules = require("../DalbitMix/MixPanelInputRules")
@@ -94,7 +97,6 @@ local rated: { [string]: string } = {}
 local flags: { [string]: { loadAgainUntil: number, syncRefusedAt: number, nextDj: boolean } } = {}
 local requestRemote: RemoteEvent? = nil
 local open = false
-local userClosed = false
 local tab = Tab.DeckA
 local moreOpen = false
 local listDeck: string? = nil -- the deck whose LOAD list is open
@@ -177,6 +179,13 @@ local extras: MixPanelView.Extras = {
 }
 
 local relayout: () -> ()
+-- the panel's open state among the edge panels; each change re-lays it out before the attribute names it (EdgeBox)
+local edge = MixPanelEdge.new(player, D.EdgeOpenAttribute, D.EdgeDecks, function()
+	relayout()
+end)
+for _, connection in edge.connections do
+	scope:add(connection)
+end
 local panelHooks: MixPanelInput.PanelHooks = {
 	close = function()
 		if listDeck ~= nil then
@@ -184,13 +193,13 @@ local panelHooks: MixPanelInput.PanelHooks = {
 		elseif pickerOpen then
 			pickerOpen = false
 		else
-			userClosed = true
+			edge.close()
+			return
 		end
 		relayout()
 	end,
 	toggle = function()
-		userClosed = not userClosed
-		relayout()
+		edge.toggle()
 	end,
 	toggleMore = function()
 		moreOpen = not moreOpen
@@ -276,6 +285,9 @@ player:SetAttribute(D.EdgeDecksAttribute, nil)
 scope:add(function()
 	player:SetAttribute(D.EdgeDecksAttribute, nil)
 	player:SetAttribute(DECKS_BOX, nil)
+	if player:GetAttribute(D.EdgeOpenAttribute) == D.EdgeDecks then
+		player:SetAttribute(D.EdgeOpenAttribute, nil)
+	end
 end)
 
 local disc = EdgeDisc.new(discGui, {
@@ -480,7 +492,7 @@ end
 
 relayout = function()
 	local size = gui.AbsoluteSize
-	open = ownsDeck() and not userClosed and size.X > 0 and size.Y > 0
+	open = ownsDeck() and edge.isOpen() and size.X > 0 and size.Y > 0
 	if not open then
 		listDeck, pickerOpen, moreOpen = nil, false, false
 	end
@@ -535,11 +547,9 @@ local function decode(config: Instance)
 	local wasOwner = ownsDeck()
 	state = decoded
 	readFlags(config)
-	if ownsDeck() and not wasOwner then
-		userClosed = false
-	end
 	local owns = ownsDeck()
-	if owns ~= wasOwner or (owns and not userClosed) ~= open then
+	edge.owned(owns) -- taking a deck opens the panel and losing it closes it, each re-laying it out
+	if owns ~= wasOwner or edge.isOpen() ~= open then
 		relayout()
 	end
 end

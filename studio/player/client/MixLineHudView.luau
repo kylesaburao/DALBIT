@@ -7,7 +7,8 @@
 -- still Led. A row is rebuilt only when its shape (its parts' kinds and verbs) changes; otherwise only the words change, so a
 -- clock ticking never replaces a button under a press. The stack scales with the HUD (SettingsRules.scale) and hides while it
 -- has no rows. It stands centred, or in the strip left of an open edge panel (GoalsPillRules.centreX, as the FIRST NIGHT pill
--- does), moved again when the panel's box, the stack or the screen changes. Its instances and connections are the scope's.
+-- does), moved again when the panel's box, the stack or the screen changes; the hall DJ panel (Kit.Display.EdgeDecks), with
+-- a layout of its own, leaves it centred. Its instances and connections are the scope's.
 --
 --   MixLineHudView.new(playerGui, deps, scope) -> View
 --     deps.send(verb)    a button's MixNames.Verb was pressed
@@ -21,6 +22,7 @@
 local MixLineView = require("../DalbitMix/MixLineView")
 local Scope = require("../DalbitShared/Scope")
 local EdgeBox = require("./EdgeBox")
+local Kit = require("../DalbitShared/Kit")
 local GoalsPillRules = require("./GoalsPillRules")
 local HudChips = require("./HudChips")
 local HudLook = require("./HudLook")
@@ -195,7 +197,7 @@ function MixLineHudView.new(playerGui: Instance, deps: Deps, scope: Scope.Scope)
 	stack.Parent = gui
 	local function panelLeft(): number?
 		local open = deps.player:GetAttribute(deps.edgeOpen)
-		if type(open) ~= "string" then
+		if type(open) ~= "string" or open == Kit.Display.EdgeDecks then
 			return nil
 		end
 		local box = EdgeBox.read(deps.player, EdgeBox.name(deps.edgeBox, open), gui.AbsolutePosition)
