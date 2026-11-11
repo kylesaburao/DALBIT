@@ -5,6 +5,7 @@
 -- It prints one line per test and the totals; it exits with an error when a test fails. Two decks play the same synthetic track
 -- (a beat every half second, a phrase line every 32 beats from beat 0) through MixJudge.deckLevels, so the levels, the EQ and the
 -- crossfader are the real ones; a scenario moves the crossfader and the faders and each deck's position over time.
+local HallTrackData = require("../../../../club/client/HallTrackData")
 local DeckMath = require("../DeckMath")
 local MixBeat = require("../MixBeat")
 local MixConfig = require("../MixConfig")
@@ -178,27 +179,40 @@ end
 -- A sweep long enough that both decks are audible for over the clean overlap, short enough that both basses are loud for under the swap allowance.
 local FULL_BLEND_SECONDS = 1.5 * MixConfig.Judge.Length.MinBeats * SPACING
 
-test("deck level folds EQ, filter and faders: killed bands, a closed low-pass, a paused deck are silent", function()
-	local curves = MixBeat.curvesAt(TRACK, 0)
-	local d = deckState()
-	local open = MixJudge.deckLevel(Deck.A, d, curves, channel(FLAT, OPEN), 0)
-	expect(near(open, RMS), "a flat deck at the crossfader's A end reads the rms")
-	local killed: ChannelState = { low = 0, mid = 0, high = 0, filter = FLAT, fader = OPEN }
-	expect(MixJudge.deckLevel(Deck.A, d, curves, killed, 0) == 0, "all three bands killed is silent")
-	local shut: ChannelState = { low = FLAT, mid = FLAT, high = FLAT, filter = 0, fader = OPEN }
-	local shutLevel = MixJudge.deckLevel(Deck.A, d, curves, shut, 0)
-	local bassOnly = RMS * BASS / (BASS + MID + HIGH) -- a closed low-pass keeps the low band (its centre is at the cutoff)
-	expect(near(shutLevel, bassOnly, 0.01), "a fully closed low-pass leaves the bass: " .. shutLevel)
-	local paused = deckState()
-	paused.playing = false
-	expect(MixJudge.deckLevel(Deck.A, paused, curves, channel(FLAT, OPEN), 0) == 0, "a paused deck is silent")
-	expect(MixJudge.deckLevel(Deck.B, d, curves, channel(FLAT, OPEN), 0) == 0, "deck B at the A end is silent")
-	local noLow = MixJudge.deckLevels(Deck.A, d, curves, channel(0, OPEN), 0)
-	expect(
-		noLow.bass == 0 and noLow.level > 0 and noLow.level < open,
-		"a killed LOW removes the bass and some of the level"
-	)
-end)
+test(
+	"deck level folds EQ, filter and faders: killed bands, a shut filter either way, a paused deck are silent",
+	function()
+		local curves = MixBeat.curvesAt(TRACK, 0)
+		local d = deckState()
+		local open = MixJudge.deckLevel(Deck.A, d, curves, channel(FLAT, OPEN), 0)
+		expect(near(open, RMS), "a flat deck at the crossfader's A end reads the rms")
+		local killed: ChannelState = { low = 0, mid = 0, high = 0, filter = FLAT, fader = OPEN }
+		expect(MixJudge.deckLevel(Deck.A, d, curves, killed, 0) == 0, "all three bands killed is silent")
+		for key, analysis in HallTrackData do
+			local c = analysis.curves
+			local real = MixBeat.track(analysis, c.rms, c.bass, c.mid, c.high)
+			for _, knob in { 0, 1 } do
+				local shut: ChannelState = { low = FLAT, mid = FLAT, high = FLAT, filter = knob, fader = OPEN }
+				for _, at in { analysis.duration / 4, analysis.duration / 2 } do
+					local level = MixJudge.deckLevel(Deck.A, d, MixBeat.curvesAt(real, at), shut, 0)
+					expect(
+						level < MixConfig.Silence.Audible,
+						key .. " with the filter shut at " .. knob .. " is audible: " .. level
+					)
+				end
+			end
+		end
+		local paused = deckState()
+		paused.playing = false
+		expect(MixJudge.deckLevel(Deck.A, paused, curves, channel(FLAT, OPEN), 0) == 0, "a paused deck is silent")
+		expect(MixJudge.deckLevel(Deck.B, d, curves, channel(FLAT, OPEN), 0) == 0, "deck B at the A end is silent")
+		local noLow = MixJudge.deckLevels(Deck.A, d, curves, channel(0, OPEN), 0)
+		expect(
+			noLow.bass == 0 and noLow.level > 0 and noLow.level < open,
+			"a killed LOW removes the bass and some of the level"
+		)
+	end
+)
 
 test("a matched blend is CLEAN", function()
 	local event = only(run(matched(FULL_BLEND_SECONDS), CENTRE + FULL_BLEND_SECONDS))
