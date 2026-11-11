@@ -168,6 +168,48 @@ test("absent: a slot nobody claimed takes no space", function()
 	expect(tops.Shift == nil and tops.WorkLine == nil and tops.Goals == FIRST, "absent slots")
 end)
 
+test("reserved: the ON SHIFT pill's goal row stays shown, its words empty without a goal", function()
+	local none = TopStackRules.reserved(nil)
+	expect(none.shown and none.text == "", "no goal: the row is shown and empty")
+	local some = TopStackRules.reserved("SERVE 3 TABLES 1 OF 3")
+	expect(some.shown and some.text == "SERVE 3 TABLES 1 OF 3", "a goal: the row shows its words")
+end)
+
+test(
+	"reserved: a goal appearing, completing or clearing leaves the Shift row's height and every control's top",
+	function()
+		local P: TopStackRules.PillSpacing = { ChipHeight = T.ChipHeight, RowGap = T.RowGap, RingWidth = 2 }
+		local role = TopStackRules.reserved("ON SHIFT")
+		-- none, appearing, completing, cleared (a nil hole ends ipairs, so the steps are counted)
+		local goals: { string? } = { nil, "SERVE 3 TABLES 0 OF 3", "SERVE 3 TABLES 3 OF 3", nil }
+		local steps = 4
+		local first: { [string]: number }? = nil
+		local firstHeight: number? = nil
+		for step = 1, steps do
+			local goal = goals[step]
+			local height = TopStackRules.stackedHeight(P, { role, TopStackRules.reserved(goal) })
+			local tops = TopStackRules.tops({
+				Shift = { visible = true, height = height },
+				Goals = { visible = true, height = 56 },
+				Dj = { visible = true, height = 90 },
+			}, FIRST, GAP)
+			if first == nil then
+				first, firstHeight = tops, height
+			else
+				expect(height == firstHeight, "the Shift row's height changed with its goal")
+				for _, control in CONTROLS do
+					expect(tops[control] == first[control], control .. " moved when the goal changed")
+				end
+			end
+		end
+		local rows = P.ChipHeight * 2 + P.RowGap
+		expect(
+			firstHeight == rows + 2 * (P.RowGap + P.RingWidth),
+			"two ChipHeight rows, RowGap apart, inside the insets"
+		)
+	end
+)
+
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then
 	error("topstack tests failed")

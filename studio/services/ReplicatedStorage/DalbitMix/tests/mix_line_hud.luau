@@ -248,6 +248,46 @@ test("every word the HUD draws is upper case and free of the middle dot", functi
 	end
 end)
 
+-- the index of each row in the model, by id
+local function places(model: MixLineView.Model): { [string]: number }
+	local out: { [string]: number } = {}
+	for i, row in model.rows do
+		out[row.id] = i
+	end
+	return out
+end
+
+test(
+	"the strip row keeps its place, drawn empty, while the stack shows any card, so a skip or the decks emptying moves no card",
+	function()
+		local ends = NOW + MixConfig.Line.CallUpSeconds
+		local m = mine({
+			[M.State] = LineState.Waiting,
+			[M.Place] = "YOU ARE 3RD",
+			[M.SetWord] = Words.SetDone,
+			[M.SetWordEndsAt] = ends,
+		})
+		local before = places(MixLineView.model(DECKS, m, NOW, true))
+		local skipped = strip({ [S.Result] = Words.DjSkipped, [S.ResultEndsAt] = NOW + 3 })
+		local cases: { [string]: MixLineView.Model } = {
+			["a skip result"] = MixLineView.model(skipped, m, NOW, true),
+			["the skip result's end with nobody on"] = MixLineView.model(skipped, m, NOW + 3, true),
+			["the decks emptying"] = MixLineView.model(strip({}), m, NOW, true),
+		}
+		for what, model in cases do
+			local after = places(model)
+			for _, id in { RowId.Strip, RowId.Line, RowId.Set } do
+				expect(after[id] == before[id], id .. " moved on " .. what)
+			end
+		end
+		local empty = rowOf(MixLineView.model(strip({}), m, NOW, true), RowId.Strip)
+		expect(
+			empty ~= nil and #empty.parts == 1 and empty.parts[1].kind == PartKind.Text and empty.parts[1].text == "",
+			"the reserved strip must be one empty text part, so it keeps a label's height"
+		)
+	end
+)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))
