@@ -9,6 +9,7 @@ use std::process::Command;
 use common::runlog::DONE_PREFIX;
 use mjob::checks::{Args, Check, ROOT_DIR, Slots};
 use mjob::runner::{self, Config, Outcome, Request};
+use mjob::stop::Stop;
 
 /// The test pool's size.
 pub const POOL_SIZE: usize = 3;
@@ -101,6 +102,7 @@ impl Fixture {
             inherited_slots: 0,
             checks,
             keep,
+            stop: Stop::new(),
         }
     }
 

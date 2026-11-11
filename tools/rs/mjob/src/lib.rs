@@ -5,6 +5,7 @@
 //! - [`checks`]: the named checks;
 //! - [`runner`]: a run's setup and steps;
 //! - [`report`]: the grouped report;
+//! - [`stop`]: SIGTERM and SIGINT as a flag, and the end of the check's process group;
 //! - [`workers`]: a slot count read from a source constant;
 //! - [`git`]: the git calls;
 //! - [`cli`]: the command line;
@@ -16,5 +17,6 @@ pub mod cli;
 pub mod git;
 pub mod report;
 pub mod runner;
+pub mod stop;
 pub mod wait;
 pub mod workers;

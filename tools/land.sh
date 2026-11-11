@@ -19,7 +19,15 @@
 #      files, after rerunning step 3 when they change other files but none of this branch's; a shared file stops it;
 #   6. a five-line summary: suites (and the Rust check), gate, main's sha, what the director must do.
 # Logs go to a new temp dir, named in each stop line. Never run in the main checkout or a served test-place checkout.
+# A stop takes the whole tree (docs/BUILDER.md "Heavy runs" item 4): each long child (git fetch, rebase and push,
+# which_suites.py, run_suites.py, check.sh, the gate) runs through child(), as the leader of a process group of its own
+# (NEW_GROUP), in the background while land.sh waits on it, so a trap runs at once. On TERM or INT, land.sh sends
+# SIGTERM to each running child's group, SIGKILL to the groups still alive after STOP_GRACE_S (longer than
+# run_suites.py's STOP_GRACE_S, so its own stop ends its suites first), prints `STOPPED by signal SIG<name>` and exits
+# with SIGNAL_EXIT_BASE plus the signal's number. Its own group, and so the shell that started it, gets no signal. The
+# short git reads in $(...) aren't children of their own; a trap waits for the one running to end.
 set -u
+zmodload zsh/datetime  # EPOCHREALTIME, for a stop's grace period
 
 GATE=(python3 studio/gates/tests/code_quality_test.py)
 GATE_SUITE=gates/tests/code_quality_test.py
@@ -40,6 +48,53 @@ PLACES=tools/director/places.sh
 RUST_TOOLS=tools/rs/
 RUST_CHECK=tools/rs/check.sh
 RUST_LOG=rust_check.log
+NEW_GROUP=(python3 -c 'import os, sys; os.setpgid(0, 0); os.execvp(sys.argv[1], sys.argv[1:])')  # runs its arguments as a group's leader
+STOP_GRACE_S=10       # a child's group's time to end on SIGTERM before it gets SIGKILL
+STOP_POLL_S=0.2       # how often a stop checks whether the children's groups have ended
+SIGNAL_EXIT_BASE=128  # a stopped landing exits with this plus the signal's number, as a shell reports a signal
+STOP_SIGNALS=(TERM INT)
+RUNNING=()            # the pids of the children running now, each its group's leader (child, stop_children)
+exec {LAND_OUT}>&1    # land.sh's own stdout: a trap runs inside a child's redirections, so the STOPPED line goes here
+
+child() {  # runs "$@" through NEW_GROUP in the background and waits on it; its exit code. Redirections go on the call.
+  ${NEW_GROUP[@]} "$@" &
+  local pid=$!
+  RUNNING+=($pid)
+  wait $pid
+  local rc=$?
+  RUNNING=(${RUNNING:#$pid})
+  return $rc
+}
+
+group_alive() {  # whether pid $1, or a process of the group it leads, is running (a zombie doesn't count)
+  ps -ax -o pid=,pgid=,stat= | awk -v id=$1 '($1 == id || $2 == id) && $3 !~ /^Z/ { found = 1 } END { exit !found }'
+}
+
+stop_children() {  # SIGTERM to each running child's group, then SIGKILL to the groups still alive after STOP_GRACE_S
+  local -a groups=($RUNNING)
+  local pid last=${!-}
+  # a child started but not yet in RUNNING when the signal came
+  [[ -n $last ]] && (( ! ${groups[(Ie)$last]} )) && [[ $(ps -o ppid= -p $last 2>/dev/null | tr -d ' ') == $$ ]] && groups+=($last)
+  # a child that hasn't made its group yet gets the signal alone
+  for pid in $groups; do kill -TERM -- -$pid 2>/dev/null || kill -TERM $pid 2>/dev/null; done
+  local -F deadline=$(( EPOCHREALTIME + STOP_GRACE_S ))
+  local -a alive=($groups)
+  while (( $#alive && EPOCHREALTIME < deadline )); do
+    sleep $STOP_POLL_S
+    for pid in $alive; do group_alive $pid || alive=(${alive:#$pid}); done
+  done
+  for pid in $alive; do kill -KILL -- -$pid 2>/dev/null; kill -KILL $pid 2>/dev/null; done
+}
+
+on_signal() {  # $1 the signal's name: the children's groups ended, then (even if that failed) the STOPPED line and
+               # the exit, so the landing never goes on
+  {
+    stop_children 2>&$LAND_OUT
+  } always {
+    print -r -- "STOPPED by signal SIG$1" >&$LAND_OUT
+    exit $(( SIGNAL_EXIT_BASE + ${signals[(Ie)$1]} - 1 ))  # zsh's signals array starts at EXIT, signal 0
+  }
+}
 
 stop() {  # one line, then the caller returns nonzero
   print -r -- "STOPPED at step $1: $2"
@@ -126,7 +181,7 @@ suites_step() {  # step 3: the listed suites, then the Rust check; sets the call
 rust_check() {  # step 3's Rust half: $RUST_CHECK when $UPSTREAM..HEAD touches $RUST_TOOLS; adds to suites_line
   local logs=$1 rc
   [[ -n $(git diff --name-only $UPSTREAM HEAD -- $RUST_TOOLS) ]] || return 0
-  ./$RUST_CHECK > $logs/$RUST_LOG 2>&1
+  child ./$RUST_CHECK > $logs/$RUST_LOG 2>&1
   rc=$?
   if (( rc != 0 )); then
     stop 3 "$RUST_CHECK failed, exit $rc ($logs/$RUST_LOG)"
@@ -139,14 +194,14 @@ rust_check() {  # step 3's Rust half: $RUST_CHECK when $UPSTREAM..HEAD touches $
 listed_suites() {  # run what which_suites.py lists for $UPSTREAM..HEAD; sets the caller's suites_line
   local logs=$1 plan rc done_line kind
   local -a run
-  ${WHICH[@]} $UPSTREAM > $logs/which.txt 2>&1 || { stop 3 "which_suites.py failed ($logs/which.txt)"; return 1 }
+  child ${WHICH[@]} $UPSTREAM > $logs/which.txt 2>&1 || { stop 3 "which_suites.py failed ($logs/which.txt)"; return 1 }
   plan=$(suite_plan $logs/which.txt)
   case $plan in
     RUN\ *) run=(${(z)plan#RUN }) ;;
     NONE\ *) suites_line="suites: none (${plan#NONE })"; return 0 ;;
     *) stop 3 "which_suites.py printed an unexpected first line: ${plan#BAD }"; return 1 ;;
   esac
-  ${run[@]} > $logs/suites.log 2>&1
+  child ${run[@]} > $logs/suites.log 2>&1
   rc=$?
   done_line=$(grep '^DONE' $logs/suites.log | tail -1)
   if (( rc != 0 )); then
@@ -186,8 +241,8 @@ land() {
   local logs=$(mktemp -d -t moonlight-land)
 
   # 1. fetch and rebase
-  git fetch -q origin || { stop 1 "git fetch origin failed"; return 1 }
-  if ! git rebase -q $UPSTREAM > $logs/rebase.log 2>&1; then
+  child git fetch -q origin || { stop 1 "git fetch origin failed"; return 1 }
+  if ! child git rebase -q $UPSTREAM > $logs/rebase.log 2>&1; then
     local conflicted=(${(f)"$(git diff --name-only --diff-filter=U)"})
     git rebase --abort
     stop 1 "rebasing $branch onto $UPSTREAM conflicts in ${(j:, :)conflicted:-(see $logs/rebase.log)}; rebase by hand, then rerun"
@@ -209,7 +264,7 @@ land() {
   suites_step $logs || return 1
 
   # 4. the code-quality gate, once
-  ${GATE[@]} > $logs/gate.log 2>&1
+  child ${GATE[@]} > $logs/gate.log 2>&1
   local gate_rc=$?
   if (( gate_rc != 0 )); then
     grep '^FAIL' $logs/gate.log | head -20
@@ -225,18 +280,18 @@ land() {
     main_line="main: unchanged at $(git rev-parse --short $UPSTREAM); would be $sha"
   else
     local tries=0 tested=$(git rev-parse $UPSTREAM) moved shared
-    until git push -q origin "$branch:main" > $logs/push.log 2>&1; do
+    until child git push -q origin "$branch:main" > $logs/push.log 2>&1; do
       # main moved during the suites and gate. When the new main commits change only docs/ .md files, nothing the suites or
       # the gate read changed: rebase and retry. When they change other files but none of this branch's, rebase and rerun
       # step 3 (which_suites.py on the rebased range also lists main's new suites that read this branch's files), then
       # retry; the gate charges each file only its own diagnostics, so disjoint files keep their result. A shared file
       # (the gate's baseline included) reruns the whole landing.
       (( ++tries > PUSH_RETRIES )) && { stop 5 "push rejected $tries times ($logs/push.log); rerun tools/land.sh $branch"; return 1 }
-      git fetch -q origin || { stop 5 "git fetch origin failed before the retry"; return 1 }
+      child git fetch -q origin || { stop 5 "git fetch origin failed before the retry"; return 1 }
       moved=$(git diff --name-only $tested $UPSTREAM | grep -v -E "$DOCS_ONLY")
       shared=$(comm -12 <(git diff --name-only $tested $UPSTREAM | sort) <(git diff --name-only $tested HEAD | sort))
       [[ -z $shared ]] || { stop 5 "push rejected: origin/main moved and changed this branch's ${${(f)shared}[1]}; rerun tools/land.sh $branch"; return 1 }
-      git rebase -q $UPSTREAM >> $logs/rebase.log 2>&1 || { git rebase --abort; stop 5 "the rebase before the retry conflicts; rerun tools/land.sh $branch"; return 1 }
+      child git rebase -q $UPSTREAM >> $logs/rebase.log 2>&1 || { git rebase --abort; stop 5 "the rebase before the retry conflicts; rerun tools/land.sh $branch"; return 1 }
       if [[ -n $moved ]]; then
         print -r -- "main moved with code (${${(f)moved}[1]}...), none of it this branch's: rerunning the suites"
         suites_step $logs || return 1
@@ -262,5 +317,6 @@ land() {
   return 0
 }
 
+for sig in $STOP_SIGNALS; do trap "on_signal $sig" $sig; done
 land "$@"
 exit $?  # never read past this line: a landing may be running while this file is replaced

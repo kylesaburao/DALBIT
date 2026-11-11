@@ -9,6 +9,7 @@ use common::machine_lock::{FULL_RUN_LOCK, inherited_slots};
 use mjob::checks::{CHECKS, listing};
 use mjob::cli::{self, Action};
 use mjob::runner::{self, Config, Outcome, RunError, STEP_FAILED_EXIT};
+use mjob::stop::Stop;
 
 /// The exit code of a bad command line or an unknown check.
 const USAGE_EXIT: i32 = 2;
@@ -46,6 +47,13 @@ fn run(keep: bool, request: &runner::Request) -> i32 {
         Ok(cwd) => cwd,
         Err(error) => return fail(&error.to_string(), STEP_FAILED_EXIT),
     };
+    let stop = Stop::new();
+    if let Err(error) = stop.trap() {
+        return fail(
+            &format!("SIGTERM and SIGINT could not be trapped: {error}"),
+            STEP_FAILED_EXIT,
+        );
+    }
     let config = Config {
         cwd,
         jobs_root: PathBuf::from(JOBS_ROOT),
@@ -54,6 +62,7 @@ fn run(keep: bool, request: &runner::Request) -> i32 {
         inherited_slots: inherited_slots(|name| std::env::var_os(name)),
         checks: CHECKS,
         keep,
+        stop,
     };
     match runner::run(&config, request, &mut io::stdout()) {
         Ok(outcome) => print_report(&outcome),

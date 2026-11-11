@@ -1,6 +1,11 @@
 //! `mjob run`: sets up a job's folder, log, status file and meta file, prints where they are, then runs the job's
 //! steps ([`job`]) and ends its log and status. Everything the runner touches comes in through [`Config`] and
-//! [`Request`], so tests pass their own check table, jobs root and pool.
+//! [`Request`], so tests pass their own check table, jobs root, pool and stop.
+//!
+//! A stop ([`Config::stop`], set by SIGTERM or SIGINT once `mjob` traps them) takes the whole tree: the check runs as
+//! the leader of a process group of its own, and on a stop the runner ends that group ([`crate::stop::end_group`]),
+//! starts no check that hasn't started, writes the report as far as the log goes, removes the worktree (unless
+//! `--keep`), and ends the log on `DONE exit <SIGNAL_EXIT_BASE + the signal>` and the status on that done field.
 
 mod job;
 
@@ -15,6 +20,7 @@ use common::status::{StatusFile, unix_now};
 
 use crate::checks::{Check, find};
 use crate::git;
+use crate::stop::Stop;
 pub use job::LOG_PREFIX;
 use job::{Job, NOTE_ERROR};
 
@@ -35,7 +41,8 @@ pub const STAGES: [&str; STEPS as usize] = [STAGE_WORKTREE, STAGE_SLOTS, STAGE_R
 /// The exit code of a job whose own step (not the check) failed: a bad ref, a worktree that wasn't made, a slot count
 /// that wasn't read, a check that didn't start.
 pub const STEP_FAILED_EXIT: i32 = 125;
-/// Added to the signal number of a check killed by a signal, as the shell reports it.
+/// Added to the signal number of a check killed by a signal, or of a signal that stopped the job, as the shell
+/// reports it.
 pub const SIGNAL_EXIT_BASE: i32 = 128;
 /// The most job ids tried when jobs start in the same second on the same sha and check (`<id>-2`, `<id>-3`, ...).
 pub const ID_ATTEMPTS: usize = 100;
@@ -76,6 +83,8 @@ pub struct Config<'a> {
     pub checks: &'a [Check],
     /// Keep the job's worktree after the run.
     pub keep: bool,
+    /// The job's stop: `mjob` traps SIGTERM and SIGINT into it ([`Stop::trap`]).
+    pub stop: Stop,
 }
 
 /// One `mjob run`.

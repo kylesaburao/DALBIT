@@ -1,14 +1,17 @@
 //! A job's steps after its setup: the worktree at its sha, the slots, the check, the report and the cleanup, each a
 //! stage of its status file. A failed step is written to the log as one line and ends the steps; the report and the
-//! cleanup still run, and the log and status always end ([`Job::run`]).
+//! cleanup still run, and the log and status always end ([`Job::run`]). A stop ends the check's process group and
+//! starts no later step's work; the report and the cleanup still run.
 
-use std::os::unix::process::ExitStatusExt;
+use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::PathBuf;
-use std::process::{Command, ExitStatus, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::thread;
 use std::time::Instant;
 
 use common::jobs::{JobMeta, JobPaths};
-use common::machine_lock::{Pool, held_env};
+use common::machine_lock::{Pool, Slot, held_env};
 use common::runlog::RunLog;
 use common::status::StatusFile;
 
@@ -17,6 +20,7 @@ use super::{
     STEP_FAILED_EXIT,
 };
 use crate::checks::{Check, ROOT_DIR, Slots};
+use crate::stop::{STOP_GRACE, STOP_POLL, end_group};
 use crate::{git, report, workers};
 
 /// Starts each of mjob's own log lines; the report does not count them.
@@ -36,6 +40,14 @@ const NOTE_EXIT: &str = "check ended: exit";
 const NOTE_REPORT: &str = "report";
 /// What a job's error line says when the check was killed by a signal.
 const NOTE_SIGNAL: &str = "the check was killed by signal";
+/// The log line when a signal stops the job, and the step error when it comes before the check starts.
+const NOTE_STOPPED: &str = "stopped by signal";
+const NOTE_ENDING: &str = "ending the check's process group";
+const NOTE_NOT_STARTED: &str = "the check was not started";
+/// The step error when the thread taking the slots ends without handing them over.
+const NOTE_SLOTS_LOST: &str = "the slot taker ended without its slots";
+/// The process group a check leads: a new one, numbered by its pid.
+const NEW_PROCESS_GROUP: i32 = 0;
 
 /// A step's failure, as its one log line.
 type StepResult<T> = Result<T, String>;
@@ -85,6 +97,10 @@ impl<'a> Job<'a> {
             Ok(code) => code,
             Err(reason) => self.failed(&reason, 0),
         };
+        if let Some(signal) = self.config.stop.signal() {
+            self.note(&format!("{NOTE_STOPPED} {signal}"));
+            exit = SIGNAL_EXIT_BASE + signal;
+        }
         if let Err(reason) = self.enter(STAGE_REPORT).and_then(|()| self.write_report(exit)) {
             exit = self.failed(&reason, exit);
         }
@@ -142,11 +158,11 @@ impl<'a> Job<'a> {
         .and_then(|pool| Ok(pool.with_output(self.log.writer()?)))
         .map_err(|error| error.to_string())?;
         let count = self.slot_count(pool.size())?;
-        let slots = pool.take_many(count).map_err(|error| error.to_string())?;
+        let (pool, slots) = self.take_slots(pool, count)?;
         self.note(&format!("{NOTE_SLOTS} {count}"));
 
         self.enter(STAGE_RUN)?;
-        let result = self.run_check(count > 0);
+        let result = self.not_stopped().and_then(|()| self.run_check(count > 0));
         for slot in slots {
             if let Err(error) = pool.release(slot) {
                 self.note(&format!("{NOTE_ERROR}{error}"));
@@ -168,7 +184,49 @@ impl<'a> Job<'a> {
         Ok(count)
     }
 
-    /// Runs the check in the worktree, its output into the log, stdin null; `held` passes the held slots on.
+    /// Takes `count` slots of `pool` on a thread of its own while this one polls the stop, since a flock wait outlasts
+    /// a signal. On a stop, an error: the thread is left waiting, and slots it takes after that are freed as it drops
+    /// them, or with the process.
+    fn take_slots(&mut self, pool: Pool, count: usize) -> StepResult<(Pool, Vec<Slot>)> {
+        let (sender, taken) = mpsc::channel();
+        thread::spawn(move || {
+            let slots = pool.take_many(count);
+            // A stopped job has dropped the receiver; the slots then drop here, freeing them.
+            sender.send((pool, slots)).ok();
+        });
+        loop {
+            match taken.recv_timeout(STOP_POLL) {
+                Ok((pool, slots)) => return slots.map(|slots| (pool, slots)).map_err(|error| error.to_string()),
+                Err(RecvTimeoutError::Timeout) => self.not_stopped()?,
+                Err(RecvTimeoutError::Disconnected) => return Err(NOTE_SLOTS_LOST.to_owned()),
+            }
+        }
+    }
+
+    /// An error when a signal has stopped the job, so the check doesn't start.
+    fn not_stopped(&self) -> StepResult<()> {
+        match self.config.stop.signal() {
+            Some(signal) => Err(format!("{NOTE_STOPPED} {signal}: {NOTE_NOT_STARTED}")),
+            None => Ok(()),
+        }
+    }
+
+    /// Waits for the check, polling the stop; on a stop, ends the check's process group ([`end_group`]).
+    fn wait_check(&mut self, child: &mut Child) -> StepResult<ExitStatus> {
+        loop {
+            if let Some(status) = child.try_wait().map_err(|error| error.to_string())? {
+                return Ok(status);
+            }
+            if let Some(signal) = self.config.stop.signal() {
+                self.note(&format!("{NOTE_STOPPED} {signal}: {NOTE_ENDING} {}", child.id()));
+                return end_group(child, STOP_GRACE).map_err(|error| error.to_string());
+            }
+            thread::sleep(STOP_POLL);
+        }
+    }
+
+    /// Runs the check in the worktree as the leader of a process group of its own, its output into the log, stdin
+    /// null; `held` passes the held slots on.
     fn run_check(&mut self, held: bool) -> StepResult<i32> {
         let argv = self.check.argv(&self.paths.dir, &self.request.args);
         let (program, args) = argv.split_first().ok_or("the check's command is empty")?;
@@ -186,13 +244,15 @@ impl<'a> Job<'a> {
             .current_dir(&dir)
             .stdin(Stdio::null())
             .stdout(stdout)
-            .stderr(stderr);
+            .stderr(stderr)
+            .process_group(NEW_PROCESS_GROUP);
         if held {
             held_env(&mut command);
         }
-        let status = command
-            .status()
+        let mut child = command
+            .spawn()
             .map_err(|error| format!("{program} did not start: {error}"))?;
+        let status = self.wait_check(&mut child)?;
         let code = exit_code(status);
         if let Some(signal) = status.signal() {
             self.note(&format!("{NOTE_SIGNAL} {signal}"));

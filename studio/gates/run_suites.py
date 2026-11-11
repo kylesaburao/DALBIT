@@ -30,6 +30,15 @@ item 2): while another full run holds it, it prints `waiting for the full-suite 
 and waits, then `full-suite lock taken`. --only and --list runs never take it. --self-test-lock checks the pool on a
 temporary lock of SELF_TEST_POOL slots, and the full-suite lock on a temporary file, in seconds and prints
 `PASS lock queue` or `FAIL lock queue`.
+
+A stop takes the whole tree (docs/BUILDER.md "Heavy runs" item 4). Each suite runs in a session, and so a process group,
+of its own, which its luau or python and their children (a suite's own process pool too, unless the suite gives its
+workers groups of their own and ends them itself, as seoul_fork.py does) share. A suite that outlives
+SUITE_TIMEOUT_S has its whole group ended (end_groups: SIGTERM, then SIGKILL after STOP_GRACE_S). On SIGTERM or SIGINT the run starts no more suites, sends SIGTERM to every
+running suite's group, sends SIGKILL to the groups still alive after STOP_GRACE_S (longer than seoul_fork.STOP_GRACE_S,
+so a suite's own stop ends first), prints `STOPPED by signal <name>: ended <n> suites` in place of the DONE line, and
+exits with SIGNAL_EXIT_BASE plus the signal's number; its machine-pool slots and the full-suite lock are flocks, so
+they free with the process. A caller that stops this run waits longer than STOP_GRACE_S before it sends SIGKILL.
 """
 from __future__ import annotations
 
@@ -42,6 +51,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 
 from machine_lock import (FULL_RUN_LOCK, FULL_SUITE_HELD_ENV, FULL_SUITE_TAKEN, FULL_SUITE_WAITING, LOCK_HELD_ENV,
                           LOCK_HOLDER, LOCK_TAKEN, LOCK_WAITING, Pool, held_env, hold_full_suite, inherited_slots)
@@ -56,6 +66,11 @@ PLACEHOLDER = re.compile(r"<[a-z_]+>")  # a usage line in a helper's header (e.g
 SUITE_TIMEOUT_S = 1800
 TAIL_LINES = 15
 FAIL_LINE = re.compile(r"^\s*FAIL\b")
+STOP_SIGNALS = (signal.SIGTERM, signal.SIGINT)   # the signals that stop the run and every suite's group
+STOP_GRACE_S = 5.0      # a suite's group's time to end on SIGTERM before it gets SIGKILL
+STOP_POLL_S = 0.05      # how often a stop checks whether the suites' groups have ended
+SIGNAL_EXIT_BASE = 128  # a stopped run exits with this plus the signal's number, as a shell reports a signal
+STOPPED_LINE = "STOPPED by signal {name}: ended {count} suites\n"
 
 SELF_TEST_NAME = "lock queue"
 SELF_TEST_READY = "holding"
@@ -152,16 +167,98 @@ def discover():
     return suites
 
 
-def run_suite(name, cmd, env):
-    """Runs one suite's command with env; returns (outcome, the lines to print): pass, fail or known."""
+def signal_group(pgid: int, signum: int) -> bool:
+    """Sends signum to the process group pgid; False when no process of it is left."""
     try:
-        r = subprocess.run(["sh", "-c", cmd], capture_output=True, text=True, timeout=SUITE_TIMEOUT_S, env=env)
-        lines = (r.stdout + r.stderr).rstrip().splitlines()
-        ok = r.returncode == 0 and not any(FAIL_LINE.match(line) for line in lines)
-        status = f"exit {r.returncode}"
-    except subprocess.TimeoutExpired as e:
-        lines = ((e.stdout or b"").decode(errors="replace") + (e.stderr or b"").decode(errors="replace")).splitlines()
-        ok, status = False, f"timed out after {SUITE_TIMEOUT_S} s"
+        os.killpg(pgid, signum)
+    except ProcessLookupError:
+        return False
+    except PermissionError:   # a reused id whose processes aren't ours: nothing of this run's is left there
+        return False
+    return True
+
+
+def end_groups(procs: list[subprocess.Popen], grace_s: float) -> None:
+    """SIGTERM to the group each of procs leads, then SIGKILL to the groups still alive after grace_s. A group has
+    ended once its leader has exited and no process of it is left."""
+    alive = [p for p in procs if signal_group(p.pid, signal.SIGTERM) or p.poll() is None]
+    deadline = time.monotonic() + grace_s
+    while alive and time.monotonic() < deadline:
+        time.sleep(STOP_POLL_S)
+        alive = [p for p in alive if p.poll() is None or signal_group(p.pid, 0)]
+    for p in alive:
+        signal_group(p.pid, signal.SIGKILL)
+
+
+class SuiteProcesses:
+    """The suite processes a run has started, each leading a session of its own, so a stop or a timeout ends its
+    whole group. Suite threads start and finish them here; the main thread's signal handler stops them."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._running: set[subprocess.Popen] = set()
+        self._stopped = False
+
+    def start(self, cmd: str, env: dict[str, str]) -> subprocess.Popen | None:
+        """Starts cmd under sh in a session of its own, its output piped; None once the run has stopped."""
+        with self._lock:   # a suite starts before a stop's snapshot or not at all
+            if self._stopped:
+                return None
+            p = subprocess.Popen(["sh", "-c", cmd], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                 env=env, start_new_session=True)
+            self._running.add(p)
+            return p
+
+    def finish(self, p: subprocess.Popen) -> None:
+        with self._lock:
+            self._running.discard(p)
+
+    def stop(self, grace_s: float) -> int:
+        """Starts no more suites and ends every running suite's group (end_groups); the number of suites ended."""
+        with self._lock:
+            self._stopped = True
+            running = list(self._running)
+        end_groups(running, grace_s)
+        return len(running)
+
+
+def trap_stop(processes: SuiteProcesses) -> None:
+    """On STOP_SIGNALS: processes stopped, the STOPPED line, and the exit, at once (the suite threads aren't waited
+    for; the flocks free with the process)."""
+    def on_signal(signum: int, _frame) -> None:
+        count = processes.stop(STOP_GRACE_S)
+        line = STOPPED_LINE.format(name=signal.Signals(signum).name, count=count)
+        os.write(sys.stdout.fileno(), line.encode())
+        os._exit(SIGNAL_EXIT_BASE + signum)
+
+    for signum in STOP_SIGNALS:
+        signal.signal(signum, on_signal)
+
+
+def suite_output(processes: SuiteProcesses, cmd: str, env: dict[str, str]) -> tuple[int | None, list[str], str]:
+    """Runs one suite's command; (its exit code or None, its output lines, a status). A suite past SUITE_TIMEOUT_S
+    has its group ended (end_groups); a stopped run starts none."""
+    p = processes.start(cmd, env)
+    if p is None:
+        return None, [], "not started: the run is stopping"
+    try:
+        out, err = p.communicate(timeout=SUITE_TIMEOUT_S)
+        return p.returncode, (out + err).rstrip().splitlines(), f"exit {p.returncode}"
+    except subprocess.TimeoutExpired:
+        end_groups([p], STOP_GRACE_S)
+        try:
+            out, err = p.communicate(timeout=STOP_GRACE_S)
+        except subprocess.TimeoutExpired:   # a process outside its group still holds its output
+            out, err = "", ""
+        return None, (out + err).splitlines(), f"timed out after {SUITE_TIMEOUT_S} s"
+    finally:
+        processes.finish(p)
+
+
+def run_suite(name, cmd, env, processes: SuiteProcesses):
+    """Runs one suite's command with env; returns (outcome, the lines to print): pass, fail or known."""
+    code, lines, status = suite_output(processes, cmd, env)
+    ok = code == 0 and not any(FAIL_LINE.match(line) for line in lines)
     last = next((line.strip() for line in reversed(lines) if line.strip()), "")
     if ok:
         out = [f"PASS {name} ({last})"]
@@ -186,14 +283,17 @@ def full_suite_environ(only: list[str]) -> dict[str, str]:
     return environ
 
 
-def run_suites(suites: list[tuple[str, str]], slots: Pool, environ: dict[str, str] | None = None) -> list[str]:
-    """Runs suites in parallel on slots (a machine_lock.Pool) with environ (os.environ by default), printing each
-    suite's lines in the given order as soon as it and every suite before it are done. Returns the outcomes in order."""
+def run_suites(suites: list[tuple[str, str]], slots: Pool, environ: dict[str, str] | None = None,
+               processes: SuiteProcesses | None = None) -> list[str]:
+    """Runs suites in parallel on slots (a machine_lock.Pool) with environ (os.environ by default), each through
+    processes (a new SuiteProcesses by default), printing each suite's lines in the given order as soon as it and every
+    suite before it are done. Returns the outcomes in order."""
     env = held_env(os.environ if environ is None else environ)
+    started = SuiteProcesses() if processes is None else processes
 
     def run_one(name, cmd):
         with slots.slot():
-            return run_suite(name, cmd, env)
+            return run_suite(name, cmd, env, started)
 
     outcomes = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=slots.size) as pool:
@@ -354,8 +454,10 @@ def main():
         for name, cmd in suites:
             print(f"{name}: {cmd}")
         return
+    processes = SuiteProcesses()
+    trap_stop(processes)
     environ = full_suite_environ(args.only)
-    results = run_suites(suites, Pool(FULL_RUN_LOCK, inherited=inherited_slots(os.environ)), environ)
+    results = run_suites(suites, Pool(FULL_RUN_LOCK, inherited=inherited_slots(os.environ)), environ, processes)
     known = results.count("known")
     print(f"DONE {results.count('pass')} passed, {results.count('fail')} failed"
           + (f", {known} known failures" if known else ""), flush=True)
