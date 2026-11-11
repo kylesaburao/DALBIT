@@ -23,13 +23,17 @@ import seoul_tower_needle as N  # noqa: E402
 import seoul_tower_needle_plan as P  # noqa: E402
 import seoul_tower_needle_spec as S  # noqa: E402
 import seoul_towerkit_collar as COL  # noqa: E402
+import seoul_towerkit_crown as CRK  # noqa: E402
 import seoul_towerkit_face as FQ  # noqa: E402
 import seoul_towerkit_fin as FINK  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
+import seoul_towerkit_sink as SK  # noqa: E402
 import seoul_towerkit_skin as SKN  # noqa: E402
 import seoul_towerkit_values as KV  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 
+REAL_TIER = CRK.tier          # the kit's own tier and roof stone, kept before install() swaps in recorders
+REAL_ROOF_STONE = CRK.RS.roof_stone
 EPS = 1e-6                    # float rounding only
 BEARING = 0.0                 # NEEDLE's pad bearing (seoul_towers_loft: on the arrival axis, behind the drum)
 WEST, NORTH, EAST, SOUTH = (-1.0, 0.0), (0.0, 1.0), (1.0, 0.0), (0.0, -1.0)
@@ -273,6 +277,22 @@ def check_crown() -> None:
           "the finial's top is %.2f (%g m)" % (fin[4], S.HEIGHT_M))
 
 
+def check_crown_stack() -> None:
+    """Catches the crown burying its finial: each real kit tier (seoul_towerkit_crown.tier) tops out at its own z1, the
+    next tier starts there, and the finial stands its full height from the top tier's top to 1,000 m."""
+    sink = SK.Sink(SR.RowWriter(), TR.HouseIds(), 0, S.TOWER_KEY, SR.STREAM_PERSISTENT)
+    recorder, CRK.RS.roof_stone = CRK.RS.roof_stone, REAL_ROOF_STONE
+    try:
+        tops = [REAL_TIER(sink, CENTRE, w, z0, z1, accent=S.ACCENT, turn_deg=BEARING).top for w, z0, z1 in S.TIERS]
+    finally:
+        CRK.RS.roof_stone = recorder
+    starts = [z0 for _, z0, _ in S.TIERS[1:]] + [S.FINIAL_Z0]
+    check(tops == [z1 for _, _, z1 in S.TIERS] and tops == starts and near(S.FINIAL_TOP - tops[-1],
+                                                                          S.FINIAL_TOP - S.FINIAL_Z0),
+          "each tier tops out at its z1 %s, the next piece starts there, the finial stands %.2f clear"
+          % (tops, S.FINIAL_TOP - tops[-1]))
+
+
 def check_collar(out: N.NeedleOut) -> None:
     """Catches a collar that doesn't run from the street to the drum's top, that wraps the drum-side fin (it starts at
     the collar's top) or misses an outer one, or has no opening for the east door."""
@@ -443,6 +463,7 @@ def main() -> int:
     check_skin(out)
     check_skin_foot()
     check_crown()
+    check_crown_stack()
     check_collar(out)
     check_place()
     check_caps()
