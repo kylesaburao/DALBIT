@@ -1,0 +1,12 @@
+[package]
+name = "mjob"
+version = "0.1.0"
+description = "Runs a named check against a sha in its own worktree on the machine pool, with a log, a status file and a grouped report."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+common = { path = "../common" }
+
+[lints]
+workspace = true

@@ -74,7 +74,11 @@ status() {
     [[ -f $LOGS/rojo-$p.pid ]] || continue
     echo "$p ${DIR[$p]}: pid $(<$LOGS/rojo-$p.pid), http $(code $p), HEAD $(git -C $ROOT/${DIR[$p]} rev-parse --short HEAD)"
   done
-  [[ -f $LOGS/autopull.pid ]] && echo "autopull: pid $(<$LOGS/autopull.pid) $(kill -0 $(<$LOGS/autopull.pid) 2>/dev/null && echo up || echo down)"
+  if [[ -f $LOGS/autopull.pid ]]; then
+    echo "autopull: pid $(<$LOGS/autopull.pid) $(kill -0 $(<$LOGS/autopull.pid) 2>/dev/null && echo up || echo down)"
+  else
+    echo "autopull: none"
+  fi
 }
 
 stop() {

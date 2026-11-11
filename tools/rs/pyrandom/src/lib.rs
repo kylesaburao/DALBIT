@@ -1,0 +1,26 @@
+//! CPython 3.9's `random.Random`, reproduced exactly, so a Rust plan generator draws the same seeded values as the
+//! Python one it replaces and seeded parts don't move (brief 62, the director's answer 2).
+//!
+//! The reference is the interpreter the tools run under, `/usr/bin/python3` (CommandLineTools Python 3.9): its
+//! `Lib/random.py` and `Modules/_randommodule.c`. [`Random`] carries:
+//! - seeding from an int ([`Random::new`], [`Random::seed`]): MT19937's `init_by_array` over the 32-bit words of
+//!   `abs(seed)`, least significant first (seed 0 gives the key `[0]`);
+//! - [`Random::random`] (53 bits from two words), [`Random::getrandbits`] and [`Random::randbelow`]
+//!   (`_randbelow_with_getrandbits`);
+//! - the methods the plan generators in `studio/context/*.py` call: [`Random::uniform`], [`Random::randrange`] and
+//!   [`Random::randrange_below`] (its one-argument form), [`Random::randint`], [`Random::choice`], and
+//!   [`Random::sample`] with [`Random::sample_indices`] (`sample(range(n), k)`), with 3.9's two strategies.
+//!
+//! Each method draws the same words in the same order as its Python namesake and checks its arguments the same way,
+//! before drawing; the refusals are [`Error`]s, with CPython's messages where CPython raises the same refusal. Not
+//! carried: str, bytes and float seeds (str seeding hashes with SHA-512), the `counts` argument of `sample`,
+//! `shuffle`, `choices` and the distributions.
+//! Integers are i64 arguments (Python's are unbounded); seeds are i128.
+
+mod error;
+mod mt;
+mod random;
+mod sample;
+
+pub use error::Error;
+pub use random::{GETRANDBITS_MAX, Random};

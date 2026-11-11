@@ -1,0 +1,213 @@
+# tools/rs: the Rust tooling workspace
+
+New tooling is Rust (the user, 2026-11-11; `docs/ops/rules.md` "Tooling is Rust"). Every new tool, checker, generator
+or runner is a crate in this Cargo workspace, one crate per tool. Existing Python and zsh tools are rewritten whole, one
+at a time, and keep running until their Rust rewrite reaches byte-identical parity. The procedure, quality bar and order
+are in brief 62 (`docs/prompts/62-rust-tooling.md`); the owner is b4 (`docs/builders/b4-rust.md`).
+
+## Build and check
+
+From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt and clippy):
+
+- `cargo build` builds every crate to `target/` (gitignored); binaries land in `target/debug/`, or `target/release/`
+  with `--release`.
+- `./check.sh` runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`, stopping at the
+  first failure, and ends on one line: `check.sh: PASS`, or `check.sh: FAIL at <step>` (`fmt`, `clippy` or `test`)
+  with the failing step's exit code. It passes `CARGO_BUILD_JOBS` through: set `CARGO_BUILD_JOBS=2` while the director
+  has announced a delivery regeneration (brief 62 rule 5).
+
+## Quality bar (brief 62 rule 4)
+
+- `check.sh` passes on every commit.
+- No `unsafe` (`unsafe_code = "forbid"` for the workspace); no `unwrap` or `expect` outside tests (clippy denies both;
+  `clippy.toml` allows them in tests, and each integration-test file allows them at its top for its helpers).
+- Named constants for every literal, carrying the Python names of a ported tool; doc comments on each public item;
+  small modules.
+- Dependencies stay minimal, and `Cargo.lock` is committed.
+- A tool's tests are ported with it, run offline under `cargo test`, and never touch the machine's real lock files:
+  each uses its own lock path under the target's temp dir with a small explicit pool size.
+
+## Crates
+
+| Crate | Binary | Replaces |
+|---|---|---|
+| `cache` | none (library) | nothing; the computed-result cache (`docs/ops/rules.md` "Computed-result cache"): sha256 fingerprints, crate code hashes for `build.rs`, and atomic entries at `<worktree>/cache/<tool>/<item>.<fingerprint>.bin` |
+| `checks` | none (library) | nothing; the plan generators' check tiers (a checked-in tier table with named exception pairs), their PASS, FAIL, WARN and EXCEPTED lines, the tally and the exit code |
+| `common` | none (library) | nothing; it shares `studio/gates/machine_lock.py`'s pool, so Python and Rust runs take slots from one pool |
+| `district` | in `studio/context`: `python3 district_plan.py <jobdir>/District.svg <jobdir>/DistrictPlan.luau` | 1 |
+| `full-suite` | `python3 studio/gates/run_suites.py` | 0 (it takes its own) |
+| `gate` | `python3 studio/gates/tests/code_quality_test.py` | 0 (it takes its own) |
+| `geom` | none (library) | nothing: the shared construction kernel (vectors, the output lattice, row frames, solids, SAT, GJK, `cut_linear`), pure, no I/O |
+| `graph` | none (library) | nothing; the shared build engine: element nodes keyed by fingerprints, early cutoff, a parallel deterministic executor on the machine pool, and the manifest |
+| `job.log.status` | the status line (below): stages `worktree`, `slots`, `run`, `report`, `cleanup`, 5 steps |
+
+### common
+
+- `machine_lock`: a port of `studio/gates/machine_lock.py` with the same constants, messages, files and take order.
+  A `Pool` takes and releases slots (`take`, `release`, and `slot()`, a guard that releases on drop); `pool_size`,
+  `slot_path`, `held_by_ancestor`, `inherited_slots`, `held_env` and `hold_full_suite` match their Python namesakes.
+  The interop tests run the Python module beside it. Beyond the port: `Pool::with_output` sends the pool's waiting
+  and taken lines to a file (a run's log) instead of stdout, `probe_full_suite` says who holds the full-suite
+  lock without keeping it, and `Pool::take_many` takes several slots under the multi-take lock (below).
+- **The multi-slot rule: a process that takes more than one slot takes all of them in one `Pool::take_many(n)` call**,
+  never through repeated `take` calls. A taker of several slots waits while holding some, so two of them could each
+  hold part of the pool and wait on each other forever (hold and wait). `take_many` holds the multi-take lock
+  (`machine_lock::multi_path`: the pool's path + `MULTI_SUFFIX`, `.multi`) exclusively while it takes its slots one by
+  one, then releases it and keeps the slots: multi-slot takers go one at a time, so only one ever waits while holding
+  slots, and every other holder takes one slot and never waits while holding it. The lock file holds its holder's
+  details; a taker that has to wait for it prints `waiting for the multi-slot lock <path>: one multi-slot taker at a
+  time; held by <holder>` once (`MULTI_WAITING`). `take_many(0)` takes nothing and `take_many(1)` is a plain `take`
+  (a single taker can't hold and wait); more than the pool's size is an error. Python's users (`machine_lock.py`,
+  `run_suites.py`) take one slot per process, so they need no change and never touch the multi-take lock.
+- `runlog`: a run's log (`RunLog`, open in append mode), whose final line is the run's DONE line, and the wait
+  command a caller prints. `RunLog::writer` hands out another append handle (a child's stdout and stderr).
+- `status`: the `<log>.status` file (`StatusFile` writes it; `parse` and `read` read it).
+- `jobs`: the jobs root's layout (below), the job id and the meta file (`JobMeta`, `parse_meta`). It lives in `common`
+  because both `mjob` and `mstatus` use it, and it is a few constants and one small type over `status`.
+
+### mjob
+
+A deterministic local job runner (no LLM involved), started by a builder as its own Bash `run_in_background` job:
+
+```
+tools/rs/target/debug/mjob run [--keep] <ref> <check> [args...]
+tools/rs/target/debug/mjob checks
+tools/rs/target/debug/mjob --help
+```
+
+`mjob run` blocks until the check ends and exits with the check's code. It prints at once the job id, the log, the
+status file, its pid and the wait command (`runlog::wait_command`), one labelled line each (`job`, `log`, `status`,
+`pid`, `wait`), and at the end the report's path and text. Its steps, each a stage of the status file (step n of 5):
+
+1. `worktree`: resolves `<ref>` in the repo of the current folder (`git rev-parse --verify <ref>^{commit}`), makes the
+   job folder and its meta, log and status, and adds a detached worktree at the sha (`wt/`). The status then says
+   `sources loaded`: the job's sources are frozen at the sha, so the builder may edit its own tree.
+2. `slots`: holds the check's slots from the machine pool (`machine_lock::FULL_RUN_LOCK`, the default size, the
+   inherited slot from the environment) in one `Pool::take_many` call (the multi-slot rule above); the pool's waiting
+   lines, the multi-take lock's included, go into the log. A count above the pool's size is held at the pool's size,
+   with a log line.
+3. `run`: runs the check in the worktree, stdout and stderr into the log, stdin null, with `MOONLIGHT_LOCK_HELD` set
+   when mjob holds slots.
+4. `report`: writes the grouped report.
+5. `cleanup`: `git worktree remove --force`, then `git worktree prune` (`--keep` keeps the worktree).
+
+Then the log ends on `DONE exit <code>` and the status on `done exit <code>`, in that order, so a waiter on DONE finds
+the report. A failed mjob step (a bad ref, a worktree that wasn't added, a slot count that wasn't read, a check that
+didn't start) is one `mjob: error: <reason>` line in the log; the report and cleanup still run and the job ends on
+`DONE exit 125` (`runner::STEP_FAILED_EXIT`), or on the check's own code when that is already non-zero. A check killed
+by a signal exits 128 plus the signal. An unknown check or missing required arguments is a usage error (exit 2) before
+any job folder is made. A setup failure once the log exists (the status or meta file not written, stdout closed)
+also ends the log on `DONE exit 125`. If mjob is killed, the OS frees its slot locks and the multi-take lock.
+
+The checks (`mjob checks`; one constant each in `mjob/src/checks.rs`, in the table `CHECKS`):
+
+| Check | Command (in the job's worktree) | Slots mjob holds |
+|---|---|---|
+| `job.log` | mjob's own `mjob: ` lines and the check's stdout and stderr, then `DONE exit <code>` |
+| `job.meta` | one `<key> <value>` line per key: `id`, `sha`, `ref`, `check`, `args` (space-joined), `repo`, `cwd`, `pid`, `started` (unix seconds) |
+| `job.report` | the grouped report (below) |
+| `mjob` | `mjob` | nothing (a new tool): runs a named check against a sha in its own worktree on the machine pool |
+| `mstatus` | `mstatus` | status messages: one screen of unlanded branches, jobs, the pool and the places |
+| `numerics-plain` | the same with `--check --plain` | 1 |
+| `numerics` | `python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py --check` | 1 |
+
+Extra arguments are appended to the command (each after `--only`, for `suites`).
+
+### mstatus
+
+```
+tools/rs/target/debug/mstatus [--hours H]
+```
+
+One screen, read-only, of four blocks, each under a heading line (H defaults to 24):
+
+1. **Branches:** local branches not on `origin/main` whose last commit is within H hours, newest first, at most 15
+   rows then `and N more`: branch, short sha, ahead and behind `origin/main`, the last commit's age, and the worktree
+   it is checked out in. One `git for-each-ref --no-merged=origin/main`, one `git worktree list --porcelain`, and one
+   `git rev-list --left-right --count` per row shown; never a `git status` per worktree.
+2. **Jobs:** every job folder under the jobs root: id, check, short sha, state (`running`: not done and its pid
+   alive; `done exit N`; `dead`: not done and its pid gone; `unreadable`: no readable meta), stage, step n of N, and
+   elapsed (live while running). Running first, then those finished within H hours, newest first, at most 15 rows. A
+   job's pid is checked with `kill -0` as a child process. A value that couldn't be read shows `?`, with the reason as
+   the row's last cell.
+3. **Pool:** `N of M slots free` (`Pool::probe_held`), then the full-suite lock: `free` or `held by <holder>`
+   (`machine_lock::probe_full_suite`, a shared lock tried and released at once).
+4. **Places:** the output lines of `tools/director/places.sh status`, run from the main checkout (the first entry of
+   `git worktree list --porcelain`); a failure adds its stderr lines and one `places.sh status failed: <exit status>`
+   line.
+
+A block whose source can't be read shows one `unavailable: <reason>` line; the rest of the screen still prints.
+
+## The jobs root
+
+`/private/tmp/moonlight-jobs/` (`jobs::JOBS_ROOT`), beside the machine lock files, so every worktree's jobs are
+visible to one reader. Logs are not computed results, so the cache rule doesn't apply. One folder per job, named by
+its id, `<UTC yyyymmdd-HHMMSS>-<short sha>-<check>` (the sha piece is `unresolved` for a ref that didn't resolve;
+`-2`, `-3` ... are appended when a job of the same second, sha and check exists):
+
+| File | What it holds |
+|---|---|
+| `pyrandom` | none (library) | nothing; CPython 3.9's `random.Random` reproduced exactly (MT19937, int seeds and the methods the plan generators call), so seeded parts don't move between the Python and Rust plans |
+| `seoul-check` | `python3 studio/context/seoul_plan.py --check` | `WORKERS_MAX` of the job's `studio/context/seoul_fork.py` (an error if missing) |
+| `spatial` | none (library) | nothing: one deterministic 3D index (a uniform grid over AABBs) for keep-outs and local checks |
+| `suites <name>...` | `python3 studio/gates/run_suites.py --only <n1> --only <n2> ...` (at least one name) | 0 (it takes its own) |
+| `wt/` | the detached worktree at the job's sha while the job runs (kept with `--keep`) |
+
+### The report
+
+```
+job <id>
+check <check> <args>
+sha <sha>
+exit <code>
+elapsed <n>s
+total FAIL lines <n>, distinct <m>
+<count> <normalized line>
+...
+```
+
+A FAIL line is a log line containing `FAIL` anywhere (as `grep FAIL` matches), not counting mjob's own `mjob: ` lines.
+Each is normalized by replacing every run of the characters `0-9`, `.` and `-` with `#`; the distinct lines are
+counted and sorted by count, highest first, then by text. This is the grouping of
+`grep FAIL <log> | sed -E 's/[0-9.-]+/#/g' | sort | uniq -c | sort -rn` (docs/BUILDER.md "Seoul plan runs").
+
+## Log and status formats
+
+### The run log
+
+A run's log holds its lines, then one final line with the run's exit code:
+
+```
+DONE exit <code>
+```
+
+This is the shell convention of `docs/BUILDER.md` ("A run is its own background job"), where a run's job ends with
+`echo "DONE exit $?" >> <log>`. `runlog::DONE_PREFIX` is `DONE exit `. A wait on the run ends on that line or when the
+run's process is gone; `runlog::wait_command(log, pid)` gives it:
+
+```
+until grep -q '^DONE exit' <log> || ! kill -0 <pid>; do sleep 5; done
+```
+
+### The status file
+
+`<log>.status` sits beside the log (the log's path plus `.status`) and holds one line, ended by a newline, with fields
+joined by `; ` in this order:
+
+```
+pid 4242; stage build; step 2 of 6; started 1762900000; elapsed 41s; sources loaded; done exit 0
+```
+
+- `pid <n>`: the run's process id.
+- `stage <name>`: the stage the run is in, `start` until it names one. A stage name is non-empty and holds no `; ` and
+  no line break.
+- `step <n> of <total>`: the step the run is on, 0 before the first.
+- `started <unix seconds>`: when the run started.
+- `elapsed <n>s`: seconds from the start to the line's last write. A status tool shows live elapsed as now minus
+  `started` while the run is going, and this value once it is done.
+- `sources loaded`: present once the run has loaded its sources, so editing them no longer affects it.
+- `done exit <code>`: present once the run has ended, always last.
+
+Each write is atomic: the line goes to `<log>.status.tmp` in the same folder, which is renamed over `<log>.status`, so a
+reader sees the old line or the new one, never part of one. Read the file once to probe a run (`docs/BUILDER.md` "No
+polling while you wait": a probe, not polling).

@@ -1,0 +1,112 @@
+//! A run's log file: the run's lines, then one final `DONE exit <code>` line, the shell convention of
+//! docs/BUILDER.md ("A run is its own background job"). A wait on the run ends on that line or on the run's exit
+//! ([`wait_command`]).
+
+use std::fs::{File, OpenOptions};
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+
+/// The start of a log's final line, followed by the run's exit code.
+pub const DONE_PREFIX: &str = "DONE exit ";
+/// Seconds between a wait's checks.
+pub const WAIT_POLL_SECONDS: u32 = 5;
+/// The end of each log line.
+const LINE_END: &str = "\n";
+/// Characters a path may hold and still go into a shell command unquoted.
+const SHELL_SAFE: &str = "/._-+:@%,=";
+/// Shell single quote, and how one is written inside a single-quoted word.
+const QUOTE: char = '\'';
+const QUOTED_QUOTE: &str = r#"'"'"'"#;
+
+/// A run's log, written line by line (each line reaches the file as it is written). The log is open in append mode,
+/// so lines from [`RunLog::writer`] handles (a child's output) and from the log itself stay in order and never
+/// overwrite each other.
+#[derive(Debug)]
+pub struct RunLog {
+    path: PathBuf,
+    file: File,
+}
+
+impl RunLog {
+    /// Creates (or empties) the log at `path` and opens it for appending.
+    pub fn create(path: impl Into<PathBuf>) -> io::Result<Self> {
+        let path = path.into();
+        File::create(&path)?;
+        let file = OpenOptions::new().append(true).open(&path)?;
+        Ok(Self { path, file })
+    }
+
+    /// Another append handle on the log, e.g. a child's stdout or stderr, or [`crate::machine_lock::Pool`]'s
+    /// output: its writes land at the log's end, after every line written before them.
+    pub fn writer(&self) -> io::Result<File> {
+        self.file.try_clone()
+    }
+
+    /// The log's path.
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Appends `text` as one line.
+    pub fn line(&mut self, text: &str) -> io::Result<()> {
+        self.file.write_all(format!("{text}{LINE_END}").as_bytes())
+    }
+
+    /// Appends the final line, [`DONE_PREFIX`] and `exit_code`, and closes the log.
+    pub fn finish(mut self, exit_code: i32) -> io::Result<()> {
+        self.line(&done_line(exit_code))?;
+        self.file.sync_all()
+    }
+}
+
+/// A log's final line for `exit_code`, without its newline.
+pub fn done_line(exit_code: i32) -> String {
+    format!("{DONE_PREFIX}{exit_code}")
+}
+
+/// The command a caller prints so a waiter ends on the log's DONE line or when the run `pid` is gone:
+/// `until grep -q '^DONE exit' <log> || ! kill -0 <pid>; do sleep 5; done`.
+pub fn wait_command(log: &Path, pid: u32) -> String {
+    let pattern = shell_quote(&format!("^{}", DONE_PREFIX.trim_end()));
+    let log = shell_quote(&log.to_string_lossy());
+    format!("until grep -q {pattern} {log} || ! kill -0 {pid}; do sleep {WAIT_POLL_SECONDS}; done")
+}
+
+/// `word` as one shell word: as is when every character is safe, else single-quoted.
+fn shell_quote(word: &str) -> String {
+    if !word.is_empty()
+        && word
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || SHELL_SAFE.contains(c))
+    {
+        return word.to_owned();
+    }
+    format!("{QUOTE}{}{QUOTE}", word.replace(QUOTE, QUOTED_QUOTE))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wait_command_matches_the_convention() {
+        assert_eq!(
+            wait_command(Path::new("/tmp/x/run.log"), 4242),
+            "until grep -q '^DONE exit' /tmp/x/run.log || ! kill -0 4242; do sleep 5; done"
+        );
+    }
+
+    #[test]
+    fn wait_command_quotes_odd_paths() {
+        assert_eq!(
+            wait_command(Path::new("/tmp/a b/it's.log"), 1),
+            r#"until grep -q '^DONE exit' '/tmp/a b/it'"'"'s.log' || ! kill -0 1; do sleep 5; done"#
+        );
+    }
+
+    #[test]
+    fn done_line_format() {
+        assert_eq!(done_line(0), "DONE exit 0");
+        assert_eq!(done_line(-1), "DONE exit -1");
+    }
+}

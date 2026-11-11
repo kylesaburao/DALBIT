@@ -19,9 +19,11 @@ roads, Below, the train and the deploy pack, plus GUST and Production (laser_aim
 holds NEEDLE, the roof and the Stadium.
 
 **Brief 60 in flight (2026-11-11 evening).**
-- **NOW: the train is on main 37ce675e (SeoulPlan ea47fef26d93); the Source-size check passed (1257/1257); b2 holds the
-  released MOONLIGHT turn (one writer for a1 to g, then one Sonnet Play). Keep, resolve, resume on any issue. Held until
-  it ends: other landings touching studio/build or studio/context (gameplay told; my g2-musicdj landing waits).**
+- **LIVE: brief 60 is in MOONLIGHT (404,612 parts, all stamps ea47fef26d93); the Play passed on the essentials; the
+  backups are deleted (s1's DalbitDistrict_Pre5o kept) and the turn has ended. Hold lifted (gameplay and b3 told).
+  b2 closing out (the 343 suites, README 33, build.md swap time, the Towers structural-flag drop 54,124 to 22,597 to
+  explain). My g2-musicdj landing is rerunning. A Sonnet helper is building the check-review inventory
+  (scratchpad/check-review/checks.md) for the user's block, warn or retire calls; then the lobby designs (item 17).**
 - b2's train `origin/b2-60-train` 69dd52fc (b2-60-rig 9d3d18c1 folded: Towers probe 32 PASS; gust_interior_test's
   TypeError is on deploy.md's second-pass suite list). Earlier train content, from 80dc526f: main 2be31e08, deploy.md (no rehearsal, one writer, Play in MOONLIGHT after
   the last section, backups kept until it passes), towerfix 3b5e466c, below 32290776 (dock off column lines; ramp at x
@@ -69,6 +71,10 @@ section's sibling build, trial diff, graft and gates as one short call from a ge
 verdict); `places.sh move` ending with the script-to-disk size and duplicate check; a generated expected-diff list from the
 live build stamps; a fixed console error gate for Play runs; and a `status` command from git, jobs and places instead of
 status messages. Built now (the user): project hooks that block rule violations, and `land.sh` for builders.
+Also queued (2026-11-11, from today's landing jam; for b4, in Rust): **landings judge a red suite against main**: a suite
+that fails on the branch also runs (or is read from mjob's cached result) on the branch's origin/main base; failing on
+both, it is main's known red and doesn't stop the landing (it's listed); failing only on the branch, it stops. Until it
+exists, branches whose listed suites are red on main come to the director to land by hand.
 Also queued (the user, 2026-11-11, after brief 60): **narrower test selection**: which_suites.py reads which Kit
 section (and which plan page) a change touches, so a Kit.Sound edit runs the sound and club suites, not seoul_plan_check
 (a one-line MusicDj change ran the whole Seoul plan suite); and **the computed-result cache** (`docs/ops/rules.md`

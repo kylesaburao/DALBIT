@@ -121,7 +121,7 @@ Each turn's route and expected changes are in deploy.md's turn sections. Only wh
   - **Route:** the whole-root swap: `Build5o.spawn("context", folder)`, polled, then `Build5o.swap("context", folder)`
     in `task.spawn`, polled. It carries the live SkyGarden across, so the SkyGarden is exempt from the diff. Backup
     `DalbitContext_Pre5o`; keep it (deploy.md's "then delete the backup" is overridden).
-  - **Expected:** `Skyline/ESE-mid` and its chunks at the new centre (910, -880). 49d853f6e (FALL_Z) changes no model.
+  - **Expected:** `Skyline/ESE-mid` and its chunks at the new centre (870, -920). 49d853f6e (FALL_Z) changes no model.
     Brief 52's 5 seats beyond the district's 178 may show here or in the garden; report where they are. Any other model
     in `S.diff(live, kit, true)` stops the turn.
 - **b. Site:** label `60b_Site`. Expected: deploy.md "b". Site's pages show "no change" from e23736d9 to main, so this
