@@ -90,9 +90,13 @@ Scope: the hall booth only (item 60). ECLIPSE keeps today's DECKS. Everything he
 - Cues aren't snapped to the beat. The ticks are there to aim at.
 
 **Hot cues (item 115).** Four pads per deck, numbered 1 to 4, under the deck screen.
-- **Why four.** Four pads of 83 px fit the 358 px deck column with 44 px targets and room for the cue time. On the phone
-  deck tab they fit as a 2 x 2 of 64 px. Eight would make every pad narrower than a 44 px target on the desktop panel.
-  A three-song turn needs about four marks a track: the intro, the drop, the break and the outro.
+- **Why four.**
+  - One row of four 83 px pads fills the 358 px deck column. Eight in one row would be about 38 px each, under the
+    44 px target.
+  - A second row of four would cost 52 px more (44 + 8), taking the panel to 536 of 720 px, 74% of the view.
+  - The phone deck tab has no width for eight: a 2 x 4 block of 44 px pads needs 200 px against the 2 x 2's 136 px,
+    and its control row has no 64 px to spare.
+  - A three-song turn needs about four marks a track: the intro, the drop, the break and the outro.
 - **Set.** Pressing an empty pad sets that hot cue at the playhead, whether the deck is playing or paused. Like CUE, it
   isn't snapped to the beat.
 - **Recall.** Pressing a set pad moves the deck there.
@@ -100,12 +104,12 @@ Scope: the hall booth only (item 60). ECLIPSE keeps today's DECKS. Everything he
   - Paused: the playhead moves there and the deck stays paused.
   - A recall re-anchors the deck at the press time, as every transport change does, inside the same 0 to 0.3 s press
     window (section 3).
-- **Clear.** One of these:
-  - Ctrl-click (Cmd-click on a Mac), which is the panel's fine modifier;
+- **Clear.** Only on a paused deck, by any of these:
+  - Ctrl-click (Cmd-click on a Mac);
   - LB held with A on a gamepad;
-  - on touch, a long press of 0.8 s on a set pad while the deck is paused. A press on a playing deck is always a recall,
-    so a long press can't clear a cue in the middle of a mix.
-  An empty pad ignores a clear.
+  - a long press of 0.8 s on touch.
+  On a playing deck a clear is ignored and the pad recalls instead. Ctrl and LB are also the panel's FINE modifiers,
+  so a DJ riding a fader can never clear a cue mid-mix. An empty pad ignores a clear.
 - **Keys.** None. Item 66 names the keyed controls, and the free keys are spoken for. One table in `MixConfig` would
   hold them if they're wanted later.
 - **What the server keeps.**

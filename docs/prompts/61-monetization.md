@@ -557,3 +557,11 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     and consistent alignment"): the pane's rows ran name and price together ("DRONE SHOW R$ 99") at one size, with the
     status words (FULL, IN ECLIPSE ONLY) floating mid-row instead of on the right edge under MOMENT. A standing UI
     principle now (`docs/ops/ui-loop.md`); every MOON and DJ board gets a pass for it.
+125. **Daylight contrast** (rec; the user, 2026-11-11): the panel glass darkens (grows more opaque) when the world behind
+    it is bright, so text and rings keep 4.5:1 and 3:1 in daylight without raising their alpha. House-wide; the glass
+    values are Kit.Display tokens.
+126. **Robux spends get their own colour** (the user's pick over the rec): MOON spends stay Brass; a Robux spend (passes,
+    products, MOON packs, moments) is a muted Robux green, about #3FA66B, with the R$ price on the button. A palette
+    addition for the HUD only (refines item 112).
+127. **Console is not a target now** (rec): desktop and phone, with gamepad on PC; TV sizes leave the screen-size matrix.
+    The UI's production metrics are `docs/ops/ui-loop.md` (from moon-judge-fable, applied at the user's word).
