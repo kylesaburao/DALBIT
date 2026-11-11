@@ -26,7 +26,8 @@
 --   front.release(player)             the mixer closed: the order waits again
 --   front.hooks                       the staff speech's and the NPC body's modules, filled by Work's watches
 --   front.attach(club)                the club's ClubFront found: its arrive and leaving slots filled, beatOf read for DROP
---   front.bindSync(sync)              the music's SoundSync found: each deck zone's RISER pad watched for a DROP
+--   front.bindSync(sync)              the music's SoundSync found: each deck zone's RISER pad watched for a DROP; the line
+--                                     chip's (the hall's) is no DROP while ctx.handed says the DJ line holds it
 --   front.destroy()                   the club's slots emptied again
 -- Types: FrontJobs, Worker, Ctx, Hooks.
 local Players = game:GetService("Players")
@@ -91,6 +92,7 @@ export type Ctx = {
 	held: () -> { [string]: boolean },
 	done: (player: Player, verb: string) -> (),
 	music: (zone: string) -> (string?, number?),
+	handed: (() -> boolean)?, -- the DJ line holds the line chip's deck (DeckHooks.hallClaimed): its DROP is off
 }
 export type FrontJobs = {
 	hooks: Hooks,
@@ -711,6 +713,9 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 			if zone ~= nil then
 				local name = W.Decks.PadAttribute .. zone .. F.PadSeparator .. F.DropPad
 				ctx.scope:add(sync:GetAttributeChangedSignal(name):Connect(function()
+					if chip.line == true and ctx.handed ~= nil and ctx.handed() then
+						return -- the DJ line's mixer pays its own JOBs: the hall's DROP is off
+					end
 					onPad(zone, sync:GetAttribute(name))
 				end))
 			end

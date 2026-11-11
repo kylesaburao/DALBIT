@@ -30,6 +30,7 @@ export type Chip = {
 	role: string?,
 	fade: boolean?, -- a deck with CROSSFADE (the hall's: its music overlaps its tracks; ECLIPSE's saved shows follow one track at a time)
 	seat: boolean?, -- a seat chip: no roster entry stands behind it (the player takes a seat the club clears); its role is given
+	line: boolean?, -- the chip a DJ line takes over (the hall's: DeckHooks.claimHall); its press joins the line while claimed
 }
 export type VerbEntry = { kind: string?, word: string, deliver: string?, stat: string? }
 export type Clock = {
@@ -95,6 +96,7 @@ export type Config = {
 	Chips: { Chip },
 	Open: string,
 	Full: string,
+	JoinLine: string,
 	Verbs: { [string]: VerbEntry },
 	OfferWords: { [string]: string },
 	HoldSeconds: number,
@@ -244,6 +246,7 @@ local function chips(kit: KitView): { Chip }
 			uniform = "Dj",
 			deck = "Dj",
 			fade = true,
+			line = true,
 		},
 		{
 			id = "EclipseDj",
@@ -586,6 +589,7 @@ local function decks(kit: KitView): Decks
 			NotOn = "NOT ON THE DECKS",
 			Closed = "THE BOOTH IS BUSY",
 			NoFade = "NO CROSSFADE HERE",
+			Handed = "THE MIXER HAS THE DECK",
 		},
 	}
 end
@@ -654,7 +658,7 @@ local function clientDerived(client: { [string]: ClientValue }, c: Config, kit: 
 	-- RequestGap apart never meet a timer jitter's drop (as Kit.Profile.Client.ServerGap)
 	client.ServerGap = kit.Settings.Client.ChangeGap * kit.Profile.Client.ServerGapShare
 	client.HoldSeconds, client.StationReach, client.Tick = c.HoldSeconds, c.StationReach, c.Tick
-	client.Open, client.Full = c.Open, c.Full
+	client.Open, client.Full, client.JoinLine = c.Open, c.Full, c.JoinLine
 	client.Groups = table.concat(c.Groups, ",")
 	for group, word in c.GroupWords do
 		client[Prefix.Group .. group] = word
@@ -742,6 +746,8 @@ function WorkConfig.build(kit: KitView, plan: PlanView): Config
 		Chips = chips(kit),
 		Open = "OPEN",
 		Full = "FULL",
+		-- the line chip's word while a DJ line holds the hall (WorkNames.State.Line): a press joins the line
+		JoinLine = "JOIN DJ LINE",
 		Verbs = verbTable,
 		-- the words of the prompts a held GRILL FOR GUESTS shows at the table (WorkNames.Offer's Turn, Take and GrillDone)
 		OfferWords = { [Offer.Turn] = "TURN", [Offer.Take] = "TAKE", [Offer.GrillDone] = "DONE" },

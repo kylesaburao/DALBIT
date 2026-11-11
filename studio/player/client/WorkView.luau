@@ -15,7 +15,8 @@
 --   rules.groups(view) -> { Group }        the WORK panel: each group in T.Groups' order with its chips { id, word, state,
 --                                          look (a HudNames state: Lit the chip on shift, Rest an OPEN chip, Unavailable
 --                                          a FULL or a LOCKED chip: T.Locked), tap (a Tap name, or nil) }; a group without
---                                          chips left out
+--                                          chips left out. A chip in N.State.Line (a DJ line holds it) reads T.JoinLine at
+--                                          rest and its tap is ClockIn from any shift (the server sends it to the line)
 --   rules.shiftWord(view) -> string?       the ON SHIFT pill's role word: the chip's word, with the rank word before it
 --                                          (T.RankFormat) when the State carries one
 --   rules.chipWord(id) -> string?          a chip's word
@@ -340,13 +341,20 @@ function WorkView.new(N: Names, T: Values, chips: { ChipRow }): Rules
 				local c = byId[s.id]
 				if c ~= nil and c.group == group then
 					local locked = s.lock ~= nil
+					local isLine = s.state == N.State.Line and not locked
 					local isOpen = s.state == N.State.Open and not locked
-					local look = chipLook(s.id == current, isOpen)
+					local look = chipLook(s.id == current, isOpen or isLine)
 					local tap: string? = nil
-					if isOpen and s.id ~= current then
+					if isLine and s.id ~= current then
+						tap = TAP.ClockIn -- joining the line keeps the shift the player is on
+					elseif isOpen and s.id ~= current then
 						tap = if current ~= nil then TAP.Switch else TAP.ClockIn
 					end
-					local state = if locked then T.Locked elseif isOpen then T.Open else T.Full
+					local state = if locked
+						then T.Locked
+						elseif isLine then T.JoinLine
+						elseif isOpen then T.Open
+						else T.Full
 					local entry: GroupChip = { id = s.id, word = c.word, state = state, look = look, tap = tap }
 					table.insert(g.chips, entry)
 				end

@@ -1,0 +1,250 @@
+--!strict
+-- Offline tests for the DJ line's seams: DeckHooks' shift seam (attachWork and its forwards), its hall claim, its line and
+-- remove forwards and Outcome, and DeckSeats (the seam Work.server attaches) over fakes of WorkShifts and WorkAccess. Run
+-- from the repo root:
+--     luau studio/services/ServerScriptService/DalbitWork/tests/deckseats.luau
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails. WorkShifts, Decks and
+-- Work.server need the Roblox runtime, so the wiring that calls these is checked in Studio; what they decide is here.
+local DeckHooks = require("../DeckHooks")
+local DeckSeats = require("../DeckSeats")
+local WorkNames = require("../../../ReplicatedStorage/DalbitWork/WorkNames")
+local WorkRules = require("../../../ReplicatedStorage/DalbitWork/WorkRules")
+
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(function()
+		fn()
+	end)
+	if ok then
+		passed += 1
+		print("ok    " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function eq(actual: any, expected: any, what: string?)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what or "value", tostring(expected), tostring(actual)), 2)
+	end
+end
+
+local warned: { string } = {}
+DeckHooks.warn = function(message: string)
+	table.insert(warned, message)
+end
+
+local playerA = { Name = "A", UserId = 1 } :: any
+local playerB = { Name = "B", UserId = 2 } :: any
+local AT = { 0, 0, 0 }
+local HALL = { id = "HallDj", group = "Club", word = "HALL DJ", names = { "HallDj" }, jobs = {}, uniform = "Dj" } :: any
+HALL.deck, HALL.line, HALL.role = "Dj", true, WorkNames.Role.Dj
+local ECLIPSE = { id = "EclipseDj", group = "Club", word = "ECLIPSE DJ", names = { "EclipseDj" }, jobs = {} } :: any
+ECLIPSE.uniform, ECLIPSE.deck, ECLIPSE.seat, ECLIPSE.role = "Dj", "Club", true, WorkNames.Role.Dj
+local COOK = { id = "Cook", group = "Kitchen", word = "COOK", names = { "Cook" }, jobs = {}, uniform = "Apron" } :: any
+COOK.role = "Cook"
+
+-- a DeckSeats over a fresh book, with each ctx call recorded
+local function seats()
+	local book = WorkRules.new()
+	local log = { seats = {}, outs = {}, done = {}, said = {} } :: any
+	local ctx = {
+		book = book,
+		chipById = { HallDj = HALL, EclipseDj = ECLIPSE, Cook = COOK },
+		seat = function(player: any, chip: any, retire: boolean): boolean
+			table.insert(log.seats, { player = player, chip = chip.id, retire = retire })
+			local name = if retire then chip.names[1] else string.format(WorkNames.SeatName, chip.id, player.UserId)
+			return WorkRules.seat(book, player, chip, name, 0, AT) ~= nil
+		end,
+		clockOut = function(player: any, line: string?, why: string?)
+			table.insert(log.outs, { player = player, line = line, why = why })
+			WorkRules.clockOut(book, player)
+		end,
+		mayRole = function(player: any, role: string): boolean
+			return player == playerA and role == WorkNames.Role.Dj
+		end,
+		done = function(player: any, verb: string)
+			table.insert(log.done, { player = player, verb = verb })
+		end,
+		say = function(key: string, _message: string)
+			table.insert(log.said, key)
+		end,
+	}
+	return DeckSeats.new(ctx), book, log
+end
+
+-- ---------------------------------------------------------------- DeckHooks
+test("Outcome: Completed, Forfeit and Left, distinct and frozen", function()
+	-- catches a missing outcome or one the binding system could change
+	local O = DeckHooks.Outcome
+	assert(O.Completed ~= nil and O.Forfeit ~= nil and O.Left ~= nil, "every outcome named")
+	assert(O.Completed ~= O.Forfeit and O.Forfeit ~= O.Left and O.Completed ~= O.Left, "outcomes distinct")
+	assert(table.isfrozen(O), "Outcome frozen")
+end)
+
+test("shift forwards: false or a no-op with one warn each until Work attaches", function()
+	-- catches a forward that throws or pays with nothing attached, or warns on every call
+	table.clear(warned)
+	eq(DeckHooks.seat(playerA, HALL.id, true), false, "seat")
+	eq(DeckHooks.job(playerA), false, "job")
+	eq(DeckHooks.active(playerA), false, "active")
+	eq(DeckHooks.may(playerA, WorkNames.Role.Dj), false, "may")
+	DeckHooks.unseat(playerA, nil, DeckHooks.Outcome.Left)
+	eq(#warned, 5, "one warn per call")
+	DeckHooks.seat(playerA, HALL.id, true)
+	DeckHooks.job(playerA)
+	eq(#warned, 5, "no second warn")
+end)
+
+test("attachWork: forwards each call; a stale detach leaves a newer attach alone", function()
+	-- catches a forward that drops its arguments, or an old detach that clears the seam Work attached after it
+	local calls: { string } = {}
+	local function fake(tag: string): DeckHooks.WorkSeam
+		return {
+			seat = function(_p, chipId, retire)
+				table.insert(calls, tag .. ":seat:" .. chipId .. ":" .. tostring(retire))
+				return true
+			end,
+			unseat = function(_p, line, outcome)
+				table.insert(calls, tag .. ":unseat:" .. tostring(line) .. ":" .. outcome)
+			end,
+			job = function()
+				table.insert(calls, tag .. ":job")
+				return true
+			end,
+			active = function()
+				return true
+			end,
+			may = function(_p, role)
+				return role == WorkNames.Role.Dj
+			end,
+		}
+	end
+	local detachOld = DeckHooks.attachWork(fake("old"))
+	local detachNew = DeckHooks.attachWork(fake("new"))
+	detachOld()
+	eq(DeckHooks.seat(playerA, HALL.id, false), true, "seat")
+	DeckHooks.unseat(playerA, "BYE", DeckHooks.Outcome.Forfeit)
+	eq(DeckHooks.job(playerA), true, "job")
+	eq(DeckHooks.active(playerA), true, "active")
+	eq(DeckHooks.may(playerA, WorkNames.Role.Dj), true, "may Dj")
+	eq(DeckHooks.may(playerA, "Cook"), false, "may Cook")
+	eq(calls[1], "new:seat:HallDj:false")
+	eq(calls[2], "new:unseat:BYE:" .. DeckHooks.Outcome.Forfeit)
+	eq(calls[3], "new:job")
+	detachNew()
+	eq(DeckHooks.active(playerA), false, "detached")
+end)
+
+test("claimHall: claimed until unclaimed; a stale unclaim leaves a newer claim alone", function()
+	-- catches a claim that never ends, or an old unclaim that frees the hall a newer claim holds
+	eq(DeckHooks.hallClaimed(), false, "nothing claimed")
+	local unclaimOld = DeckHooks.claimHall()
+	eq(DeckHooks.hallClaimed(), true, "claimed")
+	local unclaimNew = DeckHooks.claimHall()
+	unclaimOld()
+	eq(DeckHooks.hallClaimed(), true, "the newer claim holds")
+	unclaimNew()
+	eq(DeckHooks.hallClaimed(), false, "unclaimed")
+	unclaimNew()
+	eq(DeckHooks.hallClaimed(), false, "a second unclaim is a no-op")
+end)
+
+test("line and remove: forwarded to the bound handlers; refused with one warn while none is bound", function()
+	-- catches a press that throws or claims success with no DJ line bound, or a remove that loses its bar flag
+	table.clear(warned)
+	eq(DeckHooks.line(playerA), false, "no handler")
+	DeckHooks.remove(playerB, true)
+	DeckHooks.line(playerA)
+	eq(#warned, 2, "one warn per call")
+	local got: { any } = {}
+	local unbind = DeckHooks.bind({
+		line = function(p)
+			table.insert(got, p)
+		end,
+		remove = function(staff, bar)
+			table.insert(got, staff)
+			table.insert(got, bar)
+		end,
+	})
+	eq(DeckHooks.line(playerA), true, "bound")
+	DeckHooks.remove(playerB, true)
+	eq(got[1], playerA)
+	eq(got[2], playerB)
+	eq(got[3], true, "bar")
+	unbind()
+	eq(DeckHooks.line(playerA), false, "unbound")
+end)
+
+-- ---------------------------------------------------------------- DeckSeats
+test("seat: the line chip only; another shift ended first; the same chip is true at once", function()
+	-- catches a seat on ECLIPSE's or a cook's chip, a player booked on two shifts, or a reseat that books again
+	local s, book, log = seats()
+	eq(s.seat(playerA, ECLIPSE.id, true), false, "ECLIPSE's chip is untouched")
+	eq(s.seat(playerA, COOK.id, true), false, "no deck")
+	eq(s.seat(playerA, "Nowhere", true), false, "no chip")
+	eq(#log.seats, 0, "nothing booked")
+	WorkRules.seat(book, playerA, COOK, "Cook", 0, AT)
+	eq(s.seat(playerA, HALL.id, true), true, "seated")
+	eq(#log.outs, 1, "the cook shift ended first")
+	eq(log.outs[1].why, nil, "a plain clock-out")
+	eq(book.shifts[playerA].chip, HALL.id)
+	eq(s.seat(playerA, HALL.id, true), true, "already on it")
+	eq(#log.seats, 1, "not booked again")
+end)
+
+test("seat: retireNpc false books beside the stepped-aside NPC, so a second DJ never meets FULL", function()
+	-- catches the one-name chip refusing the back-to-back or incoming DJ
+	local s, book = seats()
+	eq(s.seat(playerA, HALL.id, true), true, "the first DJ")
+	eq(s.seat(playerB, HALL.id, false), true, "the second DJ")
+	eq(book.shifts[playerB].name, string.format(WorkNames.SeatName, HALL.id, playerB.UserId))
+	eq(book.shifts[playerB].seat, true, "a seat")
+	eq(book.shifts[playerB].role, WorkNames.Role.Dj, "works as Dj")
+end)
+
+test("unseat: Completed and Forfeit carry their ClockOut reason, Left none; off a DJ shift nothing", function()
+	-- catches an outcome lost on the way to the profile (a Forfeit paid, a Completed held to the bar)
+	local s, book, log = seats()
+	s.unseat(playerA, nil, DeckHooks.Outcome.Completed)
+	eq(#log.outs, 0, "off shift: nothing ended")
+	eq(log.said[1], "unseat:off")
+	local cases: { { any } } = {
+		{ DeckHooks.Outcome.Completed, WorkNames.ClockOutWhy.Completed },
+		{ DeckHooks.Outcome.Forfeit, WorkNames.ClockOutWhy.Forfeit },
+		{ DeckHooks.Outcome.Left, nil },
+		{ "Strange", nil },
+	}
+	for i, case in cases do
+		s.seat(playerA, HALL.id, true)
+		s.unseat(playerA, "LINE", case[1])
+		eq(log.outs[i].why, case[2], tostring(case[1]))
+		eq(log.outs[i].line, "LINE", "the line")
+		eq(book.shifts[playerA], nil, "ended")
+	end
+	eq(log.said[#log.said], "unseat:Strange", "an unknown outcome is warned")
+end)
+
+test("job and active: on a DJ shift only; job pays the DECKS verb; may is the role lock", function()
+	-- catches a JOB paid off shift or to a cook, or the role lock skipped
+	local s, book, log = seats()
+	eq(s.job(playerA), false, "off shift")
+	eq(s.active(playerA), false)
+	WorkRules.seat(book, playerB, COOK, "Cook", 0, AT)
+	eq(s.job(playerB), false, "a cook earns no DJ JOB")
+	eq(s.active(playerB), false)
+	s.seat(playerA, HALL.id, true)
+	eq(s.active(playerA), true)
+	eq(s.job(playerA), true)
+	eq(#log.done, 1)
+	eq(log.done[1].verb, WorkNames.Verb.Decks)
+	eq(s.may(playerA, WorkNames.Role.Dj), true, "unlocked")
+	eq(s.may(playerB, WorkNames.Role.Dj), false, "locked")
+end)
+
+print(string.format("\n%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("deckseats tests failed: " .. table.concat(failed, "; "))
+end

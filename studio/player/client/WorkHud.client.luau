@@ -200,7 +200,7 @@ task.spawn(function()
 	for _, c in config.Chips do
 		wordW = math.max(wordW, HudText.width(c.word, HudText.Size.Chip))
 	end
-	for _, w in { config.Open, config.Full, T.Locked, T.PassUnavailable, T.Unlock, T.PassWord } do
+	for _, w in { config.Open, config.Full, T.JoinLine, T.Locked, T.PassUnavailable, T.Unlock, T.PassWord } do
 		stateW = math.max(stateW, HudText.width(w, HudText.Size.Chip))
 	end
 	for key, lock in Kit.Profile.RoleLocks do

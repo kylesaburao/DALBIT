@@ -10,8 +10,8 @@
 --   WorkClientNames.Side.<s>     where a panel stands: Centre (the screen's) or Left (its left edge's middle)
 --   WorkClientNames.Pill.<p>     the top centre pills' names: OnShift and Line
 --   WorkClientNames.Pick.<k>     what a tap on the PASS card picks: Plate or Ticket
---   WorkClientNames.Tap.<t>      what a tap on a WORK chip does: ClockIn (an OPEN chip off shift) or Switch (an OPEN chip
---                                on another shift: clock out, then in)
+--   WorkClientNames.Tap.<t>      what a tap on a WORK chip does: ClockIn (an OPEN chip off shift, or JOIN DJ LINE) or
+--                                Switch (an OPEN chip on another shift: clock out, then in)
 --   WorkClientNames.Audio.<a>    the instances DecksFx makes beside a zone's music player: Filter, Echo
 --   WorkClientNames.Pad.<p>      the pads DecksFx gives a sound (Filter, Echo); WorkClientNames.Fx.<f> the names of its sound
 --                                values after WorkNames.Prefix.Fx (FilterType, FilterHigh, FilterLow, EchoDelay,
@@ -89,6 +89,7 @@ local WorkClientNames = table.freeze({
 		"TableColumns",
 		"Open",
 		"Full",
+		"JoinLine",
 		"Groups",
 		"OnShift",
 		"RankFormat",

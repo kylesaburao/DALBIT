@@ -40,6 +40,11 @@
 -- (mixed is true when the deck's own pick started, the change ctx.done counts, false for a shuffle or a staff skip or pick;
 -- never for a pause); padFired(player, zone, pad, at) when a pad is accepted, at the server time set on its attribute;
 -- stopped(player) once when a player who held a deck stops (clock-out, idle clock-out, the club taking the deck back, leaving).
+-- Handed (Ctx.handed, optional; Work.server passes DeckHooks.hallClaimed): while it says true, the line chip's deck
+-- (WorkConfig.Chips' line: the hall's) belongs to the DJ line's mixer: its view is nil (no DECKS panel), NEXT, SKIP, the
+-- pads and CROSSFADE are refused (DeckRefusal.Handed), its track changes count nothing and plan no pick, and its
+-- CROSSFADE is off the zone (set again when the hand ends while the player still works it); HYPE still fires
+-- (DeckHooks.hype). With no handed, or while it says false, the deck is exactly as above.
 -- Types: Ctx, DeckView, Decks.
 -- ECLIPSE's deck (the seat chip, WorkConfig's EclipseDj) goes through the same Playlists.pick and Playlists.skip as the
 -- hall's: both zones play one track at a time on the zone's shared clock (Track and TrackStart on its player), and the
@@ -84,6 +89,7 @@ export type Ctx = {
 	played: ((player: Player, zone: string, key: string, start: number, mixed: boolean) -> ())?,
 	padFired: ((player: Player, zone: string, pad: string, at: number) -> ())?,
 	stopped: ((player: Player) -> ())?,
+	handed: (() -> boolean)?, -- the DJ line holds the line chip's deck (DeckHooks.hallClaimed)
 }
 export type DeckView = DeckRules.View
 export type Decks = {
@@ -106,6 +112,8 @@ type On = {
 	seenStart: number?,
 	wasPaused: boolean,
 	token: number, -- a planned pick is dropped when this moves on
+	line: boolean, -- the line chip's deck (the hall's): the DJ line's mixer takes it over while handed
+	wasHanded: boolean, -- the last step saw it handed: its CROSSFADE is off the zone
 }
 
 local Decks = {}
@@ -178,8 +186,37 @@ function Decks.new(ctx: Ctx): Decks
 		end)
 	end
 
+	local function isHanded(d: On): boolean
+		return d.line and ctx.handed ~= nil and ctx.handed()
+	end
+
+	-- a handed deck follows the zone's track without counting or picking; its CROSSFADE leaves the zone as the hand begins
+	-- and comes back as it ends. True while handed
+	local function stepHanded(d: On, track: string?, start: number?): boolean
+		if isHanded(d) then
+			d.seenTrack, d.seenStart = track, start
+			d.deck.next, d.deck.picked = nil, nil
+			d.token += 1 -- a pick planned before the hand is dropped
+			if not d.wasHanded and d.fades and playlists ~= nil then
+				playlists.fade(d.zone, nil)
+			end
+			d.wasHanded = true
+			return true
+		end
+		if d.wasHanded then
+			d.wasHanded = false
+			if d.fades and playlists ~= nil then
+				playlists.fade(d.zone, d.deck.fade)
+			end
+		end
+		return false
+	end
+
 	local function stepOne(player: Player, d: On, now: number)
 		local track, start, length, paused = music(d.zone)
+		if stepHanded(d, track, start) then
+			return
+		end
 		if DeckRules.changed(d.seenTrack, d.seenStart, track, start, d.deck.picked) then
 			d.seenTrack, d.seenStart = track, start
 			d.token += 1 -- a pick planned for the old track is dropped
@@ -211,7 +248,7 @@ function Decks.new(ctx: Ctx): Decks
 		end
 		local track, startAt, _, paused = music(zone)
 		local fade = if chip.fade == true then D.Fade.Default else nil
-		on[player] = {
+		local d: On = {
 			zone = zone,
 			seat = chip.seat == true,
 			fades = chip.fade == true,
@@ -220,8 +257,13 @@ function Decks.new(ctx: Ctx): Decks
 			seenStart = startAt,
 			wasPaused = paused ~= nil,
 			token = 0,
+			line = chip.line == true,
+			wasHanded = false,
 		}
-		if fade ~= nil and playlists ~= nil then
+		on[player] = d
+		if isHanded(d) then
+			d.wasHanded = true -- the DJ line's mixer has the zone: no CROSSFADE set on it
+		elseif fade ~= nil and playlists ~= nil then
 			playlists.fade(zone, fade)
 		end
 	end
@@ -235,7 +277,7 @@ function Decks.new(ctx: Ctx): Decks
 
 	-- the deck's CROSSFADE off the zone: it is the deck's while the player works it, and the zone is gapless again after
 	local function unfade(d: On)
-		if d.fades and playlists ~= nil then
+		if d.fades and not d.wasHanded and playlists ~= nil then
 			playlists.fade(d.zone, nil)
 		end
 	end
@@ -278,8 +320,8 @@ function Decks.new(ctx: Ctx): Decks
 
 	local function view(player: Player): DeckView?
 		local d = on[player]
-		if d == nil then
-			return nil
+		if d == nil or isHanded(d) then
+			return nil -- a handed deck shows no DECKS panel: the DJ line's mixer is the player's
 		end
 		local track, startAt, length, paused = music(d.zone)
 		local list: { string } = if playlists ~= nil then playlists.list(d.zone) or {} else {}
@@ -363,7 +405,9 @@ function Decks.new(ctx: Ctx): Decks
 			return false, Refusal.NotOn
 		end
 		local ok, reason: string? = true, nil
-		if verb == Verb.Pad then
+		if verb ~= Verb.Hype and isHanded(d) then
+			return false, Refusal.Handed
+		elseif verb == Verb.Pad then
 			ok, reason = pad(player, d, value)
 		elseif verb == Verb.Hype then
 			ok, reason = hype(d)
