@@ -25,6 +25,10 @@
 --     ProfileApi.grantPlay(player, id, points, word) -> boolean     as grantFixed, multiplied (VIP 1.5x, DOUBLE MOON 2x,
 --                           both 3x, STAFF none; rounded to the nearest whole, halves up)
 --     ProfileApi.grantTitle(player, titleId) -> boolean             an earned Catalogue title, owned from then on
+--     ProfileApi.bump(player, stat, delta) -> boolean               a counted stat with no MOON: delta (a whole number
+--                           above 0) more of a Kit.Profile.Counters name (greatSets and the like), in the session ledger
+--                           like a grant's counter; fires stat, and an earned title the count reaches is owned from then
+--                           on; false with a warning for an unknown stat, a bad delta or a player with no loaded profile
 --   Saved sections
 --     ProfileApi.section(player, name) -> { [string]: any }?        the section's saved table (a copy), nil when none
 --     ProfileApi.setSection(player, name, data) -> boolean          save a JSON-safe table; the last write in a session
@@ -64,6 +68,7 @@ export type Backend = {
 	section: (player: Player, name: string) -> { [string]: any }?,
 	setSection: (player: Player, name: string, data: { [string]: any }) -> boolean,
 	read: (player: Player) -> Read?,
+	bump: (player: Player, stat: string, delta: number) -> boolean,
 }
 
 ProfileApi.Kind = ProfileKinds.Kind
@@ -111,6 +116,14 @@ function ProfileApi.grantTitle(player: Player, titleId: string): boolean
 		return false
 	end
 	return backend.grantTitle(player, titleId)
+end
+
+function ProfileApi.bump(player: Player, stat: string, delta: number): boolean
+	if backend == nil then
+		unbound("bump")
+		return false
+	end
+	return backend.bump(player, stat, delta)
 end
 
 function ProfileApi.section(player: Player, name: string): { [string]: any }?
