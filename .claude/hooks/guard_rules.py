@@ -62,7 +62,6 @@ GIT_WRITES_PATH = {"checkout", "restore", "reset", "rm", "mv", "merge-file", "ch
 INTERPRETERS = re.compile(r"^(python[0-9.]*|pypy[0-9.]*|node|ruby|perl|osascript)$", re.IGNORECASE)
 INLINE_FLAGS = {"-c", "-e", "-E"}
 SHELL_NOT_RUN = {"c", "n"}  # shell flags: run a string instead of the script, or only parse it
-READER_SCRIPTS = {"which_suites.py"}  # repo tools that only read a path they are given
 MODULE_FLAG = "-m"
 CODE_WRITES = re.compile(r"""open\([^)]*,\s*(?:mode\s*=\s*)?['"][rbt]*[wax+][wax+rbt]*['"]|write_text|write_bytes|(?<!stdout)(?<!stderr)\.write\(|"""
                          r"""json\.dump\(|os\.replace|"""
@@ -288,7 +287,7 @@ def _gate_write(cmd: Command) -> str | None:
             if any(os.path.basename(p) in code for p in PROTECTED) and CODE_WRITES.search(code):
                 return _gate_reason(f"inline {name} code that writes the gate's file")
         elif script is not None and os.path.basename(script) not in {os.path.basename(GATE_SCRIPT),
-                                                                     os.path.basename(MERGE_SCRIPT), *READER_SCRIPTS}:
+                                                                     os.path.basename(MERGE_SCRIPT)}:
             positional = _positionals(rest)
             for k, a in enumerate(positional):
                 if _protected(a, cwd) and not (k == 0 and module):

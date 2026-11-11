@@ -206,7 +206,7 @@ def cases(fx: dict) -> list[tuple]:
         ("checkout docs folder in main, no --", bash("git checkout docs"), m, ALLOW),
         ("restore studio file in main", bash("git restore studio/npc"), m, DENY),
         ("restore . in main", bash("git restore ."), m, DENY),
-        ("which_suites given the baseline", bash(f"python3 studio/gates/which_suites.py --files {base}"), w, ALLOW),
+        ("which_suites given the baseline", bash(f"tools/rs/bin/which_suites --files {base}"), w, ALLOW),
         # a missing hook file lets every call through (Python's exit 2 for it would block)
         ("hook file missing", bash(f"python3 {gate} --rebaseline --allow-raise", **BG), w, ALLOW,
          {PROJECT_DIR_ENV: fx["root"]}),
