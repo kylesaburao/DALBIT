@@ -25,7 +25,10 @@ The joint, in plan studs about the drum's centre (ctx.root):
 
 API (plan studs; z above the street; polygons counter-clockwise)
     Joint(collar, shaft, centre, bearing): a tower at its joint. bearing is the joint's axis in plan degrees about
-        ctx.root (its gallery's, seoul_towers_joint.joint's bearing), not the tower's slid placement bearing.
+        ctx.root (its gallery's, seoul_towers_joint.joint's bearing), not the tower's slid placement bearing. The
+        collar and shaft outlines must be convex at the street (the ray and offset rules read them so); every function
+        below raises ValueError naming the outline when one is not (convex(joint)).
+    convex(joint) -> Joint: the joint with its outlines counter-clockwise, ValueError when one is not convex.
     end_rays(joint) -> (lo, hi): the end rays' plan degrees.
     block_z(ctx) -> (z0, z1): the block's soffit (the neck's top) and top (DRUM_TOP); joint_head(ctx) -> the passage's
         head (JOINT_HEAD).
@@ -58,6 +61,7 @@ sys.path.insert(0, str(HERE))
 import seoul_rows as SR  # noqa: E402
 import seoul_stadium_checks as sc  # noqa: E402
 import seoul_stadium_dims as dims  # noqa: E402
+import seoul_stadium_geom as geom  # noqa: E402
 import seoul_stadium_wall_dims as WD  # noqa: E402
 import seoul_towerkit_sink as SK  # noqa: E402
 import seoul_towerkit_spec as SP  # noqa: E402
@@ -131,6 +135,10 @@ def _hit(poly: Sequence[Point], root: Point, deg: float, side: int, what: str) -
     return hits[side]
 
 
+def convex(joint: Joint) -> Joint:
+    return joint._replace(collar=geom.convex_ccw(joint.collar, "collar"), shaft=geom.convex_ccw(joint.shaft, "shaft"))
+
+
 def end_rays(joint: Joint) -> tuple[float, float]:
     return joint.bearing - HALF_DEG, joint.bearing + HALF_DEG
 
@@ -152,6 +160,7 @@ def _breaks(ctx: Any, joint: Joint, polys: Sequence[Sequence[Point]]) -> list[fl
 
 def block_pieces(ctx: Any, joint: Joint) -> list[list[Point]]:
     """The module docstring's block_pieces."""
+    joint = convex(joint)
     root = _root(ctx)
     line = WD.joint_line(ctx)
     out = []
@@ -169,6 +178,7 @@ def block_pieces(ctx: Any, joint: Joint) -> list[list[Point]]:
 
 
 def cheeks(ctx: Any, joint: Joint) -> list[Cheek]:
+    joint = convex(joint)
     root = _root(ctx)
     line = WD.joint_line(ctx)
     return [Cheek(a, _at(root, a, _hit(line, root, a, 1, "joint line")),
@@ -198,6 +208,7 @@ def _edge_of(poly: Sequence[Point], p: Point) -> int:
 
 def _sides(ctx: Any, joint: Joint) -> list[tuple[float, Point, Point, Point]]:
     """Per end ray (lo, hi): (deg, the collar's corner, the opening's side on the face, the shaft's point)."""
+    joint = convex(joint)
     root = _root(ctx)
     corners = [(a, _at(root, a, _hit(joint.collar, root, a, 0, "collar"))) for a in end_rays(joint)]
     edges = {_edge_of(joint.collar, c) for _, c in corners}
