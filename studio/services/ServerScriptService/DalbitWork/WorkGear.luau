@@ -27,9 +27,8 @@
 -- and ToolPose's hold pose plays; put away, the weld goes and the pose stops unless another Tool is in hand.
 --
 -- The TRAY's set: TRAY out calls StaffBus.unstow(player) and TRAY put away StaffBus.stow(player, tool) at once, on the
--- Tool's own Equipped and Unequipped (Life's TrayCarry hand rides inside the Tool while stowed). Taking the TRAY back,
--- and the character's removal with a set stowed in it, unstow first, so the set outlives the Tool and the next
--- character's TRAY picks it up. The tray flag (ToolPose.ATTR.Tray on the character) is LifeHands': while it is set the
+-- Tool's own Equipped and Unequipped (Life's TrayCarry hand rides inside the Tool while stowed). Taking the TRAY back
+-- unstows first, so the set outlives the Tool; at a respawn LifeHands keeps the set itself (StaffBus.bodyGone). The tray flag (ToolPose.ATTR.Tray on the character) is LifeHands': while it is set the
 -- TRAY's own board hides, and when it clears with a work Tool in hand the hold pose plays again.
 --
 --   WorkGear.start(deps) -> Gear     deps: Deps below. gear.destroy() takes every kit back and ends every connection
@@ -551,20 +550,6 @@ function WorkGear.start(d: Deps): Gear
 		end
 		local made: Record = { kit = {}, held = {}, charScope = Scope.new(), scope = Scope.new() }
 		records[player] = made
-		-- a set stowed in the TRAY (put away, the Tool holding more than its own model) is unstowed before the Backpack
-		-- goes, so LifeHands keeps it as for a removed character
-		made.scope:add(player.CharacterRemoving:Connect(function()
-			local h = made.held[Names.Tool.Tray]
-			if h == nil or h.tool.Parent == player.Character then
-				return
-			end
-			for _, child in h.tool:GetChildren() do
-				if child ~= h.model then
-					stowCall(player, h, true)
-					return
-				end
-			end
-		end))
 		made.scope:add(player.CharacterAdded:Connect(function(char: Model)
 			watchCharacter(player, made, char)
 			fill(player, made)

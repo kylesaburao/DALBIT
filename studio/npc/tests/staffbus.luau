@@ -180,6 +180,30 @@ test("stow: a stowed hand is not stepped while its job holds; out again it re-gr
 	eq(w.gripped, grips + 1, "out again: gripped on the next step")
 end)
 
+-- catches: a stowed set dying with its TRAY Tool at a respawn, or a hand left marked stowed in a Tool that is gone
+test("bodyGone: a stowed set survives the character's removal and is gripped again at the new body", function()
+	local book, sets, w = StaffBus.new(), {}, trayWorld({ [7] = 2 })
+	local a = { id = 7 }
+	StaffBus.hold(book, "p1", a, stepFor({ a }), sets, w.ops)
+	StaffBus.stowHand(book, "p1", "TrayTool")
+	for _, t in sets[7].trays do
+		t.parent = "TrayTool"
+	end
+	local loosed, grips = w.loosed, w.gripped
+	StaffBus.bodyGone(book, "p1", w.ops)
+	eq(w.loosed, loosed + 2, "both boards taken out of the Tool")
+	eq(sets[7].trays[1].parent, nil, "no board left in the Tool")
+	local holder = StaffBus.handOf(book, "p1")
+	eq(holder ~= nil and holder.stowed, nil, "no longer stowed")
+	eq(#handOf(book, "p1").sets, 1, "the set kept")
+	StaffBus.stepHand(book, "p1", stepFor({ a }), sets, w.ops)
+	eq(w.gripped, grips + 1, "gripped again on the next step")
+	eq(sets[7].trays[1].parent, "p1", "at the hand")
+	eq(w.fills[7], 1, "never filled again")
+	eq(w.destroyed["T7.1"], nil, "never destroyed")
+	StaffBus.bodyGone(book, "nobody", w.ops)
+end)
+
 test("stow: a stowed set whose job ended is let go all the same", function()
 	local book, sets, w = StaffBus.new(), {}, trayWorld({ [7] = 1 })
 	local a = { id = 7 }
