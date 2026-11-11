@@ -879,6 +879,17 @@ test("titles from stats, unlocked in the merge", function()
 	truthy(not view(d).owned.title_barkeep and not view(d).owned.title_selecta, "49 drinks, 9 DJ shifts")
 end)
 
+test("HEAD CHEF: 25 Cook shifts or 40 perfect dishes, neither one short", function()
+	local function chef(fields)
+		return view(loaded(stored(fields))).owned.title_head_chef
+	end
+	truthy(chef({ shifts = { Cook = 25 } }), "25 Cook shifts must unlock it (the shifts arm is dead if not)")
+	truthy(not chef({ shifts = { Cook = 24 } }), "24 Cook shifts must not (off by one in the shifts arm)")
+	truthy(chef({ stats = { perfectDishes = 40 } }), "40 perfect dishes must unlock it (the stat arm is dead if not)")
+	truthy(not chef({ stats = { perfectDishes = 39 } }), "39 perfect dishes must not (off by one in the stat arm)")
+	truthy(not chef({ shifts = { Cook = 24 }, stats = { perfectDishes = 39 } }), "two near misses must not add up")
+end)
+
 test("sky garden nights: once per server night, CLOUD WATCHER at 10", function()
 	local s = loaded(stored())
 	for night = 1, 9 do
@@ -1077,9 +1088,12 @@ test("Kit.Profile: the design's values", function()
 	local KR = ProfileRules.new(P, Catalogue, STARS) -- asserts the names the rules write are Kit's
 	for _, item in Catalogue.List do
 		local rule = item.earn
-		if rule and rule.stat then
-			truthy(KR.counters[rule.stat], item.id .. ": its stat is a Kit.Profile counter")
-		elseif rule and rule.best then
+		for _, r in (if rule and rule.any then rule.any else { rule }) do
+			if r.stat then
+				truthy(KR.counters[r.stat], item.id .. ": its stat is a Kit.Profile counter")
+			end
+		end
+		if rule and rule.best then
 			truthy(KR.best[rule.best], item.id .. ": its best is Kit.Profile's")
 		end
 	end
@@ -1087,7 +1101,7 @@ test("Kit.Profile: the design's values", function()
 	for _, staff in Kit.Npc.Staff do
 		roles[staff.role] = true
 	end
-	truthy(roles[Catalogue.Items.title_head_chef.earn.shifts], "HEAD CHEF's role is Kit.Npc.Staff's")
+	truthy(roles[Catalogue.Items.title_head_chef.earn.any[1].shifts], "HEAD CHEF's role is Kit.Npc.Staff's")
 	truthy(roles[Catalogue.Items.title_selecta.earn.shifts], "SELECTA's role is Kit.Npc.Staff's")
 	for _, id in { "title_floor_captain", "title_pass_master", "title_door_captain", "title_coat_keeper", "title_vip_concierge" } do
 		local rule = Catalogue.Items[id].earn
