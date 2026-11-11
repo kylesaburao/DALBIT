@@ -41,6 +41,7 @@ local Deck, Words = MixNames.Deck, MixNames.Words
 local Name = HudLook.Name
 local MODULE = "MixPanelView"
 local SIZE_SUFFIX = "TextSize" -- Kit.Display's <size>TextSize, the way HudText names a text size
+local PIECE_CHILD = table.freeze({ Dial = "Dial", Rail = "Rail" }) -- the named parts a control piece keeps
 local CLEAR = 1
 local HALF = 0.5
 
@@ -182,7 +183,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		mark.BorderSizePixel = 0
 		mark.AnchorPoint = Vector2.new(HALF, 1)
 		mark.Parent = dial
-		dial.Name = "Dial"
+		dial.Name = PIECE_CHILD.Dial
 		dial.Parent = frame
 		local label = HudText.new("TextLabel", frame, { text = entry.text, size = HudText.Size.Label })
 		label.TextXAlignment = Enum.TextXAlignment.Center
@@ -197,7 +198,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		rail.BackgroundColor3 = HudLook.color(Name.Led)
 		rail.BackgroundTransparency = HudLook.number(Name.RailFillTransparency)
 		rail.BorderSizePixel = 0
-		rail.Name = "Rail"
+		rail.Name = PIECE_CHILD.Rail
 		rail.Parent = frame
 		local handle = Instance.new("Frame")
 		glass(handle)
@@ -305,7 +306,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 	end
 
 	local function arrangeKnob(piece: Piece, r: MixPanelLayout.Rect)
-		local dial = piece.frame:FindFirstChild("Dial") :: Frame
+		local dial = piece.frame:FindFirstChild(PIECE_CHILD.Dial) :: Frame
 		local dialPx = math.min(r.w, MixConfig.Input.TouchTarget * scale)
 		dial.Size = UDim2.fromOffset(dialPx, dialPx)
 		dial.Position = UDim2.fromOffset((r.w - dialPx) / 2, 0)
@@ -321,7 +322,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 
 	local function arrangeFader(piece: Piece, r: MixPanelLayout.Rect)
 		local unit = HudLook.number(Name.Unit) * scale
-		local rail = piece.frame:FindFirstChild("Rail") :: Frame
+		local rail = piece.frame:FindFirstChild(PIECE_CHILD.Rail) :: Frame
 		local handle = piece.handle :: Frame
 		local horizontal = r.w > r.h
 		if horizontal then
@@ -359,7 +360,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		end
 		if entry.kind == Kind.Knob and piece.mark ~= nil then
 			local sweep = MixPanelClientConfig.Look.KnobSweepDegrees
-			local dial = piece.frame:FindFirstChild("Dial") :: Frame
+			local dial = piece.frame:FindFirstChild(PIECE_CHILD.Dial) :: Frame
 			local mark = piece.mark :: Frame
 			mark.Rotation = (v - HALF) * sweep
 			dial.Rotation = 0
