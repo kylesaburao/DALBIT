@@ -9,7 +9,8 @@ Units: plan studs, z above the street. Outlines are counter-clockwise. Cuts are 
 API
     shaft(centre, bearing, z, below=False) -> Shape: the chamfered square of the course at z (spec.course_at), its
         main faces square to the bearing
-    form(centre, bearing) -> Form: one prism per course (spec.SPANS), block i the span i
+    form(centre, bearing) -> Form: one prism per course (spec.SPANS), block i the span i, a roof stone's gap
+        between the blocks
     main_face(form, i, normal) -> Face: block i's main face facing `normal`
     fin_outline(centre, bearing, k, z, grow=0) -> Outline: fin k's plan rectangle at z, FIN_THICK across, from the
         centre out to its reach past its course's face (so it reaches into the stone, as the face query and the
@@ -20,6 +21,8 @@ API
         side, clear of the collar's wrap round the fin, its corner pier there and the door's own jamb (the collar's
         PIER_W each)
     fin_footprint(form, bearing, k, z) -> Outline: fin k's footprint at z by the kit's FinOut rule, without building
+    wrap_footprint(form, bearing, k, z) -> Outline: the section the roof stone at z wraps: fin k's footprint on the
+        stone's top, run out to its outer line at the underside (spec.wrap_reach)
     collar_wraps(form, bearing) -> (Outline, ...): the fins standing at the street, their footprints there
     joint_bearing(ctx) -> degrees: NEEDLE's joint axis (its gallery's bearing) for seoul_stadium_joint_block.Joint
     terrace_door(centre, bearing, w) -> TerraceDoor, terrace_cut(door, bearing, h) -> Cut: the terrace's door onto
@@ -36,7 +39,8 @@ API
         clipped to z0..z1, its kind kept; the skin converts each to a span along its face
     proud(centre, bearing) -> [Proud]: the solids standing proud of the form for the face query: the collar (round
         the shaft and the three outer fins, COLLAR_PROUD), each fin, and each roof stone (ROOF_STONE_PROJ round the
-        shaft and the fins spec.roof_wraps names, ROOF_STONE_T tall; the eave's lifted corners aren't read)
+        course standing on it, and ROOF_WRAP_PROJ round each fin spec.roof_wraps names, at its line at the underside;
+        ROOF_STONE_T tall; the eave's lifted corners aren't read)
     tier_outline(centre, bearing, w) -> Outline: a crown octagon w across
 """
 from __future__ import annotations
@@ -126,6 +130,15 @@ def fin_footprint(fm: F.Form, bearing: float, k: int, z: float) -> F.Outline:
     seg = next(seg for seg in S.fin_pieces(k) if seg.z0 <= z <= seg.z1)
     face = main_face(fm, seg.i, S.fin_normal(k, bearing))
     return FIN.FinOut((), face, seg.z0, seg.z1, S.FIN_THICK, seg.proj0, seg.proj1).footprint(z)
+
+
+def wrap_footprint(fm: F.Form, bearing: float, k: int, z: float) -> F.Outline:
+    """The section of fin k the roof stone at z wraps: its footprint on the stone's top (back on the face of the course
+    standing there), its front run out along the fin's normal to the fin's outer line at the underside."""
+    top = z + KV.ROOF_STONE_T
+    out_l, out_r, back_r, back_l = fin_footprint(fm, bearing, k, top)
+    n, grow = S.fin_normal(k, bearing), S.wrap_reach(k, z) - S.fin_reach(k, top)
+    return (_add(out_l, n, grow), _add(out_r, n, grow), back_r, back_l)
 
 
 def collar_wraps(fm: F.Form, bearing: float) -> Tuple[F.Outline, ...]:
@@ -228,9 +241,13 @@ def _fin_outlines(centre: F.Point2, bearing: float, k: int) -> Callable[[float],
 
 
 def _roof_outlines(centre: F.Point2, bearing: float, z0: float) -> Callable[[float], list[F.Outline]]:
+    """The roof stone at z0 as built: round the course standing on its top, and each wrap round its fin's outer line at
+    the underside (fin_outline there reaches spec.wrap_reach past that course's face)."""
+    top = z0 + KV.ROOF_STONE_T
+
     def at(z: float) -> list[F.Outline]:
-        ring = tuple(DL.offset(shaft(centre, bearing, z0).points, KV.ROOF_STONE_PROJ))
-        return [ring] + [fin_outline(centre, bearing, k, z0, KV.ROOF_STONE_PROJ) for k in S.roof_wraps(z0)]
+        ring = tuple(DL.offset(shaft(centre, bearing, top).points, KV.ROOF_STONE_PROJ))
+        return [ring] + [fin_outline(centre, bearing, k, z0, KV.ROOF_WRAP_PROJ) for k in S.roof_wraps(z0)]
     return at
 
 
