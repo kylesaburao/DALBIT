@@ -3,8 +3,9 @@
 blocks, each a frustum between two outlines with the same vertex count. Pure Python 3, stdlib plus
 seoul_towerkit_values (part limits, COLLAR_PROUD); the placement reads the drum and the pads through ctx alone, from
 seoul_towers_drum_line (the drum's outer line, clearance, offset), seoul_towers_loft (the archive pads, PAD_SLIDE),
-seoul_stadium_dims (the arrival axis), seoul_stadium_wall_dims (the joint line) and seoul_towers_values (SET). Every tower module builds its Form here, and
-every piece and the face query read it, so no section reads a tower two ways.
+seoul_stadium_dims (the arrival axis), seoul_stadium_wall_dims (the joint line) and seoul_towers_values (SET).
+Every tower module builds its Form here, and every piece and the face query read it, so no section reads a tower two
+ways.
 
 Units: plan studs; z is above the street. Outlines are counter-clockwise seen from above (+z).
 
@@ -54,9 +55,7 @@ API
     meeting_outlines(form, meets) -> list[Outline]: place's meeting outlines, about the form's own origin.
     meeting_line(ctx) -> ([Point2], clearance): the line a meeting outline clears and by how much: the drum's joint
         line (seoul_stadium_wall_dims.joint_line, the 60-gon with a facet on each pier bearing that clears the piers'
-        shoes, SET already in its apothem) by JOINT_LINE_CLEAR when that module has it, else the drum's outer line
-        (seoul_towers_drum_line.outer_line) by SET, with one NOTE line (STUB: b3's joint_line isn't on this base
-        yet).
+        shoes, SET already in its apothem) by JOINT_LINE_CLEAR
     bearing(ctx, tower_key, radius) -> plan degrees: answer 112's slid pad bearing at radius, as
         seoul_towers_loft.pad_slide computes it: the bearing of seoul_towers_loft.archive_pad(tower_key) from
         ctx.root, turned PAD_SLIDE studs of arc on radius away from the arrival axis (dims.ARRIVAL through ctx.root);
@@ -71,7 +70,6 @@ The suite: python3 studio/context/tests/seoul_towerkit_form_test.py
 """
 from __future__ import annotations
 
-import functools
 import math
 import sys
 from dataclasses import dataclass
@@ -105,10 +103,7 @@ MEETS = (MEETS_COLLAR, MEETS_SHAFT)
 GRADE_Z = 0.0                              # the street: the height whose outlines meet the drum
 PLACE_TOL = 1e-4                           # studs: the bisection and the pad's fixed point stop this close
 PLACE_ROUNDS = 5                           # place_on_pad's most bearing rounds (it settles in two)
-JOINT_LINE = "joint_line"                  # seoul_stadium_wall_dims' joint line function (b3's)
 JOINT_LINE_CLEAR = 0.0                     # studs: a collar may touch the joint line, never cross it (SET is in it)
-NO_JOINT_LINE = ("NOTE seoul_towerkit_form: seoul_stadium_wall_dims has no joint_line yet; placing against the drum's "
-                 "outer line (STUB until b3's export lands)")
 
 
 @dataclass(frozen=True)
@@ -298,10 +293,7 @@ def meeting_outlines(form: Form, meets: str) -> list[Outline]:
 
 def meeting_line(ctx: Any) -> tuple[list[Point2], float]:
     """The line a meeting outline clears and by how much (module docstring)."""
-    if hasattr(WD, JOINT_LINE):
-        return list(getattr(WD, JOINT_LINE)(ctx)), JOINT_LINE_CLEAR
-    _note_no_joint_line()
-    return list(DL.outer_line(ctx)), SET
+    return list(WD.joint_line(ctx)), JOINT_LINE_CLEAR
 
 
 def clears_line(poly: list[Point2], line: list[Point2], need: float) -> bool:
@@ -309,12 +301,6 @@ def clears_line(poly: list[Point2], line: list[Point2], need: float) -> bool:
     if need > 0:
         return DL.clears(poly, line, need)
     return DL.clearance(poly, line) > 0
-
-
-@functools.lru_cache(maxsize=1)
-def _note_no_joint_line() -> None:
-    """Prints NO_JOINT_LINE once a run (the cache is the once)."""
-    print(NO_JOINT_LINE)
 
 
 def place(ctx: Any, form: Form, bearing_deg: float, meets: str) -> Point2:

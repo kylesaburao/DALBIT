@@ -14,9 +14,9 @@ The tower module contract (each of MODULES' modules)
         model, seoul_towers.tower_records' owner) through the kit's Sink; AddOut carries `counts` ({piece: parts}) and
         its show lines by role (SHOW_LINES: the attribute holding each role's lines, each a polyline of
         seoul_towerkit_show.Node bottom up or counter-clockwise).
-    RUN_COUNTS: {role: runs} for every role of seoul_towerkit_values.SHOW_ROLES: how many show runs the tower's lines
-        make, a module constant so seoul_show_runs' exact run table needs no build (build() checks add's lines
-        against it).
+    RUN_COUNTS: {role: lines} for every role of seoul_towerkit_values.SHOW_ROLES: how many show lines add() returns
+        of each, a module constant so the venue's exact run table needs no build (build() checks add's lines against
+        it); a role Kit switches off (SHOW_ROLES_ON) draws no run.
 
 API
     MODULES                     {tower key: module stem}
@@ -34,13 +34,15 @@ API
         rings; envelope() answers the lower run there
     run_counts(key) -> {role: runs}: the module's RUN_COUNTS, checked to name every role of SHOW_ROLES once
     tower_runs(legacy) -> {tower key: {role: (topology, count)}}: legacy (seoul_show_runs.TOWER_RUNS' shape) for every
-        tower without a module, and for a kit tower its kit roles (KIT_TOPOLOGY) with run_counts' counts
+        tower without a module, and for a kit tower each kit role Kit switches on (SHOW_ROLES_ON) with its topology
+        (KIT_TOPOLOGY) and run_counts' count
     show_lines(out) -> {role: [polyline]}: an AddOut's show lines by role (SHOW_LINES)
-    build(ctx, rows, ids, record) -> (tables, counts): the tower's add() under record["model"] (KIT_STREAM), its line
+    build(ctx, rows, ids, record, ts) -> (tables, counts): the tower (ts its TowerSpec)'s add() under record["model"] (KIT_STREAM), its line
         counts checked against RUN_COUNTS (ValueError), then its show lines published through publish(); tables the
         runs' {ArchDomains, Show} for seoul_towers.merge_module ({} when no run was made), counts add's {piece: parts}
-    publish(ctx, rows, ids, record, lines) -> Runs or None: each line one run through seoul_towerkit_show.show_line on a
-        seoul_towers_lines.Runs for the tower; None, with one NOTE line, while show_line isn't implemented
+    publish(ctx, rows, ids, record, lines, outline) -> ShowRuns: every line through seoul_towerkit_show.show (its
+        stable run order about outline, the grade outline) on one seoul_towerkit_show.ShowRuns for the tower, kept clear of the roof
+        (seoul_towers_lines.roof_keepouts)
 
 The suite: python3 studio/context/tests/seoul_towers_kit_test.py
 """
@@ -72,7 +74,6 @@ KIT_TOPOLOGY = {V.SHOW_EAVE: SRUN.TOPOLOGY_RING, V.SHOW_CHAMFER: SRUN.TOPOLOGY_P
 KIT_STREAM = SR.STREAM_PERSISTENT    # the kit's chunk models under the Persistent tower model, as the shells were
 SHOW_PREFIX = "%s_Show"              # the show step's sink prefix: the tower key
 SOURCE_SUFFIX = ".py"
-NOT_YET = "NOTE seoul_towers_kit: %s's show lines not published: seoul_towerkit_show.show_line isn't implemented yet"
 
 Ring = tuple[float, list[F.Point2]]
 
@@ -204,7 +205,7 @@ def tower_runs(legacy: Any) -> dict[str, dict[str, tuple[str, int]]]:
             out[key] = dict(roles)
             continue
         counts = run_counts(key)
-        out[key] = {role: (KIT_TOPOLOGY[role], counts[role]) for role in V.SHOW_ROLES}
+        out[key] = {role: (KIT_TOPOLOGY[role], counts[role]) for role in V.SHOW_ROLES if role in V.SHOW_ROLES_ON}
     return out
 
 
@@ -215,23 +216,19 @@ def show_lines(out: Any) -> dict[str, list[Any]]:
     return {role: list(getattr(out, attr)) for role, attr in SHOW_LINES.items()}
 
 
-def publish(ctx: Any, rows: Any, ids: Any, record: dict[str, Any], lines: dict[str, list[Any]]) -> Any:
-    import seoul_towerkit_show as SH   # lazily: show_line's body reads seoul_towers_lines, which imports seoul_towers
+def publish(ctx: Any, rows: Any, ids: Any, record: dict[str, Any], lines: dict[str, list[Any]],
+            outline: F.Outline) -> Any:
+    import seoul_towerkit_show as SH   # lazily: it imports seoul_towers_lines, which imports seoul_towers
     import seoul_towers_lines as LN
 
-    runs = LN.Runs(rows, ids, record, LN.roof_keepouts(ctx, record["key"]))
+    runs = SH.ShowRuns(rows, ids, record, LN.roof_keepouts(ctx, record["key"]))
     sink = SK.Sink(rows, ids, record["model"], SHOW_PREFIX % record["key"], KIT_STREAM)
-    try:
-        for role in V.SHOW_ROLES:
-            for line in lines[role]:
-                SH.show_line(sink, runs, role, line)
-    except NotImplementedError:
-        print(NOT_YET % record["key"])
-        return None
+    SH.show(sink, runs, lines, outline)
     return runs
 
 
-def build(ctx: Any, rows: Any, ids: Any, record: dict[str, Any]) -> tuple[dict[str, Any], dict[str, int]]:
+def build(ctx: Any, rows: Any, ids: Any, record: dict[str, Any],
+          ts: SP.TowerSpec) -> tuple[dict[str, Any], dict[str, int]]:
     key = record["key"]
     mod = module(key)
     if mod is None:
@@ -243,9 +240,9 @@ def build(ctx: Any, rows: Any, ids: Any, record: dict[str, Any]) -> tuple[dict[s
     if got != want:
         raise ValueError("seoul_towers_kit: %s's add gives %r show lines by role, its %s says %r"
                          % (key, got, RUN_COUNTS, want))
-    runs = publish(ctx, rows, ids, record, lines)
+    runs = publish(ctx, rows, ids, record, lines, grade_outline(ts))
     tables: dict[str, Any] = {}
-    if runs is not None and len(runs.show) > 0:
+    if len(runs.show) > 0:
         tables = {SRUN.DOMAINS_KEY: runs.domains,
                   SRUN.SHOW_KEY: {SRUN.SHOW_VENUE: SR.VENUE_ID, SRUN.SHOW_RUNS_KEY: runs.show}}
     return tables, dict(getattr(out, COUNTS))

@@ -410,7 +410,7 @@ def section(ctx):
     owners = {}
     for record in towers:
         if is_kit(record):
-            got, counts = KT.build(ctx, rows, ids, record)
+            got, counts = KT.build(ctx, rows, ids, record, record[KIT])
             print(KIT_COUNTS_NOTE % (record["key"], KT.MODULES[record["key"]], sum(counts.values()), counts))
             merge_module(extra, bands, KT.MODULES[record["key"]], got, windows, owners)
     for stem, mod in load_modules():
