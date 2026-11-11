@@ -45,13 +45,19 @@ local function eachCombination(fn: (rows: { [string]: TopStackRules.Row }) -> ()
 	end
 end
 
-test("slots: Order lists Shift, WorkLine, Goals and every Slot name once (a missing slot is never placed)", function()
-	expect(#ORDER == 3 and ORDER[1] == "Shift" and ORDER[2] == "WorkLine" and ORDER[3] == "Goals", "order")
-	local slots: { [string]: string } = TopStackRules.Slot
-	for _, name in slots do
-		expect(table.find(ORDER, name) ~= nil, name .. " is not in Order")
+test(
+	"slots: Order lists Shift, WorkLine, Goals, Dj and every Slot name once (a missing slot is never placed)",
+	function()
+		expect(
+			#ORDER == 4 and ORDER[1] == "Shift" and ORDER[2] == "WorkLine" and ORDER[3] == "Goals" and ORDER[4] == "Dj",
+			"order"
+		)
+		local slots: { [string]: string } = TopStackRules.Slot
+		for _, name in slots do
+			expect(table.find(ORDER, name) ~= nil, name .. " is not in Order")
+		end
 	end
-end)
+)
 
 test("overlap: no two shown rows overlap or touch, for every combination of shown rows and heights", function()
 	eachCombination(function(rows)

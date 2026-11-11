@@ -1,0 +1,256 @@
+--!strict
+-- MixLine: the hall player DJ's line, turn, back to back and SKIP DJ vote on the server (docs/detail-notes/61/dj-workflow.md
+-- sections 1, 2 and 4, brief 61 items 77 to 93). It owns one MixLineRules Line, applies each Event through MixLineApply to the
+-- seams in its Deps (the decks, the shift book, the profile counter, the Goals and crowd buses), and publishes what the hall and
+-- each player see through deps.publish. No Roblox API: every player is a user id and every seam is passed in (Mix.server wires the
+-- real ones), so tests/mix_line.luau drives it with stubs. Requires the rules, the view, MixLineApply and MixLineTypes.
+--   MixLine.new(deps) -> MixLine
+--   The player's acts (each runs the rules, applies the events and publishes; a refusal is a warning, never a throw):
+--     join(id) (needs the DJ role through deps.hooks.may: a locked player sees UNLOCK), leaveLine(id), takeDecks(id),
+--     leaveDecks(id), invite(host, guest), accept(id), decline(id), voteStart(id), vote(id, approve)
+--   remove(bar)               staff: REMOVE DJ (bar: and bar them)
+--   playerLeft(id)            the player left the server
+--   setInHall(id, inHall)     hall presence, every player, every tick
+--   stopped(id)               DeckHooks' stopped callback: a shift ended outside the line (the idle rule, a clock-in elsewhere);
+--                             a player this module is unseating itself is ignored
+--   tick()                    the clocks (the 30 s on air, the call-up, the vote, the invite, the hall absence), the AFK stamp
+--                             (each tick a deck is on air and an owner stands within MixConfig.Afk.StandRadiusStuds of DJ_SPOT,
+--                             deps.hooks.busy), then publishes
+--   onRated(deckId, rating, owners)   MixDecks' callback: the blend joins the turn's ratings, a CLEAN or SMOOTH pays an owner a JOB (the line is the only payer)
+--   onLouder(deckId)          MixDecks' callback: a deck became the louder one (nil: none); starts the on-air clock
+--   onFilled(deckId)          MixDecks' callback: the house filled silence; a ROUGH song of the turn
+--   onRequest(id)             MixDecks' callback: an accepted control; the DJ's idle clock restarts
+--   actionOf(id)              the MixLineNames.Action the console prompt does for this player now
+-- Types: MixLine (the table new returns), plus MixLineTypes' Deps, Decks and Hooks.
+-- ModuleScript at ServerScriptService.DalbitMix.MixLine. Tested through tests/mix_line.luau.
+local MixConfig = require("../../ReplicatedStorage/DalbitMix/MixConfig")
+local MixLineConfig = require("../../ReplicatedStorage/DalbitMix/MixLineConfig")
+local MixLineRules = require("../../ReplicatedStorage/DalbitMix/MixLineRules")
+local MixLineView = require("../../ReplicatedStorage/DalbitMix/MixLineView")
+local MixNames = require("../../ReplicatedStorage/DalbitMix/MixNames")
+local MixLineApply = require("./MixLineApply")
+local MixLineTypes = require("./MixLineTypes")
+
+export type Deps = MixLineTypes.Deps
+export type Decks = MixLineTypes.Decks
+export type Hooks = MixLineTypes.Hooks
+export type MixLine = {
+	join: (id: number) -> (),
+	leaveLine: (id: number) -> (),
+	takeDecks: (id: number) -> (),
+	leaveDecks: (id: number) -> (),
+	invite: (host: number, guest: number) -> (),
+	accept: (id: number) -> (),
+	decline: (id: number) -> (),
+	voteStart: (id: number) -> (),
+	vote: (id: number, approve: boolean) -> (),
+	remove: (bar: boolean) -> (),
+	playerLeft: (id: number) -> (),
+	setInHall: (id: number, inHall: boolean) -> (),
+	stopped: (id: number) -> (),
+	tick: () -> (),
+	onRated: (deckId: string, rating: string, owners: { number }) -> (),
+	onLouder: (deckId: string?) -> (),
+	onFilled: (deckId: string) -> (),
+	onRequest: (id: number) -> (),
+	actionOf: (id: number) -> string,
+}
+type Event = MixLineRules.Event
+type Ctx = MixLineTypes.Ctx
+
+local MODULE = "DalbitMix.MixLine: "
+
+local MixLine = {}
+
+local function newCtx(deps: Deps): Ctx
+	return {
+		line = MixLineRules.new(),
+		deps = deps,
+		seated = {},
+		earns = {},
+		ratings = {},
+		jobs = {},
+		ending = {},
+		houseHeld = false,
+		heldDeck = nil,
+		result = nil,
+		notices = {},
+	}
+end
+
+local function viewIds(ctx: Ctx): { [number]: boolean }
+	local ids: { [number]: boolean } = {}
+	local line = ctx.line
+	for id in line.hall do
+		ids[id] = true
+	end
+	for id in line.entries do
+		ids[id] = true
+	end
+	for _, turn in { line.turn, line.incoming } do
+		if turn ~= nil then
+			ids[turn.dj] = true
+			if turn.guest ~= nil then
+				ids[turn.guest] = true
+			end
+		end
+	end
+	return ids
+end
+
+local function publish(ctx: Ctx, now: number)
+	local deps = ctx.deps
+	local mine: { [number]: MixLineView.Mine } = {}
+	for id in viewIds(ctx) do
+		local view = MixLineView.mine(ctx.line, id, now, deps.nameOf)
+		local notice = ctx.notices[id]
+		if notice ~= nil and now < notice.endsAt then
+			view.notice = notice.word
+		end
+		mine[id] = view
+	end
+	deps.publish(MixLineView.strip(ctx.line, now, deps.nameOf, ctx.result), mine)
+end
+
+local function stampBusy(ctx: Ctx)
+	local deps = ctx.deps
+	if deps.decks:louder() == nil then
+		return
+	end
+	local owners: { number } = {}
+	local dj, guest = MixLineRules.djOf(ctx.line), MixLineRules.guestOf(ctx.line)
+	if dj ~= nil then
+		table.insert(owners, dj)
+	end
+	if guest ~= nil then
+		table.insert(owners, guest)
+	end
+	for _, id in owners do
+		local distance = deps.distanceToSpot(id)
+		if distance ~= nil and distance <= MixConfig.Afk.StandRadiusStuds then
+			deps.hooks.busy(id)
+		end
+	end
+end
+
+function MixLine.new(deps: Deps): MixLine
+	local ctx = newCtx(deps)
+	local line = ctx.line
+
+	-- runs one of the rules' acts: its events are applied, then the view is published
+	local function act(rules: (now: number) -> { Event })
+		local now = deps.now()
+		MixLineApply.run(ctx, rules(now), now)
+		publish(ctx, now)
+	end
+
+	local self: MixLine
+	self = {
+		join = function(id)
+			if not deps.hooks.may(id) then
+				ctx.notices[id] = { word = MixNames.Words.Unlock, endsAt = deps.now() + MixLineConfig.Notice.Seconds }
+				deps.say("locked", MODULE .. deps.nameOf(id) .. " has no DJ role, so the line refuses them (UNLOCK)")
+				publish(ctx, deps.now())
+				return
+			end
+			act(function(now)
+				return MixLineRules.join(line, id, now)
+			end)
+		end,
+		leaveLine = function(id)
+			act(function(now)
+				return MixLineRules.leaveLine(line, id, now)
+			end)
+		end,
+		takeDecks = function(id)
+			act(function(now)
+				return MixLineRules.takeDecks(line, id, now)
+			end)
+		end,
+		leaveDecks = function(id)
+			act(function(now)
+				return MixLineRules.leaveDecks(line, id, now)
+			end)
+		end,
+		invite = function(host, guest)
+			act(function(now)
+				return MixLineRules.invite(line, host, guest, now, deps.hooks.may(guest))
+			end)
+		end,
+		accept = function(id)
+			act(function(now)
+				return MixLineRules.accept(line, id, now)
+			end)
+		end,
+		decline = function(id)
+			act(function(_now)
+				return MixLineRules.decline(line, id)
+			end)
+		end,
+		voteStart = function(id)
+			act(function(now)
+				return MixLineRules.voteStart(line, id, now)
+			end)
+		end,
+		vote = function(id, approve)
+			act(function(now)
+				return MixLineRules.voteCast(line, id, approve, now)
+			end)
+		end,
+		remove = function(bar)
+			act(function(now)
+				return MixLineRules.remove(line, now, bar)
+			end)
+		end,
+		playerLeft = function(id)
+			act(function(now)
+				return MixLineRules.playerLeft(line, id, now)
+			end)
+		end,
+		setInHall = function(id, inHall)
+			MixLineRules.setInHall(line, id, inHall, deps.now())
+		end,
+		stopped = function(id)
+			if ctx.ending[id] == true then
+				return
+			end
+			ctx.seated[id], ctx.earns[id] = nil, nil
+			local t, incoming = line.turn, line.incoming
+			if (t ~= nil and (t.dj == id or t.guest == id)) or (incoming ~= nil and incoming.dj == id) then
+				self.leaveDecks(id)
+			end
+		end,
+		tick = function()
+			act(function(now)
+				return MixLineRules.tick(line, now)
+			end)
+			stampBusy(ctx)
+		end,
+		onRated = function(deckId, rating, owners)
+			MixLineApply.rated(ctx, deckId, rating, owners)
+		end,
+		onLouder = function(deckId)
+			act(function(now)
+				if deckId == nil then
+					MixLineRules.offAir(line)
+					return {}
+				end
+				return MixLineRules.onAir(line, now)
+			end)
+		end,
+		onFilled = function(_deckId)
+			act(function(now)
+				return MixLineRules.fill(line, now)
+			end)
+		end,
+		onRequest = function(id)
+			deps.hooks.busy(id)
+		end,
+		actionOf = function(id)
+			return MixLineView.actionOf(line, id)
+		end,
+	}
+	return self
+end
+
+return table.freeze(MixLine)

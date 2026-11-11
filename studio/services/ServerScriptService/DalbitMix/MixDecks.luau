@@ -25,12 +25,15 @@
 --   decks:release(endsAt)   the house takes the music back: Env.playlists.release(endsAt) (no seam: warned once), the owners are cleared
 --                           and the tick stops. Not taken: warned, nothing
 --   decks:louder() -> deck?   the deck that is the louder one now (nil while neither is audible)
+--   decks:endsAt(deck) -> number?   the server time that deck's loaded track reaches its end at its current speed; nil when the deck is
+--                           paused, empty, looping or its track has no analysis
 --   decks:forget(player)    drops the player's rate-limit record (call it when they leave)
 --   decks:destroy()         stops the tick, disconnects the remote, drops the hall claim, closes the Env
--- Rating, JOB and HYPE: a Blend or Cut event goes to every owner's client (Env.tell) and to onRated; CLEAN or SMOOTH pays Env.job per
--- owner once per loaded song; CLEAN starts Env.hype. greatSets are MixLine's (at the turn's end).
+-- Rating and HYPE: a Blend or Cut event goes to every owner's client (Env.tell) and to onRated; CLEAN starts Env.hype. JOBs and
+-- greatSets are MixLine's (MixLine pays through onRated, at most one per song a turn).
 -- Types are MixDecksTypes'. Tested by tests/mix_decks.luau.
 local MixConfig = require("../../ReplicatedStorage/DalbitMix/MixConfig")
+local DeckMath = require("../../ReplicatedStorage/DalbitMix/DeckMath")
 local MixNames = require("../../ReplicatedStorage/DalbitMix/MixNames")
 local MixState = require("../../ReplicatedStorage/DalbitMix/MixState")
 local Core = require("./MixDecksCore")
@@ -113,7 +116,6 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 		deckA.track, deckA.anchor, deckA.pos, deckA.playing = handed.key, at, math.max(at - handed.start, 0), true
 		state.crossfader = Fade.crossfaderToward(Deck.A)
 		Core.reset(core, state)
-		core.paidSerial[Deck.A] = core.loadSerial[Deck.A]
 		setOwnerIds(core, owner, nil)
 		core.active = true
 		if core.unclaim == nil then
@@ -185,6 +187,20 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 
 	function decks.louder(_self: Decks<P>): MixNames.DeckId?
 		return core.louder
+	end
+
+	function decks.endsAt(_self: Decks<P>, deck: MixNames.DeckId): number?
+		local state = core.state.decks[deck]
+		local info = Core.trackOf(core, deck)
+		if state == nil or info == nil or not state.playing or state.loop ~= nil then
+			return nil
+		end
+		local speed = DeckMath.speed(state)
+		if speed <= 0 then
+			return nil
+		end
+		local now = env.now()
+		return now + (info.duration - DeckMath.position(state, now, info.duration)) / speed
 	end
 
 	function decks.forget(_self: Decks<P>, player: P)

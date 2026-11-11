@@ -594,6 +594,24 @@ test("no goal text carries the middle dot or lower case", function()
 	end
 end)
 
+test("PLAY A GOOD SET is drawn only with the HALL DJ chip usable and takes one Set event", function()
+	local def = GoalsConfig.Week[W.Set]
+	expect(def.need == 1 and def.kinds[1] == GoalsNames.Kind.Set, "one Set event")
+	local function drawnWith(roles: { string }): boolean
+		for seed = 1, 40 do
+			for _, g in GoalRules.ensure(nil, MONDAY, ctx(MONDAY, { seed = seed, roles = roles })).week.goals do
+				if g.id == W.Set then
+					return true
+				end
+			end
+		end
+		return false
+	end
+	expect(not drawnWith({}), "no role")
+	expect(not drawnWith({ GoalsNames.Role.Cook, GoalsNames.Role.Host }), "other roles")
+	expect(drawnWith({ GoalsNames.Role.HallDj }), "HALL DJ")
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then
 	error(string.format("%d tests failed", failed))

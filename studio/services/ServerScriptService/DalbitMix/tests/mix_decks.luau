@@ -1,6 +1,6 @@
 --!strict
 -- Offline test of the hall mixer's authoritative server (DalbitMix/MixDecks.luau and its helpers) over a fake Env: the owner
--- checks, the rate limits, LOAD AGAIN TO REPLACE, JOB once per counted song, the silence fill, and take and release through the
+-- checks, the rate limits, LOAD AGAIN TO REPLACE, the silence fill, and take and release through the
 -- Playlists seam. Each test names the failure it catches; every number is read from MixConfig. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitMix/tests/mix_decks.luau
 -- It prints one line per test and the totals; it exits with an error when a test fails. The judge's own ratings are tested in
@@ -23,7 +23,6 @@ type Harness = {
 	attrs: { [string]: MixState.AttrValue },
 	handler: (P, unknown) -> (),
 	tick: () -> (),
-	jobs: { number },
 	hypes: { number },
 	told: { string },
 	rated: { Rated },
@@ -84,7 +83,6 @@ local function harness(withPlaylists: boolean): Harness
 		attrs = {},
 		handler = function() end,
 		tick = function() end,
-		jobs = {},
 		hypes = {},
 		told = {},
 		rated = {},
@@ -147,10 +145,6 @@ local function harness(withPlaylists: boolean): Harness
 		claimHall = function()
 			table.insert(h.claims, h.clock.now)
 			return function() end
-		end,
-		job = function(player: P)
-			table.insert(h.jobs, player.UserId)
-			return true
 		end,
 		hype = function(player: P)
 			table.insert(h.hypes, player.UserId)
@@ -325,14 +319,13 @@ test(
 )
 
 test(
-	"a CLEAN or SMOOTH blend pays each owner one JOB per loaded song, ROUGH none, and CLEAN starts one HYPE (a flicked crossfader or a repeat rating must not farm JOBs)",
+	"a blend's rating goes to both owners and onRated, and CLEAN starts one HYPE; MixDecks pays no JOB (MixLine pays, once)",
 	function()
 		local h = started()
 		h.decks:setOwners(DJ, GUEST)
 		load(h, GUEST, Deck.B, "t2")
 		table.insert(h.events, event(Rating.Clean, Deck.B))
 		h.tick()
-		expect(#h.jobs == 2, "a CLEAN blend paid " .. #h.jobs .. " JOBs, not one per owner")
 		expect(#h.hypes == 1, "CLEAN did not start exactly one HYPE for the pair")
 		expect(#h.told == 2, "the rating word did not go to both owners")
 		expect(
@@ -341,16 +334,13 @@ test(
 		)
 		table.insert(h.events, event(Rating.Clean, Deck.B))
 		h.tick()
-		expect(#h.jobs == 2, "a second blend of the same loaded song paid again")
 		expect(#h.rated == 2, "the repeat rating was not reported")
 		advance(h, MixConfig.Load.GapSeconds + 0.1)
 		load(h, GUEST, Deck.B, "t3")
 		table.insert(h.events, event(Rating.Rough, Deck.B))
 		h.tick()
-		expect(#h.jobs == 2, "ROUGH paid")
 		table.insert(h.events, event(Rating.Smooth, Deck.B))
 		h.tick()
-		expect(#h.jobs == 4, "a SMOOTH blend of a newly loaded song did not pay both owners")
 		expect(#h.hypes == 2, "SMOOTH started a HYPE or the second CLEAN did not")
 	end
 )
@@ -554,6 +544,25 @@ test(
 			"the held loop was not released at its end"
 		)
 		expect(attr(h, Deck.A, Attr.Deck.Playing) == true, "releasing the loop stopped the deck")
+	end
+)
+
+test(
+	"endsAt is the server time the loaded track reaches its end at its speed, nil for an empty or a paused deck (the house must not take the hall back early)",
+	function()
+		local h = started()
+		local at = h.clock.now + MixConfig.Takeback.HandLeadSeconds
+		local duration = TRACKS.t1.duration
+		local handedPos = 12 -- the hall's hand-back stub: the track started 12 s before the takeover
+		local ends = h.decks:endsAt(Deck.A)
+		expect(
+			ends ~= nil and math.abs(ends - (at + duration - handedPos)) < 1e-6,
+			"the end of the playing deck was " .. tostring(ends)
+		)
+		expect(h.decks:endsAt(Deck.B) == nil, "an empty deck had an end")
+		advance(h, 0.2)
+		press(h, DJ, Verb.Pause, Deck.A)
+		expect(h.decks:endsAt(Deck.A) == nil, "a paused deck had an end")
 	end
 )
 

@@ -28,7 +28,7 @@
 --   KeyLock     Enabled, MakeupDb, WindowSize (an Enum.AudioWindowSize name, the same on both decks)
 --   Audio       HallZone (the Kit.Sound.Playlists zone the mix replaces), FilterQ, FilterTypes (Enum.AudioFilterType names),
 --               EqMid (the equalizer's mid band, Hz), HeadphoneLevel (the default PHONES level, 0..1)
--- ModuleScript at ReplicatedStorage.DalbitMix.MixConfig. Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_names.luau and deck_math.luau and mix_audio_rules.luau.
+-- ModuleScript at ReplicatedStorage.DalbitMix.MixConfig. Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_names.luau, deck_math.luau and mix_audio_rules.luau.
 local MixNames = require("./MixNames")
 
 local Verb, Deck = MixNames.Verb, MixNames.Deck

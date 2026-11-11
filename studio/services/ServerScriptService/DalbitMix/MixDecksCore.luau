@@ -50,7 +50,6 @@ function MixDecksCore.new<P>(env: Env<P>, gaps: Limiter.Gaps): Core<P>
 		loadAgainUntil = {},
 		syncRefusedAt = {},
 		loadSerial = { [Deck.A] = 0, [Deck.B] = 0 },
-		paidSerial = { [Deck.A] = 0, [Deck.B] = 0 },
 		people = {},
 		locked = {},
 		pending = {},
@@ -188,7 +187,6 @@ function MixDecksCore.reset<P>(core: Core<P>, state: MixState.MixState)
 	core.idleOwner = nil
 	table.clear(core.pending)
 	core.loadSerial = { [Deck.A] = 0, [Deck.B] = 0 }
-	core.paidSerial = { [Deck.A] = 0, [Deck.B] = 0 }
 	core.louder = nil
 	core.silentSince = nil
 	core.fade = nil
