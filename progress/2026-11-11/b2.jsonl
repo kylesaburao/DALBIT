@@ -14,3 +14,4 @@
 {"id":"b2:14","writer":"b2","seq":14,"t":"2026-11-11T23:42:05.655Z","task":"lock-site","kind":"done","result":"pass","sha":"d490eb531"}
 {"id":"b2:15","writer":"b2","seq":15,"t":"2026-11-11T23:42:05.673Z","task":"towerfix2","kind":"note","text":"seoul_site_test on site locks: test_locks passes; 1 FAIL NE_SERVICE_AT (NE service stair opening, tower setback search; not lock-related)"}
 {"id":"b2:16","writer":"b2","seq":16,"t":"2026-11-11T23:43:06.245Z","task":"towerfix2","kind":"note","text":"(b): planting locks in every DalbitSeoul lock table; implementer on sp5"}
+{"id":"b2:17","writer":"b2","seq":17,"t":"2026-11-11T23:50:54.625Z","task":"towerfix2","kind":"note","text":"times recorded per step (regen script run_tf2.sh, suites, gate, writer) as the Python baseline"}
