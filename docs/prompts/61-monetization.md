@@ -280,3 +280,9 @@ m1's decisions on mb1's survey (invisible; the user may overrule):
       time, e.g. AssetService:CreateMeshPartAsync, so no Build change).
     - Owner: builder **mb3** (Opus; every agent under it on Sonnet). It owns the Blender scripts and the upload batches;
       the runtime switch to meshes in ProfileParts and the displays goes through mb1, who owns those files.
+51. **Mesh uploads: "Upload files, send ids"** (against the rec of Studio's 3D Importer into a ServerStorage folder). The
+    user uploads each FBX and PNG on the Creator Dashboard and sends back every id; the ids go to
+    `tools/meshes/ids.json`, which generates `CatalogueMeshes.luau` (mb3's), and the game builds each mesh at run time
+    (AssetService:CreateMeshPartAsync, CreateSurfaceAppearanceAsync), parts as the fallback until an item's ids are all
+    set and whenever a build fails. That runtime path is unverified until a test place opens: it joins item 37's Play
+    run (owner: this brief). Each batch folder's list file gives every file its upload name and the slot for its id.
