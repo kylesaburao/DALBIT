@@ -5,9 +5,9 @@ The suite: python3 studio/context/tests/seoul_roof_deck_test.py
 
 What it does
 - A lifted board is thinner by its lift, its top kept (seoul_roof_deck_run._lifted), so its centre line stands half its
-  lift over an unlifted neighbour's. Two boards of one run meeting end to end are one joint to the joints gate, which reads
-  that offset across their thin side: so along each run the lifts step by at most `step` from board to board, the
-  smaller raised (a lift only raises a board's underside off what is under it, so raising one never makes it meet
+  lift over an unlifted neighbour's. Two boards of one run meeting end to end are one joint to the joints gate, which
+  reads that offset across their thin side: so along each run the lifts step by at most `step` from board to board,
+  the smaller raised (a lift only raises a board's underside off what is under it, so raising one never makes it meet
   more).
 - A turn between two boards of a run that are both joint members (bars: JOINT_ASPECT times as long as wide) is one
   run to the gate only while it snaps (seoul_roof_ribs_corner.snaps); past that the gate reads a corner whose inner
