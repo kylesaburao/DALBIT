@@ -121,7 +121,7 @@ local function newInput(deps: Deps): Input
 	local lastDeck = Deck.A
 	local open = false
 	local bound: { string } = {}
-	local driver: RBXScriptConnection? = nil
+	local driver: { connection: RBXScriptConnection? } = { connection = nil }
 	local held: { [string]: { dir: number, start: number, at: number } } = {} -- crossfader keys held
 	local stick, leftTrigger, rightTrigger = 0, 0, 0
 	local cueHeld: { [string]: boolean } = {}
@@ -225,12 +225,16 @@ local function newInput(deps: Deps): Input
 	end
 
 	setDriver = function(on: boolean)
-		local current = driver
-		if on and current == nil then
-			driver = RunService.Heartbeat:Connect(drive)
-		elseif not on and current ~= nil then
+		local current = driver.connection
+		if on then
+			if current == nil then
+				driver.connection = RunService.Heartbeat:Connect(drive)
+			end
+			return
+		end
+		if current ~= nil then
 			current:Disconnect()
-			driver = nil
+			driver.connection = nil
 		end
 	end
 	scope:add(function()
@@ -686,9 +690,9 @@ local function newInput(deps: Deps): Input
 		end
 	end
 
-	local function analog(code: Enum.KeyCode, apply: (InputObject) -> ())
+	local function analog(code: Enum.KeyCode, onInput: (InputObject) -> ())
 		bind(ACTION_PREFIX .. code.Name, function(_, _, input)
-			apply(input)
+			onInput(input)
 			return sunk()
 		end, code)
 	end
