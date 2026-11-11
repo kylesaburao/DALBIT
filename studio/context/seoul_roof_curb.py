@@ -17,8 +17,8 @@ What it builds (plan studs, z above the street)
 - Each run in short boxes, as many as keep each at most the width long, Kit's band height tall (seoul_towerkit_values
   BAND_H), in the kit's band stone (seoul_towerkit_values.BAND). A box follows the shell: its bottom is the plane
   through its run's two stations, tilted across with S's slope over its width, every point of it at least
-  COPLANAR_SET over the roof's top (S plus dims.skin_up() along S's normal, read plumb) at its corners, its edges'
-  middles and its centre; a run's stations rise until every box clears (each rise only lifts the boxes beside it).
+  COPLANAR_SET over the roof's top (S plus dims.skin_up() along S's normal, read plumb) and SKIN_STRAY more (the
+  skin's plates stand up to that over it) at its corners, its edges' middles and its centre; a run's stations rise until every box clears (each rise only lifts the boxes beside it).
   Its inner side stays on the face at the box's own heights (the fin's footprint read at its bottom and its top, the
   further out), so no box enters the fin.
 - Two boxes of a run, or a corner's carry and the next run, that meet past JOINT_TOL are each drawn back from the
@@ -51,6 +51,7 @@ from typing import Any, NamedTuple, Optional, Sequence
 import seoul_roof_fin_holes as fin_holes
 import seoul_roof_geom as geom
 import seoul_roof_ribs_layout as rlay
+import seoul_roof_skin as skin
 import seoul_rows as rows
 import seoul_stadium_checks as sc
 import seoul_towerkit_values as V
@@ -74,6 +75,8 @@ JOINT_TOL = sc.kit_detail("JOINT_TOL")   # Kit.Detail.JOINT_TOL: the most two pa
 CURB_ROUNDS = 8           # rounds of raising a run's stations, and of drawing two meeting boxes back from a joint
 SQUARE_EPS = 1e-9         # two faces' directions whose dot is within this of 0 meet square
 SPAN_TOL = 1e-3           # studs: a run's ends over the roof are found by halving to within this
+SKIN_STRAY = skin.SAG_MAX   # a skin plate's corners stand at most this over the roof's top (seoul_roof_skin_checks' on-S
+                            # bound), so the boxes clear it too
 BOTTOM_CORNERS = tuple(k for k in range(8) if k not in rlay.TOP_CORNERS)   # a box's bottom face (seoul_rows.corners)
 
 
@@ -212,7 +215,7 @@ def _bottom_points(o: Vec, ex: Vec, ez: Vec, length: float, width: float) -> lis
 
 
 def _shortfall(shell: Any, dims: Any, pts: Sequence[Vec]) -> float:
-    return max(top_at(shell, dims, p[0], p[1]) + TV.SET - p[2] for p in pts)
+    return max(top_at(shell, dims, p[0], p[1]) + SKIN_STRAY + TV.SET - p[2] for p in pts)
 
 
 def _offset(fins: Any, fin: int, edge: int, foot: Sequence[Point2], z0: float, z1: float) -> float:
@@ -246,7 +249,7 @@ def _run_parts(shell: Any, dims: Any, run: _Run, fins: Any, foot: Sequence[Point
     out = _offset(fins, run.fin, run.edge, foot, *_z_range(shell, dims, a, t, n, run))
     base = (a[0] + n[0] * out, a[1] + n[1] * out)
     pts = [(base[0] + t[0] * s, base[1] + t[1] * s) for s in run.stations]
-    zs = [top_at(shell, dims, *p) + TV.SET for p in pts]
+    zs = [top_at(shell, dims, *p) + SKIN_STRAY + TV.SET for p in pts]
     for _ in range(CURB_ROUNDS):
         raised = False
         for j in range(len(pts) - 1):
