@@ -2,7 +2,7 @@
 -- MixPanelNames: the hall player DJ panel's element names, its words, the gamepad focus rows and the focus graph, all
 -- as data. Pure Luau, no Roblox API; requires MixConfig and MixNames.
 --   Element     the panel's shared elements (Panel, Title, Tabs, Crossfader, ...)
---   DeckPart    a deck's parts (Screen, Waveform, Jog, Play, TempoFader, ...); PadPart(i) names a hot cue pad
+--   DeckPart    a deck's parts (TrackList is its LOAD list over the deck's column, Screen, Waveform, Jog, Play, TempoFader, ...); PadPart(i) names a hot cue pad
 --   ChannelPart a channel strip's parts (High, Mid, Low, Filter, Fader, Meter)
 --   Tab, Mode, InputKind, Kind   the tab, layout mode, input kind and element kind names
 --   Names.deck(id, part), Names.channel(id, part)   an element's name for one deck or channel
@@ -37,6 +37,7 @@ local Element = table.freeze({
 	MoreMenu = "MoreMenu",
 	MoreInvite = "MoreInvite",
 	MoreLeave = "MoreLeave",
+	GuestPicker = "GuestPicker",
 	HeadphoneLevel = "HeadphoneLevel",
 	Hype = "Hype",
 	PhaseMeter = "PhaseMeter",
@@ -52,6 +53,7 @@ local DeckPart = table.freeze({
 	TrackRow = "TrackRow",
 	Air = "Air",
 	Notice = "Notice",
+	TrackList = "TrackList",
 	Bpm = "Bpm",
 	Tempo = "Tempo",
 	Time = "Time",
