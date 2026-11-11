@@ -18,7 +18,7 @@ API (seoul_roof's module contract)
                      the tower edges' rows and their measured rib clearance from every other Roof row (WALL_FORKS'
                      fork_clearances(ctx));
                    Towers by seoul_roof_tower_rules: every row at least the slot (seoul_roof.slot_w), but the
-                     shoes, SKY GATE's tip beam, the kit's fin, pilaster and cap stone and, a Roof row meeting a
+                     shoes, SKY GATE's tip beam, the kit's fin (it stands on the roof's skin) and, a Roof row meeting a
                      seat (seoul_roof_fit.seat_boxes: a spring's
                      shoe and member end), a Towers row within two slot widths of that seat may touch, overlapping at
                      most JOINT_TOL; the light line, fills and housings keep LINE_REVEAL off the tip beam;
@@ -33,9 +33,6 @@ API (seoul_roof's module contract)
                      keep every other rule;
                    and every Roof row over a terrace (its ledge outline, the Towers section's Terraces row) at least
                      dims.TERRACE_HEADROOM over its floor (the row's z)
-      fins       no deck, skin, lattice, curb or edge row (FIN_OWNERS) inside a kit tower's fin
-                 (seoul_roof_fin_holes.KitFins' stone, at dims.TOWER_SAMPLES heights through the row's z range) by
-                 more than JOINT_TOL: the roof's hole round NEEDLE's drum-side fin and GUST's pilasters
       towers     no Roof row inside a tower's outline (the facade's stepped outline, seoul_roof.band_outlines through
                  the row's own z range: dims.TOWER_SAMPLES heights and either side of each recess step) by more than
                  JOINT_TOL, and every Roof row off the seats at least the slot outside it
@@ -54,7 +51,7 @@ API (seoul_roof's module contract)
                  (dims.GLOW) decor and not structural; no brass row (dims.BRASS, the bolt caps) structural; no row
                  both; every row stamped with a Meta row
     The pure parts (rows, solids and values passed in, no ctx), for the suite: solid_of, convex_distance,
-    housed_pieces, housed_line, clearance_lines, terrace_lines, fin_lines, tower_lines, overlap_lines, budget_lines,
+    housed_pieces, housed_line, clearance_lines, terrace_lines, tower_lines, overlap_lines, budget_lines,
     height_lines, lowest_lines, flag_lines.
 
 The modules' rows are told apart by the section's MODULE_ROWS (each module's first and last Parts row, in MODULES'
@@ -63,7 +60,7 @@ line).
 
 The parts, each beside this module and re-exported by it: seoul_roof_checks_names (the shared names, tolerances and
 labels), seoul_roof_checks_solids (the solids, their exact distance and the hash), seoul_roof_checks_clearance (the
-clearance and terrace lines), seoul_roof_checks_outlines (the towers and fins lines), seoul_roof_checks_lines
+clearance and terrace lines), seoul_roof_checks_outlines (the towers line), seoul_roof_checks_lines
 (overlap, budget, heights, lowest and flags) and seoul_roof_checks_peers (the seat zones and the rows' classes);
 this module keeps build, checks and their glue.
 """
@@ -79,7 +76,7 @@ import seoul_roof_fork_rules as fr
 import seoul_roof_tower_rules as tr
 import seoul_rows as sr
 from seoul_roof_checks_names import (  # noqa: F401 (re-exported)
-    CELL, CENTRE, COL, EPS, EXEMPT, EXEMPT_WHY, FIN_OWNERS, F_COMPONENT, F_CX, F_CY, F_CZ, F_FINISH, F_FLAGS, F_META,
+    CELL, CENTRE, COL, EPS, EXEMPT, EXEMPT_WHY, F_COMPONENT, F_CX, F_CY, F_CZ, F_FINISH, F_FLAGS, F_META,
     F_MODEL, F_NAME, F_PARENT, F_SHAPE, F_SOURCE, F_SX, F_SY, F_SZ, HEIGHT_PROBE, HEIGHT_TOL, HOUSED_TOL, ID, INFO,
     JOINT_TOL, LABELS, LBL_DRUM, LBL_EXPOSED, LBL_HANGER, LBL_RIG, LBL_RING, LBL_SEATS, MAX_LISTED, MEMBER_TOL,
     META_COL, META_COMPONENT, META_SOURCE, MODEL_COL, MODEL_NAME, MODEL_PARENT, MOUTH_BEAM, MOUTH_TRIM, ON_FACE,
@@ -95,7 +92,7 @@ from seoul_roof_checks_clearance import (  # noqa: F401 (re-exported)
     Rule, Tally, Terrace, Values, clearance_lines, housed_line, reach, rule_of, terrace_lines,
 )
 from seoul_roof_checks_outlines import (  # noqa: F401 (re-exported)
-    GAP_SLACK, BandOutlines, BandStone, FinBand, OutlineAt, TowerBand, _held_outlines, fin_lines, plan_gap, tower_lines,
+    GAP_SLACK, BandOutlines, OutlineAt, TowerBand, _held_outlines, plan_gap, tower_lines,
 )
 from seoul_roof_checks_lines import (  # noqa: F401 (re-exported)
     BAD, BRASS, GLOW, KINDS, MEMBER, UNLOCKED, UNSTAMPED, Figures, FlagValues, Leftovers, OwnerOf, OwnerPair, Probe,
@@ -206,9 +203,6 @@ def checks(ctx: Any, tables: dict[str, Any], shell: Any, dims: Any) -> list[Chec
     bands = [TowerBand(t.key, t.outline_at, dims.TOWER_SAMPLES, _held_outlines(t)) for t in ins.towers]
     out = _clearance(ctx, ins, dims, solids, zones, family)
     out += tower_lines(solids, bands, ins.slot_w, JOINT_TOL)
-    fins = [FinBand(t.key, t.fins.stone, dims.TOWER_SAMPLES) for t in ins.towers if t.fins is not None]
-    out += (fin_lines(solids, fins, FIN_OWNERS, JOINT_TOL) if attributed else
-            [(INFO, "roof out of the fins: the rows can't be told apart by module, so none is measured")])
     out += overlap_lines(rows, owner, JOINT_TOL, leftovers_of(shell, dims))
     if not attributed:
         why = ("the tables carry no %s" % roof.MODULE_ROWS if recorded is None else

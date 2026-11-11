@@ -16,7 +16,6 @@ import math
 from typing import Any, NamedTuple, Optional, Sequence
 
 import seoul_memo
-import seoul_roof_fin_holes as fin_holes
 import seoul_roof_geom as geom
 import seoul_roof_lattice as roof_lattice   # the rib lines and their crossings
 import seoul_roof_ribs_corner as corner   # the joints gate's corner measure (a station's draw-backs)
@@ -200,7 +199,6 @@ class Lattice(NamedTuple):
     nodes: list[tuple[int, Vec, float]]  # (plate part index, the crossing's point on S, the plate top's depth)
     counts: dict[str, int]
     members: list[Part]                 # the members' stand-in boxes (the volume check's)
-    fin_cut: tuple[fin_holes.Dropped, ...] = ()   # the parts a fin's hole left out (seoul_roof_fin_holes)
 
 
 def part_row(p: Part) -> list[Any]:
@@ -1019,5 +1017,4 @@ def _lattice(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]]
         b.lobe(k, firsts, seconds)
     import seoul_roof_ribs_resolve as resolve   # lazily: it reads this module's names at its top level
     resolve.resolve(b)
-    cut = resolve.holed(b, fin_holes.of(shell, dims.TOWER_SAMPLES))   # no part enters a kit tower's fin
-    return Lattice(b.parts, b.joints, b.nodes, b.counts, b.members.boxes(), tuple(cut))
+    return Lattice(b.parts, b.joints, b.nodes, b.counts, b.members.boxes())
