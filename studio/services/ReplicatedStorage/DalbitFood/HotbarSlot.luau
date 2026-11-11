@@ -11,6 +11,7 @@
 --       deps.V          Kit.Food.Tools.Hotbar
 --       deps.inset      px between the slot's edge and its words and picture (Kit.Display.Unit)
 --       deps.led        the plain ring's colour (Kit.Display.Led); V.DanceRing is the DANCE tone's
+--       deps.work       the WORK tone's colour (Kit.Food.Hand.GlowColor, the work tools' brass)
 --       deps.HudText, deps.HudIcons, deps.HudLook   ReplicatedStorage.DalbitPlayer's
 --   slot.root           the slot's ImageButton (the caller sets its Position)
 --   slot.picture        the Frame the model's viewport fills
@@ -62,6 +63,7 @@ export type Deps = {
 	V: Config,
 	inset: number,
 	led: Color3,
+	work: Color3,
 	HudText: HudTextT,
 	HudIcons: HudIconsT,
 	HudLook: HudLookT,
@@ -137,7 +139,10 @@ function HotbarSlot.new(parent: Instance, deps: Deps): Slot
 	local function redraw(ring: HotbarRing.Ring)
 		ringFrame:ClearAllChildren()
 		table.clear(drawn)
-		local colour = if ring.tone == HotbarRing.TONE.Dance then V.DanceRing else deps.led
+		local colour = if ring.tone == HotbarRing.TONE.Dance
+			then V.DanceRing
+			elseif ring.tone == HotbarRing.TONE.Work then deps.work
+			else deps.led
 		for i, seg in ring.segments do
 			local frames: { Frame } = {}
 			for _, p in HotbarRingPath.pieces(V.Slot, V.Corner, V.RingWidth, seg.start, seg.length) do

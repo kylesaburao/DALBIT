@@ -46,11 +46,11 @@ local V = {
 local LIT, REST, EATEN = V.LitTransparency, V.RestTransparency, V.EatenTransparency
 
 local function food(bites: number, left: number): HotbarRing.Item
-	return { bites = bites, left = left, vessel = false, gear = false, dance = false }
+	return { bites = bites, left = left, vessel = false, gear = false, dance = false, work = false }
 end
 
 local function glass(sips: number, left: number): HotbarRing.Item
-	return { bites = sips, left = left, vessel = true, gear = false, dance = false }
+	return { bites = sips, left = left, vessel = true, gear = false, dance = false, work = false }
 end
 
 local function strengths(ring: HotbarRing.Ring): string
@@ -144,7 +144,7 @@ end)
 
 -- ---------------------------------------------------------------- gear
 test("glowsticks: one violet DANCE ring, no bite segments (44)", function()
-	local sticks = { bites = 0, left = 0, vessel = false, gear = true, dance = true }
+	local sticks = { bites = 0, left = 0, vessel = false, gear = true, dance = true, work = false }
 	local r = HotbarRing.ring(V, sticks, false)
 	eq(r.tone, HotbarRing.TONE.Dance)
 	eq(#r.segments, 1)
@@ -155,8 +155,19 @@ test("glowsticks: one violet DANCE ring, no bite segments (44)", function()
 	eq(r.model, 1)
 end)
 
+test("a work tool: one WORK ring, no bite segments (brief 61)", function()
+	local tool = { bites = 0, left = 0, vessel = false, gear = true, dance = false, work = true }
+	local r = HotbarRing.ring(V, tool, false)
+	eq(r.tone, HotbarRing.TONE.Work)
+	eq(#r.segments, 1)
+	near(r.segments[1].length, HotbarRing.perimeter(V.Slot, V.Corner), "the whole ring")
+	eq(r.segments[1].transparency, REST, "at rest")
+	eq(HotbarRing.ring(V, tool, true).segments[1].transparency, LIT, "equipped")
+end)
+
 test("other gear: the plain ring (44)", function()
-	local r = HotbarRing.ring(V, { bites = 0, left = 0, vessel = false, gear = true, dance = false }, true)
+	local r =
+		HotbarRing.ring(V, { bites = 0, left = 0, vessel = false, gear = true, dance = false, work = false }, true)
 	eq(r.tone, HotbarRing.TONE.Plain)
 	eq(#r.segments, 1)
 	eq(r.segments[1].transparency, LIT)
