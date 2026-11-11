@@ -38,6 +38,10 @@ cap, whichever comes first; what is still open at the cap goes to the user as a 
   - consistency with the other house panels (the same words, controls and patterns for the same jobs);
   - readable contrast (4.5:1 for text on its real background), and nothing conveyed by colour alone;
   - scannability: short labels and numbers, and no wall of text;
+  - no wasted space (the user, 2026-11-11, on the MOON EVENTS and GOALS boards: "wasted space", "more wasted space and
+    unusually wide layout of content"): a panel sizes to its content, or its content earns the room; no large empty
+    areas under sparse content; a label and its value sit close (cap a row's width so the eye doesn't travel across an
+    empty run), and columns are only as wide as their content needs;
   - the same principles hold in the phone layout and with a gamepad (focus order, a visible focus ring, back always
     available).
   The verifier in stage 4 checks the built screen against the same list.
