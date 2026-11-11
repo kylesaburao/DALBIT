@@ -2,7 +2,8 @@
 -- The entrance hall's lights follow the hall mix on this client (brief 61 items 119, 130 and 131;
 -- docs/detail-notes/61/hall-lights.md). Thin wiring: HallPulseRules is the behaviour, HallPulseFixtures finds and writes the
 -- fixtures. While the hall zone is handed to the decks (SoundSync's Handed_<zone>) it reads the published HallMix state
--- (decoded when an attribute changes, one decode per burst) through DeckMath, MixBeat and MixJudge; otherwise (no player
+-- (decoded when an attribute changes, one decode per burst) through DeckMath, MixBeat and MixJudge, and follows the
+-- server's held louder deck (MixState.louder, HallPulseRules.lead); otherwise (no player
 -- DJ, after a release, or no readable state) the hall zone's house track through MusicState (HallPulseRules.source). The
 -- house track, and the decks while the house holds them, drive the heights at MixConfig.Lights.HouseScale. It writes
 -- nothing to the server.
@@ -279,16 +280,15 @@ local function sampleLevels(now: number)
 	sampleAt = now
 end
 
--- The louder feed: the one whose phrase and tempo the fixtures follow.
+-- The louder feed: the one whose phrase and tempo the fixtures follow. With the decks, the server's held louder deck (the
+-- judge's), so the lights agree with the judge and the DJ panel.
 local function louder(): Feed?
 	if not useDecks then
 		return if houseFeed.weight > 0 then houseFeed else nil
 	end
-	local id = MixJudge.louderOf(feeds[1].level, feeds[2].level)
-	if id == nil then
-		return nil
-	end
-	return if id == feeds[1].id then feeds[1] else feeds[2]
+	local state = mixState
+	local index = HallPulseRules.lead(if state ~= nil then state.louder else nil, feeds[1].id, feeds[2].id)
+	return if index ~= nil then feeds[index] else nil
 end
 
 local function beats(feed: Feed, now: number)

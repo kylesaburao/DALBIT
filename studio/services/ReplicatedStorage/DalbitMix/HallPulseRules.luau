@@ -14,6 +14,8 @@
 --                                                 player owns a deck, Config.HouseScale while the house holds the decks or plays
 --   HallPulseRules.inGate(x, y, z, gate)       -- true when a plan-space point is on the main floor and within the radius of DJ_FRONT
 --   HallPulseRules.inGap(gaps, time)           -- true when the time is inside one of a curve's unknown spans
+--   HallPulseRules.lead(louder, first, second) -- which of the two deck feeds (by id) the fixtures follow: 1 or 2 for the server's held
+--                                                 louder deck (MixState.louder, so the lights agree with the judge), nil with none
 --   HallPulseRules.weights(levelA, levelB)     -- the two decks' shares of the room (each level over the sum), 0 and 0 when silent
 --   HallPulseRules.beatSeconds(bpm, speed)     -- the seconds of one beat at the track's tempo and the deck's speed
 --   HallPulseRules.crossed(last, now, maxStep) -- true when the beat number moved forward over a whole number by at most maxStep:
@@ -116,6 +118,15 @@ function HallPulseRules.weights(levelA: number, levelB: number): (number, number
 		return 0, 0
 	end
 	return a / sum, b / sum
+end
+
+function HallPulseRules.lead(louder: string?, first: string, second: string): number?
+	if louder == first then
+		return 1
+	elseif louder == second then
+		return 2
+	end
+	return nil
 end
 
 function HallPulseRules.beatSeconds(bpm: number, speed: number): number

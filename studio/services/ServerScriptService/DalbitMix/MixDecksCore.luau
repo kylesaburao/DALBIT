@@ -55,7 +55,6 @@ function MixDecksCore.new<P>(env: Env<P>, gaps: Limiter.Gaps): Core<P>
 		locked = {},
 		pending = {},
 		judge = MixJudge.new(),
-		louder = nil,
 		louderNext = nil,
 		louderSince = nil,
 		silentSince = nil,
@@ -183,7 +182,7 @@ end
 
 -- the held-deck rule: the louder deck; with none, A when it plays, else B
 function MixDecksCore.airDeck<P>(core: Core<P>): MixNames.DeckId
-	local louder = core.louder
+	local louder = core.state.louder
 	if louder ~= nil then
 		return louder
 	end
@@ -202,7 +201,7 @@ function MixDecksCore.reset<P>(core: Core<P>, state: MixState.MixState)
 	table.clear(core.pending)
 	core.loadSerial = { [Deck.A] = 0, [Deck.B] = 0 }
 	table.clear(core.blendedLoad)
-	core.louder = nil
+	core.state.louder = nil
 	core.louderNext, core.louderSince = nil, nil
 	core.silentSince = nil
 	core.pausedAt = nil

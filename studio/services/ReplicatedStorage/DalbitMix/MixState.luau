@@ -1,12 +1,13 @@
 --!strict
 -- MixState: the hall mix's state contract. Pure Luau, no Roblox API; requires MixNames and MixConfig.
 -- The types: DeckState (one deck: track, anchor, pos, playing, preview, tempo, nudge, cue, hotCues, loop, owner), ChannelState (low, mid,
--- high, filter, fader knobs 0..1), MixState (both decks, both channels, the crossfader 0..1 with deck A at 0, and who owns it),
--- and Request, the one table a client sends through MixNames.Remote.Request: one shape per verb, listed in MixState.Shape.
+-- high, filter, fader knobs 0..1), MixState (both decks, both channels, the crossfader 0..1 with deck A at 0, who owns it, and
+-- the server's held louder deck, nil with none), and Request, the one table a client sends through MixNames.Remote.Request: one
+-- shape per verb, listed in MixState.Shape.
 --   MixState.empty()               -- a state with both decks empty and every control at MixConfig.Defaults
 --   MixState.encode(state)         -- the attributes of ReplicatedStorage.HallMix: { [key]: string | number | boolean }. A deck's
 --                                     field is MixNames.Attr.key(deck, Attr.Deck.<Field>), a control's is key(deck, Control.<Name>),
---                                     the shared two are Attr.Shared.*. An empty deck's Track is Encoding.NoTrack; no loop is
+--                                     the shared three are Attr.Shared.* (Louder is a deck id, or Encoding.NoDeck for none). An empty deck's Track is Encoding.NoTrack; no loop is
 --                                     LoopLength = Encoding.NoLoop. A hot cue pad is
 --                                     Attr.hotCue(deck, pad), its song time or Encoding.NoHotCue when empty. nudge is -1, 0 or 1 (the sign of the held button).
 --   MixState.decode(attributes)    -- the inverse, for Instance:GetAttributes(): (MixState, nil), or (nil, "missing or wrong type: <key>")
@@ -46,6 +47,9 @@ export type MixState = {
 	channels: { [string]: ChannelState },
 	crossfader: number,
 	crossOwner: number,
+	-- the louder deck as the server holds it (MixDecks: the judge's reading once it holds Judge.HoldSeconds; while the house
+	-- holds the decks, its held deck), nil with none
+	louder: DeckId?,
 }
 export type AttrValue = string | number | boolean
 export type PressVerb = string -- the verbs MixState.Shape gives deck and at
@@ -151,6 +155,7 @@ function MixState.empty(): MixState
 		channels = { A = emptyChannel(), B = emptyChannel() },
 		crossfader = MixConfig.Defaults.Crossfader,
 		crossOwner = 0,
+		louder = nil,
 	}
 end
 
@@ -188,6 +193,8 @@ function MixState.encode(state: MixState): { [string]: AttrValue }
 	end
 	out[Shared.Crossfader] = state.crossfader
 	out[Shared.CrossOwner] = state.crossOwner
+	local louder = state.louder
+	out[Shared.Louder] = if louder ~= nil then louder else Encoding.NoDeck
 	return out
 end
 
@@ -303,6 +310,14 @@ function MixState.decode(attrs: { [string]: unknown }): (MixState?, string?)
 		return nil, "missing or wrong type: " .. Shared.CrossOwner
 	end
 	state.crossfader, state.crossOwner = crossfader, crossOwner
+	local louder = attrs[Shared.Louder]
+	if louder == Encoding.NoDeck then
+		state.louder = nil
+	elseif type(louder) == "string" and table.find(MixNames.Deck.Ids, louder) ~= nil then
+		state.louder = louder :: DeckId
+	else
+		return nil, "missing or wrong type: " .. Shared.Louder
+	end
 	return state, nil
 end
 

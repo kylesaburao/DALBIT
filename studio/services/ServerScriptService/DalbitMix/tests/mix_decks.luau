@@ -514,6 +514,30 @@ test(
 )
 
 test(
+	"the published Louder is the server's held louder deck: it follows onLouder, the house's held deck while the house holds the decks, and none after the release (the panel and the lights read their own louder deck)",
+	function()
+		local h = started()
+		expect(h.attrs[Attr.Shared.Louder] == MixNames.Encoding.NoDeck, "a louder deck was published before any tick")
+		tickFor(h, MixConfig.Takeback.HandLeadSeconds + MixConfig.Judge.SampleSeconds * 2)
+		expect(#h.louder >= 1 and h.louder[#h.louder] == Deck.A, "deck A did not become the louder deck")
+		expect(h.attrs[Attr.Shared.Louder] == Deck.A, "the louder deck the server holds was not published")
+
+		local early = started() -- deck A plays but no tick has read a louder deck yet
+		early.decks:fadeToHouse()
+		expect(early.decks:heldDeck() == Deck.A, "the house does not hold the playing deck A")
+		expect(
+			early.attrs[Attr.Shared.Louder] == Deck.A,
+			"the held deck was not published as the louder one while the house holds it"
+		)
+		early.decks:release(early.clock.now)
+		expect(
+			early.attrs[Attr.Shared.Louder] == MixNames.Encoding.NoDeck,
+			"a louder deck was left published after the release"
+		)
+	end
+)
+
+test(
 	"summed level under Silence.Audible for Silence.FillSeconds fills the stopped deck with the next shuffle track, once (silence would stall the hall)",
 	function()
 		local h = started()
