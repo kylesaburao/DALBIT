@@ -13842,7 +13842,7 @@ Kit.Food = {
 		MinListRows = 2,    -- the fewest whole rows the list shows while the screen has room: on a screen where the chips'
 		                    -- grid would leave fewer, the chips stand in one row that scrolls across (MenuLayout.fit)
 		ChipColumns = 3,    -- category chips a row: six chips in two rows of three, each wide enough for SIGNATURE
-		RowHeight = 12 * Kit.Display.Unit, -- an item row: its name (NameHeight) over its English line (LabelHeight), centred
+		RowHeight = Kit.Display.TargetHeight, -- an item row, TargetHeight tall: its name (NameHeight) over its English line (LabelHeight), centred
 		NameHeight = 5 * Kit.Display.Unit, -- the name's line: one line of ChipTextSize
 		-- a MENU card's name stays one row (brief 36 answer 23): it shrinks from ChipTextSize just enough to fit beside its
 		-- tag, never below the Label size (MenuCardText.name)
