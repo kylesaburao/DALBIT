@@ -156,7 +156,9 @@ MOONLIGHT Play run, an offline simulation and the Fable review docs/reviews/61-d
    ended track is never filled; outro quiet stretches (DjPartyMesmerize 8.85 s at 239 s) trigger a fill near a fill's
    end. Review: B6 HallPulse's house branch is unreachable while HallMix exists (item 131); G1 hall presence is not
    wired (MixLineProbe returns true for everyone; items 70, 71, 79). EdgeBox and EdgeSlot headers and README section 29
-   should name the DECKS disc and the hotbar's hide. Verified only offline and by one Studio run before the fix: the
+   should name the DECKS disc and the hotbar's hide. Main's state at the landing, not this branch's (director-1 owns
+   Seoul): seoul_room, seoul_plan_check (SeoulPlanRoof5-8 and SeoulShowPlan stale), seoul_roof_test,
+   seoul_site_test (timeout) and seoul_stadium_wall_forks_land_test failed in land.sh's Kit-wide run. Verified only offline and by one Studio run before the fix: the
    fix itself is not Play-tested.
 1. The panel layout split: origin/g2-split 8c777da08 (MixPanelLayout into Ctx, Overlays, Parts, Full, Tabs and Place
    behind the same facade; identical output proven over 17 viewports). It predates item 141's layout changes, so it
