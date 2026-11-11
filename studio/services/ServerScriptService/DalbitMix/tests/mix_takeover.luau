@@ -18,7 +18,7 @@ local Attr, Deck, Field, Verb = MixNames.Attr, MixNames.Deck, MixNames.Field, Mi
 
 type P = { UserId: number }
 type Rig = {
-	line: MixLine.MixLine,
+	line: MixLine.MixLine?, -- set once the decks it is built on exist
 	clock: { now: number },
 	attrs: { [string]: MixState.AttrValue },
 	handler: (P, unknown) -> (),
@@ -75,9 +75,17 @@ local function trackInfo(key: string): MixDecks.TrackInfo?
 	return info
 end
 
+local function lineOf(rig: Rig): MixLine.MixLine
+	local line = rig.line
+	if line == nil then
+		error("the rig's line is not built", 2)
+	end
+	return line
+end
+
 local function newRig(): Rig
 	local rig: Rig = {
-		line = nil :: any,
+		line = nil,
 		clock = { now = 1000 },
 		attrs = {},
 		handler = function() end,
@@ -136,14 +144,14 @@ local function newRig(): Rig
 		env = env,
 		onRated = function() end,
 		onLouder = function(deck)
-			rig.line.onLouder(deck)
+			lineOf(rig).onLouder(deck)
 		end,
 		onFilled = function(deck)
 			table.insert(rig.filled, deck)
-			rig.line.onFilled(deck)
+			lineOf(rig).onFilled(deck)
 		end,
 		onRequest = function(player: P)
-			rig.line.onRequest(player.UserId)
+			lineOf(rig).onRequest(player.UserId)
 		end,
 	})
 	local decks = MixLineDecks.wrap(real, function(id: number): P?
@@ -198,7 +206,7 @@ local function run(rig: Rig, seconds: number)
 		rig.tick()
 		if rig.clock.now - lineAt >= LINE_TICK then
 			lineAt = rig.clock.now
-			rig.line.tick()
+			lineOf(rig).tick()
 		end
 	end
 end
@@ -217,11 +225,11 @@ end
 -- the first DJ on, a second player in line behind them
 local function withLine(): Rig
 	local rig = newRig()
-	rig.line.setInHall(DJ, true)
-	rig.line.setInHall(NEXT, true)
-	rig.line.join(DJ)
-	rig.line.takeDecks(DJ)
-	rig.line.join(NEXT)
+	lineOf(rig).setInHall(DJ, true)
+	lineOf(rig).setInHall(NEXT, true)
+	lineOf(rig).join(DJ)
+	lineOf(rig).takeDecks(DJ)
+	lineOf(rig).join(NEXT)
 	return rig
 end
 
@@ -229,8 +237,8 @@ test(
 	"a solo DJ owns deck B and its channel as well as deck A (every deck B press was refused as not the owner)",
 	function()
 		local rig = newRig()
-		rig.line.join(DJ)
-		rig.line.takeDecks(DJ)
+		lineOf(rig).join(DJ)
+		lineOf(rig).takeDecks(DJ)
 		expect(owner(rig, Deck.A) == DJ and owner(rig, Deck.B) == DJ, "the solo DJ does not own both decks")
 		run(rig, OFF_PHASE)
 		press(rig, DJ, Verb.Pause, Deck.A)
@@ -243,9 +251,9 @@ test(
 	function()
 		local rig = withLine()
 		run(rig, 2)
-		rig.line.leaveDecks(DJ)
+		lineOf(rig).leaveDecks(DJ)
 		run(rig, 2)
-		rig.line.takeDecks(NEXT)
+		lineOf(rig).takeDecks(NEXT)
 		expect(owner(rig, Deck.A) == NEXT and owner(rig, Deck.B) == NEXT, "the next DJ does not own the decks")
 		run(rig, OFF_PHASE)
 		press(rig, NEXT, Verb.Pause, Deck.A)
@@ -261,13 +269,13 @@ test(
 		local rig = withLine()
 		-- the turn reaches its cap on the line's clock alone, so no house fill ends it first
 		rig.clock.now += MixConfig.Turn.CapFallbackTrackSeconds * MixConfig.Turn.Songs + MixConfig.Turn.CapExtraSeconds
-		rig.line.tick()
-		rig.line.takeDecks(NEXT)
+		lineOf(rig).tick()
+		lineOf(rig).takeDecks(NEXT)
 		expect(owner(rig, Deck.A) == NEXT and owner(rig, Deck.B) == NEXT, "the incoming DJ was not given the decks")
 		local wasPlaying = playing(rig, Deck.A)
 		press(rig, DJ, Verb.Pause, Deck.A)
 		expect(playing(rig, Deck.A) == wasPlaying, "the outgoing DJ's panel was not read-only")
-		rig.line.leaveDecks(NEXT)
+		lineOf(rig).leaveDecks(NEXT)
 		expect(owner(rig, Deck.A) == DJ and owner(rig, Deck.B) == DJ, "the decks did not go back to the outgoing DJ")
 		run(rig, OFF_PHASE)
 		press(rig, DJ, Verb.Play, Deck.B)
@@ -280,8 +288,8 @@ test(
 	"a DJ who pauses the house track gets one house fill and keeps the turn: the fill starts where its track is audible, so its quiet intro is not a second silence (a second fill ended the turn ~10 s in)",
 	function()
 		local rig = newRig()
-		rig.line.join(DJ)
-		rig.line.takeDecks(DJ)
+		lineOf(rig).join(DJ)
+		lineOf(rig).takeDecks(DJ)
 		run(rig, MixConfig.Takeback.HandLeadSeconds + LINE_TICK)
 		press(rig, DJ, Verb.Pause, Deck.A)
 		run(rig, MixConfig.Silence.FillSeconds * 6)
