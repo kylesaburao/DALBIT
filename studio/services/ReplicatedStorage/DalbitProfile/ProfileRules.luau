@@ -395,6 +395,15 @@ function ProfileRules.merge(stored, ledger, R, staff: boolean?)
 		if seen[e.id] then
 			continue
 		end
+		if
+			e.receipt ~= nil
+			and e.item ~= nil
+			and e.skipOwned == true
+			and out.owned[e.item] ~= nil
+			and out.receipts[e.receipt] == nil
+		then
+			continue -- a gift the stored profile already owns: no receipt, no grant (the store sends it to the buyer)
+		end
 		seen[e.id] = true
 		table.insert(out.grants, e.id)
 		if e.receipt ~= nil then
@@ -402,6 +411,12 @@ function ProfileRules.merge(stored, ledger, R, staff: boolean?)
 				continue -- a receipt already granted: nothing more
 			end
 			out.receipts[e.receipt] = true
+		end
+		if e.item ~= nil and e.ownedBought ~= nil and out.owned[e.item] ~= nil then
+			-- a paid item the stored profile already owns: its MOON instead (decided against what the store holds)
+			e = table.clone(e)
+			e.item, e.from = nil, nil
+			e.bought = e.ownedBought
 		end
 		if not claim(out, e) then
 			continue

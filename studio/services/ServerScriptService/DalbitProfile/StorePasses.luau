@@ -8,6 +8,7 @@
 --   passes.refresh(userId, onlyKey?)   asks Roblox about every pass with an Id (or just onlyKey) for a player with a live
 --                                      profile; a pass whose answer differs from the cached one is recorded and the
 --                                      change published (yields)
+--   passes.markHeld(userId, key)   records a just-bought pass as held (no ownership call) and publishes it
 --   passes.holds(userId, key) -> boolean   the cached holding in the live profile: false without one. STAFF are not
 --                                      counted here (a multiplier never counts them)
 -- Types: Deps, Passes. Owner: the profile server's store. Values: Kit.Store (Passes, Retry). Offline test:
@@ -39,6 +40,7 @@ export type Deps = {
 export type Passes = {
 	refresh: (userId: number, onlyKey: string?) -> (),
 	holds: (userId: number, key: string) -> boolean,
+	markHeld: (userId: number, key: string) -> (),
 }
 
 function StorePasses.new(d: Deps): Passes
@@ -92,7 +94,18 @@ function StorePasses.new(d: Deps): Passes
 		end
 	end
 
-	return { refresh = refresh, holds = holds }
+	-- a pass whose purchase just finished is held: recorded without asking Roblox (its ownership call can still answer
+	-- false for a while); a cached true is only ever cleared by a successful check
+	local function markHeld(userId: number, key: string)
+		local live = d.sessions.live(userId)
+		if live == nil or live.view().passes[key] ~= nil then
+			return
+		end
+		d.Rules.record(live.session, KIND_PASS, { passes = { [key] = true } })
+		d.sessions.changed(userId)
+	end
+
+	return { refresh = refresh, holds = holds, markHeld = markHeld }
 end
 
 return table.freeze(StorePasses)

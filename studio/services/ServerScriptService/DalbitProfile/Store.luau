@@ -5,7 +5,7 @@
 -- what a purchase writes goes through the profile's ledger or StoreSaves (ProfileRules.record's entries).
 --   Passes (StorePasses): ownership is checked at join and again when a pass purchase finishes; the held passes are saved
 --     in the profile (`passes`) and the profile server publishes each as the Player attribute Kit.Store.PassAttributePrefix
---     .. key (true or false; STAFF get none, a consumer asks staffUse itself). STAFF use every pass (canUse), never as a
+--     .. key (true or false; a finished pass purchase marks it held without asking Roblox again; STAFF get none, a consumer asks staffUse itself). STAFF use every pass (canUse), never as a
 --     multiplier (holds).
 --   Receipts: a receipt is granted by one write that also records its PurchaseId in `receipts` (ProfileRules merge), and
 --     PurchaseGranted is returned only after that write landed; any failure, an unknown or Id-less product, or a profile
@@ -17,7 +17,9 @@
 --     name as the ribbon when gifted) and a live recipient is notified.
 --   Gifts (decision D2): before a gift prompt the buyer's profile saves the intent { recipient, from } by product id;
 --     the receipt sends the grant to that recipient, then writes the buyer's receipt and clears the intent in one write (a
---     replay after that finds the receipt). Without an intent the buyer is granted. A purchase cancelled clears the intent.
+--     replay after that finds the receipt; the recipient's own write records the PurchaseId in their `receipts`, and a
+--     retry whose recipient write already landed goes straight to the buyer's write). One intent per product: a second
+--     gift prompt for the same product replaces the first (the latest wins). Without an intent the buyer is granted. A purchase cancelled clears the intent.
 --     A gift whose recipient already owns the item goes to the buyer; if the buyer owns it too, the buyer gets MOON at the
 --     rate of Kit.Store.MoonRate's pack (StoreRules.moonForItem). A paid receipt is never refused: every check is before
 --     the prompt (canPrompt).
@@ -171,91 +173,101 @@ function Store.new(d: Deps): Store
 		return entry
 	end
 
-	-- the entries (each { kind, id?, fields }) written to a player: into the live ledger and flushed, or straight to their key
-	local function writeEntries(userId: number, entryFor: (profile: any) -> { any }, pid: string?): boolean
+	-- a notification after a landed write (toast, publish): a failure is warned and never reaches the receipt handler
+	local function tell(userId: number, event: StoreTypes.Event)
+		local reason = ""
+		local ok = xpcall(function()
+			d.sessions.notify(userId, event)
+		end, function(err: any)
+			reason = tostring(err)
+		end)
+		if not ok then
+			d.say("notify:" .. userId, "Store: notifying " .. userId .. " failed (" .. reason .. ")")
+		end
+	end
+
+	-- the entries (each { kind, id?, fields }) written to a player: into the live ledger and flushed, or straight to their
+	-- key. Returns (landed, recorded): the write landed, and `pid` (when given) is in the profile's saved receipts. A write
+	-- that landed without recording it was skipped by the merge (a gift the stored profile already owns)
+	local function writeEntries(userId: number, entries: { any }, pid: string?): (boolean, boolean)
 		local live = d.sessions.live(userId)
 		if live ~= nil then
-			for _, e in entryFor(live.view()) do
+			for _, e in entries do
 				Rules.record(live.session, e.kind, e.fields, e.id)
 			end
 			local ok = d.sessions.flush(userId)
 			d.sessions.changed(userId)
 			if not ok then
-				return false
+				return false, false
 			end
 			local stored = live.session.stored
-			return pid == nil or (stored ~= nil and stored.receipts[pid] ~= nil)
+			return true, pid == nil or (stored ~= nil and stored.receipts[pid] ~= nil)
 		end
-		local ok, _, err = saves.write(userId, function(stored: any): { any }
-			local entries = {}
-			for _, e in entryFor(stored) do
-				table.insert(entries, toEntry(e))
+		local ok, written, err = saves.write(userId, function(): { any }
+			local out = {}
+			for _, e in entries do
+				table.insert(out, toEntry(e))
 			end
-			return entries
+			return out
 		end)
 		if not ok then
 			d.say("write:" .. userId, "Store: write to " .. userId .. " failed (" .. tostring(err) .. ")")
+			return false, false
 		end
-		return ok
+		return true, pid == nil or (written ~= nil and written.receipts[pid] ~= nil)
 	end
 
-	-- the item entry for a buyer's profile or a recipient's: the item, else (already owned there) its MOON
-	local function itemEntries(
-		key: string,
-		pid: string,
-		as: string,
-		from: string?,
-		clearProduct: string?
-	): (any) -> { any }
-		return function(profile: any): { any }
-			local owned = profile ~= nil and profile.owned[key] ~= nil
-			local fields: { [string]: any } = { receipt = pid, intentClear = clearProduct }
-			if as == rules.As.Item and not owned then
-				fields.item = key
-				fields.from = from
-			else
-				fields.bought = rules.moonForItem(key)
-			end
-			return { { kind = KIND.Premium, id = receiptId(pid), fields = fields } }
+	-- a premium item's entry: the item (a gift ribbon `from`), and, when the stored profile owns it already, its MOON
+	-- instead (`ownedBought`) or, for a gift (`skipOwned`), nothing: both decided by the merge against the stored profile
+	local function itemEntry(key: string, pid: string, from: string?, gift: boolean, clearProduct: string?): any
+		local fields: { [string]: any } = { receipt = pid, intentClear = clearProduct, item = key, from = from }
+		if gift then
+			fields.skipOwned = true
+		else
+			fields.ownedBought = rules.moonForItem(key)
 		end
+		return { kind = KIND.Premium, id = receiptId(pid), fields = fields }
 	end
 
-	local function grantItem(info: StoreTypes.Receipt, key: string, buyerP: any): boolean
+	-- the buyer's side of a premium item: the item, or its MOON when they own it
+	local function grantBuyer(info: StoreTypes.Receipt, key: string, buyerP: any, product: string): boolean
 		local pid, buyerId = info.PurchaseId, info.PlayerId
-		local product = tostring(info.ProductId)
-		local intent = if buyerP ~= nil then buyerP.pendingGifts[product] else nil
-		local recipientId: number? = if intent ~= nil and intent.recipient ~= buyerId then intent.recipient else nil
-		local recipientOwns = false
-		if recipientId ~= nil then
-			local ok, recipientP = savedOf(recipientId)
-			if not ok then
-				return false
-			end
-			recipientOwns = owns(recipientId, key, recipientP)
-		end
-		local buyerOwns = owns(buyerId, key, buyerP)
-		local res = rules.resolveItem(buyerOwns, recipientOwns, recipientId ~= nil)
-		if res.to == rules.To.Recipient and recipientId ~= nil then
-			if not writeEntries(recipientId, itemEntries(key, pid, res.as, intent.from, nil), pid) then
-				return false
-			end
-			d.sessions.notify(recipientId, { kind = EVENT.Item, item = key, from = intent.from })
-			-- the buyer's receipt and the intent cleared in one write: a replay finds the receipt
-			local marker =
-				{ { kind = KIND.Receipt, id = receiptId(pid), fields = { receipt = pid, intentClear = product } } }
-			return writeEntries(buyerId, function()
-				return marker
-			end, pid)
-		end
-		if not writeEntries(buyerId, itemEntries(key, pid, res.as, nil, product), pid) then
+		local hadIt = owns(buyerId, key, buyerP)
+		if not writeEntries(buyerId, { itemEntry(key, pid, nil, false, product) }, pid) then
 			return false
 		end
-		local moon = if res.as == rules.As.Moon then rules.moonForItem(key) else nil
-		d.sessions.notify(buyerId, { kind = if moon ~= nil then EVENT.Moon else EVENT.Item, item = key, moon = moon })
+		local moon = if hadIt then rules.moonForItem(key) else nil
+		tell(buyerId, { kind = if moon ~= nil then EVENT.Moon else EVENT.Item, item = key, moon = moon })
 		return true
 	end
 
-	local function process(info: StoreTypes.Receipt): any
+	-- a gift: the recipient's write decides against their saved profile (a PurchaseId already in their saved receipts, a
+	-- retry after it landed, is recorded and grants nothing again); one that owns the item goes to the buyer
+	local function grantGift(info: StoreTypes.Receipt, key: string, buyerP: any, intent: any, product: string): boolean
+		local pid, buyerId = info.PurchaseId, info.PlayerId
+		local landed, recorded = writeEntries(intent.recipient, { itemEntry(key, pid, intent.from, true, nil) }, pid)
+		if not landed then
+			return false
+		end
+		if not recorded then
+			return grantBuyer(info, key, buyerP, product)
+		end
+		tell(intent.recipient, { kind = EVENT.Item, item = key, from = intent.from })
+		-- the buyer's receipt and the intent cleared in one write: a replay finds the receipt
+		local marker = { kind = KIND.Receipt, id = receiptId(pid), fields = { receipt = pid, intentClear = product } }
+		return (writeEntries(buyerId, { marker }, pid))
+	end
+
+	local function grantItem(info: StoreTypes.Receipt, key: string, buyerP: any): boolean
+		local product = tostring(info.ProductId)
+		local intent = if buyerP ~= nil then buyerP.pendingGifts[product] else nil
+		if intent ~= nil and intent.recipient ~= info.PlayerId then
+			return grantGift(info, key, buyerP, intent, product)
+		end
+		return grantBuyer(info, key, buyerP, product)
+	end
+
+	local function processBody(info: StoreTypes.Receipt): any
 		local D = d.Decision
 		local pid, buyerId = info.PurchaseId, info.PlayerId
 		local product = rules.productOf(info.ProductId)
@@ -277,17 +289,13 @@ function Store.new(d: Deps): Store
 		local landed = false
 		if product.kind == kinds.Pack then
 			local fields = { receipt = pid, bought = cfg.Packs[product.key].Moon }
-			landed = writeEntries(buyerId, function()
-				return { { kind = KIND.Pack, id = receiptId(pid), fields = fields } }
-			end, pid)
+			landed = writeEntries(buyerId, { { kind = KIND.Pack, id = receiptId(pid), fields = fields } }, pid)
 			if landed then
-				d.sessions.notify(buyerId, { kind = EVENT.Moon, moon = fields.bought })
+				tell(buyerId, { kind = EVENT.Moon, moon = fields.bought })
 			end
 		elseif product.kind == kinds.Moment then
 			local fields = { receipt = pid, owed = { kind = product.key, purchaseId = pid } }
-			landed = writeEntries(buyerId, function()
-				return { { kind = KIND.Moment, id = receiptId(pid), fields = fields } }
-			end, pid)
+			landed = writeEntries(buyerId, { { kind = KIND.Moment, id = receiptId(pid), fields = fields } }, pid)
 			if landed then
 				for _, fn in table.clone(listeners) do
 					local heard = pcall(fn, buyerId, product.key, pid)
@@ -300,6 +308,17 @@ function Store.new(d: Deps): Store
 			landed = grantItem(info, product.key, buyerP)
 		end
 		return if landed then D.Granted else D.NotProcessedYet
+	end
+
+	-- the receipt handler: any error is warned and answered NotProcessedYet, so Roblox delivers the receipt again
+	local function process(info: StoreTypes.Receipt): any
+		local ok, result = pcall(processBody, info)
+		if not ok then
+			local pid = if type(info) == "table" then tostring(info.PurchaseId) else "?"
+			d.say("process:" .. pid, "Store: receipt " .. pid .. " failed (" .. tostring(result) .. "): not processed")
+			return d.Decision.NotProcessedYet
+		end
+		return result
 	end
 
 	local function canPrompt(userId: number, kind: string, key: string, recipientId: number?): (boolean, string?)
@@ -318,6 +337,9 @@ function Store.new(d: Deps): Store
 			return false, REASON.BuyOff
 		end
 		local view = live.view()
+		if recipientId ~= nil and (kind == kinds.Pass or kind == kinds.Moment) then
+			return false, REASON.NotGiftable
+		end
 		if kind == kinds.Pass then
 			return view.passes[key] == nil, if view.passes[key] ~= nil then REASON.Owned else nil
 		elseif kind == kinds.Moment then
@@ -396,7 +418,8 @@ function Store.new(d: Deps): Store
 			d.market.onPassFinished(function(player: any, passId: number, purchased: boolean)
 				local key = rules.passOf(passId)
 				if purchased and key ~= nil then
-					passes.refresh(d.sessions.userId(player), key)
+					-- Roblox may still answer "not owned" for a pass just bought: the purchase itself is the proof
+					passes.markHeld(d.sessions.userId(player), key)
 				end
 			end)
 		)
@@ -449,9 +472,9 @@ function Store.new(d: Deps): Store
 		},
 		momentDone = function(userId: number, purchaseId: string): boolean
 			local fields = { owedDone = purchaseId }
-			return writeEntries(userId, function()
-				return { { kind = KIND.MomentDone, id = "done:" .. purchaseId, fields = fields } }
-			end, nil)
+			return (
+				writeEntries(userId, { { kind = KIND.MomentDone, id = "done:" .. purchaseId, fields = fields } }, nil)
+			)
 		end,
 	}
 end
