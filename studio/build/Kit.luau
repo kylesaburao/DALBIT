@@ -12190,6 +12190,9 @@ Kit.SeoulTowerKit = {
 	SHRUBS = 3, -- brief 42 answer 71's planted ledge (a count): shrubs in each row, evenly along it
 	SHRUB_W = 2, -- brief 42 answer 71's planted ledge: a shrub's side
 	SHRUB_H = 3, -- brief 42 answer 71's planted ledge: a shrub's height, low against the guard-tall planter
+	-- show lines (brief 60 item 14): where the cool line runs, one switch per placement, so a later restyle is a value
+	SHOW_EAVE_ON = 1, -- 1: a line along every band's and roof stone's lifted top edge; 0: none
+	SHOW_CHAMFER_ON = 1, -- 1: a line up every chamfer face; 0: none
 }
 
 -- The food loop's grills (phase 6b1, brief 22 item 7; docs/detail-notes/6b/interfaces.md): the names the Build gives a
