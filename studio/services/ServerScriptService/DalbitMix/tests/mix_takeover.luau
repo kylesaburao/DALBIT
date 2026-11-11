@@ -351,6 +351,31 @@ test(
 	end
 )
 
+test(
+	"the second house fill ends the turn and the house is released at the fill track's end, not at once (the fill was not yet the louder deck, so two tracks overlapped for minutes)",
+	function()
+		local rig = newRig()
+		lineOf(rig).join(DJ)
+		lineOf(rig).takeDecks(DJ)
+		run(rig, MixConfig.Takeback.HandLeadSeconds + LINE_TICK)
+		press(rig, DJ, Verb.Pause, Deck.A)
+		run(rig, MixConfig.Silence.FillSeconds + LINE_TICK)
+		expect(#rig.filled == 1 and playing(rig, Deck.A) == true, "the first fill did not play on deck A")
+		press(rig, DJ, Verb.Pause, Deck.A)
+		run(rig, MixConfig.Silence.FillSeconds + LINE_TICK)
+		expect(#rig.filled == 2 and #rig.unseated == 1, "the second fill did not end the turn")
+		local info = trackInfo(rig.attrs[Attr.key(Deck.A, Attr.Deck.Track)] :: string)
+		local anchor = rig.attrs[Attr.key(Deck.A, Attr.Deck.Anchor)] :: number
+		local pos = rig.attrs[Attr.key(Deck.A, Attr.Deck.Pos)] :: number
+		expect(info ~= nil and #rig.releases == 1, "no release, or the fill track has no analysis")
+		local trackEnd = anchor + ((info :: MixDecks.TrackInfo).duration - pos)
+		expect(
+			math.abs(rig.releases[1] - trackEnd) < 1e-6,
+			"released at " .. rig.releases[1] .. ", not at the fill track's end " .. trackEnd
+		)
+	end
+)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, "; "))
