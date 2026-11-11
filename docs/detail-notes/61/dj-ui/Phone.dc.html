@@ -22,10 +22,10 @@ button{font-family:inherit;font-weight:500}
 <section aria-label="Hall mixer, phone" style="position: absolute; left: 47px; right: 47px; top: 44px; bottom: 21px; box-sizing: border-box; padding: 10px; background: rgba(20,22,24,.85); border: 2px solid rgba(222,228,236,.3); border-radius: 12px; display: flex; flex-direction: column; gap: 6px;">
 
 <div style="display: flex; align-items: center; gap: 8px; white-space: nowrap;">
-<div role="tablist" style="display: flex; gap: 2px; padding: 2px; border-radius: 24px; background: rgba(222,228,236,.06); border: 1px solid rgba(222,228,236,.1);">
-<button type="button" role="tab" style="height: 44px; padding: 0 14px; border-radius: 22px; border: none; background: transparent; color: rgba(222,228,236,.55); font-size: 12px;">DECK A</button>
+<div role="tablist" style="display: flex; gap: 8px; padding: 2px; border-radius: 24px; background: rgba(222,228,236,.06); border: 1px solid rgba(222,228,236,.1);">
+<button type="button" role="tab" style="height: 44px; padding: 0 14px; border-radius: 22px; border: none; background: transparent; color: rgba(222,228,236,.6); font-size: 12px;">DECK A</button>
 <button type="button" role="tab" aria-selected="true" style="height: 44px; padding: 0 14px; border-radius: 22px; border: none; background: rgba(222,228,236,.14); color: #DEE4EC; font-size: 12px;">MIXER</button>
-<button type="button" role="tab" style="height: 44px; padding: 0 14px; border-radius: 22px; border: none; background: transparent; color: rgba(222,228,236,.55); font-size: 12px;">DECK B</button>
+<button type="button" role="tab" style="height: 44px; padding: 0 14px; border-radius: 22px; border: none; background: transparent; color: rgba(222,228,236,.6); font-size: 12px;">DECK B</button>
 </div>
 <div style="flex-grow: 1;"></div>
 <button type="button" style="height: 44px; padding: 0 14px; border-radius: 22px; border: 2px solid #DEE4EC; background: transparent; color: #DEE4EC; font-size: 12px;">HYPE</button>
@@ -36,8 +36,8 @@ button{font-family:inherit;font-weight:500}
 <div style="display: flex; gap: 12px; align-items: stretch; flex-grow: 1; min-height: 0;">
 <sc-for list="{{strips}}" as="s" hint-placeholder-count="2">
 <div aria-label="{{s.aria}}" style="display: flex; gap: 4px; flex-direction: {{s.dir}}; order: {{s.order}}; flex-shrink: 0;">
-<div style="display: flex; flex-direction: column; gap: 6px; width: 110px;">
-<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 6px; align-content: start;">
+<div style="display: flex; flex-direction: column; gap: 8px; width: 110px;">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 6px; align-content: start;">
 <sc-for list="{{s.knobs}}" as="k" hint-placeholder-count="4">
 <div style="display: flex; flex-direction: column; align-items: center; gap: 2px;">
 <div style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid {{k.ring}}; position: relative; box-sizing: border-box;"><div aria-label="Centre click, lit at centre" style="position: absolute; left: 18px; top: -7px; width: 4px; height: 3px; border-radius: 1px; background: {{k.centre}};"></div><div style="position: absolute; left: 19px; top: 4px; width: 2px; height: 14px; background: #DEE4EC; transform-origin: 1px 16px; transform: rotate({{k.deg}}deg);"></div></div>
