@@ -503,7 +503,42 @@ test("the strips' level passes the knee at a real track's biggest energy, which 
 	assert(quiet or before, "the level isn't over the knee all track")
 end)
 
--- every scene's row, forced on a real session's frames: which of the fixtures' levels move over LEVEL_TIMES. RoomLed's
+-- the song times a scene's levels are compared at: base plus LEVEL_TIMES and, for an alternate row, the middle of each
+-- bank pulse after base over the row's periodBeats (a pulse alternateWidth beats from its subdivision's start, one
+-- every alternateEvery beats, from the forced cue's start on the track's beat clock): every bank lit at least once, so
+-- a domain whose samples sit in one bank (a single light) is seen lit as well as dark
+local function probeTimes(
+	stepper: VenueStep.Stepper,
+	key: string,
+	duration: number,
+	base: number,
+	scene: ShowTypes.SceneId,
+	beats: BeatMap.BeatMap
+): { number }
+	local times: { number } = {}
+	for _, dt in LEVEL_TIMES do
+		table.insert(times, base + dt)
+	end
+	local arch = ROWS[scene].arch
+	if arch.field ~= RoomNames.ArchField.Alternate then
+		return times
+	end
+	VenueStep.begin(stepper, key, base, duration, true, scene)
+	local room = VenueStep.frame(stepper).room
+	assert(room ~= nil, scene .. ": no room frame at the probes' base")
+	local ctx = room.context
+	local every, width = ROOM.arch.params.alternateEvery, ROOM.arch.params.alternateWidth
+	local first = math.floor((ctx.beat - ctx.cueStartBeat) / every) + 1
+	for i = first, first + math.ceil(arch.periodBeats / every) - 1 do
+		local beat = ctx.cueStartBeat + i * every + width / 2
+		local t = BeatMap.timeAt(beats, beat)
+		assert(t ~= nil, scene .. ": no song time at beat " .. beat)
+		table.insert(times, t)
+	end
+	return times
+end
+
+-- every scene's row, forced on a real session's frames: which of the fixtures' levels move over its probe times. RoomLed's
 -- table on its own bus is what the stadium's strips read. A row whose intensity is at or under Show.Arch's floor is flat
 -- by ArchFields' rule (a level is floor + (intensity - floor) * shape, the floor min(floor, intensity)) on every domain,
 -- ECLIPSE's too: such a scene holds its intensity, and every other scene moves every domain
@@ -526,6 +561,8 @@ test(
 		end
 		table.sort(scenes)
 		local base = analysis.duration / 2
+		local clock = BeatMap.fromAnalysis(analysis)
+		local beats = if clock.ok then clock.value else error(key .. ": no beat map: " .. tostring(clock.reason))
 		local floor = Kit.ClubLife.Show.Arch.floor
 		local wrong: { string } = {}
 		for _, scene in scenes do
@@ -534,8 +571,9 @@ test(
 			local written = 0
 			local lastShares: { number }? = nil
 			local sharesMoved = false
-			for _, dt in LEVEL_TIMES do
-				VenueStep.begin(stepper, key, base + dt, analysis.duration, true, scene :: ShowTypes.SceneId)
+			local times = probeTimes(stepper, key, analysis.duration, base, scene :: ShowTypes.SceneId, beats)
+			for _, at in times do
+				VenueStep.begin(stepper, key, at, analysis.duration, true, scene :: ShowTypes.SceneId)
 				local frame = VenueStep.frame(stepper)
 				RoomLed.write(led, frame, false)
 				local room = frame.room
@@ -583,7 +621,7 @@ test(
 					tostring(sharesMoved)
 				)
 			)
-			local right = written == #LEVEL_TIMES
+			local right = written == #times
 				and strips == (if flat then 0 else PATHS)
 				and barsMoved == not flat
 				and revealsMoved == not flat
