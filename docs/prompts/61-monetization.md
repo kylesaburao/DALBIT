@@ -580,3 +580,7 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
 132. **DANGER words stay Led** (rec; the user, 2026-11-11; refines item 128): the DANGER role is a #D24A3A ring (and
     focus ring) with Led words, since red words measure about 3.7 to 4.2:1, under the 4.5:1 text bar. The ring alone
     carries the danger.
+133. The director's calls on g2's layout points (the user may overrule): item 129's tabs threshold is derived, not 1200:
+    the full DJ panel shows only where it fits beside the disc column with house margins (panel width + 2 ScreenMargin +
+    ButtonSize + ButtonGap, from Kit.Display, at scale 1) and the height is 640 or more; the board's 1200 overlapped the
+    disc column. On tablets the LOAD AGAIN TO REPLACE notice takes the track-title row for its 2 s, never BPM and TEMPO.
