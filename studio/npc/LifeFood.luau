@@ -21,7 +21,7 @@
 --                                 -- warm party's meal laid, the service car's rack with the tickets' visible trays,
 --                                 -- TrayCarry's sets)
 --   Food.resetTrays()             -- a new Building (its ticket ids start again) or the house going: every server's
---                                 -- hand emptied, every set on the service car's rack released from it
+--                                 -- and player's (S.staffBook's) hand emptied, every set on the service car's rack released from it
 --                                 -- (ServiceLift.release) and every set destroyed (TrayCarry.reset), the car's loads
 --                                 -- and unloads forgotten; warned with the counts when there was any
 --   Food.grillStep()              -- the seated parties at a grill grill: a guest gestures each act (Kit.Npc.GrillAnim)
@@ -293,6 +293,12 @@ function Food.resetTrays()
 	for _, s in S.servers do
 		if s.trayHand ~= nil then
 			table.insert(hands, s.trayHand)
+		end
+	end
+	-- the players' hands too (StaffBus.carry's), so none keeps a set whose ticket id the next Building gives again
+	if S.staffBook ~= nil then
+		for _, holder in S.staffBook.hands do
+			table.insert(hands, holder.hand)
 		end
 	end
 	local counts = TrayCarry.reset(S.trays, hands, released, S.trayOps)

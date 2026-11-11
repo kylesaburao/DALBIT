@@ -45,7 +45,8 @@
 --                                  -- a tray's measure, its placing (the whole Model pivoted so its board sits at the
 --                                  -- hand's hold or at its rise on the board below), the stack's weld, the rack's
 --                                  -- holder (a Model named LifeJobs.NAME.TrayStack), the grip
---   LifeJobs.init(), LifeJobs.teardown() -- FoodBus.postJob and dropJob filled, and cleared
+--   LifeJobs.init(), LifeJobs.teardown() -- FoodBus.postJob and dropJob filled, and cleared; a player's trays started
+--                                  -- and stopped with them (LifeHands)
 -- Trays (item 42, the visible tray; TrayCarry has the rules): a server carries each Carry's trays (FoodBus.trayFor's)
 -- from its pickup to the table and a Lift's from the pass to the service car, the bottom board welded at the grip hand
 -- at Kit.Npc.TrayHold by the same weld as a prop's blocks (weldAt), every further tray stacked on the one below on that
@@ -57,6 +58,8 @@
 -- As a Carry's act (TraySetDown) ends, FoodBus.setDown runs once per tray of that ticket, and those emptied trays are
 -- destroyed as the server stops acting on that ticket (the same step: TrayCarry's handStep); the trays it still holds
 -- are re-stacked.
+-- A player's hand (StaffBus.carry, LifeHands) goes through the same Ops: its grip hand and body are LifeHands.holdOf's
+-- in place of a server's NPC's.
 -- Kit values: Kit.Npc (JobProps, Priority.Party, JobWarnGap, TrayHold, TrayStackGap, TrayRiseMax, ServeGap), Kit.Food.Eat
 -- (WorkspaceFolder, GripPart), Kit.Food.Kitchen.RideZone, Kit.Food.Hand.SpotsFolder, Kit.Food.Menu.Folder.
 -- Mirror of studio/npc/LifeJobs.luau in the project folder.
@@ -69,6 +72,7 @@ local TableJobs = require("./TableJobs")
 local TrayCarry = require("./TrayCarry")
 local LifeGeo = require("./LifeGeo")
 local LifePlaces = require("./LifePlaces")
+local LifeHands = require("./LifeHands")
 local FoodBus = require("./FoodBus")
 
 local Kit, Service, Staff, Kitchen, HouseRules = D.Kit, D.Service, D.Staff, D.Kitchen, D.HouseRules
@@ -347,6 +351,14 @@ local function gripOf(npc: any): any
 	return if hand ~= nil and hand:IsA("BasePart") then hand else nil
 end
 
+-- a hand's owner's grip hand and the body its trays go under: a player's (LifeHands.holdOf), else a server's NPC's
+local function holdOf(who: any): (any, any)
+	if LifeHands.isPlayer(who) then
+		return LifeHands.holdOf(who)
+	end
+	return gripOf(who.npc), who.npc.model
+end
+
 -- an offset ({ x, y, z } studs) as a CFrame
 local function offset(at: { number }): CFrame
 	return CFrame.new(at[1], at[2], at[3])
@@ -462,8 +474,8 @@ local trayOps: TrayCarry.Ops = {
 		return laid == true
 	end,
 	measure = measureTray,
-	placeHeld = function(s: any, tray: any)
-		local hand = gripOf(s.npc)
+	placeHeld = function(who: any, tray: any)
+		local hand = holdOf(who)
 		if hand ~= nil then
 			placeBoard(tray, hand.CFrame * offset(C.TrayHold))
 		end
@@ -498,15 +510,15 @@ local trayOps: TrayCarry.Ops = {
 		end
 		holder:Destroy()
 	end,
-	grip = function(s: any, trays: { any }): any
-		local hand = gripOf(s.npc)
+	grip = function(who: any, trays: { any }): any
+		local hand, body = holdOf(who)
 		local board = trays[1].PrimaryPart
-		if hand == nil or board == nil then
+		if hand == nil or body == nil or board == nil then
 			return nil
 		end
 		local weld = weldAt(hand, board, C.TrayHold)
 		for _, tray in trays do
-			tray.Parent = s.npc.model
+			tray.Parent = body
 		end
 		return weld
 	end,
@@ -585,12 +597,14 @@ function LifeJobs.init()
 	FoodBus.postJob = postJob
 	FoodBus.dropJob = dropJob
 	S.trayOps = trayOps
+	LifeHands.init()
 end
 
--- FoodBus.postJob cleared, and every tray still in the book destroyed
+-- FoodBus.postJob cleared, every player's hand released, and every tray still in the book destroyed
 function LifeJobs.teardown()
 	FoodBus.postJob = nil
 	FoodBus.dropJob = nil
+	LifeHands.teardown()
 	TrayCarry.clear(S.trays, trayOps)
 end
 
