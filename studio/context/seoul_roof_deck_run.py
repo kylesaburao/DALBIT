@@ -1,12 +1,12 @@
 """One stadium roof deck run (b1's section `Roof`): a bay's boards cut, fitted as chords on S, split for S's curve and
-the gate's corners, then laid with their lifts and clears as Boards. Pure, values passed in, no rows and no ctx.
+the gate's corners, then laid with their lifts as Boards. Pure, values passed in, no rows and no ctx.
 seoul_roof_deck's docstring is the deck's design ("The layer", "The runs", "The joints", "Misfits"); seoul_roof_deck_lay
 reads this, and seoul_roof_deck_joints is the joints rule it keeps.
 The suite: python3 studio/context/tests/seoul_roof_deck_test.py
 
 API
-    _run(shell, bay, sz, counts, lifts, held, clears) -> [Board]: the bay's boards with these lifts and fills to clear,
-        counting into counts; held memoizes each bay's cut run across the lays.
+    _run(shell, bay, sz, counts, lifts, held) -> [Board]: the bay's boards with these lifts, counting into counts; held
+        memoizes each bay's cut run across the lays.
     _cut_run, _fit_run, _lifted, _misfit: the run's cuts and fits, a board with its lift, and the misfit test (each
         documented where it is defined).
 """
@@ -20,10 +20,10 @@ import seoul_roof_geom as geom
 import seoul_roof_ribs_corner as corr   # the gate's corner measure's boxes
 from seoul_roof_deck_base import (
     BAR_ASPECT, BOARD_ID, BOARD_L, BOARD_MIN, C_BOARD, CHAIN_ASPECT, CHAIN_ROUNDS, FIT_MARGIN, FIT_ROUNDS, FIT_TOL,
-    JOINT_TOL, LIFT_THIN_MIN, N_CLEARED, N_DROPPED, N_EMPTY, N_MISFIT, N_SPLIT, OWNER_STRIDE, P2, SEAM_W, SPLIT_ROUNDS,
+    JOINT_TOL, LIFT_THIN_MIN, N_DROPPED, N_EMPTY, N_MISFIT, N_SPLIT, OWNER_STRIDE, P2, SEAM_W, SPLIT_ROUNDS,
     WARN, Bay, Board, Frame, Sizes, Vec, _add, _along, _cross, _dot, _dot2, _mul, _sub, _unit,
 )
-from seoul_roof_deck_board import Joint, _clear, _part, _region, _strays, pieces
+from seoul_roof_deck_board import Joint, _part, _region, _strays, pieces
 
 
 # --------------------------------------------------------------------------------------------- a run
@@ -228,7 +228,7 @@ def _lifted(f: Fit, bay: Bay, ends: Ends, sz: Sizes, lift: float) -> tuple[list[
 
 
 def _run(shell: geom.Shell, bay: Bay, sz: Sizes, counts: dict[str, int], lifts: dict[str, float],
-         held: dict[str, CutRun], clears: dict[str, list[list[Vec]]]) -> list[Board]:
+         held: dict[str, CutRun]) -> list[Board]:
     # Exact: _cut_run reads only the shell (one per _deck), the bay and the sizes, whose repr tells apart every value,
     # and never the lifts, and nothing below edits its result; so a later lay of an equal bay gets the same run. Its
     # one effect, the splits it counts, is added again per lay.
@@ -249,19 +249,12 @@ def _run(shell: geom.Shell, bay: Bay, sz: Sizes, counts: dict[str, int], lifts: 
         sid = BOARD_ID % (bay.lobe, bay.pass_, bay.index, number)
         owner = (C_BOARD, bay.lobe, (bay.pass_ * OWNER_STRIDE + bay.index) * OWNER_STRIDE + number)
         region, under, fitted = _lifted(f, bay, ends[k], sz, lifts.get(sid, 0.0))
-        fills = clears.get(sid, [])
-        if len(fills) > 0:
-            region = _clear(f.fr, region, fills)
-            counts[N_CLEARED] += 1
         got, dropped = pieces(region)
         counts[N_DROPPED] += dropped
         parts = [_part(f.fr, pc, under, fitted, sid, owner) for pc in got]
         if len(parts) == 0:
-            if len(fills) > 0:
-                print("%s seoul_roof_deck: clearing %d fills leaves nothing of the board at (%.1f, %.1f)"
-                      % (WARN, len(fills), f.fr.o[0], f.fr.o[1]))
             continue
         misfit = _misfit(f, sz)
         counts[N_MISFIT] += 1 if misfit else 0
-        out.append(Board(sid, (f.fr.o[0], f.fr.o[1]), cuts[k + 1] - cuts[k], f.sag, f.bend, misfit, parts))
+        out.append(Board(sid, (f.fr.o[0], f.fr.o[1]), cuts[k + 1] - cuts[k], f.sag, f.bend, misfit, parts, f.fr.n))
     return out

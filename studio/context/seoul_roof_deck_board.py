@@ -7,8 +7,8 @@ The suite: python3 studio/context/tests/seoul_roof_deck_test.py
 API
     pieces(region) -> ([Piece], dropped): the region cut at its corners' s into boxes and wedges, and the slivers left
         out.
-    _plan, _clear, _region, _strays, _part: a board's frame point, its region clipped clear of fills, its region, S's
-        strays over it and one piece as a lattice part (each documented where it is defined).
+    _plan, _region, _strays, _part: a board's frame point, its region, S's strays over it and one piece as a lattice
+        part (each documented where it is defined).
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ import seoul_roof_geom as geom
 import seoul_roof_ribs_layout as rlay
 import seoul_rows as rows
 from seoul_roof_deck_base import (
-    BAR_ASPECT, BIG, C_BOARD, C_BOARD_CUT, COPLANAR_SET, FACE_SET, FIT_GRID, FIT_TOL, JOINT_TOL, LOCKED, MITER_MIN_DEG,
+    BAR_ASPECT, BIG, C_BOARD, C_BOARD_CUT, FACE_SET, FIT_GRID, FIT_TOL, JOINT_TOL, LOCKED, MITER_MIN_DEG,
     P2, SEAM_W, SLICE_MIN, SPLIT_ROUNDS, WINDOW_ROUNDS, Bay, Face2, Frame, Poly, Sizes, Vec, _add, _cross, _dot, _dot2,
     _mul, _sub,
 )
@@ -99,21 +99,6 @@ def _clip_sw(pts: list[P2], line: Line3) -> list[P2]:
             k = fp / (fp - fq)
             out.append((p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k))
     return out
-
-
-def _clear(fr: Frame, region: list[P2], fills: Sequence[Sequence[Vec]]) -> list[P2]:
-    """A board's region clipped COPLANAR_SET clear of each fill's corners (seen square to the board's plane, along
-    which its parts stand), by whichever cut along its run or across it keeps the most of the board."""
-    for cs in fills:
-        if len(region) < 3:
-            return []
-        ss = [_dot(_sub(c, fr.o), fr.t) for c in cs]
-        ws = [_dot(_sub(c, fr.o), fr.b) for c in cs]
-        lines = ((1.0, 0.0, -max(ss) - COPLANAR_SET), (-1.0, 0.0, min(ss) - COPLANAR_SET),
-                 (0.0, 1.0, -max(ws) - COPLANAR_SET), (0.0, -1.0, min(ws) - COPLANAR_SET))
-        region = max((_clip_sw(region, line) for line in lines),
-                     key=lambda r: abs(geom.polygon_area(r)) if len(r) >= 3 else 0.0)
-    return region
 
 
 # --------------------------------------------------------------------------------------------- one board
