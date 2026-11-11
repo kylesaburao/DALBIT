@@ -34,6 +34,8 @@ local ProfileStoreFields = require("./ProfileStoreFields")
 local ProfileKinds = require("./ProfileKinds")
 local ProfileMultiplier = require("./ProfileMultiplier")
 local ProfileSections = require("./ProfileSections")
+local ProfileShift = require("./ProfileShift")
+local ProfileShop = require("./ProfileShop")
 
 local ProfileRules = {}
 
@@ -47,7 +49,6 @@ local KIND = ProfileKinds.Kind
 -- the stats the rules themselves write (each must be one of Kit.Profile.Counters or Best; `new` checks)
 local MEALS, TOASTS, NIGHTS_OUT, SKY_NIGHTS = "meals", "toasts", "nightsOut", "skyGardenNights"
 local TOAST_TABLE = "toastTable"
-local MINUTE = 60 -- seconds in a minute: Kit.Profile.Shift.MinMinutes against os.time's seconds
 
 -- the stored table's fields this format knows; any other is kept as it is (a newer server's data)
 local KNOWN = {
@@ -600,6 +601,28 @@ local function credit(session, e, R)
 	return add(session, e)
 end
 
+-- the shift and shop rules live in ProfileShift and ProfileShop, built on this module's entry helpers and re-exported
+local shift = ProfileShift.new({
+	credit = credit,
+	newId = newId,
+	view = function(session, R)
+		return ProfileRules.view(session, R)
+	end,
+	stat = function(view, name)
+		return ProfileRules.stat(view, name)
+	end,
+})
+ProfileRules.clockIn, ProfileRules.job, ProfileRules.clockOut = shift.clockIn, shift.job, shift.clockOut
+local shop = ProfileShop.new({
+	add = add,
+	newId = newId,
+	view = function(session, R)
+		return ProfileRules.view(session, R)
+	end,
+})
+ProfileRules.buy, ProfileRules.gift, ProfileRules.deliver, ProfileRules.refund =
+	shop.buy, shop.gift, shop.deliver, shop.refund
+
 -- An entry of the Robux store's (see the header): `fields` are its fields (receipt, bought, passes, intent and the
 -- rest), `kind` its ledger kind, `id` its grant id (a receipt's is its own: `receipt:<PurchaseId>`, so the same receipt
 -- is never added twice), else a session-unique one. Returns (true, entry), or (false, "granted") when that id counts.
@@ -723,58 +746,6 @@ function ProfileRules.toast(session, ev, now: number, R)
 		e.points = R.earn.Toast
 	end
 	return credit(session, e, R)
-end
-
--- clocking in for a role (Kit.Npc.Staff's role names)
-function ProfileRules.clockIn(session, role: string, now: number)
-	if session.memory.shift then
-		return false, "shift"
-	end
-	session.memory.shift = { role = role, start = now, jobs = 0 }
-	return true
-end
-
--- a job done on shift: Job MOON, and its stat (a counter: traysCarried, drinksMixed, guestsSeated, tracksPlayed) when
--- ev.stat names one
-function ProfileRules.job(session, ev, now: number, R)
-	local shift = session.memory.shift
-	if not shift then
-		return false, "shift"
-	end
-	local stat = type(ev) == "table" and ev.stat or nil
-	if stat ~= nil and not R.counters[stat] then
-		return false, "stat"
-	end
-	shift.jobs += 1
-	return credit(session, {
-		id = newId(session, "job"),
-		kind = KIND.Job,
-		points = R.earn.Job,
-		stats = if stat then { [stat] = 1 } else nil,
-	}, R)
-end
-
--- clocking out (or the idle clock-out): SHIFT (decision 18) when clocked in MinMinutes with MinJobs jobs at least,
--- counted for the role; a profile with no shift saved yet is held to FirstShift's lower bar (brief 61 item 44). The jobs'
--- points have counted already either way.
-function ProfileRules.clockOut(session, now: number, R)
-	local shift = session.memory.shift
-	if not shift then
-		return false, "shift"
-	end
-	session.memory.shift = nil
-	local bar = if ProfileRules.stat(ProfileRules.view(session, R), "shifts") == 0 then R.firstShift else R.shift
-	if now - shift.start < bar.MinMinutes * MINUTE then
-		return false, "short"
-	end
-	if shift.jobs < bar.MinJobs then
-		return false, "jobs"
-	end
-	return credit(
-		session,
-		{ id = newId(session, "shift"), kind = KIND.Shift, points = R.earn.Shift, shifts = { [shift.role] = 1 } },
-		R
-	)
 end
 
 -- VISIT (decision 18): each of Kit.Profile.VisitAreas once ever
@@ -927,79 +898,6 @@ function ProfileRules.setSection(session, name: string, data, R)
 end
 
 -- ---------------------------------------------------------------- the shop
-
--- an item that can be bought: known and priced
-local function priced(id, R)
-	local item = R.items[id]
-	if not item then
-		return nil, "item"
-	end
-	if not item.price then
-		return nil, if item.sale ~= nil then "sale" else "earned"
-	end
-	return item
-end
-
--- BUY (decision 26): a priced item not owned, with the balance to cover it
-function ProfileRules.buy(session, id: string, now: number, R)
-	local item, why = priced(id, R)
-	if not item then
-		return false, why
-	end
-	local v = ProfileRules.view(session, R)
-	if v.owned[id] then
-		return false, "owned"
-	end
-	if v.balance < item.price then
-		return false, "balance"
-	end
-	local blind = not session.ledger.loaded -- bought while the load had failed: merge keeps it (b25-15)
-	return add(session, { id = newId(session, "buy"), kind = KIND.Buy, item = id, price = item.price, blind = blind })
-end
-
--- GIFT (decision 28): the sender pays; the item lands in the recipient's ledger with the sender's name (the ribbon);
--- never to oneself, never an item the recipient owns. With `hold` (the server has a store) and a sender whose load
--- succeeded, the recipient's entry is held in the sender's memory until the payment's save settles (saved): delivered
--- when the payment lands, cancelled when the stored balance refuses it (review F3-03, the user's answer: a refused
--- gift is cancelled, no payment and no item). Otherwise (no store, or a failed load, whose payment merge never
--- refuses) it lands at once. Returns (true, the sender's entry, the recipient's entry, whether it is held).
-function ProfileRules.gift(sender, recipient, id: string, fromName: string, now: number, R, hold: boolean?)
-	if sender == recipient then
-		return false, "self"
-	end
-	local item, why = priced(id, R)
-	if not item then
-		return false, why
-	end
-	if ProfileRules.view(recipient, R).owned[id] then
-		return false, "owned"
-	end
-	if ProfileRules.view(sender, R).balance < item.price then
-		return false, "balance"
-	end
-	local blind = not sender.ledger.loaded -- paid while the sender's load had failed: merge keeps it (b25-15)
-	local _, paid =
-		add(sender, { id = newId(sender, "gave"), kind = KIND.Gift, price = item.price, gave = id, blind = blind })
-	local got = { id = newId(recipient, "gift"), kind = KIND.Gifted, item = id, from = fromName }
-	if hold == true and not blind then
-		sender.memory.gifts[paid.id] = { recipient = recipient, entry = got, price = item.price }
-		return true, paid, got, true
-	end
-	add(recipient, got)
-	return true, paid, got, false
-end
-
--- a held gift whose payment landed (saved's deliver): its entry into the recipient's ledger
-function ProfileRules.deliver(recipient, entry)
-	return add(recipient, entry)
-end
-
--- A held gift whose payment landed after its recipient left (the user: the gift is cancelled): the payment comes
--- back to the giver as a ledger entry of its own, `refund` MOON added to the balance and not to `earned`, counted once
--- by its grant id like any entry. `g` is saved's deliver record.
-function ProfileRules.refund(sender, g)
-	return add(sender, { id = newId(sender, "refund"), kind = KIND.Refund, refund = g.price })
-end
 
 -- EQUIP (decision 26): a usable item (usable: owned, or sold in the shop for a STAFF player, `staff`) in its own
 -- slot, one per slot (titles too); `id` nil takes the slot's item off. The played slots (Catalogue.Played) are never
