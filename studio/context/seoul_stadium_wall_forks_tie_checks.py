@@ -9,9 +9,10 @@ API
     - the plates enclose it: every corner of a piece's end and wedges at a crossing inside both node plates' outline and
       between their inner faces (the largest reach past the outline; INFO the largest reach against the plates' half
       side, and the widest sliver left at an end's corners, seoul_stadium_wall_forks_tie.open_corner);
-    - each end run's shoe on its tower's face: the plate's back (its corners, edges' middles and centre) on or outside
-      the tower's outline at each point's height, at least COPLANAR_SET off it less FIT_TOL (INFO the widest gap there, the facet's
-      lean), its four caps square to it, seated on its front and inside it, and the run's end touching its seat;
+    - each end run's shoe on its tower's face (seoul_stadium_wall_forks_faces.towers): the plate's back (its corners,
+      edges' middles and centre) on or outside the face's outline at each point's height and off its stone
+      (TowerFace.distance), at least COPLANAR_SET off each less FIT_TOL (INFO the widest gap there, the facet's lean),
+      its four caps square to it, seated on its front and inside it, and the run's end touching its seat;
     - no clash: no row of the tie, the node plates (with their tabs) or the packed plates (split round it)
       interpenetrates another row of the table (seoul_stadium_checks.solids at PENETRATION_TOL) or shares a face plane
       with one (coplanar);
@@ -27,13 +28,12 @@ import collections
 import math
 from typing import Any, Sequence
 
-import seoul_roof as roof
 import seoul_roof_edges as redges
-import seoul_roof_geom as rgeom
 import seoul_rows as rows
 import seoul_stadium_checks as sc
 import seoul_stadium_wall_forks as forks
 import seoul_stadium_wall_forks_checks as fc
+import seoul_stadium_wall_forks_faces as faces
 import seoul_stadium_wall_forks_geom as geom
 import seoul_stadium_wall_forks_tie as tie
 
@@ -207,9 +207,10 @@ def _flush_lines(lay: Any) -> list[Check]:
 def _face_lines(ctx: Any, dec: fc.Decoded, lay: Any, ids: list[tuple[str, Any, Any]],
                 by_sid: dict[str, list[int]]) -> list[Check]:
     """Each end run's shoe on its tower's face, its caps square and seated, the run's end on its seat."""
-    outline = {t.key: t.outline_at for t in roof.inputs(ctx).towers}
+    face_of = {f.key: f for f in faces.towers(ctx)}
     shoes = [(sid, t, piece) for sid, t, piece in ids if forks.NO_NODE in piece.nodes]
     inside, touch, lean, tilt, cap_off, apart_, n_caps, n_plates = 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0, 0
+    stone_in, stone_touch = 0.0, 0.0
     for sid, t, piece in shoes:
         k = 0 if piece.nodes[0] == forks.NO_NODE else 1
         key, shoe = t.shoes[k]
@@ -227,10 +228,13 @@ def _face_lines(ctx: Any, dec: fc.Decoded, lay: Any, ids: list[tuple[str, Any, A
             spans = [(ax[q], size[q]) for q in range(3) if q != m]
             pts = [tuple(back[r] + i0 * spans[0][0][r] * spans[0][1] / 2 + j0 * spans[1][0][r] * spans[1][1] / 2
                          for r in range(3)) for i0 in (-1.0, 0.0, 1.0) for j0 in (-1.0, 0.0, 1.0)]
-            gaps = [rgeom.polygon_distance(outline[key](p[2]), (p[0], p[1])) for p in pts]
+            gaps = [tie.outlines_distance(face_of[key].outlines_at(p[2]), (p[0], p[1])) for p in pts]
+            stone = [face_of[key].distance(p) for p in pts]
             inside = max(inside, -min(gaps))
             touch = max(touch, tie.SET - min(gaps))
             lean = max(lean, max(gaps))
+            stone_in = max(stone_in, -min(stone))
+            stone_touch = max(stone_touch, tie.SET - min(stone))
             front = fc._dot(c, f) + size[m] / 2
             for j in caps:
                 cc, cax, csize = fc._axes(dec, j)
@@ -249,6 +253,10 @@ def _face_lines(ctx: Any, dec: fc.Decoded, lay: Any, ids: list[tuple[str, Any, A
              "(deepest inside %.4f), each at least COPLANAR_SET %g off it (nearer by at most %.4f, FIT_TOL %g; the "
              "facade trim it also keeps off is the Towers rows' check)" % (
                  n_plates, len(shoes), inside, tie.SET, touch, FIT_TOL)),
+            (n_plates == len(shoes) and stone_touch <= FIT_TOL,
+             PREFIX + "every end run's shoe plate off its tower's stone (TowerFace.distance at the plate's back, %d "
+             "plates): none inside it (deepest inside %.4f), each at least COPLANAR_SET %g off it (nearer by at most "
+             "%.4f, FIT_TOL %g)" % (n_plates, stone_in, tie.SET, stone_touch, FIT_TOL)),
             (INFO, PREFIX + "the widest gap behind a shoe's plate to its tower's face %.3f (the facet's lean over the "
              "plate)" % lean),
             (n_caps == SHOE_CAPS * n_plates and tilt <= FIT_TOL and cap_off <= FIT_TOL,
