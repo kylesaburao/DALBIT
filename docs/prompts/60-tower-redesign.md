@@ -116,6 +116,11 @@ show the three stone towers round the drum from the arrival, from above and NEED
     floor as a reachable shell with its lift stop (the director's call). Item 17 ends the shells.
 17. **The towers' interiors** (placeholder, owner: the director). A design interview and a brief of their own after
     this one: lobbies, sky floors and their bars, in the stadium's language.
+    - **Grand lobbies first** (the user, 2026-11-10: "begin doing automated design elaboration for how to produce a
+      highly detailed and architecturally sensible grand lobby for each of the towers. The prior lobbies were claimed
+      to be made, but it was literally just an elevator in a empty floor. Use a sonnet agent for each of the automated
+      planners to judge the design"; "Don't use a workflow"). One planner per tower drafts, a Sonnet judge scores it,
+      the planner revises; the director brings the results and their questions to the user.
 18. **MOONLIGHT's move into GUST** (placeholder, owner: the director). The user, 2026-11-10: "Long term I'm thinking of
     moving the MOONLIGHT bbq, club, etc into one of these new towers". A brief when the user asks.
 
