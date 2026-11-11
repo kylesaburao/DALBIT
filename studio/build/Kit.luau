@@ -12156,9 +12156,10 @@ Kit.SeoulTowerKit = {
 	BAND_LINE_H = 1, -- b2 (the user's palette answers): the band's recessed brass line, its height
 	BAND_LINE_SET = 0.5, -- b2: the brass line's recess depth into the band face
 	-- cap
+	CAP_T = 4, -- b2 (proposed): a cap stone's thickness where a block steps in or an opening shows its underside
 	-- bracket
 	BRACKET_TIERS = 3, -- kit.md (a count): stepped arms per bracket set
-	BRACKET_STEP = 4, -- kit.md: each arm reaches this much further than the one below
+	BRACKET_STEP = 2, -- each arm reaches this much further than the one below; (TIERS - 1) * STEP + the plate stays under BAND_PROUD
 	BRACKET_TIER_H = 6, -- kit.md: each arm's height
 	-- slot and lattice
 	LATTICE_CELL = 12, -- kit.md (b2's proposal, the density question): the pattern's repeat
@@ -12190,6 +12191,9 @@ Kit.SeoulTowerKit = {
 	SHRUBS = 3, -- brief 42 answer 71's planted ledge (a count): shrubs in each row, evenly along it
 	SHRUB_W = 2, -- brief 42 answer 71's planted ledge: a shrub's side
 	SHRUB_H = 3, -- brief 42 answer 71's planted ledge: a shrub's height, low against the guard-tall planter
+	-- show lines (brief 60 item 14): where the cool line runs, one switch per placement, so a later restyle is a value
+	SHOW_EAVE_ON = 1, -- 1: a line along every band's and roof stone's lifted top edge; 0: none
+	SHOW_CHAMFER_ON = 1, -- 1: a line up every chamfer face; 0: none
 }
 
 -- The food loop's grills (phase 6b1, brief 22 item 7; docs/detail-notes/6b/interfaces.md): the names the Build gives a
