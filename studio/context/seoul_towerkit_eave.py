@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The shared tower kit's eave law (brief 60 item 9; docs/detail-notes/60-towers/kit.md "Pieces" 4): the one curve
-every band and roof stone follows round an outline, and the one writer that turns its segments into parts (stone: the band's, the collar's and the roof stone's). Pure
-Python 3, stdlib
+every band and roof stone follows round an outline, and the one writer that turns its segments into parts (stone:
+the band's, the collar's and the roof stone's). Pure Python 3, stdlib
 plus seoul_towers_rows (geometry) and the kit modules. The band (seoul_towerkit_band: BAND_H, BAND_PROUD, BAND_LIFT,
 BAND_LIFT_RUN, BAND_TIP, EAVE_SEGS) and the roof stone (seoul_towerkit_roofstone: ROOF_STONE_T, ROOF_STONE_PROJ,
 ROOF_LIFT, ROOF_LIFT_RUN, ROOF_TIP, EAVE_SEGS) are two presets of it.
@@ -32,8 +32,8 @@ The law (b2's ruling with b3, 2026-11-10, for a Shape; a plain Outline is a Shap
   side with one corner); a side longer than 2 * run (than run, with one corner) has one level segment beside its
   curves.
 - At a convex vertex both sides share one outer point on the bisector, proj + tip square out from each side (the
-  mitre), lifted to z + h + lift; at a reflex vertex the shared point is proj square out from each side, at z + h. The top is level across the band's depth: a station's top-inner point is at its top-outer
-  point's height.
+  mitre), lifted to z + h + lift; at a reflex vertex the shared point is proj square out from each side, at z + h.
+  The top is level across the band's depth: a station's top-inner point is at its top-outer point's height.
 
 API
     eave_ring(shape, z, h, proj, lift, run, tip, segs) -> list[EaveSegment]: the band round `shape` (a Shape or a

@@ -25,13 +25,14 @@ What it builds, in the storey z0 to z1 (the caller's levels; the kit types none)
   runs through; the other is COPLANAR_SET shallower on each face, so the two cross in one plane with no coplanar faces.
 - The stone, through the kit's pieces: the band round lower with its top at z0 (band); block 3's top from lower to the
   glass line, from z0 to z0 + CAP_T (cap, STONE); block 4's underside outside the glass line, from z1 - CAP_T to z1
-  (cap, soffit, SOFFIT), so the decks' edges show between them. The caps' stone lies in the storey, outside the glass line.
+  (cap, soffit, SOFFIT), so the decks' edges show between them. The caps' stone lies in the storey, outside the glass
+  line.
 
 API
     junction(sink, lower, upper, z0, z1, *, accent) -> JunctionOut: lower and upper CCW convex outlines (block 3's top
         and block 4's bottom), z0 and z1 the storey; accent, the tower's accent metal (the band's edge,
-        seoul_towerkit_values.accent_metal). ValueError on a clockwise outline, a storey that isn't MOONLIGHT's, or a bay
-        too small for its X.
+        seoul_towerkit_values.accent_metal). ValueError on a clockwise outline, a storey that isn't MOONLIGHT's, or a
+        bay too small for its X.
     JunctionOut(glazing, floor_deck, ceiling_deck, band, bays, parts): the glass line (an Outline), each deck's
         (bottom, top), the band's BandOut (its eave_line is the show polyline), each Bay (side index into glazing, the
         clear rectangle's s0 and s1 along that side from its first vertex; it spans the floor deck's top to the ceiling

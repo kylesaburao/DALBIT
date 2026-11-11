@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The shared tower kit's crown pieces (studio/context/seoul_towerkit_crown.py): NEEDLE's three pagoda tiers and its
-bronze finial, stacked as brief 60 item 7 gives them. A tier's roof stone runs through seoul_towerkit_roofstone on the real
-eave law (seoul_towerkit_eave.eave_ring). Run from the repo root:
+bronze finial, stacked as brief 60 item 7 gives them. A tier's roof stone runs through seoul_towerkit_roofstone on the
+real eave law (seoul_towerkit_eave.eave_ring). Run from the repo root:
     python3 studio/context/tests/seoul_towerkit_crown_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -92,8 +92,8 @@ def check_tier():
     # within the roof stone's skin: its sloping plates (seoul_towerkit_eave.stone, roofstone.SKIN thick, square to the
     # slope) lap that far at most behind its back, into the tier
     ok = ok_oct and seated and inside <= RS.SKIN and len(out.corners) == 8
-    return ok, "tier %r: a regular octagon (err %.2g), the roof stone from z1 %r, its inner edge on the octagon (%.2g)" \
-        % (w, err, z1, inside)
+    return ok, ("tier %r: a regular octagon (err %.2g), the roof stone from z1 %r, its inner edge on the octagon "
+                "(%.2g)" % (w, err, z1, inside))
 
 
 def check_finial():

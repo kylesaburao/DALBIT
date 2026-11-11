@@ -14,8 +14,9 @@ z + BAND_LIFT at each corner):
 - the recessed brass line (BAND_LINE): a groove BAND_LINE_H tall at the outer face's mid-height (it rises with the
   face through the lifted corners), its brass face BAND_LINE_SET behind the face, the brass BAND_LINE_SET deep and
   lapping BAND_LINE_SET behind the courses above and below (BRASS_ACROSS across);
-- the edge in the tower's accent metal (`accent`, seoul_towerkit_values.accent_metal): EDGE_BRONZE_H tall and EDGE_BRONZE_D deep on the lifted top's outer edge, its outer face
-  in the fascia's face plane above the eave line and its bottom on the face's top arris;
+- the edge in the tower's accent metal (`accent`, seoul_towerkit_values.accent_metal): EDGE_BRONZE_H tall and
+  EDGE_BRONZE_D deep on the lifted top's outer edge, its outer face in the fascia's face plane above the eave line and
+  its bottom on the face's top arris;
 - the warm line (GLOW, GLOW_LINE_W across by GLOW_LINE_T, steady, GLOW_FLAGS) hanging under the underside, its outer
   side on the face's plane below the bottom arris; every other member is COPLANAR_SET (seoul_towers_values.SET)
   shallower top and bottom, so its laps at the joints never share a face plane with its neighbours';
@@ -25,9 +26,9 @@ offset from the face; the bronze sits square on each segment's arris), each end 
 across the bend times tan(half the bend) so the outside of the bend closes.
 
 API
-    band(sink, shape, z, *, accent) -> BandOut: round a seoul_towerkit_form.Shape (a chamfer face is a corner) or a plain
-        Outline (each vertex a corner), seoul_towerkit_eave's law; z is the band's top on its level runs, and the band
-        runs from z - BAND_H.
+    band(sink, shape, z, *, accent) -> BandOut: round a seoul_towerkit_form.Shape (a chamfer face is a corner) or a
+        plain Outline (each vertex a corner), seoul_towerkit_eave's law; z is the band's top on its level runs, and the
+        band runs from z - BAND_H.
     edge(sink, piece, segs, *, finish, meta, closed=True) -> list[int]: the edge above along eave segments (the band's,
         the collar's): a ring round a closed ring, or with closed False a path along an open run of consecutive
         segments (a broken ring), each free end drawn back so the edge's back stops on the end's station line.
