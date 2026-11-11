@@ -13,8 +13,10 @@
 --   Modes:    full when the screen is fullMinWidth (the panel, the margins and the DECKS disc column) by MixConfig.Input.TabsBelowHeight or more (item 129): the Main board at
 --             clamp(height / ReferenceHeight, 1, MaxScale) and never wider than the room left of the disc column, anchored bottom left, with the hall chat window and the key hint
 --             row kept clear above it (Kind.Region rects, not drawn). Under either size the DECK A, MIXER and DECK B tabs: the Tablet board's 750 px
---             wide panel at max(1, min((width - 2 margins) / 750, (height - chat top and gap) / 325, MaxScale)), centred at
---             the bottom, or the PhoneCompact board's (MixPanelConfig.Tabs.Compact) when the room is under 750. Both PLAY
+--             wide panel at max(1, min(room / 750, (height - chat top and gap) / 325, MaxScale)), centred at the bottom in
+--             the room (the width less 2 margins and the disc column, as the full mode keeps it clear, unless that is under
+--             MixPanelConfig.Tabs.MinWidth: then the width less 2 margins), or the PhoneCompact board's
+--             (MixPanelConfig.Tabs.Compact) when the room is under 750. Both PLAY
 --             buttons and the crossfader are pinned along the bottom of every tab. The panel never scales below 1, so text
 --             stays Kit.Display.LabelTextSize or more and every target MixConfig.Input.TouchTarget or more.
 --   Units:    the layout is drawn at scale 1 and scaled once at the end; the chat window and key row are in screen px.
@@ -864,8 +866,21 @@ end
 
 -- The narrowest screen that shows the full panel at scale 1: its width, the screen margin each side, and the DECKS disc
 -- column (an edge disc and the gap to the panel) at the right. Under it, or under TabsBelowHeight, the tabs show.
+-- The right-edge disc column and its gap to a panel, which both modes keep clear.
+local function discColumn(display: Display): number
+	return display.ButtonSize + display.ButtonGap
+end
+
+-- The tabs panel's room: the width less both margins and the disc column; on a screen where that leaves the compact
+-- cluster too little (a landscape phone), the width less the margins, the PhoneCompact board's own full-width panel.
+local function tabsRoom(width: number, display: Display): number
+	local room = width - 2 * display.ScreenMargin
+	local clear = room - discColumn(display)
+	return if clear >= MixPanelConfig.Tabs.MinWidth then clear else room
+end
+
 local function fullMinWidth(display: Display): number
-	return MixPanelConfig.Full.Width + 2 * display.ScreenMargin + display.ButtonSize + display.ButtonGap
+	return MixPanelConfig.Full.Width + 2 * display.ScreenMargin + discColumn(display)
 end
 
 local function isFull(input: Input): boolean
@@ -926,7 +941,7 @@ local function computeTabs(input: Input): Result
 	local d, view, tabs = input.display, input.viewport, MixPanelConfig.Tabs
 	local ctx = newCtx(d, input.kind == InputKind.Touch, input.listDeck)
 	ctx.pickerOpen = input.pickerOpen == true
-	local room = view.w - 2 * d.ScreenMargin
+	local room = tabsRoom(view.w, d)
 	local panelW = math.min(tabs.Width, room)
 	local height = buildTabs(ctx, input.tab, panelW)
 	local fitHeight = (view.h - MixPanelConfig.Chat.Top - d.RowGap) / height
@@ -934,7 +949,7 @@ local function computeTabs(input: Input): Result
 	if input.moreOpen then
 		addMoreMenu(ctx)
 	end
-	local origin = { x = (view.w - panelW * scale) / 2, y = view.h - d.ScreenMargin - height * scale }
+	local origin = { x = d.ScreenMargin + (room - panelW * scale) / 2, y = view.h - d.ScreenMargin - height * scale }
 	return finish(ctx, input, Mode.Tabs, scale, origin)
 end
 
