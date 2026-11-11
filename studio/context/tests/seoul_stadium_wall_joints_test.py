@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The stadium wall's side of the towers' collar joints (studio/context/seoul_stadium_wall_joints.py, brief 60), on the
-real plan core's ctx: with the face seam off nothing is built or checked and the roles stay where they are; with it on
-(patched here, as the kit towers can't load until all three modules exist) the band moves to the Stadium's roles; the
+real plan core's ctx: with the face seam off (patched off) nothing is built or checked and the roles stay where they
+are; with it on the band moves to the Stadium's roles; the
 block and band of seoul_stadium_joint_block_test's made-up NEEDLE build on a writer, publish as the band's run and pass
 the checks, which fail a stadium part dropped into the block. Run from the repo root:
     python3 studio/context/tests/seoul_stadium_wall_joints_test.py
@@ -40,22 +40,30 @@ def check(ok: bool, msg: str) -> None:
 
 
 def check_seam_off(ctx: Any) -> None:
-    """Catches anything built, checked or moved while the face seam is off (the Stadium must stay as it is)."""
-    w = SR.RowWriter()
-    built = WJ.build(ctx, w)
-    check(not faces.FACES_FROM_KIT and WJ.towers(ctx) == [] and built == 0 and len(w.decoded()[SR.KEY_PARTS]) == 0
-          and WJ.checks(ctx, w.tables()) == [], "the seam off: no tower, no row, no check")
-    check(LR.stadium_roles() == WL.STADIUM_ROLES and LR.tower_roles() == WL.TOWER_ROLES,
-          "the seam off: the collar band stays the Towers section's role")
+    """Catches anything built, checked or moved while the face seam is off (patched off here: the train runs it on),
+    the Stadium as it was."""
+    on = faces.FACES_FROM_KIT
+    faces.FACES_FROM_KIT = False
+    try:
+        w = SR.RowWriter()
+        built = WJ.build(ctx, w)
+        quiet = (WJ.towers(ctx) == [] and WJ.block_keys(ctx) == set() and built == 0
+                 and len(w.decoded()[SR.KEY_PARTS]) == 0 and WJ.checks(ctx, w.tables()) == [])
+        roles = LR.stadium_roles() == WL.STADIUM_ROLES and LR.tower_roles() == WL.TOWER_ROLES
+    finally:
+        faces.FACES_FROM_KIT = on
+    check(quiet, "the seam off: no tower, no block key, no row, no check")
+    check(roles, "the seam off: the collar band stays the Towers section's role")
 
 
 def check_seam_on() -> None:
     """Catches the collar band published twice or by neither section once the seam is on."""
+    on = faces.FACES_FROM_KIT
     faces.FACES_FROM_KIT = True
     try:
         stadium, towers = LR.stadium_roles(), LR.tower_roles()
     finally:
-        faces.FACES_FROM_KIT = False
+        faces.FACES_FROM_KIT = on
     check(stadium == WL.STADIUM_ROLES + WL.TOWER_ROLES and towers == (),
           "the seam on: the collar band is the Stadium's role and the Towers' none")
 
