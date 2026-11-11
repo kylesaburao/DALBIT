@@ -22,6 +22,9 @@
 --   WorkGearPlan.trayAt(thickness) -> Vec  the TRAY board's centre in the tool's frame: its underside on the fist, as on
 --                                          a waiter's palm (the board's up runs along the tool's z, which the grip's
 --                                          pitch stands upright)
+--   WorkGearPlan.poseEnds(welded, otherOut) -> boolean   whether letting go of a work Tool (put away, or dropped when
+--                                          the kit is taken back) ends the hold pose: it was in hand (welded, so its pose
+--                                          plays) and no other Tool is out
 -- Vectors are { x, y, z } lists in the tool's frame (WorkGearConfig: y up the handle, the fist at the origin, -z ahead).
 -- Types: Vec, Diff, Hand, HandNames, Shape, Pair.
 local WorkGearConfig = require("../../ReplicatedStorage/DalbitWork/WorkGearConfig")
@@ -104,6 +107,10 @@ end
 
 function WorkGearPlan.trayAt(thickness: number): Vec
 	return { 0, 0, thickness / 2 }
+end
+
+function WorkGearPlan.poseEnds(welded: boolean, otherOut: boolean): boolean
+	return welded and not otherOut
 end
 
 return table.freeze(WorkGearPlan)
