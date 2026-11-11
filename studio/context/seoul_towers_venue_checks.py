@@ -15,7 +15,10 @@ The checks (each a (passed, message) line in seoul_towers.checks' PASS/FAIL styl
     (seoul_towers.foundation_top).
   - Housed members: an envelope a HOUSED rule covers (rules_for) stands in its tower's stone, the stone (b) proves, so
     a row of that tower (tower_of its plan centre) counts against it only where it reaches in outside the HOUSED
-    ranges; another tower's rows count everywhere.
+    ranges; another tower's rows count everywhere. A beam's end may sit in the stone housing of a column it frames into
+    (framed_columns: a housed column of its tower the beam's envelope reaches into): a row of that tower reaching into
+    the column within the column's HOUSED ranges (its housing) counts against the beam only outside those ranges. The
+    beam's span stays checked against every other row, and (b) reads (a)'s rows.
 - (b) The columns and the tower (answers 90, 117, 118; brief 60). Each COLUMN, COLUMN_FOOT and collecting BEAM
   envelope belongs to the tower whose base ring is nearest its plan centre (tower_of) and is checked by its tower's
   rules (RIG_RULES): per tower a list of RigRule(mode, ids, z0, z1), each covering the envelopes whose Id is in ids
@@ -48,6 +51,7 @@ API
     RigRule(mode, ids, z0, z1), RIG_RULES {tower key: (RigRule, ...)}: (b)'s rules
     rules_for(env, key) -> [(rule, z0, z1)]: the rules covering an envelope, each clipped to it
     uncovered(z0, z1, ranges) -> [(z0, z1)]: the stretches of z0..z1 no range covers, in order
+    framed_columns(env, envelopes, towers) -> [envelope]: a beam's housed columns, the ones it frames into
     tower_of(centre, towers) -> record: the tower whose base ring is nearest a plan point (0 inside it)
     heights(z0, z1, ring_zs, step) -> [z]: z0, z1, every ring z between and z0 + k * step below z1, sorted
     depth_into(poly, p) -> float: how far a plan point lies inside a convex CCW polygon (its least distance to an edge
@@ -73,7 +77,7 @@ import seoul_tower_skygate as SG  # noqa: E402
 import seoul_towerkit_face as FQ  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_layout as LY  # noqa: E402
-from seoul_towers_lobby_design_checks import hits_poly  # noqa: E402
+from seoul_towers_lobby_design_checks import hits_poly, overlap  # noqa: E402
 from seoul_towers_lobby_design_plan import ENV_C, ENV_ID, ENV_ROLE, ENV_S, ENV_YAW, envelope_block  # noqa: E402
 
 SHOW_RUNS = HERE / "seoul_show_runs.py"          # s3's run contract: venue_checks(ctx)
@@ -204,10 +208,10 @@ def uncovered(z0, z1, ranges):
     return [r for r in out + [(z, z1)] if r[0] < r[1]]
 
 
-def row_hits(view, env, rafts, raft_top, candidates=None, z_from=None, housed=None):
+def row_hits(view, env, rafts, raft_top, candidates=None, z_from=None, housed=()):
     """Parts indices (of candidates, else every row) reaching more than SET into the envelope (above z_from when
-    given), RAFT_HOSTS applied; housed (own(i), [(z0, z1)]) when given: a row own(i) holds counts only where it
-    reaches in outside those ranges."""
+    given), RAFT_HOSTS applied; housed [(own(i), [(z0, z1)])]: a row an own(i) holds counts only where it reaches in
+    outside that pair's ranges."""
     poly, z0, z1 = envelope_block(env)
     z0 = z0 if z_from is None else max(z0, z_from)
     if z0 >= z1:
@@ -219,25 +223,54 @@ def row_hits(view, env, rafts, raft_top, candidates=None, z_from=None, housed=No
                 continue
         elif not hits_poly(view, i, poly, z0, z1):
             continue
-        if housed is not None and housed[0](i) and not any(hits_poly(view, i, poly, a, b)
-                                                           for a, b in uncovered(z0, z1, housed[1])):
+        if any(own(i) and not any(hits_poly(view, i, poly, a, b) for a, b in uncovered(z0, z1, ranges))
+               for own, ranges in housed):
             continue
         out.append(i)
     return out
 
 
-def _housed(view, env, tower, towers):
-    """row_hits' housed for an envelope: (a row of its tower, its HOUSED rules' ranges), or None without one."""
+def _housed_ranges(env, tower):
+    """An envelope's HOUSED ranges under its tower's rules ([] for none, or for an envelope (b) doesn't check)."""
     if env[ENV_ROLE] not in TOWER_ROLES or tower["key"] not in RIG_RULES:
-        return None
-    ranges = [(z0, z1) for rule, z0, z1 in rules_for(env, tower["key"]) if rule.mode == HOUSED]
-    if not ranges:
-        return None
+        return []
+    return [(z0, z1) for rule, z0, z1 in rules_for(env, tower["key"]) if rule.mode == HOUSED]
 
+
+def framed_columns(env, envelopes, towers):
+    """A BEAM envelope's housed columns: its tower's COLUMN envelopes with HOUSED ranges that it reaches more than SET
+    into, in plan and in z (the columns it frames into)."""
+    if env[ENV_ROLE] != PR.ENVELOPE_BEAM:
+        return []
+    tower = tower_of(env[ENV_C][:2], towers)
+    poly, z0, z1 = envelope_block(env)
+    out = []
+    for c in envelopes:
+        if c[ENV_ROLE] != PR.ENVELOPE_COLUMN or tower_of(c[ENV_C][:2], towers)["key"] != tower["key"]:
+            continue
+        cpoly, cz0, cz1 = envelope_block(c)
+        if _housed_ranges(c, tower) and min(z1, cz1) - max(z0, cz0) > ST.SET and overlap(poly, cpoly, ST.SET):
+            out.append(c)
+    return out
+
+
+def _housed(view, env, tower, towers, envelopes):
+    """row_hits' housed for an envelope: (a row of its tower, its HOUSED ranges) when it has any, and per column it
+    frames into (framed_columns) (a row of its tower reaching into that column within its HOUSED ranges, those
+    ranges)."""
     def own(i):
         a = view.aabb(i)
         return tower_of(((a[0] + a[3]) / 2, (a[1] + a[4]) / 2), towers)["key"] == tower["key"]
-    return own, ranges
+
+    def housing(column, ranges):
+        cpoly = envelope_block(column)[0]
+        return lambda i: own(i) and any(hits_poly(view, i, cpoly, a, b) for a, b in ranges)
+    ranges = _housed_ranges(env, tower)
+    out = [(own, ranges)] if ranges else []
+    for c in framed_columns(env, envelopes, towers):
+        held = _housed_ranges(c, tower)
+        out.append((housing(c, held), held))
+    return out
 
 
 def check_rows(view, envelopes, towers, rafts, raft_top):
@@ -246,12 +279,13 @@ def check_rows(view, envelopes, towers, rafts, raft_top):
     hits = []
     for env in envelopes:
         tower = tower_of(env[ENV_C][:2], towers)
-        found = row_hits(view, env, rafts, raft_top, housed=_housed(view, env, tower, towers))
+        found = row_hits(view, env, rafts, raft_top, housed=_housed(view, env, tower, towers, envelopes))
         hits.append(found)
         out.append((len(found) == 0, f"(a) rig envelope {_name(env, tower)} clear of the Towers rows (by SET "
                                      f"{ST.SET}; "
                                      f"RAFT_HOSTS: the raft holds the footings and the columns' feet; a housed "
-                                     f"member's own tower's rows count only outside its HOUSED ranges): "
+                                     f"member's own tower's rows, and a beam's housed column's housing, count only outside the HOUSED "
+                                     f"ranges): "
                                      f"{len(found)} rows reach in {_ids(view, found)}"))
     return out, hits
 

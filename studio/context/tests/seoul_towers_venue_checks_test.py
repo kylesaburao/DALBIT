@@ -4,7 +4,9 @@ towers under their TOWERS keys, a raft each, and rig envelopes placed to pass or
 (depth_into, reach_into, crossings with a crossing through a vertex counted once, heights, tower_of); (a) the raft
 exemption (RAFT_HOSTS: a footing in the raft and a column's foot in it pass, also in a raft split into RAFT_PIECE
 pieces, a column envelope reaching above the raft's top into another row fails), and a housed member's own tower's
-rows (a row of NEEDLE in its housed megacolumn passes, the same row in a NEEDLE envelope no HOUSED rule covers fails);
+rows (a row of NEEDLE in its housed megacolumn passes, the same row in a NEEDLE envelope no HOUSED rule covers fails),
+and a beam's end in the housing of the column it frames into (SKY GATE's beam into its housed column passes in (a) and
+(b), a row in its span fails, and the same housing round a column no HOUSED rule covers fails);
 (b) the rig rules (RIG_RULES): an EXPOSED column and beam with no row in them pass (SKY GATE's), a row in an exposed column's envelope above
 the lobby band fails and one below it doesn't count, an exposed column foot wholly below the band is an INFO line;
 NEEDLE's HOUSED megacolumns, read through the kit's face query on a made-up tower spec resolved once for the tower:
@@ -176,6 +178,26 @@ def test_exposed():
                                                                       "count")
 
 
+def test_framed():
+    sx, sy = CENTRES[TV.SKY_GATE]
+    beam_id = next(i for i in SKY_EXPOSED if TV.RT.Role.COLLECTOR in i)
+    beam = env(beam_id, PR.ENVELOPE_BEAM, sx + HALF + 20, sy, 110, 118, 60, 4)
+    column = env(SKY_HOUSED[0], PR.ENVELOPE_COLUMN, sx + HALF - 10, sy, -5, 120, 10)
+    stray = env("column.009", PR.ENVELOPE_COLUMN, sx + HALF - 10, sy, -5, 120, 10)
+    housing = (sx + HALF - 10, sy, 60, 125, 14)
+    check([e[TV.ENV_ID] for e in TV.framed_columns(beam, [beam, column, stray], towers())] == [SKY_HOUSED[0]],
+          "framed_columns: the beam's housed column, not one no HOUSED rule covers")
+    out = lines([beam, column], extra_rows=[housing])
+    check([ok for ok, _ in by(out, beam_id, "(a)") + by(out, "(b) " + beam_id, "(b)")] == [True, True],
+          "(a), (b): SKY GATE's beam's end in its housed column's housing passes")
+    out = lines([beam, column], extra_rows=[housing, (sx + HALF + 30, sy, 112, 116, 4)])
+    check([ok for ok, _ in by(out, beam_id, "(a)") + by(out, "(b) " + beam_id, "(b)")] == [False, False],
+          "(a), (b): a row in the beam's span still fails")
+    out = lines([beam, stray], extra_rows=[housing])
+    check([ok for ok, _ in by(out, beam_id, "(a)")] == [False],
+          "(a): the same housing round a column no HOUSED rule covers fails against the beam")
+
+
 def test_gust():
     ids = TV.RIG_RULES[TV.GUST][0].ids
     out = lines([env(i, PR.ENVELOPE_COLUMN, CENTRES[TV.GUST][0], 0, -5, 120, 10) for i in ids])
@@ -241,6 +263,7 @@ def main():
     test_rows()
     test_exposed()
     test_housed()
+    test_framed()
     test_gust()
     test_trusses()
     test_venue()
