@@ -468,6 +468,20 @@ test("the untargeted TAKE TRAY takes only a bar lane's Carry, never a kitchen tr
 	eq(#only.unloaded, 0, "nothing off the rack")
 end)
 
+test("the bell rings with no tray to call, and calls only a ticket the kitchen has", function()
+	-- catches a ring refused before the player's own MATCH (brief 61 item 150.2), or a call marking a missing ticket
+	local h = harness()
+	h.env.ctx.W.Pass.CallGlow = 1 -- the fake config's glow, any positive seconds
+	eq(h.press(Request.Call, nil), true, "a ring with no tray")
+	eq(h.said[1], "bell", "it rings (the harness's bell has no sound, so it says so)")
+	eq(next(h.env.called), nil, "nothing called")
+	eq(h.press(Request.Call, 8), true, "a ticket the kitchen lacks: still a ring")
+	eq(h.env.called[8], nil, "but no call")
+	h.post(Kind.Plate, 8)
+	eq(h.press(Request.Call, 8), true)
+	assert(h.env.called[8] ~= nil, "the tray is called")
+end)
+
 test("MATCH needs the CLOTH", function()
 	-- catches a PASS match made with another tool or none
 	local h = harness()

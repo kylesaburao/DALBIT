@@ -4,7 +4,7 @@
 -- Kit.Food.Hand.Sounds.Spot for this player only and sends nothing; Do sends (WorkNames.Request.Do, verb, id); a held
 -- step sends (Hold, verb, id) at the begin and its one Do at the release, the cap (holdSeconds, WorkView's offerHold) or
 -- the tool going away, whichever is first (WorkHoldPress's latch); a right or wrong MATCH sends (Match, plate, ticket),
--- a wrong one blinking both; the bell sends (Call, ticket). A press that sends nothing for a reason warns once per
+-- a wrong one blinking both; the bell sends (Call, ticket), ticket nil for a ring with no tray to call. A press that sends nothing for a reason warns once per
 -- reason. Holding tells who reads a held use (LineHudView's rim) when one begins and ends.
 --
 --   WorkToolsPress.new(scope, deps) -> Press
