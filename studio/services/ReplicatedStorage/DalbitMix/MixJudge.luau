@@ -398,11 +398,15 @@ local function stepBlend(judge: Judge, blend: Blend, sample: Sample, dt: number)
 	local incoming, outgoing = sample.decks[blend.incoming], sample.decks[blend.outgoing]
 	local inHeard, outHeard = audible(incoming), audible(outgoing)
 	local hold = MixConfig.Judge.HoldSeconds
-	if inHeard ~= outHeard then
-		blend.closingSince = if inHeard then blend.closingSince or sample.time else nil
-		blend.fallingSince = if outHeard then blend.fallingSince or sample.time else nil
-	else
-		blend.closingSince, blend.fallingSince = nil, nil
+	if not inHeard or outHeard then
+		blend.closingSince = nil
+	elseif blend.closingSince == nil then
+		blend.closingSince = sample.time
+	end
+	if inHeard or not outHeard then
+		blend.fallingSince = nil
+	elseif blend.fallingSince == nil then
+		blend.fallingSince = sample.time
 	end
 	if inHeard and outHeard then
 		blend.silenceMax = math.max(blend.silenceMax, blend.silenceRun)
