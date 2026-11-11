@@ -171,22 +171,6 @@ function WorkGearRules.toolOk(offerTool: string?, heldTool: string?): boolean
 	return offerTool == nil or heldTool == offerTool
 end
 
-local function sub(a: Vec, b: Vec): Vec
-	return { a[1] - b[1], a[2] - b[2], a[3] - b[3] }
-end
-
-local function dot(a: Vec, b: Vec): number
-	return a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
-end
-
--- a candidate's distance along the unit ray (t) and from it (off)
-local function onRay(center: Vec, origin: Vec, unit: Vec): (number, number)
-	local rel = sub(center, origin)
-	local t = dot(rel, unit)
-	local off = math.sqrt(math.max(0, dot(rel, rel) - t * t))
-	return t, off
-end
-
 -- whether a candidate offA off the ray and tA along it beats the best so far (offB, tB): nearer the ray, then nearer
 -- along it, then the lower key
 local function better(offA: number, tA: number, keyA: string, best: Candidate?, offB: number, tB: number): boolean
@@ -202,19 +186,24 @@ local function better(offA: number, tA: number, keyA: string, best: Candidate?, 
 	return keyA < best.key
 end
 
+-- allocates nothing (WorkTools calls it each frame for the outline): the vector arithmetic stays in scalars
 function WorkGearRules.pick(candidates: { Candidate }, ray: Ray, opts: PickOpts): string?
-	local len = math.sqrt(dot(ray.dir, ray.dir))
+	local o, d, f = ray.origin, ray.dir, opts.from
+	local len = math.sqrt(d[1] * d[1] + d[2] * d[2] + d[3] * d[3])
 	if len == 0 then
 		return nil
 	end
-	local unit = { ray.dir[1] / len, ray.dir[2] / len, ray.dir[3] / len }
+	local ux, uy, uz = d[1] / len, d[2] / len, d[3] / len
 	local reach2 = opts.reach * opts.reach
 	local hit: Candidate?, hitT = nil, math.huge
 	local near: Candidate?, nearOff, nearT = nil, math.huge, math.huge
 	for _, c in candidates do
-		local fromRel = sub(c.center, opts.from)
-		if dot(fromRel, fromRel) <= reach2 then
-			local t, off = onRay(c.center, ray.origin, unit)
+		local cx, cy, cz = c.center[1], c.center[2], c.center[3]
+		local fx, fy, fz = cx - f[1], cy - f[2], cz - f[3]
+		if fx * fx + fy * fy + fz * fz <= reach2 then
+			local rx, ry, rz = cx - o[1], cy - o[2], cz - o[3]
+			local t = rx * ux + ry * uy + rz * uz
+			local off = math.sqrt(math.max(0, rx * rx + ry * ry + rz * rz - t * t))
 			if c.hit == true and (t < hitT or (t == hitT and hit ~= nil and c.key < hit.key)) then
 				hit, hitT = c, t
 			end
