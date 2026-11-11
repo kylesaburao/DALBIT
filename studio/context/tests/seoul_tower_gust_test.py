@@ -1,28 +1,26 @@
 #!/usr/bin/env python3
-"""GUST's spec and composition (studio/context/seoul_tower_gust.py) on the plan core's real ctx. The kit's piece
-bodies and its placement are replaced here by recording doubles that return the kit's documented shapes (the pier
-spans from seoul_towerkit_rhythm, the real rule), so the suite tests GUST's numbers and the order of its calls, not the
-kit. Each check names the failure it catches:
+"""GUST's spec and composition (studio/context/seoul_tower_gust.py) on the plan core's real ctx, through the kit's real
+placement, skin, junction and seal. The pieces whose bodies the kit doesn't have yet (band, cap, collar, brackets) are
+recording doubles returning their documented shapes; the real skin and junction are wrapped to record their calls.
+Each check names the failure it catches:
 - the blocks rise and touch with no gap, the junction storey a block of its own (a gap or overlap that floats or
   z-fights a block);
 - each block's long axis turns TURN_STEP anticlockwise on the one below, and the junction storey turns with block 3,
-  measured on the placed outlines (a turn the wrong way, or a turn the outline drops);
+  measured on the placed outlines (a turn the wrong way, or a turn the outline drops); block 1's long axis across the
+  placed bearing (long faces off the drum);
 - the junction storey lies JUNCTION_INSET inside block 3 on every edge (a shell off the block below's line);
 - the seal's z range clears GUST's sky floor, read from seoul_towers_sky_floor (the seal over the sky floor's glass);
 - the collar's top is the drum's top, read from seoul_stadium_dims (a collar short of or over the drum);
 - the junction runs from MOONLIGHT's deck bottom to its deck top and its floor lands on MOONLIGHT's lower floor in the
   world, read from Plan (the storey off MOONLIGHT's floor level);
 - the seal sits on a main face of block 4, facing the arrival most (a seal on a chamfer it can't fit, or facing away);
-- no slot lies behind the seal: its face's skin gets a cut covering the seal, which the skin leaves as stone, and no
-  other face one (a seal on glass);
+- no slot the real skin builds lies behind the seal, and only the seal's face gets its cut (a seal on glass);
 - no bracket lies under the seal's width (the director: the seal hangs as a plaque under block 4's band);
-- spec() gives the band tops, the collar and a proud solid per band and the collar (the face query reading GUST
-  wrong);
-- each skin starts above the cap stone under its block (KC.CAP_T, read from the cap module) and stops under its band
-  (a skin end in a cap face's plane, z-fighting);
-- the junction storey builds block 3's top band and its own caps, so add() builds no band and no cap there (each
-  built twice);
-- add() makes every call kit.md's composition names, and checks() passes.
+- each skin runs from the stone under it (the collar's top on block 1, CAP_T over a top cap, the foot over the
+  junction) to under its band (a skin under the collar, or an end in a cap face's plane, z-fighting);
+- the junction builds block 3's top band and the storey's caps, and add() builds no band or cap there (twice built);
+- spec() gives the band tops, the collar and its proud solid, and the seal's cut (the face query reading GUST wrong);
+- add() makes every call kit.md's composition names, the show lines are the kit's Nodes, and checks() passes.
 Run from the repo root:
     python3 studio/context/tests/seoul_tower_gust_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -43,18 +41,16 @@ import seoul_towerkit_cap as KC  # noqa: E402
 import seoul_towerkit_collar as KCO  # noqa: E402
 import seoul_towerkit_form as KF  # noqa: E402
 import seoul_towerkit_junction as KJ  # noqa: E402
-import seoul_towerkit_rhythm as RH  # noqa: E402
-import seoul_towerkit_seal as KSE  # noqa: E402
 import seoul_towerkit_skin as KSK  # noqa: E402
 import seoul_towerkit_values as KV  # noqa: E402
-import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
 import seoul_towers_sky_floor as SF  # noqa: E402
 import seoul_towers_sky_values as SKY  # noqa: E402
 import seoul_towers_values as TV  # noqa: E402
 
 FAILS = []
-CALLS = {}     # piece name -> [arguments], filled by the doubles
+CALLS = {}                 # piece name -> [(arguments, whether the junction made the call)], filled by the doubles
+IN_JUNCTION = [False]      # set while the real junction runs, so its own band and caps are told apart
 
 
 def check(passed, message):
@@ -69,66 +65,66 @@ def make_ctx():
 
 
 # ---------------------------------------------------------------------------------------------------- doubles
-def _closed(outline, z):
-    return [(p[0], p[1], z) for p in tuple(outline) + tuple(outline[:1])]
+def _record(name, value):
+    CALLS.setdefault(name, []).append((value, IN_JUNCTION[0]))
 
 
-def fake_place(ctx, form, bearing, meets):
-    """On the bearing slid by the loft's pad_slide, the base clear of the drum's widest vertex (a circle bound)."""
-    CALLS.setdefault("place", []).append(meets)
-    turned = bearing + TL.pad_slide(ctx, G.SPEC.key)
-    drum = max(math.hypot(p[0] - ctx.root.x, p[1] - ctx.root.y) for p in DL.outer_line(ctx))
-    s = drum + max(math.hypot(*p) for p in form.blocks[0].bottom.points) + KV.COLLAR_PROUD
-    r = math.radians(turned)
-    return (ctx.root.x + s * math.cos(r), ctx.root.y + s * math.sin(r))
-
-
-def fake_skin(sink, face, z0, z1, *, pattern, cuts=()):
-    """Piers between the rhythm's slots on a main face (cuts ignored), none on a chamfer."""
-    CALLS.setdefault("skin", []).append((face, tuple(cuts), pattern, z0, z1))
-    if face.kind != KF.FACE_MAIN:
-        return KSK.SkinOut([], [])
-    length = math.hypot(face.b0[0] - face.a0[0], face.b0[1] - face.a0[1])
-    edges = [0.0] + [s for span in RH.slots(length) for s in span] + [length]
-    piers = []
-    for s0, s1 in zip(edges[::2], edges[1::2]):
-        t = (s0 + s1) / 2 / length
-        x, y = face.a0[0] + (face.b0[0] - face.a0[0]) * t, face.a0[1] + (face.b0[1] - face.a0[1]) * t
-        piers.append(KSK.Pier((x, y, z1), s1 - s0, face.normal))
-    return KSK.SkinOut(piers, [])
+def _nodes(outline, z):
+    return [((p[0], p[1], z), (0.0, 0.0, 0.0)) for p in tuple(outline) + tuple(outline[:1])]
 
 
 def fake_band(sink, outline, z):
-    CALLS.setdefault("band", []).append(z)
-    return KB.BandOut(_closed(outline, z)[:-1], _closed(outline, z))
+    _record("band", z)
+    nodes = _nodes(outline, z)
+    return KB.BandOut([n[0] for n in nodes[:-1]], nodes)
+
+
+def fake_cap(sink, outer, inner, z, *, soffit=False):
+    _record("cap", (z, soffit))
+    return []
 
 
 def fake_collar(sink, outline, z0, z1, *, holes=()):
-    CALLS.setdefault("collar", []).append((z0, z1))
-    return KCO.CollarOut([], tuple(outline), _closed(outline, z1))
+    _record("collar", (z0, z1))
+    return KCO.CollarOut([], tuple(outline), [n[0] for n in _nodes(outline, z1)])
 
 
-def fake_junction(sink, lower, upper, z0, z1):
-    CALLS.setdefault("junction", []).append((z0, z1))
-    band = KB.BandOut(_closed(lower, z0)[:-1], _closed(lower, z0))
-    return KJ.JunctionOut((), (z0, z0), (z1, z1), band, (), [])
+def fake_brackets(sink, piers, top_z):
+    _record("brackets", (list(piers), top_z))
+    return []
 
 
-def recorder(name):
-    def record(*args, **kwargs):
-        CALLS.setdefault(name, []).append((args, kwargs))
-        return []
-    return record
+REAL_SKIN, REAL_JUNCTION = KSK.skin, KJ.junction
 
 
-DOUBLES = ((KF, "place", fake_place), (KSK, "skin", fake_skin), (KB, "band", fake_band),
-           (KCO, "collar", fake_collar), (KBR, "brackets", recorder("brackets")), (KC, "cap", recorder("cap")),
-           (KJ, "junction", fake_junction), (KSE, "seal", recorder("seal")))
+def wrapped_skin(sink, face, z0, z1, *, pattern, cuts=()):
+    out = REAL_SKIN(sink, face, z0, z1, pattern=pattern, cuts=cuts)
+    _record("skin", (face, tuple(cuts), z0, z1, out))
+    return out
+
+
+def wrapped_junction(sink, lower, upper, z0, z1):
+    IN_JUNCTION[0] = True
+    try:
+        out = REAL_JUNCTION(sink, lower, upper, z0, z1)
+    finally:
+        IN_JUNCTION[0] = False
+    _record("junction", (z0, z1))
+    return out
+
+
+DOUBLES = ((KB, "band", fake_band), (KC, "cap", fake_cap), (KCO, "collar", fake_collar),
+           (KBR, "brackets", fake_brackets), (KSK, "skin", wrapped_skin), (KJ, "junction", wrapped_junction))
 
 
 def install():
     for module, name, double in DOUBLES:
         setattr(module, name, double)
+
+
+def gust_calls(name):
+    """The calls add() made itself, not through the junction."""
+    return [value for value, by_junction in CALLS.get(name, []) if not by_junction]
 
 
 # ---------------------------------------------------------------------------------------------------- checks
@@ -148,10 +144,10 @@ def check_turns(ctx, form):
         check(math.isclose(turn, want, abs_tol=G.TURN_TOL),
               "block %d turns %.3f anticlockwise on block %d (law +%g)" % (k + 1, turn, k, want))
     yaw = TL.principal_yaw(list(form.blocks[0].bottom.points))
-    tangential = DL.angle_of(ctx, G.placement(ctx)[0]) + G.TANGENT
+    tangential = G.placement(ctx)[1] + G.TANGENT
     off = math.fmod(yaw - tangential, TL.HALF_TURN)
     off = min(abs(off), TL.HALF_TURN - abs(off))
-    check(off <= G.TURN_TOL, "block 1's long axis %.3f is tangential to the bearing (%.3f)" % (yaw, tangential))
+    check(off <= G.TURN_TOL, "block 1's long axis %.3f is across the bearing (%.3f)" % (yaw, tangential))
     insets = G.inset_of(form.blocks[G.JUNCTION - 1].top.points, form.blocks[G.JUNCTION].bottom.points)
     check(all(math.isclose(t, KV.JUNCTION_INSET) for t in insets),
           "the junction storey lies %.3f to %.3f inside block 3 (JUNCTION_INSET %g)"
@@ -171,10 +167,11 @@ def check_seal(ctx, form):
     own = face.normal[0] * arrival[0] + face.normal[1] * arrival[1]
     check(own > 0 and own == max(dots), "the seal's face faces the arrival most of block 4's main faces (cos %.3f)"
           % own)
-    width = math.hypot(face.b0[0] - face.a0[0], face.b0[1] - face.a0[1])
-    rect = G.seal_cut(face)
-    check(math.isclose(rect[1] - rect[0], KV.SEAL_SIZE) and math.isclose(rect[0] + half, width / 2)
-          and (rect[2], rect[3]) == (lo, hi), "the seal's cut %r is the seal, centred on its %.1f face" % (rect, width))
+    cut = G.seal_cut(face)
+    s0, s1 = KF.face_span(face, cut.a, cut.b)
+    width = math.dist(face.a0, face.b0)
+    check(math.isclose(s1 - s0, KV.SEAL_SIZE) and math.isclose(s0 + half, width / 2) and (cut.z0, cut.z1) == (lo, hi),
+          "the seal's cut spans %.1f to %.1f, %g to %g, centred on its %.1f face" % (s0, s1, cut.z0, cut.z1, width))
 
 
 def check_collar_and_junction(ctx):
@@ -190,47 +187,63 @@ def check_collar_and_junction(ctx):
           % (world, p["Z_LOWER"]))
 
 
-def covers(cut, rect):
-    return cut[0] <= rect[0] and rect[1] <= cut[1] and cut[2] <= rect[2] and rect[3] <= cut[3]
+def _overlaps(a0, a1, b0, b1):
+    return a0 < b1 and b0 < a1
+
+
+def check_seal_skin(ctx, form, skins):
+    face = G.seal_face(ctx, form)
+    cut = G.seal_cut(face)
+    s0, s1 = KF.face_span(face, cut.a, cut.b)
+    on_seal = [(cuts, out) for f, cuts, _, _, out in skins if f == face]
+    behind = [sl for _, out in on_seal for sl in out.slots
+              if _overlaps(*KF.face_span(face, sl.a, sl.b), s0, s1) and _overlaps(sl.z0, sl.z1, cut.z0, cut.z1)]
+    check(len(on_seal) == 1 and cut in on_seal[0][0] and not behind,
+          "no slot behind the seal: its face's skin gets the seal's cut, %d slots behind it" % len(behind))
+    stray = [f for f, cuts, _, _, _ in skins if f != face and cut in cuts]
+    check(not stray, "no other face gets the seal's cut (%d)" % len(stray))
+    piers = [p for _, out in on_seal for p in out.piers]
+    under = [p for p in piers if p not in G.clear_of_seal(face, piers)]
+    sent = [p for piers_sent, _ in gust_calls("brackets") for p in piers_sent]
+    check(len(under) > 0 and not any(p in sent for p in under),
+          "no bracket under the seal's width (%d piers left out, %d sent)" % (len(under), len(sent)))
+
+
+def check_skin_ranges(form, skins):
+    starts = sorted({(z0, z1) for _, _, z0, z1, _ in skins})
+    expected = [(G.SPEC.collar_top, form.blocks[0].z1 - KV.BAND_H),
+                (form.blocks[1].z0 + KV.CAP_T, form.blocks[1].z1 - KV.BAND_H),
+                (form.blocks[2].z0 + KV.CAP_T, form.blocks[2].z1 - KV.BAND_H),
+                (form.blocks[G.TOP].z0, form.blocks[G.TOP].z1 - KV.BAND_H)]
+    check(starts == expected,
+          "the skins run from the collar's top, CAP_T (%g) over each top cap and the junction's head, to under each "
+          "band: %r" % (KV.CAP_T, starts))
+    check(all(f.z0 != G.SPEC.junction[0] for f, _, _, _, _ in skins), "the junction storey gets no skin")
 
 
 def check_add(ctx, form):
-    """add() through the doubles: the calls, the seal's cut and the brackets clear of the seal."""
     CALLS.clear()
     out = G.scratch(ctx, ctx.rows())
-    skins = list(CALLS["skin"])               # before the seal's piers are re-derived below
-    face = G.seal_face(ctx, form)
-    rect = G.seal_cut(face)
-    on_seal = [c[1] for c in skins if c[0] == face]
-    check(len(on_seal) == 1 and any(covers(c, rect) for c in on_seal[0]),
-          "no slot behind the seal: its face's skin is cut over the seal %r" % (rect,))
-    stray = [c[0] for c in skins if c[0] != face and any(covers(cut, rect) for cut in c[1])]
-    check(not stray, "no other face is cut at the seal (%d)" % len(stray))
-    skinned = [c[0] for c in skins]
-    check(all(f.z0 != G.SPEC.junction[0] for f in skinned), "the junction storey gets no skin (its shell is its own)")
-    under = [p for f in [face] for p in fake_skin(None, face, 0, 0, pattern="").piers
-             if not (G.pier_span(face, p)[1] <= rect[0] or G.pier_span(face, p)[0] >= rect[1])]
-    sent = [p for (args, _) in CALLS["brackets"] for p in args[1]]
-    check(len(under) > 0 and not any(p in sent for p in under),
-          "no bracket under the seal's width (%d piers left out, %d sent)" % (len(under), len(sent)))
-    want = [z for z in G.band_tops() if z != G.SPEC.junction[0]]
-    check(CALLS["band"] == want, "a band at each block's top but block 3's, the junction's %r" % (CALLS["band"],))
-    check(CALLS["junction"] == [G.SPEC.junction] and CALLS["collar"] == [(G.STREET, G.SPEC.collar_top)]
-          and len(CALLS["seal"]) == 1 and CALLS["place"] == [G.MEETS],
-          "one junction shell, one collar to %g, one seal, placed with the collar meeting the drum" % G.SPEC.collar_top)
-    caps = [(args[3], kw.get("soffit", False)) for args, kw in CALLS["cap"]]
+    skins = gust_calls("skin")
+    check_seal_skin(ctx, form, skins)
+    check_skin_ranges(form, skins)
+    bands = gust_calls("band")
+    by_junction = [z for z, inside in CALLS["band"] if inside]
+    check(bands == [z for z in G.band_tops() if z != G.SPEC.junction[0]] and by_junction == [G.SPEC.junction[0]],
+          "GUST's bands at %r, block 3's by the junction at %r" % (bands, by_junction))
+    caps = gust_calls("cap")
     tops = [z for z, soffit in caps if not soffit]
-    check(tops == [680.0, 1340.0, form.top], "a cap on blocks 1 and 2 and the roof, none at the junction %r" % tops)
-    check(all(z not in G.SPEC.junction for z, _ in caps), "no cap or soffit at the junction storey %r" % caps)
-    starts = [(c[3], c[4]) for c in skins]
-    blocks = [b for i, b in enumerate(form.blocks) if i != G.JUNCTION for _ in form.faces(i)]
-    check(all(z0 == (b.z0 if b.z0 == G.STREET else b.z0 + KC.CAP_T) and z1 == b.z1 - KV.BAND_H
-              for (z0, z1), b in zip(starts, blocks)) and len(starts) == len(blocks),
-          "each skin runs from the cap stone below (CAP_T %g) to under its band" % KC.CAP_T)
-    check(len(out.eave_lines) == len(G.band_tops()) + 1 and all(len(line) > 2 for line in out.eave_lines),
-          "an eave line per band and the collar's (%d)" % len(out.eave_lines))
-    chamfers = sum(1 for f in skinned if f.kind == KF.FACE_CHAMFER)
-    check(len(out.chamfer_lines) == chamfers, "a line up each chamfer face (%d)" % len(out.chamfer_lines))
+    check(tops == [form.blocks[0].z1, form.blocks[1].z1, form.top], "GUST's caps on blocks 1 and 2 and the roof %r"
+          % tops)
+    check(all(z not in G.SPEC.junction for z, _ in caps), "GUST builds no cap or soffit at the junction %r" % caps)
+    check(gust_calls("junction") == [G.SPEC.junction] and gust_calls("collar") == [(G.STREET, G.SPEC.collar_top)],
+          "one junction shell %r, one collar to %g" % (G.SPEC.junction, G.SPEC.collar_top))
+    check(len(out.eave_lines) == len(G.band_tops()) and all(len(line) > 2 for line in out.eave_lines),
+          "an eave line per band, the junction's included (%d)" % len(out.eave_lines))
+    chamfers = sum(1 for f, _, _, _, _ in skins if f.kind == KF.FACE_CHAMFER)
+    nodes = all(len(n) == 2 and len(n[0]) == 3 and len(n[1]) == 3 for line in out.chamfer_lines for n in line)
+    check(len(out.chamfer_lines) == chamfers and nodes, "the skin's chamfer line Nodes, one per chamfer face (%d)"
+          % len(out.chamfer_lines))
 
 
 def check_spec(ctx):
@@ -238,8 +251,8 @@ def check_spec(ctx):
     check(s.bands == (680.0, 1340.0, G.SPEC.junction[0], s.form.top) and s.collar == (G.STREET, G.SPEC.collar_top),
           "spec: band tops %r, collar %r" % (s.bands, s.collar))
     kinds = [p.kind for p in s.proud]
-    check(kinds.count(KV.EDGE_BAND) == len(s.bands) and kinds.count(KV.EDGE_COLLAR) == 1,
-          "spec: a proud solid per band and the collar (%r)" % kinds)
+    check(kinds == [KV.EDGE_COLLAR], "spec: the collar's proud solid (%r)" % kinds)
+    check(G.seal_cut(G.seal_face(ctx, s.form)) in s.cuts, "spec: the seal's cut is among the spec's cuts")
 
 
 def main():
@@ -255,8 +268,8 @@ def main():
     for passed, message in G.checks(ctx):
         check(passed, message)
     centre, bearing = G.placement(ctx)
-    print("INFO GUST's bearing %.3f, centre (%.1f, %.1f) by the test's placement double"
-          % (bearing, centre[0], centre[1]))
+    print("INFO GUST's bearing %.3f, centre (%.1f, %.1f), %.1f from the drum's centre"
+          % (bearing, centre[0], centre[1], math.hypot(centre[0] - ctx.root.x, centre[1] - ctx.root.y)))
     print("ALL PASS" if not FAILS else "%d FAILED" % len(FAILS))
     sys.exit(1 if FAILS else 0)
 
