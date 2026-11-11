@@ -33,6 +33,7 @@ type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
 type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
 type CatalogueT = typeof(require(ReplicatedStorage.DalbitShared.Catalogue))
 type ProfilePartsT = typeof(require(ReplicatedStorage.DalbitProfile.ProfileParts))
+type ProfileMeshesT = typeof(require(ReplicatedStorage.DalbitProfile.ProfileMeshes))
 type MenuCardT = typeof(require(ReplicatedStorage.DalbitFood.MenuCard))
 
 -- the modules this tab finds by name: the shared folder's names module, the profile's parts, the shared card
@@ -40,6 +41,7 @@ local NAMES = table.freeze({
 	Shared = "DalbitShared",
 	PlaceNames = "PlaceNames",
 	ProfileParts = "ProfileParts",
+	ProfileMeshes = "ProfileMeshes",
 	MenuCard = "MenuCard",
 })
 
@@ -50,6 +52,7 @@ type Display = typeof(Kit.Display)
 local Catalogue = require(shared:WaitForChild(PlaceNames.Catalogue) :: ModuleScript) :: CatalogueT
 local profileFolder = ReplicatedStorage:WaitForChild(Kit.Profile.Client.Folder)
 local ProfileParts = require(profileFolder:WaitForChild(NAMES.ProfileParts) :: ModuleScript) :: ProfilePartsT
+local ProfileMeshes = require(profileFolder:WaitForChild(NAMES.ProfileMeshes) :: ModuleScript) :: ProfileMeshesT
 local foodFolder = ReplicatedStorage:WaitForChild(Kit.Food.Menu.Folder)
 local MenuCard = require(foodFolder:WaitForChild(NAMES.MenuCard) :: ModuleScript) :: MenuCardT
 
@@ -93,7 +96,7 @@ end
 -- an item's model on show, built when its card first scrolls into view
 local function builder(id: string): () -> Model?
 	return function(): Model?
-		return ProfileParts.display(id, Kit, Catalogue)
+		return ProfileParts.display(id, Kit, Catalogue, ProfileMeshes.session())
 	end
 end
 
