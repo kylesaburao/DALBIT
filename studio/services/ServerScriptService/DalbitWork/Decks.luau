@@ -32,7 +32,13 @@
 --                                 (an event or a guest set needs the booth) is clocked out through ctx.out
 --   decks.view(player) -> DeckView?  State.deck, nil off the decks
 --   decks.request(player, verb, value) -> (ok, reason?)   verbs WorkNames.DeckVerb; reasons WorkNames.DeckRefusal
+--   decks.hype(player) -> boolean   the HYPE verb's path for the player's deck, HypeGap included; false when the player
+--                                 holds no deck or it is refused (DeckHooks.hype is the way in for other systems)
 --   decks.destroy()               the watches off
+-- Hooks (Ctx.played, Ctx.padFired, both optional; Work.server forwards them to DeckHooks, where ServerScriptService.DalbitMix's
+-- MixSession binds): played(player, zone, key, start, mixed) on each track change of a zone while the player holds its deck
+-- (mixed is true when the deck's own pick started, the change ctx.done counts, false for a shuffle or a staff skip or pick;
+-- never for a pause); padFired(player, zone, pad, at) when a pad is accepted, at the server time set on its attribute.
 -- Types: Ctx, DeckView, Decks.
 -- ECLIPSE's deck (the seat chip, WorkConfig's EclipseDj) goes through the same Playlists.pick and Playlists.skip as the
 -- hall's: both zones play one track at a time on the zone's shared clock (Track and TrackStart on its player), and the
@@ -74,6 +80,8 @@ export type Ctx = {
 	club: DeckClub.DeckClub,
 	closed: { [string]: boolean }, -- WorkRules' book.closed: a seat chip's id while the club says its deck is closed
 	out: (player: Player, line: string?) -> (), -- clocks the player out (WorkShifts.clockOut)
+	played: ((player: Player, zone: string, key: string, start: number, mixed: boolean) -> ())?,
+	padFired: ((player: Player, zone: string, pad: string, at: number) -> ())?,
 }
 export type DeckView = DeckRules.View
 export type Decks = {
@@ -83,6 +91,7 @@ export type Decks = {
 	step: () -> (),
 	view: (player: Player) -> DeckView?,
 	request: (player: Player, verb: string, value: unknown) -> (boolean, string?),
+	hype: (player: Player) -> boolean,
 	destroy: () -> (),
 }
 
@@ -172,10 +181,14 @@ function Decks.new(ctx: Ctx): Decks
 		if DeckRules.changed(d.seenTrack, d.seenStart, track, start, d.deck.picked) then
 			d.seenTrack, d.seenStart = track, start
 			d.token += 1 -- a pick planned for the old track is dropped
-			if DeckRules.seen(d.deck, track) then
+			local foreign = DeckRules.seen(d.deck, track)
+			if foreign then
 				d.deck.picked = nil -- a change the deck didn't make: its pick, if loading, gave way to it
 			else
 				ctx.done(player, WorkNames.Verb.Decks)
+			end
+			if ctx.played ~= nil and track ~= nil and start ~= nil then
+				ctx.played(player, d.zone, track, start, not foreign)
 			end
 		end
 		d.seenStart = start
@@ -279,7 +292,7 @@ function Decks.new(ctx: Ctx): Decks
 		return DeckRules.view(d.deck, d.zone, playing, list, titles, serverNow(), D, nil)
 	end
 
-	local function pad(d: On, value: unknown): (boolean, string?)
+	local function pad(player: Player, d: On, value: unknown): (boolean, string?)
 		if type(value) ~= "string" or table.find(D.Pads, value) == nil then
 			return false, Refusal.Bad
 		end
@@ -288,6 +301,9 @@ function Decks.new(ctx: Ctx): Decks
 			return false, Refusal.Busy
 		end
 		setSync(D.PadAttribute .. d.zone .. PAD_SEPARATOR .. value, now)
+		if ctx.padFired ~= nil then
+			ctx.padFired(player, d.zone, value, now)
+		end
 		return true, nil
 	end
 
@@ -343,7 +359,7 @@ function Decks.new(ctx: Ctx): Decks
 		end
 		local ok, reason: string? = true, nil
 		if verb == Verb.Pad then
-			ok, reason = pad(d, value)
+			ok, reason = pad(player, d, value)
 		elseif verb == Verb.Hype then
 			ok, reason = hype(d)
 		elseif verb ~= Verb.Next and verb ~= Verb.Skip and verb ~= Verb.Fade then
@@ -362,6 +378,16 @@ function Decks.new(ctx: Ctx): Decks
 		return ok, reason
 	end
 
+	local function hypeFor(player: Player): boolean
+		local d = on[player]
+		if d == nil then
+			return false
+		end
+		local ok = hype(d)
+		ctx.push(player)
+		return ok
+	end
+
 	local function destroy()
 		for _, d in on do
 			unfade(d)
@@ -369,7 +395,16 @@ function Decks.new(ctx: Ctx): Decks
 		table.clear(on)
 	end
 
-	return { claim = claim, start = start, stop = stop, step = step, view = view, request = request, destroy = destroy }
+	return {
+		claim = claim,
+		start = start,
+		stop = stop,
+		step = step,
+		view = view,
+		request = request,
+		hype = hypeFor,
+		destroy = destroy,
+	}
 end
 
 return Decks

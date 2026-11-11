@@ -11,7 +11,8 @@
 -- The profile's seam: the BindableEvent ServerStorage.<Client.Folder>.<Client.Event> carries (player,
 -- WorkNames.ShiftEvent.ClockIn, role), (player, Job, stat or nil) and (player, ClockOut).
 -- Hooks found by a nil-safe watch, none needed: the host desk (WorkHost), the food's Tables and Setting (the jobs' tables)
--- and the music's Playlists and the club's player deck (DeckClub: ECLIPSE's seat chip) (the decks).
+-- and the music's Playlists and the club's player deck (DeckClub: ECLIPSE's seat chip) (the decks). The decks' hooks for
+-- another system (the MIX minigame) are DeckHooks'.
 -- Script (RunContext Legacy) at ServerScriptService.DalbitWork.Work. Mirror of
 -- studio/services/ServerScriptService/DalbitWork/Work.server.luau in the project folder.
 local Players = game:GetService("Players")
@@ -29,6 +30,7 @@ local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
 local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
 local WorkRules = require(ReplicatedStorage.DalbitWork.WorkRules)
 local DeckClub = require("./DeckClub")
+local DeckHooks = require("./DeckHooks")
 local Decks = require("./Decks")
 local FrontJobs = require("./FrontJobs")
 local JobStations = require("./JobStations")
@@ -226,7 +228,10 @@ local decks = Decks.new({
 			clockOut(player, line)
 		end
 	end,
+	played = DeckHooks.played,
+	padFired = DeckHooks.padFired,
 })
+scope:add(DeckHooks.attach(decks))
 local host = WorkHost.new({ W = W, state = state, numberOf = jobs.numberOf, push = push, say = say, scope = scope })
 local uniform = Uniform.new({
 	W = W,
