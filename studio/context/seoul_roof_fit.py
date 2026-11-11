@@ -48,6 +48,8 @@ API
     housed_ranges(ctx, envelopes) -> {column Id: ((z0, z1), ...)}: each rig column its tower houses (a COLUMN
         envelope every rule covering it HOUSED) and those rules' z ranges, clipped to the envelope (rules_for) and
         merged; seoul_roof_checks leaves the column's rows out of its rig clearance over them.
+    rig_need(envelope) -> studs: the clearance a rig envelope keeps under the roof (dims.BEAM_GAP for an exposed member,
+        s3's Exposed field; else dims.FIXTURE_CLEAR), which the towers keep from it too (seoul_towers_stadium_checks).
     housed_ids(ctx, envelopes) -> frozenset of rig envelope Ids whose columns their towers house (housed_ranges'
         columns, and each collecting beam that frames into one: frames_into).
     frames_into(beam, column) -> whether a collecting beam's envelope has an end (along its yaw) in the column
@@ -358,7 +360,7 @@ def _under(s: geom.Shell, pts: Sequence[geom.Point2], top: float, depth: float) 
     return min(s.height(*p) - depth for p in pts) - top
 
 
-def _rig_need(e: dict[str, Any]) -> float:
+def rig_need(e: dict[str, Any]) -> float:
     """The clearance a rig envelope keeps under the roof: dims.BEAM_GAP for an exposed member (s3's Exposed field: it
     stands at a tower's face beside the seats), else dims.FIXTURE_CLEAR."""
     return dims.BEAM_GAP if EXPOSED in e else dims.FIXTURE_CLEAR
@@ -424,7 +426,7 @@ def _rig_clear(ctx: Any, tables: dict[str, Any], ins: Any, depth: float, envelop
         if e[E_ROLE] == role or not s.inside(e[E_C][0], e[E_C][1]):
             continue
         pts = _box_corners(e[E_C], e[E_S], e[E_YAW]) + [(e[E_C][0], e[E_C][1])]
-        need = _rig_need(e)
+        need = rig_need(e)
         if e[E_ID] in housed:   # a housed column stands in its tower's stone; the roof runs under a housed beam,
             if e[E_ROLE] == _beam_role():   # its top that clearance under the beam's underside
                 under = e[E_C][2] - e[E_S][2] / 2 - max(s.height(*p) + dims.skin_up() for p in pts)

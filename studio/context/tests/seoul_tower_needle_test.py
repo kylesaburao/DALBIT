@@ -580,7 +580,8 @@ def _fake_stadium() -> STAD.Stadium:
 
     def deck(x: float, y: float) -> float:
         return DOME_TOP - DOME_FALL * ((x - ROOT.x) ** 2 + (y - ROOT.y) ** 2)
-    return STAD.Stadium(drum, inside, deck, SKIN, DEPTH, S.COLLAR_TOP, 0.0, DOME_TOP + SKIN)
+    box = (ROOT.x - edge, ROOT.y - edge, ROOT.x + edge, ROOT.y + edge)
+    return STAD.Stadium(drum, inside, deck, SKIN, DEPTH, S.COLLAR_TOP, 0.0, DOME_TOP + SKIN, box)
 
 
 def check_fin_trim() -> None:

@@ -13,10 +13,11 @@ The volume is two parts:
   deepest member under S) up to its top skin (S plus seoul_roof_dims.skin_up()).
 
 API
-    Stadium(drum, roof_inside, deck, skin, depth, drum_top, street, ztop): drum the outer line's polygon; roof_inside
-        (x, y) -> bool and deck (x, y) -> S the roof's shell; skin S to the top skin; depth S to the underside; drum_top
-        the drum's top; street the drum volume's floor (seoul_roof_dims.STREET_Z); ztop the roof's highest top skin
-        (over the stage's centre).
+    Stadium(drum, roof_inside, deck, skin, depth, drum_top, street, ztop, box): drum the outer line's polygon;
+        roof_inside (x, y) -> bool and deck (x, y) -> S the roof's shell; skin S to the top skin; depth S to the
+        underside; drum_top the drum's top; street the drum volume's floor (seoul_roof_dims.STREET_Z); ztop the roof's
+        highest top skin (over the stage's centre); box (x0, y0, x1, y1) a plan box holding the drum and the roof's
+        plan (its outline at seoul_roof_dims.EDGE_SAMPLES per mouth).
     of(ctx) -> Stadium: the owners' values (above). It reads seoul_roof.inputs(ctx), so a tower spec's proud stone that
         calls it must do so lazily: the roof's inputs read the towers' specs.
     top(st, p) -> z or None: the roof's top skin over plan point p (None outside its plan).
@@ -65,6 +66,7 @@ class Stadium(NamedTuple):
     drum_top: float
     street: float
     ztop: float
+    box: tuple[float, float, float, float]
 
 
 def of(ctx: Any) -> Stadium:
@@ -73,8 +75,11 @@ def of(ctx: Any) -> Stadium:
 
     ins = roof.inputs(ctx)
     shell = ins.shell
-    return Stadium(tuple(DL.outer_line(ctx)), shell.inside, shell.height, dims.skin_up(), roof.depth_max(ins),
-                   roof.drum_top(ctx), dims.STREET_Z, shell.params.centre_z + dims.skin_up())
+    drum = tuple(DL.outer_line(ctx))
+    pts = list(drum) + list(shell.outline(dims.EDGE_SAMPLES))
+    box = (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))
+    return Stadium(drum, shell.inside, shell.height, dims.skin_up(), roof.depth_max(ins), roof.drum_top(ctx),
+                   dims.STREET_Z, shell.params.centre_z + dims.skin_up(), box)
 
 
 def top(st: Stadium, p: Point2) -> Optional[float]:

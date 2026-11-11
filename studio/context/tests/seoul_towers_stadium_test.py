@@ -28,7 +28,7 @@ def stadium():
     d = DRUM_HALF
     return STAD.Stadium(((-d, -d), (d, -d), (d, d), (-d, d)), lambda x, y: math.hypot(x, y) <= ROOF_R,
                         lambda x, y: DOME_TOP - DOME_FALL * (x * x + y * y), SKIN, DEPTH, DRUM_TOP, 0.0,
-                        DOME_TOP + SKIN)
+                        DOME_TOP + SKIN, (-ROOF_R, -ROOF_R, ROOF_R, ROOF_R))
 
 
 def check_depth():
