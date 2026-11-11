@@ -1,8 +1,9 @@
-"""BRASS FAN (HAND): a Korean folding fan (buchae) in hand-worked brass, held by its pivot. One mesh, BrassFan (colour;
-uniform metalness and roughness, every piece is metal): the two tapered brass guard sticks with rounded ends, the darker
+"""BRASS FAN (HAND): a Korean folding fan (buchae) in hand-worked brass, held by its pivot. One mesh, BrassFan (colour and
+normal maps; uniform metalness and roughness, every piece is metal): the two tapered brass guard sticks with rounded ends, the darker
 BrassShade ribs under the open lower fan and backing each fold of the leaf, the pivot rivet with a domed head and washers,
 and the pleated brass leaf, one sheet folded in zigzag pleats that converge on the pivot, with a softly scalloped top edge
-and two fine beaded lines (one along the top edge, one across the leaf) as relief.
+and two fine beaded lines (one along the top edge, one across the leaf) as relief. The colour map carries a soft
+mottle and darker crevices in each brass's own hue; the normal map the leaf's hammer marks, too fine for geometry.
 
 The fan lies in the YZ plane about the pivot (the dumped Rivet, axis X). A spoke at angle `a` points along
 (0, -cos a, -sin a): 0 degrees hangs straight down, 90 degrees points to the front (-Z). The spoke angles, radii and
@@ -16,7 +17,9 @@ import bpy
 import mathutils
 
 from lib import frames, geometry, materials
-from lib.ctx import KIND_TEXTURED, MAP_METALNESS, MAP_ROUGHNESS
+from lib.ctx import KIND_TEXTURED, MAP_COLOR, MAP_METALNESS, MAP_NORMAL, MAP_ROUGHNESS
+
+from . import _face_kit as K
 
 ITEM_ID = "hand_brass_fan"
 FRAME_NAME = "BrassFanFrame"
@@ -48,6 +51,9 @@ BEAD_ACROSS_AT = 0.45  # the across-the-leaf bead's radius, as a fraction of the
 BEAD_EDGE_IN = 0.006  # the edge bead sits this far inside the scalloped edge
 RIVET_DOME = 0.28  # the rivet head's height, as a fraction of its radius
 WASHER_THICK = 0.18  # washer thickness over the rivet's radius; the washer takes the dumped rivet's radius
+MOTTLE = (14.0, 0.09)  # noise per stud, value variation
+CAVITY = (0.02, 0.4)  # AO distance (item units), darkening
+HAMMER = (26.0, 0.45, 0.004)  # the leaf's hammer marks: dimples per stud, bump strength, depth (studs)
 
 
 def _spoke(a):
@@ -131,9 +137,9 @@ def _frame_mesh(ctx, pieces):
     guards, sticks, leafs = pieces["Guard"], pieces["Stick"], pieces["Leaf"]
     rivet = pieces["Rivet"][0]
     pivot = mathutils.Vector(ctx.studs(rivet["cf"]["pos"]))
-    hood = ctx.material(guards[0]["finish"])
-    shade = ctx.material(sticks[0]["finish"])
-    steel = ctx.material(rivet["finish"])
+    hood = _worked(ctx, guards[0]["finish"], "Guard")
+    shade = _worked(ctx, sticks[0]["finish"], "Rib")
+    steel = _worked(ctx, rivet["finish"], "Rivet")
 
     def angle_of(p):
         c = mathutils.Vector(ctx.studs(p["cf"]["pos"])) - pivot
@@ -197,8 +203,17 @@ def _frame_mesh(ctx, pieces):
                        thickness=leaf_t)
 
 
+def _worked(ctx, finish, tag):
+    """A copy of a brass finish with its mottle and crevice shading."""
+    mat = K.finish_material(ctx, finish, tag)
+    K.tone_variation(mat, (MOTTLE[0],) * 3, MOTTLE[1])
+    K.cavity(mat, CAVITY[0] * ctx.unit, CAVITY[1])
+    return mat
+
+
 def _leaf_mesh(ctx, g):
-    leaf_mat = ctx.material([p for p in ctx.worn_pieces() if p["name"] == "Leaf"][0]["finish"])
+    leaf_mat = _worked(ctx, [p for p in ctx.worn_pieces() if p["name"] == "Leaf"][0]["finish"], "Leaf")
+    K.hammered(leaf_mat, HAMMER[0], HAMMER[1], HAMMER[2])
     pivot, folds = g["pivot"], g["folds"]
     cols = folds * LEAF_SEGMENTS_PER_PLEAT + 1
     r0, r1 = g["leaf_r0"], g["leaf_r1"]
@@ -267,11 +282,11 @@ def build(ctx):
         pieces.setdefault(p["name"], []).append(p)
     frame, g = _frame_mesh(ctx, pieces)
     leaf = _leaf_mesh(ctx, g)
-    beads = _beads(ctx, g, ctx.material(pieces["Leaf"][0]["finish"]))
+    beads = _beads(ctx, g, _worked(ctx, pieces["Leaf"][0]["finish"], "Bead"))
     fan = geometry.join(FAN_NAME, [frame, leaf] + beads)
     for p in fan.data.polygons:
         p.use_smooth = True
     w = fan.modifiers.new("WeightedNormal", "WEIGHTED_NORMAL")
     w.keep_sharp = True
     surf = materials.SURFACE[pieces["Guard"][0]["resolved"]["material"]]
-    return [ctx.tag(fan, KIND_TEXTURED, uniform={MAP_ROUGHNESS: surf[0], MAP_METALNESS: surf[1]})]
+    return [ctx.tag(fan, KIND_TEXTURED, maps=(MAP_COLOR, MAP_NORMAL), uniform={MAP_ROUGHNESS: surf[0], MAP_METALNESS: surf[1]})]

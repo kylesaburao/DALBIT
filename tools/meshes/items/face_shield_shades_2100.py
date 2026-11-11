@@ -1,7 +1,13 @@
 """2100 SHIELD SHADES (FACE slot): a single wraparound shield visor of dark mirrored glass with soft rounded edges and a
-shallow nose cut, a stainless brow bar over it with rounded ends, a stainless pivot cap at each end, and two flat dark
-temple arms that taper toward a rounded tip with a slight ear bend. Three meshes: ShieldVisor (textured, the dark mirror),
-ShieldBrow (textured, stainless: brow bar and pivot caps) and ShieldArms (textured, the Hood finish: the temples).
+shallow nose cut, a brushed stainless brow bar over it with rounded ends, a stainless pivot cap with a turned ring and
+a centre boss at each end, two flat dark temple arms that taper toward a rounded, thickened ear sock with a slight ear
+bend, and two soft nose pads behind the nose cut. Three
+textured meshes, metalness uniform:
+  ShieldVisor  the dark mirror; colour map deepening toward the top like a gradient mirror coat; uniform roughness.
+  ShieldBrow   stainless brow bar and pivot caps; colour map with a brushed grain (streaks along the bar in value);
+               uniform roughness.
+  ShieldArms   the Hood finish (the temples with a thicker ear sock, and two nose pads on short stems behind the visor);
+               colour map with a soft mottle; uniform roughness.
 
 Modelled in item units (the face's frame: x right, y up, front at -Z), converted to Blender studs at the end. The visor
 and the brow follow one smooth curve through the dumped blocks' centres (plan view, x and z)."""
@@ -14,11 +20,14 @@ import mathutils
 from lib import frames, geometry, materials
 from lib.ctx import KIND_TEXTURED, MAP_METALNESS, MAP_ROUGHNESS
 
+from . import _face_kit as K
+
 DETAILS = (
     ("front", (0.0, 0.07, -0.06), 0.9, 0, 5),
     ("nose cut and brow", (0.0, 0.05, -0.06), 0.3, 30, 20),
     ("pivot and temple", (0.5, 0.1, 0.2), 0.35, -55, 20),
     ("temple tip", (0.52, 0.1, 0.5), 0.25, -60, 25),
+    ("nose pads, behind", (0.0, 0.0, -0.03), 0.22, 160, 20),
 )
 
 VISOR_NAME, BROW_NAME, ARMS_NAME = "ShieldVisor", "ShieldBrow", "ShieldArms"
@@ -38,6 +47,16 @@ ARM_SAMPLES = 24
 CAP_R = 0.03  # pivot cap radius (item units)
 CAP_T = 0.012  # its thickness
 CAP_BEVEL = 0.003
+ARM_SOCK, ARM_SOCK_FROM = 0.3, 0.72  # the ear sock: extra height at the tip, and where along the arm it starts
+PAD_X = 0.045  # the nose pads: distance from the middle (item units)
+PAD_SIZE = (0.012, 0.018, 0.006)  # a pad's half width, half height and half thickness
+PAD_INWARD, PAD_BACK = 0.004, 0.016  # how far a pad sits toward the nose and behind the visor's inner face
+PAD_TOE_DEG = 25  # pads turn to face the nose
+PAD_STEM_R = 0.0035
+CAP_RING = (0.42, 0.55, 0.35)  # the cap's turned ring: inner and outer radius (fractions of CAP_R), depth (of CAP_T)
+VISOR_GRADIENT = (1.5, 0.7)  # the mirror's value at the visor's bottom and top
+BRUSH = (80.0, 25.0, 0.12)  # brushed steel: noise per stud across the grain, stretch along it, value spread
+HOOD_MOTTLE = (12.0, 0.12)  # noise per stud, value variation
 
 
 def to_b(ctx, p):
@@ -197,7 +216,7 @@ def arm(ctx, piece, shield_end):
     rings = []
     for f_i, (p, t) in enumerate(zip(pts, ts)):
         f = f_i / n
-        k = 1 - (1 - ARM_TAPER) * f
+        k = (1 - (1 - ARM_TAPER) * f) * _sock(f)
         side = mathutils.Vector((t.z, 0, -t.x))  # horizontal, across the arm
         side = side.normalized() if side.length > 1e-9 else mathutils.Vector((1, 0, 0))
         prof = rounded_rect(thick, height * k)
@@ -205,8 +224,8 @@ def arm(ctx, piece, shield_end):
     # round off the tip
     t = ts[-1]
     side = mathutils.Vector((t.z, 0, -t.x)).normalized()
-    reach = min(thick, height * ARM_TAPER) / 2
-    prof = rounded_rect(thick, height * ARM_TAPER)
+    reach = min(thick, height * ARM_TAPER * _sock(1.0)) / 2
+    prof = rounded_rect(thick, height * ARM_TAPER * _sock(1.0))
     for s in range(1, ARM_TIP_STEPS + 1):
         ang = math.pi / 2 * s / ARM_TIP_STEPS
         c = math.cos(ang)
@@ -215,11 +234,47 @@ def arm(ctx, piece, shield_end):
     return object_from_rings(ctx, "Arm", rings)
 
 
-def pivot_cap(ctx, end_xz, y, outward):
-    """A stainless disc on the shield's outer face at its end, its face turned along the outward normal (horizontal)."""
+def _sock(f):
+    """The ear sock: the arm's height grows by up to ARM_SOCK over its last part (f is the fraction along the arm)."""
+    t = min(max((f - ARM_SOCK_FROM) / (1 - ARM_SOCK_FROM), 0.0), 1.0)
+    return 1 + ARM_SOCK * t * t * (3 - 2 * t)
+
+
+def nose_pads(ctx, shield):
+    """Two soft pads behind the visor at the nose cut, each on a short stem from the visor's inner face."""
     u = ctx.unit
-    obj = geometry.cylinder("Cap", CAP_R * u, CAP_T * u, segments=32, bevel_width=CAP_BEVEL * u)
-    geometry.apply_modifiers(obj)
+    p0 = shield[0]
+    thick, height = p0["size"][1], p0["size"][2]
+    bottom = p0["cf"]["pos"][1] - height / 2
+    chain = block_chain(shield)
+    out = []
+    for sx in (-1, 1):
+        x = sx * PAD_X
+        a, b = min(zip(chain, chain[1:]), key=lambda ab: abs((ab[0][0] + ab[1][0]) / 2 - x))
+        z = a[1] + (b[1] - a[1]) * ((x - a[0]) / (b[0] - a[0]) if b[0] != a[0] else 0.0)
+        notch = NOSE_CUT * 0.5 * (1 + math.cos(math.pi * min(abs(x) / NOSE_HALF_WIDTH, 1.0)))
+        root = mathutils.Vector((x, bottom + notch + PAD_SIZE[1], z + thick / 2))
+        pad_c = root + mathutils.Vector((-sx * PAD_INWARD, -PAD_SIZE[1] * 0.4, PAD_BACK))
+        pad = geometry.sphere("Pad", 1.0, segments=20)
+        pad.data.transform(mathutils.Matrix.Diagonal((PAD_SIZE[0] * u, PAD_SIZE[2] * u, PAD_SIZE[1] * u, 1.0)))
+        pad.data.transform(mathutils.Matrix.Rotation(math.radians(sx * PAD_TOE_DEG), 4, "Z"))
+        pad.data.transform(mathutils.Matrix.Translation(to_b(ctx, tuple(pad_c))))
+        stem = geometry.sweep("PadStem", geometry.circle_profile(PAD_STEM_R * u, 8),
+                              [to_b(ctx, tuple(root.lerp(pad_c, k / 4))) for k in range(5)])
+        out += [pad, stem]
+    return out
+
+
+def pivot_cap(ctx, end_xz, y, outward):
+    """A stainless cap on the shield's outer face at its end, its face turned along the outward normal (horizontal): a
+    disc with a rounded edge, a turned ring cut into its face and a domed boss in the middle."""
+    u = ctx.unit
+    r, t = CAP_R * u, CAP_T * u
+    ri, ro, dep = CAP_RING[0] * r, CAP_RING[1] * r, CAP_RING[2] * t
+    b = CAP_BEVEL * u
+    prof = [(0.0, t / 2 + b), (ri * 0.6, t / 2 + b * 0.8), (ri, t / 2), (ri, t / 2 - dep), (ro, t / 2 - dep), (ro, t / 2),
+            (r - b, t / 2), (r - b * 0.3, t / 2 - b * 0.4), (r, t / 2 - b), (r, -t / 2), (0.0, -t / 2)]
+    obj = geometry.lathe("Cap", prof, segments=36, closed=True)
     # a cylinder's axis is Blender Z; turn it to the horizontal outward normal (item x, z -> Blender x, -z)
     nb = mathutils.Vector((outward.x, -outward.z, 0.0)).normalized()
     obj.data.transform(mathutils.Vector((0, 0, 1)).rotation_difference(nb).to_matrix().to_4x4())
@@ -232,9 +287,17 @@ def build(ctx):
     for p in ctx.worn_pieces():
         pieces.setdefault(p["name"], []).append(p)
     shield, brows, temples = pieces["Shield"], pieces["Brow"], pieces["Temple"]
-    mat_glass = ctx.material(shield[0]["finish"])
-    mat_steel = ctx.material(brows[0]["finish"])
-    mat_hood = ctx.material(temples[0]["finish"])
+    u = ctx.unit
+    mat_glass = K.finish_material(ctx, shield[0]["finish"], "Shield")
+    mat_steel = K.finish_material(ctx, brows[0]["finish"], "Shield")
+    mat_hood = K.finish_material(ctx, temples[0]["finish"], "Shield")
+    y0 = shield[0]["cf"]["pos"][1]
+    half = shield[0]["size"][2] / 2
+    K.gradient_value(mat_glass, "Z", (y0 - half) * u, (y0 + half) * u, *VISOR_GRADIENT)
+    across, stretch, v_spread = BRUSH
+    grain = (across / stretch, across, across)  # long along Blender X, the bar's run
+    K.tone_variation(mat_steel, grain, v_spread, detail=2.0)
+    K.tone_variation(mat_hood, (HOOD_MOTTLE[0],) * 3, HOOD_MOTTLE[1])
 
     v = visor(ctx, shield)
     v.data.materials.append(mat_glass)
@@ -259,7 +322,7 @@ def build(ctx):
     frame = geometry.join(BROW_NAME, parts)
     geometry.smooth(frame)
 
-    arms = [arm(ctx, p, None) for p in temples]
+    arms = [arm(ctx, p, None) for p in temples] + nose_pads(ctx, shield)
     for a in arms:
         a.data.materials.append(mat_hood)
     arm_mesh = geometry.join(ARMS_NAME, arms)
