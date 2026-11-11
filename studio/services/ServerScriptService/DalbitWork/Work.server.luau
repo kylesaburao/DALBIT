@@ -13,7 +13,7 @@
 -- Hooks found by a nil-safe watch, none needed: the host desk (WorkHost), the food's Tables and Setting (the jobs' tables)
 -- and the music's Playlists and the club's player deck (DeckClub: ECLIPSE's seat chip) (the decks). The decks' hooks for
 -- another system (the MIX minigame) are DeckHooks'. TablesideHooks gets the shift question of the food side (a player holds a
--- shift seat).
+-- shift seat) and the NPC side's grill question (a player on shift holds a chip with the Grill verb).
 -- Script (RunContext Legacy) at ServerScriptService.DalbitWork.Work. Mirror of
 -- studio/services/ServerScriptService/DalbitWork/Work.server.luau in the project folder.
 local Players = game:GetService("Players")
@@ -61,6 +61,7 @@ type TableJobsT = typeof(require(ServerScriptService.DalbitNpcs.TableJobs))
 type GarmentsT = typeof(require(ServerScriptService.DalbitNpcs.Garments))
 type HouseLookDataT = typeof(require(ServerScriptService.DalbitNpcs.HouseLookData))
 type MenuDataT = typeof(require(ReplicatedStorage.DalbitFood.MenuData))
+type SpotsT = typeof(require(ReplicatedStorage.DalbitFood.Spots))
 type ProfilePartsT = typeof(require(ReplicatedStorage.DalbitProfile.ProfileParts))
 type ProfileApiT = typeof(require(ServerScriptService.DalbitProfile.ProfileApi))
 
@@ -75,6 +76,7 @@ local npcs = ServerScriptService:WaitForChild(WorkPaths.Npcs)
 local StaffBus = require(npcs:WaitForChild(WorkPaths.Npc.StaffBus)) :: StaffBusT
 local FoodBus = require(npcs:WaitForChild(WorkPaths.Npc.FoodBus)) :: FoodBusT
 local MenuData = require(ReplicatedStorage:WaitForChild(WorkPaths.Food):WaitForChild(WorkPaths.MenuData)) :: MenuDataT
+local Spots = require(ReplicatedStorage:WaitForChild(WorkPaths.Food):WaitForChild(WorkPaths.Spots)) :: SpotsT
 local ProfileParts =
 	require(ReplicatedStorage:WaitForChild(WorkPaths.Profile):WaitForChild(WorkPaths.ProfileParts)) :: ProfilePartsT
 
@@ -191,6 +193,7 @@ scope:add(Players.PlayerRemoving:Connect(function(player: Player)
 	team.left(player.UserId)
 end))
 
+local TableJobs = require(npcs:WaitForChild(WorkPaths.Npc.TableJobs)) :: TableJobsT
 local jobs = Jobs.new({
 	Kit = Kit,
 	Plan = Plan,
@@ -203,7 +206,10 @@ local jobs = Jobs.new({
 	StaffBus = StaffBus,
 	Service = require(npcs:WaitForChild(WorkPaths.Npc.Service)) :: ServiceT,
 	KitchenModule = require(npcs:WaitForChild(WorkPaths.Npc.Kitchen)) :: KitchenT,
-	tableParty = (require(npcs:WaitForChild(WorkPaths.Npc.TableJobs)) :: TableJobsT).party,
+	-- a GrillFor's party: the food side posts it at the table's Grill spot (FoodTableside, FoodGrillFor)
+	tableParty = function(kind: string, key: string): string
+		return TableJobs.party(kind, key, Spots.KIND.Grill)
+	end,
 	menu = menu,
 	held = function()
 		local held: { [string]: boolean } = {}
@@ -240,6 +246,16 @@ scope:add(DeckHooks.attach(decks))
 -- the food side asks whether a player holds a shift seat (a staff player at a table has no meal)
 scope:add(TablesideHooks.attachOnShift(function(player: Player): boolean
 	return state.book.shifts[player] ~= nil
+end))
+-- the NPC side asks whether a player on shift may grill for guests (it leaves a young GrillFor to them while one is)
+scope:add(TablesideHooks.attachGrillStaff(function(): boolean
+	for _, shift in state.book.shifts do
+		local chip = state.chipById[shift.chip]
+		if chip ~= nil and table.find(chip.jobs, WorkNames.Verb.Grill) ~= nil then
+			return true
+		end
+	end
+	return false
 end))
 local host = WorkHost.new({ W = W, state = state, numberOf = jobs.numberOf, push = push, say = say, scope = scope })
 local uniform = Uniform.new({

@@ -10,7 +10,8 @@
 --                         the job in hand (job, ticket, cook, mix), when it was last stepped, the passing line and the
 --                         last mixed drink (result), and the visit in hand (grill)
 --   Ctx                   what Work passes Jobs.new (with the front roles' FrontJobs, the TEAM bonus's WorkTeam and
---                         tableParty, TableJobs.party: the party string of a table's job)
+--                         tableParty, TableJobs.party at the table's Grill spot: the party string of a table's GrillFor,
+--                         as the food side posts it)
 --   Env                   the shared environment: ctx, the stations, the menu, the players, the called trays and the npc
 --                         modules (Service, Kitchen)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

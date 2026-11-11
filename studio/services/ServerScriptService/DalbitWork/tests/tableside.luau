@@ -6,6 +6,9 @@
 -- Roblox runtime (instance requires), so the wiring that calls these is checked in Studio; what it decides is here.
 local TablesideHooks = require("../TablesideHooks")
 local TablesideRules = require("../TablesideRules")
+local Service = require("../../../../npc/Service")
+local TableJobs = require("../../../../npc/TableJobs")
+local Spots = require("../../../ReplicatedStorage/DalbitFood/Spots")
 
 local passed, failed = 0, {}
 
@@ -43,6 +46,7 @@ test("unbound: nothing is offered and every answer is false", function()
 	eq(done or paid, false)
 	TablesideHooks.stopped(player, KEY)
 	eq(TablesideHooks.onShift(player), false)
+	eq(TablesideHooks.grillStaff(), false)
 end)
 
 test("bound: each call reaches its handler with the player and key; a missing handler keeps its default", function()
@@ -125,6 +129,50 @@ test("attachOnShift: asked through the attached function; a stale detach leaves 
 	detachNew()
 	eq(TablesideHooks.onShift(player), false)
 end)
+
+test("attachGrillStaff: asked through the attached function; a stale detach leaves a newer attach alone", function()
+	-- catches grillStaff answering after its detach, or a stale detach removing the newer function
+	local detachOld = TablesideHooks.attachGrillStaff(function()
+		return false
+	end)
+	local detachNew = TablesideHooks.attachGrillStaff(function()
+		return true
+	end)
+	detachOld()
+	eq(TablesideHooks.grillStaff(), true)
+	detachNew()
+	eq(TablesideHooks.grillStaff(), false)
+end)
+
+test(
+	"a GrillFor the food side posts is found at its table by the Grill spot's party (Work.server's tableParty)",
+	function()
+		-- catches a party built without the spot: the posted job's party names Spots.KIND.Grill and a Service job carries no
+		-- key, so a spotless party matches nothing and the visit's take finds no job after start
+		local q = Service.new()
+		local grill = Spots.KIND.Grill
+		local job = TableJobs.post(q, {
+			kind = Service.KIND.GrillFor,
+			key = KEY,
+			spot = grill,
+			zone = "Z",
+			now = 0,
+			onDone = function() end,
+		})
+		assert(job ~= nil, "posted")
+		eq(
+			TablesideRules.isAt(job, KEY, TableJobs.party(Service.KIND.GrillFor, KEY, grill)),
+			true,
+			"the Grill spot's party"
+		)
+		eq(TablesideRules.isAt(job, KEY, TableJobs.party(Service.KIND.GrillFor, KEY)), false, "a spotless party")
+		local jobs: { TablesideRules.Job } = { job }
+		local open = TablesideRules.openKeys(jobs, { KEY }, Service.KIND.GrillFor, function(key: string): string
+			return TableJobs.party(Service.KIND.GrillFor, key, grill)
+		end)
+		eq(open[KEY], true, "open at its table")
+	end
+)
 
 test("settle: keep until done; done and counted pays; done and not counted is unpaid", function()
 	-- catches an unpaid end paying JOB 5, a paid end skipping the pay, or a visit closing before it is done

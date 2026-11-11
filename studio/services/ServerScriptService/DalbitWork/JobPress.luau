@@ -20,7 +20,7 @@
 -- kept on the ticket's payload under Bar.LookKey and the Plate finished; without one, free mixing names the recipe
 -- (JobRules.named) and finishes nothing. Every finish of a ticket's job tells the TEAM bonus (ctx.team.hand) whose hand it
 -- was. THE LINE's LineHooks hear a Cook job taken with a method (began, its dish the basket item the method was chosen for), each Step press of the current step before it advances (step:
--- false keeps the step; a press of any other step is not asked), the last step's finish (finished: the mark kept on the ticket's payload under LineRules.payloadKey()) and every
+-- false keeps the step; a press of any other step is not asked), the last step's finish (finished: the mark kept on the ticket's payload under LineRules.payloadKey(), a payload made for an NPC party's ticket) and every
 -- exit of the held Cook job (stopped: JobPress.drop); Hold (the hold-begin of the current Step offer, checked as a Do press,
 -- advancing nothing) tells holdBegan. A GRILL FOR GUESTS visit (TablesidePress: Grill, Turn, Take and GrillDone offers) is held in
 -- the player's record; its exits all pass JobPress.drop, which tells TablesideHooks.stopped, and a paid finish counts as the
@@ -172,7 +172,7 @@ local function press(
 				if done then
 					local ticket = if p.ticket ~= nil then ctx.KitchenModule.get(k, p.ticket) else nil
 					if ticket ~= nil then
-						LinePress.stamp(p.player, ticket.id, ticket.payload, LineRules.payloadKey())
+						LinePress.stamp(p.player, ticket, LineRules.payloadKey())
 					end
 					finish(env, p, q, Verb.Cook)
 				end

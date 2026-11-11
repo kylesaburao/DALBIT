@@ -21,8 +21,12 @@
 --   TablesideHooks.attachOnShift(fn) -> () -> ()   Work.server: whether a player holds a shift seat; returns the detach (a
 --                                 stale detach leaves a newer attach alone)
 --   TablesideHooks.onShift(player) -> boolean   the food side's question (FoodMeals.setOnShift); false before an attach
+--   TablesideHooks.attachGrillStaff(fn) -> () -> ()   Work.server: whether any player on shift holds a chip whose jobs
+--                                 include the Grill verb; returns the detach (a stale detach leaves a newer attach alone)
+--   TablesideHooks.grillStaff() -> boolean   the NPC side's question (a young GrillFor is left to the players while
+--                                 true); false before an attach
 -- Types: Handlers, Can.
--- State (the bound handlers, the attached onShift) lives in this module; its owner is Work.server for the attach and the
+-- State (the bound handlers, the attached onShift and grillStaff) lives in this module; its owner is Work.server for the attach and the
 -- binding system for bind and unbind.
 -- ModuleScript at ServerScriptService.DalbitWork.TablesideHooks.
 export type Can = { turn: boolean, take: boolean }
@@ -41,6 +45,7 @@ local TablesideHooks = {}
 
 local bound: Handlers? = nil
 local onShiftFn: ((player: Player) -> boolean)? = nil
+local grillStaffFn: (() -> boolean)? = nil
 
 function TablesideHooks.bind(h: Handlers): () -> ()
 	bound = h
@@ -63,6 +68,20 @@ end
 function TablesideHooks.onShift(player: Player): boolean
 	local fn = onShiftFn
 	return fn ~= nil and fn(player)
+end
+
+function TablesideHooks.attachGrillStaff(fn: () -> boolean): () -> ()
+	grillStaffFn = fn
+	return function()
+		if grillStaffFn == fn then
+			grillStaffFn = nil
+		end
+	end
+end
+
+function TablesideHooks.grillStaff(): boolean
+	local fn = grillStaffFn
+	return fn ~= nil and fn()
 end
 
 function TablesideHooks.offerable(player: Player, key: string): boolean
