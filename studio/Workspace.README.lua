@@ -6244,12 +6244,15 @@ Panel         The gear disc (an EdgeDisc: HudIcons' gear, its hover label
               HudInputs.switch at the right); it scrolls when the screen is
               shorter than it.
 Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
-              first: Settings, Staff, Dance, Emote, Moon, Photo) are all
+              first: Settings, Staff, Dance, Emote, Moon, Photo, Decks,
+              Away) are all
               placed by one module, ReplicatedStorage.DalbitPlayer.EdgeSlot,
               which owns which discs are present too: Kit.Display.
               EdgePresence names the ones that come and go and the
               LocalPlayer attribute that shows each (STAFF by SkyStaff, for
-              staff); every other disc, DANCE among them, is always
+              staff; DECKS by the hall DJ panel while the player owns a
+              deck and the panel draws no DECKS button of its own); every
+              other disc, DANCE among them, is always
               present. Each disc's client calls EdgeSlot.watch once
               (re-placing when a presence attribute changes) and
               EdgeSlot.place with EdgeSlot.shown on every rescale. The
@@ -6271,7 +6274,12 @@ Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
               EdgeOpenAttribute, set locally) names the open disc, so
               opening one closes the other; a disc toggles its own panel
               (no close buttons), and a disc that stops being present
-              (STAFF revoked) closes its panel. MOON
+              (STAFF revoked) closes its panel. The hall DJ panel takes
+              part as Decks (MixPanelEdge over EdgeSlot.panel, with no
+              presence-close, since its tabs layout hides the disc while
+              open): taking a deck opens it and closes any other panel,
+              losing the deck closes it, and its own close (B, or the
+              disc) clears the attribute. MOON
               (section 30) and PHOTO are always present, PHOTO at the top.
               Offline test: studio/player/tests/edge.luau.
 Volume        The Mixer, on each client: every Wire into an AudioEmitter

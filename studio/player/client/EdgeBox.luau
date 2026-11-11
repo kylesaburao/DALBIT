@@ -16,8 +16,9 @@
 --   EdgeBox.publish(player, frame, EdgeBox.name(prefix, panelName)) -> { RBXScriptConnection }
 -- Every edge panel publishes: MENU (ReplicatedStorage.DalbitFood.MenuPanel), MOON (MoonHud), DANCE
 -- (ReplicatedStorage.DalbitClub.DanceHud), settings (Settings), emote wheel (EmoteWheel: the wheel's disc), STAFF
--- (ReplicatedStorage.DalbitSky.SkyPanel) and DESK (ReplicatedStorage.DalbitNpcs.DeskPanel); a new edge panel does the
--- same with its own frame and name. The hotbar warns, once per panel, when an open panel publishes no box.
+-- (ReplicatedStorage.DalbitSky.SkyPanel), DESK (ReplicatedStorage.DalbitNpcs.DeskPanel) and the hall DJ panel (Decks:
+-- ReplicatedStorage.DalbitPlayer.MixPanel's Panel frame; the hotbar hides under it rather than moving clear); a new edge
+-- panel does the same with its own frame and name. The hotbar warns, once per panel, when an open panel publishes no box.
 --   EdgeBox.name(prefix, panel) -> string          the attribute a panel's box is in
 --   EdgeBox.isName(prefix, attribute) -> boolean   an attribute is some panel's box (a reader's change filter)
 --   EdgeBox.box(minX, minY, maxX, maxY, originX, originY) -> Box?   a published box in a reader's px (nil when empty)
