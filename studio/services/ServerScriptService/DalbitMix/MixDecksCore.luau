@@ -16,7 +16,6 @@
 -- Types are MixDecksTypes'. Tested by tests/mix_decks.luau through MixDecks.
 local DeckMath = require("../../ReplicatedStorage/DalbitMix/DeckMath")
 local MixBeat = require("../../ReplicatedStorage/DalbitMix/MixBeat")
-local MixConfig = require("../../ReplicatedStorage/DalbitMix/MixConfig")
 local MixJudge = require("../../ReplicatedStorage/DalbitMix/MixJudge")
 local MixNames = require("../../ReplicatedStorage/DalbitMix/MixNames")
 local MixState = require("../../ReplicatedStorage/DalbitMix/MixState")
@@ -119,7 +118,7 @@ function MixDecksCore.bpmOf<P>(core: Core<P>, id: MixNames.DeckId): number?
 		return nil
 	end
 	local deck = core.state.decks[id]
-	return DeckMath.effectiveBpm(MixBeat.bpmOf(info.analysis), deck.tempo, deck.nudge * MixConfig.Nudge.Bend)
+	return DeckMath.effectiveBpm(MixBeat.bpmOf(info.analysis), deck.tempo, deck.nudge)
 end
 
 function MixDecksCore.setControl(channel: MixState.ChannelState, control: string, value: number)

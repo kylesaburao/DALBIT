@@ -18,7 +18,8 @@
 --                                            refusal). Load clears every pad.
 --   acceptPress(at, now)                  -- the press time the server uses: at when 0 to Press.WindowSeconds old, else now
 --   nudgeEndsAt(deck)                     -- when a held nudge is released at the latest, or nil
---   effectiveBpm(baseBpm, tempo, nudge)   -- baseBpm x (1 + tempo + nudge)
+--   effectiveBpm(baseBpm, tempo, nudge)   -- baseBpm x (1 + tempo + nudge x Nudge.Bend): the deck's BPM as played at its speed,
+--                                            nudge the deck's held nudge (-1, 0 or 1); the server and every client readout call it
 --   sync(thisBpm, otherEffBpm, range)     -- the tempo fraction that matches the other deck at x1, x0.5 or x2 (first inside range), or nil
 --   stepTempo(tempo, direction, size)     -- one fader step up (1) or down (-1) of Tempo.Step or FineStep, on the step grid, clamped
 --   keyLockPitch(speed)                   -- 1 / speed: the pitch shifter's setting that keeps the key
@@ -60,8 +61,13 @@ local DeckMath = {}
 local DB_PER_BEL = 20 -- amplitude ratio from dB
 local LOOP_EPSILON = 1e-6 -- seconds: a loop of the grid's own spacing is this close to a fresh one
 
+-- the speed a tempo fraction and a held nudge (-1, 0 or 1) play at, one rule for speed and effectiveBpm
+local function rate(tempo: number, nudge: number): number
+	return 1 + tempo + nudge * MixConfig.Nudge.Bend
+end
+
 function DeckMath.speed(deck: DeckState): number
-	return 1 + deck.tempo + deck.nudge * MixConfig.Nudge.Bend
+	return rate(deck.tempo, deck.nudge)
 end
 
 function DeckMath.position(deck: DeckState, t: number, duration: number?): number
@@ -95,7 +101,7 @@ function DeckMath.nudgeEndsAt(deck: DeckState): number?
 end
 
 function DeckMath.effectiveBpm(baseBpm: number, tempo: number, nudge: number): number
-	return baseBpm * (1 + tempo + nudge)
+	return baseBpm * rate(tempo, nudge)
 end
 
 function DeckMath.sync(thisBpm: number, otherEffBpm: number, range: number): number?
