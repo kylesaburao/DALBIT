@@ -170,6 +170,9 @@ show the three stone towers round the drum from the arrival, from above and NEED
 - **The sample bay** goes up once the band, slot and seal exist.
 - **Test places don't wait for the merge.** Once the API is fixed, b1 and b3 build their towers in their test places
   from the kit branch. Main and MOONLIGHT wait for the merged kit and the user's acceptance of the sample bay.
+- **Nobody waits on a sha** (the user: "Expedite with parallelization where possible"). Every piece, tower module and
+  site step starts now against kit.md's names on a stub commit, dropped at the rebase. Each builder runs its helpers in
+  parallel up to its cap; no step waits on another builder's helper.
 
 ## Corrections and later answers (2026-11-10, after the builders' surveys)
 
