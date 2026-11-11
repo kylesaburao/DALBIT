@@ -96,6 +96,7 @@ local ProfileLook = require("./ProfileLook")
 local ProfileView = require("./ProfileView")
 local ProfileWatch = require("./ProfileWatch")
 local ProfileHooks = require("./ProfileHooks")
+local FoodNames = require("../DalbitFood/FoodNames")
 local Store = require("./Store")
 local Moments = require("./Moments")
 local MomentsRuntime = require("./MomentsRuntime")
@@ -103,6 +104,7 @@ local MomentRules = require("./MomentRules")
 local ProfileAreaRun = require("./ProfileAreaRun")
 local ProfileApi = require("./ProfileApi")
 local ProfileApiRuntime = require("./ProfileApiRuntime")
+local ProfileRoles = require("./ProfileRoles")
 local Limiter = require(ReplicatedStorage.DalbitShared.Limiter)
 local Scope = require(ReplicatedStorage.DalbitShared.Scope)
 -- the shared helpers' names under ReplicatedStorage
@@ -512,13 +514,24 @@ local function grant(player: Player, s, ok, e): boolean
 	return true
 end
 
+-- the shift pay, ranks and role locks (ProfileRoles); started with the shift event below
+local roles = ProfileRoles.new({
+	K = K,
+	Rules = ProfileRules,
+	R = R,
+	roster = ProfileApiRuntime.rolesOf(Kit.Npc.Staff),
+	now = now,
+	say = say,
+})
+
 -- ProfileApi: its grants and sections through this server's grant and changed, and its signals fired as they land
 api = ProfileApiRuntime.new({
 	api = ProfileApi,
 	Rules = ProfileRules,
 	R = R,
 	Catalogue = Catalogue,
-	roles = ProfileApiRuntime.rolesOf(Kit.Npc.Staff),
+	usable = roles.usable,
+	ranksOf = roles.ranksOf,
 	stateOf = stateOf,
 	viewOf = function(player: Player, s)
 		return (viewOf(player, s))
@@ -702,6 +715,8 @@ scope:add(request.OnServerEvent:Connect(function(player, action, a, b, c)
 				)
 			end
 		end
+	elseif name == ACTION.UnlockRole and type(a) == "string" then
+		roles.unlock(player, s, a, isStaff(player))
 	elseif name == ACTION.BuyRobux and type(a) == "string" and type(b) == "string" and isUserId(c) then
 		local ok, reason = robux.buy(player.UserId, a, b, c)
 		if not ok then
@@ -737,8 +752,14 @@ ProfileAreaRun.start({
 	end,
 })
 
+local foodFolder = Kit.Food.Eat.ServerFolder
 ProfileHooks.connect({
 	H = H,
+	foodEvents = {
+		Order = ProfileHooks.eventPath(foodFolder, FoodNames.EVENT.Order),
+		Perfect = ProfileHooks.eventPath(foodFolder, FoodNames.EVENT.Perfect),
+	},
+	say = say,
 	watch = watch,
 	scope = scope,
 	Rules = ProfileRules,
@@ -746,6 +767,7 @@ ProfileHooks.connect({
 	now = now,
 	grantState = grantState,
 	grant = grant,
+	order = api.order,
 	met = met,
 })
 
@@ -802,28 +824,8 @@ watch(H.Sky, function(x)
 	end
 end)
 
--- The seams for shifts and jobs (6c2: the time clocks and builder2's job system; their events come later). Each
--- takes the player and applies ProfileRules' rule: clockIn(player, role), job(player, stat or nil), clockOut(player).
-local Shifts = {}
-function Shifts.clockIn(player: Player, role: string)
-	local s = stateOf(player)
-	if s then
-		ProfileRules.clockIn(s.session, role, now())
-	end
-end
-function Shifts.job(player: Player, stat: string?)
-	local s = stateOf(player)
-	if s then
-		grant(player, s, ProfileRules.job(s.session, { stat = stat }, now(), R))
-	end
-end
-function Shifts.clockOut(player: Player)
-	local s = stateOf(player)
-	if s then
-		grant(player, s, ProfileRules.clockOut(s.session, now(), R))
-	end
-end
-local _ = Shifts -- unhooked until 6c2
+-- the shift server's events (JOB, SHIFT and the ranks they bring): ProfileRoles
+roles.start({ H = H, watch = watch, scope = scope, stateOf = stateOf, grant = grant, toast = toast })
 
 -- ---------------------------------------------------------------- joining, respawning, leaving
 

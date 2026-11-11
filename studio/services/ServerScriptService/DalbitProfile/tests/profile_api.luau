@@ -59,6 +59,7 @@ local K = {
 	Spill = { Free = 2 },
 	Meal = { MinBites = 3, AwaySeconds = 120 },
 	Shift = { MinMinutes = 15, MinJobs = 3 },
+	FirstShift = { MinMinutes = 5, MinJobs = 3 },
 	VisitAreas = { "HwaMain", "Umbra" },
 	Stats = { Table = { "meals" } },
 	StatGroups = { "Table" },
@@ -124,7 +125,12 @@ local function rig(factor: number, loaded: boolean)
 		Rules = ProfileRules,
 		R = R,
 		Catalogue = Catalogue,
-		roles = { "Host", "Server" },
+		usable = function(_v: any, _staff: boolean): { string }
+			return { "Host", "Server" }
+		end,
+		ranksOf = function(_v: any): { [string]: ProfileApi.Rank }
+			return { Host = { shifts = 0, rank = "NEW", nextAt = 5 } }
+		end,
 		stateOf = function(_p: Player): ProfileState.State?
 			return if loaded then s else nil
 		end,
@@ -229,14 +235,14 @@ test("a section save publishes no grant (bookkeeping) but is saved", function()
 	eq(log.saves, 1, "saved")
 end)
 
-test("grantTitle gives an earned title once and read lists it; roles are the roster's, ranks empty", function()
+test("grantTitle gives an earned title once and read lists it; roles and ranks are the roles module's", function()
 	local player, _, b = rig(1, true)
 	eq(b.grantTitle(player, "title_head_chef"), true, "given")
 	eq(b.grantTitle(player, "title_head_chef"), false, "again")
 	local r = b.read(player)
 	eq(table.find(r.titles, "title_head_chef") ~= nil, true, "listed")
 	eq(table.concat(r.roles, ","), "Host,Server", "roles")
-	eq(next(r.ranks), nil, "ranks empty")
+	eq(r.ranks.Host.rank, "NEW", "ranks come from the roles module")
 	eq(r.nightsOut, 0, "nights out")
 end)
 
@@ -297,6 +303,18 @@ test("landed fires granted and a stat signal per counter; Enter has points 0 and
 	eq(enter.id ~= log.granted[#log.granted - 1].id, true, "each entry its own id")
 end)
 
+test("order fires granted with an Order grant: points 0, the table, an id of its own, no stat", function()
+	local player, s, _, rt, log = rig(1, true)
+	rt.order(player, s, "t7")
+	rt.order(player, s, "t7")
+	local g = log.granted[1]
+	eq(g.kind, "Order", "kind")
+	eq(g.points, 0, "points")
+	eq(g.tableKey, "t7", "table")
+	eq(g.id ~= log.granted[2].id, true, "each order its own id")
+	eq(#log.stat, 0, "no stat")
+end)
+
 test("purchased and the store's events: Robux item for the buyer, gift for the buyer, pack", function()
 	local player, s, _, rt, log = rig(1, true)
 	rt.purchased(player, "jade_tongs", "Moon", false)
@@ -342,6 +360,17 @@ test("read: meals is the saved meals-eaten stat (0 before a meal, then each coun
 	rt.landed(player, e)
 	eq(b.read(player).meals, 1, "one meal")
 end)
+
+test(
+	"read: umbraFound is false until UMBRA is found, then true (a goal offered before would be unreachable)",
+	function()
+		local player, s, b, rt = rig(1, true)
+		eq(b.read(player).umbraFound, false, "not found yet")
+		local _, e = ProfileRules.umbra(s.session, NOW, R)
+		rt.landed(player, e)
+		eq(b.read(player).umbraFound, true, "found")
+	end
+)
 
 test("rolesOf lists distinct roles in the roster's order", function()
 	eq(

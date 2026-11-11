@@ -11,15 +11,17 @@
 --   runtime.landed(player, entry)          a grant rule's entry landed in the ledger: fires granted (the entry's Grant)
 --                                          and stat (each stat it carries)
 --   runtime.enter(player, state, area)     the player entered an area: fires granted with an Enter grant
+--   runtime.order(player, state, tableKey)   a tablet order was accepted: fires granted with an Order grant (points 0)
 --   runtime.purchased(player, itemId, currency, gift)   fires purchased
 --   runtime.storeItem(player, state, itemId, gifted, buyer)   a Robux store item landed for the player: fires granted
 --                                          (GiftReceived for a gift, else Premium) and purchased for its buyer (the
 --                                          player; for a gift, `buyer`, nil when they are not in this server)
 --   runtime.storeMoon(player, state, moon, itemId)   MOON bought with Robux landed (a pack, or a premium item the player
 --                                          already owned, itemId): fires granted (Pack) and purchased
--- d: { api (ProfileApi), Rules, R, Catalogue, roles, stateOf, viewOf, isStaff, grant, changed, say } (grant and changed the
--- server's: the toast and the save; stateOf(player) the state of a player whose profile is loaded here, else nil; say(key,
--- message) a warning, once per key). A call for a player with no loaded profile warns and gives false or nil.
+-- d: { api (ProfileApi), Rules, R, Catalogue, usable, ranksOf, stateOf, viewOf, isStaff, grant, changed, say }: usable(v,
+-- staff) the roster roles a view may work and ranksOf(v) its ladders (ProfileRoles'); grant and changed the server's: the
+-- toast and the save; stateOf(player) the state of a player whose profile is loaded here, else nil; say(key, message) a
+-- warning, once per key. A call for a player with no loaded profile warns and gives false or nil.
 -- Types: Deps, Runtime. Owner: the profile server. Offline test: tests/profile_api.luau.
 -- ModuleScript at ServerScriptService.DalbitProfile.ProfileApiRuntime. Mirror of
 -- studio/services/ServerScriptService/DalbitProfile/ProfileApiRuntime.luau.
@@ -35,7 +37,8 @@ export type Deps = {
 	Rules: any,
 	R: any,
 	Catalogue: any,
-	roles: { string },
+	usable: (v: any, staff: boolean) -> { string },
+	ranksOf: (v: any) -> { [string]: ProfileApi.Rank },
 	stateOf: (player: Player) -> ProfileState.State?,
 	viewOf: (player: Player, s: ProfileState.State) -> any,
 	isStaff: (player: Player) -> boolean,
@@ -47,6 +50,7 @@ export type Runtime = {
 	loaded: (player: Player, s: ProfileState.State) -> (),
 	landed: (player: Player, entry: any) -> (),
 	enter: (player: Player, s: ProfileState.State, area: string) -> (),
+	order: (player: Player, s: ProfileState.State, tableKey: string) -> (),
 	purchased: (player: Player, itemId: string, currency: string, gift: boolean) -> (),
 	storeItem: (player: Player, s: ProfileState.State, itemId: string, gifted: boolean, buyer: Player?) -> (),
 	storeMoon: (player: Player, s: ProfileState.State, moon: number, itemId: string?) -> (),
@@ -71,6 +75,7 @@ end
 function ProfileApiRuntime.new(d: Deps): Runtime
 	local Rules, R = d.Rules, d.R
 	local enters = 0
+	local orders = 0
 	local stored = 0
 	local announced: { [ProfileState.State]: boolean } = {}
 	setmetatable(announced, { __mode = "k" })
@@ -175,10 +180,11 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 		return {
 			nightsOut = Rules.stat(v, ProfileKinds.Stat.NightsOut),
 			meals = Rules.stat(v, ProfileKinds.Stat.Meals),
+			umbraFound = v.umbra ~= nil,
 			album = album,
 			titles = titles,
-			roles = table.clone(d.roles),
-			ranks = {},
+			roles = d.usable(v, staff),
+			ranks = d.ranksOf(v),
 		}
 	end
 
@@ -211,6 +217,10 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 		enter = function(player: Player, s: ProfileState.State, area: string)
 			enters += 1
 			d.api.granted:Fire(player, ProfileGrant.enter(string.format("%s:enter:%d", s.session.id, enters), area))
+		end,
+		order = function(player: Player, s: ProfileState.State, tableKey: string)
+			orders += 1
+			d.api.granted:Fire(player, ProfileGrant.order(string.format("%s:order:%d", s.session.id, orders), tableKey))
 		end,
 		purchased = function(player: Player, itemId: string, currency: string, gift: boolean)
 			d.api.purchased:Fire(player, itemId, currency, gift)
