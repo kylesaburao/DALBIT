@@ -61,6 +61,8 @@ GIT = "git"
 GIT_WRITES_PATH = {"checkout", "restore", "reset", "rm", "mv", "merge-file", "checkout-index"}
 INTERPRETERS = re.compile(r"^(python[0-9.]*|pypy[0-9.]*|node|ruby|perl|osascript)$", re.IGNORECASE)
 INLINE_FLAGS = {"-c", "-e", "-E"}
+SHELL_NOT_RUN = {"c", "n"}  # shell flags: run a string instead of the script, or only parse it
+READER_SCRIPTS = {"which_suites.py"}  # repo tools that only read a path they are given
 MODULE_FLAG = "-m"
 CODE_WRITES = re.compile(r"""open\([^)]*,\s*(?:mode\s*=\s*)?['"][rbt]*[wax+][wax+rbt]*['"]|write_text|write_bytes|(?<!stdout)(?<!stderr)\.write\(|"""
                          r"""json\.dump\(|os\.replace|"""
@@ -69,6 +71,9 @@ CODE_WRITES = re.compile(r"""open\([^)]*,\s*(?:mode\s*=\s*)?['"][rbt]*[wax+][wax
 SERVED_GIT = {"checkout", "switch", "pull", "reset", "rebase", "merge", "stash", "restore"}
 MAIN_GIT = {"checkout", "switch", "restore", "stash"}
 STASH_READS = {"list", "show"}
+RESTORE_STAGED = {"--staged", "-S"}
+RESTORE_WORKTREE = {"--worktree", "-W"}
+RESTORE_SOURCE = {"--source", "-s"}
 GIT_OPTS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"}
 WORK_TREE = "--work-tree"
 GIT_DIR_FLAG = "-C"
@@ -83,7 +88,7 @@ RM = "rm"
 RMDIR = "rmdir"
 RECURSIVE = re.compile(r"^-[A-Za-z]*[rR]|^--recursive$")
 
-HTTP_SET = re.compile(r"""HttpEnabled\s*(?:['"]\s*\])?\s*=(?!=)\s*([^\n;]*)""")
+HTTP_SET = re.compile(r"""(?:\.\s*HttpEnabled|\[\s*['"]HttpEnabled['"]\s*\])\s*=(?!=)\s*([^\n;]*)""")
 HTTP_SET_CALL = re.compile(r"""['"]HttpEnabled['"]\s*,\s*(?!false\b)\w""")
 LUAU_BLOCK_COMMENT = re.compile(r"--\[(=*)\[.*?\]\1\]", re.DOTALL)
 LUAU_LINE_COMMENT = re.compile(r"--[^\n]*")
@@ -216,6 +221,9 @@ def _runs(cmd: Command, script: str) -> list[str] | None:
         return None
     if cmd.words[0].endswith(script) or cmd.name == os.path.basename(script):
         return _args(cmd)
+    if cmd.name in SHELLS and any(w.startswith("-") and not w.startswith("--") and SHELL_NOT_RUN & set(w)
+                                  for w in _args(cmd)):
+        return None  # sh -c runs its string (parsed as commands of its own); sh -n only reads the script
     if INTERPRETERS.match(cmd.name) or cmd.name in SHELLS:
         _code, args, name, _module = _script(cmd)
         if name is not None and (name.endswith(script) or os.path.basename(name) == os.path.basename(script)):
@@ -280,11 +288,12 @@ def _gate_write(cmd: Command) -> str | None:
             if any(os.path.basename(p) in code for p in PROTECTED) and CODE_WRITES.search(code):
                 return _gate_reason(f"inline {name} code that writes the gate's file")
         elif script is not None and os.path.basename(script) not in {os.path.basename(GATE_SCRIPT),
-                                                                     os.path.basename(MERGE_SCRIPT)}:
+                                                                     os.path.basename(MERGE_SCRIPT), *READER_SCRIPTS}:
             positional = _positionals(rest)
             for k, a in enumerate(positional):
                 if _protected(a, cwd) and not (k == 0 and module):
-                    return _gate_reason(f"{script} given {_protected(a, cwd)} to write")
+                    return _gate_reason(f"{script} given {_protected(a, cwd)}, which it could write (to only read it, "
+                                        f"give the script a copy or feed the file on stdin)")
     return None
 
 
@@ -302,17 +311,27 @@ def checkouts(tool_input: dict, cwd: str, places: Places) -> str | None:
             return (f"Blocked: git {sub} in the served checkout {served}; only the director moves it, with "
                     f"tools/director/places.sh move ({ROJO_QUIRKS}; docs/ops/rojo.md \"The test places' project "
                     f"files\"). Write sources through MCP instead.")
-        if sub in MAIN_GIT and _in_main_checkout(base, places) and _touches_studio(rest, base, places):
+        if sub in MAIN_GIT and _in_main_checkout(base, places) and _touches_studio(sub, rest, base, places):
             return (f"Blocked: git {sub} in the main checkout would change its studio/, which Rojo serves into "
                     f"MOONLIGHT; main moves only by the auto-pull (docs/ops/rojo.md \"The director: serving\"; "
                     f"docs/BUILDER.md \"Never write into the main checkout\").")
     return None
 
 
-def _touches_studio(rest: list[str], base: str, places: Places) -> bool:
-    if PATHSPEC_SEP not in rest:
+def _touches_studio(sub: str, rest: list[str], base: str, places: Places) -> bool:
+    """Whether a checkout, switch, restore or stash in the main checkout can change files under its studio/."""
+    if sub == "restore" and RESTORE_STAGED & set(rest) and not RESTORE_WORKTREE & set(rest):
+        return False  # only the index
+    if PATHSPEC_SEP in rest:
+        paths = rest[rest.index(PATHSPEC_SEP) + 1:]
+    elif sub == "restore":
+        paths = _positionals([w for k, w in enumerate(rest) if not (k > 0 and rest[k - 1] in RESTORE_SOURCE)])
+    elif sub == "checkout":
+        paths = _positionals(rest)
+        if not paths or not all(os.path.exists(resolve(p, base)) for p in paths):
+            return True  # a branch or commit: the whole tree
+    else:
         return True
-    paths = rest[rest.index(PATHSPEC_SEP) + 1:]
     studio = os.path.join(places.main, STUDIO)
     return not paths or any(_within(resolve(p, base), studio) or _within(studio, resolve(p, base)) for p in paths)
 
