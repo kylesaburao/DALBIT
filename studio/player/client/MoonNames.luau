@@ -13,6 +13,7 @@
 --   MoonNames.Gui.<n>      -- the names the panel gives its own instances: the ScreenGui and its whole-screen probe,
 --                          -- each one's Area frame, the panel, its header's frames, its body and the toast (the
 --                          -- disc is named by its EdgeButtons name, Kit.MoonPanel.EdgeSelf)
+--   MoonNames.Class.<c>    -- the Roblox class names the panel looks up among its instances' children (UIPadding)
 --   MoonNames.Action.<a>   -- the ContextActionService actions MoonInput binds while the panel is open: MoonTabs (LB
 --                          -- and RB), MoonClose (B)
 --   MoonNames.Tab.<t>      -- the panel's tabs (Kit.Profile.Client.Tabs, whose order Kit.MoonPanel.Tabs carries):
@@ -46,6 +47,10 @@ MoonNames.Gui = table.freeze({
 	SavingOff = "SavingOff",
 	Body = "Body",
 	Toast = "Toast",
+})
+
+MoonNames.Class = table.freeze({
+	UIPadding = "UIPadding",
 })
 
 MoonNames.Action = table.freeze({

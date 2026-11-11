@@ -1,3 +1,4 @@
+--!strict
 -- The MOON panel's ALBUM tab (README section 30; brief 36 panel 08; brief 61 S6, the Album and PhoneAlbum boards): the
 -- star roster's cards AlbumColumns across (MoonRules.album, MoonRules.grid), a section's heading over its cards (the
 -- solo stars under STARS, a group under its name, each with its SetFormat count; MoonAlbumFace.headings); each card as
@@ -184,13 +185,14 @@ local function newCards(look: Look, player: Player): Cards
 		end
 	end
 	function cards.place(card: GuiObject, starId: string, alive: Alive, hover: boolean)
-		local h = held[starId]
-		if h ~= nil and h.hover ~= hover then
-			h.handle.destroy()
-			h.holder:Destroy()
-			h = nil
+		local old: Held? = held[starId]
+		if old ~= nil and old.hover ~= hover then
+			old.handle.destroy()
+			old.holder:Destroy()
+			old = nil
 		end
-		if h == nil then
+		local h: Held
+		if old == nil then
 			local holder = newHolder()
 			holder.Parent = card -- in the card first, so the paint reads its size
 			h = {
@@ -200,6 +202,7 @@ local function newCards(look: Look, player: Player): Cards
 			}
 			held[starId] = h
 		else
+			h = old
 			h.holder.Parent = card
 			h.handle.setSide(sideOf(alive))
 		end
@@ -316,7 +319,7 @@ local function cardButton(
 	card.BackgroundTransparency = if face.glass then D.ButtonTransparency else 1 -- a missing card: its ring alone
 	card.BorderSizePixel = 0
 	look.corner(card, look.cardCorner)
-	local ringState = if g.shown == c.id then STATE.Lit else face.state
+	local ringState: HudNames.State = if g.shown == c.id then STATE.Lit else face.state
 	local ring = parts.ring(card, ringState)
 	look.padAll(card, look.rowGap)
 	if alive == nil then
@@ -457,7 +460,7 @@ local function render(b: Frame, draw: Draw, cards: Cards, memory: Memory)
 		look.note(b, ROLE.Secondary, V.NothingOwned)
 		return
 	end
-	local mode = if draw.mode ~= nil then draw.mode else MoonLayout.Mode.Compact
+	local mode: MoonLayout.Mode = if draw.mode ~= nil then draw.mode else MoonLayout.Mode.Compact
 	local wide = mode == MoonLayout.Mode.Wide
 	local budget = MoonAlbumFace.live(MoonPreviewRules.cap(mode, V), true, true)
 	local picked = MoonAlbumFace.picked(album, memory.selected)

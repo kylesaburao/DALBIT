@@ -348,7 +348,6 @@ do
 	                          -- edge line
 	D.SectionGap = 4 * U      -- between a panel's sections (its heading, its groups of buttons)
 	D.RowGap = 2 * U          -- between buttons in a row and between the rows of a section
-	D.ChipHeight = D.TargetHeight -- every button and chip: the house's 44 px touch target
 	D.ChipPaddingX = 3 * U    -- a button's text inset from its sides; chips are sized from their longest label
 	D.LabelHeight = 4 * U     -- a heading row: one line of LabelTextSize
 	D.SliderHitHeight = 8 * U -- a slider's touch area; its rail sits across it
@@ -357,6 +356,7 @@ do
 	D.GlyphWeight = U         -- a drawn glyph's bar, as thick as one step: the lift HUD's door symbols (round ended)
 	                          -- and the settings gear's ring
 	-- the HUD spec's components (brief 36; docs/detail-notes/36/hud-components.md), on the grid
+	D.ChipHeight = D.TargetHeight -- every button and chip: the house's 44 px touch target
 	D.TabHeight = D.TargetHeight -- a tab in its track: the house's 44 px touch target, as tall as a chip
 	D.TrackPadding = U -- inside a tab track or list box, and between its tabs: one step
 	D.OptionHeight = 8 * U -- a list box's option row: a usable touch target, tighter than a chip
@@ -13120,8 +13120,10 @@ do
 	local fixed = 2 * D.PanelPadding + V.IndexWidth + V.PaneWidth + 2 * V.ColumnGap
 	V.PanelWidthMin = fixed + V.GridMin -- the narrowest wide panel: below it the panel goes compact
 	V.PanelWidthMax = fixed + V.GridMax
-	assert(V.PanelWidthMin == 275 * U and V.PanelWidthMax == 292 * U,
-		"Kit.MoonPanel: the lanes don't sum to the boards' widths")
+	assert(
+		V.PanelWidthMin == 275 * U and V.PanelWidthMax == 292 * U,
+		"Kit.MoonPanel: the lanes don't sum to the boards' widths"
+	)
 	-- the edge disc column beside the panel (EdgeSlot's spacing): ScreenMargin at the screen's edge and at the panel's,
 	-- a disc and ButtonGap between the disc and the panel
 	V.DiscColumn = 2 * D.ScreenMargin + D.ButtonSize + D.ButtonGap

@@ -94,6 +94,7 @@ type Header = {
 }
 
 local GUI = MoonNames.Gui
+local CLASS = MoonNames.Class
 local MODE, SIZING = MoonLayout.Mode, MoonLayout.Sizing
 local TIER, STRENGTH = MoonType.Tier, MoonType.Strength
 local CLEAR = 1
@@ -345,13 +346,13 @@ function MoonPanel.new(
 		local compact = mode == MODE.Compact
 		pad = if compact then V.CompactPadding else look.panelPad
 		local px = UDim.new(0, pad)
-		local edge = frame:FindFirstChildOfClass("UIPadding")
+		local edge = frame:FindFirstChildOfClass(CLASS.UIPadding) :: UIPadding?
 		if edge ~= nil then
 			edge.PaddingTop, edge.PaddingBottom = px, px
 		end
 		local rows: { GuiObject } = { header.root, rule, body }
 		for _, row in rows do
-			local inner = row:FindFirstChildOfClass("UIPadding")
+			local inner = row:FindFirstChildOfClass(CLASS.UIPadding) :: UIPadding?
 			if inner ~= nil then
 				inner.PaddingLeft, inner.PaddingRight = px, px
 			end
@@ -360,7 +361,7 @@ function MoonPanel.new(
 		header.wordsList.Padding = UDim.new(0, if compact then look.rowGap else look.sectionGap)
 		local tabPad = UDim.new(0, if compact then V.CompactTabPaddingX else V.TabPaddingX)
 		for _, button in track.buttons do
-			local inner = button:FindFirstChildOfClass("UIPadding")
+			local inner = button:FindFirstChildOfClass(CLASS.UIPadding) :: UIPadding?
 			if inner ~= nil then
 				inner.PaddingLeft, inner.PaddingRight = tabPad, tabPad
 			end
