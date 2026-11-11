@@ -10,6 +10,7 @@
 local WorkView = require("../client/WorkView")
 local WorkClientNames = require("../client/WorkClientNames")
 local WorkGoal = require("../client/WorkGoal")
+local GoalsConfig = require("../../services/ReplicatedStorage/DalbitGoals/GoalsConfig")
 local GoalsNames = require("../../services/ReplicatedStorage/DalbitGoals/GoalsNames")
 local HudNames = require("../client/HudNames")
 local WorkConfig = require("../../services/ReplicatedStorage/DalbitWork/WorkConfig")
@@ -237,13 +238,6 @@ test("chipWord and the lines", function()
 	eq(R.lineNew(nil, nil), nil)
 end)
 
-test("pillTop: a whole Unit under the toast's band and a RowGap", function()
-	local top = R.pillTop()
-	eq(top % T.Unit, 0, "whole Units")
-	assert(top >= T.ScreenMargin + T.ChipHeight + 2 * T.RingWidth + T.RowGap, "clear of the band")
-	assert(top < T.ScreenMargin + T.ChipHeight + 2 * T.RingWidth + T.RowGap + T.Unit, "no more than a Unit past it")
-end)
-
 test("panelWidth: the chips, the gaps and the padding", function()
 	eq(R.panelWidth(100, 3), 300 + 2 * T.RowGap + 2 * T.PanelPadding)
 end)
@@ -425,6 +419,32 @@ test("goal: the attribute's text is the pill's words, an empty or other value is
 	eq(WorkGoal.words(nil), nil)
 	eq(WorkGoal.words(5), nil)
 	eq(WorkGoal.attribute(GoalsNames), GoalsNames.Attr.Work)
+end)
+
+test("goal role: a goal for other roles than the shift's is not shown; no roles means any role", function()
+	local tonight = GoalsConfig.Tonight
+	local cook = tonight[GoalsNames.Tonight.Cook]
+	eq(WorkGoal.shown(cook.words .. "  1 / 6", tonight, GoalsNames.Role.Cook), cook.words .. "  1 / 6")
+	eq(WorkGoal.shown(cook.words .. "  1 / 6", tonight, GoalsNames.Role.Host), nil, "a Host shift hides the cook goal")
+	eq(WorkGoal.shown(cook.words .. "  1 / 6", tonight, nil), nil, "no shift hides a role goal")
+	local feed = tonight[GoalsNames.Tonight.Feed]
+	eq(WorkGoal.shown(feed.words .. "  0 / 1", tonight, GoalsNames.Role.Cook), feed.words .. "  0 / 1", "no roles: any")
+	eq(WorkGoal.shown("NO SUCH GOAL  0 / 1", tonight, GoalsNames.Role.Cook), nil, "an unknown goal is not shown")
+	eq(WorkGoal.shown("", tonight, GoalsNames.Role.Cook), nil, "no goal")
+end)
+
+test("goal role: a drink goal fits every bar chip, and every GoalsNames.Role is a WorkConfig chip id", function()
+	local mix = GoalsConfig.Tonight[GoalsNames.Tonight.Mix]
+	for _, r in { GoalsNames.Role.GlassBar, GoalsNames.Role.UmbraBar, GoalsNames.Role.Cart, GoalsNames.Role.EclipseBar } do
+		assert(WorkGoal.forRole(mix, r), r .. " mixes")
+	end
+	local ids = {}
+	for _, chip in C.Chips do
+		ids[chip.id] = true
+	end
+	for _, role in GoalsNames.Role do
+		assert(ids[role], role .. " is not a chip id: the shift's chip no longer is the role id")
+	end
 end)
 
 test("locks: a locked chip is LOCKED and tapless, the State's rows and rank are read", function()
