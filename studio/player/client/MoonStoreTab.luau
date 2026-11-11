@@ -1,7 +1,7 @@
 --!strict
 -- The MOON panel's STORE tab (brief 61 item 15; README section 30): what MOONLIGHT sells for Robux, in three sections
 -- (MoonStoreRules.sections): PASSES, MOON PACKS and MOMENTS. Every row is one line, Kit.MoonPanel's spacing: the name at the
--- left, its price chip ("R$ 499") and its row action in the row actions' column; a row's description sits under it in
+-- left, its price chip ("R$ 499") and its row action in the row actions' column; a row's blurb (its Line) sits under it in
 -- Secondary words on one line, cut short at its end. A pass shows OWNED once held; a product with no id yet (Kit.Store's Id)
 -- is dimmed and has no action. A pack's second row is GIFT, with the picker of the other players in this server below it
 -- while GIFT is lit (MoonRules.giftTo; the same picker as SHOP's). MOMENTS shows the moment on show (NOW) and the ones
@@ -36,7 +36,7 @@ local ACT, LOOK = MoonRules.Act, MoonRules.Look
 local REQUEST = Kit.Profile.Actions
 local IN_ECLIPSE = Kit.ClubLife.Client.InClubAttribute
 
--- the description under a row: one line of Secondary words, cut short at its end
+-- the blurb under a row: one line of Secondary words, cut short at its end
 local function describe(sec: Frame, words: string, dim: boolean, draw: Draw)
 	local look = draw.look
 	local t = look.label(look.row(sec, look.labelH), LEFT, if dim then ROLE.Disabled else ROLE.Secondary, words)
@@ -108,7 +108,7 @@ end
 local function drawRow(sec: Frame, r: Row, draw: Draw)
 	local main = r.main
 	line(sec, r.name, r.chip, r.dim, main, if main ~= nil and main.act == ACT.Buy then buyTap(r, draw) else nil, draw)
-	describe(sec, r.description, r.dim, draw)
+	describe(sec, r.blurb, r.dim, draw)
 	local free = r.free
 	if free ~= nil then
 		line(sec, draw.V.StoreFreeLine, nil, false, free, function()

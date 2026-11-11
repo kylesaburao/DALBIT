@@ -42,16 +42,16 @@ local S = {
 	VipPass = "Gold",
 	GiftPass = "Gift",
 	Passes = {
-		Gold = { Name = "GOLD", Robux = 499, Description = "d", Id = 11 },
-		Gift = { Name = "GIFT PASS", Robux = 99, Description = "d" },
+		Gold = { Name = "GOLD", Robux = 499, Line = "L", Id = 11 },
+		Gift = { Name = "GIFT PASS", Robux = 99, Line = "L" },
 	},
 	Packs = {
-		P1 = { Name = "ONE", Robux = 99, Description = "d", Id = 21 },
-		P2 = { Name = "TWO", Robux = 6250, Description = "d" },
+		P1 = { Name = "ONE", Robux = 99, Line = "L", Id = 21 },
+		P2 = { Name = "TWO", Robux = 6250, Line = "L" },
 	},
 	Moments = {
-		Show = { Name = "SHOW", Robux = 99, Description = "d", Id = 31 },
-		Burst = { Name = "BURST", Robux = 25, Description = "d", Id = 32 },
+		Show = { Name = "SHOW", Robux = 99, Line = "L", Id = 31 },
+		Burst = { Name = "BURST", Robux = 25, Line = "L", Id = 32 },
 	},
 	PackOrder = { "P1", "P2" },
 	MomentOrder = { "Show", "Burst" },
