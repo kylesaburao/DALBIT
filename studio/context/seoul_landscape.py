@@ -970,15 +970,27 @@ def kerb_lengths(box, step):
 
 def approaches(s, o):
     """A dark-stone landing (an overlay, approach square) before each door s5's heads open onto the site, from the
-    door's face out, so the way to it is paved at least a primary route wide; cut clear of the other owners."""
+    door's face out, so the way to it is paved at least a primary route wide; cut clear of the other owners. An east or
+    west door whose way out faces the yard's path to NEEDLE (s.yard_link_x) beside its run gets a path on from its
+    landing to it, under a pad there, as a service head's north or south door does."""
     meta = house_meta(o, "approach", "site")
     a = D["approach"]
+    owners = [p for _, p in s.owners()]
     for box, name, face in s.doors:
         x, y = door_point(box, face, JOINT + a / 2)
-        r = clip_all((x, y, a / 2, a / 2, 0), [p for _, p in s.owners()] + s.long_blocks, JOINT)
+        r = clip_all((x, y, a / 2, a / 2, 0), owners + s.long_blocks, JOINT)
         if r is None:
             raise ValueError(f"seoul_landscape: no room for a landing before {name}'s door")
         o.box(r, -D["tile_t"], L(L_PAD), F_DARK, "Kerbs", meta, surface=SURF_OVER, base=True)
+        run = [(min(pa[1], pb[1]), max(pa[1], pb[1])) for n, _, _, pa, pb, _ in o.paths if n == YARD_LINK]
+        link_x = getattr(s, "yard_link_x", None)
+        if face not in ("E", "W") or link_x is None or not any(y0 <= r[1] <= y1 for y0, y1 in run):
+            continue
+        out = 1 if face == "E" else -1
+        edge = r[0] + out * (r[2] + JOINT)   # the landing's outer edge and a joint
+        if (link_x - edge) * out > D["path"] / 2:
+            if clear_path(o, f"{name} path", (edge, r[1]), (link_x, r[1]), owners) is not None:
+                pad(o, link_x, r[1], D["path"] + 2 * D["pad"], D["path"] + 2 * D["pad"], 0, "approach")
 
 
 def rail(o, r, side, meta):
