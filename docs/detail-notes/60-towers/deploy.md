@@ -204,6 +204,9 @@ The backups stay until this passes. A FAIL goes back to the section that owns it
   (794) never set FLAG_STRUCTURAL, so 14,327 stone, bronze, glass and deck parts are unlocked, unlike their sibling pieces
   (fin, crown, roofstone). Flag them "s"; the lattice (37,038, decor "d") is locked too under gates.md's facade rule as
   "ds". Towers then goes from 22,597 structural to 36,924 (73,962 with the lattice). A Towers-only regeneration and turn.
+  The director agreed (2026-11-11): a fix in Python, batched with the other Towers second-pass changes into one
+  regeneration and one Towers turn, plus a local check (the Construction architecture rule) that every kit piece's rows
+  carry the flag its kind requires, so a new piece can't skip it silently.
 - **Looks to finish from the MOONLIGHT Play:** walk a street door into each tower and through to the concourse (item 3
   was pathfinding only); walk GUST's and SKY GATE's ledge and stair end to end (item 4; NEEDLE's was walked); say whether
   the skin gap by J's beak and the 0.608 joint can be seen from where a player can stand (item 7); RoofReturnSkyGate's
