@@ -10,6 +10,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local JobRules = require(ReplicatedStorage.DalbitWork.JobRules)
+local WorkGearNames = require(ReplicatedStorage.DalbitWork.WorkGearNames)
 local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
 local JobTypes = require("./JobTypes")
 local TablesidePress = require("./TablesidePress")
@@ -56,6 +57,50 @@ local function openOf(
 	return any, glow
 end
 
+-- the work tools' state for JobRules.offers (brief 61 item 88): the open Lift jobs' tickets (RUN's trays at the pass)
+-- and where the open Carries are taken (JobRules.carryFrom: the pass, the rack, or a bar lane's prompt)
+local function toolState(
+	env: JobTypes.Env,
+	p: JobTypes.PlayerJob,
+	k: JobTypes.Kitchen,
+	q: { jobs: { JobTypes.Job } }
+): ({ number }?, JobRules.CarryOpen?)
+	local ctx = env.ctx
+	if p.job ~= nil or p.zones == nil then
+		return nil, nil
+	end
+	local runTickets: { number }? = nil
+	if p.verbs[Verb.Run] == true and ctx.Service.mayTake(p.role, Kind.Lift, ctx.Kit.Npc) then
+		local list: { number } = {}
+		for _, job in ctx.Service.open(q, p.zones) do
+			if not JobRules.skip(Kind.Lift)(job) and job.ticket ~= nil then
+				table.insert(list, job.ticket)
+			end
+		end
+		runTickets = list
+	end
+	local carry: JobRules.CarryOpen? = nil
+	if p.verbs[Verb.Carry] == true and ctx.Service.mayTake(p.role, Kind.Carry, ctx.Kit.Npc) then
+		local c: JobRules.CarryOpen = { pass = false, rack = false, prompt = false }
+		local zone = ctx.Kit.Food.Kitchen.Zone
+		for _, job in ctx.Service.open(q, p.zones) do
+			local t = if job.ticket ~= nil then ctx.KitchenModule.get(k, job.ticket) else nil
+			if not JobRules.skip(Kind.Carry)(job) and t ~= nil and env.stations.tableAt(t) ~= nil then
+				local from = JobRules.carryFrom(t, zone)
+				if from == WorkGearNames.Target.PassTray then
+					c.pass = true
+				elseif from == WorkGearNames.Target.LiftRack then
+					c.rack = true
+				else
+					c.prompt = true
+				end
+			end
+		end
+		carry = c
+	end
+	return runTickets, carry
+end
+
 local function kitchenOffers(env: JobTypes.Env, p: JobTypes.PlayerJob): { JobRules.Offer }
 	local ctx = env.ctx
 	local k, q = JobOffers.queueOf(env)
@@ -90,7 +135,11 @@ local function kitchenOffers(env: JobTypes.Env, p: JobTypes.PlayerJob): { JobRul
 			return if s ~= nil then s.Position else nil
 		end,
 	}
+	local runTickets, carry = toolState(env, p, k, q)
 	return JobRules.offers({
+		runTickets = runTickets,
+		carry = carry,
+		tableKey = if ticket ~= nil and type(ticket.key) == "string" then ticket.key else nil,
 		verbs = p.verbs,
 		job = p.job,
 		cook = p.cook,
