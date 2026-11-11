@@ -12193,6 +12193,7 @@ Kit.SeoulTowerKit = {
 	-- roof stone and crown
 	ROOF_STONE_T = 30, -- brief 60 item 7: the pagoda roof stone's thickness
 	ROOF_STONE_PROJ = 60, -- brief 60 item 7: its projection past the shaft
+	ROOF_WRAP_PROJ = 20, -- the massing (Massing59_K x10): a wrap's reach past a fin's line at the stone's underside, and beside it
 	ROOF_LIFT = 40, -- brief 60 item 7: its corners' lift
 	ROOF_LIFT_RUN = 150, -- brief 60 item 7: the run over which a corner lifts
 	ROOF_TIP = 25, -- brief 60 item 7: the further projection at the vertex

@@ -21,8 +21,9 @@ The composition (docs/detail-notes/60-towers/kit.md "Composition"):
 4. the fins, one piece per course (spec.fin_pieces), each from its course's face out to the fin's outer line;
 5. the roof stones in the course gaps (spec.ROOF_STONE_Z), each round the Shape of the course standing on it (the
    massing's stone projects ROOF_STONE_PROJ past item 7's straight taper at the stone's top, which that course's face
-   is nearer than the face under the stone, and the stone's inner side closes against it) and wrapping the fins that
-   project past it there (spec.roof_wraps; their FinOut footprints there), with NEEDLE's accent metal;
+   is nearer than the face under the stone, and the stone's inner side closes against it) and wrapping the fins whose
+   wrap passes it (spec.roof_wraps; each fin's section at the underside, seoul_tower_needle_plan.wrap_footprint, the
+   kit's ROOF_WRAP_PROJ past it), with NEEDLE's accent metal;
 6. the crown: the three octagonal tiers (each from the one below's z1, rising through its roof stone), a cap at each
    step (the top where the upper piece steps in, the soffit where it overhangs: both are asked at every step, the kit
    builds what each leaves) and the bronze finial, with NEEDLE's accent metal;
@@ -266,18 +267,13 @@ def _fins(sink: SK.Sink, fm: F.Form, bearing: float) -> Tuple[FinPiece, ...]:
     return tuple(out)
 
 
-def _footprint(fins: Tuple[FinPiece, ...], k: int, z: float) -> F.Outline:
-    """Fin k's footprint at z, from its piece holding z."""
-    return next(f.out.footprint(z) for f in fins if f.k == k and f.z0 <= z <= f.z1)
-
-
-def _roof_stones(sink: SK.Sink, fm: F.Form, fins: Tuple[FinPiece, ...]) -> list[list[P.Node]]:
-    """Each roof stone round the chamfered Shape of the course standing on it and its wrapped fins, both taken at the
-    stone's top (the kit's rule)."""
+def _roof_stones(sink: SK.Sink, fm: F.Form, bearing: float) -> list[list[P.Node]]:
+    """Each roof stone round the chamfered Shape of the course standing on it, wrapping each fin's section at the
+    underside set on that course's face."""
     eaves = []
     for z in S.ROOF_STONE_Z:
         top = z + KV.ROOF_STONE_T
-        wraps = tuple(_footprint(fins, k, top) for k in S.roof_wraps(z))
+        wraps = tuple(P.wrap_footprint(fm, bearing, k, z) for k in S.roof_wraps(z))
         eaves.append(RS.roof_stone(sink, fm.shapes_at(top)[0], z, accent=S.ACCENT, wraps=wraps).eave_line)
     return eaves
 
@@ -310,7 +306,7 @@ def build(ctx: Any, sink: SK.Sink, *, inputs: Optional[Inputs] = None, door: Opt
         BR.brackets(sink, piers[S.course_at(z, below=True)], z)
     _ledges(sink, fm)
     fins = _fins(sink, fm, brg)
-    eaves = _roof_stones(sink, fm, fins)
+    eaves = _roof_stones(sink, fm, brg)
     eaves += _crown(sink, fm, centre, brg)
     collar = _collar(sink, st)
     SEAL.seal(sink, P.seal_point(centre, brg), S.fin_normal(S.FIN_DRUM, brg), S.NAME_KEY, accent=S.ACCENT)
