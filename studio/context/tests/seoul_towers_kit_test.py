@@ -97,7 +97,7 @@ def fixture_add(ctx, rows, ids, parent_model, stream):
         xs, ys = [p[0] for p in pts], [p[1] for p in pts]
         sink.box(FIXTURE_PIECE, (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, (b.z0 + b.z1) / 2,
                  max(xs) - min(xs), max(ys) - min(ys), b.z1 - b.z0, finish=V.STONE,
-                 meta=sink.meta(FIXTURE_ROLE, FIXTURE_COMPONENT))
+                 meta=sink.meta(FIXTURE_ROLE, FIXTURE_COMPONENT), flags=V.LOCKED)
     eaves = []
     ring = KT.grade_outline(ts)
     n = len(ring)

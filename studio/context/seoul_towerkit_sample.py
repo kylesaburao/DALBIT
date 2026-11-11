@@ -43,5 +43,6 @@ def seals(ctx, writer) -> None:
         y = SEALS_AT[1] + (i - (len(ORDER) - 1) / 2) * SPACING * size
         z = SEAL_Z * size
         face_x = SEALS_AT[0]                         # the panel's front face, where the seal's back sits
-        sink.box(V.PIECE_SEAL, face_x + PANEL_T / 2, y, z, PANEL_T, panel, panel, finish=V.STONE, meta=meta)
+        sink.box(V.PIECE_SEAL, face_x + PANEL_T / 2, y, z, PANEL_T, panel, panel, finish=V.STONE, meta=meta,
+                 flags=V.LOCKED)
         SL.seal(sink, (face_x, y, z), SEAL_FACING, key, accent=V.accent_metal(key))
