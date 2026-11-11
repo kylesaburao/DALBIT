@@ -10009,12 +10009,70 @@ Kit.PhotoMode = {
 	SpeedValueWidth = 10 * Kit.Display.Unit, -- the SPEED group's value, its words centred: the narrower readout
 	FovValueWidth = 14 * Kit.Display.Unit, -- the FOV group's value, its words centred
 	FlyKeyWidth = 42 * Kit.Display.Unit, -- UP and DOWN: room for the word and its key cap at Control size
+	-- the extras (brief 61 item 33): the FILTER row, the FRAME row and the STAMP chip in the top plate, each a Control tall
+	-- row of chips with its label, for the PHOTO EXTRAS pass. PassAttribute is a player attribute the store sets true
+	-- on the server for a holder (staff, StaffAttribute, count as holders); without it the rows are dimmed and a tap
+	-- asks for the pass. The attribute PassRobuxName holds the pass's price (PhotoMode.server publishes it from
+	-- Kit.Store when there is one; unset, no price shows); PriceFormat writes it.
+	PassAttribute = "Pass_PhotoExtras",
+	PassRobuxName = "PassRobux", -- the attribute PhotoMode.server publishes the price under
+	PassText = "PHOTO EXTRAS",
+	PriceFormat = "R$ %d",
+	FilterText = "FILTER",
+	FrameText = "FRAME",
+	StampText = "STAMP",
+	LabelWidth = 22 * Kit.Display.Unit, -- the rows' labels, one width so their chips line up
+	-- the filters, each a client-local ColorCorrectionEffect under the photographing client's camera (Lighting is
+	-- frozen) with a BloomEffect only where Bloom* is set: Brightness, Contrast and Saturation as Roblox's effect takes
+	-- them, Tint a Color3. Order places a look's chip in its row. Published as child Configurations of PhotoMode.
+	Filters = {
+		Film = { Text = "FILM", Order = 1, Brightness = 0, Contrast = 0.12, Saturation = -0.15,
+			Tint = Color3.fromRGB(255, 244, 228) },
+		Noir = { Text = "NOIR", Order = 2, Brightness = -0.02, Contrast = 0.3, Saturation = -1,
+			Tint = Color3.fromRGB(255, 255, 255) },
+		NeonNight = { Text = "NEON NIGHT", Order = 3, Brightness = -0.05, Contrast = 0.18, Saturation = 0.4,
+			Tint = Color3.fromRGB(214, 190, 255), BloomIntensity = 0.5, BloomSize = 28, BloomThreshold = 0.9 },
+		WarmHanji = { Text = "WARM HANJI", Order = 4, Brightness = 0.05, Contrast = -0.02, Saturation = -0.05,
+			Tint = Color3.fromRGB(255, 236, 206) },
+		CityCyan = { Text = "CITY CYAN", Order = 5, Brightness = -0.02, Contrast = 0.1, Saturation = 0.1,
+			Tint = Color3.fromRGB(190, 236, 255) },
+		SoftGlow = { Text = "SOFT GLOW", Order = 6, Brightness = 0.04, Contrast = -0.1, Saturation = 0.05,
+			Tint = Color3.fromRGB(255, 246, 250), BloomIntensity = 0.6, BloomSize = 36, BloomThreshold = 0.7 },
+	},
+	-- the frames, screen overlays kept in the shot: Frames/UIStroke/UICorner, sized in shares of the screen (the
+	-- Frame* values below), never images. Keys are PhotoNames.Frame's.
+	Frames = {
+		Photocard = { Text = "PHOTOCARD", Order = 1 },
+		Filmstrip = { Text = "FILMSTRIP", Order = 2 },
+		Instant = { Text = "INSTANT", Order = 3 },
+		BlackBorder = { Text = "BLACK BORDER", Order = 4 },
+	},
+	FrameInk = Color3.fromRGB(8, 8, 10),      -- a strip, a border: near black
+	FramePaper = Color3.fromRGB(244, 240, 232), -- a card's edge, an instant print's border
+	FrameCardInset = 0.035,   -- PHOTOCARD: the card's outline in from each screen edge (a share of the height)
+	FrameCardStroke = 3,      -- its line, px at ReferenceHeight
+	FrameCardRadius = 5 * Kit.Display.Unit, -- its corners, px at ReferenceHeight
+	FrameStrip = 0.09,        -- FILMSTRIP: each strip's height (a share of the height)
+	FrameHoles = 20,          -- the sprocket holes along each strip
+	FrameHoleHeight = 0.4,    -- a hole's height, a share of its strip
+	FrameHoleWidth = 0.022,   -- a hole's width (a share of the width)
+	FrameHoleRadius = 0.25,   -- a hole's corners, a share of its height
+	FrameInstantSide = 0.04,  -- INSTANT: the print's border at the sides and top (a share of the height) ...
+	FrameInstantBottom = 0.16, -- ... and its deeper one below
+	FrameBorder = 0.05,       -- BLACK BORDER: the border on every side (a share of the height)
+	-- the STAMP: the wordmark (the loading screen's, Kit.Loading's two lines) in a corner of the shot, at StampMargin
+	-- from the edges, its lines StampGap apart, px at ReferenceHeight under the HUD scale
+	StampMargin = 5 * Kit.Display.Unit,
+	StampGap = Kit.Display.Unit,
+	StampKoreanSize = "Title", -- the Korean line's HudText.Size
+	StampLatinSize = "Label",  -- the Latin line's
 }
 -- the spacing system (Kit.Display's grid, text sizes and HUD scale), one source
 Kit.displaySpacing(Kit.PhotoMode)
 -- shared with the dance HUD (Kit.ClubLife.Client): its DisplayOrder
 Kit.PhotoMode.DisplayOrder = Kit.House.HudDisplayOrder
 Kit.PhotoMode.LiftAttribute = Kit.Lifts.PlayerAttribute -- set while the character is in a car: no photo mode there
+Kit.PhotoMode.StaffAttribute = Kit.Atmosphere.Staff.attribute -- staff hold the PHOTO EXTRAS pass without buying it
 -- the hints, from the keys above (W, A, S and D are Roblox's own walk keys), written in the hint marks
 do
 	local photo = Kit.PhotoMode
