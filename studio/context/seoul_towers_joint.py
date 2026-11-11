@@ -33,8 +33,11 @@ API (plan studs; "CCW" about ctx.root for chains, counter-clockwise for polygons
         J_ARCH     the outer end point at the end nearer the arrival axis (answer 99), for the towers whose pads'
                    galleries s2's arch runs between (seoul_stadium_drum ARCH_FROM, ARCH_TO; the arch springs from those
                    joints' edges), a kit tower's where the arrival side's end ray meets its collar; else None
-    kit_ends(ctx, spec, bearing, half) -> [{E_INNER, E_OUTER}]: a kit tower's terrace ends on the joint's end rays
-        (bearing -half, then +half): the shaft at the collar's top, and the collar, where each ray first meets them
+    kit_ends(ctx, spec, bearing, half) -> [{E_INNER, E_OUTER}]: a kit tower's terrace ends (STUB: on the joint's end
+        rays, bearing -half, then +half: the shaft at the collar's top, and the collar, where each ray first meets them.
+        The director's answer puts them where the roof's underside over the collar's top first reaches
+        seoul_roof_dims.TERRACE_HEADROOM, about 28.4 degrees either side of the bearing; that needs the roof's shell,
+        which reads every joint (seoul_stadium.joints_at), so it can't be computed inside joint())
     foot_ring(ctx, base, out=TERRACE_OUT) -> (outline, ends): J_RING's outline and J_TERRACE's ends for a base ring
         (out: the outer face's offset from the base line)
     TERRACE_OUT, PLANTER_W, TERRACE_Z: the foot ring's values, which the lobby step builds from
@@ -146,8 +149,9 @@ def _ray_point(ctx, poly, deg):
 
 
 def kit_ends(ctx, ts, bearing, half):
-    """A kit tower's terrace ends on the joint's end rays (bearing -half, then +half: CCW about the root): E_INNER the
-    shaft's outline at the ledge's floor (the collar's top) on the ray, E_OUTER the collar's outline on it."""
+    """A kit tower's terrace ends (STUB, module docstring) on the joint's end rays (bearing -half, then +half: CCW
+    about the root): E_INNER the shaft's outline at the ledge's floor (the collar's top) on the ray, E_OUTER the
+    collar's outline on it."""
     import seoul_towers_kit as KT   # lazily: the kit's values import modules that import this one
     shaft = ts.form.outlines_at(ts.collar[1])
     if len(shaft) != 1:
