@@ -503,6 +503,9 @@ local function clientWords(): { [string]: ClientValue }
 		Request = "Request", -- RemoteEvent, client to server
 		State = "State", -- RemoteEvent, server to its own player: the view as JSON
 		Event = "Shift", -- BindableEvent under ServerStorage.<Folder>: the profile's Shifts seam
+		-- the longest id, key or name a Request carries: the server drops a longer one (a chip id, an offer's id, a tap, a
+		-- grill key and a track key are all well inside it)
+		MaxText = 64,
 		ChipsAttribute = "Chips",
 		RecipesAttribute = "Recipes",
 		OnShift = "ON SHIFT", -- the pill at top centre

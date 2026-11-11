@@ -1,7 +1,8 @@
 --!strict
 -- The shift rules (6c-design.md decisions 1-7): which WORK chips the house has and whether each is OPEN or FULL, the
 -- shift book (who works which chip as which roster entry), the idle clock-out, the hold and cover timers and a job's
--- stat. Pure Luau on plain values, no game access; its only require is WorkNames, so the offline tests drive it
+-- stat. Pure Luau on plain values, no game access; its only requires are WorkNames and WorkConfig (types only), so the
+-- offline tests drive it
 -- (studio/services/ReplicatedStorage/DalbitWork/tests/work.luau). ModuleScript at ReplicatedStorage.DalbitWork.WorkRules.
 --
 -- The config values passed in are WorkConfig's (Chips, Verbs, IdleSeconds, IdleMove, HoldSeconds, CoverSeconds,
@@ -46,6 +47,7 @@
 --                                         -- over its floor (floors: Kit.Lifts.Floors, their z), half its Depth off
 --                                         -- the wall
 -- Types: Shift, Book, RosterEntry, Chip, Roster, JobRoles, Kitchen, Job, Clock.
+local WorkConfig = require("./WorkConfig")
 local WorkNames = require("./WorkNames")
 
 local State, Refusal = WorkNames.State, WorkNames.Refusal
@@ -64,11 +66,11 @@ export type Shift = {
 export type Book = { shifts: { [any]: Shift } }
 export type RosterEntry = { name: string, role: string, zones: { string }?, runner: boolean? }
 export type Roster = { RosterEntry }
-export type Chip = { id: string, names: { string }, role: string? }
+export type Chip = WorkConfig.Chip
 export type JobRoles = { [string]: { [string]: boolean } }
 export type Kitchen = { Zone: string, Bar: { Role: string } }
 export type Job = { staff: unknown?, waiting: boolean?, posted: number }
-export type Clock = { Jamb: number, Width: number, Depth: number, Mount: number }
+export type Clock = WorkConfig.Clock
 export type Floors = { [string]: { z: number } }
 export type Plan = { CORE: { number }, SVC_DOOR_MAIN: { number }, SVC_DOOR_LOWER: { number } }
 export type ClockPlace = { floor: string, at: { number }, face: { number } }
@@ -236,7 +238,7 @@ function WorkRules.cover(job: Job, now: number, config: { CoverSeconds: number }
 	return job.staff == nil and job.waiting ~= true and now - job.posted >= config.CoverSeconds and not npcCan
 end
 
-function WorkRules.stat(config: { Verbs: { [string]: { stat: string? } } }, verb: string): string?
+function WorkRules.stat(config: { Verbs: { [string]: WorkConfig.VerbEntry } }, verb: string): string?
 	local v = config.Verbs[verb]
 	if v == nil then
 		return nil

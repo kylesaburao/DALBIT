@@ -2,6 +2,9 @@
 -- WorkNames: the names the shift rules (WorkRules, JobRules, DeckRules) and WorkConfig share, each defined once and
 -- frozen. Pure data, requires nothing. ReplicatedStorage.DalbitWork.WorkNames.
 --
+--   WorkNames.ShiftEvent the Shift event's kinds (the profile's seam): ClockIn, Job, ClockOut
+--   WorkNames.Request, Panel, DeckVerb, DeckRefusal the Request remote's verbs, its panels, the DECKS verbs and why a
+--                      DECKS verb is refused
 --   WorkNames.State    a chip's state as WorkRules.state returns it (WorkConfig.Open and Full are its words)
 --   WorkNames.Refusal  why WorkRules.clockIn refuses: already on a shift, the entry not free, a chip with no role
 --   WorkNames.Kind     the job kinds of the NPC job queue (Service.KINDS; Kit.Npc.JobRoles has a key for each)
@@ -12,6 +15,8 @@
 --   WorkNames.Look     how a mixed drink came out
 --   WorkNames.Prefix   the prefixes of WorkConfig.Client's per-name keys the HUDs read as attributes
 local WorkNames = table.freeze({
+	-- the Shift event's first argument after the player (WorkConfig.Client.Event, the profile's seam)
+	ShiftEvent = table.freeze({ ClockIn = "ClockIn", Job = "Job", ClockOut = "ClockOut" }),
 	State = table.freeze({ Open = "Open", Full = "Full" }),
 	-- the Request remote's first argument (client to server), and its second for Close and Deck
 	Request = table.freeze({

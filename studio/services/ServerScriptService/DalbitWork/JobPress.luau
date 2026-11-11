@@ -1,0 +1,334 @@
+--!strict
+-- JobPress: a clocked-in player's presses on the station prompts and the PASS card, each checked here: the offer is
+-- current, the root is within StationReach + ReachSlack of its point, the step is the next. The player is the taker key on
+-- FoodBus.kitchen.q (6b's one Service queue): a press takes, steps, finishes and releases there, and Kitchen.update (Life's)
+-- moves a ticket on after a finish as after any taker's, so a player's job needs no Life code. ModuleScript at
+-- ServerScriptService.DalbitWork.JobPress.
+--
+--   JobPress.request(env, player, verb, a, b) -> boolean   a press of WorkNames.Request's Do, Match, Call, Mix or Close;
+--                          true when the view may have changed
+--
+-- The presses (offer verbs): Cook (COOK at the ticket rail: the oldest Cook job in the entry's zones, its method by
+-- JobRules.cookMethod), Step (a cook step at its station; the last finishes the Cook), Run (RUN at the service lift on 151: a
+-- Lift job taken and finished, the tray loaded), Carry (TAKE TRAY at the entry's pickup: the oldest ready Carry in its zones
+-- whose table has a place, a lower tray taken off the car by StaffBus.unload), Deliver (at the ticket's table: the Carry
+-- finished; Food lays the tray), Mix (at the bar's counter: the lane's Plate job taken and the mixer opened with its drink, or
+-- the mixer opened for free mixing with none), Greet (at the host desk: StaffBus.greet; with an arrival the player bows,
+-- the line goes up over their head as the house's host). The PASS card (decision 9): Match takes and finishes a Ready
+-- ticket's Plate job when the plate is its own (a wrong one takes nothing); Call rings the bell at the ticket rail and marks
+-- the tray called for CallGlow seconds. Mix (the mixer's SHAKE, STIR or POUR): with a lane's job, JobRules.mix's look is
+-- kept on the ticket's payload under Bar.LookKey and the Plate finished; without one, free mixing names the recipe
+-- (JobRules.named) and finishes nothing. No press can block, move or touch another player.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local JobRules = require(ReplicatedStorage.DalbitWork.JobRules)
+local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
+local JobOffers = require("./JobOffers")
+local JobTypes = require("./JobTypes")
+local WorkPaths = require("./WorkPaths")
+
+local Kind, Verb, Offer, Request = WorkNames.Kind, WorkNames.Verb, WorkNames.Offer, WorkNames.Request
+local ASSET_URI = "rbxassetid://" -- an uploaded asset's content URI, before its id
+local NO_ASSET = 0 -- a Kit.Npc.Anim id not uploaded yet
+
+local JobPress = {}
+
+local function rootOf(player: Player): BasePart?
+	local humanoid = if player.Character ~= nil
+		then player.Character:FindFirstChildOfClass(WorkPaths.Class.Humanoid)
+		else nil
+	return if humanoid ~= nil and humanoid:IsA("Humanoid") then humanoid.RootPart else nil
+end
+
+local function inReach(env: JobTypes.Env, player: Player, at: Vector3?): boolean
+	local root = rootOf(player)
+	local W = env.ctx.W
+	return at ~= nil and root ~= nil and (root.Position - at).Magnitude <= W.StationReach + W.ReachSlack
+end
+
+local function setLine(p: JobTypes.PlayerJob, line: string)
+	p.line, p.lineAt = line, os.clock()
+end
+
+local function take(
+	env: JobTypes.Env,
+	p: JobTypes.PlayerJob,
+	q: { jobs: { JobTypes.Job } },
+	kind: string,
+	opts: { ticket: number?, can: ((JobTypes.Job) -> boolean)? }?
+): JobTypes.Job?
+	local ctx = env.ctx
+	local zones = p.zones or {}
+	local job = ctx.Service.takeAs(q, p.player, p.role, zones, os.clock(), ctx.Kit.Npc, JobRules.skip(kind, opts))
+	if job ~= nil then
+		p.job, p.ticket, p.steppedAt, p.result = job, job.ticket, os.clock(), nil
+	end
+	return job
+end
+
+local function drop(p: JobTypes.PlayerJob, line: string?)
+	p.job, p.ticket, p.cook, p.mix = nil, nil, nil, nil
+	if line ~= nil then
+		setLine(p, line)
+	end
+end
+
+local function finish(env: JobTypes.Env, p: JobTypes.PlayerJob, q: { jobs: { JobTypes.Job } }, verb: string)
+	if p.job ~= nil and table.find(q.jobs, p.job) ~= nil then
+		env.ctx.Service.finish(q, p.job)
+	end
+	drop(p)
+	env.ctx.done(p.player, verb)
+end
+
+-- the bow on the player's own body (the house's line over their head is StaffBus.greet's)
+local function bow(env: JobTypes.Env, player: Player)
+	local id = env.ctx.Kit.Npc.Anim.Bow
+	local humanoid = if player.Character ~= nil
+		then player.Character:FindFirstChildOfClass(WorkPaths.Class.Humanoid)
+		else nil
+	local animator = if humanoid ~= nil then humanoid:FindFirstChildOfClass(WorkPaths.Class.Animator) else nil
+	if animator == nil or not animator:IsA("Animator") or id == NO_ASSET then
+		return
+	end
+	local anim = Instance.new("Animation")
+	anim.AnimationId = ASSET_URI .. id
+	local ok, track = pcall(function(): AnimationTrack
+		return animator:LoadAnimation(anim)
+	end)
+	if ok then
+		track.Priority = Enum.AnimationPriority.Action
+		track.Looped = false
+		track:Play()
+	else
+		env.ctx.say("bow", "DalbitWork.JobPress: the bow did not load: " .. tostring(track))
+	end
+end
+
+local function bell(env: JobTypes.Env)
+	local rail = env.stations.station(WorkPaths.Station.Rail)
+	local name = env.ctx.W.Pass.Bell
+	local asset = env.ctx.Kit.Sound.Assets[name]
+	if rail == nil or asset == nil then
+		env.ctx.say("bell", "DalbitWork.JobPress: no rail or no bell sound, so CALL rings nothing")
+		return
+	end
+	local s = Instance.new("Sound")
+	s.Name = name
+	s.SoundId = ASSET_URI .. asset.id
+	s.Volume = asset.volume or 1
+	s.Parent = rail
+	s.Ended:Once(function()
+		s:Destroy()
+	end)
+	s:Play()
+end
+
+local function carryCan(env: JobTypes.Env, k: JobTypes.Kitchen): (JobTypes.Job) -> boolean
+	return function(job)
+		local t = if job.ticket ~= nil then env.ctx.KitchenModule.get(k, job.ticket) else nil
+		return t ~= nil and env.stations.tableAt(t) ~= nil
+	end
+end
+
+-- a press on an offer that is current and in reach
+local function press(
+	env: JobTypes.Env,
+	p: JobTypes.PlayerJob,
+	q: { jobs: { JobTypes.Job } },
+	k: JobTypes.Kitchen,
+	offer: JobRules.Offer
+)
+	local ctx = env.ctx
+	local W, F = ctx.W, ctx.Kit.Food
+	local verb = offer.verb
+	if verb == Offer.Cook then
+		local job = take(env, p, q, Kind.Cook)
+		local t = if job ~= nil and job.ticket ~= nil then ctx.KitchenModule.get(k, job.ticket) else nil
+		local method = if t ~= nil then JobRules.cookMethod(t, ctx.menu, W, F) else nil
+		if job ~= nil and method ~= nil then
+			p.cook = JobRules.newCook(method)
+		elseif job ~= nil then
+			finish(env, p, q, Verb.Cook) -- nothing on it is cooked: done at the rail
+		end
+	elseif verb == Offer.Step then
+		if p.cook ~= nil and offer.step ~= nil then
+			local ok, done = JobRules.step(p.cook, offer.step, W)
+			if ok then
+				p.steppedAt = os.clock()
+				if done then
+					finish(env, p, q, Verb.Cook)
+				end
+			end
+		end
+	elseif verb == Offer.Run then
+		if take(env, p, q, Kind.Lift) ~= nil then
+			finish(env, p, q, Verb.Run)
+		end
+	elseif verb == Offer.Carry then
+		local job = take(env, p, q, Kind.Carry, { can = carryCan(env, k) })
+		local t = if job ~= nil and job.ticket ~= nil then ctx.KitchenModule.get(k, job.ticket) else nil
+		local unload = ctx.StaffBus.unload
+		if t ~= nil and t.lift ~= nil and unload ~= nil then
+			pcall(unload, t.id)
+		end
+	elseif verb == Offer.Deliver then
+		finish(env, p, q, Verb.Carry)
+	elseif verb == Offer.Mix then
+		if p.job == nil then
+			take(env, p, q, Kind.Plate)
+		end
+		local t = if p.job ~= nil and p.ticket ~= nil then ctx.KitchenModule.get(k, p.ticket) else nil
+		p.mix = { drink = if t ~= nil then (JobRules.drinkOf(t, W) or JobRules.dish(t, ctx.menu)) else nil }
+	elseif verb == Offer.Greet then
+		local greet = ctx.StaffBus.greet
+		local size = if greet ~= nil then greet(p.player) else nil
+		if size ~= nil then
+			bow(env, p.player)
+			ctx.done(p.player, Verb.Greet)
+		else
+			setLine(p, W.Client.NoGuest :: string)
+		end
+	end
+end
+
+local function validTaps(env: JobTypes.Env, taps: unknown): boolean
+	local Bar = env.ctx.W.Bar
+	if type(taps) ~= "table" then
+		return false
+	end
+	local list = taps :: { unknown }
+	if #list > Bar.MaxTaps then
+		return false
+	end
+	for i, tap in list do
+		if type(i) ~= "number" or type(tap) ~= "string" or table.find(Bar.BackBar, tap) == nil then
+			return false
+		end
+	end
+	return true
+end
+
+local function doPress(env: JobTypes.Env, p: JobTypes.PlayerJob, offerVerb: unknown, offerId: unknown): boolean
+	local k, q = JobOffers.queueOf(env)
+	if k == nil or q == nil then
+		return false
+	end
+	for _, o in JobOffers.offers(env, p) do
+		if o.id == offerId and o.verb == offerVerb then
+			if not inReach(env, p.player, o.at) then
+				return false
+			end
+			press(env, p, q, k, o)
+			return true
+		end
+	end
+	return false
+end
+
+local function doMatch(env: JobTypes.Env, p: JobTypes.PlayerJob, plateId: unknown, ticketId: unknown): boolean
+	local k, q = JobOffers.queueOf(env)
+	local rail = env.stations.station(WorkPaths.Station.Rail)
+	if
+		k == nil
+		or q == nil
+		or p.verbs[Verb.Plate] ~= true
+		or type(plateId) ~= "number"
+		or type(ticketId) ~= "number"
+	then
+		return false
+	end
+	if rail == nil or not inReach(env, p.player, rail.Position) or not JobRules.match(plateId, ticketId) then
+		return false -- a wrong match takes nothing (the card flashes on the client)
+	end
+	local t = env.ctx.KitchenModule.get(k, ticketId)
+	if t == nil or t.state ~= env.ctx.Kit.Food.Kitchen.Ready or t.lane ~= env.ctx.Kit.Food.Kitchen.Zone then
+		return false
+	end
+	if take(env, p, q, Kind.Plate, { ticket = ticketId }) ~= nil then
+		p.picked = ticketId
+		finish(env, p, q, Verb.Plate)
+	end
+	return true
+end
+
+local function doCall(env: JobTypes.Env, p: JobTypes.PlayerJob, ticketId: unknown): boolean
+	local k = env.ctx.kitchen()
+	local rail = env.stations.station(WorkPaths.Station.Rail)
+	if
+		k == nil
+		or p.verbs[Verb.Plate] ~= true
+		or type(ticketId) ~= "number"
+		or env.ctx.KitchenModule.get(k, ticketId) == nil
+	then
+		return false
+	end
+	if rail ~= nil and inReach(env, p.player, rail.Position) then
+		env.called[ticketId] = os.clock() + env.ctx.W.Pass.CallGlow
+		bell(env)
+		return true
+	end
+	return false
+end
+
+local function doMix(env: JobTypes.Env, p: JobTypes.PlayerJob, taps: unknown, method: unknown): boolean
+	local W = env.ctx.W
+	if
+		p.mix == nil
+		or not validTaps(env, taps)
+		or type(method) ~= "string"
+		or table.find(W.Bar.Methods, method) == nil
+	then
+		return false
+	end
+	local list = taps :: { string }
+	local k, q = JobOffers.queueOf(env)
+	local untilAt = os.clock() + (W.Client.LineSeconds :: number)
+	local t = if q ~= nil
+			and k ~= nil
+			and p.job ~= nil
+			and p.job.kind == Kind.Plate
+			and p.ticket ~= nil
+		then env.ctx.KitchenModule.get(k, p.ticket)
+		else nil
+	if t ~= nil and q ~= nil and p.mix.drink ~= nil then
+		local drink = p.mix.drink
+		local look = JobRules.mix(drink, list, method, W)
+		if type(t.payload) == "table" then
+			t.payload[W.Bar.LookKey] = look
+		end
+		local number = env.stations.numberOf(t.key)
+		finish(env, p, q, Verb.Mix)
+		p.result = { dish = drink, look = look, table = number, untilAt = untilAt }
+	else
+		local dish, look = JobRules.named(list, method, W)
+		p.mix = nil
+		p.result = { dish = dish, look = look, untilAt = untilAt }
+	end
+	return true
+end
+
+function JobPress.request(env: JobTypes.Env, player: Player, verb: string, a: unknown, b: unknown): boolean
+	local p = env.players[player]
+	if p == nil then
+		return false
+	end
+	if verb == Request.Do then
+		return doPress(env, p, a, b)
+	elseif verb == Request.Match then
+		return doMatch(env, p, a, b)
+	elseif verb == Request.Call then
+		return doCall(env, p, a)
+	elseif verb == Request.Mix then
+		return doMix(env, p, a, b)
+	elseif verb == Request.Close then
+		p.mix = nil
+		return true
+	end
+	return false
+end
+
+JobPress.take = take
+JobPress.drop = drop
+
+return JobPress
