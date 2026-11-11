@@ -21,6 +21,8 @@
 --   MealMoon.perfectPieces(hasOpen, seated, grilled) -> number   the perfectly grilled pieces a CHEF note adds to the GRILL MASTER
 --       count: all `grilled` (pieces taken off a grill done, the actor's last place or flip) when the player has an
 --       open meal and sits at a table, else 0 (a kept meal, none, or a diner stood up counts none)
+--   MealMoon.staffSkips(hasMeal, onShift) -> boolean   a CHEF note with no meal for a player on shift is a staff actor's (a
+--       server or cook turning pieces at a table): skipped with no warning
 --   MealMoon.CREDIT                                 the Credit names: Open, Kept
 
 export type Chef = { grilled: number, burnt: number }
@@ -94,6 +96,10 @@ function MealMoon.perfectPieces(hasOpen: boolean, seated: boolean, grilled: numb
 		return grilled
 	end
 	return 0
+end
+
+function MealMoon.staffSkips(hasMeal: boolean, onShift: boolean): boolean
+	return not hasMeal and onShift
 end
 
 return table.freeze(MealMoon)

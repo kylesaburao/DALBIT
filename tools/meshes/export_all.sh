@@ -1,0 +1,39 @@
+#!/bin/zsh
+# Re-exports every cosmetics batch into a fresh out root, each upload folder listing what earlier folders already upload.
+# usage: tools/meshes/export_all.sh <out root> <specs.json> [first batch]; run from the repo root
+# (the upload folders go to /Users/kyle/Documents/MOONLIGHT/uploads/cosmetics-<batch>)
+O=$1
+S=$2
+U=/Users/kyle/Documents/MOONLIGHT/uploads
+B=/Applications/Blender.app/Contents/MacOS/Blender
+done_dirs=()
+START=${3:-vip}  # the first batch to export; earlier batches count as already uploaded
+started=0
+run() {
+  local name=$1 items=$2
+  if [[ $started == 0 && $name != $START ]]; then done_dirs+=($U/cosmetics-$name); return; fi
+  started=1
+  local up=()
+  for d in $done_dirs; do up+=(--uploaded $d); done
+  $B --background --factory-startup --python tools/meshes/build.py -- --items $items --specs $S --out $O/$name \
+    --export --ids tools/meshes/ids.json --upload $U/cosmetics-$name $up > $O/$name.log 2>&1
+  local rc=$?
+  grep -E "Traceback|Error|reimport_ok False|AssertionError" $O/$name.log | head -5
+  echo "DONE $name exit=$rc"
+  done_dirs+=($U/cosmetics-$name)
+}
+mkdir -p $O
+run vip gold_moon_chopsticks,gold_moon_cup,vip_crescent_pin,midnight_velvet_scarf
+run premium gold_leaf_plate,obsidian_chopsticks,jade_tongs,moon_halo,starlight_shades,aurora_scarf,neon_fan,holo_lightstick,lantern_umbrella
+run shop-chopsticks chopsticks_bangjja_brass,chopsticks_lacquer,chopsticks_red_lacquer,chopsticks_titanium_2100
+run shop-cup cup_brass_soju,cup_onggi_shot,cup_smoke_glass_soju,cup_crystal_tumbler,cup_celadon_makgeolli,cup_gold_rim_coupe
+run shop-tongs tongs_copper,tongs_gilt,tongs_moonstone,tongs_titanium
+run shop-plate plate_bangjja_brass,plate_black_stoneware,plate_celadon
+run shop-pin pin_brass_moon,pin_crescent_enamel,pin_hexa,pin_unbroken
+run shop-neck neck_scarf_ivory,neck_scarf_oxblood,neck_scarf_royal_blue,neck_scarf_signal_red,neck_scarf_teal,neck_black_chain,neck_pearl_strand
+run shop-head head_black_cap,head_charcoal_beret,head_chefs_toque,head_club_visor,head_dj_headset
+run shop-face face_hexa_mask,face_round_tinted,face_shield_shades_2100
+run shop-pocket pocket_umbra_square
+run shop-hand hand_brass_fan,hand_terrace_umbrella,hand_unbroken_lightstick
+run new head_gat_2100,chopsticks_najeon,pocket_norigae_charm,hand_mugunghwa_bouquet
+echo ALLDONE
