@@ -8,7 +8,8 @@
 -- Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as studio/lifts/tests/hud.luau's).
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/edge.luau studio/build/Plan.luau kit
--- It prints one line per test and ends with the totals; it exits with an error when a test fails.
+-- It prints one line per test (and, under the screen-size matrix test, one line per screen: its scale, columns, rows
+-- and gap) and ends with the totals; it exits with an error when a test fails.
 local EdgeSlot = require("../client/EdgeSlot")
 local MixPanelEdge = require("../client/MixPanelEdge")
 local HudLayout = require("../client/HudLayout")
@@ -113,29 +114,33 @@ local function pitchAt(s: number): number
 	return (P.ButtonSize + P.ButtonGap) * s
 end
 
--- every disc of `order` present (STAFF for staff), in order, placed on a screen w x viewH at the HUD scale (or `s`
--- when given)
-local function placeAll(order: string, staff: boolean, w: number, viewH: number, s: number?)
-	local h, k = viewH - TOPBAR, s or scale(viewH)
+-- The safe insets the edge GUIs keep to (their ScreenGuis keep CoreUISafeInsets under the topbar), px: each side and
+-- the bottom; none on a desktop.
+type Insets = { side: number, bottom: number }
+local NO_INSETS: Insets = { side = 0, bottom = 0 }
+
+-- every disc of `order` present (STAFF for staff; every other disc that comes and goes counts), in order, placed on a
+-- screen w x viewH at the HUD scale (or `s` when given), in the edge GUIs' box: under the topbar, inside `insets`
+-- (none when not given). Returns the discs, the GUI's height and the scale.
+local function placeAll(order: string, staff: boolean, w: number, viewH: number, s: number?, insets: Insets?)
+	local inset = insets or NO_INSETS
+	local h, k = viewH - TOPBAR - inset.bottom, s or scale(viewH)
 	local shown = { [STAFF] = staff }
 	local discs = {}
 	for _, name in string.split(order, ",") do
 		if shown[name] ~= false then
 			local slot = EdgeSlot.place(order, name, shown, h, k, P)
 			truthy(slot ~= nil, name .. " placed")
-			-- its box on the screen, px from the top left
-			local right, centre = w - slot.inset, h / 2 - slot.rise
-			table.insert(
-				discs,
-				{
-					name = name,
-					slot = slot,
-					right = right,
-					left = right - slot.size,
-					top = centre - slot.size / 2,
-					bottom = centre + slot.size / 2,
-				}
-			)
+			-- its box on the screen, px from the screen's top left
+			local right, centre = w - inset.side - slot.inset, TOPBAR + h / 2 - slot.rise
+			table.insert(discs, {
+				name = name,
+				slot = slot,
+				right = right,
+				left = right - slot.size,
+				top = centre - slot.size / 2,
+				bottom = centre + slot.size / 2,
+			})
 		end
 	end
 	return discs, h, k
@@ -154,16 +159,21 @@ end
 -- every combination of the discs that come and go: staff or not
 local CASES = { true, false }
 
--- on screen inside ScreenMargin, apart from each other, each column centred on the middle, and in order as one path
-local function check(order: string, staff: boolean, w: number, viewH: number, s: number?)
-	local discs, h, k = placeAll(order, staff, w, viewH, s)
+-- on screen inside ScreenMargin (clear of the topbar and inside the safe insets), apart from each other, each column
+-- centred on the middle, and in order as one path
+local function check(order: string, staff: boolean, w: number, viewH: number, s: number?, insets: Insets?)
+	local inset = insets or NO_INSETS
+	local discs, h, k = placeAll(order, staff, w, viewH, s, inset)
 	local where = w .. "x" .. viewH .. (if staff then " staff" else "")
 	local margin, size = P.ScreenMargin * k, P.ButtonSize * k
 	local columns = {}
 	for i, d in discs do
-		truthy(d.top >= margin - 1e-9, d.name .. " ScreenMargin under the top at " .. where)
-		truthy(d.bottom <= h - margin + 1e-9, d.name .. " ScreenMargin over the bottom at " .. where)
-		truthy(d.left >= 0 and d.right <= w - margin + 1e-9, d.name .. " inside the width at " .. where)
+		truthy(d.top >= TOPBAR + margin - 1e-9, d.name .. " ScreenMargin clear of the topbar at " .. where)
+		truthy(d.bottom <= TOPBAR + h - margin + 1e-9, d.name .. " ScreenMargin over the bottom at " .. where)
+		truthy(
+			d.left >= inset.side + margin - 1e-9 and d.right <= w - inset.side - margin + 1e-9,
+			d.name .. " inside the width at " .. where
+		)
 		near(d.slot.size, size, d.name .. "'s size at " .. where)
 		local c = d.slot.column
 		columns[c] = columns[c] or {}
@@ -195,7 +205,7 @@ local function check(order: string, staff: boolean, w: number, viewH: number, s:
 		end
 		near(sum, 0, "column " .. c .. " centred at " .. where)
 	end
-	return discs
+	return discs, h, k
 end
 
 test(
@@ -550,20 +560,13 @@ test("not staff: the gear, DANCE, EMOTE, MOON and PHOTO centred, in the club or 
 	for _, d in discs do
 		table.insert(names, d.name)
 	end
-	truthy(
-		table.concat(names, ",")
-			== table.concat(
-				{
-					Kit.Settings.Client.EdgeSelf,
-					DANCE,
-					Kit.Emotes.EdgeSelf,
-					Kit.MoonPanel.EdgeSelf,
-					Kit.PhotoMode.EdgeSelf,
-				},
-				","
-			),
-		"the five everyone has: " .. table.concat(names, ",")
-	)
+	truthy(table.concat(names, ",") == table.concat({
+		Kit.Settings.Client.EdgeSelf,
+		DANCE,
+		Kit.Emotes.EdgeSelf,
+		Kit.MoonPanel.EdgeSelf,
+		Kit.PhotoMode.EdgeSelf,
+	}, ","), "the five everyone has: " .. table.concat(names, ","))
 	near(discs[1].slot.rise, -2 * pitchAt(s), "the gear two pitches under the middle")
 	near(discs[3].slot.rise, 0, "EMOTE on the middle")
 	near(discs[5].slot.rise, 2 * pitchAt(s), "PHOTO two pitches over it")
@@ -640,6 +643,55 @@ test("the spacing system: every disc's inset, rise and size whole Units at scale
 	-- a half pitch (an even column count's centring) is whole Units too, at either gap
 	for _, gap in { P.ButtonGap, P.RowGap } do
 		near(((P.ButtonSize + gap) / 2) % P.Unit, 0, "half the pitch on the grid")
+	end
+end)
+
+-- The screen-size matrix (docs/ops/ui-loop.md stage 2, production metric 1) and the windows the user played in (brief 61
+-- item 141's 1000x585, a 1510x855 laptop window): width, height and the safe insets. 844x390 is ui-loop's phone
+-- landscape with its insets (47 px sides, 21 px bottom); the top is the topbar's on every screen (TOPBAR).
+local MATRIX: { { w: number, h: number, insets: Insets } } = {
+	{ w = 1280, h = 600, insets = NO_INSETS },
+	{ w = 1366, h = 768, insets = NO_INSETS },
+	{ w = 1920, h = 1080, insets = NO_INSETS },
+	{ w = 1024, h = 768, insets = NO_INSETS },
+	{ w = 667, h = 375, insets = NO_INSETS },
+	{ w = 844, h = 390, insets = { side = 47, bottom = 21 } },
+	{ w = 1000, h = 585, insets = NO_INSETS },
+	{ w = 1510, h = 855, insets = NO_INSETS },
+}
+
+-- Prints one line per screen: the scale, the columns and the rows each holds, and the gap used.
+test("all eight discs (STAFF, DECKS and the away copy up) fit the screen-size matrix, apart and inside", function()
+	local count = #string.split(LISTED, ",")
+	local shown = { [STAFF] = true }
+	for _, m in MATRIX do
+		local discs, h, s = check(LISTED, true, m.w, m.h, nil, m.insets)
+		local where = m.w .. "x" .. m.h
+		truthy(#discs == count, "all eight placed at " .. where)
+		local columns = 0
+		for _, d in discs do
+			columns = math.max(columns, d.slot.column)
+			-- the clients that place in the GUI's own units (the dance disc, the STAFF disc: screen px over the scale,
+			-- at scale 1) get the same place
+			local own = EdgeSlot.place(LISTED, d.name, shown, h / s, 1, P)
+			truthy(own ~= nil, d.name .. " placed in the GUI's units at " .. where)
+			truthy(own.column == d.slot.column and own.row == d.slot.row, d.name .. " same cell at " .. where)
+			near(own.inset * s, d.slot.inset, d.name .. " same inset at " .. where)
+			near(own.rise * s, d.slot.rise, d.name .. " same rise at " .. where)
+		end
+		local gap = EdgeSlot.gap(count, h, s, P)
+		print(
+			string.format(
+				"      %s: scale %.4f, %d discs, %d column(s) of up to %d, gap %s (%.2f device px)",
+				where,
+				s,
+				count,
+				columns,
+				EdgeSlot.rows(h, s, P, gap),
+				if gap == P.ButtonGap then "ButtonGap" else "RowGap",
+				gap * s
+			)
+		)
 	end
 end)
 
