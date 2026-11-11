@@ -19,7 +19,7 @@ cap, whichever comes first; what is still open at the cap goes to the user as a 
 
 - The designer drafts the screen as design-canvas artboards (`.dc.html`): every state the spec names, at desktop
   (1280 to 1440 wide) and phone landscape (844 x 390 with safe insets: top under the Roblox menu, 47 px sides, 21 px
-  bottom), drawn in the house look (12 px minimum, weight 500, LED alpha 100/50/20, rings for state, 44 px targets,
+  bottom), drawn in the house look (12 px minimum, weight 500, LED alpha 100/55/20, rings for state, 44 px targets,
   upper case, no middle dot).
 - The judge grades each round A to F on spec coverage, house look, usability for the game's adult players, layout and
   legibility (sizes computed from the source), mobile and inputs, and production UI principles, and sends numbered
