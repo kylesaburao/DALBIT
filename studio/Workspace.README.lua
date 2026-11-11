@@ -8686,6 +8686,8 @@ Guest floor   A worked coat check, security podium or ECLIPSE bar sees a guest
               at least every FrontConfig.GuestFloorSeconds (120) even at a Low
               crowd, sent by FrontRules.floor when no natural job came in that
               time (the user's rule, item 58). The rest of the crowd is unchanged.
+              With the coat rail full, the coat post's guest collects the oldest
+              NPC coat and waits for RETURN COAT; none hanging, no guest.
 DJ decks      The HALL DJ chip (Decks, hall zone; DecksHud): NEXT, SKIP, the
               pads FILTER, ECHO and RISER, HYPE and CROSSFADE (the overlap of one
               track's end and the next's start, Decks.Fade 4 to 16 s, default 8;
