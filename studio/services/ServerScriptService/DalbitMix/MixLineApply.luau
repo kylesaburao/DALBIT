@@ -3,12 +3,14 @@
 -- and crowd buses). Thin: every decision is the rules' and every name and number is MixLineNames', MixNames' or MixConfig's.
 -- Requires the rules, the judge (setWord) and MixLineTypes. State lives in the Ctx MixLine passes in.
 --   MixLineApply.run(ctx, events, now)      applies the events in order, then each follow-up they cause (a refused seat rolls the
---       player back out of the turn), then settles the house hold
+--       player back out of the turn; a take the decks refuse unseats them and calls them again at the head of the line), then settles
+--       the house hold
 --   MixLineApply.rated(ctx, deckId, rating, owners)   a rated blend: it joins the turn's ratings, pays a JOB to each owner
 --       who may (the line is the only payer: at most Turn.Songs a turn) and tells the crowd on CLEAN or SMOOTH
 -- What each event does to the decks and the shift book (docs/detail-notes/61/dj-workflow.md sections 1 and 4):
 --   TookDecks      seat the player (the first DJ retires the NPC DJ, an incoming DJ books beside it; a refused seat rolls them back),
---                  lock the outgoing DJ's controls on a handover, give the decks over
+--                  give the decks over (refused: unseated and called again at the head of the line, MixLineRules.untake), lock the
+--                  outgoing DJ's controls on a handover
 --   HandoverBegan  the outgoing DJ's idle deck locks; at the turn cap their transport and loop-in lock too
 --   HandoverCancelled   the turn's DJ (and guest) get the decks back with those locks lifted
 --   GuestJoined    seat the guest beside the host; the guest takes the deck that is not on air
@@ -97,6 +99,22 @@ local function rollBack(ctx: Ctx, id: number, now: number, more: { Event })
 	end
 end
 
+-- a take the decks refused (nothing of the hall list plays to hand over): the player is unseated and called again at the head of
+-- the line, so a later take can hand the hall over
+local function untake(ctx: Ctx, id: number, now: number, more: { Event })
+	ctx.deps.say(
+		"untake",
+		MODULE
+			.. "the decks refused the take of "
+			.. ctx.deps.nameOf(id)
+			.. ", so they are called again at the head of the line"
+	)
+	unseat(ctx, id, ctx.deps.outcomes.Left)
+	for _, event in MixLineRules.untake(ctx.line, id, now) do
+		table.insert(more, event)
+	end
+end
+
 local function onTookDecks(ctx: Ctx, event: Event, now: number, more: { Event })
 	local id = event.id :: number
 	local outgoing = event.other
@@ -104,11 +122,14 @@ local function onTookDecks(ctx: Ctx, event: Event, now: number, more: { Event })
 		rollBack(ctx, id, now, more)
 		return
 	end
+	if not ctx.deps.decks:take(id) then
+		untake(ctx, id, now, more)
+		return
+	end
 	if outgoing ~= nil then
 		ctx.deps.decks:lockHandover(outgoing)
 	end
 	ctx.houseHeld = false
-	ctx.deps.decks:take(id)
 end
 
 -- the host and a guest hold the decks: the guest takes the one that is not on air; with no guest the host holds both

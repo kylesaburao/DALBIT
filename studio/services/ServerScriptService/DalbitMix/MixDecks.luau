@@ -15,7 +15,8 @@
 --                           where it is and the judge and the silence rule start afresh. Released but the zone still handed (its
 --                           release pending, which Playlists.hand calls off): `owner` is given both decks and the crossfader as
 --                           the house left them, the house's fade stops, the judge and the silence rule start afresh and the
---                           tick starts again. No playlists seam or nothing handed: warned once, nothing taken
+--                           tick starts again. No playlists seam or nothing handed: warned once, nothing taken.
+--                           Returns true when `owner` holds the decks after it, false when nothing was taken
 --   decks:setOwners(a, b)   who owns deck A and deck B (nil: nobody); the crossfader's last mover is a's, else b's; a player set an
 --                           owner is no longer locked
 --   decks:lockHandover(outgoing)   that player's every request is refused (a read-only panel) until they are set an owner or a new
@@ -137,15 +138,15 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 		core.stopTick = env.every(MixConfig.Judge.SampleSeconds, tick)
 	end
 
-	function decks.take(_self: Decks<P>, owner: P)
+	function decks.take(_self: Decks<P>, owner: P): boolean
 		local playlists = env.playlists
 		if core.active then
 			retake(owner)
-			return
+			return true
 		end
 		if playlists == nil then
 			core.say("nohand", MODULE .. "no Playlists.hand seam, so the players cannot take the hall over")
-			return
+			return false
 		end
 		local at = env.now() + MixConfig.Takeback.HandLeadSeconds
 		local handed, held = playlists.hand(at)
@@ -156,10 +157,10 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 				setOwnerIds(core, owner, owner)
 				hold()
 				Core.flush(core)
-				return
+				return true
 			end
 			core.say("handnone", MODULE .. "Playlists.hand returned no track, so the players cannot take the hall over")
-			return
+			return false
 		end
 		local state = MixState.empty()
 		local deckA = state.decks[Deck.A]
@@ -169,6 +170,7 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 		setOwnerIds(core, owner, owner)
 		hold()
 		Core.flush(core)
+		return true
 	end
 
 	function decks.setOwners(_self: Decks<P>, a: P?, b: P?)

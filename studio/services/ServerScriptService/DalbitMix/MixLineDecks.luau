@@ -1,14 +1,14 @@
 --!strict
 -- MixLineDecks: MixDecks' player-typed decks as the line's id-typed decks (MixLineTypes.Decks). Pure Luau, no Roblox API: P is the
 -- player type and playerOf turns a user id into one. A call for a player who is no longer there is a warning (once per reason)
--- and does nothing; take, setOwners and the locks are MixDecks' own.
+-- and does nothing (a take for one is not taken: false); take, setOwners and the locks are MixDecks' own.
 --   MixLineDecks.wrap(decks, playerOf, say) -> MixLineTypes.Decks
 -- Types: Real<P> (the part of MixDecks' public API the line calls).
 -- ModuleScript at ServerScriptService.DalbitMix.MixLineDecks. Tested through tests/mix_line.luau.
 local MixLineTypes = require("./MixLineTypes")
 
 export type Real<P> = {
-	take: (self: Real<P>, owner: P) -> (),
+	take: (self: Real<P>, owner: P) -> boolean,
 	setOwners: (self: Real<P>, a: P?, b: P?) -> (),
 	lockHandover: (self: Real<P>, outgoing: P) -> (),
 	lockIdle: (self: Real<P>, outgoing: P) -> (),
@@ -42,9 +42,11 @@ function MixLineDecks.wrap<P>(
 	local wrapped: MixLineTypes.Decks
 	wrapped = {
 		take = function(_self, owner)
+			local taken = false
 			with("take", owner, function(player)
-				decks:take(player)
+				taken = decks:take(player)
 			end)
+			return taken
 		end,
 		setOwners = function(_self, aOwner, bOwner)
 			local a = if aOwner ~= nil then playerOf(aOwner) else nil

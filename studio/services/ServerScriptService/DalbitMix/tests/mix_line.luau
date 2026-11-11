@@ -80,6 +80,7 @@ local function newRig(renewMode: string?): Rig
 	local decks: MixLine.Decks = {
 		take = function(_self, owner)
 			note("take:" .. owner)
+			return true
 		end,
 		setOwners = function(_self, a, b)
 			note("owners:" .. tostring(a) .. "," .. tostring(b))

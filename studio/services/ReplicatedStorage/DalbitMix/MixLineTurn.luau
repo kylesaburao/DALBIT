@@ -7,6 +7,8 @@
 -- first song is the louder deck.
 --   advance(line, now, events)         -- begins or cancels a handover and calls the next player; runs after every change
 --   takeDecks(line, id, now, events)   -- the called-up player (with a DJ still on, the incoming one waits)
+--   untake(line, id, now, events)      -- a take the decks refused: the turn (or the incoming one) it began is undone and the player is
+--                                         back at the head of the line, called again (MixLineQueue.callNext's CallUp)
 --   onAir(line, now, events), offAir(line), fill(line, now, events), count(line, now, events)
 --   leaveDecks(line, id, now, events)  -- the DJ, the guest or the incoming DJ gives up the decks
 --   finish(line, outcome, now, events) -- ends the turn; an incoming DJ becomes the turn
@@ -123,6 +125,25 @@ function MixLineTurn.takeDecks(line: Line, id: number, now: number, events: { Ev
 		end
 		emit(events, { kind = Kind.TookDecks, id = id, other = if outgoing ~= nil then outgoing.dj else nil })
 	end
+end
+
+function MixLineTurn.untake(line: Line, id: number, now: number, events: { Event })
+	local t, incoming = line.turn, line.incoming
+	if incoming ~= nil and incoming.dj == id then
+		line.incoming = nil
+	elseif t ~= nil and t.dj == id then
+		line.turn = nil
+	else
+		refuse(events, id, Refusal.NotDj)
+		return
+	end
+	local entry: MixLineData.Entry = { id = id, misses = 0, calledAt = nil, outSince = nil }
+	if not line.hall[id] then
+		entry.outSince = now
+	end
+	line.entries[id] = entry
+	table.insert(line.queue, 1, id)
+	MixLineQueue.callNext(line, now, events)
 end
 
 -- a deck became the louder one: starts the 30 s clock; with an incoming DJ their first song ends the handover
