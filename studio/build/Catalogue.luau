@@ -350,17 +350,40 @@ local function lightstick(handle, glow, fx, extra)
 	return { pieces = out }
 end
 
+-- the nacre work on a lacquer pair's grip at z: three diamonds inlaid in its top and a band
+local function nacreGrip(z)
+	return {
+		{ "box", "Inlay", s = { 0.024, 0.004, 0.024 }, p = { -0.44, 0.032, z }, r = { 0, 45, 0 }, f = "Nacre" },
+		{ "box", "Inlay", s = { 0.024, 0.004, 0.024 }, p = { -0.37, 0.032, z }, r = { 0, 45, 0 }, f = "Nacre" },
+		{ "box", "Inlay", s = { 0.024, 0.004, 0.024 }, p = { -0.3, 0.032, z }, r = { 0, 45, 0 }, f = "Nacre" },
+		{ "box", "Band", s = { 0.012, 0.036, 0.056 }, p = { -0.18, 0.018, z }, f = "Nacre" },
+	}
+end
+
+-- one rose-of-sharon bloom of petal length len at (x, y, z), facing up: five pearl petals round a signal-red centre, a
+-- celadon stem down to the wrap's mouth and a celadon leaf at its middle
+local function mugunghwa(x, y, z, len)
+	local out = around(5, len * 0.72, 0, { "ball", "Petal", d = len * 0.56, f = "Pearl" })
+	for _, petal in out do
+		petal.p = { petal.p[1] + x, y, petal.p[3] + z }
+	end
+	table.insert(out, { "ball", "Centre", d = len * 0.3, p = { x, y + 0.01, z }, f = "SignalRed" })
+	table.insert(out, { "rod", "Stem", a = { x * 0.3, 0.125, 0 }, b = { x, y - 0.02, z }, d = 0.012, f = "Celadon" })
+	table.insert(out, {
+		"box",
+		"Leaf",
+		s = { 0.06, 0.006, 0.026 },
+		p = { x * 0.65, (0.125 + y) / 2, z * 0.65 },
+		r = { 0, x < 0 and 30 or -30, 0 },
+		f = "Celadon",
+	})
+	return out
+end
+
 Catalogue.Parts = {
 	-- ---------------------------------------------------------------- CHOPSTICKS (unit: the house pair's length)
 	-- black lacquer, square in section, three mother-of-pearl diamonds set in each grip's top and a nacre band
-	chopsticks_lacquer = sticks(0.05, 0.03, "Lacquer", function(z)
-		return {
-			{ "box", "Inlay", s = { 0.024, 0.004, 0.024 }, p = { -0.44, 0.032, z }, r = { 0, 45, 0 }, f = "Nacre" },
-			{ "box", "Inlay", s = { 0.024, 0.004, 0.024 }, p = { -0.37, 0.032, z }, r = { 0, 45, 0 }, f = "Nacre" },
-			{ "box", "Inlay", s = { 0.024, 0.004, 0.024 }, p = { -0.3, 0.032, z }, r = { 0, 45, 0 }, f = "Nacre" },
-			{ "box", "Band", s = { 0.012, 0.036, 0.056 }, p = { -0.18, 0.018, z }, f = "Nacre" },
-		}
-	end),
+	chopsticks_lacquer = sticks(0.05, 0.03, "Lacquer", nacreGrip),
 	-- red lacquer, its handle end capped in black lacquer behind a fine brass line
 	chopsticks_red_lacquer = sticks(0.05, 0.03, "RedLacquer", function(z)
 		return {
@@ -413,14 +436,9 @@ Catalogue.Parts = {
 			{ "box", "Ring", s = { 0.014, 0.034, 0.05 }, p = { -0.12, 0.017, z }, f = "Gold" },
 		}
 	end),
-	-- black lacquer, square in section, a nacre band and a nacre diamond inlaid in each grip's top
-	chopsticks_najeon = sticks(0.046, 0.03, "Lacquer", function(z)
-		return {
-			{ "box", "Inlay", s = { 0.024, 0.004, 0.024 }, p = { -0.4, 0.032, z }, r = { 0, 45, 0 }, f = "Nacre" },
-			{ "box", "Inlay", s = { 0.024, 0.004, 0.024 }, p = { -0.3, 0.032, z }, r = { 0, 45, 0 }, f = "Nacre" },
-			{ "box", "Band", s = { 0.01, 0.034, 0.05 }, p = { -0.16, 0.017, z }, f = "Nacre" },
-		}
-	end),
+	-- the lacquer pair's sticks and nacre grip work, as the mesh: three nacre flowers inlaid in each grip's top and a
+	-- nacre band
+	chopsticks_najeon = sticks(0.05, 0.03, "Lacquer", nacreGrip),
 
 	-- ---------------------------------------------------------------- CUP (unit: the house glass's height)
 	-- a hand-beaten brass soju cup: a turned foot, straight flaring walls, a rolled lip, a shaded beaten band
@@ -929,9 +947,28 @@ Catalogue.Parts = {
 	-- the scholar's brimmed hat in a sleek modern form: a wide flat black brim, a straight tall crown, a thin brass band
 	head_gat_2100 = {
 		pieces = {
-			{ "cyl", "Brim", d = 1.6, h = 0.03, p = { 0, -0.17, 0 }, f = "BlackCloth" },
-			{ "cyl", "Crown", d = 0.8, h = 0.55, p = { 0, 0.1, 0 }, f = "BlackCloth" },
-			{ "cyl", "Band", d = 0.82, h = 0.05, p = { 0, -0.12, 0 }, f = "BrassShade" },
+			-- the crown tapers 0.5 to 0.4 in radius up to y 0.64 and is capped round to 0.658
+			{
+				"lathe",
+				"Crown",
+				p = { 0, -0.2, 0 },
+				steps = {
+					{ 0.21, 0.975 },
+					{ 0.42, 0.925 },
+					{ 0.63, 0.875 },
+					{ 0.78, 0.825 },
+					{ 0.84, 0.78 },
+					{ 0.858, 0.6 },
+				},
+				f = "BlackCloth",
+			},
+			-- a slightly oval brim 0.96 by 0.9024 in radius, drooping from y -0.2 at its root to -0.34 at its edge: two
+			-- discs offset in X make the oval
+			{ "cyl", "Brim", d = 1.2, h = 0.026, p = { 0, -0.2, 0 }, f = "BlackCloth" },
+			{ "cyl", "Brim", d = 1.5, h = 0.026, p = { 0, -0.27, 0 }, f = "BlackCloth" },
+			{ "cyl", "Brim", d = 1.8048, h = 0.026, p = { 0.0576, -0.34, 0 }, f = "BlackCloth" },
+			{ "cyl", "Brim", d = 1.8048, h = 0.026, p = { -0.0576, -0.34, 0 }, f = "BlackCloth" },
+			{ "ring", "Band", p = { 0, -0.085, 0 }, d = 1.0, h = 0.08, t = 0.02, k = 16, f = "BrassShade" },
 		},
 	},
 	-- a short chef's toque in starched white, low enough for the title over it (b25-33): a plain band round the head,
@@ -1313,9 +1350,24 @@ Catalogue.Parts = {
 	-- a moonstone bead knot on the pocket's welt, a signal-red silk tassel hanging from it
 	pocket_norigae_charm = {
 		pieces = {
-			{ "ball", "Knot", d = 0.07, p = { 0, 0.02, -0.05 }, f = "Moonstone" },
-			{ "rod", "Cord", a = { 0, 0.02, -0.05 }, b = { 0, -0.03, -0.05 }, d = 0.012, f = "SignalRed" },
-			{ "rod", "Tassel", a = { 0, -0.03, -0.05 }, b = { 0, -0.13, -0.05 }, d = 0.035, f = "SignalRed" },
+			-- hanging straight down on the centre line z -0.075: a moonstone cord loop, bead and knot, a signal-red
+			-- tassel head wrapped in two moonstone rings, its skirt flaring below
+			{ "rod", "Cord", a = { -0.02, 0.02, -0.075 }, b = { -0.02, -0.045, -0.075 }, d = 0.008, f = "Moonstone" },
+			{ "rod", "Cord", a = { 0.02, 0.02, -0.075 }, b = { 0.02, -0.045, -0.075 }, d = 0.008, f = "Moonstone" },
+			{ "rod", "Cord", a = { -0.02, 0.02, -0.075 }, b = { 0.02, 0.02, -0.075 }, d = 0.008, f = "Moonstone" },
+			{ "ball", "Bead", d = 0.034, p = { 0, -0.066, -0.075 }, f = "Moonstone" },
+			{ "ball", "Knot", d = 0.068, p = { 0, -0.118, -0.075 }, f = "Moonstone" },
+			{ "ball", "Head", d = 0.037, p = { 0, -0.178, -0.075 }, f = "SignalRed" },
+			{ "ring", "Wrap", p = { 0, -0.196, -0.075 }, d = 0.04, h = 0.004, t = 0.005, k = 8, f = "Moonstone" },
+			{ "ring", "Wrap", p = { 0, -0.201, -0.075 }, d = 0.04, h = 0.004, t = 0.005, k = 8, f = "Moonstone" },
+			{
+				"lathe",
+				"Skirt",
+				p = { 0, -0.2, -0.075 },
+				r = { 180, 0, 0 },
+				steps = { { 0.04, 0.03 }, { 0.085, 0.042 }, { 0.125, 0.054 } },
+				f = "SignalRed",
+			},
 		},
 	},
 	-- UMBRA's teal silk square in a three-point fold over the pocket's welt, the middle point piped in gold
@@ -1478,15 +1530,29 @@ Catalogue.Parts = {
 	-- white rose-of-sharon blooms in a black cloth wrap, held by the stems in the fist, pointing forward and a little
 	-- up: a pearl bloom each with a signal-red centre
 	hand_mugunghwa_bouquet = (function()
-		local tilt = math.rad(20)
-		local function at(s, x)
-			return { x, -0.083 + s * math.sin(tilt), -s * math.cos(tilt) }
-		end
-		local out = { { "rod", "Wrap", a = at(-0.1, 0), b = at(0.4, 0), d = 0.14, f = "BlackCloth" } }
-		for _, x in { -0.09, 0, 0.09 } do
-			table.insert(out, { "ball", "Bloom", d = 0.15, p = at(0.5, x), f = "Pearl" })
-			table.insert(out, { "ball", "Centre", d = 0.05, p = at(0.55, x), f = "SignalRed" })
-		end
+		-- a black cloth wrap coning from 0.006 radius at y -0.215 to 0.093 at 0.125, a ribbon ring round it, three pearl
+		-- blooms and a bud above, celadon stems and leaves
+		local out = {
+			{
+				"lathe",
+				"Wrap",
+				p = { 0, -0.215, 0 },
+				steps = { { 0.085, 0.034 }, { 0.17, 0.078 }, { 0.255, 0.119 }, { 0.34, 0.163 } },
+				f = "BlackCloth",
+			},
+			{ "ring", "Ribbon", p = { 0, -0.075, 0 }, d = 0.09, h = 0.03, t = 0.008, k = 12, f = "BlackCloth" },
+		}
+		out = join(
+			out,
+			mugunghwa(0, 0.285, -0.035, 0.115),
+			mugunghwa(-0.125, 0.205, 0.035, 0.095),
+			mugunghwa(0.12, 0.185, 0.02, 0.09)
+		)
+		table.insert(out, { "ball", "Bud", d = 0.05, p = { 0.045, 0.3, 0.085 }, f = "Pearl" })
+		table.insert(
+			out,
+			{ "rod", "Stem", a = { 0.015, 0.125, 0 }, b = { 0.045, 0.28, 0.085 }, d = 0.012, f = "Celadon" }
+		)
 		return { pieces = out }
 	end)(),
 	hand_terrace_umbrella = {
