@@ -46,3 +46,9 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
     "stone" stood in items 2 and 9, warm oak panel bands, dark steel structure, crisp cool-white linear light strips
     picking out each tower's giant order, and dark glass. Brief 60 item 12 holds: X-diagonals only as accents. Each tower
     stays distinct through its own giant-order system within the shared family.
+11. **The 3D study's direction is accepted** (the user, 2026-11-11, on its render: "I really like the design."; study at
+    the director's facade-studies artifact, source scratchpad facade-3d.html): GUST's tiers under oak eaves with
+    alternating dark-steel blades, NEEDLE's full-height concrete piers feathering at the pagoda tiers, SKY GATE's deep
+    frames alternating tteulsal screens and glass; concrete, oak, dark steel, white light lines, black glass. Two
+    refinements: **less tiling repetition in the window sections** (vary the rooms, frames and infill per face, tier and
+    height, so no two neighbouring zones repeat) and **black accents on NEEDLE's angled buttress fins** (not pure white).
