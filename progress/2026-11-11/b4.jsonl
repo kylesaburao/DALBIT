@@ -55,3 +55,5 @@
 {"id":"b4:55","writer":"b4","seq":55,"t":"2026-11-11T23:21:36.584Z","task":"b4:kit-narrowing2","kind":"step","stage":"check","n":5,"total":5}
 {"id":"b4:56","writer":"b4","seq":56,"t":"2026-11-11T23:22:59.299Z","task":"b4:suites-switch","kind":"step","stage":"gate","n":3,"total":4}
 {"id":"b4:57","writer":"b4","seq":57,"t":"2026-11-11T23:24:29.784Z","task":"b4:suites-switch","kind":"done","result":"pass","sha":"eeef6b958"}
+{"id":"b4:58","writer":"b4","seq":58,"t":"2026-11-11T23:25:37.551Z","task":"b4:brief63-wiring","kind":"start","owner":"b4","title":"brief63 mcheck wired into run_suites, mjob, land.sh, places.sh","expect_s":5400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":71267}
+{"id":"b4:59","writer":"b4","seq":59,"t":"2026-11-11T23:25:52.320Z","task":"b4:brief63-dash-status","kind":"start","owner":"b4","title":"brief63 dash: runs' .status files and main's known red","expect_s":5400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":73048}

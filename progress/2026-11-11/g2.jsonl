@@ -24,3 +24,4 @@
 {"id":"g2:24","writer":"g2","seq":24,"t":"2026-11-11T23:15:32.555Z","task":"land:g2-docs","kind":"done","result":"pass","sha":"f5edb0399"}
 {"id":"g2:25","writer":"g2","seq":25,"t":"2026-11-11T23:24:01.114Z","task":"land:g2-edgecount","kind":"start","owner":"g2","title":"rail: eight discs measured","cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/djfix","branch":"g2-edgecount","host_pid":62969}
 {"id":"g2:26","writer":"g2","seq":26,"t":"2026-11-11T23:24:13.440Z","task":"land:g2-giftheld","kind":"start","owner":"g2","title":"MOON-R1-1: a held gift can't be paid twice","cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/layout","branch":"g2-giftheld","host_pid":63850}
+{"id":"g2:27","writer":"g2","seq":27,"t":"2026-11-11T23:25:59.802Z","task":"land:g2-edgecount","kind":"done","result":"pass","sha":"5849e70d1"}
