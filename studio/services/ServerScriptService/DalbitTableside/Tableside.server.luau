@@ -4,6 +4,9 @@
 -- (DalbitTableside's TablesideRules over TablesideConfig.from(Kit)), THE LINE's marks (LineRules.pieceMark, dishMark), the
 -- grill's seam (FoodBus.grillSeam, filled by Food.server; read at each call), staff reach and ProfileApi.bump for a PERFECT
 -- visit's perfectDishes. The request's close is the GrillFor job's own JobDone (FoodGrillFor.done), not this script's.
+-- Staff on shift: FoodBus.grillStaff asks TablesideHooks.grillStaff when DalbitWork has it (false when not), and
+-- FoodBus.grillCoverSeconds is WorkConfig.CoverSeconds (built here from Kit and Plan, as Work.server does): DalbitNpcs does
+-- not require DalbitWork, so Life's servers leave a fresh GrillFor to a player on shift for that long.
 -- Connections: none; the unbind from TablesideHooks.bind lasts as long as this script.
 -- Script at ServerScriptService.DalbitTableside.Tableside.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,13 +23,17 @@ type TablesideHooksT = typeof(require(game.ServerScriptService.DalbitWork.Tables
 type FoodBusT = typeof(require(game.ServerScriptService.DalbitNpcs.FoodBus))
 type ProfileApiT = typeof(require(game.ServerScriptService.DalbitProfile.ProfileApi))
 type LineRulesT = typeof(require(game.ReplicatedStorage.DalbitLine.LineRules))
+type PlanT = typeof(require(game.ServerStorage.DalbitBuild.Plan))
 type LineNamesT = typeof(require(game.ReplicatedStorage.DalbitLine.LineNames))
 
 local Names = require(ReplicatedStorage.DalbitTableside.TablesideNames) :: TablesideNamesT
 local M = Names.Module
 local tableside = ReplicatedStorage:WaitForChild(M.Tableside)
 
-local Kit = require(ServerStorage:WaitForChild(M.Build):WaitForChild(M.Kit)) :: KitT
+local build = ServerStorage:WaitForChild(M.Build)
+local Kit = require(build:WaitForChild(M.Kit)) :: KitT
+local Plan = require(build:WaitForChild(M.Plan)) :: PlanT
+local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
 local Rules = require(tableside:WaitForChild(M.TablesideRules)) :: TablesideRulesT
 local Config = require(tableside:WaitForChild(M.TablesideConfig)) :: TablesideConfigT
 local line = ReplicatedStorage:WaitForChild(M.Line)
@@ -103,6 +110,15 @@ local visit = TablesideVisit.new({
 	end,
 	say = say,
 })
+
+-- a hooks module that has grillStaff (DalbitWork's, once it is there) answers; one that has not means no player to wait for
+type StaffHooks = { grillStaff: (() -> boolean)? }
+local staffHooks = Hooks :: TablesideHooksT & StaffHooks
+FoodBus.grillStaff = function(): boolean
+	local ask = staffHooks.grillStaff
+	return ask ~= nil and ask()
+end
+FoodBus.grillCoverSeconds = WorkConfig.build(Kit :: WorkConfig.KitView, Plan).CoverSeconds
 
 Hooks.bind({
 	offerable = visit.offerable,

@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DJ panel states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#DEE4EC}a:hover{color:#ffffff}
+button{font-family:inherit;font-weight:500}
+</style>
+</helmet>
+<div style="width: 1280px; height: 1240px; box-sizing: border-box; padding: 28px 40px; background: #0B0C0D; font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; color: #DEE4EC; font-size: 12px; display: grid; grid-template-columns: 358px minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-content: start;">
+
+<div style="display: flex; flex-direction: column; gap: 10px; grid-column: 1; grid-row: 1 / span 3;">
+<span style="color: rgba(222,228,236,.5);">LOAD opens this list over its own deck column, 358 px wide, and its waveform lane. About 4 rows show, then it scrolls (drawn unclipped here). Tap a row to load it. B on a pad, or LOAD again, closes it. BPMs come from the band-log run.</span>
+<div role="listbox" aria-label="Load to deck B" style="width: 358px; padding: 12px 14px; box-sizing: border-box; background: rgba(20,22,24,.85); border: 2px solid rgba(222,228,236,.3); border-radius: 12px; text-transform: uppercase; letter-spacing: 0.04em; display: flex; flex-direction: column; gap: 4px;">
+<div style="display: flex; align-items: center; height: 44px; gap: 10px;"><span style="font-size: 14px; flex-grow: 1;">LOAD TO DECK B</span><span style="color: rgba(222,228,236,.5);">A IS 122.0</span></div>
+<sc-for list="{{tracks}}" as="tr" hint-placeholder-count="6">
+<div role="option" style="height: 44px; box-sizing: border-box; padding: 6px 10px; border-radius: 12px; display: flex; flex-direction: column; justify-content: center; white-space: nowrap;">
+<span style="line-height: 16px; overflow: hidden; text-overflow: ellipsis;">{{tr.title}}</span>
+<span style="line-height: 16px; color: rgba(222,228,236,.5);">{{tr.sub}}</span>
+</div>
+</sc-for>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px;">
+<span style="color: rgba(222,228,236,.5);">LOAD on a deck that is on air: LOAD lights and the name row reads LOAD AGAIN TO REPLACE for 2 s in place of the air tag and title. Drawn at the real 358 px deck column.</span>
+<div style="align-self: flex-start; padding: 12px 16px; box-sizing: border-box; background: rgba(20,22,24,.85); border: 2px solid rgba(222,228,236,.3); border-radius: 12px; text-transform: uppercase; letter-spacing: 0.04em;">
+<div style="width: 358px; display: flex; gap: 12px;">
+<div aria-label="Tempo fader A" style="width: 44px; display: flex; justify-content: center;"><div style="width: 12px; border-radius: 6px; background: rgba(222,228,236,.06); border: 1px solid rgba(222,228,236,.2);"></div></div>
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px;">
+<div style="display: flex; align-items: center; gap: 10px; height: 20px; white-space: nowrap;"><span style="font-size: 14px;">DECK A</span><span>LOAD AGAIN TO REPLACE</span></div>
+<div style="display: flex; gap: 12px; height: 20px; align-items: center; white-space: nowrap;"><span>BPM <span style="font-size: 14px;">122.0</span></span><span>TEMPO <span style="font-size: 14px;">+0.0%</span></span><span style="color: rgba(222,228,236,.5);">1:58 / -0:16</span></div>
+<div aria-label="Track overview" style="height: 14px; display: flex; align-items: center; gap: 1px;"><sc-for list="{{over}}" as="o" hint-placeholder-count="128"><div style="flex: 1 1 0; height: {{o.h}}px; background: {{o.c}};"></div></sc-for></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 112px; gap: 6px;"><button type="button" style="height: 44px; border-radius: 22px; border: 2px solid #DEE4EC; background: transparent; color: #DEE4EC; font-size: 12px; letter-spacing: 0.02em;">LOAD</button><button type="button" style="height: 44px; border-radius: 22px; border: 2px solid rgba(222,228,236,.4); background: transparent; color: rgba(222,228,236,.5); font-size: 12px; letter-spacing: 0.02em;">CUE</button><button type="button" style="height: 44px; border-radius: 22px; border: 2px solid #DEE4EC; background: transparent; color: #DEE4EC; font-size: 12px; letter-spacing: 0.02em;">PLAY</button></div>
+</div>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px;">
+<span style="color: rgba(222,228,236,.5);">An active loop: lit ring. The loop region is shaded on the waveform lane between two lit edges (Main, lane A).</span>
+<div style="width: 112px;"><button type="button" style="height: 44px; border-radius: 22px; border: 2px solid #DEE4EC; background: transparent; color: #DEE4EC; font-size: 12px; letter-spacing: 0.02em; width: 112px;">LOOP 8</button></div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px;">
+<span style="color: rgba(222,228,236,.5);">SYNC out of reach: the BPM readout flashes once.</span>
+<div style="display: flex; align-items: center; gap: 16px; text-transform: uppercase;">
+<span>BPM <span style="font-size: 14px; padding: 2px 6px; border-radius: 6px; background: #DEE4EC; color: #121212;">138.9</span></span>
+<button type="button" style="height: 44px; border-radius: 22px; border: 2px solid rgba(222,228,236,.4); background: transparent; color: rgba(222,228,236,.5); font-size: 12px; letter-spacing: 0.02em; padding: 0 20px;">SYNC</button>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px;">
+<span style="color: rgba(222,228,236,.5);">B2B, the host's panel: deck B, its tempo fader and channel B belong to the guest and are unavailable here. The crossfader is shared, last move wins.</span>
+<div style="padding: 12px 16px; box-sizing: border-box; background: rgba(20,22,24,.85); border: 2px solid rgba(222,228,236,.3); border-radius: 12px; text-transform: uppercase; letter-spacing: 0.04em; display: flex; flex-direction: column; gap: 8px;">
+<div style="display: flex; align-items: center; gap: 10px; height: 20px;"><span style="font-size: 14px;">DECK B JOON</span><span style="padding: 0 8px; border-radius: 10px; border: 2px solid rgba(222,228,236,.4); color: rgba(222,228,236,.5);">IN MIX</span></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 112px; gap: 6px;"><button type="button" disabled style="height: 44px; border-radius: 22px; border: 2px solid rgba(222,228,236,.2); background: transparent; color: rgba(222,228,236,.2); font-size: 12px; letter-spacing: 0.02em;">LOAD</button><button type="button" disabled style="height: 44px; border-radius: 22px; border: 2px solid rgba(222,228,236,.2); background: transparent; color: rgba(222,228,236,.2); font-size: 12px; letter-spacing: 0.02em;">CUE</button><button type="button" disabled style="height: 44px; border-radius: 22px; border: 2px solid rgba(222,228,236,.2); background: transparent; color: rgba(222,228,236,.2); font-size: 12px; letter-spacing: 0.02em;">PLAY</button></div>
+<div style="display: flex; align-items: flex-end; gap: 8px;"><div style="display: flex; flex-direction: column; align-items: center; gap: 2px;"><div style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(222,228,236,.2); position: relative; box-sizing: border-box;"><div style="position: absolute; left: 19px; top: 4px; width: 2px; height: 14px; background: rgba(222,228,236,.2);"></div></div><span style="color: rgba(222,228,236,.2);">HIGH</span></div><div style="display: flex; flex-direction: column; align-items: center; gap: 2px;"><div style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(222,228,236,.2); position: relative; box-sizing: border-box;"><div style="position: absolute; left: 19px; top: 4px; width: 2px; height: 14px; background: rgba(222,228,236,.2);"></div></div><span style="color: rgba(222,228,236,.2);">MID</span></div><div style="display: flex; flex-direction: column; align-items: center; gap: 2px;"><div style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(222,228,236,.2); position: relative; box-sizing: border-box;"><div style="position: absolute; left: 19px; top: 4px; width: 2px; height: 14px; background: rgba(222,228,236,.2);"></div></div><span style="color: rgba(222,228,236,.2);">LOW</span></div><div style="display: flex; flex-direction: column; align-items: center; gap: 2px;"><div style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(222,228,236,.2); position: relative; box-sizing: border-box;"><div style="position: absolute; left: 19px; top: 4px; width: 2px; height: 14px; background: rgba(222,228,236,.2);"></div></div><span style="color: rgba(222,228,236,.2);">FILTER</span></div><span style="flex-grow: 1;"></span><div aria-label="B channel fader, unavailable" style="width: 44px; height: 62px; display: flex; flex-direction: column; align-items: center; gap: 2px;"><div style="position: relative; flex-grow: 1; width: 12px; border-radius: 6px; border: 1px solid rgba(222,228,236,.2);"><div style="position: absolute; left: -16px; top: 30%; width: 44px; height: 16px; border-radius: 4px; background: #141618; border: 2px solid rgba(222,228,236,.2); box-sizing: border-box;"></div></div><span style="color: rgba(222,228,236,.2);">B</span></div><div aria-label="TEMPO fader B, unavailable" style="width: 44px; height: 62px; display: flex; flex-direction: column; align-items: center; gap: 2px;"><div style="position: relative; flex-grow: 1; width: 12px; border-radius: 6px; border: 1px solid rgba(222,228,236,.2);"><div style="position: absolute; left: -16px; top: 30%; width: 44px; height: 16px; border-radius: 4px; background: #141618; border: 2px solid rgba(222,228,236,.2); box-sizing: border-box;"></div></div><span style="color: rgba(222,228,236,.2);">TEMPO</span></div></div>
+<div aria-label="Crossfader, live" style="display: flex; align-items: center; gap: 10px; height: 44px;"><span>A</span><div style="position: relative; flex-grow: 1; height: 12px; border-radius: 6px; background: rgba(222,228,236,.06); border: 1px solid rgba(222,228,236,.2);"><div style="position: absolute; top: -16px; left: 44%; width: 22px; height: 44px; border-radius: 4px; background: #141618; border: 2px solid #DEE4EC; box-sizing: border-box;"></div></div><span>B</span></div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px;">
+<span style="color: rgba(222,228,236,.5);">Handover, called up: your last song is on air and JOON has 45 s to take the decks. The on-air deck stays live; the other deck locks once it is inaudible.</span>
+<div style="padding: 12px 16px; box-sizing: border-box; background: rgba(20,22,24,.85); border: 2px solid rgba(222,228,236,.3); border-radius: 12px; text-transform: uppercase; letter-spacing: 0.04em; display: flex; flex-direction: column; gap: 8px;">
+<div style="display: flex; align-items: center; gap: 10px; height: 20px;"><span style="font-size: 14px;">DECK A</span><span style="padding: 0 8px; border-radius: 10px; border: 2px solid #DEE4EC;">ON AIR</span></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 112px; gap: 6px;"><button type="button" style="height: 44px; border-radius: 22px; border: 2px solid rgba(222,228,236,.4); background: transparent; color: rgba(222,228,236,.5); font-size: 12px; letter-spacing: 0.02em;">CUE</button><button type="button" style="height: 44px; border-radius: 22px; border: 2px solid #DEE4EC; background: transparent; color: #DEE4EC; font-size: 12px; letter-spacing: 0.02em;">PLAY</button><button type="button" style="height: 44px; border-radius: 22px; border: 2px solid rgba(222,228,236,.4); background: transparent; color: rgba(222,228,236,.5); font-size: 12px; letter-spacing: 0.02em;">LOOP 8</button></div>
+<div style="display: flex; align-items: center; height: 20px;"><span style="font-size: 14px;">DECK B</span></div>
+<div style="display: grid;"><button type="button" disabled style="height: 44px; border-radius: 22px; border: 2px solid rgba(222,228,236,.2); background: transparent; color: rgba(222,228,236,.2); font-size: 12px; letter-spacing: 0.02em;">NEXT DJ</button></div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px;">
+<span style="color: rgba(222,228,236,.5);">Handover, taken: the whole mixer passes to JOON and your panel is read-only until your song ends or JOON's first song is on air.</span>
+<div style="padding: 12px 16px; box-sizing: border-box; background: rgba(20,22,24,.85); border: 2px solid rgba(222,228,236,.3); border-radius: 12px; text-transform: uppercase; letter-spacing: 0.04em; display: flex; flex-direction: column; gap: 8px;">
+<span style="font-size: 14px; height: 20px; line-height: 20px;">JOON HAS THE DECKS</span>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 112px; gap: 6px;"><button type="button" disabled style="height: 44px; border-radius: 22px; border: 2px solid rgba(222,228,236,.2); background: transparent; color: rgba(222,228,236,.2); font-size: 12px; letter-spacing: 0.02em;">CUE</button><button type="button" disabled style="height: 44px; border-radius: 22px; border: 2px solid rgba(222,228,236,.2); background: transparent; color: rgba(222,228,236,.2); font-size: 12px; letter-spacing: 0.02em;">PLAY</button><button type="button" disabled style="height: 44px; border-radius: 22px; border: 2px solid rgba(222,228,236,.2); background: transparent; color: rgba(222,228,236,.2); font-size: 12px; letter-spacing: 0.02em;">LOOP 8</button></div>
+<div aria-label="Crossfader, read-only" style="display: flex; align-items: center; gap: 10px; height: 44px; color: rgba(222,228,236,.2);"><span>A</span><div style="position: relative; flex-grow: 1; height: 12px; border-radius: 6px; border: 1px solid rgba(222,228,236,.2);"><div style="position: absolute; top: -16px; left: 44%; width: 22px; height: 44px; border-radius: 4px; background: #141618; border: 2px solid rgba(222,228,236,.2); box-sizing: border-box;"></div></div><span>B</span></div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px;">
+<span style="color: rgba(222,228,236,.5);">Skipped by a vote: the turn-end card, then 15 minutes off the line.</span>
+<div style="padding: 16px 20px; box-sizing: border-box; background: rgba(20,22,24,.85); border: 2px solid rgba(222,228,236,.3); border-radius: 12px; text-transform: uppercase; letter-spacing: 0.04em; display: flex; flex-direction: column; gap: 10px;">
+<div style="display: flex; align-items: baseline; gap: 12px;"><span style="font-size: 18px;">SKIPPED</span><span style="color: rgba(222,228,236,.5);">JOBS +5 MOON</span></div>
+<div style="height: 1px; background: rgba(222,228,236,.18);"></div>
+<div style="display: flex; justify-content: space-between;"><span>SHIFT</span><span>NONE</span></div>
+<button type="button" disabled style="height: 44px; border-radius: 22px; border: 2px solid rgba(222,228,236,.2); background: transparent; color: rgba(222,228,236,.2); font-size: 12px; letter-spacing: 0.02em;">DJ LINE BACK IN 14:20</button>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px;">
+<span style="color: rgba(222,228,236,.5);">WORK panel chip, DJ role locked.</span>
+<div style="padding: 20px; box-sizing: border-box; background: rgba(20,22,24,.85); border: 2px solid rgba(222,228,236,.3); border-radius: 12px; text-transform: uppercase; letter-spacing: 0.04em; display: flex; flex-direction: column; gap: 16px;">
+<span style="font-size: 14px; white-space: nowrap;">JOIN DJ LINE</span>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;"><button type="button" style="height: 44px; border-radius: 22px; border: 2px solid rgba(222,228,236,.4); background: transparent; color: rgba(222,228,236,.5); font-size: 12px; letter-spacing: 0.02em;">UNLOCK 2,500 MOON</button><button type="button" style="height: 44px; border-radius: 22px; border: 2px solid rgba(222,228,236,.4); background: transparent; color: rgba(222,228,236,.5); font-size: 12px; letter-spacing: 0.02em;">DJ PASS 299</button></div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px;">
+<span style="color: rgba(222,228,236,.5);">While barred after a skip: the WORK chip, and the booth's world prompt with no key.</span>
+<div style="padding: 20px; box-sizing: border-box; background: rgba(20,22,24,.85); border: 2px solid rgba(222,228,236,.3); border-radius: 12px; text-transform: uppercase; letter-spacing: 0.04em; display: flex; flex-direction: column; gap: 16px;">
+<span style="font-size: 14px; white-space: nowrap;">JOIN DJ LINE</span>
+<div style="display: grid;"><button type="button" disabled style="height: 44px; border-radius: 22px; border: 2px solid rgba(222,228,236,.2); background: transparent; color: rgba(222,228,236,.2); font-size: 12px; letter-spacing: 0.02em;">BACK IN 14:20</button></div>
+</div>
+<div style="align-self: flex-start; height: 52px; box-sizing: border-box; padding: 0 20px; display: flex; align-items: center; background: rgba(20,22,24,.85); border: 2px solid rgba(222,228,236,.3); border-radius: 26px; text-transform: uppercase; letter-spacing: 0.04em; font-size: 14px; color: rgba(222,228,236,.5);">DJ LINE BACK IN 14:20</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px; grid-column: 1 / span 3;">
+<span style="color: rgba(222,228,236,.5);">Gamepad hint row, only while a gamepad is in use. A cap is one real control.</span>
+<div style="display: flex; align-items: center; gap: 10px; color: rgba(222,228,236,.5); text-transform: uppercase; white-space: nowrap;">
+<sc-for list="{{pad}}" as="p" hint-placeholder-count="17">
+<sc-if value="{{p.isCap}}" hint-placeholder-val="{{true}}"><span style="min-width: 28px; height: 28px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; border-radius: 6px; border: 2px solid rgba(222,228,236,.5); color: #DEE4EC;">{{p.t}}</span></sc-if>
+<sc-if value="{{p.isWord}}" hint-placeholder-val="{{false}}"><span style="margin-right: 10px;">{{p.t}}</span></sc-if>
+</sc-for>
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1240}}'>
+class Component extends DCLogic {
+  over(seed, upto) {
+    const out = [];
+    let s = seed;
+    for (let i = 0; i < 128; i++) {
+      s = (s * 9301 + 49297) % 233280;
+      out.push({ h: Math.round(4 + (s / 233280) * 10), c: i < upto ? 'rgba(222,228,236,.2)' : 'rgba(222,228,236,.5)' });
+    }
+    return out;
+  }
+  renderVals() {
+    const pad = [];
+    const cap = (t) => pad.push({ isCap: true, t });
+    const word = (t) => pad.push({ isWord: true, t });
+    cap('D-PAD'); word('MOVE'); cap('A'); word('PRESS'); cap('RS'); word('ADJUST'); cap('LT'); cap('RT'); word('CROSSFADER');
+    cap('X'); word('CUE'); cap('Y'); word('PLAY'); cap('LB'); word('FINE'); cap('B'); word('CLOSE');
+    return {
+      over: this.over(11, 113),
+      tracks: [
+        { title: 'DEEP HOTEL LOBBY', sub: '122 BPM | 2:14 | ON DECK A' },
+        { title: 'SMOOTH HORIZON', sub: '[BPM] BPM | 3:11 | REACH' },
+        { title: 'AFTERHOURS', sub: '[BPM] BPM | 3:00 | REACH' },
+        { title: 'SERENITY BAY', sub: '[BPM] BPM | 4:15 | PLAYED | REACH' },
+        { title: 'MESMERIZE', sub: '[BPM] BPM | 4:08 | PARTY' },
+        { title: 'MOON', sub: '[BPM] BPM | 3:20 | PLAYED | PARTY | REACH' }
+      ],
+      pad
+    };
+  }
+}
+</script>
+</body>
+</html>
