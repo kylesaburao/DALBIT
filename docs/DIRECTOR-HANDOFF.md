@@ -31,6 +31,13 @@ holds NEEDLE, the roof and the Stadium.
   gate, Rust which_suites and hold file (kit finishes; no seoul-core). Not started: tower interiors and anything
   else queued below. **Changed later the same evening (the user): expedite b4; all future work is based on the Rust tooling;
   the Rust seoul rewrite starts now** (rules.md "Tooling is Rust").
+- **Parallel push (the user, 2026-11-11 night, on a usage reset: "expedite and parallelize for thoroughness and clear
+  improvements"):** new builder **b5** (no test place) owns the Rust seoul rewrite and then the other generators (brief 62
+  items 3 and 5); b4 keeps the tools (fast gate, Rust which_suites, hold file, mjob). b2 (fresh) lands the train d32db22d
+  and towerfix2 49224d1ec (my calls in brief 60: TRIM locked whole, 24-stud chamfer samples), then a Towers turn; b3
+  (fresh) the split, ribfill, main-green fixes. Four Fable analysts (read-only, reports in my scratchpad
+  `fable-{seoul,landing,generators,process}-efficiency.md`): seoul and generators go to b5 and b4, landing to b4,
+  process to me (cuts to the rule docs are mine to write).
 - **Next session's list (not this one):** brief 61 item 140 (the user, via gameplay c1f5c259f): "support DJ in ECLIPSE and
   HANMADANG. The light system should still somehow work with mixing." A design round with the user before any build (the
   saved shows are this side's); gameplay's blend options are in brief 61 item 140. The stadium was never ruled NPC-only
