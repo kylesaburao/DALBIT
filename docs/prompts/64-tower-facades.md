@@ -99,3 +99,11 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
     geometry now"): `docs/detail-notes/64/facade-3d.html` is the accepted design; the game build matches it
     (`docs/ops/rules.md` "Building in the place"). The colours stay ORIGINAL (today's Kit Palette) until the user picks
     a palette (item 16); the study's later lighting and swatch fix changes no geometry.
+19. **Palette 01, Moonlit Seoul** (the user, 2026-11-11, on the study's true-colour version 6: "Take Moonlit Seoul
+    color"): the towers take palette 01 of `docs/detail-notes/64/colour-handoff.md`, exactly as the study's proposed set
+    shows it at 01. That covers concrete, oak, steel, giwa, glass, warm rooms and seal, plus one signature metal per
+    tower placed as the study places it: GUST titanium, NEEDLE aged bronze (its fins' nose edges included; the flank
+    panels, ribs and shaft junction stay black), SKY GATE muted brass. The user's word unfreezes these values for the
+    three towers only. Where a Kit entry the towers use is shared with another building (the stadium, the district),
+    the towers get their own entries at the 01 values and the shared entry is unchanged. Surfaces the palette doesn't
+    name (paving, planting, water, balustrade glass) keep their ORIGINAL colours.

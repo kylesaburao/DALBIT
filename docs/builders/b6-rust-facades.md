@@ -36,9 +36,9 @@ arranges one for the look).
    FAILs block, and there are no fix-up loops.
 3. **Structure:** `DalbitSeoul` and its sections are Folders, and each element is its own Model. Every part is locked
    except the lights and the planting (the hover-lag fix).
-4. **Materials:** the colours are ORIGINAL, from today's frozen `Kit.Palette` and `Kit.Finish`. The plan maps every study
-   material to a Kit entry. A study material with no Kit entry is listed for the user; there is no new Palette entry
-   without the user's word.
+4. **Materials:** palette 01, Moonlit Seoul (brief 64 item 19): the study's proposed set at 01, signature metals
+   included. The plan maps every study material to a Kit entry. A tower-only entry at the 01 value replaces any entry
+   shared with another building, and the plan lists each new or changed entry.
 5. **Carry towerfix2:** carry the Python changes it lands (brief 60's director's calls, its section "NEEDLE through the
    stadium roof", and the lock flags). b2 sends the shas when it lands.
 6. **Part count:** the plan gives the parts per tower against today's Towers section (MOONLIGHT is at 404,612 parts).
