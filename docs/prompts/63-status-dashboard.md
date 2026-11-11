@@ -39,6 +39,11 @@ described". Owner b4 (`docs/builders/b4-rust.md`), built beside brief 62's quick
 5. **The page:** "Needs you" at the top; one lane per director, then per builder, with each task's state, stage n of N,
    elapsed, age of the last update, branch or sha and log path; machine (load, free pool slots, hold, regeneration);
    places (each serve and its sha); main (latest commits, known red suites).
+   **Look** (the user, 2026-11-11: "dont make it look visually flashy like gradients or 'LLM stray text that
+   overexplains or gives disclaimers'. this is a functional engineering dashboard"): plain dense tables, one monospace
+   font, system colours with state shown by a short word plus at most one muted colour (no gradients, shadows, cards,
+   icons, emoji or animation); labels are single words or ids; no explanatory sentences, tips, captions or disclaimers
+   anywhere on the page; times as absolute clock times and durations (`12m04s`).
 6. **The rule** after it lands: a task starts and ends with `mcheck` (`BUILDER.md` "Reporting" points here); builders
    still report to their director.
 
