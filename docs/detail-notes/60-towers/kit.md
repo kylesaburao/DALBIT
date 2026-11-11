@@ -149,7 +149,7 @@ Proposed by b2 (question 5 for the densities):
 | FRAME_W | 1.5 | the screen's bronze frame |
 | NIGHT_PANEL_H | 40 | three 4 m storeys: the screens light by the city's floor lines in this step |
 | NIGHT_DARK_SHARE | 0.15 | "most slots warm, a few dark" (item 11) |
-| BAND_LIFT, BAND_LIFT_RUN, BAND_TIP | 15, 100, 15 | the roof stone's law scaled to a fascia |
+| BAND_LIFT, BAND_LIFT_RUN, BAND_TIP | 25, 120, 15 | the accepted massing K's band corners |
 | EAVE_SEGS | 5 | segments per side of a corner |
 | EDGE_BRONZE_H, EDGE_BRONZE_D | 2, 1 | the bronze edge on the lifted top |
 | BRACKET_TIERS, BRACKET_STEP, BRACKET_TIER_H | 3, 2, 6 | three stepped arms reaching the band's proud face |
