@@ -16,6 +16,11 @@
 -- (streamed out) has its connections disconnected and its preload dropped; it is followed afresh when it is back.
 -- A zone with a CROSSFADE set (SoundSync's Crossfade_<zone>) overlaps its tracks: MusicFade lays the old track's tail under
 -- the new one, called at the start of every sync.
+-- A zone handed to a player DJ's decks (SoundSync's Handed_<zone> true, for the player's Zone; Playlists.hand) is left
+-- stopped: its copy stops, its next track's preload is dropped as the hand arrives, and MusicFade forgets it, so the
+-- release's track starts with no tail of the old. After the release it stays stopped until the player shows a new
+-- TrackStart or asset (Transport.held), so the old track is never restarted whichever attribute arrives first. Each sync
+-- runs on a change of Handed_<zone> too.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitSound.MusicSync. Mirror of
 -- studio/sound/client/MusicSync.client.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
@@ -24,13 +29,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 -- the names module's own name: the one name this script needs before it has the names
 local SOUND_NAMES = "SoundNames"
 type SoundNamesT = typeof(require(script.Parent.SoundNames))
-type TransportT = typeof(require(script.Parent.Transport))
 local MusicFade = require(script.Parent.MusicFade)
 local folder = script.Parent :: Instance
 local N = require(folder:WaitForChild(SOUND_NAMES)) :: SoundNamesT
 
 local config = ReplicatedStorage:WaitForChild(N.Inst.SoundSync)
-local Transport = require(folder:WaitForChild(N.Module.Transport)) :: TransportT
+local Transport = require(script.Parent.Transport)
 local crossfade = MusicFade.new(config)
 
 -- Roblox's property names this script follows on a player (properties, not names the sound system owns)
@@ -51,7 +55,35 @@ local function state(player: AudioPlayer)
 	}
 end
 
-local function sync(player: AudioPlayer)
+-- whether the player's zone is handed to a player DJ's decks
+local function handed(player: AudioPlayer): boolean
+	local zone = player:GetAttribute(N.Attr.Zone)
+	return type(zone) == "string" and config:GetAttribute(N.Prefix.Handed .. zone) == true
+end
+
+-- one followed player: its connections, the silent player loading its NextAsset and, through a hand-over, the track
+-- its copy had (Transport.held)
+type Followed = { connections: { RBXScriptConnection }, preload: AudioPlayer?, mark: Transport.Mark? }
+
+-- true (its copy stopped) while the player's zone is handed, or its release's track hasn't arrived
+local function hold(player: AudioPlayer, f: Followed): boolean
+	local start = player:GetAttribute(N.Attr.TrackStart)
+	local seen = { start = if type(start) == "number" then start else nil, asset = player.Asset }
+	local held, mark = Transport.held(handed(player), f.mark, seen)
+	f.mark = mark
+	if held then
+		crossfade.forget(player)
+		if player.IsPlaying then
+			player:Stop()
+		end
+	end
+	return held
+end
+
+local function sync(player: AudioPlayer, f: Followed)
+	if hold(player, f) then
+		return
+	end
 	crossfade.observe(player) -- a CROSSFADE zone's new track gets the old one's tail (MusicFade)
 	local stop, play, seek = Transport.client(state(player))
 	if stop then
@@ -69,11 +101,10 @@ local function sync(player: AudioPlayer)
 	end
 end
 
--- one followed player: its connections and the silent player loading its NextAsset
-type Followed = { connections: { RBXScriptConnection }, preload: AudioPlayer? }
-
 -- players followed now, each until it loses the tag or leaves this client
 local followed: { [Instance]: Followed } = {}
+-- the players warned of as having no Zone, by full name
+local warnedZone: { [string]: boolean } = {}
 
 local function follow(instance: Instance)
 	if followed[instance] ~= nil then
@@ -88,10 +119,10 @@ local function follow(instance: Instance)
 		return
 	end
 	local player = instance :: AudioPlayer
-	local f: Followed = { connections = {}, preload = nil }
+	local f: Followed = { connections = {}, preload = nil, mark = nil }
 	followed[player] = f
 	local function again()
-		sync(player)
+		sync(player, f)
 	end
 	local function on(signal: RBXScriptSignal, callback: () -> ())
 		table.insert(f.connections, signal:Connect(callback))
@@ -115,10 +146,27 @@ local function follow(instance: Instance)
 			preload:Destroy()
 			f.preload = nil
 		end
-		sync(player)
+		sync(player, f)
 	end)
 	on(player:GetPropertyChangedSignal(IS_PLAYING), again)
-	sync(player)
+	local zone = player:GetAttribute(N.Attr.Zone)
+	if type(zone) == "string" then
+		on(config:GetAttributeChangedSignal(N.Prefix.Handed .. zone), function()
+			if handed(player) and f.preload ~= nil then
+				f.preload:Destroy() -- the next track the house had loading won't play
+				f.preload = nil
+			end
+			sync(player, f)
+		end)
+	elseif warnedZone[player:GetFullName()] == nil then
+		warnedZone[player:GetFullName()] = true -- once per player: it can stream out and in again
+		warn(
+			"DalbitSound.MusicSync: "
+				.. player:GetFullName()
+				.. " has no Zone; a hand-over to a player DJ won't stop it"
+		)
+	end
+	sync(player, f)
 end
 
 local function unfollow(instance: Instance)

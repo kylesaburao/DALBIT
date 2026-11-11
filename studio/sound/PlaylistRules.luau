@@ -1,12 +1,16 @@
 --!strict
 -- The zone playlists' transport state machine (README section 14): pure Luau, plain values, so the server's Playlists
 -- applies its answers to the player and the offline tests (studio/sound/tests/playlistrules.luau) drive it. It holds no
--- state: each call takes a zone's deck (the key playing, its TrackStart, its length, PausedAt) and returns what to do.
+-- state: each call takes a zone's deck (the key playing, its TrackStart, its length, PausedAt, whether a player DJ's
+-- decks have it) and returns what to do.
 -- The arithmetic is DalbitSound.Transport's, handed in once (PlaylistRules.new), since this module sits on the server
 -- and Transport in ReplicatedStorage.
 --   PlaylistRules.Act.<a>          -- what a staff call does: None (nothing, silently), Warn (skipped, with a warning),
---                                  -- Hold (move the held place), Play (play on from an offset), Carry (the track
---                                  -- playing carries on, its next drawn again) or Advance (the next starts now)
+--                                  -- Hold (move the held place; for a hand, the zone is handed), Play (play on from an
+--                                  -- offset), Carry (the track playing carries on, its next drawn again), Advance (the
+--                                  -- next starts now; for a release, the next drawn starts at the hand-back), Refuse
+--                                  -- (a player DJ's decks have the zone: refused, with a warning) or Wait (a list
+--                                  -- change while handed: the list is taken, and nothing starts until the release)
 --   rules.volumeKey(own, key)      -- the Kit.Sound.Assets entry `key` plays at in a zone whose own list is `own`: its
 --                                  -- own on that list, else the zone's built track's (own[1])
 --   rules.resuming(deck, key, offset) -- whether a start of `key` `offset` seconds in carries on the track playing, so
@@ -17,12 +21,22 @@
 --   rules.carry(start, length, hasNext, now, pressLead) -- the next track's start once it has loaded, near the end of
 --                                  -- the one that started at `start`: at the end, else (loaded late) one reach on; and
 --                                  -- whether NextStart is published again (a loaded next that moved)
---   rules.pause(deck, now)         -- None while already paused, Warn with nothing playing, else Hold and PausedAt
---   rules.resume(deck)             -- None unless paused, else Play from PausedAt
---   rules.seek(deck, seconds)      -- Warn with nothing playing or no number, else the place (Transport.seek) and Hold
---                                  -- while paused, Play otherwise
---   rules.setList(deck, keys)      -- Warn for an empty list; Carry while the track playing is on the new list and not
---                                  -- paused; else Advance
+--   rules.pause(deck, now)         -- Refuse while handed, None while already paused, Warn with nothing playing, else
+--                                  -- Hold and PausedAt
+--   rules.resume(deck)             -- Refuse while handed, None unless paused, else Play from PausedAt
+--   rules.seek(deck, seconds)      -- Refuse while handed, Warn with nothing playing or no number, else the place
+--                                  -- (Transport.seek) and Hold while paused, Play otherwise
+--   rules.setList(deck, keys)      -- Warn for an empty list; Wait while handed; Carry while the track playing is on the
+--                                  -- new list and not paused; else Advance
+--   rules.refuses(deck)            -- whether a player DJ's decks have the zone, so a skip, pick or staff verb is refused
+--   rules.hand(deck, now)          -- Refuse while already handed; else Hold with the track the zone had on, for the
+--                                  -- decks to take over: its key and its TrackStart (a paused track's start as a resume
+--                                  -- would set it now), both nil while nothing of its list plays (the built track
+--                                  -- looping)
+--   rules.release(deck, endsAt)    -- Warn unless handed with a finite end time (server seconds), else Advance
+--   rules.releaseAt(endsAt, fade, now, pressLead) -- the server time the house's next track starts once loaded on a
+--                                  -- release: `fade` seconds before the decks' end, under its last seconds; one reach
+--                                  -- on when that has passed (Transport.nextAt)
 -- ModuleScript at ServerScriptService.DalbitSound.PlaylistRules. Mirror of studio/sound/PlaylistRules.luau in the
 -- project folder.
 local PlaylistRules = {}
@@ -30,7 +44,7 @@ local PlaylistRules = {}
 -- the arithmetic Transport provides (a type only: the module itself is handed to new)
 type Transport = typeof(require(game.ReplicatedStorage.DalbitSound.Transport))
 
-export type ActName = "None" | "Warn" | "Hold" | "Play" | "Carry" | "Advance"
+export type ActName = "None" | "Warn" | "Hold" | "Play" | "Carry" | "Advance" | "Refuse" | "Wait"
 
 PlaylistRules.Act = table.freeze({
 	None = "None" :: ActName,
@@ -39,16 +53,19 @@ PlaylistRules.Act = table.freeze({
 	Play = "Play" :: ActName,
 	Carry = "Carry" :: ActName,
 	Advance = "Advance" :: ActName,
+	Refuse = "Refuse" :: ActName,
+	Wait = "Wait" :: ActName,
 })
 local Act = PlaylistRules.Act
 
 -- a zone's transport: the key playing (now), its TrackStart (start), its length (nil while the built track loops) and
--- PausedAt (paused, nil while playing)
+-- PausedAt (paused, nil while playing) and whether a player DJ's decks have it (handed: true, else nil)
 export type Deck = {
 	now: string?,
 	start: number?,
 	length: number?,
 	paused: number?,
+	handed: boolean?,
 }
 
 -- a track starting (rules.play)
@@ -67,6 +84,10 @@ export type Rules = {
 	resume: (deck: Deck) -> (ActName, number?),
 	seek: (deck: Deck, seconds: unknown) -> (ActName, number?),
 	setList: (deck: Deck, keys: { string }) -> ActName,
+	refuses: (deck: Deck) -> boolean,
+	hand: (deck: Deck, now: number) -> (ActName, string?, number?),
+	release: (deck: Deck, endsAt: unknown) -> ActName,
+	releaseAt: (endsAt: number, fade: number, now: number, pressLead: number) -> number,
 }
 
 function PlaylistRules.new(transport: Transport): Rules
@@ -99,7 +120,14 @@ function PlaylistRules.new(transport: Transport): Rules
 		return at, hasNext and at ~= planned
 	end
 
+	local function refuses(deck: Deck): boolean
+		return deck.handed == true
+	end
+
 	local function pause(deck: Deck, now: number): (ActName, number?)
+		if refuses(deck) then
+			return Act.Refuse, nil
+		end
 		if deck.paused ~= nil then
 			return Act.None, nil
 		end
@@ -111,6 +139,9 @@ function PlaylistRules.new(transport: Transport): Rules
 	end
 
 	local function resume(deck: Deck): (ActName, number?)
+		if refuses(deck) then
+			return Act.Refuse, nil
+		end
 		if deck.paused == nil then
 			return Act.None, nil
 		end
@@ -118,6 +149,9 @@ function PlaylistRules.new(transport: Transport): Rules
 	end
 
 	local function seek(deck: Deck, seconds: unknown): (ActName, number?)
+		if refuses(deck) then
+			return Act.Refuse, nil
+		end
 		local length = deck.length
 		if deck.now == nil or length == nil or type(seconds) ~= "number" then
 			return Act.Warn, nil
@@ -129,6 +163,9 @@ function PlaylistRules.new(transport: Transport): Rules
 	local function setList(deck: Deck, keys: { string }): ActName
 		if #keys == 0 then
 			return Act.Warn
+		end
+		if refuses(deck) then
+			return Act.Wait
 		end
 		local now = deck.now
 		if
@@ -143,6 +180,26 @@ function PlaylistRules.new(transport: Transport): Rules
 		return Act.Advance
 	end
 
+	local function hand(deck: Deck, now: number): (ActName, string?, number?)
+		if refuses(deck) then
+			return Act.Refuse, nil, nil
+		end
+		local key, start, paused = deck.now, deck.start, deck.paused
+		if key == nil or start == nil or deck.length == nil then
+			return Act.Hold, nil, nil
+		end
+		return Act.Hold, key, if paused ~= nil then transport.resume(paused, now) else start
+	end
+
+	local function release(deck: Deck, endsAt: unknown): ActName
+		local finite = type(endsAt) == "number" and endsAt == endsAt and math.abs(endsAt) ~= math.huge
+		return if refuses(deck) and finite then Act.Advance else Act.Warn
+	end
+
+	local function releaseAt(endsAt: number, fade: number, now: number, pressLead: number): number
+		return transport.nextAt(endsAt - fade, now, pressLead)
+	end
+
 	return table.freeze({
 		volumeKey = volumeKey,
 		resuming = resuming,
@@ -152,6 +209,10 @@ function PlaylistRules.new(transport: Transport): Rules
 		resume = resume,
 		seek = seek,
 		setList = setList,
+		refuses = refuses,
+		hand = hand,
+		release = release,
+		releaseAt = releaseAt,
 	})
 end
 

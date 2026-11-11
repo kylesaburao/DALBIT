@@ -5,7 +5,8 @@
 -- and, when they read, requested as the sender through the one request path (its checks there).
 --   SkyCommands.start(deps) -> () -> ()   the commands made; the function returned removes them and their connections
 --     deps.aliases: Kit.Atmosphere.Staff.commands; a command Kit has no alias for takes the sky's own (DroneConfig's
---     Commands for the drone show, LightsRow's for the LIGHTS row), and one with neither is an error.
+--     Commands for the drone show, LightsRow's for the LIGHTS row, HallDj's for the player DJ's REMOVE), and one with
+--     neither is an error.
 --     deps.chat(attribute, rest): the request's value from the words, nil when they don't read.
 --     deps.request(player, attribute, value): the one way a request is applied.
 -- Types: Deps.
@@ -18,6 +19,7 @@ local TextChatService = game:GetService("TextChatService")
 local N = require(ReplicatedStorage.DalbitSky.SkyNames)
 local DroneConfig = require(ReplicatedStorage.DalbitSky.DroneConfig)
 local LightsRow = require(ReplicatedStorage.DalbitSky.LightsRow)
+local HallDj = require(ReplicatedStorage.DalbitSky.HallDj)
 
 export type Deps = {
 	aliases: { [string]: string },
@@ -50,8 +52,10 @@ function SkyCommands.start(deps: Deps): () -> ()
 	end
 	-- each command's alias: Kit's, or the sky's own
 	local ownCommands: { [string]: string } = table.clone(DroneConfig.Commands)
-	for name, alias in LightsRow.Commands :: { [string]: string } do
-		ownCommands[name] = alias
+	for _, own in { LightsRow.Commands, HallDj.Commands } :: { { [string]: string } } do
+		for name, alias in own do
+			ownCommands[name] = alias
+		end
 	end
 	for name, attribute in N.Command :: { [string]: string } do
 		local alias = if deps.aliases[name] ~= nil then deps.aliases[name] else ownCommands[name]
