@@ -7,13 +7,15 @@
 --   ProfileMeshes.session() -> Cache<Template>   the machine's cache (the same one every call): get(id) is the item's
 --                                                template when it is ready, else nil (the parts version is built), and
 --                                                the first get for an id starts the build; fault(id, reason) warns
---                                                once per item
+--                                                once per item; onReady(fn) calls fn(id) when an item's template becomes ready
+--                                                and returns the function that stops the calls
 --   ProfileMeshes.build(meshes) -> { MeshPart }  a template's parts, one per mesh in order, each unparented with its
 --                                                SurfaceAppearance when it has maps; yields; errors (after destroying
 --                                                what it made) when any create call fails
 -- Types: Template (the item's meshes and their MeshParts, parallel), Source (the cache's type).
 -- Creation yields, so nothing waits on it: an item built before its template is ready is the parts version and stays
--- so; items worn, shown or set down after that use the meshes. An item with no CatalogueMeshes entry is silent; an
+-- so; items worn, shown or set down after that use the meshes; the boutique and vitrine rebuild a Model on onReady, and a
+-- MOON shop card builds its preview from the meshes the next time it is drawn. An item with no CatalogueMeshes entry is silent; an
 -- entry whose ids are not all set, or whose build fails, shows its parts version with one warning per item.
 -- Values: the map kinds' CreateSurfaceAppearanceAsync keys are in MAP_KEYS. Owner: the profile (mb1). Pure parts:
 -- ProfileMeshRules and ProfileMeshCache. Offline test: none (Roblox calls only; the Studio play run checks them).

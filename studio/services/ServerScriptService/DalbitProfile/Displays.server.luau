@@ -19,8 +19,8 @@
 --   Prompts: every ProximityPrompt tagged PromptTag gets the Item attribute the MOON panel's SHOP opens at (the client
 --     reads it): a boutique prompt's (its Slot attribute) the slot's first item, the vitrine's (no Slot) the day's
 --     first featured item.
---     An item shown before its mesh template is ready (ProfileMeshes) is its parts version; an unchanged item keeps its
---     Model, so it stays parts until its anchor's item changes.
+--     An item shown before its mesh template is ready (ProfileMeshes) is its parts version; when the template becomes
+--     ready every anchor showing that item is rebuilt from the meshes (the ready signal, no polling).
 -- Script (RunContext Legacy) at ServerScriptService.DalbitProfile.Displays. Mirror of
 -- studio/services/ServerScriptService/DalbitProfile/Displays.server.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
@@ -36,9 +36,12 @@ local folder = ReplicatedStorage:WaitForChild(K.Client.Folder)
 local ProfileRules = require(folder:WaitForChild("ProfileRules"))
 local DisplayRules = require(folder:WaitForChild("DisplayRules"))
 -- the profile folder's modules this script finds by name
-local NAME = table.freeze({ Parts = "ProfileParts", Meshes = "ProfileMeshes" })
+local NAME =
+	table.freeze({ Parts = "ProfileParts", Meshes = "ProfileMeshes", Shared = "DalbitShared", Scope = "Scope" })
 local ProfileParts = require(folder:WaitForChild(NAME.Parts))
 local ProfileMeshes = require(folder:WaitForChild(NAME.Meshes))
+local Scope = require(ReplicatedStorage:WaitForChild(NAME.Shared):WaitForChild(NAME.Scope))
+local scope = Scope.new()
 
 -- the rules' values for the day alone (no star roster needed)
 local R = ProfileRules.new(K, Catalogue, nil)
@@ -201,6 +204,16 @@ CollectionService:GetInstanceRemovedSignal(D.AnchorTag):Connect(later)
 CollectionService:GetInstanceAddedSignal(D.PromptTag):Connect(later)
 
 refresh()
+
+-- an item's mesh template became ready: each anchor showing it as parts is shown again, now from the meshes
+scope:add(ProfileMeshes.session().onReady(function(id: string)
+	for a, s in shown do
+		if s.item == id then
+			clear(a)
+			show(a, id)
+		end
+	end
+end))
 
 -- the day's turn: the vitrine's next six
 while true do

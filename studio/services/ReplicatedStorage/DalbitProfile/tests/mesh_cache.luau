@@ -4,7 +4,8 @@
 -- starting a second create (duplicate asset requests); a request before the build finishes returning something (a
 -- half-built template); a failing create (an error) leaving the item without a final state, retrying every request, or
 -- warning more than once; an item with no entry warning (every parts-only item would spam); an incomplete entry
--- not warning with its reason; fault() repeating its warning. Run from the repo root:
+-- not warning with its reason; fault() repeating its warning; a ready signal that never fires, fires before the template is served, fires twice, fires after disconnect, or
+-- lets one failing listener stop the others or hide its error. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitProfile/tests/mesh_cache.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local ProfileMeshCache = require("../ProfileMeshCache")
@@ -101,6 +102,46 @@ test("fault warns once per item and again for another", function()
 	cache.fault("x", "no liquid")
 	cache.fault("y", "no liquid")
 	check(#r.warns == 2, "one per item")
+end)
+
+test("onReady fires once per item when its template is served, stops after disconnect", function()
+	local r, cache = rig({ a = "m", b = "n" })
+	local seen: { string } = {}
+	local servedAtFire = {}
+	local off = cache.onReady(function(id: string)
+		table.insert(seen, id)
+		servedAtFire[id] = cache.get(id)
+	end)
+	cache.get("a")
+	check(#seen == 0, "not before the build finishes")
+	drain(r)
+	check(#seen == 1 and seen[1] == "a" and servedAtFire.a == "template:a:m", "once, template already served")
+	cache.get("a")
+	check(#seen == 1, "not again on later requests")
+	off()
+	cache.get("b")
+	drain(r)
+	check(#seen == 1, "nothing after disconnect")
+end)
+
+test("a failing build fires no ready; a failing listener warns and the others still run", function()
+	local r, cache = rig({ a = "m", b = "n" })
+	local ran = 0
+	cache.onReady(function()
+		error("listener broke")
+	end)
+	cache.onReady(function()
+		ran += 1
+	end)
+	r.failNext = true
+	cache.get("a")
+	drain(r)
+	check(ran == 0, "a failed build is not ready")
+	r.failNext = false
+	cache.get("b")
+	drain(r)
+	check(ran == 1, "the second listener ran")
+	check(#r.warns == 2 and string.find(r.warns[2], "listener broke", 1, true) ~= nil, "the listener's error is warned")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
