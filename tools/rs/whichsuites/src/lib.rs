@@ -79,7 +79,11 @@
 //! - [`kitmap`] and [`kitreaders`]: Kit's changed blocks and fields, and the suites that read them;
 //! - [`report`] and [`numerics`]: the printed lines and the reminders;
 //! - [`hold`] and [`holdreport`]: the hold and which_suites under it;
-//! - [`discover`]: run_suites.py's suite discovery;
+//! - [`discover`]: run_suites.py's suite discovery, and the run commands past the header it would miss;
+//! - [`closures`]: the walk for another tool (run_suites in Rust, `tools/rs/suites`, its one source of discovery,
+//!   closures and reach): [`closures::Repo`] (the tree and the suites), [`closures::reach`] (what `--reach` prints)
+//!   and [`closures::closures`] (owned closures, with [`consts::FULL_SUITE_FILES`] and [`consts::KIT_FILES`] the
+//!   files every suite and every Kit reader runs on);
 //! - [`diffs`], [`git`] and [`disk`]: git and file access, kept out of the pure core;
 //! - [`py`]: the CPython runtime behaviour the output depends on;
 //! - [`parity`]: the replay of the parity corpus on two builds;
@@ -87,6 +91,7 @@
 
 pub mod analyze;
 pub mod cli;
+pub mod closures;
 pub mod consts;
 pub mod diffs;
 pub mod discover;

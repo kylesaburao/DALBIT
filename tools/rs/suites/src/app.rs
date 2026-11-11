@@ -12,9 +12,8 @@ use common::machine_lock::{
 };
 
 use crate::cli::{self, Args, Parsed, USAGE_EXIT};
-use crate::closure::{self, ClosureSource, Manifest};
+use crate::closure;
 use crate::consts::{FAIL_EXIT, LIST_LINE};
-use crate::discover::{self, Suite};
 use crate::error::Error;
 use crate::hold::{self, HOLD_EXIT};
 use crate::hooks::{CacheHooks, Modes, done_extra};
@@ -23,20 +22,17 @@ use crate::patterns::Patterns;
 use crate::prepare;
 use crate::printer::Printer;
 use crate::procs::Processes;
-use crate::repo::{self, Disk};
+use crate::repo;
 use crate::runner::{ERROR_PREFIX, Run};
+use crate::select::{self, Suite};
 use crate::selftest::{self, FULL_TAKER_MODE, TAKER_MODE};
 use crate::stop;
 use crate::template::fill;
 use crate::timing::{STAGE_LOCK, Timing};
 
-/// The git arguments of the tree a closure walk sees (which_suites.py `repo_tree`).
-const TREE_LISTING: [&str; 4] = ["ls-files", "--cached", "--others", "--exclude-standard"];
 /// Overrides the machine pool's path (`FULL_RUN_LOCK`), so a test of this binary never touches the machine's pool; the
 /// Python has no such override and never needs one.
 pub const POOL_FILE_ENV: &str = "MOONLIGHT_POOL_FILE";
-/// Why there is no closure when no manifest was given.
-const NO_MANIFEST: &str = "no --closures manifest was given";
 
 fn env(name: &str) -> Option<OsString> {
     std::env::var_os(name)
@@ -80,31 +76,9 @@ pub fn main_with(argv: &[String]) -> i32 {
     }
 }
 
-/// The tree's file list a closure walk sees.
-///
-/// # Errors
-/// When git fails.
-pub fn tree_listing(root: &Path) -> Result<Vec<String>, Error> {
-    Ok(repo::git(root, &TREE_LISTING)?.lines().map(str::to_owned).collect())
-}
-
-/// The closure manifest `--closures` names, or why there is none.
-fn load_manifest(args: &Args, root: &Path) -> Result<Manifest, String> {
-    let Some(path) = &args.closures else {
-        return Err(NO_MANIFEST.to_owned());
-    };
-    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let listing = tree_listing(root).map_err(|e| e.to_string())?;
-    Manifest::parse(&text, root, &listing).map_err(|e| e.to_string())
-}
-
-/// The hold's refusal line for this run, or `None` to run.
-fn refusal(
-    args: &Args,
-    discovered: &[Suite],
-    selected: &[&Suite],
-    manifest: &Result<Manifest, String>,
-) -> Option<String> {
+/// The hold's refusal line for this run, or `None` to run. The reach is walked only under a hold that holds a suite,
+/// for an `--only` run, as the Python asks which_suites for it only then.
+fn refusal(args: &Args, root: &Path, patterns: &Patterns, discovered: &[Suite], selected: &[&Suite]) -> Option<String> {
     let path = hold::hold_path(env);
     let held = match hold::read_hold(&path) {
         Ok(None) => return None,
@@ -112,9 +86,8 @@ fn refusal(
         Err(line) => return Some(line),
     };
     let names: Vec<String> = selected.iter().map(|s| s.name.clone()).collect();
-    hold::hold_refusal(&held, !args.only.is_empty(), &names, |names| match manifest {
-        Ok(source) => closure::reach(source as &dyn ClosureSource, discovered, names),
-        Err(why) => Err(why.clone()),
+    hold::hold_refusal(&held, !args.only.is_empty(), &names, |names| {
+        closure::hold_reach(root, patterns, discovered, names)
     })
 }
 
@@ -123,15 +96,14 @@ fn run(args: &Args) -> Result<i32, Error> {
     let root = repo::root_of(&cwd)?;
     std::env::set_current_dir(&root).map_err(|e| Error::io("cd to the repo", e))?;
     let patterns = Patterns::new()?;
-    let disk = Disk::new(&root);
-    let tests = discover::test_files(&repo::studio_files(&root)?);
-    let late = discover::late_command_problems(&patterns, &tests, &disk)?;
+    let found = select::found(&root, &patterns)?;
+    let late = select::late_command_problems(&root, &patterns, &found.tests)?;
     print_lines(&late).map_err(|e| Error::io("stdout", e))?;
     if !late.is_empty() {
         return Ok(FAIL_EXIT);
     }
-    let discovered = discover::discover(&patterns, &tests, &disk)?;
-    let selected = discover::select(&discovered, &args.only, &args.skip);
+    let discovered = found.suites;
+    let selected = select::select(&discovered, &args.only, &args.skip);
     if args.list {
         let lines: Vec<String> = selected
             .iter()
@@ -140,8 +112,7 @@ fn run(args: &Args) -> Result<i32, Error> {
         print_lines(&lines).map_err(|e| Error::io("stdout", e))?;
         return Ok(0);
     }
-    let manifest = load_manifest(args, &root);
-    if let Some(line) = refusal(args, &discovered, &selected, &manifest) {
+    if let Some(line) = refusal(args, &root, &patterns, &discovered, &selected) {
         print_lines(&[line]).map_err(|e| Error::io("stdout", e))?;
         return Ok(HOLD_EXIT);
     }
@@ -165,7 +136,7 @@ fn run(args: &Args) -> Result<i32, Error> {
         known_red: args.known_red,
     };
     let (results, times) = prepare::stores(&root);
-    let keys = prepare::keys(&root, &suites, &manifest, modes);
+    let keys = prepare::keys(&root, &suites, &patterns, modes, args.log.is_some());
     let items = prepare::items(&suites, times.as_ref(), &patterns, &pool);
     let head = if modes.cache { head_state(&root) } else { None };
     let hooks = CacheHooks::new(&suites, keys, results, times, &timing, modes, &root, head);

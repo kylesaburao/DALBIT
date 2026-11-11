@@ -12,9 +12,9 @@ use std::path::Path;
 
 use cache::{Cache, Fingerprint, FingerprintBuilder, Lookup};
 
-use crate::discover::Suite;
 use crate::error::Error;
 use crate::outcome::Outcome;
+use crate::select::Suite;
 
 /// The results' tool folder under `cache/`.
 pub const RESULTS_TOOL: &str = "run_suites";

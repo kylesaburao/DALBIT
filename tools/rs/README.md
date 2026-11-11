@@ -68,7 +68,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `seoul-core` | none (library) | nothing: what every Seoul section crate shares: the archive (typed objects with their source lines, scene constants, lookups), `context_plan.py`'s GROUND_Z, M_PER_STUD and FALL_Z from `datum` with its fingerprints, `Ctx`'s frame helpers, the `seoul_rows` row model element-local on the lattice with its writer, element ids and rows, page assembly in element-id order with the Elements table and the part ledger, the page decoder and element split, per-element compaction and the tolerance table |
 | `spatial` | none (library) | nothing: one deterministic 3D index (a uniform grid over AABBs) for keep-outs and local checks |
 | `suites` | `run_suites`, `run_suites_parity` | `studio/gates/run_suites.py` (not switched yet): runs every offline suite by its header's command on the machine pool, at byte parity, with light suites batched on one slot, a per-suite result cache (off by default) and per-suite times; `run_suites_parity` is its parity and replay harness |
-| `whichsuites` | `which_suites` (run through `bin/which_suites`), `which_suites_parity` | `studio/gates/which_suites.py` with `which_suites_kit.py`, whole: the suites to run for a diff, and with `--reach` the closure `run_suites.py` refuses a run under a hold by. `which_suites_parity` replays the parity cases on a reference build and this one to prove a change to what it selects |
+| `whichsuites` | `which_suites` (run through `bin/which_suites`), `which_suites_parity` | `studio/gates/which_suites.py` with `which_suites_kit.py`, whole: the suites to run for a diff, and with `--reach` the closure `run_suites.py` refuses a run under a hold by. `which_suites_parity` replays the parity cases on a reference build and this one to prove a change to what it selects; also the library `suites` takes discovery and closures from |
 
 ### common
 
@@ -495,14 +495,20 @@ full-suite lock (`common::machine_lock`, `MOONLIGHT_LOCK_HELD` to each suite), o
 SIGTERM and SIGINT (`STOPPED by signal ...`, exit 128 + n), timeouts, and the same lines in the same order. Run it from
 inside the repo: its repo is the git top folder of the current folder (the Python's is its own path's).
 
+Discovery and closures have one owner, the whichsuites crate: this crate uses its `discover` (the suites and the run
+commands past the header), its `closures` module (the tree and suites as `--reach` reads them, each suite's reach,
+owned closures with `takes_kit`), `FULL_SUITE_FILES`, `KIT_FILES` and its CPython `py` helpers. The closures a run
+needs are walked in-process for the selected suites only: under a hold of suites for an `--only` run (the reach), and
+when `--cache`, `--known-red` or `--log` needs keys; a plain run walks nothing. The walk isn't cached: all 637 suites'
+closures take about 0.6 s, and a key over the tree's contents would cost as much (reading the tracked tree is about
+0.6 s).
+
 What differs from the Python:
 - `--help` adds a section for the options the Python lacks; those options are left out of the usage line and match
   only when written in full, so every command line the Python takes parses and errs byte for byte as it does.
-- The hold's reach (an `--only` run under a hold of suites) needs each suite's closure. This crate has no walker; it
-  reads them through `closure::ClosureSource`, today a manifest file (`--closures <path>`, written by
-  `run_suites_parity manifest <path>` from which_suites.py's walk, used only while the tree's file list and each
-  suite's closure files hash as they did). Without one, such a run is refused with its own line. The whichsuites
-  crate's walker plugs in through the same trait.
+- The hold's reach is the same walk `which_suites --reach` runs, in-process; when it can't list the repo, the run is
+  refused with the Python's `REACH_FAILED` line as which_suites' own error would fill it (exit 1, its
+  `which_suites: error: ` line). A failure of the which_suites wrapper itself (its build) has no in-process match.
 - A suite runs in a process group of its own (`process_group(0)`), not a new session: safe Rust has no `setsid`.
 - An unreadable hold file's reason is serde_json's text for a file that isn't JSON (CPython's otherwise).
 
@@ -518,7 +524,7 @@ Beyond the Python (none of it changes a line on stdout):
   hold.py) has a stored result prints that result's lines without running; PASS and FAIL are stored alike, in the main
   checkout's `cache/run_suites/`. A suite the scan marks (`scan`: the time, unseeded randomness, entropy, the network,
   git or an external tool in its closure's code, comments left out; a whole-subtree read; `FORCE_UNCACHEABLE`) always
-  runs; `FORCE_CACHEABLE` overrides a wrong mark. Keys need `--closures`.
+  runs; `FORCE_CACHEABLE` overrides a wrong mark.
 - **Known reds** (`--known-red`): a FAIL whose key has a FAIL stored at a commit on `main` (its key files all as that
   commit has them) prints `KNOWN RED on main <sha>: <name>` in place of its FAIL line, counts as `, N known red on main`
   in the DONE line and doesn't fail the run.
@@ -528,10 +534,10 @@ Beyond the Python (none of it changes a line on stdout):
 
 `run_suites_parity` (never under `check.sh`; it runs real suites): `cases <case file> <run_suites binary> <scratch>`
 runs both tools on each case and compares stdout, stderr and the exit code after masking the pool's waiting and taken
-lines, the self-test's pids, times and temp folder, and luau_bundle's temp folder; `manifest <out>` writes the closure
-manifest; `replay <run_suites binary> <scratch> <args file> <sha>...` runs a cached and a fresh run at each commit in a
-worktree of its own and checks they print alike and that a key met at an earlier commit gives the same lines;
-`uncacheable <manifest>` lists the suites the cache never reuses.
+lines, the self-test's pids, times and temp folder, and luau_bundle's temp folder; `replay <run_suites binary> <scratch>
+<args file> <sha>...` runs a cached and a fresh run at each commit in a worktree of its own and checks they print alike
+and that a key met at an earlier commit gives the same lines; `uncacheable` lists the suites the cache never reuses,
+with the walk's seconds on stderr.
 
 ## Installed binaries
 

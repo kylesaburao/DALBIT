@@ -219,14 +219,14 @@ mod tests {
 
     #[test]
     fn parses_case_lines() {
-        let cases = parse_cases("# c\nlist | - | --list\nhold | A=1 B=2 | --only x | --closures m | term:2\n").unwrap();
+        let cases = parse_cases("# c\nlist | - | --list\nhold | A=1 B=2 | --only x | --cache | term:2\n").unwrap();
         assert_eq!(cases.len(), 2);
         assert_eq!(cases[0].args, ["--list"]);
         assert_eq!(
             cases[1].env,
             [("A".to_owned(), "1".to_owned()), ("B".to_owned(), "2".to_owned())]
         );
-        assert_eq!(cases[1].rust_args, ["--closures", "m"]);
+        assert_eq!(cases[1].rust_args, ["--cache"]);
         assert_eq!(cases[1].term_after, Some(2));
     }
 }

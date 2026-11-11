@@ -1,11 +1,12 @@
-//! Hashes this crate's sources, the cache and common crates' sources and the workspace's `Cargo.lock` into
-//! `CODE_HASH`, the runner's part of every result-cache key: a change to how suites are run, judged or keyed is a miss.
+//! Hashes this crate's sources, the cache, common and whichsuites crates' sources and the workspace's `Cargo.lock`
+//! into `CODE_HASH`, the runner's part of every result-cache key: a change to how suites are found, walked, run, judged
+//! or keyed is a miss.
 
 use std::error::Error;
 use std::path::Path;
 
 /// The source folders hashed, relative to this crate's folder.
-const CODE_DIRS: [&str; 3] = ["src", "../cache/src", "../common/src"];
+const CODE_DIRS: [&str; 4] = ["src", "../cache/src", "../common/src", "../whichsuites/src"];
 /// The environment variable the crate reads with `env!`.
 const CODE_HASH_VAR: &str = "CODE_HASH";
 

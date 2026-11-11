@@ -15,7 +15,7 @@ pub const USAGE: &str =
 /// The help text after the usage line.
 pub const HELP_BODY: &str = "\nRun every offline suite (see the module docstring).\n\noptional arguments:\n  -h, --help        show this help message and exit\n  --only NAME       run only suites matching NAME\n  --skip NAME       skip suites matching NAME\n  --list            print the suites' names and commands\n  --self-test-lock  check the machine pool of thread slots and exit\n";
 /// The help lines of the options this tool adds.
-pub const EXTRA_HELP: &str = "\nrun_suites (Rust) options, not in the usage line:\n  --cache           reuse and store per-suite results in the shared cache (off by default)\n  --no-cache        neither reuse nor store results (wins over --cache)\n  --closures PATH   the suites' closure manifest (the hold's reach and the cache key)\n  --log PATH        the run's log: progress to PATH.status, per-suite times to PATH.times\n  --known-red       a FAIL whose fingerprint matches a FAIL cached at a commit on main prints KNOWN RED\n";
+pub const EXTRA_HELP: &str = "\nrun_suites (Rust) options, not in the usage line:\n  --cache           reuse and store per-suite results in the shared cache (off by default)\n  --no-cache        neither reuse nor store results (wins over --cache)\n  --log PATH        the run's log: progress to PATH.status, per-suite times to PATH.times\n  --known-red       a FAIL whose fingerprint matches a FAIL cached at a commit on main prints KNOWN RED\n";
 /// argparse's error line.
 const ERROR_LINE: &str = "{prog}: error: {message}\n";
 /// The exit code of a bad command line (argparse's).
@@ -50,7 +50,6 @@ enum Opt {
     SelfTestLock,
     Cache,
     NoCache,
-    Closures,
     Log,
     KnownRed,
 }
@@ -59,7 +58,7 @@ enum Opt {
 type OptionSpec = (&'static [&'static str], bool, Opt);
 
 /// Each option's spec.
-const OPTIONS: [OptionSpec; 10] = [
+const OPTIONS: [OptionSpec; 9] = [
     (&["-h", "--help"], false, Opt::Help),
     (&["--only"], true, Opt::Only),
     (&["--skip"], true, Opt::Skip),
@@ -67,12 +66,11 @@ const OPTIONS: [OptionSpec; 10] = [
     (&["--self-test-lock"], false, Opt::SelfTestLock),
     (&["--cache"], false, Opt::Cache),
     (&["--no-cache"], false, Opt::NoCache),
-    (&["--closures"], true, Opt::Closures),
     (&["--log"], true, Opt::Log),
     (&["--known-red"], false, Opt::KnownRed),
 ];
 /// The options this tool adds to the Python's.
-pub const EXTRA_OPTIONS: [&str; 5] = ["--cache", "--no-cache", "--closures", "--log", "--known-red"];
+pub const EXTRA_OPTIONS: [&str; 4] = ["--cache", "--no-cache", "--log", "--known-red"];
 
 /// A parsed command line.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -89,8 +87,6 @@ pub struct Args {
     pub cache: bool,
     /// `--no-cache`.
     pub no_cache: bool,
-    /// `--closures`.
-    pub closures: Option<PathBuf>,
     /// `--log`.
     pub log: Option<PathBuf>,
     /// `--known-red`.
@@ -238,14 +234,13 @@ fn apply(args: &mut Args, opt: Opt, value: Option<String>) -> bool {
         (Opt::Help, _) => return true,
         (Opt::Only, Some(v)) => args.only.push(v),
         (Opt::Skip, Some(v)) => args.skip.push(v),
-        (Opt::Closures, Some(v)) => args.closures = Some(PathBuf::from(v)),
         (Opt::Log, Some(v)) => args.log = Some(PathBuf::from(v)),
         (Opt::List, _) => args.list = true,
         (Opt::SelfTestLock, _) => args.self_test_lock = true,
         (Opt::Cache, _) => args.cache = true,
         (Opt::NoCache, _) => args.no_cache = true,
         (Opt::KnownRed, _) => args.known_red = true,
-        (Opt::Only | Opt::Skip | Opt::Closures | Opt::Log, None) => {}
+        (Opt::Only | Opt::Skip | Opt::Log, None) => {}
     }
     false
 }

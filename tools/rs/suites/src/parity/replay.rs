@@ -1,5 +1,5 @@
 //! The cache's proof (the director's condition (b), 2026-11-11): a replay over main commits, oldest first. At each
-//! commit, in a detached worktree of its own, with the closure manifest of that commit:
+//! commit, in a detached worktree of its own:
 //!
 //! 1. a cached run (`--cache`), which reuses what earlier commits stored for an unchanged key and runs the rest;
 //! 2. a fresh run (`--no-cache`) of the same suites.
@@ -13,7 +13,6 @@ use std::fs;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-use super::manifest::write_manifest;
 use super::mask::mask;
 use crate::repo;
 use crate::timing::{NO_KEY, SOURCE_HIT, TIMES_SUFFIX};
@@ -77,13 +76,10 @@ fn replay_one(
     let wt_text = wt.to_string_lossy().into_owned();
     repo::git(root, &["worktree", "add", "--detach", &wt_text, sha]).map_err(|e| e.to_string())?;
     let result = (|| {
-        let manifest = scratch.join(format!("{WORKTREE_PREFIX}{short}.closures"));
-        write_manifest(&wt, &manifest)?;
-        let m = manifest.to_string_lossy().into_owned();
         let cached_log = scratch.join(format!("{WORKTREE_PREFIX}{short}-cached.log"));
         let fresh_log = scratch.join(format!("{WORKTREE_PREFIX}{short}-fresh.log"));
-        let (cached, cached_code) = run(rust, &wt, args, &["--cache", "--closures", &m], &cached_log)?;
-        let (fresh, fresh_code) = run(rust, &wt, args, &["--no-cache", "--closures", &m], &fresh_log)?;
+        let (cached, cached_code) = run(rust, &wt, args, &["--cache"], &cached_log)?;
+        let (fresh, fresh_code) = run(rust, &wt, args, &["--no-cache"], &fresh_log)?;
         let hits = times(&cached_log)?.values().filter(|(s, _, _)| s == SOURCE_HIT).count();
         let fresh_times = times(&fresh_log)?;
         let mut problems = Vec::new();

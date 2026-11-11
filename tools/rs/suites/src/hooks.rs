@@ -14,12 +14,12 @@ use std::sync::{Mutex, PoisonError};
 
 use cache::Fingerprint;
 
-use crate::discover::Suite;
 use crate::key::Keyed;
 use crate::outcome::{Outcome, Verdict};
 use crate::record::{Record, Results, Times};
 use crate::repo;
 use crate::runner::{Hooks, Ran};
+use crate::select::Suite;
 use crate::template::fill;
 use crate::timing::{SOURCE_HIT, SOURCE_RUN, SuiteTime, Timing};
 

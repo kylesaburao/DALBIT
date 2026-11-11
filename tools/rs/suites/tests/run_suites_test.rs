@@ -9,12 +9,12 @@ use std::process::{Command, Output};
 
 use common::machine_lock::{FULL_SUITE_HELD_ENV, LOCK_HELD_ENV, Pool};
 use suites::app::POOL_FILE_ENV;
-use suites::discover::Suite;
 use suites::outcome::Outcome;
 use suites::patterns::Patterns;
 use suites::printer::Printer;
 use suites::procs::Processes;
 use suites::runner::{NoHooks, Run};
+use suites::select::Suite;
 
 const BIN: &str = env!("CARGO_BIN_EXE_run_suites");
 
@@ -115,11 +115,24 @@ fn a_hold_refuses_before_any_lock() {
     );
     assert_eq!(out.status.code(), Some(3));
     let out = run(&dir, &["--only", "b_fail"], &[("MOONLIGHT_HOLD_FILE", &hold)]);
-    assert!(
-        stdout(&out).starts_with("REFUSED by the hold: no closure manifest"),
-        "{}",
-        stdout(&out)
+    assert_eq!(
+        stdout(&out),
+        "REFUSED by the hold: x/tests/b_fail.sh is held; hold: b_fail (u in w, no reason given)\n"
     );
+    assert_eq!(out.status.code(), Some(3));
+    fs::write(
+        dir.join("studio/x/tests/c_via.sh"),
+        "# sh studio/x/tests/c_via.sh\nsh studio/x/tests/b_fail.sh\n",
+    )
+    .unwrap();
+    git(&dir, &["add", "."]);
+    let out = run(&dir, &["--only", "c_via"], &[("MOONLIGHT_HOLD_FILE", &hold)]);
+    assert_eq!(
+        stdout(&out),
+        "REFUSED by the hold: x/tests/c_via.sh reaches held x/tests/b_fail.sh; hold: b_fail (u in w, no reason given)\n"
+    );
+    let out = run(&dir, &["--only", "a_pass"], &[("MOONLIGHT_HOLD_FILE", &hold)]);
+    assert_eq!(out.status.code(), Some(0), "{}", stdout(&out));
     let out = run(&dir, &["--only", "a_pass", "--list"], &[("MOONLIGHT_HOLD_FILE", &hold)]);
     assert_eq!(out.status.code(), Some(0));
     fs::remove_dir_all(&dir).unwrap();
