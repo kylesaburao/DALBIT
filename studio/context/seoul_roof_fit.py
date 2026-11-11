@@ -164,6 +164,8 @@ def _plate_on_face(tower: Any, r: dict[str, Any]) -> Check:
     """A spine's end plate seated on its tower's face: none of it inside the outlines over its height, the nearest on
     them (seoul_roof.plate_gap), within dims.FIT_TOL."""
     roof = importlib.import_module(ROOF_MODULE)
+    if tower.spring_at is not None:   # a kit tower's spine springs from its whole stone (seoul_roof.spine_spring)
+        tower = tower._replace(outline_at=tower.spring_at)
     p, d, (w, h) = r[K_POINT], r[K_DIR], r[K_SECTION]
     gap = roof.plate_gap(roof.band_outlines(tower, p[2] - h / 2, p[2] + h / 2), p[:2], d, w)
     back = geom.polygon_distance(tower.outline_at(p[2]), p[:2])

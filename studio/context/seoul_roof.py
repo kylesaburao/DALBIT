@@ -177,8 +177,9 @@ class Tower(NamedTuple):
     """A tower as the roof reads it: s4's key and English name, its joint's bearing (archive degrees), its joint
     record, its outline at a height (plan points, CCW), the outline's facets at a height (face_band's FB_EDGES_AT: they
     change where the facade steps in at a recess; None when the outline doesn't step), its exposed rig members and,
-    for a kit tower, its stone at a height (the outline is then its seat line, seoul_roof_kit_faces, the members bear
-    on; None for an iteration 2 tower, whose outline is its facade)."""
+    for a kit tower, its whole stone at a height and the seat line on it the spine springs from (the outline is then
+    the seat line on its stone outside the drum's joint line, which the mouths and the tower edge read; both None for
+    an iteration 2 tower, whose outline is its facade)."""
     key: str
     name: str
     bearing: float
@@ -187,6 +188,7 @@ class Tower(NamedTuple):
     edges_at: Optional[Callable[[float], list]] = None
     members: tuple[Member, ...] = ()
     stone_at: Optional[Callable[[float], list[geom.Point2]]] = None
+    spring_at: Optional[Callable[[float], list[geom.Point2]]] = None   # a kit tower's seat line on its whole stone
 
 
 OutlineAt = Callable[[float], list[geom.Point2]]
@@ -251,17 +253,22 @@ def _seat() -> Any:
     return seat
 
 
-def _kit_source(seat: Any, ctx: Any, key: str, band: tuple[float, float]) -> tuple[OutlineSource, OutlineAt]:
-    """A kit tower's seat line, no facets (nothing steps), its exposed members standing in band (the roof seat's
-    kit_members: none its stone houses), and its stone (seoul_roof_kit_faces)."""
+def _kit_source(seat: Any, ctx: Any, key: str, band: tuple[float, float]
+                ) -> tuple[OutlineSource, OutlineAt, OutlineAt]:
+    """A kit tower's seat line on its stone outside the drum's joint line (seoul_stadium_wall_dims.joint_line: the
+    mouths' ends, the tower edge and edge_radius never reach inside the drum, round NEEDLE's fin), no facets (nothing
+    steps), its exposed members standing in band (the roof seat's kit_members: none its whole stone houses), its whole
+    stone and the seat line on that (the spine's spring: NEEDLE's on its fin's toe) (seoul_roof_kit_faces)."""
+    import seoul_stadium_wall_dims as wall_dims   # lazily, as the face query
     import seoul_towerkit_face as kitface   # lazily: the face query loads the tower modules, which read this facade
 
     stone = kit_faces.stone_at(kitface.tower_spec(ctx, key), (ctx.root.x, ctx.root.y))
     found = getattr(seat, SEAT_KIT_MEMBERS)(ctx, key, band[0], band[1], stone)
     fields = [getattr(seat, f) for f in SEAT_MEMBER_FIELDS]
     members = tuple(Member(*(m[f] for f in fields)) for m in found[getattr(seat, SEAT_MEMBERS_KEY)])
-    seat_line = kit_faces.seat_at(stone, kit_faces.standoff(float(getattr(seat, SEAT_STONE_SHOE_DEPTH))))
-    return (seat_line, None, members), stone
+    by = kit_faces.standoff(float(getattr(seat, SEAT_STONE_SHOE_DEPTH)))
+    mouth = kit_faces.outside_at(stone, wall_dims.joint_line(ctx))
+    return (kit_faces.seat_at(mouth, by), None, members), stone, kit_faces.seat_at(stone, by)
 
 
 def _is_kit(key: str) -> bool:
@@ -278,10 +285,10 @@ def towers(ctx: Any, band: tuple[float, float], log: Optional[Log] = None) -> li
     for j in stadium.joints_at(ctx, log):
         key = keys[j.name]
         if _is_kit(key):
-            (outline_at, edges_at, members), stone = _kit_source(_seat(), ctx, key, band)
+            (outline_at, edges_at, members), stone, spring_at = _kit_source(_seat(), ctx, key, band)
         else:
-            (outline_at, edges_at, members), stone = _face_band(_seat(), ctx, key, band), None
-        out.append(Tower(key, j.name, j.deg, j.record, outline_at, edges_at, members, stone))
+            (outline_at, edges_at, members), stone, spring_at = _face_band(_seat(), ctx, key, band), None, None
+        out.append(Tower(key, j.name, j.deg, j.record, outline_at, edges_at, members, stone, spring_at))
     return out
 
 
@@ -588,9 +595,11 @@ def seat_on_face(tower: Tower, point: geom.Point2, u: geom.Point2, section: tupl
 def spine_spring(ctx: Any, tower: Tower, truss: Truss, section: tuple[float, float]) -> tuple[geom.Point2, float]:
     """A spine's spring (plan point, centre z): on the tower's face on the truss's line at spring_z, set back along the
     line toward the stage until its end plate's corners stay on or outside the face over the plate's height
-    (seat_on_face). Every tower's spine lands so, SKY GATE's too (brief 43 answer 10)."""
+    (seat_on_face); a kit tower's on the seat line of its whole stone (Tower.spring_at), inside the drum too. Every tower's spine lands so, SKY GATE's too (brief 43 answer 10)."""
     root = (ctx.root.x, ctx.root.y)
     z = spring_z(ctx, truss, section)
+    if tower.spring_at is not None:   # a kit tower's spine springs from its whole stone (NEEDLE's fin's toe)
+        tower = tower._replace(outline_at=tower.spring_at)
     face = geom.ray_point(root, face_at(ctx, tower, z), truss.angle)
     u = (-math.cos(truss.angle), -math.sin(truss.angle))
     return seat_on_face(tower, face, u, section, z), z
