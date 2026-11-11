@@ -146,8 +146,12 @@
 -- them at its post and walks them to the seat, its Work loop the idle fill; the cart's post and pickup come from Plan
 -- (CART_BAR_POST, CART_BAR_PICKUP) where it has them, and with none the cart's lane has no bartender, so its drinks go
 -- the kitchen's way. A party at a grill grills through FoodBus.npcGrill, a server acting at one sometimes helps
--- (FoodBus.help), and a guest eats only with food on its table. StaffBus.clockIn and clockOut park and return an NPC
--- for a clocked-in player.
+-- (FoodBus.help), and a guest eats only with food on its table. StaffBus (LifeClock: clockIn
+-- by role or by roster names, clockOut, postOf, liftLoad, unload; LifeHost: greet) lets a clocked-in player stand in for
+-- an NPC: any staff NPC, the posted ones and the host too, which leaves its post (a queue worker's jobs go back open)
+-- and walks to its floor's service door, parked till clock-out, then walks back; while a player stands in for the host,
+-- StaffBus.greet is the greeting, and StaffBus.unload takes a lower-floor tray off the service car for a player at its
+-- pickup.
 -- Counts: ServerStorage.<Kit.Npc.StatsFolder> carries NpcWalk.stats as attributes, written every StatsTick seconds.
 -- Its attribute Kit.Npc.Waiting.Trace, when a Play run sets it true, has Life print each leaving party's waiting spots
 -- (plan x and y, door) as it gathers and where a halted Board walk stopped.
@@ -165,7 +169,8 @@
 --   LifeBuilding, LifePlaces, LifeBodies -- the Building's tables and doors; the places from Plan; bodies and animation
 --   LifeWalk, LifeClub                  -- doors and walking; the club
 --   LifeParties, LifeCelebParty, LifeWalkers -- the party records; a celebrity visit's party (Visit.x); the walkers
---   LifeFood                            -- the food (Food.x), FoodBus' and StaffBus' fills
+--   LifeFood                            -- the food (Food.x), FoodBus' fills
+--   LifeClock                           -- StaffBus' fills: clocking in and out, the posts, the lift's load and unload
 --   LifeJobs                            -- the table jobs (FoodBus.postJob and JobDone), their spots and held props
 --   LifeTidy                            -- the servers' tidy: the empty glasses and cups collected on their rounds
 --   LifeArrive, LifeSeek, LifeLeave, LifePartyStep, LifeWarm -- a party's steps by state, its step, the warm start
@@ -179,6 +184,7 @@ local LifeSetup = require(DalbitNpcs.LifeSetup) :: any
 local LifeBuilding = require(DalbitNpcs.LifeBuilding) :: any
 local LifePlaces = require(DalbitNpcs.LifePlaces) :: any
 local LifeFood = require(DalbitNpcs.LifeFood) :: any
+local LifeClock = require(DalbitNpcs.LifeClock) :: any
 local LifeJobs = require(DalbitNpcs.LifeJobs) :: any
 local LifeTidy = require(DalbitNpcs.LifeTidy)
 local LifeWarm = require(DalbitNpcs.LifeWarm) :: any
@@ -193,9 +199,11 @@ script.Destroying:Connect(LifeController.teardown)
 LifePlaces.init()
 -- a player leaving, the host desk's lead
 LifeHost.init()
--- the food: a player's orders, moves and CHECKs, the parked folder, clocking in and out
+-- the food: a player's orders, moves and CHECKs, the parked folder
 LifeFood.init()
 script.Destroying:Connect(LifeFood.teardown)
+-- the staff a player stands in for: StaffBus' clocking in and out, posts, lift load and unload
+LifeClock.init()
 -- the table jobs: FoodBus.postJob (cleared at the teardown)
 LifeJobs.init()
 -- the servers' tidy: the empty glasses and cups' tag (its connections go at the teardown)

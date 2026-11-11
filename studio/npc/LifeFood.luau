@@ -3,9 +3,7 @@
 -- on the one service queue), a player's order, ticket move and CHECK (FoodBus.order, move, bill, filled at start), where
 -- an order from a seat goes (its seat group, area, floor, ride-along and bar lane), the pass's delivered trays
 -- (FoodBus.Delivered; an order's last sends its party Served), the service car's loads and unloads, the seated parties'
--- grilling (FoodBus.npcGrill), and clocking in (StaffBus.clockIn and clockOut, filled at start: the NPC's jobs go back
--- open and its trays are destroyed, it walks to its floor's service door and is parked in
--- ServerStorage.DalbitHouseParked till clock-out).
+-- grilling (FoodBus.npcGrill), and the parked folder a clocked-in player's NPC waits in (LifeClock fills StaffBus).
 --
 -- Its functions sit on the module's table, read as Food.x by the Life modules that require it:
 --   Food.FOOD                     -- Kit.Food.Kitchen
@@ -28,8 +26,7 @@
 --                                 -- and unloads forgotten; warned with the counts when there was any
 --   Food.grillStep()              -- the seated parties at a grill grill: a guest gestures each act (Kit.Npc.GrillAnim)
 --   Food.doorOf(r), Food.freshMachine(r) -- a server's service door on its post's floor; a new Staff machine for it
---   Food.init()                   -- at start: FoodBus.order, move and bill; the parked folder; StaffBus.clockIn and
---                                 -- clockOut
+--   Food.init()                   -- at start: FoodBus.order, move and bill; the parked folder
 --   Food.teardown()               -- the parked folder goes with the house
 -- Kit values: Kit.Food.Kitchen (PartyOrder, Zone, RideZone, Bar), Kit.Food.Table.HelpChance, Kit.Npc (Staff,
 -- Priority.Bill, GrillAnim, GrillActTime, SpotReach, Tick).
@@ -47,12 +44,11 @@ local LifeBodies = require(DalbitNpcs.LifeBodies) :: any
 local TrayCarry = require(DalbitNpcs.TrayCarry) :: any
 local TicketGroups = require("./TicketGroups")
 
-local Kit, Machine, Service, Staff, NpcBody, HouseRules, Kitchen, FoodBus, StaffBus =
-	D.Kit, D.Machine, D.Service, D.Staff, D.NpcBody, D.HouseRules, D.Kitchen, D.FoodBus, D.StaffBus
+local Kit, Machine, Service, Staff, HouseRules, Kitchen, FoodBus =
+	D.Kit, D.Machine, D.Service, D.Staff, D.HouseRules, D.Kitchen, D.FoodBus
 local C = Kit.Npc
 local MAIN, LOWER = Kit.Lifts.MAIN, Kit.Lifts.LOWER
-local Want, State, Event = N.Want, N.State, N.Event
-local hold, facing = NpcBody.hold, NpcBody.facing
+local State, Event = N.State, N.Event
 local planOf = LifeGeo.planOf
 local POSTS, PICKUPS = LifePlaces.POSTS, LifePlaces.PICKUPS
 local overlay = LifeBodies.overlay
@@ -456,56 +452,7 @@ function Food.freshMachine(r: Staffer)
 	r.since = r.m.since
 end
 
-local function clockIn(taker: any, role: string): string?
-	local free = {}
-	for _, r in S.servers do
-		if r.m and r.npc and not r.retired and not r.m.away then
-			table.insert(free, r)
-		end
-	end
-	local r = StaffBus.take(S.staffBook, taker, free, role)
-	if not r or r.retired then
-		return r and r.name
-	end
-	r.retired = true
-	Service.giveBack(S.q, r)
-	Food.freshMachine(r)
-	-- its jobs went back open and a retired server is not stepped: its trays go now, as at its post, so the next taker
-	-- of the ticket is the only hand that holds it
-	if r.trayHand ~= nil then
-		TrayCarry.handStep(r.trayHand, r, { tickets = {}, lift = false, atPost = true }, S.trays, S.trayOps)
-	end
-	overlay(r.npc, nil)
-	local want: any = { kind = Want.Walk, points = { Food.doorOf(r) }, reach = C.SpotReach, reset = true }
-	r.want = want
-	task.spawn(function()
-		while r.retired and not want.done and S.alive do
-			task.wait(C.Tick)
-		end
-		if r.retired and r.npc.model.Parent then
-			hold(r.npc, true)
-			r.npc.model.Parent = S.parked
-		end
-	end)
-	return r.name
-end
-
-local function clockOut(taker: any)
-	local r = StaffBus.give(S.staffBook, taker)
-	if not r or not r.retired then
-		return
-	end
-	r.retired = false
-	if r.npc.model.Parent == S.parked then
-		NpcBody.enter(r.npc, facing(Food.doorOf(r), r.post.at), S.house)
-	end
-	hold(r.npc, false)
-	Food.freshMachine(r)
-	r.want = { kind = Want.Walk, points = { r.post.at }, reach = C.SpotReach, reset = true, face = r.post.face }
-end
-
--- clocking in (StaffBus): the NPC walks to its floor's service door and is parked in ServerStorage till clock-out.
--- At start: a player's order, ticket move and CHECK, the parked folder, clocking in and out
+-- At start: a player's order, ticket move and CHECK, the parked folder
 function Food.init()
 	FoodBus.order = order
 	FoodBus.move = move
@@ -513,8 +460,6 @@ function Food.init()
 	S.parked = Instance.new("Folder")
 	S.parked.Name = N.Inst.DalbitHouseParked
 	S.parked.Parent = ServerStorage
-	StaffBus.clockIn = clockIn
-	StaffBus.clockOut = clockOut
 end
 
 -- the parked folder goes with the house
