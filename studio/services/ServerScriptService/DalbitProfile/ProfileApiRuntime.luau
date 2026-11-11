@@ -72,7 +72,8 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 	local Rules, R = d.Rules, d.R
 	local enters = 0
 	local stored = 0
-	local announced: { [ProfileState.State]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+	local announced: { [ProfileState.State]: boolean } = {}
+	setmetatable(announced, { __mode = "k" })
 	local K = ProfileKinds.Kind
 
 	-- a grant of the store's, which has no ledger entry here: its id from the session's and a count
