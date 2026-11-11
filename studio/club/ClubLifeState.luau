@@ -36,7 +36,7 @@
 --   guest                    -- the guest set under way (ClubLifeGuest), or nil
 --   deck, deckAside, deckWalking -- the player deck's seam over the club's Configuration (ClubDeck, made by ClubLifeDeck.step),
 --                            -- whether Hina stands aside for the player at the deck, and whether her walk to or from the
---                            -- waiting spot is under way
+--                            -- waiting spot is under way; deckHypeAt, the HYPE time last answered with a drop
 --   onAir                    -- the player on air (DjOnAir: Kit.ClubLife.Client.DjPlayers' first or second)
 --   trips, bodies, tripSide, kinds -- a trip's key (a B2B DJ's look, or the guest's star key) -> true while its body is
 --                            -- on its way, lounging or in the booth; its body once spawned or lent; the waiting spot's
@@ -140,6 +140,7 @@ export type State = {
 	deck: ClubDeck.Deck?,
 	deckAside: boolean,
 	deckWalking: boolean,
+	deckHypeAt: number,
 	onAir: string,
 	trips: { [TripKey]: boolean },
 	bodies: { [TripKey]: Npc },
@@ -186,6 +187,7 @@ local function new(venue: Venue.Venue, geo: Geo.Geo, rng: Random, sight: Raycast
 		deck = nil,
 		deckAside = false,
 		deckWalking = false,
+		deckHypeAt = 0,
 		onAir = "",
 		trips = {},
 		bodies = {},

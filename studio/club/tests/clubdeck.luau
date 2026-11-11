@@ -121,6 +121,14 @@ test("HYPE publishes its time", function()
 	eq(attrs[Names.Attr.HypeAt], 12.5, "time")
 end)
 
+test("hypeAt reads the published time, nothing before one", function()
+	local carrier = fake()
+	local deck = ClubDeck.new(Names, carrier)
+	eq(deck.hypeAt(), nil, "none yet")
+	deck.hype(33)
+	eq(deck.hypeAt(), 33, "the time")
+end)
+
 test("the names are distinct", function()
 	local seen: { [string]: boolean } = {}
 	for _, v in Names.Attr :: { [string]: string } do

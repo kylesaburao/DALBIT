@@ -40,6 +40,10 @@
 --   DeckRules.fadeShare(seconds, fade)      -- the slider's place (0 at fade.Least to 1 at fade.Most) for a CROSSFADE of seconds
 --   DeckRules.fadeSeconds(share, fade)      -- the whole seconds a slider place stands for, from Least to Most
 --   DeckRules.fadeSnaps(fade)               -- the slider's places for each whole second from Least to Most, in order
+--   DeckRules.cheer(key, assets)            -- the asset id of the HYPE cheer: assets[key].id when key names an entry with a
+--                                           -- positive id; nil for no key (the place has no cheer) or an entry without one
+--   DeckRules.hypeZone(name, prefix, zones) -- the zone a SoundSync attribute name is HYPE for (prefix .. zone, the zone one
+--                                           -- of zones), else nil: the cheer plays to that zone only
 --   DeckRules.shake(age, seconds)           -- HYPE's shake envelope, 1 at the press easing to 0 at `seconds`
 -- Types: Deck, Music, View.
 local DeckRules = {}
@@ -259,6 +263,23 @@ function DeckRules.fadeSnaps(fade: { Least: number, Most: number }): { number }
 		table.insert(out, DeckRules.fadeShare(seconds, fade))
 	end
 	return out
+end
+
+function DeckRules.cheer(key: string?, assets: { [string]: { id: number? } }): number?
+	if key == nil then
+		return nil
+	end
+	local entry = assets[key]
+	local id = if entry ~= nil then entry.id else nil
+	return if id ~= nil and id > 0 then id else nil
+end
+
+function DeckRules.hypeZone(name: string, prefix: string, zones: { string }): string?
+	if string.sub(name, 1, #prefix) ~= prefix then
+		return nil
+	end
+	local zone = string.sub(name, #prefix + 1)
+	return if table.find(zones, zone) ~= nil then zone else nil
 end
 
 function DeckRules.shake(age: number, seconds: number): number

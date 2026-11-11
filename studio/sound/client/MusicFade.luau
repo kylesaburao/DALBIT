@@ -10,6 +10,7 @@
 -- or a further change ends a fade at once, and a client that joins mid-overlap just hears the new track.
 -- No state of its own beyond the instance MusicFade.new makes; every connection is its own and ends with the fade or forget.
 --   MusicFade.new(config) -> Fade   config: ReplicatedStorage.SoundSync
+--   MusicFade.outputs(player) -> { Instance }  the instances the player's sound ends in (its wires' targets, through the pads' effects)
 --   fade.observe(player)            what MusicSync calls on every sync of a zone's player: remembers its track, and on a
 --                                   change starts the fade when it is a natural one
 --   fade.forget(player)             the player left this client: its fade ends, its memory goes
@@ -80,6 +81,8 @@ local function terminals(player: AudioPlayer): { Instance }
 	end
 	return out
 end
+
+MusicFade.outputs = terminals -- what DecksCheer wires the cheer to: the zone's emitters, as the tail's
 
 function MusicFade.new(config: Instance): Fade
 	local seen: { [AudioPlayer]: Seen } = {}
