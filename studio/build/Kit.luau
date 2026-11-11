@@ -12123,11 +12123,69 @@ Kit.SeoulStadium = {
 	},
 }
 
+-- Tower white's one swatch, named twice below: TowerWhite (the towers' lines) and TowerAccent (the brief 60 kit's
+-- cool show line)
+Kit.Finish.SeoulTowerWhite = { M.Neon, rgb(236, 244, 255) }
+
 Kit.SeoulTowers = {
 	Finish = {
-		TowerWhite = { M.Neon, rgb(236, 244, 255) },
+		TowerWhite = Kit.Finish.SeoulTowerWhite,
 		LiftDoor = Kit.Finish.LiftDoorDark, -- the tower lift lobbies' door leaves: Moonlight's own leaf finish, by name
+		-- the brief 60 tower kit's finishes (studio/context/seoul_towerkit_values.py), each an existing swatch by name
+		TowerStone = Kit.Palette.BlackStone, -- placeholder: brief 60's colours are open with the user
+		TowerBand = Kit.Palette.Concrete, -- placeholder: brief 60's colours are open with the user
+		TowerAccent = Kit.Finish.SeoulTowerWhite, -- placeholder: brief 60's colours are open with the user
+		TowerGlow = Kit.Palette.Glow, -- placeholder: brief 60's colours are open with the user
+		TowerSeal = Kit.Palette.SealRed, -- placeholder: brief 60's colours are open with the user
 	},
+}
+
+-- Brief 60's shared tower kit (studio/context/seoul_towerkit_*.py; docs/detail-notes/60-towers/kit.md): its sizes in
+-- plan studs (counts and shares as noted), flat, read only by the Python generators through
+-- seoul_stadium_checks.kit_number. No Luau constructor reads this table. Each piece's owner appends to its own block.
+Kit.SeoulTowerKit = {
+	-- form and rhythm
+	GLASS_SET = 8, -- brief 60 item 11: the glass this far behind the pier face
+	PIER_SLOTS = 2, -- brief 60 item 11 (a count): a pier is this many slots wide
+	SLOT_W = 14, -- kit.md (b2's proposal, the density question): a slot's width
+	-- band and eave
+	BAND_H = 30, -- the accepted massing (docs/ops/massing.md): the band's height
+	BAND_PROUD = 7, -- the accepted massing: the band's face this far proud of the stone
+	BAND_LIFT = 15, -- kit.md: the roof stone's lift law scaled to a fascia
+	BAND_LIFT_RUN = 100, -- kit.md: the run before a corner over which the band lifts
+	BAND_TIP = 15, -- kit.md: the band's extra projection at a corner's vertex
+	EAVE_SEGS = 5, -- kit.md (a count): straight segments per side of a corner
+	EDGE_BRONZE_H = 2, -- kit.md: the bronze edge on the lifted top, its height
+	EDGE_BRONZE_D = 1, -- kit.md: the bronze edge's depth
+	BAND_LINE_H = 1, -- b2 (the user's palette answers): the band's recessed brass line, its height
+	BAND_LINE_SET = 0.5, -- b2: the brass line's recess depth into the band face
+	-- cap
+	-- bracket
+	BRACKET_TIERS = 3, -- kit.md (a count): stepped arms per bracket set
+	BRACKET_STEP = 4, -- kit.md: each arm reaches this much further than the one below
+	BRACKET_TIER_H = 6, -- kit.md: each arm's height
+	-- slot and lattice
+	LATTICE_CELL = 12, -- kit.md (b2's proposal, the density question): the pattern's repeat
+	SCREEN_SET = 3, -- kit.md (the director's call): the screen this far behind the glass
+	FRAME_W = 1.5, -- kit.md: the screen's bronze frame width
+	NIGHT_PANEL_H = 40, -- kit.md: a glow panel's height, three 4 m storeys, so screens light by the city's floor lines
+	NIGHT_DARK_SHARE = 0.15, -- kit.md (a share of slots): brief 60 item 11's "a few dark"
+	-- seal
+	SEAL_SIZE = 80, -- brief 60 item 10: the seal block's side
+	SEAL_DEPTH = 4, -- kit.md: the seal block proud of the stone
+	SEAL_STROKE = 6, -- kit.md: a glyph stroke's width
+	-- fin
+	-- roof stone and crown
+	ROOF_STONE_T = 30, -- brief 60 item 7: the pagoda roof stone's thickness
+	ROOF_STONE_PROJ = 60, -- brief 60 item 7: its projection past the shaft
+	ROOF_LIFT = 40, -- brief 60 item 7: its corners' lift
+	ROOF_LIFT_RUN = 150, -- brief 60 item 7: the run over which a corner lifts
+	ROOF_TIP = 25, -- brief 60 item 7: the further projection at the vertex
+	CROWN_ROOF_PROJ = 40, -- brief 60 item 7: a crown tier's roof stone projection
+	-- collar
+	COLLAR_PROUD = 25, -- brief 60 item 13: the collar this far proud of the shaft
+	-- junction
+	JUNCTION_INSET = 30, -- brief 60 item 15: the junction shell this far inside the block below
 }
 
 -- The food loop's grills (phase 6b1, brief 22 item 7; docs/detail-notes/6b/interfaces.md): the names the Build gives a
