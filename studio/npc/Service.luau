@@ -25,7 +25,7 @@
 --                                   -- its food is the tickets')
 --   Service.KIND.<k>                -- each job kind's name: Order, Bill, Visit, Cook, Plate, Lift, Carry, and the table
 --                                   -- jobs WipeSpill, SwapGrate, ReplaceWater, EmptyScrap, ClearPot, ClearOpenTable,
---                                   -- CollectEmpties
+--                                   -- CollectEmpties, GrillFor (a diner's REQUEST GRILL)
 --   Service.KINDS                   -- the job kinds as a set
 --   Service.TICKET_KINDS            -- the kinds a ticket posts: Cook, Plate, Lift, Carry
 --   Service.TABLE_KINDS             -- the table jobs (C6), as a set
@@ -119,6 +119,7 @@ local KIND = keyed({
 	"ClearPot",
 	"ClearOpenTable",
 	"CollectEmpties",
+	"GrillFor",
 })
 Service.KIND = KIND
 Service.JOB = table.freeze({ Order = KIND.Order, Pay = KIND.Bill }) :: { [string]: string }
@@ -137,6 +138,7 @@ Service.KINDS = setOf({
 	KIND.ClearPot,
 	KIND.ClearOpenTable,
 	KIND.CollectEmpties,
+	KIND.GrillFor,
 })
 Service.TICKET_KINDS = setOf({ KIND.Cook, KIND.Plate, KIND.Lift, KIND.Carry })
 Service.TABLE_KINDS = setOf({
@@ -147,6 +149,7 @@ Service.TABLE_KINDS = setOf({
 	KIND.ClearPot,
 	KIND.ClearOpenTable,
 	KIND.CollectEmpties,
+	KIND.GrillFor,
 })
 Service.EVENT = table.freeze({ [KIND.Order] = "OrderTaken", [KIND.Bill] = "Billed" }) :: { [string]: string }
 
