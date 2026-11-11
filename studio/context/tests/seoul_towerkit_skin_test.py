@@ -17,10 +17,12 @@ from typing import Callable
 CONTEXT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(CONTEXT))
 import seoul_rows as SR  # noqa: E402
+import seoul_towerkit_face as FQ  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
 import seoul_towerkit_rhythm as RH  # noqa: E402
 import seoul_towerkit_skin as S  # noqa: E402
 import seoul_towerkit_sink as SK  # noqa: E402
+import seoul_towerkit_spec as SP  # noqa: E402
 import seoul_towerkit_values as V  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 
@@ -32,6 +34,11 @@ SCREEN_FINISHES = (V.GLASS, V.BRONZE, V.GLOW, V.DARK_SCREEN)
 FOOT, HEAD, SHAFT = 550.0, 430.0, 3000.0
 SPAN = (750.0, 1500.0)
 SKIP = 1.0                 # studs: how far the sample cuts reach past a slot or stay inside a pier
+# real blocks from the form: GUST's block 1 (560 x 430, chamfer 0.15, turned) and NEEDLE's shaft (550 square at
+# the foot, chamfer 0.15, to 430 at SHAFT, a regular octagon), a cut on NEEDLE's face round CUT_Z
+CENTRE, GUST_TURN, NEEDLE_TURN = (120.0, -340.0), 30.0, 15.0
+GUST_W, GUST_D, GUST_H, CHAMFER = 560.0, 430.0, 680.0, 0.15
+CUT_Z, CUT_H = 1500.0, 200.0
 
 
 def face(a0: F.Point2, b0: F.Point2, a1: F.Point2, b1: F.Point2, z1: float = Z1,
@@ -50,8 +57,8 @@ def frustum(bottom: float, top: float) -> F.Face:
     return face((-bottom / 2, 0.0), (bottom / 2, 0.0), (-top / 2, lean), (top / 2, lean), z1=SHAFT)
 
 
-def build(f: F.Face, tower: str = V.TOWER_GUST, z0: float = Z0, z1: float = Z1, cuts=(),
-          pattern: str = V.PATTERN_BITSAL):
+def build(f: F.Face, tower: str = V.TOWER_GUST, z0: float = Z0, z1: float = Z1,
+          cuts: tuple[SP.Cut, ...] = (), pattern: str = V.PATTERN_BITSAL) -> tuple[SR.RowWriter, SK.Sink, S.SkinOut]:
     rows = SR.RowWriter()
     sink = SK.Sink(rows, TR.HouseIds(), rows.model(tower, stream=SR.STREAM_PERSISTENT), tower, SR.STREAM_PERSISTENT)
     return rows, sink, S.skin(sink, f, z0, z1, pattern=pattern, cuts=cuts)
@@ -122,6 +129,11 @@ def check_dark() -> tuple[bool, str]:
     return True, "the same dark slots on every build, NIGHT_DARK_SHARE of them, drawn per tower"
 
 
+def on_face(cut: tuple[float, float, float, float]) -> SP.Cut:
+    """A sample face's (s0, s1, z0, z1) as the world cut on it (the face runs along plan +x at y 0)."""
+    return SP.Cut((cut[0] - LEN / 2, 0.0), (cut[1] - LEN / 2, 0.0), cut[2], cut[3])
+
+
 def check_cuts() -> tuple[bool, str]:
     """Catches a slot part showing inside a cut, a cut leaving a part slot, or a cut on a pier stopping a slot."""
     plain = spans(build(prism(LEN))[2], LEN)
@@ -129,7 +141,7 @@ def check_cuts() -> tuple[bool, str]:
     p0, p1 = plain[5][1], plain[6][0]                                  # the pier between slots 5 and 6
     cut = ((s0 + s1) / 2, s1 + SKIP, 200.0, 260.0)                     # half a slot and a little of its pier
     on_pier = (p0 + SKIP, p1 - SKIP, 400.0, 460.0)
-    rows, _, out = build(prism(LEN), cuts=(cut, on_pier))
+    rows, _, out = build(prism(LEN), cuts=tuple(on_face(c) for c in (cut, on_pier)))
     runs: dict[tuple[float, float], list[tuple[float, float]]] = {}
     for sp, slot in zip(spans(out, LEN), out.slots):
         runs.setdefault(sp, []).append((slot.z0, slot.z1))
@@ -232,7 +244,86 @@ def check_refuses() -> tuple[bool, str]:
     return True, "a skewed face, an unknown pattern and a span off the face raise"
 
 
+# ---------------------------------------------------------------------------------------------------- real faces
+def towers() -> list[SP.TowerSpec]:
+    gust = F.chamfered(CENTRE, GUST_W, GUST_D, CHAMFER, GUST_TURN)
+    foot = F.chamfered(CENTRE, FOOT, FOOT, CHAMFER, NEEDLE_TURN)
+    head = F.chamfered(CENTRE, HEAD, HEAD, F.CHAMFER_OCTAGON, NEEDLE_TURN)
+    return [SP.TowerSpec(V.TOWER_GUST, F.Form((F.Block(gust, gust, Z0, GUST_H),)), (), V.PATTERN_BITSAL, None, ()),
+            SP.TowerSpec(V.TOWER_NEEDLE, F.Form((F.Block(foot, head, Z0, SHAFT),)), (), V.PATTERN_AJASAL, None, ())]
+
+
+def edge(spec: SP.TowerSpec, fi: int, z: float) -> tuple[F.Point2, F.Point2]:
+    pts = spec.form.blocks[0].outline_at(z)
+    return pts[fi], pts[(fi + 1) % len(pts)]
+
+
+def plane(f: F.Face) -> tuple[F.Point3, F.Point3]:
+    """A point on the face's plane and its outward normal (leaning with a frustum's face)."""
+    u = TR.unit((f.b0[0] - f.a0[0], f.b0[1] - f.a0[1], 0.0))
+    mid0 = ((f.a0[0] + f.b0[0]) / 2, (f.a0[1] + f.b0[1]) / 2, f.z0)
+    mid1 = ((f.a1[0] + f.b1[0]) / 2, (f.a1[1] + f.b1[1]) / 2, f.z1)
+    n = TR.unit(TR.cross(u, TR.sub(mid1, mid0)))
+    return mid0, n if n[0] * f.normal[0] + n[1] * f.normal[1] > 0 else TR.scale(n, -1)
+
+
+def centred(spec: SP.TowerSpec, fi: int, p: F.Point2, z: float) -> float:
+    """A plan point's offset along face fi from its centre line at z."""
+    a, b = edge(spec, fi, z)
+    u = TR.unit((b[0] - a[0], b[1] - a[1], 0.0))
+    return (p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1] - math.dist(a, b) / 2
+
+
+def check_real_faces() -> tuple[bool, str]:
+    """Catches a turned or leaning face (GUST's turns, NEEDLE's taper) building off its plane, its glass off
+    GLASS_SET, anything outside the recess, or slots the face query (slots_at) doesn't read at either end."""
+    faces = 0
+    for spec in towers():
+        for f in spec.form.faces(0):
+            rows, _, out = build(f, spec.key, f.z0, f.z1, pattern=spec.pattern)
+            on, n = plane(f)
+            for i in range(1, rows.count() + 1):
+                d = [-TR.dot(TR.sub(c, on), n) for c in rows.corners(i)]
+                if min(d) < -TOL or max(d) > S.RECESS + TOL:
+                    return False, "%s face %d: a part %r..%r deep, outside 0..RECESS" % (spec.key, f.index, min(d),
+                                                                                          max(d))
+                if rows.part(i)[10] == V.GLASS and not close(min(d), V.GLASS_SET):
+                    return False, "%s face %d: a pane %g deep, not GLASS_SET" % (spec.key, f.index, min(d))
+            for z in (f.z0, f.z1):
+                half = math.dist(*edge(spec, f.index, z)) / 2
+                want = [(s0 - half, s1 - half) for s0, s1 in FQ.slots_at(spec, 0, f.index, z, cuts=False)]
+                got = [(centred(spec, f.index, s.a, s.z0), centred(spec, f.index, s.b, s.z0)) for s in out.slots]
+                if not same(got, want):
+                    return False, "%s face %d at z %g: slots %r, slots_at %r" % (spec.key, f.index, z, got[:2],
+                                                                                 want[:2])
+            faces += 1
+    return True, "%d faces of a turned GUST block and NEEDLE's tapering shaft: on their planes, the panes at " \
+        "GLASS_SET, all within RECESS, the slots as slots_at reads them at both ends" % faces
+
+
+def check_real_cut() -> tuple[bool, str]:
+    """Catches the skin and the face query stopping different slots for one world cut on a tapered face."""
+    spec = towers()[1]
+    f = next(x for x in spec.form.faces(0) if x.kind == F.FACE_MAIN)
+    s0, s1 = FQ.slots_at(spec, 0, f.index, CUT_Z, cuts=False)[1]
+    a, b = edge(spec, f.index, CUT_Z)
+    u = TR.unit((b[0] - a[0], b[1] - a[1], 0.0))
+    pa = (a[0] + u[0] * (s0 + s1) / 2, a[1] + u[1] * (s0 + s1) / 2)
+    pb = (a[0] + u[0] * (s1 + SKIP), a[1] + u[1] * (s1 + SKIP))
+    z0, z1 = CUT_Z - CUT_H / 2, CUT_Z + CUT_H / 2
+    cut = SP.TowerSpec(spec.key, spec.form, (), spec.pattern, None, (), (SP.Cut(pa, pb, z0, z1),))
+    half = math.dist(a, b) / 2
+    want = [(q0 - half, q1 - half) for q0, q1 in FQ.slots_at(cut, 0, f.index, CUT_Z)]
+    out = build(f, spec.key, f.z0, f.z1, cuts=(SP.Cut(pa, pb, z0, z1),), pattern=spec.pattern)[2]
+    got = sorted((centred(spec, f.index, s.a, s.z0), centred(spec, f.index, s.b, s.z0)) for s in out.slots
+                 if s.z0 <= CUT_Z < s.z1)
+    if not same(got, want) or len(want) != len(FQ.slots_at(spec, 0, f.index, CUT_Z, cuts=False)) - 1:
+        return False, "open at %g: the skin %r, slots_at %r" % (CUT_Z, got, want)
+    return True, "a cut on NEEDLE's tapering face stops the same slot in the skin and slots_at"
+
+
 CHECKS = (check_rhythm, check_glass_set, check_dark, check_cuts, check_panels, check_chamfer, check_frustum,
+          check_real_faces, check_real_cut,
           check_counts, check_refuses)
 
 

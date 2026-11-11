@@ -4,16 +4,17 @@ of a block face between two heights, as stone piers and deep lit slots (a main f
 cool-white chamfer line (a chamfer face). Writes through a seoul_towerkit_sink.Sink (pieces PIECE_SLOT and
 PIECE_LATTICE). Pure Python 3, stdlib plus the kit's modules.
 
-Units: plan studs; z is above the street. Along the face, s runs from the face's start (Face.a0 -> b0) at the span's
-narrower end, as seoul_towerkit_rhythm measures it; a cut's s0 and s1 are in this s.
+Units: plan studs; z is above the street.
 
 The face: a prism's face is a rectangle; a frustum's (its top edge shorter or longer than its bottom) must be a
 symmetric trapezoid in one plane, its top and bottom edges parallel (ValueError otherwise).
 
-The rhythm: the slots are seoul_towerkit_rhythm.slots(L) (the face query reads the same rule), L the face's length at
-the span's narrower end, the run centred on the face's centre line. Slots and inner piers keep their widths over the
+The rhythm (the face query's frustum rule, seoul_towerkit_face.slots_at): the slots are seoul_towerkit_rhythm.slots(L),
+L the face's length at the span's narrower end, the run centred on the face's centre line. The skin's arguments carry
+no TowerSpec, so it reads the rhythm directly; its suite checks it against slots_at on real faces. Slots and inner piers keep their widths over the
 span and lie in the face's plane, tilted with it; on a frustum only the two end piers widen toward the wider end (a
-stone triangle each, two wedges), so the slot count is fixed per span. A main face too short for one slot is one pier.
+stone triangle each, two wedges, which seoul_towers_rows.triangle refuses as near-right when the widening is under
+about sqrt(MIN_LEG x the span's height)), so the slot count is fixed per span. A main face too short for one slot is one pier.
 
 A slot, from the pier face inward, full height unless a cut stops it:
 - the glass (GLASS), its outer face GLASS_SET back, GLASS_T thick;
@@ -29,8 +30,10 @@ The night rule: NIGHT_DARK_SHARE of a span's slots (rounded to whole slots) are 
 seeded from the sink's prefix (it starts with the tower key), the face's bottom edge and z0, so every build of a
 tower darkens the same slots.
 
-Cuts: face rectangles (s0, s1, z0, z1) left as stone surrounds (collar, junction, truss holes, shoes). Each snaps
-outward to whole piers: every slot it overlaps in s stops over its z range, the stopped stretch filled with stone
+Cuts: the world rectangles on this face (seoul_towerkit_spec.Cut: plan points a, b on the face, z0, z1) left as
+stone surrounds (collar, junction, truss holes, shoes); the caller passes only the cuts on the face it skins. Each
+becomes a span along the face's edge at the span's z0 by seoul_towerkit_form.edge_span, the rule the face query uses,
+and snaps outward to whole piers: every slot it overlaps along the face (by more than the face query's EPS) stops over its z range, the stopped stretch filled with stone
 RECESS deep (the slot's stone head and sill), so no slot opens inside one and none is left part open. A slot run
 left shorter than its frame raises.
 
@@ -64,15 +67,17 @@ from typing import Tuple
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import seoul_rows as SR  # noqa: E402
+import seoul_towerkit_face as FQ  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
 import seoul_towerkit_lattice as LT  # noqa: E402
 import seoul_towerkit_rhythm as RH  # noqa: E402
 import seoul_towerkit_show as SH  # noqa: E402
 import seoul_towerkit_sink as SK  # noqa: E402
+import seoul_towerkit_spec as SP  # noqa: E402
 import seoul_towerkit_values as V  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 
-Cut = Tuple[float, float, float, float]   # (s0, s1, z0, z1) on a face
+_Stop = Tuple[float, float, float, float]     # a cut in the frame: (s0, s1) from the centre line, (z0, z1)
 
 HALF = 0.5
 SIDES = (-1, 1)                           # the face's a end and b end, from its centre line
@@ -112,7 +117,8 @@ class SkinOut:
     chamfer_line: list[SH.Node] = field(default_factory=list)
 
 
-def skin(sink: SK.Sink, face: F.Face, z0: float, z1: float, *, pattern: str, cuts: Tuple[Cut, ...] = ()) -> SkinOut:
+def skin(sink: SK.Sink, face: F.Face, z0: float, z1: float, *, pattern: str,
+         cuts: Tuple[SP.Cut, ...] = ()) -> SkinOut:
     """The skin of one face between z0 and z1 (module docstring)."""
     if pattern not in V.PATTERNS:
         raise ValueError("seoul_towerkit_skin: unknown pattern %r (expected one of %r)" % (pattern, V.PATTERNS))
@@ -154,11 +160,9 @@ class _Frame:
 
 
 def _edge(face: F.Face, z: float) -> tuple[F.Point3, F.Point3]:
-    """The face's edge points a, b at height z."""
-    k = (z - face.z0) / (face.z1 - face.z0)
-    a = (face.a0[0] + (face.a1[0] - face.a0[0]) * k, face.a0[1] + (face.a1[1] - face.a0[1]) * k, z)
-    b = (face.b0[0] + (face.b1[0] - face.b0[0]) * k, face.b0[1] + (face.b1[1] - face.b0[1]) * k, z)
-    return a, b
+    """The face's edge points a, b at height z (Face.edge_at), with their z."""
+    a, b = face.edge_at(z)
+    return (a[0], a[1], z), (b[0], b[1], z)
 
 
 def _frame(face: F.Face, z0: float, z1: float) -> _Frame:
@@ -230,12 +234,12 @@ def _chamfer(sink: SK.Sink, fr: _Frame) -> SkinOut:
 
 
 # ---------------------------------------------------------------------------------------------------- main
-def _main(sink: SK.Sink, face: F.Face, fr: _Frame, pattern: str, cuts: Tuple[Cut, ...]) -> SkinOut:
+def _main(sink: SK.Sink, face: F.Face, fr: _Frame, pattern: str, cuts: Tuple[SP.Cut, ...]) -> SkinOut:
     spans = [(s0 - fr.half_n, s1 - fr.half_n) for s0, s1 in RH.slots(2 * fr.half_n)]
     stone, lattice = sink.meta(V.PIECE_SLOT, V.PIECE_SLOT), sink.meta(V.PIECE_LATTICE, V.PIECE_LATTICE)
     piers = _piers(sink, face, fr, stone, spans)
     dark = _dark(sink, face, fr.z0, len(spans))
-    centred = [(c[0] - fr.half_n, c[1] - fr.half_n, c[2], c[3]) for c in cuts]
+    centred = _stops_of(face, fr.z0, cuts)
     slots = []
     for i, (s0, s1) in enumerate(spans):
         runs = _runs(fr, s0, s1, centred)
@@ -266,10 +270,21 @@ def _dark(sink: SK.Sink, face: F.Face, z0: float, n: int) -> set[int]:
     return set(random.Random(seed).sample(range(n), math.floor(V.NIGHT_DARK_SHARE * n + HALF)))
 
 
-def _runs(fr: _Frame, s0: float, s1: float, cuts: list[Cut]) -> list[tuple[float, float]]:
+def _stops_of(face: F.Face, z: float, cuts: Tuple[SP.Cut, ...]) -> list[_Stop]:
+    """The cuts as spans along the face's edge at z (form.edge_span), from its centre line."""
+    ea, eb = face.edge_at(z)
+    half = math.dist(ea, eb) * HALF
+    out = []
+    for c in cuts:
+        lo, hi = F.edge_span(ea, eb, c.a, c.b)
+        out.append((lo - half, hi - half, c.z0, c.z1))
+    return out
+
+
+def _runs(fr: _Frame, s0: float, s1: float, cuts: list[_Stop]) -> list[tuple[float, float]]:
     """The slot's z stretches left open by the cuts that overlap it in s (each snapped out to whole piers)."""
     stops = sorted((max(c[2], fr.z0), min(c[3], fr.z1)) for c in cuts
-                   if c[0] < s1 and c[1] > s0 and c[2] < fr.z1 and c[3] > fr.z0)
+                   if c[0] < s1 - FQ.EPS and c[1] > s0 + FQ.EPS and c[2] < fr.z1 and c[3] > fr.z0)
     runs, z = [], fr.z0
     for c0, c1 in stops:
         if c0 > z:
