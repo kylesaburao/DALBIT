@@ -27,7 +27,7 @@ What it owns
   cool-white show lines on eaves and chamfers), GLOW (the warm lines and lit screens), SEAL (the seal block),
   SEAL_STROKE_FINISH (the seal's steady strokes, a low-value Neon so the glow fills no gap). WHITE is the towers'
   existing Tower white (K:SeoulTowers.TowerWhite). The palette ones: BRONZE (P:Fin, approved), BAND_LINE (P:Brass,
-  the band's recessed line), OAK, GLASS, DARK_SCREEN (a dark slot's screen, P:Hood), LAWN (P:Lawn) and FOLIAGE
+  the band's recessed line), GLASS, DARK_SCREEN (a dark slot's screen, P:Hood), LAWN (P:Lawn) and FOLIAGE
   (P:Foliage), a planter's lawn and shrubs.
 - The piece names (PIECE_*, PIECES): a Sink counts parts per piece and refuses any other name.
 - The lattice patterns (PATTERN_BITSAL for GUST, PATTERN_AJASAL for NEEDLE, PATTERN_TTEULSAL for SKY GATE; PATTERNS).
@@ -35,6 +35,8 @@ What it owns
   seoul_towers_values.TOWERS.
 - The face-query kinds (EDGE_STONE, EDGE_BAND, EDGE_FIN, EDGE_COLLAR, EDGE_RECESS; EDGE_KINDS), shared by
   seoul_towerkit_spec's Proud solids and seoul_towerkit_face's edges.
+- The cut kinds (CUT_STONE, CUT_OPEN; CUT_KINDS): seoul_towerkit_spec.Cut's kind. SLOT_RECESS: a slot's pocket depth
+  behind the pier face (the skin's RECESS), which the face query reads an open cut as.
 - PANEL: the CityLights panel name (context_plan.CITY["panel"], through seoul_towers_values), which the lit screens'
   glow panels carry. CHUNK_CAP, MIN_SIZE, MAX_SIZE: seoul_towers_values' part limits.
 
@@ -165,6 +167,9 @@ GLOW_LINE_T = RD.EDGE_LIGHT_T
 # the slot's pane and its glow and back panels (b1's skin), read from their owners
 GLASS_T = SC.kit_number("Detail", "GLASS_T")      # a slot's pane: the house's glass (Kit.Detail.GLASS_T)
 SCREEN_PANEL_T = TV.DETAIL["floor"]["lit_t"]      # a slot's glow panels and back: the city's lit panel
+# a slot's pocket depth behind the pier face: the glass's set, the screen's set, its frame, the glow panel and the
+# back (the skin's RECESS; the face query reads an open cut this deep)
+SLOT_RECESS = GLASS_SET + SCREEN_SET + FRAME_W + 2 * SCREEN_PANEL_T
 
 # a planter's layers (seoul_towerkit_planter), read from their owners
 PLANTER_H = TV.CP["P"]["BALUSTRADE_H"]            # the planter stands a guard's height: its edge is the guard
@@ -185,6 +190,7 @@ FIN = _K + "TowerFin"              # fins, pilasters, SKY GATE's legs and lintel
 BAND = _K + "TowerBand"            # bands, eaves, roof stones; the top segment's pier returns (height grading)
 SOFFIT = _K + "TowerSoffit"        # undersides, soffits and service faces only
 JOINT = _K + "TowerJoint"          # the pier faces' recessed panel joints
+SLAB_EDGE = SOFFIT                 # a floor slab's edge seen behind the glass (GUST's MOONLIGHT storey): a service face
 ACCENT = _K + "TowerAccent"
 GLOW = _K + "TowerGlow"
 SEAL = _K + "TowerSeal"
@@ -192,13 +198,13 @@ SEAL_STROKE_FINISH = _K + "TowerSealStroke"
 WHITE = _K + "TowerWhite"
 BRONZE = _K + "TowerBronze"        # brackets and lattice frames
 BAND_LINE = SR.FINISH_PALETTE + "Brass"
-OAK = SR.FINISH_PALETTE + "Oak"
 GLASS = _K + "TowerGlass"          # the slot glass: smoked charcoal
 DARK_SCREEN = SR.FINISH_PALETTE + "Hood"
 LAWN = SR.FINISH_PALETTE + "Lawn"
 FOLIAGE = SR.FINISH_PALETTE + "Foliage"
-FINISHES = (STONE, BAND, ACCENT, GLOW, SEAL, SEAL_STROKE_FINISH, WHITE, BRONZE, BAND_LINE, OAK, GLASS, DARK_SCREEN,
-            LAWN, FOLIAGE)
+_ACCENT_METAL = "TowerAccentMetal"   # + a tower key: that tower's accent metal finish
+FINISHES = (PLINTH, STONE, FIN, BAND, SOFFIT, JOINT, ACCENT, GLOW, SEAL, SEAL_STROKE_FINISH, WHITE, BRONZE, BAND_LINE,
+            GLASS, DARK_SCREEN, LAWN, FOLIAGE)   # each tower's accent metal is appended below (accent_metal)
 
 # ---------------------------------------------------------------------------------------------------- pieces
 PIECE_BAND = "band"
@@ -247,12 +253,16 @@ EDGE_COLLAR = "collar"
 EDGE_RECESS = "recess"
 EDGE_KINDS = (EDGE_STONE, EDGE_BAND, EDGE_FIN, EDGE_COLLAR, EDGE_RECESS)
 
+# ---------------------------------------------------------------------------------------------------- cut kinds
+CUT_STONE = "stone"               # a cut the skin fills with stone (a surround)
+CUT_OPEN = "open"                 # a cut the skin leaves open (a door or passage), its opening lined with stone
+CUT_KINDS = (CUT_STONE, CUT_OPEN)
+
 # ---------------------------------------------------------------------------------------------------- night
 PANEL = TV.CITY["panel"]           # the CityLights panel name a lit screen's glow panels carry
 
 
 # ---------------------------------------------------------------------------------------------------- per tower
-_ACCENT_METAL = "TowerAccentMetal"
 GRADE_Z = {TOWER_GUST: GRADE_Z_GUST, TOWER_NEEDLE: GRADE_Z_NEEDLE, TOWER_SKYGATE: GRADE_Z_SKYGATE}
 
 
@@ -274,3 +284,6 @@ def joint_pitch(joints_at_base: int) -> float:
     """The panel joints' pitch for a tower: JOINT_PITCH, or JOINT_PITCH_WIDE when JOINT_PITCH would give the tower
     more than JOINT_CAP joint parts (joints_at_base: the tower's joint count at JOINT_PITCH)."""
     return JOINT_PITCH if joints_at_base <= JOINT_CAP else JOINT_PITCH_WIDE
+
+
+FINISHES = FINISHES + tuple(accent_metal(k) for k in TOWER_KEYS)
