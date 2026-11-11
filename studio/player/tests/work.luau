@@ -228,6 +228,43 @@ test("groups: Lit on shift, Rest OPEN, Unavailable FULL; taps by shift", functio
 	eq(#R.groups(nil), 0)
 end)
 
+test("groups: a Line chip reads JOIN DJ LINE at rest and only clocks in, from any shift; LOCKED still wins", function()
+	-- catches the claimed hall chip shown FULL (untappable), a tap that switches (clocking the player out of their shift
+	-- to join), or a locked player offered the line past the UNLOCK row
+	local function hall(view)
+		for _, g in R.groups(view) do
+			for _, c in g.chips do
+				if c.id == "HallDj" then
+					return c
+				end
+			end
+		end
+		return nil
+	end
+	local on = hall(R.state({
+		open = true,
+		chips = { { id = "HallDj", state = WorkNames.State.Line } },
+		shift = { chip = "Server" },
+	}))
+	assert(on ~= nil, "the hall chip is shown")
+	eq(on.state, T.JoinLine, "its word")
+	eq(on.look, S.Rest, "at rest")
+	eq(on.tap, WorkClientNames.Tap.ClockIn, "on another shift: ClockIn only")
+	local off = hall(R.state({ open = true, chips = { { id = "HallDj", state = WorkNames.State.Line } } }))
+	eq(off.tap, WorkClientNames.Tap.ClockIn, "off shift")
+	local locked =
+		hall(R.state({ open = true, chips = { { id = "HallDj", state = WorkNames.State.Line, lock = "Dj" } } }))
+	eq(locked.state, T.Locked, "LOCKED")
+	eq(locked.tap, nil, "no tap")
+	local mine = hall(R.state({
+		open = true,
+		chips = { { id = "HallDj", state = WorkNames.State.Line } },
+		shift = { chip = "HallDj" },
+	}))
+	eq(mine.look, S.Lit, "the DJ's own chip is lit")
+	eq(mine.tap, nil, "and takes no tap")
+end)
+
 test("chipWord and the lines", function()
 	eq(R.chipWord("Cook"), "COOK")
 	eq(R.chipWord("Nobody"), nil)

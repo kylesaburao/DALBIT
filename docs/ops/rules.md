@@ -384,19 +384,35 @@ current-state comments only.
 
 "Please stop all of these arbitrary checks", on a 90% beam pass share and a 0.54 lit-share floor that no brief asked for. A check, threshold, floor, share or tolerance goes into code, tests or a gate only when it enforces a rule the user answered, or the code-quality gate. Don't invent a number to judge a look or to accept partial failure. If a rule seems to need a number the user never gave, bring it to the director as a question instead of picking one. Don't add in-game work (casting, sampling, preparation) to settle something the data already fixes.
 
-## No disk caches (the user, 2026-11-06)
+## Computed-result cache (the user, 2026-11-11)
 
-"Don't persist anything to disk", in reply to a proposed per-section Seoul plan cache. A tool is never sped up by
-saving computed results (caches, stored layouts, saved dumps) to disk; make the computation itself cheaper. Generated
-files the repo already tracks are unaffected, including the Kit path list in the committed `numerics_manifest.json`
-(the user: "do whatever is most efficient"). If a case looks like an exception, ask first, and state a cost or saving
-only once it's measured.
+"Add a cache but strictly gitignored and new cache updates directly invalidate the old one (a cache folder in the repo
+that cannot be missed or hidden in tmp)". This replaces the earlier "don't persist anything to disk" (2026-11-06) and its
+scratch-file exception for section fixes. Still make the computation itself cheaper first; the cache is for results
+that don't change between rounds (the Seoul sections before the one being fixed, a section whose inputs are unchanged).
 
-**One exception: section fix iterations** (the user, 2026-11-11, "Allow scratch file", on b3's probe: rebuilding every
-earlier Seoul section on each try cost 213 s for the roof). While fixing one section's FAILs, a builder may build the
-sections before it once into a scratch file in its scratchpad and rerun only the section being fixed against it. The
-file is never committed and never read by the final full `seoul_plan --check`, which still builds everything. It is
-rebuilt when any file an earlier section imports changes, and deleted when the fix is done.
+- **One place:** `cache/` at the worktree's root, listed in `.gitignore` (`/cache/`). Never a computed result in
+  the scratchpad, `/tmp` or any other folder, never a hidden folder, and never committed (`git add -f` included).
+- **Keyed by every input:** each entry's name carries a fingerprint (a hash) of everything that produced it: the source
+  of every module it imports and every parameter. A read uses an entry only on an exact fingerprint match; anything
+  else is a miss, recomputed.
+- **A write invalidates the old one:** an entry is written to a temp name inside `cache/` and renamed into place, and
+  the same write deletes every older entry for the same item, so each item has at most one entry and a stale one
+  can't be read.
+- **Deleting is always safe:** removing the `cache/` folder costs only a rebuild; a tool never depends on an entry
+  being there.
+- **Deliveries:** the train owner's pre-merge `seoul_plan --check` runs cold (no cache) until a cold and a warm run of the
+  same sha have once been compared and match; the director records that result here before warm delivery runs start.
+- Generated files the repo already tracks are unaffected (the committed `numerics_manifest.json` included). State a
+  cost or saving only once it's measured.
+
+## Tooling is Rust (the user, 2026-11-11)
+
+"Immediately begin Rust tooling adoption, and new tooling is Rust". Every new tool, checker, generator or runner is a
+Rust crate in the workspace `tools/rs/`; existing Python and zsh tools are rewritten whole, one tool at a time, and keep
+running until their Rust rewrite reaches byte-identical parity ("Full rewrite per tool": no Python and Rust mixed in one
+tool). Fixes to an existing tool stay in its language until then. seoul_plan is the one exception to byte parity: it is re-architected during its rewrite (keep-out volumes first, a dependency graph with the cache, local checks, blocking and warning tiers) and switches on the acceptance in brief 62 order item 3 (the user, 2026-11-11). The game's Luau code is unaffected. The procedure,
+quality bar and order: `docs/prompts/62-rust-tooling.md`; owner b4 (`docs/builders/b4-rust.md`).
 
 ## Hooks (the user, 2026-11-11)
 

@@ -544,3 +544,36 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     the hall. Needs hall fixtures (a Build change at a MOONLIGHT turn through director-1, inside the frozen palette;
     Lighting untouched); ECLIPSE unchanged. Design first: cdj-designer proposes the fixtures and behaviour for the
     user's approval before any build.
+120. **The MOON boards after the Fable review** (moon-judge-fable, A- in round 3; boards `docs/detail-notes/61/moon-ui/`,
+    22 boards; canvas https://claude.ai/artifact/EhCCG39hu7i3Qub2knAEPM). Item 107's 1168 x 630 holds for SHOP, OWNED
+    and STORE; STATS, GOALS, EVENTS and ALBUM size to their content. The user's answers (2026-11-11), all rec:
+121. Selected tabs and chips, house-wide: a 14% Led tint in the track, not a solid fill (solid Led means PRIMARY, item
+    112). This changes HUD spec 5.5 for every panel's tab track.
+122. Resting (secondary) text, house-wide: 55% Led, not 50%, so it passes 4.5:1 on the glass and the card fill.
+123. An empty OWNED tab shows NOTHING YET with OPEN SHOP (PRIMARY). STATS and EVENTS keep the header's 880 px minimum
+    width (about 250 px clear on the right is accepted; the tab row never moves between tabs). The director's call:
+    the gift list leaves out players who already own the item.
+124. **Text hierarchy and alignment** (the user, 2026-11-11, on the MOON moments pane: "text itself should have hiearchy
+    and consistent alignment"): the pane's rows ran name and price together ("DRONE SHOW R$ 99") at one size, with the
+    status words (FULL, IN ECLIPSE ONLY) floating mid-row instead of on the right edge under MOMENT. A standing UI
+    principle now (`docs/ops/ui-loop.md`); every MOON and DJ board gets a pass for it.
+125. **Daylight contrast** (rec; the user, 2026-11-11): the panel glass darkens (grows more opaque) when the world behind
+    it is bright, so text and rings keep 4.5:1 and 3:1 in daylight without raising their alpha. House-wide; the glass
+    values are Kit.Display tokens.
+126. **Robux spends get their own colour** (the user's pick over the rec): MOON spends stay Brass; a Robux spend (passes,
+    products, MOON packs, moments) is a muted Robux green, about #3FA66B, with the R$ price on the button. A palette
+    addition for the HUD only (refines item 112).
+127. **Console is not a target now** (rec): desktop and phone, with gamepad on PC; TV sizes leave the screen-size matrix.
+    The UI's production metrics are `docs/ops/ui-loop.md` (from moon-judge-fable, applied at the user's word).
+128. **DANGER red** (rec; the user, 2026-11-11): DANGER rings and text use #D24A3A (about 3.65 to 4.18:1 on the glass;
+    Palette SealRed measured 2.45 to 2.81, under 3:1). A HUD-only palette addition; refines item 112.
+129. **The DJ panel never scales below 1** (rec; updates item 89): the full CDJ panel keeps 12 device px text; below
+    1200 x 640 (and on touch below the full panel's 44 px targets) it switches to the DECK A / MIXER / DECK B tabs at real
+    size. A deliberate exception to Kit's MinScale 0.7 for this panel.
+130. **Hall lights (item 119): the proposal** is `docs/detail-notes/61/hall-lights.md` (cdj-designer, judged A- by
+    lights-judge). Fixtures (rec): a booth kick wash, 16 kerb segments along the water channels, six hidden ceiling cans
+    on the hall's axis, the three hanji panels modulated; 25 parts and 8 shadowless lights.
+131. Hall lights behaviour (all rec): the hall's warm tone, not LedWhite; with no player DJ the house track drives them at
+    half height; a clash of 100 ms or more shows as a double pulse; the lightsticks pulse on the hall's beat (HallPulse).
+    Kit's flash caps apply; reduce motion turns the pulses off. Build through director-1 at a MOONLIGHT turn; g2's
+    client merges after it.

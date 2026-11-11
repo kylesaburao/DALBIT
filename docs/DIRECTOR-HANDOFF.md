@@ -13,7 +13,8 @@ f85c90af14d0 except Site d4f7db12a036 and Below dd17f0bee30e, 396,402 parts); Te
 TestPlace3 34875 (b3, at 8113b8179); TestPlace 34874 (gameplay's g1, at 5d4760e69); TestPlace4
 34876 (gameplay's g2, at 5d4760e69). All connected by the user.
 
-**Builders (the user: two; subagents of this session, message by name).** b2 holds the kit, SKY GATE, the site and
+**Builders (subagents of this session, message by name).** b4 (from 2026-11-11, no test place) holds Rust tooling, brief 62
+(`docs/builders/b4-rust.md`); tell it when b2's regeneration ends (it builds with CARGO_BUILD_JOBS=2 until then). b2 holds the kit, SKY GATE, the site and
 roads, Below, the train and the deploy pack, plus GUST and Production (laser_aim_windows after the regeneration). b3
 holds NEEDLE, the roof and the Stadium.
 
@@ -38,9 +39,16 @@ holds NEEDLE, the roof and the Stadium.
   rebaseline). Until then the director lands gameplay's branches if main's gate fails on the train's files only.
 - Director's calls this session are in brief 60 "The director's calls" (housed columns, slot check, beam end, G,
   corner smoothing). The user kept brief 60 on "plan checks must pass" (visible-only blocking starts after it).
+- **Regeneration runs alone** (BUILDER.md "Heavy runs" item 3): gameplay holds landings and suites with seoul_plan_check
+  or prepared_freshness until I say b2's regeneration is done; tell gameplay then. My g2-musicdj landing (scratch worktree
+  scratchpad/land-musicdj, branch g2-musicdj-land) was stopped for it: rerun `tools/land.sh --director g2-musicdj-land` after.
 - Gameplay's hall MusicDj change (g2-musicdj fa4df13fb, brief 61 items 95 and 97) needs no regeneration: no constructor
   reads it and TrackData is unchanged. Gameplay lands it with land.sh.
 - Project hooks (`.claude/hooks/guard.py`, `docs/ops/rules.md` "Hooks") and `tools/land.sh` are on main 7d1fe04b2.
+
+**MOONLIGHT turns queued after brief 60's deploy and Play:** gameplay's hall Build turn (brief 61 items 118, 130, 131:
+HallGear about 93 parts; the hall's mix-driven fixtures, 25 parts and 8 lights). Gameplay's side writes the constructors on
+an unmerged branch and sends the sha, expected diff and counts; I release the turn and its builder runs one writer.
 
 **Queued after brief 60 (tool speed, from the pipeline measurement, 2026-11-11):** seoul_fork's `run_ordered` stops the
 pool on the first job error (a crash now surfaces only after every job ends); seoul_plan prints a per-check FAIL tally at
@@ -58,6 +66,12 @@ section's sibling build, trial diff, graft and gates as one short call from a ge
 verdict); `places.sh move` ending with the script-to-disk size and duplicate check; a generated expected-diff list from the
 live build stamps; a fixed console error gate for Play runs; and a `status` command from git, jobs and places instead of
 status messages. Built now (the user): project hooks that block rule violations, and `land.sh` for builders.
+Also queued (the user, 2026-11-11, after brief 60): **narrower test selection**: which_suites.py reads which Kit
+section (and which plan page) a change touches, so a Kit.Sound edit runs the sound and club suites, not seoul_plan_check
+(a one-line MusicDj change ran the whole Seoul plan suite); and **the computed-result cache** (`docs/ops/rules.md`
+"Computed-result cache", rule written): a `cache/` helper keyed by input fingerprints, written atomically with the old
+entry deleted, used first by the Seoul section runs; a hook check that refuses `git add` of `cache/`; one cold and warm
+comparison before deliveries use it.
 After brief 60, first (the user, 2026-11-11, `DIRECTOR.md` "Game-scale checks"): the check review (each Seoul check, what it
 protects, would a player notice; the user picks block, warn or retire), then the blocking/warning split in seoul_plan's
 output, then the changed-rows-only iteration mode.
