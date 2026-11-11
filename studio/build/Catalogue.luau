@@ -8,7 +8,7 @@
 -- An item is keyed by a stable lower_snake id that outlives a renamed item (a stored profile keeps ids, never names):
 -- the slot's word, then the item's own. Fields: id; name, its display name in UPPER CASE as on screen (MAITRE D' has
 -- an apostrophe; no middle dot anywhere); slot, one of Slots; price in MOON, nil for an item that is earned or sold another
--- way; earn, an earned title's rule (below); sale, a kind in Catalogue.Sale for an item with no MOON price that is
+-- way; new, the month key ("YYYY-MM") of the month an item is NEW IN SHOP, optional (Catalogue.isNew); earn, an earned title's rule (below); sale, a kind in Catalogue.Sale for an item with no MOON price that is
 -- bought with Robux or held with the VIP pass; look, what it is, for whoever builds its parts. An item has exactly one
 -- of price, earn and sale.
 --
@@ -411,6 +411,14 @@ Catalogue.Parts = {
 		return {
 			{ "box", "Seam", s = { 0.4, 0.004, 0.012 }, p = { -0.29, 0.032, z }, f = "LitTip" },
 			{ "box", "Ring", s = { 0.014, 0.034, 0.05 }, p = { -0.12, 0.017, z }, f = "Gold" },
+		}
+	end),
+	-- black lacquer, square in section, a nacre band and a nacre diamond inlaid in each grip's top
+	chopsticks_najeon = sticks(0.046, 0.03, "Lacquer", function(z)
+		return {
+			{ "box", "Inlay", s = { 0.024, 0.004, 0.024 }, p = { -0.4, 0.032, z }, r = { 0, 45, 0 }, f = "Nacre" },
+			{ "box", "Inlay", s = { 0.024, 0.004, 0.024 }, p = { -0.3, 0.032, z }, r = { 0, 45, 0 }, f = "Nacre" },
+			{ "box", "Band", s = { 0.01, 0.034, 0.05 }, p = { -0.16, 0.017, z }, f = "Nacre" },
 		}
 	end),
 
@@ -918,6 +926,14 @@ Catalogue.Parts = {
 			{ "cyl", "Button", d = 0.08, h = 0.03, p = { 0, 0.415, 0 }, f = "BlackCloth" },
 		}, meridians(6, -0.115, 1.064, "Hood"), bill(-0.27, -0.45, 0.5, 0.09, 0.13, "BlackCloth")),
 	},
+	-- the scholar's brimmed hat in a sleek modern form: a wide flat black brim, a straight tall crown, a thin brass band
+	head_gat_2100 = {
+		pieces = {
+			{ "cyl", "Brim", d = 1.6, h = 0.03, p = { 0, -0.17, 0 }, f = "BlackCloth" },
+			{ "cyl", "Crown", d = 0.8, h = 0.55, p = { 0, 0.1, 0 }, f = "BlackCloth" },
+			{ "cyl", "Band", d = 0.82, h = 0.05, p = { 0, -0.12, 0 }, f = "BrassShade" },
+		},
+	},
 	-- a short chef's toque in starched white, low enough for the title over it (b25-33): a plain band round the head,
 	-- a wall flaring a little over it with vertical pleats standing proud of it all round, and a puffed top
 	-- overhanging the pleats
@@ -1294,6 +1310,14 @@ Catalogue.Parts = {
 	},
 
 	-- ---------------------------------------------------------------- POCKET (unit: the torso's width; z out from the chest)
+	-- a moonstone bead knot on the pocket's welt, a signal-red silk tassel hanging from it
+	pocket_norigae_charm = {
+		pieces = {
+			{ "ball", "Knot", d = 0.07, p = { 0, 0.02, -0.05 }, f = "Moonstone" },
+			{ "rod", "Cord", a = { 0, 0.02, -0.05 }, b = { 0, -0.03, -0.05 }, d = 0.012, f = "SignalRed" },
+			{ "rod", "Tassel", a = { 0, -0.03, -0.05 }, b = { 0, -0.13, -0.05 }, d = 0.035, f = "SignalRed" },
+		},
+	},
 	-- UMBRA's teal silk square in a three-point fold over the pocket's welt, the middle point piped in gold
 	pocket_umbra_square = {
 		pieces = {
@@ -1451,6 +1475,20 @@ Catalogue.Parts = {
 	},
 	-- a furled black umbrella carried as a cane, reaching toward the floor: a walnut crook over the fist, a brass collar,
 	-- the furled canopy tapering down, its strap and snap, a black shaft and the brass tip
+	-- white rose-of-sharon blooms in a black cloth wrap, held by the stems in the fist, pointing forward and a little
+	-- up: a pearl bloom each with a signal-red centre
+	hand_mugunghwa_bouquet = (function()
+		local tilt = math.rad(20)
+		local function at(s, x)
+			return { x, -0.083 + s * math.sin(tilt), -s * math.cos(tilt) }
+		end
+		local out = { { "rod", "Wrap", a = at(-0.1, 0), b = at(0.4, 0), d = 0.14, f = "BlackCloth" } }
+		for _, x in { -0.09, 0, 0.09 } do
+			table.insert(out, { "ball", "Bloom", d = 0.15, p = at(0.5, x), f = "Pearl" })
+			table.insert(out, { "ball", "Centre", d = 0.05, p = at(0.55, x), f = "SignalRed" })
+		end
+		return { pieces = out }
+	end)(),
 	hand_terrace_umbrella = {
 		pieces = {
 			{
@@ -1616,6 +1654,14 @@ Catalogue.List = {
 		look = "hand-forged brass chopsticks and spoon",
 	},
 	{
+		id = "chopsticks_najeon",
+		name = "NAJEON CHOPSTICKS",
+		slot = "CHOPSTICKS",
+		price = 300,
+		new = "2026-11",
+		look = "black lacquer, nacre inlay",
+	},
+	{
 		id = "chopsticks_titanium_2100",
 		name = "TITANIUM 2100",
 		slot = "CHOPSTICKS",
@@ -1752,6 +1798,14 @@ Catalogue.List = {
 		price = 300,
 		look = "chef's toque, worn off shift",
 	},
+	{
+		id = "head_gat_2100",
+		name = "GAT 2100",
+		slot = "HEAD",
+		price = 450,
+		new = "2026-11",
+		look = "black brimmed hat",
+	},
 	{ id = "head_charcoal_beret", name = "CHARCOAL BERET", slot = "HEAD", price = 300, look = "charcoal beret" },
 	{ id = "head_club_visor", name = "CLUB VISOR", slot = "HEAD", price = 400, look = "black visor, violet edge" },
 	{ id = "head_dj_headset", name = "DJ HEADSET", slot = "HEAD", price = 400, look = "DJ headset" },
@@ -1793,7 +1847,23 @@ Catalogue.List = {
 		price = 250,
 		look = "UMBRA pocket square",
 	},
+	{
+		id = "pocket_norigae_charm",
+		name = "NORIGAE CHARM",
+		slot = "POCKET",
+		price = 250,
+		new = "2026-11",
+		look = "moonstone bead knot, signal red tassel",
+	},
 	-- HAND (wearable)
+	{
+		id = "hand_mugunghwa_bouquet",
+		name = "MUGUNGHWA BOUQUET",
+		slot = "HAND",
+		price = 350,
+		new = "2026-11",
+		look = "white rose-of-sharon in black wrap",
+	},
 	{ id = "hand_brass_fan", name = "BRASS FAN", slot = "HAND", price = 300, look = "brass fan" },
 	{
 		id = "hand_terrace_umbrella",
@@ -1869,8 +1939,14 @@ Catalogue.List = {
 		slot = "TITLE",
 		earn = { stat = "skyGardenNights", at = 10 },
 	},
+	{ id = "title_local", name = "LOCAL", slot = "TITLE", earn = { stat = "nightsOut", at = 30 } },
 	{ id = "title_full_table", name = "FULL TABLE", slot = "TITLE", earn = { best = "toastTable", at = 6 } },
 }
+
+-- whether an item is new in the month with this key ("YYYY-MM"; a nil item is not)
+function Catalogue.isNew(item, monthKey: string): boolean
+	return item ~= nil and item.new ~= nil and item.new == monthKey
+end
 
 -- every item by its id, each with `order`, its place in List
 Catalogue.Items = {}
@@ -1901,6 +1977,10 @@ do
 			"Catalogue." .. item.id .. ": no sale kind " .. tostring(item.sale)
 		)
 		assert(item.earn == nil or item.slot == Catalogue.Title, "Catalogue." .. item.id .. ": only titles are earned")
+		assert(
+			item.new == nil or string.match(item.new, "^%d%d%d%d%-%d%d$") ~= nil,
+			"Catalogue." .. item.id .. ": new is not a YYYY-MM month key"
+		)
 		item.order = order
 		Catalogue.Items[item.id] = item
 	end

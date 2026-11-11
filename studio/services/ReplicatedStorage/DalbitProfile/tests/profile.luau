@@ -143,14 +143,14 @@ local function meal(session, mealId, seat, bites, start, now)
 end
 
 -- ---------------------------------------------------------------- the catalogue
-test("catalogue: 78 items by slot, in the panel's order", function()
-	eq(#Catalogue.List, 78, "items (decision 25, the VIP set and the premium line)")
+test("catalogue: 83 items by slot, in the panel's order", function()
+	eq(#Catalogue.List, 83, "items (decision 25, the VIP set, the premium line and the first NEW IN SHOP batch)")
 	local per = {}
 	for _, item in Catalogue.List do
 		per[item.slot] = (per[item.slot] or 0) + 1
 	end
-	local expect = { CHOPSTICKS = 6, CUP = 7, TONGS = 5, PLATE = 4, PIN = 5, NECK = 9, HEAD = 6, FACE = 4, POCKET = 1,
-		HAND = 6, MOVE = 6, EMOTE = 4, TITLE = 15 }
+	local expect = { CHOPSTICKS = 7, CUP = 7, TONGS = 5, PLATE = 4, PIN = 5, NECK = 9, HEAD = 7, FACE = 4, POCKET = 2,
+		HAND = 7, MOVE = 6, EMOTE = 4, TITLE = 16 }
 	for slot, n in expect do
 		eq(per[slot], n, "items in " .. slot)
 	end
@@ -194,6 +194,16 @@ test("catalogue: names, ids, prices and earn rules", function()
 	eq(Catalogue.Items.hand_unbroken_lightstick.price, 500, "UNBROKEN LIGHTSTICK")
 	eq(Catalogue.Items.neck_scarf_royal_blue.price, 300, "a silk scarf")
 	eq(Catalogue.Items.move_steel_stomp.price, 300, "a move")
+	eq(Catalogue.Items.head_gat_2100.price, 450, "GAT 2100")
+	eq(Catalogue.Items.chopsticks_najeon.price, 300, "NAJEON CHOPSTICKS")
+	eq(Catalogue.Items.pocket_norigae_charm.price, 250, "NORIGAE CHARM")
+	eq(Catalogue.Items.hand_mugunghwa_bouquet.price, 350, "MUGUNGHWA BOUQUET")
+	eq(Catalogue.Items.title_local.earn.at, 30, "LOCAL at 30 nights out")
+	for _, id in { "head_gat_2100", "chopsticks_najeon", "pocket_norigae_charm", "hand_mugunghwa_bouquet" } do
+		truthy(Catalogue.isNew(Catalogue.Items[id], "2026-11"), id .. ": new in 2026-11")
+		truthy(not Catalogue.isNew(Catalogue.Items[id], "2026-12"), id .. ": not new in 2026-12")
+	end
+	truthy(not Catalogue.isNew(Catalogue.Items.head_black_cap, "2026-11"), "an item without `new`")
 	local earned, bought = 0, 0
 	for _, item in Catalogue.List do
 		if item.slot == "TITLE" then
@@ -205,7 +215,7 @@ test("catalogue: names, ids, prices and earn rules", function()
 			end
 		end
 	end
-	eq(earned, 10, "earned titles")
+	eq(earned, 11, "earned titles")
 	eq(bought, 4, "bought titles")
 	truthy(Catalogue.Played.MOVE and Catalogue.Played.EMOTE and not Catalogue.Played.HAND, "played slots")
 	-- the part specs are checked against the items by tests/parts.luau
@@ -840,6 +850,15 @@ test("sky garden nights: once per server night, CLOUD WATCHER at 10", function()
 	truthy(not view(s).owned.title_cloud_watcher, "9 nights")
 	ProfileRules.skyGarden(s, "jobA", 10, T0, R)
 	truthy(view(s).owned.title_cloud_watcher, "10 nights: CLOUD WATCHER")
+end)
+
+test("nights out: LOCAL at 30", function()
+	local s = loaded(stored({ stats = { nightsOut = 28 }, lastDaily = 19998 }))
+	truthy(ProfileRules.daily(s, T0, R), "the 29th night out")
+	eq(view(s).stats.nightsOut, 29, "29 nights out")
+	truthy(not view(s).owned.title_local, "29 nights")
+	truthy(ProfileRules.daily(s, T0 + DAY, R), "the 30th night out")
+	truthy(view(s).owned.title_local, "30 nights: LOCAL")
 end)
 
 -- ---------------------------------------------------------------- the shop

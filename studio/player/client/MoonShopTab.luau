@@ -3,7 +3,8 @@
 -- (ReplicatedStorage.DalbitFood.MenuCard, Kit.Food.Menu.Card.ShopColumns a row, one grid a slot under its heading):
 -- the item's model as shown in the boutique (ProfileParts.display; a move, emote or title has none: the card's mark),
 -- turning while the pointer is over it, its name, its MOON price and OWNED or WORN when true; ring Lit while tapped,
--- Disabled when it can be neither bought nor gifted. A tapped card opens its item as a highlight row under its slot's
+-- Disabled when it can be neither bought nor gifted. An item new in this month (Catalogue.isNew) carries a small NEW
+-- chip (HudChips.pill, Kit.MoonPanel.New) at its picture's top left, RowGap in. A tapped card opens its item as a highlight row under its slot's
 -- grid (MoonRules.opened; HudLines' highlight row and HudChips row actions through look.highlight and look.action): its name with its price lit (a
 -- tap closes it; OWNED as status when owned), FOR YOU with BUY, FOR SOMEONE HERE with GIFT (lit while open), for STAFF
 -- (State's staff: every sold item usable without buying) FOR STAFF with EQUIP or WORN (lit); while GIFT is open GIFT TO
@@ -23,6 +24,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local HudChips = require("./HudChips")
+local HudNames = require("./HudNames")
 local HudText = require("./HudText")
 local MoonHudState = require("./MoonHudState")
 local MoonLook = require("./MoonLook")
@@ -33,6 +36,7 @@ type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
 type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
 type CatalogueT = typeof(require(ReplicatedStorage.DalbitShared.Catalogue))
 type ProfilePartsT = typeof(require(ReplicatedStorage.DalbitProfile.ProfileParts))
+type DisplayRulesT = typeof(require(ReplicatedStorage.DalbitProfile.DisplayRules))
 type MenuCardT = typeof(require(ReplicatedStorage.DalbitFood.MenuCard))
 
 -- the modules this tab finds by name: the shared folder's names module, the profile's parts, the shared card
@@ -40,6 +44,7 @@ local NAMES = table.freeze({
 	Shared = "DalbitShared",
 	PlaceNames = "PlaceNames",
 	ProfileParts = "ProfileParts",
+	DisplayRules = "DisplayRules",
 	MenuCard = "MenuCard",
 })
 
@@ -50,6 +55,7 @@ type Display = typeof(Kit.Display)
 local Catalogue = require(shared:WaitForChild(PlaceNames.Catalogue) :: ModuleScript) :: CatalogueT
 local profileFolder = ReplicatedStorage:WaitForChild(Kit.Profile.Client.Folder)
 local ProfileParts = require(profileFolder:WaitForChild(NAMES.ProfileParts) :: ModuleScript) :: ProfilePartsT
+local DisplayRules = require(profileFolder:WaitForChild(NAMES.DisplayRules) :: ModuleScript) :: DisplayRulesT
 local foodFolder = ReplicatedStorage:WaitForChild(Kit.Food.Menu.Folder)
 local MenuCard = require(foodFolder:WaitForChild(NAMES.MenuCard) :: ModuleScript) :: MenuCardT
 
@@ -181,9 +187,29 @@ local function opened(sec: Frame, r: MoonRules.ShopItem, draw: Draw)
 	end
 end
 
+-- this month's key (UTC, the day the vitrine's rules use), what an item's `new` is compared with
+local function thisMonth(): string
+	return DisplayRules.monthKey(math.floor(workspace:GetServerTimeNow() / Kit.Profile.DaySeconds))
+end
+
+-- the NEW chip (a small pill, one row) at the picture's top left corner, RowGap in from the card's edges
+local function newChip(frame: Frame, x: number, y: number, draw: Draw)
+	local gap = draw.D.RowGap
+	local pill = HudChips.pill(frame, { text = draw.V.New, size = HudNames.PillSize.Small })
+	pill.root.Position = UDim2.fromOffset(x + gap, y + gap)
+end
+
 -- an item's card in its slot's grid: its model, name, price and OWNED or WORN; a tap anywhere on it taps the item.
 -- Returns whether it is the tapped item, and its frame.
-local function itemCard(cards: Cards, grid: Frame, cardBox: CardBox, order: number, r: MoonRules.ShopItem, draw: Draw)
+local function itemCard(
+	cards: Cards,
+	grid: Frame,
+	cardBox: CardBox,
+	order: number,
+	r: MoonRules.ShopItem,
+	draw: Draw,
+	month: string
+)
 	local look, state, V = draw.look, draw.state, draw.V
 	local picked = state.pickedItem == r.item
 	local card = cards.card(grid, cardBox, {
@@ -199,6 +225,9 @@ local function itemCard(cards: Cards, grid: Frame, cardBox: CardBox, order: numb
 	})
 	card.ring(if picked then RING.Lit elseif r.buy or r.gift then RING.Rest else RING.Disabled)
 	HudText.role(card.name, if picked then ROLE.Primary elseif r.gift then ROLE.Secondary else ROLE.Disabled)
+	if Catalogue.isNew(Catalogue.Items[r.item], month) then
+		newChip(card.frame, card.box.pad, card.box.pictureY, draw)
+	end
 	look.label(card.footer, LEFT, ROLE.Secondary, MoonRules.price(r.price, V))
 	if r.worn or r.owned then
 		look.label(card.footer, RIGHT, ROLE.Primary, if r.worn then V.Worn else V.Owned)
@@ -221,6 +250,7 @@ function MoonShopTab.render(b: Frame, draw: Draw)
 		look.note(b, ROLE.Disabled, V.Unavailable)
 		return
 	end
+	local month = thisMonth()
 	local cardBox = cards.box(state.panelW - 2 * look.panelPad, COLUMNS, look.labelH)
 	local nextSection = look.sections(b)
 	local sec: Frame?, grid: Frame?, pickedSec: Frame?, pickedRow: MoonRules.ShopItem? = nil, nil, nil, nil
@@ -239,7 +269,7 @@ function MoonShopTab.render(b: Frame, draw: Draw)
 			continue
 		end
 		local r = row :: MoonRules.ShopItem
-		local picked, frame = itemCard(cards, grid, cardBox, i, r, draw)
+		local picked, frame = itemCard(cards, grid, cardBox, i, r, draw, month)
 		if picked then
 			pickedSec, pickedRow = sec, r
 			if state.scrollItem == r.item then
