@@ -32,21 +32,23 @@ here; `S` = `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblo
 
 | # | Decision (decided) | Where it lands |
 |---|---|---|
-| 1 | Fin holes are cut exactly at each fin's keep-out, not dropped whole. The curb keeps its four widths as named constants `CURB_WIDTH` per (tower, fin): Gust 0 44.85, Gust 1 40.46, Needle 0 45.11, SkyGate 0 27.89 | fins, every fill, curb |
+| 1 | No fin holes (brief 60 "NEEDLE through the stadium roof"; brief 62 "Rust roof decisions"): the roof closes over the bowl, and every tower element stops at the stadium's outer envelope (the roof's outer skin, the drum wall and the rig clearance), reserved as keep-outs before any tower element. No fin keep-out cuts a roof part | stadium-envelope keep-outs (section 4), every fill |
 | 2 | Exact `slot_edge`: offset union of the bridged band outlines (SLOT_W) and member keep-offs (BEAM_GAP), near chain by a sweep from the root, arcs as circumscribed chords | seat |
 | 3 | The slot is a keep-out for the deck and the skin at GUST and SKY GATE | slot, skin domain, deck cover |
-| 4 | The user's "Seam along the crest": S's crease lines become skin cell edges, so the ridge carries a deliberate joint | Shell creases, skin domain |
+| 4 | The user's "Seam along the crest": seams only on the beak-bridge rays, at every inward step of every tower's outline, never at every inner chain vertex or by a bend threshold. Each tower's seams take that tower's own joint finish, and a per-tower switch in its `Kit.SeoulTowers`/`SeoulTowerKit` entry turns them on or off (all three on). If the course-85 plate split doesn't close 0.608, the measured figure goes to the director | Shell creases, skin domain |
 | 5 | Skin in skin: neighbours in a course share an end plane; across courses the high plate's underside clears the low tops by `rise`; the skin lifts over tower-edge and beam tops at SKY GATE | skin |
 | 6 | One tower-edge node, the shipped variant (spine gap from the curves); every reader reads its output | tower_edge |
 | 7 | Rib ends cut against the real member solids, not plumb stand-ins | ribs |
 | 8 | Resolve's loser order becomes a reservation order | ribs, nodes, cross |
 | 9 | Rib stations keep the settle candidate rule; the 2,141 station joints stay | ribframes |
-| 10 | Curb heights in one exact pass | curb |
+| 10 | (Withdrawn with the curb: it covered only fin-hole rims) | - |
 | 11 | Per-element lattice models (not `Lattice%02d` chunked globally) | ribs, page assembly |
 | 12 | Skin rim ends keep the Python decomposition on the exact cell (square stop, right wedge, taper, corner fan); corner fill owned by the cell holding the corner; the three kept boards `house.roof.deck.1.1.000.001` to `.003` stay | skin, deck |
 | 13 | Boards lift exactly over pads; no pad cap | deck |
 | 14 | Tiers: `roof.edges-light-line`, `roof.edges-uplights`, `roof.edges-uplight-window` block; `roof.height-probes` warns; INFO lines are notes, not checks | tier table |
 | - | The `flag_lines` brass rule (no brass row structural) is enforced; the skin_checks docstring's "plates meeting unjoined" check does not exist and none is added | row emission |
+
+**Standing rule: each tower keeps its own visual language** (the user, 2026-11-11: "I still want each tower to maintain a distinct visual language"). Anything a tower shows (seams, joints, trim, finishes, accents, light lines) is a value of that tower's own entry in `Kit.SeoulTowers` and `Kit.SeoulTowerKit`, never one shared value; a shared rule decides only geometry players don't read as style (clearances, keep-outs, cuts).
 
 ## 3. Crates and the dependency rule
 
@@ -61,7 +63,7 @@ crates, and read each other's facts only as graph inputs. The binary links all a
 | `seoul-towers` (now: interfaces only) | `form.<T>`, `stone_spec.<T>`, `joint.<T>`, `shoes.all`, `housed.all` | core, towerkit, roofshell |
 | `seoul-stadium` (now) | `joints.all` | core |
 | `seoul-production` (now) | `rig_envelope.<id>`, `rig_envelopes.all` | core |
-| `seoul-roof` | modules in section 9's packages: `names`, `primaries`, `spines`, `edges`, `facts`, `envelopes`, `joint`, `lattice`, `ribs`, `skin`, `deck`, `curb`, `peers`, `checks` | core, towerkit, roofshell, keepout |
+| `seoul-roof` | modules in section 9's packages: `names`, `primaries`, `spines`, `edges`, `facts`, `envelopes`, `joint`, `lattice`, `ribs`, `skin`, `deck`, `peers`, `checks` | core, towerkit, roofshell, keepout |
 | `seoul` (bin) | `--check`, write, `--only`, `--element`, `--check-id`, `--diff <ref>`; the layered run (section 10, item 1) | all |
 
 `seoul-roofshell` mirrors b5's towerkit decision: Towers (terrace underside, brace, seat), Stadium (forks) and
@@ -77,7 +79,7 @@ Types use `geom::{Vec2, Vec3}`; `TowerKey` = {Needle, Gust, SkyGate} (`seoul_tow
 |---|---|---|
 | `RigEnvelope` | id, role (footing, column shaft/foot, beam), c, s, yaw, exposed: Option<TowerKey> | production -> towers, keepoff, shoes, checks |
 | `PlacedForm` | centre, bearing_deg, blocks (bottom/top shapes, z0, z1), collar (z0, z1), collar_outline | towers.form -> joint, stone_spec |
-| `TowerStoneSpec` | key, form, bands, collar, proud: Vec<Proud>, zones | towers.stone_spec -> roof tower, fin |
+| `TowerStoneSpec` | key, form, bands, collar, proud: Vec<Proud>, zones | towers.stone_spec -> roof tower |
 | `Proud` / `ProudLaw` | kind (EDGE_FIN, ...), z0, z1, law; `ProudLaw::Fixed(Vec<Outline>)` or `NeedleFin{centre, bearing, k}` (spec section 1) | in TowerStoneSpec |
 | `JointRecord`, `Joint` | full record (centre, face, opening{half, edges, width}, seam, crescent, gaps, ring, terrace, arch); Joint{gallery, deg, tower, record}. Roof reads name, deg, centre, opening.half | towers.joint, stadium.joints.all -> roof tower |
 | `MemberFace` | a, b: Vec2, out: Vec2, z0, z1, source (envelope id) | roof tower (from `kit_members`) |
@@ -86,7 +88,7 @@ Types use `geom::{Vec2, Vec3}`; `TowerKey` = {Needle, Gust, SkyGate} (`seoul_tow
 | `ChainVertex` | p: Vec2, source: `ChainSource` (Outline{loop, edge}, MemberArc{member}, Bridge) | seat (decision 2's tags; `landing` reads them) |
 | `Seat` | key, truss, spine_section (w, h), spring: Vec2, spring_z, deck_z, face: Vec<Vec2>, edge: Vec<ChainVertex>, members | roof.seat -> shell |
 | `ShellData` | root, seats (by spine angle), params (FIN_R1, ARRIVAL, SHOE_DEPTH, SHOE_MARGIN, BEAM_GAP, EDGE_W, fan params), edges (after the return cut), returns, eases, bridges, r_in, K tables (SMOOTH_GRID 3600), creases: Vec<CreaseLine> | roof.shell -> every Roof node, Towers, Stadium, Production |
-| `CreaseLine` | lobe, polyline (plan), the bend across it | decision 4; derivation in Open items |
+| `CreaseLine` | lobe, polyline (plan), the bend across it | decision 4; the beak-bridge rays (section 10 ruling 2) |
 | `RoofSpring` | tower, role (Spine, EdgeL, EdgeR), point (face point), dir, section (w, h) | roof.facts -> towers.shoes, Production |
 | `SpineCurve` | tower, spring (the cut point when cut, `seoul_roof.py:846`), points (SPINE_SAMPLES 32), section | roof.spine_curve -> Production, Towers brace, Roof fills |
 | `EndFrame`, `MouthPlan` | EndFrame{tower, side, point, dir, plane}; MouthPlan{k, axis, stations, ends, lengths, joints} | roof.end_frames, roof.mouth -> Stadium forks |
@@ -122,11 +124,13 @@ A keep-out carries one clearance; a consumer's own setback (a named constant of 
 
 | Class | Reserved by (node) | Solid | Clearance (value, Python source) | Must clear it |
 |---|---|---|---|---|
-| `fin` | `roof.fin.<T>` | per EDGE_FIN proud of every kit tower (NEEDLE's fins, GUST's and SKY GATE's pilasters): convex hull of its footprints per band slab, a prism | SET 0.02 (`seoul_towers_values.py:44`; = COPLANAR_SET) | spine curve end, tower-edge quads, spine lights, ribs, nodes, cross, skin, deck; curb is built on its faces |
+| `stadium-roof-skin` | `roof.skin_*`, `roof.skin_cap.<T>`, `roof.skin_crown.main` (Roof primaries and fills) | the roof's outer skin, as emitted | COPLANAR_SET 0.02 (Kit.Detail) | every Towers element (towers stop at it) |
+| `stadium-drum-wall` | Stadium primaries | the drum wall solids | named in the Towers brief | every Towers element |
+| `stadium-rig-clearance` | Production primaries (`production.rig_envelope.*`, rings, hangers) | the rig's clearance volume | the rig clearance of brief 60, named in the Towers brief | every Towers element |
 | `slot` | `roof.slot.<T>` | bridged band outlines offset SLOT_W over the band, convex prisms per slab | SLOT_W 2.0 (`seoul_towers_roof_seat.py:180`) | the edge chain (it is the chain), skin (+ `tower_set` 0.14, `seoul_roof_skin.py:226`, normal to the edge), deck (+ TOWER_DEPTH 0.08, `seoul_roof_deck_base.py:84`), envelope tiles |
 | `beam-gap` | `roof.keepoff.<T>` | exposed member faces in the band | BEAM_GAP 2.0 (`seoul_roof_dims.py:101`) | the edge chain, the return's landing |
 | `fixture` | `roof.keepoff.<T>` | exposed member faces | FIXTURE_CLEAR 10 (`dims.py:109`) | the spine curve's end |
-| `structure` | `roof.spine.<T>`, `roof.mouth.<AB>`, `roof.arrival.<AB>`, `roof.tower_edge.<T>` | the members' real solids as emitted | MEMBER_DEPTH 0 (`seoul_roof_deck_base.py:83`); contact within JOINT_TOL | ribs, nodes, cross (decision 7), skin (lifts by `rise`, decision 5), deck (lift), curb |
+| `structure` | `roof.spine.<T>`, `roof.mouth.<AB>`, `roof.arrival.<AB>`, `roof.tower_edge.<T>` | the members' real solids as emitted | MEMBER_DEPTH 0 (`seoul_roof_deck_base.py:83`); contact within JOINT_TOL | ribs, nodes, cross (decision 7), skin (lifts by `rise`, decision 5), deck (lift) |
 | `hub` | `roof.spine_crown.main` (the one owner) | cylinder about the root | HUB_CLEAR 6.0 (`dims.py:67`) | ribs (`hub_cut`), deck cover (`_hub` chords), skin |
 | `node` | `roof.nodes.l<k>.<i>` | plate, bolt caps, tenons | 0 (contact within JOINT_TOL) | rib parts, pads (`first_clear`), cross |
 | `lattice` | `roof.rib.*`, `roof.cross.l<k>` | pieces, caps, fills, mitres, pads | 0 | later ribs in the reservation order, deck (`rise`), skin (`rise` + deck floor, section 5 row S5) |
@@ -135,7 +139,7 @@ A keep-out carries one clearance; a consumer's own setback (a named constant of 
 
 Peers on committed pages (drum, Towers rows, forks, rings, hangers, fixtures) are check inputs, not keep-outs, until
 their sections are ported. Keep-outs are convex (`geom::Solid`), and `Solid::inflate` is a superset for polyhedra, so
-`slot` and `fin` are built already offset (`poly` offsets) and inflated by 0; `clear_linear` takes a `Block`, so wedges
+`slot` is built already offset (`poly` offsets) and inflated by 0; `clear_linear` takes a `Block`, so wedges
 and fills use `first_clear` or exact plane hits.
 
 ## 5. The element graph, in layer order
@@ -154,32 +158,31 @@ singletons `.main`. Each node outputs `ElementOut<F> { rows: ElementRows, keep_o
 | 1 | `roof.peers.<Stadium\|Towers\|Production>` | roof::peers | committed page files (source items) | page peers (3.1) | 3 |
 | 2 primary | `roof.trusses.main`, `roof.band.main` | roof::primaries | archive chords; DRUM_TOP, dims | Vec<Truss>; RoofBand, RoofHeights | 2 |
 | 2 | `roof.tower.<T>` | primaries | joints.all, stone_spec, rig_envelopes.all, band | RoofTower (members in band, not housed) | 3 |
-| 2 keep-out | `roof.fin.<T>` | primaries | stone_spec, band | keep-outs `fin`; FinFaces (exposed footprint faces) | 3 |
 | 2 keep-out | `roof.slot.<T>`, `roof.keepoff.<T>` | primaries | stone_spec, band, RoofTower | keep-outs `slot`; `beam-gap`, `fixture` | 6 |
 | 2 | `roof.seat.<T>` | primaries | tower, trusses, band, slot, keepoff, seat consts | Seat (spring by exact slide, tagged edge chain, `unfolded`) | 3 |
 | 2 | `roof.shell.main` | primaries (data) + roofshell | 3 seats, params | ShellData (incl. creases) | 1 |
-| 2 | `roof.spine_curve.<T>` | spines | shell, seat, fin, fixture keep-outs | SpineCurve | 3 |
+| 2 | `roof.spine_curve.<T>` | spines | shell, seat, fixture keep-outs | SpineCurve | 3 |
 | 2 | `roof.end_frames.main` | edges | shell | per tower [left, right] EndFrame (no shoes, no curves) | 1 |
 | 2 keep-out | `roof.mouth.<AB>` (2), `roof.arrival.<AB>` (1) | edges | shell, end_frames, wall shoes, Kit | rows `house.roof.mouth_edge.<k+1:03d>`, `house.roof.return_edge.<k+1:03d>` (models `RoofMouth<A><B>`, `RoofReturn<B>`); keep-outs `structure`; MouthPlan, LineBand | 3 |
-| 2 keep-out | `roof.tower_edge.<T>` | edges | shell, end_frames, spine_curve (gap = w/2 + JOINT_REVEAL), fin tiles | rows `house.roof.tower_edge.<i+1:03d>` (`RoofTowerEdge<T>`); keep-outs `structure` | 3 |
-| 2 | `roof.spine_lights.<T>` | edges | spine_curve, fin tiles | rows `house.roof.spine_light.<i+1:03d>` (`RoofSpineLights<T>`) | 3 |
+| 2 keep-out | `roof.tower_edge.<T>` | edges | shell, end_frames, spine_curve (gap = w/2 + JOINT_REVEAL) | rows `house.roof.tower_edge.<i+1:03d>` (`RoofTowerEdge<T>`); keep-outs `structure` | 3 |
+| 2 | `roof.spine_lights.<T>` | edges | spine_curve | rows `house.roof.spine_light.<i+1:03d>` (`RoofSpineLights<T>`) | 3 |
 | 2 keep-out | `roof.spine.<T>`, `roof.spine_crown.main` | spines | spine_curve(s), shell | rows `house.roof.spine.<T>.<bay:03d>` (`RoofSpine<T><NN>`), `house.roof.spine_crown.001` (`RoofCrown`); `structure`; `hub` | 4 |
 | 2 facts | `roof.facts.main` | facts | shell, seats, end_frames, spine curves | 9 RoofSpring (face points), RoofEdge x3, RoofReturn, DryZone | 1 |
 | shoes | `towers.shoes.all` | towers::shoes | roof_springs, rig_envelopes.all, seat consts | Vec<ShoePair>; keep-outs `shoe` | 1 |
 | envelopes | `roof.envelopes.main` | envelopes | shell, curves, slot, shoes | Vec<RoofEnvelope> | 1 |
 | 3 fill | `roof.lines.l<k>` | lattice | shell, dims | LobeLines: bounds, focus, FIRST/SECOND pencils, courses (rib step / COURSE_DIV), crossings | 3 |
-| 3 | `roof.ribframes.l<k>.f<fam>.<idx:03>` | ribs::frames | lines, tiles (structure, hub, fin), spine sections; SECOND: the lobe's FIRST ribframes | runs, stations (settle), frames, end stops, extent, side-face planes; no rows | 210 |
+| 3 | `roof.ribframes.l<k>.f<fam>.<idx:03>` | ribs::frames | lines, tiles (structure, hub), spine sections; SECOND: the lobe's FIRST ribframes | runs, stations (settle), frames, end stops, extent, side-face planes; no rows | 210 |
 | 3 | `roof.crossings.l<k>` | ribs::frames | the lobe's ribframes | kept crossings in Python order with NODE numbers (`N_SKIPPED`) | 3 |
-| 3 keep-out | `roof.nodes.l<k>.<first idx>` | ribs::nodes | crossings, FIRST frame, SECOND frames ending there, tiles | rows `house.roof.node.<k>.<NNNN>`; keep-outs `node`; FinCut | ~105 |
-| 3 keep-out | `roof.rib.l<k>.f<fam>.<idx:03>` | ribs::parts | ribframes, tiles (structure, hub, fin, node), lower-index same-family ribs it touches; SECOND: FIRST ribs it lands on | rows `house.roof.rib.<k>.<fam>.<idx:03d>`; keep-outs `lattice`; tops (C_RIB, C_CAP), over-S envelope, FinCut | 210 |
+| 3 keep-out | `roof.nodes.l<k>.<first idx>` | ribs::nodes | crossings, FIRST frame, SECOND frames ending there, tiles | rows `house.roof.node.<k>.<NNNN>`; keep-outs `node` | ~105 |
+| 3 keep-out | `roof.rib.l<k>.f<fam>.<idx:03>` | ribs::parts | ribframes, tiles (structure, hub, node), lower-index same-family ribs it touches; SECOND: FIRST ribs it lands on | rows `house.roof.rib.<k>.<fam>.<idx:03d>`; keep-outs `lattice`; tops (C_RIB, C_CAP), over-S envelope | 210 |
 | 3 keep-out | `roof.cross.l<k>` | ribs::cross | the lobe's rib and node outputs, tiles | rows `house.roof.rib.<k>.2.<idx:03d>` (index counts left-out pieces, `ribs_cross.py:176`); `lattice` | 3 |
-| 3 | `roof.skin_domain.l<k>` | skin::domain | lines (all lobes for numbering), shell (creases), slot, fin, hub | domain (lobe bounds less slot + tower_set, fin, spine_setback), course and head pencils, ray cells split at creases, first course number | 3 |
-| 3 keep-out | `roof.skin_low.l<k>.b<bay>`, `roof.skin_high.l<k>.b<bay>` | skin::lay | domain, shell, tiles (structure, lattice, fin); high: low of its own and neighbour bays | rows `house.roof.skin_course.<NNNN>` (models `Skin`/`Skin<NN>`); `skin-inner`; joints, cells, FinCut | ~107 + ~107 |
+| 3 | `roof.skin_domain.l<k>` | skin::domain | lines (all lobes for numbering), shell (creases), slot, hub | domain (lobe bounds less slot + tower_set, spine_setback), course and head pencils, ray cells split at creases, first course number | 3 |
+| 3 keep-out | `roof.skin_low.l<k>.b<bay>`, `roof.skin_high.l<k>.b<bay>` | skin::lay | domain, shell, tiles (structure, lattice); high: low of its own and neighbour bays | rows `house.roof.skin_course.<NNNN>` (models `Skin`/`Skin<NN>`); `skin-inner`; joints, cells | ~107 + ~107 |
 | 3 | `roof.skin_cap.<T>`, `roof.skin_crown.main` | skin::caps | shell, crown geometry, slot | rows `house.roof.spine_cap.<i+1:03d>`, `house.roof.crown_cap.001`; `skin-inner` | 4 |
-| 3 | `roof.deck_cover.l<k>` | deck::cover | lines, shell, hub, fin, slot (+TOWER_DEPTH) | cover polygon, bays (fan, strips) | 3 |
-| 3 | `roof.deck_run.l<k>.p<pass>.b<bay:03>` | deck::run | cover bay, shell, lines, tiles (structure, lattice, node, skin-inner) | rows `house.roof.deck.<k>.<pass>.<bay:03d>.<board:03d>` (`Deck<NN>` per element); misfits, FinCut | ~108 |
-| 3 | `roof.curb.<T>` | curb | fin.<T> faces, FinCut of fills near that tower, shell, CURB_WIDTH | rows `house.roof.fin_curb.<key>.<fin>` (`Curb`) | 3 |
+| 3 | `roof.deck_cover.l<k>` | deck::cover | lines, shell, hub, slot (+TOWER_DEPTH) | cover polygon, bays (fan, strips) | 3 |
+| 3 | `roof.deck_run.l<k>.p<pass>.b<bay:03>` | deck::run | cover bay, shell, lines, tiles (structure, lattice, node, skin-inner) | rows `house.roof.deck.<k>.<pass>.<bay:03d>.<board:03d>` (`Deck<NN>` per element); misfits | ~108 |
 | 4 check | `roof.contacts.<n>`, `roof.check.<id>.<element>`, `roof.check.<id>.main`, `roof.forks.main` | checks | element outputs, peers, facts | outcomes; ForkClearances | per element |
+| 4 check | `towers.check.clear-stadium-envelope.<T>` | towers::checks | each tower element's output, the `stadium-*` keep-outs | outcomes (blocking) | 3 |
 
 About 900 Roof nodes plus tiles and checks (the plan's ceiling is about 2,000).
 
@@ -200,7 +203,6 @@ About 900 Roof nodes plus tiles and checks (the plan's ceiling is about 2,000).
   Stadium's lists.
 - **Two spine springs.** `RoofSpring.point` is the face point (`roof_springs`); `SpineCurve.spring` is the cut point
   when cut. They are separate named fields.
-- **Fins on all three towers.** `KitFins` reads every kit tower's EDGE_FIN prouds (spec 0.6), not only NEEDLE's.
 - **One hub owner.** `roof.spine_crown.main` reserves `hub`; the ribs, deck and skin read it.
 - **Numbering as facts.** NODE numbers come from `roof.crossings.l<k>`; skin course numbers (a running counter across
   lobes) from the domain nodes' first course number, computed from the pencils; CROSS indices inside `roof.cross.l<k>`.
@@ -216,7 +218,7 @@ About 900 Roof nodes plus tiles and checks (the plan's ceiling is about 2,000).
 |---|---|---|
 | A1 | `seat_on_face` bisection, `plate_gap` (`seoul_roof.py:575`) | exact slide: the end plate segment swept along u against the band outlines' convex parts; assert `plate_gap >= 0` |
 | A2 | `_under_s` 3 passes (`:750`) | keep: the same drop operator iterated to convergence (it only lowers); assert top <= S + SPINE_OVER_S at SPINE_UNDER_AT |
-| A3 | `_cut_end` bisection (`:798`) | exact last exit of the end plate from `fin` and `fixture` keep-outs along the centre polyline; keep the skip-past-middle rule |
+| A3 | `_cut_end` bisection (`:798`) | exact last exit of the end plate from `fixture` keep-outs along the centre polyline; keep the skip-past-middle rule |
 | A4 | `slot_edge` 40 x 24 passes, raise (`seoul_roof_slot.py:153`) | decision 2; assert chord clearance >= SLOT_W - lattice step |
 | A5 | `unfolded` (`seoul_roof.py:499`), tower `chords` raise (`edges:581`) | keep (deterministic rules) |
 | A6 | `landing` search (`geom:331`) | read J0 from the chain's `ChainSource::MemberArc` tags |
@@ -224,21 +226,21 @@ About 900 Roof nodes plus tiles and checks (the plan's ceiling is about 2,000).
 | A8 | `_end` SOLVE_STEPS 12 (`edges:314`) | closed form: tangent from the station to the circle of radius h/2 about the plate's top inner edge |
 | A9 | `_heights` CENTRE_STEPS 4, spine `work_points` FIT_STEPS 40 | keep (element-local formulas); assert convergence |
 | A10 | envelopes `_clear_boxes` halving, `_tile` quartering (`envelopes:152, :218`) | member runs `cut_linear` against `shoe`; shell tiles = outline pieces less `slot` less shoe footprints (`poly`), boxed per piece |
-| A11 | `fin_holes.cut` drops (`fin_holes:260`) | decision 1: `clear_linear`/`clear_panel` against `fin`; indivisible parts (a node's group, a light housing) are dropped whole and reported in FinCut |
+| A11 | `fin_holes.cut` drops (`fin_holes:260`) | gone (decision 1): no fin holes, nothing is cut at a fin |
 | A12 | ribs `_fit_built_edges` (`ribs_resolve.py:86`) | gone: edges are `structure` keep-outs placed first |
-| B1 | resolve `_rounds` <= 4, `_fit_or_drop`, `_split` (`ribs_resolve.py:157`) | decision 8: reservation order structure, hub, fin, node, FIRST by index, SECOND by index, CROSS; pieces and caps `clear_linear` (kept interval holding the run), fills by exact first contact on the leg; under COPLANAR_SET not emitted (counted) |
+| B1 | resolve `_rounds` <= 4, `_fit_or_drop`, `_split` (`ribs_resolve.py:157`) | decision 8: reservation order structure, hub, node, FIRST by index, SECOND by index, CROSS; pieces and caps `clear_linear` (kept interval holding the run), fills by exact first contact on the leg; under COPLANAR_SET not emitted (counted) |
 | B2 | `_close_ends` (`:120`) | gone: nothing an end lands on is trimmed after it lands |
-| B3 | `holed` (`:64`) | A11 |
+| B3 | `holed` (`:64`) | A11 (gone) |
 | B4 | caps `CAP_ROUNDS` 3 (`layout.py:726`) | snap piece ends on the Milli lattice, caps once per station; if rounding a centre moves the far end, a fixed 2 steps (cap, re-measure) |
 | B5 | mitre pads `clear()` (`wedge.py:145`) | `first_clear` over `PAD_WAYS` against the registry (`node`, `lattice`, `structure`) with prepared solids (Design addition 2) |
 | B6 | `past_end` re-run (`layout.py:701`) | fixed two-step: the stop on the end frame, then stations laid to it; rib faces read FIRST's planes (section 5) |
 | B7 | `_settle` 64 x MOVE_STEPS 8 (`stations.py:112`) | decision 9: the literal candidate rule |
 | B8 | `SPINE_PASSES`, `PITCH_PASSES`, `rise_split`, `_sag_split`, `stands_over` | keep as named-tolerance solvers |
-| B9 | curb raise CURB_ROUNDS 8 (`curb.py:253`) | decision 10: per box L = exact max over its bottom footprint of (requirement - bottom plane); station lift = max of its two boxes' L |
-| B10 | curb `_resolve` (`:322`) | exact back-offs (`joint::backs`); square corners cut at the shared face |
-| B11 | curb `_narrowed` (`:391`), `_between_fins` | closed-form corner limits against `poly` offset(footprint, half gap - SET); drop the shorter box if still meeting (candidate rule) |
-| B12 | curb `_trimmed`, `_span`, `_flip` (SPAN_TOL) | keep (root find on the analytic polar boundary) |
-| B13 | curb width = max `Dropped.extent` (`curb.py:342`) | decision 1: `CURB_WIDTH` per (tower, fin); the footprint height is the mid z of the parts cut at that fin (FinCut z0, z1, `curb.py:356`) |
+| B9 | curb raise CURB_ROUNDS 8 (`curb.py:253`) | gone with the curb (decision 1) |
+| B10 | curb `_resolve` (`:322`) | gone with the curb |
+| B11 | curb `_narrowed` (`:391`), `_between_fins` | gone with the curb |
+| B12 | curb `_trimmed`, `_span`, `_flip` (SPAN_TOL) | gone with the curb |
+| B13 | curb width = max `Dropped.extent` (`curb.py:342`) | gone with the curb |
 | C1 | cover `_outline` face drop (`deck_cover.py:110`) | `poly` inward offset with step joins, one pass |
 | C2 | `_trapezoid` halving SPLIT_ROUNDS 8 (`deck_board.py:209`) | exact: diagonal split, at most 4 right wedges; ca18934e2's exact s or w values |
 | C3 | WINDOW_ROUNDS 3 (`deck_board.py:146`) | closed form: the window's linear constraints in (s, w) at h0, h1 |
@@ -246,7 +248,7 @@ About 900 Roof nodes plus tiles and checks (the plan's ceiling is about 2,000).
 | C5 | FIT_ROUNDS 4 (`deck_run.py:142`) | narrowness from the run's plan region at h = 0 |
 | C6 | CHAIN_ROUNDS 8 (`deck_run.py:112`) | needed rise once (S over the chord plane at FIT_GRID), split to ends, shared ends take the max, one re-lay; assert under >= 0 |
 | C7 | LIFT_ROUNDS 4 + `even` (`deck_lay.py:54`) | decision 13: one placement, lift = max `rise` over `structure`, `lattice`, `node` inside the footprint at the top plane; `even` as two sweeps; top COPLANAR_SET under `skin-inner`, thickness floored at LIFT_THIN_MIN t; a board that can't fit is a FAIL at source (`roof.deck-board-lost`) |
-| C8 | deck `_holed` | A11 and decision 3: `fin` and `slot` subtracted from the cover domain |
+| C8 | deck `_holed` | decision 3: `slot` subtracted from the cover domain |
 | S1 | skin `_off_towers` radial set-back and near-foot exemption (`skin.py:878`) | decision 3: domain = bounds less `slot` offset `tower_set` normal to the edge; no exemption |
 | S2 | `corner.fill` first strip wins (`skin_corner.py:114`) | decision 12: the cell holding the corner fills it |
 | S3 | `_refine`, `halves` SPLIT_DEPTH 4, `_cuts` drops | keep (subdivision and candidate rules) |
@@ -289,14 +291,13 @@ assertion. Tiers are the table's (main), except where marked "edit".
 | edges-tile-band, edges-clear-towers | warning | C (band partition; slot) | tower_edge |
 | edges-coplanar | blocking | L | contacts(edges, *) |
 | edges-interpen | warning | L | contacts(edges, skin) |
-| edges-section, skin-tables, curb-rows | blocking | P (decode the assembled page, compare with node outputs) | pages |
+| edges-section, skin-tables | blocking | P (decode the assembled page, compare with node outputs) | pages |
 | rib-station-centre, node-plate-square | warning | C | ribframes, nodes |
-| rib-end-touch | blocking | L (ends vs `structure`, `lattice`; hub and fin exemptions) | rib, cross |
+| rib-end-touch | blocking | L (ends vs `structure`, `lattice`; hub exemption) | rib, cross |
 | lattice-coplanar | blocking | L | contacts within the lattice |
 | lattice-interpen, lattice-in-member | warning | C (B1) + L | rib, cross vs `structure` |
-| rib-fill-edge, curb-rising | warning | C; cannot fire under A12/B9 (retire candidates) | - |
+| rib-fill-edge | warning | C; cannot fire under A12 (retire candidate) | - |
 | rib-cross-bearing | warning | C | cross |
-| fin-holes | warning | C (FinCut of indivisible parts) | every fill |
 | deck-layer, deck-layer-misfit, deck-misfit-count, deck-run-ends, deck-board-lost | warning | C (misfits as named exceptions) | deck_run |
 | deck-cover | blocking | C: closure over the cover partition plus rib, cap and spine top footprints | deck_run, rib tops |
 | deck-cover-misfit | warning | C | deck_run |
@@ -307,14 +308,17 @@ assertion. Tiers are the table's (main), except where marked "edit".
 | skin-coplanar | blocking | L | contacts(skin, skin) |
 | skin-interpen | warning | L | contacts(skin, skin) |
 | skin-tile-spread | warning | W | skin nodes |
-| curb-overlap, curb-box-left-out | warning | C | curb |
-| curb-over-roof | blocking | C (B9 exact) | curb |
 | spine-model-size, lattice-model-size, deck-model-size, skin-model-size | warning | P (per element under decision 11) | page assembly |
 | clear-drum, clear-towers, clear-towers-seats, clear-tip-beam, clear-kit-stone, clear-hangers, clear-rig-seats, clear-rig-exposed, clear-rings, clear-rig-fixtures | warning | L per element and peer class (Design addition 3) | element vs page peers |
 | wall-shoes-lines, wall-shoes-beams, wall-forks-beams, wall-forks-towers, wall-forks-roof | warning | L | mouth, tower_edge vs Stadium peers; ForkClearances |
-| outside-tower, out-of-fins | warning | C (`slot`, `fin`) + L | every element |
+| outside-tower | warning | C (`slot`) + L | every element |
 | coplanar-global | blocking | L (union of all contacts results) | contacts |
 | interpen-global | warning | L | contacts |
+
+**Retired with the holes** (no fin hole and no curb exist, so these cannot fire; Open items): `fin-holes`, `curb-rows`,
+`curb-rising`, `curb-overlap`, `curb-box-left-out`, `curb-over-roof`, `out-of-fins`. The Towers side asserts the new
+rule as `towers.clear-stadium-envelope` (blocking, L: tower elements against the `stadium-*` keep-outs; pending b3's
+word on which Python check was missing).
 
 Towers' ids that read Roof outputs (`towers.roof_envelope_clear`, `roof_seat_shoe_clear`, `roof_seat_shoe_front`,
 `roof_seat_shoes_built`, `roof_seat_shoes_seat`, `roof_seat_slot_glass`, `roof_seat_slot_reach`,
@@ -368,7 +372,7 @@ assemble, compact, decode) and its `tolerance` module isn't there yet; `keepout`
 - Crate stubs: `seoul-towerkit`, `seoul-roofshell`, `seoul-towers`, `seoul-stadium`, `seoul-production`, `seoul-roof`,
   `seoul` bin, each with `build.rs` code hash.
 - `seoul-core::facts` (3.1, all types with serde), `seoul-core::consts` (3.2), the tolerance rows.
-- `seoul-roof::names`: the keep-out class table (section 4), component and sourceId patterns, model names, `CURB_WIDTH`.
+- `seoul-roof::names`: the keep-out class table (section 4), component and sourceId patterns, model names.
 - Every node kind's signature as `fn build(inputs: &BuildInputs) -> Result<ElementOut<F>, BuildError>` returning
   `todo!`-free typed errors (`BuildError::Unported`), and the node registration with the id patterns of section 5.
 - The tier table edits (section 7) and `ElementOut<F>`.
@@ -389,21 +393,20 @@ assemble, compact, decode) and its `tolerance` module isn't there yet; `keepout`
 
 | Pkg | Files | Interface | Depends | Oracle |
 |---|---|---|---|---|
-| P8 primaries | `seoul-roof/src/primaries/{trusses,band,tower,fin,slot,keepoff,seat}.rs` | `fn seat(t: &RoofTower, truss: &Truss, band: RoofBand, slot: &[KeepOut], keepoff: &[KeepOut], c: &SeatConsts) -> Result<Seat>`; `fn fin_keepouts(spec, band) -> (Vec<KeepOut>, FinFaces)` | P2-P4 | parity: trusses, band, towers, members, spring (sub-FIT_TOL); invariant: chain clearance (decision 2), plate_gap >= 0 |
+| P8 primaries | `seoul-roof/src/primaries/{trusses,band,tower,slot,keepoff,seat}.rs` | `fn seat(t: &RoofTower, truss: &Truss, band: RoofBand, slot: &[KeepOut], keepoff: &[KeepOut], c: &SeatConsts) -> Result<Seat>` | P2-P4 | parity: trusses, band, towers, members, spring (sub-FIT_TOL); invariant: chain clearance (decision 2), plate_gap >= 0 |
 | P9 spines | `seoul-roof/src/spines/{curve,layout,crown}.rs` | `fn spine_curve(shell: &ShellData, seat: &Seat, keep: &impl KeepOutSource) -> Result<SpineCurve>`; `fn spine(curve, shell) -> Result<ElementOut<SpineFacts>>` | P5, P8 | parity: `spine_curves_of`, spine rows given Python curves; invariant: A2, A3 |
-| P10 edges | `seoul-roof/src/edges/{frames,mouth,arrival,tower,lights}.rs` | `fn end_frames(shell) -> EndFrames`; `fn mouth(k, shell, frames, shoes: &WallShoes) -> Result<ElementOut<MouthPlan>>`; `fn tower_edge(i, shell, frames, curve, keep) -> Result<ElementOut<()>>` | P5, P6, P9 | parity: `edges.plan`/`emit` rows given Python inputs; invariant: A8, fin trims |
+| P10 edges | `seoul-roof/src/edges/{frames,mouth,arrival,tower,lights}.rs` | `fn end_frames(shell) -> EndFrames`; `fn mouth(k, shell, frames, shoes: &WallShoes) -> Result<ElementOut<MouthPlan>>`; `fn tower_edge(i, shell, frames, curve, keep) -> Result<ElementOut<()>>` | P5, P6, P9 | parity: `edges.plan`/`emit` rows given Python inputs; invariant: A8 |
 | P11 facts, envelopes, Towers tier | `seoul-roof/src/{facts,envelopes}.rs`, `seoul-towers/src/{shoes,housed}.rs` | `fn roof_facts(..) -> RoofFacts`; `fn shoes(springs: &[RoofSpring], env: &[RigEnvelope], c: &SeatConsts) -> Result<Vec<ShoePair>>`; `fn envelopes(shell, curves, slot, shoes) -> Result<Vec<RoofEnvelope>>`; `fn housed(env, rings, rules) -> Vec<HousedRange>` | P5, P8, P10 | parity: `springs_of`, `roof_edge`, `roof_return_of`, `dry_zone_of`, `shoe_pairs`, `housed_ranges`; invariant: envelopes clear shoes (A10) |
 
-### Wave 3 (fills; P12 to P14 in order of the lattice, P15 and P16 after, P17 last)
+### Wave 3 (fills; P12 to P14 in order of the lattice, P15 and P16 after; P17, the curb, is gone)
 
 | Pkg | Files | Interface | Depends | Oracle |
 |---|---|---|---|---|
 | P12 lines | `seoul-roof/src/lattice/{lines,crossings}.rs` | `fn lobe_lines(k, shell, dims) -> LobeLines`; `fn kept_crossings(k, frames: &[RibFrames]) -> KeptCrossings` | P5 | parity: `seoul_roof_lattice` lines, crossings, `raised` |
 | P13 ribframes | `seoul-roof/src/ribs/{frames,stations,follow}.rs` | `fn rib_frames(line: &Line, shell, keep, first: &[RibFrames]) -> Result<RibFrames>` | P12, P6 | parity: stations (settle literal, 2,141 joints), frames; invariant: past_end on FIRST planes |
-| P14 rib parts, nodes, cross | `seoul-roof/src/ribs/{parts,nodes,cross}.rs` | `fn rib(f: &RibFrames, keep: &impl KeepOutSource, landed: &[&RibOut]) -> Result<ElementOut<RibOut>>`; `fn nodes(..)`; `fn cross(..)` | P13, P6, P9, P10 | invariant: decisions 1, 7, 8 (no part in `structure`, `node`, `fin`; ends touch); counts vs Python in the diff |
+| P14 rib parts, nodes, cross | `seoul-roof/src/ribs/{parts,nodes,cross}.rs` | `fn rib(f: &RibFrames, keep: &impl KeepOutSource, landed: &[&RibOut]) -> Result<ElementOut<RibOut>>`; `fn nodes(..)`; `fn cross(..)` | P13, P6, P9, P10 | invariant: decisions 7, 8 (no part in `structure`, `node`; ends touch); counts vs Python in the diff |
 | P15 skin | `seoul-roof/src/skin/{domain,lay,lap,corner,caps}.rs` | `fn skin_domain(k, lines: &[LobeLines], shell, keep) -> SkinDomain`; `fn skin_bay(d: &SkinDomain, bay, level: Level, keep, low: &[&SkinOut]) -> Result<ElementOut<SkinOut>>` | P12, P14 (lattice tiles) | parity: lap rules, decomposition, raised-tile cells (pencil numbering exact); invariant: closure, decisions 3 to 5, 12 |
 | P16 deck | `seoul-roof/src/deck/{cover,board,run,joints}.rs` | `fn deck_cover(k, lines, shell, keep) -> DeckCover`; `fn deck_run(bay: &Bay, shell, keep) -> Result<ElementOut<RunFacts>>` | P12, P14, P15 | parity: boards given Python lifts; invariant: C2 to C7, cover closure, the three kept boards |
-| P17 curb | `seoul-roof/src/curb.rs` | `fn curb(t: TowerKey, faces: &FinFaces, cuts: &[FinCut], shell) -> Result<ElementOut<()>>` | P8, P14 to P16 | invariant: B9 to B11 (`curb-over-roof`, overlap); boxes vs Python's 22 in the diff |
 
 ### Wave 4 (checks and the run)
 
@@ -416,9 +419,7 @@ assemble, compact, decode) and its `tolerance` module isn't there yet; `keepout`
 
 1. **Layered graph:** one graph per layer; the binary enumerates each layer's nodes (ribs, skin bays, deck runs, tiles,
    contact pairs) from the outputs of the layers before it, cached or built. `graph` needs no change for it.
-2. **Crease lines (decision 4):** S's crease lines are the boundaries between S's analytic pieces (the window's beak
-   bridges, the return's J bridge, the K-table sectors and edge eases), found exactly from `ShellData`, never by a
-   curvature threshold. P15 derives them; if SKY GATE's course-85 crest lies on none of them, P15 stops and reports.
+2. **Crease lines (decision 4):** the crease set is the beak-bridge rays only, at every inward step of every tower's outline, found exactly from `ShellData` (the window's beak bridges), never at every inner chain vertex, never by a curvature or bend threshold; the return's J bridge, the K-table sectors and the edge eases add none. P15 derives them. Each tower's seams take that tower's own joint finish and its per-tower switch (all three on). If the course-85 plate split doesn't close 0.608, P15 stops and the measured figure goes to the director.
 3. **`seoul-roofshell`** is its own crate, as proposed; the roof dims Stadium and Towers read live in `seoul-core::consts`.
 4. **The skin's lattice clearance (row S5)** stands as derived from decisions 5 and 13; reported to the director as a
    consequence, not a new decision.
@@ -426,7 +427,16 @@ assemble, compact, decode) and its `tolerance` module isn't there yet; `keepout`
 6. **Fork rules** keep the Python's semantics until Stadium is ported.
 7. **Towers' roof checks during Roof-first:** the shoe and envelope checks run on the Rust `towers.shoes.all` and
    `roof.envelopes.all`; the rest read the committed Towers page. They move to seoul-towers when Towers is ported.
-8. **Tier table:** `roof.flags-brass` blocking (the runtime reads lock flags); `rib-fill-edge` and `curb-rising` retired
+8. **Tier table:** `roof.flags-brass` blocking (the runtime reads lock flags); `rib-fill-edge` retired
    (they can't fire).
-9. **Curb footprint height** from the cut parts' z range: accepted.
+9. (Withdrawn with the curb.)
 10. **Sub-FIT_TOL moves** from `seat_on_face` and the closed forms: accepted; the diff report notes them as such.
+11. **The Rust Shell's crease finding:** the course-85 joint lies 2.6 studs from beak vertex 83's ray cluster at SKY GATE's step, inside one piece of S;
+    the crest point lies on the step's nose arc under the beak-83 bridge.
+
+## 11. Open items
+
+- **Tier table (retired with the holes):** `fin-holes`, `curb-rows`, `roof.curb-rising`, `roof.curb-overlap`, `roof.curb-box-left-out`, `roof.curb-over-roof`, `roof.out-of-fins` and Towers' `warn_roof_fins_left_out` are retired with the fin holes and the curb; the table edit goes in wave 0.
+- **`towers.clear-stadium-envelope`** (blocking, the Towers side's assertion that no tower element enters the roof's outer skin, the drum wall or the rig clearance): pending b3's word on which Python check was missing; the table row and its clearance values (drum wall, rig clearance) are set in the Towers brief.
+- **Per-tower seam switch:** the `Kit.SeoulTowers`/`SeoulTowerKit` field name and each tower's joint finish are named in P15's brief (all three on).
+- **Fin queries:** `KitFins` in `seoul-towerkit` has no Roof reader once the holes are gone; Towers' brief decides whether Towers still needs it.
