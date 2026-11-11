@@ -18,3 +18,5 @@
 {"id":"b5:18","writer":"b5","seq":18,"t":"2026-11-11T23:14:06.955Z","task":"b5:brief62-roof-hash-oracle","kind":"step","stage":"Part A: code_dirs_of and build.rs","n":1,"total":4}
 {"id":"b5:19","writer":"b5","seq":19,"t":"2026-11-11T23:23:03.668Z","task":"b5:brief62-roof-hash-oracle","kind":"step","stage":"Part B: oracle run (full files) and fixture plumbing","n":2,"total":4}
 {"id":"b5:20","writer":"b5","seq":20,"t":"2026-11-11T23:24:56.066Z","task":"b5:brief62-roof-hash-oracle","kind":"step","stage":"check.sh","n":3,"total":4}
+{"id":"b5:21","writer":"b5","seq":21,"t":"2026-11-11T23:31:42.488Z","task":"b5:brief62-roof-hash-oracle","kind":"step","stage":"commit and report","n":4,"total":4}
+{"id":"b5:22","writer":"b5","seq":22,"t":"2026-11-11T23:31:42.507Z","task":"b5:brief62-roof-hash-oracle","kind":"done","result":"pass","sha":"af6786414"}
