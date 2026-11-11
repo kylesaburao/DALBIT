@@ -81,3 +81,4 @@
 {"id":"b4:81","writer":"b4","seq":81,"t":"2026-11-11T23:42:31.131Z","task":"b4:brief63-wiring","kind":"step","stage":"diffs","n":3,"total":5}
 {"id":"b4:82","writer":"b4","seq":82,"t":"2026-11-11T23:42:31.154Z","task":"b4:brief63-wiring","kind":"step","stage":"check.sh","n":4,"total":5}
 {"id":"b4:83","writer":"b4","seq":83,"t":"2026-11-11T23:42:32.444Z","task":"regen:numerics-b4","kind":"done","result":"pass","sha":"3f67870ee"}
+{"id":"b4:84","writer":"b4","seq":84,"t":"2026-11-11T23:45:13.958Z","task":"b4:gate-key","kind":"step","stage":"five-sha parity byte-identical; cross-worktree runs (background)","n":5,"total":6}
