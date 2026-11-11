@@ -16,9 +16,10 @@ file at each step end and before the director stops or compacts. The earlier b5'
   own acceptance).
 - **After seoul, order item 5:** district_plan, skygarden_plan, skyceiling_plan, render_plan and the remaining
   `*_plan.py`, one at a time, each a Rust crate on the shared kernel and graph with item 3's acceptance.
-- **Shared with b4:** the workspace `tools/rs/` and its shared crates (`geom`, `poly`, `planar`, `spatial`, `graph`,
-  `cache`, `checks`, `kit`, `luaupage`, `pyrandom`, `common`). b4 keeps the tools (the fast gate, Rust which_suites,
-  the hold file, mjob and mstatus). An interface change in a shared crate goes to b4 first (SendMessage "b4").
+- **Crates (agreed with b4, 2026-11-11):** b5 owns the kernel and graph crates the generators use (`geom`, `poly`,
+  `planar`, `spatial`, `graph`, `checks`, `luaupage`, `kit`, `pyrandom`, and the new `keepout` and `datum`); b4 keeps
+  `common`, `cache`, `mjob`, `mstatus`, `whichsuites`, the gate and the suites. A change in the other's crate is messaged
+  first (SendMessage "b4").
 - **The Luau side of the switch** (the director, 2026-11-11): `SeoulRows.build`'s element filter and stamps,
   `SeoulGraft` pairing by element id, and the deploy reading the Elements table. Game-side Edit-time Luau, written by
   implementers: it merges at its MOONLIGHT turn (`docs/ops/rules.md` "When studio/build merges"), new files enter the
