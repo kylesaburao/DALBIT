@@ -1,0 +1,25 @@
+//! The computed-result cache (docs/ops/rules.md "Computed-result cache", brief 62 order item 4), shared by every
+//! tool that caches what it computes:
+//! - [`Fingerprint`] and [`FingerprintBuilder`]: sha256 keys built from typed, length-prefixed fields;
+//! - [`code_hash`]: a fingerprint of a crate's sources, for its `build.rs`, so a code change is a miss;
+//! - [`Cache`]: entries at `<worktree>/cache/<tool>/<item>.<fingerprint hex>.bin`, used only on an exact fingerprint
+//!   match. A write goes to a temp file in the same folder, is flushed and renamed into place, and deletes the item's
+//!   other entries, so each item has at most one entry and a stale one can't be read. A missing folder is a miss and
+//!   a corrupt entry is a miss reported as a [`CacheWarning`]; deleting `cache/` costs only a rebuild.
+//!
+//! An entry file is a header ([`ENTRY_MAGIC`], the payload's length and sha256) and the payload, so corruption is
+//! found on read and a hit carries its payload's hash.
+
+mod code_hash;
+mod entry;
+mod error;
+mod fingerprint;
+mod name;
+mod store;
+
+pub use code_hash::code_hash;
+pub use entry::{ENTRY_MAGIC, HEADER_BYTES};
+pub use error::{CacheError, CacheWarning, CorruptReason};
+pub use fingerprint::{FINGERPRINT_BYTES, FINGERPRINT_HEX_LEN, Fingerprint, FingerprintBuilder, SHORT_HEX_LEN};
+pub use name::{ENTRY_SUFFIX, ITEM_CHARS, MAX_ITEM_BYTES, TEMP_SUFFIX, TOOL_CHARS};
+pub use store::{CACHE_DIR, Cache, Lookup, Replaced};

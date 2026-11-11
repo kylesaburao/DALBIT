@@ -1,0 +1,11 @@
+[package]
+name = "pyrandom"
+version = "0.1.0"
+description = "CPython 3.9's random.Random reproduced exactly: MT19937, int seeds and the methods the plan generators use."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

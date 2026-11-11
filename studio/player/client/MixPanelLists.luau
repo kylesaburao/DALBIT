@@ -88,7 +88,7 @@ local function placeParts(frame: GuiObject, scale: number)
 	scroll.Position = UDim2.fromOffset(pad, pad + rowH)
 	scroll.Size = UDim2.fromOffset(inner, math.max(0, frame.AbsoluteSize.Y - 2 * pad - rowH))
 	scroll.ScrollBarThickness = HudLook.number(Name.Unit) * SCROLLBAR_UNITS * scale
-	local layout = scroll:FindFirstChildOfClass("UIListLayout") :: UIListLayout
+	local layout = scroll:FindFirstChildWhichIsA("UIListLayout") :: UIListLayout
 	layout.Padding = UDim.new(0, pad)
 end
 

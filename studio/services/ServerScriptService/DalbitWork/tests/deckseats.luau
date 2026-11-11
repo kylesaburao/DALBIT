@@ -49,7 +49,7 @@ COOK.role = "Cook"
 -- a DeckSeats over a fresh book, with each ctx call recorded
 local function seats()
 	local book = WorkRules.new()
-	local log = { seats = {}, outs = {}, done = {}, said = {} } :: any
+	local log = { seats = {}, outs = {}, renews = {}, done = {}, said = {} } :: any
 	local ctx = {
 		book = book,
 		chipById = { HallDj = HALL, EclipseDj = ECLIPSE, Cook = COOK },
@@ -61,6 +61,9 @@ local function seats()
 		clockOut = function(player: any, line: string?, why: string?)
 			table.insert(log.outs, { player = player, line = line, why = why })
 			WorkRules.clockOut(book, player)
+		end,
+		renew = function(player: any, why: string?)
+			table.insert(log.renews, { player = player, why = why })
 		end,
 		mayRole = function(player: any, role: string): boolean
 			return player == playerA and role == WorkNames.Role.Dj
@@ -95,12 +98,14 @@ test("shift forwards: false or a no-op with one warn each until Work attaches", 
 	eq(DeckHooks.active(playerA), false, "active")
 	eq(DeckHooks.may(playerA, WorkNames.Role.Dj), false, "may")
 	eq(DeckHooks.busy(playerA), false, "busy")
+	eq(DeckHooks.renew(playerA), false, "renew")
 	DeckHooks.unseat(playerA, nil, DeckHooks.Outcome.Left)
-	eq(#warned, 6, "one warn per call")
+	eq(#warned, 7, "one warn per call")
 	DeckHooks.seat(playerA, HALL.id, true)
 	DeckHooks.job(playerA)
 	DeckHooks.busy(playerA)
-	eq(#warned, 6, "no second warn")
+	DeckHooks.renew(playerA)
+	eq(#warned, 7, "no second warn")
 end)
 
 test("attachWork: forwards each call; a stale detach leaves a newer attach alone", function()
@@ -117,6 +122,10 @@ test("attachWork: forwards each call; a stale detach leaves a newer attach alone
 			end,
 			job = function()
 				table.insert(calls, tag .. ":job")
+				return true
+			end,
+			renew = function()
+				table.insert(calls, tag .. ":renew")
 				return true
 			end,
 			busy = function()
@@ -145,6 +154,8 @@ test("attachWork: forwards each call; a stale detach leaves a newer attach alone
 	eq(calls[3], "new:job")
 	eq(DeckHooks.busy(playerA), true, "busy")
 	eq(calls[4], "new:busy")
+	eq(DeckHooks.renew(playerA), true, "renew")
+	eq(calls[5], "new:renew")
 	detachNew()
 	eq(DeckHooks.active(playerA), false, "detached")
 end)
@@ -291,6 +302,35 @@ test("busy: restarts a line DJ's idle clock and pays nothing; off a line chip's 
 	WorkRules.clockIn(book, playerA, ECLIPSE, ECLIPSE.id, 0, AT)
 	eq(s.busy(playerA), false, "ECLIPSE's deck is not the line's")
 	eq(book.shifts[playerA].jobAt, 0, "untouched")
+end)
+
+test("renew: an active line DJ's shift renews as Completed; the NPC DJ and the booking are untouched", function()
+	-- catches a renew that clocks out (the NPC returns, Decks' stopped fires), pays nothing to an unlocked DJ, or drops the booking
+	local s, book, log = seats()
+	s.seat(playerA, HALL.id, true)
+	local shift = book.shifts[playerA]
+	eq(s.renew(playerA), true, "renewed")
+	eq(#log.outs, 0, "no clock-out: the NPC is not returned and no stop runs")
+	eq(#log.seats, 1, "no new seat: the NPC is not retired again")
+	eq(#log.renews, 1)
+	eq(log.renews[1].player, playerA)
+	eq(log.renews[1].why, WorkNames.ClockOutWhy.Completed, "pays as Completed")
+	eq(book.shifts[playerA], shift, "the booking stays")
+end)
+
+test("renew: a guest without the unlock pays nothing but still renews; off a shift false", function()
+	-- catches item 79's demotion lost on a renew, or a renew on no line shift that claims success
+	local s, book, log = seats()
+	eq(s.renew(playerB), false, "off shift")
+	eq(#log.renews, 0, "nothing changed")
+	eq(log.said[#log.said], "renew:off", "warned")
+	s.seat(playerB, HALL.id, false)
+	eq(s.renew(playerB), true, "renewed")
+	eq(log.renews[1].why, nil, "the plain close: nothing paid")
+	WorkRules.clockOut(book, playerB)
+	WorkRules.clockIn(book, playerB, ECLIPSE, ECLIPSE.id, 0, AT)
+	eq(s.renew(playerB), false, "ECLIPSE's deck is not the line's")
+	eq(#log.renews, 1)
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))

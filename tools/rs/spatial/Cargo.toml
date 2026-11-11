@@ -1,0 +1,12 @@
+[package]
+name = "spatial"
+version = "0.1.0"
+description = "One deterministic 3D index (a uniform grid over AABBs) for keep-outs and local checks."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+geom = { path = "../geom" }
+
+[lints]
+workspace = true

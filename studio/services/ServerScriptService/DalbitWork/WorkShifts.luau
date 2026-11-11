@@ -16,6 +16,10 @@
 --   shifts.clockOut(player, line, why?)   the shift ended, the NPC back (or kept aside for a DJ seat still on the chip:
 --                                   WorkRules.heir), the uniform off; line shows on the player's State;
 --                                   why (a WorkNames.ClockOutWhy, nil for a plain clock-out) goes with the ClockOut event
+--   shifts.renew(player, why?)      the player's shift closed and a fresh one opened on the same chip and booking (DeckSeats'
+--                                   renew): the profile's ClockOut event with why, then ClockIn, the shift's clocks restarted;
+--                                   the NPC, uniform, jobs and decks are left as they are (no stop, so Decks' stopped hook
+--                                   stays quiet). Nothing when the player is on no shift
 --   shifts.pass()                   each WorkConfig.Tick: every shift's move (WorkRules.moved on the root) and the idle
 --                                   clock-out (WorkRules.idle: the line Client.Idle), a player gone clocked out, the
 --                                   uniforms refreshed
@@ -58,6 +62,7 @@ export type Shifts = {
 	clockIn: (player: Player, chipId: string) -> (),
 	seat: (player: Player, chip: WorkConfig.Chip, retireNpc: boolean) -> boolean,
 	clockOut: (player: Player, line: string?, why: string?) -> (),
+	renew: (player: Player, why: string?) -> (),
 	pass: () -> (),
 	destroy: () -> (),
 }
@@ -237,6 +242,21 @@ function WorkShifts.new(ctx: Ctx): Shifts
 		ctx.view.pushAll()
 	end
 
+	local function renew(player: Player, why: string?)
+		local shift = state.book.shifts[player]
+		if shift == nil then
+			ctx.say(
+				"renew:off",
+				"DalbitWork.WorkShifts: renew asked of " .. player.Name .. ", who is on no shift; nothing changed"
+			)
+			return
+		end
+		ctx.event:Fire(player, ShiftEvent.ClockOut, why)
+		local now = workspace:GetServerTimeNow()
+		shift.since, shift.movedAt, shift.jobAt, shift.still = now, now, now, WorkState.rootAt(player)
+		ctx.event:Fire(player, ShiftEvent.ClockIn, shift.role)
+	end
+
 	local function pass()
 		local now = workspace:GetServerTimeNow()
 		for player, shift in table.clone(state.book.shifts) do
@@ -261,7 +281,7 @@ function WorkShifts.new(ctx: Ctx): Shifts
 		end
 	end
 
-	return { clockIn = clockIn, seat = seat, clockOut = clockOut, pass = pass, destroy = destroy }
+	return { clockIn = clockIn, seat = seat, clockOut = clockOut, renew = renew, pass = pass, destroy = destroy }
 end
 
 return WorkShifts
