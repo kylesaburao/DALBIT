@@ -12216,9 +12216,6 @@ Kit.SeoulTowerKit = {
 	FINIAL_RING_H = 10, -- b3: the bronze finial's ring height
 	-- collar
 	COLLAR_PROUD = 25, -- brief 60 item 13: the collar this far proud of the shaft
-	-- junction
-	JUNCTION_INSET = 30, -- brief 60 item 15: the junction shell this far inside the block below
-	JUNCTION_BAY = 70, -- b1: the junction glazing's bay, near its 68 clear height, so each X accent runs at about 45 degrees
 	-- planter
 	SHRUBS = 3, -- brief 42 answer 71's planted ledge (a count): shrubs in each row, evenly along it
 	SHRUB_W = 2, -- brief 42 answer 71's planted ledge: a shrub's side

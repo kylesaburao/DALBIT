@@ -36,11 +36,12 @@ strictly between, so the skin between two bands is one span and the face a band 
 slot count comes from the face's length at the span's narrower end (seoul_towerkit_rhythm.slots), the slots keep
 SLOT_W and their pitch, and the run stays centred on the face at every z, so the end piers take the taper.
 
-Zones (spec.zones): in a zone holding z the run keeps every keep_every-th pier and drops the piers between, so each
-opening spans its slots and the dropped piers between them (keep_every 2: two slots plus a pier). Pier i stands
-between slot i - 1 and slot i, counted from the face's first point (1 <= i < the slot count), and is kept when i is a
-multiple of keep_every; the two end piers (beside the corners or chamfers) are always kept, so with keep_every 2 and
-an odd slot count the last opening is one slot. slots_at returns the openings.
+Zones (spec.zones): in a zone holding z the run keeps the piers seoul_towerkit_rhythm.kept_piers names for its
+keep_every (the skin's rule) and drops the piers between, so each opening spans its slots and the dropped piers
+between them. Pier i stands between slot i - 1 and slot i, counted from the face's first point (the end piers 0 and
+the slot count, beside the corners or chamfers, always kept); the run is symmetric on the face, so with keep_every 2
+an odd slot count gives a middle opening of three slots or one (2, 3, 2 on 7; 2, 1, 2 on 5). slots_at returns the
+openings.
 
 Cuts: spec.cuts holding z, each on the main face (of a block covering z) nearest its midpoint, projected onto that
 face's edge at z; with cuts=True every slot (in a zone, every opening) a CUT_STONE cut overlaps reads as stone (the
@@ -285,13 +286,14 @@ def _keep_every(spec: SP.TowerSpec, z: float) -> int:
 
 
 def _screen(run: list[Span], keep_every: int) -> list[Span]:
-    """The slot run with the piers between every keep_every-th dropped (module docstring "Zones"): each opening spans
-    from its first slot's start to its last slot's end."""
+    """The slot run with the piers rhythm.kept_piers doesn't keep dropped (module docstring "Zones"): each opening
+    spans from its first slot's start to its last slot's end."""
     if not run:
         return []
+    kept = R.kept_piers(len(run) + 1, keep_every)
     out = [run[0]]
     for i in range(1, len(run)):
-        if i % keep_every == 0:
+        if kept[i]:
             out.append(run[i])
         else:
             out[-1] = (out[-1][0], run[i][1])
