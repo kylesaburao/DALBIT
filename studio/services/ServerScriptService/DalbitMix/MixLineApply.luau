@@ -11,7 +11,7 @@
 --   TookDecks      seat the player (the first DJ retires the NPC DJ, an incoming DJ books beside it; a refused seat rolls them back),
 --                  give the decks over (refused: unseated and called again at the head of the line, MixLineRules.untake), lock the
 --                  outgoing DJ's controls on a handover
---   HandoverBegan  the outgoing DJ's idle deck locks; at the turn cap their transport and loop-in lock too
+--   HandoverBegan  the outgoing DJ's (and guest's) idle deck locks; at the turn cap their transport and loop-in lock too
 --   HandoverCancelled   the turn's DJ (and guest) get the decks back with those locks lifted
 --   GuestJoined    seat the guest beside the host; the guest takes the deck that is not on air
 --   GuestLeft      the guest is unseated as Left and both decks go back to the host (an incoming DJ holding them keeps them)
@@ -174,12 +174,19 @@ local function onHostLeft(ctx: Ctx, event: Event)
 	end
 end
 
--- the outgoing DJ's idle deck locks for the handover, and at the turn cap their transport and loop-in too
-local function lockOutgoing(ctx: Ctx, dj: number, now: number)
-	ctx.deps.decks:lockIdle(dj)
+-- the outgoing DJ's (and guest's) idle deck locks for the handover, and at the turn cap their transport and loop-in too
+local function lockOutgoing(ctx: Ctx, dj: number, guest: number?, now: number)
 	local turn = ctx.line.turn
-	if turn ~= nil and now - turn.startedAt >= MixLineRules.capSeconds(ctx.line) then
-		ctx.deps.decks:capLock(dj)
+	local capped = turn ~= nil and now - turn.startedAt >= MixLineRules.capSeconds(ctx.line)
+	local pair: { number } = { dj }
+	if guest ~= nil then
+		table.insert(pair, guest)
+	end
+	for _, id in pair do
+		ctx.deps.decks:lockIdle(id)
+		if capped then
+			ctx.deps.decks:capLock(id)
+		end
 	end
 end
 
@@ -196,7 +203,7 @@ local function onIncomingLeft(ctx: Ctx, event: Event, now: number)
 	end
 	ownPair(ctx, turn.dj, turn.guest)
 	if turn.handover then
-		lockOutgoing(ctx, turn.dj, now)
+		lockOutgoing(ctx, turn.dj, turn.guest, now)
 	end
 end
 
@@ -273,7 +280,7 @@ local function onTurnEnd(ctx: Ctx, event: Event, now: number, more: { Event })
 end
 
 local function onHandoverBegan(ctx: Ctx, event: Event, now: number)
-	lockOutgoing(ctx, event.id :: number, now)
+	lockOutgoing(ctx, event.id :: number, event.other, now)
 end
 
 -- nobody is called any more: the turn's DJ (and guest) hold the decks again with no handover lock

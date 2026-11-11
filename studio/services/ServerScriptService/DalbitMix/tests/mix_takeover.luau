@@ -640,6 +640,73 @@ test(
 	end
 )
 
+-- a back to back pair on, the host's house track on air (so the guest takes the other deck), NEXT in line
+local function pairOnAir(): Rig
+	local rig = withLine()
+	run(rig, MixConfig.Takeback.HandLeadSeconds + LINE_TICK)
+	while rig.louder == nil do
+		run(rig, OFF_PHASE)
+	end
+	lineOf(rig).setInHall(GUEST, true)
+	lineOf(rig).invite(DJ, GUEST)
+	lineOf(rig).accept(GUEST)
+	return rig
+end
+
+test(
+	"at a back to back pair's cap with someone waiting, the guest is locked too: their idle deck reads NEXT DJ and refuses LOAD (only the host was locked)",
+	function()
+		local rig = pairOnAir()
+		local guestDeck = if owner(rig, Deck.A) == GUEST then Deck.A else Deck.B
+		expect(owner(rig, guestDeck) == GUEST and guestDeck ~= rig.louder, "the guest does not own the deck off air")
+		-- the turn reaches its cap on the line's clock alone, so no house fill ends it first
+		rig.clock.now += MixConfig.Turn.CapFallbackTrackSeconds * MixConfig.Turn.Songs + MixConfig.Turn.CapExtraSeconds
+		lineOf(rig).tick()
+		run(rig, OFF_PHASE)
+		expect(rig.attrs[Attr.key(guestDeck, Attr.Flag.NextDj)] == true, "the guest's idle deck does not read NEXT DJ")
+		local track = rig.attrs[Attr.key(guestDeck, Attr.Deck.Track)]
+		send(rig, GUEST, {
+			[Field.Verb] = Verb.Load,
+			[Field.Deck] = guestDeck,
+			[Field.Track] = QUIET_INTRO_KEY,
+			[Field.At] = rig.clock.now,
+		})
+		expect(rig.attrs[Attr.key(guestDeck, Attr.Deck.Track)] == track, "the guest loaded onto the locked deck")
+	end
+)
+
+test(
+	"at a back to back pair's cap with someone waiting, a guest whose deck is on air has their transport locked like the host's (the guest could PAUSE and leave their loop)",
+	function()
+		local rig = pairOnAir()
+		local guestDeck = if owner(rig, Deck.A) == GUEST then Deck.A else Deck.B
+		send(rig, GUEST, {
+			[Field.Verb] = Verb.Load,
+			[Field.Deck] = guestDeck,
+			[Field.Track] = HOUSE_KEY,
+			[Field.At] = rig.clock.now,
+		})
+		run(rig, OFF_PHASE)
+		press(rig, GUEST, Verb.Play, guestDeck)
+		send(rig, GUEST, { [Field.Verb] = Verb.Crossfader, [Field.Value] = MixDecksFade.crossfaderToward(guestDeck) })
+		run(rig, MixConfig.Judge.HoldSeconds * 2)
+		expect(rig.louder == guestDeck, "the guest's deck is not on air")
+		press(rig, GUEST, Verb.Loop8, guestDeck)
+		local loopLength = rig.attrs[Attr.key(guestDeck, Attr.Deck.LoopLength)]
+		expect(loopLength ~= MixNames.Encoding.NoLoop, "the guest's LOOP 8 before the cap was refused")
+		-- the cap on the line's clock alone; the presses land before the next server tick, so the loop still holds the deck
+		rig.clock.now += MixConfig.Turn.CapFallbackTrackSeconds * MixConfig.Turn.Songs + MixConfig.Turn.CapExtraSeconds
+		lineOf(rig).tick()
+		press(rig, GUEST, Verb.LoopExit, guestDeck)
+		expect(
+			rig.attrs[Attr.key(guestDeck, Attr.Deck.LoopLength)] == loopLength,
+			"the guest left their loop at the cap"
+		)
+		press(rig, GUEST, Verb.Pause, guestDeck)
+		expect(playing(rig, guestDeck) == true, "the guest paused at the cap")
+	end
+)
+
 for _, leaving in { GUEST, DJ } do
 	test(
 		"in a back to back handover, the outgoing "

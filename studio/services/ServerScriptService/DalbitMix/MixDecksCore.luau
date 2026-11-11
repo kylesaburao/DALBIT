@@ -66,7 +66,7 @@ function MixDecksCore.new<P>(env: Env<P>, gaps: Limiter.Gaps): Core<P>
 		stopTick = nil,
 		fade = nil,
 		warnedHand = false,
-		idleOwner = nil,
+		idleOwners = {},
 		nextDj = {},
 		capLocked = {},
 	}
@@ -188,7 +188,7 @@ function MixDecksCore.reset<P>(core: Core<P>, state: MixState.MixState)
 	table.clear(core.locked)
 	table.clear(core.nextDj)
 	table.clear(core.capLocked)
-	core.idleOwner = nil
+	table.clear(core.idleOwners)
 	table.clear(core.pending)
 	core.loadSerial = { [Deck.A] = 0, [Deck.B] = 0 }
 	table.clear(core.blendedLoad)

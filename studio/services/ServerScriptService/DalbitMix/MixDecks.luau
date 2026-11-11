@@ -21,7 +21,7 @@
 --                           owner is no longer locked
 --   decks:lockHandover(outgoing)   that player's every request is refused (a read-only panel) until they are set an owner or a new
 --                           take starts
---   decks:lockIdle(outgoing)   once that player's non-air deck (the one that is not the louder) is inaudible it locks for them: its
+--   decks:lockIdle(outgoing)   (each of an outgoing pair in turn) once that player's non-air deck (the one that is not the louder) is inaudible it locks for them: its
 --                           requests are refused and Attr.Flag.NextDj is published for it (until the next setOwners)
 --   decks:capLock(owner)    that player's transport and loop-in verbs are refused (Hype and the releases stay); a held loop of
 --                           theirs is released when it next reaches its end
@@ -84,7 +84,7 @@ local function setOwnerIds<P>(core: Types.Core<P>, a: P?, b: P?)
 	local idA, idB = owned(core, a), owned(core, b)
 	core.state.decks[Deck.A].owner, core.state.decks[Deck.B].owner = idA, idB
 	core.state.crossOwner = if idA ~= 0 then idA else idB
-	core.idleOwner = nil
+	table.clear(core.idleOwners)
 	table.clear(core.nextDj)
 end
 
@@ -189,7 +189,7 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 	function decks.lockIdle(_self: Decks<P>, outgoing: P)
 		local userId = env.idOf(outgoing)
 		core.people[userId] = outgoing
-		core.idleOwner = userId
+		core.idleOwners[userId] = true
 	end
 
 	function decks.capLock(_self: Decks<P>, owner: P)
