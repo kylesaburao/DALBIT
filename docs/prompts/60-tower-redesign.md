@@ -197,6 +197,12 @@ show the three stone towers round the drum from the arrival, from above and NEED
   on the shaft's face just above the collar (springs about 97, edges 99, deck 105, all over the collar's top at 67),
   in skin cuts snapped to whole piers with stone round each shoe; the tie's shoes (about 74 to 80) likewise. The live
   roof doesn't move (the director's call, from b1's and b3's measurements). Megacolumns pass inside the collar.
+- **NEEDLE's drum-side fin** (b3's probe; the director's call, as the less visible option): the fin houses NEEDLE's two
+  portal columns from 67 up, as the collar does below; NEEDLE's spine springs from the fin's toe face (about x 1846,
+  z 97); the roof's drum-side tower edge, deck, skin and lattice stop against the fin's three faces (b2); the drum
+  wall's top cladding is cut round the fin's foot (b3); pylon lasers 040 and 043 and the Compound03/04 pylon caps move
+  clear of the fin's sides by at most 5.6 (b1's rig, under the movement-data procedure; its regeneration comes through
+  the director). The fin is not notched.
 - **GUST's junction is MOONLIGHT's full storey** (the user: "Full 92"): 1,988 to 2,080, its floor on MOONLIGHT's floor
   level; block 4 starts above it. This replaces item 15's 2,000 to 2,045.
 - **The terrace is rebuilt on the collar's top** (the user: "Rebuild on the collar top"): a 25-wide ledge at 67 round
