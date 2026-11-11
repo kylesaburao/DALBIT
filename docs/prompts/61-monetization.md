@@ -524,3 +524,16 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     meshes, not blocs"). Every pass and product icon in `uploads/icons-61/` that shows a cosmetic is re-rendered from its
     generated mesh (`tools/meshes/`, Blender, textured), same framing, house black and Brass ring; icons with no mesh
     (moments, packs) stay. The current set is not uploaded until the re-render replaces it.
+114. **The CDJ redesign (item 94)**: cdj-designer's boards (graded A- by cdj-judge; DJ canvas
+    https://claude.ai/artifact/QMFyyPeTZzkTCGR9cTu6dx), research `cdj-research.md`, booth `cdj-booth.md`. The user's
+    answers (2026-11-11):
+115. Hot cues (the user's pick, not the rec): add a row of hot cue pads per deck now; the panel grows to fit, and the spec
+    gains their set, recall and clear rules.
+116. Waveforms are 3-band (rec): LOW #3D7BFF, MID #F2A43A, HIGH the house Led; DJ waveforms only (item 90's exception).
+117. The panel additions are accepted (rec): mixer level meters, LOADING and LOAD FAILED, drag-round nudge on the jog, the
+    empty-deck crescent, and the 1152 x 432 size (item 91 updated; it grows for item 115). The user: "Accept all, but
+    the NUDGE text is way too large and probably not even required": the jog's NUDGE labels go (or shrink to a small
+    hint), the jog halves carry the action.
+118. The booth gear as proposed (rec): hall-only HallGear at about 2x plan and 1.4x height, house finishes, SurfaceGui
+    light and no Neon, screens mirror HallMix in 3-band colour, moving caps, idle screens show the house track; ECLIPSE
+    unchanged; Build at its owner's MOONLIGHT turn through director-1.
