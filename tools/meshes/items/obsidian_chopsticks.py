@@ -14,6 +14,8 @@ from items import _chop_kit as K
 from lib import materials
 from lib.ctx import KIND_GLOW, KIND_TEXTURED, MAP_COLOR, MAP_METALNESS, MAP_NORMAL, MAP_ROUGHNESS
 
+TEX_SIZE = 1024  # the user: chopsticks' fine normal detail (stipple, knurl, hammer marks) needs the larger atlas
+
 DETAILS = (
     ("grip: seam and collar", (-0.24, 0.015, 0.0), 0.5, 30, 45),
     ("grip end, top", (-0.4, 0.015, 0.0), 0.2, 0, 80),

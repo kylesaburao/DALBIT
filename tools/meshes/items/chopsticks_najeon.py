@@ -21,6 +21,8 @@ from lib.ctx import KIND_TEXTURED, MAP_METALNESS, MAP_ROUGHNESS
 from . import _batch3_common as C
 from . import _chop_kit as K
 
+TEX_SIZE = 1024  # the user: chopsticks' fine normal detail (stipple, knurl, hammer marks) needs the larger atlas
+
 ITEM_ID = "chopsticks_najeon"
 FRAME_FROM = "chopsticks_lacquer"
 MESH_NAME = "NajeonChopsticks"
