@@ -19,6 +19,7 @@ override anything in the topic docs.
 | [adding-music.md](adding-music.md) | when a music track is added to or removed from a playlist: the asset, the audition, ECLIPSE's cue map and its gate before a save or publish |
 | [audio-audition.md](audio-audition.md) | when the user wants to audition the music and sound assets: every id by zone with a store link and length |
 | [captures.md](captures.md) | before you take, save or send a capture |
+| [massing.md](massing.md) | when a design question is about shape, mass, proportion or skyline: block massing models in a scratch place, captured for the user |
 | [questions.md](questions.md) | when you have a question or proposal for the user, when an answer arrives, or when the director updates the user; how the user works |
 | [merge-and-record.md](merge-and-record.md) | when you merge into main, commit, record the phase or report; who owns which file |
 | [subagents.md](subagents.md) | before you delegate work, or when your own context grows |

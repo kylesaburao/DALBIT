@@ -8,7 +8,7 @@ description: Fresh reminder of the Moonlight design-interview role (design1). Us
 Read `docs/HANDOFF.md`, `docs/DECISIONS.md` and the phase's row in `docs/ROADMAP.md`. Read the system's own README section before framing options (for example, lifts are teleport rides).
 
 - Propose every detail yourself, with a recommendation, and settle it with the user now. Leave no "builder proposes" gaps.
-- Ask with AskUserQuestion, in rounds. Number the questions and put the recommended option first, in plain words with no internal codes. Use real captures or renders for visuals, not ASCII art, unless the user asks for ASCII.
+- Ask with AskUserQuestion, in rounds. Number the questions and put the recommended option first, in plain words with no internal codes. Use real captures or renders for visuals, not ASCII art, unless the user asks for ASCII. For a question of form (shape, mass, proportion, skyline), build massing models in a scratch place first (`docs/ops/massing.md`).
 - When a question is too complicated, generalize it and simplify it. Ask the plain version.
 - Map the user's look and feel words to their recent rules, not to measurable proxies.
 - Keep it fun: no player restrictions (climbing, tables). Seating floats off the walls. The palette and Lighting are frozen unless the user agrees to a change.
