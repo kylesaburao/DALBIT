@@ -8,24 +8,24 @@ every backup**. b2 fills each `<...>` at release. Without the release line fille
 ## Release (b2 fills at release)
 
 - **Released by the director:** `<release line: date and the director's words>`.
-- **Deployed:** main `<MAIN_SHA>`, the train `b2-60-train` merged, with the regeneration `<REGEN_SHA>` and b1's
-  Rig.Aims commit `<AIMS_SHA>`. SeoulPlan version `<PLAN_VERSION>` (`grep -m1 'version = ' studio/context/SeoulPlan.luau`).
-- **Plan diff:** `<PLAN_DIFF_PATH>`: `seoul_plan_diff.py ed27c03b <REGEN_SHA> --chunks`, plus the Site and Below lines
-  from their own live shas (`--section Site`, `--section Below`). The district: `<DISTRICT_DIFF_STAT>` and region counts
+- **Deployed:** main `37ce675ec`, the train `b2-60-train` merged, with the regeneration `05da309b8` and the
+  Rig.Aims Highs (Out 74.114596, Wall 78.780701; laser_aim_windows 38 passed) in that same commit. SeoulPlan version `ea47fef26d93` (`grep -m1 'version = ' studio/context/SeoulPlan.luau`).
+- **Plan diff:** `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b2/release/plan-diff.txt` (Site: `plan-diff-site.txt` from e23736d9; Below: `plan-diff-below.txt` from 25ce7c90c, same folder): `seoul_plan_diff.py ed27c03b 05da309b8 --chunks`, plus the Site and Below lines
+  from their own live shas (`--section Site`, `--section Below`). The district: DistrictPlan.luau 3,238 lines changed (1,603 in, 1,637 out) and ContextPlan.luau 2 lines, 28eaa504 to 37ce675e; district total 108,166 parts, 584 lights (`/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b2/release/district-counts.txt`) and region counts
   from `studio/context/tests/district_counts.py`.
 - **Counts:** live (the place, read again at each turn's start) and kit (the regeneration's page rows; for Towers,
   Production and Site a lower bound, since Luau builds more, so the turn's own `Build5o.counts` on its kit decides).
 
   | Turn | Root | Live | Kit |
   |---|---|---|---|
-  | a1 | `Workspace.DalbitDistrict` | 107,453 (confirm) | `<a1 kit>` |
-  | a2 | `Workspace.DalbitContext` without its SkyGarden | `<a2 live>` | `<a2 kit>` (the spawn result; it builds no garden) |
-  | b | `DalbitSeoul.Site` | 17,716 (confirm) | `<Site kit>` |
-  | c | `DalbitSeoul.Below` | 23,085 (confirm) | `<Below kit>` |
-  | d | `DalbitSeoul.Stadium` | 16,829 | `<Stadium kit>` |
-  | e | `DalbitSeoul.Towers` | 70,475 | `<Towers kit>` |
-  | f | `DalbitSeoul.Roof` | 55,685 | `<Roof kit>` |
-  | g | `DalbitSeoul.Production` | 11,728 | `<Production kit>` |
+  | a1 | `Workspace.DalbitDistrict` | 107,453 (confirm) | 108,166 (district_counts) |
+  | a2 | `Workspace.DalbitContext` without its SkyGarden | read at the turn's start | the spawn result (the spawn result; it builds no garden) |
+  | b | `DalbitSeoul.Site` | 17,716 (confirm) | 6,161 rows (5,627 at ed27c03b; Luau street pieces on top: about 18,250) |
+  | c | `DalbitSeoul.Below` | 23,085 (confirm) | 23,685 |
+  | d | `DalbitSeoul.Stadium` | 16,829 | 17,380 |
+  | e | `DalbitSeoul.Towers` | 70,475 | 85,349 rows (Luau extras on top, if any) |
+  | f | `DalbitSeoul.Roof` | 55,685 | 47,789 |
+  | g | `DalbitSeoul.Production` | 11,728 | 11,710 rows (11,728 with Luau's 18, as live) |
 
   Part total: after = before + (kit - live), starting from 396,402 (count the place at a1's start) and carrying each
   turn's after into the next. Stop before applying on a breach of the cap (`docs/ops/rules.md` "The part cap", about
@@ -52,13 +52,13 @@ every backup**. b2 fills each `<...>` at release. Without the release line fille
 - `docs/ops/build.md`: "Seoul: swap only the chunks that differ" and "The district and the Sky Garden".
 - Call shapes: `docs/detail-notes/60-towers/build5o-calls.md` ("Where the API differs" and "The API, verified"). It was
   written for TestPlace2 (placeId 72231162201649) at b2727d207. Use its shapes, not its place, and re-check a cited line
-  if `git diff b2727d207 <MAIN_SHA> -- studio/context/Build5o.luau studio/context/SeoulBuild.luau
+  if `git diff b2727d207 37ce675ec -- studio/context/Build5o.luau studio/context/SeoulBuild.luau
   studio/context/SeoulNames.luau studio/gates/locks.luau` prints anything. Note that `Build5o.swap` has no status call
   and runs in its caller, so wrap it in `task.spawn` with a `pcall` and poll it.
 
 ## Before turn a1
 
-- **Rojo sync:** check that Rojo synced main `<MAIN_SHA>`. Compare the Source sizes of Kit, DistrictPlan, ContextPlan,
+- **Rojo sync:** check that Rojo synced main `37ce675ec`. Compare the Source sizes of Kit, DistrictPlan, ContextPlan,
   every SeoulPlan page, `DalbitShared/SeoulShowPlan` and `studio/club/client/PreparedNumerics` against a one-shot
   `rojo sourcemap`. Read SeoulPlan's version from its Source text, not a cached `require`. If anything differs, stop and
   report.
@@ -67,7 +67,7 @@ every backup**. b2 fills each `<...>` at release. Without the release line fille
   studio/context/SeoulPlan.luau`; `--full-history` is needed, or a version made on a side branch isn't found. Site is
   expected at d4f7db12a036, made by 088fdbdc8 and live from main e23736d9 (`docs/builders/b3.md`). Below read
   dd17f0bee30e on 2026-11-11 (a studio-reader), made by 25ce7c90c (brief 52 item 1), an ancestor of ed27c03b; no
-  seoul_below* file changed between them. Since Below's commit isn't ed27c03b, run `python3 studio/context/seoul_plan_diff.py <its sha> <REGEN_SHA> --section Below --chunks`
+  seoul_below* file changed between them. Since Below's commit isn't ed27c03b, run `python3 studio/context/seoul_plan_diff.py <its sha> 05da309b8 --section Below --chunks`
   yourself (offline, read-only) and add `git log --oneline <its sha>..ed27c03b -- studio/build studio/context` to turn
   c's expected diff: SeoulBelow, SeoulParts, SeoulRows, SeoulRowsRead, SeoulNames and Context commits.
 - **No old backups:** check that ServerStorage holds no `DalbitDistrict_Pre5o`, `DalbitContext_Pre5o`,
@@ -81,7 +81,7 @@ every backup**. b2 fills each `<...>` at release. Without the release line fille
    live rows with `S.diff`, and `apply` (in `task.spawn`, polled). Count the kit with `Build5o.counts`: that is the kit
    count. Stop on any unanchored kit part, or on a cap breach in the part total.
 3. **Expected diff:** the root's `--chunks` lines in the plan diff, plus the main commits listed under "The expected
-   diff" below, plus the train's commits for that root (`<TRAIN_COMMITS per turn>`). For Towers, Production and Site,
+   diff" below, plus the train's commits for that root (the regeneration ran on the merged train, so the root's plan-diff lines cover them). For Towers, Production and Site,
    what Luau builds beyond the rows shows only in the trial diff.
 4. **Trial diff:** `plan.paths` and `S.diff(live, kit, false)` must both fit the expected diff. **Stop and report, with
    nothing applied,** on anything outside it, `plan.gapUnits`, `plan.refused`, a section that lists as one unit, or a
@@ -135,8 +135,7 @@ Each turn's route and expected changes are in deploy.md's turn sections. Only wh
     - 06d53e89c: the ring beam's cap set off the towers' stone;
     - 0266a2844: the tie's end runs land by one rule;
     - c29199499: a placement guard, with no output of its own.
-  - **Train Kit commits that move a Stadium value:** `<b2 fills: from 1ee999f98, 117ec5683, 838151500, ede75192f,
-    33b798ee5, 6c0ab81e1, 89ad1a35a, or none>`.
+  - **Train Kit commits that move a Stadium value:** none beyond the Stadium lines of plan-diff.txt (its rows are its built parts).
 - **e. Towers:** label `60e_Towers`.
   - **Route:** apply in slices of units, polled.
   - **Fallback:** on `plan.refused`, or if the section lists as one unit, stop and report. The director decides on
