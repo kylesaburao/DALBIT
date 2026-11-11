@@ -628,7 +628,7 @@ test("guest picker: beside the MORE menu inside the viewport, only when asked an
 		expect(picker ~= nil, case.name .. ": no picker")
 		local menu = result.elements[Element.MoreMenu].rect
 		expect(picker.rect.x + picker.rect.w <= menu.x + EPS, case.name .. ": the picker overlaps the MORE menu")
-		expect(picker.rect.x >= -EPS and picker.rect.y >= -EPS, case.name .. ": the picker is off screen")
+		expect(inside(picker.rect, result.panel), case.name .. ": the picker leaves the panel")
 		expect(
 			withList(case, Tab.DeckA, nil, false).elements[Element.GuestPicker] == nil,
 			case.name .. ": a picker unasked"

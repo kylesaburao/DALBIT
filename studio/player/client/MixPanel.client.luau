@@ -190,6 +190,9 @@ local panelHooks: MixPanelInput.PanelHooks = {
 		selectFirst = listDeck ~= nil
 		relayout()
 	end,
+	listOpen = function(): boolean
+		return listDeck ~= nil or pickerOpen
+	end,
 	toggleInvite = function()
 		pickerOpen = not pickerOpen
 		listDeck = nil
@@ -344,8 +347,14 @@ lists = MixPanelLists.new(scope, function(name: string, rowId: string)
 		relayout()
 	elseif deckId ~= nil and name == MixPanelNames.deck(deckId, DeckPart.TrackList) then
 		send(MixPanelInputRules.load(deckId, rowId, workspace:GetServerTimeNow()))
-		local current = state
-		if current == nil or not current.decks[deckId].playing then
+		-- the list stays for a second pick only where LOAD is still on screen (the full panel), on a deck that is playing, since
+		-- LOAD on an audible deck asks for a second load inside the replace window; in the tabs it covers LOAD, so it closes
+		local current, shown = state, lastResult
+		local stays = current ~= nil
+			and current.decks[deckId].playing
+			and shown ~= nil
+			and shown.mode == MixPanelNames.Mode.Full
+		if not stays then
 			listDeck = nil
 			relayout()
 		end
@@ -427,6 +436,10 @@ relayout = function()
 		pickerOpen = pickerOpen,
 	})
 	lastResult = result
+	local picked = GuiService.SelectedObject
+	if listDeck == nil and not pickerOpen and picked ~= nil and picked:IsDescendantOf(gui) then
+		GuiService.SelectedObject = nil -- a closed list's row is not left selected
+	end
 	view.layout(result)
 	input.setLayout(result)
 	input.setOpen(open)

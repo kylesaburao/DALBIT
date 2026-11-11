@@ -6,7 +6,6 @@
 -- words. Rows are rebuilt only when what they say changes. Every connection and instance is the scope's.
 --   MixPanelLists.new(scope, onPick) -> Lists
 --     lists.render(name, frame, spec, scale)   draws spec in frame (the layout element `name`) at the panel's scale; frame nil: nothing
---     lists.forget(name)                       drops a list's rows (its frame stays the layout's)
 --     lists.firstRow(name) -> GuiObject?       the first row, for the gamepad's selection
 -- Types: Item, Spec, Lists.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MixPanelLists. Mirror of studio/player/client/MixPanelLists.luau.
@@ -30,7 +29,6 @@ export type Item = { id: string, title: string, detail: string? }
 export type Spec = { header: string, note: string, items: { Item }, empty: string? }
 export type Lists = {
 	render: (name: string, frame: GuiObject?, spec: Spec?, scale: number) -> (),
-	forget: (name: string) -> (),
 	firstRow: (name: string) -> GuiObject?,
 }
 type Widget = { frame: GuiObject, signature: string, rows: Scope.Scope }
@@ -177,13 +175,6 @@ function MixPanelLists.new(scope: Scope.Scope, onPick: (string, string) -> ()): 
 
 	return {
 		render = render,
-		forget = function(name: string)
-			local widget = widgets[name]
-			if widget ~= nil then
-				widget.rows:clean()
-				widget.signature = ""
-			end
-		end,
 		firstRow = function(name: string): GuiObject?
 			local widget = widgets[name]
 			if widget == nil then

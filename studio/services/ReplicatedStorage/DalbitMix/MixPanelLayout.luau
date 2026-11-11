@@ -247,7 +247,13 @@ local function addMoreMenu(ctx: Ctx)
 	})
 	if ctx.pickerOpen then
 		local width = math.min(MixPanelConfig.List.Width, x - m.gap)
-		addList(ctx, Element.GuestPicker, { x = x - m.gap - width, y = y, w = width, h = 0 }, math.huge)
+		local panel = ctx.entries[Element.Panel].rect
+		addList(
+			ctx,
+			Element.GuestPicker,
+			{ x = x - m.gap - width, y = y, w = width, h = 0 },
+			panel.y + panel.h - y - m.gap
+		)
 	end
 	put(ctx, Element.MoreLeave, Kind.Button, x + m.gap, y + 2 * m.gap + m.rowH, itemW, m.rowH, {
 		parent = Element.MoreMenu,
