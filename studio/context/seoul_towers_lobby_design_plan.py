@@ -7,35 +7,43 @@ and the archive's portal jambs from their archive boxes as s2's seoul_stadium_en
 archive only), so the plan (and the below-street heads) runs before or without any other section.
 
 API (plan studs; z above the street)
-    design_plan(ctx, tower) -> dict, the lobby's plan:
+    design_plan(ctx, tower) -> dict, the lobby's plan. Every design tower's (_shared):
         key, centre, root, bearing (plan degrees of the opening's middle about ctx.root), half (the opening's
             half-angle), frame (TowerFrame: along the axis away from the drum, toward the street; across to its left),
-            axis (frame.d)
-        base       the base ring (CCW); hall the foot ring's outline (the joint's J_RING: the base and the ring)
-        lobby      the floor's outline: the hall and the neck, one polygon from the ring's outer face to s2's seam
+            axis (frame.d), joint (seoul_towers_joint.joint), seam_line (s2's seam)
+        exits      the seam's points on the exits' axes either side of the bearing (answer 91); opening its point on
+                   the bearing
+        z          {floor_top, floor_bottom (s2's slab), head (s2's opening head: the neck roof's underside), neck_top,
+                   ceiling (ZC), top_glass, terrace (the joint's terrace z: TERRACE_Z, a kit tower's collar top),
+                   concourse_roof (the drum's concourse roof top: the wall's show band's top line, brief 56 item 59)}
+        and what both lobbies have, each its own way:
+        base       the tower's line at grade: the base ring, a kit tower's shaft face
+        hall       the hall's outline; room the line the fit-out and the heads keep CLEAR_AISLE inside
+        lobby      the floor's outline: one CCW polygon from the hall to s2's seam
         neck       the joint between the hall's drum side and the seam over the opening, roofed at s2's opening head
-        band       the ring's roof (the terrace), from the facade's outer line at TERRACE_Z (the envelope there out
-                   SLAB_OUT, the slab edge's face) SET out, to the ring's outer face, ending at the joint's end lines
         seam       the seam's chain over the opening, edge to edge; edges the opening's two edge points
         drum_chain the hall's drum side over the neck, end ray to end ray
+        neck_walls the neck's two glass end walls [(seam edge, the far end)] along the opening's end rays
+        entrance   the street entrance's arc (s0, s1) on its line; entrance_at its middle, entrance_normal its outward
+                   normal; canopy the canopy's (u0, u1, half) in the entrance's frame (canopy_rect)
+        inner, inner_in   the line the fit-out measures from and how far in from it the hall's edge stands (ring_in)
+        corners    where the glazing runs and the cove turn (the checks' intended corner joints)
+        A kit tower (seoul_towers.is_kit) has the hall's keys (seoul_towers_lobby_hall.hall_plan: its hall the shaft's
+        ground storey inside the skin, the passage through the collar, the street door from the tower module). Any
+        other design tower has the foot ring's (_ring_plan):
+        base       the base ring (CCW); hall the foot ring's outline (the joint's J_RING: the base and the ring);
+                   room the base
+        lobby      the hall and the neck, from the ring's outer face to s2's seam
+        band       the ring's roof (the terrace), from the facade's outer line at TERRACE_Z (the envelope there out
+                   SLAB_OUT, the slab edge's face) SET out, to the ring's outer face, ending at the joint's end lines
         clerestory the clerestory's line: the drum chain, starting at the ring glass's end where an end ray meets
                    the end line outside the ring's glass (the end run glazes that stretch to the ceiling)
         end_glass  the end lines' two short glass runs, each from the ring's glass (its centre line's crossing of the
                    end line) to the end ray, which may cross the ring's skin (the foot band stops short of it)
-        neck_walls the neck's two glass end walls [(seam edge, end line point)] along the opening's end rays
-        exits      the seam's points on the exits' axes either side of the bearing (answer 91); opening its point on
-                   the bearing
-        glass      the ring's outer glass line (seoul_towers_layout.Chain, its centre line), CCW end to end
-        entrance   the street entrance's arc (s0, s1) on glass, centred where the axis crosses it; entrance_at that
-                   point, entrance_normal its outward normal
-        z          {floor_top, floor_bottom (s2's slab), head (s2's opening head: the neck roof's underside), neck_top,
-                   ceiling (ZC), top_glass, terrace (TERRACE_Z), concourse_roof (the drum's concourse roof top: the
-                   wall's show band's top line, brief 56 item 59)}
-        ring       ring_dims(ctx); facade_split the facade's slab edge split at the end line (band_poly's)
-    design_lobby(ctx, name) -> {lobby, z}: design_plan's lobby (one CCW polygon) and z for the tower whose English
-        name (seoul_towers_values.TOWERS' nameEn) is name, its record resolved here with source DESIGN whatever
-        seoul_towers_loft.SOURCE says, so a caller needs only ctx and the name (b1's stadium slab cut); an unknown
-        name raises ValueError
+        neck_walls the end walls from the seam's edges to the end line
+        glass      the ring's outer glass line (seoul_towers_layout.Chain, its centre line), CCW end to end; the
+                   entrance centred where the axis crosses it; inner the glass, inner_in ring_in
+        ring       ring_dims(ctx); facade_split the facade's slab edge split at the end line (band_poly's); end_line
     ring_dims(ctx) -> dict: s2's fins and foot band in studs: fin_d, fin_t, pitch (the drum's FIN_STEP of arc at
         FIN_R0), bay_fins, plinth_h, glow_w, glow_h, lip_w, lip_h, skin (the glass's outer face to the ring's outer
         face, as the drum's FIN_R0 to its plinth face), and pier_pitch (brief 56 item 8: two of the drum's bays,
@@ -52,8 +60,9 @@ API (plan studs; z above the street)
         centre); a segment's direction and its normal toward the hall
     end_run_parts(plan) -> per end [(kind, polygon, z0, z1)]: the end runs' panes, transoms and mullions as built
     end_glazing() -> how far the end lines' glazing stands toward the hall from the end line (its glass and mullions)
-    canopy_rect(plan) -> (u0, u1, half): the canopy in the entrance's frame (entrance_at, entrance_normal): from the
-        glass's outer face out CANOPY_D past the ring's outer face, CANOPY_W wide
+    canopy_rect(plan) -> (u0, u1, half): the canopy in the entrance's frame (entrance_at, entrance_normal): the
+        foot ring's from the glass's outer face out CANOPY_D past the ring's outer face, a kit tower's from the
+        collar's face out CANOPY_D, CANOPY_W wide
     site_obstacles(ctx) -> {COLUMNS: [{id, foot, foot_z0, foot_top, env, z0, z1}], JAMBS: [{id, poly, z0, z1}],
         RIG: [{id, role, poly, z0, z1}]}: s3's rig envelopes (seoul_production.rig_envelopes, every margin s3's) as
         plan polygons with their z ranges (RIG: the footings, columns, column feet, collecting beams and radial
@@ -79,13 +88,11 @@ API (plan studs; z above the street)
     route_points(plan, lay) -> {name: (x, y)}: the routes' ends: ROUTE_OPENING, ROUTE_EXIT % n, ROUTE_HALL,
         ROUTE_STREET; head_route_points(plan, heads): ROUTE_STAIR off the stair's arrival, ROUTE_LIFT off the door
     fitout_spots(plan, lay, zone, site) -> {desk, groups, planters, pylon}: (along, across) about the centre
-    terrace_plan(plan, site) -> the Terraces table's row: {z, outline, outerEdge, ends, holes}: holes the rig columns'
-        cuts in the walkable outline (column_holes of the ring's roof, read even-odd with it)
     core_poly(lay), rect_poly((x0, y0, x1, y1)), xy_row(p): the core's plan footprint, a rect's polygon, a point's row
     glass_in() -> how far the glazing stands in from the ring glass's centre line (half the glass, a mullion's depth)
     ring_in(plan) -> how far the ring stands in from that line: the glazing or the ring's piers (brief 56 item 8),
         the farther; the fit-out against the ring's glass keeps CLEAR_AISLE from it
-    leaf_set_in() -> the street door's parked leaves' middle, in from that line: SET inward of the mullions
+    leaf_set_in() -> the foot ring's street door's parked leaves' middle, in from that line: SET inward of the mullions
     openings(plan) -> [(kind, polygon, z0, z1)]: the street entrance's canopy and the joint (the neck's hull)
 
 The heads (answer 100; s4 publishes them, b2's Below fits under them). Plan studs, z above the street; every
@@ -116,8 +123,9 @@ The BelowHeads table (seoul_towers_lobby_design.add_design): per tower key {z, s
 shaft {poly, doorX, face, door, wallT}, landing {poly}}, every point {x, y}.
 
 Decisions
-- The lobby is one floor at s2's slab top from the ring's outer face to the seam (answers 88 and 89). The hall (the
-  base and the ring) has the house lobby's ceiling (ZC); the neck between the hall and the seam is roofed at s2's
+- The lobby is one floor at s2's slab top from the hall's edge to the seam (answers 88 and 89). A kit tower's hall is
+  the shaft's ground storey and its neck the passage through the collar (seoul_towers_lobby_hall's docstring); the rest
+  of this list is the foot ring's. The hall (the base and the ring) has the house lobby's ceiling (ZC); the neck between the hall and the seam is roofed at s2's
   opening head and closed by glass end walls on the opening's end rays, and a clerestory over its roof closes the
   hall's drum side to the ceiling. The neck's roof is s2's OPENING_FRAME deep, so s2's fins over the opening, which
   start that far over an opening's head, stand on it.
@@ -151,6 +159,7 @@ import seoul_towers as ST  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_gallery as TG  # noqa: E402
 import seoul_towers_joint as TJ  # noqa: E402
+import seoul_towers_lobby_hall as HALL  # noqa: E402
 from seoul_towers_layout import (  # noqa: E402
     CANOPY_D, CANOPY_T, CANOPY_W, CHAIR_DEPTH, CHAIR_GAP, CLEAR_AISLE, CLEAR_PRIMARY, DOOR_H, ENTRANCE_W, EPS, FIN2_D,
     FIN2_W, FLOOR, GLASS_T, KIND_ENTRANCE, KIND_JOINT, LOBBY_H, RP, SET, TABLE_HALF, TOP_GLASS, ZC, Chain, area,
@@ -330,14 +339,32 @@ def _from_point(chain, p):
     return chain
 
 
-def design_plan(ctx, tower):
-    j = TJ.joint(ctx, tower["nameEn"])
-    base = ccw(tower["rings"][0][1])
+def _shared(ctx, tower, j):
+    """design_plan's keys for every design tower (module docstring), the lobby's own left to _ring_plan or the hall's."""
     centre = tower["centre"]
     edges = j[TJ.J_OPENING][TJ.O_EDGES]
     a0 = DL.angle_of(ctx, edges[0])
     bearing = DL.wrap(a0 + DL.wrap(DL.angle_of(ctx, edges[1]) - a0) / 2)
-    seam, end_line = DL.seam_line(ctx), DL.offset(DL.outer_line(ctx), TJ.PLANTER_W)
+    seam = DL.seam_line(ctx)
+    half = j[TJ.J_OPENING][TJ.O_HALF]
+    frame = TowerFrame(centre, bearing)
+    head = ctx.z(dims.CONCOURSE_CLEAR)
+    z = dict(floor_top=ctx.z(dims.SLAB_TOP), floor_bottom=ctx.z(dims.SLAB_BOTTOM), head=head,
+             neck_top=head + ctx.studs(dims.OPENING_FRAME), ceiling=ZC, top_glass=TOP_GLASS,
+             terrace=j[TJ.J_TERRACE][TJ.T_Z], concourse_roof=ctx.z(dims.CONCOURSE_ROOF_TOP))
+    if not z["neck_top"] < ZC:
+        raise ValueError("seoul_towers_lobby_design_plan: the neck's roof reaches the lobby's ceiling")
+    return dict(key=tower["key"], centre=centre, root=(ctx.root.x, ctx.root.y), bearing=bearing, half=half,
+                frame=frame, axis=frame.d, joint=j, seam_line=seam, exits=_exits(ctx, seam, bearing, half),
+                opening=_ray_far(ctx, seam, bearing), z=z)
+
+
+def _ring_plan(ctx, tower, shared):
+    """The foot ring's lobby (a design tower off the kit): design_plan's keys past the shared ones."""
+    j, bearing, centre = shared["joint"], shared["bearing"], shared["centre"]
+    base = ccw(tower["rings"][0][1])
+    edges = j[TJ.J_OPENING][TJ.O_EDGES]
+    seam, end_line = shared["seam_line"], DL.offset(DL.outer_line(ctx), TJ.PLANTER_W)
     o_out, b_in, (e_enter, e_leave), (p_enter, p_leave) = _ends(ctx, base, end_line, edges, bearing)
     o_leave, o_enter = o_out[0], o_out[-1]
     seam_chain = [e_enter] + DL.between(ctx, seam, e_enter, e_leave) + [e_leave]
@@ -347,32 +374,32 @@ def design_plan(ctx, tower):
                        + DL.between(ctx, end_line, p_leave, o_leave)))
     facade_out = DL.offset(ccw(ST.envelope(tower, TJ.TERRACE_Z)), SLAB_OUT + SET)   # the slab edge's face, SET out
     facade_split = DL.split(facade_out, end_line)
-    band = band_poly(ctx, o_out, end_line, facade_split)
     rd = ring_dims(ctx)
     glass_line = DL.offset(base, TJ.TERRACE_OUT - rd["skin"] - GLASS_T / 2)
     glass = Chain(dedupe(DL.split(glass_line, DL.offset(end_line, GLASS_T / 2))[0]))
     g_out = DL.split(glass_line, end_line)[0]
     g_leave, g_enter = g_out[0], g_out[-1]
-    frame = TowerFrame(centre, bearing)
-    s_e = glass.nearest(_axis_hit(glass, centre, frame.d))
+    s_e = glass.nearest(_axis_hit(glass, centre, shared["frame"].d))
     e_at, _, e_t = glass.point(s_e)
-    head = ctx.z(dims.CONCOURSE_CLEAR)
-    z = dict(floor_top=ctx.z(dims.SLAB_TOP), floor_bottom=ctx.z(dims.SLAB_BOTTOM), head=head,
-             neck_top=head + ctx.studs(dims.OPENING_FRAME), ceiling=ZC, top_glass=TOP_GLASS, terrace=TJ.TERRACE_Z,
-             concourse_roof=ctx.z(dims.CONCOURSE_ROOF_TOP))
-    if not z["neck_top"] < ZC:
-        raise ValueError("seoul_towers_lobby_design_plan: the neck's roof reaches the lobby's ceiling")
-    return dict(key=tower["key"], centre=centre, root=(ctx.root.x, ctx.root.y), bearing=bearing,
-                half=j[TJ.J_OPENING][TJ.O_HALF], frame=frame, axis=frame.d, base=base,
-                hall=ccw(j[TJ.J_RING][TJ.R_OUTLINE]), lobby=lobby, neck=ccw(dedupe(drum_chain + seam_chain[::-1])),
-                band=band, seam=seam_chain, edges=[e_enter, e_leave], drum_chain=drum_chain, outer=o_out,
-                end_glass=[dedupe([g_enter] + DL.between(ctx, end_line, g_enter, p_enter) + [p_enter]),
-                           dedupe([p_leave] + DL.between(ctx, end_line, p_leave, g_leave) + [g_leave])],
-                clerestory=_from_point(_from_point(drum_chain, g_enter)[::-1], g_leave)[::-1],
-                neck_walls=[(e_enter, p_enter), (e_leave, p_leave)], joint=j, end_line=end_line, seam_line=seam,
-                exits=_exits(ctx, seam, bearing, j[TJ.J_OPENING][TJ.O_HALF]), opening=_ray_far(ctx, seam, bearing),
-                glass=glass, entrance=(s_e - ENTRANCE_W / 2, s_e + ENTRANCE_W / 2), entrance_at=e_at,
-                entrance_normal=(e_t[1], -e_t[0]), ring=rd, z=z, facade_split=facade_split)
+    end_glass = [dedupe([g_enter] + DL.between(ctx, end_line, g_enter, p_enter) + [p_enter]),
+                 dedupe([p_leave] + DL.between(ctx, end_line, p_leave, g_leave) + [g_leave])]
+    clerestory = _from_point(_from_point(drum_chain, g_enter)[::-1], g_leave)[::-1]
+    neck_walls = [(e_enter, p_enter), (e_leave, p_leave)]
+    plan = dict(shared, base=base, room=base, hall=ccw(j[TJ.J_RING][TJ.R_OUTLINE]), lobby=lobby,
+                neck=ccw(dedupe(drum_chain + seam_chain[::-1])), band=band_poly(ctx, o_out, end_line, facade_split),
+                seam=seam_chain, edges=[e_enter, e_leave], drum_chain=drum_chain, outer=o_out, end_glass=end_glass,
+                clerestory=clerestory, neck_walls=neck_walls, end_line=end_line, glass=glass,
+                entrance=(s_e - ENTRANCE_W / 2, s_e + ENTRANCE_W / 2), entrance_at=e_at,
+                entrance_normal=(e_t[1], -e_t[0]), ring=rd, facade_split=facade_split,
+                canopy=(GLASS_T / 2 + SET, GLASS_T / 2 + rd["skin"] + CANOPY_D, CANOPY_W / 2),
+                corners=(list(glass.poly) + list(clerestory) + [p for run in end_glass for p in run]
+                         + [p for pair in neck_walls for p in pair]))
+    return dict(plan, inner=glass.poly, inner_in=ring_in(plan))
+
+
+def design_plan(ctx, tower):
+    shared = _shared(ctx, tower, TJ.joint(ctx, tower["nameEn"]))
+    return HALL.hall_plan(ctx, tower, shared) if ST.is_kit(tower) else _ring_plan(ctx, tower, shared)
 
 
 def _design_record(ctx, name):
@@ -538,8 +565,7 @@ def ring_layer(plan, out_from, out_to, inset=0.0, z0=None, z1=None):
 
 
 def canopy_rect(plan):
-    rd = plan["ring"]
-    return GLASS_T / 2 + SET, GLASS_T / 2 + rd["skin"] + CANOPY_D, CANOPY_W / 2
+    return plan["canopy"]
 
 
 def entrance_poly(plan, u0, u1, half):
@@ -740,10 +766,10 @@ def place_heads(plan, lay, site):
     arrival_zone's search did, first the nearest the axis, then the nearest the drum, on the drum side of the centre,
     inside the base CLEAR_AISLE in from its line and CLEAR_PRIMARY off the axis, the core and every column and jamb."""
     f = plan["frame"]
-    room = ccw(DL.offset(plan["base"], -CLEAR_AISLE))
+    room = ccw(DL.offset(plan["room"], -CLEAR_AISLE))
     keep = [core_poly(lay)] + [poly for poly, _, _ in blocks(site)]
-    u_face = min(f.uv(p)[0] for p in plan["base"])
-    v_room = max(abs(f.uv(p)[1]) for p in plan["base"])
+    u_face = min(f.uv(p)[0] for p in plan["room"])
+    v_room = max(abs(f.uv(p)[1]) for p in plan["room"])
     sides = {side: _arrangement(f, side) for side in (1, -1)}
     off = CLEAR_PRIMARY
     while off < v_room:
@@ -844,12 +870,12 @@ def head_route_points(plan, heads):
             ROUTE_LIFT: ((p[0] + q[0]) / 2 + dx * out, (p[1] + q[1]) / 2)}
 
 
-def _glass_cross(plan, axis, value, far):
+def _inner_cross(plan, axis, value, far):
     """Where the frame's line at coordinate `axis` = value (0: along, so the line runs across; 1: across) meets the
-    ring's glass: its other coordinate, the greatest (far) or the least."""
+    line the fit-out measures from (plan["inner"]): its other coordinate, the greatest (far) or the least."""
     f = plan["frame"]
     best = None
-    pts = [f.uv(p) for p in plan["glass"].poly]
+    pts = [f.uv(p) for p in plan["inner"]]
     other = 1 - axis
     for p, q in zip(pts, pts[1:]):
         if (p[axis] - value) * (q[axis] - value) > 0 or abs(q[axis] - p[axis]) < EPS:
@@ -858,7 +884,7 @@ def _glass_cross(plan, axis, value, far):
         if best is None or (c > best if far else c < best):
             best = c
     if best is None:
-        raise ValueError(f"seoul_towers_lobby_design_plan: a fit-out line misses {plan['key']}'s ring glass")
+        raise ValueError(f"seoul_towers_lobby_design_plan: a fit-out line misses {plan['key']}'s hall")
     return best
 
 
@@ -887,19 +913,21 @@ def leaf_set_in():
 
 def fitout_spots(plan, lay, zone, site):
     f = plan["frame"]
-    reach = f.uv(plan["entrance_at"])[0]
+    reach, v_door = f.uv(plan["entrance_at"])
+    wall_in = plan["inner_in"]
     core_v = max(abs(f.uv(p)[1]) for p in core_poly(lay))
     side = core_v + CLEAR_PRIMARY + CLEAR_AISLE + GROUP_HALF
     front = DESK_ALONG * reach
-    groups = [(front, -(CLEAR_PRIMARY + GROUP_HALF)), (0.0, side), (0.0, -side)]
-    for sgn in (1, -1):   # one more each side, against the ring's glass on the cross axis
-        edge = min(sgn * _glass_cross(plan, 0, u, sgn > 0) for u in (-GROUP_HALF, 0.0, GROUP_HALF))
-        groups.append((0.0, sgn * (edge - ring_in(plan) - CLEAR_AISLE - GROUP_HALF)))
+    groups = [(front, v_door - (CLEAR_PRIMARY + GROUP_HALF)), (0.0, side), (0.0, -side)]
+    for sgn in (1, -1):   # one more each side, against the hall's walls on the cross axis
+        edge = min(sgn * _inner_cross(plan, 0, u, sgn > 0) for u in (-GROUP_HALF, 0.0, GROUP_HALF))
+        groups.append((0.0, sgn * (edge - wall_in - CLEAR_AISLE - GROUP_HALF)))
     p_across = ENTRANCE_W / 2 + CLEAR_AISLE + PLANTER / 2
     planters = []
     for sgn in (-1, 1):   # inside the street door, either side of it
-        edge = min(_glass_cross(plan, 1, sgn * p_across + d, True) for d in (-PLANTER / 2, PLANTER / 2))
-        planters.append((edge - ring_in(plan) - CLEAR_AISLE - PLANTER / 2, sgn * p_across))
+        v = v_door + sgn * p_across
+        edge = min(_inner_cross(plan, 1, v + d, True) for d in (-PLANTER / 2, PLANTER / 2))
+        planters.append((edge - wall_in - CLEAR_AISLE - PLANTER / 2, v))
     zone_side = 1 if f.uv(((zone[0] + zone[2]) / 2, (zone[1] + zone[3]) / 2))[1] > 0 else -1
     pylon = None
     for j in sorted(site[JAMBS], key=lambda jb: -zone_side * sum(f.uv(p)[1] for p in jb["poly"])):
@@ -912,21 +940,13 @@ def fitout_spots(plan, lay, zone, site):
             planters.append((max(us) + CLEAR_AISLE + PLANTER / 2, mid_v))
     if pylon is None:
         raise ValueError(f"seoul_towers_lobby_design_plan: no portal jamb across from {plan['key']}'s arrival zone")
-    return dict(desk=(front, CLEAR_PRIMARY + DESK_D), groups=groups, planters=planters, pylon=pylon)
+    return dict(desk=(front, v_door + CLEAR_PRIMARY + DESK_D), groups=groups, planters=planters, pylon=pylon)
 
 
 # ---------------------------------------------------------------------------------------------------- exports
 def xy_row(p):
     """A plan point as a table row {x, y}."""
     return dict(x=p[0], y=p[1])
-
-
-def terrace_plan(plan, site):
-    ends = plan["joint"][TJ.J_TERRACE][TJ.T_ENDS]
-    return dict(z=plan["z"]["terrace"], outline=[xy_row(p) for p in plan["band"]],
-                holes=[[xy_row(p) for p in hole] for hole in column_holes(plan["band"], site, ENV)],
-                outerEdge=[xy_row(p) for p in plan["outer"]],
-                ends=[{TJ.E_INNER: xy_row(e[TJ.E_INNER]), TJ.E_OUTER: xy_row(e[TJ.E_OUTER])} for e in ends])
 
 
 def openings(plan):
