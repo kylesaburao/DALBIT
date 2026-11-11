@@ -425,6 +425,16 @@ running until their Rust rewrite reaches byte-identical parity ("Full rewrite pe
 tool). Fixes to an existing tool stay in its language until then. seoul_plan is the one exception to byte parity: it is re-architected during its rewrite (keep-out volumes first, a dependency graph with the cache, local checks, blocking and warning tiers) and switches on the acceptance in brief 62 order item 3 (the user, 2026-11-11). The game's Luau code is unaffected. The procedure,
 quality bar and order: `docs/prompts/62-rust-tooling.md`; owner b4 (`docs/builders/b4-rust.md`).
 
+**All future work is based on the Rust tooling** (the user, 2026-11-11 evening: "Expedite on b4 rust tooling work. I want
+ALL future work to be based on the rust tooling"; and "Start it now" for the Rust seoul rewrite). Once a Rust tool has
+switched in, everyone uses it and the Python or zsh one is gone; meanwhile the Rust tools already on main are the ones to
+use (`mwait` for every wait, `mjob` for queued checks). New building work (a new generator, section, element or check)
+is written against the Rust crates (the `seoul` crate, the kernel, graph, checks, cache, kit and luaupage crates), never
+added to a Python generator the rewrite is replacing; a fix to a Python generator stays a fix and b4 carries its intent
+into the Rust design. Brief 62 is b4's top priority: b4 runs as many parallel helpers as the machine pool allows,
+runs its parity batches without asking the director first (one heavy run at a time, never beside a delivery
+regeneration), and starts the Rust seoul rewrite (order item 3) now, beside the remaining tooling items.
+
 ## Construction architecture (the user, 2026-11-11)
 
 "I want this improved process to be applied to all building scripts now and in the future". Every building script
