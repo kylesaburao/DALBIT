@@ -1,6 +1,6 @@
 --!strict
 -- MixPanelNames: the hall player DJ panel's element names, its words, the gamepad focus rows and the focus graph, all
--- as data. Pure Luau, no Roblox API; requires MixNames and MixPanelConfig.
+-- as data. Pure Luau, no Roblox API; requires MixConfig and MixNames.
 --   Element     the panel's shared elements (Panel, Title, Tabs, Crossfader, ...)
 --   DeckPart    a deck's parts (Screen, Waveform, Jog, Play, TempoFader, ...); PadPart(i) names a hot cue pad
 --   ChannelPart a channel strip's parts (High, Mid, Low, Filter, Fader, Meter)
@@ -11,8 +11,8 @@
 --   focusColumns / focusGraph   the D-pad grid (dj-workflow.md "The inputs"): deck A, channel A, the crossfader and the
 --               panel's own controls, channel B, deck B; a column is rows, a row is names left to right
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixPanelNames. Tested by tests/mix_panel_layout.luau.
+local MixConfig = require("./MixConfig")
 local MixNames = require("./MixNames")
-local MixPanelConfig = require("./MixPanelConfig")
 
 local Deck = MixNames.Deck
 local SEPARATOR = "."
@@ -94,7 +94,7 @@ local function padPart(index: number): string
 end
 
 local pads: { string } = {}
-for index = 1, MixPanelConfig.Count.HotCuePads do
+for index = 1, MixConfig.HotCue.Count do
 	table.insert(pads, padPart(index))
 end
 local PadParts: { string } = table.freeze(pads)

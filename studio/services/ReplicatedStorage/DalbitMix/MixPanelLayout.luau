@@ -17,7 +17,7 @@
 --             (12 px or more), so a text row is never shorter than its text; a screen under the full panel's design width
 --             shows it at scale times that size. Spacing and row heights are Kit.Display's; a touch target is at least
 --             MixConfig.Input.TouchTarget at scale 1 (rows are that tall in tabs and on touch).
---   Names:    MixPanelNames (elements, parts, words, focus graph). Hot cue pads: MixPanelConfig.Count.HotCuePads.
+--   Names:    MixPanelNames (elements, parts, words, focus graph). Hot cue pads: MixConfig.HotCue.Count.
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixPanelLayout. Tested by tests/mix_panel_layout.luau.
 local MixConfig = require("./MixConfig")
 local MixNames = require("./MixNames")
@@ -172,7 +172,7 @@ local function partText(part: string): string
 	if word ~= nil then
 		return word
 	end
-	return string.rep("0", #tostring(MixPanelConfig.Count.HotCuePads))
+	return string.rep("0", #tostring(MixConfig.HotCue.Count))
 end
 
 -- The rows a group wraps into: indices per row, filled left to right while the narrowest widths and gaps fit.
@@ -647,7 +647,7 @@ local function validate(input: Input)
 end
 
 local function colors(display: Display): Colors
-	return { Low = MixPanelConfig.WaveColors.Low, Mid = MixPanelConfig.WaveColors.Mid, High = display.Led }
+	return { Low = MixConfig.Wave.Colors.Low, Mid = MixConfig.Wave.Colors.Mid, High = display.Led }
 end
 
 -- Moves every entry from the panel's own origin to the screen: scaled, then offset.

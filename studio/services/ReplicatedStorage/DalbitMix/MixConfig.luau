@@ -21,7 +21,7 @@
 --   Request     MaxTrackKeyLength
 --   Keys        the key table: Deck (per deck, by verb), Crossfader (Left, Right, TapTravel, HoldSeconds), FineScale
 --   Input       KnobPixels, TouchTarget, TabsBelowWidth, StickSeconds
---   Wave        WindowSeconds, WindowBars, PlayheadShare, OverviewBars, StateHz, CurveHopSeconds, Colors (RGB 0..255)
+--   Wave        WindowSeconds, WindowBars, PlayheadShare, OverviewBars, StateHz, CurveHopSeconds, Colors (Low, Mid; RGB 0..255)
 --   Judge       SampleSeconds, Tempo/Beats/Phrase/Bass/Silence/Length (the clean measures), Smooth (the looser ones), Cut
 --   Rating      ShowSeconds; Set: GreatCleanBlends
 --   Crowd       RadiusStuds, StaggerSeconds
@@ -90,7 +90,7 @@ export type MixConfig = {
 		OverviewBars: number,
 		StateHz: number,
 		CurveHopSeconds: number,
-		Colors: { Bass: Rgb, Mid: Rgb, High: Rgb },
+		Colors: { Low: Rgb, Mid: Rgb },
 	},
 	Judge: {
 		SampleSeconds: number,
@@ -255,11 +255,11 @@ local MixConfig: MixConfig = {
 		OverviewBars = 128,
 		StateHz = CONTROL_HZ, -- deck state drives the waveform at 10 Hz
 		CurveHopSeconds = 0.25, -- the hall analysis's curve spacing
-		-- the CDJ's three-band colours: blue bass, amber mids, white highs
+		-- the DJ waveforms' three bands (the user, brief 61 item 116): LOW #3D7BFF, MID #F2A43A; HIGH is the house Led
+		-- (Kit.Display.Led), passed in by the caller so no colour is copied here
 		Colors = table.freeze({
-			Bass = table.freeze({ r = 0, g = 90, b = 255 }),
-			Mid = table.freeze({ r = 255, g = 170, b = 40 }),
-			High = table.freeze({ r = 255, g = 255, b = 255 }),
+			Low = table.freeze({ r = 0x3D, g = 0x7B, b = 0xFF }),
+			Mid = table.freeze({ r = 0xF2, g = 0xA4, b = 0x3A }),
 		}),
 	}),
 	Judge = table.freeze({
