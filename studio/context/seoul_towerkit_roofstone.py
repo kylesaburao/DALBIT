@@ -155,13 +155,11 @@ def _box(sink: SK.Sink, side: Side, s: tuple[float, float], d: tuple[float, floa
 
 def _rise_wedge(sink: SK.Sink, side: Side, s_lo: float, s_hi: float, depth: float, z0: float, rise: float,
                 meta: int) -> int:
-    """A wedge over s_lo..s_hi by 0..depth rising from z0 at s_lo to z0 + rise at s_hi (its full face at s_hi)."""
-    sign = 1.0 if s_hi > s_lo else -1.0
-    along = (side.u[0] * sign, side.u[1] * sign, 0.0)
-    yaw, pitch, roll = TR.angles(TR.cross(UP, along), UP)
-    c = side.at((s_lo + s_hi) / 2, depth / 2, z0 + rise / 2)
-    return sink.wedge(V.PIECE_ROOFSTONE, c[0], c[1], c[2], depth, abs(s_hi - s_lo), rise, yaw, pitch, roll,
-                      finish=V.STONE, meta=meta, flags=FLAGS)
+    """A wedge over s_lo..s_hi by 0..depth rising from z0 at s_lo to z0 + rise at s_hi (Sink.right_triangle: its
+    right angle at s_hi on z0, centred across the depth)."""
+    mid = depth / 2
+    return sink.right_triangle(V.PIECE_ROOFSTONE, side.at(s_hi, mid, z0), side.at(s_hi, mid, z0 + rise),
+                               side.at(s_lo, mid, z0), depth, finish=V.STONE, meta=meta, flags=FLAGS)
 
 
 def _flat(sink: SK.Sink, a: F.Point3, b: F.Point3, c: F.Point3, z: float, top: float, meta: int) -> list[int]:

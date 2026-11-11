@@ -7,6 +7,7 @@ points, the lift and tip over the run, the miter at each vertex). Run from the r
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
 import math
+import runpy
 import sys
 from pathlib import Path
 
@@ -84,6 +85,9 @@ def stand_in_eave_ring(outline, z, h, proj, lift, run, tip, segs):
 
 
 E.eave_ring = stand_in_eave_ring
+# parts as SeoulRows.build places them, decoded apart from seoul_rows.corners (the fin suite's luau_corners)
+luau_corners = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_towerkit_fin_test.py"),
+                              run_name="decode")["luau_corners"]
 
 
 # ---------------------------------------------------------------------------------------------------- cases
@@ -155,7 +159,8 @@ def check_corners():
         hit = any(math.dist(c, p) <= TOL for p in corners)
         if abs(lift - V.ROOF_LIFT) > TOL or any(abs(r - V.ROOF_STONE_PROJ - V.ROOF_TIP) > TOL for r in reach) or not hit:
             bad.append((k, lift, reach, hit))
-    stone = [c for i in stone_rows(rows, out) for c in rows.corners(i)]
+    reader = SR.reader(rows.tables())
+    stone = [c for i in stone_rows(rows, out) for c in luau_corners(reader, i)]
     span = (min(c[2] for c in stone) - Z, max(c[2] for c in stone) - Z - V.ROOF_STONE_T - V.ROOF_LIFT)
     ok = len(bad) == 0 and len(out.corners) == n and span[0] >= -TOL and span[1] <= TOL
     return ok, "%d corners lift %r and reach %r further (bad %s); stone from the underside up to the lift (%.2g, %.2g)" % (
@@ -231,13 +236,15 @@ def _outside(poly, c):
 
 
 def check_inside():
-    """Catches stone standing out past the eave line in plan (a cap slab leaning out at a corner's tip), within the
+    """Catches stone standing out past the eave line in plan as Roblox builds it (a cap slab leaning out at a corner's
+    tip, a wedge's slope facing the wrong way), within the
     thinnest part (MIN_SIZE: the miter caps' skins). The bronze edge's two members cross at each tip, as trim meets."""
     worst = []
     for wrapped in (FIN_FACES, ()):
         rows, _, _, _, out = needle(wrapped=wrapped)
         poly = [p for p, _ in out.eave_line][:-1]
-        worst.append(max(_outside(poly, c) for i in stone_rows(rows, out) for c in rows.corners(i)))
+        reader = SR.reader(rows.tables())
+        worst.append(max(_outside(poly, c) for i in stone_rows(rows, out) for c in luau_corners(reader, i)))
     return max(worst) <= V.MIN_SIZE, "no stone past the eave line in plan (worst %s, with and without wraps)" % worst
 
 
