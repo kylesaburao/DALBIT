@@ -61,8 +61,8 @@
 --                                           -- each id its target key; prompt the untargeted one, id Carry); DELIVER on
 --                                           -- Table:<s.tableKey> (an id-less Table when the ticket has no table key). RUN's and
 --                                           -- DELIVER's offers carry ticket. Every other offer has no target and no tool, so it
---                                           -- keeps its prompt; s.runTickets nil keeps today's one RUN at the lift, s.carry nil
---                                           -- today's one TAKE TRAY
+--                                           -- keeps its prompt; s.runTickets nil gives one untargeted RUN at the lift, s.carry nil
+--                                           -- one untargeted TAKE TRAY
 --   JobRules.carryFrom(ticket, kitchenZone) -- the target kind a Carry of this ticket is taken at: LiftRack for a tray
 --                                           -- that rides the service lift (ticket.lift), PassTray for the kitchen's lane
 --                                           -- (ticket.lane == kitchenZone), nil for a bar lane's (its prompt stays)
@@ -130,7 +130,7 @@ export type AtPlaces = {
 export type GrillTable = { key: string, at: any, start: boolean }
 export type GrillHeld = { key: string, at: any, turn: boolean, take: boolean, acted: boolean }
 export type GrillState = { tables: { GrillTable }, held: GrillHeld? }
--- the open Carries a player may take, by where they are taken: at the pass, off the lift's rack, or by today's prompt
+-- the open Carries a player may take, by where they are taken: at the pass, off the lift's rack, or by its prompt (no target)
 export type CarryOpen = { pass: boolean, rack: boolean, prompt: boolean }
 export type OfferState = {
 	verbs: { [string]: boolean },
@@ -435,7 +435,7 @@ local function grillStartOffers(out: { Offer }, tables: { GrillTable })
 	end
 end
 
--- RUN's first press: TRAY on each open Lift job's tray at the pass; with no tickets given, today's one RUN at the lift
+-- RUN's first press: TRAY on each open Lift job's tray at the pass; with no tickets given, one untargeted RUN at the lift
 local function runOffers(out: { Offer }, s: OfferState, at: AtPlaces)
 	if s.runTickets == nil then
 		local open = s.open or {}
@@ -456,7 +456,7 @@ local function runOffers(out: { Offer }, s: OfferState, at: AtPlaces)
 	end
 end
 
--- TAKE TRAY: at the pass, off the lift's rack, or today's prompt; with no CarryOpen given, today's one prompt
+-- TAKE TRAY: at the pass, off the lift's rack, or its prompt (no target); with no CarryOpen given, one untargeted prompt
 local function carryOffers(out: { Offer }, s: OfferState, at: AtPlaces)
 	local glow = if s.glow == true then true else nil
 	local c = s.carry

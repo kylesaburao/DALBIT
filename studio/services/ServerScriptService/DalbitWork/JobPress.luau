@@ -12,16 +12,16 @@
 -- Tool out (ctx.heldTool, WorkGear.held: the server reads it, never the client's word), and the offer's tool when it names
 -- one (WorkGearRules.toolOk); a Hold is checked as its Step. MATCH needs the CLOTH. A refusal takes, loses and locks
 -- nothing (the client plays its own soft tick). An offer with no target (the bars, tableside, the front roles) is pressed
--- with any tool or none, as today.
+-- with any tool or none.
 -- The presses (offer verbs): Cook (COOK at the ticket rail: the oldest Cook job in the entry's zones, its method by
 -- JobRules.cookMethod), Step (a cook step at its station; the last finishes the Cook), Run in two presses (TRAY on a
 -- matched tray at the pass: that ticket's Lift job taken and its boards held, StaffBus.carry; then TRAY on the service
 -- car's rack at the lift on 151, Plan.SVC_LIFT, StaffBus.liftLoad's point: the Lift job finished with Kit.Npc.Anim's
 -- LiftLoad, and the set goes back for the rack's load by TrayCarry's rule; an offer with no ticket takes and finishes at
--- once, today's RUN), Carry (TAKE TRAY at the entry's pickup: the oldest ready Carry in its zones whose table has a place,
+-- once), Carry (TAKE TRAY at the entry's pickup: the oldest ready Carry in its zones whose table has a place,
 -- of the offer's target's kind (JobRules.carryFrom), a lower tray taken off the car by StaffBus.unload; then
 -- StaffBus.carry holds the set, a lower tray's once it is off the rack), Deliver (at the ticket's table: the Carry
--- finished, then StaffBus.setDown lays the set with Kit.Npc.Anim's TraySetDown; Food lays the tray), Mix (at the bar's counter: the lane's Plate job taken and the mixer opened with its drink, or
+-- finished once StaffBus.setDown has laid the set with Kit.Npc.Anim's TraySetDown; Food lays the tray), Mix (at the bar's counter: the lane's Plate job taken and the mixer opened with its drink, or
 -- the mixer opened for free mixing with none), Greet (at the host desk: StaffBus.greet; with an arrival the player bows,
 -- the line goes up over their head as the house's host). The PASS card (decision 9): Match takes and finishes a Ready
 -- ticket's Plate job when the plate is its own (a wrong one takes nothing); Call rings the bell at the ticket rail and marks
@@ -210,24 +210,21 @@ local function pressCarry(
 	carryTray(env, p, t.id)
 end
 
--- DELIVER: the Carry finished, then the set laid at the table (setDown before the next Life step, while it is still
--- the player's)
+-- DELIVER: the set laid at the table while the Carry is still the player's (StaffBus.setDown must run before the ticket
+-- leaves the tickets getter, or Life lets the set go as given back), then the Carry finished
 local function pressDeliver(env: JobTypes.Env, p: JobTypes.PlayerJob, q: { jobs: { JobTypes.Job } })
 	local ticket = p.ticket
-	finish(env, p, q, Verb.Carry)
-	if ticket == nil then
-		return
-	end
 	local setDown = env.ctx.StaffBus.setDown
-	if setDown == nil then
+	if ticket ~= nil and setDown == nil then
 		env.ctx.say(SAY.NoSetDown, "DalbitWork.JobPress: no StaffBus.setDown, so the tray is not laid by the player")
-		return
+	elseif ticket ~= nil and setDown ~= nil then
+		local ok, laid = pcall(setDown, p.player, ticket)
+		if not ok or laid == nil then
+			env.ctx.say(SAY.SetDown, "DalbitWork.JobPress: StaffBus.setDown laid no set: " .. tostring(laid))
+		end
+		PlayerBody.bow(p.player, env.ctx.Kit.Npc.Anim.TraySetDown, env.ctx.say)
 	end
-	local ok, laid = pcall(setDown, p.player, ticket)
-	if not ok or laid == nil then
-		env.ctx.say(SAY.SetDown, "DalbitWork.JobPress: StaffBus.setDown laid no set: " .. tostring(laid))
-	end
-	PlayerBody.bow(p.player, env.ctx.Kit.Npc.Anim.TraySetDown, env.ctx.say)
+	finish(env, p, q, Verb.Carry)
 end
 
 -- the tool check: an offer with a target needs a work tool out, and its own tool when it names one

@@ -201,6 +201,7 @@ local function harness(): any
 				end,
 				setDown = function(_: any, id: number): boolean?
 					table.insert(h.laid, id)
+					h.heldAtSetDown = h.p.ticket
 					return true
 				end,
 				unload = function(id: number)
@@ -352,6 +353,7 @@ test("TAKE TRAY: carry holds the set; at the rack the tray comes off the car fir
 	eq(h.press(Request.Do, d.verb, d.id), true)
 	eq(h.done[1], Verb.Carry, "the Carry finished")
 	eq(h.laid[1], 6, "set down")
+	eq(h.heldAtSetDown, 6, "set down while the Carry is still the player's")
 	eq(h.gestures[1], SET_DOWN)
 	local rack = key(Target.LiftRack)
 	h.offers = { { id = rack, verb = Offer.Carry, at = POINT, tool = T.Tray, target = rack } }
