@@ -111,17 +111,17 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 	local rail = FrontRules.newRail(F.Rail.Slots)
 	local coatQ, waveQ, welcomeQ, orderQ =
 		FrontRules.newQueue(), FrontRules.newQueue(), FrontRules.newQueue(), FrontRules.newQueue()
-	-- the NPC records are the club's: held weakly, so a retired guest's record is not kept alive here
-	local drinkOf: { [Npc]: string } = setmetatable({}, { __mode = "k" }) :: any
-	local claimed: { [Npc]: Player } = setmetatable({}, { __mode = "k" }) :: any
-	local claimedAt: { [Npc]: number } = setmetatable({}, { __mode = "k" }) :: any
-	local leaving: { [Npc]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+	-- by the club's NPC records: each entry is cleared when its stop finishes or its coat is lifted
+	local drinkOf: { [Npc]: string } = {}
+	local claimed: { [Npc]: Player } = {}
+	local claimedAt: { [Npc]: number } = {}
+	local leaving: { [Npc]: boolean } = {}
 	local goneAt: { [any]: number } = {}
 	local ledge = { known = {} :: { [any]: boolean }, seeded = false }
 	local lastDrop: { [Player]: number } = {}
 	local counts = { coat = 0, bar = 0 }
 	local drinks = FrontRules.drinks(ctx.items, F.BarPlace, F.BarClass, F.BarSkip)
-	local plan = ctx.Plan :: any
+	local plan = (ctx.Plan :: unknown) :: { [string]: unknown }
 	local floor = plan.Z_LOWER
 
 	local rack: { coats: FrontCoats.Coats? } = { coats = nil }
@@ -156,10 +156,26 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 	})
 	local coats = rack.coats :: FrontCoats.Coats
 
-	local function standAt(place: string): Vector3
-		local r = plan[place] :: { number }
-		return Kit.world((r[1] + r[3]) / 2, r[2] - F.StandOff, floor)
+	-- where a guest waits at each place, from the Plan's rects; a place the Plan lacks is said and its stop is never made
+	local function placeRect(name: string): { number }?
+		local r = FrontRules.rectOf(plan, name)
+		if r == nil then
+			ctx.say("rect:" .. name, "DalbitWork.FrontJobs: the Plan has no " .. name .. ", so its role has no place")
+		end
+		return r
 	end
+	local stands: { [string]: Vector3 } = {}
+	for _, name in { F.Places.Podium, F.Places.Coat } do
+		local r = placeRect(name)
+		if r ~= nil then
+			stands[name] = Kit.world((r[1] + r[3]) / 2, r[2] - F.StandOff, floor)
+		end
+	end
+	local barRect, barFront = placeRect(F.Places.Bar), FrontRules.numberOf(plan, F.Places.BarFront)
+	if barRect ~= nil and barFront ~= nil then
+		stands[F.Places.Bar] = Kit.world(barFront + F.StandOff, (barRect[2] + barRect[4]) / 2, floor)
+	end
+	local ledgeRect = placeRect(F.Places.Ledge)
 
 	local function workerWith(verb: string): Worker?
 		for _, w in workers do
@@ -220,7 +236,7 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 			wait = waits(queue, npc),
 			finish = function()
 				FrontRules.leave(queue, npc)
-				drinkOf[npc], claimed[npc] = nil, nil
+				drinkOf[npc], claimed[npc], claimedAt[npc] = nil, nil, nil
 			end,
 		}
 	end
@@ -228,24 +244,25 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 	local function arrive(npc: Npc): { any }
 		local now = os.clock()
 		local out: { any } = {}
-		if workerWith(Offer.WaveIn) ~= nil and spend(Offer.WaveIn, Gate.Wave, now) then
-			table.insert(out, stopOf(standAt(F.Places.Podium), waveQ, npc, now))
+		local podium: Vector3? = stands[F.Places.Podium]
+		if podium ~= nil and workerWith(Offer.WaveIn) ~= nil and spend(Offer.WaveIn, Gate.Wave, now) then
+			table.insert(out, stopOf(podium, waveQ, npc, now))
 		end
-		if workerWith(Offer.TakeCoat) ~= nil and not FrontRules.full(rail) then
+		local counter: Vector3? = stands[F.Places.Coat]
+		if counter ~= nil and workerWith(Offer.TakeCoat) ~= nil and not FrontRules.full(rail) then
 			counts.coat += 1
 			if
 				FrontRules.oneIn(FrontRules.unit(counts.coat), F.CoatOneIn) and spend(Offer.TakeCoat, Gate.Coat, now)
 			then
-				table.insert(out, stopOf(standAt(F.Places.Coat), coatQ, npc, now))
+				table.insert(out, stopOf(counter, coatQ, npc, now))
 			end
 		end
-		if barWorker() ~= nil and #drinks > 0 then
+		local bar: Vector3? = stands[F.Places.Bar]
+		if bar ~= nil and barWorker() ~= nil and #drinks > 0 then
 			counts.bar += 1
 			if FrontRules.oneIn(FrontRules.unit(counts.bar), F.BarOneIn) then
-				local bar = plan[F.Places.Bar] :: { number }
-				local at = Kit.world(plan[F.Places.BarFront] + F.StandOff, (bar[2] + bar[4]) / 2, floor)
 				drinkOf[npc] = drinks[math.floor(FrontRules.unit(counts.bar) * #drinks) % #drinks + 1]
-				table.insert(out, stopOf(at, orderQ, npc, now))
+				table.insert(out, stopOf(bar, orderQ, npc, now))
 			end
 		end
 		return out
@@ -293,7 +310,7 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 			if gone(coat.owner) then
 				FrontRules.lift(rail, coat.ticket)
 				coats.hide(coat.ticket)
-				goneAt[coat.owner] = nil
+				goneAt[coat.owner], leaving[coat.owner] = nil, nil
 				ctx.done(w.player, Verb.ReturnCoat)
 				return
 			end
@@ -413,8 +430,11 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 
 	-- guests on the ledge now: players and the club's bodies (Kit.Npc.CrowdFolder), but the VIP hosts themselves
 	local function onLedge(): { any }
-		local rect = plan[F.Places.Ledge] :: { number }
 		local out: { any } = {}
+		if ledgeRect == nil then
+			return out
+		end
+		local rect = ledgeRect
 		local function consider(id: any, root: BasePart?)
 			if root ~= nil and FrontRules.inRect(rect, root.Position.X, -root.Position.Z) then
 				table.insert(out, id)
@@ -462,7 +482,7 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 				if typeof(coat.owner) == "Instance" or byHouse then
 					FrontRules.lift(rail, coat.ticket)
 					coats.hide(coat.ticket)
-					goneAt[coat.owner] = nil
+					goneAt[coat.owner], leaving[coat.owner] = nil, nil
 				end
 			end
 		end
@@ -516,7 +536,9 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 		hooks.club = club
 		club.arrive = arrive
 		club.leaving = function(npc: any)
-			leaving[npc] = true
+			if FrontRules.coatOf(rail, npc) ~= nil then
+				leaving[npc] = true
+			end
 		end
 	end
 

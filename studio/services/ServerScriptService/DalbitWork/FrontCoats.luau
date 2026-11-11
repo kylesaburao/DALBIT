@@ -107,7 +107,21 @@ end
 function FrontCoats.new(ctx: Ctx): Coats
 	local F, Kit = ctx.W.Front, ctx.Kit
 	local R = F.Rail
-	local rect = (ctx.Plan :: any)[F.Places.Coat] :: { number }
+	local rect = FrontRules.rectOf((ctx.Plan :: unknown) :: { [string]: unknown }, F.Places.Coat)
+	if rect == nil then
+		ctx.say("coatrect", "DalbitWork.FrontCoats: the Plan has no " .. F.Places.Coat .. ", so there is no coat rail")
+		return {
+			show = function() end,
+			hide = function() end,
+			setOpen = function() end,
+			counter = function(): Vector3
+				return Vector3.zero
+			end,
+			stand = function(): Vector3
+				return Vector3.zero
+			end,
+		}
+	end
 	local x0, y0, x1, y1 = rect[1], rect[2], rect[3], rect[4]
 	local floor = ctx.Plan.Z_LOWER
 	local slotWidth = (x1 - x0 - R.Inset * TWO) / R.Slots
