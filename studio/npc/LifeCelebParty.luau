@@ -31,6 +31,9 @@
 --                              -- walk and its claim dropped, so none keeps its party from gathering in the lift hall
 --   Visit.handleFor(p)         -- the visit's party as the runtime sees it (CelebRuntime's handle)
 --   Visit.lobbyStep(p)         -- its fans and photographer go to their places in the lobby (HouseRules.lobbyPlaces)
+--   Visit.lobbyBodies(p)       -- the bodies (Models) of its fans and photographer standing in the lobby
+--   Visit.stepBack(p, back, stay) -- those bodies step back studs away from where they face, stand stay seconds and walk
+--                              -- to where they stood (the security's HOLD BACK): the number that stepped
 --   Visit.clubSeek(p, venue, now) -- its places in the club (LifeClub.clubRoom); too few even in the pit: moves on
 -- Kit values: Kit.Celeb (Sidestep, Food, ArriveAnim, StandSteps), Kit.Npc (Tick, SpotReach, StandRoom, AgentRadius, Anim,
 -- Fade),
@@ -695,6 +698,12 @@ function Visit.handleFor(p: Party): { [string]: any }
 		back = function(starId)
 			Visit.back(p, starId)
 		end,
+		lobby = function()
+			return Visit.lobbyBodies(p)
+		end,
+		stepBack = function(back, stay)
+			return Visit.stepBack(p, back, stay)
+		end,
 		inClub = function()
 			return Visit.inClub(p)
 		end,
@@ -702,6 +711,48 @@ function Visit.handleFor(p: Party): { [string]: any }
 			return Visit.lend(p, starId)
 		end,
 	}
+end
+
+-- the bodies of a visit's fans and photographer standing in the lobby (lobbyStep ran): none before, never a player's
+function Visit.lobbyBodies(p: Party): { Model }
+	local out: { Model } = {}
+	if not p.standing then
+		return out
+	end
+	for _, m in p.members do
+		if m.post ~= nil and m.npc ~= nil and m.npc.model.Parent ~= nil then
+			table.insert(out, m.npc.model)
+		end
+	end
+	return out
+end
+
+-- the security's HOLD BACK: each of those bodies steps back studs, straight away from where the fans face (Celeb.backOff),
+-- stands stay seconds, then walks to where it stood; the number that stepped
+function Visit.stepBack(p: Party, back: number, stay: number): number
+	local cm, stepped = celeb(), 0
+	if cm == nil or not p.standing then
+		return stepped
+	end
+	local fx, fy = planOf(LifePlaces.greetFace)
+	for _, m in p.members do
+		local npc = m.npc
+		if m.post ~= nil and npc ~= nil and npc.model.Parent ~= nil then
+			local home = npc.root.Position
+			local x, y, z = planOf(home)
+			local to = cm.backOff({ x, y }, { fx, fy }, back)
+			if to ~= nil then
+				npc.humanoid:MoveTo(Kit.world(to[1], to[2], z))
+				stepped += 1
+				task.delay(stay, function()
+					if npc.model.Parent ~= nil then
+						npc.humanoid:MoveTo(home)
+					end
+				end)
+			end
+		end
+	end
+	return stepped
 end
 
 -- the fans and the photographer once in (49): the fans on the main lift lobby's gathering spots (claimed for the

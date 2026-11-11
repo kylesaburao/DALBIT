@@ -820,6 +820,35 @@ test("guestSet: no club, a refused ask, or the party moving on before the hand-o
 	eq(#h4.log, 0, "no guestSet adapter: nothing")
 end)
 
+-- ---------------------------------------------------------------- the security's HOLD BACK
+test("fans and holdBack: the lobby's bodies listed once, stepped back once per visit, a house with no lobby lists none", function()
+	local R = runtime()
+	R.visit("hexa")
+	local v = waitingOf(R, "hexa")
+	local h = handle({ stars = { "hexa" } })
+	local stepped = {}
+	function h.lobby()
+		return { "Fan1", "Fan2" }
+	end
+	function h.stepBack(back, hold)
+		table.insert(stepped, back .. ":" .. hold)
+		return 2
+	end
+	R.entered(v, h)
+	local fans = R.fans()
+	eq(#fans, 1, "one visit with fans standing")
+	eq(fans[1].visit, v, "its visit")
+	eq(#fans[1].models, 2, "both bodies")
+	eq(R.holdBack(v, 3, 4), 2, "two stepped")
+	eq(stepped[1], "3:4", "by the asked distance and hold")
+	eq(R.holdBack(v, 3, 4), 0, "the same visit is held back once")
+	eq(#R.fans(), 0, "and no longer listed")
+	local R2 = runtime()
+	R2.visit("hexa")
+	R2.entered(waitingOf(R2, "hexa"), handle({ stars = { "hexa" } }))
+	eq(#R2.fans(), 0, "a handle with no lobby lists none")
+end)
+
 -- ---------------------------------------------------------------- totals
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then

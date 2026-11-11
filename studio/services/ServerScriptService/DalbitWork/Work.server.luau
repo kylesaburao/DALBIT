@@ -146,6 +146,20 @@ end)
 WorkWatch.at(scope, W.Hooks.NpcBody, function(m)
 	front.hooks.body = WorkWatch.module(m, { "loadTrack" }, say)
 end)
+-- the seams of the other owners' modules the security and the VIP host reach: the visits' fans, the host desk's VIP requests,
+-- the champagne tower's runner and the seat claims
+WorkWatch.at(scope, W.Hooks.Celeb, function(m)
+	front.hooks.celeb = WorkWatch.module(m, { "fans", "holdBack" }, say)
+end)
+WorkWatch.at(scope, W.Hooks.HostDesk, function(m)
+	front.hooks.desk = WorkWatch.module(m, { "vipBound", "seatVip" }, say)
+end)
+WorkWatch.at(scope, W.Hooks.Tower, function(m)
+	front.hooks.tower = WorkWatch.module(m, { "attached" }, say)
+end)
+WorkWatch.at(scope, W.Hooks.Claims, function(m)
+	front.hooks.claims = WorkWatch.module(m, { "owner" }, say)
+end)
 WorkWatch.at(scope, "ReplicatedStorage." .. SoundNames.Inst.SoundSync, front.bindSync)
 
 local jobs = Jobs.new({

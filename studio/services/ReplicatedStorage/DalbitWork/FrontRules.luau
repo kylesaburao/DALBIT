@@ -29,10 +29,13 @@
 --   FrontRules.expired(queue, now, seconds) -> { any }  those waiting seconds or more, oldest first (not removed)
 --   FrontRules.newcomers(known, present) -> { any }   the ids in present (an array) not in known, known now holding exactly
 --                                           present: a guest stepping onto the ledge for the first time, again after leaving
+--   FrontRules.boothFits(seats, size) -> boolean  a VIP booth (seats: { occupied, disabled, claimed, held }) takes a party of size:
+--                                           enough seats, none occupied or disabled, none claimed by anyone but the booth's own hold
+--   FrontRules.boothPick(booths, size) -> string?  the key of the first booth { key, seats } by key that takes it
 --   FrontRules.offers(s) -> { Offer }       the front prompts: s = { verbs (the chip's, a set of WorkNames.Verb), ready (a set
 --                                           of WorkNames.Offer names a guest is waiting for), at = each offer's place }
 --                                           each { id, verb, at } for a ready verb the chip has, in a panel's order
--- Types: Rail, Coat, Queue, Offer (JobRules.Offer), Item (a MenuData item's key, class and places), OfferState.
+-- Types: Rail, Coat, Queue, Offer (JobRules.Offer), Item (a MenuData item's key, class and places), SeatView, Booth, OfferState.
 local JobRules = require("./JobRules")
 local WorkNames = require("./WorkNames")
 
@@ -47,6 +50,8 @@ export type Rail = { slots: number, hooks: { [number]: Coat }, issued: number }
 export type Queue = { ids: { any }, since: { [any]: number } }
 export type Offer = JobRules.Offer
 export type Item = { key: string, class: string, places: { string } }
+export type SeatView = { occupied: boolean, disabled: boolean, claimed: boolean, held: boolean }
+export type Booth = { key: string, seats: { SeatView } }
 export type OfferState = {
 	verbs: { [string]: boolean },
 	ready: { [string]: boolean },
@@ -58,7 +63,10 @@ local ORDER: { string } = {
 	Offer.TakeCoat,
 	Offer.ReturnCoat,
 	Offer.WaveIn,
+	Offer.HoldBack,
 	Offer.Welcome,
+	Offer.SeatVip,
+	Offer.PourTower,
 }
 
 function FrontRules.allow(last: number?, now: number, gap: number): boolean
@@ -216,6 +224,34 @@ function FrontRules.newcomers(known: { [any]: boolean }, present: { any }): { an
 		known[id] = true
 	end
 	return out
+end
+
+-- whether a VIP booth takes a party of size now: seats for them, and each seat unoccupied, enabled and either unclaimed or held
+-- only by the booth's own VIP hold (held: VipBooths' attribute). A seat anyone else holds or sits on is never given away
+function FrontRules.boothFits(seats: { SeatView }, size: number): boolean
+	if size < 1 or #seats < size then
+		return false
+	end
+	for _, seat in seats do
+		if seat.occupied or seat.disabled or (seat.claimed and not seat.held) then
+			return false
+		end
+	end
+	return true
+end
+
+-- the key of the first booth (by key) that takes a party of size; nil when none does
+function FrontRules.boothPick(booths: { Booth }, size: number): string?
+	local sorted = table.clone(booths)
+	table.sort(sorted, function(a: Booth, b: Booth): boolean
+		return a.key < b.key
+	end)
+	for _, booth in sorted do
+		if FrontRules.boothFits(booth.seats, size) then
+			return booth.key
+		end
+	end
+	return nil
 end
 
 function FrontRules.offers(s: OfferState): { Offer }

@@ -531,6 +531,15 @@ test("sidestep: towards the player's line to the star, a step at most, never nea
 	eq(CelebRules.sidestep({ 4, 0 }, { 0, 0 }, { 3, -0.5 }, CFG), nil, "too close: no step")
 end)
 
+test("backOff: straight away from where the fans look, nil with no direction or no step", function()
+	-- a fan at (3, 4) looking at (0, 0): 5 away, so 5 more along the same line lands at (6, 8)
+	local at = CelebRules.backOff({ 3, 4 }, { 0, 0 }, 5)
+	truthy(at, "a point")
+	truthy(math.abs(at[1] - 6) < 1e-9 and math.abs(at[2] - 8) < 1e-9, "6, 8")
+	eq(CelebRules.backOff({ 1, 1 }, { 1, 1 }, 2), nil, "standing on the face point: no direction")
+	eq(CelebRules.backOff({ 3, 4 }, { 0, 0 }, 0), nil, "no distance: no step")
+end)
+
 test("cast: an anonymous VIP party, its VIPs in the VIP looks, no lobby", function()
 	local who = { kind = "Vip", act = "Vip", stars = {} }
 	local party = { stars = {}, vips = 2, entourage = { "Guard" }, lobby = {}, size = 3 }
