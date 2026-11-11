@@ -12,7 +12,7 @@
 //! - [`tiles`]: keep-out tiles, how keep-outs reach fill nodes through the graph ([`TileGrid`], [`TileKey`],
 //!   [`tile_node_id`], [`TileKeepOuts`], [`merge_tiles`]).
 //! - [`place`]: placement against keep-outs ([`clear_linear`], [`clear_panel`], [`first_clear`]) and the one overlap
-//!   predicate they and the checks share ([`clash`]).
+//!   predicate they and the checks share ([`clash`], [`clash_prepared`] on solids prepared once).
 //! - [`check`]: [`violations`], the assertion checks run over a placed solid.
 //!
 //! Keep-outs are graph node outputs: [`KeepOut`], [`Entry`] and [`TileKeepOuts`] are serde values for
@@ -35,7 +35,7 @@ pub use check::{Violation, violations};
 pub use error::{KeepOutError, Result};
 pub use keepout::{Entry, KeepOut, bounds_of, number};
 pub use name::{CLASS_CHARS, CLEARANCE_NAME_CHARS, Clearance, KeepOutClass};
-pub use place::{Cleared, LINEAR_TOL_SHARE, clash, clear_linear, clear_panel, first_clear};
+pub use place::{Cleared, clash, clash_prepared, clear_linear, clear_panel, first_clear};
 pub use registry::{Hit, KeepOutSource, Registry};
 pub use tiles::{
     MAX_TILE_INDEX, MAX_TILE_KEY, MAX_TILES_PER_BOX, TILE_KIND, TileGrid, TileKeepOuts, TileKey, merge_tiles,

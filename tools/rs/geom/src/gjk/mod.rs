@@ -12,12 +12,15 @@
 //! [`crate::sat::least_parting`] over the stand-ins (a cylinder's circumscribed prism, a ball's or capsule's bounding
 //! box), flagged not exact.
 
+mod convex;
 mod simplex;
 
 use crate::error::{GeomError, Result};
+use crate::prepared::Prepared;
 use crate::sat::least_parting;
 use crate::solid::Solid;
 use crate::vec::Vec3;
+use convex::Convex;
 use simplex::{Vertex, nearest};
 
 /// Stop when `|v|^2 - v . w <= GJK_REL_TOL * |v|^2` (the lower bound within this share of the estimate).
@@ -70,7 +73,18 @@ pub fn distance(a: &Solid, b: &Solid) -> Result<f64> {
 
 /// How two solids stand: apart (distance and nearest points) or overlapping (depth and axis).
 pub fn proximity(a: &Solid, b: &Solid) -> Result<Proximity> {
-    let (ba, bb) = (a.aabb()?, b.aabb()?);
+    proximity_of(a, b)
+}
+
+/// [`proximity`] of two prepared solids, reading the bounds, supports and stand-in polyhedra they hold: the same answer
+/// with nothing rebuilt per call.
+pub fn proximity_prepared(a: &Prepared, b: &Prepared) -> Result<Proximity> {
+    proximity_of(a, b)
+}
+
+/// [`proximity`] over anything GJK can read.
+fn proximity_of<A: Convex, B: Convex>(a: &A, b: &B) -> Result<Proximity> {
+    let (ba, bb) = (a.bounds()?, b.bounds()?);
     let scale = GJK_MIN_SCALE.max(ba.size().length() + bb.size().length());
     let touch = GJK_TOUCH_REL * scale;
     let margin = a.margin() + b.margin();
@@ -94,9 +108,9 @@ pub fn proximity(a: &Solid, b: &Solid) -> Result<Proximity> {
             }))
         }
         None => {
-            let (pa, pb) = (a.bounding_polyhedron()?, b.bounding_polyhedron()?);
+            let (pa, pb) = (a.holding()?, b.holding()?);
             let o = least_parting(&pa, &pb).ok_or(GeomError::Degenerate { what: "gjk::proximity" })?;
-            let exact = a.is_exact_polyhedron() && b.is_exact_polyhedron();
+            let exact = a.exact() && b.exact();
             Ok(Proximity::Overlapping(Penetration {
                 depth: o.depth.max(0.0),
                 axis: o.axis,
@@ -108,7 +122,7 @@ pub fn proximity(a: &Solid, b: &Solid) -> Result<Proximity> {
 
 /// GJK on the cores: `Some((v, pa, pb))` with `v = pa - pb` the nearest point of the cores' difference to the origin
 /// (longer than `touch`), or `None` when the cores meet.
-fn cores(a: &Solid, b: &Solid, start: Vec3, touch: f64) -> Result<Option<(Vec3, Vec3, Vec3)>> {
+fn cores<A: Convex, B: Convex>(a: &A, b: &B, start: Vec3, touch: f64) -> Result<Option<(Vec3, Vec3, Vec3)>> {
     let support = |d: Vec3| {
         let (pa, pb) = (a.core_support(d), b.core_support(-d));
         Vertex {

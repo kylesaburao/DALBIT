@@ -1,11 +1,12 @@
 //! The names' checks, and keep-outs as graph node outputs: an encode/decode round trip (`graph::encode`, `decode`) of a
-//! KeepOut of every solid kind and of TileKeepOuts, and decoding refusing a bad owner, class or clearance.
+//! KeepOut of every solid kind, of a geom::Prepared of every kind (encoded as its solid, prepared again) and of
+//! TileKeepOuts, and decoding refusing a bad owner, class or clearance.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod support;
 
 use geom::solid::{Ball, Capsule, ConvexHull, Cylinder, Prism, Wedge};
-use geom::{Frame, Mat3, Solid, Vec2, Vec3};
+use geom::{Frame, Mat3, Prepared, Solid, Vec2, Vec3};
 use graph::{decode, encode};
 use keepout::{Clearance, KeepOut, KeepOutClass, KeepOutError, TileGrid, TileKeepOuts, TileKey};
 use serde::{Deserialize, Serialize};
@@ -81,6 +82,17 @@ fn every_kind() -> Vec<Solid> {
         ),
         Solid::Capsule(Capsule::new(Vec3::ZERO, Vec3::new(0.0, 0.0, 9.0), 0.4).unwrap()),
     ]
+}
+
+#[test]
+fn prepared_solids_of_every_kind_round_trip() {
+    for (n, raw) in every_kind().iter().enumerate() {
+        let p = Prepared::new(raw).unwrap();
+        let bytes = encode(&p).unwrap();
+        assert_eq!(bytes, encode(raw).unwrap(), "kind {n}: encoded as its solid");
+        let back: Prepared = decode(bytes.as_bytes()).unwrap();
+        assert_eq!(back, p, "kind {n}");
+    }
 }
 
 #[test]

@@ -2,12 +2,14 @@
 //! cut, turned members, and the curved kinds cut conservatively.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use geom::cut::cut_linear;
+use geom::cut::{CROSS_TOL_SHARE, cut_linear};
 use geom::solid::{Ball, Block, CYLINDER_FACETS, Cylinder, Prism};
 use geom::{Frame, GeomError, RowAngles, Solid, Vec2, Vec3};
 
 const EPS: f64 = 1e-9;
 const TOL: f64 = 1e-3;
+/// The cross-section's shrink at TOL (the cut module's tolerance rule).
+const SHRINK: f64 = TOL * CROSS_TOL_SHARE;
 
 /// A board along plan x from -5 to 5, 0.2 square.
 fn board() -> Block {
@@ -43,7 +45,7 @@ fn a_box_keep_out_cuts_its_interval() {
 
 #[test]
 fn flush_contact_is_not_a_cut() {
-    // On the board's top face (z = 0.1), and reaching 0.0005 into it: both within the tolerance across.
+    // On the board's top face (z = 0.1), and reaching 0.0005 into it: both within the shrink across (TOL / sqrt 2).
     for bottom in [0.1, 0.1 - 0.0005] {
         let k = keep(Vec3::new(-1.0, -1.0, bottom), Vec3::new(1.0, 1.0, 2.0));
         let cut = cut_linear(&board(), &[k], 0.1, TOL).unwrap();
@@ -75,7 +77,7 @@ fn short_pieces_are_dropped_and_reported() {
 #[test]
 fn a_prism_keep_out_is_exact() {
     // The triangle (0, -1), (2, -1), (0, 1): its hypotenuse x + y = 1. The board's slice (y within +-0.1 less the
-    // tolerance) meets it for 0 <= t <= 1 + 0.099.
+    // shrink) meets it for 0 <= t <= 1 + 0.1 - SHRINK.
     let tri = Prism::new(
         &[Vec2::new(0.0, -1.0), Vec2::new(2.0, -1.0), Vec2::new(0.0, 1.0)],
         -1.0,
@@ -83,7 +85,7 @@ fn a_prism_keep_out_is_exact() {
     )
     .unwrap();
     let cut = cut_linear(&board(), &[Solid::Prism(tri)], 0.1, TOL).unwrap();
-    assert!(same(&cut.removed, &[(0.0, 1.099)]), "{cut:?}");
+    assert!(same(&cut.removed, &[(0.0, 1.1 - SHRINK)]), "{cut:?}");
 }
 
 #[test]
@@ -113,9 +115,9 @@ fn a_turned_member() {
             .distance(Vec3::new(0.0, 4.0, 0.0))
             < EPS
     );
-    // Pitched 45 degrees in the x-z plane, against a slab z from 1 to 2: the slice at t spans z = (t +- 0.099) / sqrt 2
-    // (its half-depth on w, 0.1 less the tolerance, turned), so it meets the slab from t = sqrt 2 - 0.099 to
-    // 2 sqrt 2 + 0.099.
+    // Pitched 45 degrees in the x-z plane, against a slab z from 1 to 2: the slice at t spans z = (t +- r) / sqrt 2
+    // (r its half-depth on w, 0.1 less the shrink, turned), so it meets the slab from t = sqrt 2 - r to
+    // 2 sqrt 2 + r.
     let pitched = Block::new(
         Frame::from_row(
             Vec3::ZERO,
@@ -129,7 +131,7 @@ fn a_turned_member() {
     .unwrap();
     let slab = keep(Vec3::new(-9.0, -9.0, 1.0), Vec3::new(9.0, 9.0, 2.0));
     let cut = cut_linear(&pitched, &[slab], 0.1, TOL).unwrap();
-    let r = 0.099;
+    let r = 0.1 - SHRINK;
     let s = 2f64.sqrt();
     assert!(same(&cut.removed, &[(s - r, 2.0 * s + r)]), "{cut:?}");
 }
