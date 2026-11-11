@@ -343,7 +343,7 @@ test("content: 4 hot cue pads and a 15-cell meter per channel, fine tempo button
 					pads += 1
 				end
 			end
-			expect(pads == MixPanelConfig.Count.HotCuePads and pads == 4, `{case.name}: deck {id} has {pads} pads`)
+			expect(pads == MixConfig.HotCue.Count and pads == 4, `{case.name}: deck {id} has {pads} pads`)
 			local meter = all[MixPanelNames.channel(id, ChannelPart.Meter)]
 			expect(meter ~= nil and meter.cells == 15, `{case.name}: channel {id} meter is not 15 cells`)
 			for _, part in { DeckPart.Jog, DeckPart.Waveform, DeckPart.Overview, DeckPart.TempoFader, DeckPart.Sync } do

@@ -132,17 +132,19 @@ test(
 	end
 )
 
-test("the waveform colours are a blue bass, an amber mid and a white high, each a valid 0..255 triple", function()
-	local c = MixConfig.Wave.Colors
-	for _, rgb in { c.Bass, c.Mid, c.High } do
-		for _, channel in { rgb.r, rgb.g, rgb.b } do
-			expect(channel >= 0 and channel <= 255)
+test(
+	"the waveform colours are a blue low and an amber mid, each a valid 0..255 triple (the high is the house Led, passed in)",
+	function()
+		local c = MixConfig.Wave.Colors
+		for _, rgb in { c.Low, c.Mid } do
+			for _, channel in { rgb.r, rgb.g, rgb.b } do
+				expect(channel >= 0 and channel <= 255)
+			end
 		end
+		expect(c.Low.b > c.Low.r and c.Low.b > c.Low.g)
+		expect(c.Mid.r > c.Mid.g and c.Mid.g > c.Mid.b)
 	end
-	expect(c.Bass.b > c.Bass.r and c.Bass.b > c.Bass.g)
-	expect(c.Mid.r > c.Mid.g and c.Mid.g > c.Mid.b)
-	expect(c.High.r == c.High.g and c.High.g == c.High.b and c.High.r > c.Mid.r - 1)
-end)
+)
 
 test(
 	"the numbers keep their relations (a tempo fine step coarser than the step, or a dead zone past the knob, breaks the controls)",
