@@ -157,7 +157,8 @@ def _segment(sink: SK.Sink, side: Side, seg: E.EaveSegment, spans: list[tuple[fl
     s0, s1 = sorted((side.s(seg.inner[0]), side.s(seg.inner[1])))
     cut = [(a, b) for a, b in spans if a < s1 - TOL and b > s0 + TOL]
     if len(cut) == 0:
-        return E.stone(sink, V.PIECE_ROOFSTONE, seg, skin=SKIN, finish=V.BAND, meta=meta, flags=FLAGS)
+        return E.stone(sink, V.PIECE_ROOFSTONE, seg, skin=SKIN, finish=V.BAND, underside=V.SOFFIT, meta=meta,
+                       component=COMPONENT_STONE, flags=FLAGS)
     if not seg.level:
         raise ValueError("seoul_towerkit_roofstone: a wrap reaches a lifted segment on side %d" % seg.side)
     z, depth, top = seg.bottom[0][2], seg.proj[0], seg.top[0][2]

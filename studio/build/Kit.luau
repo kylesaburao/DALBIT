@@ -12216,7 +12216,7 @@ Kit.SeoulTowerKit = {
 	JOINT_CAP = 3000, -- (a count) about the most joint parts a tower carries
 	JOINT_H = 0.4, -- a panel joint's height
 	JOINT_D = 0.3, -- a panel joint's depth into the pier face
-	GRADE_Z_GUST = 2080, -- height grading: GUST's top segment (block 4 above the junction) from here
+	GRADE_Z_GUST = 1988, -- height grading: GUST's top segment (block 4, flush from MOONLIGHT's storey up) from here
 	GRADE_Z_NEEDLE = 2250, -- NEEDLE's top segment (above its 2,250 roof stone, the crown tiers)
 	GRADE_Z_SKYGATE = 1700, -- SKY GATE's top segment (its legs and lintel)
 }
