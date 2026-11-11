@@ -6,6 +6,7 @@ use crate::error::{GeomError, Result};
 
 /// A plan point or direction.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Vec2 {
     /// East.
     pub x: f64,
@@ -15,6 +16,7 @@ pub struct Vec2 {
 
 /// A 3D point or direction (plan x, plan y, z up).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Vec3 {
     /// East.
     pub x: f64,

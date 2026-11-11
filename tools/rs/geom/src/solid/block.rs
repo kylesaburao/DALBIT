@@ -61,6 +61,7 @@ fn checked_frame(what: &'static str, frame: Frame) -> Result<Frame> {
 
 /// An oriented box: a part row's frame and size.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Block {
     frame: Frame,
     size: Vec3,
@@ -147,6 +148,7 @@ impl Block {
 
 /// A wedge (Roblox's WedgePart): a frame and a size `(sx, sy, sz)`, shaped as the module doc says.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Wedge {
     frame: Frame,
     size: Vec3,

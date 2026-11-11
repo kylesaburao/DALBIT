@@ -20,6 +20,7 @@ pub const MIN_SOLID_FACES: usize = 4;
 /// One face: its outward unit normal, its plane's offset (`normal . p` for a point p on it) and its corners as
 /// indices into the solid's vertices, counter-clockwise seen from outside.
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Face {
     /// The outward unit normal.
     pub normal: Vec3,
@@ -31,6 +32,7 @@ pub struct Face {
 
 /// A convex polyhedron (a closed solid): its corners and its faces.
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Polyhedron {
     vertices: Vec<Vec3>,
     faces: Vec<Face>,
