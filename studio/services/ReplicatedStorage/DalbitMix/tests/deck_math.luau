@@ -201,8 +201,10 @@ test("a transport verb the math does not own is refused (a Hype must not reach a
 	expect(same == d and why ~= nil)
 end)
 
-test("effective BPM follows tempo and nudge", function()
-	expect(near(DeckMath.effectiveBpm(100, 0.05, 0.04), 109))
+test("effective BPM follows tempo and a held nudge bent by Nudge.Bend, at the deck's own speed", function()
+	expect(near(DeckMath.effectiveBpm(100, 0.05, 0), 105))
+	expect(near(DeckMath.effectiveBpm(100, 0.05, 1), 100 * (1.05 + MixConfig.Nudge.Bend)))
+	expect(near(DeckMath.effectiveBpm(100, 0.05, -1), 100 * DeckMath.speed(deck({ tempo = 0.05, nudge = -1 }))))
 end)
 
 test(

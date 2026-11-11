@@ -15,6 +15,7 @@
 --   cueVerb(playing, pos, cue)                       a CUE press: Cue, or CueHold at the cue point while paused
 --   playVerb(playing)                                Pause or Play
 --   readoutBpm(beats, tempo, nudge)                  a deck's BPM shown: the track's own from its beats, as played
+--                                                    (DeckMath.effectiveBpm: nudge the deck's held nudge, bent by Nudge.Bend)
 --   Throttle: newThrottle(), put(t, key, value), take(t, now)   continuous controls, latest wins, at Rate.ControlHz
 --   LocalHold: newHold(), hold(h, key, value, now), read(h, key, now, published)   the DJ's own value kept Press.LocalHoldSeconds
 --   Requests: press(verb, deck, at), pad(verb, deck, pad, at), tempo(deck, value, at), channel(deck, control, value),
