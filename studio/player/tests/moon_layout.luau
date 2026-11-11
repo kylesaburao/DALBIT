@@ -78,23 +78,31 @@ local function wide(row: WideRow)
 	near(MoonLayout.columns(width, V).grid, row.grid, PX_TOL, what .. " grid")
 end
 
--- a compact row: the screen, its insets, its p, and the compact panel's device px (the house margins, ScreenMargin x
--- s, inside the insets and the disc column of DiscColumn x s on the right)
-type CompactRow = { W: number, h: number, insets: MoonLayout.Insets, p: number, width: number, height: number }
+-- a compact row: the screen, its insets, its p, the disc column as placed (its left edge and gap, device px), and the
+-- compact panel's device px (flush to the safe insets, ScreenMargin in where an inset is smaller, the column's gap
+-- short of the discs)
+type CompactRow = {
+	W: number,
+	h: number,
+	insets: MoonLayout.Insets,
+	disc: MoonLayout.DiscColumn,
+	p: number,
+	x: number,
+	y: number,
+	width: number,
+	height: number,
+}
 
 local function compact(row: CompactRow)
 	local what = string.format("%dx%d", row.W, row.h)
 	eq(MoonLayout.mode(row.W, row.h, D, V), MODE.Compact, what .. " mode")
-	local p, s = MoonLayout.panelScale(row.W, row.h, D, V)
-	near(p, row.p, P_TOL, what .. " p")
-	local rect = MoonLayout.compact(row.W, row.h, row.insets, s, D, V)
+	near(MoonLayout.panelScale(row.W, row.h, D, V), row.p, P_TOL, what .. " p")
+	local rect = MoonLayout.compact(row.h, row.insets, row.disc, D)
+	near(rect.x, row.x, PX_TOL, what .. " left")
+	near(rect.y, row.y, PX_TOL, what .. " top")
 	near(rect.width, row.width, PX_TOL, what .. " width")
 	near(rect.height, row.height, PX_TOL, what .. " height")
-	-- inside the insets and clear of the discs: the panel's right edge stays ButtonGap x s short of the disc's left
-	local discLeft = row.W - row.insets.left - row.insets.right - (D.ScreenMargin + D.ButtonSize) * s
-	near(rect.x + rect.width, discLeft - D.ButtonGap * s, PX_TOL, what .. " clear of the disc column")
-	assert(rect.x >= 0 and rect.y >= 0, what .. ": outside the insets")
-	near(rect.y + rect.height, row.h - row.insets.top - row.insets.bottom - D.ScreenMargin * s, PX_TOL, what .. " foot")
+	assert(rect.x + rect.width + row.disc.gap <= row.disc.left, what .. ": over the disc column")
 end
 
 test("Kit's geometry: the boards' widths, full height and disc column", function()
@@ -140,20 +148,25 @@ test("1920 x 1200: wide, p 1.40, 16.8 px, the widest panel", function()
 end)
 
 test("1280 x 600: compact, p 0.83", function()
-	compact({ W = 1280, h = 600, insets = DESKTOP, p = 0.83, width = 1186.67, height = 515.33 })
+	-- discs ButtonSize x s (53.3) ScreenMargin x s (13.3) in, ButtonGap x s apart: left at 1213.3, gap 13.3
+	local disc = { left = 1280 - 13.33 - 53.33, gap = 13.33 }
+	compact({ W = 1280, h = 600, insets = DESKTOP, disc = disc, p = 0.83, x = 16, y = 58, width = 1184, height = 526 })
 end)
 
-test("1024 x 768: compact, p 0.82 (the Tablet board)", function()
-	compact({ W = 1024, h = 768, insets = DESKTOP, p = 0.82, width = 904.53, height = 675.87 })
+test("1024 x 768: compact, p 0.82 (the Tablet board: 912 x 694)", function()
+	local disc = { left = 1024 - 16 - 64, gap = 16 } -- the board's discs
+	compact({ W = 1024, h = 768, insets = DESKTOP, disc = disc, p = 0.82, x = 16, y = 58, width = 912, height = 694 })
 end)
 
-test("844 x 390: compact (the phone boards)", function()
-	compact({ W = 844, h = 390, insets = PHONE, p = 0.70, width = 671.6, height = 302.6 })
+test("844 x 390: compact (the phone boards: 698 x 325)", function()
+	local disc = { left = 844 - 47 - 44, gap = 8 } -- the board's discs
+	compact({ W = 844, h = 390, insets = PHONE, disc = disc, p = 0.70, x = 47, y = 44, width = 698, height = 325 })
 end)
 
 test("667 x 375: compact (ui-loop metric 1)", function()
 	local insets: MoonLayout.Insets = { top = PHONE.top, left = 0, right = 0, bottom = 0 }
-	compact({ W = 667, h = 375, insets = insets, p = 0.54, width = 588.6, height = 308.6 })
+	local disc = { left = 667 - 16 - 44, gap = 8 } -- the phone boards' discs, ScreenMargin in
+	compact({ W = 667, h = 375, insets = insets, disc = disc, p = 0.54, x = 16, y = 44, width = 583, height = 315 })
 end)
 
 test("compact sizes are device px: text and targets at the house minimum under UIScale 1", function()

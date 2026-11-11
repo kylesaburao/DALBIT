@@ -18,10 +18,11 @@
 --                                             height, device px) is shorter, ScreenMargin kept above and below
 --   MoonLayout.columns(panelW, V) -> Columns  SHOP's lanes at that panel width: the index and pane fixed, the grid
 --                                             flexing GridMin..GridMax
---   MoonLayout.compact(W, h, insets, s, D, V) -> Rect   the compact panel in device px under UIScale 1, placed in the
---                                             ScreenGui's frame inside the safe insets: ScreenMargin x s from its
---                                             left, top and bottom, and the disc column (DiscColumn x s) kept on its
---                                             right, as EdgeSlot places the discs
+--   MoonLayout.compact(h, insets, disc, D) -> Rect   the compact panel under UIScale 1, in the viewport's device px
+--                                             (the phone and Tablet boards): flush to each safe inset, or ScreenMargin
+--                                             in where the inset is smaller, on its left, top and bottom; its right
+--                                             edge the disc column's gap short of the column's left edge (`disc`:
+--                                             EdgeSlot's placed discs, read at run time)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonLayout. Mirror of studio/player/client/MoonLayout.luau in the
 -- project folder.
 local SettingsRules = require("./SettingsRules")
@@ -53,6 +54,9 @@ export type Mode = "Wide" | "Compact"
 export type Columns = { index: number, grid: number, pane: number }
 export type Insets = { top: number, left: number, right: number, bottom: number }
 export type Rect = { x: number, y: number, width: number, height: number }
+-- the edge disc column as EdgeSlot placed it, device px: its left edge from the viewport's left, and its gap between
+-- discs (ButtonGap, or RowGap where the column tightens), kept between the column and the panel too
+export type DiscColumn = { left: number, gap: number }
 
 local MODE = table.freeze({
 	Wide = "Wide" :: Mode,
@@ -106,14 +110,11 @@ function MoonLayout.columns(panelW: number, V: Panel): Columns
 	}
 end
 
-function MoonLayout.compact(W: number, h: number, insets: Insets, s: number, D: Display, V: Panel): Rect
-	local margin = D.ScreenMargin * s
-	return {
-		x = margin,
-		y = margin,
-		width = W - insets.left - insets.right - V.DiscColumn * s,
-		height = h - insets.top - insets.bottom - 2 * margin,
-	}
+function MoonLayout.compact(h: number, insets: Insets, disc: DiscColumn, D: Display): Rect
+	local left = math.max(insets.left, D.ScreenMargin)
+	local top = math.max(insets.top, D.ScreenMargin)
+	local bottom = h - math.max(insets.bottom, D.ScreenMargin)
+	return { x = left, y = top, width = disc.left - disc.gap - left, height = bottom - top }
 end
 
 return table.freeze(MoonLayout)
