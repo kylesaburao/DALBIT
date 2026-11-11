@@ -126,6 +126,12 @@ local LIGHTING: Group = table.freeze({
 	end, function(l: Lighting, x: number)
 		l.EnvironmentDiffuseScale = x
 	end),
+	-- no key sets it (held at every hour); an interior entry's Scale does (Kit.Atmosphere.Interiors)
+	EnvironmentSpecularScale = num(lighting, function(l: Lighting): number
+		return l.EnvironmentSpecularScale
+	end, function(l: Lighting, x: number)
+		l.EnvironmentSpecularScale = x
+	end),
 })
 
 local ATMOSPHERE: Group = table.freeze({

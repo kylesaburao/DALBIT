@@ -30,10 +30,12 @@
 -- ReduceMotion names) and the rain's weight, takes the look by Flash.Shift and Flash.Toward and adds Flash.exposure to
 -- ExposureCompensation; it updates every frame while a flash lasts.
 -- Interiors (Kit.Atmosphere.Interiors): the parts tagged Interiors.Tag are zones, each naming its entry in its
--- Interiors.Attribute. With the camera inside a zone's oriented box (the darkest entry where zones overlap; Interior
--- picks it), Ambient and OutdoorAmbient are multiplied by the entry's AmbientScale and its Exposure is added to
--- ExposureCompensation, on top of the look, the floor's exposure and the rain; Interior eases every change of zone
--- over Interiors.EaseS. A zone's CFrame is read every frame, so a zone on a lift cab rides with it.
+-- Interiors.Attribute, and an entry whose Shape is Interiors.Shapes.Bowl holds wherever the camera is in the
+-- Hanmadang stadium's bowl (DryZoneLive's bowl, from the Seoul plan). With the camera inside a zone (the darkest
+-- entry where zones overlap; Interior picks it), Ambient and OutdoorAmbient are multiplied by the entry's
+-- AmbientScale, its Exposure is added to ExposureCompensation and each property its Scale names is multiplied by its
+-- factor, on top of the look, the floor's exposure, the rain, the mist and the flash; Interior eases every change of
+-- zone over Interiors.EaseS. A zone's CFrame is read every frame, so a zone on a lift cab rides with it.
 -- Cues: when CueAt changes, the look eases from the one shown to the new one over Ease seconds (ClockTime the
 -- shorter way round the day); a client that joins during an ease starts it from the look at CueFrom.
 -- Each group of values is set on the instance of its name's class, the Lighting service or Lighting's first child
@@ -55,6 +57,7 @@ local N = require("./SkyNames")
 local read = require("./SkyRead")
 local rainLevel = require("./RainLevel")
 local Interior = require("./Interior")
+local DryZoneLive = require("./DryZoneLive")
 local SkyProps = require("./SkyProps")
 local WeatherConfig = require("./WeatherConfig")
 local StormPlan = require("./StormPlan")
@@ -76,6 +79,7 @@ local v: { [string]: any } -- SkySync's values
 local segments: { Segment }, period: number, DAY: number
 local mistMarks: DawnMist.Marks? -- the misty dawn's window in the cycle, from the keys' starts
 local mistWarned = false -- whether its missing keys were warned of (once)
+local bowlEntries: { Interior.Entry } -- the interior entries held in the stadium's bowl (Interiors.Shapes.Bowl)
 
 -- a WeatherConfig colour table (group -> property -> { r, g, b }) as Color3s
 type Rgb = { number }
@@ -123,6 +127,11 @@ local function checkAllProps()
 	checkProps("WeatherConfig.Flash.Toward", propsOf(FLASH.Toward))
 	checkProps("WeatherConfig.Mist.Shift", propsOf(MIST.Shift))
 	checkProps("WeatherConfig.Mist.Toward", propsOf(MIST.Toward))
+	for name, entry in v.Interiors.Entries do
+		if entry.Scale ~= nil then
+			checkProps(`Interiors.Entries.{name}.Scale`, entry.Scale)
+		end
+	end
 end
 
 local function load()
@@ -138,6 +147,7 @@ local function load()
 		period += seg.seconds
 	end
 	DAY = v.Sun.day
+	bowlEntries = Interior.shaped(v.Interiors.Entries, v.Interiors.Shapes.Bowl)
 	local morning = seconds[MIST.fullAt]
 	mistMarks = if morning ~= nil then DawnMist.marks(keyAt, morning, MIST) else nil
 	if mistMarks == nil and not mistWarned then
@@ -281,8 +291,11 @@ local function shiftBy(
 	end)
 end
 
--- the look shown with the floor's weight w, the weather's weights and the interior's ambient scale and exposure step
-local function apply(look: Look, w: number, weather: Weather, scale: number, exposure: number)
+-- the interior's values shown (Interior.step's): the ambients' factor, the exposure step and the Scale factors
+type Indoor = { scale: number, exposure: number, scales: Interior.Scales }
+
+-- the look shown with the floor's weight w, the weather's weights and the interior's values
+local function apply(look: Look, w: number, weather: Weather, indoor: Indoor)
 	-- the look's groups, copied so the published tables are never written
 	local out: Look = {}
 	for group, props in look do
@@ -302,10 +315,15 @@ local function apply(look: Look, w: number, weather: Weather, scale: number, exp
 	end
 	shiftBy(out, MIST.Shift, mistToward, weather.mist)
 	shiftBy(out, FLASH.Shift, flashToward, weather.flash)
-	-- the interior: both ambients scaled (Ambient from its own value, as no key sets it)
+	-- the interior, after the weather so its factors hold under it: both ambients scaled (Ambient from its own value,
+	-- as no key sets it), then its Scale's properties (from their own values where no key sets them)
+	local scale = indoor.scale
 	each(out, { [Lighting.ClassName] = { Ambient = scale, OutdoorAmbient = scale } }, scaled)
+	each(out, indoor.scales, scaled)
 	local l = out[Lighting.ClassName]
-	l.ExposureCompensation = mix(v.LowerExposure, l.ExposureCompensation, w) + exposure + FLASH.exposure * weather.flash
+	l.ExposureCompensation = mix(v.LowerExposure, l.ExposureCompensation, w)
+		+ indoor.exposure
+		+ FLASH.exposure * weather.flash
 	-- the moonrise and the moonset: the light's strength 0 across each switch, eased to and from it over `fade`
 	local c: number = look.ClockTime
 	for _, moon in { v.Moonrise, v.Moonset } do
@@ -387,12 +405,17 @@ end
 table.insert(connections, CollectionService:GetInstanceAddedSignal(zoneTag):Connect(addZone))
 table.insert(connections, CollectionService:GetInstanceRemovedSignal(zoneTag):Connect(removeZone))
 
+-- the Seoul plan's zones: the stadium's bowl
+local roof = DryZoneLive.new("SkyCycle")
+
 -- the entry of the darkest zone holding the camera, or nil
-local function interiorEntry(): typeof(Interior.OUTSIDE)?
+local function interiorEntry(): Interior.Entry?
 	local camera = workspace.CurrentCamera
 	if camera == nil then
 		return nil
 	end
+	local at = camera.CFrame.Position
+	local held = if #bowlEntries > 0 and roof.bowl(at.X, at.Y, at.Z) then bowlEntries else nil
 	local I = v.Interiors
 	local list: { Interior.Zone } = {}
 	for part in zones do
@@ -408,7 +431,7 @@ local function interiorEntry(): typeof(Interior.OUTSIDE)?
 		}
 		table.insert(list, zone)
 	end
-	return Interior.pick(camera.CFrame.Position, list, I.Entries)
+	return Interior.pick(at, list, I.Entries, held)
 end
 local inside = Interior.new()
 
@@ -417,6 +440,7 @@ local shown: Look? = nil -- the look last applied, before the floor's weight
 local easeAt: number?, easeFrom: Look? = nil, nil -- the CueAt being eased from, and the look the ease starts at
 local lastAt, lastW = -math.huge, nil :: number?
 local lastScale: number?, lastExposure: number? = nil, nil
+local lastEasing = false -- whether the interior's ease ran at the last update (its Scale factors moved)
 local warnedClock = false -- a SkySync without CycleStart is warned of once
 
 -- the ease toward the latest cue's look at `now`: its weight while it runs (nil once it is done or with no cue)
@@ -449,8 +473,10 @@ local function update(dt: number)
 	end
 	local k = easeWeight(now)
 	local w = floorWeight()
-	local scale, exposure = Interior.step(inside, interiorEntry(), dt, v.Interiors.EaseS)
-	local moved = w ~= lastW or scale ~= lastScale or exposure ~= lastExposure
+	local scale, exposure, easing, scales = Interior.step(inside, interiorEntry(), dt, v.Interiors.EaseS)
+	-- the ease's last step (easing just ended) still moved the Scale factors
+	local moved = w ~= lastW or scale ~= lastScale or exposure ~= lastExposure or easing or lastEasing
+	lastEasing = easing
 	if k ~= nil or moved or flashing(now) or os.clock() - lastAt >= v.UpdateInterval then
 		local look = lookAt(t)
 		if k ~= nil and easeFrom ~= nil then
@@ -458,7 +484,7 @@ local function update(dt: number)
 			look = mix(easeFrom, look, k)
 			look.ClockTime = clock
 		end
-		apply(look, w, weatherAt(now, t, w), scale, exposure)
+		apply(look, w, weatherAt(now, t, w), { scale = scale, exposure = exposure, scales = scales })
 		shown, lastW, lastAt = look, w, os.clock()
 		lastScale, lastExposure = scale, exposure
 	end
