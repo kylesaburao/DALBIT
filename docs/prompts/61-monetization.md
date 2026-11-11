@@ -743,3 +743,12 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
        cleared, the cues stopped, LineHooks told).
     2. The bell: a press with any tool rings it for everyone near, at any time (mech-design "CALL"). It marks a tray
        called (CallGlow, the heat lamp) only when the player has a matched tray.
+151. **Director calls in the bug loop** (from items 143 and 145 and `docs/ops/ui-loop.md`'s metrics):
+    1. A MOON gift dropped at save because a Robux gift of the same item reached the recipient on another server
+       refunds the giver: an owed-MOON record on the giver's profile, settled at their next load (or at once if they
+       are live here), with the line "THEY HAVE IT ALREADY; NOTHING WAS SPENT". Purchase integrity is a must; no
+       spend is ever lost.
+    2. The right rail clears Roblox's touch jump button and thumbstick on a landscape phone (ui-loop metric 6),
+       measured from the real button rect, not estimated: the rail moves up or into its two columns until it clears.
+    3. The rail's discs keep at least 8 px between them at every matrix size (metric 6); where one column can't, it
+       takes two.
