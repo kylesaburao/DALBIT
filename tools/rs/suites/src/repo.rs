@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use whichsuites::discover::STUDIO;
+use whichsuites::discover::SUITE_ROOTS;
 
 use crate::error::Error;
 
@@ -65,15 +65,14 @@ pub fn shared_root(dir: &Path) -> Result<PathBuf, Error> {
     })
 }
 
-/// `git ls-files -- studio`'s lines (`test_files`' input).
+/// `git ls-files -- <SUITE_ROOTS>`'s lines (`test_files`' input).
 ///
 /// # Errors
 /// When git fails.
-pub fn studio_files(root: &Path) -> Result<Vec<String>, Error> {
-    Ok(git(root, &["ls-files", "--", STUDIO])?
-        .lines()
-        .map(str::to_owned)
-        .collect())
+pub fn suite_root_files(root: &Path) -> Result<Vec<String>, Error> {
+    let mut args = vec!["ls-files", "--"];
+    args.extend(SUITE_ROOTS);
+    Ok(git(root, &args)?.lines().map(str::to_owned).collect())
 }
 
 /// The commit checked out.

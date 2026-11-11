@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::analyze::{Analysis, extras};
 use crate::consts::{KIT_FILES, NUMERICS_MANIFEST, NUMERICS_TOOLS, PLAN_FILE};
-use crate::discover::STUDIO;
+use crate::discover::suite_script;
 use crate::error::Error;
 use crate::hold::{self, Hold};
 use crate::numerics::numerics_inputs;
@@ -88,7 +88,7 @@ pub fn suite_reach(
     let mut reader = Reader::new(tree, p);
     let scripts: BTreeMap<String, &str> = suite_list
         .iter()
-        .map(|(name, _)| (format!("{STUDIO}/{name}"), name.as_str()))
+        .map(|(name, _)| (suite_script(name), name.as_str()))
         .collect();
     let mut reach = BTreeMap::new();
     for (name, cmd) in suite_list {

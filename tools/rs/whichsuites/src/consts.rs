@@ -73,11 +73,10 @@ pub const KIT_FILES: [&str; 3] = [KIT_MODULES[0], KIT_MODULES[1], KIT_FORWARDER]
 pub const BUILD_MOCK_MODULE: &str = "build_mock_test";
 /// The one shared-infrastructure file that is walked (luau_bundle imports long_string from it).
 pub const BUILD_MOCK_FILE: &str = "studio/gates/tests/build_mock_test.py";
-/// `FULL_SUITE_FILES`: shared test infrastructure.
-pub const FULL_SUITE_FILES: [&str; 7] = [
+/// `FULL_SUITE_FILES`: shared test infrastructure, which every suite (or every Kit reader) runs on.
+pub const FULL_SUITE_FILES: [&str; 6] = [
     BUNDLE_RUNNER,
     KIT_SOURCE_FILE,
-    "studio/gates/machine_lock.py",
     BUILD_MOCK_FILE,
     "studio/npc/tests/kit.luau",
     "studio/npc/tests/kitload.luau",
@@ -117,10 +116,24 @@ pub const RUST_TOOLS_PREFIX: &str = "tools/rs/";
 /// `RUST_CHECK`.
 pub const RUST_CHECK: &str = "tools/rs/check.sh";
 
-/// The dashboard's tools (brief 63's server): their own tests check them, never run_suites.
-pub const DASH_TOOLS_PREFIX: &str = "tools/dash/";
-/// The dashboard tools' tests, each file run on its own.
-pub const DASH_TESTS: &str = "tools/dash/tests";
+/// The dashboard's tools (brief 63's server): a suite root ([`crate::discover::SUITE_ROOTS`]), so their tests are
+/// suites, named by their full paths.
+pub const DASH_TOOLS: &str = "tools/dash";
+
+/// The process scripts: the tools that land a branch, hold suites and run them, and the machine pool's Python side.
+/// A change to one runs its own tests ([`crate::process`]) and the smoke run, never the full suite or every suite its
+/// closure reaches: a suite reads them to run, not for what it checks. The Rust ones' crates are in [`PROCESS_CRATES`].
+pub const PROCESS_SCRIPTS: [&str; 6] = [
+    "tools/land.sh",
+    "tools/director/places.sh",
+    "studio/gates/machine_lock.py",
+    "studio/gates/hold.py",
+    "tools/rs/bin/run_suites",
+    "tools/rs/bin/which_suites",
+];
+/// The process tools' crates, under RUST_TOOLS_PREFIX: run_suites' and which_suites' (with the hold's Rust form).
+/// RUST_CHECK tests them; a change to one also gets the smoke run.
+pub const PROCESS_CRATES: [&str; 2] = ["tools/rs/suites/", "tools/rs/whichsuites/"];
 
 /// `SCOPE_ROOT_ALL`.
 pub const SCOPE_ROOT_ALL: &str = "studio";
@@ -159,15 +172,14 @@ pub fn is_not_walked(path: &str) -> bool {
     (is_full_suite_file(path) && path != BUILD_MOCK_FILE) || is_kit_file(path) || path == PLAN_FILE
 }
 
-/// True for a path under DASH_TOOLS_PREFIX, which DASH_TESTS check instead of any suite.
+/// True for a path under DASH_TOOLS, whose own suites check it.
 pub fn is_dash_tool(path: &str) -> bool {
-    path.starts_with(DASH_TOOLS_PREFIX)
+    path.strip_prefix(DASH_TOOLS).is_some_and(|rest| rest.starts_with('/'))
 }
 
-/// True for a path checked outside run_suites (the Rust tools and the dashboard's tools): it lists no suite and gives
-/// no full-suite reason, only its reminder.
-pub fn is_self_checked(path: &str) -> bool {
-    is_rust_tool(path) || is_dash_tool(path)
+/// True for a process script or a path in a process tool's crate.
+pub fn is_process_script(path: &str) -> bool {
+    PROCESS_SCRIPTS.contains(&path) || PROCESS_CRATES.iter().any(|c| path.starts_with(c))
 }
 
 /// True for a path under RUST_TOOLS_PREFIX, which RUST_CHECK checks instead of any suite (`is_rust_tool`).

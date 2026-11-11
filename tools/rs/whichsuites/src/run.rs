@@ -19,7 +19,7 @@ use crate::kitmap::KitChange;
 use crate::numerics::read_numerics;
 use crate::patterns::Patterns;
 use crate::py::path::normpath;
-use crate::report::{dash_lines, full_lines, numerics_lines, proof_lines, report_lines, rust_lines};
+use crate::report::{full_lines, numerics_lines, proof_lines, report_lines, rust_lines};
 use crate::tree::Tree;
 
 /// The exit code of a run that printed its answer, or the help.
@@ -150,6 +150,5 @@ fn answer(place: &Place<'_>, base_arg: Option<&str>, files: Option<&[String]>) -
     lines.extend(numerics_lines(&read_numerics(&tree, &p)?, &real_changed));
     lines.extend(proof_lines(&tree, &p, &changed, kit_change.as_ref(), &base_label));
     lines.extend(rust_lines(&real_changed));
-    lines.extend(dash_lines(&real_changed));
     Ok((lines, EXIT_OK))
 }

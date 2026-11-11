@@ -16,7 +16,8 @@
 //! answer names no suites, only how many read the change. When a Kit change narrows (below), the second line is the
 //! wider set with its own command.
 //!
-//! A suite is what run_suites' discovery finds ([`discover`]), and what it reads is, walked transitively:
+//! A suite is what run_suites' discovery finds ([`discover`]: test files under studio/ and under the dashboard's
+//! tools/dash/, the latter named by their full paths), and what it reads is, walked transitively:
 //! - its command's source arguments (luau_bundle's paths, `kit`, `ls:<dir>`, `git:<ref>:<path>`);
 //! - Luau requires: `require("./x")`, `require("../x")`, and any other form by its last name (`script.Parent.X`,
 //!   `shared:WaitForChild("X")`), looked up beside the file, then by file stem across the repo;
@@ -27,7 +28,7 @@
 //!
 //! Tiers, each included in the command: direct (the suite's command or test file is the changed file), closure (reads
 //! it transitively), kit-field (below), folder (a read this can't name: a glob, a name built at run time, a `cp -R`, so
-//! anything in that folder counts; those folders are listed but not walked).
+//! anything in that folder counts; those folders are listed but not walked), smoke (below; counted only when listed).
 //!
 //! Kit, by field: [`kitmap`] maps a diff's Kit hunks to top-level blocks. A suite that takes Kit (the `kit` source,
 //! kit_source.py, a Kit file, or a folder holding one) is listed when its closure's text names a changed block: `.X` or
@@ -61,10 +62,15 @@
 //! when any suite reads it at any tier, whatever tier that suite is listed at: a test fixture its suite requires is
 //! read when the suite's own test file changed too.
 //!
+//! The process scripts (PROCESS_SCRIPTS and PROCESS_CRATES: land.sh, places.sh, machine_lock.py, hold.py and the
+//! run_suites and which_suites tools with the hold's Rust form) never ask for the full suite: a change to one lists its
+//! own tests (the suites whose test file reads it directly) and the smoke run, a few fast suites through run_suites,
+//! one per runner kind, each the kind's suite with the fewest closure files ([`process`]).
+//!
 //! The Rust tools under RUST_TOOLS_PREFIX are checked by RUST_CHECK (fmt, clippy, test), never by run_suites: a path
-//! there lists no suite and gives no full-suite reason, and a diff touching one prints a reminder to run RUST_CHECK.
-//! The dashboard's tools under DASH_TOOLS_PREFIX are the same, checked by their own tests (DASH_TESTS, each file run
-//! with python3), with a reminder naming them.
+//! there lists no suite (but a process tool's smoke run) and gives no full-suite reason, and a diff touching one prints
+//! a reminder to run RUST_CHECK. The dashboard's tools under DASH_TOOLS have their suites: a change there no suite is
+//! found to read runs every one of them.
 //!
 //! --only matches any name containing its argument, so a selected name inside another suite's name would run that one
 //! too; the output names any such extra.
@@ -91,9 +97,11 @@
 //! - [`reads`] and [`suites`]: the transitive read walk and each suite's closure;
 //! - [`kitmap`] and [`kitreaders`]: Kit's changed blocks, fields and sections, and the suites that read them;
 //! - [`kitrule`] and [`buildread`]: BUILDER.md 3a's narrowing, and what the build reads of Kit;
+//! - [`process`]: the process scripts' own tests and smoke run, and the dashboard's suites;
 //! - [`report`] and [`numerics`]: the printed lines and the reminders;
 //! - [`hold`] and [`holdreport`]: the hold and which_suites under it;
-//! - [`discover`]: run_suites' suite discovery (ported from run_suites.py), and the run commands past the header it would miss;
+//! - [`discover`]: run_suites' suite discovery (ported from run_suites.py, with tools/dash/ a suite root), and the run
+//!   commands past the header it would miss;
 //! - [`closures`]: the walk for another tool (run_suites in Rust, `tools/rs/suites`, its one source of discovery,
 //!   closures and reach): [`closures::Repo`] (the tree and the suites), [`closures::reach`] (what `--reach` prints)
 //!   and [`closures::closures`] (owned closures, with [`consts::FULL_SUITE_FILES`] and [`consts::KIT_FILES`] the
@@ -121,6 +129,7 @@ pub mod kitrule;
 pub mod numerics;
 pub mod parity;
 pub mod patterns;
+pub mod process;
 pub mod py;
 pub mod reads;
 pub mod report;

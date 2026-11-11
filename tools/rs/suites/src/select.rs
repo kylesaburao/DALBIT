@@ -16,7 +16,8 @@ use crate::template::fill;
 /// One suite: its name and its command.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Suite {
-    /// The path under studio/ of the script its command runs last (`suite_name`).
+    /// The path under studio/ of the script its command runs last, or its full path under another suite root
+    /// (`suite_name`).
     pub name: String,
     /// Its command, run from the repo root under `sh -c`.
     pub cmd: String,
@@ -24,7 +25,7 @@ pub struct Suite {
 
 /// What discovery found in a repo: its test files and its suites.
 pub struct Found {
-    /// The test files among `git ls-files -- studio`'s lines (`test_files`).
+    /// The test files among `git ls-files -- <SUITE_ROOTS>`'s lines (`test_files`).
     pub tests: Vec<String>,
     /// The suites in path order (`discover`).
     pub suites: Vec<Suite>,
@@ -35,7 +36,7 @@ pub struct Found {
 /// # Errors
 /// When git fails or a test file can't be read.
 pub fn found(root: &Path, p: &Patterns) -> Result<Found, Error> {
-    let listed = repo::studio_files(root)?;
+    let listed = repo::suite_root_files(root)?;
     let listed: Vec<&str> = listed.iter().map(String::as_str).collect();
     let tests = discover::test_files(&listed);
     let text = root.to_string_lossy();

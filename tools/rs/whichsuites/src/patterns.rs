@@ -6,12 +6,19 @@
 
 use regex::Regex;
 
+use crate::discover::SUITE_ROOTS;
 use crate::py::re::compile;
 
 /// The repo's top folders a path literal starts with (`REPO_TOPS`).
 const REPO_TOPS: &str = "(?:studio|docs|plans|tools)";
 /// The commands a suite header names (`TOOLS`, studio/gates/run_suites.py:90).
 const TOOLS: &str = "(?:luau|sh|python3)";
+
+/// [`SUITE_ROOTS`] as one group: where a suite header's command, and a suite's script, start.
+fn suite_roots() -> String {
+    let alternatives: Vec<String> = SUITE_ROOTS.iter().map(|r| regex::escape(r)).collect();
+    format!("(?:{})", alternatives.join("|"))
+}
 
 /// The compiled patterns.
 #[derive(Debug)]
@@ -157,6 +164,7 @@ pub struct Patterns {
 impl Patterns {
     /// Compiles every pattern.
     pub fn new() -> Result<Self, regex::Error> {
+        let roots = suite_roots();
         Ok(Self {
             sh_path: compile(&format!(r"{REPO_TOPS}/[\w./$*{{}}+-]*"))?,
             sh_assign: compile(r#"(?m)^\s*([A-Za-z_]\w*)=["']?([^"'\n]*)["']?\s*$"#)?,
@@ -221,12 +229,12 @@ impl Patterns {
             mutating_call: compile(
                 r"\b(?:table\.(?:insert|remove|sort|clear|move)|rawset)\s*\(\s*([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)",
             )?,
-            comment_command: compile(&format!(r"^(?:--|#)\s+({TOOLS} studio/.*)$"))?,
-            docstring_command: compile(&format!(r"^\s+({TOOLS} studio/.*)$"))?,
-            inline_command: compile(&format!(r"Run from the repo root:\s+({TOOLS} studio/\S+)\s*$"))?,
+            comment_command: compile(&format!(r"^(?:--|#)\s+({TOOLS} {roots}/.*)$"))?,
+            docstring_command: compile(&format!(r"^\s+({TOOLS} {roots}/.*)$"))?,
+            inline_command: compile(&format!(r"Run from the repo root:\s+({TOOLS} {roots}/\S+)\s*$"))?,
             continuation_prefix: compile(r"^(?:--|#)?\s*")?,
             optional_args: compile(r"\s*\[[^\]]*\]\s*$")?,
-            script: compile(r"\bstudio/\S+\.(?:luau|sh|py)\b")?,
+            script: compile(&format!(r"\b{roots}/\S+\.(?:luau|sh|py)\b"))?,
             plain_luau: compile(r"^luau (studio/\S+\.luau)$")?,
             placeholder: compile(r"<[a-z_]+>")?,
             wrapped_luau: compile(r"\bluau (studio/\S+\.luau)")?,
