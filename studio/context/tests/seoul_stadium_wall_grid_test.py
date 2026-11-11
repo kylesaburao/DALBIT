@@ -120,6 +120,39 @@ def test_faces(ctx: Any) -> None:
     check(j0 == r0 and abs(j1 - ctx.studs(dims.FIN_R0)) < TOL, "joint_beam_r: %.2f to the seam %.2f" % (j0, j1))
 
 
+def test_joint_line(ctx: Any) -> None:
+    """The joint line: catches a facet phased onto the vertices (a pier's shoe corner would cross it), a wrong apothem
+    term (a collar on it would touch a shoe or stand off the drum) and a CW polygon (the clip helpers need CCW)."""
+    line = wdims.joint_line(ctx)
+    ap = wdims.joint_line_apothem(ctx)
+    r1 = wdims.pier_r(ctx)[1]
+    check(len(line) == wdims.PIER_COUNT and abs(ap - (r1 + wdims.PIER_SHOE_MARGIN + wdims.COPLANAR_SET)) < TOL,
+          "joint_line: a %d-gon at apothem %.3f (pier face %.3f, shoe margin %g, COPLANAR_SET %g)" % (
+              len(line), ap, r1, wdims.PIER_SHOE_MARGIN, wdims.COPLANAR_SET))
+    n = len(line)
+    signed = sum(line[k][0] * line[(k + 1) % n][1] - line[(k + 1) % n][0] * line[k][1] for k in range(n)) / 2
+    check(signed > 0, "joint_line is CCW (signed area %.1f)" % signed)
+    ox, oy = ctx.xy(0.0, 0.0)
+    worst = 0.0
+    shoe_half = wdims.PIER_W / 2 + wdims.PIER_SHOE_MARGIN
+    for k, deg in enumerate(wdims.pier_bearings()):
+        ux, uy = ctx.xy(math.cos(math.radians(deg)), math.sin(math.radians(deg)))
+        ux, uy = ux - ox, uy - oy
+        norm = math.hypot(ux, uy)
+        ux, uy = ux / norm, uy / norm
+        a, b = line[(k - 1) % n], line[k]   # the facet whose vertices lie half a pitch either side of the bearing
+        mid = ((a[0] + b[0]) / 2 - ox, (a[1] + b[1]) / 2 - oy)
+        worst = max(worst, abs(mid[0] * ux + mid[1] * uy - ap), abs(mid[0] * uy - mid[1] * ux))
+        for side in (-1.0, 1.0):   # the shoe's outer corners, SET inside the facet
+            cx = ux * (r1 + wdims.PIER_SHOE_MARGIN) - uy * side * shoe_half
+            cy = uy * (r1 + wdims.PIER_SHOE_MARGIN) + ux * side * shoe_half
+            ex, ey = b[0] - a[0], b[1] - a[1]
+            d = (ex * (cy - (a[1] - oy)) - ey * (cx - (a[0] - ox))) / math.hypot(ex, ey)
+            worst = max(worst, abs(d - wdims.COPLANAR_SET))
+    check(worst < 1e-6, "joint_line: each facet centred on its pier bearing at the apothem, each shoe's outer corners "
+                        "COPLANAR_SET inside it (worst error %.2e)" % worst)
+
+
 def test_rules() -> None:
     spans = [_span("ExitA", drum.KIND_EXIT, 15.0, FAKE_HALF_DEG),
              _span("JointA", drum.KIND_JOINT, 60.0, FAKE_JOINT_HALF_DEG),
@@ -179,6 +212,7 @@ def main() -> int:
     ctx = seoul_plan.Ctx(objects, constants)
     test_dims()
     test_faces(ctx)
+    test_joint_line(ctx)
     test_rules()
     test_table(ctx)
     failed = [m for ok, m in results if not ok]

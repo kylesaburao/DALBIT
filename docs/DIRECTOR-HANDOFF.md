@@ -19,6 +19,9 @@ roads, Below, the train and the deploy pack, plus GUST and Production (laser_aim
 holds NEEDLE, the roof and the Stadium.
 
 **Brief 60 in flight (2026-11-11 evening).**
+- **NOW: the train is on main 37ce675e (SeoulPlan ea47fef26d93); the Source-size check passed (1257/1257); b2 holds the
+  released MOONLIGHT turn (one writer for a1 to g, then one Sonnet Play). Keep, resolve, resume on any issue. Held until
+  it ends: other landings touching studio/build or studio/context (gameplay told; my g2-musicdj landing waits).**
 - b2's train `origin/b2-60-train` 69dd52fc (b2-60-rig 9d3d18c1 folded: Towers probe 32 PASS; gust_interior_test's
   TypeError is on deploy.md's second-pass suite list). Earlier train content, from 80dc526f: main 2be31e08, deploy.md (no rehearsal, one writer, Play in MOONLIGHT after
   the last section, backups kept until it passes), towerfix 3b5e466c, below 32290776 (dock off column lines; ramp at x
@@ -45,6 +48,10 @@ holds NEEDLE, the roof and the Stadium.
 - Gameplay's hall MusicDj change (g2-musicdj fa4df13fb, brief 61 items 95 and 97) needs no regeneration: no constructor
   reads it and TrackData is unchanged. Gameplay lands it with land.sh.
 - Project hooks (`.claude/hooks/guard.py`, `docs/ops/rules.md` "Hooks") and `tools/land.sh` are on main 7d1fe04b2.
+
+**MOONLIGHT turns queued after brief 60's deploy and Play:** gameplay's hall Build turn (brief 61 items 118, 130, 131:
+HallGear about 93 parts; the hall's mix-driven fixtures, 25 parts and 8 lights). Gameplay's side writes the constructors on
+an unmerged branch and sends the sha, expected diff and counts; I release the turn and its builder runs one writer.
 
 **Queued after brief 60 (tool speed, from the pipeline measurement, 2026-11-11):** seoul_fork's `run_ordered` stops the
 pool on the first job error (a crash now surfaces only after every job ends); seoul_plan prints a per-check FAIL tally at

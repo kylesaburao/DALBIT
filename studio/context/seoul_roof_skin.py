@@ -47,6 +47,8 @@ What it owns
   plate, a plate dims.RAISED_PROUD thick on the shingle's top, inset RAISED_LIP from its edges (and SHINGLE_LAP more on
   a low course, clear of the high courses' laps), so the shingle shows as a lip round it; none under a cap or the
   crown.
+- The fins' holes: a part entering a kit tower's fin (NEEDLE's drum-side fin rises through the roof) is left out, so
+  the skin stops COPLANAR_SET off its faces (seoul_roof_fin_holes; seoul_roof_curb covers the rim).
 - Every part is P:<dims.SKIN> (Stainless, answer 138). Shingles, their ends and the caps are structural (locked,
   walkable); raised tiles are trim (FLAG_DECOR). Every part lies on S: its underside DECK_T over S or more, its top
   dims.skin_up() at most.
@@ -77,8 +79,10 @@ import math
 from typing import Any, Callable, NamedTuple, Optional, Sequence
 
 import seoul_memo
+import seoul_roof_fin_holes as fin_holes
 import seoul_roof_geom as geom
 import seoul_roof_lattice as lattice
+import seoul_roof_ribs_layout as rlay   # its WARN level
 import seoul_roof_skin_corner as corner
 import seoul_rows as rows
 import seoul_stadium_checks as sc
@@ -164,6 +168,7 @@ class Layout(NamedTuple):
     hub_r: float               # the crown cap's radius
     joint_max: float           # the widest head joint opening (at a joint's farther corners)
     joints: list[tuple[float, Point2]]   # every head joint's opening and plan point
+    fin_cut: tuple[fin_holes.Dropped, ...] = ()   # the parts a fin's hole left out (seoul_roof_fin_holes)
 
 
 # --------------------------------------------------------------------------------------------- vectors
@@ -451,15 +456,19 @@ class _Strip(NamedTuple):
         return sum(abs(e[0] * (p[1] - o[1]) - e[1] * (p[0] - o[0])) for o, e in self.edges) / 2 + CLIP_INSET
 
 
-def _edge_ends(strip: _Strip, poly: Sequence[Point2], k: int, c0: float, c1: float) -> Optional[tuple[Point2, Point2]]:
+def _edge_ends(strip: _Strip, poly: Sequence[Point2], k: int, c: tuple[float, float], near: tuple[float, float]
+               ) -> Optional[tuple[Point2, Point2]]:
     """Edge k's first entry and last exit (plan points) over its stretches inside the polygon that overlap the centre's
-    stretch c0..c1 (in the centre's t)."""
+    stretch c (in the centre's t), clamped to c where the edge runs on past near (the centre's stretches before and
+    after: it left the polygon and came back while the edge stayed in), so no end lies over the other's plates."""
     o, e = strip.edges[k]
     found = []
     for s0, s1 in _spans(poly, o, e):
-        p0, p1 = (o[0] + e[0] * s0, o[1] + e[1] * s0), (o[0] + e[0] * s1, o[1] + e[1] * s1)
-        if strip.t_of(p1) >= c0 and strip.t_of(p0) <= c1:
-            found += [p0, p1]
+        ta, tb = strip.t_of((o[0] + e[0] * s0, o[1] + e[1] * s0)), strip.t_of((o[0] + e[0] * s1, o[1] + e[1] * s1))
+        if tb >= c[0] and ta <= c[1]:
+            s0, s1 = (s0 + (c[0] - ta) / _dot(e, strip.d) if ta < near[0] else s0,
+                      s1 - (tb - c[1]) / _dot(e, strip.d) if tb > near[1] else s1)
+            found += [(o[0] + e[0] * s0, o[1] + e[1] * s0), (o[0] + e[0] * s1, o[1] + e[1] * s1)]
     if len(found) == 0:
         return None
     return min(found, key=strip.t_of), max(found, key=strip.t_of)
@@ -537,11 +546,11 @@ def _stretches(strip: _Strip, poly: Sequence[Point2]) -> list[tuple[float, float
     """The stretches of the strip's centre inside the polygon (from t_min), each with its edges' entries and exits
     (None when an edge is never inside over it)."""
     out: list[tuple[float, float, Optional[Ends]]] = []
-    for c0, c1 in _spans(poly, strip.o, strip.d):
-        c0 = max(c0, strip.t_min)
-        if c1 - c0 < MIN_STRETCH:
-            continue
-        e0, e1 = (_edge_ends(strip, poly, k, c0, c1) for k in (0, 1))
+    spans = [(max(c0, strip.t_min), c1) for c0, c1 in _spans(poly, strip.o, strip.d)]
+    spans = [(-math.inf, -math.inf)] + [c for c in spans if c[1] - c[0] >= MIN_STRETCH] + [(math.inf, math.inf)]
+    for n, (c0, c1) in enumerate(spans[1:-1], 1):
+        near = (spans[n - 1][1], spans[n + 1][0])
+        e0, e1 = (_edge_ends(strip, poly, k, (c0, c1), near) for k in (0, 1))
         out.append((c0, c1, None if e0 is None or e1 is None else (e0, e1)))
     return out
 
@@ -950,7 +959,18 @@ def _layout(shell: geom.Shell, d: Any) -> Layout:
     for k in range(len(shell.seats)):
         _courses(lay, k, count)
     _caps(lay, crown)
-    return Layout(lay.out, lay.cells, lay.dropped, crown.hub_r, max((g for g, _ in lay.gaps), default=0.0), lay.gaps)
+    kept, cut = fin_holes.cut(fin_holes.of(shell, d.TOWER_SAMPLES), lay.out, part_corners)
+    if len(cut) > 0:
+        print("%s %s" % (rlay.WARN, fin_holes.warn_line("seoul_roof_skin", cut)))
+    return Layout(kept, lay.cells, lay.dropped, crown.hub_r, max((g for g, _ in lay.gaps), default=0.0), lay.gaps,
+                  tuple(cut))
+
+
+def part_corners(p: SkinPart) -> list[Vec]:
+    """A part's corners (x, y, z) as build writes it (seoul_rows.corners)."""
+    yaw, pitch, roll = angles(p.x_axis, p.y_axis)
+    return rows.corners([p.shape, p.centre[0], p.centre[1], p.centre[2], p.size[0], p.size[1], p.size[2], yaw, pitch,
+                         roll, "", 0, "", 0])
 
 
 # --------------------------------------------------------------------------------------------- build

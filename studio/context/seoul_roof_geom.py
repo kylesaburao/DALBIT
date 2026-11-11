@@ -39,9 +39,14 @@ The parametrisation. S is the deck line (seoul_roof_dims' layers): the top of ev
     R - r) / r for r < R (so near the outline w opens with the distance in from it, whatever R_in is), and 0 past the
     outline. At the return's corners the window reads an R that turns smoothly where R turns a corner, which would
     otherwise crease S along the corner's ray (seoul_roof_window): on the return's first half R eased off E's corner
-    where it points at the root; from the return's middle as far again past J's ray a bridge across J's beak where
-    J's corner points away from the root, blended in with the depth over outline_band, so the window still closes on
-    the outline. K is
+    where it points at the root; a bridge across a corner that points away from the root (a beak), blended in with the
+    depth on the bridge's own depth under R, so the window still closes on the outline and stays open inside it: across
+    J's from the return's middle as far again past J's ray, across E's from as far before E's ray to the return's
+    middle. A beak inside a tower edge (a chain point where R's slope falls, as where SKY GATE's edge steps out) that
+    no bridge spans gets the same bridge, outline_band of arc each side of its ray at its R, or less so it stops at the
+    nearest other bridge, chain end or the tower's spine bearing (so S along the spines stays as it is). Every point of
+    a chain that follows a curve concave toward the root is such a beak, each then bridged; the tower edges' straight
+    stretches and convex arcs have none, so only their true corners are. K is
     eased into K(theta) (a smoothstep) over the first BLEND_STEPS grid steps of w. The triangular weight leaves
     the mean's second derivative in bearing on K's values alone (never its slope, which jumps at the tower edges'
     corners and steps and runs steep at the springs). The outline window spreads what a step in a tower edge's radius
@@ -72,13 +77,13 @@ API
     polygon_area, prism_distance, plan_distance, plan_box and boxes_within (plan_distance's box test); Fan(root,
     chain): a chain's chords by bearing (the tower edges' radius); lift(shell, a, b, n). The plan pieces and boxes
     (convex_pieces, box_around, rect_corners) are seoul_roof_pieces'; the tower edges' chains (slot_edge, chord_clear)
-    seoul_roof_slot's; the outline window's ease and bridge at the return's corners seoul_roof_window's.
+    seoul_roof_slot's; the outline window's ease and bridges seoul_roof_window's.
 """
 from __future__ import annotations
 
 import bisect
 import math
-from typing import NamedTuple, Optional, Sequence
+from typing import Any, NamedTuple, Optional, Sequence
 
 import seoul_roof_window as window
 
@@ -143,6 +148,7 @@ class Seat(NamedTuple):
     deck_z: float
     spine_start: Optional[Point2] = None   # where the spine starts when it doesn't start at the tower edge (a beam)
     members: Sequence[Member] = ()         # the exposed rig members standing in the roof's band (a return lands on one)
+    fins: Optional[Any] = None             # a kit tower's fins (seoul_roof_fin_holes.KitFins): the roof's holes
 
 
 # --------------------------------------------------------------------------------------------- plane helpers
@@ -425,6 +431,8 @@ class Shell:
         self._fans = {id(e.chain): Fan(self.root, e.chain) for e in self.edges}   # by the edges' chains (held)
         self._eases = {k: window.corner_rise(self.edge_radius, r.ray, TANGENT_STEP) for k, r in self._returns.items()}
         self._bridges = {k: b for k in self._returns for b in [self._bridge(k)] if b is not None}
+        self._e_bridges = {k: b for k in self._returns for b in [self._e_bridge(k)] if b is not None}
+        self._tower_bridges = self._find_tower_bridges()
         self.r_in = min(self._grid_radii()) - EPS
         self._table()
 
@@ -662,10 +670,40 @@ class Shell:
             return None
         return window.bridge_of(self.edge_radius, aj - half, aj + half, TANGENT_STEP)
 
+    def _e_bridge(self, k: int) -> Optional[window.Bridge]:
+        """Return k's bridge across E's beak, from as far before E's ray as the return's middle lies past it
+        (seoul_roof_window), or None where E's corner doesn't point away from the root."""
+        ret = self._returns[k]
+        half = ret.width / 2
+        if window.corner_fall(self.edge_radius, ret.ray, TANGENT_STEP) <= 0.0:
+            return None
+        return window.bridge_of(self.edge_radius, ret.ray - half, ret.ray + half, TANGENT_STEP)
+
+    def _find_tower_bridges(self) -> list[window.Bridge]:
+        """A bridge across each beak inside a tower edge (a chain point whose corner points away from the root) that
+        no other bridge spans, as far each side of the corner's ray (seoul_roof_window): outline_band of arc at the
+        corner's R, or less to stop at the nearest other bridge, chain end or the tower's spine bearing."""
+        out = list(self._bridges.values()) + list(self._e_bridges.values())
+        for i, e in enumerate(self.edges):
+            for p in e.chain[1:-1]:
+                a = self.bearing(p)
+                if any(ccw_from(b.start, a) < b.width for b in out):
+                    continue
+                if window.corner_fall(self.edge_radius, a, TANGENT_STEP) <= 0.0:
+                    continue
+                stops = [e.a0, e.a0 + e.span, self.seats[i].spine_angle]
+                stops += [s for b in out for s in (b.start, b.start + b.width)]
+                half = min([self.params.outline_band / self.edge_radius(a)]
+                           + [abs(math.remainder(s - a, TURN)) for s in stops])
+                if half > 0.0:
+                    out.append(window.bridge_of(self.edge_radius, a - half, a + half, TANGENT_STEP))
+        return out[len(self._bridges) + len(self._e_bridges):]
+
     def _window_radius(self, sector: tuple[str, int, float], theta: float, radius: float, r: float) -> float:
         """The R the outline window reads at (theta, r) (theta wrapped; sector(theta)'s, R radius there): R, eased off
-        E's corner over a return's first half and bridged under J's beak (seoul_roof_window)."""
-        for b in self._bridges.values():
+        E's corner over a return's first half and bridged under a beak at E, J or inside a tower edge
+        (seoul_roof_window)."""
+        for b in list(self._bridges.values()) + list(self._e_bridges.values()) + self._tower_bridges:
             off = ccw_from(b.start, theta)
             if off < b.width:
                 return window.blended(radius, b.radius(off), radius - r, self.params.outline_band)

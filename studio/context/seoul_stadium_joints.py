@@ -21,9 +21,11 @@ from seoul_stadium.joints_at, by the towers' data):
 - the exits inside it (exits_of, host): their records and signs stay, carried in the joint's head.
 - the arch towers' spring points (arch_springs): the arch_spring points of the two towers' records, as archive
   angles. The drum's arch springs from those towers' joint edges (seoul_stadium_drum.Arch), not from these.
-- the end screens (screens, answer 106 and Q-T4): each terrace end's arc between its inner and outer points, grown
-  out to the bay lines either side (so no louvre slot beside it stays open), from the terrace's floor to the wall's
-  ring beam in the glazing line. The drum builds them.
+- the end screens (screens, answer 106 and Q-T4; brief 60's collar joint): the joint's whole arc between its end rays
+  (dims.JOINT_HALF_DEG either side of its bearing), grown out to the bay lines either side (so no louvre slot beside
+  it stays open), from the joint record's ring top (R_TOP, the joint beam's top) to the wall's ring beam in the glazing
+  line, so every joint bay behind the tower's joint block stays glazed. The drum builds them; the louvres stop at
+  their floor.
 
 API
 - region(deg), clear_region(deg) and outside_region(deg) -> Region: half-planes (a, b, c), the points with
@@ -48,14 +50,19 @@ API
   here) gives no result: nothing is measured, and tower_lobbies prints the PROVISIONAL line.
 - arch_springs(ctx) -> dict[key, degrees]: the arch_spring of each joint whose tower record has one (its test reads
   it to hold the towers' records to that field).
-- screens(ctx) -> list[Screen]: the end screens, numbered from 1 in dims.GALLERIES' and the ends' order.
+- screens(ctx) -> list[Screen]: the end screens, one per joint, numbered from 1 in dims.GALLERIES' order;
+  screen_over(key, number, deg, top) -> Screen: one joint's (its bearing deg, its floor top in metres).
+- solids(read, decoded) -> list[Solid]: every part of a section as a Solid (its plan hull in studs, z range, source
+  id); hits(solids, polys, z0, z1) -> the solids whose footprint overlaps any of polys by more than SLIVER_AREA
+  between z0 and z1. The towers' joint block checks read the Stadium section through them.
 - checks(ctx, read, decoded) -> list[(bool, str)]: on every part of the section (seoul_rows.reader's): per joint its
   half-angle against s4's and its record's fields, its arc clear from the concourse to the seam between the slab and
   Plan.DOOR_H but for the free-standing jambs and columns, and a LANE_W lane on its bearing from inside the inner wall
-  to the tower's face; per exit inside a joint, a LANE_W lane on its axis the same way; per tower, no part but the
-  jambs (which stand in its lobby) in its ring's outline (the base and the foot ring) or its crescent (the lobby
-  between the seam and its face) below the ring's top; and lobby_checks on seoul_stadium.tower_lobbies(ctx, log)
-  (log, default print, takes its PROVISIONAL line).
+  to the tower's face; per exit inside a joint, a LANE_W lane on its axis the same way; per tower off the kit, no
+  part but the jambs (which stand in its lobby) in its ring's outline (the base and the foot ring) or its crescent
+  (the lobby between the seam and its face) below the ring's top (a kit tower has no foot ring: its joint block
+  and passage stand there, seoul_stadium_wall_joints.block_keys, so log takes a KIT_NOTE line instead); and
+  lobby_checks on seoul_stadium.tower_lobbies(ctx, log) (log, default print, takes its PROVISIONAL line).
 
 Units: archive metres and degrees here; plan studs only through ctx and the joint records (which are plan studs).
 """
@@ -91,6 +98,8 @@ MAX_LISTED = 5
 # the section's names this module reads
 SOURCE_ID = "source_id"                                   # seoul_rows.reader's meta field
 PLAN_DOOR_H = "DOOR_H"                                    # Plan.DOOR_H, the house's door height (studs)
+KIT_NOTE = ("NOTE seoul_stadium_joints: %s (at %s) is a kit tower (brief 60): its joint block and passage stand "
+            "where the foot ring stood, so the ring outline check is skipped")
 
 
 class Concourse(NamedTuple):
@@ -244,18 +253,18 @@ def arch_springs(ctx: Any) -> dict[str, float]:
     return out
 
 
+def screen_over(key: str, number: int, deg: float, top: float) -> Screen:
+    """Joint `key`'s end screen (number from 1) on bearing deg: its end rays grown out to the bay lines, its floor the
+    ring top `top` (metres)."""
+    lo, hi = deg - dims.JOINT_HALF_DEG, deg + dims.JOINT_HALF_DEG
+    k0 = math.floor((lo - dims.RING_PHASE) / dims.BAY_DEG + ANGLE_EPS)
+    k1 = math.ceil((hi - dims.RING_PHASE) / dims.BAY_DEG - ANGLE_EPS) - 1
+    return Screen(key, number, k0, k1, top)
+
+
 def screens(ctx: Any) -> list[Screen]:
-    out: list[Screen] = []
-    for key, deg, _, record in facade.joints_at(ctx):
-        terrace = record[facade.J_TERRACE]
-        z0 = terrace[facade.T_Z] / ctx.studs(1.0)
-        for end in terrace[facade.T_ENDS]:
-            offs = [facade.wrap(facade.archive_angle(ctx, end[f]) - deg) for f in (facade.E_INNER, facade.E_OUTER)]
-            lo, hi = deg + min(offs), deg + max(offs)
-            k0 = math.floor((lo - dims.RING_PHASE) / dims.BAY_DEG + ANGLE_EPS)
-            k1 = math.ceil((hi - dims.RING_PHASE) / dims.BAY_DEG - ANGLE_EPS) - 1
-            out.append(Screen(key, len(out) + 1, k0, k1, z0))
-    return out
+    return [screen_over(key, n, deg, record[facade.J_RING][facade.R_TOP] / ctx.studs(1.0))
+            for n, (key, deg, _, record) in enumerate(facade.joints_at(ctx), start=1)]
 
 
 # --- checks ---------------------------------------------------------------------------------------------------------
@@ -267,7 +276,7 @@ class Solid(NamedTuple):
     source: str
 
 
-def _solids(read: Any, d: dict[str, list[Any]]) -> list[Solid]:
+def solids(read: Any, d: dict[str, list[Any]]) -> list[Solid]:
     import seoul_stadium_drum_checks as dc  # its hull; loaded here, as it imports the drum, which imports this module
 
     meta = rows.FIELDS[rows.KEY_PARTS].index("meta")
@@ -280,7 +289,7 @@ def _solids(read: Any, d: dict[str, list[Any]]) -> list[Solid]:
     return out
 
 
-def _hits(solids: Sequence[Solid], polys: Sequence[Sequence[Point]], z0: float, z1: float) -> list[Solid]:
+def hits(solids: Sequence[Solid], polys: Sequence[Sequence[Point]], z0: float, z1: float) -> list[Solid]:
     """The solids whose footprint overlaps any polygon (convex or not) by more than a sliver, between z0 and z1."""
     boxes = [geom.bbox(q) for q in polys]
     out = []
@@ -359,7 +368,7 @@ def _lane(ctx: Any, solids: Sequence[Solid], walk: Walk, joint: dict[str, Any], 
     if reach is None:
         return (False, "%s: the lane on archive %.2f deg misses the tower's face" % (label, deg))
     rect = facade.radial_rect(ctx, deg, walk.r_in, reach, walk.lane_w)
-    found = _hits(solids, [rect], walk.z0, walk.z1)
+    found = hits(solids, [rect], walk.z0, walk.z1)
     return (len(found) == 0, "%s: a lane %.1f studs wide on archive %.2f deg from inside the inner wall (r %.2f m) "
             "into the lobby to the tower's face (r %.2f m), clear to %.1f studs (in it: %s)" % (
                 label, ctx.studs(walk.lane_w), deg, walk.r_in, reach, walk.z1, _listed(found)))
@@ -383,11 +392,25 @@ def _check_tower(solids: Sequence[Solid], j: facade.Joint, jambs: str) -> Check:
     top."""
     fixed = [s for s in solids if not s.source.startswith(jambs)]
     top = j.record[facade.J_RING][facade.R_TOP] - sc.COPLANAR_TOL
-    in_ring = _hits(fixed, [j.record[facade.J_RING][facade.R_OUTLINE]], -math.inf, top)
-    in_crescent = _hits(fixed, [j.record[facade.J_CRESCENT]], -math.inf, top)
+    in_ring = hits(fixed, [j.record[facade.J_RING][facade.R_OUTLINE]], -math.inf, top)
+    in_crescent = hits(fixed, [j.record[facade.J_CRESCENT]], -math.inf, top)
     return (len(in_ring) == 0 and len(in_crescent) == 0, "%s (at %s): no stadium part but the jambs below its ring's "
             "top (%.1f studs) in its ring outline (%s) or its crescent, the lobby between the seam and its face (%s)"
             % (j.name, j.key, top, _listed(in_ring), _listed(in_crescent)))
+
+
+def _block_keys(ctx: Any) -> set[str]:
+    """The towers' keys whose joint block stands (seoul_stadium_wall_joints.block_keys)."""
+    import seoul_stadium_wall_joints as wall_joints  # loaded here: it imports seoul_stadium, which loads this one
+
+    return wall_joints.block_keys(ctx)
+
+
+def _record_key(record: dict[str, Any]) -> Optional[str]:
+    """A joint record's tower key (s4's J_KEY), None on a stand-in record without one."""
+    import seoul_towers_joint as tower_joint  # its names; loaded here, as the towers' modules read this one
+
+    return record.get(tower_joint.J_KEY)
 
 
 def _free_standing() -> tuple[str, str]:
@@ -411,7 +434,7 @@ def _lobby_checks(ctx: Any, solids: Sequence[Solid], lobbies: Optional[dict[str,
                 j.name, j.key, ", ".join(sorted(lobbies)))))
             continue
         z0, z1 = lobby.z0 + sc.COPLANAR_TOL, lobby.z1 - sc.COPLANAR_TOL
-        found = _hits(solids, [lobby.outline], z0, z1)
+        found = hits(solids, [lobby.outline], z0, z1)
         overlap = sum(_area(geom.clip_convex(lobby.outline, s.hull)) for s in found)
         inside = _area(geom.clip_convex(lobby.outline, edge))
         out.append((len(found) == 0, "%s (at %s): no stadium part at its lobby floor's z (%.2f to %.2f studs) "
@@ -422,23 +445,28 @@ def _lobby_checks(ctx: Any, solids: Sequence[Solid], lobbies: Optional[dict[str,
 
 
 def lobby_checks(ctx: Any, read: Any, d: dict[str, list[Any]], lobbies: Optional[dict[str, Any]]) -> list[Check]:
-    return _lobby_checks(ctx, _solids(read, d), lobbies)
+    return _lobby_checks(ctx, solids(read, d), lobbies)
 
 
 def checks(ctx: Any, read: Any, d: dict[str, list[Any]], log: Optional[facade.Log] = print) -> list[Check]:
-    solids = _solids(read, d)
+    parts = solids(read, d)
     walk = _walk(ctx)
     free = _free_standing()
-    fixed = [s for s in solids if not s.source.startswith(free)]
+    fixed = [s for s in parts if not s.source.startswith(free)]
+    blocked = _block_keys(ctx)
     out: list[Check] = []
     for j in facade.joints_at(ctx):
         out.append(_check_record(j.key, j.deg, j.name, j.record))
         if any(f not in j.record for f in facade.JOINT_FIELDS):
             continue
-        found = _hits(fixed, _arc_pieces(ctx, j.deg), walk.z0, walk.z1)
+        found = hits(fixed, _arc_pieces(ctx, j.deg), walk.z0, walk.z1)
         out.append((len(found) == 0, "%s: its arc clear from the concourse to the seam up to %.1f studs, but for the "
                     "free-standing jambs and columns (in it: %s)" % (j.key, walk.z1, _listed(found))))
-        out.append(_lane(ctx, solids, walk, j.record, "%s's middle" % j.key, j.deg))
-        out += [_lane(ctx, solids, walk, j.record, "%s (in %s)" % (e[0], j.key), e[1]) for e in exits_of(j.deg)]
-        out.append(_check_tower(solids, j, free[0]))
-    return out + _lobby_checks(ctx, solids, facade.tower_lobbies(ctx, log))
+        out.append(_lane(ctx, parts, walk, j.record, "%s's middle" % j.key, j.deg))
+        out += [_lane(ctx, parts, walk, j.record, "%s (in %s)" % (e[0], j.key), e[1]) for e in exits_of(j.deg)]
+        if _record_key(j.record) in blocked:
+            if log is not None:
+                log(KIT_NOTE % (j.name, j.key))
+        else:
+            out.append(_check_tower(parts, j, free[0]))
+    return out + _lobby_checks(ctx, parts, facade.tower_lobbies(ctx, log))

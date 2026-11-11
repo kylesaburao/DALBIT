@@ -16,8 +16,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the site's sibling modules
 from seoul_landscape_geom import (  # noqa: E402
-    MIN_PIECE, band_yrange, box_poly, ccw, clip_all, clip_fit, convex_parts, dist_poly_poly, grow_box, in_poly, overlap,
-    poly_center, strip_reach,
+    BAND_EPS, MIN_PIECE, band_yrange, box_poly, ccw, clip_all, clip_fit, convex_parts, dist_poly_poly, grow_box,
+    in_poly, overlap, poly_center, strip_reach,
 )
 
 SP = runpy.run_path(str(HERE / "seoul_plan.py"), run_name="notmain")     # the plan core (ctx, CHUNK, the landmarks)
@@ -216,9 +216,20 @@ class Site:
         self.north_walk = mirrored + self.north_extra
         self.sky_clear = min(dist_poly_poly(p, [(x, self.north_walk) for x in self.north_run]) for p in sky)
         self.bounds = (edge[2], south, edge[2] + G["reach"], 2 * self.cy - south + self.north_extra)
+        # the ground's run east of the plate's edge under the east tower (district_plan.g_plate_east), within the site's
+        # y band: the lawn, the groves and the walk round the tower's east face run on over it (None: none)
+        east = DP["g_plate_east"]()
+        self.east = None if east is None else (east[0], max(east[1], south), east[2], min(east[3], self.bounds[3]))
         self.walk_w = (bv[1] - bv[0]) / 2 - DP["ST"]["BV"]["half"]   # the boulevard's sidewalk
         self.end_x = district["boulevard_end_x"]
-        self.boulevard = (self.bounds[0], bv[0], self.end_x, bv[1])
+        # the district's boulevard: its roadway and end walk to the paving's end, its walks to where each ends
+        # (boulevard_walk_ends); the forecourt: each walk's strip on from there to the paving's end (None: none)
+        ends, w = district["boulevard_walk_ends"], self.walk_w
+        x0 = self.bounds[0]
+        self.boulevard = [(x0, bv[0], ends[0], bv[0] + w), (x0, bv[0] + w, self.end_x, bv[1] - w),
+                          (x0, bv[1] - w, ends[1], bv[1])]
+        self.forecourt = [(ends[0], bv[0], self.end_x, bv[0] + w) if ends[0] < self.end_x else None,
+                          (ends[1], bv[1] - w, self.end_x, bv[1]) if ends[1] < self.end_x else None]
         self.roads = []
         last = len(self.legs) - 2
         for i, (a, b) in enumerate(zip(self.legs, self.legs[1:])):
@@ -235,7 +246,7 @@ class Site:
         self.yard = tuple(district["yard"])
         self.cuts = [tuple(c) for c in district["plate_cuts"]]
         self.entry_band = box_poly((self.bounds[0] - MAX_PART, bv[0], self.cx, bv[1]))
-        self.district_boxes = [self.boulevard, *self.roads, self.slot]
+        self.district_boxes = [*self.boulevard, *self.roads, self.slot]
         # s5's: the truck ramp's open trench (from the road's end north) and the openings it builds heads on
         self.ramp = tuple(district["ramp"])
         # s5's openings on the site (one inside the drum or another owner's outline isn't the site's)
@@ -279,7 +290,7 @@ class Site:
         # the road's last leg: its band beside the roadway ends short of a service head it meets (dead_end_bands), so
         # the head's walls stand on the site
         self.roads[-1:] = dead_end_bands(self.roads[-1], self.legs[-2:], sr["half"], self.head_boxes)
-        self.district_boxes = [self.boulevard, *self.roads, self.slot]
+        self.district_boxes = [*self.boulevard, *self.roads, self.slot]
         self.lost_doors = []   # (name, why): each head with no face its door clears the other owners on (a FAIL)
         for h in self.heads:
             self.fit_head(h)
@@ -323,6 +334,23 @@ class Site:
         xw = min(top[0] + D["link"] / 4, max(p[0] for p in sky) - D["link"] / 4)
         reach = D["path"] / 2 + D["pad"]
         return xw, (xw - reach, self.east_x + reach)
+
+    def east_x1(self, y0, y1):
+        """The grounds' east edge over the band y0..y1: the ground's run east (Site.east) where the band lies within
+        its y range, else the bounds'."""
+        e = self.east
+        return e[2] if e is not None and e[1] - BAND_EPS <= y0 and y1 <= e[3] + BAND_EPS else self.bounds[2]
+
+    def inside(self, p, margin=0.0):
+        """Whether plan point p lies on the grounds (the bounds, or the ground's run east, Site.east), at least margin
+        in from their outer edges."""
+        x0, y0, x1, y1 = self.bounds
+        rects = [self.bounds] + ([(x0, self.east[1], self.east[2], self.east[3])] if self.east is not None else [])
+        return any(r[0] + margin <= p[0] <= r[2] - margin and r[1] + margin <= p[1] <= r[3] - margin for r in rects)
+
+    def areas(self):
+        """The grounds as rects that tile them: the bounds and the ground's run east (Site.east) when there is one."""
+        return [self.bounds] + ([self.east] if self.east is not None else [])
 
     def tower_of(self, poly):
         """The name of the tower whose footprint poly is."""

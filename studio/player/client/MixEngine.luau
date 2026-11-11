@@ -1,0 +1,318 @@
+--!strict
+-- MixEngine: the hall player DJ's audio on this client (docs/detail-notes/61/dj-workflow.md section 3). While
+-- ReplicatedStorage[MixNames.State.Name] (the HallMix Configuration) exists, it builds a local copy of both decks and
+-- keeps it on the state: per deck an AudioPlayer, AudioPitchShifter, AudioEqualizer, low-pass and high-pass AudioFilter,
+-- channel AudioFader and crossfader AudioFader, the last wired to what the hall zone's player is wired to (MusicFade.outputs),
+-- so the MusicRooms fader still scales the mix. No Configuration: nothing is built and the hall's own music is untouched.
+-- The rules are MixAudioRules (pure); this module is the Roblox glue: it applies them when an attribute changes and on a
+-- Listener.CheckSeconds tick that lives as long as the scope. The chain sits in a local Folder under SoundService; nothing
+-- here replicates.
+--   MixEngine.start(scope)                  watch for the Configuration and run for the scope's life
+--   MixEngine.setHeadphone(deck, on, level) PHONES for a deck, local to this client: it is heard only while this player
+--                                           owns the deck and it is on, as a branch from the shifter's output (after the
+--                                           key-lock shifter, before the equalizer) to an AudioDeviceOutput at level 0..1
+--   MixEngine.errorAttribute(deck)          the attribute on the local Player holding that deck's error in ms (this copy's
+--                                           TimePosition minus the target, set each tick while the deck plays and cleared
+--                                           when it stops): what the two-client sync check reads
+-- ModuleScript at ReplicatedStorage.DalbitPlayer.MixEngine. Mirror of studio/player/client/MixEngine.luau in the project
+-- folder. Started by MixAudio.client.luau.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
+
+local Kit = require("../DalbitShared/Kit")
+local MixAudioRules = require("../DalbitMix/MixAudioRules")
+local MixConfig = require("../DalbitMix/MixConfig")
+local MixNames = require("../DalbitMix/MixNames")
+local MixState = require("../DalbitMix/MixState")
+local MusicFade = require("../DalbitSound/MusicFade")
+local MusicState = require("../DalbitSound/MusicState")
+local Scope = require("../DalbitShared/Scope")
+
+local MixEngine = {}
+
+local WARN = "DalbitPlayer.MixEngine: "
+local READY = "IsReady" -- Roblox's property name on an AudioPlayer
+local ASSET_URI = "rbxassetid://" -- an uploaded asset's content URI, before its id
+local Node, Action = MixAudioRules.Names.Node, MixAudioRules.Action
+
+type Chain = {
+	player: AudioPlayer,
+	shifter: AudioPitchShifter,
+	low: AudioEqualizer,
+	lowpass: AudioFilter,
+	highpass: AudioFilter,
+	channel: AudioFader,
+	crossfader: AudioFader,
+	track: string,
+	level: number,
+	phones: { fader: AudioFader, out: AudioDeviceOutput }?,
+}
+
+function MixEngine.errorAttribute(deck: string): string
+	return MixNames.Attr.key(deck, MixAudioRules.Names.ErrorAttribute)
+end
+
+local function phonesAttribute(deck: string): string
+	return MixNames.Attr.key(deck, MixAudioRules.Names.PhonesAttribute)
+end
+
+local function phonesLevelAttribute(deck: string): string
+	return MixNames.Attr.key(deck, MixAudioRules.Names.PhonesLevelAttribute)
+end
+
+function MixEngine.setHeadphone(deck: string, on: boolean, level: number)
+	local player = Players.LocalPlayer
+	if table.find(MixNames.Deck.Ids, deck) == nil or level ~= level then
+		warn(WARN .. "setHeadphone ignored: no deck " .. tostring(deck) .. " or a NaN level")
+		return
+	end
+	player:SetAttribute(phonesLevelAttribute(deck), math.clamp(level, 0, 1))
+	player:SetAttribute(phonesAttribute(deck), on)
+end
+
+-- an instance named and parented last, handed back with its own type
+local function placed<T>(item: T & Instance, name: string, parent: Instance): T
+	item.Name = name
+	item.Parent = parent
+	return item
+end
+
+-- a wire from source to target, parented to `home` (an instance of ours, so it goes when ours does)
+local function wire(source: Instance, target: Instance, home: Instance)
+	local w = Instance.new("Wire")
+	w.SourceInstance = source
+	w.TargetInstance = target
+	w.Parent = home
+end
+
+local function build(id: string, folder: Folder, windowSize: Enum.AudioWindowSize): Chain
+	local deck = placed(Instance.new("Folder"), id, folder)
+	local chain: Chain = {
+		player = placed(Instance.new("AudioPlayer"), Node.Player, deck),
+		shifter = placed(Instance.new("AudioPitchShifter"), Node.Shifter, deck),
+		low = placed(Instance.new("AudioEqualizer"), Node.Equalizer, deck),
+		lowpass = placed(Instance.new("AudioFilter"), Node.Lowpass, deck),
+		highpass = placed(Instance.new("AudioFilter"), Node.Highpass, deck),
+		channel = placed(Instance.new("AudioFader"), Node.Channel, deck),
+		crossfader = placed(Instance.new("AudioFader"), Node.Crossfader, deck),
+		track = MixNames.Encoding.NoTrack,
+		level = 1,
+		phones = nil,
+	}
+	chain.player.Looping = false
+	chain.shifter.WindowSize = windowSize
+	chain.low.MidRange = NumberRange.new(MixConfig.Audio.EqMid.Min, MixConfig.Audio.EqMid.Max)
+	for _, filter in { chain.lowpass, chain.highpass } do
+		filter.Q = MixConfig.Audio.FilterQ
+	end
+	local order: { Instance } =
+		{ chain.player, chain.shifter, chain.low, chain.lowpass, chain.highpass, chain.channel, chain.crossfader }
+	for i = 1, #order - 1 do
+		wire(order[i], order[i + 1], order[i + 1])
+	end
+	return chain
+end
+
+local function filterType(name: string): Enum.AudioFilterType?
+	return Enum.AudioFilterType:FromName(name)
+end
+
+-- the nodes set from a target and its playback
+local function setNodes(chain: Chain, target: MixAudioRules.DeckTarget, playback: MixAudioRules.Playback)
+	chain.player.PlaybackSpeed = playback.rate
+	chain.shifter.Pitch = playback.pitch
+	chain.low.LowGain, chain.low.MidGain, chain.low.HighGain = target.eq.lowDb, target.eq.midDb, target.eq.highDb
+	chain.lowpass.Bypass, chain.lowpass.Frequency = target.lowpass.bypass, target.lowpass.hz
+	chain.highpass.Bypass, chain.highpass.Frequency = target.highpass.bypass, target.highpass.hz
+	chain.channel.Volume = playback.volume
+	chain.crossfader.Volume = target.crossGain
+end
+
+function MixEngine.start(scope: Scope.Scope)
+	local windowSize = Enum.AudioWindowSize:FromName(MixConfig.KeyLock.WindowSize)
+	local lowType, highType =
+		filterType(MixConfig.Audio.FilterTypes.Lowpass), filterType(MixConfig.Audio.FilterTypes.Highpass)
+	if windowSize == nil or lowType == nil or highType == nil then
+		warn(WARN .. "MixConfig names an unknown shifter window or filter type; the hall mix is not built")
+		return
+	end
+	local zone = MusicState.watch(MixConfig.Audio.HallZone)
+	scope:add(zone.destroy)
+	local warned: { [string]: boolean } = {}
+	local function warnOnce(reason: string)
+		if not warned[reason] then
+			warned[reason] = true
+			warn(WARN .. reason)
+		end
+	end
+
+	local session: Scope.Scope? = nil -- the built chain's lifetime: ends when the Configuration goes
+	local function run(config: Instance)
+		local mine = Scope.new()
+		session = mine
+		local folder = placed(Instance.new("Folder"), MixAudioRules.Names.Container, SoundService)
+		mine:add(folder)
+		local chains: { [string]: Chain } = {}
+		for _, id in MixNames.Deck.Ids do
+			chains[id] = build(id, folder, windowSize)
+			chains[id].lowpass.FilterType, chains[id].highpass.FilterType = lowType, highType
+		end
+		local hallPlayer: AudioPlayer? = nil
+		local outputs: { Instance } = {}
+		-- the crossfaders are wired to the hall player's targets, again when its player or a target changes
+		local function route()
+			local hall = zone.player()
+			if hall == nil then
+				warnOnce("the hall zone's player isn't on this client; the mix is not heard until it is")
+				return
+			end
+			local intact = hall == hallPlayer
+			for _, target in outputs do
+				intact = intact and target.Parent ~= nil
+			end
+			if intact then
+				return
+			end
+			hallPlayer, outputs = hall, MusicFade.outputs(hall)
+			for _, chain in chains do
+				for _, w in chain.crossfader:GetChildren() do
+					w:Destroy()
+				end
+				for _, target in outputs do
+					wire(chain.crossfader, target, chain.crossfader)
+				end
+			end
+		end
+		local function phones(id: string, chain: Chain, owned: boolean)
+			local local_ = Players.LocalPlayer
+			local on = owned and local_:GetAttribute(phonesAttribute(id)) == true
+			if on and chain.phones == nil then
+				local fader = placed(Instance.new("AudioFader"), Node.Phones, chain.shifter)
+				local out = placed(Instance.new("AudioDeviceOutput"), Node.PhonesOut, fader)
+				out.Player = local_
+				wire(chain.shifter, fader, fader)
+				wire(fader, out, out)
+				chain.phones = { fader = fader, out = out }
+			elseif not on and chain.phones ~= nil then
+				chain.phones.fader:Destroy()
+				chain.phones = nil
+			end
+			local level = local_:GetAttribute(phonesLevelAttribute(id))
+			if chain.phones ~= nil then
+				chain.phones.fader.Volume = if type(level) == "number" then level else MixConfig.Audio.HeadphoneLevel
+			end
+		end
+		-- one deck: its track, its transport against the target, its nodes, its error
+		local function deckStep(id: string, chain: Chain, target: MixAudioRules.DeckTarget, owned: boolean)
+			local local_ = Players.LocalPlayer
+			if target.track ~= chain.track then
+				local asset = Kit.Sound.Assets[target.track]
+				chain.track = target.track
+				chain.player:Stop()
+				if asset ~= nil then
+					chain.player.Asset = ASSET_URI .. asset.id
+					chain.level = asset.volume
+				else
+					chain.player.Asset = ""
+					if target.track ~= MixNames.Encoding.NoTrack then
+						warnOnce(
+							"deck "
+								.. id
+								.. " has track "
+								.. target.track
+								.. ", which Kit.Sound.Assets doesn't list; it stays silent"
+						)
+					end
+				end
+			end
+			local decision = MixAudioRules.sync(chain.player.TimePosition, target)
+			setNodes(chain, target, MixAudioRules.playback(target, decision, chain.level))
+			phones(id, chain, owned)
+			local ready = chain.player.IsReady and chain.player.TimeLength > 0
+			if not ready or target.track == MixNames.Encoding.NoTrack then
+				local_:SetAttribute(MixEngine.errorAttribute(id), nil)
+				return
+			end
+			if target.playing and target.position < chain.player.TimeLength then
+				if not chain.player.IsPlaying then
+					chain.player.TimePosition = target.position
+					chain.player:Play()
+				elseif decision.action == Action.Seek then
+					chain.player.TimePosition = decision.seekTo :: number
+				end
+				local_:SetAttribute(MixEngine.errorAttribute(id), decision.errorMs)
+				return
+			end
+			if chain.player.IsPlaying then
+				chain.player:Stop()
+			end
+			if decision.action == Action.Seek then
+				chain.player.TimePosition = decision.seekTo :: number
+			end
+			local_:SetAttribute(MixEngine.errorAttribute(id), nil)
+		end
+		local function apply()
+			local state, bad = MixState.decode(config:GetAttributes())
+			if state == nil then
+				warnOnce("the HallMix state is unreadable (" .. tostring(bad) .. "); the mix keeps its last settings")
+				return
+			end
+			route()
+			local durations: { [string]: number } = {}
+			for id, chain in chains do
+				if chain.player.TimeLength > 0 then
+					durations[id] = chain.player.TimeLength
+				end
+			end
+			local targets = MixAudioRules.targets(state, workspace:GetServerTimeNow(), durations)
+			for id, chain in chains do
+				deckStep(id, chain, targets[id], state.decks[id].owner == Players.LocalPlayer.UserId)
+			end
+		end
+		mine:add(config.AttributeChanged:Connect(apply))
+		for _, id in MixNames.Deck.Ids do
+			for _, name in { phonesAttribute(id), phonesLevelAttribute(id) } do
+				mine:add(Players.LocalPlayer:GetAttributeChangedSignal(name):Connect(apply))
+			end
+		end
+		for _, chain in chains do
+			mine:add(chain.player:GetPropertyChangedSignal(READY):Connect(apply))
+		end
+		mine:add(config.Destroying:Connect(function()
+			mine:clean()
+			session = nil
+		end))
+		local alive = true
+		mine:add(function()
+			alive = false
+		end)
+		apply()
+		task.spawn(function()
+			while alive do
+				task.wait(MixConfig.Listener.CheckSeconds)
+				if alive then
+					apply()
+				end
+			end
+		end)
+	end
+
+	local function watchFor(child: Instance)
+		if child.Name == MixNames.State.Name and session == nil then
+			run(child)
+		end
+	end
+	scope:add(ReplicatedStorage.ChildAdded:Connect(watchFor))
+	scope:add(function()
+		if session ~= nil then
+			session:clean()
+		end
+	end)
+	local existing = ReplicatedStorage:FindFirstChild(MixNames.State.Name)
+	if existing ~= nil then
+		run(existing)
+	end
+end
+
+return table.freeze(MixEngine)

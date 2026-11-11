@@ -28,13 +28,15 @@ What it lays, for mouth k with a return [E, J] (Shell.return_edge), A the mouth'
   strips about every LIGHT_PITCH (seoul_roof_edges._nearest); uplight housings on its inner face, about
   dims.UPLIGHT_PITCH apart at (q + 1/2) L / n along the length.
 - The return's light band (line_band): the line's centre line ends and underside height, its half-width and depth,
-  the one value SKY GATE's bearers read to keep the line running through their channels.
+  each grown to hold its fills at E, the one value SKY GATE's bearers read to keep the line and its fills running
+  through their channels.
 
 API
     Return(k, name, tower, ends, lengths, joints, strips, fills, at, lit, uplights, length): the return's plan,
       fields as seoul_roof_edges.Mouth's (ends the plate at J alone, joints the station at E). The arrival Mouth's
       strips run past its lengths: the light line under its springer at E follows them.
-    arrival(shell, k, dims, shoes) -> (Mouth, Return); LineBand(a, b, under, half_w, depth); line_band(ret, dims).
+    arrival(shell, k, dims, shoes) -> (Mouth, Return); LineBand(a, b, under, half_w, depth); line_band(ret, dims);
+      wedge_points(wd) -> a glow wedge's or pad's six corners.
     runs(shell, dims, shoes) -> ([Mouth] per seat, [Return]): seoul_roof_edges' mouths, a mouth with a return laid
       with it (arrival).
 """
@@ -69,7 +71,7 @@ class Return(NamedTuple):
 
 class LineBand(NamedTuple):
     """The return's light line as one band: its centre line's two ends (at its underside, on the strip's middle), its
-    underside height, half its width and its depth under the beam (EDGE_LIGHT_T)."""
+    underside height, half its width and its depth (the strips' EDGE_LIGHT_T, each grown to hold the fills)."""
     a: Vec
     b: Vec
     under: float
@@ -270,9 +272,25 @@ def _mouth_part(shell: geom.Shell, k: int, keys: tuple[str, str], run: tuple[lis
     return edges.Mouth(k, name, (first, meet), lengths, joints, line[0], line[1], at, lit, ups, total, shoe_at, wins)
 
 
+def wedge_points(wd: Wedge) -> list[Vec]:
+    """A glow wedge's or pad's six corners: its triangle r, u, f on either face, thick apart."""
+    across = edges._unit(edges._cross(edges._sub(wd.u, wd.r), edges._sub(wd.f, wd.r)))
+    return [edges._add(q, edges._mul(across, s * wd.thick / 2)) for q in (wd.r, wd.u, wd.f) for s in (-1.0, 1.0)]
+
+
 def line_band(ret: Return, dims: Any) -> LineBand:
-    """The return's light line as one band (LineBand): from its first strip's start to its last strip's end."""
+    """The return's light line as one band (LineBand): from its first strip's start to its last strip's end, run on
+    past either end, widened and lowered as far as its fills (the glow wedges and pads closing its bend at E) reach,
+    so the bearer's channel clears them as it clears the strips."""
     a, b = ret.strips[0][0], ret.strips[-1][1]
     half = dims.EDGE_LIGHT_T / 2
-    return LineBand(edges._sub(a, (0.0, 0.0, half)), edges._sub(b, (0.0, 0.0, half)), min(a[2], b[2]) - half,
-                    dims.EDGE_LIGHT_W / 2, dims.EDGE_LIGHT_T)
+    u = edges._unit((b[0] - a[0], b[1] - a[1], 0.0))
+    left = (-u[1], u[0], 0.0)
+    pts = [edges._sub(q, a) for wd in ret.fills for q in wedge_points(wd)]
+    along = [edges._dot(q, u) for q in pts]
+    s0, s1 = min([0.0] + along), max([math.dist(a[:2], b[:2])] + along)
+    half_w = max([dims.EDGE_LIGHT_W / 2] + [abs(edges._dot(q, left)) for q in pts])
+    under = min([min(a[2], b[2]) - half] + [a[2] + q[2] for q in pts])
+    top = max([max(a[2], b[2]) + half] + [a[2] + q[2] for q in pts])
+    return LineBand((a[0] + u[0] * s0, a[1] + u[1] * s0, a[2] - half),
+                    (a[0] + u[0] * s1, a[1] + u[1] * s1, b[2] - half), under, half_w, top - under)
