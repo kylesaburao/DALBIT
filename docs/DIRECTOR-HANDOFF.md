@@ -23,7 +23,16 @@ passed and the backups are deleted (detail in brief 59). The user restarted MOON
 TestPlace3 is still not open, and its serve 34875 is up. No work in flight. b1, b2 and b3 are idle; their area files are
 current (b2's bbeec4dc, w1's a63712f5). Next: wait for the user's next phase.
 
-**In discussion (no brief yet): the three towers' redesign** (the user, 2026-11-10: unify the towers with the
+**Brief 60 (the tower redesign) started 2026-11-10** (`docs/prompts/60-tower-redesign.md`, 535a869b). The user chose
+fresh builders; the old b1, b2 and b3 wound down (area files 6d86561b, bf6b5541, ae26bc5b). The fresh builders aren't
+registered by name, so they are messaged by id:
+- b1, GUST, TestPlace: a1b81caae02d28765;
+- b2, the shared kit then SKY GATE, the roof seats and the site, TestPlace2: a66719d0c5ec26c3a;
+- b3, NEEDLE, the forks' and tie's re-landing and the collars, TestPlace3: a66440fa0389fec1a.
+All three test checkouts were at main 535a869b, and all four places were open and connected. Next: b2's kit plan and
+sample bay, then the user's acceptance, then the towers in parallel.
+
+**The design discussion that led to brief 60 (now recorded in the brief):** (the user, 2026-11-10: unify the towers with the
 stadium's design language; "remain bold"; "thick and chunky super massive"; the build came out generic against the
 reference image). Answers so far:
 - stone-dominant skin, with glass set deep between thick stone piers;
