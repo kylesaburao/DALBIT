@@ -32,7 +32,9 @@ API
           rig       every rig envelope inside the outline but the trusses (the spines replace them) and answer 137's
                     dropped beams (dims.DROPPED_RIG, an INFO line while they are there), and every show fixture, at
                     least dims.FIXTURE_CLEAR under the underside;
-                    an exposed member (s3's Exposed field, at a tower's face beside the seats) at least dims.BEAM_GAP
+                    an exposed member (s3's Exposed field, at a tower's face beside the seats) at least dims.BEAM_GAP;
+                    a member its tower houses (housed_ids: the roof runs under it to the tower's stone, the director's
+                    call A) instead with the roof's top (S plus skin_up) that clearance under its underside
           seats     each spring's end box and shoe (seoul_towers_roof_seat.shoes(ctx)) at least
                     dims.BEAM_GAP from every rig envelope but the trusses and the dropped beams (beam 002 included);
                     a member-landing spring's shoe sits on its member's envelope (answer 142: the one holding the
@@ -42,6 +44,8 @@ API
         line's boxes; seoul_roof_checks' seat zones).
     terrace_of(tables, key) -> (its ends' points, floor z) or None; terrace_outline_of(tables, key) -> (its ledge's
         outline, floor z) or None: a tower's Terraces row (seoul_roof_checks' terrace region).
+    housed_ids(ctx, envelopes) -> frozenset of rig envelope Ids whose columns their towers house (the rig rules'
+        HOUSED columns, and a tower's collecting beams when every one of its columns is).
 """
 from __future__ import annotations
 
@@ -353,14 +357,44 @@ def _rig_need(e: dict[str, Any]) -> float:
     return dims.BEAM_GAP if EXPOSED in e else dims.FIXTURE_CLEAR
 
 
-def _rig_clear(tables: dict[str, Any], ins: Any, depth: float, envelopes: list[dict[str, Any]]) -> list[Check]:
-    s, role = ins.shell, _truss_role()
-    worst_env, worst_fx = (math.inf, 0.0, 0.0, ""), (math.inf, "")
+def housed_ids(ctx: Any, envelopes: Sequence[dict[str, Any]]) -> frozenset:
+    """The rig envelopes whose columns their towers house (seoul_towers_venue_checks.RIG_RULES, HOUSED over every
+    rule covering them): each such column, and each collecting beam of a tower (tower_of) all of whose columns are."""
+    import seoul_towers as towers_mod   # lazily: the tower modules read the roof back
+    import seoul_towers_venue_checks as venue
+
+    records = towers_mod.tower_records(ctx)
+    roles = (venue.PR.ENVELOPE_COLUMN, venue.PR.ENVELOPE_BEAM)
+    by_tower: dict[str, list[dict[str, Any]]] = {}
+    for e in envelopes:
+        if e[E_ROLE] in roles:
+            by_tower.setdefault(venue.tower_of(e[E_C][:2], records)["key"], []).append(e)
+    out: set[str] = set()
+    for key, mine in by_tower.items():
+        columns = [e for e in mine if e[E_ROLE] == venue.PR.ENVELOPE_COLUMN]
+        housed = {e[E_ID] for e in columns
+                  if len(venue.rules_for(e, key)) > 0 and all(r.mode == venue.HOUSED for r, _, _ in
+                                                              venue.rules_for(e, key))}
+        out |= housed
+        if len(columns) > 0 and len(housed) == len(columns):
+            out |= {e[E_ID] for e in mine if e[E_ROLE] == venue.PR.ENVELOPE_BEAM}
+    return frozenset(out)
+
+
+def _rig_clear(ctx: Any, tables: dict[str, Any], ins: Any, depth: float, envelopes: list[dict[str, Any]]
+               ) -> list[Check]:
+    s, role, housed = ins.shell, _truss_role(), housed_ids(ctx, envelopes)
+    worst_env, worst_fx, worst_in = (math.inf, 0.0, 0.0, ""), (math.inf, ""), (math.inf, 0.0, 0.0, "")
     for e in _kept(envelopes):
         if e[E_ROLE] == role or not s.inside(e[E_C][0], e[E_C][1]):
             continue
         pts = _box_corners(e[E_C], e[E_S], e[E_YAW]) + [(e[E_C][0], e[E_C][1])]
-        clear, need = _under(s, pts, e[E_C][2] + e[E_S][2] / 2, depth), _rig_need(e)
+        need = _rig_need(e)
+        if e[E_ID] in housed:   # the roof runs under it: its top that clearance under the member's underside
+            under = e[E_C][2] - e[E_S][2] / 2 - max(s.height(*p) + dims.skin_up() for p in pts)
+            worst_in = min(worst_in, (under - need, under, need, e[E_ID]))
+            continue
+        clear = _under(s, pts, e[E_C][2] + e[E_S][2] / 2, depth)
         worst_env = min(worst_env, (clear - need, clear, need, e[E_ID]))
     for f in tables.get(PRODUCTION, {}).get(FIXTURES, []):
         p, size = f[FX_POS], f[FX_SIZE]
@@ -375,7 +409,10 @@ def _rig_clear(tables: dict[str, Any], ins: Any, depth: float, envelopes: list[d
     else:
         rig = (worst_env[0] >= 0.0, "roof over the rig: least %.1f studs over %s (at least %g)"
                % (worst_env[1], worst_env[3], worst_env[2]))
-    return [rig,
+    under = [] if worst_in[3] == "" else [
+        (worst_in[0] >= 0.0, "roof under the rig its towers house (housed_ids): its top least %.1f studs under %s's "
+         "underside (at least %g)" % (worst_in[1], worst_in[3], worst_in[2]))]
+    return [rig] + under + [
             (worst_fx[0] >= dims.FIXTURE_CLEAR, "roof over the show's fixtures: least %.1f studs over %s (at least %g)"
              % (worst_fx[0], worst_fx[1], dims.FIXTURE_CLEAR))]
 
@@ -453,5 +490,5 @@ def checks(ctx: Any, tables: dict[str, Any], ins: Any, springs: list[dict[str, A
     return (_heights(ctx, ins, springs) + _springs_on_faces(ins, springs) + _soffit_lines(ctx, ins, springs)
             + _tower_clear(ins, depth) + _fins(ctx, ins, depth) + _terraces(tables, ins, depth)
             + _rings(tables, ins, spines, depth)
-            + _dropped(envelopes) + _rig_clear(tables, ins, depth, envelopes) + _seats(ctx, ins, springs, envelopes)
+            + _dropped(envelopes) + _rig_clear(ctx, tables, ins, depth, envelopes) + _seats(ctx, ins, springs, envelopes)
             + _estimate(ins))
