@@ -16,7 +16,8 @@ API
     tier(sink, centre, w, z0, z1, *, accent, turn_deg=0.0) -> TierOut: a regular stone octagon (STONE, structural)
         w across its flats from z0, carrying its roof stone (seoul_towerkit_roofstone.roof_stone on the octagon's
         Shape, main and chamfer faces alternating, proj CROWN_ROOF_PROJ, lifted corners, its lip in `accent`, the
-        tower's accent metal) within the tier's own height, its underside at z1 - ROOF_STONE_T and its flat top at z1,
+        tower's accent metal) within the tier's own height, its underside at z1 - ROOF_STONE_T and its flat top at z1
+        (at the octagon and on the level runs; its lifted corners rise ROOF_LIFT above, still ROOF_STONE_T thick),
         flush with the octagon's flat top, so the tier keeps its given heights and the next tier or the finial stands
         on z1 at its full height. turn_deg (an addition to kit.md) turns the octagon with its shaft. ValueError when
         the tier is no taller than its roof stone.

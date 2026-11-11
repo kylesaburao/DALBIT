@@ -35,10 +35,12 @@ API
     core_margins(form, core, zs) -> [(z, margin)]: per height the least depth of the core's corners inside the form's
         inner outline there (negative: a corner past the glass)
     check_heights(it, form) -> [z]: the stops' heights, then each block's foot and middle (the junction's included)
-    column_fits(ctx, it) -> [ColumnFit]: per megacolumn standing in GUST (the rig's portal columns with no Exposed
-        tower, seoul_production_rigtable.EXPOSED: answer 90's columns inside the tower), from rig_envelopes, never
-        typed, each housed first in the collar, then in its pilaster (seoul_tower_gust.pilasters; ValueError for a
-        column with no pilaster):
+    gust_columns(envelopes, collar) -> {id: [envelope]}: the megacolumns standing in GUST: the rig's portal columns
+        (shaft and foot) with a plan corner inside the collar's outer edge, GUST's footprint at the street (answer 90's
+        columns inside the tower), so a column GUST doesn't house shows up here as one with no pilaster
+    column_fits(ctx, it) -> [ColumnFit]: per megacolumn standing in GUST (gust_columns on it.collar), from
+        rig_envelopes, never typed, each housed first in the collar, then in its pilaster (seoul_tower_gust.pilasters;
+        ValueError for a column with no pilaster):
         face_clear   the least distance of its shaft's and foot's corners outside block 1 (negative: into the stone)
         collar_in    below the collar's top, the least depth of those corners inside the collar's outer edge
         pilaster_in  from the collar's top up, the least depth of the shaft's corners inside the built stone: the
@@ -287,13 +289,15 @@ def core_margins(form: KF.Form, core: Outline, zs: Sequence[float]) -> list[tupl
 
 
 # ---------------------------------------------------------------------------------------------------- the columns
-def gust_columns(envelopes: Sequence[dict]) -> dict[str, list[dict]]:
-    """GUST's megacolumns' envelopes (shaft and foot) by id: the rig's portal columns with no Exposed tower."""
-    out: dict[str, list[dict]] = {}
+def gust_columns(envelopes: Sequence[dict], collar: Outline) -> dict[str, list[dict]]:
+    """GUST's megacolumns' envelopes (shaft and foot) by id: the rig's portal columns with any plan corner of any of
+    their envelopes inside the collar's outer edge (they stand in GUST's footprint)."""
+    columns: dict[str, list[dict]] = {}
     for env in envelopes:
-        if env[RS.ENV_ROLE] in COLUMN_ROLES and env[RS.ENV_ID].startswith(COLUMN_PREFIX) and RT.EXPOSED_KEY not in env:
-            out.setdefault(env[RS.ENV_ID], []).append(env)
-    return out
+        if env[RS.ENV_ROLE] in COLUMN_ROLES and env[RS.ENV_ID].startswith(COLUMN_PREFIX):
+            columns.setdefault(env[RS.ENV_ID], []).append(env)
+    return {cid: envs for cid, envs in columns.items()
+            if any(RG.point_in_polygon(collar, c) for e in envs for c in RS.box_rect(e))}
 
 
 def pilaster_depth(face: KF.Face, pilaster: Outline, corners: Sequence[Point2]) -> float:
@@ -317,7 +321,7 @@ def column_fits(ctx: Any, it: Interior) -> list[ColumnFit]:
     form = GUST.form(ctx)
     pilasters = {p.column.id: p for p in GUST.pilasters(ctx, form)}
     out = []
-    for cid, envs in sorted(gust_columns(SPD.rig_envelopes(ctx)).items()):
+    for cid, envs in sorted(gust_columns(SPD.rig_envelopes(ctx), it.collar).items()):
         shafts = [e for e in envs if e[RS.ENV_ROLE] == PR.ENVELOPE_COLUMN]
         if len(shafts) != 1:
             raise ValueError(f"seoul_tower_gust_interior: {cid} has {len(shafts)} shaft envelopes, not one")
