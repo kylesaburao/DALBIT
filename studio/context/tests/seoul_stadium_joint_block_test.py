@@ -36,7 +36,9 @@ TOL = 1e-6
 AREA_TOL = 1e-3           # square studs: the crescent's area against its numeric integral
 STEPS = 20000             # the integral's steps across the span
 GALLERY = "GalleryA"      # NEEDLE's joint
-NOTCH = 5.0               # studs: a notch pushed into the collar's outline, making it not convex
+NOTCH = 5.0               # studs: a notch pushed into the shaft's outline, making it not convex
+FIN_W, FIN_D = 60.0, 40.0  # a stand-in wrapped fin's width along its face and its reach out
+AXIS_TOL = 0.01           # a face whose outward normal is this near the bearing or square to it is a main face
 CORNER_TURN = 30.0        # degrees: the shaft turned so its chamfer's corners face the drum between the end rays
 SHOE_H = 3.0              # a stand-in shoe's height: any band inside the block's height
 
@@ -134,17 +136,18 @@ def check_cheeks(ctx: Any, j: JB.Joint) -> None:
 
 
 def check_opening_and_jambs(ctx: Any, j: JB.Joint, pieces: list[list[tuple[float, float]]]) -> None:
-    """Catches an opening at the collar's corners (it would leave collar stone between the rays, in the passage and
-    under the block) or on the wrong face, jambs missing or overlapping the block, or a gap left in the collar band
-    over the opening (the block's part in the band and the jambs fill it exactly)."""
+    """Catches an opening past the collar's corners (the X lattice would stop short of them) or on the wrong face,
+    jambs missing or overlapping the block, or a gap left in the collar band between the rays' reach at the shaft (the
+    block's part in the band and the jambs fill it exactly)."""
     ap = WD.joint_line_apothem(ctx)
     cut = JB.opening(ctx, j)
+    corner = ap * math.tan(math.radians(dims.JOINT_HALF_DEG))
     half = (ap + V.COLLAR_PROUD) * math.tan(math.radians(dims.JOINT_HALF_DEG))
     ends = sorted([local(ctx, j, cut.a), local(ctx, j, cut.b)], key=lambda p: p[1])
-    check(all(abs(x - ap) < TOL for x, _ in ends) and abs(ends[0][1] + half) < TOL and abs(ends[1][1] - half) < TOL
-          and cut.z0 == JB.STREET and abs(cut.z1 - ctx.z(dims.DRUM_TOP)) < TOL,
-          "the opening on the collar's face %.3f wide, the rays' reach at the shaft (%.3f), from the street to %.2f"
-          % (math.dist(cut.a, cut.b), 2 * half, cut.z1))
+    check(all(abs(x - ap) < TOL for x, _ in ends) and abs(ends[0][1] + corner) < TOL
+          and abs(ends[1][1] - corner) < TOL and cut.z0 == JB.STREET and abs(cut.z1 - ctx.z(dims.DRUM_TOP)) < TOL,
+          "the opening on the collar's face corner to corner, %.3f wide (%.3f), from the street to %.2f"
+          % (math.dist(cut.a, cut.b), 2 * corner, cut.z1))
     jambs = JB.jambs(ctx, j)
     want = V.COLLAR_PROUD * V.COLLAR_PROUD * math.tan(math.radians(dims.JOINT_HALF_DEG)) / 2
     overlap = max((area(sc_clip(jb.poly, p)) for jb in jambs for p in pieces), default=0.0)
@@ -177,17 +180,50 @@ def check_bad_placements(ctx: Any) -> None:
         raised = True
     check(raised, "end rays crossing the collar on two edges raise")
     j = needle(ctx)
-    notched = list(j.collar)
+    notched = list(j.shaft)
     mid = ((notched[0][0] + notched[1][0]) / 2, (notched[0][1] + notched[1][1]) / 2)
     inward = math.dist(mid, j.centre)
     notched.insert(1, (mid[0] + (j.centre[0] - mid[0]) * NOTCH / inward,
                        mid[1] + (j.centre[1] - mid[1]) * NOTCH / inward))
     try:
-        JB.cheeks(ctx, j._replace(collar=notched))
+        JB.block_pieces(ctx, j._replace(shaft=notched))
         raised = False
     except ValueError:
         raised = True
-    check(raised, "a collar outline that isn't convex (a fin's wrap) raises")
+    check(raised, "a shaft outline that isn't convex raises")
+
+
+def wrapped(j: JB.Joint) -> JB.Joint:
+    """NEEDLE-like: its collar wrapping three outer fins, a FIN_W by FIN_D bump midway along each main face but the
+    drum's (so its outline is not convex)."""
+    a = math.radians(j.bearing)
+    away = (math.cos(a), math.sin(a))
+    out = []
+    n = len(j.collar)
+    for k in range(n):
+        p, q = j.collar[k], j.collar[(k + 1) % n]
+        out.append(p)
+        length = math.dist(p, q)
+        t = ((q[0] - p[0]) / length, (q[1] - p[1]) / length)
+        nrm = (t[1], -t[0])
+        share = nrm[0] * away[0] + nrm[1] * away[1]
+        if not (share > 1.0 - AXIS_TOL or abs(share) < AXIS_TOL):
+            continue   # the drum face and the chamfers keep no fin
+        m = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
+        for s, d in ((-1, 0.0), (-1, FIN_D), (1, FIN_D), (1, 0.0)):
+            out.append((m[0] + t[0] * s * FIN_W / 2 + nrm[0] * d, m[1] + t[1] * s * FIN_W / 2 + nrm[1] * d))
+    return j._replace(collar=out)
+
+
+def check_wrapped(ctx: Any, j: JB.Joint) -> None:
+    """Catches a wrapped (non-convex) collar refused or read wrongly: three fins wrapped, the drum face's cheeks,
+    opening and jambs stay the plain collar's."""
+    w = wrapped(j)
+    fins = (len(w.collar) - len(j.collar)) // 4
+    same = (JB.cheeks(ctx, w) == JB.cheeks(ctx, j) and JB.opening(ctx, w) == JB.opening(ctx, j)
+            and JB.jambs(ctx, w) == JB.jambs(ctx, j) and JB.block_pieces(ctx, w) == JB.block_pieces(ctx, j))
+    check(fins == 3 and same, "a collar wrapping %d outer fins gives the plain collar's cheeks, opening, jambs and "
+          "block" % fins)
 
 
 def _shoe(ctx: Any, j: JB.Joint, out: float) -> SJ.Solid:
@@ -255,6 +291,7 @@ def main() -> int:
     check_cheeks(ctx, j)
     check_opening_and_jambs(ctx, j, pieces)
     check_bad_placements(ctx)
+    check_wrapped(ctx, j)
     check_checks(ctx, j)
     check_build(ctx, j, pieces)
     if failures:

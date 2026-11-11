@@ -14,21 +14,24 @@ The joint, in plan studs about the drum's centre (ctx.root):
   opening's head, seoul_stadium_dims.JOINT_HEAD, plus the opening's frame, OPENING_FRAME: the neck roof's top) to
   the drum's top (DRUM_TOP, flush with the ring beam's top). It is the passage's lintel. Its two end faces (the
   cheeks) lie on the end rays; outside the collar each runs from the joint line to the collar's corner.
-- The collar's opening: one world rectangle (seoul_towerkit_spec.Cut) on the collar's drum face from the street to
-  DRUM_TOP, as wide as the end rays reach anywhere through the collar's depth (their crossings with the shaft's face,
-  square onto the collar's face), so no collar stone stands between the rays. The tower module passes it to the
-  collar's openings.
-- The jambs: per end ray, the collar stone between the ray and the opening's side (a triangle from the collar's
-  corner on the ray, along the face to the opening's side and back along the ray from the shaft), stone from the
-  street to DRUM_TOP, flush with the collar's face, so the passage under the block (z 0 to JOINT_HEAD) has plain stone
-  jambs along the rays.
+- The collar's drum face: where each end ray first crosses the collar's outline coming from the drum (the outline
+  may be non-convex, wrapping fins or pilasters elsewhere); both rays must cross it on one edge.
+- The collar's opening: one world rectangle (seoul_towerkit_spec.Cut) on that face from the street to DRUM_TOP,
+  corner to corner (where the end rays cross the face), so the collar's X lattice stops at the corners. The tower
+  module passes it to the collar's openings.
+- The jambs: per end ray, the stone between the ray and the line square to the face through the ray's crossing with
+  the shaft's face (a triangle: the collar's corner on the ray, that line's foot on the face, the shaft point), from
+  the street to DRUM_TOP, flush with the collar's face, so the passage under the block (z 0 to JOINT_HEAD) has plain
+  stone jambs along the rays, widening from the corners to the shaft.
 
 API (plan studs; z above the street; polygons counter-clockwise)
     Joint(collar, shaft, centre, bearing): a tower at its joint. bearing is the joint's axis in plan degrees about
         ctx.root (its gallery's, seoul_towers_joint.joint's bearing), not the tower's slid placement bearing. The
-        collar and shaft outlines must be convex at the street (the ray and offset rules read them so); every function
-        below raises ValueError naming the outline when one is not (convex(joint)).
-    convex(joint) -> Joint: the joint with its outlines counter-clockwise, ValueError when one is not convex.
+        shaft's outline must be convex at the street (every function below raises ValueError naming it when not);
+        the collar's may be any simple polygon (a wrapped collar).
+    oriented(joint) -> Joint: its outlines counter-clockwise, ValueError when the shaft's is not convex.
+    collar_hit(collar, origin, deg) -> (distance, edge): where the ray from origin at plan deg first crosses a simple
+        polygon's boundary, and that edge's index (ValueError when it misses).
     end_rays(joint) -> (lo, hi): the end rays' plan degrees.
     block_z(ctx) -> (z0, z1): the block's soffit (the neck's top) and top (DRUM_TOP); joint_head(ctx) -> the passage's
         head (JOINT_HEAD).
@@ -36,8 +39,8 @@ API (plan studs; z above the street; polygons counter-clockwise)
         the joint line or the shaft inside the span. ValueError when a ray finds the shaft at or inside the joint line.
     cheeks(ctx, joint) -> [Cheek(deg, inner, outer)]: per end ray (lo, hi), the cheek's ends: on the joint line and at
         the collar's corner.
-    opening(ctx, joint) -> seoul_towerkit_spec.Cut: the collar's opening (above). ValueError when the two end rays
-        cross the collar's face on different edges.
+    opening(ctx, joint) -> seoul_towerkit_spec.Cut: the collar's opening, corner to corner (above). ValueError when
+        the two end rays cross the collar's face on different edges.
     jambs(ctx, joint) -> [Jamb(deg, poly)]: the jambs' footprints (above), none where a ray is square to the face.
     build(sink, ctx, joint) -> [Parts index]: the block (z block_z) and the jambs (z 0 to DRUM_TOP), PIECE_COLLAR,
         STONE, structural; parts named NAME_BLOCK and NAME_JAMB.
@@ -77,6 +80,7 @@ JOINT_TOL = sc.kit_detail("JOINT_TOL")    # Kit.Detail.JOINT_TOL
 HALF_DEG = dims.JOINT_HALF_DEG            # the end rays' half-angle about the joint's bearing
 STREET = 0.0                              # the street: the collar's foot and the passage's floor
 FLAGS = SR.FLAG_STRUCTURAL
+PARALLEL = 1e-12                          # a ray and an edge whose cross product is under this are parallel
 ROLE = "joint_block"                      # the Meta role and component of the block and jambs
 NAME_BLOCK, NAME_JAMB = "JointBlock", "JointJamb"
 MAX_LISTED = 5
@@ -135,8 +139,30 @@ def _hit(poly: Sequence[Point], root: Point, deg: float, side: int, what: str) -
     return hits[side]
 
 
-def convex(joint: Joint) -> Joint:
-    return joint._replace(collar=geom.convex_ccw(joint.collar, "collar"), shaft=geom.convex_ccw(joint.shaft, "shaft"))
+def oriented(joint: Joint) -> Joint:
+    return joint._replace(collar=ccw(list(joint.collar)), shaft=geom.convex_ccw(joint.shaft, "shaft"))
+
+
+def collar_hit(collar: Sequence[Point], origin: Point, deg: float) -> tuple[float, int]:
+    """The module docstring's collar_hit."""
+    a = math.radians(deg)
+    d = (math.cos(a), math.sin(a))
+    best: tuple[float, int] | None = None
+    n = len(collar)
+    for k in range(n):
+        p, q = collar[k], collar[(k + 1) % n]
+        e = (q[0] - p[0], q[1] - p[1])
+        den = d[0] * e[1] - d[1] * e[0]
+        if abs(den) < PARALLEL:
+            continue
+        w = (p[0] - origin[0], p[1] - origin[1])
+        t = (w[0] * e[1] - w[1] * e[0]) / den
+        u = (w[0] * d[1] - w[1] * d[0]) / den
+        if t >= 0.0 and 0.0 <= u <= 1.0 and (best is None or t < best[0]):
+            best = (t, k)
+    if best is None:
+        raise ValueError("seoul_stadium_joint_block: the ray at %.4f degrees misses the collar" % deg)
+    return best
 
 
 def end_rays(joint: Joint) -> tuple[float, float]:
@@ -160,7 +186,7 @@ def _breaks(ctx: Any, joint: Joint, polys: Sequence[Sequence[Point]]) -> list[fl
 
 def block_pieces(ctx: Any, joint: Joint) -> list[list[Point]]:
     """The module docstring's block_pieces."""
-    joint = convex(joint)
+    joint = oriented(joint)
     root = _root(ctx)
     line = WD.joint_line(ctx)
     out = []
@@ -178,11 +204,11 @@ def block_pieces(ctx: Any, joint: Joint) -> list[list[Point]]:
 
 
 def cheeks(ctx: Any, joint: Joint) -> list[Cheek]:
-    joint = convex(joint)
+    joint = oriented(joint)
     root = _root(ctx)
     line = WD.joint_line(ctx)
     return [Cheek(a, _at(root, a, _hit(line, root, a, 1, "joint line")),
-                  _at(root, a, _hit(joint.collar, root, a, 0, "collar"))) for a in end_rays(joint)]
+                  _at(root, a, collar_hit(joint.collar, root, a)[0])) for a in end_rays(joint)]
 
 
 # ---------------------------------------------------------------------------------------------------- the opening
@@ -198,20 +224,13 @@ def _foot(p: Point, a: Point, b: Point) -> Point:
     return (a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]))
 
 
-def _edge_of(poly: Sequence[Point], p: Point) -> int:
-    """The edge k (poly[k] to poly[k + 1]) of a convex polygon that a point on its boundary lies on: the nearest to
-    it whose ends it lies between."""
-    n = len(poly)
-    on = [k for k in range(n) if 0.0 <= _along(p, poly[k], poly[(k + 1) % n]) <= 1.0]
-    return min(on, key=lambda k: math.dist(p, _foot(p, poly[k], poly[(k + 1) % n])))
-
-
 def _sides(ctx: Any, joint: Joint) -> list[tuple[float, Point, Point, Point]]:
     """Per end ray (lo, hi): (deg, the collar's corner, the opening's side on the face, the shaft's point)."""
-    joint = convex(joint)
+    joint = oriented(joint)
     root = _root(ctx)
-    corners = [(a, _at(root, a, _hit(joint.collar, root, a, 0, "collar"))) for a in end_rays(joint)]
-    edges = {_edge_of(joint.collar, c) for _, c in corners}
+    hits = [(a, collar_hit(joint.collar, root, a)) for a in end_rays(joint)]
+    corners = [(a, _at(root, a, t)) for a, (t, _) in hits]
+    edges = {k for _, (_, k) in hits}
     if len(edges) != 1:
         raise ValueError("seoul_stadium_joint_block: the end rays cross the collar's face on edges %s, not one edge"
                          % sorted(edges))
@@ -226,7 +245,7 @@ def _sides(ctx: Any, joint: Joint) -> list[tuple[float, Point, Point, Point]]:
 
 def opening(ctx: Any, joint: Joint) -> SP.Cut:
     sides = _sides(ctx, joint)
-    return SP.Cut(sides[0][2], sides[1][2], STREET, block_z(ctx)[1])
+    return SP.Cut(sides[0][1], sides[1][1], STREET, block_z(ctx)[1])
 
 
 def jambs(ctx: Any, joint: Joint) -> list[Jamb]:
