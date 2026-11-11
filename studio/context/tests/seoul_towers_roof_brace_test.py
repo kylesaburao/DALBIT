@@ -5,11 +5,12 @@ without a channel (a short stretch past it left open, a channel to the beam's bo
 ends (each wedge square at its corner, its far points on the beam's underside and on the plate), the plates' four caps
 one diameter in, bearer_of without a return, on another tower and without the line's rows (a NOTE), tip_line's band
 row, and on the plan
-core's real ctx a bearer on SKY GATE's nose facet with a line crossing it short of the tip: its geometry, plates and
-channel checks pass and build() lays part_count rows; the nose's plain stretch is too short for its plates to stand on
-E's normal clear of the next facet's shell, so it slides along the facet, the least, while mid a long plain facet it
-doesn't; on the real roof (seoul_roof) SKY GATE's own facade windows, holes and slot are the same with the bearer as
-without it. Run from the repo root:
+core's real ctx a bearer on SKY GATE's nose facet (its record off the kit) with a line crossing it short of the tip: its
+geometry, plates and channel checks pass and build() lays part_count rows; a tip at the nose's corner (its foot the beam
+plate's half width from it) is too near for its plates to stand on E's normal clear of the next facet's shell, so it
+slides along the facet, the least, while mid a long plain facet it doesn't; on the real roof (seoul_roof) SKY GATE's
+own facade windows, holes and slot are the same with the bearer as without it (on a kit tower none, its plates on the
+roof's stone). Run from the repo root:
     python3 studio/context/tests/seoul_towers_roof_brace_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -157,17 +158,33 @@ def shifted(plates, g, d):
             for pl in plates]
 
 
-def check_slide(ctx, tower, b, tip):
-    """The nose's plain stretch is too short for the plates to stand on E's normal clear of the next facet's shell:
-    the bearer slides along the facet, the least (2 SET back toward the corner its plates meet the shell again);
-    on a long plain facet (SLIDE_FACET's middle) it stands on E's normal."""
+def corner_tip(tower):
+    """A stub tip TIP_OUT out from the nose facet, its foot the beam plate's half width (the beam's and SHOE_MARGIN
+    each side) along the facet from the nose's corner: on E's normal its plates reach into the next facet's shell."""
+    z = TIP_DECK - TIP_SECTION[1] - RD.TOWER_EDGE_H / 2
+    poly = ST.envelope(tower, z)
+    a, e = poly[TIP_FACET], poly[(TIP_FACET + 1) % len(poly)]
+    f = ((e[0] - a[0]) / math.dist(a, e), (e[1] - a[1]) / math.dist(a, e))
+    nrm = RS.facet_normals(poly)[TIP_FACET]
+    half = RD.TOWER_EDGE_W / 2 + RS.SHOE_MARGIN
+    return (a[0] + f[0] * half + nrm[0] * TIP_OUT, a[1] + f[1] * half + nrm[1] * TIP_OUT, TIP_DECK)
+
+
+def check_slide(ctx, tower):
+    """A tip at the nose's corner is too near for the plates to stand on E's normal clear of the next facet's shell:
+    the bearer slides along the facet, the least (2 SET back toward the corner its plates meet the shell again), E
+    still over the beam; on a long plain facet (SLIDE_FACET's middle) it stands on E's normal."""
+    tip = corner_tip(tower)
+    b = RB.bearer(tower, tip, TIP_SECTION, [], RD)
     _, _, f, _ = RB._facet(tower, tip, b.top - RD.TOWER_EDGE_H / 2)
     moved = (b.foot[0] - tip[0]) * f[0] + (b.foot[1] - tip[1]) * f[1]
     toward = (-f[0], -f[1]) if moved < 0.0 else f
     back = RB.slide(tower, b.facet, f, shifted(b.plates, toward, -2 * ST.SET))
-    report(moved != 0.0 and RB.slide(tower, b.facet, f, b.plates) == 0.0 and back * moved > 0.0,
-           f"slide: on the nose's stretch the bearer moves {moved:.3f} along facet {b.facet}, the least: clear there, "
-           f"and {back:.3f} more needed {2 * ST.SET} back toward the corner")
+    over, _ = RB.check_geometry(b, {RB.RET_TOWER: TIP_TOWER, RB.RET_POINTS: [tip, tip], RB.RET_SECTION: TIP_SECTION})
+    report(b.facet == TIP_FACET and abs(moved) > EPS and RB.slide(tower, b.facet, f, b.plates) == 0.0
+           and back * moved > 0.0 and over,
+           f"slide: at the nose's corner the bearer moves {moved:.3f} along facet {b.facet}, the least: clear there, "
+           f"and {back:.3f} more needed {2 * ST.SET} back toward the corner; its geometry holds ({over})")
     z = TIP_DECK - TIP_SECTION[1] - RD.TOWER_EDGE_H / 2
     poly = ST.envelope(tower, z)
     a, e = poly[SLIDE_FACET], poly[SLIDE_FACET + 1]
@@ -203,7 +220,7 @@ def check_bearer(ctx):
     for ok, msg in (RB.check_geometry(b, ret), RB.check_plates(ctx, tower, b),
                     RB.check_channel(b, roof.roof_tip_line(ctx))):
         report(ok, msg)
-    check_slide(ctx, tower, b, tip)
+    check_slide(ctx, tower)
     rows = ctx.rows()
     metas = {c: rows.meta(b.id, ST.GROUP, c, b.tower) for c in (RB.BEARER_ROLE, RB.BEARER_BEAM_ROLE)}
     RB.build(rows, b, metas.__getitem__, rows.model("Probe"))
@@ -235,19 +252,25 @@ class NoReturn:
 
 def check_real(ctx):
     """On the real roof, SKY GATE's own facade windows, holes and slot (P_FILLS) and its recess plan are the same with
-    the bearer as without it: the facade outside the bearer's own holes in the recess fill stays as it is."""
+    the bearer as without it: the facade outside the bearer's own holes in the recess fill stays as it is. On a kit
+    tower there is no facade there (no fill, recess or plan, both ways) and the plates stand on the roof's stone, as
+    the brace's own checks hold them (with_stone, check_kit_plates)."""
     tower = next(t for t in ST.tower_records(ctx, sources={k: TL.DESIGN for k in RS.TOWER_KEYS})
                  if t["key"] == TIP_TOWER)
     with_b = RS.seat_plans(ctx, ROOF, [tower], note=False)[0]
     without = RS.seat_plans(ctx, NoReturn(), [tower], note=False)[0]
     b = with_b[RS.P_BEARER]
+    kit = ST.is_kit(tower)
+    bare = all(p[RS.P_FILLS] == [] and p[RS.P_RECESS] is None and p[RS.P_PLAN] is None for p in (with_b, without))
     report(b is not None and without[RS.P_BEARER] is None and with_b[RS.P_FILLS] == without[RS.P_FILLS]
-           and with_b[RS.P_PLAN] == without[RS.P_PLAN],
+           and with_b[RS.P_PLAN] == without[RS.P_PLAN] and (bare or not kit),
            f"real roof: SKY GATE's bearer {None if b is None else b.id}; its own windows "
            f"{[f[RS.P_WINDOW] for f in with_b[RS.P_FILLS]]} (without the bearer "
-           f"{[f[RS.P_WINDOW] for f in without[RS.P_FILLS]]}), holes and slot and its recess plan the same")
+           f"{[f[RS.P_WINDOW] for f in without[RS.P_FILLS]]}), holes and slot and its recess plan the same (a kit "
+           f"tower: {kit}, no facade fill, recess or plan either way: {bare})")
     if b is not None:
-        report(*RB.check_plates(ctx, tower, b))
+        stone = RB.with_stone(ctx, ROOF, tower)
+        report(*(RB.check_kit_plates(stone, b) if RB.KIT_STONE in stone else RB.check_plates(ctx, tower, b)))
 
 
 def main():
