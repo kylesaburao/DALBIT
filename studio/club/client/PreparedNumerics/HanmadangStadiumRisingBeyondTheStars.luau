@@ -3,7 +3,7 @@
 local Types = require("../PreparedSceneData")
 local Family = require("../Show/FamilyDataTypes")
 local deepFreeze = require("./Freeze")
-local scene1: Family.SceneData = require("./SharedFamilyScened8fb484dab825904")
+local scene1: Family.SceneData = require("./SharedFamilyScene92e3b519ae09ac4a")
 local scene2: Family.SceneData = {
 	["breathingCrown"] = {
 		["depth"] = 0.47499999999999998,
@@ -65,7 +65,7 @@ local scene3: Family.SceneData = {
 		["start"] = 0.34999999999999998,
 	},
 }
-local scene4: Family.SceneData = require("./SharedFamilyScene55e16f49bbd9419b")
+local scene4: Family.SceneData = require("./SharedFamilySceneb3e2fbba7a03c788")
 local scene5: Family.SceneData = {
 	["breathingCrown"] = {
 		["depth"] = 0.45000000000000001,
@@ -112,13 +112,13 @@ local scene5: Family.SceneData = {
 		},
 	},
 }
-local scene6: Family.SceneData = require("./SharedFamilyScene2be8d6b015dadc70")
+local scene6: Family.SceneData = require("./SharedFamilyScene60d05598832f14dc")
 local scene7: Family.SceneData = require("./SharedFamilySceneda8f4c53cb9d6412")
-local scene8: Family.SceneData = require("./SharedFamilyScene8041e2e2eb24dc50")
+local scene8: Family.SceneData = require("./SharedFamilySceneeaa970b6b1252228")
 local scene9: Family.SceneData = require("./SharedFamilyScened4f26cfaef5e6ef3")
 local scene10: Family.SceneData = require("./SharedFamilyScene9cee01b7b76d8c50")
-local scene11: Family.SceneData = require("./SharedFamilyScene24384d07c547258d")
-local scene12: Family.SceneData = require("./SharedFamilySceneaaf30ae19df30d22")
+local scene11: Family.SceneData = require("./SharedFamilyScene43fa45cee7dd2b79")
+local scene12: Family.SceneData = require("./SharedFamilyScene418b2b697a2f4fd0")
 local scene13: Family.SceneData = { ["hold"] = true }
 local scene14: Family.SceneData = {
 	["radialCrown"] = {
@@ -129,10 +129,10 @@ local scene14: Family.SceneData = {
 			["radiusZ"] = 221.333,
 		},
 		["rotation"] = 0.03125,
-		["worst"] = 0.47035340266342862,
+		["worst"] = 0.72832657445822635,
 	},
 }
-local scene15: Family.SceneData = require("./SharedFamilyScenea514693d80a3e6ab")
+local scene15: Family.SceneData = require("./SharedFamilyScene0ab86392a2a93eed")
 local scene16: Family.SceneData = { ["hold"] = true }
 local scenes: { [string]: Family.SceneData } = {
 	["afterglow"] = scene1,

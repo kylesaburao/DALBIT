@@ -414,6 +414,35 @@ running until their Rust rewrite reaches byte-identical parity ("Full rewrite pe
 tool). Fixes to an existing tool stay in its language until then. seoul_plan is the one exception to byte parity: it is re-architected during its rewrite (keep-out volumes first, a dependency graph with the cache, local checks, blocking and warning tiers) and switches on the acceptance in brief 62 order item 3 (the user, 2026-11-11). The game's Luau code is unaffected. The procedure,
 quality bar and order: `docs/prompts/62-rust-tooling.md`; owner b4 (`docs/builders/b4-rust.md`).
 
+## Construction architecture (the user, 2026-11-11)
+
+"I want this improved process to be applied to all building scripts now and in the future". Every building script
+follows it: the plan generators (`studio/context/*_plan.py`, `plans/render_plan.py` and their modules), their Rust
+rewrites, and the Luau constructors (`studio/build/Build/*.luau`, the Seoul and context builders). The design and its
+acceptance are in `docs/prompts/62-rust-tooling.md` order item 3.
+
+1. **Keep-out first:** whatever must stay clear (a tower, a column, a rig member, a fixture, a walkway's headroom)
+   reserves its keep-out volume, clearance included, before anything that must clear it is placed; later pieces are cut
+   or placed against those volumes, so a clearance holds by construction. A check that finds a clash is an assertion that
+   should never fire, never the search that finds where to fix.
+2. **Elements with fingerprints:** output is built per element (a tower, a roof bay, a deck run, a district block, a
+   room's furniture group) from named inputs; an element rebuilds only when an input's fingerprint changes, and
+   unchanged elements come from `cache/` ("Computed-result cache"). Tools take `--only <section>` and `--element <id>`.
+3. **Local checks:** a changed element is checked only against its neighbours, through a spatial index; no global
+   all-pairs scan on each run.
+4. **Two tiers:** every check is marked blocking (a player could see it: a gap, a hole, a part through a face, a blocked
+   path) or warning; only blocking FAILs stop a merge or a MOONLIGHT turn.
+5. **The expected diff comes from the elements:** a deploy's expected diff is the list of elements whose fingerprints
+   changed, never a hand-written list.
+6. **No fix-up loops:** a generator never places a piece and then lifts, shifts or trims it in repeated rounds until a
+   check passes; a conflict found that way is fixed at its source, in the keep-out or the placement rule.
+
+**Now:** new building code follows it from its first commit, and a building script that a task changes beyond a fix
+moves to it in that task (a fix to a script whose Rust rewrite is scheduled stays a fix). **Existing scripts** move in
+brief 62's order: seoul_plan first, then district_plan, skygarden_plan, skyceiling_plan, render_plan and the other
+generators, each rewritten in Rust with this architecture. Luau constructors stay Luau (game-side code) and move to
+points 1 to 6 in Luau when a task touches them, with element sums in `Snapshot.luau` as the fingerprints the gates read.
+
 ## Hooks (the user, 2026-11-11)
 
 Project hooks (`.claude/settings.json`, checked in) run `.claude/hooks/guard.py` before every Bash, Edit, Write,

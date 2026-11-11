@@ -19,6 +19,9 @@ roads, Below, the train and the deploy pack, plus GUST and Production (laser_aim
 holds NEEDLE, the roof and the Stadium.
 
 **Brief 60 in flight (2026-11-11 evening).**
+- **NOW: the train is on main 37ce675e (SeoulPlan ea47fef26d93); the Source-size check passed (1257/1257); b2 holds the
+  released MOONLIGHT turn (one writer for a1 to g, then one Sonnet Play). Keep, resolve, resume on any issue. Held until
+  it ends: other landings touching studio/build or studio/context (gameplay told; my g2-musicdj landing waits).**
 - b2's train `origin/b2-60-train` 69dd52fc (b2-60-rig 9d3d18c1 folded: Towers probe 32 PASS; gust_interior_test's
   TypeError is on deploy.md's second-pass suite list). Earlier train content, from 80dc526f: main 2be31e08, deploy.md (no rehearsal, one writer, Play in MOONLIGHT after
   the last section, backups kept until it passes), towerfix 3b5e466c, below 32290776 (dock off column lines; ramp at x

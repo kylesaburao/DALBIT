@@ -19,6 +19,9 @@ what is left.
 
 API
     resolve(b) -> None: the pass over Builder b (seoul_roof_ribs_layout.Builder), in place; its counts updated.
+    holed(b, holes) -> [seoul_roof_fin_holes.Dropped]: after the pass, every part entering a kit tower's fin left out
+        (holes: seoul_roof_fin_holes.Holes; a node's plate, bolt caps and tenon ends together, so nothing hangs off a
+        plate that is gone), the parts, joints and nodes compacted; what it left out, printed (WARN).
     meets(a, b) -> bool; fill_length(p, length) -> Part; fit_fill(p, other) -> Part or None; piece_length(p, length,
         high) -> Part; fit_piece(p, other, stations) -> Part or None.
 """
@@ -27,10 +30,11 @@ from __future__ import annotations
 import math
 from typing import Any, NamedTuple, Optional
 
+import seoul_roof_fin_holes as fin_holes
 import seoul_rows as rows
 import seoul_stadium_checks as sc
 from seoul_roof_ribs_layout import (
-    C_FILL, C_PLATE, C_RIB, COPLANAR_SET, FIT_STEPS, JOINT_TOL, MAX_RESOLVE, N_FILLS, N_FIT_FILL, N_FIT_PIECE, N_NO_FILL, N_NO_NODE, N_NO_PIECE, N_NODE_PARTS, N_NODES, N_PIECES, N_SPLIT, N_UNRESOLVED,
+    C_BOLT, C_FILL, C_NODE_TENON, C_PLATE, C_RIB, COPLANAR_SET, FIT_STEPS, JOINT_TOL, MAX_RESOLVE, N_FILLS, N_FIT_FILL, N_FIT_PIECE, N_NO_FILL, N_NO_NODE, N_NO_PIECE, N_NODE_PARTS, N_NODES, N_PIECES, N_SPLIT, N_UNRESOLVED,
     NODE_TENONS, PEN_TOL, WARN, Part, _at, _cross, _dot, _sub, part_row)
 
 
@@ -52,6 +56,31 @@ def resolve(b: Any) -> None:
         _rounds(b, live, mine, stations, after, sweep)
     _fit_built_edges(b, live, mine)
     _compact(b, live[:mine], after)
+
+
+NODE_PARTS = (C_PLATE, C_BOLT, C_NODE_TENON)   # a node's parts, which go together (their Meta source id is the node's)
+
+
+def holed(b: Any, holes: fin_holes.Holes) -> list[fin_holes.Dropped]:
+    """The Builder's parts entering a kit tower's fin left out, a node's together (module docstring)."""
+    kept, cut = fin_holes.cut(holes, range(len(b.parts)), lambda i: rows.corners(part_row(b.parts[i])))
+    if len(cut) == 0:
+        return cut
+    gone = set(range(len(b.parts))) - set(kept)
+    nodes = {b.parts[i].sid for i in gone if b.parts[i].component in NODE_PARTS}
+    gone |= {i for i, p in enumerate(b.parts) if p.component in NODE_PARTS and p.sid in nodes}
+    for i in gone:   # counted as _drop counts a part it leaves out
+        comp = b.parts[i].component
+        if comp == C_PLATE:
+            b.counts[N_NODES] -= 1
+        elif comp == C_FILL:
+            b.counts[N_FILLS] -= 1
+        elif comp not in NODE_PARTS:
+            b.counts[N_PIECES] -= 1
+    b.counts[N_NODE_PARTS] -= sum(1 for i in gone if b.parts[i].component in NODE_PARTS)
+    _compact(b, [None if i in gone else p for i, p in enumerate(b.parts)], {})
+    print("%s %s" % (WARN, fin_holes.warn_line("seoul_roof_ribs", cut)))
+    return cut
 
 
 def _fit_built_edges(b: Any, live: list[Optional[Part]], mine: int) -> None:
@@ -106,7 +135,7 @@ def _close_ends(b: Any, live: list[Optional[Part]], mine: int, after: dict[int, 
     members = [rows.corners(part_row(p)) for p in live[mine:] if p is not None]
     _, ends = ribs._stations(read, b.sh, b.sz.w * ribs.STATION_REACH_SHARE)
     hub = b.dims.HUB_CLEAR + b.sz.w / 2 + b.sz.h + JOINT_TOL
-    loose, _ = ribs.loose_ends(read, ends, members + read.corners, b.sh, hub)
+    loose, _, _ = ribs.loose_ends(read, ends, members + read.corners, b.sh, hub)
     changed = False
     for k, high in loose:
         p = kept[k]

@@ -41,6 +41,9 @@ API
         the archive's; a design loft's on its axes, the base's extent plus the archive raft's own margin on the three
         outer sides (-u, +v, -v), stopping at the base's drum-side line (+u) or SET short of the drum's outer line
         across it, whichever is nearer, the archive's depth
+    kit_foundation_box(ctx, key, base, collar) -> the same for a kit tower (brief 60, seoul_towers_kit): on axes toward
+        the root, the base's extent plus the archive raft's margin on the three outer sides, stopping on +u at the
+        collar's line or SET short of the drum's outer line, whichever is nearer
     convex_ccw(poly) -> bool: every corner turns left by more than MIN_TURN (strict: the inset helpers intersect
         neighbouring facets, so no two may be parallel)
     ring_twists(rings) -> [degrees]: per section, the largest turn of any vertex about its ring's vertex mean
@@ -649,6 +652,25 @@ def foundation_box(ctx, key, rings, source=None):
     origin = vertex_mean(rings[0][1])
     u0, u1, v0, v1 = _extent(rings[0][1], yaw, origin)
     u1 = min(u1, _extent(DL.outer_line(ctx), yaw, origin)[0] - SET)
+    u0, v0, v1 = u0 - margin[MU], v0 - margin[MV], v1 + margin[PV]
+    d, n = _frame(yaw)
+    mu, mv = (u0 + u1) / 2, (v0 + v1) / 2
+    return ((origin[0] + mu * d[0] + mv * n[0], origin[1] + mu * d[1] + mv * n[1]), (u1 - u0, v1 - v0, sz), yaw)
+
+
+def kit_foundation_box(ctx, key, base, collar):
+    """A kit tower's raft ((x, y), (sx, sy, sz), yaw) (brief 60; seoul_towers_kit): on axes from the base's vertex mean
+    toward ctx.root (+u the drum side), the base's extent plus the tower's own archive raft's margin on the three outer
+    sides (-u, +v, -v; measured on its own spot in the same frame, toward the root from there), and on +u the collar's
+    line or SET short of the drum's outer line, whichever is nearer (the collar stands proud of the base, so the raft
+    reaches under it, and the Below's slots through the raft on that side keep their room); the archive raft's
+    depth. base the tower's outline at grade, collar the collar's (seoul_towers_kit.grade_outline, collar_outline)."""
+    _, (_, _, sz), _ = box_parts(ctx, ctx.objects[_row(key)[5]])
+    origin = vertex_mean(base)
+    yaw = _to_root(ctx, origin)
+    margin = _raft_margins(ctx, key, _to_root(ctx, record_base(ctx, key)["centre"]))
+    u0, _, v0, v1 = _extent(base, yaw, origin)
+    u1 = min(_extent(collar, yaw, origin)[1], _extent(DL.outer_line(ctx), yaw, origin)[0] - SET)
     u0, v0, v1 = u0 - margin[MU], v0 - margin[MV], v1 + margin[PV]
     d, n = _frame(yaw)
     mu, mv = (u0 + u1) / 2, (v0 + v1) / 2

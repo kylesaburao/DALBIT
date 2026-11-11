@@ -63,8 +63,9 @@ LiftTowerRows.Key = table.freeze({
 	Workspace = "Workspace", -- a row's path may start at it; a Tower's lobby is the path under it
 })
 
--- a floor's role names (Kit.Lifts.TowerFloors' entry): its Korean and English names and, for the lobby, its figure
-export type Role = { ko: string, en: string, label: string? }
+-- a floor's role names (Kit.Lifts.TowerFloors' entry): its Korean and English names, for the lobby its figure, and for
+-- the terrace its storey (the context plan's rows carry it as their storey, which the stop shows)
+export type Role = { ko: string, en: string, label: string?, storey: number? }
 -- the values a bank is built with: group (its teleports' TeleportGroup), below (the levels below's), roles (by floor
 -- key), carName (Kit.Lifts.CarName, after the tower's key and before the car's number), groundN (the lobby's counter
 -- number), wall, size, depth, door, height and pitch (the house's shaft: Plan's), gap (the directory plate clear of the

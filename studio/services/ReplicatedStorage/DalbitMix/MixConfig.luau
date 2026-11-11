@@ -25,7 +25,10 @@
 --   Judge       SampleSeconds, Tempo/Beats/Phrase/Bass/Silence/Length (the clean measures), Smooth (the looser ones), Cut
 --   Rating      ShowSeconds; Set: GreatCleanBlends
 --   Crowd       RadiusStuds, StaggerSeconds
--- ModuleScript at ReplicatedStorage.DalbitMix.MixConfig. Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_names.luau and deck_math.luau.
+--   KeyLock     Enabled, MakeupDb, WindowSize (an Enum.AudioWindowSize name, the same on both decks)
+--   Audio       HallZone (the Kit.Sound.Playlists zone the mix replaces), FilterQ, FilterTypes (Enum.AudioFilterType names),
+--               EqMid (the equalizer's mid band, Hz), HeadphoneLevel (the default PHONES level, 0..1)
+-- ModuleScript at ReplicatedStorage.DalbitMix.MixConfig. Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_names.luau and deck_math.luau and mix_audio_rules.luau.
 local MixNames = require("./MixNames")
 
 local Verb, Deck = MixNames.Verb, MixNames.Deck
@@ -112,6 +115,14 @@ export type MixConfig = {
 	Rating: { ShowSeconds: number },
 	Set: { GreatCleanBlends: number },
 	Crowd: { RadiusStuds: number, StaggerSeconds: number },
+	KeyLock: { Enabled: boolean, MakeupDb: number, WindowSize: string },
+	Audio: {
+		HallZone: string,
+		FilterQ: number,
+		FilterTypes: { Lowpass: string, Highpass: string },
+		EqMid: { Min: number, Max: number },
+		HeadphoneLevel: number,
+	},
 	houseFadeSeconds: (decks: { Fade: { Default: number } }) -> number,
 	idleSeconds: (work: { IdleSeconds: number }) -> number,
 }
@@ -284,6 +295,18 @@ local MixConfig: MixConfig = {
 	Rating = table.freeze({ ShowSeconds = 4 }),
 	Set = table.freeze({ GreatCleanBlends = 2 }), -- GREAT SET: every blend good and at least this many CLEAN
 	Crowd = table.freeze({ RadiusStuds = 40, StaggerSeconds = 1.5 }),
+	KeyLock = table.freeze({
+		Enabled = true, -- the user, brief 61 item 111: key lock is on
+		MakeupDb = 2.4, -- the shifter measured 2.34 to 2.45 dB quiet at 8% off speed; applied only while a deck's speed is not 1 (at 1 the shifter sits at Pitch 1, transparent within 0.04 dB)
+		WindowSize = "Medium", -- one window on both decks, so their delays are equal (the spike's setting)
+	}),
+	Audio = table.freeze({
+		HallZone = "Dj", -- the hall's Kit.Sound.Playlists zone: the mix goes to the targets its player is wired to
+		FilterQ = 0.707, -- proposal: a flat-passband filter (Butterworth)
+		FilterTypes = table.freeze({ Lowpass = "Lowpass12dB", Highpass = "Highpass12dB" }), -- proposal: a 12 dB slope
+		EqMid = table.freeze({ Min = 400, Max = 4000 }), -- proposal: the mid band between the low and high shelves
+		HeadphoneLevel = 1, -- PHONES starts at full level when the DJ turns it on
+	}),
 	houseFadeSeconds = houseFadeSeconds,
 	idleSeconds = idleSeconds,
 }

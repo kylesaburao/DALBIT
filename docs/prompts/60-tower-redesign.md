@@ -421,6 +421,9 @@ show the three stone towers round the drum from the arrival, from above and NEED
   2.0 beside GUST and SKY GATE; the J landing pair touching 0.0738) counts as a warning: listed in the merge message and on
   deploy.md's second-pass list, never hidden by changing a check, threshold or tolerance. Any bigger or visible FAIL still
   blocks.
+- **Keep, resolve, resume (the user, 2026-11-11: "Don't abort and revert if issue, keep and resolve then resume").** An
+  issue during the MOONLIGHT turns pauses the writer; applied sections and backups stay, the issue is resolved, and the
+  turns resume from the pause. No revert unless the user asks (`.claude/agents/moonlight-writer.md`).
 - **Ship now: the remaining Roof FAILs warn (the user, 2026-11-11, "Ship now, all warn").** After b2's regeneration on
   train 1bc09b9c (roofskin 8f0ac257), every section passed but Roof, with 10 FAILs. All of them go to the second pass as
   warnings, gaps included: a lattice part 0.123 inside a spine, a 4-sample skin hole by J's beak, a skin head joint

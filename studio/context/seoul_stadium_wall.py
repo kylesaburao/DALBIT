@@ -16,8 +16,9 @@ and the white show lines' models, seoul_stadium_wall_strips)
   between them under the fork's plate (item 67).
 - the ring beam (seoul_stadium_wall_beams): full round, wdims.ring_beam_r(ctx) by wdims.ring_beam_z(ctx), oak lengths
   per facet jointed at every bay line by a reveal where a bronze core shows, capped in Stainless shingle courses (bare
-  over each fork's bearing plate), a white RING_LINE show line under it (item 55) and a warm Kit.Light.Soffit on its
-  underside about every seoul_roof_edges.LIGHT_PITCH (item 60).
+  over each fork's bearing plate, stopping COPLANAR_SET off any tower's stone on the wall top), a white RING_LINE
+  show line under it (item 55) and a warm Kit.Light.Soffit on its underside about every seoul_roof_edges.LIGHT_PITCH
+  (item 60).
 - the joint beams (seoul_stadium_wall_beams): one oak beam across each joint, wdims.joint_beam_r(ctx), its top at the
   tower ring's top, down to the concourse roof's top it sits on (at least JOINT_BEAM_H deep), from the flanking grade
   pier's face (or the joint's edge where the flank is on the arch) to the other, jointed as the ring beam.
@@ -34,9 +35,10 @@ Every show line is Tower white (item 53), one strip a sample, written by seoul_s
 
 API
 - build(ctx, w, openings) -> {RECORD_KEY: {RECORD_MODELS: {name: index}}} (the Wall sector models): every row through
-  the writer w.
+  the writer w, then the kit towers' joint blocks and collar bands (seoul_stadium_wall_joints, nothing while the face
+  seam is off).
 - emit(ctx, w) -> (Record, Plan): the same, returning what the checks read.
-- checks(ctx, tables) -> list[(bool, str)]: seoul_stadium_wall_checks' (item 26).
+- checks(ctx, tables) -> list[(bool, str)]: seoul_stadium_wall_checks' (item 26) and seoul_stadium_wall_joints'.
 - Plan(ctx): every value the builders share (metres unless named), Record(w): the models, Meta rows, part lists and the
   strips gathered (rec.strips), ray_args (a box on a bearing's frame, as the writer's arguments), ray_box (one written)
   and facet_quad (a plan quad on a facet), the shared emitters.
@@ -324,11 +326,15 @@ def emit(ctx: Any, w: Any) -> tuple[Record, Plan]:
 
 
 def build(ctx: Any, w: Any, openings: Any) -> dict[str, Any]:
+    import seoul_stadium_wall_joints as wall_joints  # it reads the towers through the face seam
+
     rec, _ = emit(ctx, w)
+    wall_joints.build(ctx, w)
     return {RECORD_KEY: {RECORD_MODELS: dict(rec.models)}}
 
 
 def checks(ctx: Any, tables: dict[str, Any]) -> list[Check]:
     import seoul_stadium_wall_checks  # the checks import this module, so they load where they run
+    import seoul_stadium_wall_joints as wall_joints
 
-    return seoul_stadium_wall_checks.checks(ctx, tables)
+    return seoul_stadium_wall_checks.checks(ctx, tables) + wall_joints.checks(ctx, tables)

@@ -38,12 +38,14 @@ What it owns
   mitre line. It runs from the mouths' end plates (cut on each
   plate's outer face plane) to the spine's oak sides less JOINT_REVEAL (half the curve's section width plus
   JOINT_REVEAL either side of the spine's line; SPINE_GAP without the curves), where the spine passes; uplights along
-  its inner face as the mouths'.
+  its inner face as the mouths'. It stops COPLANAR_SET off a kit tower's fin faces (seoul_roof_fin_holes.Holes.trim:
+  NEEDLE's fin, GUST's pilasters), a piece wholly inside left out.
 - RoofSpineLights<T> (one model per spine, when the facade passes the spine curves): the uplights along each spine
   (answer 126; the spines module builds none), at (q + 1/2) L / n along its centre curve (seoul_roof.spine_curves),
   n = L / dims.UPLIGHT_PITCH rounded, a housing each side (SPINE_SIDES), its inner face on the spine's oak side (the
   vertical plane half the curve's section width off the spine's line, never crossing it), UPLIGHT_LIFT over the
-  spine's underside (the curve less half its depth, square to the chord), facing up at the lattice beside it.
+  spine's underside (the curve less half its depth, square to the chord), facing up at the lattice beside it; a
+  station entering a kit tower's fin is left out (a WARN line).
 
 API (seoul_roof's module contract)
     build(w, shell, dims, curves=None) -> None: the rows above through w (the section's seoul_rows.RowWriter);
@@ -666,19 +668,21 @@ def _band(outer: Sequence[Vec2], w: float) -> tuple[list[list[Vec2]], list[tuple
 
 
 def _run(quads: Sequence[list[Vec2]], sides: Sequence[tuple[Vec2, Vec2]], cuts: Sequence[tuple[Vec2, Vec2]],
-         dims: Any) -> EdgeRun:
-    """The band's stretch on the kept side of each cut plane (point, normal): its convex pieces and its inner side."""
+         dims: Any, holes: tuple[Any, float, float]) -> EdgeRun:
+    """The band's stretch on the kept side of each cut plane (point, normal): its convex pieces and its inner side,
+    each stopped on a kit tower's fin faces (holes: the fins and the edge's z range; seoul_roof_fin_holes.trim)."""
     pieces, inner = [], []
+    fins, z0, z1 = holes
     for q, (a, b) in zip(quads, sides):
         poly = list(q)
         seg = [a, b]
         for c in cuts:
             poly = _clip(poly, c[0], c[1]) if len(poly) >= 3 else []
             seg = _clip_segment(seg, c[0], c[1])
-        if len(poly) >= 3 and abs(geom.polygon_area(poly)) > JOINT_TOL * JOINT_TOL:
-            pieces.append(poly)
+        cut = fins.trim(poly, z0, z1) if len(poly) >= 3 else []
+        pieces += [q for q in cut if abs(geom.polygon_area(q)) > JOINT_TOL * JOINT_TOL]
         if len(seg) == 2:
-            inner.append((seg[0], seg[1]))
+            inner += fins.trim_segment((seg[0], seg[1]), z0, z1)
     if len(pieces) == 0:
         raise ValueError("seoul_roof_edges: a tower edge run between its cuts is empty")
     return EdgeRun(pieces, inner, _edge_uplights(inner, dims))
@@ -737,7 +741,9 @@ def _right_cut(shell: geom.Shell, runs: tuple[Sequence[Mouth], Sequence[Any]], i
     return (right.face[0] + right.inward[0] * half, right.face[1] + right.inward[1] * half), right.inward
 
 
-def _tower(shell: geom.Shell, i: int, runs: tuple[Sequence[Mouth], Sequence[Any]], dims: Any, gap: float) -> TowerEdge:
+def _tower(shell: geom.Shell, i: int, runs: tuple[Sequence[Mouth], Sequence[Any]], dims: Any, gap: float,
+           fins: Any) -> TowerEdge:
+    """Tower i's edge, its runs stopped on the fins' faces (fins: seoul_roof_fin_holes.Holes)."""
     seat = shell.seats[i]
     right = _right_end(shell, runs, i)           # the beam arriving at this tower's right end
     left = runs[0][i].ends[0]                    # the mouth leaving its left end
@@ -749,16 +755,18 @@ def _tower(shell: geom.Shell, i: int, runs: tuple[Sequence[Mouth], Sequence[Any]
     gap_l = (foot[0] + ccw[0] * gap, foot[1] + ccw[1] * gap)
     plate_l = (left.face[0], left.face[1])
     cut_r = _right_cut(shell, runs, i, shell.tower_edge(i), dims)
-    edge = [_run(quads, sides, [cut_r, (gap_r, (-ccw[0], -ccw[1]))], dims),
-            _run(quads, sides, [(gap_l, ccw), (plate_l, (-left.dir[0], -left.dir[1]))], dims)]
-    return TowerEdge(i, MODEL_TOWER % seat.key, seat.deck_z - dims.TOWER_EDGE_H, seat.deck_z, edge, gap)
+    holes = (fins, seat.deck_z - dims.TOWER_EDGE_H, seat.deck_z)
+    edge = [_run(quads, sides, [cut_r, (gap_r, (-ccw[0], -ccw[1]))], dims, holes),
+            _run(quads, sides, [(gap_l, ccw), (plate_l, (-left.dir[0], -left.dir[1]))], dims, holes)]
+    return TowerEdge(i, MODEL_TOWER % seat.key, holes[1], holes[2], edge, gap)
 
 
-def _spine_lights(i: int, curve: dict[str, Any], dims: Any) -> SpineLights:
+def _spine_lights(i: int, curve: dict[str, Any], dims: Any, holes: Any) -> SpineLights:
     """Uplights along a spine (answer 126): at (q + 1/2) L / n along its centre curve, n = L / UPLIGHT_PITCH rounded,
     a housing each side, its inner face on the spine's oak side (the vertical plane half the spine's width off its
     line), UPLIGHT_LIFT over the spine's underside, along the curve's chord there; its top stays under the ribs' ends
-    on the spine's sides (dims.RIB_H and COPLANAR_SET under the spine's top)."""
+    on the spine's sides (dims.RIB_H and COPLANAR_SET under the spine's top). A station either of whose housings enters
+    a kit tower's fin (seoul_roof_fin_holes.cut: NEEDLE's spine springs from its fin's toe) is left out, a WARN line."""
     pts = [tuple(p) for p in curve[K_POINTS]]
     sw, sh = curve[K_SECTION]
     run = [0.0]
@@ -776,10 +784,24 @@ def _spine_lights(i: int, curve: dict[str, Any], dims: Any) -> SpineLights:
             raise ValueError("seoul_roof_edges: %s's spine (%.2f deep) is too shallow for its uplights under the ribs"
                              % (curve[K_TOWER], sh))
         low = _add(c, _mul(_up_of(u), -sh / 2 + UPLIGHT_LIFT + UPLIGHT_H / 2))
-        for side in SPINE_SIDES:
-            h = _add(low, _mul(across, side * (sw / 2 + UPLIGHT_D / 2)))
-            out.append((_sub(h, _mul(u, UPLIGHT_W / 2)), _add(h, _mul(u, UPLIGHT_W / 2))))
-    return SpineLights(i, MODEL_SPINE % curve[K_TOWER], out, n)
+        out.append([(_sub(h, _mul(u, UPLIGHT_W / 2)), _add(h, _mul(u, UPLIGHT_W / 2))) for h in
+                    (_add(low, _mul(across, side * (sw / 2 + UPLIGHT_D / 2))) for side in SPINE_SIDES)])
+    import seoul_roof_fin_holes as fin_holes   # lazily: via the tower kit it reads the drum, which reads this module
+
+    kept, cut = fin_holes.cut(holes, out, lambda st: [p for ab in st for p in _housing_corners(ab)])
+    if len(cut) > 0:
+        import seoul_roof_ribs_layout as rlay   # lazily: its WARN head (the ribs read this module back)
+
+        print("%s %s" % (rlay.WARN, fin_holes.warn_line(MODEL_SPINE % curve[K_TOWER] + " uplights", cut)))
+    return SpineLights(i, MODEL_SPINE % curve[K_TOWER], [ab for st in kept for ab in st], len(kept))
+
+
+def _housing_corners(ab: tuple[Vec, Vec]) -> list[Vec]:
+    """A spine uplight housing's eight corners (UPLIGHT_D across, UPLIGHT_H up, square to its axis)."""
+    u = _unit(_sub(ab[1], ab[0]))
+    across, up = _flat(_left(geom.unit2((u[0], u[1])))), _up_of(u)
+    return [_add(p, _add(_mul(across, a * UPLIGHT_D / 2), _mul(up, b * UPLIGHT_H / 2)))
+            for p in ab for a in (1.0, -1.0) for b in (1.0, -1.0)]
 
 
 def _runs(shell: geom.Shell, dims: Any, shoes: slides.Shoes) -> tuple[list[Mouth], list[Any]]:
@@ -799,8 +821,11 @@ def _right_end(shell: geom.Shell, runs: tuple[Sequence[Mouth], Sequence[Any]], i
 def plan(shell: geom.Shell, dims: Any, curves: Optional[Sequence[dict[str, Any]]] = None,
          shoes: Optional[slides.Shoes] = None) -> Plan:
     runs = _runs(shell, dims, wall_shoes() if shoes is None else shoes)
-    spines = [] if curves is None else [_spine_lights(i, c, dims) for i, c in enumerate(curves)]
-    return Plan(runs[0], [_tower(shell, i, runs, dims, _spine_gap(shell, i, curves))
+    import seoul_roof_fin_holes as fin_holes   # lazily: via the tower kit it reads the drum, which reads this module
+
+    holes = fin_holes.of(shell, dims.TOWER_SAMPLES)
+    spines = [] if curves is None else [_spine_lights(i, c, dims, holes) for i, c in enumerate(curves)]
+    return Plan(runs[0], [_tower(shell, i, runs, dims, _spine_gap(shell, i, curves), holes)
                           for i in range(len(shell.seats))], spines, runs[1])
 
 

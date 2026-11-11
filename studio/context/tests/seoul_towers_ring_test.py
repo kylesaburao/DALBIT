@@ -11,7 +11,8 @@ drum's concourse roof line, carried at each end to a grade drum pier's front str
 that strip's end, over the neck's roof where it crosses it, but where it stops SET short of the end runs' glazing; the
 band's, louvres' and grooves' strips each clockwise, the louvre strip on
 its blade's inner edge short of the glass, the groove strip in its groove, the band's carriers clear of the piers and
-louvres, the plinth fluted; and each ring's run number its joint's gallery's.
+louvres, the plinth fluted; and each ring's run number its joint's gallery's. The design towers are
+seoul_towers.design_towers': a kit tower's collar meets the drum (brief 60), so it is skipped with that NOTE.
 Run from the repo root:
     python3 studio/context/tests/seoul_towers_ring_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -227,7 +228,8 @@ def show_cases(ctx, plan, piers):
 def main():
     ctx = _ctx()
     pitch = ctx.studs(dims.GLAZING_R) * math.radians(WD.PIER_PITCH_DEG)
-    towers = ST.tower_records(ctx, sources={k: ST.TL.DESIGN for k in ST.TL.SOURCE})
+    towers = ST.design_towers(ST.tower_records(ctx, sources={k: ST.TL.DESIGN for k in ST.TL.SOURCE}),
+                              stem=Path(__file__).stem)   # a kit tower's foot ring is its module's (brief 60)
     plans = [DP.design_plan(ctx, t) for t in towers]
     check(all(abs(p["ring"]["pier_pitch"] - pitch) <= LY.EPS for p in plans),
           f"the pier pitch is two of the drum's bays at its glazing radius ({pitch:.3f})")

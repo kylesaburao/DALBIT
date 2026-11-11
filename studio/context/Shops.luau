@@ -1189,6 +1189,7 @@ end
 -- BoutiqueDown over the table, the table's ShopCase under its rim, and the cove's (polish); the glow strips are lit
 -- all day.
 local DISPLAY = Kit.Profile.Display
+local SPARE = DISPLAY.Spare
 local FW = D.FRAME_W -- the cases' brass frame members: a picture frame's, fine round the glass
 
 -- A slot's empty display anchors on the parts they stand on: places = { { part, x, y, z, room } } (plan x, y; z above
@@ -1288,9 +1289,14 @@ end
 -- anchor's part) and its top
 local function riser(c, a, d, ra, rd, z, f)
 	local rs = c.S.riser
-	box(c, "Riser", a - ra / 2, d - rd / 2, z, a + ra / 2, d + rd / 2, z + rs.h - D.BRASS_LINE_D, f)
-	return box(c, "RiserTop", a - ra / 2, d - rd / 2, z + rs.h - D.BRASS_LINE_D, a + ra / 2, d + rd / 2, z + rs.h,
-		fin(rs.top)), z + rs.h
+	local block = box(c, SPARE.Riser, a - ra / 2, d - rd / 2, z, a + ra / 2, d + rd / 2, z + rs.h - D.BRASS_LINE_D, f)
+	local top = box(c, SPARE.Top, a - ra / 2, d - rd / 2, z + rs.h - D.BRASS_LINE_D, a + ra / 2, d + rd / 2, z + rs.h,
+		fin(rs.top))
+	local link = Instance.new("ObjectValue")
+	link.Name = SPARE.Link
+	link.Value = block
+	link.Parent = top
+	return top, z + rs.h
 end
 
 -- A slot's case layout: its items a level (per) and its levels' height (level), case.slot_layout's for the slot or
@@ -1474,8 +1480,8 @@ local function boutique(c)
 		if f.name == "flair" then
 			local r = f.frame
 			local ga0, ga1, gd0, gd1 = r[1] + tb.inset, r[3] - tb.inset, d0 + tb.inset, d1 - tb.inset
-			Kit.trimRect(c.m, "PadRim", planRect(c, ga0, gd0, ga1, gd1), G + ztop, G + ztop + tb.tray + edge, edge, brass)
-			local pad = box(c, "FlairPad", ga0 + edge, gd0 + edge, ztop, ga1 - edge, gd1 - edge, ztop + tb.tray,
+			Kit.trimRect(c.m, SPARE.Rim, planRect(c, ga0, gd0, ga1, gd1), G + ztop, G + ztop + tb.tray + edge, edge, brass)
+			local pad = box(c, SPARE.Pad, ga0 + edge, gd0 + edge, ztop, ga1 - edge, gd1 - edge, ztop + tb.tray,
 				fin(tb.pad))
 			local pa0, pa1, pd0, pd1 = ga0 + edge, ga1 - edge, gd0 + edge, gd1 - edge
 			local cols, rows = flairGrid(f.items, pa1 - pa0, pd1 - pd0)
@@ -1488,7 +1494,7 @@ local function boutique(c)
 				local on = pad
 				if k < rows then
 					zr += (rows - k) * S.riser.h
-					on = box(c, "FlairStep", pa0, rd0, ztop + tb.tray, pa1, rd0 + rowD, zr, fin(tb.pad))
+					on = box(c, SPARE.Step, pa0, rd0, ztop + tb.tray, pa1, rd0 + rowD, zr, fin(tb.pad))
 				end
 				local n = math.min(cols, f.items - (k - 1) * cols)
 				local width = (pa1 - pa0) / n
