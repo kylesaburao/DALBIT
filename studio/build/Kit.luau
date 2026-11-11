@@ -9759,13 +9759,15 @@ Kit.Lifts.RequestGap = 0.1
 -- are added at server start by the lifts' runtime from SeoulPlan (ServerScriptService.DalbitLifts.SeoulBanks), so Kit
 -- reads no SeoulPlan and requires no runtime module
 Kit.Lifts.Towers = {}
--- The Seoul towers' banks' floors (brief 42 answers 6, 10, 19 and 104): the lobby, the terrace (a tower's optional
--- third stop) and the sky deck, by the floor keys of the Seoul plan's lift rows (SeoulPlan.Towers.Lifts[tower];
--- LiftTowerRows): each floor's names on the displays and the directory, and the lobby's figure, the street level's as
--- the levels below label theirs (the terrace's and the sky deck's figures are their storeys, from their rows)
+-- The Seoul towers' banks' floors (brief 42 answers 6, 10 and 19; brief 60): the lobby, the terrace (a tower's optional
+-- second stop, on the collar's top) and the sky deck, by the floor keys of the Seoul plan's lift rows
+-- (SeoulPlan.Towers.Lifts[tower]; LiftTowerRows): each floor's names on the displays and the directory, and the lobby's
+-- figure, the street level's as the levels below label theirs (the terrace's and the sky deck's figures are their
+-- storeys, from their rows). The terrace's storey is the user's 5층 테라스 TERRACE on all three towers (brief 60), the
+-- figure the context plan's terrace rows carry (studio/context/seoul_towers_lift.py reads it here)
 Kit.Lifts.TowerFloors = {
 	Lobby = { ko = "로비", en = "LOBBY", label = "L" },
-	Terrace = { ko = "테라스", en = "TERRACE" },
+	Terrace = { ko = "테라스", en = "TERRACE", storey = 5 },
 	SkyFloor = { ko = "전망대", en = "SKY DECK" },
 }
 -- the context plan's names: the DalbitContext folder, its ContextPlan module and ServerStorage, which holds it
@@ -12127,16 +12129,16 @@ Kit.SeoulTowers = {
 	Finish = {
 		TowerWhite = { M.Neon, rgb(236, 244, 255) },
 		LiftDoor = Kit.Finish.LiftDoorDark, -- the tower lift lobbies' door leaves: Moonlight's own leaf finish, by name
-		-- the brief 60 tower kit's finishes (studio/context/seoul_towerkit_values.py): the layered material palette (brief
-		-- 60, "The layered material palette", the user: "Prep this material change"), built-in materials only
-		TowerPlinth = { M.Marble, rgb(28, 30, 34), Reflectance = 0.08 }, -- the base and collar, 0 to 67: near-black
-		TowerStone = { M.Slate, rgb(38, 40, 46) }, -- the main piers: near-black slate
-		TowerFin = { M.Basalt, rgb(30, 31, 35) }, -- NEEDLE's fins, GUST's pilasters, SKY GATE's legs and lintel faces
-		TowerBand = { M.Metal, rgb(58, 60, 66) }, -- the bands, eaves and roof stones: gunmetal
+		-- the brief 60 tower kit's finishes (studio/context/seoul_towerkit_values.py): the layered material palette in
+		-- brief 60's "Future Korean first: pale stone, dark giwa eaves" values, built-in materials only
+		TowerPlinth = { M.Marble, rgb(196, 190, 178), Reflectance = 0.05 }, -- the base and collar, 0 to 67: pale marble
+		TowerStone = { M.Granite, rgb(214, 208, 196) }, -- the main piers: pale granite
+		TowerFin = { M.Limestone, rgb(226, 220, 208) }, -- NEEDLE's fins, GUST's pilasters, SKY GATE's legs and lintel faces
+		TowerBand = { M.Metal, rgb(46, 48, 54) }, -- the dark giwa layer: bands, eaves, roof stones and the crown tiers' roofs
 		TowerBronze = { M.Metal, rgb(78, 56, 36) }, -- the brackets and the lattice frames: dark bronze
 		TowerGlass = { M.Glass, rgb(40, 44, 50), Transparency = Kit.Palette.Glass.Transparency }, -- smoked charcoal
-		TowerSoffit = { M.Concrete, rgb(70, 72, 76) }, -- undersides, soffits and service faces only
-		TowerJoint = { M.SmoothPlastic, rgb(14, 15, 17) }, -- the pier faces' recessed panel joints
+		TowerSoffit = { M.Concrete, rgb(170, 168, 162) }, -- undersides, soffits and service faces only
+		TowerJoint = { M.SmoothPlastic, rgb(150, 145, 135) }, -- the pier faces' recessed panel joints
 		-- one accent metal per tower, on each eave's lifted lip, the seal's frame and the finial ring
 		TowerAccentMetalGust = { M.Metal, rgb(150, 156, 164) }, -- titanium
 		TowerAccentMetalNeedle = { M.Metal, rgb(110, 78, 46) }, -- dark bronze
