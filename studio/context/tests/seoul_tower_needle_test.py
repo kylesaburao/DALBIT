@@ -178,6 +178,17 @@ def check_built(out: N.NeedleOut) -> None:
               "the roof stone at %g wraps fins %s (spec.roof_wraps: %s)" % (z, facing, present))
 
 
+def check_wrap_rule() -> None:
+    """Catches a roof stone wrapping a fin that sits inside its ring, or leaving out one that projects past it: a fin
+    standing at a roof stone is wrapped exactly when its projection at the stone's top passes the stone's own."""
+    for z in S.ROOF_STONE_Z:
+        top = z + KV.ROOF_STONE_T
+        projs = {k: S.fin_proj(S.FIN_TOPS[k], top) for k in S.fins_at(z)}
+        want = [k for k, p in projs.items() if p > KV.ROOF_STONE_PROJ]
+        check(S.roof_wraps(z) == want, "the roof stone at %g (projecting %g) wraps fins %s of %s"
+              % (z, KV.ROOF_STONE_PROJ, S.roof_wraps(z), {k: round(p, 1) for k, p in projs.items()}))
+
+
 def _facing(outline: F.Outline) -> int:
     """The fin an outline belongs to: the compass direction from the tower's centre to its middle."""
     m = (sum(p[0] for p in outline) / len(outline), sum(p[1] for p in outline) / len(outline))
@@ -316,6 +327,7 @@ def main() -> int:
     check_fin_taper()
     check_compass()
     check_built(out)
+    check_wrap_rule()
     check_skin(out)
     check_crown()
     check_collar(out)
