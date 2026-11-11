@@ -1,9 +1,9 @@
 --!strict
--- The MOON panel's STORE tab, the pure part (brief 61 items 15 and 126, S5; the boards Store, StoreToday, PhoneStore and
--- States C, E, L, M and O): what MOONLIGHT sells for Robux as icon tiles in three groups, the tile lane's rows and a
--- tile as the item pane shows it. Plain values, no Roblox API, so the offline test (studio/player/tests/moon_store.luau)
--- drives it and MoonStoreTab draws from it. `T` is Kit.MoonPanel (words and formats, read by name) and `S` the store's
--- values (Kit.Store: Passes, Packs, Moments, Kinds, the orders).
+-- The MOON panel's STORE tab, the pure part (brief 61 items 15 and 126, S5; the boards Store, StoreToday, PhoneStore
+-- and States C, E, L, M and O): what MOONLIGHT sells for Robux as icon tiles in three groups, the tile lane's rows and
+-- a tile as the item pane shows it. Plain values, no Roblox API, so the offline test
+-- (studio/player/tests/moon_store.luau) drives it and MoonStoreTab draws from it. `T` is Kit.MoonPanel (words and
+-- formats, read by name) and `S` the store's values (Kit.Store: Passes, Packs, Moments, Kinds, the orders).
 --   MoonStoreRules.sections(view, S, T, order, inEclipse) -> Sections
 --       order: { packs, moments, eclipse } key lists (orderOf Kit.Store); inEclipse: the player is in ECLIPSE (a client
 --       hint: the server checks)
@@ -18,8 +18,8 @@
 --   MoonStoreRules.groups(s, T) -> { Group }   PASSES (tag YOURS FOR GOOD), MOON PACKS (FOR YOU OR SOMEONE HERE) and
 --       MOMENTS (NOW and the moment on show at the right while one is)
 --   MoonStoreRules.lane(s, groups, columns, H) -> { LaneRow }   the tile lane's rows top to bottom: the off-sale notice
---       (offSale), each group's heading then its tiles `columns` across; after MOMENTS' tiles the free row (free) and
---       the queue (NEXT, then a line per waiting moment, or NONE at NEXT's right)
+--       (offSale), each group's heading then its tiles `columns` across; after MOMENTS' tiles the free row (free) and,
+--       while any moment waits, the queue (NEXT, then a line per waiting moment)
 --   MoonStoreRules.tileRow(rows, key) -> number?   the lane row holding tile `key` (a STORE hand-off's scroll)
 --   MoonStoreRules.find(s, key?) -> Tile?   the tile `key` in any group (nil: none)
 --   MoonStoreRules.targetKey(target, S) -> string   the tile a STORE hand-off opens on (MoonPaneRules.Store): GET MOON
@@ -43,8 +43,8 @@ local MoonRules = require("./MoonRules")
 local MoonStoreRules = {}
 
 -- a thing STORE sells, as its tile shows it: chip its R$ price; price the tile's price words (nil while a status stands
--- in for it); mark at the tile's right (OWNED, a pack's bonus, FULL, ECLIPSE ONLY); dim: no product id yet; sale: it can
--- be bought now; gift: GIFT shows (a pack on sale and the player's policy lets them gift)
+-- in for it); mark at the tile's right (OWNED, a pack's bonus, FULL, ECLIPSE ONLY); dim: no product id yet; sale: it
+-- can be bought now; gift: GIFT shows (a pack on sale and the player's policy lets them gift)
 export type Tile = {
 	kind: MoonPaneRules.Kind,
 	key: string,
@@ -265,10 +265,13 @@ local function laneRow(kind: RowKind, height: number, group: number?, words: str
 	return { kind = kind, height = height, group = group, tiles = {}, words = words }
 end
 
--- the rows after MOMENTS' tiles: the free row, NEXT, and a line per waiting moment
+-- the rows after MOMENTS' tiles: the free row, then NEXT and a line per waiting moment while any waits
 local function queueRows(rows: { LaneRow }, s: Sections, H: Heights)
 	if s.free ~= nil then
 		table.insert(rows, laneRow(RowKind.Free, H.free))
+	end
+	if #s.next == 0 then
+		return
 	end
 	table.insert(rows, laneRow(RowKind.Next, H.line))
 	for _, words in s.next do

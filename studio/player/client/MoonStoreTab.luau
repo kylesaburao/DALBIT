@@ -6,13 +6,14 @@
 --   grid's width together; a MoonScroller: each group's heading on the TITLE tier with its TAG at the right, then its
 --   tiles TileColumns across, MoonCard.tile with its kind's glyph until the icon uploads return) and the pane. A tap on
 --   a tile picks it (its ring lit) and shows it in the pane, the gamepad's selection moving to the pane's focus target
---   (BUY: the Focus board's STORE TILE row). While no product has an id the lane opens on StoreOffSale's line, every tile
---   dimmed, and the pane says NOT ON SALE YET.
+--   (BUY: the Focus board's STORE TILE row). While no product has an id the lane opens on StoreOffSale's line, every
+--   tile dimmed, and the pane says NOT ON SALE YET.
 --   Compact (phone and tablet): the tiles CardColumns across; a tap opens the item full width under BACK (TERTIARY),
 --   as SHOP's compact view does.
 --   Under MOMENTS' tiles: the VIP's daily confetti (its line, then FREE, or its status: ECLIPSE ONLY, FULL) and the
---   queue (NEXT and a line per waiting moment, NONE when none). The moment on show reads NOW at MOMENTS' heading.
---   Every Robux spend is the pane's (BUY R$ n, ROBUX roles; a pack's GIFT: GIFT TO, CONFIRM R$ n, then Roblox's prompt).
+--   queue while any moment waits (NEXT and a line per waiting moment). The moment on show reads NOW at MOMENTS'
+--   heading. Every Robux spend is the pane's (BUY R$ n, ROBUX roles; a pack's GIFT: GIFT TO, CONFIRM R$ n, then
+--   Roblox's prompt).
 --   MoonStoreTab.render(b, draw)          tab box b drawn from draw.state (b already cleared)
 --   MoonStoreTab.focusOn(draw, target)    GET MOON and VIEW PASS (target a MoonPaneRules.Store): STORE shown on its
 --                                         tile (MoonStoreRules.targetKey: the first pack, the GIFT PASS), picked in
@@ -21,8 +22,8 @@
 -- FreeMoment from the free row. The tab redraws when the player enters or leaves ECLIPSE (a connection held for the tab
 -- box, look.connect). The pane draws no STORE extras yet (PaneItem.extras: the VIP set, the queue): a moment whose
 -- status stands in for its price reads NOT ON SALE YET in the pane, with a warning once.
--- The tab box's height: as SHOP's (MoonShopTab's header): the box's own when fixed, else PanelHeightFull less the header
--- and the panel's padding, with a warning once.
+-- The tab box's height: as SHOP's (MoonShopTab's header): the box's own when fixed, else PanelHeightFull less the
+-- header and the panel's padding, with a warning once.
 -- State: per panel (weak keys on its draw) the picked tile, the tile open in compact and a hand-off's scroll. Every
 -- render draws the lanes anew; the scrollers end at the box's next clear, the pane taken out first.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonStoreTab. Mirror of studio/player/client/MoonStoreTab.luau in the
@@ -277,9 +278,6 @@ local function buildRow(l: Lanes, into: Frame, r: MoonStoreRules.LaneRow)
 		freeRow(l, into, l.s.free :: MoonStoreRules.Free)
 	elseif r.kind == ROW.Next then
 		atLeft(look.text(into, TIER.Title, V.StoreNext))
-		if #l.s.next == 0 then
-			atRight(look.text(into, TIER.Tag, V.StoreNone))
-		end
 	elseif r.kind == ROW.Queued and r.words ~= nil then
 		atLeft(look.text(into, TIER.Body, r.words :: string))
 	end

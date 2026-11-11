@@ -240,28 +240,34 @@ test("groups: the headings and tags; MOMENTS reads NOW and the moment only while
 	eq(on[3].now, "SHOW", "the moment")
 end)
 
-test("lane: heading then tiles `columns` across, the free row and the queue after MOMENTS", function()
-	local s = sections({ moments = { freeConfetti = true, next = { { kind = "Show", name = "A" } } } })
-	local rows = MoonStoreRules.lane(s, MoonStoreRules.groups(s, T), 1, H)
-	local RK = MoonStoreRules.RowKind
-	local kinds = {}
-	for _, r in rows do
-		table.insert(kinds, r.kind)
+test(
+	"lane: heading then tiles `columns` across, the free row and the queue after MOMENTS; no NEXT with none waiting",
+	function()
+		local s = sections({ moments = { freeConfetti = true, next = { { kind = "Show", name = "A" } } } })
+		local rows = MoonStoreRules.lane(s, MoonStoreRules.groups(s, T), 1, H)
+		local RK = MoonStoreRules.RowKind
+		local kinds = {}
+		for _, r in rows do
+			table.insert(kinds, r.kind)
+		end
+		eq(
+			table.concat(kinds, ","),
+			"Heading,Tiles,Tiles,Heading,Tiles,Tiles,Heading,Tiles,Tiles,Free,Next,Queued",
+			"one across"
+		)
+		eq(rows[10].height, H.free, "the free row is a button's height")
+		eq(rows[12].words, "SHOW / A", "the queued line")
+		local idle = sections({})
+		local last = MoonStoreRules.lane(idle, MoonStoreRules.groups(idle, T), 1, H)
+		eq(last[#last].kind, RK.Tiles, "nothing waiting: no NEXT")
+		local three = MoonStoreRules.lane(s, MoonStoreRules.groups(s, T), 3, H)
+		eq(three[2].kind, RK.Tiles, "tiles under the heading")
+		eq(#three[2].tiles, 2, "both passes on one row")
+		eq(three[2].height, H.tile, "a tile's height")
+		eq(MoonStoreRules.tileRow(three, "P2"), 4, "the second pack's row")
+		eq(MoonStoreRules.tileRow(three, "nope"), nil, "no such tile")
 	end
-	eq(
-		table.concat(kinds, ","),
-		"Heading,Tiles,Tiles,Heading,Tiles,Tiles,Heading,Tiles,Tiles,Free,Next,Queued",
-		"one across"
-	)
-	eq(rows[10].height, H.free, "the free row is a button's height")
-	eq(rows[12].words, "SHOW / A", "the queued line")
-	local three = MoonStoreRules.lane(s, MoonStoreRules.groups(s, T), 3, H)
-	eq(three[2].kind, RK.Tiles, "tiles under the heading")
-	eq(#three[2].tiles, 2, "both passes on one row")
-	eq(three[2].height, H.tile, "a tile's height")
-	eq(MoonStoreRules.tileRow(three, "P2"), 4, "the second pack's row")
-	eq(MoonStoreRules.tileRow(three, "nope"), nil, "no such tile")
-end)
+)
 
 test("the hand-offs: GET MOON on the first pack, VIEW PASS on the GIFT PASS", function()
 	eq(MoonStoreRules.targetKey(MoonPaneRules.Store.Packs, S), "P1", "GET MOON")
