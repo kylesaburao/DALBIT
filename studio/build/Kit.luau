@@ -12141,12 +12141,11 @@ Kit.SeoulTowers = {
 		TowerAccentMetalGust = { M.Metal, rgb(150, 156, 164) }, -- titanium
 		TowerAccentMetalNeedle = { M.Metal, rgb(110, 78, 46) }, -- dark bronze
 		TowerAccentMetalSkyGate = { M.Metal, rgb(176, 140, 72) }, -- brass
-		TowerGlow = Kit.Palette.Glow, -- placeholder: brief 60's colours are open with the user
-		TowerSeal = Kit.Palette.SealRed, -- placeholder: brief 60's colours are open with the user
-		-- brief 60: the seal's white strokes, softened so the glow fills no gap (a low-value Neon, as Kit.Palette.Glow);
-		-- value pending the user's look
+		TowerGlow = Kit.Palette.Glow, -- the hanji glow of the lit lattice screens (the user's swatch)
+		TowerSeal = { M.Neon, rgb(255, 40, 50) }, -- the seals' hot neon red (the user's swatch)
+		-- brief 60: the seal's white strokes, softened so the glow fills no gap (a low-value Neon, as Kit.Palette.Glow)
 		TowerSealStroke = { M.Neon, rgb(150, 150, 146) },
-		TowerAccent = Kit.Palette.LedWhite, -- the cool show line; placeholder: brief 60's cyan is open with the user
+		TowerAccent = { M.Neon, rgb(80, 230, 255) }, -- the cold cyan show line on eaves and chamfers (the user's swatch)
 	},
 }
 
