@@ -34,7 +34,7 @@ local function truthy(v: boolean, what: string)
 	end
 end
 
-local K, DK = BowlZone.Keys, DryZone.Keys
+local DK = DryZone.Keys
 local GROUND = -500 -- the test plan's street height (Root.z)
 local Z_MIN, Z_MAX, Z_TOP = 0, 40, 80
 local RADIUS = 50
@@ -42,14 +42,10 @@ local RADIUS = 50
 -- a plan whose roof is a square 120 across round the origin and whose bowl is RADIUS round it
 local function plan(): any
 	local square = { { x = -60, y = -60 }, { x = 60, y = -60 }, { x = 60, y = 60 }, { x = -60, y = 60 } }
-	local zone: any = { Polygons = { square }, ZMin = Z_MIN, ZMax = Z_MAX }
-	zone[K.Top] = Z_TOP
-	local anchors: any = {}
-	anchors[K.Centre] = { x = 0, y = 0, z = 0 }
-	anchors[K.Band] = { [K.Radius] = RADIUS }
-	local out: any = { Root = { x = 0, y = 0, z = GROUND } }
+	local zone = { Polygons = { square }, ZMin = Z_MIN, ZMax = Z_MAX, ZTop = Z_TOP }
+	local anchors = { FloorCentre = { x = 0, y = 0, z = 0 }, Stands = { OuterR = RADIUS } }
+	local out: any = { Root = { x = 0, y = 0, z = GROUND }, Production = { Anchors = anchors } }
 	out[DK.Section] = { [DK.Zone] = zone }
-	out[K.Production] = { [K.Anchors] = anchors }
 	return out
 end
 
@@ -74,17 +70,17 @@ end)
 
 test("fromPlan: a missing or bad field gives a reason", function()
 	local noTop = plan()
-	noTop[DK.Section][DK.Zone][K.Top] = nil
+	noTop[DK.Section][DK.Zone].ZTop = nil
 	local lowTop = plan()
-	lowTop[DK.Section][DK.Zone][K.Top] = Z_MIN
+	lowTop[DK.Section][DK.Zone].ZTop = Z_MIN
 	local noCentre = plan()
-	noCentre[K.Production][K.Anchors][K.Centre] = nil
+	noCentre.Production.Anchors.FloorCentre = nil
 	local noRadius = plan()
-	noRadius[K.Production][K.Anchors][K.Band] = nil
+	noRadius.Production.Anchors.Stands = nil
 	local zeroRadius = plan()
-	zeroRadius[K.Production][K.Anchors][K.Band][K.Radius] = 0
+	zeroRadius.Production.Anchors.Stands.OuterR = 0
 	local noProduction = plan()
-	noProduction[K.Production] = nil
+	noProduction.Production = nil
 	local cases = {
 		noTop = noTop,
 		lowTop = lowTop,

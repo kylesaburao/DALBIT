@@ -1323,7 +1323,7 @@ end
 -- Lighting service itself, or Lighting's child of that class) under its property names; every key has the same
 -- groups and properties. Golden is today's frozen look (README section 9) exactly. Held at every hour, so not here:
 -- Ambient (the interiors' and the lower floor's tuning, LS2 and LS14; inside an interior zone SkyCycle scales it
--- with OutdoorAmbient, Interiors below), Bloom, ColorCorrection's Contrast, Saturation and Tint, ShadowSoftness, EnvironmentSpecularScale, the moon's angular size, LightingStyle and
+-- with OutdoorAmbient, Interiors below), Bloom, ColorCorrection's Contrast, Saturation and Tint, ShadowSoftness, EnvironmentSpecularScale (an interior entry's Scale may scale it, Interiors below), the moon's angular size, LightingStyle and
 -- GeographicLatitude.
 -- The light itself (the Lighting test at latitude 37.5, DECISIONS 5d-21 to 5d-24): the sun sets at ClockTime 18.00,
 -- bearing 256 degrees, and its direct light is gone by 17.95; there is no directional light from about 18.0 to

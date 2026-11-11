@@ -6,10 +6,11 @@
 --   SkyProps.GROUPS[group][prop]  -- { get, set }: get(inst) reads the value, set(inst, value) writes it; each errors
 --                                 -- when inst is not of the group's class or the value is not the property's type
 --   SkyProps.missing(groups)      -- the first "group" or "group.prop" in a group -> property -> value table (Kit's
---                                 -- Keys entries, the Rain's Shift and Scale) that GROUPS has no accessor for, or nil;
---                                 -- non-table entries (a key's ClockTime) are skipped. Pure: no Roblox API runs.
--- SkyCycle checks every key and the rain's tables with `missing` whenever it reads SkySync, and errors naming the
--- property, so this list can't drift from Kit unnoticed.
+--                                 -- Keys entries, the Rain's Shift and Scale, an interior entry's Scale) that GROUPS has
+--                                 -- no accessor for, or nil; non-table entries (a key's ClockTime) are skipped. Pure: no
+--                                 -- Roblox API runs.
+-- SkyCycle checks every key's, the rain's and each interior entry's Scale's tables with `missing` whenever it reads
+-- SkySync, and errors naming the property, so this list can't drift from Kit unnoticed.
 -- ModuleScript at ReplicatedStorage.DalbitSky.SkyProps. Mirror of studio/sky/client/SkyProps.luau in the project
 -- folder.
 export type Value = number | Color3

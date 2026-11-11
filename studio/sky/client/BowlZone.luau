@@ -6,9 +6,9 @@
 -- ZTop (the roof shell's highest point, so a camera anywhere under the shell is in) and inside the drum's glazing (the
 -- production's Stands band's outer radius about the floor's centre, which leaves out the plaza under the roof's
 -- overhang and the towers' lobbies past the joints).
---   BowlZone.Keys                 -- the plan's fields it reads beside DryZone.Keys' zone: plan[Production][Anchors]
---                                 -- [Centre] (x, y) and [Band][Radius], and plan[DryZone.Keys.Section]
---                                 -- [DryZone.Keys.Zone][Top]
+-- The plan's fields it reads, as SeoulShowPlan types them (the anchors' names are Kit.LaserRigNames.Anchor's, the
+-- rig data's, read by field as RigRows reads them): Production.Anchors.FloorCentre's x and y and
+-- Production.Anchors.Stands.OuterR, and the roof's dry zone's ZTop (at DryZone.Keys' path).
 --   BowlZone.fromPlan(plan, roof) -> (Zone?, string?)
 --                                 -- the bowl from the plan and its roof's dry zone (DryZone.fromPlan's): nil and no
 --                                 -- reason with no roof zone; nil and why when the plan's fields are missing or out of
@@ -24,45 +24,37 @@ local BowlZone = {}
 -- a bowl: the roof's dry zone, the height it reaches up to (plan studs above the street), and the drum's circle
 export type Zone = { roof: DryZone.Zone, top: number, cx: number, cy: number, radius: number }
 
-BowlZone.Keys = table.freeze({
-	Production = "Production",
-	Anchors = "Anchors",
-	Centre = "FloorCentre",
-	Band = "Stands",
-	Radius = "OuterR",
-	Top = "ZTop",
-})
-local K = BowlZone.Keys
-
 local function finite(v: any): boolean
 	return type(v) == "number" and v == v and v > -math.huge and v < math.huge
 end
 
--- t[key] when t is a table, else nil
-local function field(t: any, key: string): any
-	return if type(t) == "table" then t[key] else nil
+-- t when it is a table, else nil, so a missing level of the plan reads as nil
+local function tableOf(t: any): any
+	return if type(t) == "table" then t else nil
 end
 
 function BowlZone.fromPlan(plan: any, roof: DryZone.Zone?): (Zone?, string?)
 	if roof == nil then
 		return nil, nil
 	end
-	local top = field(field(field(plan, DryZone.Keys.Section), DryZone.Keys.Zone), K.Top)
+	local p = tableOf(plan)
+	local section = tableOf(if p ~= nil then p[DryZone.Keys.Section] else nil)
+	local dry = tableOf(if section ~= nil then section[DryZone.Keys.Zone] else nil)
+	local top = if dry ~= nil then dry.ZTop else nil
 	if not finite(top) or top <= roof.zMin then
-		return nil, `{DryZone.Keys.Section}.{DryZone.Keys.Zone}.{K.Top} needs a number over its ZMin`
+		return nil, `{DryZone.Keys.Section}.{DryZone.Keys.Zone}.ZTop needs a number over its ZMin`
 	end
-	local anchors = field(field(plan, K.Production), K.Anchors)
-	local centre = field(anchors, K.Centre)
-	local cx, cy = nil, nil
-	if type(centre) == "table" then
-		cx, cy = centre.x, centre.y
-	end
+	local production = tableOf(if p ~= nil then p.Production else nil)
+	local anchors = tableOf(if production ~= nil then production.Anchors else nil)
+	local centre = tableOf(if anchors ~= nil then anchors.FloorCentre else nil)
+	local cx, cy = if centre ~= nil then centre.x else nil, if centre ~= nil then centre.y else nil
 	if not finite(cx) or not finite(cy) then
-		return nil, `{K.Production}.{K.Anchors}.{K.Centre} needs an x and y in numbers`
+		return nil, "Production.Anchors.FloorCentre needs an x and y in numbers"
 	end
-	local radius = field(field(anchors, K.Band), K.Radius)
+	local stands = tableOf(if anchors ~= nil then anchors.Stands else nil)
+	local radius = if stands ~= nil then stands.OuterR else nil
 	if not finite(radius) or radius <= 0 then
-		return nil, `{K.Production}.{K.Anchors}.{K.Band}.{K.Radius} needs a number over 0`
+		return nil, "Production.Anchors.Stands.OuterR needs a number over 0"
 	end
 	return table.freeze({ roof = roof, top = top, cx = cx, cy = cy, radius = radius }), nil
 end
