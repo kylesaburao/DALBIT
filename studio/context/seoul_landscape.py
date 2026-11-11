@@ -18,6 +18,9 @@ API
 district: the district-facing values, in plan studs
     boulevard_end_x   where Dalbit-daero's roadway and sidewalks end at the entry plaza
     boulevard         (y0, y1): the boulevard's outer sidewalk edges
+    boulevard_walk_ends (south, north): the x where the district's south walk (east of the T) and north walk end,
+                      short of the paving's end where a tower's corner comes within the setback (district_plan's
+                      bv_walk_ends); the site's forecourt paves each walk's strip on from there to the entry plaza
     service_road      dict(legs=[(x, y), ...] its centre line, half=the roadway's half width, sidewalk=a walk's width)
     yard              (x0, y0, x1, y1): the loading yard
     plate_cuts        [(x0, y0, x1, y1), ...]: where the plate is cut: the site paves all of it outside the drum at
@@ -36,7 +39,8 @@ from the service road's south leg's outer walk edge to its mirror about the axis
 north promenade moves past its mirror); where the ground runs on east of the plate's edge under the east tower
 (district_plan's g_plate_east, Site.east), the lawn, the groves and the walk round the tower run on over it. The
 boulevard's links run their link off its walks, nearer where a tower's footprint comes over a link's run, so its walk
-fits between (link_line).
+fits between (link_line); where it doesn't fit and the forecourt paves that side's strip, the tower's link starts
+from the forecourt instead.
 
 Section keys of its own (all-number rows, as the encoding): Pieces {kind, x, y, z, yaw, seed}, kind an index into
 PieceKinds (StreetKit's constructors: tree, grate, lamp, bench, bollard, bin, planter), z above the street, yaw the
@@ -561,6 +565,19 @@ def kerb_pieces(centre, radius, p, u, span, across, near):
     return out
 
 
+def forecourt(s, o):
+    """The forecourt: each boulevard walk's strip from where the district's walk ends short of a tower's corner
+    (Site.forecourt) to the entry plaza, paved as a primary route at z 0 like the walk it carries on, a joint off the
+    district's walk end and roadway and off the entry plaza."""
+    for k, court in enumerate(s.forecourt):
+        if court is None:
+            continue
+        x0, y0, x1, y1 = court
+        ya, yb = (y0, y1 - JOINT / 2) if k == 0 else (y0 + JOINT / 2, y1)   # off the roadway between the strips
+        path(o, f"forecourt{k + 1}", (x0 + JOINT / 2, (ya + yb) / 2), (x1 - JOINT / 2, (ya + yb) / 2), yb - ya,
+             "primary")
+
+
 def footpaths(s, o):
     """The paths: the plaza south to the service road's walk; the boulevard's walks to the plaza west of the stadium (a
     leg off each walk, then a primary link to the plaza, the south one from the service road's walk), on to the south
@@ -577,7 +594,14 @@ def footpaths(s, o):
     for k, (sg, edge_y) in enumerate(((-1, s.d["boulevard"][0]), (1, s.d["boulevard"][1]))):
         x_start = xw if sg < 0 else xl - P1 / 2
         yl = link_line(s, sg, edge_y, x_start)
+        side = [f for f in s.foundations if (poly_center(f)[1] - s.cy) * sg > 0]
+        found = min(side, key=lambda f: poly_center(f)[0]) if side else None
         if (yl - edge_y) * sg < P1 / 2 + JOINT:
+            court = s.forecourt[0 if sg < 0 else 1]
+            if court is not None and found is not None:   # the forecourt is the link: the tower's link starts on it
+                tower_link(s, o, f"tower_link{k + 1}", court[0] + JOINT / 2 + P2 / 2, edge_y + sg * JOINT, found,
+                           upper=sg < 0)
+                continue
             lose_link(s, f"link{k + 1}", f"a tower's footprint leaves no room for it between the boulevard's walk "
                                          f"(y {edge_y:.1f}) and the tower's walk (its line y {yl:.1f})")
             continue
@@ -585,10 +609,8 @@ def footpaths(s, o):
         path(o, f"link{k + 1}", (x_start, yl), (x_end, yl), P1, "primary")
         path(o, f"link_leg{k + 1}", (xl, edge_y + sg * JOINT), (xl, yl), P2, "path")
         pad(o, xl, yl, P1 + 2 * pd, P1 + 2 * pd, 0, "link")
-        side = [f for f in s.foundations if (poly_center(f)[1] - s.cy) * sg > 0]
-        if not side:
+        if found is None:
             continue
-        found = min(side, key=lambda f: poly_center(f)[0])
         tx = x_end - P1
         pad(o, tx, yl, P1 + 2 * pd, P1 + 2 * pd, 0, "link")
         tower_link(s, o, f"tower_link{k + 1}", tx, yl, found, upper=sg < 0)
@@ -1097,6 +1119,7 @@ def generate(ctx, district):
     o.blocks = s.blocks
     plaza(s, o)
     entry(s, o)
+    forecourt(s, o)
     exits(s, o)
     walks(s, o)
     face_kerbs(s, o)
