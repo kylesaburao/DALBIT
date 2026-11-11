@@ -1,5 +1,20 @@
 # Director handoff
 
+## Live state (2026-11-11, resumed; k-bbq-roblox-5c)
+
+**Sessions.** k-bbq-roblox-5c directs buildings and construction (brief 60, the towers). It owns every Rojo serve and the
+main auto-pull, and manages the shared places: regenerations, folder-vanishing ranges, project-file changes, MOONLIGHT
+turns and checkout moves go through it (lean multi-director rules). The session "gameplay" directs the player gameplay and
+DJ work (brief 61, `docs/M1-HANDOFF.md`).
+
+**Places.** MOONLIGHT on 34872 (main) plus the auto-pull; TestPlace2 on 34873 (b2); TestPlace3 on 34875 (b3). All three
+were connected by the user. TestPlace and TestPlace4 are open and unserved, available to "gameplay" on request. Serve
+logs and pids are in this session's scratchpad (`rojo/`).
+
+**Builders (the user: two).** b2 holds the kit, SKY GATE, the site and roads, Below, the train and the deploy pack, plus
+GUST and Production (b1's area; laser_aim_windows after the regeneration). b3 holds NEEDLE, the roof and the Stadium.
+Both resume from the pause record below.
+
 ## Paused (2026-11-11, the user: "this has been 6 hours of virtually no progress. prepare for shutdown")
 
 Full stop. Every Rojo serve and the auto-pull are off. MOONLIGHT is unchanged: brief 59 is still live, Seoul sections
