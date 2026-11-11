@@ -1,8 +1,8 @@
 -- Offline tests for the right-edge discs' places and presence (studio/player/client/EdgeSlot.luau) and their outer
 -- size (the ring inside it, HudLayout.discFace), on Kit's own
 -- values: Kit.Display.EdgeButtons and EdgePresence, Kit.Display's spacing and scale clamp,
--- Kit.Atmosphere.Panel.EdgeName (the STAFF disc, only staff have it) and Kit.ClubLife.Client.EdgeName (the DANCE
--- disc, always present); a stand-in Player for the presence helpers; and that every Settings Configuration attribute
+-- Kit.Atmosphere.Panel.EdgeName (the STAFF disc, only staff have it), Kit.ClubLife.Client.EdgeName (the DANCE
+-- disc, always present) and Kit.Display.EdgeDecks (the hall DJ panel's DECKS disc, while the player owns a deck); a stand-in Player for the presence helpers; and that every Settings Configuration attribute
 -- the gear's panel reads by name (studio/player/client/SettingsNames.luau's Attr) is a Kit.Settings.Client key.
 -- Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as studio/lifts/tests/hud.luau's).
 -- Run from the repo root:
@@ -81,8 +81,10 @@ end
 local P = Kit.Display
 local LISTED: string = Kit.Display.EdgeButtons
 local AWAY: string = Kit.Food.Place.EdgeName
--- the six discs always on offer: the list less the away copy, which shows only while a player is away (its own test below)
-local EDGE: string = string.sub(LISTED, 1, #LISTED - #AWAY - 1)
+local DECKS: string = Kit.Display.EdgeDecks
+-- the six discs always on offer: the list less the DECKS disc (only while the player owns a hall deck) and the away copy
+-- (only while a player is away), each with its own test below
+local EDGE: string = string.sub(LISTED, 1, #LISTED - #DECKS - #AWAY - 2)
 local PRESENCE: string = Kit.Display.EdgePresence
 local STAFF: string = Kit.Atmosphere.Panel.EdgeName
 local DANCE: string = Kit.ClubLife.Client.EdgeName
@@ -195,10 +197,10 @@ local function check(order: string, staff: boolean, w: number, viewH: number, s:
 end
 
 test(
-	"the list: bottom-up SETTINGS, STAFF, DANCE, EMOTE, MOON, PHOTO, then the away copy, each named by its own Kit block",
+	"the list: bottom-up SETTINGS, STAFF, DANCE, EMOTE, MOON, PHOTO, DECKS, then the away copy, each named by its Kit block",
 	function()
 		truthy(EDGE == "Settings,Staff,Dance,Emote,Moon,Photo", "EdgeButtons is " .. LISTED)
-		truthy(LISTED == EDGE .. "," .. AWAY, "the away copy last: " .. LISTED)
+		truthy(LISTED == EDGE .. "," .. DECKS .. "," .. AWAY, "DECKS over PHOTO, the away copy last: " .. LISTED)
 		local order = string.split(EDGE, ",")
 		truthy(order[1] == Kit.Settings.Client.EdgeSelf, "the gear first")
 		truthy(order[2] == STAFF, "STAFF right on top of the gear")
@@ -214,7 +216,7 @@ test(
 	end
 )
 
-test("presence: STAFF comes and goes by its attribute, every other disc stays, DANCE among them", function()
+test("presence: STAFF, DECKS and the away copy come and go by their attributes, every other disc stays", function()
 	local map = EdgeSlot.presence(PRESENCE)
 	truthy(map[STAFF] == Kit.Atmosphere.Staff.attribute, "STAFF by the staff attribute")
 	truthy(map[DANCE] == nil, "DANCE always present")
@@ -222,8 +224,9 @@ test("presence: STAFF comes and goes by its attribute, every other disc stays, D
 	for _ in map do
 		count += 1
 	end
-	truthy(count == 2, "only STAFF and the away copy come and go")
+	truthy(count == 3, "only STAFF, DECKS and the away copy come and go")
 	truthy(map[AWAY] == Kit.Food.Place.EdgeShownAttribute, "the away copy by its attribute")
+	truthy(map[DECKS] == Kit.Display.EdgeDecksAttribute, "DECKS by its attribute")
 	-- a stand-in Player: its attributes, and a change signal per attribute that records its connections
 	local attributes, signals = {}, {}
 	local player = {
@@ -243,8 +246,8 @@ test("presence: STAFF comes and goes by its attribute, every other disc stays, D
 	}
 	local shown = EdgeSlot.shown(player, PRESENCE)
 	truthy(
-		shown[STAFF] == false and shown[AWAY] == false and shown[DANCE] == nil,
-		"unset attribute: STAFF and the away copy not shown, DANCE not in the map"
+		shown[STAFF] == false and shown[AWAY] == false and shown[DECKS] == false and shown[DANCE] == nil,
+		"unset attribute: STAFF, DECKS and the away copy not shown, DANCE not in the map"
 	)
 	attributes[map[STAFF]] = true
 	shown = EdgeSlot.shown(player, PRESENCE)
@@ -254,13 +257,13 @@ test("presence: STAFF comes and goes by its attribute, every other disc stays, D
 	local connections = EdgeSlot.watch(player, PRESENCE, function()
 		calls += 1
 	end)
-	truthy(#connections == 2, "one connection per presence attribute")
+	truthy(#connections == count, "one connection per presence attribute")
 	for attribute in signals do
 		for _, fn in signals[attribute].callbacks do
 			fn()
 		end
 	end
-	truthy(calls == 2, "the callback on each attribute's change")
+	truthy(calls == count, "the callback on each attribute's change")
 	truthy(signals[map[STAFF]] ~= nil, "the attribute watched")
 end)
 

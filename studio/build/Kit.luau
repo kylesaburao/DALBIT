@@ -14734,6 +14734,19 @@ Kit.Food.Tray = {
 	Trays = 2,
 	Gap = Kit.Food.Models.StonePlate.Gap,
 }
+-- The hall DJ panel's DECKS disc (ReplicatedStorage.DalbitPlayer.MixPanel) stands among the right-edge discs (EdgeSlot),
+-- over PHOTO, present only while its LocalPlayer attribute EdgeDecksAttribute is true: the panel's client holds it true
+-- while the player owns a hall deck and the panel's layout draws no DECKS disc of its own. While the panel shows, its
+-- client publishes the panel's box under EdgeDecks (EdgeBox.name with EdgeBoxAttribute), and the tools' hotbar hides
+-- while that box is there (ReplicatedStorage.DalbitFood.Hotbar)
+Kit.Display.EdgeDecks = "Decks"
+Kit.Display.EdgeDecksAttribute = "DecksShown"
+Kit.Display.EdgeButtons = Kit.Display.EdgeButtons .. "," .. Kit.Display.EdgeDecks
+Kit.Display.EdgePresence = Kit.Display.EdgePresence
+	.. ","
+	.. Kit.Display.EdgeDecks
+	.. "="
+	.. Kit.Display.EdgeDecksAttribute
 -- the away timer's screen copy stands among the right-edge discs (EdgeSlot), the last one up the column, present only
 -- while its LocalPlayer attribute is true (Kit.Food.Place.EdgeShownAttribute)
 Kit.Display.EdgeButtons = Kit.Display.EdgeButtons .. "," .. Kit.Food.Place.EdgeName
