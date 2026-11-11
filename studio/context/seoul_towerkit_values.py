@@ -13,7 +13,7 @@ What it owns
   LATTICE_CELL, SCREEN_SET, FRAME_W, NIGHT_PANEL_H, NIGHT_DARK_SHARE, SEAL_SIZE, SEAL_DEPTH,
   SEAL_RELIEF, SEAL_FRAME_W,
   ROOF_STONE_T, ROOF_STONE_PROJ, ROOF_LIFT, ROOF_LIFT_RUN, ROOF_TIP, CROWN_ROOF_PROJ, FINIAL_RING_H,
-  PILASTER_COVER, COLLAR_PROUD, JUNCTION_INSET, JUNCTION_BAY, SHRUBS, SHRUB_W, SHRUB_H.
+  PILASTER_COVER, COLLAR_PROUD, JUNCTION_INSET, JUNCTION_BAY, SHRUBS, SHRUB_W, SHRUB_H, SHOW_EAVE_ON, SHOW_CHAMFER_ON.
   KIT_NAMES lists them; INT_NAMES the counts among them.
 - Sizes shared by meaning, read from their owners rather than restated: LATTICE_BAR (the stadium's louvre blade,
   seoul_stadium_wall_dims.LOUVRE_T); ACCENT_LINE_W, ACCENT_LINE_T (the cool-white line's breadth and proudness, the
@@ -73,7 +73,7 @@ def kit_int(name: str) -> int:
 
 
 # ---------------------------------------------------------------------------------------------------- sizes (Kit)
-INT_NAMES = ("PIER_SLOTS", "EAVE_SEGS", "BRACKET_TIERS", "SHRUBS")
+INT_NAMES = ("PIER_SLOTS", "EAVE_SEGS", "BRACKET_TIERS", "SHRUBS", "SHOW_EAVE_ON", "SHOW_CHAMFER_ON")
 KIT_NAMES = (
     "GLASS_SET", "PIER_SLOTS", "SLOT_W",
     "BAND_H", "BAND_PROUD", "BAND_LIFT", "BAND_LIFT_RUN", "BAND_TIP", "EAVE_SEGS", "EDGE_BRONZE_H", "EDGE_BRONZE_D",
@@ -85,6 +85,7 @@ KIT_NAMES = (
     "FINIAL_RING_H", "PILASTER_COVER",
     "COLLAR_PROUD", "JUNCTION_INSET", "JUNCTION_BAY",
     "SHRUBS", "SHRUB_W", "SHRUB_H",
+    "SHOW_EAVE_ON", "SHOW_CHAMFER_ON",
 )
 
 # form and rhythm
@@ -136,6 +137,8 @@ JUNCTION_BAY = kit("JUNCTION_BAY")
 SHRUBS = kit_int("SHRUBS")
 SHRUB_W = kit("SHRUB_W")
 SHRUB_H = kit("SHRUB_H")
+SHOW_EAVE_ON = kit_int("SHOW_EAVE_ON")
+SHOW_CHAMFER_ON = kit_int("SHOW_CHAMFER_ON")
 
 # ---------------------------------------------------------------------------------------------------- sizes (owners)
 LATTICE_BAR = WD.LOUVRE_T          # the lattice's bar section: the stadium's louvre blade
@@ -203,6 +206,9 @@ PATTERNS = (PATTERN_BITSAL, PATTERN_AJASAL, PATTERN_TTEULSAL)
 SHOW_EAVE = "eave_line"           # the cool line along each band's lifted top edge
 SHOW_CHAMFER = "chamfer_line"     # the cool line up each chamfer face
 SHOW_ROLES = (SHOW_EAVE, SHOW_CHAMFER)
+# the roles switched on in Kit (SHOW_EAVE_ON, SHOW_CHAMFER_ON): show_line draws only these, so where the cool line
+# runs is a Kit value, not code in the towers
+SHOW_ROLES_ON = tuple(r for r, on in ((SHOW_EAVE, SHOW_EAVE_ON), (SHOW_CHAMFER, SHOW_CHAMFER_ON)) if on)
 
 # ---------------------------------------------------------------------------------------------------- towers
 _KEY, _HANGUL = 0, 2               # seoul_towers_values.TOWERS columns: key, letter, Korean, ...

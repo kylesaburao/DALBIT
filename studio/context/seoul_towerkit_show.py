@@ -19,7 +19,7 @@ API
     corner_trim(prev, node, next) -> studs: how far the two segments meeting at node stop short of it: the bend in
         the surface (about the node's normal) by ACCENT_LINE_W / 2 times tan(half the bend), plus the fold over the
         line's breadth (about its width axis) by ACCENT_LINE_T / 2 times tan(half the fold). 0 on a straight line.
-    show_line(sink, runs, role, polyline) -> str: one run of `role` along polyline (nodes bottom up or counter-
+    show_line(sink, runs, role, polyline) -> str | None: one run of `role` (None for a role Kit switches off) along polyline (nodes bottom up or counter-
         clockwise, as Runs' sample order wants), through `runs` (a ShowRuns for the tower); a polyline whose last
         point is within CLOSE_TOL of its first is a ring (the repeated node dropped), else a path. Returns the run id,
         house.<TowerKey>.<role>.NNN. Where the line turns at a node, both segments stop short of it (corner_trim) so
@@ -43,7 +43,7 @@ from __future__ import annotations
 import math
 import sys
 from pathlib import Path
-from typing import Any, Callable, Mapping, Sequence, Tuple
+from typing import Optional, Any, Callable, Mapping, Sequence, Tuple
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -111,10 +111,13 @@ def _closed(polyline: Sequence[Node]) -> bool:
     return len(polyline) > 1 and math.dist(polyline[0][0], polyline[-1][0]) <= CLOSE_TOL
 
 
-def show_line(sink: SK.Sink, runs: Any, role: str, polyline: list[Node]) -> str:
-    """One show run along polyline (module docstring)."""
+def show_line(sink: SK.Sink, runs: Any, role: str, polyline: list[Node]) -> Optional[str]:
+    """One show run along polyline (module docstring); None, drawing nothing, for a role Kit switches off
+    (values.SHOW_ROLES_ON)."""
     if role not in V.SHOW_ROLES:
         raise ValueError("seoul_towerkit_show: unknown role %r (seoul_towerkit_values.SHOW_ROLES)" % (role,))
+    if role not in V.SHOW_ROLES_ON:
+        return None
     if not isinstance(runs, ShowRuns):
         raise ValueError("seoul_towerkit_show: runs must be a ShowRuns (a plain Runs draws Tower white)")
     if sink.rows is not runs.rows:
