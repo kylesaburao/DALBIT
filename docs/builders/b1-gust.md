@@ -66,15 +66,17 @@ b2 owns the rest of the kit, the core (`seoul_towers_kit.py`), the terrace, the 
 | b1-60-inline-kit | 74ad0cd3 | Merged into the kit (8b9cc22b). |
 | b1-60-keptpiers | 2e87804e | Sent to b2 to merge; 21 of 21 kit suites pass. |
 | b1-60-doors | 384f9094 | GUST's doors, base_spec and pilasters as proud stone. Being folded into gustbuild. |
-| b1-60-gustbuild | 2ad41b08 pushed; integration in flight | The integrator merges the local d130551e (the inline junction), doors and kit 8b9cc22b, then pushes. |
+| b1-60-gustbuild | 1b491f59 | GUST integrated: inline junction, doors, kit 8b9cc22b, zones from base_spec. GUST, interior and seoul_towers_kit suites pass. 25,156 parts (was 24,264; junction 81). Sent to b2's train. |
 | b1-60-joints, -xbronze, -skin, -skin2, -skin3, -junction, -junction2 | 2c5886fc, 8e97506b, f893da31, c1ba059f, f5eca96e, 68ff54f2, 25ffd17d | Merged or superseded. |
 | b1-60-gust, -gust2, -interior | d402007c, 96dcacac, 979f5ac8 | Superseded by gustbuild. |
 
 Worktrees: `../k-bbq-roblox-b1-60` (this docs branch), `-60gust`, `-60junction` (b1-60-keptpiers), `-60skin` (b1-60-opencut), `-60build` (gustbuild, the integrator's), `-60doors`, `-60pylons` and `-60exposed`.
 
-## In flight at hand-over
+## At hand-over
 
-- The GUST integrator works on b1-60-gustbuild in `../k-bbq-roblox-b1-60build`. It merges b1-60-doors and kit 8b9cc22b, takes the junction zone from TowerSpec.zones, fixes GUST's suite (cap `finish=`, band `accent=`, the test's `wrapped_cap` double) and measures the part count against the previous 24,264. It also reports the joint passage's clear widths: each of columns 005 and 006 to the nearer jamb, and between the two columns, against the walk-width rule seoul_plan already uses. Its report goes to `<scratchpad>/b1/impl-integrate.md`, and its sha goes to b2's train. It replaces the train's old GUST, which crashes on `band(accent=)` (b3 reported it on train 4ed5feb8).
+- Nothing is in flight. GUST is at b1-60-gustbuild 1b491f59, sent to b2's train. It replaces the train's old GUST, which crashed on `band(accent=)`.
+- Joint passage clear widths are measured against CLEAR_PRIMARY (12, from seoul_towers_layout): each column to the nearer side is 23.46, and the gap between the columns is 82.81. `check_passage_columns` asserts both.
+- The collar has no `deck_holes`. Columns 005 and 006 reach behind block 1's face, so the kit refuses a ring there. The part of each column in front of the face lies inside the joint passage, which already clears the deck. Putting the rings back needs a kit change from b2: a deck hole that may sit against the shaft, or inside an opening.
 
 ## Live in TestPlace (135283198056591, unsaved)
 
