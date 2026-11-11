@@ -11,7 +11,8 @@ overhangs the lower at its corners and the region may be non-convex or in severa
 convex pieces by peeling inner's half-planes off outer one at a time (piece j: outer, outside inner's edge j, inside
 its edges before j), so the pieces never overlap and their areas sum to area(outer) - area(outer and inner). Each
 piece is a level slab through seoul_towerkit_eave.slab_polygon: a rectangle one box, a right triangle one wedge, any
-other triangle two; a piece of more than four points is cut into triangles by ears, the fattest ear first.
+other triangle two; a piece of more than four points is cut into triangles by ears, the fattest ear first. Every
+part is structure, locked (FLAGS: seoul_rows.FLAG_STRUCTURAL).
 
 API
     cap(sink, outer, inner, z, *, soffit=False, finish) -> list[int]: the stone covering `outer` less `inner` (None:
@@ -34,6 +35,7 @@ from typing import Optional, Sequence
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import seoul_rows as SR  # noqa: E402
 import seoul_towerkit_eave as E  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
 import seoul_towerkit_sink as SK  # noqa: E402
@@ -42,6 +44,7 @@ import seoul_towers_rows as TR  # noqa: E402
 
 CAP_T = V.CAP_T             # the cap's thickness (Kit.SeoulTowerKit, the cap sub-block)
 COMPONENT_CAP = "cap_stone"
+FLAGS = SR.FLAG_STRUCTURAL  # stone is structure, locked
 QUAD = 4
 SAME = 1e-9                 # studs: clipped points closer than this are one point (float noise, not a size)
 MODULE = "seoul_towerkit_cap"
@@ -150,5 +153,6 @@ def cap(sink: SK.Sink, outer: F.Outline, inner: Optional[F.Outline], z: float, *
             cx = sum(p[0] for p in poly) / len(poly)
             cy = sum(p[1] for p in poly) / len(poly)
             pts = [(p[0], p[1], z) for p in poly]
-            out += E.slab_polygon(sink, V.PIECE_CAP, pts, CAP_T, (cx, cy, z + up), finish=finish, meta=meta)
+            out += E.slab_polygon(sink, V.PIECE_CAP, pts, CAP_T, (cx, cy, z + up), finish=finish, meta=meta,
+                                  flags=FLAGS)
     return out
