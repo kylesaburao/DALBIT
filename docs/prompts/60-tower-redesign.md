@@ -350,6 +350,9 @@ show the three stone towers round the drum from the arrival, from above and NEED
     piers, in the towers' palette (dark bronze frames and fins, smoked glass), flush with block 4's face, meeting the
     piers and block 3's band with no gap or ledge. Nothing is copied that doesn't fit: the X screens stay only where
     they read with the bays.
+  - The openings stay symmetric where a face's slot count is odd (GUST's long faces 2, 3 and 2 slots; short faces 2,
+    1 and 2), skin and face query on one kept-pier rule; in the second pass MOONLIGHT's kinetic fins sit within the
+    openings' depth, nothing proud of block 4's face (the director's calls).
 - **GUST's junction is MOONLIGHT's full storey** (the user: "Full 92"): 1,988 to 2,080, its floor on MOONLIGHT's floor
   level; block 4 starts above it. This replaces item 15's 2,000 to 2,045.
 - **The terrace is rebuilt on the collar's top** (the user: "Rebuild on the collar top"): a 25-wide ledge at 67 round
