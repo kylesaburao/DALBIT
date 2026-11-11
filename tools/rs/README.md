@@ -538,7 +538,8 @@ Beyond the Python (none of it changes a line on stdout):
 runs both tools on each case and compares stdout, stderr and the exit code after masking the pool's waiting and taken
 lines, the self-test's pids, times and temp folder, and luau_bundle's temp folder; `replay <run_suites binary> <scratch>
 <args file> <sha>...` runs a cached and a fresh run at each commit in a worktree of its own and checks they print alike
-and that a key met at an earlier commit gives the same lines; `uncacheable` lists the suites the cache never reuses,
+and that a key met at an earlier commit gives the same lines, starting cold (run it from a fresh `git clone
+--no-checkout`, whose `cache/` is its own; a hit at the first commit fails it); `uncacheable` lists the suites the cache never reuses,
 with the walk's seconds on stderr.
 
 ## Installed binaries
