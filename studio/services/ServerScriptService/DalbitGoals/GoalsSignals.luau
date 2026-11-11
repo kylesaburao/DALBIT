@@ -9,6 +9,8 @@
 --   GoalsSignals.eventOfStat(rules, stat, delta) -> Event?   a counted stat's event (nil for a delta of nothing or less)
 --   GoalsSignals.eventOfPurchase(rules, currency, gift) -> Event?   a bought item's event (nil for a currency that is not MOON
 --                                  or ROBUX)
+--   GoalsSignals.eventOfSong(rules) -> Event   one ECLIPSE song danced (GoalsDance decides which track changes count)
+--   GoalsSignals.eventOfOrder(rules) -> Event   one accepted tablet order (DalbitFood's OrderPlaced)
 --   GoalsSignals.kindsMissing(rules, kinds) -> { string }   the GoalsNames.Grant spellings kinds (ProfileApi.Kind) lacks
 local GoalsTypes = require("./GoalsTypes")
 
@@ -65,6 +67,14 @@ function GoalsSignals.eventOfPurchase(rules: Rules, currency: string, gift: bool
 		return nil
 	end
 	return { kind = rules.Names.Kind.Purchase, delta = 1, currency = currency, gift = gift }
+end
+
+function GoalsSignals.eventOfSong(rules: Rules): Event
+	return { kind = rules.Names.Kind.Song, delta = 1 }
+end
+
+function GoalsSignals.eventOfOrder(rules: Rules): Event
+	return { kind = rules.Names.Kind.Order, delta = 1 }
 end
 
 function GoalsSignals.kindsMissing(rules: Rules, kinds: { [string]: string }): { string }

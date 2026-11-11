@@ -10,6 +10,8 @@
 -- GoalsRequests admits it, one per GoalsConfig.Request.Gap a player and action). Names: GoalsNames.
 -- Expects of ProfileApi (mb1's): the signals granted, stat and purchased, and the functions GoalsTypes.Api names. A player's
 -- goals load on their first signal (every area entry is one) or request: ProfileApi.read has a view by then.
+-- DANCE IN ECLIPSE: GoalsDanceWatch (the character's Dancing attribute, SoundSync's ECLIPSE track, and each Enter or Visit
+-- grant's area) makes the Song events; ProfileApi grants nothing for it. DalbitFood's OrderPlaced becomes an Order event.
 -- Connections: every one is held in `scope`, cleaned when the script is destroyed; a leaving player's state, limiter record
 -- and friend pairs are dropped on PlayerRemoving.
 -- Script (RunContext Legacy) at ServerScriptService.DalbitGoals.Goals. Mirror of
@@ -17,8 +19,10 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
+local ServerStorage = game:GetService("ServerStorage")
 
 local GoalsContext = require("./GoalsContext")
+local GoalsDanceWatch = require("./GoalsDanceWatch")
 local GoalsFriends = require("./GoalsFriends")
 local GoalsRequests = require("./GoalsRequests")
 local GoalsRun = require("./GoalsRun")
@@ -38,6 +42,9 @@ type ScopeT = typeof(require(ReplicatedStorage.DalbitShared.Scope))
 type ProfileApiT = typeof(require(ServerScriptService.DalbitProfile.ProfileApi))
 type SettingT = typeof(require(ServerScriptService.DalbitFood.Setting))
 type FriendCacheT = typeof(require(ServerScriptService.DalbitNpcs.FriendCache))
+type SoundNamesT = typeof(require(ReplicatedStorage.DalbitSound.SoundNames))
+type EmoteNamesT = typeof(require(ReplicatedStorage.DalbitPlayer.EmoteNames))
+type FoodNamesT = typeof(require(ServerScriptService.DalbitFood.FoodNames))
 
 -- the one place this script names where its own names live, before it can read them
 local OWN = table.freeze({ Folder = "DalbitGoals", Names = "GoalsNames" })
@@ -127,8 +134,76 @@ local run = GoalsRun.new(rules, {
 	say = say,
 })
 
+-- ---------------------------------------------------------------- dancing in ECLIPSE
+-- the other systems' names are found once their instances exist; a missing one is warned and its goals are not counted
+local WAIT = 30 -- seconds to wait for another system's instance at start
+local dance: GoalsDanceWatch.Watch? = nil
+
+local function startDance()
+	local soundFolder = ReplicatedStorage:WaitForChild(M.Sound, WAIT)
+	local playerFolder = ReplicatedStorage:WaitForChild(M.Player, WAIT)
+	local soundNamesModule = if soundFolder ~= nil then soundFolder:WaitForChild(M.SoundNames, WAIT) else nil
+	local emoteNamesModule = if playerFolder ~= nil then playerFolder:WaitForChild(M.EmoteNames, WAIT) else nil
+	if soundNamesModule == nil or emoteNamesModule == nil then
+		warn("DalbitGoals: the sound or emote names are missing: DANCE IN ECLIPSE is not counted")
+		return
+	end
+	local SoundNames = require(soundNamesModule :: ModuleScript) :: SoundNamesT
+	local EmoteNames = require(emoteNamesModule :: ModuleScript) :: EmoteNamesT
+	local sync = ReplicatedStorage:WaitForChild(SoundNames.Inst.SoundSync, WAIT)
+	if sync == nil then
+		warn("DalbitGoals: " .. SoundNames.Inst.SoundSync .. " is missing: DANCE IN ECLIPSE is not counted")
+		return
+	end
+	if Kit.Sound.Playlists[N.Zone.Eclipse] == nil then
+		warn("DalbitGoals: Kit.Sound.Playlists has no " .. N.Zone.Eclipse .. " zone: DANCE IN ECLIPSE is not counted")
+		return
+	end
+	local watch = GoalsDanceWatch.new({
+		sync = sync,
+		trackAttribute = SoundNames.Prefix.Track .. N.Zone.Eclipse,
+		dancingAttribute = EmoteNames.State.DancingAttribute,
+		eclipse = N.Area.Eclipse,
+		newScope = Scope.new,
+		onSong = run.song,
+	})
+	dance = watch
+	scope:add(watch.destroy)
+	scope:add(Players.PlayerAdded:Connect(watch.add))
+	for _, player in Players:GetPlayers() do
+		watch.add(player)
+	end
+end
+task.spawn(startDance)
+
+-- a tablet order accepted (DalbitFood's OrderPlaced, fired with the player and the table's key)
+task.spawn(function()
+	local foodFolder = ServerScriptService:WaitForChild(M.Food, WAIT)
+	local foodNamesModule = if foodFolder ~= nil then foodFolder:WaitForChild(M.FoodNames, WAIT) else nil
+	local eventFolder = ServerStorage:WaitForChild(Kit.Food.Eat.ServerFolder, WAIT)
+	if foodNamesModule == nil or eventFolder == nil then
+		warn("DalbitGoals: DalbitFood's order event is missing: SIT AND ORDER counts a meal instead")
+		return
+	end
+	local FoodNames = require(foodNamesModule :: ModuleScript) :: FoodNamesT
+	local orderEvent = eventFolder:WaitForChild(FoodNames.EVENT.Order, WAIT)
+	if orderEvent == nil or not orderEvent:IsA("BindableEvent") then
+		warn("DalbitGoals: " .. FoodNames.EVENT.Order .. " is missing: SIT AND ORDER counts a meal instead")
+		return
+	end
+	scope:add(orderEvent.Event:Connect(function(player: unknown, _tableKey: unknown)
+		if typeof(player) == "Instance" and player:IsA("Player") then
+			run.ordered(player)
+		end
+	end))
+end)
+
 -- ---------------------------------------------------------------- the signals
 scope:add(ProfileApi.granted:Connect(function(player: Player, grant: GoalsTypes.Grant)
+	local areaEntry = grant.kind == ProfileApi.Kind[N.Grant.Enter] or grant.kind == ProfileApi.Kind[N.Grant.Visit]
+	if dance ~= nil and areaEntry and grant.area ~= nil then
+		dance.area(player, grant.area)
+	end
 	run.granted(player, grant)
 end))
 scope:add(ProfileApi.stat:Connect(function(player: Player, stat: string, delta: number)
@@ -153,6 +228,9 @@ scope:add(Players.PlayerRemoving:Connect(function(player: Player)
 	task.delay(Kit.Profile.LeaveGrace, function()
 		run.leave(player)
 	end)
+	if dance ~= nil then
+		dance.remove(player)
+	end
 	limiter.forget(player)
 	FriendCache.forget(friendsCache, player.UserId)
 end))

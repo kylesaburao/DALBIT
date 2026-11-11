@@ -14,6 +14,8 @@
 --                                   the milestones; a Meal at a table also checks WITH FRIENDS (once per meal)
 --   run.stat(player, stat, delta)   a ProfileApi.stat payload
 --   run.purchased(player, currency, gift)   a ProfileApi.purchased payload
+--   run.song(player)                a danced ECLIPSE song (GoalsDance): a Song event
+--   run.ordered(player)             an accepted tablet order (OrderPlaced): an Order event
 --   run.request(player, action, slot?)   an admitted request (GoalsRequests.admit): SWAP a TONIGHT slot, or HIDE the pill
 --   run.leave(player)               drops the player's state; every change was saved as it happened
 -- Every goal, FIRST NIGHT, NIGHTS OUT and set reward is paid with api.grantFixed (never multiplied), WITH FRIENDS with
@@ -47,6 +49,8 @@ export type Run = {
 	granted: (player: Who, grant: GoalsTypes.Grant) -> (),
 	stat: (player: Who, stat: string, delta: number) -> (),
 	purchased: (player: Who, currency: string, gift: boolean) -> (),
+	song: (player: Who) -> (),
+	ordered: (player: Who) -> (),
 	request: (player: Who, action: string, slot: string?) -> (),
 	leave: (player: Who) -> (),
 }
@@ -261,6 +265,14 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 		if event ~= nil then
 			advance(player, event)
 		end
+	end
+
+	function run.song(player: Who)
+		advance(player, GoalsSignals.eventOfSong(rules))
+	end
+
+	function run.ordered(player: Who)
+		advance(player, GoalsSignals.eventOfOrder(rules))
 	end
 
 	function run.request(player: Who, action: string, slot: string?)
