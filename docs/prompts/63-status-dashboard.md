@@ -50,8 +50,9 @@ development speed. It just so happens that a website can view it." Answered "Own
    the same events always give the same bytes and writers never conflict.
 8. **`mcheck flush`** (Rust) copies journal lines not yet flushed into a dedicated worktree of `progress` (beside the main
    checkout), commits ("progress: <n> events, <writers>") and pushes; one flush at a time under a machine lock; a flush
-   with nothing new makes no commit. The server runs it every 10 minutes and when a task closes; the director runs it at
-   close-up. A missed flush loses nothing: the local journal is the source and the next flush catches up.
+   with nothing new makes no commit. Every event reaches git within 30 s (the user, 2026-11-11: "every 10 minutes is not
+   frequent enough"): the server flushes 30 s after the first unflushed event (later events in that window ride along),
+   and `mcheck` itself flushes when the server is down; the director also runs it at close-up. A missed flush loses nothing: the local journal is the source and the next flush catches up.
 9. **Development speed** is read from the branch: per task, start-to-done time, time per step, time blocked, waits,
    result; summed per brief, builder and kind (landing, regeneration, MOONLIGHT turn, suite run). The page shows these
    beside the live state, read from the same files.
