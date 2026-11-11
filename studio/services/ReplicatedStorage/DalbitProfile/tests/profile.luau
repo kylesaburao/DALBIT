@@ -143,14 +143,14 @@ local function meal(session, mealId, seat, bites, start, now)
 end
 
 -- ---------------------------------------------------------------- the catalogue
-test("catalogue: 65 items by slot, in the panel's order", function()
-	eq(#Catalogue.List, 65, "items (decision 25)")
+test("catalogue: 78 items by slot, in the panel's order", function()
+	eq(#Catalogue.List, 78, "items (decision 25, the VIP set and the premium line)")
 	local per = {}
 	for _, item in Catalogue.List do
 		per[item.slot] = (per[item.slot] or 0) + 1
 	end
-	local expect = { CHOPSTICKS = 4, CUP = 6, TONGS = 4, PLATE = 3, PIN = 4, NECK = 7, HEAD = 5, FACE = 3, POCKET = 1,
-		HAND = 3, MOVE = 6, EMOTE = 4, TITLE = 15 }
+	local expect = { CHOPSTICKS = 6, CUP = 7, TONGS = 5, PLATE = 4, PIN = 5, NECK = 9, HEAD = 6, FACE = 4, POCKET = 1,
+		HAND = 6, MOVE = 6, EMOTE = 4, TITLE = 15 }
 	for slot, n in expect do
 		eq(per[slot], n, "items in " .. slot)
 	end
@@ -161,6 +161,21 @@ test("catalogue: 65 items by slot, in the panel's order", function()
 		local at = table.find(Catalogue.Slots, item.slot)
 		truthy(at >= last, item.id .. " is out of slot order")
 		last = at
+	end
+end)
+
+test("catalogue: the VIP set and the premium line carry a sale kind and no MOON price", function()
+	local vip = { "gold_moon_chopsticks", "gold_moon_cup", "vip_crescent_pin", "midnight_velvet_scarf" }
+	local robux = { "gold_leaf_plate", "obsidian_chopsticks", "jade_tongs", "moon_halo", "starlight_shades",
+		"aurora_scarf", "neon_fan", "holo_lightstick", "lantern_umbrella" }
+	for kind, ids in { [Catalogue.Sale.Vip] = vip, [Catalogue.Sale.Robux] = robux } do
+		for _, id in ids do
+			local item = Catalogue.Items[id]
+			truthy(item ~= nil, id .. ": in the catalogue")
+			eq(item.sale, kind, id .. ": sale kind")
+			eq(item.price, nil, id .. ": no MOON price")
+			eq(item.earn, nil, id .. ": not earned")
+		end
 	end
 end)
 
