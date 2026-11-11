@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
-"""The shared tower kit's pagoda roof stone (studio/context/seoul_towerkit_roofstone.py) round NEEDLE's 750 band with two
-fins wrapped. The eave law's body is the band's implementer's and lands separately, so this suite drives the roof stone
-through a stand-in eave_ring that follows seoul_towerkit_eave's documented contract (EaveSegment fields, shared end
-points, the lift and tip over the run, the miter at each vertex). Run from the repo root:
+"""The shared tower kit's pagoda roof stone (studio/context/seoul_towerkit_roofstone.py) round NEEDLE's 750 band with
+two fins wrapped, its segments from the real eave law (seoul_towerkit_eave.eave_ring). Run from the repo root:
     python3 studio/context/tests/seoul_towerkit_roofstone_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -13,9 +11,10 @@ from pathlib import Path
 
 CONTEXT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(CONTEXT))
+sys.path.insert(0, str(CONTEXT / "tests"))
 import seoul_rows as SR  # noqa: E402
 import seoul_stadium_checks as SC  # noqa: E402
-import seoul_towerkit_eave as E  # noqa: E402
+import seoul_towerkit_band_test as BT  # noqa: E402
 import seoul_towerkit_fin as FN  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
 import seoul_towerkit_roofstone as RS  # noqa: E402
@@ -36,56 +35,6 @@ NARROW_W, NARROW_CHAMFER = 460.0, 0.257   # NEEDLE at 2,250: its main face narro
 SHAPE_COL, FINISH_COL = SR.FIELDS[SR.KEY_PARTS].index("shape"), SR.FIELDS[SR.KEY_PARTS].index("finish")
 
 
-# ---------------------------------------------------------------------------------------------------- stand-in eave law
-def _miter(outline, k, reach):
-    n = len(outline)
-    a = F.edge_normal(outline[k - 1], outline[k])
-    b = F.edge_normal(outline[k], outline[(k + 1) % n])
-    d = 1 + a[0] * b[0] + a[1] * b[1]
-    v = outline[k]
-    return (v[0] + reach * (a[0] + b[0]) / d, v[1] + reach * (a[1] + b[1]) / d)
-
-
-def _stations(length, r, segs):
-    ss = [r * k / segs for k in range(segs + 1)]
-    start = 0 if length - 2 * r > TOL else 1
-    return ss + [length - r + r * k / segs for k in range(start, segs + 1)]
-
-
-def stand_in_eave_ring(outline, z, h, proj, lift, run, tip, segs):
-    """seoul_towerkit_eave.eave_ring's contract: a quarter-sine ease over the last run before each vertex."""
-    n, out = len(outline), []
-    for i in range(n):
-        a, b = outline[i], outline[(i + 1) % n]
-        length = math.dist(a, b)
-        u = ((b[0] - a[0]) / length, (b[1] - a[1]) / length)
-        nrm = F.edge_normal(a, b)
-        r = min(run, length / 2)
-
-        def ease(s):
-            return 1 - math.cos(math.pi / 2 * max(0.0, (r - s) / r, (s - (length - r)) / r))
-
-        def outer(k, s):
-            if k == 0:
-                return _miter(outline, i, proj + tip)
-            if k == len(ss) - 1:
-                return _miter(outline, (i + 1) % n, proj + tip)
-            p = proj + tip * ease(s)
-            return (a[0] + u[0] * s + nrm[0] * p, a[1] + u[1] * s + nrm[1] * p)
-
-        ss = _stations(length, r, segs)
-        for k in range(len(ss) - 1):
-            s0, s1 = ss[k], ss[k + 1]
-            inner = tuple((a[0] + u[0] * s, a[1] + u[1] * s) for s in (s0, s1))
-            o = (outer(k, s0), outer(k + 1, s1))
-            lifts = (lift * ease(s0), lift * ease(s1))
-            out.append(E.EaveSegment(i, inner, tuple((*q, z) for q in o),
-                                     tuple((*q, z + h + l) for q, l in zip(o, lifts)),
-                                     (proj + tip * ease(s0), proj + tip * ease(s1)), lifts))
-    return out
-
-
-E.eave_ring = stand_in_eave_ring
 # parts as SeoulRows.build places them, decoded apart from seoul_rows.corners (the fin suite's luau_corners)
 luau_corners = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_towerkit_fin_test.py"),
                               run_name="decode")["luau_corners"]
@@ -130,7 +79,8 @@ def hull_area(points):
 
 
 def stone_rows(rows, out):
-    return [i for i in out.parts if rows.part(i)[FINISH_COL] == V.BAND]
+    """The stone's parts: its body in BAND and its underside plates in SOFFIT (seoul_towerkit_eave.stone)."""
+    return [i for i in out.parts if rows.part(i)[FINISH_COL] in (V.BAND, V.SOFFIT)]
 
 
 # ---------------------------------------------------------------------------------------------------- checks
@@ -191,10 +141,11 @@ def check_wraps():
 
 
 def check_joints_and_limits():
-    """Catches two faces z-fighting (stone, bronze edge, fins and wraps) or a part past the part limits."""
+    """Catches two faces z-fighting (stone, bronze edge, fins and wraps) by the joints gate's rule (faces buried in
+    another part are not visible: the skins' plates lap under their folds, seoul_towerkit_eave.stone), or a part past
+    the part limits."""
     rows, sink, _, fins, out = needle()
-    parts = rows.decoded()[SR.KEY_PARTS]
-    flat = SC.coplanar(parts, SR.corners)["offenders"]
+    flat = BT.zfights([rows.part(i + 1) for i in range(rows.count())])
     sizes = [rows.part(i)[k] for i in out.parts for k in (4, 5, 6)]
     fits = all(V.MIN_SIZE <= s <= V.MAX_SIZE for s in sizes)
     counted = sink.counts().get(V.PIECE_ROOFSTONE) == len(out.parts)

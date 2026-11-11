@@ -51,7 +51,7 @@ def check_counts():
     sink.box(V.PIECE_BAND, 0, 0, 0, SIZE, SIZE, SIZE, finish=V.BAND, meta=m)
     sink.wedge(V.PIECE_EAVE, 0, 0, 0, SIZE, SIZE, SIZE, finish=V.BAND, meta=m)
     sink.cyl(V.PIECE_CROWN, 0, 0, 0, SIZE, SIZE, SIZE, finish=V.BRONZE, meta=m)
-    sink.member(V.PIECE_BRACKET, (0, 0, 0), (5, 0, 0), SIZE, SIZE, finish=V.OAK, meta=m)
+    sink.member(V.PIECE_BRACKET, (0, 0, 0), (5, 0, 0), SIZE, SIZE, finish=V.BRONZE, meta=m)
     sink.triangle(V.PIECE_FIN, (0, 0, 0), (10, 0, 0), (3, 7, 0), SIZE, finish=V.STONE, meta=m)
     want = {V.PIECE_BAND: 1, V.PIECE_EAVE: 1, V.PIECE_CROWN: 1, V.PIECE_BRACKET: 1, V.PIECE_FIN: 2}
     ok = sink.counts() == want and sum(want.values()) == rows.count()
