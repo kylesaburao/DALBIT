@@ -13,8 +13,10 @@ entries prints ACCEPTED and isn't counted. Anything else still fails: an unliste
 worse, better or different figure (its message no longer equals the entry), and a listed entry the suite didn't
 report as a FAIL. So every change to these figures updates this list on purpose.
 
-Two entries are consulted by no suite: the clearance lines from the Towers rows print only in seoul_plan's run, where
-ctx.tables holds the Towers section (seoul_roof_test's ctx holds Production and Roof alone).
+The list holds only what a suite reports. Two accepted lines are left off it: seoul_roof_checks' clearance lines from
+the Towers rows (seoul_roof_tower_rules' LBL_TOWER and LBL_TOWER_SEAT, the slot and the seats) show only in
+seoul_plan's output, where ctx.tables holds the Towers section; seoul_roof_test's ctx holds Production and Roof alone,
+so no suite reports them.
 
 API
     SUITE_ROOF, SUITE_RIBS, SUITE_SKIN   the suites that consult the list (their file names, less ".py")
@@ -37,7 +39,6 @@ from typing import Callable, NamedTuple, Sequence
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONTEXT = os.path.dirname(HERE)
 sys.path.insert(0, CONTEXT)
-import seoul_roof_tower_rules as tr  # noqa: E402
 import seoul_towers_values as tv  # noqa: E402
 
 Fail = Callable[[bool, str], None]   # a suite's check(ok, what): prints FAIL and counts it when ok is False
@@ -49,7 +50,6 @@ NOT_REPORTED = "roof_accepted: a listed failure wasn't reported as FAIL (fixed o
 REPORTED_AGAIN = "roof_accepted: a listed failure was reported again: %s"
 
 _, GUST, SKY_GATE = (row[0] for row in tv.TOWERS)   # the towers' keys, in TOWERS' order
-CLEAR_OF = "roof clear of %s: "                     # seoul_roof_checks' clearance line, per label
 OUTSIDE = "roof outside %s: "                       # seoul_roof_checks.tower_lines' line, per tower
 
 # the keys: each check's message opening
@@ -58,9 +58,7 @@ K_SKIN_COVER = "roof skin closes the outline: "                                 
 K_SKIN_JOINTS = "roof skin head joints: "
 K_SKIN_IN_SKIN = "roof skin: no part in another past "
 K_EDGES_SKIN = "roof edges: "                                                         # seoul_roof_edges_checks
-K_SLOT = CLEAR_OF % tr.LBL_TOWER                                                      # seoul_roof_checks
-K_SEATS = CLEAR_OF % tr.LBL_TOWER_SEAT
-K_OUTSIDE_GUST = OUTSIDE % GUST
+K_OUTSIDE_GUST = OUTSIDE % GUST                                                       # seoul_roof_checks
 K_OUTSIDE_SKY_GATE = OUTSIDE % SKY_GATE
 K_INTERPENETRATION = "roof interpenetration: "
 
@@ -77,7 +75,6 @@ class Accepted(NamedTuple):
 
 LATTICE_SUITES = (SUITE_ROOF, SUITE_RIBS)
 SKIN_SUITES = (SUITE_ROOF, SUITE_SKIN)
-PLAN_ONLY: tuple[str, ...] = ()
 
 ENTRIES: tuple[Accepted, ...] = (
     Accepted(K_LATTICE,
@@ -105,13 +102,6 @@ ENTRIES: tuple[Accepted, ...] = (
              "46 item 26) (first [(508, 39622, 0.20000000000004547), (509, 39622, 0.0479443477249788), (511, 39622, "
              "0.07709175376339772)])",
              (SUITE_ROOF,)),
-    Accepted(K_SLOT,
-             "least 1.977 studs (seoul_roof_skin row 34229 to Towers row 37300; at least 2), 9 pairs closer",
-             PLAN_ONLY),
-    Accepted(K_SEATS,
-             "102 touching pairs, deepest overlap 0.0738 studs (seoul_roof_skin row 38967 to Towers row 85725; at "
-             "most 0.01), 2 past it",
-             PLAN_ONLY),
     Accepted(K_OUTSIDE_GUST,
              "least 0.001 studs outside its outline (seoul_roof_spines row 719; at most 0.01 in), off the seats "
              "least 1.957 studs (seoul_roof_skin row 34229) (the slot 2)",
