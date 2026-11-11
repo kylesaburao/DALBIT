@@ -143,7 +143,15 @@ def check_built(out: N.NeedleOut) -> None:
               "fin %d stands on the face it faces" % k)
     check(near(S.fin_start(S.FIN_DRUM), SDIM.DRUM_TOP / S.M_PER_STUD) and len(fins) == len(out.fins),
           "the drum-side fin springs from the collar's top %.2f" % S.fin_start(S.FIN_DRUM))
-    for kw, z in zip(of("roof_stone"), S.ROOF_STONE_Z):
+    for k, top in enumerate(S.FIN_TOPS):
+        mine = [kw["args"] for kw in fins if math.dist(kw["args"][1].normal, S.fin_normal(k, BEARING)) <= EPS]
+        joined = all(near(mine[j][3], mine[j + 1][2]) for j in range(len(mine) - 1))
+        check(joined and near(mine[0][5], S.fin_proj(top, S.fin_start(k))) and mine[-1][6] == 0.0,
+              "fin %d's pieces are contiguous, projecting %.2f at its foot and 0 at its top"
+              % (k, mine[0][5]))
+    stones = of("roof_stone")
+    check(len(stones) == len(S.ROOF_STONE_Z), "%d roof stones built (%d in the spec)" % (len(stones), len(S.ROOF_STONE_Z)))
+    for kw, z in zip(stones, S.ROOF_STONE_Z):
         present = [k for k, top in enumerate(S.FIN_TOPS) if S.fin_start(k) <= z < top]
         wraps = kw["wraps"]
         facing = sorted(_facing(w) for w in wraps)
@@ -155,6 +163,25 @@ def _facing(outline: F.Outline) -> int:
     """The fin an outline belongs to: the compass direction from its inner end to its tip."""
     d = (outline[1][0] - outline[0][0], outline[1][1] - outline[0][1])
     return max(range(len(COMPASS)), key=lambda k: d[0] * COMPASS[k][0] + d[1] * COMPASS[k][1])
+
+
+def check_skin(out: N.NeedleOut) -> None:
+    """Catches a face or span left unskinned or skinned twice, the wrong pattern, and a fin's stone surround off the
+    fin (each fin face's cut centred on that face at the cut's middle height)."""
+    skins = of("skin")
+    spans = S.skin_spans()
+    want = [(i, f.index) for i in range(len(spans)) for f in out.form.faces(i)]
+    got = [(spans.index((kw["args"][2], kw["args"][3])), kw["args"][1].index) for kw in skins]
+    check(got == want and all(kw["pattern"] == S.PATTERN for kw in skins),
+          "one %s skin per face per span: %d calls (%d wanted)" % (S.PATTERN, len(got), len(want)))
+    for f in out.fins:
+        i = next(j for j, (z0, z1) in enumerate(spans) if z0 < f.z1 and z1 > f.z0)
+        kw = next(kw for kw in skins if kw["args"][1].index == f.face.index and kw["args"][2] == spans[i][0])
+        zm = (max(f.z0, spans[i][0]) + min(f.z1, spans[i][1])) / 2
+        pts = out.form.blocks[i].outline_at(zm)
+        half = math.dist(pts[f.face.index], pts[(f.face.index + 1) % len(pts)]) / 2
+        centred = [c for c in kw["cuts"] if near((c[0] + c[1]) / 2, half) and near(c[1] - c[0], S.FIN_THICK)]
+        check(len(centred) == 1, "fin %d's cut is centred on its face in span %d (half length %.2f)" % (f.k, i, half))
 
 
 def check_crown() -> None:
@@ -205,6 +232,7 @@ def main() -> int:
     check_fin_taper()
     check_compass()
     check_built(out)
+    check_skin(out)
     check_crown()
     check_collar()
     check_seal()
