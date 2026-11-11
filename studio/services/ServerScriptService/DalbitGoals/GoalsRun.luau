@@ -234,7 +234,12 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 	local run = {} :: Run
 
 	function run.load(player: Who): boolean
-		return entryOf(player) ~= nil
+		local entry = entryOf(player)
+		if entry == nil then
+			return false
+		end
+		save(player, entry) -- saves and publishes, so the client has its goals from the load on
+		return true
 	end
 
 	function run.granted(player: Who, grant: GoalsTypes.Grant)
