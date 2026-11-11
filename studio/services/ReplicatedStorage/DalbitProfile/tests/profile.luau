@@ -510,31 +510,58 @@ test("gift: the recipient gone when the payment lands: cancelled, the giver refu
 	truthy(not after.owned.tongs_gilt and #b.ledger.entries == 0, "nobody got the item")
 end)
 
--- MOON-R1-1: a gift held for its payment's save counts as owned, so one item is never paid for twice
-test("gift: a held gift counts as owned for a second gift, the recipient's BUY and GiftTargets", function()
-	-- the same giver twice: 700 covers both, the second is refused
-	local a = loaded(stored({ balance = 700 }), "jobA:1:0")
-	local b = loaded(stored({ balance = 500 }), "jobA:2:0")
-	local ok, _, _, held = ProfileRules.gift(a, b, "tongs_gilt", "JUN", T0, R, true)
+-- MOON-R1-1: a gift held for its payment's save counts as owned, so one item is never paid for twice. Each case ends
+-- with the payments saved: one item owned, 300 spent once, nobody else charged.
+local function heldOnce(giver, recipient)
+	local ok, _, _, held = ProfileRules.gift(giver, recipient, "tongs_gilt", "JUN", T0, R, true)
 	truthy(ok and held, "the first gift held")
-	truthy(ProfileRules.owns(b, "tongs_gilt", R), "owned for GiftTargets while held")
+	return function(others)
+		local outcome, out = save(giver, stored({ balance = 700 }))
+		eq(#outcome.deliver, 1, "one gift to deliver")
+		eq(out.balance, 400, "one payment of 300")
+		truthy(ProfileRules.deliver(giver, outcome.deliver[1], R), "delivered")
+		truthy(view(recipient).owned.tongs_gilt, "the recipient owns it")
+		eq(ProfileRules.merge(out, giver.ledger, R).balance, 400, "and no refund to the giver")
+		for _, other in others do
+			local spent = ProfileRules.merge(stored({ balance = 700 }), other.ledger, R)
+			eq(spent.balance, 700, "nobody else spent anything")
+		end
+	end
+end
+
+test("gift: a held gift refuses the same giver's second gift", function()
+	local a = loaded(stored({ balance = 700 }), "jobA:1:0")
+	local b = loaded(stored(), "jobA:2:0")
+	local landed = heldOnce(a, b)
 	local twice, twiceWhy = ProfileRules.gift(a, b, "tongs_gilt", "JUN", T0, R, true)
 	refused("owned", "given twice while held", twice, twiceWhy)
-	-- two givers to one recipient
+	landed({})
+end)
+
+test("gift: a held gift refuses a second giver's gift", function()
+	local a = loaded(stored({ balance = 700 }), "jobA:1:0")
+	local b = loaded(stored(), "jobA:2:0")
 	local c = loaded(stored({ balance = 700 }), "jobA:3:0")
+	local landed = heldOnce(a, b)
 	local second, secondWhy = ProfileRules.gift(c, b, "tongs_gilt", "MINA", T0, R, true)
 	refused("owned", "a second giver while held", second, secondWhy)
-	-- the recipient buying during the hold
+	landed({ c })
+end)
+
+test("gift: a held gift refuses the recipient's own BUY", function()
+	local a = loaded(stored({ balance = 700 }), "jobA:1:0")
+	local b = loaded(stored({ balance = 700 }), "jobA:2:0")
+	local landed = heldOnce(a, b)
 	refused("owned", "bought while held", ProfileRules.buy(b, "tongs_gilt", T0, R))
-	-- the payment lands once: one item owned, 300 spent, nobody else charged
-	local outcome, out = save(a, stored({ balance = 700 }))
-	eq(#outcome.deliver, 1, "one gift to deliver")
-	eq(out.balance, 400, "one payment of 300")
-	truthy(ProfileRules.deliver(a, outcome.deliver[1], R), "delivered")
-	truthy(view(b).owned.tongs_gilt, "the recipient owns it")
-	eq(view(b).balance, 500, "the recipient spent nothing")
-	eq(view(c).balance, 700, "the second giver spent nothing")
-	eq(ProfileRules.merge(out, a.ledger, R).balance, 400, "and no refund to the giver")
+	landed({ b })
+end)
+
+test("gift: a held gift counts as owned for GiftTargets (ProfileRules.owns)", function()
+	local a = loaded(stored({ balance = 700 }), "jobA:1:0")
+	local b = loaded(stored(), "jobA:2:0")
+	truthy(not ProfileRules.owns(b, "tongs_gilt", R), "not owned before")
+	heldOnce(a, b)
+	truthy(ProfileRules.owns(b, "tongs_gilt", R), "owned while held")
 end)
 
 test("gift: a held gift's hold ends when it is cancelled or its giver's state goes", function()
