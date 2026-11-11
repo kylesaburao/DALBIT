@@ -185,6 +185,7 @@ FIN = _K + "TowerFin"              # fins, pilasters, SKY GATE's legs and lintel
 BAND = _K + "TowerBand"            # bands, eaves, roof stones; the top segment's pier returns (height grading)
 SOFFIT = _K + "TowerSoffit"        # undersides, soffits and service faces only
 JOINT = _K + "TowerJoint"          # the pier faces' recessed panel joints
+SLAB_EDGE = SOFFIT                 # a floor slab's edge seen behind the glass (GUST's MOONLIGHT storey): a service face
 ACCENT = _K + "TowerAccent"
 GLOW = _K + "TowerGlow"
 SEAL = _K + "TowerSeal"
