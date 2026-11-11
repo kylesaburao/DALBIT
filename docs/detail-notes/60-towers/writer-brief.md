@@ -168,16 +168,23 @@ Each turn's route and expected changes are in deploy.md's turn sections. Only wh
 
 ## The expected diff (main commits since each root's live build)
 
-Made from origin/main 652ea466d with `git log --no-merges --name-only <base>..origin/main -- studio/build studio/context`
-(merges carry no content of their own here). The ranges nest: 28fb4cd2 < a22b513a < e23736d9 < ed27c03b. So each band
+Made from origin/main 20309cecb with `git log --no-merges --name-only <base>..origin/main -- studio/build studio/context`.
+**Merges are covered by the end state:** `git diff --stat <base> origin/main` over each root's closure files (below)
+shows only files explained here.
+- Context, from 28fb4cd2: Kit, Plan, BuildNames, ContextPlan (FALL_Z, FALL_MARGIN) and DistrictPlan.
+- District, from a22b513a: Kit, Plan and BuildNames (the engine lasers' names).
+- Site, from e23736d9: Kit, Plan, BuildNames, the SeoulPlan root's version, and SeoulNames' podium Set names, which
+  Site's modules don't use.
+- The Seoul four, from ed27c03b: Kit only. The ranges nest: 28fb4cd2 < a22b513a < e23736d9 < ed27c03b. So each band
 below applies to every root whose base is at or before its start. Rerun at release and add anything new. The train's own
 commits come on top at the merge; b2 adds them per turn from the regeneration's chunk diff.
 
 **Verdict rule.** A commit changes a root's built output only if it changes a file in that root's require closure:
-- **Context:** Context, ContextPlan, CityScreens, DistrictPlan (lobby, LOBBIES, PLACES.D.base), Kit, KitPalette,
-  BuildNames and Plan.
-- **District:** the context's files plus District, StreetKit, Shophouse, Shops, Traffic, CarModel, DistrictSound and
-  `Build/{Fitout,Furniture,Props,Hall,Core,Walls,Surfaces,Circulation,Moon,Stair,Facade}`.
+- **Context:** Context, ContextPlan, CityScreens, DistrictPlan (lobby, LOBBIES, PLACES.D.base, REACH), Kit, KitPalette,
+  BuildNames and Plan, plus the TaxiMotion script it clones in.
+- **District:** the context's files plus District, StreetKit, Shophouse, Shops, Traffic, CarModel, DistrictSound,
+  `Build/{Fitout,Furniture,Props,Hall,Core,Walls,Surfaces,Circulation,Moon,Stair,Facade}` and MoonPlan, plus the
+  CarMotion and StreetSound scripts it clones in.
 - **Seoul:** SeoulBuild, SeoulNames, SeoulParts, the section modules, SeoulShow, SeoulRows, SeoulRowsRead, SeoulTree,
   SeoulProductionSound, SeoulPlan and its pages, Context, `Build/Walls`, Kit, and for Site, StreetKit. Plus
   `studio/club/client/VenueNames`, which has had no commit since ed27c03b.
@@ -250,7 +257,7 @@ runtime-only and regeneration-only commits above.
 - **49d853f6e:** ContextPlan FALL_Z, a setting with no model.
 - **DistrictPlan regenerations:** c464d0e84, 4465b69c7, 12b5842e0, 5c109b116, fc1fb8170, 236e1436e, 36928f8f0,
   7eabfe878 and bf2aca4dc. None for the context: the fields Context reads (`DETAIL_BUILDINGS.lobby`, `LOBBIES`,
-  `PLACES.D.base`) are equal at 28fb4cd2 and main, apart from layout.
+  `PLACES.D.base`, `REACH`) are equal at 28fb4cd2 and main, apart from layout.
 - **80ef1e100:** BuildNames; CityScreens' name is unchanged.
 - **Kit:** Atmosphere (CityGlow unchanged), Detail (COPLANAR_SET and JOINT_ASPECT unchanged), Sound.Assets and TaxiHum
   (unchanged values), Lifts, Display and the rest are keys Context and CityScreens don't read.
