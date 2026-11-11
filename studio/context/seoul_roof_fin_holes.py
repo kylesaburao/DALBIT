@@ -14,7 +14,11 @@ A part enters a fin when its plan hull overlaps the fin's footprint at any of se
 through the part's z range (the fin may taper with z).
 
 API
-    KitFins(spec): a kit tower's fins as the roof reads them:
+    KitFins(spec): a kit tower's fins as the roof reads them. A fin's place is the same at every height: the fins are
+        numbered in spec.proud's order, each EDGE_FIN Proud taking as many places as it has outlines at its own z0, so a
+        fin keeps its place where fins before it have topped out:
+        .places(z) -> [int]: each fin holding z, its place, in spec.proud's order (the lists below follow it);
+        .footprint(fin, z) -> [Point2] or None: the fin at that place, its footprint at z (None when it doesn't hold z);
         .stone(z) -> [[Point2]]: each fin holding z, its stone's outline (CCW), in spec.proud's order;
         .footprints(z) -> [[Point2]]: each fin holding z, its outline pushed SET out (CCW), in spec.proud's order;
         .exposed(z) -> [[int]]: each fin's exposed faces as its footprint's edge numbers (edge k from corner k): the
@@ -27,7 +31,7 @@ API
         tower's fins where it entered, its plan hull, z range and plan extent (the largest distance between two of
         its plan corners).
     Holes(seats, samples): the fins of every seat that has them (seoul_roof_geom.Seat.fins, a KitFins);
-        .entered(corners, z0, z1) -> (tower key, fin place) of the fin the plan hull enters at one of `samples`
+        .entered(corners, z0, z1) -> (tower key, fin place (KitFins.places)) of the fin the plan hull enters at one of `samples`
         heights from z0 to z1, or None; .blocked(corners, z0, z1) -> bool: whether it enters any;
         .trim(poly, z0, z1) -> [[Point2]]: a convex plan polygon (CCW) standing z0..z1 that blocked() holds, less every
             fin's shadows over those heights, as convex pieces (CCW), so a member stops on the fin's faces
@@ -86,9 +90,23 @@ class KitFins:
 
     def __init__(self, spec: SP.TowerSpec):
         self.spec = spec
+        self._fins = [p for p in spec.proud if p.kind == KF.EDGE_FIN]
+        self._first: list[int] = []   # each fin Proud's first place
+        for p in self._fins:
+            self._first.append(sum(len(q.outlines(q.z0)) for q in self._fins[:len(self._first)]))
+
+    def _held(self, z: float) -> list[tuple[int, tuple[Point2, ...]]]:
+        return [(first + j, tuple(o)) for p, first in zip(self._fins, self._first) if p.holds(z)
+                for j, o in enumerate(p.outlines(z))]
 
     def _outlines(self, z: float) -> list[tuple[Point2, ...]]:
-        return [tuple(o) for p in self.spec.proud if p.kind == KF.EDGE_FIN and p.holds(z) for o in p.outlines(z)]
+        return [o for _, o in self._held(z)]
+
+    def places(self, z: float) -> list[int]:
+        return [k for k, _ in self._held(z)]
+
+    def footprint(self, fin: int, z: float) -> Optional[list[Point2]]:
+        return next((kit_faces.pushed(o, TV.SET) for k, o in self._held(z) if k == fin), None)
 
     def stone(self, z: float) -> list[list[Point2]]:
         return [list(o) for o in self._outlines(z)]
@@ -209,7 +227,7 @@ class Holes:
         hull = _hull(corners)
         for key, fins in self.fins:
             for z in self._heights(z0, z1):
-                for i, f in enumerate(fins.footprints(z)):
+                for i, f in zip(fins.places(z), fins.footprints(z)):
                     if geom._convex_overlap(hull, f):
                         return key, i
         return None

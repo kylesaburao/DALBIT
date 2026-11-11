@@ -149,6 +149,38 @@ def test_two_fins():
           "only the toes' carries, running into each other, are left out (%s)" % gone)
 
 
+LOW_TOP = ROOF_Z + 2.0   # the first fin's top: over the left-out parts' middle height, under the curb's boxes
+
+
+def test_fin_topping_under_the_curb():
+    """Two fins of one tower, the first topping out under the curb's boxes (GUST's pilasters top under the roof's top):
+    a fin is the same fin at every height, so the facing boxes still narrow to half the fins' gap and the layout
+    reads no fin past the fins that hold a box's height."""
+    square = ((-HALF, -HALF), (HALF, -HALF), (HALF, HALF), (-HALF, HALF))
+    shape = F.Shape(square, (F.FACE_MAIN,) * len(square))
+    form = F.Form((F.Block(shape, shape, 0.0, TOP),))
+    proud = (SP.Proud(V.EDGE_FIN, 0.0, LOW_TOP, lambda z: [fin(z)]),
+             SP.Proud(V.EDGE_FIN, 0.0, TOP, lambda z: [fin_pair(z)[1]]))
+    spec = SP.TowerSpec(KEY, form, (), V.PATTERN_TTEULSAL, None, proud)
+    shell, dims = Roof(spec), Dims()
+    cut = dropped() + [d._replace(fin=1, hull=[(x, y + FIN_W + GAP) for x, y in d.hull]) for d in dropped()]
+    try:
+        c = curb.layout(shell, dims, cut)
+    except IndexError as e:
+        check(False, "the layout reads a fin past those holding a box's height (%s)" % e)
+        return
+    check(min(p.c[2] for p in c.parts) > LOW_TOP, "the curb's boxes stand over the first fin's top")
+    got = [rlay.part_row(p) for p in c.parts]
+    deep = [m for ok, m in curb.check_rows(shell, dims, c, got) if not ok]
+    check(len(deep) == 0, "the two fins' curbs meet nowhere: %s" % deep)
+    feet = FH.KitFins(spec).footprints(ROOF_Z)
+    half = curb._gap(feet[0], feet[1]) / 2 - TV.SET
+    between = [p for p in c.parts if -HALF - FIN_P < p.c[0] < -HALF and FIN_W / 2 < p.c[1] < FIN_W / 2 + GAP / 2]
+    reach = max((geom.polygon_distance(feet[0], (q[0], q[1])) for p in between for q in _hull(p)), default=math.inf)
+    check(len(between) > 0 and reach <= half + 1e-3,
+          "the first fin's facing boxes reach at most half the gap less COPLANAR_SET from it (%.4f)" % reach)
+
+
 def _hull_xy(p):
     """A box's plan footprint (its bottom corners), counter-clockwise."""
     cs = rows.corners(rlay.part_row(p))
@@ -160,6 +192,7 @@ def _hull_xy(p):
 def main():
     test_layout()
     test_two_fins()
+    test_fin_topping_under_the_curb()
     if failures:
         print("%d FAILED" % len(failures))
         sys.exit(1)
