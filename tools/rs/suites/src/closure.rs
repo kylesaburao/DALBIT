@@ -18,11 +18,14 @@ use whichsuites::reads::Folder;
 use whichsuites::run::{ERROR_PREFIX, EXIT_CRASH};
 
 use crate::error::Error;
-use crate::hold::REACH_FAILED;
 use crate::patterns::Patterns;
 use crate::select::{Suite, pairs};
 use crate::template::fill;
 
+/// The line of an `--only` run under a hold of suites whose closures the walk couldn't give (`REACH_FAILED`,
+/// studio/gates/run_suites.py:102): the Python runs `which_suites --reach`, this tool the same walk in-process, so
+/// `code` is which_suites' exit on an error and `why` its error line.
+pub const REACH_FAILED: &str = "REFUSED by the hold: which_suites --reach failed (exit {code}): {why}";
 /// Fingerprint domain of a closure's digest.
 const CLOSURE_DOMAIN: &str = "suites.closure";
 /// Marks a missing file or folder in a digest.

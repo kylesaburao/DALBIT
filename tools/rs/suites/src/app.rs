@@ -11,11 +11,12 @@ use common::machine_lock::{
     FULL_RUN_LOCK, FULL_SUITE_HELD_ENV, FULL_SUITE_LOCK, Pool, hold_full_suite, inherited_slots,
 };
 
+use whichsuites::hold::{self, HOLD_EXIT, HOLD_FILE_ENV, HoldError};
+
 use crate::cli::{self, Args, Parsed, USAGE_EXIT};
 use crate::closure;
 use crate::consts::{FAIL_EXIT, LIST_LINE};
 use crate::error::Error;
-use crate::hold::{self, HOLD_EXIT};
 use crate::hooks::{CacheHooks, Modes, done_extra};
 use crate::outcome::{Outcome, done_line};
 use crate::patterns::Patterns;
@@ -33,6 +34,8 @@ use crate::timing::{STAGE_LOCK, Timing};
 /// Overrides the machine pool's path (`FULL_RUN_LOCK`), so a test of this binary never touches the machine's pool; the
 /// Python has no such override and never needs one.
 pub const POOL_FILE_ENV: &str = "MOONLIGHT_POOL_FILE";
+/// Why a hold file that isn't UTF-8 can't be read.
+const NOT_UTF8: &str = "not UTF-8";
 
 fn env(name: &str) -> Option<OsString> {
     std::env::var_os(name)
@@ -78,17 +81,25 @@ pub fn main_with(argv: &[String]) -> i32 {
 
 /// The hold's refusal line for this run, or `None` to run. The reach is walked only under a hold that holds a suite,
 /// for an `--only` run, as the Python asks which_suites for it only then.
-fn refusal(args: &Args, root: &Path, patterns: &Patterns, discovered: &[Suite], selected: &[&Suite]) -> Option<String> {
-    let path = hold::hold_path(env);
-    let held = match hold::read_hold(&path) {
-        Ok(None) => return None,
+/// A hold file that isn't UTF-8 stops the run with an error (the Python's `read_hold` raises there).
+fn refusal(
+    args: &Args,
+    root: &Path,
+    patterns: &Patterns,
+    discovered: &[Suite],
+    selected: &[&Suite],
+) -> Result<Option<String>, Error> {
+    let path = hold::hold_path(std::env::var(HOLD_FILE_ENV).ok());
+    let held = match hold::read_hold(&path, std::fs::read(&path)) {
+        Ok(None) => return Ok(None),
         Ok(Some(held)) => held,
-        Err(line) => return Some(line),
+        Err(HoldError::Unreadable(line)) => return Ok(Some(line)),
+        Err(HoldError::NotUtf8) => return Err(Error::Read(path, NOT_UTF8.to_owned())),
     };
     let names: Vec<String> = selected.iter().map(|s| s.name.clone()).collect();
-    hold::hold_refusal(&held, !args.only.is_empty(), &names, |names| {
+    Ok(hold::hold_refusal(&held, !args.only.is_empty(), &names, |names| {
         closure::hold_reach(root, patterns, discovered, names)
-    })
+    }))
 }
 
 fn run(args: &Args) -> Result<i32, Error> {
@@ -112,7 +123,7 @@ fn run(args: &Args) -> Result<i32, Error> {
         print_lines(&lines).map_err(|e| Error::io("stdout", e))?;
         return Ok(0);
     }
-    if let Some(line) = refusal(args, &root, &patterns, &discovered, &selected) {
+    if let Some(line) = refusal(args, &root, &patterns, &discovered, &selected)? {
         print_lines(&[line]).map_err(|e| Error::io("stdout", e))?;
         return Ok(HOLD_EXIT);
     }

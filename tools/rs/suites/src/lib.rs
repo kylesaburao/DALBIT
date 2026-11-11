@@ -6,7 +6,7 @@
 //! - [`cli`]: argparse's parse of the command line;
 //! - [`select`]: the suites a run selects; discovery is the whichsuites crate's, the one owner of discovery and of
 //!   the walk;
-//! - [`hold`]: the hold file and its refusal line;
+//! - the hold file and its refusal line: the whichsuites crate's `hold`;
 //! - [`closure`]: each suite's closure, walked in-process by the whichsuites crate (the hold's reach, the cache key);
 //! - [`runner`], [`procs`], [`printer`] and [`stop`]: the parallel run on the machine pool, each suite in a process
 //!   group of its own, the ordered lines, and the stop on SIGTERM and SIGINT;
@@ -25,7 +25,6 @@ pub mod cli;
 pub mod closure;
 pub mod consts;
 pub mod error;
-pub mod hold;
 pub mod hooks;
 pub mod key;
 pub mod outcome;

@@ -25,10 +25,10 @@ use std::sync::{Mutex, PoisonError};
 
 use cache::{Fingerprint, FingerprintBuilder};
 use whichsuites::consts::{BUNDLE_RUNNER, FULL_SUITE_FILES, KIT_FILES};
+use whichsuites::hold::{HOLD_FILE, HOLD_FILE_ENV};
 
 use crate::closure::{Closure, FileHashes, add_file, closure_digest};
 use crate::error::Error;
-use crate::hold::{HOLD_FILE, HOLD_FILE_ENV};
 use crate::repo;
 use crate::scan::{Marks, Scanner, scanned};
 use crate::select::Suite;

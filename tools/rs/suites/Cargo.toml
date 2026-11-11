@@ -18,7 +18,6 @@ cache = { path = "../cache" }
 common = { path = "../common" }
 whichsuites = { path = "../whichsuites" }
 regex.workspace = true
-serde_json.workspace = true
 signal-hook.workspace = true
 
 [build-dependencies]
