@@ -6,6 +6,7 @@
 --   LineNames.Kind     how a timed step is judged: Hold (a prompt held), Gap (FRY to FLIP), Ring (a cycling ring tapped)
 --   LineNames.Mark     a step's or a dish's grade
 --   LineNames.PayloadKey  the key the dish's mark rides under on its ticket's payload
+--   LineNames.GlintAttr   the boolean attribute FoodLay sets on a laid Perfect dish's entry, which a client sparkles
 local LineNames = table.freeze({
 	Step = table.freeze({
 		Simmer = "Simmer",
@@ -19,6 +20,7 @@ local LineNames = table.freeze({
 	Kind = table.freeze({ Hold = "Hold", Gap = "Gap", Ring = "Ring" }),
 	Mark = table.freeze({ Perfect = "Perfect", Good = "Good", Plain = "Plain" }),
 	PayloadKey = "lineMark",
+	GlintAttr = "LinePerfect", -- the boolean attribute on a laid dish's entry: its ticket's mark was Perfect
 })
 
 return LineNames
