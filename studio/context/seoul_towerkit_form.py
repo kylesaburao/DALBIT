@@ -44,18 +44,19 @@ API
     place(ctx, form, bearing_deg, meets) -> Point2: the plan centre that puts `form` (built about the origin, already
         turned: the tower module decides its faces' orientation, place only translates) against the stadium drum on
         bearing_deg (plan degrees about ctx.root): along the bearing outward, the least distance where every meeting
-        outline clears meeting_line(ctx) by SET, by bisection to PLACE_TOL, unrounded (rounding could take the
-        clearance under SET), with no cap at the pad's radius. The meeting
+        outline clears meeting_line(ctx)'s line by its clearance (strictly outside it when that is 0), by bisection
+        to PLACE_TOL, unrounded (rounding could take the clearance under it), with no cap at the pad's radius. The meeting
         outlines are the form's outlines at GRADE_Z (convex): MEETS_SHAFT those, MEETS_COLLAR each offset
         COLLAR_PROUD outward, mitred (the collar's outline). ValueError for another `meets` or a form with no
         outline at GRADE_Z. Replaces seoul_towers_loft.design_centre for the three towers. Settled by the director:
         the collar meets the drum on all three (its top is the drum's top, seoul_stadium_dims.DRUM_TOP via
         ctx.studs).
     meeting_outlines(form, meets) -> list[Outline]: place's meeting outlines, about the form's own origin.
-    meeting_line(ctx) -> [Point2]: the line a meeting outline clears: the drum's joint line
-        (seoul_stadium_wall_dims.joint_line, the 60-gon with a facet on each pier bearing that clears the piers'
-        shoes) when that module has it, else the drum's outer line (seoul_towers_drum_line.outer_line), with one NOTE
-        line (STUB: b3's joint_line isn't on this base yet).
+    meeting_line(ctx) -> ([Point2], clearance): the line a meeting outline clears and by how much: the drum's joint
+        line (seoul_stadium_wall_dims.joint_line, the 60-gon with a facet on each pier bearing that clears the piers'
+        shoes, SET already in its apothem) by JOINT_LINE_CLEAR when that module has it, else the drum's outer line
+        (seoul_towers_drum_line.outer_line) by SET, with one NOTE line (STUB: b3's joint_line isn't on this base
+        yet).
     bearing(ctx, tower_key, radius) -> plan degrees: answer 112's slid pad bearing at radius, as
         seoul_towers_loft.pad_slide computes it: the bearing of seoul_towers_loft.archive_pad(tower_key) from
         ctx.root, turned PAD_SLIDE studs of arc on radius away from the arrival axis (dims.ARRIVAL through ctx.root);
@@ -105,6 +106,7 @@ GRADE_Z = 0.0                              # the street: the height whose outlin
 PLACE_TOL = 1e-4                           # studs: the bisection and the pad's fixed point stop this close
 PLACE_ROUNDS = 5                           # place_on_pad's most bearing rounds (it settles in two)
 JOINT_LINE = "joint_line"                  # seoul_stadium_wall_dims' joint line function (b3's)
+JOINT_LINE_CLEAR = 0.0                     # studs: a collar may touch the joint line, never cross it (SET is in it)
 NO_JOINT_LINE = ("NOTE seoul_towerkit_form: seoul_stadium_wall_dims has no joint_line yet; placing against the drum's "
                  "outer line (STUB until b3's export lands)")
 
@@ -294,12 +296,19 @@ def meeting_outlines(form: Form, meets: str) -> list[Outline]:
     return [tuple(DL.offset(o, V.COLLAR_PROUD)) for o in outlines]
 
 
-def meeting_line(ctx: Any) -> list[Point2]:
-    """The line a meeting outline clears (module docstring)."""
+def meeting_line(ctx: Any) -> tuple[list[Point2], float]:
+    """The line a meeting outline clears and by how much (module docstring)."""
     if hasattr(WD, JOINT_LINE):
-        return list(getattr(WD, JOINT_LINE)(ctx))
+        return list(getattr(WD, JOINT_LINE)(ctx)), JOINT_LINE_CLEAR
     _note_no_joint_line()
-    return list(DL.outer_line(ctx))
+    return list(DL.outer_line(ctx)), SET
+
+
+def clears_line(poly: list[Point2], line: list[Point2], need: float) -> bool:
+    """poly clears line by need; by need 0, strictly outside it (a touch is clear, a crossing isn't)."""
+    if need > 0:
+        return DL.clears(poly, line, need)
+    return DL.clearance(poly, line) > 0
 
 
 @functools.lru_cache(maxsize=1)
@@ -311,15 +320,15 @@ def _note_no_joint_line() -> None:
 def place(ctx: Any, form: Form, bearing_deg: float, meets: str) -> Point2:
     """The plan centre putting `form` against the drum on bearing_deg (module docstring)."""
     outlines = meeting_outlines(form, meets)
-    drum = meeting_line(ctx)
+    drum, need = meeting_line(ctx)
     root = (ctx.root.x, ctx.root.y)
     ex, ey = math.cos(math.radians(bearing_deg)), math.sin(math.radians(bearing_deg))
 
     def clear(s: float) -> bool:
         x, y = root[0] + s * ex, root[1] + s * ey
-        return all(DL.clears([(x + p[0], y + p[1]) for p in o], drum, SET) for o in outlines)
+        return all(clears_line([(x + p[0], y + p[1]) for p in o], drum, need) for o in outlines)
 
-    # far: past the drum's reach plus the outlines' reach plus SET, so every outline clears there
+    # far: past the line's reach plus the outlines' reach plus SET, so every outline clears there
     far = (max(math.dist(p, root) for p in drum) + max(math.hypot(p[0], p[1]) for o in outlines for p in o) + SET)
     near = 0.0
     while far - near > PLACE_TOL:
