@@ -6,7 +6,7 @@ from the archive's lofts; their foundations; the podium galleries from the drum 
 through ctx (seoul_plan.py's docstring lists it); no world coordinates here. Rows through ctx.rows() (s1's
 seoul_rows.RowWriter, docs/detail-notes/seoul/rows.md); the towers' geometry helpers are seoul_towers_rows.py.
 
-API (for the towers' modules: seoul_towers_frame, seoul_towers_lobby, seoul_towers_terrace_face, seoul_towers_crown,
+API (for the towers' modules: seoul_towers_frame, seoul_towers_lobby, seoul_towers_crown,
 seoul_towers_sky, seoul_towers_lines, seoul_towers_facade_recess, seoul_towers_roof_seat)
     FLOOR, LOBBY_TOP           the house floor step (context_plan OWN_TOWER_FLOOR) and the lobby's top
                                (OWN lobby_floors floors over the street), studs
@@ -18,11 +18,24 @@ seoul_towers_sky, seoul_towers_lines, seoul_towers_facade_recess, seoul_towers_r
         centre against the drum on its pad's bearing for a design loft (answers 88 and 109, seoul_towers_loft.PADS),
         which everything downstream follows; sourceId the tower's own archive mass whatever its pad; reach the widest
         plan radius of the shaft above the lobby; model the tower's Models index when a writer is given (each tower's
-        Persistent model), else 0
+        Persistent model), else 0; kit (KIT) the tower's seoul_towerkit_spec.TowerSpec when its kit tower module exists
+        and its source is DESIGN (brief 60, seoul_towers_kit), else None. A kit tower keeps source DESIGN, so the
+        modules that build every design tower's lobby, lift, sky floor, terrace and roof seat keep running on it; its
+        centre is seoul_towers_kit.centre and its rings seoul_towers_kit.rings (the kit form as an envelope)
+    is_kit(record) -> bool: the tower is built by its kit tower module
+    design_towers(towers, stem=None) -> [record]: the design towers off the kit, the ones the iteration 2 shell modules
+        build (seoul_towers_lines, seoul_towers_crown, the foot ring in seoul_towers_lobby_design,
+        seoul_towers_facade_recess); given a module's stem, one NOTE line naming the kit towers it skips
+    facade_view(record) -> record: what the curtain-wall facade reads: the record, or a kit tower's empty facade (no
+        section, no floor line: its Facade row builds nothing, FacadeCount 0, the Luau unchanged)
+    foundation_box(ctx, record) -> ((x, y), (sx, sy, sz), yaw): the raft: seoul_towers_loft.foundation_box, or
+        kit_foundation_box for a kit tower (its +u side at the collar's line)
     footprints(ctx, sources=None) -> [{name, part, points}]: the iteration 2 footprint, published ahead of the build
         (answers 88-89): every tower from FOOTPRINT_SOURCE (DESIGN) unless sources {key: source} says otherwise,
         whatever SOURCE builds. Per tower (name its nameEn), points the CCW plan polygon in studs, simple (it needn't
-        be convex). A design tower gives one part "tower": the convex hull of its raft, its base ring and
+        be convex). A kit tower gives one part "tower": the convex hull of its raft and its collar's outline at grade
+        (seoul_towers_kit.collar_outline), cut along the drum's outer line. A design tower gives one part "tower":
+        the convex hull of its raft, its base ring and
         its foot ring's horseshoe (seoul_towers_joint.foot_ring: the terrace out TERRACE_OUT, answers 105-106), cut
         along the drum's outer line (seoul_towers_drum_line.cut_outside: the hull's chord between the horseshoe's
         ends dips into the drum, so the footprint follows the drum's outer line there and is concave along it); no
@@ -40,12 +53,13 @@ seoul_towers_sky, seoul_towers_lines, seoul_towers_facade_recess, seoul_towers_r
     envelope(record, z) -> [(x, y), ...]: the loft's polygon at z (each vertex a + (b - a) * t between the rings round
         z, t = (z - za) / (zb - za): the archive's stitching), for lobbyTop <= z <= top or any z in the loft
     section(ctx) -> dict: the rows (Models, Parts, Meta and the rest), Facade, FacadeCount, Galleries, Lowest and the
-        extra tables of each towers module that exists (`add(ctx, rows, towers) -> dict`, run in MODULES order; an add
+        extra tables of each kit tower (seoul_towers_kit.build: its parts under its tower model, its show runs' ArchDomains
+        and Show, merged first, with an INFO line of its parts) and of each towers module that exists (`add(ctx, rows, towers) -> dict`, run in MODULES order; an add
         with a BANDS_PARAM parameter also gets the clear bands the modules before it gave, a copy; a
         module's `ClearBands` {towerKey: [{z0, z1}]} joins the Facade's clear bands, its `FacadeWindows`
         {towerKey: [{facets, z0, z1}]} the tower's facade windows, where the rule leaves the facade to the rows). Each
         module keeps its own seoul_towers_rows.HouseIds, so its house roles start with its own prefix (frame_, lobby_,
-        terrace_face_, sky_; this module's are gallery_ and raft_) and no two modules number the same role. Tables two
+        sky_; this module's are gallery_ and raft_) and no two modules number the same role. Tables two
         modules return merge by merge_module: NESTED_TABLES (Lifts) a tower and floor at a time ({towerKey: {floorKey:
         row}}; the same tower and floor from two modules raises), LIST_TABLES (ArchDomains) concatenated in MODULES
         order, SHOW_TABLES (Show = {Venue, Runs}) by merge_show (one venue, else it raises; the runs concatenated); any
@@ -65,7 +79,8 @@ seoul_towers_sky, seoul_towers_lines, seoul_towers_facade_recess, seoul_towers_r
         ids.next(RAFT_PIECE) (ids a seoul_towers_rows.HouseIds, needed only when a slot cuts the raft)
     check_rafts(ctx, tables, towers) -> [(passed, message)]: answer 100: each tower's FOUNDATION_COMPONENT parts are its
         raft less its slots' openings, the slot an intended opening (seoul_towers_raft.check)
-    check_lofts(ctx, towers) -> [(passed, message)]: per tower, for either source: every ring the same sides, level,
+    check_lofts(ctx, towers) -> [(passed, message)]: per kit tower check_kit; per other tower, for either source:
+        every ring the same sides, level,
         strictly rising, strictly convex and CCW; the top within TOP_TOL of the brief's (EXPECTED_TOPS; a design loft's
         top_m through ctx.z, or top_share of it); no section twisting more than MAX_TWIST_STEP; and an INFO line
         (source, base extents, reach, sections) that never fails. An archive tower's centre within CENTRE_TOL of
@@ -73,10 +88,12 @@ seoul_towers_sky, seoul_towers_lines, seoul_towers_facade_recess, seoul_towers_r
         its base ring clearing the drum's outer line by SET within TOUCH_TOL, its envelope never nearer the drum than
         that at DRUM_STEP steps up to the drum's top (dims.DRUM_TOP), and an INFO line with the centre and its distance
         from the root; the bearing is its pad's (seoul_towers_loft.PADS, answer 109)
+    check_kit(record) -> [(passed, message)]: a kit tower's form (seoul_towerkit_form.checks) and an INFO line
     segments_cross(a, b, c, d) -> bool: the segments cross at a point inside both (a touch at an end isn't one)
     simple_ccw(poly) -> bool: no two non-adjacent edges cross and the polygon winds counter-clockwise
     check_drum_clear(ctx, sources=None) -> [(passed, message)]: answers 88, 105 and 106: per design tower, no edge of
-        its footprint, raft, base ring, foot ring or terrace ends reaches more than TOUCH_TOL inside the drum's outer
+        its footprint, raft, base ring, foot ring (a kit tower's collar) or terrace ends (a kit tower has none here:
+        its ledge's are the terrace module's) reaches more than TOUCH_TOL inside the drum's outer
         line (every point of every edge, seoul_towers_drum_line.entering_edges), the footprint simple and CCW, and an
         INFO line with the least distance of the footprint's edges from the root
 
@@ -139,8 +156,8 @@ from seoul_towers_gallery import (  # noqa: E402,F401
     drum_start, drum_u, entry_u, free_runs, free_spans, gallery_brass, gallery_cove, gallery_geometry, gallery_joint,
     gallery_wall, guard_spec, jamb_rects)
 
-MODULES = ("seoul_towers_frame", "seoul_towers_lobby", "seoul_towers_terrace_face",   # the towers' modules, in order
-           "seoul_towers_crown", "seoul_towers_sky", "seoul_towers_lines", "seoul_towers_facade_recess",
+MODULES = ("seoul_towers_frame", "seoul_towers_lobby", "seoul_towers_crown",   # the towers' modules, in order
+           "seoul_towers_sky", "seoul_towers_lines", "seoul_towers_facade_recess",
            "seoul_towers_roof_seat", "seoul_stadium_wall_line_runs")
 SKIP_NOTE = "NOTE %s: iteration 2: built by its v2 module, skipped here: %s"   # archive_towers' line: stem, keys
 CLEAR_BANDS = "ClearBands"                                                   # a module's clear bands table key
@@ -166,23 +183,55 @@ MAX_TWIST_STEP = 5.0   # degrees a section may turn at most (s4's decision): GUS
 FOOTPRINT_TOWER, FOOTPRINT_GALLERY = "tower", "gallery"   # footprints' parts
 CROSS_TOL = 1e-9       # a cross product this near zero is a touch, not a crossing (the simple-polygon check)
 FOUNDATION_COMPONENT = "foundation"   # every raft piece's Meta component
+KIT = "kit"                           # a record's field: its kit TowerSpec (seoul_towers_kit), None off the kit
+KIT_SKIP_NOTE = "NOTE %s: brief 60: built by its kit tower module, skipped here: %s"   # design_towers' line
+KIT_COUNTS_NOTE = "INFO seoul_towers: %s built by %s: %d parts %s"                   # a kit tower's build
 RAFT_PIECE = "raft_piece"             # the house role of a raft's pieces after its first (answer 100's slots)
 
 
 # ---------------------------------------------------------------------------------------------------- the towers
 def tower_records(ctx, rows=None, sources=None):
+    import seoul_towers_kit as KT   # lazily: the kit's values import modules that import this one
     out = []
     for ordinal, (key, letter, ko, en, mass, _, _, _) in enumerate(TOWERS, start=1):
         source = TL.SOURCE[key] if sources is None or key not in sources else sources[key]
-        centre, rings = TL.loft(ctx, key, source)
+        kit = KT.spec(ctx, key) if source == TL.DESIGN else None
+        if kit is None:
+            centre, rings = TL.loft(ctx, key, source)
+        else:
+            centre, rings = KT.centre(kit), KT.rings(kit)
         model = 0
         if rows is not None:
             model = rows.model(key, 0, SR.STREAM_PERSISTENT, attrs={
                 ATTR_SOURCE: mass, ATTR_GROUP: GROUP, ATTR_COMPONENT: "tower", ATTR_PLACEMENT: key})
         out.append(dict(key=key, letter=letter, nameKo=ko, nameEn=en, sourceId=mass, source=source, centre=centre,
                         sides=len(rings[0][1]), rings=rings, top=rings[-1][0], reach=TL.reach(rings, centre),
-                        seed=FACADE_SEED + ordinal, model=model))
+                        seed=FACADE_SEED + ordinal, model=model, kit=kit))
     return out
+
+
+def is_kit(record):
+    """The tower is built by its kit tower module (seoul_towers_kit)."""
+    return record[KIT] is not None
+
+
+def design_towers(towers, stem=None):
+    """The design towers off the kit (the ones the iteration 2 shell modules build: the lines, the crowns, the foot
+    ring, the facade's recesses); given stem, a NOTE names the kit towers it skips."""
+    skipped = [t["key"] for t in towers if t["source"] == TL.DESIGN and is_kit(t)]
+    if stem is not None and skipped:
+        print(KIT_SKIP_NOTE % (stem, ", ".join(skipped)))
+    return [t for t in towers if t["source"] == TL.DESIGN and not is_kit(t)]
+
+
+def facade_view(record):
+    """The record the curtain-wall facade reads: the tower's own, or for a kit tower an empty facade (one ring pair up
+    to LOBBY_TOP and its top there: no section and no floor line, so the rule and SeoulTowersFacade.luau build
+    nothing and count 0)."""
+    if not is_kit(record):
+        return record
+    base = record["rings"][0][1]
+    return dict(record, rings=[(record["rings"][0][0], base), (LOBBY_TOP, base)], top=LOBBY_TOP)
 
 
 def archive_towers(towers, stem=None):
@@ -199,10 +248,19 @@ def foundation_top(ctx):
     return ctx.z(ctx.constants["ground_slab_bottom"])
 
 
+def foundation_box(ctx, record):
+    """The tower's raft ((x, y), (sx, sy, sz), yaw): seoul_towers_loft.foundation_box, or for a kit tower
+    kit_foundation_box on its grade and collar outlines."""
+    import seoul_towers_kit as KT   # lazily: the kit's values import modules that import this one
+    if is_kit(record):
+        return TL.kit_foundation_box(ctx, record["key"], KT.grade_outline(record[KIT]), KT.collar_outline(record[KIT]))
+    return TL.foundation_box(ctx, record["key"], record["rings"], record["source"])
+
+
 def add_foundation(ctx, rows, record, fid, ids=None, slots=()):
     """The raft less its slots' openings (seoul_towers_raft.cut): the first piece under the archive's id fid, the rest
     under ids' RAFT_PIECE ids; the first piece's Parts index."""
-    raft = TL.foundation_box(ctx, record["key"], record["rings"], record["source"])
+    raft = foundation_box(ctx, record)
     first = None
     for k, ((x, y, z), (sx, sy, sz), yaw) in enumerate(RF.cut(raft, foundation_top(ctx), slots)):
         m = rows.meta(fid if k == 0 else ids.next(RAFT_PIECE), GROUP, FOUNDATION_COMPONENT, record["key"])
@@ -215,7 +273,7 @@ def add_foundation(ctx, rows, record, fid, ids=None, slots=()):
 
 def raft_corners(ctx, record):
     """The foundation raft's four plan corners."""
-    (x, y), (sx, sy, _), yaw = TL.foundation_box(ctx, record["key"], record["rings"], record["source"])
+    (x, y), (sx, sy, _), yaw = foundation_box(ctx, record)
     c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
     return [(x + c * u - s * v, y + s * u + c * v) for u, v in ((-sx / 2, -sy / 2), (sx / 2, -sy / 2),
                                                                 (sx / 2, sy / 2), (-sx / 2, sy / 2))]
@@ -223,11 +281,17 @@ def raft_corners(ctx, record):
 
 # ---------------------------------------------------------------------------------------------------- footprints
 def footprints(ctx, sources=None):
+    import seoul_towers_kit as KT   # lazily: the kit's values import modules that import this one
     import seoul_towers_layout as TLY   # lazily: it imports this module at its top level
     chosen = {key: FOOTPRINT_SOURCE for key in TL.SOURCE}
     chosen.update(sources or {})
     out = []
     for record in tower_records(ctx, sources=chosen):
+        if is_kit(record):
+            tower = TLY.ccw(TLY.hull(raft_corners(ctx, record) + list(KT.collar_outline(record[KIT]))))
+            points = DL.cut_outside(ctx, tower, DL.outer_line(ctx))
+            out.append(dict(name=record["nameEn"], part=FOOTPRINT_TOWER, points=TLY.ccw(points)))
+            continue
         if record["source"] == TL.DESIGN:
             outline, _ = TJ.foot_ring(ctx, record["rings"][0][1])
             tower = TLY.ccw(TLY.hull(raft_corners(ctx, record) + record["rings"][0][1] + outline))
@@ -330,6 +394,7 @@ def merge_module(extra, bands, stem, got, windows=None, owners=None):
 
 
 def section(ctx):
+    import seoul_towers_kit as KT   # lazily: the kit's values import modules that import this one
     rows = ctx.rows()
     ids = TR.HouseIds()
     towers = tower_records(ctx, rows)
@@ -343,6 +408,11 @@ def section(ctx):
     bands = {t["key"]: [] for t in towers}
     windows = {t["key"]: [] for t in towers}
     owners = {}
+    for record in towers:
+        if is_kit(record):
+            got, counts = KT.build(ctx, rows, ids, record, record[KIT])
+            print(KIT_COUNTS_NOTE % (record["key"], KT.MODULES[record["key"]], sum(counts.values()), counts))
+            merge_module(extra, bands, KT.MODULES[record["key"]], got, windows, owners)
     for stem, mod in load_modules():
         add = mod["add"]
         kw = {}
@@ -351,9 +421,10 @@ def section(ctx):
         merge_module(extra, bands, stem, add(ctx, rows, towers, **kw), windows, owners)
     out = rows.tables()
     out.update(extra)
+    views = [facade_view(t) for t in towers]
     out["Facade"] = dict(detail=facade_detail(),
-                         towers=[facade_table(t, bands[t["key"]], windows[t["key"]]) for t in towers])
-    out["FacadeCount"] = {t["key"]: facade_count(t, bands[t["key"]], windows[t["key"]])[0] for t in towers}
+                         towers=[facade_table(t, bands[t["key"]], windows[t["key"]]) for t in views])
+    out["FacadeCount"] = {t["key"]: facade_count(t, bands[t["key"]], windows[t["key"]])[0] for t in views}
     out["Galleries"] = galleries
     out["Lowest"] = min(c[2] for i in range(1, rows.count() + 1) for c in rows.corners(i))
     return out
@@ -432,6 +503,7 @@ def simple_ccw(poly):
 
 
 def check_drum_clear(ctx, sources=None):
+    import seoul_towers_kit as KT   # lazily: the kit's values import modules that import this one
     import seoul_towers_layout as TLY   # lazily: it imports this module at its top level
     chosen = {key: FOOTPRINT_SOURCE for key in TL.SOURCE}
     chosen.update(sources or {})
@@ -442,9 +514,12 @@ def check_drum_clear(ctx, sources=None):
     for t in tower_records(ctx, sources=chosen):
         if t["source"] != TL.DESIGN:
             continue
-        outline, ends = TJ.foot_ring(ctx, t["rings"][0][1])
         fp = prints[t["nameEn"]]
-        parts = dict(footprint=fp, raft=raft_corners(ctx, t), base=t["rings"][0][1], ring=outline)
+        if is_kit(t):   # its ledge's ends are the terrace module's (the joint names none)
+            ring, ends = list(KT.collar_outline(t[KIT])), []
+        else:
+            ring, ends = TJ.foot_ring(ctx, t["rings"][0][1])
+        parts = dict(footprint=fp, raft=raft_corners(ctx, t), base=t["rings"][0][1], ring=ring)
         bad = {name: DL.entering_edges(poly, drum, TOUCH_TOL) for name, poly in parts.items()}
         bad["terrace ends"] = [k for k, e in enumerate(ends)
                                if DL.entering_edges([e[TJ.E_INNER], e[TJ.E_OUTER]], drum, TOUCH_TOL, closed=False)]
@@ -483,10 +558,20 @@ def check_loft(ctx, t):
     return out
 
 
+def check_kit(t):
+    """A kit tower's form (seoul_towerkit_form.checks) and an INFO line, in place of its loft's checks."""
+    import seoul_towers_kit as KT   # lazily: the kit's values import modules that import this one
+    import seoul_towerkit_form as KF   # lazily, as seoul_towers_kit
+    out = [(ok, f"{t['key']} kit form: {message}") for ok, message in KF.checks(t[KIT].form)]
+    cx, cy = t["centre"]
+    return out + [(True, f"INFO {t['key']} kit form ({KT.MODULES[t['key']]}): {len(t[KIT].form.blocks)} blocks to "
+                         f"z {t[KIT].form.top:.1f}, centre ({cx:.3f}, {cy:.3f}), reach {t['reach']:.1f}")]
+
+
 def check_lofts(ctx, towers):
     out = []
     for t in towers:
-        out += check_loft(ctx, t)
+        out += check_kit(t) if is_kit(t) else check_loft(ctx, t)
     lintel = ctx.objects[FRAME_IDS[2]]["geometry"]
     top = ctx.z(lintel["center"][2] + lintel["size"][2] / 2)
     out.append((abs(top - SKY_GATE_FRAME_TOP) <= TOP_TOL,
@@ -511,7 +596,7 @@ def check_rafts(ctx, tables, towers):
             pieces[m["placement"]].append(((x, y, z), (sx, sy, sz), yaw))
     out = []
     for t in towers:
-        raft = TL.foundation_box(ctx, t["key"], t["rings"], t["source"])
+        raft = foundation_box(ctx, t)
         out += RF.check(raft, foundation_top(ctx), slots[t["nameEn"]], pieces[t["key"]], t["nameEn"])
     return out
 
@@ -542,7 +627,8 @@ def checks(ctx, tables):
     out = check_ids(ctx) + check_lofts(ctx, towers) + check_drum_clear(ctx) + check_rafts(ctx, tables, towers)
     out += check_rows(tables)
     out += check_galleries(ctx, tables, towers)
-    out += check_facade(towers, tables) + check_people(towers, tables) + check_panels(towers, tables)
+    views = [facade_view(t) for t in towers]
+    out += check_facade(views, tables) + check_people(views, tables) + check_panels(views, tables)
     for stem, mod in load_modules(note=False):
         if "checks" in mod:
             out += list(mod["checks"](ctx, tables))

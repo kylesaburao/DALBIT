@@ -653,3 +653,8 @@ def fork_clearances(ctx: Any) -> dict[str, float]:
     import seoul_stadium_wall_forks_checks as fork_checks
 
     return fork_checks.fork_clearances(ctx)
+
+
+def face_cuts(ctx: Any) -> dict[str, list[tuple[tuple[float, float], tuple[float, float], float, float]]]:
+    """STUB (drop on rebase): the tie's shoes on the towers' faces, {tower_key: [(a, b, z0, z1)]} (b3's export); none yet."""
+    return {}
