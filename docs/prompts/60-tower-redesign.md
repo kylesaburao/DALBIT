@@ -194,7 +194,24 @@ show the three stone towers round the drum from the arrival, from above and NEED
   drum** on all three towers (the director's call, from b1's and b3's surveys). The rig's columns stand inside the
   collar band.
 - **Item 13's trusses:** none exist on main; the roof spines replaced them (answer 127). The spines land in their shoes
-  on the collar's face, and megacolumns pass inside the collar.
+  on the shaft's face just above the collar (springs about 97, edges 99, deck 105, all over the collar's top at 67),
+  in skin cuts snapped to whole piers with stone round each shoe; the tie's shoes (about 74 to 80) likewise. The live
+  roof doesn't move (the director's call, from b1's and b3's measurements). Megacolumns pass inside the collar.
+- **NEEDLE's drum-side fin** (b3's probe; the director's call, as the less visible option): the fin houses NEEDLE's two
+  portal columns from 67 up, as the collar does below; NEEDLE's spine springs from the fin's toe face (about x 1846,
+  z 97); the roof's drum-side tower edge, deck, skin and lattice stop against the fin's three faces (b2); the drum
+  wall's top cladding is cut round the fin's foot (b3); pylon lasers 040 and 043 and the Compound03/04 pylon caps move
+  clear of the fin's sides by at most 5.6 (b1's rig, under the movement-data procedure; its regeneration comes through
+  the director). The fin is not notched.
+- **NEEDLE past the district's east edge** (b2's survey; the director's call): nothing lies east of x 2416, where the
+  ground plate ends (the district's bounds grown by the haze reach). The ground plate extends east only, to about
+  x 2780 over the site's y band, covering NEEDLE's footprint, the 30 setback and a lawn margin; the site's lawn and
+  walk carry round NEEDLE's east face, and the haze fade carries on beyond. The NE service stair moves to (1840, 150),
+  59 clear of NEEDLE and inside T_MAX. The plan regeneration comes through the director.
+- **GUST's seal meets block 4's brackets** (b1; the director's call, shown in the sample bay for the user's acceptance):
+  the 80 seal at 2,925 (2,885 to 2,965) overlaps the brackets hanging to 2,952 under the 2,970 band. The brackets are
+  left out over the seal's width, so the seal reads as a plaque hung under the band, the skin cut behind it. The
+  sample bay shows a seal hung this way under a bracketed band.
 - **GUST's junction is MOONLIGHT's full storey** (the user: "Full 92"): 1,988 to 2,080, its floor on MOONLIGHT's floor
   level; block 4 starts above it. This replaces item 15's 2,000 to 2,045.
 - **The terrace is rebuilt on the collar's top** (the user: "Rebuild on the collar top"): a 25-wide ledge at 67 round
