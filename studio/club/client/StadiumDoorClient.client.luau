@@ -98,14 +98,14 @@ local function added(inst: Instance)
 	end
 	local data, why = Leaves.read(function(key: string): unknown
 		return inst:GetAttribute(key)
-	end, function(v: unknown): boolean
-		return typeof(v) == CFRAME
+	end, function(v: unknown): CFrame?
+		return if typeof(v) == CFRAME then v :: CFrame else nil
 	end)
 	if data == nil then
 		warnOnce(tostring(why), inst:GetFullName())
 		return
 	end
-	wake(registry.add(inst :: Model, data :: Leaves.Leaf<CFrame>))
+	wake(registry.add(inst :: Model, data))
 end
 
 local function removed(inst: Instance)

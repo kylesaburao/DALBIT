@@ -22,10 +22,20 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
+local ClubLifeNames = require("./ClubLifeNames")
 local Holds = require("./StadiumDoorHolds")
-local Kit = require(ServerStorage.DalbitBuild.Kit)
-local Names = require(ReplicatedStorage.DalbitClub.StadiumDoorNames)
-local Rules = require(ReplicatedStorage.DalbitClub.StadiumDoorRules)
+
+local M = ClubLifeNames.Module
+
+-- the other folders' modules: each one's type from its fixed location (never run), found by name and cast to it
+type Kit = typeof(require(ServerStorage.DalbitBuild.Kit))
+type DoorNames = typeof(require(ReplicatedStorage.DalbitClub.StadiumDoorNames))
+type DoorRules = typeof(require(ReplicatedStorage.DalbitClub.StadiumDoorRules))
+
+local Kit = require(ServerStorage:WaitForChild(M.DalbitBuild):WaitForChild(M.Kit)) :: Kit
+local Shared = ReplicatedStorage:WaitForChild(M.DalbitClub)
+local Names = require(Shared:WaitForChild(M.StadiumDoorNames)) :: DoorNames
+local Rules = require(Shared:WaitForChild(M.StadiumDoorRules)) :: DoorRules
 
 local STATE = Names.State
 local VECTOR3 = "Vector3" -- a Centre attribute's typeof

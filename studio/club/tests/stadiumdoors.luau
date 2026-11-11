@@ -166,8 +166,8 @@ end)
 type Pivot = { x: number, y: number, z: number }
 type Mock = { attrs: { [string]: unknown } }
 
-local function isPivot(v: unknown): boolean
-	return type(v) == "table" and type((v :: { x: unknown }).x) == "number"
+local function asPivot(v: unknown): Pivot?
+	return if type(v) == "table" and type((v :: { x: unknown }).x) == "number" then v :: Pivot else nil
 end
 local function position(p: Pivot): Leaves.Point
 	return { x = p.x, y = p.y, z = p.z }
@@ -175,7 +175,7 @@ end
 local function readMock(m: Mock): (Leaves.Leaf<Pivot>?, string?)
 	return Leaves.read(function(key: string): unknown
 		return m.attrs[key]
-	end, isPivot)
+	end, asPivot)
 end
 
 -- the contract's entrances: the Arrival and the doored exits, by SeoulNames.Stadium's model names

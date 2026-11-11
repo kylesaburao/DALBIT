@@ -12775,8 +12775,9 @@ Kit.SwingDoors = {
 -- context constructor reads it.
 Kit.StadiumDoors = {
 	-- studs from an entrance's centre (its leaves' closed pivots) within which a player or a crowd NPC holds its doors
-	-- open: past the Arrival's half-width, and wide enough that a sprinting player takes longer than Duration to cross it
-	Radius = 28,
+	-- open: wide enough that a player sprinting in at the Arrival's edge, the last place its leaves clear, still has more
+	-- than Duration, a Scan and a round trip to go when the radius first takes it in
+	Radius = 40,
 	Duration = 1, -- seconds a door takes from shut to fully open, and back
 	HoldMargin = 1.5, -- seconds a door stays open after its approach clears, so it never shuts on someone's heels
 	Scan = 0.1, -- seconds between the server's looks at the players near each entrance

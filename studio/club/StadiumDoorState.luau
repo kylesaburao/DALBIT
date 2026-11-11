@@ -25,12 +25,24 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
+local ClubLifeNames = require("./ClubLifeNames")
 local Holds = require("./StadiumDoorHolds")
-local Kit = require(ServerStorage.DalbitBuild.Kit)
-local Names = require(ReplicatedStorage.DalbitClub.StadiumDoorNames)
-local Rules = require(ReplicatedStorage.DalbitClub.StadiumDoorRules)
-local Leaves = require(ReplicatedStorage.DalbitClub.StadiumDoorLeaves)
-local ClubWarn = require(ReplicatedStorage.DalbitClub.ClubWarn)
+
+local M = ClubLifeNames.Module
+
+-- the other folders' modules: each one's type from its fixed location (never run), found by name and cast to it
+type Kit = typeof(require(ServerStorage.DalbitBuild.Kit))
+type DoorNames = typeof(require(ReplicatedStorage.DalbitClub.StadiumDoorNames))
+type DoorRules = typeof(require(ReplicatedStorage.DalbitClub.StadiumDoorRules))
+type DoorLeaves = typeof(require(ReplicatedStorage.DalbitClub.StadiumDoorLeaves))
+type ClubWarn = typeof(require(ReplicatedStorage.DalbitClub.ClubWarn))
+
+local Kit = require(ServerStorage:WaitForChild(M.DalbitBuild):WaitForChild(M.Kit)) :: Kit
+local Shared = ReplicatedStorage:WaitForChild(M.DalbitClub)
+local Names = require(Shared:WaitForChild(M.StadiumDoorNames)) :: DoorNames
+local Rules = require(Shared:WaitForChild(M.StadiumDoorRules)) :: DoorRules
+local Leaves = require(Shared:WaitForChild(M.StadiumDoorLeaves)) :: DoorLeaves
+local ClubWarn = require(Shared:WaitForChild(M.ClubWarn)) :: ClubWarn
 
 local STATE, CLASS = Names.State, Names.Class
 local V = Kit.StadiumDoors
@@ -41,8 +53,8 @@ local REASON = table.freeze({
 	NoLeaves = "no stadium door leaves yet (the Rust Stadium builds them): the doors wait for them",
 })
 
-type Door = Rules.Door
-type Registry = Leaves.Registry<Instance, CFrame>
+type Point = { x: number, y: number, z: number }
+type Door = typeof(Rules.new())
 
 local StadiumDoorState = {}
 
@@ -54,17 +66,23 @@ type Server = {
 	centres: { [string]: Vector3 },
 	nearest: { [string]: number? }, -- each entrance's nearest player at the last scan
 	folder: Folder,
-	warn: ClubWarn.Warner,
+	warn: (reason: string, detail: string?) -> (), -- ClubWarn's Warner
 }
 
-local function isPivot(v: unknown): boolean
-	return typeof(v) == CFRAME
+local function asPivot(v: unknown): CFrame?
+	return if typeof(v) == CFRAME then v :: CFrame else nil
 end
 
-local function position(pivot: CFrame): Leaves.Point
+local function position(pivot: CFrame): Point
 	local p = pivot.Position
 	return { x = p.X, y = p.Y, z = p.Z }
 end
+
+-- the leaves found, by entrance (StadiumDoorLeaves' registry over Instances and CFrames)
+local function newRegistry()
+	return Leaves.new(position)
+end
+type Registry = typeof(newRegistry())
 
 -- the entrance's Configuration, made under the folder the first time
 local function configOf(s: Server, name: string): Configuration
@@ -111,12 +129,12 @@ end
 local function added(s: Server, leaf: Instance)
 	local data, why = Leaves.read(function(key: string): unknown
 		return leaf:GetAttribute(key)
-	end, isPivot)
+	end, asPivot)
 	if data == nil then
 		s.warn(tostring(why), leaf:GetFullName())
 		return
 	end
-	local name = s.registry.add(leaf, data :: Leaves.Leaf<CFrame>)
+	local name = s.registry.add(leaf, data)
 	recentre(s, name)
 	if s.doors[name] == nil then
 		s.doors[name] = Rules.new()
@@ -165,7 +183,7 @@ function StadiumDoorState.start(owner: Script)
 	folder.Name = Names.Folder
 	folder.Parent = ReplicatedStorage
 	local s: Server = {
-		registry = Leaves.new(position),
+		registry = newRegistry(),
 		doors = {},
 		configs = {},
 		centres = {},
