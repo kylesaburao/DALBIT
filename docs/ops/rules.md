@@ -406,6 +406,14 @@ that don't change between rounds (the Seoul sections before the one being fixed,
 - Generated files the repo already tracks are unaffected (the committed `numerics_manifest.json` included). State a
   cost or saving only once it's measured.
 
+## Tooling is Rust (the user, 2026-11-11)
+
+"Immediately begin Rust tooling adoption, and new tooling is Rust". Every new tool, checker, generator or runner is a
+Rust crate in the workspace `tools/rs/`; existing Python and zsh tools are rewritten whole, one tool at a time, and keep
+running until their Rust rewrite reaches byte-identical parity ("Full rewrite per tool": no Python and Rust mixed in one
+tool). Fixes to an existing tool stay in its language until then. The game's Luau code is unaffected. The procedure,
+quality bar and order: `docs/prompts/62-rust-tooling.md`; owner b4 (`docs/builders/b4-rust.md`).
+
 ## Hooks (the user, 2026-11-11)
 
 Project hooks (`.claude/settings.json`, checked in) run `.claude/hooks/guard.py` before every Bash, Edit, Write,
