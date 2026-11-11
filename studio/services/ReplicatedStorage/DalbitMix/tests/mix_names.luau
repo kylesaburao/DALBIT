@@ -172,7 +172,12 @@ test(
 		local V = MixNames.Verb
 		local set: string, jump: string, clear: string = V.HotCueSet, V.HotCueJump, V.HotCueClear
 		expect(set ~= jump and jump ~= clear and set ~= clear)
-		expect(MixNames.Field.Pad ~= nil and MixNames.Reject.Pad ~= nil and MixConfig.HotCue.Count == 4)
+		expect(
+			MixNames.Field.Pad ~= nil
+				and MixNames.Reject.Pad ~= nil
+				and MixConfig.HotCue.Count == 4
+				and MixConfig.HotCue.ClearHoldSeconds > 0
+		)
 		local seen: { [string]: boolean } = {}
 		for pad = 1, MixConfig.HotCue.Count do
 			local key = MixNames.Attr.hotCue("A", pad)

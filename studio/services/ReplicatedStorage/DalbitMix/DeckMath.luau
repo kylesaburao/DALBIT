@@ -8,11 +8,14 @@
 --                                            { verb = Load, track } | Play | Pause | Cue | CueHold | CueRelease | Tempo, Sync
 --                                            ({ value = the tempo fraction }, clamped to Tempo.Range; Sync takes DeckMath.sync's)
 --                                            | NudgeDown | NudgeUp | NudgeRelease | Loop4, Loop8 ({ beats = the track's beat
---                                            times }) | LoopExit | HotCueSet, HotCueJump, HotCueClear ({ pad = 1..HotCue.Count }).
+--                                            times }) | LoopExit | HotCueSet, HotCueJump, HotCueClear ({ pad = 1..HotCue.Count, duration? = the
+--                                            track length, which clamps a set }).
 --                                            HotCueSet stores the playhead in the pad (an occupied pad is overwritten), playing or paused,
 --                                            not snapped to the beat; HotCueJump moves the playhead to the pad and keeps playing or
 --                                            paused as it was, leaves any loop and is refused on an empty pad or during a CUE preview;
---                                            HotCueClear empties the pad. Load clears every pad.
+--                                            HotCueClear empties the pad on a PAUSED deck only; on a playing deck it recalls like
+--                                            HotCueJump, and on an empty pad it changes nothing (the deck returned unchanged, no
+--                                            refusal). Load clears every pad.
 --   acceptPress(at, now)                  -- the press time the server uses: at when 0 to Press.WindowSeconds old, else now
 --   nudgeEndsAt(deck)                     -- when a held nudge is released at the latest, or nil
 --   effectiveBpm(baseBpm, tempo, nudge)   -- baseBpm x (1 + tempo + nudge)
@@ -37,6 +40,7 @@ export type Change = {
 	track: string?,
 	beats: { number }?,
 	pad: number?,
+	duration: number?, -- the loaded track's length, for clamping a set
 }
 export type Patch = {
 	track: string?,
@@ -251,7 +255,11 @@ local function hotCue(deck: DeckState, t: number, pos: number, change: Change): 
 		return nil, change.verb .. " without a pad in range"
 	end
 	local stored = deck.hotCues[pad]
-	if change.verb == Verb.HotCueJump then
+	local clearing = change.verb == Verb.HotCueClear
+	if clearing and stored == nil then
+		return deck, nil
+	end
+	if change.verb == Verb.HotCueJump or (clearing and deck.playing) then
 		if stored == nil then
 			return nil, "HotCueJump on an empty pad"
 		end
@@ -265,7 +273,7 @@ local function hotCue(deck: DeckState, t: number, pos: number, change: Change): 
 		if deck.track == MixNames.Encoding.NoTrack then
 			return nil, "HotCueSet on an empty deck"
 		end
-		cues[pad] = pos
+		cues[pad] = if change.duration ~= nil then math.min(pos, change.duration) else pos
 	else
 		cues[pad] = nil
 	end
