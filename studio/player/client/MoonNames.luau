@@ -13,8 +13,8 @@
 --   MoonNames.Gui.<n>      -- the names the panel gives its own instances: the ScreenGui and its whole-screen probe,
 --                          -- each one's Area frame, the panel, its header's frames, its body and the toast (the
 --                          -- disc is named by its EdgeButtons name, Kit.MoonPanel.EdgeSelf)
---   MoonNames.Action.<a>   -- the ContextActionService actions MoonInput binds while the panel is open: Tabs (LB and
---                          -- RB), Close (B)
+--   MoonNames.Action.<a>   -- the ContextActionService actions MoonInput binds while the panel is open: MoonTabs (LB
+--                          -- and RB), MoonClose (B)
 --   MoonNames.Tab.<t>      -- the panel's tabs (Kit.Profile.Client.Tabs, whose order Kit.MoonPanel.Tabs carries):
 --                          -- MoonHud's renderer for each
 --   MoonNames.Module.<m>   -- the modules beside MoonHud it requires (its own and the shared ones), each waited for
@@ -37,7 +37,7 @@ MoonNames.Roblox = table.freeze({
 
 MoonNames.Gui = table.freeze({
 	DalbitMoon = "DalbitMoon",
-	Probe = "DalbitMoonScreen",
+	DalbitMoonScreen = "DalbitMoonScreen",
 	Area = "Area",
 	Panel = "Panel",
 	Header = "Header",
@@ -49,8 +49,8 @@ MoonNames.Gui = table.freeze({
 })
 
 MoonNames.Action = table.freeze({
-	Tabs = "MoonTabs",
-	Close = "MoonClose",
+	MoonTabs = "MoonTabs",
+	MoonClose = "MoonClose",
 })
 
 MoonNames.Tab = table.freeze({

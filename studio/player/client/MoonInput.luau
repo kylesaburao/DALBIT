@@ -64,14 +64,14 @@ function MoonInput.new(opts: Options): Input
 	local input = {} :: Input
 
 	function input.setOpen(on: boolean)
-		ContextActionService:UnbindAction(ACTION.Tabs)
-		ContextActionService:UnbindAction(ACTION.Close)
+		ContextActionService:UnbindAction(ACTION.MoonTabs)
+		ContextActionService:UnbindAction(ACTION.MoonClose)
 		if on then
 			if back ~= nil and nextKey ~= nil then
-				ContextActionService:BindActionAtPriority(ACTION.Tabs, onTabs, false, PRIORITY, back, nextKey)
+				ContextActionService:BindActionAtPriority(ACTION.MoonTabs, onTabs, false, PRIORITY, back, nextKey)
 			end
 			if close ~= nil then
-				ContextActionService:BindActionAtPriority(ACTION.Close, onClose, false, PRIORITY, close)
+				ContextActionService:BindActionAtPriority(ACTION.MoonClose, onClose, false, PRIORITY, close)
 			end
 			if touchBefore == nil then
 				touchBefore = GuiService.TouchControlsEnabled

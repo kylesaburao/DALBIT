@@ -286,7 +286,7 @@ function MoonPanel.new(
 ): Panel
 	local tabs = initial
 	local gui, area = screen(GUI.DalbitMoon, Enum.ScreenInsets.CoreUISafeInsets, V)
-	local probe, whole = screen(GUI.Probe, Enum.ScreenInsets.None, V)
+	local probe, whole = screen(GUI.DalbitMoonScreen, Enum.ScreenInsets.None, V)
 	local disc = EdgeDisc.new(nil, { name = V.EdgeSelf, icon = HudIcons.Name.moon, label = V.ButtonText })
 	disc.root.AnchorPoint = Vector2.new(1, 0.5)
 	disc.root.Parent = gui

@@ -820,6 +820,7 @@ test("names: MoonNames' tables, MoonRules' name tables and Kit.Profile.Actions f
 	names(MoonNames.Gui, "Gui")
 	names(MoonNames.Tab, "Tab")
 	names(MoonNames.Module, "Module")
+	names(MoonNames.Action, "Action")
 	names(MoonRules.Motion, "Motion")
 	names(MoonRules.Act, "Act")
 	names(MoonRules.Look, "Look")
@@ -872,7 +873,9 @@ end)
 
 test("Kit: the words are upper-case English, no middle dot, every tab and stat has its words", function()
 	for name, value in M do
-		if type(value) == "string" and not string.match(name, "Attribute$") and name ~= "Tabs" and name ~= "EdgeSelf"
+		-- a name ending Key is an Enum.KeyCode name (the gamepad's keys), not words
+		if type(value) == "string" and not string.match(name, "Attribute$") and not string.match(name, "Key$")
+			and name ~= "Tabs" and name ~= "EdgeSelf"
 			and name ~= "EventsTab" and name ~= "ShopTab" and name ~= "EmotePage"
 			and name ~= "YesNoStats" and name ~= "DateFormat" and name ~= "HeldCard"
 			and name ~= "ShopPromptTag"
