@@ -18,11 +18,11 @@
 --     is unknown, and the number held is only a placeholder interpolated between the known values either side, so a
 --     reader must check gaps before using a value. An absent curve has its reason in missing.
 --   revision: the CRC-32 of the track's analysis text, so each regeneration that changes a track changes it.
--- ModuleScript at ReplicatedStorage.DalbitClub.Show.HallTrackData. Mirror of studio/club/client/Show/HallTrackData.luau.
-local DropFallback = require("./DropFallback")
-local ShowNames = require("./ShowNames")
-local ShowTypes = require("./ShowTypes")
-local TrackCodec = require("./TrackCodec")
+-- ModuleScript at ReplicatedStorage.DalbitClub.HallTrackData. Mirror of studio/club/client/HallTrackData.luau.
+local DropFallback = require("./Show/DropFallback")
+local ShowNames = require("./Show/ShowNames")
+local ShowTypes = require("./Show/ShowTypes")
+local TrackCodec = require("./Show/TrackCodec")
 
 type TrackAnalysis = ShowTypes.TrackAnalysis
 type Section = ShowTypes.Section
