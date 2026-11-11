@@ -20,12 +20,21 @@
 --                                             -- now, ready (IsReady), length (TimeLength, 0 until known), position
 --                                             -- (TimePosition), playing (IsPlaying) and tolerance; returns stop,
 --                                             -- play (booleans) and seek (the TimePosition to set, or nil)
+--   Transport.held(handed, mark, seen)        -- whether a client holds its copy stopped for a player DJ's hand-over
+--                                             -- (SoundSync's Handed_<zone>, Playlists.hand), and the mark it keeps:
+--                                             -- seen is the copy's { start (TrackStart), asset } now; while handed it
+--                                             -- holds, marking the track it had; after, it holds on while the copy
+--                                             -- still shows that marked track (the release's new start not arrived
+--                                             -- yet), and lets go (no mark) once either has changed
 -- A client holds a paused copy stopped at PausedAt (seeking only past tolerance, as it does while playing). A playing
 -- copy is started only while the clock is inside the track, from its start to its end, so one the server has stopped
 -- is never started again past the end.
 -- ModuleScript at ReplicatedStorage.DalbitSound.Transport. Mirror of studio/sound/client/Transport.luau in the project
 -- folder.
 local Transport = {}
+
+-- a copy's track as a client sees it: its TrackStart (nil before one is set) and its asset
+export type Mark = { start: number?, asset: string }
 
 function Transport.at(start: number, pausedAt: number?, now: number): number
 	return if pausedAt ~= nil then pausedAt else now - start
@@ -73,6 +82,16 @@ export type State = {
 	playing: boolean,
 	tolerance: number,
 }
+
+function Transport.held(handed: boolean, mark: Mark?, seen: Mark): (boolean, Mark?)
+	if handed then
+		return true, if mark ~= nil then mark else seen
+	end
+	if mark ~= nil and mark.start == seen.start and mark.asset == seen.asset then
+		return true, mark
+	end
+	return false, nil
+end
 
 function Transport.client(s: State): (boolean, boolean, number?)
 	if type(s.start) ~= "number" or not s.ready then

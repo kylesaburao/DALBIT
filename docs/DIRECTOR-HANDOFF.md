@@ -30,6 +30,10 @@ holds NEEDLE, the roof and the Stadium.
   split and ribfill (and their Roof turn) and its four main-green fixes; my g2-musicdj landing; b4's trap, mwait, fast
   gate, Rust which_suites and hold file (kit finishes; no seoul-core). Not started: tower interiors, the Rust seoul
   rewrite, anything else queued below.
+- **Next session's list (not this one):** brief 61 item 140 (the user, via gameplay c1f5c259f): "support DJ in ECLIPSE and
+  HANMADANG. The light system should still somehow work with mixing." A design round with the user before any build (the
+  saved shows are this side's); gameplay's blend options are in brief 61 item 140. The stadium was never ruled NPC-only
+  (gameplay's correction, a9ce90f90). Then tower interiors and the Rust seoul rewrite.
 - **Evening, after compaction:** b3 replaced (old one past 400k): the new b3 runs from docs/builders/b3.md (3368dbdfa);
   roof_accepted landed 4e6daaddb (seoul_roof_test skipped: the 1800 s cap); next the split 7a02f7f8, then ribfill with
   its 13 new deck x skin pairs fixed at source (no raised accepted count). b2 (430k) writes its replacement record while
