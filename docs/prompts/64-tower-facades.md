@@ -89,3 +89,13 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
     one signature metal per tower: GUST titanium, NEEDLE aged bronze, SKY GATE muted brass; recolour only). The study
     shows the original colours and, beside them, the same towers in a proposed palette (switchable 01 to 04), from the
     same views. No palette is chosen yet; the game palette stays frozen until the user picks.
+17. **Towers to Rust first, by a new builder** (the director, 2026-11-11: the Rust Seoul has the kernel on main and the
+    Roof's first wave on a branch, and the other five sections have no package plan; asked whether the facades wait for
+    the whole switch, the user: "Towers to Rust first"; asked who builds them: "A new builder now"): builder b6 writes
+    a Rust facade generator that produces the Towers section's built parts from the spec (item 18), on the landed
+    kernel and b5's `seoul-towers` forms. The Roof, Production, Stadium, Below and Site keep their Python pages until
+    their own switch (brief 62 item 3). Area and order: `docs/builders/b6-rust-facades.md`.
+18. **The study's geometry is the spec** (the user, 2026-11-11, on version 5 with the calmer NEEDLE: "Accept the
+    geometry now"): `docs/detail-notes/64/facade-3d.html` is the accepted design; the game build matches it
+    (`docs/ops/rules.md` "Building in the place"). The colours stay ORIGINAL (today's Kit Palette) until the user picks
+    a palette (item 16); the study's later lighting and swatch fix changes no geometry.

@@ -25,6 +25,8 @@ file at each step end and before the director stops or compacts. The earlier b5'
   implementers: it merges at its MOONLIGHT turn (`docs/ops/rules.md` "When studio/build merges"), new files enter the
   code-quality gate at 0, and it runs in a test place before any MOONLIGHT use (ask the director for one then).
   - **Folders and Models** (the director; a user-reported bug: hovering towers outlines all of `Workspace.DalbitSeoul`, a Model, and lags): the Rust output builds `DalbitSeoul` and its sections as Folders and each element as its own Model, so hover and click outline one element. The package audits every reader that treats `DalbitSeoul` or a section as a Model (SeoulGraft, gates, Snapshot, `GetBoundingBox`, `PrimaryPart` callers) and changes it; every built part is locked except the editable finishes (towerfix2 does this in Python now). The audit so far (session-local, may be gone): `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b5/luau-folder-audit.md`.
+- **Moved to b6 (brief 64 item 17):** the Folders and Models package and the deploy tooling below, since the
+  Towers facades are the first Rust deploy; b6 reads this section as its spec.
 - **The deploy tooling on the Rust output** (the director, 2026-11-11; user-approved, the process analyst's items 1 and
   2, "Construction architecture" point 5), built once the Roof is under way and before the first Rust deploy:
   - the **Studio deploy driver**: one Luau module that runs, per section from a generated call plan, the fresh tree,

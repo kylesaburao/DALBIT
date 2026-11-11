@@ -61,7 +61,9 @@ tools move by "Full rewrite per tool"; the owner is "New builder b4" (no test pl
    test place built from the Rust pages passes a look at the changed elements. The rest of brief 62 keeps byte parity.
    **Development order:** the shared geometry kernel and the graph, then Roof first (most of brief 60's rounds were
    there; during development it reads the earlier sections' committed pages as inputs), then Towers, Production,
-   Stadium, Below, Site. The tool switches whole, once all six are done ("Full rewrite per tool"). Python Seoul fixes
+   Stadium, Below, Site. The tool switches whole, once all six are done ("Full rewrite per tool"), except the Towers
+   section's built parts, which switch first with brief 64's facades (the user, 2026-11-11, "Towers to Rust first";
+   brief 64 item 17). Python Seoul fixes
    keep landing meanwhile (brief 60's second pass); b4 keeps the list of Seoul commits on main since it started and
    carries each one's intent into the Rust design.
 4. **Beside 3, by helpers:** `which_suites` rewritten whole with narrower selection (it reads which Kit section and

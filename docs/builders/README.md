@@ -57,6 +57,7 @@ While this trial runs, the director starts it on its own, without asking:
 | b3 | TestPlace3 (34875) | NEEDLE, the stadium roof and the Stadium | `b3.md` |
 | b4 | none (offline only) | The Rust tools (brief 62): `tools/rs/` and each Python tool it rewrites until the switch | `b4-rust.md` |
 | b5 | none (offline only) | The Rust seoul rewrite, then the other building generators (brief 62 items 3 and 5): the `seoul` crates in `tools/rs/` and each Python generator they replace until its switch | `b5-rust-seoul.md` |
+| b6 | none (offline only) | The Rust tower facades (brief 64): the Towers section's built parts in `tools/rs/seoul-facades`, the Folders and Models package and the deploy tooling | `b6-rust-facades.md` |
 | g1 | TestPlace (34874) | Gameplay (brief 61): monetization, player shifts and the DJ fixes | `mb1.md` |
 | g2 | TestPlace4 (34876) | Gameplay (brief 61): retention, the DJ and chef game systems, TABLESIDE GRILL | `mb2.md` |
 | g3 | see `docs/M1-HANDOFF.md` | Gameplay (brief 61): tool-based jobs | `g3.md` |
