@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """The design towers' lit lines (studio/context/seoul_towers_lines.py) on the plan core's real ctx, every tower switched
-to its design loft in this test only (seoul_towers.tower_records(..., sources)), built with the crowns
+to its design source in this test only (seoul_towers.tower_records(..., sources)), built with the crowns
 (seoul_towers_crown, whose runs go through this module's Runs API) and merged as the section merges them
-(seoul_towers.merge_module): every module check passes; 17 runs (NEEDLE's 4 ribbons, GUST's 4 corner and 4 diagonal
+(seoul_towers.merge_module). A kit tower (brief 60) is skipped here, its show lines its kit module's
+(seoul_towerkit_show, on this module's Runs): with every tower on the kit, the module builds nothing and returns no
+tables, and a NOTE says the line checks below have no line to check. For design towers off the kit: every module
+check passes; 17 runs (NEEDLE's 4 ribbons, GUST's 4 corner and 4 diagonal
 lines and its crown's outline, SKY GATE's 2 frame edges and 2 curved lines), each its own Persistent model under its
 tower's model, with one ArchDomains row and one Show.Runs row, every part carrying its run's ShowDomain and ShowSample
 1..sampleCount, ids unique and in the house form; every part clear of the facade's outer line (sampled densely on the
@@ -300,10 +303,9 @@ def check_break():
     check(runs._clear_ends(*inside, width, (0.0, 0.0)) == [], "the roof break: a segment inside a keep-out is left out")
 
 
-def main():
-    check_break()
-    ctx = make_ctx()
-    towers, got, tables = build(ctx, DESIGN)
+def check_design(ctx, towers, got, tables):
+    """The design towers' lines (the module docstring's runs, ribbons and GUST lines), their clearance and the checks'
+    tamper cases."""
     dec = SR.reader(tables).decoded()
     parts = parts_of(dec)
     model_tower = {r[L["RUN_MODEL"]]: r[L["RUN_ID"]].split(".")[1] for r in got[L["SHOW_KEY"]][L["SHOW_RUNS"]]}
@@ -314,11 +316,25 @@ def main():
     check_gust(by_letter[L["GUST"]], got, parts)
     for e in got[L["LINES_KEY"]]:
         print("INFO %s: %d runs, %d parts, offsets %s" % (e["key"], e["runs"], e["parts"], e["offsets"]))
-    _, archive, _ = build(ctx, ARCHIVE)
-    check(archive == {}, "archive records: the module builds nothing and returns no tables")
     check(tamper_fails(ctx, tables, lambda t: push_in(t, by_letter[L["NEEDLE"]]), "least clearance"),
           "checks: a part pushed into the facade fails the clearance")
     check(tamper_fails(ctx, tables, drop_sample, "samples"), "checks: a missing sample fails")
+
+
+def main():
+    check_break()
+    ctx = make_ctx()
+    towers, got, tables = build(ctx, DESIGN)
+    if ST.design_towers(towers):
+        check_design(ctx, towers, got, tables)
+    else:
+        kits = [t["key"] for t in towers if ST.is_kit(t)]
+        check(got == {}, "kit towers %s: the module builds nothing and returns no tables (their show lines are their "
+                         "kit modules', seoul_towerkit_show)" % kits)
+        print("NOTE no design tower is off the kit: the runs, ribbon, GUST line, clearance and tamper checks have no "
+              "line to check")
+    _, archive, _ = build(ctx, ARCHIVE)
+    check(archive == {}, "archive records: the module builds nothing and returns no tables")
     _, _, again = build(ctx, DESIGN)
     check(again == tables, "a second run gives the same tables")
     failed = results.count(False)

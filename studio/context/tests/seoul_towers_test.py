@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """The towers' section (studio/context/seoul_towers.py) on the plan core's real ctx (seoul_plan.py's archive and Ctx):
 every section check passes, the facade count recounted from the exported Facade table alone (as SeoulTowers.luau
-reads it, its windows included) matches FacadeCount, the counts are positive and the same on a second run, the
+reads it, its windows included) matches FacadeCount, positive for a tower off the kit and 0 for a kit tower (its
+facade the kit's, seoul_towers.facade_view), a clear band across a loft's ring changes the rule's count and the
+recount follows it, the counts are the same on a second run, the
 section's rounding and chunk cap are the core's, and a design tower (iteration 2) gets no gallery, frame, Lobby Lifts row or lobby opening
 from the towers' modules (seoul_towers.archive_towers), and a sky floor and SkyFloor Lifts row only where the sky module
 builds its kind (seoul_towers_sky.sky_towers). Run from the repo root:
@@ -118,19 +120,22 @@ def main():
     for passed, msg in TOWERS["checks"](ctx, tables):
         results.append((passed, "check: " + msg))
     detail = tables["Facade"]["detail"]
+    records = TOWERS["tower_records"](ctx)
+    kit = {t["key"]: TOWERS["is_kit"](t) for t in records}
     for f in tables["Facade"]["towers"]:
         got, want = recount(detail, f), tables["FacadeCount"][f["key"]]
-        results.append((got == want and got > 0,
+        results.append((got == want and (got == 0 if kit[f["key"]] else got > 0),
                         f"{f['key']}: recount from the Facade table {got} ({len(f[TOWERS['ROW_WINDOWS']])} windows), "
-                        f"FacadeCount {want}"))
-    # a clear band (a sky floor's, as seoul_towers_sky returns them) across a ring, on the first tower
-    record = TOWERS["tower_records"](ctx)[0]
+                        f"FacadeCount {want} ({'a kit tower: none' if kit[f['key']] else 'above 0'})"))
+    # a clear band (a sky floor's, as seoul_towers_sky returns them) across a ring of the first tower's own loft, its
+    # Facade row and count both from that record (facade_table and facade_count, the rule's two sides)
+    record = records[0]
     ring_z = record["rings"][-2][0]
     band = [dict(z0=ring_z - TOWERS["FLOOR"], z1=ring_z + TOWERS["FLOOR"] / 2)]
-    banded = dict(tables["Facade"]["towers"][0], clearBands=band)
-    got, want = recount(detail, banded), TOWERS["facade_count"](record, band, banded[TOWERS["ROW_WINDOWS"]])[0]
-    results.append((got == want and want != tables["FacadeCount"][record["key"]],
-                    f"{record['key']} with a clear band {band}: recount {got}, facade_count {want}"))
+    got = recount(detail, TOWERS["facade_table"](record, band, []))
+    want, plain = TOWERS["facade_count"](record, band, [])[0], TOWERS["facade_count"](record, [], [])[0]
+    results.append((got == want and want != plain,
+                    f"{record['key']} with a clear band {band}: recount {got}, facade_count {want} (unbanded {plain})"))
     results.append(skipped_case(ctx, tables))
     again = TOWERS["section"](make_ctx())
     parts = len(tables.get("Parts", []))
