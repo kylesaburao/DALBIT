@@ -293,7 +293,8 @@ def check_caps() -> None:
     overhangs)."""
     steps = [S.TOP_Z] + [z1 for _, _, z1 in S.TIERS]
     caps = [(kw["args"][3], kw.get("soffit", False)) for kw in of("cap")]
-    roles = {kw.get("soffit", False): kw["finish"] for kw in of("cap")}
+    check(all("finish" in kw for kw in of("cap")), "no cap call omits its finish")
+    roles = {kw.get("soffit", False): kw.get("finish") for kw in of("cap")}
     check(roles == {False: KV.STONE, True: KV.SOFFIT}, "the caps' finishes by role: tops STONE, soffits SOFFIT")
     want = [(z, soffit) for z in steps for soffit in (False, True)]
     check(caps == want, "caps both ways at each crown step: %s" % caps)
