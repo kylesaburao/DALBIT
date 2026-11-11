@@ -77,6 +77,8 @@ export type Core<P> = {
 	pending: { [string]: Pending<P> },
 	judge: MixJudge.Judge,
 	louder: MixNames.DeckId?,
+	louderNext: MixNames.DeckId?, -- the louder deck the levels read now, while it differs from louder (nil: none audible)
+	louderSince: number?, -- since when the levels have read louderNext; nil while they read louder
 	silentSince: number?,
 	pausedAt: number?, -- a DJ's PAUSE that left the hall silent: the fill waits Silence.PauseGraceSeconds from it
 	active: boolean, -- the players hold the hall

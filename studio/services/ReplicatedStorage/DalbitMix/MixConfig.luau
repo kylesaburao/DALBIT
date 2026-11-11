@@ -22,7 +22,7 @@
 --   Keys        the key table: Deck (per deck, by verb), Crossfader (Left, Right, TapTravel, HoldSeconds), FineScale
 --   Input       KnobPixels, TouchTarget, TabsBelowHeight, StickSeconds
 --   Wave        WindowSeconds, WindowBars, PlayheadShare, OverviewBars, StateHz, CurveHopSeconds, Colors (Low, Mid; RGB 0..255)
---   Judge       SampleSeconds, Tempo/Beats/Phrase/Bass/Silence/Length (the clean measures), Smooth (the looser ones), Cut
+--   Judge       SampleSeconds, HoldSeconds, Tempo/Beats/Phrase/Bass/Silence/Length (the clean measures), Smooth (the looser ones), Cut
 --   Rating      ShowSeconds; Set: GreatCleanBlends
 --   Crowd       RadiusStuds, StaggerSeconds
 --   KeyLock     Enabled, MakeupDb, WindowSize (an Enum.AudioWindowSize name, the same on both decks)
@@ -109,6 +109,7 @@ export type MixConfig = {
 	},
 	Judge: {
 		SampleSeconds: number,
+		HoldSeconds: number,
 		Tempo: { Share: number, DriftBeats: number, DriftWindowBeats: number },
 		Beats: { MeanMs: number, WorstMs: number },
 		Phrase: { Beats: number, Units: { number } },
@@ -320,6 +321,9 @@ local MixConfig: MixConfig = {
 	}),
 	Judge = table.freeze({
 		SampleSeconds = 0.25,
+		-- a level change must hold this long to count (two beats at 120 BPM, in seconds since the louder deck's watch may have
+		-- no tempo): a blend closes, a blend whose incoming deck falls away is dropped, and the louder deck changes
+		HoldSeconds = 1,
 		Tempo = table.freeze({ Share = 0.005, DriftBeats = 0.1, DriftWindowBeats = 16 }),
 		Beats = table.freeze({ MeanMs = 25, WorstMs = 50 }),
 		Phrase = table.freeze({ Beats = 1, Units = table.freeze({ 32, 16 }) }), -- 16-beat units count: lounge house may be noisy

@@ -20,14 +20,17 @@
 --       Silence.Audible for Silence.FillSeconds (where a house fill starts, so it is not silence itself); nil when it never does
 --   MixJudge.setWord(ratings)                                   -- GREAT SET, GOOD SET or SET DONE for a turn's ratings (no blend: SET DONE)
 -- Decisions where the doc leaves room:
---   A blend opens when the incoming deck is audible while the on-air deck is, and stays open until the outgoing deck is inaudible
---   while the incoming one is audible; samples with both inaudible are the blend's silence, the longest run being the measure.
+--   A blend opens when the incoming deck is audible while the on-air deck is, and stays open until the outgoing deck has been
+--   inaudible while the incoming one is audible for Judge.HoldSeconds (a level wobbling at Audible does not close it); a blend whose
+--   incoming deck has been inaudible while the outgoing one is audible for Judge.HoldSeconds is dropped with no event (a faded-out
+--   deck popping back over Audible is not a new blend); samples with both inaudible are the blend's silence, the longest run being the measure.
 --   Tempo is the quieter-deck-weighted mean over the blend of the nearest of Sync.Multipliers (CLEAN also needs the drift under
 --   Tempo.DriftBeats over Tempo.DriftWindowBeats). Beats are the gap between the grids in the faster deck's beats (a half or
 --   double tempo pairing compares on the faster grid), weighted by the quieter deck's level, the worst taken over the samples where
 --   both are audible. Phrase is taken the first time the incoming deck is the louder one. SMOOTH's "no silence" is the silence
 --   measure passing. A cut is rated SMOOTH when the incoming grid is within Cut.GridMs of the outgoing grid's continuation and the
---   incoming deck sits within Phrase.Beats of a phrase line; otherwise ROUGH. Overlap and bass beats count at the outgoing deck's
+--   incoming deck sits within Phrase.Beats of a phrase line; otherwise ROUGH. A cut is rated as it lands and raised once the
+--   incoming deck has stayed audible, and the outgoing one inaudible, for Judge.HoldSeconds. Overlap and bass beats count at the outgoing deck's
 --   effective tempo.
 -- Types: GridSide, DeckInput, Sample, Measures, Event, Judge. Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_judge.luau.
 local DeckMath = require("./DeckMath")
@@ -84,8 +87,11 @@ type Blend = {
 	history: { GapPoint },
 	rawGap: number?,
 	unwrapped: number,
+	closingSince: number?, -- since when the outgoing deck has been inaudible with the incoming one audible
+	fallingSince: number?, -- since when the incoming deck has been inaudible with the outgoing one audible
 }
-type Silent = { outgoing: DeckId, since: number }
+-- the on-air deck gone quiet since `since`; a cut that landed waits in `cut` (rated at its landing, at `cutAt`) until it holds
+type Silent = { outgoing: DeckId, since: number, cut: Event?, cutAt: number? }
 export type Judge = { onAir: DeckId?, last: number?, blend: Blend?, silent: Silent? }
 
 local MS = 1000
@@ -280,6 +286,8 @@ local function openBlend(incoming: DeckId): Blend
 		history = {},
 		rawGap = nil,
 		unwrapped = 0,
+		closingSince = nil,
+		fallingSince = nil,
 	}
 end
 
@@ -389,6 +397,13 @@ end
 local function stepBlend(judge: Judge, blend: Blend, sample: Sample, dt: number): Event?
 	local incoming, outgoing = sample.decks[blend.incoming], sample.decks[blend.outgoing]
 	local inHeard, outHeard = audible(incoming), audible(outgoing)
+	local hold = MixConfig.Judge.HoldSeconds
+	if inHeard ~= outHeard then
+		blend.closingSince = if inHeard then blend.closingSince or sample.time else nil
+		blend.fallingSince = if outHeard then blend.fallingSince or sample.time else nil
+	else
+		blend.closingSince, blend.fallingSince = nil, nil
+	end
 	if inHeard and outHeard then
 		blend.silenceMax = math.max(blend.silenceMax, blend.silenceRun)
 		blend.silenceRun = 0
@@ -397,22 +412,27 @@ local function stepBlend(judge: Judge, blend: Blend, sample: Sample, dt: number)
 		blend.silenceRun += dt
 		blend.silenceMax = math.max(blend.silenceMax, blend.silenceRun)
 	elseif inHeard then
-		blend.silenceMax = math.max(blend.silenceMax, blend.silenceRun)
-		return closeBlend(judge, blend, sample)
+		local since = blend.closingSince :: number
+		if sample.time - since >= hold then
+			blend.silenceMax = math.max(blend.silenceMax, blend.silenceRun)
+			return closeBlend(judge, blend, sample)
+		end
 	else
 		blend.silenceRun = 0
+		-- the incoming deck fell away and stayed away: no blend, the on-air deck carries on
+		if sample.time - (blend.fallingSince :: number) >= hold then
+			judge.blend = nil
+		end
 	end
 	return nil
 end
 
-local function cutEvent(judge: Judge, silent: Silent, sample: Sample, incomingId: DeckId): Event
+local function cutEvent(silent: Silent, sample: Sample, incomingId: DeckId): Event
 	local incoming, outgoing = sample.decks[incomingId], sample.decks[silent.outgoing]
 	local multiplier = MixJudge.nearestMultiplier(incoming.bpm, outgoing.bpm)
 	local gap, beatSeconds = MixJudge.gridGap(incoming, outgoing, multiplier)
 	local gapMs = math.abs(gap) * beatSeconds * MS
 	local onLine = onPhraseLine(incoming)
-	judge.silent = nil
-	judge.onAir = incomingId
 	local smooth = gapMs <= MixConfig.Judge.Cut.GridMs and onLine
 	return {
 		kind = "Cut",
@@ -426,7 +446,8 @@ local function cutEvent(judge: Judge, silent: Silent, sample: Sample, incomingId
 	}
 end
 
--- The on-air deck has gone quiet: a cut when the other deck is already audible, else the silence starts.
+-- The on-air deck has gone quiet: a cut when the other deck is already audible (rated as it lands, raised once it has held
+-- Judge.HoldSeconds), else the silence starts.
 local function stepSilent(judge: Judge, silent: Silent, sample: Sample): Event?
 	local outgoing = sample.decks[silent.outgoing]
 	local incomingId = otherDeck(silent.outgoing)
@@ -436,10 +457,21 @@ local function stepSilent(judge: Judge, silent: Silent, sample: Sample): Event?
 		return nil
 	end
 	if not audible(sample.decks[incomingId]) then
+		silent.cut, silent.cutAt = nil, nil
+		return nil
+	end
+	local cut, cutAt = silent.cut, silent.cutAt
+	if cut ~= nil and cutAt ~= nil then
+		if sample.time - cutAt >= MixConfig.Judge.HoldSeconds then
+			judge.silent = nil
+			judge.onAir = incomingId
+			return cut
+		end
 		return nil
 	end
 	if sample.time - silent.since <= MixConfig.Silence.CutGapSeconds then
-		return cutEvent(judge, silent, sample, incomingId)
+		silent.cut, silent.cutAt = cutEvent(silent, sample, incomingId), sample.time
+		return nil
 	end
 	judge.silent = nil
 	judge.onAir = incomingId
@@ -467,7 +499,7 @@ local function stepIdle(judge: Judge, sample: Sample): Event?
 		return stepBlend(judge, blend, sample, 0)
 	end
 	if not onAirHeard then
-		local silent: Silent = { outgoing = onAir, since = sample.time }
+		local silent: Silent = { outgoing = onAir, since = sample.time, cut = nil, cutAt = nil }
 		judge.silent = silent
 		return stepSilent(judge, silent, sample)
 	end

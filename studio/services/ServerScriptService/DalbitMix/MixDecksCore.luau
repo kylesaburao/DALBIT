@@ -55,6 +55,8 @@ function MixDecksCore.new<P>(env: Env<P>, gaps: Limiter.Gaps): Core<P>
 		pending = {},
 		judge = MixJudge.new(),
 		louder = nil,
+		louderNext = nil,
+		louderSince = nil,
 		silentSince = nil,
 		pausedAt = nil,
 		active = false,
@@ -191,6 +193,7 @@ function MixDecksCore.reset<P>(core: Core<P>, state: MixState.MixState)
 	core.loadSerial = { [Deck.A] = 0, [Deck.B] = 0 }
 	table.clear(core.blendedLoad)
 	core.louder = nil
+	core.louderNext, core.louderSince = nil, nil
 	core.silentSince = nil
 	core.pausedAt = nil
 	core.fade = nil

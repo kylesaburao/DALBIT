@@ -369,7 +369,7 @@ end)
 test("a short overlap is SMOOTH at the minimum and ROUGH under it", function()
 	local function overlapRun(beats: number): Event
 		local seconds = beats * SPACING * 2 -- the sweep's audible overlap is about half its length
-		return only(run(matched(seconds), CENTRE + seconds))
+		return only(run(matched(seconds), CENTRE + seconds + MixConfig.Judge.HoldSeconds)) -- a blend closes a hold after
 	end
 	local smooth = overlapRun(MixConfig.Judge.Length.MinBeats / 2)
 	expect(smooth.rating == Rating.Smooth, "an overlap under clean's length but over smooth's: " .. smooth.rating)
@@ -475,6 +475,32 @@ test(
 		local half: ChannelState = { low = FLAT, mid = FLAT, high = FLAT, filter = 0.2, fader = OPEN }
 		local level = MixJudge.deckLevel(Deck.A, d, curves, half, 0)
 		expect(level > 0 and level < RMS, "level " .. level)
+	end
+)
+
+test(
+	"a faded-out deck that wobbles around Silence.Audible is not a new blend: one rating for the crossfade (the judge rated the outgoing deck as incoming, again and again)",
+	function()
+		local wobbleFrom = CENTRE + FULL_BLEND_SECONDS / 2 + MixConfig.Judge.HoldSeconds * 3
+		local centreGain = input(Deck.A, 0, 1, FLAT, OPEN, MixConfig.Defaults.Crossfader).level / OPEN
+		local pop = MixConfig.Silence.Audible * 2 / centreGain -- deck A's fader that puts it just over Audible
+		local beat = MixConfig.Judge.SampleSeconds * 2 -- each wobble lasts two samples
+		local scenario = function(t: number): Moment
+			local m = matched(FULL_BLEND_SECONDS)(t)
+			if t >= wobbleFrom then
+				local step = math.floor((t - wobbleFrom) / beat)
+				m.crossfader = MixConfig.Defaults.Crossfader
+				m.faderA = if step % 2 == 0 then pop else 0
+				-- now and then the incoming deck's own dynamics dip it under Audible for one sample as A pops
+				if step % 6 == 0 and (t - wobbleFrom) % beat < MixConfig.Judge.SampleSeconds then
+					m.faderB = 0
+				end
+			end
+			return m
+		end
+		local events = run(scenario, wobbleFrom + MixConfig.Judge.HoldSeconds * 12)
+		expect(#events == 1, "the crossfade raised " .. #events .. " events, not one")
+		expect(events[1].incoming == Deck.B, "the one rating is not deck B's")
 	end
 )
 
