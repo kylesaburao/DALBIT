@@ -3,7 +3,7 @@
 -- passed in (TopStack reads them from Kit.Display and the rows' sizes). The stack starts under the band the MOON toast and
 -- the staff's banner take (ScreenMargin, a ChipHeight row and a RowGap), its rows in Slot order, RowGap apart; a hidden
 -- row takes no space. ModuleScript at ReplicatedStorage.DalbitPlayer.TopStackRules.
---   TopStackRules.Slot             the slots' names: Shift, WorkLine, Goals
+--   TopStackRules.Slot             the slots' names: Shift, WorkLine, Goals, Dj (the hall DJ line's strip and its rows)
 --   TopStackRules.Order            the slot names top to bottom
 --   TopStackRules.firstTop(T, s) -> number   the first row's top, screen px at HUD scale s (T: Spacing)
 --   TopStackRules.gap(T, s) -> number        the gap between rows, screen px
@@ -18,8 +18,9 @@ TopStackRules.Slot = table.freeze({
 	Shift = "Shift",
 	WorkLine = "WorkLine",
 	Goals = "Goals",
+	Dj = "Dj",
 })
-TopStackRules.Order = table.freeze({ "Shift", "WorkLine", "Goals" })
+TopStackRules.Order = table.freeze({ "Shift", "WorkLine", "Goals", "Dj" })
 
 function TopStackRules.firstTop(T: Spacing, s: number): number
 	return (T.ScreenMargin + T.ChipHeight + T.RowGap) * s
