@@ -27,11 +27,23 @@ const BLOCKING_TO_WARNING: usize = 15 + 4;
 const MERGED: usize = 3;
 /// The whole-place part cap the review had no row for, added blocking.
 const ADDED_BLOCKING: usize = 1;
+/// The director's rulings on the open rows (2026-11-11): riser-access-faces-centre, crown_reserved_names,
+/// built-id-once and street_lamp_slots retire to block; sky-lift-row warns to block; sign_middle_dot warns to retire.
+const RULING_RETIRE_TO_BLOCKING: usize = 4;
+const RULING_WARNING_TO_BLOCKING: usize = 1;
+const RULING_WARNING_TO_RETIRED: usize = 1;
 
-const EXPECTED_BLOCKING: usize =
-    REVIEW_BLOCKING + RETIRE_TO_BLOCKING + WARNING_TO_BLOCKING - BLOCKING_TO_WARNING + ADDED_BLOCKING;
-const EXPECTED_WARNING: usize = REVIEW_WARNING + BLOCKING_TO_WARNING + RETIRE_TO_WARNING - WARNING_TO_BLOCKING;
-const EXPECTED_RETIRED: usize = REVIEW_RETIRED - RETIRE_TO_BLOCKING - RETIRE_TO_WARNING - MERGED;
+const EXPECTED_BLOCKING: usize = REVIEW_BLOCKING + RETIRE_TO_BLOCKING + WARNING_TO_BLOCKING - BLOCKING_TO_WARNING
+    + ADDED_BLOCKING
+    + RULING_RETIRE_TO_BLOCKING
+    + RULING_WARNING_TO_BLOCKING;
+const EXPECTED_WARNING: usize = REVIEW_WARNING + BLOCKING_TO_WARNING + RETIRE_TO_WARNING
+    - WARNING_TO_BLOCKING
+    - RULING_WARNING_TO_BLOCKING
+    - RULING_WARNING_TO_RETIRED;
+const EXPECTED_RETIRED: usize =
+    REVIEW_RETIRED - RETIRE_TO_BLOCKING - RETIRE_TO_WARNING - MERGED - RULING_RETIRE_TO_BLOCKING
+        + RULING_WARNING_TO_RETIRED;
 
 fn table() -> TierTable {
     TierTable::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join(TABLE)).unwrap()
