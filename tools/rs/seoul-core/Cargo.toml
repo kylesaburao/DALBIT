@@ -8,12 +8,15 @@ publish.workspace = true
 [dependencies]
 cache = { path = "../cache" }
 datum = { path = "../datum" }
-geom = { path = "../geom" }
+geom = { path = "../geom", features = ["serde"] }
 graph = { path = "../graph" }
 kit = { path = "../kit" }
 luaupage = { path = "../luaupage" }
 serde.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+pysource = { path = "../pysource" }
 
 [lints]
 workspace = true

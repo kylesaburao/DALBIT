@@ -419,6 +419,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "pysource"
+version = "0.1.0"
+
+[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -463,6 +467,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
+name = "seoul"
+version = "0.1.0"
+dependencies = [
+ "cache",
+ "seoul-roof",
+]
+
+[[package]]
 name = "seoul-core"
 version = "0.1.0"
 dependencies = [
@@ -472,6 +484,85 @@ dependencies = [
  "graph",
  "kit",
  "luaupage",
+ "pysource",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "seoul-production"
+version = "0.1.0"
+dependencies = [
+ "cache",
+ "common",
+ "datum",
+ "geom",
+ "graph",
+ "pysource",
+ "seoul-core",
+ "serde_json",
+]
+
+[[package]]
+name = "seoul-roof"
+version = "0.1.0"
+dependencies = [
+ "cache",
+ "geom",
+ "graph",
+ "keepout",
+ "kit",
+ "luaupage",
+ "pysource",
+ "seoul-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "seoul-roofshell"
+version = "0.1.0"
+dependencies = [
+ "geom",
+ "graph",
+ "poly",
+ "seoul-core",
+ "serde_json",
+]
+
+[[package]]
+name = "seoul-stadium"
+version = "0.1.0"
+dependencies = [
+ "cache",
+ "geom",
+ "graph",
+ "pysource",
+ "seoul-core",
+ "serde_json",
+]
+
+[[package]]
+name = "seoul-towerkit"
+version = "0.1.0"
+dependencies = [
+ "geom",
+ "kit",
+ "seoul-core",
+ "serde_json",
+]
+
+[[package]]
+name = "seoul-towers"
+version = "0.1.0"
+dependencies = [
+ "cache",
+ "datum",
+ "geom",
+ "graph",
+ "kit",
+ "pysource",
+ "seoul-core",
  "serde",
  "serde_json",
 ]
