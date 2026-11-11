@@ -33,7 +33,9 @@ The checks (each a (passed, message) line in seoul_towers.checks' PASS/FAIL styl
     from LOBBY_TOP up: below it the lobby's seoul_towers_lobby_design_checks.check_rig keeps its rows off the
     columns, so an exposed range wholly below gets an INFO line).
   The entries: NEEDLE's megacolumns 001 and 002 are HOUSED from the street to their top (brief 60: in the collar to
-  the drum's top, in the drum-side fin above). GUST's megacolumns 005 and 006 are HOUSED from the street to their top
+  the drum's top, in the drum-side fin's stub above, which stands under the roof and outside the drum's outer line:
+  the columns stop under the roof's underside, and the stone houses them only outside the stadium's envelope,
+  seoul_towers_stadium). GUST's megacolumns 005 and 006 are HOUSED from the street to their top
   (the director's call: in the collar to its top, in a stone pilaster on block 1's drum-side face above). SKY GATE's housed columns (seoul_tower_skygate.HOUSED_IDS,
   each in a stone pilaster) are HOUSED from the street to their top; its other exposed members
   (seoul_production_rigtable.EXPOSED's SKY GATE ids less those) are EXPOSED over their full height.
@@ -104,7 +106,7 @@ def _megacolumn(n):
 
 
 RIG_RULES = {
-    # brief 60: NEEDLE's portal columns stand in its collar to the drum's top and in its drum-side fin above
+    # brief 60: NEEDLE's portal columns stand in its collar to the drum's top and in its drum-side fin's stub above
     NEEDLE: (RigRule(HOUSED, (_megacolumn(1), _megacolumn(2)), STREET_Z, None),),
     # the director's call: GUST's portal columns stand in its collar, then in a stone pilaster on block 1's drum side
     GUST: (RigRule(HOUSED, (_megacolumn(5), _megacolumn(6)), STREET_Z, None),),
