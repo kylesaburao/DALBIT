@@ -96,7 +96,12 @@ API
         past the end (a joint turning inward, a reflex vertex) the face slab ends square at the outer point and a
         right-triangle prism fills its half of the corner between the two slabs out to the mitre. Each prism is level
         over the course's narrower extent there, so where the course slopes it falls short of the sloping edge by at
-        most its length times the slope. The back, on the outline, is left to the wall.
+        most its length times the slope. The back, on the outline, is the wall's up to the level top (z + h, the
+        wall's top, top_inner less the lift); over it, where the stone lifts, a back plate skin thick, its face
+        COPLANAR_SET out from the wall line, closes the stone from the level top to the top plate's underside there
+        (a triangle from where that underside crosses the level top, near an end with little lift), so the lifted
+        stone stays solid from its outer face back to the wall line, its top rising with the lift, with no opening
+        behind it at a step.
         `gaps`: ((lo0, lo1), (hi0, hi1)) height bands of the outer face left open (the band's brass line sits in
         one); the courses fill the rest of the face. `breaks`: the ends (0, 1) where the ring breaks (no neighbour is
         built): each is closed by an end plate, the end's quad (seg.quad) as a slab skin thick standing out of it, with
@@ -127,6 +132,7 @@ sys.path.insert(0, str(HERE))
 import seoul_towerkit_form as F  # noqa: E402
 import seoul_towerkit_sink as SK  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
+import seoul_towers_values as TV  # noqa: E402
 
 Pair = Tuple[float, float]
 Slice = Tuple[Pair, Pair]          # ((lo0, lo1), (hi0, hi1)): a height band at a segment's two ends
@@ -141,6 +147,7 @@ MIN_LEG = TR.MIN_LEG               # a wedge side under this is degenerate
 ACUTE_MIN_SKIN = 2 * MIN_LEG       # the thinnest skin an acute arris's segment takes
 SQUARE_MITRE = 2.0                 # |mitre|^2 = 2 / (1 + cos) of the faces' turn: 2 at a square corner
 STRAIGHT_TOL = TR.RIGHT_TOL        # a vertex whose unit turn (sine) is at most this is straight
+SET = TV.SET                       # Kit.Detail.COPLANAR_SET: the back plate's face off the wall line
 MODULE = "seoul_towerkit_eave"
 
 
@@ -424,12 +431,15 @@ def slab_polygon(sink: SK.Sink, piece: str, points: Sequence[F.Point3], thicknes
     parts = _trapezoid(sink, piece, points, thickness, inside, finish, meta, flags)
     if parts is not None:
         return parts
-    a, b, c, d = points
+    return [p for tri in _halves(points) for p in _triangle(sink, piece, tri, thickness, inside, finish, meta, flags)]
+
+
+def _halves(q: Sequence[F.Point3]) -> Tuple[Tuple[F.Point3, F.Point3, F.Point3], Tuple[F.Point3, F.Point3, F.Point3]]:
+    """A quad's two triangles, cut on its shorter diagonal (slab_polygon's split of a quad off its plane)."""
+    a, b, c, d = q
     if TR.length(TR.sub(c, a)) <= TR.length(TR.sub(d, b)):
-        halves = ((a, b, c), (a, c, d))
-    else:
-        halves = ((a, b, d), (b, c, d))
-    return [p for tri in halves for p in _triangle(sink, piece, tri, thickness, inside, finish, meta, flags)]
+        return (a, b, c), (a, c, d)
+    return (a, b, d), (b, c, d)
 
 
 def face_course(sink: SK.Sink, piece: str, outer: Tuple[F.Point2, F.Point2], lo: Pair, hi: Pair, normal: F.Point2,
@@ -549,13 +559,18 @@ def _end_mitres(seg: EaveSegment, t: F.Point2, skin: float, breaks: Sequence[int
     return out[0], out[1]
 
 
+def _top_quad(seg: EaveSegment, skin: float, mitres: Tuple[F.Point2, F.Point2]) -> Quad3:
+    """The top plate's quad: the wall line's top edge and the top outer edge inset skin on the ends' mitres."""
+    inset = [_add2(seg.bottom[e][:2], mitres[e], -skin) for e in (0, 1)]
+    return (seg.top_inner[0], _at(inset[0], seg.top[0][2]), _at(inset[1], seg.top[1][2]), seg.top_inner[1])
+
+
 def _plates(sink: SK.Sink, piece: str, seg: EaveSegment, skin: float, mitres: Tuple[F.Point2, F.Point2],
             finish: str, underside: str, meta: int, flags: str) -> list[int]:
     """The underside (the whole bottom, in `underside`: it owns the bottom arris) and the top, inset skin from the
     outer face on the ends' mitres (the face owns the top arris)."""
-    inset = [_add2(seg.bottom[e][:2], mitres[e], -skin) for e in (0, 1)]
     under = (seg.bottom_inner[0], seg.bottom[0], seg.bottom[1], seg.bottom_inner[1])
-    top = (seg.top_inner[0], _at(inset[0], seg.top[0][2]), _at(inset[1], seg.top[1][2]), seg.top_inner[1])
+    top = _top_quad(seg, skin, mitres)
     pieces: list[Tuple[Sequence[F.Point3], float, str]] = [(top, -skin, finish)]
     if _plane_quad(under):
         pieces.append((under, skin, underside))
@@ -566,6 +581,37 @@ def _plates(sink: SK.Sink, piece: str, seg: EaveSegment, skin: float, mitres: Tu
         c = TR.scale(tuple(map(sum, zip(*poly))), 1 / len(poly))
         out += slab_polygon(sink, piece, poly, skin, TR.add(c, (0.0, 0.0, up)), finish=fin, meta=meta, flags=flags)
     return out
+
+
+def _back(sink: SK.Sink, piece: str, seg: EaveSegment, skin: float, mitres: Tuple[F.Point2, F.Point2], finish: str,
+          meta: int, flags: str) -> list[int]:
+    """The lifted stone's back over the wall's top (module docstring): a plate skin thick, its face SET out from the
+    wall line (off the plane of the top plate's inner edge, which laps past the segment's ends where it slopes), from
+    the level top up to the top plate's underside there (skin under the top along the normal of the plate's triangle
+    on the inner edge); a triangle from where that underside crosses the level top where it dips under it."""
+    top = _top_quad(seg, skin, mitres)
+    tri = next(t for t in _halves(top) if top[0] in t and top[3] in t)
+    normal = TR.unit(TR.cross(TR.sub(tri[1], tri[0]), TR.sub(tri[2], tri[0])), MODULE)
+    drop = skin / max(abs(normal[2]), TR.UNIT_EPS)
+    level = seg.top_inner[0][2] - seg.lift[0]
+    hs = [seg.top_inner[e][2] - drop for e in (0, 1)]
+    if max(hs) - level < MIN_LEG:
+        return []
+    wall = F.edge_normal(seg.inner[0], seg.inner[1])
+    i0, i1 = _add2(seg.inner[0], wall, SET), _add2(seg.inner[1], wall, SET)
+    pts: list[F.Point3]
+    if min(hs) - level >= MIN_LEG:
+        pts = [_at(i0, level), _at(i1, level), _at(i1, hs[1]), _at(i0, hs[0])]
+    else:
+        lo, hi = (0, 1) if hs[0] < hs[1] else (1, 0)
+        ends = (i0, i1)
+        x = _add2(ends[lo], _sub2(ends[hi], ends[lo]), (level - hs[lo]) / (hs[hi] - hs[lo]))
+        if math.dist(x, ends[hi]) < MIN_LEG:
+            return []
+        pts = [_at(x, level), _at(ends[hi], level), _at(ends[hi], hs[hi])]
+    c = TR.scale(tuple(map(sum, zip(*pts))), 1 / len(pts))
+    inside = TR.add(c, (wall[0] * skin, wall[1] * skin, 0.0))
+    return slab_polygon(sink, piece, pts, skin, inside, finish=finish, meta=meta, flags=flags)
 
 
 def _corner(sink: SK.Sink, piece: str, seg: EaveSegment, end: int, m: F.Point2, t: F.Point2, skin: float,
@@ -658,6 +704,7 @@ def stone(sink: SK.Sink, piece: str, seg: EaveSegment, *, skin: float, finish: s
                 low, high = max(lo[e], at_lo[e]) + lap, min(hi[e], at_hi[e])
                 out += _corner(sink, piece, seg, e, mitres[e], t, skin, low, high, finish, meta, flags)
     out += _plates(sink, piece, seg, skin, mitres, finish, underside, meta, flags)
+    out += _back(sink, piece, seg, skin, mitres, finish, meta, flags)
     for e in breaks:
         out += _end_plate(sink, piece, seg, e, t, skin, finish, meta, flags)
     return out
