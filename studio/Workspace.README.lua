@@ -7043,7 +7043,12 @@ District       district_plan.py takes the Site's district-facing values
                              to its ends, cut back only at a built fillet.
                  Edge row    the east edge row is cut only on the boulevard's
                              line (2 lots dropped, 1 trimmed).
-                 Plates      the ground plate's 9 tiles are cut under the
+                 Plates      the ground plate's 9 tiles (and its run east,
+                             g_plate_east, where the east tower stands
+                             within its setback and east_lawn of the
+                             plate's east edge: east to its footprint's
+                             east edge plus both, across its y range grown
+                             by both) are cut under the
                              stadium (1450, -450, 1950, 50), under each
                              tower's footprint's bounding rect, at the pit
                              and the moon pool, and at each section's
@@ -7163,7 +7168,9 @@ Entry          The entry plaza on the axis from the boulevard's end to the
                boulevard's end and the wayfinding totem.
 Grounds        From the district's east edge to the plate's (that plus
                G.reach), and from the south leg's outer walk edge to its
-               mirror about the axis (further north as the promenade moves):
+               mirror about the axis (further north as the promenade moves),
+               and over the ground's run east under the east tower
+               (district_plan's g_plate_east) where it has one:
                a 12-stud walk round each tower's free faces outside the
                plaza (cut where a gallery enters), primary paths 12 wide and
                others 8, junctions under dark pads. The paths join the plaza
