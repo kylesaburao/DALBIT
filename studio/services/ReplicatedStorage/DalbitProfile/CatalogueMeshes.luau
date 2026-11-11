@@ -27,6 +27,41 @@ export type Entry = { Mesh }
 local CatalogueMeshes = {}
 
 local ITEMS: { [string]: Entry } = {
+	["aurora_scarf"] = {
+		{
+			name = "ScarfRoyalBands",
+			maps = {},
+			want = {},
+			size = { x = 0.1994, y = 0.1153, z = 0.0588 },
+			centre = { x = -0.059, y = -0.1948, z = -0.3499 },
+			glow = "SilkRoyal",
+		},
+		{
+			name = "ScarfTeal",
+			maps = {},
+			want = {},
+			size = { x = 0.6681, y = 0.4103, z = 0.7427 },
+			centre = { x = 0.0015, y = -0.1403, z = -0.0374 },
+			glow = "SilkTeal",
+		},
+		{
+			name = "ScarfVioletBands",
+			maps = {},
+			want = {},
+			size = { x = 0.2197, y = 0.1294, z = 0.0681 },
+			centre = { x = -0.0579, y = -0.2588, z = -0.3726 },
+			glow = "VisorEdge",
+		},
+	},
+	["gold_leaf_plate"] = {
+		{
+			name = "GoldLeafPlate",
+			maps = {},
+			want = { "color", "metalness", "normal", "roughness" },
+			size = { x = 1.016, y = 0.0755, z = 1.016 },
+			centre = { x = 0, y = 0.0378, z = 0 },
+		},
+	},
 	["gold_moon_chopsticks"] = {
 		{
 			name = "GoldChopsticks",
@@ -60,6 +95,78 @@ local ITEMS: { [string]: Entry } = {
 			centre = { x = 0, y = 0.92, z = 0 },
 		},
 	},
+	["holo_lightstick"] = {
+		{
+			name = "LightstickBody",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.202, y = 0.4419, z = 0.8532 },
+			centre = { x = 0, y = -0.0052, z = -0.1711 },
+		},
+		{
+			name = "LightstickCore",
+			maps = {},
+			want = {},
+			size = { x = 0.17, y = 0.1899, z = 0.3235 },
+			centre = { x = 0, y = 0.1546, z = -0.7028 },
+			glow = "LitTip",
+		},
+		{
+			name = "LightstickHalo",
+			maps = {},
+			want = {},
+			size = { x = 0.272, y = 0.3035, z = 0.2387 },
+			centre = { x = 0, y = 0.1667, z = -0.686 },
+			glow = "VisorEdge",
+		},
+		{
+			name = "LightstickShell",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.2355, y = 0.3992, z = 0.9031 },
+			centre = { x = 0.0127, y = 0.1099, z = -0.4445 },
+		},
+	},
+	["jade_tongs"] = {
+		{
+			name = "GoldTongs",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.2005, y = 0.04, z = 0.1039 },
+			centre = { x = -0.3922, y = 0.02, z = 0 },
+		},
+		{
+			name = "JadeTongs",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.97, y = 0.0485, z = 0.193 },
+			centre = { x = 0.015, y = 0.0242, z = 0 },
+		},
+	},
+	["lantern_umbrella"] = {
+		{
+			name = "UmbrellaBody",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.1378, y = 1.7804, z = 0.2444 },
+			centre = { x = 0, y = -0.6902, z = -0.0528 },
+		},
+		{
+			name = "UmbrellaLantern",
+			maps = {},
+			want = {},
+			size = { x = 0.2472, y = 0.34, z = 0.2472 },
+			centre = { x = 0, y = -1.3, z = 0 },
+			glow = "SignalGlow",
+		},
+		{
+			name = "UmbrellaMetal",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.14, y = 1.3825, z = 0.14 },
+			centre = { x = 0, y = -0.8012, z = 0 },
+		},
+	},
 	["midnight_velvet_scarf"] = {
 		{
 			name = "ScarfGoldEdge",
@@ -74,6 +181,71 @@ local ITEMS: { [string]: Entry } = {
 			want = { "color", "metalness", "normal", "roughness" },
 			size = { x = 0.602, y = 0.4107, z = 0.681 },
 			centre = { x = -0.0007, y = -0.1405, z = -0.0397 },
+		},
+	},
+	["neon_fan"] = {
+		{
+			name = "FanFrame",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.07, y = 0.8856, z = 0.7817 },
+			centre = { x = 0, y = -0.3956, z = -0.3608 },
+		},
+		{
+			name = "FanLeaf",
+			maps = {},
+			want = {},
+			size = { x = 0.0359, y = 0.8331, z = 0.7243 },
+			centre = { x = 0, y = -0.4118, z = -0.3878 },
+			glow = "VisorEdge",
+		},
+	},
+	["obsidian_chopsticks"] = {
+		{
+			name = "ObsidianChopsticks",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 1, y = 0.03, z = 0.12 },
+			centre = { x = 0, y = 0.015, z = 0 },
+		},
+		{
+			name = "ObsidianCollars",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.014, y = 0.034, z = 0.124 },
+			centre = { x = -0.12, y = 0.017, z = 0 },
+		},
+		{
+			name = "ObsidianSeam",
+			maps = {},
+			want = {},
+			size = { x = 0.4, y = 0.0037, z = 0.086 },
+			centre = { x = -0.29, y = 0.0313, z = 0 },
+			glow = "LitTip",
+		},
+	},
+	["starlight_shades"] = {
+		{
+			name = "ShadesFrame",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 1.058, y = 0.299, z = 0.5664 },
+			centre = { x = 0, y = 0.06, z = 0.2182 },
+		},
+		{
+			name = "ShadesGlint",
+			maps = {},
+			want = {},
+			size = { x = 0.548, y = 0.068, z = 0.016 },
+			centre = { x = 0, y = 0.12, z = -0.0625 },
+			glow = "LitTip",
+		},
+		{
+			name = "ShadesLens",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.61, y = 0.27, z = 0.018 },
+			centre = { x = 0, y = 0.06, z = -0.0515 },
 		},
 	},
 	["vip_crescent_pin"] = {
