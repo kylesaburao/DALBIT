@@ -3,7 +3,7 @@
 -- (docs/detail-notes/61/hall-lights.md). Finds them under the Building by the names Build gave them (Kit.HallLights.Names; each light
 -- is named by its Kit.Light key), keeps them as they stream in and out, and sets their local light Brightness and strip
 -- Transparency from a Frame through HallPulseRules, never above a fixture's Kit value. Allocates only when a fixture is
--- added. A value is written only when it has moved HallPulseRules.Config.WriteStep of its range.
+-- added. A value is written only when it has moved MixConfig.Lights.WriteStep of its range.
 --   HallPulseFixtures.new(building, params, scope) -> Fixtures   watch the Building's descendants for the scope's life
 --   fixtures:count() -> number        the fixtures held now
 --   fixtures:write(frame)             apply a frame (its gate fades from the built state)
@@ -14,9 +14,10 @@
 -- studio/player/client/HallPulseFixtures.luau in the project folder. Used by HallPulse.client.luau.
 local HallPulseRules = require("../DalbitMix/HallPulseRules")
 local Kit = require("../DalbitShared/Kit")
+local MixConfig = require("../DalbitMix/MixConfig")
 local Scope = require("../DalbitShared/Scope")
 
-local Config = HallPulseRules.Config
+local Config = MixConfig.Lights
 local Names = Kit.HallLights.Names
 -- the Kit.Light keys the hall's lights are named by
 local LIGHT = table.freeze({ Can = "HallCan", Wash = "HallBoothWash", Panel = "Panel" })
