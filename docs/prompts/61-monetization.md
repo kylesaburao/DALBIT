@@ -645,7 +645,9 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     - on the right rail, a smaller music button overlaps the hand button.
     The user, same session: "The buttons do nothing and the UI just flickers": no control on the panel acts, and the
     panel redraws or flashes continuously. Find both causes (input reaching the server and the deck state, and what
-    rebuilds or toggles the panel) before any layout work.
+    rebuilds or toggles the panel) before any layout work. Also the user: "Audio does not play either": no deck's audio
+    is heard (check Playlists.hand/release, the deck Sounds' parent, ids and SoundGroup, and whether the zone
+    playlist is still holding the hall).
     The fix brings the built panel to the approved DJ boards (`docs/detail-notes/61/dj-ui/`) at this window size and
     the screen-size matrix in `docs/ops/ui-loop.md`, hides or clears the hotbar while the panel is open, and gives each
     rail button its own slot. Checked offline through the layout module at 1000 x 585 and the other matrix sizes.
