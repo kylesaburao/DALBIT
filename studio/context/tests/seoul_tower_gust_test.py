@@ -43,7 +43,13 @@ Each check names the failure it catches:
 - no slot of block 1's skin lies behind a pilaster or its cap, and only the pilaster's face gets its cut (glass
   behind the stone, or a stray cut on another face);
 - each pilaster stands on the collar's top: its foot at the collar's top, every corner over the collar's built
-  outline, its back on block 1's face line within the face (a pilaster floating over the collar or off the face).
+  outline, its back on block 1's face line within the face (a pilaster floating over the collar or off the face);
+- site(ctx).door lies on block 1's face plane at the lobby's entrance from z 0, the lobby's entrance size, open, and
+  takes no skin cut under the skin; the terrace door's cut is open (a door off the face, floating, resized, or walled);
+- the collar gets two openings: the street door moved COLLAR_PROUD out along its face's normal, and the passage on
+  seoul_towers_joint's axis with its inner edge on block 1 (a missing opening, or the passage on the wrong axis);
+- no part add() builds lies inside the street door's opening through the collar or inside the terrace door's opening
+  RECESS deep behind the face (a collar or skin that walls a door).
 Run from the repo root:
     python3 studio/context/tests/seoul_tower_gust_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -122,12 +128,14 @@ def _nodes(outline, z):
 REAL_SKIN, REAL_JUNCTION, REAL_PILASTER = KSK.skin, KJ.junction, KFI.pilaster
 REAL_BAND, REAL_CAP, REAL_BRACKETS, REAL_COLLAR = KB.band, KC.cap, KBR.brackets, KCO.collar
 BUILT_COLLARS = []         # each CollarOut the real collar returned
+BUILT_ROWS = []            # check_add's row writer, kept for the doors' checks
 
 
 @functools.wraps(REAL_COLLAR)
 def wrapped_collar(sink, outline, z0, z1, **kw):
     out = REAL_COLLAR(sink, outline, z0, z1, **kw)
     _record("collar", (z0, z1))
+    _record("collar_openings", tuple(kw.get("openings", ())))
     BUILT_COLLARS.append(out)
     return out
 
@@ -306,6 +314,7 @@ def check_add(ctx, form):
     ADD_ROWS[0] = rows
     out = G.add(ctx, rows, TR.HouseIds(), model, SR.STREAM_PERSISTENT)
     ADD_ROWS[0] = None
+    BUILT_ROWS[:] = [rows]
     counts = out.counts
     print("INFO GUST's parts from the sink: %d, %s"
           % (sum(counts.values()), ", ".join("%s %d" % kv for kv in sorted(counts.items()))))
@@ -465,6 +474,122 @@ def check_spec(ctx):
     check(G.seal_cut(G.seal_face(ctx, s.form)) in s.cuts, "spec: the seal's cut is among the spec's cuts")
 
 
+# ---------------------------------------------------------------------------------------------------- the doors
+def _box(face, s0, s1, d0, d1):
+    """The plan rectangle over s0..s1 along face's line at its foot and d0..d1 out along its normal."""
+    a, u, n = _frame(face)
+    return [(a[0] + u[0] * s + n[0] * d, a[1] + u[1] * s + n[1] * d) for s, d in ((s0, d0), (s1, d0), (s1, d1),
+                                                                                    (s0, d1))]
+
+
+def _parts_in(rows, poly, z0, z1):
+    """add()'s parts whose plan hull overlaps poly by more than a sliver and whose heights overlap z0..z1 by more than
+    SET: each part's corners (seoul_rows.corners), as seoul_stadium_joints reads a section's solids."""
+    import seoul_stadium_checks as SC
+    import seoul_stadium_drum_checks as DC
+    import seoul_stadium_geom as GEOM
+
+    found = []
+    for p in range(1, rows.count() + 1):
+        pts = SR.corners(rows.part(p))
+        lo, hi = min(q[2] for q in pts), max(q[2] for q in pts)
+        if min(hi, z1) - max(lo, z0) <= TV.SET:
+            continue
+        hull = DC.hull([(q[0], q[1]) for q in pts])
+        if len(hull) >= 3 and GEOM.polygon_area(GEOM.clip_convex(poly, hull)) > SC.SLIVER_AREA:
+            found.append(p)
+    return found
+
+
+def check_site(ctx, form):
+    """site(ctx).door: on block 1's face plane at the lobby's entrance, from the street, the lobby's entrance size,
+    open; no skin cut for it (catches a door off the face, floating, off the lobby's axis or resized)."""
+    import seoul_tower_gust_interior as GI
+    import seoul_towers_layout as LY
+
+    st = G.site(ctx)
+    door, entrance = st.door, GI.interior(ctx).lobby.entrance
+    face = form.faces(0)[st.face]
+    sa, da = _local(face, door.a)
+    sb, db = _local(face, door.b)
+    mid = ((door.a[0] + door.b[0]) / 2, (door.a[1] + door.b[1]) / 2)
+    check(st.face == entrance.face and max(abs(da), abs(db)) <= TV.SET and 0 <= sa < sb <= math.dist(face.a0, face.b0)
+          and door.z0 == G.STREET and math.dist(mid, entrance.point) <= TV.SET,
+          "site: the street door on block 1's face %d plane (off it %.4f, %.4f), a before b (%.2f, %.2f), from z %g, "
+          "at the lobby's entrance (%.4f off)" % (st.face, da, db, sa, sb, door.z0, math.dist(mid, entrance.point)))
+    check(math.isclose(sb - sa, LY.ENTRANCE_W) and math.isclose(door.z1 - door.z0, LY.DOOR_H + LY.FIN2_W)
+          and door.kind == KV.CUT_OPEN,
+          "site: the street door %.2f by %.2f, the lobby's entrance (ENTRANCE_W by DOOR_H + FIN2_W), kind %s"
+          % (sb - sa, door.z1 - door.z0, door.kind))
+    s = G.spec(ctx)
+    check(door.z1 <= G.skin_range(form, 0)[0] and door not in s.cuts,
+          "the street door's head %g under block 1's skin from %g: no skin cut" % (door.z1, G.skin_range(form, 0)[0]))
+    site, faces = G.terrace_site(ctx), form.faces(0)
+    k = min(range(len(faces)), key=lambda j: abs(_local(faces[j], site.doors[0].at)[1]))
+    terrace = G.door_cut(faces[k], site.doors[0])
+    check(terrace.kind == KV.CUT_OPEN and terrace in s.cuts,
+          "the terrace door's cut is open (%s) and among spec's cuts, so the skin leaves it clear" % terrace.kind)
+
+
+def check_collar_openings(ctx, form):
+    """The collar gets the street door pushed COLLAR_PROUD out along its face's normal and b3's joint passage, lined up
+    with seoul_towers_joint's opening (catches a missing opening, a door left on the shaft's face, or the passage on
+    another axis than the joint's, such as GUST's own gallery instead of its pad's)."""
+    import seoul_towers_drum_line as DL
+    import seoul_towers_joint as TJ
+    import seoul_towers_roof_seat as RS
+
+    got = [o for o, owner in CALLS.get("collar_openings", []) if owner is None]
+    openings = got[0] if len(got) > 0 else ()   # check_add's add(), the first collar since it cleared CALLS
+    check(len(openings) == 2, "the collar gets two openings (%d)" % len(openings))
+    if len(openings) != 2:
+        return
+    street, passage = openings
+    st = G.site(ctx)
+    n = form.faces(0)[st.face].normal
+    want = [(p[0] + n[0] * KV.COLLAR_PROUD, p[1] + n[1] * KV.COLLAR_PROUD) for p in (st.door.a, st.door.b)]
+    off = max(math.dist(p, q) for p, q in zip((street.a, street.b), want))
+    check(off <= TV.SET and (street.z0, street.z1) == (st.door.z0, st.door.z1),
+          "the collar's street opening is the door moved COLLAR_PROUD %g out (%.4f off)" % (KV.COLLAR_PROUD, off))
+    edges = TJ.joint(ctx, RS.NAME_EN[G.SPEC.key])[TJ.J_OPENING][TJ.O_EDGES]
+
+    def bisector(p, q):
+        a, b = DL.angle_of(ctx, p), DL.angle_of(ctx, q)
+        return a + DL.wrap(b - a) / 2
+
+    turn = abs(DL.wrap(bisector(passage.face_a, passage.face_b) - bisector(*edges)))
+    faces = form.faces(0)
+    on_face = max(min(abs(_local(f, p)[1]) for f in faces if 0 <= _local(f, p)[0] <= math.dist(f.a0, f.b0))
+                  for p in (passage.shaft_a, passage.shaft_b))
+    check(turn <= G.TURN_TOL and on_face <= TV.SET and passage.z0 == G.STREET
+          and math.isclose(passage.z1, G.SPEC.collar_top, abs_tol=TV.SET),
+          "the passage's axis lies %.5f degrees off seoul_towers_joint's opening, its inner edge on block 1 (%.4f off), "
+          "z %g to %g" % (turn, on_face, passage.z0, passage.z1))
+
+
+def check_doors_clear(ctx, form):
+    """No part add() builds lies inside the street door's opening through the collar, or inside the terrace door's
+    opening behind block 1's face to the skin's reveal depth RECESS, inside its reveals (catches a collar or skin that
+    walls a door: a stone cut, a dropped opening, a slot left in it)."""
+    rows = BUILT_ROWS[0]
+    st = G.site(ctx)
+    face = form.faces(0)[st.face]
+    s0, s1 = sorted(_local(face, p)[0] for p in (st.door.a, st.door.b))
+    e = TV.SET
+    street = _parts_in(rows, _box(face, s0 + e, s1 - e, -KSK.RECESS + e, KV.COLLAR_PROUD - e), st.door.z0 + e,
+                       st.door.z1 - e)
+    check(not street, "no part inside the street door's opening through the collar (%d: %r)"
+          % (len(street), street[:5]))
+    site, faces = G.terrace_site(ctx), form.faces(0)
+    k = min(range(len(faces)), key=lambda j: abs(_local(faces[j], site.doors[0].at)[1]))
+    cut = G.door_cut(faces[k], site.doors[0])
+    t0, t1 = sorted(_local(faces[k], p)[0] for p in (cut.a, cut.b))
+    inset = KSK.REVEAL_W + e
+    terrace = _parts_in(rows, _box(faces[k], t0 + inset, t1 - inset, -KSK.RECESS + e, -e), cut.z0 + e, cut.z1 - e)
+    check(not terrace, "no part inside the terrace door's opening, RECESS %g deep behind the face (%d: %r)"
+          % (KSK.RECESS, len(terrace), terrace[:5]))
+
+
 def main():
     install()
     ctx = make_ctx()
@@ -483,6 +608,9 @@ def main():
     check_spec(ctx)
     for passed, message in G.checks(ctx):
         check(passed, message)
+    check_site(ctx, form)
+    check_collar_openings(ctx, form)
+    check_doors_clear(ctx, form)
     centre, bearing = G.placement(ctx)
     print("INFO GUST's bearing %.3f, centre (%.1f, %.1f), %.1f from the drum's centre"
           % (bearing, centre[0], centre[1], math.hypot(centre[0] - ctx.root.x, centre[1] - ctx.root.y)))
