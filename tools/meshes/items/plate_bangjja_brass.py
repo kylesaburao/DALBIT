@@ -1,16 +1,20 @@
 """plate_bangjja_brass: a hand-forged bangjja brass plate. One turned body with the gold plate's form (a flat well at the
 parts' height where food sits, a broad rounded rim, a small foot), two fine turned grooves in the well, and the rim,
 outer wall and underside beaten with hammer facets (Voronoi dimples displaced along the surface; the well stays flat).
-Colour (painted per texel, same field as the geometry): Brass, darker BrassShade in each facet's hollow, the dumped
-Lines as two turned rings and the dumped Dimples as eight dark hammer marks in the well. Roughness and metalness are one
-value each (the Brass finish's), so both are uniform swatches. One mesh, BangjjaPlate."""
+Painted per texel from the same facet field as the geometry:
+  colour: Brass, darker BrassShade in each facet's hollow and in slow tarnished patches, fine lathe rings in the well,
+          the rim's crown rubbed brighter, the dumped Lines as two turned rings and the dumped Dimples as eight dark
+          hammer marks in the well;
+  normal: the planishing facets over the whole top (the well stays geometrically flat, so its facets and lathe rings
+          live only here) and the Dimples' dents. Why: the facets must catch the light as glints;
+  roughness: hollows and tarnish duller, the rubbed crown smoother. Why: bare brass reads by its uneven sheen.
+Metalness is one value (the Brass finish's), a uniform swatch. One mesh, BangjjaPlate."""
 import math
 
-import bpy
 import numpy as np
 
 from items import _plate_kit as kit
-from lib.ctx import KIND_TEXTURED, MAP_METALNESS, MAP_ROUGHNESS
+from lib.ctx import KIND_TEXTURED, MAP_COLOR, MAP_METALNESS, MAP_NORMAL, MAP_ROUGHNESS
 
 MESH_NAME = "BangjjaPlate"
 SEGMENTS = 160
@@ -23,6 +27,12 @@ HAMMER_DEPTH = 0.0075  # studs
 GROOVE_DEPTH, GROOVE_HALF = 0.0022, 0.007  # item units of a turned groove
 RIM_WOBBLE = 0.004  # studs: the hand-beaten rim's lift, 3 lobes round
 SEED = 11
+TURN_PERIOD = 0.016  # item units between the lathe's fine rings in the well
+TURN_TONE = 0.025  # their value shift
+FACET_HEIGHT = 0.32  # height-map depth of a full facet (0..1 range)
+RING_HEIGHT = 0.05
+DIMPLE_HEIGHT = 0.3
+BUMP = (1.0, 0.006)  # bump strength, studs of relief over the height map's full range
 
 WELL_TOP = 0.06
 RIM_TOP = 0.0755
@@ -71,31 +81,40 @@ def _facets(x, y, z, seed=SEED):
     return bowl * (0.55 + 0.45 * ident), ident
 
 
-def _colour(ctx, grid, ring_r, rim_top, u):
+def _maps(ctx, grid, ring_r, u):
+    """Colour (RGB 0..1), height (0..1, 0.5 flat) and roughness (0..1) over the atlas."""
     brass, shade = kit.rgb01(ctx, "Brass"), kit.rgb01(ctx, "BrassShade")
+    rough0 = kit.finish_surface(ctx, "Brass")[0]
     x, y, r, h = grid["x"], grid["y"], grid["r"], grid["h"]
     depth, tone = _facets(x, y, h)
     on_top = h > 0.05 * u
     rim = kit.smoothstep(HAMMER_FROM * u, HAMMER_FULL * u, r)
-    shape = (0.25 + 0.75 * rim)  # the well's facets are faint: colour only
+    shape = (0.25 + 0.75 * rim)  # the well's facets are faint
+    tarnish = kit.smoothstep(0.35, 0.8, kit.value_noise(x, y, 4.0, SEED + 5))  # slow dulled patches
+    crest = kit.smoothstep(0.44 * u, 0.5 * u, r) * (h > 0.06 * u)  # the rim's crown, rubbed by hands
+    rings = kit.turning_rings(r / u, TURN_PERIOD, SEED + 6) * on_top * (1 - rim)
     col = np.broadcast_to(brass, x.shape + (3,)).copy()
-    col = col * (1.0 + 0.09 * (tone - 0.5))[..., None]
-    col = kit.mix(col, np.broadcast_to(shade, col.shape), np.clip(0.5 * depth * shape, 0, 1))
-    # the crests of the rim catch wear: a touch lighter
-    col = col * (1.0 + 0.07 * (kit.smoothstep(0.44 * u, 0.5 * u, r) * (h > 0.06 * u)))[..., None]
+    col = col * (1.0 + 0.09 * (tone - 0.5) + TURN_TONE * rings)[..., None]
+    col = kit.mix(col, np.broadcast_to(shade, col.shape), np.clip(0.5 * depth * shape + 0.35 * tarnish, 0, 1))
+    col = col * (1.0 + 0.08 * crest)[..., None]
+    height = 0.5 - FACET_HEIGHT * depth * (0.45 + 0.55 * rim) + RING_HEIGHT * rings
+    rough = rough0 + 0.12 * depth * shape + 0.08 * tarnish - 0.12 * crest
     # turned lines in the well
     for r0 in ring_r:
         w = 0.012 * u
         m = kit.smoothstep(w * 0.9, w * 0.25, np.abs(r - r0 * u)) * on_top
         col = kit.mix(col, np.broadcast_to(shade, col.shape), m * 0.85)
-    # the dumped Dimples as hammer marks in the well
+        rough = rough + 0.1 * m
+    # the dumped Dimples as hammer marks in the well: dark, dented, dull
     for p in _pieces(ctx, "Dimple"):
         cx, cy = p["cf"]["pos"][0] * u, -p["cf"]["pos"][2] * u
         rad = p["size"][1] / 2 * u
         d = np.hypot(x - cx, y - cy)
         m = kit.smoothstep(rad, rad * 0.55, d) * on_top
         col = kit.mix(col, np.broadcast_to(shade, col.shape), m * 0.8)
-    return np.clip(col, 0, 1)
+        height = height - DIMPLE_HEIGHT * m * (1 - (d / rad) ** 2).clip(0, 1)
+        rough = rough + 0.1 * m
+    return np.clip(col, 0, 1), np.clip(height, 0, 1), np.clip(rough, 0, 1)
 
 
 def build(ctx):
@@ -118,12 +137,15 @@ def build(ctx):
     body = plate.obj
     body.data.name = MESH_NAME
     grid = plate.pixel_grid()
-    img = kit.make_image(MESH_NAME + "ColorWork", _colour(ctx, grid, ring_r, RIM_TOP, u))
-    body.data.materials.append(kit.painted_material(ctx.material("Brass"), "BangjjaBrass", img))
+    col, height, rough = _maps(ctx, grid, ring_r, u)
+    mat = kit.textured_material(ctx.material("Brass"), "BangjjaBrass", kit.make_image(MESH_NAME + "ColorWork", col),
+                                kit.make_gray(MESH_NAME + "HeightWork", height), BUMP,
+                                kit.make_gray(MESH_NAME + "RoughWork", rough))
+    body.data.materials.append(mat)
     geometry_apply(body)
     plate.assign_uvs()
-    rough, metal = kit.finish_surface(ctx, "Brass")
-    ctx.tag(body, KIND_TEXTURED, uniform={MAP_METALNESS: metal, MAP_ROUGHNESS: rough})
+    metal = kit.finish_surface(ctx, "Brass")[1]
+    ctx.tag(body, KIND_TEXTURED, maps=(MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS), uniform={MAP_METALNESS: metal})
     return [body]
 
 

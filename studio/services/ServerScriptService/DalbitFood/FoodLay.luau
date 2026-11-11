@@ -13,7 +13,10 @@
 --   Lay.place(key, plan, indices?) -> { entry }   the plan's pieces (those indices, else all) laid at key's grill table
 --                               at the setting's spots; the first place of a plan fills the banchan dishes again when it
 --                               says so; a gift's entries carry GiftFrom and GiftName, and its card (a GiftCard entry) goes
---                               on the spot after the plan's first piece; a player's entries carry Owner (their UserId).
+--                               on the spot after the plan's first piece; a tray for a player whose payload names its
+--                               cook or bartender (Kit.Food.Models.GiftCard.KitchenKey, TEAM) lays a KitchenCard entry
+--                               there the same way, carrying GiftName only (it is no gift); a player's entries carry Owner
+--                               (their UserId).
 --                               Returns the entries it laid; lays nothing for a key with no grill (a tablet place's
 --                               tray, which DalbitBars lays at the seat)
 --   Lay.lay(tray) -> { entry }  a delivered tray at its grill table: place(tray.key, plan(tray)); nothing for a key with
@@ -37,6 +40,7 @@ export type Plan = {
 	refill: boolean, -- the table's banchan dishes fill again
 	refilled: boolean, -- a place of this plan has filled them
 	gift: any?, -- the gift's payload ({ giftFrom, giftName }), else nil
+	kitchen: string?, -- the display name of the player cook or bartender a tray for a player carries a card of, else nil
 	owner: any?, -- the Player of a player's tray, else nil
 }
 
@@ -74,15 +78,10 @@ function FoodLay.new(m: any, world: any): Lay
 		)
 	end
 
-	-- a gift's card on the spot after its first item's
-	local function layGiftCard(key: string, gift: any)
+	-- a card on the spot after a tray's first item's: a gift's (from its sender), or the kitchen's (from its cook)
+	local function layCard(key: string, recipe: string, attrs: { [string]: any })
 		local x, y, z, yaw = spotFor(key, KIND.GiftCard)
-		TableItems.add(
-			world.tableFolder(key),
-			RECIPE.GiftCard,
-			TableItems.pivot(x, y, z, yaw),
-			{ [A.GiftFrom] = gift.giftFrom, [A.GiftName] = gift.giftName }
-		)
+		TableItems.add(world.tableFolder(key), recipe, TableItems.pivot(x, y, z, yaw), attrs)
 	end
 
 	-- weighted key of { [key] = weight } (FoodRules.layPieces' pick)
@@ -116,13 +115,15 @@ function FoodLay.new(m: any, world: any): Lay
 	end
 
 	local function plan(tray: any): Plan
-		local out: Plan = { pieces = {}, refill = false, refilled = false, gift = nil, owner = nil }
+		local out: Plan = { pieces = {}, refill = false, refilled = false, gift = nil, kitchen = nil, owner = nil }
 		local key = tray.key
 		if type(key) ~= "string" then
 			return out
 		end
 		local payload = tray.payload
 		out.gift = if type(payload) == "table" and payload.giftFrom ~= nil then payload else nil
+		local from = if type(payload) == "table" then payload[MODELS.GiftCard.KitchenKey] else nil
+		out.kitchen = if type(from) == "string" and from ~= "" then from else nil
 		local owner = tray.owner
 		out.owner = if typeof(owner) == "Instance" and owner:IsA("Player") then owner else nil
 		local pieces, refill, unknown = FoodRules.layPieces(tray, world.menuItems, Kit, #banchanOf(key) > 0, pick)
@@ -173,7 +174,9 @@ function FoodLay.new(m: any, world: any): Lay
 			end
 			table.insert(laid, entry)
 			if gift ~= nil and i == 1 then
-				layGiftCard(key, gift)
+				layCard(key, RECIPE.GiftCard, { [A.GiftFrom] = gift.giftFrom, [A.GiftName] = gift.giftName })
+			elseif p.kitchen ~= nil and i == 1 then
+				layCard(key, RECIPE.KitchenCard, { [A.GiftName] = p.kitchen })
 			end
 		end
 		if indices ~= nil then
