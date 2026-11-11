@@ -16,10 +16,11 @@ API
         pad_slide, answers 109 and 112)
     form_at(centre, bearing) -> Form: SPEC's blocks about centre, block 1's long side across the bearing
     form(ctx) -> Form: placed against the drum (seoul_towerkit_form.place on bearing(ctx); the collar meets the drum)
+    seal_cut(face) -> (s0, s1, z0, z1): the seal's rectangle on its face, the skin's cut behind the seal
     seal_face(ctx, form) -> Face: block 4's main face whose outward normal is nearest the arrival direction
         (seoul_towers_loft.axis_side ALONG_AXIS); a chamfer face is narrower than the seal, so it never takes it
     add(ctx, sink) -> GustOut(eave_lines, chamfer_lines): GUST through the kit: per block the skin of every face
-        between its bands (cut at the collar, the junction and the tie's and roof seat's shoes), its band and brackets;
+        between its bands (cut at the collar, the junction, the tie's and roof seat's shoes and behind the seal), its band and brackets;
         a cap and a soffit where each block steps onto the turned block below (the blocks overhang each other), the
         roof cap on top; the junction, the collar and the seal. Returns the show polylines
     show(sink, runs, out): out's eave and chamfer lines as show runs (seoul_towerkit_show.show_line); runs is the
@@ -160,6 +161,16 @@ def seal_centre(face: KF.Face) -> Point3:
     return ((face.a0[0] + face.b0[0]) / 2, (face.a0[1] + face.b0[1]) / 2, SPEC.seal_z)
 
 
+def seal_cut(face: KF.Face) -> Cut:
+    """The seal's rectangle on its face (KF.face_span of its plan ends), cut from the skin so the skin leaves whole
+    piers round it and the seal sits on solid stone."""
+    cx, cy, cz = seal_centre(face)
+    length, half = _length(face), KV.SEAL_SIZE / 2
+    tx, ty = (face.b0[0] - face.a0[0]) / length, (face.b0[1] - face.a0[1]) / length
+    s0, s1 = KF.face_span(face, (cx - tx * half, cy - ty * half), (cx + tx * half, cy + ty * half))
+    return (s0, s1, cz - half, cz + half)
+
+
 # ---------------------------------------------------------------------------------------------------- cuts
 def _length(face: KF.Face) -> float:
     return math.hypot(face.b0[0] - face.a0[0], face.b0[1] - face.a0[1])
@@ -204,13 +215,14 @@ def _check_shoes(shoes: list[tuple[Point, Point, float, float]], f: KF.Form) -> 
 
 
 # ---------------------------------------------------------------------------------------------------- add
-def _block(sink: Any, f: KF.Form, b: KF.Block, shoes: list) -> list[Polyline]:
-    """One block's skin, band and brackets; its chamfer lines."""
+def _block(sink: Any, f: KF.Form, b: KF.Block, shoes: list, seal_at: KF.Face) -> list[Polyline]:
+    """One block's skin, band and brackets (the seal's face cut behind the seal); its chamfer lines."""
     skin_top = b.z1 - KV.BAND_H
     piers: list[Any] = []
     lines: list[Polyline] = []
     for face in f.faces(b):
-        out = KSK.skin(sink, face, b.z0, skin_top, pattern=SPEC.pattern, cuts=face_cuts(face, b.z0, skin_top, shoes))
+        cuts = face_cuts(face, b.z0, skin_top, shoes) + ((seal_cut(face),) if face == seal_at else ())
+        out = KSK.skin(sink, face, b.z0, skin_top, pattern=SPEC.pattern, cuts=cuts)
         piers.extend(out.piers)
         if len(out.chamfer_line) > 1:
             lines.append(out.chamfer_line)
@@ -222,10 +234,11 @@ def add(ctx: Any, sink: Any) -> GustOut:
     f = form(ctx)
     shoes = shoe_rects(ctx)
     _check_shoes(shoes, f)
+    seal_at = seal_face(ctx, f)
     eaves: list[Polyline] = []
     chamfers: list[Polyline] = []
     for b in f.blocks:
-        chamfers.extend(_block(sink, f, b, shoes))
+        chamfers.extend(_block(sink, f, b, shoes, seal_at))
         eaves.append(KB.band(sink, b.top, b.z1).eave_line)
     lower, upper = f.blocks[:-1], f.blocks[1:]
     for below, above in zip(lower, upper):
@@ -236,8 +249,7 @@ def add(ctx: Any, sink: Any) -> GustOut:
             KJ.junction(sink, below.top, above.bottom, below.z1, above.z0)
     KC.cap(sink, f.blocks[-1].top, None, f.top)
     KCO.collar(sink, f.blocks[0].bottom, STREET, SPEC.collar_top)
-    face = seal_face(ctx, f)
-    KSE.seal(sink, seal_centre(face), face.normal, SPEC.key)
+    KSE.seal(sink, seal_centre(seal_at), seal_at.normal, SPEC.key)
     return GustOut(tuple(eaves), tuple(chamfers))
 
 

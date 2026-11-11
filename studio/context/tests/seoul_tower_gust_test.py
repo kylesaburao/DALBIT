@@ -10,6 +10,8 @@ failure it catches:
   world, read from Plan (the storey off MOONLIGHT's floor level);
 - the seal sits on a main face of block 4, facing the arrival more than any other main face (a seal on a chamfer it
   can't fit, or facing away);
+- no slot lies behind the seal: add() hands the seal's face to the skin with a cut covering the seal's rectangle, which
+  the skin leaves as stone (kit.md piece 9), and on no other face (a seal on glass, or a stray stone patch);
 - add() runs through the kit, and its checks pass.
 Run from the repo root:
     python3 studio/context/tests/seoul_tower_gust_test.py
@@ -26,6 +28,7 @@ PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
 import seoul_stadium_dims as SDIM  # noqa: E402
 import seoul_tower_gust as G  # noqa: E402
 import seoul_towerkit_form as KF  # noqa: E402
+import seoul_towerkit_skin as KSK  # noqa: E402
 import seoul_towerkit_values as KV  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
 import seoul_towers_sky_floor as SF  # noqa: E402
@@ -102,6 +105,38 @@ def check_collar_and_junction(ctx):
           % (world, p["Z_LOWER"]))
 
 
+def covers(cut, rect):
+    return cut[0] <= rect[0] and rect[1] <= cut[1] and cut[2] <= rect[2] and rect[3] <= cut[3]
+
+
+def check_seal_cut(ctx, form):
+    """Runs add() with the skin recorded: the seal's face gets a cut covering the seal, no other face one."""
+    face = G.seal_face(ctx, form)
+    rect = G.seal_cut(face)
+    half = KV.SEAL_SIZE / 2
+    width = math.hypot(face.b0[0] - face.a0[0], face.b0[1] - face.a0[1])
+    check(math.isclose(rect[1] - rect[0], KV.SEAL_SIZE) and math.isclose(rect[0] + half, width / 2)
+          and (rect[2], rect[3]) == (G.SPEC.seal_z - half, G.SPEC.seal_z + half),
+          "the seal's cut %r is the seal's rectangle, centred on its %.1f face" % (rect, width))
+    calls = []
+    real = KSK.skin
+
+    def record(sink, f, z0, z1, *, pattern, cuts=()):
+        calls.append((f, tuple(cuts)))
+        return real(sink, f, z0, z1, pattern=pattern, cuts=cuts)
+
+    G.KSK.skin = record
+    try:
+        G.scratch(ctx, ctx.rows())
+    finally:
+        G.KSK.skin = real
+    on_seal = [cuts for f, cuts in calls if f == face]
+    check(len(on_seal) == 1 and any(covers(c, rect) for c in on_seal[0]),
+          "no slot behind the seal: its face's skin is cut over the seal %r" % (rect,))
+    stray = [f for f, cuts in calls if f != face and any(covers(c, rect) and c[2] > G.SPEC.junction[1] for c in cuts)]
+    check(not stray, "no other face is cut at the seal (%d)" % len(stray))
+
+
 def main():
     ctx = make_ctx()
     form = G.form(ctx)
@@ -109,6 +144,7 @@ def main():
     check_turns(ctx, form)
     check_seal(ctx, form)
     check_collar_and_junction(ctx)
+    check_seal_cut(ctx, form)
     out = G.scratch(ctx, ctx.rows())
     check(len(out.eave_lines) == len(G.SPEC.blocks), "add() gives one eave line per block (%d)" % len(out.eave_lines))
     for passed, message in G.checks(ctx):
