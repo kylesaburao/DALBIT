@@ -181,6 +181,12 @@ show the three stone towers round the drum from the arrival, from above and NEED
 - **Nobody waits on a sha** (the user: "Expedite with parallelization where possible"). Every piece, tower module and
   site step starts now against kit.md's names on a stub commit, dropped at the rebase. Each builder runs its helpers in
   parallel up to its cap; no step waits on another builder's helper.
+- **SKY GATE's sky floor sits in the lintel** (b2's lift check; the director's call): its archive stop at 2,340 stood
+  in the gate's opening (1,700 to 2,560), where there is no floor. The sky floor shell goes inside the lintel, from
+  2,560 to the top, at the core's x,y, looking down through the gate; the core stays put (the lifts are teleport rides).
+- **Deployment calls** (b2's pack, docs/detail-notes/60-towers/deploy.md; the director's calls): no Play in MOONLIGHT
+  between turns, only each turn's console check and gates; the one Play is the rehearsal's in TestPlace2. Turn e may
+  fall back to a whole-root swap folding in turn g if the chunked swap fails.
 - **MOONLIGHT first, details after** (the user: "dont block on the lobby planners, get the builder rebuild in moonlight
   then worry about minor details after"). Nothing waits on the lobby designs or on capture rounds. The train ships
   what passes its suites, the gate, the rehearsal and one Play; the MOONLIGHT turns run back to back. GUST's junction
@@ -344,6 +350,9 @@ show the three stone towers round the drum from the arrival, from above and NEED
     piers, in the towers' palette (dark bronze frames and fins, smoked glass), flush with block 4's face, meeting the
     piers and block 3's band with no gap or ledge. Nothing is copied that doesn't fit: the X screens stay only where
     they read with the bays.
+  - The openings stay symmetric where a face's slot count is odd (GUST's long faces 2, 3 and 2 slots; short faces 2,
+    1 and 2), skin and face query on one kept-pier rule; in the second pass MOONLIGHT's kinetic fins sit within the
+    openings' depth, nothing proud of block 4's face (the director's calls).
 - **GUST's junction is MOONLIGHT's full storey** (the user: "Full 92"): 1,988 to 2,080, its floor on MOONLIGHT's floor
   level; block 4 starts above it. This replaces item 15's 2,000 to 2,045.
 - **The terrace is rebuilt on the collar's top** (the user: "Rebuild on the collar top"): a 25-wide ledge at 67 round
