@@ -36,11 +36,16 @@
 --     chips). A key cap's ring follows the state in the role's ring colour: Rest at its own KeyRingTransparency, Lit at
 --     RingLitTransparency (or the accent), Unavailable the Disabled ring; its label stays Primary. Gamepad focus: the
 --     chip's SelectionImageObject is its role's focus ring, a RingWidth line in the role's Focus colour ButtonFocusGap
---     px outside it.
+--     px outside it, filled with the Focus colour at SelectedFillTransparency on a role with no face (Tertiary;
+--     ButtonRoles.focusFill). Every role works the same way: SpendMain and RobuxMain (the filled main spends) and
+--     Primary are MainButtonHeight tall by their tokens.
 --   HudChips.state(chip, state, tween?), HudChips.fill(chip, on), HudChips.text(chip | pill, text).
 --   HudChips.dress(root, ring, role, state, tween?) -> text role: a button drawn outside HudChips.chip (a MoonLook
 --     chip) painted in a role and state: its face and ring (ButtonRoles.paint) and its gamepad focus ring; it returns
 --     the text role its words take, for the caller's HudText.role.
+--   HudChips.focus(root, role?, inside?): any button's gamepad focus ring in a role (default Secondary: the Led ring),
+--     as a chip's: a selection track's option, a MOON card; `inside` draws its line just inside root's edge instead
+--     (an option in a list that scrolls flush to its lane, where a ring outside would be clipped).
 --   HudChips.pending(chip, still) -> stop: the chip's ring pulses (HudPulse.ring; the accent, else the role's ring
 --     colour) until stop, which repaints the ring for the chip's state at once; `still` holds it steady. Meanwhile
 --     HudChips.state leaves the ring to the pulse (its text, face and key ring still update), and the label and fill
@@ -52,7 +57,8 @@
 --     ChipPaddingX, Large ChipHeight with the chip size and PillLargePaddingX), `icon?`, `keep?` (a HudText.Keep
 --     reason). The glass face (Button at ButtonTransparency), the resting ring. HudChips.show(pill, shown, tween?).
 --   HudChips.tag(parent, text, opts?) -> Tag: TagHeight tall, a Hairline ring at RingTransparency, the label size in
---     Secondary. `opts.keep?` (a HudText.Keep reason, as a pill's) lets a tag holding a player's name keep its case.
+--     Secondary. `opts.keep?` (a HudText.Keep reason, as a pill's) lets a tag holding a player's name keep its case;
+--     `opts.padX?` (px) sets its words' inset from its round ends (default TagPaddingX; the MOON index's NEW pill).
 --   HudChips.key(parent, key, opts?) -> Key: a key cap at least KeyCapSize square, KeyCapRadius corners, a ring at
 --     KeyRingTransparency (`strong`: the Strong ring role, over a busy scene), the label size in Primary.
 --   HudChips.destroy(handle).
@@ -129,7 +135,7 @@ export type Pill = {
 
 export type Tag = { root: Frame, label: TextLabel, ring: UIStroke }
 
-export type TagOptions = { keep: string? }
+export type TagOptions = { keep: string?, padX: number? }
 
 export type KeyOptions = { strong: boolean? }
 
@@ -223,23 +229,32 @@ local function rolePaint(role: HudNames.ButtonRole, state: HudNames.State): Butt
 	return ButtonRoles.paint(HudLook.role(role), state, offLook())
 end
 
--- the gamepad focus ring: root's SelectionImageObject, a clear round frame ButtonFocusGap px outside root with a
--- RingWidth line in `colour`; made once, then only recoloured
-local function focusRing(root: GuiObject, colour: Color3)
+-- the gamepad focus ring: root's SelectionImageObject, a round frame ButtonFocusGap px outside root (`inside`: root's
+-- own size, the line inside its edge) with a RingWidth line in the role's Focus colour, its face the role's focus fill
+-- (ButtonRoles.focusFill); made once, then only repainted
+local function focusRing(root: GuiObject, tokens: ButtonRoles.Tokens, inside: boolean?)
+	local colour = tokens.focus
+	local fill = ButtonRoles.focusFill(tokens, HudLook.number(N.SelectedFillTransparency))
 	local shown: GuiObject? = root.SelectionImageObject
 	local line = if shown ~= nil then shown:FindFirstChildWhichIsA("UIStroke") else nil
-	if line ~= nil then
+	if shown ~= nil and line ~= nil then
 		line.Color = colour
+		shown.BackgroundColor3 = colour
+		shown.BackgroundTransparency = fill
 		return
 	end
-	local gap = HudLook.number(N.ButtonFocusGap)
+	local gap = if inside == true then 0 else HudLook.number(N.ButtonFocusGap)
 	local frame = Instance.new("Frame")
-	frame.BackgroundTransparency = CLEAR
+	frame.BackgroundColor3 = colour
+	frame.BackgroundTransparency = fill
 	frame.BorderSizePixel = 0
 	frame.Size = UDim2.new(1, 2 * gap, 1, 2 * gap)
 	frame.Position = UDim2.fromOffset(-gap, -gap)
 	HudLook.corner(frame)
-	HudLook.stroke(frame, colour, HudLook.number(N.RingLitTransparency), HudLook.number(N.RingWidth))
+	local ring = HudLook.stroke(frame, colour, HudLook.number(N.RingLitTransparency), HudLook.number(N.RingWidth))
+	if inside == true then
+		ring.BorderStrokePosition = Enum.BorderStrokePosition.Inner
+	end
 	root.SelectionImageObject = frame
 end
 
@@ -321,8 +336,12 @@ function HudChips.dress(
 	local look = ButtonRoles.paint(tokens, state, offLook())
 	paintFace(root, look.fill, look.fillTransparency, tween)
 	paintRing(ring, look.ring, look.ringTransparency, tween)
-	focusRing(root, tokens.focus)
+	focusRing(root, tokens)
 	return look.text
+end
+
+function HudChips.focus(root: GuiObject, role: HudNames.ButtonRole?, inside: boolean?)
+	focusRing(root, HudLook.role(if role ~= nil then role else ButtonRole.Secondary), inside)
 end
 
 function HudChips.pending(chip: Chip, still: boolean): () -> ()
@@ -431,7 +450,7 @@ function HudChips.chip(parent: Instance?, opts: ChipOptions): Chip
 	end
 	local w = if opts.width ~= nil then opts.width else HudLook.number(N.RowActionWidth)
 	shape(root, kind, if opts.height ~= nil then opts.height else tokens.height, w)
-	focusRing(root, tokens.focus)
+	focusRing(root, tokens)
 	HudLook.corner(root)
 	local icon = iconOf(root, opts.icon, TEXT_ROLE[State.Rest])
 	local onActivated = opts.onActivated
@@ -570,7 +589,8 @@ local function capsule(height: number, padX: number): Frame
 end
 
 function HudChips.tag(parent: Instance?, text: string, opts: TagOptions?): Tag
-	local root = capsule(HudLook.number(N.TagHeight), HudLook.number(N.TagPaddingX))
+	local padX = if opts ~= nil and opts.padX ~= nil then opts.padX else HudLook.number(N.TagPaddingX)
+	local root = capsule(HudLook.number(N.TagHeight), padX)
 	HudLook.corner(root)
 	local ring =
 		HudLook.stroke(root, HudLook.color(N.Led), HudLook.number(N.RingTransparency), HudLook.number(N.Hairline))

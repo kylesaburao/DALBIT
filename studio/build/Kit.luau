@@ -534,7 +534,7 @@ do
 	D.ButtonRobuxMainRingLitTransparency = D.RingLitTransparency
 	D.ButtonRobuxMainFocus = robux
 	D.ButtonRobuxMainHeight = D.MainButtonHeight
-	D.ButtonRoles = "Primary,Secondary,Tertiary,Spend,Robux,Danger"
+	D.ButtonRoles = "Primary,Secondary,Tertiary,Spend,Robux,Danger,SpendMain,RobuxMain"
 	-- the gamepad focus ring (a button's SelectionImageObject): RingWidth wide in its role's Focus colour, this many
 	-- px outside the button's edge, so a RingWidth of clear shows between it and the button's own ring
 	D.ButtonFocusGap = 2 * D.RingWidth
@@ -13180,6 +13180,20 @@ do
 	for _, area in string.split(D.GlassDayAreas, ",") do
 		assert(table.find(Kit.Profile.VisitAreas, area), "Kit.Display.GlassDayAreas: no profile area " .. area)
 	end
+end
+-- The wide panel's parts (brief 61 S2; studio/player/client/MoonParts.luau, MoonCard.luau and MoonLook.track read them)
+do
+	local V = Kit.MoonPanel
+	local U = Kit.Display.Unit
+	-- the NEW pill beside a slot word in the index: its words this far in from its round ends, so the longest slot word
+	-- and its pill share the index lane with RowGap between them (studio/player/tests/moon_parts.luau)
+	V.NewPillIndexPaddingX = U
+	-- a tab track's option: its words this far in from its round ends (the Tabs board)
+	V.TabPaddingX = 4 * U
+	-- STORE's icon tiles: TileColumns across, each TileHeight tall with its TileIcon square at the left
+	V.TileHeight = 16 * U
+	V.TileIcon = 14 * U
+	V.TileColumns = 3
 end
 
 -- ===== phase 6b1: the food loop (docs/detail-notes/6b-design.md; brief 22) =====

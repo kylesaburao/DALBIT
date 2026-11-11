@@ -1,0 +1,177 @@
+--!strict
+-- Offline tests for the MOON panel's parts (brief 61 S2): the text tiers (studio/player/client/MoonType.luau) and the
+-- parts' arithmetic (studio/player/client/MoonParts.luau) on Kit's values. The expected tiers and sizes are written by
+-- hand from the boards' note n1 ("Text tiers") and the Shop board, not computed through the modules: every tier's size
+-- and role; a card's rows inside CardHeight; the worst-case name on a card at GridMin; the slot index's longest word with
+-- its NEW pill (note 2, brief 61 item 136); a scroller's rows in view plus RowsAhead and its follow. Run from the repo
+-- root:
+--     python3 studio/gates/luau_bundle.py studio/player/tests/moon_parts.luau kit studio/npc/tests/kit.luau
+-- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`. It prints one line
+-- per test and ends with the totals; it exits with an error when a test fails.
+local HudLayout = require("../client/HudLayout")
+local HudNames = require("../client/HudNames")
+local KitArg = require("./kit_arg")
+local MoonParts = require("../client/MoonParts")
+local MoonType = require("../client/MoonType")
+
+local Kit = KitArg.load(...)
+local D, V = Kit.Display, Kit.MoonPanel
+local TIER, STRENGTH = MoonType.Tier, MoonType.Strength
+local ROLE = HudNames.TextRole
+
+-- note n1's tier sizes, px at ReferenceHeight: FIGURE 56 (24 on the phone), PRICE 18, ITEM 14, the rest 12
+local N1_PX = { Figure = 56, Price = 18, Item = 14, Title = 12, Tag = 12, Value = 12, Body = 12 }
+local N1_COMPACT_FIGURE = 24
+-- note n1's roles at full strength: 100% (Primary) or 55% (Secondary)
+local N1_ROLE = {
+	Figure = ROLE.Primary,
+	Price = ROLE.Primary,
+	Item = ROLE.Primary,
+	Title = ROLE.Primary,
+	Tag = ROLE.Secondary,
+	Value = ROLE.Primary,
+	Body = ROLE.Secondary,
+}
+-- the worst cases: the catalogue's longest name (note n1 "Worst case") and the index's longest slot word (note 2)
+local WORST_NAME = "CELADON MAKGEOLLI BOWL"
+local LONGEST_SLOT = "CHOPSTICKS"
+-- the Shop board's card at the narrowest grid: (512 - 8 - 8) / 2 across (the grid less ScrollPad and ScrollLane, two
+-- cards CardGap apart)
+local BOARD_CARD_AT_MIN = 244
+-- the Shop board's slot option: the 160 px index lane less its bar's 8 px lane (the index scrolls flush to its lane)
+local BOARD_INDEX_OPTION = 152
+
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn :: () -> any)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function eq(actual: any, expected: any, what: string)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what, tostring(expected), tostring(actual)), 2)
+	end
+end
+
+local function truthy(value: any, what: string)
+	if not value then
+		error(what, 2)
+	end
+end
+
+local function width(text: string, px: number): number
+	return HudLayout.estimateWidth(text, px, D.TextAdvanceEstimate)
+end
+
+test("tiers: every tier's size and role as note n1 gives them", function()
+	local tiers, given = 0, 0
+	for name, tier in TIER do
+		tiers += 1
+		local look = MoonType.look(tier)
+		eq(D[look.size .. "TextSize"], N1_PX[name], name .. "'s px")
+		eq(look.role, N1_ROLE[name], name .. "'s role")
+	end
+	for _ in N1_PX do
+		given += 1
+	end
+	eq(tiers, given, "MoonType's tiers are n1's")
+end)
+
+test("tiers: Rest takes a tier to 55%, Dim to Disabled, each keeping its size", function()
+	for name, tier in TIER do
+		local full, rest, dim =
+			MoonType.look(tier), MoonType.look(tier, STRENGTH.Rest), MoonType.look(tier, STRENGTH.Dim)
+		eq(rest.size, full.size, name .. " at Rest keeps its size")
+		eq(rest.role, ROLE.Secondary, name .. " at Rest")
+		eq(dim.size, full.size, name .. " dimmed keeps its size")
+		eq(dim.role, ROLE.Disabled, name .. " dimmed")
+	end
+end)
+
+test("tiers: every size and role is Kit.Display's; the compact figure is n1's 24", function()
+	local roles = string.split(D.TextRoles, ",")
+	for name, role in ROLE do
+		truthy(table.find(roles, role) ~= nil, "Kit.Display.TextRoles has no " .. name)
+	end
+	for name, size in HudNames.TextSize do
+		eq(type(D[size .. "TextSize"]), "number", "Kit.Display's " .. name .. "TextSize")
+	end
+	eq(MoonType.figureScale(D, V) * D.TitleTextSize, N1_COMPACT_FIGURE, "the compact figure's px")
+end)
+
+test("cards: the picture, name and price rows fit inside CardHeight", function()
+	local rows = MoonParts.cardRows(D, V)
+	truthy(rows.nameTop >= rows.inset + rows.picture, "the name overlaps the picture")
+	truthy(rows.priceTop >= rows.nameTop + rows.nameHeight, "the price overlaps the name")
+	truthy(rows.nameHeight >= D.ChipTextSize, "the name's line is shorter than its text")
+	truthy(rows.priceHeight >= D.LabelTextSize, "the price's line is shorter than its text")
+	truthy(rows.bottom <= V.CardHeight, "the rows end at " .. rows.bottom .. ", past CardHeight " .. V.CardHeight)
+end)
+
+test("cards: two across at GridMin are the board's width and hold the worst-case name on one line", function()
+	local cardW = MoonParts.cardWidth(V.GridMin, V)
+	eq(cardW, BOARD_CARD_AT_MIN, "a card's width at GridMin")
+	local nameW, room = width(WORST_NAME, D.ChipTextSize), MoonParts.cardNameRoom(cardW, D)
+	truthy(nameW <= room, string.format("%s is %.1f px in a card's %.1f px", WORST_NAME, nameW, room))
+end)
+
+test("index: CHOPSTICKS and its NEW pill fit the 160 px index with at least RowGap between them (note 2)", function()
+	eq(MoonParts.indexOptionWidth(V), BOARD_INDEX_OPTION, "a slot option's width")
+	eq(MoonParts.indexOptionWidth(V), MoonParts.scrollInner(V.IndexWidth, V, true), "the flush scroller's content")
+	local wordW = width(LONGEST_SLOT, D.LabelTextSize)
+	local pillW = MoonParts.indexPillWidth(width(V.New, D.LabelTextSize), V)
+	local spare = MoonParts.indexSpare(wordW, pillW, V, D)
+	truthy(spare >= D.RowGap, string.format("%.1f px between the word and its pill, under RowGap %d", spare, D.RowGap))
+	truthy(V.NewPillIndexHeight <= D.TargetHeight, "the NEW pill is taller than its option")
+end)
+
+test("tiles: three across at GridMin, the icon and a row's words inside TileHeight", function()
+	local rows, t = MoonParts.cardRows(D, V), MoonParts.tileRows(D, V)
+	truthy(t.icon + 2 * t.inset <= V.TileHeight, "the icon and its inset are taller than the tile")
+	truthy(rows.nameHeight + D.Unit + rows.priceHeight <= V.TileHeight, "the tile's words are taller than the tile")
+	truthy(
+		MoonParts.tileTextRoom(MoonParts.tileWidth(V.GridMin, V), D, V) > 0,
+		"a tile at GridMin has no room for words"
+	)
+end)
+
+test("scroller: the rows in view plus RowsAhead are built, no more", function()
+	local heights = { 16, V.CardHeight, V.CardHeight, V.CardHeight, 16, V.CardHeight, V.CardHeight }
+	local tops, total = MoonParts.stack(heights, V.CardGap)
+	eq(tops[1], 0, "the first row's top")
+	eq(tops[2], 16 + V.CardGap, "the second row's top")
+	eq(total, tops[7] + V.CardHeight, "the stack's height")
+	-- a window showing rows 2 and 3 only (from the second row's top to just before the fourth's)
+	local window = tops[4] - tops[2] - 1
+	local first, last = MoonParts.inView(tops, heights, tops[2], window, V.RowsAhead)
+	eq(first, 2 - V.RowsAhead, "the first row built")
+	eq(last, 3 + V.RowsAhead, "the last row built")
+	local f0, l0 = MoonParts.inView(tops, heights, 0, 0, V.RowsAhead)
+	truthy(l0 < f0, "an empty window builds nothing")
+	local fEnd, lEnd = MoonParts.inView(tops, heights, total - 1, window, V.RowsAhead)
+	eq(lEnd, #heights, "at the end, the last row")
+	eq(fEnd, #heights - V.RowsAhead, "at the end, RowsAhead before it")
+	eq(MoonParts.scrollInner(V.GridMin, V), V.GridMin - V.ScrollPad - V.ScrollLane, "the content's width")
+end)
+
+test("scroller: follow scrolls the least that shows a child with ScrollPad to spare", function()
+	local pad, window, canvas = V.ScrollPad, 400, 2000
+	eq(MoonParts.follow(100, 50, 0, window, canvas, pad), 0, "a child in view stays")
+	eq(MoonParts.follow(500, 50, 0, window, canvas, pad), 500 + 50 + pad - window, "down to a child below")
+	eq(MoonParts.follow(300, 50, 600, window, canvas, pad), 300 - pad, "up to a child above")
+	eq(MoonParts.follow(1990, 50, 0, window, canvas, pad), canvas - window, "never past the canvas's end")
+	eq(MoonParts.follow(0, 50, 300, window, canvas, pad), 0, "never above the top")
+	eq(MoonParts.follow(900, 600, 0, window, canvas, pad), 900 - pad, "a child taller than the window shows its top")
+end)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("moon_parts: " .. table.concat(failed, "; "))
+end

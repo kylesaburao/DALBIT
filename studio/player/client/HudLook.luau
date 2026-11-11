@@ -103,6 +103,9 @@ HudLook.Name = table.freeze({
 	TagHeight = "TagHeight",
 	StripHeight = "StripHeight",
 	TabHeight = "TabHeight",
+	MainButtonHeight = "MainButtonHeight", -- a view's main action (Primary, SpendMain, RobuxMain)
+	TargetHeight = "TargetHeight", -- every other target: a ring button, a tab, a track option
+	LineHeight = "LineHeight", -- a line of text's height over its size
 	TrackPadding = "TrackPadding",
 	TrackRadius = "TrackRadius",
 	ListRadius = "ListRadius",
@@ -121,6 +124,7 @@ HudLook.Name = table.freeze({
 	IconRegular = "IconRegular",
 	IconLarge = "IconLarge",
 	TitleTextSize = "TitleTextSize",
+	ChipTextSize = "ChipTextSize",
 	-- measuring a text (HudText.width)
 	MeasureTries = "MeasureTries",
 	TextAdvanceEstimate = "TextAdvanceEstimate",

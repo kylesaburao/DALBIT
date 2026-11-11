@@ -18,6 +18,18 @@
 --   HudTracks.available(tabs, label, available): a tab selectable or unavailable.
 --   HudTracks.pendingTab(tabs, index, still) -> stop: a Led outline (HudPulse.outline) on that tab until stop; `still`
 --     holds it steady. Nothing else draws a tab's outline. A tab that doesn't exist warns and draws nothing.
+--   HudTracks.track(parent, opts: TrackOptions) -> Track: a selection track (note n1: words in a track always mean pick
+--     one), each option as wide as its words (`padX` px inside each side, default ChipPaddingX) and `height` px tall
+--     (the MOON panel's TargetHeight), never narrower than it is tall, fully round, Label-size words in the Secondary
+--     role; the chosen one the Led tint at SelectedFillTransparency with Primary words. Across (the default): the
+--     options TrackPadding apart in the track's fill and TrackBorder line (as the tabs), as wide as its options.
+--     `vertical`: the options one under another, each its parent's width (root.Size X is yours), no fill or line, each
+--     word at the left and, for a label in `pills`, a pill (HudChips.tag with `pill`'s words, `pillPadX` px inside its
+--     ends) RowGap in from the option's right. Each option takes the Led focus ring (HudChips.focus): outside an option
+--     across, just inside its edge on a vertical one (its list scrolls flush to its lane).
+--     onSelect(index, label) fires on a press of an option not chosen, never for a choice made by code.
+--   HudTracks.pick(track, index?): the chosen option (nil: none); an index that doesn't exist warns and keeps it.
+--   HudTracks.pill(track, label, shown): a vertical track's pill on that option shown or hidden.
 --   HudTracks.list(parent, opts: ListOptions) -> List: a list box (the track's fill and line, ListRadius corners) of
 --     `rows` (default OptionRows) OptionHeight options TrackPadding apart: a two-digit number and the name, the
 --     selected one Led-tinted (SelectedFillTransparency) with Primary text and its state on the right; a ScrollBarWidth
@@ -38,6 +50,7 @@
 -- Handles hold only connections on their own instances, so root:Destroy() ends them.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudTracks. Mirror of studio/player/client/HudTracks.luau in the project
 -- folder.
+local HudChips = require("./HudChips")
 local HudIcons = require("./HudIcons")
 local HudLayout = require("./HudLayout")
 local HudLook = require("./HudLook")
@@ -70,6 +83,30 @@ export type Tabs = {
 	ghosted: { [string]: boolean },
 	unavailable: { [string]: boolean },
 	accent: Color3?,
+}
+
+export type TrackOptions = {
+	labels: { string },
+	height: number,
+	selected: number?,
+	vertical: boolean?,
+	padX: number?,
+	pill: string?,
+	pillPadX: number?,
+	pills: { [string]: boolean }?,
+	onSelect: ((index: number, label: string) -> ())?,
+}
+
+export type Track = {
+	root: Frame,
+	labels: { string },
+	buttons: { TextButton },
+	texts: { TextLabel },
+	pills: { [number]: Frame },
+	selected: number?,
+	vertical: boolean,
+	pill: string?,
+	pillPadX: number?,
 }
 
 -- an option: its name, its state, and its key (default its name), which keeps its row across HudTracks.items
@@ -304,6 +341,137 @@ function HudTracks.available(tabs: Tabs, label: string, available: boolean)
 		tabs.selected = nil
 	end
 	paintTabs(tabs)
+end
+
+-- ---------------------------------------------------------------- selection track
+
+local function paintOption(picks: Track, index: number)
+	local isChosen = picks.selected == index
+	picks.buttons[index].BackgroundTransparency = if isChosen then HudLook.number(N.SelectedFillTransparency) else 1
+	HudText.role(picks.texts[index], if isChosen then HudText.Role.Primary else HudText.Role.Secondary)
+end
+
+function HudTracks.pick(picks: Track, index: number?)
+	if index ~= nil and picks.labels[index] == nil then
+		warn(WARN .. "pick: no option " .. tostring(index) .. "; the choice stays")
+		return
+	end
+	picks.selected = index
+	for i in picks.buttons do
+		paintOption(picks, i)
+	end
+end
+
+function HudTracks.pill(picks: Track, label: string, shown: boolean)
+	local index = table.find(picks.labels, label)
+	if index == nil or not picks.vertical then
+		warn(WARN .. "pill: no option " .. label .. " in a vertical track; no pill")
+		return
+	end
+	local made: Frame? = picks.pills[index]
+	if made ~= nil then
+		made.Visible = shown
+	elseif shown then
+		local words = if picks.pill ~= nil then picks.pill else ""
+		local tag = HudChips.tag(picks.buttons[index], words, { padX = picks.pillPadX })
+		tag.root.AnchorPoint = Vector2.new(1, 0.5)
+		tag.root.Position = UDim2.new(1, -HudLook.number(N.RowGap), 0.5, 0)
+		picks.pills[index] = tag.root
+	end
+end
+
+-- an option's button and words: across, as wide as its words; vertical, its track's width with the words at the left
+local function optionButton(picks: Track, label: string, index: number, height: number, padX: number): TextButton
+	local button: TextButton = HudText.new("TextButton", nil)
+	button.BackgroundColor3 = HudLook.color(N.Led)
+	button.BorderSizePixel = 0
+	button.LayoutOrder = index
+	HudLook.corner(button)
+	HudChips.focus(button, nil, picks.vertical)
+	local least = Instance.new("UISizeConstraint")
+	least.MinSize = Vector2.new(height, height)
+	least.Parent = button
+	local text: TextLabel = HudText.new("TextLabel", nil, { text = label, size = HudText.Size.Label })
+	text.AnchorPoint = Vector2.new(0, 0.5)
+	text.AutomaticSize = Enum.AutomaticSize.X
+	if picks.vertical then
+		button.Size = UDim2.new(1, 0, 0, height)
+		text.Position = UDim2.new(0, padX, 0.5, 0)
+		text.Size = UDim2.fromOffset(0, height)
+	else
+		button.Size = UDim2.fromOffset(0, height)
+		button.AutomaticSize = Enum.AutomaticSize.X
+		local inset = Instance.new("UIPadding")
+		inset.PaddingLeft, inset.PaddingRight = UDim.new(0, padX), UDim.new(0, padX)
+		inset.Parent = button
+		text.Position = UDim2.fromScale(0, 0.5)
+		text.Size = UDim2.fromScale(0, 1)
+	end
+	text.Parent = button
+	picks.texts[index] = text
+	return button
+end
+
+-- the track's frame: across, the fill and line round its options in a row; vertical, a clear column
+local function trackFrame(vertical: boolean, height: number): Frame
+	local root = Instance.new("Frame")
+	root.BorderSizePixel = 0
+	local list = Instance.new("UIListLayout")
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	if vertical then
+		root.BackgroundTransparency = 1
+		root.Size = UDim2.fromScale(1, 0)
+		root.AutomaticSize = Enum.AutomaticSize.Y
+	else
+		local border, padding = HudLook.number(N.RingWidth), HudLook.number(N.TrackPadding)
+		list.FillDirection = Enum.FillDirection.Horizontal
+		list.Padding = UDim.new(0, padding)
+		root.Size = UDim2.fromOffset(0, HudLayout.tabsHeight(1, height, padding, padding, border))
+		root.AutomaticSize = Enum.AutomaticSize.X
+		track(root)
+		HudLook.corner(root)
+		pad(root, border + padding)
+	end
+	list.Parent = root
+	return root
+end
+
+function HudTracks.track(parent: Instance?, opts: TrackOptions): Track
+	local vertical = opts.vertical == true
+	local padX = if opts.padX ~= nil then opts.padX else HudLook.number(N.ChipPaddingX)
+	local t: Track = {
+		root = trackFrame(vertical, opts.height),
+		labels = table.clone(opts.labels),
+		buttons = {},
+		texts = {},
+		pills = {},
+		selected = nil,
+		vertical = vertical,
+		pill = opts.pill,
+		pillPadX = opts.pillPadX,
+	}
+	for i, label in opts.labels do
+		local button = optionButton(t, label, i, opts.height, padX)
+		t.buttons[i] = button
+		button.Activated:Connect(function()
+			if t.selected == i then
+				return
+			end
+			HudTracks.pick(t, i)
+			if opts.onSelect ~= nil then
+				opts.onSelect(i, label)
+			end
+		end)
+		button.Parent = t.root
+		if opts.pills ~= nil and opts.pills[label] == true then
+			HudTracks.pill(t, label, true)
+		end
+	end
+	HudTracks.pick(t, opts.selected)
+	if parent ~= nil then
+		t.root.Parent = parent
+	end
+	return t
 end
 
 -- ---------------------------------------------------------------- list box

@@ -113,6 +113,10 @@ local PlayerNames = table.freeze({
 		MoonVenueEvents = "MoonVenueEvents",
 		MoonScroll = "MoonScroll",
 		MoonLayout = "MoonLayout",
+		MoonType = "MoonType",
+		MoonParts = "MoonParts",
+		MoonCard = "MoonCard",
+		MoonScroller = "MoonScroller",
 	}),
 	Shared = table.freeze({
 		Folder = "DalbitShared",
