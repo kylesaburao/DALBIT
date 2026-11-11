@@ -34,6 +34,8 @@
 <h1 id="status"></h1>
 <div id="needs"></div>
 <div id="lanes"></div>
+<div id="flush"></div>
+<div id="speed"></div>
 <div id="journals"></div>
 <script>
 "use strict";
@@ -189,6 +191,46 @@ function renderJournals() {
   section("journals", "journals", [table(["writer", "offset", "malformed", "resets", "pending"], rows), info]);
 }
 
+function renderFlush() {
+  const f = state.flush;
+  if (!f) return;
+  const last = f.last || {};
+  const lastCls = last.result && last.result !== "ok" ? "bad" : "";
+  const rows = [[{text: f.state, cls: f.state === "idle" ? "muted" : ""}, clock(when(f.pending_since)),
+                 clock(when(f.due)), clock(when(last.at)), {text: last.result || "", cls: lastCls},
+                 {text: last.line || "", cls: "wrap " + lastCls}]];
+  section("flush", "flush", [table(["state", "pending", "due", "last", "result", "line"], rows)]);
+}
+
+function steps(fig) {
+  return fig.steps.map(st => `${st.stage}=${duration(st.s)}`).join(" ");
+}
+
+function renderSpeed() {
+  const sp = state.speed;
+  if (!sp) return;
+  if (sp.error) { section("speed", "speed", [el("div", sp.error, "bad")]); return; }
+  const nodes = [el("div", `${sp.source}  events ${sp.events}  malformed ${sp.malformed}`, "muted")];
+  for (const group of ["kind", "builder", "brief"]) {
+    const sums = Object.entries((sp.sums || {})[group] || {})
+      .sort((a, b) => a[0].localeCompare(b[0], "en", {numeric: true}));
+    if (!sums.length) continue;
+    nodes.push(el("h3", group));
+    nodes.push(table([group, "tasks", "done", "pass", "fail", "total", "mean", "blocked", "waits", "waited"],
+      sums.map(([k, v]) => [k, v.tasks, v.done, v.pass, {text: v.fail, cls: v.fail ? "bad" : ""},
+                            duration(v.total_s), v.done ? duration(v.total_s / v.done) : "", duration(v.blocked_s),
+                            v.waits, duration(v.wait_s)])));
+  }
+  if ((sp.recent || []).length) {
+    nodes.push(el("h3", "recent"));
+    nodes.push(table(["task", "owner", "kind", "brief", "result", "ended", "time", "blocked", "waited", "steps"],
+      sp.recent.map(f => [f.task, f.owner, f.kind, f.brief, {text: f.result, cls: f.result === "fail" ? "bad" : ""},
+                          clock(when(f.ended)), duration(f.duration_s), duration(f.blocked_s), duration(f.wait_s),
+                          {text: steps(f), cls: "wrap muted"}])));
+  }
+  section("speed", "speed", nodes);
+}
+
 function renderStatus() {
   const box = document.getElementById("status");
   const link = offlineSince ? el("span", `offline since ${clock(offlineSince)}`, "bad") : el("span", "live");
@@ -200,6 +242,8 @@ function render() {
   if (!state) return;
   renderNeeds();
   renderLanes();
+  renderFlush();
+  renderSpeed();
   renderJournals();
 }
 
