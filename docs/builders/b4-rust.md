@@ -59,9 +59,12 @@ fast gate, its switch, the gate first in land.sh, merge-baseline-lower and the p
    runs` (what, who, slots, elapsed, pid; walk past shell wrappers), the machine block (`load 1m 5m 15m`, `pool free`,
    `regen`, `hold`, `none` when empty) and `top cpu` (CPU% per owner, top 6, every 5 s); one aligned task table, no
    wrapping, ellipsis plus tooltip, HH:MM:SS and 12m04s times, no page scroll; heavy-run matching by named patterns
-   covering the Rust tools. Helper `a61c949ad5faf45be`, branch `b4-63-dashfix` at e2ed4198e (committed), worktree
-   `../k-bbq-roblox-b4-dashfix`. Next: its report (live rows, refresh cost, desktop and phone check); each tools/dash
-   test alone; land.sh (tools/dash maps to its own tests); tell the director (he restarts the dash).
+   covering the Rust tools. DONE by helper `a61c949ad5faf45be`: branch `b4-63-dashfix` at ea50f7e5a, worktree
+   `../k-bbq-roblox-b4-dashfix`; every tools/dash test passes alone; live /state shows untracked runs and top cpu with
+   real rows; headless Chrome at 1400 and 390 px: no page scroll, no row over one line. top cpu refresh median 115 ms
+   (max 139; `ps` alone can reach 470 ms under load). Next: land it (land.sh: tools/dash maps to its own tests; run each
+   test file alone first), tell the director (he restarts the dash), then rerun item 1's delete. Note: the brief's line
+   37 still says "unclaimed" (the director's file).
 4. **Rust run_suites** (`b4:run-suites-adapter`). Branch `b4-62-suites` at f65765b8e (detached worktree
    `../k-bbq-roblox-b4-suites` at cac9a9263; the helper commits on the branch), helper `ad1d359da936c1612`. Done:
    parity with the Python (all cases), the result cache (off by default; key = code hash, interpreters, env vars,
