@@ -486,3 +486,15 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     house, 256.4 s, logged at 119.00 BPM with a constant grid (TestPlace4 run, item 96). Midnight Smoke & Rhodes and Velvet
     Current failed to load (HttpError NetFail) and were not measured. The Kit.Sound change and its hall beat data go on a
     branch for director-1 (item 95).
+98. **Tool-based jobs (item 88): the design** is `docs/detail-notes/61/mech-design.md` (mech-designer, graded A- by
+    mech-judge). Tools come as gear on the house hotbar at clock-in; built in three slices, one Play run each: the
+    shared frame, kitchen and trays; the bars; tableside and the front roles. The user's answers (2026-11-11):
+99. THE LINE's guides (rec): world cues (bubbling, lid rattle, the meat's colour) plus a thin guide rim on holds; FLIP's
+    bar is dropped.
+100. Bar recipes (rec): the slip shows the drink's name; a SPEC card on the bar lists the recipes.
+101. A wrong tool (rec): a soft tick only; the player switches tools.
+102. A free-mixed drink matching no ticket (rec): it is made and the bartender holds it.
+103. Staff tongs (the user's pick, not the rec): a player who owns the JADE TONGS uses them on shift too; others get steel.
+104. Gestures (rec): reuse the uploaded staff animations and add two new ones (WorkShake, WorkPoint) to the upload batch.
+105. HOST (rec): keep the tablet (6c item 14); MENUS greets the party, the tablet picks the table.
+106. Trays (rec): one ticket per tray for now.
