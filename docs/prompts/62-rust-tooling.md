@@ -90,7 +90,13 @@ measured run time against the Python tool, and what it unblocks.
 
 The user: SKY GATE's crest joint (0.608 at course 85) closes with **a seam along the crest**: S's crease lines become
 cell edges, so the ridge carries a deliberate joint line ("Seam along the crest"); the seams are the beak-bridge
-rays, at every inward step of every tower's outline (the user: "Every tower's steps"), never at every small bend. The director's calls on b5's Roof
+rays, at every inward step of every tower's outline (the user: "Every tower's steps"), never at every small bend.
+**Each tower keeps its own visual language** (the user, 2026-11-11: "I still want each tower to maintain a distinct
+visual language"): no rule in the Rust rewrite makes the towers look alike. Anything a tower shows (its seams, joints,
+trim, finishes, accents, light lines) is a value of that tower's own design (`datum`'s DESIGNS and the tower's Kit
+entries), never one shared value: the crest seams follow each tower's own steps, take that tower's own joint finish, and
+a tower's design can turn them off. A shared rule decides only geometry that players don't read as style (clearances,
+keep-outs, cuts). The director's calls on b5's Roof
 survey (scratchpad survey-{A,B,C}), all as b5 recommended: fin holes cut exactly at each fin's keep-out (the curb's four
 widths 44.85, 40.46, 45.11, 27.89 kept as named constants); exact slot_edge by offset union and sweep; the slot as a
 deck and skin keep-out at GUST and SKY GATE; skin in skin by shared end planes within a course and a `rise` lap clearance
