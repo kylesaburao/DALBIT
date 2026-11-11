@@ -28,11 +28,12 @@
 --                           its fader and the crossfader come to it over Takeback.ChannelSeconds and the other deck fades out; nothing
 --                           is rated or filled after. Not taken: warned, nothing
 --   decks:release(endsAt)   the house takes the music back: Env.playlists.release(endsAt) (no seam: warned once), the owners are cleared
---                           and the tick stops. Not taken: warned, nothing
+--                           and the tick stops (with a hand-back fade running, once it is done). Not taken: warned, nothing
 --   decks:louder() -> deck?   the deck that is the louder one now (nil while neither is audible)
 --   decks:trackOf(deck) -> string?   the hall track key loaded on that deck; nil when it is empty
 --   decks:endsAt(deck) -> number?   the server time that deck's loaded track reaches its end at its current speed; nil when the deck is
---                           paused, empty, looping or its track has no analysis
+--                           paused, empty, looping (unless the hand-back fade releases its loop: then its end after that release) or
+--                           its track has no analysis
 --   decks:forget(player)    drops the player's rate-limit record (call it when they leave)
 --   decks:destroy()         stops the tick, disconnects the remote, drops the hall claim, closes the Env
 -- Rating and HYPE: a Blend or Cut event goes to every owner's client (Env.tell) and to onRated; CLEAN starts Env.hype. JOBs and
@@ -84,14 +85,6 @@ end
 function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 	local env = deps.env
 	local core = Core.new(env, Requests.gaps())
-	local function tick()
-		Requests.drain(core, deps.onRequest)
-		Watch.tick(core, deps)
-	end
-	local disconnect = env.connect(function(player: P, raw: unknown)
-		Requests.handle(core, deps.onRequest, player, raw)
-	end)
-
 	local function stopTick()
 		local stop = core.stopTick
 		if stop ~= nil then
@@ -99,6 +92,17 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 			stop()
 		end
 	end
+	-- after a release the tick runs on until the hand-back fade is done
+	local function tick()
+		Requests.drain(core, deps.onRequest)
+		Watch.tick(core, deps)
+		if not core.active and core.fade == nil then
+			stopTick()
+		end
+	end
+	local disconnect = env.connect(function(player: P, raw: unknown)
+		Requests.handle(core, deps.onRequest, player, raw)
+	end)
 
 	local decks = {} :: Decks<P>
 
@@ -216,7 +220,9 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 		end
 		core.active = false
 		core.louder = nil
-		stopTick()
+		if core.fade == nil then
+			stopTick()
+		end
 		setOwnerIds(core, nil, nil)
 		table.clear(core.locked)
 		Core.flush(core)
@@ -237,15 +243,24 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 	function decks.endsAt(_self: Decks<P>, deck: MixNames.DeckId): number?
 		local state = core.state.decks[deck]
 		local info = Core.trackOf(core, deck)
-		if state == nil or info == nil or not state.playing or state.loop ~= nil then
+		if state == nil or info == nil or not state.playing then
+			return nil
+		end
+		-- a loop the hand-back fade releases: the deck plays on from that release
+		local plan = core.fade
+		local loopExitAt = if plan ~= nil and plan.loopDeck == deck then plan.loopExitAt else nil
+		if state.loop ~= nil and loopExitAt == nil then
 			return nil
 		end
 		local speed = DeckMath.speed(state)
 		if speed <= 0 then
 			return nil
 		end
-		local now = env.now()
-		return now + (info.duration - DeckMath.position(state, now, info.duration)) / speed
+		local from = env.now()
+		if state.loop ~= nil and loopExitAt ~= nil then
+			from = math.max(loopExitAt, from)
+		end
+		return from + (info.duration - DeckMath.position(state, from, info.duration)) / speed
 	end
 
 	function decks.forget(_self: Decks<P>, player: P)

@@ -3,7 +3,8 @@
 -- hall: the clock-driven changes (a nudge released after Nudge.MaxSeconds, a LOAD AGAIN window closed, a track that has
 -- played out paused at its end, the hand-back fade stepped), then the judge (MixJudge over both decks' state and the hall
 -- analysis), which deck is the louder one, and the silence rule. Requires the pure DalbitMix modules; no Roblox API.
---   Watch.tick(core, deps)   -- one tick (not while core.active is false). Hands back (core.houseHeld): the fade steps, nothing is
+--   Watch.tick(core, deps)   -- one tick. Released (core.active false): only a hand-back fade still running steps. Hands back
+--                               (core.houseHeld): the fade steps, nothing is
 --                               rated or filled. Otherwise: a Blend or Cut event is told to the owners of both decks (the pair, B2B
 --                               included), pays one JOB per owner on CLEAN or SMOOTH for the first rated blend of a loaded song
 --                               (a deck's load serial pays once), starts a HYPE on CLEAN, and calls deps.onRated(deck, rating,
@@ -215,20 +216,28 @@ local function judgeAndWatch<P>(core: Core<P>, deps: Deps<P>, now: number)
 	end
 end
 
+local function stepFade<P>(core: Core<P>, now: number)
+	local plan = core.fade
+	if plan ~= nil and Fade.step(core, plan, now) then
+		core.fade = nil
+	end
+end
+
 function Watch.tick<P>(core: Core<P>, deps: Deps<P>)
+	local now = core.env.now()
 	if not core.active then
+		if core.fade ~= nil then
+			stepFade(core, now)
+			Core.flush(core)
+		end
 		return
 	end
-	local now = core.env.now()
 	expireArms(core, now)
 	releaseNudges(core, now)
 	pauseEnded(core, now)
 	releaseCappedLoops(core, now)
 	lockIdleDeck(core, now)
-	local plan = core.fade
-	if plan ~= nil and Fade.step(core, plan, now) then
-		core.fade = nil
-	end
+	stepFade(core, now)
 	if not core.houseHeld then
 		judgeAndWatch(core, deps, now)
 	end
