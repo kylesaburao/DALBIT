@@ -172,6 +172,12 @@ PATTERN_AJASAL = "ajasal"         # NEEDLE: the 亞-shaped lattice
 PATTERN_TTEULSAL = "tteulsal"     # SKY GATE: the open square lattice
 PATTERNS = (PATTERN_BITSAL, PATTERN_AJASAL, PATTERN_TTEULSAL)
 
+# ---------------------------------------------------------------------------------------------------- show roles
+# the item 14 show lines' run roles (seoul_show_runs.TOWER_RUNS keys; run ids house.<Tower>.<role>.NNN)
+SHOW_EAVE = "eave_line"           # the cool line along each band's lifted top edge
+SHOW_CHAMFER = "chamfer_line"     # the cool line up each chamfer face
+SHOW_ROLES = (SHOW_EAVE, SHOW_CHAMFER)
+
 # ---------------------------------------------------------------------------------------------------- towers
 _KEY, _HANGUL = 0, 2               # seoul_towers_values.TOWERS columns: key, letter, Korean, ...
 TOWER_NEEDLE, TOWER_GUST, TOWER_SKYGATE = (t[_KEY] for t in TV.TOWERS)
