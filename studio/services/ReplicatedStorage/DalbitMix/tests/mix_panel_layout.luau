@@ -1,15 +1,17 @@
 --!strict
 -- Offline test of the hall player DJ panel's layout (DalbitMix/MixPanelLayout.luau, MixPanelNames.luau,
--- MixPanelConfig.luau) on Kit's own Kit.Display. Each test names the failure it catches. Run from the repo root:
+-- MixPanelConfig.luau, MixPanelPieces.luau) on Kit's own Kit.Display. Each test names the failure it catches. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitMix/tests/mix_panel_layout.luau kit studio/npc/tests/kit.luau
 -- (Kit's source and the stubs' host are its arguments, loaded by kit_arg.luau in studio/player/tests). It prints one
 -- line per test and the totals; it exits with an error when a test fails.
 local Kit = require("../../../../player/tests/kit_arg").load(...)
 local MixConfig = require("../MixConfig")
 local MixNames = require("../MixNames")
+local MixPanelClientConfig = require("../MixPanelClientConfig")
 local MixPanelConfig = require("../MixPanelConfig")
 local MixPanelLayout = require("../MixPanelLayout")
 local MixPanelNames = require("../MixPanelNames")
+local MixPanelPieces = require("../MixPanelPieces")
 
 local Element, DeckPart, ChannelPart = MixPanelNames.Element, MixPanelNames.DeckPart, MixPanelNames.ChannelPart
 local Tab, Mode, InputKind, Kind = MixPanelNames.Tab, MixPanelNames.Mode, MixPanelNames.InputKind, MixPanelNames.Kind
@@ -57,6 +59,10 @@ local CASES: { Case } = {
 	{ name = "1024x768 Tablet touch", w = 1024, h = 768, kind = InputKind.Touch },
 	{ name = "1366x1024 touch full", w = 1366, h = 1024, kind = InputKind.Touch },
 	{ name = "1920x1080 pad", w = 1920, h = 1080, kind = InputKind.Gamepad },
+	-- the user's capture (brief 61 item 141): a MacBook Pro 14 inch window of about 1000 x 585 points, whose GUI viewport
+	-- measured from the capture is about 1510 x 855 (the full panel, as the capture shows); and 1000 x 585 itself
+	{ name = "1510x855 capture", w = 1510, h = 855, kind = InputKind.Mouse },
+	{ name = "1000x585 tabs", w = 1000, h = 585, kind = InputKind.Mouse },
 }
 local TABS = { Tab.DeckA, Tab.Mixer, Tab.DeckB }
 
@@ -634,6 +640,201 @@ test("guest picker: beside the MORE menu inside the viewport, only when asked an
 			case.name .. ": a picker unasked"
 		)
 	end
+end)
+
+-- ===== Drawing (MixPanelPieces), brief 61 item 141 =====
+
+local function scaledKnob(result: Result): MixPanelPieces.KnobMetrics
+	return {
+		dial = MixConfig.Input.TouchTarget * result.scale,
+		labelRow = (DISPLAY.LabelTextSize + 2 * DISPLAY.Unit) * result.scale,
+		gap = DISPLAY.RowGap * result.scale,
+	}
+end
+
+test("panel corner: the panel takes Kit.Display.CornerRadius at its scale, never a pill; buttons stay round", function()
+	eachState(true, function(case, result)
+		local radius = MixPanelPieces.corner(Element.Panel, Kind.Container, DISPLAY, result.scale)
+		expect(radius ~= nil, `{label(case, result)}: the panel is fully round, one huge pill`)
+		expect(
+			math.abs((radius :: number) - DISPLAY.CornerRadius * result.scale) < EPS,
+			`{label(case, result)}: the panel's corner is not CornerRadius`
+		)
+		expect((radius :: number) * 2 < result.panel.h, `{label(case, result)}: the corners meet`)
+		for name, entry in result.elements do
+			if entry.kind == Kind.Button or entry.kind == Kind.Jog then
+				expect(
+					MixPanelPieces.corner(name, entry.kind, DISPLAY, result.scale) == nil,
+					`{label(case, result)}: {name} is not round`
+				)
+			end
+		end
+		local menu = result.elements[Element.MoreMenu]
+		if menu ~= nil then
+			local r = MixPanelPieces.corner(Element.MoreMenu, menu.kind, DISPLAY, result.scale)
+			expect(r ~= nil and r * 2 < menu.rect.h, `{label(case, result)}: the MORE menu is a pill`)
+		end
+	end)
+end)
+
+test("nothing empty is drawn: the chat window and key row are regions with no surface; lanes are wells", function()
+	local full = layout(1510, 855, InputKind.Mouse)
+	for _, name in { Element.Chat, Element.KeyRow } do
+		local entry = full.elements[name]
+		expect(entry ~= nil and entry.kind == Kind.Region, `{name} is not a region`)
+		expect(MixPanelPieces.surface(name, entry.kind) == MixPanelPieces.Surface.None, `{name} is drawn`)
+	end
+	expect(MixPanelPieces.surface(Element.Panel, Kind.Container) == MixPanelPieces.Surface.Panel, "the panel")
+	for _, id in Deck.Ids do
+		local lane = MixPanelNames.deck(id, DeckPart.Waveform)
+		expect(MixPanelPieces.surface(lane, Kind.Graphic) == MixPanelPieces.Surface.Well, `{lane} is not a well`)
+		local over = MixPanelNames.deck(id, DeckPart.Overview)
+		expect(MixPanelPieces.surface(over, Kind.Graphic) == MixPanelPieces.Surface.Clear, `{over} has a plate`)
+	end
+	expect(
+		MixPanelPieces.surface(Element.PhaseMeter, Kind.Graphic) == MixPanelPieces.Surface.Well,
+		"the phase meter is not a well"
+	)
+end)
+
+test("inside: every element of the panel, nested ones included, sits inside it by its padding", function()
+	eachState(true, function(case, result)
+		local pad = (if result.mode == Mode.Full then MixPanelConfig.Full.Pad else MixPanelConfig.Tabs.Pad)
+			* result.scale
+		local p = result.panel
+		for name, entry in result.elements do
+			if name ~= Element.Panel and isAncestor(result, Element.Panel, name) then
+				local r = entry.rect
+				expect(
+					r.x >= p.x + pad - EPS
+						and r.y >= p.y + pad - EPS
+						and r.x + r.w <= p.x + p.w - pad + EPS
+						and r.y + r.h <= p.y + p.h - pad + EPS,
+					`{label(case, result)}: {name} runs past the panel's padding`
+				)
+			end
+		end
+	end)
+end)
+
+test("interactive: no two interactive rects overlap, at every size and tab", function()
+	eachState(false, function(case, result)
+		local names = result.order
+		for i = 1, #names do
+			for j = i + 1, #names do
+				local ea, eb = result.elements[names[i]], result.elements[names[j]]
+				if ea.interactive and eb.interactive then
+					expect(not overlaps(ea.rect, eb.rect), `{label(case, result)}: {names[i]} and {names[j]} overlap`)
+				end
+			end
+		end
+	end)
+end)
+
+test("fields: a deck's track title ends a row gap before the next field and starts after the deck name", function()
+	eachState(false, function(case, result)
+		for _, id in Deck.Ids do
+			local track = result.elements[MixPanelNames.deck(id, DeckPart.TrackRow)]
+			local air = result.elements[MixPanelNames.deck(id, DeckPart.Air)]
+			if track ~= nil and air ~= nil then
+				expect(
+					track.rect.x + track.rect.w + DISPLAY.RowGap * result.scale <= air.rect.x + EPS,
+					`{label(case, result)}: deck {id}'s title runs into its air tag`
+				)
+				local name = result.elements[MixPanelNames.deck(id, DeckPart.Name)]
+				if name ~= nil then
+					expect(
+						name.rect.x + name.rect.w <= track.rect.x + EPS,
+						`{label(case, result)}: deck {id}'s name runs into its title`
+					)
+				end
+			end
+		end
+	end)
+end)
+
+test("knob: the label is never under the dial; HEADPHONE LEVEL's sits beside it, with room for its words", function()
+	eachState(false, function(case, result)
+		for name, entry in result.elements do
+			if entry.kind == Kind.Knob then
+				local parts = MixPanelPieces.knob({ w = entry.rect.w, h = entry.rect.h }, scaledKnob(result))
+				expect(not overlaps(parts.dial, parts.label), `{label(case, result)}: {name}'s label sits on its dial`)
+				for _, r in { parts.dial, parts.label } do
+					expect(
+						r.x >= -EPS
+							and r.y >= -EPS
+							and r.x + r.w <= entry.rect.w + EPS
+							and r.y + r.h <= entry.rect.h + EPS,
+						`{label(case, result)}: {name}'s part leaves its rect`
+					)
+				end
+				local size = entry.textSize :: number
+				expect(
+					#(entry.text :: string) * size * DISPLAY.TextAdvanceEstimate <= parts.label.w + EPS
+						and parts.label.h >= size - EPS,
+					`{label(case, result)}: {name}'s label has no room for its words`
+				)
+				if name == Element.HeadphoneLevel then
+					expect(parts.beside, `{label(case, result)}: HEADPHONE LEVEL's label is not beside its dial`)
+				end
+			end
+		end
+	end)
+end)
+
+test(
+	"fader: the handle is centred at 0.5, at the ends at 0 and 1, from its computed size; defaults are the config's",
+	function()
+		eachState(false, function(case, result)
+			local thickness = MixPanelClientConfig.Look.HandleUnits * DISPLAY.Unit * result.scale
+			for name, entry in result.elements do
+				if entry.kind == Kind.Fader then
+					local size = { w = entry.rect.w, h = entry.rect.h }
+					local mid = MixPanelPieces.handle(size, 0.5, thickness)
+					expect(
+						math.abs(mid.x + mid.w / 2 - size.w / 2) < EPS
+							and math.abs(mid.y + mid.h / 2 - size.h / 2) < EPS,
+						`{label(case, result)}: {name}'s handle is not centred at 0.5`
+					)
+					local low, high =
+						MixPanelPieces.handle(size, 0, thickness), MixPanelPieces.handle(size, 1, thickness)
+					local horizontal = size.w > size.h
+					expect(
+						if horizontal
+							then low.x == 0 and high.x + high.w <= size.w + EPS
+							else low.y + low.h <= size.h + EPS and high.y == 0,
+						`{label(case, result)}: {name}'s ends are wrong`
+					)
+					local rail = MixPanelPieces.rail(size, DISPLAY.RailHeight * result.scale)
+					expect(overlaps(rail, mid), `{label(case, result)}: {name}'s handle is off its rail`)
+				end
+			end
+		end)
+		expect(MixPanelPieces.defaultValue(Element.Crossfader) == MixConfig.Defaults.Crossfader, "crossfader default")
+		expect(
+			MixPanelPieces.defaultValue(MixPanelNames.channel(Deck.A, ChannelPart.Fader)) == MixConfig.Defaults.Fader,
+			"channel fader default"
+		)
+		expect(
+			MixPanelPieces.defaultValue(MixPanelNames.channel(Deck.A, ChannelPart.High)) == MixConfig.Defaults.Knob,
+			"knob default"
+		)
+	end
+)
+
+test("title: the library credit in the last brackets goes, a mix's name stays", function()
+	local cases = {
+		{ "Terrace After Dark (Soulful Mix) (DistroKid, Deep Vocallo)", "Terrace After Dark (Soulful Mix)" },
+		{ "Piano Bar Jazz (b) (APM, KPM Main Series)", "Piano Bar Jazz (b)" },
+		{ "Mellowment (APM)", "Mellowment" },
+		{ "Plain Title", "Plain Title" },
+		{ "(APM)", "(APM)" },
+	}
+	for _, c in cases do
+		local got = MixPanelNames.displayTitle(c[1])
+		expect(got == c[2], `{c[1]} reads "{got}"`)
+	end
+	expect(MixPanelNames.Text.EmptyReadout ~= "", "an empty deck's readout has no value word")
 end)
 
 print(`{passed} passed, {#failed} failed`)

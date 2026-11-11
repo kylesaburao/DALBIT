@@ -97,22 +97,41 @@ test(
 )
 
 test(
-	"a bar's height is the rms and its stack splits it by the band shares, bottom up, LOW then MID then HIGH",
+	"a bar is three centred layers: LOW the whole height over the track's peak, MID inside it, HIGH on top (the Main board)",
 	function()
-		local profile = MixWaveRules.profile(trackOf(0.8, 0.5, 0.3, 0.2), DURATION)
-		local low, mid, high = MixWaveRules.binStack(profile, 4)
-		expect(near(low + mid + high, 0.8, 1e-6), "stack does not sum to the rms")
-		expect(near(low, 0.4, 1e-6) and near(mid, 0.24, 1e-6) and near(high, 0.16, 1e-6), "band shares wrong")
-		low, mid, high = MixWaveRules.binStack(profile, -1)
+		local profile = MixWaveRules.profile(trackOf(0.4, 0.5, 0.3, 0.2), DURATION)
+		expect(near(profile.peak, 0.4, 1e-6), "the peak is not the loudest bin's rms")
+		local low, mid, high = MixWaveRules.binLayers(profile, 4)
+		expect(near(low, 1, 1e-6), "the loudest bin does not fill the lane: " .. low)
+		expect(near(mid, 0.5, 1e-6) and near(high, 0.2, 1e-6), "band layers wrong: " .. mid .. " " .. high)
+		expect(low >= mid and mid >= high, "a later layer is taller than the one under it, hiding it")
+		low, mid, high = MixWaveRules.binLayers(profile, -1)
 		expect(low == 0 and mid == 0 and high == 0, "a bin before the track has height")
-		low, mid, high = MixWaveRules.binStack(profile, profile.count)
+		low, mid, high = MixWaveRules.binLayers(profile, profile.count)
 		expect(low == 0 and mid == 0 and high == 0, "a bin after the track has height")
 	end
 )
 
+test("on a real track the bars use the lane: the loudest fills it and the mean is well over half", function()
+	for key, analysis in HallTrackData do
+		local curves = analysis.curves
+		local track = MixBeat.track(analysis, curves.rms, curves.bass, curves.mid, curves.high)
+		local profile = MixWaveRules.profile(track, analysis.duration)
+		local tallest, sum = 0, 0
+		for bin = 0, profile.count - 1 do
+			local low, mid, high = MixWaveRules.binLayers(profile, bin)
+			expect(low <= 1 + 1e-9 and mid <= low + 1e-9 and high <= mid + 1e-9, key .. " layers out of order")
+			tallest = math.max(tallest, low)
+			sum += low
+		end
+		expect(near(tallest, 1, 1e-9), key .. " the loudest bar does not fill the lane")
+		expect(sum / profile.count > 0.5, key .. " the bars are a sliver of the lane: " .. sum / profile.count)
+	end
+end)
+
 test("a silent bin draws no bar, not a divide by zero", function()
 	local profile = MixWaveRules.profile(trackOf(0, 0, 0, 0), DURATION)
-	local low, mid, high = MixWaveRules.binStack(profile, 3)
+	local low, mid, high = MixWaveRules.binLayers(profile, 3)
 	expect(low == 0 and mid == 0 and high == 0, "silence has height")
 	expect(low == low and mid == mid and high == high, "NaN from silence")
 end)
@@ -127,13 +146,13 @@ test("a bar's colour is the weighted mean of the three band colours, HIGH from t
 end)
 
 test(
-	"the overview has the requested bar count, each the mean of its stretch, and the played part counts the bars passed",
+	"the overview has the requested bar count, each the mean of its stretch over the peak, and the played part counts the bars passed",
 	function()
 		local profile = MixWaveRules.profile(trackOf(0.6, 1, 0, 0), DURATION)
 		local view = MixWaveRules.overview(profile, Wave.OverviewBars, COLORS)
 		expect(#view.height == Wave.OverviewBars and #view.r == Wave.OverviewBars, "wrong bar count")
 		for i = 1, Wave.OverviewBars do
-			expect(near(view.height[i], 0.6, 1e-6), "bar " .. i .. " is not the mean rms")
+			expect(near(view.height[i], 1, 1e-6), "bar " .. i .. " is not the mean rms over the peak")
 			expect(near(view.r[i], Wave.Colors.Low.r, 1e-6), "bar " .. i .. " is not the bass colour")
 		end
 		local bars = Wave.OverviewBars
