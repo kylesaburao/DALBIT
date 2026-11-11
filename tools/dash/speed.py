@@ -5,8 +5,9 @@ The files are read from the progress worktree, `<main checkout's parent>/<main c
 exists, else from PROGRESS_REF in the main checkout's git.
 
 Per task, from its last start: duration (start to done), the time of each step (from the step to the next step or the
-done), time blocked (each block to the next step or the done), waits (the steps whose stage names a wait, WAIT_STAGES:
-how many and their time) and the result. A task with no done yet has no duration and no open intervals counted.
+done), time blocked (each block to the next step or the done), waits (the steps whose stage names a wait, WAIT_STAGES,
+after an optional `<label>: ` (PARENT_LABEL: a child tool's step of its parent's task, mcheck::checkin's
+LABEL_SEPARATOR, as `run_suites: lock` or `mjob: slots`): how many and their time) and the result. A task with no done yet has no duration and no open intervals counted.
 
 The conventions that group tasks (the page sums done tasks by each):
 - kind: the task id's prefix before the first `:`, or the title's first word, looked up in KINDS (`land:<branch>` a
@@ -36,6 +37,7 @@ BRIEF_ID = re.compile(r"brief(\d+)(?:[:/._-]|\Z)", re.IGNORECASE)
 BRIEF_TITLE = re.compile(r"\bbrief\s+(\d+)\b", re.IGNORECASE)
 BRIEF_NONE = "none"
 WAIT_STAGES = ("wait", "slots", "queue", "lock")
+PARENT_LABEL = re.compile(r"[A-Za-z0-9._-]+: ")  # a child tool's label before its stage, under a parent's task
 GROUPS = ("kind", "builder", "brief")
 SOURCE_WORKTREE = "worktree {path}"
 SOURCE_REF = "git {ref}"
@@ -56,6 +58,8 @@ def task_brief(task: str, title: str) -> str:
 
 
 def is_wait(stage: str) -> bool:
+    label = PARENT_LABEL.match(stage)
+    stage = stage[label.end():] if label else stage
     return stage.lower().startswith(WAIT_STAGES)
 
 

@@ -54,11 +54,17 @@ pub struct Check {
 
 /// run_suites' wrapper, which builds the Rust runner from the job's worktree, then runs it.
 const RUN_SUITES: &str = "tools/rs/bin/run_suites";
+/// run_suites' `--log` option.
+const LOG_FLAG: &str = "--log";
+/// run_suites' log path in the job's folder ([`JOBDIR_FIELD`]): run_suites writes its `.status` and `.times` beside
+/// it and checks in, so its stages step the job's task (`MCHECK_TASK`). Not the job's own log, whose `.status` is
+/// mjob's.
+pub const SUITES_LOG: &str = "{jobdir}/run_suites.log";
 /// The `--only` suites of run_suites (docs/ops/gates.md "Every offline suite"; docs/BUILDER.md "Heavy runs").
 pub const SUITES: Check = Check {
     name: "suites",
     about: "the named suites of run_suites; it takes its own slots",
-    argv: &[RUN_SUITES],
+    argv: &[RUN_SUITES, LOG_FLAG, SUITES_LOG],
     arg_flag: Some("--only"),
     workdir: ROOT_DIR,
     slots: Slots::Fixed(0),
@@ -69,7 +75,7 @@ pub const SUITES: Check = Check {
 pub const FULL_SUITE: Check = Check {
     name: "full-suite",
     about: "every suite of run_suites; it takes its own slots",
-    argv: &[RUN_SUITES],
+    argv: &[RUN_SUITES, LOG_FLAG, SUITES_LOG],
     arg_flag: None,
     workdir: ROOT_DIR,
     slots: Slots::Fixed(0),
@@ -272,7 +278,22 @@ mod tests {
     #[test]
     fn suites_flags_each_name() {
         let argv = SUITES.argv(Path::new("/j"), &strings(&["npc", "lifts"]));
-        assert_eq!(argv, strings(&[RUN_SUITES, "--only", "npc", "--only", "lifts"]));
+        assert_eq!(
+            argv,
+            strings(&[
+                RUN_SUITES,
+                LOG_FLAG,
+                "/j/run_suites.log",
+                "--only",
+                "npc",
+                "--only",
+                "lifts"
+            ])
+        );
+        assert_eq!(
+            FULL_SUITE.argv(Path::new("/j"), &[]),
+            strings(&[RUN_SUITES, LOG_FLAG, "/j/run_suites.log"])
+        );
         assert!(SUITES.args_error(&[]).is_some());
         assert!(FULL_SUITE.args_error(&[]).is_none());
     }

@@ -76,6 +76,14 @@ class SpeedTest(unittest.TestCase):
         self.assertTrue(speed.is_wait("waiting for lock"))
         self.assertFalse(speed.is_wait("run"))
 
+    def test_a_childs_wait_under_its_parent_is_a_wait(self) -> None:
+        # Catches: a child tool's wait step under its parent's task (`run_suites: lock`, `mjob: slots`) counted as work.
+        self.assertTrue(speed.is_wait("run_suites: lock"))
+        self.assertTrue(speed.is_wait("mjob: slots"))
+        self.assertFalse(speed.is_wait("run_suites: suites, last a 1.0s, slot wait 0.0s"))
+        self.assertFalse(speed.is_wait("mjob: run"))
+        self.assertFalse(speed.is_wait("check.sh"))
+
     def test_sums(self) -> None:
         sums = speed.summaries(list(self.figures().values()))
         self.assertEqual(sums["kind"]["landing"]["total_s"], 480.0)
