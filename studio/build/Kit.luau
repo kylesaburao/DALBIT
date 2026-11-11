@@ -10017,6 +10017,7 @@ Kit.PhotoMode = {
 	PassAttribute = "Pass_PhotoExtras",
 	PassRobuxName = "PassRobux", -- the attribute PhotoMode.server publishes the price under
 	PassText = "PHOTO EXTRAS",
+	PassKey = "PhotoExtras", -- the pass's key in Kit.Store.Passes: the BuyRobux request's key
 	PriceFormat = "R$ %d",
 	FilterText = "FILTER",
 	FrameText = "FRAME",
@@ -10678,8 +10679,9 @@ Kit.Profile = {
 		StatsAttribute = "Stats",
 		StarsAttribute = "Stars",
 		EdgeName = "Moon",           -- the disc's name in Kit.Display.EdgeButtons
-		Tabs = { "Shop", "Owned", "Album", "Stats", "Events" }, -- the panel's tabs in order; EVENTS folded in (brief 25
-		                             -- Answers 1)
+		Tabs = { "Shop", "Store", "Owned", "Album", "Stats", "Goals", "Events" }, -- the panel's tabs in order; EVENTS
+		                             -- folded in (brief 25 Answers 1). A tab shows only once a module has registered it
+		                             -- (MoonTabs): GOALS is registered by the goals' own client
 	},
 	-- the server's area test (ProfileAreas: VISIT, UMBRA found, Sky Garden nights): seconds between reads of each
 	-- player's position. A walk through a doorway counts within a second, and one position read per player a second
@@ -10777,8 +10779,14 @@ Kit.Profile = {
 -- The Request remote's actions (Client.Request's contract; ProfileRequests admits only these) and the server's limit:
 -- one applied request of an action per ServerGap per player (review F3-02), so flipping an equip or a held card can't
 -- rebuild the wearables, the table flair or the photocard faster. Runtime only: no Build or context constructor reads them
-Kit.Profile.Actions =
-	table.freeze({ Buy = "Buy", Gift = "Gift", Equip = "Equip", Hold = "Hold", BuyRobux = "BuyRobux" })
+Kit.Profile.Actions = table.freeze({
+	Buy = "Buy",
+	Gift = "Gift",
+	Equip = "Equip",
+	Hold = "Hold",
+	BuyRobux = "BuyRobux",
+	FreeMoment = "FreeMoment", -- no arguments: the VIP daily confetti
+})
 Kit.Profile.Client.ServerGap = Kit.Profile.Client.RequestGap * Kit.Profile.Client.ServerGapShare
 
 -- The Robux store (brief 61): what MOONLIGHT sells for Robux, read by the server's Store (ServerScriptService.
@@ -10792,6 +10800,9 @@ Kit.Store = {
 	-- the kinds of thing sold, the BuyRobux action's `kind`
 	Kinds = { Pass = "Pass", Pack = "Pack", Moment = "Moment", Item = "Item" },
 	PassOrder = { "Vip", "DoubleMoon", "GiftItems", "PhotoExtras", "Bartender", "Chef", "Dj" }, -- the order listed
+	PackOrder = { "Moon500", "Moon1650", "Moon6250" }, -- the packs, the moments and the moments bought only while in
+	MomentOrder = { "DroneShow", "Confetti" },         -- ECLIPSE (the confetti), in the order the STORE tab lists them
+	EclipseMoments = { "Confetti" },
 	VipPass = "Vip",             -- the pass the VIP set and title are held by (Catalogue.Sale.Vip)
 	GiftPass = "GiftItems",      -- the pass that lets its holder gift premium items
 	PassAttributePrefix = "Pass_", -- each held pass is published on its Player as the attribute Pass_<PassKey> (true or false)
@@ -10845,8 +10856,21 @@ for _, group in { Kit.Store.Passes, Kit.Store.Packs, Kit.Store.Moments, Kit.Stor
 end
 table.freeze(Kit.Store.Kinds)
 table.freeze(Kit.Store.PassOrder)
+for _, key in Kit.Store.PackOrder do
+	assert(Kit.Store.Packs[key], "Kit.Store.PackOrder: no pack " .. key)
+end
+for _, key in Kit.Store.MomentOrder do
+	assert(Kit.Store.Moments[key], "Kit.Store.MomentOrder: no moment " .. key)
+end
+for _, key in Kit.Store.EclipseMoments do
+	assert(table.find(Kit.Store.MomentOrder, key), "Kit.Store.EclipseMoments: " .. key .. " is not a moment listed")
+end
+table.freeze(Kit.Store.PackOrder)
+table.freeze(Kit.Store.MomentOrder)
+table.freeze(Kit.Store.EclipseMoments)
 table.freeze(Kit.Store.Retry)
 table.freeze(Kit.Store.PolicyKeys)
+assert(Kit.Store.Passes[Kit.PhotoMode.PassKey], "Kit.PhotoMode.PassKey: no such pass in Kit.Store.Passes")
 -- The parts' finishes by name (Catalogue.Parts' f): a Palette entry where one fits, else a composition of two
 -- ({ Base, Toward, Mix, Material, Transparency, Reflectance }, as Kit.Food.Models writes them) or the item's own
 -- colour, each with its reason. Built-in materials only.
@@ -12546,6 +12570,7 @@ end
 Kit.MoonPanel = {
 	ButtonText = "MOON",            -- the edge disc's word
 	PriceFormat = "MOON %s",        -- a SHOP item's price chip, the same way
+	RobuxFormat = "R$ %s",          -- a Robux price's chip (SHOP's premium items, STORE's rows), the same way
 	Thousands = ",",                -- between a number's groups of three digits ("1,240")
 	Unavailable = "PROFILE UNAVAILABLE", -- in place of the total until the first State arrives; the profile tabs
 	                                -- are Disabled until then
@@ -12570,6 +12595,18 @@ Kit.MoonPanel = {
 	Equip = "EQUIP",
 	GiftFrom = "GIFT FROM %s",      -- string.format with the sender's name (the server's `gifts`)
 	NothingOwned = "NOTHING YET",
+	-- STORE (brief 61 item 15): three sections of one-line rows, each with its price chip and its row action
+	StoreHeadingPasses = "PASSES",
+	StoreHeadingPacks = "MOON PACKS",
+	StoreHeadingMoments = "MOMENTS",
+	StoreGiftLine = "GIFT TO A PLAYER", -- a pack's second row: its GIFT action
+	StoreFree = "FREE",             -- the VIP daily confetti's action
+	StoreFreeLine = "VIP DAILY CONFETTI", -- its row's words
+	StoreFull = "FULL",             -- a moment's action while the server's queue is full
+	StoreNow = "NOW",               -- the moment on show; NowNone with none
+	StoreNext = "NEXT",             -- the moments waiting
+	StoreNone = "NONE",
+	StoreMomentFormat = "%s %s",    -- a queued moment: its name, then the buyer's name
 	-- ALBUM (decision 29): a grid of cards, a collected one flips on a tap, a missing one an empty silhouette; a
 	-- group's members as a set under its name
 	Hold = "HOLD",                  -- under the grid for the tapped card: lit while it is in hand
@@ -12608,7 +12645,8 @@ do
 	assert(table.find(string.split(Kit.Display.EdgeButtons, ","), V.EdgeSelf),
 		"Kit.MoonPanel: no edge disc " .. V.EdgeSelf)
 	V.Tabs = table.concat(P.Tabs, ",")
-	local words = { Shop = "SHOP", Owned = "OWNED", Album = "ALBUM", Stats = "STATS", Events = "EVENTS" }
+	local words = { Shop = "SHOP", Store = "STORE", Owned = "OWNED", Album = "ALBUM", Stats = "STATS", Goals = "GOALS",
+		Events = "EVENTS" }
 	for _, tab in P.Tabs do
 		V["Tab_" .. tab] = assert(words[tab], "Kit.MoonPanel: no word for the tab " .. tab)
 	end

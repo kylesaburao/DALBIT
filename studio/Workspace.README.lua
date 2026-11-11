@@ -6169,7 +6169,9 @@ Extras        PHOTO EXTRAS pass (brief 61 item 33; PhotoExtras and
               without it the chips are dimmed, a PHOTO EXTRAS chip shows the
               price (the PassRobux attribute PhotoMode.server publishes from
               Kit.Store when it exists) and a tap calls requestPass, which
-              warns "store not wired" until the store core wires it.
+              sends BuyRobux (Pass, Kit.PhotoMode.PassKey) through
+              ProfileState.send: the MOON panel's one request queue and
+              Request remote carry it (no second remote).
               PhotoMode.server publishes a table value (Filters, Frames) as a
               child Configuration. Offline test: tests/photo_extras.luau.
 
@@ -6398,8 +6400,12 @@ Panel         One glass plate in the Panel plate role (CornerRadius),
               UNAVAILABLE in the figure's place until the first State); the
               warn icon (IconSize M, no words) at the row's right end while
               State says the profile isn't saving; then the tab track
-              (HudTracks.tabs) SHOP, OWNED, ALBUM, STATS and EVENTS, the
-              shown tab selected, the profile tabs unavailable until a State
+              (HudTracks.tabs) SHOP, STORE, OWNED, ALBUM, STATS, GOALS and
+              EVENTS (Kit.Profile.Client.Tabs), each shown only once a
+              module has registered it with MoonTabs (the registry; MoonHud
+              registers SHOP, STORE, OWNED, ALBUM, STATS and EVENTS, the
+              goals' own client GOALS; the track is made anew on each
+              registration), the shown tab selected, the profile tabs unavailable until a State
               arrives. Under an edge line the tab's body scrolls when the
               screen cuts it short, its scroll bar (RingWidth, Rest) drawn
               only then. Sections SectionGap apart with a rule
@@ -6407,7 +6413,13 @@ Panel         One glass plate in the Panel plate role (CornerRadius),
               Secondary, every value Primary. Every row action is a
               HudChips RowAction (RowActionWidth, 120 px) at its row's
               right end, so they form one column.
-SHOP          The priced items by slot (an earned title isn't sold) as the
+SHOP          The priced items by slot (an earned title isn't sold; the
+              premium items sold for Robux, Catalogue.Sale.Robux, are listed
+              beside the MOON ones with a Robux chip "R$ 49" (Kit.Store.Items)
+              and BUY sends BuyRobux (Item, id); their GIFT shows only with
+              the GIFT PASS held (State passes) or STAFF and the player's own
+              gifting policy on (State canGift, Store.mayGift); the VIP set,
+              Catalogue.Sale.Vip, is not here) as the
               2-column cards with turning 3D previews (brief 36 answer 17;
               ReplicatedStorage.DalbitFood.MenuCard), each its name, its
               price and OWNED or WORN when true; ring Lit while tapped,
@@ -6459,12 +6471,30 @@ and emotes    panel too: the dances among the free ones on their style's
               with no profile server. The Emotes server doesn't check a
               reported shop dance against the profile (a dance plays on the
               client; the report only drives the pair and the glowsticks).
-OWNED         The items the player may use by slot (owned, or every sold
-              item for STAFF), TITLE among them, each with its row action
+OWNED         The items the player may use by slot (owned, the VIP set
+              while the VIP pass is held, or every sold item for STAFF), TITLE
+              among them, each with its row action
               (MoonRules.ownedAction): WORN lit on what's worn (a tap takes
               it off), EQUIP on the rest (a tap wears it), none on a MOVE or
               EMOTE (played, never equipped); a GIFT FROM <NAME> tag
               (HudChips.tag) under a gift; NOTHING YET when empty.
+STORE         What MOONLIGHT sells for Robux (brief 61 item 15;
+              MoonStoreTab, MoonStoreRules; Kit.Store): PASSES (VIP, DOUBLE
+              MOON, GIFT PASS, PHOTO EXTRAS, BARTENDER, CHEF, DJ in
+              Kit.Store.PassOrder), MOON PACKS (Kit.Store.PackOrder) and
+              MOMENTS (DRONE SHOW, CONFETTI). Each row is one line, the name
+              with its Robux chip ("R$ 499", Kit.MoonPanel.RobuxFormat) and
+              its row action: OWNED while the pass is held (State passes), BUY
+              otherwise; an entry with no product id yet is dimmed with no
+              action. The description sits under the row in Secondary words,
+              wrapped to the panel's width. A pack has a GIFT row (only with
+              State's canGift) opening the same picker as SHOP's; MOMENTS
+              shows NOW and NEXT from State's moments, FULL in place of BUY
+              while the queue is full, BUY on the confetti and its VIP
+              daily FREE row (FreeMoment) dimmed outside ECLIPSE (the local
+              player's InEclipse attribute, a hint: the server checks).
+              BUY sends BuyRobux (kind, key, recipient?) through the panel's
+              request queue.
 Worn items    Decision 25, 6a-14. An equipped PIN, NECK, HEAD, FACE, POCKET
 and flair     or HAND item is built from Parts (built-in materials) and
               welded to the character's R15 part, one Model per slot named
