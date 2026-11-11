@@ -2,9 +2,10 @@
 """하늘문 SKY GATE (studio/context/seoul_tower_skygate.py) on the plan core's real ctx: the form's sections (one block at
 500, two legs at 2,000, the lintel at 2,600), the opening's width and its axis on the drum's centre measured from the
 legs' facing edges, the legs' outer faces flush with the slab's, the placement on the slid pad with the collar meeting
-the drum's joint line, the bands on the banded block tops, the seal's face on the arrival side and its cut, the tower
-module contract (seoul_towers_kit: 4-field Cuts, callable Proud outlines, RUN_COUNTS against add's lines), every
-finish add() writes a values role, the pilaster round rig column 004 and the terrace's door. Run from the repo root:
+the drum's joint line, the bands on the banded block tops (the legs' at the lintel's foot), the street door, the seal's
+face on the arrival side and its cut, the tower module contract (seoul_towers_kit: 4-field Cuts, callable Proud
+outlines, RUN_COUNTS against add's lines), every finish add() writes a values role, the pilaster round rig column 004
+and the terrace's door. Run from the repo root:
     python3 studio/context/tests/seoul_tower_skygate_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -20,6 +21,7 @@ PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
 import seoul_rows as SR  # noqa: E402
 import seoul_stadium_dims as SDIM  # noqa: E402
 import seoul_tower_skygate as SG  # noqa: E402
+import seoul_towerkit_collar as CL  # noqa: E402
 import seoul_towerkit_face as FQ  # noqa: E402
 import seoul_towerkit_fin as FN  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
@@ -27,6 +29,7 @@ import seoul_towerkit_spec as SP  # noqa: E402
 import seoul_towerkit_values as V  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_kit as KT  # noqa: E402
+import seoul_towers_layout as TLY  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 
 ONE_BLOCK_Z, LEGS_Z, LINTEL_Z = 500.0, 2000.0, 2600.0   # the brief's sample heights: block 0, the legs, the lintel
@@ -152,13 +155,39 @@ def test_placement(ctx, ts):
 
 
 def test_bands(ts):
-    """Catches a band off a banded block top or a band left on the legs (the kit's band refuses their square corners)."""
+    """Catches a band off a banded block top, the legs without their band at the lintel's foot (or one band round
+    both), or a leg's skin running into its band."""
     tops = sorted({ts.form.blocks[i].z1 for i in SG.BANDED})
     check(list(ts.bands) == tops, "a band on each banded block's top %s" % [round(z, 3) for z in ts.bands])
-    check(SG.LINTEL_FOOT not in ts.bands and SG.rings(ts.form, SG.LINTEL_FOOT) == [],
-          "no band under the lintel (the legs run up to it)")
-    legs = [z1 for i, _, z1 in SG.skin_spans(ts) if i in SG.LEGS]
-    check(legs == [SG.LINTEL_FOOT] * len(SG.LEGS), "the legs' skins run to the lintel's foot %s" % legs)
+    legs = [ts.form.blocks[i].top for i in SG.LEGS]
+    check(SG.LINTEL_FOOT in ts.bands and SG.rings(ts.form, SG.LINTEL_FOOT) == legs,
+          "a band round each leg at the lintel's foot %.0f" % SG.LINTEL_FOOT)
+    ends = [z1 for i, _, z1 in SG.skin_spans(ts) if i in SG.LEGS]
+    check(ends == [SG.LINTEL_FOOT - V.BAND_H] * len(SG.LEGS), "the legs' skins run to their band's underside %s" % ends)
+
+
+def test_door(ctx, ts):
+    """Catches a street door the lobby can't read (site(ctx).door not a Cut), of another width than the lobby's
+    entrance, off block 0's face that turns most from the drum, too near the face's ends for its leaves, not from the
+    street to the collar's head, or missing from the spec's cuts."""
+    door = SG.site(ctx).door
+    check(isinstance(door, SP.Cut), "site(ctx).door is a Cut")
+    width = math.dist(door.a, door.b)
+    check(abs(width - TLY.ENTRANCE_W) <= ON_LINE, "the door is %.4f wide (ENTRANCE_W %.1f)" % (width, TLY.ENTRANCE_W))
+    root = (ctx.root.x, ctx.root.y)
+    centre = SG.placement(ctx)[0]
+    away = _sub(centre, root)
+    face = max((f for f in ts.form.faces(SG.BLOCK_BASE) if f.kind == F.FACE_MAIN), key=lambda f: _dot(f.normal, away))
+    worst = max(_on_line(p, face.a0, face.b0) for p in (door.a, door.b))
+    check(worst <= ON_LINE, "the door lies on block 0's face turned most from the drum (%.2e)" % worst)
+    mid = ((door.a[0] + door.b[0]) / 2, (door.a[1] + door.b[1]) / 2)
+    room = min(math.dist(mid, face.a0), math.dist(mid, face.b0))
+    check(room >= TLY.ENTRANCE_W,
+          "the door's middle stands %.2f from its face's ends (ENTRANCE_W for its leaves)" % room)
+    head = ts.collar[1] - CL.HEAD_H
+    check(door.z0 == ts.collar[0] and door.z1 == head,
+          "the door runs from the street to the collar's head (%.2f to %.2f)" % (door.z0, door.z1))
+    check(door in ts.cuts, "the door is one of the spec's cuts")
 
 
 def test_seal(ctx, ts):
@@ -239,6 +268,7 @@ def main():
     test_flush(ts)
     test_placement(ctx, ts)
     test_bands(ts)
+    test_door(ctx, ts)
     test_seal(ctx, ts)
     test_contract(ctx, ts)
     test_add(ctx)
