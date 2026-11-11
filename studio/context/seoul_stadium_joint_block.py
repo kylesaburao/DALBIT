@@ -43,11 +43,16 @@ API (plan studs; z above the street; polygons counter-clockwise)
         quad_poly(quad) -> its plan polygon.
     build(sink, ctx, joint) -> [Parts index]: the block (z block_z), PIECE_COLLAR, STONE, structural, named
         NAME_BLOCK.
-    checks(ctx, joint, solids, label) -> [(passed, message)]: solids are seoul_stadium_joints.Solid rows (the Stadium
-        section's parts, seoul_stadium_joints.solids): the block clips none of them, and every one whose
+    checks(ctx, joint, solids, label, discs=None) -> [(passed, message)]: solids are seoul_stadium_joints.Solid rows
+        (the Stadium section's parts, seoul_stadium_joints.solids): the block clips none of them, and every one whose
         height overlaps theirs stands at least COPLANAR_SET off them (within JOINT_TOL), so no face of theirs meets or
-        z-fights a stadium face (INFO the nearest rows).
-    stadium_checks(ctx, joint, tables, label) -> checks() on a built Stadium section table.
+        z-fights a stadium face (INFO the nearest rows). discs maps a solid's index to its plan disc (plumb_discs): such
+        a solid is measured as that disc, not its hull (a plumb cylinder's hull is its yaw-0 bounding square, whose
+        corners reach past the round part, the more the further its bearing is off the plan's axes).
+    plumb_discs(decoded) -> {row index: Disc(centre, radius)}: every plumb cylinder (a bolt cap) among a section's
+        decoded Parts rows, as its round plan footprint.
+    stadium_checks(ctx, joint, tables, label) -> checks() on a built Stadium section table, its plumb cylinders as
+        discs.
 
 The suite: python3 studio/context/tests/seoul_stadium_joint_block_test.py
 """
@@ -83,6 +88,7 @@ ROLE = "joint_block"                      # the Meta role and component of the b
 NAME_BLOCK = "JointBlock"
 MAX_LISTED = 5
 PREFIX = "joint block: "
+PLUMB_PITCH = 90.0                        # degrees: seoul_rows.member's pitch for a plumb member (either way up)
 
 
 class Joint(NamedTuple):
@@ -98,6 +104,12 @@ class Cheek(NamedTuple):
     deg: float
     inner: Point
     outer: Point
+
+
+class Disc(NamedTuple):
+    """A plumb cylinder's plan footprint: its axis's plan point and its radius."""
+    centre: Point
+    radius: float
 
 
 class Quad(NamedTuple):
@@ -260,26 +272,49 @@ def _listed(items: Sequence[str]) -> str:
     return ", ".join(items[:MAX_LISTED]) + more
 
 
-def checks(ctx: Any, joint: Joint, solids: Sequence[Any], label: str) -> list[Check]:
+def plumb_discs(decoded: dict[str, list[Any]]) -> dict[int, Disc]:
+    """The module docstring's plumb_discs."""
+    f = SR.FIELDS[SR.KEY_PARTS]
+    shape, pitch = f.index("shape"), f.index("pitch")
+    cx, cy, sy, sz = f.index("cx"), f.index("cy"), f.index("sy"), f.index("sz")
+    return {i: Disc((row[cx], row[cy]), min(row[sy], row[sz]) / 2)
+            for i, row in enumerate(decoded[SR.KEY_PARTS], start=1)
+            if row[shape] == SR.SHAPE_CYL and abs(row[pitch]) == PLUMB_PITCH}
+
+
+def _gap(piece: Sequence[Point], s: Any, discs: dict[int, Disc]) -> float:
+    """How far solid s stands off a block piece in plan, negative where a disc reaches into it."""
+    disc = discs.get(s.index)
+    if disc is None:
+        return DL.clearance(list(piece), list(s.hull))
+    return DL.clearance(list(piece), [disc.centre]) - disc.radius
+
+
+def checks(ctx: Any, joint: Joint, solids: Sequence[Any], label: str,
+           discs: dict[int, Disc] | None = None) -> list[Check]:
     """The module docstring's checks."""
     import seoul_stadium_joints as SJ   # lazily: the stadium's modules load the towers' modules
 
+    disc_of = {} if discs is None else discs
     z0, z1 = block_z(ctx)
     pieces = [(p, z0, z1) for p in block_pieces(ctx, joint)]
-    clipped = sorted({s.source or str(s.index) for p, a, b in pieces for s in SJ.hits(solids, [p], a, b)})
+    boxed = [s for s in solids if s.index not in disc_of]
+    clipped = {s.source or str(s.index) for p, a, b in pieces for s in SJ.hits(boxed, [p], a, b)}
     near: list[tuple[float, str]] = []
     for s in solids:
-        gaps = [DL.clearance(p, list(s.hull)) for p, a, b in pieces
-                if min(b, s.z1) - max(a, s.z0) > sc.COPLANAR_TOL]
+        gaps = [_gap(p, s, disc_of) for p, a, b in pieces if min(b, s.z1) - max(a, s.z0) > sc.COPLANAR_TOL]
         if len(gaps) > 0:
             near.append((min(gaps), s.source or str(s.index)))
+            if s.index in disc_of and min(gaps) < 0.0:
+                clipped.add(s.source or str(s.index))
     near.sort()
+    listed = sorted(clipped)
     tight = ["%s %.4f" % (src, gap) for gap, src in near if gap < SET - JOINT_TOL]
     least = ", ".join("%s %.3f" % (src, gap) for gap, src in near[:MAX_LISTED]) or "none"
-    return [(len(clipped) == 0, PREFIX + "%s's block clips no stadium part%s"
-             % (label, "" if len(clipped) == 0 else " (they clip " + _listed(clipped) + ")")),
+    return [(len(listed) == 0, PREFIX + "%s's block clips no stadium part%s"
+             % (label, "" if len(listed) == 0 else " (they clip " + _listed(listed) + ")")),
             (len(tight) == 0, PREFIX + "%s's block stands at least COPLANAR_SET %g (within JOINT_TOL %g) off "
-             "every stadium part over their height%s; INFO the nearest: %s"
+             "every stadium part over their height (a plumb cylinder as its disc)%s; INFO the nearest: %s"
              % (label, SET, JOINT_TOL, "" if len(tight) == 0 else " (nearer: " + _listed(tight) + ")", least))]
 
 
@@ -287,4 +322,5 @@ def stadium_checks(ctx: Any, joint: Joint, tables: dict[str, Any], label: str) -
     import seoul_stadium_joints as SJ   # lazily, as checks()
 
     read = SR.reader(tables)
-    return checks(ctx, joint, SJ.solids(read, read.decoded()), label)
+    decoded = read.decoded()
+    return checks(ctx, joint, SJ.solids(read, decoded), label, plumb_discs(decoded))
