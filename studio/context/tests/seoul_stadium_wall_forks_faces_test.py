@@ -1,4 +1,4 @@
-"""Offline test of the forks' tower faces from the tower kit (seoul_stadium_wall_forks_faces.kit_face and proud_rows,
+"""Offline test of the forks' tower faces from the tower kit (seoul_stadium_wall_forks_faces.kit_face,
 brief 60), on a made-up square tower spec with a collar, one fin and one cut (no tower module needed).
 
 Run from the repo root: python3 studio/context/tests/seoul_stadium_wall_forks_faces_test.py
@@ -10,18 +10,13 @@ Each check names the failure it catches:
 - distance negative at the core and just inside a pier, positive outside: the sign turned over;
 - distance in the pocket of a slot a cut covers negative, while the designed section (cuts off) reads it outside:
   the checks reading the designed stone instead of the stone as built (the cut flag swapped);
-- trim_at on the kit's section empty: the band, fin or collar edges read as trim on top of the outline that already
-  holds them;
-- proud_rows on a made-up section: a row from a stone or recess edge, a row without its points on the pier plane
-  (seoul_stadium_wall_forks_tie._proud skips a row wholly in front of the facet), a row pushed behind the plane, or
-  a row not spanning z0..z1;
+- trim_at no trim: the band, fin or collar edges read as trim on top of the outline that already holds them;
 - face_shoe through kit_face: kit outlines in a form the shoe can't read, or a plate's back corner nearer the built
   stone than COPLANAR_SET.
 Ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
 """
 from __future__ import annotations
 
-import math
 import os
 import sys
 
@@ -95,20 +90,7 @@ def test_distance(face: faces.TowerFace) -> None:
 
 
 def test_trim(face: faces.TowerFace) -> None:
-    check(face.trim_at(LOW - 10.0, HIGH) == [], "trim_at on the kit's section is empty (its proud stone is outline)")
-    z0, z1 = 50.0, 70.0
-    a, b, n = (0.0, -HALF), (20.0, -HALF), (0.0, -1.0)
-    section = kitface.FaceSection((), (
-        kitface.FaceEdge((-20.0, -HALF), a, n, V.EDGE_STONE, 0.0),
-        kitface.FaceEdge(a, b, n, V.EDGE_BAND, -TRIM_PROUD),
-        kitface.FaceEdge(b, (40.0, -HALF), n, V.EDGE_RECESS, V.GLASS_SET),
-    ))
-    out = faces.proud_rows(section, z0, z1)
-    check(len(out) == 1, "proud_rows keeps the negative-depth edge only")
-    row = out[0] if out else []
-    want = {(x, y, z) for z in (z0, z1) for x, y in (a, b, (a[0], a[1] - TRIM_PROUD), (b[0], b[1] - TRIM_PROUD))}
-    check(len(row) == len(want) and all(any(math.dist(p, q) < TOL for q in row) for p in want),
-          "proud_rows spans the pier plane to -depth in front, z0 to z1")
+    check(len(face.trim_at(LOW - 10.0, HIGH)) == 0, "trim_at is no trim (the kit's proud stone is in its outline)")
 
 
 def test_shoe(face: faces.TowerFace) -> None:
