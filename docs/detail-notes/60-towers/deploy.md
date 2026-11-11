@@ -183,7 +183,7 @@ The backups stay until this passes. A FAIL goes back to the section that owns it
   a rib fill standing 0.1045 over S under a deck board against RIB_RISE 0.005, which no check catches; the geom corner
   bridge could fire at many points on a future concave tower face.
 - **Failing suites carried (the user: ship on essentials):** facade_recess (old cases), crown, lines, sky_floor, raft,
-  loft (ROAD_ROOM 7.52 against 7.7), and any suite the train's regeneration leaves red outside the plan checks (listed
+  loft (ROAD_ROOM 7.52 against 7.7), gust_interior (a TypeError in seoul_stadium_wall_forks_tie.face_shoe from GI.tie_shoes: one outline where a list is expected), and any suite the train's regeneration leaves red outside the plan checks (listed
   here at the merge).
 
 ## The reupdate path (the second pass, after the towers are live)
