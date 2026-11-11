@@ -3,7 +3,8 @@
 -- ReplicatedStorage[MixNames.State.Name] (the HallMix Configuration) exists, it builds a local copy of both decks and
 -- keeps it on the state: per deck an AudioPlayer, AudioPitchShifter, AudioEqualizer, low-pass and high-pass AudioFilter,
 -- channel AudioFader and crossfader AudioFader, the last wired to what the hall zone's player is wired to (MusicFade.outputs),
--- so the MusicRooms fader still scales the mix. No Configuration: nothing is built and the hall's own music is untouched.
+-- so the MusicRooms fader still scales the mix. Each chain wire lives under its target node, so the Channel-to-Crossfader wire
+-- is a child of the crossfader; the crossfader's output wires are tracked apart (Chain.outs) and only they are rewired. No Configuration: nothing is built and the hall's own music is untouched.
 -- The rules are MixAudioRules (pure); this module is the Roblox glue: it applies them when an attribute changes and on a
 -- Listener.CheckSeconds tick that lives as long as the scope. The chain sits in a local Folder under SoundService; nothing
 -- here replicates.
@@ -52,6 +53,7 @@ type Chain = {
 	startedAt: number?, -- the clock time the current track was set while it is still loading
 	failedAt: number?, -- the clock time the current track failed to load
 	phones: { fader: AudioFader, out: AudioDeviceOutput }?,
+	outs: { Wire }, -- the crossfader's wires to the hall's outputs, replaced whenever route() rewires
 }
 
 function MixEngine.errorAttribute(deck: string): string
@@ -88,11 +90,12 @@ local function placed<T>(item: T & Instance, name: string, parent: Instance): T
 end
 
 -- a wire from source to target, parented to `home` (an instance of ours, so it goes when ours does)
-local function wire(source: Instance, target: Instance, home: Instance)
+local function wire(source: Instance, target: Instance, home: Instance): Wire
 	local w = Instance.new("Wire")
 	w.SourceInstance = source
 	w.TargetInstance = target
 	w.Parent = home
+	return w
 end
 
 local function build(id: string, folder: Folder, windowSize: Enum.AudioWindowSize): Chain
@@ -110,6 +113,7 @@ local function build(id: string, folder: Folder, windowSize: Enum.AudioWindowSiz
 		startedAt = nil,
 		failedAt = nil,
 		phones = nil,
+		outs = {},
 	}
 	chain.player.Looping = false
 	chain.shifter.WindowSize = windowSize
@@ -178,20 +182,24 @@ function MixEngine.start(scope: Scope.Scope)
 				warnOnce("the hall zone's player isn't on this client; the mix is not heard until it is")
 				return
 			end
-			local intact = hall == hallPlayer
-			for _, target in outputs do
-				intact = intact and target.Parent ~= nil
+			local alive: { boolean } = {}
+			for i, target in outputs do
+				alive[i] = target.Parent ~= nil
 			end
-			if intact then
+			if MixAudioRules.routeIntact(hall == hallPlayer, alive) then
 				return
 			end
 			hallPlayer, outputs = hall, MusicFade.outputs(hall)
+			if #outputs == 0 then
+				warnOnce("the hall zone's player has no outputs on this client yet; the mix is not heard until it does")
+			end
 			for _, chain in chains do
-				for _, w in chain.crossfader:GetChildren() do
+				for _, w in chain.outs do
 					w:Destroy()
 				end
+				table.clear(chain.outs)
 				for _, target in outputs do
-					wire(chain.crossfader, target, chain.crossfader)
+					table.insert(chain.outs, wire(chain.crossfader, target, chain.crossfader))
 				end
 			end
 		end

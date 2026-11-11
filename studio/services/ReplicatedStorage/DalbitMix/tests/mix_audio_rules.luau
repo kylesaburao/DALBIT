@@ -185,6 +185,14 @@ test(
 	end
 )
 
+test("routeIntact: only the same hall player with live, non-empty outputs", function()
+	expect(MixAudioRules.routeIntact(true, { true, true }), "same player, all outputs alive")
+	expect(not MixAudioRules.routeIntact(false, { true }), "a new hall player rewires")
+	expect(not MixAudioRules.routeIntact(true, { true, false }), "a gone output rewires")
+	expect(not MixAudioRules.routeIntact(true, {}), "no outputs is never intact")
+	-- failure caught: the crossfaders left unwired for good when the hall player's wires had not replicated yet
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))
