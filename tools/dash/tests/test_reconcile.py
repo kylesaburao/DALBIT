@@ -4,11 +4,16 @@ clears it; overdue; landed, not closed (a temp git repo as the main checkout), n
 only fast-forwarded to main; an untracked run from a live holder of a temp machine-lock slot, shown with what, who,
 slots and its start, and tracked once a task names its pid; the machine block (pool, hold), the top cpu rows and
 main's commits.
+Run statuses: a task whose run's status file names a dead pid with no done shows lost (a status with a done, or a
+previous run's file at the same log, does not), the task's status is in the state for the page, a half-written status
+file is skipped and listed, and an untracked run that names its log with --log shows its status. Known red: a FAIL in
+the temp repo's cache/run_suites at a commit on main is listed in main's block, one at a commit off main is not.
 Run from the repo root: python3 tools/dash/tests/test_reconcile.py
 """
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import json
 import os
 import subprocess
@@ -19,8 +24,10 @@ import unittest
 
 import dashtest as dt
 
+import knownred
 import procview
 import reconcile
+import runstatus
 import watch
 
 MARGIN_S = 1.5   # the server's start and one tail interval, on top of RECONCILE_S
@@ -33,6 +40,7 @@ os.write(fd, ("pid %d in %s since 2026-11-11T14:00:00-07:00\\n" % (os.getpid(), 
 print("held", flush=True)
 time.sleep(120)
 """
+STATUS_LINE = "pid {pid}; stage {stage}; step {n} of {total}; started {started}; elapsed {elapsed}s\n"
 HOLD = {"suites": ["seoul_plan_check"], "user": "kyle", "where": "/x", "reason": "regen", "since": "2026-11-11",
         "regen": "r1"}
 
@@ -52,6 +60,37 @@ class RulesTest(unittest.TestCase):
         got = reconcile.flags(tasks, now, alive=lambda pid: pid == 3, landed=lambda t: t["branch"] == "x")
         self.assertEqual(got, {"a": [reconcile.FLAG_LOST], "b": [reconcile.FLAG_OVERDUE],
                                "c": [reconcile.FLAG_LANDED]})
+
+    def test_status_flags(self) -> None:
+        """A status whose pid is gone with no done is lost; one with a done is a run that ended, not lost."""
+        tasks = {"f": task("f", log="/x/f.log"), "g": task("g", log="/x/g.log"), "h": task("h", log="/x/h.log")}
+        status = {"pid": 7, "stage": "run", "step": 1, "steps": 3, "started": 0, "elapsed": 0, "done": None}
+        statuses = {"f": status, "g": dict(status, done=0), "h": dict(status, pid=3)}
+        got = reconcile.flags(tasks, 0, alive=lambda pid: pid == 3, landed=lambda t: False, statuses=statuses)
+        self.assertEqual(got, {"f": [reconcile.FLAG_LOST]})
+
+    def test_run_status_ignores_a_previous_run(self) -> None:
+        """A file at the task's log from a run that ended before the task started, never seen alive, is not the
+        task's run; a run seen alive stays the task's after it dies, so its death shows lost."""
+        start = dt.journal.ev.epoch("2026-11-11T20:00:00.000Z")
+        t = task("t", log="/x/t.log")
+        before = {"pid": 7, "stage": "s", "step": 1, "steps": 2, "started": int(start) - 100, "elapsed": 10,
+                  "done": None}
+        live = {8}
+        seen: set = set()
+
+        def alive(pid: int) -> bool:
+            return pid in live
+        self.assertIsNone(reconcile.run_status(t, before, alive, seen))                  # died before the start
+        self.assertIsNone(reconcile.run_status(t, dict(before, pid=8, done=0), alive, seen))   # ended before it
+        running = dict(before, pid=8)
+        self.assertEqual(reconcile.run_status(t, running, alive, seen), running)        # live: started just before
+        live.clear()
+        self.assertEqual(reconcile.run_status(t, running, alive, seen), running)        # seen alive, now dead
+        self.assertEqual(reconcile.flags({"t": t}, 0, alive, lambda _: False, {"t": running}),
+                         {"t": [reconcile.FLAG_LOST]})
+        after = dict(before, elapsed=200)
+        self.assertEqual(reconcile.run_status(t, after, alive, set()), after)           # written since the start
 
     def test_untracked(self) -> None:
         procs = {1: (0, "launchd"), 10: (1, "zsh -c python3 studio/gates/run_suites.py > /tmp/r.log"),
@@ -80,8 +119,12 @@ class RulesTest(unittest.TestCase):
         got = reconcile.shown(runs, procs, {20: main}, main)
         self.assertEqual(got, [
             {"pid": 10, "what": "run_suites (1 suite)", "who": "b2-lk-site", "slots": 1, "started": 1000,
-             "cwd": main + "-b2-lk-site"},
-            {"pid": 20, "what": "seoul_plan --check", "who": "main", "slots": 0, "started": None, "cwd": main}])
+             "cwd": main + "-b2-lk-site", "log": None},
+            {"pid": 20, "what": "seoul_plan --check", "who": "main", "slots": 0, "started": None, "cwd": main,
+             "log": None}])
+        procs[11] = (10, "run_suites --only a --log out/r.log", 1001)   # relative: against the run's worktree
+        got = reconcile.shown(reconcile.heavy_runs(holders, procs), procs, {20: main}, main)
+        self.assertEqual(got[0]["log"], main + "-b2-lk-site/out/r.log")
         runs[0]["pid"] = 99   # gone from procs: its holder line's start
         self.assertEqual(reconcile.shown(runs[:1], procs, {}, main)[0]["started"],
                          reconcile._epoch("2026-11-11T15:32:44-07:00"))
@@ -198,6 +241,67 @@ class ServerReconcileTest(unittest.TestCase):
         for name in ("fresh", "follow", "director"):
             self.assertNotIn(name, state["flags"])
         self.assertEqual(state["main"]["commits"][0]["subject"], "feature")
+
+    def write_status(self, log: str, text: str) -> None:
+        os.makedirs(os.path.dirname(log), exist_ok=True)
+        with open(runstatus.status_path(log), "w") as f:
+            f.write(text)
+
+    def write_result(self, suite: str, outcome: str, sha: str) -> None:
+        folder = knownred.results_dir(self.root)
+        os.makedirs(folder, exist_ok=True)
+        body = f"{knownred.RECORD_HEADER}\noutcome {outcome}\nsha {sha}\nseconds 1.5\nlines 0\n".encode()
+        data = (knownred.ENTRY_MAGIC + len(body).to_bytes(knownred.LENGTH_BYTES, "little")
+                + hashlib.sha256(body).digest() + body)
+        encoded = "".join(c if c in knownred.ITEM_CHARS else "%%%02x" % ord(c) for c in suite + "#000000000000")
+        with open(os.path.join(folder, f"{encoded}.{'0' * knownred.FINGERPRINT_HEX_LEN}.bin"), "wb") as f:
+            f.write(data)
+
+    def test_run_status_and_known_red(self) -> None:
+        self.git("init", "-q", "-b", "main")
+        self.commit("base")
+        base = self.git("rev-parse", "HEAD")
+        side = self.git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "side")   # a commit off main
+        self.write_result("x/tests/red.luau", "fail", base)
+        self.write_result("x/tests/side.luau", "fail", side)
+        self.write_result("x/tests/ok.luau", "pass", base)
+        runner = self.spawn("-c", "import time; time.sleep(120)")
+        now = int(time.time())
+        log = os.path.join(self.root, "out", "r.log")
+        self.write_status(log, STATUS_LINE.format(pid=runner.pid, stage="suites", n=2, total=5, started=now - 5,
+                                                  elapsed=5))
+        half = os.path.join(self.root, "out", "half.log")
+        self.write_status(half, STATUS_LINE.format(pid=runner.pid, stage="x", n=1, total=2, started=now,
+                                                   elapsed=0)[:25])
+        ulog = os.path.join(self.root, "out", "u.log")
+        self.write_status(ulog, STATUS_LINE.format(pid=1, stage="lock", n=0, total=9, started=now, elapsed=0))
+        holder = self.spawn("-c", HOLDER, os.path.join(self.root, dt.TEST_POOL + ".slot0"), "/wt/nobody", "--log",
+                            ulog)
+        self.assertEqual(holder.stdout.readline().strip(), "held")
+        self.server = dt.Server(self.root)
+        self.post(dt.line("b4", 1, "suite", "start", owner="b4", title="s", log=log, t=dt.stamp(-1)))
+        self.post(dt.line("b4", 2, "half", "start", owner="b4", title="h", log=half))
+
+        def ready(s: dict) -> bool:
+            runs = (s.get(watch.PART_UNTRACKED) or {}).get("runs", [])
+            return bool((s.get(watch.PART_RUNSTATUS) or {}).get("tasks", {}).get("suite")
+                        and any(r["pid"] == holder.pid and r["status"] for r in runs)
+                        and (s.get(watch.PART_MAIN) or {}).get("red"))
+        state = self.server.wait_state(ready, watch.RECONCILE_S + MARGIN_S)
+        got = state[watch.PART_RUNSTATUS]
+        self.assertEqual((got["tasks"]["suite"]["stage"], got["tasks"]["suite"]["step"]), ("suites", 2))
+        self.assertNotIn("half", got["tasks"])
+        self.assertEqual(got["skipped"], [runstatus.status_path(half)])
+        run = next(r for r in state[watch.PART_UNTRACKED]["runs"] if r["pid"] == holder.pid)
+        self.assertEqual((run["log"], run["status"]["stage"], run["status"]["steps"]), (ulog, "lock", 9))
+        main = state[watch.PART_MAIN]
+        self.assertEqual([(r["name"], r["sha"]) for r in main["red"]], [("x/tests/red.luau", base)])
+        self.assertEqual((main["red_skipped"], main["red_error"]), ([], None))
+        self.assertNotIn("suite", state.get("flags") or {})
+
+        runner.kill()
+        runner.wait()
+        self.flags_within(lambda f: f.get("suite") == [reconcile.FLAG_LOST], watch.RECONCILE_S + MARGIN_S)
 
     def test_held_slot_probe_leaves_free_slots_alone(self) -> None:
         lock = os.path.join(self.root, "pool.lock")

@@ -5,7 +5,9 @@
      monospace font, a state as a short word with at most one muted colour, single-word labels, absolute clock
      times and durations like 12m04s. Every row is one line: each table has fixed column widths (in ch), every cell
      is cut with an ellipsis and carries its full text as a tooltip, and only a table's own box scrolls sideways,
-     never the page. All tasks are one table, a header row per group and lane, so columns line up across lanes. -->
+     never the page. All tasks are one table, a header row per group and lane, so columns line up across lanes.
+     A task's stage, n/N, elapsed and age come from its run's status file (state.runstatus) when its check-ins name no
+     stage or the status was written after the last one; an untracked run shows its own status. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -58,6 +60,8 @@ const FLEX_MIN_CH = 24;          // a table's last, unsized column is at least t
 const TOP_CPU = "top cpu";
 const UNTRACKED = "untracked runs";
 const NONE = "none";
+const RED = "red";
+const SHA_SHOWN = 9;
 
 let state = null;
 let offlineSince = null;
@@ -193,6 +197,20 @@ function stateClass(task) {
   return "st-" + (flags.length ? flags[0] : task.state);
 }
 
+function statusWritten(st) { return st.started + st.elapsed; }
+
+function statusElapsed(st, ended) {
+  return st.done !== null || ended ? st.elapsed : Date.now() / 1000 - st.started;
+}
+
+// The run's status when the task's check-ins name no stage or it was written after the last one, else null.
+function freshStatus(task) {
+  const st = ((state.runstatus || {}).tasks || {})[task.task];
+  if (!st) return null;
+  const checkin = task.updated ? Date.parse(task.updated) / 1000 : 0;
+  return task.stage === null || statusWritten(st) >= checkin ? st : null;
+}
+
 function where(task) {
   if (task.sha) return task.sha.slice(0, 9);
   return task.branch || "";
@@ -203,13 +221,15 @@ const TASK_COLS = [["task", 20], ["state", 18], ["stage", 12], ["n/N", 7], ["ela
 
 function taskRow(task) {
   const note = task.reason ? task.reason : (task.notes.length ? task.notes[task.notes.length - 1].text : "");
+  const st = freshStatus(task);
+  const lost = flagsOf(task).includes("lost");
   return [
     task.task,
     {text: shownState(task), cls: stateClass(task)},
-    task.stage || "",
-    task.n === null ? "" : `${task.n}/${task.total}`,
-    since(task.started, task.ended),
-    since(task.updated),
+    st ? st.stage : task.stage || "",
+    st ? `${st.step}/${st.steps}` : task.n === null ? "" : `${task.n}/${task.total}`,
+    st ? duration(statusElapsed(st, lost)) : since(task.started, task.ended),
+    st ? duration(Date.now() / 1000 - statusWritten(st)) : since(task.updated),
     where(task),
     {text: base(task.log), tip: task.log || ""},
     task.title,
@@ -256,9 +276,12 @@ function renderJournals() {
   const rows = Object.entries(state.journals || {}).sort().map(([w, h]) => [
     w, h.offset, {text: h.malformed, cls: h.malformed ? "warn" : ""}, h.resets, h.pending]);
   const server = state.server || {};
+  const skipped = (state.runstatus || {}).skipped || [];
   const info = line(`snapshot ${server.snapshot || ""}  rejected ${server.notify_rejected || 0}`, "muted");
+  const bad = cellNode("div", {text: `status-skipped ${skipped.length}`, tip: skipped.join(" "),
+                               cls: "line " + (skipped.length ? "warn" : "muted")});
   section("journals", "journals", [table([["writer", 16], ["offset", 10], ["malformed", 10], ["resets", 8],
-                                          ["pending", 8]], rows), info]);
+                                          ["pending", 8]], rows), info, bad]);
 }
 
 function errorLine(text) { return line(text, "bad"); }
@@ -269,8 +292,14 @@ function renderUntracked() {
   const nodes = [];
   if (u.error) nodes.push(errorLine(u.error));
   const now = Date.now() / 1000;
-  const rows = u.runs.map(r => [r.what, r.who, r.slots, r.started ? duration(now - r.started) : "", r.pid]);
-  nodes.push(rows.length ? table([["what", 34], ["who", 24], ["slots", 6], ["elapsed", 10], ["pid", 8]], rows)
+  const rows = u.runs.map(r => {
+    const st = r.status;
+    const elapsed = st ? statusElapsed(st, false) : r.started ? now - r.started : null;
+    return [r.what, r.who, r.slots, st ? st.stage : "", st ? `${st.step}/${st.steps}` : "", duration(elapsed), r.pid,
+            {text: base(r.log), tip: r.log || ""}];
+  });
+  nodes.push(rows.length ? table([["what", 34], ["who", 24], ["slots", 6], ["stage", 12], ["n/N", 7], ["elapsed", 10],
+                                  ["pid", 8], ["log", 20]], rows)
                           : line(NONE, "muted"));
   section("untracked", UNTRACKED, nodes);
 }
@@ -314,6 +343,18 @@ function renderMain() {
   if (m.error) nodes.push(errorLine(m.error));
   nodes.push(table([["sha", 11], ["at", 16], ["author", 14], ["subject", 0]],
                    m.commits.map(c => [c.sha, clock(new Date(Number(c.t) * 1000)), c.author, c.subject])));
+  nodes.push(el("h3", RED));
+  if (m.red_error) nodes.push(errorLine(m.red_error));
+  const red = m.red || [];
+  const now = Date.now() / 1000;
+  nodes.push(red.length ? table([["sha", 11], ["at", 16], ["age", 10], ["suite", 0]],
+                                red.map(r => [r.sha.slice(0, SHA_SHOWN), clock(new Date(r.at * 1000)),
+                                              duration(now - r.at), {text: r.name, cls: "bad"}]))
+                        : line(NONE, "muted"));
+  const skipped = m.red_skipped || [];
+  if (skipped.length) {
+    nodes.push(cellNode("div", {text: `cache-skipped ${skipped.length}`, tip: skipped.join(" "), cls: "line warn"}));
+  }
   section("main", m.ref ? `main ${m.ref.replace("refs/remotes/", "").replace("refs/heads/", "")}` : "main", nodes);
 }
 

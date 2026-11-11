@@ -11,8 +11,8 @@
   studio/gates/machine_lock.py's own probe (Pool._probe_held, which opens each slot file and tries a brief shared lock);
   the hold, through studio/gates/hold.py (its HOLD_FILE_ENV overrides the path);
 - git, in the main checkout: main's and origin/main's heads and every branch head in one for-each-ref; whether a commit
-  is on main, cached by the commit and both heads; whether a branch's reflog shows a commit of its own since a time
-  (OWN_WORK), cached by the reflog file's size and time; main's latest commits, cached by its head;
+  is on main (or on given refs), cached by the commit and the refs' heads; whether a branch's reflog shows a commit of
+  its own since a time (OWN_WORK), cached by the reflog file's size and time; main's latest commits, cached by its head;
 - places: `tools/director/places.sh status`, run by the server at most every PLACES_S.
 Each failure becomes an error line in the part it belongs to; none stops a pass.
 """
@@ -216,11 +216,12 @@ class GitView:
             heads[ref] = (sha, int(when or 0))
         self.heads = heads
 
-    def main_shas(self) -> tuple:
-        return tuple(self.heads[ref][0] for ref in MAIN_REFS if ref in self.heads)
+    def main_shas(self, refs: tuple = MAIN_REFS) -> tuple:
+        return tuple(self.heads[ref][0] for ref in refs if ref in self.heads)
 
-    def on_main(self, sha: str) -> bool:
-        key = (sha, self.main_shas())
+    def on_main(self, sha: str, refs: tuple = MAIN_REFS) -> bool:
+        """Whether sha is on any of refs (main and origin/main by default)."""
+        key = (sha, self.main_shas(refs))
         if len(self._on_main) > CACHE_MAX:
             self._on_main.clear()
         if key not in self._on_main:

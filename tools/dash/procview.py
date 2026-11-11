@@ -234,7 +234,7 @@ def _command_start(script: list, i: int) -> bool:
 
 def _script_matches(words: list):
     """The NAMED matches of the tools a shell's `-c` script runs, in order."""
-    script = _shell_script(words)
+    script = shell_script(words)
     for i in range(len(script)):
         found = match(script[i:]) if _command_start(script, i) else None
         if found:
@@ -282,7 +282,7 @@ def _flatten(words: list, depth: int) -> list:
     return out
 
 
-def _shell_script(words: list) -> list:
+def shell_script(words: list) -> list:
     """The words of a shell's `-c` script (ps shows it unquoted, so every word after -c), quoted strings in it split
     too, or []."""
     if words and program(words[0]) in SHELLS and SHELL_SCRIPT_FLAG in words[1:]:
