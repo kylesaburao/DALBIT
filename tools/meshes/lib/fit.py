@@ -10,7 +10,10 @@ def report(ctx, mesh_objs, ref_objs):
     m_lo, m_hi = frames.bbox_roblox(mesh_objs)
     r_lo, r_hi = frames.bbox_roblox(ref_objs)
     u = ctx.unit
-    lines = ["fit %s (item units; unit = %.4g studs)" % (ctx.id, u),
+    lines = ["fit %s (item units; unit = %.4g studs)" % (ctx.id, u)]
+    if ctx.frame_from:
+        lines.append("parts box is %s's (the frame source), not this item's parts" % ctx.frame_from)
+    lines += [
              "axis  parts lo..hi (size)            mesh lo..hi (size)             size diff   centre diff"]
     for i, a in enumerate(AXES):
         rs, ms = (r_hi[i] - r_lo[i]) / u, (m_hi[i] - m_lo[i]) / u
