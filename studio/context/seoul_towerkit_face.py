@@ -43,8 +43,11 @@ multiple of keep_every; the two end piers (beside the corners or chamfers) are a
 an odd slot count the last opening is one slot. slots_at returns the openings.
 
 Cuts: spec.cuts holding z, each on the main face (of a block covering z) nearest its midpoint, projected onto that
-face's edge at z; with cuts=True every slot (in a zone, every opening) a cut overlaps reads as stone (the skin snaps a cut to whole piers the same
-way), with cuts=False the cuts are ignored (the designed piers and slots: what shoe placement reads, so a placement
+face's edge at z; with cuts=True every slot (in a zone, every opening) a CUT_STONE cut overlaps reads as stone (the
+skin snaps a cut to whole piers the same way), and a CUT_OPEN cut's stretch, snapped outward to whole slots (in a
+zone, openings) and piers (open_span, the skin's rule), reads EDGE_RECESS depth SLOT_RECESS (the skin's pocket depth:
+the opening's stone reveals); with cuts=False the cuts are ignored (the designed piers and slots: what shoe placement
+reads, so a placement
 never depends on the cuts it produces).
 
 API
@@ -57,16 +60,22 @@ API
         openings) along that main face's edge at z, measured from its first (CCW) point; [] on a chamfer face.
         ValueError when the block doesn't hold z.
     span_at(spec, block_index, z) -> (lo, hi): the span of the block holding z (the frustum rule).
+    open_span(lo, hi, edges) -> (lo, hi): an open cut's stretch lo..hi along a face snapped outward to the
+        stretches between consecutive edges (the face's ends and its slots' edges, ascending) it overlaps by more than
+        EPS; ValueError when it overlaps none.
     section_distance(section, p) -> float: the signed plan distance from p (x, y) to the section's stone, negative
-        inside; a recess edge counts as its recessed line, GLASS_SET behind, closed by its jambs (a point in a slot's
+        inside; a recess edge counts as its recessed line, its depth behind, closed by its jambs (a point in a slot's
         pocket is outside).
-    load_spec(ctx, path) -> TowerSpec: runs the tower module at path and calls its spec(ctx) (SPEC_FN); a missing
-        file raises FileNotFoundError naming it.
-    tower_spec(ctx, tower_key) -> TowerSpec: load_spec of TOWER_MODULES[tower_key] beside this file.
-    face_at(ctx, tower_key, z, *, cuts=True) -> FaceSection: face_section(tower_spec(ctx, tower_key), z).
+    load_spec(ctx, path, *, cuts=True) -> TowerSpec: runs the tower module at path and calls its spec(ctx) (SPEC_FN),
+        or with cuts False its base_spec(ctx) (BASE_SPEC_FN) when it has one, so a placement never runs the cut
+        exporters; a missing file raises FileNotFoundError naming it.
+    tower_spec(ctx, tower_key, *, cuts=True) -> TowerSpec: load_spec of TOWER_MODULES[tower_key] beside this file.
+    face_at(ctx, tower_key, z, *, cuts=True) -> FaceSection: face_section(tower_spec(ctx, tower_key, cuts=cuts), z,
+        cuts=cuts).
     solid_distance(ctx, tower_key, p, *, cuts=True) -> float: section_distance of face_at at p's z (p = (x, y, z)).
     FaceEdge(a, b, normal, kind, depth): an edge a -> b of the section, its outward unit normal, its kind
-        (EDGE_KINDS) and depth (GLASS_SET for a recess, 0 for every other kind).
+        (EDGE_KINDS) and depth (GLASS_SET for a slot's recess, SLOT_RECESS for an open cut's, 0 for every other
+        kind).
     FaceSection(outlines, edges): the section's closed outlines (vertices only where the line turns; a slot reads
         through its edges' depth, not as a notch) and their edges, loop by loop.
     TOWER_MODULES: {tower key: the tower module's file name}.
@@ -103,6 +112,7 @@ EPS = 1e-6   # studs: float noise in plan geometry, far below the smallest part 
 MODULE_RUN_NAME = "seoul_towerkit_face_load"   # the run name a loaded tower module sees (not "__main__")
 
 Span = Tuple[float, float]
+_CutSpan = Tuple[float, float, str]   # a cut along a face's edge: (s0, s1, its kind)
 
 
 @dataclass(frozen=True)
@@ -231,15 +241,26 @@ def cuts_on(spec: SP.TowerSpec, block_index: int, face_index: int, z0: float, z1
     return tuple(out)
 
 
-def _cut_spans(spec: SP.TowerSpec, z: float) -> dict[Tuple[int, int], list[Span]]:
-    """Each cut holding z, as a span along the edge at z of the main face nearest its midpoint, keyed (block, face)."""
-    out: dict[Tuple[int, int], list[Span]] = {}
+def _cut_spans(spec: SP.TowerSpec, z: float) -> dict[Tuple[int, int], list[_CutSpan]]:
+    """Each cut holding z, as a span along the edge at z of the main face nearest its midpoint with its kind, keyed
+    (block, face)."""
+    out: dict[Tuple[int, int], list[_CutSpan]] = {}
     for bi, fi, a, b, cut in _cut_faces(spec, z):
-        out.setdefault((bi, fi), []).append(F.edge_span(a, b, cut.a, cut.b))
+        lo, hi = F.edge_span(a, b, cut.a, cut.b)
+        out.setdefault((bi, fi), []).append((lo, hi, cut.kind))
     return out
 
 
-def _slots(spec: SP.TowerSpec, block_index: int, face_index: int, z: float, cut: list[Span]) -> list[Span]:
+def open_span(lo: float, hi: float, edges: list[float]) -> Span:
+    """lo..hi snapped outward to the whole stretches between consecutive edges it overlaps by more than EPS."""
+    hit = [(e0, e1) for e0, e1 in zip(edges, edges[1:]) if e0 < hi - EPS and e1 > lo + EPS]
+    if not hit:
+        raise ValueError("seoul_towerkit_face.open_span: %r..%r overlaps no stretch of %r" % (lo, hi, edges))
+    return (hit[0][0], hit[-1][1])
+
+
+def _run(spec: SP.TowerSpec, block_index: int, face_index: int, z: float) -> Tuple[list[Span], float]:
+    """A main face's designed slots at z (no cuts; in a zone, its openings) and its length at z."""
     block = spec.form.blocks[block_index]
     lo, hi = span_at(spec, block_index, z)
 
@@ -249,8 +270,13 @@ def _slots(spec: SP.TowerSpec, block_index: int, face_index: int, z: float, cut:
 
     narrow = min(length(lo), length(hi))
     shift = (length(z) - narrow) / 2
-    run = _screen([(s0 + shift, s1 + shift) for s0, s1 in R.slots(narrow)], _keep_every(spec, z))
-    return [s for s in run if not any(c0 < s[1] - EPS and c1 > s[0] + EPS for c0, c1 in cut)]
+    run = [(s0 + shift, s1 + shift) for s0, s1 in R.slots(narrow)]
+    return _screen(run, _keep_every(spec, z)), length(z)
+
+
+def _slots(spec: SP.TowerSpec, block_index: int, face_index: int, z: float, cut: list[_CutSpan]) -> list[Span]:
+    run, _length = _run(spec, block_index, face_index, z)
+    return [s for s in run if not any(c0 < s[1] - EPS and c1 > s[0] + EPS for c0, c1, _kind in cut)]
 
 
 def _keep_every(spec: SP.TowerSpec, z: float) -> int:
@@ -280,9 +306,25 @@ def slots_at(spec: SP.TowerSpec, block_index: int, face_index: int, z: float, *,
     return _slots(spec, block_index, face_index, z, cut)
 
 
+def _recesses(spec: SP.TowerSpec, block_index: int, face_index: int, z: float,
+              cut: list[_CutSpan]) -> list[Tuple[float, float, float]]:
+    """A main face's recessed stretches at z, ascending: (s0, s1, depth), each slot RECESS_DEPTH and each open cut
+    (snapped by open_span, overlapping ones joined) SLOT_RECESS."""
+    run, length = _run(spec, block_index, face_index, z)
+    edges = [0.0] + [e for s in run for e in s] + [length]
+    opens: list[list[float]] = []
+    for lo, hi in sorted(open_span(c0, c1, edges) for c0, c1, kind in cut if kind == V.CUT_OPEN):
+        if len(opens) > 0 and lo <= opens[-1][1] + EPS:
+            opens[-1][1] = max(opens[-1][1], hi)
+        else:
+            opens.append([lo, hi])
+    out = [(s0, s1, RECESS_DEPTH) for s0, s1 in _slots(spec, block_index, face_index, z, cut)]
+    return sorted(out + [(lo, hi, V.SLOT_RECESS) for lo, hi in opens])
+
+
 def _block_pieces(spec: SP.TowerSpec, block_index: int, z: float,
-                  cut_spans: dict[Tuple[int, int], list[Span]]) -> list[_Piece]:
-    """A block's outline at z as pieces: main faces split into pier and slot stretches, chamfers whole."""
+                  cut_spans: dict[Tuple[int, int], list[_CutSpan]]) -> list[_Piece]:
+    """A block's outline at z as pieces: main faces split into pier, slot and open stretches, chamfers whole."""
     shape = spec.form.blocks[block_index].shape_at(z)
     out: list[_Piece] = []
     for fi, ((a, b), kind) in enumerate(zip(_edges(shape.points), shape.kinds)):
@@ -291,11 +333,13 @@ def _block_pieces(spec: SP.TowerSpec, block_index: int, z: float,
             continue
         length = math.dist(a, b)
         at = 0.0
-        for s0, s1 in _slots(spec, block_index, fi, z, cut_spans.get((block_index, fi), [])):
-            out.append(_Piece(_along(a, b, at / length), _along(a, b, s0 / length), EDGE_STONE, 0.0))
-            out.append(_Piece(_along(a, b, s0 / length), _along(a, b, s1 / length), EDGE_RECESS, RECESS_DEPTH))
+        for s0, s1, depth in _recesses(spec, block_index, fi, z, cut_spans.get((block_index, fi), [])):
+            if s0 - at > EPS:
+                out.append(_Piece(_along(a, b, at / length), _along(a, b, s0 / length), EDGE_STONE, 0.0))
+            out.append(_Piece(_along(a, b, s0 / length), _along(a, b, s1 / length), EDGE_RECESS, depth))
             at = s1
-        out.append(_Piece(_along(a, b, at / length), b, EDGE_STONE, 0.0))
+        if length - at > EPS:
+            out.append(_Piece(_along(a, b, at / length), b, EDGE_STONE, 0.0))
     return out
 
 
@@ -545,29 +589,32 @@ def section_distance(section: FaceSection, p: F.Point2) -> float:
 
 
 # ---------------------------------------------------------------------------------------------------- the towers
-def load_spec(ctx: Any, path: Path) -> SP.TowerSpec:
-    """The spec the tower module at path declares (its spec(ctx))."""
+def load_spec(ctx: Any, path: Path, *, cuts: bool = True) -> SP.TowerSpec:
+    """The spec the tower module at path declares: its base_spec(ctx) when cuts is False and it has one, else its
+    spec(ctx)."""
     if not path.is_file():
         raise FileNotFoundError("seoul_towerkit_face: the tower module %s doesn't exist" % path)
-    fn = runpy.run_path(str(path), run_name=MODULE_RUN_NAME).get(SP.SPEC_FN)
+    names = runpy.run_path(str(path), run_name=MODULE_RUN_NAME)
+    name = SP.SPEC_FN if cuts or names.get(SP.BASE_SPEC_FN) is None else SP.BASE_SPEC_FN
+    fn = names.get(name)
     if fn is None:
-        raise ValueError("seoul_towerkit_face: the tower module %s has no %s(ctx)" % (path, SP.SPEC_FN))
+        raise ValueError("seoul_towerkit_face: the tower module %s has no %s(ctx)" % (path, name))
     out = fn(ctx)
     if not isinstance(out, SP.TowerSpec):
-        raise ValueError("seoul_towerkit_face: %s's %s(ctx) gave %r, not a TowerSpec" % (path, SP.SPEC_FN, type(out)))
+        raise ValueError("seoul_towerkit_face: %s's %s(ctx) gave %r, not a TowerSpec" % (path, name, type(out)))
     return out
 
 
-def tower_spec(ctx: Any, tower_key: str) -> SP.TowerSpec:
-    """The spec of tower tower_key, from its module (TOWER_MODULES)."""
+def tower_spec(ctx: Any, tower_key: str, *, cuts: bool = True) -> SP.TowerSpec:
+    """The spec of tower tower_key, from its module (TOWER_MODULES; load_spec)."""
     if tower_key not in TOWER_MODULES:
         raise ValueError("seoul_towerkit_face: %r isn't one of %r" % (tower_key, tuple(TOWER_MODULES)))
-    return load_spec(ctx, HERE / TOWER_MODULES[tower_key])
+    return load_spec(ctx, HERE / TOWER_MODULES[tower_key], cuts=cuts)
 
 
 def face_at(ctx: Any, tower_key: str, z: float, *, cuts: bool = True) -> FaceSection:
     """The section of tower tower_key at z (module docstring)."""
-    return face_section(tower_spec(ctx, tower_key), z, cuts=cuts)
+    return face_section(tower_spec(ctx, tower_key, cuts=cuts), z, cuts=cuts)
 
 
 def solid_distance(ctx: Any, tower_key: str, p: F.Point3, *, cuts: bool = True) -> float:
