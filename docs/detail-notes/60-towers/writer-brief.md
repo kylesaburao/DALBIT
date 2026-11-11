@@ -21,7 +21,7 @@ every backup**. b2 fills each `<...>` at release. Without the release line fille
   | a1 | `Workspace.DalbitDistrict` | 107,453 (confirm) | `<a1 kit>` |
   | a2 | `Workspace.DalbitContext` without its SkyGarden | `<a2 live>` | `<a2 kit>` (the spawn result; it builds no garden) |
   | b | `DalbitSeoul.Site` | 17,716 (confirm) | `<Site kit>` |
-  | c | `DalbitSeoul.Below` | `<read at turn start>` | `<Below kit>` |
+  | c | `DalbitSeoul.Below` | 23,085 (confirm) | `<Below kit>` |
   | d | `DalbitSeoul.Stadium` | 16,829 | `<Stadium kit>` |
   | e | `DalbitSeoul.Towers` | 70,475 | `<Towers kit>` |
   | f | `DalbitSeoul.Roof` | 55,685 | `<Roof kit>` |
@@ -65,8 +65,9 @@ every backup**. b2 fills each `<...>` at release. Without the release line fille
 - **The stamps:** read `BuildVersion_Site` and `BuildVersion_Below` on `Workspace.DalbitSeoul`. Map each to its commit
   with `git log --full-history --reverse --format=%h -S'version = "<value>"' origin/main --
   studio/context/SeoulPlan.luau`; `--full-history` is needed, or a version made on a side branch isn't found. Site is
-  expected at d4f7db12a036, made by 088fdbdc8 and live from main e23736d9 (`docs/builders/b3.md`). If Below's commit
-  isn't ed27c03b, run `python3 studio/context/seoul_plan_diff.py <its sha> <REGEN_SHA> --section Below --chunks`
+  expected at d4f7db12a036, made by 088fdbdc8 and live from main e23736d9 (`docs/builders/b3.md`). Below read
+  dd17f0bee30e on 2026-11-11 (a studio-reader), made by 25ce7c90c (brief 52 item 1), an ancestor of ed27c03b; no
+  seoul_below* file changed between them. Since Below's commit isn't ed27c03b, run `python3 studio/context/seoul_plan_diff.py <its sha> <REGEN_SHA> --section Below --chunks`
   yourself (offline, read-only) and add `git log --oneline <its sha>..ed27c03b -- studio/build studio/context` to turn
   c's expected diff: SeoulBelow, SeoulParts, SeoulRows, SeoulRowsRead, SeoulNames and Context commits.
 - **No old backups:** check that ServerStorage holds no `DalbitDistrict_Pre5o`, `DalbitContext_Pre5o`,
@@ -155,7 +156,7 @@ Each turn's route and expected changes are in deploy.md's turn sections. Only wh
 
 ## Report
 
-- At each turn's end, add one line to `<REPORT_PATH>`: the turn, the root, the new stamp (Seoul), live, kit and after,
+- At each turn's end, add one line to `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b2-60fold/docs/detail-notes/60-towers/turn-log.md` (untracked until b2 commits it): the turn, the root, the new stamp (Seoul), live, kit and after,
   the trial diff against the expected diff, each gate, the backup name, and the console.
 - Your final message, at most twelve lines:
   - the new BuildVersion stamps;
@@ -164,7 +165,7 @@ Each turn's route and expected changes are in deploy.md's turn sections. Only wh
   - Below's and Site's stamp commits;
   - anything outside an expected diff, with its evidence;
   - where you stopped, if you stopped.
-- Write records (sums) into b2's worktree `<B2_WORKTREE>`. Don't commit.
+- Write records (sums) into b2's worktree `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b2-60fold`. Don't commit.
 
 ## The expected diff (main commits since each root's live build)
 
