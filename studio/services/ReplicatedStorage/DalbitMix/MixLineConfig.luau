@@ -6,12 +6,14 @@
 --   Prompt  Distance (studs the console prompt shows from), PartSize (the invisible part the prompt hangs on, a cube's side),
 --           HoldSeconds (0: a press)
 --   Notice  Seconds (how long a refusal's words, such as UNLOCK, show to the player)
+--   SetWord Seconds (how long a finished turn's set word, with its REJOIN LINE button, shows to the DJ)
 --   Rate    ActSeconds (the gap between one player's takes, votes, accepts, declines and leaves of the decks)
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLineConfig. Tested through the server's tests/mix_line.luau.
 export type MixLineConfig = {
 	Tick: { Seconds: number },
 	Prompt: { Distance: number, PartSize: number, HoldSeconds: number },
 	Notice: { Seconds: number },
+	SetWord: { Seconds: number },
 	Rate: { ActSeconds: number },
 }
 
@@ -23,6 +25,7 @@ local MixLineConfig: MixLineConfig = {
 		HoldSeconds = 0, -- JOIN, LEAVE and TAKE THE DECKS are single presses
 	}),
 	Notice = table.freeze({ Seconds = 3 }), -- as long as the vote's result words (MixConfig.Vote.ResultSeconds)
+	SetWord = table.freeze({ Seconds = 15 }), -- long enough to read the word and decide to rejoin
 	Rate = table.freeze({ ActSeconds = 0.5 }), -- a deliberate press, well under a double click, and no flood
 }
 

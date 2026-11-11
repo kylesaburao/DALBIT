@@ -23,6 +23,7 @@
 -- ModuleScript at ServerScriptService.DalbitMix.MixLineApply. Tested through tests/mix_line.luau.
 local MixConfig = require("../../ReplicatedStorage/DalbitMix/MixConfig")
 local MixJudge = require("../../ReplicatedStorage/DalbitMix/MixJudge")
+local MixLineConfig = require("../../ReplicatedStorage/DalbitMix/MixLineConfig")
 local MixLineNames = require("../../ReplicatedStorage/DalbitMix/MixLineNames")
 local MixLineRules = require("../../ReplicatedStorage/DalbitMix/MixLineRules")
 local MixNames = require("../../ReplicatedStorage/DalbitMix/MixNames")
@@ -188,6 +189,9 @@ local function onTurnEnd(ctx: Ctx, event: Event, now: number, more: { Event })
 	local renewed: { [number]: boolean } = {}
 	for _, id in members do
 		earned[id] = ctx.earns[id] == true
+		if word ~= nil then
+			ctx.sets[id] = { word = word, endsAt = now + MixLineConfig.SetWord.Seconds }
+		end
 		if word == SetWord.GreatSet or word == SetWord.GoodSet then
 			payGoodSet(ctx, id, word)
 		end

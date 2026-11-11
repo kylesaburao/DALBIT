@@ -14,7 +14,7 @@
 --   Strip    -- the attribute keys on that Configuration: what every listener in the hall sees (OnDecks, Next, CanSkip, VoteText,
 --               VoteEndsAt, Result, ResultEndsAt)
 --   Mine     -- the Player attribute keys each player sees of themself (State, Place, Action, CalledEndsAt, CanVote, Invite,
---               InviteEndsAt, Notice)
+--               InviteEndsAt, Notice, SetWord, SetWordEndsAt)
 --   Action   -- what the console prompt does for a player: Join, Leave, Take (None for a player on the decks)
 --   Bus      -- the BindableEvents under ServerStorage.<Folder>: SetRated (player, set word, zone) and Crowd (rating word)
 --   Console  -- the runtime prompt's instance names under Workspace: Folder, Part, Prompt
@@ -114,6 +114,8 @@ local Mine = table.freeze({
 	Invite = "MixLineInvite",
 	InviteEndsAt = "MixLineInviteEndsAt",
 	Notice = "MixLineNotice",
+	SetWord = "MixLineSetWord",
+	SetWordEndsAt = "MixLineSetWordEndsAt",
 })
 local Action = table.freeze({ Join = "Join", Leave = "Leave", Take = "Take", None = "None" })
 local Bus = table.freeze({ Folder = "DalbitMix", SetRated = "SetRated", Crowd = "Crowd" })
