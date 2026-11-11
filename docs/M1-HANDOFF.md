@@ -1,65 +1,67 @@
-# Monetization director handoff (brief 61; paused 2026-11-11)
+# Gameplay director handoff (brief 61; live state 2026-11-11)
 
-The session m1 directed brief 61 (`docs/prompts/61-monetization.md`, items 1 to 58: the user's answers, the work items
-and m1's decisions) alongside director-1 (brief 60). The user paused everything on 2026-11-11. This file is the whole
-state needed to resume brief 61 in a fresh session: start fresh builders by area (never by the names below, which are
-ephemeral) from their area files.
+The session "gameplay" directs player gameplay and the DJ (brief 61, `docs/prompts/61-monetization.md`, items 1 to 95)
+beside director-1 (session k-bbq-roblox-5c, socket uds:/tmp/cc-socks/31275.sock), who owns every rojo serve, the main
+auto-pull, MOONLIGHT build turns, checkout moves and show-data regenerations. Through director-1 only: SeoulPlan or
+show-data regenerations, ranges where a folder vanishes, default.project.json, MOONLIGHT turns, test-place moves. Docs- and
+code-only merges go straight to main. No status pings.
 
-## Areas and area files
+## Places
 
-| Area | Area file (main) | Owns |
-|---|---|---|
-| Store, MOON, shop, shifts and roles, DJ decks, front jobs, mesh runtime switch, profile hooks | `docs/builders/mb1.md` (64d6c7173) | `DalbitProfile`, `DalbitWork`, studio/player store and photo pieces, sky and club moment entries, VIP booth hold |
-| Retention and goals, NEW IN SHOP, boutique spare anchors, MIX, THE LINE, TABLESIDE GRILL | `docs/builders/mb2.md` (838272326) | `DalbitGoals`, `DalbitMix`, Line and Tableside modules, brief 61's DalbitFood and studio/npc edits |
-| Cosmetic meshes (Blender pipeline) | `docs/builders/mb3.md` (ae53ebc85) | `tools/meshes`, `CatalogueMeshes.luau` |
+- TestPlace (34874, placeId 135283198056591): g1's, at 0c4653066.
+- TestPlace4 (34876, placeId 132261704591630): g2's, at 1852fb6de.
+- TestPlace2: back with director-1. Studio's Assistant MCP permissions there (and per game): Connect to the internet on,
+  allow list `127.0.0.1:8791` (host and port; `ops/studio-mcp.md`). They don't reach Play's Server datamodel, so the
+  band-logger relay runs as an ordinary Script, deleted after, unsaved; the user's yes is per run (current yes: the three
+  candidate tracks in TestPlace4).
 
-## Live on main (synced to MOONLIGHT by Rojo; nothing Play-tested yet, no test place was open)
+## Builders (background `builder` subagents of this session; restart from the area files if the session is new)
 
-- The store: passes, products, MOON packs and gifts, multipliers, moments queue, STORE tab, photo extras, VIP set and the
-  premium line (696ed198 and follow-ups). Every Kit.Store id is nil, so Robux rows show unavailable.
-- Player shifts with every role's jobs, the 2-minute front guest floor, ranks, TEAM, role locks, the hall and ECLIPSE
-  decks with HYPE (3fc0bf73); the coat-rail fix (b04d2f3a); MIX seams (4dd0da09, e725df8d).
-- Retention: FIRST NIGHT, GOALS, NIGHTS OUT, set rewards, WITH FRIENDS, INVITE, and the four NEW IN SHOP items
-  (37d0a501c).
-- TABLESIDE GRILL's offline part (30afb04d9), the GRILL MASTER producer (0d03f9c95), the district_plan.py sold-count and
-  catalogue_field fixes (821e513de; DistrictPlan.luau unchanged).
-- The mesh runtime switch (53e5e5f0) and CatalogueMeshes for all 57 cosmetics, ids null (3ea3fb607).
+- **g1** (area file `docs/builders/mb1.md`): store, MOON, shifts, DalbitWork, DalbitProfile, now also studio/sound's
+  Playlists.hand/release, Handed_, MusicSync, staff verbs, RoomAt for the DJ. In flight: g1-playfix (confetti ECLIPSE
+  detection, cook-offer stall, NPC ticket payload, grillStaff, GrillFor take). Then: ask director-1 to move TestPlace and
+  TestPlace4, one fresh playtest for item 37's not-run items (other roles, ranks, TEAM, coat rail) and THE LINE/TABLESIDE
+  re-run (FRY/FLIP, full staff visit, rush off), plus a top-of-screen capture of the TopStack pills (2fdb32550) for the
+  user. Then the DJ seams in DalbitWork (DeckHooks seat/unseat Outcome/job/active/may/claimHall/line/remove, Forfeit).
+- **g2** (area file `docs/builders/mb2.md`): retention, THE LINE, TABLESIDE (live), DalbitMix (the DJ build). In flight:
+  the DalbitMix contract candidate (branch g2-contract); two playtests in TestPlace4, one at a time: the band log of three
+  MusicDj candidates (Terrace After Dark 105297737079379, Midnight Smoke & Rhodes 133761858829355, Velvet Current
+  140205537956288) and the key-lock retest in real key-lock mode (speed s, pitch 1/s, make-up gain). Then: MixJudge,
+  MixBeat, MixLine, MixDecks, Mix.server, MixAudio. The client panel waits for cdj-designer's boards.
 
-## Paused, not merged
+## Design agents running (Opus, background; their final reports come to this session)
 
-- **MIX** (item 52, superseded in design by item 59): `origin/mb2-mix` at b4de46958, WIP; reuse what fits after the redesign. Remaining: the downward rebaseline for its 14 new files, one
-  gate run, the which_suites list, the folder check, the merge; then mb1's area switches `FrontJobs.onPad` to
-  `MixRules.landed`.
-- **Boutique spare anchors** (item 53): `origin/mb2-boutique` c8e30dcef rides director-1's brief 60 District turn (b2's
-  train). director-1 tells the monetization director when it is live.
+- **cdj-designer** (item 94): Pioneer and Serato design language for the DJ panel and the hall booth gear, 2100 Seoul;
+  research, redesigned boards in scratchpad `djui2/project/`, booth proposal `cdj-booth.md`, own judge loop to A-.
+  Then: publish to the DJ canvas https://claude.ai/artifact/QMFyyPeTZzkTCGR9cTu6dx, ask the user its questions (hot cue
+  pads), send g2 the boards; the booth gear is a Build change at a MOONLIGHT turn through director-1.
+- **moon-designer** (item 83): the wide MOON panel with 3D previews, boards in scratchpad `moonui/project/`, own judge
+  loop; fed by ui-research (`roblox-panels-research.md`). Then: publish a new canvas, ask the user, g1 builds (ui-loop
+  stages 3 and 4).
+- **mech-designer** (item 88): tool-based job gameplay (knife on meat, tray for drinks), proposal `mech-design.md`, own
+  judge loop; fed by mech-research (`mech-research.md`). Then: the user's questions (host leads parties? two tickets per
+  tray? all back-bar items as world targets?), then g1/g2 rework.
+(Scratchpad: /private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/.)
 
-## Next, in order
+## Settled this session (brief 61 items 59 to 95)
 
-1. **The user's uploads** (`USER_REQUIRED_ACTIONS.md` "Ready now"): 7 passes, 17 products, 3 animations, 265 mesh files
-   in `/Users/kyle/Documents/MOONLIGHT/uploads/cosmetics-*`. Relay the ids: passes and products to Kit.Store, animations
-   to the SKY STEP and FLOAT catalogue and DanceBeats entries (mb1's area), mesh ids to `tools/meshes/ids.json` and a
-   CatalogueMeshes regeneration (mb3's area; its file says how to rebuild the manifests if the scratchpad is gone).
-2. **The player DJ redesign first** (brief 61 item 59, the user after the pause: a CDJ-style mixing tool, not a fixed
-   timing game; good mixes are rewarded). Run its design round with the user before building; `origin/mb2-mix` is not
-   merged as it is. Then THE LINE runtime and the tableside staff paths (seams agreed between the two areas, THE
-   LINE first), then the hall band-log run in TestPlace2 on director-1's loan (HttpEnabled on for that run only).
-3. **Item 37** when a test place opens: the icon renders for every pass and product, and one Play run on a fresh Sonnet
-   playtest subagent from the checklists in mb1.md and mb2.md (test purchases, a scripted second participant for gifts,
-   moments, booths, photo rows, a shift in each role, the decks and MIX, the meshes, the coat rail).
-4. Monthly NEW IN SHOP batches (item 46): the monetization director briefs four items a month.
-5. At brief close: the answer check table at the end of brief 61 (`docs/ops/briefs.md`).
+The player DJ: hall first, full CDJ set, SYNC tempo only with key lock, 3-song turns, DJ line, majority SKIP DJ vote, back
+to back (anyone; pay with the DJ unlock), a good blend pays a JOB, a completed turn pays SHIFT, ratings DJ only,
+HEADPHONE, RGB waveform colours (palette exception, DJ waveforms only), phone tabs under 500 tall or 700 wide, fine tempo
+buttons on touch. Spec `docs/detail-notes/61/dj-workflow.md`, approved boards `docs/detail-notes/61/dj-ui/`. MusicDj is
+replaced (item 95): its Kit.Sound change stays on a branch; director-1 folds it into b2's show-data regeneration if ready
+in time, else after the tower deploy; never merge it ourselves. 18+ design for adults (item 76). THE LINE decisions 74,
+75. ON SHIFT pill goal for the current role on a second line, PERFECT DISHES counter only, TopStack (84 to 87). The UI
+loop is `docs/ops/ui-loop.md`.
 
-## Decisions m1 made for the user to overrule (also in brief 61)
+## Waiting on the user
 
-Multipliers on play only (halves up; DAILY, VISIT, TEAM count as play; never goals, rank-ups, milestones, packs, gifts);
-PolicyService hides Robux gifting where paid trading isn't allowed; paid consumables never refused after the charge;
-STAFF use every item and role; the ECLIPSE deck is taken back for events; the REQUEST GRILL chip in its own row;
-tableside IdleSeconds 60; the GREAT SETS stats row; MIX pips in the house ring roles; the boutique wordmark plate
-narrows to 7 studs and empty spare spots are hidden.
+- Uploads (`USER_REQUIRED_ACTIONS.md` "Ready now"), now with the 24 icons in `uploads/icons-61/`.
+- Picking the MusicDj replacement once the three are measured.
+- The designers' questions as their loops finish.
 
-## Traps (learned the hard way)
+## Traps
 
-- `Catalogue.Slots` must stay one statement and StyLua must never run over all of Catalogue.luau or Kit.luau
-  (district_plan.py reads them; the regex is now line-break-proof at 821e513de, but keep the rule).
-- The club's saved show data hashes 183 input files (NpcNames.luau, StaffLines.luau among them): never edit them.
-- Show the user renders by opening them in Preview, once, when a job is fully rendered; one upload request per job.
+- `Catalogue.Slots` stays one statement; never StyLua whole Catalogue.luau or Kit.luau.
+- Never edit the 183 show-data-hashed files (`numerics_manifest.json`); a file in `studio/club/client/Show/` is hashed too.
+- Show renders in Preview once per finished job; one upload request per job.
