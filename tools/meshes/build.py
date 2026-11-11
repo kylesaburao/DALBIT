@@ -1,7 +1,7 @@
 """Driver: renders and exports the cosmetics' meshes. Run inside Blender (tools/meshes/README.md):
 
     blender --background --factory-startup --python tools/meshes/build.py -- \
-        --items id1,id2 --specs <specs.json> --out <dir> [--render] [--export] [--tex-size 512]
+        --items id1,id2 --specs <specs.json> --out <dir> [--render] [--export] [--tex-size 512] [--upload <dir>]
 """
 import argparse
 import importlib
@@ -34,6 +34,9 @@ def parse():
     ap.add_argument("--render", action="store_true", help="turnaround PNG and fit report")
     ap.add_argument("--export", action="store_true", help="bake maps, FBX per mesh, manifest, upload list")
     ap.add_argument("--tex-size", type=int, default=DEFAULT_TEX_SIZE, help="atlas side in px (512 or 1024)")
+    ap.add_argument("--upload", help="folder to fill with only the files to upload (FBX, PNG, upload_list.md/.tsv) "
+                                     "from every item exported under --out")
+    ap.add_argument("--items-dir", help="an extra folder of item modules (a throwaway test item), searched first")
     ap.add_argument("--ids", default=IDS_FILE, help="ids.json (upload name -> id, null until filled)")
     return ap.parse_args(argv)
 
@@ -59,9 +62,12 @@ def build_item(item_id, specs):
 
 def main():
     a = parse()
+    if a.items_dir:
+        import items
+        items.__path__.insert(0, os.path.abspath(a.items_dir))
     specs = json.load(open(a.specs))
     os.makedirs(a.out, exist_ok=True)
-    for item_id in a.items.split(","):
+    for item_id in (a.items.split(",") if a.render or a.export else []):
         d = os.path.join(a.out, item_id)
         os.makedirs(d, exist_ok=True)
         ctx, refs, objs = build_item(item_id, specs)
@@ -80,12 +86,15 @@ def main():
             for o in objs:
                 if o["kind"] == KIND_TEXTURED:
                     maps[o.name] = bake.bake_object(ctx, o, a.tex_size, d)
-            m = export.export_item(ctx, objs, maps, d, a.tex_size)
+            m = export.export_item(ctx, objs, maps, d, a.tex_size, os.path.join(a.out, bake.SWATCH_DIR))
             for mesh in m["meshes"]:
                 print("exported", mesh["file"], "tris", mesh["triangles"], "box", mesh["box_size"], "centre",
                       mesh["box_centre"], "reimport_ok", mesh["reimport_ok"], "err", mesh["reimport_error_studs"])
     if a.export:
         export.write_batch(a.out, a.ids)
+    if a.upload:
+        rows = export.write_upload_folder(a.out, a.upload)
+        print("upload folder", a.upload, "files", len(rows))
     print("DONE")
 
 

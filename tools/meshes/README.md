@@ -19,7 +19,7 @@ The default reads everything at git ref `mb1-parts` (the VIP set, the premium li
 ## 2. Render and export
 
     blender --background --factory-startup --python tools/meshes/build.py -- \
-        --items id1,id2 --specs <dump.json> --out <dir> [--render] [--export] [--tex-size 512]
+        --items id1,id2 --specs <dump.json> --out <dir> [--render] [--export] [--tex-size 512] [--upload <dir>]
 
 - `--render`: `<out>/<item>/turnaround.png` (the mesh from front, three-quarter, side, back and top three-quarter on the
   house black, over a PARTS row of the parts reference from front and three-quarter, with the item name, triangle
@@ -27,11 +27,15 @@ The default reads everything at git ref `mb1-parts` (the VIP set, the premium li
 - `--export`: per textured mesh, only the maps it asks for baked (Cycles CPU, one atlas per mesh, `--tex-size` px),
   one FBX per mesh object, `manifest.json`, and under `<out>` the batch files `upload_list.tsv` / `upload_list.md` (one
   row per FBX and PNG: upload name, type, file, item, blank id) and `tools/meshes/ids.json` (`--ids` to change it):
-  upload name -> id, null until filled; filled ids are kept on later runs.
+  upload name -> id, null until filled; filled ids are kept on later runs (a swatch already filled keeps its id).
+  The list is one per `--out` dir, covering every item exported there, deduplicated by upload name.
+- `--upload <dir>`: fills a folder with only what the user uploads: every FBX and PNG listed for `--out` (flat) plus
+  `upload_list.md` / `.tsv` (file column = bare file name). No manifests, no renders.
+- `--items-dir <dir>`: an extra folder of item modules searched first (a throwaway test item outside `items/`).
 - Run anything over a minute in the background with a log.
 
 Output per item (`<out>/<item>/`): `<Mesh>.fbx`, `<Mesh>Color.png` (and `Normal`, `Roughness`, `Metalness` if asked),
-`manifest.json`, `turnaround.png`, `fit.txt`. Per mesh the manifest holds `name, kind, file, maps, triangles, box_size,
+`manifest.json`, `turnaround.png`, `fit.txt`. Per mesh the manifest holds `name, kind, file, maps` (per map kind: `upload` name, `file` relative to the item folder, `shared`), triangles, box_size,
 box_centre` (item units, in the item's frame: Roblox puts an uploaded MeshPart's origin at its box centre) and, for a
 glow mesh, `glow_finish`. The export re-imports each FBX and records the box error (`reimport_ok`).
 
@@ -54,6 +58,10 @@ name differs from the spec id). `ctx` (`lib/ctx.py`) gives `pieces`, `worn_piece
 
 - `textured`: exported with maps. `maps=` picks them (default colour only; add normal, roughness, metalness only when the
   look needs them: each is a separate upload). `ctx.high(obj, high_obj)` bakes the normal map from a high-detail object.
+  `uniform={MAP_METALNESS: 1.0, MAP_ROUGHNESS: 0.3}` (not also in `maps`) gives a roughness or metalness that is one
+  value over the whole mesh: not baked; the export points the mesh at a shared 4x4 swatch PNG named by kind and whole
+  percent (`SwatchMetalness100`, `SwatchRoughness030`, under `<out>/swatches/`), uploaded once for every mesh with
+  that value and listed once with item `shared`. Roblox resamples a map over the whole UV, so a tiny uniform image is exact.
   UVs the item makes are kept; else smart UV.
 - `glow`: exported with no maps; the game sets its colour or glow at run time (pieces with an fx or a lit finish such as
   LitTip, SignalGlow, VisorEdge, Neon). `glow_finish=` names the finish.

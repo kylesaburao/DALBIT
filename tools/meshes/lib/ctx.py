@@ -58,15 +58,21 @@ class Ctx:
     def material(self, finish_name):
         return materials.for_finish(finish_name, self.specs)
 
-    def tag(self, obj, kind, maps=None, glow_finish=None):
+    def tag(self, obj, kind, maps=None, glow_finish=None, uniform=None):
         """Marks a mesh object for the pipeline. kind: KIND_*. maps (textured only): which maps to bake, default
-        colour only; ask for normal, roughness or metalness only when the look needs them. glow_finish (glow only): the
-        finish name the game colours it with."""
+        colour only; ask for normal, roughness or metalness only when the look needs them. uniform (textured only):
+        {map kind: value 0..1} for a roughness or metalness that is one value over the whole mesh: not baked, the
+        export points it at a shared swatch PNG uploaded once for every mesh that uses that value. glow_finish (glow
+        only): the finish name the game colours it with."""
         assert kind in KINDS, kind
         obj["kind"] = kind
         if kind == KIND_TEXTURED:
             obj["maps"] = list(maps or DEFAULT_MAPS)
             assert all(m in MAPS for m in obj["maps"]), obj["maps"]
+            uni = dict(uniform or {})
+            assert all(m in (MAP_ROUGHNESS, MAP_METALNESS) and m not in obj["maps"] and 0 <= v <= 1
+                       for m, v in uni.items()), uni
+            obj["uniform"] = uni
         if kind == KIND_GLOW:
             assert glow_finish, "a glow mesh names its finish"
             obj["glow_finish"] = glow_finish
