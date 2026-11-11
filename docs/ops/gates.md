@@ -41,8 +41,8 @@ reason outside the task goes in the script's `KNOWN` table with the reason
 (printed `KNOWN`, not failing the run) until its fix lands. Suites run in
 parallel on one machine-wide pool of thread slots, `/private/tmp/moonlight-full-suite.lock`
 (`studio/gates/machine_lock.py`): 2 slots per core over CPU cores minus 2 ("What I intended was
-MAX_CPU_CORES - 2 parallel "threads" could be happening at the same time", the user,
-2026-11-01; doubled by "Increase the builder lock limit to 2x what it is now", the luau checkers, the user,
+MAX_CPU_CORES - 2 parallel "threads" could be happening at the same time, instead of an insane 1 thread at a given
+time", the user, 2026-11-01; doubled by "Increase the builder lock limit to 2x what it is now", the luau checkers, the user,
 2026-11-02), shared by every worktree and taken with `fcntl.flock`, so a killed run frees
 its slots. One slot is one running heavy process: each suite process (full and `--only`
 runs alike), the code-quality gate's one-shot sourcemap and each of its luau-lsp

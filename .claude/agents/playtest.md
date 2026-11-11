@@ -33,9 +33,8 @@ Don't work around it or carry on with the other items.
 - Every `execute_luau` call stays short, a few seconds at most. Never put a long `task.wait` inside a call.
 - For anything that unfolds over minutes (a visit, a set, an NPC evening), install a server-side recorder
   that logs events with timestamps, then read it back with short calls.
-- Wait outside Studio with a background Bash command or a Monitor. Every Monitor ends itself (on a DONE line
-  or a condition), never a bare `tail -f`.
-- Never block the foreground: no `sleep`, no `until` or `while` wait loops, no `pgrep` loops.
+- Wait outside Studio with a background Bash command or a Monitor that ends itself (a DONE line or a condition),
+  never a bare `tail -f`. Never block the foreground: no `sleep`, wait loops or `pgrep` loops (BUILDER.md "Runs and waits").
 - Force rare events from a server script (a visit, an order, a flare-up) rather than waiting for chance.
 - Two-player checks use a scripted second participant. Never ask the user to play.
 - Music position (`TimePosition`, `TrackStart`) is server-side: skip or seek from a server script or the STAFF

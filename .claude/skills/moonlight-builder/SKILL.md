@@ -14,7 +14,7 @@ Read `docs/HANDOFF.md`, then `docs/BUILDER.md` (its process rules override every
   run, with a short checklist brief. Never use a continued prep agent, general-purpose or Opus.
 - Run a Play test only where offline tests can't show the result.
 - No captures or look-check rounds unless the user asks.
-- Never block. Long suites and gates run in the background with a log and a Monitor that ends itself on DONE or the process's exit (never a bare `tail -f`). No inline `sleep` and no `pgrep` loops. In Studio, no long `task.wait` inside `execute_luau`: record over time and read back with short calls.
+- Runs and waits (`docs/BUILDER.md`): a long run is its own background job with a log ending `DONE exit N`; wait with `mwait <log> <pid> <deadline>`. No `sleep`, wait loops or polling. In Studio, no long `task.wait` inside `execute_luau`.
 
 **Code quality** (`docs/ops/rules.md` "Code quality")
 - **Code changes run on an `implementer` subagent** (`subagent_type: "implementer"`, `.claude/agents/implementer.md`), one per sub-task, briefed with scope, worktree, branch, owned files and contract. It enforces these rules and the gate.

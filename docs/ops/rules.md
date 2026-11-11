@@ -501,7 +501,7 @@ naming the rule and the allowed route:
   `studio/`. Allowed: `places.sh move` (the director), MCP source writes, and every git command in your own worktree.
 - **Seoul plan runs** (BUILDER.md "Seoul plan runs"): `seoul_plan.py` piped through `head` or `tail`, and a second full
   run (not `--only`) while one is running (found with `ps`; the reason gives its pid).
-- **Long runs in the foreground** (BUILDER.md "Never block on long runs"): a full `run_suites.py` (no `--only`), a full
+- **Long runs in the foreground** (BUILDER.md "Runs and waits", "Never block on long runs"): a full `run_suites.py` (no `--only`), a full
   `seoul_plan.py`, the gate (other than `--self-test`) or `tools/land.sh` without `run_in_background`.
 - **HttpEnabled** ([adding-music.md](adding-music.md) step 3): `execute_luau` code that sets `HttpEnabled` to anything
   but `false`. The one exception is the band-logger playtest in TestPlace2, whose code carries the marker comment

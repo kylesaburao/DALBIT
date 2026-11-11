@@ -40,11 +40,13 @@ other sections:
   (`python3 studio/gates/run_suites.py --only <name>`) from the worktree's root, and check each file you changed with
   the gate's per-file tools: `luau-lsp analyze --formatter=plain --defs=<repo>/tools/luau/globalTypes.None.d.luau
   <file>`, `selene <file>` and `stylua --check <file>`. They must show no new diagnostic; a new file shows none.
-- Long runs go in the background with a log, watched by a Monitor that ends itself on the `DONE` line or the
-  process's exit. Never block the foreground: no `sleep`, no `until` or `while` wait loops, no `pgrep` loops, no
-  bare `tail -f`.
-- **No polling while you wait** (the user, 2026-11-02: "your agent has been wasting tokens like crazy polling 20 times with spam like 'echo w'"): once a run's Monitor is armed, make no call just to pass time or check on it: no `echo`, no status or `ps` checks, no re-reading its log, no second Monitor on the same run, no restarting a run that is still going. The Monitor's FAIL or DONE event wakes you; until then do other work or end your turn. Ending your turn does not end your run: a background job or Monitor that finishes resumes you (an implementer that believed otherwise spent about 80 calls waiting, the user, 2026-11-02). If you doubt that, hand back at once with the run's log path and what to read in it; never keep a turn alive with no-op calls, since each one re-sends the whole conversation. Never edit code a running job will read while you need its result. If a run is still pending when your work is done, hand back with its log path and pid, and say what line ends it; your builder waits on it (docs/BUILDER.md "No polling while you wait").
-- A long run is its own Bash `run_in_background` job writing a full log that ends on a DONE line, with its pid noted, so it outlives whoever started it (a run inside a helper's Monitor dies with the helper, b3, 2026-11-11). Watch it with a wait that ends on DONE or the pid's exit (`mwait <log> <pid> <deadline>` as its own Bash `run_in_background` job: it exits 0 on the log's `DONE exit N` line, 3 when the pid is gone without one, 4 at the deadline; docs/BUILDER.md "A run is its own background job"), never on the log alone, with the shortest timeout that covers the run. Hand-written `until` wait loops on a run's log or pid are no longer allowed. Never stop a run just to hand back: hand back with its log and pid. Report a held lock or a run needing a stop to your parent with its pids at once (docs/BUILDER.md "A run is its own background job").
+- **Runs and waits** (`docs/BUILDER.md` "Runs and waits"): short single-file checks run inline. A long run is its own Bash `run_in_background` job,
+  `<job> > <log> 2>&1; echo "DONE exit $?" >> <log>`, with its pid noted; wait on it with `mwait <log> <pid> <deadline>`
+  as its own background job (it ends on the DONE line, the pid's exit or the deadline). No `sleep`, no `until`, `while`
+  or `pgrep` loops, no bare `tail -f`, and no call just to pass time or check on a run: ending your turn does not end
+  your run, and the wait resumes you. Never edit code a running job will read while you need its result. Before you
+  hand back, stop every wait you started; never stop a run to hand back: give its log path and pid and say what line
+  ends it, and your builder waits on it. A held lock, or another agent's run that needs stopping, goes to your parent with its pids.
 - Your builder's gate run must pass on your code: if it fails, you fix the code. **Gate tampering is forbidden**
   (CLAUDE.md; the list is `docs/ops/rules.md` "No working around the gate", and the hook denies the routes): never
   touch the baseline or `--allow-raise`. If you can't meet a count, stop and report why.
