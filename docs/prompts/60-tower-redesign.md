@@ -314,6 +314,14 @@ show the three stone towers round the drum from the arrival, from above and NEED
     at the floor deck (1,988 to 2,000) and resume over the ceiling deck (2,068 to 2,080), so each opening is two slots
     and a pier wide; the corner and chamfer piers stay. The glass sits flush, the dark bronze X screens behind it, the
     slab edges across as spandrels.
+  - **MOONLIGHT slots in naturally** (the user: "Keep the massing structure and rotation profile. Moonlight slots
+    naturally into the structure with its own facade section that blends seemlessly. Don't blindly copy over the old
+    moonlight facade - adjust where required for natural fit"). GUST keeps the massing's blocks and their 30-degree
+    turns. The junction's infill is MOONLIGHT's own facade language (studio/build/Build/Facade.luau: glass bays with
+    sill, head and mullions, the kinetic fins) re-made for GUST: bays sized to GUST's openings between the through
+    piers, in the towers' palette (dark bronze frames and fins, smoked glass), flush with block 4's face, meeting the
+    piers and block 3's band with no gap or ledge. Nothing is copied that doesn't fit: the X screens stay only where
+    they read with the bays.
 - **GUST's junction is MOONLIGHT's full storey** (the user: "Full 92"): 1,988 to 2,080, its floor on MOONLIGHT's floor
   level; block 4 starts above it. This replaces item 15's 2,000 to 2,045.
 - **The terrace is rebuilt on the collar's top** (the user: "Rebuild on the collar top"): a 25-wide ledge at 67 round
