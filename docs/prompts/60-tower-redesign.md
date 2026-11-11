@@ -178,6 +178,10 @@ show the three stone towers round the drum from the arrival, from above and NEED
 - **Nobody waits on a sha** (the user: "Expedite with parallelization where possible"). Every piece, tower module and
   site step starts now against kit.md's names on a stub commit, dropped at the rebase. Each builder runs its helpers in
   parallel up to its cap; no step waits on another builder's helper.
+- **Expedite again** (the user: "Please continue to expedite"; the director's calls): the sample bay is dropped, since
+  the user chose the colours from a swatch and judges the whole towers from their captures; b2 opens the train branch
+  now and merges each piece as it passes, not at the end; the regeneration is rehearsed offline on the train as soon as
+  all three towers are on it.
 - **Through to the final build** (the user: "progress to final build"): the sample bay no longer gates anything. It
   still goes up, and its captures go to the user, but the towers, the one regeneration, the Play and the MOONLIGHT
   turns proceed without waiting for its acceptance; colour or detail changes from the user land afterwards as Kit
