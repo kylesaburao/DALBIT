@@ -7,14 +7,15 @@ Units: plan studs, z above the street. Outlines are counter-clockwise. Cuts are 
 (seoul_towerkit_spec.Cut: plan points a and b on a main face, z0 <= z < z1).
 
 API
-    shaft(centre, bearing, z) -> Shape: the chamfered square at z, its main faces square to the bearing
-    form(centre, bearing) -> Form: one frustum per block between the roof stones (spec.BLOCKS)
+    shaft(centre, bearing, z, below=False) -> Shape: the chamfered square of the course at z (spec.course_at), its
+        main faces square to the bearing
+    form(centre, bearing) -> Form: one prism per course (spec.SPANS), block i the span i
     main_face(form, i, normal) -> Face: block i's main face facing `normal`
-    fin_segments(k) -> [(i, z0, z1)]: fin k's run split at the blocks
     fin_outline(centre, bearing, k, z, grow=0) -> Outline: fin k's plan rectangle at z, FIN_THICK across, from the
-        centre out to its projection past the shaft face (so it reaches into the stone, as the face query and the
+        centre out to its reach past its course's face (so it reaches into the stone, as the face query and the
         wraps want), grown by `grow` on its three outer sides
-    face_point(centre, bearing, k, z) -> Point2: the middle of fin k's face at z
+    face_point(centre, bearing, k, z, below=False) -> Point2: the middle of fin k's face at z (with below, the face of
+        the course under a step at z)
     door_cut(centre, bearing, w, h) -> Cut: the east door, w wide and h tall, beside the east fin on DOOR_TOWARD's
         side, clear of the collar's wrap round the fin, its corner pier there and the door's own jamb (the collar's
         PIER_W each)
@@ -28,7 +29,8 @@ API
     collar_opening(cut, normal) -> (a, b, z0, z1): a shaft-face cut moved out COLLAR_PROUD: the collar's opening
     fin_cut(centre, bearing, k, z0, z1) -> Cut: fin k's footprint on its face, left as stone behind it
     seal_point(centre, bearing) -> Point3, seal_cut(centre, bearing) -> Cut: the seal's centre on the drum-side face
-        at SEAL_Z, and its SEAL_SIZE square left as stone
+        at SEAL_Z, and its SEAL_SIZE square left as stone; SEAL_Z is a course step, and the seal stands on the face of
+        the course under it, as the massing's does
     face_cuts(form, i, cuts, z0, z1) -> {face index: [Cut]}: the cuts holding part of z0..z1, each on block i's main
         face whose edge at the cut's middle height lies nearest its midpoint (the face query's rule), its heights
         clipped to z0..z1, its kind kept; the skin converts each to a span along its face
@@ -79,13 +81,13 @@ def _lerp2(a: F.Point2, b: F.Point2, t: float) -> F.Point2:
     return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
 
 
-def shaft(centre: F.Point2, bearing: float, z: float) -> F.Shape:
-    w = S.width_at(z)
-    return F.chamfered(centre, w, w, S.chamfer_at(z), bearing)
+def shaft(centre: F.Point2, bearing: float, z: float, below: bool = False) -> F.Shape:
+    w = S.width_at(z, below)
+    return F.chamfered(centre, w, w, S.chamfer_at(z, below), bearing)
 
 
 def form(centre: F.Point2, bearing: float) -> F.Form:
-    return F.Form(tuple(F.Block(shaft(centre, bearing, z0), shaft(centre, bearing, z1), z0, z1) for z0, z1 in S.BLOCKS))
+    return F.Form(tuple(F.Block(shaft(centre, bearing, z0), shaft(centre, bearing, z0), z0, z1) for z0, z1 in S.SPANS))
 
 
 def main_face(fm: F.Form, i: int, normal: F.Point2) -> F.Face:
@@ -93,19 +95,14 @@ def main_face(fm: F.Form, i: int, normal: F.Point2) -> F.Face:
     return max(mains, key=lambda f: _dot(f.normal, normal))
 
 
-def fin_segments(k: int) -> list[Tuple[int, float, float]]:
-    z0, top = S.fin_start(k), S.FIN_TOPS[k]
-    return [(i, max(z0, b0), min(top, b1)) for i, (b0, b1) in enumerate(S.BLOCKS) if b0 < top and b1 > z0]
-
-
-def face_point(centre: F.Point2, bearing: float, k: int, z: float) -> F.Point2:
-    return _add(centre, S.fin_normal(k, bearing), S.width_at(z) / 2)
+def face_point(centre: F.Point2, bearing: float, k: int, z: float, below: bool = False) -> F.Point2:
+    return _add(centre, S.fin_normal(k, bearing), S.width_at(z, below) / 2)
 
 
 def fin_outline(centre: F.Point2, bearing: float, k: int, z: float, grow: float = 0.0) -> F.Outline:
     n = S.fin_normal(k, bearing)
     t, h = _left(n), S.FIN_THICK / 2 + grow
-    tip = _add(centre, n, S.width_at(z) / 2 + S.fin_proj(S.FIN_TOPS[k], z) + grow)
+    tip = _add(centre, n, S.width_at(z) / 2 + max(0.0, S.fin_reach(k, z)) + grow)
     return (_add(centre, t, -h), _add(tip, t, -h), _add(tip, t, h), _add(centre, t, h))
 
 
@@ -126,10 +123,9 @@ def collar_opening(cut: SP.Cut, normal: F.Point2) -> Tuple[F.Point2, F.Point2, f
 
 def fin_footprint(fm: F.Form, bearing: float, k: int, z: float) -> F.Outline:
     """Fin k's footprint at z by the kit's own rule (seoul_towerkit_fin.FinOut.footprint), without building it."""
-    i, z0, z1 = next(seg for seg in fin_segments(k) if seg[1] <= z <= seg[2])
-    top = S.FIN_TOPS[k]
-    face = main_face(fm, i, S.fin_normal(k, bearing))
-    return FIN.FinOut((), face, z0, z1, S.FIN_THICK, S.fin_proj(top, z0), S.fin_proj(top, z1)).footprint(z)
+    seg = next(seg for seg in S.fin_pieces(k) if seg.z0 <= z <= seg.z1)
+    face = main_face(fm, seg.i, S.fin_normal(k, bearing))
+    return FIN.FinOut((), face, seg.z0, seg.z1, S.FIN_THICK, seg.proj0, seg.proj1).footprint(z)
 
 
 def collar_wraps(fm: F.Form, bearing: float) -> Tuple[F.Outline, ...]:
@@ -188,13 +184,13 @@ def fin_cut(centre: F.Point2, bearing: float, k: int, z0: float, z1: float) -> S
 
 
 def seal_point(centre: F.Point2, bearing: float) -> F.Point3:
-    p = face_point(centre, bearing, S.FIN_DRUM, S.SEAL_Z)
+    p = face_point(centre, bearing, S.FIN_DRUM, S.SEAL_Z, below=True)
     return (p[0], p[1], S.SEAL_Z)
 
 
 def seal_cut(centre: F.Point2, bearing: float) -> SP.Cut:
     half = KV.SEAL_SIZE / 2
-    mid = face_point(centre, bearing, S.FIN_DRUM, S.SEAL_Z)
+    mid = face_point(centre, bearing, S.FIN_DRUM, S.SEAL_Z, below=True)
     t = _left(S.fin_normal(S.FIN_DRUM, bearing))
     return SP.Cut(_add(mid, t, -half), _add(mid, t, half), S.SEAL_Z - half, S.SEAL_Z + half)
 
@@ -240,8 +236,8 @@ def _roof_outlines(centre: F.Point2, bearing: float, z0: float) -> Callable[[flo
 
 def proud(centre: F.Point2, bearing: float) -> list[SP.Proud]:
     out = [SP.Proud(KV.EDGE_COLLAR, S.COLLAR_Z0, S.COLLAR_TOP, _collar_outlines(centre, bearing))]
-    out += [SP.Proud(KV.EDGE_FIN, S.fin_start(k), top, _fin_outlines(centre, bearing, k))
-            for k, top in enumerate(S.FIN_TOPS)]
+    out += [SP.Proud(KV.EDGE_FIN, S.fin_start(k), S.fin_end(k), _fin_outlines(centre, bearing, k))
+            for k in range(len(S.FIN_TOPS))]
     out += [SP.Proud(KV.EDGE_BAND, z, z + KV.ROOF_STONE_T, _roof_outlines(centre, bearing, z)) for z in S.ROOF_STONE_Z]
     return out
 
