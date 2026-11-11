@@ -8,7 +8,7 @@ the one-line reason to deny, or None to allow. Every reason names the rule doc i
                  checkout, switch, restore or stash that changes the main checkout's studio/ (docs/ops/rojo.md)
   seoul_runs     seoul_plan.py piped through head or tail; a second full seoul_plan.py run (docs/BUILDER.md "Seoul plan
                  runs")
-  foreground     a full run_suites.py, a full seoul_plan.py, the gate or tools/land.sh without run_in_background
+  foreground     a full run_suites, a full seoul_plan.py, the gate or tools/land.sh without run_in_background
                  (docs/BUILDER.md "Never block on long runs")
   http_enabled   execute_luau code setting HttpEnabled to anything but false without the band-logger marker
                  (docs/ops/adding-music.md step 3)
@@ -54,7 +54,7 @@ MJOB_GATE_CHECK = "gate"
 # Text that names a protected path in code: a file's name, or a folder's last two parts; DELETE_MENTIONS for a delete.
 DELETE_MENTIONS = (os.path.basename(BASELINE), "bin/" + GATE_BINARY, "rs/" + GATE_PACKAGE)
 MENTIONS = (*DELETE_MENTIONS, GATE_CACHE, *(path.split("/", 1)[1] for path in GATE_BUILDS))
-RUN_SUITES = "run_suites.py"
+RUN_SUITES = "tools/rs/bin/run_suites"  # the wrapper; _runs also takes a binary named run_suites
 SUITES_NOT_FULL = ("--only", "--list", "--self-test-lock")
 SEOUL_PLAN = "seoul_plan.py"
 SEOUL_NOT_FULL: tuple[str, ...] = ()  # seoul_plan.py has no section mode yet, so every run is full; add "--only" when it lands
@@ -566,7 +566,7 @@ def foreground(tool_input: dict, cwd: str) -> str | None:
             what = "a full seoul_plan.py run"
         suites = _runs(cmd, RUN_SUITES)
         if suites is not None and not any(a.startswith(SUITES_NOT_FULL) for a in suites):
-            what = "a full run_suites.py run"
+            what = "a full run_suites run"
         gate = _gate_args(cmd)
         if gate is not None and not any(_abbreviates(a, SELF_TEST) for a in gate):
             what = "the code-quality gate"
