@@ -10,7 +10,8 @@ Lifts row is one LiftTowerRows reads (its fields' types, inward +1 or -1, the ca
 storey) on the Lobby row's wall; the Terraces row carries the ledge's ends and the doors the plan gives, and the rig
 columns' holes; the open stair (the kit's) climbs from the lobby's floor to the hall, its checks among the
 terrace's, its footprint CLEAR_PRIMARY or more off each terrace door's approach in the hall; answer 105's bands make the ledge's width (the collar's proud); a synthetic rig envelope across the ledge
-breaks the guard and keeps every feature RIG_GAP off it (answer 117); the checks catch a part past an end's ray, a
+breaks the guard and keeps every feature RIG_GAP off it (answer 117); reach_span ends a walk a half CLEAR_PRIMARY
+and a route cell short of a wall each way, and runs to the chain's ends without one; the checks catch a part past an end's ray, a
 block on the walk and a part in a rig envelope; the rows are the same on a second run. Then the whole section
 (seoul_towers.section) on the same ctx: every tower's bank has the stops Lobby at the design lobby's floor, Terrace at
 its joint's terrace z (a kit tower's: its collar's top) with Kit's storey (Kit.Lifts.TowerFloors.Terrace) and SkyFloor
@@ -247,7 +248,7 @@ def negatives(ctx, towers, rows, extra, site):
     nrm, _ = led.cut(0, 0.0)
     q = ((e.inner[0] + e.outer[0]) / 2 - nrm[0], (e.inner[1] + e.outer[1]) / 2 - nrm[1])   # past end 0's ray
     rows.box(q[0], q[1], led.z + 1, 1.0, 1.0, 1.0, finish=FINISH, meta=meta, model=model)
-    start, _ = TC._walk_points(led, spots[0])
+    start, _ = TC._walk_points(led, spots[0], TP.fins(ctx, tower, led))
     w0, w1 = TP.bands()[TP.BAND_WALK]
     chain = LY.Chain(TP.terrace_chain(led, (w0 + w1) / 2))
     s = chain.nearest(start) + TP.TREE_STEP
@@ -282,7 +283,7 @@ def design_cases():
         for passed, msg in TC.checks(ctx, view, tables, tower, plan, lay, mine, st):
             check(passed, "terrace check: " + msg)
         parts = TC.terrace_parts(view, tower)
-        fe = TP.features(led, spots, TP.keep_outs(led, mine))
+        fe = TP.features(led, spots, TP.keep_outs(led, mine), TP.fins(ctx, tower, led))
         check(True, f"INFO {tower['key']}: {len(parts)} terrace parts; {len(fe[TP.TREES])} trees, "
                     f"{len(fe[TP.BENCHES])} benches, {len(fe[TP.BOLLARDS])} bollards, {len(fe[TP.BEDS])} beds; ends "
                     f"{', '.join('%.3f' % DL.wrap(e.deg - led.bearing) for e in led.ends)} degrees off the bearing; the "
@@ -296,12 +297,31 @@ def design_cases():
     bank_case(ctx)
 
 
+def span_case():
+    """reach_span on a straight chain: a wall across it on each side of the door ends the span a half CLEAR_PRIMARY and
+    a route cell (one sample) short of it; with no wall the span runs to the chain's ends."""
+    length, door, wall_at = 400.0, 200.0, (100.0, 300.0)
+    chain = LY.Chain([(0.0, 0.0), (length, 0.0)])
+    side = TP.WALK_W
+    walls = [[(x - side / 2, -side), (x + side / 2, -side), (x + side / 2, side), (x - side / 2, side)]
+             for x in wall_at]
+    clear = LY.CLEAR_PRIMARY / 2 + DP.DESIGN_ROUTE_CELL
+    s0, s1 = TP.reach_span(chain, (door, 0.0), walls)
+    want0, want1 = wall_at[0] + side / 2 + clear, wall_at[1] - side / 2 - clear
+    step = DP.DESIGN_ROUTE_CELL
+    free = TP.reach_span(chain, (door, 0.0), [])
+    check(want0 < s0 <= want0 + step and want1 - step <= s1 < want1 and free == (0.0, length),
+          f"reach_span: walls at {wall_at} end the span at {s0:.2f}, {s1:.2f} (want within a route cell inside "
+          f"{want0:.2f}, {want1:.2f}); with none {free}")
+
+
 def main():
     b = TP.bands()
     check(b[TP.BAND_GUARD][1] == TP.LEDGE_W == KV.COLLAR_PROUD
           and b[TP.BAND_WALK][1] - b[TP.BAND_WALK][0] >= LY.CLEAR_PRIMARY,
           f"answer 105's bands {b} make the ledge's width (the collar's proud {KV.COLLAR_PROUD}) with a primary walk")
     joint_cases()
+    span_case()
     design_cases()
     failed = results.count(False)
     print("ALL PASS" if failed == 0 else f"{failed} FAILED")

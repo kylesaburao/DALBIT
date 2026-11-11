@@ -13,7 +13,14 @@ API
         window on the facade and the fill keeping the tower's clear bands (band_misses); check_roof_head; an INFO line
         (pieces by member and facet, depths, the fill's parts by component). windows {towerKey: [window]}, the Facade
         table's when None. A kit tower (seoul_towers.is_kit) has no curtain wall, so no recess, window, rule facade or
-        clear bands to read: its one line is no part of the section within CLEAR of an exposed member (the same guards)
+        clear bands to read: its one line is no part of the section within CLEAR of an exposed member (the same guards),
+        but the tower's face rows (FACE: the skin's slots, pier stone, reveals, joints and steps) keep only SET off the
+        steel (no intersection, no z-fight), and a row whose plan centre stands in one of the member's housings
+        (housings {towerKey: [Housing]}, none when None; a column's by its plan centre, a beam's by either end) is its
+        stone
+    Housing(poly, z0, z1): a housing's plan polygon and heights; housings(spec) -> [Housing]: a kit tower spec's
+        EDGE_FIN proud solids (a pilaster or fin), each its outline at its foot with its back corners pushed back the
+        skin's RECESS (the stone the skin leaves behind its stone cut houses the part behind the face)
     band_misses(view, tower, fill_parts, bands) -> {role: count}: the fill's parts that don't keep the clear bands as
         the rule does, each part at its corners' middle height: glass or a closure in a band but not clear
         (ST.FIN_CLEAR), or out of every band but not the tower's glass; a slab edge or spandrel of a floor line inside
@@ -28,7 +35,8 @@ API
         the part's plan sections at SLICES heights) by more than TOUCH_TOL; two fills' parts meeting at a corner of the
         loft (_at_corner) are the corner's, as the rule's own facets' are; a kit tower has no rule facade and no recess
         fill, so none of its lines
-    checks(ctx, tables) -> [(passed, message)]: check_recess (on the roof's spring bands) and check_fills on the
+    checks(ctx, tables) -> [(passed, message)]: check_recess (on the roof's spring bands and the kit towers'
+        housings, seoul_towerkit_face.tower_spec's) and check_fills on the
         section, s3's envelope role names
         against the module's mirrors, and one line when no rig member stands at a facade
 
@@ -41,11 +49,15 @@ COLUMN_GAP hole.
 """
 import math
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import seoul_production_rig as RIG  # noqa: E402
 import seoul_rows as SR  # noqa: E402
+import seoul_towerkit_face as FQ  # noqa: E402
+import seoul_towerkit_skin as KSK  # noqa: E402
+import seoul_towerkit_values as KV  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_facade_recess as RC  # noqa: E402
 import seoul_towers_facade_recess_geom as G  # noqa: E402
@@ -61,6 +73,48 @@ CORNER_TOL = RC.GLASS_T / 2   # two fills' parts overlapping by less than this m
                               # wedges cross at the mitre, as the rule's own do); one cell filled twice overlaps by
                               # a whole glass thickness
 SLICES = 3                    # check_fills: sections through each part, at the middles of this many equal bands
+FACE = (KV.PIECE_SLOT, KSK.COMPONENT_REVEAL, KSK.COMPONENT_JOINT, KSK.COMPONENT_STEP)   # a kit tower's face rows
+HALF = 0.5
+
+
+@dataclass(frozen=True)
+class Housing:
+    poly: list
+    z0: float
+    z1: float
+
+
+def housings(spec):
+    """A kit tower spec's EDGE_FIN proud solids as housings (module docstring): each outline's two front corners, then
+    its two back corners on the face's line (seoul_towerkit_fin's order), the back ones pushed back RECESS."""
+    out = []
+    for p in spec.proud:
+        if p.kind != KV.EDGE_FIN:
+            continue
+        for o in p.outlines(p.z0):
+            n = TR.sub((*o[0], 0.0), (*o[3], 0.0))
+            ln = TR.length(n)
+            back = [(q[0] - n[0] / ln * KSK.RECESS, q[1] - n[1] / ln * KSK.RECESS) for q in o[2:]]
+            out.append(Housing([o[0], o[1], *back], p.z0, p.z1))
+    return out
+
+
+def _homes_of(env, top, homes):
+    """The housings env stands in (over its heights): a column's by its plan centre, a beam's by either end."""
+    z0, z1 = RC.zrange(env)
+    z1 = z1 if top is None else top
+    mine = [h for h in homes if h.z0 < z1 and z0 < h.z1]
+    c = env[RC.ENV_C]
+    if env[RC.ENV_ROLE] != RC.ROLE_BEAM:
+        return [h for h in mine if G.inside(c[:2], h.poly)]
+    yaw, half = math.radians(env[RC.ENV_YAW]), env[RC.ENV_S][0] * HALF
+    ends = [(c[0] + k * math.cos(yaw) * half, c[1] + k * math.sin(yaw) * half) for k in (-1, 1)]
+    return [h for h in mine if any(G.inside(p, h.poly) for p in ends)]
+
+
+def _centre(row):
+    cs = SR.corners(row)
+    return (sum(p[0] for p in cs) / len(cs), sum(p[1] for p in cs) / len(cs))
 
 
 def _guard(env, top=None, grow=RC.CLEAR):
@@ -227,27 +281,41 @@ def _others(view, comp, guards, steel, own):
                    for e, g in _guards_for(view, i, comp, guards, steel) if _meets(view.parts[i - 1], g)})
 
 
-def _kit_lines(view, comp, tower, envelopes):
-    """A kit tower's line: no part of the section within CLEAR of an exposed member (none when none stands at it)."""
+def _kit_lines(view, comp, tower, envelopes, homes):
+    """A kit tower's line (module docstring): no part of the section within CLEAR of an exposed member, its face rows
+    within SET only, a row in one of the member's housings excepted (none when none stands at it)."""
     members = RC.exposed(tower, envelopes)
     if not members:
         return []
     guards = [(e, top, _guard(e, top)) for e, top in members]
     steel = [(e, _guard(e, top, 0.0)) for e, top in members]
-    others = _others(view, comp, guards, steel, set())
+    near = {e[RC.ENV_ID]: _guard(e, top, ST.SET) for e, top in members}
+    held = {e[RC.ENV_ID]: _homes_of(e, top, homes) for e, top in members}
+    others = set()
+    for i in range(1, len(view.parts) + 1):
+        row = view.parts[i - 1]
+        component = view.metas[view.col(i, "meta") - 1][comp] if view.col(i, "meta") != 0 else None
+        for e, g in _guards_for(view, i, comp, guards, steel):
+            key = e[RC.ENV_ID]
+            hit = _meets(row, near[key], 0.0) if component in FACE else _meets(row, g)
+            if hit and not any(G.inside(_centre(row), h.poly) for h in held[key]):
+                others.add((component, key))
     return [(not others, f"{tower['key']}: no part of the section within CLEAR {RC.CLEAR} of its {len(members)} "
-                         f"exposed rig members (a kit tower: no recess): {others}")]
+                         f"exposed rig members, the face within SET {ST.SET} (a kit tower: no recess; housed in "
+                         f"{ {k: len(v) for k, v in held.items() if v} } housings): {sorted(others)}")]
 
 
-def check_recess(towers, tables, envelopes, windows=None, springs=None):
-    """windows {towerKey: [window]} (the Facade table's when None); springs {towerKey: band} (none when None)."""
+def check_recess(towers, tables, envelopes, windows=None, springs=None, housings=None):
+    """windows {towerKey: [window]} (the Facade table's when None); springs {towerKey: band} (none when None);
+    housings {towerKey: [Housing]} (none when None)."""
     view = View(tables)
     out = []
     comp = SR.FIELDS[SR.KEY_META].index("component")
     springs = {} if springs is None else springs
+    homes = {} if housings is None else housings
     for t in towers:
         if ST.is_kit(t):
-            out += _kit_lines(view, comp, t, envelopes)
+            out += _kit_lines(view, comp, t, envelopes, homes.get(t["key"], []))
             continue
         p = RC.plan(t, envelopes, springs.get(t["key"], ()))
         if p is None:
@@ -393,7 +461,10 @@ def checks(ctx, tables):
         theirs = getattr(RIG, name, None)
         if theirs is not None and theirs != mine:
             return [(False, f"seoul_towers_facade_recess: {name} is {theirs!r} in s3's rig, {mine!r} here")]
-    got = check_recess(towers, tables, envelopes, springs=RS.roof_bands(ctx)) + check_fills(towers, tables)
+    homes = {t["key"]: housings(FQ.tower_spec(ctx, t["key"])) for t in towers
+             if ST.is_kit(t) and RC.exposed(t, envelopes)}
+    got = (check_recess(towers, tables, envelopes, springs=RS.roof_bands(ctx), housings=homes)
+           + check_fills(towers, tables))
     if not got:
         return [(True, f"no rig member stands at a tower's facade ({len(envelopes)} rig envelopes): no recess")]
     return got

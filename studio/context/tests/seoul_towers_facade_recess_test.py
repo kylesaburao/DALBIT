@@ -14,7 +14,9 @@ check_roof_head passes on that plan and fails on the plan without the band, and 
 module's checks and check_rows. Those loft cases need a design tower off the kit; while every design tower is a kit
 tower (seoul_towers.is_kit, brief 60) they are skipped with a NOTE line, and the kit cases run: no kit tower has a
 recess or window, the module's checks pass on the section, and a kit tower's one line (kit_case) fails on a part within
-CLEAR of an exposed member and passes on one clear of it. Run from the repo root:
+CLEAR of an exposed member and passes on one clear of it; with housings round beam 002's ends (housed_case) a row in
+one passes, a face row within SET of its steel fails, one past SET passes, and any other row within CLEAR fails.
+Run from the repo root:
     python3 studio/context/tests/seoul_towers_facade_recess_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -50,6 +52,8 @@ RIG = (
 )
 NEEDLE, GUST, SKY_GATE = "Needle", "Gust", "SkyGate"
 BEAM_002 = "rigging.portal_collecting_beam.002"
+HOUSING_SIDE = 20.0            # housed_case: a made-up housing's side, round each of beam 002's ends
+PROBE = 1.0                    # housed_case: a probe cube's side, as kit_case's
 SPRING_ROLE = "spine"
 SPRING_SECTION = (4.0, 16.0)   # (w, h): a spine as deep as b1's, so its shoe reaches over beam 002's recess head
 SPINE_RUN = 4.0                # the stand-in spine envelope's length out from the spring
@@ -181,6 +185,39 @@ def kit_case(ctx, towers, report):
                                    f"{[m for _, m in got['inside'] + got['clear']]}")
 
 
+def housed_case(towers, report):
+    """A kit tower's face and housings (check_recess with housings round beam 002's ends): a row whose centre stands in
+    a housing passes inside the steel, a face row (FACE) within SET of the steel fails, a face row between SET and CLEAR
+    off it passes, and any other row within CLEAR of it fails."""
+    t = next(x for x in towers if x["key"] == SKY_GATE)
+    envs = envelopes({i: SKY_GATE for i in WANT[SKY_GATE]})
+    beam = next(e for e in envs if e[RC.ENV_ID] == BEAM_002)
+    c, sz, yaw = beam[RC.ENV_C], beam[RC.ENV_S], math.radians(beam[RC.ENV_YAW])
+    side = HOUSING_SIDE / 2
+    homes = []
+    for k in (-1, 1):
+        x, y = c[0] + k * math.cos(yaw) * sz[0] / 2, c[1] + k * math.sin(yaw) * sz[0] / 2
+        square = [(x - side, y - side), (x + side, y - side), (x + side, y + side), (x - side, y + side)]
+        homes.append(RCC.Housing(square, 0.0, c[2] + sz[2]))
+    top, gap = c[2] + sz[2] / 2, (RC.SET + RC.CLEAR) / 2   # the beam's top; a gap between SET and CLEAR
+    end = (homes[1].poly[0][0] + side, homes[1].poly[0][1] + side)   # the beam's end, in its housing
+    probes = {"housing": (RCC.FACE[0], (end[0], end[1], top), True),
+              "face within SET": (RCC.FACE[0], (c[0], c[1], top + PROBE / 2), False),
+              "face past SET": (RCC.FACE[0], (c[0], c[1], top + PROBE / 2 + gap), True),
+              "other within CLEAR": ("probe", (c[0], c[1], top + PROBE / 2 + gap), False)}
+    got = {}
+    for label, (component, (x, y, z), want) in probes.items():
+        rows = SR.RowWriter()
+        model = rows.model("probe")
+        rows.box(x, y, z, PROBE, PROBE, PROBE, finish=ST.FIN_FIN, meta=rows.meta("probe", ST.GROUP, component, "probe"),
+                 model=model)
+        lines = RCC.check_recess([t], rows.tables(), envs, housings={SKY_GATE: homes})
+        got[label] = (len(lines) == 1 and lines[0][0] == want, lines[0][1] if lines else None)
+    report(all(ok for ok, _ in got.values()),
+           f"kit face and housings: a housing's row passes, a face row inside SET fails, a face row past SET passes, "
+           f"another row within CLEAR fails: {got}")
+
+
 def main():
     results = []
 
@@ -197,6 +234,7 @@ def main():
         for passed, msg in RCC.check_recess(towers, tables, envs) + RCC.check_fills(towers, tables):
             report(passed, "check: " + msg)
         kit_case(ctx, towers, report)
+        housed_case(towers, report)
         print("NOTE no design tower off the kit: the loft recess cases are skipped")
         return finish(results)
     by_key = {t["key"]: t for t in towers}

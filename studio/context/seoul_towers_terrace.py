@@ -291,7 +291,7 @@ def build_terrace(ctx, rows, tower, ids, plan, lay, site, st):
     planter_strip(rows, led, keep, meta(ROLE["planter"], M_PLANTING))
     for quad in TP.end_planters(led):
         bed(rows, quad, led.z, meta(ROLE["planter"], M_PLANTING))
-    bays(rows, led, TP.features(led, spots, keep), meta)
+    bays(rows, led, TP.features(led, spots, keep, TP.fins(ctx, tower, led)), meta)
     hall(rows, led, lay, site, spots, st, plan["bearing"], meta)
     stair_rows(rows, ids, terrace, led, st, meta(ROLE["well_guard"], M_GUARD))
     for spot in spots:
