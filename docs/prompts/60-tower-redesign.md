@@ -216,6 +216,8 @@ show the three stone towers round the drum from the arrival, from above and NEED
   the 80 seal at 2,925 (2,885 to 2,965) overlaps the brackets hanging to 2,952 under the 2,970 band. The brackets are
   left out over the seal's width, so the seal reads as a plaque hung under the band, the skin cut behind it. The
   sample bay shows a seal hung this way under a bracketed band.
+- **The terrace's lift stop is 5층 테라스 TERRACE** on all three towers (the user: "5층 테라스 TERRACE"), by answer 67's
+  4 m storey rule at the collar top's 67; this replaces answer 104's 3층.
 - **GUST's junction is MOONLIGHT's full storey** (the user: "Full 92"): 1,988 to 2,080, its floor on MOONLIGHT's floor
   level; block 4 starts above it. This replaces item 15's 2,000 to 2,045.
 - **The terrace is rebuilt on the collar's top** (the user: "Rebuild on the collar top"): a 25-wide ledge at 67 round
