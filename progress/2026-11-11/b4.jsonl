@@ -85,3 +85,4 @@
 {"id":"b4:85","writer":"b4","seq":85,"t":"2026-11-11T23:46:14.430Z","task":"b4:buildrs-fix","kind":"start","owner":"b4","title":"suites build.rs bakes a checkout path; which_suites misses a new test","expect_s":3600,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":10593}
 {"id":"b4:86","writer":"b4","seq":86,"t":"2026-11-11T23:46:35.801Z","task":"b4:process-narrowing","kind":"step","stage":"checks","n":2,"total":5}
 {"id":"b4:87","writer":"b4","seq":87,"t":"2026-11-11T23:47:19.225Z","task":"b4:buildrs-fix","kind":"step","stage":"reading build.rs and whichsuites","n":1,"total":6}
+{"id":"b4:88","writer":"b4","seq":88,"t":"2026-11-11T23:48:07.011Z","task":"b4:brief63-wiring","kind":"done","result":"pass","sha":"aa3785a5a"}
