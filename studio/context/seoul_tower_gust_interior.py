@@ -2,8 +2,10 @@
 """GUST's entries for the shared lobby, lift, terrace and sky-floor modules (brief 60 items 13, 15 and 16 and the later
 answers: the terrace rebuilt on the collar's top at the drum's top, its lift stop moved up to it; the sky floor an empty
 shell until item 17), as one data provider, plus the fit check of the rig's megacolumns and of the roof's and the tie's
-shoes on GUST's new block 1. Pure Python on ctx: GUST's form (seoul_tower_gust.form, SPEC, collar_top) and the kit's
-names (seoul_towerkit_form, seoul_towerkit_values, seoul_towerkit_skin) are read, never restated. The seoul_towers_*
+shoes on GUST's new block 1. Pure Python on ctx: GUST's form and pilasters (seoul_tower_gust.form, SPEC, pilasters)
+and the kit's names (seoul_towerkit_form, seoul_towerkit_values, seoul_towerkit_skin) are read, never restated. The
+terrace ledge's outline, its rail and its ends are b2's terrace module's (the ledge ends where the roof's headroom over
+it reaches TERRACE_HEADROOM): this hands over only GUST's own terrace data. The seoul_towers_*
 modules read these records through the hooks b2 adds; nothing here writes rows.
 Plan studs, z above the street.
 
@@ -15,34 +17,37 @@ API
                bank's whole core with its hall: one x, y on every floor, so the landings stack) and its stops
                LiftStop(floor, z, storey): Lobby at block 1's foot, Terrace at the collar's top, SkyFloor at the floor
                line nearest GUST's DESIGN_LEVEL_M (seoul_towers_sky_floor.level); none in the junction storey; storey
-               Kit's for KIT_STOREY_FLOORS (kit_storey: the terrace's 5층), else answer 67's rule
-               (seoul_towers_lift.storey)
+               Kit's for KIT_STOREY_FLOORS (kit_storey: the terrace's 5층; while Kit names none, the stand-in
+               seoul_towers_terrace_names.TERRACE_STOREY, with a NOTE), else answer 67's rule (seoul_towers_lift.storey)
         lobby  Lobby(z, inner, half_deg, edges, width, entrance): block 1's inner outline (inner_outline), the joint
                opening's fixed rays (seoul_towers_joint O_HALF, O_EDGES, O_WIDTH: they hang on GalleryC's axis and the
                exits, not on the footprint) and Entrance(face, point, normal): the face of block 1 the axis from the
                drum's centre through the tower's centre leaves by, on the side away from the drum, and that point
-        terrace  Terrace(z, outline, rail, face, ends): the ledge on the collar's top, between block 1's face (face, the
-               chain on block 1) and the collar's outer edge (rail, the glass rail's line), skipping the drum side
-               between the joint opening's two end rays (the span where the roof meets the tower); ends, in O_EDGES'
-               order, TerraceEnd(inner on block 1, outer on the rail, drum_gap: outer's distance outside the drum's
-               outer line)
+        terrace  Terrace(z, side, door): GUST's data for b2's terrace module at the collar's top: side, the lift stop's
+               side (seoul_towers_lift.lift_layout's s: +1 when the lift hall opens toward plan +x, -1 toward -x); door,
+               an Entrance(face, point, normal), the door from the lift hall onto the ledge: on the main face of block 1
+               whose outward normal faces side most (the hall's axis along plan x meets block 1 on a chamfer, since the
+               core stays plan-square while block 1 turns), at the foot of the square from the hall's mouth onto it
         sky    SkyFloor(z, z_ceiling, inner, floor, ceiling): the empty shell from the stop to z + BAND_H in block 4:
                inner its outline's inner_outline at z, floor and ceiling that SET further in (the house's FLOOR_IN
                rule: the slabs stop the coplanar set inside the glass's inner face)
     inner_outline(outline) -> Outline: the skin glass's inner face: the outline inset GLASS_SET + the skin's GLASS_T
-    kit_storey(floor) -> int: Kit.Lifts.TowerFloors.<floor>.storey (ValueError when Kit names none)
+    kit_storey(floor) -> int | None: Kit.Lifts.TowerFloors.<floor>.storey, None when Kit names none
+    storey(floor, z) -> int: a stop's storey (Lift's rule above)
     core_margins(form, core, zs) -> [(z, margin)]: per height the least depth of the core's corners inside the form's
         inner outline there (negative: a corner past the glass)
     check_heights(it, form) -> [z]: the stops' heights, then each block's foot and middle (the junction's included)
-    column_fits(ctx, it) -> [ColumnFit]: per megacolumn standing in GUST (the rig's portal columns with no Exposed tower,
-        seoul_production_rigtable.EXPOSED: answer 90's columns inside the tower), from rig_envelopes, never typed:
-        face_clear  the least distance of its shaft's and foot's corners outside block 1 (negative: into the stone)
-        collar_in   the least depth of those corners inside the collar's outer edge (negative: past it)
-        rail_gap    above the terrace's z, the walkable width between the shaft and the rail (its corners' least depth
-                    inside the collar's edge)
-        face_gap    and between the shaft and block 1's face
-        on_ledge    its centre on the terrace's ledge (not in the skipped drum side)
-        top         the shaft's top
+    column_fits(ctx, it) -> [ColumnFit]: per megacolumn standing in GUST (the rig's portal columns with no Exposed
+        tower, seoul_production_rigtable.EXPOSED: answer 90's columns inside the tower), from rig_envelopes, never
+        typed, each housed first in the collar, then in its pilaster (seoul_tower_gust.pilasters; ValueError for a
+        column with no pilaster):
+        face_clear   the least distance of its shaft's and foot's corners outside block 1 (negative: into the stone)
+        collar_in    below the collar's top, the least depth of those corners inside the collar's outer edge
+        pilaster_in  from the collar's top up, the least depth of the shaft's corners inside the built stone: the
+                     pilaster in front of block 1's face, the stone the skin leaves RECESS deep behind its cut
+                     (seoul_towerkit_skin.RECESS)
+        top          the shaft's top
+        cover_top    how far the pilaster's top stands over the shaft's
     roof_shoes(ctx, it) -> [ShoeRect]: the roof springs' shoes on GUST (seoul_towers_roof_seat.shoes' boxes) moved
         square onto block 1's face at their heights (the nearest point of the outline: the edge springs run nearly along
         the face, so a move along their direction would slide them sideways), moved the distance moved
@@ -74,7 +79,7 @@ import seoul_roof_geom as RG  # noqa: E402
 import seoul_stadium_wall_forks_tie as TIE  # noqa: E402
 import seoul_tower_gust as GUST  # noqa: E402
 import seoul_towerkit_form as KF  # noqa: E402
-import seoul_towerkit_skin as KS  # noqa: E402
+import seoul_towerkit_skin as KSK  # noqa: E402
 import seoul_towerkit_values as KV  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_fill_cuts as FC  # noqa: E402
@@ -132,18 +137,10 @@ class Lobby(NamedTuple):
     entrance: Entrance
 
 
-class TerraceEnd(NamedTuple):
-    inner: Point2
-    outer: Point2
-    drum_gap: float
-
-
 class Terrace(NamedTuple):
     z: float
-    outline: Outline
-    rail: list[Point2]
-    face: list[Point2]
-    ends: tuple[TerraceEnd, TerraceEnd]
+    side: int
+    door: Entrance
 
 
 class SkyFloor(NamedTuple):
@@ -170,10 +167,9 @@ class ColumnFit(NamedTuple):
     id: str
     face_clear: float
     collar_in: float
-    rail_gap: float
-    face_gap: float
-    on_ledge: bool
+    pilaster_in: float
     top: float
+    cover_top: float
 
 
 class ShoeRect(NamedTuple):
@@ -196,7 +192,7 @@ def _offset(outline: Sequence[Point2], d: float) -> Outline:
 
 
 def inner_outline(outline: Outline) -> Outline:
-    return _offset(outline, -(KV.GLASS_SET + KS.GLASS_T))
+    return _offset(outline, -(KV.GLASS_SET + KV.GLASS_T))
 
 
 def _depth_in(poly: Sequence[Point2], p: Point2) -> float:
@@ -208,52 +204,42 @@ def _at(root: Point2, deg: float, dist: float) -> Point2:
     return (root[0] + dist * math.cos(r), root[1] + dist * math.sin(r))
 
 
-def _near_hit(poly: Outline, root: Point2, deg: float) -> Point2:
-    hits = DL.ray_hits(poly, root, deg)
+def _face_hit(poly: Outline, origin: Point2, deg: float) -> Entrance:
+    """Where the ray from origin (inside poly) at plan deg leaves poly: the edge, the point and its outward normal."""
+    hits = DL.ray_hits(poly, origin, deg)
     if hits is None:
-        raise ValueError(f"seoul_tower_gust_interior: the ray at plan {deg:.2f} from the drum misses an outline")
-    return _at(root, deg, hits[0])
+        raise ValueError(f"seoul_tower_gust_interior: the ray at plan {deg:.2f} from {origin} misses block 1")
+    point = _at(origin, deg, hits[1])
+    k, _ = FC.nearest(poly, point)
+    return Entrance(k, point, KF.edge_normal(poly[k], poly[(k + 1) % len(poly)]))
 
 
-def _where(poly: Outline, p: Point2) -> float:
-    """p's place on the closed outline as edge index plus fraction."""
-    k, u = FC.nearest(poly, p)
-    return k + u
-
-
-def _chain(poly: Outline, p: Point2, q: Point2, avoid: Point2) -> list[Point2]:
-    """The outline's boundary from p to q (both on it) the way round that doesn't pass avoid (on it too)."""
-    n = len(poly)
-    wp, wq, wa = _where(poly, p), _where(poly, q), _where(poly, avoid)
-    ccw = (wa - wp) % n > (wq - wp) % n            # avoid lies off the counter-clockwise run from p to q
-    start, end = (wp, wq) if ccw else (wq, wp)
-    stop = start + (end - start) % n
-    out = [p if ccw else q] + [poly[j % n] for j in range(math.floor(start) + 1, math.ceil(stop))]
-    out.append(q if ccw else p)
-    return out if ccw else list(reversed(out))
-
-
-def kit_storey(floor: str) -> int:
-    """Kit.Lifts.TowerFloors.<floor>.storey (ValueError when Kit doesn't name it)."""
+def kit_storey(floor: str) -> int | None:
+    """Kit.Lifts.TowerFloors.<floor>.storey, None when Kit doesn't name it."""
     block = KIT_FLOORS.search(kit_text())
     row = None if block is None else re.search(rf"^\t{floor} = \{{(.*)$", block.group(1), re.M)
     found = None if row is None else KIT_STOREY.search(row.group(1))
-    if found is None:
-        raise ValueError(f"seoul_tower_gust_interior: Kit.Lifts.TowerFloors.{floor} names no storey")
-    return int(found.group(1))
+    return None if found is None else int(found.group(1))
 
 
-def _storey(floor: str, z: float) -> int:
-    return kit_storey(floor) if floor in KIT_STOREY_FLOORS else LF.storey(z)
+def storey(floor: str, z: float) -> int:
+    if floor not in KIT_STOREY_FLOORS:
+        return LF.storey(z)
+    named = kit_storey(floor)
+    if named is not None:
+        return named
+    print(f"NOTE seoul_tower_gust_interior: Kit.Lifts.TowerFloors.{floor} names no storey: the stand-in "
+          f"seoul_towers_terrace_names.TERRACE_STOREY {TN.TERRACE_STOREY} until b2's terrace module names it")
+    return TN.TERRACE_STOREY
 
 
 # ---------------------------------------------------------------------------------------------------- the records
 def _lift(ctx: Any, form: KF.Form, key: str, centre: Point2) -> Lift:
     lay = LF.lift_layout(ctx, None, centre=centre)   # lift_layout reads the tower only when no centre is given
     x0, y0, x1, y1 = LF.local_rect(lay, lay["ub"], lay["um"], lay["vb0"], lay["vb1"])
-    heights = ((LY.FLOOR_LOBBY, form.blocks[0].z0), (TN.FLOOR_TERRACE, GUST.collar_top(ctx)),
+    heights = ((LY.FLOOR_LOBBY, form.blocks[0].z0), (TN.FLOOR_TERRACE, GUST.SPEC.collar_top),
                (LY.FLOOR_SKY, SF.level(ctx, key, SV.DESIGN_LEVEL_M)[0]))
-    stops = tuple(LiftStop(floor, z, _storey(floor, z)) for floor, z in heights)
+    stops = tuple(LiftStop(floor, z, storey(floor, z)) for floor, z in heights)
     j0, j1 = GUST.SPEC.junction
     inside = [s.floor for s in stops if j0 <= s.z <= j1]
     if inside:
@@ -264,32 +250,25 @@ def _lift(ctx: Any, form: KF.Form, key: str, centre: Point2) -> Lift:
 def _lobby(ctx: Any, key: str, z: float, block1: Outline, centre: Point2) -> Lobby:
     opening = TJ.joint(ctx, RS.NAME_EN[key])[TJ.J_OPENING]
     edges = opening[TJ.O_EDGES]
-    deg = DL.angle_of(ctx, centre)                  # the axis away from the drum, through the centre
-    far = DL.ray_hits(block1, centre, deg)
-    if far is None:
-        raise ValueError("seoul_tower_gust_interior: the axis away from the drum misses block 1")
-    point = _at(centre, deg, far[1])
-    k, _ = FC.nearest(block1, point)
-    a, b = block1[k], block1[(k + 1) % len(block1)]
-    ln = math.dist(a, b)
-    entrance = Entrance(k, point, ((b[1] - a[1]) / ln, (a[0] - b[0]) / ln))
+    entrance = _face_hit(block1, centre, DL.angle_of(ctx, centre))   # the axis away from the drum, through the centre
     return Lobby(z, inner_outline(block1), opening[TJ.O_HALF], (edges[0], edges[1]),
                  opening[TJ.O_WIDTH], entrance)
 
 
-def _terrace(ctx: Any, z: float, block1: Outline, collar: Outline, edges: Sequence[Point2]) -> Terrace:
-    root = (ctx.root.x, ctx.root.y)
-    degs = [DL.angle_of(ctx, e) for e in edges]
-    mid = degs[0] + DL.wrap(degs[1] - degs[0]) / 2
-    drum = DL.outer_line(ctx)
-    ends = tuple(TerraceEnd(_near_hit(block1, root, d), o := _near_hit(collar, root, d), RG.polygon_distance(drum, o))
-                 for d in degs)
-    rail = _chain(collar, ends[0].outer, ends[1].outer, _near_hit(collar, root, mid))
-    face = _chain(block1, ends[0].inner, ends[1].inner, _near_hit(block1, root, mid))
-    outline = tuple(rail + list(reversed(face)))
-    if KF.signed_area(outline) < 0:
-        outline = tuple(reversed(outline))
-    return Terrace(z, outline, rail, face, (ends[0], ends[1]))
+def _terrace(ctx: Any, z: float, form: KF.Form, centre: Point2) -> Terrace:
+    lay = LF.lift_layout(ctx, None, centre=centre)
+    mouth = (lay["x"](lay["um"]), lay["cy"] + (lay["v0"] + lay["v1"]) / 2)   # the hall's mouth, mid bank
+    side = int(lay["s"])
+    faces = form.faces(0)
+    k = max((j for j, f in enumerate(faces) if f.kind == KF.FACE_MAIN), key=lambda j: faces[j].normal[0] * side)
+    a, b = faces[k].a0, faces[k].b0
+    ln = math.dist(a, b)
+    s = ((mouth[0] - a[0]) * (b[0] - a[0]) + (mouth[1] - a[1]) * (b[1] - a[1])) / ln
+    if not 0 <= s <= ln:
+        raise ValueError(f"seoul_tower_gust_interior: the lift hall's mouth {mouth} squares onto block 1's face {k} "
+                         f"at {s:.2f}, off its {ln:.2f}")
+    foot = (a[0] + (b[0] - a[0]) * s / ln, a[1] + (b[1] - a[1]) * s / ln)
+    return Terrace(z, side, Entrance(k, foot, faces[k].normal))
 
 
 def _sky(form: KF.Form, z: float) -> SkyFloor:
@@ -306,7 +285,7 @@ def interior(ctx: Any) -> Interior:
     collar = _offset(block1, KV.COLLAR_PROUD)
     lift = _lift(ctx, form, key, centre)
     lobby = _lobby(ctx, key, lift.stops[0].z, block1, centre)
-    terrace = _terrace(ctx, lift.stops[1].z, block1, collar, lobby.edges)
+    terrace = _terrace(ctx, lift.stops[1].z, form, centre)
     sky = _sky(form, lift.stops[2].z)
     return Interior(key, centre, block1, form.blocks[0].z1, collar, lift, lobby, terrace, sky)
 
@@ -330,19 +309,39 @@ def gust_columns(envelopes: Sequence[dict]) -> dict[str, list[dict]]:
     return out
 
 
+def pilaster_depth(face: KF.Face, pilaster: Outline, corners: Sequence[Point2]) -> float:
+    """The least depth of corners inside the stone a pilaster on face makes: along the face, inside the pilaster's
+    extent; out of the face, from RECESS behind its line (the skin's stone behind the cut) to the pilaster's front."""
+    a, b = face.a0, face.b0
+    ln = math.dist(a, b)
+    u, n = ((b[0] - a[0]) / ln, (b[1] - a[1]) / ln), KF.edge_normal(a, b)
+
+    def local(p: Point2) -> tuple[float, float]:
+        d = (p[0] - a[0], p[1] - a[1])
+        return d[0] * u[0] + d[1] * u[1], d[0] * n[0] + d[1] * n[1]
+
+    along = [local(q)[0] for q in pilaster]
+    front = max(local(q)[1] for q in pilaster)
+    s0, s1 = min(along), max(along)
+    return min(min(s - s0, s1 - s, front - d, d + KSK.RECESS) for s, d in map(local, corners))
+
+
 def column_fits(ctx: Any, it: Interior) -> list[ColumnFit]:
+    form = GUST.form(ctx)
+    pilasters = {p.column.id: p for p in GUST.pilasters(ctx, form)}
     out = []
     for cid, envs in sorted(gust_columns(SPD.rig_envelopes(ctx)).items()):
         shafts = [e for e in envs if e[RS.ENV_ROLE] == PR.ENVELOPE_COLUMN]
         if len(shafts) != 1:
             raise ValueError(f"seoul_tower_gust_interior: {cid} has {len(shafts)} shaft envelopes, not one")
+        if cid not in pilasters:
+            raise ValueError(f"seoul_tower_gust_interior: {cid} stands in GUST with no pilaster above the collar")
+        p = pilasters[cid]
         low = [c for e in envs if RS.box_z(e)[0] < it.terrace.z for c in RS.box_rect(e)]
         shaft, top = RS.box_rect(shafts[0]), RS.box_z(shafts[0])[1]
-        centre = (shafts[0][RS.ENV_C][0], shafts[0][RS.ENV_C][1])
+        housed = pilaster_depth(form.faces(0)[p.face], p.plan.outline, shaft)
         out.append(ColumnFit(cid, min(RG.polygon_distance(it.block1, c) for c in low),
-                             min(_depth_in(it.collar, c) for c in low), min(_depth_in(it.collar, c) for c in shaft),
-                             min(RG.polygon_distance(it.block1, c) for c in shaft),
-                             RG.point_in_polygon(it.terrace.outline, centre), top))
+                             min(_depth_in(it.collar, c) for c in low), housed, top, p.plan.top - top))
     return out
 
 
@@ -419,8 +418,8 @@ def shoe_rects(ctx: Any) -> dict[str, list[WorldRect]]:
     out = []
     for s in roof_shoes(ctx, it) + tie_shoes(ctx, it):
         if s.rect[2] < it.terrace.z:
-            print(f"NOTE seoul_tower_gust_interior: {s.source}'s shoe reaches z {s.rect[2]:.2f}, below the collar's top "
-                  f"{it.terrace.z:.2f}: left out of block 1's cuts (it meets the collar, not block 1's skin)")
+            print(f"NOTE seoul_tower_gust_interior: {s.source}'s shoe reaches z {s.rect[2]:.2f}, below the collar's "
+                  f"top {it.terrace.z:.2f}: left out of block 1's cuts (it meets the collar, not block 1's skin)")
             continue
         out.append(s.rect)
     return {it.key: out}
