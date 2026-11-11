@@ -27,8 +27,8 @@ API (seoul_roof's module contract)
                      dims.FIXTURE_CLEAR, a Roof row at a seat at least dims.BEAM_GAP from any; the primary hangers
                      and their saddles (the spine-hanger contacts) may touch; the radial trusses (the spines replace them) and answer
                      137's dropped beams (dims.DROPPED_RIG) are left out (INFO);
-                   and every Roof row over a terrace (the hull of its joint's end points) at least
-                     dims.TERRACE_HEADROOM over its floor (the joint's terrace z)
+                   and every Roof row over a terrace (the hull of its ends, the Towers section's Terraces row) at least
+                     dims.TERRACE_HEADROOM over its floor (the row's z)
       towers     no Roof row inside a tower's outline (the facade's stepped outline, seoul_roof.band_outlines through
                  the row's own z range: dims.TOWER_SAMPLES heights and either side of each recess step) by more than
                  JOINT_TOL, and every Roof row off the seats at least the slot outside it
@@ -415,8 +415,8 @@ def clearance_lines(roof_solids: Sequence[Solid], peers: Sequence[Solid], v: Val
 
 class Terrace(NamedTuple):
     key: str
-    region: list[geom.Point2]   # the hull of its joint's terrace end points
-    floor: float                # the joint's terrace z
+    region: list[geom.Point2]   # the hull of its terrace's end points (its Terraces row, seoul_roof_fit.terrace_of)
+    floor: float                # the terrace's floor z
 
 
 def _plan_hull(s: Solid) -> list[geom.Point2]:
@@ -897,12 +897,12 @@ def peer_solids(tables: dict[str, Any], owner: str, tag_of: Callable[[str, str],
     return out
 
 
-def _terraces(ins: Any) -> list[Terrace]:
+def _terraces(tables: dict[str, Any], ins: Any) -> list[Terrace]:
     out = []
     for t in ins.towers:
-        terrace = t.joint[stadium.J_TERRACE]
-        pts = [p for e in terrace[stadium.T_ENDS] for p in (e[stadium.E_INNER], e[stadium.E_OUTER])]
-        out.append(Terrace(t.key, sc.hull([(p[0], p[1]) for p in pts]), terrace[stadium.T_Z]))
+        terrace = fit.terrace_of(tables, t.key)
+        if terrace is not None:
+            out.append(Terrace(t.key, sc.hull(terrace[0]), terrace[1]))
     return out
 
 
@@ -962,7 +962,7 @@ def _clearance(ctx: Any, ins: Any, dims: Any, solids: list[Solid], zones: list[B
                                    (PRODUCTION, lambda source, _: tags.get(source, PEER_RIG), zones)):
             peers += peer_solids(ctx.tables.get(key, {}), key, tag_of, region, reach(v), seats,
                                  family if key == STADIUM else None)
-    return clearance_lines(solids, peers, v) + terrace_lines(solids, _terraces(ins), dims.TERRACE_HEADROOM)
+    return clearance_lines(solids, peers, v) + terrace_lines(solids, _terraces(ctx.tables, ins), dims.TERRACE_HEADROOM)
 
 
 def checks(ctx: Any, tables: dict[str, Any], shell: Any, dims: Any) -> list[Check]:
