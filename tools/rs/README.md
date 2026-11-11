@@ -11,10 +11,25 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 
 - `cargo build` builds every crate to `target/` (gitignored); binaries land in `target/debug/`, or `target/release/`
   with `--release`.
-- `./check.sh` runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`, stopping at the
-  first failure, and ends on one line: `check.sh: PASS`, or `check.sh: FAIL at <step>` (`fmt`, `clippy` or `test`)
-  with the failing step's exit code. It passes `CARGO_BUILD_JOBS` through: set `CARGO_BUILD_JOBS=2` while the director
-  has announced a delivery regeneration (brief 62 rule 5).
+- `./check.sh [--all]` runs `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` over the whole
+  workspace, then `cargo test` for only the crates the change touches and their reverse dependents, stopping at the
+  first failure, and ends on one line: `check.sh: PASS`, or `check.sh: FAIL at <step>` (`select`, `fmt`, `clippy` or
+  `test`) with the failing step's exit code. It passes `CARGO_BUILD_JOBS` through: set `CARGO_BUILD_JOBS=2` while the
+  director has announced a delivery regeneration (brief 62 rule 5).
+- The `checkset` crate picks the crates (`cargo run -q -p checkset`), and check.sh prints its line first:
+  - **The change** is the workspace's paths in `git diff --name-only --no-renames <base>...HEAD`, its uncommitted
+    changes and its untracked files. The base is `CHECK_BASE` when set, else the merge-base with `origin/main`
+    (`tools/land.sh` runs check.sh after rebasing onto `origin/main`, so there the base is `origin/main`).
+  - **A crate changes** when a changed path lies in its folder (by `cargo metadata --no-deps`), or when a changed
+    wrapper in `bin/` names it on its `CRATE=` line (`bin/which_suites` → `whichsuites`). Its **reverse dependents**
+    are the workspace crates that depend on it by path, of any kind (normal, dev, build), transitively.
+  - `check.sh: testing <crates> (changed: <crates>; reverse dependents: <crates>)` runs
+    `cargo test -p <crate> ...` once for the set.
+  - `check.sh: testing everything (<reason>)` runs `cargo test --workspace`: with `--all`, when there is no
+    merge-base, or when a workspace-wide file changed (`Cargo.lock`, `rust-toolchain.toml`, the workspace's
+    `Cargo.toml`, `rustfmt.toml`, `clippy.toml` or `check.sh`).
+  - `check.sh: testing nothing (no crate changed)` runs no test: a change only to this README, a wrapper naming no
+    crate or files outside the workspace.
 
 ## Quality bar (brief 62 rule 4)
 
@@ -33,6 +48,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 |---|---|---|
 | `cache` | none (library) | nothing; the computed-result cache (`docs/ops/rules.md` "Computed-result cache"): sha256 fingerprints, crate code hashes for `build.rs` (a crate's sources and the workspace's `Cargo.lock`), and atomic entries at `<main checkout>/cache/<tool>/<item>.<fingerprint>.bin`, the one cache every worktree shares (`shared_root`, `Cache::open_shared`) |
 | `checks` | none (library) | nothing; the plan generators' check tiers (a checked-in tier table of blocking, warning and retired checks with named exception pairs; a retired check can't be reported), their PASS, FAIL, WARN and EXCEPTED lines (only a failure's line holds FAIL, only a warning's WARN), the tally, the summary and the exit code. `tables/seoul.tiers` is the Seoul plan's table from the user's check review (brief 62), hand-curated, until a seoul crate takes it |
+| `checkset` | `checkset` (run by `check.sh`) | nothing (a new tool): the crates `check.sh` tests for a change, the changed crates and their reverse dependents ("Build and check" above) |
 | `common` | none (library) | nothing; it shares `studio/gates/machine_lock.py`'s pool, so Python and Rust runs take slots from one pool |
 | `datum` | none (library) | nothing; layer 0 of the construction graph: `studio/context/context_plan.py`'s values the plan generators read (its constants, `TOWERS`, `DESIGNS`, `TIER`, `OWN`, `DETAIL`, `CITY`, `TAXI_ROUTES`, `P` through `kit` and what derives from it, and the helpers `rect`, `extents`, `rect_dist`, `catmull`) as typed values with Python's bits (CPython's `math` through `geom::pymath`, re-exported), each a fingerprinted graph source item; a live parity test against the Python |
 | `gate` | `code_quality` (run as `tools/rs/bin/code_quality`) | `studio/gates/tests/code_quality_test.py`: the code-quality gate, incremental and cached, its output byte for byte the Python's |

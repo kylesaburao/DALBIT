@@ -1,0 +1,350 @@
+{
+ "workspace_root": "/ws/tools/rs",
+ "packages": [
+  {
+   "name": "cache",
+   "manifest_path": "/ws/tools/rs/cache/Cargo.toml",
+   "dependencies": [
+    {
+     "name": "sha2",
+     "kind": null
+    }
+   ]
+  },
+  {
+   "name": "checks",
+   "manifest_path": "/ws/tools/rs/checks/Cargo.toml",
+   "dependencies": []
+  },
+  {
+   "name": "common",
+   "manifest_path": "/ws/tools/rs/common/Cargo.toml",
+   "dependencies": [
+    {
+     "name": "chrono",
+     "kind": null
+    }
+   ]
+  },
+  {
+   "name": "datum",
+   "manifest_path": "/ws/tools/rs/datum/Cargo.toml",
+   "dependencies": [
+    {
+     "name": "cache",
+     "kind": null,
+     "path": "/ws/tools/rs/cache"
+    },
+    {
+     "name": "geom",
+     "kind": null,
+     "path": "/ws/tools/rs/geom"
+    },
+    {
+     "name": "graph",
+     "kind": null,
+     "path": "/ws/tools/rs/graph"
+    },
+    {
+     "name": "kit",
+     "kind": null,
+     "path": "/ws/tools/rs/kit"
+    },
+    {
+     "name": "serde",
+     "kind": null
+    }
+   ]
+  },
+  {
+   "name": "gate",
+   "manifest_path": "/ws/tools/rs/gate/Cargo.toml",
+   "dependencies": [
+    {
+     "name": "cache",
+     "kind": null,
+     "path": "/ws/tools/rs/cache"
+    },
+    {
+     "name": "common",
+     "kind": null,
+     "path": "/ws/tools/rs/common"
+    },
+    {
+     "name": "regex",
+     "kind": null
+    },
+    {
+     "name": "cache",
+     "kind": "build",
+     "path": "/ws/tools/rs/cache"
+    }
+   ]
+  },
+  {
+   "name": "geom",
+   "manifest_path": "/ws/tools/rs/geom/Cargo.toml",
+   "dependencies": [
+    {
+     "name": "serde",
+     "kind": null
+    }
+   ]
+  },
+  {
+   "name": "graph",
+   "manifest_path": "/ws/tools/rs/graph/Cargo.toml",
+   "dependencies": [
+    {
+     "name": "cache",
+     "kind": null,
+     "path": "/ws/tools/rs/cache"
+    },
+    {
+     "name": "common",
+     "kind": null,
+     "path": "/ws/tools/rs/common"
+    },
+    {
+     "name": "postcard",
+     "kind": null
+    },
+    {
+     "name": "serde",
+     "kind": null
+    },
+    {
+     "name": "cache",
+     "kind": "build",
+     "path": "/ws/tools/rs/cache"
+    }
+   ]
+  },
+  {
+   "name": "keepout",
+   "manifest_path": "/ws/tools/rs/keepout/Cargo.toml",
+   "dependencies": [
+    {
+     "name": "geom",
+     "kind": null,
+     "path": "/ws/tools/rs/geom"
+    },
+    {
+     "name": "graph",
+     "kind": null,
+     "path": "/ws/tools/rs/graph"
+    },
+    {
+     "name": "planar",
+     "kind": null,
+     "path": "/ws/tools/rs/planar"
+    },
+    {
+     "name": "serde",
+     "kind": null
+    },
+    {
+     "name": "spatial",
+     "kind": null,
+     "path": "/ws/tools/rs/spatial"
+    }
+   ]
+  },
+  {
+   "name": "kit",
+   "manifest_path": "/ws/tools/rs/kit/Cargo.toml",
+   "dependencies": [
+    {
+     "name": "cache",
+     "kind": null,
+     "path": "/ws/tools/rs/cache"
+    }
+   ]
+  },
+  {
+   "name": "luaupage",
+   "manifest_path": "/ws/tools/rs/luaupage/Cargo.toml",
+   "dependencies": [
+    {
+     "name": "geom",
+     "kind": null,
+     "path": "/ws/tools/rs/geom"
+    }
+   ]
+  },
+  {
+   "name": "mcheck",
+   "manifest_path": "/ws/tools/rs/mcheck/Cargo.toml",
+   "dependencies": [
+    {
+     "name": "chrono",
+     "kind": null
+    },
+    {
+     "name": "common",
+     "kind": null,
+     "path": "/ws/tools/rs/common"
+    }
+   ]
+  },
+  {
+   "name": "mjob",
+   "manifest_path": "/ws/tools/rs/mjob/Cargo.toml",
+   "dependencies": [
+    {
+     "name": "common",
+     "kind": null,
+     "path": "/ws/tools/rs/common"
+    },
+    {
+     "name": "signal-hook",
+     "kind": null
+    }
+   ]
+  },
+  {
+   "name": "msizes",
+   "manifest_path": "/ws/tools/rs/msizes/Cargo.toml",
+   "dependencies": [
+    {
+     "name": "serde_json",
+     "kind": null
+    }
+   ]
+  },
+  {
+   "name": "mstatus",
+   "manifest_path": "/ws/tools/rs/mstatus/Cargo.toml",
+   "dependencies": [
+    {
+     "name": "common",
+     "kind": null,
+     "path": "/ws/tools/rs/common"
+    }
+   ]
+  },
+  {
+   "name": "planar",
+   "manifest_path": "/ws/tools/rs/planar/Cargo.toml",
+   "dependencies": [
+    {
+     "name": "geom",
+     "kind": null,
+     "path": "/ws/tools/rs/geom"
+    },
+    {
+     "name": "poly",
+     "kind": null,
+     "path": "/ws/tools/rs/poly"
+    }
+   ]
+  },
+  {
+   "name": "plandiff",
+   "manifest_path": "/ws/tools/rs/plandiff/Cargo.toml",
+   "dependencies": [
+    {
+     "name": "geom",
+     "kind": null,
+     "path": "/ws/tools/rs/geom"
+    },
+    {
+     "name": "spatial",
+     "kind": null,
+     "path": "/ws/tools/rs/spatial"
+    },
+    {
+     "name": "luaupage",
+     "kind": "dev",
+     "path": "/ws/tools/rs/luaupage"
+    }
+   ]
+  },
+  {
+   "name": "poly",
+   "manifest_path": "/ws/tools/rs/poly/Cargo.toml",
+   "dependencies": [
+    {
+     "name": "geom",
+     "kind": null,
+     "path": "/ws/tools/rs/geom"
+    }
+   ]
+  },
+  {
+   "name": "pyrandom",
+   "manifest_path": "/ws/tools/rs/pyrandom/Cargo.toml",
+   "dependencies": [
+    {
+     "name": "sha2",
+     "kind": null
+    }
+   ]
+  },
+  {
+   "name": "seoul-core",
+   "manifest_path": "/ws/tools/rs/seoul-core/Cargo.toml",
+   "dependencies": [
+    {
+     "name": "cache",
+     "kind": null,
+     "path": "/ws/tools/rs/cache"
+    },
+    {
+     "name": "datum",
+     "kind": null,
+     "path": "/ws/tools/rs/datum"
+    },
+    {
+     "name": "geom",
+     "kind": null,
+     "path": "/ws/tools/rs/geom"
+    },
+    {
+     "name": "graph",
+     "kind": null,
+     "path": "/ws/tools/rs/graph"
+    },
+    {
+     "name": "kit",
+     "kind": null,
+     "path": "/ws/tools/rs/kit"
+    },
+    {
+     "name": "luaupage",
+     "kind": null,
+     "path": "/ws/tools/rs/luaupage"
+    },
+    {
+     "name": "serde",
+     "kind": null
+    },
+    {
+     "name": "serde_json",
+     "kind": null
+    }
+   ]
+  },
+  {
+   "name": "spatial",
+   "manifest_path": "/ws/tools/rs/spatial/Cargo.toml",
+   "dependencies": [
+    {
+     "name": "geom",
+     "kind": null,
+     "path": "/ws/tools/rs/geom"
+    }
+   ]
+  },
+  {
+   "name": "whichsuites",
+   "manifest_path": "/ws/tools/rs/whichsuites/Cargo.toml",
+   "dependencies": [
+    {
+     "name": "regex",
+     "kind": null
+    }
+   ]
+  }
+ ]
+}
