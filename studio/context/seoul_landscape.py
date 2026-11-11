@@ -745,8 +745,9 @@ def booth(o, cx, cy):
 def service_heads(s, o):
     """The service entrance heads, each a pavilion over one of s5's stairs (district heads). A head off the plaza gets
     a path from its door, past its kerb: from a north or south door east or west to the yard's path to NEEDLE
-    (s.yard_link_x), under a pad there; from an east or west door south or north along the kerb to the yard's edge.
-    Each path is cut back clear of the other owners (clear_path). The north-east one opens onto the plaza."""
+    (s.yard_link_x), under a pad there; from an east or west door south or north along the kerb to the yard's edge,
+    or to the ring plaza's edge where the plaza lies between (to_plaza). Each path is cut back clear of the other
+    owners (clear_path). A head whose door is on the plaza opens onto it."""
     owners = [p for _, p in s.owners()]
     for head in s.heads:
         face, edge, g0, g1 = pavilion_over(s, o, head)
@@ -762,12 +763,23 @@ def service_heads(s, o):
             continue
         _, yy0, _, yy1 = s.yard
         if g0 >= yy1:
-            clear_path(o, name, (off, g1), (off, yy1 + JOINT), owners)
+            clear_path(o, name, (off, g1), to_plaza(s, (off, g1), (off, yy1 + JOINT)), owners)
         elif g1 <= yy0:
-            clear_path(o, name, (off, g0), (off, yy0 - JOINT), owners)
+            clear_path(o, name, (off, g0), to_plaza(s, (off, g0), (off, yy0 - JOINT)), owners)
         else:
             print(f"WARN seoul_landscape: {name} isn't built: {head['name']}'s {face} door lies beside the yard "
                   f"(y {g0:.1f} to {g1:.1f}), not north or south of it")
+
+
+def to_plaza(s, a, b):
+    """b, or where a path D path wide from a toward b first meets the ring plaza (its edge and a joint): a head's path
+    ends on the plaza's paving rather than crossing it and the drum."""
+    ln = math.dist(a, b)
+    u = ((b[0] - a[0]) / ln, (b[1] - a[1]) / ln)
+    span = disc_span((s.cx, s.cy), D["plaza_r"] + JOINT, a, u, -D["path"] / 2, D["path"] / 2)
+    if span is None or not 0.0 < span[0] < ln:
+        return b
+    return a[0] + u[0] * span[0], a[1] + u[1] * span[0]
 
 
 def clear_path(o, name, a, b, owners):
