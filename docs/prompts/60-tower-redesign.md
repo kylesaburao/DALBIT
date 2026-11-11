@@ -121,6 +121,9 @@ show the three stone towers round the drum from the arrival, from above and NEED
       to be made, but it was literally just an elevator in a empty floor. Use a sonnet agent for each of the automated
       planners to judge the design"; "Don't use a workflow"). One planner per tower drafts, a Sonnet judge scores it,
       the planner revises; the director brings the results and their questions to the user.
+    - The three designs are in docs/detail-notes/60-towers/lobbies/ (gust.md, needle.md, skygate.md), each with its
+      judges' scores, its "Judge notes" and its questions for the user. Every final judge stopped at walkability 7 with
+      fixes after it unjudged. They wait for the second pass (the user: "dont block on the lobby planners").
 18. **MOONLIGHT's move into GUST** (placeholder, owner: the director). The user, 2026-11-10: "Long term I'm thinking of
     moving the MOONLIGHT bbq, club, etc into one of these new towers". A brief when the user asks.
 
@@ -178,6 +181,19 @@ show the three stone towers round the drum from the arrival, from above and NEED
 - **Nobody waits on a sha** (the user: "Expedite with parallelization where possible"). Every piece, tower module and
   site step starts now against kit.md's names on a stub commit, dropped at the rebase. Each builder runs its helpers in
   parallel up to its cap; no step waits on another builder's helper.
+- **MOONLIGHT first, details after** (the user: "dont block on the lobby planners, get the builder rebuild in moonlight
+  then worry about minor details after"). Nothing waits on the lobby designs or on capture rounds. The train ships
+  what passes its suites, the gate, the rehearsal and one Play; the MOONLIGHT turns run back to back. GUST's junction
+  facade ships in whatever state its suite passes at the train cut, and its polish, the X screens' fate, the lobbies
+  and other look details come in a second pass after the towers are live.
+  - **Second pass: lifts at any heading** (the user: "This is a weird constraint for the lift system to have?"). The
+    tower lift rows inherited MOONLIGHT's lift geometry, which only lays a bank along a plan-x wall; the train keeps each
+    tower's core square to the grid (the lift rows now refuse a bank with an error instead of dropping it). The second
+    pass gives a bank a heading, so each lift hall can line up with its tower and lobby.
+- **Expedite again** (the user: "Please continue to expedite"; the director's calls): the sample bay is dropped, since
+  the user chose the colours from a swatch and judges the whole towers from their captures; b2 opens the train branch
+  now and merges each piece as it passes, not at the end; the regeneration is rehearsed offline on the train as soon as
+  all three towers are on it.
 - **Through to the final build** (the user: "progress to final build"): the sample bay no longer gates anything. It
   still goes up, and its captures go to the user, but the towers, the one regeneration, the Play and the MOONLIGHT
   turns proceed without waiting for its acceptance; colour or detail changes from the user land afterwards as Kit
@@ -256,6 +272,12 @@ show the three stone towers round the drum from the arrival, from above and NEED
   - GUST's first check (b1's captures K1 and K2): blocks, turns, plan size and bands match the massing. The eave
     corners lifted 15 over 100 against the massing's 25 over 120, a defect; the kit takes 25 over 120 for all three
     towers. The X accents read as oak; they are dark bronze metal (TowerBronze), since the towers have no wood.
+  - **NEEDLE's shaft lost the massing's stepping** (the user, on a close capture of the 1/10 pair: "\"needle real\" is
+    missing significant details in the column compared to needle massing"). The massing's shaft and fins rise in
+    stacked courses, each a small setback with a ledge line, the octagon's chamfer growing course by course, and the
+    fins step back at each course; the real NEEDLE is a smooth frustum with smooth wedge fins. The real build takes the
+    massing's courses (about 150 tall, the same setbacks and ledges) on both shaft and fins, the skin and slots running
+    within each course; a defect, fixed before the train cut if it passes, else first in the second pass.
   - **The ribbed face stays** (the user, on GUST's face reading as ribbed pale stone with dark slots against the
     massing's plain stone: "Keep the ribbed face").
 - **The layered material palette** (the user: "Just going with raw concrete for the vast majority of it seems lazy",
@@ -302,6 +324,26 @@ show the three stone towers round the drum from the arrival, from above and NEED
   their own side (turns of 6.2 to 6.7 degrees), plates whole on stone at z 74 to 79, level with NEEDLE's fin-side
   plates. SKY GATE's rig column 004 is housed in a stone pilaster like GUST's (b2), and the SKY GATE to NEEDLE run
   keeps its straight line, landing on the pilaster's side at about 77.8.
+- **GUST's junction is one structural unit with block 4, its facade distinct** (the user, on a capture of the
+  recessed glass junction: "I wasn't expecting this disjointness. I was expected the kbbq 2 floors would be inline
+  with the structure of the top section in gust", then "To clarify, I was expecting its one structural unit, but I'm
+  fine with the facade section being distinct"). This replaces the set-in storey and its ledge. Block 4 starts at
+  1,988 with its own outline and turn, flush; its piers (the structure) run unbroken from 1,988 up; block 3's top band
+  sits under it as at every other step. Between the piers over MOONLIGHT's two floors (1,988 to 2,080) the facade is
+  its own: wide glazing with the dark bronze X screens and the slab edges at MOONLIGHT's floor levels, flush with the
+  block's face, not recessed. The shell behind stays empty until item 18.
+  - The glazing (the director's call): every second pier runs through as the structure; the piers between them stop
+    at the floor deck (1,988 to 2,000) and resume over the ceiling deck (2,068 to 2,080), so each opening is two slots
+    and a pier wide; the corner and chamfer piers stay. The glass sits flush, the dark bronze X screens behind it, the
+    slab edges across as spandrels.
+  - **MOONLIGHT slots in naturally** (the user: "Keep the massing structure and rotation profile. Moonlight slots
+    naturally into the structure with its own facade section that blends seemlessly. Don't blindly copy over the old
+    moonlight facade - adjust where required for natural fit"). GUST keeps the massing's blocks and their 30-degree
+    turns. The junction's infill is MOONLIGHT's own facade language (studio/build/Build/Facade.luau: glass bays with
+    sill, head and mullions, the kinetic fins) re-made for GUST: bays sized to GUST's openings between the through
+    piers, in the towers' palette (dark bronze frames and fins, smoked glass), flush with block 4's face, meeting the
+    piers and block 3's band with no gap or ledge. Nothing is copied that doesn't fit: the X screens stay only where
+    they read with the bays.
 - **GUST's junction is MOONLIGHT's full storey** (the user: "Full 92"): 1,988 to 2,080, its floor on MOONLIGHT's floor
   level; block 4 starts above it. This replaces item 15's 2,000 to 2,045.
 - **The terrace is rebuilt on the collar's top** (the user: "Rebuild on the collar top"): a 25-wide ledge at 67 round

@@ -2,11 +2,12 @@
 -- Food's world (part of the food loop, Food.server): the Instances the runtime makes at start and the lookups every
 -- Food module shares. At FoodWorld.new: Workspace.<Eat.WorkspaceFolder> made fresh with Grills, Tables, Tablets and
 -- Settings (the live setting's pieces, each table's under its key), the remote Remotes.<Eat.RemoteGrill> (made when
--- missing) and the events ServerStorage.<Eat.ServerFolder>.<Table.MealEvent> and <Table.GiftEvent> (made fresh).
+-- missing) and the events ServerStorage.<Eat.ServerFolder>.<Table.MealEvent> and <Table.GiftEvent> (made fresh),
+-- and FoodNames.EVENT.Order (OrderPlaced, made fresh).
 --
 --   FoodWorld.new(m) -> World   m: { Kit, Tables, TableItems, MenuServer, shared (ReplicatedStorage.DalbitFood) }
 --   World.grillsRoot, tablesRoot, tabletsRoot, settingsRoot   the folders under Workspace.<Eat.WorkspaceFolder>
---   World.remotes, grillRemote, mealEvent, giftEvent
+--   World.remotes, grillRemote, mealEvent, giftEvent, orderEvent (fires player, tableKey when an order is accepted)
 --   World.rng                    the runtime's Random
 --   World.now()                  grill time, workspace:GetServerTimeNow() (the clients decode by it)
 --   World.planOf(v)              plan (x, y, z) of a world point (Kit.world's axes)
@@ -39,6 +40,7 @@ export type World = {
 	grillRemote: Inst,
 	mealEvent: Inst,
 	giftEvent: Inst,
+	orderEvent: Inst,
 	rng: any,
 	now: () -> number,
 	planOf: (v: any) -> (number, number, number),
@@ -106,6 +108,7 @@ function FoodWorld.new(m: any): World
 
 	local serverFolder = folder(ServerStorage, E.ServerFolder)
 	local mealEvent, giftEvent = event(serverFolder, T.MealEvent), event(serverFolder, T.GiftEvent)
+	local orderEvent = event(serverFolder, FoodNames.EVENT.Order)
 
 	local function keyFolder(parent: Inst, key: string): Inst
 		local plane = Tables.plane(key)
@@ -133,6 +136,7 @@ function FoodWorld.new(m: any): World
 		grillRemote = grillRemote,
 		mealEvent = mealEvent,
 		giftEvent = giftEvent,
+		orderEvent = orderEvent,
 		rng = Random.new(),
 		now = function(): number
 			return workspace:GetServerTimeNow()
