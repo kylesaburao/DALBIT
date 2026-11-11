@@ -229,8 +229,9 @@ def jamb_parity(ctx):
 
 def design_negatives(ctx, towers, rows, extra):
     """A part in a megacolumn's envelope, a block across the joint's opening, a part in s5's zone, a part through the
-    ring's glass mid-bay: each caught."""
-    tower = towers[0]
+    ring's glass mid-bay (a kit tower's: through the cove mid-wall): each caught, on a tower off the kit when there is
+    one."""
+    tower = next((t for t in towers if not ST.is_kit(t)), towers[0])
     plan = DPL.design_plan(ctx, tower)
     site = DPL.near(DPL.site_obstacles(ctx), plan)
     column = site[DPL.COLUMNS][0]
@@ -243,11 +244,12 @@ def design_negatives(ctx, towers, rows, extra):
     zone = extra[LY["KEY_ARRIVALS"]][tower["key"]]
     rows.box((zone["x0"] + zone["x1"]) / 2, (zone["y0"] + zone["y1"]) / 2, 1.0, 1.0, 1.0, 1.0, finish=FINISH,
              model=model)
-    glass, (e0, e1) = plan["glass"], plan["entrance"]
+    glass, (e0, e1) = (plan["wall"], plan["entrance"]) if plan["kit"] else (plan["glass"], plan["entrance"])
     bays = [k for k in range(glass.n) if glass.cum[k + 1] < e0 or glass.cum[k] > e1]   # facets clear of the door
     a, b, _ = glass.edge(max(bays, key=lambda k: glass.cum[k + 1] - glass.cum[k]))
     mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-    rows.box(mid[0], mid[1], 1.0, 1.0, 1.0, 1.0, finish=FINISH, model=model)
+    z_mid = LY["ZC"] - ST.COVE_DROP + ST.COVE_T / 2 if plan["kit"] else 1.0   # the cove's ledge, or the glass's foot
+    rows.box(mid[0], mid[1], z_mid, 1.0, 1.0, 1.0, finish=FINISH, model=model)
     got = LC["checks"](ctx, design_tables(rows, extra), towers)
     key = tower["key"]
     caught = [any(not ok and key in msg and what in msg for ok, msg in got)
@@ -274,17 +276,18 @@ def design_cases():
               f"{key} (design) Lifts.Lobby: b3's fields, storey {row['storey']}, faceX {row['faceX']:.3f}, door1Y "
               f"{row['door1Y']:.3f}, inward {row['inward']}; a landing at z {SKY_Z} on the same wall")
         ops = L["openings"](ctx, tower)
+        plan = DPL.design_plan(ctx, tower)
         zone, terrace = extra[LY["KEY_ARRIVALS"]].get(key), extra[LY["KEY_TERRACES"]].get(key)
-        check(len(ops) == 2 and all(len(p) >= 3 and abs(LY["area"](p)) > 1 for p in ops) and zone is not None
-              and terrace is not None and terrace["z"] == ST.TJ.TERRACE_Z
+        n_ops = 2 if plan["street_door"] else 1   # the canopy (with a street door) and the joint
+        check(len(ops) == n_ops and all(len(p) >= 3 and abs(LY["area"](p)) > 1 for p in ops) and zone is not None
+              and terrace is not None and terrace["z"] == plan["z"]["terrace"]
               and key in extra[DPL.KEY_BELOW_HEADS],
-              f"{key} (design): openings() gives the canopy and the joint; Arrivals x {zone['x0']:.1f} to "
+              f"{key} (design): openings() gives the canopy ({plan['street_door']}) and the joint; Arrivals x {zone['x0']:.1f} to "
               f"{zone['x1']:.1f}, y {zone['y0']:.1f} to {zone['y1']:.1f}; Terraces at z {terrace['z']}, "
               f"{len(terrace['outline'])} outline points")
-        plan = DPL.design_plan(ctx, tower)
+        ring_roof = "" if plan["kit"] else f", the ring's roof {LY['area'](plan['band']):.0f}"
         check(True, f"INFO {key} (design): lobby floor {LY['area'](plan['lobby']):.0f} square studs (the hall "
-                    f"{LY['area'](plan['hall']):.0f}, the neck {LY['area'](plan['neck']):.0f}), the terrace "
-                    f"{LY['area'](plan['band']):.0f}")
+                    f"{LY['area'](plan['hall']):.0f}, the neck {LY['area'](plan['neck']):.0f}){ring_roof}")
     jamb_parity(ctx)
     _, rows2, extra2 = design_build(site_ctx())
     check(rows2.tables()[SR.KEY_PARTS] == rows.tables()[SR.KEY_PARTS] and extra2 == extra,
