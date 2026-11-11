@@ -97,8 +97,7 @@ trim, finishes, accents, light lines) is a value of that tower's own entry in `K
 `Kit.SeoulTowerKit`, never one shared value: the crest seams follow each tower's own steps, take that tower's own joint finish, and
 a tower's design can turn them off. A shared rule decides only geometry that players don't read as style (clearances,
 keep-outs, cuts). The director's calls on b5's Roof
-survey (scratchpad survey-{A,B,C}), all as b5 recommended: fin holes cut exactly at each fin's keep-out (the curb's four
-widths 44.85, 40.46, 45.11, 27.89 kept as named constants); exact slot_edge by offset union and sweep; the slot as a
+survey (scratchpad survey-{A,B,C}), all as b5 recommended: no fin holes: the roof closes over the bowl and the towers stop at the stadium's outer envelope (brief 60, "NEEDLE through the stadium roof"; this replaces the director's earlier call to cut the holes exactly); exact slot_edge by offset union and sweep; the slot as a
 deck and skin keep-out at GUST and SKY GATE; skin in skin by shared end planes within a course and a `rise` lap clearance
 across courses (skin lifts over tower-edge and beam tops at SKY GATE); one tower-edge node (the shipped variant); rib ends
 cut against the real member solids; resolve's loser order becomes a reservation order; rib stations keep the settle

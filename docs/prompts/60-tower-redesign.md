@@ -471,5 +471,9 @@ user anything directly.
 "your builders thought it was acceptable for NEEDLE tower to rip through the stadium roof and collide into the lighting
 rings. That monolithic block should not break through the roof" (a Play capture from the bowl: a NEEDLE mass inside the
 roof, against the rig's light rings). A blocking failure: no tower part enters the stadium's roof, bowl or rig volume.
-Owner b3 (NEEDLE); the fix rides towerfix2's regeneration and Towers turn; the Rust Towers reserve the stadium and rig
+The user, on it: "It looks like it was intentional by your builders, because the stadium roof intentionally stops
+before the concrete mass." It was: the roof was cut around the tower so the tower could pass through. That design is
+withdrawn: **no tower mass enters the stadium**; each tower stops at the stadium's outer envelope (the roof's outer skin,
+the drum wall and the rig's clearance), and the roof closes over the bowl with no tower hole. The same holds for GUST's and
+SKY GATE's pilasters where they meet the stadium. Owner b3 (NEEDLE); the fix rides towerfix2's regeneration and Towers turn; the Rust Towers reserve the stadium and rig
 as keep-outs (b5), and a blocking tower-into-stadium check covers it.
