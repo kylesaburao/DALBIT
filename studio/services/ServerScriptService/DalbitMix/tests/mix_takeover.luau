@@ -436,6 +436,20 @@ test(
 )
 
 test(
+	"a DJ's CUE on the only playing deck stops it at its cue and gets Silence.PauseGraceSeconds before the house fills, as a PAUSE does (the house filled 4 s after a CUE)",
+	function()
+		local rig = soloOnAir()
+		press(rig, DJ, Verb.Cue, Deck.A)
+		expect(playing(rig, Deck.A) == false, "the CUE did not stop the playing deck")
+		local grace = MixConfig.Silence.PauseGraceSeconds
+		run(rig, grace - LINE_TICK)
+		expect(#rig.filled == 0, "the house filled inside the CUE's grace")
+		run(rig, LINE_TICK + OFF_PHASE * 2)
+		expect(#rig.filled == 1, "the house did not fill once the CUE's grace was over")
+	end
+)
+
+test(
 	"a track that plays out on its own is filled after Silence.FillSeconds, with no pause grace (the end of a track waited out the grace)",
 	function()
 		local rig = soloOnAir()
@@ -458,40 +472,50 @@ local function knob(rig: Rig, deck: string, control: string): MixState.AttrValue
 	return rig.attrs[Attr.key(deck, control)]
 end
 
-test(
-	"a PAUSE of a deck nobody hears (a cue with its fader down) after the on-air track ran out gives no pause grace: the fill comes after Silence.FillSeconds (the pause held the hall silent 30 s)",
-	function()
-		local rig = soloOnAir()
-		local info = trackInfo(HOUSE_KEY) :: MixDecks.TrackInfo
-		local anchor = rig.attrs[Attr.key(Deck.A, Attr.Deck.Anchor)] :: number
-		local pos = rig.attrs[Attr.key(Deck.A, Attr.Deck.Pos)] :: number
-		local trackEnd = anchor + (info.duration - pos)
-		-- the DJ cues deck B with its fader down shortly before the on-air track's end
-		run(rig, trackEnd - rig.clock.now - MixConfig.Silence.FillSeconds * 2)
-		send(rig, DJ, {
-			[Field.Verb] = Verb.Load,
-			[Field.Deck] = Deck.B,
-			[Field.Track] = QUIET_INTRO_KEY,
-			[Field.At] = rig.clock.now,
-		})
-		send(
-			rig,
-			DJ,
-			{ [Field.Verb] = Verb.Channel, [Field.Deck] = Deck.B, [Field.Control] = Control.Fader, [Field.Value] = 0 }
-		)
-		run(rig, OFF_PHASE)
-		press(rig, DJ, Verb.Play, Deck.B)
-		run(rig, trackEnd - rig.clock.now + OFF_PHASE)
-		expect(#rig.filled == 0 and playing(rig, Deck.B) == true, "the house filled, or deck B stopped, before the end")
-		press(rig, DJ, Verb.Pause, Deck.B)
-		expect(playing(rig, Deck.B) == false, "the pause of the cueing deck was refused")
-		run(rig, MixConfig.Silence.FillSeconds + OFF_PHASE * 2)
-		expect(
-			#rig.filled == 1,
-			"the house did not fill " .. MixConfig.Silence.FillSeconds .. " s after the track's end"
-		)
-	end
-)
+-- the two presses that stop a playing deck
+local STOPS: { string } = { Verb.Pause, Verb.Cue }
+for _, stop in STOPS do
+	test(
+		"a "
+			.. stop
+			.. " of a deck nobody hears (a cue with its fader down) after the on-air track ran out gives no pause grace: the fill comes after Silence.FillSeconds (the stop held the hall silent 30 s)",
+		function()
+			local rig = soloOnAir()
+			local info = trackInfo(HOUSE_KEY) :: MixDecks.TrackInfo
+			local anchor = rig.attrs[Attr.key(Deck.A, Attr.Deck.Anchor)] :: number
+			local pos = rig.attrs[Attr.key(Deck.A, Attr.Deck.Pos)] :: number
+			local trackEnd = anchor + (info.duration - pos)
+			-- the DJ cues deck B with its fader down shortly before the on-air track's end
+			run(rig, trackEnd - rig.clock.now - MixConfig.Silence.FillSeconds * 2)
+			send(rig, DJ, {
+				[Field.Verb] = Verb.Load,
+				[Field.Deck] = Deck.B,
+				[Field.Track] = QUIET_INTRO_KEY,
+				[Field.At] = rig.clock.now,
+			})
+			send(rig, DJ, {
+				[Field.Verb] = Verb.Channel,
+				[Field.Deck] = Deck.B,
+				[Field.Control] = Control.Fader,
+				[Field.Value] = 0,
+			})
+			run(rig, OFF_PHASE)
+			press(rig, DJ, Verb.Play, Deck.B)
+			run(rig, trackEnd - rig.clock.now + OFF_PHASE)
+			expect(
+				#rig.filled == 0 and playing(rig, Deck.B) == true,
+				"the house filled, or deck B stopped, before the end"
+			)
+			press(rig, DJ, stop, Deck.B)
+			expect(playing(rig, Deck.B) == false, "the " .. stop .. " of the cueing deck was refused")
+			run(rig, MixConfig.Silence.FillSeconds + OFF_PHASE * 2)
+			expect(
+				#rig.filled == 1,
+				"the house did not fill " .. MixConfig.Silence.FillSeconds .. " s after the track's end"
+			)
+		end
+	)
+end
 
 test(
 	"a solo DJ who leaves with the line empty hands the decks back with the fade: the louder deck's strip goes flat, the crossfader comes to it and the other deck fades out (the release stopped the tick and froze the mix)",

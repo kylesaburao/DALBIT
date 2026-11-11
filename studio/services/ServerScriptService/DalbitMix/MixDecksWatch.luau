@@ -12,7 +12,7 @@
 --                               already went into or out of is a re-blend and none of this happens; a change of the louder deck
 --                               that holds Judge.HoldSeconds (at once from none) calls deps.onLouder; Silence.FillSeconds of
 --                               summed level under
---                               Silence.Audible (after a DJ's PAUSE of a deck the hall heard, Silence.PauseGraceSeconds from the
+--                               Silence.Audible (after a DJ's PAUSE or stopping CUE of a deck the hall heard, Silence.PauseGraceSeconds from the
 --                               pause at the earliest; an audible sample or a fill ends that grace) loads Env.nextTrack onto the
 --                               stopped or quieter deck, plays it with its strip flat
 --                               and the crossfader at it from where its level holds (MixJudge.heldFrom; from 0, warned once per
@@ -209,7 +209,7 @@ local function fill<P>(core: Core<P>, deps: Deps<P>, now: number, levels: { [str
 	end
 end
 
--- Silence.FillSeconds of summed level under Silence.Audible fills (after a DJ's PAUSE, not before its grace is over)
+-- Silence.FillSeconds of summed level under Silence.Audible fills (after a DJ's PAUSE or stopping CUE, not before its grace is over)
 local function watchSilence<P>(core: Core<P>, deps: Deps<P>, now: number, levels: { [string]: MixJudge.DeckLevels })
 	local a, b = levels[Deck.A].level, levels[Deck.B].level
 	if a + b >= MixConfig.Silence.Audible then

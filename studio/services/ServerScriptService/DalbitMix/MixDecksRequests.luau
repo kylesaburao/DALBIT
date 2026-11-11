@@ -16,7 +16,8 @@
 --                                            calls it, so "latest value wins" holds when the last of a drag was refused)
 -- Press times go through DeckMath.acceptPress and never before the deck's anchor. A LOAD onto an audible deck arms LOAD AGAIN
 -- TO REPLACE for Load.ReplaceSeconds (the Attr.Flag.LoadAgainUntil timestamp); the second press of the same track inside it
--- loads. A SYNC that finds no tempo stamps Attr.Flag.SyncRefusedAt and changes nothing. A refusal warns once per reason.
+-- loads. A PAUSE, or a CUE that stops a playing deck, of a deck the hall hears stamps core.pausedAt (the silence rule's
+-- Silence.PauseGraceSeconds, MixDecksWatch). A SYNC that finds no tempo stamps Attr.Flag.SyncRefusedAt and changes nothing. A refusal warns once per reason.
 -- Types are MixDecksTypes'.
 local DeckMath = require("../../ReplicatedStorage/DalbitMix/DeckMath")
 local MixBeat = require("../../ReplicatedStorage/DalbitMix/MixBeat")
@@ -233,8 +234,9 @@ local function performTransport<P>(core: Core<P>, flat: Flat, now: number): bool
 			return true
 		end
 	end
-	-- a PAUSE of a deck the hall hears is the DJ's own silence: the house fill waits Silence.PauseGraceSeconds from it
-	local silences = flat.verb == Verb.Pause
+	-- a PAUSE, or a CUE that stops a playing deck, of a deck the hall hears is the DJ's own silence: the house fill waits
+	-- Silence.PauseGraceSeconds from it
+	local silences = (flat.verb == Verb.Pause or flat.verb == Verb.Cue)
 		and deck.playing
 		and Core.levels(core, deckId, t).level > MixConfig.Silence.Audible
 	local moved, refusal = DeckMath.reanchor(deck, t, change)
