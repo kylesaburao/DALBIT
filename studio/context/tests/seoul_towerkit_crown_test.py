@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """The shared tower kit's crown pieces (studio/context/seoul_towerkit_crown.py): NEEDLE's three pagoda tiers and its
-bronze finial, stacked as brief 60 item 7 gives them. A tier's roof stone runs through seoul_towerkit_roofstone, whose
-eave law (seoul_towerkit_eave.eave_ring) is the band's implementer's and lands separately: this suite uses the roof
-stone suite's stand-in, which follows the eave law's documented contract. Run from the repo root:
+bronze finial, stacked as brief 60 item 7 gives them. A tier's roof stone runs through seoul_towerkit_roofstone on the
+real eave law (seoul_towerkit_eave.eave_ring). Run from the repo root:
     python3 studio/context/tests/seoul_towerkit_crown_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -16,15 +15,12 @@ sys.path.insert(0, str(CONTEXT))
 import seoul_rows as SR  # noqa: E402
 import seoul_stadium_checks as SC  # noqa: E402
 import seoul_towerkit_crown as CR  # noqa: E402
-import seoul_towerkit_eave as E  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
 import seoul_towerkit_roofstone as RS  # noqa: E402
 import seoul_towerkit_sink as SK  # noqa: E402
 import seoul_towerkit_values as V  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 
-E.eave_ring = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_towerkit_roofstone_test.py"),
-                             run_name="stand_in")["stand_in_eave_ring"]
 # parts as SeoulRows.build places them, decoded apart from seoul_rows.corners (the fin suite's luau_corners)
 luau_corners = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_towerkit_fin_test.py"),
                               run_name="decode")["luau_corners"]
@@ -93,10 +89,11 @@ def check_tier():
     sides = [RS.Side.of(outline, i) for i in range(len(outline))]
     inside = max(-max(s.d(c) for s in sides) for i in roof for c in rows.corners(i))
     seated = abs(zs(rows, roof)[0] - z1) <= TOL and zs(rows, body) == (z0, out.top) and out.top == z1 + V.ROOF_STONE_T
-    # within the thinnest part: the miter caps' skins (seoul_towerkit_roofstone.CAP_SKIN) lean that far into the tier
-    ok = ok_oct and seated and inside <= V.MIN_SIZE and len(out.corners) == 8
-    return ok, "tier %r: a regular octagon (err %.2g), the roof stone from z1 %r, its inner edge on the octagon (%.2g)" \
-        % (w, err, z1, inside)
+    # within the roof stone's skin: its sloping plates (seoul_towerkit_eave.stone, roofstone.SKIN thick, square to the
+    # slope) lap that far at most behind its back, into the tier
+    ok = ok_oct and seated and inside <= RS.SKIN and len(out.corners) == 8
+    return ok, ("tier %r: a regular octagon (err %.2g), the roof stone from z1 %r, its inner edge on the octagon "
+                "(%.2g)" % (w, err, z1, inside))
 
 
 def check_finial():
