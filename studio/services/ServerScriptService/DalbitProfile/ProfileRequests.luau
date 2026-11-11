@@ -1,7 +1,7 @@
 --!strict
 -- ProfileRequests: which of a client's Request messages the profile server acts on (review F3-02; docs/ops/rules.md
 -- "Remotes trust nothing"). A message is (action, ...): its action must be text and one of Kit.Profile.Actions (Buy,
--- Gift, Equip, Hold, BuyRobux); anything else is dropped before the limiter, warned once per fixed reason (never the client's
+-- Gift, Equip, Hold, BuyRobux, FreeMoment); anything else is dropped before the limiter, warned once per fixed reason (never the client's
 -- value). An action then goes to the caller's limiter (DalbitShared.Limiter, keyed by the player, the act the action),
 -- so a player's requests of one action apply at most one per gap: flipping Equip or Hold can't rebuild the wearables, the
 -- table flair or the photocard faster. Pure Luau with no Roblox API: the limiter's allow and the warning are passed in,
@@ -29,6 +29,7 @@ export type Actions = {
 	Equip: string,
 	Hold: string,
 	BuyRobux: string,
+	FreeMoment: string,
 }
 export type Gaps = { [string]: number }
 
@@ -52,6 +53,7 @@ function ProfileRequests.requestGaps(actions: Actions, gap: number): Gaps
 		[actions.Equip] = gap,
 		[actions.Hold] = gap,
 		[actions.BuyRobux] = gap,
+		[actions.FreeMoment] = gap,
 	})
 end
 

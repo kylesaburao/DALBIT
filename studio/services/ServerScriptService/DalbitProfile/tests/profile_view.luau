@@ -47,6 +47,9 @@ local deps: ProfileView.Deps = {
 			return points
 		end,
 	},
+	momentsOf = function(_: any, _staff: boolean): any
+		return { next = {}, full = false, freeConfetti = false }
+	end,
 }
 
 test(
@@ -71,6 +74,7 @@ test(
 		eq(captured.multiplier, 1.5, "the play multiplier")
 		ProfileView.json(deps, v, true, false, true)
 		eq(captured.multiplier, 1, "STAFF earn none")
+		eq(captured.moments.full, false, "the moments view is in the State")
 	end
 )
 
