@@ -24,6 +24,18 @@ holds NEEDLE, the roof and the Stadium.
   x -70, suite fixes) regenerates alone, then lands, then I release its Towers turn (writer gates only, no separate Play:
   the user checks). b3 lands roof_accepted, the split and ribfill. Main's remaining red suites: b2's and b3's fix lists.
   Check review settled (docs/detail-notes/62/check-review*.md); SKY GATE's skin hole waits for the Rust roof.**
+- **At compaction (2026-11-11 afternoon):** b2's regeneration runs alone on b2-sp-train d32db22d (tests, gust_interior,
+  drones x -70, seoul_room timing); no MOONLIGHT turn if its plan diff shows no page change; b2-sp-towerfix2 (lock flags,
+  flag check, chamfer sampling) is the next batch with its own regeneration and Towers turn. Tell gameplay when the
+  regeneration ends (g2-pview waits unless its suites avoid seoul_plan_check and prepared_freshness). b3 (about 370k
+  tokens; the 400k overlapped replacement applies) lands roof_accepted 831511ba, the split (local 7a02f7f8) and ribfill
+  897f13bc after its Roof probe; its main-green fixes: seoul_patch, forks (land may come back as a design call), seat,
+  brace, lobby. b4 (Rust, brief 62): items 1 and 2 and the kernel crates on main (a22e5c688); wave 2 (poly, kit, luaupage)
+  then seoul-core and Roof's interface nodes; it builds the checks crate's tiers from check-review.md plus
+  check-review-corrections.md and adds a whole-place cap check. My g2-musicdj landing (scratchpad land-musicdj) still
+  owed: rerun `tools/land.sh --director g2-musicdj-land` when the pool is free (it runs seoul suites; land by hand if they
+  are main's known red). Landings whose listed suites are red on main come to me (rebase, gate, own suites, push).
+  Play runs: the user checks the place; turns run the writer's gates only (the user, via "Expedite work").
 - b2's train `origin/b2-60-train` 69dd52fc (b2-60-rig 9d3d18c1 folded: Towers probe 32 PASS; gust_interior_test's
   TypeError is on deploy.md's second-pass suite list). Earlier train content, from 80dc526f: main 2be31e08, deploy.md (no rehearsal, one writer, Play in MOONLIGHT after
   the last section, backups kept until it passes), towerfix 3b5e466c, below 32290776 (dock off column lines; ramp at x
