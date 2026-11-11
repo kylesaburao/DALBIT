@@ -8,7 +8,10 @@
 --                      -- DalbitHouse (ReplicatedStorage's client Configuration and the Workspace's body folder),
 --                      -- HostLine (the RemoteEvent in that Configuration the staff's lines fire on)
 --   NpcNames.Attr.<a>  -- HostLine (the host's greeting on the DalbitHouse Configuration, a Kit.Npc.Client key),
---                      -- SitPromptName (ReplicatedStorage.DalbitNpcs' attribute naming the seats' prompt tag)
+--                      -- SitPromptName (ReplicatedStorage.DalbitNpcs' attribute naming the seats' prompt tag), and
+--                      -- the VIP booths' hold values VipBoothClient reads off the same folder: VipHeldName (the
+--                      -- booth Seat attribute true while held), VipPassName and StaffPassName (the Player attributes
+--                      -- of a VIP holder and of staff), ReservedText (a held seat's prompt text)
 --   NpcNames.Tag.Npc   -- the CollectionService tag on every NPC body (house, club crowd, street)
 --   NpcNames.Module.<m> -- modules in ServerScriptService.DalbitNpcs that other systems find by name: Crowd (the crowd
 --                       -- level's owner)
@@ -24,6 +27,10 @@ export type NpcNames = {
 	Attr: {
 		HostLine: string,
 		SitPromptName: string,
+		VipHeldName: string,
+		VipPassName: string,
+		StaffPassName: string,
+		ReservedText: string,
 	},
 	Tag: {
 		Npc: string,
@@ -42,6 +49,10 @@ local NpcNames: NpcNames = table.freeze({
 	Attr = table.freeze({
 		HostLine = "HostLine",
 		SitPromptName = "SitPromptName",
+		VipHeldName = "VipHeldName",
+		VipPassName = "VipPassName",
+		StaffPassName = "StaffPassName",
+		ReservedText = "ReservedText",
 	}),
 	Tag = table.freeze({
 		Npc = "DalbitNpc",
