@@ -6,11 +6,11 @@ plates.
 
 Units: plan studs; z is above the street. Outlines are convex and counter-clockwise.
 
-What it builds, standing on z (the deck or the collar top it sits on)
-- the stone (STONE, structural): the bed's plan from z up to PLANTER_H - LAWN_H, so the ledge's edge stands a guard's
-  height with the lawn;
+What it builds, with the lawn's top at z (the caller stands the stone's foot, z - PLANTER_H, on its deck or collar top)
+- the stone (STONE, structural): the bed's plan from z - PLANTER_H up to z - LAWN_H, so the ledge's edge stands a
+  guard's height with the lawn;
 - the lawn (LAWN, structural) on the stone, LAWN_INSET in from each of the stone's edges (the stone's rim shows round
-  it), LAWN_H thick: its top at z + PLANTER_H;
+  it), LAWN_H thick, from z - LAWN_H to z;
 - the shrubs (FOLIAGE, decor), SHRUB_W square and SHRUB_H tall, standing on the lawn in rows, SHRUBS evenly along
   each row at (i + 1/2) / SHRUBS: a solid bed has one row through the lawn's centroid along the outline's longest
   side, as far as the lawn reaches with each shrub's corners inside it; a ring has a row along each side of its
@@ -185,14 +185,14 @@ def _bed(outline: F.Outline, depth: float) -> Optional[F.Outline]:
 
 
 def planter(sink: SK.Sink, outline: F.Outline, z: float, *, depth: float) -> list[int]:
-    """The planted bed round outline on z (module docstring)."""
+    """The planted bed round outline, its lawn's top at z (module docstring)."""
     _check_convex(outline)
     inner = _bed(outline, depth)
     lawn = _inset(outline, V.LAWN_INSET)
     lawn_inner = None if inner is None else _inset(inner, -V.LAWN_INSET)
     if lawn is None or (inner is not None and lawn_inner is None):
         raise ValueError("seoul_towerkit_planter: the lawn loses a side LAWN_INSET in from the stone")
-    top = z + V.PLANTER_H
+    top = z
     stone_top = top - V.LAWN_H
     spots = shrub_spots(outline, inner, lawn, depth)
     lawn_rings = [list(lawn)] + ([] if lawn_inner is None else [list(lawn_inner)])
@@ -202,7 +202,7 @@ def planter(sink: SK.Sink, outline: F.Outline, z: float, *, depth: float) -> lis
     rows, yaw = _PieceRows(sink), _yaw(_longest(outline))
     stone = sink.meta(ROLE_STONE, ROLE_STONE)
     rings = [list(outline)] + ([] if inner is None else [list(inner)])
-    out = TL.region_plate(rows, rings, z, stone_top, yaw, finish=V.STONE, meta=stone, flags=SOLID)
+    out = TL.region_plate(rows, rings, top - V.PLANTER_H, stone_top, yaw, finish=V.STONE, meta=stone, flags=SOLID)
     grass = sink.meta(ROLE_LAWN, ROLE_LAWN)
     out += TL.region_plate(rows, lawn_rings, stone_top, top, yaw, finish=V.LAWN, meta=grass, flags=SOLID)
     shrub = sink.meta(ROLE_SHRUB, ROLE_SHRUB)

@@ -27,7 +27,7 @@ TOL = 1e-6                    # studs: float agreement (the writer's rows, unrou
 AREA_TOL = 1e-4               # square studs: two footprints sharing less than this share no area
 CENTRE = (40.0, -25.0)        # off the origin, turned, so nothing leans on axes
 TURN = 20.0
-Z = 130.0                     # the surface the planter stands on
+Z = 130.0                     # the lawn's top
 LEDGE_WD = (325.0, 220.0)     # brief 60 item 8: SKY GATE's planted ledge
 TERRACE_WD = (585.0, 455.0)   # the collar-top terrace's outline
 CHAMFER = 0.15                # brief 60 item 6: GUST's chamfer
@@ -131,17 +131,17 @@ def check_no_overlaps(b: Built) -> tuple[bool, str]:
 
 
 def check_layers(b: Built) -> tuple[bool, str]:
-    """Catches a floating or buried layer: stone not standing on z, the lawn not on the stone's top or not reaching
-    PLANTER_H, a shrub not on the lawn; or a part of the wrong finish."""
-    want = {P.ROLE_STONE: ((Z, Z + V.PLANTER_H - V.LAWN_H), V.STONE),
-            P.ROLE_LAWN: ((Z + V.PLANTER_H - V.LAWN_H, Z + V.PLANTER_H), V.LAWN),
-            P.ROLE_SHRUB: ((Z + V.PLANTER_H, Z + V.PLANTER_H + V.SHRUB_H), V.FOLIAGE)}
+    """Catches a floating or buried layer: the lawn's top off z, the stone's foot not PLANTER_H below it, the lawn not
+    on the stone's top, a shrub not on the lawn; or a part of the wrong finish."""
+    want = {P.ROLE_STONE: ((Z - V.PLANTER_H, Z - V.LAWN_H), V.STONE),
+            P.ROLE_LAWN: ((Z - V.LAWN_H, Z), V.LAWN),
+            P.ROLE_SHRUB: ((Z, Z + V.SHRUB_H), V.FOLIAGE)}
     for i in b.parts:
         (lo, hi), finish = want[b.role[i]]
         got = b.zs(i)
         if abs(got[0] - lo) > TOL or abs(got[1] - hi) > TOL or b.rows.part(i)[_P["finish"]] != finish:
             return False, "part %d (%s) spans %r, finish %r" % (i, b.role[i], got, b.rows.part(i)[_P["finish"]])
-    return True, "stone on z, lawn on the stone to PLANTER_H, shrubs on the lawn"
+    return True, "lawn's top at z on the stone, the stone PLANTER_H tall with it, shrubs on the lawn"
 
 
 def check_on_the_stone(b: Built) -> tuple[bool, str]:
