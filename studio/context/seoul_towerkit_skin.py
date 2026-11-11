@@ -156,7 +156,7 @@ COMPONENT_JOINT = "slot_joint"
 COMPONENT_STEP = "slot_step"
 
 SOLID = SR.FLAG_STRUCTURAL                        # stone and glass: structure, locked
-TRIM = SR.FLAG_DECOR + SR.FLAG_STRUCTURAL         # lattice, screen frames and backs: facade, no collision, locked
+TRIM = V.FACADE_TRIM                              # lattice, screen frames and backs: facade, no collision, locked
 LIT = SR.FLAG_DECOR + SR.FLAG_NO_SHADOW           # the glow panels: light, editable
 
 
