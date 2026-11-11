@@ -3,9 +3,10 @@
 -- world"): the server fires LineNames.Remote (a RemoteEvent in ReplicatedStorage.<LineNames.Folder>) to the cook only, with
 -- a LineNames.State while a timed step is current and nil when none is. This script draws its guide rim (LineHudView) on
 -- the cook's dish: the pick box under workspace[WorkGearNames.Folder] whose target is the State's step's Step offer's
--- (WorkView's stepTarget, from WorkState). The box is found again when WorkProps rebuilds the dish (the folder's
--- DescendantAdded and DescendantRemoving) or the offers change (WorkState.changed), with no polling; while none is found
--- the rim hides, warned once per reason, as for a malformed State. FLIP (a Gap State) has no rim. A hold's rim fills from
+-- (WorkView's stepTarget, from WorkState). The box is found again, once per frame at most (task.defer), when WorkProps
+-- rebuilds the dish or adds to it (the folder's DescendantAdded and DescendantRemoving), and at once when the offers
+-- change its key (WorkState.changed), with no polling; while none is found the rim hides, warned once per reason, as for
+-- a malformed State. FLIP (a Gap State) has no rim. A hold's rim fills from
 -- WorkTools' Holding, a held use on this dish's key, on the client's os.clock(): the server measures the mark, this is the
 -- rim's look only. It also starts LineGlint, the sheen on a laid Perfect dish. The remote and the folders may not exist
 -- yet: the script waits for them by ChildAdded, with no yield and no polling. Its connections last the script's life.
@@ -115,17 +116,35 @@ whenChild(ReplicatedStorage, LineNames.Folder, scope, function(folder)
 	whenChild(folder, LineNames.Remote, scope, connectRemote)
 end)
 
+-- one draw after the props' changes in this frame have all arrived: a rebuilt dish's parts land after its pick box, and
+-- a new box may land before the old one goes
+local pending = false
+local function drawSoon()
+	if not pending then
+		pending = true
+		task.defer(function()
+			pending = false
+			draw()
+		end)
+	end
+end
+
 whenChild(Workspace, WorkGearNames.Folder, scope, function(folder)
 	props = folder
 	scope:add(folder.DescendantAdded:Connect(function(d: Instance)
-		if current ~= nil and box == nil and d:IsA("BasePart") and d:GetAttribute(ATTR.TargetKind) ~= nil then
-			draw()
+		if current == nil then
+			return
+		end
+		local dish = if box ~= nil then (box :: BasePart).Parent else nil
+		if box == nil or (dish ~= nil and d:IsDescendantOf(dish)) then
+			drawSoon()
 		end
 	end))
 	scope:add(folder.DescendantRemoving:Connect(function(d: Instance)
 		if d == box then
 			box = nil
 			view.hide()
+			drawSoon()
 		end
 	end))
 	draw()
