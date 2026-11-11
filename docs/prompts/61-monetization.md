@@ -537,3 +537,10 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
 118. The booth gear as proposed (rec): hall-only HallGear at about 2x plan and 1.4x height, house finishes, SurfaceGui
     light and no Neon, screens mirror HallMix in 3-band colour, moving caps, idle screens show the house track; ECLIPSE
     unchanged; Build at its owner's MOONLIGHT turn through director-1.
+119. **The hall's lights follow the player mix** (rec; the user, 2026-11-11: "Go"). A live, client-side light layer in
+    the hall driven by HallMix and HallTrackData, no saved show: beat pulses on the louder deck's grid (the pulse follows
+    the crossfader through a blend), level from the mix's effective bass after the faders and EQ (a bass kill calms the
+    room), a larger lift on phrase lines, and an honest mess when the grids clash. The lightsticks' beat pulse extends to
+    the hall. Needs hall fixtures (a Build change at a MOONLIGHT turn through director-1, inside the frozen palette;
+    Lighting untouched); ECLIPSE unchanged. Design first: cdj-designer proposes the fixtures and behaviour for the
+    user's approval before any build.
