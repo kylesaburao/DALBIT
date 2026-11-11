@@ -14,6 +14,7 @@
 --                          -- the toast (the disc is named by its EdgeButtons name, Kit.MoonPanel.EdgeSelf)
 --   MoonNames.Tab.<t>      -- the panel's tabs (Kit.Profile.Client.Tabs, whose order Kit.MoonPanel.Tabs carries):
 --                          -- MoonHud's renderer for each
+--   MoonNames.TabModule.<m> -- the tab registry's and the STORE tab's modules beside MoonHud, waited for the same way
 --   MoonNames.Module.<m>   -- the modules beside MoonHud it requires (its own and the shared ones), each waited for
 --                          -- before any is required (PlayerNames.Module)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonNames. Mirror of studio/player/client/MoonNames.luau in the
@@ -41,9 +42,11 @@ MoonNames.Gui = table.freeze({
 
 MoonNames.Tab = table.freeze({
 	Shop = "Shop",
+	Store = "Store",
 	Owned = "Owned",
 	Album = "Album",
 	Stats = "Stats",
+	Goals = "Goals",
 	Events = "Events",
 })
 
@@ -83,6 +86,14 @@ MoonNames.Module = table.freeze({
 	MoonRing = MODULE.MoonRing,
 	MoonVenueEvents = MODULE.MoonVenueEvents,
 	MoonScroll = MODULE.MoonScroll,
+})
+
+-- the tab registry's and the STORE tab's modules beside MoonHud, waited for like MoonNames.Module's (PlayerNames.Module
+-- doesn't list them)
+MoonNames.TabModule = table.freeze({
+	MoonTabs = "MoonTabs",
+	MoonStoreRules = "MoonStoreRules",
+	MoonStoreTab = "MoonStoreTab",
 })
 
 return table.freeze(MoonNames)
