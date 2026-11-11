@@ -28,6 +28,17 @@ are SCREEN_PANEL_T thick. The slot owns its pocket: at each end of the span a st
 SILL_H up the face, fill the slot's width RECESS deep, so the pocket is closed whatever stands above or below it (a
 band, a cap). A cut that reaches a span end closes the pocket there itself.
 
+The piers (the layered palette, brief 60): each pier is STONE courses RECESS deep with a recessed panel joint
+(JOINT, JOINT_H up the face, from JOINT_D behind the pier face back to RECESS) between them, so the pier face stays
+flush either side of each joint. The joints sit where z crosses a multiple of the caller's joint_pitch (the caller
+computes it once per tower with seoul_towerkit_values.joint_pitch; the skin never does), so every face and span shares
+the tower's joint lines; a joint that would leave a course under MIN_SIZE at a span end is left out (a band or cap
+closes the span there). Each side of a pier that faces a slot is its reveal: a plate REVEAL_W wide the pier's height
+and RECESS deep, so the joints cross the pier face between its reveals. The reveals are STONE, or BAND when graded
+(the tower's top segment, seoul_towerkit_values.grade_z); graded changes no geometry and nothing else's finish.
+Joints run on the piers only: the chamfer face, the heads, sills and cut fills, and a frustum's end-pier wedges have
+none.
+
 The night rule: NIGHT_DARK_SHARE of a span's slots (rounded to whole slots) are dark, drawn by a random generator
 seeded from the sink's prefix (it starts with the tower key), the face's bottom edge and z0, so every build of a
 tower darkens the same slots.
@@ -44,10 +55,14 @@ each point on the chamfer's stone face, with the face's outward normal), for sho
 seoul_towerkit_values.SHOW_CHAMFER, which builds the strip ACCENT_LINE_T proud. The skin builds no line part.
 
 API
-    RECESS: a slot's depth behind the pier face. SILL_H: a slot's stone head and sill, up the face.
-    skin(sink, face, z0, z1, *, pattern, cuts=()) -> SkinOut; pattern one of seoul_towerkit_values.PATTERNS. Raises
-        ValueError on a span outside the face, an unknown face kind or pattern, a face that isn't a symmetric planar
-        trapezoid, or a slot run too short for its frame.
+    RECESS: a slot's depth behind the pier face. SILL_H: a slot's stone head and sill, up the face. REVEAL_W: a
+        pier's reveal plate, across the face.
+    COMPONENT_REVEAL, COMPONENT_JOINT: the Meta components of the reveal plates and the joint strips (the courses,
+        heads, sills and slot parts are component PIECE_SLOT).
+    skin(sink, face, z0, z1, *, pattern, joint_pitch, graded=False, cuts=()) -> SkinOut; pattern one of
+        seoul_towerkit_values.PATTERNS; joint_pitch the panel joints' pitch in z; graded makes the reveals BAND.
+        Raises ValueError on a span outside the face, an unknown face kind or pattern, a face that isn't a symmetric
+        planar trapezoid, a slot run too short for its frame, or a joint_pitch that leaves no course between joints.
     Pier(centre, width, normal): a pier's outer-face centre at the skin's top (centre's z = z1), its width along the
         face there, the face's outward normal; brackets hang one over each pier.
     Slot(a, b, z0, z1, normal, lit): one open stretch of a slot (a slot a cut stops is two): its opening on the face
@@ -90,6 +105,10 @@ GLOW_D = FRAME_D + V.FRAME_W
 BACK_D = GLOW_D + V.SCREEN_PANEL_T
 RECESS = BACK_D + V.SCREEN_PANEL_T
 SILL_H = V.FRAME_W          # the stone head and sill: the screen frame's width, so they read as the pocket's lip
+REVEAL_W = SILL_H           # a pier's reveal plate: the pocket's lip at its sides, as wide as its sill is tall
+
+COMPONENT_REVEAL = "slot_reveal"
+COMPONENT_JOINT = "slot_joint"
 
 SOLID = SR.FLAG_STRUCTURAL
 TRIM = SR.FLAG_DECOR
@@ -120,16 +139,26 @@ class SkinOut:
     chamfer_line: list[SH.Node] = field(default_factory=list)
 
 
-def skin(sink: SK.Sink, face: F.Face, z0: float, z1: float, *, pattern: str,
-         cuts: Tuple[SP.Cut, ...] = ()) -> SkinOut:
+@dataclass(frozen=True)
+class _Pier:
+    """How the piers are built: the joints' bands up the face (t0, t1) and the reveals' finish."""
+    joints: list[tuple[float, float]]
+    reveal: str
+
+
+def skin(sink: SK.Sink, face: F.Face, z0: float, z1: float, *, pattern: str, joint_pitch: float,
+         graded: bool = False, cuts: Tuple[SP.Cut, ...] = ()) -> SkinOut:
     """The skin of one face between z0 and z1 (module docstring)."""
     if pattern not in V.PATTERNS:
         raise ValueError("seoul_towerkit_skin: unknown pattern %r (expected one of %r)" % (pattern, V.PATTERNS))
+    if not joint_pitch > V.JOINT_H + V.MIN_SIZE:
+        raise ValueError("seoul_towerkit_skin: joint_pitch %r leaves no course between joints %r tall"
+                         % (joint_pitch, V.JOINT_H))
     fr = _frame(face, z0, z1)
     if face.kind == F.FACE_CHAMFER:
         return _chamfer(sink, fr)
     if face.kind == F.FACE_MAIN:
-        return _main(sink, face, fr, pattern, cuts)
+        return _main(sink, face, fr, pattern, cuts, _Pier(_joints(fr, joint_pitch), V.BAND if graded else V.STONE))
     raise ValueError("seoul_towerkit_skin: unknown face kind %r (expected one of %r)" % (face.kind, F.FACE_KINDS))
 
 
@@ -236,10 +265,10 @@ def _chamfer(sink: SK.Sink, fr: _Frame) -> SkinOut:
 
 
 # ---------------------------------------------------------------------------------------------------- main
-def _main(sink: SK.Sink, face: F.Face, fr: _Frame, pattern: str, cuts: Tuple[SP.Cut, ...]) -> SkinOut:
+def _main(sink: SK.Sink, face: F.Face, fr: _Frame, pattern: str, cuts: Tuple[SP.Cut, ...], how: _Pier) -> SkinOut:
     spans = [(s0 - fr.half_n, s1 - fr.half_n) for s0, s1 in RH.slots(2 * fr.half_n)]
     stone, lattice = sink.meta(V.PIECE_SLOT, V.PIECE_SLOT), sink.meta(V.PIECE_LATTICE, V.PIECE_LATTICE)
-    piers = _piers(sink, face, fr, stone, spans)
+    piers = _piers(sink, face, fr, stone, spans, how)
     dark = _dark(sink, face, fr.z0, len(spans))
     centred = _stops_of(face, fr.z0, cuts)
     slots = []
@@ -252,18 +281,52 @@ def _main(sink: SK.Sink, face: F.Face, fr: _Frame, pattern: str, cuts: Tuple[SP.
     return SkinOut(piers, slots)
 
 
-def _piers(sink: SK.Sink, face: F.Face, fr: _Frame, meta: int, spans: list[tuple[float, float]]) -> list[Pier]:
+def _piers(sink: SK.Sink, face: F.Face, fr: _Frame, meta: int, spans: list[tuple[float, float]],
+           how: _Pier) -> list[Pier]:
     """The stone between and beside the slots; each Pier as it stands at the span's top."""
     edges = [-fr.half_n] + [s for span in spans for s in span] + [fr.half_n]
+    last = len(edges) // 2 - 1
+    metas = (meta, sink.meta(V.PIECE_SLOT, COMPONENT_REVEAL), sink.meta(V.PIECE_SLOT, COMPONENT_JOINT))
     top_half = fr.half_at(fr.height)
     out = []
-    for k in range(len(edges) // 2):
+    for k in range(last + 1):
         s0, s1 = edges[2 * k], edges[2 * k + 1]
-        _stone(sink, fr, meta, s0, s1, 0.0, fr.height)
+        _pier(sink, fr, metas, how, (s0, s1), (k > 0, k < last))
         lo = -top_half if k == 0 else s0
-        hi = top_half if k == len(edges) // 2 - 1 else s1
+        hi = top_half if k == last else s1
         out.append(Pier(fr.at((lo + hi) * HALF, fr.height, 0.0), hi - lo, face.normal))
     _tapers(sink, fr, meta)
+    return out
+
+
+def _pier(sink: SK.Sink, fr: _Frame, metas: tuple[int, int, int], how: _Pier, s: tuple[float, float],
+          reveals: tuple[bool, bool]) -> None:
+    """One pier: a reveal plate on each side facing a slot, and between them STONE courses with the recessed joints."""
+    stone, reveal, joint = metas
+    s0, s1 = s
+    if reveals[0]:
+        _slab(sink, fr, V.PIECE_SLOT, reveal, how.reveal, SOLID, (s0, s0 + REVEAL_W), (0.0, fr.height), (0.0, RECESS))
+        s0 += REVEAL_W
+    if reveals[1]:
+        _slab(sink, fr, V.PIECE_SLOT, reveal, how.reveal, SOLID, (s1 - REVEAL_W, s1), (0.0, fr.height), (0.0, RECESS))
+        s1 -= REVEAL_W
+    t = 0.0
+    for j0, j1 in how.joints:
+        _stone(sink, fr, stone, s0, s1, t, j0)
+        _slab(sink, fr, V.PIECE_SLOT, joint, V.JOINT, SOLID, (s0, s1), (j0, j1), (V.JOINT_D, RECESS))
+        t = j1
+    _stone(sink, fr, stone, s0, s1, t, fr.height)
+
+
+def _joints(fr: _Frame, pitch: float) -> list[tuple[float, float]]:
+    """The joints' bands up the face (t0, t1): JOINT_H tall, centred where z crosses a multiple of pitch, each leaving
+    at least MIN_SIZE of course to the span's ends."""
+    out = []
+    for j in range(math.floor(fr.z0 / pitch) + 1, math.ceil(fr.z1 / pitch)):
+        t = fr.t_of(j * pitch)
+        t0, t1 = t - V.JOINT_H * HALF, t + V.JOINT_H * HALF
+        if t0 >= V.MIN_SIZE and fr.height - t1 >= V.MIN_SIZE:
+            out.append((t0, t1))
     return out
 
 
