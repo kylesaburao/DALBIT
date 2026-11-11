@@ -803,3 +803,11 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
        kind), not a reserved empty row. This replaces item 145's reserved goal row; the no-jump rule still holds,
        since a message moves no control.
     A layout test checks, at every matrix size, that no HUD element intersects the open DJ panel's rect.
+156. **The jog wheel draws its marks** (the user, 2026-11-11, on the same capture: "the CDJ platter/spinner has no marks
+    on it. We literally had an artifact on the UI for the CDJ which showed it"). The panel's jog is drawn as on the
+    approved board `docs/detail-notes/61/dj-ui/Main.dc.html` (Jog A and Jog B) and cdj-booth.md "Jog centre": the
+    ring (lit while the deck is on air), the ticked band (a tick every 6 degrees), the centre line top and bottom, the
+    - and + nudge labels (the held side lit), the centre display (the deck letter and the time left; an empty deck
+    shows the house crescent), the cue notch at the cue point's angle, and the position notch turning one turn per
+    1.8 s while playing (item 64). Built from Kit.Display, with a layout test that each mark exists and the position
+    notch's angle follows the play time.
