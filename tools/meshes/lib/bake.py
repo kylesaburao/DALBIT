@@ -73,7 +73,8 @@ def ensure_uv(obj):
 def _target_nodes(obj, image):
     """An image node in each of the object's materials, active, as the bake target. Returns the nodes."""
     made = []
-    for mat in obj.data.materials:
+    for i, mat in enumerate(obj.data.materials):
+        assert mat is not None, "%s: material slot %d is empty, so its faces would bake black" % (obj.name, i)
         nodes = mat.node_tree.nodes
         n = nodes.new("ShaderNodeTexImage")
         n.image = image

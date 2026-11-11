@@ -137,12 +137,24 @@ def _shade_craters(ctx, d, body):
                 break
 
 
+def _drop_cutter_slots(body):
+    """The boolean adds the cutter's (empty) material slot for the crater walls: those faces take the shade material
+    (slot 1) and the empty slots go, so no face bakes black."""
+    keep = 2  # body and shade
+    for poly in body.data.polygons:
+        if poly.material_index >= keep:
+            poly.material_index = 1
+    while len(body.data.materials) > keep:
+        body.data.materials.pop()
+
+
 def build(ctx):
     d = _Dims(ctx)
     body = _body(ctx, d)
     body.data.materials.append(ctx.material(FINISH_BODY))
     body.data.materials.append(ctx.material(FINISH_SHADE))
     _cut_craters(ctx, d, body)
+    _drop_cutter_slots(body)
     _shade_craters(ctx, d, body)
     geometry.bevel(body, ctx.studs(BEVEL), segments=2)
     body.matrix_world = PIN_TO_BLENDER

@@ -19,10 +19,16 @@ LIT_MATERIALS = ("Neon",)  # a finish with one of these Roblox materials is lit
 
 
 class Ctx:
-    def __init__(self, item_id, specs):
+    def __init__(self, item_id, specs, frame_from=None):
+        """frame_from: the id of a same-slot item whose dumped spec (frame, unit and pieces) stands in for an item the
+        dump doesn't have yet (a module's FRAME_FROM). Names and exports still use item_id; the parts row of the sheet
+        and the fit report then show the sibling's parts, labelled as the sibling's."""
         self.id = item_id
         self.specs = specs
-        self.item = specs["items"][item_id]
+        self.frame_from = frame_from
+        self.item = specs["items"][frame_from or item_id]
+        if frame_from:
+            self.item = dict(self.item, name="%s [frame and parts row from %s]" % (item_id, frame_from))
         self.frame = self.item["frame"]
         self.unit = self.frame["unit"]["studs"]  # studs per item unit
         self.highs = {}  # mesh object name -> a high-detail object its normal map is baked from
