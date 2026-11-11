@@ -10,17 +10,19 @@ The composition (docs/detail-notes/60-towers/kit.md "Composition"):
 1. the form (one prism per course of the massing, seoul_tower_needle_spec.SPANS) placed on NEEDLE's pad against the
    drum, the collar meeting it (seoul_towerkit_form.place_on_pad, MEETS_COLLAR);
 2. per course, the skin (ajasal) on each face from its foot (the lowest from the collar's top: below it the solid
-   collar is the wall, the street door and the joint passage its openings; over a roof stone from the stone's top)
-   to its top, so no skin runs past a ledge, at one joint pitch for the tower (seoul_towerkit_values.joint_pitch of
-   the joint count at JOINT_PITCH) and graded from GRADE_Z up, given the world cuts on that face (the terrace door,
-   open; the fins' footprints, the seal, the tie plates and the roof's shoes, stone); the bracket row under each
-   roof stone, one over each pier of the course under it;
-3. the ledges: at each course step but those under a roof stone (spec.LEDGE_Z), the kit's cap (STONE) on the lower
-   course's top round the upper course: the massing's setback, which has no ledge parts and never projects past the
-   lower face;
+   collar is the wall, the street door and the joint passage its openings; a course over a roof stone stands on the
+   stone's top) to its top, so no skin runs past a ledge, at one joint pitch for the tower
+   (seoul_towerkit_values.joint_pitch of the joint count at JOINT_PITCH) and graded from GRADE_Z up, given the world
+   cuts on that face (the terrace door, open; the fins' footprints, the seal, the tie plates and the roof's shoes,
+   stone); the bracket row under each roof stone, one over each pier of the course under it;
+3. the ledges: at each course step (spec.LEDGE_Z; between the blocks a roof stone fills the gap instead), the kit's
+   cap (STONE) on the lower course's top round the upper course: the massing's setback, which has no ledge parts and
+   never projects past the lower face;
 4. the fins, one piece per course (spec.fin_pieces), each from its course's face out to the fin's outer line;
-5. the roof stones at ROOF_STONE_Z, each round the Shape of the course it stands on and wrapping the fins that
-   project past it there (spec.roof_wraps; their FinOut footprints), with NEEDLE's accent metal;
+5. the roof stones in the course gaps (spec.ROOF_STONE_Z), each round the Shape of the course standing on it (the
+   massing's stone projects ROOF_STONE_PROJ past item 7's straight taper at the stone's top, which that course's face
+   is nearer than the face under the stone, and the stone's inner side closes against it) and wrapping the fins that
+   project past it there (spec.roof_wraps; their FinOut footprints there), with NEEDLE's accent metal;
 6. the crown: the three octagonal tiers (each from the one below's z1, rising through its roof stone), a cap at each
    step (the top where the upper piece steps in, the soffit where it overhangs: both are asked at every step, the kit
    builds what each leaves) and the bronze finial, with NEEDLE's accent metal;
@@ -270,7 +272,7 @@ def _footprint(fins: Tuple[FinPiece, ...], k: int, z: float) -> F.Outline:
 
 
 def _roof_stones(sink: SK.Sink, fm: F.Form, fins: Tuple[FinPiece, ...]) -> list[list[P.Node]]:
-    """Each roof stone round the chamfered Shape of the course it stands in and its wrapped fins, both taken at the
+    """Each roof stone round the chamfered Shape of the course standing on it and its wrapped fins, both taken at the
     stone's top (the kit's rule)."""
     eaves = []
     for z in S.ROOF_STONE_Z:

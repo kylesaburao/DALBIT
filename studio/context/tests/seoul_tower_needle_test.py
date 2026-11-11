@@ -42,6 +42,7 @@ ROOT = SimpleNamespace(x=1700.0, y=-200.0)   # a fake drum centre: any point ser
 DOOR = N.DoorSize(1.0, 1.0, 1.0)   # a fake door size: the composition doesn't read it
 CENTRE = (ROOT.x + S.SHAFT_FOOT, ROOT.y)      # the fake place_on_pad's answer: any point on the bearing serves
 SECTION_Z = (30.0, 100.0, 1600.0, 2900.0)     # the face query's heights: collar, drum fin, three fins, no fin
+ROOF_TOPS = (750.0, 1500.0, 2250.0)           # brief 60 item 7's roof stone heights (the director: the stones' tops)
 # the pieces in kit.md's composition order (form and place, skin, brackets, the ledges' caps, fins, roof stones,
 # crown, collar, seal, show), each run of one piece's calls counted once
 ORDER = ("place", "skin", "brackets", "cap", "fin", "roof_stone", "tier", "cap", "finial", "collar", "seal")
@@ -163,9 +164,9 @@ def check_shaft() -> None:
 
 
 def check_courses() -> None:
-    """Catches the form off the massing's course table: per course a prism from SPANS whose outline is the table's
-    chamfered square, stepping in from the course below with a larger chamfer; SPANS keeping every course's foot and
-    top but running the course under each roof stone on to the stone's underside (the massing's stone sat lower)."""
+    """Catches the form off the massing's course table: per course a prism at exactly its heights whose outline is the
+    table's chamfered square, stepping in from the course below with a larger chamfer; the roof stones filling the
+    gaps between the blocks, each ROOF_STONE_T tall, their tops at item 7's heights."""
     fm = P.form((0.0, 0.0), BEARING)
     passes = all(ok for ok, _ in F.checks(fm))
     check(len(fm.blocks) == len(S.COURSES) == len(S.SPANS) and fm.top == S.TOP_Z and passes,
@@ -174,24 +175,28 @@ def check_courses() -> None:
     for i, (blk, (z0, z1, w, c)) in enumerate(zip(fm.blocks, S.COURSES)):
         want = F.chamfered((0.0, 0.0), w, w, c, BEARING).points
         off = max(math.dist(a, b) for a, b in zip(blk.bottom.points, want))
-        gap = i + 1 < len(S.COURSES) and S.COURSES[i + 1][0] > z1
-        top = S.COURSES[i + 1][0] if gap else z1
-        check(blk.bottom == blk.top and (blk.z0, blk.z1) == (z0, top) and off <= S.MASSING_W_TOL
-              and (not gap or (z1 in S.MASSING_ROOF_Z and top in S.ROOF_STONE_Z)),
+        check(blk.bottom == blk.top and (blk.z0, blk.z1) == (z0, z1) and off <= S.MASSING_W_TOL,
               "course %d: a prism from %g to %g, its outline the table's within %.3f" % (i, blk.z0, blk.z1, off))
         if i > 0:
             below = S.COURSES[i - 1]
+            gap = z0 - below[1]
+            check(gap == 0.0 or (gap == KV.ROOF_STONE_T and below[1] in S.ROOF_STONE_Z),
+                  "course %d stands on course %d or on the roof stone filling the gap (%g) under it" % (i, i - 1, gap))
             check(w < below[2] and c > below[3], "course %d steps in %.2f a side and its chamfer grows %.5f"
                   % (i, (below[2] - w) / 2, c - below[3]))
+    tops = tuple(z + KV.ROOF_STONE_T for z in S.ROOF_STONE_Z)
+    check(tops == ROOF_TOPS, "the roof stones fill the massing's course gaps %s, their tops at item 7's %s"
+          % (S.ROOF_STONE_Z, ROOF_TOPS))
 
 
 def check_ledges(out: N.NeedleOut) -> None:
-    """Catches a course step left open: a STONE cap on every step but those under a roof stone, round the course above
-    on the course below's top."""
+    """Catches a course step left open: a STONE cap on every step where a course stands on the one below (the gaps
+    between the blocks hold the roof stones), round the course above on the course below's top."""
     caps = {kw["args"][3]: kw for kw in of("cap") if kw["args"][3] in S.LEDGE_Z}
     steps = [z1 for _, z1 in S.SPANS[:-1]]
-    check(sorted(set(steps) - set(S.ROOF_STONE_Z)) == list(S.LEDGE_Z) and len(S.LEDGE_Z) > 0,
-          "a ledge at every course step but the roof stones': %s" % (S.LEDGE_Z,))
+    check(sorted(set(steps) - set(S.ROOF_STONE_Z)) == list(S.LEDGE_Z) and len(S.LEDGE_Z) > 0
+          and len(steps) == len(S.LEDGE_Z) + len(S.ROOF_STONE_Z),
+          "a ledge at every course step, a roof stone in every gap: %s" % (S.LEDGE_Z,))
     for z in S.LEDGE_Z:
         i = S.course_at(z, below=True)
         kw = caps.get(z)
@@ -228,7 +233,9 @@ def check_fin_taper() -> None:
             ha, hb = S.COURSES[a.i][2] / 2, S.COURSES[b.i][2] / 2
             met = a.proj1 == 0.0 and b.z0 == S.SPANS[b.i][0]   # the line met a's face; b's narrower course shows it
             line = abs((a.proj1 + ha) - (b.proj0 + hb)) <= S.MASSING_W_TOL
-            ok = ok and b.i == a.i + 1 and ((a.z1 == b.z0 and line) or met) and b.proj0 > a.proj1
+            stepped = ((a.z1 == b.z0 and line) or met) and b.proj0 > a.proj1
+            stone = a.z1 in S.ROOF_STONE_Z and b.z0 == a.z1 + KV.ROOF_STONE_T   # on through a roof stone's gap
+            ok = ok and b.i == a.i + 1 and (stepped or stone)
         for pc in pieces:
             half = S.width_at(pc.z0) / 2
             ok = ok and near(pc.proj0 + half, S.fin_tip(k, pc.z0)) and pc.proj0 > 0.0 and pc.proj1 >= 0.0
@@ -283,16 +290,19 @@ def check_built(out: N.NeedleOut) -> None:
         shape = kw["args"][1]
         check(isinstance(shape, F.Shape) and F.FACE_CHAMFER in shape.kinds,
               "the roof stone at %g gets the shaft's chamfered Shape, so its eave reads the chamfers" % z)
+        over = S.course_at(z + KV.ROOF_STONE_T)
+        check(shape == out.form.blocks[over].bottom and out.form.blocks[over].z0 == z + KV.ROOF_STONE_T,
+              "the roof stone at %g goes round course %d, which stands on its top" % (z, over))
         check(kw["args"][2] == z and facing == present,
               "the roof stone at %g wraps fins %s (spec.roof_wraps: %s)" % (z, facing, present))
 
 
 def check_wrap_rule() -> None:
     """Catches a roof stone wrapping a fin that sits inside its ring, or leaving out one that projects past it: a fin
-    standing at a roof stone is wrapped exactly when its projection at the stone's top passes the stone's own."""
+    standing on a roof stone's top is wrapped exactly when its projection there passes the stone's own."""
     for z in S.ROOF_STONE_Z:
         top = z + KV.ROOF_STONE_T
-        projs = {k: S.fin_reach(k, top) for k in S.fins_at(z)}
+        projs = {k: S.fin_reach(k, top) for k in S.fins_at(top)}
         want = [k for k, p in projs.items() if p > KV.ROOF_STONE_PROJ]
         check(S.roof_wraps(z) == want, "the roof stone at %g (projecting %g) wraps fins %s of %s"
               % (z, KV.ROOF_STONE_PROJ, S.roof_wraps(z), {k: round(p, 1) for k, p in projs.items()}))

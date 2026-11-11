@@ -24,18 +24,20 @@ read x10) stacks the shaft in COURSES: each a prism, its width and corner chamfe
 mid-height (the export agrees within MASSING_W_TOL and MASSING_CHAMFER_TOL, its 1/10 rounding), so each course steps in
 from the one below by about 2.9 a side and its chamfer grows course by course. Five 144-tall courses fill each of the
 lower three blocks and five 150-tall ones the top block. The massing has no ledge parts: the ledge is the setback's
-own top, which the build covers with the kit's cap. The massing's roof stones sit 30 lower than ours (their undersides
-at MASSING_ROOF_Z, ours at ROOF_STONE_Z), so the course under each of ours runs on to its underside (SPANS). The
-massing's fins are single smooth wedges whose outer line is item 7's (FIN_PROJ past the straight taper at the street,
-meeting it at the fin's top), so each fin is built one piece per course from that course's face out to that line
-(fin_pieces): its projection past the course face grows at each step and shrinks up the course.
+own top, which the build covers with the kit's cap. Between the blocks the courses leave a gap ROOF_STONE_T tall, and
+the roof stones fill it (ROOF_STONE_Z): each stands on the course under the gap, its top at item 7's height, where the
+course over it stands. The massing's fins are single smooth wedges whose outer line is item 7's (FIN_PROJ past the
+straight taper at the street, meeting it at the fin's top), so each fin is built one piece per course from that
+course's face out to that line (fin_pieces): its projection past the course face grows at each step and shrinks up the
+course.
 
 API
     COURSES ((z0, z1, w, chamfer), ...): the massing's courses, bottom up
-    SPANS ((z0, z1), ...): the courses as built: each COURSES row, the last under a roof stone run on to that stone's
-        underside (the next course's z0)
-    LEDGE_Z (z, ...): the course steps the kit's cap covers: every step but those under a roof stone
-    course_at(z, below=False) -> int: the span holding z (z0 <= z < z1; with below, z0 < z <= z1), the top span at
+    SPANS ((z0, z1), ...): each course's heights, as COURSES has them
+    ROOF_STONE_Z (z, ...): the roof stones' undersides: the gaps between the courses, each ROOF_STONE_T tall
+    LEDGE_Z (z, ...): the course steps the kit's cap covers: every height where one course stands on the next
+    course_at(z, below=False) -> int: the span holding z (z0 <= z < z1; with below, z0 < z <= z1); in a roof stone's
+        gap the course over it (with below, the course under it); the bottom span below the street, the top span at
         and above TOP_Z
     width_at(z, below=False), chamfer_at(z, below=False): that course's square width and corner chamfer share: item
         7's taper at the course's mid-height (taper_at, the chamfer likewise)
@@ -51,11 +53,10 @@ API
     fin_start(k): COLLAR_TOP for the drum-side fin, 0 for the others
     fin_normal(k, bearing) -> unit plan vector: fin k's face normal, k quarter turns clockwise from the drum side
     fins_at(z) -> [k]: the fins standing at z (a piece with z0 <= z < z1)
-    roof_wraps(z) -> [k]: the fins the roof stone at z wraps: those standing there whose reach past the course face at
-        the stone's top (z + ROOF_STONE_T) is greater than ROOF_STONE_PROJ; the rest sit inside its ring
+    roof_wraps(z) -> [k]: the fins the roof stone at z wraps: those standing on its top (z + ROOF_STONE_T) whose reach
+        there past the face of the course over it is greater than ROOF_STONE_PROJ; the rest sit inside its ring
     skin_spans() -> [(z0, z1)]: the skin's heights per span: the lowest from the collar's top (the collar is solid
-        stone below it), a span over a roof stone from the stone's top, each other from its foot, to its top: the skin
-        never runs past a ledge or a roof stone
+        stone below it), each other from its foot, to its top: the skin never runs past a ledge or a roof stone
     TIERS ((w, z0, z1), ...), FINIAL_*: the crown, each piece standing on the one below
     sky_shell(ctx) -> SkyShell: the 800 m sky floor as an envelope shell (the sky modules' level and kind)
     terrace_storey() -> int: the lift's figure for a stop at TERRACE_Z (seoul_towers_lift.storey)
@@ -90,7 +91,6 @@ SHAFT_TOP = 430.0                    # item 7: square at TOP_Z
 TOP_Z = 3000.0                       # item 7: the shaft's top, the crown's foot
 CHAMFER_FOOT = 0.15                  # item 7: the corner chamfer's share at the street
 CHAMFER_TOP = F.CHAMFER_OCTAGON      # item 7: a regular octagon at TOP_Z
-ROOF_STONE_Z = (750.0, 1500.0, 2250.0)   # item 7: the pagoda roof stones' undersides, between the blocks
 
 # the massing's courses (module docstring): (z0, z1, width, chamfer share), from Massing59_K x10
 COURSES: Tuple[Tuple[float, float, float, float], ...] = (
@@ -115,13 +115,13 @@ COURSES: Tuple[Tuple[float, float, float, float], ...] = (
     (2700.0, 2850.0, 438.99, 0.28218),
     (2850.0, 3000.0, 433.01, 0.28931),
 )
-MASSING_ROOF_Z = (720.0, 1470.0, 2220.0)   # the massing's roof stones' undersides: the gaps between its courses
 MASSING_W_TOL = 0.025                # studs: a course's width: the export's 1/10 rounding x10 on each side, and
                                      # this table's 0.01
 MASSING_CHAMFER_TOL = 1e-4           # a course's chamfer share in the export, its rounding
-SPANS: Tuple[Tuple[float, float], ...] = tuple(
-    (c[0], COURSES[i + 1][0] if i + 1 < len(COURSES) else c[1]) for i, c in enumerate(COURSES))
-LEDGE_Z: Tuple[float, ...] = tuple(z1 for _, z1 in SPANS[:-1] if z1 not in ROOF_STONE_Z)
+SPANS: Tuple[Tuple[float, float], ...] = tuple((c[0], c[1]) for c in COURSES)
+# item 7's pagoda roof stones, between the blocks: the massing's course gaps, their undersides
+ROOF_STONE_Z: Tuple[float, ...] = tuple(a[1] for a, b in zip(SPANS, SPANS[1:]) if a[1] < b[0])
+LEDGE_Z: Tuple[float, ...] = tuple(a[1] for a, b in zip(SPANS, SPANS[1:]) if a[1] == b[0])
 
 # ---------------------------------------------------------------------------------------------------- the fins
 FIN_THICK = 120.0                    # item 7
@@ -172,10 +172,12 @@ def taper_at(z: float) -> float:
 
 
 def course_at(z: float, below: bool = False) -> int:
-    for i, (z0, z1) in enumerate(SPANS):
-        if (z0 < z <= z1) if below else (z0 <= z < z1):
-            return i
-    return 0 if z <= SPANS[0][0] else len(SPANS) - 1
+    """The span holding z; in a gap the course over it, or with below the course under it."""
+    if below:
+        under = [i for i, (z0, _) in enumerate(SPANS) if z0 < z]
+        return under[-1] if len(under) > 0 else 0
+    over = [i for i, (_, z1) in enumerate(SPANS) if z < z1]
+    return over[0] if len(over) > 0 else len(SPANS) - 1
 
 
 def _mid(i: int) -> float:
@@ -245,22 +247,16 @@ def fins_at(z: float) -> list[int]:
 
 
 def roof_wraps(z: float) -> list[int]:
-    """The fins the roof stone at z wraps (b3's rule): those standing there that reach past the stone's own
-    projection at its top, both measured from the course face there; any other sits inside the ring."""
+    """The fins the roof stone at z wraps (b3's rule): those standing on its top that reach past the stone's own
+    projection there, both measured from the face of the course over it; any other sits inside the ring."""
     top = z + KV.ROOF_STONE_T
-    return [k for k in fins_at(z) if fin_reach(k, top) > KV.ROOF_STONE_PROJ]
+    return [k for k in fins_at(top) if fin_reach(k, top) > KV.ROOF_STONE_PROJ]
 
 
 def skin_spans() -> list[Tuple[float, float]]:
-    """Each span's skin: from the collar's top (the lowest; below it the solid collar is the wall), the roof stone
-    under it, or its foot (a ledge), to its top."""
-    return [(_skin_foot(z0), z1) for z0, z1 in SPANS]
-
-
-def _skin_foot(z0: float) -> float:
-    if z0 < COLLAR_TOP:
-        return COLLAR_TOP
-    return z0 + KV.ROOF_STONE_T if z0 in ROOF_STONE_Z else z0
+    """Each span's skin: from the collar's top (the lowest; below it the solid collar is the wall) or its foot (a
+    ledge or a roof stone's top), to its top."""
+    return [(max(z0, COLLAR_TOP), z1) for z0, z1 in SPANS]
 
 
 @dataclass(frozen=True)

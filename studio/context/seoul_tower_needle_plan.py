@@ -9,7 +9,8 @@ Units: plan studs, z above the street. Outlines are counter-clockwise. Cuts are 
 API
     shaft(centre, bearing, z, below=False) -> Shape: the chamfered square of the course at z (spec.course_at), its
         main faces square to the bearing
-    form(centre, bearing) -> Form: one prism per course (spec.SPANS), block i the span i
+    form(centre, bearing) -> Form: one prism per course (spec.SPANS), block i the span i, a roof stone's gap
+        between the blocks
     main_face(form, i, normal) -> Face: block i's main face facing `normal`
     fin_outline(centre, bearing, k, z, grow=0) -> Outline: fin k's plan rectangle at z, FIN_THICK across, from the
         centre out to its reach past its course's face (so it reaches into the stone, as the face query and the
@@ -36,7 +37,8 @@ API
         clipped to z0..z1, its kind kept; the skin converts each to a span along its face
     proud(centre, bearing) -> [Proud]: the solids standing proud of the form for the face query: the collar (round
         the shaft and the three outer fins, COLLAR_PROUD), each fin, and each roof stone (ROOF_STONE_PROJ round the
-        shaft and the fins spec.roof_wraps names, ROOF_STONE_T tall; the eave's lifted corners aren't read)
+        course standing on it and the fins spec.roof_wraps names, both at its top, ROOF_STONE_T tall; the eave's
+        lifted corners aren't read)
     tier_outline(centre, bearing, w) -> Outline: a crown octagon w across
 """
 from __future__ import annotations
@@ -228,9 +230,12 @@ def _fin_outlines(centre: F.Point2, bearing: float, k: int) -> Callable[[float],
 
 
 def _roof_outlines(centre: F.Point2, bearing: float, z0: float) -> Callable[[float], list[F.Outline]]:
+    """The roof stone at z0 as built: round the course standing on its top, and its wraps taken there."""
+    top = z0 + KV.ROOF_STONE_T
+
     def at(z: float) -> list[F.Outline]:
-        ring = tuple(DL.offset(shaft(centre, bearing, z0).points, KV.ROOF_STONE_PROJ))
-        return [ring] + [fin_outline(centre, bearing, k, z0, KV.ROOF_STONE_PROJ) for k in S.roof_wraps(z0)]
+        ring = tuple(DL.offset(shaft(centre, bearing, top).points, KV.ROOF_STONE_PROJ))
+        return [ring] + [fin_outline(centre, bearing, k, top, KV.ROOF_STONE_PROJ) for k in S.roof_wraps(z0)]
     return at
 
 
