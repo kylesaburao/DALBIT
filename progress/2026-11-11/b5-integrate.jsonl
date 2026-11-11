@@ -1,2 +1,3 @@
 {"id":"b5-integrate:1","writer":"b5-integrate","seq":1,"t":"2026-11-11T22:24:46.592Z","task":"b5:brief62-roof-integrate1","kind":"step","stage":"merged w0, prod, towers, towerkit, shell","n":5,"total":12}
 {"id":"b5-integrate:2","writer":"b5-integrate","seq":2,"t":"2026-11-11T22:24:46.608Z","task":"b5:brief62-roof-integrate1","kind":"step","stage":"dedup: pymath, frames and sources, consts","n":8,"total":12}
+{"id":"b5-integrate:3","writer":"b5-integrate","seq":3,"t":"2026-11-11T22:26:39.772Z","task":"b5:brief62-roof-integrate1","kind":"step","stage":"dedup: drift reader onto pysource","n":9,"total":12}
