@@ -28,7 +28,7 @@
 -- names publishes its box (ReplicatedStorage.DalbitPlayer.EdgeBox, whose header is the contract and lists who does), and
 -- that box is HotbarRules.layout's obstacle: the bar sits above it, or beside it when it is as tall as the screen. An
 -- open panel with no box published leaves the bar at the bottom (a warning, once per panel); so does a box with no room
--- beside it (HotbarRules' covered: a warning, once).
+-- beside it (HotbarRules' covered: a warning, once). The hall DJ panel (an edge panel too) hides the bar instead.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitFood.Hotbar. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/Hotbar.client.luau.
 
@@ -283,10 +283,10 @@ local function names()
 end
 
 -- the open edge panel's published box (EdgeBox), in the GUI's px, for the bar to keep clear of; none while no panel is
--- open (or in photo mode, which hides the bar)
+-- open (or in photo mode, or under the hall DJ panel, each of which hides the bar)
 local function obstacles(): { HotbarRules.Rect }
 	local open = player:GetAttribute(D.EdgeOpenAttribute)
-	if type(open) ~= "string" or photo then
+	if type(open) ~= "string" or photo or under then
 		return {}
 	end
 	local box = EdgeBox.read(player, EdgeBox.name(D.EdgeBoxAttribute, open), gui.AbsolutePosition)

@@ -2,13 +2,15 @@
 -- size (the ring inside it, HudLayout.discFace), on Kit's own
 -- values: Kit.Display.EdgeButtons and EdgePresence, Kit.Display's spacing and scale clamp,
 -- Kit.Atmosphere.Panel.EdgeName (the STAFF disc, only staff have it), Kit.ClubLife.Client.EdgeName (the DANCE
--- disc, always present) and Kit.Display.EdgeDecks (the hall DJ panel's DECKS disc, while the player owns a deck); a stand-in Player for the presence helpers; and that every Settings Configuration attribute
+-- disc, always present) and Kit.Display.EdgeDecks (the hall DJ panel's DECKS disc, while the player owns a deck); a stand-in Player for the presence helpers
+-- and the edge panels (EdgeSlot.panel, and the DJ panel's MixPanelEdge); and that every Settings Configuration attribute
 -- the gear's panel reads by name (studio/player/client/SettingsNames.luau's Attr) is a Kit.Settings.Client key.
 -- Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as studio/lifts/tests/hud.luau's).
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/edge.luau studio/build/Plan.luau kit
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local EdgeSlot = require("../client/EdgeSlot")
+local MixPanelEdge = require("../client/MixPanelEdge")
 local HudLayout = require("../client/HudLayout")
 local SettingsNames = require("../client/SettingsNames")
 
@@ -376,6 +378,72 @@ test("a disc that stops being present closes its panel and clears the attribute"
 	local p = panelOn(player, STAFF)
 	flush()
 	truthy(not p.open and player:GetAttribute(OPEN) == nil, "starts closed")
+end)
+
+-- the hall DJ panel's edge state (MixPanelEdge) on the stand-in, recording how often its changed() ran
+local function decksOn(player)
+	local state = { calls = 0 }
+	state.edge = MixPanelEdge.new(player, Kit.Display.EdgeOpenAttribute, Kit.Display.EdgeDecks, function()
+		state.calls += 1
+	end)
+	return state
+end
+
+test("the DECKS panel is one of the edge panels: it and MOON close each other, both ways", function()
+	local OPEN, MOON = Kit.Display.EdgeOpenAttribute, Kit.MoonPanel.EdgeSelf
+	local player, flush = fakePlayer()
+	player:SetAttribute(Kit.Display.EdgeDecksAttribute, true)
+	local decks, moon = decksOn(player), panelOn(player, MOON)
+	flush()
+	decks.edge.owned(true)
+	flush()
+	truthy(decks.edge.isOpen() and player:GetAttribute(OPEN) == DECKS, "taking a deck opens DECKS and names it")
+	moon.panel.toggle()
+	flush()
+	truthy(moon.open and not decks.edge.isOpen(), "with DECKS open, opening MOON closes DECKS")
+	truthy(player:GetAttribute(OPEN) == MOON, "the attribute names MOON")
+	decks.edge.toggle()
+	flush()
+	truthy(decks.edge.isOpen() and not moon.open, "with MOON open, opening DECKS closes MOON")
+	truthy(player:GetAttribute(OPEN) == DECKS, "the attribute names DECKS")
+	decks.edge.close()
+	flush()
+	truthy(not decks.edge.isOpen() and player:GetAttribute(OPEN) == nil, "the panel's own close clears the attribute")
+end)
+
+test("the DECKS panel: open while its disc's presence goes, shut by losing the deck, toggles only with one", function()
+	local OPEN, MOON = Kit.Display.EdgeOpenAttribute, Kit.MoonPanel.EdgeSelf
+	local player, flush = fakePlayer()
+	player:SetAttribute(Kit.Display.EdgeDecksAttribute, true)
+	local decks, moon = decksOn(player), panelOn(player, MOON)
+	flush()
+	decks.edge.toggle()
+	flush()
+	truthy(not decks.edge.isOpen() and player:GetAttribute(OPEN) == nil, "no deck: the disc's press opens nothing")
+	decks.edge.owned(true)
+	flush()
+	local calls = decks.calls
+	-- the tabs layout draws its own DECKS button, so the edge disc's presence goes while the panel stays open
+	player:SetAttribute(Kit.Display.EdgeDecksAttribute, nil)
+	flush()
+	truthy(decks.edge.isOpen() and player:GetAttribute(OPEN) == DECKS, "the disc's presence going leaves it open")
+	decks.edge.owned(true)
+	flush()
+	truthy(decks.calls == calls, "owning still changes nothing")
+	decks.edge.owned(false)
+	flush()
+	truthy(not decks.edge.isOpen() and player:GetAttribute(OPEN) == nil, "losing the deck closes it and clears DECKS")
+	-- losing the deck while another panel is open leaves that one named
+	decks.edge.owned(true)
+	moon.panel.open()
+	flush()
+	decks.edge.owned(false)
+	flush()
+	truthy(moon.open and player:GetAttribute(OPEN) == MOON, "MOON stays open and named")
+	-- taking a deck again reopens it, closing MOON
+	decks.edge.owned(true)
+	flush()
+	truthy(decks.edge.isOpen() and not moon.open and player:GetAttribute(OPEN) == DECKS, "a deck taken reopens it")
 end)
 
 test("index: a disc's place among the discs present, the asking disc always among them", function()

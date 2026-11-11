@@ -1,8 +1,8 @@
 --!strict
 -- Where a disc stands among the screen's right-edge discs (Kit.Display.EdgeButtons, README section 29), shared by every
 -- disc's client (the settings gear, Settings; the STAFF disc, SkyPanel; the dance disc, DanceHud; the emote disc,
--- EmoteWheel; the MOON disc, MoonHud; the photo disc, PhotoCamera) and driven by the offline tests
--- (studio/player/tests/edge.luau).
+-- EmoteWheel; the MOON disc, MoonHud; the photo disc, PhotoCamera; the DECKS disc, MixPanel through MixPanelEdge) and
+-- driven by the offline tests (studio/player/tests/edge.luau).
 -- Which discs are present is the module's too: Kit.Display.EdgePresence names the discs that come and go and the
 -- LocalPlayer attribute true while each is shown (STAFF for staff); every other disc in EdgeButtons (DANCE among them)
 -- is always present. A client calls EdgeSlot.watch once (re-placing on every presence change) and EdgeSlot.place with
@@ -72,7 +72,8 @@ end
 -- either (the disc's press: a panel has no close button); isOpen() says which. The LocalPlayer attribute `attribute`
 -- (Kit.Display.EdgeOpenAttribute) holds the open disc's name, nil when none is open: this panel follows it, closing
 -- when another disc's name takes it, and starts closed (clearing its own name left over). When the disc stops being
--- present by `spec` (Kit.Display.EdgePresence: STAFF revoked) its panel closes.
+-- present by `spec` (Kit.Display.EdgePresence: STAFF revoked) its panel closes; a nil `spec` leaves the closing to the
+-- disc's own client (DECKS, whose presence also goes while its open panel draws a DECKS button of its own).
 export type Panel = {
 	open: () -> (),
 	close: () -> (),
@@ -80,7 +81,7 @@ export type Panel = {
 	isOpen: () -> boolean,
 	connections: { any },
 }
-function EdgeSlot.panel(player: any, attribute: string, spec: string, name: string, apply: (boolean) -> ()): Panel
+function EdgeSlot.panel(player: any, attribute: string, spec: string?, name: string, apply: (boolean) -> ()): Panel
 	local isOpen = false
 	local function set(open: boolean)
 		if open ~= isOpen then
@@ -118,7 +119,7 @@ function EdgeSlot.panel(player: any, attribute: string, spec: string, name: stri
 			set(player:GetAttribute(attribute) == name)
 		end),
 	}
-	local shownBy = EdgeSlot.presence(spec)[name]
+	local shownBy = if spec ~= nil then EdgeSlot.presence(spec)[name] else nil
 	if shownBy ~= nil then
 		local connection = player:GetAttributeChangedSignal(shownBy):Connect(function()
 			if player:GetAttribute(shownBy) ~= true then
