@@ -176,8 +176,10 @@ local MixConfig: MixConfig = {
 	}),
 	Filter = table.freeze({
 		DeadZone = 0.05, -- flat within 5% of the knob's centre
-		Lowpass = table.freeze({ OpenHz = 20000, ClosedHz = 100 }), -- proposal: left of centre, log sweep from open to closed
-		Highpass = table.freeze({ OpenHz = 20, ClosedHz = 8000 }), -- proposal: right of centre
+		-- Shut means silent (doc section 3): the sweep runs past every band centre in Eq.Bands (100 Hz, 1 kHz, 8 kHz), so a fully
+		-- closed filter leaves each band only the square-law pass (cutoff / centre)^2 or its mirror, far under the audible level.
+		Lowpass = table.freeze({ OpenHz = 20000, ClosedHz = 20 }), -- proposal: left of centre, log sweep from open to closed
+		Highpass = table.freeze({ OpenHz = 20, ClosedHz = 20000 }), -- proposal: right of centre
 	}),
 	Defaults = table.freeze({ Knob = 0.5, Fader = 1, Crossfader = 0.5, Tempo = 0 }),
 	Turn = table.freeze({
