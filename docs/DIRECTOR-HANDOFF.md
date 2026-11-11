@@ -38,7 +38,28 @@ reference image). Answers so far:
   - SKY GATE "gate": an opening through the top third facing the drum, over a planted ledge;
 - about twice as wide: bases about 600 to 660 studs, tower centres at r 620;
 - moves moderately harder: turns of 30 degrees, step-backs of about 100;
+- middle-ground thickness (the user: "too excessive on thickness. Scale in middleground"): bases about 530 to 565,
+  centres at r 560;
+- NEEDLE redone (the user: "Not a large fan of it"): the eye was dropped ("too similar to the sky gate"); the user then
+  asked to "Combine concepts from Obelisk and Buttresses. Make the crown/peak thicker, I don't want a thin top":
+  - the body is an obelisk tapering 550 to 430, its chamfer growing to an octagon;
+  - four buttress fins spiral to 2,600, 2,200, 1,800 and 1,400;
+  - two crowns are being compared: a broad bronze pyramidion, or a stepped stone capital;
+- a techno-modern Korean layer (the user: "Maintain the general shapes and design language, but also add in
+  techno-modern futuristic korean influence"):
+  - upturned eave corners on every fascia band;
+  - oak and bronze bracket sets (gongpo) under the bands;
+  - lit lattice screens (changsal) in the glass slots, warm like hanji;
+  - NEEDLE's bands become pagoda roof stones with upturned corners;
+  - no five-colour accents; the palette is kept;
+- a lit red dojang (seal) on each tower (the user's own addition):
+  - it shows the tower's name in seal-script Hangul, its strokes glowing white out of the red;
+  - it sits high, near the crown, on the face toward the arrival;
+  - it is about 80 studs square;
+  - the user's yes adds one seal red (deep vermilion) to the palette, for the seals only;
 - the scratch model Massing59_A, at 1/10 scale, stays in TestPlace (unsaved); its sizes are in b1's messages.
+- Open: the NEEDLE crown pick; then a massing round with eaves, pagoda tiers and seals; then the remaining questions (the
+  MOONLIGHT floor reserve, the skin and the stadium joint) and the brief.
 
 Next: b1 builds two massing options per tower in TestPlace (scratch, no repo change), and b2 captures today's towers from
 the reference's viewpoint. I check both before they go to the user. Then a brief, once the user asks.
