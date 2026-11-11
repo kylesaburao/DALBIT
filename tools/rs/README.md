@@ -41,8 +41,18 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
   A `Pool` takes and releases slots (`take`, `release`, and `slot()`, a guard that releases on drop); `pool_size`,
   `slot_path`, `held_by_ancestor`, `inherited_slots`, `held_env` and `hold_full_suite` match their Python namesakes.
   The interop tests run the Python module beside it. Beyond the port: `Pool::with_output` sends the pool's waiting
-  and taken lines to a file (a run's log) instead of stdout, and `probe_full_suite` says who holds the full-suite
-  lock without keeping it.
+  and taken lines to a file (a run's log) instead of stdout, `probe_full_suite` says who holds the full-suite
+  lock without keeping it, and `Pool::take_many` takes several slots under the multi-take lock (below).
+- **The multi-slot rule: a process that takes more than one slot takes all of them in one `Pool::take_many(n)` call**,
+  never through repeated `take` calls. A taker of several slots waits while holding some, so two of them could each
+  hold part of the pool and wait on each other forever (hold and wait). `take_many` holds the multi-take lock
+  (`machine_lock::multi_path`: the pool's path + `MULTI_SUFFIX`, `.multi`) exclusively while it takes its slots one by
+  one, then releases it and keeps the slots: multi-slot takers go one at a time, so only one ever waits while holding
+  slots, and every other holder takes one slot and never waits while holding it. The lock file holds its holder's
+  details; a taker that has to wait for it prints `waiting for the multi-slot lock <path>: one multi-slot taker at a
+  time; held by <holder>` once (`MULTI_WAITING`). `take_many(0)` takes nothing and `take_many(1)` is a plain `take`
+  (a single taker can't hold and wait); more than the pool's size is an error. Python's users (`machine_lock.py`,
+  `run_suites.py`) take one slot per process, so they need no change and never touch the multi-take lock.
 - `runlog`: a run's log (`RunLog`, open in append mode), whose final line is the run's DONE line, and the wait
   command a caller prints. `RunLog::writer` hands out another append handle (a child's stdout and stderr).
 - `status`: the `<log>.status` file (`StatusFile` writes it; `parse` and `read` read it).
@@ -67,8 +77,9 @@ status file, its pid and the wait command (`runlog::wait_command`), one labelled
    job folder and its meta, log and status, and adds a detached worktree at the sha (`wt/`). The status then says
    `sources loaded`: the job's sources are frozen at the sha, so the builder may edit its own tree.
 2. `slots`: holds the check's slots from the machine pool (`machine_lock::FULL_RUN_LOCK`, the default size, the
-   inherited slot from the environment); the pool's waiting line goes into the log. A count above the pool's size is
-   held at the pool's size, with a log line.
+   inherited slot from the environment) in one `Pool::take_many` call (the multi-slot rule above); the pool's waiting
+   lines, the multi-take lock's included, go into the log. A count above the pool's size is held at the pool's size,
+   with a log line.
 3. `run`: runs the check in the worktree, stdout and stderr into the log, stdin null, with `MOONLIGHT_LOCK_HELD` set
    when mjob holds slots.
 4. `report`: writes the grouped report.
@@ -80,7 +91,7 @@ didn't start) is one `mjob: error: <reason>` line in the log; the report and cle
 `DONE exit 125` (`runner::STEP_FAILED_EXIT`), or on the check's own code when that is already non-zero. A check killed
 by a signal exits 128 plus the signal. An unknown check or missing required arguments is a usage error (exit 2) before
 any job folder is made. A setup failure once the log exists (the status or meta file not written, stdout closed)
-also ends the log on `DONE exit 125`. If mjob is killed, the OS frees its slot locks.
+also ends the log on `DONE exit 125`. If mjob is killed, the OS frees its slot locks and the multi-take lock.
 
 The checks (`mjob checks`; one constant each in `mjob/src/checks.rs`, in the table `CHECKS`):
 

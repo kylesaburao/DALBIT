@@ -8,7 +8,7 @@ use std::process::{Command, ExitStatus, Stdio};
 use std::time::Instant;
 
 use common::jobs::{JobMeta, JobPaths};
-use common::machine_lock::{Pool, Slot, held_env};
+use common::machine_lock::{Pool, held_env};
 use common::runlog::RunLog;
 use common::status::StatusFile;
 
@@ -142,10 +142,7 @@ impl<'a> Job<'a> {
         .and_then(|pool| Ok(pool.with_output(self.log.writer()?)))
         .map_err(|error| error.to_string())?;
         let count = self.slot_count(pool.size())?;
-        let mut slots: Vec<Slot> = Vec::with_capacity(count);
-        for _ in 0..count {
-            slots.push(pool.take().map_err(|error| error.to_string())?);
-        }
+        let slots = pool.take_many(count).map_err(|error| error.to_string())?;
         self.note(&format!("{NOTE_SLOTS} {count}"));
 
         self.enter(STAGE_RUN)?;

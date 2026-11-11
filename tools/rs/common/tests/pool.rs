@@ -1,17 +1,22 @@
 //! The machine-lock pool on its own: take, release and the guard, exhaustion and waiting (including a second waiter
-//! queued behind the first), the inherited slot, the pool's output file, and the full-suite lock and its probe. Every pool lives under the target's temp
-//! dir with an explicit small size.
+//! queued behind the first), the inherited slot, the pool's output file, the full-suite lock and its probe, and
+//! multi-slot takes (`take_many`: its limits, its holder line, and two multi-slot takers that finish one after the
+//! other instead of deadlocking). Every pool lives under the target's temp dir with an explicit small size.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod support;
 
 use std::fs::{self, OpenOptions};
+use std::io;
+use std::path::Path;
 use std::sync::Arc;
-use std::sync::mpsc;
-use std::thread;
+use std::sync::mpsc::{self, Receiver};
+use std::thread::{self, JoinHandle};
 
-use common::machine_lock::{LOCK_TAKEN, Pool, hold_full_suite, probe_full_suite, slot_path};
-use support::{BLOCKED_GRACE, has_contents, pool_path, test_dir, wait_until};
+use common::machine_lock::{
+    LOCK_HOLDER_UNKNOWN, LOCK_TAKEN, MULTI_WAITING, Pool, hold_full_suite, multi_path, probe_full_suite, slot_path,
+};
+use support::{BLOCKED_GRACE, WAIT_LIMIT, has_contents, pool_path, test_dir, wait_until};
 
 #[test]
 fn pool_is_send_and_sync() {
@@ -101,7 +106,10 @@ fn waiter_gets_the_freed_slot_of_several() {
         vec![slot_path(&path, 0), slot_path(&path, 1)]
     );
     holder.release(a).unwrap();
-    assert_eq!(holder.probe_held().unwrap(), vec![slot_path(&path, 1)]);
+    // The waiter's thread still blocked on slot 0 locks it for a moment once it is free, then lets it go.
+    wait_until("slot 0 to be free", || {
+        holder.probe_held().unwrap() == vec![slot_path(&path, 1)]
+    });
     waiter.release(slot).unwrap();
 }
 
@@ -192,4 +200,148 @@ fn waiting_lines_go_to_the_output_file() {
         "{text}"
     );
     assert_eq!(lines[1], LOCK_TAKEN);
+}
+
+#[test]
+fn take_many_limits() {
+    let path = pool_path("take_many_limits");
+    let pool = Pool::new(&path, Some(2), 0).unwrap();
+    assert!(pool.take_many(0).unwrap().is_empty());
+    assert!(!multi_path(&path).exists());
+    let error = pool.take_many(3).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
+    assert!(pool.probe_held().unwrap().is_empty());
+    let one = pool.take_many(1).unwrap();
+    assert_eq!(one.len(), 1);
+    assert!(!multi_path(&path).exists(), "one slot is a single take");
+    for slot in one {
+        pool.release(slot).unwrap();
+    }
+}
+
+#[test]
+fn take_many_writes_its_holder_line() {
+    let path = pool_path("take_many_writes_its_holder_line");
+    let pool = Pool::new(&path, Some(2), 0).unwrap();
+    let slots = pool.take_many(2).unwrap();
+    assert_eq!(slots.len(), 2);
+    assert_eq!(
+        pool.probe_held().unwrap(),
+        vec![slot_path(&path, 0), slot_path(&path, 1)]
+    );
+    let details = fs::read_to_string(multi_path(&path)).unwrap();
+    assert!(
+        details.starts_with(&format!("pid {} in ", std::process::id())),
+        "{details}"
+    );
+    assert!(details.ends_with('\n'), "{details}");
+    for slot in slots {
+        pool.release(slot).unwrap();
+    }
+}
+
+/// What a multi-slot taker thread reports: its name once it holds its slots.
+type Got = mpsc::Sender<&'static str>;
+
+/// A thread that takes `count` slots in one `take_many` on its own pool (its lines into `out`), reports `name` on
+/// `got`, then holds them until `release` sends.
+fn multi_taker(
+    path: &Path,
+    out: &Path,
+    count: usize,
+    name: &'static str,
+    got: Got,
+) -> (mpsc::Sender<()>, JoinHandle<()>) {
+    let pool = Pool::new(path, Some(2), 0)
+        .unwrap()
+        .with_output(fs::File::create(out).unwrap());
+    let (release, released): (mpsc::Sender<()>, Receiver<()>) = mpsc::channel();
+    let handle = thread::spawn(move || {
+        let slots = pool.take_many(count).unwrap();
+        got.send(name).unwrap();
+        released.recv().unwrap();
+        for slot in slots {
+            pool.release(slot).unwrap();
+        }
+    });
+    (release, handle)
+}
+
+/// The next taker to hold its slots, failing the test (a deadlock) after the wait limit instead of hanging.
+fn next_got(got: &Receiver<&'static str>) -> &'static str {
+    got.recv_timeout(WAIT_LIMIT)
+        .expect("a multi-slot taker never got its slots: deadlock")
+}
+
+#[test]
+fn multi_slot_takers_do_not_deadlock() {
+    let dir = test_dir("multi_slot_takers_do_not_deadlock");
+    let path = dir.join("pool.lock");
+    let single = Pool::new(&path, Some(2), 0).unwrap();
+    let held = single.take().unwrap();
+
+    let (sender, got) = mpsc::channel();
+    let (out_a, out_b) = (dir.join("a.log"), dir.join("b.log"));
+    let (release_a, a) = multi_taker(&path, &out_a, 2, "a", sender.clone());
+    let (release_b, b) = multi_taker(&path, &out_b, 2, "b", sender);
+
+    // Both are parked: one holds the multi lock and the free slot and waits on the single slot (its pool's waiting
+    // line is the slots' one); the other waits on the multi lock and has written its waiting line naming the first.
+    let multi_line = |out: &Path| {
+        let prefix = MULTI_WAITING.split("{path}").next().unwrap_or_default();
+        fs::read_to_string(out).is_ok_and(|text| text.starts_with(prefix))
+    };
+    wait_until("one multi-slot taker to wait on the multi lock", || {
+        multi_line(&out_a) || multi_line(&out_b)
+    });
+    wait_until("the first taker to hold the free slot", || {
+        single.probe_held().unwrap().len() == 2
+    });
+    thread::sleep(BLOCKED_GRACE);
+    assert!(got.try_recv().is_err(), "no taker can hold two slots yet");
+    let (waiter_out, waiter) = if multi_line(&out_a) {
+        (&out_a, "a")
+    } else {
+        (&out_b, "b")
+    };
+    let line = fs::read_to_string(waiter_out).unwrap();
+    // The waiter may read the holder in the moment between the first taker's lock and its details.
+    let holder = fs::read_to_string(multi_path(&path)).unwrap();
+    let expected = |holder: &str| {
+        MULTI_WAITING
+            .replace("{path}", &multi_path(&path).to_string_lossy())
+            .replace("{holder}", holder)
+    };
+    let first_line = line.lines().next().unwrap_or_default();
+    assert!(
+        first_line == expected(holder.trim()) || first_line == expected(LOCK_HOLDER_UNKNOWN),
+        "{line}"
+    );
+
+    single.release(held).unwrap();
+    let first = next_got(&got);
+    assert_ne!(first, waiter, "the multi lock's holder finishes first");
+    assert_eq!(
+        single.probe_held().unwrap(),
+        vec![slot_path(&path, 0), slot_path(&path, 1)]
+    );
+    thread::sleep(BLOCKED_GRACE);
+    assert!(got.try_recv().is_err(), "the second taker waits for the first's slots");
+
+    let (release_first, release_second) = if first == "a" {
+        (release_a, release_b)
+    } else {
+        (release_b, release_a)
+    };
+    release_first.send(()).unwrap();
+    assert_eq!(next_got(&got), waiter);
+    assert_eq!(
+        single.probe_held().unwrap(),
+        vec![slot_path(&path, 0), slot_path(&path, 1)]
+    );
+    release_second.send(()).unwrap();
+    wait_until("both takers to end", || a.is_finished() && b.is_finished());
+    a.join().unwrap();
+    b.join().unwrap();
+    wait_until("every slot to be free", || single.probe_held().unwrap().is_empty());
 }
