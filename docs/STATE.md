@@ -1,8 +1,7 @@
 # What is built
 
 Open when you need detail on what a phase built, where it lives, or the
-numbers it was gated at. The short version is in [`HANDOFF.md`](HANDOFF.md);
-each phase's status and review verdict are in [`ROADMAP.md`](ROADMAP.md); the
+numbers it was gated at. Each phase's status and review verdict are in [`ROADMAP.md`](ROADMAP.md); the
 design is in the place's `Workspace.README` (sections cited as §).
 
 ## The live numbers
@@ -18,7 +17,9 @@ design is in the place's `Workspace.README` (sections cited as §).
   38,031 not structural (none locked), 0 unanchored, 570 seats, 2 scripts, 63 audio players, built
   from main 4bae7f7 (walk-room-2's street pieces and market tables, G's moon bezel, the MOONLIGHT
   signs).
-- **Whole place**: 198,521 of the 250,000 cap (2026-10-31, brief 21).
+- **Whole place**: 404,612 parts after brief 60's turn (2026-11-11; the turn log named in
+  [`builders/b2.md`](builders/b2.md)), under the part cap below. The per-root numbers above are brief 21's
+  (2026-10-31).
 - **Slice** (`Build.slice`, unparented): 545 / 227674723, 536 parts
   (`studio/snapshots/vertical-slice.sums`).
 - **Plan checks** (`render_plan.py`, 2026-10-30): column clearance 2637 pairs,

@@ -14,41 +14,12 @@ place's `Workspace.README`.
 
 ## Current state
 
-- Built: the whole shell from a locked, data-driven kit; both floors fitted
-  out and detailed (the main floor, HWA's bars, rooms and lounge, the ECLIPSE
-  club and the UMBRA speakeasy); the context (a ring of signature towers,
-  Moonlight's own tower, air taxis); lighting, zoned sound, the sky's day cycle
-  and weather (5d); ECLIPSE's life (16 NPC dancers and Hina the NPC DJ, the
-  dance HUD; published). Every linear member meets flush (5j). The ECLIPSE
-  dances (brief 18 item 16, branch `dance`, built, not yet on main): ten new moves
-  in three sets, every dance at the track's tempo and on its beat, crowd moments,
-  Jumpstyle pairs, glowsticks as gear, faster on hard tracks and in events
-  (DECISIONS 16-1 to 16-17; [`detail-notes/item16-dances.md`](detail-notes/item16-dances.md)).
-- Live since 2026-10-30: 5o (the ground city, the lifts and the Sky Garden;
-  in MOONLIGHT from main 5dd9c9e, 147,590 parts of the 250,000 cap), awaiting
-  the director's review; and the Sky Garden's lit ceiling art (5g item 1,
-  in MOONLIGHT from main c90ee1e; DECISIONS 5g-a to 5g-n, README §27), the place
-  at 155,350 parts; and 5g, the ground level's polish (in MOONLIGHT from main
-  f5de827; DECISIONS 5g-1 to 5g-25); and the moons' bezel (brief 15 item 35,
-  in MOONLIGHT from main 30deb39; DECISIONS mb-1) and the DJ booth's south entry (brief 18 item
-  26, in MOONLIGHT from main 989f84a with walk-room-2; DECISIONS hz-1), the place at 194,873 parts.
-  Seen in Play (brief 19, builder1, TestPlace): the dance HUD, slider, JOIN, speed sharing, cones and DJ front light pass;
-  the beat bounce (it never found an AnimationConstraint Root joint) and the pair's jump rule fixed (DECISIONS b19-p1 to p4).
-  Live since 2026-10-31 (brief 19, builder2): the L5 lantern lettered "MOON" over "LIGHT" and the
-  lobby directories in two columns sized from their plates, each with its own spot (in MOONLIGHT from
-  main 7341094; DECISIONS b19-t1 to t4). Live since 2026-10-31 (brief 21, builder1): HWA lower's decor in
-  its empty spots (column wraps with benches, ledges and ink scrolls; the tea alcove; the art screen; the west
-  nook with its library; A1's lounge pair) and the glass bar in smoked bronze with a lit brass door portal (in
-  MOONLIGHT from main 9367c83 and 7267170; DECISIONS b21-1 to b21-13), the place at 198,521 parts. Live since 2026-10-31 (brief 23, builder4): 6b2's
-  celebrity visits, the terrace drinks cart, the lower bars' tablet places, the Sky Garden's 181
-  service stop and jeongja, and ECLIPSE's champagne tower (in MOONLIGHT from main cc788f10;
-  DECISIONS b23-1 to b23-23; STATE "6b2"). Still to
-  come: 6a NPCs, then the gameplay phases. The phase order and each phase's status:
-  [`ROADMAP.md`](ROADMAP.md). The place order, who holds the place and the
-  live coordination state: [`DIRECTOR-HANDOFF.md`](DIRECTOR-HANDOFF.md),
-  "Live state".
-- What each phase built, the live snapshot numbers and the open items:
-  [`STATE.md`](STATE.md).
+- What each phase built, the live numbers and the open items: [`STATE.md`](STATE.md). The phase order and each
+  phase's status: [`ROADMAP.md`](ROADMAP.md).
+- Who holds the place, the test places and the work in flight: [`DIRECTOR-HANDOFF.md`](DIRECTOR-HANDOFF.md) (the
+  director) and [`M1-HANDOFF.md`](M1-HANDOFF.md) (the gameplay director). Each builder's area and file:
+  [`builders/README.md`](builders/README.md).
+- The part cap: [`ops/rules.md`](ops/rules.md) "The part cap".
 - Palette and Lighting are frozen: ask the user before changing them.
 
 ## How to work
