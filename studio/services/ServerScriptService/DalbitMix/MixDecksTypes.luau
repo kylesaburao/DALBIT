@@ -83,11 +83,16 @@ export type Core<P> = {
 	stopTick: (() -> ())?,
 	fade: FadePlan?,
 	warnedHand: boolean,
+	idleOwner: number?, -- the outgoing DJ whose inaudible non-air deck locks (lockIdle)
+	nextDj: { [string]: boolean }, -- per deck: locked and reading NEXT DJ
+	capLocked: { [number]: boolean }, -- owners whose transport and loop-in are locked (capLock)
 }
 export type Decks<P> = {
 	take: (self: Decks<P>, owner: P) -> (),
 	setOwners: (self: Decks<P>, a: P?, b: P?) -> (),
 	lockHandover: (self: Decks<P>, outgoing: P) -> (),
+	lockIdle: (self: Decks<P>, outgoing: P) -> (),
+	capLock: (self: Decks<P>, owner: P) -> (),
 	fadeToHouse: (self: Decks<P>) -> (),
 	release: (self: Decks<P>, endsAt: number) -> (),
 	louder: (self: Decks<P>) -> MixNames.DeckId?,

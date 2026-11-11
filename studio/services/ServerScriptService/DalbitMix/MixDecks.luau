@@ -15,6 +15,10 @@
 --                           owner is no longer locked
 --   decks:lockHandover(outgoing)   that player's every request is refused (a read-only panel) until they are set an owner or a new
 --                           take starts
+--   decks:lockIdle(outgoing)   once that player's non-air deck (the one that is not the louder) is inaudible it locks for them: its
+--                           requests are refused and Attr.Flag.NextDj is published for it (until the next setOwners)
+--   decks:capLock(owner)    that player's transport and loop-in verbs are refused (Hype and the releases stay); a held loop of
+--                           theirs is released when it next reaches its end
 --   decks:fadeToHouse()     case 1: nobody owns either deck; the louder deck's EQ, filter and loop go flat over Takeback.FlatBars bars,
 --                           its fader and the crossfader come to it over Takeback.ChannelSeconds and the other deck fades out; nothing
 --                           is rated or filled after. Not taken: warned, nothing
@@ -55,6 +59,7 @@ local function owned<P>(core: Types.Core<P>, player: P?): number
 	local userId = core.env.idOf(player)
 	core.people[userId] = player
 	core.locked[userId] = nil
+	core.capLocked[userId] = nil
 	return userId
 end
 
@@ -62,6 +67,8 @@ local function setOwnerIds<P>(core: Types.Core<P>, a: P?, b: P?)
 	local idA, idB = owned(core, a), owned(core, b)
 	core.state.decks[Deck.A].owner, core.state.decks[Deck.B].owner = idA, idB
 	core.state.crossOwner = if idA ~= 0 then idA else idB
+	core.idleOwner = nil
+	table.clear(core.nextDj)
 end
 
 function MixDecks.new<P>(deps: Deps<P>): Decks<P>
@@ -126,6 +133,18 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 		local userId = env.idOf(outgoing)
 		core.people[userId] = outgoing
 		core.locked[userId] = true
+	end
+
+	function decks.lockIdle(_self: Decks<P>, outgoing: P)
+		local userId = env.idOf(outgoing)
+		core.people[userId] = outgoing
+		core.idleOwner = userId
+	end
+
+	function decks.capLock(_self: Decks<P>, owner: P)
+		local userId = env.idOf(owner)
+		core.people[userId] = owner
+		core.capLocked[userId] = true
 	end
 
 	function decks.fadeToHouse(_self: Decks<P>)

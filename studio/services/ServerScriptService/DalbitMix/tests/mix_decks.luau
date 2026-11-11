@@ -502,6 +502,61 @@ test(
 	end
 )
 
+test(
+	"lockIdle locks the outgoing DJ's inaudible non-air deck and flags it NEXT DJ, until the incoming DJ is set (the handover must not let the outgoing DJ cue the next deck)",
+	function()
+		local h = started()
+		h.decks:setOwners(DJ, DJ)
+		advance(h, 0.2)
+		load(h, DJ, Deck.B, "t2")
+		h.tick()
+		h.decks:lockIdle(DJ)
+		h.tick()
+		expect(attr(h, Deck.B, Attr.Flag.NextDj) == true, "the idle deck was not flagged NEXT DJ")
+		expect(attr(h, Deck.A, Attr.Flag.NextDj) == false, "the on-air deck was flagged")
+		advance(h, 0.2)
+		press(h, DJ, Verb.Play, Deck.B)
+		expect(attr(h, Deck.B, Attr.Deck.Playing) == false, "the locked deck played")
+		advance(h, 0.2)
+		press(h, DJ, Verb.Cue, Deck.A)
+		expect(attr(h, Deck.A, Attr.Deck.Playing) == false, "the on-air deck was locked too")
+		h.decks:setOwners(GUEST, nil)
+		expect(attr(h, Deck.B, Attr.Flag.NextDj) == false, "the flag outlived the handover")
+	end
+)
+
+test(
+	"capLock refuses an owner's transport and loop-in, keeps the mixer and HYPE, and frees a held loop at its end (an endless loop would hold the room while the line waits)",
+	function()
+		local h = started()
+		press(h, DJ, Verb.Loop4, Deck.A)
+		expect(
+			type(attr(h, Deck.A, Attr.Deck.LoopLength)) == "number"
+				and attr(h, Deck.A, Attr.Deck.LoopLength) ~= MixNames.Encoding.NoLoop,
+			"the loop was not set"
+		)
+		h.decks:capLock(DJ)
+		advance(h, 0.2)
+		press(h, DJ, Verb.Loop8, Deck.B)
+		press(h, DJ, Verb.Pause, Deck.A)
+		expect(attr(h, Deck.A, Attr.Deck.Playing) == true, "a capped owner paused")
+		send(
+			h,
+			DJ,
+			{ [Field.Verb] = Verb.Channel, [Field.Deck] = Deck.A, [Field.Control] = Control.Low, [Field.Value] = 0.3 }
+		)
+		expect(attr(h, Deck.A, Control.Low) == 0.3, "the mixer was locked with the transport")
+		advance(h, 0.2)
+		press(h, DJ, Verb.Hype, "")
+		tickFor(h, MixConfig.Takeback.HandLeadSeconds + MixConfig.Loop.Short * SPACING + 1)
+		expect(
+			attr(h, Deck.A, Attr.Deck.LoopLength) == MixNames.Encoding.NoLoop,
+			"the held loop was not released at its end"
+		)
+		expect(attr(h, Deck.A, Attr.Deck.Playing) == true, "releasing the loop stopped the deck")
+	end
+)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, "; "))
