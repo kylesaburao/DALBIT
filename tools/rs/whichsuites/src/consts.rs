@@ -1,6 +1,6 @@
 //! The tool's named constants (and those it shares with run_suites.py and kit_source.py, named for their files).
 
-/// Kit's source files, the entry module first (`KIT_MODULES`, kit_source.py).
+/// Kit's source files, the entry module first (`KIT_MODULES`, studio/gates/kit_source.py:38).
 pub const KIT_MODULES: [&str; 2] = [
     "studio/build/Kit.luau",
     "studio/services/ReplicatedStorage/DalbitShared/KitPalette.luau",
@@ -9,7 +9,7 @@ pub const KIT_MODULES: [&str; 2] = [
 pub const KIT_ENTRY: &str = KIT_MODULES[0];
 /// Kit.Palette's values (`PALETTE_FILE`).
 pub const PALETTE_FILE: &str = KIT_MODULES[1];
-/// The suite runner the bundled tests go through (`BUNDLE_RUNNER`, run_suites.py).
+/// The suite runner the bundled tests go through (`BUNDLE_RUNNER`, studio/gates/run_suites.py:98).
 pub const BUNDLE_RUNNER: &str = "studio/gates/luau_bundle.py";
 
 /// The plain run line (`RUN_LINE`).

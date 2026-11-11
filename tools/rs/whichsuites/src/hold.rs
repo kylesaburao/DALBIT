@@ -9,33 +9,33 @@ use std::io;
 use crate::py::errors::os_error_str;
 use crate::py::json::{self, Value};
 
-/// The hold file (`HOLD_FILE`, hold.py).
+/// The hold file (`HOLD_FILE`, studio/gates/hold.py:43).
 pub const HOLD_FILE: &str = "/private/tmp/moonlight-hold.json";
-/// The environment variable that overrides it (`HOLD_FILE_ENV`).
+/// The environment variable that overrides it (`HOLD_FILE_ENV`, studio/gates/hold.py:44).
 pub const HOLD_FILE_ENV: &str = "MOONLIGHT_HOLD_FILE";
-/// `KEY_SUITES`.
+/// `KEY_SUITES` (studio/gates/hold.py:46).
 pub const KEY_SUITES: &str = "suites";
-/// `KEY_USER`.
+/// `KEY_USER` (studio/gates/hold.py:47).
 pub const KEY_USER: &str = "user";
-/// `KEY_WHERE`.
+/// `KEY_WHERE` (studio/gates/hold.py:48).
 pub const KEY_WHERE: &str = "where";
-/// `KEY_REASON`.
+/// `KEY_REASON` (studio/gates/hold.py:49).
 pub const KEY_REASON: &str = "reason";
-/// `KEY_SINCE`.
+/// `KEY_SINCE` (studio/gates/hold.py:50).
 pub const KEY_SINCE: &str = "since";
-/// `KEY_REGEN`.
+/// `KEY_REGEN` (studio/gates/hold.py:51).
 pub const KEY_REGEN: &str = "regen";
-/// `TEXT_KEYS`.
+/// `TEXT_KEYS` (studio/gates/hold.py:52).
 const TEXT_KEYS: [&str; 4] = [KEY_USER, KEY_WHERE, KEY_REASON, KEY_SINCE];
-/// The exit code when the hold file can't be read (`UNREADABLE_EXIT`).
+/// The exit code when the hold file can't be read (`UNREADABLE_EXIT`, studio/gates/hold.py:56).
 pub const UNREADABLE_EXIT: i32 = 2;
-/// `SUITE_SEPARATOR`.
+/// `SUITE_SEPARATOR` (studio/gates/hold.py:57).
 const SUITE_SEPARATOR: &str = ", ";
-/// `NO_SUITES`.
+/// `NO_SUITES` (studio/gates/hold.py:58).
 const NO_SUITES: &str = "no suites";
-/// `NO_REASON`.
+/// `NO_REASON` (studio/gates/hold.py:59).
 const NO_REASON: &str = "no reason given";
-/// `NO_REGEN`.
+/// `NO_REGEN` (studio/gates/hold.py:60).
 const NO_REGEN: &str = "none";
 /// `VERDICT_LANDS`.
 pub const VERDICT_LANDS: &str =
