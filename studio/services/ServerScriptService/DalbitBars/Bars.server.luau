@@ -15,6 +15,8 @@
 -- The CHAMPAGNE TOWER (Kit.Bars.Tower.Item) is laid apart: Tower's runner stands it at the seat's VIP booth (the
 -- Model above the seat holding a Tower.PlaceName Attachment), or at the seat's place on its top elsewhere, with the POUR
 -- prompt for the Player who ordered it (tagged, its owner's UserId on it; TowerClient shows it to that player alone).
+-- While a VIP host is on shift (Tower.host, set by DalbitWork through Tower.attached), a VIP booth's tower waits unstacked
+-- for the host to stack and pour it, at most the wait the host's side gives; with no host it is stacked on delivery.
 -- The pour hands everyone seated there (the booth's Seats; elsewhere the place's Seats within Kit.Food.Eat.Reach) and the
 -- orderer a coupe, takes that many coupes off the tower, and starts builder2's toast with them (Toast.start, kind
 -- Tower.Kind, key the seat's table key). A player's coupe is a full glass tool (brief 37 answer 65: Eat.give, recipe
@@ -235,7 +237,7 @@ local function boothOf(seat: Seat)
 						table.insert(seats, d)
 					end
 				end
-				return { id = node:GetFullName(), at = at.WorldPosition, seats = seats }
+				return { id = node:GetFullName(), at = at.WorldPosition, seats = seats, vip = true }
 			end
 		end
 		node = node.Parent
@@ -323,6 +325,8 @@ local towers = Tower.new(TW, {
 		return if ok then res else nil
 	end,
 })
+
+Tower.attach(towers) -- the VIP host's jobs (DalbitWork) find the runner through the module
 
 -- ---------------------------------------------------------------- delivery
 -- lays a tray at its seat; the seat and the entries laid (those on the top in front of it, then SeatServe's), or nil

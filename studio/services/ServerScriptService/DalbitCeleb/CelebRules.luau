@@ -74,6 +74,9 @@
 --                                        -- from the post towards the player's line to the star, never nearer the
 --                                        -- player than cfg.Sidestep.clear; nil when the player is out of reach or
 --                                        -- no step keeps that clear
+--   CelebRules.backOff(at, face, back)   -- a fan's step back (the security's HOLD BACK): the plan point back from at,
+--                                        -- straight away from face (where the fans look); nil when at is face or back
+--                                        -- is not positive
 --   CelebRules.fires(had, opts)          -- whether giving a card fires CardGranted: the first time in the session
 --                                        -- (had false) and not a restore (opts.restore; 6b2 interfaces 9)
 local CelebRules = {}
@@ -565,6 +568,14 @@ function CelebRules.sidestep(post: { number }, star: { number }, player: { numbe
 		step /= 2
 	end
 	return nil
+end
+
+function CelebRules.backOff(at: { number }, face: { number }, back: number): { number }?
+	local d = dist(at, face)
+	if d <= 0 or back <= 0 then
+		return nil
+	end
+	return { at[1] + (at[1] - face[1]) / d * back, at[2] + (at[2] - face[2]) / d * back }
 end
 
 function CelebRules.fires(had: boolean, opts: { restore: boolean? }?): boolean

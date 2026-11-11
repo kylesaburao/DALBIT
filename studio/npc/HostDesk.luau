@@ -19,6 +19,13 @@
 --   HostDesk.setPicker(fn | nil)          -- fires Changed. While a picker is set, requests stay pending for the player
 --                                         -- host (fn(id) is called on each new request, in its own thread); when it
 --                                         -- goes nil every pending request goes to the NPC host at once
+--   HostDesk.vipBound(isVip) -> { Request } -- the pending requests whose first player isVip (holds the VIP pass): the
+--                                         -- guests bound for the VIP booths, in arrival order (HostRules.vipBound)
+--   HostDesk.seatVip(id, key, at) -> true | false, reason -- the VIP host's SEAT: request id is walked to a VIP booth (key
+--                                         -- names it, at its world point): each member's client marks the booth as a table
+--                                         -- (ArriveTimeout), the request ends and its members are free. Nothing is claimed,
+--                                         -- moved or released: the booth keeps VipBooths' hold, which lets a VIP pass holder
+--                                         -- sit and nobody seated is ever moved; reason NoRequest
 --   HostDesk.isHost(player) -> boolean    -- false by default; 6c2 replaces it
 --   HostDesk.openHost(player)             -- nothing by default; 6c2 replaces it (the HOST panel). The desk tablet's
 --                                         -- prompt calls it when isHost(player), else opens the DESK panel
@@ -427,6 +434,26 @@ function HostDesk.assign(id: number, key: string): (boolean, string?)
 	)
 	markLead(members, key, nil)
 	lead(seats[1])
+	changed()
+	return true, nil
+end
+
+function HostDesk.vipBound(isVip: (Player) -> boolean): { Request }
+	return HostRules.vipBound(HostDesk.pending(), isVip)
+end
+
+function HostDesk.seatVip(id: number, key: string, at: Vector3): (boolean, string?)
+	local r = requestOf(id)
+	if not r then
+		return false, "NoRequest"
+	end
+	dropRequest(r)
+	for _, player in r.players do
+		if present(player) then
+			send(player, V.Lead, key, at + Vector3.new(0, P.MarkerLift, 0), P.MarkerText)
+			task.delay(P.ArriveTimeout, send, player, V.Lead)
+		end
+	end
 	changed()
 	return true, nil
 end

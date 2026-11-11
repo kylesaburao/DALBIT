@@ -98,7 +98,17 @@ export type Config = {
 	ReachSlack: number,
 	Clock: Clock,
 	OfferHeight: number,
-	Hooks: { HostDesk: string, Tables: string, Setting: string, ClubFront: string, StaffSpeech: string, NpcBody: string },
+	Hooks: {
+		HostDesk: string,
+		Tables: string,
+		Setting: string,
+		ClubFront: string,
+		StaffSpeech: string,
+		NpcBody: string,
+		Celeb: string,
+		Tower: string,
+		Claims: string,
+	},
 	Uniforms: { [string]: Uniform },
 	UniformParts: { Model: string, [string]: unknown },
 	Cook: CookSection,
@@ -235,7 +245,7 @@ local function chips(): { Chip }
 			group = "Front",
 			word = "VIP HOST",
 			names = { "VipHost" },
-			jobs = { Verb.Welcome },
+			jobs = { Verb.Welcome, Verb.SeatVip, Verb.PourTower },
 			uniform = "Blazer",
 		},
 		{
@@ -243,7 +253,7 @@ local function chips(): { Chip }
 			group = "Front",
 			word = "SECURITY",
 			names = { "Security" },
-			jobs = { Verb.WaveIn },
+			jobs = { Verb.WaveIn, Verb.HoldBack },
 			uniform = "Security",
 		},
 		{
@@ -278,7 +288,10 @@ local FRONT_VERBS = {
 	Verb.ReturnCoat,
 	Verb.GiveCoat,
 	Verb.WaveIn,
+	Verb.HoldBack,
 	Verb.Welcome,
+	Verb.SeatVip,
+	Verb.PourTower,
 	Verb.Drop,
 }
 local function frontVerbs(into: { [string]: VerbEntry }, front: FrontConfig.Front)
@@ -703,6 +716,9 @@ function WorkConfig.build(kit: KitView, plan: PlanView): Config
 			ClubFront = "ServerScriptService.DalbitClub.ClubFront", -- the front roles' seam into ECLIPSE's crowd
 			StaffSpeech = "ServerScriptService.DalbitNpcs.StaffSpeech", -- the chat bubble over a staff member
 			NpcBody = "ServerScriptService.DalbitNpcs.NpcBody", -- an NPC's animation tracks
+			Celeb = "ServerScriptService.DalbitCeleb.Celeb", -- a visit's fans, for the security's HOLD BACK
+			Tower = "ServerScriptService.DalbitBars.Tower", -- the champagne tower's runner, for the VIP host
+			Claims = "ServerScriptService.DalbitNpcs.Claims", -- who holds a seat, for the VIP booths
 		},
 		-- the uniform pieces (decision 6, "Apron over own outfit": the role's piece over the player's own clothes, no
 		-- name pin): garments, Garments' Part kinds; jacket, the Jacket item of that HouseLookData.STAFF uniform's

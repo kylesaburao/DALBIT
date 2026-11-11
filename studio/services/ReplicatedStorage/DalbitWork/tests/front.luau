@@ -199,6 +199,65 @@ test("the front config names every front verb with a word and keeps the gaps the
 	eq(f.Words[WorkNames.Verb.Drop], "DROP")
 end)
 
+test(
+	"a VIP booth takes a party only with room and nobody moved: an occupied or foreign-held seat refuses it",
+	function()
+		local free = { occupied = false, disabled = false, claimed = false, held = false }
+		local held = { occupied = false, disabled = false, claimed = true, held = true }
+		local foreign = { occupied = false, disabled = false, claimed = true, held = false }
+		eq(FrontRules.boothFits({ free, held }, 2), true, "free and booth-held seats")
+		eq(FrontRules.boothFits({ free, held }, 3), false, "too few seats")
+		eq(FrontRules.boothFits({ free, foreign }, 2), false, "an NPC party or a booking holds one: not given away")
+		eq(
+			FrontRules.boothFits({ free, { occupied = true, disabled = false, claimed = false, held = false } }, 2),
+			false,
+			"someone sits"
+		)
+		eq(
+			FrontRules.boothFits({ free, { occupied = false, disabled = true, claimed = false, held = false } }, 2),
+			false,
+			"a disabled seat"
+		)
+		eq(FrontRules.boothFits({ free }, 0), false, "an empty party has no booth")
+		eq(
+			FrontRules.boothPick(
+				{ { key = "VipBooth_2", seats = { free, free } }, { key = "VipBooth_1", seats = { free, foreign } } },
+				2
+			),
+			"VipBooth_2",
+			"the one that fits"
+		)
+		eq(FrontRules.boothPick({ { key = "VipBooth_1", seats = { foreign } } }, 1), nil, "none fits")
+		eq(
+			FrontRules.boothPick({ { key = "B", seats = { free } }, { key = "A", seats = { free } } }, 1),
+			"A",
+			"the first by key"
+		)
+	end
+)
+
+test("the new front verbs have words, offers in the panel's order and a gap each", function()
+	local f = FrontConfig.build({ Palette = { Brass = 1, Hood = 3 } }, { AVATAR_H = 5.5 })
+	local V = WorkNames.Verb
+	eq(f.Words[V.HoldBack], "HOLD BACK")
+	eq(f.Words[V.SeatVip], "SEAT VIP")
+	eq(f.Words[V.PourTower], "POUR TOWER")
+	for _, gate in { FrontConfig.Gate.Hold, FrontConfig.Gate.Seat, FrontConfig.Gate.Pour } do
+		eq(f.Gap[gate], 60, gate)
+	end
+	eq(f.HoldBack.Back > 0 and f.HoldBack.Hold > 0, true, "a step back that moves and holds")
+	local all = {}
+	for _, o in { Offer.HoldBack, Offer.SeatVip, Offer.PourTower } do
+		all[o] = true
+	end
+	local out = FrontRules.offers({
+		verbs = all,
+		ready = all,
+		at = { [Offer.PourTower] = "b", [Offer.HoldBack] = "a", [Offer.SeatVip] = "c" },
+	})
+	eq(out[1].id .. out[2].id .. out[3].id, Offer.HoldBack .. Offer.SeatVip .. Offer.PourTower, "in the panel's order")
+end)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("front tests failed: " .. table.concat(failed, "; "))

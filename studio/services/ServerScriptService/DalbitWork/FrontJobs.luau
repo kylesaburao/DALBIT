@@ -37,6 +37,7 @@ local JobRules = require(ReplicatedStorage.DalbitWork.JobRules)
 local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
 local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
 local FrontCoats = require("./FrontCoats")
+local FrontSeams = require("./FrontSeams")
 local PlayerBody = require("./PlayerBody")
 local WorkPaths = require("./WorkPaths")
 
@@ -60,6 +61,10 @@ export type ClubFront = {
 	beatOf: ((key: string) -> { phrases: { number }, bpm: number }?)?,
 }
 export type Hooks = {
+	celeb: FrontSeams.CelebHook?,
+	desk: FrontSeams.DeskHook?,
+	tower: FrontSeams.TowerHook?,
+	claims: FrontSeams.ClaimsHook?,
 	club: ClubFront?,
 	speech: { say: (model: Model, action: string?, text: string?) -> boolean }?,
 	body: {
@@ -107,7 +112,7 @@ local TWO = 2
 function FrontJobs.new(ctx: Ctx): FrontJobs
 	local W, Kit = ctx.W, ctx.Kit
 	local F = W.Front
-	local hooks: Hooks = { club = nil, speech = nil, body = nil }
+	local hooks: Hooks = { celeb = nil, desk = nil, tower = nil, claims = nil, club = nil, speech = nil, body = nil }
 	local workers: { [Player]: Worker } = {}
 	local gates: { [Player]: { [string]: number } } = {}
 	local rail = FrontRules.newRail(F.Rail.Slots)
@@ -365,11 +370,22 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 		ctx.done(w.player, Verb.Welcome)
 	end
 
+	-- the jobs that reach another owner's module (HOLD BACK, SEAT VIP, POUR TOWER) are FrontSeams'
+	local seams = FrontSeams.new({ Kit = Kit, W = W, say = ctx.say, hooks = hooks, done = ctx.done })
+	local function seamed(offer: string): (Worker) -> ()
+		return function(w: Worker)
+			seams.press(w.player, offer)
+		end
+	end
+
 	local handlers: { [string]: (Worker) -> () } = {
 		[Offer.TakeCoat] = takeCoat,
 		[Offer.ReturnCoat] = returnCoat,
 		[Offer.WaveIn] = waveIn,
 		[Offer.Welcome] = welcome,
+		[Offer.HoldBack] = seamed(Offer.HoldBack),
+		[Offer.SeatVip] = seamed(Offer.SeatVip),
+		[Offer.PourTower] = seamed(Offer.PourTower),
 	}
 
 	local function ready(): { [string]: boolean }
@@ -396,7 +412,12 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 		for offer in handlers do
 			at[offer] = w.counter
 		end
-		return FrontRules.offers({ verbs = w.verbs, ready = ready(), at = at })
+		local waiting = ready()
+		local extra = seams.view(w.player, w.counter)
+		for offer, isReady in extra.ready do
+			waiting[offer], at[offer] = isReady, extra.at[offer]
+		end
+		return FrontRules.offers({ verbs = w.verbs, ready = waiting, at = at })
 	end
 
 	local function press(w: Worker, id: unknown, verb: unknown, reach: (at: Vector3) -> boolean): boolean?
@@ -433,12 +454,14 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 	local function start(w: Worker)
 		workers[w.player] = w
 		gates[w.player] = {}
+		seams.start(w.player, w.verbs)
 		openCounter()
 		task.spawn(colleague, w)
 	end
 
 	local function stop(player: Player)
 		workers[player], gates[player] = nil, nil
+		seams.stop(player)
 		for npc, p in claimed do
 			if p == player then
 				claimed[npc] = nil
