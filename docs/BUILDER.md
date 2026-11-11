@@ -47,13 +47,8 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
      which of the two applies and what it left out. A landing by hand stops on the rebase's exit code
      (`git rebase origin/main || exit`) before any check, so no check runs on a conflicted tree.
   3a. **A Kit value change runs only its readers' suites** (the user, 2026-11-11, on a haze-colour change that pulled in
-     the Seoul suites: "That's idiotic you don't need a heavy compute test to change lighting"). A branch whose Kit
-     edits only change or add values in named Kit sections lands on: its own direct suites, the suites that read those
-     sections (`grep -rl 'Kit.<Section>'` over the tests and the code they load), `prepared_freshness`, and the gate.
-     The wide Kit set and the Seoul suites run only when the branch touches a section a Seoul generator, a constructor
-     or the show data reads. Until `which_suites` picks suites by Kit section (b4), land such a branch by hand: rebase
-     (`git rebase origin/main || exit`), run those suites through `run_suites --only`, run the gate, push, and
-     name the sections and suites in the commit or report.
+     the Seoul suites: "That's idiotic you don't need a heavy compute test to change lighting"). `which_suites`
+     picks these by Kit section (the block a reader names); its `kit:` line says which rule applied.
      **A landing by hand pushes only when every step passed** (g2, 2026-11-11, after a push went out with its suites
      never run: the suite runner had moved and the chain checked only the rebase and the gate). Chain every step with
      `&&` (or `set -e`): rebase, `tools/rs/bin/run_suites --only ...`, the gate, then `git push`; never `;` or a
