@@ -161,20 +161,24 @@ fn two_writers_on_two_days_give_the_expected_files_and_bytes() {
         line("a", 3, "2026-11-11T08:00:00.000Z"),
     ];
     let b = [line("b", 1, "2026-11-11T09:00:00.000Z")];
+    let dotted = [line("a.b", 1, "2026-11-11T09:30:00.000Z")];
     append(&s.root, "a", &a);
     append(&s.root, "b", &b);
+    append(&s.root, "a.b", &dotted);
     let out = stdout(&s.flush(&[]));
-    assert!(out.contains("\"progress: 4 events, a, b\""), "{out}");
+    assert!(out.contains("\"progress: 5 events, a, a.b, b\""), "{out}");
     assert_eq!(s.shown("progress/2026-11-10/a.jsonl"), a[0]);
     assert_eq!(
         s.shown("progress/2026-11-11/a.jsonl"),
         [a[1].clone(), a[2].clone()].concat()
     );
     assert_eq!(s.shown("progress/2026-11-11/b.jsonl"), b[0]);
+    assert_eq!(s.shown("progress/2026-11-11/a.b.jsonl"), dotted[0]);
     let files = git(&s.origin, &["ls-tree", "-r", "--name-only", "progress"]);
     assert_eq!(
         files,
-        "progress/2026-11-10/a.jsonl\nprogress/2026-11-11/a.jsonl\nprogress/2026-11-11/b.jsonl"
+        "progress/2026-11-10/a.jsonl\nprogress/2026-11-11/a.b.jsonl\nprogress/2026-11-11/a.jsonl\n\
+         progress/2026-11-11/b.jsonl"
     );
 }
 

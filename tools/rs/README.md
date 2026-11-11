@@ -208,9 +208,11 @@ mcheck flush [--if-due]
   Every failure is ignored: the server also tails the journals.
 - **Exit codes:** 0 written (whatever the notify did), 1 the journal couldn't be written (one `mcheck: ` line on
   stderr), 2 usage.
-- **Cost:** one process start, one flock, a tail read, one write with fsync and the notify attempt; about 11 to 14 ms
-  a call (release build, of which about 8 ms is starting a process), the same with the server down, with a
-  listener up, and with a self-flush started.
+- **Cost:** one process start, one git call to find the root (a start makes a second, for the branch), one flock, a
+  tail read, one write with fsync and the notify attempt. Measured on the release build from a linked worktree: about
+  22 ms a step and 32 ms a start, of which each git call is about 9 ms and starting mcheck about 8 ms; with
+  `MCHECK_ROOT` set (no git call) about 11 to 14 ms. The same with the server down, with a listener up, and with a
+  self-flush started.
 - **The progress branch (brief 63 items 7 and 8):** `mcheck flush` copies journal lines not yet flushed into the
   worktree `<root's parent>/<root's name>-progress` of the branch `progress` (made when missing: from the local
   branch, else tracking `origin/progress`, else a new orphan branch), as `progress/<YYYY-MM-DD>/<writer>.jsonl` (the
