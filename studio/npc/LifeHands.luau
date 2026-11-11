@@ -8,7 +8,10 @@
 -- LEFT-HANDED player, Kit.Food.Hand.LeftHandedAttr; their R6 arms without one), the trays under the character, and the
 -- one-handed Kit.Npc.Anim.CarryTray looped at Kit.Food.Tools.HoldPriority (the hold pose's, which yields to it) while
 -- the hand holds a tray with the TRAY out. Stowed, the trays are parented inside the TRAY Tool (welds kept) and the
--- animation stops; out again, they come back to the character and the next step re-grips them.
+-- animation stops; out again, they come back to the character and the next step re-grips them. The tray flag is this
+-- module's: ToolPose's pose.tray (ServerScriptService.DalbitFood.ToolPose) is set on the character while the hand holds
+-- a tray with the TRAY out and cleared whenever that ends (stowed, set down, let go, released), so the work tools' hold
+-- pose yields to CarryTray and plays again after it.
 -- Each Life pass (Kit.Npc.ControlTick, Life.server's) every player's hand is stepped with the tickets DalbitWork's getter
 -- (StaffBus.playerTickets) says the player's Carry or Lift holds now, so a job that ended by any path lets its set go
 -- by TrayCarry's rule. A grip on a body that is gone (a respawn) is made again on the new one; as a character is
@@ -21,15 +24,17 @@
 --                                       leaving player's hand released (S.trayOps must be set first: LifeJobs.init)
 --   LifeHands.teardown()                the slots cleared and every hand released (the tick ends with S.alive)
 -- Kit values: Kit.Npc (ControlTick, Anim.CarryTray, JobWarnGap), Kit.Food.Eat (GripPart, GripPartR6, GripPartLeft,
--- GripPartLeftR6), Kit.Food.Hand.LeftHandedAttr, Kit.Food.Tools.HoldPriority.
+-- GripPartLeftR6), Kit.Food.Hand.LeftHandedAttr, Kit.Food.Tools (HoldPriority, Anims' Hold and HoldLeft).
 -- Mirror of studio/npc/LifeHands.luau in the project folder.
 local Players = game:GetService("Players")
+local ServerScriptService = game:GetService("ServerScriptService")
 
 local D = require("./LifeDeps")
 local S = require("./LifeState")
 local StaffBus = require("./StaffBus")
 local TableJobs = require("./TableJobs")
 local TrayCarry = require("./TrayCarry")
+local ToolPose = require(ServerScriptService.DalbitFood.ToolPose)
 
 local Kit, Kitchen, NpcBody = D.Kit, D.Kitchen, D.NpcBody
 local C = Kit.Npc
@@ -38,6 +43,13 @@ local EAT = Kit.Food.Eat
 local LifeHands = {}
 
 local MODULE = "LifeHands: "
+-- the tray flag's writer (the hold pose's ids and priority, Kit's)
+local POSE = ToolPose.new({
+	ids = C.Anim,
+	hold = Kit.Food.Tools.Anims.Hold,
+	holdLeft = Kit.Food.Tools.Anims.HoldLeft,
+	priority = Kit.Food.Tools.HoldPriority,
+}, "LifeHands")
 -- the rate-limited warnings' reasons (S.jobWarned, Kit.Npc.JobWarnGap apart)
 local WARN = table.freeze({
 	NoTicket = "LifeHands.NoTicket",
@@ -122,6 +134,10 @@ end
 -- the CarryTray loop playing while the hand holds a tray with the TRAY out, stopped otherwise
 local function syncAnim(player: Player, holder: StaffBus.Holder)
 	local want = holder.stowed == nil and TrayCarry.holds(holder.hand) and player.Character ~= nil
+	local char = player.Character
+	if char ~= nil and ToolPose.trayHeld(char) ~= want then
+		POSE.tray(char, want)
+	end
 	if not want then
 		if holder.track ~= nil then
 			holder.track:Stop(C.Fade)
@@ -132,8 +148,7 @@ local function syncAnim(player: Player, holder: StaffBus.Holder)
 	if holder.track ~= nil then
 		return
 	end
-	local char = player.Character :: Model
-	local humanoid = char:FindFirstChildOfClass(ROBLOX.Humanoid)
+	local humanoid = (char :: Model):FindFirstChildOfClass(ROBLOX.Humanoid)
 	local animator = if humanoid ~= nil then humanoid:FindFirstChildOfClass(ROBLOX.Animator) else nil
 	if animator == nil then
 		warnOnce(WARN.NoAnimator, player.Name .. " has no Animator: the tray is held without CarryTray")
@@ -231,6 +246,10 @@ local function release(player: any)
 	if holder.track ~= nil then
 		holder.track:Stop(C.Fade)
 		holder.track = nil
+	end
+	local char = if LifeHands.isPlayer(player) then player.Character else nil
+	if char ~= nil and ToolPose.trayHeld(char) then
+		POSE.tray(char, false)
 	end
 	if holder.link ~= nil then
 		holder.link:Disconnect()
