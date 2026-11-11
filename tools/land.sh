@@ -10,18 +10,19 @@
 #      default.project.json change, a folder that vanishes (docs/ops/rojo.md "Rojo quirks"), or deletes and adds in one
 #      folder (named, so the director runs the Source-size check after); --director (only the director, after clearing
 #      the range itself) prints those reasons as "director cleared: <reason>" and continues;
-#   3. the suites tools/rs/bin/which_suites lists for the range, through run_suites.py and its machine lock, the
-#      gate's own suite left out because step 4 runs the gate; then tools/rs/check.sh (fmt, clippy, test) when the range
-#      touches tools/rs/, which no suite checks. While a hold exists (studio/gates/hold.py, docs/BUILDER.md "Landing
-#      during a hold") its line prints before step 3; when which_suites' verdict is that the branch lands after the
-#      clear, it prints the verdict and stops with `STOPPED at step 3: hold: <held suites> (<setter>, <reason>)`;
-#      otherwise the listed suites run without the held ones (which_suites leaves them out), and the summary's
-#      suites line says so;
-#   4. the code-quality gate, once, as docs/ops/rules.md gives it;
-#   5. git push origin <branch>:main, a fast-forward or nothing (never forced); --dry-run stops before it. If main moved
-#      during steps 3 and 4, it rebases and retries (PUSH_RETRIES): at once when the new commits change only docs/ .md
-#      files, after rerunning step 3 when they change other files but none of this branch's; a shared file stops it;
-#   6. a five-line summary: suites (and the Rust check), gate, main's sha, what the director must do; after a push of
+#   3. the gate, then the suites: tools/rs/bin/which_suites's list for the range and the hold's verdict (seconds);
+#      then the code-quality gate, once, as docs/ops/rules.md gives it, so a gate failure stops the landing before
+#      minutes of suites; then the listed suites, through run_suites.py and its machine lock, the gate's own suite left
+#      out because the gate has run; then tools/rs/check.sh (fmt, clippy, test) when the range touches tools/rs/, which
+#      no suite checks. While a hold exists (studio/gates/hold.py, docs/BUILDER.md "Landing during a hold") its line
+#      prints before step 3; when which_suites' verdict is that the branch lands after the clear, it prints the verdict
+#      and stops with `STOPPED at step 3: hold: <held suites> (<setter>, <reason>)`, before the gate; otherwise the
+#      listed suites run without the held ones (which_suites leaves them out), and the summary's suites line says so;
+#   4. git push origin <branch>:main, a fast-forward or nothing (never forced); --dry-run stops before it. If main moved
+#      during step 3, it rebases and retries (PUSH_RETRIES): at once when the new commits change only docs/ .md files,
+#      after rerunning step 3's suites (not the gate) when they change other files but none of this branch's; a shared
+#      file stops it;
+#   5. a five-line summary: suites (and the Rust check), gate, main's sha, what the director must do; after a push of
 #      a range that deletes and adds in one folder, then the disk side of the Source-size check (msizes, run here at
 #      the landed sha, its TSV in the logs dir), which prints its TSV and the compare command for the place side.
 # Logs go to a new temp dir, named in each stop line. Never run in the main checkout or a served test-place checkout.
@@ -36,7 +37,7 @@ set -u
 zmodload zsh/datetime  # EPOCHREALTIME, for a stop's grace period
 
 GATE=(tools/rs/bin/code_quality)  # the gate (docs/ops/gates.md "Code quality")
-GATE_SUITE=gates/tests/code_quality_test.py  # run_suites.py's name for the Python gate's suite, left out of step 3
+GATE_SUITE=gates/tests/code_quality_test.py  # run_suites.py's name for the Python gate's suite, left out of the suites
 WHICH=(tools/rs/bin/which_suites)  # builds the Rust tool from this checkout, then runs it
 RUN_LINE="python3 studio/gates/run_suites.py"
 NO_SUITES="no suites to run"
@@ -167,7 +168,7 @@ suite_plan() {  # which_suites' output -> `RUN <run_suites command>`, `NONE <why
   if [[ $first == $NO_SUITES ]]; then
     print -r -- "NONE which_suites: $NO_SUITES"
   elif grep -q "^$FULL_REASON" $out; then
-    print -r -- "RUN $RUN_LINE --skip $GATE_SUITE"  # the full suite; step 4 runs the gate
+    print -r -- "RUN $RUN_LINE --skip $GATE_SUITE"  # the full suite; step 3 runs the gate first
   elif [[ $first == $RUN_LINE* ]]; then
     local -a words=(${(z)first}) only
     local i
@@ -177,17 +178,33 @@ suite_plan() {  # which_suites' output -> `RUN <run_suites command>`, `NONE <why
     if (( $#only )); then
       print -r -- "RUN $RUN_LINE $only"
     else
-      print -r -- "NONE which_suites listed only the gate, which step 4 runs"
+      print -r -- "NONE which_suites listed only the gate, which step 3 runs"
     fi
   else
     print -r -- "BAD $first"
   fi
 }
 
-suites_step() {  # step 3: the listed suites, then the Rust check; sets the caller's suites_line
-  local logs=$1
+suites_step() {  # step 3 without the gate (the push retry's rerun): the plan, the listed suites, the Rust check; sets
+                 # the caller's suites_line
+  local logs=$1 hold_note
+  local -a run
+  plan_suites $logs || return 1
   listed_suites $logs || return 1
   rust_check $logs || return 1
+  return 0
+}
+
+gate_step() {  # step 3's gate: the code-quality gate, once; sets the caller's gate_line
+  local logs=$1 rc
+  child ${GATE[@]} > $logs/gate.log 2>&1
+  rc=$?
+  if (( rc != 0 )); then
+    grep '^FAIL' $logs/gate.log | head -20
+    stop 3 "code-quality gate failed: $(grep -c '^FAIL' $logs/gate.log) FAIL lines, exit $rc ($logs/gate.log)"
+    return 1
+  fi
+  gate_line="gate: $(tail -1 $logs/gate.log)"
   return 0
 }
 
@@ -204,17 +221,24 @@ rust_check() {  # step 3's Rust half: $RUST_CHECK when $UPSTREAM..HEAD touches $
   return 0
 }
 
-listed_suites() {  # run what which_suites lists for $UPSTREAM..HEAD; sets the caller's suites_line
-  local logs=$1 plan rc done_line kind hold_note
-  local -a run
+plan_suites() {  # which_suites for $UPSTREAM..HEAD and the hold's verdict; sets the caller's run (the run_suites.py
+                 # command, empty when none runs), its hold_note, and its suites_line when no suite runs
+  local logs=$1 plan
+  run=()
   child ${WHICH[@]} $UPSTREAM > $logs/which.txt 2>&1 || { stop 3 "which_suites failed ($logs/which.txt)"; return 1 }
   hold_step $logs/which.txt || return 1
   plan=$(suite_plan $logs/which.txt)
   case $plan in
     RUN\ *) run=(${(z)plan#RUN }) ;;
-    NONE\ *) suites_line="suites: none (${plan#NONE })$hold_note"; return 0 ;;
+    NONE\ *) suites_line="suites: none (${plan#NONE })$hold_note" ;;
     *) stop 3 "which_suites printed an unexpected first line: ${plan#BAD }"; return 1 ;;
   esac
+  return 0
+}
+
+listed_suites() {  # runs the caller's run (plan_suites), if any; sets the caller's suites_line
+  local logs=$1 rc done_line kind
+  (( $#run )) || return 0
   child ${run[@]} > $logs/suites.log 2>&1
   rc=$?
   done_line=$(grep '^DONE' $logs/suites.log | tail -1)
@@ -296,21 +320,16 @@ land() {
   hold_line=$(${HOLD_READER[@]}) || { stop 3 "the hold file can't be read: $hold_line"; return 1 }
   [[ -n $hold_line ]] && print -r -- $hold_line
 
-  # 3. the suites the range touches
-  local suites_line
-  suites_step $logs || return 1
+  # 3. the gate, then the suites the range touches: the plan and the hold's verdict first (seconds), then the gate, which
+  #    fails fast, then the suites and the Rust check
+  local suites_line gate_line hold_note
+  local -a run
+  plan_suites $logs || return 1
+  gate_step $logs || return 1
+  listed_suites $logs || return 1
+  rust_check $logs || return 1
 
-  # 4. the code-quality gate, once
-  child ${GATE[@]} > $logs/gate.log 2>&1
-  local gate_rc=$?
-  if (( gate_rc != 0 )); then
-    grep '^FAIL' $logs/gate.log | head -20
-    stop 4 "code-quality gate failed: $(grep -c '^FAIL' $logs/gate.log) FAIL lines, exit $gate_rc ($logs/gate.log)"
-    return 1
-  fi
-  local gate_line="gate: $(tail -1 $logs/gate.log)"
-
-  # 5. push, fast-forward only
+  # 4. push, fast-forward only
   local sha=$(git rev-parse HEAD) head_line main_line
   if (( dry )); then
     head_line="DRY RUN $branch: stopped before the push"
@@ -318,17 +337,17 @@ land() {
   else
     local tries=0 tested=$(git rev-parse $UPSTREAM) moved shared
     until child git push -q origin "$branch:main" > $logs/push.log 2>&1; do
-      # main moved during the suites and gate. When the new main commits change only docs/ .md files, nothing the suites or
+      # main moved during the gate and suites. When the new main commits change only docs/ .md files, nothing the suites or
       # the gate read changed: rebase and retry. When they change other files but none of this branch's, rebase and rerun
-      # step 3 (which_suites on the rebased range also lists main's new suites that read this branch's files), then
-      # retry; the gate charges each file only its own diagnostics, so disjoint files keep their result. A shared file
-      # (the gate's baseline included) reruns the whole landing.
-      (( ++tries > PUSH_RETRIES )) && { stop 5 "push rejected $tries times ($logs/push.log); rerun tools/land.sh $branch"; return 1 }
-      child git fetch -q origin || { stop 5 "git fetch origin failed before the retry"; return 1 }
+      # step 3's suites (which_suites on the rebased range also lists main's new suites that read this branch's files),
+      # then retry; the gate charges each file only its own diagnostics, so disjoint files keep their result. A shared
+      # file (the gate's baseline included) reruns the whole landing.
+      (( ++tries > PUSH_RETRIES )) && { stop 4 "push rejected $tries times ($logs/push.log); rerun tools/land.sh $branch"; return 1 }
+      child git fetch -q origin || { stop 4 "git fetch origin failed before the retry"; return 1 }
       moved=$(git diff --name-only $tested $UPSTREAM | grep -v -E "$DOCS_ONLY")
       shared=$(comm -12 <(git diff --name-only $tested $UPSTREAM | sort) <(git diff --name-only $tested HEAD | sort))
-      [[ -z $shared ]] || { stop 5 "push rejected: origin/main moved and changed this branch's ${${(f)shared}[1]}; rerun tools/land.sh $branch"; return 1 }
-      child git rebase -q $UPSTREAM >> $logs/rebase.log 2>&1 || { git rebase --abort; stop 5 "the rebase before the retry conflicts; rerun tools/land.sh $branch"; return 1 }
+      [[ -z $shared ]] || { stop 4 "push rejected: origin/main moved and changed this branch's ${${(f)shared}[1]}; rerun tools/land.sh $branch"; return 1 }
+      child git rebase -q $UPSTREAM >> $logs/rebase.log 2>&1 || { git rebase --abort; stop 4 "the rebase before the retry conflicts; rerun tools/land.sh $branch"; return 1 }
       if [[ -n $moved ]]; then
         print -r -- "main moved with code (${${(f)moved}[1]}...), none of it this branch's: rerunning the suites"
         suites_step $logs || return 1
@@ -337,12 +356,12 @@ land() {
       sha=$(git rev-parse HEAD)
     done
     local remote=$(git ls-remote origin refs/heads/main | cut -f1)
-    [[ $remote == $sha ]] || { stop 5 "pushed, but origin main is $remote, not $sha"; return 1 }
+    [[ $remote == $sha ]] || { stop 4 "pushed, but origin main is $remote, not $sha"; return 1 }
     head_line="LANDED $branch on main"
     main_line="main: $sha"
   fi
 
-  # 6. summary
+  # 5. summary
   local deletes=$(git diff --name-only --no-renames --diff-filter=D $UPSTREAM $sha | wc -l | tr -d ' ')
   local director_line="director: nothing to do" sizes=0
   [[ $director == *$DELETE_ADD_REASON* ]] && (( ! dry )) && sizes=1
