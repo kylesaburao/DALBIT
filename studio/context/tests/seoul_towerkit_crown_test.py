@@ -30,6 +30,7 @@ luau_corners = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_tower
                               run_name="decode")["luau_corners"]
 
 PREFIX = "CrownTest"
+ACCENT = V.accent_metal(V.TOWER_NEEDLE)   # the roof stones' lips and the finial ring: NEEDLE's accent metal
 TOL = 1e-6                    # studs: float agreement
 CENTRE = (120.0, -40.0)
 TURN = 17.0                   # degrees: a turned shaft
@@ -85,7 +86,7 @@ def check_tier():
     z1, its inner edge on the octagon, the octagon rising flush to the stone's flat top."""
     rows, sink = fresh()
     w, z0, z1 = TIERS[0]
-    out = CR.tier(sink, CENTRE, w, z0, z1, turn_deg=TURN)
+    out = CR.tier(sink, CENTRE, w, z0, z1, accent=ACCENT, turn_deg=TURN)
     body, roof = out.parts[:OCTAGON_PARTS], out.parts[OCTAGON_PARTS:]
     ok_oct, err = regular(rows, body, CENTRE, w)
     outline = F.chamfered(CENTRE, w, w, F.CHAMFER_OCTAGON, TURN).points
@@ -102,15 +103,16 @@ def check_finial():
     """Catches a finial or ring that isn't its width across, or a ring off the finial's centre or mid-height."""
     rows, sink = fresh()
     d, z0, z1, ring_d = FINIAL
-    parts = CR.finial(sink, CENTRE, d, z0, z1, ring_d, turn_deg=TURN)
+    parts = CR.finial(sink, CENTRE, d, z0, z1, ring_d, accent=ACCENT, turn_deg=TURN)
     stem, ring = parts[:OCTAGON_PARTS], parts[OCTAGON_PARTS:]
     ok_stem, e1 = regular(rows, stem, CENTRE, d)
     ok_ring, e2 = regular(rows, ring, CENTRE, ring_d)
     lo, hi = zs(rows, ring)
     mid = (lo + hi) / 2
     ok = ok_stem and ok_ring and abs(mid - (z0 + z1) / 2) <= TOL and abs(hi - lo - V.FINIAL_RING_H) <= TOL
-    ok = ok and zs(rows, stem) == (z0, z1) and all(rows.part(i)[SR.FIELDS[SR.KEY_PARTS].index("finish")] == V.BRONZE
-                                                   for i in parts)
+    finish = SR.FIELDS[SR.KEY_PARTS].index("finish")
+    ok = ok and zs(rows, stem) == (z0, z1) and all(rows.part(i)[finish] == V.BRONZE for i in stem) \
+        and all(rows.part(i)[finish] == ACCENT for i in ring)
     return ok, "finial %r and ring %r regular about the centre (err %.2g, %.2g), the ring %.1f tall at %.1f" % (
         d, ring_d, e1, e2, hi - lo, mid)
 
@@ -120,9 +122,9 @@ def check_stack():
     limits."""
     rows, sink = fresh()
     for w, z0, z1 in TIERS:
-        CR.tier(sink, CENTRE, w, z0, z1, turn_deg=TURN)
+        CR.tier(sink, CENTRE, w, z0, z1, accent=ACCENT, turn_deg=TURN)
     d, z0, z1, ring_d = FINIAL
-    CR.finial(sink, CENTRE, d, z0, z1, ring_d, turn_deg=TURN)
+    CR.finial(sink, CENTRE, d, z0, z1, ring_d, accent=ACCENT, turn_deg=TURN)
     parts = rows.decoded()[SR.KEY_PARTS]
     flat = SC.coplanar(parts, SR.corners)["offenders"]
     sizes = [r[k] for r in parts for k in (4, 5, 6)]
@@ -135,7 +137,8 @@ def check_refusals():
     """Catches a ring no wider than its finial or a tier upside down accepted."""
     _, sink = fresh()
     bad = 0
-    for call in (lambda: CR.finial(sink, CENTRE, 140.0, 0.0, 50.0, 140.0), lambda: CR.tier(sink, CENTRE, 300, 10, 5)):
+    for call in (lambda: CR.finial(sink, CENTRE, 140.0, 0.0, 50.0, 140.0, accent=ACCENT),
+                 lambda: CR.tier(sink, CENTRE, 300, 10, 5, accent=ACCENT)):
         try:
             call()
         except ValueError:
