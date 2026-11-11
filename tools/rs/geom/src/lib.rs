@@ -11,8 +11,9 @@
 //! - [`gjk`]: the exact distance between convex solids, and penetration when they overlap.
 //! - [`cut`]: `cut_linear`, a member cut against keep-outs along its axis.
 //!
-//! Not here yet, with the 2D polygon crate: `cut_panel` (a planar piece minus keep-outs) and the coplanar-face overlap
-//! test (`seoul_stadium_checks.coplanar`), which both need polygon clipping.
+//! The 2D polygon operations are the `poly` crate's, and `cut_panel` (a planar piece minus keep-outs) and the
+//! coplanar-face overlap test (`seoul_stadium_checks.coplanar`), which need polygon clipping, the `planar` crate's: both
+//! build on this one, which depends on neither.
 
 pub mod aabb;
 pub mod cut;

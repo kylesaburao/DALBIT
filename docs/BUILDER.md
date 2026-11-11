@@ -45,8 +45,26 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
      landings and a suite run each spawned many `seoul_plan_check.py` processes, load 77 on 18 cores, and seoul_plan got
      about 20% of a core). While the managing director has announced a deploy regeneration, no session starts a landing or
      suite run that includes `seoul_plan_check` or `prepared_freshness`, nor a full plan run; single-module suites,
-     docs and Studio work go on. The director announces the end.
-  4. Before starting a heavy run that contains another branch's code, stop that branch's heavy run first: a run whose code is in another run is redundant. Whoever started a run stops it with TaskStop on its task (an implementer that hands back stops its own heavy Monitor first); never kill by pid. If a run can't be stopped that way, report it to the director with its pids.
+     docs and Studio work go on. The director announces the end. **The hold is a file the tools read** (g3's proposal via gameplay, 2026-11-11, after
+     a held suite started through a closure): the director sets it with `tools/director/places.sh hold <suites>` and
+     ends it with `places.sh hold --clear`; it is one machine-wide file beside the machine-lock files
+     (`/private/tmp/moonlight-hold.json`: the held suites, who set it, why, since when). While it exists, `run_suites.py`,
+     `land.sh` and `which_suites.py` expand each run's suites through their closures and refuse to start any held
+     one (land.sh stops before step 3, printing the hold), and `seoul_plan.py` refuses a full run unless it is the
+     regeneration the hold names. Until b4's change lands, the director's message is the hold. **Landing during a hold** (the user via gameplay, 2026-11-11: "why is
+     gameplay held when none of it needs a place rebuild"): a branch whose diff touches no Kit file (`Kit.luau`,
+     `KitPalette.luau`, the Kit modules), no `Plan.luau`, nothing under `studio/context/` or `studio/build/`, and no show
+     data or numerics input lands beside the regeneration on its own direct suites plus the gate, skipping the held suites
+     that `which_suites.py` adds; the landing message says so. A branch that touches a Kit file needs
+     `prepared_freshness` (it hashes Kit's whole text), so it lands after the clear, with its direct suites and
+     `prepared_freshness` but no `seoul_*` suite unless it touches what the Seoul generators read. Until `land.sh`
+     takes this from the hold file, such a landing is done by hand: rebase, the gate, `run_suites.py --only` on the
+     direct suites, fast-forward push.
+  4. Before starting a heavy run that contains another branch's code, stop that branch's heavy run first: a run whose code is in another run is redundant. Whoever started a run stops it with TaskStop on its task (an implementer that hands back stops its own heavy Monitor first); never kill by pid. If a run can't be stopped that way, report it to the director with its pids. **A stop takes the whole tree** (2026-11-11: TERM to
+     two landings and a suite run left their `seoul_plan_check` pool workers running as orphans beside a delivery
+     regeneration): `land.sh`, `run_suites.py` and `seoul_plan_check.py` trap TERM and INT, end their own process group
+     (every suite and pool worker), and exit; until b4's fix lands, a stopped run is checked with `ps` for orphans
+     (parent pid 1) and those go to the director.
   5. A failed heavy run is fixed and rerun on the same candidate, never started again on each sub-branch.
   6. **A green run stays valid when main gains only other files** (the user, 2026-11-01, after a builder reran its
      full suite three times as other merges landed: "Merge if no shared files"). If main moved after the candidate's
@@ -157,6 +175,12 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
   (no cap) writing its log, for example `python3 studio/gates/run_suites.py > <scratchpad>/<name>/full.log 2>&1;
   echo DONE $?`; its exit wakes you, so it needs no Monitor. Short runs keep the rule below.
 - **A run is its own background job; a wait watches it** (b3, 2026-11-11: a probe started as a helper's Monitor command died when the helper ended, losing J's probe after its Roof build; earlier, 2026-11-01, Monitors tailing a log from a killed run left orphaned `tail -F` processes and idle helpers): start each long run as its own Bash `run_in_background` job, `<job> > <scratchpad>/<name>/run.log 2>&1; echo "DONE exit $?" >> <log>`, and note its pid, so the run outlives whoever started it. Watch it with a Monitor or wait that ends on the DONE line or on the pid's exit, never on the log alone: `until grep -q DONE <log> || ! kill -0 <pid>; do sleep 5; done; grep -E 'FAIL|DONE|Traceback|Error' <log>`. Its timeout is the shortest that covers the run. Never stop a run just to hand back: hand back with its log and pid, and whoever resumes arms the wait ("No polling while you wait"). A held lock, or a run that needs stopping, goes to your parent at once with its pids, before any attempt to kill it. A wait on a marker another agent promised (an ALLDONE line, a commit) gets a deadline (`timeout` or a loop count) and also ends when that agent's process exits; before reporting or shutting down, stop any wait whose target finished another way (the user, 2026-11-09, after such a wait outlived `/exit`: "Why is there a shell running").
+- **Holds name suites; closures count** (g1, 2026-11-11, during b2's regeneration hold on seoul_plan_check and
+  prepared_freshness): (1) a held suite can be pulled in through another suite's closure (clublife runs
+  seoul_plan_check), so grepping `which_suites`' printed list misses it. During a hold, treat any branch whose files
+  reach Kit, studio/club or studio/sound as touching the held suites, and ask the director before starting it.
+  (2) TaskStop on a background job ends only its wrapper shell; `land.sh` and its suites keep running as orphans.
+  To stop a run, report its pids to your parent; never assume a TaskStop stopped it, and check with `kill -0 <pid>`.
 - **No captures or look-check rounds unless the user asks** (2026-10-31: "this again is wasting tokens"), and **Play runs only where offline tests can't show the result** ("do not require play tests if they do not provide meaningful value").
 - **No time estimates** (the user, 2026-10-31: "the time estimates provided by Claude look like estimates derived from human works. LLMs are substantially much faster so please stop trying to estimate time"): don't give hours or days in plans, reports or rebalancing requests. Describe scope instead (what's in, how it splits, what it blocks).
 - **Report every placeholder** (the user, 2026-11-06): when your work leaves a user's request behind an "until X", "for now" or a stand-in, or covers less than an earlier answer, tell the director at once, so it gets a numbered brief item and an owner (`ops/briefs.md`). A note in a contract, area file, README or comment isn't tracking.
