@@ -14,28 +14,29 @@ reads no section). Per tower:
   into it (the drum's parts that s2's joint opening replaces or stops at its edge); none overlapping the Production
   rows;
 - no two of the lobby's own non-decor parts overlapping, but the intended contacts, named (ALLOW_CORNER: glazing or
-  cove pieces meeting at their run's corner; ALLOW_ASSEMBLY: one planter's, the desk's or the lift lobby's pieces);
+  cove pieces meeting at their run's corner, design_plan's corners; ALLOW_ASSEMBLY: one planter's, the desk's or the
+  lift lobby's pieces);
 - CLEAR_PRIMARY routes from the street door to the lift hall, the joint's opening, each exit beside the tower, the
   below-street stair's arrival, the service lift's landing and the open stair's foot (ROUTE_STAIR), round the
   columns, the jambs, the stair's cut and the shaft; every seat reachable (Kit.House.AgentRadius);
 - the seating groups floating: CLEAR_AISLE from every other standing part, column, jamb and the arrival zone;
-- s5's arrival zone: inside the base, clear of the core, the columns, the jambs and the axis, nothing but the heads'
-  own parts standing in it, the floor whole over it outside the heads;
+- s5's arrival zone: inside the room (design_plan's room, CLEAR_AISLE in), clear of the core, the columns, the jambs
+  and the axis, nothing but the heads' own parts standing in it, the floor whole over it outside the heads;
 - the below-street heads (check_heads): the BelowHeads row the same as below_heads(ctx, tower) and every record
   flush with the floor; for the stair's cut and the shaft, no floor inside, the floor round them, nothing but the
   guard in the cut and nothing at all inside the shaft's walls; the floor reaching the opening's line along the
   arrival (no wall there); the guard on every edge of the cut but the arrival, BALUSTRADE_H high, the arrival open;
   the shaft's walls and its landing door (Kit.Lifts.Service.DoorName leaves) on its door side; the landing floored
   and clear;
-- the foot band END_GAP short of each end run's parts at both ends (b3, b1's measure);
-- the ring's roof flat at TERRACE_Z with nothing of the lobby's on it, and the Terraces row;
-- the ring's frame (brief 56 item 8, check_ring): its piers and the louvres between them as planned, the beam's
-  cap at the terrace's floor, every Ring and RingFrame model within CHUNK_CAP and the frame's part count;
+- the foot ring's, for a design tower off the kit (seoul_towers.is_kit): the foot band END_GAP short of each end
+  run's parts at both ends (b3, b1's measure); the ring's roof flat at TERRACE_Z with nothing of the lobby's on it, and
+  the Terraces row; the ring's frame (brief 56 item 8, check_ring): its piers and the louvres between them as planned,
+  the beam's cap at the terrace's floor, every Ring and RingFrame model within CHUNK_CAP and the frame's part count;
 - the chunk caps, the names and signs, the street door facing away from the drum and its approach under the
   canopy;
-- a kit tower (brief 60) has no foot ring: its collar stands there, with no street door through it yet, so the foot
-  band's ends, the ring's roof, the ring's frame, the street door and its approach are not checked (an INFO line,
-  KIT_RING_NOTE, says so); the Terraces row is the terrace's checks';
+- a kit tower (brief 60) has no foot ring: its collar stands there, so the foot band's ends, the ring's roof and the
+  ring's frame are not checked (an INFO line, KIT_RING_NOTE, says so); its street door and its approach are, when its
+  module gives it one (else NO_DOOR_NOTE); the Terraces row is the terrace's checks';
 - the terrace, its hall and the open stair (seoul_towers_terrace_checks), and the terrace clear of the Stadium's rows
   outside the opening's span and of the Production rows.
 
@@ -96,8 +97,9 @@ GAP_TOL = 1e-3                 # studs: a measured gap against its named value (
 ROUTE_STAIR = "stair"           # check_routes' point at the open stair's foot (seoul_towers_terrace_hall.StairSpot)
 COLUMN_ROLES = (PR.ENVELOPE_COLUMN, PR.ENVELOPE_COLUMN_FOOT)   # s3's envelopes a lobby part keeps COLUMN_GAP from
 NO_PART = "none"              # check_rig's nearest part when none reaches a column's height
-KIT_RING_NOTE = ("INFO %s: a kit tower: its collar stands where the foot ring was, so no foot band, ring roof, ring "
-                 "frame or street door to check (brief 60)")
+KIT_RING_NOTE = ("INFO %s: a kit tower: its collar stands where the foot ring was, so no foot band, ring roof or ring "
+                 "frame to check (brief 60)")
+NO_DOOR_NOTE = "INFO %s: its kit module gives no street door yet, so no street door or approach to check"
 
 
 def hits_poly(view, i, poly, z0, z1, tol=SET):
@@ -307,17 +309,6 @@ def check_production(view, plan, mine, production, what="lobby"):
 
 
 # ---------------------------------------------------------------------------------------------------- self-overlap
-def _run_corners(plan):
-    """The corners where the glazing runs and the cove turn: the ring glass's, the end runs', the hall's drum side and
-    the neck walls' ends."""
-    out = list(plan["glass"].poly) + list(plan["clerestory"])
-    for run in plan["end_glass"]:
-        out += run
-    for a, b in plan["neck_walls"]:
-        out += [a, b]
-    return out
-
-
 def _shared(fa, fb):
     """The plan region two convex CCW footprints share."""
     out = fa
@@ -378,7 +369,7 @@ def _self_pairs(view, parts):
 def check_self(view, plan, mine):
     """No two of the lobby's non-decor parts overlap, but for the intended contacts (ALLOW_CORNER, ALLOW_ASSEMBLY)."""
     solid = [i for i in mine if SR.FLAG_DECOR not in view.col(i, "flags")]
-    corners = _run_corners(plan)
+    corners = plan["corners"]
     allowed = {ALLOW_CORNER: 0, ALLOW_ASSEMBLY: 0}
     bad = {}
     for i, j in _self_pairs(view, solid):
@@ -469,7 +460,7 @@ def check_zone(ctx, view, plan, lay, site, zone, heads, mine):
     key = plan["key"]
     poly = _zone_poly(zone)
     holes = [heads[h]["poly"] for h in (DP.HEAD_STAIR, DP.HEAD_SHAFT)]
-    room = ccw(DL.offset(plan["base"], -CLEAR_AISLE))
+    room = ccw(DL.offset(plan["room"], -CLEAR_AISLE))
     keep = [DP.core_poly(lay)] + [b for b, _, _ in DP.blocks(site)]
     least = min(DL.clearance(poly, b) for b in keep)
     f = plan["frame"]
@@ -487,7 +478,7 @@ def check_zone(ctx, view, plan, lay, site, zone, heads, mine):
     return [(all(inside(room, p) for p in poly) and least >= CLEAR_PRIMARY - SET and not crosses
              and axis >= CLEAR_PRIMARY - SET and max(along) <= 0.0,
              f"{key}: s5's arrival zone x {zone['x0']:.1f} to {zone['x1']:.1f}, y {zone['y0']:.1f} to "
-             f"{zone['y1']:.1f}: in the base, {least:.2f} off the core, columns and jambs, {axis:.2f} off the axis, "
+             f"{zone['y1']:.1f}: in the room, {least:.2f} off the core, columns and jambs, {axis:.2f} off the axis, "
              f"along {min(along):.1f} to {max(along):.1f} (the drum side)"),
             (len(in_it) == 0 and got == len(pts),
              f"{key}: s5's arrival zone open: {len(in_it)} parts but the heads' standing in it, the floor whole over "
@@ -777,14 +768,15 @@ def checks(ctx, view, tables, tower, site, sections, names_signs):
     out += check_aisles(view, plan, mine_site, zone, mine)
     out += check_zone(ctx, view, plan, lay, mine_site, zone, heads, mine)
     out += check_heads(view, plan, heads, row, mine)
-    if plan["kit"]:   # a kit tower's collar stands where the foot ring was: no band, ring roof, ring or street door
+    if plan["kit"]:   # a kit tower's collar stands where the foot ring was: no band, ring roof or ring frame
         out.append((True, KIT_RING_NOTE % key))
     else:
-        out += check_band_ends(view, plan, mine)
-        out += check_terrace(view, plan, mine, tables)
+        out += check_band_ends(view, plan, mine) + check_terrace(view, plan, mine, tables)
         out += check_ring(view, plan, lobby, mine)
-        out += check_entrance(plan)
-        out += check_approach(view, plan, lobby, tables)
+    if plan["street_door"]:
+        out += check_entrance(plan) + check_approach(view, plan, lobby, tables)
+    else:
+        out.append((True, NO_DOOR_NOTE % key))
     out += check_counts(view, lobby, key)
     out += names_signs(view, lobby, key)
     out += TC.checks(ctx, view, tables, tower, plan, lay, mine_site, st)
