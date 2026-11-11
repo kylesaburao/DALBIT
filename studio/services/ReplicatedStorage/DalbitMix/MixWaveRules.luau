@@ -27,6 +27,7 @@
 -- Types: Profile, Overview, Colors, Side, PhaseOffset. Tested by tests/mix_wave_rules.luau.
 local MixBeat = require("./MixBeat")
 local MixConfig = require("./MixConfig")
+local MixJudge = require("./MixJudge")
 
 export type Rgb = MixConfig.Rgb
 export type Colors = { Low: Rgb, Mid: Rgb, High: Rgb }
@@ -175,33 +176,10 @@ function MixWaveRules.litCells(level: number, cells: number): number
 	return math.clamp(math.floor(level * cells + 0.5), 0, cells)
 end
 
--- The signed distance to the nearest whole number, in -0.5 up to 0.5.
-local function wrapUnit(x: number): number
-	return x - math.floor(x + 0.5)
-end
-
--- The multiplier in Sync.Multipliers (incoming tempo = other tempo x it) nearest the pair.
-local function nearestMultiplier(bpmIn: number, bpmOther: number): number
-	local best, bestShare = 1, math.huge
-	for _, multiplier in MixConfig.Sync.Multipliers do
-		local share = math.abs(bpmIn / (bpmOther * multiplier) - 1)
-		if share < bestShare then
-			best, bestShare = multiplier, share
-		end
-	end
-	return best
-end
-
 function MixWaveRules.phaseOffset(incoming: Side, other: Side): PhaseOffset
-	local multiplier = nearestMultiplier(incoming.bpm, other.bpm)
-	local posIn = MixBeat.beatNumberAt(incoming.track, incoming.pos)
-	local posOther = MixBeat.beatNumberAt(other.track, other.pos)
-	local beats, beatSeconds
-	if multiplier >= 1 then
-		beats, beatSeconds = wrapUnit(multiplier * posOther - posIn), SECONDS_PER_MINUTE / incoming.bpm
-	else
-		beats, beatSeconds = wrapUnit(posOther - posIn / multiplier), SECONDS_PER_MINUTE / other.bpm
-	end
+	local multiplier = MixJudge.nearestMultiplier(incoming.bpm, other.bpm)
+	local gap, beatSeconds = MixJudge.gridGap(incoming, other, multiplier)
+	local beats = -gap -- the judge's gap is the incoming grid ahead of the other's; the meter reads how far it is behind
 	return { beats = beats, ms = beats * beatSeconds * MS }
 end
 
