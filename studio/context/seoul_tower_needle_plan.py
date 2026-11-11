@@ -25,7 +25,7 @@ API
         clipped to z0..z1; the skin converts each to a span along its face
     proud(centre, bearing) -> [Proud]: the solids standing proud of the form for the face query: the collar (round
         the shaft and the three outer fins, COLLAR_PROUD), each fin, and each roof stone (ROOF_STONE_PROJ round the
-        shaft and the fins standing there, ROOF_STONE_T tall; the eave's lifted corners aren't read)
+        shaft and the fins spec.roof_wraps names, ROOF_STONE_T tall; the eave's lifted corners aren't read)
     tier_outline(centre, bearing, w) -> Outline: a crown octagon w across
 """
 from __future__ import annotations
@@ -155,7 +155,7 @@ def _fin_outlines(centre: F.Point2, bearing: float, k: int) -> Callable[[float],
 def _roof_outlines(centre: F.Point2, bearing: float, z0: float) -> Callable[[float], list[F.Outline]]:
     def at(z: float) -> list[F.Outline]:
         ring = tuple(DL.offset(shaft(centre, bearing, z0).points, KV.ROOF_STONE_PROJ))
-        return [ring] + [fin_outline(centre, bearing, k, z0, KV.ROOF_STONE_PROJ) for k in S.fins_at(z0)]
+        return [ring] + [fin_outline(centre, bearing, k, z0, KV.ROOF_STONE_PROJ) for k in S.roof_wraps(z0)]
     return at
 
 

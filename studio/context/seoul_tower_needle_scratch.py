@@ -5,7 +5,7 @@
 SKIP_STUBS (scratch builds only, never the section): while a kit piece NEEDLE calls is still a stub, the build would
 stop at it. With SKIP_STUBS set, each piece call that raises NotImplementedError (a stub's body), or TypeError (a
 signature the kit hasn't taken yet, b2's rulings: the collar's wraps and openings), builds nothing for that call and
-gives a stand-in result, and a NOTE names the piece and the error once; every other piece builds as usual. The pieces
+gives a stand-in result (the piece's own empty Out type), and a NOTE names the piece and the error once; every other piece builds as usual. The pieces
 are patched for this build only and restored after it, so add() and the section never see a stand-in.
 
 API
@@ -16,7 +16,6 @@ API
 from __future__ import annotations
 
 import sys
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Tuple
 
@@ -33,6 +32,7 @@ import seoul_towerkit_roofstone as RS  # noqa: E402
 import seoul_towerkit_seal as SEAL  # noqa: E402
 import seoul_towerkit_show as SHOW  # noqa: E402
 import seoul_towerkit_sink as SK  # noqa: E402
+import seoul_towerkit_values as KV  # noqa: E402
 import seoul_towerkit_skin as SKN  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 
@@ -44,19 +44,16 @@ NOTE_COUNTS = "NOTE seoul_tower_needle_scratch: parts by piece %s, %d in all"
 SKIPPED = (NotImplementedError, TypeError)
 
 
-@dataclass(frozen=True)
-class _Eave:
-    """A skipped roof stone's or tier's stand-in: no eave line."""
-
-    eave_line: list = field(default_factory=list)
-
-
 def _nothing(*_: Any, **__: Any) -> list:
     return []
 
 
-def _no_eave(*_: Any, **__: Any) -> _Eave:
-    return _Eave()
+def _no_roof_stone(*_: Any, **__: Any) -> RS.RoofStoneOut:
+    return RS.RoofStoneOut((), 0.0, (), [])
+
+
+def _no_tier(sink: Any, centre: Any, w: float, z0: float, z1: float, **_: Any) -> CR.TierOut:
+    return CR.TierOut((), z1 + KV.ROOF_STONE_T, (), [])
 
 
 def _bare_collar(sink: Any, outline: Any, z0: float, z1: float, **_: Any) -> COL.CollarOut:
@@ -64,8 +61,8 @@ def _bare_collar(sink: Any, outline: Any, z0: float, z1: float, **_: Any) -> COL
 
 
 STANDINS: Tuple[Tuple[Any, str, Callable[..., Any]], ...] = (
-    (SKN, "skin", _nothing), (BR, "brackets", _nothing), (FIN, "fin", _nothing), (RS, "roof_stone", _no_eave),
-    (CR, "tier", _no_eave), (CR, "finial", _nothing), (CAP, "cap", _nothing), (COL, "collar", _bare_collar),
+    (SKN, "skin", _nothing), (BR, "brackets", _nothing), (FIN, "fin", _nothing), (RS, "roof_stone", _no_roof_stone),
+    (CR, "tier", _no_tier), (CR, "finial", _nothing), (CAP, "cap", _nothing), (COL, "collar", _bare_collar),
     (SEAL, "seal", _nothing), (SHOW, "show_line", _nothing),
 )
 
