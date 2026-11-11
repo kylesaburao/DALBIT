@@ -43,7 +43,7 @@ local TENTH = 10 -- the elapsed seconds change the text once a tenth
 
 local LineHudView = {}
 
-type Rings = { [string]: { ring: AwayRingGui.Ring, spin: Frame } }
+type Rings = { [string]: { ring: AwayRingGui.Ring, spin: CanvasGroup } }
 
 local function frame(parent: Instance, name: string, size: UDim2): Frame
 	local f = Instance.new("Frame")
@@ -106,7 +106,13 @@ function LineHudView.new(playerGui: Instance, Kit: KitT, scope: Scope.Scope): Vi
 	circle(ringBox, width, look.track, look.trackTransparency)
 	local rings: Rings = {}
 	for _, band in LineHudRules.BAND_LIST do
-		local spin = frame(ringBox, band, UDim2.fromOffset(ringPx, ringPx))
+		local spin = Instance.new("CanvasGroup")
+		spin.Name = band
+		spin.BackgroundTransparency = 1
+		spin.BorderSizePixel = 0
+		spin.Size = UDim2.fromOffset(ringPx, ringPx)
+		spin.GroupTransparency = look.bandTransparency(band)
+		spin.Parent = ringBox
 		spin.AnchorPoint = Vector2.new(CENTRE, CENTRE)
 		spin.Position = UDim2.fromScale(CENTRE, CENTRE)
 		spin.Visible = false

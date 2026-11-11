@@ -1,11 +1,13 @@
 --!strict
--- LineHudLook: the colours of the cook's HUD, read from Kit (brief 61 item 52). Bands take the house's own palette
--- entries (no new Palette value): green is the exit-sign green, amber the gold, red the seal vermilion, neutral the
--- display's ring; FLIP's bar takes the grill's meat ramp (the beef tones, in the grill's stage order). The sheen is the
+-- LineHudLook: the colours of the cook's HUD, read from Kit (brief 61 item 52). Bands are monochrome Led, told apart by
+-- transparency (the MIX HUD's way, with no restricted Palette colour): green (PERFECT) is Kit.Display's RingLit at
+-- RingLitTransparency, amber (GOOD) the same Led at AccentFillTransparency, red (PLAIN) at TextDisabledTransparency, and
+-- neutral the ring at rest (Ring at RingTransparency). FLIP's bar takes the grill's meat ramp (the beef tones, in the grill's stage order). The sheen is the
 -- display's lit ring colour. The names a colour is chosen by are LineHudRules.Band and GrillPiece.STAGE.
 --
 --   LineHudLook.new(Kit) -> Look
 --   Look.band(band) -> Color3     a LineHudRules.Band's colour
+--   Look.bandTransparency(band) -> number   its transparency
 --   Look.stage(stage) -> Color3   a grill stage's colour
 --   Look.lit: Color3              the ticks' and the marker's, and the sheen's, colour
 --   Look.track: Color3            the empty ring's rim, shown at Look.trackTransparency
@@ -20,6 +22,7 @@ type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
 
 export type Look = {
 	band: (band: string) -> Color3,
+	bandTransparency: (band: string) -> number,
 	stage: (stage: string) -> Color3,
 	lit: Color3,
 	track: Color3,
@@ -33,9 +36,15 @@ function LineHudLook.new(Kit: KitT): Look
 	local STAGE, Band = GrillPiece.STAGE, LineHudRules.Band
 	local bands: { [string]: Color3 } = {
 		[Band.Neutral] = display.Ring,
-		[Band.Green] = palette.ExitGreen[2] :: Color3,
-		[Band.Amber] = palette.Gold[2] :: Color3,
-		[Band.Red] = palette.SealRed[2] :: Color3,
+		[Band.Green] = display.RingLit,
+		[Band.Amber] = display.RingLit,
+		[Band.Red] = display.RingLit,
+	}
+	local levels: { [string]: number } = {
+		[Band.Neutral] = display.RingTransparency,
+		[Band.Green] = display.RingLitTransparency,
+		[Band.Amber] = display.AccentFillTransparency,
+		[Band.Red] = display.TextDisabledTransparency,
 	}
 	local stages: { [string]: Color3 } = {
 		[STAGE.Raw] = palette.BeefRaw[2] :: Color3,
@@ -43,16 +52,19 @@ function LineHudLook.new(Kit: KitT): Look
 		[STAGE.Done] = palette.BeefDone[2] :: Color3,
 		[STAGE.Burnt] = palette.BeefBurnt[2] :: Color3,
 	}
-	local function pick(from: { [string]: Color3 }, name: string): Color3
-		local c: Color3? = from[name]
+	local function pick<T>(from: { [string]: T }, name: string): T
+		local c: T? = from[name]
 		if c == nil then
-			error("LineHudLook: no colour for " .. tostring(name), 2)
+			error("LineHudLook: no value for " .. tostring(name), 2)
 		end
 		return c
 	end
 	return {
 		band = function(band: string): Color3
 			return pick(bands, band)
+		end,
+		bandTransparency = function(band: string): number
+			return pick(levels, band)
 		end,
 		stage = function(stage: string): Color3
 			return pick(stages, stage)
