@@ -23,6 +23,11 @@ Also the user's yes (2026-11-11): a deterministic local job runner. A builder qu
 district checks, numerics --check, suites, the gate) against a sha; the runner takes a worktree at that sha, runs on the
 machine pool, writes the full log plus a grouped report (one line per distinct failing check), and notifies the builder.
 No LLM on the runner's side. Its interface stays the same if it later points at a remote or containerized runner.
+Also queued with the user's yes (2026-11-11), after brief 60: a Studio deploy driver (one Luau module running each
+section's sibling build, trial diff, graft and gates as one short call from a generated call plan, returning a structured
+verdict); `places.sh move` ending with the script-to-disk size and duplicate check; a generated expected-diff list from the
+live build stamps; a fixed console error gate for Play runs; and a `status` command from git, jobs and places instead of
+status messages. Built now (the user): project hooks that block rule violations, and `land.sh` for builders.
 
 **Queued after brief 60 is live (the user, 2026-11-11):** merge the builder process docs (`.claude/agents/builder.md`,
 the builder skill, `docs/BUILDER.md`, `docs/ops/rules.md`, `docs/HANDOFF.md`, about 21k tokens with repeats) into one
