@@ -6,9 +6,10 @@
 -- under them the goal's words and count when the goals system has a work goal for the role (WorkGoal); the second row
 -- is absent without one. It fades out when the shift ends. It claims TopStack's Shift slot, under the band the MOON
 -- toast and the staff's banner take.
--- The line pill. A passing line (a job's line, or the State's own, CLOCKED OUT on the idle clock-out) shows in a pill under
--- it (TopStack's WorkLine slot) for Client.LineSeconds and fades over Client.LineFade; an older line's fade leaves a newer
--- line be.
+-- The line pill. A passing line (a job's line, or the State's own, CLOCKED OUT on the idle clock-out) shows in a pill for
+-- Client.LineSeconds and fades over Client.LineFade; an older line's fade leaves a newer line be. It claims TopStack's
+-- WorkLine slot, a message's: it stands under the stack's controls (this pill, the FIRST NIGHT row, the DJ line's cards)
+-- and never moves them.
 --   WorkPills.new(ui, state, gui, scope) -> Pills
 --   pills.shift(word)     the shift's role word (rank included), or nil when there is no shift
 --   pills.goal(words)     the goal's words after the role, or nil for none

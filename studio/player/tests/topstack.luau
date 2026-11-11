@@ -45,6 +45,21 @@ local function eachCombination(fn: (rows: { [string]: TopStackRules.Row }) -> ()
 	end
 end
 
+local KIND = TopStackRules.Kind
+local KINDS: { [string]: string } = TopStackRules.KindOf
+
+-- the slots of one kind, in Slot order
+local function slotsOf(kind: string): { string }
+	local out: { string } = {}
+	for _, slot in ORDER do
+		if KINDS[slot] == kind then
+			table.insert(out, slot)
+		end
+	end
+	return out
+end
+local CONTROLS, MESSAGES = slotsOf(KIND.Control), slotsOf(KIND.Message)
+
 test(
 	"slots: Order lists Shift, WorkLine, Goals, Dj and every Slot name once (a missing slot is never placed)",
 	function()
@@ -59,6 +74,14 @@ test(
 	end
 )
 
+test("kinds: every slot is a Control or a Message; the work line is the one Message", function()
+	for _, slot in ORDER do
+		expect(KINDS[slot] == KIND.Control or KINDS[slot] == KIND.Message, slot .. " has no kind")
+	end
+	expect(#MESSAGES == 1 and MESSAGES[1] == "WorkLine", "messages")
+	expect(#CONTROLS + #MESSAGES == #ORDER, "a kind outside Order")
+end)
+
 test("overlap: no two shown rows overlap or touch, for every combination of shown rows and heights", function()
 	eachCombination(function(rows)
 		local tops = TopStackRules.tops(rows, FIRST, GAP)
@@ -66,33 +89,59 @@ test("overlap: no two shown rows overlap or touch, for every combination of show
 			for j = i + 1, #ORDER do
 				local b = ORDER[j]
 				if tops[a] ~= nil and tops[b] ~= nil then
-					expect(tops[a] + rows[a].height + GAP <= tops[b], a .. " reaches into " .. b)
+					local upper, lower = if tops[a] <= tops[b] then a else b, if tops[a] <= tops[b] then b else a
+					expect(tops[upper] + rows[upper].height + GAP <= tops[lower], upper .. " reaches into " .. lower)
 				end
 			end
 		end
 	end)
 end)
 
-test("order: a lower slot is never above a higher one", function()
+test("messages: a message's arrival and departure leave every control row's top unchanged", function()
 	eachCombination(function(rows)
-		local tops = TopStackRules.tops(rows, FIRST, GAP)
-		local last = -math.huge
-		for _, slot in ORDER do
-			if tops[slot] ~= nil then
-				expect(tops[slot] > last, slot .. " is out of Slot order")
-				last = tops[slot]
+		for _, message in MESSAGES do
+			local before = TopStackRules.tops(rows, FIRST, GAP)
+			local row = rows[message]
+			rows[message] = { visible = not row.visible, height = row.height }
+			local after = TopStackRules.tops(rows, FIRST, GAP)
+			rows[message] = row
+			for _, control in CONTROLS do
+				expect(before[control] == after[control], control .. " moved when " .. message .. " came or went")
 			end
 		end
 	end)
 end)
 
-test("hidden: a hidden row has no top and takes no space (the next row stands where it would have)", function()
+test(
+	"controls: the shown controls stand flush from the first top in Slot order; a hidden one takes no space",
+	function()
+		eachCombination(function(rows)
+			local tops = TopStackRules.tops(rows, FIRST, GAP)
+			local expected = FIRST
+			for _, slot in CONTROLS do
+				if rows[slot].visible then
+					expect(tops[slot] == expected, slot .. " is not flush under the shown controls above")
+					expected += rows[slot].height + GAP
+				else
+					expect(tops[slot] == nil, slot .. " is hidden but placed")
+				end
+			end
+		end)
+	end
+)
+
+test("under: the shown messages stack flush under the lowest shown control, in Slot order", function()
 	eachCombination(function(rows)
 		local tops = TopStackRules.tops(rows, FIRST, GAP)
 		local expected = FIRST
-		for _, slot in ORDER do
+		for _, slot in CONTROLS do
 			if rows[slot].visible then
-				expect(tops[slot] == expected, slot .. " is not flush under the shown rows above")
+				expected += rows[slot].height + GAP
+			end
+		end
+		for _, slot in MESSAGES do
+			if rows[slot].visible then
+				expect(tops[slot] == expected, slot .. " is not flush under the controls and messages above")
 				expected += rows[slot].height + GAP
 			else
 				expect(tops[slot] == nil, slot .. " is hidden but placed")
