@@ -8539,9 +8539,9 @@ do
 	-- the cage (Laser016), Down the tunnel (Laser067), Wall the X (cross_x, Laser037), Speaker the cage (Laser051), and
 	-- the Edge's Rim (below) the roll (Laser090)
 	local TOWERS_PAN = 90
-	local TOWERS_OUT_HIGH = 78.350407
+	local TOWERS_OUT_HIGH = 74.114596
 	local TOWERS_DOWN_HIGH = 6.997671
-	local TOWERS_WALL_HIGH = 81.384089
+	local TOWERS_WALL_HIGH = 78.780701
 	local TOWERS_SPEAKER_HIGH = 88.264865
 	local EDGE_RIM_HIGH = 47.802443
 	local STADIUM_RIG = table.freeze({
