@@ -44,7 +44,8 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
      `KitPalette.luau`, the Kit modules), no `Plan.luau`, nothing under `studio/context/` or `studio/build/`, and no show
      data or numerics input lands beside the regeneration on its own direct suites plus the gate. A branch that touches a
      Kit file needs `prepared_freshness` (it hashes Kit's whole text), so it lands after the clear. `land.sh` prints
-     which of the two applies and what it left out.
+     which of the two applies and what it left out. A landing by hand stops on the rebase's exit code
+     (`git rebase origin/main || exit`) before any check, so no check runs on a conflicted tree.
   4. Stop only a run you started: `kill -TERM <pid>` to the run's own `land.sh`, `run_suites.py`, `seoul_plan.py`,
      `seoul_plan_check.py` or `mjob` pid, then TaskStop its task (TaskStop alone ends only the wrapper shell), and
      confirm with `kill -0 <pid>`. The tools trap TERM and end their whole tree, printing `STOPPED by signal`. Never
