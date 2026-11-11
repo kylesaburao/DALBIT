@@ -19,12 +19,8 @@ API
     pushed(outline, by) -> [Point2]: outline pushed out by `by`, each corner mitred (ValueError where it doubles back).
     seat_at(stone, by) -> (z -> [Point2]): stone(z) pushed out by `by`, held per height.
     housed(stone, centre, z) -> bool: plan point centre lies inside the stone at z (a rig member the stone houses).
-    outside(outline, hole) -> [Point2]: a simple counter-clockwise outline less a convex polygon (any orientation): each
-        stretch of the outline inside it replaced by the polygon's boundary between the stretch's two crossings, the way
-        that keeps the rest on its left (the drum's joint line cut off NEEDLE's fin: the mouths read the stone outside
-        the drum, seoul_roof); the outline itself when it doesn't cross the polygon. ValueError when every vertex is
-        inside.
-    outside_at(stone, hole) -> (z -> [Point2]): outside(stone(z), hole), held per height.
+    edge_stone_at(spec, root) -> (z -> [Point2]): stone_at of the spec without its fins (no proud solid of kind
+        EDGE_FIN): the shaft, collar and bands the roof's tower edge and mouths read; a fin goes through the roof.
     bearing_edge(spec, p) -> seoul_towerkit_face.FaceEdge: the edge of the designed section at p's z (cuts=False)
         nearest plan point p (x, y, z): the stone a spring there bears on, its kind telling skin from fin.
 
@@ -32,11 +28,12 @@ The suite: python3 studio/context/tests/seoul_roof_kit_faces_test.py
 """
 from __future__ import annotations
 
+import dataclasses
 import functools
 import math
 import sys
 from pathlib import Path
-from typing import Callable, Optional, Sequence
+from typing import Callable, Sequence
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -49,6 +46,10 @@ Point2 = tuple[float, float]
 OutlineAt = Callable[[float], list[Point2]]
 HELD = 64        # heights an outline source holds: the roof asks each member's few heights in a row
 FOLD_EPS = 1e-9  # a corner whose edges' normals cancel to within this doubles back
+
+
+def edge_stone_at(spec: SP.TowerSpec, root: Point2) -> OutlineAt:
+    return stone_at(dataclasses.replace(spec, proud=tuple(p for p in spec.proud if p.kind != KF.EDGE_FIN)), root)
 
 
 def standoff(shoe_depth: float) -> float:
@@ -104,53 +105,3 @@ def _segment_distance(p: Point2, a: Point2, b: Point2) -> float:
 def bearing_edge(spec: SP.TowerSpec, p: Sequence[float]) -> KF.FaceEdge:
     edges = KF.face_section(spec, p[2], cuts=False).edges
     return min(edges, key=lambda e: _segment_distance((p[0], p[1]), e.a, e.b))
-
-
-def _cross(a: Point2, b: Point2, c: Point2, d: Point2) -> Optional[tuple[float, float]]:
-    """(t along a -> b, u along c -> d) where the two segments cross, or None (parallel or apart)."""
-    r, q = (b[0] - a[0], b[1] - a[1]), (d[0] - c[0], d[1] - c[1])
-    den = r[0] * q[1] - r[1] * q[0]
-    if abs(den) < FOLD_EPS:
-        return None
-    w = (c[0] - a[0], c[1] - a[1])
-    t, u = (w[0] * q[1] - w[1] * q[0]) / den, (w[0] * r[1] - w[1] * r[0]) / den
-    return (t, u) if 0.0 <= t < 1.0 and 0.0 <= u < 1.0 else None
-
-
-def outside(outline: Sequence[Point2], hole: Sequence[Point2]) -> list[Point2]:
-    ring = list(hole) if geom.polygon_area(list(hole)) > 0 else list(reversed(hole))
-    pts, m = list(outline), len(hole)
-    start = next((i for i, p in enumerate(pts) if not geom.point_in_polygon(ring, p)), None)
-    if start is None:
-        raise ValueError("seoul_roof_kit_faces.outside: the outline lies wholly inside the polygon")
-    pts = pts[start:] + pts[:start]
-    out: list[Point2] = []
-    entry: Optional[int] = None
-    for i, p in enumerate(pts):
-        q = pts[(i + 1) % len(pts)]
-        if entry is None:
-            out.append(p)
-        hits = sorted((h[0], k) for k in range(m) if (h := _cross(p, q, ring[k], ring[(k + 1) % m])) is not None)
-        for t, k in hits:
-            x = (p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)
-            if entry is None:
-                out.append(x)
-                entry = k
-            else:
-                j = entry
-                while j != k:   # the polygon's boundary clockwise from the entry's edge to the exit's
-                    out.append(ring[j])
-                    j = (j - 1) % m
-                out.append(x)
-                entry = None
-    return out
-
-
-def outside_at(stone: OutlineAt, hole: Sequence[Point2]) -> OutlineAt:
-    held_hole = tuple(hole)
-
-    @functools.lru_cache(maxsize=HELD)
-    def held(z: float) -> tuple[Point2, ...]:
-        return tuple(outside(stone(z), held_hole))
-
-    return lambda z: list(held(z))

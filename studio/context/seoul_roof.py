@@ -178,8 +178,8 @@ class Tower(NamedTuple):
     record, its outline at a height (plan points, CCW), the outline's facets at a height (face_band's FB_EDGES_AT: they
     change where the facade steps in at a recess; None when the outline doesn't step), its exposed rig members and,
     for a kit tower, its whole stone at a height and the seat line on it the spine springs from (the outline is then
-    the seat line on its stone outside the drum's joint line, which the mouths and the tower edge read; both None for
-    an iteration 2 tower, whose outline is its facade)."""
+    the seat line on its stone without its fins, which the mouths and the tower edge read; both None for an iteration
+    2 tower, whose outline is its facade)."""
     key: str
     name: str
     bearing: float
@@ -255,20 +255,20 @@ def _seat() -> Any:
 
 def _kit_source(seat: Any, ctx: Any, key: str, band: tuple[float, float]
                 ) -> tuple[OutlineSource, OutlineAt, OutlineAt]:
-    """A kit tower's seat line on its stone outside the drum's joint line (seoul_stadium_wall_dims.joint_line: the
-    mouths' ends, the tower edge and edge_radius never reach inside the drum, round NEEDLE's fin), no facets (nothing
-    steps), its exposed members standing in band (the roof seat's kit_members: none its whole stone houses), its whole
-    stone and the seat line on that (the spine's spring: NEEDLE's on its fin's toe) (seoul_roof_kit_faces)."""
-    import seoul_stadium_wall_dims as wall_dims   # lazily, as the face query
+    """A kit tower's seat line on its stone without its fins (seoul_roof_kit_faces.edge_stone_at: the tower edge, the
+    mouths' ends and edge_radius read the shaft and collar; NEEDLE's drum-side fin goes through the roof as a hole), no
+    facets (nothing steps), its exposed members standing in band (the roof seat's kit_members: none its whole stone
+    houses), its whole stone and the seat line on that (the spine's spring: NEEDLE's on its fin's toe)."""
     import seoul_towerkit_face as kitface   # lazily: the face query loads the tower modules, which read this facade
 
-    stone = kit_faces.stone_at(kitface.tower_spec(ctx, key), (ctx.root.x, ctx.root.y))
+    spec, root = kitface.tower_spec(ctx, key), (ctx.root.x, ctx.root.y)
+    stone = kit_faces.stone_at(spec, root)
     found = getattr(seat, SEAT_KIT_MEMBERS)(ctx, key, band[0], band[1], stone)
     fields = [getattr(seat, f) for f in SEAT_MEMBER_FIELDS]
     members = tuple(Member(*(m[f] for f in fields)) for m in found[getattr(seat, SEAT_MEMBERS_KEY)])
     by = kit_faces.standoff(float(getattr(seat, SEAT_STONE_SHOE_DEPTH)))
-    mouth = kit_faces.outside_at(stone, wall_dims.joint_line(ctx))
-    return (kit_faces.seat_at(mouth, by), None, members), stone, kit_faces.seat_at(stone, by)
+    edge = kit_faces.seat_at(kit_faces.edge_stone_at(spec, root), by)
+    return (edge, None, members), stone, kit_faces.seat_at(stone, by)
 
 
 def _is_kit(key: str) -> bool:
