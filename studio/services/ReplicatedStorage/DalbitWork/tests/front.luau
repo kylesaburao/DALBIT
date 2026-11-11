@@ -1,0 +1,152 @@
+-- Offline tests for the front roles' jobs (FrontRules, FrontConfig, JobRules.djPays and dropLanded) (brief 61 item 44). Run from
+-- the repo root:
+--     luau studio/services/ReplicatedStorage/DalbitWork/tests/front.luau
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails. Each test says the
+-- failure it catches.
+local FrontConfig = require("../FrontConfig")
+local FrontRules = require("../FrontRules")
+local JobRules = require("../JobRules")
+local WorkNames = require("../WorkNames")
+
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("ok    " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function eq(actual: any, expected: any, what: string?)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what or "value", tostring(expected), tostring(actual)), 2)
+	end
+end
+
+local Offer = WorkNames.Offer
+
+test("a job of a kind waits its gap: two inside it would pay twice a minute", function()
+	eq(FrontRules.allow(nil, 5, 60), true, "the first")
+	eq(FrontRules.allow(100, 159, 60), false, "inside the gap")
+	eq(FrontRules.allow(100, 160, 60), true, "at the gap")
+	eq(FrontRules.allow(100, 50, 60), false, "a clock gone back allows nothing")
+end)
+
+test("one in n is a keyed unit under 1/n: every arrival would stop otherwise", function()
+	eq(FrontRules.oneIn(0.04, 20), true)
+	eq(FrontRules.oneIn(0.05, 20), false)
+	eq(FrontRules.oneIn(0.99, 1), true, "n of 1 is every one")
+end)
+
+test("the rail hangs coats on the first free hook with rising tickets and refuses a second for one owner", function()
+	local rail = FrontRules.newRail(3)
+	local a = FrontRules.hang(rail, "a", 99)
+	local b = FrontRules.hang(rail, "b", 99)
+	eq(a and a.slot, 1)
+	eq(b and b.slot, 2)
+	eq(b and b.ticket, 2)
+	eq(FrontRules.hang(rail, "a", 99), nil, "owner a hangs one coat")
+	eq(FrontRules.coatOf(rail, "b") ~= nil, true)
+end)
+
+test("a lifted coat frees its hook for the next, whose ticket does not repeat", function()
+	local rail = FrontRules.newRail(2)
+	FrontRules.hang(rail, "a", 99)
+	FrontRules.hang(rail, "b", 99)
+	eq(FrontRules.full(rail), true)
+	eq(FrontRules.hang(rail, "c", 99), nil, "a full rail takes no coat")
+	local lifted = FrontRules.lift(rail, 1)
+	eq(lifted and lifted.owner, "a")
+	local c = FrontRules.hang(rail, "c", 99)
+	eq(c and c.slot, 1, "the freed hook")
+	eq(c and c.ticket, 3, "a new ticket")
+	eq(FrontRules.lift(rail, 42), nil, "no such ticket")
+end)
+
+test("ticket numbers wrap so the tag stays short", function()
+	local rail = FrontRules.newRail(1)
+	local last = 0
+	for i = 1, 4 do
+		local coat = FrontRules.hang(rail, i, 3)
+		last = coat and coat.ticket or 0
+		FrontRules.lift(rail, last)
+	end
+	eq(last, 1, "the fourth is ticket 1 again")
+end)
+
+test("the queue keeps arrival order and gives up the ones that waited long enough", function()
+	local q = FrontRules.newQueue()
+	FrontRules.join(q, "x", 0)
+	FrontRules.join(q, "y", 5)
+	FrontRules.join(q, "x", 9)
+	eq(FrontRules.first(q), "x")
+	local late = FrontRules.expired(q, 20, 20)
+	eq(#late, 1, "only x waited 20 s")
+	eq(late[1], "x")
+	eq(FrontRules.leave(q, "x"), true)
+	eq(FrontRules.leave(q, "x"), false)
+	eq(FrontRules.first(q), "y")
+end)
+
+test("a guest is a newcomer once on the ledge and again after leaving it", function()
+	local known: { [any]: boolean } = {}
+	eq(#FrontRules.newcomers(known, { "p", "q" }), 2)
+	eq(#FrontRules.newcomers(known, { "p", "q" }), 0, "still there")
+	eq(#FrontRules.newcomers(known, { "q" }), 0, "p left")
+	local back = FrontRules.newcomers(known, { "p", "q" })
+	eq(#back, 1, "p came back")
+	eq(back[1], "p")
+end)
+
+test("front offers need the chip's verb, a guest waiting and a place", function()
+	local s = {
+		verbs = { [Offer.TakeCoat] = true, [Offer.WaveIn] = true },
+		ready = { [Offer.TakeCoat] = true, [Offer.ReturnCoat] = true, [Offer.WaveIn] = false },
+		at = { [Offer.TakeCoat] = "desk", [Offer.ReturnCoat] = "desk", [Offer.WaveIn] = "podium" },
+	}
+	local out = FrontRules.offers(s)
+	eq(#out, 1, "ReturnCoat is not the chip's, WaveIn waits for nobody")
+	eq(out[1].id, Offer.TakeCoat)
+	s.at[Offer.TakeCoat] = nil
+	eq(#FrontRules.offers(s), 0, "no place, no prompt")
+end)
+
+test("only a NEXT that played pays the DJ: a SKIP paying would pay a track the DJ never queued", function()
+	local C = WorkNames.DeckChange
+	eq(JobRules.djPays(C.Next), true)
+	eq(JobRules.djPays(C.Skip), false)
+	eq(JobRules.djPays(C.Natural), false)
+	eq(JobRules.djPays(C.Staff), false)
+end)
+
+test("a RISER drops when its end is within tolerance of a phrase start", function()
+	local phrases = { 0, 30, 60 }
+	eq(JobRules.dropLanded(phrases, 26, 4, 0.5), true, "ends on 30")
+	eq(JobRules.dropLanded(phrases, 26.4, 4, 0.5), true, "inside the tolerance")
+	eq(JobRules.dropLanded(phrases, 20, 4, 0.5), false, "ends mid-phrase")
+	eq(JobRules.dropLanded({}, 26, 4, 0.5), false, "a track with no phrases never drops")
+end)
+
+test("the front config names every front verb with a word and keeps the gaps the brief states", function()
+	local kit = { Palette = { Brass = 1, Ceramic = 2, Hood = 3 } }
+	local f = FrontConfig.build(kit, { AVATAR_H = 5.5 })
+	eq(f.Gap.Coat, 60)
+	eq(f.Gap.Wave, 60)
+	eq(f.Gap.Drop, 120)
+	eq(f.AutoSeconds, 20)
+	eq(f.BarOneIn, 20)
+	for _, name in { Offer.TakeCoat, Offer.ReturnCoat, Offer.WaveIn, Offer.HoldBack, Offer.Welcome, Offer.SeatVip, Offer.PourTower } do
+		eq(type(f.Words[name]), "string", name)
+	end
+	eq(f.Words[WorkNames.Verb.GiveCoat], "GIVE COAT")
+	eq(f.Words[WorkNames.Verb.Drop], "DROP")
+end)
+
+print(string.format("\n%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("front tests failed: " .. table.concat(failed, "; "))
+end

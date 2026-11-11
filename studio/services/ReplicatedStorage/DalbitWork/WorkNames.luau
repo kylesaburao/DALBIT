@@ -11,6 +11,7 @@
 --   WorkNames.Verb     the prompts a chip's player is offered (WorkConfig.Verbs has an entry for each)
 --   WorkNames.Offer    the verbs of an offered prompt (JobRules.offers): the Verb names, plus Step (a cook step) and
 --                      Deliver (the tray at its table)
+--   WorkNames.DeckChange why the zone's track changed (JobRules.djPays)
 --   WorkNames.OfferId  string.format patterns of the prompts' ids that carry the ticket (and the step)
 --   WorkNames.Look     how a mixed drink came out
 --   WorkNames.Prefix   the prefixes of WorkConfig.Client's per-name keys the HUDs read as attributes
@@ -51,7 +52,18 @@ local WorkNames = table.freeze({
 		Greet = "Greet",
 		Seat = "Seat",
 		Decks = "Decks",
+		TakeCoat = "TakeCoat",
+		ReturnCoat = "ReturnCoat",
+		GiveCoat = "GiveCoat",
+		WaveIn = "WaveIn",
+		HoldBack = "HoldBack",
+		Welcome = "Welcome",
+		SeatVip = "SeatVip",
+		PourTower = "PourTower",
+		Drop = "Drop",
 	}),
+	-- why the zone's track changed, as the decks tell JobRules.djPays: only a NEXT that played pays
+	DeckChange = table.freeze({ Next = "Next", Skip = "Skip", Natural = "Natural", Staff = "Staff" }),
 	Offer = table.freeze({
 		Cook = "Cook",
 		Run = "Run",
@@ -60,6 +72,13 @@ local WorkNames = table.freeze({
 		Greet = "Greet",
 		Step = "Step",
 		Deliver = "Deliver",
+		TakeCoat = "TakeCoat",
+		ReturnCoat = "ReturnCoat",
+		WaveIn = "WaveIn",
+		HoldBack = "HoldBack",
+		Welcome = "Welcome",
+		SeatVip = "SeatVip",
+		PourTower = "PourTower",
 	}),
 	OfferId = table.freeze({ Step = "Step:%s:%d", Deliver = "Deliver:%s" }),
 	Look = table.freeze({ Right = "Right", Off = "Off", Cloudy = "Cloudy" }),
