@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::discover::{STUDIO, SuiteFiles, discover, test_files};
+use crate::discover::{SUITE_ROOTS, SuiteFiles, discover, test_files};
 use crate::disk::Disk;
 use crate::error::Error;
 use crate::git::{Git, toplevel};
@@ -72,19 +72,24 @@ impl Repo {
         Ok(Self { path, root, git, files })
     }
 
-    /// The suites, as run_suites.py discovers them, over the tree's files under studio/ ([`TREE_LISTING`]): a new test
+    /// The suites, as run_suites.py discovers them, over the tree's files under the suite roots
+    /// ([`crate::discover::SUITE_ROOTS`], from [`TREE_LISTING`]): a new test
     /// file not yet added to git is a suite too, as the diff counts it changed. (name, command) in path order.
     ///
     /// # Errors
     /// When a test file can't be read.
     pub fn suites(&self, p: &Patterns) -> Result<Vec<(String, String)>, Error> {
-        let studio: Vec<&str> = self
+        let listed: Vec<&str> = self
             .files
             .iter()
             .map(String::as_str)
-            .filter(|path| path.strip_prefix(STUDIO).is_some_and(|rest| rest.starts_with(SEP)))
+            .filter(|path| {
+                SUITE_ROOTS
+                    .iter()
+                    .any(|root| path.strip_prefix(root).is_some_and(|rest| rest.starts_with(SEP)))
+            })
             .collect();
-        discover(p, &test_files(&studio), &RepoFiles::new(&self.root))
+        discover(p, &test_files(&listed), &RepoFiles::new(&self.root))
     }
 }
 

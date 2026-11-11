@@ -492,8 +492,15 @@ part applied, and the run without the rule follows on the `wider` line.
 It reads the hold file as `hold.py` does (`MOONLIGHT_HOLD_FILE` overrides the path) and, under a hold, leaves out the
 held and reaching picks and prints the hold's line and the landing verdict (`hold`, `holdreport`; their one home).
 `--reach <suite>...` prints, per named suite, its name and each suite its closure reaches, tab-separated: the reach
-run_suites refuses a run by (walked in-process through the `closures` module). Paths under `tools/rs/` and `tools/dash/` list no suite and never
-ask for the full suite: `check.sh` and `tools/dash/tests` check them, and a diff touching them prints a reminder. `analyze` is the pure core, on a `Tree` whose texts, bytes and real
+run_suites refuses a run by (walked in-process through the `closures` module). Paths under `tools/rs/` list no suite
+(but the process tools' smoke run, below) and never ask for the full suite: `check.sh` checks them, and a diff touching them prints a reminder. `tools/dash/` is a
+suite root beside `studio/`: its tests are suites named by their full paths, and a change there no suite is found to
+read runs all of them. The process scripts (`PROCESS_SCRIPTS`, `PROCESS_CRATES`: `tools/land.sh`,
+`tools/director/places.sh`, `studio/gates/machine_lock.py`, `studio/gates/hold.py`, run_suites and which_suites with
+their wrappers and crates) never ask for the full suite: a change lists their own tests (the suites whose test file
+reads one directly) and the smoke run (`process`): per runner kind (plain `luau`, `luau_bundle`, `python3`) the suite
+with the fewest closure files, on the `smoke` tier, which the counts line shows only when it lists one. `analyze` is
+the pure core, on a `Tree` whose texts, bytes and real
 paths come from a `Source` (the disk, or a test's fixture). Its output was byte-identical to the Python tool it
 replaced on the parity corpus, and the `py` module keeps the CPython 3.9 behaviour that output is defined by:
 `posixpath`, text-mode reads (universal newlines, UTF-8 with replacement), `str.splitlines` and `isspace`, `shlex`,
@@ -530,8 +537,8 @@ Discovery and closures have one owner, the whichsuites crate: this crate uses it
 commands past the header), its `closures` module (the tree and suites as `--reach` reads them, each suite's reach,
 owned closures with `takes_kit`), `FULL_SUITE_FILES`, `KIT_FILES` and its CPython `py` helpers. The closures a run
 needs are walked in-process for the selected suites only: under a hold of suites for an `--only` run (the reach), and
-when `--cache`, `--known-red` or `--log` needs keys; a plain run walks nothing. The walk isn't cached: all 637 suites'
-closures take about 0.6 s, and a key over the tree's contents would cost as much (reading the tracked tree is about
+when `--cache`, `--known-red` or `--log` needs keys; a plain run walks nothing. Discovery lists `studio/` and
+`tools/dash/` (`SUITE_ROOTS`). The walk isn't cached: every suite's closures take about 0.6 s, and a key over the tree's contents would cost as much (reading the tracked tree is about
 0.6 s).
 
 What differed from the Python at the switch:

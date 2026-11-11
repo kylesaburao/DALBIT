@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 
 use crate::analyze::{Analysis, Pick, Tier, one_reason};
 use crate::consts::{
-    DASH_TESTS, FULL_ONLY, FULL_REASON, FULL_SHARED, FULL_UNREAD, KIT_ENTRY, ONLY, PROOFS, RUN_LINE, RUST_CHECK,
-    STADIUM_DATA, STADIUM_NOTE, is_dash_tool, is_kit_file, is_rust_tool,
+    FULL_ONLY, FULL_REASON, FULL_SHARED, FULL_UNREAD, KIT_ENTRY, ONLY, PROOFS, RUN_LINE, RUST_CHECK, STADIUM_DATA,
+    STADIUM_NOTE, is_kit_file, is_rust_tool,
 };
 use crate::kitmap::{self, KitChange};
 use crate::kitreaders::{KitReaders, kit_hit};
@@ -49,16 +49,13 @@ pub fn full_lines(reason: &str) -> Vec<String> {
     ]
 }
 
+/// Each tier's count; the smoke tier only when it lists a suite.
 fn counts(result: &Analysis) -> String {
     let parts: Vec<String> = Tier::ALL
         .iter()
-        .map(|t| {
-            format!(
-                "{} {}",
-                result.picks.iter().filter(|p| p.tier == *t).count(),
-                t.as_str()
-            )
-        })
+        .map(|t| (t, result.picks.iter().filter(|p| p.tier == *t).count()))
+        .filter(|(t, n)| **t != Tier::Smoke || *n > 0)
+        .map(|(t, n)| format!("{n} {}", t.as_str()))
         .collect();
     parts.join(COMMA)
 }
@@ -202,16 +199,6 @@ pub fn proof_lines(
         }
     }
     lines
-}
-
-/// The dashboard tools' reminder, when `changed` touches DASH_TOOLS_PREFIX: how DASH_TESTS run.
-pub fn dash_lines(changed: &BTreeSet<String>) -> Vec<String> {
-    if !changed.iter().any(|p| is_dash_tool(p)) {
-        return Vec::new();
-    }
-    vec![format!(
-        "reminder, not run: {DASH_TESTS} (each file: python3 {DASH_TESTS}/<file>.py)"
-    )]
 }
 
 /// The RUST_CHECK reminder, when `changed` touches the Rust tools (`rust_lines`).

@@ -1,14 +1,18 @@
-//! The suites, as run_suites.py `discover()` finds them: each tracked test file under a `tests` folder in studio/
-//! whose header names its command. The file reads are passed in, so the logic is pure.
+//! The suites, as run_suites.py `discover()` finds them: each tracked test file under a `tests` folder in a suite root
+//! ([`SUITE_ROOTS`]: studio/ and the dashboard's tools/dash/) whose header names its command. The file reads are passed
+//! in, so the logic is pure.
 
-use crate::consts::{BUNDLE_RUNNER, PY_EXT, SH_EXT};
+use crate::consts::{BUNDLE_RUNNER, DASH_TOOLS, PY_EXT, SH_EXT};
 use crate::error::Error;
 use crate::patterns::Patterns;
 use crate::py::re::{findall0, findall1, group, sub_first};
 use crate::py::text::{rstrip, split_whitespace, splitlines, strip};
 
-/// The folder suites live under (`STUDIO`, studio/gates/run_suites.py:69).
+/// The folder most suites live under, and the one a suite's name is relative to (`STUDIO`).
 pub const STUDIO: &str = "studio";
+/// The folders suites live under, listed with `git ls-files -- <roots>`: the game's code and the dashboard's tools,
+/// whose tests run through run_suites like any other. A suite under another root is named by its full path.
+pub const SUITE_ROOTS: [&str; 2] = [STUDIO, DASH_TOOLS];
 /// The folder segment that marks a test (`TESTS_SEGMENT`, studio/gates/run_suites.py:70).
 const TESTS_SEGMENT: &str = "tests";
 /// A suite's file extensions (`SUITE_EXTS`, studio/gates/run_suites.py:71).
@@ -28,7 +32,7 @@ pub trait SuiteFiles {
     fn exists(&self, path: &str) -> bool;
 }
 
-/// The test files of `git ls-files -- studio`'s lines (`test_files`).
+/// The test files of `git ls-files -- <SUITE_ROOTS>`'s lines (`test_files`).
 pub fn test_files(listed: &[&str]) -> Vec<String> {
     listed
         .iter()
@@ -90,7 +94,8 @@ pub fn late_commands(p: &Patterns, path: &str, text: &str) -> Vec<(usize, String
         .collect()
 }
 
-/// A suite's name: the path under studio/ of the script its command runs last (`suite_name`).
+/// A suite's name: the path under studio/ of the script its command runs last, or its full path under another of
+/// [`SUITE_ROOTS`] (`suite_name`).
 pub fn suite_name(p: &Patterns, cmd: &str) -> String {
     let last = cmd.rsplit(AND_THEN).next().unwrap_or_default();
     let mut scripts = findall0(&p.script, last);
@@ -98,8 +103,25 @@ pub fn suite_name(p: &Patterns, cmd: &str) -> String {
         scripts = findall0(&p.script, cmd);
     }
     match scripts.into_iter().find(|s| *s != BUNDLE_RUNNER) {
-        Some(script) => script[STUDIO.len() + 1..].to_owned(),
+        Some(script) => under_studio(script).unwrap_or(script).to_owned(),
         None => cmd.to_owned(),
+    }
+}
+
+/// `path` relative to studio/, when it lies there.
+fn under_studio(path: &str) -> Option<&str> {
+    path.strip_prefix(STUDIO).and_then(|rest| rest.strip_prefix('/'))
+}
+
+/// The repo path of the script a suite called `name` is named for: [`suite_name`]'s inverse.
+pub fn suite_script(name: &str) -> String {
+    let rooted = SUITE_ROOTS[1..]
+        .iter()
+        .any(|root| name.strip_prefix(root).is_some_and(|rest| rest.starts_with('/')));
+    if rooted {
+        name.to_owned()
+    } else {
+        format!("{STUDIO}/{name}")
     }
 }
 
@@ -151,11 +173,17 @@ mod tests {
 
     use super::*;
 
-    struct Files(BTreeMap<&'static str, &'static str>);
+    struct Files(BTreeMap<String, String>);
+
+    impl Files {
+        fn of(pairs: &[(&str, &str)]) -> Self {
+            Self(pairs.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect())
+        }
+    }
 
     impl SuiteFiles for Files {
         fn read(&self, path: &str) -> Result<String, Error> {
-            self.0.get(path).map(|t| (*t).to_owned()).ok_or_else(|| Error::Io {
+            self.0.get(path).cloned().ok_or_else(|| Error::Io {
                 what: path.to_owned(),
                 source: std::io::ErrorKind::NotFound.into(),
             })
@@ -168,7 +196,7 @@ mod tests {
     #[test]
     fn discovers_names_commands_and_wrapped_tests() {
         let p = Patterns::new().unwrap();
-        let files = Files(BTreeMap::from([
+        let files = Files::of(&[
             ("studio/a/tests/one.luau", "-- luau studio/a/tests/one.luau\n"),
             ("studio/a/tests/two.luau", "-- luau studio/a/tests/two.luau\n"),
             (
@@ -180,8 +208,8 @@ mod tests {
                 "\"\"\"x\n    python3 studio/gates/luau_bundle.py studio/a/tests/one.luau \\\n      kit\n\"\"\"\n",
             ),
             ("studio/a/tests/usage.py", "# python3 studio/a/tests/usage.py <test>\n"),
-        ]));
-        let listed: Vec<&str> = files.0.keys().copied().collect();
+        ]);
+        let listed: Vec<&str> = files.0.keys().map(String::as_str).collect();
         let found = discover(&p, &test_files(&listed), &files).unwrap();
         let pairs: Vec<(&str, &str)> = found.iter().map(|(n, c)| (n.as_str(), c.as_str())).collect();
         assert_eq!(
@@ -216,6 +244,23 @@ mod tests {
             "-- filler\n".repeat(HEADER_LINES)
         );
         assert!(late_commands(&p, "studio/x/tests/usage.py", &usage).is_empty());
+    }
+
+    #[test]
+    fn the_dashboards_tests_are_suites_named_by_their_full_paths() {
+        let p = Patterns::new().unwrap();
+        let test = format!("{DASH_TOOLS}/tests/test_x.py");
+        let header = format!("\"\"\"What it checks.\nRun from the repo root: python3 {test}\n\"\"\"\n");
+        let helper = format!("{DASH_TOOLS}/tests/helper.py");
+        let files = Files::of(&[
+            (test.as_str(), header.as_str()),
+            (helper.as_str(), "\"\"\"Shared helpers, not a test.\"\"\"\n"),
+        ]);
+        let listed = [test.as_str(), helper.as_str(), "tools/dash/server.py"];
+        let found = discover(&p, &test_files(&listed), &files).unwrap();
+        assert_eq!(found, [(test.clone(), format!("python3 {test}"))]);
+        assert_eq!(suite_script(&test), test);
+        assert_eq!(suite_script("a/tests/one.luau"), "studio/a/tests/one.luau");
     }
 
     #[test]
