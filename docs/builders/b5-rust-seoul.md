@@ -24,6 +24,7 @@ file at each step end and before the director stops or compacts. The earlier b5'
   `SeoulGraft` pairing by element id, and the deploy reading the Elements table. Game-side Edit-time Luau, written by
   implementers: it merges at its MOONLIGHT turn (`docs/ops/rules.md` "When studio/build merges"), new files enter the
   code-quality gate at 0, and it runs in a test place before any MOONLIGHT use (ask the director for one then).
+  - **Folders and Models** (the director; a user-reported bug: hovering towers outlines all of `Workspace.DalbitSeoul`, a Model, and lags): the Rust output builds `DalbitSeoul` and its sections as Folders and each element as its own Model, so hover and click outline one element. The package audits every reader that treats `DalbitSeoul` or a section as a Model (SeoulGraft, gates, Snapshot, `GetBoundingBox`, `PrimaryPart` callers) and changes it; every built part is locked except the editable finishes (towerfix2 does this in Python now). The audit so far (session-local, may be gone): `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b5/luau-folder-audit.md`.
 - **The deploy tooling on the Rust output** (the director, 2026-11-11; user-approved, the process analyst's items 1 and
   2, "Construction architecture" point 5), built once the Roof is under way and before the first Rust deploy:
   - the **Studio deploy driver**: one Luau module that runs, per section from a generated call plan, the fresh tree,
@@ -101,6 +102,9 @@ Kept from b4's list (none with design intent since e25a6f24c) and added to as fi
    the fin-side facets. The rule: each plate seats whole on one face within COPLANAR_SET, re-aimed per the brief's list.
 6. **Pending:** b3's second-pass notes for E, the near-foot slot at GUST and SKY GATE (`/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b3/impl-E.md`).
 
+7. **Brief 65, black glass** (b3 sends the spec; Stadium section): fixed black-glass panes in every cell of the wall forks' X-lattice band (z 67 to 110, about 45 bays: per bay a triangle at the ring beam and at the edge beam, 2 wedges each, and diamonds between, 4 wedges each; about 350 to 700 parts with thin bronze beads), fitted per cell from the fork geometry (the band twists with the lean) on the forks' inner faces (forks stay climbable outside and on their inner face; climbing through the cells ends). Louvre band (z 30 to 55): one dark pane per facet behind the blades (about 60 to 120 parts), blades outside. A new Palette entry, stadium black glass (near-opaque black, the user's yes; transparency from a test-place trial; Eclipse glass 12,12,14 T0.5 is too clear). Fixed, nothing moves. Today's owners: `seoul_stadium_wall_forks*.py`, `seoul_stadium_wall_louvres.py`. Roof's open-band check (`seoul_roof_fork_rules` OPEN_BAND_MIN) needs a rule for the panes; doors (b3, game code) take the same glass.
+8. **NEEDLE through the stadium roof** (brief 60 "NEEDLE through the stadium roof"; b3 fixes it in Python inside towerfix2): in Rust no tower element enters the stadium. The roof's outer skin, the drum wall and the rig clearance are keep-outs (`stadium-roof-skin`, `stadium-drum-wall`, `stadium-rig-clearance`, `docs/detail-notes/62/rust-roof.md` section 4) reserved by the Roof, Stadium and Production primaries before any tower element; the blocking check `towers.clear-stadium-envelope` covers it (b3 sends the Python check that was missing). GUST's and SKY GATE's pilasters stop at the same envelope.
+
 ## Design additions to the approved plan (adopted by the director, 2026-11-11)
 
 From the Seoul analyst's report (`fable-seoul-efficiency.md`, measured shares marked there) and the generators analyst's
@@ -124,6 +128,9 @@ From the Seoul analyst's report (`fable-seoul-efficiency.md`, measured shares ma
    street network and Site interface are designed as nodes during seoul's Site section.
 8. Shared crates (`geom`, `graph`, `planar`, `spatial`) take these changes on b5's branches, existing tests kept green;
    b4 gets each sha. The graph cache is the shared one (the main checkout's `cache/`, `cache::shared_root`).
+9. **No fin holes** (the user, brief 60/62 at 3c9977006: "the stadium roof intentionally stops before the concrete mass"; the director's earlier cut-the-holes call is withdrawn): the roof closes over the bowl and the towers stop at the stadium's outer envelope; the curb (`house.roof.fin_curb.*`, `seoul_roof_curb.py`) covered only fin-hole rims and is dropped.
+10. **Crest seams** (the user, "Every tower's steps"): seams only on the beak-bridge rays, at every inward step of every tower's outline; never at every inner chain vertex, never a bend threshold. If the course-85 split doesn't close 0.608, the measured figure goes to the director. The P15 brief says so.
+11. **Each tower keeps its own visual language** (the user, brief 62: "I still want each tower to maintain a distinct visual language"): anything a tower shows is a value of that tower's own `Kit.SeoulTowers`/`SeoulTowerKit` entry, never one shared value; shared rules cover clearances, keep-outs and cuts only. Crest seams take each tower's own steps and joint finish, with a per-tower on/off switch (all three on).
 
 ## Item 5 order (the director, 2026-11-11, from the generators analyst)
 
@@ -136,10 +143,13 @@ generated expected diff covers it. The numerics driver is b4's.
 
 ## Live state
 
-- **Landed:** this file and the README row (main 2be6f748d).
-- **In flight:** three Roof surveys (A primaries, B ribs, lattice and curb, C deck, skin and checks) read at b3's
-  897f13bc5; the `keepout` crate (`b5r-62-keepout`, worktree `../k-bbq-roblox-b5r-keepout`: KeepOut, the registry,
-  keep-out tiles, clear_linear, clear_panel, first_clear, violations; adds geom's optional `serde` feature); the four
-  b4 branches above (b4's helpers).
-- **Next:** Roof's module map and interfaces, then parallel implementers per element family against seoul-core and the
-  interface spec; then Towers, Production, Stadium, Below, Site.
+- **Landed on main:** this file (2be6f748d), the tier table (a96b4c44f), graph timing (ad6e20b0b), `keepout` (f93865b2f), `seoul-core` (96e94ad0e), `plandiff` (00a901f6a), `datum` and `docs/detail-notes/62/rust-roof.md` (6147e8f3f), prepared solids (3d856834f), kernel fixes (3d095ab2f).
+- **In flight:** integration pass 1 on `b5r-62-seoul` (w0, prod, towers, towerkit, shell; then joint, peers). Oracle dumps ran at main 7c0aca4d1 (six JSON fixtures in the session scratchpad `$S/b5/oracle`, Python CPU 99 s); the Rust comparisons are pending. `rust-roof.md` follows the latest Roof decisions on `b5r-62-roofdesign`.
+- **Next:** wave 2 (primaries, spines, edges, facts, envelopes, shoes), then the fills.
+
+## Open
+
+- TODO geom: move datum's pymath (CPython 3.9 `hypot`, `radians`, `degrees`) to `geom`; `geom/src/vec.rs:52` and `poly/src/rect.rs:66` use `f64::hypot` in Python-ported code (it differs from `math.hypot` on about 38% of pairs). After `b5r-62-prepared` lands.
+- TODO seoul-core: `pyconst` duplicates datum's GROUND_Z, M_PER_STUD and FALL_Z; make it read datum.
+- TODO kit: list a table's keys and read a partly static table (`Kit.Plan.BAR_COUNTER` is NotStatic at `Kit.luau:12054`) so datum lists `P`.
+- datum ints: if a Rust district or skygarden must match byte for byte and a CPython int reaches the output unchanged, keep int-ness for that field.
