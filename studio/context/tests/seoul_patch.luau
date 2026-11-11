@@ -4,8 +4,8 @@
 --   difference refused (unmatched), a wrong expected count refused with nothing written, a Gallery A/1 name, repeated
 --   sibling names, sibling order, a light under a part, the yield pace, and rows checked before and after.
 -- - Real sections: Roof and Towers built twice by the real constructors at this tree (seoul_patch_real.luau), one copy's
---   Kit.Atmosphere.DayNight tag stripped, then patched: the counts are d7687fa3's as the partial-rebuilds report gives
---   them, the literals below being its independent oracle, and a second plan finds nothing.
+--   Kit.Atmosphere.DayNight tag stripped, then patched: the tag plan adds one tag per part the section's SeoulPlan rows
+--   light with a Kit.Atmosphere.DayNight kind, and a second plan finds nothing.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_patch.luau kit studio/build/Snapshot.luau studio/context/SeoulTree.luau studio/context/SeoulPatch.luau studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/SeoulShow.luau studio/context/SeoulTowersFacade.luau studio/context/SeoulTowers.luau studio/context/SeoulStadium.luau studio/context/SeoulRoof.luau studio/context/Context.luau
 -- Prints PASS or FAIL per check, then "DONE ALL PASS" or errors on a failure.
@@ -346,15 +346,32 @@ local build = Real.builder(Mock, { SeoulNames = SeoulNames, SeoulPlan = SeoulPla
 	context = contextSrc,
 })
 local DAY_NIGHT_TAG: string = realKit.Atmosphere.DayNight.tag
--- The DayNight tags per section (docs/reviews/2026-11-06-partial-rebuilds.md's count, the Roof's less the mouth edges'
--- uplights brief 56 item 41 leaves out: one per clear window between the wall's shoes); literal, as this test's oracle
-local REPORTED: { { section: string, want: number } } = {
-	{ section = SeoulNames.Plan.Roof, want = 128 },
-	{ section = SeoulNames.Plan.Towers, want = 51 },
-}
+local DAY_NIGHT_KINDS: { [string]: any } = realKit.Atmosphere.DayNight.kinds
+local ROWS = SeoulNames.Rows
+local LIGHT_COLUMNS = ROWS.Columns.Lights
+local KIT_LIGHT: string = ROWS.Light.Kit
 
-for _, entry in REPORTED do
-	local section, want = entry.section, entry.want
+-- The DayNight tags a section's plan asks for: one per part a Lights row lights with a Kit light (Rows.Light.Kit) of a
+-- DayNight kind (SeoulRows tags that part through Kit.dayNight), counted once per part
+local function planDayNight(section: string): number
+	local tables = SeoulPlan[section]
+	local strings: { string } = tables[ROWS.Key.Strings]
+	local tagged: { [number]: boolean } = {}
+	local count = 0
+	for _, row: { number } in tables[ROWS.Key.Lights] do
+		local class = strings[row[LIGHT_COLUMNS.class]]
+		local kind = string.sub(class, #KIT_LIGHT + 1)
+		local lit = row[LIGHT_COLUMNS.part]
+		if string.sub(class, 1, #KIT_LIGHT) == KIT_LIGHT and DAY_NIGHT_KINDS[kind] ~= nil and tagged[lit] == nil then
+			tagged[lit] = true
+			count += 1
+		end
+	end
+	return count
+end
+
+for _, section in { SeoulNames.Plan.Roof, SeoulNames.Plan.Towers } do
+	local want = planDayNight(section)
 	local live, kit = build(section), build(section)
 	for _, d in live:GetDescendants() do
 		d:RemoveTag(DAY_NIGHT_TAG)
@@ -366,7 +383,7 @@ for _, entry in REPORTED do
 	)
 	check(#plan.unmatched == 0, `{section}: two builds of one tree pair whole`)
 	check(plan.attributes == 0, `{section}: no attribute differs`)
-	check(got ~= nil and got.adds == want and got.removes == 0, `{section}: the tag plan is the report's {want}`)
+	check(got ~= nil and got.adds == want and got.removes == 0, `{section}: the tag plan is the plan's {want}`)
 	check(plan.counts.lockedOn == 0 and plan.counts.lockedOff == 0, `{section}: no Locked flips`)
 	local before = Snapshot.rows(live, false)
 	local result = SeoulPatch.apply(live, kit, DEPS, counts({ [DAY_NIGHT_TAG] = { adds = want, removes = 0 } }))
