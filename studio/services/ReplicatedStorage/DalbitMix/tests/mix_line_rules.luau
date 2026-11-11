@@ -485,6 +485,21 @@ test("position words use the right ordinals", function()
 	expect(MixLineRules.placeText(line, 99) == nil)
 end)
 
+test(
+	"a take the decks refused is undone: no turn, the player first in the line and called again ahead of those behind them",
+	function()
+		local line = hallWith({ 1, 2 })
+		seated(line, 1, 0)
+		MixLineRules.join(line, 2, 1)
+		local events = MixLineRules.untake(line, 1, 2)
+		expect(MixLineRules.djOf(line) == nil, "the refused take kept its turn")
+		local called = find(events, Kind.CallUp)
+		expect(called ~= nil and called.id == 1, "the refused player was not called again")
+		expect(MixLineRules.placeOf(line, 1) == 1, "the refused player is not first in the line")
+		expect(MixLineRules.stateOf(line, 2) == LineState.Waiting, "the player behind was called instead")
+	end
+)
+
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))

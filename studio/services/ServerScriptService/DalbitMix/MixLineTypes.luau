@@ -19,7 +19,7 @@ local MixLineView = require("../../ReplicatedStorage/DalbitMix/MixLineView")
 local MixNames = require("../../ReplicatedStorage/DalbitMix/MixNames")
 
 export type Decks = {
-	take: (self: Decks, owner: number) -> (),
+	take: (self: Decks, owner: number) -> boolean, -- false: nothing was taken
 	setOwners: (self: Decks, aOwner: number?, bOwner: number?) -> (),
 	lockHandover: (self: Decks, outgoing: number) -> (),
 	lockIdle: (self: Decks, outgoing: number) -> (),

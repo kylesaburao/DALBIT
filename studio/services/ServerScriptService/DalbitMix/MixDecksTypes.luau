@@ -90,7 +90,7 @@ export type Core<P> = {
 	capLocked: { [number]: boolean }, -- owners whose transport and loop-in are locked (capLock)
 }
 export type Decks<P> = {
-	take: (self: Decks<P>, owner: P) -> (),
+	take: (self: Decks<P>, owner: P) -> boolean, -- true when `owner` holds the decks after it
 	setOwners: (self: Decks<P>, a: P?, b: P?) -> (),
 	lockHandover: (self: Decks<P>, outgoing: P) -> (),
 	lockIdle: (self: Decks<P>, outgoing: P) -> (),

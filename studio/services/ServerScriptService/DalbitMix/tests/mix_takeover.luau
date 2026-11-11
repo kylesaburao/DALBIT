@@ -8,6 +8,7 @@
 local HallTrackData = require("../../../../club/client/HallTrackData")
 local MixBeat = require("../../../ReplicatedStorage/DalbitMix/MixBeat")
 local MixConfig = require("../../../ReplicatedStorage/DalbitMix/MixConfig")
+local MixLineNames = require("../../../ReplicatedStorage/DalbitMix/MixLineNames")
 local MixNames = require("../../../ReplicatedStorage/DalbitMix/MixNames")
 local MixState = require("../../../ReplicatedStorage/DalbitMix/MixState")
 local MixDecks = require("../MixDecks")
@@ -33,9 +34,10 @@ type Rig = {
 	fillKey: { key: string },
 }
 
--- the hall zone as Playlists keeps it: whether the decks have it, the end of a release pending (nil with none) and the
--- releases that reached their end and gave the house its music back
-type Zone = { handed: boolean, pendingEnd: number?, fired: { number } }
+-- the hall zone as Playlists keeps it: whether the decks have it, the end of a release pending (nil with none), the
+-- releases that reached their end and gave the house its music back, and whether nothing of its list plays (a track
+-- loading, or the built track looping), so a hand hands nothing
+type Zone = { handed: boolean, pendingEnd: number?, fired: { number }, silent: boolean }
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
@@ -103,7 +105,7 @@ local function newRig(): Rig
 		filled = {},
 		unseated = {},
 		releases = {},
-		zone = { handed = false, pendingEnd = nil, fired = {} },
+		zone = { handed = false, pendingEnd = nil, fired = {}, silent = false },
 		louder = nil,
 		people = { [DJ] = { UserId = DJ }, [NEXT] = { UserId = NEXT }, [GUEST] = { UserId = GUEST } },
 		fillKey = { key = QUIET_INTRO_KEY },
@@ -141,6 +143,9 @@ local function newRig(): Rig
 				if rig.zone.handed then
 					rig.zone.pendingEnd = nil
 					return nil, true
+				end
+				if rig.zone.silent then
+					return nil, false
 				end
 				rig.zone.handed = true
 				return { key = HOUSE_KEY, start = at - HOUSE_STARTED }, true
@@ -523,6 +528,26 @@ test(
 			math.abs(releaseAt - trackEnd) < 1e-6,
 			"released at " .. releaseAt .. ", not at the held deck's end " .. trackEnd
 		)
+	end
+)
+
+test(
+	"a take the decks refuse (nothing of the hall list plays) rolls the player back: unseated, no turn, called again at the head of the line, and a take once the zone plays gives them the decks (the DJ was seated owning nothing)",
+	function()
+		local rig = newRig()
+		rig.zone.silent = true
+		lineOf(rig).setInHall(DJ, true)
+		lineOf(rig).join(DJ)
+		lineOf(rig).takeDecks(DJ)
+		expect(table.find(rig.unseated, DJ .. ":Left") ~= nil, "the refused DJ stayed seated")
+		expect(owner(rig, Deck.A) == 0 and owner(rig, Deck.B) == 0, "a refused take owns a deck")
+		expect(lineOf(rig).actionOf(DJ) == MixLineNames.Action.Take, "the refused DJ is not called again")
+		rig.zone.silent = false
+		lineOf(rig).takeDecks(DJ)
+		expect(owner(rig, Deck.A) == DJ and owner(rig, Deck.B) == DJ, "the second take does not own both decks")
+		run(rig, MixConfig.Takeback.HandLeadSeconds + OFF_PHASE)
+		press(rig, DJ, Verb.Pause, Deck.A)
+		expect(playing(rig, Deck.A) == false, "the DJ's press after the second take was refused")
 	end
 )
 
