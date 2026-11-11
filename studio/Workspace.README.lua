@@ -8627,7 +8627,9 @@ ProfileApi    ServerScriptService.DalbitProfile.ProfileApi is the profile's
               granted, loaded, stat, purchased; grants grantFixed (never
               multiplied, each id once), grantPlay (multiplied) and grantTitle
               (an earned title); the saved sections section and setSection;
-              read. Grant kinds are ProfileApi.Kind; Enter and Rank fire,
+              read; bump(player, stat, delta) adds to a counted stat with no MOON
+              (MIX's greatSets, HEADLINER at 10). Grant kinds are
+              ProfileApi.Kind; Enter and Rank fire,
               Order and Team are declared and not fired (Team grants arrive as
               Play). Offline tests: ReplicatedStorage/DalbitProfile/tests/store*.luau,
               profile_earn, profile_api, moments, mesh_*, fx and the rest of

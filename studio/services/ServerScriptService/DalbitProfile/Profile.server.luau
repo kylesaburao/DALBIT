@@ -530,6 +530,7 @@ api = ProfileApiRuntime.new({
 	Rules = ProfileRules,
 	R = R,
 	Catalogue = Catalogue,
+	now = now,
 	usable = roles.usable,
 	ranksOf = roles.ranksOf,
 	stateOf = stateOf,
