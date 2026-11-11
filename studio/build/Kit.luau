@@ -12170,6 +12170,8 @@ Kit.SeoulTowerKit = {
 	SEAL_SIZE = 80, -- brief 60 item 10: the seal block's side
 	SEAL_DEPTH = 4, -- kit.md: the seal block proud of the stone
 	SEAL_STROKE = 6, -- kit.md: a glyph stroke's width
+	SEAL_RELIEF = 0.5, -- the seal's strokes and frame this far proud of its red face: a clear step, not an inlay
+	SEAL_FRAME_W = 2, -- the seal's bronze frame round the block's edge, its width in the face's plane
 	-- fin
 	-- roof stone and crown
 	ROOF_STONE_T = 30, -- brief 60 item 7: the pagoda roof stone's thickness
