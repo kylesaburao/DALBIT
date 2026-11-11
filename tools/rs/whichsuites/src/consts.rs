@@ -12,8 +12,8 @@ pub const PALETTE_FILE: &str = KIT_MODULES[1];
 /// The suite runner the bundled tests go through (`BUNDLE_RUNNER`, studio/gates/run_suites.py:98).
 pub const BUNDLE_RUNNER: &str = "studio/gates/luau_bundle.py";
 
-/// The plain run line (`RUN_LINE`).
-pub const RUN_LINE: &str = "python3 studio/gates/run_suites.py";
+/// The plain run line (`RUN_LINE`): run_suites' wrapper, which builds the Rust runner from the checkout.
+pub const RUN_LINE: &str = "tools/rs/bin/run_suites";
 /// `FULL_REASON`.
 pub const FULL_REASON: &str = "run the full suite: ";
 /// `FULL_SHARED`.
@@ -74,10 +74,9 @@ pub const BUILD_MOCK_MODULE: &str = "build_mock_test";
 /// The one shared-infrastructure file that is walked (luau_bundle imports long_string from it).
 pub const BUILD_MOCK_FILE: &str = "studio/gates/tests/build_mock_test.py";
 /// `FULL_SUITE_FILES`: shared test infrastructure.
-pub const FULL_SUITE_FILES: [&str; 8] = [
+pub const FULL_SUITE_FILES: [&str; 7] = [
     BUNDLE_RUNNER,
     KIT_SOURCE_FILE,
-    "studio/gates/run_suites.py",
     "studio/gates/machine_lock.py",
     BUILD_MOCK_FILE,
     "studio/npc/tests/kit.luau",

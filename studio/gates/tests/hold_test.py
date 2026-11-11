@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Offline checks of studio/gates/hold.py: reading the hold (present, missing, corrupt, the path's env override),
-run_suites.py's refusal, seoul_plan.py's regeneration guard (the function alone; seoul_plan.py is parsed, never run),
+run_suites' refusal, seoul_plan.py's regeneration guard (the function alone; seoul_plan.py is parsed, never run),
 and tools/director/places.sh hold writing a file hold.py reads. which_suites' verdict and left-out picks are checked by
 its own tests (tools/rs/whichsuites). Every file is in a temp folder; the
 real hold file is never touched. Each check names the failure it catches. Prints PASS or FAIL per check, then DONE, and
@@ -22,7 +22,7 @@ import hold  # noqa: E402
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 PLACES = os.path.join(REPO, "tools", "director", "places.sh")
 SEOUL_PLAN = os.path.join(REPO, "studio", "context", "seoul_plan.py")
-PLACES_SUITE = "run_suites_late_command_test"  # a suite git tracks, which places.sh hold checks names against
+PLACES_SUITE = "gates/tests/hold_test.py"  # a suite git tracks (this one), which places.sh hold checks names against
 SEOUL_GUARD = "hold_refusal"  # seoul_plan.py's guard, called first in its main()
 HELD = "a/tests/held.py"
 REACHER = "b/tests/reaches.py"

@@ -12,9 +12,9 @@
 #      the range itself) prints those reasons as "director cleared: <reason>" and continues;
 #   3. the gate, then the suites: tools/rs/bin/which_suites's list for the range and the hold's verdict (seconds);
 #      then the code-quality gate, once, as docs/ops/rules.md gives it, so a gate failure stops the landing before
-#      minutes of suites; then the listed suites, through run_suites.py and its machine lock; then tools/rs/check.sh
-#      (fmt, clippy, test) when the range touches tools/rs/, which
-#      no suite checks. While a hold exists (studio/gates/hold.py, docs/BUILDER.md "Landing during a hold") its line
+#      minutes of suites; then the listed suites, through tools/rs/bin/run_suites and its machine lock; then
+#      tools/rs/check.sh (fmt, clippy, test) when the range touches tools/rs/, which no suite checks. While a hold exists
+#      (studio/gates/hold.py, docs/BUILDER.md "Landing during a hold") its line
 #      prints before step 3; when which_suites' verdict is that the branch lands after the clear, it prints the verdict
 #      and stops with `STOPPED at step 3: hold: <held suites> (<setter>, <reason>)`, before the gate; otherwise the
 #      listed suites run without the held ones (which_suites leaves them out), and the summary's suites line says so;
@@ -27,10 +27,10 @@
 #      the landed sha, its TSV in the logs dir), which prints its TSV and the compare command for the place side.
 # Logs go to a new temp dir, named in each stop line. Never run in the main checkout or a served test-place checkout.
 # A stop takes the whole tree (docs/BUILDER.md "Heavy runs" item 4): each long child (git fetch, rebase and push,
-# which_suites, run_suites.py, check.sh, the gate) runs through child(), as the leader of a process group of its own
+# which_suites, run_suites, check.sh, the gate) runs through child(), as the leader of a process group of its own
 # (NEW_GROUP), in the background while land.sh waits on it, so a trap runs at once. On TERM or INT, land.sh sends
 # SIGTERM to each running child's group, SIGKILL to the groups still alive after STOP_GRACE_S (longer than
-# run_suites.py's STOP_GRACE_S, so its own stop ends its suites first), prints `STOPPED by signal SIG<name>` and exits
+# run_suites' own STOP_GRACE, so its own stop ends its suites first), prints `STOPPED by signal SIG<name>` and exits
 # with SIGNAL_EXIT_BASE plus the signal's number. Its own group, and so the shell that started it, gets no signal. The
 # short git reads in $(...) aren't children of their own; a trap waits for the one running to end.
 set -u
@@ -38,7 +38,7 @@ zmodload zsh/datetime  # EPOCHREALTIME, for a stop's grace period
 
 GATE=(tools/rs/bin/code_quality)  # the gate (docs/ops/gates.md "Code quality")
 WHICH=(tools/rs/bin/which_suites)  # builds the Rust tool from this checkout, then runs it
-RUN_LINE="python3 studio/gates/run_suites.py"
+RUN_LINE="tools/rs/bin/run_suites"  # builds the Rust runner from this checkout, then runs it
 NO_SUITES="no suites to run"
 FULL_REASON="run the full suite: "
 UPSTREAM=origin/main
@@ -220,7 +220,7 @@ rust_check() {  # step 3's Rust half: $RUST_CHECK when $UPSTREAM..HEAD touches $
   return 0
 }
 
-plan_suites() {  # which_suites for $UPSTREAM..HEAD and the hold's verdict; sets the caller's run (the run_suites.py
+plan_suites() {  # which_suites for $UPSTREAM..HEAD and the hold's verdict; sets the caller's run (the run_suites
                  # command, empty when none runs), its hold_note, and its suites_line when no suite runs
   local logs=$1 plan
   run=()

@@ -18,7 +18,7 @@ them aside and judge from the code.
 - Never edit, commit, merge, push or check out anything. The only file you write is the report the brief names.
 - Studio: read tools only, and only on the place the brief names, between the holder's writes and outside Play.
   No `execute_luau`, Play mode, captures or saves.
-- Bash only for reading and offline checks: `git log`/`diff`/`show`, `luau` tests, `run_suites.py`, the
+- Bash only for reading and offline checks: `git log`/`diff`/`show`, `luau` tests, `run_suites`, the
   code-quality gate in check mode (never `--rebaseline`), `render_plan.py` and `export_luau.py` to a scratch path
   you `cmp`. Long runs are background jobs waited on with `mwait` (BUILDER.md "Runs and waits").
 

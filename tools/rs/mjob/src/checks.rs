@@ -52,11 +52,13 @@ pub struct Check {
     pub args: Args,
 }
 
-/// The `--only` suites of run_suites.py (docs/ops/gates.md "Every offline suite"; docs/BUILDER.md "Heavy runs").
+/// run_suites' wrapper, which builds the Rust runner from the job's worktree, then runs it.
+const RUN_SUITES: &str = "tools/rs/bin/run_suites";
+/// The `--only` suites of run_suites (docs/ops/gates.md "Every offline suite"; docs/BUILDER.md "Heavy runs").
 pub const SUITES: Check = Check {
     name: "suites",
-    about: "the named suites of run_suites.py; it takes its own slots",
-    argv: &["python3", "studio/gates/run_suites.py"],
+    about: "the named suites of run_suites; it takes its own slots",
+    argv: &[RUN_SUITES],
     arg_flag: Some("--only"),
     workdir: ROOT_DIR,
     slots: Slots::Fixed(0),
@@ -66,8 +68,8 @@ pub const SUITES: Check = Check {
 /// Every offline suite (docs/ops/gates.md "Every offline suite").
 pub const FULL_SUITE: Check = Check {
     name: "full-suite",
-    about: "every suite of run_suites.py; it takes its own slots",
-    argv: &["python3", "studio/gates/run_suites.py"],
+    about: "every suite of run_suites; it takes its own slots",
+    argv: &[RUN_SUITES],
     arg_flag: None,
     workdir: ROOT_DIR,
     slots: Slots::Fixed(0),
@@ -270,17 +272,7 @@ mod tests {
     #[test]
     fn suites_flags_each_name() {
         let argv = SUITES.argv(Path::new("/j"), &strings(&["npc", "lifts"]));
-        assert_eq!(
-            argv,
-            strings(&[
-                "python3",
-                "studio/gates/run_suites.py",
-                "--only",
-                "npc",
-                "--only",
-                "lifts"
-            ])
-        );
+        assert_eq!(argv, strings(&[RUN_SUITES, "--only", "npc", "--only", "lifts"]));
         assert!(SUITES.args_error(&[]).is_some());
         assert!(FULL_SUITE.args_error(&[]).is_none());
     }

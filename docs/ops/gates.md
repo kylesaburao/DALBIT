@@ -21,9 +21,9 @@ What runs when:
 - No FPS, frame-time or MicroProfiler checks (the process rules). F9 for
   script errors and the part cap still apply.
 
-## Every offline suite: `studio/gates/run_suites.py`
+## Every offline suite: `tools/rs/bin/run_suites`
 
-`python3 studio/gates/run_suites.py` (from the repo root, in the background
+`tools/rs/bin/run_suites` (the suites crate, `tools/rs/README.md` "suites"; from the repo root, in the background
 with a log, once per delivery batch: `docs/BUILDER.md` "Heavy runs" item 2) runs every offline suite in turn: each test
 file under a `tests` directory whose header names its command
 (`-- luau studio/...`, `# sh studio/...`, an indented `python3 studio/...` in
@@ -37,7 +37,7 @@ and exits nonzero on a failure. `--list` names the suites; `--only` and
 [<base-ref>]` lists the suites a diff's files and Kit fields reach, as a ready
 `--only` line, with a wider line for suites that may read a changed Kit key
 generically. A suite that fails on main for a
-reason outside the task goes in the script's `KNOWN` table with the reason
+reason outside the task goes in the tool's `KNOWN` table (`tools/rs/suites/src/consts.rs`) with the reason
 (printed `KNOWN`, not failing the run) until its fix lands. Suites run in
 parallel on one machine-wide pool of thread slots, `/private/tmp/moonlight-full-suite.lock`
 (`studio/gates/machine_lock.py`): 2 slots per core over CPU cores minus 2 ("What I intended was

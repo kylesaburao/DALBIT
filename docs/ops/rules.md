@@ -395,7 +395,7 @@ naming the rule and the allowed route:
   worktree.
 - **Seoul plan runs** (BUILDER.md "Seoul plan runs"): `seoul_plan.py` piped through `head` or `tail`, and a second full
   run (not `--only`) while one is running.
-- **Long runs in the foreground** (BUILDER.md "Runs and waits", "Never block on long runs"): a full `run_suites.py`, a
+- **Long runs in the foreground** (BUILDER.md "Runs and waits", "Never block on long runs"): a full `run_suites`, a
   full `seoul_plan.py`, the gate (the wrapper, its binary, `cargo run` of it or `mjob run <ref> gate`; other than
   `--self-test`) or `tools/land.sh` without `run_in_background`.
 - **HttpEnabled** ([adding-music.md](adding-music.md) step 3): `execute_luau` code that sets `HttpEnabled` to anything

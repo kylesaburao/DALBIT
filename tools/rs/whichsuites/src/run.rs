@@ -75,8 +75,8 @@ fn run_parsed(place: &Place<'_>, parsed: &cli::Args) -> Result<(Vec<String>, i32
 }
 
 /// For `--reach`: one line per named suite that discovery finds, in discovery order, holding its name and then each
-/// suite its closure reaches (whose own script it reads), sorted, joined by REACH_SEPARATOR. run_suites.py reads it
-/// to refuse a run that reaches a held suite.
+/// suite its closure reaches (whose own script it reads), sorted, joined by REACH_SEPARATOR: the reach run_suites
+/// refuses a run by (it walks the same closures in-process).
 fn reach_lines(place: &Place<'_>, names: &[String]) -> Result<Vec<String>, Error> {
     let repo = Repo::open(place.cwd)?;
     let p = Patterns::new()?;

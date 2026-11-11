@@ -1,6 +1,7 @@
-//! `run_suites`: runs every offline suite in the checkout by the command its own header gives. A whole rewrite of
-//! studio/gates/run_suites.py at byte parity: the same arguments give the same stdout, stderr and exit code. The
-//! Python module docstring is the spec; `tools/rs/README.md` says what this tool adds.
+//! `run_suites`: runs every offline suite in the checkout by the command its own header gives; run it through its
+//! wrapper, `tools/rs/bin/run_suites`. It replaced studio/gates/run_suites.py, rewritten whole at byte parity (the same
+//! arguments gave the same stdout, stderr and exit code); `tools/rs/README.md` "suites" is its spec and says what it
+//! adds.
 //!
 //! - [`app`]: a whole run, from the command line to the exit code;
 //! - [`cli`]: argparse's parse of the command line;

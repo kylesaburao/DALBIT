@@ -9,7 +9,7 @@
 # or, as an explicit small calibration of the published numerics' loading (one test of rave_room, not the suite):
 #     sh studio/club/tests/rave.sh --imports-only
 # Each part also has its own suite command (rave_pure.sh for rave.luau, rave_<part>.sh for the rest), which runs it
-# through here, so run_suites.py runs the parts side by side; this script names no suite command of its own. With
+# through here, so run_suites runs the parts side by side; this script names no suite command of its own. With
 # several parts it runs them all and exits with an error naming the parts that failed.
 # The sources go in through a bundle file per part (the test wrapped in a function called with them as long strings),
 # not as command-line arguments, which together pass macOS's argument limit. The bundles sit in a temporary club/tests/

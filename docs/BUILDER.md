@@ -24,7 +24,7 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
 - **Pick the Studio instance by placeId** (the user, 2026-10-30) from `list_roblox_studios`, never by position or name. MOONLIGHT is placeId `104997607967276`: only for applying gated changes, at a turn the director released. The test places are for parallel builds, gates and Play checks, each served from a director-owned checkout; their placeIds, ports and holders are in [`ops/studio-mcp.md`](ops/studio-mcp.md).
 - **Architecture (the user approved brief 33, 2026-10-31):** new and changed code follows `docs/ops/rules.md` "Architecture patterns" (`ops/architecture.md`). Each builder takes its area's migration steps from `docs/reviews/architecture-proposal.md` section 4, in its cross-area order. Every step is add-only: no deletes or renames.
 - **Speed first** (the user, 2026-11-06: "In general I want changes in moonlight in ASAP"; `DIRECTOR.md` "Process rules"): code-only changes merge once the focused suites and the code-quality gate pass, and one `playtest` subagent runs against main afterwards, with any bug it finds fixed quickly on main. Ship whatever works on today's rig; a rebuild follows on its own. Old failures never block: put them on the fix list, which starts straight away in parallel, and report them as failing. New failures always block. Send the director questions only for what the user would see, a folder vanishing, and Palette or Lighting; send everything else as a decision to make, with your recommendation.
-- **One full suite run per delivery batch** (the user, 2026-11-06: "What other process improvements can be made? Implement them"): while working and at merge, run the suites a change touches (`run_suites.py --only <name>`), including every suite that reads a shared module or Kit field you changed. `tools/rs/bin/which_suites [<base-ref>]` lists them for a diff, with the line to paste; it's a suggestion that errs toward more, and it says when to run the full suite instead. The director names one builder to run the full suite on main before each MOONLIGHT save it wants published. A full run that dies without output (exit 241 and the like) is rerun, never recorded as known.
+- **One full suite run per delivery batch** (the user, 2026-11-06: "What other process improvements can be made? Implement them"): while working and at merge, run the suites a change touches (`run_suites --only <name>`), including every suite that reads a shared module or Kit field you changed. `tools/rs/bin/which_suites [<base-ref>]` lists them for a diff, with the line to paste; it's a suggestion that errs toward more, and it says when to run the full suite instead. The director names one builder to run the full suite on main before each MOONLIGHT save it wants published. A full run that dies without output (exit 241 and the like) is rerun, never recorded as known.
 - **Look first, proof last** (same answer): a change judged by eye gets its capture or client-side probe before any expensive proof, so a look the user would reject never pays for one. A green suite says nothing about a look: mocks can't see one.
 - **"On", "stops at" and "reaches" are checked as geometry** (same answer): a check that a thing sits on another covers every part of it, not its legs. A Play report that says PASS for anything placed says what supports it.
 - **Tests stay cheap** (same answer): a new test states the failure it catches. It reads tuning values from Kit instead of restating them, tests logic rather than how a look renders, and uses a shared plan build when one exists. If a tuning change breaks a test but no behaviour, fix the test so it no longer pins that value.
@@ -32,11 +32,11 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
 - **No forced discards**: remove a worktree with plain `git worktree remove` (git refuses while it holds changes; commit and push or report them first). `git checkout -- .`, `git reset --hard` and `git clean` run only on a worktree whose every change is generated output you are about to regenerate, and the report says so.
 - **No `git stash` in worktrees**: the stash list is shared by every worktree of the repo, so a pop can apply someone else's work. Commit work in progress to the branch instead.
 - **Heavy runs: one per merge candidate, never superseded** (the user, 2026-11-01: "Please devise a rule to avoid this test jam in the future", after redundant per-branch gate runs filled the machine pool). The code-quality gate (any mode, `--rebaseline` included) and the full suite are heavy runs. `tools/land.sh` ("Landing on main") does the rebase, picks the suites, runs the gate once and retries when main moves; the items say what you still decide.
-  1. Implementers never start a heavy run. They run only the suites their change touches (`run_suites.py --only <name>`) and check the files they changed with the gate's per-file tools (`luau-lsp analyze` with the pinned definitions, selene and StyLua on those files, as `ops/gates.md` "Code quality" gives it), which must show no new diagnostic.
-  2. One gate run per merge candidate, by `tools/land.sh`. A downward `tools/rs/bin/code_quality --rebaseline` happens in that branch, once, before the run, so new files enter the baseline at 0. The full suite runs once per delivery batch (the rule above), only when `which_suites` says so, or when the director names a builder to run it on main before a MOONLIGHT turn; then it replaces the listed suites. Proofs and golden runs happen once, on the final candidate. At most one full suite runs on the machine at a time (`run_suites.py` holds the lock, `ops/gates.md`).
+  1. Implementers never start a heavy run. They run only the suites their change touches (`run_suites --only <name>`) and check the files they changed with the gate's per-file tools (`luau-lsp analyze` with the pinned definitions, selene and StyLua on those files, as `ops/gates.md` "Code quality" gives it), which must show no new diagnostic.
+  2. One gate run per merge candidate, by `tools/land.sh`. A downward `tools/rs/bin/code_quality --rebaseline` happens in that branch, once, before the run, so new files enter the baseline at 0. The full suite runs once per delivery batch (the rule above), only when `which_suites` says so, or when the director names a builder to run it on main before a MOONLIGHT turn; then it replaces the listed suites. Proofs and golden runs happen once, on the final candidate. At most one full suite runs on the machine at a time (`run_suites` holds the lock, `ops/gates.md`).
   3. Each builder has at most two heavy runs queued or running at once, across all its worktrees.
      **A delivery's regeneration runs alone.** The hold is a file the tools read: the director sets it with
-     `tools/director/places.sh hold <suites>` and ends it with `places.sh hold --clear`. While it exists, `run_suites.py`,
+     `tools/director/places.sh hold <suites>` and ends it with `places.sh hold --clear`. While it exists, `run_suites`,
      `land.sh` and `which_suites` expand each run's suites through their closures and refuse to start a held one, and
      `seoul_plan.py` refuses a full run that isn't the regeneration the hold names; single-module suites, docs and Studio
      work go on. **Landing during a hold** (the user via gameplay, 2026-11-11: "why is
@@ -52,9 +52,9 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
      sections (`grep -rl 'Kit.<Section>'` over the tests and the code they load), `prepared_freshness`, and the gate.
      The wide Kit set and the Seoul suites run only when the branch touches a section a Seoul generator, a constructor
      or the show data reads. Until `which_suites` picks suites by Kit section (b4), land such a branch by hand: rebase
-     (`git rebase origin/main || exit`), run those suites through `run_suites.py --only`, run the gate, push, and
+     (`git rebase origin/main || exit`), run those suites through `run_suites --only`, run the gate, push, and
      name the sections and suites in the commit or report.
-  4. Stop only a run you started: `kill -TERM <pid>` to the run's own `land.sh`, `run_suites.py`, `seoul_plan.py`,
+  4. Stop only a run you started: `kill -TERM <pid>` to the run's own `land.sh`, `run_suites`, `seoul_plan.py`,
      `seoul_plan_check.py` or `mjob` pid, then TaskStop its task (TaskStop alone ends only the wrapper shell), and
      confirm with `kill -0 <pid>`. The tools trap TERM and end their whole tree, printing `STOPPED by signal`. Never
      `kill -9`, never another agent's run: report those to the director with their pids. Before starting a heavy run
@@ -63,7 +63,7 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
   6. **A green run stays valid when main gains only other files** (the user, 2026-11-01, after a builder reran its
      full suite three times as other merges landed: "Merge if no shared files"). `land.sh` applies this when its push
      finds main moved. By hand (a train, a fold): merge main in; if the merge is clean and main's new commits change no
-     file the candidate also changes, rerun only the candidate's own suites (`run_suites.py --only`) and fast-forward. A
+     file the candidate also changes, rerun only the candidate's own suites (`run_suites --only`) and fast-forward. A
      shared file whose merge is clean and where main changed no line or entry the candidate itself changed (for example
      other entries in Kit.luau) counts as not shared (the user, 2026-11-01: "Yes, relax it"). A full heavy run again only
      when the merge had conflicts, or main changed a line or entry the candidate also changed.
@@ -192,7 +192,7 @@ made three copies of each).
 2. **Build offline** in your worktree: code against `Plan` and `Kit`, with
    unparented and offline tests. Land on main with `tools/land.sh`
    ("Landing on main" below): it runs the suites the diff touches and the
-   code-quality gate; the full `run_suites.py` only under "Heavy runs" item 2.
+   code-quality gate; the full `run_suites` only under "Heavy runs" item 2.
 3. **The MOONLIGHT turn**, when the director releases it (one holder at a
    time): Rojo has synced main into the place, and a `moonlight-writer`
    subagent builds a sibling, trial-diffs it, swaps it in and runs the gates.
@@ -231,7 +231,7 @@ one line:
 3. runs the gate, then the suites: `tools/rs/bin/which_suites`'s list for the
    range and the hold's verdict first, then the code-quality gate once (a gate
    failure stops it before minutes of suites), then the listed suites (the full
-   suite when `which_suites` says so) through `run_suites.py` and its machine
+   suite when `which_suites` says so) through `run_suites` and its machine
    lock, and `tools/rs/check.sh` when the range touches `tools/rs/`;
 4. pushes `<branch>:main`, a fast-forward or nothing, never forced; if main
    moved meanwhile it rebases and retries (rerunning the suites when main's new

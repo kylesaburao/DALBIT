@@ -59,7 +59,7 @@ pub const FILES_CASES: [(&str, &[&str]); 6] = [
     ("a .sh no suite reads", &["tools/director/places.sh"]),
     (
         "shared test infrastructure",
-        &[BUNDLE_RUNNER, "studio/gates/run_suites.py"],
+        &[BUNDLE_RUNNER, "studio/gates/machine_lock.py"],
     ),
     ("docs only with --files", &["docs/HANDOFF.md"]),
     ("tools/rs beside a Kit file", &["tools/rs/Cargo.toml", KIT_ENTRY]),

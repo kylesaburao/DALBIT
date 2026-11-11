@@ -17,7 +17,7 @@ const UNPICKED: &str = "seoul_plan_check";
 /// A file under studio/context/, which waits for the clear.
 const CONTEXT_FILE: &str = "studio/context/district_plan.py";
 /// A shared test-infrastructure file: the answer is the full suite.
-const SHARED_FILE: &str = "studio/gates/run_suites.py";
+const SHARED_FILE: &str = "studio/gates/machine_lock.py";
 
 /// A hold file's JSON holding `suites`.
 fn hold_json(suites: &[&str], regen: &str) -> String {

@@ -12,7 +12,7 @@
 #                               auto-pull (close-up only, docs/PAUSE.md)
 #   places.sh hold <suite>... [--reason <text>] [--regen <tag>]
 #                               set the machine-wide hold (docs/BUILDER.md "Heavy runs" item 3), replacing any: each
-#                               name must match a suite as run_suites.py's --only matches; --regen is the tag
+#                               name must match a suite as run_suites' --only matches; --regen is the tag
 #                               seoul_plan.py's full run needs in SEOUL_REGEN while the hold lasts
 #   places.sh hold --clear      end the hold
 #   places.sh hold              print the hold's line
@@ -37,7 +37,7 @@ HOLD_FILE_ENV=MOONLIGHT_HOLD_FILE
 HOLD=${(P)HOLD_FILE_ENV:-$HOLD_FILE_DEFAULT}
 KEY_SUITES=suites KEY_USER=user KEY_WHERE=where KEY_REASON=reason KEY_SINCE=since KEY_REGEN=regen
 HOLD_READER=(python3 -I $MAIN/studio/gates/hold.py)
-SUITE_LISTER=(python3 studio/gates/run_suites.py --list)  # run in $MAIN: one `<name>: <command>` line per suite
+SUITE_LISTER=(tools/rs/bin/run_suites --list)  # run in $MAIN: one `<name>: <command>` line per suite
 HOLD_USAGE="usage: places.sh hold <suite>... [--reason <text>] [--regen <tag>] | hold --clear | hold"
 NO_HOLD="no hold"
 # Writes argv's hold atomically, a temp file beside it renamed over it. argv: the path, the suites key, the regeneration
@@ -237,7 +237,7 @@ hold() {  # set, clear or print the hold (the header's usage)
     return 0
   fi
   names=(${(f)"$(cd $MAIN && ${SUITE_LISTER[@]} | cut -d: -f1)"})
-  (( $#names )) || { echo "NOT HELD: run_suites.py --list in $MAIN listed no suites"; return 1 }
+  (( $#names )) || { echo "NOT HELD: run_suites --list in $MAIN listed no suites"; return 1 }
   for name in $suites; do
     (( ${names[(I)*$name*]} )) || unknown+=($name)
   done
