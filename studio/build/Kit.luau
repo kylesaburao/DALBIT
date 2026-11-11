@@ -12171,7 +12171,8 @@ Kit.SeoulTowerKit = {
 	SEAL_DEPTH = 4, -- kit.md: the seal block proud of the stone
 	SEAL_RELIEF = 0.5, -- the seal's strokes and frame this far proud of its red face: a clear step, not an inlay
 	SEAL_FRAME_W = 2, -- the seal's bronze frame round the block's edge, its width in the face's plane
-	-- fin
+	-- fin and pilaster (PILASTER_COVER is at least Kit.Detail.COPLANAR_SET, so the housed rig check passes)
+	PILASTER_COVER = 2, -- b2: a stone pilaster's cover round the rig column it houses
 	-- roof stone and crown
 	ROOF_STONE_T = 30, -- brief 60 item 7: the pagoda roof stone's thickness
 	ROOF_STONE_PROJ = 60, -- brief 60 item 7: its projection past the shaft
