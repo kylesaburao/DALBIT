@@ -39,6 +39,7 @@ local function sample(): MixState.MixState
 		tempo = 0.031,
 		nudge = -1,
 		cue = 3.5,
+		hotCues = { [1] = 0, [3] = 61.75 },
 		loop = { start = 10.5, length = 2.25 },
 		owner = 1234,
 	}
@@ -82,8 +83,9 @@ test(
 			expect(kind == "string" or kind == "number" or kind == "boolean", key)
 		end
 		local perDeck, shared = 0, 0
-		for _ in Attr.Deck do
-			perDeck += 1
+		for field in Attr.Deck do
+			-- the HotCue field stands for one key per pad
+			perDeck += if field == Attr.Deck.HotCue then MixConfig.HotCue.Count else 1
 		end
 		for _ in Attr.Control.Ids do
 			perDeck += 1
@@ -230,6 +232,55 @@ test("a parsed request carries only its shape's fields (an extra field must not 
 	end
 	expect(n == 1 + #MixState.Shape[Verb.Play])
 end)
+
+test(
+	"hot cues survive encode and decode pad by pad, with an empty pad and a pad at 0:00 told apart (a pad at 0 read as empty would lose a drop)",
+	function()
+		local back = MixState.decode(MixState.encode(sample()))
+		expect(back ~= nil)
+		local cues = (back :: MixState.MixState).decks.A.hotCues
+		expect(cues[1] == 0 and cues[3] == 61.75 and cues[2] == nil and cues[4] == nil)
+		local attrs = MixState.encode(sample())
+		expect(attrs[Attr.hotCue("A", 2)] == MixNames.Encoding.NoHotCue)
+		expect(attrs[Attr.hotCue("A", 3)] == 61.75)
+		expect(next((back :: MixState.MixState).decks.B.hotCues) == nil)
+	end
+)
+
+test(
+	"a state missing a hot cue attribute is refused naming it (a half-published deck must not decode as no cues)",
+	function()
+		local attrs: { [string]: unknown } = table.clone(MixState.encode(sample()))
+		attrs[Attr.hotCue("B", MixConfig.HotCue.Count)] = nil
+		local state, why = MixState.decode(attrs)
+		expect(state == nil and string.find(tostring(why), Attr.hotCue("B", MixConfig.HotCue.Count), 1, true) ~= nil)
+	end
+)
+
+test(
+	"a hot cue request needs a deck, an integer pad inside 1..Count and a time (pad 0, Count + 1, 2.5, NaN or a string would index outside the deck)",
+	function()
+		local count = MixConfig.HotCue.Count
+		local verbs: { string } = { Verb.HotCueSet, Verb.HotCueJump, Verb.HotCueClear }
+		for _, verb in verbs do
+			local req, why = MixState.parseRequest({ verb = verb, deck = "B", pad = count, at = 3 })
+			expect(req ~= nil and req.verb == verb, tostring(why))
+			local first = MixState.parseRequest({ verb = verb, deck = "A", pad = 1, at = 3 })
+			expect(first ~= nil)
+			local badPads: { unknown } = { 0, count + 1, 2.5, -1, 0 / 0, math.huge, "1" }
+			for _, bad in badPads do
+				local r, reason = MixState.parseRequest({ verb = verb, deck = "A", pad = bad, at = 3 })
+				expect(r == nil and reason == Reject.Pad, verb .. " accepted pad " .. tostring(bad))
+			end
+			local noPad, noPadWhy = MixState.parseRequest({ verb = verb, deck = "A", at = 3 })
+			expect(noPad == nil and noPadWhy == Reject.Pad)
+			local noDeck, noDeckWhy = MixState.parseRequest({ verb = verb, deck = "C", pad = 1, at = 3 })
+			expect(noDeck == nil and noDeckWhy == Reject.Deck)
+			local noAt = MixState.parseRequest({ verb = verb, deck = "A", pad = 1 })
+			expect(noAt == nil)
+		end
+	end
+)
 
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then
