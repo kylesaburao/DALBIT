@@ -15,6 +15,11 @@
 --                                             that item; MoonHud answers on shopAsked and opens through its
 --                                             EdgeSlot.panel, so whichever edge panel is open closes
 --   ProfileState.shopAsked                    a signal: (item?) for each openShop
+--   ProfileState.send(action, ...)            asks the profile server for `action` (Kit.Profile.Actions) with its
+--                                             arguments, for a module outside the MOON panel (photo mode's PHOTO EXTRAS
+--                                             pass); MoonHud answers on requested and sends it through its one queue and
+--                                             Request remote, so there is no second remote
+--   ProfileState.requested                    a signal: (action, ...) for each send
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.ProfileState. Mirror of studio/player/client/ProfileState.luau in the
 -- project folder.
 local HttpService = game:GetService("HttpService")
@@ -48,8 +53,10 @@ local ProfileState = {}
 local view: MoonRules.View? = nil -- the latest State, once one arrives
 local changedEvent = Instance.new("BindableEvent")
 local shopEvent = Instance.new("BindableEvent")
+local requestEvent = Instance.new("BindableEvent")
 ProfileState.changed = changedEvent.Event
 ProfileState.shopAsked = shopEvent.Event
+ProfileState.requested = requestEvent.Event
 
 function ProfileState.view(): MoonRules.View?
 	return view
@@ -69,6 +76,10 @@ end
 
 function ProfileState.openShop(item: string?)
 	shopEvent:Fire(item)
+end
+
+function ProfileState.send(action: string, ...: any)
+	requestEvent:Fire(action, ...)
 end
 
 -- ---------------------------------------------------------------- State, once
