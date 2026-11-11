@@ -18,7 +18,8 @@ door is reachable; s5's door span (door_from, door_to): a head's door on the spa
 s5 gives none (absent or both 0), and centred with a WARN naming the span where the span meets an owner or runs past
 the opening's side. The boulevard's links keep a walk off a tower over their run (link_line); the ground's run east
 of the plate's edge under a tower standing past it (district_plan.g_plate_east) and the Site's grounds over it; and
-s5's north-east service stair at its preferred head corner where it fits, else where the search places it.
+s5's north-east service stair at its preferred head corner where it fits (at NE_SERVICE_AT, its passage in three
+legs round Stair L1-L2 A's reservation), else where the search places it.
 Run from the repo root: python3 studio/context/tests/seoul_site_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -672,8 +673,8 @@ def test_east_ground():
 
 
 def ne_opening(at):
-    """(s5's north-east service stair's plate opening, what the layout printed) with its preferred head corner at: the
-    Below layout built afresh (its process memo set aside, then restored)."""
+    """(s5's north-east service stair's plate opening, what the layout printed, its passage's corridor names) with its
+    preferred head corner at: the Below layout built afresh (its process memo set aside, then restored)."""
     import seoul_below_layout as lay
     import seoul_below_service as svc
     import seoul_memo as memo
@@ -686,24 +687,33 @@ def ne_opening(at):
         ctx = SP["Ctx"](objects, constants)
         with contextlib.redirect_stdout(io.StringIO()) as printed:
             found = [o for o in ctx.plate_openings() if o.get("name") == SITE["HEADS"][0]]
+        built = lay.layout(ctx)
+        passage = [c["name"] for c in built.corridors if c["name"].startswith(svc.NE_PASSAGE)]
     finally:
         svc.NE_SERVICE_AT = kept
         memo.PROCESS.clear()
         memo.PROCESS.update(held)
-    return (found[0] if len(found) == 1 else None), printed.getvalue()
+    return (found[0] if len(found) == 1 else None), printed.getvalue(), passage
 
 
 def test_ne_stair():
     """s5's north-east service stair (seoul_below_service.ne_service): at its preferred head corner where it fits there
-    (driven at the corner the outward search finds), else at the search's place with a WARN naming the corner."""
+    (driven at the corner the outward search finds), else at the search's place with a WARN naming the corner; at
+    NE_SERVICE_AT, where Stair L1-L2 A's reservation stands across the straight passage, there with the passage in
+    three legs round it."""
     import seoul_below_service as svc
-    searched, printed = ne_opening((-1e4, -1e4))     # a corner nowhere near the plaza: the search places it
+    at, printed, passage = ne_opening(svc.NE_SERVICE_AT)
+    check(at is not None and abs(at["x0"] - svc.NE_SERVICE_AT[0]) < 1e-3 and abs(at["y0"] - svc.NE_SERVICE_AT[1])
+          < 1e-3 and "searching" not in printed, f"at NE_SERVICE_AT {svc.NE_SERVICE_AT}: the opening there ({at})")
+    check(passage == [f"{svc.NE_PASSAGE} leg {i}" for i in (1, 2, 3)],
+          f"at NE_SERVICE_AT the straight passage meets Stair L1-L2 A: three legs round it ({passage})")
+    searched, printed, _ = ne_opening((-1e4, -1e4))     # a corner nowhere near the plaza: the search places it
     check(searched is not None and "searching out from A" in printed,
           f"a preferred corner that doesn't fit: the search places it, with a WARN ({searched})")
     if searched is None:
         return
     corner = (searched["x0"], searched["y0"])
-    placed, printed = ne_opening(corner)
+    placed, printed, _ = ne_opening(corner)
     check(placed is not None and abs(placed["x0"] - corner[0]) < 1e-3 and abs(placed["y0"] - corner[1]) < 1e-3
           and "searching" not in printed, f"a preferred corner that fits {corner}: the opening there ({placed})")
     check(isinstance(svc.NE_SERVICE_AT, tuple) and len(svc.NE_SERVICE_AT) == 2, "NE_SERVICE_AT is a plan corner")
