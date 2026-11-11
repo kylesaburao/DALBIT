@@ -1,13 +1,14 @@
 //! Which suites are never cached (the director's condition (c), 2026-11-11): a suite whose closure reads the time,
-//! unseeded randomness, entropy or the network, or runs git or an external tool, or reads a folder's whole subtree,
-//! always runs.
+//! unseeded randomness, entropy or the network, or runs git or a tool that reads the repo's or the machine's state, or
+//! reads a folder's whole subtree, always runs. A suite that runs a pure formatter or linter is cached, keyed by the
+//! tool ([`formatters`]).
 //!
 //! The scan is static and exact per language. Each code file is lexed in its own language ([`luau`], [`python`],
 //! [`shell`]), comments dropped and string literals kept apart from the code, and each rule matches only its own
 //! language's API names in that language's code: a Luau API name inside a Python string (a generator writing Luau
 //! text) or a comment reads nothing. A shell script also carries the code of the languages it feeds (a here-document
 //! or `-c` string given to `python3`, `luau` or a shell), scanned as that language. One rule reads text rather than
-//! code: Python runs git and the external tools by naming them in a string (`["git", "show"]`), so the tool rule
+//! code: Python runs git and the other tools by naming them in a string (`["git", "show"]`), so the tool rule
 //! matches Python's string literals that start with a tool's name; Luau has no way to run a program, so no rule there
 //! looks for one. A seed clears its own language's randomness rule only. Every code file of a suite's closure is
 //! scanned, the shared test infrastructure included ([`crate::key::KeyContext::uncacheable`]); [`FORCE_UNCACHEABLE`]
@@ -16,11 +17,14 @@
 //! Pure: the texts are passed in. Each file is read once per run into its [`Marks`] (which rules it flags and which
 //! it clears), and a suite's verdict combines its files' marks.
 
+pub mod formatters;
 pub mod luau;
 pub mod python;
 pub mod shell;
 
 use regex::Regex;
+
+use formatters::Finder;
 
 /// The extensions that say a code file's language.
 const LUAU_EXT: &str = ".luau";
@@ -157,17 +161,17 @@ const RULES: [Rule; 14] = [
         None,
     ),
     (
-        "runs git or an external tool",
+        "runs git or a tool that reads the repo's or the machine's state",
         Lang::Python,
         Text::Strings,
-        r"\A\s*(?:git|luau-lsp|selene|stylua|rojo|cargo)(?:\s|\z)",
+        r"\A\s*(?:git|rojo|cargo)(?:\s|\z)",
         None,
     ),
     (
-        "runs git or an external tool",
+        "runs git or a tool that reads the repo's or the machine's state",
         Lang::Shell,
         Text::Code,
-        r"(?:^|[\s;&|(`])(?:git|luau-lsp|selene|stylua|rojo|cargo)(?:\s|$)",
+        r"(?:^|[\s;&|(`])(?:git|rojo|cargo)(?:\s|$)",
         None,
     ),
 ];
@@ -184,6 +188,7 @@ struct Compiled {
 /// The compiled rules.
 pub struct Scanner {
     rules: Vec<Compiled>,
+    finder: Finder,
 }
 
 /// The language of a file at `path`, by its extension.
@@ -226,7 +231,10 @@ impl Scanner {
                 })
             })
             .collect::<Result<_, regex::Error>>()?;
-        Ok(Self { rules })
+        Ok(Self {
+            rules,
+            finder: Finder::new()?,
+        })
     }
 
     /// The marks of one piece of code in `lang`.
@@ -245,6 +253,7 @@ impl Scanner {
                 marks.clears |= bit;
             }
         }
+        marks.formatters = self.finder.runs(lang, lexed);
         marks
     }
 
@@ -263,6 +272,7 @@ impl Scanner {
             let more = self.marks_of(*inner, &lexed(*inner, code));
             marks.flags |= more.flags;
             marks.clears |= more.clears;
+            marks.formatters |= more.formatters;
         }
         marks
     }
@@ -297,6 +307,8 @@ pub struct Marks {
     pub flags: u16,
     /// The rules whose seed it holds.
     pub clears: u16,
+    /// The formatters it runs, one bit each in [`formatters::FORMATTERS`]' order.
+    pub formatters: u8,
 }
 
 /// Whether the scan reads a file, by its extension.
@@ -344,6 +356,9 @@ mod tests {
         assert!(check(&s, "a", &[("x.sh", "now=$(date +%s)\n")], false).is_some());
         assert!(check(&s, "a", &[("x.sh", "echo \"$RANDOM\"\n")], false).is_some());
         assert!(check(&s, "a", &[("x.sh", "git show HEAD:x > y\n")], false).is_some());
+        let formats = "STYLUA = \"stylua\"\nsubprocess.run([STYLUA, \"-\"])\n";
+        assert!(check(&s, "a", &[("x.py", formats)], false).is_none());
+        assert_eq!(s.marks("x.py", formats).formatters, 0b001);
     }
 
     #[test]

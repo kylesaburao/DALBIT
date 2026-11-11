@@ -525,9 +525,11 @@ Beyond the Python (none of it changes a line on stdout):
   hold.py) has a stored result prints that result's lines without running; PASS and FAIL are stored alike, in the main
   checkout's `cache/run_suites/`. A suite the scan marks always runs (`scan`: the time, unseeded randomness, entropy
   or the network read by a language's own API in its own code, each file lexed in its language with comments and
-  string literals apart, and a shell script's here-documents and `-c` strings scanned as the language they feed; git
-  or an external tool run from shell code or named at the start of a Python string; a whole-subtree read; and
-  `FORCE_UNCACHEABLE`, the gate's two suites). The rule is static, with no exemption list.
+  string literals apart, and a shell script's here-documents and `-c` strings scanned as the language they feed; git,
+  cargo or rojo run from shell code or named at the start of a Python string; a whole-subtree read; and
+  `FORCE_UNCACHEABLE`, the gate's two suites). Every closure file is scanned, the shared infrastructure included; the
+  rule is static, with no exemption list. A pure formatter or linter (stylua, selene, luau-lsp) found the same way
+  doesn't stop caching: the key holds its binary by content, its `--version` and its configuration files.
 - **Known reds** (`--known-red`): a FAIL whose key has a FAIL stored at a commit on `main` (its key files all as that
   commit has them) prints `KNOWN RED on main <sha>: <name>` in place of its FAIL line, counts as `, N known red on main`
   in the DONE line and doesn't fail the run.
