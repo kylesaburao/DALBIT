@@ -611,3 +611,8 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     - a builder runs its branch's direct suites while working and the landing checks once at the end;
     - the tooling asks (incremental cached gate, one gate pass per landing, Kit-section which_suites) are with
       director-1's b4.
+139. **Session wrap-up** (the user, 2026-11-11: finish in-flight, then stop). Landing now: g1's sound seams, button roles
+    (after "regen clear"), the MOON panel and the PASS fix; g2's hall lights client (g2-pulse); g3's tool-based jobs
+    slice 1. Not started this session: tool-based jobs slices 2 (bars) and 3 (tableside and front roles), and g2's
+    MixPanelLayout split (g2 is at about 700k tokens, so its queue is cut to g2-pulse). Each builder writes its area
+    file at its last landing.
