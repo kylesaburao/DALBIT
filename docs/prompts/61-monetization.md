@@ -653,3 +653,8 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     The fix brings the built panel to the approved DJ boards (`docs/detail-notes/61/dj-ui/`) at this window size and
     the screen-size matrix in `docs/ops/ui-loop.md`, hides or clears the hotbar while the panel is open, and gives each
     rail button its own slot. Checked offline through the layout module at 1000 x 585 and the other matrix sizes.
+142. **Fix: taking the decks again during a pending release** (the user, 2026-11-11, chose "Fix it now" under item
+    139): a DJ who takes the decks, presses LEAVE DECKS with an empty line and takes them again before the on-air track
+    ends is seated with no decks ("handnone") and every control is refused. Playlists.handed tells "still handed" from
+    "nothing to hand", and MixDecks re-takes its own state. Lands on its DJ suites, prepared_freshness and the gate
+    (BUILDER.md 3a), then g2 stops.
