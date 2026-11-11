@@ -9,6 +9,9 @@
 --                                       stand (a world point), wait() (true while the guest holds there; it turns false
 --                                       by itself, so no stop is forever) and finish(), called once when the hold is over
 --   ClubFront.leaving(npc)              a guest starts its way out of the club
+--   ClubFront.visit(make) -> boolean    the club fills it: a guest comes in only to visit a front post (the front roles' floor of
+--                                       one guest every so often, even at a Low crowd), making the stops make(npc) gives, then
+--                                       leaves by the lift front as an arrival does; false when no guest could be brought
 --   ClubFront.beatOf(key) -> Beat?      a track's phrase starts (song seconds) and tempo, nil for a track with no beat data
 -- Types: Stop, Beat.
 local ClubFront = {}
@@ -18,6 +21,7 @@ export type Beat = { phrases: { number }, bpm: number }
 
 ClubFront.arrive = nil :: ((npc: any) -> { Stop })?
 ClubFront.leaving = nil :: ((npc: any) -> ())?
+ClubFront.visit = nil :: ((make: (npc: any) -> { Stop }) -> boolean)?
 ClubFront.beatOf = nil :: ((key: string) -> Beat?)?
 
 return ClubFront
