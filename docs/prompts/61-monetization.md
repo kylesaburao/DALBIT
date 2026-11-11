@@ -482,3 +482,7 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     replacement candidates (item 95) runs the beat logger's sender as an ordinary Script in TestPlace4, with HttpEnabled
     on for that run only and off before the report, sending only to 127.0.0.1:8791, deleted after, nothing saved. This is
     a one-run exception to the TestPlace2-only rule; later runs need the user's yes again.
+97. **Terrace After Dark replaces Deep Hotel Lobby** (rec; the user, 2026-11-11): asset 105297737079379, soulful deep
+    house, 256.4 s, logged at 119.00 BPM with a constant grid (TestPlace4 run, item 96). Midnight Smoke & Rhodes and Velvet
+    Current failed to load (HttpError NetFail) and were not measured. The Kit.Sound change and its hall beat data go on a
+    branch for director-1 (item 95).
