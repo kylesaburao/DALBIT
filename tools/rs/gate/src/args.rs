@@ -37,7 +37,7 @@ const OPTIONS: [(&str, Option<&str>, &str); 7] = [
 /// The short form of `--help`.
 const SHORT_HELP: &str = "-h";
 /// The parser's description.
-const DESCRIPTION: &str = "The code-quality ratchet (see the module docstring).";
+const DESCRIPTION: &str = "The code-quality ratchet (see the crate docs, tools/rs/gate/src/lib.rs).";
 /// argparse's width: `COLUMNS` (80 when unset and not a terminal) minus 2.
 const WIDTH: usize = 78;
 /// argparse's `max_help_position`.
