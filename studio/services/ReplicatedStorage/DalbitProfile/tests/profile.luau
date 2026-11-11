@@ -737,6 +737,21 @@ test("the first shift ever pays after 5 minutes with 3 jobs, kept once saved: a 
 	eq(view(s).shifts.Host, 1, "saved for the role")
 end)
 
+test("a session whose load failed is held to the normal bar, never the first shift's (a veteran is not paid at 5 min)", function()
+	local s = ProfileRules.session("sid", nil, false) -- load failed: the session views a blank profile (shifts == 0)
+	ProfileRules.clockIn(s, "Host", T0)
+	for _ = 1, 3 do
+		ProfileRules.job(s, {}, T0, R)
+	end
+	refused("short", "5 min on a blind session", ProfileRules.clockOut(s, T0 + 300, R))
+	ProfileRules.clockIn(s, "Host", T0 + 1000)
+	for _ = 1, 3 do
+		ProfileRules.job(s, {}, T0, R)
+	end
+	local ok, e = ProfileRules.clockOut(s, T0 + 1900, R)
+	truthy(ok and e.points == 50, "15 min pays SHIFT even blind")
+end)
+
 test("visit: each area once ever", function()
 	local s = loaded(stored({ visits = { Umbra = true } }))
 	refused("area", "not an area", ProfileRules.visit(s, "Kitchen", T0, R))

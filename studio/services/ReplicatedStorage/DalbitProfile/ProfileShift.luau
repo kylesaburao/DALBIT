@@ -11,7 +11,9 @@
 --     deps.stat(view, name)           a stat of a view
 --   shift.clockIn(session, role, now) -> (boolean, reason?)
 --   shift.job(session, ev, now, R) / shift.clockOut(session, now, R) -> (true, entry) or (false, reason)
--- Reasons: "shift" (clocked in already, or not clocked in), "stat", "short", "jobs". Types: Deps, Shift.
+-- Reasons: ProfileShift.Why, Shift (clocked in already, or not clocked in), Stat, Short, Jobs. Types: Deps, Shift.
+-- FirstShift's lower bar holds only for a session whose stored profile is known (loaded) and shows no saved shift in any
+-- role: a session whose load failed sees a blank profile, so it is held to the normal bar.
 -- Owner: ProfileRules (re-exports clockIn, job and clockOut). Values: Kit.Profile (through R). Offline test:
 -- tests/profile.luau.
 -- ModuleScript at ReplicatedStorage.DalbitProfile.ProfileShift. Mirror of
@@ -21,7 +23,10 @@ local ProfileKinds = require("./ProfileKinds")
 local ProfileShift = {}
 
 local KIND = ProfileKinds.Kind
-local MINUTE = 60 -- seconds in a minute: Kit.Profile.Shift.MinMinutes against os.time's seconds
+-- seconds in a minute: Kit.Profile.Shift.MinMinutes against os.time's seconds
+ProfileShift.Time = table.freeze({ SecondsPerMinute = 60 })
+ProfileShift.Why = table.freeze({ Shift = "shift", Stat = "stat", Short = "short", Jobs = "jobs" })
+local Why = ProfileShift.Why
 
 type Memory = { role: string, start: number, jobs: number }
 
@@ -41,7 +46,7 @@ function ProfileShift.new(deps: Deps): Shift
 	-- clocking in for a role (Kit.Npc.Staff's role names)
 	local function clockIn(session, role: string, now: number): (boolean, any?)
 		if session.memory.shift ~= nil then
-			return false, "shift"
+			return false, Why.Shift
 		end
 		session.memory.shift = { role = role, start = now, jobs = 0 }
 		return true
@@ -52,11 +57,11 @@ function ProfileShift.new(deps: Deps): Shift
 	local function job(session, ev, _now: number, R)
 		local shift: Memory? = session.memory.shift
 		if shift == nil then
-			return false, "shift"
+			return false, Why.Shift
 		end
 		local stat = type(ev) == "table" and ev.stat or nil
 		if stat ~= nil and not R.counters[stat] then
-			return false, "stat"
+			return false, Why.Stat
 		end
 		shift.jobs += 1
 		return deps.credit(session, {
@@ -73,15 +78,17 @@ function ProfileShift.new(deps: Deps): Shift
 	local function clockOut(session, now: number, R)
 		local shift: Memory? = session.memory.shift
 		if shift == nil then
-			return false, "shift"
+			return false, Why.Shift
 		end
 		session.memory.shift = nil
-		local bar = if deps.stat(deps.view(session, R), "shifts") == 0 then R.firstShift else R.shift
-		if now - shift.start < bar.MinMinutes * MINUTE then
-			return false, "short"
+		-- the lower bar needs the stored profile known: a blind session (failed load) views a blank one
+		local first = session.ledger.loaded and deps.stat(deps.view(session, R), "shifts") == 0
+		local bar = if first then R.firstShift else R.shift
+		if now - shift.start < bar.MinMinutes * ProfileShift.Time.SecondsPerMinute then
+			return false, Why.Short
 		end
 		if shift.jobs < bar.MinJobs then
-			return false, "jobs"
+			return false, Why.Jobs
 		end
 		return deps.credit(session, {
 			id = deps.newId(session, "shift"),

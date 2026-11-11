@@ -10,7 +10,7 @@
 --     deps.view(session, R)          the session's merged view
 --   shop.buy(session, id, now, R) / shop.gift(sender, recipient, id, fromName, now, R, hold?) /
 --   shop.deliver(recipient, entry) / shop.refund(sender, g)
--- Reasons: "item", "sale", "earned", "owned", "balance", "self". Types: Deps, Shop.
+-- Reasons: ProfileShop.Why (Item, Sale, Earned, Owned, Balance, Self). Types: Deps, Shop.
 -- Owner: ProfileRules (re-exports buy, gift, deliver and refund). Values: Catalogue items through R. Offline test:
 -- tests/profile.luau.
 -- ModuleScript at ReplicatedStorage.DalbitProfile.ProfileShop. Mirror of
@@ -20,6 +20,15 @@ local ProfileKinds = require("./ProfileKinds")
 local ProfileShop = {}
 
 local KIND = ProfileKinds.Kind
+ProfileShop.Why = table.freeze({
+	Item = "item",
+	Sale = "sale",
+	Earned = "earned",
+	Owned = "owned",
+	Balance = "balance",
+	Self = "self",
+})
+local Why = ProfileShop.Why
 
 export type Deps = {
 	add: (session: any, e: any) -> (boolean, any),
@@ -46,10 +55,10 @@ function ProfileShop.new(deps: Deps): Shop
 	local function priced(id, R): (any, any)
 		local item = R.items[id]
 		if not item then
-			return nil, "item"
+			return nil, Why.Item
 		end
 		if not item.price then
-			return nil, if item.sale ~= nil then "sale" else "earned"
+			return nil, if item.sale ~= nil then Why.Sale else Why.Earned
 		end
 		return item
 	end
@@ -62,10 +71,10 @@ function ProfileShop.new(deps: Deps): Shop
 		end
 		local v = deps.view(session, R)
 		if v.owned[id] then
-			return false, "owned"
+			return false, Why.Owned
 		end
 		if v.balance < item.price then
-			return false, "balance"
+			return false, Why.Balance
 		end
 		local blind = not session.ledger.loaded -- bought while the load had failed: merge keeps it (b25-15)
 		return deps.add(
@@ -82,17 +91,17 @@ function ProfileShop.new(deps: Deps): Shop
 	-- refuses) it lands at once. Returns (true, the sender's entry, the recipient's entry, whether it is held).
 	local function gift(sender, recipient, id: string, fromName: string, _now: number, R, hold: boolean?)
 		if sender == recipient then
-			return false, "self"
+			return false, Why.Self
 		end
 		local item, why = priced(id, R)
 		if not item then
 			return false, why
 		end
 		if deps.view(recipient, R).owned[id] then
-			return false, "owned"
+			return false, Why.Owned
 		end
 		if deps.view(sender, R).balance < item.price then
-			return false, "balance"
+			return false, Why.Balance
 		end
 		local blind = not sender.ledger.loaded -- paid while the sender's load had failed: merge keeps it (b25-15)
 		local _, paid = deps.add(
