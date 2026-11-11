@@ -48,7 +48,11 @@
 //! tools/rs/bin/code_quality --rebaseline
 //! tools/rs/bin/code_quality --self-test
 //! tools/rs/bin/code_quality --dump-analyze <out.json> [--per-file]
+//! tools/rs/bin/code_quality merge-baseline-lower <ours> <theirs> <out>
 //! ```
+//!
+//! `merge-baseline-lower` resolves a baseline merge conflict by taking the lower count per entry ([`merge`]; its
+//! `--help` gives the git stage commands).
 //!
 //! `--rebaseline` only ever lowers the baseline: counts go down and strict goes from false to true. It writes nothing
 //! and fails if any count rose, if a new file isn't strict or has any non-zero count (a new file starts at 0), or if
@@ -137,6 +141,7 @@ pub mod error;
 pub mod keys;
 pub mod lex;
 pub mod lint;
+pub mod merge;
 pub mod out;
 pub mod proc;
 pub mod py;
@@ -195,8 +200,17 @@ pub fn find_repo(runner: &dyn Runner, cwd: &Path) -> Result<PathBuf, GateError> 
 }
 
 /// The binary's whole run (Python's `main`): the exit code. `settings` is the run's context without the options;
-/// `settings.full` is set here from `--full`.
+/// `settings.full` is set here from `--full`. A first argument [`merge::SUBCOMMAND`] runs the baseline merge instead.
 pub fn main_with(prog: &str, argv: &[String], mut settings: Settings, runner: &dyn Runner, out: &Out) -> i32 {
+    if argv.first().is_some_and(|a| a == merge::SUBCOMMAND) {
+        return match merge::main(&argv[1..], out) {
+            Ok(code) => code,
+            Err(error) => {
+                out.err_line(&format!("code_quality: error: {error}"));
+                1
+            }
+        };
+    }
     let parsed = match args::parse(prog, argv) {
         Parsed::Help(text) => {
             out.line(text.trim_end_matches('\n'));

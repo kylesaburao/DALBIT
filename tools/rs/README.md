@@ -122,6 +122,9 @@ build folder and its cargo lock are every wrapper's); after another checkout's b
   run reads every record from the first's entries.
 - **`--full`** reads and writes no entry: every file measured, as the Python does. `--per-file` analyzes every file
   (no analyze entries) and still uses the lint entries.
+- **`merge-baseline-lower <ours> <theirs> <out>`** resolves a baseline merge conflict by taking the lower count per
+  entry (`tools/gate/merge_baseline_lower.py` ported whole: the same rules, messages and exit codes, the output written
+  by the gate's own baseline writer; `gate/src/merge.rs`). Its `--help` gives the git stage commands.
 - **Parity.** `gate/parity/parity.sh` runs the Python gate, `--full` and the incremental run (warm from a run at the
   previous sha) at one sha, as the gate and as `--dump-analyze` (and `--rebaseline` with `--with-rebaseline`, each in
   a fresh worktree), and compares stdout, stderr, the exit code, the dump and the written baseline byte for byte;
