@@ -36,7 +36,6 @@ import seoul_rows as rows  # noqa: E402
 import seoul_stadium_wall_forks as forks  # noqa: E402
 import seoul_stadium_wall_forks_checks as fork_checks  # noqa: E402
 import seoul_stadium_wall_forks_tie as tie  # noqa: E402
-import seoul_stadium_wall_forks_tie_checks as tie_checks  # noqa: E402
 
 TOL = 1e-6
 P = rows.FIELDS[rows.KEY_PARTS]
