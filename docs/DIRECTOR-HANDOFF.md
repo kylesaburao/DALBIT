@@ -19,11 +19,11 @@ roads, Below, the train and the deploy pack, plus GUST and Production (laser_aim
 holds NEEDLE, the roof and the Stadium.
 
 **Brief 60 in flight (2026-11-11 evening).**
-- **LIVE: brief 60 is in MOONLIGHT (404,612 parts, all stamps ea47fef26d93); the Play passed on the essentials; the
-  backups are deleted (s1's DalbitDistrict_Pre5o kept) and the turn has ended. Hold lifted (gameplay and b3 told).
-  b2 closing out (the 343 suites, README 33, build.md swap time, the Towers structural-flag drop 54,124 to 22,597 to
-  explain). My g2-musicdj landing is rerunning. A Sonnet helper is building the check-review inventory
-  (scratchpad/check-review/checks.md) for the user's block, warn or retire calls; then the lobby designs (item 17).**
+- **LIVE: brief 60 in MOONLIGHT (404,612 parts); gameplay's hall Build turn also done (338f78964; Building 55,965 in the
+  sums). Main's gate green again (g2-audio f4c7a3a6c). Now: b2's Towers second pass (lock flags, chamfer sampling, drones
+  x -70, suite fixes) regenerates alone, then lands, then I release its Towers turn (writer gates only, no separate Play:
+  the user checks). b3 lands roof_accepted, the split and ribfill. Main's remaining red suites: b2's and b3's fix lists.
+  Check review settled (docs/detail-notes/62/check-review*.md); SKY GATE's skin hole waits for the Rust roof.**
 - b2's train `origin/b2-60-train` 69dd52fc (b2-60-rig 9d3d18c1 folded: Towers probe 32 PASS; gust_interior_test's
   TypeError is on deploy.md's second-pass suite list). Earlier train content, from 80dc526f: main 2be31e08, deploy.md (no rehearsal, one writer, Play in MOONLIGHT after
   the last section, backups kept until it passes), towerfix 3b5e466c, below 32290776 (dock off column lines; ramp at x
