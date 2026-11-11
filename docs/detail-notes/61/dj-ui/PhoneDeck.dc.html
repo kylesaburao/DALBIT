@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hall mixer, phone, DECK A tab</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#DEE4EC}a:hover{color:#ffffff}
+button{font-family:inherit;font-weight:500}
+</style>
+</helmet>
+<div style="width: 844px; height: 390px; box-sizing: border-box; position: relative; overflow: hidden; background: #0B0C0D; font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; color: #DEE4EC; text-transform: uppercase; letter-spacing: 0.04em; font-size: 12px;">
+<div aria-hidden="true" style="position: absolute; left: 0; top: 0; bottom: 0; width: 47px; background: rgba(222,228,236,.06);"></div>
+<div aria-hidden="true" style="position: absolute; right: 0; top: 0; bottom: 0; width: 47px; background: rgba(222,228,236,.06);"></div>
+<div aria-hidden="true" style="position: absolute; left: 47px; right: 47px; bottom: 0; height: 21px; background: rgba(222,228,236,.06);"></div>
+<section aria-label="Deck A, phone" style="position: absolute; left: 47px; right: 47px; top: 44px; bottom: 21px; box-sizing: border-box; padding: 10px; background: rgba(20,22,24,.85); border: 2px solid rgba(222,228,236,.3); border-radius: 12px; display: flex; flex-direction: column; gap: 5px;">
+
+<div style="display: flex; align-items: center; gap: 8px; white-space: nowrap;">
+<div role="tablist" style="display: flex; gap: 2px; padding: 2px; border-radius: 24px; background: rgba(222,228,236,.06); border: 1px solid rgba(222,228,236,.1);">
+<button type="button" role="tab" aria-selected="true" style="height: 44px; padding: 0 14px; border-radius: 22px; border: none; background: #DEE4EC; color: #121212; font-size: 12px;">DECK A</button>
+<button type="button" role="tab" style="height: 44px; padding: 0 14px; border-radius: 22px; border: none; background: transparent; color: rgba(222,228,236,.5); font-size: 12px;">MIXER</button>
+<button type="button" role="tab" style="height: 44px; padding: 0 14px; border-radius: 22px; border: none; background: transparent; color: rgba(222,228,236,.5); font-size: 12px;">DECK B</button>
+</div>
+<span style="padding: 0 8px; border-radius: 10px; border: 2px solid #DEE4EC;">ON AIR</span>
+<span style="flex-grow: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;">DEEP HOTEL LOBBY</span>
+<span>BPM <span style="font-size: 14px;">122.0</span></span>
+<span>+0.0%</span>
+<button type="button" aria-label="DECKS disc: closes the panel, the decks stay yours; tap it again to reopen" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; border: 2px solid #DEE4EC; background: transparent;"></button>
+</div>
+
+<sc-for list="{{lanes}}" as="lane" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 8px;">
+<span style="width: 14px;">{{lane.tag}}</span>
+<div style="position: relative; flex-grow: 1; height: 36px; box-sizing: border-box; border-radius: 8px; background: rgba(222,228,236,.06); border: 1px solid rgba(222,228,236,.1); display: flex; align-items: center; gap: 1px; padding: 0 4px; overflow: hidden;">
+<sc-if value="{{lane.loopShow}}" hint-placeholder-val="{{true}}"><div aria-label="Loop region" style="position: absolute; left: {{lane.loopL}}%; width: {{lane.loopW}}%; top: 0; bottom: 0; background: rgba(222,228,236,.08); border-left: 1px solid #DEE4EC; border-right: 1px solid #DEE4EC;"></div></sc-if>
+<sc-for list="{{lane.wave}}" as="bar" hint-placeholder-count="64"><div style="flex: 1 1 0; height: {{bar.h}}px; background: {{bar.c}}; border-radius: 1px;"></div></sc-for>
+<sc-for list="{{lane.ticks}}" as="t" hint-placeholder-count="32"><div style="position: absolute; left: {{t.x}}%; top: 0; width: {{t.w}}px; height: {{t.len}}px; background: {{t.c}};"></div></sc-for>
+<sc-if value="{{lane.cueShow}}" hint-placeholder-val="{{true}}"><div aria-label="Cue point" style="position: absolute; left: {{lane.cueX}}%; bottom: 0; width: 2px; height: 10px; background: #DEE4EC;"></div></sc-if>
+<div aria-label="Playhead" style="position: absolute; left: 33%; top: 0; bottom: 0; width: 2px; background: #DEE4EC;"></div>
+</div>
+</div>
+</sc-for>
+
+<div aria-label="Time, overview and phase" style="display: flex; align-items: center; gap: 8px; height: 16px; line-height: 16px; white-space: nowrap;">
+<span style="color: rgba(222,228,236,.5);">1:58 / -0:16</span>
+<div aria-label="Track overview, 128 bars" style="position: relative; flex-grow: 1; height: 14px; display: flex; align-items: center; gap: 1px;">
+<sc-for list="{{over}}" as="o" hint-placeholder-count="128"><div style="flex: 1 1 0; height: {{o.h}}px; background: {{o.c}};"></div></sc-for>
+<div aria-label="Cue point" style="position: absolute; left: 85%; top: 0; bottom: 0; width: 2px; background: #DEE4EC;"></div>
+</div>
+<span style="font-size: 14px;">A +12 MS</span>
+</div>
+
+<div style="display: flex; gap: 12px; flex-grow: 1; min-height: 0;">
+<div style="flex-grow: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; align-content: start;">
+<sc-for list="{{buttons}}" as="b" hint-placeholder-count="8">
+<button type="button" style="height: 44px; border-radius: 22px; border: 2px solid {{b.ring}}; background: transparent; color: {{b.ink}}; font-size: 12px; letter-spacing: 0.02em;">{{b.label}}</button>
+</sc-for>
+</div>
+<div aria-label="Tempo fader A" style="width: 44px; display: flex; flex-direction: column; align-items: center; gap: 2px;">
+<span style="color: rgba(222,228,236,.5);">-8</span>
+<div style="position: relative; flex-grow: 1; width: 12px; border-radius: 6px; background: rgba(222,228,236,.06); border: 1px solid rgba(222,228,236,.2);">
+<div style="position: absolute; left: -16px; top: 50%; margin-top: -10px; width: 44px; height: 20px; border-radius: 4px; background: #141618; border: 2px solid #DEE4EC; box-sizing: border-box;"></div>
+</div>
+<span style="color: rgba(222,228,236,.5);">+8</span>
+</div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 10px;">
+<button type="button" style="width: 96px; height: 44px; border-radius: 22px; border: 2px solid #DEE4EC; background: transparent; color: #DEE4EC; font-size: 12px;">PLAY A</button>
+<div aria-label="Crossfader" style="position: relative; flex-grow: 1; height: 12px; border-radius: 6px; background: rgba(222,228,236,.06); border: 1px solid rgba(222,228,236,.2);">
+<div style="position: absolute; top: -16px; left: 44%; width: 44px; height: 44px; border-radius: 6px; background: #141618; border: 2px solid #DEE4EC; box-sizing: border-box;"></div>
+</div>
+<button type="button" style="width: 96px; height: 44px; border-radius: 22px; border: 2px solid #DEE4EC; background: transparent; color: #DEE4EC; font-size: 12px;">PLAY B</button>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":844,"height":390}}'>
+class Component extends DCLogic {
+  wave(seed) {
+    const out = [];
+    let s = seed;
+    for (let i = 0; i < 64; i++) {
+      s = (s * 9301 + 49297) % 233280;
+      const r = s / 233280;
+      const beat = i % 2 === 0;
+      // Bar fills are the waveform colour, an open item for the user.
+      out.push({ h: Math.round(8 + r * 16 + (beat ? 8 : 0)), c: beat ? 'rgba(222,228,236,.95)' : 'rgba(222,228,236,.5)' });
+    }
+    return out;
+  }
+  ticks() {
+    const out = [];
+    for (let i = 0; i < 32; i++) {
+      const phrase = i === 20;
+      out.push({ x: 1.2 + i * 3.1, w: phrase ? 3 : 1, len: phrase ? 36 : 7, c: phrase ? '#DEE4EC' : 'rgba(222,228,236,.5)' });
+    }
+    return out;
+  }
+  over(seed, upto) {
+    const out = [];
+    let s = seed;
+    for (let i = 0; i < 128; i++) {
+      s = (s * 9301 + 49297) % 233280;
+      out.push({ h: Math.round(4 + (s / 233280) * 10), c: i < upto ? 'rgba(222,228,236,.2)' : 'rgba(222,228,236,.5)' });
+    }
+    return out;
+  }
+  renderVals() {
+    const b = (label, lit) => ({ label, ring: lit ? '#DEE4EC' : 'rgba(222,228,236,.4)', ink: lit ? '#DEE4EC' : 'rgba(222,228,236,.5)' });
+    return {
+      lanes: [
+        { tag: 'A', wave: this.wave(7), ticks: this.ticks(), loopShow: true, loopL: 25, loopW: 25, cueShow: true, cueX: 8 },
+        { tag: 'B', wave: this.wave(3), ticks: this.ticks(), loopShow: false, cueShow: false }
+      ],
+      // 1:58 of 2:14 played: 113 of 128 overview bars dimmed.
+      over: this.over(11, 113),
+      buttons: [b('LOAD'), b('CUE'), b('SYNC'), b('HEADPHONE'), b('NUDGE -'), b('NUDGE +'), b('LOOP 4'), b('LOOP 8', true)]
+    };
+  }
+}
+</script>
+</body>
+</html>

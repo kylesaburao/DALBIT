@@ -454,3 +454,18 @@ three rounds (final A-). It is the player DJ's spec, with these answers:
     not screen buttons. Next: research (ops/ui-loop.md stage 1), then a design with a judge, then the user's answers,
     before any rework.
     The user's examples: "i.e. a knife tool is used on a piece of meat, drinks on carried on a tray tool, etc."
+
+## Answers, round 16: the player DJ UI (the user, 2026-11-11)
+
+The UI wireframes (canvas https://claude.ai/artifact/QMFyyPeTZzkTCGR9cTu6dx, sources in `docs/detail-notes/61/dj-ui/`)
+passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's spec, with these answers:
+
+89. **Phone layout: tabs on short or narrow screens** (rec): under 500 px tall or under 700 px wide; the full panel scales
+    down between 700 and 1280 px wide.
+90. **Waveforms in real CDJ colours** (against the rec of white brightness tiers): blue bass, amber mids, white highs,
+    as Pioneer's RGB waveform. The user opens the palette for the DJ panel's waveforms only.
+91. **Screen coverage as drawn** (rec): the open mixer covers about the bottom two thirds; the DECKS disc closes and
+    reopens it without leaving the decks.
+92. **Fine tempo buttons on touch** (rec): TEMPO - and + beside each phone tempo fader, 0.05% a step.
+93. The director's calls from the loop (the user may overrule): the vote reads YES 2 OF 3 NEEDED (the needed count, not
+    the voters); LOAD AGAIN TO REPLACE shows in the deck's name row for 2 s.
