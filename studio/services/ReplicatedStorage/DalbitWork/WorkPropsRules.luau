@@ -18,9 +18,10 @@
 --         box while Ready); the bell at the far end of the tray row (Bell pick box); the carry-ready trays (snap.lamps)
 --         from the hot end (PassTray pick box, called while their CALL glows); the racks (LiftRack) and the delivery
 --         tables (Table pick box, by the table's key)
---   WorkPropsRules.slots(order, count) -> { [number]: number }
---       the pass's plate slots (1..count): each Ready plate at its place in the pass's one order (Jobs.floor().plates);
---       past count it has none (it waits as a slip)
+--   WorkPropsRules.slots(prev, plates, count) -> { [number]: number }
+--       the pass's plate slots (1..count): a plate keeps its slot (prev) from the moment it is placed until it leaves the
+--       pass (plates, Jobs.floor().plates, no longer lists it); a new one takes the first free slot, in plates' order; past
+--       count it has none and waits as a slip, taking the next slot to free up
 --   WorkPropsRules.stage(method, i, work) -> (step?, stage?)   the current step (i, 1 for 0) and the dish's stage
 --   WorkPropsRules.clipLines(method, i, work) -> { ClipLine }   the step words with their tools (SLICE KNIFE) and states
 --   WorkPropsRules.holdCues(band, elapsed) -> HoldCues   a held step's cues from its begin: the ramp share now (0 to 1 at
@@ -238,13 +239,29 @@ function WorkPropsRules.flipLook(fryAt: number, now: number, cookSeconds: number
 	return look.top, look.topFraction, math.clamp(GrillPiece.tone(piece, 1, t, cfg) / last, 0, 1)
 end
 
-function WorkPropsRules.slots(order: { number }, count: number): { [number]: number }
+function WorkPropsRules.slots(prev: { [number]: number }, plates: { number }, count: number): { [number]: number }
 	local out: { [number]: number } = {}
-	for slot, id in order do
-		if slot > count then
-			break
+	local used: { [number]: boolean } = {}
+	local on: { [number]: boolean } = {}
+	for _, id in plates do
+		on[id] = true
+	end
+	for id, slot in prev do
+		if on[id] and slot <= count then
+			out[id], used[slot] = slot, true
 		end
-		out[id] = slot
+	end
+	local free = 1
+	for _, id in plates do
+		if out[id] == nil then
+			while free <= count and used[free] do
+				free += 1
+			end
+			if free > count then
+				break -- the pass is full: the rest wait as slips
+			end
+			out[id], used[free] = free, true
+		end
 	end
 	return out
 end

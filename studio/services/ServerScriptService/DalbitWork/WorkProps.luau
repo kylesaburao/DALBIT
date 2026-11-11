@@ -19,7 +19,7 @@
 -- ButcherBlock, Burner, GreaseLip, FridgeDisplay); the pass along Plan.KITCHEN_PASS ({ 6, 164, 36, 168 }, x 6 to 36) on
 -- its top at Plan.Z_MAIN + Plan.COUNTER_Z: the plates on the kitchen's half at WorkGearConfig.Pass.SlotPitch, the trays
 -- on the dining half from the hot (east) end, the bell at the row's west end. Sounds: WorkPropsCues.
--- State: the one running instance (its scope, folder and the plates' slots), owned by Work.server through start and stop.
+-- State: the one running instance (its scope, folder, live props and the plates' slots), owned by Work.server through start and stop.
 -- Types: Deps.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -256,11 +256,12 @@ local function calledOf(jobs: Jobs.Jobs): { [number]: boolean }
 	return out
 end
 
--- the plates' slots: the pass's one order (Jobs.floor().plates), each Ready plate at its place in it
-local function slotsOf(snap: WorkPropsRules.Snapshot, jobs: Jobs.Jobs): { [number]: number }
+-- the plates' slots: each kept from its placing until it leaves the pass, a new one in the first free slot by the pass's
+-- one order (Jobs.floor().plates)
+local function slotsOf(snap: WorkPropsRules.Snapshot, prev: { [number]: number }, jobs: Jobs.Jobs): { [number]: number }
 	local line = snap.plates
 	local count = if line ~= nil then math.floor(line.length / WorkGearConfig.Pass.SlotPitch) else 0
-	return WorkPropsRules.slots(jobs.floor().plates, count)
+	return WorkPropsRules.slots(prev, jobs.floor().plates, count)
 end
 
 local function menuOf(): Menu
@@ -369,6 +370,7 @@ function WorkProps.start(deps: Deps)
 	local parts = partsOf(Kit, menu, cues, say)
 	local live: { [string]: Live } = {}
 	local chimed: { [number]: boolean } = {}
+	local slots: { [number]: number } = {} -- the plates' slots, this instance's: kept from refresh to refresh
 
 	local function snapshot(seams: Seams): WorkPropsRules.Snapshot
 		local snap = emptySnapshot()
@@ -384,7 +386,8 @@ function WorkProps.start(deps: Deps)
 		snap.cooks = cooksOf(deps, km, k, menu)
 		traysOf(seams, k, jobs, stations, snap, say)
 		snap.called = calledOf(deps.jobs)
-		snap.slots = slotsOf(snap, deps.jobs)
+		slots = slotsOf(snap, slots, deps.jobs)
+		snap.slots = slots
 		return snap
 	end
 
