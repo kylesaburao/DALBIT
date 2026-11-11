@@ -35,10 +35,11 @@
 --   decks.hype(player) -> boolean   the HYPE verb's path for the player's deck, HypeGap included; false when the player
 --                                 holds no deck or it is refused (DeckHooks.hype is the way in for other systems)
 --   decks.destroy()               the watches off
--- Hooks (Ctx.played, Ctx.padFired, both optional; Work.server forwards them to DeckHooks, where ServerScriptService.DalbitMix's
+-- Hooks (Ctx.played, Ctx.padFired, Ctx.stopped, all optional; Work.server forwards them to DeckHooks, where ServerScriptService.DalbitMix's
 -- MixSession binds): played(player, zone, key, start, mixed) on each track change of a zone while the player holds its deck
 -- (mixed is true when the deck's own pick started, the change ctx.done counts, false for a shuffle or a staff skip or pick;
--- never for a pause); padFired(player, zone, pad, at) when a pad is accepted, at the server time set on its attribute.
+-- never for a pause); padFired(player, zone, pad, at) when a pad is accepted, at the server time set on its attribute;
+-- stopped(player) once when a player who held a deck stops (clock-out, idle clock-out, the club taking the deck back, leaving).
 -- Types: Ctx, DeckView, Decks.
 -- ECLIPSE's deck (the seat chip, WorkConfig's EclipseDj) goes through the same Playlists.pick and Playlists.skip as the
 -- hall's: both zones play one track at a time on the zone's shared clock (Track and TrackStart on its player), and the
@@ -82,6 +83,7 @@ export type Ctx = {
 	out: (player: Player, line: string?) -> (), -- clocks the player out (WorkShifts.clockOut)
 	played: ((player: Player, zone: string, key: string, start: number, mixed: boolean) -> ())?,
 	padFired: ((player: Player, zone: string, pad: string, at: number) -> ())?,
+	stopped: ((player: Player) -> ())?,
 }
 export type DeckView = DeckRules.View
 export type Decks = {
@@ -244,6 +246,9 @@ function Decks.new(ctx: Ctx): Decks
 			d.token += 1
 			on[player] = nil
 			unfade(d)
+			if ctx.stopped ~= nil then
+				ctx.stopped(player)
+			end
 		end
 		ctx.club.release(player) -- a claim that never became a shift is given back too (no-op for anyone not holding it)
 	end

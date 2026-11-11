@@ -230,6 +230,7 @@ local decks = Decks.new({
 	end,
 	played = DeckHooks.played,
 	padFired = DeckHooks.padFired,
+	stopped = DeckHooks.stopped,
 })
 scope:add(DeckHooks.attach(decks))
 local host = WorkHost.new({ W = W, state = state, numberOf = jobs.numberOf, push = push, say = say, scope = scope })
