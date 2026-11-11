@@ -21,10 +21,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from seoul_below_plant_layout import (  # noqa: E402
-    AISLE, COLLAR_T, DECOR, FACE_SET, GAUGE, HANDLE, HEADER_R, KINDS, LED, LED_T, PIPE_R, PROUD, SEAM, STEM, fill,
-    frange, no_room,
+    AISLE, COLLAR_T, DECOR, FACE_SET, GAUGE, GLAZING, HANDLE, HEADER_R, KINDS, LED, LED_T, LIT, PIPE_R, PROUD, SEAM,
+    STEM, fill, frange, no_room,
 )
-from seoul_rows import FLAG_NO_SHADOW  # noqa: E402
 
 # ---------------------------------------------------------------------------------------------------- names
 WARNING_SIGN = ("고압 위험", "DANGER HIGH VOLTAGE")  # why= the transformer enclosures' warning plates
@@ -217,7 +216,7 @@ def cabinet(fit, p, bay, a, top):
     zm = top - CAB_METERS[2]
     for ak in (a + CAB_METERS[0] - CAB_METERS[1], a + CAB_METERS[0] + CAB_METERS[1]):
         fit.hcyl(p, ak, bay.b(-PROUD - GAUGE[1] / 2), zm, GAUGE[1], GAUGE[0], "hood", DECOR, yaw=90.0)
-        fit.hcyl(p, ak, bay.b(-PROUD - GAUGE[1] - LED_T / 2), zm, LED_T, GAUGE[0] - 2 * LED_T, "led", DECOR,
+        fit.hcyl(p, ak, bay.b(-PROUD - GAUGE[1] - LED_T / 2), zm, LED_T, GAUGE[0] - 2 * LED_T, "led", LIT,
                  yaw=90.0)
     zb, face = top - CAB_BUTTONS[1], bay.b(-PROUD - BUTTON[1] / 2)
     for k in range(BUTTONS):
@@ -247,11 +246,11 @@ def diagram_board(fit, bay):
     line = bay.b(-BOARD_LINE / 2)
     top = BOARD[3] + BOARD[2] * BOARD_BUS[0]
     drop = BOARD[2] * BOARD_FEED[1]
-    fit.box(p, a, line, top, BOARD[0] * BOARD_BUS[1], BOARD_LINE, BOARD_LINE, "led", DECOR)
+    fit.box(p, a, line, top, BOARD[0] * BOARD_BUS[1], BOARD_LINE, BOARD_LINE, "led", LIT)
     spread = BOARD[0] * BOARD_FEED[0]
     for i in range(FEEDERS):
         ai = a - spread / 2 + spread * i / (FEEDERS - 1)
-        fit.box(p, ai, line, top - drop, BOARD_LINE, BOARD_LINE, drop, "led", DECOR)
+        fit.box(p, ai, line, top - drop, BOARD_LINE, BOARD_LINE, drop, "led", LIT)
         fit.box(p, ai, bay.b(-BOARD_LINE - BOARD_LINE / 2), top - drop / 2, BREAKER, BOARD_LINE, BREAKER, "steel",
                 DECOR)
     fit.serve(p, a - BOARD[0] / 2, bay.front, a + BOARD[0] / 2, bay.front, 0, -bay.side)
@@ -632,7 +631,7 @@ def control_panel(fit, bay, name):
     fit.box(p, a, bay.b(PANEL[1] / 2), PLINTH_H, PANEL[0], PANEL[1], h - PLINTH_H, "steel")
     fit.front_door(p, a, bay, PLINTH_H, PANEL[0], h - PLINTH_H)
     fit.leds(p, a + PANEL_LEDS[0], bay, -PROUD, h - PANEL_LEDS[1], PANEL_LEDS[2])
-    fit.box(p, a + DISPLAY[0], bay.b(-PROUD - LED_T / 2), h - DISPLAY[1], DISPLAY[2], LED_T, DISPLAY[3], "led", DECOR)
+    fit.box(p, a + DISPLAY[0], bay.b(-PROUD - LED_T / 2), h - DISPLAY[1], DISPLAY[2], LED_T, DISPLAY[3], "led", LIT)
     fit.hcyl(p, a + ISOLATOR[0], bay.b(-PROUD - ISOLATOR[2] / 2), h - ISOLATOR[1], ISOLATOR[2], ISOLATOR[3], "hood",
              DECOR, yaw=90.0)
     fit.serve(p, a - PANEL[0] / 2, bay.front, a + PANEL[0] / 2, bay.front, 0, -bay.side)
@@ -778,7 +777,7 @@ def rack(fit, p, bay, a_face, facing, bi, h):
         zk = RACK_FOOT + k * unit
         fit.box(p, am, bi, zk, deep, inner, unit, "hood" if k % SERVER_STEEL else "steel")
         off = inner * RACK_FACE[0]
-        fit.box(p, a_face + facing * LED_T / 2, bi - s * off, zk + unit / 2 - LED / 2, LED_T, LED, LED, "led", DECOR)
+        fit.box(p, a_face + facing * LED_T / 2, bi - s * off, zk + unit / 2 - LED / 2, LED_T, LED, LED, "led", LIT)
         fit.box(p, a_face + facing * LED_T / 2, bi + s * off, zk + unit / 2 - LED / 4, LED_T, inner * RACK_FACE[1],
                 LED / 2, "grate", DECOR)
     fit.box(p, a_face + facing * (2 * LED_T + PROUD / 2), bi, RACK_FOOT, PROUD, RACK[0] - SEAM, h - 2 * RACK_FOOT,
@@ -814,7 +813,7 @@ def data_racks(fit, bay):
         p1, far = rack_row(fit, bay, lo + RACK[1], 1, count)
         p2, _ = rack_row(fit, bay, hi - RACK[1], -1, count)
         fit.box(p1, a, (bay.b(0) + far) / 2, h, gap + 2 * CONTAIN_LAP, abs(far - bay.b(0)), PROUD, "glass",
-                FLAG_NO_SHADOW)
+                GLAZING)
         fit.box(p1, a, bay.b(CONTAIN_HEADER[0]), h - CONTAIN_HEADER[2], gap, CONTAIN_HEADER[1], CONTAIN_HEADER[2],
                 "hood")
         for ar in (lo + RACK[1] / 2, hi - RACK[1] / 2):

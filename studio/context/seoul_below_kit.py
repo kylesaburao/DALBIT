@@ -42,8 +42,9 @@ API
     house.basement.<role>.<nnn> (group "basement", component the piece, placement the part's model's name).
 
 Ids, solids and decor
-    Structure (walls, slabs, columns, the services, as the house's I6) is flagged "s"; trim that only dresses a face
-    (casings, skirting, rings, bands of light, plates, trays, pipes) is decor "d", so it never blocks a player and the
+    Every part is locked (seoul_below_locks: LOCKED, DECOR_LOCKED, TRIM_LOCKED, re-exported here) but what gives light
+    (LIT: the glow strips, lenses and exit signs), so Studio's viewport never selects it. Trim that only dresses a face
+    (casings, skirting, rings, bands of light, plates, trays, pipes) is also decor, so it never blocks a player and the
     overlap check (solid parts only) holds without cutting trim round every joint. Decor still never shares a visible
     face with another part: each piece stands off its host.
 """
@@ -58,7 +59,8 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 from seoul_below_luau import LuauValues, luau_block, luau_fields, luau_string, read_text, strip_comments  # noqa: E402
 from seoul_below_overlap import OVERLAP_TOL, overlaps  # noqa: E402 (re-exported: the kit's API)
-from seoul_rows import FINISH_TONE_SEP, KEY_MODELS  # noqa: E402
+from seoul_below_locks import DECOR_LOCKED, LIT, LOCKED, TRIM_LOCKED  # noqa: E402 (re-exported: the kit's API)
+from seoul_rows import FINISH_TONE_SEP, FLAG_DECOR, FLAG_NO_SHADOW, FLAG_STRUCTURAL, KEY_MODELS  # noqa: E402
 
 
 # ---------------------------------------------------------------- names (one definition each)
@@ -79,8 +81,7 @@ DOOR_OPENING = "opening"
 DOOR_HEIGHT = "height"        # an opening door's clear height over the room's finished floor (optional)
 PLAIN_DOORS = frozenset((DOOR_LIFT, DOOR_OPENING))   # the kinds with no leaves and no casing
 DOCK_PASSAGE = "passage"   # the Dock record's key for its passage Room (the yard stair's, beside the ramp)
-FLAG_DECOR, FLAG_STRUCT, FLAG_NOSHADOW = "d", "s", "n"
-FLAGS_DECOR = FLAG_DECOR + FLAG_NOSHADOW
+FLAG_STRUCT, FLAG_NOSHADOW = FLAG_STRUCTURAL, FLAG_NO_SHADOW   # seoul_rows' letters, by the kit's names
 
 # Kit.Palette entries the basement may use (contract "The row writer"): FIN's values are checked against it.
 PALETTE_OK = frozenset((
@@ -131,7 +132,8 @@ FIN = _Frozen(
 )
 
 # ---------------------------------------------------------------- the Luau value reader (seoul_below_luau, re-exported)
-REEXPORTED = (LuauValues, luau_block, luau_fields, luau_string, read_text, strip_comments, OVERLAP_TOL, overlaps)
+REEXPORTED = (LuauValues, luau_block, luau_fields, luau_string, read_text, strip_comments, OVERLAP_TOL, overlaps,
+              LOCKED, DECOR_LOCKED, TRIM_LOCKED, LIT, FLAG_DECOR)
 CIRCULATION_PATH = os.path.join(REPO, "studio", "build", "Build", "Circulation.luau")
 VALUES = LuauValues()
 
@@ -419,17 +421,18 @@ def door(w, f, u, v, z, width, wall_yaw, *, model, double=False, swing=True, wal
     parts = []
     for k in (-1, 1):  # jamb linings, floor slab top to the opening's head
         parts.append(g.box(w, k * (half - cw / 2), 0, -ft, cw, t, top + ft, finish=FIN["steel"], model=model,
-                           meta=ids("jamb")))
+                           flags=LOCKED, meta=ids("jamb")))
     parts.append(g.box(w, 0, 0, H["DOOR_H"], clear, t, top - H["DOOR_H"], finish=FIN["steel"], model=model,
-                       meta=ids("head")))
-    parts.append(g.box(w, 0, 0, -ft, clear, t, ft, finish=FIN["trim"], model=model, meta=ids("threshold")))
+                       flags=LOCKED, meta=ids("head")))
+    parts.append(g.box(w, 0, 0, -ft, clear, t, ft, finish=FIN["trim"], model=model,
+                       flags=LOCKED, meta=ids("threshold")))
     cd = H["CASING_D"]
     for side in (-1, 1):  # casings on both faces: legs outside the opening, the head over them
         n = side * (t / 2 + cd / 2)
         for k in (-1, 1):
             parts.append(g.box(w, k * (half + cw / 2), n, 0, cw, cd, top, finish=FIN["trim"], model=model,
-                               flags=FLAG_DECOR, meta=ids("casing")))
-        parts.append(g.box(w, 0, n, top, width + 2 * cw, cd, cw, finish=FIN["trim"], model=model, flags=FLAG_DECOR,
+                               flags=DECOR_LOCKED, meta=ids("casing")))
+        parts.append(g.box(w, 0, n, top, width + 2 * cw, cd, cw, finish=FIN["trim"], model=model, flags=DECOR_LOCKED,
                            meta=ids("casing")))
     leaves = 2 if double else 1
     lw = clear / leaves
@@ -444,7 +447,8 @@ def _leaf(w, g, model, ids, hinge, out, lw, swing):
     lt, gap = H["DOOR_LEAF_T"], H["LEAF_GAP"]
     lm = w.model("Leaf", parent=model) if swing else model
     mid = hinge + out * lw / 2
-    parts = [g.box(w, mid, 0, gap, lw, lt, H["DOOR_H"] - gap, finish=FIN["hood"], model=lm, meta=ids("leaf"))]
+    parts = [g.box(w, mid, 0, gap, lw, lt, H["DOOR_H"] - gap, finish=FIN["hood"], model=lm,
+                   flags=LOCKED, meta=ids("leaf"))]
     leaf = parts[0]
     ht, kick = H["HARDWARE_T"], H["KICK_PLATE_DOOR"]
     inset = H["DOOR_PULL_IN"]
@@ -454,15 +458,15 @@ def _leaf(w, g, model, ids, hinge, out, lw, swing):
     for side in (-1, 1):
         face = side * lt / 2
         parts.append(g.box(w, mid, face + side * ht / 2, gap, lw - 2 * H["SEAM_W"], ht, kick, finish=FIN["trim"],
-                           model=lm, flags=FLAG_DECOR, meta=ids("kick")))
+                           model=lm, flags=DECOR_LOCKED, meta=ids("kick")))
         bar = face + side * (ps + pr)
         parts.append(g.vcyl(w, latch, bar, pz - pl / 2, pz + pl / 2, 2 * pr, finish=FIN["trim"], model=lm,
-                            flags=FLAG_DECOR, meta=ids("pull")))
+                            flags=DECOR_LOCKED, meta=ids("pull")))
         for k in (-1, 1):  # standoffs from the leaf face to the bar
             sz = pz + k * (pl / 2 - H["DOOR_PULL_IN"] / 2)
             so = face + side * ps / 2
             parts.append(g.cyl(w, latch, so, sz - pr, ps, 2 * pr, 2 * pr, finish=FIN["trim"], model=lm,
-                               flags=FLAG_DECOR, meta=ids("standoff"), yaw=90.0))
+                               flags=DECOR_LOCKED, meta=ids("standoff"), yaw=90.0))
     if swing:
         hx, hy = g.pt(hinge, 0)
         cx, cy = g.pt(mid, 0)
@@ -533,18 +537,18 @@ def glow_line(w, f, u0, v0, u1, v1, z, *, model, light_kind=None, every=None, me
     inner = L - 2 * ring
     for k in (-1, 1):  # lips along the run, the caps between them at its ends
         pu, pv = f.along(u0, v0, u1, v1, L / 2, k * (gw / 2 + ring / 2))
-        parts.append(f.box(w, pu, pv, z - dh, L, ring, dh, finish=FIN["hood"], model=model, flags=FLAGS_DECOR,
+        parts.append(f.box(w, pu, pv, z - dh, L, ring, dh, finish=FIN["hood"], model=model, flags=TRIM_LOCKED,
                            meta=ids("channel"), yaw=a))
     for s in (ring / 2, L - ring / 2):
         pu, pv = f.along(u0, v0, u1, v1, s)
-        parts.append(f.box(w, pu, pv, z - dh, ring, gw, dh, finish=FIN["hood"], model=model, flags=FLAGS_DECOR,
+        parts.append(f.box(w, pu, pv, z - dh, ring, gw, dh, finish=FIN["hood"], model=model, flags=TRIM_LOCKED,
                            meta=ids("channel"), yaw=a))
     n = 1 if every is None else max(1, int(round(inner / every)))
     seg = inner / n
     for i in range(n):
         pu, pv = f.along(u0, v0, u1, v1, ring + (i + 0.5) * seg)
         strip = f.box(w, pu, pv, z - H["DIFFUSER_T"], seg, gw, H["DIFFUSER_T"], finish=FIN["glow"], model=model,
-                      flags=FLAGS_DECOR, meta=ids("glow"), yaw=a)
+                      flags=LIT, meta=ids("glow"), yaw=a)
         parts.append(strip)
         if light_kind is not None:
             w.light(strip, "kit:" + light_kind, LIGHT_FACE_DOWN, 0, 0, 0, "")
@@ -567,10 +571,11 @@ def sign(w, f, u, v, z, face_yaw, ko, en, *, model, style=STYLE_PLATE, width=Non
         pw = H["SIGN_W"] if width is None else width
         ph = H["SIGN_LINE"] * H["SIGN_LEADING"] + H["SIGN_MARGIN"]  # one line and its share of the margin
         pt, finish, text = H["SIGN_T"], FIN["sign_plate"], FIN["sign_text"]
+    flags = LIT if style == STYLE_EXIT else TRIM_LOCKED   # an exit sign glows; a plate's lettering is no light
     g = sub_frame(f, u, v, face_yaw - 90.0)  # its u along the face, +v out of it (the plate's Front)
     parts = []
     for k, line in ((0, ko), (-1, en)):
-        p = g.box(w, 0, off + pt / 2, z + k * ph, pw, pt, ph, finish=finish, model=model, flags=FLAGS_DECOR,
+        p = g.box(w, 0, off + pt / 2, z + k * ph, pw, pt, ph, finish=finish, model=model, flags=flags,
                   meta=ids(style))
         w.sign(p, FACE_FRONT, line, H["SIGN_FONT"], text, style=style)
         parts.append(p)
@@ -591,7 +596,7 @@ def _hangers(w, f, ids, model, u0, v0, u1, v1, ztop, ceiling, o=0.0):
     for i in range(n):
         pu, pv = f.along(u0, v0, u1, v1, (i + 0.5) * L / n, o)
         parts.append(f.vcyl(w, pu, pv, ztop, ceiling, H["HANGER"], finish=FIN["steel"], model=model,
-                            flags=FLAG_DECOR, meta=ids("hanger")))
+                            flags=DECOR_LOCKED, meta=ids("hanger")))
     return parts
 
 
@@ -605,18 +610,18 @@ def cable_tray(w, f, u0, v0, u1, v1, z, *, model, ceiling=None, meta=0):
     parts = []
     for k in (-1, 1):
         pu, pv = f.along(u0, v0, u1, v1, L / 2, k * (tw / 2 - rt / 2))
-        parts.append(f.box(w, pu, pv, z, L, rt, rh, finish=FIN["steel"], model=model, flags=FLAG_DECOR,
+        parts.append(f.box(w, pu, pv, z, L, rt, rh, finish=FIN["steel"], model=model, flags=DECOR_LOCKED,
                            meta=ids("rail"), yaw=a))
         parts += _hangers(w, f, ids, model, u0, v0, u1, v1, z + rh, ceiling, k * (tw / 2 - rt / 2))
     n = max(2, int(L // H["TRAY_RUNG"]) + 1)
     for i in range(n):
         s = rt / 2 + i * (L - rt) / (n - 1)
         pu, pv = f.along(u0, v0, u1, v1, s)
-        parts.append(f.box(w, pu, pv, z, rt, tw - 2 * rt, rt, finish=FIN["steel"], model=model, flags=FLAG_DECOR,
+        parts.append(f.box(w, pu, pv, z, rt, tw - 2 * rt, rt, finish=FIN["steel"], model=model, flags=DECOR_LOCKED,
                            meta=ids("rung"), yaw=a))
     pu, pv = f.along(u0, v0, u1, v1, L / 2)
     parts.append(f.box(w, pu, pv, z + rt, L - 2 * rt, tw - 4 * rt, H["CABLE_H"], finish=FIN["black"], model=model,
-                       flags=FLAG_DECOR, meta=ids("cables"), yaw=a))
+                       flags=DECOR_LOCKED, meta=ids("cables"), yaw=a))
     return parts
 
 
@@ -625,7 +630,7 @@ def pipe_run(w, f, u0, v0, u1, v1, z, r, *, model, finish, ceiling=None, meta=0)
     proud, BRASS_LINE long) every PIPE_JOINT, and (given the ceiling's z) hanger rods to it. Decor. Returns parts."""
     ids = _Ids(w, "pipe", model, meta)
     L, a, (mu, mv) = f.run(u0, v0, u1, v1)
-    parts = [f.cyl(w, mu, mv, z - r, L, 2 * r, 2 * r, finish=finish, model=model, flags=FLAG_DECOR,
+    parts = [f.cyl(w, mu, mv, z - r, L, 2 * r, 2 * r, finish=finish, model=model, flags=DECOR_LOCKED,
                    meta=ids("pipe"), yaw=a)]
     cr, cl = r + H["RECESS"], H["BRASS_LINE"]
     n = int(L // H["PIPE_JOINT"])
@@ -633,7 +638,7 @@ def pipe_run(w, f, u0, v0, u1, v1, z, r, *, model, finish, ceiling=None, meta=0)
         s = i * L / (n + 1)
         pu, pv = f.along(u0, v0, u1, v1, s)
         parts.append(f.cyl(w, pu, pv, z - cr, cl, 2 * cr, 2 * cr, finish=FIN["grate"], model=model,
-                           flags=FLAG_DECOR, meta=ids("flange"), yaw=a))
+                           flags=DECOR_LOCKED, meta=ids("flange"), yaw=a))
     parts += _hangers(w, f, ids, model, u0, v0, u1, v1, z + r, ceiling)
     return parts
 
@@ -649,17 +654,19 @@ def drain_channel(w, f, u0, v0, u1, v1, z, width, *, model, meta=0):
     parts = []
     for k in (-1, 1):
         pu, pv = f.along(u0, v0, u1, v1, L / 2, k * (width / 2 - e / 2))
-        parts.append(f.box(w, pu, pv, z - ft, L, e, ft, finish=FIN["steel"], model=model, meta=ids("edge"), yaw=a))
+        parts.append(f.box(w, pu, pv, z - ft, L, e, ft, finish=FIN["steel"], model=model,
+                           flags=LOCKED, meta=ids("edge"), yaw=a))
     inner = width - 2 * e
     pu, pv = f.along(u0, v0, u1, v1, L / 2)
-    parts.append(f.box(w, pu, pv, z - ft, L, inner, bed, finish=FIN["black"], model=model, meta=ids("bed"), yaw=a))
+    parts.append(f.box(w, pu, pv, z - ft, L, inner, bed, finish=FIN["black"], model=model,
+                       flags=LOCKED, meta=ids("bed"), yaw=a))
     bars = max(1, int(inner // H["GRATE_PITCH"]))
     bh = ft - H["GRATE_DROP"] - bed
     for i in range(bars):
         o = -inner / 2 + (i + 0.5) * inner / bars
         pu, pv = f.along(u0, v0, u1, v1, L / 2, o)
         parts.append(f.box(w, pu, pv, z - ft + bed, L, H["GRATE_BAR"], bh, finish=FIN["grate"], model=model,
-                           flags=FLAG_DECOR, meta=ids("bar"), yaw=a))
+                           flags=DECOR_LOCKED, meta=ids("bar"), yaw=a))
     return parts
 
 
@@ -671,7 +678,7 @@ def column(w, f, u, v, z0, z1, size, *, model, meta=0):
                    meta=ids("column"))]
     ring = size + 2 * H["RECESS"]
     for zb in (z0 + H["CLAD_BASE_H"], z1 - H["CLAD_BASE_H"] - H["RING_H"]):
-        parts.append(f.box(w, u, v, zb, ring, ring, H["RING_H"], finish=FIN["trim"], model=model, flags=FLAG_DECOR,
+        parts.append(f.box(w, u, v, zb, ring, ring, H["RING_H"], finish=FIN["trim"], model=model, flags=DECOR_LOCKED,
                            meta=ids("ring")))
     return parts
 
@@ -696,9 +703,10 @@ def pallet_rack(w, f, u, v0, v1, levels, *, model, top, depth=None, bay=None, fa
     for v in ends:
         for k in (-1, 1):
             uk = u + k * (d / 2 - post / 2)
-            parts.append(f.box(w, uk, v, 0, post, post, post_h, finish=FIN["grate"], model=model, meta=ids("upright")))
+            parts.append(f.box(w, uk, v, 0, post, post, post_h, finish=FIN["grate"], model=model,
+                               flags=LOCKED, meta=ids("upright")))
             parts.append(f.box(w, uk, v, 0, 2 * post, 2 * post, H["RACK_FOOT_T"], finish=FIN["hood"], model=model,
-                               flags=FLAG_DECOR, meta=ids("foot")))
+                               flags=DECOR_LOCKED, meta=ids("foot")))
         parts += _rack_braces(w, f, model, ids, u, v, d, levels[0], post_h)
     slots = []
     for b in range(n):
@@ -707,13 +715,14 @@ def pallet_rack(w, f, u, v0, v1, levels, *, model, top, depth=None, bay=None, fa
         for zt in levels:
             for k in (-1, 1):
                 parts.append(f.box(w, u + k * (d / 2 - bt / 2), vm, zt - bh, bt, span, bh, finish=FIN["steel"],
-                                   model=model, meta=ids("beam")))
-            parts.append(f.box(w, u, vm, zt, d, span, dt, finish=FIN["grate"], model=model, meta=ids("deck")))
+                                   model=model, flags=LOCKED, meta=ids("beam")))
+            parts.append(f.box(w, u, vm, zt, d, span, dt, finish=FIN["grate"], model=model,
+                               flags=LOCKED, meta=ids("deck")))
             if facing != 0:
                 lt = H["HARDWARE_T"]
                 parts.append(f.box(w, u + facing * (d / 2 + lt / 2), vm, zt - bh / 2 - H["RACK_LABEL_H"] / 2, lt,
                                    H["RACK_LABEL_W"], H["RACK_LABEL_H"], finish=FIN["steel"], model=model,
-                                   flags=FLAG_DECOR, meta=ids("label")))
+                                   flags=DECOR_LOCKED, meta=ids("label")))
         floors = [0.0] + [zt + dt for zt in levels]
         roofs = [zt - bh for zt in levels] + [top]
         for lv, (z0, z1) in enumerate(zip(floors, roofs)):
@@ -726,7 +735,7 @@ def _rack_braces(w, f, model, ids, u, v, d, z0, z1):
     span, rise, bt = d - 2 * H["RACK_POST"], (z1 - z0) / 2, H["RACK_BRACE_T"]
     ang = math.degrees(math.atan2(rise, span))
     return [f.box(w, u, v, z0 + rise * (k + 0.5) - bt / 2, math.hypot(span, rise), bt, bt, finish=FIN["steel"],
-                  model=model, flags=FLAG_DECOR, meta=ids("brace"), pitch=sgn * ang)
+                  model=model, flags=DECOR_LOCKED, meta=ids("brace"), pitch=sgn * ang)
             for k, sgn in ((0, 1), (1, -1))]
 
 
@@ -734,7 +743,7 @@ def interior_zone(w, f, u0, v0, u1, v1, z0, z1, *, model, meta=0):
     """An invisible decor box over the rect from z0 to z1, registered as an interior zone (Kit.interior, LiftHall)."""
     ids = _Ids(w, "zone", model, meta)
     p = f.box(w, (u0 + u1) / 2, (v0 + v1) / 2, z0, abs(u1 - u0), abs(v1 - v0), z1 - z0, finish=FIN["glass"],
-              model=model, flags=FLAGS_DECOR, meta=ids("interior"))
+              model=model, flags=TRIM_LOCKED, meta=ids("interior"))
     if hasattr(w, "interior"):
         w.interior(p, INTERIOR_ENTRY)
     else:
@@ -902,7 +911,7 @@ def _room_wall(w, f, model, ids, side, g, doors, h, fin, meta):
             continue
         m, c = (a + b) / 2, g["face"] + into * sd / 2
         pu, pv, su, sv = (m, c, b - a, sd) if side[0] == "v" else (c, m, sd, b - a)
-        parts.append(f.box(w, pu, pv, 0, su, sv, sk, finish=fin["skirting"], model=model, flags=FLAG_DECOR,
+        parts.append(f.box(w, pu, pv, 0, su, sv, sk, finish=fin["skirting"], model=model, flags=DECOR_LOCKED,
                            meta=ids("skirting")))
     return parts
 

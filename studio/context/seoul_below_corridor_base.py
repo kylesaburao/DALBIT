@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """The corridor module's shared layer (brief 42 answers 23, 43 to 48; s5's fit-out contract; seoul_below_corridor.py
 is the module the fit-out calls): the layout keys and archive roles, every named value with its why, the name tables
-(wayfinding plates, keywords, element kinds, end states, flags), the sizes the corridors and risers build with (dims),
-the plan geometry helpers, right_wedge and the wall-slot search. Pure Python 3, stdlib only; not run by Rojo (.py).
-It imports no sibling module; seoul_below_corridor and seoul_below_corridor_risers import from it. Its warnings and
-errors, and those of the modules that import it, carry the corridor module's name (WHO); warnings carry WARN.
+(wayfinding plates, keywords, element kinds, end states, flags: SOLID, DECOR, TRIM, all locked), the sizes the
+corridors and risers build with (dims), the plan geometry helpers, right_wedge and the wall-slot search. Pure Python 3, stdlib only; not run by Rojo (.py).
+It imports no sibling module but seoul_below_locks (its flag sets); seoul_below_corridor and seoul_below_corridor_risers
+import from it. Its warnings and errors, and those of the modules that import it, carry the corridor module's name
+(WHO); warnings carry WARN.
 
 API (seoul_below_corridor's header has the module's whole API)
     dims(ctx, kit) -> Dims                  the sizes the corridor module builds with
@@ -20,6 +21,8 @@ import runpy
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from seoul_below_locks import DECOR_LOCKED, LOCKED, TRIM_LOCKED  # noqa: E402
 
 WHO = "seoul_below_corridor"
 
@@ -88,7 +91,8 @@ SIGN_OVER = 1.0                 # a fixture's sign: its pair's centre this far o
 
 FIN_ROLES = ("wall", "slab", "wall_dark", "floor", "ceiling", "skirting", "trim", "steel", "grate", "hood", "glass",
              "black")
-FLAG_STRUCT, FLAG_DECOR, FLAG_JOINT = "s", "d", "dn"
+# every corridor part is locked (seoul_below_locks): solid, decor trim, and small trim with no shadow
+SOLID, DECOR, TRIM = LOCKED, DECOR_LOCKED, TRIM_LOCKED
 
 # WAYFINDING (a destination key -> its plate words) is seoul_below_signs': one table with the rooms' words.
 COMPOUND_KO, COMPOUND_EN = "%s 구역", "COMPOUND %s"
