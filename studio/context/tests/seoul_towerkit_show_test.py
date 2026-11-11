@@ -38,7 +38,6 @@ LEG_Z = 2500.0                # two side-by-side rings at one height (SKY GATE's
 LEG_GAP = 200.0               # the legs' rings this far either side of the centre in plan
 LEG_WD = (100.0, 80.0)
 PATH_SPANS = ((0.0, 600.0), (700.0, 1300.0))   # each chamfer's two stacked paths (separate blocks), bottom first
-CHAMFER_SHORT = 47.0          # studs: SKY GATE's shortest chamfer line on the brief 60 plan
 PREFIX = "Show"
 _P = {c: i for i, c in enumerate(SR.FIELDS[SR.KEY_PARTS])}
 
@@ -266,7 +265,8 @@ def check_chamfer_samples() -> tuple[bool, str]:
     or an eave ring's samples changed by it (one a corner span, as check_ring_topology)."""
     poly = outline()
     p, n = chamfer_paths(poly, F.chamfered(CENTRE, FOOT_WD[0], FOOT_WD[1], CHAMFER, TURN))[0][0]
-    for length in (CHAMFER_SHORT, 2 * SH.CHAMFER_SAMPLE, PATH_SPANS[0][1] - PATH_SPANS[0][0]):
+    s = SH.CHAMFER_SAMPLE       # under one strip, exactly two, between two and three, and a block's chamfer
+    for length in (s / 2, 2 * s, 2 * s + s / 2, PATH_SPANS[0][1] - PATH_SPANS[0][0]):
         b = Built()
         top = (p[0], p[1], p[2] + length)
         rid = SH.show_line(b.sink, b.runs, V.SHOW_CHAMFER, [(p, n), (top, n)])
