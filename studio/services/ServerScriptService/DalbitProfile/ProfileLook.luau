@@ -9,7 +9,8 @@
 --     the slot's item changes or its Model is gone, removed when cleared. An item whose rig part is missing is tried
 --     again at the next call; a build that errors warns with the player and item.
 --
---   ProfileLook.new(d) -> Look          d: { Kit, Catalogue, ProfileParts }
+--   ProfileLook.new(d) -> Look          d: { Kit, Catalogue, ProfileParts, Meshes } (Meshes: ProfileMeshes.session(); a worn
+--                                       item built before its mesh template is ready stays parts until rebuilt)
 --   look.wear(player, s, v, fresh?)     the view's equips on the character; fresh rebuilds every one (a new character,
 --                                       or its appearance loaded)
 --   look.showTitle(player, s)           the title for s.title on the head, or none
@@ -22,7 +23,7 @@ local ProfileState = require("./ProfileState")
 
 local ProfileLook = {}
 
-export type Deps = { Kit: any, Catalogue: any, ProfileParts: any }
+export type Deps = { Kit: any, Catalogue: any, ProfileParts: any, Meshes: any }
 export type Look = {
 	wear: (player: Player, s: ProfileState.State, v: any, fresh: boolean?) -> (),
 	showTitle: (player: Player, s: ProfileState.State) -> (),
@@ -33,7 +34,7 @@ export type Look = {
 local NAME = table.freeze({ Head = "Head", Label = "Label", HeadSlot = "Head" })
 
 function ProfileLook.new(d: Deps): Look
-	local Kit, Catalogue, ProfileParts = d.Kit, d.Catalogue, d.ProfileParts
+	local Kit, Catalogue, ProfileParts, Meshes = d.Kit, d.Catalogue, d.ProfileParts, d.Meshes
 	local T = Kit.Profile.Title
 	-- the wearable slots (a rig part to weld to) in the catalogue's order, and those worn on the head (the title stands
 	-- over them)
@@ -127,7 +128,7 @@ function ProfileLook.new(d: Deps): Look
 		if want == nil or cur ~= nil then
 			return
 		end
-		local ok, model, top = pcall(ProfileParts.wear, character, want, Kit, Catalogue)
+		local ok, model, top = pcall(ProfileParts.wear, character, want, Kit, Catalogue, Meshes)
 		if ok and model ~= nil then
 			model.Parent = character
 			s.worn[slot] = { id = want, model = model, top = top }

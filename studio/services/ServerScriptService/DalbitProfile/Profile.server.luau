@@ -65,6 +65,7 @@ local NAME = table.freeze({
 	Rules = "ProfileRules",
 	Areas = "ProfileAreas",
 	Parts = "ProfileParts",
+	Meshes = "ProfileMeshes",
 	Flair = "ProfileFlair",
 	StoreRules = "StoreRules",
 	Head = "Head",
@@ -84,6 +85,7 @@ local folder = ReplicatedStorage:WaitForChild(C.Folder)
 local ProfileRules = require(folder:WaitForChild(NAME.Rules))
 local ProfileAreas = require(folder:WaitForChild(NAME.Areas))
 local ProfileParts = require(folder:WaitForChild(NAME.Parts))
+local ProfileMeshes = require(folder:WaitForChild(NAME.Meshes))
 local ProfileFlair = require(folder:WaitForChild(NAME.Flair))
 local StoreRules = require(folder:WaitForChild(NAME.StoreRules))
 local ProfileSaves = require("./ProfileSaves")
@@ -162,7 +164,8 @@ local sky = nil -- ReplicatedStorage.SkySync: the night count
 
 local states: { [Player]: ProfileState.State } = {}
 local say = SayOnce.new(warn) -- the warnings that can repeat: a MOON event for a player with no state here
-local look = ProfileLook.new({ Kit = Kit, Catalogue = Catalogue, ProfileParts = ProfileParts })
+local look =
+	ProfileLook.new({ Kit = Kit, Catalogue = Catalogue, ProfileParts = ProfileParts, Meshes = ProfileMeshes.session() })
 
 local function now(): number
 	return workspace:GetServerTimeNow()

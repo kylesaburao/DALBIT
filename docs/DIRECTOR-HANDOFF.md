@@ -33,6 +33,12 @@ and "Corrections and later answers", which supersede the items above them).
   (`docs/detail-notes/60-towers/lobbies/`, about a dozen user questions), lifts at any heading, look fixes; it reruns
   only the turns whose roots it touches.
 
+**Builder replacements in progress (2026-11-10, the user flagged b2 at 750k, b3 at 609k, b1 at 496k tokens):** the
+overlapped trial (docs/builders/README.md). Old builders wind down and write docs/builders/b1-gust.md, b2-towers.md,
+b3-needle.md; replacements: b1 a2c7f2db229a489bc (took over, file 10d1f29d), b2 a31ecfe3e59434cc2 (took over, file 48db7745), b3 a2085a2e8ebb0746a (took over, file 7b6bb99b1). On each
+old builder's final report, tell its replacement to re-read the file at that sha and take over, and give the others the
+new ids. The old ids below are never resumed after that.
+
 **Builders (fresh, started for brief 60).** They are not registered by name; the names b1, b2 and b3 point to the old,
 stopped builders. Always message by id; they reach me at "main".
 - **b1 (GUST), TestPlace, a1b81caae02d28765:**
