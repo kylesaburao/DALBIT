@@ -386,10 +386,10 @@ def _plate_rect(shoe: TIE.FaceShoe) -> WorldRect:
 def tie_shoes(ctx: Any, it: Interior) -> list[ShoeRect]:
     import seoul_stadium_wall_forks as FORKS   # lazily: its layout runs the roof's
 
-    def outline_at(z: float) -> list[Point2]:
+    def outlines_at(z: float) -> list[list[Point2]]:
         if not 0 <= z < it.block1_top:
             raise ValueError(f"seoul_tower_gust_interior: the tie reaches GUST at z {z:.2f}, off block 1")
-        return list(it.block1)
+        return [list(it.block1)]
 
     out = []
     for t in FORKS.layout(ctx).ties:
@@ -397,7 +397,7 @@ def tie_shoes(ctx: Any, it: Interior) -> list[ShoeRect]:
             if key != it.key:
                 continue
             line = t.pieces[0].lines[1] if end == 0 else t.pieces[-1].lines[0]
-            new = TIE.face_shoe(outline_at, line.at, line.out, line.up)
+            new = TIE.face_shoe(outlines_at, line.at, line.out, line.up)
             if new is None:
                 raise ValueError(f"seoul_tower_gust_interior: {t.key}'s tie end run meets no face of block 1")
             out.append(ShoeRect(t.key, new.s - old.s, _plate_rect(new)))
