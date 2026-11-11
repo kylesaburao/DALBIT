@@ -416,6 +416,11 @@ show the three stone towers round the drum from the arrival, from above and NEED
   - **The roof seat's slot check skips kit towers** (2026-11-11, b2): kit towers have no slot glass under the roof edge
     by design (the roof seats on the stone face), so `check_slot` skips them as `check_envelopes` already does; the
     kit's seat rules cover the seat. No geometry changes.
+- **No code-quality gate in this delivery (the user, 2026-11-11: "drop b2 code quality gate for pass 2").** b2 doesn't run
+  the code-quality gate before the train's merge, and lands it without `tools/land.sh`'s gate step. The gate runs in the
+  second pass instead: any count the train raised is fixed in code there and never rebaselined upward (CLAUDE.md "Gate
+  tampering is forbidden" stands for everyone else, and for the second pass). Until that pass lands, a gate failure on main
+  from the train's files is known, and gameplay's landings go through the director.
 
 ## Checks
 
