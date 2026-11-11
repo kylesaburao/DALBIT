@@ -221,6 +221,11 @@ show the three stone towers round the drum from the arrival, from above and NEED
   the 80 seal at 2,925 (2,885 to 2,965) overlaps the brackets hanging to 2,952 under the 2,970 band. The brackets are
   left out over the seal's width, so the seal reads as a plaque hung under the band, the skin cut behind it. The
   sample bay shows a seal hung this way under a bracketed band.
+- **More modern highrise, in balance** (the user, 2026-11-10, asked whether the stone monolith look was intended:
+  "Modern highrises, but I don't want it to every other tower. There should be a balance. Allow the current iteration
+  build to proceed, then we can discuss later"). The current design builds as specified; after the first whole-tower
+  captures the director discusses with the user how to shift toward a modern highrise without looking like the city's
+  other towers. The levers (the glass share, the pier width, the cyan lines) stay Kit values so the shift is cheap.
 - **The seals read left to right** (the user, on a capture of NEEDLE's seal, "this doesn't seem right", then "Left to
   right"): 바늘 and 바람 read as written, 바 on the left; 하늘문 sets 하늘 on top and 문 below, centred. The glyphs are
   redrawn on a proper grid: every jamo whole and legible (늘's ㄴ, ㅡ and ㄹ distinct; ㅂ and ㅏ apart), gaps at least as
