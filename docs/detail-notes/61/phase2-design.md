@@ -26,7 +26,7 @@ mb1 branches read: `mb1-work`, `mb1-dj` (DecksHud, DecksFx), not main.
    player holds it). `DeckRules` has no crossfade (a NEXT is a cut, `NextLead` = `PressLead` + `NextLoad`), so MIX needs
    none on either deck.
 
-## MIX (DJ): the ECLIPSE deck and the hall deck (the stadium stays NPC-only)
+## MIX (DJ): the ECLIPSE deck and the hall deck (a stadium player DJ is undecided)
 
 **Where it runs.** Two decks, one rule set (`MixRules`), each with its own beat and crowd source:
 - **ECLIPSE** (mb1's ECLIPSE chip, post `DJ_CLUB`): the beat comes from the existing ECLIPSE analyses in `TrackData.luau`
