@@ -9,7 +9,8 @@
 --   jobs.start(player, chip, entry)  the player works chip (WorkRules.chips' copy) as roster entry (nil for a seat chip):
 --                           its role, its zones (WorkRules.zonesOf: none for an entry that works no queue), its pickup and
 --                           its post's stand, where the house's NPC worked (StaffBus.postOf)
---   jobs.stop(player)       the job in hand goes back open (Service.giveBack); the player's offers end
+--   jobs.stop(player)       the job in hand goes back open (Service.giveBack); the player's offers end; the front roles'
+--                           claims (ctx.front) given up
 --   jobs.step(now)          every WorkConfig.Tick with os.clock(): a job dropped meanwhile (its party left) leaves the hand;
 --                           one not stepped on for HoldSeconds goes back open with the line Released (decision 4,
 --                           WorkRules.stale); the cover (an open ticket job older than CoverSeconds that only held entries
@@ -89,11 +90,13 @@ function Jobs.new(ctx: JobTypes.Ctx): Jobs
 			p.desk = p.counter
 		end
 		env.players[player] = p
+		ctx.front.start(p)
 	end
 
 	local function stop(player: Player)
 		local p = env.players[player]
 		env.players[player] = nil
+		ctx.front.stop(player)
 		local _, q = JobOffers.queueOf(env)
 		if p ~= nil and q ~= nil then
 			Service.giveBack(q, player)
@@ -147,6 +150,7 @@ function Jobs.new(ctx: JobTypes.Ctx): Jobs
 	end
 
 	local function step(now: number)
+		ctx.front.step(now)
 		local k, q = JobOffers.queueOf(env)
 		if k == nil or q == nil then
 			return

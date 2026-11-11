@@ -6,6 +6,7 @@
 --
 --   FrontConfig.build(kit, plan) -> Front   the frozen section WorkConfig.build puts at Config.Front. kit is the Palette
 --       finishes it reads and plan the AVATAR_H and the places' rects { x0, y0, x1, y1 } (FrontKit and FrontPlan below)
+--   FrontConfig.Gate    the kinds of job the gaps rate-limit (Coat, Wave, Welcome, Drop)
 -- Types: Front, Places, FrontKit, FrontPlan.
 export type Rect = { number }
 export type Finish = unknown
@@ -15,14 +16,21 @@ export type Places = {
 	Stand: string,
 	Ledge: string,
 	Bar: string,
+	BarFront: string,
 	Console: string,
 }
 export type Front = {
 	Places: Places,
-	Gap: { Coat: number, Wave: number, Welcome: number, Drop: number },
+	Gap: { [string]: number },
 	AutoSeconds: number,
 	CoatOneIn: number,
 	BarOneIn: number,
+	BarPlace: string,
+	BarClass: string,
+	BarSkip: { string },
+	BarChip: string,
+	DropPad: string,
+	PadSeparator: string,
 	DropBeats: number,
 	StandOff: number,
 	Rail: {
@@ -39,18 +47,22 @@ export type Front = {
 		Reach: number,
 		RailFinish: Finish,
 		CoatFinish: Finish,
-		TicketFinish: Finish,
-		Names: { Rail: string, Coat: string, Ticket: string, Give: string, Return: string },
+		TicketMargin: number,
+		Names: { Rail: string, Body: string, Coat: string, Ticket: string, Give: string, Return: string },
 		Words: { Give: string, Return: string, Object: string },
 		TicketFormat: string,
 	},
 	Lines: { Welcome: string, Colleague: string },
 	Words: { [string]: string },
 }
-export type FrontKit = { Palette: { Brass: Finish, Ceramic: Finish, Hood: Finish } }
+export type FrontKit = { Palette: { Brass: Finish, Hood: Finish } }
 export type FrontPlan = { AVATAR_H: number }
 
 local FrontConfig = {}
+
+-- the kinds of job the gaps rate-limit, the keys of Front.Gap
+FrontConfig.Gate = table.freeze({ Coat = "Coat", Wave = "Wave", Welcome = "Welcome", Drop = "Drop" })
+local Gate = FrontConfig.Gate
 
 function FrontConfig.build(kit: FrontKit, plan: FrontPlan): Front
 	local front: Front = {
@@ -62,11 +74,12 @@ function FrontConfig.build(kit: FrontKit, plan: FrontPlan): Front
 			Stand = "VIP_HOST_STAND",
 			Ledge = "VIP_LEDGE",
 			Bar = "SERVICE_BAR",
+			BarFront = "SERVICE_FRONT", -- the plan x the bar's public side stands from
 			Console = "DJ_CONSOLE",
 		},
 		-- at most one job of each kind per Gap seconds per player on the chip: a coat arrival, a wave in, a welcome, a drop.
 		-- A minute keeps the front roles inside the pay band the floor roles set; a drop is a phrase's rarer act
-		Gap = { Coat = 60, Wave = 60, Welcome = 60, Drop = 120 },
+		Gap = { [Gate.Coat] = 60, [Gate.Wave] = 60, [Gate.Welcome] = 60, [Gate.Drop] = 120 },
 		-- how long a guest waits at the counter or the podium before it walks on by itself, so nothing ever stalls (the
 		-- brief's twenty seconds for WAVE IN; the coat counter's wait is the same)
 		AutoSeconds = 20,
@@ -74,6 +87,14 @@ function FrontConfig.build(kit: FrontKit, plan: FrontPlan): Front
 		-- BarOneIn walks to the bar and orders (the brief's one in twenty)
 		CoatOneIn = 3,
 		BarOneIn = 20,
+		-- the ECLIPSE list a club guest orders from: MenuData's drinks served at ECLIPSE, but the champagne tower, which is
+		-- a booth's order
+		BarPlace = "Eclipse",
+		BarClass = "Drink",
+		BarSkip = { "ChampagneTower" },
+		BarChip = "EclipseBar", -- the ECLIPSE bar chip (a WorkConfig.Chips id): its player tends the club bar
+		PadSeparator = "_", -- between the zone and the pad in the music's per-pad attribute (SoundSync's, as the decks write it)
+		DropPad = "Riser", -- the DECKS pad (WorkConfig.Decks.Pads) whose landing on a phrase start is a drop
 		-- a RISER lands on a phrase start when the pad's end is within this many beats of it
 		DropBeats = 1,
 		-- a guest's standing place in front of a counter or podium, studs off its rect's edge
@@ -92,9 +113,10 @@ function FrontConfig.build(kit: FrontKit, plan: FrontPlan): Front
 			Reach = 8, -- the GIVE and RETURN prompts' reach, a station's
 			RailFinish = kit.Palette.Brass,
 			CoatFinish = kit.Palette.Hood,
-			TicketFinish = kit.Palette.Ceramic,
+			TicketMargin = 0.1, -- the number's margin inside its tag, a share of the tag
 			Names = {
 				Rail = "Rail",
+				Body = "Body",
 				Coat = "Coat_%d",
 				Ticket = "Ticket_%d",
 				Give = "GiveCoatPrompt",
@@ -111,10 +133,7 @@ function FrontConfig.build(kit: FrontKit, plan: FrontPlan): Front
 			ReturnCoat = "RETURN COAT",
 			GiveCoat = "GIVE COAT",
 			WaveIn = "WAVE IN",
-			HoldBack = "HOLD BACK",
 			Welcome = "WELCOME",
-			SeatVip = "SEAT VIP",
-			PourTower = "POUR TOWER",
 			Drop = "DROP",
 		},
 	}

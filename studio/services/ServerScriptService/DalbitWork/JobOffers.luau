@@ -3,7 +3,8 @@
 -- queue's open jobs, the player's held job and the places of the house: JobRules.offers decides, this gathers the
 -- state. ModuleScript at ServerScriptService.DalbitWork.JobOffers.
 --
---   JobOffers.offers(env, p) -> { Offer }   the prompts to show the player now ({} while the house is not running)
+--   JobOffers.offers(env, p) -> { Offer }   the prompts to show the player now: the front roles' first, then the kitchen's
+--                                           (none while the house is not running)
 --   JobOffers.queueOf(env) -> (Kitchen?, queue?)   the kitchen and its service queue (FoodBus.kitchen), nil off the house
 -- Offer is JobRules.Offer.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -54,7 +55,7 @@ local function openOf(
 	return any, glow
 end
 
-function JobOffers.offers(env: JobTypes.Env, p: JobTypes.PlayerJob): { JobRules.Offer }
+local function kitchenOffers(env: JobTypes.Env, p: JobTypes.PlayerJob): { JobRules.Offer }
 	local ctx = env.ctx
 	local k, q = JobOffers.queueOf(env)
 	if k == nil or q == nil then
@@ -89,6 +90,18 @@ function JobOffers.offers(env: JobTypes.Env, p: JobTypes.PlayerJob): { JobRules.
 		end,
 	}
 	return JobRules.offers({ verbs = p.verbs, job = p.job, cook = p.cook, open = open, glow = glow, at = at }, ctx.W)
+end
+
+-- the front roles' prompts (FrontJobs: no kitchen needed), then the kitchen's
+function JobOffers.offers(env: JobTypes.Env, p: JobTypes.PlayerJob): { JobRules.Offer }
+	local out: { JobRules.Offer } = {}
+	for _, o in env.ctx.front.offers(p) do
+		table.insert(out, o)
+	end
+	for _, o in kitchenOffers(env, p) do
+		table.insert(out, o)
+	end
+	return out
 end
 
 return JobOffers

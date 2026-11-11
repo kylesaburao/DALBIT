@@ -42,6 +42,40 @@ test("one in n is a keyed unit under 1/n: every arrival would stop otherwise", f
 	eq(FrontRules.oneIn(0.99, 1), true, "n of 1 is every one")
 end)
 
+test(
+	"the keyed unit stays in [0, 1) and one in n of the first draws pass: a unit outside would never or always stop",
+	function()
+		local hits = 0
+		for n = 1, 100 do
+			local u = FrontRules.unit(n)
+			eq(u >= 0 and u < 1, true)
+			if FrontRules.oneIn(u, 5) then
+				hits += 1
+			end
+		end
+		eq(hits >= 15 and hits <= 25, true, "about one in five of a hundred")
+	end
+)
+
+test("the bar's list is the drinks served at the place, minus the skipped: the tower is a booth's order", function()
+	local items = {
+		{ key = "Eclipse", class = "Drink", places = { "Grill", "Eclipse" } },
+		{ key = "ChampagneTower", class = "Drink", places = { "Eclipse" } },
+		{ key = "Soju", class = "Drink", places = { "Grill" } },
+		{ key = "Banchan", class = "Banchan", places = { "Eclipse" } },
+		{ key = "Beer", class = "Drink", places = { "Eclipse" } },
+	}
+	local list = FrontRules.drinks(items, "Eclipse", "Drink", { "ChampagneTower" })
+	eq(table.concat(list, ","), "Beer,Eclipse")
+end)
+
+test("a point is on the ledge inside its rect, edges included: a guest a stud off must not be welcomed", function()
+	local rect = { 166, 82, 206, 126 }
+	eq(FrontRules.inRect(rect, 166, 126), true)
+	eq(FrontRules.inRect(rect, 165.9, 100), false)
+	eq(FrontRules.inRect(rect, 190, 126.1), false)
+end)
+
 test("the rail hangs coats on the first free hook with rising tickets and refuses a second for one owner", function()
 	local rail = FrontRules.newRail(3)
 	local a = FrontRules.hang(rail, "a", 99)
@@ -132,14 +166,14 @@ test("a RISER drops when its end is within tolerance of a phrase start", functio
 end)
 
 test("the front config names every front verb with a word and keeps the gaps the brief states", function()
-	local kit = { Palette = { Brass = 1, Ceramic = 2, Hood = 3 } }
+	local kit = { Palette = { Brass = 1, Hood = 3 } }
 	local f = FrontConfig.build(kit, { AVATAR_H = 5.5 })
-	eq(f.Gap.Coat, 60)
-	eq(f.Gap.Wave, 60)
-	eq(f.Gap.Drop, 120)
+	eq(f.Gap[FrontConfig.Gate.Coat], 60)
+	eq(f.Gap[FrontConfig.Gate.Wave], 60)
+	eq(f.Gap[FrontConfig.Gate.Drop], 120)
 	eq(f.AutoSeconds, 20)
 	eq(f.BarOneIn, 20)
-	for _, name in { Offer.TakeCoat, Offer.ReturnCoat, Offer.WaveIn, Offer.HoldBack, Offer.Welcome, Offer.SeatVip, Offer.PourTower } do
+	for _, name in { Offer.TakeCoat, Offer.ReturnCoat, Offer.WaveIn, Offer.Welcome } do
 		eq(type(f.Words[name]), "string", name)
 	end
 	eq(f.Words[WorkNames.Verb.GiveCoat], "GIVE COAT")

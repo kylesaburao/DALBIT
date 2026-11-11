@@ -1,12 +1,17 @@
 --!strict
 -- The front roles' jobs as rules (brief 61 item 44): the coat rail's book, the waiting guests' queue, the one-per-gap gate,
 -- the keyed one-in-N pick, the ledge's newcomers and the front offers. Pure Luau on plain values, no game access; its only
--- require is WorkNames, so the offline tests drive it (studio/services/ReplicatedStorage/DalbitWork/tests/front.luau).
+-- requires are WorkNames and JobRules, so the offline tests drive it (studio/services/ReplicatedStorage/DalbitWork/tests/front.luau).
 -- ModuleScript at ReplicatedStorage.DalbitWork.FrontRules.
 --
 --   FrontRules.allow(last, now, gap) -> boolean   a job of a kind that last happened at last (nil: never) may happen at now
 --                                           when gap seconds have passed; a clock gone back allows nothing
 --   FrontRules.oneIn(unit, n) -> boolean    a keyed draw unit in [0, 1) is the one in n; n below 1 is every one
+--   FrontRules.unit(n) -> number           the n-th value of a fixed low-discrepancy sequence in [0, 1): a keyed draw that takes
+--                                           nothing from any Random, so the same night draws the same
+--   FrontRules.drinks(items, place, class, skip) -> { string }  the keys of items (MenuData's: key, class, places) of class
+--                                           served at place, but those in skip, sorted
+--   FrontRules.inRect(rect, x, y) -> boolean  the plan point (x, y) is in the plan rect { x0, y0, x1, y1 }, edges included
 --   FrontRules.newRail(slots) -> Rail       an empty rail of slots hooks
 --   FrontRules.hang(rail, owner, wrap) -> Coat?   owner's coat on the first free hook, with the next ticket number (1 to
 --                                           wrap, then again); nil when the rail is full or the owner's coat hangs already
@@ -24,17 +29,21 @@
 --   FrontRules.offers(s) -> { Offer }       the front prompts: s = { verbs (the chip's, a set of WorkNames.Verb), ready (a set
 --                                           of WorkNames.Offer names a guest is waiting for), at = each offer's place }
 --                                           each { id, verb, at } for a ready verb the chip has, in a panel's order
--- Types: Rail, Coat, Queue, Offer, OfferState.
+-- Types: Rail, Coat, Queue, Offer (JobRules.Offer), Item (a MenuData item's key, class and places), OfferState.
+local JobRules = require("./JobRules")
 local WorkNames = require("./WorkNames")
 
 local Offer = WorkNames.Offer
 
 local FrontRules = {}
 
+local GOLDEN = 0.6180339887498949 -- the conjugate of the golden ratio: n * GOLDEN mod 1 spreads evenly whatever n counts to
+
 export type Coat = { slot: number, ticket: number, owner: any }
 export type Rail = { slots: number, hooks: { [number]: Coat }, issued: number }
 export type Queue = { ids: { any }, since: { [any]: number } }
-export type Offer = { id: string, verb: string, at: any }
+export type Offer = JobRules.Offer
+export type Item = { key: string, class: string, places: { string } }
 export type OfferState = {
 	verbs: { [string]: boolean },
 	ready: { [string]: boolean },
@@ -46,10 +55,7 @@ local ORDER: { string } = {
 	Offer.TakeCoat,
 	Offer.ReturnCoat,
 	Offer.WaveIn,
-	Offer.HoldBack,
 	Offer.Welcome,
-	Offer.SeatVip,
-	Offer.PourTower,
 }
 
 function FrontRules.allow(last: number?, now: number, gap: number): boolean
@@ -58,6 +64,25 @@ end
 
 function FrontRules.oneIn(unit: number, n: number): boolean
 	return n <= 1 or unit < 1 / n
+end
+
+function FrontRules.unit(n: number): number
+	return (n * GOLDEN) % 1
+end
+
+function FrontRules.drinks(items: { Item }, place: string, class: string, skip: { string }): { string }
+	local out: { string } = {}
+	for _, item in items do
+		if item.class == class and table.find(item.places, place) ~= nil and table.find(skip, item.key) == nil then
+			table.insert(out, item.key)
+		end
+	end
+	table.sort(out)
+	return out
+end
+
+function FrontRules.inRect(rect: { number }, x: number, y: number): boolean
+	return x >= rect[1] and x <= rect[3] and y >= rect[2] and y <= rect[4]
 end
 
 function FrontRules.newRail(slots: number): Rail

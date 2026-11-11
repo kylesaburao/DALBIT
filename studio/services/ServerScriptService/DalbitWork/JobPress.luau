@@ -25,23 +25,16 @@ local JobRules = require(ReplicatedStorage.DalbitWork.JobRules)
 local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
 local JobOffers = require("./JobOffers")
 local JobTypes = require("./JobTypes")
+local PlayerBody = require("./PlayerBody")
 local WorkPaths = require("./WorkPaths")
 
 local Kind, Verb, Offer, Request = WorkNames.Kind, WorkNames.Verb, WorkNames.Offer, WorkNames.Request
 local ASSET_URI = "rbxassetid://" -- an uploaded asset's content URI, before its id
-local NO_ASSET = 0 -- a Kit.Npc.Anim id not uploaded yet
 
 local JobPress = {}
 
-local function rootOf(player: Player): BasePart?
-	local humanoid = if player.Character ~= nil
-		then player.Character:FindFirstChildOfClass(WorkPaths.Class.Humanoid)
-		else nil
-	return if humanoid ~= nil and humanoid:IsA("Humanoid") then humanoid.RootPart else nil
-end
-
 local function inReach(env: JobTypes.Env, player: Player, at: Vector3?): boolean
-	local root = rootOf(player)
+	local root = PlayerBody.rootOf(player)
 	local W = env.ctx.W
 	return at ~= nil and root ~= nil and (root.Position - at).Magnitude <= W.StationReach + W.ReachSlack
 end
@@ -83,26 +76,7 @@ end
 
 -- the bow on the player's own body (the house's line over their head is StaffBus.greet's)
 local function bow(env: JobTypes.Env, player: Player)
-	local id = env.ctx.Kit.Npc.Anim.Bow
-	local humanoid = if player.Character ~= nil
-		then player.Character:FindFirstChildOfClass(WorkPaths.Class.Humanoid)
-		else nil
-	local animator = if humanoid ~= nil then humanoid:FindFirstChildOfClass(WorkPaths.Class.Animator) else nil
-	if animator == nil or not animator:IsA("Animator") or id == NO_ASSET then
-		return
-	end
-	local anim = Instance.new("Animation")
-	anim.AnimationId = ASSET_URI .. id
-	local ok, track = pcall(function(): AnimationTrack
-		return animator:LoadAnimation(anim)
-	end)
-	if ok then
-		track.Priority = Enum.AnimationPriority.Action
-		track.Looped = false
-		track:Play()
-	else
-		env.ctx.say("bow", "DalbitWork.JobPress: the bow did not load: " .. tostring(track))
-	end
+	PlayerBody.bow(player, env.ctx.Kit.Npc.Anim.Bow, env.ctx.say)
 end
 
 local function bell(env: JobTypes.Env)
@@ -175,6 +149,12 @@ local function press(
 	elseif verb == Offer.Deliver then
 		finish(env, p, q, Verb.Carry)
 	elseif verb == Offer.Mix then
+		-- an NPC guest waiting at ECLIPSE's bar is served before the kitchen's lane (FrontJobs)
+		local order = if p.job == nil then ctx.front.claimOrder(p.player) else nil
+		if order ~= nil then
+			p.mix = { drink = order, order = true }
+			return
+		end
 		if p.job == nil then
 			take(env, p, q, Kind.Plate)
 		end
@@ -210,6 +190,12 @@ local function validTaps(env: JobTypes.Env, taps: unknown): boolean
 end
 
 local function doPress(env: JobTypes.Env, p: JobTypes.PlayerJob, offerVerb: unknown, offerId: unknown): boolean
+	local front = env.ctx.front.press(p, offerId, offerVerb, function(at: Vector3): boolean
+		return inReach(env, p.player, at)
+	end)
+	if front ~= nil then
+		return front
+	end
 	local k, q = JobOffers.queueOf(env)
 	if k == nil or q == nil then
 		return false
@@ -300,6 +286,14 @@ local function doMix(env: JobTypes.Env, p: JobTypes.PlayerJob, taps: unknown, me
 		local number = env.stations.numberOf(t.key)
 		finish(env, p, q, Verb.Mix)
 		p.result = { dish = drink, look = look, table = number, untilAt = untilAt }
+	elseif p.mix.order == true and p.mix.drink ~= nil then
+		-- a guest at the bar's drink: made as the kitchen's, served, and the job paid as a MIX
+		local drink = p.mix.drink
+		local look = JobRules.mix(drink, list, method, W)
+		p.mix = nil
+		env.ctx.front.served(p.player)
+		env.ctx.done(p.player, Verb.Mix)
+		p.result = { dish = drink, look = look, untilAt = untilAt }
 	else
 		local dish, look = JobRules.named(list, method, W)
 		p.mix = nil
@@ -322,6 +316,9 @@ function JobPress.request(env: JobTypes.Env, player: Player, verb: string, a: un
 	elseif verb == Request.Mix then
 		return doMix(env, p, a, b)
 	elseif verb == Request.Close then
+		if p.mix ~= nil and p.mix.order == true then
+			env.ctx.front.release(p.player)
+		end
 		p.mix = nil
 		return true
 	end

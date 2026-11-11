@@ -16,6 +16,7 @@
 -- ClubDance (startDance); the drop listener (listenDrops); the crowd level (ClubLifeLevel.bind); then the cast (its
 -- looks drawn, Hina and the B2B's controller, the drop signal's loop, the pit's dancers, the VIP floor's) and the
 -- level's extras (ClubLifeLevel.extras).
+-- ECLIPSE's run also fills ClubFront.beatOf (its shared beat source's phrase starts), emptied when the Script goes.
 -- Owns no state: each venue's is its ClubLifeState.
 -- Mirror of studio/club/ClubLifeVenues.luau in the project folder.
 local D = require("./ClubLifeDeps")
@@ -27,6 +28,7 @@ local Setup = require("./ClubLifeSetup")
 local Music = require("./ClubLifeMusic")
 local Spawn = require("./ClubLifeSpawn")
 local Level = require("./ClubLifeLevel")
+local ClubFront = require("./ClubFront")
 local VenueStage = require("./VenueStage")
 
 local Kit, ClubSpots, VenueNames = D.Kit, D.ClubSpots, D.VenueNames
@@ -65,6 +67,17 @@ function ClubLifeVenues.eclipse(): (S?, string?)
 	return stateOf(Kit.ShowVenues[VenueNames.Default], { N.Inst.Lower, N.Inst.Eclipse })
 end
 
+-- the front roles' seam (ClubFront.beatOf): a track's phrase starts and tempo from the venue's shared beat source
+local function offerBeat(S: S)
+	ClubFront.beatOf = function(key: string): ClubFront.Beat?
+		local track = S.beatSource:track(key)
+		if track == nil then
+			return nil
+		end
+		return { phrases = D.ClubBeat.phrases(track), bpm = track.bpm }
+	end
+end
+
 -- one venue's crowd, in ClubLife's startup order
 local function run(S: S, owner: Script)
 	Setup.publish(S, owner)
@@ -73,9 +86,11 @@ local function run(S: S, owner: Script)
 	table.insert(
 		S.connections,
 		owner.Destroying:Connect(function()
+			ClubFront.beatOf = nil
 			Setup.teardown(S)
 		end)
 	)
+	offerBeat(S)
 	Setup.findBuilding(S)
 	Setup.startDance(S)
 	Setup.listenDrops(S)
