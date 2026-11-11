@@ -40,9 +40,9 @@
 -- shorter way round the day); a client that joins during an ease starts it from the look at CueFrom.
 -- Each group of values is set on the instance of its name's class, the Lighting service or Lighting's first child
 -- of that class, through SkyProps' typed accessor for each property; an instance that is missing is left alone.
--- Each time SkySync is read, every key's and the rain's properties must have an accessor in SkyProps, or it errors
--- naming the property. A property the rain changes that no key sets would rest at the instance's own value, read
--- before the first write.
+-- Each time SkySync is read, every key's, the rain's, the weather's and each interior entry's Scale's properties must
+-- have an accessor in SkyProps, or it errors naming the property. A property the rain or an interior's Scale changes
+-- that no key sets rests at the instance's own value, read before the first write.
 -- It updates every UpdateInterval seconds, and every frame while an ease runs, the camera moves between the
 -- floors or an interior's ease runs. SkySync's values are read again after any of its attributes changes.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitSky.SkyCycle. Mirror of studio/sky/client/SkyCycle.client.luau in
