@@ -133,6 +133,10 @@ MOONLIGHT is on 34872 (main) only. The scratch places are described in
 
 ## The director: serving
 
+`tools/director/places.sh` does all of this: `serve <ports>` (34872 also starts the auto-pull), `move <port> <sha>`
+(the folder check, the project-file check, the detach and the HTTP check), `status` and `stop`. Its table is the one
+source for ports, checkouts and placeIds. The steps it runs:
+
 1. Run `rojo serve default.project.json` from the main checkout, in the
    background. Check it with `curl -s localhost:34872/api/rojo`.
 2. Run the auto-pull loop in the background in the main checkout, so a
