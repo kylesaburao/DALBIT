@@ -27,6 +27,7 @@ export type Decks = {
 	release: (self: Decks, endsAt: number) -> (),
 	endsAt: (self: Decks, deckId: string) -> number?,
 	louder: (self: Decks) -> string?,
+	trackOf: (self: Decks, deckId: string) -> string?, -- the track key loaded on a deck, nil when empty
 	destroy: (self: Decks) -> (),
 }
 export type Hooks = {
@@ -65,6 +66,7 @@ export type Ctx = {
 	heldDeck: string?,
 	result: MixLineView.Result?,
 	notices: { [number]: MixLineView.Result },
+	played: { string }, -- the track keys that were on air this turn, in order (the strip's Played)
 	sets: { [number]: MixLineView.Result }, -- a finished turn's set word by player, until its endsAt
 }
 

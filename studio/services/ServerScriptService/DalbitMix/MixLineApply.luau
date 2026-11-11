@@ -202,7 +202,7 @@ local function onTurnEnd(ctx: Ctx, event: Event, now: number, more: { Event })
 			unseat(ctx, id, shiftOutcome(ctx, event.outcome))
 		end
 	end
-	ctx.ratings, ctx.jobs = {}, {}
+	ctx.ratings, ctx.jobs, ctx.played = {}, {}, {}
 	if event.carryOn == true then
 		for _, id in members do
 			if renewed[id] ~= true then

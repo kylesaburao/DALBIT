@@ -27,6 +27,7 @@ local function writeStrip(config: Instance, strip: MixLineView.Strip)
 	write(config, Strip.VoteEndsAt, strip.voteEndsAt)
 	write(config, Strip.Result, strip.result)
 	write(config, Strip.ResultEndsAt, strip.resultEndsAt)
+	write(config, Strip.Played, strip.played)
 end
 
 local function writeMine(player: Instance, mine: MixLineView.Mine?)

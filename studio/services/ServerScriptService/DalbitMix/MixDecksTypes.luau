@@ -95,6 +95,7 @@ export type Decks<P> = {
 	release: (self: Decks<P>, endsAt: number) -> (),
 	louder: (self: Decks<P>) -> MixNames.DeckId?,
 	endsAt: (self: Decks<P>, deck: MixNames.DeckId) -> number?,
+	trackOf: (self: Decks<P>, deck: MixNames.DeckId) -> string?,
 	forget: (self: Decks<P>, player: P) -> (),
 	destroy: (self: Decks<P>) -> (),
 }

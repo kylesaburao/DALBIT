@@ -20,11 +20,13 @@
 --   onLouder(deckId)          MixDecks' callback: a deck became the louder one (nil: none); starts the on-air clock
 --   onFilled(deckId)          MixDecks' callback: the house filled silence; a ROUGH song of the turn
 --   onRequest(id)             MixDecks' callback: an accepted control; the DJ's idle clock restarts
+--   publish adds the turn's played track keys (the tracks that were on air, Strip.played) to the strip
 --   actionOf(id)              the MixLineNames.Action the console prompt does for this player now
 -- Types: MixLine (the table new returns), plus MixLineTypes' Deps, Decks and Hooks.
 -- ModuleScript at ServerScriptService.DalbitMix.MixLine. Tested through tests/mix_line.luau.
 local MixConfig = require("../../ReplicatedStorage/DalbitMix/MixConfig")
 local MixLineConfig = require("../../ReplicatedStorage/DalbitMix/MixLineConfig")
+local MixLineNames = require("../../ReplicatedStorage/DalbitMix/MixLineNames")
 local MixLineRules = require("../../ReplicatedStorage/DalbitMix/MixLineRules")
 local MixLineView = require("../../ReplicatedStorage/DalbitMix/MixLineView")
 local MixNames = require("../../ReplicatedStorage/DalbitMix/MixNames")
@@ -69,6 +71,7 @@ local function newCtx(deps: Deps): Ctx
 		seated = {},
 		earns = {},
 		ratings = {},
+		played = {},
 		jobs = {},
 		ending = {},
 		houseHeld = false,
@@ -99,8 +102,22 @@ local function viewIds(ctx: Ctx): { [number]: boolean }
 	return ids
 end
 
+-- the on-air deck's track joins the turn's played list the first time it is on air
+local function notePlayed(ctx: Ctx)
+	local deps = ctx.deps
+	local louder = deps.decks:louder()
+	if louder == nil or ctx.line.turn == nil then
+		return
+	end
+	local track = deps.decks:trackOf(louder)
+	if track ~= nil and not table.find(ctx.played, track) then
+		table.insert(ctx.played, track)
+	end
+end
+
 local function publish(ctx: Ctx, now: number)
 	local deps = ctx.deps
+	notePlayed(ctx)
 	local mine: { [number]: MixLineView.Mine } = {}
 	for id in viewIds(ctx) do
 		local view = MixLineView.mine(ctx.line, id, now, deps.nameOf)
@@ -116,7 +133,11 @@ local function publish(ctx: Ctx, now: number)
 		end
 		mine[id] = view
 	end
-	deps.publish(MixLineView.strip(ctx.line, now, deps.nameOf, ctx.result), mine)
+	local strip = MixLineView.strip(ctx.line, now, deps.nameOf, ctx.result)
+	if #ctx.played > 0 then
+		strip.played = table.concat(ctx.played, MixLineNames.Encoding.PlayedSeparator)
+	end
+	deps.publish(strip, mine)
 end
 
 local function stampBusy(ctx: Ctx)

@@ -12,7 +12,8 @@
 --   Ordinal  -- the place suffixes (1ST, 2ND, 3RD, then TH) and the digits that pick them
 --   State    -- the line's published Configuration: Name (HallMixLine) and Parent (ReplicatedStorage)
 --   Strip    -- the attribute keys on that Configuration: what every listener in the hall sees (OnDecks, Next, CanSkip, VoteText,
---               VoteEndsAt, Result, ResultEndsAt)
+--               VoteEndsAt, Result, ResultEndsAt, Played: the turn's track keys joined by Encoding.PlayedSeparator)
+--   Encoding -- PlayedSeparator, the Played attribute's separator
 --   Mine     -- the Player attribute keys each player sees of themself (State, Place, Action, CalledEndsAt, CanVote, Invite,
 --               InviteEndsAt, Notice, SetWord, SetWordEndsAt)
 --   Action   -- what the console prompt does for a player: Join, Leave, Take (None for a player on the decks)
@@ -104,7 +105,9 @@ local Strip = table.freeze({
 	VoteEndsAt = "VoteEndsAt",
 	Result = "Result",
 	ResultEndsAt = "ResultEndsAt",
+	Played = "Played",
 })
+local Encoding = table.freeze({ PlayedSeparator = "," })
 local Mine = table.freeze({
 	State = "MixLineState",
 	Place = "MixLinePlace",
@@ -138,6 +141,7 @@ return table.freeze({
 	Ordinal = Ordinal,
 	State = State,
 	Strip = Strip,
+	Encoding = Encoding,
 	Mine = Mine,
 	Action = Action,
 	Bus = Bus,
