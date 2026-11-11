@@ -7,12 +7,13 @@ Units: plan studs; z is above the street. A set's frame: d out from the pier fac
 along the face, z up.
 
 What one set is (BRACKET_SET_PARTS parts)
-- A bronze bearing plate (BRONZE) on the pier face, the set's full width and height, EDGE_BRONZE_D proud, set
-  COPLANAR_SET into the pier so its back shares no plane with the pier face.
+- A bronze bearing plate (BRONZE) on the pier face, the set's full width and height (set COPLANAR_SET down, so its
+  top and bottom share no plane with the top and bottom arms'), EDGE_BRONZE_D proud, set COPLANAR_SET into the pier
+  so its back shares no plane with the pier face.
 - BRACKET_TIERS stacked oak arms (OAK), each BRACKET_TIER_H tall, projecting from the plate (set COPLANAR_SET into it).
   The top arm reaches BAND_PROUD, the band's proud face, its top at top_z (the band's underside), so the band bears on
-  it; each arm below reaches BRACKET_STEP less, and is BRACKET_STEP narrower each side, so seen from the front the
-  arms widen as they rise and from the side they step out.
+  it, and is COPLANAR_SET narrower each side than the plate; each arm below reaches BRACKET_STEP less and is
+  BRACKET_STEP narrower each side, so seen from the front the arms widen as they rise and from the side they step out.
 - Between two tiers a bronze so-ro (bearing block, BRONZE), SORO_SHARE of a tier tall, sitting on the outer end of
   the arm below (BRACKET_STEP deep, back to the plate at most) and bearing the arm above; as wide as the mean of the two
   arms', so it crosses the arm below and stands inside the arm above, sharing no side plane with either.
@@ -97,7 +98,7 @@ def layout(width: float) -> Layout:
                          "BAND_PROUD %r leave the bottom arm reaching %r, not out of its EDGE_BRONZE_D %r plate: "
                          "Kit.SeoulTowerKit needs (BRACKET_TIERS - 1) * BRACKET_STEP + EDGE_BRONZE_D < BAND_PROUD"
                          % (tiers, step, V.BAND_PROUD, reach[0], PLATE_T))
-    widths = [width - 2 * step * (tiers - 1 - k) for k in range(tiers)]
+    widths = [width - 2 * (SET + step * (tiers - 1 - k)) for k in range(tiers)]
     if widths[0] <= TOL:
         raise ValueError("seoul_towerkit_bracket: a set %r wide leaves its bottom arm no width (each tier BRACKET_STEP "
                          "%r narrower each side)" % (width, step))
@@ -111,7 +112,7 @@ def layout(width: float) -> Layout:
         soros.append(Box((-w / 2, w / 2), (max(PLATE_T - SET, reach[k] - step), reach[k]),
                          (arms[k + 1].z[1], arms[k].z[0])))
     height = arms[0].z[1]
-    plate = Box((-width / 2, width / 2), (-SET, PLATE_T), (0.0, height))
+    plate = Box((-width / 2, width / 2), (-SET, PLATE_T), (SET, height + SET))
     return Layout(plate, tuple(arms), tuple(soros))
 
 
