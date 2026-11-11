@@ -321,8 +321,9 @@ local MixConfig: MixConfig = {
 	}),
 	Judge = table.freeze({
 		SampleSeconds = 0.25,
-		-- a level change must hold this long to count (two beats at 120 BPM, in seconds since the louder deck's watch may have
-		-- no tempo): a blend closes, a blend whose incoming deck falls away is dropped, and the louder deck changes
+		-- a level change must hold this long to count: a blend closes, a blend whose incoming deck falls away is dropped, and
+		-- the louder deck changes. It is in seconds, not beats or bars, because a deck may have no tempo (a track with no
+		-- analysis, an empty deck), so no beat clock is sure to exist; two beats at 120 BPM
 		HoldSeconds = 1,
 		Tempo = table.freeze({ Share = 0.005, DriftBeats = 0.1, DriftWindowBeats = 16 }),
 		Beats = table.freeze({ MeanMs = 25, WorstMs = 50 }),
