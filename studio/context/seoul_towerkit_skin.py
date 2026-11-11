@@ -63,6 +63,13 @@ API
         seoul_towerkit_values.PATTERNS; joint_pitch the panel joints' pitch in z; graded makes the reveals BAND.
         Raises ValueError on a span outside the face, an unknown face kind or pattern, a face that isn't a symmetric
         planar trapezoid, a slot run too short for its frame, or a joint_pitch that leaves no course between joints.
+    joint_count(face, z0, z1, pitch, *, cuts=()) -> int: how many JOINT strips (parts of Meta component
+        COMPONENT_JOINT) skin(sink, face, z0, z1, joint_pitch=pitch, cuts=cuts) writes when it builds; pure, it writes
+        no parts. It shares the skin's frame, pier layout, joint bands and part split, so the two can't disagree; 0 on
+        a chamfer face. Cuts stop slots, never piers, so they leave the count as it is. Raises ValueError as skin does
+        on a span outside the face, an unknown face kind, a face that isn't a symmetric planar trapezoid or a pitch
+        that leaves no course; a skin that raises for its slots or part limits builds nothing, which the count
+        doesn't model.
     Pier(centre, width, normal): a pier's outer-face centre at the skin's top (centre's z = z1), its width along the
         face there, the face's outward normal; brackets hang one over each pier.
     Slot(a, b, z0, z1, normal, lit): one open stretch of a slot (a slot a cut stops is two): its opening on the face
@@ -151,15 +158,36 @@ def skin(sink: SK.Sink, face: F.Face, z0: float, z1: float, *, pattern: str, joi
     """The skin of one face between z0 and z1 (module docstring)."""
     if pattern not in V.PATTERNS:
         raise ValueError("seoul_towerkit_skin: unknown pattern %r (expected one of %r)" % (pattern, V.PATTERNS))
-    if not joint_pitch > V.JOINT_H + V.MIN_SIZE:
-        raise ValueError("seoul_towerkit_skin: joint_pitch %r leaves no course between joints %r tall"
-                         % (joint_pitch, V.JOINT_H))
+    _check_pitch(joint_pitch)
     fr = _frame(face, z0, z1)
     if face.kind == F.FACE_CHAMFER:
         return _chamfer(sink, fr)
     if face.kind == F.FACE_MAIN:
         return _main(sink, face, fr, pattern, cuts, _Pier(_joints(fr, joint_pitch), V.BAND if graded else V.STONE))
-    raise ValueError("seoul_towerkit_skin: unknown face kind %r (expected one of %r)" % (face.kind, F.FACE_KINDS))
+    raise _unknown_kind(face)
+
+
+def joint_count(face: F.Face, z0: float, z1: float, pitch: float, *, cuts: Tuple[SP.Cut, ...] = ()) -> int:
+    """The JOINT strips skin(face, z0, z1, joint_pitch=pitch, cuts=cuts) writes (module docstring): every pier carries
+    each joint band, each band split into _pieces parts. cuts stop slots only, so the count doesn't read them."""
+    _check_pitch(pitch)
+    fr = _frame(face, z0, z1)
+    if face.kind == F.FACE_CHAMFER:
+        return 0
+    if face.kind == F.FACE_MAIN:
+        per_pier = sum(_pieces(j1 - j0) for j0, j1 in _joints(fr, pitch))
+        return len(_pier_spans(fr, _slot_spans(fr))) * per_pier
+    raise _unknown_kind(face)
+
+
+def _check_pitch(pitch: float) -> None:
+    if not pitch > V.JOINT_H + V.MIN_SIZE:
+        raise ValueError("seoul_towerkit_skin: joint_pitch %r leaves no course between joints %r tall"
+                         % (pitch, V.JOINT_H))
+
+
+def _unknown_kind(face: F.Face) -> ValueError:
+    return ValueError("seoul_towerkit_skin: unknown face kind %r (expected one of %r)" % (face.kind, F.FACE_KINDS))
 
 
 # ---------------------------------------------------------------------------------------------------- the frame
@@ -225,13 +253,18 @@ def _frame(face: F.Face, z0: float, z1: float) -> _Frame:
 
 
 # ---------------------------------------------------------------------------------------------------- parts
+def _pieces(tall: float) -> int:
+    """How many parts _slab splits a box tall along t into: none longer than MAX_SIZE."""
+    return math.ceil(tall / V.MAX_SIZE)
+
+
 def _slab(sink: SK.Sink, fr: _Frame, piece: str, meta: int, finish: str, flags: str,
           s: tuple[float, float], t: tuple[float, float], d: tuple[float, float]) -> list[int]:
     """A box in the face frame over s, t and d, split along t into pieces no longer than MAX_SIZE."""
     across, deep, tall = s[1] - s[0], d[1] - d[0], t[1] - t[0]
     if min(across, deep, tall) < V.MIN_SIZE or max(across, deep) > V.MAX_SIZE:
         raise ValueError("seoul_towerkit_skin: a part %r x %r x %r outside the part limits" % (across, deep, tall))
-    pieces = math.ceil(tall / V.MAX_SIZE)
+    pieces = _pieces(tall)
     step = tall / pieces
     yaw, pitch, roll = fr.turn
     out = []
@@ -266,7 +299,7 @@ def _chamfer(sink: SK.Sink, fr: _Frame) -> SkinOut:
 
 # ---------------------------------------------------------------------------------------------------- main
 def _main(sink: SK.Sink, face: F.Face, fr: _Frame, pattern: str, cuts: Tuple[SP.Cut, ...], how: _Pier) -> SkinOut:
-    spans = [(s0 - fr.half_n, s1 - fr.half_n) for s0, s1 in RH.slots(2 * fr.half_n)]
+    spans = _slot_spans(fr)
     stone, lattice = sink.meta(V.PIECE_SLOT, V.PIECE_SLOT), sink.meta(V.PIECE_LATTICE, V.PIECE_LATTICE)
     piers = _piers(sink, face, fr, stone, spans, how)
     dark = _dark(sink, face, fr.z0, len(spans))
@@ -281,16 +314,27 @@ def _main(sink: SK.Sink, face: F.Face, fr: _Frame, pattern: str, cuts: Tuple[SP.
     return SkinOut(piers, slots)
 
 
+def _slot_spans(fr: _Frame) -> list[tuple[float, float]]:
+    """The slots along the face (s0, s1) from its centre line: the rhythm at the narrower length, centred."""
+    return [(s0 - fr.half_n, s1 - fr.half_n) for s0, s1 in RH.slots(2 * fr.half_n)]
+
+
+def _pier_spans(fr: _Frame, spans: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """The piers (s0, s1) between and beside the slots at the narrower length, a end to b end; a face with no slot
+    is one pier."""
+    edges = [-fr.half_n] + [s for span in spans for s in span] + [fr.half_n]
+    return [(edges[2 * k], edges[2 * k + 1]) for k in range(len(edges) // 2)]
+
+
 def _piers(sink: SK.Sink, face: F.Face, fr: _Frame, meta: int, spans: list[tuple[float, float]],
            how: _Pier) -> list[Pier]:
     """The stone between and beside the slots; each Pier as it stands at the span's top."""
-    edges = [-fr.half_n] + [s for span in spans for s in span] + [fr.half_n]
-    last = len(edges) // 2 - 1
+    piers = _pier_spans(fr, spans)
+    last = len(piers) - 1
     metas = (meta, sink.meta(V.PIECE_SLOT, COMPONENT_REVEAL), sink.meta(V.PIECE_SLOT, COMPONENT_JOINT))
     top_half = fr.half_at(fr.height)
     out = []
-    for k in range(last + 1):
-        s0, s1 = edges[2 * k], edges[2 * k + 1]
+    for k, (s0, s1) in enumerate(piers):
         _pier(sink, fr, metas, how, (s0, s1), (k > 0, k < last))
         lo = -top_half if k == 0 else s0
         hi = top_half if k == last else s1

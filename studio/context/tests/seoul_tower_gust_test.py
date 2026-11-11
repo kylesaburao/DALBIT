@@ -22,6 +22,9 @@ Each check names the failure it catches:
 - every skin add() runs shares one joint pitch, V.joint_pitch of GUST's joint count at V.JOINT_PITCH, and the
   joints built stay within JOINT_CAP at the narrow pitch (a skin off the tower's joint lines, or a tower over its
   joint budget);
+- GUST's joint pitch is JOINT_PITCH and joints_at_base (seoul_towerkit_skin.joint_count summed over GUST's skins) is
+  GUST_JOINTS, the joints add() builds (a count missing a span, a face or a cut's face, or counting what add() doesn't
+  build, moving the pitch);
 - a skin span is graded exactly when it starts at GRADE_Z or above, and both kinds occur (block 4's reveals not
   turning BAND, or a lower block's turning);
 - the real collar's built outline is the outline placement meets the drum with (a collar off its placed line);
@@ -80,9 +83,12 @@ FAILS = []
 CALLS = {}                 # piece name -> [(arguments, the piece making the call or None)], filled by the doubles
 OWNER = [None]             # the kit piece running (BY_JUNCTION, BY_PILASTER), so its own bands and caps are told apart
 BY_JUNCTION, BY_PILASTER, BY_PLAN = "junction", "pilaster", "plan"   # BY_PLAN: spec()'s pilaster plan
-BY_COUNT = "count"         # skins on another writer than check_add's: joints_at_base's dry run and scratch()
+BY_COUNT = "count"         # skins on another writer than check_add's: scratch()'s
 ADD_ROWS = [None]          # check_add's row writer: a piece writing into it is add()'s own
 SKIN_KEYS = []             # (z0, joint_pitch, graded) of each skin add() runs
+# GUST's joint parts at JOINT_PITCH, as its form, the rhythm and the skin's joint rule give them: pinned so a count that
+# drifts from what add() builds shows here; a change to any of the three updates it
+GUST_JOINTS = 2042
 
 
 def check(passed, message):
@@ -292,6 +298,9 @@ def check_joints_and_grading(ctx, rows):
     check(pitches == {pitch} and pitch == KV.joint_pitch(base) and within,
           "every skin's joint pitch %r is V.joint_pitch of %d joints at JOINT_PITCH (%g), %d joints built, JOINT_CAP %d"
           % (sorted(pitches), base, KV.JOINT_PITCH, built, KV.JOINT_CAP))
+    check(pitch == KV.JOINT_PITCH and base == GUST_JOINTS and built == base,
+          "GUST's joint pitch %g is JOINT_PITCH (%g); joints_at_base %d is GUST_JOINTS %d and the %d joints add() built"
+          % (pitch, KV.JOINT_PITCH, base, GUST_JOINTS, built))
     graded = [g for _, _, g in SKIN_KEYS]
     check(all(g == (z0 >= G.GRADE_Z) for z0, _, g in SKIN_KEYS) and any(graded) and not all(graded),
           "the skins from GRADE_Z %g up are graded (%d of %d)" % (G.GRADE_Z, sum(graded), len(graded)))

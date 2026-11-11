@@ -55,9 +55,9 @@ API
     GRADE_Z: V.grade_z of GUST, block 4's foot; a skin span from it up is graded (skin(graded=True)).
     accent(piece) -> {ACCENT: V.accent_metal(GUST)} when the kit piece's signature takes ACCENT, else {}: band,
         junction and collar get it this way (the seal takes it always)
-    joints_at_base(spec) -> int: GUST's joint parts at V.JOINT_PITCH, the skins run on a throwaway sink and their
-        parts of Meta component seoul_towerkit_skin.COMPONENT_JOINT counted; joint_pitch(spec) -> float:
-        V.joint_pitch of it, computed once per add() and passed to every skin
+    joints_at_base(spec) -> int: GUST's joint parts at V.JOINT_PITCH, the sum of seoul_towerkit_skin.joint_count
+        over every skin add() runs (the same faces, spans and cuts); joint_pitch(spec) -> float: V.joint_pitch of it,
+        computed once per add() and passed to every skin
     RUN_COUNTS: {V.SHOW_EAVE: one per band top, V.SHOW_CHAMFER: one per chamfer face of each skinned block}: the show
         lines add() returns per role, whatever Kit switches on (seoul_towers_kit's contract), derived from SPEC's form
     add(ctx, rows, ids, parent_model, stream) -> GustOut(counts, eave_lines, chamfer_lines, pilasters): GUST through
@@ -437,25 +437,28 @@ def _skin_blocks() -> list[int]:
     return [i for i in range(len(SPEC.blocks)) if i != JUNCTION]
 
 
-def _skin(sink: Any, s: KSP.TowerSpec, i: int, k: int, pitch: float) -> KSK.SkinOut:
-    """Block i's face k skinned over skin_range, graded from GRADE_Z up, its joints at pitch."""
+def _skin_span(s: KSP.TowerSpec, i: int, k: int) -> tuple[F.Face, float, float, tuple[KSP.Cut, ...]]:
+    """Block i's face k, its skin's span (skin_range) and the cuts on it (a chamfer face takes none)."""
     face = s.form.faces(i)[k]
     z0, z1 = skin_range(s.form, i)
     cuts = FQ.cuts_on(s, i, k, z0, z1) if face.kind == F.FACE_MAIN else ()
+    return face, z0, z1, cuts
+
+
+def _skin(sink: Any, s: KSP.TowerSpec, i: int, k: int, pitch: float) -> KSK.SkinOut:
+    """Block i's face k skinned over skin_range, graded from GRADE_Z up, its joints at pitch."""
+    face, z0, z1, cuts = _skin_span(s, i, k)
     return KSK.skin(sink, face, z0, z1, pattern=SPEC.pattern, joint_pitch=pitch, graded=z0 >= GRADE_Z, cuts=cuts)
 
 
 def joints_at_base(s: KSP.TowerSpec) -> int:
-    """GUST's joint parts at V.JOINT_PITCH: every skin run on a throwaway sink, its parts under a Meta of component
-    seoul_towerkit_skin.COMPONENT_JOINT counted (the skin places the joints; GUST counts what it builds)."""
-    rows = SR.RowWriter()
-    dry = KSI.Sink(rows, TR.HouseIds(), 0, SPEC.key, SR.STREAM_PERSISTENT)
+    """GUST's joint parts at V.JOINT_PITCH: seoul_towerkit_skin.joint_count summed over every skin add() runs."""
+    total = 0
     for i in _skin_blocks():
         for k in range(len(s.form.faces(i))):
-            _skin(dry, s, i, k, V.JOINT_PITCH)
-    metas = rows.decoded()[SR.KEY_META]
-    joint = {m + 1 for m, row in enumerate(metas) if row[META_COMPONENT] == KSK.COMPONENT_JOINT}
-    return sum(1 for p in range(1, rows.count() + 1) if rows.part(p)[PARTS_META] in joint)
+            face, z0, z1, cuts = _skin_span(s, i, k)
+            total += KSK.joint_count(face, z0, z1, V.JOINT_PITCH, cuts=cuts)
+    return total
 
 
 def joint_pitch(s: KSP.TowerSpec) -> float:
