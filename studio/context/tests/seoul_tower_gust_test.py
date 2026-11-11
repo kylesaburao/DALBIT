@@ -1,14 +1,11 @@
 #!/usr/bin/env python3
 """GUST's spec and composition (studio/context/seoul_tower_gust.py) on the plan core's real ctx, through the kit's real
-placement, skin, junction, seal, pilaster, band, cap, brackets and collar, each wrapped to record its calls (the
-wrappers carry the real piece's signature, so GUST's accent keyword check sees the kit's).
+placement, skin, junction, seal, pilaster, band, cap, brackets and collar, each wrapped to record its calls.
 Each check names the failure it catches:
-- the blocks rise and touch with no gap, the junction storey a block of its own (a gap or overlap that floats or
-  z-fights a block);
-- each block's long axis turns TURN_STEP anticlockwise on the one below, and the junction storey turns with block 3,
-  measured on the placed outlines (a turn the wrong way, or a turn the outline drops); block 1's long axis across the
-  placed bearing (long faces off the drum);
-- the junction storey lies JUNCTION_INSET inside block 3 on every edge (a shell off the block below's line);
+- the blocks rise and touch with no gap, block 4's foot at the junction's foot (a gap or overlap that floats or
+  z-fights a block, or a junction storey of its own);
+- each block's long axis turns TURN_STEP anticlockwise on the one below, measured on the placed outlines (a turn the
+  wrong way, or a turn the outline drops); block 1's long axis across the placed bearing (long faces off the drum);
 - the seal's z range clears GUST's sky floor, read from seoul_towers_sky_floor (the seal over the sky floor's glass);
 - the collar's top is the drum's top, read from seoul_stadium_dims (a collar short of or over the drum);
 - the junction runs from MOONLIGHT's deck bottom to its deck top and its floor lands on MOONLIGHT's lower floor in the
@@ -16,9 +13,13 @@ Each check names the failure it catches:
 - the seal sits on a main face of block 4, facing the arrival most (a seal on a chamfer it can't fit, or facing away);
 - no slot the real skin builds lies behind the seal, and only the seal's face gets its cut (a seal on glass);
 - no bracket lies under the seal's width (the director: the seal hangs as a plaque under block 4's band);
-- each skin runs from the stone under it (the collar's top on block 1, CAP_T over a top cap, the foot over the
-  junction) to under its band (a skin under the collar, or an end in a cap face's plane, z-fighting);
-- the junction builds block 3's top band and the storey's caps, and add() builds no band or cap there (twice built);
+- each skin runs from the stone under it (the collar's top on block 1, CAP_T over a top cap) to under its band (a
+  skin under the collar, or an end in a cap face's plane, z-fighting);
+- add() builds every block's band and cap, block 3's at the junction's foot as at every step, and no band, cap or
+  ledge inside the storey (the set-in storey's ledge back);
+- in the storey, block 4's skin carries the X screens (two bars per screen stretch), no part is junction glazing,
+  mullion or accent, and the junction's parts are its slabs, behind block 4's glass line by more than SET, and its
+  spandrels (the old storey's glazing, or a slab touching the skin);
 - every skin add() runs shares one joint pitch, V.joint_pitch of GUST's joint count at V.JOINT_PITCH, and the
   joints built stay within JOINT_CAP at the narrow pitch (a skin off the tower's joint lines, or a tower over its
   joint budget);
@@ -69,6 +70,7 @@ import seoul_towerkit_collar as KCO  # noqa: E402
 import seoul_towerkit_fin as KFI  # noqa: E402
 import seoul_towerkit_form as KF  # noqa: E402
 import seoul_towerkit_junction as KJ  # noqa: E402
+import seoul_towerkit_lattice as KL  # noqa: E402
 import seoul_towerkit_skin as KSK  # noqa: E402
 import seoul_towerkit_values as KV  # noqa: E402
 import seoul_towers_kit as KT  # noqa: E402
@@ -124,6 +126,7 @@ def _nodes(outline, z):
 REAL_SKIN, REAL_JUNCTION, REAL_PILASTER = KSK.skin, KJ.junction, KFI.pilaster
 REAL_BAND, REAL_CAP, REAL_BRACKETS, REAL_COLLAR = KB.band, KC.cap, KBR.brackets, KCO.collar
 BUILT_COLLARS = []         # each CollarOut the real collar returned
+BUILT_JUNCTIONS = []       # each junction call's outline, slots and JunctionOut
 
 
 @functools.wraps(REAL_COLLAR)
@@ -140,9 +143,10 @@ def wrapped_band(sink, shape, z, **kw):
     return REAL_BAND(sink, shape, z, **kw)
 
 
-def wrapped_cap(sink, outer, inner, z, *, soffit=False):
-    _record("cap", (z, soffit))
-    return REAL_CAP(sink, outer, inner, z, soffit=soffit)
+@functools.wraps(REAL_CAP)
+def wrapped_cap(sink, outer, inner, z, **kw):
+    _record("cap", (z, kw.get("soffit", False)))
+    return REAL_CAP(sink, outer, inner, z, **kw)
 
 
 def wrapped_brackets(sink, piers, top_z):
@@ -152,8 +156,8 @@ def wrapped_brackets(sink, piers, top_z):
 
 
 @functools.wraps(REAL_SKIN)
-def wrapped_skin(sink, face, z0, z1, *, pattern, joint_pitch, graded=False, cuts=()):
-    out = REAL_SKIN(sink, face, z0, z1, pattern=pattern, joint_pitch=joint_pitch, graded=graded, cuts=cuts)
+def wrapped_skin(sink, face, z0, z1, *, pattern, joint_pitch, graded=False, cuts=(), **kw):
+    out = REAL_SKIN(sink, face, z0, z1, pattern=pattern, joint_pitch=joint_pitch, graded=graded, cuts=cuts, **kw)
     if _on_add(sink):
         SKIN_KEYS.append((z0, joint_pitch, graded))
     _as(None if _on_add(sink) else BY_COUNT, lambda: _record("skin", (face, tuple(cuts), z0, z1, out)))
@@ -161,9 +165,10 @@ def wrapped_skin(sink, face, z0, z1, *, pattern, joint_pitch, graded=False, cuts
 
 
 @functools.wraps(REAL_JUNCTION)
-def wrapped_junction(sink, lower, upper, z0, z1, **kw):
-    out = _as(BY_JUNCTION, lambda: REAL_JUNCTION(sink, lower, upper, z0, z1, **kw))
+def wrapped_junction(sink, outline, z0, z1, **kw):
+    out = _as(BY_JUNCTION, lambda: REAL_JUNCTION(sink, outline, z0, z1, **kw))
     _record("junction", (z0, z1))
+    BUILT_JUNCTIONS.append((outline, kw.get("slots", ()), out))
     return out
 
 
@@ -191,8 +196,9 @@ def gust_calls(name):
 
 # ---------------------------------------------------------------------------------------------------- checks
 def check_heights(form):
-    j = form.blocks[G.JUNCTION]
-    check((j.z0, j.z1) == G.SPEC.junction, "the junction storey is block %d, %g to %g" % (G.JUNCTION, j.z0, j.z1))
+    top = form.blocks[G.TOP]
+    check(top.z0 == G.SPEC.junction[0] and G.SPEC.junction[1] < top.z1,
+          "block 4 starts at the junction's foot %g, the storey to %g inside it" % (top.z0, G.SPEC.junction[1]))
     check(form.blocks[0].z0 == G.STREET, "block 1 stands on the street (z %g)" % form.blocks[0].z0)
     for k, (below, above) in enumerate(zip(form.blocks, form.blocks[1:])):
         check(below.z0 < below.z1 and below.z1 == above.z0,
@@ -201,7 +207,7 @@ def check_heights(form):
 
 def check_turns(ctx, form):
     for k, (below, above) in enumerate(zip(form.blocks, form.blocks[1:])):
-        want = 0.0 if k + 1 == G.JUNCTION else G.TURN_STEP
+        want = G.TURN_STEP
         turn = G.axis_turn(below.top.points, above.bottom.points)
         check(math.isclose(turn, want, abs_tol=G.TURN_TOL),
               "block %d turns %.3f anticlockwise on block %d (law +%g)" % (k + 1, turn, k, want))
@@ -210,10 +216,6 @@ def check_turns(ctx, form):
     off = math.fmod(yaw - tangential, TL.HALF_TURN)
     off = min(abs(off), TL.HALF_TURN - abs(off))
     check(off <= G.TURN_TOL, "block 1's long axis %.3f is across the bearing (%.3f)" % (yaw, tangential))
-    insets = G.inset_of(form.blocks[G.JUNCTION - 1].top.points, form.blocks[G.JUNCTION].bottom.points)
-    check(all(math.isclose(t, KV.JUNCTION_INSET) for t in insets),
-          "the junction storey lies %.3f to %.3f inside block 3 (JUNCTION_INSET %g)"
-          % (min(insets), max(insets), KV.JUNCTION_INSET))
 
 
 def check_seal(ctx, form):
@@ -276,11 +278,10 @@ def check_skin_ranges(form, skins):
     expected = [(G.SPEC.collar_top, form.blocks[0].z1 - KV.BAND_H),
                 (form.blocks[1].z0 + KV.CAP_T, form.blocks[1].z1 - KV.BAND_H),
                 (form.blocks[2].z0 + KV.CAP_T, form.blocks[2].z1 - KV.BAND_H),
-                (form.blocks[G.TOP].z0, form.blocks[G.TOP].z1 - KV.BAND_H)]
+                (form.blocks[G.TOP].z0 + KV.CAP_T, form.blocks[G.TOP].z1 - KV.BAND_H)]
     check(starts == expected,
-          "the skins run from the collar's top, CAP_T (%g) over each top cap and the junction's head, to under each "
-          "band: %r" % (KV.CAP_T, starts))
-    check(all(f.z0 != G.SPEC.junction[0] for f, _, _, _, _ in skins), "the junction storey gets no skin")
+          "the skins run from the collar's top and CAP_T (%g) over each top cap, block 3's at the junction's foot "
+          "included, to under each band: %r" % (KV.CAP_T, starts))
 
 
 def check_joints_and_grading(ctx, rows):
@@ -302,10 +303,46 @@ def check_joints_and_grading(ctx, rows):
           "the skins from GRADE_Z %g up are graded (%d of %d)" % (G.GRADE_Z, sum(graded), len(graded)))
 
 
+def _z_extent(rows, i):
+    zs = [c[2] for c in rows.corners(i)]
+    return min(zs), max(zs)
+
+
+def check_junction(form, rows):
+    """The storey inside block 4: the X screens, no old glazing, the slabs behind the glass line."""
+    if len(BUILT_JUNCTIONS) != 1:
+        check(False, "one junction built (%d)" % len(BUILT_JUNCTIONS))
+        return
+    outline, slots, out = BUILT_JUNCTIONS[0]
+    j0, j1 = G.SPEC.junction
+    check(outline == form.blocks[G.TOP].bottom.points, "the junction takes block 4's outline")
+    metas = rows.decoded()[SR.KEY_META]
+    comp = {i: metas[rows.part(i)[G.PARTS_META] - 1][G.META_COMPONENT] for i in range(1, rows.count() + 1)}
+    own = set(out.parts)
+    stray = [i for i in own if comp[i] not in (KJ.ROLE_SLAB, KJ.ROLE_SPANDREL)]
+    check(not stray and len(out.spandrels) > 0, "the junction builds only slabs and spandrels (%d parts, %d other)"
+          % (len(own), len(stray)))
+    storey = [x for x in slots if j0 <= x.z0 and x.z1 <= j1]
+    lattice = [i for i, c in comp.items() if c == KV.PIECE_LATTICE and j0 <= _z_extent(rows, i)[0]
+               and _z_extent(rows, i)[1] <= j1]
+    bars = len(KL.bars(KV.PATTERN_X, 1.0, 1.0))
+    check(len(storey) > 0 and len(lattice) == bars * len(storey),
+          "block 4's skin carries the X screens in the storey: %d bars for %d screen stretches" % (len(lattice),
+                                                                                                len(storey)))
+    line = KV.GLASS_SET + KV.GLASS_T + KJ.SET
+    slabs = [i for i in own if comp[i] == KJ.ROLE_SLAB]
+    sides = [(outline[k], KF.edge_normal(outline[k], outline[(k + 1) % len(outline)])) for k in range(len(outline))]
+    worst = max((c[0] - a[0]) * n[0] + (c[1] - a[1]) * n[1] for i in slabs for c in rows.corners(i) for a, n in sides)
+    check(len(slabs) > 0 and worst <= -line, "the slabs sit behind block 4's glass line by more than SET (%.3f in, "
+          "the line %.3f)" % (-worst, line))
+    print("INFO the junction's parts: %d (%d slabs, %d spandrels)" % (len(own), len(slabs), len(out.spandrels)))
+
+
 def check_add(ctx, form):
     CALLS.clear()
     SKIN_KEYS.clear()
     BUILT_COLLARS.clear()
+    BUILT_JUNCTIONS.clear()
     rows = ctx.rows()
     model = rows.model(G.SPEC.key, stream=SR.STREAM_PERSISTENT)
     ADD_ROWS[0] = rows
@@ -325,16 +362,18 @@ def check_add(ctx, form):
     check_seal_skin(ctx, form, skins)
     check_skin_ranges(form, skins)
     bands = gust_calls("band")
-    by_junction = [z for z, owner in CALLS["band"] if owner == BY_JUNCTION]
-    check(bands == [z for z in G.band_tops() if z != G.SPEC.junction[0]] and by_junction == [G.SPEC.junction[0]],
-          "GUST's bands at %r, block 3's by the junction at %r" % (bands, by_junction))
+    j0, j1 = G.SPEC.junction
+    check(bands == list(G.band_tops()) and j0 in bands and all(owner is None for _, owner in CALLS["band"]),
+          "GUST builds every band itself, block 3's at the junction's foot %g: %r" % (j0, bands))
     caps = gust_calls("cap")
     tops = [z for z, soffit in caps if not soffit]
-    check(tops == [form.blocks[0].z1, form.blocks[1].z1, form.top], "GUST's caps on blocks 1 and 2 and the roof %r"
-          % tops)
-    check(all(z not in G.SPEC.junction for z, _ in caps), "GUST builds no cap or soffit at the junction %r" % caps)
+    check(tops == [b.z1 for b in form.blocks[:-1]] + [form.top],
+          "GUST's caps on blocks 1 to 3 (block 3's at the junction's foot) and the roof %r" % tops)
+    inside = [z for z in bands + [z for z, _ in caps] if j0 < z <= j1]
+    check(not inside, "no band, cap or ledge inside the storey %g to %g: %r" % (j0, j1, inside))
     check(gust_calls("junction") == [G.SPEC.junction] and gust_calls("collar") == [(G.STREET, G.SPEC.collar_top)],
-          "one junction shell %r, one collar to %g" % (G.SPEC.junction, G.SPEC.collar_top))
+          "one junction %r, one collar to %g" % (G.SPEC.junction, G.SPEC.collar_top))
+    check_junction(form, rows)
     rings = all(len(line) > 2 and line[0] == line[-1] for line in out.eave_lines)
     nodes = all(len(n) == 2 and len(n[0]) == 3 and len(n[1]) == 3
                 for line in out.eave_lines + out.chamfer_lines for n in line)
