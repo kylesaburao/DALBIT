@@ -171,15 +171,15 @@ def check_storey(b: Built) -> tuple[bool, str]:
 
 
 def check_stone_calls(b: Built) -> tuple[bool, str]:
-    """Catches the band off block 3's outline or the storey's foot, or a cap that isn't block 3's top (top face at z0)
-    or block 4's underside (bottom face at z1) round the glass line, so stone would float or overlap the decks."""
+    """Catches the band off block 3's outline or the storey's foot, or a cap that isn't block 3's top (from z0 up)
+    or block 4's underside (down to z1) round the glass line, so stone would float or overlap the decks."""
     glazing = b.out.glazing
     want_caps = [(b.lower, glazing, Z0, False), (b.upper, glazing, Z1, True)]
     if b.rec.bands != [(b.lower, Z0)]:
         return False, "band calls %r" % (b.rec.bands,)
     if b.rec.caps != want_caps:
         return False, "cap calls %r" % (b.rec.caps,)
-    return True, "band on lower at z0; caps under z0 and over z1 round the glazing"
+    return True, "band on lower at z0; caps on z0 and under z1 round the glazing"
 
 
 def check_slabs_within(b: Built) -> tuple[bool, str]:
