@@ -10779,6 +10779,14 @@ Kit.Profile = {
 -- rebuild the wearables, the table flair or the photocard faster. Runtime only: no Build or context constructor reads them
 Kit.Profile.Actions =
 	table.freeze({ Buy = "Buy", Gift = "Gift", Equip = "Equip", Hold = "Hold", BuyRobux = "BuyRobux" })
+Kit.Profile.Actions = table.freeze({
+	Buy = "Buy",
+	Gift = "Gift",
+	Equip = "Equip",
+	Hold = "Hold",
+	BuyRobux = "BuyRobux",
+	FreeMoment = "FreeMoment", -- no arguments: the VIP daily confetti
+})
 Kit.Profile.Client.ServerGap = Kit.Profile.Client.RequestGap * Kit.Profile.Client.ServerGapShare
 
 -- The Robux store (brief 61): what MOONLIGHT sells for Robux, read by the server's Store (ServerScriptService.
@@ -10805,6 +10813,17 @@ Kit.Store = {
 	-- the bounded retry of the store's own DataStore and MarketplaceService calls: a call that fails is tried again
 	-- Gap seconds later, Tries times in all, then the receipt waits for Roblox's next delivery (NotProcessedYet)
 	Retry = { Tries = 3, Gap = 2 },
+	-- the bought moments (DalbitProfile's Moments): the server shows one at a time and the rest wait; a purchase is
+	-- never refused at receipt, so the waiting list can pass the max, which only the pre-prompt check reads. A moment
+	-- the show or the venue refuses for another reason than a live staff show is tried again Gap seconds later, Tries
+	-- times in all. MomentWords' %s is the buyer's DisplayName in upper case, cut to NameMax letters; Anonymous stands
+	-- in when the buyer is gone. The two modules are found by their dotted paths (ProfileWatch).
+	MomentQueueMax = 5,
+	MomentWords = { DroneShow = "%s STARTED A DRONE SHOW", Confetti = "%s FIRED THE CONFETTI" },
+	MomentAnonymous = "SOMEONE",
+	MomentNameMax = 20,
+	MomentRetry = { Tries = 12, Gap = 5 },
+	MomentModules = { Sky = "ServerScriptService.DalbitSky.SkyMoments", Club = "ServerScriptService.DalbitClub.ClubMoments" },
 	-- the PolicyService keys read from a player's policy info (GetPolicyInfoForPlayerAsync)
 	PolicyKeys = { Gift = "IsPaidItemTradingAllowed", Buy = "IsEligibleToPurchaseCommerceProduct" },
 	Passes = {
@@ -10854,6 +10873,9 @@ table.freeze(Kit.Store.PassOrder)
 table.freeze(Kit.Store.Retry)
 table.freeze(Kit.Store.PolicyKeys)
 table.freeze(Kit.Store.Multiplier)
+table.freeze(Kit.Store.MomentWords)
+table.freeze(Kit.Store.MomentRetry)
+table.freeze(Kit.Store.MomentModules)
 -- The parts' finishes by name (Catalogue.Parts' f): a Palette entry where one fits, else a composition of two
 -- ({ Base, Toward, Mix, Material, Transparency, Reflectance }, as Kit.Food.Models writes them) or the item's own
 -- colour, each with its reason. Built-in materials only.

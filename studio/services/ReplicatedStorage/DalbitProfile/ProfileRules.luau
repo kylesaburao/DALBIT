@@ -23,8 +23,8 @@
 -- "owned", "balance", "self", "slot", "checked", "pieces", "burnt", "free".
 -- CHEF and SPILL (brief 22 item 43, interfaces C7) are grant rules too: CHEF earns, SPILL takes MOON back as a ledger
 -- entry with a price, like a purchase, never more than the balance it sees.
--- The Robux store (brief 61; ServerScriptService.DalbitProfile.Store builds the entries through `record`) adds four stored
--- fields, each changed only by ledger entries (ProfileStoreFields): passes, receipts, pendingGifts and owedMoments. An
+-- The Robux store (brief 61; ServerScriptService.DalbitProfile.Store builds the entries through `record`) adds five stored
+-- fields, each changed only by ledger entries (ProfileStoreFields): passes, receipts, pendingGifts, owedMoments and lastFreeMoment. An
 -- entry with `receipt` counts only when that id is not in `receipts`, and records it in the same merge; `bought` is MOON
 -- bought with Robux (added to the balance, never to `earned`). A first-ever profile written by one of these entries (a
 -- gift to a player who has never joined) gets the welcome MOON in that same merge, as any first write does, and shows no
@@ -77,6 +77,7 @@ local KNOWN = {
 	pendingGifts = true,
 	owedMoments = true,
 	sections = true,
+	lastFreeMoment = true,
 }
 
 local function set(list)
@@ -164,6 +165,7 @@ function ProfileRules.fresh()
 		pendingGifts = {},
 		owedMoments = {},
 		sections = {},
+		lastFreeMoment = nil,
 	}
 end
 
