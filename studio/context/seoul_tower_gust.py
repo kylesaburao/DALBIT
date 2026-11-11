@@ -32,6 +32,8 @@ API
     pilasters(ctx, f) -> tuple[Pilaster]: each housed column's pilaster on block 1 (column, face index, the envelope
         in front, z0 the collar's top, z1 the shaft's top + PILASTER_COVER) and its plan (seoul_towerkit_fin
         .pilaster_plan: outline, top, cut)
+    pilaster_cut(out) -> Cut: a PilasterOut's cut from its foot to its top (its cap included), so the skin leaves
+        stone behind the whole pilaster
     spec(ctx) -> seoul_towerkit_spec.TowerSpec: the placed form, the band tops (680, 1,340, the junction's band on
         block 3 at its foot, the top), the pattern, the collar (its outline place's meeting outline) and the cuts (the
         seal's, the pilasters' and the tie's and roof seat's shoes)
@@ -295,6 +297,11 @@ def pilasters(ctx: Any, f: F.Form) -> tuple[Pilaster, ...]:
     return tuple(out)
 
 
+def pilaster_cut(out: KFI.PilasterOut) -> KSP.Cut:
+    """The pilaster's cut raised to its top, so the stone behind its cap is stone too."""
+    return KSP.Cut(out.cut.a, out.cut.b, out.cut.z0, out.top)
+
+
 # ---------------------------------------------------------------------------------------------------- the spec
 def shoe_cuts(ctx: Any) -> list[KSP.Cut]:
     """The tie's and the roof seat's shoes on GUST's faces, as world cuts."""
@@ -306,7 +313,8 @@ def spec(ctx: Any) -> KSP.TowerSpec:
     f = form(ctx)
     collar = F.meeting_outlines(f, F.MEETS_COLLAR)
     proud = KSP.Proud(V.EDGE_COLLAR, STREET, SPEC.collar_top, lambda z: list(collar))
-    cuts = (seal_cut(seal_face(ctx, f)),) + tuple(p.plan.cut for p in pilasters(ctx, f)) + tuple(shoe_cuts(ctx))
+    cuts = (seal_cut(seal_face(ctx, f)),) + tuple(pilaster_cut(p.plan) for p in pilasters(ctx, f)) \
+        + tuple(shoe_cuts(ctx))
     return KSP.TowerSpec(SPEC.key, f, band_tops(), SPEC.pattern, (STREET, SPEC.collar_top), (proud,), cuts)
 
 
@@ -337,7 +345,7 @@ def _block(sink: Any, s: KSP.TowerSpec, i: int, seal_at: F.Face) -> tuple[Line |
         cuts = FQ.cuts_on(s, i, k, skin_z0, skin_top) if face.kind == F.FACE_MAIN else ()
         out = KSK.skin(sink, face, skin_z0, skin_top, pattern=SPEC.pattern, cuts=cuts)
         piers.extend(clear_of_seal(face, out.piers) if face == seal_at else out.piers)
-        if len(out.chamfer_line) > 1:
+        if face.kind == F.FACE_CHAMFER:
             chamfers.append(out.chamfer_line)
     KBR.brackets(sink, piers, skin_top)
     if i == JUNCTION - 1:
