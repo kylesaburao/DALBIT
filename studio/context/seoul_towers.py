@@ -72,7 +72,9 @@ seoul_towers_sky, seoul_towers_lines, seoul_towers_facade_recess, seoul_towers_r
         {(towerKey, index): stem} carried across the calls, as section() does)
     windows_overlap(a, b) -> bool: two facade windows share a facet over overlapping heights
     checks(ctx, tables) -> [(passed, message)], each module's `checks(ctx, tables)` after the section's own, then
-        seoul_towers_venue_checks.checks (s3's venue run checks and the towers against the rig's envelopes)
+        seoul_towers_venue_checks.checks (s3's venue run checks and the towers against the rig's envelopes) and
+        seoul_towers_stadium_checks.lines (the blocking towers.clear-stadium-envelope: no Towers row in the stadium's
+        roof, bowl or rig clearance)
     client(ctx, tables) -> {ArchDomains}: SeoulShowPlan.Towers, the section's ArchDomains rows as they are, in their order
     add_foundation(ctx, rows, record, fid, ids=None, slots=()) -> the first piece's Parts index: the tower's raft less
         its slots' openings (seoul_towers_raft.cut), every piece Meta component FOUNDATION_COMPONENT, placement the
@@ -638,5 +640,6 @@ def checks(ctx, tables):
         else:
             out.append((False, f"{stem} has no checks(ctx, tables)"))
     import seoul_towers_venue_checks as TV   # lazily: it imports this module at its top level
-    return out + TV.checks(ctx, tables, towers)
+    import seoul_towers_stadium_checks as TSC   # lazily: it reads the roof, which reads the towers
+    return out + TV.checks(ctx, tables, towers) + TSC.lines(ctx, tables, towers)
 
