@@ -25,6 +25,11 @@ What it builds (frame: a along the heading from the foot, c across, + to the lef
 - a stringer (BRONZE) under each flight's outer edge, STRINGER_W wide and STRINGER_D deep, its top on the nosing line;
 - the guard on each flight's outer stringer and round the landing's three open edges: glass (GLASS_FINISH) to the
   rail's foot and a brass rail (BAND_LINE) on it, the rail's top GUARD_H plumb over the nosing line or the landing.
+  Its runs build through Kit.Joint.plan's port (seoul_towers_terrace_joint), so they meet flush (BUILDER.md "Joints"):
+  a flight's guard is cut plumb at both ends, flight 1's meeting the landing's at its last riser line (a = end) and
+  flight 2's running on a tread onto the landing to where its nosing line meets the landing's top (the house's
+  leaving joint, seoul_below_stair's), top to top and bottom to bottom; the landing's guard is one level run round
+  its three edges between them, its corners butted.
 
 API
     stair(sink, foot, heading_deg, top_z, *, width, landing=None) -> StairOut: foot (x, y, z) the first riser's middle;
@@ -64,6 +69,7 @@ import seoul_rows as SR  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
 import seoul_towerkit_sink as SK  # noqa: E402
 import seoul_towerkit_values as V  # noqa: E402
+import seoul_towers_terrace_joint as J  # noqa: E402
 import seoul_towers_values as TV  # noqa: E402
 
 _P = TV.CP["P"]
@@ -84,6 +90,7 @@ ROLE_TREAD, ROLE_LANDING, ROLE_SPINE = "stair_tread", "stair_landing", "stair_sp
 ROLE_STRINGER, ROLE_GUARD = "stair_stringer", "stair_guard"
 SOLID = SR.FLAG_STRUCTURAL
 ON_END = 1e-6                            # studs: a caller's landing stands this close to flight 1's end
+PLUMB = {J.ABUT: 0.0, J.ALONG: J.UP}     # a sloped guard's end: cut plumb through its end point
 
 
 @dataclass(frozen=True)
@@ -151,18 +158,49 @@ def _slab(sink: SK.Sink, fr: _Frame, a0: float, a1: float, c0: float, c1: float,
                     finish=finish, meta=meta, flags=SOLID)
 
 
-def _guard_run(sink: SK.Sink, fr: _Frame, a0: float, z0: float, a1: float, z1: float, c: float, metas: Any) -> list:
-    """The guard over the nosing line from (a0, z0) to (a1, z1) at c: glass to the rail's foot, the rail on it, each
-    plumb-tall as the house's guard."""
-    run = math.hypot(a1 - a0, z1 - z0)
-    cos = abs(a1 - a0) / run
+class _StairRows:
+    """seoul_towers_terrace_joint.emit's writer: its boxes and wedges written through the sink as PIECE_STAIR parts."""
+
+    def __init__(self, sink: SK.Sink) -> None:
+        self.sink = sink
+
+    def box(self, cx: float, cy: float, cz: float, sx: float, sy: float, sz: float, yaw: float, pitch: float,
+            roll: float, **kw: Any) -> int:
+        return self.sink.box(V.PIECE_STAIR, cx, cy, cz, sx, sy, sz, yaw, pitch, roll, **kw)
+
+    def wedge(self, cx: float, cy: float, cz: float, sx: float, sy: float, sz: float, yaw: float, pitch: float,
+              roll: float, **kw: Any) -> int:
+        return self.sink.wedge(V.PIECE_STAIR, cx, cy, cz, sx, sy, sz, yaw, pitch, roll, **kw)
+
+
+def _layers(metas: Any) -> list[tuple[float, float, float, str, int]]:
+    """The guard's layers over its walking line: (bottom, top, thickness, finish, meta), glass then rail."""
     glass_h = GUARD_H - GUARD_RAIL_H
+    return [(0.0, glass_h, GUARD_GLASS, GLASS_FINISH, metas[0]), (glass_h, GUARD_H, GUARD_RAIL, V.BAND_LINE, metas[1])]
+
+
+def _flight_guard(sink: SK.Sink, fr: _Frame, a0: float, z0: float, a1: float, z1: float, c: float,
+                  metas: Any) -> list:
+    """A flight's guard at c over the nosing line from (a0, z0) to (a1, z1): glass to the rail's foot and the rail on
+    it, each plumb-tall as the house's guard and cut plumb at both ends."""
+    cos = abs(a1 - a0) / math.hypot(a1 - a0, z1 - z0)
+    normal = (fr.n[0], fr.n[1], 0.0)
     out = []
-    for w, lo, hi, finish, meta in ((GUARD_GLASS, 0.0, glass_h, GLASS_FINISH, metas[0]),
-                                    (GUARD_RAIL, glass_h, GUARD_H, V.BAND_LINE, metas[1])):
+    for lo, hi, w, finish, meta in _layers(metas):
         mid = (lo + hi) / 2
-        out.append(sink.member(V.PIECE_STAIR, fr.p(a0, c, z0 + mid), fr.p(a1, c, z1 + mid), w, (hi - lo) * cos,
-                               finish=finish, meta=meta, flags=SOLID))
+        pieces = J.plan([fr.p(a0, c, z0 + mid), fr.p(a1, c, z1 + mid)],
+                        {J.ACROSS: (hi - lo) * cos, J.DEPTH: w, J.NORMAL: normal}, start=PLUMB, finish=PLUMB)
+        out += J.emit(_StairRows(sink), pieces, finish=finish, meta=meta, flags=SOLID)
+    return out
+
+
+def _landing_guard(sink: SK.Sink, fr: _Frame, points: list[tuple[float, float]], z: float, metas: Any) -> list:
+    """The landing's guard: one level run through the (a, c) points at the landing's top z, its corners butted."""
+    plan = [fr.p(a, c, z)[:2] for a, c in points]
+    out = []
+    for lo, hi, w, finish, meta in _layers(metas):
+        pieces = J.plan(plan, {J.ACROSS: w, J.Z0: z + lo, J.Z1: z + hi}, corner=J.BUTT)
+        out += J.emit(_StairRows(sink), pieces, finish=finish, meta=meta, flags=SOLID)
     return out
 
 
@@ -259,17 +297,14 @@ def stair(sink: SK.Sink, foot: F.Point3, heading_deg: float, top_z: float, *, wi
     for c, za, zb in ((g1, z0 + r, z_land), (g2, top_z, z_land + r)):
         parts.append(sink.member(V.PIECE_STAIR, fr.p(0.0, c, za - drop), fr.p(end, c, zb - drop), STRINGER_W,
                                  STRINGER_D, finish=V.BRONZE, meta=m_str, flags=SOLID))
-    # the guards: each flight's outer edge, then the landing's two side edges and its far edge
+    # the guards: flight 1's to its last riser line; flight 2's on a tread onto the landing, where its nosing line
+    # meets the landing's top; the landing's round its three open edges between them
     metas = (m_glass, m_rail)
     far = land_far - GUARD_W / 2
-    parts += _guard_run(sink, fr, 0.0, z0 + r, end, z_land, g1, metas)
-    parts += _guard_run(sink, fr, 0.0, top_z, end, z_land + r, g2, metas)
-    parts += _guard_run(sink, fr, end, z_land, far, z_land, g1, metas)
-    parts += _guard_run(sink, fr, end, z_land, far, z_land, g2, metas)
-    for w, lo, hi, finish, meta in ((GUARD_GLASS, 0.0, GUARD_H - GUARD_RAIL_H, GLASS_FINISH, m_glass),
-                                    (GUARD_RAIL, GUARD_H - GUARD_RAIL_H, GUARD_H, V.BAND_LINE, m_rail)):
-        p0, p1 = fr.p(far, g1, z_land + (lo + hi) / 2), fr.p(far, g2, z_land + (lo + hi) / 2)
-        parts.append(sink.member(V.PIECE_STAIR, p0, p1, w, hi - lo, finish=finish, meta=meta, flags=SOLID))
+    leave = end + STAIR_TREAD
+    parts += _flight_guard(sink, fr, 0.0, z0 + r, end, z_land, g1, metas)
+    parts += _flight_guard(sink, fr, 0.0, top_z, leave, z_land, g2, metas)
+    parts += _landing_guard(sink, fr, [(end, g1), (far, g1), (far, g2), (leave, g2)], z_land, metas)
     treads = sp.flight1 + sp.flight2 + [(fr.quad(end, land_far, *sp.outer), z_land)]
     return StairOut(sp.top_landing, sp.landing, parts, sp.footprint, treads, n, r)
 
