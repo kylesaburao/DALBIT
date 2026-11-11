@@ -1178,7 +1178,7 @@
     "studio/club/tests/KitReads.luau": "fb80bce7e0212d271e54d5f8ae0c7ef5e8c8b2a3ab2549280ee1466f63c415b6",
     "studio/club/tests/KitShim.luau": "468a4f089541d1e05f2b9ea1dcbd3be44523a4d0719d5a761f079001b84c57bd",
     "studio/gates/kit_source.py": "4576a8a81f7df1c45f4ca46ae84dd46da3dcc0f98e5a79ea53fa6bd40791996a",
-    "studio/gates/luau_bundle.py": "480a91304d4d9a8e5fc826f99f91d0e0e0a7da70833da4ef5c413bc7ea4c8f75",
+    "studio/gates/luau_bundle.py": "21a3c859901e4763c9d8a355e8052208dcd08d800d2b9f4383977fcfccec67b1",
     "studio/gates/tests/build_mock_test.py": "58fef243af3a75101b3760f7cccb94cf6a37389c0a6ab4ec88f8113c66429811",
     "studio/npc/ClubSpots.luau": "405c56c9a4cde1138cf351fff40160d2a47d884725125454b4875c1c6655f96d",
     "studio/npc/Clubbers.luau": "d6af1106409276fd581c9c3603143b51de9a9be1bff757ead8f89c55defc337a",
@@ -4131,7 +4131,7 @@
     },
     "Index.luau": {
       "bytes": 6090,
-      "sha256": "be501af7fb6245279adc9be968234cb245fd8445605ced03a12cd6cf732a7bb6"
+      "sha256": "4513df38fd8c0a07bc671625cd271cb4861b60bf4a002b978e4003d6df923793"
     },
     "SharedFamilyScene0838f44a3a43ce82.luau": {
       "bytes": 133882,
@@ -4225,7 +4225,7 @@
   "scope": "all",
   "sharedBytes": 1956193,
   "sharedModuleCount": 22,
-  "sourceDigest": "677e953bb5895155b7c79e792b1c5745ca1193d7da77ad0e21e239e6c5c5bb56",
+  "sourceDigest": "b98bfd807f147bfea4649e0e2650b2e36944c4a498c12b7c96d949c4224acc98",
   "tracks": [
     {
       "analysisRevision": 782053453.0,
