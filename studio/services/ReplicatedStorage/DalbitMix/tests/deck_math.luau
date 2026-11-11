@@ -305,6 +305,119 @@ test(
 	end
 )
 
+local PAD = 2
+local function cueSet(d: DeckState, t: number, pad: number): DeckState
+	local out, why = DeckMath.reanchor(d, t, change(Verb.HotCueSet, { pad = pad }))
+	expect(why == nil, tostring(why))
+	return out
+end
+
+test(
+	"HotCueSet stores the playhead playing or paused, re-anchors, and touches no other pad or the cue (a wrong position would jump to the wrong bar)",
+	function()
+		local playing = deck({ track = "T", playing = true, anchor = 10, pos = 5, hotCues = { [1] = 1.5 } })
+		local a = cueSet(playing, 12, PAD)
+		expect(near(a.hotCues[PAD], 7) and a.hotCues[1] == 1.5 and a.playing and a.anchor == 12 and near(a.pos, 7))
+		expect(playing.hotCues[PAD] == nil, "the input deck was mutated")
+		local paused = deck({ track = "T", playing = false, anchor = 10, pos = 5 })
+		local b = cueSet(paused, 12, 4)
+		expect(near(b.hotCues[4], 5) and not b.playing and a.cue == playing.cue)
+		expect(near(cueSet(a, 13, PAD).hotCues[PAD], 8), "an occupied pad must be overwritten")
+	end
+)
+
+test("HotCueSet is refused on an empty deck and on a bad pad (a cue on no track would jump into silence)", function()
+	local d, why = DeckMath.reanchor(deck(), 0, change(Verb.HotCueSet, { pad = 1 }))
+	expect(why ~= nil and next(d.hotCues) == nil)
+	local loaded = deck({ track = "T" })
+	for _, pad in { 0, MixConfig.HotCue.Count + 1, 1.5 } do
+		local _, bad = DeckMath.reanchor(loaded, 0, change(Verb.HotCueSet, { pad = pad }))
+		expect(bad ~= nil, "pad " .. pad)
+	end
+	local _, none = DeckMath.reanchor(loaded, 0, change(Verb.HotCueSet))
+	expect(none ~= nil)
+end)
+
+test(
+	"HotCueJump moves the playhead and keeps playing or paused, re-anchoring at the press (a stale anchor would jump from the old position)",
+	function()
+		local playing = deck({ track = "T", playing = true, anchor = 10, pos = 5, hotCues = { [PAD] = 30 } })
+		local a, why = DeckMath.reanchor(playing, 12, change(Verb.HotCueJump, { pad = PAD }))
+		expect(why == nil and a.playing and a.anchor == 12 and a.pos == 30 and not a.preview)
+		expect(near(DeckMath.position(a, 14), 32))
+		local paused = deck({ track = "T", playing = false, pos = 5, hotCues = { [PAD] = 30 } })
+		local b = DeckMath.reanchor(paused, 12, change(Verb.HotCueJump, { pad = PAD }))
+		expect(not b.playing and b.pos == 30 and near(DeckMath.position(b, 99), 30))
+		expect(b.hotCues[PAD] == 30 and b.cue == paused.cue)
+	end
+)
+
+test(
+	"HotCueJump leaves a loop and is refused on an empty pad or during a CUE preview (a kept loop would trap the playhead; a jump in a preview would turn it into play)",
+	function()
+		local looped = deck({
+			track = "T",
+			playing = true,
+			anchor = 0,
+			pos = 5,
+			loop = { start = 4, length = 2 },
+			hotCues = { [PAD] = 30 },
+		})
+		local a = DeckMath.reanchor(looped, 1, change(Verb.HotCueJump, { pad = PAD }))
+		expect(a.loop == nil and near(DeckMath.position(a, 11), 40))
+		local empty, why = DeckMath.reanchor(looped, 1, change(Verb.HotCueJump, { pad = 1 }))
+		expect(why ~= nil and empty.pos == looped.pos and empty.loop ~= nil)
+		local previewing = deck({ track = "T", playing = true, preview = true, hotCues = { [PAD] = 30 } })
+		local _, refused = DeckMath.reanchor(previewing, 1, change(Verb.HotCueJump, { pad = PAD }))
+		expect(refused ~= nil)
+	end
+)
+
+test(
+	"HotCueClear on a paused deck empties only its pad and never moves the deck (a clear that seeked would glitch the audio)",
+	function()
+		local d = deck({ track = "T", playing = false, anchor = 10, pos = 5, hotCues = { [1] = 1, [PAD] = 2 } })
+		local a, why = DeckMath.reanchor(d, 12, change(Verb.HotCueClear, { pad = PAD }))
+		expect(why == nil and a.hotCues[PAD] == nil and a.hotCues[1] == 1 and d.hotCues[PAD] == 2)
+		expect(not a.playing and a.pos == 5)
+	end
+)
+
+test(
+	"HotCueClear on a playing deck recalls the pad and keeps it, and on an empty pad changes nothing (a mid-mix clear would lose a cue)",
+	function()
+		local d = deck({ track = "T", playing = true, anchor = 10, pos = 5, hotCues = { [1] = 1, [PAD] = 20 } })
+		local a, why = DeckMath.reanchor(d, 12, change(Verb.HotCueClear, { pad = PAD }))
+		expect(why == nil and a.hotCues[PAD] == 20 and a.playing and a.pos == 20 and a.anchor == 12)
+		local b, bWhy = DeckMath.reanchor(d, 12, change(Verb.HotCueClear, { pad = 3 }))
+		expect(bWhy == nil and b == d, "clearing an empty pad must leave the deck as it was")
+		local paused = deck({ track = "T", pos = 5 })
+		local c, cWhy = DeckMath.reanchor(paused, 12, change(Verb.HotCueClear, { pad = 3 }))
+		expect(cWhy == nil and c == paused)
+	end
+)
+
+test("HotCueSet is clamped to the track length when it is given (a cue past the end could not be played)", function()
+	local d = deck({ track = "T", playing = true, anchor = 0, pos = 5 })
+	local a = DeckMath.reanchor(d, 100, change(Verb.HotCueSet, { pad = 1, duration = 60 }))
+	expect(a.hotCues[1] == 60)
+end)
+
+test(
+	"LOAD clears every hot cue and the other transport verbs keep them (cues of the old song must not carry over)",
+	function()
+		local d = deck({ track = "T", playing = true, pos = 5, hotCues = { [1] = 1, [3] = 3 } })
+		local loaded = DeckMath.reanchor(d, 1, change(Verb.Load, { track = "U" }))
+		expect(next(loaded.hotCues) == nil)
+		local others: { DeckMath.Change } =
+			{ change(Verb.Pause), change(Verb.Play), change(Verb.Cue), change(Verb.NudgeUp), change(Verb.LoopExit) }
+		for _, other in others do
+			local out = DeckMath.reanchor(d, 1, other)
+			expect(out.hotCues[1] == 1 and out.hotCues[3] == 3, other.verb .. " dropped a hot cue")
+		end
+	end
+)
+
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))

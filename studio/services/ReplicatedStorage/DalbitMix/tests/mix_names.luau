@@ -166,6 +166,30 @@ test("the house crossfade and the idle clock are read from the owner's config, n
 	expect(MixConfig.idleSeconds({ IdleSeconds = 123 }) == 123)
 end)
 
+test(
+	"the hot cue verbs, field and attribute keys exist and are distinct (a clash would send a jump as a set)",
+	function()
+		local V = MixNames.Verb
+		local set: string, jump: string, clear: string = V.HotCueSet, V.HotCueJump, V.HotCueClear
+		expect(set ~= jump and jump ~= clear and set ~= clear)
+		expect(
+			MixNames.Field.Pad ~= nil
+				and MixNames.Reject.Pad ~= nil
+				and MixConfig.HotCue.Count == 4
+				and MixConfig.HotCue.ClearHoldSeconds > 0
+		)
+		local seen: { [string]: boolean } = {}
+		for pad = 1, MixConfig.HotCue.Count do
+			local key = MixNames.Attr.hotCue("A", pad)
+			expect(not seen[key], "duplicate key " .. key)
+			seen[key] = true
+			expect(key ~= MixNames.Attr.key("A", MixNames.Attr.Deck.Cue))
+			expect(key ~= MixNames.Attr.hotCue("B", pad))
+		end
+		expect(MixNames.Encoding.NoHotCue < 0, "the empty sentinel must lie outside every song time")
+	end
+)
+
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))
