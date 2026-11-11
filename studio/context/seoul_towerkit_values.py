@@ -216,8 +216,9 @@ PIECE_COLLAR = "collar"
 PIECE_JUNCTION = "junction"
 PIECE_SHOW = "show"
 PIECE_PLANTER = "planter"
+PIECE_STAIR = "stair"
 PIECES = (PIECE_BAND, PIECE_EAVE, PIECE_CAP, PIECE_BRACKET, PIECE_SLOT, PIECE_LATTICE, PIECE_SEAL, PIECE_FIN,
-          PIECE_ROOFSTONE, PIECE_CROWN, PIECE_COLLAR, PIECE_JUNCTION, PIECE_SHOW, PIECE_PLANTER)
+          PIECE_ROOFSTONE, PIECE_CROWN, PIECE_COLLAR, PIECE_JUNCTION, PIECE_SHOW, PIECE_PLANTER, PIECE_STAIR)
 
 # ---------------------------------------------------------------------------------------------------- patterns
 PATTERN_BITSAL = "bitsal"         # GUST: the diagonal lattice
