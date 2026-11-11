@@ -9,11 +9,15 @@
 --   PlayerJob             a clocked-in player's record: the chip, the roster entry, its verbs, role, zones and places,
 --                         the job in hand (job, ticket, cook, mix), when it was last stepped, the passing line and the
 --                         last mixed drink (result), and the visit in hand (grill)
+--   StaffBusApi           the StaffBus slots the jobs call (the house fills them; any may be nil): carry and setDown (a
+--                         player's tray, brief 61 item 88) and setPlayerTickets (Jobs registers the tickets a player's
+--                         Carry or Lift holds)
 --   Ctx                   what Work passes Jobs.new (with the front roles' FrontJobs, the TEAM bonus's WorkTeam and
 --                         tableParty, TableJobs.party at the table's Grill spot: the party string of a table's GrillFor,
---                         as the food side posts it)
---   Env                   the shared environment: ctx, the stations, the menu, the players, the called trays and the npc
---                         modules (Service, Kitchen)
+--                         as the food side posts it; heldTool(player), the work Tool the character has out by its key
+--                         attribute, WorkGear.held: nil refuses every press on an offer with a target)
+--   Env                   the shared environment: ctx, the stations, the menu, the players, the called trays, the
+--                         pass's one shuffle seed and the npc modules (Service, Kitchen)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -57,6 +61,9 @@ export type StaffBusApi = {
 	liftLoad: (() -> Vector3?)?,
 	unload: ((ticketId: number) -> ())?,
 	greet: ((taker: any) -> number?)?,
+	carry: ((taker: any, ticketId: number) -> boolean)?,
+	setDown: ((taker: any, ticketId: number) -> boolean?)?,
+	setPlayerTickets: ((fn: ((taker: any) -> ({ number }, boolean))?) -> ())?,
 }
 export type Ctx = {
 	Kit: KitT,
@@ -74,12 +81,14 @@ export type Ctx = {
 	front: FrontJobs.FrontJobs,
 	team: WorkTeam.Team,
 	tableParty: (kind: string, key: string) -> string,
+	heldTool: ((player: Player) -> string?)?,
 }
 export type Env = {
 	ctx: Ctx,
 	stations: JobStations.Stations,
 	players: { [Player]: PlayerJob },
 	called: { [number]: number },
+	passSeed: number,
 }
 
 return {}
