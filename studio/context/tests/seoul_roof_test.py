@@ -390,9 +390,19 @@ def test_bridged():
     check(roof.bridged(plain, 0.0) == pts, "bridged: an outline with no edges_at is kept")
 
 
+def test_frames_into():
+    """A collecting beam frames into a column when an end of its envelope stands in the column's plan box."""
+    column = {fit.E_C: (10.0, 0.0, 50.0), fit.E_S: (4.0, 4.0, 100.0), fit.E_YAW: 0.0}
+    beam = {fit.E_C: (0.0, 0.0, 90.0), fit.E_S: (20.0, 2.0, 3.0), fit.E_YAW: 0.0}
+    check(fit.frames_into(beam, column), "a beam whose end stands in a column's plan box frames into it")
+    check(not fit.frames_into({**beam, fit.E_YAW: 90.0}, column), "a beam turned off the column doesn't")
+    check(not fit.frames_into({**beam, fit.E_S: (12.0, 2.0, 3.0)}, column), "a beam ending short of it doesn't")
+
+
 def main():
     test_unfolded()
     test_bridged()
+    test_frames_into()
     ctx = make_ctx()
     test_heights(ctx)
     test_arrival(ctx)
