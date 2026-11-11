@@ -252,7 +252,10 @@ function MixEngine.start(scope: Scope.Scope)
 			elseif chain.startedAt ~= nil and MixAudioRules.loadFailed(chain.startedAt, true, clock) then
 				chain.failedAt, chain.startedAt = clock, nil
 			end
-			local_:SetAttribute(MixEngine.loadAttribute(id), MixAudioRules.loadStatus(chain.startedAt, chain.failedAt, ready, clock))
+			local_:SetAttribute(
+				MixEngine.loadAttribute(id),
+				MixAudioRules.loadStatus(chain.startedAt, chain.failedAt, ready, clock)
+			)
 			if not ready or target.track == MixNames.Encoding.NoTrack then
 				local_:SetAttribute(MixEngine.errorAttribute(id), nil)
 				return

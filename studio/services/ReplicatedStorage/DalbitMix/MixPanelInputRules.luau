@@ -18,7 +18,7 @@
 --   Throttle: newThrottle(), put(t, key, value), take(t, now)   continuous controls, latest wins, at Rate.ControlHz
 --   LocalHold: newHold(), hold(h, key, value, now), read(h, key, now, published)   the DJ's own value kept Press.LocalHoldSeconds
 --   Requests: press(verb, deck, at), pad(verb, deck, pad, at), tempo(deck, value, at), channel(deck, control, value),
---             crossfader(value), load(deck, track, at), plain(verb)   MixState's shapes, keyed by MixNames.Field
+--             crossfader(value), load(deck, track, at), invite(guest), plain(verb)   MixState's shapes, keyed by MixNames.Field
 --   target(name)                                     what a layout element is: Target { kind (Kind.Deck, Pad, Channel, Shared), deck?, part, pad? }
 --   listOf(names)                                    the values of a name table, as a list
 --   Kind                                             the Target kinds
@@ -272,6 +272,10 @@ end
 
 function MixPanelInputRules.load(deck: string, track: string, at: number): Request
 	return { [Field.Verb] = Verb.Load, [Field.Deck] = deck, [Field.Track] = track, [Field.At] = at }
+end
+
+function MixPanelInputRules.invite(guest: number): Request
+	return { [Field.Verb] = Verb.Invite, [Field.Guest] = guest }
 end
 
 function MixPanelInputRules.plain(verb: string): Request

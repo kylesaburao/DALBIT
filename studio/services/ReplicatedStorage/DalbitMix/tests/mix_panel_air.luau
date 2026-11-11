@@ -55,7 +55,10 @@ test("a rating beats NEXT DJ beats LOADING beats the air words", function()
 end)
 
 test("the notice reads LOAD FAILED over LOAD AGAIN TO REPLACE, and nothing otherwise", function()
-	expect(MixPanelAir.notice(LoadStatus.Failed, true) == Words.LoadFailed, "a failed load hides behind the replace flag")
+	expect(
+		MixPanelAir.notice(LoadStatus.Failed, true) == Words.LoadFailed,
+		"a failed load hides behind the replace flag"
+	)
 	expect(MixPanelAir.notice(nil, true) == Words.LoadAgain, "the replace flag shows nothing")
 	expect(MixPanelAir.notice(LoadStatus.Loading, false) == nil, "a loading deck shows a notice")
 end)
