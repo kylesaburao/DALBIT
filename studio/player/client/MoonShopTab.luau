@@ -1,318 +1,426 @@
 --!strict
--- The MOON panel's SHOP tab (README section 30): the priced items by slot (MoonRules.shop) as ordering cards
--- (ReplicatedStorage.DalbitFood.MenuCard, Kit.Food.Menu.Card.ShopColumns a row, one grid a slot under its heading):
--- the item's model as shown in the boutique (ProfileParts.display; a move, emote or title has none: the card's mark),
--- turning while the pointer is over it, its name, its MOON price and OWNED or WORN when true; ring Lit while tapped,
--- Disabled when it can be neither bought nor gifted. An item new in this month (Catalogue.isNew) carries a small NEW
--- chip (HudChips.pill, Kit.MoonPanel.New) at its picture's top left, RowGap in. A tapped card opens its item as a highlight row under its slot's
--- grid (MoonRules.opened; HudLines' highlight row and HudChips row actions through look.highlight and look.action): its name with its price lit (a
--- tap closes it; OWNED as status when owned), FOR YOU with BUY, FOR SOMEONE HERE with GIFT (lit while open), for STAFF
--- (State's staff: every sold item usable without buying) FOR STAFF with EQUIP or WORN (lit); while GIFT is open GIFT TO
--- with each other player in this server (MoonRules.giftTargets; each its DisplayName as plain Primary words through
--- look.nameText, in look.nameKeep's case, cut short at the row's width less SEND's column) beside SEND, which sends
--- the gift, or NO ONE ELSE HERE. Every action sits in the row actions' one
--- column at the row's right end. The card of the item a shop request asked for (state.scrollItem) is recorded in
--- state.scrollRow for MoonScroll. Until the catalogue is here it shows PROFILE UNAVAILABLE, Disabled.
---   MoonShopTab.render(b, draw)   tab box b drawn from draw.state (b already cleared)
--- The requests are the profile server's actions (Kit.Profile.Actions), sent through draw.send: Buy (item), Gift (item,
--- user id) and Equip (slot, item or nil to take it off).
--- State: this module owns one MenuCard set per panel body (the ScrollingFrame holding tab box b; weak keys), made at
--- the first render so each item's model template is built once; each render ends its cards' connections and pending
--- pictures (cards.clear) before the cards are drawn anew.
--- A premium item (Catalogue.Sale.Robux, Kit.Store.Items) is listed by its slot beside the MOON items with its Robux
--- price chip ("R$ 49"); its BUY and SEND carry the price ("BUY R$ 49") at their own fitted width (look.spendW at its
--- price, never under the column's); BUY sends BuyRobux (Item, id) and SEND BuyRobux (Item, id, user id); GIFT shows
--- only with the GIFT PASS held (or STAFF) and the player's own gifting policy on (State's canGift). The VIP set
--- (Catalogue.Sale.Vip) is not here: OWNED lists it for VIP holders.
+-- The MOON panel's SHOP tab (README section 30; brief 61 items 108, 109, 110 and 123; the boards Shop, Inputs, Worst,
+-- Wide1440, Tablet, PhoneShop, PhoneItem and PhoneWorst), and the lanes OWNED shares. Its rows are MoonShopRules'
+-- (pure); the picked item shows in the panel's MoonPane.
+--   Wide: three lanes ColumnGap apart (MoonLayout.columns at the panel's width): the slot index (a vertical selection
+--   track, MoonLook.track, NEW on a slot with a new item), the grid (MoonScroller: each slot's heading, its word on the
+--   TITLE tier with its count TAG at the right, then its cards two across, MoonCard with the item's preview in its
+--   picture, moving while hovered) and the pane (MoonPane). A tap on a card picks it (its ring lit) and shows it in the
+--   pane; a slot in the index scrolls the grid to its heading.
+--   Compact (phone and tablet): the slot words in a horizontal track over the grid of tiles (MoonCard.tile, two across);
+--   a tap opens the item full width under BACK (TERTIARY), its preview on top (the pane); BACK returns to the grid.
+--   The tab opens on the picked item's slot, else the slot last shown (remembered between opens, metric 12), else the
+--   first; a shop request (state.scrollItem: a dimmed dance or emote, a ShopPrompt) opens on its item, scrolled to its
+--   row, and ends there. The gamepad's first body control (draw.focus.first) is the shown slot's first card.
+--   MoonShopTab.render(b, draw)          tab box b drawn from draw.state (b already cleared)
+--   MoonShopTab.lanes(b, draw, list, place)   the lanes for MoonShopRules sections `list` (OWNED's too), place a
+--                                        MoonShopRules.Place (the pane's price and gift rows show in SHOP only)
+-- The tab box's height: the panel gives a full-height tab a box of fixed height (MoonTabs' "Full" sizing); a box that
+-- sizes to its content (the panel before that sizing) gets PanelHeightFull less the header and the panel's padding,
+-- with a warning once.
+-- State: per panel (weak keys on its draw) the slot shown last and the item open in compact, per tab; the cards built
+-- this draw. Nothing else is kept: every render draws the lanes anew, and the scrollers end at the box's next clear.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonShopTab. Mirror of studio/player/client/MoonShopTab.luau in the
 -- project folder.
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Catalogue = require("../DalbitShared/Catalogue")
+local DisplayRules = require("../DalbitProfile/DisplayRules")
+local Kit = require("../DalbitShared/Kit")
+local SayOnce = require("../DalbitShared/SayOnce")
 
 local HudChips = require("./HudChips")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
+local MoonCard = require("./MoonCard")
 local MoonHudState = require("./MoonHudState")
+local MoonLayout = require("./MoonLayout")
 local MoonLook = require("./MoonLook")
-local MoonRules = require("./MoonRules")
+local MoonPane = require("./MoonPane")
+local MoonPaneRules = require("./MoonPaneRules")
+local MoonParts = require("./MoonParts")
+local MoonPreview = require("./MoonPreview")
+local MoonPreviewRules = require("./MoonPreviewRules")
+local MoonScroll = require("./MoonScroll")
+local MoonScroller = require("./MoonScroller")
+local MoonShopRules = require("./MoonShopRules")
 local MoonStoreRules = require("./MoonStoreRules")
+local MoonType = require("./MoonType")
 
 type Draw = MoonLook.Draw
-type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
-type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
-type CatalogueT = typeof(require(ReplicatedStorage.DalbitShared.Catalogue))
-type ProfilePartsT = typeof(require(ReplicatedStorage.DalbitProfile.ProfileParts))
-type ProfileMeshesT = typeof(require(ReplicatedStorage.DalbitProfile.ProfileMeshes))
-type DisplayRulesT = typeof(require(ReplicatedStorage.DalbitProfile.DisplayRules))
-type MenuCardT = typeof(require(ReplicatedStorage.DalbitFood.MenuCard))
-
--- the modules this tab finds by name: the shared folder's names module, the profile's parts, the shared card
-local NAMES = table.freeze({
-	Shared = "DalbitShared",
-	PlaceNames = "PlaceNames",
-	ProfileParts = "ProfileParts",
-	ProfileMeshes = "ProfileMeshes",
-	DisplayRules = "DisplayRules",
-	MenuCard = "MenuCard",
-})
-
--- the card template key's format for an item built from meshes
-local KEY = table.freeze({ Meshed = "%s.meshes" })
-
-local shared = ReplicatedStorage:WaitForChild(NAMES.Shared)
-local PlaceNames = require(shared:WaitForChild(NAMES.PlaceNames) :: ModuleScript) :: PlaceNamesT
-local Kit = require(shared:WaitForChild(PlaceNames.Kit) :: ModuleScript) :: KitT
-type Display = typeof(Kit.Display)
-local Catalogue = require(shared:WaitForChild(PlaceNames.Catalogue) :: ModuleScript) :: CatalogueT
-local profileFolder = ReplicatedStorage:WaitForChild(Kit.Profile.Client.Folder)
-local ProfileParts = require(profileFolder:WaitForChild(NAMES.ProfileParts) :: ModuleScript) :: ProfilePartsT
-local ProfileMeshes = require(profileFolder:WaitForChild(NAMES.ProfileMeshes) :: ModuleScript) :: ProfileMeshesT
-local DisplayRules = require(profileFolder:WaitForChild(NAMES.DisplayRules) :: ModuleScript) :: DisplayRulesT
-local foodFolder = ReplicatedStorage:WaitForChild(Kit.Food.Menu.Folder)
-local MenuCard = require(foodFolder:WaitForChild(NAMES.MenuCard) :: ModuleScript) :: MenuCardT
+type Card = MoonShopRules.Card
+type Section = MoonShopRules.Section
 
 local MoonShopTab = {}
 
-local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
-local ROLE, RING = HudText.Role, HudText.RingRole
-local ACT, REQUEST = MoonRules.Act, Kit.Profile.Actions
-local COLUMNS: number = Kit.Food.Menu.Card.ShopColumns
+local MODULE = "MoonShopTab: "
+local TIER = MoonType.Tier
+local PLACE = MoonShopRules.Place
+local CARD = MoonCard.State
+local CLEAR = 1
 local STORE = MoonStoreRules.shopStore(Kit.Store, Catalogue.Sale)
-local BOUGHT = Kit.Store.Kinds.Item -- what a premium item is, in a BuyRobux request
+-- the preview's kinds: a Kit.Profile.Finish entry is lit when its material is Neon (a ViewportFrame draws it flat)
+local KINDS = MoonShopRules.kinds(Kit, function(finish: any): boolean
+	return type(finish) == "table" and finish[1] == Enum.Material.Neon
+end)
+local say = SayOnce.new(warn)
 
--- a card set scrolling in `body`, its looks read from Kit.Display by name (D)
-local function newCards(body: ScrollingFrame, D: Display)
-	return MenuCard.new({
-		HudText = HudText,
-		look = function(name: string): any
-			return D[name]
-		end,
-		Kit = Kit,
-		scroller = body,
-		player = Players.LocalPlayer,
-	})
-end
-type Cards = typeof(newCards(Instance.new("ScrollingFrame"), Kit.Display))
-type CardBox = typeof(newCards(Instance.new("ScrollingFrame"), Kit.Display).box(0, 0, 0))
+-- what the tab keeps per panel (State in the header)
+type Memo = { slot: { [string]: string }, open: { [string]: string }, picked: { [string]: string } }
+local memos: { [Draw]: Memo } = {}
+setmetatable(memos, { __mode = "k" })
 
--- each panel body's card set (see State in the header)
-local cardSets: { [ScrollingFrame]: Cards } = {}
-setmetatable(cardSets, { __mode = "k" })
-
--- the card set scrolling in `body`, made at its first use
-local function cardsFor(body: ScrollingFrame, draw: Draw): Cards
-	local cards = cardSets[body]
-	if cards == nil then
-		local made = newCards(body, draw.D)
-		cardSets[body] = made
+local function memoOf(draw: Draw): Memo
+	local memo = memos[draw]
+	if memo == nil then
+		local made: Memo = { slot = {}, open = {}, picked = {} }
+		memos[draw] = made
 		return made
 	end
-	return cards
+	return memo
 end
 
--- a card's template key: the item's id, with the meshes' mark once its mesh template is ready (so a card drawn after
--- that builds its preview from the meshes, and the parts template, if cached, is not reused)
-local function cardKey(id: string): string
-	if ProfileMeshes.session().get(id) ~= nil then
-		return string.format(KEY.Meshed, id)
-	end
-	return id
-end
-
--- an item's model on show, built when its card first scrolls into view
-local function builder(id: string): () -> Model?
-	return function(): Model?
-		return ProfileParts.display(id, Kit, Catalogue, ProfileMeshes.session())
+-- this month's key (UTC, the vitrine's rules), what an item's `new` is compared with
+local function isNewNow(): (id: string) -> boolean
+	local month = DisplayRules.monthKey(math.floor(workspace:GetServerTimeNow() / Kit.Profile.DaySeconds))
+	return function(id: string): boolean
+		return Catalogue.isNew(Catalogue.Items[id], month)
 	end
 end
 
--- what a tap on an opened row's action does (nil: nothing, as OWNED's status)
-local function tapFor(a: MoonRules.Action, r: MoonRules.ShopItem, draw: Draw): (() -> ())?
-	local state, act = draw.state, a.act
-	if act == ACT.Buy then
-		return function()
-			if r.robux then
-				draw.send(REQUEST.BuyRobux, BOUGHT, r.item)
-			else
-				draw.send(REQUEST.Buy, r.item)
+local function clearFrame(): Frame
+	local f = Instance.new("Frame")
+	f.BackgroundTransparency = CLEAR
+	f.BorderSizePixel = 0
+	return f
+end
+
+-- the lanes' height: the box's own when the panel fixes it, else the full tab's reference height (header comment)
+local function laneHeight(b: Frame, draw: Draw): UDim
+	if b.AutomaticSize ~= Enum.AutomaticSize.Y and b.AutomaticSize ~= Enum.AutomaticSize.XY then
+		return UDim.new(1, 0)
+	end
+	say("BoxHeight", MODULE .. "the tab box sizes to its content; the lanes take the full tab's height from Kit")
+	local V = draw.V
+	return UDim.new(0, V.PanelHeightFull - V.HeaderHeight - 2 * V.PanelPadding)
+end
+
+-- an item's preview spec (MoonPreviewRules), from the catalogue
+local function specOf(key: string): MoonPreviewRules.Spec
+	return MoonPreviewRules.spec({ key = key, source = MoonPreviewRules.Source.Item }, Catalogue, KINDS)
+end
+
+local function paneItemOf(c: Card, draw: Draw, place: MoonShopRules.Place): MoonPaneRules.PaneItem
+	local entry = Catalogue.Items[c.key]
+	local look = if entry ~= nil then entry.look else nil
+	return MoonShopRules.paneItem(c, look, specOf(c.key), draw.V, place)
+end
+
+-- what one draw of the lanes holds: its sections, the cards built, the pick, its pane and preview
+type Lanes = {
+	draw: Draw,
+	place: MoonShopRules.Place,
+	list: { Section },
+	memo: Memo,
+	pane: MoonPane.Pane,
+	preview: MoonPreview.Preview?,
+	cards: { [string]: MoonCard.Card },
+	picked: string?,
+	paneLane: Frame?,
+	grid: MoonScroller.Scroller?,
+	gridHeights: { number },
+	lane: { MoonShopRules.LaneRow },
+}
+
+local function cardOf(l: Lanes, key: string?): Card?
+	for _, s in l.list do
+		for _, c in s.cards do
+			if c.key == key then
+				return c
 			end
-		end
-	elseif act == ACT.Gift then
-		return function()
-			MoonHudState.toggleGift(state, r.item)
-			draw.render()
-		end
-	elseif act == ACT.Equip then
-		return function()
-			draw.send(REQUEST.Equip, r.slot, if r.worn then nil else r.item)
-		end
-	elseif act == ACT.Send then
-		local target = a.target
-		return function()
-			if r.robux then
-				draw.send(REQUEST.BuyRobux, BOUGHT, r.item, target)
-			else
-				draw.send(REQUEST.Gift, r.item, target)
-			end
-			state.giftFor = nil
-			draw.render()
-		end
-	elseif act == ACT.Close then
-		return function()
-			MoonHudState.pickItem(state, r.item)
-			draw.render()
 		end
 	end
 	return nil
 end
 
--- a row of the opened item: its words at the left in `role` (typed: a player's name through look.nameText, cut short at
--- the row's width less the row actions' column), its action in the row actions' column
-local function openedRow(
-	into: Frame,
-	words: string,
-	role: string,
-	typed: boolean,
-	a: MoonRules.Action,
-	r: MoonRules.ShopItem,
-	draw: Draw
-)
-	local look = draw.look
-	local f = look.row(into, look.chipH)
-	-- a Robux spend's button fits its own price (look.spendW); every other action the column's width
-	local w = if a.robux == true then look.spendW(r.price) else look.actionW
-	local room = w + look.rowGap
-	if typed then
-		look.nameText(f, words, draw.state.panelW - 2 * look.panelPad - room, look.nameKeep)
-	else
-		look.label(f, LEFT, role, words, room)
-	end
-	look.action(f, a, tapFor(a, r, draw), w)
+local function restState(c: Card, picked: boolean): MoonParts.CardState
+	return if picked then CARD.Selected elseif c.dim then CARD.Dim else CARD.Rest
 end
 
--- the opened item as a highlight row under its slot's cards (MoonRules.opened): its name and price, then FOR YOU with
--- BUY, FOR SOMEONE HERE with GIFT (and FOR STAFF with EQUIP), and while GIFT is open GIFT TO with SEND per player
-local function opened(sec: Frame, r: MoonRules.ShopItem, draw: Draw)
-	local look, state = draw.look, draw.state
-	local people = {}
-	for _, p in Players:GetPlayers() do
-		table.insert(people, { id = p.UserId, name = p.DisplayName })
+-- a card picked: its ring lit, the last one's back at rest, the item in the pane
+local function pick(l: Lanes, c: Card)
+	local was = l.picked
+	l.picked = c.key
+	l.memo.picked[l.place] = c.key
+	l.memo.slot[l.place] = c.slot
+	if l.place == PLACE.Shop and l.draw.state.pickedItem ~= c.key then
+		MoonHudState.pickItem(l.draw.state, c.key)
 	end
-	local o =
-		MoonRules.opened(r, state.giftFor == r.item, MoonRules.giftTargets(people, Players.LocalPlayer.UserId), draw.V)
-	local row = look.highlight(sec)
-	openedRow(row, o.title, ROLE.Primary, false, o.price, r, draw)
-	look.rule(row)
-	for _, l in o.lines do
-		openedRow(row, l.label, ROLE.Secondary, l.typed, l.action, r, draw)
+	local old = if was ~= nil then l.cards[was] else nil
+	local oldCard = cardOf(l, was)
+	if old ~= nil and oldCard ~= nil then
+		old.state(restState(oldCard, false))
 	end
-	local to = o.giftTo
-	if to == nil then
+	local made = l.cards[c.key]
+	if made ~= nil then
+		made.state(CARD.Selected)
+	end
+	if l.paneLane ~= nil then
+		l.pane.show(paneItemOf(c, l.draw, l.place), l.paneLane :: Frame)
+	end
+end
+
+-- a slot's heading: its word on the TITLE tier, its count TAG at the right
+local function heading(into: Frame, s: Section, look: MoonLook.Look)
+	local word = look.text(into, TIER.Title, s.slot)
+	word.AnchorPoint, word.Position = Vector2.new(0, 0.5), UDim2.fromScale(0, 0.5)
+	local count = look.text(into, TIER.Tag, s.count)
+	count.AnchorPoint, count.Position = Vector2.new(1, 0.5), UDim2.fromScale(1, 0.5)
+end
+
+-- a row of cards (wide) or tiles (compact), CardColumns across CardGap apart, each with its item's still preview
+local function cardRow(l: Lanes, into: Frame, row: MoonShopRules.LaneRow, compact: boolean)
+	local draw = l.draw
+	local V, look = draw.V, draw.look
+	local columns, gap = V.CardColumns, V.CardGap
+	look.list(into, gap, true)
+	for i, c in row.cards do
+		local handle: MoonPreview.Handle? = nil
+		local opts: MoonCard.Options = {
+			name = c.name,
+			price = c.priceText,
+			mark = c.mark,
+			isNew = c.isNew,
+			V = V,
+			onActivated = function()
+				if compact then
+					l.memo.open[l.place] = c.key
+					draw.render()
+				else
+					pick(l, c)
+				end
+			end,
+			onHover = function(on: boolean)
+				if handle ~= nil then
+					handle.live(on)
+				end
+			end,
+		}
+		local card = if compact then MoonCard.tile(into, opts) else MoonCard.new(into, opts)
+		card.root.Size = UDim2.new(1 / columns, -gap * (columns - 1) / columns, 1, 0)
+		card.root.LayoutOrder = i
+		card.state(restState(c, c.key == l.picked))
+		l.cards[c.key] = card
+		if l.preview ~= nil then
+			handle = (l.preview :: MoonPreview.Preview).mount(card.picture, specOf(c.key), MoonPreviewRules.Role.Card)
+		end
+		local focus = draw.focus
+		if focus ~= nil and focus.first == nil then
+			focus.first = card.root
+		end
+	end
+end
+
+-- the grid lane: the sections' headings and card rows in a MoonScroller
+local function grid(l: Lanes, laneFrame: Frame, compact: boolean): MoonScroller.Scroller
+	local V, D, look = l.draw.V, l.draw.D, l.draw.look
+	local cardH = if compact then V.TileHeight else V.CardHeight
+	l.lane = MoonShopRules.lane(l.list, V.CardColumns, cardH, D.LabelHeight)
+	local rows: { MoonScroller.Row } = {}
+	l.gridHeights = {}
+	for _, r in l.lane do
+		table.insert(l.gridHeights, r.height)
+		table.insert(rows, {
+			height = r.height,
+			build = function(into: Frame)
+				if r.heading then
+					heading(into, l.list[r.section], look)
+				else
+					cardRow(l, into, r, compact)
+				end
+			end,
+		})
+	end
+	local scroller = MoonScroller.new(laneFrame, { rows = rows, gap = V.CardGap, V = V })
+	l.grid = scroller
+	return scroller
+end
+
+-- the grid scrolled to slot `index`'s heading, remembered as the slot shown
+local function showSlot(l: Lanes, index: number)
+	local s = l.list[index]
+	local row = MoonShopRules.headingRow(l.lane, index)
+	if s == nil or row == nil or l.grid == nil then
 		return
 	end
-	look.rule(row)
-	look.note(row, ROLE.Secondary, to.heading)
-	for _, l in to.lines do
-		openedRow(row, l.label, ROLE.Primary, l.typed, l.action, r, draw)
+	l.memo.slot[l.place] = s.slot
+	MoonScroll.toRow(l.grid :: MoonScroller.Scroller, l.gridHeights, l.draw.V.CardGap, row)
+end
+
+-- the slot words as a selection track: vertical in the index lane, across over the compact grid
+local function slotTrack(l: Lanes, parent: Frame, selected: number?, vertical: boolean): MoonScroller.Scroller?
+	local labels, pills = MoonShopRules.index(l.list)
+	local draw = l.draw
+	local function build(into: Instance)
+		draw.look.track(into, labels, {
+			vertical = vertical,
+			pills = pills,
+			selected = selected,
+			onSelect = function(index: number)
+				showSlot(l, index)
+			end,
+		})
 	end
-	if to.empty ~= nil then
-		look.note(row, ROLE.Disabled, to.empty)
+	if not vertical then
+		local strip = Instance.new("ScrollingFrame")
+		strip.BackgroundTransparency = CLEAR
+		strip.BorderSizePixel = 0
+		strip.ScrollBarThickness = 0
+		strip.ScrollingDirection = Enum.ScrollingDirection.X
+		strip.AutomaticCanvasSize = Enum.AutomaticSize.X
+		strip.CanvasSize = UDim2.new()
+		strip.Size = UDim2.new(1, 0, 0, draw.D.TargetHeight + 2 * (draw.D.TrackPadding + draw.D.RingWidth))
+		draw.look.place(strip, parent)
+		build(strip)
+		return nil
+	end
+	local height = #labels * draw.D.TargetHeight
+	return MoonScroller.new(parent, { rows = { { height = height, build = build } }, V = draw.V, flush = true })
+end
+
+-- the first scroll: a shop request's row (the request then ends), else the shown slot's heading
+local function firstScroll(l: Lanes, slot: number?)
+	local state = l.draw.state
+	local asked = if l.place == PLACE.Shop then state.scrollItem else nil
+	local row = if asked ~= nil then MoonShopRules.cardRow(l.lane, asked) else nil
+	if asked ~= nil then
+		state.scrollItem = nil
+		if row == nil then
+			say("NoAsked", MODULE .. "a shop request's item isn't in SHOP; the grid opens on its slot")
+		end
+	end
+	if row == nil and slot ~= nil then
+		row = MoonShopRules.headingRow(l.lane, slot)
+	end
+	if row ~= nil and l.grid ~= nil then
+		MoonScroll.toRow(l.grid :: MoonScroller.Scroller, l.gridHeights, l.draw.V.CardGap, row)
 	end
 end
 
--- this month's key (UTC, the day the vitrine's rules use), what an item's `new` is compared with
-local function thisMonth(): string
-	return DisplayRules.monthKey(math.floor(workspace:GetServerTimeNow() / Kit.Profile.DaySeconds))
+-- the scrollers end at the box's next clear, with the pane taken out first
+local function onClear(b: Frame, draw: Draw, pane: MoonPane.Pane, scrollers: { MoonScroller.Scroller })
+	local stop: (() -> ())? = nil
+	stop = draw.look.beforeClear(b, function()
+		pane.detach()
+		for _, s in scrollers do
+			s.destroy()
+		end
+		if stop ~= nil then
+			stop()
+		end
+	end)
 end
 
--- the NEW chip (a small pill, one row) at the picture's top left corner, RowGap in from the card's edges
-local function newChip(frame: Frame, x: number, y: number, draw: Draw)
-	local gap = draw.D.RowGap
-	local pill = HudChips.pill(frame, { text = draw.V.New, size = HudNames.PillSize.Small })
-	pill.root.Position = UDim2.fromOffset(x + gap, y + gap)
+local function lane(parent: Frame, width: number?): Frame
+	local f = clearFrame()
+	f.Size = if width ~= nil then UDim2.new(0, width, 1, 0) else UDim2.fromScale(1, 1)
+	f.Parent = parent
+	return f
 end
 
--- an item's card in its slot's grid: its model, name, price and OWNED or WORN; a tap anywhere on it taps the item.
--- Returns whether it is the tapped item, and its frame.
-local function itemCard(
-	cards: Cards,
-	grid: Frame,
-	cardBox: CardBox,
-	order: number,
-	r: MoonRules.ShopItem,
-	draw: Draw,
-	month: string
-)
-	local look, state, V = draw.look, draw.state, draw.V
-	local picked = state.pickedItem == r.item
-	local card = cards.card(grid, cardBox, {
-		key = cardKey(r.item),
-		name = r.name,
-		order = order,
-		wholeCard = true,
-		build = builder(r.item),
-		tap = function()
-			MoonHudState.pickItem(state, r.item)
-			draw.render()
-		end,
-	})
-	card.ring(if picked then RING.Lit elseif r.buy or r.gift then RING.Rest else RING.Disabled)
-	HudText.role(card.name, if picked then ROLE.Primary elseif r.gift then ROLE.Secondary else ROLE.Disabled)
-	if Catalogue.isNew(Catalogue.Items[r.item], month) then
-		newChip(card.frame, card.box.pad, card.box.pictureY, draw)
+local function wide(l: Lanes, b: Frame, root: Frame, slot: number?)
+	local V = l.draw.V
+	local cols = MoonLayout.columns(l.draw.state.panelW, V)
+	local list = l.draw.look.list(root, V.ColumnGap, true)
+	list.VerticalAlignment = Enum.VerticalAlignment.Top
+	local indexLane, gridLane, paneLane = lane(root, cols.index), lane(root, cols.grid), lane(root, cols.pane)
+	indexLane.LayoutOrder, gridLane.LayoutOrder, paneLane.LayoutOrder = 1, 2, 3
+	l.paneLane = paneLane
+	local index = slotTrack(l, indexLane, slot, true)
+	local g = grid(l, gridLane, false)
+	onClear(b, l.draw, l.pane, if index ~= nil then { index, g } else { g })
+	-- the request's row before the pick, which ends the request (MoonHudState.pickItem)
+	firstScroll(l, slot)
+	local c = cardOf(l, l.picked)
+	if c == nil and slot ~= nil then
+		c = l.list[slot].cards[1]
 	end
-	look.label(card.footer, LEFT, ROLE.Secondary, r.priceText)
-	if r.worn or r.owned then
-		look.label(card.footer, RIGHT, ROLE.Primary, if r.worn then V.Worn else V.Owned)
+	if c ~= nil then
+		pick(l, c)
 	end
-	return picked, card.frame
+end
+
+local function compactView(l: Lanes, b: Frame, root: Frame, slot: number?)
+	local draw = l.draw
+	local look = draw.look
+	look.list(root, draw.D.RowGap)
+	local open = cardOf(l, l.memo.open[l.place])
+	if open ~= nil then
+		local back = HudChips.chip(nil, {
+			text = draw.V.Back,
+			role = HudNames.ButtonRole.Tertiary,
+			onActivated = function()
+				l.memo.open[l.place] = nil
+				draw.render()
+			end,
+		})
+		look.place(back.root, root)
+		local holder = clearFrame()
+		holder.Size = UDim2.new(1, 0, 1, -(back.root.Size.Y.Offset + draw.D.RowGap))
+		look.place(holder, root)
+		l.pane.show(paneItemOf(open, draw, l.place), holder)
+		onClear(b, draw, l.pane, {})
+		local focus = draw.focus
+		if focus ~= nil then
+			focus.first = back.root
+		end
+		return
+	end
+	slotTrack(l, root, slot, false)
+	local gridLane = clearFrame()
+	gridLane.Size = UDim2.fromScale(1, 1)
+	look.place(gridLane, root)
+	local g = grid(l, gridLane, true)
+	onClear(b, draw, l.pane, { g })
+	firstScroll(l, slot)
+end
+
+function MoonShopTab.lanes(b: Frame, draw: Draw, list: { Section }, place: MoonShopRules.Place)
+	local memo = memoOf(draw)
+	local pane = MoonPane.of(draw)
+	local asked = if place == PLACE.Shop then draw.state.pickedItem else memo.picked[place]
+	local l: Lanes = {
+		draw = draw,
+		place = place,
+		list = list,
+		memo = memo,
+		pane = pane,
+		preview = pane.preview(b),
+		cards = {},
+		picked = asked,
+		paneLane = nil,
+		grid = nil,
+		gridHeights = {},
+		lane = {},
+	}
+	local root = clearFrame()
+	root.Size = UDim2.new(UDim.new(1, 0), laneHeight(b, draw))
+	draw.look.place(root, b)
+	local slot = MoonShopRules.slotFor(list, asked, memo.slot[place])
+	if draw.mode ~= nil and draw.mode ~= MoonLayout.Mode.Wide then
+		compactView(l, b, root, slot)
+	else
+		wide(l, b, root, slot)
+	end
 end
 
 function MoonShopTab.render(b: Frame, draw: Draw)
 	local look, state, V = draw.look, draw.state, draw.V
-	local body = b.Parent
-	if body == nil or not body:IsA("ScrollingFrame") then
-		warn("MoonShopTab: the SHOP tab box is not in the panel's scrolling body; the shop is not drawn")
-		look.note(b, ROLE.Disabled, V.Unavailable)
-		return
-	end
-	local cards = cardsFor(body, draw)
-	cards.clear()
 	local catalogue, view = state.catalogue, state.view
 	if catalogue == nil or view == nil then
-		look.note(b, ROLE.Disabled, V.Unavailable)
+		look.note(b, HudText.Role.Disabled, V.Unavailable)
 		return
 	end
-	local month = thisMonth()
-	local cardBox = cards.box(state.panelW - 2 * look.panelPad, COLUMNS, look.labelH)
-	local nextSection = look.sections(b)
-	local sec: Frame?, grid: Frame?, pickedSec: Frame?, pickedRow: MoonRules.ShopItem? = nil, nil, nil, nil
-	for i, row in MoonRules.shop(catalogue, view, V, STORE) do
-		local heading = (row :: MoonRules.Heading).heading
-		if heading ~= nil then
-			local into = nextSection()
-			look.note(into, ROLE.Primary, heading)
-			local g = cards.grid(cardBox, COLUMNS)
-			look.place(g, into)
-			sec, grid = into, g
-			continue
-		end
-		if sec == nil or grid == nil then -- MoonRules.shop heads every slot, so a grid is there
-			warn("MoonShopTab: a shop item came before its slot's heading; the item is not drawn")
-			continue
-		end
-		local r = row :: MoonRules.ShopItem
-		local picked, frame = itemCard(cards, grid, cardBox, i, r, draw, month)
-		if picked then
-			pickedSec, pickedRow = sec, r
-			if state.scrollItem == r.item then
-				state.scrollRow = frame
-			end
-		end
-	end
-	if pickedSec ~= nil and pickedRow ~= nil then
-		opened(pickedSec, pickedRow, draw)
-	end
+	local list = MoonShopRules.shop(catalogue, view, V, STORE, isNewNow())
+	MoonShopTab.lanes(b, draw, list, PLACE.Shop)
 end
 
 return table.freeze(MoonShopTab)

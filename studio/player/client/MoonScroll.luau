@@ -1,83 +1,72 @@
 --!strict
--- A shop request's scroll (README section 30): the row of the item a shop request asked for (state.scrollItem; SHOP
--- records the row it drew in state.scrollRow) brought to the panel body's top once the layout has settled, then the
--- request is done. Each frame while the request stands and the panel is open on SHOP with the row drawn: the row's place
--- on the canvas (from the shown tab's box, the canvas's top), the canvas's height and the window's; once two frames read
--- alike (MoonRules.settled), or after ScrollSettleFrames with the row drawn, the body scrolls (MoonRules.scrollTo). A
--- redraw draws the row anew and the watch reads it there. The watch (a Heartbeat connection) lasts only that long.
---   MoonScroll.new(state, body, tabBoxes, settleFrames) -> Scroll
---   scroll.settle()   starts the watch, unless one runs
+-- A grid lane's jumps (README section 30; brief 61 S4): SHOP's and OWNED's grid (a MoonScroller) brought to a row, the
+-- slot index's pick (its heading) or a shop request's item (ProfileState.openShop, a ShopPrompt: the card's row), with
+-- the row's top ScrollPad under the window's top. The rows' places are MoonParts.stack's on their reference heights, so
+-- a row not built yet (the scroller builds rows only near the window) is reached all the same; the canvas's scale (device
+-- px over reference px) is read from the scroller as laid out, and the jump waits one frame (task.defer) for a scroller
+-- not laid out yet.
+--   MoonScroll.toRow(scroller, heights, gap, index)   scrolls `scroller` so row `index` of rows `heights` tall, `gap`
+--                                                    apart, shows at the window's top
+--   MoonScroll.new(state, body, tabBoxes, settleFrames) -> Scroll   MoonHud's handle from before the grids scrolled
+--                                                    themselves: scroll.settle() does nothing now (SHOP's own render
+--                                                    jumps to a request's row and ends the request); MoonHud's call goes
+--                                                    with brief 61's wiring (S1c)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonScroll. Mirror of studio/player/client/MoonScroll.luau in the
 -- project folder.
-local RunService = game:GetService("RunService")
-
 local MoonHudState = require("./MoonHudState")
-local MoonRules = require("./MoonRules")
+local MoonParts = require("./MoonParts")
+local MoonScroller = require("./MoonScroller")
 
 local MoonScroll = {}
 
 export type Scroll = { settle: () -> () }
 
--- screen px per CanvasPosition unit: CanvasPosition counts the ScrollingFrame's own screen px, as its
--- AbsoluteCanvasSize and AbsoluteWindowSize do, the HUD's UIScale already in them
-local CANVAS_PX = 1
+-- the scroller's device px per reference px, nil until it is laid out
+local function scaleOf(scroller: MoonScroller.Scroller): number?
+	local frame = scroller.frame
+	local shown, ref = frame.AbsoluteCanvasSize.Y, frame.CanvasSize.Y.Offset
+	if shown <= 0 or ref <= 0 then
+		return nil
+	end
+	return shown / ref
+end
+
+local function jump(scroller: MoonScroller.Scroller, heights: { number }, gap: number, index: number): boolean
+	local p = scaleOf(scroller)
+	if p == nil then
+		return false
+	end
+	local tops = MoonParts.stack(heights, gap)
+	local top = tops[index]
+	if top == nil then
+		warn("MoonScroll: no row " .. tostring(index) .. " to scroll to; the grid stays where it is")
+		return true
+	end
+	local frame = scroller.frame
+	local most = math.max(0, frame.AbsoluteCanvasSize.Y - frame.AbsoluteWindowSize.Y)
+	frame.CanvasPosition = Vector2.new(0, math.clamp(top * p, 0, most))
+	return true
+end
+
+function MoonScroll.toRow(scroller: MoonScroller.Scroller, heights: { number }, gap: number, index: number)
+	if not jump(scroller, heights, gap, index) then
+		task.defer(function()
+			if scroller.frame.Parent ~= nil and not jump(scroller, heights, gap, index) then
+				warn("MoonScroll: the grid isn't laid out; it stays at its top")
+			end
+		end)
+	end
+end
 
 function MoonScroll.new(
-	state: MoonHudState.State,
-	body: ScrollingFrame,
-	tabBoxes: { [string]: Frame },
-	settleFrames: number
+	_state: MoonHudState.State,
+	_body: ScrollingFrame,
+	_tabBoxes: { [string]: Frame },
+	_settleFrames: number
 ): Scroll
-	local settling: RBXScriptConnection? = nil
-	local function stop()
-		if settling ~= nil then
-			settling:Disconnect()
-			settling = nil
-		end
-	end
-
-	-- the last frame's reading and this frame's, two records swapped each frame (nothing made per frame)
-	local was: MoonRules.Reading = { at = 0, canvas = 0, window = 0 }
-	local now: MoonRules.Reading = { at = 0, canvas = 0, window = 0 }
-	local hasWas = false
-	local frames = 0
-	local function step()
-		local target = state.scrollRow :: Frame?
-		local shown = state.shown
-		local tabBox = if shown ~= nil then tabBoxes[shown] else nil
-		if not state.open or state.scrollItem == nil then
-			stop()
-			return
-		end
-		if target == nil or target.Parent == nil or tabBox == nil then
-			hasWas = false
-			return
-		end
-		now.at = target.AbsolutePosition.Y - tabBox.AbsolutePosition.Y
-		now.canvas = body.AbsoluteCanvasSize.Y
-		now.window = body.AbsoluteWindowSize.Y
-		frames += 1
-		if not MoonRules.settled(if hasWas then was else nil, now) and frames < settleFrames then
-			was, now = now, was
-			hasWas = true
-			return
-		end
-		local y =
-			MoonRules.scrollTo(target.AbsolutePosition.Y, tabBox.AbsolutePosition.Y, now.canvas, now.window, CANVAS_PX)
-		body.CanvasPosition = Vector2.new(0, y)
-		state.scrollItem = nil
-		stop()
-	end
-
-	local scroll = {} :: Scroll
-	function scroll.settle()
-		if settling ~= nil then
-			return
-		end
-		hasWas, frames = false, 0
-		settling = RunService.Heartbeat:Connect(step)
-	end
-	return scroll
+	return {
+		settle = function() end,
+	}
 end
 
 return table.freeze(MoonScroll)
