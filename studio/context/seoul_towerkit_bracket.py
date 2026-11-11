@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The shared tower kit's bracket sets (brief 60 item 9; docs/detail-notes/60-towers/kit.md "Pieces" 7): an oak and
+"""The shared tower kit's bracket sets (brief 60 item 9; docs/detail-notes/60-towers/kit.md "Pieces" 7): a dark
 bronze gongpo cluster, machined and scaled up, under a band, one over each stone pier. Writes through a
-seoul_towerkit_sink.Sink (piece PIECE_BRACKET), finishes OAK and BRONZE.
+seoul_towerkit_sink.Sink (piece PIECE_BRACKET), finish BRONZE (dark bronze metal: the towers carry no wood, the user).
 
 Units: plan studs; z is above the street. A set's frame: d out from the pier face along the face's outward normal, t
 along the face, z up.
@@ -10,7 +10,7 @@ What one set is (BRACKET_SET_PARTS parts)
 - A bronze bearing plate (BRONZE) on the pier face, the set's full width and height (set COPLANAR_SET down, so its
   top and bottom share no plane with the top and bottom arms'), EDGE_BRONZE_D proud, set COPLANAR_SET into the pier
   so its back shares no plane with the pier face.
-- BRACKET_TIERS stacked oak arms (OAK), each BRACKET_TIER_H tall, projecting from the plate (set COPLANAR_SET into it).
+- BRACKET_TIERS stacked bronze arms (BRONZE), each BRACKET_TIER_H tall, projecting from the plate (set COPLANAR_SET into it).
   The top arm reaches BAND_PROUD, the band's proud face, its top at top_z (the band's underside), so the band bears on
   it, and is COPLANAR_SET narrower each side than the plate; each arm below reaches BRACKET_STEP less and is
   BRACKET_STEP narrower each side, so seen from the front the arms widen as they rise and from the side they step out.
@@ -135,7 +135,7 @@ def bracket(sink: SK.Sink, at: F.Point3, normal: F.Point2, top_z: float, *, widt
     lay = layout(width)
     out = [_write(sink, at, n, top_z, lay.plate, V.BRONZE, sink.meta(PIECE, COMPONENT_PLATE))]
     arm = sink.meta(PIECE, COMPONENT_ARM)
-    out += [_write(sink, at, n, top_z, b, V.OAK, arm) for b in lay.arms]
+    out += [_write(sink, at, n, top_z, b, V.BRONZE, arm) for b in lay.arms]
     soro = sink.meta(PIECE, COMPONENT_SORO)
     out += [_write(sink, at, n, top_z, b, V.BRONZE, soro) for b in lay.soros]
     return out

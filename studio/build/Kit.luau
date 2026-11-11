@@ -12129,16 +12129,16 @@ Kit.SeoulTowers = {
 	Finish = {
 		TowerWhite = { M.Neon, rgb(236, 244, 255) },
 		LiftDoor = Kit.Finish.LiftDoorDark, -- the tower lift lobbies' door leaves: Moonlight's own leaf finish, by name
-		-- the brief 60 tower kit's finishes (studio/context/seoul_towerkit_values.py): the layered material palette (brief
-		-- 60, "The layered material palette", the user: "Prep this material change"), built-in materials only
-		TowerPlinth = { M.Marble, rgb(28, 30, 34), Reflectance = 0.08 }, -- the base and collar, 0 to 67: near-black
-		TowerStone = { M.Slate, rgb(38, 40, 46) }, -- the main piers: near-black slate
-		TowerFin = { M.Basalt, rgb(30, 31, 35) }, -- NEEDLE's fins, GUST's pilasters, SKY GATE's legs and lintel faces
-		TowerBand = { M.Metal, rgb(58, 60, 66) }, -- the bands, eaves and roof stones: gunmetal
+		-- the brief 60 tower kit's finishes (studio/context/seoul_towerkit_values.py): the layered material palette in
+		-- brief 60's "Future Korean first: pale stone, dark giwa eaves" values, built-in materials only
+		TowerPlinth = { M.Marble, rgb(196, 190, 178), Reflectance = 0.05 }, -- the base and collar, 0 to 67: pale marble
+		TowerStone = { M.Granite, rgb(214, 208, 196) }, -- the main piers: pale granite
+		TowerFin = { M.Limestone, rgb(226, 220, 208) }, -- NEEDLE's fins, GUST's pilasters, SKY GATE's legs and lintel faces
+		TowerBand = { M.Metal, rgb(46, 48, 54) }, -- the dark giwa layer: bands, eaves, roof stones and the crown tiers' roofs
 		TowerBronze = { M.Metal, rgb(78, 56, 36) }, -- the brackets and the lattice frames: dark bronze
 		TowerGlass = { M.Glass, rgb(40, 44, 50), Transparency = Kit.Palette.Glass.Transparency }, -- smoked charcoal
-		TowerSoffit = { M.Concrete, rgb(70, 72, 76) }, -- undersides, soffits and service faces only
-		TowerJoint = { M.SmoothPlastic, rgb(14, 15, 17) }, -- the pier faces' recessed panel joints
+		TowerSoffit = { M.Concrete, rgb(170, 168, 162) }, -- undersides, soffits and service faces only
+		TowerJoint = { M.SmoothPlastic, rgb(150, 145, 135) }, -- the pier faces' recessed panel joints
 		-- one accent metal per tower, on each eave's lifted lip, the seal's frame and the finial ring
 		TowerAccentMetalGust = { M.Metal, rgb(150, 156, 164) }, -- titanium
 		TowerAccentMetalNeedle = { M.Metal, rgb(110, 78, 46) }, -- dark bronze
@@ -12163,8 +12163,8 @@ Kit.SeoulTowerKit = {
 	-- band and eave
 	BAND_H = 30, -- the accepted massing (docs/ops/massing.md): the band's height
 	BAND_PROUD = 7, -- the accepted massing: the band's face this far proud of the stone
-	BAND_LIFT = 15, -- kit.md: the roof stone's lift law scaled to a fascia
-	BAND_LIFT_RUN = 100, -- kit.md: the run before a corner over which the band lifts
+	BAND_LIFT = 25, -- the accepted massing (K): a band corner lifts this much
+	BAND_LIFT_RUN = 120, -- the accepted massing (K): over this run before the corner
 	BAND_TIP = 15, -- kit.md: the band's extra projection at a corner's vertex
 	EAVE_SEGS = 5, -- kit.md (a count): straight segments per side of a corner
 	EDGE_BRONZE_H = 2, -- kit.md: the bronze edge on the lifted top, its height
@@ -12216,7 +12216,7 @@ Kit.SeoulTowerKit = {
 	JOINT_CAP = 3000, -- (a count) about the most joint parts a tower carries
 	JOINT_H = 0.4, -- a panel joint's height
 	JOINT_D = 0.3, -- a panel joint's depth into the pier face
-	GRADE_Z_GUST = 2080, -- height grading: GUST's top segment (block 4 above the junction) from here
+	GRADE_Z_GUST = 1988, -- height grading: GUST's top segment (block 4, flush from MOONLIGHT's storey up) from here
 	GRADE_Z_NEEDLE = 2250, -- NEEDLE's top segment (above its 2,250 roof stone, the crown tiers)
 	GRADE_Z_SKYGATE = 1700, -- SKY GATE's top segment (its legs and lintel)
 }
