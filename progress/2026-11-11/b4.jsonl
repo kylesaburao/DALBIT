@@ -100,3 +100,4 @@
 {"id":"b4:100","writer":"b4","seq":100,"t":"2026-11-11T23:56:01.006Z","task":"b4:process-narrowing","kind":"step","stage":"replay","n":4,"total":5}
 {"id":"b4:101","writer":"b4","seq":101,"t":"2026-11-11T23:56:07.227Z","task":"b4:brief63-wiring-2","kind":"done","result":"pass","sha":"04decaa19"}
 {"id":"b4:102","writer":"b4","seq":102,"t":"2026-11-11T23:56:34.768Z","task":"b4:brief63-flush-test","kind":"start","owner":"b4","title":"brief63: mcheck flush waiter test load-proof","expect_s":2400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":2001}
+{"id":"b4:103","writer":"b4","seq":103,"t":"2026-11-11T23:58:35.211Z","task":"b4:buildrs-fix","kind":"step","stage":"bug 1 committed 339bf1e02; bug 2 reproduced","n":4,"total":6}
