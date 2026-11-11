@@ -86,3 +86,6 @@
 {"id":"b4:86","writer":"b4","seq":86,"t":"2026-11-11T23:46:35.801Z","task":"b4:process-narrowing","kind":"step","stage":"checks","n":2,"total":5}
 {"id":"b4:87","writer":"b4","seq":87,"t":"2026-11-11T23:47:19.225Z","task":"b4:buildrs-fix","kind":"step","stage":"reading build.rs and whichsuites","n":1,"total":6}
 {"id":"b4:88","writer":"b4","seq":88,"t":"2026-11-11T23:48:07.011Z","task":"b4:brief63-wiring","kind":"done","result":"pass","sha":"aa3785a5a"}
+{"id":"b4:89","writer":"b4","seq":89,"t":"2026-11-11T23:48:41.577Z","task":"b4:brief63-wiring-2","kind":"start","owner":"b4","title":"brief63 wiring: mjob suites --log, speed.py parent waits","expect_s":2700,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":30546}
+{"id":"b4:90","writer":"b4","seq":90,"t":"2026-11-11T23:49:05.069Z","task":"b4:brief63-dash-status","kind":"step","stage":"report","n":4,"total":4}
+{"id":"b4:91","writer":"b4","seq":91,"t":"2026-11-11T23:49:05.095Z","task":"b4:brief63-dash-status","kind":"done","result":"pass","sha":"1d47b3149"}
