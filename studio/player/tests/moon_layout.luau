@@ -270,6 +270,28 @@ test("toastSlot: closed ScreenMargin under the inset, open centred in the topbar
 	eq(x, 216, "a toast wider than the screen keeps ScreenMargin at its left")
 end)
 
+-- the compact header's row across, device px, estimated: MOON, RowGap, the worst-case figure at CompactFigureSize,
+-- CompactHeaderGap, then the tab track (each tab's word with CompactTabPaddingX each side, TrackPadding between and
+-- RingWidth plus TrackPadding inside its ends), CompactPadding each side
+local function compactHeader(): number
+	local adv = D.TextAdvanceEstimate
+	local words = HudLayout.estimateWidth(V.ButtonText, D.LabelTextSize, adv)
+		+ D.RowGap
+		+ HudLayout.estimateWidth(MoonLayout.figure(9999999, V), V.CompactFigureSize, adv)
+	local tabs = string.split(V.Tabs, ",")
+	local track = 2 * (D.RingWidth + D.TrackPadding) + (#tabs - 1) * D.TrackPadding
+	for _, tab in tabs do
+		track += HudLayout.estimateWidth(V["Tab_" .. tab], D.LabelTextSize, adv) + 2 * V.CompactTabPaddingX
+	end
+	return 2 * V.CompactPadding + words + V.CompactHeaderGap + track
+end
+
+test("the compact header fits the phone boards' 698 px panel with the worst-case figure", function()
+	local need = compactHeader()
+	print(string.format("      the compact header needs %.1f px", need))
+	assert(need <= 698, string.format("the compact header needs %.1f px of 698", need))
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("moon_layout: " .. table.concat(failed, "; "))

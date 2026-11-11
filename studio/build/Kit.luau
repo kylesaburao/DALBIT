@@ -13185,6 +13185,12 @@ do
 	V.HeaderGap = 2 * D.SectionGap
 	-- the wide panel's frame round its body, reference px: its padding, the header and the edge line's row
 	V.PanelChrome = 2 * D.PanelPadding + V.HeaderHeight + 2 * V.PaneGap
+	-- the compact panel's tighter spacing (the phone and Tablet boards, device px): its padding, the gap before the
+	-- tab track, each tab's side padding, and its frame round its body
+	V.CompactPadding = 3 * U
+	V.CompactHeaderGap = 3 * U
+	V.CompactTabPaddingX = D.RowGap
+	V.CompactChrome = 2 * V.CompactPadding + V.HeaderHeight + 2 * V.PaneGap
 	-- a gamepad's keys while the panel is open (the Focus board): LB and RB step through the tabs, B closes
 	V.TabBackKey = "ButtonL1"
 	V.TabNextKey = "ButtonR1"

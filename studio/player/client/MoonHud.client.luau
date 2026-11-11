@@ -157,6 +157,7 @@ local render: () -> () -- the header and the shown tab drawn anew (below)
 local placeAll: () -> () -- the panel laid out anew (below)
 local draw: MoonLook.Draw -- what each tab draws with (below)
 local input: MoonInput.Input
+local edge: EdgeSlot.Panel
 local panel: MoonPanel.Panel
 -- a tab the track or LB/RB chose: it is shown from the top, laid out for its sizing, and the gamepad lands on its focus
 local function showTab(name: string, fromPad: boolean)
@@ -167,7 +168,8 @@ local function showTab(name: string, fromPad: boolean)
 	panel.body.CanvasPosition = Vector2.zero
 	render()
 	placeAll()
-	input.focus(draw.focus.first, fromPad)
+	local focus = draw.focus
+	input.focus(if focus ~= nil then focus.first else nil, fromPad)
 end
 panel = MoonPanel.new(V, D, look, TABS, MoonTabs.names(TABS), function(name: string)
 	showTab(name, false)
@@ -224,6 +226,7 @@ function render()
 		return
 	end
 	local renderer = MoonTabs.get(shown)
+	draw.mode, draw.p, draw.focus = state.mode, state.p, { first = nil }
 	if shown == ALWAYS then
 		if renderer ~= nil then
 			renderer(panel.tabBoxes[shown], draw)
@@ -233,7 +236,6 @@ function render()
 	local b = panel.tabBoxes[shown]
 	look.clear(b)
 	state.scrollRow = nil
-	draw.mode, draw.p, draw.focus = state.mode, state.p, { first = nil }
 	if state.view ~= nil and renderer ~= nil then
 		renderer(b, draw)
 	end
@@ -309,6 +311,24 @@ table.insert(connections, workspace:GetPropertyChangedSignal(PROPS.CurrentCamera
 watchCamera()
 
 -- ---------------------------------------------------------------- open and close
+-- LB and RB step through the tabs the track allows, in its order; B closes
+input = MoonInput.new({
+	keys = { back = V.TabBackKey, next = V.TabNextKey, close = V.CloseKey },
+	step = function(by: number)
+		local t = MoonRules.track(state.chosen, MoonTabs.names(TABS), state.view ~= nil, ALWAYS, V)
+		local at = if t.selected ~= nil then t.selected else 1
+		for k = 1, #t.names - 1 do
+			local i = (at - 1 + by * k) % #t.names + 1
+			if t.enabled[i] then
+				showTab(t.names[i], true)
+				return
+			end
+		end
+	end,
+	close = function()
+		edge.close() -- the panel's edge, made below before any key can reach this
+	end,
+})
 -- shows or hides the panel and lights the disc (EdgeSlot.panel calls it on each change of its state); while it is open
 -- its glass follows the daylight, its keys are bound and the top-centre rows hide
 local function showPanel(on: boolean)
@@ -325,25 +345,7 @@ local function showPanel(on: boolean)
 	end
 end
 -- the one edge panel open at a time (EdgeSlot.panel): the disc toggles it, another disc's panel closes it
-local edge = EdgeSlot.panel(player, D.EdgeOpenAttribute, D.EdgePresence, V.EdgeSelf, showPanel)
--- LB and RB step through the tabs the track allows, in its order; B closes
-input = MoonInput.new({
-	keys = { back = V.TabBackKey, next = V.TabNextKey, close = V.CloseKey },
-	step = function(by: number)
-		local t = MoonRules.track(state.chosen, MoonTabs.names(TABS), state.view ~= nil, ALWAYS, V)
-		local at = if t.selected ~= nil then t.selected else 1
-		for k = 1, #t.names - 1 do
-			local i = (at - 1 + by * k) % #t.names + 1
-			if t.enabled[i] then
-				showTab(t.names[i], true)
-				return
-			end
-		end
-	end,
-	close = function()
-		edge.close()
-	end,
-})
+edge = EdgeSlot.panel(player, D.EdgeOpenAttribute, D.EdgePresence, V.EdgeSelf, showPanel)
 table.insert(connections, panel.disc.root.Activated:Connect(edge.toggle))
 -- its box while it shows, for the HUD that keeps clear of it (EdgeBox: the tools' hotbar)
 for _, c in EdgeBox.publish(player, panel.frame, EdgeBox.name(D.EdgeBoxAttribute, V.EdgeSelf)) do

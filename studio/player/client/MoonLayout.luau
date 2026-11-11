@@ -131,7 +131,10 @@ function MoonLayout.mode(W: number, h: number, D: Display, V: Panel, override: M
 		return override
 	end
 	local p = MoonLayout.panelScale(W, h, D, V)
-	return if p >= 1 then MODE.Wide else MODE.Compact
+	if p >= 1 then
+		return MODE.Wide
+	end
+	return MODE.Compact
 end
 
 function MoonLayout.panelWidth(W: number, h: number, D: Display, V: Panel): number

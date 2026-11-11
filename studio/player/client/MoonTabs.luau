@@ -49,8 +49,11 @@ function MoonTabs.register(name: string, render: Render, opts: Options?)
 		warn(WARN .. "the tab " .. name .. " is registered twice; the later one replaces the earlier")
 	end
 	renders[name] = render
-	local sizing = if opts ~= nil then opts.sizing else nil
-	sizings[name] = if sizing ~= nil then sizing else MoonLayout.Sizing.Content
+	local sizing: MoonLayout.Sizing = MoonLayout.Sizing.Content
+	if opts ~= nil and opts.sizing ~= nil then
+		sizing = opts.sizing
+	end
+	sizings[name] = sizing
 	for _, fn in table.clone(listeners) do
 		fn()
 	end
@@ -61,8 +64,11 @@ function MoonTabs.get(name: string): Render?
 end
 
 function MoonTabs.sizing(name: string): MoonLayout.Sizing
-	local sizing = sizings[name]
-	return if sizing ~= nil then sizing else MoonLayout.Sizing.Content
+	local sizing: MoonLayout.Sizing? = sizings[name]
+	if sizing == nil then
+		return MoonLayout.Sizing.Content
+	end
+	return sizing
 end
 
 function MoonTabs.names(order: { string }): { string }
