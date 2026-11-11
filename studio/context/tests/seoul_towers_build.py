@@ -6,9 +6,9 @@ ShowLines, ShowVenue and the rest), FacadeCount and the rule's count per family 
 a clear band and three windows (its Facade table, count, families and clear glass); each lit panel's and person's width, height and
 bottom centre by seoul_towers' panel_span and person_slots (taken in the same run as the section, so the two agree);
 reference rows of seoul_towers_rows.triangle and member; reference values of seoul_towers.mix; and the facade's
-limits as the rule holds them (minLeg, unitEps, bayTie, before the export rounds them); and a design set (every
-tower switched to its design loft in this driver only): the tower models and seoul_towers_lines' runs (their rows,
-ArchDomains and Show), with the fixture tower as its Facade, so the test builds a set with Show.Runs. The data chunk
+limits as the rule holds them (minLeg, unitEps, bayTie, before the export rounds them); and a design set: the tower
+models and two show runs on the fixture tower drawn as a kit tower draws its show lines (seoul_towerkit_show.ShowRuns:
+their rows, ArchDomains and Show), with the fixture tower as its Facade, so the test builds a set with Show.Runs. The data chunk
 goes to a temporary file outside the repo (removed on exit), passed to the test through studio/gates/luau_bundle.py
 after Kit, SeoulParts, SeoulRowsRead, SeoulRows, SeoulShow, SeoulTowersFacade and SeoulTowers. Prints the section's
 own part count (the frame and the rest, counted apart from the facade) and the design set's, then the test's PASS and
@@ -28,12 +28,13 @@ sys.path.insert(0, str(CONTEXT))
 sys.path.insert(0, str(GATES))
 import luau_bundle  # noqa: E402
 import seoul_rows as SR  # noqa: E402
-import seoul_towers_loft as TL  # noqa: E402
+import seoul_show_runs as SRUN  # noqa: E402
+import seoul_towerkit_show as SH  # noqa: E402
+import seoul_towerkit_values as KV  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 
 PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
 TOWERS = runpy.run_path(str(CONTEXT / "seoul_towers.py"), run_name="notmain")
-LINES = runpy.run_path(str(CONTEXT / "seoul_towers_lines.py"), run_name="notmain")
 
 TEST = "studio/context/tests/seoul_towers_build.luau"
 KIT_SOURCE = "kit"   # luau_bundle's token for Kit's source
@@ -179,12 +180,31 @@ def lua(v, ind=0):
     return "{" + ", ".join(lua(x, ind) for x in v) + "}"
 
 
+def fixture_nodes(record, ring):
+    """Nodes (point, outward normal) on the fixture's rings: its vertex 0 bottom up as a path, or ring's vertices
+    counter-clockwise as a ring."""
+    def node(z, p):
+        d = math.dist(p, record["centre"])
+        return (p[0], p[1], z), ((p[0] - record["centre"][0]) / d, (p[1] - record["centre"][1]) / d, 0.0)
+    if ring is None:
+        return [node(z, pts[0]) for z, pts in record["rings"]]
+    z, pts = record["rings"][ring]
+    return [node(z, p) for p in pts]
+
+
 def design_set(ctx, detail):
-    """The design towers' lines as a section: the tower models and the lines' rows and tables, the fixture tower as
-    its Facade (on the tower models' second)."""
+    """A show set as a kit tower writes one: the tower models and the fixture tower's two show runs through the kit's
+    ShowRuns (seoul_towerkit_show; a chamfer path up its vertex 0, an eave ring round its middle ring), their
+    ArchDomains and Show as seoul_towers_kit.build tables them, the fixture tower as its Facade (on the tower models'
+    second)."""
     rows = ctx.rows()
-    towers = TOWERS["tower_records"](ctx, rows, sources={key: TL.DESIGN for key in TL.SOURCE})
-    out = LINES["add"](ctx, rows, towers)
+    TOWERS["tower_records"](ctx, rows)
+    record = fixture_record()
+    runs = SH.ShowRuns(rows, TR.HouseIds(), record)
+    runs.path(KV.SHOW_CHAMFER, fixture_nodes(record, None), KV.ACCENT_LINE_W)
+    runs.ring(KV.SHOW_EAVE, fixture_nodes(record, 1), KV.ACCENT_LINE_W)
+    out = {SRUN.DOMAINS_KEY: runs.domains,
+           SRUN.SHOW_KEY: {SRUN.SHOW_VENUE: SR.VENUE_ID, SRUN.SHOW_RUNS_KEY: runs.show}}
     out.update(rows.tables())
     out[FACADE_KEY] = dict(
         detail=detail, towers=[TOWERS["facade_table"](fixture_record(), [dict(b) for b in FIXTURE_BANDS])])
@@ -211,7 +231,7 @@ def data():
                    clearGlass=clear_glass(record, bands, windows))
     mixes = [dict(seed=s, n=n, value=TOWERS["mix"](s, n)) for s, n in MIX_SAMPLES]
     design = design_set(ctx, section[FACADE_KEY]["detail"])
-    print(f"NOTE the design set: {len(design[LINES['SHOW_KEY']][LINES['SHOW_RUNS']])} runs, "
+    print(f"NOTE the design set: {len(design[SRUN.SHOW_KEY][SRUN.SHOW_RUNS_KEY])} runs, "
           f"{len(design[SR.KEY_PARTS])} parts")
     return dict(section=PLAN["normalise"](section), counts=section["FacadeCount"], families=families, fixture=fixture,
                 geometry=geometry(), mixes=mixes, lit=lit, limits=limits(), design=design)
