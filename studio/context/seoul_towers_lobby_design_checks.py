@@ -776,7 +776,7 @@ def checks(ctx, view, tables, tower, site, sections, names_signs):
     out += check_entrance(plan)
     out += check_approach(view, plan, lobby, tables)
     out += TC.checks(ctx, view, tables, tower, plan, lay, mine_site)
-    terrace = TC.terrace_parts(view, tower)[0]
+    terrace = TC.terrace_parts(view, tower)
     if DP.SECTION_STADIUM in sections:
         out += check_stadium(ctx, view, plan, terrace, sections[DP.SECTION_STADIUM], what=T.M_TERRACE)
     if DP.SECTION_PRODUCTION in sections:
