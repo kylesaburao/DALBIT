@@ -12,7 +12,11 @@
 #      the range itself) prints those reasons as "director cleared: <reason>" and continues;
 #   3. the suites studio/gates/which_suites.py lists for the range, through run_suites.py and its machine lock, the
 #      gate's own suite left out because step 4 runs the gate; then tools/rs/check.sh (fmt, clippy, test) when the range
-#      touches tools/rs/, which no suite checks;
+#      touches tools/rs/, which no suite checks. While a hold exists (studio/gates/hold.py, docs/BUILDER.md "Landing
+#      during a hold") its line prints before step 3; when which_suites.py's verdict is that the branch lands after the
+#      clear, it prints the verdict and stops with `STOPPED at step 3: hold: <held suites> (<setter>, <reason>)`;
+#      otherwise the listed suites run without the held ones (which_suites.py leaves them out), and the summary's
+#      suites line says so;
 #   4. the code-quality gate, once, as docs/ops/rules.md gives it;
 #   5. git push origin <branch>:main, a fast-forward or nothing (never forced); --dry-run stops before it. If main moved
 #      during steps 3 and 4, it rebases and retries (PUSH_RETRIES): at once when the new commits change only docs/ .md
@@ -48,6 +52,10 @@ PLACES=tools/director/places.sh
 RUST_TOOLS=tools/rs/
 RUST_CHECK=tools/rs/check.sh
 RUST_LOG=rust_check.log
+HOLD_READER=(python3 studio/gates/hold.py)  # prints the hold's line, or nothing; exits nonzero when it can't read it
+HOLD_SUMMARY_FLAG=--summary                 # hold.py's SUMMARY_FLAG: `<held suites> (<setter>, <reason>)`
+HOLD_WAITS="hold verdict: lands after the clear: "  # hold.py's VERDICT_WAITS, before its reason
+HOLD_LEFT_OUT="hold: left out "                     # hold.py's LEFT_OUT, before the pick's name
 NEW_GROUP=(python3 -c 'import os, sys; os.setpgid(0, 0); os.execvp(sys.argv[1], sys.argv[1:])')  # runs its arguments as a group's leader
 STOP_GRACE_S=10       # a child's group's time to end on SIGTERM before it gets SIGKILL
 STOP_POLL_S=0.2       # how often a stop checks whether the children's groups have ended
@@ -192,13 +200,14 @@ rust_check() {  # step 3's Rust half: $RUST_CHECK when $UPSTREAM..HEAD touches $
 }
 
 listed_suites() {  # run what which_suites.py lists for $UPSTREAM..HEAD; sets the caller's suites_line
-  local logs=$1 plan rc done_line kind
+  local logs=$1 plan rc done_line kind hold_note
   local -a run
   child ${WHICH[@]} $UPSTREAM > $logs/which.txt 2>&1 || { stop 3 "which_suites.py failed ($logs/which.txt)"; return 1 }
+  hold_step $logs/which.txt || return 1
   plan=$(suite_plan $logs/which.txt)
   case $plan in
     RUN\ *) run=(${(z)plan#RUN }) ;;
-    NONE\ *) suites_line="suites: none (${plan#NONE })"; return 0 ;;
+    NONE\ *) suites_line="suites: none (${plan#NONE })$hold_note"; return 0 ;;
     *) stop 3 "which_suites.py printed an unexpected first line: ${plan#BAD }"; return 1 ;;
   esac
   child ${run[@]} > $logs/suites.log 2>&1
@@ -211,7 +220,25 @@ listed_suites() {  # run what which_suites.py lists for $UPSTREAM..HEAD; sets th
   fi
   kind="listed by which_suites.py"
   [[ ${run[(Ie)--skip]} != 0 ]] && kind="the full suite (which_suites.py: ${$(grep "^$FULL_REASON" $logs/which.txt)#$FULL_REASON})"
-  suites_line="suites: ${done_line#DONE } ($kind)"
+  suites_line="suites: ${done_line#DONE } ($kind)$hold_note"
+}
+
+hold_step() {  # under a hold, which_suites.py's output $1 -> a stop when its verdict waits, else the caller's hold_note
+  local out=$1 waits
+  local -a left
+  hold_note=""
+  waits=$(grep -m1 "^$HOLD_WAITS" $out)
+  if [[ -n $waits ]]; then
+    print -r -- $waits
+    stop 3 "hold: $(${HOLD_READER[@]} $HOLD_SUMMARY_FLAG)"
+    return 1
+  fi
+  left=(${(f)"$(grep "^$HOLD_LEFT_OUT" $out)"})
+  left=(${${left#$HOLD_LEFT_OUT}%%:*})
+  if [[ -n $(${HOLD_READER[@]}) ]]; then
+    hold_note="; during the hold on $(${HOLD_READER[@]} $HOLD_SUMMARY_FLAG), left out as held or reaching a held suite: ${(j:, :)left:-none}"
+  fi
+  return 0
 }
 
 land() {
@@ -258,6 +285,11 @@ land() {
     print -r -- "needs the director: $director"
     return 3
   fi
+
+  # the hold, if any, before step 3 (docs/BUILDER.md "Landing during a hold")
+  local hold_line
+  hold_line=$(${HOLD_READER[@]}) || { stop 3 "the hold file can't be read: $hold_line"; return 1 }
+  [[ -n $hold_line ]] && print -r -- $hold_line
 
   # 3. the suites the range touches
   local suites_line

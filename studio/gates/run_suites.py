@@ -31,6 +31,12 @@ and waits, then `full-suite lock taken`. --only and --list runs never take it. -
 temporary lock of SELF_TEST_POOL slots, and the full-suite lock on a temporary file, in seconds and prints
 `PASS lock queue` or `FAIL lock queue`.
 
+While a hold exists (hold.py, docs/BUILDER.md "Heavy runs" item 3), a run starts only when none of its selected suites
+is held or reaches a held one through its closure (which_suites.suite_reach), and a full run only when the hold holds
+no suite; otherwise it prints hold.py's one REFUSED line, naming each held suite, what brings it in and the hold's setter
+and reason, and exits hold.HOLD_EXIT before it takes any lock. A hold file that can't be read refuses too. --list and
+--self-test-lock ignore the hold.
+
 A stop takes the whole tree (docs/BUILDER.md "Heavy runs" item 4). Each suite runs in a session, and so a process group,
 of its own, which its luau or python and their children (a suite's own process pool too, unless the suite gives its
 workers groups of their own and ends them itself, as seoul_fork.py does) share. A suite that outlives
@@ -53,6 +59,7 @@ import tempfile
 import threading
 import time
 
+from hold import HOLD_EXIT, HoldError, hold_refusal, read_hold
 from machine_lock import (FULL_RUN_LOCK, FULL_SUITE_HELD_ENV, FULL_SUITE_TAKEN, FULL_SUITE_WAITING, LOCK_HELD_ENV,
                           LOCK_HOLDER, LOCK_TAKEN, LOCK_WAITING, Pool, held_env, hold_full_suite, inherited_slots)
 
@@ -432,6 +439,24 @@ def self_test_lock():
     print(f"PASS {SELF_TEST_NAME}", flush=True)
 
 
+def hold_refusal_line(only: list[str], discovered: list[tuple[str, str]], selected: list[str]) -> str | None:
+    """The hold's one refusal line for this run (hold.hold_refusal), or None to run: no hold, or one this run doesn't
+    reach. A hold file that can't be read refuses. The closure is which_suites.suite_reach over discovered, loaded only
+    under a hold that holds a suite, as it reads the whole tree."""
+    try:
+        hold = read_hold()
+    except HoldError as e:
+        return str(e)
+    if hold is None:
+        return None
+
+    def closure(names: list[str]):
+        import which_suites  # a cycle at the top level: which_suites imports this module
+        return which_suites.suite_reach(which_suites.repo_tree(), discovered, set(names))
+
+    return hold_refusal(hold, len(only) > 0, selected, closure)
+
+
 def main():
     ap = argparse.ArgumentParser(description="Run every offline suite (see the module docstring).")
     ap.add_argument("--only", action="append", default=[], metavar="NAME", help="run only suites matching NAME")
@@ -448,12 +473,17 @@ def main():
         print(line, flush=True)
     if late:
         sys.exit(1)
-    suites = [(n, c) for n, c in discover()
+    discovered = discover()
+    suites = [(n, c) for n, c in discovered
               if (not args.only or any(o in n for o in args.only)) and not any(s in n for s in args.skip)]
     if args.list:
         for name, cmd in suites:
             print(f"{name}: {cmd}")
         return
+    refusal = hold_refusal_line(args.only, discovered, [name for name, _ in suites])
+    if refusal is not None:
+        print(refusal, flush=True)
+        sys.exit(HOLD_EXIT)
     processes = SuiteProcesses()
     trap_stop(processes)
     environ = full_suite_environ(args.only)

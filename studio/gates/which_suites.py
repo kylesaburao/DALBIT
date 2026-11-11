@@ -46,6 +46,15 @@ lists no suite and gives no full-suite reason, and a diff touching one prints a 
 
 --only matches any name containing its argument, so a selected name inside another suite's name would run that one too; the
 output names any such extra. analyze() is the pure core: it takes a Tree and the changed files, for the offline test.
+
+While a hold exists (hold.py, docs/BUILDER.md "Heavy runs" item 3), the run line leaves out each pick whose --only would
+run a held suite or one that reaches a held suite (suite_reach: a suite whose closure reads another suite's own script
+reaches it; run_suites.py refuses by the same closure), with a hold.LEFT_OUT line each; then the hold's line and the
+landing verdict ("Landing during a hold", apply_hold): hold.VERDICT_WAITS when the diff touches a Kit file, Plan.luau,
+studio/context/ or studio/build/, show data (the folders SHOW_GENERATOR's GENERATED_SINKS names, and the manifests in
+NUMERICS_TOOLS) or a numerics input, or when the answer is the full suite and the hold holds a suite; else
+hold.VERDICT_LANDS. The first line stays a ready run line. A hold file that can't be read is an error (exit
+hold.UNREADABLE_EXIT).
 """
 from __future__ import annotations
 
@@ -61,6 +70,7 @@ from collections import namedtuple
 sys.dont_write_bytecode = True  # this folder is under Rojo's watch: no __pycache__ beside the scripts
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import hold as holds  # noqa: E402
 import run_suites  # noqa: E402
 import which_suites_kit as kit_map  # noqa: E402
 from kit_source import KIT_MODULES  # noqa: E402
@@ -122,6 +132,16 @@ NUMERICS_TOOLS = "docs/detail-notes/45-precomputed-shows/tools"
 NUMERICS_MANIFEST = NUMERICS_TOOLS + "/numerics_manifest.json"
 NUMERICS_DEPENDENCIES = "dependencies"
 NUMERICS_README = "docs/detail-notes/45-precomputed-shows/README.md"
+NUMERICS_INPUT_PART = "#"  # a manifest input "<path>#<part>" hashes part of its path's text
+SHOW_GENERATOR = NUMERICS_TOOLS + "/generate.py"
+SHOW_SINKS_LINE = re.compile(r"^GENERATED_SINKS\b.*$", re.M)  # the show data folders, as tools/land.sh reads them
+SHOW_SINK_BASE = re.compile(r'"(studio/[^"]+)"')
+SHOW_SINK_NAME = re.compile(r'"([A-Za-z]+)"')
+SHOW_MANIFEST_SUFFIX = "manifest.json"
+# The interim rule's folders (docs/BUILDER.md "Landing during a hold"): a branch touching one lands after the clear.
+HOLD_BLOCKED_PREFIXES = ("studio/context/", "studio/build/")
+NO_SINKS = "no GENERATED_SINKS line in " + SHOW_GENERATOR
+UNREADABLE_INPUT = "%s (unreadable)"  # a hold blocker for a landing rule input that can't be read
 NUMERICS_COMMAND = re.compile(r"^PYTHONDONTWRITEBYTECODE=1 python3 \S*generate_numerics\.py(?: --\S+)*$", re.M)
 # Each proof with the dump that holds ECLIPSE's own entry points. eclipse_proofs.sh's other dump, flash_probe, is Hanmadang's
 # and requires the stadium's modules, so it doesn't say what ECLIPSE runs.
@@ -635,11 +655,16 @@ def _kit_lines(result: Result) -> list[str]:
     return lines
 
 
+def numerics_inputs(repo: str) -> set[str]:
+    """The numerics manifest's inputs, as it names them; OSError, ValueError or KeyError when it can't be read."""
+    with open(os.path.join(repo, NUMERICS_MANIFEST), encoding="utf-8") as f:
+        return set(json.load(f)[NUMERICS_DEPENDENCIES])
+
+
 def numerics_lines(repo, changed):
     """The numerics reminder, when changed touches the manifest's inputs."""
     try:
-        with open(os.path.join(repo, NUMERICS_MANIFEST), encoding="utf-8") as f:
-            inputs = set(json.load(f)[NUMERICS_DEPENDENCIES])
+        inputs = numerics_inputs(repo)
         with open(os.path.join(repo, NUMERICS_README), encoding="utf-8") as f:
             commands = NUMERICS_COMMAND.findall(f.read())
     except (OSError, ValueError, KeyError) as e:
@@ -688,6 +713,75 @@ def rust_lines(changed: set[str]) -> list[str]:
     if not touched:
         return []
     return ["reminder, not run: %s (the diff touches the Rust tools: %s)" % (RUST_CHECK, _one_reason(touched))]
+
+
+def show_data_prefixes(tree: Tree) -> list[str]:
+    """The show data folders (SHOW_GENERATOR's GENERATED_SINKS, as tools/land.sh reads them) and the manifests beside
+    it, as path prefixes; ValueError when the generator's line can't be found."""
+    line = SHOW_SINKS_LINE.search(tree.text(SHOW_GENERATOR))
+    base = SHOW_SINK_BASE.search(line.group(0)) if line is not None else None
+    if line is None or base is None:
+        raise ValueError(NO_SINKS)
+    sinks = [base.group(1) + "/" + name + "/" for name in SHOW_SINK_NAME.findall(line.group(0))]
+    return sinks + sorted(p for p in tree.in_folder(NUMERICS_TOOLS, False) if p.endswith(SHOW_MANIFEST_SUFFIX))
+
+
+def hold_blockers(tree: Tree, changed: set[str]) -> list[str]:
+    """hold.landing_blockers for changed (real paths): the Kit files, Plan.luau, HOLD_BLOCKED_PREFIXES, the numerics
+    inputs and the show data. An input that can't be read blocks, named by its file."""
+    files = set(KIT_FILES | {PLAN_FILE})
+    prefixes = list(HOLD_BLOCKED_PREFIXES)
+    unread = []
+    try:
+        files |= {p.split(NUMERICS_INPUT_PART)[0] for p in numerics_inputs(tree.root)}
+    except (OSError, ValueError, KeyError):
+        unread.append(UNREADABLE_INPUT % NUMERICS_MANIFEST)
+    try:
+        prefixes += show_data_prefixes(tree)
+    except ValueError:
+        unread.append(UNREADABLE_INPUT % SHOW_GENERATOR)
+    return unread + holds.landing_blockers(changed, files, prefixes)
+
+
+def suite_reach(tree: Tree, suite_list: list[tuple[str, str]], names: set[str]) -> dict[str, set[str]]:
+    """For each suite of suite_list in names, the other suites it reaches: those whose own script (studio/<name>) its
+    closure reads, so it runs their code. A read through a folder (Suite.reach_folders) doesn't count: it reads files,
+    and would make the gate and this script's own test reach every suite."""
+    reader = Reader(tree)
+    scripts = {run_suites.STUDIO + "/" + name: name for name, _ in suite_list}
+    reach = {}
+    for name, cmd in suite_list:
+        if name in names:
+            files = build_suite(tree, reader, name, cmd).files
+            reach[name] = {scripts[f] for f in files if f in scripts and scripts[f] != name}
+    return reach
+
+
+def apply_hold(result: Result, hold: holds.Hold, reach: dict[str, set[str]], names: list[str],
+               blockers: list[str]) -> tuple[Result, list[str]]:
+    """result without the picks whose --only would run a held suite or one reaching it (reach, from suite_reach over
+    every suite those picks select), and the lines to print: a LEFT_OUT line per pick, the hold's line and the
+    verdict."""
+    out = holds.left_out(hold, [p.name for p in result.picks + result.wider], names, reach)
+    picks = [p for p in result.picks if p.name not in out]
+    wider = [p for p in result.wider if p.name not in out]
+    wider = wider if len(wider) > len(picks) else []
+    kept = result._replace(picks=picks, extras=_extras(set(names), picks), wider=wider,
+                           wider_extras=_extras(set(names), wider))
+    needs_full = len(result.full) > 0 or len(result.unread) > 0
+    return kept, list(out.values()) + [hold.line(), holds.verdict(hold, needs_full, blockers)]
+
+
+def hold_report(tree: Tree, suite_list: list[tuple[str, str]], result: Result,
+                changed: set[str]) -> tuple[Result, list[str]]:
+    """apply_hold under the hold file's hold, or result and no lines when there is none. HoldError when it can't be
+    read."""
+    hold = holds.read_hold()
+    if hold is None:
+        return result, []
+    names = [name for name, _ in suite_list]
+    reach = suite_reach(tree, suite_list, holds.selected_by([p.name for p in result.picks + result.wider], names))
+    return apply_hold(result, hold, reach, names, hold_blockers(tree, changed))
 
 
 def git(args):
@@ -807,9 +901,15 @@ def main():
         base_label = args.base if args.base is not None else base[:8]
         if {tree.real(p) for p in changed} & KIT_FILES:
             kit_change = kit_change_between(base, None)
-    result = analyze(tree, run_suites.discover(), changed, kit_change)
+    suite_list = run_suites.discover()
+    result = analyze(tree, suite_list, changed, kit_change)
     real_changed = {tree.real(p) for p in changed}
-    for line in report_lines(result) + numerics_lines(REPO, real_changed) \
+    try:
+        result, hold_lines = hold_report(tree, suite_list, result, real_changed)
+    except holds.HoldError as e:
+        print(e)
+        return holds.UNREADABLE_EXIT
+    for line in report_lines(result) + hold_lines + numerics_lines(REPO, real_changed) \
             + proof_lines(tree, changed, kit_change, base_label) + rust_lines(real_changed):
         print(line)
     return 0
