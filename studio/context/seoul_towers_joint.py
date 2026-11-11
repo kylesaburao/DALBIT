@@ -29,15 +29,12 @@ API (plan studs; "CCW" about ctx.root for chains, counter-clockwise for polygons
                    it carries the joint piers)
         J_TERRACE  {T_Z: TERRACE_Z, T_ENDS: per end, CCW, {E_INNER: where the base line meets the end line, E_OUTER:
                    where the horseshoe's outer edge does}}; the end line is the drum's outer line offset PLANTER_W; a
-                   kit tower's: T_Z its collar's top, T_ENDS kit_ends'
+                   kit tower's: {T_Z: its collar's top} alone, no T_ENDS (its ledge's ends are the terrace module's,
+                   seoul_towers_terrace_ledge: where the roof's headroom over the collar's top runs out; the Terraces
+                   row carries them)
         J_ARCH     the outer end point at the end nearer the arrival axis (answer 99), for the towers whose pads'
                    galleries s2's arch runs between (seoul_stadium_drum ARCH_FROM, ARCH_TO; the arch springs from those
                    joints' edges), a kit tower's where the arrival side's end ray meets its collar; else None
-    kit_ends(ctx, spec, bearing, half) -> [{E_INNER, E_OUTER}]: a kit tower's terrace ends (STUB: on the joint's end
-        rays, bearing -half, then +half: the shaft at the collar's top, and the collar, where each ray first meets them.
-        The director's answer puts them where the roof's underside over the collar's top first reaches
-        seoul_roof_dims.TERRACE_HEADROOM, about 28.4 degrees either side of the bearing; that needs the roof's shell,
-        which reads every joint (seoul_stadium.joints_at), so it can't be computed inside joint())
     foot_ring(ctx, base, out=TERRACE_OUT) -> (outline, ends): J_RING's outline and J_TERRACE's ends for a base ring
         (out: the outer face's offset from the base line)
     TERRACE_OUT, PLANTER_W, TERRACE_Z: the foot ring's values, which the lobby step builds from
@@ -148,27 +145,14 @@ def _ray_point(ctx, poly, deg):
     return _point(ctx, deg, DL.ray_hits(poly, (ctx.root.x, ctx.root.y), deg)[0])
 
 
-def kit_ends(ctx, ts, bearing, half):
-    """A kit tower's terrace ends (STUB, module docstring) on the joint's end rays (bearing -half, then +half: CCW
-    about the root): E_INNER the shaft's outline at the ledge's floor (the collar's top) on the ray, E_OUTER the
-    collar's outline on it."""
-    import seoul_towers_kit as KT   # lazily: the kit's values import modules that import this one
-    shaft = ts.form.outlines_at(ts.collar[1])
-    if len(shaft) != 1:
-        raise ValueError(f"seoul_towers_joint: {ts.key} has {len(shaft)} outlines at its collar's top, not one")
-    collar = KT.collar_outline(ts)
-    return [{E_INNER: _ray_point(ctx, shaft[0], bearing + s * half), E_OUTER: _ray_point(ctx, collar, bearing + s * half)}
-            for s in (-1, 1)]
-
-
 def _kit_joint(ctx, ts, collar, bearing, half):
     """A kit tower's (J_RING, J_TERRACE, arch point): the ring the collar's outline with R_TOP TERRACE_Z, the terrace
-    on the collar's top at kit_ends, and the arch's point where the arrival side's end ray meets the collar."""
+    its z alone (the collar's top), and the arch's point where the arrival side's end ray meets the collar."""
     if ts.collar is None:
         raise ValueError(f"seoul_towers_joint: {ts.key}'s spec has no collar to meet the drum")
     arrival = DL.archive_dir(ctx, dims.ARRIVAL[1])
     side = min((-1, 1), key=lambda s: abs(DL.wrap(bearing + s * half - arrival)))
-    return ({R_OUTLINE: list(collar), R_TOP: TERRACE_Z}, {T_Z: ts.collar[1], T_ENDS: kit_ends(ctx, ts, bearing, half)},
+    return ({R_OUTLINE: list(collar), R_TOP: TERRACE_Z}, {T_Z: ts.collar[1]},
             _ray_point(ctx, collar, bearing + side * half))
 
 

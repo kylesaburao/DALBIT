@@ -8,7 +8,7 @@ archive only), so the plan (and the below-street heads) runs before or without a
 
 API (plan studs; z above the street)
     design_plan(ctx, tower) -> dict, the lobby's plan. Every design tower's (_shared):
-        key, centre, root, bearing (plan degrees of the opening's middle about ctx.root), half (the opening's
+        key, kit (seoul_towers.is_kit), centre, root, bearing (plan degrees of the opening's middle about ctx.root), half (the opening's
             half-angle), frame (TowerFrame: along the axis away from the drum, toward the street; across to its left),
             axis (frame.d), joint (seoul_towers_joint.joint), seam_line (s2's seam)
         exits      the seam's points on the exits' axes either side of the bearing (answer 91); opening its point on
@@ -24,7 +24,8 @@ API (plan studs; z above the street)
         seam       the seam's chain over the opening, edge to edge; edges the opening's two edge points
         drum_chain the hall's drum side over the neck, end ray to end ray
         neck_walls the neck's two glass end walls [(seam edge, the far end)] along the opening's end rays
-        entrance   the street entrance's arc (s0, s1) on its line; entrance_at its middle, entrance_normal its outward
+        street_door whether the lobby has a street door (always, but for a kit module giving none); entrance the
+                   street entrance's arc (s0, s1) on its line; entrance_at its middle, entrance_normal its outward
                    normal; canopy the canopy's (u0, u1, half) in the entrance's frame (canopy_rect)
         inner, inner_in   the line the fit-out measures from and how far in from it the hall's edge stands (ring_in)
         corners    where the glazing runs and the cove turn (the checks' intended corner joints)
@@ -93,7 +94,8 @@ API (plan studs; z above the street)
     ring_in(plan) -> how far the ring stands in from that line: the glazing or the ring's piers (brief 56 item 8),
         the farther; the fit-out against the ring's glass keeps CLEAR_AISLE from it
     leaf_set_in() -> the foot ring's street door's parked leaves' middle, in from that line: SET inward of the mullions
-    openings(plan) -> [(kind, polygon, z0, z1)]: the street entrance's canopy and the joint (the neck's hull)
+    openings(plan) -> [(kind, polygon, z0, z1)]: the street entrance's canopy (when the plan's street_door) and the
+        joint (the neck's hull)
 
 The heads (answer 100; s4 publishes them, b2's Below fits under them). Plan studs, z above the street; every
 polygon CCW in plan; each record's z is design_plan's z floor_top. below_heads returns {key, z, stair, shaft, landing}:
@@ -354,9 +356,9 @@ def _shared(ctx, tower, j):
              terrace=j[TJ.J_TERRACE][TJ.T_Z], concourse_roof=ctx.z(dims.CONCOURSE_ROOF_TOP))
     if not z["neck_top"] < ZC:
         raise ValueError("seoul_towers_lobby_design_plan: the neck's roof reaches the lobby's ceiling")
-    return dict(key=tower["key"], centre=centre, root=(ctx.root.x, ctx.root.y), bearing=bearing, half=half,
-                frame=frame, axis=frame.d, joint=j, seam_line=seam, exits=_exits(ctx, seam, bearing, half),
-                opening=_ray_far(ctx, seam, bearing), z=z)
+    return dict(key=tower["key"], kit=ST.is_kit(tower), centre=centre, root=(ctx.root.x, ctx.root.y),
+                bearing=bearing, half=half, frame=frame, axis=frame.d, joint=j, seam_line=seam,
+                exits=_exits(ctx, seam, bearing, half), opening=_ray_far(ctx, seam, bearing), z=z)
 
 
 def _ring_plan(ctx, tower, shared):
@@ -385,7 +387,7 @@ def _ring_plan(ctx, tower, shared):
                  dedupe([p_leave] + DL.between(ctx, end_line, p_leave, g_leave) + [g_leave])]
     clerestory = _from_point(_from_point(drum_chain, g_enter)[::-1], g_leave)[::-1]
     neck_walls = [(e_enter, p_enter), (e_leave, p_leave)]
-    plan = dict(shared, base=base, room=base, hall=ccw(j[TJ.J_RING][TJ.R_OUTLINE]), lobby=lobby,
+    plan = dict(shared, base=base, room=base, street_door=True, hall=ccw(j[TJ.J_RING][TJ.R_OUTLINE]), lobby=lobby,
                 neck=ccw(dedupe(drum_chain + seam_chain[::-1])), band=band_poly(ctx, o_out, end_line, facade_split),
                 seam=seam_chain, edges=[e_enter, e_leave], drum_chain=drum_chain, outer=o_out, end_glass=end_glass,
                 clerestory=clerestory, neck_walls=neck_walls, end_line=end_line, glass=glass,
@@ -399,7 +401,7 @@ def _ring_plan(ctx, tower, shared):
 
 def design_plan(ctx, tower):
     shared = _shared(ctx, tower, TJ.joint(ctx, tower["nameEn"]))
-    return HALL.hall_plan(ctx, tower, shared) if ST.is_kit(tower) else _ring_plan(ctx, tower, shared)
+    return HALL.hall_plan(ctx, tower, shared) if shared["kit"] else _ring_plan(ctx, tower, shared)
 
 
 def _design_record(ctx, name):
@@ -950,5 +952,7 @@ def xy_row(p):
 
 
 def openings(plan):
-    return [(KIND_ENTRANCE, entrance_poly(plan, *canopy_rect(plan)), 0.0, LOBBY_H + CANOPY_T),
-            (KIND_JOINT, ccw(hull(plan["neck"])), plan["z"]["floor_top"], plan["z"]["neck_top"])]
+    joint = [(KIND_JOINT, ccw(hull(plan["neck"])), plan["z"]["floor_top"], plan["z"]["neck_top"])]
+    if not plan["street_door"]:   # a kit tower whose module gives no street door (seoul_towers_lobby_hall)
+        return joint
+    return [(KIND_ENTRANCE, entrance_poly(plan, *canopy_rect(plan)), 0.0, LOBBY_H + CANOPY_T)] + joint
