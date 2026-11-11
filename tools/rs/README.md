@@ -208,7 +208,9 @@ mcheck flush [--if-due | --when-due]
   write (on a fresh line when the journal ends in a half-written one, which it leaves alone), fsyncs and unlocks.
 - **The notify:** then one `POST /notify` to `127.0.0.1:34900` (`MCHECK_DASH_ADDR` overrides it, for tests and
   timings) with the journal line as the body, within `notify::NOTIFY_BUDGET` (200 ms) for connect, write and read.
-  Every failure is ignored: the server also tails the journals.
+  Every failure is ignored: the server also tails the journals. Two variables are for tests only and calls never set
+  them: `MCHECK_NOTIFY_TIMEOUT_MS` overrides the budget (a positive number of milliseconds), and `MCHECK_TRACE_NOTIFY`
+  prints the notify's own duration on stderr (`mcheck: notify_us=<microseconds>`).
 - **Exit codes:** 0 written (whatever the notify did), 1 the journal couldn't be written (one `mcheck: ` line on
   stderr), 2 usage.
 - **Cost:** one process start, a few small file reads to find the root, one flock, a tail read, one write with

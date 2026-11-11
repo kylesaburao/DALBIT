@@ -13,6 +13,15 @@ pub const SERVER_ADDR: &str = "127.0.0.1:34900";
 pub const SERVER_ADDR_ENV: &str = "MCHECK_DASH_ADDR";
 /// The total budget of one notify: connect, write and read.
 pub const NOTIFY_BUDGET: Duration = Duration::from_millis(200);
+/// For tests only: the environment variable that overrides [`NOTIFY_BUDGET`] with a whole number of milliseconds, so a
+/// test that checks what the server receives doesn't depend on the machine's load. Calls never set it.
+pub const NOTIFY_BUDGET_ENV: &str = "MCHECK_NOTIFY_TIMEOUT_MS";
+/// For tests only: when this environment variable is set (to anything), the binary prints the notify's own measured
+/// duration on stderr as one line, [`NOTIFY_TRACE_PREFIX`] then whole microseconds, so a timing test measures the
+/// notify and not the process's start-up. Calls never set it.
+pub const NOTIFY_TRACE_ENV: &str = "MCHECK_TRACE_NOTIFY";
+/// The start of the trace line [`NOTIFY_TRACE_ENV`] turns on; the notify's duration in microseconds follows it.
+pub const NOTIFY_TRACE_PREFIX: &str = "mcheck: notify_us=";
 /// The request's path.
 pub const NOTIFY_PATH: &str = "/notify";
 /// The body's content type.
@@ -31,6 +40,8 @@ const SUCCESS: std::ops::Range<u16> = 200..300;
 pub enum NotifyError {
     /// The address isn't `<ip>:<port>`.
     Address(String),
+    /// The [`NOTIFY_BUDGET_ENV`] value isn't a positive whole number of milliseconds.
+    Budget(String),
     /// The budget ran out.
     Timeout,
     /// Connect, write or read failed.
@@ -43,7 +54,11 @@ impl std::fmt::Display for NotifyError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Address(text) => write!(f, "address {text:?} is not <ip>:<port>"),
-            Self::Timeout => write!(f, "no answer within {} ms", NOTIFY_BUDGET.as_millis()),
+            Self::Budget(text) => write!(
+                f,
+                "{NOTIFY_BUDGET_ENV} {text:?} is not a positive number of milliseconds"
+            ),
+            Self::Timeout => write!(f, "no answer within the budget"),
             Self::Io(error) => write!(f, "{error}"),
             Self::Status(line) => write!(f, "answered {line:?}"),
         }
@@ -65,6 +80,17 @@ impl From<io::Error> for NotifyError {
 pub fn address(override_addr: Option<&str>) -> Result<SocketAddr, NotifyError> {
     let text = override_addr.filter(|text| !text.is_empty()).unwrap_or(SERVER_ADDR);
     text.parse().map_err(|_| NotifyError::Address(text.to_owned()))
+}
+
+/// The notify's budget: `override_ms` (the [`NOTIFY_BUDGET_ENV`] value) when set, else [`NOTIFY_BUDGET`].
+pub fn budget(override_ms: Option<&str>) -> Result<Duration, NotifyError> {
+    let Some(text) = override_ms.filter(|text| !text.is_empty()) else {
+        return Ok(NOTIFY_BUDGET);
+    };
+    match text.trim().parse::<u64>() {
+        Ok(ms) if ms > 0 => Ok(Duration::from_millis(ms)),
+        _ => Err(NotifyError::Budget(text.to_owned())),
+    }
 }
 
 /// The budget left before `deadline`, or a timeout when none is.
@@ -140,5 +166,14 @@ mod tests {
         assert!(text.contains("Content-Length: 8\r\n"));
         assert!(text.ends_with("\r\n\r\n{\"a\":1}\n"));
         assert!(address(Some("nope")).is_err());
+    }
+
+    #[test]
+    fn the_budget_override_is_positive_milliseconds() {
+        assert_eq!(budget(None).unwrap(), NOTIFY_BUDGET);
+        assert_eq!(budget(Some("")).unwrap(), NOTIFY_BUDGET);
+        assert_eq!(budget(Some("5000")).unwrap(), Duration::from_secs(5));
+        assert!(budget(Some("0")).is_err());
+        assert!(budget(Some("soon")).is_err());
     }
 }
