@@ -14,7 +14,8 @@
 --     Mount.destroy()       stops drawing and removes what mount made (the slot Frames stay, the cells are cleared)
 -- Cost: mount makes every Frame once (the bars, the marks, the overview, the phase bars), none per frame. A RenderStepped
 -- connection, bound to the mount, moves each strip by its Position from the cached deck state and draws a bar only when its
--- bin enters the window (about four a second); the deck state, the meters, the overview's dimming and the phase meter are read
+-- bin enters the window (about four a second) and shows or hides a beat tick only when its beat enters or leaves
+-- (MixWaveRules.markChanges); no Visible is written unless it changes. The deck state, the meters, the overview's dimming and the phase meter are read
 -- at MixConfig.Wave.StateHz. The phase meter reads the same state and MixBeat as the judge (MixWaveRules.phaseOffset).
 -- The phase meter's reference bar is the deck on air (the louder); the moving bar and the readout are the other deck's beat
 -- against it, positive when it is late.
@@ -217,9 +218,16 @@ local function newView(ctx: Context, id: string, slots: DeckSlots): View
 	return view
 end
 
+-- Writes Visible only when it changes, so a held picture fires no property change.
+local function setVisible(frame: Frame, visible: boolean)
+	if frame.Visible ~= visible then
+		frame.Visible = visible
+	end
+end
+
 local function hideAll(frames: { Frame })
 	for _, frame in frames do
-		frame.Visible = false
+		setVisible(frame, false)
 	end
 end
 
@@ -229,7 +237,9 @@ local function drawBin(view: View, bin: number)
 	local low, mid, high = view.segments.low[slot], view.segments.mid[slot], view.segments.high[slot]
 	local lowH, midH, highH = MixWaveRules.binLayers(view.profile, bin)
 	if lowH <= 0 or view.duration <= 0 then
-		low.Visible, mid.Visible, high.Visible = false, false, false
+		setVisible(low, false)
+		setVisible(mid, false)
+		setVisible(high, false)
 		return
 	end
 	local seconds = MixWaveRules.barSeconds()
@@ -237,42 +247,56 @@ local function drawBin(view: View, bin: number)
 	low.Position, low.Size = UDim2.fromScale(x, HALF), UDim2.fromScale(width, lowH)
 	mid.Position, mid.Size = UDim2.fromScale(x, HALF), UDim2.fromScale(width, midH)
 	high.Position, high.Size = UDim2.fromScale(x, HALF), UDim2.fromScale(width, highH)
-	low.Visible, mid.Visible, high.Visible = true, midH > 0, highH > 0
+	setVisible(low, true)
+	setVisible(mid, midH > 0)
+	setVisible(high, highH > 0)
 end
 
-local function drawMarks(
-	pool: { Frame },
-	times: { number },
-	first: number,
-	last: number,
-	duration: number,
-	ctx: Context
-)
+-- The last mark the pool can draw from first (a window holding more than the pool draws the first #pool).
+local function poolLast(ctx: Context, pool: { Frame }, first: number, last: number): number
 	local count = last - first + 1
 	if count > #pool then
 		warnOnce(ctx, "marks", `{count} marks in one window, drawing {#pool}`)
-		last = first + #pool - 1
+		return first + #pool - 1
 	end
-	hideAll(pool)
-	for i = first, last do
-		local mark = pool[i % #pool + 1]
-		mark.Position = UDim2.fromScale(times[i] / duration, 0)
-		mark.Visible = true
+	return last
+end
+
+-- Moves a pool from the old mark range to the new one: hides the marks that left, draws the ones that entered.
+local function drawMarks(
+	pool: { Frame },
+	times: { number },
+	oldFirst: number,
+	oldLast: number,
+	first: number,
+	last: number,
+	duration: number
+)
+	local hide, draw = MixWaveRules.markChanges(oldFirst, oldLast, first, last, #pool)
+	for _, slot in hide do
+		setVisible(pool[slot], false)
+	end
+	for _, index in draw do
+		local mark = pool[MixWaveRules.poolSlot(index, #pool)]
+		mark.Position = UDim2.fromScale(times[index] / duration, 0)
+		setVisible(mark, true)
 	end
 end
 
--- Beat ticks and phrase marks follow the window; they are laid out again only when the set of marks in it changes.
+-- Beat ticks and phrase marks follow the window; a mark is drawn when it enters and hidden when it leaves.
 local function updateMarks(ctx: Context, view: View, track: MixBeat.Track, windowStart: number)
 	local to = windowStart + Wave.WindowSeconds
 	local first, last = MixWaveRules.markRange(track.beats, windowStart, to)
+	last = poolLast(ctx, view.ticks, first, last)
 	if first ~= view.tickFirst or last ~= view.tickLast then
+		drawMarks(view.ticks, track.beats, view.tickFirst, view.tickLast, first, last, view.duration)
 		view.tickFirst, view.tickLast = first, last
-		drawMarks(view.ticks, track.beats, first, last, view.duration, ctx)
 	end
 	first, last = MixWaveRules.markRange(view.phraseStarts, windowStart, to)
+	last = poolLast(ctx, view.phrases, first, last)
 	if first ~= view.phraseFirst or last ~= view.phraseLast then
+		drawMarks(view.phrases, view.phraseStarts, view.phraseFirst, view.phraseLast, first, last, view.duration)
 		view.phraseFirst, view.phraseLast = first, last
-		drawMarks(view.phrases, view.phraseStarts, first, last, view.duration, ctx)
 	end
 end
 
@@ -306,7 +330,7 @@ local function clearView(view: View)
 		hideAll(group)
 	end
 	if view.overviewHead ~= nil then
-		view.overviewHead.Visible = false
+		setVisible(view.overviewHead, false)
 	end
 end
 
@@ -317,7 +341,7 @@ local function drawOverview(ctx: Context, view: View)
 		bar.Size = UDim2.fromScale(width * Look.BarFill, overview.height[i])
 		bar.BackgroundColor3 = Color3.fromRGB(overview.r[i], overview.g[i], overview.b[i])
 		bar.BackgroundTransparency = OPAQUE
-		bar.Visible = true
+		setVisible(bar, true)
 	end
 end
 
@@ -368,7 +392,7 @@ local function updateOverview(view: View, pos: number)
 	end
 	local played = MixWaveRules.playedBars(pos, view.duration, Wave.OverviewBars)
 	head.Position = UDim2.fromScale(math.clamp(pos / view.duration, 0, 1), 0)
-	head.Visible = true
+	setVisible(head, true)
 	if played == view.played then
 		return
 	end
@@ -408,8 +432,8 @@ end
 local function showPhase(ctx: Context, offset: MixWaveRules.PhaseOffset?, incomingId: string)
 	local bars, readout = ctx.phaseBars, ctx.slots.phaseReadout
 	if bars ~= nil then
-		bars.reference.Visible = offset ~= nil
-		bars.moving.Visible = offset ~= nil
+		setVisible(bars.reference, offset ~= nil)
+		setVisible(bars.moving, offset ~= nil)
 		if offset ~= nil then
 			local reference, moving = MixWaveRules.phaseBars(offset.beats)
 			bars.reference.Position = UDim2.fromScale(reference, 0)

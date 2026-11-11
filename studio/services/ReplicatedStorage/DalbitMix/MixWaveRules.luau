@@ -9,6 +9,11 @@
 --   binRange(windowStartSeconds)          -- (lo, hi): the first and last bin the window touches (bin k spans k x barSeconds on)
 --   enterRange(oldLo, oldHi, lo, hi)      -- (from, to): the bins to draw when the window moves from the old range to the new one
 --                                            (only the entering ones when it moved forward, all when it jumped or moved back)
+--   poolSlot(index, size)                 -- the pool slot (1..size) a mark index draws into, the same while it stays in the window
+--   markChanges(oldFirst, oldLast, first, last, size)
+--                                         -- (hide, draw): when a mark range moves, the pool slots to hide (marks that left, unless
+--                                            an entering mark takes the slot) and the mark indices to draw (the entering ones);
+--                                            marks that stay are untouched, so no mark is hidden and shown again
 --   profile(track, duration)              -- Profile: per 0.25 s bin the rms and the bass, mid and high shares, and the track's
 --                                            peak rms, made once per track
 --   binLayers(profile, bin)               -- (low, mid, high): one bar's three band layers as shares of the lane's height, each
@@ -90,6 +95,34 @@ function MixWaveRules.enterRange(oldLo: number?, oldHi: number?, lo: number, hi:
 		return lo, hi
 	end
 	return math.max(lo, oldHi + 1), hi
+end
+
+function MixWaveRules.poolSlot(index: number, size: number): number
+	return index % size + 1
+end
+
+function MixWaveRules.markChanges(
+	oldFirst: number,
+	oldLast: number,
+	first: number,
+	last: number,
+	size: number
+): ({ number }, { number })
+	local draw, taken = {}, {}
+	for index = first, last do
+		if index < oldFirst or index > oldLast then
+			table.insert(draw, index)
+			taken[MixWaveRules.poolSlot(index, size)] = true
+		end
+	end
+	local hide = {}
+	for index = oldFirst, oldLast do
+		local slot = MixWaveRules.poolSlot(index, size)
+		if (index < first or index > last) and not taken[slot] then
+			table.insert(hide, slot)
+		end
+	end
+	return hide, draw
 end
 
 function MixWaveRules.profile(track: MixBeat.Track, duration: number): Profile
