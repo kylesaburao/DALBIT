@@ -95,7 +95,8 @@ local function lockRow(row: WorkView.LockRow)
 	local pass = Kit.Store.Passes[row.key]
 	look.note(drawn, ROLE.Primary, pass.Name)
 	local grid = ui.grid(drawn, workW :: number, T.WorkColumns)
-	local unlock, unlockRing = ui.pairChip(grid, 0, T.Unlock, MoonRules.price(row.moon, Kit.MoonPanel), ui.role(CHIP.Rest))
+	local unlock, unlockRing =
+		ui.pairChip(grid, 0, T.Unlock, MoonRules.price(row.moon, Kit.MoonPanel), ui.role(CHIP.Rest))
 	unlock.Size = UDim2.fromScale(1, 1)
 	ui.chipState(unlock, unlockRing, CHIP.Rest)
 	look.place(unlock, grid)

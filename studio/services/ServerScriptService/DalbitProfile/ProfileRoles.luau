@@ -9,6 +9,7 @@
 --                                        with a saved shift, every role for STAFF (v: ProfileRules.view's value)
 --   roles.ranksOf(v) -> { [role]: Rank } each ladder's { shifts, rank, nextAt } (ProfileApi.read's ranks)
 --   roles.start(s)                       the shift event hooked: JOB and SHIFT pay, the rank-up grants; s: Start below
+--   roles.handle(s, player, kind, arg)   one shift event of a Player (start's connection calls it; the tests do)
 --   roles.unlock(player, state, key)     the UnlockRole request: spends the lock's MOON through grant (a refusal is warned,
 --                                        once per reason; too little MOON toasts Kit.Profile.RefusedToast)
 -- Pay is the profile's rules' (Kit.Profile.Earn Job and Shift, multiplied as play; FirstShift's lower bar for the first
@@ -40,20 +41,22 @@ export type Start = {
 	watch: (path: string, onFound: (Instance) -> ()) -> (),
 	scope: Scope.Scope,
 	stateOf: (player: Player) -> ProfileState.State?,
-	grant: (player: Player, s: ProfileState.State, ok: boolean, e: any) -> boolean,
+	grant: Grant,
 	toast: (player: Player, words: string) -> (),
 }
+export type Grant = (player: Player, s: ProfileState.State, ok: boolean, e: any) -> boolean
 export type Roles = {
 	usable: (v: any, staff: boolean) -> { string },
 	ranksOf: (v: any) -> { [string]: ProfileRanks.Rank },
 	start: (s: Start) -> (),
+	handle: (s: Start, player: Player, kind: unknown, arg: unknown) -> (),
 	unlock: (player: Player, s: ProfileState.State, key: string) -> boolean,
 }
 
 local Shift = WorkNames.ShiftEvent
 local Kind = ProfileKinds.Kind
 -- the reasons a clock-out pays nothing that are the rules working (a short or jobless shift), never worth a warning
-local QUIET = table.freeze({ short = true, jobs = true, owned = true })
+local QUIET = table.freeze({ short = true, jobs = true, [ProfileLocks.Why.Owned] = true })
 
 function ProfileRoles.new(d: Deps): Roles
 	local Rules, R, K = d.Rules, d.R, d.K
@@ -74,7 +77,12 @@ function ProfileRoles.new(d: Deps): Roles
 		if QUIET[why] ~= true then
 			d.say(
 				call .. ":" .. tostring(why),
-				"DalbitProfile.ProfileRoles: " .. call .. " for " .. tostring(player) .. " is not counted: " .. tostring(why)
+				"DalbitProfile.ProfileRoles: "
+					.. call
+					.. " for "
+					.. tostring(player)
+					.. " is not counted: "
+					.. tostring(why)
 			)
 		end
 	end
@@ -90,14 +98,14 @@ function ProfileRoles.new(d: Deps): Roles
 		ProfileApi.granted:Fire(player, { kind = Kind.Rank, points = 0, id = id, role = role, rank = rank })
 	end
 
-	local function shiftsIn(player: Player, s: ProfileState.State, role: string): number
+	local function shiftsIn(s: ProfileState.State, role: string): number
 		return Rules.view(s.session, R).shifts[role] or 0
 	end
 
-	local function clockOut(player: Player, s: ProfileState.State, grant: Start["grant"])
+	local function clockOut(player: Player, s: ProfileState.State, grant: Grant)
 		local shift = s.session.memory.shift
 		local role = if shift ~= nil then shift.role else nil
-		local before = if role ~= nil then shiftsIn(player, s, role) else 0
+		local before = if role ~= nil then shiftsIn(s, role) else 0
 		local ok, e = Rules.clockOut(s.session, d.now(), R)
 		if not ok then
 			refused("ClockOut", player, e)
@@ -105,17 +113,17 @@ function ProfileRoles.new(d: Deps): Roles
 		end
 		grant(player, s, ok, e)
 		if role ~= nil then
-			rankUp(player, role, before, shiftsIn(player, s, role))
+			rankUp(player, role, before, shiftsIn(s, role))
 		end
 	end
 
-	local function onShift(st: Start, player: unknown, kind: unknown, arg: unknown)
-		if typeof(player) ~= "Instance" or not player:IsA("Player") then
-			return
-		end
+	function roles.handle(st: Start, player: Player, kind: unknown, arg: unknown)
 		local s = st.stateOf(player)
 		if s == nil then
-			d.say("shift:state", "DalbitProfile.ProfileRoles: a shift event for " .. tostring(player) .. " with no profile here")
+			d.say(
+				"shift:state",
+				"DalbitProfile.ProfileRoles: a shift event for " .. tostring(player) .. " with no profile here"
+			)
 			return
 		end
 		if kind == Shift.ClockIn and type(arg) == "string" and ranks.has(arg) then
@@ -133,7 +141,10 @@ function ProfileRoles.new(d: Deps): Roles
 		elseif kind == Shift.ClockOut then
 			clockOut(player, s, st.grant)
 		else
-			d.say("shift:kind", "DalbitProfile.ProfileRoles: a Shift event of a kind or role it does not know is dropped")
+			d.say(
+				"shift:kind",
+				"DalbitProfile.ProfileRoles: a Shift event of a kind or role it does not know is dropped"
+			)
 		end
 	end
 
@@ -142,7 +153,9 @@ function ProfileRoles.new(d: Deps): Roles
 		st.watch(st.H.Shift, function(e: Instance)
 			if e:IsA("BindableEvent") then
 				st.scope:add(e.Event:Connect(function(player: unknown, kind: unknown, arg: unknown)
-					onShift(st, player, kind, arg)
+					if typeof(player) == "Instance" and player:IsA("Player") then
+						roles.handle(st, player, kind, arg)
+					end
 				end))
 			end
 		end)
@@ -150,13 +163,16 @@ function ProfileRoles.new(d: Deps): Roles
 
 	function roles.unlock(player: Player, s: ProfileState.State, key: string): boolean
 		if started == nil then
-			d.say("unlock:start", "DalbitProfile.ProfileRoles: UnlockRole before the shift hooks started is not granted")
+			d.say(
+				"unlock:start",
+				"DalbitProfile.ProfileRoles: UnlockRole before the shift hooks started is not granted"
+			)
 			return false
 		end
 		local ok, e = locks.unlock(s.session, key, R)
 		if not ok then
 			refused("UnlockRole", player, e)
-			if e == "balance" then
+			if e == ProfileLocks.Why.Balance then
 				started.toast(player, K.RefusedToast) -- the player sees why nothing opened
 			end
 			return false

@@ -59,6 +59,8 @@ export type ChipRow = {
 	uniform: string,
 	deck: string?,
 	role: string?,
+	fade: boolean?,
+	seat: boolean?,
 }
 export type Names = typeof(require("../DalbitWork/WorkNames"))
 export type OfferRaw = { id: string, verb: string, step: string?, at: { number }, hold: number? }

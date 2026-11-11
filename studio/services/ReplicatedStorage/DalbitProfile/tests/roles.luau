@@ -33,7 +33,12 @@ end
 
 local RANKS: ProfileRanks.Config = {
 	Roles = { "Host", "Server", "Dj" },
-	Steps = { { Name = "NEW", At = 0 }, { Name = "CREW", At = 5 }, { Name = "SENIOR", At = 15 }, { Name = "LEAD", At = 30 } },
+	Steps = {
+		{ Name = "NEW", At = 0 },
+		{ Name = "CREW", At = 5 },
+		{ Name = "SENIOR", At = 15 },
+		{ Name = "LEAD", At = 30 },
+	},
 	Piping = { SENIOR = "Brass", LEAD = "Gold" },
 }
 local LOCKS: ProfileLocks.Config = {
@@ -45,7 +50,18 @@ local K = {
 	Version = 1,
 	DaySeconds = 86400,
 	GrantMemory = 1000,
-	Earn = { Welcome = 100, Meal = 20, Toast = 5, Job = 5, Shift = 50, Visit = 25, Daily = 10, Celeb = 15, Umbra = 100, Chef = 10 },
+	Earn = {
+		Welcome = 100,
+		Meal = 20,
+		Toast = 5,
+		Job = 5,
+		Shift = 50,
+		Visit = 25,
+		Daily = 10,
+		Celeb = 15,
+		Umbra = 100,
+		Chef = 10,
+	},
 	Spend = { Spill = 5 },
 	Chef = { MinPieces = 3 },
 	Spill = { Free = 2 },
@@ -58,30 +74,42 @@ local K = {
 	Counters = { "meals", "toasts", "nightsOut", "skyGardenNights" },
 	Best = { "toastTable" },
 }
-local R = ProfileRules.new(K, Catalogue, {}, "Vip", { Multiplier = { Vip = 1.5, DoubleMoon = 2, Both = 3 }, VipPass = "Vip", DoublePass = "DoubleMoon" })
+local R = ProfileRules.new(
+	K,
+	Catalogue,
+	{},
+	"Vip",
+	{ Multiplier = { Vip = 1.5, DoubleMoon = 2, Both = 3 }, VipPass = "Vip", DoublePass = "DoubleMoon" }
+)
 local ranks = ProfileRanks.new(RANKS)
 local locks = ProfileLocks.new(LOCKS, ProfileRules)
 
-test("rankOf: each step begins at its count and not a shift before (a boundary off by one pays a rank early or late)", function()
-	eq(ranks.rankOf(0), "NEW", "0")
-	eq(ranks.rankOf(4), "NEW", "4")
-	eq(ranks.rankOf(5), "CREW", "5")
-	eq(ranks.rankOf(14), "CREW", "14")
-	eq(ranks.rankOf(15), "SENIOR", "15")
-	eq(ranks.rankOf(29), "SENIOR", "29")
-	eq(ranks.rankOf(30), "LEAD", "30")
-	eq(ranks.rankOf(400), "LEAD", "400")
-end)
+test(
+	"rankOf: each step begins at its count and not a shift before (a boundary off by one pays a rank early or late)",
+	function()
+		eq(ranks.rankOf(0), "NEW", "0")
+		eq(ranks.rankOf(4), "NEW", "4")
+		eq(ranks.rankOf(5), "CREW", "5")
+		eq(ranks.rankOf(14), "CREW", "14")
+		eq(ranks.rankOf(15), "SENIOR", "15")
+		eq(ranks.rankOf(29), "SENIOR", "29")
+		eq(ranks.rankOf(30), "LEAD", "30")
+		eq(ranks.rankOf(400), "LEAD", "400")
+	end
+)
 
-test("risen: names a rank only when the shift crossed a step, once (a rank-up granted twice, or never, pays wrong)", function()
-	eq(ranks.risen(4, 5), "CREW", "4 to 5")
-	eq(ranks.risen(5, 6), nil, "5 to 6")
-	eq(ranks.risen(14, 15), "SENIOR", "14 to 15")
-	eq(ranks.risen(29, 30), "LEAD", "29 to 30")
-	eq(ranks.risen(30, 31), nil, "past LEAD")
-	eq(ranks.risen(0, 1), nil, "first shift")
-	eq(ranks.risen(5, 5), nil, "no change")
-end)
+test(
+	"risen: names a rank only when the shift crossed a step, once (a rank-up granted twice, or never, pays wrong)",
+	function()
+		eq(ranks.risen(4, 5), "CREW", "4 to 5")
+		eq(ranks.risen(5, 6), nil, "5 to 6")
+		eq(ranks.risen(14, 15), "SENIOR", "14 to 15")
+		eq(ranks.risen(29, 30), "LEAD", "29 to 30")
+		eq(ranks.risen(30, 31), nil, "past LEAD")
+		eq(ranks.risen(0, 1), nil, "first shift")
+		eq(ranks.risen(5, 5), nil, "no change")
+	end
+)
 
 test("word and piping: NEW shows no word; only SENIOR and LEAD wear piping", function()
 	eq(ranks.word("NEW"), nil, "NEW")
@@ -108,10 +136,29 @@ test("usable: free roles always; a locked one by its unlock, its pass, a saved s
 	local roster = { "Host", "Cook", "Pass", "Bartender", "Dj" }
 	local none = { unlocked = {}, passes = {}, shifts = {}, staff = false }
 	eq(table.concat(locks.usable(roster, none), ","), "Host", "only the free role")
-	eq(table.concat(locks.usable(roster, { unlocked = { Chef = true }, passes = {}, shifts = {}, staff = false }), ","), "Host,Cook,Pass", "one Chef unlock opens Cook and Pass")
-	eq(table.concat(locks.usable(roster, { unlocked = {}, passes = { Dj = true }, shifts = {}, staff = false }), ","), "Host,Dj", "a pass")
-	eq(table.concat(locks.usable(roster, { unlocked = {}, passes = {}, shifts = { Bartender = 1 }, staff = false }), ","), "Host,Bartender", "a saved shift keeps its role")
-	eq(table.concat(locks.usable(roster, { unlocked = {}, passes = {}, shifts = {}, staff = true }), ","), "Host,Cook,Pass,Bartender,Dj", "STAFF")
+	eq(
+		table.concat(locks.usable(roster, { unlocked = { Chef = true }, passes = {}, shifts = {}, staff = false }), ","),
+		"Host,Cook,Pass",
+		"one Chef unlock opens Cook and Pass"
+	)
+	eq(
+		table.concat(locks.usable(roster, { unlocked = {}, passes = { Dj = true }, shifts = {}, staff = false }), ","),
+		"Host,Dj",
+		"a pass"
+	)
+	eq(
+		table.concat(
+			locks.usable(roster, { unlocked = {}, passes = {}, shifts = { Bartender = 1 }, staff = false }),
+			","
+		),
+		"Host,Bartender",
+		"a saved shift keeps its role"
+	)
+	eq(
+		table.concat(locks.usable(roster, { unlocked = {}, passes = {}, shifts = {}, staff = true }), ","),
+		"Host,Cook,Pass,Bartender,Dj",
+		"STAFF"
+	)
 	eq(locks.keyOf("Pass"), "Chef", "Pass is under Chef")
 	eq(locks.keyOf("Host"), nil, "Host is free")
 end)
@@ -139,44 +186,47 @@ test("unlock refusals: unknown key, owned, held pass, short of MOON, load failed
 	local s = session(100)
 	local ok1, why1 = locks.unlock(s, "Chef", R)
 	eq(ok1, false, "short")
-	eq(why1, "balance", "short why")
+	eq(why1, ProfileLocks.Why.Balance, "short why")
 	local ok2, why2 = locks.unlock(s, "Nope", R)
-	eq(why2, "lock", "unknown")
+	eq(why2, ProfileLocks.Why.Lock, "unknown")
 	eq(ok2, false, "unknown ok")
 	local rich = session(5000)
 	locks.unlock(rich, "Dj", R)
 	local ok3, why3 = locks.unlock(rich, "Dj", R)
-	eq(why3, "owned", "twice")
+	eq(why3, ProfileLocks.Why.Owned, "twice")
 	eq(ok3, false, "twice ok")
 	local held = ProfileRules.fresh()
 	held.balance = 5000
 	held.passes = { Bartender = true }
 	local ok4, why4 = locks.unlock(ProfileRules.session("sid", held, true), "Bartender", R)
-	eq(why4, "owned", "its pass is held")
+	eq(why4, ProfileLocks.Why.Owned, "its pass is held")
 	eq(ok4, false, "pass ok")
 	local blind = ProfileRules.session("sid", nil, false)
 	local _, why5 = locks.unlock(blind, "Dj", R)
-	eq(why5, "loaded", "balance unknown")
+	eq(why5, ProfileLocks.Why.Loaded, "balance unknown")
 	eq(#s.ledger.entries, 0, "nothing was recorded for a refusal")
 end)
 
-test("merge: an unlock the stored balance can't cover is refused there and opens nothing (another server spent the MOON)", function()
-	local s = session(1500)
-	locks.unlock(s, "Chef", R)
-	local poorer = ProfileRules.fresh()
-	poorer.balance = 100
-	local out, _, refused = ProfileRules.merge(poorer, s.ledger, R)
-	eq(#refused, 1, "refused")
-	eq(out.unlocked.Chef, nil, "not opened")
-	eq(out.balance, 100, "not charged")
-	local rich = ProfileRules.fresh()
-	rich.balance = 1500
-	local paid = ProfileRules.merge(rich, s.ledger, R)
-	eq(paid.unlocked.Chef, true, "opened where it is covered")
-	eq(paid.balance, 0, "charged once")
-	local twice = ProfileRules.merge(paid, s.ledger, R)
-	eq(twice.balance, 0, "an entry merged again charges nothing")
-end)
+test(
+	"merge: an unlock the stored balance can't cover is refused there and opens nothing (another server spent the MOON)",
+	function()
+		local s = session(1500)
+		locks.unlock(s, "Chef", R)
+		local poorer = ProfileRules.fresh()
+		poorer.balance = 100
+		local out, _, refused = ProfileRules.merge(poorer, s.ledger, R)
+		eq(#refused, 1, "refused")
+		eq(out.unlocked.Chef, nil, "not opened")
+		eq(out.balance, 100, "not charged")
+		local rich = ProfileRules.fresh()
+		rich.balance = 1500
+		local paid = ProfileRules.merge(rich, s.ledger, R)
+		eq(paid.unlocked.Chef, true, "opened where it is covered")
+		eq(paid.balance, 0, "charged once")
+		local twice = ProfileRules.merge(paid, s.ledger, R)
+		eq(twice.balance, 0, "an entry merged again charges nothing")
+	end
+)
 
 test("an unlock already saved as opened is not charged again by a second server's entry", function()
 	local a, b = session(3000), session(3000)
