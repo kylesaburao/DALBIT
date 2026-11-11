@@ -25,6 +25,9 @@ import seoul_towers_rows as TR  # noqa: E402
 
 E.eave_ring = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_towerkit_roofstone_test.py"),
                              run_name="stand_in")["stand_in_eave_ring"]
+# parts as SeoulRows.build places them, decoded apart from seoul_rows.corners (the fin suite's luau_corners)
+luau_corners = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_towerkit_fin_test.py"),
+                              run_name="decode")["luau_corners"]
 
 PREFIX = "CrownTest"
 TOL = 1e-6                    # studs: float agreement
@@ -56,8 +59,10 @@ def plan_hull(points):
 
 
 def regular(rows, parts, centre, w):
-    """Whether the parts' plan hull is a regular octagon w across its flats about centre, and its error."""
-    hull = plan_hull([c for i in parts for c in rows.corners(i)])
+    """Whether the parts' plan hull, as Roblox builds them, is a regular octagon w across its flats about centre, and
+    its error."""
+    reader = SR.reader(rows.tables())
+    hull = plan_hull([c for i in parts for c in luau_corners(reader, i)])
     if len(hull) != 8:
         return False, len(hull)
     side = w * math.tan(math.pi / 8)
@@ -70,7 +75,8 @@ def regular(rows, parts, centre, w):
 
 
 def zs(rows, parts):
-    pts = [c[2] for i in parts for c in rows.corners(i)]
+    reader = SR.reader(rows.tables())
+    pts = [c[2] for i in parts for c in luau_corners(reader, i)]
     return min(pts), max(pts)
 
 

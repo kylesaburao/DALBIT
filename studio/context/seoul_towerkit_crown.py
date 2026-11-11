@@ -7,7 +7,8 @@ Units: plan studs; z is above the street.
 
 An octagon prism here is seoul_towerkit_form.chamfered(centre, w, w, CHAMFER_OCTAGON, turn_deg) (w across its flats,
 turned turn_deg counter-clockwise, main edges square to the turned axes) from z0 to z1, as three boxes (the middle
-band across, the two end bands) and a wedge at each chamfer: 7 parts, faces meeting face to face. No face lies on a
+band across, the two end bands) and a wedge at each chamfer (Sink.right_triangle, its right angle at the bands'
+corner, centred on the octagon's mid-height): 7 parts, faces meeting face to face. No face lies on a
 plane through the centre, so concentric octagons overlapping in height (a tier through the one below's roof stone, the
 finial through its ring) share no face plane.
 
@@ -41,7 +42,6 @@ import seoul_towerkit_roofstone as RS  # noqa: E402
 import seoul_towerkit_show as SH  # noqa: E402
 import seoul_towerkit_sink as SK  # noqa: E402
 import seoul_towerkit_values as V  # noqa: E402
-import seoul_towers_rows as TR  # noqa: E402
 
 COMPONENT_TIER = "crown_tier"        # the tiers' Meta component
 COMPONENT_FINIAL = "crown_finial"    # the finial's and its ring's
@@ -80,20 +80,8 @@ def octagon(sink: SK.Sink, piece: str, centre: F.Point2, w: float, z0: float, z1
         right = _turned(centre, turn_deg, sx * inner, sy * inner, zc)
         across = _turned(centre, turn_deg, sx * a, sy * inner, zc)
         out = _turned(centre, turn_deg, sx * inner, sy * a, zc)
-        parts.append(_corner(sink, piece, right, across, out, leg, h, finish, meta))
+        parts.append(sink.right_triangle(piece, right, across, out, h, finish=finish, meta=meta, flags=FLAGS))
     return parts
-
-
-def _corner(sink: SK.Sink, piece: str, right: F.Point3, a: F.Point3, b: F.Point3, leg: float, h: float, finish: str,
-            meta: int) -> int:
-    """A chamfer's corner: the right isosceles triangle right-a-b (legs `leg`, horizontal) as one wedge h tall, centred
-    on right's height: local Y up the leg to a, local Z from b to right, local X = Y x Z (vertical), as
-    seoul_towers_rows.right_triangle places it (one wedge, so no split face lies on the octagon's diagonal)."""
-    y = TR.unit(TR.sub(a, right))
-    z = TR.unit(TR.sub(right, b))
-    yaw, pitch, roll = TR.angles(TR.cross(y, z), y)
-    c = TR.add(TR.add(right, TR.scale(y, leg / 2)), TR.scale(z, -leg / 2))
-    return sink.wedge(piece, c[0], c[1], c[2], h, leg, leg, yaw, pitch, roll, finish=finish, meta=meta, flags=FLAGS)
 
 
 def tier(sink: SK.Sink, centre: F.Point2, w: float, z0: float, z1: float, *, turn_deg: float = 0.0) -> TierOut:
