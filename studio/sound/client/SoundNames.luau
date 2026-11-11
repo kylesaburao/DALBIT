@@ -14,7 +14,8 @@
 --                          -- SoundSync's (Tag, Tolerance), SoundSync.Footsteps' (Interval, Probe, NpcTag, the Npc
 --                          -- values), a footstep group's (Volume, Speed) and a footstep sound's own volume and speed
 --                          -- as Footsteps first saw them (OwnVolume, OwnSpeed; set on this client only)
---   SoundNames.Prefix.<p>  -- the prefixes of names built per zone or per key: SoundSync's Track_, Paused_ and List_
+--   SoundNames.Prefix.<p>  -- the prefixes of names built per zone or per key: SoundSync's Track_, Paused_, List_ and
+--                          -- Crossfade_ (a zone's overlap in seconds, absent when none)
 --                          -- <zone> for the STAFF panel, and Npc<Key> per Kit.Sound.Footsteps.Npc key
 --   SoundNames.ListSeparator -- what joins a zone's list in SoundSync's List_<zone>
 --   SoundNames.npc(key)    -- the Footsteps attribute holding Kit.Sound.Footsteps.Npc[key]: Npc and the key
@@ -52,6 +53,7 @@ SoundNames.Prefix = table.freeze({
 	Track = "Track_",
 	Paused = "Paused_",
 	List = "List_",
+	Crossfade = "Crossfade_",
 	Npc = "Npc",
 })
 

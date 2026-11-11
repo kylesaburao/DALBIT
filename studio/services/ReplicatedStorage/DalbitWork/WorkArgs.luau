@@ -11,7 +11,7 @@
 --       ClockIn (a: a chip id, text); ClockOut and Ready (none); Close (a: nil or a panel name); Do (a: an offer verb,
 --       b: the offer's id, text) counted per a; Match (a, b: whole numbers: a plate's and a ticket's id); Call (a: a ticket's
 --       id); Mix (a: a list of at most maxTaps tap names, text; b: a method name, text); Assign (a: a whole number, b: a
---       grill key, text); Deck (a: a deck verb; b: Pad a pad name, Next a track key as text, else nil) counted per a, and a
+--       grill key, text); Deck (a: a deck verb; b: Pad a pad name, Next a track key as text, Fade a finite number, else nil) counted per a, and a
 --       Pad per its pad. Else nil. Text is a string of at most maxText characters. What a name or id means (is it a chip, a
 --       tap, a method) is the handlers' to check against the config
 --   args.acts() -> { string }        every act check can return, for the limiter's gaps
@@ -81,6 +81,8 @@ function WorkArgs.new(spec: Spec): Args
 			return if isText(b) and table.find(spec.pads, b :: string) ~= nil then act .. sep .. (b :: string) else nil
 		elseif a == D.Next then
 			return if isText(b) then act else nil
+		elseif a == D.Fade then
+			return if type(b) == "number" and b == b and math.abs(b) < math.huge then act else nil
 		end
 		return if b == nil then act else nil
 	end

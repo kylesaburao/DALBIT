@@ -24,6 +24,7 @@ export type Chip = {
 	uniform: string,
 	deck: string?,
 	role: string?,
+	fade: boolean?, -- a deck with CROSSFADE (the hall's: its music overlaps its tracks; ECLIPSE's saved shows follow one track at a time)
 	seat: boolean?, -- a seat chip: no roster entry stands behind it (the player takes a seat the club clears); its role is given
 }
 export type VerbEntry = { kind: string?, word: string, deliver: string?, stat: string? }
@@ -77,6 +78,7 @@ export type Decks = {
 	NextLead: number,
 	PadAttribute: string,
 	HypeAttribute: string,
+	Fade: { Least: number, Most: number, Default: number },
 	Fx: { [string]: string | number },
 	Words: { [string]: string },
 	RefusalWords: { [string]: string },
@@ -227,6 +229,7 @@ local function chips(kit: KitView): { Chip }
 			jobs = { Verb.Decks },
 			uniform = "Dj",
 			deck = "Dj",
+			fade = true,
 		},
 		{
 			id = "EclipseDj",
@@ -490,6 +493,9 @@ local function decks(kit: KitView): Decks
 		-- SoundSync's per-zone attributes every client reads, each the server time it fired: PadAttribute .. zone ..
 		-- "_" .. pad (FILTER and ECHO play on each client's copy of the zone's music; RISER has no sound yet) and
 		-- HypeAttribute .. zone
+		-- CROSSFADE (decision 12, the user's 4 to 16 s; the hall deck only): the overlap of one track's end and the next's
+		-- start the DJ sets, and the one a DJ starts at
+		Fade = { Least = 4, Most = 16, Default = 8 },
 		PadAttribute = "DeckPad_",
 		HypeAttribute = "Hype_",
 		-- the pads' sounds on each client, laid on the zone's music: FILTER a low-pass sweep from FilterHigh (the
@@ -509,6 +515,7 @@ local function decks(kit: KitView): Decks
 			Next = "NEXT",
 			Skip = "SKIP",
 			Hype = "HYPE",
+			Crossfade = "CROSSFADE",
 			None = "NONE",
 			Seconds = "S",
 		},
@@ -520,6 +527,7 @@ local function decks(kit: KitView): Decks
 			NotListed = "NOT ON THE LIST",
 			NotOn = "NOT ON THE DECKS",
 			Closed = "THE BOOTH IS BUSY",
+			NoFade = "NO CROSSFADE HERE",
 		},
 	}
 end
@@ -628,6 +636,7 @@ local function clientDecks(client: { [string]: ClientValue }, c: Config, kit: Ki
 	local D = c.Decks
 	client.Pads, client.PadSeconds, client.HypeGap = table.concat(D.Pads, ","), D.PadSeconds, D.HypeGap
 	client.ShakeSeconds, client.ShakeAmplitude = D.ShakeSeconds, D.ShakeAmplitude
+	client.FadeLeast, client.FadeMost = D.Fade.Least, D.Fade.Most
 	client.PadAttribute, client.HypeAttribute = D.PadAttribute, D.HypeAttribute
 	client.ReduceMotion = kit.ClubLife.Client.ReduceMotion
 	client.ShakeFreq = kit.ClubLife.Client.ShakeFreq -- HYPE's jolt wanders at ClubShake's rate: one shake language
