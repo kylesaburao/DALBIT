@@ -1,5 +1,5 @@
 //! The diff itself: both plans' parts grouped by element, matched inside each element ([`crate::matching`]), and every
-//! part added, removed, moved or turned recorded as a [`Change`]; with the join on, again on the joined parts.
+//! part added, removed, moved, turned or reflagged recorded as a [`Change`]; with the join on, again on the joined parts.
 
 use std::collections::BTreeMap;
 
@@ -223,13 +223,21 @@ impl Pair<'_> {
         for (i, j) in pairs {
             let (p, q) = (&pa[i], &pb[j]);
             let kind = if p.centre.distance(q.centre) > MOVE_TOL + EPS {
-                ChangeKind::Moved
+                Some(ChangeKind::Moved)
             } else if p.shape_shift(q) > MOVE_TOL + EPS {
-                ChangeKind::Turned
+                Some(ChangeKind::Turned)
             } else {
-                continue;
+                None
             };
-            out.push(Change::new(kind, name, &finish(self.a, p), Sides::Matched(p, q)));
+            if let Some(kind) = kind {
+                out.push(Change::new(kind, name, &finish(self.a, p), Sides::Matched(p, q)));
+            }
+            let (fa, fb) = (&self.a[p.source].flags, &self.b[q.source].flags);
+            if fa != fb {
+                let mut c = Change::new(ChangeKind::Reflagged, name, &finish(self.a, p), Sides::Matched(p, q));
+                c.flags = Some([fa.clone(), fb.clone()]);
+                out.push(c);
+            }
         }
         for c in &mut out {
             c.region = region_of(c, &options.regions);

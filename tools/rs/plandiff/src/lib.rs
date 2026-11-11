@@ -8,7 +8,9 @@
 //!   [`spatial::Grid3`]. A part in A left unmatched is **removed**, one in B **added**; a matched part whose centre
 //!   moved more than [`MOVE_TOL`] is **moved**, and one whose centre stayed but whose solid shifted more than that is
 //!   **turned**, each with the distance, the solid's shift and the turn (the measures compare solids, so a part
-//!   re-encoded to the same solid is no change).
+//!   re-encoded to the same solid is no change). Flags are not a match key: a matched part whose flags differ is also
+//!   **reflagged** (old and new flags), a change of its own beside any move or turn, so a part both moved and reflagged
+//!   counts once under each.
 //! - **Joined counts** ([`join`], the director's answer 3): with [`Options::join`], touching blocks inside an element are
 //!   joined on both sides as `seoul_rows_compact.py` joins rows, and the diff runs on the joined parts too; the report
 //!   prints both.
