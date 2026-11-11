@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The shared tower kit's buttress fin (brief 60 item 7; docs/detail-notes/60-towers/kit.md "Pieces" 12): a stone
 buttress on a face's middle, tapering in projection (NEEDLE). Writes through a seoul_towerkit_sink.Sink (piece
-PIECE_FIN), finish STONE, structural. Pure Python 3, stdlib plus the kit modules.
+PIECE_FIN), finish FIN on every face (it stands on its foot: no underside shows), structural. Pure Python 3, stdlib plus the kit modules.
 
 Units: plan studs; z is above the street.
 
@@ -25,7 +25,7 @@ API
         footprint(z) -> Outline: the fin's plan rectangle at z, counter-clockwise: its two outer corners, then its two
             back corners on the face's line at z. ValueError outside z0..z1.
     face_line(face, z) -> (a, b): the face's plan edge at z.
-    pilaster(sink, face, envelope, z0, z1) -> PilasterOut: a plumb stone pilaster (STONE, structural, piece PIECE_FIN)
+    pilaster(sink, face, envelope, z0, z1) -> PilasterOut: a plumb stone pilaster (FIN, structural, piece PIECE_FIN)
         housing a column whose plan envelope is `envelope` (an Outline) in front of `face`, from z0 to z1, no taper.
         Its plan is the envelope's extent along and out of the face, PILASTER_COVER more on every side but the face
         side, run back to the face's line: at z0 or z1, whichever lies further in along the face's normal, so on a
@@ -145,9 +145,9 @@ def fin(sink: SK.Sink, face: F.Face, z0: float, z1: float, thick: float, proj0: 
         ba, oa = _section(shape, za)
         bb, ob = _section(shape, zb)
         if math.dist(ba, oa) >= V.MIN_SIZE:
-            parts += sink.triangle(V.PIECE_FIN, ba, oa, bb, thick, finish=V.STONE, meta=meta, flags=FLAGS)
+            parts += sink.triangle(V.PIECE_FIN, ba, oa, bb, thick, finish=V.FIN, meta=meta, flags=FLAGS)
         if math.dist(bb, ob) >= V.MIN_SIZE:
-            parts += sink.triangle(V.PIECE_FIN, oa, ob, bb, thick, finish=V.STONE, meta=meta, flags=FLAGS)
+            parts += sink.triangle(V.PIECE_FIN, oa, ob, bb, thick, finish=V.FIN, meta=meta, flags=FLAGS)
     return FinOut(tuple(parts), face, z0, z1, thick, proj0, proj1)
 
 
@@ -190,6 +190,6 @@ def pilaster(sink: SK.Sink, face: F.Face, envelope: F.Outline, z0: float, z1: fl
     c = at((s0 + s1) / 2, d / 2)
     meta = sink.meta(V.PIECE_FIN, COMPONENT_PILASTER)
     part = sink.box(V.PIECE_FIN, c[0], c[1], (z0 + z1) / 2, s1 - s0, d, z1 - z0, math.degrees(math.atan2(u[1], u[0])),
-                    finish=V.STONE, meta=meta, flags=FLAGS)
+                    finish=V.FIN, meta=meta, flags=FLAGS)
     top = CP.cap(sink, outline, None, z1)
     return PilasterOut(outline, z1 + V.CAP_T, SP.Cut(outline[3], outline[2], z0, z1), (part, *top))

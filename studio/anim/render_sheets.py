@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Contact sheets for the animations, drawn from build_anims.py's own rig model.
 
-Run:  uv run --with matplotlib python3 studio/anim/render_sheets.py [--food | --celeb | --shop | --out DIR] [Name ...]
+Run:  uv run --with matplotlib python3 studio/anim/render_sheets.py [--food | --celeb | --shop | --premium | --out DIR] [Name ...]
 With no names it draws the 6a NPC set into docs/detail-notes/6a/anim-sheets/<Name>.png; --food
 draws the 6b1 food set (FOOD_ANIMATIONS) into docs/detail-notes/6b/anim-sheets; --celeb the 6b2
 Celeb set (CELEB_ANIMATIONS) into docs/detail-notes/6b2/anim-sheets; --shop the 6c shop set (SHOP)
@@ -31,6 +31,7 @@ OUT = os.path.join(B.REPO, "docs", "detail-notes", "6a", "anim-sheets")
 FOOD_OUT = os.path.join(B.REPO, "docs", "detail-notes", "6b", "anim-sheets")
 CELEB_OUT = os.path.join(B.REPO, "docs", "detail-notes", "6b2", "anim-sheets")
 SHOP_OUT = os.path.join(B.REPO, "docs", "detail-notes", "6c", "anim-sheets")
+PREMIUM_OUT = os.path.join(B.REPO, "docs", "premium-captures", "anim-sheets")   # git ignores docs/*-captures
 PANEL = 2.4            # inches per panel
 PATH_SAMPLES = 12      # samples of each hand's path between two keyframes
 COLOUR = {"Right": "#c0392b", "Left": "#2e6fb5", "body": "#444444", "unkeyed": "#b0b0b0",
@@ -136,6 +137,8 @@ def sheet(name, out):
         body = f"{B.BEATS[name]['beats']} beats"
     elif name in B.SHOP_EMOTES:
         build, keys, body = B.SHOP_EMOTES[name], {n for n, _ in B.TREE}, "emote"
+    elif name in B.PREMIUM_ANIMATIONS:
+        build, keys, body = B.PREMIUM_ANIMATIONS[name], {n for n, _ in B.TREE}, "premium"
     elif name in B.DJ_ANIMATIONS:
         dj_build, spot = B.DJ_ANIMATIONS[name]
         period, loop, frames, hit = dj_build()
@@ -165,7 +168,7 @@ def sheet(name, out):
                 ax.set_xlim(-3.6, 1.2) if side_view else ax.set_xlim(-5.0, 5.0)
             else:
                 ax.set_xlim(-3.2, 1.6) if side_view else ax.set_xlim(-2.4, 2.4)
-            ax.set_ylim(-2.2, 4.4 if name in B.AIRBORNE or name in B.CELEB_ANIMATIONS else 3.9 if name in B.SHOP else 3.4)   # the shop's arms go overhead
+            ax.set_ylim(-2.2, 4.4 if name in B.AIRBORNE or name in B.CELEB_ANIMATIONS else 3.9 if name in B.SHOP or name in B.PREMIUM_ANIMATIONS else 3.4)   # the shop's arms go overhead
             ax.set_xticks([])
             ax.set_yticks([])
             if row == 0:
@@ -189,6 +192,8 @@ def main():
         out, args = CELEB_OUT, args[1:] or list(B.CELEB_ANIMATIONS)
     elif args[:1] == ["--shop"]:
         out, args = SHOP_OUT, args[1:] or list(B.SHOP)
+    elif args[:1] == ["--premium"]:
+        out, args = PREMIUM_OUT, args[1:] or list(B.PREMIUM_ANIMATIONS)
     elif args[:1] == ["--out"]:
         out, args = args[1], args[2:]
     for name in (args or B.NPC_ANIMATIONS):

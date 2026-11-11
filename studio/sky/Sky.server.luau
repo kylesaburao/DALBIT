@@ -139,6 +139,7 @@
 -- to SkyDrones, which starts an event night's own show at the night's middle (SkyNames.Attr's DronesStart and
 -- DronesEnd); ("Drones", On), the panel's DRONES START, and "/drones" (DroneConfig.Commands) start one now;
 -- ("Drones", Off), the panel's DRONES STOP, and "/drones off" end the live one now (SkyDrones.stop).
+-- Other server systems start a show, hear it end and put up a banner through SkyMoments, which this script registers.
 -- The show venues' LIGHTS cues (b4 features design section 1): ("Lights", kind or "<venue id> <kind>"), the panel's
 -- LIGHTS pane, and "/lights <kind>" (LightsRow.Commands; any case), kind one of
 -- ReplicatedStorage.DalbitClub.ClubLightsNames.KINDS, go to the club's ServerScriptService.DalbitClub.ClubLights.request
@@ -177,6 +178,8 @@ local SkyVenueCrowd = require("./SkyVenueCrowd")
 local SkyShowLights = require("./SkyShowLights")
 local VenueCrowdRules = require(ReplicatedStorage.DalbitSky.VenueCrowdRules)
 local SkyDrones = require("./SkyDrones")
+local SkyMoments = require("./SkyMoments")
+local DroneShow = require(ReplicatedStorage.DalbitSky.DroneShow)
 local DroneConfig = require(ReplicatedStorage.DalbitSky.DroneConfig)
 local SkyStorm = require("./SkyStorm")
 local SkyClock = require(ReplicatedStorage.DalbitSky.SkyClock)
@@ -612,6 +615,24 @@ local function publishBanner(text: string)
 	put(ATTR.BannerText, text)
 	put(ATTR.BannerAt, workspace:GetServerTimeNow())
 end
+
+-- the moments other server systems ask for (SkyMoments): the drone show and the banner, through this script's handles
+SkyMoments.register({
+	now = function(): number
+		return workspace:GetServerTimeNow()
+	end,
+	isLive = function(now: number): boolean
+		return DroneShow.live(now, config:GetAttribute(ATTR.DronesStart), config:GetAttribute(ATTR.DronesEnd))
+	end,
+	begin = drones.begin,
+	length = drones.length,
+	dronesEnd = function(): number?
+		return tonumber(config:GetAttribute(ATTR.DronesEnd))
+	end,
+	publishBanner = publishBanner,
+	delay = task.delay,
+})
+connect(config:GetAttributeChangedSignal(ATTR.DronesEnd):Connect(SkyMoments.noteEnd))
 
 -- The banner (request's entry point for "Banner"): the sender's text filtered for broadcast (TextService), then set on
 -- SkySync with the time, for every client's Banner. A filter that fails refuses it. The sender is answered with

@@ -13,7 +13,8 @@ What it owns
   BRACKET_TIER_H, LATTICE_CELL, SCREEN_SET, FRAME_W, NIGHT_PANEL_H, NIGHT_DARK_SHARE, SEAL_SIZE, SEAL_DEPTH,
   SEAL_RELIEF, SEAL_FRAME_W,
   ROOF_STONE_T, ROOF_STONE_PROJ, ROOF_LIFT, ROOF_LIFT_RUN, ROOF_TIP, CROWN_ROOF_PROJ, FINIAL_RING_H,
-  PILASTER_COVER, COLLAR_PROUD, JUNCTION_INSET, JUNCTION_BAY, SHRUBS, SHRUB_W, SHRUB_H, SHOW_EAVE_ON, SHOW_CHAMFER_ON.
+  PILASTER_COVER, COLLAR_PROUD, JUNCTION_INSET, JUNCTION_BAY, SHRUBS, SHRUB_W, SHRUB_H, SHOW_EAVE_ON, SHOW_CHAMFER_ON, JOINT_PITCH,
+  JOINT_PITCH_WIDE, JOINT_CAP, JOINT_H, JOINT_D, GRADE_Z_GUST, GRADE_Z_NEEDLE, GRADE_Z_SKYGATE.
   KIT_NAMES lists them; INT_NAMES the counts among them.
 - Sizes shared by meaning, read from their owners rather than restated: LATTICE_BAR (the stadium's louvre blade,
   seoul_stadium_wall_dims.LOUVRE_T); ACCENT_LINE_W, ACCENT_LINE_T (the cool-white line's breadth and proudness, the
@@ -21,11 +22,13 @@ What it owns
   the roof's edge light, seoul_roof_dims.EDGE_LIGHT_W, EDGE_LIGHT_T); PLANTER_H (a planter's height, the house's
   guard height: Plan.BALUSTRADE_H, through context_plan's P); LAWN_INSET, LAWN_H (a planter's lawn in from the
   stone's edge, and its height: context_plan.DETAIL's lawn). All already studs.
-- The finish keys (seoul_rows finish keys). The five K: entries are named Kit.SeoulTowers.Finish placeholders, so a
+- The finish keys (seoul_rows finish keys). The K: entries are named Kit.SeoulTowers.Finish placeholders, so a
   colour the user settles drops into Kit with no code change: STONE (the tower stone), BAND (the band), ACCENT (the
-  cool-white show lines on eaves and chamfers), GLOW (the warm lines and lit screens), SEAL (the seal block). WHITE
-  is the towers' existing Tower white (K:SeoulTowers.TowerWhite), the seal's steady strokes. The palette ones: BRONZE (P:Fin, approved), BAND_LINE (P:Brass, the band's recessed line), OAK, GLASS, DARK_SCREEN (a
-  dark slot's screen, P:Hood), LAWN (P:Lawn) and FOLIAGE (P:Foliage), a planter's lawn and shrubs.
+  cool-white show lines on eaves and chamfers), GLOW (the warm lines and lit screens), SEAL (the seal block),
+  SEAL_STROKE_FINISH (the seal's steady strokes, a low-value Neon so the glow fills no gap). WHITE is the towers'
+  existing Tower white (K:SeoulTowers.TowerWhite). The palette ones: BRONZE (P:Fin, approved), BAND_LINE (P:Brass,
+  the band's recessed line), OAK, GLASS, DARK_SCREEN (a dark slot's screen, P:Hood), LAWN (P:Lawn) and FOLIAGE
+  (P:Foliage), a planter's lawn and shrubs.
 - The piece names (PIECE_*, PIECES): a Sink counts parts per piece and refuses any other name.
 - The lattice patterns (PATTERN_BITSAL for GUST, PATTERN_AJASAL for NEEDLE, PATTERN_TTEULSAL for SKY GATE; PATTERNS).
 - The tower keys (TOWER_NEEDLE, TOWER_GUST, TOWER_SKYGATE; TOWER_KEYS) and Korean names (HANGUL), from
@@ -73,7 +76,7 @@ def kit_int(name: str) -> int:
 
 
 # ---------------------------------------------------------------------------------------------------- sizes (Kit)
-INT_NAMES = ("PIER_SLOTS", "EAVE_SEGS", "BRACKET_TIERS", "SHRUBS", "SHOW_EAVE_ON", "SHOW_CHAMFER_ON")
+INT_NAMES = ("PIER_SLOTS", "EAVE_SEGS", "BRACKET_TIERS", "SHRUBS", "SHOW_EAVE_ON", "SHOW_CHAMFER_ON", "JOINT_CAP")
 KIT_NAMES = (
     "GLASS_SET", "PIER_SLOTS", "SLOT_W",
     "BAND_H", "BAND_PROUD", "BAND_LIFT", "BAND_LIFT_RUN", "BAND_TIP", "EAVE_SEGS", "EDGE_BRONZE_H", "EDGE_BRONZE_D",
@@ -87,6 +90,8 @@ KIT_NAMES = (
     "COLLAR_PROUD", "JUNCTION_INSET", "JUNCTION_BAY",
     "SHRUBS", "SHRUB_W", "SHRUB_H",
     "SHOW_EAVE_ON", "SHOW_CHAMFER_ON",
+    "JOINT_PITCH", "JOINT_PITCH_WIDE", "JOINT_CAP", "JOINT_H", "JOINT_D",
+    "GRADE_Z_GUST", "GRADE_Z_NEEDLE", "GRADE_Z_SKYGATE",
 )
 
 # form and rhythm
@@ -142,6 +147,14 @@ SHRUB_W = kit("SHRUB_W")
 SHRUB_H = kit("SHRUB_H")
 SHOW_EAVE_ON = kit_int("SHOW_EAVE_ON")
 SHOW_CHAMFER_ON = kit_int("SHOW_CHAMFER_ON")
+JOINT_PITCH = kit("JOINT_PITCH")
+JOINT_PITCH_WIDE = kit("JOINT_PITCH_WIDE")
+JOINT_CAP = kit_int("JOINT_CAP")
+JOINT_H = kit("JOINT_H")
+JOINT_D = kit("JOINT_D")
+GRADE_Z_GUST = kit("GRADE_Z_GUST")
+GRADE_Z_NEEDLE = kit("GRADE_Z_NEEDLE")
+GRADE_Z_SKYGATE = kit("GRADE_Z_SKYGATE")
 
 # ---------------------------------------------------------------------------------------------------- sizes (owners)
 LATTICE_BAR = WD.LOUVRE_T          # the lattice's bar section: the stadium's louvre blade
@@ -165,20 +178,27 @@ MAX_SIZE = TV.MAX_SIZE             # the largest part side
 # ---------------------------------------------------------------------------------------------------- finishes
 # The K: entries are placeholders in Kit.SeoulTowers.Finish: brief 60's colours are open with the user.
 _K = SR.FINISH_KIT + TOWERS_TABLE + SR.FINISH_KIT_SEP
-STONE = _K + "TowerStone"
-BAND = _K + "TowerBand"
+# the layered material palette's roles (brief 60): each piece writes the role it is, never a material
+PLINTH = _K + "TowerPlinth"        # the base and collar, 0 to the collar's top
+STONE = _K + "TowerStone"          # the main piers and stone faces
+FIN = _K + "TowerFin"              # fins, pilasters, SKY GATE's legs and lintel faces
+BAND = _K + "TowerBand"            # bands, eaves, roof stones; the top segment's pier returns (height grading)
+SOFFIT = _K + "TowerSoffit"        # undersides, soffits and service faces only
+JOINT = _K + "TowerJoint"          # the pier faces' recessed panel joints
 ACCENT = _K + "TowerAccent"
 GLOW = _K + "TowerGlow"
 SEAL = _K + "TowerSeal"
+SEAL_STROKE_FINISH = _K + "TowerSealStroke"
 WHITE = _K + "TowerWhite"
-BRONZE = SR.FINISH_PALETTE + "Fin"
+BRONZE = _K + "TowerBronze"        # brackets and lattice frames
 BAND_LINE = SR.FINISH_PALETTE + "Brass"
 OAK = SR.FINISH_PALETTE + "Oak"
-GLASS = SR.FINISH_PALETTE + "Glass"
+GLASS = _K + "TowerGlass"          # the slot glass: smoked charcoal
 DARK_SCREEN = SR.FINISH_PALETTE + "Hood"
 LAWN = SR.FINISH_PALETTE + "Lawn"
 FOLIAGE = SR.FINISH_PALETTE + "Foliage"
-FINISHES = (STONE, BAND, ACCENT, GLOW, SEAL, WHITE, BRONZE, BAND_LINE, OAK, GLASS, DARK_SCREEN, LAWN, FOLIAGE)
+FINISHES = (STONE, BAND, ACCENT, GLOW, SEAL, SEAL_STROKE_FINISH, WHITE, BRONZE, BAND_LINE, OAK, GLASS, DARK_SCREEN,
+            LAWN, FOLIAGE)
 
 # ---------------------------------------------------------------------------------------------------- pieces
 PIECE_BAND = "band"
@@ -229,3 +249,28 @@ EDGE_KINDS = (EDGE_STONE, EDGE_BAND, EDGE_FIN, EDGE_COLLAR, EDGE_RECESS)
 
 # ---------------------------------------------------------------------------------------------------- night
 PANEL = TV.CITY["panel"]           # the CityLights panel name a lit screen's glow panels carry
+
+
+# ---------------------------------------------------------------------------------------------------- per tower
+_ACCENT_METAL = "TowerAccentMetal"
+GRADE_Z = {TOWER_GUST: GRADE_Z_GUST, TOWER_NEEDLE: GRADE_Z_NEEDLE, TOWER_SKYGATE: GRADE_Z_SKYGATE}
+
+
+def accent_metal(tower_key: str) -> str:
+    """The tower's accent metal finish (its eaves' lifted lips, its seal's frame, its finial ring)."""
+    if tower_key not in TOWER_KEYS:
+        raise ValueError("seoul_towerkit_values.accent_metal: %r is not a tower key %r" % (tower_key, TOWER_KEYS))
+    return _K + _ACCENT_METAL + tower_key
+
+
+def grade_z(tower_key: str) -> float:
+    """Where the tower's top segment starts (height grading: its piers' slot returns turn BAND above it)."""
+    if tower_key not in GRADE_Z:
+        raise ValueError("seoul_towerkit_values.grade_z: %r is not a tower key %r" % (tower_key, TOWER_KEYS))
+    return GRADE_Z[tower_key]
+
+
+def joint_pitch(joints_at_base: int) -> float:
+    """The panel joints' pitch for a tower: JOINT_PITCH, or JOINT_PITCH_WIDE when JOINT_PITCH would give the tower
+    more than JOINT_CAP joint parts (joints_at_base: the tower's joint count at JOINT_PITCH)."""
+    return JOINT_PITCH if joints_at_base <= JOINT_CAP else JOINT_PITCH_WIDE
