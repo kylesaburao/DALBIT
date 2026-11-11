@@ -510,7 +510,8 @@ What differs from the Python:
   refused with the Python's `REACH_FAILED` line as which_suites' own error would fill it (exit 1, its
   `which_suites: error: ` line). A failure of the which_suites wrapper itself (its build) has no in-process match.
 - A suite runs in a process group of its own (`process_group(0)`), not a new session: safe Rust has no `setsid`.
-- An unreadable hold file's reason is serde_json's text for a file that isn't JSON (CPython's otherwise).
+- The hold is the whichsuites crate's port of hold.py (its CPython JSON errors included); a hold file that isn't
+  UTF-8 stops the run with an error line, where the Python's `read_hold` raises.
 
 Beyond the Python (none of it changes a line on stdout):
 - **Batched slot takes** (`batch`): a suite whose last measured run took at most `LIGHT_MAX_SECONDS` is light, and

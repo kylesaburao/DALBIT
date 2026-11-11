@@ -576,7 +576,6 @@ dependencies = [
  "cache",
  "common",
  "regex",
- "serde_json",
  "signal-hook",
  "whichsuites",
 ]
