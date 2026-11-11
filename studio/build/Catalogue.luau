@@ -8,7 +8,7 @@
 -- An item is keyed by a stable lower_snake id that outlives a renamed item (a stored profile keeps ids, never names):
 -- the slot's word, then the item's own. Fields: id; name, its display name in UPPER CASE as on screen (MAITRE D' has
 -- an apostrophe; no middle dot anywhere); slot, one of Slots; price in MOON, nil for an item that is earned or sold another
--- way; earn, an earned title's rule (below); sale, a kind in Catalogue.Sale for an item with no MOON price that is
+-- way; new, the month key ("YYYY-MM") of the month an item is NEW IN SHOP, optional (Catalogue.isNew); boutique, false for a sold item the MOONLIGHT boutique's cases leave out (it still shows in SHOP and the vitrine), optional (Catalogue.inBoutique); earn, an earned title's rule (below); sale, a kind in Catalogue.Sale for an item with no MOON price that is
 -- bought with Robux or held with the VIP pass; look, what it is, for whoever builds its parts. An item has exactly one
 -- of price, earn and sale.
 --
@@ -350,17 +350,40 @@ local function lightstick(handle, glow, fx, extra)
 	return { pieces = out }
 end
 
+-- the nacre work on a lacquer pair's grip at z: three diamonds inlaid in its top and a band
+local function nacreGrip(z)
+	return {
+		{ "box", "Inlay", s = { 0.024, 0.004, 0.024 }, p = { -0.44, 0.032, z }, r = { 0, 45, 0 }, f = "Nacre" },
+		{ "box", "Inlay", s = { 0.024, 0.004, 0.024 }, p = { -0.37, 0.032, z }, r = { 0, 45, 0 }, f = "Nacre" },
+		{ "box", "Inlay", s = { 0.024, 0.004, 0.024 }, p = { -0.3, 0.032, z }, r = { 0, 45, 0 }, f = "Nacre" },
+		{ "box", "Band", s = { 0.012, 0.036, 0.056 }, p = { -0.18, 0.018, z }, f = "Nacre" },
+	}
+end
+
+-- one rose-of-sharon bloom of petal length len at (x, y, z), facing up: five pearl petals round a signal-red centre, a
+-- celadon stem down to the wrap's mouth and a celadon leaf at its middle
+local function mugunghwa(x, y, z, len)
+	local out = around(5, len * 0.72, 0, { "ball", "Petal", d = len * 0.56, f = "Pearl" })
+	for _, petal in out do
+		petal.p = { petal.p[1] + x, y, petal.p[3] + z }
+	end
+	table.insert(out, { "ball", "Centre", d = len * 0.3, p = { x, y + 0.01, z }, f = "SignalRed" })
+	table.insert(out, { "rod", "Stem", a = { x * 0.3, 0.125, 0 }, b = { x, y - 0.02, z }, d = 0.012, f = "Celadon" })
+	table.insert(out, {
+		"box",
+		"Leaf",
+		s = { 0.06, 0.006, 0.026 },
+		p = { x * 0.65, (0.125 + y) / 2, z * 0.65 },
+		r = { 0, x < 0 and 30 or -30, 0 },
+		f = "Celadon",
+	})
+	return out
+end
+
 Catalogue.Parts = {
 	-- ---------------------------------------------------------------- CHOPSTICKS (unit: the house pair's length)
 	-- black lacquer, square in section, three mother-of-pearl diamonds set in each grip's top and a nacre band
-	chopsticks_lacquer = sticks(0.05, 0.03, "Lacquer", function(z)
-		return {
-			{ "box", "Inlay", s = { 0.024, 0.004, 0.024 }, p = { -0.44, 0.032, z }, r = { 0, 45, 0 }, f = "Nacre" },
-			{ "box", "Inlay", s = { 0.024, 0.004, 0.024 }, p = { -0.37, 0.032, z }, r = { 0, 45, 0 }, f = "Nacre" },
-			{ "box", "Inlay", s = { 0.024, 0.004, 0.024 }, p = { -0.3, 0.032, z }, r = { 0, 45, 0 }, f = "Nacre" },
-			{ "box", "Band", s = { 0.012, 0.036, 0.056 }, p = { -0.18, 0.018, z }, f = "Nacre" },
-		}
-	end),
+	chopsticks_lacquer = sticks(0.05, 0.03, "Lacquer", nacreGrip),
 	-- red lacquer, its handle end capped in black lacquer behind a fine brass line
 	chopsticks_red_lacquer = sticks(0.05, 0.03, "RedLacquer", function(z)
 		return {
@@ -413,6 +436,9 @@ Catalogue.Parts = {
 			{ "box", "Ring", s = { 0.014, 0.034, 0.05 }, p = { -0.12, 0.017, z }, f = "Gold" },
 		}
 	end),
+	-- the lacquer pair's sticks and nacre grip work, as the mesh: three nacre flowers inlaid in each grip's top and a
+	-- nacre band
+	chopsticks_najeon = sticks(0.05, 0.03, "Lacquer", nacreGrip),
 
 	-- ---------------------------------------------------------------- CUP (unit: the house glass's height)
 	-- a hand-beaten brass soju cup: a turned foot, straight flaring walls, a rolled lip, a shaded beaten band
@@ -918,6 +944,33 @@ Catalogue.Parts = {
 			{ "cyl", "Button", d = 0.08, h = 0.03, p = { 0, 0.415, 0 }, f = "BlackCloth" },
 		}, meridians(6, -0.115, 1.064, "Hood"), bill(-0.27, -0.45, 0.5, 0.09, 0.13, "BlackCloth")),
 	},
+	-- the scholar's brimmed hat in a sleek modern form: a wide flat black brim, a straight tall crown, a thin brass band
+	head_gat_2100 = {
+		pieces = {
+			-- the crown tapers 0.5 to 0.4 in radius up to y 0.64 and is capped round to 0.658
+			{
+				"lathe",
+				"Crown",
+				p = { 0, -0.2, 0 },
+				steps = {
+					{ 0.21, 0.975 },
+					{ 0.42, 0.925 },
+					{ 0.63, 0.875 },
+					{ 0.78, 0.825 },
+					{ 0.84, 0.78 },
+					{ 0.858, 0.6 },
+				},
+				f = "BlackCloth",
+			},
+			-- a slightly oval brim 0.96 by 0.9024 in radius, drooping from y -0.2 at its root to -0.34 at its edge: two
+			-- discs offset in X make the oval
+			{ "cyl", "Brim", d = 1.2, h = 0.026, p = { 0, -0.2, 0 }, f = "BlackCloth" },
+			{ "cyl", "Brim", d = 1.5, h = 0.026, p = { 0, -0.27, 0 }, f = "BlackCloth" },
+			{ "cyl", "Brim", d = 1.8048, h = 0.026, p = { 0.0576, -0.34, 0 }, f = "BlackCloth" },
+			{ "cyl", "Brim", d = 1.8048, h = 0.026, p = { -0.0576, -0.34, 0 }, f = "BlackCloth" },
+			{ "ring", "Band", p = { 0, -0.085, 0 }, d = 1.0, h = 0.08, t = 0.02, k = 16, f = "BrassShade" },
+		},
+	},
 	-- a short chef's toque in starched white, low enough for the title over it (b25-33): a plain band round the head,
 	-- a wall flaring a little over it with vertical pleats standing proud of it all round, and a puffed top
 	-- overhanging the pleats
@@ -1294,6 +1347,29 @@ Catalogue.Parts = {
 	},
 
 	-- ---------------------------------------------------------------- POCKET (unit: the torso's width; z out from the chest)
+	-- a moonstone bead knot on the pocket's welt, a signal-red silk tassel hanging from it
+	pocket_norigae_charm = {
+		pieces = {
+			-- hanging straight down on the centre line z -0.075: a moonstone cord loop, bead and knot, a signal-red
+			-- tassel head wrapped in two moonstone rings, its skirt flaring below
+			{ "rod", "Cord", a = { -0.02, 0.02, -0.075 }, b = { -0.02, -0.045, -0.075 }, d = 0.008, f = "Moonstone" },
+			{ "rod", "Cord", a = { 0.02, 0.02, -0.075 }, b = { 0.02, -0.045, -0.075 }, d = 0.008, f = "Moonstone" },
+			{ "rod", "Cord", a = { -0.02, 0.02, -0.075 }, b = { 0.02, 0.02, -0.075 }, d = 0.008, f = "Moonstone" },
+			{ "ball", "Bead", d = 0.034, p = { 0, -0.066, -0.075 }, f = "Moonstone" },
+			{ "ball", "Knot", d = 0.068, p = { 0, -0.118, -0.075 }, f = "Moonstone" },
+			{ "ball", "Head", d = 0.037, p = { 0, -0.178, -0.075 }, f = "SignalRed" },
+			{ "ring", "Wrap", p = { 0, -0.196, -0.075 }, d = 0.04, h = 0.004, t = 0.005, k = 8, f = "Moonstone" },
+			{ "ring", "Wrap", p = { 0, -0.201, -0.075 }, d = 0.04, h = 0.004, t = 0.005, k = 8, f = "Moonstone" },
+			{
+				"lathe",
+				"Skirt",
+				p = { 0, -0.2, -0.075 },
+				r = { 180, 0, 0 },
+				steps = { { 0.04, 0.03 }, { 0.085, 0.042 }, { 0.125, 0.054 } },
+				f = "SignalRed",
+			},
+		},
+	},
 	-- UMBRA's teal silk square in a three-point fold over the pocket's welt, the middle point piped in gold
 	pocket_umbra_square = {
 		pieces = {
@@ -1451,6 +1527,34 @@ Catalogue.Parts = {
 	},
 	-- a furled black umbrella carried as a cane, reaching toward the floor: a walnut crook over the fist, a brass collar,
 	-- the furled canopy tapering down, its strap and snap, a black shaft and the brass tip
+	-- white rose-of-sharon blooms in a black cloth wrap, held by the stems in the fist, pointing forward and a little
+	-- up: a pearl bloom each with a signal-red centre
+	hand_mugunghwa_bouquet = (function()
+		-- a black cloth wrap coning from 0.006 radius at y -0.215 to 0.093 at 0.125, a ribbon ring round it, three pearl
+		-- blooms and a bud above, celadon stems and leaves
+		local out = {
+			{
+				"lathe",
+				"Wrap",
+				p = { 0, -0.215, 0 },
+				steps = { { 0.085, 0.034 }, { 0.17, 0.078 }, { 0.255, 0.119 }, { 0.34, 0.163 } },
+				f = "BlackCloth",
+			},
+			{ "ring", "Ribbon", p = { 0, -0.075, 0 }, d = 0.09, h = 0.03, t = 0.008, k = 12, f = "BlackCloth" },
+		}
+		out = join(
+			out,
+			mugunghwa(0, 0.285, -0.035, 0.115),
+			mugunghwa(-0.125, 0.205, 0.035, 0.095),
+			mugunghwa(0.12, 0.185, 0.02, 0.09)
+		)
+		table.insert(out, { "ball", "Bud", d = 0.05, p = { 0.045, 0.3, 0.085 }, f = "Pearl" })
+		table.insert(
+			out,
+			{ "rod", "Stem", a = { 0.015, 0.125, 0 }, b = { 0.045, 0.28, 0.085 }, d = 0.012, f = "Celadon" }
+		)
+		return { pieces = out }
+	end)(),
 	hand_terrace_umbrella = {
 		pieces = {
 			{
@@ -1616,6 +1720,15 @@ Catalogue.List = {
 		look = "hand-forged brass chopsticks and spoon",
 	},
 	{
+		id = "chopsticks_najeon",
+		name = "NAJEON CHOPSTICKS",
+		slot = "CHOPSTICKS",
+		price = 300,
+		new = "2026-11",
+		boutique = false,
+		look = "black lacquer, nacre inlay",
+	},
+	{
 		id = "chopsticks_titanium_2100",
 		name = "TITANIUM 2100",
 		slot = "CHOPSTICKS",
@@ -1752,6 +1865,15 @@ Catalogue.List = {
 		price = 300,
 		look = "chef's toque, worn off shift",
 	},
+	{
+		id = "head_gat_2100",
+		name = "GAT 2100",
+		slot = "HEAD",
+		price = 450,
+		new = "2026-11",
+		boutique = false,
+		look = "black brimmed hat",
+	},
 	{ id = "head_charcoal_beret", name = "CHARCOAL BERET", slot = "HEAD", price = 300, look = "charcoal beret" },
 	{ id = "head_club_visor", name = "CLUB VISOR", slot = "HEAD", price = 400, look = "black visor, violet edge" },
 	{ id = "head_dj_headset", name = "DJ HEADSET", slot = "HEAD", price = 400, look = "DJ headset" },
@@ -1793,7 +1915,25 @@ Catalogue.List = {
 		price = 250,
 		look = "UMBRA pocket square",
 	},
+	{
+		id = "pocket_norigae_charm",
+		name = "NORIGAE CHARM",
+		slot = "POCKET",
+		price = 250,
+		new = "2026-11",
+		boutique = false,
+		look = "moonstone bead knot, signal red tassel",
+	},
 	-- HAND (wearable)
+	{
+		id = "hand_mugunghwa_bouquet",
+		name = "MUGUNGHWA BOUQUET",
+		slot = "HAND",
+		price = 350,
+		new = "2026-11",
+		boutique = false,
+		look = "white rose-of-sharon in black wrap",
+	},
 	{ id = "hand_brass_fan", name = "BRASS FAN", slot = "HAND", price = 300, look = "brass fan" },
 	{
 		id = "hand_terrace_umbrella",
@@ -1869,8 +2009,19 @@ Catalogue.List = {
 		slot = "TITLE",
 		earn = { stat = "skyGardenNights", at = 10 },
 	},
+	{ id = "title_local", name = "LOCAL", slot = "TITLE", earn = { stat = "nightsOut", at = 30 } },
 	{ id = "title_full_table", name = "FULL TABLE", slot = "TITLE", earn = { best = "toastTable", at = 6 } },
 }
+
+-- whether an item is new in the month with this key ("YYYY-MM"; a nil item is not)
+function Catalogue.isNew(item: { new: string? }?, monthKey: string): boolean
+	return item ~= nil and item.new ~= nil and item.new == monthKey
+end
+
+-- whether the boutique's cases hold an item (every item does unless its `boutique` is false; a nil item does not)
+function Catalogue.inBoutique(item: { boutique: boolean? }?): boolean
+	return item ~= nil and item.boutique ~= false
+end
 
 -- every item by its id, each with `order`, its place in List
 Catalogue.Items = {}
@@ -1901,6 +2052,10 @@ do
 			"Catalogue." .. item.id .. ": no sale kind " .. tostring(item.sale)
 		)
 		assert(item.earn == nil or item.slot == Catalogue.Title, "Catalogue." .. item.id .. ": only titles are earned")
+		assert(
+			item.new == nil or string.match(item.new, "^%d%d%d%d%-%d%d$") ~= nil,
+			"Catalogue." .. item.id .. ": new is not a YYYY-MM month key"
+		)
 		item.order = order
 		Catalogue.Items[item.id] = item
 	end
