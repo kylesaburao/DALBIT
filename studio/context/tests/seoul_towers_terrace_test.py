@@ -248,10 +248,14 @@ def negatives(ctx, towers, rows, extra, site):
     nrm, _ = led.cut(0, 0.0)
     q = ((e.inner[0] + e.outer[0]) / 2 - nrm[0], (e.inner[1] + e.outer[1]) / 2 - nrm[1])   # past end 0's ray
     rows.box(q[0], q[1], led.z + 1, 1.0, 1.0, 1.0, finish=FINISH, meta=meta, model=model)
-    start, _ = TC._walk_points(led, spots[0], TP.fins(ctx, tower, led))
+    start, ends = TC._walk_points(led, spots[0], TP.fins(ctx, tower, led))
     w0, w1 = TP.bands()[TP.BAND_WALK]
     chain = LY.Chain(TP.terrace_chain(led, (w0 + w1) / 2))
-    s = chain.nearest(start) + TP.TREE_STEP
+    # the block stands on the reachable walk: from door 1's start toward the end with the longer reach (a fin may
+    # end the walk short on the other side), a tree step or half that reach, whichever is less
+    s0 = chain.nearest(start)
+    far = max((chain.nearest(p) for p in ends), key=lambda x: abs(x - s0))
+    s = s0 + math.copysign(min(TP.TREE_STEP, abs(far - s0) / 2), far - s0)
     p, _, t = chain.point(s)
     rows.box(p[0], p[1], led.z + 1, 2.0, TP.WALK_W, 2.0, math.degrees(math.atan2(t[1], t[0])),
              finish=FINISH, meta=meta, model=model)
