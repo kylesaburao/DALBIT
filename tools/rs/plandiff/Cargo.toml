@@ -1,0 +1,16 @@
+[package]
+name = "plandiff"
+version = "0.1.0"
+description = "The per-element part diff report: two plans' parts matched inside each element, with parts added, removed and moved, joined counts, region groups and named cases."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+geom = { path = "../geom" }
+spatial = { path = "../spatial" }
+
+[dev-dependencies]
+luaupage = { path = "../luaupage" }
+
+[lints]
+workspace = true
