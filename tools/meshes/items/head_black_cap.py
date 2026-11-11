@@ -49,6 +49,10 @@ DETAILS = (
 )
 
 RENDER_LIGHTS = ((1.6, 50, 200), (0.7, 25, 60))
+# a broad mottle varies the black's value, as a dyed cloth does (colour map only: a weave normal on a fully rough
+# near-black reads as nothing in game, and object-space bands ring round a dome instead of reading as twill)
+MOTTLE_SCALE, MOTTLE_AMOUNT = 5.0, 0.2
+THREAD_SCALE, THREAD_AMOUNT = 40.0, 0.15
 
 
 def seam_thetas():
@@ -84,6 +88,8 @@ def build(ctx):
     cloth = ctx.material("BlackCloth")
     _batch3_common.deep_black(cloth)  # render-only: no grey sheen, so the cloth reads deep black (the user's rule)
     thread = ctx.material(seam_p["finish"])
+    kit.vary_value(cloth, MOTTLE_SCALE, MOTTLE_AMOUNT)
+    kit.vary_value(thread, THREAD_SCALE, THREAD_AMOUNT, detail=6.0)
     mb = kit.MB()
     ri = R - SHELL
 

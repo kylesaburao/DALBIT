@@ -2,7 +2,7 @@
 
 HeadsetBody (colour map; uniform roughness and metalness, the dumped Hood plastic): the headband, a rounded arch that
 thins toward its ends, and the two closed cups, each a rounded drum with a dished outer face. HeadsetCushion (colour
-map; uniform roughness, the dumped Wool): the padding under the band, a rounded strip with soft ends, and an ear
+map and a baked leatherette-grain normal map; uniform roughness, the dumped Wool): the padding under the band, a rounded strip with soft ends, and an ear
 cushion on each cup, a pillowed ring with a hole for the ear. HeadsetSteel (colour map; uniform metalness and
 roughness, the dumped Stainless): the yoke arch over each cup with a pivot screw at each end, the slider joining it to
 the band, and the ring on each cup's face.
@@ -13,7 +13,8 @@ import math
 from mathutils import Vector as V
 
 from items import _hat_kit as kit
-from lib.ctx import KIND_TEXTURED, MAP_METALNESS, MAP_ROUGHNESS
+from lib import materials
+from lib.ctx import KIND_TEXTURED, MAP_COLOR, MAP_METALNESS, MAP_NORMAL, MAP_ROUGHNESS
 
 BODY_NAME, CUSHION_NAME, STEEL_NAME = "HeadsetBody", "HeadsetCushion", "HeadsetSteel"
 BAND_STEPS, PAD_STEPS, YOKE_STEPS = 40, 20, 28
@@ -24,6 +25,13 @@ SCREW_R, SCREW_OUT = 0.026, YOKE_WIDTH / 2  # a screw stands to the yoke's outer
 FERRULE = (0.05, 0.1, 0.06)  # the slider's section: x, (y unused: its length follows the band end and the yoke), z
 CUSHION_HOLE = 0.12  # the ear hole's radius in the cushion
 PAD_STITCH_R = 0.003
+# surfaces: the plastic body a soft value mottle; the cushions a leatherette grain (fine noise, baked to the normal
+# map) with a mottle; the steel a brushed streak along the band (stretched noise in the colour map)
+BODY_MOTTLE = (6.0, 0.12)
+CUSHION_GRAIN = (260.0, 0.35, 0.004)  # scale, bump strength, distance
+CUSHION_MOTTLE = (8.0, 0.1)
+STEEL_BRUSH = (40.0, 0.07, (0.15, 1.0, 1.0))  # scale, value amount, stretch (studs: x is across the head)
+FACE_PLATE = (0.5, 0.035)  # the raised plate on each cup's face: radius over the cup's, rise over the cup's length
 
 DETAILS = (
     ("right cup and yoke", (0.58, -0.5, 0.0), 0.7, 70, 15),
@@ -37,6 +45,12 @@ def build(ctx):
     pcs = kit.pieces_by_name(ctx)
     band, pad, yoke, cup, cushion, ring = (pcs[n][0] for n in ("Band", "Pad", "Yoke", "Cup", "Cushion", "Ring"))
     hood, wool, steel = ctx.material(band["finish"]), ctx.material(pad["finish"]), ctx.material(yoke["finish"])
+    kit.vary_value(hood, *BODY_MOTTLE, detail=2.0)
+    g_scale, g_strength, g_dist = CUSHION_GRAIN
+    materials.noise_bump(wool, scale=g_scale, strength=g_strength, distance=g_dist)
+    kit.vary_value(wool, *CUSHION_MOTTLE, detail=3.0)
+    b_scale, b_amount, b_stretch = STEEL_BRUSH
+    kit.vary_value(steel, b_scale, b_amount, detail=6.0, stretch=b_stretch)
 
     # the band's circle: centre and radius from the Band blocks (their centres lie on it, chords just inside)
     arc_c = _arc_centre(ctx)
@@ -61,9 +75,13 @@ def build(ctx):
         thetas = kit.even_thetas(CUP_SEGMENTS)
         # cup: a rounded drum from the inner rim (h = 0) to the dished outer face (h = cup length)
         L = cup_len
+        pr, rise = FACE_PLATE
         drum = [(0.0, 0.0), (cup_r * 0.92, 0.0), (cup_r, L * 0.1), (cup_r, L * 0.72), (cup_r * 0.97, L * 0.9),
-                (cup_r * 0.9, L * 0.98), (cup_r * 0.8, L), (cup_r * 0.72, L * 0.98), (cup_r * 0.7, L * 0.93), (0.0, L * 0.9)]
-        kit.revolve(body, kit.chaikin(drum, 1), thetas, origin=origin, axis=axis, e1=V((0, 1, 0)), mat=0)
+                (cup_r * 0.9, L * 0.98), (cup_r * 0.8, L), (cup_r * 0.72, L * 0.98), (cup_r * 0.7, L * 0.93),
+                (cup_r * (pr + 0.04), L * 0.92), (cup_r * pr, L * (0.92 + rise)), (cup_r * pr * 0.9, L * (0.93 + rise)),
+                (0.0, L * (0.93 + rise))]
+        # the face: dished inside the steel ring, with a raised plate at its centre (chamfered by the smoothing)
+        kit.revolve(body, kit.chaikin(drum[:-4], 1) + drum[-4:], thetas, origin=origin, axis=axis, e1=V((0, 1, 0)), mat=0)
         # ear cushion: a pillowed ring on the cup's inner side
         c_len = cushion["size"][0]
         c_out = cushion["size"][1] / 2
@@ -111,7 +129,8 @@ def build(ctx):
     hb, wb, sb = (m.node_tree.nodes["Principled BSDF"] for m in (hood, wool, steel))
     for name, mb_, mat, bsdf in ((BODY_NAME, body, hood, hb), (CUSHION_NAME, cush, wool, wb), (STEEL_NAME, stl, steel, sb)):
         o = kit.to_object(ctx, name, mb_, [mat])
-        objs.append(ctx.tag(o, KIND_TEXTURED, uniform={MAP_ROUGHNESS: bsdf.inputs["Roughness"].default_value,
+        maps = (MAP_COLOR, MAP_NORMAL) if name == CUSHION_NAME else (MAP_COLOR,)  # only the grain needs relief
+        objs.append(ctx.tag(o, KIND_TEXTURED, maps=maps, uniform={MAP_ROUGHNESS: bsdf.inputs["Roughness"].default_value,
                                                        MAP_METALNESS: bsdf.inputs["Metallic"].default_value}))
     return objs
 

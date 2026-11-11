@@ -11,6 +11,7 @@ from lib import frames, geometry
 
 V = mathutils.Vector
 WELD = 1e-7  # item units: vertices closer than this are one
+FIXED_LAYER = "fixed"  # a face-int layer: 1 on faces wound by MB.face(normal=...), which to_object leaves as they are
 
 
 class MB:
@@ -18,11 +19,14 @@ class MB:
 
     def __init__(self):
         self.bm = bmesh.new()
+        self.fixed = self.bm.faces.layers.int.new(FIXED_LAYER)
 
     def vert(self, p):
         return self.bm.verts.new(tuple(p))
 
-    def face(self, vs, mat=0):
+    def face(self, vs, mat=0, normal=None):
+        """A face through vs. With `normal` (a direction) the face is wound to face it and kept out of to_object's
+        normal recalculation: an open sheet with no side walls (a lattice strand) has no inside to recalculate from."""
         out = []
         for v in vs:
             if not out or out[-1] is not v:
@@ -37,6 +41,11 @@ class MB:
             return None
         f.material_index = mat
         f.smooth = True
+        if normal is not None:
+            f.normal_update()
+            if f.normal.dot(V(normal)) < 0:
+                f.normal_flip()
+            f[self.fixed] = 1
         return f
 
     def grid(self, rows, wrap_cols=False, wrap_rows=False, mat=0):
@@ -179,7 +188,8 @@ def to_object(ctx, name, mb, mats, weighted=True):
     """Welds, orients, scales to studs and turns the builder's mesh into a Blender object with the given materials."""
     bm = mb.bm
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=WELD)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    fixed = bm.faces.layers.int.get(FIXED_LAYER)
+    bmesh.ops.recalc_face_normals(bm, faces=[f for f in bm.faces if fixed is None or not f[fixed]])
     m = frames.P4 @ mathutils.Matrix.Scale(ctx.unit, 4)
     bmesh.ops.transform(bm, matrix=m, verts=bm.verts)
     mesh = bpy.data.meshes.new(name)
@@ -215,3 +225,139 @@ def pieces_by_name(ctx):
 def smoothstep(x):
     x = max(0.0, min(1.0, x))
     return x * x * (3 - 2 * x)
+
+
+def sheet(mb, rows, normals, lo, hi, mat=0, wrap=False):
+    """A two-layer open sheet: rows[i][j] are centre points (item units) across i and along j, normals[i][j] the
+    surface normal there. The top layer sits `hi` along the normal and faces it, the bottom `lo` and faces away: no
+    side walls, so a thin strand costs four triangles per cell and the gaps between strands stay open. wrap closes
+    the strip along j (a ring)."""
+    top = [[mb.vert(V(p) + V(n) * hi) for p, n in zip(r, nr)] for r, nr in zip(rows, normals)]
+    bot = [[mb.vert(V(p) + V(n) * lo) for p, n in zip(r, nr)] for r, nr in zip(rows, normals)]
+    m = len(rows[0])
+    for i in range(len(rows) - 1):
+        for j in range(m if wrap else m - 1):
+            k = (j + 1) % m
+            n = (V(normals[i][j]) + V(normals[i + 1][k])).normalized()
+            mb.face([top[i][j], top[i + 1][j], top[i + 1][k], top[i][k]], mat, normal=n)
+            mb.face([bot[i][j], bot[i][k], bot[i + 1][k], bot[i + 1][j]], mat, normal=-n)
+    return top, bot
+
+
+def project_uvs(obj, up_cut=0.7, top_box=(0.01, 0.01, 0.6), side_box=(0.62, 0.01, 0.37, 0.98), span=None):
+    """Projected UVs for a hat that is mostly a surface of revolution about Blender Z (studs): faces that face up or
+    down take a top-down projection into top_box (u0, v0, side); the rest a cylindrical one (angle across, height up)
+    into side_box (u0, v0, width, height). span: the (x half-width, z lo, z hi) the projections cover, default the
+    object's own box. Overlapping layers (a strand's top and bottom) share texels: their colour comes from the same
+    object-space texture, so they agree."""
+    me = obj.data
+    xs = [v.co for v in me.vertices]
+    half = span[0] if span else max(max(abs(c.x), abs(c.y)) for c in xs)
+    zlo = span[1] if span else min(c.z for c in xs)
+    zhi = span[2] if span else max(c.z for c in xs)
+    uv = me.uv_layers.new(name="UVMap")
+    tu, tv, ts = top_box
+    su, sv, sw, sh = side_box
+    for poly in me.polygons:
+        loops = list(poly.loop_indices)
+        if abs(poly.normal.z) >= up_cut:
+            for li in loops:
+                c = me.vertices[me.loops[li].vertex_index].co
+                uv.data[li].uv = (tu + ts * (c.x / half + 1) / 2, tv + ts * (c.y / half + 1) / 2)
+            continue
+        angs = [math.atan2(me.vertices[me.loops[li].vertex_index].co.y, me.vertices[me.loops[li].vertex_index].co.x)
+                for li in loops]
+        if max(angs) - min(angs) > math.pi:  # a face across the seam: unwrap it to one side
+            angs = [a + 2 * math.pi if a < 0 else a for a in angs]
+        for li, a in zip(loops, angs):
+            c = me.vertices[me.loops[li].vertex_index].co
+            u = (a + math.pi) / (2 * math.pi)
+            uv.data[li].uv = (su + sw * min(u, 1.04) / 1.04, sv + sh * (c.z - zlo) / max(zhi - zlo, 1e-6))
+    return uv
+
+
+def _bsdf_link(mat, name):
+    b = mat.node_tree.nodes["Principled BSDF"]
+    return b.inputs[name]
+
+
+def _obj_coords(mat, scale):
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    tc = nodes.new("ShaderNodeTexCoord")
+    mp = nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = scale if hasattr(scale, "__len__") else (scale,) * 3
+    links.new(tc.outputs["Object"], mp.inputs["Vector"])
+    return mp.outputs["Vector"]
+
+
+def vary_value(mat, scale, amount, detail=4.0, sat=0.0, stretch=(1.0, 1.0, 1.0)):
+    """In-hue colour variation: object-space noise scales the base colour's value by 1 +- amount (and its saturation by
+    1 +- sat), never its hue. Stacks: each call varies whatever already feeds Base Color."""
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    sock = _bsdf_link(mat, "Base Color")
+    n = nodes.new("ShaderNodeTexNoise")
+    n.inputs["Detail"].default_value = detail
+    links.new(_obj_coords(mat, tuple(scale * s for s in stretch)), n.inputs["Vector"])
+    hsv = nodes.new("ShaderNodeHueSaturation")
+    if sock.is_linked:
+        links.new(sock.links[0].from_socket, hsv.inputs["Color"])
+    else:
+        hsv.inputs["Color"].default_value = sock.default_value
+    for name, amt in (("Value", amount), ("Saturation", sat)):
+        mr = nodes.new("ShaderNodeMapRange")
+        mr.inputs["From Min"].default_value, mr.inputs["From Max"].default_value = 0.3, 0.7
+        mr.inputs["To Min"].default_value, mr.inputs["To Max"].default_value = 1 - amt, 1 + amt
+        links.new(n.outputs["Fac"], mr.inputs["Value"])
+        links.new(mr.outputs["Result"], hsv.inputs[name])
+    links.new(hsv.outputs["Color"], sock)
+    return n
+
+
+def bands(mat, scale, direction="DIAGONAL", distortion=0.0, detail=2.0):
+    """An object-space wave-band texture (0..1): weave ribs, twill lines, brushing. Returns its Fac socket."""
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    w = nodes.new("ShaderNodeTexWave")
+    w.wave_type = "BANDS"
+    w.bands_direction = direction
+    w.inputs["Scale"].default_value = 1.0
+    w.inputs["Distortion"].default_value = distortion
+    w.inputs["Detail"].default_value = detail
+    links.new(_obj_coords(mat, scale), w.inputs["Vector"])
+    return w.outputs["Fac"]
+
+
+def bump(mat, height, strength, distance):
+    """Feeds a height socket into the material's normal through a Bump node (stacking on any bump already there)."""
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    b = mat.node_tree.nodes["Principled BSDF"]
+    bn = nodes.new("ShaderNodeBump")
+    bn.inputs["Strength"].default_value = strength
+    bn.inputs["Distance"].default_value = distance
+    links.new(height, bn.inputs["Height"])
+    if b.inputs["Normal"].is_linked:
+        links.new(b.inputs["Normal"].links[0].from_socket, bn.inputs["Normal"])
+    links.new(bn.outputs["Normal"], b.inputs["Normal"])
+    return bn
+
+
+def shade_by(mat, fac, amount):
+    """Darkens the base colour's value by up to `amount` where fac is 0 (a weave's hollows), in hue."""
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    sock = _bsdf_link(mat, "Base Color")
+    hsv = nodes.new("ShaderNodeHueSaturation")
+    if sock.is_linked:
+        links.new(sock.links[0].from_socket, hsv.inputs["Color"])
+    else:
+        hsv.inputs["Color"].default_value = sock.default_value
+    mr = nodes.new("ShaderNodeMapRange")
+    mr.inputs["To Min"].default_value, mr.inputs["To Max"].default_value = 1 - amount, 1.0
+    links.new(fac, mr.inputs["Value"])
+    links.new(mr.outputs["Result"], hsv.inputs["Value"])
+    links.new(hsv.outputs["Color"], sock)
+
+
+def copy_material(mat, name):
+    """A copy of a finish's material for a mesh that treats the finish its own way (another mesh keeps the shared one)."""
+    out = mat.copy()
+    out.name = name
+    return out
