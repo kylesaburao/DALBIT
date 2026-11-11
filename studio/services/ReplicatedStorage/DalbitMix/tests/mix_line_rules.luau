@@ -500,6 +500,32 @@ test(
 	end
 )
 
+test(
+	"a take the decks refused keeps the player's earlier misses and resets only the call window (the rollback forgave a miss)",
+	function()
+		local line = hallWith({ 1 })
+		MixLineRules.join(line, 1, 0)
+		local missed = find(MixLineRules.tick(line, LineCfg.CallUpSeconds), Kind.Missed)
+		expect(missed ~= nil and missed.count == 1, "the first call did not count a miss")
+		local tookAt = LineCfg.CallUpSeconds + 1
+		expect(has(MixLineRules.takeDecks(line, 1, tookAt), Kind.TookDecks), "taking the decks was refused")
+		local untookAt = tookAt + 1
+		local called = find(MixLineRules.untake(line, 1, untookAt), Kind.CallUp)
+		expect(called ~= nil and called.id == 1, "the refused player was not called again")
+		local half = untookAt + LineCfg.CallUpSeconds / 2
+		expect(
+			not has(MixLineRules.tick(line, half), Kind.Missed),
+			"the call window was not reset: a miss came before a full CallUpSeconds"
+		)
+		local late = MixLineRules.tick(line, untookAt + LineCfg.CallUpSeconds)
+		local dropped = find(late, Kind.Dropped)
+		expect(
+			dropped ~= nil and dropped.id == 1 and not has(late, Kind.Missed),
+			"the miss after the rollback was not the player's second (MissesBeforeDrop)"
+		)
+	end
+)
+
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))
