@@ -768,3 +768,14 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     5. A B2B guest takes the held deck by the held-deck rule when no deck is louder at accept.
     The client readers of the louder deck (MixPanelAir, HallPulse) use the server's held deck, so the panel and the
     lights agree with the judge.
+153. **The bug loop's design calls** (the user, 2026-11-11, every recommendation; from docs/reviews/61-bug-loop.md):
+    1. **Hall presence is built next**: wired from the room tracker on main (RoomAt), so leaving the hall drops a
+       player from the line after 60 s (item 70) and only players in the hall vote to skip (item 71) or get B2B
+       invites (item 72). The venue DJ reuses it per venue (item 148.4).
+    2. **The hall is released when idle**: when the house takes the music back and the line is empty, the DJ system
+       releases the hall, and DROP and the house's normal music rules return until the next take.
+    3. **The outgoing DJ's panel turns read-only** until their last song fades out: no control acts, LEAVE still
+       works, then it closes (dj-workflow.md).
+    4. **Taking the decks places the DJ** at the DJ spot behind the console, and a B2B guest 3 studs beside it, so the
+       room sees who is DJing and the on-air stamp runs.
+    These are the fresh g2's queue after item 151's rail work.
