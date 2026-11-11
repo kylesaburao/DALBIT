@@ -232,6 +232,21 @@ show the three stone towers round the drum from the arrival, from above and NEED
   build to proceed, then we can discuss later"). The current design builds as specified; after the first whole-tower
   captures the director discusses with the user how to shift toward a modern highrise without looking like the city's
   other towers. The levers (the glass share, the pier width, the cyan lines) stay Kit values so the shift is cheap.
+- **Future Korean first: pale stone, dark giwa eaves** (the user, 2026-11-10, after asking whether the pale massing
+  was more in line with Korean architecture: "Pivot back to modernize future korean architecture. The reason i
+  mentioned 2049 was to add boldness, but it's still fundamental future korean"). This replaces the near-black mass of
+  the palette answers above and the dark values below. The Korean reading: pale granite for the mass (palace platforms,
+  fortress walls, stone pagodas), dark giwa overhead, vermilion and hanji white as accents; Blade Runner 2049 gives
+  boldness and the night. The finishes become:
+  - **TowerStone**, the piers: Granite, warm grey-white 214,208,196;
+  - **TowerPlinth**, 0 to 67: Marble, a shade deeper 196,190,178, reflectance 0.05;
+  - **TowerFin**, fins, pilasters, SKY GATE's legs and lintel faces: Limestone 226,220,208, lighter and smoother;
+  - **TowerBand**, the bands, eaves, roof stones and the crown tiers' roofs: Metal, dark giwa gunmetal 46,48,54;
+  - **TowerJoint**, the panel joints: SmoothPlastic 150,145,135;
+  - **TowerSoffit**: Concrete 170,168,162;
+  - unchanged: TowerBronze, TowerGlass (smoked charcoal), the accent metals, the hanji glow, the cyan lines and the
+    seals (hot neon red, white strokes).
+  - By night the stone goes dim and the hanji screens, cyan edges and red seals carry the bold look.
 - **The layered material palette** (the user: "Just going with raw concrete for the vast majority of it seems lazy",
   then "Prep this material change" of the director's proposal). Built-in materials only; each is a named finish in
   Kit.SeoulTowers.Finish, replacing the stone and concrete placeholders:
