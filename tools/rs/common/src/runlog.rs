@@ -1,15 +1,17 @@
 //! A run's log file: the run's lines, then one final `DONE exit <code>` line, the shell convention of
-//! docs/BUILDER.md ("A run is its own background job"). A wait on the run ends on that line or on the run's exit
-//! ([`wait_command`]).
+//! docs/BUILDER.md ("A run is its own background job"). A wait on the run is `mwait` ([`wait_command`]), which ends on
+//! that line, on the run's exit or at a deadline.
 
 use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+use crate::deadline::Deadline;
+
 /// The start of a log's final line, followed by the run's exit code.
 pub const DONE_PREFIX: &str = "DONE exit ";
-/// Seconds between a wait's checks.
-pub const WAIT_POLL_SECONDS: u32 = 5;
+/// The one wait's command, installed on PATH machine-wide (tools/rs/README.md "mwait").
+pub const WAIT_PROGRAM: &str = "mwait";
 /// The end of each log line.
 const LINE_END: &str = "\n";
 /// Characters a path may hold and still go into a shell command unquoted.
@@ -64,12 +66,11 @@ pub fn done_line(exit_code: i32) -> String {
     format!("{DONE_PREFIX}{exit_code}")
 }
 
-/// The command a caller prints so a waiter ends on the log's DONE line or when the run `pid` is gone:
-/// `until grep -q '^DONE exit' <log> || ! kill -0 <pid>; do sleep 5; done`.
-pub fn wait_command(log: &Path, pid: u32) -> String {
-    let pattern = shell_quote(&format!("^{}", DONE_PREFIX.trim_end()));
+/// The command a caller prints so a waiter ends on the log's DONE line, when the run `pid` is gone, or at `deadline`:
+/// `mwait <log> <pid> <deadline>` ([`WAIT_PROGRAM`]), the log quoted for the shell when it needs it.
+pub fn wait_command(log: &Path, pid: u32, deadline: Deadline) -> String {
     let log = shell_quote(&log.to_string_lossy());
-    format!("until grep -q {pattern} {log} || ! kill -0 {pid}; do sleep {WAIT_POLL_SECONDS}; done")
+    format!("{WAIT_PROGRAM} {log} {pid} {deadline}")
 }
 
 /// `word` as one shell word: as is when every character is safe, else single-quoted.
@@ -88,19 +89,27 @@ fn shell_quote(word: &str) -> String {
 mod tests {
     use super::*;
 
+    fn deadline(text: &str) -> Deadline {
+        text.parse().unwrap()
+    }
+
     #[test]
-    fn wait_command_matches_the_convention() {
+    fn wait_command_is_mwait() {
         assert_eq!(
-            wait_command(Path::new("/tmp/x/run.log"), 4242),
-            "until grep -q '^DONE exit' /tmp/x/run.log || ! kill -0 4242; do sleep 5; done"
+            wait_command(Path::new("/tmp/x/run.log"), 4242, deadline("90m")),
+            "mwait /tmp/x/run.log 4242 90m"
+        );
+        assert_eq!(
+            wait_command(Path::new("/tmp/x/run.log"), 7, deadline("7200")),
+            "mwait /tmp/x/run.log 7 2h"
         );
     }
 
     #[test]
     fn wait_command_quotes_odd_paths() {
         assert_eq!(
-            wait_command(Path::new("/tmp/a b/it's.log"), 1),
-            r#"until grep -q '^DONE exit' '/tmp/a b/it'"'"'s.log' || ! kill -0 1; do sleep 5; done"#
+            wait_command(Path::new("/tmp/a b/it's.log"), 1, deadline("30s")),
+            r#"mwait '/tmp/a b/it'"'"'s.log' 1 30s"#
         );
     }
 
