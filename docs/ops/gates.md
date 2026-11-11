@@ -141,6 +141,10 @@ its own commit with a rebaseline, since a new API dump moves the selene counts.
   moves the hook's protected paths ([rules.md](rules.md) "Hooks") to the Rust gate's files. Faster algorithms and runtime inside the
   runner are in scope ([rules.md](rules.md) "Tooling is Rust", the user's 2026-11-11 scope line) as long as the output stays byte-identical;
   any change to the checks, counts, thresholds, file list, ratchet or baseline is still tampering.
+  **Changing the gate's own code** (`tools/rs/gate/`, its wrapper, which the hooks protect from every agent): b4 writes the
+  change as a diff outside the tree with its parity evidence (a full and an incremental run byte-identical on five main
+  shas, plus the change's own test); the director reviews it and puts it to the user; the user applies and commits it
+  (`! git apply <diff> && git commit ...` in a worktree). No agent unprotects the gate's files.
 
 ## Snapshots: prove two builds are the same
 
