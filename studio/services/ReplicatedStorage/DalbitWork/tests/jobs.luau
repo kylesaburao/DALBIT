@@ -360,6 +360,120 @@ test("config: the Grill verb is on the cook and the three floor chips only", fun
 	eq(W.OfferWords[OfferNames.GrillDone], "DONE")
 end)
 
+-- ---------------------------------------------------------------- the tools (brief 61 item 88)
+local Gear = require("../WorkGearNames")
+local GearRules = require("../WorkGearRules")
+local T, Target, key = Gear.Tool, Gear.Target, GearRules.targetKey
+
+local function byOfferId(offers, id)
+	for _, o in offers do
+		if o.id == id then
+			return o
+		end
+	end
+	return nil
+end
+
+test("tools: COOK on any slip with any tool; a step on its dish with its method's tool", function()
+	-- catches a COOK that names a tool (any kitchen tool takes a slip) or a step whose tool ignores its method
+	local cook = JobRules.offers({ verbs = { Cook = true }, open = { Cook = true }, at = AT }, W)
+	eq(cook[1].target, key(Target.Slip))
+	eq(cook[1].tool, nil, "any work tool")
+	local meat = JobRules.offers(
+		{ verbs = { Cook = true }, job = { kind = "Cook", ticket = 7 }, cook = JobRules.newCook("Meat"), at = AT },
+		W
+	)
+	eq(meat[1].target, key(Target.Food, "7"))
+	eq(meat[1].tool, T.Knife, "SLICE is the knife's")
+	local stew = JobRules.newCook("Stew")
+	JobRules.step(stew, "Add", W)
+	local simmer =
+		JobRules.offers({ verbs = { Cook = true }, job = { kind = "Cook", ticket = 7 }, cook = stew, at = AT }, W)
+	eq(simmer[1].tool, T.Ladle, "SIMMER, a hold, is the ladle's")
+	eq(simmer[1].hold, W.Cook.Holds.Simmer)
+end)
+
+test("tools: RUN is TRAY on each matched tray at the pass, then TRAY on the lift's rack", function()
+	-- catches one RUN for many trays (the press would not know which ticket) or a held Lift with no way to load it
+	local first = JobRules.offers({ verbs = { Run = true }, open = { Lift = true }, runTickets = { 4, 9 }, at = AT }, W)
+	eq(#first, 2)
+	local nine = byOfferId(first, key(Target.PassTray, "9"))
+	assert(nine ~= nil, "a RUN for ticket 9")
+	eq(nine.verb, "Run")
+	eq(nine.ticket, 9)
+	eq(nine.tool, T.Tray)
+	eq(nine.target, nine.id)
+	eq(nine.at, "rail", "at the pass")
+	local load = JobRules.offers({ verbs = { Run = true }, job = { kind = "Lift", ticket = 9 }, at = AT }, W)
+	eq(#load, 1)
+	eq(load[1].verb, "Run")
+	eq(load[1].target, key(Target.LiftRack))
+	eq(load[1].tool, T.Tray)
+	eq(load[1].ticket, 9)
+	eq(load[1].at, "lift")
+	local old = JobRules.offers({ verbs = { Run = true }, open = { Lift = true }, at = AT }, W)
+	eq(old[1].target, nil, "no tickets given: today's RUN, untargeted")
+end)
+
+test("tools: TAKE TRAY at the pass or the rack with the TRAY; a bar lane's keeps its prompt", function()
+	-- catches a lower tray offered at the pass, or a bar's drink forced onto the TRAY before slice 2
+	local both = JobRules.offers({
+		verbs = { Carry = true },
+		open = { Carry = true },
+		carry = { pass = true, rack = true, prompt = true },
+		glow = true,
+		at = AT,
+	}, W)
+	eq(#both, 3)
+	local pass, rack = byOfferId(both, key(Target.PassTray)), byOfferId(both, key(Target.LiftRack))
+	assert(pass ~= nil and rack ~= nil, "a pass and a rack offer")
+	eq(pass.tool, T.Tray)
+	eq(rack.target, key(Target.LiftRack))
+	eq(rack.glow, true)
+	local prompt = byOfferId(both, "Carry")
+	assert(prompt ~= nil, "the untargeted prompt")
+	eq(prompt.target, nil)
+	eq(prompt.tool, nil)
+	eq(JobRules.carryFrom({ id = 1, lift = true, lane = F.Kitchen.Zone }, F.Kitchen.Zone), Target.LiftRack)
+	eq(JobRules.carryFrom({ id = 1, lift = false, lane = F.Kitchen.Zone }, F.Kitchen.Zone), Target.PassTray)
+	eq(JobRules.carryFrom({ id = 1, lift = false, lane = "SomeBar" }, F.Kitchen.Zone), nil, "a bar lane's")
+end)
+
+test("tools: DELIVER is TRAY on its table; an unconverted verb names no tool or target", function()
+	-- catches a delivery any table takes when the ticket has a table, or MIX losing its prompt
+	local d = JobRules.offers({
+		verbs = { Carry = true },
+		job = { kind = "Carry", ticket = 3 },
+		tableKey = "G12",
+		heldFrom = Target.PassTray,
+		at = AT,
+	}, W)
+	eq(d[1].verb, "Deliver")
+	eq(d[1].target, key(Target.Table, "G12"))
+	eq(d[1].tool, T.Tray)
+	eq(d[1].ticket, 3)
+	local party = JobRules.offers(
+		{ verbs = { Carry = true }, job = { kind = "Carry", ticket = 3 }, heldFrom = Target.LiftRack, at = AT },
+		W
+	)
+	eq(party[1].target, key(Target.Table), "a party with no table key: any table")
+	local bar = JobRules.offers({ verbs = { Carry = true }, job = { kind = "Carry", ticket = 3 }, at = AT }, W)
+	eq(bar[1].verb, "Deliver")
+	eq(bar[1].target, nil, "a bar lane's drink keeps its prompt")
+	eq(bar[1].tool, nil)
+	for _, o in JobRules.offers({ verbs = { Mix = true, Greet = true }, open = {}, at = AT }, W) do
+		eq(o.tool, nil, o.verb)
+		eq(o.target, nil, o.verb)
+	end
+end)
+
+test("plates: one seed gives one order, whoever asks", function()
+	-- catches a per-player shuffle (two PASS workers would see two passes)
+	local ready = { { id = 3 }, { id = 5 }, { id = 8 }, { id = 11 } }
+	local a, b = JobRules.plates(ready, 42), JobRules.plates(ready, 42)
+	eq(table.concat(a, ","), table.concat(b, ","))
+end)
+
 -- ---------------------------------------------------------------- cover and the gap
 test("stalled: the cover's job is one only held entries could take", function()
 	local JR, K = N.JobRoles, F.Kitchen
