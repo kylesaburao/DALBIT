@@ -81,7 +81,8 @@ pub struct Counts {
 pub struct Report<'t> {
     table: &'t TierTable,
     notes: Vec<String>,
-    outcomes: Vec<Outcome>,
+    /// Each outcome with its verdict, decided when it was added.
+    outcomes: Vec<(Outcome, Verdict)>,
 }
 
 impl<'t> Report<'t> {
@@ -94,9 +95,12 @@ impl<'t> Report<'t> {
         }
     }
 
-    /// Adds an outcome.
-    pub fn add(&mut self, outcome: Outcome) {
-        self.outcomes.push(outcome);
+    /// Adds an outcome. Fails with [`Error::Retired`] if the table retires its check, so a retired check is never
+    /// reported.
+    pub fn add(&mut self, outcome: Outcome) -> Result<(), Error> {
+        let verdict = self.verdict(&outcome)?;
+        self.outcomes.push((outcome, verdict));
+        Ok(())
     }
 
     /// Adds an `INFO <text>` line. Fails if `text` holds a line break.
@@ -114,35 +118,37 @@ impl<'t> Report<'t> {
         Ok(())
     }
 
-    /// How `outcome` counts: the table's exceptions, then its check's tier, decide a failure's verdict.
-    pub fn verdict(&self, outcome: &Outcome) -> Verdict {
+    /// How `outcome` counts: the table's exceptions, then its check's tier, decide a failure's verdict. Fails with
+    /// [`Error::Retired`] if the table retires its check, whether it passed or not.
+    pub fn verdict(&self, outcome: &Outcome) -> Result<Verdict, Error> {
+        let tier = self.table.tier_of(&outcome.check)?.tier;
         if outcome.passed {
-            return Verdict::Pass;
+            return Ok(Verdict::Pass);
         }
         if let Some(partner) = &outcome.partner
             && self.table.is_excepted(&outcome.check, &outcome.element, partner)
         {
-            return Verdict::Excepted;
+            return Ok(Verdict::Excepted);
         }
-        match self.table.tier_of(&outcome.check).tier {
+        Ok(match tier {
             Tier::Blocking => Verdict::Fail,
             Tier::Warning => Verdict::Warn,
-        }
+        })
     }
 
     /// The outcomes in line order: by check id, then element, then partner (none first), then failures before
     /// passes, then message, so the order never depends on the order they were added in.
-    fn sorted(&self) -> Vec<&Outcome> {
-        let mut sorted: Vec<&Outcome> = self.outcomes.iter().collect();
-        sorted.sort_by(|a, b| line_key(a).cmp(&line_key(b)));
+    fn sorted(&self) -> Vec<&(Outcome, Verdict)> {
+        let mut sorted: Vec<&(Outcome, Verdict)> = self.outcomes.iter().collect();
+        sorted.sort_by(|a, b| line_key(&a.0).cmp(&line_key(&b.0)));
         sorted
     }
 
     /// How the outcomes count.
     pub fn counts(&self) -> Counts {
         let mut counts = Counts::default();
-        for outcome in &self.outcomes {
-            match self.verdict(outcome) {
+        for &(_, verdict) in &self.outcomes {
+            match verdict {
                 Verdict::Pass => counts.pass += 1,
                 Verdict::Fail => counts.blocking_fail += 1,
                 Verdict::Warn => counts.warn += 1,
@@ -155,7 +161,7 @@ impl<'t> Report<'t> {
     /// The blocking checks that failed, with their `FAIL` counts: the most first, then by check id.
     pub fn tally(&self) -> Vec<(usize, &CheckId)> {
         let mut by_check: BTreeMap<&CheckId, usize> = BTreeMap::new();
-        for outcome in self.outcomes.iter().filter(|o| self.verdict(o) == Verdict::Fail) {
+        for (outcome, _) in self.outcomes.iter().filter(|(_, v)| *v == Verdict::Fail) {
             *by_check.entry(&outcome.check).or_default() += 1;
         }
         let mut tally: Vec<(usize, &CheckId)> = by_check.into_iter().map(|(id, n)| (n, id)).collect();
@@ -177,14 +183,9 @@ impl<'t> Report<'t> {
     /// blocking check; and the summary, `blocking failures n, warnings m, passed p` ([`SUMMARY_WORD`]).
     pub fn lines(&self) -> Vec<String> {
         let mut lines = self.notes.clone();
-        for outcome in self.sorted() {
+        for (outcome, verdict) in self.sorted() {
             let partner = outcome.partner.as_ref().map(|p| format!(" {p}")).unwrap_or_default();
-            let (word, check, element, message) = (
-                self.verdict(outcome).word(),
-                &outcome.check,
-                &outcome.element,
-                &outcome.message,
-            );
+            let (word, check, element, message) = (verdict.word(), &outcome.check, &outcome.element, &outcome.message);
             lines.push(format!("{word} {check} {element}{partner}: {message}"));
         }
         lines.extend(

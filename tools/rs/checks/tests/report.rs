@@ -9,6 +9,7 @@ use checks::{
 const TABLE: &str = "\
 tool.b.gap warning
 tool.a.overlap blocking
+tool.z.old retired  # always passed
 except tool.a.overlap e.2 e.9  # accepted
 except tool.b.gap e.1 e.3  # accepted
 ";
@@ -32,18 +33,30 @@ fn between(check: &str, a: &str, b: &str, passed: bool, message: &str) -> Outcom
 fn lines_words_order_tally_and_summary() {
     let table = TierTable::parse(TABLE).unwrap();
     let mut report = Report::new(&table);
-    report.add(out("tool.c.unlisted", "e.5", false, "1.25 studs short"));
-    report.add(between("tool.a.overlap", "e.9", "e.2", false, "0.4 deep"));
-    report.add(out("tool.b.gap", "e.7", false, "gap 0.3"));
-    report.add(between("tool.a.overlap", "e.3", "e.4", false, "0.2 deep"));
-    report.add(out("tool.a.overlap", "e.1", true, "clear by 2"));
+    report
+        .add(out("tool.c.unlisted", "e.5", false, "1.25 studs short"))
+        .unwrap();
+    report
+        .add(between("tool.a.overlap", "e.9", "e.2", false, "0.4 deep"))
+        .unwrap();
+    report.add(out("tool.b.gap", "e.7", false, "gap 0.3")).unwrap();
+    report
+        .add(between("tool.a.overlap", "e.3", "e.4", false, "0.2 deep"))
+        .unwrap();
+    report.add(out("tool.a.overlap", "e.1", true, "clear by 2")).unwrap();
     report.gated("fall limit: 3 below it").unwrap();
-    report.add(out("tool.c.unlisted", "e.4", false, "2 studs short"));
-    report.add(out("tool.a.overlap", "e.3", false, "0.1 deep"));
-    report.add(between("tool.b.gap", "e.3", "e.1", false, "excepted though warning"));
+    report
+        .add(out("tool.c.unlisted", "e.4", false, "2 studs short"))
+        .unwrap();
+    report.add(out("tool.a.overlap", "e.3", false, "0.1 deep")).unwrap();
+    report
+        .add(between("tool.b.gap", "e.3", "e.1", false, "excepted though warning"))
+        .unwrap();
     report.info("parts 120").unwrap();
-    report.add(out("tool.c.unlisted", "e.4", false, "second on the same element"));
-    report.add(out("tool.b.gap", "e.6", true, "gap 0"));
+    report
+        .add(out("tool.c.unlisted", "e.4", false, "second on the same element"))
+        .unwrap();
+    report.add(out("tool.b.gap", "e.6", true, "gap 0")).unwrap();
     assert_eq!(
         report.lines(),
         vec![
@@ -93,8 +106,8 @@ fn order_does_not_depend_on_adding_order() {
     ];
     let mut forward = Report::new(&table);
     let mut backward = Report::new(&table);
-    outcomes.iter().cloned().for_each(|o| forward.add(o));
-    outcomes.iter().rev().cloned().for_each(|o| backward.add(o));
+    outcomes.iter().cloned().for_each(|o| forward.add(o).unwrap());
+    outcomes.iter().rev().cloned().for_each(|o| backward.add(o).unwrap());
     assert_eq!(forward.lines(), backward.lines());
     let same_element: Vec<String> = forward.lines().into_iter().filter(|l| l.contains(" a.9:")).collect();
     assert_eq!(
@@ -113,7 +126,7 @@ fn tally_ties_sort_by_check_id() {
     let table = TierTable::default();
     let mut report = Report::new(&table);
     for check in ["tool.y.b", "tool.x.a", "tool.y.b", "tool.x.a", "tool.w.c"] {
-        report.add(out(check, "e.1", false, "short"));
+        report.add(out(check, "e.1", false, "short")).unwrap();
     }
     let tally: Vec<String> = report.tally().into_iter().map(|(n, c)| format!("{n} {c}")).collect();
     assert_eq!(tally, vec!["2 tool.x.a", "2 tool.y.b", "1 tool.w.c"]);
@@ -125,18 +138,24 @@ fn exit_code_is_one_only_on_a_blocking_fail() {
     let mut report = Report::new(&table);
     assert_eq!(report.exit_code(), 0);
     assert_eq!(report.lines(), vec!["blocking failures 0, warnings 0, passed 0"]);
-    report.add(out("tool.a.overlap", "e.1", true, "ok"));
-    report.add(out("tool.b.gap", "e.1", false, "a warning"));
-    report.add(between("tool.a.overlap", "e.2", "e.9", false, "excepted"));
+    report.add(out("tool.a.overlap", "e.1", true, "ok")).unwrap();
+    report.add(out("tool.b.gap", "e.1", false, "a warning")).unwrap();
+    report
+        .add(between("tool.a.overlap", "e.2", "e.9", false, "excepted"))
+        .unwrap();
     report.gated("held").unwrap();
     assert_eq!(report.exit_code(), 0);
     assert_eq!(
         report.lines().last().unwrap(),
         "blocking failures 0, warnings 1, passed 1"
     );
-    report.add(between("tool.b.gap", "e.1", "e.2", false, "warning tier, not excepted"));
+    report
+        .add(between("tool.b.gap", "e.1", "e.2", false, "warning tier, not excepted"))
+        .unwrap();
     assert_eq!(report.exit_code(), 0);
-    report.add(out("tool.unlisted.check", "e.1", false, "default tier"));
+    report
+        .add(out("tool.unlisted.check", "e.1", false, "default tier"))
+        .unwrap();
     assert_eq!(report.exit_code(), 1);
     assert!(report.lines().contains(&"1 tool.unlisted.check".to_string()));
 }
@@ -145,16 +164,29 @@ fn exit_code_is_one_only_on_a_blocking_fail() {
 fn verdicts() {
     let table = TierTable::parse(TABLE).unwrap();
     let report = Report::new(&table);
-    assert_eq!(report.verdict(&out("tool.b.gap", "e.1", true, "")), Verdict::Pass);
-    assert_eq!(report.verdict(&out("tool.b.gap", "e.1", false, "")), Verdict::Warn);
-    assert_eq!(report.verdict(&out("tool.a.overlap", "e.2", false, "")), Verdict::Fail);
     assert_eq!(
-        report.verdict(&between("tool.a.overlap", "e.2", "e.9", false, "")),
+        report.verdict(&out("tool.b.gap", "e.1", true, "")).unwrap(),
+        Verdict::Pass
+    );
+    assert_eq!(
+        report.verdict(&out("tool.b.gap", "e.1", false, "")).unwrap(),
+        Verdict::Warn
+    );
+    assert_eq!(
+        report.verdict(&out("tool.a.overlap", "e.2", false, "")).unwrap(),
+        Verdict::Fail
+    );
+    assert_eq!(
+        report
+            .verdict(&between("tool.a.overlap", "e.2", "e.9", false, ""))
+            .unwrap(),
         Verdict::Excepted
     );
     // A passing excepted pair is a plain PASS.
     assert_eq!(
-        report.verdict(&between("tool.a.overlap", "e.2", "e.9", true, "")),
+        report
+            .verdict(&between("tool.a.overlap", "e.2", "e.9", true, ""))
+            .unwrap(),
         Verdict::Pass
     );
 }
@@ -177,16 +209,18 @@ fn only_failure_lines_hold_fail_and_only_warning_lines_warn() {
     let mut report = Report::new(&table);
     report.info("parts 120").unwrap();
     report.gated("fall limit: 3 below it").unwrap();
-    report.add(out("tool.a.overlap", "e.1", true, "clear by 2"));
-    report.add(between("tool.a.overlap", "e.2", "e.9", false, "excepted"));
-    report.add(out("tool.b.gap", "e.6", true, "gap 0"));
+    report.add(out("tool.a.overlap", "e.1", true, "clear by 2")).unwrap();
+    report
+        .add(between("tool.a.overlap", "e.2", "e.9", false, "excepted"))
+        .unwrap();
+    report.add(out("tool.b.gap", "e.6", true, "gap 0")).unwrap();
     let clean = report.lines();
     assert!(
         clean.iter().all(|l| !l.contains(FAIL_WORD) && !l.contains(WARN_WORD)),
         "a clean run: {clean:?}"
     );
-    report.add(out("tool.b.gap", "e.7", false, "gap 0.3"));
-    report.add(out("tool.a.overlap", "e.3", false, "0.1 deep"));
+    report.add(out("tool.b.gap", "e.7", false, "gap 0.3")).unwrap();
+    report.add(out("tool.a.overlap", "e.3", false, "0.1 deep")).unwrap();
     for line in report.lines() {
         let word = line.split(' ').next().unwrap();
         assert_eq!(line.contains(FAIL_WORD), word == FAIL_WORD, "{line}");
@@ -207,4 +241,28 @@ fn caller_text_may_not_hold_a_reserved_word() {
         assert!(ElementId::new(&format!("e.{word}")).is_err());
     }
     assert_eq!(report.lines(), vec!["blocking failures 0, warnings 0, passed 0"]);
+}
+
+#[test]
+fn a_retired_check_is_never_reported() {
+    let table = TierTable::parse(TABLE).unwrap();
+    let mut report = Report::new(&table);
+    for passed in [true, false] {
+        let outcome = out("tool.z.old", "e.1", passed, "would have been reported");
+        assert!(matches!(report.verdict(&outcome), Err(Error::Retired { line: 3, .. })));
+        assert!(matches!(report.add(outcome), Err(Error::Retired { line: 3, .. })));
+    }
+    let pair = between("tool.z.old", "e.1", "e.2", false, "a pair too");
+    assert!(matches!(report.add(pair), Err(Error::Retired { .. })));
+    report
+        .add(out("tool.a-b.hyphened", "e.1", false, "unlisted, so blocking"))
+        .unwrap();
+    assert_eq!(
+        report.lines(),
+        vec![
+            "FAIL tool.a-b.hyphened e.1: unlisted, so blocking",
+            "1 tool.a-b.hyphened",
+            "blocking failures 1, warnings 0, passed 0",
+        ]
+    );
 }

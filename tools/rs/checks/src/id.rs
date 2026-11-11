@@ -5,8 +5,9 @@ use std::fmt;
 
 use crate::error::Error;
 
-/// The characters of a check id's segments: lower-case letters, digits and the underscore.
-pub const CHECK_ID_CHARS: &str = "abcdefghijklmnopqrstuvwxyz0123456789_";
+/// The characters of a check id's segments: lower-case letters, digits, the underscore and the hyphen (the user's check
+/// review names checks both ways, `roof.spring-edge-plate` and `stadium.fork_runs_venue`, and the ids are kept verbatim).
+pub const CHECK_ID_CHARS: &str = "abcdefghijklmnopqrstuvwxyz0123456789_-";
 /// The separator between a check id's segments.
 pub const CHECK_ID_SEPARATOR: char = '.';
 /// The fewest segments a check id has: the tool, then at least the check's name.
@@ -16,7 +17,7 @@ pub const CHECK_ID_MIN_SEGMENTS: usize = 2;
 pub const ELEMENT_ID_FORBIDDEN: &str = "#:";
 
 /// A check's stable id: dotted segments of [`CHECK_ID_CHARS`], at least [`CHECK_ID_MIN_SEGMENTS`] of them, for
-/// example `tool.section.part.clear_of_fills`.
+/// example `tool.section.part.clear_of_fills` or `roof.spring-edge-plate`.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct CheckId(String);
 
@@ -38,7 +39,9 @@ impl CheckId {
             .chars()
             .all(|c| c == CHECK_ID_SEPARATOR || CHECK_ID_CHARS.contains(c))
         {
-            return Err(invalid("a character outside lower-case letters, digits, '_' and '.'"));
+            return Err(invalid(
+                "a character outside lower-case letters, digits, '_', '-' and '.'",
+            ));
         }
         Ok(Self(id.to_string()))
     }
@@ -103,8 +106,10 @@ mod tests {
     fn check_ids() {
         assert!(CheckId::new("tool.section.part.clear_of_fills").is_ok());
         assert!(CheckId::new("tool.a2").is_ok());
+        assert!(CheckId::new("roof.spring-edge-plate").is_ok());
+        assert!(CheckId::new("tool.x-y_z").is_ok());
         for bad in [
-            "", "tool", "tool..x", ".tool.x", "tool.x.", "Tool.x", "tool.x-y", "tool.x y",
+            "", "tool", "tool..x", ".tool.x", "tool.x.", "Tool.x", "tool.x+y", "tool.x y", "tool.x#y",
         ] {
             assert!(CheckId::new(bad).is_err(), "{bad:?}");
         }
