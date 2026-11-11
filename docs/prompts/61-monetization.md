@@ -253,3 +253,13 @@ m1's decisions on mb1's survey (invisible; the user may overrule):
 47. **The DJ and chef game systems, phases 2 and 3** (q9, q10): MIX and THE LINE, then TABLESIDE GRILL with REQUEST
     GRILL. Owner: mb2 after items 45 and 46; each phase's design comes to the user through m1 before it is built. The
     stadium stays NPC-only.
+
+## Answers, round 9 (the user, 2026-11-10)
+
+48. **NEW IN SHOP, the first four: taken as proposed** (rec; item 46): GAT 2100 (HEAD, 450 MOON: the scholar's black
+    brimmed hat in a sleek modern form, BlackCloth with a thin BrassShade band), NAJEON CHOPSTICKS (CHOPSTICKS, 300: black
+    lacquer with Nacre inlay), NORIGAE CHARM (POCKET, 250: a Moonstone bead knot over a SignalRed silk tassel),
+    MUGUNGHWA BOUQUET (HAND, 350: white rose-of-sharon, Pearl with SignalRed centres, in BlackCloth wrap). MOON only, from
+    existing finishes, each NEW for its month and first in the vitrine's daily six.
+49. **Shift ranks read CREW, SENIOR, LEAD** (rec): the first rank is CREW, not REGULAR, so it doesn't repeat the bought
+    title REGULAR (150 MOON), which stays as it is.
