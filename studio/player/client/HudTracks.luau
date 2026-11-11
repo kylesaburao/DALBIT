@@ -6,9 +6,10 @@
 -- API:
 --   HudTracks.tabs(parent, opts: TabsOptions) -> Tabs: a track (TrackFill, a RingWidth TrackBorder line inside its
 --     edge, TrackPadding padding and gaps) of TabHeight tabs, no outline, Label-size text in the Secondary role; the
---     selected tab a solid Led (or `accent`) fill with Inverted (ink) text; a ghost tab (opts.ghost[label]) in the
---     Disabled role with the crescent, not selectable. `columns` (default all in one row) wraps more labels into
---     rows: one row is fully round, more take TrackRadius. Width is yours (root.Size X); its height follows the rows.
+--     selected tab a Led (or `accent`) tint at SelectedFillTransparency with Primary text (a solid Led face is the
+--     PRIMARY button role's alone); a ghost tab (opts.ghost[label]) in the Disabled role with the crescent, not
+--     selectable. `columns` (default all in one row) wraps more labels into rows: one row is fully round, more take
+--     TrackRadius. Width is yours (root.Size X); its height follows the rows.
 --     onSelect(index, label) fires on a press of a selectable tab, never for a choice made by code.
 --   HudTracks.select(tabs, index): the selected tab (a ghost tab warns and stays unselected).
 --     `unavailable` (label -> true) draws those tabs at the unavailable strength (the Disabled role, no fill), not
@@ -19,20 +20,20 @@
 --     holds it steady. Nothing else draws a tab's outline. A tab that doesn't exist warns and draws nothing.
 --   HudTracks.list(parent, opts: ListOptions) -> List: a list box (the track's fill and line, ListRadius corners) of
 --     `rows` (default OptionRows) OptionHeight options TrackPadding apart: a two-digit number and the name, the
---     selected one Led-filled with ink text and its state on the right; a ScrollBarWidth scrollbar on the right whose
---     thumb is HudLayout.thumb's (ScrollThumbMin its least share), shown when the items don't fit; no count. `keep`
---     (HudText.Keep.Track) keeps the names' own case. onSelect(index) fires on a press, never for a choice by code: on
---     an option not selected, and on the selected one too when `repress` is true (default false; HudLayout.listPress).
---     Width is yours (root.Size X); height HudLayout.listHeight.
+--     selected one Led-tinted (SelectedFillTransparency) with Primary text and its state on the right; a ScrollBarWidth
+--     scrollbar on the right whose thumb is HudLayout.thumb's (ScrollThumbMin its least share), shown when the items
+--     don't fit; no count. `keep` (HudText.Keep.Track) keeps the names' own case. onSelect(index) fires on a press,
+--     never for a choice by code: on an option not selected, and on the selected one too when `repress` is true
+--     (default false; HudLayout.listPress). Width is yours (root.Size X); height HudLayout.listHeight.
 --   HudTracks.items(list, items): its items (the selection stays when its index still exists). Each option keeps the
 --     row its key (Item.key, default its name) had (HudLayout.rowPlan), so a hover or press on it survives a refresh;
 --     only the rows of options gone are destroyed and only new options get rows.
 --   HudTracks.choose(list, index?, state?): the selected option and the state it shows (nil: none).
 --   HudTracks.scrollTo(list, index): scrolls the least that brings option `index` into view.
---   HudTracks.pendingOption(list, index, still) -> stop: an outline (HudPulse.outline) on that option's row until stop, in
---     Led, or InvertInk while the row is the selected (Led-filled) one, so its edge shows; its colour follows the selection
---     (a press selects the row until the refresh shows the state in force). It stays on the row through HudTracks.items; a
---     row destroyed takes it along and stop stays safe. An option that doesn't exist warns and draws nothing.
+--   HudTracks.pendingOption(list, index, still) -> stop: a Led outline (HudPulse.outline) on that option's row until
+--     stop, selected or not (the selected row's tint leaves its edge plain). It stays on the row through
+--     HudTracks.items; a row destroyed takes it along and stop stays safe. An option that doesn't exist warns and draws
+--     nothing.
 --   HudTracks.destroy(handle): destroys its root, which ends every connection it holds.
 -- Handles hold only connections on their own instances, so root:Destroy() ends them.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudTracks. Mirror of studio/player/client/HudTracks.luau in the project
@@ -90,7 +91,6 @@ type Row = {
 	name: TextLabel,
 	state: TextLabel,
 	index: number,
-	pendingEdge: UIStroke?, -- the pending outline on its button, while one runs (HudTracks.pendingOption)
 }
 
 export type List = {
@@ -149,12 +149,12 @@ local function paintTab(tabs: Tabs, index: number)
 	local label = tabs.labels[index]
 	local isGhost = tabs.ghosted[label] == true or tabs.unavailable[label] == true
 	button.BackgroundColor3 = if tabs.accent ~= nil then tabs.accent else HudLook.color(N.Led)
-	button.BackgroundTransparency = if isSelected then 0 else 1
+	button.BackgroundTransparency = if isSelected then HudLook.number(N.SelectedFillTransparency) else 1
 	if button.Active == isGhost then -- written only on a change, so a repaint never touches a press under way
 		button.Active = not isGhost
 	end
 	local role = if isSelected
-		then HudText.Role.Inverted
+		then HudText.Role.Primary
 		elseif isGhost then HudText.Role.Disabled
 		else HudText.Role.Secondary
 	HudText.role(text, role)
@@ -308,24 +308,16 @@ end
 
 -- ---------------------------------------------------------------- list box
 
--- a pending outline's colour on a row: its edge against the row's fill
-local function pendingColour(isSelected: boolean): Color3
-	return HudLook.color(if isSelected then N.InvertInk else N.Led)
-end
-
 local function paintRow(list: List, index: number)
 	local row = list.options[index]
 	local isSelected = list.selected == index
-	row.button.BackgroundTransparency = if isSelected then 0 else 1
-	local role = if isSelected then HudText.Role.Inverted else HudText.Role.Secondary
+	row.button.BackgroundTransparency = if isSelected then HudLook.number(N.SelectedFillTransparency) else 1
+	local role = if isSelected then HudText.Role.Primary else HudText.Role.Secondary
 	HudText.role(row.number, role)
 	HudText.role(row.name, role)
 	local state = if isSelected then list.state else nil
 	HudText.text(row.state, if state ~= nil then state else "")
 	row.state.Visible = state ~= nil
-	if row.pendingEdge ~= nil then
-		row.pendingEdge.Color = pendingColour(isSelected)
-	end
 end
 
 local function paintRows(list: List)
@@ -369,7 +361,7 @@ local function optionRow(list: List, index: number, item: Item): Row
 	local grow = Instance.new("UIFlexItem")
 	grow.FlexMode = Enum.UIFlexMode.Fill
 	grow.Parent = name
-	local state = rowText(button, 3, { size = label, role = HudText.Role.Inverted })
+	local state = rowText(button, 3, { size = label, role = HudText.Role.Primary })
 	local row: Row = { button = button, number = number, name = name, state = state, index = index }
 	button.Activated:Connect(function()
 		local at = row.index
@@ -545,14 +537,8 @@ function HudTracks.pendingOption(list: List, index: number, still: boolean): () 
 		warn(WARN .. "pendingOption: no option " .. tostring(index) .. "; no outline")
 		return function() end
 	end
-	local stopOutline, edge = HudPulse.outline(row.button, pendingColour(list.selected == index), still)
-	row.pendingEdge = edge
-	return function()
-		stopOutline()
-		if row.pendingEdge == edge then
-			row.pendingEdge = nil
-		end
-	end
+	local stopOutline = HudPulse.outline(row.button, HudLook.color(N.Led), still)
+	return stopOutline
 end
 
 function HudTracks.scrollTo(list: List, index: number)

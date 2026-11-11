@@ -180,7 +180,8 @@ Kit.LightColorRed = Kit.Palette.LaserRed[2]
 -- The house UI kit (docs/ops/rules.md "Screen UI"): every screen UI and every digital display draws its look from
 -- these values (the HUD spec, docs/ui-spec/moonlight-hud/): black glass, cool-white LED type, items and actions as
 -- ringed chips with the active one lit, tabs that own content ringless in one filled track with the selected tab a
--- solid fill, cancel and dismiss a solid grey fill (never an outline). Colours are palette entries' own; a dim or
+-- Led tint (SelectedFillTransparency; a solid Led face is the PRIMARY button role's alone), cancel and dismiss a solid
+-- grey fill (never an outline). Colours are palette entries' own; a dim or
 -- resting state is the same colour at a transparency. Every screen UI's spacing, text sizes and scale are the spacing
 -- system below (one Unit and the sizes derived from it); a UI's own Kit block keeps only what is its alone (its
 -- columns, its shares of the screen, its timings). Every screen text takes one of the text roles below, through
@@ -278,6 +279,9 @@ do
 	D.RailBorderTransparency = 0.78
 	-- a chip's accent fill at 20% (the DANCE panel's playing dance): marks the chip as active under its lit ring
 	D.AccentFillTransparency = 0.8
+	-- a selected tab's or list option's tint at 14% (brief 61 item 121), its words lit (Primary): it marks the choice
+	-- in its track; a solid Led face means the PRIMARY button role
+	D.SelectedFillTransparency = 0.86
 	-- an LED strip's glow line at 10% (brief 36 answer 14): fainter than RuleTransparency, a glow, never a divider
 	D.StripGlowTransparency = 0.9
 	-- a list box's scrollbar thumb: its smallest share of the track (the spec's calculations, section 3), so a long

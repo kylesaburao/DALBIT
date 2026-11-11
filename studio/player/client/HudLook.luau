@@ -67,6 +67,7 @@ HudLook.Name = table.freeze({
 	RailBorderTransparency = "RailBorderTransparency",
 	-- an accent's fill inside a chip (HudChips.fill)
 	AccentFillTransparency = "AccentFillTransparency",
+	SelectedFillTransparency = "SelectedFillTransparency", -- a selected tab's or list option's Led tint
 	PendingRingLowTransparency = "PendingRingLowTransparency", -- a pending outline's faint end (HudPulse)
 	StripGlowTransparency = "StripGlowTransparency", -- the LED strip's faint glow line
 	-- label insets
