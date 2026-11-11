@@ -55,6 +55,9 @@ Then open a topic doc only when your task needs it:
   [the saved movement-data update procedure](docs/detail-notes/45-precomputed-shows/README.md#stage-and-fixture-changes-required-update-procedure)
   before delivery. Geometry, exported show plans and generated movement data must agree.
 - Palette and Lighting are frozen: ask the user before changing them.
+- **Rules live in the repo** (the user, 2026-11-11: "I need these memories to be portable"): a new standing rule from
+  the user goes into the doc that owns it (`docs/DIRECTOR.md`, `docs/BUILDER.md`, `docs/ops/*.md`, a role skill), not
+  into Claude memory.
 - MOONLIGHT is an 18+ game: design gameplay for adults, never dumbed down (the user, 2026-11-11;
   `docs/ops/rules.md` "Play and players").
 - Code quality (`docs/ops/rules.md` "Code quality"): no magic strings (names come from a constant table),
