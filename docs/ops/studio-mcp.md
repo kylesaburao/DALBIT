@@ -165,8 +165,10 @@ Capture quirks are in [captures.md](captures.md).
   HttpEnabled, Studio checks MCP Permissions (MCP at the bottom right, or Assistant > ... > Settings): Connect to the
   internet on Allow, and each target on the HTTP domain allow list as host and port (`127.0.0.1:8791` for the band
   logger's recv.py; a bare `127.0.0.1` is refused with "domain 127.0.0.1:8791 is not in the Assistant HTTP allowlist").
-  Permissions are saved per game and per person, so set them in that place's own window. "Assistant HTTP permissions
-  are not configured" is what the Play Server datamodel returned while the list held only `127.0.0.1`.
+  Permissions are saved per game and per person, so set them in that place's own window. They cover the Edit
+  datamodel only: in Play, MCP-run code in the Server datamodel is refused with "Assistant HTTP permissions are not
+  configured" even with the list set. HTTP during Play goes through an ordinary Script in the place (the band logger's
+  relay, the user's yes, 2026-11-11), deleted after the run and never saved.
 
 ## `start_stop_play` stuck on "Start play hasn't finished yet"
 
