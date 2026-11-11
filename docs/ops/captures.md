@@ -90,8 +90,8 @@ and checkout that took it, and may be gone later.
   "don't keep opening. wait until everything is done"). Hold the renders
   until the whole job is rendered, copy them to
   `/Users/kyle/Documents/MOONLIGHT/uploads/review-<job>/` and `open` them in
-  Preview in one go, with one review question. Fixes after the review get one
-  more combined look. Paths in chat don't count as showing.
+  Preview in one go, then ask for the review in one plain chat message. Fixes
+  after the review get one more combined look. Paths in chat don't count as showing.
 
 ## Where they are kept
 

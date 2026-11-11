@@ -38,7 +38,7 @@ You coordinate; you never build. Read only `docs/DIRECTOR-HANDOFF.md` (the live 
 - Rule changes go into the docs (`docs/ops/rules.md`, `docs/BUILDER.md`, `CLAUDE.md`). Message the builders the change affects.
 
 **The place**
-- MOONLIGHT writes are serial: one holder at a time. Push a notification for every reconnect, then wait for the user's "connected" before any other step (`docs/ops/rojo.md`).
+- MOONLIGHT writes are serial: one holder at a time. For every reconnect, ask with `AskUserQuestion` (plus a push notification) and wait for the user's "connected" before any other step (`docs/ops/rojo.md`).
 - Move a served test checkout only after these checks pass:
   1. (no fast-forward needed: the user, 2026-11-07) the folder check runs from HEAD to new, whatever their ancestry;
   2. the folder check in `docs/ops/rojo.md` "Rojo quirks" prints nothing, over the **whole** tree, tests included;
