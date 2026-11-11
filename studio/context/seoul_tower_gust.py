@@ -6,39 +6,42 @@ its calls only. Pure Python 3 stdlib plus the kit and the plan sources it reads.
 
 The form (item 6): four chamfered blocks, each turned TURN_STEP anticlockwise seen from above on the one below, and
 between blocks 3 and 4 the junction storey, a block of its own: block 3's outline inset by JUNCTION_INSET and turned
-with block 3. Block 1 stands on the pad's bearing with its long side tangential, so its long faces face the drum. The
-junction is MOONLIGHT's full storey (the user: "Full 92"), from MOONLIGHT's deck bottom to its deck top, its floor on
-MOONLIGHT's lower floor, all read from Plan through context_plan. The blocks touch with no gap.
+with block 3. Block 1's long side runs across the bearing, so its long faces face the drum. The junction is
+MOONLIGHT's full storey (the user: "Full 92"), from MOONLIGHT's deck bottom to its deck top, its floor on MOONLIGHT's
+lower floor, all read from Plan through context_plan. The blocks touch with no gap.
 
 API
     SPEC: GustSpec, frozen: the blocks (BlockSpec w, d, z0, z1, turn, inset; the junction storey is the one with an
         inset), the chamfer, the junction (z0, z1, floor), the collar's top, the seal's centre height and the pattern
-    MEETS: what meets the drum (the collar, the director's call), seoul_towerkit_form.place's `meets`
-    shape_of(block, centre, bearing, grow=0) -> Shape: a BlockSpec's chamfered outline about centre, grown outward by
-        grow less its inset (each edge moved by the same distance, so a chamfer's leg shrinks by CUT_SHARE of it)
-    form_at(centre, bearing) -> Form; form(ctx) -> Form: placed against the drum by seoul_towerkit_form.place (a form
-        about the origin on the pad's unslid bearing, seoul_towers_loft.archive_pad; place recomputes the bearing, and
-        the form is rebuilt on the bearing of the centre it returns)
-    spec(ctx) -> seoul_towerkit_spec.TowerSpec: the form, the band tops, the pattern, the collar and the proud solids
-        (each band BAND_PROUD out, the collar COLLAR_PROUD out) for the face query
+    shape_of(block, centre, bearing) -> Shape: a BlockSpec's chamfered outline about centre, moved in by its inset
+        (each edge by the same distance, so a chamfer's leg shrinks by CUT_SHARE of it)
+    form_at(centre, bearing) -> Form; placement(ctx) -> (centre, bearing): seoul_towerkit_form.place_on_pad with the
+        collar meeting the drum (MEETS_COLLAR, the director's call) and answer 112's slide at the placed radius;
+        form(ctx) -> Form: placed
     seal_face(ctx, form) -> Face: block 4's main face whose outward normal is nearest the arrival direction
         (seoul_towers_loft.axis_side ALONG_AXIS); a chamfer face is narrower than the seal, so it never takes it
-    seal_cut(face) -> (s0, s1, z0, z1): the seal's rectangle on its face, cut from the skin so the seal sits on stone
-    skin_range(form, i) -> (z0, z1): block i's skin, from the street (block 1) or the top of the cap stone below it
-        (KC.CAP_T above the block's foot) to the bottom of its band, so no skin end shares a cap face's plane
-    add(ctx, sink) -> GustOut(eave_lines, chamfer_lines): GUST through the kit: per block the skin of every face
-        (cut at the collar, the tie's and roof seat's shoes and behind the seal), its brackets (none under the seal's
-        width: the seal hangs as a plaque under block 4's band) and its band; the junction storey's shell, which builds
-        block 3's top band and the caps at the storey itself; a cap on each other block's top, a soffit under each
-        overhang and the roof cap; the collar; the seal. Returns the show lines as Node lists (the bands' eave lines,
-        the junction's band's included, and the collar's; a line up each chamfer face)
+    seal_cut(face) -> seoul_towerkit_spec.Cut: the seal's rectangle on its face, so the skin leaves stone behind it
+    spec(ctx) -> seoul_towerkit_spec.TowerSpec: the placed form, the band tops (680, 1,340, the junction's band on
+        block 3 at its foot, the top), the pattern, the collar (its outline place's meeting outline) and the cuts (the
+        seal's and the tie's and roof seat's shoes)
+    skin_range(form, i) -> (z0, z1): block i's skin, to the bottom of its band, from: the collar's top on block 1 (no
+        skin under the collar); its foot + CAP_T where the block below carries a top cap (its stone z to z + CAP_T);
+        its foot over the junction storey (only the junction's soffit, below the foot)
+    span_cuts(spec, i, k, z0, z1) -> tuple[Cut]: the cuts seoul_towerkit_face.cuts_on gives face k of block i over the
+        skin span z0 to z1, read at the span's mid-height and at the mid-height of each cut's overlap with the span (a
+        cut shorter than the span need not hold its middle)
+    add(ctx, sink) -> GustOut(eave_lines, chamfer_lines): GUST through the kit: per block the skin of every face, its
+        brackets (none under the seal's width: the seal hangs as a plaque under block 4's band) and its band; the
+        junction storey's shell, which builds block 3's top band and the caps at the storey itself; a cap on each
+        other block's top, a soffit under each overhang and the roof cap; the collar; the seal. Returns the show lines
+        as the kit's Nodes: the bands' eave lines (the junction's band's included) and the skin's chamfer lines
     show(sink, runs, out): out's lines as show runs (seoul_towerkit_show.show_line; runs a seoul_towers_lines Runs)
     scratch(ctx, writer) -> GustOut: add() into writer through a Sink on a new Persistent model named for GUST, its
         prefix the tower key (the scratch harness's entry point, seoul_tower_gust:scratch); it draws no show lines
     checks(ctx) -> [(passed, message)]: the kit's form checks, then SPEC's laws on the placed form
 
 Not built here (later, other owners): the ground lobby and its lift rows, the terrace on the collar's top and its lift
-stop, the sky-floor shell (empty until item 17), MOONLIGHT's move into the junction (item 18).
+stop (b2's terrace module), the sky-floor shell (empty until item 17), MOONLIGHT's move into the junction (item 18).
 
 The suite: python3 studio/context/tests/seoul_tower_gust_test.py
 """
@@ -48,7 +51,7 @@ import math
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -59,6 +62,7 @@ import seoul_towerkit_band as KB  # noqa: E402
 import seoul_towerkit_bracket as KBR  # noqa: E402
 import seoul_towerkit_cap as KC  # noqa: E402
 import seoul_towerkit_collar as KCO  # noqa: E402
+import seoul_towerkit_face as FQ  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
 import seoul_towerkit_junction as KJ  # noqa: E402
 import seoul_towerkit_seal as KSE  # noqa: E402
@@ -67,16 +71,12 @@ import seoul_towerkit_sink as KSI  # noqa: E402
 import seoul_towerkit_skin as KSK  # noqa: E402
 import seoul_towerkit_spec as KSP  # noqa: E402
 import seoul_towerkit_values as V  # noqa: E402
-import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
 import seoul_towers_roof_seat as SEAT  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 import seoul_towers_values as TV  # noqa: E402
 
-Cut = tuple[float, float, float, float]          # (s0, s1, z0, z1) on a face
-Shoe = tuple[F.Point2, F.Point2, float, float]   # (a, b, z0, z1) on a face's plane
-Node = KSH.Node
-Line = list[Node]
+Line = list[KSH.Node]
 
 # ---------------------------------------------------------------------------------------------------- sources
 _P = TV.CP["P"]                                  # Plan's scalars (context_plan.plan_scalars)
@@ -102,7 +102,6 @@ JUNCTION_Z1 = _STREET + _P["Z_DECK_TOP"]         # MOONLIGHT's deck top: block 4
 JUNCTION_FLOOR = _STREET + _P["Z_LOWER"]         # the junction's floor on MOONLIGHT's lower floor
 COLLAR_TOP = _studs(dims.DRUM_TOP)               # the user ("The drum's top, 67"): the collar from the street to it
 STREET = 0.0
-MEETS = V.EDGE_COLLAR                            # the director's call: the collar meets the drum
 CUT_SHARE = 2 - math.sqrt(2)                     # a 45-degree cut's leg shrinks by this share of an inset
 TURN_TOL = 10.0 ** -TV.FACADE_DIGITS             # degrees: principal_yaw rounds to FACADE_DIGITS places
 ORIGIN: F.Point2 = (0.0, 0.0)
@@ -152,10 +151,9 @@ class GustOut:
 
 
 # ---------------------------------------------------------------------------------------------------- the form
-def shape_of(b: BlockSpec, centre: F.Point2, bearing_deg: float, grow: float = 0.0) -> F.Shape:
-    t = b.inset - grow
-    leg = SPEC.chamfer * min(b.w, b.d) - t * CUT_SHARE
-    w, d = b.w - 2 * t, b.d - 2 * t
+def shape_of(b: BlockSpec, centre: F.Point2, bearing_deg: float) -> F.Shape:
+    leg = SPEC.chamfer * min(b.w, b.d) - b.inset * CUT_SHARE
+    w, d = b.w - 2 * b.inset, b.d - 2 * b.inset
     return F.chamfered(centre, w, d, leg / min(w, d), bearing_deg + TANGENT + b.turn)
 
 
@@ -168,10 +166,7 @@ def form_at(centre: F.Point2, bearing_deg: float) -> F.Form:
 
 
 def placement(ctx: Any) -> tuple[F.Point2, float]:
-    """(centre, bearing): place on the pad's unslid bearing, then the bearing of the centre place returns."""
-    unslid = DL.angle_of(ctx, TL.archive_pad(ctx, SPEC.key))
-    centre = F.place(ctx, form_at(ORIGIN, unslid), unslid, MEETS)
-    return centre, DL.angle_of(ctx, centre)
+    return F.place_on_pad(ctx, SPEC.key, lambda bearing_deg: form_at(ORIGIN, bearing_deg), F.MEETS_COLLAR)
 
 
 def form(ctx: Any) -> F.Form:
@@ -180,17 +175,6 @@ def form(ctx: Any) -> F.Form:
 
 def band_tops() -> tuple[float, ...]:
     return tuple(b.z1 for i, b in enumerate(SPEC.blocks) if i != JUNCTION)
-
-
-def spec(ctx: Any) -> KSP.TowerSpec:
-    centre, bearing_deg = placement(ctx)
-    bands = [KSP.Proud(V.EDGE_BAND, b.z1 - V.BAND_H, b.z1, (shape_of(b, centre, bearing_deg, V.BAND_PROUD).points,))
-             for i, b in enumerate(SPEC.blocks) if i != JUNCTION]
-    base = SPEC.blocks[0]
-    collar = KSP.Proud(V.EDGE_COLLAR, STREET, SPEC.collar_top,
-                       (shape_of(base, centre, bearing_deg, V.COLLAR_PROUD).points,))
-    return KSP.TowerSpec(SPEC.key, form_at(centre, bearing_deg), band_tops(), SPEC.pattern,
-                         (STREET, SPEC.collar_top), tuple(bands) + (collar,))
 
 
 # ---------------------------------------------------------------------------------------------------- the seal
@@ -204,122 +188,81 @@ def seal_centre(face: F.Face) -> F.Point3:
     return ((face.a0[0] + face.b0[0]) / 2, (face.a0[1] + face.b0[1]) / 2, SPEC.seal_z)
 
 
-def _length(face: F.Face) -> float:
-    return math.hypot(face.b0[0] - face.a0[0], face.b0[1] - face.a0[1])
-
-
-def seal_cut(face: F.Face) -> Cut:
+def seal_cut(face: F.Face) -> KSP.Cut:
     cx, cy, cz = seal_centre(face)
-    length, half = _length(face), V.SEAL_SIZE / 2
+    length, half = math.dist(face.a0, face.b0), V.SEAL_SIZE / 2
     tx, ty = (face.b0[0] - face.a0[0]) / length, (face.b0[1] - face.a0[1]) / length
-    s0, s1 = F.face_span(face, (cx - tx * half, cy - ty * half), (cx + tx * half, cy + ty * half))
-    return (s0, s1, cz - half, cz + half)
-
-
-def pier_span(face: F.Face, pier: KSK.Pier) -> tuple[float, float]:
-    """A pier's span along the face (its centre's s, half its width either side)."""
-    p = (pier.centre[0], pier.centre[1])
-    s = F.face_span(face, p, p)[0]
-    return (s - pier.width / 2, s + pier.width / 2)
+    return KSP.Cut((cx - tx * half, cy - ty * half), (cx + tx * half, cy + ty * half), cz - half, cz + half)
 
 
 def clear_of_seal(face: F.Face, piers: list[KSK.Pier]) -> list[KSK.Pier]:
     """The piers whose span stays off the seal's width (the director: no brackets over the seal)."""
-    s0, s1 = seal_cut(face)[:2]
-    return [p for p in piers if pier_span(face, p)[1] <= s0 or pier_span(face, p)[0] >= s1]
+    cut = seal_cut(face)
+    s0, s1 = F.face_span(face, cut.a, cut.b)
+
+    def span(p: KSK.Pier) -> tuple[float, float]:
+        s = F.face_span(face, (p.centre[0], p.centre[1]), (p.centre[0], p.centre[1]))[0]
+        return (s - p.width / 2, s + p.width / 2)
+
+    return [p for p in piers if span(p)[1] <= s0 or span(p)[0] >= s1]
 
 
-# ---------------------------------------------------------------------------------------------------- cuts
-def _off_plane(face: F.Face, p: F.Point2) -> float:
-    return abs((p[0] - face.a0[0]) * face.normal[0] + (p[1] - face.a0[1]) * face.normal[1])
+# ---------------------------------------------------------------------------------------------------- the spec
+def shoe_cuts(ctx: Any) -> list[KSP.Cut]:
+    """The tie's and the roof seat's shoes on GUST's faces, as world cuts."""
+    rects = list(FORKS.face_cuts(ctx).get(SPEC.key, [])) + list(SEAT.face_cuts(ctx).get(SPEC.key, []))
+    return [KSP.Cut(a, b, z0, z1) for a, b, z0, z1 in rects]
 
 
-def shoe_rects(ctx: Any) -> list[Shoe]:
-    """The tie's and the roof seat's shoes on GUST's faces, (a, b, z0, z1) on a face's plane."""
-    return list(FORKS.face_cuts(ctx).get(SPEC.key, [])) + list(SEAT.face_cuts(ctx).get(SPEC.key, []))
+def spec(ctx: Any) -> KSP.TowerSpec:
+    f = form(ctx)
+    collar = F.meeting_outlines(f, F.MEETS_COLLAR)
+    proud = KSP.Proud(V.EDGE_COLLAR, STREET, SPEC.collar_top, lambda z: list(collar))
+    cuts = (seal_cut(seal_face(ctx, f)),) + tuple(shoe_cuts(ctx))
+    return KSP.TowerSpec(SPEC.key, f, band_tops(), SPEC.pattern, (STREET, SPEC.collar_top), (proud,), cuts)
 
 
-def shoe_cut(face: F.Face, z0: float, z1: float, shoe: Shoe) -> Optional[Cut]:
-    """A shoe's cut on the face over its skin z0 to z1, or None: its ends on the face's plane (within TV.SET, the
-    coplanar set) and its span meeting the face."""
-    a, b, sz0, sz1 = shoe
-    length = _length(face)
-    s0, s1 = F.face_span(face, a, b)
-    on = _off_plane(face, a) <= TV.SET and _off_plane(face, b) <= TV.SET
-    if not (on and s0 < length and s1 > 0.0 and sz0 < z1 and sz1 > z0):
-        return None
-    return (max(s0, 0.0), min(s1, length), max(z0, sz0), min(z1, sz1))
+# ---------------------------------------------------------------------------------------------------- add
+def skin_range(f: F.Form, i: int) -> tuple[float, float]:
+    b = f.blocks[i]
+    if i == 0:
+        z0 = SPEC.collar_top
+    elif i - 1 == JUNCTION:
+        z0 = b.z0
+    else:
+        z0 = b.z0 + V.CAP_T
+    return (z0, b.z1 - V.BAND_H)
 
 
-def face_cuts(face: F.Face, z0: float, z1: float, shoes: list[Shoe]) -> tuple[Cut, ...]:
-    """The face's cuts over its skin z0 to z1: the collar zone across the face, then its shoes."""
-    cuts = [(0.0, _length(face), z0, min(z1, SPEC.collar_top))] if z0 < SPEC.collar_top else []
-    on_face = (shoe_cut(face, z0, z1, shoe) for shoe in shoes)
-    return tuple(cuts + [c for c in on_face if c is not None])
+def span_cuts(s: KSP.TowerSpec, i: int, k: int, z0: float, z1: float) -> tuple[KSP.Cut, ...]:
+    heights = [(z0 + z1) / 2] + [(max(z0, c.z0) + min(z1, c.z1)) / 2 for c in s.cuts if c.z0 < z1 and c.z1 > z0]
+    out: list[KSP.Cut] = []
+    for h in heights:
+        out.extend(c for c in FQ.cuts_on(s, i, k, h) if c not in out)
+    return tuple(out)
 
 
 def _skin_blocks() -> list[int]:
     return [i for i in range(len(SPEC.blocks)) if i != JUNCTION]
 
 
-def _check_shoes(shoes: list[Shoe], f: F.Form) -> None:
-    """Raises on a shoe that lands on no face's skin: it would get no stone surround."""
-    for shoe in shoes:
-        hits = (shoe_cut(face, *skin_range(f, i), shoe)
-                for i in _skin_blocks() for face in f.faces(i))
-        if all(h is None for h in hits):
-            raise ValueError("seoul_tower_gust: the shoe %r lands on none of GUST's faces" % (shoe,))
-
-
-# ---------------------------------------------------------------------------------------------------- show nodes
-def ring_nodes(points: list[F.Point3]) -> Line:
-    """A closed polyline (first point repeated last, CCW) as Nodes, each point's normal the mean of its two segments'
-    outward plan normals."""
-    ring = points[:-1]
-    n = len(ring)
-    out: Line = []
-    for k in range(n):
-        p, a, b = ring[k], ring[k - 1], ring[(k + 1) % n]
-        na = F.edge_normal((a[0], a[1]), (p[0], p[1]))
-        nb = F.edge_normal((p[0], p[1]), (b[0], b[1]))
-        mx, my = na[0] + nb[0], na[1] + nb[1]
-        m = math.hypot(mx, my)
-        out.append((p, (mx / m, my / m, 0.0)))
-    return out + out[:1]
-
-
-def chamfer_nodes(face: F.Face, z0: float, z1: float) -> Line:
-    """The line up a chamfer face's middle, z0 to z1, bottom up."""
-    mx, my = (face.a0[0] + face.b0[0]) / 2, (face.a0[1] + face.b0[1]) / 2
-    normal = (face.normal[0], face.normal[1], 0.0)
-    return [((mx, my, z0), normal), ((mx, my, z1), normal)]
-
-
-# ---------------------------------------------------------------------------------------------------- add
-def skin_range(f: F.Form, i: int) -> tuple[float, float]:
-    """Block i's skin heights: from the street on block 1, else from the top of the cap stone below it (the soffit's,
-    KC.CAP_T inside the block), so no skin end shares a cap face's plane; to the bottom of its band."""
-    b = f.blocks[i]
-    return (b.z0 if i == 0 else b.z0 + KC.CAP_T, b.z1 - V.BAND_H)
-
-
-def _block(sink: Any, f: F.Form, i: int, shoes: list[Shoe], seal_at: F.Face) -> tuple[Optional[Line], list[Line]]:
+def _block(sink: Any, s: KSP.TowerSpec, i: int, seal_at: F.Face) -> tuple[Line | None, list[Line]]:
     """One block's skin and brackets, and its band unless the junction builds it (block 3's); its eave line (None
     for block 3's) and chamfer lines."""
-    b = f.blocks[i]
+    f = s.form
     skin_z0, skin_top = skin_range(f, i)
     piers: list[KSK.Pier] = []
     chamfers: list[Line] = []
-    for face in f.faces(i):
-        cuts = face_cuts(face, skin_z0, skin_top, shoes) + ((seal_cut(face),) if face == seal_at else ())
+    for k, face in enumerate(f.faces(i)):
+        cuts = span_cuts(s, i, k, skin_z0, skin_top) if face.kind == F.FACE_MAIN else ()
         out = KSK.skin(sink, face, skin_z0, skin_top, pattern=SPEC.pattern, cuts=cuts)
         piers.extend(clear_of_seal(face, out.piers) if face == seal_at else out.piers)
-        if face.kind == F.FACE_CHAMFER:
-            chamfers.append(chamfer_nodes(face, max(skin_z0, SPEC.collar_top), skin_top))
+        if len(out.chamfer_line) > 1:
+            chamfers.append(out.chamfer_line)
     KBR.brackets(sink, piers, skin_top)
     if i == JUNCTION - 1:
         return None, chamfers
-    return ring_nodes(KB.band(sink, b.top.points, b.z1).eave_line), chamfers
+    return KB.band(sink, f.blocks[i].top.points, f.blocks[i].z1).eave_line, chamfers
 
 
 def overhangs(upper: F.Outline, lower: F.Outline) -> bool:
@@ -342,22 +285,21 @@ def _caps(sink: Any, f: F.Form) -> None:
 
 
 def add(ctx: Any, sink: Any) -> GustOut:
-    f = form(ctx)
-    shoes = shoe_rects(ctx)
-    _check_shoes(shoes, f)
+    s = spec(ctx)
+    f = s.form
     seal_at = seal_face(ctx, f)
     eaves: list[Line] = []
     chamfers: list[Line] = []
     for i in _skin_blocks():
-        eave, lines = _block(sink, f, i, shoes, seal_at)
+        eave, lines = _block(sink, s, i, seal_at)
         if eave is not None:
             eaves.append(eave)
         chamfers.extend(lines)
     j = f.blocks[JUNCTION]
     shell = KJ.junction(sink, f.blocks[JUNCTION - 1].top.points, f.blocks[JUNCTION + 1].bottom.points, j.z0, j.z1)
-    eaves.append(ring_nodes(shell.band.eave_line))           # block 3's top band, the junction's
+    eaves.append(shell.band.eave_line)                      # block 3's top band, the junction's
     _caps(sink, f)
-    eaves.append(ring_nodes(KCO.collar(sink, f.blocks[0].bottom.points, STREET, SPEC.collar_top).eave_line))
+    KCO.collar(sink, f.blocks[0].bottom.points, STREET, SPEC.collar_top)
     KSE.seal(sink, seal_centre(seal_at), seal_at.normal, SPEC.key)
     return GustOut(tuple(eaves), tuple(chamfers))
 
@@ -415,10 +357,10 @@ def spec_checks(f: F.Form) -> list[tuple[bool, str]]:
     j = f.blocks[JUNCTION]
     out.append(((j.z0, j.z1) == SPEC.junction and j.z0 < SPEC.junction_floor < j.z1,
                 "GUST: the junction storey %g to %g holds its floor %g" % (j.z0, j.z1, SPEC.junction_floor)))
-    top, half = f.blocks[TOP], V.SEAL_SIZE / 2
-    out.append((top.z0 <= SPEC.seal_z - half and SPEC.seal_z + half <= top.z1 - V.BAND_H,
-                "GUST: the seal %g to %g on block 4's skin %g to %g"
-                % (SPEC.seal_z - half, SPEC.seal_z + half, top.z0, top.z1 - V.BAND_H)))
+    z0, z1 = skin_range(f, TOP)
+    half = V.SEAL_SIZE / 2
+    out.append((z0 <= SPEC.seal_z - half and SPEC.seal_z + half <= z1,
+                "GUST: the seal %g to %g on block 4's skin %g to %g" % (SPEC.seal_z - half, SPEC.seal_z + half, z0, z1)))
     return out
 
 
