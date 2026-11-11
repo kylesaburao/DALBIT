@@ -108,6 +108,7 @@ local function newWorld()
 		failFlushes = 0,
 		passOwned = {},
 		failOwns = false,
+		failNotify = false,
 		prompts = {},
 		notes = {},
 		said = {},
@@ -182,6 +183,9 @@ local function newWorld()
 		end,
 		changed = function(_: number) end,
 		notify = function(userId: number, event: any)
+			if w.failNotify then
+				error("notify failed")
+			end
 			table.insert(w.notes, { userId = userId, event = event })
 		end,
 		isStaff = function(_: number): boolean
@@ -496,6 +500,98 @@ test(
 		truthy(not ok and why == "sale", "not buyable with MOON")
 	end
 )
+
+test(
+	"a gift retried after the recipient's write landed but the buyer's did not never grants the buyer (crash, empty ledger)",
+	function()
+		-- the recipient's saved profile holds the item and the PurchaseId; the buyer is not live (a new server) and has only
+		-- the intent saved. Without the receipt check the recipient "owns it", so the buyer is granted the item too
+		local w = newWorld()
+		local friend = ProfileRules.fresh()
+		friend.owned.jade_tongs = true
+		friend.receipts.g9 = true
+		table.insert(friend.grants, "receipt:g9")
+		w.db[KEY .. FRIEND] = ProfileRules.encode(friend, R)
+		local buyer = ProfileRules.fresh()
+		buyer.pendingGifts[tostring(JADE_PRODUCT)] = { recipient = FRIEND, from = "Giver" }
+		w.db[KEY .. BUYER] = ProfileRules.encode(buyer, R)
+		eq(w.receipt(BUYER, JADE_PRODUCT, "g9"), DECISION.Granted, "the retry")
+		local after = w.stored(BUYER)
+		truthy(not after.owned.jade_tongs, "the buyer is not granted the item too")
+		eq(after.balance, buyer.balance, "nor its MOON")
+		truthy(after.receipts.g9, "the buyer's receipt recorded")
+		eq(after.pendingGifts[tostring(JADE_PRODUCT)], nil, "the intent cleared")
+	end
+)
+
+test(
+	"a premium item another server granted meanwhile gives MOON, not a consumed receipt with nothing (stale session)",
+	function()
+		local w = newWorld()
+		w.join(BUYER) -- the session loaded before the other server's grant
+		local other = ProfileRules.fresh()
+		other.owned.jade_tongs = true
+		w.db[KEY .. BUYER] = ProfileRules.encode(other, R)
+		local before = w.stored(BUYER).balance
+		eq(w.receipt(BUYER, JADE_PRODUCT, "s1"), DECISION.Granted, "the receipt")
+		eq(w.stored(BUYER).balance - before, rules.moonForItem("jade_tongs"), "MOON at the pack rate")
+		truthy(w.stored(BUYER).receipts.s1, "the receipt recorded")
+	end
+)
+
+test(
+	"a gift whose recipient owns it in their stored profile (stale live view) goes to the buyer, no receipt for the recipient",
+	function()
+		local w = newWorld()
+		w.join(BUYER)
+		w.join(FRIEND) -- loaded before the friend got it elsewhere
+		local other = ProfileRules.fresh()
+		other.owned.jade_tongs = true
+		w.db[KEY .. FRIEND] = ProfileRules.encode(other, R)
+		w.intent(BUYER, JADE_PRODUCT, FRIEND)
+		eq(w.receipt(BUYER, JADE_PRODUCT, "s2"), DECISION.Granted, "the gift")
+		truthy(w.stored(BUYER).owned.jade_tongs, "the buyer gets the item")
+		eq(w.stored(FRIEND).receipts.s2, nil, "the recipient has no receipt for it")
+	end
+)
+
+test("a finished pass purchase holds the pass without a fresh ownership answer, and a failed check keeps it", function()
+	local w = newWorld()
+	w.join(BUYER)
+	w.passOwned[BUYER .. ":1"] = false -- Roblox's cached answer after the purchase
+	w.finishedPass({ UserId = BUYER }, 1, true)
+	truthy(w.store.holds(BUYER, "Vip"), "held after the purchase")
+	w.failOwns = true
+	w.store.join(BUYER)
+	truthy(w.store.holds(BUYER, "Vip"), "a failed check does not clear it")
+	w.finishedPass({ UserId = BUYER }, 1, false)
+	truthy(w.store.holds(BUYER, "Vip"), "a cancelled purchase changes nothing")
+end)
+
+test(
+	"a notification that throws after a landed write, or a throwing receipt, still answers (never an error)",
+	function()
+		local w = newWorld()
+		w.join(BUYER)
+		w.failNotify = true
+		eq(w.receipt(BUYER, PACK_PRODUCT, "n1"), DECISION.Granted, "the write landed")
+		eq(w.stored(BUYER).balance, K.Earn.Welcome + CFG.Packs.Moon500.Moon, "granted once")
+		eq(w.handler(nil), DECISION.NotProcessedYet, "a malformed receipt")
+		truthy(next(w.said) ~= nil, "warned")
+	end
+)
+
+test("a recipient on a pass or moment request is refused (it would be silently ignored)", function()
+	local w = newWorld()
+	w.join(BUYER)
+	w.join(FRIEND)
+	local ok, reason = w.store.canPrompt(BUYER, "Pass", "Vip", FRIEND)
+	truthy(not ok and reason == Store.Reason.NotGiftable, "a pass")
+	ok, reason = w.store.canPrompt(BUYER, "Moment", "Confetti", FRIEND)
+	truthy(not ok and reason == Store.Reason.NotGiftable, "a moment")
+	ok = w.store.canPrompt(BUYER, "Moment", "Confetti", nil)
+	truthy(ok, "without one it is fine")
+end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then

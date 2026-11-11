@@ -724,16 +724,21 @@ local function dressCharacter(player: Player, character: Model)
 	end
 end
 
+-- a player's own connections, cleaned when they leave (the server's `scope` lives as long as the server)
+local playerScopes: { [Player]: Scope.Scope } = {}
+
 local function track(player: Player)
-	scope:add(player.CharacterAdded:Connect(function(character)
+	local mine = Scope.new()
+	playerScopes[player] = mine
+	mine:add(player.CharacterAdded:Connect(function(character)
 		dressCharacter(player, character)
 	end))
 	-- the appearance loaded: the body parts and their scale are final, so the welded pieces are fitted again
-	scope:add(player.CharacterAppearanceLoaded:Connect(function(character)
+	mine:add(player.CharacterAppearanceLoaded:Connect(function(character)
 		dressCharacter(player, character)
 	end))
 	-- STAFF granted or revoked: on revoke the equips of items not owned go; either way the view changes
-	scope:add(player:GetAttributeChangedSignal(STAFF):Connect(function()
+	mine:add(player:GetAttributeChangedSignal(STAFF):Connect(function()
 		local s = stateOf(player)
 		if not s then
 			return
@@ -754,6 +759,11 @@ end
 scope:add(Players.PlayerRemoving:Connect(function(player)
 	requests.forget(player)
 	robux.leave(player.UserId)
+	local mine = playerScopes[player]
+	if mine ~= nil then
+		mine:clean()
+		playerScopes[player] = nil
+	end
 	local s = states[player]
 	if not s then
 		return
