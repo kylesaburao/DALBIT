@@ -145,8 +145,9 @@ def check_cuts() -> tuple[bool, str]:
     runs: dict[tuple[float, float], list[tuple[float, float]]] = {}
     for sp, slot in zip(spans(out, LEN), out.slots):
         runs.setdefault(sp, []).append((slot.z0, slot.z1))
-    stopped = {sp: r for sp, r in runs.items() if r != [(Z0, Z1)]}
-    if list(stopped) != [(s0, s1)] or stopped[(s0, s1)] != [(Z0, cut[2]), (cut[3], Z1)]:
+    lo, hi = Z0 + S.SILL_H, Z1 - S.SILL_H                              # inside the stone sill and head
+    stopped = {sp: r for sp, r in runs.items() if r != [(lo, hi)]}
+    if list(stopped) != [(s0, s1)] or stopped[(s0, s1)] != [(lo, cut[2]), (cut[3], hi)]:
         return False, "the cuts stopped %r, expected only the slot at %r round %r" % (stopped, (s0, s1), cut)
     whole = (s0 - LEN / 2, cut[1] - LEN / 2, cut[2], cut[3])        # the cut snapped out over the whole slot (x, z)
     for i in parts(rows, lambda f: f in SCREEN_FINISHES):
@@ -154,6 +155,23 @@ def check_cuts() -> tuple[bool, str]:
         if x0 < whole[1] - TOL and x1 > whole[0] + TOL and z0 < whole[3] - TOL and z1 > whole[2] + TOL:
             return False, "a %s part inside the snapped cut %r" % (rows.part(i)[10], whole)
     return True, "a cut over half a slot stops the whole slot with stone; one inside a pier stops none"
+
+
+def check_pockets() -> tuple[bool, str]:
+    """Catches a slot's recess left open at a span end (the band or cap above or below would show into it)."""
+    rows, _, out = build(prism(LEN))
+    stone = [(extent(rows, i, 0), extent(rows, i, 1), extent(rows, i, 2)) for i in parts(rows, lambda f: f == V.STONE)]
+    for s0, s1 in spans(out, LEN):
+        x = (s0 - LEN / 2, s1 - LEN / 2)
+        for end in (Z0, Z1):
+            if not any(xs[0] <= x[0] + TOL and xs[1] >= x[1] - TOL and close(ds[0], 0.0) and close(ds[1], S.RECESS)
+                       and zs[0] - TOL <= end <= zs[1] + TOL for xs, ds, zs in stone):
+                return False, "the slot at %r is open at z %g" % ((s0, s1), end)
+    for i in parts(rows, lambda f: f in SCREEN_FINISHES):
+        z0, z1 = extent(rows, i, 2)
+        if z0 < Z0 + S.SILL_H - TOL or z1 > Z1 - S.SILL_H + TOL:
+            return False, "a %s part reaches into the stone sill or head (z %g..%g)" % (rows.part(i)[10], z0, z1)
+    return True, "every slot is closed at both span ends by stone the slot wide, RECESS deep and SILL_H up the face"
 
 
 def check_panels() -> tuple[bool, str]:
@@ -170,26 +188,26 @@ def check_panels() -> tuple[bool, str]:
         if any(x0 < b - TOL and x1 > a + TOL for a, b in dark):
             return False, "a glow panel in a dark slot at %r" % ((x0, x1),)
         k = z0 / V.NIGHT_PANEL_H
-        if not (close(z0, Z0) or close(k, round(k))):
+        if not (close(z0, Z0 + S.SILL_H) or close(k, round(k))):
             return False, "a glow panel starts at %g, off the NIGHT_PANEL_H grid" % z0
     return True, "%d glow panels, each named %r, none in a dark slot, on the night grid" % (len(glow), V.PANEL)
 
 
 def check_chamfer() -> tuple[bool, str]:
-    """Catches a chamfer face growing slots or losing its show line (item 14)."""
+    """Catches a chamfer face growing slots or losing its show line (item 14), or the line's nodes off the stone
+    (show_line sets the strip ACCENT_LINE_T proud from them)."""
     rows, _, out = build(prism(LEN, F.FACE_CHAMFER))
     screen = parts(rows, lambda f: f in SCREEN_FINISHES)
     if len(out.slots) != 0 or len(screen) != 0:
         return False, "a chamfer face built %d slots and %d slot parts" % (len(out.slots), len(screen))
     line = out.chamfer_line
-    proud = -V.ACCENT_LINE_T / 2
-    if len(line) != 2 or not all(close(p[1], proud) and close(TR.dot(n, (*OUT, 0.0)), 1) for p, n in line) \
+    if len(line) != 2 or not all(close(p[1], 0.0) and close(TR.dot(n, (*OUT, 0.0)), 1) for p, n in line) \
             or not (close(line[0][0][2], Z0) and close(line[1][0][2], Z1)):
         return False, "the chamfer line %r" % (line,)
     main = build(prism(LEN))[2]
     if len(main.chamfer_line) != 0:
         return False, "a main face returned a chamfer line"
-    return True, "a chamfer face is stone with no slot; its line runs z0 to z1, ACCENT_LINE_T / 2 proud, facing out"
+    return True, "a chamfer face is stone with no slot; its line's nodes run z0 to z1 on its stone, facing out"
 
 
 def check_frustum() -> tuple[bool, str]:
@@ -322,7 +340,8 @@ def check_real_cut() -> tuple[bool, str]:
     return True, "a cut on NEEDLE's tapering face stops the same slot in the skin and slots_at"
 
 
-CHECKS = (check_rhythm, check_glass_set, check_dark, check_cuts, check_panels, check_chamfer, check_frustum,
+CHECKS = (check_rhythm, check_glass_set, check_dark, check_cuts, check_pockets, check_panels, check_chamfer,
+          check_frustum,
           check_real_faces, check_real_cut,
           check_counts, check_refuses)
 
