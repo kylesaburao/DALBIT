@@ -24,7 +24,6 @@ report. The process rules at the top of [`BUILDER.md`](../BUILDER.md) and
   keep GitHub (`origin`, github.com/kylesaburao/DALBIT) up to date after
   every commit, builders' included. The user: "Do not ask me for trivial
   asks such as committing or pushing." Never force-push without asking.
-- Tell the user to save the place in Studio before a commit.
 - Commit only your own paths (`git add <paths>`), with the author
   `git -c user.name="Kyle Saburao" -c user.email="170990857+kylesaburao@users.noreply.github.com"`
   (the noreply address keeps the user's email private on GitHub) and no
