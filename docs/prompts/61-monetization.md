@@ -263,3 +263,20 @@ m1's decisions on mb1's survey (invisible; the user may overrule):
     existing finishes, each NEW for its month and first in the vitrine's daily six.
 49. **Shift ranks read CREW, SENIOR, LEAD** (rec): the first rank is CREW, not REGULAR, so it doesn't repeat the bought
     title REGULAR (150 MOON), which stays as it is.
+
+## Answers, round 10: cosmetics as meshes (the user, 2026-11-10)
+
+50. The user: "Note, I think the current items and clothing were constructed from parts. They should be meshes with
+    textures. I can upload the assets later." Then: **"I installed blender"** (Blender 5.3.0 at
+    `/Applications/Blender.app/Contents/MacOS/Blender`) and **every cosmetic** (rec): the about 60 MOON shop items, the
+    VIP set, the 9 premium part-built items and the 4 NEW IN SHOP items, wearables and table flair alike. This is an
+    exception, for cosmetics only, to the built-in-materials rule.
+    - The builders model each item from Blender Python scripts (sources in the repo outside Rojo's mapping), bake and
+      paint its textures, and export FBX plus texture PNGs, plain asset names, into one upload folder per batch outside
+      git (the user uploads; outputs are regenerated from the scripts, never committed). Batches: the new items first
+      (the VIP set, the premium line, the 4 new), then the existing shop by slot.
+    - Each item keeps its parts version until its mesh and texture ids arrive; then the Catalogue carries the ids and the
+      worn item, the table flair, the shop's 3D preview and the boutique and vitrine displays use the mesh (built at run
+      time, e.g. AssetService:CreateMeshPartAsync, so no Build change).
+    - Owner: builder **mb3** (Opus; every agent under it on Sonnet). It owns the Blender scripts and the upload batches;
+      the runtime switch to meshes in ProfileParts and the displays goes through mb1, who owns those files.
