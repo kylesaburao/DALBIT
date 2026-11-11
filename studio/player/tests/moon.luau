@@ -13,6 +13,7 @@
 local MoonRules = require("../client/MoonRules")
 local MoonNames = require("../client/MoonNames")
 local MoonHudState = require("../client/MoonHudState")
+local HudLayout = require("../client/HudLayout")
 local Catalogue = require("../../build/Catalogue")
 local EmoteList = require("../EmoteList")
 
@@ -92,7 +93,7 @@ end
 
 -- the tests' own words and sizes (Kit.MoonPanel's shape)
 local W = {
-	PriceFormat = "M%s", Thousands = ",", Owned = "OWNED", GiftFrom = "FROM %s",
+	PriceFormat = "M%s", RobuxActionFormat = "%s+%s", Thousands = ",", Owned = "OWNED", GiftFrom = "FROM %s",
 	DateFormat = "!%Y-%m-%d", SetFormat = "%d/%d", Yes = "Y", No = "N", YesNoStats = "umbraFound",
 	Group_Table = "TABLE", Group_Work = "WORK", Group_Night = "NIGHT",
 	PulseBreaths = 2, PulsePeriod = 3, ToastSeconds = 3, ToastFade = 1, BannerHold = 8, BannerFade = 1,
@@ -749,6 +750,22 @@ test("opened: GIFT lit with GIFT TO, each player with SEND to its id, NO ONE ELS
 	eq(worn.lines[3].action.look, LOOK.Lit, "WORN lit")
 end)
 
+test("opened: MOON BUY and SEND are MOON spends; a premium item's are Robux spends, its price on them", function()
+	local moon = MoonRules.opened(shopItem({}), true, { { id = 7, name = "Minji" } }, W)
+	eq(moon.lines[1].action.robux, nil, "MOON BUY")
+	eq(moon.lines[1].action.text, "B", "MOON BUY's word alone")
+	eq(assert(moon.giftTo).lines[1].action.robux, nil, "MOON SEND")
+	local premium = shopItem({ robux = true, price = 49, priceText = "R49", chip = "R49" })
+	local o = MoonRules.opened(premium, true, { { id = 7, name = "Minji" } }, W)
+	eq(o.lines[1].action.robux, true, "Robux BUY")
+	eq(o.lines[1].action.text, string.format(W.RobuxActionFormat, "B", "R49"), "BUY with its R$ price")
+	eq(o.lines[1].action.act, ACT.Buy, "still a BUY")
+	local send = assert(o.giftTo).lines[1].action
+	eq(send.robux, true, "Robux SEND")
+	eq(send.text, string.format(W.RobuxActionFormat, "S", "R49"), "SEND with its R$ price")
+	eq(send.target, 7, "to that player")
+end)
+
 test("ownedAction: WORN lit on what's worn, EQUIP otherwise, none in a played slot", function()
 	local base = { item = "cup_a", name = "CUP A", slot = "CUP", worn = false, equip = true, from = nil }
 	local equip = assert(MoonRules.ownedAction(base, W))
@@ -916,6 +933,44 @@ test("Kit: the STORE tab and SHOP's premium rows on Kit.Store as it stands (a pr
 		want += 1
 	end
 	eq(premium, want, "every Kit.Store item is a premium row in SHOP")
+end)
+
+-- docs/ops/ui-loop.md's worst case: no real string is cut short. STORE's row actions' column (MoonRules.spendWidth at
+-- RobuxWidestPrice, the rule's 5-digit price) fits BUY and SEND at every Kit.Store price; a SHOP premium item's own
+-- fitted button (spendWidth at its price) fits its BUY and SEND; every other row action keeps RowActionWidth. By
+-- HudText's offline width bound (HudLayout.estimateWidth at Kit.Display.TextAdvanceEstimate) at the button's text size
+local WORST_DIGITS = 5
+local function fits(price: number, w: number, what: string)
+	local D = Kit.Display
+	for _, word in { M.Buy, M.Send } do
+		local text = string.format(M.RobuxActionFormat, word, MoonRules.robux(price, M))
+		local need = HudLayout.estimateWidth(text, M.ChipTextSize, D.TextAdvanceEstimate) + 2 * M.ChipPaddingX
+		truthy(need <= w, text .. " fits " .. what)
+	end
+end
+local function spendW(price: number): number
+	return MoonRules.spendWidth(price, M, Kit.Display.RowActionWidth, Kit.Display.TextAdvanceEstimate)
+end
+
+test("Kit: STORE's column fits every Store price and the 5-digit case; a SHOP item's button its own", function()
+	local D = Kit.Display
+	truthy(#tostring(M.RobuxWidestPrice) >= WORST_DIGITS, "RobuxWidestPrice is the 5-digit worst case")
+	local column = spendW(M.RobuxWidestPrice)
+	eq(column % D.Unit, 0, "STORE's column on the grid")
+	fits(M.RobuxWidestPrice, column, "STORE's column")
+	for _, group in { Kit.Store.Passes, Kit.Store.Packs, Kit.Store.Moments } do
+		for _, entry in group do
+			fits(entry.Robux, column, "STORE's column")
+		end
+	end
+	for _, entry in Kit.Store.Items do
+		local w = spendW(entry.Robux)
+		eq(w % D.Unit, 0, "a SHOP button on the grid")
+		truthy(w >= D.RowActionWidth, "a SHOP button never under RowActionWidth")
+		fits(entry.Robux, w, "its SHOP button")
+	end
+	-- a one-digit price's label fits RowActionWidth, so its button keeps it: the rule only widens what needs it
+	eq(spendW(1), D.RowActionWidth, "a short label keeps RowActionWidth")
 end)
 
 -- the user's look round (brief 36, 07): MOON and the 56 px figure on one baseline. Both are bottom-aligned in the

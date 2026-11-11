@@ -19,10 +19,11 @@
 -- State: this module owns one MenuCard set per panel body (the ScrollingFrame holding tab box b; weak keys), made at
 -- the first render so each item's model template is built once; each render ends its cards' connections and pending
 -- pictures (cards.clear) before the cards are drawn anew.
--- A premium item (Catalogue.Sale.Robux, Kit.Store.Items) is listed by its slot beside the MOON items with its Robux price
--- chip ("R$ 49"); BUY sends BuyRobux (Item, id) and SEND BuyRobux (Item, id, user id); GIFT shows only with the GIFT PASS
--- held (or STAFF) and the player's own gifting policy on (State's canGift). The VIP set (Catalogue.Sale.Vip) is not here:
--- OWNED lists it for VIP holders.
+-- A premium item (Catalogue.Sale.Robux, Kit.Store.Items) is listed by its slot beside the MOON items with its Robux
+-- price chip ("R$ 49"); its BUY and SEND carry the price ("BUY R$ 49") at their own fitted width (look.spendW at its
+-- price, never under the column's); BUY sends BuyRobux (Item, id) and SEND BuyRobux (Item, id, user id); GIFT shows
+-- only with the GIFT PASS held (or STAFF) and the player's own gifting policy on (State's canGift). The VIP set
+-- (Catalogue.Sale.Vip) is not here: OWNED lists it for VIP holders.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonShopTab. Mirror of studio/player/client/MoonShopTab.luau in the
 -- project folder.
 local Players = game:GetService("Players")
@@ -178,13 +179,15 @@ local function openedRow(
 )
 	local look = draw.look
 	local f = look.row(into, look.chipH)
-	local room = look.actionW + look.rowGap
+	-- a Robux spend's button fits its own price (look.spendW); every other action the column's width
+	local w = if a.robux == true then look.spendW(r.price) else look.actionW
+	local room = w + look.rowGap
 	if typed then
 		look.nameText(f, words, draw.state.panelW - 2 * look.panelPad - room, look.nameKeep)
 	else
 		look.label(f, LEFT, role, words, room)
 	end
-	look.action(f, a, tapFor(a, r, draw))
+	look.action(f, a, tapFor(a, r, draw), w)
 end
 
 -- the opened item as a highlight row under its slot's cards (MoonRules.opened): its name and price, then FOR YOU with

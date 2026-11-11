@@ -16,7 +16,7 @@
 --       what SHOP and OWNED read of the store: store Kit.Store, sale Catalogue.Sale
 --   MoonStoreRules.orderOf(store) -> Order    Kit.Store's PackOrder, MomentOrder and EclipseMoments
 -- A Row is { kind (Kit.Store.Kinds), key, name, blurb (Kit.Store's Line), chip, dim, main?, gift?, free? }; an action is a
--- MoonRules.Action.
+-- MoonRules.Action. Every BUY is a Robux spend (MoonRules.robuxAction: its chip's R$ price on the button).
 -- Types: Row, Sections, Order, Entry, Config. Test: studio/player/tests/moon_store.luau. ModuleScript at
 -- ReplicatedStorage.DalbitPlayer.MoonStoreRules. Mirror of studio/player/client/MoonStoreRules.luau in the project folder.
 local MoonRules = require("./MoonRules")
@@ -82,7 +82,7 @@ local function passRows(view: MoonRules.View, S: Config, T: MoonRules.Words): { 
 		if view.passes[key] == true then
 			r.main = MoonRules.action(ACT.None, T.Owned, LOOK.Status)
 		elseif entry.Id ~= nil then
-			r.main = MoonRules.action(ACT.Buy, T.Buy, LOOK.Rest)
+			r.main = MoonRules.robuxAction(ACT.Buy, T.Buy, r.chip, LOOK.Rest, T)
 		end
 		table.insert(rows, r)
 	end
@@ -95,7 +95,7 @@ local function packRows(view: MoonRules.View, S: Config, T: MoonRules.Words, key
 		local entry = S.Packs[key]
 		local r = row(S.Kinds.Pack, key, entry, T)
 		if entry.Id ~= nil then
-			r.main = MoonRules.action(ACT.Buy, T.Buy, LOOK.Rest)
+			r.main = MoonRules.robuxAction(ACT.Buy, T.Buy, r.chip, LOOK.Rest, T)
 			if view.canGift then
 				r.gift = MoonRules.action(ACT.Gift, T.Gift, LOOK.Rest)
 			end
@@ -122,7 +122,7 @@ local function momentRows(
 			if moments.full then
 				r.main = MoonRules.action(ACT.None, T.StoreFull, LOOK.Status)
 			else
-				r.main = MoonRules.action(ACT.Buy, T.Buy, if here then LOOK.Rest else LOOK.Unavailable)
+				r.main = MoonRules.robuxAction(ACT.Buy, T.Buy, r.chip, if here then LOOK.Rest else LOOK.Unavailable, T)
 			end
 		end
 		if moments.freeConfetti and has(order.eclipse, key) then

@@ -1,13 +1,14 @@
 --!strict
 -- The MOON panel's STORE tab (brief 61 item 15; README section 30): what MOONLIGHT sells for Robux, in three sections
--- (MoonStoreRules.sections): PASSES, MOON PACKS and MOMENTS. Every row is one line, Kit.MoonPanel's spacing: the name at the
--- left, its price chip ("R$ 499") and its row action in the row actions' column; a row's blurb (its Line) sits under it in
--- Secondary words on one line, cut short at its end. A pass shows OWNED once held; a product with no id yet (Kit.Store's Id)
--- is dimmed and has no action. A pack's second row is GIFT, with the picker of the other players in this server below it
--- while GIFT is lit (MoonRules.giftTo; the same picker as SHOP's). MOMENTS shows the moment on show (NOW) and the ones
--- waiting (NEXT) from State; BUY reads FULL while the server's queue is full, and the confetti's BUY (and its FREE row, the
--- VIP's daily one) is dimmed outside ECLIPSE (the local player's InClubAttribute, the DANCE HUD's venue flag; the server
--- checks).
+-- (MoonStoreRules.sections): PASSES, MOON PACKS and MOMENTS. Every row is one line, Kit.MoonPanel's spacing: the name
+-- at the left, its row action in the row actions' column (look.spendW at RobuxWidestPrice: every R$ price fits) and its
+-- price once: on its BUY ("BUY R$ 499", a Robux spend), else as a price chip ("R$ 499") before the column (OWNED, or no
+-- id yet); a row's blurb (its Line) sits under it in Secondary words on one line, cut short at its end. A pass shows
+-- OWNED once held; a product with no id yet (Kit.Store's Id) is dimmed and has no action. A pack's second row is GIFT,
+-- with the picker of the other players in this server below it while GIFT is lit (MoonRules.giftTo; the same picker as
+-- SHOP's). MOMENTS shows the moment on show (NOW) and the ones waiting (NEXT) from State; BUY reads FULL while the
+-- server's queue is full, and the confetti's BUY (and its FREE row, the VIP's daily one) is dimmed outside ECLIPSE (the
+-- local player's InClubAttribute, the DANCE HUD's venue flag; the server checks).
 --   MoonStoreTab.render(b, draw)   tab box b drawn from draw.state (b already cleared)
 -- The requests are the profile server's actions (Kit.Profile.Actions), sent through draw.send: BuyRobux (kind, key,
 -- recipient user id or nothing) and FreeMoment. The tab redraws when the player enters or leaves ECLIPSE (a connection
@@ -55,13 +56,14 @@ local function line(
 )
 	local look = draw.look
 	local f = look.row(sec, look.chipH)
-	local room = look.actionW + look.rowGap
+	local colW = look.spendW(draw.V.RobuxWidestPrice)
+	local room = colW + look.rowGap
 	look.label(f, LEFT, if dim then ROLE.Disabled else ROLE.Primary, name, room)
 	if chip ~= nil then
 		look.label(f, RIGHT, if dim then ROLE.Disabled else ROLE.Secondary, chip, room)
 	end
 	if a ~= nil then
-		look.action(f, a, tap)
+		look.action(f, a, tap, colW)
 	end
 end
 
@@ -87,9 +89,10 @@ local function giftRows(sec: Frame, r: Row, a: MoonRules.Action, draw: Draw)
 	for _, p in Players:GetPlayers() do
 		table.insert(people, { id = p.UserId, name = p.DisplayName })
 	end
-	local to = MoonRules.giftTo(MoonRules.giftTargets(people, Players.LocalPlayer.UserId), draw.V)
+	local to = MoonRules.giftTo(MoonRules.giftTargets(people, Players.LocalPlayer.UserId), draw.V, r.chip)
 	look.note(sec, ROLE.Secondary, to.heading)
-	local room = look.actionW + look.rowGap
+	local colW = look.spendW(draw.V.RobuxWidestPrice)
+	local room = colW + look.rowGap
 	for _, l in to.lines do
 		local f = look.row(sec, look.chipH)
 		look.nameText(f, l.label, state.panelW - 2 * look.panelPad - room, look.nameKeep)
@@ -98,7 +101,7 @@ local function giftRows(sec: Frame, r: Row, a: MoonRules.Action, draw: Draw)
 			draw.send(REQUEST.BuyRobux, r.kind, r.key, target)
 			state.giftFor = nil
 			draw.render()
-		end)
+		end, colW)
 	end
 	if to.empty ~= nil then
 		look.note(sec, ROLE.Disabled, to.empty)
@@ -107,7 +110,9 @@ end
 
 local function drawRow(sec: Frame, r: Row, draw: Draw)
 	local main = r.main
-	line(sec, r.name, r.chip, r.dim, main, if main ~= nil and main.act == ACT.Buy then buyTap(r, draw) else nil, draw)
+	-- the price shows once: on a Robux spend's button, else as the row's chip
+	local chip = if main ~= nil and main.robux == true then nil else r.chip
+	line(sec, r.name, chip, r.dim, main, if main ~= nil and main.act == ACT.Buy then buyTap(r, draw) else nil, draw)
 	describe(sec, r.blurb, r.dim, draw)
 	local free = r.free
 	if free ~= nil then

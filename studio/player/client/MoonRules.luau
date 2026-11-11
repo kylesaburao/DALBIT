@@ -56,11 +56,18 @@
 --                                          -- Unavailable when it can't be given), FOR STAFF with EQUIP or WORN (Lit)
 --                                          -- for STAFF; giftTo while giftOpen and it can be given: { heading
 --                                          -- (GiftHeading), lines (each target's name, typed, with SEND to its id),
---                                          -- empty (NoPlayers with nobody to pick) } }
+--                                          -- empty (NoPlayers with nobody to pick) } }. A premium item's BUY and SEND
+--                                          -- are Robux spends (MoonRules.robuxAction, its priceText)
+--   MoonRules.robuxAction(act, word, price, look, T)
+--                                          -- a Robux spend's Action: its text the word and the R$ price
+--                                          -- (RobuxActionFormat), `robux` true
+--   MoonRules.giftTo(targets, T, robuxPrice?)
+--                                          -- GIFT TO's rows: each target with SEND (a Robux spend with robuxPrice)
 --   MoonRules.ownedAction(r, T)            -- an OWNED row's row action: WORN (Lit) on what's worn, EQUIP otherwise;
 --                                          -- nil in a played slot
 --   An Action is { act (MoonRules.Act: what a tap does), text, look (MoonRules.Look: Rest, Lit, Unavailable, or
---   Status: plain text in the row actions' column, no button), target (SEND's user id) }; a Line { label, typed
+--   Status: plain text in the row actions' column, no button), target (SEND's user id), robux (true: a Robux spend,
+--   the Robux button role; nil a MOON one or no spend) }; a Line { label, typed
 --   (the label is a player's DisplayName in its own case), action }.
 --   MoonRules.heldCard(kind, item, T)      -- the star whose photocard the character holds: its HeldItem attribute
 --                                          -- while its HeldKind is HeldCard (Kit.Profile.Held); nil otherwise
@@ -115,12 +122,20 @@
 --   MoonRules.settled(was, now)            -- whether two frames' readings ({ at, canvas, window }: the row's place on
 --                                          -- the canvas, the canvas's and the window's heights) are the same, so the
 --                                          -- layout has settled; false without the earlier one
+--   MoonRules.spendWidth(price, T, rowActionWidth, advance)
+--                                          -- the px of a Robux spend's row action at `price` (Robux): rowActionWidth
+--                                          -- (Kit.Display's RowActionWidth), or wider to fit BUY or SEND with that R$
+--                                          -- price at ChipTextSize, by HudLayout.estimateWidth at `advance`
+--                                          -- (Kit.Display's TextAdvanceEstimate, a bound above the HUD face's
+--                                          -- advance), as MoonRules.chipWidth rounds it
 --   MoonRules.pricedWidth(nameW, priceW, T)
 --                                          -- a dimmed shop item's chip (a DANCE panel chip): its name nameW px wide,
 --                                          -- RowGap, then its smaller price priceW px wide on the same row, as
 --                                          -- MoonRules.chipWidth rounds them
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonRules. Mirror of studio/player/client/MoonRules.luau in the
 -- project folder.
+local HudLayout = require("./HudLayout")
+
 local MoonRules = {}
 
 local GROUP = 3 -- digits between a number's separators
@@ -548,7 +563,7 @@ end
 
 -- ---------------------------------------------------------------- row actions: the opened item and OWNED's
 
-export type Action = { act: string, text: string, look: string, target: number? }
+export type Action = { act: string, text: string, look: string, target: number?, robux: boolean? }
 export type Line = { label: string, typed: boolean, action: Action }
 export type GiftTo = { heading: string, lines: { Line }, empty: string? }
 export type Opened = { title: string, price: Action, lines: { Line }, giftTo: GiftTo? }
@@ -564,31 +579,47 @@ function MoonRules.action(act: string, text: string, look: string): Action
 	return action(act, text, look, nil)
 end
 
+-- a Robux spend: its word and its R$ price on the button
+local function robuxAction(act: string, word: string, price: string, look: string, target: number?, T: Words): Action
+	local a = action(act, string.format(T.RobuxActionFormat, word, price), look, target)
+	a.robux = true
+	return a
+end
+
+function MoonRules.robuxAction(act: string, word: string, price: string, look: string, T: Words): Action
+	return robuxAction(act, word, price, look, nil, T)
+end
+
 local function line(label: string, a: Action): Line
 	return { label = label, typed = false, action = a }
 end
 
--- GIFT TO under the opened item: each other player with SEND, or NO ONE ELSE HERE
-local function giftTo(targets: { Target }, T: Words): GiftTo
+-- GIFT TO under the opened item: each other player with SEND (a Robux spend at robuxPrice when given), or NO ONE ELSE
+-- HERE
+local function giftTo(targets: { Target }, T: Words, robuxPrice: string?): GiftTo
 	local lines: { Line } = {}
 	for _, p in targets do
-		table.insert(lines, { label = p.name, typed = true, action = action(ACT.Send, T.Send, LOOK.Rest, p.id) })
+		local send = if robuxPrice ~= nil
+			then robuxAction(ACT.Send, T.Send, robuxPrice, LOOK.Rest, p.id, T)
+			else action(ACT.Send, T.Send, LOOK.Rest, p.id)
+		table.insert(lines, { label = p.name, typed = true, action = send })
 	end
 	return { heading = T.GiftHeading, lines = lines, empty = if #targets == 0 then T.NoPlayers else nil }
 end
 
 -- GIFT TO's rows for `targets` (the other players), as under an opened shop item: each name with SEND, or NoPlayers
-function MoonRules.giftTo(targets: { Target }, T: Words): GiftTo
-	return giftTo(targets, T)
+function MoonRules.giftTo(targets: { Target }, T: Words, robuxPrice: string?): GiftTo
+	return giftTo(targets, T, robuxPrice)
 end
 
 function MoonRules.opened(r: ShopItem, giftOpen: boolean, targets: { Target }, T: Words): Opened
 	local owned = action(ACT.None, T.Owned, LOOK.Status)
+	local buyLook = if r.buy then LOOK.Rest else LOOK.Unavailable
+	local buy = if r.robux
+		then robuxAction(ACT.Buy, T.Buy, r.priceText, buyLook, nil, T)
+		else action(ACT.Buy, T.Buy, buyLook)
 	local lines: { Line } = {
-		line(
-			T.ForYou,
-			if r.owned then owned else action(ACT.Buy, T.Buy, if r.buy then LOOK.Rest else LOOK.Unavailable)
-		),
+		line(T.ForYou, if r.owned then owned else buy),
 		line(
 			T.ForSomeoneHere,
 			action(ACT.Gift, T.Gift, if not r.gift then LOOK.Unavailable elseif giftOpen then LOOK.Lit else LOOK.Rest)
@@ -607,7 +638,7 @@ function MoonRules.opened(r: ShopItem, giftOpen: boolean, targets: { Target }, T
 		title = r.name,
 		price = if r.owned then owned else action(ACT.Close, r.priceText, LOOK.Lit),
 		lines = lines,
-		giftTo = if giftOpen and r.gift then giftTo(targets, T) else nil,
+		giftTo = if giftOpen and r.gift then giftTo(targets, T, if r.robux then r.priceText else nil) else nil,
 	}
 end
 
@@ -758,6 +789,16 @@ end
 
 function MoonRules.chipWidth(textW: number, T: Words): number
 	return math.ceil((textW + 2 * T.ChipPaddingX) / T.Unit) * T.Unit
+end
+
+function MoonRules.spendWidth(robux: number, T: Words, rowActionWidth: number, advance: number): number
+	local price = MoonRules.robux(robux, T)
+	local widest = 0
+	for _, word in { T.Buy, T.Send } do
+		local text = string.format(T.RobuxActionFormat, word, price)
+		widest = math.max(widest, HudLayout.estimateWidth(text, T.ChipTextSize, advance))
+	end
+	return math.max(rowActionWidth, MoonRules.chipWidth(widest, T))
 end
 
 function MoonRules.grid(contentW: number, T: Words): (number, number, number)

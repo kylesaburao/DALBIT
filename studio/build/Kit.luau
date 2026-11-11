@@ -180,7 +180,8 @@ Kit.LightColorRed = Kit.Palette.LaserRed[2]
 -- The house UI kit (docs/ops/rules.md "Screen UI"): every screen UI and every digital display draws its look from
 -- these values (the HUD spec, docs/ui-spec/moonlight-hud/): black glass, cool-white LED type, items and actions as
 -- ringed chips with the active one lit, tabs that own content ringless in one filled track with the selected tab a
--- solid fill, cancel and dismiss a solid grey fill (never an outline). Colours are palette entries' own; a dim or
+-- Led tint (SelectedFillTransparency; a solid Led face is the PRIMARY button role's alone), cancel and dismiss a solid
+-- grey fill (never an outline). Colours are palette entries' own; a dim or
 -- resting state is the same colour at a transparency. Every screen UI's spacing, text sizes and scale are the spacing
 -- system below (one Unit and the sizes derived from it); a UI's own Kit block keeps only what is its alone (its
 -- columns, its shares of the screen, its timings). Every screen text takes one of the text roles below, through
@@ -278,6 +279,16 @@ do
 	D.RailBorderTransparency = 0.78
 	-- a chip's accent fill at 20% (the DANCE panel's playing dance): marks the chip as active under its lit ring
 	D.AccentFillTransparency = 0.8
+	-- a selected tab's or list option's tint at 14% (brief 61 item 121), its words lit (Primary): it marks the choice
+	-- in its track; a solid Led face means the PRIMARY button role
+	D.SelectedFillTransparency = 0.86
+	-- the panel glass by daylight (brief 61 item 125): the glass darkens (grows more opaque) while the world behind it
+	-- is bright, so text and rings keep their contrast without raising their own alpha. GlassDaylight.transparency
+	-- picks GlassTransparencyDay while the sun is up at the sky's ClockTime (Kit.Atmosphere.Sun) and more than
+	-- GlassDayMarginHours past sunrise and before sunset, else GlassTransparencyNight
+	D.GlassTransparencyDay = D.GlassTransparency -- placeholder (item 125): moon-designer states the value
+	D.GlassTransparencyNight = D.GlassTransparency -- placeholder (item 125): moon-designer states the value
+	D.GlassDayMarginHours = 0 -- placeholder (item 125): moon-designer states the value
 	-- an LED strip's glow line at 10% (brief 36 answer 14): fainter than RuleTransparency, a glow, never a divider
 	D.StripGlowTransparency = 0.9
 	-- a list box's scrollbar thumb: its smallest share of the track (the spec's calculations, section 3), so a long
@@ -448,6 +459,65 @@ do
 	D.PlatePanel = D.Glass
 	D.PlateSolid = Kit.Palette.PlateBlack[2]
 	D.PlateRoles = "Panel,Solid"
+end
+-- The button roles (brief 61 item 112, the user: "Buttons of different semantic meaning should have different colors,
+-- sizing, focus, etc"): every HUD button takes one (HudNames.ButtonRole; HudChips.chip's `role`), as Button<Role><Token>
+-- (studio/player/client/ButtonRoles.luau names them): Fill and FillTransparency (the face), TextRest and TextLit (the
+-- text roles of its words at rest and lit), Ring, RingTransparency and RingLitTransparency (its ring, at rest and lit),
+-- Focus (the gamepad focus ring's colour) and Height (px, on the grid). An unavailable button of any role is the glass
+-- with the Disabled ring and text. Primary: the view's one main action, a solid Led face with dark ink, taller than
+-- the base target; Secondary: the Led ring, the house's button and the default; Tertiary: minor or navigation, words
+-- only, still a full touch target; Spend: anything that spends MOON, a ring in the house's brass; Robux: anything that
+-- spends Robux (passes, products, MOON packs, moments; brief 61 item 126), Spend's look in the Robux green, its R$
+-- price on the button; Danger: risky or irreversible, its ring in the HUD's danger red (brief 61 item 128), its words
+-- Led as Secondary's (item 132).
+do
+	local D = Kit.Display
+	local U = D.Unit
+	local brass, red, robux = Kit.Palette.Brass[2], Kit.Palette.DangerRed[2], Kit.Palette.RobuxGreen[2]
+	D.ButtonPrimaryFill, D.ButtonPrimaryFillTransparency = D.Led, 0
+	D.ButtonPrimaryTextRest, D.ButtonPrimaryTextLit = "Inverted", "Inverted"
+	D.ButtonPrimaryRing, D.ButtonPrimaryRingTransparency = D.Led, 0
+	D.ButtonPrimaryRingLitTransparency = D.RingLitTransparency
+	D.ButtonPrimaryFocus = D.Led
+	D.ButtonPrimaryHeight = 12 * U -- a step past Tertiary's full touch target
+	D.ButtonSecondaryFill, D.ButtonSecondaryFillTransparency = D.Button, D.ButtonTransparency
+	D.ButtonSecondaryTextRest, D.ButtonSecondaryTextLit = "Secondary", "Primary"
+	D.ButtonSecondaryRing, D.ButtonSecondaryRingTransparency = D.RingRest, D.RingRestTransparency
+	D.ButtonSecondaryRingLitTransparency = D.RingLitTransparency
+	D.ButtonSecondaryFocus = D.Led
+	D.ButtonSecondaryHeight = D.ChipHeight
+	D.ButtonTertiaryFill, D.ButtonTertiaryFillTransparency = D.Button, 1 -- no face: words only
+	D.ButtonTertiaryTextRest, D.ButtonTertiaryTextLit = "Secondary", "Primary"
+	D.ButtonTertiaryRing, D.ButtonTertiaryRingTransparency = D.Ring, 1 -- no ring in any state
+	D.ButtonTertiaryRingLitTransparency = 1
+	D.ButtonTertiaryFocus = D.Led
+	D.ButtonTertiaryHeight = 11 * U -- the 44 px touch target the role keeps without a face
+	D.ButtonSpendFill, D.ButtonSpendFillTransparency = D.Button, D.ButtonTransparency
+	D.ButtonSpendTextRest, D.ButtonSpendTextLit = "Secondary", "Primary"
+	D.ButtonSpendRing = brass
+	D.ButtonSpendRingTransparency = 0.3 -- brass at 70%: plainly brass on the glass, short of lit
+	D.ButtonSpendRingLitTransparency = D.RingLitTransparency
+	D.ButtonSpendFocus = brass
+	D.ButtonSpendHeight = D.ChipHeight
+	D.ButtonRobuxFill, D.ButtonRobuxFillTransparency = D.Button, D.ButtonTransparency
+	D.ButtonRobuxTextRest, D.ButtonRobuxTextLit = "Secondary", "Primary"
+	D.ButtonRobuxRing = robux
+	D.ButtonRobuxRingTransparency = D.ButtonSpendRingTransparency -- as Spend's brass: plainly green, short of lit
+	D.ButtonRobuxRingLitTransparency = D.RingLitTransparency
+	D.ButtonRobuxFocus = robux
+	D.ButtonRobuxHeight = D.ChipHeight
+	D.ButtonDangerFill, D.ButtonDangerFillTransparency = D.Button, D.ButtonTransparency
+	D.ButtonDangerTextRest, D.ButtonDangerTextLit = D.ButtonSecondaryTextRest, D.ButtonSecondaryTextLit
+	D.ButtonDangerRing = red
+	D.ButtonDangerRingTransparency = 0 -- full: the measured contrast (item 128) holds only at full strength
+	D.ButtonDangerRingLitTransparency = D.RingLitTransparency
+	D.ButtonDangerFocus = red
+	D.ButtonDangerHeight = D.ChipHeight
+	D.ButtonRoles = "Primary,Secondary,Tertiary,Spend,Robux,Danger"
+	-- the gamepad focus ring (a button's SelectionImageObject): RingWidth wide in its role's Focus colour, this many
+	-- px outside the button's edge, so a RingWidth of clear shows between it and the button's own ring
+	D.ButtonFocusGap = 2 * D.RingWidth
 end
 
 -- Light fixtures, one entry per type: the light's class and its properties (brightness,
@@ -12932,6 +13002,11 @@ Kit.MoonPanel = {
 	-- (ReplicatedStorage.DalbitPlayer.ProfileState)
 	EmotePage = "MoonEmotes",       -- the wheel page's key
 }
+-- a Robux spend's button: its word, then its R$ price ("BUY R$ 49"; brief 61 item 126)
+Kit.MoonPanel.RobuxActionFormat = "%s %s"
+-- the widest Robux price STORE's row actions' column is sized for (MoonRules.spendWidth): a 5-digit price, the worst
+-- case docs/ops/ui-loop.md asks every view to fit; no Kit.Store price is wider (studio/player/tests/moon.luau)
+Kit.MoonPanel.RobuxWidestPrice = 10000
 do
 	local V, P = Kit.MoonPanel, Kit.Profile.Client
 	-- the spacing system (Kit.Display's grid, text sizes and HUD scale), one source
