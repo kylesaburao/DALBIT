@@ -41,7 +41,8 @@ API
         counts checked against RUN_COUNTS (ValueError), then its show lines published through publish(); tables the
         runs' {ArchDomains, Show} for seoul_towers.merge_module ({} when no run was made), counts add's {piece: parts}
     publish(ctx, rows, ids, record, lines, outline) -> ShowRuns: every line through seoul_towerkit_show.show (its
-        stable run order about outline, the grade outline) on one seoul_towerkit_show.ShowRuns for the tower, kept clear of the roof
+        stable run order about outline, the grade outline; each role's KIT_TOPOLOGY, so a broken eave line is a ring
+        with a gap) on one seoul_towerkit_show.ShowRuns for the tower, kept clear of the roof
         (seoul_towers_lines.roof_keepouts)
 
 The suite: python3 studio/context/tests/seoul_towers_kit_test.py
@@ -223,7 +224,7 @@ def publish(ctx: Any, rows: Any, ids: Any, record: dict[str, Any], lines: dict[s
 
     runs = SH.ShowRuns(rows, ids, record, LN.roof_keepouts(ctx, record["key"]))
     sink = SK.Sink(rows, ids, record["model"], SHOW_PREFIX % record["key"], KIT_STREAM)
-    SH.show(sink, runs, lines, outline)
+    SH.show(sink, runs, lines, outline, KIT_TOPOLOGY)
     return runs
 
 

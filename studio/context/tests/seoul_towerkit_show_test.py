@@ -134,6 +134,26 @@ def check_ring_topology() -> tuple[bool, str]:
     return True, "a ring of %d segments" % dom["sampleCount"]
 
 
+def check_open_ring() -> tuple[bool, str]:
+    """Catches an open line of a ring role (the collar's eave broken over an opening) published as a path, or drawn
+    with a strip across its gap: it is a ring whose closing span builds nothing, the same strips as the path."""
+    poly = outline()
+    line = ring_line(poly, EAVE_Z)[:-1]                  # open: every corner, no closing span
+    ring, path = Built(), Built()
+    SH.show(ring.sink, ring.runs, {V.SHOW_EAVE: [line]}, poly, {V.SHOW_EAVE: SRUN.TOPOLOGY_RING})
+    SH.show_line(path.sink, path.runs, V.SHOW_EAVE, line)
+    dom, want = ring.runs.domains[0], len(line) - 1
+    if dom["topology"] != SRUN.TOPOLOGY_RING or dom["sampleCount"] != want:
+        return False, "domain %r for an open line of %d spans" % (dom, want)
+    if path.runs.domains[0]["topology"] != SRUN.TOPOLOGY_PATH:
+        return False, "without a topology the open line is %r" % (path.runs.domains[0],)
+    a = [ring.rows.part(i) for i in ring.run_parts(ring.runs.show[0][LN.RUN_ID])]
+    b = [path.rows.part(i) for i in path.run_parts(path.runs.show[0][LN.RUN_ID])]
+    if a != b or ring.sink.counts() != path.sink.counts():
+        return False, "the gapped ring's %d parts differ from the path's %d" % (len(a), len(b))
+    return True, "a ring of %d strips, its closing span the gap, the path's parts" % want
+
+
 def back_ends(b: Built, i: int) -> tuple[F.Point3, F.Point3]:
     """The middles of the part's back face's two end edges (the edges on the surface, at its start and its end)."""
     c, (x, sx), (y, sy), _ = frame(b, i)
@@ -338,7 +358,7 @@ def check_refusals() -> tuple[bool, str]:
     return b.rows.count() == 0, "plain Runs, unknown roles and short lines refused"
 
 
-CHECKS = (check_ids_and_domains, check_ring_topology, check_strip_meets, check_section, check_path_proud,
+CHECKS = (check_ids_and_domains, check_ring_topology, check_open_ring, check_strip_meets, check_section, check_path_proud,
           check_show_order, check_samples, check_no_coplanar, check_refusals)
 
 

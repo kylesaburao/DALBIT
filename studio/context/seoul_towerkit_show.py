@@ -19,18 +19,22 @@ API
     corner_trim(prev, node, next) -> studs: how far the two segments meeting at node stop short of it: the bend in
         the surface (about the node's normal) by ACCENT_LINE_W / 2 times tan(half the bend), plus the fold over the
         line's breadth (about its width axis) by ACCENT_LINE_T / 2 times tan(half the fold). 0 on a straight line.
-    show_line(sink, runs, role, polyline) -> str | None: one run of `role` (None for a role Kit switches off) along polyline (nodes bottom up or counter-
+    show_line(sink, runs, role, polyline, topology=None) -> str | None: one run of `role` (None for a role Kit switches off) along polyline (nodes bottom up or counter-
         clockwise, as Runs' sample order wants), through `runs` (a ShowRuns for the tower); a polyline whose last
-        point is within CLOSE_TOL of its first is a ring (the repeated node dropped), else a path. Returns the run id,
+        point is within CLOSE_TOL of its first is a ring (the repeated node dropped), else a path, unless topology
+        (the role's run topology, seoul_towers_kit.KIT_TOPOLOGY) is a ring: an open polyline is then a ring whose
+        closing span, last node to first, is a gap (no strip there: the same strips as the path, as a ring's domain,
+        as the collar's eave broken over an opening). Returns the run id,
         house.<TowerKey>.<role>.NNN. Where the line turns at a node, both segments stop short of it (corner_trim) so
         they touch without overlapping: no two of its parts share a face plane over any area. Raises ValueError on
         a role outside seoul_towerkit_values.SHOW_ROLES, a plain Runs (it would draw Tower white), a sink writing to
         another RowWriter than runs, or a polyline too short for its topology (a path under 2 nodes, a ring under 3).
-    show(sink, runs, lines, outline) -> list[str]: every polyline of each role in lines ({role: [polyline]}), roles
+    show(sink, runs, lines, outline, topologies=None) -> list[str]: every polyline of each role in lines ({role:
+        [polyline]}) through show_line with its role's topology in topologies ({role: topology}, or None), roles
         in SHOW_ROLES order, each role's polylines in a stable geometric order so run numbering NNN is deterministic:
-        rings first, by their lowest z bottom up (ties by their centroid's angle, below); then paths, by their first
-        node's angle counter-clockwise about outline's centroid from outline's vertex 0 (ANGLE_PLACES places of a
-        degree, in [0, 360)), ties bottom up by that node's z. outline is the tower's foot outline (CCW). Returns
+        closed polylines first, by their lowest z bottom up (ties by their centroid's angle, below); then open ones,
+        by their first node's angle counter-clockwise about outline's centroid from outline's vertex 0 (ANGLE_PLACES
+        places of a degree, in [0, 360)), ties bottom up by that node's z. outline is the tower's foot outline (CCW). Returns
         the run ids in the order drawn.
 
 The sink's PIECE_SHOW count: Runs writes each run's parts into the run's own model, so show_line counts them through
@@ -111,7 +115,8 @@ def _closed(polyline: Sequence[Node]) -> bool:
     return len(polyline) > 1 and math.dist(polyline[0][0], polyline[-1][0]) <= CLOSE_TOL
 
 
-def show_line(sink: SK.Sink, runs: Any, role: str, polyline: list[Node]) -> Optional[str]:
+def show_line(sink: SK.Sink, runs: Any, role: str, polyline: list[Node],
+              topology: Optional[str] = None) -> Optional[str]:
     """One show run along polyline (module docstring); None, drawing nothing, for a role Kit switches off
     (values.SHOW_ROLES_ON)."""
     if role not in V.SHOW_ROLES:
@@ -132,6 +137,8 @@ def show_line(sink: SK.Sink, runs: Any, role: str, polyline: list[Node]) -> Opti
     sink.tally(V.PIECE_SHOW, len(nodes) if ring else len(nodes) - 1)   # one strip a segment
     if ring:
         return runs.ring(role, nodes, V.ACCENT_LINE_W, trims=trims)
+    if topology == LN.TOPOLOGY_RING:   # an open line of a ring role: the closing span is the gap
+        return runs.ring(role, nodes, V.ACCENT_LINE_W, gaps={len(nodes) - 1}, trims=trims)
     return runs.path(role, nodes, V.ACCENT_LINE_W, trims=trims)
 
 
@@ -153,7 +160,8 @@ def _angle(p: Sequence[float], centre: F.Point2, start: float) -> float:
     return round(d % FULL_TURN, ANGLE_PLACES) % FULL_TURN
 
 
-def show(sink: SK.Sink, runs: Any, lines: Mapping[str, list[list[Node]]], outline: F.Outline) -> list[str]:
+def show(sink: SK.Sink, runs: Any, lines: Mapping[str, list[list[Node]]], outline: F.Outline,
+         topologies: Optional[Mapping[str, str]] = None) -> list[str]:
     """Every show line of the tower in a stable order (module docstring)."""
     unknown = sorted(set(lines) - set(V.SHOW_ROLES))
     if len(unknown) > 0:
@@ -176,5 +184,6 @@ def show(sink: SK.Sink, runs: Any, lines: Mapping[str, list[list[Node]]], outlin
         polylines = lines.get(role, [])
         rings = sorted((pl for pl in polylines if _closed(pl)), key=ring_key)
         paths = sorted((pl for pl in polylines if not _closed(pl)), key=path_key)
-        out += [show_line(sink, runs, role, pl) for pl in rings + paths]
+        topology = None if topologies is None else topologies.get(role)
+        out += [show_line(sink, runs, role, pl, topology) for pl in rings + paths]
     return out
