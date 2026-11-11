@@ -128,7 +128,10 @@ build folder and its cargo lock are every wrapper's); after another checkout's b
 - **Parity.** `gate/parity/parity.sh` runs the Python gate, `--full` and the incremental run (warm from a run at the
   previous sha) at one sha, as the gate and as `--dump-analyze` (and `--rebaseline` with `--with-rebaseline`, each in
   a fresh worktree), and compares stdout, stderr, the exit code, the dump and the written baseline byte for byte;
-  `gate/parity/fixture.sh` makes a small fixture repo to run it on. Both scripts' headers give their commands.
+  `gate/parity/fixture.sh <ref> <dir>` makes a small fixture repo to run it on, with the Python gate taken from
+  `<ref>`. Both scripts' headers give their commands. They are the record of the user's acceptance and reproduce it
+  against pre-switch shas: `parity.sh` runs each compared sha's own Python gate, and `fixture.sh` the one at `<ref>`
+  (`671063080`, the acceptance's base, has it); neither reads the live tree's.
 
 ### mjob
 
