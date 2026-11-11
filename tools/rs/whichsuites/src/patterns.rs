@@ -69,6 +69,12 @@ pub struct Patterns {
     pub numerics_command: Regex,
     /// `HUNK`.
     pub hunk: Regex,
+    /// `SHOW_SINKS_LINE`.
+    pub show_sinks_line: Regex,
+    /// `SHOW_SINK_BASE`.
+    pub show_sink_base: Regex,
+    /// `SHOW_SINK_NAME`.
+    pub show_sink_name: Regex,
     // which_suites_kit.py
     /// `KIT_CHAIN`.
     pub kit_chain: Regex,
@@ -155,6 +161,9 @@ impl Patterns {
             long_string_only: compile(r"(?m)^\s*from\s+build_mock_test\s+import\s+long_string\s*(?:#.*)?$")?,
             numerics_command: compile(r"(?m)^PYTHONDONTWRITEBYTECODE=1 python3 \S*generate_numerics\.py(?: --\S+)*$")?,
             hunk: compile(r"(?m)^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")?,
+            show_sinks_line: compile(r"(?m)^GENERATED_SINKS\b.*$")?,
+            show_sink_base: compile(r#""(studio/[^"]+)""#)?,
+            show_sink_name: compile(r#""([A-Za-z]+)""#)?,
             kit_chain: compile(r"\bKit((?:\.[A-Za-z_]\w*)+)")?,
             kit_head: compile(r"^(?:function\s+)?Kit\.([A-Za-z_]\w*)((?:\.[A-Za-z_]\w*)*)")?,
             local_function: compile(r"^local\s+function\s+([A-Za-z_]\w*)")?,

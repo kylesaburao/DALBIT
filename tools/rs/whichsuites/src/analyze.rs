@@ -157,7 +157,7 @@ pub fn analyze(
 }
 
 /// Suites `--only` would also run for `picks`: those whose name holds a selected name (`_extras`).
-fn extras(names: &BTreeSet<&str>, picks: &[Pick]) -> Vec<String> {
+pub fn extras(names: &BTreeSet<&str>, picks: &[Pick]) -> Vec<String> {
     let selected: BTreeSet<&str> = picks.iter().map(|p| p.name.as_str()).collect();
     names
         .iter()

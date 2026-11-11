@@ -7,11 +7,18 @@ use std::path::PathBuf;
 
 use whichsuites::analyze::{Analysis, Tier, analyze};
 use whichsuites::consts::{FULL_ONLY, FULL_REASON, FULL_UNREAD, ONLY, RUN_LINE, RUST_CHECK, RUST_TOOLS_PREFIX};
+use whichsuites::consts::{NUMERICS_DEPENDENCIES, NUMERICS_MANIFEST, NUMERICS_README};
+use whichsuites::disk::Disk;
+use whichsuites::hold::{self, Hold, VERDICT_LANDS, VERDICT_WAITS, WAITS_FULL};
+use whichsuites::holdreport::{
+    SHOW_GENERATOR, apply_hold, hold_blockers, show_data_prefixes, suite_reach, unreadable_input,
+};
 use whichsuites::kitmap::{self, KitChange};
+use whichsuites::numerics::read_numerics;
 use whichsuites::patterns::Patterns;
+use whichsuites::py::json;
 use whichsuites::py::path::normpath;
 use whichsuites::report::{numerics_lines, report_lines, rust_lines};
-use whichsuites::run::read_numerics;
 use whichsuites::tree::{Source, Tree};
 
 const KIT_PATH: &str = "studio/build/Kit.luau";
@@ -86,6 +93,10 @@ const FIXTURE: &str = "studio/g/tests/fixtures/shape.luau";
 const NAMES_RUST: &str = "studio/h/tests/names_rust.py";
 const LEAF: &str = "studio/b/Leaf.luau";
 const UNREAD: &str = "studio/f/Unread.luau";
+/// Runs b/tests/transitive.luau's script: it reaches that suite.
+const WRAPS: &str = "studio/i/tests/wraps.luau";
+const WRAPS_NAME: &str = "i/tests/wraps.luau";
+const HELD: &str = "b/tests/transitive.luau";
 
 fn rust_manifest() -> String {
     format!("{RUST_TOOLS_PREFIX}Cargo.toml")
@@ -136,6 +147,10 @@ fn files() -> BTreeMap<String, String> {
             "local Shape = require(\"./fixtures/shape\")\nprint(Shape)\n",
         ),
         (FIXTURE, "return 4\n"),
+        (
+            WRAPS,
+            "local Transitive = require(\"../../b/tests/transitive\")\nprint(Transitive)\n",
+        ),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -189,6 +204,13 @@ struct Memory(BTreeMap<String, String>);
 impl Source for Memory {
     fn text(&self, path: &str) -> String {
         self.0.get(path).cloned().unwrap_or_default()
+    }
+
+    fn bytes(&self, path: &str) -> std::io::Result<Vec<u8>> {
+        self.0
+            .get(path)
+            .map(|t| t.as_bytes().to_vec())
+            .ok_or_else(|| std::io::Error::from_raw_os_error(2))
     }
 
     fn real(&self, path: &str) -> String {
@@ -256,21 +278,25 @@ fn has(got: &BTreeMap<String, Tier>, name: &str) -> bool {
     got.contains_key(name)
 }
 
+/// The real repo's root.
+fn repo() -> String {
+    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    std::fs::canonicalize(repo).unwrap().to_string_lossy().into_owned()
+}
+
 #[test]
 fn the_numerics_reminder_prints_the_readmes_fenced_commands() {
-    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let repo = std::fs::canonicalize(repo).unwrap().to_string_lossy().into_owned();
+    let repo = repo();
     let p = Patterns::new().unwrap();
-    let manifest = std::fs::read_to_string(format!("{repo}/{}", whichsuites::consts::NUMERICS_MANIFEST)).unwrap();
-    let value: serde_json::Value = serde_json::from_str(&manifest).unwrap();
-    let an_input = value[whichsuites::consts::NUMERICS_DEPENDENCIES]
-        .as_object()
-        .unwrap()
-        .keys()
-        .next()
-        .unwrap()
-        .clone();
-    let readme = std::fs::read_to_string(format!("{repo}/{}", whichsuites::consts::NUMERICS_README)).unwrap();
+    let disk = Disk::new(&repo);
+    let tree = Tree::new(&disk, &[]);
+    let manifest = std::fs::read_to_string(format!("{repo}/{NUMERICS_MANIFEST}")).unwrap();
+    let value = json::loads(&manifest).unwrap();
+    let Some(json::Value::Object(pairs)) = value.get(NUMERICS_DEPENDENCIES) else {
+        panic!("the manifest's dependencies are not an object");
+    };
+    let an_input = pairs[0].0.clone();
+    let readme = std::fs::read_to_string(format!("{repo}/{NUMERICS_README}")).unwrap();
     let documented: Vec<&str> = readme
         .split("```")
         .skip(1)
@@ -278,7 +304,7 @@ fn the_numerics_reminder_prints_the_readmes_fenced_commands() {
         .flat_map(|block| block.split('\n'))
         .filter(|line| line.contains("generate_numerics.py"))
         .collect();
-    let inputs = read_numerics(&p, &repo).unwrap();
+    let inputs = read_numerics(&tree, &p).unwrap();
     let printed: Vec<String> = numerics_lines(&inputs, &BTreeSet::from([an_input]))
         .into_iter()
         .skip(1)
@@ -565,5 +591,108 @@ fn rust_tools_are_checked_by_the_rust_check_alone() {
     assert!(
         rust_lines(&BTreeSet::from([LEAF.to_owned()])).is_empty(),
         "a diff with no tools/rs path gets a reminder"
+    );
+}
+
+fn held() -> Hold {
+    let text = format!(
+        "{{\"suites\": [\"{HELD}\"], \"user\": \"someone\", \"where\": \"/w\", \"reason\": \"why\", \"since\": \"now\", \"regen\": null}}"
+    );
+    hold::parse_hold(&json::loads(&text).unwrap()).unwrap()
+}
+
+fn hold_suites() -> Vec<(String, String)> {
+    let mut list = suites();
+    list.push((WRAPS_NAME.to_owned(), format!("luau {WRAPS}")));
+    list
+}
+
+#[test]
+fn the_hold_leaves_out_held_and_reaching_suites() {
+    let f = Fixture::new();
+    let list = hold_suites();
+    let names: Vec<String> = list.iter().map(|(n, _)| n.clone()).collect();
+    let tree = Tree::new(&f.source, &f.paths);
+    let result = f.analyze_with(&list, &[LEAF, NO_KIT], None);
+    let picked: Vec<String> = result.picks.iter().map(|p| p.name.clone()).collect();
+    let reach = suite_reach(&tree, &f.p, &list, &hold::selected_by(&picked, &names));
+    assert!(
+        reach.get(WRAPS_NAME) == Some(&BTreeSet::from([HELD.to_owned()]))
+            && reach.get("c/tests/no_kit.luau") == Some(&BTreeSet::new()),
+        "a held suite starts through a closure: {reach:?}"
+    );
+    let held = held();
+    let (kept, lines) = apply_hold(&result, &held, &reach, &names, &[]);
+    assert_eq!(
+        report_lines(&kept)[0],
+        format!("{RUN_LINE} {ONLY} c/tests/no_kit.luau"),
+        "the run line keeps a held suite"
+    );
+    let left: Vec<&String> = lines.iter().filter(|l| l.starts_with(hold::LEFT_OUT)).collect();
+    assert!(
+        left.len() == 2
+            && left.iter().any(|l| l.contains(&format!("{HELD} is held")))
+            && left
+                .iter()
+                .any(|l| l.contains(&format!("{WRAPS_NAME} reaches held {HELD}"))),
+        "a left-out suite says nothing of why: {left:?}"
+    );
+    assert_eq!(
+        lines[lines.len() - 2..],
+        [held.line(), VERDICT_LANDS.to_owned()],
+        "the hold's line and verdict"
+    );
+    let (_, lines) = apply_hold(&result, &held, &reach, &names, &[KIT_PATH.to_owned()]);
+    let last = lines.last().unwrap();
+    assert!(
+        last.starts_with(VERDICT_WAITS) && last.contains(KIT_PATH),
+        "a Kit path lands beside the hold: {last}"
+    );
+    let full = f.analyze_with(&list, &[UNREAD], None);
+    let (_, lines) = apply_hold(&full, &held, &BTreeMap::new(), &names, &[]);
+    assert_eq!(
+        lines.last().unwrap(),
+        &format!("{VERDICT_WAITS}{WAITS_FULL}"),
+        "land.sh starts a refused full run"
+    );
+}
+
+#[test]
+fn hold_blockers_name_blocked_paths_and_unreadable_inputs() {
+    let f = Fixture::new();
+    let tree = Tree::new(&f.source, &f.paths);
+    let blocked = hold_blockers(
+        &tree,
+        &f.p,
+        &BTreeSet::from(["studio/context/x.py".to_owned(), LEAF.to_owned()]),
+    )
+    .unwrap();
+    assert!(
+        blocked.contains(&"studio/context/x.py".to_owned()) && !blocked.contains(&LEAF.to_owned()),
+        "{blocked:?}"
+    );
+    let blockers = hold_blockers(&tree, &f.p, &BTreeSet::from([LEAF.to_owned()])).unwrap();
+    assert_eq!(
+        blockers,
+        [unreadable_input(NUMERICS_MANIFEST), unreadable_input(SHOW_GENERATOR)],
+        "a missing manifest lets anything land"
+    );
+}
+
+#[test]
+fn the_real_show_data_is_show_data() {
+    let repo = repo();
+    let git = whichsuites::git::Git::new(std::path::Path::new(&repo));
+    let listed = git
+        .checked(&["ls-files", "--cached", "--others", "--exclude-standard"])
+        .unwrap();
+    let files: Vec<String> = listed.lines().map(str::to_owned).collect();
+    let disk = Disk::new(&repo);
+    let tree = Tree::new(&disk, &files);
+    let prefixes = show_data_prefixes(&tree, &Patterns::new().unwrap()).unwrap();
+    assert!(
+        prefixes.contains(&"studio/club/client/PreparedNumerics/".to_owned())
+            && prefixes.contains(&NUMERICS_MANIFEST.to_owned()),
+        "show data lands during a hold: {prefixes:?}"
     );
 }

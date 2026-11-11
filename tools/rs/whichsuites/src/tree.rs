@@ -12,6 +12,8 @@ pub trait Source {
     /// The file's text as Python's text mode reads it, or "" when it's absent or too large to be anything but data
     /// (`Tree.text`'s rule: larger than `MAX_SCAN_BYTES` and not a Kit module).
     fn text(&self, path: &str) -> String;
+    /// The file's bytes, for a strict read (`open(path, encoding="utf-8")`), or the OS's error.
+    fn bytes(&self, path: &str) -> std::io::Result<Vec<u8>>;
     /// The path through its symlinks, repo-relative, when it stays inside the root; else its normal form
     /// (`Tree.real`).
     fn real(&self, path: &str) -> String;
@@ -55,6 +57,11 @@ impl<'s> Tree<'s> {
             tree.by_stem.entry(stem.to_owned()).or_default().push(path.clone());
         }
         tree
+    }
+
+    /// The file's bytes (not memoised), for a strict read.
+    pub fn bytes(&self, path: &str) -> std::io::Result<Vec<u8>> {
+        self.source.bytes(path)
     }
 
     /// The file's text (memoised).

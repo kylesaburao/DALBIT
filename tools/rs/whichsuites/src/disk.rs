@@ -1,5 +1,5 @@
 //! The disk as a [`Source`]: file texts under the repo's root (`Tree.text`) and real paths through symlinks
-//! (`Tree.real`), plus the strict reads the Python makes with `open(..., encoding="utf-8")`.
+//! (`Tree.real`), and the raw bytes behind the strict reads the Python makes with `open(..., encoding="utf-8")`.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -8,7 +8,7 @@ use std::io;
 
 use crate::consts::{KIT_MODULES, MAX_SCAN_BYTES};
 use crate::py::path::{Links, PARDIR, dirname, join, normpath, realpath, relpath};
-use crate::py::text::{decode, universal_newlines};
+use crate::py::text::decode;
 use crate::tree::Source;
 
 /// The repo's files on disk.
@@ -73,6 +73,10 @@ impl Source for Disk {
         fs::read(&full).map(|bytes| decode(&bytes)).unwrap_or_default()
     }
 
+    fn bytes(&self, path: &str) -> io::Result<Vec<u8>> {
+        fs::read(join(&self.root, path))
+    }
+
     fn real(&self, path: &str) -> String {
         let full = join(&self.root, path);
         if !self.links.is_link(&full) && !self.parents(&full).iter().any(|p| self.links.is_link(p)) {
@@ -85,62 +89,4 @@ impl Source for Disk {
             resolved
         }
     }
-}
-
-/// A file read as `open(path, encoding="utf-8").read()`: Ok(None) for a byte sequence that isn't UTF-8.
-pub fn read_strict(path: &str) -> io::Result<Option<String>> {
-    let bytes = fs::read(path)?;
-    Ok(String::from_utf8(bytes).ok().map(|text| universal_newlines(&text)))
-}
-
-/// Python's errno classes for the OS errors these reads meet.
-const ERRNO_CLASSES: [(i32, &str); 4] = [
-    (2, "FileNotFoundError"),
-    (13, "PermissionError"),
-    (20, "NotADirectoryError"),
-    (21, "IsADirectoryError"),
-];
-/// The class of any other OS error.
-const OS_ERROR: &str = "OSError";
-/// What Rust appends to an OS error's text.
-const OS_ERROR_SUFFIX: &str = " (os error ";
-
-/// The `repr` Python gives an OSError, e.g. `FileNotFoundError(2, 'No such file or directory')`.
-pub fn os_error_repr(error: &io::Error) -> String {
-    let Some(code) = error.raw_os_error() else {
-        return format!("{OS_ERROR}({})", py_str_repr(&error.to_string()));
-    };
-    let class = ERRNO_CLASSES
-        .iter()
-        .find(|(n, _)| *n == code)
-        .map_or(OS_ERROR, |(_, c)| c);
-    let text = io::Error::from_raw_os_error(code).to_string();
-    let message = text.split(OS_ERROR_SUFFIX).next().unwrap_or_default();
-    format!("{class}({code}, {})", py_str_repr(message))
-}
-
-/// Python's `repr` of a str: single quotes unless it holds one and no double quote.
-pub fn py_str_repr(text: &str) -> String {
-    let quote = if text.contains('\'') && !text.contains('"') {
-        '"'
-    } else {
-        '\''
-    };
-    let mut out = String::with_capacity(text.len() + 2);
-    out.push(quote);
-    for c in text.chars() {
-        match c {
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if c == quote => {
-                out.push('\\');
-                out.push(c);
-            }
-            c => out.push(c),
-        }
-    }
-    out.push(quote);
-    out
 }

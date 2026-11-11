@@ -88,6 +88,8 @@ pub const FULL_SUITE_FILES: [&str; 8] = [
 /// Checks Kit's whole text against the numerics' hash (`EVERY_KIT_FIELD`).
 pub const EVERY_KIT_FIELD: [&str; 1] = ["club/tests/prepared_freshness.py"];
 
+/// `NUMERICS_TOOLS`.
+pub const NUMERICS_TOOLS: &str = "docs/detail-notes/45-precomputed-shows/tools";
 /// `NUMERICS_MANIFEST`.
 pub const NUMERICS_MANIFEST: &str = "docs/detail-notes/45-precomputed-shows/tools/numerics_manifest.json";
 /// `NUMERICS_DEPENDENCIES`.
