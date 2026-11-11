@@ -17,8 +17,7 @@
 --   Tonight, Week, First   the goals' and steps' ids
 --   Grant      ProfileApi.Kind's spellings the runtime reads (Daily is a milestone trigger, not a goal event)
 --   Remote, Action, Field, Attr   the retention runtime's remotes under ReplicatedStorage, the request's actions, the
---              saved section's fields and the Player attributes the WORK client reads (Work the open work goal's
---              words, WorkId its id, the GoalsConfig key, nil with none)
+--              saved section's fields and the Player attribute the WORK client reads
 --   Module     the modules and folders the runtime finds by name
 local GoalsNames = table.freeze({
 	Section = table.freeze({
@@ -61,7 +60,7 @@ local GoalsNames = table.freeze({
 	Remote = table.freeze({ Folder = "DalbitGoals", View = "View", Request = "Request" }),
 	Action = table.freeze({ Swap = "Swap", Hide = "Hide" }),
 	Field = table.freeze({ State = "state", Hidden = "hidden" }),
-	Attr = table.freeze({ Work = "GoalsWork", WorkId = "GoalsWorkId" }),
+	Attr = table.freeze({ Work = "GoalsWork" }),
 	Gui = table.freeze({ Hud = "DalbitGoals" }), -- the goals HUD's ScreenGui
 	Tab = "Goals", -- the MOON panel tab the goals draw in (MoonTabs.register)
 	Module = table.freeze({

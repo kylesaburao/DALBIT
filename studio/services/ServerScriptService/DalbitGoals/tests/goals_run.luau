@@ -62,7 +62,6 @@ type Env = {
 	view: GoalsTypes.View,
 	published: { GoalsTypes.Payload },
 	work: { string },
-	workIds: { { id: string? } },
 	said: { string },
 	at: { Player },
 	friends: { [string]: boolean | string },
@@ -84,7 +83,6 @@ local function newEnv(meals: number, roles: { string }?): Env
 		},
 		published = {},
 		work = {},
-		workIds = {},
 		said = {},
 		at = {},
 		friends = {},
@@ -129,9 +127,8 @@ local function newEnv(meals: number, roles: { string }?): Env
 		publish = function(_, payload)
 			table.insert(env.published, payload)
 		end,
-		setWork = function(_, text, id)
+		setWork = function(_, text)
 			table.insert(env.work, text)
-			table.insert(env.workIds, { id = id })
 		end,
 		spawn = function(fn)
 			fn()
@@ -435,15 +432,11 @@ test("work text: the open work goal reads words, have and need; done or none rea
 	expect(slot ~= nil, "a work goal drawn for a server")
 	local def = C.Tonight[slot.goals[1].id]
 	expect(GoalsText.work(rules, state) == string.format(C.Words.WorkText, def.words, 0, def.need), "text")
-	local _, openId = GoalsText.work(rules, state)
-	expect(openId == slot.goals[1].id, "id of the open work goal")
 	slot.done = true
-	local doneText, doneId = GoalsText.work(rules, state)
-	expect(doneText == "" and doneId == nil, "done")
+	expect(GoalsText.work(rules, state) == "", "done")
 	slot.done = false
 	state.tonight.slots[N.Slot.Work] = nil
-	local noneText, noneId = GoalsText.work(rules, state)
-	expect(noneText == "" and noneId == nil, "none")
+	expect(GoalsText.work(rules, state) == "", "none")
 	expect(#env.work >= 1, "published through setWork")
 end)
 test("pill text: steps done over total and the next step's words", function()
@@ -499,7 +492,6 @@ test("run: finishing the work goal pays its slot once and clears GoalsWork", fun
 	end
 	expect(count == 1, "the slot paid once, got " .. tostring(count))
 	expect(env.work[#env.work] == "", "GoalsWork clear")
-	expect(env.workIds[#env.workIds].id == nil, "GoalsWorkId clear with it")
 end)
 
 -- ---------------------------------------------------------------- dancing in ECLIPSE and orders
