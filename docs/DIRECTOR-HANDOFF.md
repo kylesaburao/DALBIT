@@ -28,8 +28,9 @@ holds NEEDLE, the roof and the Stadium.
   up what is mentioned for this session now."** This session finishes only: the regeneration and "regen clear"; b2's
   second-pass landing and its Towers turn if pages changed; towerfix2's regeneration, landing and Towers turn; b3's
   split and ribfill (and their Roof turn) and its four main-green fixes; my g2-musicdj landing; b4's trap, mwait, fast
-  gate, Rust which_suites and hold file (kit finishes; no seoul-core). Not started: tower interiors, the Rust seoul
-  rewrite, anything else queued below.
+  gate, Rust which_suites and hold file (kit finishes; no seoul-core). Not started: tower interiors and anything
+  else queued below. **Changed later the same evening (the user): expedite b4; all future work is based on the Rust tooling;
+  the Rust seoul rewrite starts now** (rules.md "Tooling is Rust").
 - **Next session's list (not this one):** brief 61 item 140 (the user, via gameplay c1f5c259f): "support DJ in ECLIPSE and
   HANMADANG. The light system should still somehow work with mixing." A design round with the user before any build (the
   saved shows are this side's); gameplay's blend options are in brief 61 item 140. The stadium was never ruled NPC-only
