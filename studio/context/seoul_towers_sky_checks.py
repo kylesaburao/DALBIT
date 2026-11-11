@@ -9,7 +9,8 @@ Per tower the sky module builds (sky_towers: the archive towers, and the design 
   with none; NEEDLE's design floor in its crown's room (needle_room: its finished floor, the room's top under the
   crown's roof) with none (the crown's glass is clear); SKY GATE's design pod at the crown pod's level, to its roof,
   with none;
-- the floor fits: every SkyFloor part inside the facade glass's inner face at its height (the envelope floors), or
+- the floor fits: every SkyFloor part inside the glass's inner face at its height (the envelope floors: the facade's,
+  a kit tower's skin's, seoul_towers_sky_floor.glass_in), or
   inside the pod's box (the pod; a design pod's: the box, the landing or the lobby inside the body's glass), between
   the floor slab's bottom and the room's top;
 - the pod (SKY GATE): its parts inside pod_box (the frame's POD_HALF along plan x, the slab's bottom to the room's
@@ -24,28 +25,20 @@ Per tower the sky module builds (sky_towers: the archive towers, and the design 
   doors, its shaft voids and the clear floor before the doors, its bare wall;
 - routes on a ROUTE_CELL grid over the floor (every section part standing between STAND_Z and AVATAR_H; a design
   pod's over its lobby, landing and pod): a CLEAR_PRIMARY-wide route out of the hall's mouth (a design pod's on, through
-  the door, to CLEAR_PRIMARY / 2 inside the pod); an aisle (CLEAR_AISLE) round the core to all four faces; every
-  seat and every telescope's viewer spot reachable by one avatar (Kit.House.AgentRadius, as the lobby's seats); the
+  the door, to CLEAR_PRIMARY / 2 inside the pod); an aisle (CLEAR_AISLE) round the core to all four faces; the
   widest agent that goes round (INFO);
-- seating off the glass and the walls: each lounge group and bench CLEAR_AISLE off the core, FLOAT_GAP inside the
-  guards; telescopes SCOPE_GAP apart;
-- the bar: one CounterTop, its stool Seats (an archive floor's MIN_STOOLS to BAR_STOOLS, a design floor's
-  DESIGN_STOOLS) at BAR_SEAT_Z, its BarAnchors order point on the CounterTop's top, and a NOTE when the face has no
-  room for the staff lane;
-- the seats: every Seat-flagged part one sitter's (its longer plan side under two SEAT_PITCH), as many as the bar's,
-  the lounge's and the benches' sitters, and every one a Seat (flag S); a design floor's lounge SOFA_GROUPS sofa groups;
-- the plates name every tower in view, Korean then English, no middle dot; no part takes a CITY name;
+- the empty shell (brief 60's later answers): no Seat, and no model under SkyFloor but its shell's (SHELL_MODELS) and
+  the lift's LiftLobby;
+- no part takes a CITY name;
 - parts per floor within SKY_BUDGET, and per model within the chunk cap.
 
 The suite: python3 studio/context/tests/seoul_towers_sky_test.py
 """
 import math
-import re
 
 import seoul_rows as SR
 import seoul_towers as ST
 
-HANGUL = "[가-힣]"          # a Korean row has Hangul in it
 WALL_FIELDS = ("faceX", "inward", "door1Y", "pitch", "depth", "panelD", "bayWidth")   # a Lifts row's lift wall
 
 
@@ -101,7 +94,7 @@ def check_fits(sky, view, mine, fl, tower):
                     break
             else:
                 zz = min(max(z, tower["rings"][0][0]), tower["top"])
-                glass = sky["ccw"](sky["inset"](sky["ccw"](ST.envelope(tower, zz)), sky["GLASS_IN"] + sky["GLASS_T"]))
+                glass = sky["ccw"](sky["inset"](sky["ccw"](sky["outline"](tower, zz)), sky["glass_in"](tower)))
                 if not sky["inside"](sky["ccw"](sky["inset"](glass, -tol)), (x, y)):
                     bad += 1
                     break
@@ -229,7 +222,7 @@ def _faces_reached(sky, fl, cells, x0, y0):
     return got
 
 
-def check_routes(sky, view, mine, fl, tower, scopes):
+def check_routes(sky, view, mine, fl, tower):
     key, LY = tower["key"], sky["LY"]
     cell = LY.ROUTE_CELL
     half = sky["CLEAR_PRIMARY"] / 2
@@ -248,12 +241,6 @@ def check_routes(sky, view, mine, fl, tower, scopes):
             lo = mid
         else:
             hi = mid
-    step = LY.reach(grid, x0, y0, start, LY.AGENT_R)   # one avatar steps off the aisle to a seat
-    lost_seats, seats = _lost(sky, view, [i for i in mine if SR.FLAG_SEAT in view.col(i, "flags")], step, x0, y0,
-                              LY.AGENT_R)
-    spots = [dict(c=(s["at"][0] + s["inward"][0] * sky["SCOPE_SPOT"], s["at"][1] + s["inward"][1] * sky["SCOPE_SPOT"]))
-             for s in scopes]
-    lost_spots = sum(1 for s in spots if not _near(step, x0, y0, s["c"], LY.AGENT_R + 2 * cell, cell))
     out = []
     if fl.gate:                             # on through the door: CLEAR_PRIMARY wide (its middle less half a cell)
         through = LY.reach(grid, x0, y0, start, half - cell / 2)
@@ -263,11 +250,7 @@ def check_routes(sky, view, mine, fl, tower, scopes):
     return out + [(wide, "%s sky: a %g-wide route out of the lift hall's mouth" % (key, sky["CLEAR_PRIMARY"])),
             (len(faces) == 4, "%s sky: a %g aisle round the core reaches its faces %s"
              % (key, sky["CLEAR_AISLE"], sorted(faces))),
-            (True, "INFO %s sky: the widest agent round the core is %.1f studs" % (key, 2 * lo)),
-            (seats > 0 and lost_seats == 0, "%s sky: %d of %d seats reachable (Kit.House.AgentRadius)"
-             % (key, seats - lost_seats, seats)),
-            (len(spots) > 0 and lost_spots == 0, "%s sky: %d of %d telescopes' viewer spots reachable (AgentRadius)"
-             % (key, len(spots) - lost_spots, len(spots)))]
+            (True, "INFO %s sky: the widest agent round the core is %.1f studs" % (key, 2 * lo))]
 
 
 def _grid(sky, view, fl, radius_max):
@@ -295,132 +278,21 @@ def _near(cells, x0, y0, p, reach, cell):
                for a in range(ci - span, ci + span + 1) for b in range(cj - span, cj + span + 1))
 
 
-def _lost(sky, view, seats, walk, x0, y0, aisle):
-    cell = sky["LY"].ROUTE_CELL
-    lost = 0
-    for i in seats:
-        a = view.aabb(i)
-        reach = max(a[3] - a[0], a[4] - a[1]) / 2 + aisle + 2 * cell
-        if not _near(walk, x0, y0, ((a[0] + a[3]) / 2, (a[1] + a[4]) / 2), reach, cell):
-            lost += 1
-    return lost, len(seats)
-
-
-def _groups(sky, view, mine, roles):
-    """sourceId -> plan corner points of the parts of each house object of the roles."""
-    out = {}
-    for i in mine:
-        m = view.col(i, "meta")
-        if m == 0:
-            continue
-        sid = view.metas[m - 1][0]
-        if any(sid.split(".")[2] == r for r in roles):
-            out.setdefault(sid, []).extend((p[0], p[1]) for p in view.corners(i))
-    return out
-
-
-def check_floating(sky, view, mine, fl, tower, scopes):
-    R = sky["ROLE"]
-    groups = _groups(sky, view, mine, (R["lounge"], R["bench"]))
-    core = sky["ccw"](sky["_rect_poly"](fl.core_rect()))
-    worst_core, worst_glass = math.inf, math.inf
-    for pts in groups.values():
-        foot = sky["ccw"](sky["hull"](pts))
-        worst_core = min(worst_core, sky["_poly_gap"](foot, core))
-        worst_glass = min(worst_glass, min(-_signed(fl.deck, p) for p in foot))
-    gaps = [math.hypot(a["at"][0] - b["at"][0], a["at"][1] - b["at"][1]) for k, a in enumerate(scopes)
-            for b in scopes[k + 1:]]
-    tol = sky["TOL"]
-    return [(len(groups) >= 1 and worst_core >= sky["CLEAR_AISLE"] - tol and worst_glass >= sky["FLOAT_GAP"] - tol,
-             "%s sky: %d lounge and bench groups floating, at least %.2f off the core (CLEAR_AISLE %g) and %.2f inside "
-             "the guards (FLOAT_GAP %g)" % (tower["key"], len(groups), worst_core, sky["CLEAR_AISLE"], worst_glass,
-                                            sky["FLOAT_GAP"])),
-            (min(gaps, default=math.inf) >= sky["SCOPE_GAP"] - tol,
-             "%s sky: %d telescopes at least %.2f apart (SCOPE_GAP %.2f)"
-             % (tower["key"], len(scopes), min(gaps, default=0.0), sky["SCOPE_GAP"]))]
-
-
-def _signed(poly, p):
-    """Negative inside a convex CCW polygon: minus the distance to its boundary."""
-    d = min(_seg_dist(p, poly[k], poly[(k + 1) % len(poly)]) for k in range(len(poly)))
-    inside = all((poly[(k + 1) % len(poly)][0] - poly[k][0]) * (p[1] - poly[k][1])
-                 - (poly[(k + 1) % len(poly)][1] - poly[k][1]) * (p[0] - poly[k][0]) >= 0 for k in range(len(poly)))
-    return -d if inside else d
-
-
-def _seg_dist(p, a, b):
-    ab = (b[0] - a[0], b[1] - a[1])
-    den = max(ab[0] * ab[0] + ab[1] * ab[1], 1e-12)
-    t = max(0.0, min(1.0, ((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / den))
-    return math.hypot(p[0] - a[0] - ab[0] * t, p[1] - a[1] - ab[1] * t)
-
-
-def check_bar(sky, view, mine, fl, tower, info, anchors):
-    key = tower["key"]
-    tops = [i for i in mine if view.names.get(i) == sky["N_COUNTER_TOP"]]
-    stools = [i for i in mine if SR.FLAG_SEAT in view.col(i, "flags") and abs(view.aabb(i)[5] - (fl.z +
-              sky["BAR_SEAT_Z"])) < sky["TOL"]]
-    a = anchors.get(key)
-    on_top = False
-    if len(tops) == 1 and a is not None:
-        box = view.aabb(tops[0])
-        o = a["orderPoint"]
-        on_top = box[0] <= o["x"] <= box[3] and box[1] <= o["y"] <= box[4] and abs(o["z"] - box[5]) < sky["TOL"]
-    n = info.get("stools", sky["BAR_STOOLS"])
-    lo, hi = sky["DESIGN_STOOLS"] if fl.design else (sky["MIN_STOOLS"], sky["BAR_STOOLS"])
-    seats_ok = a is not None and len(a["seats"]) == n and len(a["lounge"]["seats"]) > 0
-    out = [(len(tops) == 1 and len(stools) == n and lo <= n <= hi and on_top and seats_ok,
-            "%s sky bar on its %s face: one %s, %d stool Seats at BAR_SEAT_Z %g, the order point on its top, "
-            "%s's anchors" % (key, info.get("barFace"), sky["N_COUNTER_TOP"], len(stools), sky["BAR_SEAT_Z"],
-                              a["key"] if a is not None else "no"))]
-    if not info.get("staffLane", True):
-        out.append((True, "NOTE %s sky bar: the %s face is %.2f deep, short of the staff lane's %.2f: the counter "
-                    "stands "
-                    "at the back bar (a wall bar)" % (key, info.get("barFace"), fl.depth(info.get("barFace")),
-                                                       sky["bar_need"](True) + sky["CLEAR_AISLE"])))
-    return out
-
-
-def check_seats(sky, view, mine, fl, tower, info, anchors):
-    """Every Seat one sitter's; as many as the bar's, the lounge's and the benches' sitters; a design lounge's groups."""
-    key, R = tower["key"], sky["ROLE"]
+def check_empty(sky, view, mine, sky_model, tower):
+    """The empty shell: no Seat, and no model under SkyFloor but its shell's and the lift's."""
     seats = [i for i in mine if SR.FLAG_SEAT in view.col(i, "flags")]
-    wide = sum(1 for i in seats if max(view.col(i, "sx"), view.col(i, "sy")) >= 2 * sky["SEAT_PITCH"])
-    bench_seats = sum(1 for i in mine if SR.FLAG_SEAT in view.col(i, "flags") and _role(view, i) == R["bench"])
-    a = anchors.get(key)
-    want = (len(a["seats"]) + len(a["lounge"]["seats"]) if a is not None else 0) + bench_seats
-    named = [i for i in mine if view.names.get(i) == sky["N"]["seat"]]
-    out = [(len(seats) > 0 and wide == 0 and len(seats) == want and sorted(named) == sorted(seats),
-            "%s sky: %d Seats (flag %s), one sitter each (%d too wide): %d bar, %d lounge, %d bench"
-            % (key, len(seats), SR.FLAG_SEAT, wide, len(a["seats"]) if a is not None else 0,
-               len(a["lounge"]["seats"]) if a is not None else 0, bench_seats))]
-    if fl.design:
-        groups = len(_groups(sky, view, mine, (R["lounge"],)))
-        lo, hi = sky["SOFA_GROUPS"]
-        out.append((lo <= groups <= hi, "%s sky: %d lounge sofa groups (%d to %d)" % (key, groups, lo, hi)))
-    return out
+    MCOL = sky["LY"].MCOL
+    allowed = set(sky["SHELL_MODELS"]) | {sky["LY"].M_LIFT}
+    names = sorted({view.models[m - 1][MCOL["name"]] for m in range(1, len(view.models) + 1)
+                    if view.models[m - 1][MCOL["parent"]] == sky_model} - allowed)
+    return [(len(seats) == 0 and len(names) == 0,
+             "%s sky: an empty shell, %d Seats and no other models (%s)" % (tower["key"], len(seats), names))]
 
 
-def _role(view, i):
-    m = view.col(i, "meta")
-    return "" if m == 0 else view.metas[m - 1][0].split(".")[2]
-
-
-def check_names(sky, ctx, view, mine, fl, tower, towers):
+def check_names(sky, view, mine, tower):
     reserved = set(ST.CITY["features"]) | {ST.CITY["panel"], ST.CITY["person"]}
     bad = sorted({view.names[i] for i in mine if view.names.get(i) in reserved})
-    signs = [s for s in view.signs if s[0] in mine]
-    dot = any(SR.MIDDLE_DOT in s[2] for s in signs)
-    hangul = [bool(re.search(HANGUL, s[2])) for s in signs]
-    paired = len(signs) % 2 == 0 and all(hangul[k] and not hangul[k + 1] for k in range(0, len(signs), 2))
-    named = {n for s in signs for n in s[2].split(sky["NAME_JOIN"])}
-    view = sky["towers_in_view"](ctx, fl, towers)
-    want = {x[2] for x in view} | {x[1] for x in view}
-    missing = sorted(want - named)
-    return [(not bad, "%s sky: no part takes a CITY name%s" % (tower["key"], " (%s)" % bad if bad else "")),
-            (len(signs) > 0 and not dot and paired and not missing,
-             "%s sky: %d plate rows, Korean then English, no middle dot, every tower in view named%s"
-             % (tower["key"], len(signs), " (missing %s)" % missing if missing else ""))]
+    return [(not bad, "%s sky: no part takes a CITY name%s" % (tower["key"], " (%s)" % bad if bad else ""))]
 
 
 def check_counts(sky, view, mine, tower):
@@ -435,11 +307,10 @@ def check_counts(sky, view, mine, tower):
 
 def checks(ctx, tables, sky):
     view = sky["LY"].View(tables)
-    floors, lifts, bands = _info(sky, ctx, tables)
-    anchors = tables.get(sky["KEY_ANCHORS"], {})
+    _, lifts, bands = _info(sky, ctx, tables)
     towers = ST.tower_records(ctx)
     out = []
-    for tower in sky["sky_towers"](towers):   # every tower stays in view (towers_in_view's towers)
+    for tower in sky["sky_towers"](towers):
         key = tower["key"]
         fl = sky["Floor"](ctx, tower)
         sky_model = view.model_named(sky["M_SKY"], view.model_named(key, 0))
@@ -447,7 +318,6 @@ def checks(ctx, tables, sky):
             out.append((False, "%s: no %s model" % (key, sky["M_SKY"])))
             continue
         mine = set(view.under(sky_model))
-        scopes = sky["scope_spots"](fl, sky["towers_in_view"](ctx, fl, towers))
         out += check_level(sky, ctx, fl, tower, bands)
         out += check_fits(sky, view, mine, fl, tower)
         if fl.gate:
@@ -455,10 +325,8 @@ def checks(ctx, tables, sky):
         elif fl.kind == sky["KIND_POD"]:
             out += check_pod(sky, ctx, view, mine, fl)
         out += check_lift(sky, view, sky_model, fl, tower, lifts)
-        out += check_routes(sky, view, mine, fl, tower, scopes)
-        out += check_floating(sky, view, mine, fl, tower, scopes)
-        out += check_bar(sky, view, mine, fl, tower, floors.get(key, {}), anchors)
-        out += check_seats(sky, view, mine, fl, tower, floors.get(key, {}), anchors)
-        out += check_names(sky, ctx, view, mine, fl, tower, towers)
+        out += check_routes(sky, view, mine, fl, tower)
+        out += check_empty(sky, view, mine, sky_model, tower)
+        out += check_names(sky, view, mine, tower)
         out += check_counts(sky, view, mine, tower)
     return out

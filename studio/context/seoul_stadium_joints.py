@@ -23,7 +23,8 @@ from seoul_stadium.joints_at, by the towers' data):
   angles. The drum's arch springs from those towers' joint edges (seoul_stadium_drum.Arch), not from these.
 - the end screens (screens, answer 106 and Q-T4): each terrace end's arc between its inner and outer points, grown
   out to the bay lines either side (so no louvre slot beside it stays open), from the terrace's floor to the wall's
-  ring beam in the glazing line. The drum builds them.
+  ring beam in the glazing line. The drum builds them. A kit tower's joint names no ends (its terrace stands on the
+  collar's top, the drum's top, brief 60): it has no screens, and screens() prints NO_SCREENS_NOTE for it.
 
 API
 - region(deg), clear_region(deg) and outside_region(deg) -> Region: half-planes (a, b, c), the points with
@@ -91,6 +92,8 @@ MAX_LISTED = 5
 # the section's names this module reads
 SOURCE_ID = "source_id"                                   # seoul_rows.reader's meta field
 PLAN_DOOR_H = "DOOR_H"                                    # Plan.DOOR_H, the house's door height (studs)
+NO_SCREENS_NOTE = ("NOTE seoul_stadium_joints: %s's joint names no terrace ends (a kit tower's terrace is on the "
+                   "collar's top): no end screens there")
 
 
 class Concourse(NamedTuple):
@@ -246,8 +249,11 @@ def arch_springs(ctx: Any) -> dict[str, float]:
 
 def screens(ctx: Any) -> list[Screen]:
     out: list[Screen] = []
-    for key, deg, _, record in facade.joints_at(ctx):
+    for key, deg, name, record in facade.joints_at(ctx):
         terrace = record[facade.J_TERRACE]
+        if facade.T_ENDS not in terrace:
+            print(NO_SCREENS_NOTE % name)
+            continue
         z0 = terrace[facade.T_Z] / ctx.studs(1.0)
         for end in terrace[facade.T_ENDS]:
             offs = [facade.wrap(facade.archive_angle(ctx, end[f]) - deg) for f in (facade.E_INNER, facade.E_OUTER)]

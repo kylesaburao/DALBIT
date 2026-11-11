@@ -1,54 +1,62 @@
 #!/usr/bin/env python3
-"""The foot ring's terrace and its door, their plan (brief 42, s4; answers 96 to 98, 104 to
-107 and 117): pure Python on ctx, the tower record and the lobby's plan (seoul_towers_lobby_design_plan.design_plan),
-with no rows. seoul_towers_terrace builds from it and seoul_towers_terrace_checks checks against it.
+"""The terrace on the collar's top, its plan (brief 60's later answers: "Rebuild on the collar top"; answers 96 to 98,
+105 to 107 and 117 kept): pure Python on the ledge (seoul_towers_terrace_ledge.Ledge), the tower's TerraceSite and the
+lift layout, with no rows, plus the glue that makes a tower's ledge from ctx (ledge_of) and finds its site (site_of).
+seoul_towers_terrace builds from it and seoul_towers_terrace_checks checks against it.
 
-The terrace is the ring's roof at TERRACE_Z, a horseshoe TERRACE_OUT out from the tower's base line that skips the drum
-side and ends at the end line (the drum's outer line moved PLANTER_W out, answer 106). Answer 105's bands, from the
-base line out: GLASS_CLEAR, the bays (BAYS_W: shrub beds, trees, benches, bollards), the walk (WALK_W), the planter
-strip (PLANTER_BAND) and the guard (GUARD_W). The walk's clear width is WALK_W and a route cell's diagonal more: the
-bays' pieces stop WALK_KERB short of it and the planter strip's body stands PLANTER_SET into its band. Both ends stop
-TRIM short of the end line: s2's end screen stands in SCREEN_SLOT there, and nothing of the terrace does. Every piece
-keeps RIG_GAP off s3's rig envelopes that reach the terrace (answer 117): the guard and the planter strip break round
-one, the rest step aside.
+The ledge is COLLAR_PROUD wide at the collar's top (the joint's terrace z), from the shaft's face out to the collar's
+edge, round the tower from one end ray to the other the far way from the drum (the ledge module has the ends' rule:
+the roof's headroom). Answer 105's bands, from the face out: GLASS_CLEAR, the bays (BAYS_W: shrub beds, trees,
+benches, bollards), the walk (WALK_W: what the ledge leaves after the other bands), the planter strip (PLANTER_BAND)
+and the guard (GUARD_W). The walk's clear width is WALK_W and a route cell's diagonal more: the bays' pieces stop
+WALK_KERB short of it and the planter strip's body stands PLANTER_SET into its band. At each end the guard returns
+along the end's ray to the face, with an end planter inside it across the ledge; the bands' pieces stop TRIM (the
+return and the end planter) from the ray. Every piece keeps RIG_GAP off s3's rig envelopes that reach the terrace's
+storey (answer 117): the guard and the planter strip break round one, the rest step aside.
 
-The glass door onto the terrace (answer 97) stands in the facade facet the lift hall faces (its plan x side), in the
-terrace hall (seoul_towers_terrace_stair).
+The glass doors onto the ledge (answer 97) stand in the shaft's face where the tower's TerraceSite puts them; the
+tower's skin takes their cuts (the Terraces row's doors). The hall inside, at the ledge's z, is
+seoul_towers_terrace_hall's.
 
-API (plan studs; frames are the lobby's TowerFrame: u along the axis away from the drum, v across)
-    bands() -> {name: (o0, o1)}: answer 105's bands, studs out from the base line
-    walk_clear() -> (o0, o1): the walk's clear width (the bays' pieces stop WALK_KERB short of the walk, the planter
-        strip's body PLANTER_SET into its band), so the route grid follows a CLEAR_PRIMARY walk round any facet
-    walk_mid() -> o: its middle; planter_span() -> (o0, o1): the planter strip's body
-    band_poly(plan, o0, o1) -> [quad]: the band o0..o1 out from the base as a convex quad per base facet, those across
-        the terrace's ends trimmed (trim), those past them left out
-    end_cuts(plan) -> [(nrm, c)]: per terrace end (Terraces' ends' order) the half-plane nrm . q >= c the terrace
-        keeps, TRIM toward the tower from the end line's segment there
-    trim(plan, poly, depth=TRIM) -> poly or []: poly cut by the nearer end's half-plane (moved depth from the end line)
-    chain_runs(plan, o, keep_out, half) -> [[points]]: the open chain o out from the base, trimmed at both ends and
-        broken where it passes within half + RIG_GAP of a keep-out polygon; each run a list of plan points
-    keep_outs(plan, site) -> [polygon]: s3's rig envelopes reaching the terrace's storey (TERRACE_Z to TERRACE_TOP),
-        each moved RIG_GAP out
-    door(ctx, tower) -> {x, y, tx, ty, nx, ny, width, z0, z1, facet}: the Terraces row's door (door_row of door_spot),
-        for the facade's cut, from ctx and the tower record alone
-    door_spot(tower, plan, lay) -> {at, t, n, facet, width, z0, z1, lane}: the glass door onto the terrace, centred on
-        the facade facet (the glass line at TERRACE_Z) the lift hall's mouth faces, facet its 0-based index in
-        seoul_towers.envelope's order (envelope_facet); lane its CLEAR_PRIMARY wide path across the bays to the walk
-    door_lean(tower, spot, z, reach) -> studs: how far in from the door's line the facade's glass line stands at z,
-        the most at the door's middle and reach either side along it (0 where the glass stands at or out of it: a facet
-        leaning in over the door)
-    glass_line(tower, z=TERRACE_Z), envelope_facet(tower, k): the facade's glass line at z (CCW) and its facet k's
-        index in the envelope's own order
-    door_row(spot) -> the Terraces row's door of a door_spot
-    features(plan, spot, keep, glass) -> {trees, benches, bollards, beds}: trees [(p, t)] every TREE_STEP along the
-        bays' middle with the door (spot: door_spot's) midway between two; benches [(p, t, n)] (their front's middle,
-        tangent and the way sitters face) in BENCHES_MAX gaps at most, BENCHES_MIN at least, each CLEAR_AISLE or more
-        off glass (glass_line's); bollards [p] in the other gaps; beds [quad] filling each facet's
-        bays round them
-    the hall and the stair: seoul_towers_terrace_stair's
+API (plan studs; led a Ledge)
+    bands() -> {name: (o0, o1)}: answer 105's bands, studs out from the face
+    walk_clear() -> (o0, o1): the walk's clear width; walk_mid() -> o: its middle; planter_span() -> (o0, o1): the
+        planter strip's body
+    end_cuts(led, depth=TRIM) -> [(nrm, c)]: per end the half-plane nrm . q >= c that keeps what stands depth or more
+        into the ledge from the end's ray
+    trim(led, poly, depth=TRIM) -> poly or []: poly cut by the half-plane of each end whose zone (Ledge.near) holds its
+        middle
+    terrace_chain(led, o, depth=TRIM) -> [points]: the face moved o out, between the ends, depth in from each ray
+    chain_runs(led, o, keep_out, half, depth=TRIM) -> [[points]]: terrace_chain broken where it passes within half +
+        RIG_GAP of a keep-out polygon
+    rail_runs(led, keep_out) -> [[points]]: the guard's centre line (Ledge.rail: along end 0's ray from the face, round
+        the collar's edge, back along end 1's ray to the face) broken round the keep-outs
+    end_planters(led) -> [quad]: per end the end planter's plan, across the ledge inside the return
+    keep_outs(led, site) -> [polygon]: s3's rig envelopes reaching the terrace's storey (z to terrace_top), each moved
+        RIG_GAP out
+    terrace_top(led) -> z: the terrace's storey's top, one FLOOR up; hall_zc(z), hall_top(z): the hall's ceiling and
+        its slab's top one storey over a floor at z (the lobby's rule: ZC and TOP_GLASS under LOBBY_TOP)
+    door_spot(led, door) -> {at, t, n, facet, width, z0, z1, lane}: a TerraceDoor on the face: facet its face edge
+        (0-based, the face's order), t along it, n out, lane its CLEAR_PRIMARY wide path across the bays to the walk
+    door_row(spot) -> the Terraces row's door {x, y, tx, ty, nx, ny, width, z0, z1, facet, cut}: cut the skin's world
+        rect {ax, ay, bx, by, z0, z1}: the opening and its frame (the jambs FIN2_W each side, the head HEAD_H over)
+    features(led, spots, keep) -> {trees, benches, bollards, beds}: trees [(p, t)] every TREE_STEP along the bays'
+        middle with the first door midway between two; benches [(p, t, n)] in BENCHES_MAX gaps at most, BENCHES_MIN at
+        least, each CLEAR_AISLE or more off the skin's glass (glass_line) and FLOAT_GAP off the face; bollards [p] in
+        the other gaps; beds [quad] filling each facet's bays round them
+    glass_line(led) -> polygon: the skin's glass, the face moved the kit's GLASS_SET in
+    footprints(fe) -> [(kind, polygon)]
+    ledge_of(ctx, tower, plan) -> Ledge: the tower's ledge: z the joint's terrace z (seoul_towers_joint's T_Z), the
+        face the tower's base ring (plan's base), the collar's edge the kit's (collar_outline), the bearing and the
+        joint's half angle the lobby plan's, the roof's underside roof_underside's
+    roof_underside(ctx) -> underside(p): seoul_roof's shell height at p less depth_max, None outside its plan
+    site_of(ctx, tower, led, lay) -> TerraceSite: the tower module's terrace_site(ctx) (SITE_MODULES, SITE_FN) when it
+        has one, else seoul_towers_terrace_ledge.default_site from the lift hall's mouth (a NOTE line says so)
 
 The suite: python3 studio/context/tests/seoul_towers_terrace_test.py
 """
+import importlib
+import importlib.util
 import math
 import sys
 from pathlib import Path
@@ -56,42 +64,39 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "gates"))
-import seoul_towers as ST  # noqa: E402
+import seoul_towerkit_values as KV  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_joint as TJ  # noqa: E402
 import seoul_towers_lobby as L  # noqa: E402
 import seoul_towers_lobby_design_plan as DP  # noqa: E402
 import seoul_towers_sky as SKY  # noqa: E402
+import seoul_towers_terrace_ledge as LG  # noqa: E402
 from seoul_towers_layout import (  # noqa: E402
-    CLEAR_AISLE, CLEAR_PRIMARY, DOOR_H, ENTRANCE_W, EPS, FLOOR, GLASS_IN, SET, TOP_GLASS, WAINSCOT_H, ZC,
-    Chain, area, ccw, clip, inside, seg_dist, vdot, vlen, vsub, vunit)
-from seoul_towers_lift import lift_layout  # noqa: E402
+    CLEAR_AISLE, CLEAR_PRIMARY, DOOR_H, ENTRANCE_W, FIN2_W, FLOOR, LOBBY_TOP, SET, TOP_GLASS, WAINSCOT_H, ZC,
+    Chain, ccw, clip, inside, seg_dist, vdot, vlen, vsub, vunit)
 
 SG = SKY.SG                    # the Sky Garden's plan values (skygarden_plan.py), as the sky floors read them
 
 # ---------------------------------------------------------------------------------------------------- answer 105
-GLASS_CLEAR = 1.0              # 1 stud clear of the tower's glass
+GLASS_CLEAR = 1.0              # 1 stud clear of the tower's face
 BAYS_W = 6.0                   # planting bays and benches
-WALK_W = 12.0                  # the walk
 PLANTER_BAND = TJ.PLANTER_W    # the planter strip: a planter's width (answers 105 and 106)
 GUARD_W = SG["GUARD"]          # the guard: the Sky Garden's stone shoe, a riser wide (answer 105's 1 stud)
-TERRACE_Z = TJ.TERRACE_Z
-TERRACE_TOP = TERRACE_Z + FLOOR          # the terrace's storey: up to the next floor line
+LEDGE_W = KV.COLLAR_PROUD      # the ledge: the collar's proud (brief 60's later answers: a 25-wide ledge)
+WALK_W = LEDGE_W - (GLASS_CLEAR + BAYS_W + PLANTER_BAND + GUARD_W)   # the walk: what the ledge leaves
 
 # ---------------------------------------------------------------------------------------------------- house values
 SHOE_H = SG["DECK_RISE"]                 # the Sky Garden's guard (answer 98: waist-high glass like the house's)
 GUARD_GLASS, GUARD_RAIL, GUARD_RAIL_H, GUARD_H = SG["GUARD_GLASS"], SG["GUARD_RAIL"], SG["GUARD_RAIL_H"], SG["GUARD_H"]
-RISER, TREAD, STAIR_W = SG["RISER"], SG["TREAD"], SG["STAIR_W"]   # the Sky Garden's stairs
 BENCH, BOLLARD = SG["BENCH"], SG["BOLLARD"]
 PLANTER_H = WAINSCOT_H                   # the lobby's planters' height
 PLANTER_RIM = L.PLANTER_RIM
 TREE_POT = L.PLANTER                     # a planter tree's pot
-FLOOR_IN = SKY.FLOOR_IN                  # a floor inside the facade's glass: the sky floors'
 FLOAT_GAP = SKY.FLOAT_GAP                # floor round a floating piece where no one needs to pass
 
 # ---------------------------------------------------------------------------------------------------- decisions
-SCREEN_SLOT = DP.end_glazing()           # s2's end screen (answer 106): as deep as the end runs' glazing under it
-TRIM = SCREEN_SLOT + DP.END_GAP          # the terrace's pieces stop this far from the end line
+TRIM = GUARD_W + PLANTER_BAND            # the bands' pieces stop this far from an end's ray: the return and the end
+                                         # planter inside it
 RIG_GAP = GUARD_W                        # answer 117: clear round a rig envelope, too narrow for a player to pass
 NEAR_MARGIN = 1e-6                       # chain_runs measures a sample within half and this of a keep-out's box
 SHRUB_H = GUARD_H - PLANTER_H            # the planting's foliage over its planter: level with the guard's rail
@@ -103,22 +108,20 @@ WALK_KERB = (BAYS_W - TREE_POT) / 2     # the bays' standing pieces stop this sh
 PLANTER_SET = DP.DESIGN_ROUTE_CELL       # the planter strip's walk face this far into its band: a paved margin
 BOLLARD_STRIP = 2 * BOLLARD["set"]       # the beds stop this short of the walk; the bollards stand in it
 BED_MIN = TREE_POT                       # no bed shorter than a planter tree's pot
-END_CLEAR = CLEAR_AISLE                  # trees, benches and bollards keep this off the terrace's ends
-TREAD_T = RISER / 2                      # an open stair: each tread half a riser thick, open between
-SPINE_W = GUARD_W                        # the stair's spine wall between its flights
-GUARD_T = GUARD_RAIL                     # a stair guard's strip: its rail's width, the glass centred under it
-LANDING = STAIR_W                        # the stair's landing: a flight wide deep
-STAIR_STEP = TREAD                       # the stair's placement search step
-HALL_ZC = ZC + FLOOR                     # the hall's ceiling: the lobby's rule one storey up
-HALL_TOP = TOP_GLASS + FLOOR
+END_CLEAR = CLEAR_AISLE                  # trees, benches and bollards keep this off the terrace's end cuts
+HALL_H = FLOOR - (LOBBY_TOP - ZC)        # the hall's ceiling over its floor: the lobby's, one storey up
+HALL_SLAB_TOP = FLOOR - (LOBBY_TOP - TOP_GLASS)   # and its slab's top
 DOOR_LEAVES = 2                          # the door's leaves, parked inside the glass beside it (the street door's)
+SITE_FN = "terrace_site"                 # a tower module's TerraceSite provider: terrace_site(ctx) -> TerraceSite
+SITE_MODULES = {KV.TOWER_GUST: "seoul_tower_gust", KV.TOWER_NEEDLE: "seoul_tower_needle",
+                KV.TOWER_SKYGATE: "seoul_tower_skygate"}   # kit.md's tower modules
 
 # ---------------------------------------------------------------------------------------------------- names
 BAND_BAYS, BAND_WALK, BAND_PLANTER, BAND_GUARD = "bays", "walk", "planter", "guard"
 TREES, BENCHES, BOLLARDS, BEDS = "trees", "benches", "bollards", "beds"
 
-if abs(GLASS_CLEAR + BAYS_W + WALK_W + PLANTER_BAND + GUARD_W - TJ.TERRACE_OUT) > EPS or WALK_W < CLEAR_PRIMARY:
-    raise ValueError("seoul_towers_terrace_plan: answer 105's bands don't make TERRACE_OUT with a primary walk")
+if WALK_W < CLEAR_PRIMARY:
+    raise ValueError("seoul_towers_terrace_plan: answer 105's bands leave the ledge no primary walk")
 # The walk's clear width runs WALK_KERB + PLANTER_SET over WALK_W: at least a route cell's diagonal, so the route grid
 # (DESIGN_ROUTE_CELL, 4-connected) follows a CLEAR_PRIMARY walk round a facet at any bearing.
 if WALK_KERB + PLANTER_SET < DP.DESIGN_ROUTE_CELL * math.sqrt(2) + 2 * SET or WALK_KERB < 0:
@@ -135,58 +138,52 @@ def bands():
 
 
 def walk_clear():
-    """(o0, o1): the walk's clear width, studs out from the base line: from the bays' pieces' line (WALK_KERB inside
-    the bays) to the planter strip's walk face (PLANTER_SET into its band)."""
+    """(o0, o1): the walk's clear width, studs out from the face: from the bays' pieces' line (WALK_KERB inside the
+    bays) to the planter strip's walk face (PLANTER_SET into its band)."""
     return bands()[BAND_BAYS][1] - WALK_KERB, bands()[BAND_PLANTER][0] + PLANTER_SET
 
 
 def walk_mid():
-    """The walk's clear width's middle, studs out from the base line: where a route along the walk runs."""
+    """The walk's clear width's middle, studs out from the face: where a route along the walk runs."""
     return sum(walk_clear()) / 2
 
 
 def planter_span():
-    """(o0, o1): the planter strip's body, studs out from the base line."""
+    """(o0, o1): the planter strip's body, studs out from the face."""
     return bands()[BAND_PLANTER][0] + PLANTER_SET, bands()[BAND_PLANTER][1]
 
 
+def terrace_top(led):
+    return led.z + FLOOR
+
+
+def hall_zc(z):
+    return z + HALL_H
+
+
+def hall_top(z):
+    return z + HALL_SLAB_TOP
+
+
 # ---------------------------------------------------------------------------------------------------- the ends
-def end_cuts(plan):
-    ends = plan["joint"][TJ.J_TERRACE][TJ.T_ENDS]
-    return [DP.end_cut(plan, [e[TJ.E_INNER], e[TJ.E_OUTER], _mid([e[TJ.E_INNER], e[TJ.E_OUTER]])], TRIM)
-            for e in ends]
+def end_cuts(led, depth=TRIM):
+    return [led.cut(k, depth) for k in range(len(led.ends))]
 
 
 def _mid(poly):
     return (sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly))
 
 
-def _nearer_end(plan, p):
-    ends = plan["joint"][TJ.J_TERRACE][TJ.T_ENDS]
-    return min(range(len(ends)), key=lambda k: vlen(vsub(_mid([ends[k][TJ.E_INNER], ends[k][TJ.E_OUTER]]), p)))
-
-
-def trim(plan, poly, depth=TRIM):
-    nrm, c = end_cuts(plan)[_nearer_end(plan, _mid(poly))]
-    c += depth - TRIM
-    if all(vdot(nrm, p) >= c for p in poly):
-        return poly
-    return clip(ccw(poly), nrm, c)
-
-
-def band_poly(plan, o0, o1):
-    base = plan["base"]
-    a, b = DL.offset(base, o0), DL.offset(base, o1)
-    n = len(base)
-    out = []
-    for k in range(n):
-        quad = ccw([a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]])
-        if all(DL.inside(plan["end_line"], p) for p in quad):
+def trim(led, poly, depth=TRIM):
+    for k in range(len(led.ends)):
+        if not led.near(k, _mid(poly)):
             continue
-        piece = trim(plan, quad)
-        if len(piece) >= 3:
-            out.append(ccw(piece))
-    return out
+        nrm, c = led.cut(k, depth)
+        if any(vdot(nrm, p) < c for p in poly):
+            poly = clip(ccw(poly), nrm, c)
+            if len(poly) < 3:
+                return []
+    return poly
 
 
 def _cut_chain(chain, nrm, c, at_start):
@@ -204,18 +201,15 @@ def _cut_chain(chain, nrm, c, at_start):
     raise ValueError("seoul_towers_terrace_plan: a terrace chain lies past its end")
 
 
-def _terrace_chain(plan, o):
-    """The open chain o out from the base on the terrace's side of the end line, trimmed at both ends."""
-    far = DL.split(DL.offset(plan["base"], o), plan["end_line"])[0]
-    cuts = end_cuts(plan)
-    first, last = _nearer_end(plan, far[0]), _nearer_end(plan, far[-1])
-    far = _cut_chain(far, *cuts[first], True)
-    return _cut_chain(far, *cuts[last], False)
+def terrace_chain(led, o, depth=TRIM):
+    """The open chain o out from the face between the ends, depth in from each end's ray."""
+    cuts = end_cuts(led, depth)
+    far = _cut_chain(led.chain(o), *cuts[0], True)
+    return _cut_chain(far, *cuts[1], False)
 
 
-def chain_runs(plan, o, keep_out, half):
-    """The trimmed chain o out, broken round the keep-outs: [[points]], each run clear of every keep-out by half."""
-    chain = Chain(_terrace_chain(plan, o))
+def _broken(chain, keep_out, half):
+    """An open chain broken where it passes within half of a keep-out polygon: [[points]]."""
     samples = _samples(chain)
     points = [chain.point(s)[0] for s in samples]
     blocked = []
@@ -237,6 +231,22 @@ def chain_runs(plan, o, keep_out, half):
     return runs
 
 
+def chain_runs(led, o, keep_out, half, depth=TRIM):
+    return _broken(Chain(terrace_chain(led, o, depth)), keep_out, half)
+
+
+def rail_runs(led, keep_out):
+    return _broken(Chain(led.rail(GUARD_W / 2)), keep_out, GUARD_W / 2)
+
+
+def end_planters(led):
+    """Per end, the end planter across the ledge: from GLASS_CLEAR out to the guard's band, between the return's
+    inner face (GUARD_W in from the ray) and TRIM in."""
+    o0, o1 = GLASS_CLEAR, bands()[BAND_GUARD][0]
+    return [ccw([led.across(k, GUARD_W, o0), led.across(k, GUARD_W, o1), led.across(k, TRIM, o1),
+                 led.across(k, TRIM, o0)]) for k in range(len(led.ends))]
+
+
 def _samples(chain):
     n = max(2, int(chain.length / SET) + 1)
     return [chain.length * i / (n - 1) for i in range(n)]
@@ -248,10 +258,10 @@ def _dist_poly(p, poly):
     return min(seg_dist(p, poly[k], poly[(k + 1) % len(poly)]) for k in range(len(poly)))
 
 
-def keep_outs(plan, site):
+def keep_outs(led, site):
     out = []
     for e in site[DP.RIG]:
-        if e["z1"] > TERRACE_Z and e["z0"] < TERRACE_TOP:
+        if e["z1"] > led.z and e["z0"] < terrace_top(led):
             out.append(ccw(DL.offset(ccw(e["poly"]), RIG_GAP)))
     return out
 
@@ -260,72 +270,32 @@ def clear_of(poly, keep):
     return all(DL.clearance(ccw(poly), k) > 0 for k in keep)
 
 
-# ---------------------------------------------------------------------------------------------------- the door
-def glass_line(tower, z=TERRACE_Z):
-    """The facade's glass line at z: the envelope there GLASS_IN in (CCW; envelope_facet maps its facets at
-    TERRACE_Z)."""
-    return ccw(DL.offset(ccw(ST.envelope(tower, z)), -GLASS_IN))
-
-
-def door_lean(tower, spot, z, reach):
-    """How far in from the door's line (spot's at, along t) the glass line stands at z: the most over the middle and
-    reach either side, 0 where the glass stands at or out of it."""
-    line = glass_line(tower, z)
-    n = len(line)
-    at, t = spot["at"], spot["t"]
-    out = 0.0
-    for a in (-reach, 0.0, reach):
-        p = (at[0] + t[0] * a, at[1] + t[1] * a)
-        if not DL.inside(line, p):
-            out = max(out, min(seg_dist(p, line[k], line[(k + 1) % n]) for k in range(n)))
-    return out
-
-
-def envelope_facet(tower, k):
-    """glass_line's facet k as the 0-based facet of seoul_towers.envelope at TERRACE_Z in its own order (the
-    facade's): the same when the envelope runs CCW, else its reversed order's."""
-    env = ST.envelope(tower, TERRACE_Z)
-    return k if area(env) > 0 else (len(env) - 2 - k) % len(env)
-
-
-def door(ctx, tower):
-    """The Terraces row's door for the facade's cut, from ctx and the tower record alone (door_row of door_spot)."""
-    return door_row(door_spot(tower, DP.design_plan(ctx, tower), lift_layout(ctx, tower)))
+# ---------------------------------------------------------------------------------------------------- the doors
+def door_spot(led, door):
+    """A TerraceDoor's spot on the face (module docstring)."""
+    face = led.face
+    k, _ = LG.nearest_edge(face, door.at)
+    a, b = face[k], face[(k + 1) % len(face)]
+    if vlen(vsub(b, a)) < door.width + DOOR_LEAVES * door.width / 2:
+        raise ValueError(f"seoul_towers_terrace_plan: {led.key}'s door facet is too short for the door")
+    t = vunit(vsub(b, a))
+    out_n = (t[1], -t[0])
+    at = door.at
+    reach = bands()[BAND_WALK][0]
+    lane = ccw([(at[0] + t[0] * s * CLEAR_PRIMARY / 2 + out_n[0] * r, at[1] + t[1] * s * CLEAR_PRIMARY / 2
+                 + out_n[1] * r) for s, r in ((-1, 0.0), (1, 0.0), (1, reach), (-1, reach))])
+    return dict(at=at, t=t, n=out_n, facet=k, width=door.width, z0=led.z, z1=led.z + DOOR_H, lane=lane)
 
 
 def door_row(spot):
-    """A door_spot as the Terraces row's door: its middle on the glass line, along and out, width, z range, the facet
-    of the glass line at TERRACE_Z."""
-    return dict(x=spot["at"][0], y=spot["at"][1], tx=spot["t"][0], ty=spot["t"][1], nx=spot["n"][0],
-                ny=spot["n"][1], width=spot["width"], z0=spot["z0"], z1=spot["z1"], facet=spot["facet"])
-
-
-def _base_offset(plan, p):
-    """p's signed distance out from the base line (negative inside it)."""
-    base = ccw(plan["base"])
-    d = min(seg_dist(p, base[k], base[(k + 1) % len(base)]) for k in range(len(base)))
-    return -d if inside(base, p) else d
-
-
-def door_spot(tower, plan, lay):
-    glass = glass_line(tower)
-    origin = (lay["x"](lay["um"]), lay["cy"] + (lay["v0"] + lay["v1"]) / 2)
-    hit = DL.ray_hits(glass, origin, 0.0 if lay["s"] > 0 else 180.0)
-    if hit is None:
-        raise ValueError(f"seoul_towers_terrace_plan: {plan['key']}'s lift hall faces no glass")
-    p = (origin[0] + lay["s"] * hit[1], origin[1])
-    n = len(glass)
-    k = min(range(n), key=lambda i: seg_dist(p, glass[i], glass[(i + 1) % n]))
-    a, b = glass[k], glass[(k + 1) % n]
-    t = vunit(vsub(b, a))
-    if vlen(vsub(b, a)) < ENTRANCE_W + DOOR_LEAVES * ENTRANCE_W / 2:
-        raise ValueError(f"seoul_towers_terrace_plan: {plan['key']}'s door facet is too short for the door")
-    at = _mid([a, b])
-    out_n = (t[1], -t[0])
-    reach = bands()[BAND_WALK][0] - _base_offset(plan, at)       # to the walk, whatever the glass's depth there
-    lane = ccw([(at[0] + t[0] * s * CLEAR_PRIMARY / 2 + out_n[0] * r, at[1] + t[1] * s * CLEAR_PRIMARY / 2
-                 + out_n[1] * r) for s, r in ((-1, 0.0), (1, 0.0), (1, reach), (-1, reach))])
-    return dict(at=at, t=t, n=out_n, facet=envelope_facet(tower, k), width=ENTRANCE_W, z0=TERRACE_Z, z1=TERRACE_Z + DOOR_H, lane=lane)
+    """A door_spot as the Terraces row's door, with the skin's cut (module docstring)."""
+    at, t = spot["at"], spot["t"]
+    half = spot["width"] / 2 + FIN2_W
+    a = (at[0] - t[0] * half, at[1] - t[1] * half)
+    b = (at[0] + t[0] * half, at[1] + t[1] * half)
+    return dict(x=at[0], y=at[1], tx=t[0], ty=t[1], nx=spot["n"][0], ny=spot["n"][1], width=spot["width"],
+                z0=spot["z0"], z1=spot["z1"], facet=spot["facet"],
+                cut=dict(ax=a[0], ay=a[1], bx=b[0], by=b[1], z0=spot["z0"], z1=spot["z1"] + L.HEAD_H))
 
 
 # ---------------------------------------------------------------------------------------------------- the bays
@@ -346,74 +316,85 @@ def footprints(fe):
     return out
 
 
-def _fits(plan, poly, blocks):
-    """poly lies in the bays (between their two offsets of the base), past the ends by END_CLEAR, clear of blocks."""
+def _fits(led, poly, blocks):
+    """poly lies in the bays (between their two offsets of the face), END_CLEAR past the end cuts, clear of blocks."""
     b0, b1 = bands()[BAND_BAYS]
-    lo, hi = DL.offset(plan["base"], b0), DL.offset(plan["base"], b1)
+    lo, hi = DL.offset(list(led.face), b0), DL.offset(list(led.face), b1)
     in_bays = all(inside(ccw(hi), p) and not DL.inside(ccw(lo), p) for p in poly)
-    nrm, c = end_cuts(plan)[_nearer_end(plan, _mid(poly))]
-    return in_bays and all(vdot(nrm, p) >= c + END_CLEAR for p in poly) and clear_of(poly, blocks)
+    return in_bays and all(led.kept(p, TRIM + END_CLEAR) for p in poly) and clear_of(poly, blocks)
 
 
-def features(plan, spot, keep, glass):
-    b0, b1 = bands()[BAND_BAYS]
-    mid = Chain(_terrace_chain(plan, (b0 + b1) / 2))
-    s_door = mid.nearest(spot["at"])
-    blocks = keep + [spot["lane"]]
+def _trees(led, mid, s_door, blocks):
     trees = []
     k = -math.floor(s_door / TREE_STEP + 0.5)
     while s_door + (k + 0.5) * TREE_STEP <= mid.length:
         p, _, t = mid.point(s_door + (k + 0.5) * TREE_STEP)
         foot = _rect(p, t, (-t[1], t[0]), -TREE_POT / 2, TREE_POT / 2, -TREE_POT / 2, TREE_POT / 2)
-        if _fits(plan, foot, blocks):
+        if _fits(led, foot, blocks):
             trees.append((s_door + (k + 0.5) * TREE_STEP, p, t))
         k += 1
-    gaps = [(a[0], b[0]) for a, b in zip(trees, trees[1:]) if not a[0] < s_door < b[0]]
-    benches = _benches(plan, mid, gaps, blocks, glass)
+    return trees
+
+
+def features(led, spots, keep):
+    b0, b1 = bands()[BAND_BAYS]
+    mid = Chain(terrace_chain(led, (b0 + b1) / 2))
+    blocks = keep + [s["lane"] for s in spots]
+    trees = _trees(led, mid, mid.nearest(spots[0]["at"]), blocks)
+    doors = [mid.nearest(s["at"]) for s in spots]
+    gaps = [(a[0], b[0]) for a, b in zip(trees, trees[1:]) if not any(a[0] < d < b[0] for d in doors)]
+    benches = _benches(led, mid, gaps, blocks)
     taken = {g for g, _ in benches}
     bollards = []
     for i, (a, b) in enumerate(gaps):
         if i in taken:
             continue
         p, _, t = mid.point((a + b) / 2)
-        n = _outward(plan, p, t)
+        n = _outward(led, p, t)
         out = walk_clear()[0] - BOLLARD["w"] / 2 - (b0 + b1) / 2
         q = (p[0] + n[0] * out, p[1] + n[1] * out)
         foot = _rect(q, (1.0, 0.0), (0.0, 1.0), -BOLLARD["w"] / 2, BOLLARD["w"] / 2, -BOLLARD["w"] / 2,
                      BOLLARD["w"] / 2)
-        if _fits(plan, foot, blocks):
+        if _fits(led, foot, blocks):
             bollards.append(q)
     fe = {TREES: [(p, t) for _, p, t in trees], BENCHES: [b for _, b in benches], BOLLARDS: bollards}
-    fe[BEDS] = beds(plan, fe, blocks)
+    fe[BEDS] = beds(led, fe, blocks)
     return fe
 
 
-def _outward(plan, p, t):
+def _outward(led, p, t):
     n = (t[1], -t[0])
-    return n if vdot(n, vsub(p, plan["centre"])) > 0 else (-n[0], -n[1])
+    return n if vdot(n, vsub(p, led.centre)) > 0 else (-n[0], -n[1])
 
 
-def _benches(plan, mid, gaps, blocks, glass):
+def glass_line(led):
+    return ccw(DL.offset(list(led.face), -KV.GLASS_SET))
+
+
+def _benches(led, mid, gaps, blocks):
     """BENCHES_MAX benches at most, evenly over the gaps between trees: each at its gap's middle, slid within the gap
-    to sit on one facet of the bays' middle; [(gap index, (front middle, tangent, outward normal))]."""
+    to sit on one facet of the bays' middle, set back from the glass (answer 107: CLEAR_AISLE or more off the skin's
+    glass behind it, FLOAT_GAP off the face); [(gap index, (front middle, tangent, outward normal))]."""
     edge = walk_clear()[0]
     b_mid = sum(bands()[BAND_BAYS]) / 2
     want = min(BENCHES_MAX, len(gaps))
     picks = sorted({min(len(gaps) - 1, int((j + 0.5) * len(gaps) / want)) for j in range(want)})
     out = []
     reach = BENCH["len"] / 2 + TREE_POT / 2 + FLOAT_GAP
+    face, glass = ccw(list(led.face)), glass_line(led)
     for g in picks:
         a, b = gaps[g]
         for s in _slides(mid, a + reach, b - reach):
             p, _, t = mid.point(s)
-            n = _outward(plan, p, t)
+            n = _outward(led, p, t)
             front = (p[0] + n[0] * (edge - b_mid), p[1] + n[1] * (edge - b_mid))
             foot = _rect(front, t, n, -BENCH["len"] / 2, BENCH["len"] / 2, -BENCH["d"], 0.0)
-            if _fits(plan, foot, blocks) and DL.clearance(foot, glass) >= CLEAR_AISLE:
+            if (_fits(led, foot, blocks) and DL.clearance(foot, glass) >= CLEAR_AISLE
+                    and DL.clearance(foot, face) >= FLOAT_GAP):
                 out.append((g, (front, t, n)))
                 break
     if len(out) < BENCHES_MIN:
-        raise ValueError(f"seoul_towers_terrace_plan: {plan['key']}'s terrace takes {len(out)} benches, under "
+        raise ValueError(f"seoul_towers_terrace_plan: {led.key}'s terrace takes {len(out)} benches, under "
                          f"BENCHES_MIN {BENCHES_MIN}")
     return out
 
@@ -432,19 +413,19 @@ def _one_segment(chain, s0, s1):
     return all(not s0 < c < s1 for c in chain.cum)
 
 
-def _mitred(plan, k, quad):
-    """quad (over base facet k's bays) cut on the mitre lines at the facet's two ends (each through the base's vertex
-    and the bays' outer offset's), so the beds of two facets meeting at an inside corner don't overlap."""
-    base = plan["base"]
-    n = len(base)
-    off = DL.offset(base, bands()[BAND_BAYS][1])
-    inner = _mid([base[k], base[(k + 1) % n]])
+def _mitred(led, k, quad):
+    """quad (over face facet k's bays) cut on the mitre lines at the facet's two ends (each through the face's vertex
+    and the bays' outer offset's), so the beds of two facets meeting at a corner don't overlap."""
+    face = list(led.face)
+    n = len(face)
+    off = DL.offset(face, bands()[BAND_BAYS][1])
+    inner = _mid([face[k], face[(k + 1) % n]])
     for v in (k, (k + 1) % n):
-        e = vsub(off[v], base[v])
+        e = vsub(off[v], face[v])
         nrm = vunit((-e[1], e[0]))
-        if vdot(nrm, vsub(inner, base[v])) < 0:
+        if vdot(nrm, vsub(inner, face[v])) < 0:
             nrm = (-nrm[0], -nrm[1])
-        quad = clip(ccw(quad), nrm, vdot(nrm, base[v]))
+        quad = clip(ccw(quad), nrm, vdot(nrm, face[v]))
         if len(quad) < 3:
             return []
     return quad
@@ -456,33 +437,72 @@ def _plantable(piece):
     return len(inner) >= 3 and all(inside(ccw(piece), p) for p in inner)
 
 
-def beds(plan, fe, blocks):
-    """Shrub beds over each base facet's bays (b0 to b1 less BOLLARD_STRIP), between its square ends cut on the facet's
-    mitres, round the features (FLOAT_GAP clear, the whole depth behind a bench) and the blocks; none shorter than
-    BED_MIN or too thin for its rim (_plantable)."""
+def _busy(a, t, nrm, length, feet):
+    """The spans along a facet (from a along t, length long) the feet over its bays take, FLOAT_GAP grown."""
     b0, b1 = bands()[BAND_BAYS]
-    base = plan["base"]
-    n = len(base)
-    feet = [poly for _, poly in footprints(fe)]
     out = []
-    for k in range(n):
-        a, b = base[k], base[(k + 1) % n]
+    for poly in feet:
+        us = [vdot(vsub(p, a), t) for p in poly]
+        os = [vdot(vsub(p, a), nrm) for p in poly]
+        if max(os) > b0 and min(os) < b1 and max(us) > -FLOAT_GAP and min(us) < length + FLOAT_GAP:
+            out.append((min(us) - FLOAT_GAP, max(us) + FLOAT_GAP))
+    return out
+
+
+def beds(led, fe, blocks):
+    """Shrub beds over each face facet's bays (b0 to b1 less BOLLARD_STRIP), between its square ends cut on the facet's
+    mitres, round the features (FLOAT_GAP clear, the whole depth behind a bench) and the blocks; none on the dropped
+    drum side, shorter than BED_MIN or too thin for its rim (_plantable)."""
+    b0, b1 = bands()[BAND_BAYS]
+    face = list(led.face)
+    feet = [poly for _, poly in footprints(fe)] + blocks
+    out = []
+    for k in range(len(face)):
+        a, b = face[k], face[(k + 1) % len(face)]
         t = vunit(vsub(b, a))
-        nrm = _outward(plan, _mid([a, b]), t)
+        nrm = _outward(led, _mid([a, b]), t)
         length = vlen(vsub(b, a))
-        busy = []
-        for poly in feet + blocks:
-            us = [vdot(vsub(p, a), t) for p in poly]
-            os = [vdot(vsub(p, a), nrm) for p in poly]
-            if max(os) > b0 and min(os) < b1 and max(us) > -FLOAT_GAP and min(us) < length + FLOAT_GAP:
-                busy.append((min(us) - FLOAT_GAP, max(us) + FLOAT_GAP))
         u = 0.0
-        for c0, c1 in sorted(busy) + [(length, length)]:
+        for c0, c1 in sorted(_busy(a, t, nrm, length, feet)) + [(length, length)]:
             if c0 - u >= BED_MIN:
-                quad = _mitred(plan, k, _rect(a, t, nrm, u, min(c0, length), b0, b1 - BOLLARD_STRIP))
-                piece = trim(plan, quad, TRIM + END_CLEAR) if len(quad) >= 3 and not all(
-                    DL.inside(plan["end_line"], p) for p in quad) else []
+                quad = _mitred(led, k, _rect(a, t, nrm, u, min(c0, length), b0, b1 - BOLLARD_STRIP))
+                piece = trim(led, quad, TRIM + END_CLEAR) if len(quad) >= 3 and not all(
+                    led.dropped(p) for p in quad) else []
                 if len(piece) >= 3 and clear_of(piece, blocks) and _plantable(piece):
                     out.append(ccw(piece))
             u = max(u, c1)
     return out
+
+
+# ---------------------------------------------------------------------------------------------------- the glue
+def roof_underside(ctx):
+    """seoul_roof's shell height at a plan point less its deepest member, None outside its plan (the roof's fit reads
+    its terraces' headroom the same way)."""
+    import seoul_roof as R   # lazily: the roof reads the towers' joints and seats
+
+    ins = R.inputs(ctx)
+    shell, depth = ins.shell, R.depth_max(ins)
+
+    def underside(p):
+        return shell.height(p[0], p[1]) - depth if shell.inside(p[0], p[1]) else None
+
+    return underside
+
+
+def ledge_of(ctx, tower, plan):
+    face = ccw(plan["base"])
+    j = plan["joint"]
+    return LG.ledge(tower["key"], j[TJ.J_TERRACE][TJ.T_Z], plan["root"], plan["bearing"], plan["half"],
+                    plan["centre"], face, LG.collar_outline(face), roof_underside(ctx))
+
+
+def site_of(ctx, tower, led, lay):
+    stem = SITE_MODULES.get(tower["key"])
+    if stem is not None and importlib.util.find_spec(stem) is not None:
+        fn = getattr(importlib.import_module(stem), SITE_FN, None)
+        if fn is not None:
+            return fn(ctx)
+    print(f"NOTE seoul_towers_terrace_plan: {tower['key']} supplies no {SITE_FN} ({stem}); its terrace door stands "
+          f"where the lift hall's line meets the face")
+    mouth = (lay["x"](lay["um"]), lay["cy"] + (lay["v0"] + lay["v1"]) / 2)
+    return LG.default_site(led.face, mouth, lay["s"], ENTRANCE_W)

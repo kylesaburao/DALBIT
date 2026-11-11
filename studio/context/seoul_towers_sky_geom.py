@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""The towers' sky floors' plan geometry (brief 42, s4): the layout's and the view's helpers under the sky module's
-short names, and the pure polygon and member helpers seoul_towers_sky's parts share. Pure Python.
+"""The towers' sky floors' plan geometry (brief 42, s4): the layout's helpers and the plan vectors under the sky
+module's short names, and the pure polygon and member helpers seoul_towers_sky's parts share. Pure Python.
+
+    _sub, _add, _dot, _len, _unit, _rect_poly: plan (x, y) vectors and a rect (x0, y0, x1, y1) as its polygon
 
     ray_hit(poly, p, d): the distance from p along unit d to the polygon's boundary, or None
     _poly_gap(a, b): the plan gap between two convex polygons (0 when they touch or overlap)
     _poly_gap_at_least(a, b, need): _poly_gap(a, b) >= need, polygons whose boxes stand far apart left unmeasured
     _corner_extend(a, b, c, w), _ring_member(rows, a, b, ext, w, z0, z1, kw): a closed ring's mitred members
-    _strip_poly(fl, face, along, a0, a1, d0, d1): the plan quad of a strip along a core face
 The suite: python3 studio/context/tests/seoul_towers_sky_test.py
 """
 import math
@@ -16,7 +17,6 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import seoul_towers_layout as LY  # noqa: E402
-import seoul_towers_sky_view as SV  # noqa: E402
 from seoul_towers_sky_values import (  # noqa: E402
     EPS)
 
@@ -24,9 +24,35 @@ GAP_MARGIN = 1e-6   # studs: _poly_gap_at_least measures polygons whose boxes co
 
 
 inset, clip, inside, ccw, hull = LY.inset, LY.clip, LY.inside, LY.ccw, LY.hull
-_sub, _add, _dot, _len, _unit = SV.sub, SV.add, SV.dot, SV.norm, SV.unit
-_bearing, _yaw_facing, _angle_gap, _rect_poly, _cyl = SV.bearing, SV.yaw_facing, SV.angle_gap, SV.rect_poly, SV.cyl
 plate, box_at, facing, poly_dist = LY.plate, LY.box_at, LY.facing, LY.poly_dist
+
+
+def _sub(a, b):
+    return (a[0] - b[0], a[1] - b[1])
+
+
+def _add(a, b, k=1.0):
+    return (a[0] + b[0] * k, a[1] + b[1] * k)
+
+
+def _dot(a, b):
+    return a[0] * b[0] + a[1] * b[1]
+
+
+def _len(a):
+    return math.hypot(a[0], a[1])
+
+
+def _unit(a):
+    n = _len(a)
+    if n < EPS:
+        raise ValueError("seoul_towers_sky_geom: a zero-length direction")
+    return (a[0] / n, a[1] / n)
+
+
+def _rect_poly(r):
+    x0, y0, x1, y1 = r
+    return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
 
 
 def ray_hit(poly, p, d):
@@ -83,11 +109,3 @@ def _poly_gap_at_least(a, b, need):
     if ba[0] - bb[2] > reach or bb[0] - ba[2] > reach or ba[1] - bb[3] > reach or bb[1] - ba[3] > reach:
         return True
     return _poly_gap(a, b) >= need
-
-
-def _strip_poly(fl, face, along, a0, a1, d0, d1):
-    """The plan quad of a face strip from a0 to a1 along the face (about `along`) and d0 to d1 out from it."""
-    n, c, t, _ = fl.faces()[face]
-    o = _add(c, t, along)
-    return [_add(_add(o, t, a0), n, d0), _add(_add(o, t, a1), n, d0), _add(_add(o, t, a1), n, d1),
-            _add(_add(o, t, a0), n, d1)]
