@@ -8,8 +8,9 @@
 --                               house's (it becomes the held deck, the hand-back fade starts again toward it, and neither
 --                               deps.onFilled nor deps.onLouder is called). Otherwise: a Blend or Cut event is told to the owners of both decks (the pair, B2B
 --                               included), starts a HYPE on CLEAN, and calls deps.onRated(deck, rating, owners) (MixLine pays
---                               the JOB), once per loaded song: a blend into a deck whose load (its load serial) a rated blend
---                               already went into or out of is a re-blend and none of this happens; a change of the louder deck
+--                               the JOB), once per loaded song: a rated blend spends both decks' loads (their load serials), so a blend into
+--                               a load a rated blend already went into or out of (the handed house track, a song just faded
+--                               out) is a re-blend and none of this happens; a change of the louder deck
 --                               that holds Judge.HoldSeconds (at once from none) calls deps.onLouder; Silence.FillSeconds of
 --                               summed level under
 --                               Silence.Audible (after a DJ's PAUSE or stopping CUE of a deck the hall heard, Silence.PauseGraceSeconds from the
@@ -121,8 +122,9 @@ local function sampleOf<P>(core: Core<P>, now: number): (MixJudge.Sample, { [str
 	return { time = now, decks = decks }, levels
 end
 
--- a blend is rated once per loaded song: one into a load a rated blend already went into or out of is a re-blend, and
--- is neither told, hyped nor reported
+-- a blend is rated once per loaded song: a rated blend spends both the incoming and the outgoing load, so one into a load a
+-- rated blend already went into or out of (the handed house track, a song just faded out) is a re-blend, and is neither told,
+-- hyped nor reported
 local function rated<P>(core: Core<P>, deps: Deps<P>, event: MixJudge.Event)
 	local env = core.env
 	local id: MixNames.DeckId = event.incoming
