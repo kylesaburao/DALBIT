@@ -31,7 +31,7 @@ local function eq(actual: any, expected: any, what: string)
 	end
 end
 
-local ACTIONS: ProfileRequests.Actions = { Buy = "Buy", Gift = "Gift", Equip = "Equip", Hold = "Hold" }
+local ACTIONS: ProfileRequests.Actions = { Buy = "Buy", Gift = "Gift", Equip = "Equip", Hold = "Hold", BuyRobux = "BuyRobux" }
 local GAP = 0.25 -- a binary fraction, so a time exactly one gap on adds up exactly
 local D = ProfileRequests.Dropped
 
@@ -73,7 +73,7 @@ end
 
 test("the gaps hold every action and nothing else", function()
 	local gaps = ProfileRequests.requestGaps(ACTIONS, GAP)
-	for _, name in { ACTIONS.Buy, ACTIONS.Gift, ACTIONS.Equip, ACTIONS.Hold } do
+	for _, name in { ACTIONS.Buy, ACTIONS.Gift, ACTIONS.Equip, ACTIONS.Hold, ACTIONS.BuyRobux } do
 		eq(gaps[name], GAP, name)
 	end
 	local count = 0

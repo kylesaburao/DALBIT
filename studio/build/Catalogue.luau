@@ -7,8 +7,9 @@
 --
 -- An item is keyed by a stable lower_snake id that outlives a renamed item (a stored profile keeps ids, never names):
 -- the slot's word, then the item's own. Fields: id; name, its display name in UPPER CASE as on screen (MAITRE D' has
--- an apostrophe; no middle dot anywhere); slot, one of Slots; price in MOON, nil for an earned title; earn, an earned
--- title's rule (below); look, what it is, for whoever builds its parts.
+-- an apostrophe; no middle dot anywhere); slot, one of Slots; price in MOON, nil for an earned title or a sale item;
+-- earn, an earned title's rule (below); sale, one of Sale's words, for an item bought with Robux or held by a pass;
+-- look, what it is, for whoever builds its parts. An item has exactly one of price, earn and sale.
 --
 -- An earned title's rule (ProfileRules.unlocked reads it), one of:
 --   { stat = name, at = n }      a counter stat (Kit.Profile.Stats) at n or more
@@ -27,6 +28,10 @@ Catalogue.Slots = { "CHOPSTICKS", "CUP", "TONGS", "PLATE", "PIN", "NECK", "HEAD"
 
 -- the slot whose equipped item shows under the player's name to everyone (decision 23); its earned items have rules
 Catalogue.Title = "TITLE"
+
+-- how an item that has no MOON price and no earn rule is had (its `sale`): Robux, a premium item bought with Robux
+-- (Kit.Store.Items[id] is its product); Vip, an item of the VIP set, usable while the VIP pass is held and never sold
+Catalogue.Sale = table.freeze({ Robux = "Robux", Vip = "Vip" })
 
 -- slots whose items are played from the DANCE panel and the emote wheel once owned, never equipped (decision 25:
 -- unbought ones show dimmed there); every other slot holds one equipped item
@@ -694,7 +699,7 @@ Catalogue.List = {
 	{ id = "title_night_owl", name = "NIGHT OWL", slot = "TITLE", price = 300 },
 	{ id = "title_gourmet", name = "GOURMET", slot = "TITLE", price = 300 },
 	{ id = "title_high_roller", name = "HIGH ROLLER", slot = "TITLE", price = 600 },
-	{ id = "title_vip", name = "VIP", slot = "TITLE", price = 1000 },
+	{ id = "title_vip", name = "VIP", slot = "TITLE", sale = Catalogue.Sale.Vip },
 	-- TITLE, earned, not sold
 	{ id = "title_grill_master", name = "GRILL MASTER", slot = "TITLE", earn = { stat = "perfectPieces", at = 100 } },
 	{ id = "title_head_chef", name = "HEAD CHEF", slot = "TITLE", earn = { shifts = "Cook", at = 25 } },
@@ -715,6 +720,10 @@ do
 	for _, slot in Catalogue.Slots do
 		slots[slot] = true
 	end
+	local sales = {}
+	for _, word in Catalogue.Sale do
+		sales[word] = true
+	end
 	for slot in Catalogue.Played do
 		assert(slots[slot], "Catalogue.Played: no slot " .. slot)
 	end
@@ -724,7 +733,10 @@ do
 		assert(Catalogue.Items[item.id] == nil, "Catalogue: id twice: " .. item.id)
 		assert(slots[item.slot], "Catalogue." .. item.id .. ": no slot " .. tostring(item.slot))
 		assert(item.name == string.upper(item.name), "Catalogue." .. item.id .. ": name not in capitals")
-		assert((item.price == nil) == (item.earn ~= nil), "Catalogue." .. item.id .. ": a price or an earn rule, not both")
+		local ways = (if item.price ~= nil then 1 else 0) + (if item.earn ~= nil then 1 else 0)
+			+ (if item.sale ~= nil then 1 else 0)
+		assert(ways == 1, "Catalogue." .. item.id .. ": exactly one of price, earn, sale")
+		assert(item.sale == nil or sales[item.sale], "Catalogue." .. item.id .. ": no sale " .. tostring(item.sale))
 		assert(item.earn == nil or item.slot == Catalogue.Title, "Catalogue." .. item.id .. ": only titles are earned")
 		item.order = order
 		Catalogue.Items[item.id] = item

@@ -10635,7 +10635,8 @@ Kit.Profile = {
 	PointsToast = "+%d MOON %s",
 	DebitToast = "-%d MOON %s", -- a rule's debit (SPILL): %d the MOON taken, %s the rule's word
 	ToastWords = { Welcome = "WELCOME", Meal = "MEAL", Toast = "TOAST", Job = "JOB", Shift = "SHIFT", Visit = "VISIT",
-		Daily = "DAILY", Celeb = "STAR MET", Umbra = "UMBRA FOUND", Chef = "CHEF", Spill = "SPILL" },
+		Daily = "DAILY", Celeb = "STAR MET", Umbra = "UMBRA FOUND", Chef = "CHEF", Spill = "SPILL",
+		Pack = "PACK" }, -- Pack: MOON bought with Robux, or a premium gift item turned into MOON at the pack rate
 	GiftToast = "GIFT FROM %s",
 	RefusedToast = "NOT ENOUGH MOON", -- a purchase or gift the stored balance refused at the save (review F3-03)
 	-- the table flair slots (Catalogue) by builder1's Setting.equip keys, which are TableDetail.flair's slots: the four
@@ -10703,8 +10704,76 @@ Kit.Profile = {
 -- The Request remote's actions (Client.Request's contract; ProfileRequests admits only these) and the server's limit:
 -- one applied request of an action per ServerGap per player (review F3-02), so flipping an equip or a held card can't
 -- rebuild the wearables, the table flair or the photocard faster. Runtime only: no Build or context constructor reads them
-Kit.Profile.Actions = table.freeze({ Buy = "Buy", Gift = "Gift", Equip = "Equip", Hold = "Hold" })
+Kit.Profile.Actions =
+	table.freeze({ Buy = "Buy", Gift = "Gift", Equip = "Equip", Hold = "Hold", BuyRobux = "BuyRobux" })
 Kit.Profile.Client.ServerGap = Kit.Profile.Client.RequestGap * Kit.Profile.Client.ServerGapShare
+
+-- The Robux store (brief 61): what MOONLIGHT sells for Robux, read by the server's Store (ServerScriptService.
+-- DalbitProfile.Store, the one owner of MarketplaceService) and by the clients (ReplicatedStorage.DalbitProfile.
+-- StoreRules, through DalbitShared.Kit). Script-only values: no Build or context constructor reads them. Each entry is
+-- { Name, Robux (its price, shown as the plan's number: the product's own price is set in the Creator Hub), Description,
+-- Id }; Id is the Creator Hub's game pass or developer product id, nil until the user creates it, and an entry with no
+-- Id shows unavailable and never errors (USER_REQUIRED_ACTIONS.md). Passes are game passes, the rest developer
+-- products. Names and descriptions are the user's words (brief 61 answers); screen text goes through HudText's upper case.
+Kit.Store = {
+	-- the kinds of thing sold, the BuyRobux action's `kind`
+	Kinds = { Pass = "Pass", Pack = "Pack", Moment = "Moment", Item = "Item" },
+	PassOrder = { "Vip", "DoubleMoon", "GiftItems", "PhotoExtras", "Bartender", "Chef", "Dj" }, -- the order listed
+	VipPass = "Vip",             -- the pass the VIP set and title are held by (Catalogue.Sale.Vip)
+	GiftPass = "GiftItems",      -- the pass that lets its holder gift premium items
+	PassAttributePrefix = "Pass_", -- each held pass is published on its Player as the attribute Pass_<PassKey> (true or false)
+	MoonRate = "Moon500",        -- the pack whose MOON per Robux a premium item is worth as MOON when it can't be granted
+	-- the bounded retry of the store's own DataStore and MarketplaceService calls: a call that fails is tried again
+	-- Gap seconds later, Tries times in all, then the receipt waits for Roblox's next delivery (NotProcessedYet)
+	Retry = { Tries = 3, Gap = 2 },
+	-- the PolicyService keys read from a player's policy info (GetPolicyInfoForPlayerAsync)
+	PolicyKeys = { Gift = "IsPaidItemTradingAllowed", Buy = "IsEligibleToPurchaseCommerceProduct" },
+	Passes = {
+		Vip = { Name = "VIP", Robux = 499,
+			Description = "The gold VIP title, the VIP set, 1.5x MOON from play, a free confetti moment every day and first call on the ECLIPSE VIP booths." },
+		DoubleMoon = { Name = "DOUBLE MOON", Robux = 299,
+			Description = "Earn 2x MOON from everything you do in MOONLIGHT. 3x with VIP." },
+		GiftItems = { Name = "GIFT PASS", Robux = 99, Description = "Gift premium items to anyone in your server." },
+		PhotoExtras = { Name = "PHOTO EXTRAS", Robux = 149,
+			Description = "Six photo filters, four frames and the MOONLIGHT stamp for photo mode." },
+		Bartender = { Name = "BARTENDER PASS", Robux = 149, Description = "Unlock the bartender shift for good." },
+		Chef = { Name = "CHEF PASS", Robux = 199, Description = "Unlock the cook and pass shifts for good." },
+		Dj = { Name = "DJ PASS", Robux = 299, Description = "Unlock the DJ shift for good." },
+	},
+	Packs = {
+		Moon500 = { Name = "500 MOON", Robux = 99, Moon = 500, Description = "500 MOON for the MOONLIGHT shop." },
+		Moon1650 = { Name = "1,650 MOON", Robux = 249, Moon = 1650, Description = "1,500 MOON plus 150 bonus." },
+		Moon6250 = { Name = "6,250 MOON", Robux = 699, Moon = 6250, Description = "5,000 MOON plus 1,250 bonus." },
+	},
+	Moments = {
+		DroneShow = { Name = "DRONE SHOW", Robux = 99,
+			Description = "Start a drone show over the skyline for the whole server." },
+		Confetti = { Name = "CONFETTI", Robux = 25, Description = "Fire a confetti burst over the ECLIPSE floor." },
+	},
+	-- the premium items, by their Catalogue id (Catalogue.Sale.Robux)
+	Items = {
+		jade_tongs = { Robux = 49, Description = "Grill tongs with carved jade handles." },
+		obsidian_chopsticks = { Robux = 49, Description = "Black chopsticks with a softly lit seam." },
+		gold_leaf_plate = { Robux = 79, Description = "A grill plate finished in gold leaf." },
+		starlight_shades = { Robux = 79, Description = "Shades with glinting lenses." },
+		neon_fan = { Robux = 79, Description = "A hand fan edged in neon." },
+		aurora_scarf = { Robux = 99, Description = "A scarf whose colour slowly drifts." },
+		lantern_umbrella = { Robux = 99, Description = "An umbrella with a paper lantern glow." },
+		holo_lightstick = { Robux = 149,
+			Description = "A shimmering lightstick that pulses on the beat in ECLIPSE." },
+		moon_halo = { Robux = 199, Description = "A softly glowing ring above your head." },
+	},
+}
+for _, group in { Kit.Store.Passes, Kit.Store.Packs, Kit.Store.Moments, Kit.Store.Items } do
+	for _, entry in group do
+		table.freeze(entry)
+	end
+	table.freeze(group)
+end
+table.freeze(Kit.Store.Kinds)
+table.freeze(Kit.Store.PassOrder)
+table.freeze(Kit.Store.Retry)
+table.freeze(Kit.Store.PolicyKeys)
 -- The parts' finishes by name (Catalogue.Parts' f): a Palette entry where one fits, else a composition of two
 -- ({ Base, Toward, Mix, Material, Transparency, Reflectance }, as Kit.Food.Models writes them) or the item's own
 -- colour, each with its reason. Built-in materials only.
