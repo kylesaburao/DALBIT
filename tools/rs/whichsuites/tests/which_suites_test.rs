@@ -432,11 +432,8 @@ fn unattributable_lines_fall_back_to_the_block_set() {
     let f = Fixture::new();
     let epsilon = KitChange {
         blocks: BTreeSet::from(["Epsilon".to_owned()]),
-        keys: BTreeSet::new(),
         every: false,
-        fields: BTreeSet::new(),
-        attributed: false,
-        comment_blocks: BTreeSet::new(),
+        ..KitChange::every()
     };
     let (block_set, _) = f.picks(&[KIT_PATH], Some(&epsilon));
     let (got, result) = f.picks(&[KIT_PATH], Some(&f.old_new("\t\t7,", Some("\t\t8,"))));

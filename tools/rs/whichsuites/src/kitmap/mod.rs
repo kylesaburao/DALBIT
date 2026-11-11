@@ -27,18 +27,27 @@
 //! the nearest around it, else the statement's; a function's body assigns the function's key) and the top-level local
 //! it defines, until nothing new appears. A comment-only hunk stays with its block.
 //!
+//! Sections, for docs/BUILDER.md "Heavy runs" item 3a: [`sections`] places each changed line on its Kit paths
+//! ([`paths`]) and their sections (`Block.Key`, or a whole block), and derives the sections computed from them; a line
+//! it can't place is the change's `section_gap`. A hunk whose old side defines a key, section or local its new side
+//! doesn't deletes it (`deleted`).
+//!
 //! [`kit_change`] gives a side's [`KitChange`]; [`merge`] joins the old side's and the new side's, from
-//! [`KitChange::no_change`]. [`palette_change`] spreads Kit.Palette's changed swatches; [`block_names`] lists Kit's
-//! blocks; [`narrows`] says the whole change was attributed to fields. A whole-file change has no line ranges:
-//! [`KitChange::every`].
+//! [`KitChange::no_change`], and [`file_change`] does both and finds the deletions. [`palette_change`] spreads
+//! Kit.Palette's changed swatches; [`block_names`] lists Kit's blocks; [`narrows`] says the whole change was attributed
+//! to fields. A whole-file change has no line ranges: [`KitChange::every`].
 
+pub mod deleted;
 mod fields;
+mod lines;
 mod parse;
+pub mod paths;
+pub mod sections;
 mod spread;
 
 use std::collections::BTreeSet;
 
-pub use parse::{Item, code_of};
+pub use parse::{Item, Parsed, code_of, parse};
 
 use crate::patterns::Patterns;
 use parse::{Kind, is_comment_or_blank};
@@ -46,6 +55,10 @@ use spread::Spread;
 
 /// Kit.Palette's block name (`PALETTE_BLOCK`).
 pub const PALETTE_BLOCK: &str = "Palette";
+/// The section gap of a change no line range places.
+pub const NO_RANGES: &str = "a Kit change with no line ranges (--files, or git can't show a side)";
+/// The section gap of a Kit.Palette change.
+pub const PALETTE_GAP: &str = "a Kit.Palette swatch changed (Kit names its swatches in strings)";
 
 /// What a Kit change reaches (`KitChange`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -62,6 +75,14 @@ pub struct KitChange {
     pub attributed: bool,
     /// The blocks of comment-only hunks.
     pub comment_blocks: BTreeSet<String>,
+    /// The sections its changed lines touch.
+    pub sections: BTreeSet<String>,
+    /// The sections computed from those, beyond them.
+    pub derived_sections: BTreeSet<String>,
+    /// The first changed line no section holds, and why (None: every changed line placed).
+    pub section_gap: Option<String>,
+    /// The keys, sections and locals a hunk deletes.
+    pub deleted: BTreeSet<String>,
 }
 
 impl KitChange {
@@ -74,6 +95,10 @@ impl KitChange {
             fields: BTreeSet::new(),
             attributed: false,
             comment_blocks: BTreeSet::new(),
+            sections: BTreeSet::new(),
+            derived_sections: BTreeSet::new(),
+            section_gap: Some(NO_RANGES.to_owned()),
+            deleted: BTreeSet::new(),
         }
     }
 
@@ -82,6 +107,7 @@ impl KitChange {
         Self {
             every: false,
             attributed: true,
+            section_gap: None,
             ..Self::every()
         }
     }
@@ -96,7 +122,25 @@ pub fn merge(a: &KitChange, b: &KitChange) -> KitChange {
         fields: a.fields.union(&b.fields).cloned().collect(),
         attributed: a.attributed && b.attributed,
         comment_blocks: a.comment_blocks.union(&b.comment_blocks).cloned().collect(),
+        sections: a.sections.union(&b.sections).cloned().collect(),
+        derived_sections: a.derived_sections.union(&b.derived_sections).cloned().collect(),
+        section_gap: a.section_gap.clone().or_else(|| b.section_gap.clone()),
+        deleted: a.deleted.union(&b.deleted).cloned().collect(),
     }
+}
+
+/// A file's change from its two sides' texts and ranges (paired by order, as `git diff -U0` gives them): the sides'
+/// [`merge`], with what its hunks delete.
+pub fn file_change(
+    p: &Patterns,
+    old_text: &str,
+    new_text: &str,
+    old: &[(usize, usize)],
+    new: &[(usize, usize)],
+) -> KitChange {
+    let mut change = merge(&kit_change(p, old_text, old), &kit_change(p, new_text, new));
+    change.deleted = deleted::deleted_keys(p, old_text, new_text, old, new);
+    change
 }
 
 /// Whether the run command can name fields: every changed line was attributed and a key came of it (`narrows`).
@@ -141,6 +185,7 @@ pub fn kit_change(p: &Patterns, text: &str, ranges: &[(usize, usize)]) -> KitCha
     let reached_nothing = spread.seen.iter().any(|item| matches!(item, Item::Local(_))) && spread.blocks.is_empty();
     let side = fields::attribute(p, &parsed, ranges);
     let derived = fields::derive(p, &parsed, &side.keys, &side.locals);
+    let placed = sections::KitSections::new(p, &parsed).side(ranges);
     KitChange {
         blocks: spread.blocks,
         keys: spread.keys,
@@ -148,6 +193,10 @@ pub fn kit_change(p: &Patterns, text: &str, ranges: &[(usize, usize)]) -> KitCha
         fields: derived,
         attributed: side.attributed,
         comment_blocks: side.comment_blocks,
+        sections: placed.sections,
+        derived_sections: placed.derived,
+        section_gap: placed.gap,
+        deleted: BTreeSet::new(),
     }
 }
 
@@ -167,5 +216,9 @@ pub fn palette_change(p: &Patterns, text: &str, swatches: &BTreeSet<String>) -> 
         fields: BTreeSet::new(),
         attributed: false,
         comment_blocks: BTreeSet::new(),
+        sections: BTreeSet::new(),
+        derived_sections: BTreeSet::new(),
+        section_gap: Some(PALETTE_GAP.to_owned()),
+        deleted: BTreeSet::new(),
     }
 }

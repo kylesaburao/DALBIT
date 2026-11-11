@@ -463,6 +463,12 @@ just built to `which_suites-trees/<checkout path>/which_suites` and runs that li
 swap the binary between the build and the run. A warm build is a no-op check, about 0.16 s; a cold one builds the
 crate and its dependencies (about 20 s).
 
+A Kit change whose every changed line is a value in a named section (`Block.Key`) runs only its own suites, the
+sections' kit-field readers, `prepared_freshness` and the gate (docs/BUILDER.md "Heavy runs" item 3a): the wide Kit
+set and the Seoul suites join only when a touched section, or one Kit computes from it, is read by a Seoul generator,
+a constructor or the show data (`kitrule`, `buildread`, `kitmap`'s `paths` and `sections`). Its `kit:` line says which
+part applied, and the run without the rule follows on the `wider` line.
+
 It reads the hold file as `hold.py` does (`MOONLIGHT_HOLD_FILE` overrides the path) and, under a hold, leaves out the
 held and reaching picks and prints the hold's line and the landing verdict (`hold`, `holdreport`; their one home).
 `--reach <suite>...` prints, per named suite, its name and each suite its closure reaches, tab-separated: the reach

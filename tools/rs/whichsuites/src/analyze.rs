@@ -1,14 +1,15 @@
 //! The pure core (`analyze`): the suites for a set of changed paths, at their tiers, with the wider set
-//! when a Kit change narrows.
+//! when a Kit change narrows, by key or by section ([`crate::kitrule`]).
 
 use std::collections::BTreeSet;
 
 use crate::consts::{
     ATTRIBUTED_EXTS, DOCS_PREFIX, DOCS_TOOLS, KIT_ENTRY, ends_with_any, is_full_suite_file, is_kit_file,
-    is_self_checked,
+    is_self_checked, is_seoul_suite,
 };
 use crate::kitmap::{self, KitChange};
 use crate::kitreaders::{KitReaders, field_hit, kit_hit};
+use crate::kitrule::{self, KitRule};
 use crate::patterns::Patterns;
 use crate::py::path::dirname;
 use crate::reads::{Folder, Reader};
@@ -71,6 +72,8 @@ pub struct Analysis {
     pub extras: Vec<String>,
     /// The whole wider set when a Kit change narrows and it holds more, else empty.
     pub wider: Vec<Pick>,
+    /// Which part of docs/BUILDER.md "Heavy runs" item 3a applied, when a Kit file changed.
+    pub kit_rule: Option<KitRule>,
     /// Suites `--only` would also run for the wider set.
     pub wider_extras: Vec<String>,
 }
@@ -117,12 +120,17 @@ pub fn analyze(
     let narrow = kit_touched && kitmap::narrows(change);
     let mut picks = Vec::new();
     let mut wide_picks = Vec::new();
+    let mut generic: BTreeSet<&str> = BTreeSet::new();
     let mut read_paths: BTreeSet<String> = full.iter().cloned().collect();
     for suite in &suites {
         let mut wide_reason = None;
         let mut main_reason = None;
         if kit_touched && takes_kit(suite, &mut reader) {
-            wide_reason = kit_hit(suite, &mut readers, change, &all_blocks);
+            let hit = kit_hit(suite, &mut readers, change, &all_blocks);
+            if !narrow && hit.as_ref().is_some_and(|h| h.generic) {
+                generic.insert(&suite.name);
+            }
+            wide_reason = hit.map(|h| h.reason);
             main_reason = if narrow {
                 field_hit(suite, &mut readers, change)
             } else {
@@ -140,11 +148,22 @@ pub fn analyze(
         .cloned()
         .collect();
     let names: BTreeSet<&str> = suites.iter().map(|s| s.name.as_str()).collect();
-    let wider = if wide_picks.len() > picks.len() {
+    let mut wider = if wide_picks.len() > picks.len() {
         wide_picks
     } else {
         Vec::new()
     };
+    let kit_rule = kit_touched.then(|| kitrule::decide(tree, p, &mut reader, change));
+    if kit_rule.as_ref().is_some_and(KitRule::narrows) {
+        let (left_out, kept): (Vec<Pick>, Vec<Pick>) = picks
+            .iter()
+            .cloned()
+            .partition(|pk| pk.tier == Tier::Kit && (generic.contains(pk.name.as_str()) || is_seoul_suite(&pk.name)));
+        if !left_out.is_empty() && wider.is_empty() {
+            wider = picks;
+        }
+        picks = kept;
+    }
     Analysis {
         extras: extras(&names, &picks),
         wider_extras: extras(&names, &wider),
@@ -154,6 +173,7 @@ pub fn analyze(
         unread,
         kit_change: kit_touched.then(|| change.clone()),
         wider,
+        kit_rule,
     }
 }
 

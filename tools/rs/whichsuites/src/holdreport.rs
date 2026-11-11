@@ -21,7 +21,7 @@ pub const SHOW_GENERATOR: &str = "docs/detail-notes/45-precomputed-shows/tools/g
 /// The manifests beside it that are show data (`SHOW_MANIFEST_SUFFIX`).
 const SHOW_MANIFEST_SUFFIX: &str = "manifest.json";
 /// A numerics input `<path>#<part>` hashes part of its path's text (`NUMERICS_INPUT_PART`).
-const NUMERICS_INPUT_PART: char = '#';
+pub const NUMERICS_INPUT_PART: char = '#';
 /// The interim rule's folders: a branch touching one lands after the clear (`HOLD_BLOCKED_PREFIXES`).
 pub const HOLD_BLOCKED_PREFIXES: [&str; 2] = ["studio/context/", "studio/build/"];
 
