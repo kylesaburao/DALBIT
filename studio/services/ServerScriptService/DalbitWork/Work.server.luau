@@ -21,10 +21,14 @@ local ServerStorage = game:GetService("ServerStorage")
 local PlaceNames = require(ReplicatedStorage.DalbitShared.PlaceNames)
 local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
 local Scope = require(ReplicatedStorage.DalbitShared.Scope)
+local MusicState = require(ReplicatedStorage.DalbitSound.MusicState)
+local SoundNames = require(ReplicatedStorage.DalbitSound.SoundNames)
+local FrontRules = require(ReplicatedStorage.DalbitWork.FrontRules)
 local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
 local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
 local WorkRules = require(ReplicatedStorage.DalbitWork.WorkRules)
 local Decks = require("./Decks")
+local FrontJobs = require("./FrontJobs")
 local JobStations = require("./JobStations")
 local Jobs = require("./Jobs")
 local Uniform = require("./Uniform")
@@ -102,6 +106,48 @@ for _, item in MenuData.items do
 	menu[item.key] = item.class
 end
 
+-- the front roles' jobs (FrontJobs): the club's seam, the staff speech and the NPC body found when they appear, the music's
+-- sync for the DJ's DROP
+local menuItems: { FrontRules.Item } = {}
+for _, item in MenuData.items do
+	table.insert(menuItems, { key = item.key, class = item.class, places = item.places })
+end
+local front = FrontJobs.new({
+	Kit = Kit,
+	Plan = Plan,
+	W = W,
+	say = say,
+	scope = scope,
+	roster = Kit.Npc.Staff,
+	items = menuItems,
+	held = function()
+		local held: { [string]: boolean } = {}
+		for _, s in state.book.shifts do
+			held[s.name] = true
+		end
+		return held
+	end,
+	done = done,
+	music = function(zone: string): (string?, number?)
+		local source = MusicState.find(zone)
+		local music = if source ~= nil then MusicState.read(source) else nil
+		return if music ~= nil then music.key else nil, if music ~= nil then music.start else nil
+	end,
+})
+WorkWatch.at(scope, W.Hooks.ClubFront, function(m)
+	local club = WorkWatch.module(m, {}, say)
+	if club ~= nil then
+		front.attach(club)
+	end
+end)
+WorkWatch.at(scope, W.Hooks.StaffSpeech, function(m)
+	front.hooks.speech = WorkWatch.module(m, { "say" }, say)
+end)
+WorkWatch.at(scope, W.Hooks.NpcBody, function(m)
+	front.hooks.body = WorkWatch.module(m, { "loadTrack" }, say)
+end)
+WorkWatch.at(scope, "ReplicatedStorage." .. SoundNames.Inst.SoundSync, front.bindSync)
+
 local jobs = Jobs.new({
 	Kit = Kit,
 	Plan = Plan,
@@ -123,6 +169,7 @@ local jobs = Jobs.new({
 		return held
 	end,
 	done = done,
+	front = front,
 })
 local decks = Decks.new({ W = W, Kit = Kit, done = done, push = push, say = say, scope = scope })
 local host = WorkHost.new({ W = W, state = state, numberOf = jobs.numberOf, push = push, say = say, scope = scope })
@@ -191,6 +238,7 @@ end)
 
 script.Destroying:Connect(function()
 	state.alive = false
+	front.destroy()
 	shifts.destroy()
 	host.release()
 	uniform.destroy()

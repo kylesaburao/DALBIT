@@ -5,8 +5,10 @@
 -- fixed cast and the house's guests never take it; set onto it, the reason warned, when the walk fails, so it never
 -- dances at the lift front), and dances there stint after stint, drifting like the cast
 -- (ClubLifeDancer.extraLoop); sent out, it stops dancing, walks to a clear point of the lift front's row
--- (ClubLifeExit.walkOut) and is removed once no player sees it. State in the venue's ClubLifeState, S first; each
--- body's own record lives in the adapter's closure.
+-- (ClubLifeExit.walkOut) and is removed once no player sees it. Before its spot an arrival makes the stops the front roles'
+-- jobs ask of it (ClubFront.arrive: the coat counter, the podium, the bar), and the way out is told to ClubFront.leaving;
+-- with the slots empty it does neither. State in the venue's ClubLifeState, S first; each body's own record lives in the
+-- adapter's closure.
 --
 --   ClubLifeExtras.points(S) -> { Point }
 --       -- the pit's spots as the runner's points (world x and z as plan x and y, world y as the height), in the pit
@@ -22,6 +24,7 @@ local Spots = require("./ClubLifeSpots")
 local Dancer = require("./ClubLifeDancer")
 local Exit = require("./ClubLifeExit")
 local Sight = require("./ClubLifeSight")
+local ClubFront = require("./ClubFront")
 local VenueCrowd = require("./VenueCrowd")
 local VenueLooks = require("./VenueLooks")
 
@@ -77,6 +80,42 @@ local function enter(S: S, b: Body)
 	b.entered = came
 end
 
+-- the stops the front roles' jobs ask of an arrival (ClubFront.arrive: the coat counter, the podium, the bar), each walked to
+-- and held until its wait ends, which it does by itself within a bound; nothing asked, nothing changes. Gives up the moment
+-- the body is retired or walked elsewhere
+local function frontStops(S: S, b: Body, mine: number)
+	local arrive = ClubFront.arrive
+	if arrive == nil then
+		return
+	end
+	local npc = b.npc
+	local ok, stops = pcall(arrive, npc)
+	if not ok then
+		warn(
+			"ClubLifeExtras: ClubFront.arrive failed, so "
+				.. tostring(npc.name)
+				.. " makes no stop: "
+				.. tostring(stops)
+		)
+		return
+	end
+	local function over(): boolean
+		return b.walks ~= mine or b.retired or npc.model.Parent == nil
+	end
+	for _, stop in stops do
+		Exit.through(S, npc, function(): boolean
+			return (NpcWalk.walkTo(npc, stop.at, C.SpotReach))
+		end)
+		hold(function(): boolean
+			return not over() and stop.wait()
+		end)
+		stop.finish()
+		if over() then
+			return
+		end
+	end
+end
+
 -- the arrival: to its spot (claimed when still free; set onto it only when truly stuck, the reason warned), then
 -- dancing until it is sent out
 local function arrive(S: S, b: Body, spot: number?, at: Vector3, mine: number, done: () -> ())
@@ -85,6 +124,7 @@ local function arrive(S: S, b: Body, spot: number?, at: Vector3, mine: number, d
 	if spot ~= nil and Claims.claim(S.geo.pitArea.key(spot), npc) then
 		npc.spot = spot
 	end
+	frontStops(S, b, mine)
 	local ok: boolean, why: string? = false, nil
 	Exit.through(S, npc, function(): boolean
 		ok, why = NpcWalk.walkTo(npc, at, C.SpotReach)
@@ -117,6 +157,10 @@ end
 local function depart(S: S, b: Body, mine: number, done: () -> ())
 	local npc = b.npc
 	npc.leaving = true
+	local leaving = ClubFront.leaving
+	if leaving ~= nil then
+		pcall(leaving, npc)
+	end
 	hold(function(): boolean
 		return b.busy and npc.model.Parent ~= nil
 	end)

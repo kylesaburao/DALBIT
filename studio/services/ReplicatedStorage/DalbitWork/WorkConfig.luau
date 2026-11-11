@@ -98,7 +98,7 @@ export type Config = {
 	ReachSlack: number,
 	Clock: Clock,
 	OfferHeight: number,
-	Hooks: { HostDesk: string, Tables: string, Setting: string },
+	Hooks: { HostDesk: string, Tables: string, Setting: string, ClubFront: string, StaffSpeech: string, NpcBody: string },
 	Uniforms: { [string]: Uniform },
 	UniformParts: { Model: string, [string]: unknown },
 	Cook: CookSection,
@@ -235,7 +235,7 @@ local function chips(): { Chip }
 			group = "Front",
 			word = "VIP HOST",
 			names = { "VipHost" },
-			jobs = { Verb.Welcome, Verb.SeatVip, Verb.PourTower },
+			jobs = { Verb.Welcome },
 			uniform = "Blazer",
 		},
 		{
@@ -243,7 +243,7 @@ local function chips(): { Chip }
 			group = "Front",
 			word = "SECURITY",
 			names = { "Security" },
-			jobs = { Verb.WaveIn, Verb.HoldBack },
+			jobs = { Verb.WaveIn },
 			uniform = "Security",
 		},
 		{
@@ -278,15 +278,12 @@ local FRONT_VERBS = {
 	Verb.ReturnCoat,
 	Verb.GiveCoat,
 	Verb.WaveIn,
-	Verb.HoldBack,
 	Verb.Welcome,
-	Verb.SeatVip,
-	Verb.PourTower,
 	Verb.Drop,
 }
-local function frontVerbs(verbs: { [string]: VerbEntry }, front: FrontConfig.Front)
+local function frontVerbs(into: { [string]: VerbEntry }, front: FrontConfig.Front)
 	for _, verb in FRONT_VERBS do
-		verbs[verb] = { word = front.Words[verb] }
+		into[verb] = { word = front.Words[verb] }
 	end
 end
 
@@ -655,7 +652,7 @@ local function clientDecks(client: { [string]: ClientValue }, c: Config, kit: Ki
 end
 
 function WorkConfig.build(kit: KitView, plan: PlanView): Config
-	local front = FrontConfig.build(kit, plan)
+	local front = FrontConfig.build({ Palette = { Brass = kit.Palette.Brass, Hood = kit.Palette.Hood } }, plan)
 	local verbTable = verbs()
 	frontVerbs(verbTable, front)
 	local c: Config = {
@@ -703,6 +700,9 @@ function WorkConfig.build(kit: KitView, plan: PlanView): Config
 			HostDesk = "ServerScriptService.DalbitNpcs.HostDesk",
 			Tables = "ServerScriptService.DalbitFood.Tables",
 			Setting = "ServerScriptService.DalbitFood.Setting",
+			ClubFront = "ServerScriptService.DalbitClub.ClubFront", -- the front roles' seam into ECLIPSE's crowd
+			StaffSpeech = "ServerScriptService.DalbitNpcs.StaffSpeech", -- the chat bubble over a staff member
+			NpcBody = "ServerScriptService.DalbitNpcs.NpcBody", -- an NPC's animation tracks
 		},
 		-- the uniform pieces (decision 6, "Apron over own outfit": the role's piece over the player's own clothes, no
 		-- name pin): garments, Garments' Part kinds; jacket, the Jacket item of that HouseLookData.STAFF uniform's

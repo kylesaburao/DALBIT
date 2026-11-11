@@ -8,13 +8,14 @@
 --   PlayerJob             a clocked-in player's record: the chip, the roster entry, its verbs, role, zones and places,
 --                         the job in hand (job, ticket, cook, mix), when it was last stepped, the passing line and the
 --                         last mixed drink (result)
---   Ctx                   what Work passes Jobs.new
+--   Ctx                   what Work passes Jobs.new (with the front roles' FrontJobs)
 --   Env                   the shared environment: ctx, the stations, the menu, the players, the called trays and the npc
 --                         modules (Service, Kitchen)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
+local FrontJobs = require("./FrontJobs")
 local JobStations = require("./JobStations")
 
 type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
@@ -23,7 +24,7 @@ type PlanT = typeof(require(ServerStorage.DalbitBuild.Plan))
 export type Job = { [string]: any }
 export type Ticket = { [string]: any }
 export type Kitchen = { q: { jobs: { Job } }, [string]: any }
-export type Mix = { drink: string? }
+export type Mix = { drink: string?, order: boolean? }
 export type Result = { dish: string?, look: string?, table: number?, untilAt: number }
 export type PlayerJob = {
 	player: Player,
@@ -64,6 +65,7 @@ export type Ctx = {
 	menu: { [string]: string },
 	held: () -> { [string]: boolean },
 	done: (player: Player, verb: string) -> (),
+	front: FrontJobs.FrontJobs,
 }
 export type Env = {
 	ctx: Ctx,
