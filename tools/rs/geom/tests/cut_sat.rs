@@ -1,15 +1,16 @@
 //! cut_linear's tolerance rule against sat::overlap at the same tolerance: from a fixed seed, every piece it leaves
 //! (kept or dropped) of a turned member cut against turned blocks, wedges, hulls, prisms and cylinders overlaps none of
 //! them deeper than the tolerance; and by hand, a keep-out face across the member's corner diagonal is cut exactly
-//! when SAT finds the member reaching more than the tolerance into it.
+//! when SAT finds the member reaching more than the tolerance into it. On every random case `cut_linear_prepared` on the
+//! keep-outs prepared gives `cut_linear`'s result exactly.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::f64::consts::{FRAC_1_SQRT_2, FRAC_PI_4, TAU};
 
-use geom::cut::cut_linear;
+use geom::cut::{cut_linear, cut_linear_prepared};
 use geom::sat::overlap_solids;
 use geom::solid::{Block, ConvexHull, Cylinder, Prism, Wedge};
-use geom::{Frame, Mat3, RowAngles, Solid, Vec2, Vec3};
+use geom::{Frame, Mat3, Prepared, RowAngles, Solid, Vec2, Vec3};
 
 /// Knuth's MMIX LCG constants.
 const LCG_MUL: u64 = 6_364_136_223_846_793_005;
@@ -101,6 +102,13 @@ fn pieces_never_overlap_a_keep_out_deeper_than_the_tolerance() {
             }
         }
         let cut = cut_linear(&member, &keep_outs, 0.0, tol).unwrap();
+        let prepared: Vec<Prepared> = keep_outs.iter().map(|k| Prepared::new(k).unwrap()).collect();
+        let refs: Vec<&Prepared> = prepared.iter().collect();
+        assert_eq!(
+            cut_linear_prepared(&member, &refs, 0.0, tol).unwrap(),
+            cut,
+            "case {case}: prepared"
+        );
         for p in cut.kept.iter().chain(&cut.dropped) {
             pieces += 1;
             let piece = Solid::Block(p.block);

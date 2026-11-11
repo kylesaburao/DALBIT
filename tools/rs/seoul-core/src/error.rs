@@ -27,7 +27,7 @@ pub enum SeoulError {
         /// What is wrong.
         reason: String,
     },
-    /// A `context_plan.py` constant that can't be read statically.
+    /// A Python constant that can't be read statically.
     Constant {
         /// The constant.
         name: String,
@@ -61,6 +61,8 @@ pub enum SeoulError {
     Luau(luaupage::Error),
     /// Kit couldn't give a value.
     Kit(kit::KitError),
+    /// The datum (`context_plan.py`'s values) couldn't be loaded or give a source item.
+    Datum(datum::DatumError),
     /// The graph's codec failed (an element's output hash).
     Codec(graph::CodecError),
     /// The compaction's own invariants failed (`seoul_rows_compact`'s ValueErrors).
@@ -81,13 +83,14 @@ impl fmt::Display for SeoulError {
             Self::Io { path, source } => write!(f, "seoul-core: {}: {source}", path.display()),
             Self::Json { place, source } => write!(f, "seoul-core: {place}: {source}"),
             Self::Archive { reason } => write!(f, "seoul-core: the archive: {reason}"),
-            Self::Constant { name, reason } => write!(f, "seoul-core: context_plan.py's {name}: {reason}"),
+            Self::Constant { name, reason } => write!(f, "seoul-core: the Python constant {name}: {reason}"),
             Self::Row { place, reason } => write!(f, "seoul-core: {place}: {reason}"),
             Self::Element { id, reason } => write!(f, "seoul-core: element {id:?}: {reason}"),
             Self::Page { section, reason } => write!(f, "seoul-core: section {section}: {reason}"),
             Self::Geom(e) => write!(f, "seoul-core: {e}"),
             Self::Luau(e) => write!(f, "seoul-core: {e}"),
             Self::Kit(e) => write!(f, "seoul-core: {e}"),
+            Self::Datum(e) => write!(f, "seoul-core: {e}"),
             Self::Codec(e) => write!(f, "seoul-core: {e}"),
             Self::Compact { element, reason } => write!(f, "seoul-core: compacting {element}: {reason}"),
         }
@@ -102,6 +105,7 @@ impl std::error::Error for SeoulError {
             Self::Geom(e) => Some(e),
             Self::Luau(e) => Some(e),
             Self::Kit(e) => Some(e),
+            Self::Datum(e) => Some(e),
             Self::Codec(e) => Some(e),
             _ => None,
         }
@@ -123,6 +127,12 @@ impl From<luaupage::Error> for SeoulError {
 impl From<kit::KitError> for SeoulError {
     fn from(e: kit::KitError) -> Self {
         Self::Kit(e)
+    }
+}
+
+impl From<datum::DatumError> for SeoulError {
+    fn from(e: datum::DatumError) -> Self {
+        Self::Datum(e)
     }
 }
 

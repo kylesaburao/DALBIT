@@ -23,9 +23,14 @@
 //! on the keep-outs it meets in f64; once its block is put on the lattice an end can move by up to half a thousandth
 //! of a stud (`crate::lattice`), so a check of the shipped pieces needs a tolerance at least that.
 //!
+//! [`cut_linear_prepared`] is the same cut against keep-outs prepared once ([`Prepared`]), reading their held bounds,
+//! polyhedra and axes instead of building them per call; its results are [`cut_linear`]'s, bit for bit (it reads the
+//! polyhedron's spans, never a block's projected span).
+//!
 //! `cut_panel` (a planar piece minus keep-outs, in its own plane) needs 2D polygon clipping and is the `planar` crate's.
 
 use crate::error::{Result, non_negative};
+use crate::prepared::Prepared;
 use crate::solid::polyhedron::{AXIS_EPS, Polyhedron, add_axis};
 use crate::solid::{Block, Solid};
 use crate::vec::Vec3;
@@ -64,20 +69,66 @@ pub struct Cut {
 pub fn cut_linear(member: &Block, keepouts: &[Solid], min_len: f64, tol: f64) -> Result<Cut> {
     let min_len = non_negative("cut_linear", min_len)?;
     let tol = non_negative("cut_linear", tol)?;
-    let half = member.half();
     let reach = member.aabb()?;
     let mut removed = Vec::new();
     for k in keepouts {
         if !k.aabb()?.intersects(&reach) {
             continue;
         }
-        let (lo, hi) = removed_interval(member, &k.bounding_polyhedron()?, tol);
-        let (lo, hi) = (lo.max(-half.x), hi.min(half.x));
-        if lo < hi {
-            removed.push((lo, hi));
-        }
+        let poly = k.bounding_polyhedron()?;
+        let axes = KeepOutAxes {
+            poly: &poly,
+            faces: &poly.face_axes(),
+            edges: &poly.edge_directions(),
+        };
+        push_removed(&mut removed, member, &axes, tol);
     }
-    let removed = merge(removed);
+    pieces(member, merge(removed), min_len)
+}
+
+/// [`cut_linear`] against keep-outs prepared once (module doc): the same result, bit for bit, with each keep-out's
+/// bounds, polyhedron, face axes and edge directions read from its [`Prepared`]. An error when `min_len` or `tol` is
+/// negative or not finite.
+pub fn cut_linear_prepared(member: &Block, keepouts: &[&Prepared], min_len: f64, tol: f64) -> Result<Cut> {
+    let min_len = non_negative("cut_linear", min_len)?;
+    let tol = non_negative("cut_linear", tol)?;
+    let reach = member.aabb()?;
+    let mut removed = Vec::new();
+    for k in keepouts {
+        if !k.aabb().intersects(&reach) {
+            continue;
+        }
+        let axes = KeepOutAxes {
+            poly: k.bounding_polyhedron(),
+            faces: k.face_axes(),
+            edges: k.edge_directions(),
+        };
+        push_removed(&mut removed, member, &axes, tol);
+    }
+    pieces(member, merge(removed), min_len)
+}
+
+/// What the cut reads of one keep-out: its bounding polyhedron (whose spans it takes), the polyhedron's face axes and
+/// its edge directions.
+struct KeepOutAxes<'a> {
+    poly: &'a Polyhedron,
+    faces: &'a [Vec3],
+    edges: &'a [Vec3],
+}
+
+/// Adds the keep-out's removed interval, clamped to the member, to `removed` when it isn't empty.
+fn push_removed(removed: &mut Vec<(f64, f64)>, member: &Block, k: &KeepOutAxes<'_>, tol: f64) {
+    let half = member.half();
+    let (lo, hi) = removed_interval(member, k, tol);
+    let (lo, hi) = (lo.max(-half.x), hi.min(half.x));
+    if lo < hi {
+        removed.push((lo, hi));
+    }
+}
+
+/// The kept and dropped pieces of the member outside the merged `removed` intervals (module doc).
+fn pieces(member: &Block, removed: Vec<(f64, f64)>, min_len: f64) -> Result<Cut> {
+    let half = member.half();
     let mut cut = Cut {
         kept: Vec::new(),
         dropped: Vec::new(),
@@ -99,18 +150,18 @@ pub fn cut_linear(member: &Block, keepouts: &[Solid], min_len: f64, tol: f64) ->
     Ok(cut)
 }
 
-/// The range of `t` where the member's shrunk cross-section meets the polyhedron (empty when `lo >= hi`).
-fn removed_interval(member: &Block, k: &Polyhedron, tol: f64) -> (f64, f64) {
+/// The range of `t` where the member's shrunk cross-section meets the keep-out's polyhedron (empty when `lo >= hi`).
+fn removed_interval(member: &Block, k: &KeepOutAxes<'_>, tol: f64) -> (f64, f64) {
     let [u, v, w] = member.frame().axes();
     let centre = member.frame().position;
     let half = member.half();
     let shrink = tol * CROSS_TOL_SHARE;
     let (hv, hw) = ((half.y - shrink).max(0.0), (half.z - shrink).max(0.0));
     let mut axes = vec![u, v, w];
-    for n in k.face_axes() {
+    for &n in k.faces {
         add_axis(&mut axes, n);
     }
-    for e in k.edge_directions() {
+    for e in k.edges {
         for m in [u, v, w] {
             let c = e.cross(m);
             if c.length() > AXIS_EPS
@@ -122,7 +173,7 @@ fn removed_interval(member: &Block, k: &Polyhedron, tol: f64) -> (f64, f64) {
     }
     let (mut lo, mut hi) = (f64::NEG_INFINITY, f64::INFINITY);
     for a in axes {
-        let (k0, k1) = k.span(a);
+        let (k0, k1) = k.poly.span(a);
         let (c, ua, r) = (centre.dot(a), u.dot(a), hv * v.dot(a).abs() + hw * w.dot(a).abs());
         // The slice spans [c + t ua - r, c + t ua + r]; it meets [k0, k1] when t ua lies in [k0 - c - r, k1 - c + r].
         let (low, high) = (k0 - c - r, k1 - c + r);

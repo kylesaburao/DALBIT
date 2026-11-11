@@ -2,7 +2,8 @@
 //! piece is cut or chosen so it clears the keep-outs of the classes its rule names, never placed, tested and nudged in
 //! rounds.
 //!
-//! - [`clear_linear`]: a member less the keep-outs along its axis (`geom::cut::cut_linear`).
+//! - [`clear_linear`]: a member less the keep-outs along its axis (`geom::cut::cut_linear_prepared` on each near
+//!   keep-out's prepared solid: a [`crate::Registry`]'s, or one prepared per call for a plain list).
 //! - [`clear_panel`]: a planar piece less the keep-outs' footprints in its plane (`planar::cut_panel`).
 //! - [`first_clear`]: the first candidate, in the caller's fixed order, that [`clash`]es with none.
 //! - [`clash`] and [`clash_prepared`]: the one overlap predicate placement and checks share; a candidate is prepared
@@ -17,7 +18,9 @@
 //! one SAT axis (its tolerance rule, `geom::cut`), and `cut_panel` shrinks only across the panel's thickness, so
 //! [`clear_linear`] and [`clear_panel`] pass `tol` as is.
 
-use geom::cut::{Cut, cut_linear};
+use std::borrow::Cow;
+
+use geom::cut::{Cut, cut_linear_prepared};
 use geom::gjk::{Proximity, proximity_prepared};
 use geom::solid::Block;
 use geom::{GeomError, Prepared, Solid, overlap_prepared};
@@ -76,9 +79,10 @@ fn solids(hits: &[Hit<'_>]) -> Vec<Solid> {
     hits.iter().map(|h| h.keep_out.solid().clone()).collect()
 }
 
-/// The member less every keep-out of `classes` near it, along its axis (`geom::cut::cut_linear` with `min_len` and
-/// `tol`, so no kept piece [`clash`]es at `tol`): its kept pieces, the pieces dropped as shorter than `min_len`, and the
-/// keep-outs it was cut against. An error when `classes` is empty, a value is out of range or the geometry fails.
+/// The member less every keep-out of `classes` near it, along its axis (`geom::cut::cut_linear_prepared` with `min_len`
+/// and `tol`, so no kept piece [`clash`]es at `tol`): its kept pieces, the pieces dropped as shorter than `min_len`, and
+/// the keep-outs it was cut against. Each keep-out's solid is the source's prepared one (a registry's), or prepared once
+/// for this call (a plain list's). An error when `classes` is empty, a value is out of range or the geometry fails.
 pub fn clear_linear<'a, S: KeepOutSource + ?Sized>(
     member: &Block,
     source: &'a S,
@@ -88,7 +92,12 @@ pub fn clear_linear<'a, S: KeepOutSource + ?Sized>(
 ) -> Result<Cleared<'a, Cut>> {
     let against = source.near(&member.aabb()?, classes)?;
     check_tol("clear_linear", tol)?;
-    let cut = cut_linear(member, &solids(&against), min_len, tol)?;
+    let prepared = against
+        .iter()
+        .map(Hit::prepare)
+        .collect::<Result<Vec<Cow<'_, Prepared>>>>()?;
+    let keepouts: Vec<&Prepared> = prepared.iter().map(AsRef::as_ref).collect();
+    let cut = cut_linear_prepared(member, &keepouts, min_len, tol)?;
     Ok(Cleared { cut, against })
 }
 

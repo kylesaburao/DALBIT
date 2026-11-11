@@ -4,6 +4,7 @@
 //! way round unless a function says otherwise.
 
 use geom::Vec2;
+use geom::pymath::radians;
 
 use crate::eps::{AREA_EPS, CENTROID_AREA_EPS, MIN_POLYGON_SIDES};
 use crate::error::{PolyError, Result, finite, finite_points};
@@ -148,7 +149,7 @@ pub fn regular_polygon(centre: Vec2, r: f64, n: usize, phase_deg: f64) -> Result
     Ok((0..n)
         .map(|i| {
             #[allow(clippy::cast_precision_loss)]
-            let a = (phase_deg + i as f64 * step).to_radians();
+            let a = radians(phase_deg + i as f64 * step);
             centre + Vec2::new(a.cos(), a.sin()) * r
         })
         .collect())
@@ -159,7 +160,7 @@ pub fn regular_polygon(centre: Vec2, r: f64, n: usize, phase_deg: f64) -> Result
 /// `seoul_roof_pieces.py`; `rect_pts` of `seoul_landscape_geom.py` with `sx = 2 hu`, `sy = 2 hv`).
 #[must_use]
 pub fn rect_corners(centre: Vec2, sx: f64, sy: f64, yaw_deg: f64) -> [Vec2; 4] {
-    let a = yaw_deg.to_radians();
+    let a = radians(yaw_deg);
     let u = Vec2::new(a.cos(), a.sin());
     let v = u.perp();
     let (hu, hv) = (0.5 * sx, 0.5 * sy);
