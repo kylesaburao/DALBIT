@@ -27,6 +27,13 @@
 --                                          Deliver, else the verb), its HoldDuration (the offer's hold, else Hold_<step>,
 --                                          else a tap), its point and a signature of what it shows
 --   rules.diff(shown, offers) -> Diff      the prompts to change { add, change, remove } from shown { [id] = key }
+--   rules.prompted(offers) -> { OfferRaw }  the offers that keep a ProximityPrompt: those with no target (a targeted one
+--                                          is a work tool's press on its pick box, WorkTools')
+--   rules.cardShown(view) -> boolean       whether the job and PASS card show: not while the job's live offers are all
+--                                          targeted (COOK, PASS and the tray roles), and not on a PASS card with no offer
+--                                          (PASS's MATCH and CALL are the tools' too); shown for every other role
+--   rules.stepTarget(view, step) -> string?   the target key of the job's Step offer for a LINE step (THE LINE's rim
+--                                          finds its dish by it), nil off shift or with none
 --   (names: { [menu item key]: its name })
 --   rules.dishWord(key, names) / tableWord(t) / stepAt(card) / card(card, names) / pass(pass, picked, names)
 --                                          the job card and the PASS card as the HUD draws them
@@ -63,7 +70,15 @@ export type ChipRow = {
 	line: boolean?,
 }
 export type Names = typeof(require("../DalbitWork/WorkNames"))
-export type OfferRaw = { id: string, verb: string, step: string?, at: { number }, hold: number? }
+export type OfferRaw = {
+	id: string,
+	verb: string,
+	step: string?,
+	at: { number },
+	hold: number?,
+	tool: string?, -- the WorkGearNames.Tool the press takes; nil: any tool
+	target: string?, -- the WorkGearRules.targetKey a work tool presses it on; nil: it keeps its prompt
+}
 export type Job = {
 	offers: { OfferRaw },
 	card: { [any]: any }?,
@@ -125,6 +140,9 @@ export type Rules = {
 	offerPoint: (offer: OfferRaw) -> { number },
 	offerKey: (offer: OfferRaw) -> string,
 	diff: (shown: { [string]: string }, offers: { OfferRaw }) -> Diff,
+	prompted: (offers: { OfferRaw }) -> { OfferRaw },
+	cardShown: (view: View?) -> boolean,
+	stepTarget: (view: View?, step: string) -> string?,
 	dishWord: (key: unknown, names: { [string]: string }) -> string?,
 	tableWord: (t: unknown) -> string?,
 	stepAt: (card: { [any]: any }) -> number?,
@@ -189,9 +207,18 @@ end
 local function offersOf(raw: unknown): { OfferRaw }
 	local out: { OfferRaw } = {}
 	for _, o in rows(raw) do
-		local at = point(tbl(o) and o.at)
-		if type(o) == "table" and str(o.id) ~= nil and str(o.verb) ~= nil and at ~= nil then
-			table.insert(out, { id = o.id, verb = o.verb, step = str(o.step), at = at, hold = num(o.hold) })
+		local row = tbl(o)
+		local at = if row ~= nil then point(row.at) else nil
+		if row ~= nil and str(row.id) ~= nil and str(row.verb) ~= nil and at ~= nil then
+			table.insert(out, {
+				id = row.id,
+				verb = row.verb,
+				step = str(row.step),
+				at = at,
+				hold = num(row.hold),
+				tool = str(row.tool),
+				target = str(row.target),
+			})
 		end
 	end
 	return out
@@ -450,6 +477,40 @@ function WorkView.new(N: Names, T: Values, chips: { ChipRow }): Rules
 		end
 		table.sort(d.remove)
 		return d
+	end
+
+	function R.prompted(offers: { OfferRaw }): { OfferRaw }
+		local out: { OfferRaw } = {}
+		for _, o in offers do
+			if o.target == nil then
+				table.insert(out, o)
+			end
+		end
+		return out
+	end
+
+	function R.cardShown(view: View?): boolean
+		local job = if view ~= nil and view.shift ~= nil then view.job else nil
+		if job == nil then
+			return false
+		end
+		if #job.offers == 0 then
+			return job.pass == nil
+		end
+		return #R.prompted(job.offers) > 0
+	end
+
+	function R.stepTarget(view: View?, step: string): string?
+		local job = if view ~= nil and view.shift ~= nil then view.job else nil
+		if job == nil then
+			return nil
+		end
+		for _, o in job.offers do
+			if o.verb == N.Offer.Step and o.step == step and o.target ~= nil then
+				return o.target
+			end
+		end
+		return nil
 	end
 
 	function R.dishWord(k: unknown, names: { [string]: string }): string?
