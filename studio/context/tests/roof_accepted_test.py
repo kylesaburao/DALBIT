@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Offline test of studio/context/tests/roof_accepted.py (the stadium roof's accepted check failures): every entry's
-key is the opening of its whole message and names one check, every entry belongs to known suites, and a suite's
-Ledger accepts only a whole-message match among its own entries: a changed figure, an unlisted FAIL, another suite's
-entry, a listed entry reported twice and a listed entry not reported all fail, and passing lines are left alone.
+key is the opening of its whole message and names one check, every entry belongs to at least one known suite, and a
+suite's Ledger accepts only a whole-message match among its own entries: a changed figure, an unlisted FAIL, another
+suite's entry, a listed entry reported twice and a listed entry not reported all fail, and passing lines are left
+alone.
 Run from the repo root: python3 studio/context/tests/roof_accepted_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -58,7 +59,8 @@ def test_entries():
     check(len(set(keys)) == len(keys), "every entry has its own key (%s)" % keys)
     check(all(e.message.startswith(e.key) and len(e.rest) > 0 for e in ra.ENTRIES),
           "every entry's message is its key and a rest")
-    check(all(set(e.suites) <= set(SUITES) for e in ra.ENTRIES), "every entry names known suites only")
+    check(all(len(e.suites) > 0 and set(e.suites) <= set(SUITES) for e in ra.ENTRIES),
+          "every entry names at least one suite, known suites only")
     for suite in SUITES:
         check(any(suite in e.suites for e in ra.ENTRIES), "%s consults at least one entry" % suite)
 
