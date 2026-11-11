@@ -86,7 +86,7 @@ export type Diff = { add: { OfferRaw }, change: { OfferRaw }, remove: { string }
 export type CardStep = { word: string, look: string }
 export type Card = { title: string, dish: string?, table: string?, look: string?, steps: { CardStep } }
 export type PlateView = { id: number, word: string, look: string }
-export type TicketView = { id: number, word: string?, table: string?, called: boolean }
+export type TicketView = { id: number, player: boolean, word: string?, table: string?, called: boolean }
 export type PassView = { plates: { PlateView }, tickets: { TicketView }, picked: number? }
 export type Party = {
 	id: string | number,
@@ -539,6 +539,7 @@ function WorkView.new(N: Names, T: Values, chips: { ChipRow }): Rules
 			if type(t) == "table" and num(t.id) ~= nil then
 				table.insert(tickets, {
 					id = t.id,
+					player = t.player == true,
 					word = R.dishWord(t.dish, names),
 					table = R.tableWord(t.table) or str(t.key),
 					called = t.called == true or called[t.id] == true,

@@ -216,7 +216,7 @@ end)
 test("the job card and the PASS card are read; MATCH and CALL are accepted", function()
 	local ticket = { id = 7, key = "grill_1", items = { MeatSet = 1 } }
 	local card = JobRules.card({ kind = "Cook", ticket = 7 }, ticket, JobRules.newCook("Meat"), {}, W, 12, nil)
-	local pass = JobRules.passCard({ ticket, { id = 9, key = "grill_2", items = { Drink = 1 } } }, {}, 55, function()
+	local pass = JobRules.passCard({ ticket, { id = 9, key = "grill_2", items = { Drink = 1 }, isPlayer = true } }, {}, 55, function()
 		return 3
 	end, nil, { 9 })
 	local book, player = onShift("Pass")
@@ -228,6 +228,8 @@ test("the job card and the PASS card are read; MATCH and CALL are accepted", fun
 	assert(passView ~= nil)
 	eq(#passView.plates, 2)
 	eq(#passView.tickets, 2)
+	eq(passView.tickets[1].player, false, "the party's ticket")
+	eq(passView.tickets[2].player, true, "the player's ticket reads its moon")
 	local called = 0
 	for _, t in passView.tickets do
 		called += if t.called then 1 else 0
