@@ -194,26 +194,15 @@ test("the pass: plates at their slots, pass tickets boxed while Ready", function
 	eq(props["PassTicket:9"].target, nil, "waiting past the slots: a slip with no box")
 end)
 
-test("the plate slots: kept, filled by the seed, capped", function()
-	local s = R.slots({}, { 1, 2, 3 }, 42, 12)
-	local seen = {}
-	for _, id in { 1, 2, 3 } do
-		local slot = s[id]
-		assert(slot ~= nil and slot >= 1 and slot <= 12, "a slot for " .. id)
-		assert(not seen[slot], "a slot once")
-		seen[slot] = true
-	end
-	local again = R.slots(s, { 2, 3, 4 }, 42, 12)
-	eq(again[2], s[2], "a plate keeps its slot")
-	eq(again[3], s[3], "and the next")
-	eq(again[1], nil, "a matched plate frees its slot")
-	assert(again[4] ~= nil and again[4] ~= s[2] and again[4] ~= s[3], "a new plate takes a free slot")
-	local full = R.slots({}, { 1, 2, 3 }, 7, 2)
+test("the plate slots follow the pass's one order, capped", function()
+	local s = R.slots({ 9, 4, 7 }, 12)
+	eq(s[9], 1, "the order's first in the first slot")
+	eq(s[4], 2, "the second")
+	eq(s[7], 3, "the third")
+	local full = R.slots({ 1, 2, 3 }, 2)
+	eq(full[2], 2, "inside the count")
 	eq(full[3], nil, "past the count it waits")
-	local same = R.slots({}, { 1, 2, 3 }, 42, 12)
-	eq(same[1], s[1], "stable for a seed")
-	local tooMany = R.slots({ [5] = 13 }, { 5 }, 1, 12)
-	assert(tooMany[5] ~= 13, "a slot past the count is not kept")
+	eq(next(R.slots({}, 12)), nil, "no plates")
 end)
 
 test("the trays from the hot end, called, and capped", function()

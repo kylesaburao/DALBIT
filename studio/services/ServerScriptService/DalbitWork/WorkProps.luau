@@ -9,24 +9,20 @@
 -- its job. Everything sits in workspace[WorkGearNames.Folder], anchored, CanCollide, CanTouch and CanQuery off but the pick
 -- boxes. ModuleScript at ServerScriptService.DalbitWork.WorkProps.
 --
---   WorkProps.start(deps)   the props made and kept; a second start replaces the first. deps:
---       Kit, Plan, W (WorkConfig.build's), say, hooks (Work's JobStations.Hooks: the tables and their numbers),
---       kitchen() (FoodBus.kitchen), KitchenModule (DalbitNpcs.Kitchen), liftLoad (StaffBus.liftLoad), and the getters
---       not yet on Jobs, each nil-safe (missing: warned once and its props left out or plain):
---         cooks() -> { CookProgress }   each player's Cook job in hand: its ticket, its step index i, the server time
---                                       (GetServerTimeNow) its current step's hold began (holdAt, nil once its Do press
---                                       came) and its current step began (stepAt: FLIP's FRY time). Without it a
---                                       player's Cook is found on the queue with no step lit
---         called() -> { [ticketId]: untilAt }   the called trays (os.clock() until their CALL glow ends)
---         lowerPickup() -> Vector3?     the service lift's pickup on 150, where an arrived tray waits
+--   WorkProps.start(deps)   the props made and kept; a second start replaces the first, and deps.scope's clean stops
+--       them. deps: { Kit, Plan, W (WorkConfig.build's), jobs (Jobs: floor().plates, the pass's one order of the Ready
+--       plates; cooks(), each player's Cook in hand with its step index, stepAt and holdAt on GetServerTimeNow; called(),
+--       the called trays' os.clock() ends), say, scope }. The rest WorkProps finds itself: the food's Tables and Setting
+--       (WorkWatch at W.Hooks), and DalbitNpcs' FoodBus (the kitchen), Kitchen and StaffBus (liftLoad, lowerPickup)
 --   WorkProps.stop()        the props removed and the refresh ended
 -- Places: the ticket rail and the stations by JobStations (part names TicketRail, and WorkConfig.Cook.Stations':
 -- ButcherBlock, Burner, GreaseLip, FridgeDisplay); the pass along Plan.KITCHEN_PASS ({ 6, 164, 36, 168 }, x 6 to 36) on
 -- its top at Plan.Z_MAIN + Plan.COUNTER_Z: the plates on the kitchen's half at WorkGearConfig.Pass.SlotPitch, the trays
 -- on the dining half from the hot (east) end, the bell at the row's west end. Sounds: WorkPropsCues.
 -- State: the one running instance (its scope, folder and the plates' slots), owned by Work.server through start and stop.
--- Types: Deps, CookProgress.
+-- Types: Deps.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local LineNames = require(ReplicatedStorage.DalbitLine.LineNames)
@@ -41,7 +37,9 @@ local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
 local WorkPropsConfig = require(ReplicatedStorage.DalbitWork.WorkPropsConfig)
 local WorkPropsRules = require(ReplicatedStorage.DalbitWork.WorkPropsRules)
 local JobStations = require("./JobStations")
+local Jobs = require("./Jobs")
 local WorkPaths = require("./WorkPaths")
+local WorkWatch = require("./WorkWatch")
 local WorkPropsCues = require("./WorkPropsCues")
 local WorkPropsParts = require("./WorkPropsParts")
 
@@ -50,20 +48,21 @@ type PlanT = typeof(require(ServerStorage.DalbitBuild.Plan))
 type Prop = WorkPropsRules.Prop
 type Vec = WorkPropsRules.Vec
 
-export type CookProgress = { player: Player, ticket: number, i: number, holdAt: number?, stepAt: number? }
+type FoodBusT = typeof(require(ServerScriptService.DalbitNpcs.FoodBus))
+type KitchenT = typeof(require(ServerScriptService.DalbitNpcs.Kitchen))
+type StaffBusT = typeof(require(ServerScriptService.DalbitNpcs.StaffBus))
+type CookProgress = Jobs.CookView
+
 export type Deps = {
 	Kit: KitT,
 	Plan: PlanT,
 	W: WorkConfig.Config,
+	jobs: Jobs.Jobs,
 	say: (reason: string, message: string) -> (),
-	hooks: JobStations.Hooks,
-	kitchen: () -> any,
-	KitchenModule: any,
-	liftLoad: (() -> Vector3?)?,
-	lowerPickup: (() -> Vector3?)?,
-	cooks: (() -> { CookProgress })?,
-	called: (() -> { [number]: number })?,
+	scope: Scope.Scope,
 }
+-- the other systems' modules WorkProps reads, found once the house runs
+type Seams = { FoodBus: FoodBusT, Kitchen: KitchenT, StaffBus: StaffBusT }
 
 type Live = { prop: Prop, model: Model }
 type Running = { scope: Scope.Scope, alive: boolean }
@@ -157,9 +156,9 @@ end
 
 type Menu = { names: { [string]: string }, classOf: { [string]: string }, items: { [string]: MenuData.Item } }
 
-local function railOf(deps: Deps, k: any, stations: JobStations.Stations, menu: Menu): { WorkPropsRules.RailTicket }
+local function railOf(km: any, k: any, stations: JobStations.Stations, menu: Menu): { WorkPropsRules.RailTicket }
 	local out: { WorkPropsRules.RailTicket } = {}
-	for _, t in deps.KitchenModule.rail(k) do
+	for _, t in km.rail(k) do
 		local payload = t.payload
 		local mark = if type(payload) == "table" then payload[LineNames.PayloadKey] else nil
 		table.insert(out, {
@@ -184,46 +183,21 @@ local function jobsOf(k: any): { [number]: { [string]: any } }
 	return out
 end
 
-local function cookOf(deps: Deps, k: any, menu: Menu, c: CookProgress): WorkPropsRules.Cook?
-	local t = deps.KitchenModule.get(k, c.ticket)
-	if t == nil then
-		return nil
-	end
-	local method, item = JobRules.cookMethod(t, menu.classOf, deps.W, deps.Kit.Food)
-	if method == nil then
-		return nil
-	end
-	return {
-		ticket = c.ticket,
-		method = method,
-		i = c.i,
-		dish = item or JobRules.dish(t, menu.classOf),
-		holdAt = c.holdAt,
-		stepAt = c.stepAt,
-	}
-end
-
--- the players' Cook jobs: Jobs' progress, else the queue's taken Cooks with no step lit
-local function cooksOf(deps: Deps, k: any, jobs: { [number]: { [string]: any } }, menu: Menu): { WorkPropsRules.Cook }
-	local progress: { CookProgress } = {}
-	if deps.cooks ~= nil then
-		progress = deps.cooks()
-	else
-		deps.say(
-			"cooks",
-			"DalbitWork.WorkProps: Jobs gives no cooks() getter, so a cook's clip lights no step and the pot shows no hold"
-		)
-		for id, job in jobs do
-			if job.kind == K.Cook and isPlayer(job.staff) then
-				table.insert(progress, { player = job.staff, ticket = id, i = 0 })
-			end
-		end
-	end
+-- the players' Cook jobs (Jobs.cooks), each with the basket item its method cooks, the dish its model shows
+local function cooksOf(deps: Deps, km: any, k: any, menu: Menu): { WorkPropsRules.Cook }
 	local out: { WorkPropsRules.Cook } = {}
-	for _, c in progress do
-		local cook = cookOf(deps, k, menu, c)
-		if cook ~= nil then
-			table.insert(out, cook)
+	for _, c: CookProgress in deps.jobs.cooks() do
+		local t = km.get(k, c.ticket)
+		if t ~= nil then
+			local _, item = JobRules.cookMethod(t, menu.classOf, deps.W, deps.Kit.Food)
+			table.insert(out, {
+				ticket = c.ticket,
+				method = c.method,
+				i = c.i,
+				dish = if item ~= nil then item else JobRules.dish(t, menu.classOf),
+				holdAt = c.holdAt,
+				stepAt = c.stepAt,
+			})
 		end
 	end
 	return out
@@ -232,14 +206,15 @@ end
 -- the trays: carry-ready at the pass (a Plated ticket whose Carry or Lift is open), delivery tables (a player's Carry
 -- out), the racks (151's while a player holds a Lift; 150's while an arrived tray's Carry is open)
 local function traysOf(
-	deps: Deps,
+	seams: Seams,
 	k: any,
 	jobs: { [number]: { [string]: any } },
 	stations: JobStations.Stations,
-	snap: WorkPropsRules.Snapshot
+	snap: WorkPropsRules.Snapshot,
+	say: (reason: string, message: string) -> ()
 )
-	local KM = deps.KitchenModule
-	for _, t in KM.lamps(k) do
+	local km, bus = seams.Kitchen :: any, seams.StaffBus
+	for _, t in km.lamps(k) do
 		local job = jobs[t.id]
 		if job ~= nil and job.staff == nil and job.waiting ~= true and (job.kind == K.Carry or job.kind == K.Lift) then
 			table.insert(snap.lamps, { id = t.id })
@@ -247,7 +222,7 @@ local function traysOf(
 	end
 	local loading, arrived = false, false
 	for id, job in jobs do
-		local t = KM.get(k, id)
+		local t = km.get(k, id)
 		if job.kind == K.Carry and isPlayer(job.staff) and t ~= nil and type(t.key) == "string" then
 			local at = stations.tableAt(t)
 			if at ~= nil then
@@ -255,28 +230,25 @@ local function traysOf(
 			end
 		end
 		loading = loading or (job.kind == K.Lift and isPlayer(job.staff))
-		arrived = arrived or (job.kind == K.Carry and job.staff == nil and t ~= nil and t.state == KM.STATE.Arrived)
+		arrived = arrived or (job.kind == K.Carry and job.staff == nil and t ~= nil and t.state == km.STATE.Arrived)
 	end
-	local load = if loading and deps.liftLoad ~= nil then deps.liftLoad() else nil
+	local liftLoad, lowerPickup = bus.liftLoad, bus.lowerPickup
+	if (loading and liftLoad == nil) or (arrived and lowerPickup == nil) then
+		say(
+			"racks",
+			"DalbitWork.WorkProps: StaffBus has no liftLoad or lowerPickup yet, so a service car's rack shows no box"
+		)
+	end
+	local load = if loading and liftLoad ~= nil then liftLoad() else nil
+	local pickup = if arrived and lowerPickup ~= nil then lowerPickup() else nil
 	snap.rackLoad = if load ~= nil then vec(load) else nil
-	if arrived and deps.lowerPickup == nil then
-		deps.say("pickup", "DalbitWork.WorkProps: no lowerPickup() getter, so 150's rack shows no tray to take")
-	end
-	local pickup = if arrived and deps.lowerPickup ~= nil then deps.lowerPickup() else nil
 	snap.rackPickup = if pickup ~= nil then vec(pickup) else nil
 end
 
-local function calledOf(deps: Deps): { [number]: boolean }
+local function calledOf(jobs: Jobs.Jobs): { [number]: boolean }
 	local out: { [number]: boolean } = {}
-	if deps.called == nil then
-		deps.say(
-			"called",
-			"DalbitWork.WorkProps: Jobs gives no called() getter, so a called tray's lamp does not brighten"
-		)
-		return out
-	end
 	local now = os.clock()
-	for id, untilAt in deps.called() do
+	for id, untilAt in jobs.called() do
 		if untilAt > now then
 			out[id] = true
 		end
@@ -284,22 +256,11 @@ local function calledOf(deps: Deps): { [number]: boolean }
 	return out
 end
 
--- the plates' slots: Ready and Plating tickets in JobRules' seeded order, kept where they stand
-local function slotsOf(
-	snap: WorkPropsRules.Snapshot,
-	prev: { [number]: number },
-	seed: number,
-	states: any
-): { [number]: number }
-	local ready: { { id: number } } = {}
-	for _, t in snap.rail do
-		if t.state == states.Ready or t.state == states.Plating then
-			table.insert(ready, { id = t.id })
-		end
-	end
+-- the plates' slots: the pass's one order (Jobs.floor().plates), each Ready plate at its place in it
+local function slotsOf(snap: WorkPropsRules.Snapshot, jobs: Jobs.Jobs): { [number]: number }
 	local line = snap.plates
 	local count = if line ~= nil then math.floor(line.length / WorkGearConfig.Pass.SlotPitch) else 0
-	return WorkPropsRules.slots(prev, JobRules.plates(ready :: any, seed), seed, count)
+	return WorkPropsRules.slots(jobs.floor().plates, count)
 end
 
 local function menuOf(): Menu
@@ -320,6 +281,28 @@ local function marks(cues: WorkPropsCues.Cues, chimed: { [number]: boolean }, ol
 	end
 end
 
+-- DalbitNpcs' modules, waited for a bounded time in the refresh's own thread (Work.server has them by then)
+local function seamsOf(say: (reason: string, message: string) -> ()): Seams?
+	local npcs = ServerScriptService:WaitForChild(WorkPaths.Npcs, C.WaitSeconds)
+	local function find(name: string): ModuleScript?
+		local m = if npcs ~= nil then npcs:WaitForChild(name, C.WaitSeconds) else nil
+		return if m ~= nil and m:IsA("ModuleScript") then m else nil
+	end
+	local food, kitchen, bus = find(WorkPaths.Npc.FoodBus), find(WorkPaths.Npc.Kitchen), find(WorkPaths.Npc.StaffBus)
+	if food == nil or kitchen == nil or bus == nil then
+		say(
+			"seams",
+			"DalbitWork.WorkProps: DalbitNpcs' FoodBus, Kitchen or StaffBus is missing, so no work props stand"
+		)
+		return nil
+	end
+	return {
+		FoodBus = require(food) :: FoodBusT,
+		Kitchen = require(kitchen) :: KitchenT,
+		StaffBus = require(bus) :: StaffBusT,
+	}
+end
+
 function WorkProps.stop()
 	local r = running
 	running = nil
@@ -329,20 +312,27 @@ function WorkProps.stop()
 	end
 end
 
-function WorkProps.start(deps: Deps)
-	WorkProps.stop()
-	local r: Running = { scope = Scope.new(), alive = true }
-	running = r
-	local Kit, say = deps.Kit, deps.say
-	local folder = Instance.new("Folder")
-	folder.Name = WorkGearNames.Folder
-	r.scope:add(folder)
-	local stations = JobStations.new({ Kit = Kit, Plan = deps.Plan, W = deps.W, hooks = deps.hooks, say = say })
-	local menu = menuOf()
+-- the food's Tables and Setting (a table's place and number), found when they appear, as Work.server finds them
+local function hooksOf(deps: Deps, scope: Scope.Scope): JobStations.Hooks
+	local hooks: JobStations.Hooks = { tables = nil, setting = nil }
+	WorkWatch.at(scope, deps.W.Hooks.Tables, function(m)
+		hooks.tables = WorkWatch.module(m, { "partOf", "anchorOf", "all" }, deps.say)
+	end)
+	WorkWatch.at(scope, deps.W.Hooks.Setting, function(m)
+		hooks.setting = WorkWatch.module(m, { "numberOf" }, deps.say)
+	end)
+	return hooks
+end
+
+local function partsOf(
+	Kit: KitT,
+	menu: Menu,
+	cues: WorkPropsCues.Cues,
+	say: (string, string) -> ()
+): WorkPropsParts.Parts
 	local card = MenuCardFood.new(Kit)
 	local T = Kit.Food.Table
-	local cues = WorkPropsCues.new({ Kit = Kit, say = say })
-	local parts = WorkPropsParts.new({
+	return WorkPropsParts.new({
 		Kit = Kit,
 		cues = cues,
 		say = say,
@@ -357,41 +347,51 @@ function WorkProps.start(deps: Deps)
 			return if cut ~= nil then cut else T.CutKind.Thick
 		end,
 	})
-	local ctx: WorkPropsRules.Ctx = {
-		work = deps.W,
-		states = deps.KitchenModule.STATE,
-		names = menu.names,
-		cookSeconds = function(dish: string?): number?
-			return WorkPropsRules.cookSeconds(dish, menu.classOf, Kit.Food)
-		end,
-	}
-	local seed = Random.new():NextInteger(1, 2 ^ 30) -- one pass, one seed: every PASS worker sees these plates
-	local slots: { [number]: number } = {}
+end
+
+function WorkProps.start(deps: Deps)
+	WorkProps.stop()
+	local r: Running = { scope = Scope.new(), alive = true }
+	running = r
+	deps.scope:add(function()
+		if running == r then
+			WorkProps.stop()
+		end
+	end)
+	local Kit, say = deps.Kit, deps.say
+	local folder = Instance.new("Folder")
+	folder.Name = WorkGearNames.Folder
+	r.scope:add(folder)
+	local stations =
+		JobStations.new({ Kit = Kit, Plan = deps.Plan, W = deps.W, hooks = hooksOf(deps, r.scope), say = say })
+	local menu = menuOf()
+	local cues = WorkPropsCues.new({ Kit = Kit, say = say })
+	local parts = partsOf(Kit, menu, cues, say)
 	local live: { [string]: Live } = {}
 	local chimed: { [number]: boolean } = {}
 
-	local function snapshot(): WorkPropsRules.Snapshot
+	local function snapshot(seams: Seams): WorkPropsRules.Snapshot
 		local snap = emptySnapshot()
 		places(deps, stations, snap)
-		local k = deps.kitchen()
+		local k = seams.FoodBus.kitchen
 		if k == nil then
 			say("kitchen", "DalbitWork.WorkProps: no kitchen on the FoodBus yet, so only the bell stands")
 			return snap
 		end
+		local km = seams.Kitchen :: any
 		local jobs = jobsOf(k)
-		snap.rail = railOf(deps, k, stations, menu)
-		snap.cooks = cooksOf(deps, k, jobs, menu)
-		traysOf(deps, k, jobs, stations, snap)
-		snap.called = calledOf(deps)
-		slots = slotsOf(snap, slots, seed, ctx.states)
-		snap.slots = slots
+		snap.rail = railOf(km, k, stations, menu)
+		snap.cooks = cooksOf(deps, km, k, menu)
+		traysOf(seams, k, jobs, stations, snap, say)
+		snap.called = calledOf(deps.jobs)
+		snap.slots = slotsOf(snap, deps.jobs)
 		return snap
 	end
 
-	local function refresh()
+	local function refresh(seams: Seams, ctx: WorkPropsRules.Ctx)
 		local now = workspace:GetServerTimeNow()
 		local seen: { [string]: boolean } = {}
-		for _, p in WorkPropsRules.wanted(snapshot(), ctx) do
+		for _, p in WorkPropsRules.wanted(snapshot(seams), ctx) do
 			seen[p.key] = true
 			local old = live[p.key]
 			if old == nil or old.prop.sig ~= p.sig then
@@ -419,8 +419,20 @@ function WorkProps.start(deps: Deps)
 
 	folder.Parent = workspace
 	task.spawn(function()
+		local seams = seamsOf(say)
+		if seams == nil then
+			return
+		end
+		local ctx: WorkPropsRules.Ctx = {
+			work = deps.W,
+			states = (seams.Kitchen :: any).STATE,
+			names = menu.names,
+			cookSeconds = function(dish: string?): number?
+				return WorkPropsRules.cookSeconds(dish, menu.classOf, Kit.Food)
+			end,
+		}
 		while r.alive do
-			local ok: boolean, err: unknown = pcall(refresh)
+			local ok: boolean, err: unknown = pcall(refresh, seams, ctx)
 			if not ok then
 				say(
 					"refresh:" .. tostring(err),

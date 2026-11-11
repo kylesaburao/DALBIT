@@ -18,9 +18,9 @@
 --         box while Ready); the bell at the far end of the tray row (Bell pick box); the carry-ready trays (snap.lamps)
 --         from the hot end (PassTray pick box, called while their CALL glows); the racks (LiftRack) and the delivery
 --         tables (Table pick box, by the table's key)
---   WorkPropsRules.slots(prev, ready, seed, count) -> { [number]: number }
---       the pass's plate slots (1..count): a plate keeps its slot; a new one (in JobRules' order, passed as `ready`) takes
---       a free slot chosen by the seed and its id; past count it has none (it waits as a slip)
+--   WorkPropsRules.slots(order, count) -> { [number]: number }
+--       the pass's plate slots (1..count): each Ready plate at its place in the pass's one order (Jobs.floor().plates);
+--       past count it has none (it waits as a slip)
 --   WorkPropsRules.stage(method, i, work) -> (step?, stage?)   the current step (i, 1 for 0) and the dish's stage
 --   WorkPropsRules.clipLines(method, i, work) -> { ClipLine }   the step words with their tools (SLICE KNIFE) and states
 --   WorkPropsRules.holdCues(band, elapsed) -> HoldCues   a held step's cues from its begin: the ramp share now (0 to 1 at
@@ -238,37 +238,13 @@ function WorkPropsRules.flipLook(fryAt: number, now: number, cookSeconds: number
 	return look.top, look.topFraction, math.clamp(GrillPiece.tone(piece, 1, t, cfg) / last, 0, 1)
 end
 
-function WorkPropsRules.slots(
-	prev: { [number]: number },
-	ready: { number },
-	seed: number,
-	count: number
-): { [number]: number }
+function WorkPropsRules.slots(order: { number }, count: number): { [number]: number }
 	local out: { [number]: number } = {}
-	local used: { [number]: boolean } = {}
-	local isReady: { [number]: boolean } = {}
-	for _, id in ready do
-		isReady[id] = true
-	end
-	for id, slot in prev do
-		if isReady[id] and slot <= count then
-			out[id], used[slot] = slot, true
+	for slot, id in order do
+		if slot > count then
+			break
 		end
-	end
-	for _, id in ready do
-		if out[id] == nil then
-			local free: { number } = {}
-			for s = 1, count do
-				if not used[s] then
-					table.insert(free, s)
-				end
-			end
-			if #free == 0 then
-				break
-			end
-			local slot = free[(seed + id * C.Plate.Spread) % #free + 1]
-			out[id], used[slot] = slot, true
-		end
+		out[id] = slot
 	end
 	return out
 end
