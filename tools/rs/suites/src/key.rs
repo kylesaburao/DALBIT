@@ -14,7 +14,9 @@
 //! 8. each `git:<ref>:<path>` source in its command, by the blob the ref resolves to now;
 //! 9. for a suite run through luau_bundle.py, which clones all of studio/: the ignored files under studio/ (not in the
 //!    walk's tree), by path and content, but the OS's and Python's own caches ([`IGNORED_NOT_READ`]);
-//! 10. for a suite whose closure holds hold.py, the machine's hold file (seoul_plan's refusal reads it).
+//! 10. for a suite whose closure holds hold.py, the machine's hold file (seoul_plan's refusal reads it);
+//! 11. each formatter or linter its closure runs ([`crate::scan::formatters`]): the binary PATH finds, by content, its
+//!     `--version` and its configuration files.
 //!
 //! A suite the scan marks ([`crate::scan`]) or that reads a whole subtree has no key: it always runs.
 
@@ -30,6 +32,7 @@ use whichsuites::hold::{HOLD_FILE, HOLD_FILE_ENV};
 use crate::closure::{Closure, FileHashes, add_file, closure_digest};
 use crate::error::Error;
 use crate::repo;
+use crate::scan::formatters::{FORMATTERS, Formatter};
 use crate::scan::{Marks, Scanner, scanned};
 use crate::select::Suite;
 
@@ -80,6 +83,9 @@ const QUOTES: [char; 2] = ['\'', '"'];
 const KEY_DOMAIN: &str = "suites.result";
 const TOOLS_DOMAIN: &str = "suites.tools";
 const IGNORED_DOMAIN: &str = "suites.ignored";
+const FORMATTER_DOMAIN: &str = "suites.formatter";
+/// Asks a formatter for its version.
+const VERSION_FLAG: &str = "--version";
 
 /// A suite's key, or why it has none.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -97,6 +103,7 @@ pub struct KeyContext {
     base: Fingerprint,
     scanner: Scanner,
     marks: Mutex<BTreeMap<String, Marks>>,
+    formatters: Mutex<BTreeMap<usize, Fingerprint>>,
     ignored: Mutex<Option<Fingerprint>>,
 }
 
@@ -156,6 +163,7 @@ impl KeyContext {
             base: b.finish(),
             scanner: Scanner::new()?,
             marks: Mutex::new(BTreeMap::new()),
+            formatters: Mutex::new(BTreeMap::new()),
             ignored: Mutex::new(None),
         })
     }
@@ -174,17 +182,47 @@ impl KeyContext {
         marks
     }
 
-    /// Why the suite is never cached, or `None`: every code file of its closure is scanned, the shared test
-    /// infrastructure included.
-    pub fn uncacheable(&self, suite: &Suite, closure: &Closure) -> Option<String> {
-        let files: Vec<(&str, Marks)> = closure
+    /// The marks of each code file of the closure (every one is scanned, the shared test infrastructure included).
+    fn closure_marks<'c>(&self, closure: &'c Closure) -> Vec<(&'c str, Marks)> {
+        closure
             .files
             .iter()
             .filter(|f| scanned(f))
             .map(|f| (f.as_str(), self.marks(f)))
-            .collect();
+            .collect()
+    }
+
+    /// Why the suite is never cached, or `None`.
+    pub fn uncacheable(&self, suite: &Suite, closure: &Closure) -> Option<String> {
         let deep = closure.folders.iter().any(|(_, deep)| *deep);
-        self.scanner.uncacheable(&suite.name, &files, deep)
+        self.scanner
+            .uncacheable(&suite.name, &self.closure_marks(closure), deep)
+    }
+
+    /// A formatter's fingerprint: its binary by content, its `--version` and its configuration files (once per run).
+    fn formatter(&self, i: usize, tool: &Formatter) -> Result<Fingerprint, Error> {
+        if let Some(found) = self.formatters.lock().unwrap_or_else(PoisonError::into_inner).get(&i) {
+            return Ok(*found);
+        }
+        let version = Command::new(tool.name)
+            .arg(VERSION_FLAG)
+            .stdin(Stdio::null())
+            .output()
+            .map_or_else(
+                |_| UNRESOLVED.to_owned(),
+                |o| String::from_utf8_lossy(&o.stdout).into_owned(),
+            );
+        let b = FingerprintBuilder::new(FORMATTER_DOMAIN).str(tool.name).str(&version);
+        let mut b = add_binary(b, on_path(tool.name).as_deref())?;
+        for config in tool.configs {
+            b = add_file(b, &self.files, config)?;
+        }
+        let found = b.finish();
+        self.formatters
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(i, found);
+        Ok(found)
     }
 
     /// The ignored files under studio/ a luau_bundle clone carries, by path and content (once per run).
@@ -231,9 +269,12 @@ impl KeyContext {
     /// # Errors
     /// When a file it reads exists but can't be read, or git can't list the ignored files.
     pub fn key(&self, suite: &Suite, closure: &Closure) -> Result<Keyed, Error> {
-        if let Some(why) = self.uncacheable(suite, closure) {
+        let marks = self.closure_marks(closure);
+        let deep = closure.folders.iter().any(|(_, deep)| *deep);
+        if let Some(why) = self.scanner.uncacheable(&suite.name, &marks, deep) {
             return Ok(Keyed::Uncacheable(why));
         }
+        let runs = marks.iter().fold(0, |acc, (_, m)| acc | m.formatters);
         let mut b = FingerprintBuilder::new(KEY_DOMAIN)
             .fingerprint(&self.base)
             .str(&suite.name)
@@ -257,6 +298,9 @@ impl KeyContext {
                 Ok(bytes) => b.bytes(&bytes),
                 Err(_) => b.str(UNSET),
             };
+        }
+        for (i, tool) in FORMATTERS.iter().enumerate().filter(|(i, _)| runs & (1 << i) != 0) {
+            b = b.fingerprint(&self.formatter(i, tool)?);
         }
         Ok(Keyed::Key(b.finish()))
     }
