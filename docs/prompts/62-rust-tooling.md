@@ -63,8 +63,16 @@ tools move by "Full rewrite per tool"; the owner is "New builder b4" (no test pl
 5. **Every other building generator, re-architected the same way** (the user, 2026-11-11: "I want this improved process
    to be applied to all building scripts now and in the future"; `docs/ops/rules.md` "Construction architecture"):
    district_plan, skygarden_plan, skyceiling_plan, render_plan and the remaining `*_plan.py`, one at a time after
-   seoul, each as a Rust crate on the shared kernel and graph, with item 3's acceptance (no byte parity). Then the
-   gate's runner (byte parity).
+   seoul, each as a Rust crate on the shared kernel and graph, with item 3's acceptance (no byte parity); `Plan.luau`
+   stays byte-identical through render_plan's rewrite. Owner b5 (from 2026-11-11 night). Order (the director, from the
+   generators analysis): a `datum` crate inside the seoul work; district's streets and Site interface as nodes during
+   seoul's Site section, then the rest of district (its fix-up loops become keep-out placement); one walk-clearance
+   module, then npc_approaches and render_plan; skygarden and skyceiling; render_elevations if still used.
+6. **b4's tools after the gate's runner** (byte parity, then the speed-ups): the Rust which_suites (its narrowing:
+   the sys.path folder-read fix, process scripts to their own suites, Kit sections), run_suites with a per-suite result
+   cache keyed by closure fingerprint and batched slot takes, the gate first in land.sh once the fast gate switches,
+   then the numerics generator (per-track cache; its check stays a content hash). All caches use the main checkout's
+   shared `cache/` (the user, 2026-11-11).
 
 ## Report
 
