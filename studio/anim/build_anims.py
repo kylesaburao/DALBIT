@@ -5,14 +5,16 @@ restaurant NPC animations (phase 6a, "the 6a set" below), the 15 food animations
 FOOD_ANIMATIONS), the 10 Celeb set animations (phase 6b2, CELEB_ANIMATIONS), the 10 shop moves and
 emotes (phase 6c, SHOP: six dances in ANIMATIONS and four once-off emotes, SHOP_EMOTES), the 10 Dining set
 animations (phase 6b3, DINING_ANIMATIONS), the 9 features34 animations (brief 34, FEATURES34_ANIMATIONS), the 11
-living photocard portraits (PORTRAIT_ANIMATIONS) and the 2 food tool holds (brief 37, TOOL_ANIMATIONS).
+living photocard portraits (PORTRAIT_ANIMATIONS), the 2 food tool holds (brief 37, TOOL_ANIMATIONS), the 3 premium
+animations (brief 61 item 29, PREMIUM_ANIMATIONS) and the 2 staff gestures (brief 61 item 104, WORK_ANIMATIONS).
 
 Run:  python3 studio/anim/build_anims.py
 It checks every animation (see `check`) and writes studio/anim/out/<Name>.rbxmx (the brief 18
 item 16 dances, HARDSTYLE, in out/Hardstyle: Rojo maps that folder to ServerStorage.DalbitAnims.Hardstyle;
 the DJ gear set in out/DJ; the 6b1 food set in out/Food; the 6b2 Celeb set in out/Celeb; the 6c shop set in
 out/Shop; the 6b3 Dining set in out/Dining; the brief 34 set in out/features34; the photocard portraits in
-out/portraits; the food tool holds in out/tools (TOOLS_FOLDER); a FILE_NAMES animation under its uploaded name), each file one KeyframeSequence for an
+out/portraits; the food tool holds in out/tools (TOOLS_FOLDER); the premium set in out/premium; the staff gestures in
+out/work; a FILE_NAMES animation under its uploaded name), each file one KeyframeSequence for an
 R15 rig; studio/club/client/DanceBeats.luau, each club animation's (and DJ gear loop's) loop length, beats and beat
 phase (see BEATS, DJ_BEATS); and studio/club/client/DjGearTimes.luau, each DJ gear animation's length and hit. Generated files are
 never hand-edited; change the data in the anims package and re-run.
@@ -23,7 +25,7 @@ The data and code live in the anims package beside this file (not Rojo-mapped; o
   anims/emit.py     the rbxmx writer and the out/ folders and file names
   anims/sources.py  the plan and Kit values the data reads (Kit through studio/gates/kit_source.py)
   anims/sets/*.py   one module per set: eclipse, hardstyle, shop and dances (the club tables), restaurant, food,
-                    dj, celeb, dining, features34, portraits, tools
+                    dj, celeb, dining, features34, portraits, tools, premium, work
 This file runs them (in parallel process groups, BUILDS; their output prints in BUILDS order) and keeps the
 cross-set checks. render_sheets.py imports it for the names it re-exports.
 """
@@ -51,6 +53,7 @@ from anims.sets.premium import PREMIUM_ANIMATIONS, build_premium
 from anims.sets.restaurant import NPC_ANIMATIONS
 from anims.sets.shop import SHOP, SHOP_EMOTES, build_shop_emotes
 from anims.sets.tools import build_tools
+from anims.sets.work import build_work
 from anims.sources import REPO
 
 RESTAURANT_ANIMATIONS = {**NPC_ANIMATIONS, **FOOD_ANIMATIONS}   # every upper-body animation, by name
@@ -103,6 +106,7 @@ BUILDS = (
     ("features34", lambda periods: build_features34(), 2),
     ("portraits", lambda periods: build_portraits(), 3),
     ("tools", lambda periods: build_tools(), 2),
+    ("work", lambda periods: build_work(), 1),
 )
 GROUPS = sorted({group for _, _, group in BUILDS})
 

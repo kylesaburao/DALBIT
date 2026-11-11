@@ -17,6 +17,7 @@ PREMIUM_DIR = os.path.join(OUT_DIR, "premium")       # the brief 61 item 29 prem
 SHOP_DIR = os.path.join(OUT_DIR, "Shop")             # the phase 6c shop's moves and emotes (SHOP)
 DINING_DIR = os.path.join(OUT_DIR, "Dining")         # the phase 6b3 Dining set (DINING_ANIMATIONS; the user named the folder)
 FEATURES34_DIR = os.path.join(OUT_DIR, "features34")  # brief 34's area features (FEATURES34_ANIMATIONS; the user named the folder)
+WORK_DIR = os.path.join(OUT_DIR, "work")             # the brief 61 item 104 staff gestures (WORK_ANIMATIONS)
 
 PRIORITY_ACTION = 2     # Enum.AnimationPriority.Action
 EASE = {"Linear": 0, "Constant": 1, "Elastic": 2, "Cubic": 3, "Bounce": 4, "CubicV2": 5}
