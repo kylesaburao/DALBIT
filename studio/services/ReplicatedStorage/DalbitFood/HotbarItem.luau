@@ -6,7 +6,8 @@
 -- A Tool whose Kit.Food.Tools.ToolAttr.Kind is a food or drink kind (ToolNames.KIND) is food or drink: one ring segment
 -- per bite or sip it had (ToolAttr.BitesTotal), the bites left (ToolAttr.BitesLeft, none when ToolAttr.Empty is true),
 -- and a glass or cup is a vessel (ToolRules.afterLast: it stays as an empty tool). Any other Tool is gear (answer 16):
--- glowsticks (Kit.Food.Tools.GearAttribute equal to GearDance) take the DANCE ring, the rest the plain ring.
+-- glowsticks (Kit.Food.Tools.GearAttribute equal to GearDance) take the DANCE ring, a role kit's work tool (equal to
+-- ToolNames.GEAR.Work, passed in as GearWork) the WORK ring, the rest the plain ring.
 --   HotbarItem.of(read, names) -> (HotbarRing.Item, string?)   the slot's item, and why a food or drink tool's numbers
 --                                    were missing or wrong (the caller warns; the item still shows, at least one segment)
 --   HotbarItem.name(toolTip, name) -> string   the name pill's words: the Tool's ToolTip, else its Name (HudText puts
@@ -30,7 +31,8 @@ local ToolRules = require("./ToolRules")
 
 local HotbarItem = {}
 
--- Kit.Food.Tools.ToolAttr's Kind, BitesLeft, BitesTotal and Empty, and Kit.Food.Tools' GearAttribute and GearDance
+-- Kit.Food.Tools.ToolAttr's Kind, BitesLeft, BitesTotal and Empty, Kit.Food.Tools' GearAttribute and GearDance, and
+-- ToolNames.GEAR.Work
 export type Names = {
 	Kind: string,
 	BitesLeft: string,
@@ -38,6 +40,7 @@ export type Names = {
 	Empty: string,
 	Gear: string,
 	GearDance: string,
+	GearWork: string,
 }
 
 -- the HudIcons glyph names a slot falls back to
@@ -45,8 +48,8 @@ export type Icons = { gear: string, vessel: string, food: string }
 
 export type Read = (name: string) -> any
 
-local function gearItem(dance: boolean): HotbarRing.Item
-	return { bites = 0, left = 0, vessel = false, gear = true, dance = dance }
+local function gearItem(dance: boolean, work: boolean): HotbarRing.Item
+	return { bites = 0, left = 0, vessel = false, gear = true, dance = dance, work = work }
 end
 
 function HotbarItem.of(read: Read, names: Names): (HotbarRing.Item, string?)
@@ -54,7 +57,7 @@ function HotbarItem.of(read: Read, names: Names): (HotbarRing.Item, string?)
 	local gear = read(names.Gear)
 	local gearName: string? = if type(gear) == "string" then gear else nil
 	if type(kind) ~= "string" or not ToolRules.isTool(kind) or ToolRules.isGear(gearName) then
-		return gearItem(gearName == names.GearDance), nil
+		return gearItem(gearName == names.GearDance, gearName == names.GearWork), nil
 	end
 	local problem: string? = nil
 	local total = read(names.BitesTotal)
@@ -74,7 +77,7 @@ function HotbarItem.of(read: Read, names: Names): (HotbarRing.Item, string?)
 		end
 	end
 	local vessel = ToolRules.afterLast(kind) == ToolRules.AFTER.Empty
-	return { bites = bites, left = left, vessel = vessel, gear = false, dance = false }, problem
+	return { bites = bites, left = left, vessel = vessel, gear = false, dance = false, work = false }, problem
 end
 
 function HotbarItem.name(toolTip: string, name: string): string

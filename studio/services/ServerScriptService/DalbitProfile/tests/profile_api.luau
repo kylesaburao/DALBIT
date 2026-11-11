@@ -401,6 +401,22 @@ test(
 	end
 )
 
+test("read: owns is ownership as of the read (stored or earned), never a VIP pass's use, false for a bad id", function()
+	local player, s, b = rig(1, true)
+	local stored = ProfileRules.decode({ owned = { jade_tongs = true } }, R)
+	stored.passes[STORE.VipPass] = true
+	s.session.stored = stored
+	local before = b.read(player)
+	eq(before.owns("jade_tongs"), true, "stored as owned")
+	eq(before.owns("tongs_copper"), false, "not owned")
+	eq(ProfileRules.usable(ProfileRules.view(s.session, R), "gold_moon_chopsticks", false, R), true, "VIP usable")
+	eq(before.owns("gold_moon_chopsticks"), false, "usable through the pass is not owned")
+	eq(before.owns((nil :: any) :: string), false, "a non-string id")
+	eq(b.grantTitle(player, "title_head_chef"), true, "earned this session")
+	eq(before.owns("title_head_chef"), false, "an earlier read keeps its moment")
+	eq(b.read(player).owns("title_head_chef"), true, "a later read sees the session's grant")
+end)
+
 test("rolesOf lists distinct roles in the roster's order", function()
 	eq(
 		table.concat(ProfileApiRuntime.rolesOf({ { role = "Host" }, { role = "Server" }, { role = "Host" } }), ","),

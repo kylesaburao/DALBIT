@@ -189,6 +189,11 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 			table.insert(album, star)
 		end
 		table.sort(album)
+		-- the owned ids as of this read (the view's `owned`, which the OWNED tab lists), so owns never sees a later change
+		local owned: { [string]: boolean } = {}
+		for id in v.owned do
+			owned[id] = true
+		end
 		local titles: { string } = {}
 		for _, item in d.Catalogue.List do
 			if item.slot == d.Catalogue.Title and Rules.usable(v, item.id, staff, R) then
@@ -203,6 +208,9 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 			titles = titles,
 			roles = d.usable(v, staff),
 			ranks = d.ranksOf(v),
+			owns = function(itemId: string): boolean
+				return type(itemId) == "string" and owned[itemId] == true
+			end,
 		}
 	end
 
