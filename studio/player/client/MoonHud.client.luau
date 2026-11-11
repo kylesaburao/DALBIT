@@ -68,9 +68,6 @@ local MoonNames = require("./MoonNames")
 for _, name in MoonNames.Module do
 	folder:WaitForChild(name)
 end
-for _, name in MoonNames.TabModule do
-	folder:WaitForChild(name)
-end
 local EDGE_BOX = "EdgeBox" -- the module beside this script that publishes the panel's box
 folder:WaitForChild(EDGE_BOX)
 local EdgeBox = require("./EdgeBox")
