@@ -252,6 +252,9 @@ show the three stone towers round the drum from the arrival, from above and NEED
   wide as the strokes, and the glow soft enough that no gap fills.
 - **The terrace's lift stop is 5층 테라스 TERRACE** on all three towers (the user: "5층 테라스 TERRACE"), by answer 67's
   4 m storey rule at the collar top's 67; this replaces answer 104's 3층.
+- **The terrace keeps its open stair** (answer 97; the director's call): two equal flights of 34 risers of 67/68 with a
+  mid landing, from the lobby hall to the terrace door, built as its own piece so the grand-lobby design (item 17) can
+  place it.
 - **The terrace ledge stops short of the roof** (b3; the director's call): on all three towers the ledge at 67 ends
   where the stadium roof's underside reaches TERRACE_HEADROOM (40) over it, about 28.4 degrees either side of the drum
   bearing, so the horseshoe skips a slightly wider drum side; the ends stay clear of the rig columns and the fin.
