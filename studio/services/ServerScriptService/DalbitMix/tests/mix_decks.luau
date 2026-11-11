@@ -486,6 +486,34 @@ test(
 )
 
 test(
+	"a rated blend spends the outgoing load as well as the incoming one: blending back into the handed house track or into a song that just faded out unrated is not rated (the house track is not the DJ's song; a fade back paid a second JOB)",
+	function()
+		local h = started()
+		load(h, DJ, Deck.B, "t2")
+		table.insert(h.events, event(Rating.Clean, Deck.B))
+		h.tick()
+		expect(#h.rated == 1, "the blend out of the house track was not rated")
+		table.insert(h.events, event(Rating.Clean, Deck.A))
+		h.tick()
+		expect(#h.rated == 1, "the blend back into the handed house track was rated")
+
+		local faded = started()
+		load(faded, DJ, Deck.B, "t2") -- deck B comes on air with no rated blend into it
+		advance(faded, MixConfig.Load.GapSeconds + 0.1)
+		load(faded, DJ, Deck.A, "t3")
+		advance(faded, MixConfig.Load.ReplaceSeconds / 2)
+		load(faded, DJ, Deck.A, "t3")
+		expect(attr(faded, Deck.A, Attr.Deck.Track) == "t3", "deck A was not loaded again")
+		table.insert(faded.events, event(Rating.Clean, Deck.A))
+		faded.tick()
+		expect(#faded.rated == 1, "the blend into the new load was not rated")
+		table.insert(faded.events, event(Rating.Clean, Deck.B))
+		faded.tick()
+		expect(#faded.rated == 1, "the blend back into the song that just faded out was rated")
+	end
+)
+
+test(
 	"summed level under Silence.Audible for Silence.FillSeconds fills the stopped deck with the next shuffle track, once (silence would stall the hall)",
 	function()
 		local h = started()

@@ -42,7 +42,8 @@
 --   decks:forget(player)    drops the player's rate-limit record (call it when they leave)
 --   decks:destroy()         stops the tick, disconnects the remote, drops the hall claim, closes the Env
 -- Rating and HYPE: a Blend or Cut event goes to every owner's client (Env.tell) and to onRated; CLEAN starts Env.hype; once per
--- loaded song (a re-blend of loads already blended is none of these: MixDecksWatch). JOBs and greatSets are MixLine's (MixLine
+-- loaded song: a rated blend spends both the incoming and the outgoing deck's load, so a re-blend into a load already blended
+-- (the handed house track, or a song a rated blend faded out) is none of these (MixDecksWatch). JOBs and greatSets are MixLine's (MixLine
 -- pays through onRated, at most one per song a turn).
 -- Types are MixDecksTypes'. Tested by tests/mix_decks.luau.
 local MixConfig = require("../../ReplicatedStorage/DalbitMix/MixConfig")
