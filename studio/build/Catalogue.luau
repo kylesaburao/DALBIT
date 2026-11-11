@@ -947,18 +947,19 @@ Catalogue.Parts = {
 	-- the scholar's brimmed hat in a sleek modern form: a wide flat black brim, a straight tall crown, a thin brass band
 	head_gat_2100 = {
 		pieces = {
-			-- the crown tapers 0.5 to 0.4 in radius up to y 0.64 and is capped round to 0.658
+			-- the crown tapers 0.5 to 0.4 in radius and is capped round, its top at y 0.45: low enough for the title over
+			-- it (the mesh's crown stands to 0.658)
 			{
 				"lathe",
 				"Crown",
 				p = { 0, -0.2, 0 },
 				steps = {
-					{ 0.21, 0.975 },
-					{ 0.42, 0.925 },
-					{ 0.63, 0.875 },
-					{ 0.78, 0.825 },
-					{ 0.84, 0.78 },
-					{ 0.858, 0.6 },
+					{ 0.16, 0.975 },
+					{ 0.32, 0.925 },
+					{ 0.48, 0.875 },
+					{ 0.59, 0.825 },
+					{ 0.64, 0.78 },
+					{ 0.65, 0.6 },
 				},
 				f = "BlackCloth",
 			},
@@ -1544,14 +1545,14 @@ Catalogue.Parts = {
 		}
 		out = join(
 			out,
-			mugunghwa(0, 0.285, -0.035, 0.115),
-			mugunghwa(-0.125, 0.205, 0.035, 0.095),
-			mugunghwa(0.12, 0.185, 0.02, 0.09)
+			mugunghwa(0, 0.415, -0.035, 0.22),
+			mugunghwa(-0.125, 0.335, 0.035, 0.21),
+			mugunghwa(0.12, 0.315, 0.02, 0.21)
 		)
-		table.insert(out, { "ball", "Bud", d = 0.05, p = { 0.045, 0.3, 0.085 }, f = "Pearl" })
+		table.insert(out, { "ball", "Bud", d = 0.05, p = { 0.045, 0.43, 0.085 }, f = "Pearl" })
 		table.insert(
 			out,
-			{ "rod", "Stem", a = { 0.015, 0.125, 0 }, b = { 0.045, 0.28, 0.085 }, d = 0.012, f = "Celadon" }
+			{ "rod", "Stem", a = { 0.015, 0.125, 0 }, b = { 0.045, 0.41, 0.085 }, d = 0.012, f = "Celadon" }
 		)
 		return { pieces = out }
 	end)(),
