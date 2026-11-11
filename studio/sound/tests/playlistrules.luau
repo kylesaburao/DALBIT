@@ -1,6 +1,6 @@
 -- Offline tests for the zone playlists' transport state machine (the pure module studio/sound/PlaylistRules.luau, over
 -- studio/sound/client/Transport.luau): what a track start, a pause, a resume, a seek and a list change do to a zone's
--- deck, and the next track's timing. Run from the repo root:
+-- deck, the next track's timing, and the hand-over to a player DJ's decks and back. Run from the repo root:
 --     luau studio/sound/tests/playlistrules.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The times, lengths
 -- and keys are the tests' own.
@@ -141,6 +141,68 @@ test("a list change carries the track playing on when it is on the new list, els
 	eq(rules.setList(deck(nil, nil, nil, nil), { "A" }), Act.Advance, "nothing playing")
 	eq(rules.setList(deck("A", 1000, nil, nil), { "A" }), Act.Advance, "the built track looping")
 	eq(rules.setList(playing, {}), Act.Warn, "an empty list")
+end)
+
+-- a deck handed to a player DJ's decks
+local function handed(key, start, length, paused)
+	local d = deck(key, start, length, paused)
+	d.handed = true
+	return d
+end
+
+test("a hand gives the decks the track on and its start; a paused one's start as a resume would set it", function()
+	local act, key, start = rules.hand(deck("A", 1000, LENGTH, nil), 1100)
+	eq(act, Act.Hold, "handed")
+	eq(key, "A", "the track on")
+	eq(start, 1000, "its TrackStart")
+	act, key, start = rules.hand(deck("A", 1000, LENGTH, 40), 1100)
+	eq(act, Act.Hold, "handed while paused")
+	eq(key, "A", "the paused track")
+	eq(start, 1060, "40 s in at 1100")
+	act, key, start = rules.hand(deck(nil, nil, nil, nil), 1100)
+	eq(act, Act.Hold, "handed with nothing of the list on")
+	eq(key, nil, "no track")
+	eq(start, nil, "no start")
+	act, key, start = rules.hand(deck("A", 1000, nil, nil), 1100)
+	eq(act, Act.Hold, "handed while the built track loops")
+	eq(key, nil, "the built track is no track to hand")
+	eq(start, nil, "no start for it")
+	act, key, start = rules.hand(handed("A", 1000, LENGTH, nil), 1100)
+	eq(act, Act.Refuse, "already handed")
+	eq(key, nil, "nothing handed twice")
+	eq(start, nil, "no start handed twice")
+end)
+
+test("while handed the transport refuses: pause, resume, seek, and a skip or pick or staff verb", function()
+	local d = handed("A", 1000, LENGTH, nil)
+	eq(rules.refuses(d), true, "handed refuses")
+	eq(rules.refuses(deck("A", 1000, LENGTH, nil)), false, "the house's own refuses nothing")
+	eq((rules.pause(d, 1100)), Act.Refuse, "pause")
+	eq((rules.resume(handed("A", 1000, LENGTH, 40))), Act.Refuse, "resume")
+	eq((rules.seek(d, 60)), Act.Refuse, "seek")
+end)
+
+test("a list change while handed waits for the release; an empty one still warns", function()
+	eq(rules.setList(handed("A", 1000, LENGTH, nil), { "A", "B" }), Act.Wait, "on the list: waits")
+	eq(rules.setList(handed("A", 1000, LENGTH, nil), { "B" }), Act.Wait, "off the list: waits")
+	eq(rules.setList(handed("A", 1000, LENGTH, nil), {}), Act.Warn, "empty")
+end)
+
+test("a release needs a handed zone and a finite end time", function()
+	eq(rules.release(handed("A", 1000, LENGTH, nil), 1500), Act.Advance, "handed, a time")
+	eq(rules.release(deck("A", 1000, LENGTH, nil), 1500), Act.Warn, "not handed")
+	eq(rules.release(handed("A", 1000, LENGTH, nil), "1500"), Act.Warn, "no number")
+	eq(rules.release(handed("A", 1000, LENGTH, nil), 0 / 0), Act.Warn, "NaN")
+	eq(rules.release(handed("A", 1000, LENGTH, nil), math.huge), Act.Warn, "infinity")
+	eq(rules.release(handed("A", 1000, LENGTH, nil), nil), Act.Warn, "nil")
+end)
+
+test("the house's next track starts the fade before the decks' end, or one reach on when that has passed", function()
+	local FADE = 8
+	eq(rules.releaseAt(1500, FADE, 1400, PRESS), 1492, "under the decks' last seconds")
+	eq(rules.releaseAt(1500, FADE, 1492, PRESS), 1492, "loaded on the planned start")
+	eq(rules.releaseAt(1500, FADE, 1495, PRESS), 1495 + PRESS, "loaded late: one reach on")
+	eq(rules.releaseAt(1500, 0, 1400, PRESS), 1500, "no fade: at the end")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

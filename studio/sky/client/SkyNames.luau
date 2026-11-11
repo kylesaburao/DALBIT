@@ -24,13 +24,14 @@
 --                           -- override (PanelFrame)
 --   SkyNames.Request.<r>    -- the staff requests on SkySync's RemoteEvent (Kit.Atmosphere.Staff.remote): the first
 --                           -- argument a client fires (VenueCrowd and VenueEvent: a show venue's CROWD row,
---                           -- VenueCrowdRules), and Fade, VisitAnswer and BannerAnswer, the ones the server fires back
+--                           -- VenueCrowdRules; Dj: REMOVE DJ and REMOVE AND BAR, HallDj), and Fade, VisitAnswer and
+--                           -- BannerAnswer, the ones the server fires back
 --   SkyNames.BannerAnswer.<b> -- BannerAnswer's second argument: Taken (the banner is up) or Refused (its filter failed)
 --   SkyNames.ListSeparator  -- what joins the entries of a list the sky publishes as one attribute (the Panel's)
 --   SkyNames.Fade.<f>       -- the teleport fade's ways (Out, In), Fade's second argument
 --   SkyNames.Kind.<k>       -- the rain carriers' kinds (Drop, Streak, Portal), also their parts' names
 --   SkyNames.Command.<c>    -- each staff chat command (a key of Kit.Atmosphere.Staff.commands, of
---                           -- DroneConfig.Commands or of LightsRow.Commands) and the request it makes
+--                           -- DroneConfig.Commands, LightsRow.Commands or HallDj.Commands) and the request it makes
 --   SkyNames.Shape.<s>      -- the drone show's shapes (DroneConfig.Sequence, DroneShow)
 --   SkyNames.Slot.<s>       -- what a city screen's slot shows (ScreenConfig.Rotation, ScreenContent): the time and
 --                           -- the weather, the next event night, the drone show, an ad
@@ -43,8 +44,8 @@
 --   SkyNames.Other.<o>      -- other systems' folders and modules the sky finds by name (the build data, the context,
 --                           -- the house UI kit and the shared HudLayout and Scope, the player's HUD helpers and the
 --                           -- shared HUD components the staff panel draws with (HudNames, HudChips, HudInputs,
---                           -- HudLines, HudPulse), and the EVENTS tab's words, the sound's playlists, the celebrity
---                           -- visits, the club's folder with its LIGHTS names, client names, LIGHTS values and blasts'
+--                           -- HudLines, HudPulse), and the EVENTS tab's words, the sound's playlists, the DJ decks'
+--                           -- hooks (DalbitWork.DeckHooks), the celebrity visits, the club's folder with its LIGHTS names, client names, LIGHTS values and blasts'
 --                           -- values, the clients' copies of the build's data and names, and the clients' Seoul
 --                           -- plan SeoulShowPlan),
 --                           -- until their owners export them
@@ -181,6 +182,7 @@ SkyNames.Request = table.freeze({
 	Drones = "Drones",
 	Lights = "Lights",
 	Lasers = "Lasers",
+	Dj = "Dj",
 	Fade = "Fade",
 	VisitAnswer = "VisitAnswer",
 	BannerAnswer = "BannerAnswer",
@@ -215,6 +217,7 @@ SkyNames.Command = table.freeze({
 	visit = SkyNames.Request.Visit,
 	drones = SkyNames.Request.Drones,
 	lights = SkyNames.Request.Lights,
+	dj = SkyNames.Request.Dj,
 })
 
 SkyNames.Shape = table.freeze({
@@ -276,6 +279,8 @@ SkyNames.Other = table.freeze({
 	DalbitSound = "DalbitSound",
 	SoundNames = "SoundNames",
 	Playlists = "Playlists",
+	DalbitWork = "DalbitWork",
+	DeckHooks = "DeckHooks",
 	DalbitCeleb = "DalbitCeleb",
 	Celeb = "Celeb",
 	DalbitLifts = "DalbitLifts",

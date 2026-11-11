@@ -1,5 +1,6 @@
 -- Offline tests for the playlist music's transport (the pure module studio/sound/client/Transport.luau): the staff's
--- pause and resume on the server clock, and what each client does to its copy (MusicSync). Run from the repo root:
+-- pause and resume on the server clock, what each client does to its copy (MusicSync), and its hold through a player
+-- DJ's hand-over. Run from the repo root:
 --     luau studio/sound/tests/transport.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The times, lengths
 -- and tolerance are the tests' own.
@@ -141,6 +142,25 @@ test("a seek: seconds in, or from the end when negative, within the track; the s
 	-- a client on the old start seeks to the new place
 	local _, _, seek = Transport.client(state(start, nil, now, 120, true))
 	eq(seek, LENGTH - 15, "the client re-seeks")
+end)
+
+test("a handed zone's copy holds on its marked track until the release's new start or asset arrives", function()
+	local old = { start = 1000, asset = "rbxassetid://1" }
+	local hold, mark = Transport.held(true, nil, old)
+	assert(hold, "handed: held")
+	assert(mark == old, "the track it had, marked")
+	hold, mark = Transport.held(true, mark, { start = 1000, asset = "rbxassetid://1" })
+	assert(hold and mark == old, "still handed: the first mark kept")
+	hold, mark = Transport.held(false, old, { start = 1000, asset = "rbxassetid://1" })
+	assert(hold and mark == old, "the mark cleared first: the old track is never restarted")
+	hold, mark = Transport.held(false, old, { start = 1500, asset = "rbxassetid://1" })
+	assert(not hold and mark == nil, "a new start: let go")
+	hold, mark = Transport.held(false, old, { start = 1000, asset = "rbxassetid://2" })
+	assert(not hold and mark == nil, "a new asset (the built track looping): let go")
+	hold, mark = Transport.held(false, nil, old)
+	assert(not hold and mark == nil, "never handed: nothing held")
+	hold, mark = Transport.held(true, nil, { start = nil, asset = "" })
+	assert(hold and mark ~= nil and mark.start == nil, "handed before any start: held")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

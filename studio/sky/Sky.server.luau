@@ -101,7 +101,9 @@
 -- The staff tools (phase 5q, README section 15), through the same `request` and its checks, each value read by
 -- ServerScriptService.DalbitSky.StaffRules (anything it can't read is dropped): ("Music", "<zone> Skip|Pause|Resume"
 -- or "<zone> Pick <key>", a Kit.Sound.Staff zone and a key on its list in force) calls the zone playlists' staff
--- entry point (ServerScriptService.DalbitSound.Playlists.staff(verb, zone, key); nothing where it is absent); ("Crowd", Low|Normal|Busy) writes the
+-- entry point (ServerScriptService.DalbitSound.Playlists.staff(verb, zone, key), which refuses a zone handed to a player
+-- DJ; nothing where it is absent); ("Dj", Remove|Bar) and "/dj remove [bar]" remove the player DJ (SkyDj, through
+-- DalbitWork.DeckHooks.remove); ("Crowd", Low|Normal|Busy) writes the
 -- crowd level's attribute on ReplicatedStorage.<Kit.Npc.Crowd folder>.<name>, which the NPCs' server makes and owns
 -- (nothing where it is absent), ending the event mode first while it is on (StaffRules.crowd: what it kept is put
 -- back, with the crowd at that level), so the levels and the event are one choice; ("Banner", text) folds the text onto one line of at most Banner.Max characters,
@@ -175,6 +177,7 @@ local SkyTeleports = require("./SkyTeleports")
 local SkyVisit = require("./SkyVisit")
 local SkyCommands = require("./SkyCommands")
 local SkyVenueCrowd = require("./SkyVenueCrowd")
+local SkyDj = require("./SkyDj")
 local SkyShowLights = require("./SkyShowLights")
 local VenueCrowdRules = require(ReplicatedStorage.DalbitSky.VenueCrowdRules)
 local SkyDrones = require("./SkyDrones")
@@ -898,6 +901,7 @@ local targets: { [string]: Target } = {
 	[REQ.VenueEvent] = SkyVenueCrowd.target(venues.eventIds, eventValues, function(id: string, word: string)
 		venues.event(id, word == E.on)
 	end),
+	[REQ.Dj] = SkyDj.target(),
 	[REQ.Visit] = {
 		control = function(key: string): string?
 			return key -- each celebrity's chip is its own action

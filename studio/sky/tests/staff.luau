@@ -15,6 +15,7 @@ local CelebRules = require("../../services/ServerScriptService/DalbitCeleb/Celeb
 local SkyNames = require("../client/SkyNames")
 local DroneConfig = require("../client/DroneConfig")
 local LightsRow = require("../client/LightsRow")
+local HallDj = require("../client/HallDj")
 local ClubLightsNames = require("../../club/client/ClubLightsNames")
 local WeatherConfig = require("../client/WeatherConfig")
 local Shuffle = require("../../sound/Shuffle")
@@ -585,8 +586,10 @@ test("Kit: SkyNames names SkySync's attributes, the staff requests and the chat 
 		eq(type((SkyNames.Command :: any)[key]), "string", "Command." .. key)
 	end
 	for key, request in SkyNames.Command do
-		-- the drone show's or the LIGHTS row's own alias
-		local own = (DroneConfig.Commands :: any)[key] ~= nil or (LightsRow.Commands :: any)[key] ~= nil
+		-- the drone show's, the LIGHTS row's or the player DJ controls' own alias
+		local own = (DroneConfig.Commands :: any)[key] ~= nil
+			or (LightsRow.Commands :: any)[key] ~= nil
+			or (HallDj.Commands :: any)[key] ~= nil
 		eq(A.Staff.commands[key] ~= nil or own, true, "Kit.Atmosphere.Staff.commands." .. key .. " or a sky config")
 		eq((SkyNames.Request :: any)[request], request, "Command." .. key .. "'s request")
 	end
