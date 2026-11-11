@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """The towers' crowns (studio/context/seoul_towers_crown.py and its band, gate and checks files) on the plan core's
-real ctx. On the archive records (every tower switched to the archive source in this test only) add() writes nothing
-and returns {}. On the design records
-(every tower switched to the design source in this test only) it builds the three crowns on its own writer, and every
+real ctx. On the archive records (every tower switched to the archive source in this test only) and on the kit
+records (the committed source: every tower built by its kit tower module, which owns its crown) add() writes nothing
+and returns {}. On the design records off the kit (every tower switched to the design source with no kit tower module,
+in this test only: the towers the crowns build for) it builds the three crowns on its own writer, and every
 check of the crowns' passes: the heights (NEEDLE's apex at the archive's top and the mast at NEEDLE_TOP, GUST's step at
 the archive's top, SKY GATE's beam at 785 m and top at 800 m), each loft ending at its crown's foot, part sizes, the
 runs' rows (five: GUST's outline, SKY GATE's two frame edges and two curved lines, through seoul_towers_lines' Runs API),
@@ -25,6 +26,7 @@ PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
 import seoul_rows as SR  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_crown_band as CB  # noqa: E402
+import seoul_towers_kit as KT  # noqa: E402
 import seoul_towers_layout as LY  # noqa: E402
 import seoul_towers_lift as LF  # noqa: E402
 import seoul_towers_lines as LN  # noqa: E402
@@ -43,8 +45,19 @@ def make_ctx():
     return PLAN["Ctx"](objects, constants)
 
 
+def no_kit_spec(ctx, key):
+    """seoul_towers_kit.spec with no kit tower module: the tower is off the kit."""
+    return None
+
+
 def design_records(ctx, rows=None):
-    return ST.tower_records(ctx, rows, sources={k: TL.DESIGN for k in TL.SOURCE})
+    """Every tower on the design source off the kit (seoul_towers_kit.spec None while the records are made)."""
+    spec = KT.spec
+    KT.spec = no_kit_spec
+    try:
+        return ST.tower_records(ctx, rows, sources={k: TL.DESIGN for k in TL.SOURCE})
+    finally:
+        KT.spec = spec
 
 
 # ---------------------------------------------------------------------------------------------------- the checks
@@ -56,6 +69,16 @@ def check_archive(ctx, report):
     report(got == {} and rows.count() == before, "archive towers: add() writes no row and returns {}")
     lines = CR["checks"](ctx, {}, towers)
     report(len(lines) == 1 and lines[0][0] and INFO in lines[0][1], "archive towers: checks give one INFO line")
+
+
+def check_kit(ctx, report):
+    """The committed records: every tower on the kit, so its crown is its kit tower module's and none is built here."""
+    rows = ctx.rows()
+    towers = ST.tower_records(ctx, rows)
+    before = rows.count()
+    got = CR["add"](ctx, rows, towers)
+    report(all(ST.is_kit(t) for t in towers) and got == {} and rows.count() == before,
+           "kit towers: add() writes no row and returns {}")
 
 
 def check_design(ctx, report):
@@ -180,6 +203,7 @@ def main():
 
     ctx = make_ctx()
     check_archive(ctx, report)
+    check_kit(ctx, report)
     towers = check_design(ctx, report)
     check_exports(ctx, towers, report)
     check_door(ctx, report)
