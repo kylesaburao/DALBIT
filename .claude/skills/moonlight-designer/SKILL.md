@@ -11,6 +11,7 @@ Read `docs/HANDOFF.md`, `docs/DECISIONS.md` and the phase's row in `docs/ROADMAP
 - Ask with AskUserQuestion, in rounds. Number the questions and put the recommended option first, in plain words with no internal codes. Use real captures or renders for visuals, not ASCII art, unless the user asks for ASCII. For a question of form (shape, mass, proportion, skyline), build massing models in a scratch place first (`docs/ops/massing.md`).
 - When a question is too complicated, generalize it and simplify it. Ask the plain version.
 - Map the user's look and feel words to their recent rules, not to measurable proxies.
+- MOONLIGHT is an 18+ game: design for adults, with real-world depth and no dumbed-down mechanics (`docs/ops/rules.md` "Play and players").
 - Keep it fun: no player restrictions (climbing, tables). Seating floats off the walls. The palette and Lighting are frozen unless the user agrees to a change.
 - No middle dot in game text. Screen text is upper case and English only, with spacing from Kit.Display: one row, a margin and padding.
 - Find a place in the Plan (key and x/y) before naming it in a question; say "to be checked" if unsure.

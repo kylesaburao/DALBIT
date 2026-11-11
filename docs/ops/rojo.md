@@ -112,7 +112,6 @@ run detached and outlive the session otherwise.
   the place at once. So no session edits, checks out, stashes, pulls or
   rebases files under `studio/` in the main checkout; changes arrive there
   only by merges into main. Two-Way Sync stays off.
-- Tell the user to save after any durable push.
 
 ## Ports
 
@@ -215,6 +214,12 @@ connection ends when Studio closes or `rojo serve` stops.
      the Rojo plugin (Plugins tab) with Two-Way Sync off, and to reply when
      it is connected; then relays the reply. These block the builder's
      module pushes.
+- **Wait for the answer** (the user, 2026-10-31, after the director asked for
+  a reconnect and then committed and pushed: "You never waited for my
+  answer"). At every serve start or restart, the next tool call is that
+  `AskUserQuestion`, and nothing else happens (commits, builders) until the
+  user says it's connected. A chat line or a push notification is not a
+  question.
 - Until Rojo is connected, push no modules and build nothing that depends on
   a module change. Never retype modules through a tool call as a stand-in.
 
