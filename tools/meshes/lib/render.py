@@ -32,6 +32,8 @@ RIM = (2.5, 120, 160)  # from behind, for edges
 WORLD_STRENGTH = 0.6  # the grey environment metals reflect
 BG_FLOAT = tuple(c / 255 for c in BG_RGB)
 WHITE = (1.0, 1.0, 1.0)
+DETAIL_SPEC = (8.0, 2.0, 40, -15)  # (strength, sun angle degrees, tilt, pan): a tight light that gives metal sharp highlights
+DETAIL_LABEL_LINE = 30  # px, a detail tile's label strip
 
 
 def _setup_scene(res):
@@ -173,6 +175,34 @@ def _write(arr, path):
     bpy.data.images.remove(img)
 
 
+def _detail_row(ctx, mesh_set, cam, tmp, width):
+    """The item's DETAILS (label, centre [x,y,z] item units, framed width item units, azimuth, elevation) as a row of
+    close-up tiles, each under a label; None when the item has none."""
+    details = getattr(ctx, "details", None)
+    if not details:
+        return None
+    data = bpy.data.lights.new("Spec", "SUN")
+    data.energy, data.angle = DETAIL_SPEC[0], math.radians(DETAIL_SPEC[1])
+    spec = bpy.data.objects.new("Spec", data)
+    bpy.context.scene.collection.objects.link(spec)
+    spec.parent = cam
+    spec.rotation_euler = (math.radians(DETAIL_SPEC[2]), 0, math.radians(DETAIL_SPEC[3]))
+    cells = []
+    for i, (label, centre, w, az, el) in enumerate(details):
+        c = frames.to_blender([v * ctx.unit for v in centre])
+        tile = _render_view(mesh_set, cam, c, az, el, w * ctx.unit, TILE, os.path.join(tmp, "d_%d.png" % i))
+        cells.append(np.concatenate([_render_text(label, TILE, DETAIL_LABEL_LINE, tmp), tile], axis=0))
+    bpy.data.objects.remove(spec)
+    blank = np.concatenate([_blank(TILE, DETAIL_LABEL_LINE), _blank(TILE, TILE)], axis=0)
+    per_row = max(width // TILE, 1)
+    rows = []
+    for k in range(0, len(cells), per_row):
+        row = cells[k:k + per_row]
+        row += [blank] * (per_row - len(row))
+        rows.append(np.concatenate(row, axis=1))
+    return np.concatenate(rows, axis=0)
+
+
 def turnaround(ctx, mesh_objs, ref_objs, path, tmp):
     """Writes the sheet to `path`. mesh_objs: the item's meshes (every kind). ref_objs: all reference objects."""
     parts_drawn = reference.kept_as_parts(ref_objs)
@@ -187,6 +217,9 @@ def turnaround(ctx, mesh_objs, ref_objs, path, tmp):
              for i, (_, az, el) in enumerate(VIEWS)]
     main = np.concatenate(tiles, axis=1)
     width = main.shape[1]
+    detail = _detail_row(ctx, mesh_set, cam, tmp, width)
+    if detail is not None:
+        main = np.concatenate([main, detail], axis=0)
     refs = [_render_view(ref_set, cam, centre, az, el, scale, REF_TILE, os.path.join(tmp, "r_%d.png" % i))
             for i, (_, az, el) in enumerate(REF_VIEWS)]
     label_w = width - REF_TILE * len(refs)

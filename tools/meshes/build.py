@@ -51,6 +51,7 @@ def build_item(item_id, specs):
     mod = importlib.import_module("items." + item_id)
     ctx = Ctx(getattr(mod, "ITEM_ID", item_id), specs)  # a module may build another item's spec (the throwaway sample)
     refs = reference.build(ctx)
+    ctx.details = list(getattr(mod, "DETAILS", ()))  # close-up views for the turnaround sheet
     objs = list(mod.build(ctx))
     names = set()
     for o in objs:
