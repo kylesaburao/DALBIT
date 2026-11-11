@@ -203,6 +203,11 @@ show the three stone towers round the drum from the arrival, from above and NEED
   wall's top cladding is cut round the fin's foot (b3); pylon lasers 040 and 043 and the Compound03/04 pylon caps move
   clear of the fin's sides by at most 5.6 (b1's rig, under the movement-data procedure; its regeneration comes through
   the director). The fin is not notched.
+- **NEEDLE past the district's east edge** (b2's survey; the director's call): nothing lies east of x 2416, where the
+  ground plate ends (the district's bounds grown by the haze reach). The ground plate extends east only, to about
+  x 2780 over the site's y band, covering NEEDLE's footprint, the 30 setback and a lawn margin; the site's lawn and
+  walk carry round NEEDLE's east face, and the haze fade carries on beyond. The NE service stair moves to (1840, 150),
+  59 clear of NEEDLE and inside T_MAX. The plan regeneration comes through the director.
 - **GUST's junction is MOONLIGHT's full storey** (the user: "Full 92"): 1,988 to 2,080, its floor on MOONLIGHT's floor
   level; block 4 starts above it. This replaces item 15's 2,000 to 2,045.
 - **The terrace is rebuilt on the collar's top** (the user: "Rebuild on the collar top"): a 25-wide ledge at 67 round
