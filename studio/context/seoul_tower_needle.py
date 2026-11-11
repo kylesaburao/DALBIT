@@ -243,8 +243,8 @@ def _crown(sink: SK.Sink, fm: F.Form, centre: F.Point2, bearing: float) -> list[
               + [P.tier_outline(centre, bearing, S.FINIAL_D)])
     steps = [S.TOP_Z] + [z1 for _, _, z1 in S.TIERS]
     for lower, upper, z in zip(pieces, pieces[1:], steps):
-        CAP.cap(sink, lower, upper, z)
-        CAP.cap(sink, upper, lower, z, soffit=True)
+        CAP.cap(sink, lower, upper, z, finish=KV.STONE)
+        CAP.cap(sink, upper, lower, z, soffit=True, finish=KV.SOFFIT)
     CR.finial(sink, centre, S.FINIAL_D, S.FINIAL_Z0, S.FINIAL_TOP, S.FINIAL_RING_D, accent=S.ACCENT, turn_deg=bearing)
     return eaves
 
