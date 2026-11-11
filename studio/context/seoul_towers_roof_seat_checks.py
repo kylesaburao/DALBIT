@@ -3,7 +3,9 @@
 shoe in the rows; no shoe meets another Towers row or the facade rule's parts outside every window; each shoe seats on
 an exposed rig member's face (its back wholly on the face, answer 142) or in the facade (its spring on or outside
 face_band's stepped outline, a corner inside it, brief 46 item 15); every roof envelope clears every Towers row and the rule's
-facade (touching a face is allowed: that is where a member lands on its shoe); where the roof's edge stands SLOT_W
+facade (touching a face is allowed: that is where a member lands on its shoe) but the kit's fin and pilaster stone
+(STONE_THROUGH: it passes through the roof, which stops COPLANAR_SET off it, seoul_roof_checks' fin check), a kit
+tower having no facade rule; where the roof's edge stands SLOT_W
 off the (stepped) outline through the roof's band below it (seoul_towers_roof_seat.slot_gap) and no spine passes, the
 slot's lit glass follows it within SLOT_TOL (a sample within the fill's merge distance of a shoe's opening is at the
 shoe, brief 46 item 15), in the recess fill's cuts or the seat's own windows, and no slot is left where the edge no
@@ -41,6 +43,7 @@ import seoul_towers_facade_recess_geom as G  # noqa: E402
 import seoul_towers_fill_cuts as FC  # noqa: E402
 import seoul_towers_roof_fill as RF  # noqa: E402
 import seoul_towers_roof_seat as RS  # noqa: E402
+import seoul_towerkit_fin as KFIN  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 from seoul_towers_layout import View  # noqa: E402
 
@@ -56,6 +59,9 @@ U_EPS = 1e-9         # a glass-line fraction's rounding: a sample on a slot line
 AXIS_EPS = 1e-9      # an axis this short (squared) gives no separating direction
 BOX_CORNERS, WEDGE_CORNERS = 8, 6
 META_SOURCE = 0      # a decoded Meta row's sourceId column
+META_COMPONENT = 2   # a decoded Meta row's component column
+STONE_THROUGH = frozenset((KFIN.COMPONENT, KFIN.COMPONENT_PILASTER))   # the kit's proud stone the roof passes and
+                     # stops against (its fins and pilasters): the roof's own fin check keeps the roof off it
 
 
 # ---------------------------------------------------------------------------------------------------- solids
@@ -295,16 +301,25 @@ def check_shoes(ctx, roof, view, plans, tables):
     return out
 
 
+def _rows_of(view, components):
+    """The Parts indices whose Meta component is one of components."""
+    metas = {m for m, row in enumerate(view.metas, start=1) if row[META_COMPONENT] in components}
+    return {i for i in range(1, len(view.parts) + 1) if view.col(i, "meta") in metas}
+
+
 def check_envelopes(ctx, roof, view, tables, towers):
     out = []
+    through = _rows_of(view, STONE_THROUGH)
     for env in roof.roof_envelopes(ctx):
-        rows = hits_rows(view, corners_of(env))
+        rows = hits_rows(view, corners_of(env), skip=through)
         rule = []
         for t in towers:
-            rule += [(t["key"], k, z) for k, z in rule_hits(t, tower_windows(tables, t["key"]), env)]
+            if not ST.is_kit(t):   # a kit tower has no loft facade rule: its face is stone (the roof's fin check)
+                rule += [(t["key"], k, z) for k, z in rule_hits(t, tower_windows(tables, t["key"]), env)]
         out.append((not rows and not rule, f"roof envelope {env[RS.ENV_ID]} ({env[RS.ENV_ROLE]}): meets {len(rows)} "
                                            f"Towers rows {rows[:5]} and the facade rule at {len(rule)} facet "
-                                           f"heights {rule[:3]} (touching allowed)"))
+                                           f"heights {rule[:3]} (touching allowed; the kit's fin and pilaster "
+                                           f"stone, {len(through)} rows, the roof's fin check measures)"))
     return out
 
 

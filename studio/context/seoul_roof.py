@@ -178,9 +178,9 @@ class Tower(NamedTuple):
     """A tower as the roof reads it: s4's key and English name, its joint's bearing (archive degrees), its joint
     record, its outline at a height (plan points, CCW), the outline's facets at a height (face_band's FB_EDGES_AT: they
     change where the facade steps in at a recess; None when the outline doesn't step), its exposed rig members and,
-    for a kit tower, its whole stone at a height and the seat line on it the spine springs from (the outline is then
-    the seat line on its stone without its fins, which the mouths and the tower edge read; both None for an iteration
-    2 tower, whose outline is its facade)."""
+    for a kit tower, its whole stone at a height (the outline is then the seat line on its stone without its fins,
+    which the spine's spring, the mouths and the tower edge read; None for an iteration 2 tower, whose outline is its
+    facade) and its fins."""
     key: str
     name: str
     bearing: float
@@ -189,7 +189,6 @@ class Tower(NamedTuple):
     edges_at: Optional[Callable[[float], list]] = None
     members: tuple[Member, ...] = ()
     stone_at: Optional[Callable[[float], list[geom.Point2]]] = None
-    spring_at: Optional[Callable[[float], list[geom.Point2]]] = None   # a kit tower's seat line on its whole stone
     fins: Optional[fin_holes.KitFins] = None     # a kit tower's fins: the roof's holes round them
 
 
@@ -256,12 +255,12 @@ def _seat() -> Any:
 
 
 def _kit_source(seat: Any, ctx: Any, key: str, band: tuple[float, float]
-                ) -> tuple[OutlineSource, OutlineAt, OutlineAt, fin_holes.KitFins]:
+                ) -> tuple[OutlineSource, OutlineAt, fin_holes.KitFins]:
     """A kit tower's seat line on its stone without its fins (seoul_roof_kit_faces.edge_stone_at: the tower edge, the
     mouths' ends and edge_radius read the shaft and collar; NEEDLE's drum-side fin goes through the roof as a hole), no
     facets (nothing steps), its exposed members standing in band (the roof seat's kit_members: none its whole stone
-    houses), its whole stone, the seat line on that (the spine's spring: NEEDLE's on its fin's toe) and its fins (the
-    roof's holes, seoul_roof_fin_holes)."""
+    houses), its whole stone and its fins (the roof's holes, seoul_roof_fin_holes; a spine's curve ends where it
+    meets one, spine_curves_of)."""
     import seoul_towerkit_face as kitface   # lazily: the face query loads the tower modules, which read this facade
 
     spec, root = kitface.tower_spec(ctx, key), (ctx.root.x, ctx.root.y)
@@ -271,7 +270,7 @@ def _kit_source(seat: Any, ctx: Any, key: str, band: tuple[float, float]
     members = tuple(Member(*(m[f] for f in fields)) for m in found[getattr(seat, SEAT_MEMBERS_KEY)])
     by = kit_faces.standoff(float(getattr(seat, SEAT_STONE_SHOE_DEPTH)))
     edge = kit_faces.seat_at(kit_faces.edge_stone_at(spec, root), by)
-    return (edge, None, members), stone, kit_faces.seat_at(stone, by), fin_holes.KitFins(spec)
+    return (edge, None, members), stone, fin_holes.KitFins(spec)
 
 
 def _is_kit(key: str) -> bool:
@@ -288,11 +287,10 @@ def towers(ctx: Any, band: tuple[float, float], log: Optional[Log] = None) -> li
     for j in stadium.joints_at(ctx, log):
         key = keys[j.name]
         if _is_kit(key):
-            (outline_at, edges_at, members), stone, spring_at, fins = _kit_source(_seat(), ctx, key, band)
+            (outline_at, edges_at, members), stone, fins = _kit_source(_seat(), ctx, key, band)
         else:
-            (outline_at, edges_at, members), stone, spring_at, fins = (_face_band(_seat(), ctx, key, band), None,
-                                                                       None, None)
-        out.append(Tower(key, j.name, j.deg, j.record, outline_at, edges_at, members, stone, spring_at, fins))
+            (outline_at, edges_at, members), stone, fins = _face_band(_seat(), ctx, key, band), None, None
+        out.append(Tower(key, j.name, j.deg, j.record, outline_at, edges_at, members, stone, fins))
     return out
 
 
@@ -599,11 +597,10 @@ def seat_on_face(tower: Tower, point: geom.Point2, u: geom.Point2, section: tupl
 def spine_spring(ctx: Any, tower: Tower, truss: Truss, section: tuple[float, float]) -> tuple[geom.Point2, float]:
     """A spine's spring (plan point, centre z): on the tower's face on the truss's line at spring_z, set back along the
     line toward the stage until its end plate's corners stay on or outside the face over the plate's height
-    (seat_on_face); a kit tower's on the seat line of its whole stone (Tower.spring_at), inside the drum too. Every tower's spine lands so, SKY GATE's too (brief 43 answer 10)."""
+    (seat_on_face); a kit tower's on its seat line without its fins (its curve then ends where it meets a fin,
+    spine_curves_of). Every tower's spine lands so, SKY GATE's too (brief 43 answer 10)."""
     root = (ctx.root.x, ctx.root.y)
     z = spring_z(ctx, truss, section)
-    if tower.spring_at is not None:   # a kit tower's spine springs from its whole stone (NEEDLE's fin's toe)
-        tower = tower._replace(outline_at=tower.spring_at)
     face = geom.ray_point(root, face_at(ctx, tower, z), truss.angle)
     u = (-math.cos(truss.angle), -math.sin(truss.angle))
     return seat_on_face(tower, face, u, section, z), z
@@ -771,10 +768,71 @@ def _under_s(shell: Any, pts: list[tuple[float, float, float]], w: float, h: flo
     return out
 
 
+Plate = list[geom.Point2]
+EndRule = Callable[[Plate, float, float], bool]
+
+
+def _plate(c: Sequence[float], u: geom.Point2, w: float) -> Plate:
+    """The spine's end face centred at c in plan, square to its plan direction u: w across, dims.FIT_TOL along."""
+    left, half = (-u[1] * w / 2, u[0] * w / 2), dims.FIT_TOL / 2
+    return [(c[0] + su * u[0] * half + sl * left[0], c[1] + su * u[1] * half + sl * left[1])
+            for su, sl in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+
+
+def _near_member(members: Sequence[Member], clear: float) -> EndRule:
+    """An end rule: the end face (plate, z0, z1) comes within clear in plan of an exposed rig member's face whose
+    heights come within clear of its own."""
+    def near(plate: Plate, z0: float, z1: float) -> bool:
+        for m in members:
+            if max(m.z0 - z1, z0 - m.z1) >= clear:
+                continue
+            d = min([geom._point_segment(q, m.a, m.b) for q in plate]
+                    + [geom._point_segment(e, plate[k], plate[(k + 1) % len(plate)]) for e in (m.a, m.b)
+                       for k in range(len(plate))])
+            if d < clear:
+                return True
+        return False
+    return near
+
+
+def _cut_end(pts: Sequence[tuple[float, float, float]], wh: tuple[float, float], stops: EndRule
+             ) -> list[tuple[float, float, float]]:
+    """The centre curve from where its end face last meets stops on (walking from the stage's centre out): the last
+    point whose end face does, then bisection on the segment after it to within dims.FIT_TOL, the next point left
+    out when the end lies past the segment's middle (so no bay is a sliver); the curve unchanged when no point's
+    does."""
+    u = geom.unit2((pts[-1][0] - pts[0][0], pts[-1][1] - pts[0][1]))
+
+    def hit(c: Sequence[float]) -> bool:
+        return stops(_plate(c, u, wh[0]), c[2] - wh[1] / 2, c[2] + wh[1] / 2)
+
+    inside = [k for k, p in enumerate(pts) if hit(p)]
+    if len(inside) == 0:
+        return list(pts)
+    k = inside[-1]
+    if k + 1 >= len(pts):
+        raise ValueError("seoul_roof: a spine's curve ends inside its stop (a kit fin or a rig member's clearance)")
+    a, b = pts[k], pts[k + 1]
+
+    def at(t: float) -> tuple[float, float, float]:
+        return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
+
+    lo, hi = 0.0, 1.0
+    while (hi - lo) * math.dist(a[:2], b[:2]) > dims.FIT_TOL:
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if hit(at(mid)) else (lo, mid)
+    rest = pts[k + 2:] if hi > 0.5 else pts[k + 1:]
+    return [at(hi)] + list(rest)
+
+
 def spine_curves_of(ins: Inputs, n: int = SPINE_SAMPLES) -> list[dict[str, Any]]:
     """Each spine's centre: S less half its depth, eased over dims.SPINE_EASE from its spring's height where the two
-    differ (a spring set back off the tower edge's line, seat_on_face), and kept under S (_under_s)."""
+    differ (a spring set back off the tower edge's line, seat_on_face), and kept under S (_under_s); cut (_cut_end,
+    its spring then the cut) where it leaves a kit tower's fin (seoul_roof_fin_holes' blocked rule, COPLANAR_SET off
+    the stone: NEEDLE's) or first comes within dims.FIXTURE_CLEAR (the spines' rig clearance) of an exposed rig
+    member of its tower (SKY GATE's beam 002)."""
     out = []
+    holes = fin_holes.of(ins.shell, dims.TOWER_SAMPLES)
     for i in range(len(ins.towers)):
         w, h = ins.spine_section[i]
         sp, z = ins.spine_springs[i], ins.shell.seats[i].deck_z - h / 2
@@ -782,8 +840,11 @@ def spine_curves_of(ins: Inputs, n: int = SPINE_SAMPLES) -> list[dict[str, Any]]
         off = z - (line[0][2] - h / 2)
         pts = [(p[0], p[1], p[2] - h / 2 + off * max(0.0, 1.0 - math.dist(p[:2], line[0][:2]) / dims.SPINE_EASE))
                for p in line]
-        out.append({K_TOWER: ins.shell.seats[i].key, K_SPRING: (sp[0], sp[1], z),
-                    K_POINTS: _under_s(ins.shell, pts, w, h), K_SECTION: (w, h)})
+        under = _under_s(ins.shell, pts, w, h)
+        near = _near_member(ins.towers[i].members, dims.FIXTURE_CLEAR)
+        kept = _cut_end(under, (w, h), lambda pl, z0, z1: holes.blocked(pl, z0, z1) or near(pl, z0, z1))
+        spring = (sp[0], sp[1], z) if len(kept) == len(under) else kept[0]
+        out.append({K_TOWER: ins.shell.seats[i].key, K_SPRING: spring, K_POINTS: kept, K_SECTION: (w, h)})
     return out
 
 
