@@ -631,3 +631,18 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
       music back;
     - stays within the movement-data update procedure (docs/detail-notes/45-precomputed-shows/README.md) and never
       edits the hashed show-data files outside director-1's regeneration.
+141. **Fix: the hall DJ panel in the published game** (the user, 2026-11-11, a screenshot on a MacBook Pro 14 inch
+    window, about 1000 x 585 points: "The DJ UI looks completely broken and there is overlap on the right bar as
+    well"). In scope under item 139 as a fix to landed work. Seen in the capture:
+    - the panel is drawn as one huge pill (corner radius about half its height), with controls running past its curved
+      ends and a large dark box with nothing in it above the panel;
+    - the waveform lanes are three dark strips with stray blocks, not waveforms;
+    - DECK A's title runs into the next field and shows the library artist in brackets ("(DISTROKID/DEEP VOCALLO)");
+      DECK B shows "BPM" with no value;
+    - in the mixer, HEADPHONE LEVEL's knob sits on its own label, the channel faders float as loose pills, and the
+      crossfader's handle is a vertical pill at its far left;
+    - the Roblox hotbar (the job tool's slot) sits on top of the crossfader;
+    - on the right rail, a smaller music button overlaps the hand button.
+    The fix brings the built panel to the approved DJ boards (`docs/detail-notes/61/dj-ui/`) at this window size and
+    the screen-size matrix in `docs/ops/ui-loop.md`, hides or clears the hotbar while the panel is open, and gives each
+    rail button its own slot. Checked offline through the layout module at 1000 x 585 and the other matrix sizes.
