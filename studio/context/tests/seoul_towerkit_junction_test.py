@@ -3,7 +3,7 @@
 outline and block 4's 445 x 340 turned 30 degrees further, both chamfered 15% (brief 60 item 6), over GUST's storey
 (the user's "Full 92" answer). Each check names the failure it catches. The band and the caps are their own pieces'
 (seoul_towerkit_band, seoul_towerkit_cap, with their own suites): here they are stood in by recorders, so the checks
-cover the junction's own parts and what it asks of those pieces.
+cover the junction's own parts and what it asks of those pieces, including the decks' undersides as SOFFIT.
 Run from the repo root:
     python3 studio/context/tests/seoul_towerkit_junction_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -41,6 +41,7 @@ PREFIX = "Junction"
 ACCENTS_PER_BAY = 2           # item 12: one X a bay, two diagonals
 _P = {c: i for i, c in enumerate(SR.FIELDS[SR.KEY_PARTS])}
 _COMPONENT = SR.FIELDS[SR.KEY_META].index("component")
+_FINISH = _P["finish"]
 
 
 class Recorder:
@@ -203,9 +204,27 @@ def check_storey_guard(b: Built) -> tuple[bool, str]:
     return False, "a storey one stud taller built %d parts" % rows.count()
 
 
+def check_undersides(b: Built) -> tuple[bool, str]:
+    """Catches the ceiling deck's underside (the storey's ceiling, seen through the glazing) in any role but SOFFIT,
+    or the floor deck reaching past the glass line or off block 3's top, where its underside would show."""
+    ceiling, floor = [], []
+    for i in b.parts(J.ROLE_DECK):
+        zs = [p[2] for p in b.rows.corners(i)]
+        (ceiling if min(zs) >= b.out.ceiling_deck[0] - TOL else floor).append((i, min(zs)))
+    roles = {b.rows.part(i)[_FINISH] for i, _ in ceiling}
+    if len(ceiling) == 0 or roles != {V.SOFFIT}:
+        return False, "the ceiling deck's %d parts are %r, not SOFFIT" % (len(ceiling), roles)
+    sides = _sides(b.out.glazing)
+    for i, bottom in floor:
+        if abs(bottom - Z0) > TOL or any(_local(side, p)[1] > TOL for side in sides for p in b.rows.corners(i)):
+            return False, "floor deck part %d shows its underside (bottom %.3f, or past the glass line)" % (i, bottom)
+    return True, "the ceiling deck's %d parts are SOFFIT; the floor deck's %d sit on block 3 inside the glass line" % (
+        len(ceiling), len(floor))
+
+
 CHECKS: tuple[Callable[[Built], tuple[bool, str]], ...] = (
     check_floor_level, check_glazing_inset, check_accents_in_bays, check_storey, check_stone_calls,
-    check_slabs_within, check_storey_guard)
+    check_slabs_within, check_undersides, check_storey_guard)
 
 
 def main() -> int:
