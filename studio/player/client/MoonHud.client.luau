@@ -6,8 +6,11 @@
 --                 warn mark while saving is off, the tab track) and body, and their layout at the disc's edge slot
 --                 (EdgeSlot) at the HUD scale
 --   MoonLook      the drawing kit the panel and its tabs are made of, with the seam to the spec's shared components
---   MoonShopTab, MoonOwnedTab, MoonAlbumTab, MoonStatsTab, MoonEventsTab
---                 the tabs (Kit.MoonPanel.Tabs; MoonNames.Tab)
+--   MoonShopTab, MoonStoreTab, MoonOwnedTab, MoonAlbumTab, MoonStatsTab, MoonEventsTab
+--                 the tabs (Kit.MoonPanel.Tabs; MoonNames.Tab), each registered with MoonTabs (the registry any client
+--                 module adds a tab through: GOALS is the goals' own). The panel's track shows the registered tabs in
+--                 Kit's order and is made anew when a registration comes
+--   MoonStoreRules the STORE tab's rows
 --   MoonRing      the disc's look (EdgeDisc lit and motion); MoonToast the points toast; MoonScroll a shop request's scroll; MoonRequests the
 --                 requests to the profile server; FlashNotice the flashing-lights notice, shown through the toast
 --   MoonHudState  the panel's state, one record this script owns and hands to the others
@@ -65,6 +68,9 @@ local MoonNames = require("./MoonNames")
 for _, name in MoonNames.Module do
 	folder:WaitForChild(name)
 end
+for _, name in MoonNames.TabModule do
+	folder:WaitForChild(name)
+end
 local EDGE_BOX = "EdgeBox" -- the module beside this script that publishes the panel's box
 folder:WaitForChild(EDGE_BOX)
 local EdgeBox = require("./EdgeBox")
@@ -83,6 +89,8 @@ local MoonRules = require("./MoonRules")
 local MoonScroll = require("./MoonScroll")
 local MoonShopTab = require("./MoonShopTab")
 local MoonStatsTab = require("./MoonStatsTab")
+local MoonStoreTab = require("./MoonStoreTab")
+local MoonTabs = require("./MoonTabs")
 local MoonToast = require("./MoonToast")
 local ProfileState = require("./ProfileState")
 local SettingsRules = require("./SettingsRules")
@@ -112,7 +120,7 @@ local V = attributes(config)
 local E = attributes(events)
 local D = attributes(display)
 
-local TABS: { string } = string.split(V.Tabs, ",")
+local TABS: { string } = string.split(V.Tabs, ",") -- Kit's order; MoonTabs says which are registered
 local ALWAYS: string = V.EventsTab
 local TAB = MoonNames.Tab
 -- the properties and classes this script watches and checks
@@ -128,6 +136,12 @@ local REMOTE_EVENT = "RemoteEvent"
 local connections: { RBXScriptConnection } = {}
 
 -- ---------------------------------------------------------------- the parts
+-- the tabs drawn from the state alone register before the panel is made; ALBUM and EVENTS, which keep instances of
+-- their own, register below
+MoonTabs.register(TAB.Shop, MoonShopTab.render)
+MoonTabs.register(TAB.Store, MoonStoreTab.render)
+MoonTabs.register(TAB.Owned, MoonOwnedTab.render)
+MoonTabs.register(TAB.Stats, MoonStatsTab.render)
 local state = MoonHudState.new(V.PanelWidth)
 local look = MoonLook.new(V, D)
 local render: () -> () -- the header and the shown tab drawn anew (below)
@@ -139,11 +153,15 @@ local function tabTapped(name: string)
 		render()
 	end
 end
-panel = MoonPanel.new(V, D, look, TABS, tabTapped)
+panel = MoonPanel.new(V, D, look, TABS, MoonTabs.names(TABS), tabTapped)
 local requests = MoonRequests.new(V.RequestGap)
 local venueEvents = MoonVenueEvents.new(Kit.ShowCrowd)
 local eventsTab = MoonEventsTab.new(panel.tabBoxes[ALWAYS], look, E, sync, rainLevel, venueEvents)
 local album = MoonAlbumTab.new(look, player)
+MoonTabs.register(TAB.Album, album.render)
+MoonTabs.register(TAB.Events, function()
+	eventsTab.refresh()
+end)
 local ring = MoonRing.new(panel.disc, state, V, sync, venueEvents)
 local scroll = MoonScroll.new(state, panel.body, panel.tabBoxes, V.ScrollSettleFrames)
 local toast = MoonToast.new(panel.gui, look, state, V, sync, function(): number?
@@ -162,12 +180,6 @@ local flashNotice = FlashNotice.new({
 })
 
 -- ---------------------------------------------------------------- the shown tab
-local renderers: { [string]: (Frame, MoonLook.Draw) -> () } = {
-	[TAB.Shop] = MoonShopTab.render,
-	[TAB.Owned] = MoonOwnedTab.render,
-	[TAB.Album] = album.render,
-	[TAB.Stats] = MoonStatsTab.render,
-}
 local draw: MoonLook.Draw
 
 -- the header and the shown tab drawn anew from the state (the EVENTS tab updates in place)
@@ -181,14 +193,16 @@ function render()
 	if not state.open or shown == nil then
 		return
 	end
+	local renderer = MoonTabs.get(shown)
 	if shown == ALWAYS then
-		eventsTab.refresh()
+		if renderer ~= nil then
+			renderer(panel.tabBoxes[shown], draw)
+		end
 		return
 	end
 	local b = panel.tabBoxes[shown]
 	look.clear(b)
 	state.scrollRow = nil
-	local renderer = renderers[shown]
 	if state.view ~= nil and renderer ~= nil then
 		renderer(b, draw)
 	end
@@ -197,6 +211,13 @@ function render()
 	end
 end
 draw = { look = look, state = state, V = V, D = D, send = requests.send, render = render }
+
+-- the panel's track follows the registrations: once now (what ALBUM and EVENTS added), then on each later one
+panel.setTabs(MoonTabs.names(TABS))
+local stopTabWatch = MoonTabs.changed(function()
+	panel.setTabs(MoonTabs.names(TABS))
+	render()
+end)
 
 -- ---------------------------------------------------------------- the layout
 local function placeAll()
@@ -261,6 +282,9 @@ table.insert(
 		end
 	end)
 )
+-- a request another module makes of the profile server (ProfileState.send: photo mode's PHOTO EXTRAS pass) goes through
+-- this panel's one queue and remote
+table.insert(connections, ProfileState.requested:Connect(requests.send))
 -- a display's prompt in the world (the boutique's and the 151 lift hall's vitrine, tagged ShopPromptTag): SHOP at the
 -- item its attribute ShopPromptItemAttribute names (the server sets it), or at the top without one
 table.insert(
@@ -399,6 +423,7 @@ panel.gui.Destroying:Once(function()
 	if cameraWatch ~= nil then
 		cameraWatch:Disconnect()
 	end
+	stopTabWatch()
 	eventsTab.setShown(false)
 	album.destroy()
 	flashNotice.destroy()
