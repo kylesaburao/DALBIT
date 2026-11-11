@@ -39,10 +39,10 @@ use crate::select::Suite;
 /// This tool's code hash (`build.rs`).
 pub const CODE_HASH: &str = env!("CODE_HASH");
 /// The environment variables a suite's verdict can depend on, found by a search of studio/ for `os.environ`,
-/// `getenv` and `$VAR` reads: luau_bundle.py's `PLAIN_ENV`, hold.py's `HOLD_FILE_ENV` and `SEOUL_REGEN_ENV`, and
-/// seoul_plan_compact.py's `TSV_ENV`. The runner's own `MOONLIGHT_LOCK_HELD` and `MOONLIGHT_FULL_SUITE_HELD` hold
-/// pids that change every run and only steer slot taking, so they are left out, as is PATH (the binaries it finds
-/// are keyed by content).
+/// `getenv` and `$VAR` reads: `PLAIN_ENV` (studio/gates/luau_bundle.py:48), `HOLD_FILE_ENV` (studio/gates/hold.py:44),
+/// `SEOUL_REGEN_ENV` (studio/gates/hold.py:45) and `TSV_ENV` (studio/context/seoul_plan_compact.py:39). The runner's
+/// own `MOONLIGHT_LOCK_HELD` and `MOONLIGHT_FULL_SUITE_HELD` hold pids that change every run and only steer slot
+/// taking, so they are left out, as is PATH (the binaries it finds are keyed by content).
 pub const SUITE_ENV: [&str; 4] = [
     "MOONLIGHT_LUAU_PLAIN",
     HOLD_FILE_ENV,
@@ -58,7 +58,8 @@ const PYTHON_IDENTITY: [&str; 2] = ["-c", "import sys; print(sys.executable); pr
 /// The PATH variable and its separator.
 const PATH_VAR: &str = "PATH";
 const PATH_SEPARATOR: char = ':';
-/// A `git:<ref>:<path>` source's prefix and separator (luau_bundle.py `GIT_PREFIX`, `GIT_SEPARATOR`).
+/// A `git:<ref>:<path>` source's prefix and separator (`GIT_PREFIX`, studio/gates/luau_bundle.py:55;
+/// `GIT_SEPARATOR`, :57).
 const GIT_PREFIX: &str = "git:";
 const GIT_SEPARATOR: char = ':';
 /// What a key says for a git source that doesn't resolve, a missing file or variable.
