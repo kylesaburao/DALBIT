@@ -67,8 +67,9 @@
 -- one or a pick with no track.
 -- The player DJ's hand-over (brief 61, docs/detail-notes/61/dj-workflow.md section 3; DalbitMix calls these): hand(zone)
 -- stops the zone's player and calls off its next track's preload and start, marks the zone handed and returns the track
--- that was on and its TrackStart (a paused one's start as a resume would set it now; nil and nil while nothing of its
--- list plays), for the decks to take over. That start is a server time (workspace:GetServerTimeNow's clock) at which the
+-- that was on and its TrackStart (a paused one's start as a resume would set it now), for the decks to take over. While
+-- nothing of its list plays (the built track looping) it hands nothing: it warns once, returns nil and nil, and the zone
+-- plays on unhanded. That start is a server time (workspace:GetServerTimeNow's clock) at which the
 -- track was at 0 s playing at speed 1 (the zone's players never change PlaybackSpeed), so its position at server time t
 -- is t - start; for a paused track it is now less PausedAt, so its position now is where it held. While handed the zone's own transport refuses: skip, pick, pause, resume,
 -- seek and staff each warn once and do nothing, and a setList takes the list (published) but starts nothing, so an
@@ -701,6 +702,10 @@ function Playlists.hand(zone: string): (string?, number?)
 		return nil, nil
 	end
 	local act, key, start = rules.hand(z, workspace:GetServerTimeNow())
+	if act == Act.Warn then
+		warnOnce(zone, "hand with nothing of the list playing: nothing handed, the zone plays on")
+		return nil, nil
+	end
 	-- calls off the next track's preload and start, a skip or pick loading, and a release under way
 	z.token += 1
 	z.cued = nil
