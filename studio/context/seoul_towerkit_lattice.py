@@ -15,6 +15,7 @@ Patterns (seoul_towerkit_values.PATTERN_*):
   drawn with the neighbours' arms meeting at the cell's edges, so the crosses interlock with square rings round the
   cells' corners.
 - tteulsal (SKY GATE): the open square grid, one cell apart both ways.
+- x (GUST's junction screens): one X per panel, its two bars corner to corner, whatever the panel's size.
 
 API
     Segment2 = seoul_towerkit_form.Segment2, ((x0, y0), (x1, y1))
@@ -96,7 +97,12 @@ def _ajasal(w: float, h: float, cell: float) -> list[Segment2]:
     return out
 
 
-_PATTERNS = {V.PATTERN_BITSAL: _bitsal, V.PATTERN_AJASAL: _ajasal, V.PATTERN_TTEULSAL: _tteulsal}
+def _x(w: float, h: float, cell: float) -> list[Segment2]:
+    """The panel's two diagonals; the cell plays no part."""
+    return [((0.0, 0.0), (w, h)), ((0.0, h), (w, 0.0))]
+
+
+_PATTERNS = {V.PATTERN_BITSAL: _bitsal, V.PATTERN_AJASAL: _ajasal, V.PATTERN_TTEULSAL: _tteulsal, V.PATTERN_X: _x}
 
 
 # ---------------------------------------------------------------------------------------------------- clipping

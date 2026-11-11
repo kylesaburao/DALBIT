@@ -78,8 +78,9 @@ def zs(rows, parts):
 
 
 def check_tier():
-    """Catches a tier that isn't a regular octagon w across, or a roof stone not sitting on its top: its underside at
-    z1, its inner edge on the octagon, the octagon rising flush to the stone's flat top."""
+    """Catches a tier that isn't a regular octagon w across, or a roof stone outside the tier's own height (which would
+    bury the piece standing on it): its underside at z1 - ROOF_STONE_T, its inner edge on the octagon, the octagon and
+    the stone's flat top both at z1, TierOut.top z1."""
     rows, sink = fresh()
     w, z0, z1 = TIERS[0]
     out = CR.tier(sink, CENTRE, w, z0, z1, accent=ACCENT, turn_deg=TURN)
@@ -88,12 +89,13 @@ def check_tier():
     outline = F.chamfered(CENTRE, w, w, F.CHAMFER_OCTAGON, TURN).points
     sides = [RS.Side.of(outline, i) for i in range(len(outline))]
     inside = max(-max(s.d(c) for s in sides) for i in roof for c in rows.corners(i))
-    seated = abs(zs(rows, roof)[0] - z1) <= TOL and zs(rows, body) == (z0, out.top) and out.top == z1 + V.ROOF_STONE_T
+    seated = (abs(zs(rows, roof)[0] - (z1 - V.ROOF_STONE_T)) <= TOL and zs(rows, body) == (z0, z1)
+              and out.top == z1)
     # within the roof stone's skin: its sloping plates (seoul_towerkit_eave.stone, roofstone.SKIN thick, square to the
     # slope) lap that far at most behind its back, into the tier
     ok = ok_oct and seated and inside <= RS.SKIN and len(out.corners) == 8
-    return ok, ("tier %r: a regular octagon (err %.2g), the roof stone from z1 %r, its inner edge on the octagon "
-                "(%.2g)" % (w, err, z1, inside))
+    return ok, ("tier %r: a regular octagon (err %.2g) to z1 %r, the roof stone within its height (from %r), its inner "
+                "edge on the octagon (%.2g)" % (w, err, z1, z1 - V.ROOF_STONE_T, inside))
 
 
 def check_finial():
@@ -115,7 +117,7 @@ def check_finial():
 
 
 def check_stack():
-    """Catches z-fighting in the stacked crown (tiers rising through the roof stones below) or a part past the
+    """Catches z-fighting in the stacked crown (each tier and the finial standing on the top below) or a part past the
     limits."""
     rows, sink = fresh()
     for w, z0, z1 in TIERS:

@@ -4,7 +4,9 @@ rhythm puts them, its glass GLASS_SET back, its dark slots deterministic per tow
 them and stopping whole slots, the glow panels named for CityLights on the night grid, a chamfer face with no slot and
 its show line, a frustum's span keeping the narrower length's slots with only the end piers widening, each part kind's
 palette role, the piers' recessed panel joints at every joint_pitch with no coplanar faces, joint_count matching the
-joints the skin builds, and grading turning only the reveals BAND.
+joints the skin builds, grading turning only the reveals BAND, pier_finish on the piers alone, and the screen zones:
+their pattern, role and glass set, the piers and pocket unbroken across a zone line, the step plates, and keep_every's
+through piers, stubs and merged openings.
 Run from the repo root:
     python3 studio/context/tests/seoul_towerkit_skin_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -21,6 +23,7 @@ sys.path.insert(0, str(CONTEXT))
 import seoul_rows as SR  # noqa: E402
 import seoul_towerkit_face as FQ  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
+import seoul_towerkit_lattice as LT  # noqa: E402
 import seoul_towerkit_rhythm as RH  # noqa: E402
 import seoul_towerkit_skin as S  # noqa: E402
 import seoul_towerkit_sink as SK  # noqa: E402
@@ -61,10 +64,12 @@ def frustum(bottom: float, top: float) -> F.Face:
 
 def build(f: F.Face, tower: str = V.TOWER_GUST, z0: float = Z0, z1: float = Z1,
           cuts: tuple[SP.Cut, ...] = (), pattern: str = V.PATTERN_BITSAL, graded: bool = False,
-          joint_pitch: float = V.JOINT_PITCH) -> tuple[SR.RowWriter, SK.Sink, S.SkinOut]:
+          joint_pitch: float = V.JOINT_PITCH, screens: tuple[S.ScreenZone, ...] = (),
+          pier_finish: str = V.STONE) -> tuple[SR.RowWriter, SK.Sink, S.SkinOut]:
     rows = SR.RowWriter()
     sink = SK.Sink(rows, TR.HouseIds(), rows.model(tower, stream=SR.STREAM_PERSISTENT), tower, SR.STREAM_PERSISTENT)
-    return rows, sink, S.skin(sink, f, z0, z1, pattern=pattern, joint_pitch=joint_pitch, graded=graded, cuts=cuts)
+    return rows, sink, S.skin(sink, f, z0, z1, pattern=pattern, joint_pitch=joint_pitch, graded=graded, cuts=cuts,
+                              screens=screens, pier_finish=pier_finish)
 
 
 _FINISH = SR.FIELDS[SR.KEY_PARTS].index("finish")
@@ -535,10 +540,16 @@ def check_joint_count() -> tuple[bool, str]:
                 return False, "%s face %d (%s) %g..%g at pitch %g with %d cuts: joint_count %d, the skin built %d" % (
                     s.key, x.index, x.kind, z0, z1, pitch, len(cuts), counted, built)
             total += built
+    for pitch in (V.JOINT_PITCH, V.JOINT_PITCH_WIDE):
+        rows = build(prism(LEN), joint_pitch=pitch, screens=(KEEP_ZONE,))[0]
+        built = sum(1 for k in components(rows).values() if k == S.COMPONENT_JOINT)
+        counted = S.joint_count(prism(LEN), Z0, Z1, pitch, screens=(KEEP_ZONE,))
+        if counted != built:
+            return False, "the keep_every zone at pitch %g: joint_count %d, the skin built %d" % (pitch, counted, built)
     if total == 0:
         return False, "no joints built on any of %d spans" % len(cases)
-    return True, "joint_count matches the %d joints the skin builds over %d spans at two pitches, one with a cut" % (
-        total, len(cases))
+    return True, "joint_count matches the %d joints the skin builds over %d spans at two pitches, one with a cut, " \
+        "and with a keep_every zone's stubs" % (total, len(cases))
 
 
 def faces_of(rows: SR.RowWriter, i: int) -> list[tuple[int, int, float, tuple[float, float], tuple[float, float]]]:
@@ -558,9 +569,17 @@ def overlap(p: tuple[float, float], q: tuple[float, float]) -> float:
 
 def check_coplanar() -> tuple[bool, str]:
     """Catches z-fighting: two parts' faces facing the same way in one plane over a shared area (a joint flush with
-    the pier face, a reveal on a course). Faces that touch back to back or only meet at an edge are fine; the lattice's
-    turned bars are left out (they lie inside the frame)."""
-    return coplanar(build(prism(LEN))[0])
+    the pier face, a reveal on a course, a step plate or stub on a slot layer), on a plain span and on spans with a
+    glass-set zone and a keep_every zone. Faces that touch back to back or only meet at an edge are fine; the
+    lattice's turned bars are left out (they lie inside the frame)."""
+    total = 0
+    for screens in ((), (SET_ZONE,), (KEEP_ZONE,)):
+        rows = build(prism(LEN), screens=screens)[0]
+        ok, msg = coplanar(rows)
+        if not ok:
+            return False, "zones %r: %s" % (screens, msg)
+        total += rows.count()
+    return True, "no two of %d parts share a face over any area, on three spans" % total
 
 
 def coplanar(rows: SR.RowWriter) -> tuple[bool, str]:
@@ -599,12 +618,187 @@ def check_graded() -> tuple[bool, str]:
     return True, "graded turns only the %d reveals BAND; every other part is the same" % flipped
 
 
+# ---------------------------------------------------------------------------------------------------- screen zones
+# Sample zones on the sample face: a band of the span (whole joint courses either side), its role a finish no default
+# screen part writes, so a part's finish says which screen built it.
+ZONE = (200.0, 400.0)
+ZONE_ROLE = V.ACCENT
+SET_ZONE = S.ScreenZone(ZONE[0], ZONE[1], V.PATTERN_X, ZONE_ROLE, glass_set=V.GLASS_SET / 2)
+OPENING = (ZONE[0] + V.JOINT_PITCH / 2, ZONE[1] - V.JOINT_PITCH / 2)
+KEEP_ZONE = S.ScreenZone(ZONE[0], ZONE[1], V.PATTERN_X, ZONE_ROLE, keep_every=2, opening=OPENING)
+
+
+def inside(z: tuple[float, float], band: tuple[float, float]) -> bool:
+    return z[0] >= band[0] - TOL and z[1] <= band[1] + TOL
+
+
+def check_zone_screens() -> tuple[bool, str]:
+    """Catches a zone's screens not taking its pattern and role (or leaking them outside it), a pier broken at a zone
+    line, or a head or sill (stone across a slot) at a zone line: the pocket must end only at the span's ends."""
+    rows, _, out = build(prism(LEN), screens=(SET_ZONE,))
+    comp = components(rows)
+    lattice = [i for i, c in comp.items() if c == V.PIECE_LATTICE]
+    in_zone = [i for i in lattice if inside(extent(rows, i, 2), ZONE)]
+    if any(rows.part(i)[_FINISH] != ZONE_ROLE for i in in_zone) or \
+            any(rows.part(i)[_FINISH] != V.BRONZE for i in lattice if i not in in_zone):
+        return False, "lattice finishes in and out of the zone are wrong"
+    zone_slots = [x for x in out.slots if close(x.z0, ZONE[0]) and close(x.z1, ZONE[1])]
+    if len(zone_slots) == 0 or len(in_zone) != len(LT.bars(V.PATTERN_X, 1.0, 1.0)) * len(zone_slots):
+        return False, "%d lattice bars in %d zone stretches, not one X each" % (len(in_zone), len(zone_slots))
+    reveals = [extent(rows, i, 2) for i, c in comp.items() if c == S.COMPONENT_REVEAL]
+    if len(reveals) == 0 or any(not (close(z0, Z0) and close(z1, Z1)) for z0, z1 in reveals):
+        return False, "a reveal plate stops short of the span's ends: the pier breaks at a zone line"
+    for s0, s1 in set(spans(out, LEN)):
+        x = (s0 - LEN / 2, s1 - LEN / 2)
+        for i in parts(rows, lambda f: f == V.STONE):
+            if comp[i] == S.COMPONENT_STEP:
+                continue                         # the step plates: check_zone_glass
+            xs, zs = extent(rows, i, 0), extent(rows, i, 2)
+            if overlap(xs, x) > TOL and zs[0] > Z0 + S.SILL_H + TOL and zs[1] < Z1 - S.SILL_H - TOL:
+                return False, "stone %r across the slot %r inside the span: a head or sill at a zone line" % (zs, x)
+    return True, "%d X bars in the zone's role, one X per stretch; reveals run Z0 to Z1; stone ends the pocket only " \
+        "at the span's ends" % len(in_zone)
+
+
+def check_zone_glass() -> tuple[bool, str]:
+    """Catches a zone's glass off its glass_set, a back that no longer reaches RECESS (the pocket open behind it), or
+    a missing step plate where the glass depth changes."""
+    rows, _, out = build(prism(LEN), screens=(SET_ZONE,))
+    want = SET_ZONE.glass_set
+    for i in parts(rows, lambda f: f == V.GLASS):
+        z, front = extent(rows, i, 2), extent(rows, i, 1)[0]
+        expect = want if inside(z, ZONE) else V.GLASS_SET
+        if not close(front, expect):
+            return False, "a pane at z %r is %g behind the pier face, not %g" % (z, front, expect)
+    for i in parts(rows, lambda f: f == V.DARK_SCREEN):
+        if not close(extent(rows, i, 1)[1], S.RECESS):
+            return False, "a back panel at z %r ends %g deep, not RECESS" % (extent(rows, i, 2), extent(rows, i, 1)[1])
+    comp = components(rows)
+    steps = [i for i, c in comp.items() if c == S.COMPONENT_STEP]
+    slots = len(set(spans(out, LEN)))
+    if len(steps) != 2 * slots:
+        return False, "%d step plates for %d slots and two zone lines" % (len(steps), slots)
+    for i in steps:
+        d, z = extent(rows, i, 1), extent(rows, i, 2)
+        if not (close(d[0], want) and close(d[1], V.GLASS_SET)) or rows.part(i)[_FINISH] != V.STONE:
+            return False, "a step plate %r deep (%s), not %r to GLASS_SET in the pier finish" % (
+                d, rows.part(i)[_FINISH], want)
+        if inside(z, ZONE) or not any(close(z[0], e - S.SILL_H) or close(z[1], e + S.SILL_H) for e in ZONE):
+            return False, "a step plate at z %r is not on the deeper side of a zone line" % (z,)
+    return True, "the zone's panes are its glass_set behind the face, the backs reach RECESS, and %d step plates " \
+        "close the depth change on the deeper side" % len(steps)
+
+
+def pier_parts(rows: SR.RowWriter, comp: dict[int, str], x: tuple[float, float]) -> list[int]:
+    """The pier parts (courses, joints, reveals) over x along the face: the stone courses lie RECESS deep from the
+    face, the joints and reveals are their own components."""
+    out = []
+    for i, c in comp.items():
+        d = extent(rows, i, 1)
+        pier = c in (S.COMPONENT_REVEAL, S.COMPONENT_JOINT) or (c == V.PIECE_SLOT and rows.part(i)[_FINISH] == V.STONE
+                                                                and close(d[0], 0.0))
+        if pier and overlap(extent(rows, i, 0), x) > TOL:
+            out.append(i)
+    return out
+
+
+def check_keep_every() -> tuple[bool, str]:
+    """Catches keep_every leaving out the wrong piers, a through pier broken, an omitted pier with a part inside the
+    opening or without its stubs, or a merged opening not 2 x SLOT_W + PIER_W wide with one pane across it."""
+    plain = spans(build(prism(LEN))[2], LEN)
+    rows, _, out = build(prism(LEN), screens=(KEEP_ZONE,))
+    comp = components(rows)
+    kept = RH.kept_piers(len(plain) + 1, KEEP_ZONE.keep_every)
+    edges = [0.0] + [e for sp in plain for e in sp] + [LEN]
+    for k, keep in enumerate(kept):
+        x = (edges[2 * k] - LEN / 2, edges[2 * k + 1] - LEN / 2)
+        zs = [extent(rows, i, 2) for i in pier_parts(rows, comp, x)]
+        if keep and not any(close(z[0], Z0) for z in zs) or keep and not any(close(z[1], Z1) for z in zs):
+            return False, "through pier %d doesn't run the span" % k
+        if keep and any(z[0] < OPENING[1] - TOL and z[1] > OPENING[0] + TOL for z in zs) is False:
+            return False, "through pier %d has nothing across the opening" % k
+        if not keep:
+            if any(z[0] < OPENING[1] - TOL and z[1] > OPENING[0] + TOL for z in zs):
+                return False, "omitted pier %d has a part inside the opening %r" % (k, OPENING)
+            if not (any(close(z[1], OPENING[0]) for z in zs) and any(close(z[0], OPENING[1]) for z in zs)):
+                return False, "omitted pier %d has no stub ending at the opening's ends" % k
+    width = 2 * V.SLOT_W + RH.PIER_W
+    merged = [x for x in out.slots if close(x.z0, OPENING[0]) and close(x.z1, OPENING[1])]
+    if len(merged) == 0 or any(not close(math.dist(x.a, x.b), width) for x in merged):
+        return False, "openings %r wide, not 2 x SLOT_W + PIER_W %g" % ([math.dist(x.a, x.b) for x in merged], width)
+    panes = [extent(rows, i, 0) for i in parts(rows, lambda f: f == V.GLASS) if inside(extent(rows, i, 2), OPENING)]
+    if len(panes) != len(merged) or any(not close(x1 - x0, width) for x0, x1 in panes):
+        return False, "%d panes in %d openings, not one across each" % (len(panes), len(merged))
+    return True, "%d of %d piers stand through, the others stop at the opening %r; %d openings %g wide, a pane each" % (
+        sum(kept), len(kept), OPENING, len(merged), width)
+
+
+def check_zone_query() -> tuple[bool, str]:
+    """Catches the skin and the face query keeping different piers in a keep_every zone: a face with an odd slot count
+    (where a rule counted from one end differs from the symmetric one) whose skin openings over KEEP_ZONE's opening
+    aren't the openings slots_at reads in the matching spec.Zone, so its piers (the stone between them) differ too."""
+    gust = towers()[0]
+    zoned = SP.TowerSpec(gust.key, gust.form, (), gust.pattern, None, (), (),
+                         (SP.Zone(KEEP_ZONE.z0, KEEP_ZONE.z1, KEEP_ZONE.keep_every),))
+    z = (OPENING[0] + OPENING[1]) / 2
+    odd = 0
+    for f in gust.form.faces(0):
+        if f.kind != F.FACE_MAIN:
+            continue
+        out = build(f, gust.key, f.z0, f.z1, pattern=gust.pattern, screens=(KEEP_ZONE,))[2]
+        half = math.dist(*edge(gust, f.index, z)) / 2
+        want = [(s0 - half, s1 - half) for s0, s1 in FQ.slots_at(zoned, 0, f.index, z, cuts=False)]
+        got = [(centred(gust, f.index, x.a, x.z0), centred(gust, f.index, x.b, x.z0)) for x in out.slots
+               if x.z0 < z < x.z1]
+        if not same(got, want):
+            return False, "%s face %d at z %g: skin openings %r, slots_at %r" % (gust.key, f.index, z, got, want)
+        odd += len(FQ.slots_at(gust, 0, f.index, z, cuts=False)) % 2
+    if odd == 0:
+        return False, "no main face with an odd slot count: the check can't tell the rules apart"
+    return True, "keep_every %d: the skin's openings (and so its piers) are slots_at's on every main face of a " \
+        "turned GUST block, %d of them with an odd slot count" % (KEEP_ZONE.keep_every, odd)
+
+
+def check_pier_finish() -> tuple[bool, str]:
+    """Catches pier_finish missing the courses or ungraded reveals, or reaching the joints, heads and sills."""
+    rows = build(prism(LEN), pier_finish=V.FIN)[0]
+    want = {S.COMPONENT_REVEAL: {V.FIN}, S.COMPONENT_JOINT: {V.JOINT}, "course": {V.FIN}, "lip": {V.STONE}}
+    got: dict[str, set[str]] = {}
+    for i, c in components(rows).items():
+        if c == V.PIECE_SLOT and close(extent(rows, i, 1)[1], S.RECESS) and close(extent(rows, i, 1)[0], 0.0):
+            c = "lip" if any(close(extent(rows, i, 0)[0], a) for a, _ in
+                             ((x0 - LEN / 2, x1) for x0, x1 in spans(build(prism(LEN))[2], LEN))) else "course"
+        if c in want:
+            got.setdefault(c, set()).add(rows.part(i)[_FINISH])
+    graded = build(prism(LEN), pier_finish=V.FIN, graded=True)[0]
+    reveals = {graded.part(i)[_FINISH] for i, c in components(graded).items() if c == S.COMPONENT_REVEAL}
+    if got != want or reveals != {V.BAND}:
+        return False, "finishes %r (expected %r), graded reveals %r" % (got, want, reveals)
+    return True, "pier_finish on the courses and reveals; joints JOINT, heads and sills STONE, graded reveals BAND"
+
+
+def check_zone_refuses() -> tuple[bool, str]:
+    """Catches overlapping zones, a bad zone value or a cut inside a zone building silently."""
+    cut = on_face((LEN / 2 - SKIP, LEN / 2 + SKIP, ZONE[0], ZONE[1]))
+    cases = (dict(screens=(SET_ZONE, KEEP_ZONE)), dict(screens=(SET_ZONE._replace(role="Nope"),)),
+             dict(screens=(SET_ZONE._replace(glass_set=0.0),)), dict(screens=(KEEP_ZONE._replace(keep_every=0),)),
+             dict(screens=(KEEP_ZONE._replace(opening=(Z0, Z1)),)), dict(screens=(SET_ZONE,), cuts=(cut,)))
+    for kw in cases:
+        try:
+            build(prism(LEN), **kw)
+        except ValueError:
+            continue
+        return False, "skin(%r) did not raise" % (kw,)
+    return True, "%d bad zone cases raise" % len(cases)
+
+
 CHECKS = (check_rhythm, check_glass_set, check_dark, check_cuts, check_cut_fields, check_stone_cut, check_open_void,
           check_open_lining, check_pockets, check_panels, check_chamfer,
           check_frustum,
           check_real_faces, check_real_cut,
           check_roles, check_joints, check_joint_count, check_coplanar, check_graded,
-          check_counts, check_refuses)
+          check_counts, check_refuses, check_zone_screens, check_zone_glass, check_keep_every, check_zone_query,
+          check_pier_finish, check_zone_refuses)
 
 
 def main() -> int:
