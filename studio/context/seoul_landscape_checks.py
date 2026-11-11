@@ -80,12 +80,15 @@ def check_owners(s, rd, polys, t):
 
 
 def check_bounds(s, polys, t):
+    """Every part's corners and every piece on the grounds (Site.inside: the bounds and the ground's run east)."""
     x0, y0, x1, y1 = s.bounds
     e = 1e-3
-    bad = [i for i, poly in polys if any(not (x0 - e <= x <= x1 + e and y0 - e <= y <= y1 + e) for x, y in poly)]
-    pb = [p for p in t[KEY_PIECES] if not (x0 <= p[1] <= x1 and y0 <= p[2] <= y1)]
+    bad = [i for i, poly in polys if any(not s.inside(q, -e) for q in poly)]
+    pb = [p for p in t[KEY_PIECES] if not s.inside((p[1], p[2]))]
+    east = "" if s.east is None else (f" and the ground's run east x {s.east[0]:.0f}..{s.east[2]:.0f}, y "
+                                      f"{s.east[1]:.0f}..{s.east[3]:.0f}")
     return [(not bad and not pb, f"every part and piece inside the site x {x0:.0f}..{x1:.0f}, y {y0:.0f}..{y1:.0f}"
-             + (f" (outside: parts {bad[:6]}, pieces {len(pb)})" if bad or pb else ""))]
+             + east + (f" (outside: parts {bad[:6]}, pieces {len(pb)})" if bad or pb else ""))]
 
 
 def check_routes(s, o):
@@ -133,7 +136,6 @@ def check_coverage(s, o, t):
     tops = Index([r for r, _ in o.surfaces], 16)
     owners = [(p, poly_box(p)) for _, p in s.owners()]
     tol = D["hole_tol"]
-    x0, y0, x1, y1 = s.bounds
     holes = []
 
     def test(p):
@@ -150,10 +152,11 @@ def check_coverage(s, o, t):
             if math.dist((x, y), (s.cx, s.cy)) <= R:
                 test((x, y))
     step = D["walk_step"]
-    for x in frange(x0 + step / 2, x1, step):
-        for y in frange(y0 + step / 2, y1, step):
-            if math.dist((x, y), (s.cx, s.cy)) > R:
-                test((x, y))
+    for x0, y0, x1, y1 in s.areas():
+        for x in frange(x0 + step / 2, x1, step):
+            for y in frange(y0 + step / 2, y1, step):
+                if math.dist((x, y), (s.cx, s.cy)) > R:
+                    test((x, y))
     return [(not holes, "no holes: every sampled point of the site is paved, planted, an opening or another owner's "
              "(or a sliver under a piece's least width between the drum and a tower, left as a joint)"
              + (f"; {len(holes)} holes, e.g. {[(round(a, 1), round(b, 1)) for a, b in holes[:8]]}" if holes else ""))]
