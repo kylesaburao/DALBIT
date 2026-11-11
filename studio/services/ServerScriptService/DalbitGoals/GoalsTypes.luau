@@ -32,7 +32,7 @@ export type View = {
 	meals: number,
 	album: { string },
 	roles: { string },
-	umbraFound: boolean,
+	umbraFound: boolean?, -- ProfileApi.read does not report it yet: absent counts as not found
 	ranks: { [string]: RankInfo },
 }
 
