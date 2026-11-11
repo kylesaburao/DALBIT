@@ -30,7 +30,7 @@ API
         Its plan is the envelope's extent along and out of the face, PILASTER_COVER more on every side but the face
         side, run back to the face's line: at z0 or z1, whichever lies further in along the face's normal, so on a
         leaning face the pilaster's foot passes into the stone rather than standing off it. One box, capped by
-        seoul_towerkit_cap.cap(outline, None, z1) (CAP_T on z1, piece PIECE_CAP). ValueError when z0..z1 isn't inside the face's heights, the envelope
+        seoul_towerkit_cap.cap(outline, None, z1, finish FIN) (CAP_T on z1, piece PIECE_CAP). ValueError when z0..z1 isn't inside the face's heights, the envelope
         reaches behind the face, or PILASTER_COVER is under seoul_towers_values.SET (Kit.Detail.COPLANAR_SET).
     PilasterOut(outline, top, cut, parts): outline, the pilaster's plan (counter-clockwise: its two front corners,
         then its two back corners on the face's line); top, its cap's top (z1 + CAP_T); cut, the seoul_towerkit_spec.Cut on the face behind
@@ -191,5 +191,5 @@ def pilaster(sink: SK.Sink, face: F.Face, envelope: F.Outline, z0: float, z1: fl
     meta = sink.meta(V.PIECE_FIN, COMPONENT_PILASTER)
     part = sink.box(V.PIECE_FIN, c[0], c[1], (z0 + z1) / 2, s1 - s0, d, z1 - z0, math.degrees(math.atan2(u[1], u[0])),
                     finish=V.FIN, meta=meta, flags=FLAGS)
-    top = CP.cap(sink, outline, None, z1)
+    top = CP.cap(sink, outline, None, z1, finish=V.FIN)
     return PilasterOut(outline, z1 + V.CAP_T, SP.Cut(outline[3], outline[2], z0, z1), (part, *top))
