@@ -27,7 +27,7 @@ What it owns
   cool-white show lines on eaves and chamfers), GLOW (the warm lines and lit screens), SEAL (the seal block),
   SEAL_STROKE_FINISH (the seal's steady strokes, a low-value Neon so the glow fills no gap). WHITE is the towers'
   existing Tower white (K:SeoulTowers.TowerWhite). The palette ones: BRONZE (P:Fin, approved), BAND_LINE (P:Brass,
-  the band's recessed line), OAK, GLASS, DARK_SCREEN (a dark slot's screen, P:Hood), LAWN (P:Lawn) and FOLIAGE
+  the band's recessed line), GLASS, DARK_SCREEN (a dark slot's screen, P:Hood), LAWN (P:Lawn) and FOLIAGE
   (P:Foliage), a planter's lawn and shrubs.
 - The piece names (PIECE_*, PIECES): a Sink counts parts per piece and refuses any other name.
 - The lattice patterns (PATTERN_BITSAL for GUST, PATTERN_AJASAL for NEEDLE, PATTERN_TTEULSAL for SKY GATE; PATTERNS).
@@ -185,6 +185,7 @@ FIN = _K + "TowerFin"              # fins, pilasters, SKY GATE's legs and lintel
 BAND = _K + "TowerBand"            # bands, eaves, roof stones; the top segment's pier returns (height grading)
 SOFFIT = _K + "TowerSoffit"        # undersides, soffits and service faces only
 JOINT = _K + "TowerJoint"          # the pier faces' recessed panel joints
+SLAB_EDGE = SOFFIT                 # a floor slab's edge seen behind the glass (GUST's MOONLIGHT storey): a service face
 ACCENT = _K + "TowerAccent"
 GLOW = _K + "TowerGlow"
 SEAL = _K + "TowerSeal"
@@ -192,14 +193,13 @@ SEAL_STROKE_FINISH = _K + "TowerSealStroke"
 WHITE = _K + "TowerWhite"
 BRONZE = _K + "TowerBronze"        # brackets and lattice frames
 BAND_LINE = SR.FINISH_PALETTE + "Brass"
-OAK = SR.FINISH_PALETTE + "Oak"
 GLASS = _K + "TowerGlass"          # the slot glass: smoked charcoal
 DARK_SCREEN = SR.FINISH_PALETTE + "Hood"
 LAWN = SR.FINISH_PALETTE + "Lawn"
 FOLIAGE = SR.FINISH_PALETTE + "Foliage"
 _ACCENT_METAL = "TowerAccentMetal"   # + a tower key: that tower's accent metal finish
 FINISHES = (PLINTH, STONE, FIN, BAND, SOFFIT, JOINT, ACCENT, GLOW, SEAL, SEAL_STROKE_FINISH, WHITE, BRONZE, BAND_LINE,
-            OAK, GLASS, DARK_SCREEN, LAWN, FOLIAGE)   # each tower's accent metal is appended below (accent_metal)
+            GLASS, DARK_SCREEN, LAWN, FOLIAGE)   # each tower's accent metal is appended below (accent_metal)
 
 # ---------------------------------------------------------------------------------------------------- pieces
 PIECE_BAND = "band"
