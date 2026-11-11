@@ -10,21 +10,32 @@
 --     TABLE's.
 --   CardGranted (builder4): (player, starId), the album's card and the star met (an autograph).
 --   ToastedWith (builder4): (player, starId), the star met.
+--   OrderPlaced (FoodNames.EVENT.Order, under ServerStorage.<Kit.Food.Eat.ServerFolder>): (player, tableKey), an accepted
+--     tablet order: an Order grant (points 0, no MOON, no stat).
+--   PerfectPiece (FoodNames.EVENT.Perfect, same folder): (player), a perfectly grilled piece: perfectPieces + 1
+--     (GRILL MASTER's stat).
 --
---   ProfileHooks.connect(d)   d: { H (Kit.Profile.Hooks), watch, scope, Rules, R, now, grantState, grant, met }
+--   ProfileHooks.eventPath(service, folder, event) -> string   the dotted path of an event under a service's folder
+--   ProfileHooks.onOrder(d, player, tableKey), ProfileHooks.onPerfect(d, player)   the two handlers (offline tests)
+--   ProfileHooks.connect(d)   d: { H (Kit.Profile.Hooks), foodEvents { Order, Perfect } (their paths), say (a warning once per key), watch, scope,
+--       Rules, R, now, grantState, grant, order, met }
+--       order(player, s, tableKey) an Order grant published (the server's, ProfileApiRuntime's)
 --       grantState(player, hook) -> State? the state a grant goes to, or nil with a warning (the server's)
 --       grant(player, s, ok, e) the grant rule's result, toasted and published (the server's)
 --       met(player, star)       a star met (the server's; once per star per server night)
--- Types: Deps. Owner: the profile server. Offline test: none (BindableEvents).
+-- Types: Deps. Owner: the profile server. Offline test: tests/profile_hooks.luau (the order and perfect handlers).
 -- ModuleScript at ServerScriptService.DalbitProfile.ProfileHooks. Mirror of
 -- studio/services/ServerScriptService/DalbitProfile/ProfileHooks.luau.
 local Scope = require("../../ReplicatedStorage/DalbitShared/Scope")
+local ProfileKinds = require("../../ReplicatedStorage/DalbitProfile/ProfileKinds")
 local ProfileState = require("./ProfileState")
 
 local ProfileHooks = {}
 
 export type Deps = {
 	H: any,
+	foodEvents: { Order: string, Perfect: string },
+	say: (key: string, message: string) -> (),
 	watch: (path: string, onFound: (Instance) -> ()) -> (),
 	scope: Scope.Scope,
 	Rules: any,
@@ -32,8 +43,12 @@ export type Deps = {
 	now: () -> number,
 	grantState: (player: any, hook: string) -> ProfileState.State?,
 	grant: (player: Player, s: ProfileState.State, ok: boolean, e: any) -> boolean,
+	order: (player: Player, s: ProfileState.State, tableKey: string) -> (),
 	met: (player: any, star: any) -> (),
 }
+
+local SERVICE = "ServerStorage" -- where Food's events live
+local PATH_SEPARATOR = "." -- ProfileWatch's
 
 -- the mealId "<tableKey>:<userId>:<start ms>": its table key and start (ms), nil when it is not of that form
 local MEAL_ID = "^(.+):[^:]*:([^:]*)$"
@@ -69,6 +84,32 @@ local function onMeal(d: Deps, player: any, mealId: any, info: any)
 	if type(chef) == "table" then
 		local chefEv = { id = mealId, checked = info.checked == true, grilled = chef.grilled, burnt = chef.burnt }
 		d.grant(player, s, d.Rules.chef(s.session, chefEv, d.now(), d.R))
+	end
+end
+
+function ProfileHooks.eventPath(folder: string, event: string): string
+	return table.concat({ SERVICE, folder, event }, PATH_SEPARATOR)
+end
+
+function ProfileHooks.onOrder(d: Deps, player: any, tableKey: any)
+	local s = d.grantState(player, d.foodEvents.Order)
+	if s == nil then
+		return
+	end
+	if type(tableKey) ~= "string" then
+		d.say(
+			d.foodEvents.Order,
+			"DalbitProfile: " .. d.foodEvents.Order .. " without a table key: the order is not published"
+		)
+		return
+	end
+	d.order(player, s, tableKey)
+end
+
+function ProfileHooks.onPerfect(d: Deps, player: any)
+	local s = d.grantState(player, d.foodEvents.Perfect)
+	if s ~= nil then
+		d.grant(player, s, d.Rules.count(s.session, ProfileKinds.Stat.PerfectPieces, 1, d.now(), d.R))
 	end
 end
 
@@ -125,6 +166,22 @@ function ProfileHooks.connect(d: Deps)
 					d.grant(player, s, d.Rules.card(s.session, star, d.now(), d.R))
 					d.met(player, star)
 				end
+			end))
+		end
+	end)
+	d.watch(d.foodEvents.Order, function(e)
+		local event = eventOf(e)
+		if event ~= nil then
+			d.scope:add(event.Event:Connect(function(player, tableKey)
+				ProfileHooks.onOrder(d, player, tableKey)
+			end))
+		end
+	end)
+	d.watch(d.foodEvents.Perfect, function(e)
+		local event = eventOf(e)
+		if event ~= nil then
+			d.scope:add(event.Event:Connect(function(player)
+				ProfileHooks.onPerfect(d, player)
 			end))
 		end
 	end)

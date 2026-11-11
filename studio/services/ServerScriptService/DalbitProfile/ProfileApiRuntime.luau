@@ -11,6 +11,7 @@
 --   runtime.landed(player, entry)          a grant rule's entry landed in the ledger: fires granted (the entry's Grant)
 --                                          and stat (each stat it carries)
 --   runtime.enter(player, state, area)     the player entered an area: fires granted with an Enter grant
+--   runtime.order(player, state, tableKey)   a tablet order was accepted: fires granted with an Order grant (points 0)
 --   runtime.purchased(player, itemId, currency, gift)   fires purchased
 --   runtime.storeItem(player, state, itemId, gifted, buyer)   a Robux store item landed for the player: fires granted
 --                                          (GiftReceived for a gift, else Premium) and purchased for its buyer (the
@@ -47,6 +48,7 @@ export type Runtime = {
 	loaded: (player: Player, s: ProfileState.State) -> (),
 	landed: (player: Player, entry: any) -> (),
 	enter: (player: Player, s: ProfileState.State, area: string) -> (),
+	order: (player: Player, s: ProfileState.State, tableKey: string) -> (),
 	purchased: (player: Player, itemId: string, currency: string, gift: boolean) -> (),
 	storeItem: (player: Player, s: ProfileState.State, itemId: string, gifted: boolean, buyer: Player?) -> (),
 	storeMoon: (player: Player, s: ProfileState.State, moon: number, itemId: string?) -> (),
@@ -71,6 +73,7 @@ end
 function ProfileApiRuntime.new(d: Deps): Runtime
 	local Rules, R = d.Rules, d.R
 	local enters = 0
+	local orders = 0
 	local stored = 0
 	local announced: { [ProfileState.State]: boolean } = {}
 	setmetatable(announced, { __mode = "k" })
@@ -211,6 +214,10 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 		enter = function(player: Player, s: ProfileState.State, area: string)
 			enters += 1
 			d.api.granted:Fire(player, ProfileGrant.enter(string.format("%s:enter:%d", s.session.id, enters), area))
+		end,
+		order = function(player: Player, s: ProfileState.State, tableKey: string)
+			orders += 1
+			d.api.granted:Fire(player, ProfileGrant.order(string.format("%s:order:%d", s.session.id, orders), tableKey))
 		end,
 		purchased = function(player: Player, itemId: string, currency: string, gift: boolean)
 			d.api.purchased:Fire(player, itemId, currency, gift)
