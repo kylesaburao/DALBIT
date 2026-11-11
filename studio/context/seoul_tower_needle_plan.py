@@ -22,7 +22,7 @@ API
     collar_wraps(form, bearing) -> (Outline, ...): the fins standing at the street, their footprints there
     joint_bearing(ctx) -> degrees: NEEDLE's joint axis (its gallery's bearing) for seoul_stadium_joint_block.Joint
     terrace_door(centre, bearing, w) -> TerraceDoor, terrace_cut(door, bearing, h) -> Cut: the terrace's door onto
-        the ledge, on the east face beside the fin away from the street door, and its skin cut
+        the ledge, on the east face beside the fin away from the street door, and its open skin cut (CUT_OPEN)
     lift_side(ctx, centre) -> +1 or -1: the lift hall's side along plan x (seoul_towers_lift.lift_layout's rule)
     joints_at_base(form, spans) -> int: the skin's joint count at JOINT_PITCH (piers times joint lines per span)
     collar_opening(cut, normal) -> (a, b, z0, z1): a shaft-face cut moved out COLLAR_PROUD: the collar's opening
@@ -31,7 +31,7 @@ API
         at SEAL_Z, and its SEAL_SIZE square left as stone
     face_cuts(form, i, cuts, z0, z1) -> {face index: [Cut]}: the cuts holding part of z0..z1, each on block i's main
         face whose edge at the cut's middle height lies nearest its midpoint (the face query's rule), its heights
-        clipped to z0..z1; the skin converts each to a span along its face
+        clipped to z0..z1, its kind kept; the skin converts each to a span along its face
     proud(centre, bearing) -> [Proud]: the solids standing proud of the form for the face query: the collar (round
         the shaft and the three outer fins, COLLAR_PROUD), each fin, and each roof stone (ROOF_STONE_PROJ round the
         shaft and the fins spec.roof_wraps names, ROOF_STONE_T tall; the eave's lifted corners aren't read)
@@ -157,7 +157,8 @@ def terrace_door(centre: F.Point2, bearing: float, w: float) -> TLG.TerraceDoor:
 
 def terrace_cut(door: TLG.TerraceDoor, bearing: float, h: float) -> SP.Cut:
     t = _left(S.fin_normal(S.DOOR_FIN, bearing))
-    return SP.Cut(_add(door.at, t, -door.width / 2), _add(door.at, t, door.width / 2), S.TERRACE_Z, S.TERRACE_Z + h)
+    return SP.Cut(_add(door.at, t, -door.width / 2), _add(door.at, t, door.width / 2), S.TERRACE_Z, S.TERRACE_Z + h,
+                  kind=KV.CUT_OPEN)
 
 
 def lift_side(ctx: Any, centre: F.Point2) -> int:
@@ -213,7 +214,7 @@ def face_cuts(fm: F.Form, i: int, cuts: Tuple[SP.Cut, ...], z0: float, z1: float
             continue
         zm, mid = (lo + hi) / 2, _lerp2(c.a, c.b, 0.5)
         face = min(mains, key=lambda f: _seg_dist(mid, *f.edge_at(zm)))
-        out.setdefault(face.index, []).append(SP.Cut(c.a, c.b, lo, hi))
+        out.setdefault(face.index, []).append(SP.Cut(c.a, c.b, lo, hi, kind=c.kind))
     return out
 
 
