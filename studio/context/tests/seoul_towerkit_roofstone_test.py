@@ -15,6 +15,7 @@ sys.path.insert(0, str(CONTEXT / "tests"))
 import seoul_rows as SR  # noqa: E402
 import seoul_stadium_checks as SC  # noqa: E402
 import seoul_towerkit_band_test as BT  # noqa: E402
+import seoul_towerkit_eave as E  # noqa: E402
 import seoul_towerkit_fin as FN  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
 import seoul_towerkit_roofstone as RS  # noqa: E402
@@ -126,9 +127,29 @@ def check_corners():
         n, V.ROOF_LIFT, V.ROOF_TIP, bad, span[0], span[1])
 
 
+def flat_at_z(rows, i):
+    """Whether a part stands flat on the underside z (at least three corners there): a level run's or a wrap's, not a
+    lifted segment's sloping soffit plate or its face."""
+    return sum(1 for c in rows.corners(i) if abs(c[2] - Z) <= TOL) >= 3
+
+
+def lifted_quads(outline, run):
+    """The plan quads (inner edge to outer) of the ring's lifted segments, from the eave law."""
+    ring = E.eave_ring(outline, Z, V.ROOF_STONE_T, V.ROOF_STONE_PROJ, V.ROOF_LIFT, run, V.ROOF_TIP, V.EAVE_SEGS)
+    return [tuple(p[:2] for p in (s.inner[0], s.bottom[0], s.bottom[1], s.inner[1])) for s in ring if not s.level]
+
+
+def level_part(rows, i, quads):
+    """A part of the level ring or a wrap: flat on z, its plan centre in no lifted segment's quad (a lifted segment's
+    soffit plate is flat on z where its end has no lift)."""
+    cs = rows.corners(i)
+    c = (sum(p[0] for p in cs) / len(cs), sum(p[1] for p in cs) / len(cs))
+    return flat_at_z(rows, i) and all(_outside(q, c) > 0 for q in quads)
+
+
 def _wrap_case(fin_proj=FIN_PROJ, wrap_proj=None):
-    """One wrap case: (wrap points missing from the eave line, the stone's plan area, the ring and wraps' less the
-    shaft's, overlapping stone parts)."""
+    """One wrap case: (wrap points missing from the eave line, the plan area of the parts flat on z, the ring and
+    wraps' less the shaft's and the lifted segments' (whose soffits slope up from z), overlapping stone parts)."""
     rows, _, outline, fins, out = needle(fin_proj=fin_proj, wrap_proj=wrap_proj)
     top = Z + V.ROOF_STONE_T
     wp = V.ROOF_WRAP_PROJ if wrap_proj is None else wrap_proj
@@ -140,11 +161,12 @@ def _wrap_case(fin_proj=FIN_PROJ, wrap_proj=None):
         want = RS._wrap_points(sides[w.side], w, V.ROOF_STONE_PROJ, wp, top)
         if not all(any(math.dist(p, q) <= TOL for q in line) for p in want):
             bad.append(w)
-    body = [i for i in stone_rows(rows, out) if min(c[2] for c in rows.corners(i)) <= Z + TOL]
+    quads = lifted_quads(outline, out.run)
+    body = [i for i in stone_rows(rows, out) if level_part(rows, i, quads)]
     got = sum(hull_area(rows.corners(i)) for i in body)
     parts = rows.decoded()[SR.KEY_PARTS]
     deep = SC.solids([parts[i - 1] for i in body], SR.corners)["offenders"]
-    return bad, got, area(line[:-1]) - area(outline), deep, len(body)
+    return bad, got, area(line[:-1]) - area(outline) - sum(area(q) for q in quads), deep, len(body)
 
 
 def check_wraps():
