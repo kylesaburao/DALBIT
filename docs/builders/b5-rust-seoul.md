@@ -23,6 +23,14 @@ file at each step end and before the director stops or compacts. The earlier b5'
   `SeoulGraft` pairing by element id, and the deploy reading the Elements table. Game-side Edit-time Luau, written by
   implementers: it merges at its MOONLIGHT turn (`docs/ops/rules.md` "When studio/build merges"), new files enter the
   code-quality gate at 0, and it runs in a test place before any MOONLIGHT use (ask the director for one then).
+- **The deploy tooling on the Rust output** (the director, 2026-11-11; user-approved, the process analyst's items 1 and
+  2, "Construction architecture" point 5), built once the Roof is under way and before the first Rust deploy:
+  - the **Studio deploy driver**: one Luau module that runs, per section from a generated call plan, the fresh tree,
+    the sibling build, `SeoulGraft.plan`, apply (or the `SeoulPatch` route), locks, counts, console and the stray
+    check, yielding per chunk; it stops at the first blocking result keeping what is applied ("keep, resolve,
+    resume"), returns one verdict (with the turn-log line) read by one short call, and resumes from that section;
+  - the **generated expected diff**: one command printing the changed elements per section from the live stamps and
+    the graph's manifest fingerprints, which the driver compares with `plan.paths` itself.
 - **Not mine:** the Python seoul generators keep their owners until the switch (b2: towers, site, roof by area; b3:
   the roof's brief 60 second pass). Their fixes land in Python and b5 carries each one's intent into the Rust design
   (the list below).
