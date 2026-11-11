@@ -12,7 +12,7 @@
 --                               already went into or out of is a re-blend and none of this happens; a change of the louder deck
 --                               that holds Judge.HoldSeconds (at once from none) calls deps.onLouder; Silence.FillSeconds of
 --                               summed level under
---                               Silence.Audible (after a DJ's PAUSE left the hall silent, Silence.PauseGraceSeconds from the
+--                               Silence.Audible (after a DJ's PAUSE of a deck the hall heard, Silence.PauseGraceSeconds from the
 --                               pause at the earliest; an audible sample or a fill ends that grace) loads Env.nextTrack onto the
 --                               stopped or quieter deck, plays it with its strip flat
 --                               and the crossfader at it from where its level holds (MixJudge.heldFrom; from 0, warned once per
