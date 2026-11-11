@@ -1,6 +1,7 @@
 --!strict
--- Offline tests for the top-centre HUD stack's rules (studio/player/client/TopStackRules.luau), pure on numbers. The
--- claims, the connections and the Position writes are Roblox glue (TopStack), not run here. Run from the repo root:
+-- Offline tests for the HUD stacks' rules (studio/player/client/TopStackRules.luau: the Top column of status pills and the
+-- Left column of cards), pure on numbers. The claims, the connections, the chat window's box and the Position writes are
+-- Roblox glue (TopStack), not run here. Run from the repo root:
 --     luau studio/player/tests/topstack.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local TopStackRules = require("../client/TopStackRules")
@@ -24,6 +25,9 @@ end
 
 local T: TopStackRules.Spacing = { ScreenMargin = 16, ChipHeight = 36, RowGap = 8 }
 local FIRST, GAP = TopStackRules.firstTop(T, 1), TopStackRules.gap(T, 1)
+local COLUMN = TopStackRules.Column
+local LEFT_FIRST = 200 -- a Left column start under some chat window (LeftStackRules.firstTop, tested in left_stack.luau)
+local FIRSTS = { [COLUMN.Top] = FIRST, [COLUMN.Left] = LEFT_FIRST }
 local HEIGHTS: { number } = { 0, 20, 56, 90 }
 local ORDER = TopStackRules.Order
 
@@ -47,12 +51,13 @@ end
 
 local KIND = TopStackRules.Kind
 local KINDS: { [string]: string } = TopStackRules.KindOf
+local COLUMNS: { [string]: string } = TopStackRules.ColumnOf
 
--- the slots of one kind, in Slot order
-local function slotsOf(kind: string): { string }
+-- the slots of one kind, in Slot order, in one column when given
+local function slotsOf(kind: string, column: string?): { string }
 	local out: { string } = {}
 	for _, slot in ORDER do
-		if KINDS[slot] == kind then
+		if KINDS[slot] == kind and (column == nil or COLUMNS[slot] == column) then
 			table.insert(out, slot)
 		end
 	end
@@ -74,6 +79,37 @@ test(
 	end
 )
 
+test(
+	"columns: the status pills stand in the Top column, the DJ line's cards in the Left (brief 61 item 149)",
+	function()
+		expect(
+			COLUMNS.Shift == COLUMN.Top and COLUMNS.WorkLine == COLUMN.Top and COLUMNS.Goals == COLUMN.Top,
+			"top pills"
+		)
+		expect(COLUMNS.Dj == COLUMN.Left, "the DJ cards are not in the Left column")
+		for _, slot in ORDER do
+			expect(COLUMNS[slot] == COLUMN.Top or COLUMNS[slot] == COLUMN.Left, slot .. " has no column")
+		end
+	end
+)
+
+test("columns: a row of one column never moves a row of the other, whatever shows", function()
+	eachCombination(function(rows)
+		local before = TopStackRules.tops(rows, FIRSTS, GAP)
+		for _, slot in ORDER do
+			local row = rows[slot]
+			rows[slot] = { visible = not row.visible, height = row.height }
+			local after = TopStackRules.tops(rows, FIRSTS, GAP)
+			rows[slot] = row
+			for _, other in ORDER do
+				if COLUMNS[other] ~= COLUMNS[slot] then
+					expect(before[other] == after[other], other .. " moved when " .. slot .. " came or went")
+				end
+			end
+		end
+	end)
+end)
+
 test("kinds: every slot is a Control or a Message; the work line is the one Message", function()
 	for _, slot in ORDER do
 		expect(KINDS[slot] == KIND.Control or KINDS[slot] == KIND.Message, slot .. " has no kind")
@@ -82,28 +118,34 @@ test("kinds: every slot is a Control or a Message; the work line is the one Mess
 	expect(#CONTROLS + #MESSAGES == #ORDER, "a kind outside Order")
 end)
 
-test("overlap: no two shown rows overlap or touch, for every combination of shown rows and heights", function()
-	eachCombination(function(rows)
-		local tops = TopStackRules.tops(rows, FIRST, GAP)
-		for i, a in ORDER do
-			for j = i + 1, #ORDER do
-				local b = ORDER[j]
-				if tops[a] ~= nil and tops[b] ~= nil then
-					local upper, lower = if tops[a] <= tops[b] then a else b, if tops[a] <= tops[b] then b else a
-					expect(tops[upper] + rows[upper].height + GAP <= tops[lower], upper .. " reaches into " .. lower)
+test(
+	"overlap: no two shown rows of a column overlap or touch, for every combination of shown rows and heights",
+	function()
+		eachCombination(function(rows)
+			local tops = TopStackRules.tops(rows, FIRSTS, GAP)
+			for i, a in ORDER do
+				for j = i + 1, #ORDER do
+					local b = ORDER[j]
+					if tops[a] ~= nil and tops[b] ~= nil and COLUMNS[a] == COLUMNS[b] then
+						local upper, lower = if tops[a] <= tops[b] then a else b, if tops[a] <= tops[b] then b else a
+						expect(
+							tops[upper] + rows[upper].height + GAP <= tops[lower],
+							upper .. " reaches into " .. lower
+						)
+					end
 				end
 			end
-		end
-	end)
-end)
+		end)
+	end
+)
 
 test("messages: a message's arrival and departure leave every control row's top unchanged", function()
 	eachCombination(function(rows)
 		for _, message in MESSAGES do
-			local before = TopStackRules.tops(rows, FIRST, GAP)
+			local before = TopStackRules.tops(rows, FIRSTS, GAP)
 			local row = rows[message]
 			rows[message] = { visible = not row.visible, height = row.height }
-			local after = TopStackRules.tops(rows, FIRST, GAP)
+			local after = TopStackRules.tops(rows, FIRSTS, GAP)
 			rows[message] = row
 			for _, control in CONTROLS do
 				expect(before[control] == after[control], control .. " moved when " .. message .. " came or went")
@@ -113,38 +155,42 @@ test("messages: a message's arrival and departure leave every control row's top 
 end)
 
 test(
-	"controls: the shown controls stand flush from the first top in Slot order; a hidden one takes no space",
+	"controls: each column's shown controls stand flush from its first top in Slot order; a hidden one takes no space",
 	function()
 		eachCombination(function(rows)
-			local tops = TopStackRules.tops(rows, FIRST, GAP)
-			local expected = FIRST
-			for _, slot in CONTROLS do
-				if rows[slot].visible then
-					expect(tops[slot] == expected, slot .. " is not flush under the shown controls above")
-					expected += rows[slot].height + GAP
-				else
-					expect(tops[slot] == nil, slot .. " is hidden but placed")
+			local tops = TopStackRules.tops(rows, FIRSTS, GAP)
+			for _, column in COLUMN do
+				local expected = FIRSTS[column]
+				for _, slot in slotsOf(KIND.Control, column) do
+					if rows[slot].visible then
+						expect(tops[slot] == expected, slot .. " is not flush under the shown controls above")
+						expected += rows[slot].height + GAP
+					else
+						expect(tops[slot] == nil, slot .. " is hidden but placed")
+					end
 				end
 			end
 		end)
 	end
 )
 
-test("under: the shown messages stack flush under the lowest shown control, in Slot order", function()
+test("under: each column's shown messages stack flush under its lowest shown control, in Slot order", function()
 	eachCombination(function(rows)
-		local tops = TopStackRules.tops(rows, FIRST, GAP)
-		local expected = FIRST
-		for _, slot in CONTROLS do
-			if rows[slot].visible then
-				expected += rows[slot].height + GAP
+		local tops = TopStackRules.tops(rows, FIRSTS, GAP)
+		for _, column in COLUMN do
+			local expected = FIRSTS[column]
+			for _, slot in slotsOf(KIND.Control, column) do
+				if rows[slot].visible then
+					expected += rows[slot].height + GAP
+				end
 			end
-		end
-		for _, slot in MESSAGES do
-			if rows[slot].visible then
-				expect(tops[slot] == expected, slot .. " is not flush under the controls and messages above")
-				expected += rows[slot].height + GAP
-			else
-				expect(tops[slot] == nil, slot .. " is hidden but placed")
+			for _, slot in slotsOf(KIND.Message, column) do
+				if rows[slot].visible then
+					expect(tops[slot] == expected, slot .. " is not flush under the controls and messages above")
+					expected += rows[slot].height + GAP
+				else
+					expect(tops[slot] == nil, slot .. " is hidden but placed")
+				end
 			end
 		end
 	end)
@@ -156,7 +202,11 @@ test(
 		for _, s in { 0.7, 1, 1.4 } do
 			local first = TopStackRules.firstTop(T, s)
 			expect(first == (T.ScreenMargin + T.ChipHeight + T.RowGap) * s, "band")
-			local tops = TopStackRules.tops({ Goals = { visible = true, height = 10 } }, first, TopStackRules.gap(T, s))
+			local tops = TopStackRules.tops(
+				{ Goals = { visible = true, height = 10 } },
+				{ [COLUMN.Top] = first },
+				TopStackRules.gap(T, s)
+			)
 			expect(tops.Goals == first, "the one shown row starts at the first top")
 			expect(first >= (T.ScreenMargin + T.ChipHeight) * s, "clear of the toast row")
 		end
@@ -164,8 +214,8 @@ test(
 )
 
 test("absent: a slot nobody claimed takes no space", function()
-	local tops = TopStackRules.tops({ Goals = { visible = true, height = 10 } }, FIRST, GAP)
-	expect(tops.Shift == nil and tops.WorkLine == nil and tops.Goals == FIRST, "absent slots")
+	local tops = TopStackRules.tops({ Goals = { visible = true, height = 10 } }, FIRSTS, GAP)
+	expect(tops.Shift == nil and tops.WorkLine == nil and tops.Goals == FIRST and tops.Dj == nil, "absent slots")
 end)
 
 test("reserved: the ON SHIFT pill's goal row stays shown, its words empty without a goal", function()
@@ -192,7 +242,7 @@ test(
 				Shift = { visible = true, height = height },
 				Goals = { visible = true, height = 56 },
 				Dj = { visible = true, height = 90 },
-			}, FIRST, GAP)
+			}, FIRSTS, GAP)
 			if first == nil then
 				first, firstHeight = tops, height
 			else
