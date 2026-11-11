@@ -28,16 +28,29 @@ are SCREEN_PANEL_T thick. The slot owns its pocket: at each end of the span a st
 SILL_H up the face, fill the slot's width RECESS deep, so the pocket is closed whatever stands above or below it (a
 band, a cap). A cut that reaches a span end closes the pocket there itself.
 
-The piers (the layered palette, brief 60): each pier is STONE courses RECESS deep with a recessed panel joint
+The piers (the layered palette, brief 60): each pier is pier_finish (STONE unless the caller passes another) courses
+RECESS deep with a recessed panel joint
 (JOINT, JOINT_H up the face, from JOINT_D behind the pier face back to RECESS) between them, so the pier face stays
 flush either side of each joint. The joints sit where z crosses a multiple of the caller's joint_pitch (the caller
 computes it once per tower with seoul_towerkit_values.joint_pitch; the skin never does), so every face and span shares
 the tower's joint lines; a joint that would leave a course under MIN_SIZE at a span end is left out (a band or cap
 closes the span there). Each side of a pier that faces a slot is its reveal: a plate REVEAL_W wide the pier's height
-and RECESS deep, so the joints cross the pier face between its reveals. The reveals are STONE, or BAND when graded
-(the tower's top segment, seoul_towerkit_values.grade_z); graded changes no geometry and nothing else's finish.
-Joints run on the piers only: the chamfer face, the heads, sills and cut fills, and a frustum's end-pier wedges have
-none.
+and RECESS deep, so the joints cross the pier face between its reveals. The reveals are pier_finish, or BAND when
+graded (the tower's top segment, seoul_towerkit_values.grade_z); graded changes no geometry and nothing else's finish.
+A frustum's end-pier wedges are pier_finish too; the chamfer face, the heads, sills and cut fills stay STONE. Joints
+run on the piers only: the chamfer face, the heads, sills and cut fills, and a frustum's end-pier wedges have none.
+
+Screen zones (ScreenZone, brief 60's GUST junction): between a zone's z0 and z1 the slots take the zone's screen in
+place of the default one: its pattern (None: the frame alone, no lattice) and its role (the frame's and lattice's
+finish, BRONZE by default), and its glass_set (the glass's outer face behind the pier face; the frame, glow and back
+move forward with it and the back thickens to RECESS, so the pocket stays closed). The piers and slots run on
+unbroken across a zone line: no head or sill there, only the slot's layers (its screen panel) split. Where the glass
+depth changes at a zone line, a step plate (pier_finish, SILL_H up the face, on the deeper side) closes the pocket from
+the shallower glass's face back to the deeper glass's. A zone's keep_every keeps the piers kept_piers names and leaves
+the others out over its opening (z0 to z1 unless it names a narrower one): each left-out pier stands as stubs below and
+above the opening, courses, joints and reveals as any pier, their ends closing the pocket, and the slots either side
+of it merge over the opening into one, its glass, screen, glow and back the whole width. A cut may not overlap a zone
+in z (ValueError).
 
 The night rule: NIGHT_DARK_SHARE of a span's slots (rounded to whole slots) are dark, drawn by a random generator
 seeded from the sink's prefix (it starts with the tower key), the face's bottom edge and z0, so every build of a
@@ -66,24 +79,35 @@ seoul_towerkit_values.SHOW_CHAMFER, which builds the strip ACCENT_LINE_T proud. 
 API
     RECESS: a slot's depth behind the pier face. SILL_H: a slot's stone head and sill, up the face. REVEAL_W: a
         pier's reveal plate, across the face.
-    COMPONENT_REVEAL, COMPONENT_JOINT: the Meta components of the reveal plates and the joint strips (the courses,
-        heads, sills and slot parts are component PIECE_SLOT).
-    skin(sink, face, z0, z1, *, pattern, joint_pitch, graded=False, cuts=()) -> SkinOut; pattern one of
-        seoul_towerkit_values.PATTERNS; joint_pitch the panel joints' pitch in z; graded makes the reveals BAND.
-        Raises ValueError on a span outside the face, an unknown face kind or pattern, a face that isn't a symmetric
-        planar trapezoid, a slot run too short for its frame, or a joint_pitch that leaves no course between joints.
-    joint_count(face, z0, z1, pitch, *, cuts=()) -> int: how many JOINT strips (parts of Meta component
-        COMPONENT_JOINT) skin(sink, face, z0, z1, joint_pitch=pitch, cuts=cuts) writes when it builds; pure, it writes
-        no parts. It shares the skin's frame, pier layout, joint bands and part split, so the two can't disagree; 0 on
-        a chamfer face. Stone cuts stop slots, never piers, so they leave the count as it is; open cuts remove the
-        joints of the piers inside them. Raises ValueError as skin does on a span outside the face, an unknown face
-        kind, a face that isn't a symmetric planar trapezoid, a pitch that leaves no course or an opening skin
-        refuses; a skin that raises for its slots or part limits builds nothing, which the count
-        doesn't model.
+    COMPONENT_REVEAL, COMPONENT_JOINT, COMPONENT_STEP: the Meta components of the reveal plates, the joint strips
+        and the step plates (the courses, heads, sills and slot parts are component PIECE_SLOT).
+    ScreenZone(z0, z1, pattern, role, glass_set=None, keep_every=1, opening=None): a screen zone (above); pattern
+        one of seoul_towerkit_values.PATTERNS or None, role one of its FINISHES, glass_set in (0, GLASS_SET] or None
+        (GLASS_SET), keep_every at least 1, opening (o0, o1) inside z0..z1 or None (z0..z1).
+    kept_piers(count, keep_every) -> tuple[bool, ...]: which of a face's count piers (a end to b end) stand through
+        a zone: pier k when min(k, count - 1 - k) is a multiple of keep_every, so the end piers always stand and the
+        run is symmetric on the face. Pure; ValueError when keep_every is under 1.
+    skin(sink, face, z0, z1, *, pattern, joint_pitch, graded=False, cuts=(), screens=(), pier_finish=STONE) ->
+        SkinOut; pattern one of seoul_towerkit_values.PATTERNS; joint_pitch the panel joints' pitch in z; graded makes
+        the reveals BAND; screens the ScreenZones (they may reach past the span; only their part in it counts);
+        pier_finish the piers' courses, ungraded reveals and wedges. Raises ValueError on a span outside the face, an
+        unknown face kind or pattern, a face that isn't a symmetric planar trapezoid, a slot run too short for its
+        frame, a joint_pitch that leaves no course between joints, a bad or overlapping zone, or a cut overlapping a
+        zone.
+    joint_count(face, z0, z1, pitch, *, cuts=(), screens=()) -> int: how many JOINT strips (parts of Meta component
+        COMPONENT_JOINT) skin(sink, face, z0, z1, joint_pitch=pitch, cuts=cuts, screens=screens) writes when it
+        builds; pure, it writes no parts. It shares the skin's frame, pier layout and stubs, joint bands and part
+        split, so the two can't disagree; 0 on a chamfer face. Stone cuts stop slots, never piers, so they leave the
+        count as it is; open cuts remove the joints of the piers inside them. Raises ValueError as skin does on a
+        span outside the face, an unknown face kind, a face that isn't a symmetric planar trapezoid, a pitch that
+        leaves no course, an opening skin refuses or a bad zone; a skin that raises for its slots or part limits
+        builds nothing, which the count doesn't model.
     Pier(centre, width, normal): a pier's outer-face centre at the skin's top (centre's z = z1), its width along the
-        face there, the face's outward normal; brackets hang one over each pier.
-    Slot(a, b, z0, z1, normal, lit): one open stretch of a slot (a slot a cut stops is two): its opening on the face
-        line at its z0 (a -> b along the face), its heights, the face's outward normal, and whether its screen glows.
+        face there, the face's outward normal; brackets hang one over each pier that reaches the top.
+    Slot(a, b, z0, z1, normal, lit): one built stretch of a slot (a slot a cut stops, or a zone line or opening
+        crosses, is two or more; slots merged over an opening are one): its opening on the face line at its z0 (a -> b
+        along the face), its heights, the face's outward normal, and whether its screen glows (a merged one glows
+        when any of its slots would).
     SkinOut(piers, slots, chamfer_line): chamfer_line the chamfer face's show nodes, bottom up; empty on a main face.
 
 The suite: python3 studio/context/tests/seoul_towerkit_skin_test.py
@@ -96,7 +120,7 @@ import sys
 import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Tuple
+from typing import NamedTuple, Optional, Tuple
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -127,6 +151,7 @@ REVEAL_W = SILL_H           # a pier's reveal plate: the pocket's lip at its sid
 
 COMPONENT_REVEAL = "slot_reveal"
 COMPONENT_JOINT = "slot_joint"
+COMPONENT_STEP = "slot_step"
 
 SOLID = SR.FLAG_STRUCTURAL
 TRIM = SR.FLAG_DECOR
@@ -157,11 +182,30 @@ class SkinOut:
     chamfer_line: list[SH.Node] = field(default_factory=list)
 
 
+class ScreenZone(NamedTuple):
+    z0: float
+    z1: float
+    pattern: Optional[str]                         # the zone's lattice; None: the frame alone
+    role: str                                      # its frame's and lattice's finish
+    glass_set: Optional[float] = None              # its glass's outer face behind the pier face; None: GLASS_SET
+    keep_every: int = 1                            # kept_piers' step: the piers that stand through the opening
+    opening: Optional[tuple[float, float]] = None  # where the other piers are left out; None: z0..z1
+
+
 @dataclass(frozen=True)
 class _Pier:
-    """How the piers are built: the joints' bands up the face (t0, t1) and the reveals' finish."""
-    joints: list[tuple[float, float]]
+    """How the piers are built: the joints' pitch, the courses' finish and the reveals'."""
+    pitch: float
+    course: str
     reveal: str
+
+
+@dataclass(frozen=True)
+class _Screen:
+    """A slot stretch's screen: its lattice (None: none), the frame's and lattice's finish, the glass's set."""
+    pattern: Optional[str]
+    role: str
+    glass_set: float
 
 
 @dataclass(frozen=True)
@@ -179,8 +223,26 @@ class _Open:
         return self.s0 - FQ.EPS <= s0 and s1 <= self.s1 + FQ.EPS
 
 
+@dataclass(frozen=True)
+class _Zone:
+    """A zone in the span's t: its screen, its opening (t0, t1) and which piers stand through it."""
+    t0: float
+    t1: float
+    screen: _Screen
+    opening: tuple[float, float]
+    kept: tuple[bool, ...]
+
+
+def kept_piers(count: int, keep_every: int) -> tuple[bool, ...]:
+    """Which of count piers stand through a zone (module docstring)."""
+    if keep_every < 1:
+        raise ValueError("seoul_towerkit_skin.kept_piers: keep_every %r is under 1" % keep_every)
+    return tuple(min(k, count - 1 - k) % keep_every == 0 for k in range(count))
+
+
 def skin(sink: SK.Sink, face: F.Face, z0: float, z1: float, *, pattern: str, joint_pitch: float,
-         graded: bool = False, cuts: Tuple[SP.Cut, ...] = ()) -> SkinOut:
+         graded: bool = False, cuts: Tuple[SP.Cut, ...] = (), screens: Tuple[ScreenZone, ...] = (),
+         pier_finish: str = V.STONE) -> SkinOut:
     """The skin of one face between z0 and z1 (module docstring)."""
     if pattern not in V.PATTERNS:
         raise ValueError("seoul_towerkit_skin: unknown pattern %r (expected one of %r)" % (pattern, V.PATTERNS))
@@ -189,23 +251,30 @@ def skin(sink: SK.Sink, face: F.Face, z0: float, z1: float, *, pattern: str, joi
     if face.kind == F.FACE_CHAMFER:
         return _chamfer(sink, fr)
     if face.kind == F.FACE_MAIN:
-        return _main(sink, face, fr, pattern, cuts, _Pier(_joints(fr, joint_pitch), V.BAND if graded else V.STONE))
+        spans = _slot_spans(fr)
+        zones = _zones(fr, screens, len(spans) + 1)
+        _check_cuts(cuts, zones, fr)
+        how = _Pier(joint_pitch, pier_finish, V.BAND if graded else pier_finish)
+        return _main(sink, face, fr, _Screen(pattern, V.BRONZE, V.GLASS_SET), cuts, how, zones)
     raise _unknown_kind(face)
 
 
-def joint_count(face: F.Face, z0: float, z1: float, pitch: float, *, cuts: Tuple[SP.Cut, ...] = ()) -> int:
-    """The JOINT strips skin(face, z0, z1, joint_pitch=pitch, cuts=cuts) writes (module docstring): every pier carries
-    each joint band over each of its ranges (less the openings it stands in), each band split into _pieces parts;
-    stone cuts stop slots only, so the count reads only the open ones."""
+def joint_count(face: F.Face, z0: float, z1: float, pitch: float, *, cuts: Tuple[SP.Cut, ...] = (),
+                screens: Tuple[ScreenZone, ...] = ()) -> int:
+    """The JOINT strips skin(face, z0, z1, joint_pitch=pitch, cuts=cuts, screens=screens) writes (module docstring):
+    each pier piece carries the joint bands inside it, each band split into _pieces parts. cuts stop slots only, so
+    the count doesn't read them."""
     _check_pitch(pitch)
     fr = _frame(face, z0, z1)
     if face.kind == F.FACE_CHAMFER:
         return 0
     if face.kind == F.FACE_MAIN:
-        joints, spans = _joints(fr, pitch), _slot_spans(fr)
+        spans = _slot_spans(fr)
+        piers = _pier_spans(fr, spans)
+        zones = _zones(fr, screens, len(piers))
         opens = _openings(fr, spans, _stops_of(face, fr.z0, cuts))
-        return sum(_pieces(j1 - j0) for p in _pier_spans(fr, spans) for r0, r1 in _ranges(fr, p, opens)
-                   for j0, j1 in _inside(joints, r0, r1))
+        return sum(_pieces(j1 - j0) for k, p in enumerate(piers) for t0, t1 in _ranges(fr, zones, opens, k, p)
+                   for j0, j1 in _joints(fr, pitch, t0, t1))
     raise _unknown_kind(face)
 
 
@@ -217,6 +286,82 @@ def _check_pitch(pitch: float) -> None:
 
 def _unknown_kind(face: F.Face) -> ValueError:
     return ValueError("seoul_towerkit_skin: unknown face kind %r (expected one of %r)" % (face.kind, F.FACE_KINDS))
+
+
+# ---------------------------------------------------------------------------------------------------- zones
+def _zone_error(zone: ScreenZone, why: str) -> ValueError:
+    return ValueError("seoul_towerkit_skin: screen zone %r: %s" % (zone, why))
+
+
+def _check_zone(zone: ScreenZone) -> None:
+    if not zone.z0 < zone.z1:
+        raise _zone_error(zone, "z0 isn't under z1")
+    if zone.pattern is not None and zone.pattern not in V.PATTERNS:
+        raise _zone_error(zone, "unknown pattern (expected None or one of %r)" % (V.PATTERNS,))
+    if zone.role not in V.FINISHES:
+        raise _zone_error(zone, "role isn't one of seoul_towerkit_values.FINISHES")
+    if zone.glass_set is not None and not 0 < zone.glass_set <= V.GLASS_SET:
+        raise _zone_error(zone, "glass_set outside (0, GLASS_SET %r]" % V.GLASS_SET)
+    if zone.keep_every < 1:
+        raise _zone_error(zone, "keep_every under 1")
+    if zone.opening is not None and not zone.z0 <= zone.opening[0] < zone.opening[1] <= zone.z1:
+        raise _zone_error(zone, "the opening isn't inside z0..z1")
+
+
+def _zones(fr: _Frame, screens: Tuple[ScreenZone, ...], piers: int) -> list[_Zone]:
+    """The zones that reach into the span, in t, bottom up; checked, and refused when two overlap."""
+    for zone in screens:
+        _check_zone(zone)
+    ordered = sorted(screens, key=lambda zone: zone.z0)
+    for lo, hi in zip(ordered, ordered[1:]):
+        if hi.z0 < lo.z1:
+            raise _zone_error(hi, "overlaps %r" % (lo,))
+    out = []
+    for zone in ordered:
+        if zone.z1 <= fr.z0 or zone.z0 >= fr.z1:
+            continue
+        o0, o1 = zone.opening if zone.opening is not None else (zone.z0, zone.z1)
+        glass = zone.glass_set if zone.glass_set is not None else V.GLASS_SET
+        opening = (max(fr.t_of(o0), SILL_H), min(fr.t_of(o1), fr.height - SILL_H))   # stubs keep the span-end lips
+        out.append(_Zone(fr.t_of(max(zone.z0, fr.z0)), fr.t_of(min(zone.z1, fr.z1)),
+                         _Screen(zone.pattern, zone.role, glass), opening, kept_piers(piers, zone.keep_every)))
+    return out
+
+
+def _check_cuts(cuts: Tuple[SP.Cut, ...], zones: list[_Zone], fr: _Frame) -> None:
+    for c in cuts:
+        for zone in zones:
+            if fr.t_of(c.z0) < zone.t1 and fr.t_of(c.z1) > zone.t0:
+                raise ValueError("seoul_towerkit_skin: the cut %r overlaps a screen zone's z" % (c,))
+
+
+def _absent(zones: list[_Zone], k: int, t: float) -> bool:
+    """Whether pier k is left out at t (inside an opening of a zone that doesn't keep it)."""
+    return any(not zone.kept[k] and zone.opening[0] < t < zone.opening[1] for zone in zones)
+
+
+def _pier_pieces(fr: _Frame, zones: list[_Zone], k: int) -> list[tuple[float, float]]:
+    """Pier k's pieces up the span (t0, t1): the whole span, less the openings of the zones that leave it out."""
+    out, t = [], 0.0
+    for zone in zones:
+        if zone.kept[k]:
+            continue
+        o0, o1 = zone.opening
+        if o0 > t:
+            out.append((t, o0))
+        t = max(t, o1)
+    if t < fr.height:
+        out.append((t, fr.height))
+    return out
+
+
+def _screen_at(zones: list[_Zone], default: _Screen, t: float) -> _Screen:
+    return next((zone.screen for zone in zones if zone.t0 < t < zone.t1), default)
+
+
+def _lines(zones: list[_Zone]) -> list[float]:
+    """Where a slot's layers split: every zone's ends and opening ends, in t."""
+    return sorted({t for zone in zones for t in (zone.t0, zone.t1, zone.opening[0], zone.opening[1])})
 
 
 # ---------------------------------------------------------------------------------------------------- the frame
@@ -307,17 +452,18 @@ def _slab(sink: SK.Sink, fr: _Frame, piece: str, meta: int, finish: str, flags: 
     return out
 
 
-def _stone(sink: SK.Sink, fr: _Frame, meta: int, s0: float, s1: float, t0: float, t1: float) -> None:
-    _slab(sink, fr, V.PIECE_SLOT, meta, V.STONE, SOLID, (s0, s1), (t0, t1), (0.0, RECESS))
+def _stone(sink: SK.Sink, fr: _Frame, meta: int, s0: float, s1: float, t0: float, t1: float,
+           finish: str = V.STONE) -> None:
+    _slab(sink, fr, V.PIECE_SLOT, meta, finish, SOLID, (s0, s1), (t0, t1), (0.0, RECESS))
 
 
-def _tapers(sink: SK.Sink, fr: _Frame, meta: int) -> None:
+def _tapers(sink: SK.Sink, fr: _Frame, meta: int, finish: str = V.STONE) -> None:
     """A frustum's widening past the narrower length at each end: a stone triangle RECESS deep."""
     if fr.half_w - fr.half_n < TR.MIN_LEG:
         return
     for side in SIDES:
         sink.triangle(V.PIECE_SLOT, fr.at(side * fr.half_n, fr.t_wide, 0.0), fr.at(side * fr.half_n, fr.t_narrow, 0.0),
-                      fr.at(side * fr.half_w, fr.t_wide, 0.0), RECESS, finish=V.STONE, meta=meta, flags=SOLID,
+                      fr.at(side * fr.half_w, fr.t_wide, 0.0), RECESS, finish=finish, meta=meta, flags=SOLID,
                       inside=fr.at(0.0, fr.t_wide, RECESS))
 
 
@@ -330,24 +476,59 @@ def _chamfer(sink: SK.Sink, fr: _Frame) -> SkinOut:
 
 
 # ---------------------------------------------------------------------------------------------------- main
-def _main(sink: SK.Sink, face: F.Face, fr: _Frame, pattern: str, cuts: Tuple[SP.Cut, ...], how: _Pier) -> SkinOut:
+def _main(sink: SK.Sink, face: F.Face, fr: _Frame, default: _Screen, cuts: Tuple[SP.Cut, ...], how: _Pier,
+          zones: list[_Zone]) -> SkinOut:
     spans = _slot_spans(fr)
     stone, lattice = sink.meta(V.PIECE_SLOT, V.PIECE_SLOT), sink.meta(V.PIECE_LATTICE, V.PIECE_LATTICE)
     centred = _stops_of(face, fr.z0, cuts)
     opens = _openings(fr, spans, centred)
-    piers = _piers(sink, face, fr, stone, spans, how, opens)
+    piers = _piers(sink, face, fr, stone, spans, how, (zones, opens))
     _linings(sink, fr, stone, how.reveal, opens)
     dark = _dark(sink, face, fr.z0, len(spans))
     stops = [c for c in centred if c[4] == V.CUT_STONE]
+    lines = [fr.z_of(t) for t in _lines(zones)]
+    step = sink.meta(V.PIECE_SLOT, COMPONENT_STEP)
     slots = []
     for i, (s0, s1) in enumerate(spans):
         voids = [(fr.z_of(o.t0), fr.z_of(o.t1)) for o in opens if o.holds(s0, s1)]
         runs = _runs(fr, s0, s1, stops + [(s0, s1, v0, v1, V.CUT_OPEN) for v0, v1 in voids])
         _stops(sink, fr, stone, (s0, s1), runs, voids)
         for r0, r1 in runs:
-            _slot_run(sink, fr, (stone, lattice), pattern, (s0, s1), (fr.t_of(r0), fr.t_of(r1)), i in dark)
-            slots.append(_slot(face, fr, s0, s1, r0, r1, i not in dark))
+            pieces = _split(r0, r1, lines)
+            for z0, z1 in pieces:
+                t0, t1 = fr.t_of(z0), fr.t_of(z1)
+                mid = (t0 + t1) * HALF
+                if _absent(zones, i, mid):
+                    continue                     # merged into the slot on its left
+                j = i
+                while j + 1 < len(spans) and _absent(zones, j + 1, mid):
+                    j += 1
+                lit = any(k not in dark for k in range(i, j + 1))
+                screen = _screen_at(zones, default, mid)
+                _slot_run(sink, fr, (stone, lattice), screen, (s0, spans[j][1]), (t0, t1), not lit)
+                slots.append(_slot(face, fr, s0, spans[j][1], z0, z1, lit))
+            _steps(sink, fr, step, how.course, (s0, s1), pieces, default, zones)
     return SkinOut(piers, slots)
+
+
+def _split(z0: float, z1: float, lines: list[float]) -> list[tuple[float, float]]:
+    """z0..z1 split at every line strictly inside it."""
+    edges = [z0] + [z for z in lines if z0 < z < z1] + [z1]
+    return list(zip(edges, edges[1:]))
+
+
+def _steps(sink: SK.Sink, fr: _Frame, meta: int, finish: str, s: tuple[float, float],
+           pieces: list[tuple[float, float]], default: _Screen, zones: list[_Zone]) -> None:
+    """A step plate at each line between two of a slot's stretches (z0, z1) whose glass sets differ: on the deeper
+    side, SILL_H up the face, from the shallower glass's face back to the deeper's."""
+    sets = [_screen_at(zones, default, (fr.t_of(z0) + fr.t_of(z1)) * HALF).glass_set for z0, z1 in pieces]
+    for k in range(len(pieces) - 1):
+        lo, hi = sets[k], sets[k + 1]
+        if lo == hi:
+            continue
+        line = fr.t_of(pieces[k][1])
+        t = (line - SILL_H, line) if lo > hi else (line, line + SILL_H)
+        _slab(sink, fr, V.PIECE_SLOT, meta, finish, SOLID, s, t, (min(lo, hi), max(lo, hi)))
 
 
 def _slot_spans(fr: _Frame) -> list[tuple[float, float]]:
@@ -363,46 +544,46 @@ def _pier_spans(fr: _Frame, spans: list[tuple[float, float]]) -> list[tuple[floa
 
 
 def _piers(sink: SK.Sink, face: F.Face, fr: _Frame, meta: int, spans: list[tuple[float, float]],
-           how: _Pier, opens: list[_Open]) -> list[Pier]:
-    """The stone between and beside the slots; each Pier as it stands at the span's top."""
+           how: _Pier, gaps: tuple[list[_Zone], list[_Open]]) -> list[Pier]:
+    """The stone between and beside the slots, each pier over its ranges (less the zones' openings that leave it out
+    and the open cuts it stands in); each Pier that a zone doesn't stop short of the span's top, as it stands there."""
+    zones, opens = gaps
     piers = _pier_spans(fr, spans)
     last = len(piers) - 1
     metas = (meta, sink.meta(V.PIECE_SLOT, COMPONENT_REVEAL), sink.meta(V.PIECE_SLOT, COMPONENT_JOINT))
     top_half = fr.half_at(fr.height)
     out = []
     for k, (s0, s1) in enumerate(piers):
-        _pier(sink, fr, metas, how, (s0, s1), (k > 0, k < last), _ranges(fr, (s0, s1), opens))
+        for t in _ranges(fr, zones, opens, k, (s0, s1)):
+            _pier(sink, fr, metas, how, (s0, s1), (k > 0, k < last), t)
+        pieces = _pier_pieces(fr, zones, k)
+        if len(pieces) == 0 or pieces[-1][1] < fr.height:
+            continue
         lo = -top_half if k == 0 else s0
         hi = top_half if k == last else s1
         out.append(Pier(fr.at((lo + hi) * HALF, fr.height, 0.0), hi - lo, face.normal))
-    _tapers(sink, fr, meta)
+    _tapers(sink, fr, meta, how.course)
     return out
 
 
 def _pier(sink: SK.Sink, fr: _Frame, metas: tuple[int, int, int], how: _Pier, s: tuple[float, float],
-          reveals: tuple[bool, bool], ranges: list[_Range]) -> None:
-    """One pier over each of its t ranges (the span, less any opening it stands in): a reveal plate on each side
-    facing a slot, and between them STONE courses with the recessed joints."""
+          reveals: tuple[bool, bool], t: tuple[float, float]) -> None:
+    """One pier piece over t: a reveal plate on each side facing a slot, and between them courses with the recessed
+    joints."""
     stone, reveal, joint = metas
-    for r0, r1 in ranges:
-        s0, s1 = s
-        if reveals[0]:
-            _slab(sink, fr, V.PIECE_SLOT, reveal, how.reveal, SOLID, (s0, s0 + REVEAL_W), (r0, r1), (0.0, RECESS))
-            s0 += REVEAL_W
-        if reveals[1]:
-            _slab(sink, fr, V.PIECE_SLOT, reveal, how.reveal, SOLID, (s1 - REVEAL_W, s1), (r0, r1), (0.0, RECESS))
-            s1 -= REVEAL_W
-        t = r0
-        for j0, j1 in _inside(how.joints, r0, r1):
-            _stone(sink, fr, stone, s0, s1, t, j0)
-            _slab(sink, fr, V.PIECE_SLOT, joint, V.JOINT, SOLID, (s0, s1), (j0, j1), (V.JOINT_D, RECESS))
-            t = j1
-        _stone(sink, fr, stone, s0, s1, t, r1)
-
-
-def _inside(joints: list[_Range], r0: float, r1: float) -> list[_Range]:
-    """The joint bands inside r0..r1 leaving at least MIN_SIZE of course to each end."""
-    return [(j0, j1) for j0, j1 in joints if j0 >= r0 + V.MIN_SIZE and r1 - j1 >= V.MIN_SIZE]
+    s0, s1 = s
+    t0, t1 = t
+    if reveals[0]:
+        _slab(sink, fr, V.PIECE_SLOT, reveal, how.reveal, SOLID, (s0, s0 + REVEAL_W), t, (0.0, RECESS))
+        s0 += REVEAL_W
+    if reveals[1]:
+        _slab(sink, fr, V.PIECE_SLOT, reveal, how.reveal, SOLID, (s1 - REVEAL_W, s1), t, (0.0, RECESS))
+        s1 -= REVEAL_W
+    for j0, j1 in _joints(fr, how.pitch, t0, t1):
+        _stone(sink, fr, stone, s0, s1, t0, j0, how.course)
+        _slab(sink, fr, V.PIECE_SLOT, joint, V.JOINT, SOLID, (s0, s1), (j0, j1), (V.JOINT_D, RECESS))
+        t0 = j1
+    _stone(sink, fr, stone, s0, s1, t0, t1, how.course)
 
 
 def _minus(r: _Range, voids: list[_Range]) -> list[_Range]:
@@ -418,9 +599,10 @@ def _minus(r: _Range, voids: list[_Range]) -> list[_Range]:
     return out
 
 
-def _ranges(fr: _Frame, s: tuple[float, float], opens: list[_Open]) -> list[_Range]:
-    """A pier's t ranges: the span less the void of each opening it stands in."""
-    return _minus((0.0, fr.height), [(o.t0, o.t1) for o in opens if o.holds(s[0], s[1])])
+def _ranges(fr: _Frame, zones: list[_Zone], opens: list[_Open], k: int, s: tuple[float, float]) -> list[_Range]:
+    """Pier k's t ranges: its pieces (_pier_pieces) less the void of each opening it stands in."""
+    voids = [(o.t0, o.t1) for o in opens if o.holds(s[0], s[1])]
+    return [r for piece in _pier_pieces(fr, zones, k) for r in _minus(piece, voids)]
 
 
 def _openings(fr: _Frame, spans: list[tuple[float, float]], cuts: list[_Stop]) -> list[_Open]:
@@ -460,15 +642,15 @@ def _linings(sink: SK.Sink, fr: _Frame, stone: int, finish: str, opens: list[_Op
             _slab(sink, fr, V.PIECE_SLOT, reveal, finish, SOLID, j, (foot, top), (0.0, RECESS))
 
 
-def _joints(fr: _Frame, pitch: float) -> list[tuple[float, float]]:
-    """The joints' bands up the face (t0, t1): JOINT_H tall, centred where z crosses a multiple of pitch, each leaving
-    at least MIN_SIZE of course to the span's ends."""
+def _joints(fr: _Frame, pitch: float, t0: float, t1: float) -> list[tuple[float, float]]:
+    """The joints' bands up a pier piece t0..t1: JOINT_H tall, centred where z crosses a multiple of pitch, each
+    leaving at least MIN_SIZE of course to the piece's ends."""
     out = []
     for j in range(math.floor(fr.z0 / pitch) + 1, math.ceil(fr.z1 / pitch)):
         t = fr.t_of(j * pitch)
-        t0, t1 = t - V.JOINT_H * HALF, t + V.JOINT_H * HALF
-        if t0 >= V.MIN_SIZE and fr.height - t1 >= V.MIN_SIZE:
-            out.append((t0, t1))
+        j0, j1 = t - V.JOINT_H * HALF, t + V.JOINT_H * HALF
+        if j0 - t0 >= V.MIN_SIZE and t1 - j1 >= V.MIN_SIZE:
+            out.append((j0, j1))
     return out
 
 
@@ -525,33 +707,38 @@ def _slot(face: F.Face, fr: _Frame, s0: float, s1: float, z0: float, z1: float, 
     return Slot((a[0], a[1]), (b[0], b[1]), z0, z1, face.normal, lit)
 
 
-def _slot_run(sink: SK.Sink, fr: _Frame, metas: tuple[int, int], pattern: str, s: tuple[float, float],
+def _slot_run(sink: SK.Sink, fr: _Frame, metas: tuple[int, int], screen: _Screen, s: tuple[float, float],
               t: tuple[float, float], dark: bool) -> None:
-    """One slot's stretch between z0, z1 or cuts: glass, frame, lattice, glow and back."""
+    """One slot's stretch between z0, z1, cuts or zone lines: glass, frame, lattice, glow and back, the layers moved
+    forward with the screen's glass set and the back reaching RECESS."""
     stone, lattice = metas
     (s0, s1), (t0, t1) = s, t
     f = V.FRAME_W
     if t1 - t0 < 2 * f + V.MIN_SIZE:
         raise ValueError("seoul_towerkit_skin: a slot run %r..%r is too short for its frame" % (t0, t1))
-    _slab(sink, fr, V.PIECE_SLOT, stone, V.GLASS, SOLID, s, t, (GLASS_D, GLASS_D + V.GLASS_T))
-    frame_d = (FRAME_D, FRAME_D + f)
+    shift = V.GLASS_SET - screen.glass_set
+    glass_d, frame_d, glow_d, back_d = GLASS_D - shift, FRAME_D - shift, GLOW_D - shift, BACK_D - shift
+    _slab(sink, fr, V.PIECE_SLOT, stone, V.GLASS, SOLID, s, t, (glass_d, glass_d + V.GLASS_T))
     for fs, ft in (((s0, s0 + f), t), ((s1 - f, s1), t), ((s0 + f, s1 - f), (t0, t0 + f)),
                    ((s0 + f, s1 - f), (t1 - f, t1))):
-        _slab(sink, fr, V.PIECE_SLOT, stone, V.BRONZE, TRIM, fs, ft, frame_d)
-    _bars(sink, fr, lattice, pattern, (s0 + f, t0 + f), (s1 - s0 - 2 * f, t1 - t0 - 2 * f))
+        _slab(sink, fr, V.PIECE_SLOT, stone, screen.role, TRIM, fs, ft, (frame_d, frame_d + f))
+    if screen.pattern is not None:
+        _bars(sink, fr, lattice, (screen.pattern, screen.role), (s0 + f, t0 + f), (s1 - s0 - 2 * f, t1 - t0 - 2 * f),
+              frame_d + f * HALF)
     if not dark:
         for g in _panels(fr, t0, t1):
-            for part in _slab(sink, fr, V.PIECE_SLOT, stone, V.GLOW, LIT, s, g, (GLOW_D, GLOW_D + V.SCREEN_PANEL_T)):
+            for part in _slab(sink, fr, V.PIECE_SLOT, stone, V.GLOW, LIT, s, g, (glow_d, glow_d + V.SCREEN_PANEL_T)):
                 sink.name(part, V.PANEL)
-    _slab(sink, fr, V.PIECE_SLOT, stone, V.DARK_SCREEN, TRIM, s, t, (BACK_D, RECESS))
+    _slab(sink, fr, V.PIECE_SLOT, stone, V.DARK_SCREEN, TRIM, s, t, (back_d, RECESS))
 
 
-def _bars(sink: SK.Sink, fr: _Frame, meta: int, pattern: str, origin: tuple[float, float],
-          size: tuple[float, float]) -> None:
-    d = FRAME_D + V.FRAME_W * HALF
+def _bars(sink: SK.Sink, fr: _Frame, meta: int, look: tuple[str, str], origin: tuple[float, float],
+          size: tuple[float, float], d: float) -> None:
+    """The lattice (pattern, finish) in a frame's opening at origin, size wide and tall, its bars' centres d deep."""
+    pattern, finish = look
     for (x0, y0), (x1, y1) in LT.bars(pattern, size[0], size[1]):
         sink.member(V.PIECE_LATTICE, fr.at(origin[0] + x0, origin[1] + y0, d), fr.at(origin[0] + x1, origin[1] + y1, d),
-                    V.LATTICE_BAR, V.LATTICE_BAR, finish=V.BRONZE, meta=meta, flags=TRIM, up=fr.n)
+                    V.LATTICE_BAR, V.LATTICE_BAR, finish=finish, meta=meta, flags=TRIM, up=fr.n)
 
 
 def _panels(fr: _Frame, t0: float, t1: float) -> list[tuple[float, float]]:
