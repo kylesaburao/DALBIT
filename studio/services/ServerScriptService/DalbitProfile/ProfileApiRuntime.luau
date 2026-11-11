@@ -18,7 +18,9 @@
 --                                          player; for a gift, `buyer`, nil when they are not in this server)
 --   runtime.storeMoon(player, state, moon, itemId)   MOON bought with Robux landed (a pack, or a premium item the player
 --                                          already owned, itemId): fires granted (Pack) and purchased
--- d: { api (ProfileApi), Rules, R, Catalogue, usable, ranksOf, stateOf, viewOf, isStaff, grant, changed, say }: usable(v,
+-- bump(player, stat, delta) (ProfileApi's) counts through Rules.count: a counter of Kit.Profile.Counters, delta a whole
+-- number above 0, no MOON; the stat signal fires as the entry lands.
+-- d: { api (ProfileApi), Rules, R, Catalogue, now, usable, ranksOf, stateOf, viewOf, isStaff, grant, changed, say }: usable(v,
 -- staff) the roster roles a view may work and ranksOf(v) its ladders (ProfileRoles'); grant and changed the server's: the
 -- toast and the save; stateOf(player) the state of a player whose profile is loaded here, else nil; say(key, message) a
 -- warning, once per key. A call for a player with no loaded profile warns and gives false or nil.
@@ -37,6 +39,7 @@ export type Deps = {
 	Rules: any,
 	R: any,
 	Catalogue: any,
+	now: () -> number,
 	usable: (v: any, staff: boolean) -> { string },
 	ranksOf: (v: any) -> { [string]: ProfileApi.Rank },
 	stateOf: (player: Player) -> ProfileState.State?,
@@ -139,6 +142,21 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 		return d.grant(player, s, ok, e)
 	end
 
+	local function bump(player: Player, stat: string, delta: number): boolean
+		local s = stateFor("bump", player)
+		if s == nil then
+			return false
+		end
+		if type(delta) ~= "number" or delta ~= math.floor(delta) then
+			return outcome("bump", player, false, "delta " .. tostring(delta) .. " is not a whole number")
+		end
+		local ok, e = Rules.count(s.session, stat, delta, d.now(), R)
+		if not ok then
+			return outcome("bump", player, false, "stat " .. tostring(stat) .. " with delta " .. tostring(delta))
+		end
+		return d.grant(player, s, ok, e)
+	end
+
 	local function section(player: Player, name: string): { [string]: any }?
 		local s = stateFor("section", player)
 		if s == nil then
@@ -195,6 +213,7 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 		section = section,
 		setSection = setSection,
 		read = read,
+		bump = bump,
 	})
 
 	return {

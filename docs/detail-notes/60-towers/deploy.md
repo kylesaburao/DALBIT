@@ -1,12 +1,13 @@
-# Brief 60: the deployment pack (turns a to g, rehearsal, Play checklist, reupdate path)
+# Brief 60: the deployment pack (turns a to g, Play checklist, second pass, reupdate path)
 
-Owner b2. The train is one branch off main, `b2-60-train`. On its sha the pack runs: one regeneration, the full suite and
-the gate once, a rehearsal in TestPlace2, one Play, then MOONLIGHT turns a to g back to back. Each turn is one
-`moonlight-writer` released by the director. Read it with `docs/prompts/60-tower-redesign.md` ("The order", "Expedited",
+Owner b2. The train is one branch off main, `b2-60-train`. On its sha the pack runs on essentials only (the user: "Ship
+on essentials"; "Drop it, Play in MOONLIGHT"): one uncapped regeneration, the plan checks (seoul_plan `--check`,
+district_plan's checks, numerics `--check`) and the code-quality gate once; then the train merges to main and one
+`moonlight-writer`, released by the director, runs every turn a to g back to back in MOONLIGHT; then one Play in
+MOONLIGHT after turn g. There is no rehearsal. Every other failing suite is on the second-pass list below. Read it with `docs/prompts/60-tower-redesign.md` ("The order", "Expedited",
 "Corrections and later answers"), `docs/ops/build.md` ("Seoul: swap only the chunks that differ", "The district and the
 Sky Garden"), `.claude/agents/moonlight-writer.md` and README 33. Each `<filled at ...>` is written into this file on the
-train at the step it names (regeneration or rehearsal), before turn a. Two calls here are mine, for the director to
-confirm: the turn e fallback, and no Play in MOONLIGHT between the merge and turn g.
+train at the step it names, before turn a. The turn e fallback is my call, for the director to confirm.
 
 ## The baseline (live today)
 
@@ -39,7 +40,8 @@ confirm: the turn e fallback, and no Play in MOONLIGHT between the merge and tur
    display anchors and taller vitrines), whose change rides this regeneration; its own regenerated `.luau` is not taken.
 5. The movement-data procedure (`docs/detail-notes/45-precomputed-shows/README.md`): `generate_numerics.py --plain`,
    then `--check --plain` PASS. The tower-ring runs go from 9 to 3; the new tower roles are eave_line and chamfer_line.
-6. The full suite and the gate, once, in the background with a log.
+6. The code-quality gate, once, in the background with a log. No full suite: a failing suite outside the plan checks
+   goes on the second-pass list.
 7. Fill the numbers:
    - **The chunk diff:** `python3 studio/context/seoul_plan_diff.py ed27c03b <train> --chunks > <scratch>/plan-diff.txt`.
      For Site and Below, use their own live commits as the old sha (`--section Site` or `--section Below`).
@@ -47,8 +49,8 @@ confirm: the turn e fallback, and no Play in MOONLIGHT between the merge and tur
      `python3 -c "import sys; sys.path.insert(0,'studio/context'); from seoul_plan_diff import PlanStore; s=PlanStore();
      [print(n, len(s.section('<sha>', n).rows)) for n in s.sections('<sha>')]"`. At ed27c03b: Below 23,085, Production
      11,710, Roof 55,685, Site 5,627, Stadium 16,829, Towers 23,830. Rows equal built parts only for Stadium and Roof;
-     Towers, Production and Site (its street pieces) add parts built in Luau, so every kit count comes from the
-     rehearsal's `Build5o.counts`.
+     Towers, Production and Site (its street pieces) add parts built in Luau, so their kit counts are read by the writer
+     from `Build5o.counts` on its sibling build at each turn.
    - **The district:** `git diff --stat origin/main <train> -- studio/context/DistrictPlan.luau`, and region counts from
      `python3 studio/context/tests/district_counts.py`.
 
@@ -62,27 +64,31 @@ confirm: the turn e fallback, and no Play in MOONLIGHT between the merge and tur
   (unparented), the kit's rows (before apply), `SeoulGraft.plan` (in `task.spawn`, polled), the live rows and `S.diff`,
   and `apply` (in `task.spawn`, polled).
 - **Expected diff:** the root's `--chunks` lines in plan-diff.txt, plus every constructor or Kit commit on main since the
-  root's live sha. For Towers and Production, add what Luau builds beyond the rows, from the rehearsal's trial diff.
+  root's live sha. For Towers, Production and Site, what Luau builds beyond the rows shows in the turn's trial diff.
   `plan.paths` and the trial diff must both fit it.
 - **Gates:** `result.equal` true (the fingerprint equal after the swap); `Build5o.counts(root)` equal to the kit's, with
   unanchored 0; locks PASS with `_G.gateRoots = { root }`; joints offline only (seoul_plan ALL PASS and the section's
   suites on the train); nothing stray in Workspace; the console clean.
-- **Backups:** `SeoulGraft_60<turn>_<Section>`. The writer deletes it once that turn's gates pass; there is no save gate.
+- **Backups:** `SeoulGraft_60<turn>_<Section>` (and each turn's named backup). All are kept until the one Play after
+  turn g passes; then the writer deletes them. There is no save gate.
 - **Part total:** after = before + (kit - live), where live and kit are the root's counts. Start from 396,402 and carry
-  each "after" into the next turn. Stop on a cap breach. Live is read at the turn's start; kit is the rehearsal's count.
+  each "after" into the next turn. Stop on a cap breach. Live is read at the turn's start; kit is the sibling build's
+  `Build5o.counts` (page rows for Stadium and Roof, a lower bound for the others).
 
   | Turn | Root | Live | Kit | After |
   |---|---|---|---|---|
-  | a1 | DalbitDistrict | 107,453 at a22b513a (confirm) | <filled at rehearsal> | 396,402 + (kit - live) |
-  | a2 | DalbitContext (prism) | <filled at turn start> | <filled at rehearsal> | a1's after + (kit - live) |
-  | b | Seoul Site | 17,716 (confirm) | <filled at rehearsal> | a2's after + (kit - live) |
-  | c | Seoul Below | <filled at turn start> | <filled at rehearsal> | b's after + (kit - live) |
-  | d | Seoul Stadium | 16,829 | <filled at rehearsal> | c's after + (kit - live) |
-  | e | Seoul Towers | 70,475 | <filled at rehearsal> | d's after + (kit - live) |
-  | f | Seoul Roof | 55,685 | <filled at rehearsal> | e's after + (kit - live) |
-  | g | Seoul Production | 11,728 | <filled at rehearsal> | the final total |
-- **No Play in MOONLIGHT from the merge to the end of turn g** (my call, for the director). The lifts and the show read the new Kit and numerics by
-  Rojo, but the geometry they expect isn't all live until g.
+  | a1 | DalbitDistrict | 107,453 at a22b513a (confirm) | <filled at regeneration> | 396,402 + (kit - live) |
+  | a2 | DalbitContext (prism) | <filled at turn start> | <filled at regeneration> | a1's after + (kit - live) |
+  | b | Seoul Site | 17,716 (confirm) | <filled at regeneration> | a2's after + (kit - live) |
+  | c | Seoul Below | <filled at turn start> | <filled at regeneration> | b's after + (kit - live) |
+  | d | Seoul Stadium | 16,829 | <filled at regeneration> | c's after + (kit - live) |
+  | e | Seoul Towers | 70,475 | <filled at regeneration> | d's after + (kit - live) |
+  | f | Seoul Roof | 55,685 | <filled at regeneration> | e's after + (kit - live) |
+  | g | Seoul Production | 11,728 | <filled at regeneration> | the final total |
+- **One writer for every turn.** A single `moonlight-writer` runs a1 to g in order, with each turn's console check and
+  gates; it stops and reports on anything unexpected.
+- **No Play in MOONLIGHT from the merge to the end of turn g.** The lifts and the show read the new Kit and numerics by
+  Rojo, but the geometry they expect isn't all live until g. The one Play (checklist below) runs after g.
 
 **a. District (b2): `Workspace.DalbitDistrict`, then the skyline in `Workspace.DalbitContext`.** One turn, since both
 derive from the moved prism slot.
@@ -93,6 +99,8 @@ derive from the moved prism slot.
   - **Expected:** the ground plate east to about x 2780 over the site's y band; the walks; Hanmadang-gil's T at about
     x 1079 with its legs, kerbs, crossings and lamps; the plate cuts at the collared footprints and the moved openings
     (NE stair, ramp, yard); the boutique's spare display anchors and taller vitrines; `Traffic > DistrictPlan`.
+  - **The forecourt handover:** the boulevard walks end at about x 1289 to 1297, where the Site's forecourt paving
+    (turn b) carries on to the ring plaza. Between a1 and b the walks end on bare plate there; that is expected.
   - **The stale plate tile, also expected.** DistrictPlan on main is stale. Regenerating unmodified main splits ground
     rect `{1744.33, 50, 2416, 356.94}` into four round x 1904 to 1935, y 53.58 to 75.58: the NE service stair's head.
     69d405adf moved that head as a Below plate opening, and c32e6aaa6 regenerated SeoulPlan with it at y 53.58, outside
@@ -110,7 +118,8 @@ derive from the moved prism slot.
 
 **b. Site (b2): `Workspace.DalbitSeoul.Site`.**
 - **Route:** SeoulGraft with `cap = plan.Root.chunk` and `stamp = sectionStamp(version)`; label `60b_Site`.
-- **Expected:** the link2 clamp; the walks round the collared footprints; the east lawn strip past NEEDLE.
+- **Expected:** the link2 clamp; links 1 and 2; the walks round the collared footprints; the east lawn strip past
+  NEEDLE; the forecourt paving from the boulevard walks' ends (about x 1290) to the ring plaza (the handover from a1).
 
 **c. Below (b2): `Workspace.DalbitSeoul.Below`.**
 - **Route:** as b; label `60c_Below`.
@@ -146,20 +155,9 @@ derive from the moved prism slot.
   in the place match the disk: Source sizes against a one-shot `rojo sourcemap`, with the probe-file fix if any differ.
 - **Report:** the new BuildVersion stamps and the final place total.
 
-## The rehearsal (TestPlace2, placeId 72231162201649)
+## The Play checklist (one fresh Sonnet `playtest`, in MOONLIGHT after turn g; `/moonlight-playtest` first)
 
-- **Sha:** the train's post-regeneration sha. The director moves TestPlace2's checkout after the folder check from its
-  real HEAD.
-- **Path:** the full world, from a fresh tree, each step its own call and polled. First check that ServerStorage holds
-  no `DalbitSeoul_PreSeoul`, `DalbitDistrict_Pre5o` or `DalbitContext_Pre5o`, since each swap refuses on one.
-  `Build5o.spawn("seoul", folder)` then `swap("seoul", folder)`; the same for `"district"`, then `"context"` (the prism);
-  then `Build5o.settings()`. If TestPlace2's DalbitSeoul is still a main-equal build, graft Towers and Roof instead, to time the slices.
-- **What proves it:** every build reaches done and every swap completes; `Build5o.counts` per root, with Stadium and
-  Roof equal to their page rows and every count going into the turns table as its kit count;
-  unanchored 0; locks PASS on DalbitSeoul, DalbitDistrict and DalbitContext; the total under the cap; no console errors
-  and no Seoul, roof, fork, tie, show aim or span warnings; any grafted trial diff fitting plan-diff.txt.
-
-## The Play checklist (one fresh Sonnet `playtest`, TestPlace2 after the rehearsal; `/moonlight-playtest` first)
+The backups stay until this passes. A FAIL goes back to the section that owns it, as a quick fix on main.
 
 1. **Console gate:** read the console before Play and stop on any error. Repeat once the show is running.
 2. **Lift banks:** for each tower (NEEDLE, GUST, SKY GATE), ride from the lobby stop (L, at 0) to 5층 테라스 TERRACE at
@@ -173,6 +171,18 @@ derive from the moved prism slot.
 6. **Show:** force a show state with the venue's force attribute or the Server command bar line, never a player seek.
    The eave and chamfer lines and the 3 tower-ring runs play, with no aim, span, FlashGuard or numerics warnings.
 7. **Report:** PASS or FAIL per item, with raw console lines. Stop Play and leave Studio in Edit.
+
+## The second pass (after the towers are live; not blocking this delivery)
+
+- **Design:** SKY GATE column 003 housed with the roof landing; collar deck holes (GUST 005/006); remove
+  seoul_towers_ring* (b3's lobby design still imports them); GUST's junction infill as MOONLIGHT's glass bays; NEEDLE's
+  fin openings so the terrace segments past fins 019/034/047 are reachable; storey window lines on all towers; the
+  steeper course step; lifts at any heading; the three grand lobbies; NEEDLE's 6 lost spine-light stations.
+- **Roof:** seat FAILs, the brace, the spine kink, the curb look, the seoul_roof_edges split, the placing guard, roof_cuts'
+  name, plate bounds, the rig_envelopes loop.
+- **Failing suites carried (the user: ship on essentials):** facade_recess (old cases), crown, lines, sky_floor, raft,
+  loft (ROAD_ROOM 7.52 against 7.7), and any suite the train's regeneration leaves red outside the plan checks (listed
+  here at the merge).
 
 ## The reupdate path (the second pass, after the towers are live)
 

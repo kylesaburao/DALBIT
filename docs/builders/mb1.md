@@ -40,7 +40,8 @@ decks. Ranks are CREW, SENIOR, LEAD (item 49). Role locks have no trial (answer 
 
 **Worktrees and branches** (session scratchpad `mb1/`; every branch below is merged to main and can be dropped):
 `wt` (mb1-61), `core`, `parts`, `photo`, `work`, `workclient`, `shifts`, `booths`, `hooks`, `store`, `earn`, `moments`,
-`storetab`, `mesh`, `seams`, `hooks2`, `front`, `dj`, `roles`, `docs`, `anim`, and `mainchk` (a detached check tree).
+`storetab`, `mesh`, `seams`, `hooks2`, `front`, `dj`, `roles`, `docs`, `anim`, `coat`, `mixseam`, `stats`, `mixfit`, and
+`mainchk` (a detached check tree).
 
 **Live on main** (synced to MOONLIGHT by Rojo; nothing Play-tested, no test place this session):
 - 1d4e109d: the premium animations in `studio/anim/out/premium` (SkyStep, Float, FireworkCheers).
@@ -63,12 +64,30 @@ decks. Ranks are CREW, SENIOR, LEAD (item 49). Role locks have no trial (answer 
 Every Kit.Store id is nil until the user creates the passes and products, so every Robux row shows unavailable and
 the role passes can't be bought yet (MOON unlocks work).
 
-**In flight:** nothing. Since the hand-over: b04d2f3a (a full coat rail's floor guest collects a coat), 0fb6382c (WorkGoal reads GoalsNames.Attr.Work).
+- b04d2f3a: a full coat rail's floor guest collects the oldest NPC coat (FrontRules.oldestCoat, rekey), RETURN COAT pays.
+- 0fb6382c: WorkGoal.attribute(names) reads mb2's GoalsNames.Attr.Work, passed in by WorkHud.
+- 4dd0da09: mb2's MIX seams: DeckHooks (ServerScriptService.DalbitWork: bind { played, padFired, stopped } -> unbind,
+  hype(player)), wired through Decks and Work.server (no require of DalbitMix); WorkClientNames.Gui.MixSlot on the DECKS
+  plate; ProfileApi.bump(player, stat, delta) (stat-only, no MOON); Kit.Profile.Counters greatSets (a STATS Work row,
+  GREAT SETS, kept by m1 for the user to overrule) and the title HEADLINER (greatSets 10).
+- e725df8d: MixSlot grows to its content (AutomaticSize Y), hides its section while empty and refits the plate; MixHud
+  parents its strip only while a track has a target.
+
+**In flight:** nothing.
 
 **On hold:** item 37 (the icon renders and the Play run) until a test place opens.
 
 **Open items:**
 - Item 37's Play list (below).
+- Switch `FrontJobs.onPad` (the DJ DROP job) to mb2's `MixRules.landed(phrases, pressAt, padSeconds, tolerance)` once
+  mb2's MIX merge puts it on main (it lands after mb2's tableside merge; same meaning as `JobRules.dropLanded`, which
+  stays in place unused, add-only). mb2 sends the sha.
+- mb2's next seams in DalbitWork (not started; recorded in docs/builders/mb2.md as the next step to agree): THE LINE's
+  LineHooks (stepBegan, stepEnded, finished -> mark; a hold-begin Request verb; the mark on the Cook ticket; perfectDishes
+  counter and HEAD CHEF as 25 cook shifts OR 40 perfectDishes; JobOffers marking timed steps) and TABLESIDE's Grill verb,
+  GrillFor kind and offer, TablesideHooks (turn, take, finish) through JobPress, a cook's table zones for GrillFor,
+  FoodMeals.setOnShift wired to the on-shift test, Kit.Npc.JobRoles.GrillFor.Cook. Agree the shapes with mb2 (THE LINE
+  first), then land them as DeckHooks did.
 - The user's ids: passes and products into Kit.Store (through m1); mesh ids into `tools/meshes/ids.json` and a
   regenerated CatalogueMeshes (mb3); the three premium animations' ids, then their catalogue entries and DanceBeats
   entries (period 2, 4 beats, phase 0, not airborne) for SKY STEP and FLOAT.
@@ -78,7 +97,7 @@ the role passes can't be bought yet (MOON unlocks work).
   `HostDeskVip.luau`); it still wants a split.
 - `Kit.Sound.Assets.HypeCheer` volume 0.6 is a starting value for the Play run.
 
-**Next steps for the replacement:** the open items above as their inputs arrive (ids from m1, mb2's names module), then
+**Next steps for the replacement:** the open items above as their inputs arrive (ids from m1, mb2's MixRules sha), then
 item 37's Play run when m1 says a test place is open (a fresh Sonnet playtest per run, the list below).
 
 ## Item 37 Play list
@@ -88,6 +107,7 @@ item 37's Play run when m1 says a test place is open (a fresh Sonnet playtest pe
 - Photo extras: filters/frames/stamp on the photographing client; dimmed with price without the pass; frame and stamp in the shot.
 - Worn fx: lightstick beat pulse in ECLIPSE (UNBROKEN and HOLO), aurora drift, halo breathe; reduce motion holds them.
 - Meshes (items 50-51): CreateMeshPartAsync with rbxassetid ids on server and client; CreateSurfaceAppearanceAsync map keys; MeshPart Size scaling; axes match item frame; liquid X-up and setFill; welds; fx tint on glow meshes; SurfaceAppearance survives Clone; failed create falls back with one warn; Displays re-show after ready; shop card mesh preview; a shared mesh (SilkScarf, TongArms, TongHinge) downloads once.
+- MIX seams: DeckHooks played (mixed only on the deck's pick), padFired, stopped on every stop path; MixSlot grows and the DECKS plate refits; HEADLINER at 10 great sets.
 - Shifts: a shift in each role; clocks at main (43.8,150.65) and lower (46.65,164.2); idle clock-out; NPC leaves/returns; ECLIPSE deck (Hina steps aside, swaps pause, FULL in B2B); hall crossfade; HYPE shake in ECLIPSE.
 - Roles: a locked chip shows UNLOCK with the MOON and pass prices; a MOON unlock spends once; STAFF use every role; the rank word on the ON SHIFT pill; SENIOR and LEAD piping; RANK UP toast once.
 - TEAM: a cook to server to player diner chain pays +5 TEAM each; the "FROM THE KITCHEN" card on the tray; the moon glyph on the pass ticket.

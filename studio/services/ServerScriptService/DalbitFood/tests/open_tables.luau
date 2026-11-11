@@ -89,6 +89,13 @@ test("edgeDistance: 0 inside, the gap past an edge, the corner's diagonal, along
 	near(Tables.edgeDistance({ cx = 0, cz = 0, ax = 1, az = 0, hx = 0, hz = 0 }, 3, 4), 5, "a point")
 end)
 
+test("staffReachOf: within Reach of the edge at any table, moving or not; nil is out of reach", function()
+	eq(Tables.staffReachOf(OPEN.Reach, OPEN), true, "at the reach's edge")
+	eq(Tables.staffReachOf(0, OPEN), true, "at the table")
+	eq(Tables.staffReachOf(OPEN.Reach + 0.1, OPEN), false, "past it")
+	eq(Tables.staffReachOf(nil, OPEN), false, "no footprint or root")
+end)
+
 test("reachOf: Assigned is seated there; Open is within Reach, and standing still when a speed is given", function()
 	eq(Tables.reachOf(CLASS.Assigned, true, nil, nil, OPEN), true, "assigned seated")
 	eq(Tables.reachOf(CLASS.Assigned, false, 0, 0, OPEN), false, "assigned standing beside it")

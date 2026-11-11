@@ -144,14 +144,14 @@ local function meal(session, mealId, seat, bites, start, now)
 end
 
 -- ---------------------------------------------------------------- the catalogue
-test("catalogue: 88 items by slot, in the panel's order", function()
-	eq(#Catalogue.List, 88, "items (decision 25, the VIP set, the premium line, the role titles and the first NEW IN SHOP batch)")
+test("catalogue: 89 items by slot, in the panel's order", function()
+	eq(#Catalogue.List, 89, "items (decision 25, the VIP set, the premium line, the role titles, the first NEW IN SHOP batch and HEADLINER)")
 	local per = {}
 	for _, item in Catalogue.List do
 		per[item.slot] = (per[item.slot] or 0) + 1
 	end
 	local expect = { CHOPSTICKS = 7, CUP = 7, TONGS = 5, PLATE = 4, PIN = 5, NECK = 9, HEAD = 7, FACE = 4, POCKET = 2,
-		HAND = 7, MOVE = 6, EMOTE = 4, TITLE = 21 }
+		HAND = 7, MOVE = 6, EMOTE = 4, TITLE = 22 }
 	for slot, n in expect do
 		eq(per[slot], n, "items in " .. slot)
 	end
@@ -216,7 +216,7 @@ test("catalogue: names, ids, prices and earn rules", function()
 			end
 		end
 	end
-	eq(earned, 16, "earned titles")
+	eq(earned, 17, "earned titles")
 	eq(bought, 4, "bought titles")
 	truthy(Catalogue.Played.MOVE and Catalogue.Played.EMOTE and not Catalogue.Played.HAND, "played slots")
 	-- the part specs are checked against the items by tests/parts.luau
@@ -1070,8 +1070,9 @@ test("Kit.Profile: the design's values", function()
 	end
 	eq(P.Actions.UnlockRole, "UnlockRole", "the UnlockRole action")
 	eq(table.concat(P.VisitAreas, ","), "HwaMain,HwaLower,Umbra,Eclipse,Terrace,SkyGarden,Stadium,Street", "the areas")
+	local rowsIn = { Table = 5, Work = 6, Night = 5 } -- Work adds MIX's greatSets to the five
 	for _, group in P.StatGroups do
-		eq(#P.Stats[group], 5, "stats in " .. group)
+		eq(#P.Stats[group], rowsIn[group], "stats in " .. group)
 	end
 	local KR = ProfileRules.new(P, Catalogue, STARS) -- asserts the names the rules write are Kit's
 	for _, item in Catalogue.List do
