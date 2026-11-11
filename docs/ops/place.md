@@ -125,7 +125,7 @@ These add to the rules above for the director:
   read-only captures through a subagent, one at a time.
 - **Approval of place changes is the user's.** When the user answers the
   director about the place, relay the answer; outside the brief's standing
-  yes, the builder still asks the user before it writes.
+  yes, the builder still gets the user's yes, through the director, before it writes.
 - **Saving** is the user's, with no reminders ("Approval and saving" above).
   Check that the snapshot recorded in the report matches the live place
   before the next phase starts.

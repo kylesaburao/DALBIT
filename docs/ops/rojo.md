@@ -112,7 +112,6 @@ run detached and outlive the session otherwise.
   the place at once. So no session edits, checks out, stashes, pulls or
   rebases files under `studio/` in the main checkout; changes arrive there
   only by merges into main. Two-Way Sync stays off.
-- Tell the user to save after any durable push.
 
 ## Ports
 
