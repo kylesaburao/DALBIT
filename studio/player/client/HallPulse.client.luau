@@ -1,9 +1,10 @@
 --!strict
 -- The entrance hall's lights follow the hall mix on this client (brief 61 items 119, 130 and 131;
 -- docs/detail-notes/61/hall-lights.md). Thin wiring: HallPulseRules is the behaviour, HallPulseFixtures finds and writes the
--- fixtures. It reads the published HallMix state (decoded when an attribute changes, one decode per burst) through
--- DeckMath, MixBeat and MixJudge, and with no HallMix state the hall zone's house track through MusicState, at
--- MixConfig.Lights.HouseScale of the heights (also while the decks hold only the house's own track). It writes
+-- fixtures. While the hall zone is handed to the decks (SoundSync's Handed_<zone>) it reads the published HallMix state
+-- (decoded when an attribute changes, one decode per burst) through DeckMath, MixBeat and MixJudge; otherwise (no player
+-- DJ, after a release, or no readable state) the hall zone's house track through MusicState (HallPulseRules.source). The
+-- house track, and the decks while the house holds them, drive the heights at MixConfig.Lights.HouseScale. It writes
 -- nothing to the server.
 -- When it runs: the player is on the main floor within Config.GateRadius of DJ_FRONT (checked every Config.GateCheckSeconds), the gate
 -- fades the lights from and back to the built state over FadeSeconds, and one RenderStepped connection lives only while the gate
@@ -29,12 +30,14 @@ local MusicState = require("../DalbitSound/MusicState")
 local PlaceNames = require("../DalbitShared/PlaceNames")
 local Plan = require("../DalbitShared/Plan")
 local Scope = require("../DalbitShared/Scope")
+local SoundNames = require("../DalbitSound/SoundNames")
 
 local WARN = "DalbitPlayer.HallPulse: "
 local HOUSE_DECK = "House" -- the one feed's id when the house track drives the lights
 local Config = MixConfig.Lights
 local Deck = MixNames.Deck
 local CharacterNames = table.freeze({ Root = "HumanoidRootPart" })
+local HANDED = SoundNames.Prefix.Handed .. MixConfig.Audio.HallZone -- SoundSync's mark: the hall zone is handed to the decks
 
 type Feed = {
 	id: string,
@@ -156,6 +159,8 @@ local music: MusicState.Music = { key = "", paused = true, now = 0 } :: MusicSta
 local houseWatch: MusicState.Watch? = nil
 local mixState: MixState.MixState? = nil
 local config: Instance? = nil
+local handed = false -- SoundSync's HANDED
+local useDecks = false -- the decks drive the feeds (HallPulseRules.source), else the house track
 local dirty = false
 local reduce = false
 local scale = 1
@@ -196,13 +201,23 @@ end
 -- Points the feeds at the decks of the decoded state, or at the house's track.
 local function selectFeeds(now: number)
 	local state = mixState
+	local anyPlayer = false
 	if state ~= nil then
-		active = feeds
-		local anyPlayer = false
 		for _, deck in state.decks do
 			anyPlayer = anyPlayer or deck.owner ~= 0
 		end
-		scale = if anyPlayer then 1 else Config.HouseScale
+	end
+	local decks, height = HallPulseRules.source(handed, state ~= nil, anyPlayer)
+	if decks ~= useDecks then
+		-- the other source's beat count is not this one's: start each feed fresh
+		for _, feed in feeds do
+			feed.last = nil
+		end
+		houseFeed.last = nil
+	end
+	useDecks, scale = decks, height
+	if decks and state ~= nil then
+		active = feeds
 		for _, feed in feeds do
 			local deck = state.decks[feed.id]
 			local entry = trackOf(deck.track)
@@ -216,7 +231,6 @@ local function selectFeeds(now: number)
 		return
 	end
 	active = houseActive
-	scale = Config.HouseScale
 	local watch = houseWatch
 	local current = if watch ~= nil then watch.read(now, music) else nil
 	if current == nil or current.paused or current.seconds == nil then
@@ -234,7 +248,7 @@ end
 
 -- The decks' levels and the room's bass, at the judge's sample rate and on a state change.
 local function sampleLevels(now: number)
-	local state = mixState
+	local state = if useDecks then mixState else nil
 	local bassSum, known = 0, true
 	for _, feed in active do
 		feed.level, feed.bass = 0, 0
@@ -267,7 +281,7 @@ end
 
 -- The louder feed: the one whose phrase and tempo the fixtures follow.
 local function louder(): Feed?
-	if mixState == nil then
+	if not useDecks then
 		return if houseFeed.weight > 0 then houseFeed else nil
 	end
 	local id = MixJudge.louderOf(feeds[1].level, feeds[2].level)
@@ -380,6 +394,16 @@ local function watchConfig(child: Instance)
 	end))
 end
 
+local function watchSoundSync(child: Instance)
+	if child.Name ~= SoundNames.Inst.SoundSync then
+		return
+	end
+	handed = child:GetAttribute(HANDED) == true
+	scope:add(child:GetAttributeChangedSignal(HANDED):Connect(function()
+		handed = child:GetAttribute(HANDED) == true
+	end))
+end
+
 local function start()
 	local reduceName = Kit.House.ReduceMotion
 	reduce = player:GetAttribute(reduceName) == true
@@ -393,12 +417,19 @@ local function start()
 			watch.destroy()
 		end
 	end)
-	scope:add(ReplicatedStorage.ChildAdded:Connect(watchConfig))
+	scope:add(ReplicatedStorage.ChildAdded:Connect(function(child)
+		watchConfig(child)
+		watchSoundSync(child)
+	end))
 	scope:add(ReplicatedStorage.ChildRemoved:Connect(function(child)
 		if child == config then
 			config, mixState, dirty = nil, nil, false
 		end
 	end))
+	local soundSync = ReplicatedStorage:FindFirstChild(SoundNames.Inst.SoundSync)
+	if soundSync ~= nil then
+		watchSoundSync(soundSync)
+	end
 	local existing = ReplicatedStorage:FindFirstChild(MixNames.State.Name)
 	if existing ~= nil then
 		watchConfig(existing)
