@@ -100,20 +100,29 @@ test("unbind clears only its own binding", function()
 	eq(LineHooks.step(player, "Flip", 1), true, "unbound")
 end)
 
-test("LinePress.stamp writes the mark under the key, only for a mark and a table", function()
-	-- catches the mark missing from the payload, written to a non-table, or written when no mark is given
+test("LinePress.stamp writes the mark; a ticket with no payload (an NPC party's) gets one", function()
+	-- catches the mark missing from the payload, an NPC party's dish left unmarked, a non-table payload replaced, or a
+	-- payload made when no mark is given
 	local payload: { [string]: unknown } = {}
-	LinePress.stamp(player, 7, payload, "k")
+	local ticket = { id = 7, payload = payload :: unknown }
+	local party = { id = 8, payload = nil :: unknown }
+	LinePress.stamp(player, ticket, "k")
+	LinePress.stamp(player, party, "k")
 	eq(payload.k, nil, "no handler")
+	eq(party.payload, nil, "no handler, no payload made")
 	local unbind = LineHooks.bind({
 		finished = function()
 			return "Perfect"
 		end,
 	})
-	LinePress.stamp(player, 7, payload, "k")
+	LinePress.stamp(player, ticket, "k")
 	eq(payload.k, "Perfect")
-	LinePress.stamp(player, 7, "not a table", "k")
-	LinePress.stamp(player, 7, nil, "k")
+	LinePress.stamp(player, party, "k")
+	eq(type(party.payload), "table", "a party's ticket gets a payload")
+	eq((party.payload :: { [string]: unknown }).k, "Perfect", "holding the mark")
+	local odd = { id = 9, payload = "not a table" :: unknown }
+	LinePress.stamp(player, odd, "k")
+	eq(odd.payload, "not a table", "a non-table payload is left alone")
 	unbind()
 end)
 

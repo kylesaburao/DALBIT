@@ -4,7 +4,7 @@
 -- nothing. ModuleScript at ServerScriptService.DalbitWork.WorkPaths.
 --
 --   WorkPaths.Npcs     ServerScriptService's DalbitNpcs folder, and WorkPaths.Npc the modules WORK uses in it
---   WorkPaths.Food     ReplicatedStorage's DalbitFood folder and its MenuData
+--   WorkPaths.Food     ReplicatedStorage's DalbitFood folder, its MenuData and its Spots (a table's spot ids)
 --   WorkPaths.Profile  ReplicatedStorage's DalbitProfile folder and its ProfileParts; WorkPaths.ProfileServer
 --                      ServerScriptService's DalbitProfile folder and its ProfileApi
 --   WorkPaths.Rig      the character's rig part names the uniform hangs from and the station search reads
@@ -24,6 +24,7 @@ export type Paths = {
 	},
 	Food: string,
 	MenuData: string,
+	Spots: string,
 	Profile: string,
 	ProfileParts: string,
 	ProfileServer: string,
@@ -46,6 +47,7 @@ local WorkPaths: Paths = table.freeze({
 	}),
 	Food = "DalbitFood",
 	MenuData = "MenuData",
+	Spots = "Spots",
 	Profile = "DalbitProfile",
 	ProfileParts = "ProfileParts",
 	ProfileServer = "DalbitProfile",
