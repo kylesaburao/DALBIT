@@ -30,7 +30,8 @@ What it owns
   the band's recessed line), GLASS, DARK_SCREEN (a dark slot's screen, P:Hood), LAWN (P:Lawn) and FOLIAGE
   (P:Foliage), a planter's lawn and shrubs.
 - The piece names (PIECE_*, PIECES): a Sink counts parts per piece and refuses any other name.
-- The lattice patterns (PATTERN_BITSAL for GUST, PATTERN_AJASAL for NEEDLE, PATTERN_TTEULSAL for SKY GATE; PATTERNS).
+- The lattice patterns (PATTERN_BITSAL for GUST, PATTERN_AJASAL for NEEDLE, PATTERN_TTEULSAL for SKY GATE,
+  PATTERN_X for GUST's junction screens; PATTERNS).
 - The tower keys (TOWER_NEEDLE, TOWER_GUST, TOWER_SKYGATE; TOWER_KEYS) and Korean names (HANGUL), from
   seoul_towers_values.TOWERS.
 - The face-query kinds (EDGE_STONE, EDGE_BAND, EDGE_FIN, EDGE_COLLAR, EDGE_RECESS; EDGE_KINDS), shared by
@@ -223,7 +224,8 @@ PIECES = (PIECE_BAND, PIECE_EAVE, PIECE_CAP, PIECE_BRACKET, PIECE_SLOT, PIECE_LA
 PATTERN_BITSAL = "bitsal"         # GUST: the diagonal lattice
 PATTERN_AJASAL = "ajasal"         # NEEDLE: the 亞-shaped lattice
 PATTERN_TTEULSAL = "tteulsal"     # SKY GATE: the open square lattice
-PATTERNS = (PATTERN_BITSAL, PATTERN_AJASAL, PATTERN_TTEULSAL)
+PATTERN_X = "x"                   # GUST's junction: one X per screen panel, corner to corner
+PATTERNS = (PATTERN_BITSAL, PATTERN_AJASAL, PATTERN_TTEULSAL, PATTERN_X)
 
 # ---------------------------------------------------------------------------------------------------- show roles
 # the item 14 show lines' run roles (seoul_show_runs.TOWER_RUNS keys; run ids house.<Tower>.<role>.NNN)
