@@ -23,6 +23,8 @@ local ProfileShift = {}
 local KIND = ProfileKinds.Kind
 local MINUTE = 60 -- seconds in a minute: Kit.Profile.Shift.MinMinutes against os.time's seconds
 
+type Memory = { role: string, start: number, jobs: number }
+
 export type Deps = {
 	credit: (session: any, e: any, R: any) -> (boolean, any),
 	newId: (session: any, kind: string) -> string,
@@ -30,15 +32,15 @@ export type Deps = {
 	stat: (view: any, name: string) -> number,
 }
 export type Shift = {
-	clockIn: (session: any, role: string, now: number) -> (boolean, string?),
+	clockIn: (session: any, role: string, now: number) -> (boolean, any?),
 	job: (session: any, ev: any, now: number, R: any) -> (boolean, any),
 	clockOut: (session: any, now: number, R: any) -> (boolean, any),
 }
 
 function ProfileShift.new(deps: Deps): Shift
 	-- clocking in for a role (Kit.Npc.Staff's role names)
-	local function clockIn(session, role: string, now: number)
-		if session.memory.shift then
+	local function clockIn(session, role: string, now: number): (boolean, any?)
+		if session.memory.shift ~= nil then
 			return false, "shift"
 		end
 		session.memory.shift = { role = role, start = now, jobs = 0 }
@@ -47,9 +49,9 @@ function ProfileShift.new(deps: Deps): Shift
 
 	-- a job done on shift: Job MOON, and its stat (a counter: traysCarried, drinksMixed, guestsSeated, tracksPlayed) when
 	-- ev.stat names one
-	local function job(session, ev, now: number, R)
-		local shift = session.memory.shift
-		if not shift then
+	local function job(session, ev, _now: number, R)
+		local shift: Memory? = session.memory.shift
+		if shift == nil then
 			return false, "shift"
 		end
 		local stat = type(ev) == "table" and ev.stat or nil
@@ -69,8 +71,8 @@ function ProfileShift.new(deps: Deps): Shift
 	-- counted for the role; a profile with no shift saved yet is held to FirstShift's lower bar (brief 61 item 44). The jobs'
 	-- points have counted already either way.
 	local function clockOut(session, now: number, R)
-		local shift = session.memory.shift
-		if not shift then
+		local shift: Memory? = session.memory.shift
+		if shift == nil then
 			return false, "shift"
 		end
 		session.memory.shift = nil
@@ -81,16 +83,12 @@ function ProfileShift.new(deps: Deps): Shift
 		if shift.jobs < bar.MinJobs then
 			return false, "jobs"
 		end
-		return deps.credit(
-			session,
-			{
-				id = deps.newId(session, "shift"),
-				kind = KIND.Shift,
-				points = R.earn.Shift,
-				shifts = { [shift.role] = 1 },
-			},
-			R
-		)
+		return deps.credit(session, {
+			id = deps.newId(session, "shift"),
+			kind = KIND.Shift,
+			points = R.earn.Shift,
+			shifts = { [shift.role] = 1 },
+		}, R)
 	end
 	return { clockIn = clockIn, job = job, clockOut = clockOut }
 end

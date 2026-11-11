@@ -43,7 +43,7 @@ export type Shop = {
 
 function ProfileShop.new(deps: Deps): Shop
 	-- an item that can be bought: known and priced
-	local function priced(id, R)
+	local function priced(id, R): (any, any)
 		local item = R.items[id]
 		if not item then
 			return nil, "item"
@@ -55,7 +55,7 @@ function ProfileShop.new(deps: Deps): Shop
 	end
 
 	-- BUY (decision 26): a priced item not owned, with the balance to cover it
-	local function buy(session, id: string, now: number, R)
+	local function buy(session, id: string, _now: number, R)
 		local item, why = priced(id, R)
 		if not item then
 			return false, why
@@ -80,7 +80,7 @@ function ProfileShop.new(deps: Deps): Shop
 	-- when the payment lands, cancelled when the stored balance refuses it (review F3-03, the user's answer: a refused
 	-- gift is cancelled, no payment and no item). Otherwise (no store, or a failed load, whose payment merge never
 	-- refuses) it lands at once. Returns (true, the sender's entry, the recipient's entry, whether it is held).
-	local function gift(sender, recipient, id: string, fromName: string, now: number, R, hold: boolean?)
+	local function gift(sender, recipient, id: string, fromName: string, _now: number, R, hold: boolean?)
 		if sender == recipient then
 			return false, "self"
 		end
