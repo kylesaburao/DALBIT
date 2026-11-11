@@ -10,7 +10,7 @@
 -- while paused); NEXT, a chip with the queued title or NONE (lit while one is queued) that opens the picker: a chip per
 -- track of the zone's list, the queued one lit, a tap queueing it (the queued one again unqueues it) and closing the
 -- picker; SKIP; the pads (Client.Pads), each lit while it plays (the deck's pads, until their end times); HYPE, dimmed
--- until the deck's hypeAt; the CROSSFADE slider (a deck with one: the view's fade, FadeLeast to FadeMost seconds); then one row for the server's word on a refused press (the deck's line), shown while it has one.
+-- until the deck's hypeAt; the CROSSFADE slider (a deck with one: the view's fade, FadeLeast to FadeMost seconds); then one row for the server's word on a refused press (the deck's line), shown while it has one; last, an empty row named WorkClientNames.Gui.MixSlot for the MIX minigame's client.
 -- Every press goes to the server as (WorkNames.Request.Deck, a DeckVerb, its value), queued
 -- one each RequestGap (WorkState.send); the server's answer is the next State. The time reads again only when its
 -- second changes, on a Heartbeat connected only while the panel shows.
@@ -188,6 +188,10 @@ local fadeSlider = HudInputs.slider(fadeBox, {
 scope:add(function()
 	HudInputs.destroy(fadeSlider)
 end)
+
+-- the MIX slot: one empty row under the plate's sections, the minigame's client builds into it (DecksHud needs nothing of MIX)
+local mixSlot = look.row(section(), chipH)
+mixSlot.Name = WorkClientNames.Gui.MixSlot
 
 scope:add(title.Activated:Connect(function()
 	body.Visible = not body.Visible
