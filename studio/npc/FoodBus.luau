@@ -65,6 +65,11 @@
 --                                   -- (Tables.staffReach), turn(key, id, actor) (a staff turn, the actor's credit kept), take(key, id) (a
 --                                   -- done piece onto a diner's plate, the requester's first, credited as the Grill remote's take is),
 --                                   -- onCleared(fn) -> unsubscribe (fn(key) when a sitting ends)
+--   FoodBus.grillStaff              -- (optional) true while some player on shift could take a GrillFor (DalbitTableside.Tableside fills it
+--                                   -- from DalbitWork's TablesideHooks; nil is false). Life's servers pass over a GrillFor job younger than
+--                                   -- FoodBus.grillCoverSeconds while it is true, so the player's visit comes first
+--   FoodBus.grillCoverSeconds       -- (optional) seconds an open GrillFor waits for a player before the servers answer it (DalbitWork's
+--                                   -- WorkConfig.CoverSeconds, which Tableside fills: DalbitNpcs does not require DalbitWork); nil: no wait
 --   FoodBus.keyOf(seat)             -- the grill key a Seat belongs to, or nil (grills only)
 --   FoodBus.placeOf(seat)           -- the key and menu place of a Seat's table: a grill's key and its tablet's Place, or
 --                                   -- a TabletPlace's Key and Place; nil, nil elsewhere (Life's NPC parties order by it)
@@ -188,6 +193,8 @@ FoodBus.hasFood = nil :: ((key: string) -> boolean)?
 FoodBus.npcGrill = nil :: ((key: string, rng: any) -> { any })?
 FoodBus.help = nil :: ((key: string) -> any?)?
 FoodBus.grillSeam = nil :: GrillSeam?
+FoodBus.grillStaff = nil :: (() -> boolean)?
+FoodBus.grillCoverSeconds = nil :: number?
 FoodBus.visit = nil :: ((key: string) -> number)?
 FoodBus.dropJob = nil :: ((kind: string, key: string, spotId: string?) -> ())?
 FoodBus.postJob = nil :: ((kind: string, key: string, spotId: string?, opts: { priority: number? }?) -> number?)?

@@ -19,6 +19,12 @@
 --   TableJobs.payload(kind, key, spot?, id) -> Done -- the finished job's record, as FoodBus.JobDone fires it
 --   TableJobs.warnDue(book, reason, now, gap) -> boolean -- a rate-limited warning's gate: true (and booked) when reason
 --                                                   -- was last warned gap seconds ago or never
+--   TableJobs.skipGrillFor(job, now, staff, cover) -> boolean -- whether an NPC server passes over a job: a GrillFor (a
+--                                                   -- diner's REQUEST GRILL) posted under cover seconds ago (now and
+--                                                   -- job.posted on the queue's clock) while staff (a player on shift
+--                                                   -- could take it) is true, so the player's visit comes first; the
+--                                                   -- house's servers answer once it is cover old. Other kinds are
+--                                                   -- never passed over
 --   TableJobs.standPoints(centre, right, look, hx, hz, reach) -> { Point } -- where a server stands at a table with no
 --                                                   -- seat (an Open table's extent, C1 and C8): the middle of each of
 --                                                   -- the box's four sides pushed reach out from its edge, at the
@@ -85,6 +91,15 @@ function TableJobs.warnDue(book: { [string]: number }, reason: string, now: numb
 	end
 	book[reason] = now
 	return true
+end
+
+function TableJobs.skipGrillFor(
+	job: { kind: string, posted: number },
+	now: number,
+	staff: boolean,
+	cover: number
+): boolean
+	return staff and job.kind == Service.KIND.GrillFor and now - job.posted < cover
 end
 
 function TableJobs.standPoints(centre: Point, right: Flat, look: Flat, hx: number, hz: number, reach: number): { Point }
