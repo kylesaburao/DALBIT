@@ -63,6 +63,9 @@ function WorkShifts.new(ctx: Ctx): Shifts
 	-- no house running the first free name
 	local function nameFor(player: Player, chip: WorkConfig.Chip): string?
 		local free = WorkRules.free(state.book, chip)
+		if chip.seat == true then
+			return if free[chip.id] == true then chip.id else nil -- a seat chip's seat is named by the chip, no NPC stands in
+		end
 		local clockIn = ctx.staffBus.clockIn
 		if clockIn == nil then
 			for _, n in chip.names do
@@ -104,14 +107,18 @@ function WorkShifts.new(ctx: Ctx): Shifts
 			return
 		end
 		local name = nameFor(player, chip)
-		if name == nil then
+		if name == nil or not ctx.decks.claim(player, chip) then
 			WorkState.say(state, player, W.Full) -- the house has none of the chip's staff to give: the chip reads FULL next
 			return
 		end
 		local shift =
 			WorkRules.clockIn(state.book, player, chip, name, workspace:GetServerTimeNow(), WorkState.rootAt(player))
 		if shift == nil then
-			releaseNpc(player)
+			if chip.seat == true then
+				ctx.decks.stop(player)
+			else
+				releaseNpc(player)
+			end
 			return
 		end
 		local entry = WorkRules.entry(ctx.roster, name)
@@ -142,7 +149,9 @@ function WorkShifts.new(ctx: Ctx): Shifts
 			ctx.host.release()
 		end
 		ctx.uniform.remove(player)
-		releaseNpc(player)
+		if state.chipById[shift.chip].seat ~= true then
+			releaseNpc(player)
+		end
 		WorkState.say(state, player, line)
 		ctx.view.pushAll()
 	end

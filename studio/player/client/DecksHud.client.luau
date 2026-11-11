@@ -10,7 +10,7 @@
 -- while paused); NEXT, a chip with the queued title or NONE (lit while one is queued) that opens the picker: a chip per
 -- track of the zone's list, the queued one lit, a tap queueing it (the queued one again unqueues it) and closing the
 -- picker; SKIP; the pads (Client.Pads), each lit while it plays (the deck's pads, until their end times); HYPE, dimmed
--- until the deck's hypeAt; then one row for the server's word on a refused press (the deck's line), shown while it has one.
+-- until the deck's hypeAt; the CROSSFADE slider (a deck with one: the view's fade, FadeLeast to FadeMost seconds); then one row for the server's word on a refused press (the deck's line), shown while it has one.
 -- Every press goes to the server as (WorkNames.Request.Deck, a DeckVerb, its value), queued
 -- one each RequestGap (WorkState.send); the server's answer is the next State. The time reads again only when its
 -- second changes, on a Heartbeat connected only while the panel shows.
@@ -21,7 +21,9 @@ local RunService = game:GetService("RunService")
 local DeckRules = require("../DalbitWork/DeckRules")
 local WorkNames = require("../DalbitWork/WorkNames")
 local Scope = require("../DalbitShared/Scope")
+local DecksCheer = require("./DecksCheer")
 local DecksFx = require("./DecksFx")
+local HudInputs = require("./HudInputs")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
 local WorkClientNames = require("./WorkClientNames")
@@ -41,6 +43,7 @@ local chipH: number = T.ChipHeight
 local LEFT = Enum.TextXAlignment.Left
 
 DecksFx.new(state, scope)
+DecksCheer.new(state, scope)
 
 local function deckWord(name: string): string
 	return T[PREFIX.Deck .. name]
@@ -85,7 +88,7 @@ local function line(parent: Instance, text: string, role: string, keep: string?)
 	l.TextTruncate = Enum.TextTruncate.AtEnd
 	return l
 end
-local function press(verb: string, value: string?)
+local function press(verb: string, value: string | number | nil)
 	state.send(WorkNames.Request.Deck, verb, value)
 end
 
@@ -164,6 +167,28 @@ scope:add(hypeChip.button.Activated:Connect(function()
 	press(DECK_VERB.Hype, nil)
 end))
 
+-- CROSSFADE: a slider from FadeLeast to FadeMost whole seconds, shown for a deck that has one (the hall's) and sent when
+-- it is let go
+local fadeBox = section()
+fadeBox.Visible = false
+local fadeRange = { Least = T.FadeLeast :: number, Most = T.FadeMost :: number }
+local fadeSlider = HudInputs.slider(fadeBox, {
+	label = deckWord(DECK.Crossfade),
+	value = 0,
+	readout = function(share: number): string
+		return DeckRules.fadeSeconds(share, fadeRange) .. " " .. deckWord(DECK.Seconds)
+	end,
+	snaps = DeckRules.fadeSnaps(fadeRange),
+	onChange = function(share: number, final: boolean)
+		if final then
+			press(DECK_VERB.Fade, DeckRules.fadeSeconds(share, fadeRange))
+		end
+	end,
+})
+scope:add(function()
+	HudInputs.destroy(fadeSlider)
+end)
+
 scope:add(title.Activated:Connect(function()
 	body.Visible = not body.Visible
 end))
@@ -238,6 +263,10 @@ local function show()
 	end
 	HudText.text(refusedLine, d.line or "")
 	refusedBox.Visible = d.line ~= nil
+	fadeBox.Visible = d.fade ~= nil
+	if d.fade ~= nil then
+		HudInputs.setValue(fadeSlider, DeckRules.fadeShare(d.fade, fadeRange))
+	end
 	shownSecond = nil
 	tick()
 	if beat == nil then

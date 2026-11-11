@@ -11,7 +11,7 @@
 -- The profile's seam: the BindableEvent ServerStorage.<Client.Folder>.<Client.Event> carries (player,
 -- WorkNames.ShiftEvent.ClockIn, role), (player, Job, stat or nil) and (player, ClockOut).
 -- Hooks found by a nil-safe watch, none needed: the host desk (WorkHost), the food's Tables and Setting (the jobs' tables)
--- and the music's Playlists (the decks).
+-- and the music's Playlists and the club's player deck (DeckClub: ECLIPSE's seat chip) (the decks).
 -- Script (RunContext Legacy) at ServerScriptService.DalbitWork.Work. Mirror of
 -- studio/services/ServerScriptService/DalbitWork/Work.server.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,6 +27,7 @@ local FrontRules = require(ReplicatedStorage.DalbitWork.FrontRules)
 local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
 local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
 local WorkRules = require(ReplicatedStorage.DalbitWork.WorkRules)
+local DeckClub = require("./DeckClub")
 local Decks = require("./Decks")
 local FrontJobs = require("./FrontJobs")
 local JobStations = require("./JobStations")
@@ -185,7 +186,23 @@ local jobs = Jobs.new({
 	done = done,
 	front = front,
 })
-local decks = Decks.new({ W = W, Kit = Kit, done = done, push = push, say = say, scope = scope })
+-- clocking a player out is WorkShifts' (made below, once the decks it takes exist)
+local clockOut: ((player: Player, line: string?) -> ())? = nil
+local decks = Decks.new({
+	W = W,
+	Kit = Kit,
+	done = done,
+	push = push,
+	say = say,
+	scope = scope,
+	club = DeckClub.new({ W = W, scope = scope, say = say }),
+	closed = state.book.closed,
+	out = function(player: Player, line: string?)
+		if clockOut ~= nil then
+			clockOut(player, line)
+		end
+	end,
+})
 local host = WorkHost.new({ W = W, state = state, numberOf = jobs.numberOf, push = push, say = say, scope = scope })
 local uniform = Uniform.new({
 	W = W,
@@ -210,6 +227,7 @@ local shifts = WorkShifts.new({
 	event = remotes.shift,
 	say = say,
 })
+clockOut = shifts.clockOut
 WorkRequests.new({
 	state = state,
 	request = remotes.request,

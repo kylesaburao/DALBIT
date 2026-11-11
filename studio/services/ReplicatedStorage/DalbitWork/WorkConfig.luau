@@ -25,6 +25,8 @@ export type Chip = {
 	uniform: string,
 	deck: string?,
 	role: string?,
+	fade: boolean?, -- a deck with CROSSFADE (the hall's: its music overlaps its tracks; ECLIPSE's saved shows follow one track at a time)
+	seat: boolean?, -- a seat chip: no roster entry stands behind it (the player takes a seat the club clears); its role is given
 }
 export type VerbEntry = { kind: string?, word: string, deliver: string?, stat: string? }
 export type Clock = {
@@ -77,6 +79,8 @@ export type Decks = {
 	NextLead: number,
 	PadAttribute: string,
 	HypeAttribute: string,
+	HypeCheer: string?, -- the Kit.Sound.Assets key of the crowd's cheer on HYPE, nil for none
+	Fade: { Least: number, Most: number, Default: number },
 	Fx: { [string]: string | number },
 	Words: { [string]: string },
 	RefusalWords: { [string]: string },
@@ -108,6 +112,9 @@ export type Config = {
 		Celeb: string,
 		Tower: string,
 		Claims: string,
+		ClubDeck: string,
+		ClubDeckNames: string,
+		ClubConfig: string,
 	},
 	Uniforms: { [string]: Uniform },
 	UniformParts: { Model: string, [string]: unknown },
@@ -127,11 +134,11 @@ export type KitView = {
 	Display: { [string]: any },
 	DisplaySpacing: { string },
 	Settings: { Client: { ChangeGap: number, PanelWidth: number, RailHeight: number } },
-	Sound: { Sync: { PressLead: number }, Playlists: { [string]: { string } } },
+	Sound: { Sync: { PressLead: number }, Playlists: { [string]: { string } }, Assets: { [string]: unknown } },
 	Detail: { WASH_BPM: number },
 	Profile: { Client: { ToastSeconds: number, ServerGapShare: number } },
 	Atmosphere: { Banner: { Fade: number } },
-	ClubLife: { Client: { DisplayOrder: number, ReduceMotion: string, ShakeFreq: number } },
+	ClubLife: { SoundZone: string, Client: { DisplayOrder: number, ReduceMotion: string, ShakeFreq: number } },
 }
 export type PlanView = { AVATAR_H: number }
 
@@ -149,7 +156,7 @@ local function freezeAll(t: { [any]: any })
 	table.freeze(t)
 end
 
-local function chips(): { Chip }
+local function chips(kit: KitView): { Chip }
 	return {
 		{
 			id = "Cook",
@@ -231,6 +238,18 @@ local function chips(): { Chip }
 			jobs = { Verb.Decks },
 			uniform = "Dj",
 			deck = "Dj",
+			fade = true,
+		},
+		{
+			id = "EclipseDj",
+			group = "Club",
+			word = "ECLIPSE DJ",
+			names = {},
+			jobs = { Verb.Decks },
+			uniform = "Dj",
+			deck = kit.ClubLife.SoundZone,
+			role = WorkNames.Role.Dj,
+			seat = true,
 		},
 		{
 			id = "Host",
@@ -508,6 +527,12 @@ local function decks(kit: KitView): Decks
 		-- SoundSync's per-zone attributes every client reads, each the server time it fired: PadAttribute .. zone ..
 		-- "_" .. pad (FILTER and ECHO play on each client's copy of the zone's music; RISER has no sound yet) and
 		-- HypeAttribute .. zone
+		-- CROSSFADE (decision 12, the user's 4 to 16 s; the hall deck only): the overlap of one track's end and the next's
+		-- start the DJ sets, and the one a DJ starts at
+		Fade = { Least = 4, Most = 16, Default = 8 },
+		-- the crowd's cheer on HYPE at both decks (an Effects sound through the deck zone's own emitters; in ECLIPSE it comes
+		-- with the dancers' drop moment and the shake): a Kit.Sound.Assets key, nil while the place has no such asset
+		HypeCheer = if kit.Sound.Assets.HypeCheer ~= nil then "HypeCheer" else nil,
 		PadAttribute = "DeckPad_",
 		HypeAttribute = "Hype_",
 		-- the pads' sounds on each client, laid on the zone's music: FILTER a low-pass sweep from FilterHigh (the
@@ -527,6 +552,7 @@ local function decks(kit: KitView): Decks
 			Next = "NEXT",
 			Skip = "SKIP",
 			Hype = "HYPE",
+			Crossfade = "CROSSFADE",
 			None = "NONE",
 			Seconds = "S",
 		},
@@ -537,6 +563,8 @@ local function decks(kit: KitView): Decks
 			NoMusic = "NO MUSIC HERE",
 			NotListed = "NOT ON THE LIST",
 			NotOn = "NOT ON THE DECKS",
+			Closed = "THE BOOTH IS BUSY",
+			NoFade = "NO CROSSFADE HERE",
 		},
 	}
 end
@@ -645,6 +673,10 @@ local function clientDecks(client: { [string]: ClientValue }, c: Config, kit: Ki
 	local D = c.Decks
 	client.Pads, client.PadSeconds, client.HypeGap = table.concat(D.Pads, ","), D.PadSeconds, D.HypeGap
 	client.ShakeSeconds, client.ShakeAmplitude = D.ShakeSeconds, D.ShakeAmplitude
+	if D.HypeCheer ~= nil then
+		client.HypeCheer = D.HypeCheer
+	end
+	client.FadeLeast, client.FadeMost = D.Fade.Least, D.Fade.Most
 	client.PadAttribute, client.HypeAttribute = D.PadAttribute, D.HypeAttribute
 	client.ReduceMotion = kit.ClubLife.Client.ReduceMotion
 	client.ShakeFreq = kit.ClubLife.Client.ShakeFreq -- HYPE's jolt wanders at ClubShake's rate: one shake language
@@ -675,8 +707,9 @@ function WorkConfig.build(kit: KitView, plan: PlanView): Config
 		-- posts, so a chip names entries, not a role); a player takes the first free one and works as it (its role,
 		-- zones, pickup and runner flag). A chip is FULL when every entry is held by a player. jobs: the prompts the
 		-- chip's player is offered (Verbs); uniform: a key of Uniforms; deck: the DJ's music zone (a
-		-- Kit.Sound.Playlists key)
-		Chips = chips(),
+		-- Kit.Sound.Playlists key). A seat chip (seat) has no entry: it is one seat, named by its id, that the club
+		-- clears (ECLIPSE's deck, Hina stepping aside), and is FULL while the club says closed (WorkRules.state)
+		Chips = chips(kit),
 		Open = "OPEN",
 		Full = "FULL",
 		Verbs = verbTable,
@@ -719,6 +752,10 @@ function WorkConfig.build(kit: KitView, plan: PlanView): Config
 			Celeb = "ServerScriptService.DalbitCeleb.Celeb", -- a visit's fans, for the security's HOLD BACK
 			Tower = "ServerScriptService.DalbitBars.Tower", -- the champagne tower's runner, for the VIP host
 			Claims = "ServerScriptService.DalbitNpcs.Claims", -- who holds a seat, for the VIP booths
+			-- ECLIPSE's player deck (the club's seam, its names and the Configuration that carries its state)
+			ClubDeck = "ServerScriptService.DalbitClub.ClubDeck",
+			ClubDeckNames = "ReplicatedStorage.DalbitClub.ClubDeckNames",
+			ClubConfig = "ReplicatedStorage.ClubLife",
 		},
 		-- the uniform pieces (decision 6, "Apron over own outfit": the role's piece over the player's own clothes, no
 		-- name pin): garments, Garments' Part kinds; jacket, the Jacket item of that HouseLookData.STAFF uniform's

@@ -6,6 +6,7 @@
 --   WorkNames.Request, Panel, DeckVerb, DeckRefusal the Request remote's verbs, its panels, the DECKS verbs and why a
 --                      DECKS verb is refused
 --   WorkNames.State    a chip's state as WorkRules.state returns it (WorkConfig.Open and Full are its words)
+--   WorkNames.Role     the roster role a seat chip works as (ECLIPSE's deck: Dj)
 --   WorkNames.Refusal  why WorkRules.clockIn refuses: already on a shift, the entry not free, a chip with no role
 --   WorkNames.Kind     the job kinds of the NPC job queue (Service.KINDS; Kit.Npc.JobRoles has a key for each)
 --   WorkNames.Verb     the prompts a chip's player is offered (WorkConfig.Verbs has an entry for each)
@@ -33,14 +34,18 @@ local WorkNames = table.freeze({
 		Deck = "Deck",
 	}),
 	Panel = table.freeze({ Work = "Work", Host = "Host", Mix = "Mix" }),
-	DeckVerb = table.freeze({ Next = "Next", Skip = "Skip", Pad = "Pad", Hype = "Hype" }),
+	DeckVerb = table.freeze({ Next = "Next", Skip = "Skip", Pad = "Pad", Hype = "Hype", Fade = "Fade" }),
 	DeckRefusal = table.freeze({
 		Bad = "Bad",
 		Busy = "Busy",
 		NoMusic = "NoMusic",
 		NotListed = "NotListed",
 		NotOn = "NotOn",
+		Closed = "Closed",
+		NoFade = "NoFade",
 	}),
+	-- the roster role a seat chip (a chip no NPC entry stands behind) works as, the profile's Dj ladder
+	Role = table.freeze({ Dj = "Dj" }),
 	Refusal = table.freeze({ Shift = "shift", Full = "full", Role = "role" }),
 	Kind = table.freeze({ Order = "Order", Cook = "Cook", Plate = "Plate", Lift = "Lift", Carry = "Carry" }),
 	Verb = table.freeze({
