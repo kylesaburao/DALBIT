@@ -1,7 +1,10 @@
-//! The report's lines: their words by tier and exception, their order, the tally, the summary and the exit code.
+//! The report's lines: their words by tier and exception, their order, the tally, the summary and the exit code; only
+//! a failure's line holds FAIL and only a warning's WARN.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use checks::{CheckId, Counts, ElementId, Outcome, Report, TierTable, Verdict};
+use checks::{
+    CheckId, Counts, ElementId, Error, FAIL_WORD, Outcome, RESERVED_WORDS, Report, TierTable, Verdict, WARN_WORD,
+};
 
 const TABLE: &str = "\
 tool.b.gap warning
@@ -58,7 +61,7 @@ fn lines_words_order_tally_and_summary() {
             "FAIL tool.c.unlisted e.5: 1.25 studs short",
             "3 tool.c.unlisted",
             "2 tool.a.overlap",
-            "blocking FAIL 5, WARN 1, PASS 2",
+            "blocking failures 5, warnings 1, passed 2",
         ]
     );
     assert_eq!(
@@ -121,13 +124,16 @@ fn exit_code_is_one_only_on_a_blocking_fail() {
     let table = TierTable::parse(TABLE).unwrap();
     let mut report = Report::new(&table);
     assert_eq!(report.exit_code(), 0);
-    assert_eq!(report.lines(), vec!["blocking FAIL 0, WARN 0, PASS 0"]);
+    assert_eq!(report.lines(), vec!["blocking failures 0, warnings 0, passed 0"]);
     report.add(out("tool.a.overlap", "e.1", true, "ok"));
     report.add(out("tool.b.gap", "e.1", false, "a warning"));
     report.add(between("tool.a.overlap", "e.2", "e.9", false, "excepted"));
     report.gated("held").unwrap();
     assert_eq!(report.exit_code(), 0);
-    assert_eq!(report.lines().last().unwrap(), "blocking FAIL 0, WARN 1, PASS 1");
+    assert_eq!(
+        report.lines().last().unwrap(),
+        "blocking failures 0, warnings 1, passed 1"
+    );
     report.add(between("tool.b.gap", "e.1", "e.2", false, "warning tier, not excepted"));
     assert_eq!(report.exit_code(), 0);
     report.add(out("tool.unlisted.check", "e.1", false, "default tier"));
@@ -162,5 +168,43 @@ fn line_breaks_are_refused() {
     let mut report = Report::new(&table);
     assert!(report.info("a\rb").is_err());
     assert!(report.gated("a\nb").is_err());
-    assert_eq!(report.lines(), vec!["blocking FAIL 0, WARN 0, PASS 0"]);
+    assert_eq!(report.lines(), vec!["blocking failures 0, warnings 0, passed 0"]);
+}
+
+#[test]
+fn only_failure_lines_hold_fail_and_only_warning_lines_warn() {
+    let table = TierTable::parse(TABLE).unwrap();
+    let mut report = Report::new(&table);
+    report.info("parts 120").unwrap();
+    report.gated("fall limit: 3 below it").unwrap();
+    report.add(out("tool.a.overlap", "e.1", true, "clear by 2"));
+    report.add(between("tool.a.overlap", "e.2", "e.9", false, "excepted"));
+    report.add(out("tool.b.gap", "e.6", true, "gap 0"));
+    let clean = report.lines();
+    assert!(
+        clean.iter().all(|l| !l.contains(FAIL_WORD) && !l.contains(WARN_WORD)),
+        "a clean run: {clean:?}"
+    );
+    report.add(out("tool.b.gap", "e.7", false, "gap 0.3"));
+    report.add(out("tool.a.overlap", "e.3", false, "0.1 deep"));
+    for line in report.lines() {
+        let word = line.split(' ').next().unwrap();
+        assert_eq!(line.contains(FAIL_WORD), word == FAIL_WORD, "{line}");
+        assert_eq!(line.contains(WARN_WORD), word == WARN_WORD, "{line}");
+    }
+}
+
+#[test]
+fn caller_text_may_not_hold_a_reserved_word() {
+    let table = TierTable::default();
+    let mut report = Report::new(&table);
+    for word in RESERVED_WORDS {
+        let text = format!("an earlier {word}ED run");
+        assert!(matches!(report.info(&text), Err(Error::ReservedWord { word: w, .. }) if w == word));
+        assert!(report.gated(&text).is_err());
+        let (check, element) = (CheckId::new("tool.a.b").unwrap(), ElementId::new("e.1").unwrap());
+        assert!(Outcome::new(check, element, true, &text).is_err());
+        assert!(ElementId::new(&format!("e.{word}")).is_err());
+    }
+    assert_eq!(report.lines(), vec!["blocking failures 0, warnings 0, passed 0"]);
 }
