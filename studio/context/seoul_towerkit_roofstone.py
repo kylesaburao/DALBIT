@@ -3,17 +3,21 @@
 eave law's roof preset (seoul_towerkit_eave.eave_ring with ROOF_STONE_T, ROOF_STONE_PROJ, ROOF_LIFT, ROOF_LIFT_RUN,
 ROOF_TIP, EAVE_SEGS), wrapping fins' footprints. Writes through a seoul_towerkit_sink.Sink (piece PIECE_ROOFSTONE):
 the stone in BAND (the layered palette's roof stones), structural; its lifted lip in the tower's accent metal
-(`accent`, seoul_towerkit_values.accent_metal). The underside is BAND too: the shared stone writer and a level box
-take one finish, so SOFFIT under the stone waits on seoul_towerkit_eave.stone taking an underside finish. Pure Python 3, stdlib plus the kit modules.
+(`accent`, seoul_towerkit_values.accent_metal). The ring's underside is SOFFIT (seoul_towerkit_eave.stone's underside
+finish); a wrap's boxes and a level segment cut round a wrap are BAND throughout. Pure Python 3, stdlib plus the kit
+modules.
 
 Units: plan studs; z is above the street. Outlines are counter-clockwise.
 
 What it builds
 - The ring: eave_ring(shape, z, ROOF_STONE_T, proj, ROOF_LIFT, run, ROOF_TIP, EAVE_SEGS) on the tower's Shape (the
-  eave law: a chamfer face lifted whole, the main faces easing up to it), its underside at z, its inner side on the
-  outline. Each segment is written by the shared seoul_towerkit_eave.stone: a level segment solid boxes, a lifted one
-  a closed skin SKIN thick (Kit.SeoulTowerKit.CAP_T, the kit's stone plate). A level segment holding a wrap's span is
-  cut round it here, as boxes from z to its top.
+  eave law: a chamfer face lifted whole, the main faces easing up to it), its inner side on the outline. Its underside
+  is at z on the level runs and at the wall line; where the stone lifts, the whole slab lifts: the outer face stays
+  ROOF_STONE_T tall from z + the lift, and the soffit rises from the wall line to it (a corner's tip ROOF_STONE_T
+  thick, its soffit at z + ROOF_LIFT). Each segment is written by the shared seoul_towerkit_eave.stone: a level
+  segment solid boxes, a lifted one a closed skin SKIN thick (Kit.SeoulTowerKit.CAP_T, the kit's stone plate, thinner
+  on a segment whose bottom arris is acute). A level segment holding a wrap's span is cut round it here, as boxes from
+  z to its top.
 - The wraps: for each footprint in `wraps` (a fin's FinOut.footprint), the side whose line holds its back edge; the
   ring there is replaced by a flat U round it at the same projection: two legs proj wide beside the fin from the
   outline to its front, and a front proj deep across the fin and the legs, all z to z + ROOF_STONE_T (no wrap face

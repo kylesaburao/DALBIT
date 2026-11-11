@@ -25,6 +25,8 @@ import seoul_towers_rows as TR  # noqa: E402
 TOP = 100.0                         # studs: the test band's level top (any height)
 PROBE = V.BAND_LINE_SET / 2         # half the band's skin
 GRID = (0.25, 0.5, 0.75)            # sample shares across a surface
+ARRIS = 0.01                        # share of a face's height just over its bottom arris (where the soffit meets it)
+TRI_W = ((1 / 3, 1 / 3), (0.6, 0.2), (0.2, 0.6), (0.2, 0.2))   # barycentric samples in a triangle
 NEAR_JOINT = 0.02                   # share of a segment from its joint where the lines are probed
 COPLANAR_TOL = SC.kit_number("Detail", "SEAM_W") / 10   # Kit.Detail.COPLANAR_TOL (SEAM_W / 10): the joints gate's
 COL = G.COL
@@ -35,8 +37,7 @@ def build(shape=None):
     shape = G.shape() if shape is None else shape
     rows, sink, _ = G.fresh()
     out = B.band(sink, shape, TOP, accent=ACCENT)
-    ring = E.eave_ring(shape, TOP - V.BAND_H, V.BAND_H, V.BAND_PROUD, V.BAND_LIFT, V.BAND_LIFT_RUN, V.BAND_TIP,
-                       V.EAVE_SEGS)
+    ring = B.band_eave(shape, TOP)
     parts = [rows.part(i + 1) for i in range(rows.count())]
     return sink, out, ring, parts
 
@@ -67,16 +68,48 @@ def face_samples(seg):
     return out
 
 
-def under_samples(seg):
-    """Points on the underside clear of the warm line (it hangs under the outer GLOW_LINE_W)."""
+def arris_finish(seg):
+    """The finish just over the bottom arris: the face's where the soffit slopes up to it, else the soffit plate's (it
+    owns the bottom skin of a flat soffit's face, seoul_towerkit_eave.stone)."""
+    return V.BAND if max(seg.lift) > 0 else V.SOFFIT
+
+
+def arris_samples(seg):
+    """(point, outward normal, finish) on the outer face just over its bottom arris (where a slab lifting by
+    thickening, or a soffit plate leaning off the face, would leave it open)."""
+    n = (seg.normal[0], seg.normal[1], 0.0)
     out = []
     for u in GRID:
-        i, o = lerp(seg.bottom_inner[0], seg.bottom_inner[1], u), lerp(seg.bottom[0], seg.bottom[1], u)
-        depth = math.dist(i[:2], o[:2])
-        for s in GRID:
-            if (1 - s) * depth > V.GLOW_LINE_W:
-                out.append((lerp(i, o, s), (0.0, 0.0, -1.0)))
+        o = lerp(seg.bottom[0], seg.bottom[1], u)
+        top = seg.top[0][2] + (seg.top[1][2] - seg.top[0][2]) * u
+        out.append(((o[0], o[1], o[2] + (top - o[2]) * ARRIS), n, arris_finish(seg)))
     return out
+
+
+def _tri_samples(tri, up):
+    """Points in a plane triangle, with its unit normal facing up (up True) or down."""
+    normal = TR.unit(TR.cross(TR.sub(tri[1], tri[0]), TR.sub(tri[2], tri[0])))
+    normal = normal if (normal[2] > 0) == up else TR.scale(normal, -1.0)
+    out = []
+    for w in TRI_W:
+        p = TR.add(TR.add(TR.scale(tri[0], w[0]), TR.scale(tri[1], w[1])), TR.scale(tri[2], 1 - w[0] - w[1]))
+        out.append((p, normal))
+    return out
+
+
+def soffit_samples(seg):
+    """(point, outward normal) on the underside: the module's split of it (seoul_towerkit_eave.soffit)."""
+    return [s for tri in E.soffit(seg) for s in _tri_samples(tri, False)]
+
+
+def under_samples(seg):
+    """Points on the underside clear of the warm line (it hangs under the outer GLOW_LINE_W)."""
+    o0, o1 = seg.bottom[0][:2], seg.bottom[1][:2]
+    along = math.dist(o0, o1)
+
+    def depth(p):
+        return abs((o1[0] - o0[0]) * (p[1] - o0[1]) - (o1[1] - o0[1]) * (p[0] - o0[0])) / along
+    return [(p, n) for p, n in soffit_samples(seg) if depth(p) > V.GLOW_LINE_W]
 
 
 def top_samples(seg):
@@ -85,14 +118,7 @@ def top_samples(seg):
               seg.top[e][2]) for e in (0, 1)]
     a, b, c, d = seg.top_inner[0], inset[0], inset[1], seg.top_inner[1]
     tris = ((a, b, c), (a, c, d)) if TR.length(TR.sub(c, a)) <= TR.length(TR.sub(d, b)) else ((a, b, d), (b, c, d))
-    out = []
-    for tri in tris:
-        normal = TR.unit(TR.cross(TR.sub(tri[1], tri[0]), TR.sub(tri[2], tri[0])))
-        normal = normal if normal[2] > 0 else TR.scale(normal, -1.0)
-        for w in ((1 / 3, 1 / 3), (0.6, 0.2), (0.2, 0.6), (0.2, 0.2)):
-            p = TR.add(TR.add(TR.scale(tri[0], w[0]), TR.scale(tri[1], w[1])), TR.scale(tri[2], 1 - w[0] - w[1]))
-            out.append((p, normal))
-    return out
+    return [s for tri in tris for s in _tri_samples(tri, True)]
 
 
 def check_count(sink, out, ring, parts):
@@ -109,7 +135,7 @@ def check_surfaces(sink, out, ring, parts):
     gaps, proud = [], []
     for k, seg in enumerate(ring):
         samples = [(p, n, V.BAND) for p, n in face_samples(seg) + top_samples(seg)]
-        samples += [(p, n, V.SOFFIT) for p, n in under_samples(seg)]
+        samples += [(p, n, V.SOFFIT) for p, n in under_samples(seg)] + arris_samples(seg)
         for p, n, finish in samples:
             if not hits(parts, TR.add(p, TR.scale(n, -PROBE)), finish):
                 gaps.append((k, tuple(round(x, 2) for x in p)))
@@ -138,7 +164,8 @@ def check_groove(sink, out, ring, parts):
 
 def check_lines(sink, out, ring, parts):
     """Catches a gap in the brass, bronze or warm line at a joint (each probed just either side of every joint), or a
-    line in the wrong place (the bronze on the lifted top's outer edge, the warm line under the outer edge)."""
+    line in the wrong place (the bronze on the lifted top's outer edge, the warm line under the soffit's outer edge,
+    its centre clear of the stone: not buried where the soffit slopes)."""
     bad = []
     for k, seg in enumerate(ring):
         n = (seg.normal[0], seg.normal[1], 0.0)
@@ -149,7 +176,9 @@ def check_lines(sink, out, ring, parts):
             edge = lerp(seg.top[0], seg.top[1], u)
             bronze = TR.add(TR.add(edge, TR.scale(rise, V.EDGE_BRONZE_H / 2)), TR.scale(n, -V.EDGE_BRONZE_D / 2))
             o = lerp(seg.bottom[0], seg.bottom[1], u)
-            glow = TR.add(o, (-n[0] * V.GLOW_LINE_W / 2, -n[1] * V.GLOW_LINE_W / 2, -V.GLOW_LINE_T / 2))
+            glow = lerp(B._glow_point(seg, 0), B._glow_point(seg, 1), u)
+            if hits(parts, glow, V.SOFFIT) or hits(parts, glow, V.BAND):
+                bad.append((k, u, "glow buried"))
             mid = sum(groove(seg, u)) / 2
             brass = TR.add((o[0], o[1], mid), TR.scale(n, -V.BAND_LINE_SET * 1.5))
             for p, finish in ((bronze, ACCENT), (glow, V.GLOW), (brass, V.BAND_LINE)):

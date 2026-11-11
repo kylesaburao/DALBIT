@@ -12,9 +12,11 @@ from pathlib import Path
 
 CONTEXT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(CONTEXT))
+sys.path.insert(0, str(CONTEXT / "tests"))
 import seoul_rows as SR  # noqa: E402
-import seoul_stadium_checks as SC  # noqa: E402
+import seoul_towerkit_band_test as BT  # noqa: E402
 import seoul_towerkit_crown as CR  # noqa: E402
+import seoul_towerkit_eave_test as G  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
 import seoul_towerkit_roofstone as RS  # noqa: E402
 import seoul_towerkit_sink as SK  # noqa: E402
@@ -117,15 +119,17 @@ def check_finial():
 
 
 def check_stack():
-    """Catches z-fighting in the stacked crown (each tier and the finial standing on the top below) or a part past the
-    limits."""
+    """Catches z-fighting in the stacked crown (each tier and the finial standing on the top below) by the joints
+    gate's rule (seoul_towerkit_band_test.zfights: a shared face buried in another part isn't seen, as where a roof
+    stone's corner prism and its sloping soffit plate meet on a joint's mitre, sandwiched by the next segment), or a
+    part past the limits."""
     rows, sink = fresh()
     for w, z0, z1 in TIERS:
         CR.tier(sink, CENTRE, w, z0, z1, accent=ACCENT, turn_deg=TURN)
     d, z0, z1, ring_d = FINIAL
     CR.finial(sink, CENTRE, d, z0, z1, ring_d, accent=ACCENT, turn_deg=TURN)
     parts = rows.decoded()[SR.KEY_PARTS]
-    flat = SC.coplanar(parts, SR.corners)["offenders"]
+    flat = BT.zfights([rows.part(i + 1) for i in range(rows.count())])
     sizes = [r[k] for r in parts for k in (4, 5, 6)]
     fits = all(V.MIN_SIZE <= s <= V.MAX_SIZE for s in sizes)
     return flat == [] and fits, "crown of %d parts %s: coplanar overlaps %s, within the limits %s" % (
@@ -146,8 +150,34 @@ def check_refusals():
     return bad == 0, "bad finials and tiers refused (%d accepted)" % bad
 
 
+def check_corner_thickness():
+    """Catches a tier's roof stone lifting by thickening, read back from its rows: at each chamfer face's middle (a
+    corner, lifted whole) the stone just behind the outer face must be ROOF_STONE_T thick, from z1 - ROOF_STONE_T +
+    ROOF_LIFT up to the lifted tip (TierOut.corners)."""
+    rows, sink = fresh()
+    w, z0, z1 = TIERS[0]
+    out = CR.tier(sink, CENTRE, w, z0, z1, accent=ACCENT, turn_deg=TURN)
+    parts = [rows.part(i) for i in out.parts]
+    shape = F.chamfered(CENTRE, w, w, F.CHAMFER_OCTAGON, TURN)
+    n_pts = len(shape.points)
+    bad, seen = [], 0
+    for k, kind in enumerate(shape.kinds):
+        if kind != F.FACE_CHAMFER:
+            continue
+        a, b = out.corners[k], out.corners[(k + 1) % n_pts]
+        n = F.edge_normal(shape.points[k], shape.points[(k + 1) % n_pts])
+        at = ((a[0] + b[0]) / 2 - n[0] * G.SCAN_IN, (a[1] + b[1]) / 2 - n[1] * G.SCAN_IN)
+        got = G.stone_span(parts, at, z0, a[2] + V.ROOF_STONE_T)
+        seen += 1
+        want = (z1 - V.ROOF_STONE_T + V.ROOF_LIFT, a[2])
+        if got is None or any(abs(g - h) > G.THICK_TOL for g, h in zip(got, want)):
+            bad.append((k, got, want))
+    return len(bad) == 0 and seen == 4, ("a tier's %d lifted corners read ROOF_STONE_T thick from the lift up (off %s)"
+                                         % (seen, bad))
+
+
 def main():
-    results = [check_tier(), check_finial(), check_stack(), check_refusals()]
+    results = [check_tier(), check_finial(), check_stack(), check_refusals(), check_corner_thickness()]
     bad = 0
     for passed, msg in results:
         bad += 0 if passed else 1
