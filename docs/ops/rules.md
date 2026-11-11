@@ -191,6 +191,8 @@ filter rejected "TipsySway" (the user uploaded it as "CannotWalk"), so:
   expected diff therefore lists every commit to `studio/build` and `studio/context` on main since that root
   was last built live (`git log <its last sums commit>..main -- studio/build studio/context`;
   building.sums for the Building, context.sums for the context and district), other builders' included.
+  Found 2026-10-31, when 6c1's district swap met two approved directory-sign commits that had never gone
+  live.
 - **When `studio/build` merges.** Build modules, Plan and geometry or Build-read Kit values merge to main
   only at the builder's MOONLIGHT turn, so another turn's rebuild never picks up an unreleased change.
   Exception (the user, 2026-10-31): additive, gameplay-only Kit values (new keys or tables that no Build
@@ -366,8 +368,9 @@ points 1 to 6 in Luau when a task touches them, with element sums in `Snapshot.l
 Project hooks (`.claude/settings.json`, checked in) run `.claude/hooks/guard.py` before every Bash, Edit, Write,
 MultiEdit, NotebookEdit and `execute_luau` call. A call that breaks one of these rules is denied with a one-line reason
 naming the rule and the allowed route:
-- **The gate's files** ("No working around the gate" above): any edit or shell write of the gate's baseline or
-  script, a command that names either beside a write, and any `--allow-raise`. Allowed: the gate's own `--rebaseline`,
+- **The gate's files** ("No working around the gate" above): an edit of the gate's baseline or script, a Bash
+  write of either (in place, a redirect, a copy, a git restore, inline code that writes it, a script handed its path),
+  and any `--allow-raise`. Allowed: the gate's own `--rebaseline`,
   and `python3 tools/gate/merge_baseline_lower.py <ours> <theirs> <out>` for a baseline merge conflict.
 - **Served checkouts** ([rojo.md](rojo.md) "The test places' project files"; BUILDER.md "Never write into the main
   checkout"): a git command that moves a test-place checkout `tools/director/places.sh` serves, or changes the main

@@ -147,7 +147,7 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
 - **No captures or look-check rounds unless the user asks** (2026-10-31: "this again is wasting tokens"), and **Play runs only where offline tests can't show the result** ("do not require play tests if they do not provide meaningful value").
 - **No time estimates** (the user, 2026-10-31: "the time estimates provided by Claude look like estimates derived from human works. LLMs are substantially much faster so please stop trying to estimate time"): don't give hours or days in plans, reports or rebalancing requests. Describe scope instead (what's in, how it splits, what it blocks).
 - **Report every placeholder** (the user, 2026-11-06): when your work leaves a user's request behind an "until X", "for now" or a stand-in, or covers less than an earlier answer, tell the director at once, so it gets a numbered brief item and an owner (`ops/briefs.md`). A note in a contract, area file, README or comment isn't tracking.
-- Still kept: the director's independent review after each phase, HANDOFF updates at the record step, the dashboard at milestones, and questions to the user for layout and detail choices.
+- Still kept: the director's independent review after each phase, `STATE.md` updates at the record step, the dashboard at milestones, and questions to the user for layout and detail choices.
 
 ## Start
 
@@ -158,7 +158,7 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
 3. Work in your own worktree. Pick the Studio instance by placeId
    `104997607967276` from `list_roblox_studios`.
 
-## You are an orchestrator
+## You are an orchestrator for your phase
 
 "Delegate; keep your own context lean" above. You keep: decisions, questions to the
 director and commits. One writer at a time to the place, `render_plan.py`,
