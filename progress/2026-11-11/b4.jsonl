@@ -94,3 +94,6 @@
 {"id":"b4:94","writer":"b4","seq":94,"t":"2026-11-11T23:49:52.948Z","task":"b4:knownred-store","kind":"start","owner":"b4","title":"run_suites: main's FAILs survive branch runs (known red)","expect_s":3600,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":43120}
 {"id":"b4:95","writer":"b4","seq":95,"t":"2026-11-11T23:49:55.789Z","task":"b4:buildrs-fix","kind":"step","stage":"bug 1: fix suites build.rs and its test","n":2,"total":6}
 {"id":"b4:96","writer":"b4","seq":96,"t":"2026-11-11T23:50:02.542Z","task":"b4:brief63-wiring-2","kind":"step","stage":"check.sh","n":2,"total":3}
+{"id":"b4:97","writer":"b4","seq":97,"t":"2026-11-11T23:53:36.981Z","task":"land:b4-63-dashst","kind":"done","result":"pass","sha":"844029d70"}
+{"id":"b4:98","writer":"b4","seq":98,"t":"2026-11-11T23:54:13.688Z","task":"b4:buildrs-fix","kind":"step","stage":"bug 1: check.sh","n":3,"total":6}
+{"id":"b4:99","writer":"b4","seq":99,"t":"2026-11-11T23:54:15.984Z","task":"b4:dash-cold","kind":"start","owner":"b4","title":"dash answers /state at once while the first scan runs","expect_s":2700,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":76792}
