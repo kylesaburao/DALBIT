@@ -23,13 +23,17 @@ import seoul_tower_needle as N  # noqa: E402
 import seoul_tower_needle_plan as P  # noqa: E402
 import seoul_tower_needle_spec as S  # noqa: E402
 import seoul_towerkit_collar as COL  # noqa: E402
+import seoul_towerkit_crown as CRK  # noqa: E402
 import seoul_towerkit_face as FQ  # noqa: E402
 import seoul_towerkit_fin as FINK  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
+import seoul_towerkit_sink as SK  # noqa: E402
 import seoul_towerkit_skin as SKN  # noqa: E402
 import seoul_towerkit_values as KV  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 
+REAL_TIER = CRK.tier          # the kit's own tier and roof stone, kept before install() swaps in recorders
+REAL_ROOF_STONE = CRK.RS.roof_stone
 EPS = 1e-6                    # float rounding only
 BEARING = 0.0                 # NEEDLE's pad bearing (seoul_towers_loft: on the arrival axis, behind the drum)
 WEST, NORTH, EAST, SOUTH = (-1.0, 0.0), (0.0, 1.0), (1.0, 0.0), (0.0, -1.0)
@@ -96,6 +100,23 @@ def _joint_quad(ctx: Any, fm: F.Form, centre: F.Point2, bearing: float) -> Any:
                            shaft_a=a, shaft_b=b, z0=S.COLLAR_Z0, z1=S.COLLAR_TOP)
 
 
+EXPORTS: list[str] = []   # the exporter modules asked for their face cuts, in order
+
+
+def _tie_cut() -> tuple[F.Point2, F.Point2, float, float]:
+    """A fake exported cut, as a plain (a, b, z0, z1): on the drum-side face above the collar, clear of its fin."""
+    mid = P.face_point(CENTRE, BEARING, S.FIN_DRUM, S.COLLAR_TOP)
+    y = mid[1] + S.FIN_THICK
+    return ((mid[0], y), (mid[0], y + S.FIN_THICK / 2), S.COLLAR_TOP, S.COLLAR_TOP + S.FIN_THICK)
+
+
+def _exporter(stem: str) -> Any:
+    def face_cuts(ctx: Any) -> dict[str, list[Any]]:
+        EXPORTS.append(stem)
+        return {S.TOWER_KEY: [_tie_cut()]}
+    return face_cuts
+
+
 def install() -> None:
     N.SKN.skin = _recorder("skin", _skin_out)
     N.BR.brackets = _recorder("brackets")
@@ -108,6 +129,7 @@ def install() -> None:
     N.SEAL.seal = _recorder("seal")
     N.F.place_on_pad = _place_on_pad
     N.joint_quad = _joint_quad
+    N._exporter = _exporter
 
 
 def of(name: str) -> list[dict[str, Any]]:
@@ -255,6 +277,22 @@ def check_crown() -> None:
           "the finial's top is %.2f (%g m)" % (fin[4], S.HEIGHT_M))
 
 
+def check_crown_stack() -> None:
+    """Catches the crown burying its finial: each real kit tier (seoul_towerkit_crown.tier) tops out at its own z1, the
+    next tier starts there, and the finial stands its full height from the top tier's top to 1,000 m."""
+    sink = SK.Sink(SR.RowWriter(), TR.HouseIds(), 0, S.TOWER_KEY, SR.STREAM_PERSISTENT)
+    recorder, CRK.RS.roof_stone = CRK.RS.roof_stone, REAL_ROOF_STONE
+    try:
+        tops = [REAL_TIER(sink, CENTRE, w, z0, z1, accent=S.ACCENT, turn_deg=BEARING).top for w, z0, z1 in S.TIERS]
+    finally:
+        CRK.RS.roof_stone = recorder
+    starts = [z0 for _, z0, _ in S.TIERS[1:]] + [S.FINIAL_Z0]
+    check(tops == [z1 for _, _, z1 in S.TIERS] and tops == starts and near(S.FINIAL_TOP - tops[-1],
+                                                                          S.FINIAL_TOP - S.FINIAL_Z0),
+          "each tier tops out at its z1 %s, the next piece starts there, the finial stands %.2f clear"
+          % (tops, S.FINIAL_TOP - tops[-1]))
+
+
 def check_collar(out: N.NeedleOut) -> None:
     """Catches a collar that doesn't run from the street to the drum's top, that wraps the drum-side fin (it starts at
     the collar's top) or misses an outer one, or has no opening for the east door."""
@@ -390,6 +428,20 @@ def check_terrace() -> None:
     check(P.lift_side(SimpleNamespace(root=ROOT), CENTRE) == 1, "the lift hall opens toward +x (east of the drum)")
 
 
+def check_exports() -> None:
+    """Catches base_spec calling an exporter (the exporters read it: a cycle), or spec leaving their cuts out: spec is
+    base_spec plus each exporter's face cuts for NEEDLE (the tie's as ties, the roof seat's as shoes)."""
+    ctx = SimpleNamespace(root=ROOT)
+    EXPORTS.clear()
+    base = N.base_spec(ctx)
+    check(EXPORTS == [], "base_spec asks no exporter for its cuts (asked %s)" % EXPORTS)
+    full = N.spec(ctx)
+    stems = [stem for stem, _ in N.EXPORTERS]
+    extra = [c for c in full.cuts if c not in base.cuts]
+    check(EXPORTS == stems and len(extra) == len(stems) and all((c.a, c.b, c.z0, c.z1) == _tie_cut() for c in extra),
+          "spec adds each exporter's cut to base_spec's (asked %s, %d added)" % (EXPORTS, len(extra)))
+
+
 def check_order() -> None:
     """Catches add() calling the pieces out of kit.md's composition order."""
     seen: list[str] = []
@@ -411,6 +463,7 @@ def main() -> int:
     check_skin(out)
     check_skin_foot()
     check_crown()
+    check_crown_stack()
     check_collar(out)
     check_place()
     check_caps()
@@ -420,6 +473,7 @@ def main() -> int:
     check_order()
     check_sections(out)
     check_terrace()
+    check_exports()
     check_add()
     failed = 0
     for ok, msg in results:
