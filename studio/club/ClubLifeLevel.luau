@@ -17,6 +17,7 @@
 --       -- bodies ClubLifeExtras';
 --       -- stopped (every body retired) when owner goes. A missing look list is warned once and runs no extras
 --   ClubLifeLevel.runnerOn(entry) -> boolean   -- whether the entry's Crowd.Runner is on
+-- It also fills ClubFront.visit (a guest brought in for a front post), emptied when owner goes.
 -- Warnings go through one ClubWarn warner per venue (each reason and detail once).
 -- Mirror of studio/club/ClubLifeLevel.luau in the project folder.
 local D = require("./ClubLifeDeps")
@@ -24,6 +25,7 @@ local N = require("./ClubLifeNames")
 local State = require("./ClubLifeState")
 local Spawn = require("./ClubLifeSpawn")
 local Exit = require("./ClubLifeExit")
+local ClubFront = require("./ClubFront")
 local Extras = require("./ClubLifeExtras")
 local VenueCrowd = require("./VenueCrowd")
 local VenueLooks = require("./VenueLooks")
@@ -140,9 +142,11 @@ function ClubLifeLevel.extras(S: S, owner: Script)
 		free = Extras.free(S),
 	})
 	runner:start()
+	ClubFront.visit = Extras.visitor(S, looks)
 	table.insert(
 		S.connections,
 		owner.Destroying:Connect(function()
+			ClubFront.visit = nil
 			runner:stop()
 		end)
 	)
