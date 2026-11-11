@@ -122,3 +122,18 @@ their branches merge.
 4. The second pass (after the towers are live): GUST's junction facade polish and kinetic fins, the three grand lobbies
    (brief 60 item 17 designs, parked), lifts at any heading, look fixes; deploy.md lists which roots each touches.
 5. The towers' interiors (item 17) and MOONLIGHT's move into GUST (item 18): placeholders owned by the director.
+
+## Addendum (after the hand-off)
+- Train now origin/b2-60-train 91abac3a: b1's integrated GUST 1b491f59 (25,156 parts), pylons 8acb2d58 and exposed
+  21b312a2 merged clean; GUST/kit/terrace suites rerun log scratchpad b2/train/t2.log. Collar deck holes dropped for GUST
+  (columns 005/006 reach behind block 1's face; the kit refuses the rings): restoring them is second pass, a kit change.
+- terrace2 (on b3's b77ab540) stopped early with no edits; its diagnosis, for the replacement to implement:
+  1. Walks: the bands fit (1 guard + 4 planter + 13 walk + 6 bays + 1 clear = 25; walk clear 14.6). The 6 FAILs are in
+     the check: _walk_points puts each end target 6 along the chain from the TRIM cut (the end planter's face), which the
+     chain meets at an angle, so it lands under 6 from the planter. Fix: take the ends from
+     TP.terrace_chain(led, TP.walk_mid(), TP.TRIM + CLEAR_PRIMARY/2 + DP.DESIGN_ROUTE_CELL), measured square to the cut.
+  2. Trees: only GUST fails (a slot at 1395.9 dropped). Fix: one uniform step in 30..40 (TREE_STEP first), door 1
+     midway between two trees, only end slots may drop; keep TREE_STEP (HALL_LIGHT_STEP and a negative test read it).
+  3. Unassigned overlaps: NEEDLE's terrace_door vs terrace_floor; stair_guard vs stair_guard and vs stair_stringer on all
+     three towers (the stair kit piece, mine). b3's: lobby floor/ceiling vs stair stringer. SKY GATE's z 40 rows and its
+     ring roof vs the terrace door clear once the kit SKY GATE (b2-60-skygate2) is in.
