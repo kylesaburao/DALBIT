@@ -25,7 +25,8 @@ What it builds (plan studs, z above the street), per mouth edge beam (RoofMouth<
   Per mouth the bronze tie through its crossings (brief 59 item 5, seoul_stadium_wall_forks_tie): its pieces from
   crossing to crossing, each with its half block and wedges against its nodes, an end run past each end crossing to
   its tower's face (the towers' faces from seoul_stadium_wall_forks_faces.towers(ctx), in the shell's seat order:
-  mouth k runs from tower k to tower k + 1) and each end run's shoe there (plate, seat and four brass caps); the node
+  mouth k runs from tower k to tower k + 1; the end chord's line or re-aimed at the shaft's drum face, by
+  seoul_stadium_wall_forks_land's rule) and each end run's shoe there (plate, seat and four brass caps); the node
   plates' tabs where a piece's end stands past them and the packed plates split round it are the nodes' own rows. No
   light.
 - Models WallForkLine<A><B><Family> (FAMILY.LINE, Persistent), one per future show run: a flat Tower white strip
@@ -62,7 +63,8 @@ API
         REACH each without both sections' rows (nothing measured: the roof's checks run alone).
     layout(ctx) -> Layout: the pure layout the build writes (memoised on the roof's shell), with its ties (Tie: the
         mouth's key, its crossings in order, its TiePieces and its two end runs' shoes with their towers' keys; a
-        TiePiece's nodes NO_NODE at a tower face); fork_bearings(ctx): the pier bearings a fork stands on (the ring
+        TiePiece's nodes NO_NODE at a tower face); layout_on(ctx, towers) -> Layout: the same on the given tower faces,
+        not memoised (the land suite's stand-ins); fork_bearings(ctx): the pier bearings a fork stands on (the ring
         beam's cap stops round their bases). plate_of(ctx, foot_r) and ground_of(ctx, foot_r): a fork's plate bounds
         and what stands round it, from its junction. tie_order(lay, key) -> a mouth's crossings in its order;
         tie_node(lay, j) -> crossing j's frame for the tie; node_solids(lay, j) -> the parts the tie stops on there.
@@ -86,6 +88,7 @@ import seoul_stadium_wall_forks_ends as ends
 import seoul_stadium_wall_forks_faces as faces
 import seoul_stadium_wall_forks_geom as geom
 import seoul_stadium_wall_forks_knuckle as knuckle
+import seoul_stadium_wall_forks_land as landing
 import seoul_stadium_wall_forks_tie as tie
 import seoul_towers_frame_values as frame_values
 import seoul_towers_rows as tr
@@ -242,17 +245,24 @@ def frame_of(ctx: Any) -> geom.Frame:
 
 def layout(ctx: Any) -> Layout:
     ins = roof.inputs(ctx)
-    shell = ins.shell
-    foot_r = wd.ring_beam_centre_r(ctx) / math.cos(wd.HALF_FACET)   # the centre line at a pier's bearing (a vertex)
-    foot_z = wd.ring_beam_z(ctx)[1]
-    fr = frame_of(ctx)
-    plate, ground = plate_of(ctx, foot_r), ground_of(ctx, foot_r)
+    foot_r, foot_z, fr, plate, ground = _layout_inputs(ctx)
 
     def build() -> Layout:
-        return _layout(shell, fr, foot_r, foot_z, plate, ground, faces.towers(ctx))   # the shell's seat order
+        return _layout(ins.shell, fr, foot_r, foot_z, plate, ground, faces.towers(ctx))   # the shell's seat order
 
-    return seoul_memo.on_object(shell, LAYOUT_MEMO, build,
+    return seoul_memo.on_object(ins.shell, LAYOUT_MEMO, build,
                                 key=(foot_r, foot_z, fr, plate, ground, tuple(t.key for t in ins.towers)))
+
+
+def layout_on(ctx: Any, towers: list[faces.TowerFace]) -> Layout:
+    """layout(ctx) on the given tower faces (in the shell's seat order), not memoised."""
+    foot_r, foot_z, fr, plate, ground = _layout_inputs(ctx)
+    return _layout(roof.inputs(ctx).shell, fr, foot_r, foot_z, plate, ground, towers)
+
+
+def _layout_inputs(ctx: Any) -> tuple[float, float, geom.Frame, knuckle.Plate, knuckle.Ground]:
+    foot_r = wd.ring_beam_centre_r(ctx) / math.cos(wd.HALF_FACET)   # the centre line at a pier's bearing (a vertex)
+    return foot_r, wd.ring_beam_z(ctx)[1], frame_of(ctx), plate_of(ctx, foot_r), ground_of(ctx, foot_r)
 
 
 FaceCut = tuple[geom.Vec2, geom.Vec2, float, float]   # a plate's rect on its tower's face: a, b (plan), z0, z1
@@ -437,15 +447,12 @@ def _tie(lay: Layout, crossings: list[geom.Crossing], key: str, order: list[int]
     c = [lay.crossings[j].centre for j in order]
     n = [lay.pairs[j].n for j in order]
     runs: list[Run] = []
-    for at, nxt, end in ((0, 1, ends[0]), (len(c) - 1, len(c) - 2, ends[1])):
-        d = tr.unit(tr.sub(c[at], c[nxt]))
-        runs.append((at, d, tie.chord_up(d, [n[at]]), end))
     shoes = []
-    for at, d, up, tower in runs:
-        shoe = tie.face_shoe(tower.outlines_at, c[at], d, up, tower.trim_at)
-        if shoe is None:
-            raise ValueError("seoul_stadium_wall_forks: %s's tie meets no facet of %s" % (key, tower.key))
-        shoes.append((tower.key, shoe))
+    for at, nxt, tower in ((0, 1, ends[0]), (len(c) - 1, len(c) - 2, ends[1])):
+        got = landing.land(tower, lay.frame.root, c[at], tr.unit(tr.sub(c[at], c[nxt])), n[at],
+                        "%s's tie at %s" % (key, tower.key))
+        runs.append((at, got.d, got.up, tower))
+        shoes.append((tower.key, got.shoe))
     lines: NodeLines = [[] for _ in c]
     chords = []
     for i in range(len(c) - 1):
