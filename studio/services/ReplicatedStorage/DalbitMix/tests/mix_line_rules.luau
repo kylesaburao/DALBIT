@@ -165,6 +165,10 @@ test("the cap starts the handover only while someone is waiting", function()
 	expect(not has(MixLineRules.tick(line, cap + 1), Kind.HandoverBegan), "an empty line must not cap a turn")
 	local joined = MixLineRules.join(line, 2, cap + 2)
 	expect(has(joined, Kind.HandoverBegan) and has(joined, Kind.CallUp), "a late joiner after the cap is called up")
+	MixLineRules.takeDecks(line, 2, cap + 3)
+	local handed = MixLineRules.onAir(line, cap + 10)
+	local ended = find(handed, Kind.TurnEnd)
+	expect(ended ~= nil and ended.outcome == Outcome.Completed, "a turn handed over at the cap ends Completed")
 	MixLineRules.setLongestTrack(line, 100)
 	expect(
 		MixLineRules.capSeconds(line) == Turns.Songs * 100 + Turns.CapExtraSeconds,
