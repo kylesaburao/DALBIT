@@ -176,7 +176,10 @@ end
 local function pipe(ctx: Ctx, character: Model, finishName: string)
 	local part = character:FindFirstChild(ctx.W.Piping.Part)
 	if part == nil or not part:IsA("BasePart") then
-		ctx.say("piping", "DalbitWork.Uniform: no " .. ctx.W.Piping.Part .. " on the character, so its rank piping is not worn")
+		ctx.say(
+			"piping",
+			"DalbitWork.Uniform: no " .. ctx.W.Piping.Part .. " on the character, so its rank piping is not worn"
+		)
 		return
 	end
 	local parent = holder(ctx, character)

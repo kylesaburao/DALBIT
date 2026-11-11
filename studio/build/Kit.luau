@@ -10680,7 +10680,12 @@ Kit.Profile = {
 	-- name of the uniform piece's piping at a rank
 	Ranks = {
 		Roles = { "Host", "Server", "Cook", "Pass", "Bartender", "Dj", "CoatCheck", "Security", "VipHost" },
-		Steps = { { Name = "NEW", At = 0 }, { Name = "CREW", At = 5 }, { Name = "SENIOR", At = 15 }, { Name = "LEAD", At = 30 } },
+		Steps = {
+			{ Name = "NEW", At = 0 },
+			{ Name = "CREW", At = 5 },
+			{ Name = "SENIOR", At = 15 },
+			{ Name = "LEAD", At = 30 },
+		},
 		UpMoon = 25,
 		UpWord = "RANK UP",
 		Piping = { SENIOR = "Brass", LEAD = "Gold" },
@@ -13334,9 +13339,8 @@ Kit.Food = {
 			                    -- a 20-character name fits the face's width at this size (tests/menulayout.luau), a wider
 			                    -- one is set smaller, still one row (FoodModels.giftCard)
 			From = "FROM",      -- the first row; the sender's name, in capitals, is the second
-			KitchenFrom = "FROM THE KITCHEN", -- the first row of the card a player's cook or bartender sends with a tray
-			                    -- for a player diner (TEAM, brief 61 item 43): set smaller when too wide for the face, as the name
-			KitchenKey = "kitchenFrom", -- the tray payload's field that carries that name (Work writes it, Food lays the card)
+			KitchenFrom = "FROM THE KITCHEN", -- a player cook's card for a player diner (TEAM): smaller if too wide
+			KitchenKey = "kitchenFrom", -- the tray payload field that carries the cook's name
 			GuiName = "GiftFrom", -- the SurfaceGui's name on each face
 		}
 		do

@@ -104,7 +104,10 @@ function WorkShifts.new(ctx: Ctx): Shifts
 			return
 		end
 		if not ctx.access.may(player, chip) then
-			ctx.say("locked:" .. player.Name, "DalbitWork.WorkShifts: " .. player.Name .. " may not take the locked chip " .. chip.id)
+			ctx.say(
+				"locked:" .. player.Name,
+				"DalbitWork.WorkShifts: " .. player.Name .. " may not take the locked chip " .. chip.id
+			)
 			WorkState.say(state, player, nil)
 			return
 		end

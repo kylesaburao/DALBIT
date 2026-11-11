@@ -16,11 +16,12 @@
 -- Types: Read, Api, Kit, Ctx, Access.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ProfileApi = require("../DalbitProfile/ProfileApi")
 local ProfileLocks = require(ReplicatedStorage.DalbitProfile.ProfileLocks)
 local ProfileRanks = require(ReplicatedStorage.DalbitProfile.ProfileRanks)
 local WorkLocks = require(ReplicatedStorage.DalbitWork.WorkLocks)
 
-export type Read = { roles: { string }, ranks: { [string]: ProfileRanks.Rank } }
+export type Read = ProfileApi.Read
 export type Api = { read: (player: Player) -> Read? }
 export type Kit = {
 	Profile: { RoleLocks: ProfileLocks.Config, Ranks: ProfileRanks.Config },
@@ -64,7 +65,10 @@ function WorkAccess.new(ctx: Ctx): Access
 		end
 		local read = access.read(player)
 		if read == nil then
-			ctx.say("may:" .. player.Name, "DalbitWork.WorkAccess: " .. player.Name .. " has no profile yet, so " .. chip.id .. " stays locked")
+			ctx.say(
+				"may:" .. player.Name,
+				"DalbitWork.WorkAccess: " .. player.Name .. " has no profile yet, so " .. chip.id .. " stays locked"
+			)
 			return false
 		end
 		return table.find(read.roles, role) ~= nil

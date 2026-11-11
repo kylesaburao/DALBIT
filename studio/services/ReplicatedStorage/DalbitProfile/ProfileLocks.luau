@@ -12,14 +12,19 @@
 --                                          profile's { unlocked, passes, shifts } as the view has them, and whether it is STAFF
 --   locks.unlock(session, key, R) -> (boolean, any)   spend the lock's MOON to open it: a ledger entry of Kind.Unlock that
 --                                          the merge refuses (as a purchase) when the stored balance can't cover it; (true,
---                                          entry), or (false, why): "lock" (no such key), "owned" (opened already, or its
---                                          pass is held), "loaded" (the stored balance is not known yet), "balance"
+--                                          entry), or (false, why), why one of ProfileLocks.Why: Lock (no such key), Owned
+--                                          (opened already, or its pass is held), Loaded (the stored balance is not known
+--                                          yet), Balance
+--   ProfileLocks.Why                       the refusals' names
 -- Types: Lock, Config, Held, Locks. Offline test: tests/locks.luau.
 -- ModuleScript at ReplicatedStorage.DalbitProfile.ProfileLocks. Mirror of
 -- studio/services/ReplicatedStorage/DalbitProfile/ProfileLocks.luau.
 local ProfileKinds = require("./ProfileKinds")
 
 local ProfileLocks = {}
+
+ProfileLocks.Why = table.freeze({ Lock = "lock", Owned = "owned", Loaded = "loaded", Balance = "balance" })
+local Why = ProfileLocks.Why
 
 export type Lock = { Moon: number, Roles: { string } }
 export type Config = { [string]: Lock }
@@ -69,17 +74,17 @@ function ProfileLocks.new(cfg: Config, Rules: any?): Locks
 	function locks.unlock(session: any, key: string, R: any): (boolean, any)
 		local lock = cfg[key]
 		if lock == nil or Rules == nil then
-			return false, "lock"
+			return false, Why.Lock
 		end
 		local v = Rules.view(session, R)
 		if v.unlocked[key] ~= nil or v.passes[key] ~= nil then
-			return false, "owned"
+			return false, Why.Owned
 		end
 		if not session.ledger.loaded then
-			return false, "loaded"
+			return false, Why.Loaded
 		end
 		if v.balance < lock.Moon then
-			return false, "balance"
+			return false, Why.Balance
 		end
 		return Rules.record(session, ProfileKinds.Kind.Unlock, { unlock = key, price = lock.Moon })
 	end

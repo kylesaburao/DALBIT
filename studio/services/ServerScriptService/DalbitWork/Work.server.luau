@@ -72,9 +72,8 @@ local MenuData = require(ReplicatedStorage:WaitForChild(WorkPaths.Food):WaitForC
 local ProfileParts =
 	require(ReplicatedStorage:WaitForChild(WorkPaths.Profile):WaitForChild(WorkPaths.ProfileParts)) :: ProfilePartsT
 
-local ProfileApi = require(
-	ServerScriptService:WaitForChild(WorkPaths.ProfileServer):WaitForChild(WorkPaths.ProfileApi)
-) :: ProfileApiT
+local ProfileApi =
+	require(ServerScriptService:WaitForChild(WorkPaths.ProfileServer):WaitForChild(WorkPaths.ProfileApi)) :: ProfileApiT
 
 local W = WorkConfig.build(Kit :: WorkConfig.KitView, Plan)
 local chips, leftOut = WorkRules.chips(W, Kit.Npc.Staff)

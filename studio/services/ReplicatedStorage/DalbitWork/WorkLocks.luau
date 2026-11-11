@@ -12,9 +12,11 @@
 -- Types: Chip, Lock, Pass, Row. Offline test: tests/locks.luau.
 -- ModuleScript at ReplicatedStorage.DalbitWork.WorkLocks. Mirror of
 -- studio/services/ReplicatedStorage/DalbitWork/WorkLocks.luau.
+local WorkConfig = require("./WorkConfig")
+
 local WorkLocks = {}
 
-export type Chip = { id: string, role: string? }
+export type Chip = WorkConfig.Chip
 export type Lock = { Moon: number, Roles: { string } }
 export type Pass = { Robux: number, Id: number? }
 export type Row = { key: string, moon: number, robux: number, pass: boolean }

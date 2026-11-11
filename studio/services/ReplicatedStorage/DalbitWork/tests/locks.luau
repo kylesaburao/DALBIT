@@ -63,8 +63,13 @@ test("chipLocks: a role the profile opens is not locked; no profile (nil) locks 
 end)
 
 test("rows: one row for each lock covering a locked chip, in the given order, with the pass's availability", function()
-	local locks = { Bartender = { Moon = 1000, Roles = { "Bartender" } }, Chef = { Moon = 1500, Roles = { "Cook", "Pass" } }, Dj = { Moon = 2500, Roles = { "Dj" } } }
-	local passes = { Bartender = { Robux = 149, Id = 5 }, Chef = { Robux = 199, Id = nil }, Dj = { Robux = 299, Id = 7 } }
+	local locks = {
+		Bartender = { Moon = 1000, Roles = { "Bartender" } },
+		Chef = { Moon = 1500, Roles = { "Cook", "Pass" } },
+		Dj = { Moon = 2500, Roles = { "Dj" } },
+	}
+	local passes =
+		{ Bartender = { Robux = 149, Id = 5 }, Chef = { Robux = 199, Id = nil }, Dj = { Robux = 299, Id = 7 } }
 	local order = { "Bartender", "Chef", "Dj" }
 	local rows = WorkLocks.rows({ Cook = "Chef", Pass = "Chef", Eclipse = "Dj" }, locks, passes, order)
 	eq(#rows, 2, "Chef once for Cook and Pass, and Dj")
@@ -90,35 +95,38 @@ test("piping: a band wider than the part by Grow each side, Height tall, Rise ov
 	eq(WorkPiping.pipes({}), false, "a headset or parts only has nothing to pipe")
 end)
 
-test("Kit: each lock's roles are the WORK chips' roles, a free role is under no lock, and every lock has a pass", function()
-	local W = WorkConfig.build(Kit, Plan)
-	local chips = WorkRules.chips(W, Kit.Npc.Staff)
-	local chipRoles: { [string]: boolean } = {}
-	for _, c in chips do
-		if c.role ~= nil then
-			chipRoles[c.role] = true
+test(
+	"Kit: each lock's roles are the WORK chips' roles, a free role is under no lock, and every lock has a pass",
+	function()
+		local W = WorkConfig.build(Kit, Plan)
+		local chips = WorkRules.chips(W, Kit.Npc.Staff)
+		local chipRoles: { [string]: boolean } = {}
+		for _, c in chips do
+			if c.role ~= nil then
+				chipRoles[c.role] = true
+			end
+		end
+		local covered: { [string]: string } = {}
+		for key, lock in Kit.Profile.RoleLocks do
+			eq(Kit.Store.Passes[key] ~= nil, true, key .. ": a pass of the same key")
+			for _, role in lock.Roles do
+				eq(chipRoles[role], true, role .. ": a WORK chip has it")
+				eq(covered[role], nil, role .. ": under one lock only")
+				covered[role] = key
+			end
+		end
+		for _, free in { "Host", "Server", "CoatCheck", "Security", "VipHost" } do
+			eq(covered[free], nil, free .. " is free")
+		end
+		eq(W.Piping.Part ~= nil and W.Piping.Height > 0 and W.Piping.Grow > 0, true, "the piping config")
+		for _, step in Kit.Profile.Ranks.Steps do
+			local finish = Kit.Profile.Ranks.Piping[step.Name]
+			if finish ~= nil then
+				eq(Kit.Profile.Finish[finish] ~= nil, true, step.Name .. ": its finish is Kit.Profile.Finish's")
+			end
 		end
 	end
-	local covered: { [string]: string } = {}
-	for key, lock in Kit.Profile.RoleLocks do
-		eq(Kit.Store.Passes[key] ~= nil, true, key .. ": a pass of the same key")
-		for _, role in lock.Roles do
-			eq(chipRoles[role], true, role .. ": a WORK chip has it")
-			eq(covered[role], nil, role .. ": under one lock only")
-			covered[role] = key
-		end
-	end
-	for _, free in { "Host", "Server", "CoatCheck", "Security", "VipHost" } do
-		eq(covered[free], nil, free .. " is free")
-	end
-	eq(W.Piping.Part ~= nil and W.Piping.Height > 0 and W.Piping.Grow > 0, true, "the piping config")
-	for _, step in Kit.Profile.Ranks.Steps do
-		local finish = Kit.Profile.Ranks.Piping[step.Name]
-		if finish ~= nil then
-			eq(Kit.Profile.Finish[finish] ~= nil, true, step.Name .. ": its finish is Kit.Profile.Finish's")
-		end
-	end
-end)
+)
 
 test("the shift event's path is the work config's folder and event", function()
 	local W = WorkConfig.build(Kit, Plan)
