@@ -1,7 +1,7 @@
 # The Rust tooling workspace (brief 62, docs/ops/rules.md "Tooling is Rust"). One crate per tool; README.md lists them.
 [workspace]
 resolver = "3"
-members = ["cache", "checks", "common", "geom", "graph", "keepout", "kit", "luaupage", "mjob", "mstatus", "planar", "poly", "pyrandom", "spatial"]
+members = ["cache", "checks", "common", "geom", "graph", "keepout", "kit", "luaupage", "mjob", "mstatus", "planar", "poly", "pyrandom", "seoul-core", "spatial"]
 
 [workspace.package]
 edition = "2024"
@@ -15,6 +15,8 @@ serde = { version = "1", features = ["derive"] }
 postcard = { version = "1", default-features = false, features = ["alloc"] }
 # SIGTERM and SIGINT as a flag through a safe API (mjob's stop; it uses unsafe inside, our code doesn't).
 signal-hook = { version = "0.4.6", default-features = false }
+# JSON for the Seoul archive's ndjson lines and scene files (seoul-core); raw_value keeps each scene constant's text.
+serde_json = { version = "1", features = ["raw_value"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
