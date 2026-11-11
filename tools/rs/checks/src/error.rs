@@ -22,6 +22,14 @@ pub enum Error {
         reason: &'static str,
     },
     /// A message or note that holds a line break, which would split its line.
+    /// Caller text (a note, a message or an element id) holding [`crate::FAIL_WORD`] or [`crate::WARN_WORD`], which
+    /// only a failure's or a warning's own line may hold.
+    ReservedWord {
+        /// The text given.
+        text: String,
+        /// The word it holds.
+        word: &'static str,
+    },
     MultiLine {
         /// The text given.
         text: String,
@@ -73,6 +81,7 @@ impl fmt::Display for Error {
             Self::CheckId { id, reason } => write!(f, "check id {id:?}: {reason}"),
             Self::ElementId { id, reason } => write!(f, "element id {id:?}: {reason}"),
             Self::MultiLine { text } => write!(f, "line text holds a line break: {text:?}"),
+            Self::ReservedWord { text, word } => write!(f, "line text holds the reserved word {word}: {text:?}"),
             Self::Table { line, problem } => write!(f, "tier table line {line}: {problem}"),
             Self::Read { path, source } => write!(f, "tier table {}: {source}", path.display()),
         }

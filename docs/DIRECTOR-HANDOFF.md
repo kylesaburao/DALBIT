@@ -24,6 +24,12 @@ holds NEEDLE, the roof and the Stadium.
   x -70, suite fixes) regenerates alone, then lands, then I release its Towers turn (writer gates only, no separate Play:
   the user checks). b3 lands roof_accepted, the split and ribfill. Main's remaining red suites: b2's and b3's fix lists.
   Check review settled (docs/detail-notes/62/check-review*.md); SKY GATE's skin hole waits for the Rust roof.**
+- **The user, 2026-11-11 evening: "Stop before starting 'Queued after that'. No additional work for roblox builds, finish
+  up what is mentioned for this session now."** This session finishes only: the regeneration and "regen clear"; b2's
+  second-pass landing and its Towers turn if pages changed; towerfix2's regeneration, landing and Towers turn; b3's
+  split and ribfill (and their Roof turn) and its four main-green fixes; my g2-musicdj landing; b4's trap, mwait, fast
+  gate, Rust which_suites and hold file (kit finishes; no seoul-core). Not started: tower interiors, the Rust seoul
+  rewrite, anything else queued below.
 - **Evening, after compaction:** b3 replaced (old one past 400k): the new b3 runs from docs/builders/b3.md (3368dbdfa);
   roof_accepted landed 4e6daaddb (seoul_roof_test skipped: the 1800 s cap); next the split 7a02f7f8, then ribfill with
   its 13 new deck x skin pairs fixed at source (no raised accepted count). b2 (430k) writes its replacement record while

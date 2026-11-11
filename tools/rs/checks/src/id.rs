@@ -55,8 +55,9 @@ impl fmt::Display for CheckId {
     }
 }
 
-/// The id of the element a check looked at, for example `tool.section.kind.key`: non-empty, with no whitespace and
-/// none of [`ELEMENT_ID_FORBIDDEN`]. Its form is otherwise the generator's.
+/// The id of the element a check looked at, for example `tool.section.kind.key`: non-empty, with no whitespace, none
+/// of [`ELEMENT_ID_FORBIDDEN`] and no reserved word ([`crate::RESERVED_WORDS`]). Its form is otherwise the
+/// generator's.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ElementId(String);
 
@@ -75,6 +76,9 @@ impl ElementId {
         }
         if id.chars().any(|c| ELEMENT_ID_FORBIDDEN.contains(c)) {
             return Err(invalid("holds '#' or ':'"));
+        }
+        if crate::outcome::reserved_in(id).is_some() {
+            return Err(invalid("holds a reserved word (FAIL or WARN)"));
         }
         Ok(Self(id.to_string()))
     }

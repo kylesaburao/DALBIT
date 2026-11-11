@@ -179,9 +179,16 @@ fn tile_inputs_are_the_touching_producers_sorted() {
 }
 
 #[test]
-fn the_code_hash_covers_this_crate_and_the_cache_crate() {
+fn the_code_hash_covers_this_crate_the_cache_crate_and_the_lock() {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     let dirs = [manifest.join("src"), manifest.join("../cache/src")];
-    assert_eq!(code_fingerprint().unwrap(), cache::code_hash(&dirs).unwrap());
+    let lock = manifest.join(cache::WORKSPACE_LOCK);
+    let expected = cache::code_hash_with_files(&dirs, &[(cache::CARGO_LOCK, &lock)]).unwrap();
+    assert_eq!(code_fingerprint().unwrap(), expected);
+    assert_ne!(
+        expected,
+        cache::code_hash(&dirs).unwrap(),
+        "the workspace's Cargo.lock is in it"
+    );
     let _ = InputId::from(src("test.s"));
 }
