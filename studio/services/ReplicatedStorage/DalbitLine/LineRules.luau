@@ -5,6 +5,8 @@
 --
 --   LineRules.isTimed(step)                          the step is judged (plain taps carry no mark)
 --   LineRules.holdMark(step, held)                   Mark? for SIMMER, STEAM, BREW; nil when released too early (cancel)
+--   LineRules.holdOf(step)                           the step's LineConfig.HoldBand; nil when the step is not held
+--   LineRules.holdCap(step)                          the band's capTo (seconds the prompt completes on its own); nil when not held
 --   LineRules.flipConfig(cookSeconds)                the grill Config of FLIP's one-sided class
 --   LineRules.flipMark(fryAt, flipAt, cookSeconds)   Mark from the FRY to FLIP gap against that class's stages
 --   LineRules.pieceMark(piece, now, cfg)             Mark of a grill piece taken off at now (TABLESIDE GRILL's take): PERFECT
@@ -43,6 +45,18 @@ function LineRules.points(mark: Mark): number
 		error("LineRules.points: unknown mark " .. tostring(mark), 2)
 	end
 	return p
+end
+
+function LineRules.holdOf(step: string): LineConfig.HoldBand?
+	return LineConfig.Holds[step]
+end
+
+function LineRules.holdCap(step: string): number?
+	local band = LineConfig.Holds[step]
+	if band == nil then
+		return nil
+	end
+	return band.capTo
 end
 
 function LineRules.holdMark(step: string, held: number): Mark?

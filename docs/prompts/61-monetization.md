@@ -407,3 +407,11 @@ is on main.
     a good mix pays the JOB to both; the turn and the vote cover the pair.
 73. The user: "Use an opus agent to elaborate out the entire gameplay workflow first." The gameplay director has an Opus
     agent write out the whole player DJ workflow; it comes back to the user in chat before any build.
+
+## The gameplay director's decisions on THE LINE (2026-11-11; invisible matters, the user may overrule)
+
+74. **Held steps finish on their own** at amberTo plus one more amber band (SIMMER 6.2 s, STEAM 5.7 s, BREW 7.2 s). A
+    full hold grades PLAIN and still completes, which is the design's "red after". Not chosen: capping at amberTo, so a
+    hold could never grade PLAIN.
+75. **Ring taps allow for ping**: PLATE, ASSEMBLE and SCOOP are judged at the server arrival minus half the player's
+    network ping, so a laggy player isn't graded late. Not chosen: arrival time only.

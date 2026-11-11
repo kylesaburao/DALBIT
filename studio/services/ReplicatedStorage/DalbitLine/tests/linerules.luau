@@ -208,6 +208,24 @@ test("rush update reads the rail through the dep and chimes only on the rise", f
 	eq(rose, false, "no chime on fall")
 end)
 
+test("holdOf and holdCap: held steps give their band, others nil", function()
+	for step, band in LineConfig.Holds do
+		eq(LineRules.holdOf(step), band, "holdOf " .. step)
+		eq(LineRules.holdCap(step), band.capTo, "holdCap " .. step)
+	end
+	local PLAIN_TAP = "PlainTap" -- a step the config does not list: this test's own name
+	for _, step in { Step.Flip, Step.Plate, PLAIN_TAP } do
+		eq(LineRules.holdOf(step), nil, "holdOf " .. step)
+		eq(LineRules.holdCap(step), nil, "holdCap " .. step)
+	end
+end)
+
+test("every hold's capTo is past amberTo so PLAIN is reachable", function()
+	for step, band in LineConfig.Holds do
+		eq(band.capTo > band.amberTo, true, "capTo past amberTo " .. step)
+	end
+end)
+
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))
