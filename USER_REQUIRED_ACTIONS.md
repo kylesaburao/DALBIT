@@ -43,11 +43,15 @@ Brief 61 animations (for mb1, the premium line): `ServerStorage.DalbitAnims.prem
 main 1d4e109d). Save each to Roblox under its own name and send m1 the three ids by name: SkyStep, Float,
 FireworkCheers.
 
+
 ## Coming (not ready yet)
 
 - Brief 61 role passes (BARTENDER PASS 149, CHEF PASS 199, DJ PASS 299): wait for the strategy proposal's answers
   (item 39), which may change them.
 - Brief 61 icons for every pass and product: once a test place is open for the renders.
+- Brief 61 cosmetic meshes, all batches together (the user, 2026-11-10: "Don't tell me to upload until everywhere is
+  ready"): the VIP set (`uploads/cosmetics-vip`), the premium line with the MOON HALO add-on (`uploads/cosmetics-premium`)
+  are exported; the 4 new items and the existing shop are being modelled. One upload request when every batch is exported.
 
 ## Done
 

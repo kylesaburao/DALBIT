@@ -47,7 +47,7 @@ local function load(src, name)
 		},
 		Enum = enumProxy("Enum"),
 		Vector3 = { new = vector },
-	}, { __index = _G })
+	}, { __index = getfenv() })
 	local f = assert(loadstring(src, name))
 	setfenv(f, env)
 	return f()
@@ -332,12 +332,20 @@ test("each core UI type comes back as it was", function()
 end)
 
 -- ---------------------------------------------------------------- Kit.PhotoMode as published
-test("every entry publishes as an attribute (a number, string, boolean or Color3)", function()
-	for name, v in M do
-		local t = type(v)
-		local colour = t == "table" and v.R ~= nil and v.G ~= nil and v.B ~= nil -- the shim's Color3
-		truthy(t == "number" or t == "string" or t == "boolean" or colour, name .. " is a " .. t)
+test("every entry publishes as an attribute, a table as a child Configuration", function()
+	-- PhotoMode.server publishes a table value (Filters, Frames) as a child Configuration of its entries, recursively
+	local function walk(entries, path: string)
+		for name, v in entries do
+			local t = type(v)
+			local colour = t == "table" and v.R ~= nil and v.G ~= nil and v.B ~= nil -- the shim's Color3
+			if t == "table" and not colour then
+				walk(v, path .. name .. ".")
+			else
+				truthy(t == "number" or t == "string" or t == "boolean" or colour, path .. name .. " is a " .. t)
+			end
+		end
 	end
+	walk(M, "")
 end)
 
 test("the overlay's text reads on a phone and its plate hides the scene", function()
@@ -458,6 +466,7 @@ test("the top plate is as tall as its content: padding, controls, a rule and two
 		lineGap = M.RowGap,
 		keyCap = M.KeyCapSize,
 		label = M.LabelHeight,
+		extraRows = 0, -- the extras' rows are photo_extras.luau's
 	}
 	local lines = PhotoRules.hints(M.KeysHint, MARKS)
 	truthy(#lines == 2, "the keyboard's hint has two lines")
