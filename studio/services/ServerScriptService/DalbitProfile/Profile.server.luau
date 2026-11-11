@@ -43,6 +43,8 @@
 -- Script (RunContext Legacy) at ServerScriptService.DalbitProfile.Profile. Mirror of
 -- studio/services/ServerScriptService/DalbitProfile/Profile.server.luau in the project folder.
 local BadgeService = game:GetService("BadgeService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local PolicyService = game:GetService("PolicyService")
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -59,6 +61,7 @@ local NAME = table.freeze({
 	Areas = "ProfileAreas",
 	Parts = "ProfileParts",
 	Flair = "ProfileFlair",
+	StoreRules = "StoreRules",
 	Head = "Head",
 })
 local build = ServerStorage:WaitForChild(NAME.Build)
@@ -77,6 +80,7 @@ local ProfileRules = require(folder:WaitForChild(NAME.Rules))
 local ProfileAreas = require(folder:WaitForChild(NAME.Areas))
 local ProfileParts = require(folder:WaitForChild(NAME.Parts))
 local ProfileFlair = require(folder:WaitForChild(NAME.Flair))
+local StoreRules = require(folder:WaitForChild(NAME.StoreRules))
 local ProfileSaves = require("./ProfileSaves")
 local ProfileRequests = require("./ProfileRequests")
 local ProfileState = require("./ProfileState")
@@ -85,6 +89,7 @@ local ProfileLook = require("./ProfileLook")
 local ProfileView = require("./ProfileView")
 local ProfileWatch = require("./ProfileWatch")
 local ProfileHooks = require("./ProfileHooks")
+local Store = require("./Store")
 local ProfileAreaRun = require("./ProfileAreaRun")
 local Limiter = require(ReplicatedStorage.DalbitShared.Limiter)
 local Scope = require(ReplicatedStorage.DalbitShared.Scope)
@@ -97,7 +102,8 @@ local H = K.Hooks
 
 -- the star roster (builder4's Kit.Celeb.Stars), empty until it lands: no card or star grant holds without it
 local stars = Kit.Celeb and Kit.Celeb.Stars or nil
-local R = ProfileRules.new(K, Catalogue, stars)
+local storeRules = StoreRules.new(Kit.Store)
+local R = ProfileRules.new(K, Catalogue, stars, Kit.Store.VipPass)
 
 local clubMin, clubMax = Kit.clubBox()
 local umbraMin, umbraMax = Kit.umbraBox()
@@ -156,6 +162,7 @@ local function keyOf(player: Player): string
 end
 
 local STAFF = Kit.Atmosphere.Staff.attribute
+local PASS_ATTRIBUTE = Kit.Store.PassAttributePrefix
 local function isStaff(player: Player): boolean
 	return player:GetAttribute(STAFF) == true
 end
@@ -200,6 +207,9 @@ local function applyPublic(player: Player, s, v)
 	end
 	look.showTitle(player, s)
 	player:SetAttribute(C.UmbraAttribute, v.umbra ~= nil)
+	for _, key in storeRules.passKeys() do
+		player:SetAttribute(PASS_ATTRIBUTE .. key, v.passes[key] ~= nil) -- the held passes, for the other systems
+	end
 	local set, key = look.flairOf(v)
 	if Setting and key ~= s.flairKey then
 		s.flairKey = key
@@ -217,7 +227,7 @@ local viewDeps: ProfileView.Deps = {
 	Catalogue = Catalogue,
 	Rules = ProfileRules,
 	R = R,
-	passKeys = {},
+	passKeys = storeRules.passKeys(),
 }
 
 local function publish(player: Player, s)
@@ -287,6 +297,135 @@ local function changed(player: Player, s)
 	schedule(player, s, K.SaveDelay)
 	publish(player, s)
 end
+
+-- ---------------------------------------------------------------- the Robux store
+
+-- the Player of a UserId whose profile is loaded here, with its state: nil while it loads, after a failed load or on leaving
+local function liveState(userId: number)
+	local player = Players:GetPlayerByUserId(userId)
+	local s = if player ~= nil then states[player] else nil
+	if player == nil or s == nil or not s.ready or s.leaving or not s.session.ledger.loaded then
+		return nil, nil
+	end
+	return player, s
+end
+
+local NO_STORE = "no DataStore"
+local EVENT_ITEM, EVENT_MOON = "Item", "Moon" -- Store's notify kinds (StoreTypes.Event)
+local disconnects = {}
+local robux = Store.new({
+	cfg = Kit.Store,
+	rules = storeRules,
+	Rules = ProfileRules,
+	R = R,
+	market = {
+		userOwnsPass = function(userId, passId)
+			return MarketplaceService:UserOwnsGamePassAsync(userId, passId)
+		end,
+		promptProduct = function(player, productId)
+			MarketplaceService:PromptProductPurchase(player, productId)
+		end,
+		promptPass = function(player, passId)
+			MarketplaceService:PromptGamePassPurchase(player, passId)
+		end,
+		onPassFinished = function(cb)
+			local conn = MarketplaceService.PromptGamePassPurchaseFinished:Connect(cb)
+			return function()
+				conn:Disconnect()
+			end
+		end,
+		onProductFinished = function(cb)
+			local conn = MarketplaceService.PromptProductPurchaseFinished:Connect(cb)
+			return function()
+				conn:Disconnect()
+			end
+		end,
+		setReceiptHandler = function(cb)
+			MarketplaceService.ProcessReceipt = cb
+		end,
+	},
+	data = {
+		get = function(key)
+			assert(store ~= nil, NO_STORE)
+			return store:GetAsync(key)
+		end,
+		update = function(key, transform)
+			assert(store ~= nil, NO_STORE)
+			return store:UpdateAsync(key, transform)
+		end,
+	},
+	sessions = {
+		live = function(userId)
+			local _, s = liveState(userId)
+			if s == nil then
+				return nil
+			end
+			return {
+				session = s.session,
+				view = function()
+					return (ProfileRules.view(s.session, R))
+				end,
+			}
+		end,
+		player = function(userId)
+			return Players:GetPlayerByUserId(userId)
+		end,
+		flush = function(userId)
+			local player, s = liveState(userId)
+			return player ~= nil and (saves.flush(player, s))
+		end,
+		changed = function(userId)
+			local player, s = liveState(userId)
+			if player ~= nil then
+				changed(player, s)
+			end
+		end,
+		notify = function(userId, event)
+			local player, s = liveState(userId)
+			if player == nil then
+				return
+			end
+			if event.kind == EVENT_ITEM and event.from ~= nil then
+				toast(player, string.format(K.GiftToast, event.from))
+			elseif event.kind == EVENT_MOON and event.moon ~= nil then
+				toast(player, string.format(K.PointsToast, event.moon, K.ToastWords.Pack))
+			end
+			publish(player, s)
+		end,
+		isStaff = function(userId)
+			local player = Players:GetPlayerByUserId(userId)
+			return player ~= nil and isStaff(player)
+		end,
+		nameOf = function(userId)
+			local player = Players:GetPlayerByUserId(userId)
+			return if player ~= nil then player.DisplayName else nil
+		end,
+		userId = function(player)
+			return player.UserId
+		end,
+	},
+	policyOf = function(userId)
+		local player = Players:GetPlayerByUserId(userId)
+		assert(player ~= nil, "player is gone")
+		return PolicyService:GetPolicyInfoForPlayerAsync(player)
+	end,
+	key = function(userId)
+		return K.KeyPrefix .. userId
+	end,
+	StoreRetry = StoreRetry,
+	wait = task.wait,
+	say = SayOnce.new(warn),
+	Decision = {
+		Granted = Enum.ProductPurchaseDecision.PurchaseGranted,
+		NotProcessedYet = Enum.ProductPurchaseDecision.NotProcessedYet,
+	},
+	disconnects = disconnects,
+})
+robux.start()
+for _, disconnect in disconnects do
+	scope:add(disconnect)
+end
+local saySkipped = SayOnce.new(warn)
 
 -- a grant rule's result: its points toasted (a rule's debit, SPILL's price, toasted as taken), the change published
 local function grant(player: Player, s, ok, e): boolean
@@ -375,6 +514,7 @@ local function join(player: Player)
 		end
 	end
 	s.ready = true
+	task.spawn(robux.join, player.UserId) -- the player's policy and passes, which ask Roblox
 	if not grant(player, s, ProfileRules.daily(s.session, now(), R)) then
 		publish(player, s)
 	end
@@ -415,6 +555,11 @@ local function giftTo(player: Player, s, id: string, userId: number, t: number)
 	end
 end
 
+-- a BuyRobux request's optional recipient: nil, or a whole number
+local function isUserId(x): boolean
+	return x == nil or (type(x) == "number" and x == math.floor(x))
+end
+
 -- the Request remote's actions, their gaps and the per-player limiter (ProfileRequests.admit); a dropped request's
 -- warning, once per reason; PlayerRemoving forgets a leaving player
 local ACTION = Kit.Profile.Actions
@@ -422,7 +567,7 @@ local requestGaps = ProfileRequests.requestGaps(ACTION, C.ServerGap)
 local requests: Limiter.Limiter<Player> = Limiter.new(requestGaps, SayOnce.new(warn))
 local sayDropped = SayOnce.new(warn)
 
-scope:add(request.OnServerEvent:Connect(function(player, action, a, b)
+scope:add(request.OnServerEvent:Connect(function(player, action, a, b, c)
 	local name = ProfileRequests.admit(action, requestGaps, function(act: string): boolean
 		return requests.allow(player, act, os.clock())
 	end, sayDropped)
@@ -447,6 +592,14 @@ scope:add(request.OnServerEvent:Connect(function(player, action, a, b)
 		end
 	elseif name == ACTION.Hold and (a == nil or type(a) == "string") then
 		hold(player, s, a)
+	elseif name == ACTION.BuyRobux and type(a) == "string" and type(b) == "string" and isUserId(c) then
+		local ok, reason = robux.buy(player.UserId, a, b, c)
+		if not ok then
+			saySkipped(
+				"BuyRobux:" .. tostring(reason),
+				"DalbitProfile: a BuyRobux request is not prompted: " .. tostring(reason)
+			)
+		end
 	end
 end))
 
@@ -600,6 +753,7 @@ end
 
 scope:add(Players.PlayerRemoving:Connect(function(player)
 	requests.forget(player)
+	robux.leave(player.UserId)
 	local s = states[player]
 	if not s then
 		return

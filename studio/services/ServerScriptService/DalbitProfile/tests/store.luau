@@ -1,0 +1,503 @@
+--!strict
+-- Offline tests for the Robux store (Store, StoreSaves, StorePolicy, StorePasses on StoreRules and ProfileRules): a fake
+-- MarketplaceService, DataStore (deep-copying in and out, so aliasing shows) and profile server. Run from the repo root:
+--     luau studio/services/ServerScriptService/DalbitProfile/tests/store.luau
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails. The values (the store's
+-- ids and prices, the profile's design values) are the tests' own. Each test names the failure it catches.
+local ProfileRules = require("../../../ReplicatedStorage/DalbitProfile/ProfileRules")
+local StoreRules = require("../../../ReplicatedStorage/DalbitProfile/StoreRules")
+local StoreRetry = require("../../../ReplicatedStorage/DalbitShared/StoreRetry")
+local Catalogue = require("../../../../build/Catalogue")
+local Store = require("../Store")
+
+local passed, failed = 0, {}
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+local function eq(actual: any, expected: any, what: string)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what, tostring(expected), tostring(actual)), 2)
+	end
+end
+local function truthy(v: any, what: string)
+	if not v then
+		error(what, 2)
+	end
+end
+
+-- ---------------------------------------------------------------- the tests' values
+local K = {
+	Version = 1,
+	DaySeconds = 86400,
+	GrantMemory = 1000,
+	Earn = {
+		Welcome = 100,
+		Meal = 20,
+		Toast = 5,
+		Job = 5,
+		Shift = 50,
+		Visit = 25,
+		Daily = 10,
+		Celeb = 15,
+		Umbra = 100,
+		Chef = 10,
+	},
+	Spend = { Spill = 5 },
+	Chef = { MinPieces = 3 },
+	Spill = { Free = 2 },
+	Meal = { MinBites = 3, AwaySeconds = 120 },
+	Shift = { MinMinutes = 15, MinJobs = 3 },
+	VisitAreas = { "HwaMain", "Umbra" },
+	Stats = { Table = { "meals" } },
+	StatGroups = { "Table" },
+	Counters = { "meals", "toasts", "nightsOut", "skyGardenNights" },
+	Best = { "toastTable" },
+}
+local CFG = {
+	Kinds = { Pass = "Pass", Pack = "Pack", Moment = "Moment", Item = "Item" },
+	PassOrder = { "Vip", "GiftItems" },
+	VipPass = "Vip",
+	GiftPass = "GiftItems",
+	MoonRate = "Moon500",
+	Retry = { Tries = 2, Gap = 1 },
+	PolicyKeys = { Gift = "IsPaidItemTradingAllowed", Buy = "IsEligibleToPurchaseCommerceProduct" },
+	Passes = {
+		Vip = { Name = "VIP", Robux = 499, Description = "d", Id = 1 },
+		GiftItems = { Name = "GIFT PASS", Robux = 99, Description = "d", Id = 2 },
+	},
+	Packs = { Moon500 = { Name = "500", Robux = 99, Moon = 500, Description = "d", Id = 11 } },
+	Moments = { Confetti = { Name = "CONFETTI", Robux = 25, Description = "d", Id = 21 } },
+	Items = {
+		jade_tongs = { Robux = 49, Description = "d", Id = 31 },
+		aurora_scarf = { Robux = 99, Description = "d", Id = 32 },
+		neon_fan = { Robux = 79, Description = "d" },
+	},
+}
+local R = ProfileRules.new(K, Catalogue, {}, CFG.VipPass)
+local rules = StoreRules.new(CFG)
+local KEY = "key"
+local DECISION = { Granted = "GRANTED", NotProcessedYet = "LATER" }
+local JADE_PRODUCT, SCARF_PRODUCT, PACK_PRODUCT, MOMENT_PRODUCT = 31, 32, 11, 21
+local BUYER, FRIEND, STRANGER = 100, 200, 300
+
+local function copy(v: any): any
+	if type(v) ~= "table" then
+		return v
+	end
+	local t = {}
+	for k, x in v do
+		t[k] = copy(x)
+	end
+	return t
+end
+
+-- ---------------------------------------------------------------- the fake world
+local function newWorld()
+	local w: any = {
+		db = {},
+		live = {},
+		failUpdates = 0,
+		failGets = 0,
+		failFlushes = 0,
+		passOwned = {},
+		failOwns = false,
+		prompts = {},
+		notes = {},
+		said = {},
+		policy = {},
+		moments = {},
+		handler = nil,
+		finishedProduct = nil,
+		finishedPass = nil,
+	}
+	local function key(userId: number): string
+		return KEY .. userId
+	end
+	local data = {
+		get = function(k: string): any
+			if w.failGets > 0 then
+				w.failGets -= 1
+				error("get failed")
+			end
+			return copy(w.db[k])
+		end,
+		update = function(k: string, transform: (any) -> any): any
+			if w.failUpdates > 0 then
+				w.failUpdates -= 1
+				error("update failed")
+			end
+			local new = transform(copy(w.db[k]))
+			assert(new ~= nil, "transform returned nothing")
+			w.db[k] = copy(new)
+			return copy(new)
+		end,
+	}
+	-- a live player: the session loaded from the stored value (as the profile server's join does)
+	function w.join(userId: number)
+		local session = ProfileRules.session("job:" .. userId, ProfileRules.decode(copy(w.db[key(userId)]), R), true)
+		w.live[userId] = session
+		return session
+	end
+	-- a player whose load failed: a session that never loaded
+	function w.joinBlind(userId: number)
+		w.live[userId] = ProfileRules.session("job:" .. userId, nil, false)
+	end
+	local sessions = {
+		live = function(userId: number): any
+			local session = w.live[userId]
+			if session == nil or not session.ledger.loaded then
+				return nil
+			end
+			return {
+				session = session,
+				view = function()
+					return (ProfileRules.view(session, R))
+				end,
+			}
+		end,
+		player = function(userId: number): any
+			return { UserId = userId }
+		end,
+		flush = function(userId: number): boolean
+			local session = w.live[userId]
+			if w.failFlushes > 0 then
+				w.failFlushes -= 1
+				return false
+			end
+			local ledger = session.ledger
+			local covered = #ledger.entries
+			local snap =
+				{ loaded = ledger.loaded, entries = table.move(ledger.entries, 1, covered, 1, {}), equips = {} }
+			local out, _, refused = ProfileRules.merge(ProfileRules.decode(copy(w.db[key(userId)]), R), snap, R)
+			w.db[key(userId)] = copy(ProfileRules.encode(out, R))
+			ProfileRules.saved(session, out, covered, refused)
+			return true
+		end,
+		changed = function(_: number) end,
+		notify = function(userId: number, event: any)
+			table.insert(w.notes, { userId = userId, event = event })
+		end,
+		isStaff = function(_: number): boolean
+			return false
+		end,
+		nameOf = function(userId: number): string?
+			return "name" .. userId
+		end,
+		userId = function(player: any): number
+			return player.UserId
+		end,
+	}
+	local market = {
+		userOwnsPass = function(userId: number, passId: number): boolean
+			if w.failOwns then
+				error("ownership failed")
+			end
+			return w.passOwned[userId .. ":" .. passId] == true
+		end,
+		promptProduct = function(player: any, productId: number)
+			table.insert(w.prompts, { userId = player.UserId, product = productId })
+		end,
+		promptPass = function(player: any, passId: number)
+			table.insert(w.prompts, { userId = player.UserId, pass = passId })
+		end,
+		onPassFinished = function(cb: any): () -> ()
+			w.finishedPass = cb
+			return function() end
+		end,
+		onProductFinished = function(cb: any): () -> ()
+			w.finishedProduct = cb
+			return function() end
+		end,
+		setReceiptHandler = function(cb: any)
+			w.handler = cb
+		end,
+	}
+	w.store = Store.new({
+		cfg = CFG,
+		rules = rules,
+		Rules = ProfileRules,
+		R = R,
+		market = market,
+		data = data,
+		sessions = sessions,
+		policyOf = function(userId: number): { [string]: any }
+			local p = w.policy[userId]
+			if p == nil then
+				error("policy failed")
+			end
+			return p
+		end,
+		key = key,
+		StoreRetry = StoreRetry,
+		wait = function(_: number) end,
+		say = function(reason: string, message: string)
+			w.said[reason] = message
+		end,
+		Decision = DECISION,
+		momentOk = function(kind: string): (boolean, string?)
+			return w.moments[kind] ~= false, nil
+		end,
+		disconnects = {},
+	})
+	w.store.start()
+	-- the buyer's gift intent saved, as the server does before a gift prompt
+	function w.intent(buyer: number, product: number, recipient: number)
+		ProfileRules.record(
+			w.live[buyer],
+			"Intent",
+			{ intent = { product = tostring(product), recipient = recipient, from = "Giver" } }
+		)
+		assert(sessions.flush(buyer), "the intent's save")
+	end
+	function w.receipt(buyer: number, product: number, purchaseId: string): any
+		return w.handler({ PurchaseId = purchaseId, PlayerId = buyer, ProductId = product })
+	end
+	function w.stored(userId: number): any
+		return ProfileRules.decode(copy(w.db[key(userId)]), R)
+	end
+	return w
+end
+
+-- the buyer's stored balance
+local function balanceOf(w: any, userId: number): number
+	return w.stored(userId).balance
+end
+
+-- ---------------------------------------------------------------- the tests
+test("a PurchaseId delivered twice grants once (a double grant of paid MOON)", function()
+	local w = newWorld()
+	w.join(BUYER)
+	eq(w.receipt(BUYER, PACK_PRODUCT, "p1"), DECISION.Granted, "first")
+	local after = balanceOf(w, BUYER)
+	eq(w.receipt(BUYER, PACK_PRODUCT, "p1"), DECISION.Granted, "second")
+	eq(balanceOf(w, BUYER), after, "balance unchanged by the replay")
+	eq(after, K.Earn.Welcome + CFG.Packs.Moon500.Moon, "welcome plus the pack, once")
+	eq(w.stored(BUYER).earned, K.Earn.Welcome, "bought MOON is never earned")
+end)
+
+test("a failed save returns NotProcessedYet and the retry grants once (PurchaseGranted before the write)", function()
+	local w = newWorld()
+	w.join(BUYER)
+	w.failFlushes = 1
+	eq(w.receipt(BUYER, PACK_PRODUCT, "p2"), DECISION.NotProcessedYet, "the failed save")
+	eq(w.db[KEY .. BUYER], nil, "nothing stored")
+	eq(w.receipt(BUYER, PACK_PRODUCT, "p2"), DECISION.Granted, "the delivery after")
+	eq(w.receipt(BUYER, PACK_PRODUCT, "p2"), DECISION.Granted, "and again")
+	eq(balanceOf(w, BUYER), K.Earn.Welcome + CFG.Packs.Moon500.Moon, "granted once")
+end)
+
+test("a direct write that fails twice returns NotProcessedYet, then grants once (retry bounded, no double)", function()
+	local w = newWorld() -- the buyer is not in this server: a direct write
+	w.failUpdates = CFG.Retry.Tries
+	eq(w.receipt(BUYER, PACK_PRODUCT, "p3"), DECISION.NotProcessedYet, "every try failed")
+	eq(w.receipt(BUYER, PACK_PRODUCT, "p3"), DECISION.Granted, "next delivery")
+	eq(w.stored(BUYER).balance, K.Earn.Welcome + CFG.Packs.Moon500.Moon, "once")
+end)
+
+test("a gift to a recipient who left lands in their stored profile and the replay grants nothing more", function()
+	local w = newWorld()
+	w.db[KEY .. FRIEND] = ProfileRules.encode(ProfileRules.fresh(), R) -- a stored profile, the friend not here
+	w.join(BUYER)
+	w.intent(BUYER, JADE_PRODUCT, FRIEND)
+	truthy(w.live[BUYER], "buyer live")
+	eq(w.store.process({ PurchaseId = "g1", PlayerId = BUYER, ProductId = JADE_PRODUCT }), DECISION.Granted, "the gift")
+	local friend = w.stored(FRIEND)
+	truthy(friend.owned.jade_tongs, "the friend owns the item")
+	eq(friend.gifts.jade_tongs, "Giver", "the ribbon")
+	truthy(friend.receipts.g1, "the receipt in the recipient's profile")
+	local buyer = w.stored(BUYER)
+	truthy(buyer.receipts.g1, "the receipt in the buyer's profile")
+	eq(buyer.pendingGifts[tostring(JADE_PRODUCT)], nil, "the intent cleared")
+	truthy(not buyer.owned.jade_tongs, "the buyer does not get it too")
+	eq(w.receipt(BUYER, JADE_PRODUCT, "g1"), DECISION.Granted, "the replay")
+	truthy(not w.stored(BUYER).owned.jade_tongs, "the replay grants the buyer nothing (intent already gone)")
+end)
+
+test("a gift whose first write landed but whose buyer write did not replays to the recipient once", function()
+	local w = newWorld()
+	w.db[KEY .. FRIEND] = ProfileRules.encode(ProfileRules.fresh(), R)
+	w.join(BUYER)
+	w.intent(BUYER, JADE_PRODUCT, FRIEND)
+	w.failFlushes = 1 -- the buyer's write fails after the recipient's landed (the buyer is live, the friend direct)
+	eq(w.receipt(BUYER, JADE_PRODUCT, "g2"), DECISION.NotProcessedYet, "the buyer's write failed")
+	truthy(w.stored(FRIEND).owned.jade_tongs, "the recipient already has it")
+	eq(w.receipt(BUYER, JADE_PRODUCT, "g2"), DECISION.Granted, "the delivery after")
+	local friend = w.stored(FRIEND)
+	eq(friend.stats.meals, nil, "no stray stats")
+	eq(w.stored(BUYER).pendingGifts[tostring(JADE_PRODUCT)], nil, "intent cleared by the second delivery")
+	truthy(not w.stored(BUYER).owned.jade_tongs, "the buyer was not granted the gift too")
+end)
+
+test("a gift to a recipient with nothing stored credits the welcome once and keeps the receipt", function()
+	local w = newWorld()
+	w.join(BUYER)
+	w.intent(BUYER, SCARF_PRODUCT, STRANGER)
+	eq(w.db[KEY .. STRANGER], nil, "nothing stored for the stranger")
+	eq(w.receipt(BUYER, SCARF_PRODUCT, "g3"), DECISION.Granted, "the gift")
+	local p = w.stored(STRANGER)
+	truthy(p.owned.aurora_scarf, "the item")
+	eq(p.balance, K.Earn.Welcome, "the welcome MOON credited once, in that write")
+	eq(p.earned, K.Earn.Welcome, "and earned")
+	eq(w.receipt(BUYER, SCARF_PRODUCT, "g3"), DECISION.Granted, "replay")
+	eq(w.stored(STRANGER).balance, K.Earn.Welcome, "the welcome not doubled")
+end)
+
+test("an unknown, nil or Id-less product is never granted (a receipt for an id Kit.Store doesn't hold)", function()
+	local w = newWorld()
+	w.join(BUYER)
+	eq(w.receipt(BUYER, 999, "u1"), DECISION.NotProcessedYet, "unknown id")
+	eq(w.receipt(BUYER, 0, "u2"), DECISION.NotProcessedYet, "zero id")
+	truthy(w.said["product:999"], "warned")
+	eq(w.db[KEY .. BUYER], nil, "nothing stored")
+	local ok, reason = w.store.canPrompt(BUYER, "Item", "neon_fan", nil)
+	truthy(not ok and reason == Store.Reason.Unavailable, "an Id-less item is unavailable")
+	ok, reason = w.store.canPrompt(BUYER, "Item", "no_such", nil)
+	truthy(not ok and reason == Store.Reason.Unknown, "an unknown key")
+end)
+
+test("a buyer whose profile failed to load (blind session) is written to their key directly", function()
+	local w = newWorld()
+	w.joinBlind(BUYER)
+	eq(w.receipt(BUYER, PACK_PRODUCT, "b1"), DECISION.Granted, "the pack")
+	truthy(w.stored(BUYER).receipts.b1, "the receipt in the stored profile")
+	eq(w.stored(BUYER).balance, K.Earn.Welcome + CFG.Packs.Moon500.Moon, "stored balance")
+	eq(#w.live[BUYER].ledger.entries, 0, "the blind ledger is untouched")
+end)
+
+test("a gift whose recipient owns the item goes to the buyer, and as MOON when the buyer owns it too", function()
+	local w = newWorld()
+	local friend = ProfileRules.fresh()
+	friend.owned.jade_tongs = true
+	w.db[KEY .. FRIEND] = ProfileRules.encode(friend, R)
+	w.join(BUYER)
+	w.intent(BUYER, JADE_PRODUCT, FRIEND)
+	eq(w.receipt(BUYER, JADE_PRODUCT, "o1"), DECISION.Granted, "recipient owns")
+	truthy(w.stored(BUYER).owned.jade_tongs, "the buyer gets the item")
+	eq(w.stored(BUYER).gifts.jade_tongs, nil, "no ribbon on their own item")
+	-- the buyer owns it now: another gift of it falls to MOON at the Moon500 rate
+	w.intent(BUYER, JADE_PRODUCT, FRIEND)
+	local before = balanceOf(w, BUYER)
+	eq(w.receipt(BUYER, JADE_PRODUCT, "o2"), DECISION.Granted, "both own")
+	eq(balanceOf(w, BUYER) - before, rules.moonForItem("jade_tongs"), "MOON at the pack rate")
+	eq(rules.moonForItem("jade_tongs"), math.floor(500 / 99 * 49), "the rate worked by hand")
+end)
+
+test("a cancelled purchase clears the gift intent (a stale intent would send a later self-purchase away)", function()
+	local w = newWorld()
+	w.join(BUYER)
+	w.join(FRIEND)
+	w.policy[BUYER] = { IsPaidItemTradingAllowed = true }
+	w.policy[FRIEND] = { IsPaidItemTradingAllowed = true }
+	w.store.join(BUYER)
+	w.store.join(FRIEND)
+	ProfileRules.record(w.live[BUYER], "Pass", { passes = { GiftItems = true } })
+	local ok, reason = w.store.buy(BUYER, "Item", "jade_tongs", FRIEND)
+	truthy(ok, "the gift prompt: " .. tostring(reason))
+	eq(w.prompts[#w.prompts].product, JADE_PRODUCT, "prompted")
+	eq(w.stored(BUYER).pendingGifts[tostring(JADE_PRODUCT)].recipient, FRIEND, "the intent is saved before the prompt")
+	w.finishedProduct(BUYER, JADE_PRODUCT, false)
+	eq(ProfileRules.view(w.live[BUYER], R).pendingGifts[tostring(JADE_PRODUCT)], nil, "cleared on cancel")
+	-- a self purchase after a stale intent
+	w.store.buy(BUYER, "Item", "jade_tongs", FRIEND)
+	local ok2 = w.store.buy(BUYER, "Item", "jade_tongs", nil)
+	truthy(ok2, "a purchase for oneself")
+	eq(
+		ProfileRules.view(w.live[BUYER], R).pendingGifts[tostring(JADE_PRODUCT)],
+		nil,
+		"the stale intent cleared before the prompt"
+	)
+end)
+
+test("a gift prompt is refused without the gift pass, with trading off, to oneself, or for an owned item", function()
+	local w = newWorld()
+	w.join(BUYER)
+	w.join(FRIEND)
+	local function why(recipient: number?): string?
+		local _, reason = w.store.canPrompt(BUYER, "Item", "jade_tongs", recipient)
+		return reason
+	end
+	eq(why(FRIEND), Store.Reason.NoGiftPass, "no pass")
+	ProfileRules.record(w.live[BUYER], "Pass", { passes = { GiftItems = true } })
+	eq(why(FRIEND), Store.Reason.GiftOff, "policy unknown: gifting off")
+	eq(why(BUYER), Store.Reason.Self, "oneself")
+	eq(why(STRANGER), Store.Reason.NoRecipient, "not in this server")
+	w.policy[BUYER] = { IsPaidItemTradingAllowed = true }
+	w.policy[FRIEND] = { IsPaidItemTradingAllowed = true, IsEligibleToPurchaseCommerceProduct = false }
+	w.passOwned[BUYER .. ":2"] = true
+	w.store.join(BUYER)
+	w.store.join(FRIEND)
+	eq(why(FRIEND), nil, "all clear")
+	ProfileRules.record(w.live[FRIEND], "Premium", { item = "jade_tongs" })
+	eq(why(FRIEND), Store.Reason.RecipientOwns, "the recipient owns it")
+	truthy(w.store.mayBuy(BUYER) and not w.store.mayBuy(FRIEND), "the buy policy key")
+end)
+
+test("a pass ownership call that fails keeps the cached pass and warns; a success updates it", function()
+	local w = newWorld()
+	local stored = ProfileRules.fresh()
+	stored.passes.Vip = true
+	w.db[KEY .. BUYER] = ProfileRules.encode(stored, R)
+	w.join(BUYER)
+	w.failOwns = true
+	w.store.join(BUYER)
+	truthy(w.store.holds(BUYER, "Vip"), "the cached pass kept")
+	truthy(next(w.said) ~= nil, "warned")
+	w.failOwns = false
+	w.passOwned[BUYER .. ":1"] = false
+	w.passOwned[BUYER .. ":2"] = true
+	w.store.join(BUYER)
+	truthy(not w.store.holds(BUYER, "Vip"), "a refunded pass is dropped")
+	truthy(w.store.holds(BUYER, "GiftItems"), "a new pass found")
+	truthy(not w.store.staffUse(BUYER), "not staff")
+end)
+
+test("a finished pass purchase rechecks that pass", function()
+	local w = newWorld()
+	w.join(BUYER)
+	w.passOwned[BUYER .. ":1"] = true
+	w.finishedPass({ UserId = BUYER }, 1, true)
+	truthy(w.store.holds(BUYER, "Vip"), "Vip held after the purchase")
+end)
+
+test("a moment is owed, announced once, and removed by momentDone", function()
+	local w = newWorld()
+	w.join(BUYER)
+	local heard = {}
+	w.store.momentBought.connect(function(userId: number, kind: string, purchaseId: string)
+		table.insert(heard, userId .. kind .. purchaseId)
+	end)
+	eq(w.receipt(BUYER, MOMENT_PRODUCT, "m1"), DECISION.Granted, "the moment")
+	eq(w.receipt(BUYER, MOMENT_PRODUCT, "m1"), DECISION.Granted, "replayed")
+	eq(#heard, 1, "announced once")
+	eq(#w.stored(BUYER).owedMoments, 1, "owed once")
+	truthy(w.store.momentDone(BUYER, "m1"), "done")
+	eq(#w.stored(BUYER).owedMoments, 0, "removed")
+end)
+
+test(
+	"VIP set items are usable while VIP is held, owned titles stay equippable, and STAFF may use sale items",
+	function()
+		local p = ProfileRules.fresh()
+		truthy(not ProfileRules.usable(p, "title_vip", false, R), "no pass, no use")
+		p.passes.Vip = true
+		truthy(ProfileRules.usable(p, "title_vip", false, R), "VIP held")
+		p.passes.Vip = nil
+		p.owned.title_vip = true
+		truthy(ProfileRules.usable(p, "title_vip", false, R), "owned keeps it")
+		truthy(ProfileRules.usable(ProfileRules.fresh(), "title_vip", true, R), "staff")
+		local ok, why = ProfileRules.buy(ProfileRules.session("s", nil, true), "title_vip", 0, R)
+		truthy(not ok and why == "sale", "not buyable with MOON")
+	end
+)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("failed: " .. table.concat(failed, "; "))
+end

@@ -80,7 +80,7 @@ test("the gaps hold every action and nothing else", function()
 	for _ in gaps do
 		count += 1
 	end
-	eq(count, 4, "the gaps' count")
+	eq(count, 5, "the gaps' count")
 end)
 
 test("junk never reaches the limiter and is warned under its fixed reason", function()

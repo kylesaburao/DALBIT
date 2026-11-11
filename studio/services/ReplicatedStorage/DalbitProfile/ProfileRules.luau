@@ -2,7 +2,7 @@
 -- no Roblox API. Shared by the profile server (what a grant, a purchase or an equip may be; what a save writes) and the
 -- MOON panel (the stats rows, what is owned), and driven by the offline tests
 -- (studio/services/ReplicatedStorage/DalbitProfile/tests/profile.luau). Its values come in through `new` (Kit.Profile,
--- ServerStorage.DalbitBuild.Catalogue and Kit.Celeb.Stars); it requires nothing.
+-- ServerStorage.DalbitBuild.Catalogue and Kit.Celeb.Stars); it requires only ProfileStoreFields.
 --
 -- The model: a session is the value stored at load (or nil: nothing stored, or the load failed) plus this session's
 -- LEDGER of deltas: entries (each with a grant id: points earned or spent, an item gained, stat increments, a set
@@ -23,19 +23,16 @@
 -- "owned", "balance", "self", "slot", "checked", "pieces", "burnt", "free".
 -- CHEF and SPILL (brief 22 item 43, interfaces C7) are grant rules too: CHEF earns, SPILL takes MOON back as a ledger
 -- entry with a price, like a purchase, never more than the balance it sees.
--- The Robux store (brief 61; ServerScriptService.DalbitProfile.Store builds the entries through `record`) writes four more
--- stored fields, each changed only by ledger entries: `passes` (the game passes held, as the last ownership check found
--- them: { [pass key] = true }), `receipts` (the PurchaseIds granted: a set that only grows, so a receipt delivered
--- again grants nothing; kept whole because a purchase is rare and a forgotten id would grant twice), `pendingGifts`
--- (by product id: { recipient = userId }, the gift a buyer is about to pay for, one per product, the latest wins) and
--- `owedMoments` (a list of { kind, purchaseId }: the moments paid for and not yet shown). An entry with `receipt` counts
--- only when that id is not in `receipts`, and records it in the same merge; `bought` is MOON bought with Robux (added to
--- the balance, never to `earned`); `passes` { [key] = held } sets or clears passes; `intent` { product, recipient } and
--- `intentClear` (a product id) set and clear a gift intent; `owed` { kind, purchaseId } and `owedDone` (a purchaseId)
--- add and remove an owed moment. A first-ever profile written by one of these (a gift to a player who has never
--- joined) gets the welcome MOON in that same merge, as any first write does, and shows no welcome when they first join.
+-- The Robux store (brief 61; ServerScriptService.DalbitProfile.Store builds the entries through `record`) adds four stored
+-- fields, each changed only by ledger entries (ProfileStoreFields): passes, receipts, pendingGifts and owedMoments. An
+-- entry with `receipt` counts only when that id is not in `receipts`, and records it in the same merge; `bought` is MOON
+-- bought with Robux (added to the balance, never to `earned`). A first-ever profile written by one of these entries (a
+-- gift to a player who has never joined) gets the welcome MOON in that same merge, as any first write does, and shows no
+-- welcome when they first join.
 -- ModuleScript at ReplicatedStorage.DalbitProfile.ProfileRules. Mirror of
 -- studio/services/ReplicatedStorage/DalbitProfile/ProfileRules.luau in the project folder.
+local ProfileStoreFields = require("./ProfileStoreFields")
+
 local ProfileRules = {}
 
 -- the stored formats older than Kit.Profile.Version, each upgraded one step: [v] = function(raw) -> raw in format v + 1
@@ -51,9 +48,25 @@ local MINUTE = 60 -- seconds in a minute: Kit.Profile.Shift.MinMinutes against o
 
 -- the stored table's fields this format knows; any other is kept as it is (a newer server's data)
 local KNOWN = {
-	v = true, balance = true, earned = true, owned = true, gifts = true, equipped = true, stats = true, shifts = true,
-	best = true, visits = true, album = true, met = true, umbra = true, lastDaily = true, grants = true,
-	passes = true, receipts = true, pendingGifts = true, owedMoments = true,
+	v = true,
+	balance = true,
+	earned = true,
+	owned = true,
+	gifts = true,
+	equipped = true,
+	stats = true,
+	shifts = true,
+	best = true,
+	visits = true,
+	album = true,
+	met = true,
+	umbra = true,
+	lastDaily = true,
+	grants = true,
+	passes = true,
+	receipts = true,
+	pendingGifts = true,
+	owedMoments = true,
 }
 
 local function set(list)
@@ -120,9 +133,25 @@ end
 -- an empty profile: no points, nothing owned, nothing counted
 function ProfileRules.fresh()
 	return {
-		balance = 0, earned = 0, owned = {}, gifts = {}, equipped = {}, stats = {}, shifts = {}, best = {}, visits = {},
-		album = {}, met = {}, umbra = nil, lastDaily = nil, grants = {}, extra = {}, passes = {}, receipts = {},
-		pendingGifts = {}, owedMoments = {},
+		balance = 0,
+		earned = 0,
+		owned = {},
+		gifts = {},
+		equipped = {},
+		stats = {},
+		shifts = {},
+		best = {},
+		visits = {},
+		album = {},
+		met = {},
+		umbra = nil,
+		lastDaily = nil,
+		grants = {},
+		extra = {},
+		passes = {},
+		receipts = {},
+		pendingGifts = {},
+		owedMoments = {},
 	}
 end
 
@@ -145,27 +174,6 @@ local function isTrue(v)
 end
 local function isString(v)
 	return if type(v) == "string" then v else nil
-end
-
--- a gift intent { recipient = userId }, or nil
-local function intentOf(v)
-	if type(v) == "table" and count(v.recipient) ~= nil then
-		return { recipient = v.recipient }
-	end
-	return nil
-end
-
--- the owed moments in a stored value: each { kind: string, purchaseId: string }, in order
-local function momentsOf(raw)
-	local list = {}
-	if type(raw) == "table" then
-		for _, m in raw do
-			if type(m) == "table" and type(m.kind) == "string" and type(m.purchaseId) == "string" then
-				table.insert(list, { kind = m.kind, purchaseId = m.purchaseId })
-			end
-		end
-	end
-	return list
 end
 
 -- The profile in a stored value: nil when nothing is stored; a fresh profile when the value isn't a table (never a
@@ -197,10 +205,7 @@ function ProfileRules.decode(raw, R)
 	p.visits = mapOf(raw.visits, isTrue)
 	p.album = mapOf(raw.album, count)
 	p.met = mapOf(raw.met, isTrue)
-	p.passes = mapOf(raw.passes, isTrue)
-	p.receipts = mapOf(raw.receipts, isTrue)
-	p.pendingGifts = mapOf(raw.pendingGifts, intentOf)
-	p.owedMoments = momentsOf(raw.owedMoments)
+	ProfileStoreFields.decode(raw, p)
 	p.umbra = count(raw.umbra)
 	p.lastDaily = count(raw.lastDaily)
 	if type(raw.grants) == "table" then
@@ -343,11 +348,12 @@ end
 
 -- whether an entry still applies to `out` (a once-ever grant not yet there, an item not yet owned), marking it there
 local function claim(out, e): boolean
-	if (e.once and out[e.once.set][e.once.key] ~= nil)
+	if
+		(e.once and out[e.once.set][e.once.key] ~= nil)
 		or (e.day and out.lastDaily and out.lastDaily >= e.day)
 		or (e.umbra and out.umbra)
 		or (e.item and out.owned[e.item]) -- owned already (bought or given on another server meanwhile): no charge,
-	then                                  -- no ribbon
+	then -- no ribbon
 		return false
 	end
 	if e.once then
@@ -366,29 +372,6 @@ end
 -- was known (not `blind`)
 local function checked(e): boolean
 	return e.price ~= nil and (e.item ~= nil or e.gave ~= nil) and e.blind ~= true
-end
-
--- the store's fields an entry changes (see the header): passes, a gift intent, an owed moment
-local function applyStore(out, e)
-	for key, held in e.passes or {} do
-		out.passes[key] = if held then true else nil
-	end
-	if e.intent ~= nil then
-		out.pendingGifts[e.intent.product] = { recipient = e.intent.recipient }
-	end
-	if e.intentClear ~= nil then
-		out.pendingGifts[e.intentClear] = nil
-	end
-	if e.owed ~= nil then
-		table.insert(out.owedMoments, { kind = e.owed.kind, purchaseId = e.owed.purchaseId })
-	end
-	if e.owedDone ~= nil then
-		for i = #out.owedMoments, 1, -1 do
-			if out.owedMoments[i].purchaseId == e.owedDone then
-				table.remove(out.owedMoments, i)
-			end
-		end
-	end
 end
 
 -- The stored value after a session: the ledger's entries merged onto `stored` (a decoded profile, or nil when the
@@ -431,7 +414,7 @@ function ProfileRules.merge(stored, ledger, R, staff: boolean?)
 		earned += points
 		-- a refund gives MOON back, and bought MOON arrives, without earning it
 		balance += points - price + (e.refund or 0) + (e.bought or 0)
-		applyStore(out, e)
+		ProfileStoreFields.apply(out, e)
 		if e.item then
 			out.owned[e.item] = true
 			out.gifts[e.item] = e.from
@@ -715,8 +698,10 @@ function ProfileRules.job(session, ev, now: number, R)
 		return false, "stat"
 	end
 	shift.jobs += 1
-	return add(session, { id = newId(session, "job"), kind = "Job", points = R.earn.Job,
-		stats = if stat then { [stat] = 1 } else nil })
+	return add(
+		session,
+		{ id = newId(session, "job"), kind = "Job", points = R.earn.Job, stats = if stat then { [stat] = 1 } else nil }
+	)
 end
 
 -- clocking out (or the idle clock-out): SHIFT (decision 18) when clocked in MinMinutes with MinJobs jobs at least,
@@ -733,8 +718,10 @@ function ProfileRules.clockOut(session, now: number, R)
 	if shift.jobs < R.shift.MinJobs then
 		return false, "jobs"
 	end
-	return add(session, { id = newId(session, "shift"), kind = "Shift", points = R.earn.Shift,
-		shifts = { [shift.role] = 1 } })
+	return add(
+		session,
+		{ id = newId(session, "shift"), kind = "Shift", points = R.earn.Shift, shifts = { [shift.role] = 1 } }
+	)
 end
 
 -- VISIT (decision 18): each of Kit.Profile.VisitAreas once ever
@@ -745,8 +732,10 @@ function ProfileRules.visit(session, area: string, now: number, R)
 	if ProfileRules.view(session, R).visits[area] then
 		return false, "once"
 	end
-	return add(session, { id = newId(session, "visit"), kind = "Visit", points = R.earn.Visit,
-		once = { set = "visits", key = area } })
+	return add(
+		session,
+		{ id = newId(session, "visit"), kind = "Visit", points = R.earn.Visit, once = { set = "visits", key = area } }
+	)
 end
 
 -- the UTC day number of a time: turns at 00:00 UTC
@@ -786,7 +775,10 @@ function ProfileRules.card(session, star: string, now: number, R)
 	if ProfileRules.view(session, R).album[star] then
 		return false, "once"
 	end
-	return add(session, { id = newId(session, "card"), kind = "Card", once = { set = "album", key = star, value = now } })
+	return add(
+		session,
+		{ id = newId(session, "card"), kind = "Card", once = { set = "album", key = star, value = now } }
+	)
 end
 
 -- UMBRA found (decision 30): Umbra MOON once ever; the UMBRA INITIATE title follows from its rule
