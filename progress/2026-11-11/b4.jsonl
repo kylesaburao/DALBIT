@@ -19,3 +19,9 @@
 {"id":"b4:19","writer":"b4","seq":19,"t":"2026-11-11T22:56:41.341Z","task":"b4:gate-switch","kind":"note","text":"taken over by the new b4"}
 {"id":"b4:20","writer":"b4","seq":20,"t":"2026-11-11T22:56:41.357Z","task":"b4:kit-narrowing","kind":"note","text":"taken over by the new b4"}
 {"id":"b4:21","writer":"b4","seq":21,"t":"2026-11-11T22:56:41.372Z","task":"b4:run-suites-adapter","kind":"note","text":"taken over by the new b4"}
+{"id":"b4:22","writer":"b4","seq":22,"t":"2026-11-11T22:59:40.072Z","task":"land:b4-63-dashfix","kind":"done","result":"pass","sha":"be620d8d4"}
+{"id":"b4:23","writer":"b4","seq":23,"t":"2026-11-11T22:59:40.089Z","task":"b4:dash-sections","kind":"done","result":"pass","sha":"be620d8d4"}
+{"id":"b4:24","writer":"b4","seq":24,"t":"2026-11-11T22:59:40.105Z","task":"b4:gate-delete","kind":"start","owner":"b4","title":"brief62 gate switch part 2: delete the Python gate","expect_s":3600,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":95016}
+{"id":"b4:25","writer":"b4","seq":25,"t":"2026-11-11T22:59:40.121Z","task":"b4:gate-switch","kind":"done","result":"pass","sha":"be620d8d4"}
+{"id":"b4:26","writer":"b4","seq":26,"t":"2026-11-11T22:59:40.139Z","task":"b4:gate-switch","kind":"note","text":"step 4/4 continues as b4:gate-delete"}
+{"id":"b4:27","writer":"b4","seq":27,"t":"2026-11-11T23:00:14.176Z","task":"b4:gate-delete","kind":"step","stage":"start","n":1,"total":7}
