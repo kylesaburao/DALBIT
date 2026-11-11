@@ -17,10 +17,14 @@ The law (b2's ruling with b3, 2026-11-10, for a Shape; a plain Outline is a Shap
 - A chamfer face is one segment, lifted the full lift and standing proj + tip out along its whole length (its ends on
   the mitres with the main faces beside it).
 - Along each side the outer face stands `proj` out of the outline, its bottom at z and its top at z + h.
-- At distance d from the nearer vertex, under `run`, the top lifts by lift * e(d) and the face stands
+- At distance d from the nearer vertex, under `run`, the stone lifts by L = lift * e(d) and the face stands
   proj + tip * e(d) out, with the quarter-sine ease e(d) = 1 - cos(pi / 2 * (1 - d / run)): level where the lift
   starts (tangent to the straight run) and steepest at the vertex. e is 0 at d = run and 1 at the vertex.
   The distance is measured along a main face from its end vertex (a chamfer's end, or a vertex corner).
+- The lift raises the whole slab, not its top alone: the outer face keeps the height h, from z + L to z + h + L (a
+  parallelogram band along each segment), so a corner's tip is h thick with its soffit at z + lift. The underside
+  (the soffit) rises with it from the wall line, where it stays at z so the stone meets the wall with no gap behind
+  it, to the outer face's bottom at z + L: on each segment two plane triangles (soffit below).
 - A Shape's main face too short for two runs shares the room: each run is clamped to half the face (the ease runs
   over L / 2, so the lift comes down to 0 at the face's middle).
 - A plain Outline's side shorter than 2 * run (an outline whose chamfers are plain edges) follows the same law,
@@ -33,7 +37,8 @@ The law (b2's ruling with b3, 2026-11-10, for a Shape; a plain Outline is a Shap
   curves.
 - At a convex vertex both sides share one outer point on the bisector, proj + tip square out from each side (the
   mitre), lifted to z + h + lift; at a reflex vertex the shared point is proj square out from each side, at z + h.
-  The top is level across the band's depth: a station's top-inner point is at its top-outer point's height.
+  The top is level across the band's depth: a station's top-inner point is at its top-outer point's height, so the
+  stone is h + L tall at the wall line.
 
 API
     eave_ring(shape, z, h, proj, lift, run, tip, segs) -> list[EaveSegment]: the band round `shape` (a Shape or a
@@ -45,17 +50,25 @@ API
     EaveSegment: one straight segment.
         side: the outline edge index it lies along (points[side] -> points[side + 1]);
         inner: (Point2, Point2) its two ends on the outline (where it meets the wall);
-        bottom: (Point3, Point3) its outer face's bottom at its two ends (at z);
+        bottom: (Point3, Point3) its outer face's bottom at its two ends (at z + the lift there: the soffit's outer
+            edge);
         top: (Point3, Point3) its outer face's top at its two ends (z + h + the lift there);
         proj: (float, float) and lift: (float, float) the projection and lift at its two ends;
-        top_inner, bottom_inner: (Point3, Point3) the inner (wall) edge's top and bottom at its two ends;
+        top_inner, bottom_inner: (Point3, Point3) the inner (wall) edge's top and bottom at its two ends (the bottom
+            at z: the soffit's inner edge);
         normal: Point2, the outward plan normal of its outer face;
         mitre: (Point2, Point2) at each end, the joint's mitre vector (n_a + n_b) / (1 + n_a . n_b) of the two outer
             faces meeting there: an end's outer point less t * mitre lies t square inside both faces;
         level: True for a level run (no lift, projection proj at both ends): a solid prism in stone().
-        quad(end) -> (bottom-inner, bottom-outer, top-outer, top-inner) at end 0 or 1.
+        quad(end) -> (bottom-inner, bottom-outer, top-outer, top-inner) at end 0 or 1: the station's section, its
+            bottom sloping with the soffit.
         Segment k's end 1 equals segment k + 1's end 0 in inner, bottom, top, top_inner, bottom_inner and mitre.
     eave_ease(d, run) -> float: e(d) above.
+    soffit(seg) -> list[(Point3, Point3, Point3)]: the segment's underside as plane triangles (a level segment's, or a
+        flat one's, the same split of its plane quad): the quad (bottom_inner[0], bottom[0], bottom[1],
+        bottom_inner[1]) cut on a diagonal: the outer edge's triangle takes the inner point that leans its plane's
+        upward normal furthest in from the face (so the plate's edge, square to it, never leans out past the face,
+        and the triangle never lies in the face's bottom plane, level across the face's depth).
     split(seg, t) -> (EaveSegment, EaveSegment): seg cut at the share t (0 < t < 1) of its length, every field
         interpolated along its straight lines; the halves share the cut exactly, and its mitre there is straight (the
         segment's own normal). For a break in a ring at a point inside a segment.
@@ -66,11 +79,18 @@ API
         A level segment is solid: an underside plate skin thick, then each course a prism over the segment's plan quad
         (its ends on the joints: a rectangle one box, a reflex vertex's mitred end a box and a wedge).
         Any other is a closed skin `skin` thick, laid inward from its surfaces: the outer face in courses (vertical
-        slabs: a box and at most two right-triangle wedges each), the underside as one plate under the whole segment
-        (it owns the bottom arris, so the face starts `skin` above it), the top as a plate inset by `skin` from the
-        outer face on the ends' mitres (the face owns the top arris). Each end is built on a mitre: the joint's
-        (seg.mitre) where the joint turns outward, the end's station line (its outer point to its inner one) where it
-        turns inward or at a break, so a level neighbour's prism and this skin meet on one line. At an end whose
+        slabs: a box and at most two right-triangle wedges each), the underside as a plate under the whole segment
+        (soffit(seg): one slab where its quad is plane, else one per triangle), the top as a plate inset by `skin`
+        from the outer face on the ends' mitres (the face owns the top arris). Where the soffit is flat (no lift at
+        either end) the plate owns the bottom arris and the face starts `skin` above it; where it slopes up to the
+        lifted face the face owns the bottom arris (its courses start on it) and the plate's edge lies inside it,
+        except a corner prism at an end with no lift, which stands on the plate there. Where the soffit's outer
+        triangle leans out past the face (an acute bottom arris, on steep, skewed segments by a short run) the
+        segment's skin is thinned (to MIN_LEG times its plane's slope over the lean, at least ACUTE_MIN_SKIN), so
+        neither the plate nor the face stands proud of the other's surface by more than about MIN_LEG.
+        Each end is built on a mitre: the joint's (seg.mitre) where the joint turns outward, the end's station line
+        (its outer point to its inner one) where it turns inward or at a break, so a level neighbour's prism and this
+        skin meet on one line. At an end whose
         mitre's point skin in lies inside the segment (a corner) the face slab stops skin * tan(half the turn) short
         and a right-triangle prism fills it to the mitre; where that point lies past the end (a joint turning inward,
         a reflex vertex) the face slab ends square at the outer point and a right-triangle prism fills its half of the
@@ -79,7 +99,8 @@ API
         on the outline, is left to the wall.
         `gaps`: ((lo0, lo1), (hi0, hi1)) height bands of the outer face left open (the band's brass line sits in
         one); the courses fill the rest of the face. `breaks`: the ends (0, 1) where the ring breaks (no neighbour is
-        built): each is closed by an end plate, the end's quad (seg.quad) as a slab skin thick standing out of it.
+        built): each is closed by an end plate, the end's quad (seg.quad) as a slab skin thick standing out of it, with
+        a triangle beside it over the sloping soffit plate's end where that leans behind the wall line.
         Visible faces are exact; the skins lap inside the stone at their folds. ValueError for a segment too short
         for its corners' skin (the two face cuts would meet) or a break end other than 0 or 1.
     face_course(sink, piece, outer, lo, hi, normal, thickness, *, finish, meta, flags="") -> list[int]: a vertical
@@ -113,9 +134,11 @@ Quad3 = Tuple[F.Point3, F.Point3, F.Point3, F.Point3]
 QUAD = 4
 TRI = 3
 HALF = 0.5
+TOL = 1e-9                         # studs: float agreement (a quad this close to its plane is plane)
 QUARTER_TURN = math.pi / 2         # the ease's quarter sine
 RIGHT_TOL = TR.RIGHT_TOL           # legs' unit dot product at most this: square
 MIN_LEG = TR.MIN_LEG               # a wedge side under this is degenerate
+ACUTE_MIN_SKIN = 2 * MIN_LEG       # the thinnest skin an acute arris's segment takes
 SQUARE_MITRE = 2.0                 # |mitre|^2 = 2 / (1 + cos) of the faces' turn: 2 at a square corner
 STRAIGHT_TOL = TR.RIGHT_TOL        # a vertex whose unit turn (sine) is at most this is straight
 MODULE = "seoul_towerkit_eave"
@@ -279,7 +302,7 @@ def eave_ring(shape: Union[F.Shape, F.Outline], z: float, h: float, proj: float,
     def at(s: _Station) -> Quad3:
         if id(s) not in points:
             top = z + h + s.lift
-            points[id(s)] = (_at(s.inner, z), _at(s.outer, z), _at(s.outer, top), _at(s.inner, top))
+            points[id(s)] = (_at(s.inner, z), _at(s.outer, z + s.lift), _at(s.outer, top), _at(s.inner, top))
         return points[id(s)]
 
     out = []
@@ -444,6 +467,40 @@ def _courses(seg: EaveSegment, gaps: Sequence[Slice], above: float) -> list[Slic
     return out
 
 
+def _lean(a: F.Point3, b: F.Point3, c: F.Point3, normal: F.Point2) -> float:
+    """How far the upward unit normal of the plane a, b, c leans out along the plan normal (negative: in)."""
+    n = TR.unit(TR.cross(TR.sub(b, a), TR.sub(c, a)), MODULE)
+    sign = 1.0 if n[2] > 0 else -1.0
+    return sign * (n[0] * normal[0] + n[1] * normal[1])
+
+
+def soffit(seg: EaveSegment) -> list[Tuple[F.Point3, F.Point3, F.Point3]]:
+    """The underside as plane triangles (module docstring): the outer edge's triangle takes the inner point that leans
+    its plane furthest in."""
+    i0, o0, o1, i1 = seg.bottom_inner[0], seg.bottom[0], seg.bottom[1], seg.bottom_inner[1]
+    if _lean(o0, o1, i1, seg.normal) <= _lean(o0, o1, i0, seg.normal):
+        return [(o0, o1, i1), (i0, o0, i1)]
+    return [(i0, o0, o1), (i0, o1, i1)]
+
+
+def _acute_skin(seg: EaveSegment, skin: float) -> float:
+    """The skin a lifted segment is built with: `skin`, or where its soffit's outer triangle leans out past the face
+    (an acute bottom arris: steep, skewed segments by a short run), thin enough that neither the plate (square to the
+    soffit) nor the face course (level across its depth) stands proud of the other's surface by more than MIN_LEG."""
+    tri = next(t for t in soffit(seg) if seg.bottom[0] in t and seg.bottom[1] in t)
+    lean = _lean(tri[0], tri[1], tri[2], seg.normal)
+    if lean <= 0:
+        return skin
+    n = TR.unit(TR.cross(TR.sub(tri[1], tri[0]), TR.sub(tri[2], tri[0])), MODULE)
+    return min(skin, max(ACUTE_MIN_SKIN, MIN_LEG * abs(n[2]) / lean))
+
+
+def _plane_quad(q: Sequence[F.Point3]) -> bool:
+    """Whether a quad's fourth point lies in its first three's plane."""
+    n = TR.unit(TR.cross(TR.sub(q[1], q[0]), TR.sub(q[2], q[0])), MODULE)
+    return abs(TR.dot(TR.sub(q[3], q[0]), n)) <= TOL
+
+
 def _quad_at(seg: EaveSegment, z: float) -> list[F.Point3]:
     """The segment's plan quad (inner start, outer start, outer end, inner end) at height z."""
     return [_at(seg.bottom_inner[0][:2], z), _at(seg.bottom[0][:2], z), _at(seg.bottom[1][:2], z),
@@ -499,10 +556,15 @@ def _plates(sink: SK.Sink, piece: str, seg: EaveSegment, skin: float, mitres: Tu
     inset = [_add2(seg.bottom[e][:2], mitres[e], -skin) for e in (0, 1)]
     under = (seg.bottom_inner[0], seg.bottom[0], seg.bottom[1], seg.bottom_inner[1])
     top = (seg.top_inner[0], _at(inset[0], seg.top[0][2]), _at(inset[1], seg.top[1][2]), seg.top_inner[1])
+    pieces: list[Tuple[Sequence[F.Point3], float, str]] = [(top, -skin, finish)]
+    if _plane_quad(under):
+        pieces.append((under, skin, underside))
+    else:
+        pieces += [(tri, skin, underside) for tri in soffit(seg)]
     out = []
-    for quad, up, fin in ((under, skin, underside), (top, -skin, finish)):
-        c = TR.scale(TR.add(TR.add(quad[0], quad[1]), TR.add(quad[2], quad[3])), 1 / QUAD)
-        out += slab_polygon(sink, piece, quad, skin, TR.add(c, (0.0, 0.0, up)), finish=fin, meta=meta, flags=flags)
+    for poly, up, fin in pieces:
+        c = TR.scale(tuple(map(sum, zip(*poly))), 1 / len(poly))
+        out += slab_polygon(sink, piece, poly, skin, TR.add(c, (0.0, 0.0, up)), finish=fin, meta=meta, flags=flags)
     return out
 
 
@@ -528,12 +590,38 @@ def _corner(sink: SK.Sink, piece: str, seg: EaveSegment, end: int, m: F.Point2, 
 
 def _end_plate(sink: SK.Sink, piece: str, seg: EaveSegment, end: int, t: F.Point2, skin: float, finish: str,
                meta: int, flags: str) -> list[int]:
-    """A break's end plate: the end's quad (on its station line) as a slab skin thick standing out of the end."""
+    """A break's end plate: the end's quad (on its station line) as a slab skin thick standing out of the end, and
+    where the sloping soffit plate leans behind the wall line there, a triangle on the same plane over the plate's
+    end behind it (so the plate's end is never left bare beside a face in the break's plane)."""
     quad = seg.quad(end)
-    c = TR.scale(TR.add(TR.add(quad[0], quad[1]), TR.add(quad[2], quad[3])), 1 / QUAD)
     away = -skin if end == 0 else skin
-    return slab_polygon(sink, piece, quad, skin, TR.add(c, (t[0] * away, t[1] * away, 0.0)), finish=finish,
-                        meta=meta, flags=flags)
+    polys: list[Sequence[F.Point3]] = [quad]
+    behind = _behind_wall(seg, end, skin)
+    if behind is not None:
+        polys.append(behind)
+    out = []
+    for poly in polys:
+        c = TR.scale(tuple(map(sum, zip(*poly))), 1 / len(poly))
+        out += slab_polygon(sink, piece, poly, skin, TR.add(c, (t[0] * away, t[1] * away, 0.0)), finish=finish,
+                            meta=meta, flags=flags)
+    return out
+
+
+def _behind_wall(seg: EaveSegment, end: int, skin: float) -> Optional[Tuple[F.Point3, F.Point3, F.Point3]]:
+    """The end face of the soffit plate behind the wall line at an end, in the end's station plane: the triangle from
+    the inner bottom point to the plate's top corner (skin along its normal) and up the wall line to the plate's top;
+    None where the plate doesn't lean MIN_LEG behind the wall."""
+    i, o = seg.bottom_inner[end], seg.bottom[end]
+    tri = next(t for t in soffit(seg) if i in t and o in t)
+    n = TR.unit(TR.cross(TR.sub(tri[1], tri[0]), TR.sub(tri[2], tri[0])), MODULE)
+    n = n if n[2] > 0 else TR.scale(n, -1.0)
+    if -skin * (n[0] * seg.normal[0] + n[1] * seg.normal[1]) < MIN_LEG:
+        return None
+    u = TR.unit((o[0] - i[0], o[1] - i[1], 0.0), MODULE)
+    across = (-u[1], u[0], 0.0)                          # the station plane's plan normal
+    lean = TR.scale(n, skin)
+    lean = TR.sub(lean, TR.scale(across, TR.dot(lean, across)))
+    return (i, TR.add(i, lean), (i[0], i[1], i[2] + skin / n[2]))
 
 
 def stone(sink: SK.Sink, piece: str, seg: EaveSegment, *, skin: float, finish: str, underside: str, meta: int,
@@ -544,6 +632,7 @@ def stone(sink: SK.Sink, piece: str, seg: EaveSegment, *, skin: float, finish: s
             raise ValueError("%s.stone (%s %s): break end %r isn't 0 or 1" % (MODULE, piece, component, e))
     if seg.level:
         return _level(sink, piece, seg, skin, gaps, finish, underside, meta, flags)
+    skin = _acute_skin(seg, skin)
     o0, o1 = seg.bottom[0][:2], seg.bottom[1][:2]
     length = math.dist(o0, o1)
     t = ((o1[0] - o0[0]) / length, (o1[1] - o0[1]) / length)
@@ -557,13 +646,16 @@ def stone(sink: SK.Sink, piece: str, seg: EaveSegment, *, skin: float, finish: s
     outer = (_add2(o0, _sub2(o1, o0), s0), _add2(o0, _sub2(o1, o0), s1))
     fill = [skin * abs(_beyond(mitres[e], t, e)) >= MIN_LEG for e in (0, 1)]
     out = []
-    for lo, hi in _courses(seg, gaps, skin):
+    courses = _courses(seg, gaps, 0.0 if max(seg.lift) > 0 else skin)
+    for c, (lo, hi) in enumerate(courses):
         at_lo = (lo[0] + (lo[1] - lo[0]) * s0, lo[0] + (lo[1] - lo[0]) * s1)
         at_hi = (hi[0] + (hi[1] - hi[0]) * s0, hi[0] + (hi[1] - hi[0]) * s1)
         out += face_course(sink, piece, outer, at_lo, at_hi, seg.normal, skin, finish=finish, meta=meta, flags=flags)
         for e in (0, 1):
             if fill[e]:
-                low, high = max(lo[e], at_lo[e]), min(hi[e], at_hi[e])
+                # on a flat soffit's end (no lift there) the plate owns the bottom skin: the prism stands on it
+                lap = skin if c == 0 and seg.lift[e] == 0 and max(seg.lift) > 0 else 0.0
+                low, high = max(lo[e], at_lo[e]) + lap, min(hi[e], at_hi[e])
                 out += _corner(sink, piece, seg, e, mitres[e], t, skin, low, high, finish, meta, flags)
     out += _plates(sink, piece, seg, skin, mitres, finish, underside, meta, flags)
     for e in breaks:

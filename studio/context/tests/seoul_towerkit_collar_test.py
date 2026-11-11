@@ -16,9 +16,9 @@ sys.path.insert(0, str(CONTEXT / "tests"))
 import seoul_plan as P  # noqa: E402
 import seoul_rows as SR  # noqa: E402
 import seoul_stadium_dims as SD  # noqa: E402
+import seoul_towerkit_band as B  # noqa: E402
 import seoul_towerkit_band_test as BT  # noqa: E402
 import seoul_towerkit_collar as C  # noqa: E402
-import seoul_towerkit_eave as E  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
 import seoul_towerkit_sink as SK  # noqa: E402
 import seoul_towerkit_spec as SP  # noqa: E402
@@ -437,8 +437,7 @@ def check_joint():
 def check_back():
     """Catches the eave's lifted lip left open behind, above the deck (a probe just inside its inner face finds no
     stone), or standing in over the deck (a probe just inside the outer outline finds a part)."""
-    ring = E.eave_ring(OUT.outline, Z1 - V.BAND_H, V.BAND_H, V.BAND_PROUD, V.BAND_LIFT, V.BAND_LIFT_RUN, V.BAND_TIP,
-                       V.EAVE_SEGS)
+    ring = B.band_eave(OUT.outline, Z1)
     open_, over, seen = [], [], 0
     for k, seg in enumerate(ring):
         tops = [seg.top_inner[e][2] for e in (0, 1)]

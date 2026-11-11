@@ -32,9 +32,10 @@ What it builds
   diagonal sits COPLANAR_SET deeper than the first, so their faces never share a plane.
 - The head: a deck BAND_H deep from the shaft face to the outer face, its top flat at z1 (per edge a rectangle and a
   right triangle at each mitred end), walkable COLLAR_PROUD wide: the eave stands wholly outside the outer outline.
-- The eave: seoul_towerkit_eave.eave_ring round the outer outline with the band's preset (BAND_H tall, BAND_PROUD out,
+- The eave: seoul_towerkit_band.band_eave round the outer outline (the band's preset: BAND_H tall, BAND_PROUD out,
   BAND_LIFT over BAND_LIFT_RUN, BAND_TIP, EAVE_SEGS), from the head to z1 on its level runs, lifting at the convex
-  vertices and level at the reflex ones; each segment through seoul_towerkit_eave.stone (the band's skin,
+  vertices (the whole slab: its face BAND_H tall, its soffit rising from the head at the outer outline) and level at
+  the reflex ones; each segment through seoul_towerkit_eave.stone (the band's skin,
   seoul_towerkit_band.SKIN), and where its lifted lip rises above the deck a back plate SKIN thick on its inner face,
   from z1 up to the top plate. Its lip carries the band's edge (seoul_towerkit_band.edge) in `accent`.
 - Holes: each a rectangle on the outer face left open through the collar's full depth, with stone jambs PIER_W wide
@@ -790,8 +791,7 @@ def _eave_line(run: list[E.EaveSegment], closed: bool) -> list[SH.Node]:
 def _eave(sink: SK.Sink, outer: F.Outline, edges: list[_Edge], opens: list[_Open], z1: float, accent: str,
           meta: dict[str, int]) -> Tuple[list[int], list[list[SH.Node]]]:
     """The eave round the outer outline, broken over the openings that reach the top (module docstring)."""
-    ring = E.eave_ring(outer, z1 - HEAD_H, HEAD_H, V.BAND_PROUD, V.BAND_LIFT, V.BAND_LIFT_RUN, V.BAND_TIP,
-                       V.EAVE_SEGS)
+    ring = B.band_eave(outer, z1)
     runs, closed = _runs(_breaks(ring, edges, opens))
     parts: list[int] = []
     lines = []

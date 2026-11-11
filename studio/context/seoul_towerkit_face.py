@@ -10,14 +10,16 @@ The section at z is the outermost built stone: the union of the form's outlines 
 each band's eave at z, of every spec.proud solid holding z (collar, fins) and of each collar's eave at z, as plan
 polygons, not necessarily convex (SKY GATE's legs give two).
 
-The eaves (one law, seoul_towerkit_eave.eave_ring, with the band's preset: BAND_H tall, BAND_PROUD out, BAND_LIFT
-over BAND_LIFT_RUN, BAND_TIP, EAVE_SEGS):
+The eaves (one law, seoul_towerkit_band.band_eave: seoul_towerkit_eave.eave_ring with the band's preset, BAND_H tall,
+BAND_PROUD out, BAND_LIFT over BAND_LIFT_RUN, BAND_TIP, EAVE_SEGS):
 - a band (spec.bands) is a ring round the Shape at its top of each block covering its bottom (top - BAND_H), as
   seoul_towerkit_band.band builds it (a chamfer face is a corner); a collar (a spec.proud solid of kind EDGE_COLLAR)
   has a ring round its plain outer outline (the union of its outlines at max(z0, z1 - BAND_H)) from z1 - BAND_H, as
   seoul_towerkit_collar.collar builds it (each convex vertex a corner);
-- each segment holds z from its bottom up to its top line (the level top plus the lift there), its outer point at z
-  on its outer face (BAND_PROUD out on a level run, up to BAND_PROUD + BAND_TIP at a corner);
+- each segment holds z from its bottom at the wall line (the band's bottom, top - BAND_H) up to its top line (the
+  level top plus the lift there), its outer point at z on its outer face (BAND_PROUD out on a level run, up to
+  BAND_PROUD + BAND_TIP at a corner); under a lifted corner, below its outer face's bottom, the section reads that
+  projection too (the soffit's slope up to the face isn't read);
 - where every segment holds z (below the level top) the eave is the closed ring of its outer points; above it, each
   run of held segments is a polygon from its outer points back along its inner (wall) points, a segment the top line
   crosses cut there (seoul_towerkit_eave.split): only the lifted corners show, up to BAND_LIFT above the level top.
@@ -89,10 +91,11 @@ import runpy
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Optional, Sequence, Tuple, Union
+from typing import Any, Optional, Sequence, Tuple
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import seoul_towerkit_band as B  # noqa: E402
 import seoul_towerkit_eave as E  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
 import seoul_towerkit_rhythm as R  # noqa: E402
@@ -442,12 +445,6 @@ def _union(polys: list[F.Outline], owned: list[list[_Piece]]) -> list[list[_Piec
 
 
 # ---------------------------------------------------------------------------------------------------- the eaves
-def _ring(shape: Union[F.Shape, F.Outline], top: float) -> list[E.EaveSegment]:
-    """The eave round shape with its level top at top: the band's preset (seoul_towerkit_band.band, the collar's)."""
-    return E.eave_ring(shape, top - V.BAND_H, V.BAND_H, V.BAND_PROUD, V.BAND_LIFT, V.BAND_LIFT_RUN, V.BAND_TIP,
-                       V.EAVE_SEGS)
-
-
 def _eave_holds(top: float, z: float) -> bool:
     """Whether an eave with its level top at top can hold z: from its bottom up to its highest lifted tip."""
     return top - V.BAND_H <= z < top + V.BAND_LIFT
@@ -457,7 +454,7 @@ def _held(seg: E.EaveSegment, z: float) -> Optional[Span]:
     """The share (t0, t1) of seg holding z (its top line above z), or None; a share under EPS long reads as none,
     a cut within EPS of an end as the whole segment."""
     h0, h1 = seg.top[0][2], seg.top[1][2]
-    if z < seg.bottom[0][2] or (h0 <= z and h1 <= z):
+    if z < seg.bottom_inner[0][2] or (h0 <= z and h1 <= z):
         return None
     if h0 > z and h1 > z:
         return (0.0, 1.0)
@@ -518,7 +515,7 @@ def _band_eaves(spec: SP.TowerSpec, z: float) -> list[F.Outline]:
     for top in spec.bands:
         if _eave_holds(top, z):
             for bi in spec.form.blocks_at(top - V.BAND_H):
-                out += _eave_at(_ring(spec.form.blocks[bi].shape_at(top), top), z)
+                out += _eave_at(B.band_eave(spec.form.blocks[bi].shape_at(top), top), z)
     return out
 
 
@@ -530,7 +527,7 @@ def _collar_eave(solid: SP.Proud, z: float) -> list[F.Outline]:
     if len(outlines) > 1:
         loops = _union(outlines, [[_Piece(a, b, solid.kind, 0.0) for a, b in _edges(o)] for o in outlines])
         outlines = [o for o in (_corners(loop) for loop in loops) if F.signed_area(o) > 0]
-    return [p for o in outlines for p in _eave_at(_ring(o, solid.z1), z)]
+    return [p for o in outlines for p in _eave_at(B.band_eave(o, solid.z1), z)]
 
 
 # ---------------------------------------------------------------------------------------------------- the section

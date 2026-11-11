@@ -6,9 +6,9 @@ through a seoul_towerkit_sink.Sink (piece PIECE_BAND).
 Units: plan studs; z is above the street. The outline is counter-clockwise and convex, its corners square or
 wider (SKY GATE's legs are plain rectangles; the lines' bends are convex corners).
 
-What it builds, round seoul_towerkit_eave.eave_ring(shape, z - BAND_H, BAND_H, BAND_PROUD, BAND_LIFT,
-BAND_LIFT_RUN, BAND_TIP, EAVE_SEGS) (the band preset: its back face on the outline, its top z on the level runs and
-z + BAND_LIFT at each corner):
+What it builds, round band_eave(shape, z) (the band preset: its back face on the outline, its top z on the level runs
+and z + BAND_LIFT at each corner, where the whole slab lifts: the face BAND_H tall from z - BAND_H + BAND_LIFT, its
+soffit rising from the wall line at z - BAND_H):
 - the fascia, finish BAND, its underside SOFFIT: each segment through seoul_towerkit_eave.stone, a skin SKIN
   (BAND_LINE_SET) thick (so the brass line's groove walls are the skin's edges), solid on the level runs;
 - the recessed brass line (BAND_LINE): a groove BAND_LINE_H tall at the outer face's mid-height (it rises with the
@@ -17,15 +17,20 @@ z + BAND_LIFT at each corner):
 - the edge in the tower's accent metal (`accent`, seoul_towerkit_values.accent_metal): EDGE_BRONZE_H tall and
   EDGE_BRONZE_D deep on the lifted top's outer edge, its outer face in the fascia's face plane above the eave line and
   its bottom on the face's top arris;
-- the warm line (GLOW, GLOW_LINE_W across by GLOW_LINE_T, steady, GLOW_FLAGS) hanging under the underside, its outer
-  side on the face's plane below the bottom arris; every other member is COPLANAR_SET (seoul_towers_values.SET)
-  shallower top and bottom, so its laps at the joints never share a face plane with its neighbours';
+- the warm line (GLOW, GLOW_LINE_W across by GLOW_LINE_T, steady, GLOW_FLAGS) hanging under the soffit's outer edge,
+  following its slope: its centre GLOW_LINE_W / 2 in along each station line on the soffit and GLOW_LINE_T / 2 under
+  it, its section square to the soffit's outer triangle (seoul_towerkit_eave.soffit); every other member is
+  COPLANAR_SET (seoul_towers_values.SET) shallower top and bottom, so its laps at the joints never share a face plane
+  with its neighbours';
 - not the cool show line: it is returned as eave_line for seoul_towerkit_show.
 The lines run one member per segment, meeting the next on the joint (shared mitre points where the line keeps its
 offset from the face; the bronze sits square on each segment's arris), each end lengthened by its section's reach
 across the bend times tan(half the bend) so the outside of the bend closes.
 
 API
+    band_eave(shape, z) -> list[seoul_towerkit_eave.EaveSegment]: the band's eave ring round a Shape or a plain
+        Outline with its level top at z: eave_ring(shape, z - BAND_H, BAND_H, BAND_PROUD, BAND_LIFT, BAND_LIFT_RUN,
+        BAND_TIP, EAVE_SEGS), the one place the band's preset is read (the band, the collar's lip, the face query).
     band(sink, shape, z, *, accent) -> BandOut: round a seoul_towerkit_form.Shape (a chamfer face is a corner) or a
         plain Outline (each vertex a corner), seoul_towerkit_eave's law; z is the band's top on its level runs, and the
         band runs from z - BAND_H.
@@ -70,7 +75,6 @@ GLOW_FLAGS = SR.FLAG_DECOR + SR.FLAG_NO_SHADOW       # a light line: no collisio
 BRASS_ACROSS = V.BAND_LINE_H + 2 * V.BAND_LINE_SET   # the groove plus a lap behind each course
 SKIN = V.BAND_LINE_SET                               # the fascia's skin: the groove's depth, so its walls are the skin
 HALF = 0.5
-UP = (0.0, 0.0, 1.0)
 
 # A line member: its two end points and its depth direction (seoul_towers_rows.member's `up`).
 Run = Tuple[F.Point3, F.Point3, F.Point3]
@@ -86,8 +90,8 @@ def _flat(n: F.Point2) -> F.Point3:
     return (n[0], n[1], 0.0)
 
 
-def _off(p: F.Point3, n: F.Point2, k: float, dz: float = 0.0) -> F.Point3:
-    return (p[0] + n[0] * k, p[1] + n[1] * k, p[2] + dz)
+def _off(p: F.Point3, n: F.Point2, k: float) -> F.Point3:
+    return (p[0] + n[0] * k, p[1] + n[1] * k, p[2])
 
 
 def _reach(direction: F.Point3, toward: F.Point3, depth: F.Point3, w: float, d: float) -> float:
@@ -177,9 +181,23 @@ def _bronze_runs(ring: Sequence[E.EaveSegment]) -> list[Run]:
     return runs
 
 
+def _glow_point(seg: E.EaveSegment, end: int) -> F.Point3:
+    """The warm line's centre at a segment end: GLOW_LINE_W / 2 in along the station line on the soffit (square in
+    from the outer face), GLOW_LINE_T / 2 under it; neighbours share it exactly."""
+    o, i = seg.bottom[end], seg.bottom_inner[end]
+    k = V.GLOW_LINE_W * HALF / seg.proj[end]
+    return (o[0] + (i[0] - o[0]) * k, o[1] + (i[1] - o[1]) * k, o[2] + (i[2] - o[2]) * k - V.GLOW_LINE_T * HALF)
+
+
+def _soffit_up(seg: E.EaveSegment) -> F.Point3:
+    """The unit normal into the stone of the soffit's outer triangle (the warm line's depth direction)."""
+    a, b, c = next(tri for tri in E.soffit(seg) if seg.bottom[0] in tri and seg.bottom[1] in tri)
+    n = TR.unit(TR.cross(TR.sub(b, a), TR.sub(c, a)), "band")
+    return n if n[2] > 0 else TR.scale(n, -1.0)
+
+
 def _glow_runs(ring: Sequence[E.EaveSegment]) -> list[Run]:
-    return [(_off(seg.bottom[0], seg.mitre[0], -V.GLOW_LINE_W * HALF, -V.GLOW_LINE_T * HALF),
-             _off(seg.bottom[1], seg.mitre[1], -V.GLOW_LINE_W * HALF, -V.GLOW_LINE_T * HALF), UP) for seg in ring]
+    return [(_glow_point(seg, 0), _glow_point(seg, 1), _soffit_up(seg)) for seg in ring]
 
 
 def _eave_line(outline: F.Outline, ring: Sequence[E.EaveSegment]) -> Tuple[list[F.Point3], list[SH.Node]]:
@@ -197,11 +215,16 @@ def _eave_line(outline: F.Outline, ring: Sequence[E.EaveSegment]) -> Tuple[list[
     return corners, nodes + [nodes[0]]
 
 
+def band_eave(shape: Union[F.Shape, F.Outline], z: float) -> list[E.EaveSegment]:
+    """The band's eave ring with its level top at z (module docstring)."""
+    return E.eave_ring(shape, z - V.BAND_H, V.BAND_H, V.BAND_PROUD, V.BAND_LIFT, V.BAND_LIFT_RUN, V.BAND_TIP,
+                       V.EAVE_SEGS)
+
+
 def band(sink: SK.Sink, shape: Union[F.Shape, F.Outline], z: float, *, accent: str) -> BandOut:
     """The band round a Shape or a plain outline with its level top at z (module docstring)."""
     outline = shape.points if isinstance(shape, F.Shape) else tuple(shape)
-    ring = E.eave_ring(shape, z - V.BAND_H, V.BAND_H, V.BAND_PROUD, V.BAND_LIFT, V.BAND_LIFT_RUN, V.BAND_TIP,
-                       V.EAVE_SEGS)
+    ring = band_eave(shape, z)
     fascia = sink.meta(V.PIECE_BAND, COMPONENT_FASCIA)
     for seg in ring:
         E.stone(sink, V.PIECE_BAND, seg, skin=SKIN, finish=V.BAND, underside=V.SOFFIT, meta=fascia,
