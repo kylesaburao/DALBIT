@@ -226,6 +226,26 @@ show the three stone towers round the drum from the arrival, from above and NEED
   build to proceed, then we can discuss later"). The current design builds as specified; after the first whole-tower
   captures the director discusses with the user how to shift toward a modern highrise without looking like the city's
   other towers. The levers (the glass share, the pier width, the cyan lines) stay Kit values so the shift is cheap.
+- **The layered material palette** (the user: "Just going with raw concrete for the vast majority of it seems lazy",
+  then "Prep this material change" of the director's proposal). Built-in materials only; each is a named finish in
+  Kit.SeoulTowers.Finish, replacing the stone and concrete placeholders:
+  - **TowerPlinth**, the base and collar from 0 to 67: Marble, near-black 28,30,34, a slight reflectance (0.08);
+  - **TowerStone**, the main piers: Slate, near-black 38,40,46;
+  - **TowerFin**, NEEDLE's fins, GUST's pilasters, SKY GATE's legs and lintel faces: Basalt 30,31,35;
+  - **TowerBand**, the bands, eaves and roof stones: Metal, gunmetal 58,60,66;
+  - **TowerBronze**, the brackets and lattice frames: Metal, dark bronze 78,56,36;
+  - **TowerGlass**, the slot glass: Glass, smoked charcoal 40,44,50, the house glass transparency;
+  - **TowerSoffit**, undersides, soffits and service faces only: Concrete 70,72,76;
+  - **TowerJoint**, the panel joints: SmoothPlastic 14,15,17;
+  - **one accent metal per tower** (TowerAccentMetal per tower) on each eave's lifted lip, the seal's frame and the
+    finial ring: GUST titanium Metal 150,156,164; NEEDLE dark bronze Metal 110,78,46; SKY GATE brass Metal 176,140,72;
+  - unchanged: the hanji glow, the cyan lines, the seal red.
+  - **Height grading:** the plinth finish below 67, the slate body above; in each tower's top segment (GUST's block 4
+    above the junction, NEEDLE above its 2,250 roof stone and the crown tiers, SKY GATE's legs and lintel above 1,700)
+    the piers' side returns into the slots turn TowerBand metal, so the tower lightens as it rises.
+  - **Panel joints:** a recessed horizontal joint (TowerJoint, 0.4 tall, 0.3 deep) across each pier face every 40
+    studs, so the faces read as cladding; at most about 3,000 parts a tower, else every 80.
+  - The sample bay shows this palette.
 - **The seals read left to right** (the user, on a capture of NEEDLE's seal, "this doesn't seem right", then "Left to
   right"): 바늘 and 바람 read as written, 바 on the left; 하늘문 sets 하늘 on top and 문 below, centred. The glyphs are
   redrawn on a proper grid: every jamo whole and legible (늘's ㄴ, ㅡ and ㄹ distinct; ㅂ and ㅏ apart), gaps at least as
