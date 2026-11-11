@@ -56,6 +56,7 @@ While this trial runs, the director starts it on its own, without asking:
 | b4 | TestPlace4 (34876) | The ECLIPSE club | `studio/club` (club NPCs, DJs and cues, dances, the rig and lights, the DANCE HUD, glowsticks, the camera shake) |
 | b4 (from 2026-11-11) | none (offline only) | Rust tooling (brief 62) | `tools/rs/` and each Python tool it rewrites until the switch; area file `b4-rust.md` (the earlier b4's club record stays in `b4.md`) |
 | b5 | TestPlace5 (34877) | Lifts, sky, streets and display | `studio/lifts`, `studio/sky`, `studio/streets`, `studio/display` |
+| b5 (from 2026-11-11) | none (offline only) | The Rust seoul rewrite, then the other building generators (brief 62 items 3 and 5) | the `seoul` crates in `tools/rs/` and each Python generator they replace until its switch; area file `b5-rust-seoul.md` (the earlier b5's records stay in `b5.md` and `b5-lasers.md`) |
 | b6 | none (offline only) | The building code, gate tools and loose service scripts | `studio/build`, `studio/context`, `plans/`, `studio/gates`, `tools/luau`, and the unowned `studio/services` folders (Lighting, SoundService, StarterGui, StarterPack, StarterPlayer, Teams, TextChatService, `DoorWords`) |
 
 The brief 41 session (2026-11-02 to 11-03) split differently. b1 had the club show integration and the venue runner
