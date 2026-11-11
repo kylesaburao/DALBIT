@@ -110,6 +110,7 @@ Hooks.bind({
 	turn = visit.turn,
 	take = visit.take,
 	can = visit.can,
+	done = visit.pressDone,
 	finished = visit.finished,
 	stopped = visit.stopped,
 })
