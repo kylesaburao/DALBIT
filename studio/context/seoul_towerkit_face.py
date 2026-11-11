@@ -159,7 +159,7 @@ def _on_edge(p: F.Point2, outline: F.Outline) -> Optional[int]:
 # ---------------------------------------------------------------------------------------------------- the rhythm
 def _block_indices(form: F.Form, z: float) -> list[int]:
     """The blocks covering z, by the form's own covering rule (Form.shapes_at)."""
-    return [i for i, b in enumerate(form.blocks) if form._covers(b, z)]
+    return form.blocks_at(z)
 
 
 def span_at(spec: SP.TowerSpec, block_index: int, z: float) -> Span:
