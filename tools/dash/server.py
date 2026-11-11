@@ -15,6 +15,9 @@ It tails every journal every POLL_S, so a lost notify still shows within LIVE_TA
 On start it restores the snapshot and reads only the journals' new bytes; a snapshot it can't use means a fold of every
 journal from byte 0, and the state's server.snapshot says which happened and why.
 
+It also runs `mcheck flush` (flush.py: --mcheck names the binary, --flush-delay-s shortens the window for a test) and
+reads the progress branch's files every speed.SPEED_S for the speed view (speed.py: --progress names the worktree).
+
 --port 0 takes a free port. Once serving it prints LISTENING with the port, so a test can read it.
 --once folds every journal from byte 0, prints the folded state (tasks, needs_user, journals) as JSON and exits; it
 neither reads nor writes the snapshot, so it is the reference a restored state is compared with.
@@ -35,8 +38,10 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import events as ev  # noqa: E402
+import flush  # noqa: E402
 import hub as hub_mod  # noqa: E402
 import journal  # noqa: E402
+import speed  # noqa: E402
 
 HOST = "127.0.0.1"
 PORT = 34900
@@ -56,6 +61,8 @@ TYPE_JSON = "application/json"
 TYPE_HTML = "text/html; charset=utf-8"
 TYPE_SSE = "text/event-stream"
 TYPE_TEXT = "text/plain; charset=utf-8"
+PART_FLUSH = "flush"
+PART_SPEED = "speed"
 
 
 def now_text() -> str:
@@ -183,7 +190,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 class App:
     """The server's parts and its loops."""
 
-    def __init__(self, root: str, port: int) -> None:
+    def __init__(self, root: str, port: int, args: argparse.Namespace) -> None:
         self.root = root
         self.hub = hub_mod.Hub({"started": now_text(), "root": root, "snapshot": None})
         self.tail = Tail(root, self.hub)
@@ -191,11 +198,19 @@ class App:
         self.httpd = http.server.ThreadingHTTPServer((HOST, port), Handler)
         self.httpd.daemon_threads = True
         self.httpd.app = self  # type: ignore[attr-defined]
-        self.loops: list = [(POLL_S, self._tail_once)]
+        env = dict(os.environ, **{journal.ROOT_ENV: root})
+        self.flusher = flush.Flusher([args.mcheck, *flush.FLUSH_ARGS], env, root,
+                                     lambda state: self.hub.set_part(PART_FLUSH, state), args.flush_delay_s)
+        self.hub.on_event.append(self.flusher.arm)
+        self.speed = speed.SpeedReader(root, args.progress)
+        self.loops: list = [(POLL_S, self._tail_once), (speed.SPEED_S, self._speed_once)]
 
     def _tail_once(self) -> None:
         self.tail.poll()
         self.tail.snapshot()
+
+    def _speed_once(self) -> None:
+        self.hub.set_part(PART_SPEED, self.speed.read())
 
     def _loop(self, interval: float, step) -> None:
         while not self.stopping.is_set():
@@ -207,8 +222,10 @@ class App:
 
     def start(self) -> None:
         restore(self.root, self.hub)
+        self.hub.set_part(PART_FLUSH, self.flusher.state())
         self.tail.poll()
         self.tail.snapshot(force=True)
+        self.flusher.arm()
         for interval, step in self.loops:
             threading.Thread(target=self._loop, args=(interval, step), daemon=True, name=step.__name__).start()
 
@@ -218,6 +235,7 @@ class App:
             self.httpd.serve_forever(poll_interval=POLL_S)
         finally:
             self.stopping.set()
+            self.flusher.stop()
             self.tail.snapshot(force=True)
 
     def stop(self) -> None:
@@ -237,12 +255,15 @@ def main(argv: list) -> int:
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--root", help=f"the root holding status/ (default: ${journal.ROOT_ENV}, else the main checkout)")
     parser.add_argument("--once", action="store_true", help="fold every journal, print the folded state, exit")
+    parser.add_argument("--mcheck", default=flush.MCHECK, help="the mcheck binary the flush runs")
+    parser.add_argument("--flush-delay-s", type=float, default=flush.FLUSH_DELAY_S, help="the flush window (tests)")
+    parser.add_argument("--progress", help="the progress worktree (default: beside the main checkout)")
     args = parser.parse_args(argv)
     root = os.path.abspath(args.root) if args.root else journal.find_root()
     if args.once:
         print(json.dumps(once(root), indent=1, sort_keys=True))
         return 0
-    app = App(root, args.port)
+    app = App(root, args.port, args)
     app.start()
     for signum in (signal.SIGTERM, signal.SIGINT):
         signal.signal(signum, lambda *_: app.stop())
