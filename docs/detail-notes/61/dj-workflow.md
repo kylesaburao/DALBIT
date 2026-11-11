@@ -280,8 +280,8 @@ A deck with all three bands killed, or its filter shut, is therefore silent.
 
 Definitions from that level:
 - **Audible:** level above 0.1.
-- **A blend:** opens when the incoming deck becomes audible while the outgoing one is, and closes when the outgoing one goes inaudible.
-- **A cut:** the incoming deck becomes audible within 1 s of the outgoing going silent, with no overlap.
+- **A blend:** opens when the incoming deck becomes audible while the outgoing one is, and closes once the outgoing one has stayed inaudible for the hold (below).
+- **A cut:** the incoming deck becomes audible within 1 s of the outgoing going silent, with no overlap; it is raised once that has held for the hold (below).
 - **The hold:** a level change counts only once it has held for **1 s** (`Judge.HoldSeconds`). A blend closes once the outgoing deck has stayed inaudible, with the incoming audible, for the hold. A cut is raised once the incoming deck has stayed audible, and the outgoing inaudible, for the hold. A blend whose incoming deck falls back under audible for the hold is dropped with no rating. The louder deck changes once the new reading holds (at once from none). So one crossfade is one rating and one louder change, however the levels wobble around 0.1 on the way. The hold is in seconds, not beats, because a deck may have no tempo.
 - **The louder deck** the server holds is published with the state. The panel's ON AIR and the hall lights read it, so they agree with the judge.
 
@@ -302,7 +302,7 @@ Definitions from that level:
 
 1. **The DJ leaves or disconnects mid-blend.**
    - **With a guest:** the guest takes both decks.
-   - **Without one:** the louder deck becomes the house's. Its EQ, filter and loop go flat over 2 bars, and its channel and the crossfader come to it over 4 s. The other deck fades out in those 4 s. The blend is unrated, no SHIFT is paid, and the next DJ is called up. With an empty line, the house takes back at that track's end.
+   - **Without one:** the louder deck (with none, deck A while it plays, else deck B) becomes the house's. Its EQ, filter and loop go flat over 2 bars, and its channel and the crossfader come to it over 4 s. The other deck fades out in those 4 s. The blend is unrated, no SHIFT is paid, and the next DJ is called up. With an empty line, the house takes back at that track's end.
 2. **Silence.** After **4 s** (`Silence.FillSeconds`) of summed level under 0.1, the house fills: the next shuffle track loads on the silent or stopped deck and plays on air at full.
    - **A silence the DJ made:** a PAUSE, or a CUE that stops a playing deck, of a deck the hall hears gives **30 s** (`Silence.PauseGraceSeconds`, one 16-bar phrase at the hall's tempo) before any fill. Silence the DJ didn't make (a track ending, an empty deck, a pause of a deck nobody hears) keeps the 4 s. An audible moment or a fill ends the grace.
    - **While the house holds the decks** (a turn that ends with no next DJ on the decks: LEAVE DECKS, a passed vote or staff removal, as in case 1 above): a held track that runs out is filled for the house. The fill becomes the held deck, belongs to nobody and isn't rated.
