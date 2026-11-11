@@ -7,7 +7,7 @@ local LineNames = require("./LineNames")
 
 local Step, Kind = LineNames.Step, LineNames.Kind
 
-export type HoldBand = { greenFrom: number, greenTo: number, amberTo: number }
+export type HoldBand = { greenFrom: number, greenTo: number, amberTo: number, capTo: number }
 export type RingBand = { period: number, greenFrom: number, greenTo: number, amberFrom: number }
 export type FlipShares = {
 	BrowningAt: number,
@@ -39,12 +39,13 @@ local LineConfig: Config = {
 		[Step.Scoop] = Kind.Ring,
 	},
 	-- a held step's bands in seconds: released before greenFrom cancels silently, green to greenTo is PERFECT, amber to
-	-- amberTo is GOOD, later is PLAIN (it still completes). SIMMER is the user's (3.0 to 3.8, amber to 5); STEAM and
-	-- BREW are proposed
+	-- amberTo is GOOD, later is PLAIN (it still completes). capTo is the hold at which the prompt completes on its own,
+	-- the end of the PLAIN tail: amberTo plus one more amber band (amberTo - greenTo), so a full hold is PLAIN and still
+	-- completes. SIMMER's bands are the user's (3.0 to 3.8, amber to 5); STEAM, BREW and every capTo are proposed
 	Holds = {
-		[Step.Simmer] = { greenFrom = 3.0, greenTo = 3.8, amberTo = 5.0 },
-		[Step.Steam] = { greenFrom = 2.5, greenTo = 3.3, amberTo = 4.5 }, -- proposed
-		[Step.Brew] = { greenFrom = 4.0, greenTo = 4.8, amberTo = 6.0 }, -- proposed
+		[Step.Simmer] = { greenFrom = 3.0, greenTo = 3.8, amberTo = 5.0, capTo = 6.2 },
+		[Step.Steam] = { greenFrom = 2.5, greenTo = 3.3, amberTo = 4.5, capTo = 5.7 }, -- proposed
+		[Step.Brew] = { greenFrom = 4.0, greenTo = 4.8, amberTo = 6.0, capTo = 7.2 }, -- proposed
 	},
 	-- a cycling ring's period in seconds and its bands as shares of the cycle (it closes at 1): a tap from amberFrom
 	-- is GOOD, from greenFrom to greenTo PERFECT, earlier PLAIN. All proposed
