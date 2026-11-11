@@ -67,6 +67,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `pyrandom` | none (library) | nothing; CPython 3.9's `random.Random` reproduced exactly (MT19937, int and str seeds and the methods the plan generators call), so seeded parts don't move between the Python and Rust plans |
 | `seoul-core` | none (library) | nothing: what every Seoul section crate shares: the archive (typed objects with their source lines, scene constants, lookups), `context_plan.py`'s GROUND_Z, M_PER_STUD and FALL_Z from `datum` with its fingerprints, `Ctx`'s frame helpers, the `seoul_rows` row model element-local on the lattice with its writer, element ids and rows, page assembly in element-id order with the Elements table and the part ledger, the page decoder and element split, per-element compaction and the tolerance table |
 | `spatial` | none (library) | nothing: one deterministic 3D index (a uniform grid over AABBs) for keep-outs and local checks |
+| `suites` | `run_suites`, `run_suites_parity` | `studio/gates/run_suites.py` (not switched yet): runs every offline suite by its header's command on the machine pool, at byte parity; `run_suites_parity` is its parity harness |
 | `whichsuites` | `which_suites` (run through `bin/which_suites`), `which_suites_parity` | `studio/gates/which_suites.py` with `which_suites_kit.py`, whole: the suites to run for a diff, and with `--reach` the closure `run_suites.py` refuses a run under a hold by. `which_suites_parity` replays the parity cases on a reference build and this one to prove a change to what it selects |
 
 ### common
@@ -485,6 +486,30 @@ cases (a temp hold file holding a picked, a reached and an unpicked suite or non
 and the stdout lines only one build printed (`- ` the reference's, `+ ` the new build's), then the counts, the first
 difference and both builds' average and maximum times, and exits 0 only when every case is byte-identical. Run it in
 the background with a log.
+
+### suites
+
+`run_suites` is `studio/gates/run_suites.py` rewritten whole (its module docstring is the spec): the same options,
+discovery, `--only`/`--skip` matching, hold refusal (hold.py's file and `MOONLIGHT_HOLD_FILE`), machine pool and
+full-suite lock (`common::machine_lock`, `MOONLIGHT_LOCK_HELD` to each suite), one process group per suite, the stop on
+SIGTERM and SIGINT (`STOPPED by signal ...`, exit 128 + n), timeouts, and the same lines in the same order. Run it from
+inside the repo: its repo is the git top folder of the current folder (the Python's is its own path's).
+
+What differs from the Python:
+- `--help` adds a section for the options the Python lacks; those options are left out of the usage line and match
+  only when written in full, so every command line the Python takes parses and errs byte for byte as it does.
+- The hold's reach (an `--only` run under a hold of suites) needs each suite's closure. This crate has no walker; it
+  reads them through `closure::ClosureSource`, today a manifest file (`--closures <path>`, written by
+  `run_suites_parity manifest <path>` from which_suites.py's walk, used only while the tree's file list and each
+  suite's closure files hash as they did). Without one, such a run is refused with its own line. The whichsuites
+  crate's walker plugs in through the same trait.
+- A suite runs in a process group of its own (`process_group(0)`), not a new session: safe Rust has no `setsid`.
+- An unreadable hold file's reason is serde_json's text for a file that isn't JSON (CPython's otherwise).
+
+`run_suites_parity` (never under `check.sh`; it runs real suites): `cases <case file> <run_suites binary> <scratch>`
+runs both tools on each case and compares stdout, stderr and the exit code after masking the pool's waiting and taken
+lines, the self-test's pids, times and temp folder, and luau_bundle's temp folder; `manifest <out>` writes the closure
+manifest.
 
 ## Installed binaries
 

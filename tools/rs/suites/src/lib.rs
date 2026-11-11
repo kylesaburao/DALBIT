@@ -1,0 +1,35 @@
+//! `run_suites`: runs every offline suite in the checkout by the command its own header gives. A whole rewrite of
+//! studio/gates/run_suites.py at byte parity: the same arguments give the same stdout, stderr and exit code. The
+//! Python module docstring is the spec; `tools/rs/README.md` says what this tool adds.
+//!
+//! - [`app`]: a whole run, from the command line to the exit code;
+//! - [`cli`]: argparse's parse of the command line;
+//! - [`discover`]: the suites and their commands;
+//! - [`hold`]: the hold file and its refusal line;
+//! - [`closure`]: each suite's closure, from a [`closure::ClosureSource`] (the hold's reach, the cache key);
+//! - [`runner`], [`procs`], [`printer`] and [`stop`]: the parallel run on the machine pool, each suite in a process
+//!   group of its own, the ordered lines, and the stop on SIGTERM and SIGINT;
+//! - [`outcome`]: a suite's verdict and the DONE line;
+//! - [`selftest`]: the lock self-test;
+//! - [`repo`]: git and the files on disk;
+//! - [`py`]: the CPython text and `re` behaviour the output depends on;
+//! - [`consts`] and [`patterns`]: the Python's named constants and patterns.
+
+pub mod app;
+pub mod cli;
+pub mod closure;
+pub mod consts;
+pub mod discover;
+pub mod error;
+pub mod hold;
+pub mod outcome;
+pub mod parity;
+pub mod patterns;
+pub mod printer;
+pub mod procs;
+pub mod py;
+pub mod repo;
+pub mod runner;
+pub mod selftest;
+pub mod stop;
+mod template;
