@@ -188,15 +188,18 @@ mcheck done <task> pass|fail [--sha X]
 mcheck note <task> <text>
 mcheck needs-user <text> [--id X]
 mcheck needs-user --clear <id>
-mcheck flush [--if-due]
+mcheck flush [--if-due | --when-due]
 ```
 
 - **The journal:** each call appends one JSON line to `<root>/status/journal/<writer>.jsonl`. The root is the main
-  checkout, the parent of `git rev-parse --git-common-dir`, so every worktree writes to one place; `MCHECK_ROOT`
-  overrides it. `/status/` is gitignored.
+  checkout, the parent of the common git dir (`git rev-parse --git-common-dir`), so every worktree writes to one
+  place; `MCHECK_ROOT` overrides it. `/status/` is gitignored. The root and a start's branch are read from the
+  repository's files with no git process (`discover`: the nearest `.git` folder or `gitdir:` file, the git dir's
+  `commondir`, `HEAD`'s `ref:` line, stopping at `GIT_CEILING_DIRECTORIES`); git answers instead only for a layout
+  the walk doesn't read, no `.git` found, or one of `GIT_DIR`, `GIT_COMMON_DIR` and `GIT_WORK_TREE` set.
 - **The writer:** `--writer <name>`, else `MCHECK_WRITER`, else a start's `--owner` (for the other kinds, the owner of
   the task's latest start found in the last `journal::OWNER_SCAN_BYTES` of each journal), else `anon`. Names are
-  `[A-Za-z0-9._-]`, at most 64; a task is `[A-Za-z0-9._:/-]`, at most 128. A text is one line: a line break is a
+  `[A-Za-z0-9._-]`, at most 64, not `.` or `..`; a task is `[A-Za-z0-9._:/-]`, at most 128. A text is one line: a line break is a
   usage error.
 - **The line:** `{"id":"<writer>:<seq>","writer":...,"seq":...,"t":"<UTC ms>Z","task":...,"kind":...,<fields>}`, keys
   in that order (`event::render`); the kinds and their fields are the contract's (start, step, block, done, note,
@@ -208,11 +211,10 @@ mcheck flush [--if-due]
   Every failure is ignored: the server also tails the journals.
 - **Exit codes:** 0 written (whatever the notify did), 1 the journal couldn't be written (one `mcheck: ` line on
   stderr), 2 usage.
-- **Cost:** one process start, one git call to find the root (a start makes a second, for the branch), one flock, a
-  tail read, one write with fsync and the notify attempt. Measured on the release build from a linked worktree: about
-  22 ms a step and 32 ms a start, of which each git call is about 9 ms and starting mcheck about 8 ms; with
-  `MCHECK_ROOT` set (no git call) about 11 to 14 ms. The same with the server down, with a listener up, and with a
-  self-flush started.
+- **Cost:** one process start, a few small file reads to find the root, one flock, a tail read, one write with
+  fsync and the notify attempt. Measured on the release build: about 11 to 13 ms a call from a linked worktree (a
+  start, a step found by its start's owner, a step with `--writer`) and with `MCHECK_ROOT`, of which about 8 ms is
+  starting a process; the same with the server down, with a listener up, and with a self-flush started.
 - **The progress branch (brief 63 items 7 and 8):** `mcheck flush` copies journal lines not yet flushed into the
   worktree `<root's parent>/<root's name>-progress` of the branch `progress` (made when missing: from the local
   branch, else tracking `origin/progress`, else a new orphan branch), as `progress/<YYYY-MM-DD>/<writer>.jsonl` (the
@@ -226,11 +228,18 @@ mcheck flush [--if-due]
   It refuses a root that isn't a main checkout (the parent of its own common git dir), so it never works on a
   repository that merely contains the root.
 - **One flush at a time:** under the flush lock `<FULL_RUN_LOCK>.mcheck-flush` beside the machine pool's lock files
-  (`MCHECK_FLUSH_LOCK` overrides it); every flush writes the stamp `<lock>.last` (unix ms). `--if-due` flushes only
-  when the lock is free and the stamp is `flush::due::FLUSH_INTERVAL` (30 s) old or more, else exits 0 silently.
-- **The self-flush:** when a call's notify fails (the server is down) and the stamp says a flush is due, the call
-  starts `mcheck flush --if-due` as a detached child (its own process group, no stdin, stdout or stderr) and returns at
-  once. With the server up, the server runs the flushes.
+  (`MCHECK_FLUSH_LOCK` overrides it); every flush writes the stamp `<lock>.last` (unix ms). A flush is due when the
+  stamp is the flush interval old or more: `flush::due::FLUSH_INTERVAL` (30 s), or `MCHECK_FLUSH_INTERVAL_MS`
+  (`flush::due::FLUSH_INTERVAL_ENV`, which tests shorten). `--if-due` flushes only when the lock is free and a flush
+  is due, else exits 0 silently.
+- **The self-flush:** when a call's notify fails (the server is down), the call starts `mcheck flush --when-due` as a
+  detached child (its own process group, no stdin, stdout or stderr) and returns at once; it starts none when no
+  flush is due and a waiter already holds the pending lock `<lock>.pending`. `--when-due` flushes at once when a flush
+  is due and the lock is free. Otherwise it takes the pending lock without waiting (a second waiter exits at once),
+  sleeps until the stamp is an interval old, takes the flush lock, lets go of the pending lock (an event from then on
+  starts a waiter of its own) and flushes, unless a flush started after it did and so already copied its events. So
+  with the server down every event reaches the branch within about one interval, even with no later call. With the
+  server up, the server runs the flushes.
 
 ### mstatus
 
@@ -242,7 +251,7 @@ On PATH ("Installed binaries" below); run it inside any checkout of the repo.
 
 One screen, read-only, of four blocks, each under a heading line (H defaults to 24):
 
-1. **Branches:** local branches not on `origin/main` whose last commit is within H hours, newest first, at most 15
+1. **Branches:** local branches not on `origin/main` (less `branches::NEVER_LANDED`, the `progress` log branch) whose last commit is within H hours, newest first, at most 15
    rows then `and N more`: branch, short sha, ahead and behind `origin/main`, the last commit's age, and the worktree
    it is checked out in. One `git for-each-ref --no-merged=origin/main`, one `git worktree list --porcelain`, and one
    `git rev-list --left-right --count` per row shown; never a `git status` per worktree.
