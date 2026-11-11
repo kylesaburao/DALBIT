@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""The stadium roof's holes round a kit tower's fins (brief 60, the director's call: "the roof's skin is cut round its
+faces"): NEEDLE's drum-side fin rises through the roof, so no deck, skin or lattice part enters it. Pure Python 3 over
+a seoul_towerkit_spec.TowerSpec and plan geometry; the roof's layouts call it as they finish their parts.
+
+Units: plan studs; z is above the street. Outlines are counter-clockwise.
+
+A fin at z is a proud solid of kind EDGE_FIN holding z, as seoul_towerkit_face.face_section(spec, z, cuts=False)
+unions it into the stone: its footprint is its outline there pushed out by seoul_towers_values.SET
+(Kit.Detail.COPLANAR_SET, seoul_roof_kit_faces.pushed), so a part kept outside stands that far off the fin's faces;
+its faces are the footprint's edges along the section's EDGE_FIN edges (the fin's stone outside the shaft and
+collar).
+A part enters a fin when its plan hull overlaps the fin's footprint at any of seoul_roof_dims.TOWER_SAMPLES heights
+through the part's z range (the fin may taper with z).
+
+API
+    KitFins(spec): a kit tower's fins as the roof reads them:
+        .stone(z) -> [[Point2]]: each fin holding z, its stone's outline (CCW), in spec.proud's order;
+        .footprints(z) -> [[Point2]]: each fin holding z, its outline pushed SET out (CCW), in spec.proud's order;
+        .exposed(z) -> [[int]]: each fin's exposed faces as its footprint's edge numbers (edge k from corner k): the
+            fin's edges that hold one of face_section's EDGE_FIN edges (its stone outside the shaft and collar), in
+            order; fins in the same order.
+        .faces(z) -> [[(a, b)]]: those footprint edges, so two faces meeting at a corner share it.
+    Dropped(key, fin, hull, z0, z1, extent): a part a fin's hole left out: its tower's key, the fin's place among the
+        tower's fins where it entered, its plan hull, z range and plan extent (the largest distance between two of
+        its plan corners).
+    Holes(seats, samples): the fins of every seat that has them (seoul_roof_geom.Seat.fins, a KitFins);
+        .entered(corners, z0, z1) -> (tower key, fin place) of the fin the plan hull enters at one of `samples`
+        heights from z0 to z1, or None; .blocked(corners, z0, z1) -> bool: whether it enters any.
+    of(shell, samples) -> Holes: the shell's seats' fins.
+    cut(holes, parts, corners_of) -> (kept, [Dropped]): the parts in order less those entering a fin; corners_of(part)
+        gives a part's corners (x, y, z).
+    extent(hull) -> float: the largest distance between two plan points.
+    warn_line(module, dropped) -> the line a layout prints for the parts it left out (None when none).
+    left_open(dropped, p, tol) -> bool: plan point p lies within tol of a part a hole left out (a coverage check's
+        sample the hole opens, the curb's to cover).
+
+The suite: python3 studio/context/tests/seoul_roof_fin_holes_test.py
+"""
+from __future__ import annotations
+
+import math
+import sys
+from pathlib import Path
+from typing import Callable, NamedTuple, Optional, Sequence, TypeVar
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import seoul_roof_geom as geom  # noqa: E402
+import seoul_roof_kit_faces as kit_faces  # noqa: E402
+import seoul_towerkit_face as KF  # noqa: E402
+import seoul_towerkit_spec as SP  # noqa: E402
+import seoul_towers_values as TV  # noqa: E402
+
+Point2 = tuple[float, float]
+Face = tuple[Point2, Point2]
+P = TypeVar("P")
+ON_FIN = 1e-6    # studs: a section edge whose middle lies this close to a fin's outline is that fin's face
+
+
+class Dropped(NamedTuple):
+    key: str
+    fin: int
+    hull: list[Point2]
+    z0: float
+    z1: float
+    extent: float
+
+
+def _exposed(outline: Sequence[Point2], edges: Sequence[KF.FaceEdge]) -> list[int]:
+    """The outline's edges (k: from its corner k) that hold one of the section's EDGE_FIN edges, in order."""
+    n = len(outline)
+    mids = [((e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2) for e in edges if e.kind == KF.EDGE_FIN]
+    return [k for k in range(n)
+            if any(geom._point_segment(m, outline[k], outline[(k + 1) % n]) <= ON_FIN for m in mids)]
+
+
+class KitFins:
+    """A kit tower's fins as the roof reads them (module docstring)."""
+
+    def __init__(self, spec: SP.TowerSpec):
+        self.spec = spec
+
+    def _outlines(self, z: float) -> list[tuple[Point2, ...]]:
+        return [tuple(o) for p in self.spec.proud if p.kind == KF.EDGE_FIN and p.holds(z) for o in p.outlines(z)]
+
+    def stone(self, z: float) -> list[list[Point2]]:
+        return [list(o) for o in self._outlines(z)]
+
+    def footprints(self, z: float) -> list[list[Point2]]:
+        return [kit_faces.pushed(o, TV.SET) for o in self._outlines(z)]
+
+    def exposed(self, z: float) -> list[list[int]]:
+        outlines = self._outlines(z)
+        if len(outlines) == 0:
+            return []
+        edges = KF.face_section(self.spec, z, cuts=False).edges
+        return [_exposed(o, edges) for o in outlines]
+
+    def faces(self, z: float) -> list[list[Face]]:
+        return [[(foot[k], foot[(k + 1) % len(foot)]) for k in ks] for foot, ks in zip(self.footprints(z),
+                                                                                      self.exposed(z))]
+
+
+def extent(hull: Sequence[Point2]) -> float:
+    return max((math.dist(a, b) for a in hull for b in hull), default=0.0)
+
+
+def _hull(points: Sequence[Point2]) -> list[Point2]:
+    """The convex hull of plan points, counter-clockwise (monotone chain)."""
+    pts = sorted(set(points))
+    if len(pts) < 3:
+        return list(pts)
+
+    def half(seq: Sequence[Point2]) -> list[Point2]:
+        out: list[Point2] = []
+        for p in seq:
+            while len(out) >= 2 and geom._cross(geom._sub(out[-1], out[-2]), geom._sub(p, out[-2])) <= 0.0:
+                out.pop()
+            out.append(p)
+        return out[:-1]
+
+    return half(pts) + half(pts[::-1])
+
+
+class Holes:
+    """The fins of the shell's kit towers (module docstring)."""
+
+    def __init__(self, seats: Sequence[geom.Seat], samples: int):
+        self.fins: list[tuple[str, KitFins]] = [(s.key, s.fins) for s in seats if s.fins is not None]
+        self.samples = samples
+
+    def _heights(self, z0: float, z1: float) -> list[float]:
+        return [z0 + (z1 - z0) * k / (self.samples - 1) for k in range(self.samples)]
+
+    def entered(self, corners: Sequence[Point2], z0: float, z1: float) -> Optional[tuple[str, int]]:
+        hull = _hull(corners)
+        for key, fins in self.fins:
+            for z in self._heights(z0, z1):
+                for i, f in enumerate(fins.footprints(z)):
+                    if geom._convex_overlap(hull, f):
+                        return key, i
+        return None
+
+    def blocked(self, corners: Sequence[Point2], z0: float, z1: float) -> bool:
+        return self.entered(corners, z0, z1) is not None
+
+
+def of(shell: geom.Shell, samples: int) -> Holes:
+    return Holes(shell.seats, samples)
+
+
+def cut(holes: Holes, parts: Sequence[P], corners_of: Callable[[P], Sequence[Sequence[float]]]
+        ) -> tuple[list[P], list[Dropped]]:
+    kept: list[P] = []
+    dropped: list[Dropped] = []
+    for p in parts:
+        if len(holes.fins) == 0:
+            kept.append(p)
+            continue
+        corners = corners_of(p)
+        plan = [(c[0], c[1]) for c in corners]
+        z0, z1 = min(c[2] for c in corners), max(c[2] for c in corners)
+        fin = holes.entered(plan, z0, z1)
+        if fin is None:
+            kept.append(p)
+        else:
+            hull = _hull(plan)
+            dropped.append(Dropped(fin[0], fin[1], hull, z0, z1, extent(hull)))
+    return kept, dropped
+
+
+def warn_line(module: str, dropped: Sequence[Dropped]) -> Optional[str]:
+    """The line a layout prints for the parts its fins' holes left out (None when none)."""
+    if len(dropped) == 0:
+        return None
+    keys = sorted({d.key for d in dropped})
+    return "%s: %d parts left out round %s's fins (the roof's hole; seoul_roof_fin_holes)" % (
+        module, len(dropped), ", ".join(keys))
+
+
+def left_open(dropped: Sequence[Dropped], p: Point2, tol: float) -> bool:
+    return any(geom.polygon_distance(d.hull, p) <= tol for d in dropped)

@@ -29,6 +29,9 @@ API (seoul_roof's module contract)
                      137's dropped beams (dims.DROPPED_RIG) are left out (INFO);
                    and every Roof row over a terrace (the hull of its ends, the Towers section's Terraces row) at least
                      dims.TERRACE_HEADROOM over its floor (the row's z)
+      fins       no deck, skin, lattice or curb row (FIN_OWNERS) inside a kit tower's fin (seoul_roof_fin_holes.KitFins'
+                 stone, at dims.TOWER_SAMPLES heights through the row's z range) by more than JOINT_TOL: the roof's
+                 hole round NEEDLE's drum-side fin
       towers     no Roof row inside a tower's outline (the facade's stepped outline, seoul_roof.band_outlines through
                  the row's own z range: dims.TOWER_SAMPLES heights and either side of each recess step) by more than
                  JOINT_TOL, and every Roof row off the seats at least the slot outside it
@@ -47,7 +50,8 @@ API (seoul_roof's module contract)
                  (dims.GLOW) decor and not structural; no brass row (dims.BRASS, the bolt caps) structural; no row
                  both; every row stamped with a Meta row
     The pure parts (rows, solids and values passed in, no ctx), for the suite: solid_of, convex_distance,
-    clearance_lines, terrace_lines, tower_lines, overlap_lines, budget_lines, height_lines, lowest_lines, flag_lines.
+    clearance_lines, terrace_lines, fin_lines, tower_lines, overlap_lines, budget_lines, height_lines, lowest_lines,
+    flag_lines.
 
 The modules' rows are told apart by the section's MODULE_ROWS (each module's first and last Parts row, in MODULES'
 order); when the tables carry none, or its counts don't add up to the section's rows, every row is named ROOF (an INFO
@@ -104,6 +108,8 @@ F_NAME, F_PARENT = "name", "parent"               # the Models rows' fields
 MODEL_COL = {name: i for i, name in enumerate(sr.FIELDS[sr.KEY_MODELS])}
 MODEL_NAME, MODEL_PARENT = MODEL_COL[F_NAME], MODEL_COL[F_PARENT]
 F_MODEL = "model"         # a Parts row's model field
+FIN_OWNERS = ("seoul_roof_ribs", "seoul_roof_deck", "seoul_roof_skin", "seoul_roof_curb")   # the modules a fin's
+                                                                                         # hole keeps out
 WALL_FORKS = "seoul_stadium_wall_forks"   # w1's fork family and its measured clearances (brief 56), read in the checks
 MOUTH_BEAM = frozenset((edges.C_BEAM, edges.C_CORE, edges.C_END, edges.C_SPRINGER))   # a mouth's structural rows
 MOUTH_TRIM = frozenset((edges.C_LINE, edges.C_LINE_FILL, edges.C_UPLIGHT))   # its light line, fills and housings
@@ -451,6 +457,7 @@ def terrace_lines(roof_solids: Sequence[Solid], terraces: Sequence[Terrace], hea
 GAP_SLACK = 1e-6          # studs over a gap's lower bound before it rules an outline out: far above their rounding
 OutlineAt = Callable[[float], list[geom.Point2]]
 BandOutlines = Callable[[float, float], list[list[geom.Point2]]]
+BandStone = Callable[[float], list[list[geom.Point2]]]
 
 
 class TowerBand(NamedTuple):
@@ -557,6 +564,47 @@ def tower_lines(roof_solids: Sequence[Solid], bands: Sequence[TowerBand], slot: 
         off = "none" if free[1] == "" else "%.3f studs (%s)" % free
         out.append((ok, "roof outside %s: least %.3f studs outside its outline (%s; at most %g in), off the seats "
                     "least %s (the slot %g)" % (band.key, inside[0], inside[1], tol, off, slot)))
+    return out
+
+
+class FinBand(NamedTuple):
+    key: str
+    stone: BandStone             # z -> the tower's fins' stone outlines there (seoul_roof_fin_holes.KitFins.stone)
+    samples: int                 # heights sampled through a row's z range (dims.TOWER_SAMPLES)
+
+
+def _fin_gap(s: Solid, band: FinBand) -> float:
+    """The least plan_gap from the row's footprint to the tower's fins at its heights (inf where none holds)."""
+    hull: Optional[list[geom.Point2]] = None
+    least = math.inf
+    for k in range(band.samples):
+        z = s.box[2] + (s.box[5] - s.box[2]) * k / (band.samples - 1)
+        for outline in band.stone(z):
+            hull = _plan_hull(s) if hull is None else hull
+            least = min(least, plan_gap(hull, outline))
+    return least
+
+
+def fin_lines(roof_solids: Sequence[Solid], bands: Sequence[FinBand], owners: Sequence[str], tol: float
+              ) -> list[Check]:
+    """No row of the owners inside a kit tower's fin by more than tol (module docstring)."""
+    out: list[Check] = []
+    mine = [s for s in roof_solids if s.owner in owners]
+    for band in bands:
+        if len(mine) == 0:
+            out.append((INFO, "roof out of %s's fins: no %s rows measured" % (band.key, ", ".join(owners))))
+            continue
+        pts = [p for s in mine for z in (s.box[2], s.box[5]) for o in band.stone(z) for p in o]
+        if len(pts) == 0:
+            out.append((INFO, "roof out of %s's fins: none at the rows' heights" % band.key))
+            continue
+        x0, y0 = min(p[0] for p in pts) - tol, min(p[1] for p in pts) - tol
+        x1, y1 = max(p[0] for p in pts) + tol, max(p[1] for p in pts) + tol
+        gaps = sorted((_fin_gap(s, band), s.owner, s.index) for s in mine if not _plan_box_apart(s.box, x0, y0, x1, y1))
+        inside = [g for g in gaps if g[0] < -tol]
+        least = "none near" if len(gaps) == 0 else "least %.3f studs outside (%s row %d)" % gaps[0]
+        out.append((len(inside) == 0, "roof out of %s's fins: %d %s rows inside past %g (%s); %s"
+                    % (band.key, len(inside), "/".join(owners), tol, inside[:MAX_LISTED], least)))
     return out
 
 
@@ -979,6 +1027,9 @@ def checks(ctx: Any, tables: dict[str, Any], shell: Any, dims: Any) -> list[Chec
     bands = [TowerBand(t.key, t.outline_at, dims.TOWER_SAMPLES, _held_outlines(t)) for t in ins.towers]
     out = _clearance(ctx, ins, dims, solids, zones, family)
     out += tower_lines(solids, bands, ins.slot_w, JOINT_TOL)
+    fins = [FinBand(t.key, t.fins.stone, dims.TOWER_SAMPLES) for t in ins.towers if t.fins is not None]
+    out += (fin_lines(solids, fins, FIN_OWNERS, JOINT_TOL) if attributed else
+            [(INFO, "roof out of the fins: the rows can't be told apart by module, so none is measured")])
     out += overlap_lines(rows, owner, JOINT_TOL, leftovers_of(shell, dims))
     if not attributed:
         why = ("the tables carry no %s" % roof.MODULE_ROWS if recorded is None else

@@ -104,6 +104,7 @@ if HERE not in sys.path:
 
 import seoul_roof_dims as dims  # noqa: E402
 import seoul_roof_envelopes as envs  # noqa: E402
+import seoul_roof_fin_holes as fin_holes  # noqa: E402
 import seoul_roof_geom as geom  # noqa: E402
 import seoul_roof_kit_faces as kit_faces  # noqa: E402
 import seoul_roof_pieces as roof_pieces  # noqa: E402
@@ -118,8 +119,8 @@ import seoul_stadium_dims as sdims  # noqa: E402
 Log = Callable[[str], None]
 
 # --- the roof's modules, in build order (each build(w, shell, dims, curves=None) and checks(ctx, tables, shell, dims))
-MODULES = ("seoul_roof_spines", "seoul_roof_ribs", "seoul_roof_deck", "seoul_roof_skin", "seoul_roof_edges",
-           "seoul_roof_checks")
+MODULES = ("seoul_roof_spines", "seoul_roof_ribs", "seoul_roof_deck", "seoul_roof_skin", "seoul_roof_curb",
+           "seoul_roof_edges", "seoul_roof_checks")
 FIT_MODULE = "seoul_roof_fit"
 LOWEST_KEY = "Lowest"
 MODULE_ROWS = "ModuleRows"    # the section's {module: [first, last]} Parts rows
@@ -189,6 +190,7 @@ class Tower(NamedTuple):
     members: tuple[Member, ...] = ()
     stone_at: Optional[Callable[[float], list[geom.Point2]]] = None
     spring_at: Optional[Callable[[float], list[geom.Point2]]] = None   # a kit tower's seat line on its whole stone
+    fins: Optional[fin_holes.KitFins] = None     # a kit tower's fins: the roof's holes round them
 
 
 OutlineAt = Callable[[float], list[geom.Point2]]
@@ -254,11 +256,12 @@ def _seat() -> Any:
 
 
 def _kit_source(seat: Any, ctx: Any, key: str, band: tuple[float, float]
-                ) -> tuple[OutlineSource, OutlineAt, OutlineAt]:
+                ) -> tuple[OutlineSource, OutlineAt, OutlineAt, fin_holes.KitFins]:
     """A kit tower's seat line on its stone without its fins (seoul_roof_kit_faces.edge_stone_at: the tower edge, the
     mouths' ends and edge_radius read the shaft and collar; NEEDLE's drum-side fin goes through the roof as a hole), no
     facets (nothing steps), its exposed members standing in band (the roof seat's kit_members: none its whole stone
-    houses), its whole stone and the seat line on that (the spine's spring: NEEDLE's on its fin's toe)."""
+    houses), its whole stone, the seat line on that (the spine's spring: NEEDLE's on its fin's toe) and its fins (the
+    roof's holes, seoul_roof_fin_holes)."""
     import seoul_towerkit_face as kitface   # lazily: the face query loads the tower modules, which read this facade
 
     spec, root = kitface.tower_spec(ctx, key), (ctx.root.x, ctx.root.y)
@@ -268,7 +271,7 @@ def _kit_source(seat: Any, ctx: Any, key: str, band: tuple[float, float]
     members = tuple(Member(*(m[f] for f in fields)) for m in found[getattr(seat, SEAT_MEMBERS_KEY)])
     by = kit_faces.standoff(float(getattr(seat, SEAT_STONE_SHOE_DEPTH)))
     edge = kit_faces.seat_at(kit_faces.edge_stone_at(spec, root), by)
-    return (edge, None, members), stone, kit_faces.seat_at(stone, by)
+    return (edge, None, members), stone, kit_faces.seat_at(stone, by), fin_holes.KitFins(spec)
 
 
 def _is_kit(key: str) -> bool:
@@ -285,10 +288,11 @@ def towers(ctx: Any, band: tuple[float, float], log: Optional[Log] = None) -> li
     for j in stadium.joints_at(ctx, log):
         key = keys[j.name]
         if _is_kit(key):
-            (outline_at, edges_at, members), stone, spring_at = _kit_source(_seat(), ctx, key, band)
+            (outline_at, edges_at, members), stone, spring_at, fins = _kit_source(_seat(), ctx, key, band)
         else:
-            (outline_at, edges_at, members), stone, spring_at = _face_band(_seat(), ctx, key, band), None, None
-        out.append(Tower(key, j.name, j.deg, j.record, outline_at, edges_at, members, stone, spring_at))
+            (outline_at, edges_at, members), stone, spring_at, fins = (_face_band(_seat(), ctx, key, band), None,
+                                                                       None, None)
+        out.append(Tower(key, j.name, j.deg, j.record, outline_at, edges_at, members, stone, spring_at, fins))
     return out
 
 
@@ -646,7 +650,7 @@ def _build_inputs(ctx: Any, log: Log) -> Inputs:
         band = (deck - w_h[1], deck + dims.skin_up())
         edge = tower_edge(ctx, t, band[0], band[1], slot)
         members = tuple((m.a, m.b, m.out) for m in band_members(t, band[0], band[1]))
-        seat = geom.Seat(t.key, face_at(ctx, t, z), edge, truss.angle, deck, members=members)
+        seat = geom.Seat(t.key, face_at(ctx, t, z), edge, truss.angle, deck, members=members, fins=t.fins)
         seats.append((t, truss, w_h, seat, spring))
     seats.sort(key=lambda s: geom.wrap(s[3].spine_angle))
     shell_ = geom.Shell((ctx.root.x, ctx.root.y), [s[3] for s in seats], _params(ctx))
