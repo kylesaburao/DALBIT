@@ -728,3 +728,10 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     `docs/detail-notes/61/venue-dj-prep.md` section 7, HANMADANG first, from main after the towerfix2 regeneration.
     Applied by the director (item 59, the hall's DJ job is the line): the HALL DJ chip reads the line from server
     start, so the DJ line is the only way to be hall DJ and no one clocks into it the old way (bug-review DJ-R2-2).
+149. **No controls in the centre of the screen** (the user, 2026-11-11: "Did you place the UI controls in the dead
+    centre of the screen? I don't want that."; asked how to fix it, chose "DJ cards to the left edge"). The top-centre
+    stack keeps the status pills only (ON SHIFT, the work line, FIRST NIGHT). The DJ line and turn cards (the strip,
+    the line, waiting, call-up, vote, set and B2B cards, every card with buttons) move to the left edge, under the
+    chat, stacking downward there with the same Control and Message rule (item 145). They clear the chat window and
+    the Roblox topbar at every size of the screen-size matrix (`docs/ops/ui-loop.md`) and never reach the screen's
+    centre column. A layout test checks this at each matrix size.
