@@ -56,6 +56,7 @@ move() {
   new=$(git -C $d rev-parse --verify "$new^{commit}") || return 1
   old=$(git -C $d rev-parse HEAD)
   bad=$(git -C $d diff --name-only --no-renames --diff-filter=D $old $new | while IFS= read -r f; do
+    [[ $f == */* ]] || continue  # a top-level file: the repo root never vanishes
     git -C $d cat-file -e "$new:${f:h}" 2>/dev/null || echo "VANISHES ${f:h}"; done | sort -u)
   [[ -n $bad ]] && { echo "$bad"; echo "NOT MOVED: a folder vanishes; plan a serve stop, move, restart and reconnect"; return 1 }
   git -C $d diff --quiet $old $new -- default.project.json || { echo "NOT MOVED: default.project.json changes; needs a serve restart and the user's yes"; return 1 }

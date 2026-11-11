@@ -156,7 +156,7 @@ source for ports, checkouts and placeIds. The steps it runs:
   output blocks it:
 
   ```sh
-  git diff --name-only --no-renames --diff-filter=D <old> <new> | while IFS= read -r p; do git cat-file -e "<new>:$(dirname "$p")" 2>/dev/null || echo "VANISHES $(dirname "$p")"; done | sort -u
+  git diff --name-only --no-renames --diff-filter=D <old> <new> | grep / | while IFS= read -r p; do git cat-file -e "<new>:$(dirname "$p")" 2>/dev/null || echo "VANISHES $(dirname "$p")"; done | sort -u
   ```
 
   Keep a folder at risk non-empty with an ignored placeholder such as `.gitkeep`. Rapid temp-file saves (five or more
