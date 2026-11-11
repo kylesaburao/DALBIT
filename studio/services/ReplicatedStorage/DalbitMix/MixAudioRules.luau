@@ -1,0 +1,137 @@
+--!strict
+-- MixAudioRules: what each client's copy of the hall mix should sound like, pure (values passed in, no Roblox API); requires
+-- DeckMath, MixConfig, MixNames and MixState (types). The audio runtime (MixEngine) applies these and owns nothing else about
+-- the maths. Every number is MixConfig's (Listener, KeyLock, Filter, Eq, Audio).
+--   MixAudioRules.targets(state, t, durations)  -- { [deck]: DeckTarget } for the decoded state at server time t. durations holds
+--                                                  each deck's track length (nil or absent: position isn't held at the end).
+--                                                  A DeckTarget: track, playing, position, speed (the state's, nudge included),
+--                                                  eq (lowDb, midDb, highDb), lowpass and highpass (bypass, hz), fader (the
+--                                                  channel knob as a volume) and crossGain (the crossfader's gain for the deck).
+--   MixAudioRules.sync(localPosition, target)   -- the decision for one deck's copy: action Seek (error over Listener.SeekSeconds
+--                                                  while playing: set TimePosition to seekTo), Bend (Listener.BandSeconds to
+--                                                  SeekSeconds: bend multiplies the speed by 1 minus or plus Listener.BendMax
+--                                                  against the error) or Hold; errorMs is local minus target in ms. A paused deck
+--                                                  seeks when more than BandSeconds off and never bends.
+--   MixAudioRules.playback(target, decision, level) -- what the deck's nodes are set to: rate (PlaybackSpeed, the bend included),
+--                                                  pitch (the key-lock shifter, 1 over rate when key lock is on and rate is not 1,
+--                                                  else 1), makeupGain (KeyLock.MakeupDb as a gain while the state's speed is
+--                                                  not 1, else 1) and volume (channel fader x makeupGain x level)
+--   MixAudioRules.Action, MixAudioRules.Names   -- the decision names; the instance, attribute and tag names the runtime uses
+-- Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_audio_rules.luau.
+local DeckMath = require("./DeckMath")
+local MixConfig = require("./MixConfig")
+local MixNames = require("./MixNames")
+local MixState = require("./MixState")
+
+local MS_PER_SECOND = 1000
+local DB_PER_BEL = 20 -- amplitude ratio from dB
+
+export type Pass = { bypass: boolean, hz: number }
+export type EqDb = { lowDb: number, midDb: number, highDb: number }
+export type DeckTarget = {
+	track: string,
+	playing: boolean,
+	position: number,
+	speed: number,
+	eq: EqDb,
+	lowpass: Pass,
+	highpass: Pass,
+	fader: number,
+	crossGain: number,
+}
+export type Decision = { action: string, seekTo: number?, bend: number, errorMs: number }
+export type Playback = { rate: number, pitch: number, makeupGain: number, volume: number }
+
+local Action = table.freeze({ Seek = "Seek", Bend = "Bend", Hold = "Hold" })
+
+local Names = table.freeze({
+	Container = "HallMixAudio", -- the folder under SoundService that holds the client's copy of the chain
+	ErrorAttribute = "MixErrorMs", -- on the local Player: MixErrorMs_<deck>, local TimePosition minus target, in ms
+	PhonesAttribute = "MixPhones", -- on the local Player: MixPhones_<deck> (a boolean) and MixPhonesLevel_<deck> (0..1)
+	PhonesLevelAttribute = "MixPhonesLevel",
+	Node = table.freeze({
+		Player = "Player",
+		Shifter = "Shifter",
+		Equalizer = "Equalizer",
+		Lowpass = "Lowpass",
+		Highpass = "Highpass",
+		Channel = "Channel",
+		Crossfader = "Crossfader",
+		Phones = "Phones",
+		PhonesOut = "PhonesOut",
+	}),
+})
+
+local MixAudioRules = { Action = Action, Names = Names }
+
+local function passOf(setting: DeckMath.FilterSetting, mode: string, openHz: number): Pass
+	if setting.mode == mode and setting.cutoffHz ~= nil then
+		return { bypass = false, hz = setting.cutoffHz }
+	end
+	return { bypass = true, hz = openHz }
+end
+
+local function channelTarget(
+	id: string,
+	state: MixState.MixState,
+	t: number,
+	durations: { [string]: number },
+	gains: { [string]: number }
+): DeckTarget
+	local deck, channel = state.decks[id], state.channels[id]
+	local setting = DeckMath.filter(channel.filter)
+	return {
+		track = deck.track,
+		playing = deck.playing,
+		position = DeckMath.position(deck, t, durations[id]),
+		speed = DeckMath.speed(deck),
+		eq = {
+			lowDb = DeckMath.eqDb(channel.low),
+			midDb = DeckMath.eqDb(channel.mid),
+			highDb = DeckMath.eqDb(channel.high),
+		},
+		lowpass = passOf(setting, MixNames.Filter.Lowpass, MixConfig.Filter.Lowpass.OpenHz),
+		highpass = passOf(setting, MixNames.Filter.Highpass, MixConfig.Filter.Highpass.OpenHz),
+		fader = channel.fader,
+		crossGain = gains[id],
+	}
+end
+
+function MixAudioRules.targets(
+	state: MixState.MixState,
+	t: number,
+	durations: { [string]: number }
+): { [string]: DeckTarget }
+	local gainA, gainB = DeckMath.crossfaderGains(state.crossfader)
+	local gains: { [string]: number } = { [MixNames.Deck.A] = gainA, [MixNames.Deck.B] = gainB }
+	local out: { [string]: DeckTarget } = {}
+	for _, id in MixNames.Deck.Ids do
+		out[id] = channelTarget(id, state, t, durations, gains)
+	end
+	return out
+end
+
+function MixAudioRules.sync(localPosition: number, target: DeckTarget): Decision
+	local off = localPosition - target.position
+	local size = math.abs(off)
+	local errorMs = off * MS_PER_SECOND
+	local listener = MixConfig.Listener
+	if size > listener.SeekSeconds or (not target.playing and size > listener.BandSeconds) then
+		return { action = Action.Seek, seekTo = target.position, bend = 1, errorMs = errorMs }
+	end
+	if target.playing and size >= listener.BandSeconds then
+		local bend = if off > 0 then 1 - listener.BendMax else 1 + listener.BendMax
+		return { action = Action.Bend, seekTo = nil, bend = bend, errorMs = errorMs }
+	end
+	return { action = Action.Hold, seekTo = nil, bend = 1, errorMs = errorMs }
+end
+
+function MixAudioRules.playback(target: DeckTarget, decision: Decision, level: number): Playback
+	local rate = target.speed * decision.bend
+	local lock = MixConfig.KeyLock
+	local pitch = if lock.Enabled and rate ~= 1 then DeckMath.keyLockPitch(rate) else 1
+	local makeup = if lock.Enabled and target.speed ~= 1 then 10 ^ (lock.MakeupDb / DB_PER_BEL) else 1
+	return { rate = rate, pitch = pitch, makeupGain = makeup, volume = target.fader * makeup * level }
+end
+
+return table.freeze(MixAudioRules)
