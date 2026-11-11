@@ -11,7 +11,8 @@
 --     later while the player stays.
 --   leave(player, s): the leave (and shutdown) saves (ProfileLeave.settle: LeaveGrace, then up to LeaveRounds writes of
 --     LeaveTries tries LeaveGap apart). The state stays in `states`, taking grants, until they settle; a leave that
---     can't save warns. Then the state goes, and s.left is set.
+--     can't save warns. Then the state goes with its gifts still held released (ProfileRules.release: their recipients
+--     may buy or be given the items), and s.left is set.
 --   flush(player, s): one write of what is unsaved now (waiting for one in flight) with SaveTries tries, for a caller that
 --     needs its entry saved before it goes on (the store's receipts and gift intents): (true) when it landed or there was
 --     nothing to write, (false, why) otherwise, with no store included.
@@ -53,6 +54,7 @@ export type Rules = {
 	encode: (p: any, R: any) -> any,
 	merge: (stored: any, ledger: any, R: any, staff: boolean?) -> (any, boolean, { any }),
 	saved: (session: any, stored: any, covered: number, refused: { any }) -> Outcome,
+	release: (session: any) -> { any },
 }
 export type Deps = {
 	store: DataStore?,
@@ -226,6 +228,7 @@ function ProfileSaves.new(d: Deps): Saves
 		if d.states[player] == s then
 			d.states[player] = nil
 		end
+		Rules.release(s.session)
 		s.left = true
 		wakeAll(s.leftWaiters)
 	end
