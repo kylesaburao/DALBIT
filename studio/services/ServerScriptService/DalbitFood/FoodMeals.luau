@@ -667,8 +667,7 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 			lost(player, "a CHEF note with counts that are not whole numbers")
 			return false
 		end
-		local credit = MealMoon.creditOf(meals[player] ~= nil, kept[player] ~= nil)
-		for _ = 1, MealMoon.perfectPieces(credit, grilled) do
+		for _ = 1, MealMoon.perfectPieces(meals[player] ~= nil, grilled) do
 			world.perfectEvent:Fire(player)
 		end
 		return true
