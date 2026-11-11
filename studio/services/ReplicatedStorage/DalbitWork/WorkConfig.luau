@@ -24,6 +24,7 @@ export type Chip = {
 	uniform: string,
 	deck: string?,
 	role: string?,
+	seat: boolean?, -- a seat chip: no roster entry stands behind it (the player takes a seat the club clears); its role is given
 }
 export type VerbEntry = { kind: string?, word: string, deliver: string?, stat: string? }
 export type Clock = {
@@ -97,7 +98,14 @@ export type Config = {
 	ReachSlack: number,
 	Clock: Clock,
 	OfferHeight: number,
-	Hooks: { HostDesk: string, Tables: string, Setting: string },
+	Hooks: {
+		HostDesk: string,
+		Tables: string,
+		Setting: string,
+		ClubDeck: string,
+		ClubDeckNames: string,
+		ClubConfig: string,
+	},
 	Uniforms: { [string]: Uniform },
 	UniformParts: { Model: string, [string]: unknown },
 	Cook: CookSection,
@@ -119,7 +127,7 @@ export type KitView = {
 	Detail: { WASH_BPM: number },
 	Profile: { Client: { ToastSeconds: number, ServerGapShare: number } },
 	Atmosphere: { Banner: { Fade: number } },
-	ClubLife: { Client: { DisplayOrder: number, ReduceMotion: string, ShakeFreq: number } },
+	ClubLife: { SoundZone: string, Client: { DisplayOrder: number, ReduceMotion: string, ShakeFreq: number } },
 }
 export type PlanView = { AVATAR_H: number }
 
@@ -137,7 +145,7 @@ local function freezeAll(t: { [any]: any })
 	table.freeze(t)
 end
 
-local function chips(): { Chip }
+local function chips(kit: KitView): { Chip }
 	return {
 		{
 			id = "Cook",
@@ -219,6 +227,17 @@ local function chips(): { Chip }
 			jobs = { Verb.Decks },
 			uniform = "Dj",
 			deck = "Dj",
+		},
+		{
+			id = "EclipseDj",
+			group = "Club",
+			word = "ECLIPSE DJ",
+			names = {},
+			jobs = { Verb.Decks },
+			uniform = "Dj",
+			deck = kit.ClubLife.SoundZone,
+			role = WorkNames.Role.Dj,
+			seat = true,
 		},
 		{
 			id = "Host",
@@ -500,6 +519,7 @@ local function decks(kit: KitView): Decks
 			NoMusic = "NO MUSIC HERE",
 			NotListed = "NOT ON THE LIST",
 			NotOn = "NOT ON THE DECKS",
+			Closed = "THE BOOTH IS BUSY",
 		},
 	}
 end
@@ -635,8 +655,9 @@ function WorkConfig.build(kit: KitView, plan: PlanView): Config
 		-- posts, so a chip names entries, not a role); a player takes the first free one and works as it (its role,
 		-- zones, pickup and runner flag). A chip is FULL when every entry is held by a player. jobs: the prompts the
 		-- chip's player is offered (Verbs); uniform: a key of Uniforms; deck: the DJ's music zone (a
-		-- Kit.Sound.Playlists key)
-		Chips = chips(),
+		-- Kit.Sound.Playlists key). A seat chip (seat) has no entry: it is one seat, named by its id, that the club
+		-- clears (ECLIPSE's deck, Hina stepping aside), and is FULL while the club says closed (WorkRules.state)
+		Chips = chips(kit),
 		Open = "OPEN",
 		Full = "FULL",
 		Verbs = verbs(),
@@ -673,6 +694,10 @@ function WorkConfig.build(kit: KitView, plan: PlanView): Config
 			HostDesk = "ServerScriptService.DalbitNpcs.HostDesk",
 			Tables = "ServerScriptService.DalbitFood.Tables",
 			Setting = "ServerScriptService.DalbitFood.Setting",
+			-- ECLIPSE's player deck (the club's seam, its names and the Configuration that carries its state)
+			ClubDeck = "ServerScriptService.DalbitClub.ClubDeck",
+			ClubDeckNames = "ReplicatedStorage.DalbitClub.ClubDeckNames",
+			ClubConfig = "ReplicatedStorage.ClubLife",
 		},
 		-- the uniform pieces (decision 6, "Apron over own outfit": the role's piece over the player's own clothes, no
 		-- name pin): garments, Garments' Part kinds; jacket, the Jacket item of that HouseLookData.STAFF uniform's
