@@ -109,7 +109,7 @@ local Q = DP.DETAIL_SHOPS.kinds.boutique
 local wall_n, flair_n = #Q.wall_slots, #Q.table_slots
 local DisplayRules = assert(loadstring(srcs.DisplayRules, "DisplayRules"))()
 local Catalogue = requireModule(kit.Catalogue)
-check("an anchor per sold item: every slot's place holds its slot's sold items (DisplayRules.slotItems)", function()
+check("an anchor per sold item: every slot's place holds its slot's sold items (DisplayRules.boutiqueItems)", function()
 	local per = {}
 	for _, a in tags[X.AnchorTag] or {} do
 		assert(a.ClassName == "Attachment", "an anchor is not an Attachment")
@@ -121,7 +121,7 @@ check("an anchor per sold item: every slot's place holds its slot's sold items (
 	end
 	for _, list in { Q.wall_slots, Q.table_slots } do
 		for _, slot in list do
-			local sold = #DisplayRules.slotItems(slot, Catalogue)
+			local sold = #DisplayRules.boutiqueItems(slot, Catalogue)
 			assert(Q.items[slot] == sold, string.format("%s: the plan counts %s sold items, the catalogue %d (re-export "
 				.. "DistrictPlan)", slot, tostring(Q.items[slot]), sold))
 			assert(per[slot] and #per[slot] == sold, string.format("%s: %d anchors for %d sold items", slot,

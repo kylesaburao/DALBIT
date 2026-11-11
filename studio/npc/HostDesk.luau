@@ -1,7 +1,7 @@
 -- The host desk (brief 29; 6c-design decisions 32-33, the user's; README section 14 "HOUSE LIFE", "Host desk"): party
 -- seating, JOIN MY TABLE and private-room booking, on the server. Values: Kit.Party; the pure rules: HostRules (tested
--- offline in studio/npc/tests/hostdesk.luau). Started once by the Script HostDeskRun (HostDesk.start); Life gives it
--- the host's lead walk (setLeader); builder5's player host (6c2) builds on the hook below.
+-- offline in studio/npc/tests/hostdesk.luau). Started once by the Script HostDeskRun (HostDesk.start); Life gives it the
+-- host's lead walk (setLeader); builder5's player host (6c2) builds on the hook below.
 --
 -- The hook (agreed with builder5, binding names):
 --   HostDesk.request(players) -> id      -- a party asks for a table (players: a list, the asker first); fires Changed
@@ -27,19 +27,18 @@
 --   HostDesk.setLeader(fn)                -- Life's host: fn(seat) walks to the table and back, true when it set off
 --   HostDesk.book(player, room) / release(player) / rooms() -- the private rooms (below)
 --   HostDesk.invite(from, to) / accept(player, id) / decline(player, id) -- JOIN MY TABLE (below)
---   HostDesk.isPlayerHold(owner)          -- HostRules.isPlayerHold
---   HostDesk.start()                      -- the runtime, once
+--   HostDesk.isPlayerHold(owner) (HostRules'); HostDesk.vipBound / seatVip (HostDeskVip's); HostDesk.start() -- the runtime, once
 -- The booking trail (brief 38): HostTrail, started by start, runs as the pass's last phase; it reads bookings,
 -- bookedSeat and holds (written here alone) and draws each booking party member's way to the room on their client.
 --
 -- Who may ask (decision 32): every Tick, the players at the desk (within DeskReach, flat, of the desk point, on its
--- floor) who are not already waiting or held for, each with when they reached it, are grouped by HostRules.groups:
--- a shared Roblox party (Player.PartyId, read under pcall: "" when unreadable) or friends (Player:IsFriendsWith,
--- asked once per pair in its own thread and cached; a failed ask counts as not friends and is asked again after
--- FriendRetry) who reached the desk within Window of each other. Each member of a group gets OfferAttribute = the
--- group's size, so their client shows TABLE FOR N at the desk (PartyHud); the press sends ("table") and the server asks
--- for that group as it stands, the presser first. The members wait (WaitAttribute) until a table is held, or until
--- RequestTimeout drops the request (whether or not a picker is set: dropped, never assigned).
+-- floor) who are not already waiting or held for, each with when they reached it, are grouped by HostRules.groups: a
+-- shared Roblox party (Player.PartyId, read under pcall: "" when unreadable) or friends (Player:IsFriendsWith, asked
+-- once per pair in its own thread and cached; a failed ask counts as not friends and is asked again after FriendRetry)
+-- who reached the desk within Window of each other. Each member of a group gets OfferAttribute = the group's size, so
+-- their client shows TABLE FOR N at the desk (PartyHud); the press sends ("table") and the server asks for that group as
+-- it stands, the presser first. The members wait (WaitAttribute) until a table is held, or until RequestTimeout drops
+-- the request (whether or not a picker is set: dropped, never assigned).
 -- With no picker the NPC host serves each request at once and every Tick after (HostRules.handover): the first of
 -- freeTables(size, its players), else it keeps waiting; a room one of them booked counts as free for them and comes
 -- first.
@@ -49,15 +48,15 @@
 -- JOIN MY TABLE: a seated player at a grill or trench table invites a named player (PartyClient's picker sends
 -- ("invite", userId); one every InviteGap); the invitee's card (PartyHud) shows "<NAME> INVITES YOU TO TABLE 12" with
 -- JOIN and NOT NOW for CardTimeout; an invitee has one pending invite (a newer one replaces it), and a player whose
--- place is already at that table is not invited. JOIN, refused while the invitee is waiting or held for ("Busy") or
--- has a place at any table ("Place"), and while the inviter still sits there: a free chair of the table (unoccupied,
+-- place is already at that table is not invited. JOIN, refused while the invitee is waiting or held for ("Busy") or has
+-- a place at any table ("Place"), and while the inviter still sits there: a free chair of the table (unoccupied,
 -- enabled, unclaimed or held for players) is held for them by a Join hold (claimed when it was free), the table counts
 -- as theirs (Setting.lead), their client marks the seat, and the host leads them when they are at the desk.
 -- The Party remote's messages: HostRules.admit drops any whose verb is not one of Kit.Party.Verbs' client-to-server
 -- verbs (warned once per reason, never naming the client's value, and never recorded), then the shared limiter
 -- (DalbitShared.Limiter, its gaps HostRules.requestGaps) lets each player send one message of a verb per
--- Kit.Party.RequestGap; a leaving player's record is forgotten. Each pass runs its phases (holds first, the desk, the offers, the
--- requests, the invites, the rooms) each in its own pcall, so one failing phase never stops the others.
+-- Kit.Party.RequestGap; a leaving player's record is forgotten. Each pass runs its phases (holds first, the desk, the
+-- offers, the requests, the invites, the rooms) each in its own pcall, so one failing phase never stops the others.
 -- Private rooms (decision 33; Kit.Party.Rooms): the DESK panel (DeskPanel) books one room per player (HostRules.book),
 -- only from the desk; the booking holds every seat of the room's grill tables (those whose grill stands in the room's
 -- plan rect on the lower floor) through Claims with a Book owner, taking each seat a party or another hold frees after
@@ -65,11 +64,10 @@
 -- while anyone may still walk in and sit; it writes the booker's DisplayName on the room's door plates (parts tagged
 -- Plate.Tag, Plate.RoomAttribute = the room's id, every one of them; one line, shrunk to Plate.MinLine then cut; each
 -- washed by a Plate.WashLight on an Attachment Plate.WashOut in front of its face; none: nothing to write) and lights
--- the room's screens warm (the
--- occupancy glow, LS12: a Kit.Light GlowLight on each GlowParts part of the room's screens chunk, shining toward the
--- corridor). RELEASE, or the booker leaving the server, ends it and destroys exactly what it added, drops the booker
--- from every hold at the room's tables (a hold nobody is left in ends) and ends their place there (Setting.unassign, no
--- CHECK mark), as if they had never sat there (HostRules.clearRoom). The room's state is
+-- the room's screens warm (the occupancy glow, LS12: a Kit.Light GlowLight on each GlowParts part of the room's screens
+-- chunk, shining toward the corridor). RELEASE, or the booker leaving the server, ends it and destroys exactly what it
+-- added, drops the booker from every hold at the room's tables (a hold nobody is left in ends) and ends their place
+-- there (Setting.unassign, no CHECK mark), as if they had never sat there (HostRules.clearRoom). The room's state is
 -- published on ReplicatedStorage.DalbitFood.<RoomsConfig> (<id>: the booker's name or "", <id>By: their UserId or 0).
 -- The command bar's bridge: ServerStorage.<ServerFolder>.<CallName>, Invoke(name, ...) runs HostDesk.CALLS[name] (a
 -- command-bar require is not the game's module), players named by UserId: request, pending, freeTables, assign, picker,
@@ -88,6 +86,7 @@ local Plan = require(build:WaitForChild("Plan"))
 local Claims = require(script.Parent:WaitForChild("Claims"))
 local HostRules = require(script.Parent:WaitForChild("HostRules"))
 local FriendCache = require("./FriendCache")
+local Vip = require("./HostDeskVip")
 local HostTrail = require("./HostTrail")
 local Limiter = require(ReplicatedStorage.DalbitShared.Limiter)
 local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
@@ -393,6 +392,7 @@ function HostDesk.pending(): { Request }
 	end
 	return out
 end
+HostDesk.vipBound, HostDesk.seatVip = Vip.new(P, HostDesk.pending, requestOf, dropRequest, present, send, changed)
 
 function HostDesk.assign(id: number, key: string): (boolean, string?)
 	local r = requestOf(id)

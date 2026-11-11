@@ -18,7 +18,8 @@
 --                                                   column's height, a row's width)
 --   PhotoRules.lineHeights(lines, sizes)            each hint line's height: a key cap's (KeyCapSize) on a line with
 --                                                   keys, else one label line's (LabelHeight)
---   PhotoRules.topHeight(lines?, sizes)             the top plate's height: its padding, the controls row and, with a
+--   PhotoRules.topHeight(lines?, sizes)             the top plate's height: its padding, the controls row, the
+--                                                   extras' rows (sizes.extraRows) and, with a
 --                                                   hint's lines, a rule and the lines, all sizes fixed px, so the
 --                                                   plate is as tall as its content and never its screen's height
 -- The bookkeeping (PhotoHold holds the HUD by events with it):
@@ -269,14 +270,21 @@ export type PlateSizes = {
 	lineGap: number,
 	keyCap: number,
 	label: number,
+	extraRows: number, -- the extras' rows (FILTER, FRAME), each as tall as the controls row, under it
 }
 
 function PhotoRules.topHeight(lines: { { Hint } }?, s: PlateSizes): number
-	if lines == nil then
-		return PhotoRules.stack({ s.controls }, s.gap, s.pad)
+	local column: { number } = { s.controls }
+	for _ = 1, s.extraRows do
+		table.insert(column, s.controls)
 	end
-	local hint = PhotoRules.stack(PhotoRules.lineHeights(lines, { keyCap = s.keyCap, label = s.label }), s.lineGap, 0)
-	return PhotoRules.stack({ s.controls, s.rule, hint }, s.gap, s.pad)
+	if lines ~= nil then
+		local hint =
+			PhotoRules.stack(PhotoRules.lineHeights(lines, { keyCap = s.keyCap, label = s.label }), s.lineGap, 0)
+		table.insert(column, s.rule)
+		table.insert(column, hint)
+	end
+	return PhotoRules.stack(column, s.gap, s.pad)
 end
 
 return PhotoRules

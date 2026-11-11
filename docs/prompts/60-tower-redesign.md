@@ -181,17 +181,39 @@ show the three stone towers round the drum from the arrival, from above and NEED
 - **Nobody waits on a sha** (the user: "Expedite with parallelization where possible"). Every piece, tower module and
   site step starts now against kit.md's names on a stub commit, dropped at the rebase. Each builder runs its helpers in
   parallel up to its cap; no step waits on another builder's helper.
+- **The open colours** (the director's call, the values the user saw on the swatch they chose from): the cyan show line Neon 80,230,255; the seals' hot red Neon 255,40,50; the hanji glow P:Glow; the seal strokes Neon 150,150,146. The second pass may change them.
 - **SKY GATE's sky floor sits in the lintel** (b2's lift check; the director's call): its archive stop at 2,340 stood
   in the gate's opening (1,700 to 2,560), where there is no floor. The sky floor shell goes inside the lintel, from
   2,560 to the top, at the core's x,y, looking down through the gate; the core stays put (the lifts are teleport rides).
 - **Deployment calls** (b2's pack, docs/detail-notes/60-towers/deploy.md; the director's calls): no Play in MOONLIGHT
   between turns, only each turn's console check and gates; the one Play is the rehearsal's in TestPlace2. Turn e may
   fall back to a whole-root swap folding in turn g if the chunked swap fails.
+- **No rehearsal; the Play runs in MOONLIGHT** (the user, asked whether a rehearsal is required: "Drop it, Play in
+  MOONLIGHT"). Once the plan checks and the gate pass, turns a to g run straight in MOONLIGHT, each with its sibling
+  build, expected-diff check, swap and backup; the one Play (a fresh Sonnet playtest, deploy.md's checklist) runs in
+  MOONLIGHT after turn g, and the backups stay until it passes. This replaces the TestPlace2 rehearsal below.
+- **Ship on essentials** (the user: "a lot of time is being spent on random test failures and not a lot on progress",
+  then "Ship on essentials"). This delivery deploys once these pass: the one regeneration, the plan checks
+  (seoul_plan --check, district_plan's checks, numerics --check), the code-quality gate, the TestPlace2 rehearsal build
+  and one Play. Every other failing suite is listed in deploy.md and fixed in the second pass; this covers this
+  delivery only. Builders stop chasing individual suite failures; a failure is fixed now only if it breaks one of the
+  essentials or the built output.
 - **MOONLIGHT first, details after** (the user: "dont block on the lobby planners, get the builder rebuild in moonlight
   then worry about minor details after"). Nothing waits on the lobby designs or on capture rounds. The train ships
   what passes its suites, the gate, the rehearsal and one Play; the MOONLIGHT turns run back to back. GUST's junction
   facade ships in whatever state its suite passes at the train cut, and its polish, the X screens' fate, the lobbies
   and other look details come in a second pass after the towers are live.
+  - **Second pass: storey window lines on all three towers** (the user: "these are fundamentally residential or office
+    towers, there should still be horizontal window lines"). Today's skin reads as tall vertical slots only. The
+    second pass gives the slots storey lines: a spandrel or transom across each slot at every storey (the 4 m storey
+    rule), so the glass reads as stacked windows with floors behind, and at night the hanji glow goes window by window
+    (most lit, some dark) instead of a whole slot. The director brings a 1/10 and a close capture of one face with the
+    lines, with the part cost per tower against the room left, before it is built on all three.
+  - **Second pass, from GUST's rebuild on the thin eaves** (b1's F3, the director's list): where a band sits at a step
+    under a turned block (block 3 under the junction), the upturned eave reads as a thin lip with an open dark trough
+    between it and the block above. b2 found it on every band and roof stone, so it is fixed before the train's
+    Towers turn instead (the band's top closes to the wall through the lift). The junction openings read as flat warm
+    panels by day (the glow behind the X dominates); MOONLIGHT's bays replace that infill.
   - **Second pass: lifts at any heading** (the user: "This is a weird constraint for the lift system to have?"). The
     tower lift rows inherited MOONLIGHT's lift geometry, which only lays a bank along a plan-x wall; the train keeps each
     tower's core square to the grid (the lift rows now refuse a bank with an error instead of dropping it). The second
@@ -234,6 +256,9 @@ show the three stone towers round the drum from the arrival, from above and NEED
   wall's top cladding is cut round the fin's foot (b3); pylon lasers 040 and 043 and the Compound03/04 pylon caps move
   clear of the fin's sides by at most 5.6 (b1's rig, under the movement-data procedure; its regeneration comes through
   the director). The fin is not notched.
+  - Where the fin passes through the roof (b3's build call, accepted): the deck, skin and lattice drop any part that
+    would enter the fin, and a stone curb in the band finish runs round the fin on the roof's surface; exact trimming
+    of every board at the fin's faces is a second-pass detail if the user wants it.
 - **NEEDLE past the district's east edge** (b2's survey; the director's call): nothing lies east of x 2416, where the
   ground plate ends (the district's bounds grown by the haze reach). The ground plate extends east only, to about
   x 2780 over the site's y band, covering NEEDLE's footprint, the 30 setback and a lawn margin; the site's lawn and
@@ -284,6 +309,17 @@ show the three stone towers round the drum from the arrival, from above and NEED
     fins step back at each course; the real NEEDLE is a smooth frustum with smooth wedge fins. The real build takes the
     massing's courses (about 150 tall, the same setbacks and ledges) on both shaft and fins, the skin and slots running
     within each course; a defect, fixed before the train cut if it passes, else first in the second pass.
+    - Against the massing (old b3's course work; the director's calls, the massing being the base look): the roof
+      stones sit 720 to 750, 1,470 to 1,500 and 2,220 to 2,250 (their tops at item 7's heights), and their wraps reach
+      20 past each fin tip (measured on the massing); the massing's fins are single smooth wedges, so they stay
+      unstepped.
+    - After the rebuild (b3's captures Kc and K3): the roof stones, crown and finial read as the massing's; the
+      courses read faintly. The second pass adds a visible joint line at each course step. The brackets under the
+      roof stones stay (the user's bracket sets), and the drum-side fin runs down to the collar.
+    - **Second pass: a greater course-step angle** (the user: "pass 2: course step angle should be greater"). Each
+      course's step on NEEDLE's shaft reads stronger than today's 2.9-per-side setback. The director brings two 1/10
+      variants beside the massing at the second pass's start (a steeper sloped ledge at each step; each course leaning
+      in more, sawtooth, with the overall taper kept), and the user picks.
   - **The ribbed face stays** (the user, on GUST's face reading as ribbed pale stone with dark slots against the
     massing's plain stone: "Keep the ribbed face").
 - **The layered material palette** (the user: "Just going with raw concrete for the vast majority of it seems lazy",
