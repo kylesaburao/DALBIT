@@ -51,7 +51,7 @@ Scope: the hall booth only (item 60). ECLIPSE keeps today's DECKS. Everything he
   - the crossfader;
   - the phase meter: two beat bars and the live offset in ms;
   - HYPE, which keeps today's cheer and gap.
-- **PHONES per deck (addition).** A DJ-only monitor of that deck before its fader, with a PHONES LEVEL knob. Nobody else hears it. Real beatmatching is done in headphones (open question 4).
+- **HEADPHONE per deck (addition).** A DJ-only monitor of that deck before its fader, with a HEADPHONE LEVEL knob. Nobody else hears it. Real beatmatching is done in headphones (open question 4; named HEADPHONE, item 82).
 
 **The waveform.** Built from the hall analysis's 0.25 s curves.
 - **The scrolling view:** one bar per bin; height from rms; colour from the bass, mid and high balance (deep for bass, bright for highs).

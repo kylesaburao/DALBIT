@@ -434,3 +434,5 @@ three rounds (final A-). It is the player DJ's spec, with these answers:
     DJ LINE), the 45 s take-the-decks window, the turn cap while the line waits, staff REMOVE AND BAR, PLAYED and REACH
     marks, the second press to load over an on-air deck, voters fixed at the vote's start. Key lock is tested in
     TestPlace2 before the build; if it fails, the fallback (no key lock or a narrower fader) goes to the user.
+82. The user (2026-11-11): "rename "PHONES" to "HEADPHONE"". The DJ-only monitor's button reads HEADPHONE and its knob
+    HEADPHONE LEVEL (items 80, 81 and the workflow's PHONES).
