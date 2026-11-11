@@ -40,8 +40,9 @@ The parametrisation. S is the deck line (seoul_roof_dims' layers): the top of ev
     outline. At the return's corners the window reads an R that turns smoothly where R turns a corner, which would
     otherwise crease S along the corner's ray (seoul_roof_window): on the return's first half R eased off E's corner
     where it points at the root; a bridge across a corner that points away from the root (a beak), blended in with the
-    depth over outline_band, so the window still closes on the outline: across J's from the return's middle as far
-    again past J's ray, across E's from as far before E's ray to the return's middle. K is
+    depth on the bridge's own depth under R, so the window still closes on the outline and stays open inside it: across
+    J's from the return's middle as far again past J's ray, across E's from as far before E's ray to the return's
+    middle. K is
     eased into K(theta) (a smoothstep) over the first BLEND_STEPS grid steps of w. The triangular weight leaves
     the mean's second derivative in bearing on K's values alone (never its slope, which jumps at the tower edges'
     corners and steps and runs steep at the springs). The outline window spreads what a step in a tower edge's radius

@@ -12,10 +12,12 @@ Frame: seoul_roof_geom's (bearings in radians counter-clockwise about the shell'
 - J's bridge: where J's corner points away from the root (a beak: R's slope falls across J's ray, the return's chord
   rising to J and the tower edge's first chord falling back from it), the window reads, from the return's middle to
   as far again past J's ray, a cubic (Hermite) bridge across the beak meeting R and its slope at both ends (Bridge,
-  bridge_of); it may stand over R past the beak, which only widens the window inside the outline. Blended in with the depth in from the outline over the outline band (blended: smoothstep from
-  R on the outline to the bridge a band in), so the window still closes exactly on the outline and S meets Z there.
-  The window stays open inside the outline while the band exceeds BLEND_PEAK times the bridge's depth under R (the
-  blend takes back at most 1 / BLEND_PEAK of the depth in, at three quarters of the band).
+  bridge_of); it may stand over R past the beak, which only widens the window inside the outline. Blended in with the
+  depth in from the outline on the bridge's own scale (blended: R less c (1 - e^(-depth / |c|)), c the bridge's depth
+  under R there), so the window closes exactly on the outline (S meets Z there), stays open everywhere inside it
+  (1 - e^-x < x: the blend never takes back the whole depth in) and reads the bridge a few of its depths in, so the
+  corner turns smoothly from just inside the outline, its reach turning across the ray by at most 1 / e of R's turn
+  (x e^-x) instead of all of it at the outline.
 
 API
     corner_rise(radius, ray, h) -> how much R's slope rises across the ray over the step h (0 when it falls)
@@ -24,15 +26,15 @@ API
     Bridge(start, width, r0, r1, d0, d1): .radius(off) the bridge's R at off past start (0 to width)
     bridge_of(radius, start, end, h) -> Bridge from bearing start to end, meeting R's value and slope there (R's slope
         at start from both sides, at end from past it)
-    blended(radius_at, bridged, depth, band) -> the R the window reads depth in from the outline
+    blended(radius_at, bridged, depth, band) -> the R the window reads depth in from the outline (R where band is 0: no
+        outline window)
 """
 from __future__ import annotations
 
+import math
 from typing import Callable, NamedTuple
 
 Radius = Callable[[float], float]
-
-BLEND_PEAK = 1.125        # the most smoothstep(u) takes back over u (at u = 3/4): 1 / max(u / (3u^2 - 2u^3))
 
 
 def corner_rise(radius: Radius, ray: float, h: float) -> float:
@@ -79,9 +81,9 @@ def bridge_of(radius: Radius, start: float, end: float, h: float) -> Bridge:
 
 
 def blended(radius_at: float, bridged: float, depth: float, band: float) -> float:
-    """The R the window reads depth in from the outline under a bridge: R on the outline, easing (smoothstep) to the
-    bridge's R a band in and past it; R itself without a band."""
-    if band <= 0.0 or depth <= 0.0:
+    """The R the window reads depth in from the outline under a bridge: R on the outline, easing to the bridge's R
+    on the bridge's own depth under R (c): R less c (1 - e^(-depth / |c|)); R itself without a band or a depth."""
+    c = radius_at - bridged
+    if band <= 0.0 or depth <= 0.0 or c == 0.0:
         return radius_at
-    u = min(1.0, depth / band)
-    return radius_at - (radius_at - bridged) * u * u * (3.0 - 2.0 * u)
+    return radius_at - c * (1.0 - math.exp(-depth / abs(c)))
