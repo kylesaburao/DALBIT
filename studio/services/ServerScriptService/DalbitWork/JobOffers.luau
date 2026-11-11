@@ -140,6 +140,11 @@ local function kitchenOffers(env: JobTypes.Env, p: JobTypes.PlayerJob): { JobRul
 		runTickets = runTickets,
 		carry = carry,
 		tableKey = if ticket ~= nil and type(ticket.key) == "string" then ticket.key else nil,
+		heldFrom = if ticket ~= nil
+				and p.job ~= nil
+				and p.job.kind == Kind.Carry
+			then JobRules.carryFrom(ticket, ctx.Kit.Food.Kitchen.Zone)
+			else nil,
 		verbs = p.verbs,
 		job = p.job,
 		cook = p.cook,

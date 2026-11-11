@@ -30,7 +30,8 @@
 -- (JobRules.named) and finishes nothing. Every finish of a ticket's job tells the TEAM bonus (ctx.team.hand) whose hand it
 -- was. THE LINE's LineHooks hear a Cook job taken with a method (began, its dish the basket item the method was chosen for), each Step press of the current step before it advances (step:
 -- false keeps the step; a press of any other step is not asked), the last step's finish (finished: the mark kept on the ticket's payload under LineRules.payloadKey(), a payload made for an NPC party's ticket) and every
--- exit of the held Cook job (stopped: JobPress.drop); Hold (the hold-begin of the current Step offer, checked as a Do press,
+-- exit of the held Cook job (stopped: JobPress.drop). The player's record keeps stepAt (the server time the current step
+-- began) and holdAt (its hold's begin, cleared by the step's Do) for the props; Hold (the hold-begin of the current Step offer, checked as a Do press,
 -- advancing nothing) tells holdBegan. A GRILL FOR GUESTS visit (TablesidePress: Grill, Turn, Take and GrillDone offers) is held in
 -- the player's record; its exits all pass JobPress.drop, which tells TablesideHooks.stopped, and a paid finish counts as the
 -- Grill verb's job. No press can block, move or touch another player.
@@ -97,6 +98,7 @@ local function drop(p: JobTypes.PlayerJob, line: string?)
 		TablesideHooks.stopped(p.player, p.grill.key) -- a held visit leaves the hand by this path too
 	end
 	p.job, p.ticket, p.cook, p.mix, p.grill = nil, nil, nil, nil, nil
+	p.stepAt, p.holdAt = nil, nil
 	if line ~= nil then
 		setLine(p, line)
 	end
@@ -207,14 +209,24 @@ local function pressCarry(
 	if t.lift == true and unload ~= nil then
 		pcall(unload, t.id)
 	end
-	carryTray(env, p, t.id)
+	if JobRules.carryFrom(t, zone) ~= nil then
+		carryTray(env, p, t.id) -- a kitchen tray; a bar lane's drink stays on its own path
+	end
 end
 
 -- DELIVER: the set laid at the table while the Carry is still the player's (StaffBus.setDown must run before the ticket
 -- leaves the tickets getter, or Life lets the set go as given back), then the Carry finished
-local function pressDeliver(env: JobTypes.Env, p: JobTypes.PlayerJob, q: { jobs: { JobTypes.Job } })
-	local ticket = p.ticket
-	local setDown = env.ctx.StaffBus.setDown
+local function pressDeliver(
+	env: JobTypes.Env,
+	p: JobTypes.PlayerJob,
+	q: { jobs: { JobTypes.Job } },
+	k: JobTypes.Kitchen
+)
+	local ctx = env.ctx
+	local t = if p.ticket ~= nil then ctx.KitchenModule.get(k, p.ticket) else nil
+	-- only a kitchen tray is the player's set; a bar lane's drink is laid by Food as it always is
+	local ticket = if t ~= nil and JobRules.carryFrom(t, ctx.Kit.Food.Kitchen.Zone) ~= nil then p.ticket else nil
+	local setDown = ctx.StaffBus.setDown
 	if ticket ~= nil and setDown == nil then
 		env.ctx.say(SAY.NoSetDown, "DalbitWork.JobPress: no StaffBus.setDown, so the tray is not laid by the player")
 	elseif ticket ~= nil and setDown ~= nil then
@@ -263,6 +275,7 @@ local function press(
 		end
 		if job ~= nil and method ~= nil then
 			p.cook = JobRules.newCook(method)
+			p.stepAt, p.holdAt = workspace:GetServerTimeNow(), nil
 			local dish = if item ~= nil then item else JobRules.dish(t, ctx.menu)
 			LineHooks.began(
 				p.player,
@@ -277,12 +290,14 @@ local function press(
 			if not JobRules.isNext(p.cook, offer.step, W) then
 				return -- not the current step: the hooks are not asked and nothing advances
 			end
+			p.holdAt = nil -- the current step's Do ends any hold, kept or refused
 			if not LineHooks.step(p.player, offer.step, workspace:GetServerTimeNow()) then
 				return -- a handler refused the step: it stays current
 			end
 			local ok, done = JobRules.step(p.cook, offer.step, W)
 			if ok then
 				p.steppedAt = os.clock()
+				p.stepAt, p.holdAt = workspace:GetServerTimeNow(), nil
 				if done then
 					local ticket = if p.ticket ~= nil then ctx.KitchenModule.get(k, p.ticket) else nil
 					if ticket ~= nil then
@@ -297,7 +312,7 @@ local function press(
 	elseif verb == Offer.Carry then
 		pressCarry(env, p, q, k, offer)
 	elseif verb == Offer.Deliver then
-		pressDeliver(env, p, q)
+		pressDeliver(env, p, q, k)
 	elseif verb == Offer.Mix then
 		-- an NPC guest waiting at ECLIPSE's bar is served before the kitchen's lane (FrontJobs)
 		local order = if p.job == nil then ctx.front.claimOrder(p.player) else nil
@@ -379,7 +394,9 @@ local function doHold(env: JobTypes.Env, p: JobTypes.PlayerJob, offerVerb: unkno
 	if step == nil then
 		return false
 	end
-	LineHooks.holdBegan(p.player, step, workspace:GetServerTimeNow())
+	local now = workspace:GetServerTimeNow()
+	LineHooks.holdBegan(p.player, step, now)
+	p.holdAt = now
 	return true
 end
 

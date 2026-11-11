@@ -441,16 +441,26 @@ end)
 
 test("tools: DELIVER is TRAY on its table; an unconverted verb names no tool or target", function()
 	-- catches a delivery any table takes when the ticket has a table, or MIX losing its prompt
-	local d = JobRules.offers(
-		{ verbs = { Carry = true }, job = { kind = "Carry", ticket = 3 }, tableKey = "G12", at = AT },
-		W
-	)
+	local d = JobRules.offers({
+		verbs = { Carry = true },
+		job = { kind = "Carry", ticket = 3 },
+		tableKey = "G12",
+		heldFrom = Target.PassTray,
+		at = AT,
+	}, W)
 	eq(d[1].verb, "Deliver")
 	eq(d[1].target, key(Target.Table, "G12"))
 	eq(d[1].tool, T.Tray)
 	eq(d[1].ticket, 3)
-	local party = JobRules.offers({ verbs = { Carry = true }, job = { kind = "Carry", ticket = 3 }, at = AT }, W)
+	local party = JobRules.offers(
+		{ verbs = { Carry = true }, job = { kind = "Carry", ticket = 3 }, heldFrom = Target.LiftRack, at = AT },
+		W
+	)
 	eq(party[1].target, key(Target.Table), "a party with no table key: any table")
+	local bar = JobRules.offers({ verbs = { Carry = true }, job = { kind = "Carry", ticket = 3 }, at = AT }, W)
+	eq(bar[1].verb, "Deliver")
+	eq(bar[1].target, nil, "a bar lane's drink keeps its prompt")
+	eq(bar[1].tool, nil)
 	for _, o in JobRules.offers({ verbs = { Mix = true, Greet = true }, open = {}, at = AT }, W) do
 		eq(o.tool, nil, o.verb)
 		eq(o.target, nil, o.verb)

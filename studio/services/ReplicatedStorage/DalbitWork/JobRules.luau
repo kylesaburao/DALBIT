@@ -59,7 +59,9 @@
 --                                           -- the target key, at the rail) and, holding the Lift job, TRAY on the LiftRack at the
 --                                           -- lift; TAKE TRAY by s.carry (CarryOpen: pass a PassTray offer, rack a LiftRack one,
 --                                           -- each id its target key; prompt the untargeted one, id Carry); DELIVER on
---                                           -- Table:<s.tableKey> (an id-less Table when the ticket has no table key). RUN's and
+--                                           -- Table:<s.tableKey> (an id-less Table when the ticket has no table key) when
+--                                           -- s.heldFrom (the held ticket's JobRules.carryFrom) is set; a bar lane's DELIVER
+--                                           -- (heldFrom nil) keeps its prompt, as its TAKE TRAY does. RUN's and
 --                                           -- DELIVER's offers carry ticket. Every other offer has no target and no tool, so it
 --                                           -- keeps its prompt; s.runTickets nil gives one untargeted RUN at the lift, s.carry nil
 --                                           -- one untargeted TAKE TRAY
@@ -143,6 +145,7 @@ export type OfferState = {
 	runTickets: { number }?,
 	carry: CarryOpen?,
 	tableKey: string?,
+	heldFrom: string?,
 }
 export type Extra = { look: string?, called: boolean?, done: boolean? }
 export type Card = {
@@ -396,11 +399,16 @@ local function heldOffers(out: { Offer }, s: OfferState, job: Job, at: AtPlaces,
 			)
 		end
 	elseif job.kind == Kind.Carry then
-		offerAt(out, string.format(OfferId.Deliver, tostring(job.ticket)), OfferName.Deliver, at.table, {
-			tool = toolFor(OfferName.Deliver),
-			target = targetKey(Target.Table, s.tableKey),
-			ticket = job.ticket,
-		})
+		local id = string.format(OfferId.Deliver, tostring(job.ticket))
+		if s.heldFrom ~= nil then
+			offerAt(out, id, OfferName.Deliver, at.table, {
+				tool = toolFor(OfferName.Deliver),
+				target = targetKey(Target.Table, s.tableKey),
+				ticket = job.ticket,
+			})
+		else
+			offerAt(out, id, OfferName.Deliver, at.table, { ticket = job.ticket })
+		end
 	elseif job.kind == Kind.Lift then
 		offerAt(out, OfferName.Run, OfferName.Run, at.lift, {
 			tool = toolFor(OfferName.Run),

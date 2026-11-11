@@ -20,6 +20,11 @@
 --                           and passing lines expire
 --   jobs.view(player) -> JobView?  State.job: { offers, card, pass, mix, line }, nil off shift; every point a { x, y, z }.
 --                           The card and the pass stay for the roles whose offers have no target (brief 61 item 88)
+--   jobs.cooks() -> { CookView }  each clocked-in player's Cook in hand: { player, ticket, method, i (the current
+--                           step's index), stepAt (the GetServerTimeNow it began: the take or the last step's press, so
+--                           FLIP's is the FRY's), holdAt (the GetServerTimeNow of its hold's begin, nil once its Do
+--                           arrives) }
+--   jobs.called() -> { [number]: number }  the called trays: ticket id to os.clock() until (a copy)
 --   jobs.floor() -> Floor   the jobs' server state for the shared props (WorkProps reads it, never writes): plates (the
 --                           Ready tickets' ids in the pass's one order, JobRules.plates with the pass's seed), called
 --                           (the called trays' ticket ids, sorted) and held ({ HeldJob }: each clocked-in player's job
@@ -28,7 +33,7 @@
 -- the ticket a player's Carry or Lift holds now (lift true for a Lift's), so Life steps the player's tray hand with it.
 --   jobs.request(player, verb, a, b) -> boolean  a press (JobPress.request); true when the view may have changed
 --   jobs.numberOf(key) -> number?  a table's number for the HOST panel
--- Types: Jobs, JobView, HeldJob, Floor.
+-- Types: Jobs, JobView, HeldJob, Floor, CookView.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local JobRules = require(ReplicatedStorage.DalbitWork.JobRules)
@@ -51,6 +56,14 @@ export type JobView = {
 	line: string?,
 }
 export type HeldJob = { player: Player, kind: string, ticket: number?, method: string?, step: number? }
+export type CookView = {
+	player: Player,
+	ticket: number,
+	method: string,
+	i: number,
+	stepAt: number?,
+	holdAt: number?,
+}
 export type Floor = { plates: { number }, called: { number }, held: { HeldJob } }
 export type Jobs = {
 	start: (player: Player, chip: WorkConfig.Chip, entry: WorkRules.RosterEntry?) -> (),
@@ -60,6 +73,8 @@ export type Jobs = {
 	request: (player: Player, verb: string, a: unknown, b: unknown) -> boolean,
 	numberOf: (key: unknown) -> number?,
 	floor: () -> Floor,
+	cooks: () -> { CookView },
+	called: () -> { [number]: number },
 }
 
 local Jobs = {}
@@ -234,6 +249,24 @@ function Jobs.new(ctx: JobTypes.Ctx): Jobs
 		return calls
 	end
 
+	local function cooks(): { CookView }
+		local out: { CookView } = {}
+		for player, p in env.players do
+			local cook = p.cook
+			if cook ~= nil and p.ticket ~= nil then
+				table.insert(out, {
+					player = player,
+					ticket = p.ticket,
+					method = cook.method,
+					i = cook.i,
+					stepAt = p.stepAt,
+					holdAt = p.holdAt,
+				})
+			end
+		end
+		return out
+	end
+
 	local function floor(): Floor
 		local k = ctx.kitchen()
 		local held: { HeldJob } = {}
@@ -306,6 +339,10 @@ function Jobs.new(ctx: JobTypes.Ctx): Jobs
 		end,
 		numberOf = stations.numberOf,
 		floor = floor,
+		cooks = cooks,
+		called = function(): { [number]: number }
+			return table.clone(env.called)
+		end,
 	}
 end
 
