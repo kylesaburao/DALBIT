@@ -21,9 +21,9 @@ What it builds, in the storey z0 to z1 (the caller's levels; the kit types none)
   corner to corner in the bay's clear rectangle (mullion or post face to face along the side, floor top to soffit).
   The section is the stadium forks' oak branch (seoul_stadium_wall_dims.BRANCH_SECTION: across, deep). One diagonal
   runs through; the other is COPLANAR_SET shallower on each face, so the two cross in one plane with no coplanar faces.
-- The stone, through the kit's pieces: the band round lower from z0 (band); block 3's top from lower to the glass line,
-  its top face at z0 (cap); block 4's underside outside the glass line, its bottom face at z1 (cap, soffit), so the
-  decks' edges show between them. The caps' stone lies in the blocks, outside the storey.
+- The stone, through the kit's pieces: the band round lower with its top at z0 (band); block 3's top from lower to the
+  glass line, from z0 to z0 + CAP_T (cap); block 4's underside outside the glass line, from z1 - CAP_T to z1 (cap,
+  soffit), so the decks' edges show between them. The caps' stone lies in the storey, outside the glass line.
 
 API
     junction(sink, lower, upper, z0, z1) -> JunctionOut: lower and upper CCW convex outlines (block 3's top and block
