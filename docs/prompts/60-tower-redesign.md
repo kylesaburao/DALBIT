@@ -137,6 +137,11 @@ show the three stone towers round the drum from the arrival, from above and NEED
 - Builders and places: b2 builds the kit, then SKY GATE, in TestPlace2. b3 builds NEEDLE in TestPlace3, which the user
   reopens. b1 builds GUST in TestPlace.
 
+- **towerfix2 (2026-11-11 evening):** the skin's TRIM is locked "ds" whole, so the slot screen frames and dark backs lock
+  with the lattice (Locked stops Studio selection only, not scripts); Towers structural becomes about 76,622. Chamfer
+  samples are 24 studs (`CHAMFER_SAMPLE`, one band-eave segment); a dark two-sample domain under broken_orbit is that
+  look's own gap.
+
 ## The order
 
 1. **The shared tower kit** (b2, TestPlace2). Python generator modules under `studio/context/`, with Kit values for
