@@ -4,7 +4,7 @@
 
 **Places and serves (on; the director owns them; compaction keeps them on).**
 - MOONLIGHT: Rojo 34872 from the main checkout, plus the main auto-pull loop.
-- TestPlace: 34874; TestPlace2: 34873; TestPlace3: 34875. Each checkout is detached at main 4f0eed60 (TestPlace3 at b3-60-needle-rebased 3680a18f, for the kit's finishes) and serves an
+- TestPlace: 34874; TestPlace2: 34873; TestPlace3: 34875. Each checkout is detached at main 4f0eed60 (TestPlace3 at b3-60-needle-rebased 3680a18f and TestPlace2 at b2-60-kit 1d5c014c, for the kit's finishes) and serves an
   untracked `testplace.project.json`.
 - All four places are open and connected (the user restarted MOONLIGHT, TestPlace and TestPlace3 after they dropped out
   of Studio).
