@@ -1,9 +1,10 @@
 --!strict
--- TopStack: the one vertical stack of the HUD rows centred at the top of the screen (the ON SHIFT pill, the line pill under
--- it, the FIRST NIGHT row), so none draws over another. A HUD claims a slot with its row; the row's top is worked out by
--- TopStackRules from the shown rows above it and re-worked when any claimed row's Visible or AbsoluteSize changes. TopStack
--- writes only the row's Position Y (X scale and offset stay as the HUD set them), sets the row's AnchorPoint Y to 0 and,
--- while the stack is hidden, holds the row in its holder (TopStack.hide).
+-- TopStack: the one vertical stack of the HUD rows centred at the top of the screen (the ON SHIFT pill, the FIRST NIGHT
+-- row, the DJ line's cards, and under them the passing work line), so none draws over another. A HUD claims a slot with its
+-- row; the row's top is worked out by TopStackRules (the controls from the shown controls above them, so a passing message
+-- never moves one; the messages under the controls) and re-worked when any claimed row's Visible or AbsoluteSize
+-- changes. TopStack writes only the row's Position Y (X scale and offset stay as the HUD set them), sets the row's
+-- AnchorPoint Y to 0 and, while the stack is hidden, holds the row in its holder (TopStack.hide).
 --   TopStack.Slot                       TopStackRules.Slot
 --   TopStack.claim(slot, row) -> release   put row in the slot; release ends the claim and its connections. A second
 --                                       claim on a slot replaces the first (warned); an unknown slot warns and claims nothing.

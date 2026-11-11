@@ -4,8 +4,8 @@
 -- (MoonGoalsTab.install), and shows the FIRST NIGHT pill: a small black-glass pill ("FIRST NIGHT 2/6: EAT A MEAL") with a
 -- HIDE chip in one row, its top TopStack's (the Goals slot, under the ON SHIFT rows), centred or in the strip left of an
 -- open edge panel (GoalsPillRules.centreX), hidden once FIRST NIGHT is finished or hidden (the payload's
--- pill is empty) and while the staff banner holds the top (MoonRules.bannerUntil). HIDE and a tab's SWAP go to the goals
--- server's Request remote (GoalsNames.Action).
+-- pill is empty); a passing message (the staff's banner, a MOON toast) never hides or moves it. HIDE and a tab's SWAP go to
+-- the goals server's Request remote (GoalsNames.Action).
 -- Connections: every one is held in `connections` and ended when the HUD's GUI is destroyed (it never resets).
 -- Values: Kit.MoonPanel (the Moon Configuration beside this script) and Kit.Display (HudLook, the shared Kit); names: GoalsNames.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.GoalsHud. Mirror of
@@ -22,10 +22,8 @@ local HudChips = require("./HudChips")
 local HudLook = require("./HudLook")
 local HudNames = require("./HudNames")
 local MoonGoalsTab = require("./MoonGoalsTab")
-local MoonRules = require("./MoonRules")
 local PlayerNames = require("./PlayerNames")
 local SettingsRules = require("./SettingsRules")
-local SkyNames = require("../DalbitSky/SkyNames")
 local TopStack = require("./TopStack")
 
 type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
@@ -44,7 +42,6 @@ local SayOnce = require(shared:WaitForChild(GoalsNames.Module.SayOnce)) :: SayOn
 local say = SayOnce.new(warn)
 local moon = folder:WaitForChild(PlayerNames.Config.Moon)
 local V: any = moon:GetAttributes() -- Kit.MoonPanel by name, published before the Configuration's Parent
-local sync = ReplicatedStorage:WaitForChild(SkyNames.Inst.SkySync)
 local goals = ReplicatedStorage:WaitForChild(GoalsNames.Remote.Folder)
 local viewRemote = goals:WaitForChild(GoalsNames.Remote.View) :: RemoteEvent
 local requestRemote = goals:WaitForChild(GoalsNames.Remote.Request) :: RemoteEvent
@@ -128,26 +125,11 @@ local function place()
 	row.Position = UDim2.new(0, x, row.Position.Y.Scale, row.Position.Y.Offset)
 end
 
-local bannerWait: thread? = nil
-local refresh: () -> ()
-function refresh()
+local function refresh()
 	local payload = store.get()
 	local text = if payload ~= nil then payload.pill else ""
-	local bannerUntil = MoonRules.bannerUntil(sync:GetAttribute(V.BannerAttribute), V)
-	local now = workspace:GetServerTimeNow()
-	local show = GoalsPillRules.shown(text, bannerUntil, now)
+	local show = GoalsPillRules.shown(text)
 	row.Visible = show
-	if bannerWait ~= nil then
-		task.cancel(bannerWait)
-		bannerWait = nil
-	end
-	if text ~= "" and not show then
-		-- the pill returns when the banner has faded; the wait clears itself first, so refresh never cancels its own thread
-		bannerWait = task.delay(bannerUntil - now, function()
-			bannerWait = nil
-			refresh()
-		end)
-	end
 	if show then
 		HudChips.text(pill, text)
 		place()
@@ -155,7 +137,6 @@ function refresh()
 end
 
 table.insert(connections, store.changed:Connect(refresh))
-table.insert(connections, sync:GetAttributeChangedSignal(V.BannerAttribute):Connect(refresh))
 local function watchSize(watched: Instance)
 	table.insert(connections, watched:GetPropertyChangedSignal(SIZE_PROPERTY):Connect(place))
 end
