@@ -4,8 +4,8 @@
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 
 The surface and z-fight checks on a non-convex outline borrow seoul_towerkit_band_test's probes (imported where used,
-as that suite imports this one). Also the kit tests' part geometry, read back from the emitted rows (seoul_towerkit_band_test and
-seoul_towerkit_cap_test import it): part_faces(row) and inside(row, p).
+as that suite imports this one). Also the kit tests' part geometry, read back from the emitted rows
+(seoul_towerkit_band_test and seoul_towerkit_cap_test import it): part_faces(row) and inside(row, p).
 """
 import math
 import sys
@@ -110,7 +110,8 @@ def outline():
 
 
 def band_ring(of=None):
-    return E.eave_ring(outline() if of is None else of, 0.0, V.BAND_H, V.BAND_PROUD, V.BAND_LIFT, V.BAND_LIFT_RUN, V.BAND_TIP, V.EAVE_SEGS)
+    return E.eave_ring(outline() if of is None else of, 0.0, V.BAND_H, V.BAND_PROUD, V.BAND_LIFT, V.BAND_LIFT_RUN,
+                       V.BAND_TIP, V.EAVE_SEGS)
 
 
 # ---------------------------------------------------------------------------------------------------- checks
@@ -291,7 +292,8 @@ def check_reflex():
         lifted = [s for s in segs if not s.level]
         if len(lifted) != V.EAVE_SEGS or len(segs) != V.EAVE_SEGS:
             bad.append(("side", side, len(segs)))
-    return len(bad) == 0, f"reflex vertices level at BAND_PROUD on their mitres; the fin's sides ease over their length ({bad})"
+    return len(bad) == 0, (f"reflex vertices level at BAND_PROUD on their mitres; the fin's sides ease over their "
+                           f"length ({bad})")
 
 
 def check_split():

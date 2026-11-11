@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The shared tower kit's pagoda roof stone (studio/context/seoul_towerkit_roofstone.py) round NEEDLE's 750 band with two
-fins wrapped, its segments from the real eave law (seoul_towerkit_eave.eave_ring). Run from the repo root:
+"""The shared tower kit's pagoda roof stone (studio/context/seoul_towerkit_roofstone.py) round NEEDLE's 750 band with
+two fins wrapped, its segments from the real eave law (seoul_towerkit_eave.eave_ring). Run from the repo root:
     python3 studio/context/tests/seoul_towerkit_roofstone_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
