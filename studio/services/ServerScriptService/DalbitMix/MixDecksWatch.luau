@@ -118,13 +118,6 @@ local function rated<P>(core: Core<P>, deps: Deps<P>, event: MixJudge.Event)
 	for _, player in owners do
 		env.tell(player, id, rating)
 	end
-	local good = rating == Rating.Clean or rating == Rating.Smooth
-	if good and core.paidSerial[id] ~= core.loadSerial[id] then
-		core.paidSerial[id] = core.loadSerial[id]
-		for _, player in owners do
-			env.job(player)
-		end
-	end
 	if rating == Rating.Clean then
 		for _, player in owners do
 			if env.hype(player) then
@@ -164,7 +157,6 @@ local function fill<P>(core: Core<P>, deps: Deps<P>, now: number, levels: { [str
 	core.state.channels[id] = MixState.empty().channels[id]
 	core.state.crossfader = Fade.crossfaderToward(id)
 	core.loadSerial[id] += 1
-	core.paidSerial[id] = core.loadSerial[id]
 	core.armed[id], core.loadAgainUntil[id] = nil, nil
 	deps.onFilled(id)
 end

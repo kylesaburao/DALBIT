@@ -2,7 +2,7 @@
 -- MixDecksTypes: the types the hall mixer's authoritative server shares across its modules (MixDecks, MixDecksCore,
 -- MixDecksRequests, MixDecksWatch, MixDecksFade). Types only, no values; requires the pure DalbitMix modules for their types.
 --   Env<P>      what the server needs from outside, injected so offline tests drive it: the clock, the ticker, the state's
---               publish, the request remote, the rating event, the hall tracks, the playlists seam, the hall claim, JOB and
+--               publish, the request remote, the rating event, the hall tracks, the playlists seam, the hall claim and
 --               HYPE. P is the player type (a Roblox Player at runtime); idOf turns one into its UserId.
 --   Deps<P>     Env plus MixLine's callbacks: onRated, onLouder, onFilled, onRequest, and an optional judge step (tests).
 --   Core<P>     the mutable state one MixDecks owns, passed to its helper modules.
@@ -35,7 +35,6 @@ export type Env<P> = {
 	nextTrack: () -> string?, -- the next shuffle track's key, for the house fill
 	playlists: Playlists?, -- nil: take and release warn once and do nothing
 	claimHall: () -> () -> (), -- DeckHooks.claimHall; returns the unclaim
-	job: (player: P) -> boolean, -- DeckHooks.job
 	hype: (player: P) -> boolean, -- DeckHooks.hype
 	warn: (message: string) -> (),
 	close: () -> (), -- the state and the remotes are no longer this server's
@@ -70,7 +69,6 @@ export type Core<P> = {
 	loadAgainUntil: { [string]: number },
 	syncRefusedAt: { [string]: number },
 	loadSerial: { [string]: number }, -- per deck: loads so far
-	paidSerial: { [string]: number }, -- per deck: the load serial whose blend has paid
 	people: { [number]: P },
 	locked: { [number]: boolean },
 	pending: { [string]: Pending<P> },
@@ -96,6 +94,7 @@ export type Decks<P> = {
 	fadeToHouse: (self: Decks<P>) -> (),
 	release: (self: Decks<P>, endsAt: number) -> (),
 	louder: (self: Decks<P>) -> MixNames.DeckId?,
+	endsAt: (self: Decks<P>, deck: MixNames.DeckId) -> number?,
 	forget: (self: Decks<P>, player: P) -> (),
 	destroy: (self: Decks<P>) -> (),
 }
