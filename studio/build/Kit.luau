@@ -10790,6 +10790,22 @@ Kit.Profile.Display = {
 	PromptTag = "DalbitShopPrompt",    -- CollectionService tag of every prompt that opens SHOP
 	DisplayAttribute = "Display",      -- an anchor's place: one of Places
 	Places = { Boutique = "Boutique", Lift = "Lift" },
+	-- the boutique's display risers and pads, by the names Shops builds them under and DisplaySpare reads: Riser the
+	-- black block, Top the plate over it (an anchor's part), Link the ObjectValue under Top that points at Riser; Pad
+	-- and Step the flair group's pad and row steps (an anchor's part), Rim the pad's brass edge. DisplaySpare hides an
+	-- empty anchor's parts (HiddenTransparency, not queryable) and keeps each part's built Transparency and CanQuery in
+	-- the SavedTransparency and SavedCanQuery attributes until it is shown again
+	Spare = {
+		Riser = "Riser",
+		Top = "RiserTop",
+		Link = "RiserBlock",
+		Pad = "FlairPad",
+		Step = "FlairStep",
+		Rim = "PadRim",
+		SavedTransparency = "SpareTransparency",
+		SavedCanQuery = "SpareCanQuery",
+		HiddenTransparency = 1,
+	},
 	SlotAttribute = "Slot",            -- a boutique anchor's (and its prompt's) catalogue slot
 	IndexAttribute = "Index",          -- a lift anchor's place in the night's featured list, 1 .. Featured; a boutique
 	                                   -- anchor's place among its slot's anchors, which take the slot's items in order
