@@ -21,9 +21,9 @@
 --                                            LOW is the bar's whole height, the rms over the track's peak, so the loudest bin
 --                                            fills the lane; MID is the MID and HIGH shares of it, HIGH the HIGH share; all 0
 --                                            outside the track or on a silent one
---   blendRgb(low, mid, high, colors)      -- (r, g, b): the colour of a bar with those band shares, a weighted mean of the colours
---   overview(profile, bars, colors)       -- Overview: bars heights and colours, each the mean of its stretch of bins, the
---                                            height over the track's peak rms as the lane's are
+--   overview(profile, bars)               -- Overview: each bar's three stacked band layers as binLayers' (height the LOW layer,
+--                                            mid and high), from the mean of its stretch of bins, the height over the track's
+--                                            peak rms as the lane's are (the boards' 3-band overview, BC-DJ-20)
 --   playedBars(pos, duration, bars)       -- how many overview bars the playhead has passed (they are dimmed)
 --   markRange(times, from, to)            -- (first, last): the indices of the ascending times inside [from, to], first > last
 --                                            when none (beat ticks and phrase marks)
@@ -54,7 +54,7 @@ export type Profile = {
 	mid: { number },
 	high: { number },
 }
-export type Overview = { height: { number }, r: { number }, g: { number }, b: { number } }
+export type Overview = { height: { number }, mid: { number }, high: { number } }
 export type Side = { track: MixBeat.Track, pos: number, bpm: number }
 export type PhaseOffset = { beats: number, ms: number }
 export type MarkDeck = { cue: number, hotCues: { [number]: number }, loop: { start: number, length: number }? }
@@ -71,6 +71,7 @@ local Look = table.freeze({
 	PhrasePixels = 3, -- a phrase mark's width in px
 	CuePixels = 2, -- the cue point's and a hot cue line's width in px (the Main board)
 	CueShare = 0.3125, -- the cue point's height from the lane's foot: the Main board's 10 px of its 32 px lane
+	DotPixels = 4, -- a hot cue's dot over the overview, square (the Main board)
 	HotTagShare = 0.5, -- a hot cue's number tag: the Main board's 16 px of its 32 px lane, square
 	LoopFillTransparency = 0.92, -- the loop region's Led fill at 8% (the Main board), between its two lit edges
 	PlayedTransparency = 0.65, -- the overview's played part
@@ -170,33 +171,23 @@ function MixWaveRules.binLayers(profile: Profile, bin: number): (number, number,
 	return height, high + height * profile.mid[index], high
 end
 
-function MixWaveRules.blendRgb(low: number, mid: number, high: number, colors: Colors): (number, number, number)
-	local total = low + mid + high
-	if total <= 0 then
-		return colors.Low.r, colors.Low.g, colors.Low.b
-	end
-	local l, m, h = colors.Low, colors.Mid, colors.High
-	return (low * l.r + mid * m.r + high * h.r) / total,
-		(low * l.g + mid * m.g + high * h.g) / total,
-		(low * l.b + mid * m.b + high * h.b) / total
-end
-
-function MixWaveRules.overview(profile: Profile, bars: number, colors: Colors): Overview
-	local out: Overview = { height = {}, r = {}, g = {}, b = {} }
+function MixWaveRules.overview(profile: Profile, bars: number): Overview
+	local out: Overview = { height = {}, mid = {}, high = {} }
 	for bar = 1, bars do
 		local first = math.floor((bar - 1) * profile.count / bars) + 1
 		local last = math.max(math.floor(bar * profile.count / bars), first)
-		local rms, low, mid, high, n = 0, 0, 0, 0, 0
+		local rms, mid, high, n = 0, 0, 0, 0
 		for index = first, math.min(last, profile.count) do
-			local height = profile.rms[index]
-			rms += height
-			low += height * profile.low[index]
-			mid += height * profile.mid[index]
-			high += height * profile.high[index]
+			rms += profile.rms[index]
+			mid += profile.mid[index]
+			high += profile.high[index]
 			n += 1
 		end
-		out.height[bar] = if n > 0 then normalised(profile, rms / n) else 0
-		out.r[bar], out.g[bar], out.b[bar] = MixWaveRules.blendRgb(low, mid, high, colors)
+		local height = if n > 0 then normalised(profile, rms / n) else 0
+		local midShare, highShare = if n > 0 then mid / n else 0, if n > 0 then high / n else 0
+		out.height[bar] = height
+		out.high[bar] = height * highShare
+		out.mid[bar] = height * (midShare + highShare)
 	end
 	return out
 end

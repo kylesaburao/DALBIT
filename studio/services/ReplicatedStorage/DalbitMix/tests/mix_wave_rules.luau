@@ -38,8 +38,6 @@ end
 local SPACING = 0.5
 local BEATS = 400
 local DURATION = (BEATS - 1) * SPACING
-local COLORS: MixWaveRules.Colors =
-	{ Low = Wave.Colors.Low, Mid = Wave.Colors.Mid, High = { r = 255, g = 255, b = 255 } }
 
 local function flat(value: number): MixBeat.Curve
 	return { hop = Wave.CurveHopSeconds, start = 0, values = table.create(BEATS * 2 + 2, value) }
@@ -137,25 +135,19 @@ test("a silent bin draws no bar, not a divide by zero", function()
 	expect(low == low and mid == mid and high == high, "NaN from silence")
 end)
 
-test("a bar's colour is the weighted mean of the three band colours, HIGH from the caller", function()
-	local r, g, b = MixWaveRules.blendRgb(1, 0, 0, COLORS)
-	expect(r == Wave.Colors.Low.r and g == Wave.Colors.Low.g and b == Wave.Colors.Low.b, "pure bass is not LOW")
-	r, g, b = MixWaveRules.blendRgb(0, 0, 1, COLORS)
-	expect(r == 255 and g == 255 and b == 255, "pure highs are not the passed HIGH colour")
-	r = MixWaveRules.blendRgb(1, 1, 0, COLORS)
-	expect(near(r, (Wave.Colors.Low.r + Wave.Colors.Mid.r) / 2, 1e-9), "an even mix is not the mean")
-end)
-
 test(
 	"the overview has the requested bar count, each the mean of its stretch over the peak, and the played part counts the bars passed",
 	function()
 		local profile = MixWaveRules.profile(trackOf(0.6, 1, 0, 0), DURATION)
-		local view = MixWaveRules.overview(profile, Wave.OverviewBars, COLORS)
-		expect(#view.height == Wave.OverviewBars and #view.r == Wave.OverviewBars, "wrong bar count")
+		local view = MixWaveRules.overview(profile, Wave.OverviewBars)
+		expect(#view.height == Wave.OverviewBars and #view.mid == Wave.OverviewBars, "wrong bar count")
 		for i = 1, Wave.OverviewBars do
 			expect(near(view.height[i], 1, 1e-6), "bar " .. i .. " is not the mean rms over the peak")
-			expect(near(view.r[i], Wave.Colors.Low.r, 1e-6), "bar " .. i .. " is not the bass colour")
+			expect(near(view.mid[i], 0, 1e-6) and near(view.high[i], 0, 1e-6), "bar " .. i .. " of pure bass has bands")
 		end
+		-- BC-DJ-20: three stacked bands as the lanes' (binLayers): LOW the bar's height, MID the MID and HIGH shares of it
+		local mixed = MixWaveRules.overview(MixWaveRules.profile(trackOf(0.6, 0, 1, 1), DURATION), Wave.OverviewBars)
+		expect(near(mixed.mid[1], 1, 1e-6) and near(mixed.high[1], 0.5, 1e-6), "an even MID and HIGH bar's layers")
 		local bars = Wave.OverviewBars
 		expect(MixWaveRules.playedBars(0, DURATION, bars) == 0, "nothing played at 0")
 		expect(MixWaveRules.playedBars(DURATION / 2, DURATION, bars) == bars / 2, "half the track is not half the bars")
@@ -167,7 +159,7 @@ test(
 
 test("a track shorter than the overview has bars all the same, never an out of range read", function()
 	local profile = MixWaveRules.profile(trackOf(0.5, 1, 1, 1), 2)
-	local view = MixWaveRules.overview(profile, Wave.OverviewBars, COLORS)
+	local view = MixWaveRules.overview(profile, Wave.OverviewBars)
 	expect(#view.height == Wave.OverviewBars, "short track dropped bars")
 	for i = 1, #view.height do
 		expect(view.height[i] == view.height[i], "NaN bar " .. i)
@@ -313,10 +305,7 @@ test("every real track's profile is finite and in range, with an overview of the
 			expect(profile.rms[i] >= 0 and profile.rms[i] <= 1, key .. " rms out of range at " .. i)
 			expect(sum == 0 or near(sum, 1, 1e-6), key .. " band shares do not sum to 1 at " .. i)
 		end
-		expect(
-			#MixWaveRules.overview(profile, Wave.OverviewBars, COLORS).height == Wave.OverviewBars,
-			key .. " overview"
-		)
+		expect(#MixWaveRules.overview(profile, Wave.OverviewBars).height == Wave.OverviewBars, key .. " overview")
 	end
 	expect(keys > 0, "HallTrackData is empty")
 end)
