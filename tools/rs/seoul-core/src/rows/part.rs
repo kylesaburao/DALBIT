@@ -5,7 +5,7 @@ use geom::Milli;
 use serde::{Deserialize, Serialize};
 
 use crate::rows::detail::LevelOfDetail;
-use crate::rows::value::{AttrValue, Finish, Flags, Ref, Shape, Stream, milli_array};
+use crate::rows::value::{AttrValue, CFrame, Finish, Flags, Ref, Shape, Stream, milli_array};
 
 /// The angle columns' positions in [`Part::angles`].
 pub const YAW: usize = 0;
@@ -82,7 +82,7 @@ pub struct Pivot {
     pub place: [Milli; 6],
 }
 
-/// One Models row {name, parent, stream, attrs, tags, pivotAttr, pivot, levelOfDetail}.
+/// One Models row {name, parent, stream, attrs, tags, pivotAttr, pivot, levelOfDetail, worldPivot}.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct Model {
     /// The name.
@@ -95,8 +95,10 @@ pub struct Model {
     pub attrs: Vec<(String, AttrValue)>,
     /// The tags, in order.
     pub tags: Vec<String>,
-    /// The pivot, when it has one.
+    /// The pivot attribute, when it has one (pivotAttr set to a CFrame).
     pub pivot: Option<Pivot>,
     /// The level of detail, when it sets one; `None` leaves Roblox's default.
     pub level_of_detail: Option<LevelOfDetail>,
+    /// The world pivot (Roblox's `Model.WorldPivot`), when it sets one; `None` leaves the builder's default.
+    pub world_pivot: Option<CFrame>,
 }

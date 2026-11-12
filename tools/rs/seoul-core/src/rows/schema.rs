@@ -234,7 +234,8 @@ impl RowKey {
         }
     }
 
-    /// The number of encoded columns (`len(COLUMNS[key])`: an attribute value is two).
+    /// The number of encoded columns (`len(COLUMNS[key])`: an attribute value is two, its kind and one value cell, as
+    /// the Python's kinds encode; a CFrame or Color3 value widens the row by [`crate::rows::attr_value_len`]).
     #[must_use]
     pub fn encoded_width(self) -> usize {
         self.fields()

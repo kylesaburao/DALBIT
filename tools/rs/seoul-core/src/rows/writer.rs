@@ -12,10 +12,10 @@ use crate::error::{Result, row_error};
 use crate::finishes::FinishSet;
 use crate::rows::detail::LevelOfDetail;
 use crate::rows::geometry::member_frame;
-use crate::rows::names::{EMITTER_KINDS, FLAG_SEAT, LIGHT_CLASSES, LIGHT_KIT, MIDDLE_DOT, SIGN_STYLES};
+use crate::rows::names::{EMITTER_KINDS, FLAG_SEAT, LIGHT_CLASSES, LIGHT_KIT, MIDDLE_DOT, PIVOT_LEN, SIGN_STYLES};
 use crate::rows::part::{Meta, Model, Part, Pivot};
 use crate::rows::schema::{Cell, RowKey};
-use crate::rows::value::{AttrValue, Finish, Flags, Ref, Shape, Stream};
+use crate::rows::value::{AttrValue, CFrame, Finish, Flags, Ref, Shape, Stream};
 
 /// A number on the lattice; an error naming the field when it isn't finite.
 fn num(what: &str, field: &str, v: f64) -> Result<Milli> {
@@ -42,6 +42,20 @@ fn finish(declared: Option<&FinishSet>, what: &str, field: &str, v: &str) -> Res
 /// A number as an attribute value on the lattice.
 pub fn attr_number(v: f64) -> Result<AttrValue> {
     Ok(AttrValue::Number(num("attr", "value", v)?))
+}
+
+/// A CFrame {x, y, z, yaw, pitch, roll} on the lattice; an error naming `what` when a value isn't finite.
+pub fn cframe(what: &str, place: [f64; PIVOT_LEN]) -> Result<CFrame> {
+    let mut out = [Milli(0); PIVOT_LEN];
+    for (o, v) in out.iter_mut().zip(place) {
+        *o = num(what, "cframe", v)?;
+    }
+    Ok(CFrame(out))
+}
+
+/// A CFrame {x, y, z, yaw, pitch, roll} as an attribute value on the lattice.
+pub fn attr_cframe(place: [f64; PIVOT_LEN]) -> Result<AttrValue> {
+    Ok(AttrValue::CFrame(cframe("attr", place)?))
 }
 
 /// A part's placement and look for [`ElementWriter::part`].
@@ -178,23 +192,36 @@ impl ElementWriter {
             tags,
             pivot,
             level_of_detail: None,
+            world_pivot: None,
         });
         Ok(Ref::Local(count_u32(self.rows.models.len())?))
     }
 
     /// Sets the level of detail of `model`, a Models row this element wrote (none until set: Roblox's default).
     pub fn level_of_detail(&mut self, model: &Ref, level: LevelOfDetail) -> Result<()> {
-        let what = "level_of_detail";
+        self.own_model("level_of_detail", model)?.level_of_detail = Some(level);
+        Ok(())
+    }
+
+    /// Sets the world pivot of `model`, a Models row this element wrote, to the CFrame {x, y, z, yaw, pitch, roll}
+    /// (none until set: the builder leaves Roblox's default).
+    pub fn world_pivot(&mut self, model: &Ref, place: [f64; PIVOT_LEN]) -> Result<()> {
+        let what = "world_pivot";
+        let frame = cframe(what, place)?;
+        self.own_model(what, model)?.world_pivot = Some(frame);
+        Ok(())
+    }
+
+    /// The Models row `model` names, one this element wrote; an error naming `what` otherwise.
+    fn own_model(&mut self, what: &str, model: &Ref) -> Result<&mut Model> {
         let Ref::Local(i) = model else {
             return Err(row_error(what, "the model must be one of this element's Models rows"));
         };
-        let row = usize::try_from(*i)
+        usize::try_from(*i)
             .ok()
             .and_then(|i| i.checked_sub(1))
             .and_then(|i| self.rows.models.get_mut(i))
-            .ok_or_else(|| row_error(what, format!("{i} isn't a Models row")))?;
-        row.level_of_detail = Some(level);
-        Ok(())
+            .ok_or_else(|| row_error(what, format!("{i} isn't a Models row")))
     }
 
     /// `meta(source_id, group, component, placement)`: a Meta row; the same tuple returns the same index.
