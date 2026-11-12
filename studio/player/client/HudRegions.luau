@@ -8,7 +8,8 @@
 --
 -- The area. Every placed element stays inside the screen's safe area (screen.safe: the device's insets and the topbar's
 -- inset on top) less Kit.Display.ScreenMargin at the HUD scale on each side. An element Roblox places (the jump button,
--- the thumbstick, the chat window) is pinned: its claim carries its measured box (`at`), which never moves.
+-- the thumbstick, the chat window) or its own pure layout places (the rail by EdgeSlot, the DJ panel by MixPanelLayout,
+-- the MOON panel by MoonLayout) is pinned: its claim carries that box (`at`), which never moves.
 -- The regions. Each region is an anchor in that area and a slide away from it (HudRegions.Spec):
 --   Panel      bottom right, sliding left       an open edge panel (MENU, MOON, DANCE, settings, emote, STAFF, DESK, DJ)
 --   Rail       right middle, sliding up         the right-edge disc column (EdgeSlot's box of the present discs)
@@ -26,7 +27,8 @@
 -- it can: highest priority first, each kept while a place clear of it and of those kept before remains. So a higher element occludes a lower one,
 -- which then slides further along its own region or, with no place left, hides; and a higher element leaves a lower one
 -- its place where room allows (an open panel stands beside the rail on a wide screen, and on a phone, too wide for that,
--- takes the rail's room and the rail hides). A pinned claim keeps its box, or hides when a higher element holds it.
+-- takes the rail's room and the rail hides). A pinned claim keeps its box, or hides when a higher element holds it; its
+-- owner spaces it from the other pinned boxes, so between two pinned boxes only an intersection counts.
 -- Touch claims take part only on a touch screen. A claim with `keep` holds its place while hidden (`visible` false): it
 -- is placed and cleared like a shown one but returns nil, so the elements round it never move when it comes and goes.
 --   HudRegions.Region                       the regions' names (above)
@@ -189,6 +191,17 @@ local function past(start: Rect, o: Rect, slide: Slide, gap: number): number
 	return o.y + o.h + gap - start.y
 end
 
+-- the boxes of `all` that are not in `pinned`
+local function unpinned(all: { Rect }, pinned: { Rect }): { Rect }
+	local out: { Rect } = {}
+	for _, r in all do
+		if table.find(pinned, r) == nil then
+			table.insert(out, r)
+		end
+	end
+	return out
+end
+
 local function clears(r: Rect, obstacles: { Rect }, gap: number): boolean
 	for _, o in obstacles do
 		if HudRegions.overlaps(r, o, gap) then
@@ -244,13 +257,16 @@ local function placeOne(
 	claims: { [string]: Claim },
 	starts: { [string]: Rect },
 	placed: { Rect },
+	pinnedPlaced: { Rect },
 	area: Rect,
 	gap: number
 ): Rect?
 	local claim = claims[names[i]]
 	local start = starts[names[i]]
 	if claim.at ~= nil then
-		return if clears(start, placed, gap) then start else nil
+		-- a pinned box's owner spaces it from the other pinned boxes; from the rest it keeps its region's gap
+		local ok = clears(start, pinnedPlaced, 0) and clears(start, unpinned(placed, pinnedPlaced), gap)
+		return if ok then start else nil
 	end
 	local lower: { Rect } = {}
 	for j = i + 1, #names do
@@ -278,14 +294,18 @@ function HudRegions.solve(screen: Screen, claims: { [string]: Claim }, spacing: 
 		starts[name] = anchored(claims[name], area)
 	end
 	local placed: { Rect } = {}
+	local pinnedPlaced: { Rect } = {}
 	local out: { [string]: Rect } = {}
 	for i, name in names do
 		local claim = claims[name]
 		local gapName: GapName = SPEC[claim.region].gap
 		local gap = if DEVICE_PX[gapName] == true then spacing[gapName] else spacing[gapName] * screen.scale
-		local r = placeOne(names, i, claims, starts, placed, area, gap)
+		local r = placeOne(names, i, claims, starts, placed, pinnedPlaced, area, gap)
 		if r ~= nil then
 			table.insert(placed, r)
+			if claim.at ~= nil then
+				table.insert(pinnedPlaced, r)
+			end
 			if claim.visible then
 				out[name] = r
 			end
