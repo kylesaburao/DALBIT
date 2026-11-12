@@ -25,9 +25,9 @@
 --                                actionW: STORE's column and a SHOP Robux spend pass look.spendW's) at row f's
 --                                right end, the row actions' one column: Lit, Rest or Unavailable (no tap), or Status as
 --                                plain Secondary words centred in the column; onTap on a tap (the chip's own
---                                connection, ended with it). A Buy or a Send (MoonRules.Act) takes the Spend button
---                                role (HudNames.ButtonRole), or Robux when the Action is a Robux spend; every other
---                                action the default
+--                                connection, ended with it). A Buy or a Send (MoonRules.Act) takes the SpendRing
+--                                button role (HudNames.ButtonRole), or RobuxRing when the Action is a Robux spend;
+--                                every other action the default
 --   look.tag(parent, words, keep?)  a tag (HudChips.tag: GIFT FROM and the sender's name) as parent's next row, in its
 --                                own case with a HudText.Keep reason `keep`
 --   look.nameText(f, name, maxW, keep?)  a player's name as plain words (Primary at ChipTextSize, HudText.Size.Chip, in
@@ -360,7 +360,7 @@ local CHIP_STATE: { [string]: HudNames.State } = {
 	[LOOK.Unavailable] = STATE.Unavailable,
 }
 
--- the Actions that spend: a Buy or a Send, its button Spend (MOON) or Robux (a Robux spend, Action.robux); every other
+-- the Actions that spend: a Buy or a Send, its button SpendRing (MOON) or RobuxRing (a Robux spend, Action.robux); every other
 -- action the default (HudChips.chip's)
 local SPENDS: { [string]: boolean } = table.freeze({ [ACT.Buy] = true, [ACT.Send] = true })
 
@@ -368,7 +368,7 @@ local function roleOf(a: MoonRules.Action): HudNames.ButtonRole?
 	if SPENDS[a.act] ~= true then
 		return nil
 	end
-	return if a.robux == true then HudNames.ButtonRole.Robux else HudNames.ButtonRole.Spend
+	return if a.robux == true then HudNames.ButtonRole.RobuxRing else HudNames.ButtonRole.SpendRing
 end
 
 -- inst at row f's right end, centred down it
