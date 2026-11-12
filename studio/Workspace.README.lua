@@ -362,8 +362,8 @@ Entrance hall     48 tall. The monolithic stair and light shaft sit on the
                   Kit.HallLights.Names.Panel. All are built at rest
                   (Kit.HallLights.Rest of the light's Kit.Light brightness,
                   StripRest transparency for the strips); the client
-                  HallPulse that will drive them from the player mix is not
-                  built yet. Snapshot.elements gives one count and checksum
+                  HallPulse (DalbitPlayer) drives them from the player mix or
+                  the house track. Snapshot.elements gives one count and checksum
                   row per gear and light Model, so a deploy's expected diff
                   is the units that changed. Either side of the DJ, between the speakers and
                   the channels, a window bar ledge on the south glass with
@@ -8627,7 +8627,9 @@ Premium items Catalogue items with Sale.Robux, each its own developer product:
               (ProfileFxRules, ProfileFxClient; values Kit.Profile.Effects, the
               Catalogue's fx and fxTo fields): the UNBROKEN and HOLO lightsticks
               pulse on the beat in ECLIPSE (read from the club rig's Beat
-              attribute, only for parts inside ECLIPSE), the aurora scarf's
+              attribute, only for parts inside ECLIPSE) and in the entrance hall
+              (HallPulse's HallPulse attribute on the HallLights Folder under the
+              player's PlayerGui, for parts inside the hall lights' gate), the aurora scarf's
               colour drifts, the moon halo breathes; REDUCE MOTION holds them at
               rest. The three animations SKY STEP, FLOAT and FIREWORK CHEERS are
               built in studio/anim/out/premium (the user uploads them) and stay

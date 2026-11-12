@@ -12,7 +12,10 @@
 --                                                 zone is handed to them (SoundSync's Handed_<zone>) and their state reads, the
 --                                                 house track otherwise (no player DJ, or after a release); full height while a
 --                                                 player owns a deck, Config.HouseScale while the house holds the decks or plays
+--   HallPulseRules.gate(frontX, frontY, zMin, zMax) -- the Gate: DJ_FRONT's plan x and y, the main floor's z span, Config.GateRadius
 --   HallPulseRules.inGate(x, y, z, gate)       -- true when a plan-space point is on the main floor and within the radius of DJ_FRONT
+--   HallPulseRules.inGateWorld(x, y, z, y0, gate) -- inGate for a world point (X, Y up, Z; Kit.Y0 the plan's z 0): plan
+--                                                 (X, -Z, Y - y0). HallPulse tests the player, ProfileFxClient each lightstick
 --   HallPulseRules.inGap(gaps, time)           -- true when the time is inside one of a curve's unknown spans
 --   HallPulseRules.lead(louder, first, second) -- which of the two deck feeds (by id) the fixtures follow: 1 or 2 for the server's held
 --                                                 louder deck (MixState.louder, so the lights agree with the judge), nil with none
@@ -33,12 +36,23 @@
 --                                                 phrase line: rise over max(riseBeats, 1/FLASH_CALM_RATE), hold a bar, fall a bar;
 --                                                 reduce motion: a fixed slow rise and fall
 --   HallPulseRules.canBrightness(peak, level, drive, params) -- cans and the kick wash: peak x min(1, Rest + LevelShare x L + DriveShare x drive)
+--   HallPulseRules.lightValue(peak, built, frame, drive, params) -- a can's or the wash's value in a Frame: canBrightness at the
+--                                                 frame's L (the house scale is in the pulse and lift heights, never in L),
+--                                                 faded from the built value by the frame's gate
+--   HallPulseRules.roomLevel(value, room)      -- a house-track curve value (rms or bass) at the hall zone's MusicRooms level
+--                                                 (its music fader's Volume on this client, held to 0..1)
+--   HallPulseRules.published(frame, hasLead)   -- the hall's beat for the lightsticks (MixNames.Lights.Pulse): the frame's pulse
+--                                                 while the lights run (gate above 0) with a lead feed, nil otherwise (the
+--                                                 lightsticks then stay as built)
 --   HallPulseRules.stripTransparency(drive, params) -- StripRest less StripDrive x drive
 --   HallPulseRules.panelBrightness(base, lift)  -- a hanji panel's: base x (1 + PanelLift x lift)
 --   HallPulseRules.fade(rest, value, gate)     -- from the built state at gate 0 to the value at gate 1
 --   HallPulseRules.stepGate(gate, on, dt)      -- the gate's fade: 1/FadeSeconds a second toward on
 --   HallPulseRules.changed(last, value, range) -- true when value moved Config.WriteStep of the range from the last written value
--- Types: Params, Gate, State. Tested by studio/services/ReplicatedStorage/DalbitMix/tests/hall_pulse_rules.luau.
+-- Frame: what HallPulse hands HallPulseFixtures each frame: level (L, 0..1, smoothed), pulse (0..1), phraseBeats (beats
+-- since the phrase line, nil with no louder deck), beatSeconds, reduce (reduce motion), scale (1, or HouseScale for the
+-- house track: the pulse and lift heights), gate (0..1).
+-- Types: Params, Gate, State, Frame. Tested by studio/services/ReplicatedStorage/DalbitMix/tests/hall_pulse_rules.luau.
 local MixConfig = require("./MixConfig")
 local MixJudge = require("./MixJudge")
 
@@ -50,6 +64,15 @@ export type Params = {
 	stripRest: number, -- Kit.HallLights.StripRest: a built strip's transparency
 }
 export type Gate = { frontX: number, frontY: number, zMin: number, zMax: number, radius: number }
+export type Frame = {
+	level: number,
+	pulse: number,
+	phraseBeats: number?,
+	beatSeconds: number,
+	reduce: boolean,
+	scale: number,
+	gate: number,
+}
 export type State = {
 	level: number,
 	gapSeconds: number,
@@ -89,12 +112,20 @@ function HallPulseRules.source(handed: boolean, hasState: boolean, anyOwner: boo
 	return decks, if decks and anyOwner then 1 else Config.HouseScale
 end
 
+function HallPulseRules.gate(frontX: number, frontY: number, zMin: number, zMax: number): Gate
+	return { frontX = frontX, frontY = frontY, zMin = zMin, zMax = zMax, radius = Config.GateRadius }
+end
+
 function HallPulseRules.inGate(x: number, y: number, z: number, gate: Gate): boolean
 	if z < gate.zMin or z > gate.zMax then
 		return false
 	end
 	local dx, dy = x - gate.frontX, y - gate.frontY
 	return dx * dx + dy * dy <= gate.radius * gate.radius
+end
+
+function HallPulseRules.inGateWorld(x: number, y: number, z: number, y0: number, gate: Gate): boolean
+	return HallPulseRules.inGate(x, -z, y - y0, gate)
 end
 
 function HallPulseRules.inGap(gaps: { { startTime: number, endTime: number } }?, time: number): boolean
@@ -221,6 +252,18 @@ end
 
 function HallPulseRules.canBrightness(peak: number, level: number, drive: number, params: Params): number
 	return peak * math.min(1, params.rest + Config.LevelShare * level + Config.DriveShare * drive)
+end
+
+function HallPulseRules.lightValue(peak: number, built: number, frame: Frame, drive: number, params: Params): number
+	return HallPulseRules.fade(built, HallPulseRules.canBrightness(peak, frame.level, drive, params), frame.gate)
+end
+
+function HallPulseRules.roomLevel(value: number, room: number): number
+	return value * math.clamp(room, 0, 1)
+end
+
+function HallPulseRules.published(frame: Frame, hasLead: boolean): number?
+	return if hasLead and frame.gate > 0 then frame.pulse else nil
 end
 
 function HallPulseRules.stripTransparency(drive: number, params: Params): number

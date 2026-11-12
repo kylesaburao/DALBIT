@@ -192,6 +192,13 @@ test(
 	end
 )
 
+test("the hall lights' beat has its Folder and attribute names, distinct (BC-LIGHTS-1)", function()
+	local L = MixNames.Lights
+	expect(L ~= nil, "MixNames has no Lights")
+	expect(type(L.Folder) == "string" and type(L.Pulse) == "string" and L.Folder ~= L.Pulse)
+	expect(L.Folder ~= MixNames.State.Name, "the Folder's name is HallMix's")
+end)
+
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))
