@@ -89,6 +89,13 @@ class Accepted(NamedTuple):
         return self.key + self.rest
 
 
+RIG_CLEAR_REST = ("11 envelopes (FIXTURE_CLEAR 10, BEAM_GAP 2 for an exposed member; raft hosts and housed members' "
+                  "own tower apart) and %d fixtures (FIXTURE_CLEAR); 6 short, by ['house.skyscrapers.slot.484 "
+                  "-0.733', 'house.skyscrapers.slot.483 -0.708', 'house.skyscrapers.slot.484 -0.288', "
+                  "'house.skyscrapers.slot.483 -0.263', 'house.skyscrapers.slot.484 -0.028', "
+                  "'house.skyscrapers.slot.483 -0.003']")
+RIG_FIXTURES = (376, 0)   # the fixtures seoul_plan's Production section counts; seoul_towers_test's tables hold none
+
 LATTICE_SUITES = (SUITE_ROOF, SUITE_RIBS)
 SKIN_SUITES = (SUITE_ROOF, SUITE_SKIN)
 
@@ -141,13 +148,10 @@ ENTRIES: tuple[Accepted, ...] = (
     Accepted(K_PLATE_NEEDLE_GUST, "(gaps 0.0200 to 15.4619, stone 0.0200)", (SUITE_FORKS_LAND,)),
     Accepted(K_PLATE_SKY_GATE_NEEDLE, "(gaps 0.0200 to 15.4621, stone 0.0200)", (SUITE_FORKS_LAND,)),
     # SKY GATE's slot rows 483 and 484 (z 67 to 79.8) lie 1.267 to 1.997 off rig beam 002's open span along its drum
-    # face, under BEAM_GAP 2: a clearance shortfall, no intersection; a Rust Stadium target for b5.
-    Accepted(K_RIG_CLEAR,
-             "11 envelopes (FIXTURE_CLEAR 10, BEAM_GAP 2 for an exposed member; raft hosts and housed members' own "
-             "tower apart) and 376 fixtures (FIXTURE_CLEAR); 6 short, by ['house.skyscrapers.slot.484 -0.733', "
-             "'house.skyscrapers.slot.483 -0.708', 'house.skyscrapers.slot.484 -0.288', 'house.skyscrapers.slot.483 "
-             "-0.263', 'house.skyscrapers.slot.484 -0.028', 'house.skyscrapers.slot.483 -0.003']",
-             (SUITE_TOWERS,)),
+    # face, under BEAM_GAP 2: a clearance shortfall, no intersection; a Rust Stadium target for b5. seoul_plan's run
+    # counts the Production section's fixtures; seoul_towers_test's tables hold none, so it prints the same shortfall
+    # with no fixtures: one entry per count (RIG_FIXTURES).
+    *(Accepted(K_RIG_CLEAR, RIG_CLEAR_REST % n, (SUITE_TOWERS,)) for n in RIG_FIXTURES),
 )
 
 

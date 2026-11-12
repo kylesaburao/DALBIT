@@ -55,8 +55,10 @@ def run(suite, lines):
 
 
 def test_entries():
-    keys = [e.key for e in ra.ENTRIES]
-    check(len(set(keys)) == len(keys), "every entry has its own key (%s)" % keys)
+    # a check reporting the same failure from two suites' tables (the rig line: 376 fixtures in seoul_plan, none in
+    # seoul_towers_test) has one entry per message; a repeated message is a duplicate entry
+    messages = [e.message for e in ra.ENTRIES]
+    check(len(set(messages)) == len(messages), "every entry has its own message (%s)" % [e.key for e in ra.ENTRIES])
     check(all(e.message.startswith(e.key) and len(e.rest) > 0 for e in ra.ENTRIES),
           "every entry's message is its key and a rest")
     check(all(len(e.suites) > 0 and set(e.suites) <= set(SUITES) for e in ra.ENTRIES),
