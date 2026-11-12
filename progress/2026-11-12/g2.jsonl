@@ -216,3 +216,4 @@
 {"id":"g2:262","writer":"g2","seq":262,"t":"2026-11-12T15:19:13.125Z","task":"g2:brief61-djplay2","kind":"start","owner":"g2","title":"djplay2 title fit and first-open","cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/1055c968-e50e-4d66-9111-8524fb7efcf6/scratchpad/g2/djplay2","branch":"g2-djplay2","host_pid":53678}
 {"id":"g2:263","writer":"g2","seq":263,"t":"2026-11-12T15:19:21.073Z","task":"g2:brief61-djplay2","kind":"step","stage":"rebase","n":1,"total":5}
 {"id":"g2:264","writer":"g2","seq":264,"t":"2026-11-12T15:23:39.927Z","task":"g2:brief61-djplay2","kind":"step","stage":"fit-owner","n":2,"total":5}
+{"id":"g2:265","writer":"g2","seq":265,"t":"2026-11-12T15:27:25.525Z","task":"g2:brief61-djplay2","kind":"step","stage":"deck-titles","n":3,"total":5}
