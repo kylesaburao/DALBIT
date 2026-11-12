@@ -40,7 +40,8 @@
 -- env.music()'s exactly as above. The lock's tick also re-places the dance when the deck on air or its key changes.
 -- reading(name?, value?) is what the speed slider shows at `value` (the attribute when nil, maybe unset): for move
 -- name in a venue (a move with a beat) the step it picks and the steps (its notches), else the value itself (or
--- SpeedDefault) and no steps. DancePlay.label(value) is its label text ("1.5×").
+-- SpeedDefault) and no steps; its track and tempo are the latest running dance session's (the deck on air while it
+-- follows one, as the beat does). DancePlay.label(value) is its label text ("1.5×").
 -- The pure plan and position are tested offline (studio/player/tests/dance.luau); new() reads the place through env:
 --   tempo           ReplicatedStorage.DalbitClub.DanceTempo
 --   life            ReplicatedStorage.ClubLife (LockTick; the Tempo and CueMap attributes when lifeHere is nil)
@@ -153,6 +154,8 @@ end
 -- the player DJ zone a dance in venue venueId follows: ECLIPSE's music zone (Kit.ClubLife.SoundZone) while the dance
 -- follows ECLIPSE (Kit.ClubLife.Venue, or no venue), else nil (no on-air music for another venue's dances)
 function DancePlay.zoneOf(venueId: string?): string?
+	-- required here, not at the top: no require cycle, but the offline test loads this module alone and Kit's place path
+	-- doesn't resolve there (the header's Names paragraph)
 	local Kit = require("../DalbitShared/Kit")
 	return if venueId == nil or venueId == Kit.ClubLife.Venue then Kit.ClubLife.SoundZone else nil
 end
@@ -160,6 +163,8 @@ end
 -- a dance session's on-air composer for zone (MixOnAir.new; nil for a zone no player DJ venue plays) and the cleanup of
 -- its watches, which live in a scope of the session's own
 function DancePlay.onAirOf(zone: string): (OnAir?, () -> ())
+	-- required here, not at the top: no require cycle, but the offline test loads this module alone, where Scope's place
+	-- path doesn't resolve and MixOnAir calls game:GetService as it loads (the header's Names paragraph)
 	local Scope = require("../DalbitShared/Scope")
 	local MixOnAir = require("./MixOnAir")
 	local scope = Scope.new()
@@ -441,6 +446,9 @@ function DancePlay.new(env: Env): Dance
 		end
 	end
 
+	-- the latest dance session's on-air link, while it runs: the slider's reading reads the music through it
+	local current: Air? = nil
+
 	-- a session's on-air link let go: its composer's watches cleaned
 	local function unbindAir(air: Air)
 		local stop = air.stop
@@ -480,6 +488,7 @@ function DancePlay.new(env: Env): Dance
 	local function follow(track: AnimationTrack, name: string, sync: Sync?): Handle
 		-- the session's on-air link, bound to the followed venue's zone (bindAir) before the first placing
 		local air: Air = { zone = nil, source = nil, stop = nil, deck = nil, key = nil }
+		current = air
 		bindAir(air)
 		air.deck, air.key = deckOf(air)
 		apply(track, name, true, sync, air)
@@ -577,6 +586,9 @@ function DancePlay.new(env: Env): Dance
 					stopLock()
 				end
 				unbindAir(air)
+				if current == air then
+					current = nil
+				end
 				for _, c in connections do
 					c:Disconnect()
 				end
@@ -595,7 +607,7 @@ function DancePlay.new(env: Env): Dance
 		if value == nil then
 			value = slider(nil)
 		end
-		local key, bpm = context()
+		local key, bpm = context(current)
 		if name ~= nil and env.inClub() and env.tempo.base(name) ~= nil then
 			return env.tempo.scale(name, bpm, value, isHyped(key)), env.tempo.scales(name, bpm)
 		end

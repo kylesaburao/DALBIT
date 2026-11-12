@@ -132,8 +132,16 @@ local SLICES = {
 	{ group = "Club", name = "Jacking", key = "Jacking", id = 2, dance = true, loop = true },
 	{ group = "Gestures", name = "Wave", emote = "wave", loop = false },
 	{ group = "Hard", name = "Hakken", key = "Hakken", id = 3, dance = true, loop = true },
-	{ group = "Hard", name = "Jumpstyle pair", key = "Jumpstyle", id = 4, pair = "JumpstyleMirror", pairId = 5,
-		dance = true, loop = true },
+	{
+		group = "Hard",
+		name = "Jumpstyle pair",
+		key = "Jumpstyle",
+		id = 4,
+		pair = "JumpstyleMirror",
+		pairId = 5,
+		dance = true,
+		loop = true,
+	},
 	{ group = "More", name = "Bounce", key = "Bounce", id = 6, dance = true, loop = true },
 	{ group = "More", name = "Classic 1", emote = "dance", loop = true },
 }
@@ -495,17 +503,20 @@ tempo.position = function(name, bpm, seconds, downbeat, hyped, scale)
 	return (seconds - downbeat) * tempo.rate(name, bpm, hyped, scale)
 end
 
-test("a club track in the club: the slider's nearest step times the track's tempo, started on the beat at it", function()
-	local speed, offset, scale = DancePlay.plan(tempo, true, "Hakken", 0.73, 1, false, 150, 40, 10)
-	eq(scale, 0.5, "0.73 is nearest half time")
-	eq(speed, 0.75, "speed")
-	eq(offset, 30 * 0.75, "offset")
-	speed, _, scale = DancePlay.plan(tempo, true, "Hakken", 1.4, 1, false, 150, 40, 10)
-	eq(scale, 1.5, "1.4 is nearest 1.5")
-	eq(speed, 2.25, "1.5 times the tempo")
-	_, _, scale = DancePlay.plan(tempo, true, "Hakken", nil, 1, false, 150, 40, 10)
-	eq(scale, 1, "untouched on a club track: 1x")
-end)
+test(
+	"a club track in the club: the slider's nearest step times the track's tempo, started on the beat at it",
+	function()
+		local speed, offset, scale = DancePlay.plan(tempo, true, "Hakken", 0.73, 1, false, 150, 40, 10)
+		eq(scale, 0.5, "0.73 is nearest half time")
+		eq(speed, 0.75, "speed")
+		eq(offset, 30 * 0.75, "offset")
+		speed, _, scale = DancePlay.plan(tempo, true, "Hakken", 1.4, 1, false, 150, 40, 10)
+		eq(scale, 1.5, "1.4 is nearest 1.5")
+		eq(speed, 2.25, "1.5 times the tempo")
+		_, _, scale = DancePlay.plan(tempo, true, "Hakken", nil, 1, false, 150, 40, 10)
+		eq(scale, 1, "untouched on a club track: 1x")
+	end
+)
 
 test("hyped in the club: the steps on the move's own beats, untouched a double-time move's HardCycle", function()
 	local speed, offset, scale = DancePlay.plan(tempo, true, "Hakken", nil, 1, true, 150, 40, 10)
@@ -532,23 +543,29 @@ test("in the club with no bpm the move plays at its one step, 1x, and the start 
 	eq(offset, nil, "no downbeat: no offset")
 end)
 
-test("outside the club the slider is smooth: 0.73 gives 0.73, no offset, whatever the hype; untouched the default", function()
-	local speed, offset, scale = DancePlay.plan(tempo, false, "Hakken", 0.73, 1, true, 150, 40, 10)
-	eq(speed, 0.73, "speed: the slider's")
-	eq(offset, nil, "offset")
-	eq(scale, nil, "no step")
-	speed = DancePlay.plan(tempo, false, "Hakken", nil, 1, true, 150, 40, 10)
-	eq(speed, 1, "untouched: the default")
-end)
-
-test("a dance with no beat (Roblox's default) plays at the slider's speed in the club, hyped or not, unplaced", function()
-	for _, hyped in { false, true } do
-		local speed, offset, scale = DancePlay.plan(tempo, true, NO_BEAT, 1.5, 1, hyped, 150, 40, 10)
-		eq(speed, 1.5, "speed: the slider's")
-		eq(offset, nil, "no beat start")
-		eq(scale, nil, "no beat cycle")
+test(
+	"outside the club the slider is smooth: 0.73 gives 0.73, no offset, whatever the hype; untouched the default",
+	function()
+		local speed, offset, scale = DancePlay.plan(tempo, false, "Hakken", 0.73, 1, true, 150, 40, 10)
+		eq(speed, 0.73, "speed: the slider's")
+		eq(offset, nil, "offset")
+		eq(scale, nil, "no step")
+		speed = DancePlay.plan(tempo, false, "Hakken", nil, 1, true, 150, 40, 10)
+		eq(speed, 1, "untouched: the default")
 	end
-end)
+)
+
+test(
+	"a dance with no beat (Roblox's default) plays at the slider's speed in the club, hyped or not, unplaced",
+	function()
+		for _, hyped in { false, true } do
+			local speed, offset, scale = DancePlay.plan(tempo, true, NO_BEAT, 1.5, 1, hyped, 150, 40, 10)
+			eq(speed, 1.5, "speed: the slider's")
+			eq(offset, nil, "no beat start")
+			eq(scale, nil, "no beat cycle")
+		end
+	end
+)
 
 test("the speed label: each step and a smooth value", function()
 	eq(DancePlay.label(0.5), "0.5×", "half time")
@@ -598,8 +615,18 @@ local function stage(inClub: boolean, attributes: { [string]: any })
 			hyped = tempo.hyped,
 			position = tempo.position,
 			steer = function(track, name, bpm, seconds, downbeat, hyped, scale)
-				table.insert(e.steered, { track = track, name = name, bpm = bpm, seconds = seconds, downbeat = downbeat,
-					hyped = hyped, scale = scale })
+				table.insert(
+					e.steered,
+					{
+						track = track,
+						name = name,
+						bpm = bpm,
+						seconds = seconds,
+						downbeat = downbeat,
+						hyped = hyped,
+						scale = scale,
+					}
+				)
 			end,
 			track = function()
 				return e.key, 40
@@ -772,43 +799,50 @@ test("follow while hyped: the slider's step, on the beat, re-landed as the event
 	eq(none, nil, "no notches outside")
 end)
 
-test("the lock steers the dance while hyped in the club, never on a normal night or outside, and stops with it", function()
-	local e = stage(true, { Tempo_Hard = 150, CueMap_Hard = "10.00 drop", Tempo_Key = 150, CueMap_Key = "10.00 drop" })
-	local dance = DancePlay.new(e.env)
-	local handle = dance.follow(e.track, "Hakken")
-	e.tick()
-	eq(#e.steered, 0, "a normal night: no lock")
-	e.key = HARD
-	e.setSlider(2)
-	e.tick()
-	eq(#e.steered, 1, "hyped: locked")
-	local s = e.steered[1]
-	eq(s.track, e.track, "the track")
-	eq(s.hyped, true, "hyped")
-	eq(s.scale, 2, "at the slider's beat cycle")
-	eq(s.seconds, 40, "the track's time")
-	eq(s.downbeat, 10, "the downbeat")
-	e.inClub = false
-	e.tick()
-	eq(#e.steered, 1, "outside the club: no lock")
-	e.inClub = true
-	handle.stop()
-	e.tick()
-	eq(#e.steered, 1, "stopped")
-end)
+test(
+	"the lock steers the dance while hyped in the club, never on a normal night or outside, and stops with it",
+	function()
+		local e =
+			stage(true, { Tempo_Hard = 150, CueMap_Hard = "10.00 drop", Tempo_Key = 150, CueMap_Key = "10.00 drop" })
+		local dance = DancePlay.new(e.env)
+		local handle = dance.follow(e.track, "Hakken")
+		e.tick()
+		eq(#e.steered, 0, "a normal night: no lock")
+		e.key = HARD
+		e.setSlider(2)
+		e.tick()
+		eq(#e.steered, 1, "hyped: locked")
+		local s = e.steered[1]
+		eq(s.track, e.track, "the track")
+		eq(s.hyped, true, "hyped")
+		eq(s.scale, 2, "at the slider's beat cycle")
+		eq(s.seconds, 40, "the track's time")
+		eq(s.downbeat, 10, "the downbeat")
+		e.inClub = false
+		e.tick()
+		eq(#e.steered, 1, "outside the club: no lock")
+		e.inClub = true
+		handle.stop()
+		e.tick()
+		eq(#e.steered, 1, "stopped")
+	end
+)
 
-test("a dance with no beat while hyped in the club: the slider's speed, never locked, the slider reads its value", function()
-	local e = stage(true, { Tempo_Hard = 150, CueMap_Hard = "10.00 drop" })
-	e.key = HARD
-	local dance = DancePlay.new(e.env)
-	e.setSlider(1.5)
-	dance.follow(e.track, NO_BEAT)
-	eq(e.track.speed, 1.5, "the slider's speed")
-	eq(e.track.TimePosition, 0, "where it starts")
-	e.tick()
-	eq(#e.steered, 0, "no lock")
-	eq(dance.reading(NO_BEAT), 1.5, "the slider reads its value")
-end)
+test(
+	"a dance with no beat while hyped in the club: the slider's speed, never locked, the slider reads its value",
+	function()
+		local e = stage(true, { Tempo_Hard = 150, CueMap_Hard = "10.00 drop" })
+		e.key = HARD
+		local dance = DancePlay.new(e.env)
+		e.setSlider(1.5)
+		dance.follow(e.track, NO_BEAT)
+		eq(e.track.speed, 1.5, "the slider's speed")
+		eq(e.track.TimePosition, 0, "where it starts")
+		e.tick()
+		eq(#e.steered, 0, "no lock")
+		eq(dance.reading(NO_BEAT), 1.5, "the slider reads its value")
+	end
+)
 
 -- a track whose animation arrives after `after` waits of `step` seconds each: its Length 0 until then
 local function arriving(track, after: number, step: number, length: number): () -> number
@@ -828,14 +862,22 @@ test("loaded: waits for the animation's Length, at most its bound", function()
 	eq(track.Length, 3.4, "the whole emote's length")
 	local late = { Length = 0 }
 	local waits = 0
-	eq(DancePlay.loaded(late, 1, function()
-		waits += 1
-		return 0.25
-	end), false, "never arrives")
+	eq(
+		DancePlay.loaded(late, 1, function()
+			waits += 1
+			return 0.25
+		end),
+		false,
+		"never arrives"
+	)
 	eq(waits, 4, "waited the bound, no more")
-	eq(DancePlay.loaded({ Length = 2 }, 5, function()
-		error("a loaded track waits")
-	end), true, "already loaded: no wait")
+	eq(
+		DancePlay.loaded({ Length = 2 }, 5, function()
+			error("a loaded track waits")
+		end),
+		true,
+		"already loaded: no wait"
+	)
 end)
 
 test("follow places a dance again once its animation has loaded; not after stop", function()
@@ -1070,6 +1112,23 @@ test("on air: a dance follows the deck's track, time and speed", function()
 	eq(same[1] == 150 and same[2] == 52 and same[3] == 10, true, "speed 1: as given")
 end)
 
+test("on air: the slider's reading takes the deck's track while a dance follows it", function()
+	local e = airStage()
+	e.lives.eclipse.GetAttribute = (function(attributes)
+		return function(_, name)
+			return attributes[name]
+		end
+	end)({ [ClubNames.Config.LockTick] = LOCK_TICK, Tempo_Key = 150, Tempo_Hard = 150, CueMap_Hard = "10.00 drop" })
+	local dance = DancePlay.new(e.env)
+	e.setSlider(nil)
+	eq(dance.reading("Hakken"), 1, "no session: the house's club track, 1x")
+	e.deck, e.deckKey = { TimePosition = 52, PlaybackSpeed = 1 }, HARD
+	local handle = dance.follow(e.track, "Hakken")
+	eq(dance.reading("Hakken"), HYPED, "following the deck's hard track: the HardCycle step")
+	handle.stop()
+	eq(dance.reading("Hakken"), 1, "the session stopped: the house again")
+end)
+
 test("on air: with no deck the dance takes the house's path, as with no composer", function()
 	local e = airStage()
 	DancePlay.new(e.env).follow(e.track, "Hakken")
@@ -1082,28 +1141,31 @@ test("on air: with no deck the dance takes the house's path, as with no composer
 	eq(e.track.speed, 1, "a deck with no key: no tempo")
 end)
 
-test("on air: the source switching mid-session re-places the dance; a zone change and stop clean the composer", function()
-	local e = airStage()
-	local handle = DancePlay.new(e.env).follow(e.track, "Hakken")
-	local houseSpeed, housePlace = e.track.speed, e.track.TimePosition
-	e.deck, e.deckKey = { TimePosition = 52, PlaybackSpeed = 1.12 }, "Key"
-	e.tick()
-	local speed, place = expected(DancePlay.onTempo(150, 52, 10, 1.12))
-	eq(e.track.speed, speed, "the deck came: its tempo")
-	eq(e.track.TimePosition, place, "on its beat")
-	e.deck, e.deckKey = nil, nil
-	e.track.TimePosition = -1
-	e.tick()
-	eq(e.track.speed, houseSpeed, "the deck went: the house's tempo")
-	eq(e.track.TimePosition, housePlace, "on the house's beat")
-	e.move("stadium", true)
-	eq(e.stopped.EclipseZone, 1, "ECLIPSE's composer cleaned at the zone change")
-	eq(e.composers.StadiumZone, 1, "the stadium's composer asked")
-	e.move("stadium", false)
-	eq(e.composers.StadiumZone, 1, "the same zone: no new composer")
-	handle.stop()
-	eq(e.stopped.StadiumZone, 1, "stop cleans the session's composer")
-end)
+test(
+	"on air: the source switching mid-session re-places the dance; a zone change and stop clean the composer",
+	function()
+		local e = airStage()
+		local handle = DancePlay.new(e.env).follow(e.track, "Hakken")
+		local houseSpeed, housePlace = e.track.speed, e.track.TimePosition
+		e.deck, e.deckKey = { TimePosition = 52, PlaybackSpeed = 1.12 }, "Key"
+		e.tick()
+		local speed, place = expected(DancePlay.onTempo(150, 52, 10, 1.12))
+		eq(e.track.speed, speed, "the deck came: its tempo")
+		eq(e.track.TimePosition, place, "on its beat")
+		e.deck, e.deckKey = nil, nil
+		e.track.TimePosition = -1
+		e.tick()
+		eq(e.track.speed, houseSpeed, "the deck went: the house's tempo")
+		eq(e.track.TimePosition, housePlace, "on the house's beat")
+		e.move("stadium", true)
+		eq(e.stopped.EclipseZone, 1, "ECLIPSE's composer cleaned at the zone change")
+		eq(e.composers.StadiumZone, 1, "the stadium's composer asked")
+		e.move("stadium", false)
+		eq(e.composers.StadiumZone, 1, "the same zone: no new composer")
+		handle.stop()
+		eq(e.stopped.StadiumZone, 1, "stop cleans the session's composer")
+	end
+)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
