@@ -5,6 +5,7 @@
 
 pub mod ceiling;
 pub mod elements;
+pub mod ground;
 pub mod park;
 pub mod planting;
 pub mod rooms;
