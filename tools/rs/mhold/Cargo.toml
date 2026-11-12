@@ -1,0 +1,12 @@
+[package]
+name = "mhold"
+version = "0.1.0"
+description = "Holds machine-pool slots around a command (cargo's builds, check.sh), and the machine's landing lock for tools/land.sh."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+common = { path = "../common" }
+
+[lints]
+workspace = true

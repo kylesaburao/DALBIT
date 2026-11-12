@@ -34,9 +34,8 @@ use crate::summary::plan_line;
 use crate::template::fill;
 use crate::timing::{STAGE_LOCK, Timing};
 
-/// Overrides the machine pool's path (`FULL_RUN_LOCK`), so a test of this binary never touches the machine's pool; the
-/// Python has no such override and never needs one.
-pub const POOL_FILE_ENV: &str = "MOONLIGHT_POOL_FILE";
+/// Overrides the machine pool's path (`FULL_RUN_LOCK`), so a test of this binary never touches the machine's pool.
+pub use common::machine_lock::POOL_FILE_ENV;
 /// Why a hold file that isn't UTF-8 can't be read.
 const NOT_UTF8: &str = "not UTF-8";
 
@@ -179,7 +178,10 @@ fn run(args: &Args) -> Result<i32, Error> {
         hooks: &hooks,
     };
     let outcomes = run.run(items);
-    let lines = [done_line(&outcomes, &done_extra(&outcomes))];
+    let lines = [done_line(
+        &outcomes,
+        &done_extra(&outcomes, hooks.cache_counts(outcomes.len())),
+    )];
     print_lines(&lines).map_err(|e| Error::io("stdout", e))?;
     let code = if outcomes.contains(&Outcome::Fail) {
         FAIL_EXIT

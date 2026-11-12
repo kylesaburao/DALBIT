@@ -19,6 +19,11 @@
 # runs at the target every checkout would share. A folder of the caller's own, under SHARED_TARGET or not, is taken.
 # Before the locks, when CAP is on PATH, it runs the cargo target cap (tools/rs/README.md "mtargets") quietly over the
 # shared folder, its lines appended to CAP_LOG there, never on this wrapper's stdout or stderr, which callers parse.
+# The build, its tree lock and its link run under machine-pool slots (tools/rs/README.md "mhold"): the wrapper runs
+# itself again through HOLD (`slots HOLD_PROFILE --quiet`, so no pool line reaches its caller's output) with
+# BUILD_PHASE_ENV set, and that run builds and links alone; the binary then runs outside the hold (run_suites takes
+# its own slots). The slots come before the tree lock, so a run that waits for the tree lock while it
+# holds slots never waits on a holder that waits for slots.
 set -u
 zmodload zsh/system  # zsystem flock
 
@@ -29,6 +34,9 @@ PATH_MARK=+  # stands for each / in that name (cargo's release builds fail to st
 TARGET_NAME=target  # in a checkout's folder: its cargo target
 TREE_LOCK=lock  # in a checkout's folder: the lock its build and link run under
 BIN_NAME=run_suites
+HOLD=bin/mhold  # in tools/rs: holds the build's pool slots
+HOLD_PROFILE=build
+BUILD_PHASE_ENV=MOONLIGHT_WRAPPER_BUILD  # set on this script's own run under HOLD: build and link, then end
 CRATE=suites
 
 TMP_LINK=/tmp  # macOS's link to TMP_REAL, so a path under either names the same folder
@@ -55,6 +63,12 @@ top=$(git rev-parse --path-format=absolute --show-toplevel) || exit $?
 shared=${CARGO_TARGET_DIR:-$SHARED_TARGET}
 tree=$shared/$TREES_DIR/${top//\//$PATH_MARK}
 own=$tree/$BIN_NAME
+if [[ -n ${(P)BUILD_PHASE_ENV-} ]]; then  # the build phase, under HOLD's slots
+  zsystem flock -f tree_fd $tree/$TREE_LOCK || exit $?
+  (cd $top/tools/rs && CARGO_TARGET_DIR=$tree/$TARGET_NAME cargo build --release -q -p $CRATE) || exit $?
+  ln -f $tree/$TARGET_NAME/release/$BIN_NAME $own.$$ && mv -f $own.$$ $own || exit $?
+  exit 0
+fi
 # flock opens a lock file but doesn't create it
 mkdir -p $tree && : >> $shared/$LOCK_NAME && : >> $tree/$TREE_LOCK || exit $?
 if command -v $CAP > /dev/null; then $CAP --quiet --shared $shared >> $shared/$CAP_LOG 2>&1; fi
@@ -63,8 +77,5 @@ for gone in $shared/$TREES_DIR/$PATH_MARK*(N/); do  # a checkout's folder; silen
   [[ -d ${${gone:t}//$PATH_MARK//} ]] || rm -rf -- $gone 2>/dev/null
 done
 zsystem flock -u $lock_fd
-zsystem flock -f tree_fd $tree/$TREE_LOCK || exit $?
-(cd $top/tools/rs && CARGO_TARGET_DIR=$tree/$TARGET_NAME cargo build --release -q -p $CRATE) || exit $?
-ln -f $tree/$TARGET_NAME/release/$BIN_NAME $own.$$ && mv -f $own.$$ $own || exit $?
-zsystem flock -u $tree_fd
+env "$BUILD_PHASE_ENV=1" $top/tools/rs/$HOLD slots $HOLD_PROFILE --quiet -- zsh ${0:A} || exit $?
 exec $own "$@"

@@ -6,6 +6,8 @@
 //!   tool's own).
 //! - `luau_bundle.py`'s temporary folder (`luau_bundle-<random>`), which a FAIL's tail can name.
 //! - The first line's measured seconds and never-measured count ([`crate::summary::mask_plan_lines`]).
+//! - The DONE line's cache counts (`hooks::DONE_CACHE`, with the cache on, so unless `--no-cache`): a cached run and a
+//!   fresh one print the same verdicts with other counts, or none.
 
 use regex::Regex;
 
@@ -15,11 +17,12 @@ use crate::summary::mask_plan_lines;
 const DROPPED_PREFIXES: [&str; 2] = ["waiting for lock ", "waiting for the full-suite lock "];
 const DROPPED_LINES: [&str; 2] = ["lock taken", "full-suite lock taken"];
 /// The masks applied to the remaining text: pattern and replacement.
-const MASKS: [(&str, &str); 4] = [
+const MASKS: [(&str, &str); 5] = [
     (r"pid \d+", "pid #"),
     (r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d", "#time"),
     (r"\S*/(full-suite\.lock(?:\.fullsuite)?)", "<tmp>/$1"),
     (r"luau_bundle-[A-Za-z0-9_]+", "luau_bundle-#"),
+    (r"(?m)^(DONE .*), \d+ cached, \d+ run$", "$1"),
 ];
 
 /// `text` with the pool's lines dropped and the run-to-run values masked.
@@ -51,6 +54,15 @@ mod tests {
         assert_eq!(
             mask(text),
             "PASS a\n     waiting for lock <tmp>/full-suite.lock (held by pid # in /w since #time)\n"
+        );
+    }
+
+    #[test]
+    fn drops_the_cache_counts_of_the_done_line_only() {
+        let text = "PASS a (1 cached, 2 run)\nDONE 2 passed, 0 failed, 1 known red on main, 1 cached, 2 run\n";
+        assert_eq!(
+            mask(text),
+            "PASS a (1 cached, 2 run)\nDONE 2 passed, 0 failed, 1 known red on main\n"
         );
     }
 }
