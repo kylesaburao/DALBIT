@@ -8,7 +8,7 @@
 -- places and the wall's follow them, ahead of the two rings; the fixtures (one RoomLed fixture per domain, each bar's BindingKey its
 -- azimuth-order sample); the keys (each reveal's BindingKey its azimuth-order sample, the washes' and the cabinets'); every
 -- scene's arch row moving RoomLed's levels for the rig's, the bars' and the reveals' domains on a real session's frames
--- (but its one ACCEPTED_DARK domain, an exact match); a forced scene reaching the frame's room row and clearing back to the plan; the strips' level passing the knee at a real
+-- (but a scene's ACCEPTED_DARK domain, an exact match); a forced scene reaching the frame's room row and clearing back to the plan; the strips' level passing the knee at a real
 -- track's biggest energy, which itself never does; the blasts' emitters (StadiumBlastsPlan) and no haze zones; every
 -- Kit-sourced value (the rows, semantic, flash, beats a bar, every family's params) ECLIPSE's own, as EclipseRoom builds
 -- them over the house Plan; and the venue's RoomShow compiling on a logged stadium track through the venue session
@@ -26,7 +26,6 @@ local SeoulManifest = require("../../client/SeoulManifest")
 local EclipseManifest = require("../../client/EclipseManifest")
 local BeatMap = require("../../client/Show/BeatMap")
 local RoomNames = require("../../client/Show/RoomNames")
-local ShowNames = require("../../client/Show/ShowNames")
 local RoomShow = require("../../client/Show/RoomShow")
 local ShowTypes = require("../../client/Show/ShowTypes")
 local StadiumBlastsPlan = require("../../client/StadiumBlastsPlan")
@@ -558,13 +557,8 @@ local function probeTimes(
 end
 
 -- the one path domain a scene's row is accepted to leave dark, by scene: an exact match, so any other dark domain, or
--- this one in another scene, still fails, and the accepted domain moving fails too until its entry goes.
--- fracture's broken_orbit: ArchLooks.keyed appends the gap index last, so its FNV-1a hash barely moves between gaps and
--- the gaps hardly redraw, leaving this short SKY GATE line dark at every probe. Brief 64 item 29 accepts it (the
--- user, 2026-11-11: "Accept until next pass"); the entry ends when the next pass decides the ArchLooks hash-order fix.
-local ACCEPTED_DARK: { [ShowTypes.SceneId]: string } = {
-	[ShowNames.SceneId.Fracture] = "house.SkyGate.chamfer_line.004",
-}
+-- this one in another scene, still fails, and the accepted domain moving fails too until its entry goes. No scene has one.
+local ACCEPTED_DARK: { [ShowTypes.SceneId]: string } = {}
 for scene, id in ACCEPTED_DARK do
 	assert(ROWS[scene] ~= nil, "an accepted dark domain's scene has a room row: " .. scene)
 	local found = false
