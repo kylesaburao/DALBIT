@@ -197,3 +197,5 @@
 {"id":"g2:243","writer":"g2","seq":243,"t":"2026-11-12T05:51:32.908Z","task":"g2:railhide","kind":"start","owner":"g2","title":"item 186.1: one phone rail rule","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":82705}
 {"id":"g2:244","writer":"g2","seq":244,"t":"2026-11-12T05:53:47.641Z","task":"g2:containers","kind":"done","result":"pass","sha":"15c5946b2"}
 {"id":"g2:245","writer":"g2","seq":245,"t":"2026-11-12T05:54:13.252Z","task":"g2:fontmetrics","kind":"done","result":"pass","sha":"610ddb6bf"}
+{"id":"g2:246","writer":"g2","seq":246,"t":"2026-11-12T05:55:36.010Z","task":"g2:containers","kind":"done","result":"pass","sha":"c552b98ad"}
+{"id":"g2:247","writer":"g2","seq":247,"t":"2026-11-12T05:55:53.573Z","task":"g2:railhide","kind":"done","result":"pass","sha":"22be8f75a"}
