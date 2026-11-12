@@ -12,3 +12,4 @@
 {"id":"b4:116","writer":"b4","seq":116,"t":"2026-11-12T00:09:50.040Z","task":"b4:dash-cold","kind":"done","result":"pass"}
 {"id":"b4:117","writer":"b4","seq":117,"t":"2026-11-12T00:10:01.616Z","task":"b4:process-narrowing","kind":"done","result":"pass"}
 {"id":"b4:118","writer":"b4","seq":118,"t":"2026-11-12T00:11:02.050Z","task":"b4:wrapper-binary","kind":"start","owner":"b4","title":"tools/rs/bin wrappers run their own checkout's build","expect_s":3600,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":38563}
+{"id":"b4:119","writer":"b4","seq":119,"t":"2026-11-12T00:11:35.131Z","task":"b4:wrapper-binary","kind":"step","stage":"reproduce","n":1,"total":4}
