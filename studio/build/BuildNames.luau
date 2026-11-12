@@ -50,6 +50,8 @@ export type BuildNames = {
 		Sounds: { Open: string, Close: string },
 		-- the ObjectValue in a door naming the parts that swing with it (a bookcase's books)
 		Carry: string,
+		-- a bookcase lever's attribute (UMBRA's hidden door): the name of the bookcase it opens
+		Opens: string,
 	},
 	-- the Building's sound folder (Systems.Sound): its zone models (PlaceNames.SoundPrefix .. zone), each sound's
 	-- AudioFader (key .. FaderSuffix) and AudioFilter (key .. FilterSuffix), and the walla level the house writes on a
@@ -161,6 +163,11 @@ export type BuildNames = {
 		Tilt: string,
 		VipLo: string,
 		VipHi: string,
+		-- the rig script's world values: the dance pit's box (PitMin, PitMax, world corners) and the lasers' lowest
+		-- world height (LaserMinY)
+		PitMin: string,
+		PitMax: string,
+		LaserMinY: string,
 		-- a fixture's lens, its beam's Origin and End attachments and the beam's Core and Glow
 		Lens: string,
 		Origin: string,
@@ -292,6 +299,7 @@ local BuildNames: BuildNames = table.freeze({
 		}),
 		Sounds = table.freeze({ Open = "DoorOpen", Close = "DoorClose" }),
 		Carry = "Carry",
+		Opens = "Opens",
 	}),
 	Sound = table.freeze({
 		Folder = "Sound",
@@ -367,6 +375,9 @@ local BuildNames: BuildNames = table.freeze({
 		Tilt = "Tilt",
 		VipLo = "VipLo",
 		VipHi = "VipHi",
+		PitMin = "PitMin",
+		PitMax = "PitMax",
+		LaserMinY = "LaserMinY",
 		Lens = "Lens",
 		Origin = "Origin",
 		End = "End",

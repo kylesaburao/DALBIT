@@ -35,6 +35,7 @@ local Build = {
 	Circulation = require(script.Circulation),
 	Architecture = require(script.Architecture),
 	Ink = require(script.Ink),
+	OnFrame = require(script.OnFrame),
 }
 
 -- Temporary bounds on the slice's cut edges and its spawn; removed as the rest of the
@@ -3608,6 +3609,97 @@ local function washHaze(m, dn, club)
 	end
 end
 
+-- The ClubRig script's tuning attributes (Build.ClubRig and RaveRig read them): placeless values only, so the Build's
+-- last step leaves them as they are (Build/OnFrame.luau); a world point, CFrame, direction or height the rig needs
+-- goes on the script under its own BuildNames.Rig name and in OnFrame.CARRY.
+local CLUB_RIG_TUNING = table.freeze({
+	PanSpeed = D.HEAD_PAN_SPEED,
+	TiltSpeed = D.HEAD_TILT_SPEED,
+	SpeedMin = D.HEAD_SPEED_MIN,
+	TiltMax = D.HEAD_TILT_MAX,
+	ScanPeriod = D.HEAD_SCAN_PERIOD,
+	ScanRatio = D.HEAD_SCAN_RATIO,
+	SpreadMin = D.HEAD_SPREAD_MIN,
+	VipPeriod = D.HEAD_VIP_PERIOD,
+	HeadMin = D.HEAD_MIN,
+	HeadFlash = D.HEAD_FLASH,
+	HeadBrightness = Kit.Light.ClubHead.Brightness,
+	White = Kit.LightColorLed,
+	LensWhite = F.ClubLens[2],
+	WashA = Kit.LightColorUv,
+	WashB = Kit.LightColorBlue,
+	LensA = F.ClubUv[2],
+	LensB = F.ClubBlue[2],
+	WashAngle = D.WASH_ANGLE,
+	WashRange = D.WASH_RANGE,
+	WashLevel = D.WASH_LEVEL,
+	WashLens = D.WASH_LENS,
+	BurstAngle = Kit.Light.ClubHead.Angle,
+	CoreTurn = D.WASH_CORE_TURN,
+	CoreSharp = D.WASH_CORE_SHARP,
+	PhraseMin = D.WASH_PHRASE_MIN * D.WASH_BAR,
+	PhraseMax = D.WASH_PHRASE_MAX * D.WASH_BAR,
+	WashFade = D.WASH_FADE_BARS * D.WASH_BAR,
+	BeamT = D.BEAM_T,
+	BeamGlowT = D.BEAM_GLOW_T,
+	BeamGlowW = D.BEAM_GLOW_W,
+	BeamClear = D.BEAM_HEAD_CLEAR,
+	LensR = D.HEAD_LENS_R,
+	HazeBrightness = D.HAZE_WASH_BRIGHTNESS,
+	BeamCoreW = D.BEAM_CORE_W,
+	HazeBurst = D.HAZE_WASH_BURST,
+	BeamSoft = D.HEAD_BEAM_SOFT,
+	BeamSwell = D.HEAD_BEAM_SWELL,
+	BeamEase = D.HEAD_BEAM_EASE,
+	ParBrightness = Kit.Light.ClubPar.Brightness,
+	BeamCapLength = D.BEAM_CAP_LEN,
+	BeamFadeSteps = D.BEAM_FADE_STEPS,
+	FlashOn = D.FLASH_ON,
+	StrobeBrightness = Kit.Light.ClubStrobe.Brightness,
+	LevelSmooth = D.LEVEL_SMOOTH,
+	PeakFall = D.CLUB_PEAK_FALL,
+	Quiet = D.CLUB_QUIET,
+	DropFast = D.DROP_FAST,
+	DropSlow = D.DROP_SLOW,
+	DropRatio = D.DROP_RATIO,
+	DropTime = D.DROP_TIME,
+	DropCooldown = D.DROP_COOLDOWN,
+	Dim = D.LED_DIM,
+	LedMode = D.LED_MODE,
+	LedWave = D.LED_WAVE,
+	LedBrightness = Kit.Light.ClubLedWall.Brightness,
+	LaserFan = D.LASER_FAN,
+	LaserTilt = D.LASER_TILT,
+	LaserTiltPeriod = D.LASER_TILT_PERIOD,
+	LaserRise = D.LASER_RISE,
+	LaserMax = D.LASER_MAX_REACH,
+	LaserSweep = D.LASER_SWEEP,
+	LaserPeriod = D.LASER_PERIOD,
+	GlassChase = D.GLASS_LINE_CHASE,
+	MotionSmooth = D.MOTION_SMOOTH,
+	LedSmooth = D.LED_SMOOTH,
+	HeadEase = D.HEAD_EASE,
+	ClockResync = D.CLOCK_RESYNC,
+	LedBase = D.LED_BASE,
+	LedKnee = D.LED_KNEE,
+	LedPeak = D.LED_PEAK,
+	HeadRange = Kit.Light.ClubHead.Range,
+	LeakBrightness = Kit.Light.ClubDoorLeak.Brightness,
+	GlowMin = D.HALO_GLOW_MIN,
+	LevelLo = D.HALO_LEVEL_LO,
+	LevelHi = D.HALO_LEVEL_HI,
+	SwellTau = D.HALO_SWELL_TAU,
+	CoronaGlow = D.CORONA_GLOW,
+	CoronaBrightness = Kit.Light.Corona.Brightness,
+	LaserFade = D.LASER_FADE,
+	LaserT = D.LASER_T,
+	BurstRatio = D.CLUB_BURST_RATIO,
+	BurstSwell = D.CLUB_BURST_SWELL,
+	BurstHold = D.CLUB_BURST_HOLD,
+	BurstCool = D.CLUB_BURST_COOL,
+})
+Build.CLUB_RIG_TUNING = CLUB_RIG_TUNING
+
 local function clubRig(f)
 	local zC = Plan.Z_LOWER_CEIL
 	local dn = Plan.DANCE
@@ -3732,43 +3824,18 @@ local function clubRig(f)
 	end)
 	for k = 1, D.HEAD_VIP_HEADS do
 		local head = rig.Heads["Head_" .. near[k].n]
-		local lo, hi = vipReach(head.Pan.Tilt:GetAttribute("Pivot").Position, vipMin, vipMax,
+		local lo, hi = vipReach(head.Pan.Tilt:GetAttribute(BuildNames.Motion.Pivot).Position, vipMin, vipMax,
 			Kit.Light.ClubHead.Range * D.HEAD_VIP_REACH)
-		head:SetAttribute("VipLo", lo)
-		head:SetAttribute("VipHi", hi)
+		head:SetAttribute(BuildNames.Rig.VipLo, lo)
+		head:SetAttribute(BuildNames.Rig.VipHi, hi)
 	end
-	for k, val in {
-		PanSpeed = D.HEAD_PAN_SPEED, TiltSpeed = D.HEAD_TILT_SPEED,
-		SpeedMin = D.HEAD_SPEED_MIN, TiltMax = D.HEAD_TILT_MAX, ScanPeriod = D.HEAD_SCAN_PERIOD,
-		ScanRatio = D.HEAD_SCAN_RATIO, SpreadMin = D.HEAD_SPREAD_MIN, VipPeriod = D.HEAD_VIP_PERIOD,
-		HeadMin = D.HEAD_MIN, HeadFlash = D.HEAD_FLASH, HeadBrightness = Kit.Light.ClubHead.Brightness,
-		White = Kit.LightColorLed, LensWhite = F.ClubLens[2],
-		WashA = Kit.LightColorUv, WashB = Kit.LightColorBlue, LensA = F.ClubUv[2], LensB = F.ClubBlue[2],
-		WashAngle = D.WASH_ANGLE, WashRange = D.WASH_RANGE, WashLevel = D.WASH_LEVEL, WashLens = D.WASH_LENS,
-		BurstAngle = Kit.Light.ClubHead.Angle, CoreTurn = D.WASH_CORE_TURN, CoreSharp = D.WASH_CORE_SHARP,
-		PhraseMin = D.WASH_PHRASE_MIN * D.WASH_BAR, PhraseMax = D.WASH_PHRASE_MAX * D.WASH_BAR,
-		WashFade = D.WASH_FADE_BARS * D.WASH_BAR, BeamT = D.BEAM_T, BeamGlowT = D.BEAM_GLOW_T,
-		BeamGlowW = D.BEAM_GLOW_W, BeamClear = D.BEAM_HEAD_CLEAR, LensR = D.HEAD_LENS_R,
-		HazeBrightness = D.HAZE_WASH_BRIGHTNESS, BeamCoreW = D.BEAM_CORE_W, HazeBurst = D.HAZE_WASH_BURST,
-		BeamSoft = D.HEAD_BEAM_SOFT, BeamSwell = D.HEAD_BEAM_SWELL, BeamEase = D.HEAD_BEAM_EASE,
-		ParBrightness = Kit.Light.ClubPar.Brightness, BeamCapLength = D.BEAM_CAP_LEN, BeamFadeSteps = D.BEAM_FADE_STEPS,
-		FlashOn = D.FLASH_ON, StrobeBrightness = Kit.Light.ClubStrobe.Brightness,
-		LevelSmooth = D.LEVEL_SMOOTH, PeakFall = D.CLUB_PEAK_FALL, Quiet = D.CLUB_QUIET, DropFast = D.DROP_FAST,
-		DropSlow = D.DROP_SLOW, DropRatio = D.DROP_RATIO, DropTime = D.DROP_TIME, DropCooldown = D.DROP_COOLDOWN,
-		Dim = D.LED_DIM, LedMode = D.LED_MODE, LedWave = D.LED_WAVE, LedBrightness = Kit.Light.ClubLedWall.Brightness,
-		LaserFan = D.LASER_FAN, LaserTilt = D.LASER_TILT, LaserTiltPeriod = D.LASER_TILT_PERIOD, LaserRise = D.LASER_RISE,
-		LaserMax = D.LASER_MAX_REACH, LaserMinY = Kit.world(0, 0, D.LASER_MIN_Z).Y, LaserSweep = D.LASER_SWEEP,
-		LaserPeriod = D.LASER_PERIOD, GlassChase = D.GLASS_LINE_CHASE, MotionSmooth = D.MOTION_SMOOTH,
-		LedSmooth = D.LED_SMOOTH, HeadEase = D.HEAD_EASE, ClockResync = D.CLOCK_RESYNC, LedBase = D.LED_BASE,
-		LedKnee = D.LED_KNEE, LedPeak = D.LED_PEAK, HeadRange = Kit.Light.ClubHead.Range,
-		LeakBrightness = Kit.Light.ClubDoorLeak.Brightness, PitMin = pitMin, PitMax = pitMax,
-		GlowMin = D.HALO_GLOW_MIN, LevelLo = D.HALO_LEVEL_LO, LevelHi = D.HALO_LEVEL_HI,
-		SwellTau = D.HALO_SWELL_TAU, CoronaGlow = D.CORONA_GLOW, CoronaBrightness = Kit.Light.Corona.Brightness,
-		LaserFade = D.LASER_FADE, LaserT = D.LASER_T, BurstRatio = D.CLUB_BURST_RATIO, BurstSwell = D.CLUB_BURST_SWELL,
-		BurstHold = D.CLUB_BURST_HOLD, BurstCool = D.CLUB_BURST_COOL,
-	} do
+	for k, val in CLUB_RIG_TUNING do
 		motion:SetAttribute(k, val)
 	end
+	local R = BuildNames.Rig
+	motion:SetAttribute(R.LaserMinY, Kit.world(0, 0, D.LASER_MIN_Z).Y)
+	motion:SetAttribute(R.PitMin, pitMin)
+	motion:SetAttribute(R.PitMax, pitMax)
 	-- VipDance: the VIP dance inlay Systems.Lower built in this zone's system folder (none in a zone built alone);
 	-- DjLight: the DJ front light on the console (RaveRig drives it)
 	local platform = f:FindFirstChild("DjPlatform")
@@ -5388,7 +5455,7 @@ function PropZones.Lower.Umbra(f)
 					Props.book(one, alongX and a or across, alongX and across or a, z, h, yaw, finish)
 					local lever = one:FindFirstChildWhichIsA("BasePart")
 					lever.Name = "Lever"
-					lever:SetAttribute("Opens", bc.name)
+					lever:SetAttribute(BuildNames.Doors.Opens, bc.name)
 					lever.Parent = books
 					one:Destroy()
 				else
@@ -5514,6 +5581,13 @@ function Build.sizzle(root)
 	end
 end
 
+-- The Build's last step (Build/OnFrame.luau): sets the finished Building under root on its building frame
+-- (Kit.Building), carrying the stamped attributes that hold a place. It does nothing at the identity frame. A build
+-- made system by system (Build.system, Build.zone, Build.sizzle, Build.props, Build.motion) ends with it too.
+function Build.onFrame(root)
+	Build.OnFrame.set(root, Kit.Building, Kit.Y0)
+end
+
 function Build.building(root)
 	for _, name in Build.SYSTEMS do
 		Build.system(root, name)
@@ -5526,6 +5600,7 @@ function Build.building(root)
 		Build.props(root, z[1], z[2])
 	end
 	Build.motion(root)
+	Build.onFrame(root)
 	return root
 end
 
