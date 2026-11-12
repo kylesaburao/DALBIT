@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Offline test of studio/context/seoul_below_locks.py (the Below's structural locks, docs/ops/gates.md "Structural
 lock"), and the real section through it. Checks:
-- the flag table: LIT_ENTRIES are exactly the Neon Kit.Palette entries (KitPalette.luau) and PLANTING_ENTRIES are
-  Palette entries, so a lit finish can't be locked by a stale list nor a plain one left editable; required_flags gives
-  LOCKED for a plain finish (a tone suffix included) and none for an editable finish or a light's host;
+- the flag table: LIT_ENTRIES are exactly the Neon Kit.Palette entries (KitPalette.luau), so a lit finish can't be
+  locked by a stale list nor a plain one left editable; required_flags gives LOCKED for a plain finish (a tone suffix
+  included) and for planting (lawn, bark, foliage), and none for a lit finish or a light's host;
 - the Writer refuses what would stay selectable: a plain part written without LOCKED and given no light makes close()
   raise; a light or emitter on a locked part raises at once; a locked part, an editable-finish part and a plain part
   that then gets its light all pass;
@@ -62,8 +62,11 @@ with open(PALETTE) as fh:
     materials = dict(ENTRY.findall(fh.read()))
 neon = sorted(name for name, mat in materials.items() if mat == NEON)
 check(sorted(locks.LIT_ENTRIES) == neon, "LIT_ENTRIES are the Neon Palette entries", (locks.LIT_ENTRIES, neon))
-check(all(e in materials for e in locks.PLANTING_ENTRIES), "PLANTING_ENTRIES are Palette entries",
-      locks.PLANTING_ENTRIES)
+PLANTING = ("Lawn", "Bark", "Foliage")   # the Palette's planting entries, which lock as any part does
+check(all(e in materials for e in PLANTING), "the planting entries are Palette entries", PLANTING)
+check(all(locks.required_flags(sr.FINISH_PALETTE + e) == locks.LOCKED for e in PLANTING),
+      "planting (Lawn, Bark, Foliage) requires LOCKED, so it can't stay selectable",
+      [e for e in PLANTING if locks.required_flags(sr.FINISH_PALETTE + e) != locks.LOCKED])
 check(locks.required_flags(PLAIN) == locks.LOCKED and locks.required_flags(PLAIN + sr.FINISH_TONE_SEP + "2")
       == locks.LOCKED, "a plain finish (toned too) requires LOCKED")
 check(locks.required_flags(kit.FIN["glow"]) == "" and locks.required_flags(kit.FIN["exit"]) == "",

@@ -6,8 +6,8 @@
 -- Pieces, else a small table of its own (one part row and a piece of every kind); then it checks every Pieces kind
 -- resolves to a StreetKit constructor and builds parts, every chunk model holds at most Root.chunk parts, a piece
 -- stands at plan.Root.z + its z, bad Pieces rows error naming SeoulSite before anything is built, and each kind's
--- locks (Kit.structural on every part but those that give light or are planting: the tree whole, the lamp's lens,
--- the planter's shrubs). Prints the parts per model kind and per piece kind, and how many are locked.
+-- locks (Kit.structural on every part but those that give light: the lamp's lens; planting locks, the tree and the
+-- planter's shrubs too). Prints the parts per model kind and per piece kind, and how many are locked.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_site.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/StreetKit.luau studio/context/SeoulSite.luau
 -- Prints PASS or FAIL per check, then "ALL PASS" or the failures; errors on a failure.
@@ -246,9 +246,10 @@ for kind in seen do
 end
 check(fitoutCalls > 0 or not seen[N.Piece.Planter], "the planter goes through Fitout.planter")
 
--- the locks (SeoulSite's header): catches a piece part left editable that neither gives light nor is planting, or a
--- light or planting part locked. Each kind's editable parts, counted apart from SeoulSite's rule: the tree's every
--- part, the lamp's parts carrying a light (its lens), the planter's shrubs (the street's count); none of the others.
+-- the locks (SeoulSite's header): catches a piece part left editable that gives no light (a tree's part or a planter's
+-- shrub left editable as planting), or a part that gives light locked. Each kind's editable parts, counted apart from
+-- SeoulSite's rule: its parts carrying a light, which is the lamp's lens alone; the tree and the planter give none, so
+-- they lock whole.
 local function lit(list: { any }): number
 	local n = 0
 	for _, p in list do
@@ -261,15 +262,11 @@ local function lit(list: { any }): number
 	end
 	return n
 end
-local STREET = DistrictPlan.GROUND.street.D
 for _, kind in KINDS do
 	local built, why, m = buildOne(kind)
 	local all = parts(m)
-	local want = if kind == N.Piece.Tree
-		then #all
-		elseif kind == N.Piece.Lamp then lit(all)
-		elseif kind == N.Piece.Planter then STREET.planter.shrubs
-		else 0
+	local want = lit(all)
+	local planting = kind == N.Piece.Tree or kind == N.Piece.Planter
 	local open, marked = #all - lockedOf(all), 0
 	for _, p in all do
 		if p.Locked == true and p:GetAttribute(kit.Kit.STRUCTURAL) == true then
@@ -277,7 +274,12 @@ for _, kind in KINDS do
 		end
 	end
 	check(
-		built and #all > 0 and open == want and marked == #all - open and (kind ~= N.Piece.Lamp or want == 1),
+		built
+			and #all > 0
+			and open == want
+			and marked == #all - open
+			and (kind ~= N.Piece.Lamp or want == 1)
+			and (not planting or want == 0),
 		`the {kind}'s locks: {open} of {#all} parts editable (want {want}), every locked one marked {kit.Kit.STRUCTURAL}`
 			.. (if built then "" else `: {why}`)
 	)

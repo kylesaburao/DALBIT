@@ -162,6 +162,16 @@ def check_on_the_stone(b: Built) -> tuple[bool, str]:
     return True, "stone fills the bed, lawn on the stone inside its rim, shrubs on the lawn"
 
 
+def check_flags(b: Built) -> tuple[bool, str]:
+    """Catches a planter part left unlocked: planting locks as the stone does (docs/ops/gates.md "Structural lock"),
+    so every stone, lawn and shrub row carries seoul_rows.FLAG_STRUCTURAL, the shrubs decor too."""
+    for i in b.parts:
+        flags = b.rows.part(i)[_P["flags"]]
+        if SR.FLAG_STRUCTURAL not in flags or (b.role[i] == P.ROLE_SHRUB and SR.FLAG_DECOR not in flags):
+            return False, "part %d (%s) carries flags %r" % (i, b.role[i], flags)
+    return True, "every stone, lawn and shrub part locked (%d)" % len(b.parts)
+
+
 def check_shrub_rows(b: Built, rows: int) -> tuple[bool, str]:
     """Catches a bed with the wrong number of shrubs (SHRUBS in each row: one row on a solid bed, one per side on a
     ring)."""
@@ -189,7 +199,7 @@ def main() -> int:
     ledge_b, terrace_b = ledge(), terrace()
     results = []
     for label, b, rows in (("ledge", ledge_b, 1), ("terrace", terrace_b, len(terrace_b.outline))):
-        for check in (check_no_overlaps, check_layers, check_on_the_stone):
+        for check in (check_no_overlaps, check_layers, check_on_the_stone, check_flags):
             results.append((label, check.__name__, check(b)))
         results.append((label, check_shrub_rows.__name__, check_shrub_rows(b, rows)))
     results.append(("both", check_refusals.__name__, check_refusals()))

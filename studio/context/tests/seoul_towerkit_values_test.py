@@ -71,8 +71,17 @@ def check_owners():
     return all(a == b for a, b in pairs) and positive, "shared sizes from their owners; every Kit size positive"
 
 
+def check_locks():
+    """Catches planting left editable (docs/ops/gates.md "Structural lock": inside DalbitSeoul only what gives light
+    stays unlocked): a FOLIAGE or LAWN part of any piece must carry its piece's flags, while GLOW and ACCENT need none."""
+    planting = [(p, f) for p in V.PIECES for f in (V.FOLIAGE, V.LAWN) if V.required_flags(p, f) != V.PIECE_FLAGS[p]]
+    light = [(p, f) for p in V.PIECES for f in (V.GLOW, V.ACCENT) if V.required_flags(p, f) != ""]
+    return not planting and not light, "planting locks with its piece, light needs no flag (off: %s)" % (
+        planting + light)
+
+
 def main():
-    results = [check_sizes(), check_kit_block(), check_finishes(), check_names(), check_owners()]
+    results = [check_sizes(), check_kit_block(), check_finishes(), check_names(), check_owners(), check_locks()]
     bad = 0
     for passed, msg in results:
         bad += 0 if passed else 1

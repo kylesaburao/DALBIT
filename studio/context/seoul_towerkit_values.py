@@ -32,8 +32,8 @@ What it owns
 - The piece names (PIECE_*, PIECES): a Sink counts parts per piece and refuses any other name.
 - The locks (docs/ops/gates.md "Structural lock"): PIECE_FLAGS, the flags every part of each piece carries (LOCKED,
   seoul_rows.FLAG_STRUCTURAL, for structure, facade and glass; FACADE_TRIM, decor and structural, for the lattice);
-  EDITABLE_FINISHES, the finishes of parts that give light or are planting, which stay editable in any piece and need
-  none. A Sink refuses a part without the flags required_flags gives.
+  EDITABLE_FINISHES, the finishes of parts that give light, which stay editable in any piece and need none; planting
+  (the planter's lawn and shrubs) locks with its piece. A Sink refuses a part without the flags required_flags gives.
 - The lattice patterns (PATTERN_BITSAL for GUST, PATTERN_AJASAL for NEEDLE, PATTERN_TTEULSAL for SKY GATE,
   PATTERN_X for GUST's junction screens; PATTERNS).
 - The tower keys (TOWER_NEEDLE, TOWER_GUST, TOWER_SKYGATE; TOWER_KEYS) and Korean names (HANGUL), from
@@ -232,13 +232,13 @@ PIECES = (PIECE_BAND, PIECE_EAVE, PIECE_CAP, PIECE_BRACKET, PIECE_SLOT, PIECE_LA
           PIECE_ROOFSTONE, PIECE_CROWN, PIECE_COLLAR, PIECE_JUNCTION, PIECE_SHOW, PIECE_PLANTER, PIECE_STAIR)
 
 # ---------------------------------------------------------------------------------------------------- locks
-# docs/ops/gates.md "Structural lock": structure, facade and glass are locked; what gives light or is planting stays
-# editable. Every piece is listed, so a new piece can't skip its flag (the Sink refuses a part without it).
+# docs/ops/gates.md "Structural lock": inside DalbitSeoul every part is locked but those that give light, planting
+# too. Every piece is listed, so a new piece can't skip its flag (the Sink refuses a part without it).
 LOCKED = SR.FLAG_STRUCTURAL
 FACADE_TRIM = SR.FLAG_DECOR + SR.FLAG_STRUCTURAL   # the lattice: no collision, locked
 PIECE_FLAGS = MappingProxyType({**{piece: LOCKED for piece in PIECES}, PIECE_LATTICE: FACADE_TRIM})
-# light (the warm lines and lit screens, the cool show lines) and planting: editable in any piece
-EDITABLE_FINISHES = (GLOW, ACCENT, FOLIAGE)
+# light (the warm lines and lit screens, the cool show lines): editable in any piece
+EDITABLE_FINISHES = (GLOW, ACCENT)
 
 
 def required_flags(piece: str, finish: str) -> str:
