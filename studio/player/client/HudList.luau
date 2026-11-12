@@ -2,29 +2,34 @@
 -- The house ListRow group (brief 61 items 179, 184 and 189; docs/ui-spec/moonlight-hud/components.md section 4 "ListRow"),
 -- a Fusion component: a list of rows, each the list's width and HudListRules.rowHeight tall (ButtonHeight; a fact row
 -- ValueRowHeight), HudListRules.gap (RowGap) apart in a scroller padded RowGap so a focus ring is never clipped (a
--- UIListLayout and UIPadding; its scroll height HudListRules.listHeight). Its maths, tiers and looks are HudListRules'
--- (pure, offline tested). Every row's name fills the room its row leaves it and steps down a tier before it is cut
--- (HudType.Label's fit; item 186.3).
---   - A pick row (GIFT TO's players) is pressed whole, with no button inside: the name (Tier.Name) at the left, cut short
---     at the end, and one detail (Tier.Detail) at the right content edge. States: rest, hover (HighlightTransparency),
---     pressed and selected (SelectedFillTransparency; selected adds the lit Led ring inside its edge and all its words at
---     full), focus (the Led ring outside, HudChips.focus) and unavailable (Dim words, no press).
---   - An action row (GOALS) is never pressed itself: ChipPaddingX inside each end, its name (Tier.Name, at Rest on a row
---     whose action column holds words: HudListRules.nameStrength), then its columns HudListRules.columnGap apart, each
---     the list's HudListRules.columns width: the count (Tier.Count) and the reward Amount right-aligned in theirs, then
---     the action column holding a Row HudButton or META words (DONE) at its right edge. A column of width 0 is left out.
---   - A fact row (STATS, EVENTS) is never pressed: its name (Tier.FactName, Rest) filling the row, cut short at the end,
---     and its number (Tier.FactValue, Full) at the row's right edge, RowGap after; no inset of its own (it has no pill).
+-- UIListLayout and UIPadding; its canvas HudListRules.canvasHeight). A flush list (HudListRules.flush: no pick row, as
+-- the boards draw action and fact rows with no inset) has its scroller reach HudListRules.outset past its parent on
+-- every side, so its rows meet the parent's edges and the padding still holds a focus ring. Its maths, tiers and looks
+-- are HudListRules' (pure, offline tested). Every row's name fills the room its row leaves it, steps down a tier and
+-- then cuts whole words (HudType.Label's fit, HudTypeRules.fit: the one owner of a name's fit; no engine truncation).
+--   - A pick row (GIFT TO's players) is pressed whole, with no button inside: ChipPaddingX inside its pill's ends, the
+--     name (Tier.Name) at the left and one detail (Tier.Detail) at the right content edge. States: rest, hover
+--     (HighlightTransparency), pressed and selected (SelectedFillTransparency; selected adds the lit Led ring inside its
+--     edge and all its words at full), focus (the Led ring outside, HudChips.focus) and unavailable (Dim words, no
+--     press).
+--   - An action row (GOALS) is never pressed itself and has no inset: its name (Tier.Name, at Rest on a row whose action
+--     column holds words: HudListRules.nameStrength), then its columns HudListRules.columnGap apart, each the list's
+--     HudListRules.columns width: the count (Tier.Count) and the reward Amount right-aligned in theirs, then the action
+--     column holding a Row HudButton or META words (DONE) at its right edge. A column of width 0 is left out.
+--   - A fact row (STATS, EVENTS) is never pressed and has no inset: its name (Tier.FactName; HudListRules.factStrength,
+--     Rest, Full on the Selected row) filling the row, and its number (Tier.FactValue, Full) at the row's right edge,
+--     RowGap after.
 -- API (HudProps.ListApi):
 --   HudList.List(scope, { rows: UsedAs<{ HudTypes.ListRowSpec }>, onPick, columns? }) -> ScrollingFrame   its parent's
---       size; the rows follow the state in place (a row is drawn anew only when its kind changes, every row when the
---       count does). A press on a pick row calls onPick(index) when HudListRules.picks allows it; the caller owns the
---       rows and sets the picked row Selected. `columns`: the action columns' widths when several lists share them (a
---       GOALS group's sections), else HudListRules.columns over the rows, measured as drawn (HudFontMetrics at each
---       part's tier). Cleaned with scope.
+--       size (a flush list's reaching outset past it); the rows follow the state in place (a row is drawn anew only when
+--       its kind changes, every row when the count does). A press on a pick row calls onPick(index) when
+--       HudListRules.picks allows it; the caller owns the rows and sets the picked row Selected. `columns`: the action
+--       columns' widths when several lists share them (a GOALS group's sections), else HudListRules.columns over the
+--       rows, measured as drawn (HudFontMetrics at each part's tier; an amount by HudAmountRules.width). Cleaned with
+--       scope.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudList. Mirror of studio/player/client/HudList.luau in the project
 -- folder.
-local AmountRules = require("./AmountRules")
+local AmountRun = require("./Amount")
 local ButtonRoles = require("./ButtonRoles")
 local Fusion = require("../Packages/Fusion")
 local HudAmount = require("./HudAmount")
@@ -51,6 +56,7 @@ local PROP = table.freeze({ GuiState = "GuiState" })
 local LAYOUT = table.freeze({ Name = 1, Detail = 2, Count = 2, Value = 2, Amount = 3, Column = 4 })
 local WORDS: HudAmountRules.Words = Kit.MoonPanel
 local SIZE_SUFFIX = "TextSize" -- a tier's text size name's Kit.Display key (<Size>TextSize)
+local FLUSH = 0 -- no inset: an action or fact row has no pill, and a flush list meets its parent's edges
 local Z = table.freeze({ Tint = 1, Content = 2 })
 
 -- Kit.Display's row heights and gap (HudListRules.Heights)
@@ -66,25 +72,29 @@ end
 -- Kit.Display's widths and gaps an action row's columns read (HudListRules.Widths)
 local function widths(): HudListRules.Widths
 	return {
-		RowGap = HudLook.number(N.RowGap),
-		ChipPaddingX = HudLook.number(N.ChipPaddingX),
 		RowActionWidth = HudLook.number(N.RowActionWidth),
 		SectionGap = HudLook.number(N.SectionGap),
 	}
 end
 
--- a text's px on a tier, as drawn (HudFontMetrics at the tier's text size, in capitals)
-local function textWidth(text: string, tier: HudNames.Tier): number
-	return HudFontMetrics.width(string.upper(text), HudLook.number(HudLook.tier(tier).size .. SIZE_SUFFIX))
+-- a tier's text size, px
+local function tierPx(tier: HudNames.Tier): number
+	return HudLook.number(HudLook.tier(tier).size .. SIZE_SUFFIX)
 end
 
--- the list's measure for its columns (HudListRules.Measure): a count at Tier.Count, an amount's words at its tier
+-- a word's px at a text size, as drawn (HudFontMetrics, in capitals)
+local function wordWidth(text: string, px: number): number
+	return HudFontMetrics.width(string.upper(text), px)
+end
+
+-- the list's measure for its columns (HudListRules.Measure): a count at Tier.Count; an amount as Amount draws it
+-- (HudAmountRules.width: the coin and figure while the coin is set)
 local MEASURE: HudListRules.Measure = {
 	count = function(text: string): number
-		return textWidth(text, Tier.Count)
+		return wordWidth(text, tierPx(Tier.Count))
 	end,
 	amount = function(spec: HudTypes.AmountSpec): number
-		return textWidth(AmountRules.plain(HudAmountRules.words(spec, WORDS)), spec.tier)
+		return HudAmountRules.width(spec, WORDS, tierPx(spec.tier), AmountRun.iconShown(), wordWidth, Kit.Display)
 	end,
 }
 
@@ -109,8 +119,8 @@ local function rowState(
 	end)
 end
 
--- a row's content: ChipPaddingX in from each round end, its parts in a row `gap` apart, the name filling the rest
-local function content(scope: HudProps.Scope, parts: { Fusion.Child }, gap: number): Frame
+-- a row's content: `inset` in from each end, its parts in a row `gap` apart, the name filling the rest
+local function content(scope: HudProps.Scope, parts: { Fusion.Child }, gap: number, inset: number): Frame
 	local kids: { Fusion.Child } = {
 		scope:New("UIListLayout")({
 			FillDirection = Enum.FillDirection.Horizontal,
@@ -119,8 +129,8 @@ local function content(scope: HudProps.Scope, parts: { Fusion.Child }, gap: numb
 			Padding = UDim.new(0, gap),
 		}),
 		scope:New("UIPadding")({
-			PaddingLeft = UDim.new(0, HudLook.number(N.ChipPaddingX)),
-			PaddingRight = UDim.new(0, HudLook.number(N.ChipPaddingX)),
+			PaddingLeft = UDim.new(0, inset),
+			PaddingRight = UDim.new(0, inset),
 		}),
 	}
 	for _, part in parts do
@@ -184,7 +194,6 @@ local function nameText(
 	scope:Hydrate(label)({
 		AutomaticSize = Enum.AutomaticSize.None,
 		Size = UDim2.fromScale(0, 1),
-		TextTruncate = Enum.TextTruncate.AtEnd,
 		[Children] = { scope:New("UIFlexItem")({ FlexMode = Enum.UIFlexMode.Fill }) },
 	})
 	return label
@@ -232,7 +241,8 @@ local function pickRow(
 	end, function(use: Fusion.Use): HudNames.Strength
 		return use(look).detail
 	end, LAYOUT.Detail)
-	local kids: { Fusion.Child } = { tint, content(scope, { name, detail }, HudLook.number(N.RowGap)) }
+	local inset = HudLook.number(N.ChipPaddingX) -- a pick row's words in from its pill's round ends
+	local kids: { Fusion.Child } = { tint, content(scope, { name, detail }, HudLook.number(N.RowGap), inset) }
 	scope:Hydrate(root)({
 		BackgroundTransparency = CLEAR,
 		BorderSizePixel = 0,
@@ -379,14 +389,14 @@ local function actionRow(
 		BackgroundTransparency = CLEAR,
 		LayoutOrder = i,
 		Size = UDim2.new(1, 0, 0, HudLook.number(N.ButtonHeight)),
-		[Children] = { content(scope, parts, HudListRules.columnGap(widths())) },
+		[Children] = { content(scope, parts, HudListRules.columnGap(widths()), FLUSH) },
 	})
 end
 
 -- a fact row: its name filling the room, its number at the right edge; never pressed
 local function factRow(scope: HudProps.Scope, row: Fusion.Computed<HudTypes.ListRowSpec>, i: number): Instance
-	local name = nameText(scope, row, function(_: Fusion.Use): HudNames.Strength
-		return HudNames.Strength.Rest
+	local name = nameText(scope, row, function(use: Fusion.Use): HudNames.Strength
+		return HudListRules.factStrength(use(row))
 	end, Tier.FactName)
 	local value = rowText(scope, row, Tier.FactValue, function(r)
 		return r.value
@@ -467,15 +477,24 @@ local function List(scope: HudProps.Scope, props: HudProps.ListProps): Scrolling
 		}),
 		rows,
 	}
+	-- a flush list's scroller reaches outset past its parent, so its rows meet the parent's edges
+	local out = scope:Computed(function(use): number
+		return if HudListRules.flush(use(props.rows)) then HudListRules.outset(H) else FLUSH
+	end)
 	return scope:New("ScrollingFrame")({
 		Name = script.Name,
 		BackgroundTransparency = CLEAR,
 		BorderSizePixel = 0,
-		Size = UDim2.fromScale(1, 1),
+		Position = scope:Computed(function(use): UDim2
+			return UDim2.fromOffset(-use(out), -use(out))
+		end),
+		Size = scope:Computed(function(use): UDim2
+			return UDim2.new(1, 2 * use(out), 1, 2 * use(out))
+		end),
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		ScrollBarThickness = HudLook.number(N.ScrollBarWidth),
 		CanvasSize = scope:Computed(function(use): UDim2
-			return UDim2.fromOffset(0, HudListRules.listHeight(use(props.rows), H))
+			return UDim2.fromOffset(0, HudListRules.canvasHeight(use(props.rows), H))
 		end),
 		[Children] = kids,
 	}) :: ScrollingFrame

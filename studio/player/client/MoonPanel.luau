@@ -49,8 +49,8 @@
 -- left (item 188.1), the track inside its clip (TrackScroll), so however wide the drawn track is it never reaches SAVING
 -- OFF or the panel's edge; the tabs at CompactTabPaddingX, else CompactTabPaddingXMin (the track made anew), and a track
 -- wider than its region scrolls across inside it (the slot strip's fades at its ends), the least that keeps the selected
--- tab in view (MoonLayout.scrollToShow; item 185). A Content tab's room carries MoonTabFit's lead, so its content stands BlockGap
--- under the header while wide.
+-- tab in view (MoonLayout.scrollToShow; item 185). A Content tab's wide room carries the panel's floor width (the wider
+-- of HeaderMinWidth and the header, inside the padding), which a data tab fills (MoonTabFit.dataRoom).
 -- The edge line has PaneGap clear
 -- above and below; the body scrolls only while its box is taller than it, the bar (the scroll cue, shown while the box
 -- runs past either end of the body) in the padding's lane.
@@ -412,7 +412,6 @@ function MoonPanel.new(
 	local measured = Vector2.zero -- the shown box's size as last laid out, in the panel's px
 	-- a fit tab's room and content size as last laid out (MoonTabs' fit), so a change of its model calls for a layout
 	local fitted: { room: MoonTabFit.Room, size: Vector2 }? = nil
-	local roomTokens = MoonTabFit.roomTokens(V, D)
 	local tween: Tween? = nil
 	local spacedFor: MoonLayout.Mode? = nil -- the mode the padding and gaps were last set for
 	local pad = look.panelPad -- the panel's padding now: PanelPadding wide, CompactPadding compact
@@ -711,8 +710,7 @@ function MoonPanel.new(
 			shapeBox(tabBoxes[state.shown], sizing, false, floorW, room.height - V.PanelChrome)
 		end
 		measured = boxSize(state)
-		local bodyRoom =
-			MoonTabFit.room(MODE.Wide, room.width - 2 * look.panelPad, room.height - V.PanelChrome, roomTokens)
+		local bodyRoom = MoonTabFit.room(MODE.Wide, room.width - 2 * look.panelPad, room.height - V.PanelChrome, floorW)
 		local modelled = fitContent(state, sizing, bodyRoom)
 		local size: Vector2 = if modelled ~= nil then modelled else measured
 		local content = { width = size.X + 2 * look.panelPad, height = size.Y + V.PanelChrome }
@@ -776,7 +774,7 @@ function MoonPanel.new(
 				shapeBox(tabBoxes[state.shown], sizing, true, 0, h - chrome)
 				-- a content tab's compact panel is as tall as its content (BC-MOON-6), never past the room
 				measured = boxSize(state)
-				local bodyRoom = MoonTabFit.room(MODE.Compact, w - 2 * V.CompactPadding, h - chrome, roomTokens)
+				local bodyRoom = MoonTabFit.room(MODE.Compact, w - 2 * V.CompactPadding, h - chrome)
 				local size = fitContent(state, sizing, bodyRoom)
 				h = MoonLayout.compactHeight(sizing, if size ~= nil then size.Y else measured.Y, h, chrome)
 			end
