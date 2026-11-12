@@ -122,7 +122,18 @@ plinth's pier bays are closed alcoves, no colonnade walk; GUST's junction warm p
 **Branches:** `b6-64-turn` (full history), `b6-64-land` (the landed squash), the package branches `b6-64-*` (folded;
 their worktrees `k-bbq-roblox-b6-*` can go at the close-out). `b6-64-d1a` 346ae3d7c is parked WIP (Folders and Models).
 
-**Item 30, in progress (2026-11-12): diagnosis, accepted by the director.** Evidence: MOONLIGHT reads,
+**Item 30 live (2026-11-12):** main a8927c925 (the squash of b5r-64-tp2 as b6-64-turn30) is live in MOONLIGHT for
+Towers, Below and Stadium (moonlight-writer, labels b6w30_<Section>).
+- Diffs: expected equals trial (Towers 118 elements, Stadium 9, Below 3).
+- Parts: Towers 73,704 (NEEDLE 19,123, GUST 32,625, SKY GATE 21,956), Stadium 17,932, Below 23,757; place 398,551.
+- Gates: locks; 54 DoorLeafs Atomic, GetPivot = OpenPivot; lift banks 9 records, 0 problems; console 0.
+- Snapshot rows: Towers 73751 / 210628252, Stadium 18050 / 131538883, Below 24528 / 554281029; Site, Roof and Production
+  byte-identical.
+- The plan version stayed 4ba9a42047eb, so the section stamps didn't move.
+- studio/context/seoul_plan_diff.py can't read the Rust Stadium's 17-cell Models rows (for b5).
+- The tower Play (the director's checklist) runs next.
+
+**Item 30's diagnosis (accepted by the director):** Evidence: MOONLIGHT reads,
 docs/reviews/64-towers-review.md and an offline survey of the pages.
 1. **Stadium to towers.**
    - The returns and terminations are built as the study draws them (study/site/bay.rs, pieces/stop.rs, needle/foot.rs),
