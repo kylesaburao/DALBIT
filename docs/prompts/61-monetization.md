@@ -1175,3 +1175,6 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
         that are not performance controls (joining or leaving the line, a paid unlock, the hand-over) may keep their
         server confirmation. The two-client Play (E6, and the HALL DJ's) measures both sides: the DJ's own response
         with no server delay, and the listeners within the sync rule.
+     4. **Started now** (the user, 2026-11-12: "begin the work for my aforementioned DJ server timing concern"), during
+        the usage cut: g2 and g4 audit, then fix each control found waiting on the server; the two-client measure
+        follows with E6's test seam.
