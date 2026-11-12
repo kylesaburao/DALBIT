@@ -1,5 +1,32 @@
 # Director handoff
 
+## Pause (2026-11-12, about 00:40; the user: "start closing up")
+
+**Done this session:** brief 64's Rust towers are LIVE in MOONLIGHT (main 95931259d + 173c6c0d9; 397,491 parts, Towers
+73,214 in 2,033 elements, every writer gate PASS). towerfix2 live before it (f88c36a12). Python Seoul suites retired
+(b9b99b6c6). Guards landed: tgt, tmpdir, tcap (30 GB target cap, land.sh deletes a worktree's target), onlymiss, the
+user's Fusion exclusion (82b1d9f15) and `code_quality --check-new` (b9824b34e); implementers run `--check-new` before
+hand-back and now have SendMessage (b82f8df46).
+
+**Resume order (a new director reads both handoffs; gameplay's is docs/M1-HANDOFF.md):**
+1. **Brief 64 item 30** (b6, docs/builders/b6-rust-facades.md): item 21 not delivered: the towers and the stadium join
+   with no void, a closed stadium with a door per tower, the loose roof-seat blocks; the gaps in the ground round the
+   towers; the Sky Garden lift box rotated. The user's captures were local; item 30 describes them.
+2. **The deferred tower Play** (b6's checklist), by a new playtest subagent.
+3. **Lift the holds:** b4 lands clash e837006d3 (one cold cargo build), sdef, caps; b4's `--check-new` diff is ALREADY
+   applied (its pause record's resume line is stale). b5 resumes wave 0 on b5r-62-psskel, then P15, P16, P14b, PR2.
+4. **Next-pass lists** in each area file (b2: NE_SERVICE_AT, stale worktrees, the DalbitDistrict_Pre5o backup in
+   ServerStorage; b3: doors runtime b3-65-doors waits on b5's door leaves; item 29's five dark NEEDLE chamfer lines with
+   the ArchLooks hash fix for the user).
+
+**Builders at pause (historical ids; a new director starts new builders from the area files):** b2 a37eb2f2070960637
+(7856fbfcf), b3 ab1abb97173399272 (490fb150e), b4 ae4c4dc994f982edd (b4e928c43), b5 aa1927a1bf980c927 (af7cffc43), b6
+ada52adb5d183ca02 (39ecdd574); each record is at the top of docs/builders/<file>. Nothing running.
+
+**Left as is:** b6's package worktrees k-bbq-roblox-b6-* (remove next session), D1a parked at b6-64-d1a 346ae3d7c; in the
+main checkout, docs/reviews/61-board-check.md (modified, not this seat's) and an untracked "Pasted ... .textClipping"
+(the user's). No Studio backups left. Rojo serves and the auto-pull are stopped (`places.sh serve` restarts them).
+
 ## Live state (2026-11-11, resumed; k-bbq-roblox-5c)
 
 **Sessions.** k-bbq-roblox-5c directs buildings and construction (brief 60, the towers). It owns every Rojo serve and the
