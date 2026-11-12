@@ -26,10 +26,8 @@ updates this file at each step end and before the director stops or compacts. Th
 
 ## In flight (branch, head, worktree under /Users/kyle/Documents/MOONLIGHT/, next step)
 
-1. **Dash cold start** (/state answers at once while the first scan runs; `scanning` in the top status line):
-   `b4-63-dashcold` 955bd2b03, k-bbq-roblox-b4-dashcold. Its land.sh was running at the replacement (log
-   `scratchpad/b4n/land-dashcold/run.log`, pid in `run.log.pid`): read its summary; if it landed, close mcheck
-   `land:b4-63-dashcold` and ask the director to restart the dash; if not, rerun land.sh.
+1. **Dash cold start** (/state answers at once while the first scan runs; `scanning` in the top status line): landed,
+   main 499549649 (land:b4-63-dashcold closed). Ask the director to restart the dash if he hasn't.
 2. **Process-script narrowing and tools/dash suites**: `b4-62-procnarrow` 0c794c94d (rebased on d80418b7c),
    k-bbq-roblox-b4-procnarrow. Ready: land with land.sh (check.sh not yet run on this head). Process scripts map to their
    own tests plus a smoke run (one suite per runner kind); discovery admits tools/dash (641 suites); procview's
@@ -61,7 +59,31 @@ updates this file at each step end and before the director stops or compacts. Th
    runs nothing silently (make it an error); latencies stay unmeasured (the director). Old worktrees from the first b4,
    k-bbq-roblox-b4-diff, -b4-gate, -b4-score: check for unlanded work, then remove.
 
-Running implementers at the replacement: a1fbc077f5a2462b7 (Display over-pick). All others have handed back.
+Running implementers at the replacement: a1fbc077f5a2462b7 (the Display over-pick, b4-62-disp), report
+`scratchpad/b4n/disp.md`. All others have handed back; their reports are in `scratchpad/b4n/*.md`.
+
+**Answers for the next b4 (the director's questions, 2026-11-11 late night):**
+1. b4-62-disp: only `cargo test -p whichsuites` has run (lib, kit_sections_test, kit_derive_test all pass). Still owed:
+   the which_suites parity corpus replay (every case unchanged except Kit-narrowing cases, each explained), the g2-rail
+   replay count after (a) to (c), a review of buildread/pyquoted.rs, rowkeyed.rs, prose.rs and kitmap/paths.rs,
+   check.sh, then land.sh.
+2. Gate-key parity: the five main shas 64681072c, 5c243c371, dfad53682, 366b1b7e0, 8d28ee510, oldest first, by
+   `scratchpad/gatekey/parity.sh <out-dir> <shas...>`: per sha, a worktree of the scratch clone `scratchpad/gatekey/repo`
+   (its own cache/gate/), the patched gate built in `scratchpad/gatekey/target` run `--full` then incremental, stdout
+   and exit compared byte for byte; the machine pool's `waiting for lock`/`lock taken` lines are the one accepted
+   difference; CPU time and analyze entries written are recorded; it stops if a hold is set. Plus the cross-worktree
+   check at 8d28ee510 (two trees differing by one unrelated file write 0 entries). Earlier passes' figures are in
+   EVIDENCE.txt "Earlier parity".
+3. flushtest: landed (the test alone a5f1eb658; the full sweep b57e7292e). bfix: landed (bug 1 afacb3034, bug 2
+   1097089ff). wire 58a1c75f6: still to land. Order from here: process narrowing (2), wire (5), the Display fix (3)
+   when it reports, known red (6) when the machine is quiet.
+4. Running: a1fbc077f5a2462b7 only (report `scratchpad/b4n/disp.md`).
+5. The director's hand route for process-script landings: rebase (`git rebase origin/main || exit`), check.sh, every
+   suite which_suites names (BUILDER.md "Heavy runs" item 2, 3bb671acc: a hand landing that skips the full suite still
+   runs those, prepared_freshness included), the gate through the wrapper, fast-forward push, the commit naming the
+   skipped full suite. It ends when b4-62-procnarrow lands: process scripts then map to their own tests plus a smoke run,
+   and land.sh lands them like anything else. Docs-only branches push straight to main after a rebase (BUILDER.md
+   "Heavy runs" item 2, b8fa953ee).
 
 ## On main (b4's, 2026-11-11)
 
