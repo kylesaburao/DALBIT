@@ -4,7 +4,8 @@
 -- SeoulStadium.build (and so SeoulRows.build) and checks, against the plan's own rows: no error and no warning; the
 -- part count is the Parts rows'; each top-level model holds the parts its rows put under it (nested models'
 -- included) and the section model none of its own beyond the rows with model 0; every Models row's model exists under
--- its parent; every ModelAttrs row is set on its model (Station, FacingYaw, RouteId); each of StageRecord's DJ sets
+-- its parent (same-named siblings, an entrance's DoorLeaf models, in row order); every ModelAttrs row is set on its
+-- model (Station, FacingYaw, RouteId, and a DoorLeaf's Entrance, Side, Track and pivots); each of StageRecord's DJ sets
 -- has its Set and Reveal model, named by SeoulNames.Stadium's prefix and NumberFormat, carrying its Station
 -- attribute, and there are no other Set or Reveal models; the lights and the signs are as many as the Lights and
 -- Signs rows; the show runs (brief 56 item 17): each of the plan's Show.Runs models carries VenueNames.Tag.Fixture,
@@ -159,15 +160,29 @@ for i, n in expected do
 end
 check(#wrong == 0, `each top-level model holds its rows' parts ({table.concat(wrong, "; ")})`)
 
--- every ModelAttrs row set on its model, at the value SeoulRowsRead decodes for it (a CFrame or Color3 by value)
+-- every ModelAttrs row set on its model: a number, string or boolean at its raw cell, a CFrame composed from its own
+-- pivot cells (SeoulRowsRead.frame), a Color3 at SeoulRowsRead's decoded value (CFrames and Color3s compare by value)
+local A, AK, B = C.ModelAttrs, R.AttrKind, R.Bool
 local decoded = SeoulRowsRead.read(section, kit, SeoulPlan)
 local unset: { string } = {}
-for i, row in decoded.models do
-	local m = found[i]
-	for name, want in row.attrs do
-		if m == nil or m:GetAttribute(name) ~= want then
-			table.insert(unset, `{row.name}.{name}`)
-		end
+for _, row in modelAttrs do
+	local name = strings[row[A.name]]
+	local kind, raw = row[A.kind], row[A.value]
+	local want: any
+	if kind == AK.String then
+		want = strings[raw]
+	elseif kind == AK.Boolean then
+		want = raw == B.True
+	elseif kind == AK.CFrame then
+		want = SeoulRowsRead.frame(kit, SeoulPlan, table.move(row, A.value, A.value + R.PivotLength - 1, 1, {}))
+	elseif kind == AK.Color3 then
+		want = decoded.models[row[A.model]].attrs[name]
+	else
+		want = raw
+	end
+	local m = found[row[A.model]]
+	if m == nil or m:GetAttribute(name) ~= want then
+		table.insert(unset, `{strings[models[row[A.model]][C.Models.name]]}.{name}`)
 	end
 end
 check(#unset == 0, `every model attribute the plan gives is set ({#modelAttrs}; wrong: {table.concat(unset, ", ")})`)
