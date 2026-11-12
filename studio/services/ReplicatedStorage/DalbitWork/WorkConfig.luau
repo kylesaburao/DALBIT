@@ -133,6 +133,7 @@ export type Config = {
 	Client: { [string]: ClientValue },
 	ClassWords: { [string]: string },
 	LookWords: { [string]: string },
+	LockWords: { [string]: string },
 }
 
 -- the Kit values read, by the names Kit gives them
@@ -611,8 +612,15 @@ local function clientWords(): { [string]: ClientValue }
 		RankFormat = "%s %s", -- the pill's role word with its rank word before it: string.format(rank, chip word)
 		Locked = "LOCKED", -- a chip the player's roles don't open (a lock: brief 61 item 35)
 		Unlock = "UNLOCK", -- the UNLOCK row's MOON chip: its word (the price is its state)
-		PassWord = "PASS", -- the UNLOCK row's pass chip: its word (the Robux price, or PassUnavailable, is its state)
-		PassUnavailable = "UNAVAILABLE", -- the pass chip's state while its game pass has no Id
+		PassUnavailable = "UNAVAILABLE", -- the pass chip's state while its game pass has no Id (its word is the pass's name)
+		-- the UNLOCK row's MOON spend asks first, and a player short of the price sees what it needs (brief 61 item 157
+		-- BC-DJ-21, the States board): the question with the role's word, the price's and the balance's labels, the
+		-- shortfall; and the line chip's state while a skip's bar runs, with its clock
+		UnlockQuestion = "UNLOCK THE %s ROLE?",
+		Price = "PRICE",
+		Balance = "BALANCE",
+		NeedMore = "NEED %s MORE",
+		BackIn = "BACK IN %s",
 		ClockOut = "CLOCK OUT",
 		Title = "WORK",
 		Released = "BACK TO THE TEAM", -- the card's line when a held job goes back (HoldSeconds)
@@ -689,6 +697,9 @@ local function clientDerived(client: { [string]: ClientValue }, c: Config, kit: 
 	end
 	for look, word in c.LookWords do
 		client[Prefix.Look .. look] = word
+	end
+	for key, word in c.LockWords do
+		client[Prefix.Lock .. key] = word
 	end
 	-- the passing lines (job.line, the idle clock-out) show and fade as the MOON points toast does (decision 20)
 	client.LineSeconds, client.LineFade = kit.Profile.Client.ToastSeconds, kit.Atmosphere.Banner.Fade
@@ -821,6 +832,8 @@ function WorkConfig.build(kit: KitView, plan: PlanView): Config
 		ClassWords = { MeatSet = "MEAT SET", Stew = "STEW", Plate = "HOT PLATE", Drink = "DRINK", Banchan = "BANCHAN" },
 		-- how a mixed drink came out (Bar.Looks), on the job card: no failing, so a wrong one still goes out
 		LookWords = { Right = "SPOT ON", Off = "LOOKS OFF", Cloudy = "A LITTLE CLOUDY" },
+		-- each role lock's role word (Kit.Profile.RoleLocks' keys), for the UNLOCK confirm's question and the lock's heading
+		LockWords = { Bartender = "BARTENDER", Chef = "CHEF", Dj = "DJ" },
 	}
 	clientDerived(c.Client, c, kit)
 	clientDecks(c.Client, c, kit)
