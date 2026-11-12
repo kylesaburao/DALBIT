@@ -1064,6 +1064,8 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     3. The matrix uses each device's real topbar (44 px on phones, as the boards draw); sizes below a panel's reference
        size (640 x 360 for the DJ panel) are out of that panel's matrix, since PanelMinScale is 1.
     4. Kit.Display owns the thumbstick area and the notch insets, so no module keeps its own copy.
+    5. Every region stays ScreenMargin inside the safe screen, with no exceptions; on phones, where the shift pill's goal
+       tag would cross it, the goal shows as a passing Message in the top stack instead of beside the pill.
 184. **The UI is built with a framework, not hand-rolled** (the user, 2026-11-11: "We have a component artifact board but
     it makes no sense for everything to be manually rolled"; answers "Use a UI framework", "Fusion" and "Exclude the
     vendor folder"):
