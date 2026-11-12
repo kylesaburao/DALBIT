@@ -85,6 +85,9 @@ pub struct Casing {
 /// The junction seat, passage and doors (`T.collarSeat`), in studs on the drum face (u along it, d out from it).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CollarSeat {
+    /// The passage's two jambs' outlines on the plan, each from the street to the span's head (the port's own
+    /// record, besides the study's fields).
+    pub jambs: Vec<Vec<Pt>>,
     /// The seat's face depth (`face`).
     pub face: f64,
     /// The passage between its jambs at the face (`passage`).
@@ -300,9 +303,18 @@ fn draw(
     for u in [o0[0] - edge_w, o1[0]] {
         seat.put(t, Mat::Line, [u, u + edge_w, PLINTH, SLAB, d_f, d_f + edge_d], &keeps)?;
     }
+    let mut jambs = Vec::new();
     for w in [[c0, o0, e0, i0], [c1, o1, e1, i1]] {
         let p = [on_seam(r, s, w[0], w[1]), w[1], w[3], on_seam(r, s, w[2], w[3])];
         seat.prism(t, rng, &p, 0.0, ph)?;
+        jambs.push(
+            p.iter()
+                .map(|q| {
+                    let st = seat.face.sp(*q);
+                    seat.face.env.plan(st[0], st[1])
+                })
+                .collect(),
+        );
     }
     let (cs0, cs1) = (on_seam(r, s, c0, o0), on_seam(r, s, c1, o1));
     let (a0, a1) = (
@@ -355,6 +367,7 @@ fn draw(
         })
         .collect();
     Ok(CollarSeat {
+        jambs,
         face: d_f,
         passage: [pl, pr],
         jamb: wj,

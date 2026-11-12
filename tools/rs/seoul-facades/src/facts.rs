@@ -1,7 +1,8 @@
 //! The facts other sections' Python readers take from the Towers (the plan's section 10, G4):
 //! `tools/rs/seoul-facades/facts/towers.json`, outside every Rojo tree, so it never becomes a ModuleScript. Per tower,
 //! in `TOWERS` order: its key and names, its placement, its grade footprint (its outer bound and the pieces whose union
-//! Site cuts to), its doorways into the hall (the junction seat's tower doors and the street entrance), its terraces,
+//! Site cuts to), its doorways into the hall (the junction seat's tower doors and the street entrance), its hall (floor
+//! outline, floor and ceiling), its ground lift core, the column casings and the passage's jambs, its terraces,
 //! its lift stops with their LiftLobby paths, its show runs and their ArchDomains.
 //!
 //! The file is the run's: [`facts`] makes it from [`RunOut`] and [`to_json`] writes it (pretty, a newline at the end,
@@ -14,7 +15,7 @@ use crate::game::seal::glyphs::hangul;
 use crate::names::ElementKind;
 use crate::run::RunOut;
 use crate::run::error::{Result, RunError};
-use crate::run::openings::DoorFact;
+use crate::run::openings::{DoorFact, SolidFact};
 
 /// The file in the repo.
 pub const FACTS_PATH: &str = "tools/rs/seoul-facades/facts/towers.json";
@@ -55,6 +56,14 @@ pub struct TowerFacts {
     /// and the street entrance (`street`), with its middle on the glass line, clear width, frame, head and the glass
     /// line's inner face across it, plan studs.
     pub doors: Vec<DoorFact>,
+    /// The hall: its floor's outline (block 0's, counter-clockwise), floor and ceiling.
+    pub hall: HallOutline,
+    /// The ground lift core's outline, after its turn, counter-clockwise.
+    pub core: Vec<[f64; 2]>,
+    /// The column casings standing in or bounding the hall and the passage, each its outline and foot and top.
+    pub columns: Vec<SolidFact>,
+    /// The passage's jambs, each its outline and foot and top.
+    pub jambs: Vec<SolidFact>,
     /// The terraces.
     pub terraces: Vec<TerraceFact>,
     /// The lift stops.
@@ -63,6 +72,18 @@ pub struct TowerFacts {
     pub show_runs: Vec<String>,
     /// The runs' ArchDomains, in run order.
     pub arch_domains: Vec<ArchDomainFact>,
+}
+
+/// The hall's floor: its outline, floor and ceiling.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct HallOutline {
+    /// The outline, plan points counter-clockwise.
+    pub outline: Vec<[f64; 2]>,
+    /// The floor's level.
+    pub floor_z: f64,
+    /// The ceiling's level.
+    pub ceiling_z: f64,
 }
 
 /// One terrace: its deck height and outline.
@@ -132,6 +153,14 @@ pub fn facts(run: &RunOut) -> Result<TowersFacts> {
                 footprint: t.footprint.clone(),
                 grade_parts: t.grade_parts.clone(),
                 doors: t.index.doors.clone(),
+                hall: HallOutline {
+                    outline: t.index.hall.outline.clone(),
+                    floor_z: t.index.hall.floor_z,
+                    ceiling_z: t.index.hall.ceiling_z,
+                },
+                core: t.index.hall.core.clone(),
+                columns: t.index.hall.columns.clone(),
+                jambs: t.index.hall.jambs.clone(),
                 // TODO(G3): the terraces' decks.
                 terraces: Vec::new(),
                 lift_stops,

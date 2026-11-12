@@ -416,5 +416,21 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, core: Place, h: &P
     });
     let walls = ctx.id(ElementKind::Lobby, B_HALL, F_CORE);
     acc.model(walls, &[M_LOBBY, M_CORE]);
-    stops::core(ctx, acc, walls, &laid, [0.0, SLAB_FOOT], site)
+    stops::core(ctx, acc, walls, &laid, [0.0, SLAB_FOOT], site)?;
+    let core: Vec<Vec2> = [walls, lift]
+        .iter()
+        .flat_map(|id| acc.g.out.rows.get(id).into_iter().flatten())
+        .flat_map(|r| corners(&r.part))
+        .map(|p| p.plan())
+        .collect();
+    let (columns, jambs) = super::joint::standing(ctx)?;
+    acc.g.changes.push(super::StudyChange::HallFacts {
+        outline: geo::ccw(ctx.outline()),
+        floor: 0.0,
+        ceiling: SLAB_FOOT,
+        core: geo::ccw(crate::lower::section::hull(&core)),
+        columns,
+        jambs,
+    });
+    Ok(())
 }

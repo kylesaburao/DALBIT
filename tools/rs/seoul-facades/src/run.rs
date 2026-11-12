@@ -363,6 +363,7 @@ fn to_cache(
     index.lifts = game.lifts;
     index.openings = game.openings;
     index.doors = game.doors;
+    index.hall = game.hall;
     let bytes = entries::write(cache, &index_item(&container), fingerprint, &index)?;
     Ok((graph::decode(&bytes)?, elements))
 }

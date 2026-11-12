@@ -102,6 +102,39 @@ pub(crate) fn floor_holes(ctx: &Ctx<'_>) -> Result<Vec<Vec<Vec2>>> {
     Ok(holes)
 }
 
+/// The seat's column casings (each column's rectangle grown by the casing's reach, from the street to its top) and
+/// the passage's jambs (from the street to the span's head), plan outlines with their foot and top, for the facts.
+#[allow(clippy::type_complexity)]
+pub(crate) fn standing(ctx: &Ctx<'_>) -> Result<(Vec<(Vec<Vec2>, [f64; 2])>, Vec<(Vec<Vec2>, [f64; 2])>)> {
+    let s = seat(ctx)?;
+    let columns = s
+        .casings
+        .iter()
+        .map(|c| {
+            let [x0, x1, y0, y1, _, _] = c.column;
+            let r = c.reach;
+            let poly = vec![
+                Vec2::new(x0 - r, y0 - r),
+                Vec2::new(x1 + r, y0 - r),
+                Vec2::new(x1 + r, y1 + r),
+                Vec2::new(x0 - r, y1 + r),
+            ];
+            (poly, [0.0, c.top])
+        })
+        .collect();
+    let jambs = s
+        .jambs
+        .iter()
+        .map(|j| {
+            (
+                geo::ccw(j.iter().map(|p| Vec2::new(p[0], p[1])).collect()),
+                [0.0, s.door[3]],
+            )
+        })
+        .collect();
+    Ok((columns, jambs))
+}
+
 /// The drum face's direction in plan.
 pub(crate) fn face_dir(ctx: &Ctx<'_>) -> Vec2 {
     geo::dir2(ctx.place, ctx.edges[ctx.bay.i].e)

@@ -74,7 +74,7 @@ const PAGES: &str = "studio/context";
 /// Kit.SkyArt's Color3 entries (brief 64 R1: the colours its ceiling hook writes).
 const SKY_ART_COLOURS: usize = 12;
 /// The facts' keys of a tower.
-const TOWER_KEYS: [&str; 12] = [
+const TOWER_KEYS: [&str; 16] = [
     "key",
     "nameEn",
     "nameKo",
@@ -83,6 +83,10 @@ const TOWER_KEYS: [&str; 12] = [
     "footprint",
     "gradeParts",
     "doors",
+    "hall",
+    "core",
+    "columns",
+    "jambs",
     "terraces",
     "liftStops",
     "showRuns",
@@ -261,6 +265,22 @@ fn cold_and_warm_runs_write_the_same_bytes() {
                 "a door's glass spans its clear width"
             );
             assert!(d["head"].as_f64().unwrap() > 0.0);
+        }
+        // The hall (schema 3): its floor's outline with floor and ceiling, the lift core, the casings and the jambs.
+        let hall = &t["hall"];
+        assert!(hall["outline"].as_array().unwrap().len() >= 3);
+        assert!(hall["ceilingZ"].as_f64().unwrap() > hall["floorZ"].as_f64().unwrap());
+        assert!(t["core"].as_array().unwrap().len() >= 3, "the lift core's outline");
+        assert_eq!(t["jambs"].as_array().unwrap().len(), 2, "the passage's two jambs");
+        for solid in t["columns"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .chain(t["jambs"].as_array().unwrap())
+        {
+            let z = solid["z"].as_array().unwrap();
+            assert!(z[1].as_f64().unwrap() > z[0].as_f64().unwrap());
+            assert!(solid["outline"].as_array().unwrap().len() >= 3);
         }
         let ids: Vec<&serde_json::Value> = t["archDomains"].as_array().unwrap().iter().map(|d| &d["id"]).collect();
         let runs: Vec<&serde_json::Value> = t["showRuns"].as_array().unwrap().iter().collect();

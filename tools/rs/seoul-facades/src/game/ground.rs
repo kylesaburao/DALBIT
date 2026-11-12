@@ -166,6 +166,23 @@ pub enum StudyChange {
         /// The glass line's inner face across it, in plan.
         glass: [Vec2; 2],
     },
+    /// The hall and the junction seat as the facts give them: the hall floor's outline (block 0's) and its floor and
+    /// ceiling, the ground lift core's outline, the column casings, piers and jambs standing in or bounding the hall
+    /// and the passage (plan outlines with their foot and top).
+    HallFacts {
+        /// The hall floor's outline.
+        outline: Vec<Vec2>,
+        /// Its floor.
+        floor: f64,
+        /// Its ceiling.
+        ceiling: f64,
+        /// The ground lift core's outline.
+        core: Vec<Vec2>,
+        /// The columns' casings and the piers.
+        columns: Vec<(Vec<Vec2>, [f64; 2])>,
+        /// The passage's jambs.
+        jambs: Vec<(Vec<Vec2>, [f64; 2])>,
+    },
     /// A study prism the lowering makes hollow, its side faces only, so a stop stands inside it
     /// ([`check::is_junction_glow`]): the prism and why.
     Hollow {
