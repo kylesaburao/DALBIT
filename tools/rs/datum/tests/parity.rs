@@ -1,30 +1,33 @@
-//! Parity with `studio/context/context_plan.py`, kept live: the Python reference (`support/reference.rs`, run with
-//! `python3 -I` from a temp folder, loading context_plan.py by path with runpy and importing no other context module)
-//! dumps every ported value, `P` and the helpers' results on fixed inputs, and each must match this crate's: floats
-//! bit for bit, an `f64` field matching a Python int by value, strings exactly, lists by length and maps by their
-//! keys. Every top-level name context_plan.py defines must be ported or listed in [`SKIPPED`], so a new Python name
-//! fails too. A missing python3 fails the test with a message; it never passes silently.
+//! Parity for the port of `studio/context/context_plan.py`: every ported value and the helpers' results on fixed
+//! inputs must match the committed snapshot (`support/snapshot.rs` gives its path and line format) line for line,
+//! floats bit for bit. The snapshot is datum's own output: a change to a ported value fails here until the snapshot is
+//! rewritten with `CARGO_BUILD_JOBS=2 cargo test -p datum --test parity -- --ignored bless_snapshot`. `P`'s values stay
+//! out of it, so a Plan.luau export doesn't fail it; datum must read every name `plan_scalars()` takes from Plan.luau.
+//! Every top-level name context_plan.py defines (read from its text through `pysource`) must be ported or listed in
+//! [`SKIPPED`], so a new Python name fails too. No Python runs.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-#[path = "support/reference.rs"]
-mod reference;
+#[path = "support/snapshot.rs"]
+mod snapshot;
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::io::{ErrorKind, Write};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 
 use datum::{
     DESIGNS_SEGMENT, Datum, DesignName, Item, Leaf, Line, PlanRect, TAXI_ROUTES, TAXI_SAMPLES, TOWERS, catmull,
     extents, flatten, rect, rect_dist, turned_reach,
 };
+use kit::PLAN_MODULE;
+use pysource::PySource;
+use snapshot::Lines;
 
-/// `P`'s root name.
-const PLAN_ROOT: &str = "P";
-/// The interpreter, run isolated (`-I`).
-const PYTHON: &str = "python3";
 /// context_plan.py, relative to the repo root.
 const CONTEXT_PLAN: &str = "studio/context/context_plan.py";
+/// A column-0 line that defines a function: its first word (Python `def`).
+const DEF: &str = "def ";
+/// A column-0 line that imports names: its first word, and the word before the names (Python `from ... import`).
+const FROM: &str = "from ";
+const IMPORT: &str = " import ";
 /// Top-level names ported as something other than an [`Item`]: `P` and its reader, `BY` (`datum::tower`), and the
 /// helpers.
 const PORTED_OTHER: &[&str] = &[
@@ -108,40 +111,7 @@ fn repo() -> PathBuf {
         .unwrap()
 }
 
-/// Runs the reference on `requests` and returns its lines.
-fn run_reference(repo: &Path, requests: &str) -> Vec<String> {
-    let cwd = Path::new(env!("CARGO_TARGET_TMPDIR")).join("datum-parity");
-    std::fs::create_dir_all(&cwd).unwrap();
-    let spawned = Command::new(PYTHON)
-        .args(["-I", "-c", reference::REFERENCE])
-        .arg(repo.join(CONTEXT_PLAN))
-        .current_dir(&cwd)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn();
-    let mut child = match spawned {
-        Ok(child) => child,
-        Err(e) if e.kind() == ErrorKind::NotFound => {
-            panic!("{PYTHON} is not on PATH: the parity test needs it to read context_plan.py")
-        }
-        Err(e) => panic!("{PYTHON} didn't start: {e}"),
-    };
-    child.stdin.take().unwrap().write_all(requests.as_bytes()).unwrap();
-    let out = child.wait_with_output().unwrap();
-    assert!(
-        out.status.success(),
-        "the reference failed: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    String::from_utf8(out.stdout)
-        .unwrap()
-        .lines()
-        .map(str::to_owned)
-        .collect()
-}
-
-/// A line's kind and value as the reference prints them.
+/// A line's kind and value as the snapshot holds them.
 fn text(leaf: &Leaf) -> (String, String) {
     let (kind, value) = match leaf {
         Leaf::Bool(b) => ("bool", if *b { "True" } else { "False" }.to_owned()),
@@ -155,45 +125,26 @@ fn text(leaf: &Leaf) -> (String, String) {
     (kind.to_owned(), value)
 }
 
-/// Whether ours (kind, value) matches the reference's: equal, or our float equal to its int.
-fn same(ours: &(String, String), theirs: &(String, String)) -> bool {
-    if ours == theirs {
-        return true;
-    }
-    if ours.0 == "float" && theirs.0 == "int" {
-        let ours = f64::from_bits(ours.1.parse().unwrap());
-        let theirs: i64 = theirs.1.parse().unwrap();
-        let as_float = theirs as f64;
-        return as_float as i64 == theirs && ours == as_float;
-    }
-    false
-}
-
-/// The requests and this crate's expected lines for them.
-fn expected(datum: &Datum) -> (String, Vec<Line>) {
-    let mut requests = String::new();
+/// Every ported value's lines, the design names' map line and the helpers' results on the fixed inputs.
+fn expected(datum: &Datum) -> Vec<Line> {
     let mut lines = Vec::new();
     for item in Item::all() {
-        requests += &format!("value\t{}\n", item.name());
         lines.extend(datum.lines(item).unwrap());
     }
-    requests += &format!("value\t{PLAN_ROOT}\n");
-    requests += &format!("keys\t{DESIGNS_SEGMENT}\n");
     let mut keys: Vec<String> = DesignName::ALL.iter().map(|d| d.key().to_owned()).collect();
     keys.sort();
     lines.push(Line {
         path: DESIGNS_SEGMENT.to_owned(),
         leaf: Leaf::Map(keys),
     });
-    helpers(&mut requests, &mut lines);
-    (requests, lines)
+    helpers(&mut lines);
+    lines
 }
 
-/// The helpers' requests and results on the fixed inputs.
-fn helpers(requests: &mut String, lines: &mut Vec<Line>) {
+/// The helpers' results on the fixed inputs.
+fn helpers(lines: &mut Vec<Line>) {
     let rects = |rs: &[PlanRect]| rs.iter().map(PlanRect::as_array).collect::<Vec<_>>();
     for t in TOWERS.iter() {
-        *requests += &format!("rect\t{}\nextents\t{}\n", t.name, t.name);
         lines.extend(flatten(&format!("rect.{}", t.name), &rect(t).as_array()).unwrap());
         lines.extend(flatten(&format!("extents.{}", t.name), &rects(&extents(t).unwrap())).unwrap());
     }
@@ -205,7 +156,6 @@ fn helpers(requests: &mut String, lines: &mut Vec<Line>) {
                     GRID_FROM + GRID_STEP * f64::from(i),
                     GRID_FROM + GRID_STEP * f64::from(j),
                 );
-                *requests += &format!("rect_dist\t{id}\t{x:?}\t{y:?}\t{}\n", t.name);
                 lines.extend(flatten(&format!("rect_dist.{id}"), &rect_dist(x, y, &rect(t))).unwrap());
                 id += 1;
             }
@@ -214,7 +164,6 @@ fn helpers(requests: &mut String, lines: &mut Vec<Line>) {
     for &h in REACH_H {
         for &yaw in REACH_YAW {
             for &corner in REACH_CORNER {
-                *requests += &format!("turned_reach\t{id}\t{h:?}\t{yaw:?}\t{corner:?}\n");
                 lines.extend(flatten(&format!("turned_reach.{id}"), &turned_reach(h, yaw, corner)).unwrap());
                 id += 1;
             }
@@ -225,7 +174,6 @@ fn helpers(requests: &mut String, lines: &mut Vec<Line>) {
         let n = pts.len();
         for i in 0..n {
             for s in 0..TAXI_SAMPLES {
-                *requests += &format!("catmull\t{r}\t{i}\t{s}\n");
                 let t = f64::from(s) / f64::from(TAXI_SAMPLES);
                 let p = catmull(pts[(i + n - 1) % n], pts[i], pts[(i + 1) % n], pts[(i + 2) % n], t);
                 lines.extend(flatten(&format!("catmull.{r}.{i}.{s}"), &p).unwrap());
@@ -234,55 +182,59 @@ fn helpers(requests: &mut String, lines: &mut Vec<Line>) {
     }
 }
 
-/// `P` as datum reads it, for every name the reference's `P` holds (kit can't list Plan's keys; see `datum::PlanScalars`).
-fn plan_lines(datum: &Datum, theirs: &BTreeMap<String, (String, String)>) -> BTreeMap<String, (String, String)> {
-    let (kind, keys) = theirs.get(PLAN_ROOT).expect("the reference dumps P");
-    assert_eq!(kind, "map", "P is a dict");
-    let read: Vec<(&str, Result<f64, String>)> = keys
-        .split(',')
-        .map(|k| (k, datum.plan().value(k).map_err(|e| e.to_string())))
-        .collect();
-    let unread: Vec<String> = read
-        .iter()
-        .filter_map(|(k, v)| v.as_ref().err().map(|e| format!("P.{k}: {e}")))
-        .collect();
-    assert!(unread.is_empty(), "datum can't read:\n{}", unread.join("\n"));
-    let plan: BTreeMap<&str, f64> = read.into_iter().filter_map(|(k, v)| v.ok().map(|v| (k, v))).collect();
-    flatten(PLAN_ROOT, &plan)
-        .unwrap()
+/// The names context_plan.py's `plan_scalars()` takes from Plan.luau's text (context_plan.py:21: the lines
+/// `^\t([A-Z_0-9]+) = (-?[0-9.]+),$`).
+fn plan_keys(plan: &str) -> BTreeSet<&str> {
+    let number = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit() || b == b'.');
+    let name = |s: &str| {
+        !s.is_empty()
+            && s.bytes()
+                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
+    };
+    plan.split('\n')
+        .filter_map(|l| {
+            let (key, value) = l.strip_prefix('\t')?.split_once(" = ")?;
+            let value = value.strip_suffix(',')?;
+            (name(key) && number(value.strip_prefix('-').unwrap_or(value))).then_some(key)
+        })
+        .collect()
+}
+
+/// Every line the snapshot holds, as datum gives it now.
+fn values(repo: &Path) -> Lines {
+    let datum = Datum::load(repo).unwrap();
+    expected(&datum)
         .iter()
         .map(|l| (l.path.clone(), text(&l.leaf)))
         .collect()
 }
 
+/// context_plan.py's top-level names other than its modules: each column-0 assignment target and `def`, confirmed
+/// through `pysource` (so text inside a string never counts), and each `from ... import` name.
+fn top_level_names(src: &PySource) -> BTreeSet<String> {
+    let mut names = BTreeSet::new();
+    for line in src.text().lines() {
+        if let Some((_, imported)) = line.strip_prefix(FROM).and_then(|rest| rest.split_once(IMPORT)) {
+            names.extend(imported.split(',').map(|n| n.trim().to_owned()));
+        } else if let Some(rest) = line.strip_prefix(DEF) {
+            let name = rest.split('(').next().unwrap_or_default();
+            if src.function_line(name).is_some() {
+                names.insert(name.to_owned());
+            }
+        } else if let Some((targets, _)) = line.split_once('=') {
+            let assigned = targets.split(',').map(str::trim).filter(|t| src.statement(t).is_ok());
+            names.extend(assigned.map(str::to_owned));
+        }
+    }
+    names
+}
+
 #[test]
-fn every_ported_value_and_helper_matches_context_plan() {
-    let repo = repo();
-    let datum = Datum::load(&repo).unwrap();
-    let (requests, ours) = expected(&datum);
-    let theirs: BTreeMap<String, (String, String)> = run_reference(&repo, &requests)
-        .iter()
-        .map(|l| {
-            let f: Vec<&str> = l.splitn(3, '\t').collect();
-            assert_eq!(f.len(), 3, "reference line {l:?}");
-            (f[0].to_owned(), (f[1].to_owned(), f[2].to_owned()))
-        })
-        .collect();
-    let mut ours: BTreeMap<String, (String, String)> = ours.iter().map(|l| (l.path.clone(), text(&l.leaf))).collect();
-    ours.extend(plan_lines(&datum, &theirs));
-    let mut failures = Vec::new();
-    for (path, mine) in &ours {
-        match theirs.get(path) {
-            None => failures.push(format!("{path}: ported as {mine:?}, context_plan.py has no such value")),
-            Some(other) if !same(mine, other) => failures.push(format!("{path}: datum {mine:?}, Python {other:?}")),
-            Some(_) => {}
-        }
-    }
-    for (path, other) in &theirs {
-        if !ours.contains_key(path) {
-            failures.push(format!("{path}: context_plan.py has {other:?}, datum has nothing"));
-        }
-    }
+fn every_ported_value_and_helper_matches_the_snapshot() {
+    let ours = values(&repo());
+    let committed = snapshot::read();
+    let theirs = snapshot::parse(&committed);
+    let failures = snapshot::differences(&ours, &theirs);
     assert!(
         failures.is_empty(),
         "{} of {} lines differ:\n{}",
@@ -290,15 +242,40 @@ fn every_ported_value_and_helper_matches_context_plan() {
         theirs.len(),
         failures.join("\n")
     );
+    assert!(
+        snapshot::render(&ours) == committed,
+        "{} isn't in the snapshot's order and format; bless it",
+        snapshot::SNAPSHOT
+    );
+}
+
+/// datum reads every name `plan_scalars()` takes (kit can't list Plan's keys; see `datum::PlanScalars`).
+#[test]
+fn datum_reads_every_plan_scalar() {
+    let repo = repo();
+    let datum = Datum::load(&repo).unwrap();
+    let plan = std::fs::read_to_string(repo.join(PLAN_MODULE)).unwrap();
+    let keys = plan_keys(&plan);
+    assert!(!keys.is_empty(), "{PLAN_MODULE} has no scalar plan_scalars() takes");
+    let unread: Vec<String> = keys
+        .iter()
+        .filter_map(|k| datum.plan().value(k).err().map(|e| format!("P.{k}: {e}")))
+        .collect();
+    assert!(unread.is_empty(), "datum can't read:\n{}", unread.join("\n"));
+}
+
+/// Writes the snapshot from datum's values (the command is in this file's doc).
+#[test]
+#[ignore = "writes the snapshot"]
+fn bless_snapshot() {
+    let path = snapshot::path();
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, snapshot::render(&values(&repo()))).unwrap();
 }
 
 #[test]
 fn every_context_plan_name_is_ported_or_skipped() {
-    let repo = repo();
-    let python: BTreeSet<String> = run_reference(&repo, "names\n")
-        .iter()
-        .map(|l| l.strip_prefix("name\t").unwrap().to_owned())
-        .collect();
+    let python = top_level_names(&PySource::load(&repo(), CONTEXT_PLAN).unwrap());
     let mut ported: BTreeSet<String> = Item::all()
         .iter()
         .map(|item| item.name().split('.').next().unwrap().to_owned())
