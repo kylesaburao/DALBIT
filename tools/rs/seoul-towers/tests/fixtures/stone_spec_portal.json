@@ -1,0 +1,12 @@
+{
+ "note": [
+  "The housed rig columns' pilasters' tops on the lowered portal (brief 60, the user: 'Lower the rig columns'; b1537fc32, d33ad47a9), which stone_spec.rs puts over seoul-towerkit's face query dump, recorded at af6786414 (squashed as 07946416d) before b1537fc32 and holding each pilaster's face_query top.",
+  "The Python's top: the shaft envelope's top + PILASTER_COVER + CAP_T (seoul_tower_gust.py pilasters() and seoul_tower_skygate.py pilaster(): z1 = column.top + V.PILASTER_COVER, column.top = SEAT.box_z(shaft envelope)[1]; seoul_towerkit_fin.py pilaster_plan: top = z1 + V.CAP_T; Kit.SeoulTowerKit PILASTER_COVER 2, CAP_T 4). Columns 005 and 006 (GUST) and 004 (SKY GATE) have shaft envelope top 79.057 (seoul_production_rigtable.py _portal: built = _floor(rig_top - CAP_T); seoul_production_rig.py _column_envelopes: top = built top + CAP_T; seoul-production/tests/fixtures/rig_envelopes.json), so 85.057.",
+  "The Python-generated towerfix2 Towers pages (5f404cdc9) hold each pilaster as one row from the collar's top to 85.057 (centre z 76.029, height 18.056): GUST's in SeoulPlanTowers9.luau rows 2023 and 2024, SKY GATE's in SeoulPlanTowers12.luau row 103."
+ ],
+ "proud_z1": [
+  {"tower": "Gust", "proud": 1, "face_query": "128.4665", "z1": "85.057"},
+  {"tower": "Gust", "proud": 2, "face_query": "128.4665", "z1": "85.057"},
+  {"tower": "SkyGate", "proud": 1, "face_query": "132.54899999999998", "z1": "85.057"}
+ ]
+}
