@@ -1,7 +1,7 @@
 # gust-sky: GUST's SkyFloor fit-out plan (brief 64 items 32 and 33, step 1)
 
 Plan only; no code. Render: [`skyfloor-plan.svg`](skyfloor-plan.svg) (one floor, so one render). Sources: the crate at
-main cef14d3b7, the accepted study `docs/detail-notes/64/facade-3d.html`, MOONLIGHT read-only (a `studio-reader`
+main cef14d3b7, the accepted study `docs/detail-notes/64/facade-3d.html` (html line numbers as at main b6a96f5a4), MOONLIGHT read-only (a `studio-reader`
 helper), an offline count of `Build.building` on the repo's mock (a helper; 54,914 parts, 459 Lights), and b6's seam
 message for the six fit-out builders.
 
@@ -9,22 +9,22 @@ message for the six fit-out builders.
 
 - **GUST has one lift stop above the street:** `SkyFloor`, on the core bank, at z 2,001 (storey 150;
   `studio/context/SeoulPlanTowers.luau` lift rows). The lift's label for it is Kit's 전망대 SKY DECK.
-- **The room:** the junction storey J, block 2's outline inset 30 (html 533): an octagon 435 x 325 with chamfer legs of
+- **The room:** the junction storey J, block 2's outline inset 30 (html 760): an octagon 435 x 325 with chamfer legs of
   40.2, about 138,100 square studs, about 137,400 of it reachable. Floor: block 2's soffit slab, top at 2,001 (html
-  599). Head: the junction roof slab's underside at 2,092 (html 612). Clear height 91.
-- **The walls:** the study's warm prism (html 609), lowered hollow as one 0.5 Neon `TowerWarm` panel per face, colliding,
+  826). Head: the junction roof slab's underside at 2,092 (html 839). Clear height 91.
+- **The walls:** the study's warm prism (html 836), lowered hollow as one 0.5 Neon `TowerWarm` panel per face, colliding,
   with no opening and no glass. The room is sealed and opaque.
 - **Inside it today:** the `LiftLobby` only (37 parts, 23.5 x 30 x 14.5, 2 SpotLights) at the tower axis. No columns, no
   core, no other interior part (measured in MOONLIGHT: 1,368 parts in the storey's height band, all exterior or terrace
   shell but the lobby).
 - **Outside it:** the planted ring on block 2's top at 2,001, 30 wide, under the junction roof (the study: "no part of
-  the terrace is open to the sky", html 610): 46 trees with their trunks in the strip 12 to 20 from J and crowns of radius 6 to 12 (html 511 to 520, 257; b6 builds them as real trees, b7 adds soil rings and shrubs), titanium posts 5 inside the edge (html 615 to 617), and a
-  hedge on each main face 8 outside the outline, on the band (html 604; fbox's depth runs outward). No player can reach
+  the terrace is open to the sky", html 837): 46 trees with their trunks in the strip 12 to 20 from J and crowns of radius 6 to 12 (html 738 to 747, 285; b6 builds them as real trees, b7 adds soil rings and shrubs), titanium posts 5 inside the edge (html 842 to 844), and a
+  hedge on each main face 8 outside the outline, on the band (html 831; fbox's depth runs outward). No player can reach
   it today. b6 found a 5-high metal edge guard on the band's outer edge in MOONLIGHT (140 long on band-2-3-5, shorter
   strips on other faces); whether it runs the whole perimeter is to be checked.
 - **On J's faces, outside:** bronze posts at about 32 on every face, one at each short main face's middle and each
-  chamfer face's middle (html 625), and on each main face two X braces whose feet stand 5 either side of the face's
-  middle (html 626 to 631).
+  chamfer face's middle (html 850), and on each main face two X braces whose feet stand 5 either side of the face's
+  middle (html 851 to 858).
 - **MOONLIGHT's restaurant is not in this storey.** `Workspace.Dalbit.Building` stands about 860 studs west of GUST
   (measured). Brief 64 item 12 calls the storey "MOONLIGHT's future transfer point".
 - **What b6's item 30.3 changes:** the lobby turns to the tower's frame (29.072 about the tower axis, its centre
@@ -37,8 +37,8 @@ message for the six fit-out builders.
 | # | What | Proposed answer |
 |---|---|---|
 | D0 | **The junction keep-out.** `docs/detail-notes/64/rust-facades.md` line 345 reserves J: "nothing enters it but its own glazing, posts and floor (item 12)", and the study's comment calls it MOONLIGHT's two floors. Item 32 asks for this floor to be fitted out. | Fit it out now. Every row is in its own `Fitout` elements under `Gust.SkyFloor.Fitout.<zone>`, so the whole fit-out comes out as a list of elements when MOONLIGHT's runtime moves in. b6 agrees as crate owner and will make the keep-out name the kinds it admits. |
-| D1 | **Doorways to the planted ring** (the user's item 32 names "the sky terrace sections"; on GUST the roofed ring is the terrace the study draws). The stop is the SKY DECK, but the room has no view and the ring can't be reached. Cutting the warm prism reshapes a study piece, and a walkable ring makes a new fall edge about 1,600 studs round. | Open it, as one package with four owners: (a) b6 cuts four doorways, 14 wide by 12 high (the accepted portal's size, not the restaurant's 10-high doors), one on each chamfer face of J, centred at a quarter point of the face, so the cut takes only the warm panel and clears the face's posts by about 6 (html 625; the main faces' middles carry brace feet, and the short ones a post), each in the portal design the user accepted for SKY GATE's terrace stops (item 23); (b) b6 completes the band's 5-high edge guard round the whole perimeter (b6 agreed by message: "If the user says yes, the cut and the guards are mine"; their parts are b6's to estimate and are not in my figure); (c) the ring gets updraft edges, the house's one jump-prevention measure (README section 32), from the updraft's owner, whom the director names; (d) I furnish the ring (section 5), placing against b6's tree rows and b7's garden detail. The ring's walk is a garden path, not a primary route: 9.7 clear between J's posts (which stand 2.3 out from the face) and the trunks' line at 12, above the 6 an aisle needs and under a primary route's 12, since the study fixes both lines. If the answer is no, the room stays sealed and section 5 drops (956 parts, 12 Lights). |
-| D2 | **One level.** The study's bronze ring at mid-height is commented "the floor between the storey's two levels" (html 619). It draws no interior. | One floor at 2,001 under the full 91, as the restaurant's main floor is one volume with rafts. No mezzanine. |
+| D1 | **Doorways to the planted ring** (the user's item 32 names "the sky terrace sections"; on GUST the roofed ring is the terrace the study draws). The stop is the SKY DECK, but the room has no view and the ring can't be reached. Cutting the warm prism reshapes a study piece, and a walkable ring makes a new fall edge about 1,600 studs round. | Open it, as one package with four owners: (a) b6 cuts four doorways, 14 wide by 12 high (the accepted portal's size, not the restaurant's 10-high doors), one on each chamfer face of J, centred at a quarter point of the face, so the cut takes only the warm panel and clears the face's posts by about 6 (html 850; the main faces' middles carry brace feet, and the short ones a post), each in the portal design the user accepted for SKY GATE's terrace stops (item 23); (b) b6 completes the band's 5-high edge guard round the whole perimeter (b6 agreed by message: "If the user says yes, the cut and the guards are mine"; their parts are b6's to estimate and are not in my figure); (c) the ring gets updraft edges, the house's one jump-prevention measure (README section 32), from the updraft's owner, whom the director names; (d) I furnish the ring (section 5), placing against b6's tree rows and b7's garden detail. The ring's walk is a garden path, not a primary route: 9.7 clear between J's posts (which stand 2.3 out from the face) and the trunks' line at 12, above the 6 an aisle needs and under a primary route's 12, since the study fixes both lines. **Before the director asks the user**, b6 confirms its built trees leave the doorways' 12 of headroom over that walk (the study's own stand-in crowns, radius 6 to 12 on trunks from 12 out, would cover it). **If they don't**, the fallback is landings only: each doorway opens onto a 14 x 12 landing, which the study's 12-clear trunk line keeps free, with one bench and two seokdeung at its sides and no walk round the ring (about 300 parts in place of 956). If the answer is no, the room stays sealed and section 5 drops (956 parts, 12 Lights). |
+| D2 | **One level.** The study's bronze ring at mid-height is commented "the floor between the storey's two levels" (html 846). It draws no interior. | One floor at 2,001 under the full 91, as the restaurant's main floor is one volume with rafts. No mezzanine. |
 | D3 | **Signs.** The floor needs a directory at the lift and a name at each zone (the restaurant has its wordmark, directory board and table numbers). Rows carry no SurfaceGui today; b6's word to the six builders is to put signs to the director as an open item, "not a workaround", so this plan builds no letters from parts. | The director assigns the sign rows (`seoul-core`, b5's, plus the Luau reader) as their own item. When rows can carry text I add the carriers (a directory board in the court, a brass plate on a post at each zone: 9 parts for the board and 5 for each of the 8 plates, 49 in all, inside my asked share but in no total below) in screen spacing (`Kit.Display`). Until then the floor has no signs, which I report as a placeholder. |
 | D4 | **Visible light fixtures** (a house rule, not the study). README section 9 allows hoods and pendants, "a few small brass lamps" and the main floor's one hanji lantern as visible fixtures, and keeps chandeliers to UMBRA. A 91-high hall has no low ceiling to hide light in. | No chandeliers. Hidden light on the rafts (spots and a cove each), in the lining, under counters and screens. Visible: hooded pendants over the bar, card tables and pool tables; one small brass lamp per lounge group, as the bar lounge has one per booth (45: 12 clusters, 10 sofa groups, 13 wing-chair pairs, 6 booths, 4 banquette sides); a lantern in each of the 4 cabanas; and the court's cloud of 60 hanji lanterns (12 Lights among them). If the answer is no, the lamps and the cloud go, and the rafts' spots carry the zones. |
 
@@ -53,7 +53,9 @@ Quiet future, one warm light colour (fire, the house's one exception, in the seo
 architectural light (README sections 1 and 9). GUST's signature metal is
 titanium (item 19); brass stays the thin-line trim.
 
-The layout is drawn in J's own frame: u along its long axis, v across, the tower axis at (0, 0).
+The layout is drawn in J's own frame: u along its long axis, v across, the tower axis at (0, 0). The zone
+rectangles below are nominal: at the four chamfers each is clipped by the line 16 inside J's face (lining 4,
+promenade 12), and nothing is placed past it.
 
 | Place | Where (u, v) | What it is |
 |---|---|---|
@@ -94,7 +96,7 @@ has no counterpart for, estimated from its nearest kin.
 
 | Kind | Count | Parts | Restaurant counterpart |
 |---|---|---|---|
-| Wall lining, per 32-stud bay (the exterior posts' pitch): concrete skirting, an oak slat screen to +24 at the restaurant's 0.8 pitch (40 slats) on a backing, two brass rail lines, a crown, 8 oak fins from +24 to the roof with the warm panels glowing between them, a concrete pilaster with two titanium rings | 45 bays x 56 | 2,520 | `Architecture` panelling (slats, reveals, caps), `panelField` 66 to 127 per field |
+| Wall lining, one bay per post bay of the study (11 on each long face, 8 on each short face, 2 on each chamfer face: 46, at 28.4 to 32.2), with a hidden cove SurfaceLight at the head of the slat screen in every second bay (23): concrete skirting, an oak slat screen to +24 at the restaurant's 0.8 pitch (40 slats) on a backing, two brass rail lines, a crown, 8 oak fins from +24 to the roof with the warm panels glowing between them, a concrete pilaster with two titanium rings | 46 bays x 56 | 2,576 | `Architecture` panelling (slats, reveals, caps), `panelField` 66 to 127 per field |
 | Built-in oak bench niche in the lining (3 seats): 4 on each main face, 1 on each chamfer face beside its doorway | 20 x 41 | 820 | `Dining` built-in oak bench, 3-seat, 41 |
 | Hanging scrolls on the lining | 8 x 58 | 464 | `Props.frame` scroll 58 |
 | Service stations built into lining bays (sideboard, ware) | 8 x 64 | 512 | service station 19 plus 45 ware |
@@ -102,7 +104,7 @@ has no counterpart for, estimated from its nearest kin.
 | Ceiling under the roof slab: oak beams at 32 both ways, their tops against the slab's underside at +91 (a declared contact, the face buried) (23); a coffer panel set 2 below the slab and four reveal lines in each of the 140 cells, so no face lies in the slab's plane (700); hidden cove lines (37) | | 760 | UMBRA's coffers: 136 parts for 16 coffers (`cofferReveals`), `Fitout.cove` |
 | Lantern cloud over the court: 60 hanji lanterns on rods | 60 x 4 | 240 | the main floor's hanji lantern (light inside paper) |
 | Court: concierge desk 20 long (counter 72, back shelf 22, props 30), 3 planters (108), floor inlay (40) | | 272 | `Fitout.barCounter` 3.6 per stud; `Hall.planter` 36 |
-| **Construction total** | | **6,238** | |
+| **Construction total** | | **6,294** | |
 
 Doors and frames are in the private rooms and the restroom block (below) and, with D1, b6's four portals. At each
 doorway the lining's bay is a door bay: b6's portal stands in the warm panel, and the jambs, head and threshold
@@ -232,7 +234,7 @@ A raft's uplight is counted in section 6, not in the zone totals. The island bar
 | Inside each doorway: two slat screens and a mat | 4 x 40 | 160 | `Fitout.slatScreen` 15 |
 | **Ring total** | | **956** | |
 
-The edge posts stand 23.5 to 26.5 from J (html 615 to 617) and the benches and seokdeung stop at 23, each at a mid-span between
+The edge posts stand 23.5 to 26.5 from J (html 842 to 844) and the benches and seokdeung stop at 23, each at a mid-span between
 two posts (about 30 from either). The trees' trunks stand 12 to 20 from J, but their crowns (radius 6 to 12) reach over
 the route and the bench strip, and b7 adds soil rings and shrubs. So the ring's pieces are placed keep-out first: each
 of b6's tree rows and b7's rows reserves its trunk, soil ring, shrubs and any crown lower than the doorways' 12; the walk
@@ -245,12 +247,12 @@ director before anything is cut.
 
 | | Parts | Lights |
 |---|---|---|
-| Construction (section 4) | 6,238 | 44 (22 hidden cove SurfaceLights in the lining, 8 at the ceiling, 12 in the lantern cloud, 2 at the concierge) |
+| Construction (section 4) | 6,294 | 45 (23 hidden cove SurfaceLights in the lining, 8 at the ceiling, 12 in the lantern cloud, 2 at the concierge) |
 | Furniture, eight zones | 32,754 | 186 |
 | Raft uplights (one hidden SurfaceLight on each of the 14 rafts' tops, washing the roof) | 0 | 14 |
-| **The room** | **38,992** | **244** |
+| **The room** | **39,048** | **245** |
 | The ring (D1) | 956 | 12 |
-| **With the ring** | **39,948** | **256** |
+| **With the ring** | **40,004** | **257** |
 
 - **How it was got:** bottom-up. The layout is drawn group by group (the render), each group's parts are the sum of
   its pieces at the restaurant's measured part count per piece, and the zone tables above are those sums. No density
@@ -261,10 +263,10 @@ director before anything is cut.
   difference from 46 is the kind of furniture, not its fineness: a 6-top grill table with chairs and settings is 427
   parts on about 280 square studs, and a lounge group is 118 to 196 on about the same. Every piece here is built to its
   restaurant counterpart's part count.
-- **Share:** I ask for **43,000 parts** (39,948, the 49 sign carriers of D3, and about 7% for the joints with b6's shell, thresholds and
+- **Share:** I ask for **43,000 parts** (40,004, the 49 sign carriers of D3, and about 7% for the joints with b6's shell, thresholds and
   the new kinds' estimates; b6's portals and guard for D1 are not in it). The headroom is 750,000 less 397,491 less b7's 17,900, about 334,600: this floor is 12.9% of it.
   An even sixth would be about 55,800.
-- **Lights:** 256 with the ring, against the restaurant's 459. No rule caps Lights; the count is reported for the
+- **Lights:** 257 with the ring, against the restaurant's 459. No rule caps Lights; the count is reported for the
   director. All are the house colour 255,196,140, hidden except D4's pendants, lamps and lanterns; the seokdeung and the 4 cabana lanterns are the fire colour 255,156,84, as the restaurant's are, and cast no shadows except the rafts' spots.
 - **Seats:** 672 in the room (612 in the zones, 60 in the bench niches), 36 on the ring.
 
@@ -281,7 +283,7 @@ director before anything is cut.
   finish meeting the lobby's floor at the mouth, and the shell's faces (I build nothing on them).
 - **b7:** its T6 rafter ends are under the roof's eave, outside J. On the ring, its garden detail and b6's trees and
   hedges stay as they are; my pieces keep out of them.
-- **Show fixtures:** the roof's lip ring (html 614) and every show-hashed file are untouched; nothing of mine is
+- **Show fixtures:** the roof's lip ring (html 841) and every show-hashed file are untouched; nothing of mine is
   outside J but the ring's furniture, at floor level.
 - **gust-lobby:** no shared stop. We share GUST's titanium accent and the furniture kinds.
 - **A shared furniture kit:** the six packages will each need the same chairs, sofas, tables, counters and planters.
@@ -297,7 +299,8 @@ director before anything is cut.
   placement table of section 4, the render's), `lining.rs`, `ceiling.rs`, `floor.rs`, `court.rs`, one file per zone
   (`bar.rs`, `listening.rs`, `lounge.rs`, `library.rs`, `garden.rs`, `tea.rs`, `games.rs`, `rooms.rs`), `ring.rs`,
   `lights.rs`, and `check.rs` (local, blocking: inside J, the reserved volumes clear, 6 between groups, and README section 4's
-  flood: every seat group reached at 6, every zone, room and door at 12).
+  flood: every seat group reached at 6, every zone and door corridor at 12; "at least 6" is tested with the crate's
+  length tolerance, since the layout's least gap is 6.00 by design).
 - `tools/rs/seoul-facades/tests/fitout_gust_sky.rs`.
 - Piece constructors new to the game (piano, pool table, baduk table, telescope), in the shared kit if there is one.
 - `docs/builders/gust-sky.md` (my area file), and at the turn a README section 33.4 paragraph for the floor.
