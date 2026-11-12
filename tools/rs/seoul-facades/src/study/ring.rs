@@ -1,4 +1,4 @@
-//! Ports `Tower.prototype.ring` (html line 197): a tube of a 4-point profile along a polygon's edges, with mitred ends
+//! Ports `Tower.prototype.ring` (html line 307): a tube of a 4-point profile along a polygon's edges, with mitred ends
 //! and quadratic corner lifts over `liftLen` (wave 1, package F2).
 
 use super::Tower;

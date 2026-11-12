@@ -9,7 +9,7 @@ use std::path::PathBuf;
 /// The environment variable the crate reads with `env!`.
 const CODE_HASH_VAR: &str = "CODE_HASH";
 /// The data files cut from the study (relative to the crate's folder), each hashed under its path.
-const DATA_FILES: [&str; 2] = ["data/park.json", "data/ceil.rle"];
+const DATA_FILES: [&str; 4] = ["data/park.json", "data/ceil.rle", "data/site.json", "data/spec.sha256"];
 
 fn main() -> Result<(), Box<dyn Error>> {
     // Read when the script runs, not baked in when it compiles: a shared target dir reuses the compiled script for

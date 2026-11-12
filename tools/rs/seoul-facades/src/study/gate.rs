@@ -1,4 +1,4 @@
-//! Ports `buildGate` (html lines 566 to 680): SKY GATE's deep frames, its legs, lintel, six terraces and seal; it calls
+//! Ports `buildGate` (html lines 797 to 924): SKY GATE's deep frames, its legs, lintel, six terraces and seal; it calls
 //! `buildPark` ([`super::park`]) and `ceilingArt` ([`super::ceiling`]) (wave 1, package F6).
 
 use super::Tower;

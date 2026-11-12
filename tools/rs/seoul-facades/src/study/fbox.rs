@@ -1,4 +1,4 @@
-//! Ports `fbox` (html line 149): a box on a face, `T(u, y, d) · [Rx(pitch)] · [Rz(lean)] · [Ry(yaw)] · S(w, h, t)` on
+//! Ports `fbox` (html line 259): a box on a face, `T(u, y, d) · [Rx(pitch)] · [Rz(lean)] · [Ry(yaw)] · S(w, h, t)` on
 //! the face's basis, a zero angle skipping its factor (wave 1, package F2).
 
 use super::Tower;

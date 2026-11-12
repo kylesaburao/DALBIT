@@ -1,4 +1,4 @@
-//! Ports `buildGust` (html lines 343 to 455): GUST's four turned blocks under stone eaves, bronze blades leaning one
+//! Ports `buildGust` (html lines 523 to 638): GUST's four turned blocks under stone eaves, bronze blades leaning one
 //! way then the other, its junction storey and seal (wave 1, package F4).
 
 use super::Tower;

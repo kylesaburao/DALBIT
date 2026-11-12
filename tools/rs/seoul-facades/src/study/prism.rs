@@ -1,4 +1,4 @@
-//! Ports `Tower.prototype.prism` (html line 175): a prism between two polygons, its sides as quads and its caps as fans;
+//! Ports `Tower.prototype.prism` (html line 285): a prism between two polygons, its sides as quads and its caps as fans;
 //! on `glass`, four draws per side face (the texture pick, `uo`, `us`, `vo`) and the face's texture coordinates
 //! (wave 1, package F2).
 

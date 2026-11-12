@@ -18,6 +18,13 @@ pub enum FacadeError {
     },
     /// An element id that isn't of the form `towers.<tower>.<kind>.<b>.<f>.<t>`: the text read.
     ElementId(String),
+    /// A data file cut from the study (`data/`) that doesn't hold what its reader expects.
+    Data {
+        /// The file, under `data/`.
+        file: &'static str,
+        /// What is wrong with it.
+        detail: String,
+    },
 }
 
 /// The crate's result.
@@ -36,6 +43,7 @@ impl fmt::Display for FacadeError {
             }
             Self::UnknownKey { table, key } => write!(f, "{table}: no key {key:?}"),
             Self::ElementId(text) => write!(f, "{text:?} is not an element id (towers.<tower>.<kind>.<b>.<f>.<t>)"),
+            Self::Data { file, detail } => write!(f, "data/{file}: {detail}"),
         }
     }
 }

@@ -1,5 +1,5 @@
-//! Ports the study's plan polygons (html lines 78 to 131): `rot2`, `chamferRect` (line 79), `rect`, `edges`, `offset`,
-//! `clipX`, `insidePoly` and `fpt`, and `stack` (line 296), the tiers between bands (wave 1, package F1).
+//! Ports the study's plan polygons (html lines 80 to 133): `rot2`, `chamferRect` (line 81), `rect`, `edges`, `offset`,
+//! `clipX`, `insidePoly` and `fpt`, and `stack` (line 411), the tiers between bands (wave 1, package F1).
 
 use crate::names::StudyFn;
 use crate::{FacadeError, Result};

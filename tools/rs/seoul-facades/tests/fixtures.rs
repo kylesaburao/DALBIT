@@ -1,7 +1,8 @@
 //! The committed oracle reads whole: each tower's fixture parses and agrees with its export's meta (its counts, its
 //! place in the build order, its seeds chained tower to tower), every material key it holds is a [`Mat`] and back, the
-//! lit-room grids are well formed, and the data cut from the spec parses (the ceiling's runs decode to the gate
-//! fixture's rows).
+//! lit-room grids are well formed, and the data cut from the spec parses and is the spec's (the ceiling's runs decode
+//! to the gate fixture's rows, each tower's site is its fixture's, the stadium's tables are whole). The shared parity
+//! bound holds a sample to itself and not past it.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod support;
@@ -12,7 +13,10 @@ use std::path::Path;
 use seoul_facades::SPEC_SHA256;
 use seoul_facades::names::{Builder, Helper, Mat, STUDY_BUILD_ORDER, StudyTower};
 use serde_json::Value;
-use support::{CEIL_FILE, DATA, FIXTURES, PARK_FILE, ROOMS_FILE, decode_ceiling, field, meta, read_json, rooms};
+use support::{
+    CEIL_FILE, DATA, FIXTURES, PARK_FILE, ROOMS_FILE, SITE_FILE, SITE_SITES, SITE_STADIUM, SPEC_FILE, TOL,
+    assert_sample, decode_ceiling, field, meta, read_json, rooms, sample_diff, sites, stadium,
+};
 
 /// Each record group's key in a fixture and its name under `meta.counts`.
 const GROUPS: [(&str, &str); 3] = [
@@ -169,4 +173,41 @@ fn the_spec_data_parses() {
         .collect();
     assert_eq!(want.len(), want[0].len(), "the painting is square");
     assert_eq!(decode_ceiling(&rle, want[0].len()), want);
+    let spec = std::fs::read_to_string(data.join(SPEC_FILE)).unwrap();
+    assert_eq!(spec.trim_end(), SPEC_SHA256, "the data files were cut from the spec");
+}
+
+#[test]
+fn the_sites_are_the_fixtures_and_the_stadium_is_whole() {
+    let doc = read_json(&Path::new(DATA).join(SITE_FILE));
+    let (site_data, stad) = (&doc[SITE_SITES], &doc[SITE_STADIUM]);
+    for tower in StudyTower::BUILD_ORDER {
+        let key = tower.as_str();
+        let fx = fixture(tower);
+        let site = &fx[field::META][meta::SITE];
+        assert_eq!(site[meta::CENTRE], site_data[key][sites::CENTRE], "{key}: centre");
+        assert_eq!(site[meta::YAW_DEGREES], site_data[key][sites::YAW], "{key}: yaw");
+        assert!(fx[field::META][meta::COLLAR_BAY].is_object(), "{key}: its collar bay");
+        for table in stadium::PER_TOWER {
+            assert!(!stad[table][key].is_null(), "{key}: STADIUM.{table}");
+        }
+    }
+    let side = 2 * stad[stadium::HALF].as_u64().unwrap() as usize + 1;
+    let grid = stad[stadium::GRID].as_array().unwrap();
+    assert_eq!(grid.len(), side, "the roof grid's rows");
+    for row in grid {
+        assert_eq!(row.as_array().unwrap().len(), side, "the roof grid is square");
+    }
+}
+
+#[test]
+fn the_parity_bound_takes_a_sample_within_its_rounding_and_not_past_it() {
+    let gate = fixture(StudyTower::Gate);
+    let (_, rec) = gate[field::BOXES].as_object().unwrap().iter().next().unwrap();
+    let sample = &rec[field::SAMPLES][0][field::MATRIX];
+    let mut built: Vec<f64> = sample.as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+    built[0] += TOL / 2.0;
+    assert_sample(sample, &built, "half the bound off");
+    built[0] += TOL;
+    assert!(sample_diff(sample, &built) > TOL);
 }

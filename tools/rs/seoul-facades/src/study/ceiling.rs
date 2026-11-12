@@ -1,5 +1,5 @@
-//! Ports `ceilingArt` (html lines 769 to 794): the Sky Garden's ceiling painting on the lintel's underside, one-stud
-//! tiles in the painting's palette from the study's `CEIL` run-length data (line 683, cut to `data/ceil.rle`)
+//! Ports `ceilingArt` (html lines 1013 to 1038): the Sky Garden's ceiling painting on the lintel's underside, one-stud
+//! tiles in the painting's palette from the study's `CEIL` run-length data (line 927, cut to `data/ceil.rle`)
 //! (wave 1, package F7).
 
 use crate::names::StudyFn;
