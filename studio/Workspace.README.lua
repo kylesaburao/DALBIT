@@ -8922,12 +8922,18 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               MixConfig.B2b.GuestOffsetStuds beside it on their deck's side (A
               left, B right), facing the same way (MixLineSpot.stand,
               MixLineStand; not moved while dead or riding a lift car), so the
-              room sees who is DJing and the on-air stamp runs. Placing frees
-              the character first from whatever holds it (its sitting and
-              every joint or constraint to an anchored part outside it; a
-              carried prop's weld stays) and moves it
-              once a look on a later Heartbeat finds it free, or after
-              MixLineConfig.Place.FreeSeconds anyway (MixLineFree). At a handover
+              room sees who is DJing and the on-air stamp runs. Placing is
+              DalbitLifts' LiftBodies.place: the character is freed first from
+              whatever holds it (a seat or any joint to an anchored part
+              outside it, a paired dance, a lift ride once the lifts register
+              its hold) and stands once nothing holds it, or after
+              Kit.Lifts.FreeSeconds anyway. However a DJ's seat ends (leaving
+              the server, the shift ending elsewhere or idle, a staff REMOVE
+              DJ or a passed SKIP DJ vote), the line decides the turn's
+              outcome, card and pay once (MixLineRules.seatEnded over the seat
+              record in MixLineSeat: who is seated, where they stand, whether
+              they earn), so the order the systems hear of it changes nothing;
+              Work leaves a leaving player's line seat to the line. At a handover
               the outgoing DJ first steps MixConfig.Handover.RearStuds back
               from DJ_SPOT, away from DJ_FRONT, off the plinth to the booth's
               rear before the south glass (MixLineSpot.Side.Rear), and an
