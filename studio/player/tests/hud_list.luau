@@ -1,12 +1,14 @@
 --!strict
--- Offline tests for the house ListRow's rules (brief 61 item 179; components.md section 4 "ListRow"): the pure module
--- studio/player/client/HudListRules.luau, which HudList draws from, on Kit.Display's tints and sizes and Kit.MoonPanel's
--- words. It fails when a row's kind (pick, action or fact) or the list's action column is misread, when a state (Rest,
--- Selected, Unavailable) or a pointer (hover, press) paints the wrong tint, ring or strength or presses when it
--- shouldn't, when a press picks an unavailable, an action, a fact or the selected row, when a GOALS row without its
--- button loses its count and reward (read as a pick row, item C of g2's MOON fix round), or when the scroll height
--- leaves rows at their heights (ButtonHeight; a fact row LabelHeight; an action row with no button ListLineHeight)
--- apart by the list's gap (none with an action column, the GOALS boards' pitch; else RowGap) and padded RowGap. Run
+-- Offline tests for the house ListRow's rules (brief 61 items 179 and 189; components.md section 4 "ListRow"): the pure
+-- module studio/player/client/HudListRules.luau, which HudList draws from, on Kit.Display's tints and sizes and
+-- Kit.MoonPanel's words. It fails when a row's kind (pick, action or fact) or the list's action column is misread, when a
+-- state (Rest, Selected, Unavailable) or a pointer (hover, press) paints the wrong tint, ring or strength or presses when
+-- it shouldn't, when a press picks an unavailable, an action, a fact or the selected row, when a GOALS row without its
+-- button loses its count and reward (read as a pick row, item C of g2's MOON fix round), when the scroll height leaves
+-- rows off their pitch (item 189.1: an action row ButtonHeight with or without its button, its buttons at least
+-- TargetSpacing apart; a fact row ValueRowHeight on a 28 px pitch; padded RowGap), when a part's tier outranks the
+-- name (the reward or count above it) or a title stops outranking a row's name, or when an action list's columns
+-- aren't each its widest value, SectionGap apart, with the action column reserved on every row. Run
 -- from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/hud_list.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`. It prints one line
@@ -105,23 +107,63 @@ test("picks: a pick row that presses and isn't already selected", function()
 	eq(HudListRules.picks(rows, 9), false, "no such row")
 end)
 
-test("height: rows at their heights, the list's gap apart, padded RowGap", function()
+test("height: every row on its kind's pitch, RowGap apart, padded RowGap", function()
 	local h, gap = D.ButtonHeight, D.RowGap
 	eq(HudListRules.height(3, h, gap), 3 * h + 2 * gap + 2 * gap, "three rows")
 	eq(HudListRules.height(0, h, gap), 2 * gap, "no rows, the padding")
-	eq(HudListRules.rowHeight(FACT, D), D.LabelHeight, "a fact row")
+	eq(HudListRules.rowHeight(FACT, D), D.ValueRowHeight, "a fact row")
 	eq(HudListRules.rowHeight(ACTION, D), h, "an action row with its button")
-	eq(HudListRules.rowHeight(TAGGED, D), D.ListLineHeight, "an action row with a tag: one line")
-	eq(HudListRules.rowHeight(COUNTED, D), D.ListLineHeight, "an action row with no button: one line")
-	eq(HudListRules.gap({ FACT, FACT }, D), gap, "a fact list: RowGap apart")
-	eq(HudListRules.gap({ COUNTED, ACTION }, D), 0, "an action list: one pitch, no gap")
-	eq(HudListRules.listHeight({ FACT, FACT }, D), 2 * D.LabelHeight + gap + 2 * gap, "fact rows")
+	eq(HudListRules.rowHeight(TAGGED, D), h, "an action row with DONE: the same pitch")
+	eq(HudListRules.rowHeight(COUNTED, D), h, "an action row with no button: the same pitch")
+	eq(HudListRules.gap(D), gap, "every list: RowGap apart")
+	assert(HudListRules.gap(D) >= D.TargetSpacing, "two SWAP buttons in a row stand TargetSpacing apart")
+	eq(D.ValueRowHeight + HudListRules.gap(D), 28, "the fact rows' 28 px pitch (item 189.1)")
+	eq(HudListRules.listHeight({ FACT, FACT }, D), 2 * D.ValueRowHeight + gap + 2 * gap, "fact rows")
+	eq(HudListRules.listHeight({ COUNTED, TAGGED, ACTION }, D), 3 * h + 2 * gap + 2 * gap, "GOALS rows: one pitch")
+	eq(HudListRules.titleHeight(D), D.ListLineHeight, "a title row")
+	assert(HudListRules.titleHeight(D) >= D.MessageTextSize, "a TITLE line fits its row")
+	assert(D.ValueRowHeight >= D.ChipTextSize, "a VALUE line fits a fact row")
+end)
+
+test("tiers: the title outranks a row's name; the count and reward never outrank the name", function()
+	local T = HudListRules.Tier
+	-- a tier's px: Kit.Display.Tier<Name>Size names its <Size>TextSize
+	local function tierPx(t: HudNames.Tier): number
+		return D[D["Tier" .. t .. "Size"] .. "TextSize"]
+	end
+	assert(tierPx(T.Title) > tierPx(T.Name), "the title over the name")
+	eq(T.FactValue, HudNames.Tier.Value, "a fact's number on VALUE (item 189.6)")
+	eq(T.Amount, T.Count, "the reward on the count's tier and tone")
+	assert(tierPx(T.Amount) <= tierPx(HudNames.Tier.Heading), "the reward no bigger than the name's stepped-down tier")
+	eq(HudListRules.nameStrength(TAGGED), Strength.Rest, "a settled row's name at Rest")
+	eq(HudListRules.nameStrength(ACTION), Strength.Full, "an open row's name at Full")
+end)
+
+test("columns: count and reward each the list's widest, the action column reserved, SectionGap apart", function()
+	local measure: HudListRules.Measure = {
+		count = function(text: string): number
+			return 10 * #text
+		end,
+		amount = function(spec: HudTypes.AmountSpec): number
+			return spec.value
+		end,
+	}
+	local wide = table.clone(COUNTED)
+	wide.count = W.Done .. W.Done
+	local cols = HudListRules.columns({ COUNTED, wide, TAGGED }, measure, D)
+	eq(cols.count, 20 * #W.Done, "the widest count")
+	eq(cols.amount, 20, "the widest reward")
+	eq(cols.action, D.RowActionWidth, "an action list reserves its column")
+	eq(HudListRules.columns({ FACT }, measure, D).action, 0, "a fact list has none")
+	eq(HudListRules.columnGap(D), D.SectionGap, "columns SectionGap apart (item 189.6)")
 	eq(
-		HudListRules.listHeight({ COUNTED, TAGGED, ACTION }, D),
-		2 * D.ListLineHeight + h + 2 * gap,
-		"GOALS rows: lines and a button's row on one pitch"
+		HudListRules.fixedWidth(cols, D),
+		2 * (D.RowGap + D.ChipPaddingX) + 3 * D.SectionGap + cols.count + cols.amount + cols.action,
+		"a row less its name"
 	)
-	assert(D.ListLineHeight < h and D.ListLineHeight >= D.LabelHeight, "a line row between a label and a button")
+	local merged = HudListRules.merge(cols, { count = 0, amount = 99, action = 0 })
+	eq(merged.amount, 99, "merged: the wider reward")
+	eq(merged.count, cols.count, "merged: the wider count")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
