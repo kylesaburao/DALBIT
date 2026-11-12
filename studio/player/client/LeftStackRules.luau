@@ -1,8 +1,8 @@
 --!strict
 -- LeftStackRules: where the HUD's left-edge cards stand (the hall DJ line's cards, brief 61 item 149): under the
 -- hall chat window at the screen's left edge, stacking downward, never into the screen's centre column. Pure Luau on numbers,
--- no Roblox API: the values are passed in (Kit.Display's spacing through HudLook, the chat window's box read at run time from
--- TextChatService's ChatWindowConfiguration by TopStack, an open edge panel's box from EdgeBox). Every box and length is in a
+-- no Roblox API: the values are passed in (Kit.Display's spacing through HudLook, the chat's boxes read at run time from
+-- TextChatService's ChatWindowConfiguration and ChatInputBarConfiguration by TopStack, an open edge panel's box from EdgeBox). Every box and length is in a
 -- ScreenGui's px under the topbar's inset (IgnoreGuiInset off), at HUD scale s unless named reference px.
 -- The centre column is the screen's middle band one edge disc wide (Kit.Display.ButtonSize, the house's largest control) at
 -- the HUD scale; the cards keep ButtonGap clear of it, so a card's right edge never passes the centre column's left edge less
@@ -10,9 +10,14 @@
 -- one-line height, so no card's words truncate and no card reaches the centre.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.LeftStackRules. Tested by studio/player/tests/left_stack.luau.
 --   LeftStackRules.x(T, s) -> number              the cards' left edge: ScreenMargin in from the screen's left
---   LeftStackRules.firstTop(chat, T, s) -> number the first card's top: RowGap under the chat window's bottom (chat: Box, nil
---                                  when there is no chat window or it has no size), and at least ScreenMargin under the
---                                  topbar's inset
+--   LeftStackRules.firstTop(chat, T, s) -> number the first card's top: RowGap under the chat's bottom (chat: chatBox's Box,
+--                                  nil when there is no chat to clear), and at least ScreenMargin under the topbar's inset
+--   LeftStackRules.chatBox(window, bar, enabled, active) -> Box?   the chat's box the cards clear: the union of the chat
+--                                  window's box (ChatWindowConfiguration's AbsolutePosition and AbsoluteSize: the message
+--                                  list only) and the input bar's (ChatInputBarConfiguration's); nil when either is
+--                                  missing or has no size, when the window is not enabled, or when `active` is false
+--                                  (StarterGui's ChatActive core value: chat collapsed). `active` nil (the core value could
+--                                  not be read) keeps the box, so the cards never rise over a chat that may be open
 --   LeftStackRules.centreColumn(screenW, T, s) -> (left, right)   the centre column's edges
 --   LeftStackRules.room(screenW, T, s) -> number  the px a card may take from x to ButtonGap short of the centre column
 --   LeftStackRules.wrap(widths, room, R) -> { number }   the line each part stands on: the parts (widths, reference px, in
@@ -84,6 +89,20 @@ function LeftStackRules.firstTop(chat: Box?, T: Spacing, s: number): number
 		top = math.max(top, chat.y + chat.h + T.RowGap * s)
 	end
 	return top
+end
+
+local function sized(box: Box?): boolean
+	return box ~= nil and box.w > 0 and box.h > 0
+end
+
+function LeftStackRules.chatBox(window: Box?, bar: Box?, enabled: boolean, active: boolean?): Box?
+	if not enabled or active == false or window == nil or bar == nil or not sized(window) or not sized(bar) then
+		return nil
+	end
+	local x, y = math.min(window.x, bar.x), math.min(window.y, bar.y)
+	local right = math.max(window.x + window.w, bar.x + bar.w)
+	local bottom = math.max(window.y + window.h, bar.y + bar.h)
+	return { x = x, y = y, w = right - x, h = bottom - y }
 end
 
 function LeftStackRules.centreColumn(screenW: number, T: Spacing, s: number): (number, number)
