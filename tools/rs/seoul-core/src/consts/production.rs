@@ -9,6 +9,8 @@ pub const PRODUCTION_RIG_PY: &str = "studio/context/seoul_production_rig.py";
 pub const FLANGE_OUT: f64 = 0.6;
 /// Their thickness (`seoul_production_rig.py:194`).
 pub const FLANGE_T: f64 = 0.5;
+/// A ring's first polygon corner's plan angle about the ring's centre, degrees (`seoul_production_rig.py:203`).
+pub const RING_PHASE: f64 = 0.0;
 /// The radial trusses' envelope role (`seoul_production_rig.py:552`).
 pub const ENVELOPE_TRUSS: &str = "radial_truss";
 
@@ -26,5 +28,6 @@ const fn at(name: &'static str, line: usize, value: PyValue) -> PyDatum {
 pub const DATUMS: &[PyDatum] = &[
     at("FLANGE_OUT", 193, PyValue::Float(FLANGE_OUT)),
     at("FLANGE_T", 194, PyValue::Float(FLANGE_T)),
+    at("RING_PHASE", 203, PyValue::Float(RING_PHASE)),
     at("ENVELOPE_TRUSS", 552, PyValue::Str(ENVELOPE_TRUSS)),
 ];

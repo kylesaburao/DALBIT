@@ -55,7 +55,7 @@ pub fn peers(tree: &PageTree, section: PeerSection) -> Result<PagePeers, RoofErr
 /// reserves no keep-out.
 pub fn build(inputs: &BuildInputs, section: PeerSection, page: &SourceId) -> BuildResult<PagePeers> {
     let texts: PageTexts = inputs.source(page)?;
-    let facts = peers(&texts.tree()?, section)?;
+    let facts = peers(&texts.tree().map_err(RoofError::from)?, section)?;
     let id = ids::roof(PEERS, peer_key(section))?;
     let element = ElementId::new(id.as_str()).map_err(RoofError::from)?;
     Ok(ElementOut {

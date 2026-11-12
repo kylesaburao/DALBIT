@@ -53,8 +53,8 @@ pub const STONE_SPEC: &str = "stone_spec";
 pub const HOUSED: &str = "housed";
 /// `towers.shoes.all`.
 pub const SHOES: &str = "shoes";
-/// A section's committed page files' source namespace (`page.<Section>`).
-pub const PAGE: &str = "page";
+/// A section's committed page files' source namespace (`page.<Section>`; its home is `seoul_core::sources`).
+pub use seoul_core::sources::PAGE_SOURCE as PAGE;
 
 fn id_error(e: impl std::fmt::Display) -> RoofError {
     RoofError::Name(e.to_string())
@@ -124,14 +124,10 @@ pub fn check_main_key(check: &str) -> String {
     format!("{check}.{MAIN}")
 }
 
-/// A peers node's key: the section's name as `seoul_plan.SECTIONS` writes it.
+/// A peers node's key: the section's name as `seoul_plan.SECTIONS` writes it ([`PeerSection::key`]).
 #[must_use]
 pub fn peer_key(section: PeerSection) -> &'static str {
-    match section {
-        PeerSection::Stadium => "Stadium",
-        PeerSection::Towers => "Towers",
-        PeerSection::Production => "Production",
-    }
+    section.key()
 }
 
 /// `seoul.production.rig_envelopes.all`.
@@ -195,7 +191,7 @@ impl SectionLayer for Layer {
     }
 }
 
-/// A section's committed page files' source id, `page.<Section>` (the section as [`peer_key`] writes it).
+/// A section's committed page files' source id, `page.<Section>` (its home is `seoul_core::sources::page_source`).
 pub fn page_source(section: PeerSection) -> Result<SourceId, RoofError> {
-    SourceId::new(format!("{PAGE}.{}", peer_key(section))).map_err(id_error)
+    Ok(seoul_core::sources::page_source(section)?)
 }
