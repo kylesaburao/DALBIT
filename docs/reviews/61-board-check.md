@@ -206,3 +206,39 @@ Hall lights (BC-LIGHTS-1 to 3 at 116bfbcaf, with item 162 at e978f91a3):
   setting it to 0.2 from the client never held. The HallCan brightness (0.85 to 1.4) showed no fader effect. The next run
   sets the room's level through MusicRooms' own input (the player's music volume setting), not the fader.
 - L4 PASS: no error or warning from HallPulse or ProfileFxClient.
+
+### Round 2b, the hall lights from Play on main d642509b6 (items 162 and 162.6; g2's playtest, viewport 1830x1080)
+
+- L1 PASS: HallPulse sits under LocalPlayer.HallLights and pulses about every 0.5 s (peaks 0.74 to 0.998, normalised).
+  It clears to nil on the lower floor, outside the gate.
+- L1b PASS: it survives LoadCharacter and pulses again.
+- L2 PASS on the numbers: the HOLO lightstick's Glow transparency ran from 0.05 to 0.57 in step with HallPulse. The
+  captures (docs/61-board-check-captures/lights-L2-lightstick-a.jpg and -b.jpg) are one frame and don't frame the stick,
+  so they aren't evidence of the look. The measured sync is enough for the spec (hall-lights.md "Lightsticks in the
+  hall"), so no recapture.
+- L3 PASS: HallCan mean brightness was 1.157 at fader 1.0, 1.016 at 0.2 and 0.845 at 0.0, and the pulse stops at 0.0
+  (HallPulse nil). This matches hall-lights.md "With no player DJ": L is the bass times the MusicRooms level, and the
+  track pulses only while its rms times that level is audible.
+- L4 PASS: no new errors.
+
+Screen 4 exits: every check passes; no fixes are open.
+
+### BC-MOON batch 1 on main at 6a6130c5c (g2)
+
+Covers BC-MOON-1, 2, 3, 6 to 15, 17, 19 to 23, 9b (item 160) and R2-1 to R2-5. R2-2 is restated: the Bangjja Brass pane
+was state I. Its account was STAFF, and STAFF's OWNED lists every item, so the item wasn't really owned. The defect was
+two main actions (EQUIP and a filled GET MOON); GET MOON now drops to a SPEND ring when FOR YOU isn't the main action,
+and a really owned item shows state D.
+
+Still to land (batch 2): BC-MOON-4, 5, 16, 18 and 22, and item 168's phone fit. Order, per the director: the Studio-only
+viewport override lands next. Board-check then captures MOON batch 1 (wide and compact at desktop, plus 844x390) and the
+DJ jog (item 156), while batch 2 and items 155 and 158 land.
+
+### On main at 8766088ac (g2): the viewport override, MOON batch 2, items 155 and 158, BC-CARDS
+
+- The Studio-only viewport override: in Play, LocalPlayer:SetAttribute("ViewportOverride", Vector3.new(W, H, 1))
+  crops the layout to the top-left W x H; nil clears it. Roblox's chat and jump button aren't confined.
+- Also landed: BC-MOON-4, 5, 16, 18 and 22 with item 168's phone fit (86 px chrome; a confirm drops the preview, never a
+  row); items 155 and 158; BC-CARDS-1, 2, 4, 8, 9 (REJOIN) and 10; the chat rect; 154.3, 169.1 and 169.4; the jog (156).
+- g2's playtest is capturing the DJ panel, jog, rail and top stack at desktop, 844x390 and 667x375 (paths to follow for
+  board-check's comparison). Board-check's MOON round (batches 1 and 2, every size) follows when the slot is free.
