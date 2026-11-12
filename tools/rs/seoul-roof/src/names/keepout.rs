@@ -63,6 +63,10 @@ pub const SKIN_INNER: &str = "skin-inner";
 /// Towers' shoes.
 pub const SHOE: &str = "shoe";
 
+/// `structure`'s clearance (`MEMBER_DEPTH = 0.0`, `seoul_roof_deck_base.py:83`): the members' real solids, contact
+/// within `JOINT_TOL`.
+pub const MEMBER_DEPTH: f64 = 0.0;
+
 const ROOF_SEAT_PY: &str = seoul_core::consts::seat::ROOF_SEAT_PY;
 const ROOF_DIMS_PY: &str = seoul_core::consts::roof_dims::ROOF_DIMS_PY;
 const DECK_BASE_PY: &str = "studio/context/seoul_roof_deck_base.py";
