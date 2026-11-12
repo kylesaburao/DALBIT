@@ -66,6 +66,7 @@ impl Mouth {
             ends: [self.ends[0].frame(), self.ends[1].frame()],
             lengths: self.lengths.clone(),
             joints: self.joints.clone(),
+            end_details: None,
         })
     }
 }

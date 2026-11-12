@@ -22,7 +22,7 @@ pub mod zones;
 
 pub use envelope::{EnvelopeRole, RoofEnvelope, RoofEnvelopes, ShellTile, ShoePair};
 pub use member::RoofTower;
-pub use mouth::{EndFrame, EndSide, MouthPlan, Plane, StationJoint};
+pub use mouth::{EndFrame, EndRole, EndSide, MouthEnd, MouthPlan, MouthTrim, Plane, StationJoint, WedgeLegs};
 pub use outline::{LineBand, RoofEdge, RoofReturn};
 pub use peers::{
     Fixture, Hanger, PagePeers, PeerRow, PeerSection, RigBar, RigBox, RigColumn, RigPortal, RigRing, RigTruss, Saddle,
