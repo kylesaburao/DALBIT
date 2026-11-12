@@ -12920,8 +12920,9 @@ Kit.SeoulTowers = {
 }
 
 -- Brief 60's shared tower kit (studio/context/seoul_towerkit_*.py; docs/detail-notes/60-towers/kit.md): its sizes in
--- plan studs (counts and shares as noted), flat, read only by the Python generators through
--- seoul_stadium_checks.kit_number. No Luau constructor reads this table. Each piece's owner appends to its own block.
+-- plan studs (counts and shares as noted), flat but for the per-tower CREST_SEAM switches, the sizes read by the
+-- generators through seoul_stadium_checks.kit_number or the kit crate. No Luau constructor reads this table. Each
+-- piece's owner appends to its own block.
 Kit.SeoulTowerKit = {
 	-- form and rhythm
 	GLASS_SET = 8, -- brief 60 item 11: the glass this far behind the pier face
@@ -12984,6 +12985,9 @@ Kit.SeoulTowerKit = {
 	GRADE_Z_GUST = 1988, -- height grading: GUST's top segment (block 4, flush from MOONLIGHT's storey up) from here
 	GRADE_Z_NEEDLE = 2250, -- NEEDLE's top segment (above its 2,250 roof stone, the crown tiers)
 	GRADE_Z_SKYGATE = 1700, -- SKY GATE's top segment (its legs and lintel)
+	-- crest seams (brief 62 Q13 B): per tower, whether a joint strip in its TowerAccentMetal covers each crest seam of
+	-- the stadium roof's skin (read by the Rust Roof through the kit crate)
+	CREST_SEAM = { Needle = true, Gust = true, SkyGate = true },
 }
 
 -- The food loop's grills (phase 6b1, brief 22 item 7; docs/detail-notes/6b/interfaces.md): the names the Build gives a

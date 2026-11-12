@@ -19,9 +19,10 @@ seoul-towerkit = { path = "../seoul-towerkit" }
 serde.workspace = true
 
 [dev-dependencies]
-# The joint tests read Kit.Detail's values (kit), the oracle dumps (serde_json, parsing each float's repr exactly)
-# and, in the drift tests, the Python's text (pysource).
+# The joint tests read Kit.Detail's values (kit), the oracle dumps (serde_json, parsing each float's repr exactly),
+# in the drift tests, the Python's text (pysource), and the diff report's move tolerance (plandiff).
 kit = { path = "../kit" }
+plandiff = { path = "../plandiff" }
 pysource = { path = "../pysource" }
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 
