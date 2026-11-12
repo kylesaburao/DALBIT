@@ -29,9 +29,14 @@ fn workspace() -> Workspace {
 
 /// Selects for `paths` with the two files' working tree text `manifest` and `lock` over the skeleton's base.
 fn pick(paths: &[&str], manifest: &str, lock: &str) -> Selection {
+    pick_in(&workspace(), paths, manifest, lock)
+}
+
+/// [`pick`] over a given workspace.
+fn pick_in(workspace: &Workspace, paths: &[&str], manifest: &str, lock: &str) -> Selection {
     let paths: Vec<String> = paths.iter().map(|path| (*path).to_owned()).collect();
     select(
-        &workspace(),
+        workspace,
         &paths,
         |_| None,
         |file| {
@@ -64,15 +69,33 @@ fn everything_because(selection: Selection, why: &str) {
     assert!(reason.contains(why), "{reason}");
 }
 
-/// Catches: a member added to Cargo.toml testing the whole workspace instead of the new crate (and its dependents,
-/// none here).
+/// Catches: a member added to Cargo.toml testing the whole workspace instead of the new crate and its reverse
+/// dependents (mstatus, given a path dependency on it here, which nothing else uses).
 #[test]
-fn an_added_member_tests_only_it() {
-    let selection = pick(&["Cargo.toml", "seoul-facades/Cargo.toml"], MANIFEST_AFTER, LOCK_BEFORE);
-    assert_eq!(selection, only_new_crate());
+fn an_added_member_tests_only_it_and_its_dependents() {
+    let mut workspace = workspace();
+    let user = workspace
+        .crates
+        .iter_mut()
+        .find(|krate| krate.name == "mstatus")
+        .unwrap();
+    user.deps.push(NEW_CRATE.to_owned());
+    let selection = pick_in(
+        &workspace,
+        &["Cargo.toml", "seoul-facades/Cargo.toml"],
+        MANIFEST_AFTER,
+        LOCK_BEFORE,
+    );
+    assert_eq!(
+        selection,
+        Selection::Crates {
+            changed: BTreeSet::from([NEW_CRATE.to_owned()]),
+            dependents: BTreeSet::from(["mstatus".to_owned()]),
+        }
+    );
     assert_eq!(
         selection.line(),
-        "testing seoul-facades (changed: seoul-facades; reverse dependents: none)"
+        "testing mstatus, seoul-facades (changed: seoul-facades; reverse dependents: mstatus)"
     );
 }
 
