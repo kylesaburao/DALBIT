@@ -175,3 +175,5 @@
 {"id":"g2:221","writer":"g2","seq":221,"t":"2026-11-12T04:59:04.504Z","task":"g2:place","kind":"done","result":"pass","sha":"fe81ab191"}
 {"id":"g2:222","writer":"g2","seq":222,"t":"2026-11-12T04:59:33.564Z","task":"brief61:g2-moonr3","kind":"done","result":"pass","sha":"2be21aacf"}
 {"id":"g2:223","writer":"g2","seq":223,"t":"2026-11-12T05:02:59.646Z","task":"g2:seat","kind":"done","result":"pass","sha":"9a169e123"}
+{"id":"g2:224","writer":"g2","seq":224,"t":"2026-11-12T05:05:40.109Z","task":"g2:seat","kind":"done","result":"pass","sha":"8b03a6fc8"}
+{"id":"g2:225","writer":"g2","seq":225,"t":"2026-11-12T05:05:41.717Z","task":"g2:179-controls","kind":"start","owner":"g2","title":"item 179 step 1b: HudType, HudAmount, HudButton, HudToggle","cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/controls","branch":"g2-controls","host_pid":96361}
