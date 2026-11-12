@@ -26,3 +26,4 @@
 {"id":"g2:72","writer":"g2","seq":72,"t":"2026-11-12T00:29:32.518Z","task":"brief61:g2-jobs150","kind":"start","owner":"g2","title":"item 150 follow-ups, JOB-R1-6/7","cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/jobs150","branch":"g2-jobs150","host_pid":22629}
 {"id":"g2:73","writer":"g2","seq":73,"t":"2026-11-12T00:29:47.924Z","task":"brief61:g2-rail","kind":"done","result":"pass"}
 {"id":"g2:74","writer":"g2","seq":74,"t":"2026-11-12T00:30:06.653Z","task":"brief61:g2-bcmoon","kind":"step","stage":"BC-MOON-1 landed","n":3,"total":25}
+{"id":"g2:75","writer":"g2","seq":75,"t":"2026-11-12T00:31:22.942Z","task":"brief61:g2-bcmoon","kind":"step","stage":"BC-MOON-2 landed","n":4,"total":25}

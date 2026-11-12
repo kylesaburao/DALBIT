@@ -25,3 +25,5 @@
 {"id":"b4:129","writer":"b4","seq":129,"t":"2026-11-12T00:25:52.816Z","task":"b4:wrapper-binary","kind":"done","result":"pass"}
 {"id":"b4:130","writer":"b4","seq":130,"t":"2026-11-12T00:26:52.221Z","task":"b4:wrapper-cleanup","kind":"start","owner":"b4","title":"wrappers remove trees folders of vanished checkouts; README","expect_s":2700,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-wrap","branch":"b4-62-wrap","host_pid":3895}
 {"id":"b4:131","writer":"b4","seq":131,"t":"2026-11-12T00:29:17.512Z","task":"b4:wrapper-cleanup","kind":"step","stage":"test","n":1,"total":2}
+{"id":"b4:132","writer":"b4","seq":132,"t":"2026-11-12T00:31:22.923Z","task":"b4:wrapper-cleanup","kind":"step","stage":"commit","n":2,"total":2}
+{"id":"b4:133","writer":"b4","seq":133,"t":"2026-11-12T00:31:34.313Z","task":"b4:wrapper-cleanup","kind":"done","result":"pass"}
