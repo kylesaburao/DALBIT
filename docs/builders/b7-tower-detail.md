@@ -18,10 +18,12 @@ Started 2026-11-12 by the director (session k-bbq-roblox). The user: "detail imp
 ## State (2026-11-12, step 1 done: survey and plan, no code)
 
 - **Live:** nothing of b7's. MOONLIGHT 397,491 parts; Towers 73,214 (GUST 32,499, NEEDLE 18,941, SKY GATE 21,774).
-- **Plan sent to the director** (the step report): three new additive packages under `seoul-facades/src/game/`
-  (window detail, garden detail, trim), each in new Atomic elements so the existing elements' rows and page hashes
-  stay equal (b6: the expected diff compares each element's output hash, so only new or changed elements appear).
-  Estimated about 17,900 parts (GUST 5,800, NEEDLE 4,500, SKY GATE 7,600); assumed budget 20,000.
+- **Plan sent to the director** (the step report, a draft until the user answers): three additive packages under
+  `seoul-facades/src/game/` (window detail, garden detail, trim) in new Atomic elements. Existing elements whose rows
+  change are listed in the plan: the park, terrace and tier elements holding trees, rocks and maples, and every
+  `rooms` element if b6 agrees a deeper lit panel. All others keep their output hash (b6: the expected diff compares
+  each element's output hash). Estimated about 17,900 parts (GUST 5,800, NEEDLE 4,500, SKY GATE 7,600); assumed
+  budget 20,000 of the 102,509 headroom, other pending consumers not checked.
 - **Waiting on:** the director's release of step 2; the user's answers (the park taking floor 181's construction for
   pines, bamboo, stepping stones and the jeongja; chamfered arrises at the collar; the part budget); b6's final item
   30 file list (street and hall trim waits for it); tower-review's report.
@@ -33,8 +35,9 @@ Started 2026-11-12 by the director (session k-bbq-roblox). The user: "detail imp
     18 paving slabs (about 815 tiles), a 13-piece jeongja, no tower plates, no step lights, no moss.
   - No joint, coping, rafter end or tile row exists anywhere; `Kit.SeoulTowers.TowerJoint` is defined and unused.
   - Ground halls are 73 to 123 parts each; the entrance is an unframed 14 x 12 cut.
-- **To confirm at step 2:** whether terrace benches and stools carry Seats; NEEDLE's 19 course joints (each glass ring
-  3 inside the one below, uncapped: an open ledge is inferred from code, not seen).
+- **Findings sent to the director:** SKY GATE's terrace benches and stools carry no Seats (the place has 12 Seats,
+  all in `garden-0-0-0`; rust-facades.md section 6 item 4 promises them). NEEDLE's 19 course joints may show an open
+  ledge (each glass ring 3 inside the one below, uncapped): inferred from code, not seen.
 
 ## Open items
 
