@@ -62,12 +62,14 @@ two-door `SkyFloor` stop retires.
 **Placement.** The building frame: plate point (68, 134), the lift lobby's middle, on the axis at plan
 (1460.116, 231.491); yaw -30.928 degrees (clockwise); Y0 12. The plate's corners land at plan (1332.9, 151.5),
 (1538.8, 28.1), (1662.1, 234.0) and (1456.3, 357.4), and stand 28.5 (south-west), 23.9 (south-east), 43.7 (north-east)
-and 56.5 (north-west) from J's face, in the plate's own directions. The court between the plate and the facade is
+and 56.5 (north-west) from J's face. Here and below, north, south, east and west are the plate's own sides, as the
+README names them; turned, the plate's north points 30.928 degrees east of plan north (the render's arrow is plan
+north). The court between the plate and the facade is
 149.5 wide on the plate's west, 45.5 on its east, 28.5 on its south and 56.5 on its north.
 
 | # | Where it doesn't fit as it is | Proposed answer |
 |---|---|---|
-| F1 | **Turn.** J stands 30.928 degrees off plan axes and the building stands on them. Left unturned, the 240 plate does not fit: centred on the axis two corners poke 2.1 through J's face, and with a lift bank on the axis one pokes 8.8. Unturned it would also sit skew to every face, the mismatch the user rejected for the lift lobbies ("rotation is screwed up from the building", item 30). | Turn the building with the storey: yaw -30.928, the smallest turn that lines it up, so its west glass still faces west-north-west and the sunset. What the turn costs is in section 8: every runtime test that assumes plan axes moves into the building's own frame. |
+| F1 | **Turn.** J stands 30.928 degrees off plan axes and the building stands on them. Left unturned, the 240 plate does not fit: centred on the axis two corners poke 2.1 through J's face, and with the lift lobby's middle on the axis one pokes 16.8. Unturned it would also sit skew to every face, the mismatch the user rejected for the lift lobbies ("rotation is screwed up from the building", item 30). | Turn the building with the storey: yaw -30.928, the smallest turn that lines it up, so its west glass still faces west-north-west and the sunset. What the turn costs is in section 8: every runtime test that assumes plan axes moves into the building's own frame. |
 | F2 | **Where on the axis.** The plate is smaller than J, so its place is a choice. | The lift lobby's middle on GUST's axis: the house's lifts stand on the tower's axis, and their G lobby is at the middle of GUST's ground hall, where b6's lobby stands now. The alternative, the plate centred in J (97.5 east and west, 42.5 north and south), puts the lifts 52 off the axis. |
 | F3 | **Height.** The building is 92 tall and the storey 92 (2,000 to 2,092), but the slab's top is at 2,001 and the lift row at 2,001. | Y0 12, the user's "Full 92". The lower deck's bottom stud sits inside b6's 2-thick slab (buried, a declared contact) and the upper deck's top meets the roof's underside. The lifts stop at 2,012 (150) and 2,032 (151), not 2,001. |
 | F4 | **GUST's `SkyFloor` lobby and the shell b6 builds round it (item 30.3)** stand where the building's core lands. | Item 30.3 builds them now and its turn comes first (b6). They retire at the move's turn as a clean removal of their elements and GUST's lift rows. |
@@ -131,10 +133,12 @@ no NPCs.
   park, which is reached by SKY GATE's own lifts. That move is its own brief and comes first (section 9), so the
   house lifts never serve a floor in another building.
 - **The old site** (the megatall, its G hall and plaza on Dalbit-daero, the skyline laid out round it): proposed to
-  stay as one more tower of the skyline. Only the Building and, earlier, the Sky Garden leave it; its junction then
-  stands empty between its bare decks, and its G hall's lift doors stay shut. Closing the junction with ordinary
-  facade and re-fronting the G hall wait for the context and district generators' Rust rewrites (Python is frozen),
-  as their own item. The skyline is not re-laid for the new viewpoint in this plan.
+  stay as one more tower of the skyline. The Building takes its two mega-decks and eight columns with it (they are built
+  inside it), which would leave a 92-stud hole through the megatall with its upper half standing on nothing. So the
+  move's turn also builds a plain infill there: two decks, the eight columns and a dark glazed face between them,
+  about 200 parts, from a Luau constructor in the context that reads values `Plan` and `ContextPlan` already hold
+  (no Python change). Its G hall's lift doors stay shut. Re-fronting the G hall and anything finer wait for the context
+  and district generators' Rust rewrites (Python is frozen), as their own item. The skyline is not re-laid for the new viewpoint in this plan.
 
 ## 8. Every system and data set the move touches
 
@@ -145,6 +149,14 @@ world to plate. The Build constructs the Building as today and sets the finished
 (README section 2: "moving the building later is one PivotTo"). The snapshot is taken in the building's own frame, so
 `building.sums` reads the same before and after the move. Every runtime test then runs in plate coordinates after the
 one conversion, so the axis-aligned boxes stay axis-aligned.
+
+**Stamped attributes.** The Build also writes world values into attributes that scripts read: motion pivots
+(`Build/Service.luau`, `Fitout.luau`), door hinges and their axes (`Walls.luau`), sizzle and sound anchors
+(`Furniture.luau`, `Build/init.luau`), floor heights (`init.luau`). Setting the model on the frame does not move
+them. So the Build's last step, right after the model is set on the frame, carries every such attribute through the
+frame from one table that names each and its kind (a CFrame, a point, a direction, a height). An offline test builds
+on the mock with a turned, raised frame and checks that each named attribute keeps its value relative to its own
+part, and that no CFrame- or Vector3-valued attribute is missing from the table.
 
 From a helper's read of the repo (file and line in its survey); "no owner" means `docs/builders/README.md` names no
 current builder, and the director names one.
@@ -160,17 +172,19 @@ current builder, and the director names one.
 | House lifts (`studio/lifts`) | Cars built from `Kit.world`; a door slide axis along plan x; G and 181 at the old site | Cars and door axis through a landing frame per floor (the building's frame at 150 and 151, the ground hall's at G, G's height from the site's mapping); floors G, 150, 151; 181 and the service GARDEN stop retired | no owner (b6 did the last lifts change) |
 | Tower banks (`SeoulPlan.Towers.Lifts`, `LiftTowerRows`) | GUST's `Lobby` and `SkyFloor` rows; the rule wants both rows per tower | GUST's rows removed; a tower may have no bank (b6: simple) | b6, b5 |
 | ECLIPSE runtime (`studio/club`) | Hand-written inverses and world boxes (dance HUD, haze, laser fan) | The frame's conversions; tests in plate coordinates | no owner (g4 is working in ECLIPSE) |
-| ECLIPSE show data (`EclipseManifest`, `PreparedNumerics`) | Absolute world coordinates, zones with no rotation and an along-x flag; the manifest hashes the Plan and records Kit reads | Proposed: the saved data stays in the building's own frame, which is today's world frame, and playback applies the building frame, so no number is regenerated and the procedure's check and proofs run on unchanged data. If the show's owner finds playback cannot take a frame, the fallback is the saved-movement procedure's rigid-move row with a compiler change for turned zones, then a full regenerate | the show's owner (to be named), b3 for the procedure |
+| ECLIPSE show data (`EclipseManifest`, `PreparedNumerics`) | Absolute world coordinates, zones with no rotation and an along-x flag; the manifest hashes the Plan and records Kit reads | By the saved-movement procedure this is a geometry change (its first row): update the manifest inputs, regenerate all ECLIPSE numerics, run its suites, proofs and one Play check; turned zones and the along-x flag need a compiler change first. Proposed instead, for the show's owner and the director to decide: the saved data stays in the building's own frame (today's world frame) and playback applies the building frame, so no number is regenerated. That departs from the procedure, so the procedure's doc changes with it and its step 4 and 5 checks still run. Either way it is a code change in ECLIPSE, where g4 is working | the show's owner (to be named), b3 for the procedure |
 | Food, bars, work, mix, profile | About 25 hand-written `X, -Z` inverses and plan boxes | The frame's conversions | gameplay's builders (g1 to g4), through their director |
 | Bars' tray route to the Sky Garden (`FoodBus`, `Kit.Lifts.GARDEN`) | The service lift's GARDEN stop and the garden's pad | Goes with the Sky Garden's brief | that brief's owner |
 | Music rooms (`Build/init.luau`, `MusicRooms.client`) | Rectangles in world X and Z | Tested in plate coordinates | no owner |
 | Interior ambient zones | Tagged parts' CFrames | Nothing | - |
+| Build-stamped attributes (motion pivots, door hinges, sizzle and sound anchors, floor heights) and their readers (`Build.motion`, the door and sound scripts) | World values written at build time | Carried through the frame at the Build's last step, from one table; the offline test above | gust-sky (proposed) |
+| Streets (`studio/streets`: `StreetGuests`, `StreetRoute.exit`, `Kit.Streets`, `Kit.Npc.StreetFloor`) | Leaving parties step out at G and are walked out of the megatall's hall and along Dalbit-daero | An exit from GUST's ground hall through its street portal onto its forecourt. If the route data comes from `district_plan.py` (frozen Python), the new route waits for its Rust rewrite, and until then parties are released at the hall's portal: to be checked by the owner | no owner |
 | Updraft (`studio/player`) | Edges from Plan and the Sky Garden's plan, through its own inverse | The frame's conversions now; the portal's edges retire in the court's phase (F6); the ring's band then | no owner |
 | Sky and weather (`studio/sky`, `WeatherSound`) | A hand-written inverse; a storm centred on the plate; Sky Garden hum points | The frame's conversions; the garden's points go with it | no owner |
 | The Rust towers (`tools/rs/seoul-facades`) | The junction keep-out, J's warm panels, GUST's stops | F4, section 5; the keep-out stays reserved for the building | b6 (b7 for window detail) |
 | Kit's tower finishes | No transparent finish but Glass material | One new entry for J's glazing (F8), with the user's yes | b6, through the director |
 | GUST's ground hall | b6's two-door lobby and core | The house's G lobby | gust-lobby, b6 |
-| Context and district (`studio/context`) | The megatall, its G hall, the Sky Garden, the skyline | Nothing at the move (section 7) | no owner |
+| Context and district (`studio/context`) | The megatall, its G hall, the Sky Garden, the skyline | The junction infill at the old site, built in the move's turn (section 7) | no owner |
 | Streaming | The building is 2,000 above the street at both sites | A check in a test place that the storey streams in for a player spawning in it | gust-sky (proposed) |
 | `Workspace.README` | Sections 1 to 3, 5, 16, 20 to 27, 32, 33.4 describe the old site | Rewritten at the move's turn | each section's owner |
 
@@ -180,22 +194,27 @@ Hanmadang's saved data is not touched: no stadium, rig or tower show fixture mov
 
 1. **The building frame, at the old place.** Kit gains the frame, set to today's place (no offset, no yaw, Y0 0); the
    Build, the snapshot, the gates and every runtime conversion read it. Nothing moves, so the Building's snapshot stays
-   byte-identical, which proves the change. Offline, then **turn 1** (a rebuild in place that changes nothing).
+   byte-identical, which proves the change. About 25 older files lose a hand-written inverse; each is migrated as
+   `docs/ops/rules.md` "Code quality" asks when a file is touched, its gate count lowered in the same commit, landed
+   by `land.sh` per owner. Offline, then **turn 1** (a rebuild in place that changes nothing).
 2. **The Sky Garden's runtime to SKY GATE's park** (brief 64 item 21's follow-on, its own brief and owner); the house
    lifts lose floor 181 and the service lift its GARDEN stop. **Turn 2.** It can run beside step 1.
 3. **A look in a test place:** the Building set on the new frame beside the Rust towers, with the facade glazing
-   tried (F8), streaming checked, ECLIPSE's show played through the frame, and the lifts riding G, 150, 151. No
-   MOONLIGHT turn.
+   tried (F8), streaming checked, ECLIPSE's show played, the lifts riding G, 150, 151, the pathfinding gate run on the turned building, and an NPC
+   party arriving from G, seated, served and leaving (the navmesh is rebuilt on a building 30.9 degrees off the
+   world's axes, with lift doors 5 wide), with the fans, doors, sizzle and sounds checked for the stamped attributes.
+   No MOONLIGHT turn.
 4. **The move, one hold, turn 3:** b6's towers (GUST's sky lobby, shell and rows out, the facade of section 5, the
-   house G lobby in the ground hall), then the Building built as a sibling on the new frame and swapped in with its
-   fins gone, the gates, and one Play on the main path: spawn, ride G to 151 and back, walk both floors, a song in
-   ECLIPSE. The portal's updraft edges stay live.
+   house G lobby in the ground hall), the old site's junction infill, then the Building built as a sibling on the
+   new frame and swapped in with its fins gone, the gates, and one Play on the main path: spawn, ride G to 151 and
+   back, walk both floors, one NPC party from arrival to leaving, a song in ECLIPSE. The portal's updraft edges stay live.
 5. **The court and the ring** (F7, question 7): the garden, the portal's stair, the four doorways, the ring's walk
    among b6's and b7's planting, updraft edges on the band, and the portal's two edges retired. **Turn 4.** About
    23,000 parts at the Sky Garden's density (16,573 parts on a 240 x 240 plate), to be planned in its own step.
 6. **The old site's tidy-up** (section 7), when the context generators are rewritten. **Turn 5.**
 
-Parts: the move itself (steps 1 to 4) adds about 2,200 for the facade and about 1,500 for the G lobby, less the fins.
+Parts: the move itself (steps 1 to 4) adds about 2,200 for the facade, about 1,500 for the G lobby and about 200 for
+the old site's infill, less the fins.
 The place stands at 397,491 of 750,000.
 
 ## 10. Questions for the user (one proposed answer each)
@@ -216,8 +235,8 @@ The place stands at 397,491 of 750,000.
    end, where the court is 28.5 deep, keeps its balustrade.
 7. **The ring.** Proposed: four doorways on the chamfer faces from the court to the ring, a walk laid among the
    planting, and updraft edges on the band behind its guard, all in the court's phase.
-8. **The old site.** Proposed: the megatall stays as a skyline tower with its junction empty and its G hall shut, and
-   is tidied when its generators are rewritten.
+8. **The old site.** Proposed: the megatall stays as a skyline tower, its junction closed with a plain infill at the
+   move and its G hall shut; anything finer waits for its generators' rewrites.
 
 ## 11. Open items for the director
 
