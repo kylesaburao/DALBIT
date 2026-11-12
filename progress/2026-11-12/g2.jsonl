@@ -169,3 +169,6 @@
 {"id":"g2:215","writer":"g2","seq":215,"t":"2026-11-12T04:53:00.728Z","task":"land:g2-moonicon","kind":"start","owner":"g2","title":"land g2-moonicon (item 171 coin)","expect_s":2400,"cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/moonicon","branch":"g2-moonicon","host_pid":31951}
 {"id":"g2:216","writer":"g2","seq":216,"t":"2026-11-12T04:55:43.327Z","task":"land:g2-moonicon","kind":"done","result":"pass","sha":"2c827b36b"}
 {"id":"g2:217","writer":"g2","seq":217,"t":"2026-11-12T04:57:04.637Z","task":"g2:djbatch","kind":"done","result":"pass","sha":"f21843dae"}
+{"id":"g2:218","writer":"g2","seq":218,"t":"2026-11-12T04:57:46.208Z","task":"g2:tokens","kind":"done","result":"pass","sha":"cf14151e6"}
+{"id":"g2:219","writer":"g2","seq":219,"t":"2026-11-12T04:58:03.658Z","task":"g2:regions","kind":"start","owner":"g2","title":"item 174 step 2: HudRegions skeleton","cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/regions","branch":"g2-regions","host_pid":57590}
+{"id":"g2:220","writer":"g2","seq":220,"t":"2026-11-12T04:58:14.856Z","task":"g2:regions","kind":"done","result":"pass","sha":"29676d76b"}
