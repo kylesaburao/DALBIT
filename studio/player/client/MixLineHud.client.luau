@@ -87,6 +87,7 @@ local view = MixLineHudView.new(player:WaitForChild(PlayerNames.Roblox.PlayerGui
 	player = player,
 	edgeOpen = Kit.Display.EdgeOpenAttribute,
 	edgeBox = Kit.Display.EdgeBoxAttribute,
+	order = Kit.DjLine.CardDisplayOrder,
 }, scope)
 local pending: thread? = nil
 local timed: thread? = nil

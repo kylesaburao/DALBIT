@@ -9419,6 +9419,8 @@ Kit.StadiumBreath = table.freeze({
 -- on its decks (MixLineDisc.shown: the DJ, a B2B guest and the outgoing DJ use the DJ panel), and nil otherwise; the DJ
 -- LINE disc, EdgeName in Kit.Display.EdgeButtons, shows by it (EdgePresence). Read by DalbitMix and its clients, no Build.
 Kit.DjLine = { MusicAreaAttribute = "InMusicArea", EdgeName = "DjLine" }
+-- The line's cards (MixLineHud) draw over the open edge panels: the call-up stays on top for its call (item 165.2)
+Kit.DjLine.CardDisplayOrder = Kit.House.HudDisplayOrder + 1
 -- The DJ LINE disc and its panel on the screen (brief 61 items 159 and 165; docs/detail-notes/61/dj-ui/
 -- DjLine.dc.html and PhoneDjLine.dc.html, whose Build notes are the rules): sizes are px at ReferenceHeight on Kit.Display's
 -- grid, drawn by ReplicatedStorage.DalbitPlayer.DjLine and laid out by ReplicatedStorage.DalbitMix.MixLinePanelLayout; the rest of the look is
