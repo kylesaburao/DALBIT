@@ -48,7 +48,8 @@ What it builds (house detail per answer 22; every size is a named constant below
 - Footings: the archive box, plain concrete, below the street.
 - Columns: the archive box (a 3.2 m square megacolumn), with a base plate at the street (the column is founded at
   grade; its archive foot runs on down into the footing), anchor bolts with nuts round it, two wedge stiffeners on each
-  face, bolted splice bands up the shaft, a cap plate on its built top (the row's Top, column_top: where a collecting
+  face, bolted splice bands up the shaft, a cap plate on its built top when the row's Cap holds (the row's Top,
+  column_top: where a collecting
   beam's end stands on it, a head block in the column's own section carries the shaft up to the beam's top flange, so
   the beam frames into its faces), and Tower white strips on its four corners up to that top, when the Finish table
   has the lit key.
@@ -74,7 +75,8 @@ The tables it reads (the contract's shapes, plan studs; one adapter, below):
             Diagonals }), Rings ({ Id, Role, Material, Centre, InnerR, OuterR, ZMin, ZMax, Segments }), Pa ({ Carrier,
             Hanger,
             Modules }) }
-    beam {Id, A, B, W, H}; box {Id, C, S, Yaw}; a column a box with its built top Top (column_top); a ring's Centre
+    beam {Id, A, B, W, H}; box {Id, C, S, Yaw}; a column a box with its built top Top (column_top) and Cap (whether
+    its cap plate stands on that top); a ring's Centre
     {x, y} (a z, if present, unused); Finish: archive material -> a finish key, with the optional house key FINISH_LIT
     (the Tower white strips' finish).
 
@@ -103,6 +105,7 @@ TRUSS_CHORDS = "Chords"
 TRUSS_VERTICALS = "Verticals"
 TRUSS_DIAGONALS = "Diagonals"
 COLUMN_TOP = "Top"   # a column row's built top: its shaft's, or its head block's when it carries a collecting beam
+COLUMN_CAP = "Cap"   # a column row's cap plate on its built top (False: none, the top a roof's member seats against)
 PA_CARRIER = "Carrier"
 PA_HANGER = "Hanger"
 
@@ -130,8 +133,8 @@ def _box(row):
 
 
 def _column(row):
-    """A column row -> ((id, centre, size, yaw), its built top)."""
-    return _box(row), row[COLUMN_TOP]
+    """A column row -> ((id, centre, size, yaw), its built top, whether its cap plate stands on that top)."""
+    return _box(row), row[COLUMN_TOP], row[COLUMN_CAP]
 
 
 def _ring(row):
@@ -369,8 +372,9 @@ def _column_head(c, s, yaw, top, fin):
                   finish=fin, flags=FLAGS_STEEL)]
 
 
-def _column_shaft(c, s, yaw, top, fin, lit):
-    """The splice bands with their bolts, the cap plate on the built top and the Tower white corner strips up to it."""
+def _column_shaft(c, s, yaw, top, fin, lit, cap):
+    """The splice bands with their bolts, the cap plate on the built top (when cap) and the Tower white corner strips
+    up to it."""
     out = []
     plate_top = STREET_Z + BASE_PLATE_T
     z = plate_top + SPLICE_PITCH
@@ -388,8 +392,9 @@ def _column_shaft(c, s, yaw, top, fin, lit):
                     out.append(_spec(sr.SHAPE_CYL, q, (SPLICE_BOLT_L, SPLICE_BOLT_D, SPLICE_BOLT_D), face_yaw,
                                      finish=fin, flags=FLAGS_STEEL))
         z += SPLICE_PITCH
-    out.append(_spec(sr.SHAPE_BOX, (c[0], c[1], top + CAP_T / 2),
-                     (s[0] + 2 * CAP_OVERHANG, s[1] + 2 * CAP_OVERHANG, CAP_T), yaw, finish=fin, flags=FLAGS_STEEL))
+    if cap:
+        out.append(_spec(sr.SHAPE_BOX, (c[0], c[1], top + CAP_T / 2),
+                         (s[0] + 2 * CAP_OVERHANG, s[1] + 2 * CAP_OVERHANG, CAP_T), yaw, finish=fin, flags=FLAGS_STEEL))
     if lit is not None:
         t = math.radians(yaw)
         u, v = (math.cos(t), math.sin(t)), (-math.sin(t), math.cos(t))
@@ -402,13 +407,13 @@ def _column_shaft(c, s, yaw, top, fin, lit):
     return out
 
 
-def column_parts(box, top, fin, lit):
+def column_parts(box, top, fin, lit, cap):
     """A megacolumn built to top (column_top): its own part first, then its head block (when top is above its shaft),
-    its base and its shaft's detail."""
+    its base and its shaft's detail, its cap plate when cap."""
     _, c, s, yaw = box
     top = _built_top(c, s, top)
     return [_spec(sr.SHAPE_BOX, c, s, yaw, finish=fin, flags=FLAGS_STEEL)] + _column_head(c, s, yaw, top, fin) + \
-        _column_base(c, s, yaw, fin) + _column_shaft(c, s, yaw, top, fin, lit)
+        _column_base(c, s, yaw, fin) + _column_shaft(c, s, yaw, top, fin, lit, cap)
 
 
 # ---------------------------------------------------------------------------------------------------- beams and trusses
@@ -599,10 +604,11 @@ def _box_around(eid, role, points, yaw):
                 S=(max(us) - min(us), max(vs) - min(vs), max(zs) - min(zs)), Yaw=yaw)
 
 
-def _column_envelopes(box, built_top):
-    """A column's shaft, grown by COLUMN_PROUD over its full height to its built top's cap plate, and its foot."""
+def _column_envelopes(box, built_top, cap):
+    """A column's shaft, grown by COLUMN_PROUD over its full height to its built top (its cap plate's top when cap),
+    and its foot."""
     cid, c, s, yaw = box
-    bottom, top = c[2] - s[2] / 2, _built_top(c, s, built_top) + CAP_T
+    bottom, top = c[2] - s[2] / 2, _built_top(c, s, built_top) + (CAP_T if cap else 0.0)
     return [dict(Id=cid, Role=ENVELOPE_COLUMN, C=(c[0], c[1], (bottom + top) / 2),
                  S=(s[0] + 2 * COLUMN_PROUD, s[1] + 2 * COLUMN_PROUD, top - bottom), Yaw=yaw),
             dict(Id=cid, Role=ENVELOPE_COLUMN_FOOT, C=(c[0], c[1], STREET_Z + FOOT_H / 2),
@@ -799,8 +805,8 @@ def rows(rs, tables):
         members[fid] = chunks.write(CHUNK_FOOTINGS, fid, [_spec(sr.SHAPE_BOX, c, s, yaw, finish=concrete,
                                                                 flags=FLAGS_STEEL)])[0]
     for row in rig[RIG_COLUMNS]:
-        box, top = _column(row)
-        members[box[0]] = chunks.write(CHUNK_COLUMNS, box[0], column_parts(box, top, light, lit))[0]
+        box, top, cap = _column(row)
+        members[box[0]] = chunks.write(CHUNK_COLUMNS, box[0], column_parts(box, top, light, lit, cap))[0]
     for row in rig[RIG_BEAMS]:
         beam = _beam(row)
         members[beam[0]] = chunks.write(CHUNK_BEAMS, beam[0], beam_parts(beam, structural))[0]
