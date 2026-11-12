@@ -102,3 +102,4 @@
 {"id":"b4:206","writer":"b4","seq":206,"t":"2026-11-12T03:49:13.137Z","task":"land:b4-62-disp","kind":"done","result":"pass","sha":"26eea6032"}
 {"id":"b4:207","writer":"b4","seq":207,"t":"2026-11-12T03:49:13.208Z","task":"land:b4-62-tgt","kind":"start","owner":"b4","title":"land shared-target refusal","log":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b4r/tgt-land.log","expect_s":2400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-tgt","branch":"b4-62-tgt","host_pid":1194}
 {"id":"b4:208","writer":"b4","seq":208,"t":"2026-11-12T03:50:05.654Z","task":"b4:cols","kind":"start","owner":"b4","title":"Columns false link","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":21400}
+{"id":"b4:209","writer":"b4","seq":209,"t":"2026-11-12T03:51:51.788Z","task":"b4:sdef","kind":"done","result":"pass","sha":"d2d5a823358868f1aa5d5ac858aca9153a587eba"}
