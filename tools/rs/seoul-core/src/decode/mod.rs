@@ -20,10 +20,12 @@ use crate::element::{ElementId, ElementRows};
 use crate::error::{Result, SeoulError, row_error};
 use crate::rows::names::{
     ATTR_KIND_BOOLEAN, ATTR_KIND_NUMBER, ATTR_KIND_STRING, BOOL_FALSE, BOOL_TRUE, ENCODED_KEYS, KEY_META,
-    KEY_MODEL_ATTRS, KEY_MODEL_TAGS, KEY_MODELS, KEY_PARTS, KEY_STRINGS, MODEL_COLUMNS, NO_STRING, PART_COLUMNS,
-    PIVOT_LEN,
+    KEY_MODEL_ATTRS, KEY_MODEL_TAGS, KEY_MODELS, KEY_PARTS, KEY_STRINGS, MODEL_COLUMN_LEVEL_OF_DETAIL, MODEL_COLUMNS,
+    NO_STRING, PART_COLUMNS, PIVOT_LEN,
 };
-use crate::rows::{AttrValue, Cell, Col, Finish, Flags, Meta, Model, Part, Pivot, Ref, RowKey, Shape, Stream};
+use crate::rows::{
+    AttrValue, Cell, Col, Finish, Flags, LevelOfDetail, Meta, Model, Part, Pivot, Ref, RowKey, Shape, Stream,
+};
 
 /// The kind and key of the one element a whole section decodes into.
 pub const WHOLE_KIND: &str = "section";
@@ -303,7 +305,7 @@ impl<'t> Reader<'t> {
         let mut out = Vec::new();
         for (i, row) in self.list(KEY_MODELS)?.iter().enumerate() {
             let place = self.place(KEY_MODELS, i);
-            Self::width(row, MODEL_COLUMNS.len(), &place)?;
+            Self::model_width(row, &place)?;
             let stream_name = self.string(row[2], false, &place)?;
             let pivot_attr = self.string(row[3], true, &place)?;
             let parent = self.index(row[1], &place)?;
@@ -327,6 +329,7 @@ impl<'t> Reader<'t> {
                 attrs: Vec::new(),
                 tags: Vec::new(),
                 pivot,
+                level_of_detail: self.level_of_detail(row, &place)?,
             });
         }
         for (key, width) in [(KEY_MODEL_ATTRS, 4), (KEY_MODEL_TAGS, 2)] {
@@ -352,6 +355,35 @@ impl<'t> Reader<'t> {
             }
         }
         Ok(out)
+    }
+
+    /// A Models row's width: [`MODEL_COLUMNS`], or one more with [`MODEL_COLUMN_LEVEL_OF_DETAIL`].
+    fn model_width(row: &[Number], place: &str) -> Result<()> {
+        let width = MODEL_COLUMNS.len();
+        if row.len() == width || row.len() == width + 1 {
+            Ok(())
+        } else {
+            Err(row_error(
+                place,
+                format!(
+                    "{} cells, not {width} or {} (with {MODEL_COLUMN_LEVEL_OF_DETAIL})",
+                    row.len(),
+                    width + 1
+                ),
+            ))
+        }
+    }
+
+    /// A Models row's level of detail: none when the row has no [`MODEL_COLUMN_LEVEL_OF_DETAIL`] cell; a cell there
+    /// must name one (an absent cell is the one form of "not set").
+    fn level_of_detail(&self, row: &[Number], place: &str) -> Result<Option<LevelOfDetail>> {
+        let Some(cell) = row.get(MODEL_COLUMNS.len()) else {
+            return Ok(None);
+        };
+        let name = self.string(*cell, false, place)?;
+        LevelOfDetail::parse(&name)
+            .map(Some)
+            .ok_or_else(|| row_error(place, format!("{MODEL_COLUMN_LEVEL_OF_DETAIL} {name:?}")))
     }
 
     fn cells(&self, key: RowKey, row: &[Number], place: &str) -> Result<Vec<Cell>> {

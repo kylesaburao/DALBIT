@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::element::ElementId;
 use crate::rows::names::{
     FINISH_KIT, FINISH_KIT_SEP, FINISH_PREFIXES, FINISH_TONE_SEP, FLAGS, SHAPE_BALL, SHAPE_BOX, SHAPE_CYL, SHAPE_WEDGE,
-    STREAM_ATOMIC, STREAM_DEFAULT, STREAM_PERSISTENT,
+    STREAM_ATOMIC, STREAM_DEFAULT, STREAM_NONATOMIC, STREAM_PERSISTENT,
 };
 
 /// Lattice numbers as their integer thousandths, for `#[serde(with = ...)]`.
@@ -93,6 +93,8 @@ pub enum Stream {
     Persistent,
     /// `default`.
     Default,
+    /// `nonatomic`.
+    Nonatomic,
 }
 
 impl Stream {
@@ -103,13 +105,14 @@ impl Stream {
             Self::Atomic => STREAM_ATOMIC,
             Self::Persistent => STREAM_PERSISTENT,
             Self::Default => STREAM_DEFAULT,
+            Self::Nonatomic => STREAM_NONATOMIC,
         }
     }
 
     /// The stream of a name.
     #[must_use]
     pub fn parse(name: &str) -> Option<Self> {
-        [Self::Atomic, Self::Persistent, Self::Default]
+        [Self::Atomic, Self::Persistent, Self::Default, Self::Nonatomic]
             .into_iter()
             .find(|s| s.name() == name)
     }
@@ -285,6 +288,7 @@ mod tests {
         assert_eq!(Shape::parse("cyl"), Some(Shape::Cyl));
         assert_eq!(Shape::parse("box").unwrap().name(), "box");
         assert_eq!(Stream::parse("persistent"), Some(Stream::Persistent));
+        assert_eq!(Stream::parse("nonatomic"), Some(Stream::Nonatomic));
         assert!(Stream::parse("x").is_none());
     }
 }

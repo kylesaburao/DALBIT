@@ -58,7 +58,7 @@ pub const ENCODED_KEYS: [&str; 17] = [
     KEY_TABLET_SEATS,
 ];
 
-/// The encoded Models columns (`COLUMNS[KEY_MODELS]`).
+/// The encoded Models columns (`COLUMNS[KEY_MODELS]`), every row's; [`MODEL_COLUMN_LEVEL_OF_DETAIL`] may follow.
 pub const MODEL_COLUMNS: [&str; 10] = [
     "name",
     "parent",
@@ -110,8 +110,23 @@ pub const STREAM_ATOMIC: &str = "atomic";
 pub const STREAM_PERSISTENT: &str = "persistent";
 /// `STREAM_DEFAULT`.
 pub const STREAM_DEFAULT: &str = "default";
-/// `STREAMS`.
-pub const STREAMS: [&str; 3] = [STREAM_ATOMIC, STREAM_PERSISTENT, STREAM_DEFAULT];
+/// Roblox's `ModelStreamingMode.Nonatomic`; Rust only (the Python pages never write it).
+pub const STREAM_NONATOMIC: &str = "nonatomic";
+/// `STREAMS`, with [`STREAM_NONATOMIC`].
+pub const STREAMS: [&str; 4] = [STREAM_ATOMIC, STREAM_PERSISTENT, STREAM_DEFAULT, STREAM_NONATOMIC];
+
+/// The Models column after [`MODEL_COLUMNS`], optional: a row holds it only when its model sets a level of detail
+/// (Roblox's `Model.LevelOfDetail`, a Strings index naming one of [`LEVELS_OF_DETAIL`]); a row without it leaves
+/// Roblox's default. Rust only (the Python pages never write it).
+pub const MODEL_COLUMN_LEVEL_OF_DETAIL: &str = "levelOfDetail";
+/// Roblox's `ModelLevelOfDetail.Automatic`.
+pub const LOD_AUTOMATIC: &str = "Automatic";
+/// Roblox's `ModelLevelOfDetail.StreamingMesh`.
+pub const LOD_STREAMING_MESH: &str = "StreamingMesh";
+/// Roblox's `ModelLevelOfDetail.Disabled`.
+pub const LOD_DISABLED: &str = "Disabled";
+/// The level-of-detail names, Roblox's `ModelLevelOfDetail` item names.
+pub const LEVELS_OF_DETAIL: [&str; 3] = [LOD_AUTOMATIC, LOD_STREAMING_MESH, LOD_DISABLED];
 
 /// `FINISH_PALETTE`: + a Kit.Palette entry.
 pub const FINISH_PALETTE: &str = "P:";

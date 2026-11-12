@@ -10,6 +10,7 @@ use geom::{Milli, Vec3};
 use crate::element::{ElementId, ElementRows, count_u32};
 use crate::error::{Result, row_error};
 use crate::finishes::FinishSet;
+use crate::rows::detail::LevelOfDetail;
 use crate::rows::geometry::member_frame;
 use crate::rows::names::{EMITTER_KINDS, FLAG_SEAT, LIGHT_CLASSES, LIGHT_KIT, MIDDLE_DOT, SIGN_STYLES};
 use crate::rows::part::{Meta, Model, Part, Pivot};
@@ -176,8 +177,24 @@ impl ElementWriter {
             attrs,
             tags,
             pivot,
+            level_of_detail: None,
         });
         Ok(Ref::Local(count_u32(self.rows.models.len())?))
+    }
+
+    /// Sets the level of detail of `model`, a Models row this element wrote (none until set: Roblox's default).
+    pub fn level_of_detail(&mut self, model: &Ref, level: LevelOfDetail) -> Result<()> {
+        let what = "level_of_detail";
+        let Ref::Local(i) = model else {
+            return Err(row_error(what, "the model must be one of this element's Models rows"));
+        };
+        let row = usize::try_from(*i)
+            .ok()
+            .and_then(|i| i.checked_sub(1))
+            .and_then(|i| self.rows.models.get_mut(i))
+            .ok_or_else(|| row_error(what, format!("{i} isn't a Models row")))?;
+        row.level_of_detail = Some(level);
+        Ok(())
     }
 
     /// `meta(source_id, group, component, placement)`: a Meta row; the same tuple returns the same index.
@@ -553,6 +570,8 @@ mod tests {
         let deck = w
             .model("Deck", Ref::None, Stream::Persistent, vec![], vec![], None)
             .unwrap();
+        assert!(w.level_of_detail(&Ref::Local(2), LevelOfDetail::Disabled).is_err());
+        w.level_of_detail(&deck, LevelOfDetail::Disabled).unwrap();
         let m = w.meta("seoul.deck.slab.001", "deck", "slab", "deck").unwrap();
         assert_eq!(w.meta("seoul.deck.slab.001", "deck", "slab", "deck").unwrap(), m);
         let slab = w
@@ -564,6 +583,7 @@ mod tests {
         w.tag(Ref::Local(slab), "SeoulRail").unwrap();
         let rows = w.finish();
         assert_eq!(rows.parts.len(), 1);
+        assert_eq!(rows.models[0].level_of_detail, Some(LevelOfDetail::Disabled));
         assert_eq!(rows.parts[0].size[0], Milli(40_000));
         assert_eq!(rows.rows(RowKey::PartTags).len(), 1);
     }

@@ -1,7 +1,9 @@
 //! The encoding of numbered elements (`seoul_rows._encode`): every row a flat list of numbers, each string a 1-based
-//! index into one Strings list interned in the Python's order (each model's name, stream and pivotAttr, then its
-//! attrs' names and string values, then its tags; then Parts, Meta and the per-part keys in `KEYS` order, each row's
-//! string cells left to right), each boolean 0 or 1, each reference its global index.
+//! index into one Strings list interned in the Python's order (each model's name, stream and pivotAttr, its
+//! levelOfDetail when it sets one, then its attrs' names and string values, then its tags; then Parts, Meta and the
+//! per-part keys in `KEYS` order, each row's string cells left to right), each boolean 0 or 1, each reference its
+//! global index. A Models row ends with the levelOfDetail cell only when its model sets one, so a model without one
+//! is the Python's row.
 
 use geom::Milli;
 use luaupage::{ElementSpan, Number, Row as PageRow, StringPool};
@@ -107,6 +109,9 @@ pub fn encode(elements: &[ElementRows], n: &Numbering) -> Result<Encoded> {
                     row.push(int(0)?);
                     row.extend(std::iter::repeat_n(lat(Milli(0)), PIVOT_LEN));
                 }
+            }
+            if let Some(level) = m.level_of_detail {
+                row.push(strings.cell(level.name())?);
             }
             models.rows.push(row);
             for (k, v) in &m.attrs {
