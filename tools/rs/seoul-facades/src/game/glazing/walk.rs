@@ -11,14 +11,22 @@ use super::{blind, silhouette};
 use crate::Result;
 use crate::game::elements::Slot;
 use crate::game::rooms::clear::is_clear;
-use crate::game::rooms::{BACKING_FINISH, face_frame, outline_sense};
+use crate::game::rooms::{BACKING_FINISH, ROOM_SET, face_frame, outline_sense};
 use crate::lower::error::LowerError;
 use crate::lower::finish::finish;
+use crate::lower::limits::PANEL_DEPTH;
 use crate::names::Mat;
 use crate::study::rng::Lcg;
 use crate::study::rooms::faces::GlassFace;
 use crate::study::rooms::lit_textures;
 use crate::study::{PieceTag, Prim};
+
+/// How far inside its face's ends a blind or a silhouette stays: the lit panels' reach behind the glass plane, where
+/// the next face's rooms stand at a corner.
+pub const CORNER: f64 = ROOM_SET + PANEL_DEPTH;
+/// How far under its face's top a blind or a silhouette stays, studs: clear of what closes the face's head (a course
+/// joint's closer, [`super::closer`]).
+pub const HEAD: f64 = 0.5;
 
 /// One glass face with rooms, as the two items read it.
 pub struct Face<'a> {

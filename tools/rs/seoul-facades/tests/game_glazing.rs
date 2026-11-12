@@ -19,6 +19,7 @@ use seoul_facades::game::glazing::louvre::STILES;
 use seoul_facades::game::glazing::seed::{Use, generator};
 use seoul_facades::game::glazing::silhouette::{CHANCE, free_depth};
 use seoul_facades::game::glazing::transom::lines;
+use seoul_facades::game::glazing::walk::{CORNER, HEAD};
 use seoul_facades::game::glazing::{FLAGS, Glazed, Item, KIND, glazed};
 use seoul_facades::game::ground::StopVolume;
 use seoul_facades::game::rooms::{BACKING_FINISH, ROOM_SET};
@@ -237,9 +238,12 @@ fn blinds_fill_their_strips_and_silhouettes_stand_in_the_free_depth() {
         };
         let strips = here(Item::Blind);
         for [s, y, d] in &strips {
-            assert!(s[0] >= -NEAR && s[1] <= edge.l + NEAR, "a blind along its face: {s:?}");
             assert!(
-                y[0] >= face.y0 - NEAR && y[1] <= face.y1 + NEAR,
+                s[0] >= CORNER - NEAR && s[1] <= edge.l - CORNER + NEAR,
+                "a blind along its face: {s:?}"
+            );
+            assert!(
+                y[0] >= face.y0 - NEAR && y[1] <= face.y1 - HEAD + NEAR,
                 "a blind in its face's height: {y:?}"
             );
             // Out of the face is positive, so behind the glass plane is negative: the front at the lit panels'.
@@ -248,8 +252,11 @@ fn blinds_fill_their_strips_and_silhouettes_stand_in_the_free_depth() {
                 "{d:?}"
             );
         }
-        // Every room with a blind has its strip right over it, as wide as it (but one the face's top cuts off).
-        for room in lit.iter().filter(|r| r.blind > 0 && r.y[1] < face.y1 - NEAR) {
+        // Every room with a blind has its strip right over it, as wide as it (but one at the face's top or ends).
+        let whole = |r: &&seoul_facades::study::rooms::faces::RoomRect| {
+            r.blind > 0 && r.y[1] < face.y1 - HEAD - NEAR && r.s[0] >= CORNER && r.s[1] <= edge.l - CORNER
+        };
+        for room in lit.iter().filter(whole) {
             assert!(
                 strips.iter().any(|[s, y, _]| (s[0] - room.s[0]).abs() < NEAR
                     && (s[1] - room.s[1]).abs() < NEAR
