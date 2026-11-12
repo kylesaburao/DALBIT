@@ -116,7 +116,7 @@ director's call); it is built on Opus in b6's crate.
 | Staff, NPC parties, food, bars, celebrities, shifts, the store | Move | Their positions come from the built parts or the Plan; their world-to-plan conversions go through the frame (section 8) |
 | ECLIPSE's show | Moves | Section 8's show row |
 | The building's fins | Go | F5 |
-| The Sky Garden (floor 181), its service pad and tray route | Does not come to GUST | Brief 64 item 21 already sends it to SKY GATE's park ("Keep until runtime moves"). Question 4 |
+| The Sky Garden (floor 181), its service pad and tray route | Does not come to GUST | Brief 64 item 21 already sends it to SKY GATE's park ("Keep until runtime moves"). Answer 4 |
 | The megatall, the ground district, the skyline | Stay | Section 7 |
 | The megatall's G hall (concierge desk, wordmark, canopy, concourse), MOONLIGHT's street front | Stays, shut; its wordmark comes down | MOONLIGHT's street front moves to GUST's ground hall: the elevator hall and spawn (answer 5), and the wordmark and concierge as part of gust-lobby's fit-out. The old wordmark is removed at the move if a Luau constructor change is enough, else at the old site's tidy-up |
 | Hanmadang, the stadium, the other towers | Stay | No show byte of theirs changes |
@@ -198,9 +198,9 @@ Opus builds").
 | `Snapshot.luau`, `studio/snapshots/building.sums` | A world position and orientation per part | Rows taken in the building's frame; re-baselined only for the fins | gust-sky |
 | Gates (`studio/gates`: pathfinding, clearances, joints) | Their own copies of the mapping | The frame's conversions | gust-sky |
 | NPC life (`studio/npc`) | Its own inverse, east and north vectors and plan boxes; walking by PathfindingService on built parts | The frame's conversions; boxes tested in plate coordinates | gust-sky (proposed; the area has no builder) |
-| The player spawn and the loading screen (`Build/init.luau` `Systems.Spawn`, `studio/first`) | The spawn is built on the main floor from `Plan.LOBBY_SPAWN` | Built in the G elevator hall on the ground hall's frame; the loading screen and any script that assumes a main-floor spawn checked | gust-sky |
+| The player spawn and the loading screen (`Build/init.luau` `Systems.Spawn`, `studio/first`) | The spawn is built on the main floor from `Plan.LOBBY_SPAWN` | Only the player's SpawnLocation moves: it is built in the G elevator hall on the ground hall's frame, from the same plate x and y. `Plan.LOBBY_SPAWN` itself does not change, so what else reads it stays as it is: the NPC spawn pad on the main floor (`studio/npc/HouseRules.luau`), the clearance gate, the plan source's arrival point and the spawn-to-stair pathfinding check, which is now a check from the 151 lobby. The loading screen is checked for a spawn at the street | gust-sky |
 | The elevator hall at G (the house's core constructor) | Built at G in the megatall's district block today | Built in GUST's ground hall on its frame, inside b6's core shell | gust-sky |
-| House lifts (`studio/lifts`) | Cars built from `Kit.world`; a door slide axis along plan y (`LiftBuild.luau`, `LiftBanks.luau`); G and 181 at the old site; the staff sky panel's TELEPORT chips list every floor's lobby and the tower banks' (`Kit.Lifts.TeleportGroup`) | Cars and door axis through a landing frame per floor (the building's frame at 150 and 151, the ground hall's at G, G's height from the site's mapping); floors G, 150, 151; 181 and the service GARDEN stop retired; the staff chips follow the new floors and lose GUST's tower-bank entries | b6 (proposed: it made the last lifts change and owns the tower banks' rows) |
+| House lifts (`studio/lifts`) | Cars built from `Kit.world`; a door slide axis along plan y (`LiftBuild.luau`, `LiftBanks.luau`); G and 181 at the old site; the staff sky panel's TELEPORT chips list every floor's lobby and the tower banks' (`Kit.Lifts.TeleportGroup`) | Cars and door axis through a landing frame per floor (the building's frame at 150 and 151, the ground hall's at G, G's height from the site's mapping); floors G, 150, 151; 181 and the service GARDEN stop retired; the cars' home floor (today 151, "where players spawn and every car starts", README section 25) becomes G, where players now spawn, set in `Dispatch`'s home floors; the staff chips follow the new floors and lose GUST's tower-bank entries | b6 (proposed: it made the last lifts change and owns the tower banks' rows, though `studio/lifts` is outside its Rust area; else gust-sky) |
 | Tower banks (`SeoulPlan.Towers.Lifts`, `LiftTowerRows`) | GUST's `Lobby` and `SkyFloor` rows; the rule wants both rows per tower | GUST's rows removed; a tower may have no bank (b6: simple) | b6, b5 |
 | ECLIPSE runtime (`studio/club`) | Hand-written inverses and world boxes (dance HUD, haze, laser fan) | The frame's conversions; tests in plate coordinates | g4 (proposed: it is working in ECLIPSE now), through the gameplay director |
 | ECLIPSE show data (`EclipseManifest`, `PreparedNumerics`) | Absolute world coordinates, zones with no rotation and an along-x flag; the manifest hashes the Plan and records Kit reads | The user, answer 8: "Keep it in the building's frame". The saved data stays in the building's own frame (today's world frame) and playback applies the building frame, so the move changes no saved number. This departs from the saved-movement procedure's geometry row for this move only, by the user's word; the procedure's doc records the case and its step 4 and 5 checks still run. It is a code change in ECLIPSE, where g4 is working | g4 for the playback (proposed), b3 for the procedure's doc and the regenerate |
@@ -253,12 +253,15 @@ byte for byte, since no geometry changes.
    23,000 parts at the Sky Garden's density (16,573 parts on a 240 x 240 plate), to be planned in its own step.
 6. **The old site's tidy-up** (section 7), when the context generators are rewritten. **Turn 5.**
 
-Parts: the move itself (steps 1 to 4) adds about 2,200 for the facade, about 1,500 for the elevator hall at G (the
-building's Core is 1,530 parts for two floors' halls, shafts, stair and service lift, so one hall is under that)
+Parts: the move itself (steps 1 to 4) adds about 2,200 for the facade, about 600 for the elevator hall at G (the
+building's Core is 1,554 parts in `building.sums` for two floors' halls, shafts, stair and service lift; one hall
+without the stair and service lift is under half of it)
 and about 200 for the old site's infill, less the fins.
 The place stands at 397,491 of 750,000.
 
 ## 10. The user's answers (2026-11-12; brief 66 "The user's answers")
+
+The quoted words are the user's. What follows each is the plan's own detail as the user saw it in the questions.
 
 1. **The turn and the place.** "Turn with the storey": 30.928 degrees clockwise, the lift lobby's middle on GUST's
    axis. The sunset then falls across the south-west corner, 45 degrees off the west glass and off the south glass;
@@ -284,7 +287,8 @@ The place stands at 397,491 of 750,000.
 
 ## 11. Open items for the director
 
-1. Confirm the proposed owners in section 8.
+1. Confirm the proposed owners in section 8 (the area map in `docs/builders/README.md` has no row yet for gust-sky,
+   gust-lobby, b7 or g4).
 2. The Sky Garden's move needs its own brief and owner before step 2.
 3. The build's start is the user's word, after brief 64 item 30's turn and the Sky Garden's brief.
 4. README section 33's site figure for GUST is stale ((1512, 142) against the built (1460.116, 231.491)).
