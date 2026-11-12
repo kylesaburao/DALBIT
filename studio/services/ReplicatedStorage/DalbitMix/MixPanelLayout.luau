@@ -14,7 +14,9 @@
 --              tabs panel starts under the larger of it and MixPanelConfig.Tabs.Top), optional; hud (the HUD scale,
 --              SettingsRules.scale: MixPanelFit's gap to the rail scales by it, brief 61 item 183.1), optional; padHints (a gamepad's key hint row is kept clear as a keyboard's), optional;
 --              title (the header's title as shown, the bound venue's panel title, with its measured width: the full
---              header's title row grows to it, MixLayoutFull), optional: the hall's Text[Element.Title] without it
+--              header's title row grows to it, MixLayoutFull), optional: the hall's Text[Element.Title] without it;
+--              measure (Measure: every word's width at scale 1 that shows it whole at the panel's scale, MixPanelText.rowWidth
+--              as MixPanel.client passes it), optional: TextAdvanceEstimate's without it
 --     result   mode (Mode: full, tabs), scale, panel (the panel's rect in viewport px), elements (name to Entry: rect in
 --              viewport px, kind, role (MixPanelNames.Role), interactive, parent, text and textSize in px, tone (Value or
 --              Label: its size and role) and align, cells for a meter), order (names, parents first), colors (the DJ
@@ -57,13 +59,14 @@ export type Rgb = MixLayoutCtx.Rgb
 export type Display = MixLayoutCtx.Display
 export type Input = MixLayoutCtx.Input
 export type Title = MixLayoutCtx.Title
+export type Measure = MixLayoutCtx.Measure
 export type Entry = MixLayoutCtx.Entry
 export type Colors = MixLayoutCtx.Colors
 export type Result = MixLayoutCtx.Result
 
 local function computeFull(input: Input): Result
 	local d, view = input.display, input.viewport
-	local ctx = newCtx(d, input.kind == InputKind.Touch, input.listDeck)
+	local ctx = newCtx(d, input.kind == InputKind.Touch, input.listDeck, input.measure)
 	ctx.pickerOpen = input.pickerOpen == true
 	ctx.title = input.title
 	local height = buildFull(ctx)
@@ -85,7 +88,7 @@ end
 
 local function computeTabs(input: Input): Result
 	local d, view, tabs = input.display, input.viewport, MixPanelConfig.Tabs
-	local ctx = newCtx(d, input.kind == InputKind.Touch, input.listDeck)
+	local ctx = newCtx(d, input.kind == InputKind.Touch, input.listDeck, input.measure)
 	ctx.pickerOpen = input.pickerOpen == true
 	local left, room = MixPanelFit.tabsRoom(view.w, d, input.rail, input.safe, input.hud)
 	local panelW = math.min(tabs.Width, room)

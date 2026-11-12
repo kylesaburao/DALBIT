@@ -1,16 +1,27 @@
 --!strict
 -- MixPanelLists: the contents of the DJ panel's two scrolling lists, the deck's LOAD list and the INVITE B2B guest picker, drawn
--- into the Overlay frames MixPanelLayout places (brief 61 items 93 and 133; the States board). Roblox glue over plain data: the rows
--- are MixTrackList's or the guest names; a press goes to onPick(listName, rowId). A header row (title left, note right) sits over a
--- ScrollingFrame of rows (title over detail), each at least MixConfig.Input.TouchTarget tall; a list with no rows shows its empty
--- words. Rows are rebuilt only when what they say changes. Every connection and instance is the scope's.
+-- into the Overlay frames MixPanelLayout places (brief 61 items 93 and 133; the States board) on their Opaque plate. Roblox glue over
+-- plain data: the rows are MixTrackList's or the guest names; a press goes to onPick(listName, rowId). A header row (title left on
+-- the VALUE tier, note right) sits over a ScrollingFrame of rows (title over detail), each at least MixConfig.Input.TouchTarget
+-- tall; a list with no rows shows its empty words. A row is the house ListRow's pick row in paint (HudListRules.look): plain at
+-- rest, the Led tint under the pointer and on a press, no ring (a ring means selected); its gamepad focus ring is drawn inside
+-- its edge (HudChips.focus), and the scroll bar keeps its own width at the rows' right (VerticalScrollBarInset), so nothing of a
+-- row is clipped by the list's edges or hidden under the bar. A row's title is cut to whole words to its row (HudTypeRules.cut,
+-- widths HudFontMetrics' at the panel's scale). Rows are rebuilt only when what they say changes. Every connection and instance
+-- is the scope's.
 --   MixPanelLists.new(scope, onPick) -> Lists
 --     lists.render(name, frame, spec, scale)   draws spec in frame (the layout element `name`) at the panel's scale; frame nil: nothing
 --     lists.firstRow(name) -> GuiObject?       the first row, for the gamepad's selection
 -- Types: Item, Spec, Lists.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MixPanelLists. Mirror of studio/player/client/MixPanelLists.luau.
+local ButtonRoles = require("./ButtonRoles")
+local HudChips = require("./HudChips")
+local HudFontMetrics = require("./HudFontMetrics")
+local HudListRules = require("./HudListRules")
 local HudLook = require("./HudLook")
+local HudNames = require("./HudNames")
 local HudText = require("./HudText")
+local HudTypeRules = require("./HudTypeRules")
 local MixConfig = require("../DalbitMix/MixConfig")
 local Scope = require("../DalbitShared/Scope")
 
@@ -22,8 +33,12 @@ local SCROLL = "Rows"
 local EMPTY = "Empty"
 local TITLE = "Title"
 local DETAIL = "Detail"
-local SCROLLBAR_UNITS = 1 -- the scroll bar's width, in Kit.Display units
 local HALF = 0.5
+local SIZE_SUFFIX = "TextSize" -- Kit.Display's <size>TextSize, the way HudText names a text size
+local INTERACTION: { [Enum.GuiState]: ButtonRoles.Interaction } = table.freeze({
+	[Enum.GuiState.Hover] = ButtonRoles.Interaction.Hover,
+	[Enum.GuiState.Press] = ButtonRoles.Interaction.Press,
+})
 
 export type Item = { id: string, title: string, detail: string? }
 export type Spec = { header: string, note: string, items: { Item }, empty: string? }
@@ -54,7 +69,10 @@ local function ensureParts(frame: GuiObject)
 	if frame:FindFirstChild(SCROLL) ~= nil then
 		return
 	end
-	label(frame, HEADER, HudText.Role.Primary, Enum.TextXAlignment.Left)
+	local header =
+		HudText.new("TextLabel", frame, { size = HudText.Size.Chip, role = HudText.Role.Primary }) :: TextLabel
+	header.Name = HEADER
+	header.TextXAlignment = Enum.TextXAlignment.Left
 	label(frame, NOTE, HudText.Role.Secondary, Enum.TextXAlignment.Right)
 	label(frame, EMPTY, HudText.Role.Secondary, Enum.TextXAlignment.Left)
 	local scroll = Instance.new("ScrollingFrame")
@@ -64,7 +82,10 @@ local function ensureParts(frame: GuiObject)
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	scroll.CanvasSize = UDim2.new()
 	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+	scroll.VerticalScrollBarInset = Enum.ScrollBarInset.Always
 	scroll.Parent = frame
+	local inset = Instance.new("UIPadding") -- the rows' room from the scroll bar, set with the scale
+	inset.Parent = scroll
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = scroll
@@ -87,9 +108,17 @@ local function placeParts(frame: GuiObject, scale: number)
 	local scroll = frame:FindFirstChild(SCROLL) :: ScrollingFrame
 	scroll.Position = UDim2.fromOffset(pad, pad + rowH)
 	scroll.Size = UDim2.fromOffset(inner, math.max(0, frame.AbsoluteSize.Y - 2 * pad - rowH))
-	scroll.ScrollBarThickness = HudLook.number(Name.Unit) * SCROLLBAR_UNITS * scale
+	scroll.ScrollBarThickness = HudLook.number(Name.ScrollBarWidth) * scale
+	local inset = scroll:FindFirstChildWhichIsA("UIPadding") :: UIPadding
+	inset.PaddingRight = UDim.new(0, HudLook.number(Name.Unit) * scale)
 	local layout = scroll:FindFirstChildWhichIsA("UIListLayout") :: UIListLayout
 	layout.Padding = UDim.new(0, pad)
+end
+
+-- a row's title as shown in `width` screen px at the panel's scale: whole, or cut to whole words before the ellipsis
+local function titleIn(title: string, width: number, scale: number): string
+	local px = HudLook.number(HudText.Size.Label .. SIZE_SUFFIX)
+	return HudTypeRules.cut(HudText.upper(title), width, HudTypeRules.atScale(HudFontMetrics.width, scale), px)
 end
 
 local function newRow(
@@ -104,13 +133,20 @@ local function newRow(
 	button.Name = item.id
 	button.LayoutOrder = order
 	button.Size = UDim2.new(1, 0, 0, MixConfig.Input.TouchTarget * scale)
-	button.BackgroundColor3 = HudLook.color(Name.Button)
-	button.BackgroundTransparency = HudLook.number(Name.ButtonTransparency)
+	button.BackgroundColor3 = HudLook.color(Name.Led)
 	button.BorderSizePixel = 0
 	HudLook.corner(button)
-	HudText.ring(button, HudText.RingRole.Rest)
+	HudChips.focus(button, nil, true)
+	local tints: HudListRules.Tints =
+		{ hover = HudLook.number(Name.HighlightTransparency), press = HudLook.number(Name.SelectedFillTransparency) }
+	local function paint(interaction: ButtonRoles.Interaction)
+		button.BackgroundTransparency = HudListRules.look(HudNames.PickState.Rest, interaction, tints).tint
+	end
+	paint(ButtonRoles.Interaction.Idle)
 	local pad = HudLook.number(Name.ChipPaddingX) * scale
 	local half = MixConfig.Input.TouchTarget * scale * HALF
+	-- the row's width: the scroll's window (its bar's width taken off) less the rows' inset from the bar
+	local inner = scroll.AbsoluteWindowSize.X - HudLook.number(Name.Unit) * scale
 	for index, part in { TITLE, DETAIL } do
 		local text = label(
 			button,
@@ -121,10 +157,14 @@ local function newRow(
 		text.Position = UDim2.fromOffset(pad, (index - 1) * half)
 		text.Size = UDim2.new(1, -2 * pad, 0, half)
 		HudText.scale(text, scale)
-		HudText.text(text, if part == TITLE then item.title else item.detail or "")
+		HudText.text(text, if part == TITLE then titleIn(item.title, inner - 2 * pad, scale) else item.detail or "")
 	end
 	rows:add(button)
 	rows:add(button.Activated:Connect(pick))
+	rows:add(button:GetPropertyChangedSignal("GuiState"):Connect(function()
+		local now: ButtonRoles.Interaction? = INTERACTION[button.GuiState]
+		paint(if now ~= nil then now else ButtonRoles.Interaction.Idle)
+	end))
 end
 
 function MixPanelLists.new(scope: Scope.Scope, onPick: (string, string) -> ()): Lists

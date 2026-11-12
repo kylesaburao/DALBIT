@@ -3,16 +3,19 @@
 -- MixLayoutOverlays, MixLayoutFull, MixLayoutTabs and MixLayoutPlace): the layout's public types, the build context (the
 -- metrics at scale 1 and the entries in order) and the primitives that add one entry or one word. Pure numbers, no Roblox
 -- API; requires MixConfig, MixPanelFit (its Safe type) and MixPanelNames.
---   newCtx(display, fine, listDeck): Ctx        a context at scale 1 for one layout (fine: the touch fine tempo buttons)
+--   newCtx(display, fine, listDeck, measure?): Ctx   a context at scale 1 for one layout (fine: the touch fine tempo
+--                                               buttons; measure: the input's, every word's width)
 --   put(ctx, name, kind, x, y, w, h, extra?)    adds an entry; its parent is the panel unless extra says otherwise; a
 --                                               text's size follows extra.tone
 --   putWord(ctx, name, x, y, band, w, extra?)   a text row of one word, vertically centred in a band of height band from y
---   textWidth(m, text, size?), chipWidth(m, text)   a text's estimated width (at size px, default LabelTextSize); a
+--   textWidth(m, text, size?), chipWidth(m, text)   a text's width at scale 1 (at size px, default LabelTextSize): the
+--                                               measure's where the input gives one, so the words show whole at the
+--                                               panel's scale, else characters times size times TextAdvanceEstimate; a
 --                                               header button's (its word, the chip's side padding, never under a target)
 --   toneSize(m, tone)                           a text's px for its MixPanelNames.Tone (a Value ChipTextSize)
 --   deckName(id, part), channelName(id, part)   MixPanelNames' element names
--- Types: Rect, Rgb, Display, Input, Title, Entry, Colors, Result (MixPanelLayout's public ones), Metrics, Ctx, Extra,
--- Profile.
+-- Types: Rect, Rgb, Display, Input, Measure, Title, Entry, Colors, Result (MixPanelLayout's public ones), Metrics, Ctx,
+-- Extra, Profile.
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutCtx. Tested through tests/mix_panel_layout.luau.
 local MixConfig = require("./MixConfig")
 local MixPanelFit = require("./MixPanelFit")
@@ -34,6 +37,7 @@ export type Display = {
 	TrackPadding: number,
 	LabelTextSize: number,
 	ChipTextSize: number,
+	TargetSpacing: number,
 	Hairline: number,
 	TextAdvanceEstimate: number,
 	ReferenceHeight: number,
@@ -55,7 +59,11 @@ export type Input = {
 	hud: number?, -- the HUD scale (SettingsRules.scale): MixPanelFit's Kit sizes scale by it, nil for 1
 	padHints: boolean?, -- a gamepad's key hint row is kept clear over the full panel, as a keyboard's is (BC-DJ-19)
 	title: Title?, -- the header's title as shown (the bound venue's panel title); nil: the hall's Text[Element.Title]
+	measure: Measure?, -- every word's width; nil: TextAdvanceEstimate's
 }
+-- a word's width: the px at scale 1 a row needs for `words` (as shown) at text size `px` to show whole at every panel
+-- scale of 1 or more, measured by the caller (MixPanelText.rowWidth over HudFontMetrics, the HUD face's measured advances)
+export type Measure = (words: string, px: number) -> number
 -- the header's title: its words and their width at ChipTextSize, px at scale 1, measured by the caller (HudTypeRules.box
 -- over HudFontMetrics, the HUD face's measured advances); the full header's title row grows to it (MixLayoutFull)
 export type Title = { words: string, width: number }
@@ -94,9 +102,11 @@ export type Metrics = {
 	trackPad: number,
 	textSize: number,
 	valueSize: number,
+	targetSpacing: number,
 	hairline: number,
 	advance: number,
 	fine: boolean,
+	measure: Measure?,
 }
 export type Ctx = {
 	m: Metrics,
@@ -125,7 +135,12 @@ local INTERACTIVE = table.freeze({
 })
 
 local function textWidth(m: Metrics, text: string, size: number?): number
-	return math.ceil(#text * (if size ~= nil then size else m.textSize) * m.advance)
+	local px = if size ~= nil then size else m.textSize
+	local measure = m.measure
+	if measure ~= nil then
+		return math.ceil(measure(text, px))
+	end
+	return math.ceil(#text * px * m.advance)
 end
 
 -- A text's size in px at scale 1 for its tone (MixPanelNames.Tone): a Value's ChipTextSize, else LabelTextSize.
@@ -133,7 +148,7 @@ local function toneSize(m: Metrics, tone: string?): number
 	return if tone == Tone.Value then m.valueSize else m.textSize
 end
 
-local function newCtx(display: Display, fine: boolean, listDeck: string?): Ctx
+local function newCtx(display: Display, fine: boolean, listDeck: string?, measure: Measure?): Ctx
 	local touch = MixConfig.Input.TouchTarget
 	return {
 		m = {
@@ -147,9 +162,11 @@ local function newCtx(display: Display, fine: boolean, listDeck: string?): Ctx
 			trackPad = display.TrackPadding,
 			textSize = display.LabelTextSize,
 			valueSize = display.ChipTextSize,
+			targetSpacing = display.TargetSpacing,
 			hairline = display.Hairline,
 			advance = display.TextAdvanceEstimate,
 			fine = fine,
+			measure = measure,
 		},
 		entries = {},
 		order = {},

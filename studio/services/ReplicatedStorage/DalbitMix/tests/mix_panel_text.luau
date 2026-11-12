@@ -6,7 +6,8 @@
 -- scale, when a cut title doesn't end in HudTypeRules.Ellipsis or keeps part of a word, when a title that fits is
 -- changed, when the widest venue title no longer needs the cut (the test then proves nothing), when a venue's panel
 -- title laid out with its measure (text.width, as MixPanel.client passes it) doesn't show whole, when text.width leaves
--- words cut at some panel scale, or when an open layout (the one MixPanel.client builds hidden before the first take)
+-- words cut at some panel scale, when a label or value row (laid out with the measure) shows other than whole on its own
+-- tier, or when an open layout (the one MixPanel.client builds hidden before the first take)
 -- has no Panel of real size. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitMix/tests/mix_panel_text.luau kit studio/npc/tests/kit.luau
 -- (Kit's source and the stubs' host are its arguments, loaded by kit_arg.luau in studio/player/tests). It prints one
@@ -60,6 +61,7 @@ local CASES: { Case } = {
 	{ name = "667x375 PhoneCompact", w = 667, h = 375, kind = InputKind.Touch },
 	{ name = "1510x855 capture", w = 1510, h = 855, kind = InputKind.Mouse },
 	{ name = "1920x1080 pad", w = 1920, h = 1080, kind = InputKind.Gamepad },
+	{ name = "1115x658 capture 4", w = 1115, h = 658, kind = InputKind.Mouse },
 }
 local TABS = { Tab.DeckA, Tab.Mixer, Tab.DeckB }
 
@@ -72,6 +74,7 @@ local function layout(case: Case, tab: string, title: MixPanelLayout.Title?): Mi
 		tab = tab,
 		moreOpen = false,
 		title = title,
+		measure = MixPanelText.rowWidth, -- every word's width, as MixPanel.client passes it
 	})
 end
 
@@ -216,6 +219,32 @@ test("text.width: a row that wide, at any panel scale of 1 or more, shows its wo
 			end
 		end
 	end
+end)
+
+test("labels and values show whole on their own tier at every size: only titles are ever cut", function()
+	local seen = 0
+	for _, case in CASES do
+		for _, result in states(case) do
+			for name, entry in result.elements do
+				local words = entry.text
+				local title = string.match(name, DeckPart.TrackRow .. "$") ~= nil or name == Element.Title
+				if entry.kind == MixPanelNames.Kind.Text and words ~= nil and entry.tone ~= nil and not title then
+					local tier, shown = ROW_TEXT.fit(entry.tone, words, entry.rect.w, result.scale, pxOf)
+					local where = `{label(case, result)} {name}`
+					expect(
+						shown == words and tier == ROW_TEXT.tier(entry.tone),
+						`{where}: "{words}" shows as "{shown}"`
+					)
+					local widthOf = HudTypeRules.atScale(HudFontMetrics.width, result.scale)
+					local box = HudTypeRules.box(words, pxOf(tier), widthOf)
+					expect(box <= entry.rect.w, `{where}: "{words}" is {box} px in a {entry.rect.w} px row`)
+					seen += 1
+				end
+			end
+		end
+	end
+	expect(seen > 0, "no label or value rows laid out")
+	-- failure caught: BPM and SONG cut to "BP..." and "SON..." (capture run 4), a readout stepped down a tier
 end)
 
 test("an open layout has a Panel of real size at every case (the board built hidden before the first take)", function()
