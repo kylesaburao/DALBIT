@@ -23,6 +23,11 @@ tells you to reach a safe point and update the file; a new builder then takes yo
    sections 1 to 4, 17 and the sections your task touches; never the whole file (CLAUDE.md). Offline work needs none.
 
 **How you work**
+- **Fable designs, Opus builds** (the user, 2026-11-12: "Do not make the actual detail build out on fable. Keep fable for
+  the design work which is what I requested. The implementation and build is opus"). Whatever your own model, every
+  `implementer`, `moonlight-writer` and building or code helper you start runs on Opus: pass `model: "opus"`. Fable is
+  for design work only (surveys, plans, design questions, design review); Sonnet stays for playtests, studio reads and
+  judges.
 - You orchestrate; keep your own context lean. Delegate with the Agent tool:
   - every code change to a new `implementer` subagent, one per sub-task, briefed with the scope, worktree and
     branch, the files it owns and the contract;
