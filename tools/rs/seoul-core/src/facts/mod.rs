@@ -18,7 +18,7 @@ pub mod tower_key;
 pub mod truss;
 pub mod zones;
 
-pub use envelope::{EnvelopeRole, RoofEnvelope, ShoePair};
+pub use envelope::{EnvelopeRole, RoofEnvelope, RoofEnvelopes, ShellTile, ShoePair};
 pub use member::RoofTower;
 pub use mouth::{EndFrame, EndSide, MouthPlan, Plane, StationJoint};
 pub use outline::{LineBand, RoofEdge, RoofReturn};
