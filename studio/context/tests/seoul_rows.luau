@@ -9,10 +9,12 @@
 -- a stand-in Walls), the haze, both sign styles, the interior and the tablet place and seat; the parenting; the yields
 -- (one per Root.chunk writes, counted across models, against a small chunk); that Parts rows with a non-positive size
 -- still build, that size at SeoulRowsRead.PartSize.Least, with one warning naming SeoulRows, the count and the first
--- row; that a nonatomic model streams Nonatomic; and that bad rows (an index, a shape, a finish, a tone, a Strings
--- index, a boolean, a face, a beam's attachment or transparency, a gate's width of 0, a gate with no Walls, an unknown
--- attribute kind, an attribute row shorter or longer than its kind's width, a Color3 cell past Rgb.Most or not whole)
--- error naming SeoulRows and the row, building nothing.
+-- row; that a nonatomic model streams Nonatomic; that a 17-cell Models row's world pivot decodes by the same
+-- composition into the read record and the built model's WorldPivot, while 10 and 11-cell rows set none; and that bad
+-- rows (an index, a shape, a finish, a tone, a Strings index, a boolean, a face, a beam's attachment or transparency, a
+-- gate's width of 0, a gate with no Walls, an unknown attribute kind, an attribute row shorter or longer than its
+-- kind's width, a Color3 cell past Rgb.Most or not whole, a Models row wider than 11 cells but not 17) error naming
+-- SeoulRows and the row, building nothing.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_rows.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau
 -- Prints PASS or FAIL per check, then "ALL PASS" or the failures; errors on a failure.
@@ -581,6 +583,72 @@ do
 	)
 end
 
+-- a Models row's world pivot (rows.md "Encoding"): a 17-cell row decodes its ModelTail cells by the rows' composition
+-- into the ModelRow's worldPivot and the built model's WorldPivot; a 10-cell and an 11-cell row set none
+local WORLD_AT: { number } = { -7, 12, 4, 135, 25, -15 }
+-- a ModelLevelOfDetail item name, as seoul-core writes one into an 11-cell row
+local DETAIL = "Disabled"
+local function pivotSet(): Set
+	local T = R.ModelTail
+	local plain = row(K.Models, { name = s("Plain"), stream = s(ST.Atomic) })
+	local detailed = row(K.Models, { name = s("Detailed"), stream = s(ST.Atomic) })
+	detailed[T.levelOfDetail] = s(DETAIL)
+	local leaf = row(K.Models, { name = s("Leaf"), stream = s(ST.Atomic) })
+	leaf[T.levelOfDetail] = R.NoString
+	for i, v in WORLD_AT do
+		leaf[T.worldPivot + i - 1] = v
+	end
+	local t: Set = {}
+	t[K.Models] = { plain, detailed, leaf }
+	t[K.Parts] = {
+		part(P.Box, { cx = 1, sx = 1, sy = 1, sz = 1, model = 1 }, STONE, ""),
+		part(P.Box, { cx = 2, sx = 1, sy = 1, sz = 1, model = 2 }, STONE, ""),
+		part(P.Box, { cx = 3, sx = 1, sy = 1, sz = 1, yaw = 30, model = 3 }, STONE, ""),
+	}
+	t[K.Strings] = strings
+	return t
+end
+local function worldMatches(cf): boolean
+	local p = WORLD_AT
+	return cf ~= nil and vnear(cf.Position, p[1], Z + p[3], -p[2]) and axesMatch(cf, p[4], p[5], p[6])
+end
+do
+	local t = pivotSet()
+	local widths = {}
+	for i, m in t[K.Models] :: { { number } } do
+		widths[i] = #m
+	end
+	local read = SeoulRowsRead.read(t, kit, SeoulPlan)
+	local plain, detailed, leaf = read.models[1], read.models[2], read.models[3]
+	check(
+		widths[1] == C.Models.proll
+			and widths[2] == R.ModelTail.levelOfDetail
+			and widths[3] == R.ModelTail.worldPivot - 1 + R.PivotLength,
+		`the rows are 10, 11 and 17 cells ({widths[1]}, {widths[2]}, {widths[3]})`
+	)
+	check(worldMatches(leaf.worldPivot), "a 17-cell Models row's world pivot decodes by the rows' composition")
+	check(plain.worldPivot == nil and detailed.worldPivot == nil, "10 and 11-cell Models rows have no world pivot")
+	check(
+		plain.name == "Plain" and detailed.name == "Detailed" and leaf.name == "Leaf" and leaf.pivotAttr == "",
+		"10, 11 and 17-cell Models rows read their columns alike"
+	)
+	local target = Mock.new("Model")
+	SeoulRows.build(target, t, SeoulPlan, kit)
+	local built = {
+		plain = target:FindFirstChild("Plain"),
+		detailed = target:FindFirstChild("Detailed"),
+		leaf = target:FindFirstChild("Leaf"),
+	}
+	check(built.leaf ~= nil and worldMatches(built.leaf.WorldPivot), "a world pivot is the built model's WorldPivot")
+	check(
+		built.plain ~= nil
+			and built.detailed ~= nil
+			and built.plain.WorldPivot == nil
+			and built.detailed.WorldPivot == nil,
+		"10 and 11-cell Models rows leave WorldPivot unset"
+	)
+end
+
 -- ---------------------------------------------------------------- bad rows
 -- a base set changed by edit
 local function failsAfter(what: string, edit: (Set) -> ())
@@ -626,6 +694,17 @@ failsAfter("a Color3 attribute row a cell short", function(t: Set)
 end)
 failsAfter("a Color3 cell past Rgb.Most", function(t: Set)
 	lastRow(t, K.ModelAttrs)[C.ModelAttrs.value] = R.Rgb.Most + 1
+end)
+failsAfter("a Models row a cell past levelOfDetail", function(t: Set)
+	local m = (t[K.Models] :: { { number } })[1]
+	table.insert(m, R.NoString)
+	table.insert(m, 0)
+end)
+failsAfter("a Models row a cell short of its world pivot", function(t: Set)
+	local m = (t[K.Models] :: { { number } })[1]
+	for _ = 1, R.ModelTail.worldPivot + R.PivotLength - 2 - #m do
+		table.insert(m, 0)
+	end
 end)
 failsAfter("a Color3 cell that isn't whole", function(t: Set)
 	lastRow(t, K.PartAttrs)[C.PartAttrs.value + 1] = 0.5
