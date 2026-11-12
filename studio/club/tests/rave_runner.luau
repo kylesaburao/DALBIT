@@ -14,7 +14,7 @@
 --   the player DJ's deck on air (a stand-in for DalbitPlayer's MixOnAir, brief 61 item 146): RaveRig asks it for
 --     ECLIPSE's zone; a source that gives the house writes exactly what no source does; with a deck on air RigClub reads
 --     the deck's track and publishes the deck for ClubRig (ClubAir: the analyzer's wire and its mapped drops), and off air
---     hands both back; ClubAir.clear restores the wire; the beat clock's floor and the cones' flash gap scale with the
+--     hands both back; ClubAir.clear, and the session's stop, restore the wire; the beat clock's floor and the cones' flash gap scale with the
 --     music's speed above 1 (RaveRigBeat.tick, RaveRigCones.fastest) and stay as they are at speed 1 or none.
 -- Run from the repo root (a part of the set rave.luau's header names; rave.sh passes the sources):
 --     sh studio/club/tests/rave_runner.sh
@@ -540,6 +540,12 @@ test("on air: RigClub follows the deck and publishes it for ClubRig, and hands b
 	clubAir(w).clear(w.scripts.ClubRig, w.music)
 	truthy(airValue(w) == nil, "clear destroys the published value")
 	truthy(data[wireOf(w)].props.SourceInstance == w.music, "clear hands the analyzer back")
+	mock.play(w, FROM + 182, 2)
+	truthy(airValue(w) ~= nil and data[wireOf(w)].props.SourceInstance == deck, "on air again")
+	untag(w, w.rig)
+	truthy(VenueShows.of(VenueNames.Default) == nil, "ECLIPSE's session stopped")
+	truthy(airValue(w) == nil, "the session's stop destroys the published value")
+	truthy(data[wireOf(w)].props.SourceInstance == w.music, "and hands the analyzer back")
 end)
 
 test("on air: ClubRig's mapped drops follow the deck while the set's player stands stopped", function()
