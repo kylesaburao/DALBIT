@@ -86,3 +86,4 @@
 {"id":"b6:96","writer":"b6","seq":96,"t":"2026-11-12T02:42:27.362Z","task":"brief64:wave2","kind":"step","stage":"stacking","n":2,"total":6}
 {"id":"b6:97","writer":"b6","seq":97,"t":"2026-11-12T02:43:15.046Z","task":"brief64:wave2","kind":"step","stage":"stacking","n":3,"total":6}
 {"id":"b6:98","writer":"b6","seq":98,"t":"2026-11-12T02:43:45.461Z","task":"brief64:l4","kind":"done","result":"pass","sha":"5c1b71d36"}
+{"id":"b6:99","writer":"b6","seq":99,"t":"2026-11-12T02:44:46.428Z","task":"brief64:wave2","kind":"step","stage":"stacking","n":4,"total":6}
