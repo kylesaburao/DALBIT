@@ -47,6 +47,8 @@ const PATH_ROOT: &str = "Workspace.DalbitSeoul.Towers";
 /// The hall's element block and the heads' face (`towers.<tower>.lobby.1.4.0`).
 const HALL: u32 = 1;
 const HEADS: u32 = 4;
+/// The hall's lift lobby's face (`towers.<tower>.lobby.1.2.0`).
+const HALL_LIFT: u32 = 2;
 
 /// The checkout's root.
 fn repo() -> std::path::PathBuf {
@@ -123,6 +125,31 @@ fn towers() -> &'static BTreeMap<TowerKey, (Built, Ground)> {
 /// The tower's ground level.
 fn ground(tower: TowerKey) -> &'static Ground {
     &towers()[&tower].1
+}
+
+/// The towers' ground levels placed as the run places them (`run::place`: each on its slid pad, its yaw the pad's
+/// bearing, off the output lattice where the lobbies' turns are on it), made once.
+fn run_grounds() -> &'static BTreeMap<TowerKey, Ground> {
+    static ALL: OnceLock<BTreeMap<TowerKey, Ground>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        let rule = storey();
+        let lobby = game_park_support::values().lobby;
+        let cx = seoul_towers::context::TowerContext::load(&repo()).unwrap();
+        let forms = seoul_facades::run::place::forms(&cx).unwrap();
+        TowerKey::ALL
+            .into_iter()
+            .map(|tower| {
+                let b = built(tower);
+                let place = seoul_facades::run::place::placement(tower, &forms[&tower].form);
+                let inputs = Inputs {
+                    places: &places()[&tower],
+                    lobby: &lobby,
+                    storey: &rule,
+                };
+                (tower, layout(&b.t, &b.bay, &place, &inputs).unwrap())
+            })
+            .collect()
+    })
 }
 
 /// A plan polygon's area.
@@ -527,8 +554,10 @@ fn the_junction_prism_is_gusts_one_warm_storey() {
 
 /// No two of a tower's ground rows of differing looks share a face plane (`towers.coplanar` over them): the leg stops'
 /// floors reach a set under the lift lobby's feet and their sills end a set under the floor's top, and the heads' guard
-/// glass stands a set in from its rail's face, stops a set short of its rail's ends and stands a set over the floor (brief 64 item 28, the director's ruling 4). Catches a ground placement rule that puts
-/// a face in another finish's plane.
+/// glass stands a set in from its rail's face, stops a set short of its rail's ends and stands a set over the floor (brief 64 item 28, the director's ruling 4); the street lobby's feet start a set
+/// over its floor's foot and its sills end a set under its top, so the floor, laid on the tower's yaw, never shares a
+/// plane with the lobby, turned by its lattice turn. Each tower placed as the fixtures and as the run place it (the
+/// run's yaw is off the lattice). Catches a ground placement rule that puts a face in another finish's plane.
 #[test]
 fn no_ground_rows_share_a_face_plane_across_looks() {
     let kit = Kit::load(&repo()).unwrap();
@@ -536,8 +565,10 @@ fn no_ground_rows_share_a_face_plane_across_looks() {
     let look = |key: &FinishKey| looks.look(key);
     let tol = Values::load(&kit).unwrap().coplanar_tol;
     let set = game_park_support::values().lobby.set;
-    for tower in TowerKey::ALL {
-        let g = ground(tower);
+    let placed = TowerKey::ALL
+        .into_iter()
+        .flat_map(|tower| [(tower, ground(tower)), (tower, &run_grounds()[&tower])]);
+    for (tower, g) in placed {
         let owned: Vec<(ElementId, Vec<PartRow>)> = g
             .out
             .rows
@@ -777,7 +808,22 @@ fn each_rows_local_fields_are_todays() {
     }
 }
 
-/// NEEDLE's yaw is a whole number of quarter turns: its lift rows and `LiftLobby` parts are today's, bit for bit.
+/// Today's row of the street lobby's `LiftLobby` as the hall sets it in its floor: a row wholly in the floor ends a set
+/// under its top, and a row whose foot is the floor's foot starts a set over it (the floor the lobby's car slab deep).
+fn in_street_floor(centre: &mut Vec3, size: &mut Vec3) {
+    let v = game_park_support::values().lobby;
+    if centre.z + size.z / 2.0 <= NEAR {
+        size.z -= v.set;
+        centre.z -= v.set / 2.0;
+    }
+    if (centre.z - size.z / 2.0 + v.car_slab).abs() <= NEAR {
+        size.z -= v.set;
+        centre.z += v.set / 2.0;
+    }
+}
+
+/// NEEDLE's yaw is a whole number of quarter turns: its lift rows and `LiftLobby` parts are today's, bit for bit, but
+/// for the street lobby's rows set in the hall's floor ([`in_street_floor`]).
 #[test]
 fn needles_lift_rows_and_lobbies_are_todays() {
     let g = ground(TowerKey::Needle);
@@ -806,8 +852,12 @@ fn needles_lift_rows_and_lobbies_are_todays() {
         assert_eq!(id.to_string(), w["element"].as_str().unwrap());
         assert_eq!(r.name, w["name"].as_str());
         assert_eq!(r.part.finish.to_string(), w["finish"].as_str().unwrap());
-        assert_eq!(r.part.centre, v3(&w["centre"]), "{id} {:?}", r.name);
-        assert_eq!(r.part.size, v3(&w["size"]), "{id} {:?}", r.name);
+        let (mut centre, mut size) = (v3(&w["centre"]), v3(&w["size"]));
+        if *id == ElementId::new(TowerKey::Needle, ElementKind::Lobby, HALL, HALL_LIFT, 0) {
+            in_street_floor(&mut centre, &mut size);
+        }
+        assert_eq!(r.part.centre, centre, "{id} {:?}", r.name);
+        assert_eq!(r.part.size, size, "{id} {:?}", r.name);
         let [yaw, pitch, roll] = r.part.angles;
         assert_eq!(Vec3::new(yaw, pitch, roll), v3(&w["angles"]), "{id} {:?}", r.name);
     }

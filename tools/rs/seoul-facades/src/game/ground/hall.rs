@@ -1,7 +1,9 @@
 //! The lobby hall (the plan's section 8 items 1 and 7), fresh and minimal: inside block 0's glass a floor at the street
 //! (open over the below-street heads and round the lift shafts), under the collar's slab, which is its ceiling; the core
 //! bank's `LiftLobby` (the house lift lobby, [`super::stops::lay_lobby`]) in its core, the house's core walls round it
-//! from the floor to the slab, open at its mouth ([`super::stops::core`], in the `Lobby` Model); and the heads Below lands in the hall,
+//! from the floor to the slab, open at its mouth ([`super::stops::core`], in the `Lobby` Model), its feet reaching into
+//! the floor a set short of its foot and its sills a set under its top ([`off_foot`], [`in_floor`]); and the heads Below
+//! lands in the hall,
 //! under `Lobby.Heads` at today's places ([`super::places`]): a guard round the stair's opening but over the edge it
 //! arrives at, and the service lift's shaft walled to the slab but for its door. Today's places reach past the study's
 //! junction-bay glass, so each heads wall stops at the glass ([`Pane`]): its footprint is cut at the back of the glass's
@@ -17,6 +19,7 @@ use super::stops::{self, F_CORE, LOBBY, Place, Stop};
 use super::{Acc, Ctx, M_CORE, M_HEADS, M_LIFT, M_LOBBY, M_SHELL, SOLID, Walk};
 use crate::Result;
 use crate::game::fitout;
+use crate::game::park::lobby::{in_floor, off_foot};
 use crate::lower::limits::{EPS, PANEL_DEPTH};
 use crate::lower::solid::Plane;
 use crate::names::{ElementKind, Helper, Mat};
@@ -275,6 +278,10 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, core: Place, h: &P
     let lift = ctx.id(ElementKind::Lobby, B_HALL, F_LIFT);
     acc.model(lift, &[M_LOBBY, M_LIFT]);
     let laid = stops::lay_lobby(ctx, acc, lift, stops::turned(ctx, core), 0.0, (site, false))?;
+    for r in acc.g.out.rows.get_mut(&lift).into_iter().flatten() {
+        in_floor(&mut r.part, 0.0, ctx.lobby.set);
+        off_foot(&mut r.part, -floor_t, ctx.lobby.set);
+    }
     let stop = Stop {
         floor: LOBBY,
         wall: None,
