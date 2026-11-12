@@ -6,7 +6,7 @@
 //!   part's plan centre inside a tower's hall (`hall.outline`), and a Site part's walkable top over each of the corner
 //!   holes of `docs/reviews/64-towers-review.md` finding 2 (the review's twelve centroids, in its raster band); printed
 //!   beside:
-//!   the per-element diff against the committed page (`seoul_site::diff`, with the Stage B footprints' case), each
+//!   the per-element diff against the held Python page (`seoul_site::diff`, with the Stage B footprints' case), each
 //!   apron's part count, the page's parts in each hall and in each tower's grade parts, and the diff's changes within
 //!   SETBACK of each footprint.
 //!
@@ -36,7 +36,7 @@ use seoul_site::facts::FillFacts;
 use seoul_site::fills::apron;
 use seoul_site::inputs::towers_facts::{TowersFacts, from_repo};
 use seoul_site::names::ids::RAMP;
-use seoul_site::oracle::{PAGES, SECTION, key_of};
+use seoul_site::oracle::{PAGES, SECTION, key_of, stage_a_section};
 use seoul_site::primaries::footprint::cut::inside;
 use seoul_site::primaries::footprint::facades::footprint_of;
 use seoul_site::section::page::{page, write};
@@ -175,7 +175,7 @@ fn the_stage_b_build_passes_its_checks_clears_the_halls_and_fills_the_corners() 
     for line in r.lines() {
         println!("{line}");
     }
-    let committed = read_section(&repo.join(PAGES), SECTION).unwrap();
+    let committed = stage_a_section(&repo).unwrap();
     let built = built_page();
     let ramp = b
         .view

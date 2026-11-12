@@ -97,13 +97,16 @@ fn diffs(want: &PageOracle, got: &PageOracle) -> BTreeMap<Key, KeyDiff> {
         .collect()
 }
 
-/// The page of `build` written under `dir` and decoded, with the committed page.
+/// The page of `build` written under `dir` and decoded, with the held Python page.
 fn both(build: &SiteBuild, dir: &str) -> (PageOracle, PageOracle) {
     let repo = site_run::repo();
     let p = page(build, &Finishes::load(&repo).unwrap()).unwrap();
     let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(dir);
     write(&root.join(PAGES), &p).unwrap();
-    (PageOracle::load(&repo).unwrap(), PageOracle::load(&root).unwrap())
+    (
+        PageOracle::load(&repo).unwrap(),
+        PageOracle::read(&root.join(PAGES)).unwrap(),
+    )
 }
 
 /// The tables after the rows and the Pieces are the page's; the written page keys every part.

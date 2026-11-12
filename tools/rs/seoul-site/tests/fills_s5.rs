@@ -1,4 +1,4 @@
-//! Package S5's fills against the committed Site page (`seoul_site::oracle`): the forecourt strips, the exits, the
+//! Package S5's fills against the held Python Site page (`seoul_site::oracle`): the forecourt strips, the exits, the
 //! walks, the face kerbs and the footpath groups, built on the repo's SiteView (`support/site_view.rs`) and Kit, their
 //! parts keyed by their own Meta and family and compared key by key as multisets at page precision. Prints each key's
 //! counts and any difference (`cargo test -p seoul-site --test fills_s5 -- --nocapture`).

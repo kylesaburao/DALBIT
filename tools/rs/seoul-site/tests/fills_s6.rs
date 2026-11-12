@@ -1,4 +1,4 @@
-//! Package S6's fills and pieces against the committed Site page (`seoul_site::oracle`), on the real repo's SiteView
+//! Package S6's fills and pieces against the held Python Site page (`seoul_site::oracle`), on the real repo's SiteView
 //! (`support/site_view.rs`): the yard and its booth, both service heads (their pavilions, door leaves, paths and pads),
 //! the kerbs with the ramp's rail, the goods lift's landing, the heads' gates, lights and signs, and the yard's and the
 //! ring's pieces in page order, compared key by key as multisets at page precision. Prints each key's counts
@@ -31,14 +31,12 @@ use seoul_site::fills::service_head::{HeadKit, head_out};
 use seoul_site::fills::yard::yard_out;
 use seoul_site::names::ids::{GOODS_LIFT, HEADS, MAIN, NE_STAIR};
 use seoul_site::names::rows::{house_source, role};
-use seoul_site::oracle::{OracleKey, OracleRow, PageOracle, compare, family_of};
+use seoul_site::oracle::{OracleKey, OracleRow, PageOracle, STAGE_A_PAGE, compare, family_of};
 use seoul_site::pieces::ring_furniture::ring_out;
 use seoul_site::primaries::view::{SiteView, grow_rect};
 
 /// The page's places: a piece compares at this.
 const PAGE_DIGITS: i32 = 3;
-/// The committed Site page.
-const PAGE: &str = "studio/context/SeoulPlanSite.luau";
 /// The page's Gates key.
 const GATES: &str = "Gates";
 /// The page's Lights key.
@@ -176,12 +174,12 @@ fn gate_numbers(e: &ElementOut<FillFacts>) -> Vec<Vec<f64>> {
         .collect()
 }
 
-/// The committed page's gate rows' numbers (hx .. open_yaw), in head order.
+/// The held Python page's gate rows' numbers (hx .. open_yaw), in head order.
 fn page_gates() -> Vec<Vec<f64>> {
     page_rows(GATES).iter().map(|r| r[1..8].to_vec()).collect()
 }
 
-/// How far the committed page's NE stair head stands from the one built on Below's committed opening: the page's
+/// How far the held Python page's NE stair head stands from the one built on Below's committed opening: the page's
 /// gate hinge less the built one's. The page's head was built on an opening 2 west and 1 south of Below's committed
 /// one (b5), an input cause.
 fn ne_shift(v: &SiteView, o: &PageOracle) -> [f64; 2] {
@@ -312,9 +310,9 @@ fn the_yards_and_the_rings_pieces_follow_each_other_on_the_page() {
     assert_eq!(run, mine.as_slice());
 }
 
-/// The committed page's numeric rows under `k`.
+/// The held Python page's numeric rows under `k`.
 fn page_rows(k: &str) -> Vec<Vec<f64>> {
-    let page = luaupage::read_page_file(&site_view::repo().join(PAGE)).unwrap();
+    let page = luaupage::read_page_file(&site_view::repo().join(STAGE_A_PAGE)).unwrap();
     let v = page.ret.as_map().and_then(|m| m.get(k)).unwrap();
     v.to_rows()
         .unwrap()

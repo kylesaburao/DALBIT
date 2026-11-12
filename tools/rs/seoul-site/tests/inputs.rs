@@ -2,7 +2,7 @@
 //! source item made as the binary makes it, each build run on those inputs.
 //! - district: DistrictPlan's values as the page writes them, the boulevard walks' ends on their BLOCKS rows, and
 //!   the invariant that the bounds plus `reach` are the plates' east edge, where the east run starts;
-//! - district block: the committed Site page's District as written, and the archive's drum and root agreeing with it;
+//! - district block: the held Python Site page's District as written, and the archive's drum and root agreeing with it;
 //! - openings: Below's four, with their doors and spans;
 //! - archive: the root, drum, columns (CCW), footings, twelve exits, the ground's objects, and the entrance on
 //!   SeoulPlan.luau's `Root.landmarks`.
@@ -27,6 +27,7 @@ use seoul_site::facts::{Face, PlateOpening};
 use seoul_site::inputs::district::plates;
 use seoul_site::inputs::{archive, district, district_block, openings};
 use seoul_site::names::ids::{self, PAGE_BELOW, PAGE_DISTRICT, PAGE_SITE};
+use seoul_site::oracle;
 
 /// The committed pages' folder under the repo.
 const PAGES: &str = "studio/context";
@@ -35,9 +36,14 @@ fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
 }
 
-/// Page `name`'s source item, its module `module` and the modules it requires.
+/// Page `name`'s source item, its module `module` and the modules it requires; the Site page is the held Python one
+/// (`oracle::stage_a_texts`), as the run reads it.
 fn page(name: &str, module: &str) -> SourceItem {
-    let texts = PageTexts::read_module(&repo().join(PAGES), module).unwrap();
+    let texts = if name == PAGE_SITE {
+        oracle::stage_a_texts(&repo()).unwrap()
+    } else {
+        PageTexts::read_module(&repo().join(PAGES), module).unwrap()
+    };
     texts.source_as(ids::page_source(name).unwrap()).unwrap()
 }
 

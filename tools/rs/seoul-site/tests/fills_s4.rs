@@ -1,4 +1,4 @@
-//! Package S4's fills against the committed Site page (`seoul_site::oracle`) on the real repo's [`SiteView`] (S3's
+//! Package S4's fills against the held Python Site page (`seoul_site::oracle`) on the real repo's [`SiteView`] (S3's
 //! shared test view): the plaza's five courses, the entry's five parts and its bollards, and the lawn. Each built
 //! element is compacted as its node compacts it (`Out::finish`, seoul-core's per-element compaction), each part keyed by its own Meta
 //! and model family, and compared per key as a multiset at page precision, with the totem's signs. The entry is exact.

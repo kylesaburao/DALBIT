@@ -51,15 +51,16 @@ pub fn build_stage_b() -> &'static SiteBuild {
     })
 }
 
-/// The page's north-east stair opening as the committed Site page was laid on it (rust-site.md section 9: 2 west and
+/// The page's north-east stair opening as the held Python Site page was laid on it (rust-site.md section 9: 2 west and
 /// 1 south of Below's, the door span 1 lower), replacing Below's in its `PlateOpenings` text.
 pub const PAGE_NE_STAIR: (&str, &str) = (
     "x0 = 1859,\n\t\t\ty0 = 12.583,\n\t\t\tx1 = 1890,\n\t\t\ty1 = 34.583,\n\t\t\tname = \"North-east service stair\",\n\t\t\tdoor = \"W\",\n\t\t\tdoor_from = 24.583,\n\t\t\tdoor_to = 32.583,",
     "x0 = 1857,\n\t\t\ty0 = 11.583,\n\t\t\tx1 = 1888,\n\t\t\ty1 = 33.583,\n\t\t\tname = \"North-east service stair\",\n\t\t\tdoor = \"W\",\n\t\t\tdoor_from = 23.583,\n\t\t\tdoor_to = 31.583,",
 );
 
-/// The repo's Site built once on the page's north-east stair ([`PAGE_NE_STAIR`]): the committed pages copied under the
-/// test's target folder with Below's opening replaced, the run's page items read there.
+/// The repo's Site built once on the page's north-east stair ([`PAGE_NE_STAIR`]): Below's and DistrictPlan's committed
+/// pages copied under the test's target folder with Below's opening replaced, the run's page items read there (the
+/// Site page's is the held Python page wherever the pages are).
 pub fn build_on_page_stair() -> &'static SiteBuild {
     use seoul_site::oracle::PAGES;
     static BUILD: OnceLock<SiteBuild> = OnceLock::new();
@@ -69,7 +70,7 @@ pub fn build_on_page_stair() -> &'static SiteBuild {
         std::fs::create_dir_all(&to).unwrap();
         for entry in std::fs::read_dir(&from).unwrap() {
             let name = entry.unwrap().file_name().to_string_lossy().into_owned();
-            let ours = ["SeoulPlanBelow", "SeoulPlanSite", "DistrictPlan"]
+            let ours = ["SeoulPlanBelow", "DistrictPlan"]
                 .iter()
                 .any(|m| name.starts_with(m) && name.ends_with(".luau"));
             if ours {

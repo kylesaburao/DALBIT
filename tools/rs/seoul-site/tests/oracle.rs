@@ -1,4 +1,4 @@
-//! The page oracle on the committed Site page: every part is keyed by its Meta and a family `Fam` names, the keys'
+//! The page oracle on the held Python Site page: every part is keyed by its Meta and a family `Fam` names, the keys'
 //! sourceIds and components are the Site's (`house.site.<role>.001` with a role the table names, or an exit route),
 //! the Pieces are in `PieceKinds`, and the comparison is a multiset's. Prints its counts (`cargo test -p seoul-site
 //! --test oracle -- --nocapture`).

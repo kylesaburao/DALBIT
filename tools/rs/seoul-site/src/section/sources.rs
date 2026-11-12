@@ -1,8 +1,9 @@
 //! What the Site's run reads from the repo ([`RepoInputs`]), and each graph source item a layer's nodes declare
 //! resolved by its id's namespace ([`RepoInputs::resolve`]): an earlier layer's node output (its id text, under its
-//! output hash), a committed page (`page.<Name>`), an archive object, a scene constant, a datum item, a finish swatch
-//! (`kit.Palette.<entry>`, `kit.<table>.Finish.<entry>`, `context.Finish.<entry>`), a Kit number (`kit.<path>`) or b6's
-//! Towers facts (`facts.towers`, read once at load).
+//! output hash), a committed page (`page.<Name>`; `page.Site` is the held Python page, `oracle::STAGE_A_PAGE`), an
+//! archive object, a scene constant, a datum item, a finish swatch (`kit.Palette.<entry>`,
+//! `kit.<table>.Finish.<entry>`, `context.Finish.<entry>`), a Kit number (`kit.<path>`) or b6's Towers facts
+//! (`facts.towers`, read once at load).
 //! The register plans name which items each node reads; this gives their values, so no value is copied.
 
 use std::collections::BTreeMap;
@@ -26,7 +27,7 @@ use seoul_towers::context::TowerContext;
 use crate::error::SiteError;
 use crate::inputs::towers_facts::{self, FACTS_SOURCE, TowersFacts};
 use crate::names::ids::{PAGE_BELOW, PAGE_DISTRICT, PAGE_SITE};
-use crate::oracle::PAGES;
+use crate::oracle::{self, PAGES};
 use crate::primaries::footprint::FootprintSource;
 
 /// Separates a source id's segments.
@@ -116,6 +117,8 @@ impl RepoInputs {
             .ok_or_else(|| SiteError::Name(format!("source {text} has no namespace")))?;
         let unknown = || SiteError::Name(format!("the Site's run has no value for source {text}"));
         match space {
+            // The Site page is held: the Python's ([`crate::oracle::STAGE_A_PAGE`]), never the page a run wrote.
+            PAGE_SOURCE if rest == PAGE_SITE => Ok(oracle::stage_a_texts(&self.root)?.source_as(id.clone())?),
             PAGE_SOURCE => {
                 let module = page_module(rest).ok_or_else(unknown)?;
                 let texts = PageTexts::read_module(&self.pages, &module)?;

@@ -1,10 +1,11 @@
 //! Package S10's ground east (`primaries::frame::east`, `fills::lawn::ground`) on the real repo's [`SiteView`] (S3's
-//! shared test view) on the Stage B footprints (S7's `facades::footprint_of`: b6's hull and `gradeParts` with the
-//! hall, cut outside the drum's line), with no Site build: the run east follows NEEDLE's footprint by `g_plate_east`'s rule; the Site's own ground and DistrictPlan's
-//! run east tile it, meeting with no gap; the plate clears every grade part, column and opening by `JOINT`, stands
-//! inside the grounds from the plate's underside to its top, and closes every point of its own ground outside them
-//! from below (`site.cut_closed_below`'s rule: within a joint and a half of a base); NEEDLE's fin feet stand on it.
-//! On the Stage A footprints the district's run east is the whole run, so the Site lays none.
+//! shared test view) on the Stage B footprints (S7's `facades::footprint_of`: b6's hull and `gradeParts` with the hall,
+//! cut outside the drum's line), with no Site build: the run east follows NEEDLE's footprint by `g_plate_east`'s rule;
+//! the Site's own ground and DistrictPlan's run east tile it, meeting with no gap; the plate clears every grade part,
+//! column and opening by `JOINT`, stands inside the grounds from the plate's underside to its top, and closes every
+//! point of its own ground outside them from below (`site.cut_closed_below`'s rule: within a joint and a half of a
+//! base); NEEDLE's fin feet stand on it. On the Stage A footprints the district's run east is the whole run, so the
+//! Site lays none.
 //!
 //! `cargo test -p seoul-site --test ground_east -- --nocapture` prints the run and the slabs' count.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::float_cmp)]

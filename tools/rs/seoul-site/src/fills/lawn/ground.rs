@@ -28,12 +28,14 @@ pub const GROUND_PLACEMENT: &str = "ground_east";
 /// colour, is no finish key the Site can write; Concrete here, its faces almost all under the lawn).
 pub const F_GROUND: &str = look::F_YARD_BED;
 
-/// What the plate leaves open, ungrown: the towers' grade parts, the portal columns, and Below's openings (the ramp,
-/// the shafts) and the heads' boxes.
+/// What the plate leaves open, ungrown: the towers' grade parts (`foundation_parts`, each footprint's `parts`: the
+/// exact cut, so the plate runs on under the apron, which stands above its top), the portal columns, and Below's
+/// openings (the ramp, the shafts) and the heads' boxes.
 #[must_use]
 pub fn keep_off(s: &SiteView) -> Vec<Vec<Vec2>> {
-    s.solid_parts
+    s.foundation_parts
         .iter()
+        .flatten()
         .chain(&s.columns)
         .cloned()
         .chain(s.block_boxes.iter().map(rect_poly))
