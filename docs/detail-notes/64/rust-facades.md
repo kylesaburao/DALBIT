@@ -410,36 +410,27 @@ change). Tests to update: `seoul_core`, `seoul_build5o`, `seoul_graft`, `seoul_f
 ## 11. Part counts (call 6)
 
 *Measured* except the rows marked estimate. The study rows come from the study's primitive counts with section 5's rules
-(b6's helpers' node harness and export tallies); the lit rooms and the glass backing were measured on the export; the
-comparison with today, class by class, is b6's helper's report `scratchpad/b6/count-compare.md` (session scratchpad;
-its findings are summarized here).
+and the user's ring route (brief 64 item 24, "Hybrid plates": eaves as face plates, lips, rails and closures one solid
+each; L1's sweep over every ring the study draws: worst miss 0.1 stud, worst poke-out 0.77); the lit rooms and backings
+from L3 on the revised spec; the comparison with today, class by class, was b6's helper's count report.
 
 | Rows | GUST | NEEDLE | SKY GATE | Basis |
 |---|---|---|---|---|
-| Study boxes | 5,772 | 7,942 | 4,094 (tower 3,219, park 875) | exact |
-| Study rings (flat eave 2, lifted eave 3, lip, rail, band 1) | 6,132 | 1,700 | 1,308 | exact |
+| Study boxes | 5,780 | 7,970 | 4,236 (tower and park) | exact (revised spec) |
+| Study rings (the hybrid route) | 21,268 | 5,820 | 4,484 | measured (L1) |
 | Study prisms and quads | 262 | 512 | 253 | exact |
 | Ceiling painting | | | 5,808 | measured greedy rectangles |
-| Lit rooms | 3,205 | 3,494 | 3,061 | measured; upper bound |
-| Glass backing panels | 172 | 253 | 113 | measured |
-| Trees and plants (blobs replaced) | about 1,100 | about 400 | about 1,300 | estimate |
+| Lit rooms and glass backings | 3,144 | 3,466 | 3,031 | measured (L3; NEEDLE's sky-stop tier now has none) |
+| Trees and plants (blobs replaced) | about 1,100 | about 400 | about 1,300 | estimate (L4 measures) |
 | Ground level and the sky stop's shell | about 1,900 | about 1,900 | about 1,900 | estimate (today's equivalent 990, 770, 1,010) |
-| Seals' Hangul strokes | about 100 | about 100 | about 100 | estimate |
-| **Total** | **about 18,640** | **about 16,300** | **about 17,940** | **about 52,900** |
+| Seals' Hangul strokes | about 100 | about 100 | about 100 | estimate (L6 measures) |
+| **Total** | **about 33,550** | **about 20,170** | **about 21,110** | **about 74,800** |
 
-About 44,100 of the 52,900 are measured; about 8,800 (trees, ground level, seals) are estimates.
-
-Today's Towers section is 85,349 parts (NEEDLE 36,597, GUST 28,306, SKY GATE 20,446; main's pages, which match the
-live count). Why the new towers, though more detailed, are lighter (*measured*): today's facade is cut into short
-pieces. Its lattice is 37,038 rows (43%), bars of median 4 to 16 studs; the study draws about the same lattice bar
-length (347k studs against 411k) as 7,205 bars of median 29. Today's stone is 9,816 blocks of about 40 studs with 5,908
-joints between them; the study's piers run a full tier (median 110). The study has more parts than today in brackets
-(2,430 against 1,896), fins and crowns (1,213 against 334), louvres and loggias (2,271 against 0), and adds the rooms,
-the park and the ceiling. No class of today's has no line here except the rafts (15 parts, kept) and the glass backing
-(now counted); today has no `Person` parts; the 67 terrace goes by item 22.
-
-MOONLIGHT goes from 404,612 to about 372,200 of the 500,000 cap (towerfix2's pending +1,272 is replaced by the
-rebuild). The Sky Garden at floor 181 stays (item 21).
+Brief 64 item 24 records the user's choice at about 75,300; the rows above, with the measured rooms, come to about
+74,800. Today's Towers section is 85,349 parts (NEEDLE 36,597, GUST 28,306, SKY GATE 20,446), so MOONLIGHT goes from
+404,612 to about 394,100 of the 500,000 cap. Why the new towers, though more detailed, stay lighter: today's facade is
+cut into short pieces (its lattice is 37,038 rows of 4 to 16 stud bars; the study draws about the same bar length as
+7,205 bars of median 29). The Sky Garden at floor 181 stays (item 21).
 
 ## 12. Materials (call 4, palette 01)
 
