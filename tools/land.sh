@@ -11,9 +11,15 @@
 #      folder (named, so the director runs the Source-size check after); --director (only the director, after clearing
 #      the range itself) prints those reasons as "director cleared: <reason>" and continues;
 #   3. the gate, then the suites: tools/rs/bin/which_suites's list for the range and the hold's verdict (seconds);
-#      then the code-quality gate, once, as docs/ops/rules.md gives it, so a gate failure stops the landing before
-#      minutes of suites; then the listed suites, through tools/rs/bin/run_suites and its machine lock; then
-#      tools/rs/check.sh (fmt, clippy, test) when the range touches tools/rs/, which no suite checks. While a hold exists
+#      then the code-quality gate, once, run as its own downward `--rebaseline` (docs/BUILDER.md "Heavy runs" item 2),
+#      so a gate failure stops the landing before minutes of suites: it fails where the plain gate fails, but records
+#      a new file at 0 where the plain gate fails it as not in the baseline, fails on a new file with any non-zero
+#      count, and lowers each count that went down; a failure writes nothing. When it passes and the baseline it wrote
+#      differs, one commit of the baseline alone (BASELINE_SUBJECT, its body naming the files that entered, went down,
+#      left or were filled) goes on the branch before the suites, a dry run's too, so the push carries it (no suite
+#      reads the baseline, so the plan stands); then the listed suites, through tools/rs/bin/run_suites and its
+#      machine lock; then tools/rs/check.sh (fmt, clippy, test) when the range touches tools/rs/, which no suite
+#      checks. While a hold exists
 #      (studio/gates/hold.py, docs/BUILDER.md "Landing during a hold") its line
 #      prints before step 3; when which_suites' verdict is that the branch lands after the clear, it prints the verdict
 #      and stops with `STOPPED at step 3: hold: <held suites> (<setter>, <reason>)`, before the gate; otherwise the
@@ -36,7 +42,15 @@
 set -u
 zmodload zsh/datetime  # EPOCHREALTIME, for a stop's grace period
 
-GATE=(tools/rs/bin/code_quality)  # the gate (docs/ops/gates.md "Code quality")
+GATE=(tools/rs/bin/code_quality --rebaseline)  # the gate's downward rebaseline (docs/ops/gates.md "Code quality")
+# The gate's --rebaseline lines (tools/rs/gate/src/run.rs and rows.rs) that baseline_step reads, each before a path
+BASELINE_WROTE="wrote "      # the baseline file it wrote
+BASELINE_ADDED="ADDED "      # a file that entered the baseline (at 0)
+BASELINE_LOWERED="  lowered "  # a count that went down: `<path> <key> <old> -> <new>`
+BASELINE_REMOVED="REMOVED "  # a file no longer in scope, left the baseline
+BASELINE_FILLED="FILLED "    # a count key an entry lacked, filled from the measured count
+BASELINE_SUBJECT="code-quality baseline: the landing's downward --rebaseline"
+BASELINE_LOG=baseline_commit.log
 WHICH=(tools/rs/bin/which_suites)  # builds the Rust tool from this checkout, then runs it
 RUN_LINE="tools/rs/bin/run_suites"  # builds the Rust runner from this checkout, then runs it
 NO_SUITES="no suites to run"
@@ -269,6 +283,35 @@ hold_step() {  # under a hold, which_suites' output $1 -> a stop when its verdic
   return 0
 }
 
+baseline_step() {  # step 3's baseline commit, once the gate's --rebaseline passed: when the baseline it wrote differs
+                   # from the branch's, one commit of that file alone, BASELINE_SUBJECT with the files that entered,
+                   # went down, left or were filled; adds to the caller's gate_line
+  local logs=$1
+  local -a lines=(${(f)"$(<$logs/gate.log)"}) body msg
+  local baseline=${${(M)lines:#$BASELINE_WROTE*}[1]#$BASELINE_WROTE}
+  [[ -n $baseline ]] || { stop 3 "the gate's --rebaseline passed but named no baseline it wrote ($logs/gate.log)"; return 1 }
+  if [[ -z $(git status --porcelain -- $baseline) ]]; then
+    gate_line+=" (baseline unchanged)"
+    return 0
+  fi
+  local -a entered=(${${(M)lines:#$BASELINE_ADDED*}#$BASELINE_ADDED})
+  local -a lowered=(${(u)${${(M)lines:#$BASELINE_LOWERED*}#$BASELINE_LOWERED}%% *})
+  local -a left=(${${${(M)lines:#$BASELINE_REMOVED*}#$BASELINE_REMOVED}%% *})
+  local -a filled=(${(u)${${(M)lines:#$BASELINE_FILLED*}#$BASELINE_FILLED}%% *})
+  (( $#entered )) && body+=("entered at 0: ${(j:, :)entered}")
+  (( $#lowered )) && body+=("went down: ${(j:, :)lowered}")
+  (( $#left )) && body+=("left (no longer in scope): ${(j:, :)left}")
+  (( $#filled )) && body+=("filled a missing count: ${(j:, :)filled}")
+  msg=(-m $BASELINE_SUBJECT)
+  (( $#body )) && msg+=(-m "${(F)body}")
+  if ! child git commit -q $msg -- $baseline > $logs/$BASELINE_LOG 2>&1; then
+    stop 3 "committing $baseline failed ($logs/$BASELINE_LOG): the gate's downward rebaseline wrote it; commit it, then rerun"
+    return 1
+  fi
+  gate_line+=" (baseline committed at $(git rev-parse --short HEAD): $#entered entered, $#lowered went down, $#left left, $#filled filled)"
+  return 0
+}
+
 land() {
   local dry=0 cleared=0 branch="" arg
   for arg in "$@"; do
@@ -320,11 +363,12 @@ land() {
   [[ -n $hold_line ]] && print -r -- $hold_line
 
   # 3. the gate, then the suites the range touches: the plan and the hold's verdict first (seconds), then the gate, which
-  #    fails fast, then the suites and the Rust check
+  #    fails fast, and the baseline commit when its rebaseline changed the baseline, then the suites and the Rust check
   local suites_line gate_line hold_note
   local -a run
   plan_suites $logs || return 1
   gate_step $logs || return 1
+  baseline_step $logs || return 1
   listed_suites $logs || return 1
   rust_check $logs || return 1
 

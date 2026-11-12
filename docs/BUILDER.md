@@ -38,7 +38,7 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
 - **No `git stash` in worktrees**: the stash list is shared by every worktree of the repo, so a pop can apply someone else's work. Commit work in progress to the branch instead.
 - **Heavy runs: one per merge candidate, never superseded** (the user, 2026-11-01: "Please devise a rule to avoid this test jam in the future", after redundant per-branch gate runs filled the machine pool). The code-quality gate (any mode, `--rebaseline` included) and the full suite are heavy runs. `tools/land.sh` ("Landing on main") does the rebase, picks the suites, runs the gate once and retries when main moves; the items say what you still decide.
   1. Implementers never start a heavy run. They run only the suites their change touches (`run_suites --only <name>`) and check the files they changed with the gate's per-file tools (`luau-lsp analyze` with the pinned definitions, selene and StyLua on those files, as `ops/gates.md` "Code quality" gives it), which must show no new diagnostic.
-  2. One gate run per merge candidate, by `tools/land.sh`. A downward `tools/rs/bin/code_quality --rebaseline` happens in that branch, once, before the run, so new files enter the baseline at 0. The full suite runs once per delivery batch (the rule above), only when `which_suites` says so, or when the director names a builder to run it on main before a MOONLIGHT turn; then it replaces the listed suites. Proofs and golden runs happen once, on the final candidate. At most one full suite runs on the machine at a time (`run_suites` holds the lock, `ops/gates.md`).
+  2. One gate run per merge candidate, by `tools/land.sh`. land.sh runs that gate as the downward `tools/rs/bin/code_quality --rebaseline` and commits the baseline on the branch when it changed, so new files enter it at 0; nobody runs it by hand first (b4, gameplay's g2, 2026-11-11). The full suite runs once per delivery batch (the rule above), only when `which_suites` says so, or when the director names a builder to run it on main before a MOONLIGHT turn; then it replaces the listed suites. Proofs and golden runs happen once, on the final candidate. At most one full suite runs on the machine at a time (`run_suites` holds the lock, `ops/gates.md`).
   3. Each builder has at most two heavy runs queued or running at once, across all its worktrees.
      **A delivery's regeneration runs alone.** The hold is a file the tools read: the director sets it with
      `tools/director/places.sh hold <suites>` and ends it with `places.sh hold --clear`. While it exists, `run_suites`,
@@ -260,8 +260,7 @@ one line:
 5. prints five lines: what happened, the suites, the gate, main's sha and
    what the director must do.
 
-`--dry-run` stops before the push. A downward `--rebaseline` still happens in
-the branch before it ("Heavy runs" item 2).
+`--dry-run` stops before the push; its gate step still commits a changed baseline on the branch ("Heavy runs" item 2).
 
 ## Open when needed
 
