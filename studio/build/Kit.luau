@@ -378,6 +378,7 @@ do
 	D.TagPaddingX = 2 * U -- a tag's text inset from its round ends: tighter than a chip's, as a tag is shorter
 	D.KeyPaddingX = 2 * U -- a key cap's text inset from its sides, for a key wider than KeyCapSize
 	D.PillLargePaddingX = 4 * U -- a large pill's (a toast's) text inset from its round ends: a step past a chip's
+	D.PillToastHeight = 9 * U -- a toast's pill (the MOON toast, BC-MOON-17): shorter than a target, as it is never pressed
 	D.StripPaddingX = 6 * U -- an LED strip's side padding: its readout well in from the strip's ends
 	-- the HUD spec's components, off the grid: a count, the spec's own px and its radii and icons
 	D.OptionRows = 3 -- the rows a list box shows before it scrolls
@@ -417,12 +418,14 @@ Kit.DisplaySpacing = {
 	"TagHeight", "SwitchWidth", "SwitchHeight", "StripHeight", "RailHeight", "TrackRadius", "OptionRows",
 	"StepperButtonWidth", "KeyCapRadius", "SwitchThumb", "ListRadius", "IconSmall", "IconMedium", "IconRegular",
 	"IconLarge", "IconStroke", "TagPaddingX", "KeyPaddingX", "PillLargePaddingX", "StripPaddingX", "TargetSpacing",
+	"PillToastHeight",
 }
 Kit.DisplayGrid = {
 	"ScreenMargin", "ButtonSize", "ButtonGap", "PanelPadding", "SectionGap", "RowGap", "ChipHeight", "ChipPaddingX",
 	"LabelHeight", "SliderHitHeight", "KnobSize", "CornerRadius", "GlyphWeight", "TabHeight", "TrackPadding",
 	"OptionHeight", "RowActionWidth", "PillSmallHeight", "KeyCapSize", "TagHeight", "SwitchWidth", "SwitchHeight",
 	"StripHeight", "RailHeight", "TrackRadius", "TagPaddingX", "KeyPaddingX", "PillLargePaddingX", "StripPaddingX",
+	"PillToastHeight",
 }
 -- copies the spacing system into a client's Kit block `t`; returns t
 function Kit.displaySpacing(t)

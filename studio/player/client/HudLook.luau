@@ -98,6 +98,7 @@ HudLook.Name = table.freeze({
 	ChipPaddingX = "ChipPaddingX",
 	RowActionWidth = "RowActionWidth",
 	PillSmallHeight = "PillSmallHeight",
+	PillToastHeight = "PillToastHeight",
 	KeyCapSize = "KeyCapSize",
 	KeyCapRadius = "KeyCapRadius",
 	ButtonFocusGap = "ButtonFocusGap", -- a gamepad focus ring's px outside its button
