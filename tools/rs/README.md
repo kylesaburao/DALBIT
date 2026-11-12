@@ -528,7 +528,9 @@ that changed between pages, is an error (exit 3) rather than a list of missing s
 **The place snippet** (a template; the director reviews it before a Sonnet general-purpose helper, read-only in Studio, runs it with `execute_luau` in
 Edit). `ROOTS` is the disk run's `roots:` line. About 1,330 rows may not fit one MCP reply: run it with `FROM` 1, then
 `FROM + COUNT` and so on until a page holds fewer than `COUNT` rows, and save the pages one after another in the place
-TSV. Each page starts with a `# <total> rows` line.
+TSV. Each page starts with a `# <total> rows` line. Pages come back only as `execute_luau` return values: never
+HttpService or any network call from the place (never change `HttpEnabled`). A helper with no Write tool may instead
+compare per-bucket sums of the rows against the disk TSV and save only the rows of buckets that differ.
 
 ```lua
 local ROOTS = { "ReplicatedFirst", "ServerStorage", "Workspace.README" } -- the disk run's roots: line
