@@ -990,16 +990,28 @@ test(
 	end
 )
 
-test("a B2B guest leaving mid-turn in a paused line returns the decks to the host, as in an open one", function()
-	local line = hallWith({ 1, 5 })
-	seated(line, 1, 0)
-	MixLineRules.invite(line, 1, 5, 1, true)
-	MixLineRules.accept(line, 5, 1)
-	setClosed(line, true, 3)
-	expect(has(MixLineRules.leaveDecks(line, 5, 4), Kind.GuestLeft), "the guest could not leave")
-	expect(MixLineRules.djOf(line) == 1 and MixLineRules.guestOf(line) == nil, "the host lost the decks")
-	expect(MixLineRules.stateOf(line, 5) == nil, "the guest still holds a place")
-end)
+test(
+	"a B2B guest leaving mid-turn in a paused line, by LEAVE or out of the area, returns the decks to the host",
+	function()
+		local line = hallWith({ 1, 5 })
+		seated(line, 1, 0)
+		MixLineRules.invite(line, 1, 5, 1, true)
+		MixLineRules.accept(line, 5, 1)
+		setClosed(line, true, 3)
+		expect(has(MixLineRules.leaveDecks(line, 5, 4), Kind.GuestLeft), "the guest could not leave")
+		expect(MixLineRules.djOf(line) == 1 and MixLineRules.guestOf(line) == nil, "the host lost the decks")
+		expect(MixLineRules.stateOf(line, 5) == nil, "the guest still holds a place")
+		local out = hallWith({ 1, 5 })
+		seated(out, 1, 0)
+		MixLineRules.invite(out, 1, 5, 1, true)
+		MixLineRules.accept(out, 5, 1)
+		setClosed(out, true, 3)
+		MixLineRules.setInHall(out, 5, false, 4)
+		MixLineRules.tick(out, 4 + LineCfg.OutOfHallSeconds)
+		expect(MixLineRules.stateOf(out, 5) == nil, "a guest out of the area past the grace kept the decks")
+		expect(MixLineRules.djOf(out) == 1 and MixLineRules.guestOf(out) == nil, "the host lost the decks")
+	end
+)
 
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then

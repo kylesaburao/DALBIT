@@ -81,6 +81,17 @@ test("attributes of the wrong type are absent, so a stray attribute cannot put a
 	expect(s.voteText == nil and s.canSkip == false and s.voteEndsAt == nil, "a wrong-typed value was read")
 end)
 
+test("a paused line reads as closed on the strip and the view, only from true, and draws no card of its own", function()
+	expect(strip({ [S.Closed] = true }).closed == true, "the strip did not read Closed")
+	expect(mine({ [M.Closed] = true }).closed == true, "the view did not read Closed")
+	expect(
+		strip({ [S.Closed] = "yes" }).closed == nil and mine({}).closed == nil,
+		"a stray or absent Closed read as true"
+	)
+	local waiting = mine({ [M.State] = LineState.Waiting, [M.Closed] = true })
+	expect(#MixLineView.model(waiting, 0, nil).rows == 0, "a paused line drew a card in the left stack")
+end)
+
 test("a stranger's prompt reads Join, an empty action word None, a known word its action", function()
 	expect(STRANGER.action == MixLineNames.Action.Join, "no attribute must be Join")
 	expect(mine({ [M.Action] = "" }).action == MixLineNames.Action.None, "empty must be None")
