@@ -8,8 +8,8 @@
 //! - `towers.clear-stadium-envelope`: the keep-outs reserved from the committed peer pages (`studio/context`), the
 //!   drum's outer line, the junction storey and every tower's interface band (G2's solids) ([`crate::keep::reserve`]);
 //!   the roof seat is the band's elements of [`ROOF_SEAT`], its top the highest of their rows ([`PARTIAL`]);
-//! - `towers.lift-paths`: each lift stop stage 2 builds (the park's `SkyFloor`) against the model paths the pages
-//!   write.
+//! - `towers.lift-paths`: every `Lifts` row's path (the ground level's stops and the park's `SkyFloor`) against the
+//!   model paths the pages write.
 //!
 //! The checks no run input feeds are listed in [`NOT_RUN`], each with what it lacks.
 
@@ -30,13 +30,14 @@ use crate::checks::envelope::{RoofSeat, clear_stadium_envelope};
 use crate::checks::lift_paths::{LiftStop, lift_paths};
 use crate::checks::{Rows, Values, coplanar::coplanar, junction::junction_roofed, row_solid, study_map::study_map};
 use crate::game::elements::models::{PATH_ROOT, PATH_SEP};
-use crate::game::elements::{Floor, lift_path};
+
 use crate::game::ground::check::is_junction_glow;
 use crate::ground::interface::Class;
 use crate::keep::{Inputs, JUNCTION_FLOOR, JUNCTION_TOP, Junction, KeepError, PeerPages, reserve};
 use crate::lower::{MapReport, PartRow, Placement};
 use crate::names::{ElementId, check};
 use crate::run::error::{Result, RunError};
+use crate::run::lifts::LiftFact;
 use crate::study::{Prim, Tower};
 
 /// The folder of the committed peer pages the keep-outs are reserved from.
@@ -59,17 +60,11 @@ pub const NOT_RUN: [(&str, &str); 3] = [
 ];
 
 /// The inputs `towers.clear-stadium-envelope` runs without or stands in for.
-pub const PARTIAL: [(&str, &str); 2] = [
-    (
-        check::CLEAR_STADIUM_ENVELOPE,
-        "no rig envelope or housed range is a keep-out input (the rings and fixtures are), and the roof seat's band \
-         top is the highest roof seat row's top, not the roof's seat deck line (seoul_roof_geom.Seat.deck_z)",
-    ),
-    (
-        check::LIFT_PATHS,
-        "only the park's SkyFloor stop: the ground level's lift rows (G3) are not written to the Lifts table",
-    ),
-];
+pub const PARTIAL: [(&str, &str); 1] = [(
+    check::CLEAR_STADIUM_ENVELOPE,
+    "no rig envelope or housed range is a keep-out input (the rings and fixtures are), and the roof seat's band top is \
+     the highest roof seat row's top, not the roof's seat deck line (seoul_roof_geom.Seat.deck_z)",
+)];
 
 /// The interface band's classes b3's exemption names as the roof seat (`seoul_towers_stadium_checks.ROOF_SEAT_CLASSES`:
 /// the bearer, its beam and the shoes), with the stone the roof lands on.
@@ -87,8 +82,8 @@ pub struct TowerCheck<'a> {
     pub rows: Vec<(ElementId, Vec<PartRow>)>,
     /// The lowering's map report.
     pub report: MapReport,
-    /// The lift stops stage 2 built.
-    pub stops: Vec<Floor>,
+    /// Its lift stops' `Lifts` rows.
+    pub lifts: Vec<LiftFact>,
 }
 
 /// Every outcome of the checks the run feeds (module doc), over `towers` and the written `elements`.
@@ -131,16 +126,14 @@ pub fn outcomes(
         band_top,
     };
     out.extend(clear_stadium_envelope(rows, &keep, seat, values.coplanar_set)?);
-    let paths: Vec<(TowerKey, Floor, String)> = towers
+    let stops: Vec<LiftStop<'_>> = towers
         .iter()
-        .flat_map(|t| t.stops.iter().map(|f| (t.tower, *f, lift_path(t.tower, *f))))
-        .collect();
-    let stops: Vec<LiftStop<'_>> = paths
-        .iter()
-        .map(|(tower, floor, path)| LiftStop {
-            tower: *tower,
-            stop: floor.as_str(),
-            path,
+        .flat_map(|t| {
+            t.lifts.iter().map(|l| LiftStop {
+                tower: t.tower,
+                stop: &l.floor,
+                path: &l.path,
+            })
         })
         .collect();
     out.extend(lift_paths(&stops, &model_paths(elements)?)?);

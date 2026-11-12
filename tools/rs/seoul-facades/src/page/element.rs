@@ -88,9 +88,11 @@ pub fn write_element(id: &ElementId, game: &ElementGame, values: &HookValues) ->
     };
     let meta = w.meta(&id.to_string(), META_GROUP, &component, id.tower.key())?;
     let in_lobby = lobby_rows(id, &game.hooks, &models)?;
+    let in_heads = heads_rows(id, &game.hooks, &models)?;
     for (i, row) in game.rows.iter().enumerate() {
-        let model = match &in_lobby {
-            Some((rows, lobby)) if rows.contains(&i) => lobby.clone(),
+        let model = match (&in_lobby, &in_heads) {
+            (Some((rows, lobby)), _) if rows.contains(&i) => lobby.clone(),
+            (_, Some((rows, heads))) if rows.contains(&i) => heads.clone(),
             _ => models.element.clone(),
         };
         let at = row.part.write(&mut w, meta, &flags_text(row.flags), model)?;
@@ -138,6 +140,7 @@ pub fn write_element(id: &ElementId, game: &ElementGame, values: &HookValues) ->
             Hook::LiftLobby { zone, .. } => {
                 w.interior(part(*zone)?, &values.lift_hall)?;
             }
+            Hook::Heads(_) => {}
         }
     }
     let mut rows = w.finish();
@@ -157,7 +160,7 @@ pub fn write_element(id: &ElementId, game: &ElementGame, values: &HookValues) ->
 fn lobby_rows(id: &ElementId, hooks: &[Hook], models: &ElementModels) -> Result<Option<(Vec<usize>, Ref)>> {
     let Some(rows) = hooks.iter().find_map(|h| match h {
         Hook::LiftLobby { rows, .. } => Some(rows.clone()),
-        Hook::SkyArtTiles(_) => None,
+        Hook::SkyArtTiles(_) | Hook::Heads(_) => None,
     }) else {
         return Ok(None);
     };
@@ -167,6 +170,22 @@ fn lobby_rows(id: &ElementId, hooks: &[Hook], models: &ElementModels) -> Result<
         ))
     })?;
     Ok(Some((rows, lobby)))
+}
+
+/// The rows a [`Hook::Heads`] puts in the element's `Heads` Model, with that Model; `None` without the hook. The hook
+/// on an element with no `Heads` Model (not the street lobby) is an error.
+fn heads_rows(id: &ElementId, hooks: &[Hook], models: &ElementModels) -> Result<Option<(Vec<usize>, Ref)>> {
+    let Some(rows) = hooks.iter().find_map(|h| match h {
+        Hook::Heads(rows) => Some(rows.clone()),
+        Hook::SkyArtTiles(_) | Hook::LiftLobby { .. } => None,
+    }) else {
+        return Ok(None);
+    };
+    let heads = models
+        .heads
+        .clone()
+        .ok_or_else(|| RunError::Value(format!("{id}: a heads hook on an element that is no street lobby")))?;
+    Ok(Some((rows, heads)))
 }
 
 /// Sets `attrs` on the element's Model `model` (a local reference), after the attributes it has: the row writer takes

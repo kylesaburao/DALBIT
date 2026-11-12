@@ -13,6 +13,7 @@
 //! warm run take one path from the encoded entries to the pages ([`super::run`] decodes what it encodes), so they
 //! give the same bytes.
 
+use crate::run::lifts::LiftFact;
 use cache::{Cache, Fingerprint, FingerprintBuilder, Lookup};
 use seoul_core::ElementRows;
 use serde::{Deserialize, Serialize};
@@ -103,6 +104,8 @@ pub struct TowerIndex {
     pub elements: Vec<IndexEntry>,
     /// Its show runs, in run order.
     pub runs: Vec<RunFact>,
+    /// Its lift stops' `Lifts` rows, lowest first.
+    pub lifts: Vec<LiftFact>,
 }
 
 /// An element's entry: its written rows.

@@ -41,6 +41,23 @@ named_enum! {
         Terrace => "Terrace",
         /// The sky floor (`seoul_towers_layout.FLOOR_SKY`).
         SkyFloor => "SkyFloor",
+        /// SKY GATE's -x leg's door onto the park (`Kit.Lifts.TowerFloors.LegPark1`).
+        LegPark1 => "LegPark1",
+        /// SKY GATE's +x leg's door onto the park (`Kit.Lifts.TowerFloors.LegPark2`).
+        LegPark2 => "LegPark2",
+        /// SKY GATE's leg terraces, lowest first, the odd ones on the -x leg (`Kit.Lifts.TowerFloors.LegTerrace1` to
+        /// `LegTerrace6`).
+        LegTerrace1 => "LegTerrace1",
+        /// See [`Floor::LegTerrace1`].
+        LegTerrace2 => "LegTerrace2",
+        /// See [`Floor::LegTerrace1`].
+        LegTerrace3 => "LegTerrace3",
+        /// See [`Floor::LegTerrace1`].
+        LegTerrace4 => "LegTerrace4",
+        /// See [`Floor::LegTerrace1`].
+        LegTerrace5 => "LegTerrace5",
+        /// See [`Floor::LegTerrace1`].
+        LegTerrace6 => "LegTerrace6",
     }
 }
 

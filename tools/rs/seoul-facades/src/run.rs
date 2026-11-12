@@ -3,6 +3,7 @@
 //! ([`crate::facts`]) are written from.
 //!
 //! - [`stage1`]: the study's one random sequence, the lit-room textures, then each tower from its start seed;
+//! - [`floors`]: the ground level's lobby elements on the floors' model tree; [`lifts`]: the `Lifts` rows;
 //! - [`park`]: the park's house values from Kit;
 //! - [`place`]: each tower's placed form (`seoul-towers`) and the study frame's placement from it;
 //! - [`tower`]: stage 2 and the game packages for one tower, by element;
@@ -17,6 +18,8 @@ pub mod band;
 pub mod checks;
 pub mod entries;
 pub mod error;
+pub mod floors;
+pub mod lifts;
 pub mod park;
 pub mod place;
 pub mod stage1;
@@ -123,6 +126,8 @@ pub struct RunOut {
     pub checks: Vec<::checks::Outcome>,
     /// The ground level's recorded intrusions, when [`RunInputs::checks`] asks for them.
     pub intrusions: Vec<tower::Intrusion>,
+    /// The tables the pages keep from the committed Towers page (`page::extras::KEPT`).
+    pub kept: Vec<(String, luaupage::Value)>,
 }
 
 /// Runs stage 1, then each tower's elements from the cache or stage 2 (module doc).
@@ -134,9 +139,11 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
     let hooks = HookValues::read(&kit)?;
     let (roles, show_fp) = show_roles(&kit)?;
     let (park_values, park_fp) = park::values(&kit)?;
+    let (heights, heights_fp) = lifts::LiftHeights::read(&kit)?;
     let kit_fp = FingerprintBuilder::new(KIT_DOMAIN)
         .fingerprint(&show_fp)
         .fingerprint(&park_fp)
+        .fingerprint(&heights_fp)
         .finish();
     let stage1 = stage1::build(&SiteData::load()?)?;
     let mut out = RunOut {
@@ -147,6 +154,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
         hooks,
         checks: Vec::new(),
         intrusions: Vec::new(),
+        kept: crate::page::extras::kept(&inputs.repo.join(checks::PEER_PAGES))?,
     };
     let places = places::read(&inputs.repo.join(checks::PEER_PAGES))?;
     let storey = StoreyRule {
@@ -209,6 +217,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                         interface: &band_out.rows,
                         places: tower_places,
                         storey: &storey,
+                        heights: &heights,
                     },
                 )?;
                 if inputs.checks {
@@ -222,7 +231,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                             .map(|(id, e)| (*id, e.rows.iter().map(|r| r.part.clone()).collect()))
                             .collect(),
                         report: game.report.clone(),
-                        stops: game.stops.clone(),
+                        lifts: game.lifts.clone(),
                     });
                     out.intrusions.extend(game.intrusions.iter().cloned());
                 }
@@ -323,6 +332,7 @@ fn to_cache(
             radius: domain.radius,
         })
         .collect();
+    index.lifts = game.lifts;
     let bytes = entries::write(cache, &index_item(&container), fingerprint, &index)?;
     Ok((graph::decode(&bytes)?, elements))
 }

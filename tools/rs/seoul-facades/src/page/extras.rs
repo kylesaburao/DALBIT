@@ -1,27 +1,34 @@
-//! The Towers section's tables besides its rows, after them in today's order: `Show`, `Lifts`, `Terraces`, `Facade`
-//! and `FacadeCount` (`seoul_towers.py`'s `section`).
+//! The Towers section's tables besides its rows, after them in today's order: `Show`, `Lifts`, `LobbyOpenings`,
+//! `Terraces`, `BelowHeads`, `Facade` and `FacadeCount` (`seoul_towers.py`'s `section`).
 //!
 //! - **Show** `{ Venue, Runs = { { Model, Run } } }`: each run's Model by its global Models index (the run element's
 //!   first Models row, its run Model), as `SeoulTowers.read` checks it.
-//! - **Lifts** and **Terraces**: the ground level's and the lift stops' tables (G3 and G5), empty until those packages
-//!   land; with no `Lifts` row a tower's bank is off, as `LiftTowerRows` reads it.
+//! - **Lifts** `{ [towerKey]: { [floorKey]: row } }`: every lift stop's row (`run::lifts::LiftFact`, the fields
+//!   `LiftTowerRows` reads), lowest first.
+//! - **LobbyOpenings**, **Terraces** and **BelowHeads**: kept as the committed Towers page holds them ([`kept`]): the
+//!   places G3's ground level reads back (`game::ground::places`, Below's landings and the street entrance) and the
+//!   terrace ledges the Python Roof fits to.
 //! - **Facade** `{ detail, towers }` with no facade rows (`FacadeCount` 0 per tower), as `seoul_towers.facade_view`
 //!   writes a kit tower: each tower one ring pair, its grade footprint at the street and at `LOBBY_TOP`, its top
 //!   there, so the rule builds nothing. Its `detail` holds the values `SeoulTowers.read` checks (the Meta group and the
 //!   rule's limits and counts); the rule's finishes and sizes are read only for a section, and no tower has one.
 //!
 //! The ArchDomains go to the facts (`facts/towers.json`), which `SeoulShowPlan` reads; the other tables of today's
-//! Python Towers (Frame, LobbyOpenings, Arrivals, BelowHeads, SkyFloors, Galleries, Lowest) have no reader in the
-//! Luau, and their ground-level successors are G3's.
+//! Python Towers (Frame, Arrivals, SkyFloors, Galleries, Lowest) have no reader in the Luau.
 
-use luaupage::{Map, Number, Value};
+use std::path::Path;
+
+use luaupage::{Map, Number, Value, read_tree};
+use seoul_core::assemble::headers::MODULE_EXT;
+use seoul_core::assemble::section_module;
 use seoul_core::assemble::{Assembly, SectionExtras};
 use seoul_core::rows::names::VENUE_ID;
 
 use crate::game::seal::glyphs::hangul;
 use crate::names::ElementId;
-use crate::page::element::{META_GROUP, rows_id};
+use crate::page::element::{META_GROUP, SECTION, rows_id};
 use crate::run::error::{Result, RunError};
+use crate::run::lifts::LiftFact;
 use crate::run::{GRADE_Y, RunOut, TowerRun};
 
 /// The Show table's key and fields (`SeoulTowers.luau`'s `NAMES`).
@@ -38,6 +45,12 @@ pub const RUN_ID: &str = "Run";
 pub const KEY_LIFTS: &str = "Lifts";
 /// The terraces' table.
 pub const KEY_TERRACES: &str = "Terraces";
+/// The lobby's openings by tower (the street entrance's among them).
+pub const KEY_LOBBY_OPENINGS: &str = "LobbyOpenings";
+/// The below-street heads by tower (Below's landings).
+pub const KEY_BELOW_HEADS: &str = "BelowHeads";
+/// The tables kept from the committed page, in the order they are written.
+pub const KEPT: [&str; 3] = [KEY_LOBBY_OPENINGS, KEY_TERRACES, KEY_BELOW_HEADS];
 /// The facade's table and its fields (`SeoulTowersFacade`'s `Facade`, `Detail` and `RawTower`).
 pub const KEY_FACADE: &str = "Facade";
 /// Its facade rule's per-tower counts.
@@ -95,18 +108,95 @@ pub fn extras(run: &RunOut, assembly: &Assembly) -> Result<SectionExtras> {
     ])?;
     let after = vec![
         (KEY_SHOW.to_owned(), Value::Map(show)),
-        // TODO(G3, G5): the lift stops' rows, `{ [towerKey]: { [floorKey]: row } }`.
-        (KEY_LIFTS.to_owned(), Value::Map(Map::new())),
-        // TODO(G3): the terraces, `{ [towerKey]: { z, outline } }`.
-        (KEY_TERRACES.to_owned(), Value::Map(Map::new())),
+        (KEY_LIFTS.to_owned(), Value::Map(lifts(run)?)),
+    ];
+    let mut after = after;
+    for key in KEPT {
+        let value = run
+            .kept
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v.clone())
+            .ok_or_else(|| RunError::Value(format!("the run kept no {key}")))?;
+        after.push((key.to_owned(), value));
+    }
+    after.extend([
         (KEY_FACADE.to_owned(), Value::Map(facade)),
         (KEY_FACADE_COUNT.to_owned(), Value::Map(map(counts)?)),
-    ];
+    ]);
     Ok(SectionExtras {
         before: Vec::new(),
         after,
         typed: Vec::new(),
     })
+}
+
+/// The tables [`KEPT`] as the committed Towers page in `folder` (`studio/context`) holds them.
+pub fn kept(folder: &Path) -> Result<Vec<(String, Value)>> {
+    let tree = read_tree(&folder.join(format!("{}{MODULE_EXT}", section_module(SECTION))))?;
+    let section = tree
+        .as_map()
+        .ok_or_else(|| RunError::Value(format!("the committed {SECTION} page is not a table")))?;
+    KEPT.iter()
+        .map(|key| {
+            let value = section
+                .get(key)
+                .ok_or_else(|| RunError::Value(format!("the committed {SECTION} page has no {key}")))?;
+            Ok(((*key).to_owned(), value.clone()))
+        })
+        .collect()
+}
+
+/// The `Lifts` table: each tower with stops, its rows by floor key, lowest first.
+fn lifts(run: &RunOut) -> Result<Map> {
+    let mut towers = Vec::new();
+    for tower in &run.towers {
+        if tower.index.lifts.is_empty() {
+            continue;
+        }
+        let rows = tower
+            .index
+            .lifts
+            .iter()
+            .map(|l| Ok((l.floor.clone(), Value::Map(lift_row(l)?))))
+            .collect::<Result<Vec<_>>>()?;
+        towers.push((tower.tower.key().to_owned(), Value::Map(map(rows)?)));
+    }
+    map(towers)
+}
+
+/// One stop's row, in `seoul_towers_lift.lifts_row`'s order.
+fn lift_row(l: &LiftFact) -> Result<Map> {
+    let num = |v: f64| lattice(v).map(Value::Number);
+    let point = |p: [f64; 3]| -> Result<Value> {
+        Ok(Value::Map(map(vec![
+            ("x", num(p[0])?),
+            ("y", num(p[1])?),
+            ("z", num(p[2])?),
+        ])?))
+    };
+    let mut row = vec![("z", num(l.z)?)];
+    if let Some(storey) = l.storey {
+        row.push(("storey", Value::Number(int(i64::from(storey))?)));
+    }
+    row.push(("path", Value::str(l.path.clone())));
+    if let Some(wall) = &l.wall {
+        row.push(("wall", Value::str(wall.clone())));
+    }
+    row.extend([
+        ("faceX", num(l.face_x)?),
+        ("inward", num(l.inward)?),
+        ("door1Y", num(l.door1_y)?),
+        ("pitch", num(l.pitch)?),
+        ("doors", Value::Number(int(i64::from(l.doors))?)),
+        ("depth", num(l.depth)?),
+        ("bayWidth", num(l.bay_width)?),
+        ("panelD", num(l.panel_d)?),
+        ("callPanel", point(l.call_panel)?),
+        ("directory", point(l.directory)?),
+        ("teleport", point(l.teleport)?),
+    ]);
+    map(row)
 }
 
 /// The detail's values `SeoulTowers.read` checks, in `facade_detail`'s order.

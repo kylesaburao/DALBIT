@@ -7,7 +7,8 @@
 //!   ([`SKY_ART_MATERIALS`]) and the lists joined by its `ListSeparator` ([`SKY_ART_LISTS`]);
 //! - a lift stop's lobby: the rows in its `LiftLobby` Model (the lobby element's [`crate::game::elements::Floor`]
 //!   Model holds that Model, so the lifts' path `<Key>.<Floor>.LiftLobby` resolves), and its zone part's Interiors row,
-//!   the LiftHall entry.
+//!   the LiftHall entry;
+//! - the street lobby's heads: the rows in its `Heads` Model (Below's landing doors find it there).
 //!
 //! L5's ceiling and park rows are the first to need them; the run passes each element's hooks to the writer
 //! ([`super::element`]).
@@ -32,6 +33,8 @@ pub const SKY_ART_LISTS: [&str; 2] = ["NightNeon", "GardenLights"];
 /// (`seoul_towers_layout.INTERIOR_LIFT_HALL`). Kit knows its entries only when it runs (a loop gives each its `name`),
 /// so the name is held here and the code hash keys it.
 pub const LIFT_HALL: &str = "LiftHall";
+/// The heads hook's text in an element's key (it reads no Kit value).
+const HEADS_HOOK: &str = "heads";
 /// The fingerprint domain of the hooks' Kit values.
 const HOOKS_DOMAIN: &str = "seoul-facades.page.hooks";
 
@@ -48,6 +51,8 @@ pub enum Hook {
         /// The zone part.
         zone: usize,
     },
+    /// The street lobby's heads, on its lobby element: the rows in its `Heads` Model, Below's landing.
+    Heads(Vec<usize>),
 }
 
 /// What a hook writes, without its rows: what an element's cache key reads of Kit ([`HookValues::fingerprint_of`]).
@@ -57,6 +62,8 @@ pub enum HookKind {
     SkyArtTiles,
     /// [`Hook::LiftLobby`]: the LiftHall entry's name.
     LiftLobby,
+    /// [`Hook::Heads`]: no Kit value.
+    Heads,
 }
 
 impl Hook {
@@ -65,6 +72,7 @@ impl Hook {
         match self {
             Self::SkyArtTiles(_) => HookKind::SkyArtTiles,
             Self::LiftLobby { .. } => HookKind::LiftLobby,
+            Self::Heads(_) => HookKind::Heads,
         }
     }
 }
@@ -117,6 +125,7 @@ impl HookValues {
             f = match kind {
                 HookKind::SkyArtTiles => f.fingerprint(&self.sky_art_fingerprint),
                 HookKind::LiftLobby => f.str(&self.lift_hall),
+                HookKind::Heads => f.str(HEADS_HOOK),
             };
         }
         f.finish()

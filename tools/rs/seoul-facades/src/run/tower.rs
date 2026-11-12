@@ -20,7 +20,7 @@ use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::finishes::FinishKey;
 
 use crate::game::ceiling::{SEAM_LAYER, ceiling};
-use crate::game::elements::{ElementMap, Floor};
+use crate::game::elements::{ElementMap, Floor, lift_path};
 use crate::game::ground::places::Places;
 use crate::game::ground::{Ground, Inputs as GroundInputs, StoreyRule, StudyChange, layout};
 use crate::game::park::lobby::names::name::ZONE;
@@ -34,6 +34,8 @@ use crate::lower::{Lowered, MapReport, Placement, lower};
 use crate::names::{ElementId, ElementPart, Mat, StudyTower};
 use crate::page::hooks::Hook;
 use crate::run::error::{Result, RunError};
+use crate::run::floors::merge_ground;
+use crate::run::lifts::{LiftFact, LiftHeights, StopNames};
 use crate::run::stage1::Built;
 use crate::study::ceiling::ceiling_art;
 use crate::study::rooms::RoomGrid;
@@ -75,8 +77,9 @@ pub struct TowerGame {
     pub show: ShowOut,
     /// The lowering's map report (`towers.study-map` reads it).
     pub report: MapReport,
-    /// The lift stops stage 2 builds a lobby for (the park's `SkyFloor`), whose paths `towers.lift-paths` checks.
-    pub stops: Vec<Floor>,
+    /// Every lift stop's `Lifts` row (the ground level's and the park's), lowest first; `towers.lift-paths` checks
+    /// their paths.
+    pub lifts: Vec<LiftFact>,
     /// The ground level's recorded intrusions.
     pub intrusions: Vec<Intrusion>,
 }
@@ -99,6 +102,8 @@ pub struct Stage2<'a> {
     pub places: &'a Places,
     /// The ground level's storey rule.
     pub storey: &'a StoreyRule,
+    /// The Kit heights of a `Lifts` row's call panel and directory.
+    pub heights: &'a LiftHeights,
 }
 
 /// A ground-level row entering a study solid deeper than the ground level's tolerance (G3's recorded intrusions,
@@ -149,7 +154,6 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
             storey: inputs.storey,
         },
     )?;
-    let intrusions = intrusions(&ground)?;
     let room_of = |tag: &PieceTag, side: usize| map.rooms(tag, side);
     out.merge(rooms(&t.prims, inputs.grids, place, &room_of, &ground.stops)?.out);
     out.merge(planting(t, place, &element_of)?);
@@ -157,12 +161,29 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
         out.merge(seal(tower, &block, place)?);
     }
     out.merge(inputs.interface.clone());
-    out.merge(ground.out);
     let mut hooks: BTreeMap<ElementId, Vec<Hook>> = BTreeMap::new();
-    let mut stops = Vec::new();
+    let went = merge_ground(&ground, &mut out, &mut hooks)?;
+    let intrusions = intrusions(&ground, &went)?;
+    let mut lifts = Vec::new();
+    for r in &ground.lifts {
+        let names = StopNames {
+            floor: r.floor,
+            wall: r.wall,
+            storey: r.storey,
+            path: &r.path,
+        };
+        lifts.push(LiftFact::of(names, &r.stop, inputs.heights)?);
+    }
     if let Some(p) = parked {
-        if p.stop.is_some() {
-            stops.push(Floor::SkyFloor);
+        if let Some(stop) = &p.stop {
+            let path = lift_path(tower, Floor::SkyFloor);
+            let names = StopNames {
+                floor: Floor::SkyFloor.as_str(),
+                wall: None,
+                storey: Some(inputs.storey.storey(stop.z)),
+                path: &path,
+            };
+            lifts.push(LiftFact::of(names, stop, inputs.heights)?);
         }
         if let Some(from) = p.lobby_model {
             let id = lobby_element(place);
@@ -195,6 +216,7 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
         }
         out.merge(painting);
     }
+    lifts.sort_by(|a, b| a.z.total_cmp(&b.z).then_with(|| a.floor.cmp(&b.floor)));
     let mut elements: BTreeMap<ElementId, ElementGame> = BTreeMap::new();
     for (id, rows) in out.rows {
         elements.entry(id).or_default().rows = rows;
@@ -211,13 +233,14 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
         elements,
         show: shown,
         report,
-        stops,
+        lifts,
         intrusions,
     })
 }
 
-/// The ground level's recorded intrusions, each with the element holding its row.
-fn intrusions(ground: &Ground) -> Result<Vec<Intrusion>> {
+/// The ground level's recorded intrusions, each with the element holding its row (as [`merge_ground`] placed it,
+/// `went`).
+fn intrusions(ground: &Ground, went: &BTreeMap<ElementId, ElementId>) -> Result<Vec<Intrusion>> {
     let mut out = Vec::new();
     for change in &ground.changes {
         let StudyChange::Intrusion { study, row, depth } = change else {
@@ -228,7 +251,7 @@ fn intrusions(ground: &Ground) -> Result<Vec<Intrusion>> {
             .rows
             .iter()
             .find(|(_, rows)| rows.iter().any(|r| r.part.tag == *row))
-            .map(|(id, _)| *id)
+            .map(|(id, _)| went.get(id).copied().unwrap_or(*id))
             .ok_or_else(|| RunError::Value(format!("an intrusion's row {row:?} is in no ground element")))?;
         out.push(Intrusion {
             element,

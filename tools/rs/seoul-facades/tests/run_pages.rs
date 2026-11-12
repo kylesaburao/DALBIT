@@ -2,10 +2,12 @@
 //! the seed the one before leaves, equal to its fixture's `seedStart`); a cold run on an empty cache and a warm run
 //! after it write the same page and facts bytes, every tower built cold and none warm; SKY GATE's garden, SkyFloor
 //! lobby (with its LiftLobby Model) and ceiling blocks, and each tower's interface band, among the elements; the
-//! facts' shape; the pages read back as the Towers section with its Show, Facade and empty Lifts and Terraces; an
+//! facts' shape; the pages read back as the Towers section with its Show, every tower's Lobby and SkyFloor in Lifts,
+//! the kept LobbyOpenings, Terraces and BelowHeads (the ground level's places read back from them), and Facade; an
 //! unused page is the Python's form and an earlier page the run doesn't write becomes one; the hooks write a ceiling
-//! panel's tags and Model attributes (its colours as Color3) and a lift stop's LiftLobby rows and LiftHall Interiors
-//! row, and every element's Model its ElementId; the expected diff's route and lists from two Elements tables.
+//! panel's tags and Model attributes (its colours as Color3), a lift stop's LiftLobby rows and LiftHall Interiors
+//! row and the street lobby's Heads rows, and every element's Model its ElementId; the expected diff's route and
+//! lists from two Elements tables.
 //!
 //! Run: `cargo test -p seoul-facades --test run_pages` (from `tools/rs`).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -26,8 +28,9 @@ use seoul_core::rows::{AttrValue, Ref, RowKey, Shape};
 use seoul_facades::facts::{TowersFacts, facts, from_json, to_json};
 use seoul_facades::game::ceiling::SEAM_LAYER;
 use seoul_facades::game::ceiling::rects::BLOCKS;
-use seoul_facades::game::elements::models::LIFT_LOBBY;
+use seoul_facades::game::elements::models::{HEADS, LIFT_LOBBY};
 use seoul_facades::game::elements::{Floor, ceiling_panel};
+use seoul_facades::game::ground::places;
 use seoul_facades::game::{GameRow, RowFlags};
 use seoul_facades::ground::interface::Class;
 use seoul_facades::lower::PartRow;
@@ -35,7 +38,9 @@ use seoul_facades::names::{ATTR_ELEMENT_ID, Builder, ElementId, ElementKind, Hel
 use seoul_facades::page::diff::{modules_of, read_modules};
 use seoul_facades::page::element::{flags_text, rows_id, write_element};
 use seoul_facades::page::expected::{ROUTE_GRAFT, ROUTE_SWAP, expected, to_json as expected_json};
-use seoul_facades::page::extras::{KEY_FACADE, KEY_FACADE_COUNT, KEY_LIFTS, KEY_SHOW, KEY_TERRACES};
+use seoul_facades::page::extras::{
+    KEY_BELOW_HEADS, KEY_FACADE, KEY_FACADE_COUNT, KEY_LIFTS, KEY_LOBBY_OPENINGS, KEY_SHOW, KEY_TERRACES,
+};
 use seoul_facades::page::files::{Compare, FileText, check, section_files, unused_text, write};
 use seoul_facades::page::hooks::{Hook, HookValues, LIFT_HALL};
 use seoul_facades::page::pages;
@@ -223,7 +228,18 @@ fn cold_and_warm_runs_write_the_same_bytes() {
     let parts: usize = warm.towers.iter().map(|t| t.parts).sum();
     assert_eq!(section.rows.parts.len(), parts);
     let after: Vec<&str> = section.after.iter().map(|(k, _)| k.as_str()).collect();
-    assert_eq!(after, [KEY_SHOW, KEY_LIFTS, KEY_TERRACES, KEY_FACADE, KEY_FACADE_COUNT]);
+    assert_eq!(
+        after,
+        [
+            KEY_SHOW,
+            KEY_LIFTS,
+            KEY_LOBBY_OPENINGS,
+            KEY_TERRACES,
+            KEY_BELOW_HEADS,
+            KEY_FACADE,
+            KEY_FACADE_COUNT
+        ]
+    );
     let runs: usize = warm.towers.iter().map(|t| t.index.runs.len()).sum();
     let Value::Map(show) = &section.after[0].1 else {
         panic!("Show is not a table");
@@ -232,9 +248,33 @@ fn cold_and_warm_runs_write_the_same_bytes() {
         panic!("Show.Runs is not a list");
     };
     assert_eq!(rows.len(), runs);
-    for (key, value) in &section.after[1..3] {
-        assert!(value.is_empty_table(), "{key} holds rows before G3");
+    // Every tower's stops in Lifts, each row's path a LiftLobby the pages build.
+    let Value::Map(lifts) = &section.after[1].1 else {
+        panic!("Lifts is not a table");
+    };
+    for tower in TowerKey::ALL {
+        let Some(Value::Map(stops)) = lifts.get(tower.key()) else {
+            panic!("{} has no Lifts rows", tower.key());
+        };
+        assert!(
+            stops.get(Floor::Lobby.as_str()).is_some(),
+            "{}'s Lobby stop",
+            tower.key()
+        );
+        assert!(
+            stops.get(Floor::SkyFloor.as_str()).is_some(),
+            "{}'s SkyFloor stop",
+            tower.key()
+        );
     }
+    // The kept tables read back as the places the ground level was built from.
+    let dir = fresh("run_pages_kept");
+    write(&section_files(&dir, "Towers", &modules).unwrap()).unwrap();
+    assert_eq!(
+        places::read(&dir).unwrap(),
+        places::read(&repo().join("studio/context")).unwrap(),
+        "BelowHeads and LobbyOpenings kept"
+    );
     // Each run's Model is a Models row named by its run id.
     for row in rows {
         let Value::Map(row) = row else { panic!() };
@@ -362,6 +402,19 @@ fn the_hooks_write_what_rows_cant_carry() {
     let interiors = rows.rows(RowKey::Interiors);
     assert_eq!(interiors.len(), 1);
     assert!(format!("{:?}", interiors[0]).contains(LIFT_HALL));
+
+    // The street lobby's heads: their rows in the Heads Model.
+    let street = Floor::Lobby.slot(tower).id().unwrap();
+    let game = ElementGame {
+        rows: vec![row(0.0), row(2.0)],
+        hooks: vec![Hook::Heads(vec![0])],
+        ..ElementGame::default()
+    };
+    let rows = write_element(&street, &game, &values).unwrap().rows;
+    let heads = rows.models.iter().position(|m| m.name == HEADS).unwrap();
+    let heads_ref = Ref::Local(u32::try_from(heads + 1).unwrap());
+    assert_eq!(rows.parts[0].model, heads_ref);
+    assert_ne!(rows.parts[1].model, heads_ref);
 
     // A lobby hook on an element with no LiftLobby is an error.
     let slice = ElementId::new(tower, ElementKind::Slice, 0, 1, 0);
