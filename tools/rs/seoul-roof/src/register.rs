@@ -160,7 +160,7 @@ pub fn register_fill(g: &mut Graph, ctx: &NodeCtx, plan: &FillPlan) -> Result<()
         g.add_node(cover_node(ctx, k, &plan.towers)?)?;
     }
     for spec in &plan.ribframes {
-        g.add_node(ribframes_node(ctx, spec, &plan.towers)?)?;
+        g.add_node(ribframes_node(ctx, spec)?)?;
     }
     for spec in &plan.nodes {
         g.add_node(nodes_node(ctx, spec)?)?;
