@@ -8,9 +8,12 @@
 //!
 //! - Parity (values within [`VALUE_TOL`], structure exact): `springs_of`, `roof_edge` per tower, `roof_return_of`,
 //!   `dry_zone_of` (the pieces' count and points) and `depth_max`.
-//! - Invariant (A10, envelopes clear shoes): no envelope meets a shoe's box by the Python's own rule
-//!   (`seoul_roof_envelopes.meets` at JOINT_TOL: overlap by more than JOINT_TOL in z and on every plan axis), and no
-//!   shell tile overlaps a slot or shoe footprint in plan. The slots are stand-ins (each band outline's hull grown by
+//! - Invariant (A10, envelopes clear shoes): no member box meets a shoe's box by the Python's own rule
+//!   (`seoul_roof_envelopes.meets` at JOINT_TOL: overlap by more than JOINT_TOL in z and on every plan axis); no shell
+//!   prism overlaps a slot or shoe footprint in plan by more than `LENGTH_EPS` (rounding on a shared side); and the
+//!   prisms cover the domain exactly: their areas and the outline's disjoint parts under the footprints add up to the
+//!   outline's area, within `AREA_EPS` per piece (`subtract_all` leaves out a piece of at most that as rounding), and
+//!   each region alike. The slots are stand-ins (each band outline's hull grown by
 //!   `slot_w`, over the envelopes' band): P8's `roof.slot.<T>` isn't in this worktree. The counts by role print beside
 //!   Python's (no parity: A10 changes the rule).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -21,10 +24,15 @@ use std::path::Path;
 use geom::pymath::hypot;
 use geom::{Solid, Vec2, Vec3};
 use keepout::{Clearance, KeepOut};
+use poly::convex::clip_convex;
 use poly::convex::convex_hull;
+use poly::difference::subtract_all;
 use poly::eps::MITRE_LIMIT;
+use poly::eps::{AREA_EPS, LENGTH_EPS};
 use poly::offset::offset_convex;
+use poly::polygon::area;
 use poly::polygon::rect_corners;
+use seoul_core::consts::RoofDims;
 use seoul_core::facts::shell::{ChainSource, ChainVertex, Seat, ShellData, ShellParams};
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::facts::{
@@ -32,13 +40,14 @@ use seoul_core::facts::{
     SpringRole, Truss,
 };
 use seoul_core::oracle::{self, OracleInput};
+use seoul_roof::envelopes::tiles::regions;
 use seoul_roof::envelopes::{envelopes, footprint, role_name, shoe_keep_outs};
 use seoul_roof::facts::{depth_max, roof_facts};
 use seoul_roof::names::ids;
 use seoul_roof::names::keepout::{SLOT, class};
 use seoul_roof::names::kinds::SLOT as SLOT_KIND;
-use seoul_roofshell::build_shell;
 use seoul_roofshell::consts::EPS;
+use seoul_roofshell::{ShellEval, build_shell};
 use serde_json::Value;
 
 /// The environment variable naming a dump to read instead of [`FIXTURE`].
@@ -359,7 +368,7 @@ fn the_envelopes_clear_the_shoes() {
     let shoes = shoe_keep_outs(&pairs, joint_tol).unwrap();
     let slot = slots(&d);
     let got = envelopes(&s, &curves, &slot, &shoes).unwrap();
-    for e in &got {
+    for e in &got.members {
         for p in &pairs {
             assert!(
                 !meets(e, &p.envelope, joint_tol),
@@ -370,21 +379,76 @@ fn the_envelopes_clear_the_shoes() {
         }
     }
     let footprints: Vec<Vec<Vec2>> = slot.iter().chain(&shoes).map(|k| footprint(k).unwrap()).collect();
-    let tiles: Vec<&RoofEnvelope> = got.iter().filter(|e| e.role == EnvelopeRole::Shell).collect();
-    for t in &tiles {
+    for t in &got.shell {
         for fp in &footprints {
-            let o = plan_overlap(&rect(t), fp);
-            assert!(o <= joint_tol, "tile {} overlaps a footprint by {o}", t.id);
+            let o = plan_overlap(t.prism.polygon(), fp);
+            assert!(o <= LENGTH_EPS, "tile {} overlaps a footprint by {o}", t.id);
         }
     }
+    let (tiles, removed, outline) = partition(&s, &footprints);
+    let shell_area: f64 = got.shell.iter().map(|t| area(t.prism.polygon())).sum();
+    let slack = AREA_EPS * (tiles + removed.1 + 1) as f64;
+    assert!(
+        (shell_area + removed.0 - outline).abs() <= slack,
+        "the tiles ({shell_area}) and the footprints' parts ({}) don't make the outline ({outline})",
+        removed.0
+    );
+    assert_eq!(tiles, got.shell.len(), "a tile per piece");
     let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
-    for e in &got {
+    for e in &got.members {
         *counts.entry(role_name(e.role).unwrap()).or_default() += 1;
     }
+    counts.insert(role_name(EnvelopeRole::Shell).unwrap(), got.shell.len());
     println!(
-        "p11 envelopes: {} boxes clear {} shoe(s) (meets at JOINT_TOL {joint_tol}); Rust {counts:?}, Python {}",
-        got.len(),
+        "p11 envelopes: {} member boxes clear {} shoe(s) (meets at JOINT_TOL {joint_tol}); {} shell prisms cover the \
+         domain ({:.3} of the outline's {outline:.3} square studs less {:.3} under footprints, within {slack:e}); \
+         Rust {counts:?}, Python {}",
+        got.members.len(),
         pairs.len(),
+        got.shell.len(),
+        shell_area,
+        removed.0,
         d["envelope_counts"]
     );
+}
+
+/// The shell's partition, independently of the tiles: each region's pieces less the footprints (their count), the
+/// region's parts under the footprints as disjoint pieces (each footprint's part less the earlier footprints: their
+/// area and count), and the outline's area. Each region's pieces and parts make it up within `AREA_EPS` each.
+fn partition(s: &ShellData, footprints: &[Vec<Vec2>]) -> (usize, (f64, usize), f64) {
+    let cutters: Vec<&[Vec2]> = footprints.iter().map(Vec::as_slice).collect();
+    let (mut pieces, mut under, mut count) = (0, 0.0, 0);
+    let mut regions_area = 0.0;
+    let list = regions(s).unwrap();
+    for r in &list {
+        let kept = subtract_all(&r.polygon, &cutters);
+        let mut parts = 0.0;
+        let mut n = 0;
+        for (i, c) in cutters.iter().enumerate() {
+            let inside = clip_convex(&r.polygon, c);
+            if inside.len() < 3 || area(&inside) <= AREA_EPS {
+                continue;
+            }
+            for q in subtract_all(&inside, &cutters[..i]) {
+                parts += area(&q);
+                n += 1;
+            }
+        }
+        let made: f64 = kept.iter().map(|q| area(q)).sum::<f64>() + parts;
+        let a = area(&r.polygon);
+        assert!(
+            (made - a).abs() <= AREA_EPS * (kept.len() + n + 1) as f64,
+            "a region of {a} square studs is made of {made}"
+        );
+        pieces += kept.len();
+        under += parts;
+        count += n;
+        regions_area += a;
+    }
+    let outline = area(&s.outline(RoofDims::EDGE_SAMPLES as usize).unwrap());
+    assert!(
+        (regions_area - outline).abs() <= AREA_EPS * (list.len() + 1) as f64,
+        "the regions ({regions_area}) don't make the outline ({outline})"
+    );
+    (pieces, (under, count), outline)
 }

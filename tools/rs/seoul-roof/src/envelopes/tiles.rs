@@ -1,84 +1,111 @@
-//! The shell's envelope tiles (decision A10): the shell in square plan tiles of `SHELL_TILE` (yaw 0) over the outline's
-//! bounds, each boxed round its samples inside the outline (`TILE_SAMPLES` a side, from the ribs' underside to the
-//! skin's top, `_tile`'s samples), then the box's plan rect cut clear of every keep-out footprint (the `slot` and
-//! `shoe` keep-outs' plan hulls) in one pass by `poly::fit::cut_round`: a rect no longer than a footprint's box is
-//! narrow is cut back along one axis (`clip`, the most area kept), a longer one carved round the footprint's box
-//! (`carve`), pieces narrower than `SHELL_TILE_MIN` left out. Every kept rect lies outside every footprint by
-//! construction; there is no quartering.
+//! The shell's envelope tiles (decision A10, b5's ruling): the shell's domain (its outline less the `slot` and `shoe`
+//! keep-outs' plan footprints) in convex pieces, each extruded as a prism, so the tiles cover the domain exactly and
+//! none reaches into a footprint.
+//!
+//! - The regions ([`regions`]): the outline's convex pieces (`convex_pieces`, fans from the root) cut by the
+//!   `SHELL_TILE` squares over the outline's bounds (yaw 0, Python's tile grid), so a tile's heights stay local. They
+//!   partition the outline.
+//! - Each region less every footprint, in one pass (`poly::difference::subtract_all`: disjoint convex pieces whose
+//!   union is the region less the footprints, a piece of at most `AREA_EPS` being rounding and left out).
+//! - Each piece's prism spans its samples' heights by the Python box's rule (`_tile`): from S less `RIB_H` to S plus
+//!   the skin's rise, over the piece's corners and its square's `TILE_SAMPLES` grid points inside it.
 
-use geom::Vec3;
-use poly::Rect;
-use poly::fit::cut_round;
+use geom::Vec2;
+use geom::solid::Prism;
+use poly::convex::{clip_convex, inside_convex};
+use poly::difference::subtract_all;
+use poly::eps::{AREA_EPS, MIN_POLYGON_SIDES};
+use poly::polygon::area;
 use seoul_core::consts::RoofDims;
 use seoul_core::facts::shell::ShellData;
 use seoul_roofshell::ShellEval;
-use seoul_roofshell::consts::EPS;
 
-use crate::envelopes::members::{UprightBox, box_around};
 use crate::error::RoofError;
+use crate::facts::convex_pieces;
 
 /// Samples a side across a shell tile (`TILE_SAMPLES`, `studio/context/seoul_roof_envelopes.py:49`).
 pub const TILE_SAMPLES: u32 = 6;
 
-/// One tile's samples on the shell, each at the ribs' underside and the skin's top (`_tile`'s `pts`).
-fn samples(shell: &ShellData, x0: f64, y0: f64, size: f64) -> Result<Vec<Vec3>, RoofError> {
-    let mut pts = Vec::new();
-    let n = f64::from(TILE_SAMPLES);
-    for i in 0..=TILE_SAMPLES {
-        for j in 0..=TILE_SAMPLES {
-            let p = geom::Vec2::new(x0 + size * f64::from(i) / n, y0 + size * f64::from(j) / n);
-            if shell.inside(p)? {
-                let z = shell.height(p)?;
-                pts.push(Vec3::new(p.x, p.y, z - RoofDims::RIB_H));
-                pts.push(Vec3::new(p.x, p.y, z + RoofDims::skin_up()));
-            }
-        }
-    }
-    Ok(pts)
+/// A region: one outline piece's part in one grid square.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Region {
+    /// The square's least corner.
+    pub corner: Vec2,
+    /// The part, convex and counter-clockwise.
+    pub polygon: Vec<Vec2>,
 }
 
-/// The shell's tiles (module doc), clear of the plan `footprints`, in the grid's order (x, then y).
-pub fn shell_tiles(shell: &ShellData, footprints: &[Vec<geom::Vec2>]) -> Result<Vec<UprightBox>, RoofError> {
+/// The square's `TILE_SAMPLES` grid points (`_tile`'s).
+fn grid(corner: Vec2) -> impl Iterator<Item = Vec2> {
+    let (size, n) = (RoofDims::SHELL_TILE, f64::from(TILE_SAMPLES));
+    (0..=TILE_SAMPLES).flat_map(move |i| {
+        (0..=TILE_SAMPLES)
+            .map(move |j| Vec2::new(corner.x + size * f64::from(i) / n, corner.y + size * f64::from(j) / n))
+    })
+}
+
+/// The least and greatest of the values.
+fn span(values: impl Iterator<Item = f64>) -> (f64, f64) {
+    values.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| (lo.min(v), hi.max(v)))
+}
+
+/// The regions (module doc), square by square (x, then y), each square's in the outline pieces' order.
+pub fn regions(shell: &ShellData) -> Result<Vec<Region>, RoofError> {
     let outline = shell.outline(RoofDims::EDGE_SAMPLES as usize)?;
-    let span = |f: fn(&geom::Vec2) -> f64| {
-        outline
-            .iter()
-            .map(f)
-            .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| (lo.min(v), hi.max(v)))
-    };
-    let ((x0, x1), (y0, y1)) = (span(|p| p.x), span(|p| p.y));
+    let pieces = convex_pieces(shell.root, &outline);
+    let boxes: Vec<((f64, f64), (f64, f64))> = pieces
+        .iter()
+        .map(|p| (span(p.iter().map(|q| q.x)), span(p.iter().map(|q| q.y))))
+        .collect();
+    let ((x0, x1), (y0, y1)) = (span(outline.iter().map(|p| p.x)), span(outline.iter().map(|p| p.y)));
     let tile = RoofDims::SHELL_TILE;
     let (nx, ny) = (((x1 - x0) / tile).ceil(), ((y1 - y0) / tile).ceil());
-    let keep: Vec<&[geom::Vec2]> = footprints.iter().map(Vec::as_slice).collect();
     let mut out = Vec::new();
     let mut i = 0.0;
     while i < nx {
         let mut j = 0.0;
         while j < ny {
-            let pts = samples(shell, x0 + i * tile, y0 + j * tile, tile)?;
+            let corner = Vec2::new(x0 + i * tile, y0 + j * tile);
+            let far = Vec2::new(corner.x + tile, corner.y + tile);
+            let square = [corner, Vec2::new(far.x, corner.y), far, Vec2::new(corner.x, far.y)];
+            for (p, ((px0, px1), (py0, py1))) in pieces.iter().zip(&boxes) {
+                if *px1 < corner.x || *px0 > far.x || *py1 < corner.y || *py0 > far.y {
+                    continue;
+                }
+                let polygon = clip_convex(p, &square);
+                if polygon.len() >= MIN_POLYGON_SIDES && area(&polygon) > AREA_EPS {
+                    out.push(Region { corner, polygon });
+                }
+            }
             j += 1.0;
-            if pts.is_empty() {
-                continue;
-            }
-            let whole = box_around(&pts, 0.0, Vec3::ZERO);
-            if whole.s.x < EPS || whole.s.y < EPS {
-                continue; // a sliver no sample spans: its neighbours' boxes and the members' hold it
-            }
-            let rect = Rect::new(
-                geom::Vec2::new(whole.c.x, whole.c.y),
-                whole.s.x / 2.0,
-                whole.s.y / 2.0,
-                0.0,
-            );
-            for r in cut_round(&[rect], &keep, 0.0, RoofDims::SHELL_TILE_MIN) {
-                out.push(UprightBox {
-                    c: Vec3::new(r.centre.x, r.centre.y, whole.c.z),
-                    s: Vec3::new(2.0 * r.hu, 2.0 * r.hv, whole.s.z),
-                    yaw: r.yaw,
-                });
-            }
         }
         i += 1.0;
+    }
+    Ok(out)
+}
+
+/// A piece's prism over its samples' heights (module doc).
+fn prism(shell: &ShellData, corner: Vec2, piece: &[Vec2]) -> Result<Prism, RoofError> {
+    let samples = piece
+        .iter()
+        .copied()
+        .chain(grid(corner).filter(|p| inside_convex(piece, *p, 0.0)));
+    let mut heights = Vec::new();
+    for p in samples {
+        heights.push(shell.height(p)?);
+    }
+    let (low, high) = span(heights.into_iter());
+    Ok(Prism::new(piece, low - RoofDims::RIB_H, high + RoofDims::skin_up())?)
+}
+
+/// The shell's tiles (module doc), clear of the plan `footprints`, region by region.
+pub fn shell_tiles(shell: &ShellData, footprints: &[Vec<Vec2>]) -> Result<Vec<Prism>, RoofError> {
+    let cutters: Vec<&[Vec2]> = footprints.iter().map(Vec::as_slice).collect();
+    let mut out = Vec::new();
+    for r in regions(shell)? {
+        for piece in subtract_all(&r.polygon, &cutters) {
+            out.push(prism(shell, r.corner, &piece)?);
+        }
     }
     Ok(out)
 }
