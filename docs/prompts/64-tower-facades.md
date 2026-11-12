@@ -258,3 +258,7 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
        stadium's screen following. (Asked again below: the door centres are the Stadium's `entrances` records, show data.)
     3. **The joint as drawn:** "Accept": the stone seat, the passage, three framed glass doors per tower, the stadium's
        glazed screen, and the stone casing round GUST's service shaft.
+    4. **The joint doors, asked again** once the door centres proved to be show data: "Keep doors, columns frame them":
+       the three doors per tower stay at the Stadium's `entrances` records' centres, and the stone casings round the
+       housed columns are the outer doors' jambs (each outer door about 7.5 to 13 clear). No show data changes. This
+       replaces 34.2.
