@@ -125,7 +125,8 @@ show the three stone towers round the drum from the arrival, from above and NEED
       judges' scores, its "Judge notes" and its questions for the user. Every final judge stopped at walkability 7 with
       fixes after it unjudged. They wait for the second pass (the user: "dont block on the lobby planners").
 18. **MOONLIGHT's move into GUST** (placeholder, owner: the director). The user, 2026-11-10: "Long term I'm thinking of
-    moving the MOONLIGHT bbq, club, etc into one of these new towers". A brief when the user asks.
+    moving the MOONLIGHT bbq, club, etc into one of these new towers". Now brief 66 (`docs/prompts/66-moonlight-move.md`,
+    2026-11-12): into GUST's sky storey, planning first.
 
 ## The director's calls (for the user to overrule)
 

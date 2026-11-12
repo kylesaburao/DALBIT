@@ -34,9 +34,10 @@ hall is one 88-high room with the lift box standing free in the middle.
 - 30.1, accepted by the user (brief 64 item 34): a stone seat, a passage and three framed glass doors per tower
   in the junction bay glass, at the Stadium's `entrances` centres, the outer two framed by the housed columns'
   casings (each about 7.5 to 13 clear). b6 (2026-11-12): NEEDLE's centres project from the Stadium records to plan
-  y -264.36, -200 and -135.64 at x 1995.07. The north door there overlaps the Below service shaft (plan y -153.5 to
-  -138.5); b6 has put a shift of that door north along the glass to the director, and until it is answered the
-  north door is drawn provisionally at about plan y -130 to -122.
+  y -264.36, -200 and -135.64 at x 1995.07. The north door there overlaps today's Below service shaft (plan y -153.5 to
+  -138.5); the user chose "Move the shaft instead" (brief 64 item 34.5), so the door stays at its record centre
+  and b5 moves Below's shaft. The render shows the door at its centre and the shaft and landing where they are
+  today; the heads walk and the north door walk are re-fitted to the shaft's new place when b5 reports it.
 - 30.2 (ground gaps) is outside the hall and is b5's Site.
 
 ## 2. Programme
@@ -63,7 +64,7 @@ canopy and two screens, which stand inside the avenue's first 18 and leave 19 cl
 | East axis | 2300.1 to 2527.1 | -208.0 to -192.0 | 16 |
 | Heads walk | 2025.5 to 2062.1 | -192.0 to -138.0 | 37 |
 | West concourse | 1995.1 to 2019.1 | -280.0 to -192.0 | 24 |
-| North door walk | 1995.1 to 2062.1 | -136.0 to -116.0 | 20 |
+| North door walk | 1995.1 to 2062.1 | -144.0 to -124.0 | 20 |
 - **b6's registered walks.** `src/game/ground/hall.rs` registers `WALK_CORE` today as one straight 12-wide line
   from the street entrance to the mouth stand, diagonal across the hall. b6 agreed (2026-11-12) to register each
   hall's route as waypoints, with the `Fitout` skeleton, and a second route from the stadium door the same way.
@@ -72,7 +73,7 @@ canopy and two screens, which stand inside the avenue's first 18 and leave 19 cl
   - stadium's centre door to lift: (1995.1, -200), (2224.1, -200), (2224.1, -170.5), (2282.1, -170.5), (2282.1,
     -200), the mouth stand;
   - south door: (1995.1, -264.4), (2007.1, -264.4), (2007.1, -200), then the centre door's route;
-  - north door: (1995.1, -126), (2044.1, -126), (2044.1, -200), then the centre door's route.
+  - north door: (1995.1, -135.6), (2044.1, -135.6), (2044.1, -200), then the centre door's route.
   The centre door carries the 12-wide primary route. The outer doors are 7.5 to 13 clear (item 34.4), so the legs
   through them are registered at the aisle width, 6; the walks beyond them are 20 and 24 wide. The doors' points
   move with their confirmed centres (30.1).
@@ -436,8 +437,8 @@ What needs the user's word:
    entries to be readable from tower rows; any entry not yet readable is listed to b6 and the director, and no value
    changes.
 8. **To be checked before building:** which street the east face fronts (for the wayfinding plates).
-9. **needle-sky:** no shared floor; the pieces both packages use (pavilion, seats, tables, screens) are one shared
-   module agreed between us and with b6, so the same chair is one function.
+9. **needle-sky and the shared kit:** no shared floor. The furniture pieces all six packages use come from b6's
+   `src/game/fitout/pieces` (the brief); my package calls them and adds only what is NEEDLE's own.
 10. **The bar:** a 6-wide staff aisle between the counter and the bottle wall, inside Z4's rectangle.
 
 ## 8. Files I'd add
@@ -478,3 +479,5 @@ What needs the user's word:
   the core, the shaft and the bay glass stated; a bay moved to keep 24 from the bay glass's corner; the west
   concourse and north door walk tabled; ceiling services added (392 parts); the door centres taken from b6's
   answer and the outer doors' legs set at the aisle width. The round 4 "not applicable" item was upheld.
+- After the loop (the director, 2026-11-12): the north stadium door drawn at its record centre (item 34.5, the
+  shaft moves instead) and the north door walk set to it; the shared furniture kit named as b6's.

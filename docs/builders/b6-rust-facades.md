@@ -131,6 +131,9 @@ docs/reviews/64-towers-review.md and an offline survey of the pages.
      (facade-3d.html 1320-1327), so it was never built. The joint block (a Stadium part) ends at r 278.5 and the glass
      stands at r 295 to 297, which leaves a 17 to 18.5 deep void from grade to the roof.
    - No passage floor, jambs or door; the copied seat stones bear on nothing; GUST has an open 27-stud glass slot.
+   - The drawing landed at b6a96f5a4 with the user's item 34 answers: the seat houses all six rig columns, and the doors sit
+     at the Stadium records' centres. Item 34.5: NEEDLE's north tower door stays as drawn, and b5 moves Below's NEEDLE service
+     shaft clear of it; b6 runs the same shaft check on GUST and SKY GATE in the build.
    - Fix (b6, branch `b6-64-item30-study`): draw the bay infill, passage, door and seat bearing into the study for the
      user's acceptance, then build them. The stadium's exit door leaves are b5's (brief 65).
 2. **Ground gaps.**
@@ -154,7 +157,8 @@ docs/reviews/64-towers-review.md and an offline survey of the pages.
 5. **Checks (review finding 6):** check rows for the joint floor, the ground round each tower, a route from each exit
    to its hall and a route from each street entrance into its hall (the portals were glazed shut: collar-0-3-0's glass
    uncut, fixed in 30.3), and rows for the service-lift doors and the shaft floors, with towers.walks, guards and interface-parity run.
-6. **Fit-out builders (item 32) and b7 (item 31):** b6 lands one `Fitout` kind skeleton with a stub per package. b7's
+6. **Fit-out builders (item 32)** (the Fitout skeleton has no gust-sky stub: GUST's sky storey is MOONLIGHT's move, brief 64
+   item 35 and brief 66) **and b7 (item 31):** b6 lands one `Fitout` kind skeleton with a stub per package. b7's
    kinds glazing, garden_fit and trim are agreed. src/error.rs stays b6's.
 
 **Then: the turn's one Play** (the user deferred it, 2026-11-12). It runs after the item 30 turn and includes 30.3's

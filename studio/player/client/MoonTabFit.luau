@@ -1,64 +1,74 @@
 --!strict
--- The content-sized MOON tabs' screen space (brief 61 items 176, 177 and 185; the Tabs board's STATS and GOALS,
--- PhoneStats and PhoneGoals): where a tab's groups stand in the room the panel gives its body, and the content size the
--- panel takes from that, so the panel is sized from this model and never from measuring the drawn box. Pure Luau on
--- plain values, no Roblox API, so the offline test (studio/player/tests/moon_tab_fit.luau) drives it over the screen
--- matrix. Sizes are the panel's own px (reference px under UIScale p while wide, device px while compact).
--- One rule for every content tab: groups stand side by side, in order, while they fit across the room, and wrap to a
--- new line when they don't; a group wider than the room stands alone on its line, narrowed to the room (its flexible
--- column, GOALS' words or STATS' labels, gives way and its words end in an ellipsis). Lines stand `down` apart. Wide, each
--- group keeps its own width and the groups stand `across` apart, so the content is as wide as its widest line and the
--- panel shrinks to it. Compact (the panel takes the whole width it is given, as the phone boards draw), a line shares
--- its spare width out into the gaps between its groups, each gap at most `most` (the groups keep their content's width;
--- spare width past that lies at the line's end), and a line of one group widens that group to the room. A divider stands centred in each gap between two groups of a line, as tall as it.
---   MoonTabFit.lines(widths, room, gap) -> { { number } }   the groups' indices by line
---   MoonTabFit.place(sizes, room, gaps) -> Placement   each group's box and each divider's box, and the content's size
+-- The content-sized MOON tabs' screen space (brief 61 items 176, 177, 185, 189 and 191.6; the accepted Tabs board's
+-- STATS, GOALS and EVENTS, PhoneStats, PhoneEvents and PhoneGoals): where a tab's groups stand in the room the panel
+-- gives its body, and the content size the panel takes from that, so the panel is sized from this model and never from
+-- measuring the drawn box. Pure Luau on plain values, no Roblox API, so the offline test
+-- (studio/player/tests/moon_tab_fit.luau) drives it over the screen matrix. Sizes are the panel's own px (reference px
+-- under UIScale p while wide, device px while compact). The content starts at the body's top (the edge line's PaneGap
+-- above it, the boards' 12 px) and groups never carry a divider.
+-- Wide: groups stand side by side, in order, while they fit across the room, and wrap to a new line when they don't;
+-- lines stand `gap` apart. A line fills its room: its groups `gap` apart, each the line's equal share (the boards'
+-- flex: 1 columns); where a group's content is wider than that share, each group is its content's width and an equal
+-- share of the line's spare width instead, so no group is ever narrower than its content. A group wider than the room
+-- stands alone on its line, narrowed to the room (its flexible column gives way).
+-- Compact: the tab's declared columns (each a list of its groups, the phone boards' own: MoonContentRules.Compact's
+-- and MoonGoalsGrid.Compact's) stand `gap` apart, each the room's equal share, its groups stacked down it
+-- `gap` apart at the column's width. Where a column's widest group is wider than the share, every group stands in one
+-- column instead, in the table's order, each the room's width.
+--   MoonTabFit.lines(widths, room, gap) -> { { number } }   the groups' indices by wide line
+--   MoonTabFit.columnsOf(ids, declared) -> { { number } }   a declared column table (columns of group ids) as columns of
+--       the groups' indices (`ids`, by group index): an id the table doesn't name joins the last column, in order; a
+--       named id with no group is passed over, and an emptied column dropped
+--   MoonTabFit.place(sizes, room, gap, columns?) -> Placement   each group's box and the content's size; `columns`
+--       (compact only; default one column of every group in order)
 --   MoonTabFit.key(placement) -> string   a placement's identity: its boxes to the px, so a tab knows when the
 --       placement it drew is no longer the panel's
 --   MoonTabFit.measure(D) -> (text, tier) -> px   a text's one-row width on a tier, as the tabs' models read it: its
 --       capitals in HudFontMetrics' rows (the engine's own advances, read from TextService) at the tier's text size
 --       (Kit.Display.Tier<Name>Size, a <Size>TextSize name)
---   MoonTabFit.roomTokens(V, D) -> RoomTokens   the sizes a room reads: Kit.MoonPanel's (V) chrome and Kit.Display's
---       (D) BlockGap
---   MoonTabFit.lead(mode, T) -> px   the room above the first line, so the header and the content stand BlockGap apart
---       (the spacing ladder's gap between blocks; item 177.4): wide, BlockGap less the edge line's PaneGap above and
---       below it; compact, none (the phone boards' header sits RowGap over its content)
---   MoonTabFit.room(mode, width, height, T) -> Room   a body's room: its width and height and the mode's lead
+--   MoonTabFit.roomTokens(V) -> RoomTokens   the sizes a room reads: Kit.MoonPanel's (V) chrome and floor
+--   MoonTabFit.room(mode, width, height, floor?) -> Room   a body's room: its width and height, and (wide) `floor`, the
+--       panel's floor width inside its padding (the wider of HeaderMinWidth and the header, MoonPanel's)
+--   MoonTabFit.dataRoom(room, T) -> Room   a data tab's room (STATS, EVENTS: item 189.2): wide, no wider than the
+--       room's floor (with none yet, HeaderMinWidth inside PanelPadding), so the panel keeps the header's width and the
+--       tab row never moves; compact, the room as it is
+--   MoonTabFit.clearRoom(room, clear) -> Room   the room a scrolling tab's content stands in (STATS, EVENTS, GOALS):
+--       compact, the room less `clear` at its right (the phone boards' clear between the content and the scroll bar or
+--       panel edge, Kit.Display.SectionGap), so the content ends that far in from the body's right; wide, the room as
+--       it is
 --   MoonTabFit.firstRoom(mode, panelW, bodyH, T) -> Room   the body's room before the panel has laid a tab out in this
 --       mode: wide, the widest panel's (PanelWidthMax) inside PanelPadding by PanelHeightFull less PanelChrome; compact,
 --       the panel's width (panelW) inside CompactPadding by its body (bodyH). The tab is drawn again once laid out
 --   MoonTabFit.content(placement, room) -> Fit   the content size the panel takes: the placement's, never past the
 --       room's height (the body scrolls the rest: `scrolls`)
--- Types: Room (the body's mode and room: width and height, px; the lead above the first line), Size, Box (x, y, width,
--- height from the content's top left), Gaps (across: between groups on a line, ContentGroupGap; most: the widest a
--- compact line's gap grows, ContentGroupGapMost; down: between lines, BlockGap), Placement (lines, boxes by group index, dividers, width, height), Fit (width, height, scrolls).
+-- Types: Room (the body's mode and room: width and height, px; its floor), Size, Box (x, y, width, height from the
+-- content's top left), Placement (wide lines, compact columns, boxes by group index, width, height), Fit (width,
+-- height, scrolls).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonTabFit. Mirror of studio/player/client/MoonTabFit.luau in the
 -- project folder.
 local HudFontMetrics = require("./HudFontMetrics")
 local HudNames = require("./HudNames")
 local MoonLayout = require("./MoonLayout")
 
-export type Room = { mode: MoonLayout.Mode, width: number, height: number, lead: number }
+export type Room = { mode: MoonLayout.Mode, width: number, height: number, floor: number? }
 export type Size = { width: number, height: number }
 export type Box = { x: number, y: number, width: number, height: number }
-export type Gaps = { across: number, most: number, down: number }
 export type Placement = {
 	lines: { { number } },
+	columns: { { number } },
 	boxes: { Box },
-	dividers: { Box },
 	width: number,
 	height: number,
 }
 export type Fit = { width: number, height: number, scrolls: boolean }
--- Kit.MoonPanel's and Kit.Display's sizes a room reads (the panel's chrome and the ladder's BlockGap)
+-- Kit.MoonPanel's sizes a room reads (the panel's chrome and floor)
 export type RoomTokens = {
-	BlockGap: number,
-	PaneGap: number,
 	PanelWidthMax: number,
 	PanelPadding: number,
 	PanelHeightFull: number,
 	PanelChrome: number,
 	CompactPadding: number,
+	HeaderMinWidth: number,
 }
 
 local COMPACT = MoonLayout.Mode.Compact
@@ -84,63 +94,123 @@ function MoonTabFit.lines(widths: { number }, room: number, gap: number): { { nu
 	return out
 end
 
--- one line's groups placed from x 0 at y: their widths, and the gap between them (wide: `across`; compact: the line's
--- spare width shared out up to `most`, a lone group widened to the room)
-local function placeLine(
-	line: { number },
-	sizes: { Size },
-	room: Room,
-	gaps: Gaps,
-	y: number,
-	placement: Placement
-): number
-	local natural, tall = 0, 0
+function MoonTabFit.columnsOf(ids: { string }, declared: { { string } }): { { number } }
+	local placed: { [string]: boolean } = {}
+	local out: { { number } } = {}
+	for _, column in declared do
+		local indices: { number } = {}
+		for _, id in column do
+			local i = table.find(ids, id)
+			if i ~= nil then
+				table.insert(indices, i)
+				placed[id] = true
+			end
+		end
+		if #indices > 0 then
+			table.insert(out, indices)
+		end
+	end
+	for i, id in ids do
+		if placed[id] == nil then
+			if #out == 0 then
+				table.insert(out, {})
+			end
+			table.insert(out[#out], i)
+		end
+	end
+	return out
+end
+
+-- one wide line's groups placed from x 0 at y, `gap` apart, filling the room: each the equal share, or (a group wider
+-- than its share) its own width and an equal share of the spare width
+local function placeLine(line: { number }, sizes: { Size }, room: Room, gap: number, y: number, p: Placement): number
+	local natural, widest, tall = 0, 0, 0
 	for _, i in line do
-		natural += math.min(sizes[i].width, room.width)
+		local w = math.min(sizes[i].width, room.width)
+		natural += w
+		widest = math.max(widest, w)
 		tall = math.max(tall, sizes[i].height)
 	end
-	local spread = room.mode == COMPACT
-	local gap = gaps.across
-	if spread and #line > 1 then
-		gap = math.clamp((room.width - natural) / (#line - 1), gaps.across, math.max(gaps.across, gaps.most))
-	end
+	local free = room.width - (#line - 1) * gap
+	local share = free / #line
+	local equal = widest <= share
+	local spare = math.max(0, free - natural) / #line
 	local x = 0
-	for k, i in line do
-		local w = math.min(sizes[i].width, room.width)
-		if spread and #line == 1 then
-			w = math.max(w, room.width)
-		end
-		if k > 1 then
-			table.insert(placement.dividers, { x = x - gap / 2, y = y, width = 0, height = tall })
-		end
-		placement.boxes[i] = { x = x, y = y, width = w, height = sizes[i].height }
+	for _, i in line do
+		local w = if equal then share else math.min(sizes[i].width, room.width) + spare
+		p.boxes[i] = { x = x, y = y, width = w, height = sizes[i].height }
 		x += w + gap
 	end
-	placement.width = math.max(placement.width, x - gap)
+	p.width = math.max(p.width, x - gap)
 	return tall
 end
 
-function MoonTabFit.place(sizes: { Size }, room: Room, gaps: Gaps): Placement
+-- the compact columns placed: each the room's equal share, its groups stacked `gap` apart; one column of every group in
+-- the table's order where a column's widest group is wider than the share
+local function holds(columns: { { number } }, sizes: { Size }, share: number): boolean
+	for _, column in columns do
+		for _, i in column do
+			if sizes[i].width > share then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+local function placeColumns(declared: { { number } }, sizes: { Size }, room: Room, gap: number, p: Placement)
+	local columns = declared
+	local share = (room.width - (#columns - 1) * gap) / #columns
+	if not holds(columns, sizes, share) then
+		local one: { number } = {}
+		for _, c in declared do
+			table.move(c, 1, #c, #one + 1, one)
+		end
+		columns, share = { one }, room.width
+	end
+	p.columns = columns
+	for k, column in columns do
+		local x, y = (k - 1) * (share + gap), 0
+		for n, i in column do
+			if n > 1 then
+				y += gap
+			end
+			p.boxes[i] = { x = x, y = y, width = share, height = sizes[i].height }
+			y += sizes[i].height
+		end
+		p.height = math.max(p.height, y)
+	end
+	p.width = room.width
+end
+
+function MoonTabFit.place(sizes: { Size }, room: Room, gap: number, columns: { { number } }?): Placement
+	local p: Placement = { lines = {}, columns = {}, boxes = {}, width = 0, height = 0 }
+	if room.mode == COMPACT then
+		local declared: { { number } } = if columns ~= nil and #columns > 0 then columns else {}
+		if #declared == 0 then
+			local one: { number } = {}
+			for i in sizes do
+				table.insert(one, i)
+			end
+			declared = { one }
+		end
+		placeColumns(declared, sizes, room, gap, p)
+		return p
+	end
 	local widths: { number } = {}
 	for i, s in sizes do
 		widths[i] = s.width
 	end
-	local placement: Placement = {
-		lines = MoonTabFit.lines(widths, room.width, gaps.across),
-		boxes = {},
-		dividers = {},
-		width = 0,
-		height = 0,
-	}
-	local y = room.lead
-	for k, line in placement.lines do
+	p.lines = MoonTabFit.lines(widths, room.width, gap)
+	local y = 0
+	for k, line in p.lines do
 		if k > 1 then
-			y += gaps.down
+			y += gap
 		end
-		y += placeLine(line, sizes, room, gaps, y, placement)
+		y += placeLine(line, sizes, room, gap, y, p)
 	end
-	placement.height = y
-	return placement
+	p.height = y
+	return p
 end
 
 -- a box's identity, to the px
@@ -165,41 +235,49 @@ function MoonTabFit.measure(D: { [string]: any }): (text: string, tier: HudNames
 	end
 end
 
-function MoonTabFit.roomTokens(
-	V: {
-		PaneGap: number,
-		PanelWidthMax: number,
-		PanelPadding: number,
-		PanelHeightFull: number,
-		PanelChrome: number,
-		CompactPadding: number,
-	},
-	D: { BlockGap: number }
-): RoomTokens
+function MoonTabFit.roomTokens(V: {
+	PanelWidthMax: number,
+	PanelPadding: number,
+	PanelHeightFull: number,
+	PanelChrome: number,
+	CompactPadding: number,
+	HeaderMinWidth: number,
+}): RoomTokens
 	return table.freeze({
-		BlockGap = D.BlockGap,
-		PaneGap = V.PaneGap,
 		PanelWidthMax = V.PanelWidthMax,
 		PanelPadding = V.PanelPadding,
 		PanelHeightFull = V.PanelHeightFull,
 		PanelChrome = V.PanelChrome,
 		CompactPadding = V.CompactPadding,
+		HeaderMinWidth = V.HeaderMinWidth,
 	})
 end
 
-function MoonTabFit.lead(mode: MoonLayout.Mode, T: RoomTokens): number
-	return if mode == COMPACT then 0 else math.max(0, T.BlockGap - 2 * T.PaneGap)
+function MoonTabFit.room(mode: MoonLayout.Mode, width: number, height: number, floor: number?): Room
+	return { mode = mode, width = width, height = height, floor = floor }
 end
 
-function MoonTabFit.room(mode: MoonLayout.Mode, width: number, height: number, T: RoomTokens): Room
-	return { mode = mode, width = width, height = height, lead = MoonTabFit.lead(mode, T) }
+function MoonTabFit.dataRoom(room: Room, T: RoomTokens): Room
+	if room.mode == COMPACT then
+		return room
+	end
+	local floor = room.floor
+	local w = if floor ~= nil then floor else T.HeaderMinWidth - 2 * T.PanelPadding
+	return MoonTabFit.room(room.mode, math.min(room.width, w), room.height, floor)
+end
+
+function MoonTabFit.clearRoom(room: Room, clear: number): Room
+	if room.mode ~= COMPACT then
+		return room
+	end
+	return MoonTabFit.room(room.mode, room.width - clear, room.height, room.floor)
 end
 
 function MoonTabFit.firstRoom(mode: MoonLayout.Mode, panelW: number, bodyH: number, T: RoomTokens): Room
 	if mode == COMPACT then
-		return MoonTabFit.room(mode, panelW - 2 * T.CompactPadding, bodyH, T)
+		return MoonTabFit.room(mode, panelW - 2 * T.CompactPadding, bodyH)
 	end
-	return MoonTabFit.room(mode, T.PanelWidthMax - 2 * T.PanelPadding, T.PanelHeightFull - T.PanelChrome, T)
+	return MoonTabFit.room(mode, T.PanelWidthMax - 2 * T.PanelPadding, T.PanelHeightFull - T.PanelChrome)
 end
 
 function MoonTabFit.content(placement: Placement, room: Room): Fit

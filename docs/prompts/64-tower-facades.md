@@ -266,3 +266,13 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
        door would open 5.5 of its 16.7 studs onto BelowHeads.Needle.shaft, y -153.5 to -138.5): "Move the shaft
        instead": the joint stays exactly as drawn and accepted; Below's shaft moves clear of the door, which needs
        Below's Rust port first (Python is frozen). GUST and SKY GATE get the same shaft check.
+       How it is done (the director, 2026-11-12, from b5's survey): not a whole Below port; one Rust node rebuilds only
+       Below's ServiceLiftA and the tables that name it, stepping the shaft back behind the door by the house's primary
+       aisle (CLEAR_PRIMARY, 12), so the door opens onto a clear hall with the shaft wall beyond. GUST and SKY GATE have
+       no shaft on their door lines. No show data changes.
+       6. **SKY GATE's terrace sides** (item 14's "the low stacked-stone terraces"; the study's lawns cover the stone
+          bodies, so every side reads as lawn): "Face them in stone": a thin coursed-stone facing on each lawn terrace's
+          exposed side, lawn tops and every drawn piece unchanged (b7's G1).
+35. **GUST's sky storey is MOONLIGHT's move, not a fit-out** (the user, 2026-11-12: "gust sky section takes moonlight
+    move, not a new area that would be replaced later on by the move"; then "Plan the move now"): gust-sky's sky-lounge
+    plan is withdrawn and gust-sky plans the move instead, in brief 66 (`docs/prompts/66-moonlight-move.md`).

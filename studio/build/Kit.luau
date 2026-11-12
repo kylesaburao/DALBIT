@@ -380,8 +380,7 @@ do
 	D.RowGap = 2 * U          -- between buttons in a row and between the rows of a section
 	D.ChipPaddingX = 3 * U    -- a button's text inset from its sides; chips are sized from their longest label
 	D.LabelHeight = 4 * U     -- a heading row: one line of LabelTextSize
-	D.ListLineHeight = 6 * U  -- an action list's row with no button in it (a GOALS row: its words, count, reward or a
-	                          -- DONE tag), the GOALS boards' row; a row holding a button is ButtonHeight
+	D.ListLineHeight = 6 * U  -- a list's TITLE row (its section title, MessageTextSize words: GOALS, STATS, EVENTS)
 	D.SliderHitHeight = 8 * U -- a slider's touch area; its rail sits across it
 	D.KnobSize = 5 * U        -- a slider knob's diameter
 	D.CornerRadius = 3 * U    -- a panel's corners; buttons, chips and discs are fully round
@@ -448,6 +447,8 @@ do
 	                          -- the size the user approved there, still under a title's
 	D.TightGap = U            -- the ladder's first step: a MOON amount's coin to its number (components.md section 8)
 	D.CoinMin = 10            -- a MOON amount's coin is never shorter (px; components.md section 8)
+	-- a list's value row (STATS, EVENTS: a label and its VALUE number), RowGap apart
+	D.ValueRowHeight = D.LabelHeight + D.TightGap
 end
 -- The spacing system's names (a list, so not in Kit.Display, which stays flat): the Kit blocks a client reads
 -- instead of ReplicatedStorage.DalbitDisplay (the dance HUD's, the sky panel's, the settings', the emote wheel's) copy
@@ -468,7 +469,7 @@ Kit.DisplayGrid = {
 	"OptionHeight", "RowActionWidth", "PillSmallHeight", "KeyCapSize", "TagHeight", "SwitchWidth", "SwitchHeight",
 	"StripHeight", "RailHeight", "TrackRadius", "TagPaddingX", "KeyPaddingX", "PillLargePaddingX", "StripPaddingX",
 	"PillToastHeight", "ButtonHeight", "StackWidth", "PaneWidth", "SlotBarHeight", "TightGap", "BlockGap",
-	"ListLineHeight",
+	"ListLineHeight", "ValueRowHeight",
 }
 -- copies the spacing system into a client's Kit block `t`; returns t
 function Kit.displaySpacing(t)
@@ -12920,8 +12921,9 @@ Kit.SeoulTowers = {
 }
 
 -- Brief 60's shared tower kit (studio/context/seoul_towerkit_*.py; docs/detail-notes/60-towers/kit.md): its sizes in
--- plan studs (counts and shares as noted), flat, read only by the Python generators through
--- seoul_stadium_checks.kit_number. No Luau constructor reads this table. Each piece's owner appends to its own block.
+-- plan studs (counts and shares as noted), flat but for the per-tower CREST_SEAM switches, the sizes read by the
+-- generators through seoul_stadium_checks.kit_number or the kit crate. No Luau constructor reads this table. Each
+-- piece's owner appends to its own block.
 Kit.SeoulTowerKit = {
 	-- form and rhythm
 	GLASS_SET = 8, -- brief 60 item 11: the glass this far behind the pier face
@@ -12984,6 +12986,9 @@ Kit.SeoulTowerKit = {
 	GRADE_Z_GUST = 1988, -- height grading: GUST's top segment (block 4, flush from MOONLIGHT's storey up) from here
 	GRADE_Z_NEEDLE = 2250, -- NEEDLE's top segment (above its 2,250 roof stone, the crown tiers)
 	GRADE_Z_SKYGATE = 1700, -- SKY GATE's top segment (its legs and lintel)
+	-- crest seams (brief 62 Q13 B): per tower, whether a joint strip in its TowerAccentMetal covers each crest seam of
+	-- the stadium roof's skin (read by the Rust Roof through the kit crate)
+	CREST_SEAM = { Needle = true, Gust = true, SkyGate = true },
 }
 
 -- The food loop's grills (phase 6b1, brief 22 item 7; docs/detail-notes/6b/interfaces.md): the names the Build gives a
@@ -13336,9 +13341,6 @@ Kit.MoonPanel = {
 	Flip = "FLIP",                  -- the pane's button that turns the shown card to its back and again to its front
 	Back = "BACK",                  -- a phone's large card or item view: back to its grid
 	CardAspect = 4 / 3,             -- a card's height over its width: a portrait photocard
-	-- STATS' and EVENTS' label-and-value rows (a heading row is LabelHeight): the spec's fact row, a little taller than
-	-- its one line of LabelTextSize so a long group of them reads as a list
-	FactHeight = 6 * Kit.Display.Unit,
 	-- STATS (decision 21): State's statRows as plain rows in Kit.Profile.StatGroups' order; a yes-or-no stat reads YES
 	-- or NO
 	Yes = "YES",
@@ -13406,8 +13408,6 @@ do
 	-- the card in hand: the character's attributes (Kit.Profile.Held) and HeldKind's value for a photocard
 	local H = Kit.Profile.Held
 	V.HeldItemAttribute, V.HeldKindAttribute, V.HeldCard = H.item, H.kind, H.card
-	-- the EVENTS tab's fact rows are STATS' (MoonEventsTab reads Kit.Events)
-	Kit.Events.FactHeight = V.FactHeight
 	-- STATS' words: each group's heading and each stat's label (Kit.Profile.Stats)
 	local groups = { Table = "AT THE TABLE", Work = "ON SHIFT", Night = "OUT AND ABOUT" }
 	local stats = {
@@ -13495,20 +13495,7 @@ do
 	V.ScrollPad = 2 * U
 	V.ScrollLane = 2 * U
 	assert(V.ScrollPad >= D.ButtonFocusGap + D.RingWidth, "Kit.MoonPanel: ScrollPad clips a focus ring")
-	-- a content-sized tab's columns (STATS, GOALS, EVENTS): the longest label, this gap, the value; groups this
-	-- far apart
-	V.LabelValueGap = 6 * U
-	V.ContentGroupGap = 12 * U
-	-- the most a compact line's groups share out of its spare width between them (MoonTabFit): past it the groups stay
-	-- their content's width this far apart and the spare width lies at the line's end (STATS at 1115 x 658, item D of
-	-- g2's MOON fix round)
-	V.ContentGroupGapMost = 2 * V.ContentGroupGap
 	V.MissingGlyphScale = V.MissingGlyphSize / D.ControlTextSize -- the album's "?" made at the Control size
-	-- GOALS' grid (BC-MOON-3; MoonGoalsGrid): its columns this far apart, the action column never narrower than a row's
-	-- action, and a heading's bonus at least this far after its words
-	V.GoalsColumnGap = 4 * U
-	V.GoalsActionMin = D.RowActionWidth
-	V.GoalsHeadingGap = 6 * U
 	-- motion, seconds (note n1 "Motion"): the panel's resize between tabs, the body's cross-fade, CONFIRM's input
 	-- guard, the wait before BUYING shows, one turn of a preview
 	V.ResizeSeconds = 0.16

@@ -10,6 +10,9 @@
 --       the coin and the figure once Kit.Display.MoonCoinImage is set; until then the sign before W.PriceFormat's
 --       words, "MOON 1,240", the word standing where the coin goes); Robux the sign before W.RobuxFormat's words
 --       ("R$ 199"), which never take the coin
+--   HudAmountRules.width(spec, W, px, iconShown, measure, D) -> px   the amount's drawn width at text size px, as Amount
+--       lays its run out (AmountRules.layout: the coin and the figure while `iconShown`, Kit.Display.MoonCoinImage set;
+--       else its words); measure(text, px) a word's width (HudFontMetrics), D Kit.Display's AmountRules.Display
 -- `W` is Kit.MoonPanel, as far as these read it (Words). Each word is in its own case; HudText shows it in capitals.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudAmountRules. Mirror of studio/player/client/HudAmountRules.luau in
 -- the project folder.
@@ -49,6 +52,20 @@ function HudAmountRules.words(spec: HudTypes.AmountSpec, W: Words): string
 		return lead .. string.format(W.RobuxFormat, figure)
 	end
 	return AmountRules.amount(figure, lead .. string.format(W.PriceFormat, figure), sign)
+end
+
+function HudAmountRules.width(
+	spec: HudTypes.AmountSpec,
+	W: Words,
+	px: number,
+	iconShown: boolean,
+	measure: (text: string, px: number) -> number,
+	D: AmountRules.Display
+): number
+	local function at(text: string): number
+		return measure(text, px)
+	end
+	return AmountRules.layout(HudAmountRules.words(spec, W), iconShown, at, AmountRules.metrics(px, D)).width
 end
 
 return table.freeze(HudAmountRules)

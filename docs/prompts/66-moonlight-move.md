@@ -1,0 +1,32 @@
+# Brief 66: MOONLIGHT's move into GUST's sky storey (planning)
+
+## The user's words
+
+- 2026-11-10 (brief 60 item 18): "Long term I'm thinking of moving the MOONLIGHT bbq, club, etc into one of these new
+  towers".
+- 2026-11-12, on gust-sky's fit-out plan for GUST's junction storey J: "gust sky section takes moonlight move, not a new
+  area that would be replaced later on by the move". Then, asked what gust-sky does now: "Plan the move now".
+- Brief 64 item 12: the junction storey at 2,000 to 2,045 is "the moonlight bbq transfer point", roofed over its whole
+  footprint.
+
+- 2026-11-12, the user's idea for the move: "the internal structure is preserved but the facade is allowed to take the
+  design of gust sky section (with more detail applied because the players are directly in view of it)".
+
+## Scope
+
+1. GUST's sky storey (J, the junction storey at 2,001, and its planted ring) is MOONLIGHT's new home. No other fit-out goes
+   there: gust-sky's sky-lounge plan (brief 64 item 32) is withdrawn.
+2. **This brief is planning only.** gust-sky drafts the move plan, runs it through brief 64 item 33's Sonnet judge loop
+   (at most 5 rounds), and the director brings it to the user. Nothing is built or moved until the user accepts a plan.
+3. **The user's direction:** MOONLIGHT's interior keeps its structure as it is (its floors, rooms, layout and fit-out);
+   its outside takes GUST's sky-section design from the accepted study, at a finer level of detail than the study's,
+   because players see it up close.
+4. The plan answers, with one proposed answer each for anything the user decides:
+   - what moves (the restaurant's two floors, ECLIPSE, the Sky Garden, the hall DJ, staff and NPC service, the lifts'
+     landing, MOONLIGHT's runtime systems) and what stays;
+   - how it fits J and the ring: the storey's size and clear height against the two restaurant floors, levels, the
+     arrival from GUST's lifts, the ring's doorways;
+   - what happens to the old site in the megatall at about 600 m;
+   - every system and data set the move touches (the Plan and `plans/render_plan.py`, Kit, Build, the context, NPC paths,
+     the lifts, show data and the movement-data procedure for ECLIPSE, the README sections) and who owns each;
+   - the order of work and its MOONLIGHT turns.

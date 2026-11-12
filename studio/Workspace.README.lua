@@ -6707,22 +6707,21 @@ STORE         What MOONLIGHT sells for Robux (brief 61 item 15;
               under the pane (MoonPaneCompact.room). ALBUM's cards fill from
               the heading's left edge.
 GOALS         The goals' own client registers it (MoonGoalsTab, MoonGoalsGrid;
-              the Tabs board): wide, two column groups ContentGroupGap apart
-              with the divider between (FIRST NIGHT, NIGHTS OUT and BRING A
-              FRIEND; TONIGHT and THIS WEEK); compact, one. Each group is a
-              grid: the goal's words, its count and its MOON (+[coin] N, an
-              amount) right-aligned
-              in their own columns, and the action column (GoalsActionMin)
-              with DONE on the TAG tier or SWAP / INVITE as a SECONDARY; a
-              row with a button is ChipHeight plus RowGap tall. A compact
-              panel sizes to a content tab (STATS, EVENTS, GOALS; never past
-              its room: MoonLayout.compactHeight). A compact panel whose
-              room holds both GOALS groups (the native 1115 x 658) takes
-              the two as wide does (MoonGoalsGrid.sideBySide; a phone
-              takes one), the grid's words measured (HudText.width, once
-              each); a groups row's list
-              stretches its dividers, which size nothing by Scale
-              (board-check R3-6). While the compact panel is open on a
+              the accepted Tabs board and PhoneGoals): wide, across the whole
+              panel (1168), two equal columns BlockGap apart with no divider
+              (TONIGHT and THIS WEEK; FIRST NIGHT, NIGHTS OUT and BRING A
+              FRIEND); compact, one column, each group the panel's width
+              (item 191.6). Each section is a TITLE row (its all-done bonus
+              in META ending at the action column), RowGap, then its rows,
+              sections BlockGap apart. Every row is a flush HudList action
+              row, 44 tall and RowGap apart (one pitch, with or without a
+              button): the goal's words (VALUE, a tier down before they
+              cut), then columns SectionGap apart, each as wide as its
+              group's widest value: the count (META), its MOON (+[coin] N, a
+              META amount) and the action column (RowActionWidth): SWAP /
+              INVITE as a SECONDARY, or DONE in META with the words at Rest.
+              The layout is MoonTabFit's model (no measuring of the
+              drawing). While the compact panel is open on a
               phone the touch RUN disc hides where its box meets it
               (EdgeBox.clearOf), and the hotbar hides where no room is
               left beside it (HotbarRules.visible's covered; board-check
@@ -6787,12 +6786,23 @@ VISIT         Each area once ever (Kit.Profile.VisitAreas; ProfileAreas' boxes):
               the Stadium area is the plan's venue zone (Production.Spots.Zone),
               tried before the Street. Its toast is VISIT and its points; each
               counts in VENUES VISITED.
-STATS         State's statRows, one section per group under its heading (AT
-              THE TABLE, ON SHIFT, OUT AND ABOUT), a rule between; fact rows
-              FactHeight tall, RowGap apart, the label Secondary and the
-              value Primary (MoonStatsRows); numbers grouped ("1,240"),
-              UMBRA FOUND as YES or NO.
-EVENTS        EVENT: ON or OFF on the heading (the state Secondary); while
+STATS         State's statRows, one group per stat group under its TITLE (AT
+              THE TABLE, ON SHIFT, OUT AND ABOUT), SectionGap, then flush
+              HudList fact rows ValueRowHeight tall and RowGap apart (a 28
+              pitch), the label META at Rest and the number VALUE; numbers
+              grouped ("1,240"), UMBRA FOUND as YES or NO. STATS and EVENTS
+              are fact tabs (MoonFactTab over MoonContentRules' groups,
+              placed by MoonTabFit): wide, the panel's floor width (the
+              wider of HeaderMinWidth, 880, and the header), the groups its
+              equal columns BlockGap apart with no divider; compact, the
+              phone boards' columns (MoonContentRules.Compact: AT THE TABLE
+              over OUT AND ABOUT, then ON SHIFT; EVENT over SCHEDULE, then
+              SERVER), one column where a group outgrows its column.
+              Compact, STATS, EVENTS and GOALS place their content
+              SectionGap clear of the body's right (MoonTabFit.clearRoom;
+              the phone boards' padding-right), between the content and the
+              scroll bar or panel edge.
+EVENTS        EVENT: ON or OFF on its title as a Tag; while
               on, STARTED BY AUTOMATIC (SkySync's EventLocked: the event
               night's own) or STAFF (Event without the lock), and ENDS with
               AT DAWN or UNTIL STAFF END IT. A venue's own event
@@ -6801,7 +6811,7 @@ EVENTS        EVENT: ON or OFF on the heading (the state Secondary); while
               house's off, and shows a row while on: its label over ON.
               SCHEDULE: EVERY 3 NIGHTS on the heading (EventNights'
               Cadence); then the next ScheduleCount (3) event nights, each
-              its number (NIGHT 6) and when: TONIGHT (that row Primary),
+              its number (NIGHT 6) and when: TONIGHT (that label at full),
               TOMORROW or IN n NIGHTS.
               SERVER: PLAYERS (the players in this server), TIME
               (Lighting.ClockTime as HH:MM; SkyCycle sets it, so it shows a
@@ -6810,7 +6820,8 @@ EVENTS        EVENT: ON or OFF on the heading (the state Secondary); while
               Level, NORMAL while it is absent).
               While shown it updates every Refresh (0.5 s) and at once when
               SkySync's Event, EventLocked or night count or a venue's own
-              event changes.
+              event changes: in place while its placement holds, else drawn
+              anew.
 Schedule      This server's own night count, the server's: SkySync's
               NightCount (EventNights' CountAttribute: the nights the sky
               has entered, 0 before its first dusk) and NightDark

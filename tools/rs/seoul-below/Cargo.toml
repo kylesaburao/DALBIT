@@ -1,0 +1,17 @@
+[package]
+name = "seoul-below"
+version = "0.1.0"
+description = "The Seoul plan's Below section, node by node on its committed pages: NEEDLE's service lift A moved behind the north tower door, and the heads fact the Towers read."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+geom = { path = "../geom" }
+kit = { path = "../kit" }
+luaupage = { path = "../luaupage" }
+seoul-core = { path = "../seoul-core" }
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
