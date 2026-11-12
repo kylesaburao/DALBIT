@@ -42,6 +42,9 @@ pub struct FillPlan {
     pub forecourts: Vec<u32>,
     /// The exits' serials, in the archive's order.
     pub exits: Vec<u32>,
+    /// The towers whose street door gets an entrance court (`site.entrance_court.<T>`, Stage B), in `TOWER_NAMES`
+    /// order.
+    pub courts: Vec<TowerKey>,
     /// The openings whose door opens onto the site with no head over them (`site.approach.<opening>`).
     pub approaches: Vec<OpeningName>,
     /// The source items the fills read (Kit fields).
@@ -155,6 +158,9 @@ pub fn register_fill(g: &mut Graph, ctx: &NodeCtx, plan: &FillPlan) -> Result<Ve
     for path in ids::FOOTPATHS {
         let extra = if path == ids::YARD_PATH { walks.as_slice() } else { none };
         add(g, fills::footpath::node(ctx, path, &reads, extra, c)?)?;
+    }
+    for &t in &plan.courts {
+        add(g, fills::entrance_court::node(ctx, ids::tower_key(t), &reads, c)?)?;
     }
     add(g, fills::yard::node(ctx, ids::MAIN, &reads, none, c)?)?;
     let yard_link = [fills::footpath::id(ids::YARD_PATH)?];

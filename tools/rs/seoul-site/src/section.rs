@@ -174,7 +174,7 @@ pub fn build_from(repo: &RepoInputs, exec: &Executor<'_>, run_checks: bool) -> R
     let view = view_inputs(&outputs, &towers)?;
 
     let mut g = Graph::new();
-    let fill = plans::fill(&SiteView::assemble(view.clone())?, &towers)?;
+    let fill = plans::fill(&SiteView::assemble(view.clone())?, &towers, Some(&repo.towers_facts))?;
     let fills = register::register_fill(&mut g, &ctx, &fill)?;
     run_layer(g, exec, repo, &mut outputs)?;
 

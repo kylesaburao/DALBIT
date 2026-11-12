@@ -15,6 +15,7 @@ use crate::consts::base::kit_reads::{BRASS_LINE_PATH, DOOR_H};
 use crate::consts::landscape::PLAN_TABLE;
 use crate::error::SiteError;
 use crate::facts::FillFacts;
+use crate::inputs::towers_facts::{DoorKind, TowersFacts};
 use crate::names::ids::{self, OPENINGS};
 use crate::pieces;
 use crate::primaries::footprint::raft::foundation_id;
@@ -73,8 +74,9 @@ pub fn primary(towers: &[TowerKey]) -> Result<PrimaryPlan, SiteError> {
 }
 
 /// Layer 3's plan from the Site's view; its `consts` are the Kit values the fills read (`COPLANAR_SET`, `JOINT_TOL`,
-/// `BRASS_LINE`, Plan's `DOOR_H`).
-pub fn fill(view: &SiteView, towers: &[TowerKey]) -> Result<FillPlan, SiteError> {
+/// `BRASS_LINE`, Plan's `DOOR_H`). `facts`, the Towers' facts in Stage B (`None` in Stage A), give the towers with a
+/// street door an entrance court.
+pub fn fill(view: &SiteView, towers: &[TowerKey], facts: Option<&TowersFacts>) -> Result<FillPlan, SiteError> {
     let forecourts = ids::FORECOURTS
         .into_iter()
         .zip(&view.facts.frame.forecourt)
@@ -94,6 +96,14 @@ pub fn fill(view: &SiteView, towers: &[TowerKey]) -> Result<FillPlan, SiteError>
                 .ok_or_else(|| SiteError::Name(format!("exit route {} has no serial", e.route_id)))
         })
         .collect::<Result<Vec<_>, _>>()?;
+    let mut courts = Vec::new();
+    if let Some(facts) = facts {
+        for &t in towers {
+            if facts.tower(t)?.doors_of(DoorKind::Street).next().is_some() {
+                courts.push(t);
+            }
+        }
+    }
     let approaches = OPENINGS
         .into_iter()
         .filter(|o| view.doors.iter().any(|(_, name, _)| *name == o.name))
@@ -102,6 +112,7 @@ pub fn fill(view: &SiteView, towers: &[TowerKey]) -> Result<FillPlan, SiteError>
         towers: towers.to_vec(),
         forecourts,
         exits,
+        courts,
         approaches,
         consts: vec![
             kit_path(&COPLANAR_SET_PATH)?,
