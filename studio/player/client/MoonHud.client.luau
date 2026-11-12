@@ -157,9 +157,15 @@ local connections: { RBXScriptConnection } = {}
 local SIZING = MoonLayout.Sizing
 MoonTabs.register(TAB.Shop, MoonShopTab.render, { sizing = SIZING.Full })
 MoonTabs.register(TAB.Store, MoonStoreTab.render, { sizing = SIZING.Full })
-MoonTabs.register(TAB.Owned, MoonOwnedTab.render, { sizing = SIZING.Full })
 MoonTabs.register(TAB.Stats, MoonStatsTab.render, { sizing = SIZING.Content })
 local state = MoonHudState.new(V.PanelWidthMax)
+-- OWNED is Full, or sized to its content while there is nothing yet (States N)
+MoonTabs.register(TAB.Owned, MoonOwnedTab.render, {
+	sizing = SIZING.Full,
+	now = function(): MoonLayout.Sizing?
+		return MoonOwnedTab.sizingNow(state)
+	end,
+})
 local look = MoonLook.new(V, D)
 local render: () -> () -- the header and the shown tab drawn anew (below)
 local placeAll: () -> () -- the panel laid out anew (below)

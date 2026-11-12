@@ -32,6 +32,8 @@
 --                                             x s in from the left (or flush to a wider safe inset), ScreenMargin x s
 --                                             under the top inset
 --   MoonLayout.Sizing.<z>                     Full, Pane, Content: how a tab sizes the panel (MoonTabs.register)
+--   MoonLayout.sizingNow(sizing, now?) -> Sizing   a tab's sizing at this moment: now()'s when it gives one (OWNED
+--                                             with nothing yet sizes to its content), else the registered `sizing`
 --   MoonLayout.tabSize(sizing, content, headerW, room, V) -> (w, h)   the wide panel's size in reference px for a tab
 --                                             of that sizing: Full the room's width and height; Pane the room's width
 --                                             and the content's height; Content MoonContentRules.panelWidth's (the
@@ -220,6 +222,17 @@ function MoonLayout.toastSlot(
 	local half = toast.width / 2
 	return math.clamp(screenW / 2, margin + half, math.max(margin + half, screenW - margin - half)),
 		(topInset - toast.height) / 2 - topInset
+end
+
+function MoonLayout.sizingNow(sizing: Sizing, now: (() -> Sizing?)?): Sizing
+	if now == nil then
+		return sizing
+	end
+	local s: Sizing? = now()
+	if s == nil then
+		return sizing
+	end
+	return s
 end
 
 return table.freeze(MoonLayout)

@@ -288,6 +288,19 @@ test("the compact header fits the phone boards' 698 px panel with the worst-case
 	assert(need <= 698, string.format("the compact header needs %.1f px of 698", need))
 end)
 
+-- BC-MOON-14 (States N): a Full tab may size to its content for now (OWNED with nothing yet)
+test("a tab's sizing now: its `now` wins while it gives one, else the registered sizing", function()
+	local function contentNow(): MoonLayout.Sizing?
+		return MoonLayout.Sizing.Content
+	end
+	local function none(): MoonLayout.Sizing?
+		return nil
+	end
+	eq(MoonLayout.sizingNow(MoonLayout.Sizing.Full, contentNow), MoonLayout.Sizing.Content, "empty: its content")
+	eq(MoonLayout.sizingNow(MoonLayout.Sizing.Full, none), MoonLayout.Sizing.Full, "with items: Full")
+	eq(MoonLayout.sizingNow(MoonLayout.Sizing.Pane, nil), MoonLayout.Sizing.Pane, "no `now`")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("moon_layout: " .. table.concat(failed, "; "))
