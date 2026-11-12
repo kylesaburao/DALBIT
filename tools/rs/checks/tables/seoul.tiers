@@ -769,6 +769,7 @@ numerics.plain_mode retired  # The manifest was generated on plain Luau (only wi
 # towers
 towers.clear-stadium-envelope blocking  # No Towers row more than COPLANAR_SET into the stadium (the drum to the roof's top skin), RING_CLEAR from rig rings, its clearance from rig envelopes or FIXTURE_CLEAR from fixtures; roof seat rows exempt in the seat band. Protects: a tower piece poking into the stadium's drum, roof or rig (brief 60, the stadium clearance)
 towers.study-map blocking  # Every study piece is mapped and the map report's totals equal stage 1's. Protects: a study piece silently simplified or dropped (item 20, "nothing dropped")
+towers.interface-parity blocking  # The drum-side interface band's rows (passage, joint block, roof seat stone, shoes' stone, housed pilasters) equal today's Python rows of those classes. Protects: a gap or overlap where the Roof, Stadium and Production land on the towers
 towers.junction-roofed blocking  # No point of GUST's junction storey (2,000 to 2,092) is open to the sky. Protects: sky or rain showing into the junction storey (item 12, the roofed junction)
 towers.lift-paths blocking  # Every Lifts path names a model the pages build. Protects: a lift bank whose stop has nothing built to ride to (the lift banks)
 towers.coplanar blocking  # No two Towers parts' faces are coplanar and overlapping. Protects: flickering faces where two parts share a plane ("No z-fighting")
