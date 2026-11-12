@@ -190,6 +190,12 @@ Parallel implementers branch from a landed skeleton that already holds the share
 numeric helpers; one that needs a new shared helper asks you instead of writing its own (b5, 2026-11-11: five branches
 made three copies of each). Implementers have no SendMessage, so a brief never tells one to message a sibling or peer:
 it reports to you, and you relay what changes a sibling's work (b5, 2026-11-11).
+Hold a package only on an input it reads (the user, 2026-11-11, on a tower rebuild stalled two hours by holds: "Expedite
+as much as possible but don't blindly do it where we crash into bugs or conflicts at the merge point"). Start it against
+the landed skeleton's signatures and the current spec, and rebase or apply a later spec diff on top. Merges stay clean
+because each package owns its files. The shared surface (names, types, the crate root, Cargo files) is frozen at the
+skeleton: a change to it is one small commit of yours, landed before the packages rebase. Packages land one at a time
+as each passes, and a conflicting rebase stops and comes to you.
 
 ## The loop
 
