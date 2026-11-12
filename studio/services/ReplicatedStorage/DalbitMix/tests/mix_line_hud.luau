@@ -260,11 +260,27 @@ test(
 			[M.SetShift] = 0,
 			[M.SetJobs] = 0,
 		})
-		expect(cardOf(MixLineView.model(strip({}), unpaid, NOW, true)).lines[1].value == Words.None, "no SHIFT is NONE")
+		expect(
+			#cardOf(MixLineView.model(strip({}), unpaid, NOW, true)).lines == 0,
+			"a row with nothing earned is drawn"
+		)
 	end
 )
 
-test("a turn left early reads LEFT EARLY with its JOBS dim beside it, SHIFT NONE, and REJOIN DJ LINE", function()
+test("a pay row with nothing earned is left out: SHIFT alone when no JOB paid, never NONE or +0 (item 169)", function()
+	local m = mine({
+		[M.SetWord] = Words.SetDone,
+		[M.SetWordEndsAt] = NOW + 15,
+		[M.SetOutcome] = MixLineNames.Outcome.Completed,
+		[M.SetShift] = 75,
+		[M.SetJobs] = 0,
+	})
+	local card = cardOf(MixLineView.model(strip({}), m, NOW, true))
+	expect(#card.lines == 1, "one row: " .. tostring(#card.lines))
+	expect(card.lines[1].label == Words.Shift and card.lines[1].value == pay(75), "SHIFT row wrong")
+end)
+
+test("a turn left early reads LEFT EARLY with its JOBS dim beside it, no SHIFT row, and REJOIN DJ LINE", function()
 	local m = mine({
 		[M.SetWord] = Words.LeftEarly,
 		[M.SetWordEndsAt] = NOW + 15,
@@ -278,8 +294,40 @@ test("a turn left early reads LEFT EARLY with its JOBS dim beside it, SHIFT NONE
 		card.detail == string.format(Words.LabelValue, Words.Jobs, pay(10)),
 		"JOBS beside it: " .. tostring(card.detail)
 	)
-	expect(#card.lines == 1 and card.lines[1].label == Words.Shift and card.lines[1].value == Words.None, "SHIFT NONE")
+	expect(#card.lines == 0, "no SHIFT row on a turn that paid none")
 	expect(card.action ~= nil and card.action.verb == Verb.JoinLine, "REJOIN DJ LINE")
+end)
+
+test("a turn left early or skipped with no JOB paid shows its word alone: no JOBS +0 MOON (item 169)", function()
+	for _, word in { Words.LeftEarly, Words.Skipped } do
+		local m = mine({
+			[M.SetWord] = word,
+			[M.SetWordEndsAt] = NOW + 15,
+			[M.SetOutcome] = if word == Words.Skipped then MixLineNames.Outcome.Forfeit else MixLineNames.Outcome.Left,
+			[M.SetShift] = 0,
+			[M.SetJobs] = 0,
+		})
+		local card = cardOf(MixLineView.model(strip({}), m, NOW, true))
+		expect(card.word == word, "headline word")
+		expect(card.detail == nil, word .. " has a detail: " .. tostring(card.detail))
+		expect(#card.lines == 0, word .. " has a pay row")
+	end
+end)
+
+test("a card the player closed (gamepad B) is left out, and the next turn's card shows (item 169)", function()
+	local ends = NOW + 15
+	local m = mine({
+		[M.SetWord] = Words.SetDone,
+		[M.SetWordEndsAt] = ends,
+		[M.SetOutcome] = MixLineNames.Outcome.Completed,
+		[M.SetShift] = 50,
+	})
+	local closed = MixLineView.model(strip({}), m, NOW, true, ends)
+	expect(rowOf(closed, RowId.Set) == nil, "a closed card still shows")
+	expect(closed.refreshAt == nil, "a closed card still schedules a redraw: " .. tostring(closed.refreshAt))
+	local later = mine({ [M.SetWord] = Words.LeftEarly, [M.SetWordEndsAt] = ends + 60 })
+	expect(rowOf(MixLineView.model(strip({}), later, NOW, true, ends), RowId.Set) ~= nil, "the next card is hidden")
+	expect(rowOf(MixLineView.model(strip({}), m, NOW, true, nil), RowId.Set) ~= nil, "an open card is hidden")
 end)
 
 test(

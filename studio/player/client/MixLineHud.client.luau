@@ -4,8 +4,9 @@
 -- MixLineNames.Mine attributes), has MixLineView turn them into rows, and has MixLineHudView draw them at the screen's left edge
 -- under the chat window (brief 61 item 149): the player's own YOU ARE 3RD with LEAVE DJ LINE, YOU'RE UP, TAKE THE DECKS with
 -- its clock, a B2B invite's ACCEPT and DECLINE, the turn-end card with REJOIN DJ LINE, and the vote card's SKIP DJ and the
--- vote's YES and NO; nothing names the player on the decks. A press sends its line verb to the MixNames.Remote.Request remote as the one-field
--- request MixState.Shape gives it; the server checks it. It also copies the player's own Action word onto the console's one
+-- vote's YES and NO; nothing names the player on the decks. A turn-end card the gamepad's B closed (MixLineHudView) stays
+-- closed until its end: the next card, with another end, shows (MixLineView.model's closedEndsAt). A press sends its line
+-- verb to the MixNames.Remote.Request remote as the one-field request MixState.Shape gives it; the server checks it. It also copies the player's own Action word onto the console's one
 -- ProximityPrompt (found under Workspace by MixLineNames.Console), so each player's prompt reads their own words, and turns the
 -- prompt off for a player on the decks.
 -- It redraws when an attribute changes (coalesced to once a frame) and once on each second boundary of a clock on screen (the
@@ -71,8 +72,19 @@ end)
 
 -- ---------------------------------------------------------------- the rows
 local config: Instance? = nil
+local closedEndsAt: number? = nil -- the end of the turn-end card the player closed
+local schedule: () -> ()
+local function mineOf(): MixLineView.Mine
+	return MixLineView.mineOf(function(name: string): unknown
+		return player:GetAttribute(name)
+	end)
+end
 local view = MixLineHudView.new(player:WaitForChild(PlayerNames.Roblox.PlayerGui), {
 	send = send,
+	close = function()
+		closedEndsAt = mineOf().setWordEndsAt
+		schedule()
+	end,
 	player = player,
 	edgeOpen = Kit.Display.EdgeOpenAttribute,
 	edgeBox = Kit.Display.EdgeBoxAttribute,
@@ -80,12 +92,6 @@ local view = MixLineHudView.new(player:WaitForChild(PlayerNames.Roblox.PlayerGui
 local pending: thread? = nil
 local timed: thread? = nil
 local prompt: ProximityPrompt? = nil
-
-local function mineOf(): MixLineView.Mine
-	return MixLineView.mineOf(function(name: string): unknown
-		return player:GetAttribute(name)
-	end)
-end
 
 local function syncPrompt(mine: MixLineView.Mine)
 	local target = prompt
@@ -111,7 +117,7 @@ function refresh()
 	end)
 	local mine = mineOf()
 	local now = Workspace:GetServerTimeNow()
-	local model = MixLineView.model(strip, mine, now, true)
+	local model = MixLineView.model(strip, mine, now, true, closedEndsAt)
 	view.render(model)
 	syncPrompt(mine)
 	local at = model.refreshAt
@@ -123,7 +129,7 @@ function refresh()
 	end
 end
 
-local function schedule()
+function schedule()
 	if pending ~= nil then
 		return
 	end
