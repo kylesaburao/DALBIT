@@ -49,6 +49,20 @@ and `towers --check --diff <main>` on the merged tree. It reports to whoever res
 finished Fable implementers (glazing `abf1e070487365913`, trim `aa5c48a1eac356602`, garden `a83bc3fe5132de116`,
 skeleton `a849215a9e178219c`) have nothing running.
 
+**The merge implementer's interim note** (its message, not yet a hand-back; nothing new committed at that point):
+the three branches are cherry-picked onto `b7-64-detail` with no conflicts (one `FacadeError::Strip`); a diagnostic
+`towers --check` with all three packages gave 0 blocking failures. Its changes to judge when it reports:
+- `towers.coplanar` reads a Cylinder as its box and a Ball as its cube, so `layers::place` now steps round parts as
+  boxes; packages are placed one after another, each against the earlier packages' rows as fixed rows
+  (`game::detail_pass`).
+- Joint strips (G1, G3, terrace decks, T8) are cut round the fixed rows in their way (`strips::cut`); T8 is 192
+  parts, the nearest 0.519 from the chamfer line.
+- Two look changes it made: the telescope yoke stands on the post top (0.36 higher); moss pads are let 0.1 into
+  their lawn, tops unchanged.
+- T10 is 4 parts, two courses about 0.5 wide on each of the front and back edges.
+- T6's 22 bare stations are blocked by the box bounds of the turned glass panes and a tilted steel brace; it
+  switched rafter ends to an exact separation test, result not yet measured.
+
 **Measured counts so far** (each on its own branch, before the merge):
 - Glazing: GUST 2,793, NEEDLE 3,248, SKY GATE 2,361. Expected diff: 539 `rooms` elements changed, 515 `glazing`
   added, 0 removed. plandiff shows 276 panels as removed plus added (189 backings and 87 rooms 0.02 to 0.06
