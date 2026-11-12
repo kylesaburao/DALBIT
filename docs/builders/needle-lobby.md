@@ -11,13 +11,15 @@ Started 2026-11-12 by the director (session k-bbq-roblox). Brief: `docs/detail-n
   trim and pier chamfers (b7); the Below heads; `SkyFloor` (needle-sky); Kit's Palette, Finish and Lighting.
 - **Worktree and branch:** `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-needle-lobby`, `needle-lobby-plan`.
 
-## State (2026-11-12, step 1: survey and plan, no code)
+## State (2026-11-12, step 2: the denser plan; no code)
 
 - **Live:** nothing of mine. The hall today is 73 parts, 2 Lights, no Seat, no fit-out.
-- **Plan:** `docs/detail-notes/64/fitout/needle-lobby/plan.md` with `lobby-plan.png`; 29,227 parts as drawn, 280 Lights,
-  286 Seats. The judge loop's result is in the step report to the director.
-- **Waiting on:** the director's release; the user's answers (plan section 6); b6's core size (30.3) and stadium door
-  position (30.1); b7 on the perimeter sill; the sign rows (plan section 7 item 6).
+- **Plan:** `docs/detail-notes/64/fitout/needle-lobby/plan.md` with `lobby-plan.png`: 68,052 parts, 511 Lights, 762
+  Seats, after the user's answers (brief 64 item 36: denser, accept all, house finishes).
+- **Agreed:** b6 (the `Fitout` kind and ids, waypoint walks, ceiling, floor lines, skirting; the shared kit
+  `src/game/fitout/pieces`), b7 (T1 at the portal is b7's; inside the hall glass is mine).
+- **Next:** build through `implementer` subagents on model "opus" once b6's `Fitout` skeleton is on main.
+- **Waiting on:** b6's skeleton, core size (30.3) and built door positions (30.1); the rows' text field for signs.
 
 ## Open items
 
