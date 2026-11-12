@@ -55,7 +55,7 @@ Brief 61 (monetization), everything at once (the user: one request when every ba
 
 5. **MOON coin icon** (brief 61 item 171): upload `/Users/kyle/Documents/MOONLIGHT/uploads/MoonCoin/MoonCoin.png` as an image
    named MoonCoin and send its id. It is white with the shape in its alpha, so some viewers show it as a white square.
-   Until the id is set, amounts keep the word MOON.
+   The id goes in Kit.Display.MoonCoinImage. Until it is set, amounts keep the word MOON.
 
 ## Coming (not ready yet)
 
