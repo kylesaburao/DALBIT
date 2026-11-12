@@ -27,8 +27,9 @@ answers in brief 64 item 31.3 are settled and bind it.
   decor (no collision), except Seats and the pieces a player stands on or against (the seating wall, kerbs, nosings),
   which collide.
 - **Registration edits** (b6 agreed): `src/names/element.rs`, `src/game/elements/kind.rs`, `src/game/mod.rs`, the merge
-  lines of `src/run/tower.rs`, the kind lists in `tests/game_elements*.rs`. b5's Towers component classifier learns
-  the three kind names (b5's file; asked of b5).
+  lines of `src/run/tower.rs`, the kind lists in `tests/game_elements*.rs`. The skeleton is on branch `b7-64-detail` at f1ceec676: `DetailInputs`, `DetailPart` and
+  `detail_rows` in `src/game/mod.rs` are the one way a package's parts become rows, each in its own kind's elements,
+  set back against every earlier row.
 - **One owner for joint strips:** `src/game/strips.rs` lays thin surface strips of `TowerJoint` on a host face, standing proud by the crate's
   coplanar offset (`COPLANAR_SET`, read from its constant). Stone coursing, paving and deck joints, pier joints and
   mass bands all use it. No strip shares a face plane with a different finish (item 28).
@@ -41,7 +42,8 @@ answers in brief 64 item 31.3 are settled and bind it.
 - **b6's agreement** (its messages to b7, 2026-11-12): the registration files, `planting/shapes.rs`, `game/park/`
   except `park/lobby*`, `rooms.rs` (`ROOM_SET` is read nowhere else), and substitutions living in `game/`, never in
   `study/`. b7's skeleton lands first; b6's own `Fitout` kind rebases onto it (b6: whoever lands second rebases).
-  b5's classifier change is b5's: the packages don't land until b5 has made it or says none is needed.
+  b5's classifier needs no change: `seoul_core::peers::towers::tower_tag` classifies by source role and component,
+  not by element kind (read by the skeleton's implementer).
 - **Existing files changed:** `src/game/planting/shapes.rs` and `src/game/park/` (not `park/lobby*`) for the plants,
   stones and jeongja; `src/game/rooms.rs` for the room depth (the constant `ROOM_SET`).
 - **Construction architecture** (`docs/ops/rules.md`): each package reads the keep-outs first (lift doorways and stop
