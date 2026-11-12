@@ -72,3 +72,4 @@
 {"id":"g2:118","writer":"g2","seq":118,"t":"2026-11-12T01:35:06.436Z","task":"brief61:g2-item156","kind":"step","stage":"tests and gate","n":6,"total":6}
 {"id":"g2:119","writer":"g2","seq":119,"t":"2026-11-12T01:35:59.992Z","task":"brief61:g2-bccards","kind":"step","stage":"view","n":4,"total":9}
 {"id":"g2:120","writer":"g2","seq":120,"t":"2026-11-12T01:38:18.374Z","task":"brief61:g2-djline","kind":"step","stage":"item165","n":4,"total":6}
+{"id":"g2:121","writer":"g2","seq":121,"t":"2026-11-12T01:39:05.930Z","task":"brief61:g2-viewport","kind":"step","stage":"routed-clients","n":3,"total":5}
