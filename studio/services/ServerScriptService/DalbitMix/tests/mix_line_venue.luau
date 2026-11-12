@@ -4,8 +4,9 @@
 -- NPC DJ and apart, so no seat of it takes over the NPC's name; nil keeps the hall's first DJ retiring it, its seats not apart), the one carry-off rule (any seat end leaves the booth: deps.carryOff gets
 -- exactly the players whose seat went from held to Off, however it ended) and the owns filter (each player's own attributes come
 -- from the one line that owns them, LineVenue naming the line that holds them; the old owner's release clears what it wrote) and a
--- paused line's Closed on the strip and each view, set through MixLine.setClosed (an act: settled and published). Stub decks, a stub shift book, a stub clock and
--- stand-in attribute holders. Each test names the failure it catches. Run from the repo root:
+-- paused line's Closed on the strip and each view, set through MixLine.setClosed (an act: settled and published); ECLIPSE's feed
+-- (MixClubFeed: closed while the club's event or a guest set is on, open with neither, with no folder, and with Hina missing;
+-- item 192.2). Stub decks, a stub shift book, a stub clock and stand-in attribute holders. Each test names the failure it catches. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitMix/tests/mix_line_venue.luau
 -- It prints one line per test and the totals; it exits with an error when a test fails.
 local MixConfig = require("../../../ReplicatedStorage/DalbitMix/MixConfig")
@@ -15,6 +16,7 @@ local MixLineRules = require("../../../ReplicatedStorage/DalbitMix/MixLineRules"
 local MixLineView = require("../../../ReplicatedStorage/DalbitMix/MixLineView")
 local MixNames = require("../../../ReplicatedStorage/DalbitMix/MixNames")
 local MixVenueNames = require("../../../ReplicatedStorage/DalbitMix/MixVenueNames")
+local MixClubFeed = require("../MixClubFeed")
 local MixLine = require("../MixLine")
 local MixLinePublish = require("../MixLinePublish")
 
@@ -346,6 +348,41 @@ test(
 		rig.line.setClosed(false)
 		expect(#strips == before + 2, "the resume was not published")
 		expect(strips[#strips].closed ~= true, "the resumed strip still carries the pause")
+	end
+)
+
+-- ECLIPSE's feed over a stand-in club event folder: its attributes by stand-in names (nil: the folder is missing); Mix.server
+-- passes Kit.ClubLife.Event.event and DalbitClub's GuestSetFlag.Attr
+local FEED: MixClubFeed.Names = { event = "StandInEvent", guest = "StandInGuestSet" }
+local COUNT = "StandInDancerCount" -- another attribute the folder carries (ClubLife's event dancers' count)
+local function feedOver(attrs: { [string]: unknown }?): boolean
+	if attrs == nil then
+		return MixClubFeed.closed(nil, FEED)
+	end
+	return MixClubFeed.closed(function(name: string): unknown
+		return attrs[name]
+	end, FEED)
+end
+
+test("ECLIPSE's feed: a guest set alone closes the line (catches a feed that reads the event only)", function()
+	expect(feedOver({ [FEED.event] = false, [FEED.guest] = true }) == true, "a guest set left the line open")
+end)
+
+test("ECLIPSE's feed: the event alone closes the line (catches the event dropped for the guest set)", function()
+	expect(feedOver({ [FEED.event] = true }) == true, "the event left the line open")
+end)
+
+test("ECLIPSE's feed: neither is open, and so is a missing folder (catches a stuck pause)", function()
+	expect(feedOver({ [FEED.event] = false }) == false, "neither closed the line")
+	expect(feedOver({}) == false, "no attributes closed the line")
+	expect(feedOver(nil) == false, "no folder (ClubLife not running) closed the line")
+end)
+
+test(
+	"ECLIPSE's feed: Hina missing from the booth, with neither on, is open (catches a feed on the chip's open rule)",
+	function()
+		-- the folder as ClubLife leaves it with no DJ in the booth: no event, no guest set, its dancers' count 0
+		expect(feedOver({ [FEED.event] = false, [COUNT] = 0 }) == false, "Hina missing closed the line")
 	end
 )
 
