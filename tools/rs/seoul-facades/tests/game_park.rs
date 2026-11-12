@@ -19,6 +19,7 @@ use geom::frame::{RowAngles, row_rotation};
 use geom::{Vec2, Vec3};
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_facades::game::elements::Floor;
+use seoul_facades::game::park::REBUILT_SITES;
 use seoul_facades::game::park::lobby::names::name::ZONE;
 use seoul_facades::game::park::{
     ParkBox, WALK_FLAGS, garden, lobby_element, park, park_boxes,
@@ -240,7 +241,9 @@ fn the_lobby_fills_the_core_block_it_replaces() {
         .find(|b| b.site() == site::CORE && b.mat == Mat::Stone)
         .unwrap();
     let p = park(&t, &unturned(), &values()).unwrap();
-    assert_eq!(p.replaced, vec![core.tag]);
+    // The core block first, then the pieces the game builds properly.
+    assert_eq!(p.replaced[0], core.tag);
+    assert!(p.replaced[1..].iter().all(|r| REBUILT_SITES.contains(&r.site)));
     // The lobby is the SkyFloor stop's element; its LiftLobby model's rows follow the shell's and hold the zone.
     let id = lobby_element(&unturned());
     assert_eq!(id, Floor::SkyFloor.slot(TowerKey::SkyGate).id().unwrap());

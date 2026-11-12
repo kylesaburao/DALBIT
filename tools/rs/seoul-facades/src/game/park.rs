@@ -30,7 +30,9 @@ pub mod lights;
 pub mod lobby;
 pub mod pieces;
 pub mod seats;
+pub mod solids;
 pub mod stairs;
+pub mod stones;
 
 use super::elements::Floor;
 use super::{GameOut, RowFlags};
@@ -59,7 +61,7 @@ pub const WALK_SITES: [u32; 10] = [
 pub const OPEN_SITES: [u32; 2] = [site::WATER, site::CORE_GLASS];
 
 /// The study sites whose pieces the game builds properly in place of their lowered rows.
-pub const REBUILT_SITES: [u32; 0] = [];
+pub const REBUILT_SITES: [u32; 3] = [site::PINE_TRUNKS, site::CULMS, site::STONES];
 
 /// A walk surface or a guard: it collides and casts its shadow.
 pub const WALK_FLAGS: RowFlags = RowFlags {

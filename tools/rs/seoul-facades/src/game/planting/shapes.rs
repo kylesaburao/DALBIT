@@ -302,14 +302,14 @@ fn umbrella(out: &mut Vec<Piece>, mass: &Mass) -> Result<()> {
     Ok(())
 }
 
-/// A branch from `trunk` to a mass lying off it: from the trunk's axis at the mass's underside (held within the
-/// trunk's foot and head) to the mass's centre, [`TWIG_SHARE`] of the trunk across.
+/// A branch from `trunk` to a mass lying off it: from the trunk's centre line at the mass's underside (held within
+/// the trunk's foot and head) to the mass's centre, [`TWIG_SHARE`] of the trunk across.
 fn branch(out: &mut Vec<Piece>, mass: &Mass, trunk: &Trunk) {
     let c = mass.centre;
-    if trunk.reach(c) <= trunk.half {
+    let beside = trunk.at(c.y);
+    if (c.x - beside.x).hypot(c.z - beside.z) <= trunk.half {
         return;
     }
-    let y = (c.y - ico_short() * mass.semi.y).max(trunk.span[0]).min(trunk.span[1]);
-    let from = Vec3::new(trunk.axis[0], y, trunk.axis[1]);
+    let from = trunk.at(c.y - ico_short() * mass.semi.y);
     out.extend(bar(mass, Role::Limb, from, c, 2.0 * trunk.half * TWIG_SHARE));
 }

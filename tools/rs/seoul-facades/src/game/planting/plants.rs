@@ -9,12 +9,16 @@
 //!   is named here.
 //! - A pine's pads and a maple's clumps hang on the study's trunk boxes (`trunk`, html lines 993 and 997): each goes to
 //!   the park trunk nearest its centre across the ground, and one trunk's pads (or clumps) are one plant. Bamboo
-//!   crowns, azaleas and rocks are a plant each (the culm under a crown is the study's own box, lowered by L1).
+//!   crowns, azaleas and rocks are a plant each.
+//! - A pine's trunk leans to its highest pad and a bamboo crown stands on its culm's leaned top ([`super::stems`], which
+//!   builds the trunks and culms in place of the study's upright boxes): a pine's [`Trunk::line`] is its leaning centre
+//!   line, and a crown's [`Mass::centre`] is its blob's moved across the ground by its culm's lean at its height.
 
 use std::collections::BTreeMap;
 
 use geom::Vec3;
 
+use super::stems::{culm_under, culms, pine_line};
 use crate::lower::{GameObject, LowerError, blob_object};
 use crate::names::{Builder, Mat};
 use crate::study::{PieceTag, Tagged, Tower};
@@ -57,7 +61,7 @@ impl PlantKind {
 pub struct Mass {
     /// Its material.
     pub mat: Mat,
-    /// Its centre.
+    /// Its centre (a bamboo crown's follows its culm's lean, the module doc).
     pub centre: Vec3,
     /// Its semi-axes along the study's x, y (up) and z.
     pub semi: Vec3,
@@ -78,7 +82,7 @@ impl Mass {
     }
 }
 
-/// A park trunk as the study draws it: an upright box (`gbox`, html line 933).
+/// A park trunk: the study's upright box (`gbox`, html line 933) and the centre line the game builds it on.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Trunk {
     /// Its axis across the ground: the study's x and z.
@@ -87,6 +91,8 @@ pub struct Trunk {
     pub span: [f64; 2],
     /// Its half width (the narrower of its two sides, halved).
     pub half: f64,
+    /// Its centre line, foot to head: upright on its axis, or a pine's lean ([`super::stems::pine_line`]).
+    pub line: [Vec3; 4],
 }
 
 impl Trunk {
@@ -94,11 +100,29 @@ impl Trunk {
     pub fn of(m: &[f64; 16]) -> Self {
         let [sx, sy, sz] = COLUMNS.map(|c| Vec3::new(m[c], m[c + 1], m[c + 2]).length());
         let (x, y, z) = (m[TRANSLATION], m[TRANSLATION + 1], m[TRANSLATION + 2]);
-        Self {
+        let span = [y - sy / 2.0, y + sy / 2.0];
+        let mut trunk = Self {
             axis: [x, z],
-            span: [y - sy / 2.0, y + sy / 2.0],
+            span,
             half: sx.min(sz) / 2.0,
+            line: [Vec3::ZERO; 4],
+        };
+        trunk.line = pine_line(&trunk, [x, z]);
+        trunk
+    }
+
+    /// The centre line's point at height `y`, held within its foot and head.
+    pub fn at(&self, y: f64) -> Vec3 {
+        let y = y.max(self.span[0]).min(self.span[1]);
+        for pair in self.line.windows(2) {
+            if let [a, b] = *pair
+                && y <= b.y
+            {
+                let f = if b.y > a.y { (y - a.y) / (b.y - a.y) } else { 0.0 };
+                return a.lerp(b, f);
+            }
         }
+        self.line[self.line.len() - 1]
     }
 
     /// The distance across the ground from its axis to `p`.
@@ -130,12 +154,18 @@ pub fn plants(t: &Tower) -> Result<Vec<Plant>> {
         .map(|b| Trunk::of(&b.piece))
         .collect();
     let peers = site_kinds(t);
+    let culms = culms(t);
     let mut out = Vec::new();
     let mut hung: BTreeMap<(usize, PlantKind), Vec<Mass>> = BTreeMap::new();
     for (mat, values) in t.blobs.iter() {
         for blob in values {
-            let mass = Mass::of(mat, blob);
+            let mut mass = Mass::of(mat, blob);
             let kind = kind_of(mat, &blob.tag, &peers)?;
+            if kind == PlantKind::Bamboo
+                && let Some(culm) = culm_under(&culms, mass.centre)
+            {
+                mass.centre += culm.offset_at(mass.centre.y);
+            }
             if kind.on_trunk() {
                 let at = nearest(&trunks, mass.centre).ok_or(LowerError::Unmapped {
                     tag: blob.tag,
@@ -152,11 +182,14 @@ pub fn plants(t: &Tower) -> Result<Vec<Plant>> {
         }
     }
     for ((at, kind), masses) in hung {
-        out.push(Plant {
-            kind,
-            masses,
-            trunk: trunks.get(at).copied(),
-        });
+        let mut trunk = trunks.get(at).copied();
+        if kind == PlantKind::Pine
+            && let Some(trunk) = trunk.as_mut()
+            && let Some(top) = masses.iter().max_by(|a, b| a.centre.y.total_cmp(&b.centre.y))
+        {
+            trunk.line = pine_line(trunk, [top.centre.x, top.centre.z]);
+        }
+        out.push(Plant { kind, masses, trunk });
     }
     Ok(out)
 }
