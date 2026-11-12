@@ -3,9 +3,14 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
 
 use whichsuites::analyze::{Analysis, Tier, analyze};
-use whichsuites::consts::{BUNDLE_RUNNER, DASH_TOOLS, PROCESS_CRATES, PROCESS_SCRIPTS, is_full_suite_file};
+use whichsuites::closures::Repo;
+use whichsuites::consts::{
+    BUNDLE_RUNNER, DASH_TOOLS, KIT_ENTRY, PROCESS_CRATES, PROCESS_SCRIPTS, is_dash_tool, is_full_suite_file,
+};
+use whichsuites::disk::Disk;
 use whichsuites::patterns::Patterns;
 use whichsuites::py::path::normpath;
 use whichsuites::report::report_lines;
@@ -251,4 +256,36 @@ fn the_dashboards_tests_are_suites_for_its_files() {
         BTreeSet::from([DASH_TEST.to_owned(), BIG.to_owned()]),
         "a dashboard path changes the rest"
     );
+}
+
+/// The Seoul generator, which reads Kit: the dashboard names its process by this file's name.
+const SEOUL_GENERATOR: &str = "studio/context/seoul_plan.py";
+
+#[test]
+fn on_the_real_tree_a_kit_or_seoul_change_selects_no_dashboard_suite() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let repo = Repo::open(Path::new(&root)).unwrap();
+    let p = Patterns::new().unwrap();
+    let suites = repo.suites(&p).unwrap();
+    assert!(
+        suites.iter().any(|(name, _)| is_dash_tool(name)),
+        "discovery finds no dashboard suite"
+    );
+    let disk = Disk::new(&repo.root);
+    let tree = Tree::new(&disk, &repo.files);
+    for changed in [KIT_ENTRY, SEOUL_GENERATOR] {
+        let result = analyze(&tree, &p, &suites, &[changed.to_owned()], None);
+        let dash: Vec<&str> = result
+            .picks
+            .iter()
+            .chain(&result.wider)
+            .filter(|pick| is_dash_tool(&pick.name))
+            .map(|pick| pick.name.as_str())
+            .collect();
+        assert!(
+            !result.picks.is_empty() && dash.is_empty(),
+            "a change to {changed} selects the dashboard's suites (a name the dashboard matches reads as a path): \
+             {dash:?}"
+        );
+    }
 }
