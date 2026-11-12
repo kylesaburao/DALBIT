@@ -73,7 +73,8 @@ Updated at each step (the director's order, 2026-11-11), so a fresh b6 can take 
 - **Plan:** `docs/detail-notes/64/rust-facades.md` on `b6-64-plan` (worktree `../k-bbq-roblox-b6-64`), head a2768352e;
   answers in brief 64 items 21 to 23. The spec is the revised study, main eeda0bd9d (sha256 starts 9f20ee01).
 - **Wave 0 (skeleton):** `b6-64-w0` (worktree `../k-bbq-roblox-b6-w0`), head 349314b4a (skeleton, fix pass, TagCursor),
-  rebased onto main 0354cfdef; `tools/land.sh b6-64-w0` running (pid 65554, mcheck `land:b6-w0`).
+  on main 0354cfdef. Its land.sh passed the gate and check.sh but stopped at the push retry (main moved: Cargo.lock,
+  README, checkset); not rerun: it lands inside `b6-64-wave1`'s one land.sh.
 - **w0b** (one shared commit: oracle and fixtures moved to eeda0bd9d from `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/r2/out3`, `data/site.json`
   `{sites, stadium}`, new Helper names `CollarGlass`/`CollarStop`, a `site.rs` stub, `serde_json` as a normal dep,
   `FacadeError::Data`, a shared `TOL` in `tests/support`): implementer running on `b6-64-w0b`
@@ -85,7 +86,7 @@ Updated at each step (the director's order, 2026-11-11), so a fresh b6 can take 
 - **w0b done:** 8d63a1849 (new spec sha256 9f20ee01...a491c4; counts gate 4,236/6,804/761, gust 5,780/26,908/138,
   needle 7,970/10,084/48; seeds and draws unchanged).
 - **Integration running** (the director's order): one implementer stacks w0b, F1, F2, F7, F4, F5, F6 in
-  that order onto `b6-64-wave1` (`../k-bbq-roblox-b6-wave1`, from 349314b4a; rebase onto landed main when wave 0 lands), building and running each package's parity per step in its own target
+  that order onto `b6-64-wave1` (`../k-bbq-roblox-b6-wave1`, from 349314b4a, the skeleton commits at its bottom; rebased onto origin/main once stacked), building and running each package's parity per step in its own target
   (a conflict or a parity failure stops it); then a shared commit adds the primitive records (`Prim`,
   `Tower.prims`: `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b6/w1-contract.md` "Primitive records"); then one `land.sh` on `b6-64-wave1`.
 - **Wave 2 started:** L1 the lowering (`b6-64-l1`, from the skeleton) and F8 the rooms on the glass faces (`b6-64-f8`,
