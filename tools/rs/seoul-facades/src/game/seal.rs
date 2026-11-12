@@ -24,8 +24,9 @@ use geom::Vec3;
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::finishes::FinishKey;
 
+use crate::Result;
 use crate::game::{GameOut, GameRow, RowFlags};
-use crate::lower::error::{LowerError, Result};
+use crate::lower::error::LowerError;
 use crate::lower::solid::cuboid;
 use crate::lower::{PartRow, Placement};
 use crate::names::{ElementId, Helper, Mat};
@@ -99,7 +100,7 @@ impl SealBlock {
         let up = height.normalise().map_err(|_| degenerate("the seal block's height"))?;
         let normal = out.normalise().map_err(|_| degenerate("the seal block's depth"))?;
         if right.cross(up).dot(normal) <= 0.0 {
-            return Err(degenerate("a seal block facing in (its face turned about)"));
+            return Err(degenerate("a seal block facing in (its face turned about)").into());
         }
         Ok(Self {
             centre: Vec3::new(m[TRANSLATION], m[TRANSLATION + 1], m[TRANSLATION + 2]),

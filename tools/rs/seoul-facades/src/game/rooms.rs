@@ -23,8 +23,9 @@ pub mod tone;
 use geom::Vec3;
 use seoul_core::finishes::FinishKey;
 
+use crate::Result;
 use crate::game::{GameOut, GameRow, RowFlags};
-use crate::lower::error::{LowerError, Result};
+use crate::lower::error::LowerError;
 use crate::lower::limits::{EPS, MIN_THICKNESS, PANEL_DEPTH};
 use crate::lower::place::Placement;
 use crate::lower::row::PartRow;
@@ -188,7 +189,7 @@ pub fn rooms(
         let degenerate = |what| LowerError::Degenerate { tag, what };
         let sense = outline_sense(pb);
         if sense == 0.0 {
-            return Err(degenerate("a glass prism's outline"));
+            return Err(degenerate("a glass prism's outline").into());
         }
         let backing_finish = backing_finish
             .as_ref()
