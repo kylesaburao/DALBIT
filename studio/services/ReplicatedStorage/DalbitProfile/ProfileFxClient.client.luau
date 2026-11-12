@@ -156,7 +156,7 @@ local function frame()
 		if ProfileFxRules.isGlow(Fx, e.effect) then
 			local p = e.part.Position
 			local inClub = beat ~= nil and VenueHere.at(p) == VenueNames.Default
-			local inHall = hall ~= nil and HallPulseRules.inGateWorld(p.X, p.Y, p.Z, Kit.Y0, hallGate)
+			local inHall = hall ~= nil and HallPulseRules.inGateWorld(p.X, p.Y, p.Z, Kit.Building, hallGate)
 			local here = ProfileFxRules.beatAt(beat, inClub, hall, inHall)
 			e.part.Transparency =
 				ProfileFxRules.transparency(e.restTransparency, ProfileFxRules.level(Fx, E, e.effect, t, here))
