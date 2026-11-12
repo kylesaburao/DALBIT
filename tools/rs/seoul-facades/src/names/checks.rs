@@ -72,6 +72,14 @@ pub mod game_object {
     pub const PLINTH_BAND: &str = "PlinthBand";
     /// A tower door's leaves and pulls standing open (`game::ground::joint`), for the junction seat's closed leaves.
     pub const DOOR_LEAVES: &str = "DoorLeaves";
+    /// SKY GATE park's pine trunk, leaning in segments as the Sky Garden's, for the study's upright trunk box.
+    pub const PINE_TRUNK: &str = "PineTrunk";
+    /// SKY GATE park's bamboo culm, leaning as the Sky Garden's, for the study's upright culm box.
+    pub const CULM: &str = "Culm";
+    /// SKY GATE park's stepping stone, turned to its route, for the study's stone box.
+    pub const STEPPING_STONE: &str = "SteppingStone";
+    /// SKY GATE park's jeongja with round posts and a tiled roof, for the study's posts, roof and finial.
+    pub const JEONGJA: &str = "Jeongja";
 }
 
 /// The user's questions on the plan (section 13b), by number.
