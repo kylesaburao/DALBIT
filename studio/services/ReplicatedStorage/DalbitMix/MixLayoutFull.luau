@@ -16,6 +16,7 @@ local MixPanelNames = require("./MixPanelNames")
 local Element, DeckPart, Kind, Text =
 	MixPanelNames.Element, MixPanelNames.DeckPart, MixPanelNames.Kind, MixPanelNames.Text
 local Deck = MixNames.Deck
+local Tone, Align = MixPanelNames.Tone, MixPanelNames.Align
 local put, putWord, textWidth, deckName =
 	MixLayoutCtx.put, MixLayoutCtx.putWord, MixLayoutCtx.textWidth, MixLayoutCtx.deckName
 local addHype, addMore, addAir = MixLayoutParts.addHype, MixLayoutParts.addMore, MixLayoutParts.addAir
@@ -25,6 +26,8 @@ local addHeadphoneLevel, headphoneLevelWidth = MixLayoutParts.addHeadphoneLevel,
 local addCrossfader, addTempoColumn, addTransport =
 	MixLayoutParts.addCrossfader, MixLayoutParts.addTempoColumn, MixLayoutParts.addTransport
 local addHotPads, addJog = MixLayoutParts.addHotPads, MixLayoutParts.addJog
+local addReading, addDeckReadings = MixLayoutParts.addReading, MixLayoutParts.addDeckReadings
+local addPhaseReadout = MixLayoutParts.addPhaseReadout
 local addList = MixLayoutOverlays.addList
 local FULL_TRANSPORT_ROWS = 3 -- the full panel's transport pads: two columns of three
 
@@ -53,29 +56,31 @@ local function addFullDeck(ctx: Ctx, id: string, x: number, y: number, w: number
 	local screen = deckName(id, DeckPart.Screen)
 	local screenH = screenHeight(m)
 	put(ctx, screen, Kind.Container, x, y, w, screenH)
-	local nameW = textWidth(m, Text[DeckPart.Name])
-	putWord(ctx, deckName(id, DeckPart.Name), x, y, m.textRowH, nameW, { parent = screen, text = Text[DeckPart.Name] })
+	local nameW = textWidth(m, Text[DeckPart.Name], m.valueSize)
+	putWord(ctx, deckName(id, DeckPart.Name), x, y, m.textRowH, nameW, {
+		parent = screen,
+		text = Text[DeckPart.Name],
+		tone = Tone.Value,
+	})
 	local airW = addAir(ctx, id, x + w, y, m.textRowH, screen)
 	local trackX = x + nameW + m.gap
-	addTrackAndNotice(ctx, id, { x = trackX, y = y, w = x + w - airW - m.gap - trackX, h = m.textRowH }, screen)
-	local readY = y + m.textRowH + m.unit
-	local bpmW = textWidth(m, Text[DeckPart.Bpm])
-	putWord(ctx, deckName(id, DeckPart.Bpm), x, readY, m.textRowH, bpmW, { parent = screen, text = Text[DeckPart.Bpm] })
-	local tempoW = textWidth(m, Text[DeckPart.Tempo])
-	putWord(ctx, deckName(id, DeckPart.Tempo), x + bpmW + m.gap, readY, m.textRowH, tempoW, {
-		parent = screen,
-		text = Text[DeckPart.Tempo],
-	})
-	local timeW = textWidth(m, Text[DeckPart.Time])
-	putWord(
+	addTrackAndNotice(
 		ctx,
-		deckName(id, DeckPart.Time),
-		x + w - timeW,
-		readY,
-		m.textRowH,
-		timeW,
-		{ parent = screen, text = Text[DeckPart.Time] }
+		id,
+		{ x = trackX, y = y, w = x + w - airW - m.gap - trackX, h = m.textRowH },
+		screen,
+		nil,
+		x + w
 	)
+	local readY = y + m.textRowH + m.unit
+	addDeckReadings(ctx, id, x, readY, m.textRowH, screen)
+	local timeW = textWidth(m, Text[DeckPart.Time], m.valueSize)
+	putWord(ctx, deckName(id, DeckPart.Time), x + w - timeW, readY, m.textRowH, timeW, {
+		parent = screen,
+		text = Text[DeckPart.Time],
+		tone = Tone.Value,
+		align = Align.Right,
+	})
 	local overH = MixPanelConfig.Units.Overview * m.unit
 	put(
 		ctx,
@@ -115,9 +120,8 @@ local function addLanes(ctx: Ctx, x: number, y: number, w: number): number
 	local lw = w - (lx - x)
 	put(ctx, deckName(Deck.A, DeckPart.Waveform), Kind.Graphic, lx, y, lw, laneH)
 	local phaseY = y + laneH + m.unit
-	local readoutW = textWidth(m, Text[Element.PhaseReadout])
+	local readoutW = addPhaseReadout(ctx, lx + lw, phaseY, phaseH)
 	put(ctx, Element.PhaseMeter, Kind.Graphic, lx, phaseY, lw - readoutW - m.gap, phaseH)
-	putWord(ctx, Element.PhaseReadout, lx + lw - readoutW, phaseY, phaseH, readoutW)
 	put(ctx, deckName(Deck.B, DeckPart.Waveform), Kind.Graphic, lx, phaseY + phaseH + m.unit, lw, laneH)
 	return 2 * laneH + phaseH + 2 * m.unit
 end
@@ -136,9 +140,27 @@ end
 local function addFullHeader(ctx: Ctx, x: number, y: number, w: number)
 	local m = ctx.m
 	local moreW = addMore(ctx, x + w, y, m.knob)
-	local hypeW = addHype(ctx, x + w - moreW - m.gap, y, m.knob)
-	local titleW = w - moreW - hypeW - 2 * m.gap
-	putWord(ctx, Element.Title, x, y, m.knob, titleW)
+	addHype(ctx, x + w - moreW - m.gap, y, m.knob)
+	local titleW = textWidth(m, Text[Element.Title], m.valueSize)
+	putWord(ctx, Element.Title, x, y, m.knob, titleW, { text = Text[Element.Title], tone = Tone.Value })
+	local songRight = addReading(
+		ctx,
+		{ label = Element.SongLabel, value = Element.Song },
+		{ label = Element.SongLabel, value = Element.Song },
+		x + titleW + m.section,
+		y,
+		m.knob,
+		nil
+	)
+	addReading(
+		ctx,
+		{ label = Element.CapLabel, value = Element.Cap },
+		{ label = Element.CapLabel, value = Element.Cap },
+		songRight + m.section,
+		y,
+		m.knob,
+		nil
+	)
 end
 
 -- The full panel at its design size, from the origin; returns its height.

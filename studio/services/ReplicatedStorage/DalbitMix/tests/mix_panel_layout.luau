@@ -220,6 +220,65 @@ test(
 	end
 )
 
+-- BC-DJ-9, 4 and 8: the boards' two text tiers, values at ChipTextSize in Primary and their labels at LabelTextSize in
+-- Secondary, each reading a label and a value of its own
+local Tone, Align = MixPanelNames.Tone, MixPanelNames.Align
+
+local function expectTone(result: Result, name: string, tone: string?, where: string)
+	local entry = result.elements[name]
+	expect(entry ~= nil, `{where}: no {name}`)
+	expect(entry.tone == tone, `{where}: {name} is {tostring(entry.tone)}, not {tostring(tone)}`)
+	if entry.text == nil then
+		return -- a row whose words come at run time (a track title): its tone is its size
+	end
+	local size = if tone == Tone.Value then DISPLAY.ChipTextSize else DISPLAY.LabelTextSize
+	expect(math.abs((entry.textSize or 0) - size * result.scale) < EPS, `{where}: {name} is not {size} px at scale 1`)
+end
+
+test("tiers: values at ChipTextSize, their labels Secondary, as the Main board draws them", function()
+	local full = layout(1280, 720, InputKind.Mouse)
+	for _, id in Deck.Ids do
+		for _, part in { DeckPart.Name, DeckPart.Bpm, DeckPart.Tempo, DeckPart.Time } do
+			expectTone(full, MixPanelNames.deck(id, part), Tone.Value, "full")
+		end
+		for _, part in { DeckPart.BpmLabel, DeckPart.TempoLabel } do
+			expectTone(full, MixPanelNames.deck(id, part), Tone.Label, "full")
+		end
+		expectTone(full, MixPanelNames.deck(id, DeckPart.TrackRow), nil, "full")
+		expect(
+			full.elements[MixPanelNames.deck(id, DeckPart.Time)].align == Align.Right,
+			"full: the time is not right-aligned"
+		)
+	end
+	for _, name in { Element.Title, Element.Song, Element.Cap, Element.PhaseReadout } do
+		expectTone(full, name, Tone.Value, "full header")
+	end
+	for _, name in { Element.SongLabel, Element.CapLabel } do
+		expectTone(full, name, Tone.Label, "full header")
+	end
+	expect(full.elements[Element.PhaseReadout].align == Align.Right, "full: the phase readout is not right-aligned")
+	local mixer = layout(1024, 768, InputKind.Mouse, Tab.Mixer)
+	expectTone(mixer, Element.Song, Tone.Value, "mixer tab")
+	expectTone(mixer, Element.SongLabel, Tone.Label, "mixer tab")
+	expect(mixer.elements[Element.Title] == nil, "mixer tab: the Phone board shows SONG 2 OF 3, not the panel's title")
+	local tablet = layout(1024, 768, InputKind.Mouse, Tab.DeckA)
+	expectTone(tablet, MixPanelNames.deck(Deck.A, DeckPart.TrackRow), Tone.Value, "tablet")
+	expectTone(tablet, MixPanelNames.deck(Deck.A, DeckPart.Bpm), Tone.Value, "tablet")
+end)
+
+test("compact: BPM and TEMPO move to the time row (PhoneCompact board), between the time and the overview", function()
+	local r = layout(667, 375, InputKind.Touch, Tab.DeckB)
+	local time = r.elements[MixPanelNames.deck(Deck.B, DeckPart.Time)]
+	local over = r.elements[MixPanelNames.deck(Deck.B, DeckPart.Overview)]
+	for _, part in { DeckPart.BpmLabel, DeckPart.Bpm, DeckPart.TempoLabel, DeckPart.Tempo } do
+		local e = r.elements[MixPanelNames.deck(Deck.B, part)]
+		expect(e ~= nil, `compact: no {part}`)
+		expect(math.abs(e.rect.y - time.rect.y) < EPS, `compact: {part} is not on the time row`)
+		expect(e.rect.x >= time.rect.x + time.rect.w - EPS, `compact: {part} is not after the time`)
+		expect(e.rect.x + e.rect.w <= over.rect.x + EPS, `compact: {part} runs into the overview`)
+	end
+end)
+
 test("overlap: no two elements overlap, containers aside, at every size and tab", function()
 	eachState(false, function(case, result)
 		local names = result.order
@@ -459,7 +518,7 @@ test("content: 4 hot cue pads and a 15-cell meter per channel, fine tempo button
 			local fine = all[MixPanelNames.deck(id, DeckPart.TempoFineDown)] ~= nil
 			expect(fine == (case.kind == InputKind.Touch), `{case.name}: fine tempo buttons present is {fine}`)
 		end
-		for _, name in { Element.HeadphoneLevel, Element.Hype, Element.More, Element.PhaseMeter, Element.Title } do
+		for _, name in { Element.HeadphoneLevel, Element.Hype, Element.More, Element.PhaseMeter, Element.Song } do
 			expect(all[name] ~= nil, `{case.name}: {name} missing`)
 		end
 	end

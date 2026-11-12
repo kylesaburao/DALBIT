@@ -1,8 +1,9 @@
 --!strict
 -- MixLayoutTabs: the hall player DJ panel's tabs mode at its design size (the Tablet and PhoneCompact boards,
 -- docs/detail-notes/61/dj-ui/): the DECK A, MIXER and DECK B tabs track with the DECKS disc, a deck tab (its header with
--- the track title, BPM and TEMPO on the Tablet board only, and the air tag; its waveform lane, time row and cluster, and
--- its LOAD list over the body) or the mixer tab (HYPE and MORE; the strips at the ends, the lanes, phase meter and
+-- the track title, BPM and TEMPO on the Tablet board, and the air tag; its waveform lane, time row (with BPM and TEMPO on
+-- the PhoneCompact board) and cluster, and
+-- its LOAD list over the body) or the mixer tab (HYPE and MORE; the strips at the ends, SONG, the lanes, phase meter and
 -- headphone level between them), and both PLAY buttons and the crossfader pinned along the bottom. Pure numbers, no Roblox
 -- API; requires MixLayoutCtx, MixLayoutOverlays, MixLayoutParts, MixNames, MixPanelConfig and MixPanelNames.
 --   buildTabs(ctx, tab, panelW, panelH) -> height   the panel from the origin at scale 1, panelW wide and panelH tall
@@ -18,7 +19,7 @@ local MixPanelNames = require("./MixPanelNames")
 
 local Element, DeckPart, Tab, Kind =
 	MixPanelNames.Element, MixPanelNames.DeckPart, MixPanelNames.Tab, MixPanelNames.Kind
-local Text = MixPanelNames.Text
+local Text, Tone = MixPanelNames.Text, MixPanelNames.Tone
 local Deck = MixNames.Deck
 local put, putWord, textWidth, chipWidth =
 	MixLayoutCtx.put, MixLayoutCtx.putWord, MixLayoutCtx.textWidth, MixLayoutCtx.chipWidth
@@ -29,6 +30,8 @@ local addTrackAndNotice, addStrip, stripWidth =
 local addHeadphoneLevel, headphoneLevelWidth = MixLayoutParts.addHeadphoneLevel, MixLayoutParts.headphoneLevelWidth
 local addCrossfader, addTransport = MixLayoutParts.addCrossfader, MixLayoutParts.addTransport
 local addHotPads, addJog = MixLayoutParts.addHotPads, MixLayoutParts.addJog
+local addReading, addDeckReadings = MixLayoutParts.addReading, MixLayoutParts.addDeckReadings
+local deckReadingsWidth, addPhaseReadout = MixLayoutParts.deckReadingsWidth, MixLayoutParts.addPhaseReadout
 local addList = MixLayoutOverlays.addList
 local HOT_TABS_COLUMNS = 2 -- the tabs' hot cues: two columns of two
 
@@ -68,35 +71,20 @@ local function addDeckHeader(ctx: Ctx, id: string, x: number, y: number, w: numb
 	local tabsRight = addTabsTrack(ctx, x, y)
 	local right = addDecksDisc(ctx, x + w, y, trackH)
 	local rightEdge = right - addAir(ctx, id, right, y, trackH, nil) - m.gap
+	local noticeRight = right
 	if not compact then
-		local tempoW = textWidth(m, Text[DeckPart.Tempo])
-		putWord(
-			ctx,
-			deckName(id, DeckPart.Tempo),
-			rightEdge - tempoW,
-			y,
-			trackH,
-			tempoW,
-			{ text = Text[DeckPart.Tempo] }
-		)
-		local bpmW = textWidth(m, Text[DeckPart.Bpm])
-		putWord(
-			ctx,
-			deckName(id, DeckPart.Bpm),
-			rightEdge - tempoW - m.gap - bpmW,
-			y,
-			trackH,
-			bpmW,
-			{ text = Text[DeckPart.Bpm] }
-		)
-		rightEdge -= tempoW + bpmW + 2 * m.gap
+		local readingsW = deckReadingsWidth(m)
+		addDeckReadings(ctx, id, rightEdge - readingsW, y, trackH, nil)
+		rightEdge -= readingsW + m.gap
 	end
 	local trackX = tabsRight + m.gap
 	addTrackAndNotice(
 		ctx,
 		id,
 		{ x = trackX, y = y + (trackH - m.textRowH) / 2, w = rightEdge - trackX, h = m.textRowH },
-		nil
+		nil,
+		Tone.Value,
+		noticeRight
 	)
 	return trackH
 end
@@ -155,17 +143,32 @@ local function addCluster(ctx: Ctx, id: string, x: number, y: number, w: number,
 	put(ctx, deckName(id, DeckPart.TempoFader), Kind.Fader, cx, y, m.knob, h)
 end
 
--- The deck tab's body: the waveform lane, the time row (time, overview, phase readout) and the cluster.
-local function addDeckBody(ctx: Ctx, id: string, x: number, y: number, w: number, h: number, p: Profile)
+-- The deck tab's body: the waveform lane, the time row (time, BPM and TEMPO on the compact profile, overview, phase readout)
+-- and the cluster.
+local function addDeckBody(
+	ctx: Ctx,
+	id: string,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	p: Profile,
+	compact: boolean
+)
 	local m = ctx.m
 	local tagW = MixPanelConfig.Units.LaneTag * m.unit + m.gap
 	put(ctx, deckName(id, DeckPart.Waveform), Kind.Graphic, x + tagW, y, w - tagW, p.Lane)
 	local timeY = y + p.Lane + m.gap
-	local timeW = textWidth(m, Text[DeckPart.Time])
-	putWord(ctx, deckName(id, DeckPart.Time), x, timeY, m.textRowH, timeW, { text = Text[DeckPart.Time] })
-	local readoutW = textWidth(m, Text[Element.PhaseReadout])
-	putWord(ctx, Element.PhaseReadout, x + w - readoutW, timeY, m.textRowH, readoutW)
+	local timeW = textWidth(m, Text[DeckPart.Time], m.valueSize)
+	putWord(ctx, deckName(id, DeckPart.Time), x, timeY, m.textRowH, timeW, {
+		text = Text[DeckPart.Time],
+		tone = Tone.Value,
+	})
+	local readoutW = addPhaseReadout(ctx, x + w, timeY, m.textRowH)
 	local overX = x + timeW + m.gap
+	if compact then
+		overX = addDeckReadings(ctx, id, overX, timeY, m.textRowH, nil) + m.gap
+	end
 	local overH = MixPanelConfig.Units.Overview * m.unit
 	put(
 		ctx,
@@ -187,22 +190,21 @@ local function addMixerBody(ctx: Ctx, x: number, y: number, w: number, h: number
 	addStrip(ctx, Deck.A, x, y, h)
 	addStrip(ctx, Deck.B, x + w - stripW, y, h)
 	local cx, cw = x + stripW + p.Gap, w - 2 * stripW - 2 * p.Gap
-	putWord(
+	addReading(
 		ctx,
-		Element.Title,
+		{ label = Element.SongLabel, value = Element.Song },
+		{ label = Element.SongLabel, value = Element.Song },
 		cx,
 		y,
 		m.textRowH,
-		math.min(cw, textWidth(m, Text.TitleTabs)),
-		{ text = Text.TitleTabs }
+		nil
 	)
 	local waveY = y + m.textRowH + m.gap
 	put(ctx, deckName(Deck.A, DeckPart.Waveform), Kind.Graphic, cx, waveY, cw, p.Lane)
 	local phaseY = waveY + p.Lane + m.unit
 	local phaseH = MixPanelConfig.Units.Phase * m.unit
-	local readoutW = textWidth(m, Text[Element.PhaseReadout])
+	local readoutW = addPhaseReadout(ctx, cx + cw, phaseY, phaseH)
 	put(ctx, Element.PhaseMeter, Kind.Graphic, cx, phaseY, cw - readoutW - m.gap, phaseH)
-	putWord(ctx, Element.PhaseReadout, cx + cw - readoutW, phaseY, phaseH, readoutW)
 	put(ctx, deckName(Deck.B, DeckPart.Waveform), Kind.Graphic, cx, phaseY + phaseH + m.unit, cw, p.Lane)
 	local levelW = headphoneLevelWidth(m)
 	addHeadphoneLevel(ctx, cx + (cw - levelW) / 2, y + h - m.knob, levelW)
@@ -237,7 +239,7 @@ local function buildTabs(ctx: Ctx, tab: string, panelW: number, panelH: number):
 		addMixerBody(ctx, pad, bodyY, inner, bodyH, profile)
 	else
 		local id = if tab == Tab.DeckA then Deck.A else Deck.B
-		addDeckBody(ctx, id, pad, bodyY, inner, bodyH, profile)
+		addDeckBody(ctx, id, pad, bodyY, inner, bodyH, profile, compact)
 		if ctx.listDeck == id then
 			addList(ctx, deckName(id, DeckPart.TrackList), { x = pad, y = bodyY, w = inner, h = 0 }, bodyH)
 		end

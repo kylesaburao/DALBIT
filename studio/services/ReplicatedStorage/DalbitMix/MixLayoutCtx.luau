@@ -4,10 +4,12 @@
 -- metrics at scale 1 and the entries in order) and the primitives that add one entry or one word. Pure numbers, no Roblox
 -- API; requires MixConfig, MixPanelFit (its Safe type) and MixPanelNames.
 --   newCtx(display, fine, listDeck): Ctx        a context at scale 1 for one layout (fine: the touch fine tempo buttons)
---   put(ctx, name, kind, x, y, w, h, extra?)    adds an entry; its parent is the panel unless extra says otherwise
+--   put(ctx, name, kind, x, y, w, h, extra?)    adds an entry; its parent is the panel unless extra says otherwise; a
+--                                               text's size follows extra.tone
 --   putWord(ctx, name, x, y, band, w, extra?)   a text row of one word, vertically centred in a band of height band from y
---   textWidth(m, text), chipWidth(m, text)      a text's estimated width; a header button's (its word, the chip's side
---                                               padding, never under a target)
+--   textWidth(m, text, size?), chipWidth(m, text)   a text's estimated width (at size px, default LabelTextSize); a
+--                                               header button's (its word, the chip's side padding, never under a target)
+--   toneSize(m, tone)                           a text's px for its MixPanelNames.Tone (a Value ChipTextSize)
 --   deckName(id, part), channelName(id, part)   MixPanelNames' element names
 -- Types: Rect, Rgb, Display, Input, Entry, Colors, Result (MixPanelLayout's public ones), Metrics, Ctx, Extra, Profile.
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutCtx. Tested through tests/mix_panel_layout.luau.
@@ -16,6 +18,7 @@ local MixPanelFit = require("./MixPanelFit")
 local MixPanelNames = require("./MixPanelNames")
 
 local Element, Kind, Role, Text = MixPanelNames.Element, MixPanelNames.Kind, MixPanelNames.Role, MixPanelNames.Text
+local Tone = MixPanelNames.Tone
 
 export type Rect = { x: number, y: number, w: number, h: number }
 export type Rgb = { r: number, g: number, b: number }
@@ -29,6 +32,7 @@ export type Display = {
 	ChipPaddingX: number,
 	TrackPadding: number,
 	LabelTextSize: number,
+	ChipTextSize: number,
 	TextAdvanceEstimate: number,
 	ReferenceHeight: number,
 	MaxScale: number,
@@ -55,6 +59,8 @@ export type Entry = {
 	text: string?,
 	textSize: number?,
 	cells: number?,
+	tone: string?, -- MixPanelNames.Tone: Value (ChipTextSize, Primary), Label (Secondary); nil plain
+	align: string?, -- MixPanelNames.Align; nil left
 }
 export type Colors = { Low: Rgb, Mid: Rgb, High: Color3 }
 export type Result = {
@@ -78,12 +84,21 @@ export type Metrics = {
 	chipPad: number,
 	trackPad: number,
 	textSize: number,
+	valueSize: number,
 	advance: number,
 	fine: boolean,
 }
 export type Ctx =
 	{ m: Metrics, entries: { [string]: Entry }, order: { string }, listDeck: string?, pickerOpen: boolean }
-export type Extra = { parent: string?, text: string?, cells: number?, role: string?, root: boolean? }
+export type Extra = {
+	parent: string?,
+	text: string?,
+	cells: number?,
+	role: string?,
+	root: boolean?,
+	tone: string?,
+	align: string?,
+}
 export type Profile = { Cell: number, Hot: number, Jog: number, Fine: number, Gap: number, Lane: number }
 
 local INTERACTIVE = table.freeze({
@@ -93,8 +108,13 @@ local INTERACTIVE = table.freeze({
 	[Kind.Jog] = true,
 })
 
-local function textWidth(m: Metrics, text: string): number
-	return math.ceil(#text * m.textSize * m.advance)
+local function textWidth(m: Metrics, text: string, size: number?): number
+	return math.ceil(#text * (if size ~= nil then size else m.textSize) * m.advance)
+end
+
+-- A text's size in px at scale 1 for its tone (MixPanelNames.Tone): a Value's ChipTextSize, else LabelTextSize.
+local function toneSize(m: Metrics, tone: string?): number
+	return if tone == Tone.Value then m.valueSize else m.textSize
 end
 
 local function newCtx(display: Display, fine: boolean, listDeck: string?): Ctx
@@ -110,6 +130,7 @@ local function newCtx(display: Display, fine: boolean, listDeck: string?): Ctx
 			chipPad = display.ChipPaddingX,
 			trackPad = display.TrackPadding,
 			textSize = display.LabelTextSize,
+			valueSize = display.ChipTextSize,
 			advance = display.TextAdvanceEstimate,
 			fine = fine,
 		},
@@ -125,6 +146,7 @@ local function put(ctx: Ctx, name: string, kind: string, x: number, y: number, w
 	local text: string? = nil
 	local cells: number? = nil
 	local role = Role.Plain
+	local tone: string?, align: string? = nil, nil
 	if extra ~= nil then
 		if extra.parent ~= nil then
 			parent = extra.parent
@@ -137,6 +159,7 @@ local function put(ctx: Ctx, name: string, kind: string, x: number, y: number, w
 		if extra.role ~= nil then
 			role = extra.role
 		end
+		tone, align = extra.tone, extra.align
 	end
 	if name == Element.Panel then
 		parent = nil
@@ -148,8 +171,10 @@ local function put(ctx: Ctx, name: string, kind: string, x: number, y: number, w
 		interactive = INTERACTIVE[kind] == true,
 		parent = parent,
 		text = text,
-		textSize = if text ~= nil then ctx.m.textSize else nil,
+		textSize = if text ~= nil then toneSize(ctx.m, tone) else nil,
 		cells = cells,
+		tone = tone,
+		align = align,
 	}
 	table.insert(ctx.order, name)
 end
@@ -182,6 +207,7 @@ return table.freeze({
 	put = put,
 	putWord = putWord,
 	textWidth = textWidth,
+	toneSize = toneSize,
 	chipWidth = chipWidth,
 	deckName = deckName,
 	channelName = channelName,

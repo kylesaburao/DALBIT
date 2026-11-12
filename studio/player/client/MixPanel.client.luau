@@ -20,7 +20,8 @@
 -- phase meter) into the slot Frames when that module is present, warning once when it is not. LOAD opens the deck's track list and
 -- MORE's INVITE B2B the guest picker (MixPanelLists, laid out by MixPanelLayout); the played marks are the line strip's Played. While
 -- the panel is open the hall's chat window is resized to the layout's chat rect (MixPanelChat). The deck name rows' air tags and
--- notices come from MixPanelAir, the load status from MixEngine.loadAttribute and the levels from MixWave.
+-- notices come from MixPanelAir, the load status from MixEngine.loadAttribute and the levels from MixWave. The header's SONG is
+-- MixPanelHeader.song of the played count; TURN CAP stays hidden, as the server publishes no cap time.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.MixPanel. Mirror of studio/player/client/MixPanel.client.luau.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -44,6 +45,7 @@ local MixPanelChat = require("./MixPanelChat")
 local MixPanelInput = require("./MixPanelInput")
 local MixPanelEdge = require("./MixPanelEdge")
 local MixPanelFit = require("../DalbitMix/MixPanelFit")
+local MixPanelHeader = require("../DalbitMix/MixPanelHeader")
 local MixPanelLists = require("./MixPanelLists")
 local MixTrackList = require("../DalbitMix/MixTrackList")
 local MixPanelInputRules = require("../DalbitMix/MixPanelInputRules")
@@ -614,6 +616,7 @@ whenChild(ReplicatedStorage, MixLineNames.State.Name, scope, function(config: In
 			return config:GetAttribute(name)
 		end)
 		played = MixLineView.playedKeys(strip.played)
+		extras.song = MixPanelHeader.song(#played)
 	end
 	read()
 	scope:add(config.AttributeChanged:Connect(read))
