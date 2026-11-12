@@ -12,3 +12,7 @@
 {"id":"g2:58","writer":"g2","seq":58,"t":"2026-11-12T00:13:41.740Z","task":"brief61:g2-bclights","kind":"step","stage":"implemented, suites green","n":3,"total":5}
 {"id":"g2:59","writer":"g2","seq":59,"t":"2026-11-12T00:13:58.700Z","task":"brief61:g2-item155","kind":"step","stage":"implementer: README and dj-workflow","n":5,"total":6}
 {"id":"g2:60","writer":"g2","seq":60,"t":"2026-11-12T00:14:05.102Z","task":"brief61:g2-bclights","kind":"step","stage":"committed, gate running","n":4,"total":5}
+{"id":"g2:61","writer":"g2","seq":61,"t":"2026-11-12T00:15:11.154Z","task":"brief61:g2-presence","kind":"start","owner":"g2","title":"item 153.1 hall presence","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":58022}
+{"id":"g2:62","writer":"g2","seq":62,"t":"2026-11-12T00:15:31.065Z","task":"brief61:g2-bcmoon","kind":"step","stage":"orient done; 9b added by g2","n":1,"total":25}
+{"id":"g2:63","writer":"g2","seq":63,"t":"2026-11-12T00:15:35.498Z","task":"brief61:g2-presence","kind":"step","stage":"orient","n":1,"total":6}
+{"id":"g2:64","writer":"g2","seq":64,"t":"2026-11-12T00:15:35.529Z","task":"brief61:g2-bcmoon","kind":"step","stage":"orient done; 9b added by g2","n":1,"total":25}
