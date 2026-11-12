@@ -15,9 +15,11 @@
 --       row's buttons and GIFT TO's recipients
 --   MoonPaneCompact.cellCount(n, V) -> number   the action row's cells for n parts: never fewer than CompactActionCells
 --       (the Phone* boards' 1fr 1fr), so a lone action takes one cell, never the row
---   MoonPaneCompact.part(cellW, buttonW, part, gap) -> (labelW, buttonW)   a part in its cell cellW wide: a part of
---       buttons alone fills it; one with words (a label or status) keeps its button's width (buttonW, never past the
---       cell) at the right and gives its words what is left, gap before the button (truncated there)
+--   MoonPaneCompact.part(cellW, sizes, part, gap) -> PartFit   a part in its cell cellW wide: buttons alone fill it;
+--       words (a label or status, sizes.words px) beside a button take what the button leaves, gap before it, the
+--       button yielding from its width (sizes.want) toward its own words' room (sizes.least) to give them room; the
+--       words wrap within the row (sizes.rowH, a line sizes.lineH tall) and fit while their lines do (PartFit: words,
+--       button px, lines, fits; board-check R3-3)
 --   MoonPaneCompact.stack(heights, gap) -> px   rows `heights` tall stacked gap apart
 --   MoonPaneCompact.bodyHeight(v, V, D) -> px   the compact pane's rows under its preview for view `v` (MoonPaneView):
 --       the item's row (or GIFT TO's mini row), a pass's BUY row, the rows (in the highlight box, RowGap inside its top
@@ -33,6 +35,11 @@ local ButtonRoles = require("./ButtonRoles")
 local MoonPaneRules = require("./MoonPaneRules")
 
 export type Room = "Phone" | "Tablet"
+-- a part's sizes (MoonPaneCompact.part), px: its button's width and its words' room, its words' own width, the row's
+-- height and a line of its words
+export type PartSizes = { want: number, least: number, words: number, rowH: number, lineH: number }
+-- a part as fitted: its words' width, its button's, the lines its words take and whether they fit the row
+export type PartFit = { words: number, button: number, lines: number, fits: boolean }
 
 -- Kit.MoonPanel, as far as the sizes read it
 export type Panel = {
@@ -170,12 +177,19 @@ function MoonPaneCompact.cellCount(n: number, V: Panel): number
 	return math.max(V.CompactActionCells, n)
 end
 
-function MoonPaneCompact.part(cellW: number, buttonW: number, part: MoonPaneRules.Row, gap: number): (number, number)
+function MoonPaneCompact.part(cellW: number, sizes: PartSizes, part: MoonPaneRules.Row, gap: number): PartFit
 	if part.label == nil and part.status == nil then
-		return 0, cellW
+		return { words = 0, button = cellW, lines = 0, fits = true }
 	end
-	local b = if #part.buttons > 0 then math.min(buttonW, cellW) else 0
-	return math.max(0, cellW - b - (if b > 0 then gap else 0)), b
+	local most = math.max(1, math.floor(sizes.rowH / sizes.lineH))
+	local b = 0
+	if #part.buttons > 0 then
+		local hi = math.min(sizes.want, cellW)
+		b = math.clamp(cellW - gap - sizes.words, math.min(sizes.least, hi), hi)
+	end
+	local room = math.max(0, cellW - b - (if b > 0 then gap else 0))
+	local lines = if room > 0 then math.ceil(sizes.words / room) else math.huge
+	return { words = room, button = b, lines = lines, fits = lines <= most }
 end
 
 function MoonPaneCompact.cell(n: number, gap: number): (number, number)

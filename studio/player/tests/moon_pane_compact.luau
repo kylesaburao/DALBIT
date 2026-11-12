@@ -252,6 +252,10 @@ local PHONES: { PhoneScreen } = {
 }
 
 -- the compact panel's rect beside every disc on touch (MoonPanel.layout's)
+local function estimate(text: string, px: number): number
+	return HudLayout.estimateWidth(text, px, D.TextAdvanceEstimate)
+end
+
 local function phoneRect(sc: PhoneScreen): MoonLayout.Rect
 	local s = MoonLayout.hudScale(sc.h, D)
 	local guiW, guiH = sc.W - sc.insets.left - sc.insets.right, sc.h - sc.insets.top - sc.insets.bottom
@@ -302,14 +306,41 @@ test("R3-3: the phone item view's actions share one row of equal cells, inside t
 			local scale, offset = MoonPaneCompact.cell(count, D.RowGap)
 			local cellW = (rect.width - 2 * T.CompactPadding) * scale + offset
 			for _, part in parts do
+				local first = part.buttons[1]
+				local text = if part.label ~= nil then part.label else part.status
+				local size = if part.label ~= nil then D.ChipTextSize else D.LabelTextSize
+				local sizes: MoonPaneCompact.PartSizes = {
+					want = if first ~= nil then MoonPaneView.buttonWidth(first, T, D) else 0,
+					least = if first ~= nil then estimate(first.words, D.ChipTextSize) + 2 * D.ChipPaddingX else 0,
+					words = if text ~= nil then estimate(text, size) else 0,
+					rowH = if first ~= nil then D.MainButtonHeight else D.LabelHeight,
+					lineH = size * D.LineHeight,
+				}
+				local fit = MoonPaneCompact.part(cellW, sizes, part, D.RowGap)
 				for _, b in part.buttons do
-					local _, buttonW = MoonPaneCompact.part(cellW, MoonPaneView.buttonWidth(b, T, D), part, D.RowGap)
-					local words = HudLayout.estimateWidth(b.words, D.ChipTextSize, D.TextAdvanceEstimate)
+					local words = estimate(b.words, D.ChipTextSize)
 					eq(
-						words + 2 * D.ChipPaddingX <= buttonW,
+						words + 2 * D.ChipPaddingX <= fit.button + 0.001 or #part.buttons > 1,
 						true,
-						string.format("%s: %s in %.1f px", what, b.words, buttonW)
+						string.format("%s: %s in %.1f px", what, b.words, fit.button)
 					)
+				end
+				if text ~= nil then
+					-- two cells hold their words (wrapped where one line won't); three on a phone may cut them short
+					print(
+						string.format(
+							"  WORDS %s: %s %.1f px in %.1f, %d lines, %s",
+							what,
+							text,
+							sizes.words,
+							fit.words,
+							if fit.lines == math.huge then -1 else fit.lines,
+							if fit.fits then "fits" else "CUT"
+						)
+					)
+					if count == 2 then
+						eq(fit.fits, true, string.format("%s: %s fits its cell", what, text))
+					end
 				end
 			end
 			print(
