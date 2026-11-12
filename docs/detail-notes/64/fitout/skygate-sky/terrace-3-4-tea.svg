@@ -19,7 +19,7 @@
 </defs>
 <rect x="-142" y="-40" width="284" height="172" fill="#fff"/>
 <rect x="-140" y="-30" width="280" height="30" fill="#e9e9ee"/><text x="-138" y="-26.5" fill="#667">leg interior (b6 shell, b7 rooms); the lobby is drawn on lobbies.svg</text>
-<rect x="-13" y="-12.5" width="26" height="12.5" fill="#fff" stroke="#445" stroke-width="0.5"/><text x="-11" y="-6" fill="#445">lift hall (b6)</text>
+<rect x="-13" y="-9.5" width="26" height="9.5" fill="#fff" stroke="#445" stroke-width="0.5"/><text x="-11" y="-4.5" fill="#445">lift hall (b6)</text>
 <rect x="-132.5" y="0" width="265" height="100" fill="#f4f2ee" stroke="#777" stroke-width="0.4"/><rect x="-130.5" y="2" width="261" height="96" fill="none" stroke="#bbb" stroke-width="0.2"/>
 <line x1="-132.5" y1="0" x2="-13" y2="0" stroke="#223" stroke-width="0.8"/><line x1="13" y1="0" x2="132.5" y2="0" stroke="#223" stroke-width="0.8"/>
 <line x1="-131.9" y1="0" x2="-131.9" y2="99.4" stroke="#4aa" stroke-width="0.5"/><line x1="131.9" y1="0" x2="131.9" y2="99.4" stroke="#4aa" stroke-width="0.5"/><line x1="-131.9" y1="99.4" x2="131.9" y2="99.4" stroke="#4aa" stroke-width="0.5"/>
@@ -48,7 +48,7 @@
 <use xlink:href="#cabana" x="-125.5" y="24"/><use xlink:href="#cabana" x="-107.5" y="24"/><text x="-125" y="39.2" fill="#7a4a1c">2 cabanas</text>
 <use xlink:href="#gtable" x="107" y="23"/><use xlink:href="#gtable" x="-10" y="64"/><use xlink:href="#gtable" x="10" y="64"/><text x="-13" y="56.5" fill="#7a4a1c">baduk and janggi tables</text>
 <use xlink:href="#lounge" x="98" y="56"/><use xlink:href="#lounge" x="-112" y="56"/><g stroke="#7a4a1c" stroke-width="0.8"><line x1="-21.5" y1="58" x2="-21.5" y2="70"/><line x1="21.5" y1="58" x2="21.5" y2="70"/></g>
-<use xlink:href="#py" x="37" y="16"/><use xlink:href="#py" x="53" y="16"/><use xlink:href="#py" x="-37" y="16"/><use xlink:href="#py" x="-53" y="16"/><g transform="translate(-138 106)"><rect x="0" y="0" width="5" height="3" fill="#b9b9b9"/><text x="7" y="2.6">study and b7 pieces (kept as drawn); dashed = 6-wide Seat reach kept clear; green discs = the back trees with their crowns (radius 8 kept clear)</text>
+<use xlink:href="#py" x="37" y="16"/><use xlink:href="#py" x="53" y="16"/><use xlink:href="#py" x="-37" y="16"/><use xlink:href="#py" x="-53" y="16"/><g transform="translate(-138 106)"><rect x="0" y="0" width="5" height="3" fill="#b9b9b9"/><text x="7" y="2.6">study and b7 pieces (kept as drawn); dashed = 6-wide Seat reach kept clear; green discs = the back trees, drawn at radius 8 (the study crown is 4 to 6)</text>
 <rect x="0" y="5" width="5" height="3" fill="#4a90d9" opacity="0.22"/><text x="7" y="7.6">12-wide routes kept empty; paler = the 6-wide face aisle</text>
 <rect x="0" y="10" width="5" height="3" fill="#b5651d"/><text x="7" y="12.6">skygate-sky furniture; green boxes = new planters; red = sign totems (text is an open item); black = bins</text>
 <circle cx="2.5" cy="16.5" r="1" fill="#f2c200"/><text x="7" y="17.6">a Light (lantern, bollard, seokdeung); orange disc = patio heater</text>
