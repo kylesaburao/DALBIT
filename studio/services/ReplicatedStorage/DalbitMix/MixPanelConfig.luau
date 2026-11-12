@@ -5,7 +5,7 @@
 -- hot cue count and the waveform colours are MixConfig's (HotCue.Count, Wave.Colors). This file holds what the panel itself
 -- decides, in px at scale 1.
 --   Full      Width, Pad, MixerWidth, TransportCell
---   Tabs      Width, Height, Pad, Tablet and Compact (the cluster's sizes at 750 wide and under it), PlayWidth, MinWidth
+--   Tabs      Width, Height, MinHeight, Pad, Tablet and Compact (the cluster's sizes at 750 wide and under it), PlayWidth, MinWidth
 --   List      Width, Rows (the LOAD list and the guest picker)
 --   Chat      Width, Top (the hall chat window, top left under the topbar)
 --   Units     Overview, Meter, Phase, Lane, LaneTag, KeyRow (multiples of Kit.Display.Unit)
@@ -23,6 +23,7 @@ return table.freeze({
 	Tabs = table.freeze({
 		Width = 750, -- the tab layout's panel at scale 1 (Metrics board)
 		Height = 325,
+		MinHeight = 315, -- the shortest tabs panel: the PhoneCompact board's at 667 x 375, under the topbar's 44 px band
 		Pad = 10, -- the phone and tablet boards' padding: the cluster of controls needs the width
 		Tablet = table.freeze({ Cell = 96, Hot = 64, Jog = 100, Fine = 84, Gap = 12, Lane = 32 }),
 		-- from 611 to 749 px of room: pads 78, hot cues 52, jog 86, TEMPO buttons 82, lanes 27 (Metrics board)

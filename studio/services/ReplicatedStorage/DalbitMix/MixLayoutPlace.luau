@@ -12,8 +12,7 @@
 --   addClearance(result, input)                     the key row Kit.Display.RowGap over the panel on a keyboard, the chat
 --                                                   window top left under the topbar down to RowGap over whichever is
 --                                                   lowest above
--- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutPlace. Tested through tests/mix_panel_layout.luau and
--- tests/mix_panel_split.luau.
+-- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutPlace. Tested through tests/mix_panel_layout.luau.
 local MixConfig = require("./MixConfig")
 local MixLayoutCtx = require("./MixLayoutCtx")
 local MixPanelConfig = require("./MixPanelConfig")
