@@ -72,3 +72,5 @@
 {"id":"b6:82","writer":"b6","seq":82,"t":"2026-11-12T02:18:23.840Z","task":"brief64:g5","kind":"start","owner":"b6","title":"Brief 64 G5: tower lift banks per leg, more stops","expect_s":7200,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":79681}
 {"id":"b6:83","writer":"b6","seq":83,"t":"2026-11-12T02:18:56.536Z","task":"brief64:g5","kind":"step","stage":"implementing","n":1,"total":1}
 {"id":"b6:84","writer":"b6","seq":84,"t":"2026-11-12T02:18:57.745Z","task":"brief64:l8","kind":"step","stage":"implementing","n":1,"total":1}
+{"id":"b6:85","writer":"b6","seq":85,"t":"2026-11-12T02:31:53.431Z","task":"brief64:l3","kind":"done","result":"pass","sha":"584718b36"}
+{"id":"b6:86","writer":"b6","seq":86,"t":"2026-11-12T02:32:01.076Z","task":"brief64:l1","kind":"done","result":"pass","sha":"e6d81bdc5"}
