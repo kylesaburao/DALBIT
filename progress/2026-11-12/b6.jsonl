@@ -3,3 +3,4 @@
 {"id":"b6:13","writer":"b6","seq":13,"t":"2026-11-12T00:17:44.771Z","task":"brief64:w0","kind":"start","owner":"b6","title":"Brief 64 wave 0: seoul-facades skeleton","expect_s":3600,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":90825}
 {"id":"b6:14","writer":"b6","seq":14,"t":"2026-11-12T00:18:14.355Z","task":"brief64:clearance","kind":"done","result":"pass"}
 {"id":"b6:15","writer":"b6","seq":15,"t":"2026-11-12T00:18:46.291Z","task":"brief64:w0","kind":"step","stage":"implementing","n":1,"total":2}
+{"id":"b6:16","writer":"b6","seq":16,"t":"2026-11-12T00:19:43.354Z","task":"brief64:count-compare","kind":"start","owner":"b6","title":"Towers part count: today vs the plan","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":13506}
