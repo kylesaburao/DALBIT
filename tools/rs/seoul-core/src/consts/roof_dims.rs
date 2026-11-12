@@ -149,8 +149,6 @@ impl RoofDims {
     pub const SEAT_BEAM_TOWER: &'static str = "SkyGate";
     /// The archive's radial truss chords' role (`:98`).
     pub const ARCHIVE_CHORD: &'static str = "radial_truss_chord";
-    /// The exposed beam over that seat (`:99`).
-    pub const SEAT_BEAM: &'static str = "rigging.portal_collecting_beam.002";
     /// Every spring's end and shoe stays this clear of the rig's remaining members (`:101`).
     pub const BEAM_GAP: f64 = 2.0;
     /// The design shell's open band between the drum's fin crown and the roof's underside (`:105`).
@@ -246,7 +244,6 @@ impl RoofDims {
         datum("DROPPED_RIG", 92, PyValue::Strs(&Self::DROPPED_RIG)),
         text("SEAT_BEAM_TOWER", 95, Self::SEAT_BEAM_TOWER),
         text("ARCHIVE_CHORD", 98, Self::ARCHIVE_CHORD),
-        text("SEAT_BEAM", 99, Self::SEAT_BEAM),
         float("BEAM_GAP", 101, Self::BEAM_GAP),
         float("DESIGN_OPEN_BAND", 105, Self::DESIGN_OPEN_BAND),
         datum(
