@@ -288,7 +288,7 @@ anywhere in `studio/` or `docs/`.
 wide, 25 deep, from 12 to 88, every about 75 on the main faces and at both ends of each chamfer; a bronze and a white X
 in each main-face bay, in the plane 10 out from the glass; a solid stone slab on the offset outline from 88 to 110; a
 giwa eave on it from 110 rising to 130 (and 15 more at the corners), reaching 30 in over the block's face and 10 out;
-the glass on block 0's outline from 0 to 110. So the collar is a 25-deep covered colonnade on a 12-stud plinth round a
+the glass on block 0's outline from 0 to 110. So the collar is a 25-deep colonnade order of closed pier alcoves on a 12-stud plinth round a
 glass hall, and its top is a sloped eave (no walkable top).
 
 The design, per element:
@@ -313,7 +313,7 @@ The design, per element:
    face at plan (1978.487, -200), z 89.058 to 105.425 (centre 97.24; b3, the post-trim build), so NEEDLE's drum face
    keeps a seat stone patch there in place of the study's facade over the plate's width.
 5. **The terrace stop:** the study has no ledge at 67 and the collar's top is a sloped eave, so the terrace ledge and
-   its stair go. The colonnade (3) is the new walk round each tower; the TERRACE lift stop goes (section 13, Q4).
+   its stair go. The TERRACE lift stop goes (section 13, Q4); the study's colonnade order (3) replaces the ledge, seen, not walked.
 6. **Sky stops** (the `SkyFloor` key, its path unchanged): GUST at the junction storey 2,000 (MOONLIGHT's transfer point,
    storey 150 by the 4 m rule), NEEDLE in the crown's first glass tier (floor 3010, inside the 470 octagon's glass
    3010 to 3066, storey 226), SKY GATE in the park at 1701 (the moved Sky Garden's lift lobby on its core, storey 128).
@@ -345,7 +345,7 @@ cut is recorded in the map report. A check that finds a clash is an assertion, n
 | `junction` | GUST's junction storey (2,000 to 2,092 on block 2's outline inset 30, item 21) and its roof | the storey's volume | 0 | nothing enters it but its own glazing, posts and floor (item 12) |
 | `lift-core` | each stop's LiftLobby and the core in the hall | box | the house clearance standard (README section 4) | lobby fit-out, the sky stops' shells |
 | `below-heads` | the lobby stair and service-lift landings (Below) | boxes | the clearance standard | the hall's fit-out |
-| `walk` | the colonnade, the park's paths, the terraces' decks, the forecourts | headroom prisms | the clearance standard | every decor piece over a walk |
+| `walk` | the park's paths, the terraces' decks, the forecourts | headroom prisms | the clearance standard | every decor piece over a walk |
 
 **Checks** (`tools/rs/checks/tables/seoul.tiers` rows, b4's table: b6 messages b4 with the rows). Each enforces a rule the
 user answered or a process rule (rules.md "No invented checks"); blocking unless said:
@@ -524,7 +524,7 @@ refitted in the revised study; Q9 greedy rectangles, lit at night; Q11 floor 181
    in the drum sector (section 8 item 4), so those sections don't regenerate now.* The alternative is the owners
    (b2, b3) re-landing the Roof, Stadium and Production on the study's collar, a regeneration of all three.
 4. **The TERRACE stop.** The study has no ledge at 67 and its collar's top is a sloped eave. *Recommended: the terrace
-   ledge, its stair and the TERRACE lift stop go; the colonnade on the plinth (a covered walk round each tower) replaces
+   ledge, its stair and the TERRACE lift stop go; the study's colonnade order on the plinth replaces
    them.* The alternative, a ledge on the collar's slab at 110, cuts the study's eave.
 5. **SKY GATE's six terraces.** *Recommended: walkable, each reached by its own lift stop* (the tower lifts would need
    more than three stops; the lift system's support for that is to be checked). The alternative: furnished and seen from
