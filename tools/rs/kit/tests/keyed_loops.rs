@@ -129,3 +129,52 @@ return Ctx
     let missing = kit.value(&["Finish", "Nope"]).unwrap_err();
     assert_eq!(missing.to_string(), "kit: Ctx.Finish.Nope is nil");
 }
+
+#[test]
+fn a_loop_key_that_may_hold_another_key_marks_the_whole_target() {
+    let reassigned = "local F = { Glass = { 1 } }
+Kit.F = F
+local SIG = { Red = 1 }
+for name in SIG do
+\tname = \"Glass\"
+\tF[name] = { 2 }
+end";
+    let kit = load("keyed-reassigned", &module(reassigned)).unwrap();
+    assert!(
+        not_static(kit.number(&["F", "Glass", "1"])),
+        "the body assigns the key variable"
+    );
+    let aliased = "local F = { Glass = { 1 } }
+Kit.F = F
+local SIG = { Red = 1 }
+for name in SIG do
+\tlocal k = name
+\tk = \"Glass\"
+\tF[k] = { 2 }
+end";
+    let kit = load("keyed-aliased", &module(aliased)).unwrap();
+    assert!(
+        not_static(kit.number(&["F", "Glass", "1"])),
+        "a local given the key may be assigned"
+    );
+    let called = "local F = { Glass = { 1 } }
+Kit.F = F
+local A = { Red = 1 }
+local B = { Glass = 1 }
+local function set(k)
+\tF[k] = { 2 }
+end
+if Plan.H > 5 then
+\tfor a in A do
+\t\tset(a)
+\tend
+\tfor b in B do
+\t\tset(b)
+\tend
+end";
+    let kit = load("keyed-called", &module(called)).unwrap();
+    assert!(
+        not_static(kit.number(&["F", "Glass", "1"])),
+        "a function given the key may be called again with another"
+    );
+}
