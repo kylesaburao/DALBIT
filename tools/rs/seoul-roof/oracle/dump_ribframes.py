@@ -15,11 +15,13 @@ Run: python3 -I tools/rs/seoul-roof/oracle/dump_ribframes.py <repo> <out.json>
 (it adds the user's site-packages, which -I leaves out, for the numpy skygarden_plan.py imports, and writes no
 bytecode)
 Then: SEOUL_ORACLE_RIBFRAMES=<out.json> cargo test -p seoul-roof --test ribframes_oracle -- --nocapture
-(without the variable the test reads tests/fixtures/ribframes.json, a copy of this output, under 1 MB whole)
+(without the variable the test reads tests/fixtures/ribframes.json, the sample of this output sample_ribframes.py
+writes: the full dump is about 1.9 MB)
 
-After a new dump, copy it into tests/fixtures/ribframes.json, then record the inputs it was dumped from:
+After a new dump, sample it into tests/fixtures/ribframes.json, then record the inputs it was dumped from:
 SEOUL_ORACLE_RECORD=1 cargo test -p seoul-roof --test ribframes_oracle
-(the dump carries every input, so the sidecar holds the fingerprint of none and the fixture is never stale.)
+(the dump carries the seats and params; the sidecar holds the fingerprint of the three Kit.Detail values the test reads,
+JOINT_TOL, COPLANAR_SET and COPLANAR_TOL, so the fixture goes stale when they change.)
 """
 import json
 import os

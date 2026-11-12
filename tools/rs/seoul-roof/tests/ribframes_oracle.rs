@@ -66,8 +66,9 @@ const INPUTS: [OracleInput; 3] = [
 ];
 /// The design's parity tolerance (section 9), relative where a value's size passes 1 (S's parity is the spec's 1e-9
 /// relative, seoul-roofshell's oracle). Deviations past it are counted and printed, not failed: the frames read S's
-/// normal by central differences and cut lines nearly parallel to the spines, which carry S's last digits up to
-/// about 1e-7 (director, "Don't overdo accuracy").
+/// normal by central differences and cut lines nearly parallel to the spines (spans to about 1e-7), and the
+/// golden-section stations of `rise_split` resolve a smooth peak only to about the square root of S's noise (stations,
+/// frames and extents to a few 1e-4 on the fixture).
 const VALUE_TOL: f64 = 1e-9;
 /// What fails: a deviation the game could show, one step of the output lattice (`geom::lattice::MILLI`).
 const SHOWN: f64 = 1.0 / geom::lattice::MILLI as f64;
@@ -141,6 +142,8 @@ struct Tally {
     past: BTreeMap<&'static str, usize>,
     off: BTreeMap<String, usize>,
     turns: usize,
+    /// First family ribs whose runs the Rust lays otherwise than the Python, matched by the Python's fill turn.
+    first_turned: usize,
 }
 
 impl Tally {
@@ -353,6 +356,7 @@ fn ribframes_match_the_python() {
         }
     }
     let (mut runs_n, mut stations_n, mut kept_n) = (0, 0, 0);
+    let (mut laid_stations, mut python_stations, mut moved, mut largest) = ([0; 2], [0; 2], [(0, 0); 2], 0.0_f64);
     for (k, want) in arr(&o.dump["lobes"]).iter().enumerate() {
         let lines = lobe_lines(&o.shell, k).unwrap();
         for fam in [FIRST, SECOND] {
@@ -409,6 +413,23 @@ fn ribframes_match_the_python() {
             .collect();
         let runs = arr(&want["runs"]);
         for fam in [FIRST, SECOND] {
+            let f = fam as usize;
+            for r in laid[f].iter().flat_map(|rf| &rf.runs) {
+                laid_stations[f] += r.stations.len().saturating_sub(2);
+                if let Some(g) = r.moved_from {
+                    moved[f].0 += 1;
+                    largest = largest.max((g.s0 - r.a).abs()).max((g.s1 - r.b).abs());
+                }
+            }
+            for r in runs.iter().filter(|r| int(&r["family"]) == f) {
+                if r["moved"].is_null() {
+                    python_stations[f] += arr(&r["ss"]).len().saturating_sub(2);
+                } else {
+                    moved[f].1 += 1;
+                }
+            }
+        }
+        for fam in [FIRST, SECOND] {
             let extents = arr(&want["extents"][fam as usize]);
             for (i, exact) in laid[fam as usize].iter().enumerate() {
                 let at = format!("lobe {k} family {fam} rib {i}");
@@ -428,7 +449,7 @@ fn ribframes_match_the_python() {
                     if fam == FIRST {
                         rf = &rounded[0][i];
                         assert!(same(&mut t, rf).is_ok(), "{at}: {why} differs from the Python's");
-                        t.turns += 1;
+                        t.first_turned += 1;
                     } else if same(&mut Tally::default(), &rounded[1][i]).is_ok() {
                         t.miss(format!("family {fam}: {why}, as the Python's fill turn gives"));
                     } else {
@@ -483,7 +504,13 @@ fn ribframes_match_the_python() {
             }
         }
     }
-    println!("ribframes: {runs_n} laid runs, {stations_n} inner stations, {kept_n} kept crossings");
+    println!("ribframes: {runs_n} laid runs, {stations_n} inner stations, {kept_n} kept crossings (as compared)");
+    println!(
+        "as the nodes build them: inner stations by family {laid_stations:?} against the Python's {python_stations:?}; \
+         runs past_end moved by family (Rust, Python) {moved:?}, the largest move {largest}; first family ribs laid \
+         otherwise than the Python where its fill turn differs: {}",
+        t.first_turned
+    );
     println!("worst deviations: {:?}", t.worst);
     println!("values past {VALUE_TOL} (relative past 1): {:?}", t.past);
     println!(
