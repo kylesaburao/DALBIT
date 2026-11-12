@@ -234,8 +234,7 @@ function HudLook.tier(tier: HudNames.Tier): HudTypes.TierLook
 	local sizeValue, roleValue = HudLook.text(name .. TIER.Size), HudLook.text(name .. TIER.Role)
 	local size: HudNames.TextSizeName?, role: HudNames.TextRole? = SIZE_NAMES[sizeValue], TEXT_ROLES[roleValue]
 	if size ~= nil and role ~= nil then
-		local look: HudTypes.TierLook = { size = size, role = role }
-		return look
+		return { size = size, role = role }
 	end
 	error("HudLook: Kit.Display's tier " .. tier .. " has no text size " .. sizeValue .. " or role " .. roleValue)
 end
