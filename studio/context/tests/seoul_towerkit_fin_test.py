@@ -282,9 +282,94 @@ def check_pilaster():
         cover, back, out.top, width, (out.cut.z0, out.cut.z1))
 
 
+# a fake stadium trim (brief 60, NEEDLE through the stadium roof): a stub TRIM_STUB (run, top) and a foot rising
+# through TRIM_FOOT's (run, z) stations, runs from the face's middle at the fin's foot; TRIM_GRID points a side over the
+# section for the coverage check
+TRIM_STUB = (30.0, 150.0)
+TRIM_FOOT = ((10.0, 300.0), (70.0, 360.0), (140.0, 400.0))
+TRIM_GRID = 97
+
+
+def _trimmed():
+    face = needle_face()
+    a, b = FN.face_line(face, FIN[0])
+    trim = FN.Trim(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), TRIM_FOOT, *TRIM_STUB)
+    rows = SR.RowWriter()
+    parent = rows.model(PREFIX, stream=SR.STREAM_PERSISTENT)
+    sink = SK.Sink(rows, TR.HouseIds(), parent, PREFIX, SR.STREAM_PERSISTENT)
+    tris = []
+    real = sink.triangle
+
+    def record(piece, p, q, r, thick, **kw):
+        tris.append((p, q, r))
+        return real(piece, p, q, r, thick, **kw)
+    sink.triangle = record
+    return face, trim, rows, FN.fin(sink, face, *FIN, trim), tris
+
+
+def _in_triangle(p, tri):
+    (ax, ay), (bx, by), (cx, cy) = tri
+    d = [(bx - ax) * (p[1] - ay) - (by - ay) * (p[0] - ax), (cx - bx) * (p[1] - by) - (cy - by) * (p[0] - bx),
+         (ax - cx) * (p[1] - cy) - (ay - cy) * (p[0] - cx)]
+    return all(v >= -TOL for v in d) or all(v <= TOL for v in d)
+
+
+def check_trim():
+    """Catches a trimmed fin (a Trim: the stadium's keep-out) building stone outside what the trim keeps (under the
+    foot, or past the stub's run or top), leaving out stone it keeps, past the part limits (the trim cuts each stacked
+    piece), or with sections(z) off its runs."""
+    face, trim, rows, out, tris = _trimmed()
+    n = F.edge_normal(*FN.face_line(face, FIN[0]))
+
+    def qz(c):
+        return ((c[0] - trim.origin[0]) * n[0] + (c[1] - trim.origin[1]) * n[1], c[2])
+
+    outside = 0
+    for i in out.parts:
+        for c in rows.corners(i):
+            q, z = qz(c)
+            stub = q <= trim.stub_run + TOL and z <= trim.stub_top + TOL
+            outside += 0 if stub or z >= trim.foot_at(q) - TOL else 1
+    flat = [tuple(qz(c) for c in t) for t in tris]
+    missed = 0
+    for i in range(TRIM_GRID):
+        for j in range(TRIM_GRID):
+            z = out.z0 + (out.z1 - out.z0) * (i + 0.5) / TRIM_GRID
+            a, b = FN.face_line(face, z)
+            back = qz((((a[0] + b[0]) / 2), (a[1] + b[1]) / 2, z))[0]
+            q = back + out.proj_at(z) * (j + 0.5) / TRIM_GRID
+            kept = any(q0 < q < q1 for q0, q1 in trim.runs(back, back + out.proj_at(z), z))
+            covered = any(_in_triangle((q, z), t) for t in flat)
+            missed += 0 if kept == covered else 1
+    sizes = [rows.part(i)[k] for i in out.parts for k in (4, 5, 6)]
+    fits = all(V.MIN_SIZE <= s <= V.MAX_SIZE for s in sizes)
+    z = TRIM_FOOT[1][1]
+    a, b = FN.face_line(face, z)
+    back = qz(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, z))[0]
+    reach = [max(line_distance(p, a, b) for p in o) for o in out.sections(z)]
+    want = [q1 - back for _, q1 in trim.runs(back, back + out.proj_at(z), z)]
+    return outside == 0 and missed == 0 and fits and all(abs(r - w) <= TOL for r, w in zip(reach, want)), (
+        "a trimmed fin: %d part corners outside the trim, %d of %d section points kept and not built or built and not "
+        "kept, %d parts within the limits %s, sections at z %g reaching %s (the runs %s)"
+        % (outside, missed, TRIM_GRID ** 2, len(out.parts), fits, z, reach, want))
+
+
+def check_trim_refusals():
+    """Catches a Trim whose stub reaches its foot (stone built twice) or whose foot falls (the fin's kept section no
+    longer one stretch from the face), let through."""
+    bad = 0
+    for stub_top, foot in ((TRIM_FOOT[0][1], TRIM_FOOT), (TRIM_STUB[1], ((0.0, 300.0), (10.0, 290.0)))):
+        try:
+            FN.Trim((0.0, 0.0), foot, TRIM_STUB[0], stub_top)
+            bad += 1
+        except ValueError:
+            pass
+    return bad == 0, "a Trim refuses a stub reaching its foot and a falling foot (%d let through)" % bad
+
+
 def main():
     results = [check_back_on_face(), check_projection(), check_width(), check_decoded(), check_limits_and_joints(),
-               check_refusals(), check_pilaster()]
+               check_refusals(), check_pilaster(), check_trim(), check_trim_refusals()]
     bad = 0
     for passed, msg in results:
         bad += 0 if passed else 1

@@ -211,11 +211,11 @@ def _sump(w, kit, sm, meta, model):
         box(k * (hw - t / 2), 0.0, top, t, cd, ft, "steel")
     box(0.0, 0.0, top, cw, cd, ft, "grate")
     water = (top - z0 - slab) * WATER_SHARE
-    box(0.0, 0.0, z0 + slab, cw, cd, water, "water", kit.FLAG_DECOR)
+    box(0.0, 0.0, z0 + slab, cw, cd, water, "water", kit.DECOR_LOCKED)
     pu, pv = cw / 2 - FLOAT_BOX[0], cd / 2 - FLOAT_BOX[0]
-    f.vcyl(w, pu, pv, z0 + slab, top, FLOAT_DIA, finish=FIN["steel"], model=model, flags=kit.FLAGS_DECOR, meta=meta)
+    f.vcyl(w, pu, pv, z0 + slab, top, FLOAT_DIA, finish=FIN["steel"], model=model, flags=kit.TRIM_LOCKED, meta=meta)
     box(pu, pv, z0 + slab + water - FLOAT_BOX[2] / 2, FLOAT_BOX[0], FLOAT_BOX[1], FLOAT_BOX[2], "hood",
-        kit.FLAGS_DECOR)
+        kit.TRIM_LOCKED)
 
 
 def _sumps(w, kit, records):

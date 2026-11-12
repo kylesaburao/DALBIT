@@ -42,7 +42,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)  # the sibling seoul_below_crew_* modules
-import seoul_rows as SR  # noqa: E402
+from seoul_below_locks import LIT  # noqa: E402
 from seoul_below_crew_base import (  # noqa: E402
     DETAIL_KEYS, F_FRAME, F_GLOW, FACE_UP, Fit, HWA_KINDS, KIND_ARTIST, KIND_CANTEEN, KIND_CHANGING,
     KIND_FIRST_AID, KIND_GREEN, KIND_HEADLINER, KIND_OFFICE, KIND_SECURITY, KIND_SHOW, KIND_STAFF_LOUNGE,
@@ -180,7 +180,7 @@ def _coves(fx, plan, shell, model):
             fx.bx(ws, a0, o, a1, o + cd - ct, zl, zl + ct, "wall_dark", m, model)
             fx.bx(ws, a0, o + cd - ct, a1, o + cd, zl, zl + H["COVE_DROP"] / 2, "wall_dark", m, model)
             strip = fx.bx(ws, a0 + ct, o + cd - ct - H["RECESS"] - H["GLOW_W"], a1 - ct, o + cd - ct - H["RECESS"],
-                          zl + ct, zl + ct + H["DIFFUSER_T"], "glow", m, model, SR.FLAG_DECOR + SR.FLAG_NO_SHADOW)
+                          zl + ct, zl + ct + H["DIFFUSER_T"], "glow", m, model, LIT)
             fx.light(strip, LIGHT_COVE, FACE_UP)
 
 

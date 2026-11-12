@@ -45,8 +45,8 @@ API (plan studs; z above the street; a tower is its key, "Needle", "Gust" or "Sk
                         face toward the root, {MF_ID, MF_A, MF_B (plan ends), MF_Z0, MF_Z1, MF_OUT (outward unit
                         normal)}
         FB_MEMBER_SIDES every side face of those members (member_sides), in the same record. A spring landing on a
-                        member (answer 142: SKY GATE's spine on beam 002, its return's edge_r on portal column 003's
-                        face toward the arrival) puts its SP_POINT SHOE_DEPTH out from one of them along its MF_OUT,
+                        member (answer 142: SKY GATE's return's edge_r on portal column 003's face toward the
+                        arrival) puts its SP_POINT SHOE_DEPTH out from one of them along its MF_OUT,
                         so its shoe's back face sits on the member
         FB_SIDES        the facet count
         FB_RINGS        the loft's ring heights strictly between z0 and z1 (the facets bend there)

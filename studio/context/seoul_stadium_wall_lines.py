@@ -26,8 +26,8 @@ Each run:
   in the model's row order. Samples run clockwise, as the rig's do: a drum run's from its sector's counter-clockwise
   end (sector_span), the arch's from its counter-clockwise spring, a tower ring's about its tower's centre from the
   ring's counter-clockwise end;
-- every strip: finish WHITE (Tower white, as the forks' strips) with flags LIT (decor, no shadow), LINE_T proud of
-  its face and breadth(role) across (LINE_W, or BAND_H for a broad role), lengthwise along its line; its Meta
+- every strip: finish WHITE (Tower white, as the forks' strips) with flags LIT (decor, no shadow, locked), LINE_T
+  proud of its face and breadth(role) across (LINE_W, or BAND_H for a broad role), lengthwise along its line; its Meta
   (run_id(role, n), GROUP, STRIP_COMPONENT, the model's name).
 The strips are built lit, so they stay steadily lit until the show drives them.
 
@@ -81,7 +81,7 @@ GROUP = show_runs.STADIUM_GROUP                # the strips' Meta group (seoul_s
 STRIP_COMPONENT = "wall_line"                  # the strips' Meta component
 MODEL = "WallLine%s%02d"                       # a run's model: its role in PascalCase and n
 STREAM = rows.STREAM_PERSISTENT                # the forks' line models' stream
-WHITE, LIT = frame_values.WHITE, frame_values.LIT   # the forks' strips' Tower white, decor, no shadow
+WHITE, LIT = frame_values.WHITE, frame_values.LIT   # the forks' strips' Tower white, decor, no shadow, locked
 LINE_W = frame_values.STRIP                    # the forks' strip width (seoul_stadium_wall_forks.STRIP_W)
 LINE_T = rdims.EDGE_LIGHT_T                    # proud of its face, the forks' (seoul_stadium_wall_forks.STRIP_T)
 BROAD = 3                                      # items 51 and 56: a broad line is this many strips across

@@ -7,8 +7,9 @@ Python 3, stdlib only; not run by Rojo (.py). Imports seoul_below_crew_base and 
 
 The suite: python3 studio/context/tests/seoul_below_crew_test.py
 """
-import seoul_rows as SR
+from seoul_below_locks import LIT, LIT_DECOR
 from seoul_below_crew_base import (
+    DECOR, SEAT,
     BASIN, BENCH_D, BENCH_END, BENCH_L, BINDER_W, CABINET_D, CABINET_H, CABINET_W, CDJ_D, CDJ_H, CDJ_W, CLOCK_D,
     CLOCK_DIGITS, CLOCK_H, CLOCK_W, COAT_L, COAT_PITCH, COAT_RAIL_D, COAT_RAIL_H, COAT_RAIL_L, COAT_T, CONSOLE_H,
     COUCH_L, COUCH_W, CTRL_L, CUP_D, DECKS_D, DECKS_L, DESK_D, DESK_GAP, DESK_L, DINING_TABLE_D, DOWN_PITCH,
@@ -37,7 +38,7 @@ def chair(fx, s, model, seat="seat", frame="wood", back_top=None, office=False):
     else:
         fx.bx(s, -W / 2, -D / 2, W / 2, -D / 2 + bt, 0, top, frame, m, model)
         fx.bx(s, -W / 2 + bi, -D / 2 + bt, W / 2 - bi, D / 2 - bi, 0, sz - st, frame, m, model)
-    return fx.bx(s, -W / 2, -D / 2 + bt, W / 2, D / 2, sz - st, sz, seat, m, model, SR.FLAG_SEAT)
+    return fx.bx(s, -W / 2, -D / 2 + bt, W / 2, D / 2, sz - st, sz, seat, m, model, SEAT)
 
 
 def stool(fx, s, model, z_seat, seat="seat", back=True):
@@ -47,7 +48,7 @@ def stool(fx, s, model, z_seat, seat="seat", back=True):
     m = fx.meta("stool")
     fx.bx(s, -hf + bi, -hf + bi, hf - bi, hf - bi, 0, PLATE_T, "trim", m, model)
     fx.bx(s, -p / 2, -p / 2, p / 2, p / 2, PLATE_T, z_seat - st, "hood", m, model)
-    seat_part = fx.bx(s, -hf, -hf, hf, hf, z_seat - st, z_seat, seat, m, model, SR.FLAG_SEAT)
+    seat_part = fx.bx(s, -hf, -hf, hf, hf, z_seat - st, z_seat, seat, m, model, SEAT)
     if back:
         fx.bx(s, -hf, -hf, hf, -hf + H["BACK_T"], z_seat, z_seat + H["STOOL_BACK_H"], "wood", m, model)
     return seat_part
@@ -68,8 +69,8 @@ def sofa(fx, s, model, n, seat_w, up="seat", back_h=None):
     fx.bx(s, -L / 2 + arm, b0 + sbt, L / 2 - arm, b1 - bi, 0, H["SEAT_Z"] - ct, "wood", m, model)
     for i in range(n):
         a0 = -L / 2 + arm + i * seat_w
-        fx.bx(s, a0, b0 + sbt, a0 + seat_w, b1, H["SEAT_Z"] - ct, H["SEAT_Z"], up, m, model, SR.FLAG_SEAT)
-    fx.bx(s, -L / 2, b0, L / 2, b0 + sbt, bh, bh + H["BRASS_LINE_D"], "trim", m, model, SR.FLAG_DECOR)
+        fx.bx(s, a0, b0 + sbt, a0 + seat_w, b1, H["SEAT_Z"] - ct, H["SEAT_Z"], up, m, model, SEAT)
+    fx.bx(s, -L / 2, b0, L / 2, b0 + sbt, bh, bh + H["BRASS_LINE_D"], "trim", m, model, DECOR)
     return L, D
 
 
@@ -102,8 +103,8 @@ def rug(fx, s, model, a0, b0, a1, b1):
     H = fx.H
     m = fx.meta("rug")
     t, band = H["RUG_T"], H["RUG_BAND"]
-    fx.bx(s, a0, b0, a1, b1, 0, t, "linen", m, model, SR.FLAG_DECOR)
-    fx.bx(s, a0 + band, b0 + band, a1 - band, b1 - band, t, 2 * t, "seat", m, model, SR.FLAG_DECOR)
+    fx.bx(s, a0, b0, a1, b1, 0, t, "linen", m, model, DECOR)
+    fx.bx(s, a0 + band, b0 + band, a1 - band, b1 - band, t, 2 * t, "seat", m, model, DECOR)
 
 
 def lamp(fx, s, model):
@@ -139,7 +140,7 @@ def monitor(fx, s, model, z0):
     fx.bx(s, -MONITOR_W / 2, -MONITOR_T, MONITOR_W / 2, 0, z, z + MONITOR_H, "black", m, model)
     bz = SCREEN_BEZEL / 2
     fx.bx(s, -MONITOR_W / 2 + bz, 0, MONITOR_W / 2 - bz, H["DIFFUSER_T"], z + bz, z + MONITOR_H - bz, "screen", m,
-          model, SR.FLAG_DECOR)
+          model, DECOR)  # a dark monitor: no light, locked
 
 
 # ---------------------------------------------------------------- floating groups (s at the group's centre, +b open)
@@ -240,7 +241,7 @@ def _bench(fx, s, model, l):
     fx.bx(s, -l / 2 + bi, -BENCH_D / 2 + bi, l / 2 - bi, BENCH_D / 2 - bi, 0, sz - ct, "wood", m, model)
     for i in range(n):
         a0 = -l / 2 + i * l / n
-        fx.bx(s, a0, -BENCH_D / 2, a0 + l / n, BENCH_D / 2, sz - ct, sz, "seat", m, model, SR.FLAG_SEAT)
+        fx.bx(s, a0, -BENCH_D / 2, a0 + l / n, BENCH_D / 2, sz - ct, sz, "seat", m, model, SEAT)
 
 
 def tiers_group(H, n):
@@ -312,7 +313,7 @@ def _platform(fx, s, model, gw, gd):
     for k in (-1, 1):
         b = k * (gd / 2 + H["DIFFUSER_T"] / 2)
         fx.bx(s, -gw / 2, b - H["DIFFUSER_T"] / 2, gw / 2, b + H["DIFFUSER_T"] / 2, r - H["GLOW_W"], r, "glow", m,
-              model, SR.FLAG_DECOR + SR.FLAG_NO_SHADOW)
+              model, LIT)
 
 
 def _console(fx, s, model, l, monitors, faders=0):
@@ -327,16 +328,16 @@ def _console(fx, s, model, l, monitors, faders=0):
     fx.wedge(s, -l / 2 + PANEL_T, -far + PANEL_T, l / 2 - PANEL_T, mon_b - MONITOR_T * 3, z1, z1 + CONSOLE_H, "hood",
              m, model, high_front=True)
     fx.bx(s, -l / 2 + PANEL_T, -far, l / 2 - PANEL_T, -far + PANEL_T, z1, z1 + H["DIFFUSER_T"], "led", m, model,
-          SR.FLAG_DECOR + SR.FLAG_NO_SHADOW)
+          LIT)
     for i in range(monitors):
         a = -l / 2 + (i + 0.5) * l / monitors
         monitor(fx, s.sub(a, mon_b, 180), model, z1)
     for i in range(faders):
         a = -l / 2 + PANEL_T + (i + 0.5) * (l - 2 * PANEL_T) / faders
         fx.bx(s, a - H["RECESS"], -far + PANEL_T * 2, a + H["RECESS"], -far + PANEL_T * 3, z1 + CONSOLE_H / 3,
-              z1 + CONSOLE_H / 3 + H["RECESS"], "led", m, model, SR.FLAG_DECOR)
+              z1 + CONSOLE_H / 3 + H["RECESS"], "led", m, model, LIT_DECOR)
     fx.bx(s, -FLOOR_BOX / 2, -FLOOR_BOX / 2, FLOOR_BOX / 2, FLOOR_BOX / 2, 0, FLOOR_BOX_T, "steel", m, model,
-          SR.FLAG_DECOR)
+          DECOR)
 
 
 def office_group(H, n):
@@ -393,10 +394,10 @@ def couch_group(H, with_stool=True):
               model)
         cw = H["CHAIR_W"]
         fx.bx(c, -COUCH_L / 2, -COUCH_W / 2, -cw / 2, COUCH_W / 2, zs - ct, zs, "leather", m, model)
-        fx.bx(c, -cw / 2, -COUCH_W / 2, cw / 2, COUCH_W / 2, zs - ct, zs, "leather", m, model, SR.FLAG_SEAT)
+        fx.bx(c, -cw / 2, -COUCH_W / 2, cw / 2, COUCH_W / 2, zs - ct, zs, "leather", m, model, SEAT)
         fx.bx(c, cw / 2, -COUCH_W / 2, COUCH_L / 2, COUCH_W / 2, zs - ct, zs, "leather", m, model)
         fx.wedge(c, -COUCH_L / 2, -COUCH_W / 2, -COUCH_L / 2 + cw, COUCH_W / 2, zs, zs + ct, "linen", m, model,
-                 SR.FLAG_DECOR)
+                 DECOR)
         if with_stool:
             stool(fx, s.sub(gw / 2 - H["STOOL_HALF"], 0, 90), model, H["SEAT_Z"], back=False)
         fx.downlight(s, 0, 0, model)
@@ -410,7 +411,7 @@ def plan_table_group(H):
         m = fx.meta("drawing")
         z = H["COUNTER_Z"]
         fx.bx(s, -PLAN_TABLE_L / 3, -PLAN_TABLE_D / 3, PLAN_TABLE_L / 3, PLAN_TABLE_D / 3, z, z + H["RUG_T"],
-              "ceramic", m, model, SR.FLAG_DECOR)
+              "ceramic", m, model, DECOR)
         fx.downlight(s, 0, 0, model, LIGHT_WALK)
 
     return Group("plantable", PLAN_TABLE_L, PLAN_TABLE_D, fn)
@@ -441,9 +442,9 @@ def lockers(fx, s, model, l, fin="steel"):
         a0 = -l / 2 + i * lw
         fx.bx(s, a0, 0, a0 + lw, LOCKER_D, 0, top, fin, m, model)
         fx.bx(s, a0 + lw - 3 * H["RECESS"], LOCKER_D, a0 + lw - 2 * H["RECESS"], LOCKER_D + H["RECESS"],
-              H["COUNTER_Z"] - H["BRASS_LINE"], H["COUNTER_Z"] + H["BRASS_LINE"], "trim", m, model, SR.FLAG_DECOR)
+              H["COUNTER_Z"] - H["BRASS_LINE"], H["COUNTER_Z"] + H["BRASS_LINE"], "trim", m, model, DECOR)
         fx.bx(s, a0 + 2 * H["RECESS"], LOCKER_D, a0 + lw - 4 * H["RECESS"], LOCKER_D + H["RECESS"] / 2,
-              top - 2 * H["BRASS_LINE"], top - H["BRASS_LINE"], "grate", m, model, SR.FLAG_DECOR)
+              top - 2 * H["BRASS_LINE"], top - H["BRASS_LINE"], "grate", m, model, DECOR)
 
 
 def bar_item(H, l):
@@ -458,8 +459,8 @@ def bar_item(H, l):
         fx.bx(s, -l / 2, 0, l / 2, bd - over, H["KICK_H"], cz - tt, "wood", m, model)
         fx.bx(s, -l / 2, 0, l / 2, bd, cz - tt, cz, "floor", m, model)
         fx.bx(s, -l / 2, bd - over, l / 2, bd - over + H["BRASS_LINE_D"], cz - tt - 2 * H["BRASS_LINE"],
-              cz - tt - H["BRASS_LINE"], "trim", m, model, SR.FLAG_DECOR)
-        fx.rail(s, -l / 2, l / 2, bd - over / 2, H["FOOTREST_Z"], H["ROD"], "trim", m, model, SR.FLAG_DECOR)
+              cz - tt - H["BRASS_LINE"], "trim", m, model, DECOR)
+        fx.rail(s, -l / 2, l / 2, bd - over / 2, H["FOOTREST_Z"], H["ROD"], "trim", m, model, DECOR)
         _mirror_run(fx, s, model, l, cz + MIRROR_GAP)
         n = max(1, int(l // H["STOOL_PITCH"]))
         for i in range(n):
@@ -481,7 +482,7 @@ def _mirror_run(fx, s, model, l, z0):
     H = fx.H
     m = fx.meta("mirror")
     z1 = min(z0 + MIRROR_H, fx.top)
-    fx.bx(s, -l / 2, 0, l / 2, H["MIRROR_T"], z0, z1, "mirror", m, model, SR.FLAG_DECOR)
+    fx.bx(s, -l / 2, 0, l / 2, H["MIRROR_T"], z0, z1, "mirror", m, model, DECOR)
 
 
 def makeup_item(H, l):
@@ -500,10 +501,10 @@ def makeup_item(H, l):
         for i in range(n):
             a = -l / 2 + (i + 0.5) * l / n
             fx.bx(s, a - MAKEUP_MIRROR_W / 2, 0, a + MAKEUP_MIRROR_W / 2, mt, z0, zt, "mirror", m, model,
-                  SR.FLAG_DECOR)
+                  DECOR)
             for k in (-1, 1):  # the bulbs: a Glow strip each side, proud of the glass
                 c = a + k * (MAKEUP_MIRROR_W / 2 + H["RECESS"] + gw / 2)
-                fx.bx(s, c - gw / 2, 0, c + gw / 2, 2 * mt, z0, zt, "glow", m, model, SR.FLAG_DECOR + SR.FLAG_NO_SHADOW)
+                fx.bx(s, c - gw / 2, 0, c + gw / 2, 2 * mt, z0, zt, "glow", m, model, LIT)
             stool(fx, s.sub(a, vd + H["CHAIR_GAP"] + H["STOOL_HALF"], 180), model, H["SEAT_Z"])
         for a in _pitch_points(l, DOWN_PITCH):
             fx.downlight(s, a, vd + H["CHAIR_GAP"] + H["STOOL_HALF"], model)
@@ -521,13 +522,13 @@ def fridge_item(vending=False):
         fx.bx(s, -w_ / 2, 0, w_ / 2, d_, 0, top, "black" if vending else "steel", m, model)
         b = SCREEN_BEZEL
         fx.bx(s, -w_ / 2 + b, d_, w_ / 2 - b, d_ + H["DIFFUSER_T"], H["KICK_H"] + b, top - b, "led" if vending else
-              "glow", m, model, SR.FLAG_DECOR + SR.FLAG_NO_SHADOW)
+              "glow", m, model, LIT)
         fx.bx(s, -w_ / 2 + b, d_ + H["DIFFUSER_T"], w_ / 2 - b, d_ + H["DIFFUSER_T"] + H["GLASS_T"], H["KICK_H"] + b,
-              top - b, "glass", m, model, SR.FLAG_DECOR)
+              top - b, "glass", m, model, DECOR)
         fx.bx(s, w_ / 2 - 2 * b, d_ + H["DIFFUSER_T"] + H["GLASS_T"], w_ / 2 - b,
               d_ + H["DIFFUSER_T"] + H["GLASS_T"] + H["RECESS"], H["COUNTER_Z"] - PULL_L / 2,
               H["COUNTER_Z"] + PULL_L / 2, "trim", m,
-              model, SR.FLAG_DECOR)
+              model, DECOR)
 
     return WallItem("vending" if vending else "fridge", w_, d_ + PROUD, fn)
 
@@ -549,7 +550,7 @@ def coat_rail_item(l=COAT_RAIL_L):
             a = -l / 2 + 2 * POST + (i + 0.5) * (l - 4 * POST) / n
             fx.bx(s, a - COAT_T / 2, b - COAT_RAIL_D / 2 + POST, a + COAT_T / 2, b + COAT_RAIL_D / 2 - POST,
                   top - POST - H["ROD"] / 4 - COAT_L, top - POST - H["ROD"] / 4, tones[i % len(tones)], m, model,
-                  SR.FLAG_DECOR)
+                  DECOR)
 
     return WallItem("coatrail", l, COAT_RAIL_D, fn)
 
@@ -565,18 +566,18 @@ def decks_item():
         for k in (-1, 1):  # two decks, each with its platter
             a = k * (MIXER_W / 2 + H["RECESS"] + CDJ_W / 2)
             fx.bx(s, a - CDJ_W / 2, bc - CDJ_D / 2, a + CDJ_W / 2, bc + CDJ_D / 2, cz, cz + CDJ_H, "hood", m, model,
-                  SR.FLAG_DECOR)
-            fx.post(s, a, bc, cz + CDJ_H, cz + CDJ_H + H["RECESS"], PLATTER_D, "grate", m, model, SR.FLAG_DECOR)
+                  DECOR)
+            fx.post(s, a, bc, cz + CDJ_H, cz + CDJ_H + H["RECESS"], PLATTER_D, "grate", m, model, DECOR)
         fx.bx(s, -MIXER_W / 2, bc - CDJ_D / 2, MIXER_W / 2, bc + CDJ_D / 2, cz, cz + MIXER_H, "hood", m, model,
-              SR.FLAG_DECOR)
+              DECOR)
         for k in (-1, 1):
             fx.bx(s, k * MIXER_W / 4 - H["RECESS"], bc, k * MIXER_W / 4 + H["RECESS"], bc + 2 * H["RECESS"],
-                  cz + MIXER_H, cz + MIXER_H + H["RECESS"], "led", m, model, SR.FLAG_DECOR)
+                  cz + MIXER_H, cz + MIXER_H + H["RECESS"], "led", m, model, LIT_DECOR)
         # headphones on the table's end: a band and two cups
         hx = DECKS_L / 2 - CDJ_W / 2
-        fx.rail(s, hx - CDJ_W / 3, hx + CDJ_W / 3, bc, cz + CDJ_H, H["ROD"] / 2, "hood", m, model, SR.FLAG_DECOR)
+        fx.rail(s, hx - CDJ_W / 3, hx + CDJ_W / 3, bc, cz + CDJ_H, H["ROD"] / 2, "hood", m, model, DECOR)
         for k in (-1, 1):
-            fx.post(s, hx + k * CDJ_W / 3, bc, cz, cz + CDJ_H, CUP_D, "hood", m, model, SR.FLAG_DECOR)
+            fx.post(s, hx + k * CDJ_W / 3, bc, cz, cz + CDJ_H, CUP_D, "hood", m, model, DECOR)
 
     return WallItem("decks", DECKS_L, DECKS_D, fn)
 
@@ -588,11 +589,11 @@ def mirror_item():
         z0, z1 = H["KICK_H"], min(H["KICK_H"] + 2 * MIRROR_H, fx.top)
         fx.bx(s, -FULL_MIRROR_W / 2, 0, FULL_MIRROR_W / 2, POST, z0, z1, "wood", m, model)
         fx.bx(s, -FULL_MIRROR_W / 2 + POST, POST, FULL_MIRROR_W / 2 - POST, POST + H["MIRROR_T"], z0 + POST, z1 - POST,
-              "mirror", m, model, SR.FLAG_DECOR)
+              "mirror", m, model, DECOR)
         for k in (-1, 1):
             a = k * (FULL_MIRROR_W / 2 - POST / 2)
             fx.bx(s, a - H["GLOW_W"] / 2, POST, a + H["GLOW_W"] / 2, POST + 2 * H["MIRROR_T"], z0 + POST, z1 - POST,
-                  "glow", m, model, SR.FLAG_DECOR + SR.FLAG_NO_SHADOW)
+                  "glow", m, model, LIT)
 
     return WallItem("fullmirror", FULL_MIRROR_W, POST + PROUD, fn)
 
@@ -614,7 +615,7 @@ def shelves_item(l):
                 for j in range(0, n, 2):
                     a = -l / 2 + POST + (j + 0.5) * BINDER_W * 3
                     fx.bx(s, a - BINDER_W, POST, a + BINDER_W, SHELF_D - POST, z, z + step * 2 / 3,
-                          tones[(i + j) % len(tones)], m, model, SR.FLAG_DECOR)
+                          tones[(i + j) % len(tones)], m, model, DECOR)
 
     return WallItem("shelves", l, SHELF_D, fn)
 
@@ -630,11 +631,11 @@ def cabinets_item(l):
             a0 = -l / 2 + i * cw
             fx.bx(s, a0, 0, a0 + cw, CABINET_D, 0, top, "ceramic", m, model)
             fx.bx(s, a0 + POST, CABINET_D, a0 + cw - POST, CABINET_D + H["GLASS_T"], H["COUNTER_Z"], top - POST,
-                  "glass", m, model, SR.FLAG_DECOR)
+                  "glass", m, model, DECOR)
             fx.bx(s, a0 + cw - 2 * POST, CABINET_D + H["GLASS_T"], a0 + cw - POST,
                   CABINET_D + H["GLASS_T"] + H["RECESS"], H["COUNTER_Z"] - PULL_L / 2, H["COUNTER_Z"] + PULL_L / 2,
                   "trim", m, model,
-                  SR.FLAG_DECOR)
+                  DECOR)
 
     return WallItem("cabinets", l, CABINET_D + PROUD, fn)
 
@@ -647,9 +648,9 @@ def sink_item(H):
         fx.bx(s, -SINK_L / 2, 0, SINK_L / 2, vd - H["KICK_D"], 0, vz - tt, "ceramic", m, model)
         fx.bx(s, -SINK_L / 2, 0, SINK_L / 2, vd, vz - tt, vz, "floor", m, model)
         fx.bx(s, -BASIN / 2, vd / 2 - BASIN / 2 + H["TAP"] / 2, BASIN / 2, vd / 2 + BASIN / 2 - H["TAP"] / 2, vz,
-              vz + H["RECESS"], "steel", m, model, SR.FLAG_DECOR)
+              vz + H["RECESS"], "steel", m, model, DECOR)
         fx.bx(s, -H["TAP"] / 2, H["RECESS"], H["TAP"] / 2, H["RECESS"] + H["TAP"], vz, vz + H["TAP_H"], "steel", m,
-              model, SR.FLAG_DECOR)
+              model, DECOR)
         _mirror_run(fx, s, model, SINK_L, vz + MIRROR_GAP + H["TAP_H"])
 
     return WallItem("sink", SINK_L, H["RR_VANITY_D"] + PROUD, fn)
@@ -661,7 +662,7 @@ def key_cabinet_item():
         m = fx.meta("keycabinet")
         fx.bx(s, -KEY_CAB_W / 2, 0, KEY_CAB_W / 2, KEY_CAB_D, KEY_CAB_Z, KEY_CAB_Z + KEY_CAB_H, "steel", m, model)
         fx.bx(s, -KEY_CAB_W / 2 + POST, KEY_CAB_D, KEY_CAB_W / 2 - POST, KEY_CAB_D + H["GLASS_T"], KEY_CAB_Z + POST,
-              KEY_CAB_Z + KEY_CAB_H - POST, "glass", m, model, SR.FLAG_DECOR)
+              KEY_CAB_Z + KEY_CAB_H - POST, "glass", m, model, DECOR)
 
     return WallItem("keycabinet", KEY_CAB_W, KEY_CAB_D + PROUD, fn)
 
@@ -683,10 +684,10 @@ def screens_item(H, l, z0, cols_w, rows, with_clock=False):
                 a0, z = a_first + c * pw, z0 + r * ph
                 fx.bx(s, a0, 0, a0 + pw, SCREEN_D, z, z + ph, "black", m, model)
                 face = fx.bx(s, a0 + bz, SCREEN_D, a0 + pw - bz, SCREEN_D + H["DIFFUSER_T"], z + bz, z + ph - bz,
-                             "screen", m, model, SR.FLAG_DECOR)
+                             "screen", m, model, LIT_DECOR)
                 fx.light(face, LIGHT_PANEL, FACE_FRONT)
                 fx.bx(s, a0 + bz, SCREEN_D, a0 + pw - bz, SCREEN_D + H["DIFFUSER_T"] / 2, z + bz / 4, z + bz * 3 / 4,
-                      "led", m, model, SR.FLAG_DECOR + SR.FLAG_NO_SHADOW)
+                      "led", m, model, LIT)
         if with_clock:
             _clock(fx, s.sub(l / 2 - CLOCK_W / 2, 0), model, z0 + (top - z0) / 2)
 
@@ -703,10 +704,10 @@ def _clock(fx, s, model, zc):
         k = i if i < CLOCK_DIGITS // 2 else i + 1
         a = -CLOCK_W / 2 + SCREEN_BEZEL + (k + 0.5) * dw
         fx.bx(s, a - dw / 3, CLOCK_D, a + dw / 3, CLOCK_D + H["DIFFUSER_T"], zc - CLOCK_H / 3, zc + CLOCK_H / 3, "led",
-              m, model, SR.FLAG_DECOR + SR.FLAG_NO_SHADOW)
+              m, model, LIT)
     for k in (-1, 1):
         fx.bx(s, -H["RECESS"], CLOCK_D, H["RECESS"], CLOCK_D + H["DIFFUSER_T"], zc + k * CLOCK_H / 6 - H["RECESS"],
-              zc + k * CLOCK_H / 6 + H["RECESS"], "led", m, model, SR.FLAG_DECOR + SR.FLAG_NO_SHADOW)
+              zc + k * CLOCK_H / 6 + H["RECESS"], "led", m, model, LIT)
 
 
 def racks_item(l):
@@ -720,11 +721,11 @@ def racks_item(l):
             a1 = a0 + l / n
             fx.bx(s, a0, 0, a1, RACK_D, 0, top, "black", m, model)
             fx.bx(s, a0 + POST, RACK_D, a1 - POST, RACK_D + H["DIFFUSER_T"], POST, top - POST, "grate", m, model,
-                  SR.FLAG_DECOR)
+                  DECOR)
             for r in range(RACK_LEDS):
                 z = top - POST - (r + 1) * (top - 2 * POST) / (RACK_LEDS + 1)
                 fx.bx(s, a0 + 2 * POST, RACK_D + H["DIFFUSER_T"], a1 - 2 * POST, RACK_D + 2 * H["DIFFUSER_T"], z,
-                      z + H["DIFFUSER_T"], "led", m, model, SR.FLAG_DECOR + SR.FLAG_NO_SHADOW)
+                      z + H["DIFFUSER_T"], "led", m, model, LIT)
 
     return WallItem(RACKS, l, RACK_D + PROUD, fn)
 
@@ -741,12 +742,12 @@ def servery_item(H, l):
         for i in range(n):
             a = -l / 2 + (i + 0.5) * l / n
             fx.bx(s, a - WELL_W / 2, bd / 4, a + WELL_W / 2, bd * 3 / 4, cz, cz + H["RECESS"], "grate", m, model,
-                  SR.FLAG_DECOR)
+                  DECOR)
         fx.bx(s, -l / 2 + POST, bd - POST, l / 2 - POST, bd - POST + H["GLASS_T"], cz + SNEEZE_H - POST,
-              cz + SNEEZE_H, "glass", m, model, SR.FLAG_DECOR)
+              cz + SNEEZE_H, "glass", m, model, DECOR)
         for a in (-l / 2 + POST / 2, l / 2 - POST / 2):
-            fx.bx(s, a - POST / 2, bd - POST, a + POST / 2, bd, cz, cz + SNEEZE_H, "steel", m, model, SR.FLAG_DECOR)
-        fx.rail(s, -l / 2, l / 2, bd + H["ROD"], cz - tt - H["ROD"], H["ROD"], "steel", m, model, SR.FLAG_DECOR)
+            fx.bx(s, a - POST / 2, bd - POST, a + POST / 2, bd, cz, cz + SNEEZE_H, "steel", m, model, DECOR)
+        fx.rail(s, -l / 2, l / 2, bd + H["ROD"], cz - tt - H["ROD"], H["ROD"], "steel", m, model, DECOR)
         for a in _pitch_points(l, DOWN_PITCH):
             fx.downlight(s, a, bd, model)
 
@@ -768,15 +769,15 @@ def showers_item(H, n):
         head_z = H["AVATAR_H"] + SHOWER_HEAD_OVER
         for i in range(n):
             a = -l / 2 + (i + 0.5) * sw
-            fx.bx(s, a - sw / 2 + t, 0, a + sw / 2 - t, sd, 0, H["RUG_T"], "floor", m, model, SR.FLAG_DECOR)
+            fx.bx(s, a - sw / 2 + t, 0, a + sw / 2 - t, sd, 0, H["RUG_T"], "floor", m, model, DECOR)
             fx.bx(s, a - H["TAP"], 0, a + H["TAP"], H["TAP"], head_z, head_z + H["TAP"], "steel",
-                  m, model, SR.FLAG_DECOR)
+                  m, model, DECOR)
             fx.bx(s, a - H["TAP"] / 2, 0, a + H["TAP"] / 2, H["TAP"] / 2, H["COUNTER_Z"], H["COUNTER_Z"] + H["TAP"],
-                  "trim", m, model, SR.FLAG_DECOR)
+                  "trim", m, model, DECOR)
             fx.rail(s, a - sw / 2 + t, a + sw / 2 - t, sd - H["ROD"], top - H["ROD"], H["ROD"] / 2, "steel", m, model,
-                    SR.FLAG_DECOR)
+                    DECOR)
             fx.bx(s, a - sw / 2 + t, sd - H["ROD"] * 1.5, a - sw / 6, sd - H["ROD"] / 2, gap, top - 2 * H["ROD"],
-                  "linen", m, model, SR.FLAG_DECOR)
+                  "linen", m, model, DECOR)
             fx.downlight(s, a, sd / 2, model, LIGHT_WALK)
 
     return WallItem("showers", l, sd, fn)

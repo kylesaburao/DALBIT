@@ -23,7 +23,10 @@ API
     tally(piece, n): counts n parts written outside the chunks (show runs' own models) in counts().
     counts() -> {piece: parts}: parts written per piece (a copy).
     chunks() -> [Models index]: the chunk models opened, in order.
-    `piece` is one of seoul_towerkit_values.PIECES; any other name raises ValueError.
+    `piece` is one of seoul_towerkit_values.PIECES; any other name raises ValueError. Each part carries at least the
+    flags seoul_towerkit_values.required_flags(piece) gives (the structural lock, docs/ops/gates.md): a part
+    without them raises ValueError naming the piece, the finish and the missing flags, so no piece writes an unlocked
+    part silently.
 
 The suite: python3 studio/context/tests/seoul_towerkit_sink_test.py
 """
@@ -59,10 +62,16 @@ class Sink:
         self._counts: dict[str, int] = {}
 
     # ------------------------------------------------------------------------------------------------ bookkeeping
-    def _chunk(self, piece: str, n: int) -> int:
-        """The chunk model the next n parts of `piece` go into (a new one when they would pass CHUNK_CAP)."""
+    def _chunk(self, piece: str, n: int, finish: str, flags: str) -> int:
+        """The chunk model the next n parts of `piece` go into (a new one when they would pass CHUNK_CAP), once the
+        parts' flags are checked against the piece's required flags."""
         if piece not in V.PIECES:
             raise ValueError("seoul_towerkit_sink: unknown piece %r (seoul_towerkit_values.PIECES)" % (piece,))
+        missing = [f for f in V.required_flags(piece) if f not in flags]
+        if len(missing) > 0:
+            raise ValueError("seoul_towerkit_sink: a %s part in %s has flags %r, without %r (seoul_towerkit_values."
+                             "PIECE_FLAGS; docs/ops/gates.md \"Structural lock\")"
+                             % (piece, finish, flags, "".join(missing)))
         if len(self._chunks) == 0 or self._in_chunk + n > V.CHUNK_CAP:
             name = CHUNK_NAME % (self.prefix, len(self._chunks) + 1)
             self._chunks.append(self.rows.model(name, parent=self.parent_model, stream=self.stream))
@@ -93,7 +102,7 @@ class Sink:
     # ------------------------------------------------------------------------------------------------ parts
     def box(self, piece: str, cx: float, cy: float, cz: float, sx: float, sy: float, sz: float, yaw: float = 0.0,
             pitch: float = 0.0, roll: float = 0.0, *, finish: str, meta: int, flags: str = "") -> int:
-        model = self._chunk(piece, 1)
+        model = self._chunk(piece, 1, finish, flags)
         part = self.rows.box(cx, cy, cz, sx, sy, sz, yaw, pitch, roll, finish=finish, meta=meta, flags=flags,
                              model=model)
         self._wrote(piece, 1)
@@ -101,7 +110,7 @@ class Sink:
 
     def wedge(self, piece: str, cx: float, cy: float, cz: float, sx: float, sy: float, sz: float, yaw: float = 0.0,
               pitch: float = 0.0, roll: float = 0.0, *, finish: str, meta: int, flags: str = "") -> int:
-        model = self._chunk(piece, 1)
+        model = self._chunk(piece, 1, finish, flags)
         part = self.rows.wedge(cx, cy, cz, sx, sy, sz, yaw, pitch, roll, finish=finish, meta=meta, flags=flags,
                                model=model)
         self._wrote(piece, 1)
@@ -109,7 +118,7 @@ class Sink:
 
     def cyl(self, piece: str, cx: float, cy: float, cz: float, sx: float, sy: float, sz: float, yaw: float = 0.0,
             pitch: float = 0.0, roll: float = 0.0, *, finish: str, meta: int, flags: str = "") -> int:
-        model = self._chunk(piece, 1)
+        model = self._chunk(piece, 1, finish, flags)
         part = self.rows.cyl(cx, cy, cz, sx, sy, sz, yaw, pitch, roll, finish=finish, meta=meta, flags=flags,
                              model=model)
         self._wrote(piece, 1)
@@ -118,7 +127,7 @@ class Sink:
     def member(self, piece: str, p0: F.Point3, p1: F.Point3, w: float, d: float, *, finish: str, meta: int,
                flags: str = "", centre: Optional[F.Point2] = None, up: Optional[F.Point3] = None,
                extend: float = 0.0) -> int:
-        model = self._chunk(piece, 1)
+        model = self._chunk(piece, 1, finish, flags)
         part = TR.member(self.rows, p0, p1, w, d, finish=finish, meta=meta, flags=flags, model=model, centre=centre,
                          up=up, extend=extend)
         self._wrote(piece, 1)
@@ -126,7 +135,7 @@ class Sink:
 
     def triangle(self, piece: str, a: F.Point3, b: F.Point3, c: F.Point3, thickness: float, *, finish: str,
                  meta: int, flags: str = "", inside: Optional[F.Point3] = None) -> list[int]:
-        model = self._chunk(piece, TRIANGLE_PARTS)
+        model = self._chunk(piece, TRIANGLE_PARTS, finish, flags)
         parts = TR.triangle(self.rows, a, b, c, thickness, finish=finish, meta=meta, flags=flags, model=model,
                            inside=inside)
         self._wrote(piece, TRIANGLE_PARTS)
@@ -136,7 +145,7 @@ class Sink:
                        finish: str, meta: int, flags: str = "", inside: Optional[F.Point3] = None) -> int:
         """seoul_towers_rows.right_triangle through the sink: one wedge, the right angle at corner (its leg and
         squareness limits are that function's)."""
-        model = self._chunk(piece, 1)
+        model = self._chunk(piece, 1, finish, flags)
         part = TR.right_triangle(self.rows, corner, a, b, thickness, finish=finish, meta=meta, flags=flags,
                                  model=model, inside=inside)
         self._wrote(piece, 1)

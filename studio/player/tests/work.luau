@@ -561,6 +561,131 @@ test("locks: a locked chip is LOCKED and tapless, the State's rows and rank are 
 	eq(R.shiftWord(v), string.format(T.RankFormat, "SENIOR", R.chipWord("Cook")), "rank word before the role")
 end)
 
+-- the lock row's Kit words, as WorkHud passes them (the pass's name, MoonRules' price formats, Kit.MoonPanel's words)
+local MoonRules = require("../client/MoonRules")
+local function lockWords(key: string): WorkView.LockWords
+	return {
+		passName = Kit.Store.Passes[key].Name,
+		price = function(n: number): string
+			return MoonRules.price(n, Kit.MoonPanel)
+		end,
+		robux = function(n: number): string
+			return MoonRules.robux(n, Kit.MoonPanel)
+		end,
+		number = function(n: number): string
+			return MoonRules.number(n, Kit.MoonPanel.Thousands)
+		end,
+		confirm = Kit.MoonPanel.Confirm,
+		cancel = Kit.MoonPanel.Cancel,
+		guard = Kit.MoonPanel.ConfirmGuardSeconds,
+	}
+end
+local DJ_LOCK = "Dj"
+local function djView()
+	local lock = Kit.Profile.RoleLocks[DJ_LOCK]
+	return assert(R.state({
+		open = true,
+		chips = { { id = "HallDj", state = WorkNames.State.Line, lock = DJ_LOCK } },
+		locks = { { key = DJ_LOCK, moon = lock.Moon, robux = Kit.Store.Passes[DJ_LOCK].Robux, pass = true } },
+	}))
+end
+
+test("lockRow: every role lock has its role word, so the confirm can name the role", function()
+	for key in Kit.Profile.RoleLocks do
+		assert(type(T[P.Lock .. key]) == "string", "no Lock word " .. key)
+	end
+end)
+
+test("lockRow: UNLOCK (Spend, its price) and the pass chip named by its pass, under JOIN DJ LINE (BC-DJ-21)", function()
+	-- catches the pass chip reading PASS, the DJ lock headed by anything but the line chip's words, or UNLOCK untappable
+	local v = djView()
+	local m = R.lockRow(v, v.locks[1], { balance = 1e6, canBuy = true, confirming = false }, lockWords(DJ_LOCK))
+	eq(m.heading, T.JoinLine, "the DJ lock's heading")
+	eq(m.balance, nil, "no balance row with enough MOON")
+	eq(m.unlock.word, T.Unlock, "UNLOCK")
+	eq(m.unlock.state, MoonRules.price(Kit.Profile.RoleLocks[DJ_LOCK].Moon, Kit.MoonPanel), "its price")
+	eq(m.unlock.tap, true, "UNLOCK takes a tap")
+	local pass = assert(m.pass, "the pass chip shows")
+	eq(pass.word, Kit.Store.Passes[DJ_LOCK].Name, "DJ PASS, the pass's own name")
+	eq(pass.state, MoonRules.robux(Kit.Store.Passes[DJ_LOCK].Robux, Kit.MoonPanel), "its Robux price")
+	eq(m.confirm, nil, "no confirm until asked")
+end)
+
+test("lockRow: UNLOCK asks first: the question names the role, PRICE, CONFIRM with the price and CANCEL", function()
+	-- catches a MOON spend sent on the first tap (purchase integrity)
+	local v = djView()
+	local moon = Kit.Profile.RoleLocks[DJ_LOCK].Moon
+	local m = R.lockRow(v, v.locks[1], { balance = moon, canBuy = true, confirming = true }, lockWords(DJ_LOCK))
+	local c = assert(m.confirm, "the confirm shows while asked")
+	eq(c.question, string.format(T.UnlockQuestion, T[P.Lock .. DJ_LOCK]), "UNLOCK THE DJ ROLE?")
+	eq(c.priceLabel, T.Price, "PRICE")
+	eq(c.price, MoonRules.price(moon, Kit.MoonPanel), "the price")
+	eq(c.confirm, Kit.MoonPanel.Confirm, "CONFIRM")
+	eq(c.cancel, Kit.MoonPanel.Cancel, "CANCEL")
+	-- catches a double tap on UNLOCK landing its second tap on CONFIRM
+	eq(c.ready, false, "CONFIRM takes no tap as it appears")
+	local guard = Kit.MoonPanel.ConfirmGuardSeconds
+	local later = R.lockRow(
+		v,
+		v.locks[1],
+		{ balance = moon, canBuy = true, confirming = true, askedFor = guard },
+		lockWords(DJ_LOCK)
+	)
+	eq(assert(later.confirm).ready, true, "CONFIRM takes a tap once the guard has passed")
+end)
+
+test("lockRow: short of the price, BALANCE shows and UNLOCK is NEED n MORE, unavailable, even while asked", function()
+	-- catches a player short of MOON offered a spend the server refuses, or a confirm that outlives the balance
+	local v = djView()
+	local moon = Kit.Profile.RoleLocks[DJ_LOCK].Moon
+	local short = math.floor(moon / 2)
+	local have = moon - short
+	local m = R.lockRow(v, v.locks[1], { balance = have, canBuy = true, confirming = true }, lockWords(DJ_LOCK))
+	local b = assert(m.balance, "the balance row")
+	eq(b.label, T.Balance, "BALANCE")
+	eq(b.value, MoonRules.price(have, Kit.MoonPanel), "the balance")
+	eq(m.unlock.word, string.format(T.NeedMore, MoonRules.number(short, Kit.MoonPanel.Thousands)), "NEED n MORE")
+	eq(m.unlock.look, S.Unavailable, "unavailable")
+	eq(m.unlock.tap, false, "no tap")
+	eq(m.confirm, nil, "no confirm while short")
+	local unknown = R.lockRow(v, v.locks[1], { balance = nil, canBuy = true, confirming = false }, lockWords(DJ_LOCK))
+	eq(unknown.balance, nil, "no balance row before the profile says")
+	eq(unknown.unlock.tap, true, "UNLOCK stays (the server checks)")
+end)
+
+test("lockRow: Robux purchases hidden by policy hide the pass chip; a pass with no Id is UNAVAILABLE", function()
+	local v = djView()
+	local hidden = R.lockRow(v, v.locks[1], { balance = 1e6, canBuy = false, confirming = false }, lockWords(DJ_LOCK))
+	eq(hidden.pass, nil, "no pass chip by policy")
+	eq(hidden.unlock.tap, true, "the MOON path stays")
+	local row = table.clone(v.locks[1])
+	row.pass = false
+	local noId = R.lockRow(v, row, { balance = 1e6, canBuy = true, confirming = false }, lockWords(DJ_LOCK))
+	eq(assert(noId.pass).state, T.PassUnavailable, "UNAVAILABLE")
+	eq(assert(noId.pass).tap, false, "no tap")
+end)
+
+test(
+	"groups: while barred from the line, the line chip reads BACK IN with the clock, unavailable, with no tap",
+	function()
+		-- catches a barred player offered JOIN DJ LINE (the server would refuse it)
+		local clock = "14:20"
+		local v = assert(R.state({ open = true, chips = { { id = "HallDj", state = WorkNames.State.Line } } }))
+		local found = false
+		for _, g in R.groups(v, clock) do
+			for _, c in g.chips do
+				if c.id == "HallDj" then
+					found = true
+					eq(c.state, string.format(T.BackIn, clock), "BACK IN 14:20")
+					eq(c.look, S.Unavailable, "unavailable")
+					eq(c.tap, nil, "no tap")
+				end
+			end
+		end
+		assert(found, "the hall chip is shown")
+	end
+)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("FAIL " .. table.concat(failed, ", "))

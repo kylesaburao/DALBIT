@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The shared tower kit's sink (studio/context/seoul_towerkit_sink.py): chunk models, per-piece counts, meta. Run from
-the repo root:
+"""The shared tower kit's sink (studio/context/seoul_towerkit_sink.py): chunk models, per-piece counts, meta, and the
+structural lock's required flags per piece. Run from the repo root:
     python3 studio/context/tests/seoul_towerkit_sink_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -33,8 +33,8 @@ def check_chunks():
     rows, sink, parent = fresh()
     m = sink.meta(V.PIECE_CAP, COMPONENT)
     for k in range(V.CHUNK_CAP - 1):
-        sink.box(V.PIECE_CAP, k, 0, 0, SIZE, SIZE, SIZE, finish=V.STONE, meta=m)
-    pair = sink.triangle(V.PIECE_FIN, (0, 0, 0), (10, 0, 0), (3, 7, 0), SIZE, finish=V.STONE, meta=m)
+        sink.box(V.PIECE_CAP, k, 0, 0, SIZE, SIZE, SIZE, finish=V.STONE, meta=m, flags=V.LOCKED)
+    pair = sink.triangle(V.PIECE_FIN, (0, 0, 0), (10, 0, 0), (3, 7, 0), SIZE, finish=V.STONE, meta=m, flags=V.LOCKED)
     chunks = sink.chunks()
     models = rows.decoded()[SR.KEY_MODELS]
     ok = len(chunks) == 2 and all(rows.parts_in(c) <= V.CHUNK_CAP for c in chunks)
@@ -48,15 +48,15 @@ def check_counts():
     """Catches parts uncounted per piece (the estimates) or an unknown piece accepted."""
     rows, sink, _ = fresh()
     m = sink.meta(V.PIECE_BAND, COMPONENT)
-    sink.box(V.PIECE_BAND, 0, 0, 0, SIZE, SIZE, SIZE, finish=V.BAND, meta=m)
-    sink.wedge(V.PIECE_EAVE, 0, 0, 0, SIZE, SIZE, SIZE, finish=V.BAND, meta=m)
-    sink.cyl(V.PIECE_CROWN, 0, 0, 0, SIZE, SIZE, SIZE, finish=V.BRONZE, meta=m)
-    sink.member(V.PIECE_BRACKET, (0, 0, 0), (5, 0, 0), SIZE, SIZE, finish=V.BRONZE, meta=m)
-    sink.triangle(V.PIECE_FIN, (0, 0, 0), (10, 0, 0), (3, 7, 0), SIZE, finish=V.STONE, meta=m)
+    sink.box(V.PIECE_BAND, 0, 0, 0, SIZE, SIZE, SIZE, finish=V.BAND, meta=m, flags=V.LOCKED)
+    sink.wedge(V.PIECE_EAVE, 0, 0, 0, SIZE, SIZE, SIZE, finish=V.BAND, meta=m, flags=V.LOCKED)
+    sink.cyl(V.PIECE_CROWN, 0, 0, 0, SIZE, SIZE, SIZE, finish=V.BRONZE, meta=m, flags=V.LOCKED)
+    sink.member(V.PIECE_BRACKET, (0, 0, 0), (5, 0, 0), SIZE, SIZE, finish=V.BRONZE, meta=m, flags=V.LOCKED)
+    sink.triangle(V.PIECE_FIN, (0, 0, 0), (10, 0, 0), (3, 7, 0), SIZE, finish=V.STONE, meta=m, flags=V.LOCKED)
     want = {V.PIECE_BAND: 1, V.PIECE_EAVE: 1, V.PIECE_CROWN: 1, V.PIECE_BRACKET: 1, V.PIECE_FIN: 2}
     ok = sink.counts() == want and sum(want.values()) == rows.count()
     try:
-        sink.box("not_a_piece", 0, 0, 0, SIZE, SIZE, SIZE, finish=V.STONE, meta=m)
+        sink.box("not_a_piece", 0, 0, 0, SIZE, SIZE, SIZE, finish=V.STONE, meta=m, flags=V.LOCKED)
         ok = False
     except ValueError:
         pass
@@ -72,8 +72,50 @@ def check_meta():
     return list(row) == want, f"meta row {list(row)}"
 
 
+def _refused(write) -> bool:
+    try:
+        write()
+    except ValueError:
+        return True
+    return False
+
+
+def check_flags():
+    """Catches a piece writing a part without the flags its kind requires (seoul_towerkit_values.PIECE_FLAGS): every
+    piece but the lattice refuses an unlocked part, the lattice a part not both decor and structural; planting (a
+    decor-only FOLIAGE shrub or LAWN on the planter) and light (a GLOW or ACCENT line, decor and no shadow only) are
+    refused as any part is, so neither stays selectable (everything in DalbitSeoul is locked); the table names every
+    piece."""
+    rows, sink, _ = fresh()
+    m = sink.meta(V.PIECE_BAND, COMPONENT)
+    refused = [p for p in V.PIECES if _refused(lambda p=p: sink.box(p, 0, 0, 0, SIZE, SIZE, SIZE, finish=V.STONE,
+                                                                    meta=m))]
+    ok = sorted(refused) == sorted(V.PIECES) and rows.count() == 0 and set(V.PIECE_FLAGS) == set(V.PIECES)
+    ok = ok and _refused(lambda: sink.member(V.PIECE_LATTICE, (0, 0, 0), (5, 0, 0), SIZE, SIZE, finish=V.BRONZE,
+                                             meta=m, flags=SR.FLAG_DECOR))
+    ok = ok and _refused(lambda: sink.triangle(V.PIECE_COLLAR, (0, 0, 0), (10, 0, 0), (3, 7, 0), SIZE,
+                                               finish=V.GLASS, meta=m, flags=SR.FLAG_DECOR))
+    planting = [f for f in (V.FOLIAGE, V.LAWN)
+                if _refused(lambda f=f: sink.box(V.PIECE_PLANTER, 0, 0, 0, SIZE, SIZE, SIZE, finish=f, meta=m,
+                                                 flags=SR.FLAG_DECOR))]
+    ok = ok and len(planting) == 2
+    lights = (V.GLOW, V.ACCENT)
+    light = [f for f in lights
+             if _refused(lambda f=f: sink.box(V.PIECE_BAND, 0, 0, 0, SIZE, SIZE, SIZE, finish=f, meta=m,
+                                              flags=SR.FLAG_DECOR + SR.FLAG_NO_SHADOW))]
+    ok = ok and len(light) == len(lights) and rows.count() == 0
+    sink.member(V.PIECE_LATTICE, (0, 0, 0), (5, 0, 0), SIZE, SIZE, finish=V.BRONZE, meta=m, flags=V.FACADE_TRIM)
+    for finish in lights:
+        sink.box(V.PIECE_BAND, 0, 0, 0, SIZE, SIZE, SIZE, finish=finish, meta=m,
+                 flags=SR.FLAG_DECOR + SR.FLAG_NO_SHADOW + SR.FLAG_STRUCTURAL)
+    ok = ok and rows.count() == 1 + len(lights)
+    return ok, (f"every piece refuses an unlocked part ({len(refused)} of {len(V.PIECES)}), the lattice a decor-only "
+                f"one, the planter unlocked planting ({len(planting)} of 2), the band unlocked light ({len(light)} of "
+                f"{len(lights)}); locked parts and locked lights written ({rows.count()})")
+
+
 def main():
-    results = [check_chunks(), check_counts(), check_meta()]
+    results = [check_chunks(), check_counts(), check_meta(), check_flags()]
     bad = 0
     for passed, msg in results:
         bad += 0 if passed else 1

@@ -294,6 +294,34 @@ test("chat: the chat window and the key row are placed clear above the full pane
 end)
 
 test(
+	"pad hints: with padHints a gamepad's key row is kept clear as a keyboard's; without it nothing changes (BC-DJ-19)",
+	function()
+		-- catches the gamepad hint row drawn over the chat window, or the row moving the layout for a client that draws none
+		local function pad(hints: boolean?): Result
+			return MixPanelLayout.compute({
+				viewport = { w = 1280, h = 720 },
+				kind = InputKind.Gamepad,
+				display = DISPLAY,
+				open = true,
+				tab = Tab.DeckA,
+				moreOpen = false,
+				padHints = hints,
+			})
+		end
+		local keys, mouse =
+			pad(true).elements[Element.KeyRow], layout(1280, 720, InputKind.Mouse).elements[Element.KeyRow]
+		expect(keys ~= nil, "a gamepad with hints has the key row")
+		expect(
+			keys.rect.x == mouse.rect.x and keys.rect.y == mouse.rect.y and keys.rect.h == mouse.rect.h,
+			"in the keyboard's place"
+		)
+		expect(pad(nil).elements[Element.KeyRow] == nil, "no row without padHints")
+		local chat = pad(true).elements[Element.Chat]
+		expect(chat.rect.y + chat.rect.h + DISPLAY.RowGap <= keys.rect.y + EPS, "the chat window ends over the row")
+	end
+)
+
+test(
 	"touch: every interactive element is at least the touch target on both sides, at every viewport and kind",
 	function()
 		local target = MixConfig.Input.TouchTarget

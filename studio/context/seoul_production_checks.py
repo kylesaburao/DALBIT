@@ -5,8 +5,9 @@ checks(ctx, tables) -> list of (passed, message): one for one against the archiv
 structure's rules (ring sag, ladder pitch, gates, the rig's clearances, the risers), the spots, the perimeter monitors
 against s2's stair wells (seoul_production_monitors), and the part rows
 (read back through seoul_rows.reader: the per-model part cap, every archive object's id in Meta, the part total, the
-gates, every light, beam and emitter dark, the fixture models' names, every fixture touching its mount, the LED strip
-runs with their show attributes and domains, and the Tower white strips), and the LED strip runs against the venue's run
+gates, every part locked, lights included (seoul_production_locks), every light, beam and emitter dark, the fixture
+models' names, every fixture touching its mount, the LED strip runs with their show attributes and domains, and the
+Tower white strips), and the LED strip runs against the venue's run
 contract (seoul_show_runs.validate), and brief 51's new laser sets and the ring rig's gap windows
 (seoul_production_rigchecks).
 Loaded by seoul_production.py (its checks(ctx, tables) calls this file's), which it loads by path in turn for the
@@ -43,7 +44,7 @@ AVATAR_H = SP["AVATAR_H"]
 SHOW_RUNS = SP["SHOW_RUNS"]  # the venue's run contract (seoul_show_runs.py)
 QUARTER_TURN, PRECISION = SP["QUARTER_TURN"], SP["PRECISION"]
 RW = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production_rows.py"), run_name="notmain")
-sr, fx, rig = RW["sr"], RW["fixtures"], RW["rig"]
+sr, fx, rig, locks = RW["sr"], RW["fixtures"], RW["rig"], RW["locks"]
 MON = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production_monitors.py"), run_name="notmain")
 RC = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production_rigchecks.py"), run_name="notmain")
 DS = SP["_part"](SP["DJSETS_MODULE"])   # s2's DJ sets: their records' field names
@@ -290,8 +291,8 @@ CLEAR_ROLES = (rig.ENVELOPE_BEAM, rig.ENVELOPE_TRUSS)
 
 
 def _seated_on_exposed(ctx, boxes):
-    """The truss envelopes' ids whose spine's seat lies on an exposed beam's envelope (answer 142: SKY GATE's spine
-    ends on beam 002's drum-facing face), which stand in front of the stepped glass with it."""
+    """The truss envelopes' ids whose spine's seat lies on an exposed beam's envelope (answer 142), which stand in
+    front of the tower's face with it."""
     exposed = [SPN["box_polygon"](e) for e in boxes if e["Role"] == rig.ENVELOPE_BEAM and EXPOSED_KEY in e]
     out = set()
     for n, spine in enumerate(RT["spine_lines"](ctx), 1):
@@ -520,17 +521,18 @@ def _under(kids, root):
     return out
 
 
-LOCK_LISTED = 5   # unlocked rows named by the Frame's lock check
+LOCK_LISTED = 5   # misflagged rows named by the lock check
 
 
-def _check_frame_locked(t):
-    """Every part under the rig's Frame carries the structural flag, its lit lines too; no exceptions."""
-    models, parts = t[sr.KEY_MODELS], t[sr.KEY_PARTS]
-    name = sr.FIELDS[sr.KEY_MODELS].index("name")
-    frame = next(i for i, m in enumerate(models, 1) if m[name] == rig.PLACEMENT)
-    bad = sr.unlocked_rows(models, parts, within=frame)
-    return [(len(bad) == 0, "structural lock: every part under %s carries the flag (%d rows, %d without: %s)"
-             % (rig.PLACEMENT, len(sr.scope_rows(models, parts, within=frame)), len(bad), bad[:LOCK_LISTED]))]
+def _check_locked(t):
+    """Every part locked, lights included (seoul_production_locks.misflagged): every part carries the structural
+    flag."""
+    bad = locks.misflagged(t)
+    parts = t[sr.KEY_PARTS]
+    locked = sum(1 for row in parts if locks.LOCKED in row[sr.FIELDS[sr.KEY_PARTS].index("flags")])
+    return [(len(bad) == 0, "structural lock: every part locked (%d rows, %d locked, %d misflagged%s)"
+             % (len(parts), locked, len(bad), ": " + "; ".join("%d %s" % b for b in bad[:LOCK_LISTED]) if bad
+                else ""))]
 
 
 def _check_parts(ctx, prod, t):
@@ -845,7 +847,7 @@ def _aabb(points):
 
 def _check_rows(ctx, prod):
     t = sr.reader(prod).decoded()
-    return (_check_parts(ctx, prod, t) + _check_frame_locked(t) + _check_dark(t) + _check_mounts(ctx, prod, t)
+    return (_check_parts(ctx, prod, t) + _check_locked(t) + _check_dark(t) + _check_mounts(ctx, prod, t)
             + _check_ring_clearance(prod, t) + _check_strip_runs(prod, t) + _check_strip_parts(prod, t)
             + _check_strips_carriers(prod, t) + _check_tower_white(prod, t) + _check_strips_clear(prod, t) + _check_ring_neighbours(prod, t)
             + _check_rams(prod, t))

@@ -3,18 +3,17 @@
 //! local to the elements they read (`docs/ops/rules.md` "Construction architecture").
 //!
 //! - [`names`]: every name the Roof writes or keys on, one constant table each (node kinds and layers, ids, keep-out
-//!   classes, row names, the curb widths).
+//!   classes, row names).
 //! - [`element`]: [`ElementOut`], every node's output.
 //! - [`node`]: making a node ([`NodeCtx`], [`node::Inputs`], [`node::element_node`]).
 //! - The kinds, one module per work package: [`peers`], [`primaries`], [`spines`], [`edges`], [`facts`],
-//!   [`envelopes`], [`lattice`], [`ribs`], [`skin`], [`deck`], [`curb`], [`checks`]. A kind whose package hasn't
+//!   [`envelopes`], [`lattice`], [`ribs`], [`skin`], [`deck`], [`checks`]. A kind whose package hasn't
 //!   filled its build returns [`RoofError::Unported`].
 //! - [`joint`]: the joints gate's corner measure and the closers that hold a turn under it (no node; the edges, ribs
 //!   and deck read it).
 //! - [`register`]: one `register_*` per layer.
 
 pub mod checks;
-pub mod curb;
 pub mod deck;
 pub mod edges;
 pub mod element;

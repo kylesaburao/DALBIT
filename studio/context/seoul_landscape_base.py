@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """The stadium site's shared frame (seoul_landscape): the district's and the house's values it reads, the design
 values (D), the finishes, layers and piece kinds, the Site (the archive's outlines and the district-facing values),
-the Out writer (chunked part rows, the tops and solids the checks read, the pieces, openings and paths), the
+the Out writer (chunked part rows, the tops and solids the checks read, the pieces, openings and paths), the locks
+(docs/ops/gates.md "Structural lock": Fam, the part families Out writes; FAMILY_FLAGS, the flags each family's parts
+carry, LOCKED for all, lights included since DalbitSeoul is generated; required_flags(family); Out refuses a part
+without them, ValueError naming the family, finish and missing flags), the
 shared path and pad builders, and the service heads' fit to the other owners: the road's last leg's band ending short
 of a head (dead_end_bands), the roof's overhangs (eave_strip) and the door's face and span (door_face, door_rect,
 door_span, span_blocker, head_door_point). Pure
@@ -12,6 +15,7 @@ import re
 import runpy
 import sys
 from pathlib import Path
+from types import MappingProxyType
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the site's sibling modules
@@ -73,6 +77,31 @@ FACE_RIGHT, FACE_LEFT, FACE_FRONT, FACE_BACK = "Right", "Left", "Front", "Back" 
 # -Z (plan yaw + 90), +Z (plan yaw - 90)
 DOOR_SOUND = "Flush"                 # Kit.Sound.Doors key
 PAVILION_LIGHT = ROWS["LIGHT_KIT"] + "ShopDown"   # Kit.Light.ShopDown: the pavilion's ceiling light
+
+
+class Fam:
+    """The part families Out writes: its chunk models' name prefixes (a door leaf's gate model is the head's name and
+    DOOR)."""
+    PLAZA_SLABS, PLAZA_BANDS, PLAZA_KERB = "PlazaSlabs", "PlazaBands", "PlazaKerb"
+    PLAZA_BED, PLAZA_FOOT = "PlazaBed", "PlazaFoot"
+    ENTRY, EXITS, PATHS, WALKS, KERBS = "Entry", "Exits", "Paths", "Walks", "Kerbs"
+    YARD, SERVICE, LAWN, DOOR = "Yard", "Service", "Lawn", "Door"
+
+
+FAMILIES = tuple(v for k, v in vars(Fam).items() if not k.startswith("_"))
+# The locks (docs/ops/gates.md "Structural lock"): every family's parts are locked, lights and planting included (the
+# lawn here, and the trees, the planters' shrubs and the lamps, the Pieces SeoulSite builds): DalbitSeoul is generated.
+LOCKED = FLAG_S
+FAMILY_FLAGS = MappingProxyType({fam: LOCKED for fam in FAMILIES})
+
+
+def required_flags(family):
+    """The flags every part of `family` carries at least: FAMILY_FLAGS[family] (ValueError on a family outside
+    FAMILIES)."""
+    if family not in FAMILY_FLAGS:
+        raise ValueError(f"seoul_landscape: unknown part family {family!r} (Fam)")
+    return FAMILY_FLAGS[family]
+
 
 # Piece kinds (StreetKit's constructors; SeoulNames.Site.Pieces' values, in this order)
 TREE, GRATE, LAMP, BENCH, BOLLARD, BIN, PLANTER = "tree", "grate", "lamp", "bench", "bollard", "bin", "planter"
@@ -403,7 +432,8 @@ FACE_DEFAULT = "W"   # a head's door face when s5 gives none
 
 
 class Out:
-    """The row writer with chunk models by family, and what the checks read: the tops, pieces, openings and paths."""
+    """The row writer with chunk models by family (Fam), every part checked against its family's flags as it is
+    written (check), and what the checks read: the tops, pieces, openings and paths."""
 
     def __init__(self, ctx):
         self.w = ctx.rows()
@@ -424,7 +454,16 @@ class Out:
         cur[1] += 1
         return cur[0]
 
-    def box(self, r, z0, z1, finish, family, meta, flags=FLAG_S, surface=None, base=False):
+    @staticmethod
+    def check(family, finish, flags):
+        """Refuses a part of `family` in `finish` without the flags required_flags gives (the locks)."""
+        missing = [f for f in required_flags(family) if f not in flags]
+        if len(missing) > 0:
+            raise ValueError(f"seoul_landscape: a {family} part in {finish} has flags {flags!r}, without "
+                             f"{''.join(missing)!r} (FAMILY_FLAGS; docs/ops/gates.md \"Structural lock\")")
+
+    def box(self, r, z0, z1, finish, family, meta, flags=LOCKED, surface=None, base=False):
+        self.check(family, finish, flags)
         cx, cy, hu, hv, yaw = r
         i = self.w.box(cx, cy, (z0 + z1) / 2, 2 * hu, 2 * hv, z1 - z0, yaw, finish=finish, meta=meta, flags=flags,
                        model=self.model(family))
@@ -434,6 +473,11 @@ class Out:
             self.bases.append(r)
         return i
 
+    def leaf(self, model, cx, cy, cz, sx, sy, sz, finish, meta, flags=LOCKED):
+        """A door's leaf (Fam.DOOR) into its gate model, yaw 0."""
+        self.check(Fam.DOOR, finish, flags)
+        return self.w.box(cx, cy, cz, sx, sy, sz, 0, finish=finish, meta=meta, flags=flags, model=model)
+
     def piece(self, kind, x, y, z, yaw, seed=0):
         self.pieces.append([PIECE_KINDS.index(kind) + 1, x, y, z, yaw, seed])
 
@@ -442,7 +486,7 @@ def house_meta(o, role, placement):
     return o.w.meta(f"house.site.{role}.001", "site", role, placement)
 
 
-def path(o, name, a, b, width, cls, top=0.0, family="Paths", bed_lip=None):
+def path(o, name, a, b, width, cls, top=0.0, family=Fam.PATHS, bed_lip=None):
     """A paved path from a to b, `width` wide, its top at `top`: Stone tiles on the 8 grid (at most 8 across) with a
     Paving band at every second line, on a Concrete bed; each piece cut round o.blocks where it meets one, in pieces
     whose cuts lie within the kerb round the block (D frame), which covers them (clip_fit). bed_lip, a direction (x, y),
@@ -489,8 +533,8 @@ def path(o, name, a, b, width, cls, top=0.0, family="Paths", bed_lip=None):
 
 def pad(o, x, y, along, across, yaw, name):
     """A dark-stone junction pad over where paths meet (an overlay)."""
-    o.box((x, y, along / 2, across / 2, yaw), -D["tile_t"], L(L_PAD), F_DARK, "Paths", house_meta(o, "path_pad", name),
-          surface=SURF_OVER)
+    o.box((x, y, along / 2, across / 2, yaw), -D["tile_t"], L(L_PAD), F_DARK, Fam.PATHS,
+          house_meta(o, "path_pad", name), surface=SURF_OVER)
 
 
 FACE_OUT = {"W": (-1, 0), "S": (0, -1), "E": (1, 0), "N": (0, 1)}   # a face's outward direction in plan

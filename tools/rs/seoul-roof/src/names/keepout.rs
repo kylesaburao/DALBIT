@@ -42,8 +42,8 @@ pub struct KeepOutRow {
     pub must_clear: &'static [&'static str],
 }
 
-/// The class names.
-pub const FIN: &str = "fin";
+// The class names.
+
 /// The slot between the roof's edge and a tower's glass.
 pub const SLOT: &str = "slot";
 /// Exposed member faces, by `BEAM_GAP`.
@@ -63,7 +63,10 @@ pub const SKIN_INNER: &str = "skin-inner";
 /// Towers' shoes.
 pub const SHOE: &str = "shoe";
 
-const TOWERS_VALUES_PY: &str = "studio/context/seoul_towers_values.py";
+/// `structure`'s clearance (`MEMBER_DEPTH = 0.0`, `seoul_roof_deck_base.py:83`): the members' real solids, contact
+/// within `JOINT_TOL`.
+pub const MEMBER_DEPTH: f64 = 0.0;
+
 const ROOF_SEAT_PY: &str = seoul_core::consts::seat::ROOF_SEAT_PY;
 const ROOF_DIMS_PY: &str = seoul_core::consts::roof_dims::ROOF_DIMS_PY;
 const DECK_BASE_PY: &str = "studio/context/seoul_roof_deck_base.py";
@@ -71,27 +74,7 @@ const COPLANAR_SET: &[&str] = &seoul_core::consts::kit_refs::COPLANAR_SET_PATH;
 const JOINT_TOL: &[&str] = &seoul_core::consts::kit_refs::JOINT_TOL_PATH;
 
 /// The table, one row per class.
-pub const KEEP_OUT: [KeepOutRow; 10] = [
-    KeepOutRow {
-        class: FIN,
-        reserved_by: &[kinds::FIN],
-        clearance: "SET",
-        source: ClearanceSource::Datum {
-            file: TOWERS_VALUES_PY,
-            name: "SET",
-        },
-        must_clear: &[
-            kinds::SPINE_CURVE,
-            kinds::TOWER_EDGE,
-            kinds::SPINE_LIGHTS,
-            kinds::RIB,
-            kinds::NODES,
-            kinds::CROSS,
-            kinds::SKIN_LOW,
-            kinds::SKIN_HIGH,
-            kinds::DECK_RUN,
-        ],
-    },
+pub const KEEP_OUT: [KeepOutRow; 9] = [
     KeepOutRow {
         class: SLOT,
         reserved_by: &[kinds::SLOT],
@@ -137,7 +120,6 @@ pub const KEEP_OUT: [KeepOutRow; 10] = [
             kinds::SKIN_LOW,
             kinds::SKIN_HIGH,
             kinds::DECK_RUN,
-            kinds::CURB,
         ],
     },
     KeepOutRow {

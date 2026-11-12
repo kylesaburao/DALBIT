@@ -9,7 +9,8 @@
 --   isFull(input) -> boolean                        the screen is fullMinWidth by MixConfig.Input.TabsBelowHeight or more
 --   fullMinWidth(display, rail) -> number           MixPanelFit.fullMinWidth
 --   finish(ctx, input, mode, scale, origin) -> Result    closed(input) -> Result
---   addClearance(result, input)                     the key row Kit.Display.RowGap over the panel on a keyboard, the chat
+--   addClearance(result, input)                     the key row Kit.Display.RowGap over the panel on a keyboard (and a
+--                                                   gamepad with input.padHints), the chat
 --                                                   window top left under the topbar down to RowGap over whichever is
 --                                                   lowest above
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutPlace. Tested through tests/mix_panel_layout.luau and
@@ -112,7 +113,8 @@ local function addClearance(result: Result, input: Input)
 	local d, m = input.display, MixPanelConfig
 	local panel = result.panel
 	local ceiling = panel.y
-	if input.kind == InputKind.Mouse then
+	-- the key hint row: a keyboard's always, a gamepad's when the client draws one (input.padHints)
+	if input.kind == InputKind.Mouse or (input.kind == InputKind.Gamepad and input.padHints == true) then
 		local keyH = m.Units.KeyRow * d.Unit
 		ceiling = panel.y - d.RowGap - keyH
 		result.elements[Element.KeyRow] = {

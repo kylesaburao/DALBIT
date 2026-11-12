@@ -603,13 +603,13 @@ def stadium_sign(rows, plan, at, kw):
     """The way to the stadium (answer 21): a stone pylon by a portal jamb, its plates facing the lobby."""
     frame = plan["frame"]
     c = frame.plan(*at)
-    facing(rows, c, frame.d, DP.PYLON_W, DP.PYLON_D, 0.0, PYLON_H, finish=FIN_BLACKSTONE, **dict(kw, flags=""))
+    facing(rows, c, frame.d, DP.PYLON_W, DP.PYLON_D, 0.0, PYLON_H, finish=FIN_BLACKSTONE, **dict(kw, flags=S))
     off = DP.PYLON_D / 2 + L.PLATE_T / 2
     pc = (c[0] + frame.d[0] * off, c[1] + frame.d[1] * off)
     top = PYLON_H - DP.BAND / 2
     L.plates(rows, pc, frame.d, DP.PYLON_W - 2 * L.MULLION_W, [(STADIUM_KO, top - DP.BAND, top),
                                                                 (STADIUM_EN, top - 2 * DP.BAND, top - 3 * DP.BAND / 2)],
-             dict(kw, flags=""))
+             dict(kw, flags=S))
 
 
 def fitout(rows, plan, lay, spots, tower, meta):

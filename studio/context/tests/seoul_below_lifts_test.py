@@ -3,7 +3,8 @@
 lift with its deck head, the goods lift over three levels with two lobbies, one turned a quarter, and the three
 service lifts, one facing plan -x) through the real RowWriter and seoul_below_kit, and checks:
 - every finish a valid key (a Palette entry the basement may use, or a Context.Finish entry), every flag a known one;
-- each landing has two LiftDoor leaves, unflagged (never structural, never decor), and one decor LiftSeam strip;
+- each landing has two LiftDoor leaves, locked and solid (seoul_below_locks.LOCKED, never decor), and one decor
+  LiftSeam strip;
 - the shaft's void clear of every solid part from the pit to the roof, and no two solid parts overlapping;
 - every part inside its lift's envelope (the shaft, its landing apron and its lobbies), every model under the cap;
 - a flush stop's architrave in its landing wall, no deeper than the door face; any other stop's FRAME_D proud of it;
@@ -33,6 +34,7 @@ import seoul_towers_lobby_design_plan as DP  # noqa: E402 (M_HEADS: the lobby's 
 from seoul_towers_values import TOWERS  # noqa: E402
 from seoul_rows import FINISH_CONTEXT, FINISH_PALETTE, FINISH_TONE_SEP, FLAGS, KEY_ATTACHMENTS, KEY_LIGHTS  # noqa: E402
 from seoul_rows import KEY_MODELS, KEY_PART_NAMES, RowWriter, corners, is_finish, reader  # noqa: E402
+from seoul_below_locks import LOCKED  # noqa: E402
 
 H = kit.house()
 VAL = lifts.lift_values(H)
@@ -262,8 +264,8 @@ def main():
             seams = [i for i in parts if w.names.get(i) == lifts.NAMES["seam"]]
             expect(len(leaves) == 2 and len(seams) == 1, "%s %s: %d leaves, %d seams" % (rec["id"], b["stop"]["key"],
                                                                                        len(leaves), len(seams)))
-            expect(all(w.part(i)[12] == "" for i in leaves), "%s %s: a leaf is flagged" % (rec["id"],
-                                                                                         b["stop"]["key"]))
+            expect(all(w.part(i)[12] == LOCKED for i in leaves),
+                   "%s %s: a leaf isn't locked and solid" % (rec["id"], b["stop"]["key"]))
             expect(all("d" in w.part(i)[12] for i in seams), "%s %s: a seam isn't decor" % (rec["id"],
                                                                                           b["stop"]["key"]))
             leaf_rows[rec["id"]] += [w.part(i) for i in leaves]

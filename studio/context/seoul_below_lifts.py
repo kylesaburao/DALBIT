@@ -15,7 +15,7 @@ the stops are unchanged):
   the shaft's middle, so the stops stack at one plan x, y. The door wall is tiled round each landing (the landing's
   own wall, its lobby's slabs and corner walls), so no piece is built twice. The shaft's faces are plain concrete.
 - At each stop, its landing model (`<id>_<key>`, the path b3's lobby lookup walks): the landing wall with Moonlight's
-  lift door in it: two LiftDoor leaves (DOOR_LEAF_T, unlocked, unflagged: the runtime switches their collision), the
+  lift door in it: two LiftDoor leaves (DOOR_LEAF_T, locked and solid: the runtime switches their collision), the
   first stopped SEAM_W short of the middle with the LiftSeam strip in the gap (decor, the seam's d back from both
   faces), a stainless sill on the slab, the wall's lintel over LIFT_DOOR_H (Moonlight's infill over a lift door), the
   graphite architrave (LIFT_FRAME_W wide, LIFT_FRAME_D proud, decor; on a flush stop it lines a reveal cut round the
@@ -66,6 +66,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import seoul_below_kit as KIT  # noqa: E402 (the one Luau value reader; build() is handed the same module)
 from seoul_rows import FLAG_DECOR, FLAG_STRUCTURAL, FINISH_CONTEXT, STREAM_ATOMIC  # noqa: E402
+from seoul_below_locks import DECOR_LOCKED, LOCKED  # noqa: E402
 from seoul_rows import STREAM_DEFAULT, corners  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -418,12 +419,12 @@ def _door(w, kit, f, g, b, val, ids, model, place):
     f.box(w, u, 0, b["b0"], T, 2 * dh, val["FINISH_T"], finish=kit.FIN["steel"], model=model, flags=FLAG_STRUCTURAL,
           meta=ids("door_sill", place))
     seam_w = val["SEAM_W"]
-    for v0, v1 in ((-dh, -seam_w), (0.0, dh)):  # unflagged: the runtime switches their collision; never locked
+    for v0, v1 in ((-dh, -seam_w), (0.0, dh)):  # solid: the runtime switches their collision
         leaf = f.box(w, u, (v0 + v1) / 2, z, val["LEAF_T"], v1 - v0, val["LIFT_DOOR_H"], finish=LEAF_FINISH,
-                     model=model, meta=ids("door_leaf", place))
+                     model=model, flags=LOCKED, meta=ids("door_leaf", place))
         w.name(leaf, NAMES["door"])
     seam = f.box(w, u, -seam_w / 2, z, val["LEAF_T"] - 2 * val["SEAM_D"], seam_w, val["LIFT_DOOR_H"],
-                 finish=SEAM_FINISH, model=model, flags=FLAG_DECOR, meta=ids("door_seam", place))
+                 finish=SEAM_FINISH, model=model, flags=DECOR_LOCKED, meta=ids("door_seam", place))
     w.name(seam, NAMES["seam"])
     fw, hz = val["FRAME_W"], z + val["LIFT_DOOR_H"]
     # the architrave FRAME_D proud of the face, or on a flush stop the wall's depth in its reveal (_landing's cut)
@@ -432,8 +433,8 @@ def _door(w, kit, f, g, b, val, ids, model, place):
     fm = ids("door_frame", place)
     for side in (1, -1):
         f.box(w, fu, side * (dh + fw / 2), z, fd, fw, val["LIFT_DOOR_H"], finish=LEAF_FINISH, model=model,
-              flags=FLAG_DECOR, meta=fm)
-    head = f.box(w, fu, 0, hz, fd, 2 * (dh + fw), fw, finish=LEAF_FINISH, model=model, flags=FLAG_DECOR, meta=fm)
+              flags=DECOR_LOCKED, meta=fm)
+    head = f.box(w, fu, 0, hz, fd, 2 * (dh + fw), fw, finish=LEAF_FINISH, model=model, flags=DECOR_LOCKED, meta=fm)
     # the spots on the wall's face (part-local: x along u, y up, z along -v): the display's foot over the architrave
     # (Kit.Lifts.Display.gap goes over it), the call panel's centre beside the door at CallPanel.z
     w.attach(head, NAMES["display_spot"], face - fu, fw / 2, 0)

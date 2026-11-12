@@ -18,7 +18,7 @@ pub struct BaySpec {
     pub lobe: u32,
     /// The bay.
     pub bay: u32,
-    /// The keep-out tiles its region touches (`structure`, `lattice`, `fin`).
+    /// The keep-out tiles its region touches (`structure`, `lattice`).
     pub tiles: Vec<NodeId>,
     /// For a high bay, the low bays it reads (its own and its neighbours).
     pub low: Vec<u32>,
@@ -29,7 +29,7 @@ pub fn low_id(lobe: u32, bay: u32) -> Result<NodeId, RoofError> {
     ids::roof(SKIN_LOW, &ids::bay_key(lobe, bay))
 }
 
-/// A low bay's rows and `skin-inner` keep-outs (facts: joints, cells, `FinCut`).
+/// A low bay's rows and `skin-inner` keep-outs (facts: joints, cells).
 pub fn build_low(_inputs: &BuildInputs, _spec: &BaySpec) -> BuildResult<()> {
     unported(SKIN_LOW)
 }

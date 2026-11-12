@@ -164,7 +164,10 @@ M_RING, M_CEILING = "Ring", "Ceiling"
 COMPONENT_LOBBY = "lobby"      # the Lobby model's ComponentType
 KIND_JOINT = "joint"
 KEY_ARRIVALS, KEY_TERRACES = "Arrivals", "Terraces"
-S, D, DN = SR.FLAG_STRUCTURAL, SR.FLAG_DECOR, SR.FLAG_DECOR + SR.FLAG_NO_SHADOW
+# the part flags, every set locked (docs/ops/gates.md "Structural lock": all of DalbitSeoul, lights included): S
+# solid, D decor (no collision), DN decor without a shadow, SEAT a Seat
+S = SR.FLAG_STRUCTURAL
+D, DN, SEAT = SR.FLAG_DECOR + S, SR.FLAG_DECOR + SR.FLAG_NO_SHADOW + S, SR.FLAG_SEAT + S
 PCOL = {c: i for i, c in enumerate(SR.FIELDS[SR.KEY_PARTS])}     # decoded rows (rows.decoded(), reader().decoded())
 MCOL = {c: i for i, c in enumerate(SR.FIELDS[SR.KEY_MODELS])}
 EPS = 1e-6

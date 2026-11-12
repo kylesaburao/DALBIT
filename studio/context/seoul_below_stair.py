@@ -409,7 +409,7 @@ def _flight(em, s, kit, H):
     lights = 0
     for i in range(n):  # a Glow strip on the top of every riser face, the top one the upper landing's edge
         zt = z0 + (i + 1) * R
-        p = em.box(f, i * T - gt / 2, 0.0, zt - gw, gt, W, gw, FIN["glow"], "nosing", kit.FLAGS_DECOR)
+        p = em.box(f, i * T - gt / 2, 0.0, zt - gw, gt, W, gw, FIN["glow"], "nosing", kit.LIT)
         if i == n // 2:
             em.w.light(p, LIGHT_KIT + LIGHT_NOSING, NOSING_FACE, 0, 0, 0, "")
             lights += 1
@@ -656,7 +656,7 @@ def _rails(em, s, states, surfs, ctxs, kit, H):
     cw, ch, bal, fit = H["CAP_RAIL_W"], H["CAP_RAIL_H"], H["BALUSTRADE_H"], H["FIT_OFF"]
     gap = cw  # why: a hand's room behind the rail, the rail's own width
     inset = fit + gap + cw / 2  # the rail's centre in from the wall face
-    D, FIN = kit.FLAGS_DECOR, kit.FIN
+    D, FIN = kit.TRIM_LOCKED, kit.FIN
     if s.kind == SURF_FLIGHT:
         slope = s.fl["R"] / s.fl["T"]
         for name, segs in states.items():

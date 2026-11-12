@@ -552,7 +552,7 @@ class _Writer:
             self.metas[role] = self.rows.meta(self.tower["sourceId"], ST.GROUP, role, self.tower["key"])
         return dict(meta=self.metas[role], model=self.models[-1])
 
-    def triangle(self, role, a, b, c, inside, finish=ST.FIN_GLASS, flags=""):
+    def triangle(self, role, a, b, c, inside, finish=ST.FIN_GLASS, flags=ST.SR.FLAG_STRUCTURAL):
         try:
             TR.triangle(self.rows, a, b, c, GLASS_T, finish=finish, flags=flags, inside=inside, **self.put(role, 2))
         except ValueError:
@@ -707,8 +707,8 @@ def _cut_glass(w, lo, hi, i, zs, cut, glass):
             return G.p3(G.lerp2(a, b, (z - za) / (zb - za)), z)
 
         a, b, c, d = at(u0, lo0), at(u1, lo1), at(u1, hi1), at(u0, hi0)
-        role, finish, flags = (ROLE["glass"], glass_finish, "") if kind == FC.GLASS else \
-            (ROLE["slot"], ST.FIN_GLOW, SR.FLAG_DECOR + SR.FLAG_NO_SHADOW)
+        role, finish, flags = (ROLE["glass"], glass_finish, SR.FLAG_STRUCTURAL) if kind == FC.GLASS else \
+            (ROLE["slot"], ST.FIN_GLOW, SR.FLAG_DECOR + SR.FLAG_NO_SHADOW + SR.FLAG_STRUCTURAL)
         if hi1 - lo1 >= TR.MIN_LEG:
             w.triangle(role, a, b, c, inside, finish, flags)
         if hi0 - lo0 >= TR.MIN_LEG:

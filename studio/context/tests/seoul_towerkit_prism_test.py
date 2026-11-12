@@ -66,7 +66,7 @@ def check_write():
     rows, sink, _ = G.fresh()
     parts = []
     for s in clipped():
-        parts += P.write(sink, V.PIECE_COLLAR, s)
+        parts += P.write(sink, V.PIECE_COLLAR, s, flags=V.LOCKED)
     rects = [s for s in clipped() if len(s.poly) == 4]
     foot = 0.0
     for i in parts:

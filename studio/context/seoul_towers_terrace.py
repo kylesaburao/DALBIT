@@ -134,7 +134,7 @@ def planter_strip(rows, led, keep, kw):
         start, finish = _cut_end(led, run[0]), _cut_end(led, run[-1])
         for across, z0, z1, fin, flags in ((o1 - o0, z, z + TP.PLANTER_H, FIN_CONCRETE, S),
                                            (o1 - o0 - 2 * TP.PLANTER_RIM, z + TP.PLANTER_H,
-                                            z + TP.PLANTER_H + TP.SHRUB_H, FIN_FOLIAGE, "")):
+                                            z + TP.PLANTER_H + TP.SHRUB_H, FIN_FOLIAGE, S)):
             J.emit(rows, J.plan(run, {J.ACROSS: across, J.Z0: z0, J.Z1: z1}, start=start, finish=finish),
                    finish=fin, flags=flags, **kw)
 
@@ -146,7 +146,7 @@ def bed(rows, quad, z, kw):
     yaw = _yaw_long(quad)
     plate(rows, quad, z, z + TP.PLANTER_H, yaw, finish=FIN_CONCRETE, flags=S, **kw)
     inner = ccw(DL.offset(ccw(quad), -TP.PLANTER_RIM))
-    plate(rows, inner, z + TP.PLANTER_H, z + TP.PLANTER_H + TP.SHRUB_H, yaw, finish=FIN_FOLIAGE, **kw)
+    plate(rows, inner, z + TP.PLANTER_H, z + TP.PLANTER_H + TP.SHRUB_H, yaw, finish=FIN_FOLIAGE, flags=S, **kw)
 
 
 def _yaw_long(poly):
@@ -177,12 +177,14 @@ def bollard(rows, p, z, kw):
     z3 = z + b["h"]
     z2 = z3 - b["cap"]
     z1 = z2 - b["lens"]
-    rows.name(rows.box(p[0], p[1], (z + z1) / 2, b["w"], b["w"], z1 - z, finish=FIN_FIN, **kw), N_BOLLARD[0])
+    rows.name(rows.box(p[0], p[1], (z + z1) / 2, b["w"], b["w"], z1 - z, finish=FIN_FIN, flags=S, **kw),
+              N_BOLLARD[0])
     lens = rows.box(p[0], p[1], (z1 + z2) / 2, b["w"], b["w"], z2 - z1, finish=FIN_GLOW,
                     **dict(kw, flags=DN))
     rows.name(lens, N_BOLLARD[1])
     rows.light(lens, LIGHT_BOLLARD, "", 0, 0, 0, "", shadows=False)
-    rows.name(rows.box(p[0], p[1], (z2 + z3) / 2, b["w"], b["w"], z3 - z2, finish=FIN_FIN, **kw), N_BOLLARD[2])
+    rows.name(rows.box(p[0], p[1], (z2 + z3) / 2, b["w"], b["w"], z3 - z2, finish=FIN_FIN, flags=S, **kw),
+              N_BOLLARD[2])
 
 
 def bays(rows, led, fe, meta):

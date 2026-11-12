@@ -26,9 +26,15 @@ API
         closing span, last node to first, is a gap (no strip there: the same strips as the path, as a ring's domain,
         as the collar's eave broken over an opening). Returns the run id,
         house.<TowerKey>.<role>.NNN. Where the line turns at a node, both segments stop short of it (corner_trim) so
-        they touch without overlapping: no two of its parts share a face plane over any area. Raises ValueError on
+        they touch without overlapping: no two of its parts share a face plane over any area. A chamfer line
+        (SHOW_CHAMFER) is drawn through chamfer_nodes, so it has the samples its length gives. Raises ValueError on
         a role outside seoul_towerkit_values.SHOW_ROLES, a plain Runs (it would draw Tower white), a sink writing to
         another RowWriter than runs, or a polyline too short for its topology (a path under 2 nodes, a ring under 3).
+    CHAMFER_SAMPLE: a chamfer line's longest strip in studs, the band eave's curve segment (BAND_LIFT_RUN /
+        EAVE_SEGS): an eave line has one sample a segment, so a chamfer line takes one sample a strip at that length.
+    chamfer_nodes(polyline) -> list[Node]: polyline with each span cut into ceil(length / CHAMFER_SAMPLE) equal
+        strips (at least one): its nodes and, between them, nodes evenly along the span, each with the span's normal
+        (its two ends' normals blended where they differ).
     show(sink, runs, lines, outline, topologies=None) -> list[str]: every polyline of each role in lines ({role:
         [polyline]}) through show_line with its role's topology in topologies ({role: topology}, or None), roles
         in SHOW_ROLES order, each role's polylines in a stable geometric order so run numbering NNN is deterministic:
@@ -65,6 +71,8 @@ ANGLE_PLACES = 6           # show's angles in degrees are compared to this many 
 FULL_TURN = 360.0
 HALF = 0.5
 PATH_MIN, RING_MIN = 2, 3  # the fewest distinct nodes a path and a ring take
+CHAMFER_SAMPLE = V.BAND_LIFT_RUN / V.EAVE_SEGS   # studs: a chamfer line's longest strip, the band eave's curve segment
+SAMPLE_EPS = 1e-9          # a span's length in CHAMFER_SAMPLEs is rounded up past this float noise only
 
 
 class ShowRuns(LN.Runs):
@@ -111,6 +119,19 @@ def _trims(nodes: list[Node], ring: bool) -> dict[int, float]:
     return out
 
 
+def chamfer_nodes(polyline: Sequence[Node]) -> list[Node]:
+    """polyline with each span cut into equal strips no longer than CHAMFER_SAMPLE (module docstring)."""
+    out = list(polyline[:1])
+    for (pa, na), (pb, nb) in zip(polyline, polyline[1:]):
+        n = max(1, math.ceil(math.dist(pa, pb) / CHAMFER_SAMPLE - SAMPLE_EPS))
+        for k in range(1, n):
+            t = k / n
+            normal = na if na == nb else TR.unit(TR.add(TR.scale(na, 1 - t), TR.scale(nb, t)), "chamfer_nodes")
+            out.append((TR.add(pa, TR.scale(TR.sub(pb, pa), t)), normal))
+        out.append((pb, nb))
+    return out
+
+
 def _closed(polyline: Sequence[Node]) -> bool:
     return len(polyline) > 1 and math.dist(polyline[0][0], polyline[-1][0]) <= CLOSE_TOL
 
@@ -127,6 +148,8 @@ def show_line(sink: SK.Sink, runs: Any, role: str, polyline: list[Node],
         raise ValueError("seoul_towerkit_show: runs must be a ShowRuns (a plain Runs draws Tower white)")
     if sink.rows is not runs.rows:
         raise ValueError("seoul_towerkit_show: the sink and the runs write to different RowWriters")
+    if role == V.SHOW_CHAMFER:
+        polyline = chamfer_nodes(polyline)
     ring = _closed(polyline)
     nodes = LN.lift(polyline[:-1] if ring else polyline, V.ACCENT_LINE_T * HALF)
     least = RING_MIN if ring else PATH_MIN

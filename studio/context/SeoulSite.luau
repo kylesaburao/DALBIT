@@ -10,6 +10,10 @@
 --     bench, bollard, bin, planter), facing yaw (Kit.yaw's convention) where it has a front, at world height
 --     plan.Root.z + z, into a scratch model, then moved whole into the pieces' chunk models (SeoulParts.chunker:
 --     SeoulNames.Site.PiecesModel, at most plan.Root.chunk parts each, a yield after each), which are Atomic.
+-- The locks (docs/ops/gates.md "Structural lock"; StreetKit leaves them to its caller): every piece's parts go through
+-- Kit.structural as the piece is built, lights included (DalbitSeoul is generated, so every part locks): the tree and
+-- the planter (its shrubs with it) lock whole, as the grate, bench, bollard, bin and lamp (its lens too) do. A kind
+-- without a SPEC entry has no constructor and errors as below.
 -- Every Pieces row is checked before any is built: a row that isn't a list of numbers, a kind index that names no
 -- PieceKinds entry or a kind StreetKit has no constructor for errors whole, naming SeoulSite and the row, building no
 -- piece (as SeoulRows errors on a bad part row). Types: Piece (a decoded row).
@@ -24,10 +28,12 @@ type SeoulKit = SeoulParts.SeoulKit
 
 export type Piece = { kind: string, x: number, y: number, z: number, yaw: number, seed: number }
 
+-- a kind's constructor
 type Builder = (m: Model, p: Piece, z: number) -> ()
 
 local N = SeoulNames.Site
 local K, C = N.Piece, N.PieceColumns
+local PART_CLASS = "BasePart" -- the class every part is a kind of
 
 local SeoulSite = {}
 
@@ -38,7 +44,7 @@ local function facing(yaw: number): { number }
 end
 
 -- each kind's StreetKit constructor
-local BUILD: { [string]: Builder } = {
+local SPEC: { [string]: Builder } = {
 	[K.Tree] = function(m, p, z)
 		StreetKit.tree(m, p.x, p.y, z, p.seed)
 	end,
@@ -82,7 +88,7 @@ local function kindsOf(site: unknown): { string }
 	end
 	local out: { string } = {}
 	for i, v in ipairs(raw :: { unknown }) do
-		if type(v) ~= "string" or BUILD[v :: string] == nil then
+		if type(v) ~= "string" or SPEC[v :: string] == nil then
 			fail(`{where}[{i}]`, `{tostring(v)} is no StreetKit piece`)
 		end
 		out[i] = v :: string
@@ -135,21 +141,31 @@ end
 local function partCount(m: Instance): number
 	local n = 0
 	for _, d in m:GetDescendants() do
-		if d:IsA("BasePart") then
+		if d:IsA(PART_CLASS) then
 			n += 1
 		end
 	end
 	return n
 end
 
--- Each piece through its constructor into a scratch model, then its parts into the pieces' chunks.
+-- every part of a piece through Kit.structural
+local function lockPiece(kit: SeoulKit, scratch: Model)
+	for _, d in scratch:GetDescendants() do
+		if d:IsA(PART_CLASS) then
+			kit.Kit.structural(d)
+		end
+	end
+end
+
+-- Each piece through its constructor into a scratch model, locked, then its parts into the pieces' chunks.
 local function buildPieces(sectionModel: Model, plan: SeoulPlan, kit: SeoulKit, pieces: { Piece })
 	local chunks = SeoulParts.chunker(kit, plan, sectionModel, N.PiecesModel, false)
 	local gz = plan.Root.z
 	for _, p in pieces do
 		local scratch = Instance.new("Model")
 		scratch.Name = N.PieceScratch
-		BUILD[p.kind](scratch, p, gz + p.z)
+		SPEC[p.kind](scratch, p, gz + p.z)
+		lockPiece(kit, scratch)
 		local chunk = chunks.take(partCount(scratch))
 		for _, child in scratch:GetChildren() do
 			child.Parent = chunk

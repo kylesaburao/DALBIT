@@ -45,7 +45,10 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import seoul_below_structure as structure  # noqa: E402 (the dock sumps it builds in the hall's floor)
-from seoul_below_stores import Fit, Space, check_fin, door_zones, local_xy, plan_xy, rect_hits, warn  # noqa: E402
+from seoul_below_locks import LIT, LIT_DECOR, TRIM_LOCKED  # noqa: E402
+from seoul_below_stores import (  # noqa: E402
+    DECOR, SOLID, Fit, Space, check_fin, door_zones, local_xy, plan_xy, rect_hits, warn,
+)
 
 WHO = "seoul_below_dock"  # the module name its warnings carry
 
@@ -338,17 +341,17 @@ def _platform(fit, plan):
     s, (u0, v0, u1, v1) = plan["side"], plan["rect"]
     m = fit.sp.piece(ROLES["platform"])
     zt = plan["rise"] - PLATFORM["top_t"]
-    fit.rect(m, plan["rect"], 0, zt, k["slab"], "s")
+    fit.rect(m, plan["rect"], 0, zt, k["slab"], SOLID)
     lv0, lv1 = sorted((plan["edge"], plan["edge"] - s * LEVELLER["d"]))
     back = (u0, v0, u1, lv0) if s > 0 else (u0, lv1, u1, v1)
-    fit.rect(m, back, zt, PLATFORM["top_t"], k["floor_plant"], "s")
+    fit.rect(m, back, zt, PLATFORM["top_t"], k["floor_plant"], SOLID)
     u = u0
     for bu in plan["bay_us"]:
         a, b = bu - LEVELLER["w"] / 2, bu + LEVELLER["w"] / 2
-        fit.rect(m, (u, lv0, a, lv1), zt, PLATFORM["top_t"], k["floor_plant"], "s")
-        fit.rect(fit.sp.piece(ROLES["leveller"]), (a, lv0, b, lv1), zt, PLATFORM["top_t"], k["grate"], "s")
+        fit.rect(m, (u, lv0, a, lv1), zt, PLATFORM["top_t"], k["floor_plant"], SOLID)
+        fit.rect(fit.sp.piece(ROLES["leveller"]), (a, lv0, b, lv1), zt, PLATFORM["top_t"], k["grate"], SOLID)
         u = b
-    fit.rect(m, (u, lv0, u1, lv1), zt, PLATFORM["top_t"], k["floor_plant"], "s")
+    fit.rect(m, (u, lv0, u1, lv1), zt, PLATFORM["top_t"], k["floor_plant"], SOLID)
 
 
 def _bay(fit, plan, bu, number, room_h):
@@ -398,7 +401,7 @@ def _bollard(fit, u, v):
     fit.vcyl(m, u, v, 0, body, 2 * b["r"], OWN_FIN["stone"])
     fit.vcyl(m, u, v, body, b["h"], 2 * b["cap_r"], fit.fin["hood"])
     fit.vcyl(m, u, v, b["band_z"], b["band_z"] + b["band_h"], 2 * b["r"] + 2 * fit.sp.hs["RECESS"],
-             fit.fin["trim"], "d")
+             fit.fin["trim"], DECOR)
 
 
 def _steps(fit, plan):
@@ -413,10 +416,10 @@ def _steps(fit, plan):
         near = e + s * (n - 1 - k) * T
         far = near + s * T
         fit.rect(m, (su - STEPS["w"] / 2, min(near, far), su + STEPS["w"] / 2, max(near, far)), 0, k * R,
-                 fit.fin["slab"], "s")
+                 fit.fin["slab"], SOLID)
         nv = far - s * STEPS["nosing"] / 2
         fit.box(m, su, nv, k * R, STEPS["w"], STEPS["nosing"], STEPS["nosing_t"],
-                fit.fin["glow"], "dn")
+                fit.fin["glow"], LIT)
 
 
 def _trolley_ramp(fit, plan):
@@ -426,7 +429,7 @@ def _trolley_ramp(fit, plan):
         return
     tu, run = plan["trolley"]
     fit.wedge(fit.sp.piece(ROLES["trolley_ramp"]), tu, e + s * run / 2, 0, TROLLEY["w"], run, plan["rise"],
-              fit.fin["slab"], "s", yaw=0.0 if s > 0 else 180.0)
+              fit.fin["slab"], SOLID, yaw=0.0 if s > 0 else 180.0)
 
 
 def _props(fit, dock, plan):
@@ -475,7 +478,7 @@ def _roll_cage(fit, u, v, z):
     hl, hd, p = rc["l"] / 2, rc["d"] / 2, rc["post"]
     for du in (-1, 1):
         for dv in (-1, 1):
-            fit.box(m, u + du * (hl - p), v + dv * (hd - p), z, p, p, rc["castor"], k["hood"], "d")
+            fit.box(m, u + du * (hl - p), v + dv * (hd - p), z, p, p, rc["castor"], k["hood"], DECOR)
     zd = z + rc["castor"]
     fit.box(m, u, v, zd, rc["l"], rc["d"], rc["deck_t"], k["grate"])
     zp, ph = zd + rc["deck_t"], rc["h"] - rc["castor"] - rc["deck_t"]
@@ -519,7 +522,7 @@ def _truck(fit, plan):
     m = sp.piece(ROLES["truck"])
     S, K, k = VAN_SHAPE, CAR_KIT, fit.fin
     L, W, H, Hc = TRUCK["len"], VAN["wid"], TRUCK["h"], VAN["h"]
-    body, d = OWN_FIN["body"], "d"
+    body, d = OWN_FIN["body"], DECOR
     xf, xr = L / 2 - OVERHANG[0] * L, -L / 2 + OVERHANG[1] * L
     r = S["r"]
     a, arch = r + K["arch_gap"], 2 * r + K["arch_gap"]
@@ -528,8 +531,8 @@ def _truck(fit, plan):
     g0, g1 = S["glass"][0] + shift, S["glass"][1] + shift
     nose, ci = L / 2 - S["nose"], W / 2 - K["glass_in"]
 
-    def span(x0, x1, z0, z1, wdt, fin):
-        t.box(m, (x0 + x1) / 2, 0, z0, x1 - x0, wdt, z1 - z0, fin, d)
+    def span(x0, x1, z0, z1, wdt, fin, flags=d):
+        t.box(m, (x0 + x1) / 2, 0, z0, x1 - x0, wdt, z1 - z0, fin, flags)
 
     for x0, x1 in ((xf + a, L / 2), (xr + a, xf - a), (-L / 2, xr - a)):
         span(x0, x1, S["clear"], arch, W, body)
@@ -548,8 +551,8 @@ def _truck(fit, plan):
     t.wedge(m, g1 + S["ws"] / 2, 0, belt, 2 * ci, S["ws"], top - belt, OWN_FIN["glass"], d, yaw=-90.0)
     span(g0, g1, top, Hc, W, body)
     lw = W - 2 * K["light_in"]
-    span(L / 2, L / 2 + K["light_d"], arch - K["light_h"], arch, lw, k["glow"])
-    span(-L / 2 - K["light_d"], -L / 2, arch - K["light_h"], arch, lw, k["glow"])
+    span(L / 2, L / 2 + K["light_d"], arch - K["light_h"], arch, lw, k["glow"], LIT_DECOR)
+    span(-L / 2 - K["light_d"], -L / 2, arch - K["light_h"], arch, lw, k["glow"], LIT_DECOR)
     span(-L / 2 - K["proud"], -L / 2, arch, H, TRUCK["seam"], k["hood"])
     for side in (-1, 1):
         t.box(m, g1 + K["cam_l"] / 2, side * (ci + (W / 2 - ci) / 2), belt, K["cam_l"], W / 2 - ci, K["cam_h"],
@@ -573,9 +576,9 @@ def _ramp(fit, ramp, plan):
     clear = cr["clear"]
     cw, cc = clear[1] - clear[0], (clear[0] + clear[1]) / 2
     m = fit.sp.piece(ROLES["road"])
-    fit.wedge(m, s_slope / 2, cc, -D, cw, s_slope, D, OWN_FIN["road"], "s", yaw=-90.0)
+    fit.wedge(m, s_slope / 2, cc, -D, cw, s_slope, D, OWN_FIN["road"], SOLID, yaw=-90.0)
     if s_face - s_slope > EPS:
-        fit.rect(m, (s_slope, clear[0], s_face, clear[1]), -D - ft - slab, slab, k["slab"], "s")
+        fit.rect(m, (s_slope, clear[0], s_face, clear[1]), -D - ft - slab, slab, k["slab"], SOLID)
     _footpath(fit, cr, D, s_slope, s_face, ft)
     _markings(fit, cr, D, s_slope)
     for key in ("wall_l", "wall_r"):
@@ -608,10 +611,10 @@ def _footpath(fit, cr, D, s_slope, s_face, ft):
     uc, zc = s_slope / 2 + math.sin(th) * T / 2 - trim * math.cos(th) / 2, -D / 2 + math.cos(th) * T / 2 + \
         trim * math.sin(th) / 2
     fit.box(m, uc, (v0 + v1) / 2, zc - T / 2, Ls, v1 - v0, T, fit.fin["floor_plant"],
-            "s", pitch=-math.degrees(th))
+            SOLID, pitch=-math.degrees(th))
     u0 = s_slope + T * math.sin(th)
     if s_face - u0 > EPS:      # a level stretch before the portal, when the slope stops short of it
-        fit.rect(m, (u0, v0, s_face, v1), -D - ft, ft + KERB_H, fit.fin["floor_plant"], "s")
+        fit.rect(m, (u0, v0, s_face, v1), -D - ft, ft + KERB_H, fit.fin["floor_plant"], SOLID)
 
 
 def _on_slope(fit, m, D, s_slope, u0, u1, v, width, fin):
@@ -621,7 +624,7 @@ def _on_slope(fit, m, D, s_slope, u0, u1, v, width, fin):
     uc = (u0 + u1) / 2
     zc = _slope_z(D, s_slope, uc) + lift * math.cos(th)
     fit.box(m, uc + lift * math.sin(th), v, zc - RAMP["line_t"] / 2, (u1 - u0) / math.cos(th), width,
-            RAMP["line_t"], fin, "dn", pitch=-math.degrees(th))
+            RAMP["line_t"], fin, TRIM_LOCKED, pitch=-math.degrees(th))
 
 
 def _markings(fit, cr, D, s_slope):
@@ -648,13 +651,13 @@ def _retaining(fit, strip, D, s_end, s_slope, below, left):
     vc = (v0 + v1) / 2
     top = KERB_H - RAMP["coping_t"]
     mw = fit.sp.piece(ROLES["ramp_wall"])
-    fit.rect(mw, (0, v0, s_end, v1), -D - below, top + D + below, k["wall"], "s")
+    fit.rect(mw, (0, v0, s_end, v1), -D - below, top + D + below, k["wall"], SOLID)
     inward = -1 if left else 1
     face = v0 if left else v1
     over = 0.0 if left else RAMP["coping_over"]  # over the road only: the footpath meets the street at its top
     cv = (v0 + v1 + inward * over) / 2
     fit.box(fit.sp.piece(ROLES["coping"]), s_end / 2, cv, top, s_end, v1 - v0 + over, RAMP["coping_t"],
-            OWN_FIN["stone"], "s")
+            OWN_FIN["stone"], SOLID)
     _guard(fit, RAMP["bar_set"] + RAMP["bar_post"], s_end, vc, KERB_H)
     _wall_lights(fit, face, inward, D, s_end, s_slope, left)
 
@@ -685,9 +688,9 @@ def _wall_lights(fit, face, inward, D, s_end, s_slope, left):
         z = _slope_z(D, s_slope, u) + ground + RAMP["light_z"]
         if z + lh <= KERB_H - RAMP["coping_t"]:
             hv = face + inward * lp / 2
-            fit.box(m, u, hv, z, ll, lp, lh, fit.fin["hood"], "d")
+            fit.box(m, u, hv, z, ll, lp, lh, fit.fin["hood"], DECOR)
             lens = fit.box(m, u, hv, z - RAMP["lens_t"], ll - 2 * RAMP["lens_t"], lp - 2 * RAMP["lens_t"],
-                           RAMP["lens_t"], fit.fin["glow"], "dn")
+                           RAMP["lens_t"], fit.fin["glow"], LIT)
             fit.sp.w.light(lens, KIT_LIGHT + WALK_LIGHT, LIGHT_FACE_DOWN, 0, 0, 0, "")
         u += RAMP["light_step"]
 
@@ -700,10 +703,10 @@ def _head_wall(fit, cr, D, s_end, plan):
     z0 = -D + plan["open_h"]
     top = KERB_H - RAMP["coping_t"]
     m = fit.sp.piece(ROLES["head_wall"])
-    fit.rect(m, (u0, v0, s_end, v1), z0, top - z0, fit.fin["wall"], "s")
+    fit.rect(m, (u0, v0, s_end, v1), z0, top - z0, fit.fin["wall"], SOLID)
     over = RAMP["coping_over"]  # the road side's coping overhangs the head wall's end
     fit.rect(fit.sp.piece(ROLES["coping"]), (u0, v0 + over, s_end, v1), top, RAMP["coping_t"], OWN_FIN["stone"],
-             "s")
+             SOLID)
     hs = fit.sp.hs
     ph = hs["SIGN_LINE"] * hs["SIGN_LEADING"] + hs["SIGN_MARGIN"]
     fit.sign(fit.sp.piece(ROLES["dock_sign"]), u0, (v0 + v1) / 2, z0 + RAMP["sign_gap"] + ph, 180.0, SIGNS["dock"])

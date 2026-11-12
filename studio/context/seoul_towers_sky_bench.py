@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import seoul_rows as SR  # noqa: E402
 from seoul_towers_sky_values import (  # noqa: E402
-    BENCH, FIN_INVISIBLE, FIN_OAK, FIN_STONE, N, SEAT, SEAT_PITCH, SEAT_T, SEAT_Z)
+    BENCH, FIN_INVISIBLE, FIN_OAK, FIN_STONE, N, S, SEAT, SEAT_PITCH, SEAT_T, SEAT_Z)
 from seoul_towers_sky_geom import _add, box_at, facing  # noqa: E402
 
 
@@ -33,7 +33,7 @@ def bench(rows, fl, face, along, d, radial, kw):
     """The garden's bench (granite legs, oak slats, Seats at SEAT_Z), as bench_frame places it."""
     o, a, f = bench_frame(fl, face, along, d, radial)
     zs = fl.z + SEAT_Z
-    body = dict(kw, flags="")
+    body = dict(kw, flags=S)
     L, legw = BENCH["len"], BENCH["leg"]
     for x in (-L / 2 + legw, L / 2 - legw):
         rows.name(box_at(rows, _add(o, a, x), a, legw, BENCH["d"], fl.z, zs - SEAT_T, finish=FIN_STONE, **body),

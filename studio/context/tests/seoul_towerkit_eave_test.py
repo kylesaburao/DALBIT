@@ -318,7 +318,7 @@ def _stone_rows(ring, breaks=None):
     for k, seg in enumerate(ring):
         ends = () if breaks is None else breaks.get(k, ())
         E.stone(sink, V.PIECE_EAVE, seg, skin=B.SKIN, finish=V.BAND, underside=V.SOFFIT, meta=meta,
-                component=COMPONENT, breaks=ends)
+                component=COMPONENT, breaks=ends, flags=V.LOCKED)
     return [rows.part(i + 1) for i in range(rows.count())]
 
 
@@ -522,7 +522,7 @@ def check_slabs():
     for pts, want in cases:
         rows, sink, meta = fresh()
         inside_pt = TR.add(TR.scale(TR.add(pts[0], pts[2]), 0.5), (0.0, 0.0, -1.0))
-        parts = E.slab_polygon(sink, V.PIECE_EAVE, pts, 1.0, inside_pt, finish=V.STONE, meta=meta)
+        parts = E.slab_polygon(sink, V.PIECE_EAVE, pts, 1.0, inside_pt, finish=V.STONE, meta=meta, flags=V.LOCKED)
         area = sum(polygon_area(f) for i in parts for n, f in part_faces(rows.part(i))
                    if all(_on_polygon_plane(p, pts) for p in f) and TR.dot(n, _plane_normal(pts)) > 0.5)
         want_area = polygon_area(pts[:3]) + (polygon_area((pts[0], pts[2], pts[3])) if len(pts) == 4 else 0.0)
@@ -531,7 +531,8 @@ def check_slabs():
     rows, sink, meta = fresh()
     needle = ((0, 0, 0), (12, 0, 0), (0.005, 0.1, 0))   # a half under MIN_LEG: refused, never written thin
     try:
-        E.slab_polygon(sink, V.PIECE_EAVE, needle, 1.0, (0, 0, -1), finish=V.STONE, meta=meta)
+        E.slab_polygon(sink, V.PIECE_EAVE, needle, 1.0, (0, 0, -1), finish=V.STONE, meta=meta,
+                       flags=V.LOCKED)
         bad.append("needle written")
     except ValueError:
         pass
@@ -556,7 +557,8 @@ def check_course():
     rows, sink, meta = fresh()
     o0, o1, n = (0.0, 0.0), (20.0, 0.0), (0.0, -1.0)
     lo, hi = (0.0, 2.0), (30.0, 34.0)
-    parts = E.face_course(sink, V.PIECE_EAVE, (o0, o1), lo, hi, n, 0.5, finish=V.STONE, meta=meta)
+    parts = E.face_course(sink, V.PIECE_EAVE, (o0, o1), lo, hi, n, 0.5, finish=V.STONE, meta=meta,
+                           flags=V.LOCKED)
     outer = [f for i in parts for nn, f in part_faces(rows.part(i))
              if nn[1] < -1 + TOL and all(abs(p[1]) <= TOL for p in f)]
     area = sum(polygon_area(f) for f in outer)

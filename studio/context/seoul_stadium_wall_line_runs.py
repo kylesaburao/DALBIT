@@ -144,9 +144,8 @@ def _attrs(dec: dict[str, list[Any]]) -> dict[int, dict[str, Any]]:
 
 
 def _lit(flags: str) -> bool:
-    """Whether a strip's flags are lines.LIT's, with or without the structural lock's flag (the Stadium section's
-    structural_all adds it to every part outside the stage's models)."""
-    return set(flags) - {rows.FLAG_STRUCTURAL} == set(lines.LIT)
+    """Whether a strip's flags are lines.LIT's (locked: everything in DalbitSeoul is)."""
+    return set(flags) == set(lines.LIT)
 
 
 def _run_faults(run: Run, count: Any, dec: dict[str, list[Any]], attrs: dict[int, dict[str, Any]],
