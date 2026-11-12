@@ -8,8 +8,8 @@
 //! - **Opaque:** Roblox draws no transparent part behind Glass, so no part here is glass.
 //! - **Never the show:** it adds nothing to a show run's element (`towers.<Tower>.show.*`), and a part that would come
 //!   near a lip ring or chamfer line the show plays is not made ([`sink`]).
-//! - **Set back against what stands:** its parts are placed against [`DetailInputs::fixed`] (the lowered rows and the
-//!   earlier game packages', which never move) by `lower::set_back::set_back_against`, in [`detail_rows`], and keep
+//! - **Placed against what stands:** its parts are placed against [`DetailInputs::fixed`] (the lowered rows and the
+//!   earlier game packages', which never move) by their layers (`game::layers`), in [`detail_rows`], and keep
 //!   out of [`DetailInputs::stops`]: a part with its centre or a corner in a stop's reserved volume is not made.
 //! - **From what is built:** each item reads the study's pieces as built ([`DetailInputs::t`], through [`pieces`]) and
 //!   the room mapping ([`crate::study::rooms`]), so it follows every draw the study made and makes none of the study's
@@ -52,7 +52,7 @@ pub const KIND: DetailKind = DetailKind::Glazing;
 /// Its rows' flags: decor, no collision.
 pub const FLAGS: RowFlags = DECOR;
 
-/// The package's parts before their set-back, each with its item, and what was counted.
+/// The package's parts before their placing by layer, each with its item, and what was counted.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Glazed {
     /// The parts, in the items' order.
@@ -67,7 +67,7 @@ pub fn glazing(inputs: &DetailInputs<'_>) -> Result<GameOut> {
     detail_rows(KIND, parts, inputs)
 }
 
-/// The package's parts before their set-back and their counts (module doc).
+/// The package's parts before their placing by layer and their counts (module doc).
 pub fn glazed(inputs: &DetailInputs<'_>) -> Result<Glazed> {
     let mut sink = sink::Sink::new(inputs);
     walk::rooms(&mut sink)?;

@@ -1,7 +1,8 @@
 //! The window detail package (`game::glazing`, brief 64 item 31.3) on made-up pieces, and `game::detail_rows` on a
-//! list with parts: a package's parts become rows in its own kind's element at their indices, set back against the
-//! fixed rows to the rule's end, and none is made near a row the show plays; a glass prism's blinds fill their cells' unlit strips at the lit panels' front plane and its
-//! silhouettes stand in the free depth behind the glass, in about a third of the rooms; a loggia's parts and a louvre
+//! list with parts: a package's parts become rows in its own kind's element at their indices, each face in a plane
+//! with a different finish stepped once by its layer past the stack of fixed faces that stands there, and none is
+//! made near a row the show plays; a glass prism's blinds fill their cells' unlit strips at the lit panels' front
+//! plane and its silhouettes stand in the free depth behind the glass, in about a third of the rooms; a loggia's parts and a louvre
 //! face's stiles lie inside the recess the study's own pieces fill; no part reaches into a lift stop's reserved
 //! volume; the transoms' lines and the closers' runs.
 //!
@@ -22,6 +23,7 @@ use seoul_facades::game::glazing::transom::lines;
 use seoul_facades::game::glazing::walk::{CORNER, HEAD};
 use seoul_facades::game::glazing::{FLAGS, Glazed, Item, KIND, glazed};
 use seoul_facades::game::ground::StopVolume;
+use seoul_facades::game::layers::DetailLayer;
 use seoul_facades::game::played::SHOW_CLEAR;
 use seoul_facades::game::rooms::{BACKING_FINISH, ROOM_SET};
 use seoul_facades::game::{DetailInputs, DetailPart, detail_rows};
@@ -169,6 +171,7 @@ fn a_packages_parts_become_rows_in_its_kinds_element() {
         solid,
         finish: steel.clone(),
         tag,
+        layer: DetailLayer::Blind,
         flags: FLAGS,
         name: None,
     };
@@ -217,7 +220,7 @@ fn a_packages_parts_become_rows_in_its_kinds_element() {
 }
 
 #[test]
-fn the_set_back_runs_to_its_end_and_keeps_off_the_show() {
+fn a_face_steps_past_the_stack_in_its_plane_and_keeps_off_the_show() {
     let (t, _) = block();
     let place = place();
     let map = ElementMap::of(TOWER, &t, &t.prims).unwrap();
@@ -255,8 +258,9 @@ fn the_set_back_runs_to_its_end_and_keeps_off_the_show() {
     let part = |at: u32, centre: Vec3, size: [f64; 3]| DetailPart {
         at: [at, 0, 0],
         solid: cuboid(centre, x, y, size),
-        finish: finish(Mat::Dark, TOWER),
+        finish: finish(if at == 4 { Mat::Oak } else { Mat::Dark }, TOWER),
         tag,
+        layer: if at == 4 { DetailLayer::Sill } else { DetailLayer::Blind },
         flags: FLAGS,
         name: None,
     };
@@ -267,6 +271,8 @@ fn the_set_back_runs_to_its_end_and_keeps_off_the_show() {
         part(1, Vec3::new(100.0, 0.0, 5.0), [1.0, 1.0, 1.0]),
         part(2, Vec3::new(100.0 + near - 0.01, 0.0, 5.0), [1.0, 1.0, 1.0]),
         part(3, Vec3::new(100.0 + near + 0.01, 0.0, 5.0), [1.0, 1.0, 1.0]),
+        // A part of a later layer and another finish over the same two fixed tops, crossing the first part.
+        part(4, Vec3::new(0.0, 0.0, 5.5), [2.0, 3.0, 1.0]),
     ];
     let out = detail_rows(KIND, parts, &inputs).unwrap();
     let at = |b: u32| out.rows.get(&ElementId::new(TOWER, ElementKind::Glazing, b, 0, 0));
@@ -278,6 +284,14 @@ fn the_set_back_runs_to_its_end_and_keeps_off_the_show() {
         top.centre.z + top.size.z / 2.0
     );
     assert!((top.centre.z - top.size.z / 2.0 - 5.0).abs() < NEAR, "the foot stays");
+    // The later layer's top stands in its own slot, clear of the first part's and of both fixed tops.
+    let later = at(4).unwrap()[0].part.clone();
+    let sets = (1 + DetailLayer::Sill.sets()) as f64;
+    assert!(
+        (later.centre.z + later.size.z / 2.0 - (6.0 - sets * v.set)).abs() < NEAR,
+        "the later layer's top stands at {}",
+        later.centre.z + later.size.z / 2.0
+    );
     assert!(
         at(1).is_none() && at(2).is_none(),
         "no part within the show's clearance"

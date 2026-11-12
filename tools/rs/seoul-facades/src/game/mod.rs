@@ -5,8 +5,8 @@
 //!
 //! The detail pass (brief 64 item 31.3) is three more packages, [`glazing`], [`garden_fit`] and [`trim`], each adding
 //! rows only in elements of its own kind ([`DetailKind`]) from what [`DetailInputs`] holds, through the one step
-//! [`detail_rows`]; [`strips`] is their shared inset-strip helper and [`played`] their shared keep-out round the rows
-//! the show plays.
+//! [`detail_rows`]; [`strips`] is their shared inset-strip helper, [`played`] their shared keep-out round the rows
+//! the show plays and [`layers`] the one table of how their parts leave a plane shared with another finish.
 //!
 //! The fit-out (brief 64 item 32) is one package per tower floor in [`fitout`], each adding rows, lights and signs
 //! only in elements of kind `Fitout`, from what [`fitout::FitoutInputs`] holds, with the shared furniture of
@@ -18,6 +18,7 @@ pub mod fitout;
 pub mod garden_fit;
 pub mod glazing;
 pub mod ground;
+pub mod layers;
 pub mod park;
 pub mod planting;
 pub mod played;
@@ -36,7 +37,6 @@ use crate::Result;
 use crate::game::elements::ElementMap;
 use crate::game::ground::StopVolume;
 use crate::lower::row::PartRow;
-use crate::lower::set_back::set_back_against;
 use crate::lower::solid::Solid;
 use crate::lower::{Coplanar, Placed, Placement};
 use crate::names::{ElementId, ElementKind};
@@ -190,10 +190,7 @@ pub struct DetailInputs<'a> {
     pub coplanar: Coplanar,
 }
 
-/// The most passes of the set-back [`detail_rows`] makes.
-pub const SET_BACK_PASSES: usize = 8;
-
-/// One part a detail package adds, before its set-back.
+/// One part a detail package adds, before its placing by layer.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DetailPart {
     /// Its element's indices `[b, f, t]` within its package's kind and the tower.
@@ -204,6 +201,8 @@ pub struct DetailPart {
     pub finish: FinishKey,
     /// Its source.
     pub tag: PieceTag,
+    /// Its layer: how far its face steps off a plane shared with a different finish ([`layers`]).
+    pub layer: layers::DetailLayer,
     /// Its flags.
     pub flags: RowFlags,
     /// The name a runtime reader looks for, or `None`.
@@ -212,15 +211,13 @@ pub struct DetailPart {
 
 /// A detail package's parts as game rows, the one way they become rows: each in the element of `kind` at its
 /// [`DetailPart::at`] in the inputs' tower (so never in another package's element, a lowered one or a show run's),
-/// set back against the inputs' fixed rows and among themselves (`lower::set_back`), then checked against the part
-/// limits (`PartRow::of`). No parts give no elements.
+/// placed against the inputs' fixed rows and one another by its layer ([`layers::place`]), then checked against the
+/// part limits (`PartRow::of`). No parts give no elements.
 ///
 /// - **The show's keep-out:** a part that comes near a fixed row the show plays ([`played::Played::meets`]) is not
 ///   made.
-/// - **The set-back to its end:** the fixed rows have stepped already, so a face one set behind a shared plane can
-///   land in the plane of another fixed row's face, itself a set back. One pass of the rule steps a face once and
-///   does not look again, so the rule is applied until a pass steps no face ([`SET_BACK_PASSES`] at most: each pass
-///   moves a face one more set, and no row stands that many sets behind another).
+/// - **Layers, once:** a face in a plane with a different finish steps back by its part's layer past whatever stands
+///   in that plane already, in one placement; no part is tested and moved again.
 pub fn detail_rows(kind: DetailKind, parts: Vec<DetailPart>, inputs: &DetailInputs<'_>) -> Result<GameOut> {
     let mut out = GameOut::default();
     let played = played::Played::of(inputs);
@@ -241,11 +238,8 @@ pub fn detail_rows(kind: DetailKind, parts: Vec<DetailPart>, inputs: &DetailInpu
             }
         })
         .collect();
-    for _ in 0..SET_BACK_PASSES {
-        if set_back_against(&mut placed, inputs.fixed, inputs.coplanar)? == 0 {
-            break;
-        }
-    }
+    let layer_of: Vec<layers::DetailLayer> = parts.iter().map(|p| p.layer).collect();
+    layers::place(&mut placed, &layer_of, inputs.fixed, inputs.coplanar)?;
     for (stepped, part) in placed.iter().zip(&parts) {
         out.rows.entry(stepped.element).or_default().push(GameRow {
             part: PartRow::of(&stepped.solid, &stepped.finish, stepped.tag)?,

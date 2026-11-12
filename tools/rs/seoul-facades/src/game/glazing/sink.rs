@@ -8,6 +8,7 @@ use seoul_core::finishes::FinishKey;
 
 use super::{FLAGS, Glazed};
 use crate::game::elements::Slot;
+use crate::game::layers::DetailLayer;
 use crate::game::played::Played;
 use crate::game::{DetailInputs, DetailPart};
 use crate::lower::limits::MIN_THICKNESS;
@@ -60,6 +61,19 @@ impl Item {
             Self::Sill => "W6",
             Self::Closer => "W7",
             Self::Transom => "W8",
+        }
+    }
+
+    /// Its layer in the detail pass's table.
+    pub const fn layer(self) -> DetailLayer {
+        match self {
+            Self::Blind => DetailLayer::Blind,
+            Self::Silhouette => DetailLayer::Silhouette,
+            Self::Loggia => DetailLayer::Loggia,
+            Self::Stile => DetailLayer::Stile,
+            Self::Sill => DetailLayer::Sill,
+            Self::Closer => DetailLayer::Closer,
+            Self::Transom => DetailLayer::Transom,
         }
     }
 
@@ -142,6 +156,7 @@ impl<'a> Sink<'a> {
             solid,
             finish: finish.clone(),
             tag,
+            layer: item.layer(),
             flags: FLAGS,
             name: None,
         };
