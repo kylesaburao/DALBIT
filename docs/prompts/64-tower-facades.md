@@ -177,3 +177,5 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
     That gives 31,572 ring parts, with a worst miss of 0.1 and a worst poke-out of 0.77 (the thin lips). The three
     towers come to about 75,300 parts, against 85,349 today, and MOONLIGHT to about 394,600 of 500,000. The route is
     one named switch in the lowering.
+25. **SKY GATE's lift bank names** (the user, 2026-11-11: "Central / Pillar 1 / 2"): `Kit.Lifts.TowerBanks` names the
+    core 중앙 승강기 CENTRAL LIFTS, and the legs 1번 기둥 승강기 PILLAR 1 LIFTS and 2번 기둥 승강기 PILLAR 2 LIFTS.
