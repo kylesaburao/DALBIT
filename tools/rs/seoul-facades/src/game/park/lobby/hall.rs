@@ -1,5 +1,5 @@
 //! Today's `LiftLobby` model, ported from `studio/context/seoul_towers_lift.py` (`lift_layout`, `_lift_walls`,
-//! `door_leaves`, `_lift_hall`, `_shafts` and `lifts_row`) in the hall's plan frame: the lift wall with its door
+//! `door_leaves`, `_lift_hall`, `_shafts` and `lifts_row`) in the hall's local frame: the lift wall with its door
 //! openings, leaves and seams, head infills and sills, the hall's returns, ceiling, zone, cladding, slot ceiling and door
 //! spots, and the shaft enclosure; the shaft's pit and the front over the hall ceiling are built only when the floor's
 //! base and the shafts' top leave them room, which `lift_lobby`'s defaults (used here) never do. Part names are
@@ -19,7 +19,8 @@ use crate::lower::limits::EPS;
 const SPOT_KIND: &str = "LiftDoorSpot";
 const SPOT_FACE: &str = "Bottom";
 
-/// The `LiftLobby` model of layout `lay` at the floor `z` (plan z) into `out`, in its frame, and its stop.
+/// The `LiftLobby` model of layout `lay` at the floor `z` (plan z) into `out`, in its frame (unturned: the caller turns
+/// the rows, [`Out::turn_from`]), and its stop.
 pub fn build(out: &mut Out, lay: &Layout, v: &LobbyValues, z: f64) -> Result<LiftStop> {
     let f = Fins::new()?;
     let z_base = z - v.car_slab;

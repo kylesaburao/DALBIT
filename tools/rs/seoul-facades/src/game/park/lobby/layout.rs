@@ -1,4 +1,4 @@
-//! The bank's plan geometry in the hall's frame (`seoul_towers_lift.lift_layout`) and the stop's `Lifts` row fields
+//! The bank's geometry in the hall's local frame (`seoul_towers_lift.lift_layout`) and the stop's `Lifts` row fields
 //! (`lifts_row`).
 
 use super::{LiftStop, Out};
@@ -83,7 +83,7 @@ impl Layout {
     }
 }
 
-/// `lifts_row`'s fields in plan space.
+/// `lifts_row`'s fields in the hall's local frame, with the turn that places them ([`Out::turn`]).
 pub fn stop(out: &Out, lay: &Layout, v: &LobbyValues, z: f64) -> LiftStop {
     let frame = &out.frame;
     let point = |u: f64, w: f64| frame.at(u, w, z);
@@ -103,5 +103,6 @@ pub fn stop(out: &Out, lay: &Layout, v: &LobbyValues, z: f64) -> LiftStop {
         call_panel: point(lay.uf, lay.call_v),
         directory: point(lay.uf, lay.dir_v),
         teleport: point(lay.uf + lay.hall_d / 2.0, lay.dir_v),
+        turn: out.turn,
     }
 }

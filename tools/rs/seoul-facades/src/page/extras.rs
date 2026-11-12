@@ -4,7 +4,7 @@
 //! - **Show** `{ Venue, Runs = { { Model, Run } } }`: each run's Model by its global Models index (the run element's
 //!   first Models row, its run Model), as `SeoulTowers.read` checks it.
 //! - **Lifts** `{ [towerKey]: { [floorKey]: row } }`: every lift stop's row (`run::lifts::LiftFact`, the fields
-//!   `LiftTowerRows` reads), lowest first.
+//!   `LiftTowerRows` reads, a turned lobby's `turn` and `pivot` `{ x, y }` last), lowest first.
 //! - **LobbyOpenings** `{ [towerKey]: { { kind, poly, z0, z1 } } }`: G3b's hall's openings (`run::openings`, the
 //!   street entrance's cut), whose entrance `game::ground::places` reads back;
 //! - **Terraces**: none per tower, G3b's hall having no terrace (brief 64 item 27: no data from today's towers);
@@ -226,6 +226,12 @@ fn lift_row(l: &LiftFact) -> Result<Map> {
         ("directory", point(l.directory)?),
         ("teleport", point(l.teleport)?),
     ]);
+    if let Some(turn) = l.turn {
+        row.push(("turn", num(turn)?));
+    }
+    if let Some([x, y]) = l.pivot {
+        row.push(("pivot", Value::Map(map(vec![(X, num(x)?), (Y, num(y)?)])?)));
+    }
     map(row)
 }
 

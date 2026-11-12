@@ -1,12 +1,19 @@
 //! The stops (the plan's section 8 items 1 and 6; brief 64 items 21 and 22) and the lift rows.
 //!
 //! Every stop's `LiftLobby` is the house lift lobby (`studio/context/seoul_towers_lift.py`'s, ported by L5 in
-//! [`crate::game::park::lobby`] and shared): its lift wall across plan x (G5's rule), laid by [`lay_lobby`]. The core
-//! bank's lobbies stand at one plan place at each of their floors, so the bank keeps one wall: in the hall at the
-//! street (`Lobby`), and in GUST's junction storey (inside its warm prism, lowered hollow; on block 2's soffit at 2,001,
-//! under the junction's roof at 2,092) and NEEDLE's first crown tier (on its stone at 3,010) as `SkyFloor`. SKY GATE's
-//! sky floor is the park's lift lobby (L5's), so its core bank's `Lobby` takes the park lobby's place; its legs' banks
-//! are [`super::legs`]'. Where the stop's floor is the study's, the lobby's rows stop at it.
+//! [`crate::game::park::lobby`] and shared): laid in its local frame, its lift wall across local x (G5's rule), then
+//! turned square to its tower about its footprint's middle ([`Turn`], brief 64 item 30.3), by [`lay_lobby`]; its lift
+//! row carries the same turn and pivot. The core bank's lobbies stand at one place at each of their floors with one
+//! turn, so the bank keeps one wall: in the hall at the street (`Lobby`), and in GUST's junction storey (inside its warm
+//! prism, lowered hollow; on block 2's soffit at 2,001, under the junction's roof at 2,092) and NEEDLE's first crown
+//! tier (on its stone at 3,010) as `SkyFloor`. SKY GATE's sky floor is the park's lift lobby (L5's), so its core bank's
+//! `Lobby` takes the park lobby's place and turn; its legs' banks are [`super::legs`]'. Where the stop's floor is the
+//! study's, the lobby's rows stop at it.
+//!
+//! The core bank's sky stops and its street lobby stand in a core shell of the house's core walls round the lobby, open
+//! at its mouth, turned with it ([`core`], the park's [`Shell::round`]): a sky stop's from its floor to its storey's
+//! head, in the floor's model; the street lobby's from the hall's floor to its ceiling, the collar's slab, in
+//! `Lobby.Core`.
 //!
 //! Each stop reserves its volume ([`StopVolume`]): the lit rooms behind a stop's glass keep out of it.
 
@@ -20,7 +27,7 @@ use super::{Acc, Ctx, M_LIFT, StoreyRule, StudyChange, StudyFloor, StudyWall, Wa
 use crate::Result;
 use crate::game::park::lobby::hall;
 use crate::game::park::lobby::layout::Layout;
-use crate::game::park::lobby::{Frame, Out};
+use crate::game::park::lobby::{Frame, Out, Shell, Turn};
 use crate::game::park::{LiftStop, park_boxes};
 use crate::lower::error::LowerError;
 use crate::lower::limits::PANEL_DEPTH;
@@ -40,6 +47,9 @@ pub const SKY_FLOOR: &str = "SkyFloor";
 pub(crate) const B_SKY: u32 = 2;
 pub(crate) const F_SHELL: u32 = 0;
 pub(crate) const F_LIFT: u32 = 2;
+/// A core bank stop's core shell: after its lift hall and the street hall's heads, so their rows keep their places in
+/// the floor's element.
+pub(crate) const F_CORE: u32 = 5;
 /// NEEDLE's first crown tier (html lines 770 to 773): its size, corner share, the glass's inset, its floor (`y0 + 10`)
 /// and its head (`rt - 14`).
 const CROWN: [f64; 2] = [470.0, 0.2929];
@@ -107,9 +117,9 @@ pub(crate) struct Stop<'a> {
     pub storey: Option<u32>,
 }
 
-/// A laid lobby: its frame and layout, and its stop.
+/// A laid lobby: its local frame and layout, and its stop (whose turn places the frame in plan).
 pub(crate) struct Laid {
-    /// The hall's frame.
+    /// The hall's local frame.
     pub frame: Frame,
     /// Its layout.
     pub lay: Layout,
@@ -118,9 +128,9 @@ pub(crate) struct Laid {
 }
 
 impl Laid {
-    /// The plan point at (`u`, `v`) in the hall's frame.
+    /// The plan point at (`u`, `v`) in the hall's frame, turned.
     pub fn at(&self, u: f64, v: f64) -> Vec2 {
-        self.frame.at(u, v, 0.0).plan()
+        self.stop.turn.plan(self.frame.at(u, v, 0.0).plan())
     }
 
     /// The lobby's footprint's corners (`ub` to `um` by `vb0` to `vb1`).
@@ -152,15 +162,35 @@ impl Laid {
 
     /// The plan direction the hall opens to.
     pub fn out(&self) -> Vec2 {
-        self.frame.u.plan()
+        self.stop.turn.dir(self.frame.u).plan()
+    }
+
+    /// The plan point of the stop's staff teleport, at its floor.
+    pub fn teleport(&self) -> Vec3 {
+        self.stop.world(self.stop.teleport)
     }
 }
 
-/// The frame and layout of a lobby whose footprint's middle is the plan point `centre`, opening to the `side` (+1 or
-/// -1) of plan x.
+/// A lobby's place: the side (+1 or -1) of local x its hall opens to, and its turn, about its footprint's middle.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Place {
+    /// The side.
+    pub side: f64,
+    /// The turn; its pivot is the footprint's middle.
+    pub turn: Turn,
+}
+
+/// The local frame and layout of a lobby whose footprint's middle is the plan point `centre`, opening to the `side`
+/// (+1 or -1) of local x, unturned.
 pub(crate) fn frame(ctx: &Ctx, side: f64, centre: Vec2) -> (Frame, Layout) {
     let lay = Layout::new(ctx.lobby);
     (Frame::hall(&lay, side, centre.at_z(0.0)), lay)
+}
+
+/// The local frame, layout and turn of a lobby at `place` ([`frame`] about its turn's pivot).
+pub(crate) fn turned(ctx: &Ctx, place: Place) -> (Frame, Layout, Turn) {
+    let (f, lay) = frame(ctx, place.side, place.turn.pivot);
+    (f, lay, place.turn)
 }
 
 /// A row with its foot raised to `floor` (an upright box, its height its z size); `None` when it stands under it.
@@ -176,13 +206,13 @@ fn from_floor(mut part: PartRow, floor: f64) -> Option<PartRow> {
     Some(part)
 }
 
-/// Lays the house lift lobby in `frame` at the floor `z` into the element `id` (its rows' sources at the study's html
-/// line `site`); when the floor is the study's (`study_floor`), the rows stop at it.
+/// Lays the house lift lobby in its local `frame` at the floor `z`, turned by `turn`, into the element `id` (its rows'
+/// sources at the study's html line `site`); when the floor is the study's (`study_floor`), the rows stop at it.
 pub(crate) fn lay_lobby(
     ctx: &Ctx,
     acc: &mut Acc,
     id: ElementId,
-    (frame, lay): (Frame, Layout),
+    (frame, lay, turn): (Frame, Layout, Turn),
     z: f64,
     (site, study_floor): (u32, bool),
 ) -> Result<Laid> {
@@ -193,7 +223,9 @@ pub(crate) fn lay_lobby(
         call: 0,
     };
     let mut out = Out::new(frame, source);
+    out.turn = turn;
     let stop = hall::build(&mut out, &lay, ctx.lobby, z)?;
+    out.turn_from(0);
     let Out {
         frame, rows, lights, ..
     } = out;
@@ -216,6 +248,27 @@ pub(crate) fn lay_lobby(
         }
     }
     Ok(Laid { frame, lay, stop })
+}
+
+/// The core shell round the laid lobby `laid` ([`Shell::round`]) from `y[0]` to `y[1]`, turned with it, into the
+/// element `id` (its rows' sources at the study's html line `site`).
+pub(crate) fn core(ctx: &Ctx, acc: &mut Acc, id: ElementId, laid: &Laid, y: [f64; 2], site: u32) -> Result<()> {
+    let source = PieceTag {
+        builder: acc.builder,
+        helper: Helper::Inline,
+        site,
+        call: 0,
+    };
+    let mut out = Out::new(laid.frame, source);
+    out.turn = laid.stop.turn;
+    Shell::round(&laid.lay, ctx.lobby, y).build(&mut out, ctx.lobby)?;
+    out.turn_from(0);
+    for row in out.rows {
+        let mut part = row.part;
+        part.tag = acc.tag(Helper::Inline, site);
+        acc.push(id, part, row.flags, row.name);
+    }
+    Ok(())
 }
 
 /// The plan outline round a lobby's rows that reach under its floor at `z` (the shafts and the lift wall's feet).
@@ -261,24 +314,26 @@ pub(crate) fn row(ctx: &Ctx, stop: Stop<'_>, laid: &Laid) -> LiftRow {
     }
 }
 
-/// The core bank's place: the side its lobbies open to and their footprint's middle. SKY GATE's is its park lobby's
-/// (L5's), so the bank keeps one wall; GUST's and NEEDLE's is the tower's axis, opening toward the street entrance.
-pub(crate) fn core_place(ctx: &Ctx, entrance: Vec2) -> Result<(f64, Vec2)> {
+/// The core bank's place ([`Place`]). SKY GATE's is its park lobby's (L5's), so the bank keeps one wall, turn and
+/// pivot; GUST's and NEEDLE's is the tower's axis, opening toward the street entrance, turned square to the tower.
+pub(crate) fn core_place(ctx: &Ctx, entrance: Vec2) -> Result<Place> {
     if ctx.tower == TowerKey::SkyGate {
         let park = crate::game::park::lobby::lobby(ctx.place, &park_boxes(ctx.study), ctx.lobby)?;
         let stop = park.map(|l| l.stop).ok_or_else(|| LowerError::Unmapped {
             tag: tag0(ctx),
             why: NO_PARK_LOBBY,
         })?;
-        let lay = Layout::new(ctx.lobby);
-        // The face is the lift wall's at the frame's v = 0; the footprint's middle is back from it by the layout.
-        let mid = [(lay.um + lay.ub) / HALF, (lay.vb1 + lay.vb0) / HALF];
-        let centre = stop.face - stop.inward * (lay.uf - mid[0]) + stop.along * mid[1];
-        return Ok((stop.inward.x.signum(), centre.plan()));
+        return Ok(Place {
+            side: stop.inward.x.signum(),
+            turn: stop.turn,
+        });
     }
     let axis = Vec2::new(ctx.place.centre[0], ctx.place.centre[1]);
     let side = if entrance.x >= axis.x { 1.0 } else { -1.0 };
-    Ok((side, axis))
+    Ok(Place {
+        side,
+        turn: Turn::square(ctx.place.yaw_deg, axis, tag0(ctx))?,
+    })
 }
 
 /// The core's sky stop: its level, head over it, floor outline (plan), the html line it stands in, and the study prism
@@ -316,8 +371,9 @@ fn sky(ctx: &Ctx) -> Result<Option<Sky>> {
     }
 }
 
-/// Builds the core's sky stop (GUST, NEEDLE) at the core bank's place, its lift row, volume and walk.
-pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, (side, centre): (f64, Vec2), storey: &StoreyRule) -> Result<()> {
+/// Builds the core's sky stop (GUST, NEEDLE) at the core bank's place, its core shell to the storey's head, its lift
+/// row, volume and walk.
+pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, place: Place, storey: &StoreyRule) -> Result<()> {
     let Some((z, head, poly, site, hollow)) = sky(ctx)? else {
         return Ok(());
     };
@@ -329,8 +385,11 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, (side, centre): (f64, Vec2), store
     };
     let id = ctx.id(ElementKind::Lobby, B_SKY, F_LIFT);
     acc.model(id, &[SKY_FLOOR, M_LIFT]);
-    let laid = lay_lobby(ctx, acc, id, frame(ctx, side, centre), z, (site, true))?;
-    let tp = laid.stop.teleport;
+    let laid = lay_lobby(ctx, acc, id, turned(ctx, place), z, (site, true))?;
+    let shell = ctx.id(ElementKind::Lobby, B_SKY, F_CORE);
+    acc.model(shell, &[SKY_FLOOR]);
+    core(ctx, acc, shell, &laid, [z, z + head], site)?;
+    let tp = laid.teleport();
     acc.g.walks.push(Walk {
         name: WALK_STOP,
         from: Vec3::new(tp.x, tp.y, z),

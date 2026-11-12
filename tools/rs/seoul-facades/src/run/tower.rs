@@ -40,7 +40,7 @@ use crate::names::{ElementId, ElementPart, Mat, StudyTower};
 use crate::page::hooks::Hook;
 use crate::run::error::{Result, RunError};
 use crate::run::floors::merge_ground;
-use crate::run::lifts::{LiftFact, LiftHeights, StopNames};
+use crate::run::lifts::{LiftFact, LiftHeights, StopNames, check_banks};
 use crate::run::openings::{self, LobbyOpeningFact};
 use crate::run::stage1::Built;
 use crate::study::ceiling::ceiling_art;
@@ -246,6 +246,7 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
         }
         out.merge(p.out);
     }
+    check_banks(&lifts)?;
     if built.tower == StudyTower::Gate {
         let painting = ceiling(&ceiling_art(), place)?;
         for (id, rows) in &painting.rows {

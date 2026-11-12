@@ -190,6 +190,11 @@ fn the_banks_meet_the_lift_row_contract() {
                     );
                 }
                 assert_eq!(r.storey.is_none(), r.floor == "Lobby", "{tower:?} {}", r.floor);
+                assert_eq!(
+                    st.turn, a.turn,
+                    "{tower:?} {wall:?}: {} has another turn or pivot",
+                    r.floor
+                );
             }
         }
     }
@@ -228,7 +233,7 @@ fn every_stop_reserves_its_volume() {
         for row in g.lifts.iter().filter(|r| r.floor != "Lobby") {
             let v = g.stops.iter().find(|s| s.floor == row.floor);
             let v = v.unwrap_or_else(|| panic!("{tower:?} {}: no reserved volume", row.floor));
-            let tp = row.stop.teleport;
+            let tp = row.stop.world(row.stop.teleport);
             assert!(
                 v.holds(tp),
                 "{tower:?} {}: the lift's teleport is outside its stop",
@@ -436,7 +441,7 @@ fn a_study_solid_in_the_hall_is_found() {
     .len();
     let mut t = b.t.clone();
     // A study box in the hall over the lift teleport, on its floor.
-    let tp = g.lifts[0].stop.teleport;
+    let tp = g.lifts[0].stop.world(g.lifts[0].stop.teleport);
     let at = b.place;
     let (s, c) = at.yaw_deg.to_radians().sin_cos();
     let (dx, dy) = (tp.x - at.centre[0], tp.y - at.centre[1]);
@@ -585,5 +590,422 @@ fn count_the_ground_rows() {
             g.stops.len(),
             intrusions.len()
         );
+    }
+}
+
+/// Today's lift rows (every tower's stops, their fields in plan axes, as the lobbies stood before item 30.3 turned them)
+/// and NEEDLE's `LiftLobby` rows, dumped from main before the turn.
+const TODAY: &str = "lift_stops_today.json";
+/// The output lattice's half step: a pivot snapped to it moves a lobby's local fields no further.
+const HALF_STEP: f64 = 5e-4;
+/// Angles and unit lengths computed two ways agree this closely.
+const NEAR: f64 = 1e-6;
+/// A quarter turn, degrees.
+const QUARTER: f64 = 90.0;
+/// The street hall's ceiling: the collar's slab's foot (the plan's section 8: the hall from 0 to 88).
+const HALL_CEILING: f64 = 88.0;
+/// The models a core bank stop's shell is in: the street lobby's core, a sky stop's floor.
+const CORE_MODEL: [&str; 2] = ["Lobby", "Core"];
+const SKY_MODEL: [&str; 1] = ["SkyFloor"];
+
+/// Today's dump, read once.
+fn today() -> &'static serde_json::Value {
+    static TODAY_JSON: OnceLock<serde_json::Value> = OnceLock::new();
+    TODAY_JSON.get_or_init(|| read_json(&std::path::Path::new(support::FIXTURES).join(TODAY)))
+}
+
+/// A JSON point.
+fn v3(v: &serde_json::Value) -> Vec3 {
+    let n = |k: usize| v[k].as_f64().unwrap();
+    Vec3::new(n(0), n(1), n(2))
+}
+
+/// The elements whose model path is `path`.
+fn models<'a>(g: &'a Ground, path: &'a [&str]) -> impl Iterator<Item = ElementId> + 'a {
+    g.models
+        .iter()
+        .filter(move |(_, p)| p.as_slice() == path)
+        .map(|(id, _)| *id)
+}
+
+/// The elements whose model ends in `LiftLobby`.
+fn lift_lobbies(g: &Ground) -> Vec<ElementId> {
+    g.models
+        .iter()
+        .filter(|(_, p)| p.last() == Some(&M_LIFT))
+        .map(|(id, _)| *id)
+        .collect()
+}
+
+/// A part's local axes in plan.
+fn axes(part: &PartRow) -> [Vec3; 3] {
+    let [yaw, pitch, roll] = part.angles;
+    Frame::from_row(part.centre, RowAngles { yaw, pitch, roll }).axes()
+}
+
+/// Whether every axis of `part` is plumb or level at a plan angle a whole number of quarter turns from `yaw`.
+fn square_to(part: &PartRow, yaw: f64) -> bool {
+    axes(part).iter().all(|a| {
+        if (a.z.abs() - 1.0).abs() < NEAR {
+            return true;
+        }
+        let off = (a.y.atan2(a.x).to_degrees() - yaw).rem_euclid(QUARTER);
+        a.z.abs() < NEAR && (off < NEAR || QUARTER - off < NEAR)
+    })
+}
+
+/// A part's plan corners.
+fn plan_corners(part: &PartRow) -> Vec<Vec2> {
+    let [u, v, _] = axes(part);
+    let (hu, hv) = (u.plan() * (part.size.x / 2.0), v.plan() * (part.size.y / 2.0));
+    let c = part.centre.plan();
+    vec![c - hu - hv, c + hu - hv, c + hu + hv, c - hu + hv]
+}
+
+/// Whether `p` lies inside `part` (its box), less `inset` on every side.
+fn holds(part: &PartRow, p: Vec3, inset: f64) -> bool {
+    let [yaw, pitch, roll] = part.angles;
+    let q = Frame::from_row(part.centre, RowAngles { yaw, pitch, roll }).point_to_local(p);
+    q.x.abs() < part.size.x / 2.0 - inset
+        && q.y.abs() < part.size.y / 2.0 - inset
+        && q.z.abs() < part.size.z / 2.0 - inset
+}
+
+/// Whether two convex plan polygons overlap by more than `tol` across some separating axis (the axes their edges
+/// give).
+fn overlap(a: &[Vec2], b: &[Vec2], tol: f64) -> bool {
+    for poly in [a, b] {
+        for i in 0..poly.len() {
+            let e = poly[(i + 1) % poly.len()] - poly[i];
+            let Ok(n) = Vec2::new(-e.y, e.x).normalise() else {
+                continue;
+            };
+            let span = |p: &[Vec2]| {
+                p.iter()
+                    .map(|q| q.dot(n))
+                    .fold([f64::INFINITY, f64::NEG_INFINITY], |s, d| [s[0].min(d), s[1].max(d)])
+            };
+            let (sa, sb) = (span(a), span(b));
+            if sa[1] <= sb[0] + tol || sb[1] <= sa[0] + tol {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// Every part of every `LiftLobby` and core shell stands square to its tower: each axis plumb, or level at the
+/// tower's yaw (the site data's, independent of the lobbies' code) plus a whole number of quarter turns.
+#[test]
+fn every_lift_lobby_part_is_square_to_its_tower() {
+    for tower in TowerKey::ALL {
+        let (b, g) = &towers()[&tower];
+        let yaw = b.place.yaw_deg;
+        let mut ids = lift_lobbies(g);
+        ids.extend(models(g, &CORE_MODEL));
+        ids.extend(models(g, &SKY_MODEL));
+        let mut n = 0;
+        for id in ids {
+            for r in &g.out.rows[&id] {
+                assert!(
+                    square_to(&r.part, yaw),
+                    "{tower:?} {id} {:?}: angles {:?}",
+                    r.name,
+                    r.part.angles
+                );
+                n += 1;
+            }
+        }
+        assert!(n > 0, "{tower:?}");
+    }
+}
+
+/// Each lift row's local fields are today's (the lobbies keep their side and middle, only turned), but SKY GATE's core
+/// bank's, which takes the park lobby's new place; a stop is turned by its tower's yaw reduced to (-45, 45], NEEDLE's
+/// not at all.
+#[test]
+fn each_rows_local_fields_are_todays() {
+    for tower in TowerKey::ALL {
+        let (b, g) = &towers()[&tower];
+        let was = today()[tower.key()]["stops"].as_array().unwrap();
+        assert_eq!(was.len(), g.lifts.len(), "{tower:?}");
+        for r in &g.lifts {
+            let s = &r.stop;
+            let off = (s.turn.deg - b.place.yaw_deg).rem_euclid(QUARTER);
+            assert!(
+                off < NEAR || QUARTER - off < NEAR,
+                "{tower:?} {}: turn {}",
+                r.floor,
+                s.turn.deg
+            );
+            assert!(s.turn.deg > -45.0 && s.turn.deg <= 45.0, "{tower:?} {}", r.floor);
+            assert_eq!(s.turn.is_turned(), tower != TowerKey::Needle, "{tower:?} {}", r.floor);
+            if tower == TowerKey::SkyGate && r.wall.is_none() {
+                continue;
+            }
+            let w = was.iter().find(|w| w["floor"] == r.floor).unwrap();
+            for (key, got) in [
+                ("face", s.face),
+                ("inward", s.inward),
+                ("along", s.along),
+                ("door1", s.door1),
+                ("call_panel", s.call_panel),
+                ("directory", s.directory),
+                ("teleport", s.teleport),
+            ] {
+                let d = (got - v3(&w[key])).length();
+                assert!(
+                    d <= HALF_STEP,
+                    "{tower:?} {} {key}: {got:?} is {d} from today's",
+                    r.floor
+                );
+            }
+            for (key, got) in [
+                ("z", s.z),
+                ("pitch", s.pitch),
+                ("depth", s.depth),
+                ("bay_width", s.bay_width),
+            ] {
+                assert_eq!(got, w[key].as_f64().unwrap(), "{tower:?} {} {key}", r.floor);
+            }
+        }
+    }
+}
+
+/// NEEDLE's yaw is a whole number of quarter turns: its lift rows and `LiftLobby` parts are today's, bit for bit.
+#[test]
+fn needles_lift_rows_and_lobbies_are_todays() {
+    let g = ground(TowerKey::Needle);
+    let was = &today()[TowerKey::Needle.key()];
+    for (r, w) in g.lifts.iter().zip(was["stops"].as_array().unwrap()) {
+        assert_eq!(r.floor, w["floor"].as_str().unwrap());
+        assert_eq!(r.path, w["path"].as_str().unwrap());
+        for (got, key) in [
+            (r.stop.face, "face"),
+            (r.stop.door1, "door1"),
+            (r.stop.teleport, "teleport"),
+            (r.stop.call_panel, "call_panel"),
+            (r.stop.directory, "directory"),
+            (r.stop.inward, "inward"),
+        ] {
+            assert_eq!(got, v3(&w[key]), "{} {key}", r.floor);
+        }
+    }
+    let rows: Vec<(ElementId, &seoul_facades::game::GameRow)> = lift_lobbies(g)
+        .into_iter()
+        .flat_map(|id| g.out.rows[&id].iter().map(move |r| (id, r)))
+        .collect();
+    let was = was["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), was.len());
+    for ((id, r), w) in rows.iter().zip(was) {
+        assert_eq!(id.to_string(), w["element"].as_str().unwrap());
+        assert_eq!(r.name, w["name"].as_str());
+        assert_eq!(r.part.finish.to_string(), w["finish"].as_str().unwrap());
+        assert_eq!(r.part.centre, v3(&w["centre"]), "{id} {:?}", r.name);
+        assert_eq!(r.part.size, v3(&w["size"]), "{id} {:?}", r.name);
+        let [yaw, pitch, roll] = r.part.angles;
+        assert_eq!(Vec3::new(yaw, pitch, roll), v3(&w["angles"]), "{id} {:?}", r.name);
+    }
+}
+
+/// A turned row's points, placed by its own turn and pivot (world = pivot + rotate(turn)(local - pivot), worked here),
+/// land on the turned parts: the teleport inside the hall's zone, the call panel on the lift wall's face.
+#[test]
+fn a_turned_rows_points_land_on_its_parts() {
+    for tower in TowerKey::ALL {
+        let g = ground(tower);
+        for r in g.lifts.iter().filter(|r| r.stop.turn.is_turned()) {
+            let (s, c) = r.stop.turn.deg.to_radians().sin_cos();
+            let p = r.stop.turn.pivot;
+            let world = |q: Vec3| {
+                let (x, y) = (q.x - p.x, q.y - p.y);
+                Vec3::new(p.x + x * c - y * s, p.y + x * s + y * c, q.z)
+            };
+            let id = g
+                .models
+                .iter()
+                .find(|(id, path)| {
+                    path.last() == Some(&M_LIFT) && r.path.ends_with(&path.join(".")) && g.out.rows.contains_key(id)
+                })
+                .map(|(id, _)| *id)
+                .unwrap();
+            let rows = &g.out.rows[&id];
+            let zone = rows.iter().find(|q| q.name == Some("LiftHallZone")).unwrap();
+            let tp = world(r.stop.teleport) + Vec3::new(0.0, 0.0, 1.0);
+            assert!(
+                holds(&zone.part, tp, 0.0),
+                "{tower:?} {}: the teleport outside the zone",
+                r.floor
+            );
+            // Just in front of the wall's face, at the panel's height: in the zone; just behind it: in a wall row.
+            let inward = world(r.stop.face + r.stop.inward) - world(r.stop.face);
+            let panel = world(r.stop.call_panel) + Vec3::new(0.0, 0.0, 1.0);
+            assert!(holds(&zone.part, panel + inward * 0.1, 0.0), "{tower:?} {}", r.floor);
+            assert!(
+                rows.iter()
+                    .any(|q| q.name == Some("LobbyWall") && holds(&q.part, panel - inward * 0.1, 0.0)),
+                "{tower:?} {}: no lift wall behind the call panel",
+                r.floor
+            );
+        }
+    }
+}
+
+/// Each core bank stop stands in its core shell, turned with it: the street lobby's (`Lobby.Core`) from the hall's
+/// floor to its ceiling, GUST's and NEEDLE's sky stops' (in `SkyFloor`) from the floor to the storey's head; the shell's
+/// plan outline holds the lobby, and the hall's mouth is open.
+#[test]
+fn each_core_bank_stop_stands_in_its_shell() {
+    let v = game_park_support::values().lobby;
+    for tower in TowerKey::ALL {
+        let g = ground(tower);
+        let mut stops = vec![("Lobby", &CORE_MODEL[..], [0.0, HALL_CEILING])];
+        if tower != TowerKey::SkyGate {
+            let head = g.stops.iter().find(|s| s.floor == "SkyFloor").unwrap().z;
+            stops.push(("SkyFloor", &SKY_MODEL[..], head));
+        }
+        for (floor, model, z) in stops {
+            let shell: Vec<ElementId> = models(g, model).collect();
+            assert_eq!(shell.len(), 1, "{tower:?} {floor}: one shell");
+            let rows = &g.out.rows[&shell[0]];
+            assert!(!rows.is_empty(), "{tower:?} {floor}");
+            let low = rows
+                .iter()
+                .map(|r| r.part.centre.z - r.part.size.z / 2.0)
+                .fold(f64::INFINITY, f64::min);
+            let high = rows
+                .iter()
+                .map(|r| r.part.centre.z + r.part.size.z / 2.0)
+                .fold(f64::NEG_INFINITY, f64::max);
+            assert!(
+                (low - z[0]).abs() < NEAR && (high - z[1]).abs() < NEAR,
+                "{tower:?} {floor}: {low} to {high}"
+            );
+            let outline = crate_hull(rows.iter().flat_map(|r| plan_corners(&r.part)).collect());
+            let row = g.lifts.iter().find(|r| r.floor == floor).unwrap();
+            let lobby = g
+                .models
+                .iter()
+                .find(|(_, p)| p.last() == Some(&M_LIFT) && row.path.ends_with(&p.join(".")))
+                .map(|(id, _)| *id)
+                .unwrap();
+            for r in &g.out.rows[&lobby] {
+                for q in plan_corners(&r.part) {
+                    assert!(
+                        inside_hull(&outline, q),
+                        "{tower:?} {floor}: {:?} outside its shell",
+                        r.name
+                    );
+                }
+            }
+            let s = &row.stop;
+            // The mouth's middle (the face's point is the hall's middle across), a stud over the floor.
+            let mouth = s.world(s.face + s.inward * (v.front_clear + v.core_wall)) + Vec3::new(0.0, 0.0, 1.0);
+            let out = s.world(s.face + s.inward * 2.0) - s.world(s.face + s.inward);
+            for p in [mouth - out * 0.1, mouth + out * 0.1] {
+                assert!(
+                    rows.iter().all(|r| !holds(&r.part, p, 0.0)),
+                    "{tower:?} {floor}: the mouth is shut"
+                );
+            }
+        }
+    }
+}
+
+/// The street lobby and its core keep clear of the heads Below lands (`places`): no part of them overlaps the stair's
+/// opening or the service lift's shaft in plan.
+#[test]
+fn the_street_lobby_and_its_core_keep_clear_of_belows_heads() {
+    for tower in TowerKey::ALL {
+        let g = ground(tower);
+        let h = &places()[&tower];
+        let mut ids: Vec<ElementId> = models(g, &CORE_MODEL).collect();
+        ids.extend(models(g, &["Lobby", M_LIFT]));
+        for id in ids {
+            for r in &g.out.rows[&id] {
+                let foot = plan_corners(&r.part);
+                for (what, poly) in [("stair", &h.stair), ("shaft", &h.shaft)] {
+                    assert!(
+                        !overlap(&foot, &crate_hull(poly.clone()), NEAR),
+                        "{tower:?} {id} {:?} over the {what}",
+                        r.name
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// The convex hull of plan points, counter-clockwise.
+fn crate_hull(points: Vec<Vec2>) -> Vec<Vec2> {
+    let mut p = points;
+    p.sort_by(|a, b| a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)));
+    p.dedup_by(|a, b| (*a - *b).length() < NEAR);
+    if p.len() < 3 {
+        return p;
+    }
+    let mut hull: Vec<Vec2> = Vec::new();
+    for pass in 0..2 {
+        let start = hull.len();
+        let iter: Box<dyn Iterator<Item = &Vec2>> = if pass == 0 {
+            Box::new(p.iter())
+        } else {
+            Box::new(p.iter().rev())
+        };
+        for &q in iter {
+            while hull.len() >= start + 2
+                && (hull[hull.len() - 1] - hull[hull.len() - 2]).cross(q - hull[hull.len() - 2]) <= 0.0
+            {
+                hull.pop();
+            }
+            hull.push(q);
+        }
+        hull.pop();
+    }
+    hull
+}
+
+/// Whether `q` lies in the counter-clockwise convex `hull` (within [`NEAR`]).
+fn inside_hull(hull: &[Vec2], q: Vec2) -> bool {
+    (0..hull.len()).all(|i| {
+        let (a, b) = (hull[i], hull[(i + 1) % hull.len()]);
+        (b - a).cross(q - a) >= -NEAR * (b - a).length()
+    })
+}
+
+/// The run refuses a bank in two frames (`run::lifts::check_banks`): every tower's rows pass, and a copy with one row's
+/// turn changed, or one row's pivot, fails.
+#[test]
+fn a_bank_in_two_frames_is_refused() {
+    use seoul_facades::run::lifts::{LiftFact, LiftHeights, StopNames, check_banks};
+    let heights = LiftHeights {
+        call_panel: 0.0,
+        directory: 0.0,
+    };
+    for tower in TowerKey::ALL {
+        let g = ground(tower);
+        let facts: Vec<LiftFact> = g
+            .lifts
+            .iter()
+            .map(|r| {
+                let names = StopNames {
+                    floor: r.floor,
+                    wall: r.wall,
+                    storey: r.storey,
+                    path: &r.path,
+                };
+                LiftFact::of(names, &r.stop, &heights).unwrap()
+            })
+            .collect();
+        check_banks(&facts).unwrap();
+        let mut turned = facts.clone();
+        let last = turned.len() - 1;
+        turned[last].turn = Some(turned[last].turn.unwrap_or(0.0) + 1.0);
+        assert!(check_banks(&turned).is_err(), "{tower:?}: a turn apart");
+        if tower != TowerKey::Needle {
+            let mut moved = facts.clone();
+            moved[last].pivot = moved[last].pivot.map(|[x, y]| [x + 1.0, y]);
+            assert!(check_banks(&moved).is_err(), "{tower:?}: a pivot apart");
+        }
     }
 }

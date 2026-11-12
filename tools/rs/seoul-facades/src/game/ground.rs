@@ -7,10 +7,11 @@
 //! - [`hall`]: the lobby hall inside block 0's glass, fresh and minimal: its floor at the street (open over the
 //!   below-street heads and round the lift shafts) under the collar's slab, the core bank's `LiftLobby` and the heads'
 //!   guard and shaft walls under `Lobby.Heads`.
-//! - [`stops`]: every stop's `LiftLobby`, the house lift lobby L5 ported ([`crate::game::park::lobby`], shared): the
-//!   hall's, the sky stops' (GUST's junction, inside its warm prism lowered hollow; NEEDLE's first crown tier) and
-//!   SKY GATE's six leg terraces and its legs' park stops ([`legs`]), every lift row G5's banks read ([`LiftRow`]) and
-//!   each stop's reserved volume ([`StopVolume`]).
+//! - [`stops`]: every stop's `LiftLobby`, the house lift lobby L5 ported ([`crate::game::park::lobby`], shared), laid
+//!   locally and turned square to its tower: the hall's, the sky stops' (GUST's junction, inside its warm prism lowered
+//!   hollow; NEEDLE's first crown tier), each of these in its core shell, and SKY GATE's six leg terraces and its legs'
+//!   park stops ([`legs`]); every lift row G5's banks read ([`LiftRow`]) and each stop's reserved volume
+//!   ([`StopVolume`]).
 //! - [`check`]: the walk and guard flood and the study-solid intrusion test the tests run, and the predicates that pick
 //!   the study prisms the ground level replaces ([`check::is_plinth`], [`check::is_junction_glow`]).
 //! - [`places`]: the places kept from today's towers as values (the heads Below lands, the street entrance's side),
@@ -55,7 +56,7 @@ use places::Places;
 pub const M_LOBBY: &str = "Lobby";
 /// The hall's floor and ceiling.
 pub const M_SHELL: &str = "Shell";
-/// The board-formed core (`M_CORE`).
+/// The street lobby's core: the house's core walls round its `LiftLobby` (`M_CORE`).
 pub const M_CORE: &str = "Core";
 /// A stop's lift hall, the model a lift row's path names (`M_LIFT`).
 pub const M_LIFT: &str = "LiftLobby";

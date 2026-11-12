@@ -1,6 +1,7 @@
 //! The lobby hall (the plan's section 8 items 1 and 7), fresh and minimal: inside block 0's glass a floor at the street
 //! (open over the below-street heads and round the lift shafts), under the collar's slab, which is its ceiling; the core
-//! bank's `LiftLobby` (the house lift lobby, [`super::stops::lay_lobby`]); and the heads Below lands in the hall,
+//! bank's `LiftLobby` (the house lift lobby, [`super::stops::lay_lobby`]) in its core, the house's core walls round it
+//! from the floor to the slab, open at its mouth (`Lobby.Core`, [`super::stops::core`]); and the heads Below lands in the hall,
 //! under `Lobby.Heads` at today's places ([`super::places`]): a guard round the stair's opening but over the edge it
 //! arrives at, and the service lift's shaft walled to the slab but for its door. Today's places reach past the study's
 //! junction-bay glass, so each heads wall stops at the glass ([`Pane`]): its footprint is cut at the back of the glass's
@@ -12,8 +13,8 @@ use super::band::{Entrance, PROUD, collar_site};
 use super::check::STEP;
 use super::geo::{self, slab, subtract, upright};
 use super::places::Places;
-use super::stops::{self, LOBBY, Stop};
-use super::{Acc, Ctx, M_HEADS, M_LIFT, M_LOBBY, M_SHELL, SOLID, Walk};
+use super::stops::{self, F_CORE, LOBBY, Place, Stop};
+use super::{Acc, Ctx, M_CORE, M_HEADS, M_LIFT, M_LOBBY, M_SHELL, SOLID, Walk};
 use crate::Result;
 use crate::game::fitout;
 use crate::lower::limits::{EPS, PANEL_DEPTH};
@@ -264,16 +265,16 @@ fn heads(ctx: &Ctx, acc: &mut Acc, h: &Places, floor_t: f64) -> Result<()> {
     Ok(())
 }
 
-/// Builds the hall: the core bank's lobby at `core` and its lift row, the heads `h`, the floor round them, and the
-/// walks in from the street: the primary route from the entrance through the street lobby package's waypoints
-/// ([`fitout::hall_via`], the tower's study frame, on the hall's floor) to the stand before the lift hall's mouth, one
-/// walk per leg (the straight line with none), then on to the lift.
-pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, core: (f64, Vec2), h: &Places) -> Result<()> {
+/// Builds the hall: the core bank's lobby at `core` and its lift row, the heads `h`, the floor round them, the lobby's
+/// core, and the walks in from the street: the primary route from the entrance through the street lobby package's
+/// waypoints ([`fitout::hall_via`], the tower's study frame, on the hall's floor) to the stand before the lift hall's
+/// mouth, one walk per leg (the straight line with none), then on to the lift.
+pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, core: Place, h: &Places) -> Result<()> {
     let site = collar_site(ctx.tower);
     let floor_t = ctx.lobby.car_slab;
     let lift = ctx.id(ElementKind::Lobby, B_HALL, F_LIFT);
     acc.model(lift, &[M_LOBBY, M_LIFT]);
-    let laid = stops::lay_lobby(ctx, acc, lift, stops::frame(ctx, core.0, core.1), 0.0, (site, false))?;
+    let laid = stops::lay_lobby(ctx, acc, lift, stops::turned(ctx, core), 0.0, (site, false))?;
     let stop = Stop {
         floor: LOBBY,
         wall: None,
@@ -318,12 +319,14 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, core: (f64, Vec2),
             width: PRIMARY,
         });
     }
-    let tp = laid.stop.teleport;
+    let tp = laid.teleport();
     acc.g.walks.push(Walk {
         name: WALK_LIFT,
         from: stand.at_z(0.0),
         to: Vec3::new(tp.x, tp.y, 0.0),
         width: AISLE,
     });
-    Ok(())
+    let walls = ctx.id(ElementKind::Lobby, B_HALL, F_CORE);
+    acc.model(walls, &[M_LOBBY, M_CORE]);
+    stops::core(ctx, acc, walls, &laid, [0.0, SLAB_FOOT], site)
 }
