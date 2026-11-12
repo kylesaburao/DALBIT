@@ -907,9 +907,10 @@ test("nothing empty is drawn: the chat window and key row are regions with no su
 		local over = MixPanelNames.deck(id, DeckPart.Overview)
 		expect(MixPanelPieces.surface(over, Kind.Graphic) == MixPanelPieces.Surface.Clear, `{over} has a plate`)
 	end
+	-- BC-DJ-7: the phase meter is its two rows of cells, with no well behind them (the Main board)
 	expect(
-		MixPanelPieces.surface(Element.PhaseMeter, Kind.Graphic) == MixPanelPieces.Surface.Well,
-		"the phase meter is not a well"
+		MixPanelPieces.surface(Element.PhaseMeter, Kind.Graphic) == MixPanelPieces.Surface.Clear,
+		"the phase meter sits in a well"
 	)
 	-- BC-DJ-1: the tab track is HudTracks' track (the Tablet board's 6% fill and 10% line), not a solid plate
 	expect(
