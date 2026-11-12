@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The Below's structural locks (docs/ops/gates.md "Structural lock"; brief 60's lock pass, the director's call): every
 part below the stadium is locked (seoul_rows.FLAG_STRUCTURAL, so Studio's viewport never selects it, while scripts still
-move it), except the editable finishes: the parts that give light and planting. Python 3, stdlib only.
+move it), except the editable finishes: the parts that give light. Planting locks too. Python 3, stdlib only.
 
 What it owns
 - The flag sets the fit-out modules write (each a set of seoul_rows.FLAGS letters):
@@ -9,8 +9,8 @@ What it owns
   collision, no shadow, locked), LIT (a part that gives light: no collision, no shadow, editable) and LIT_DECOR (a part
   that gives light and casts its shadow: no collision, editable).
 - The flag table: required_flags(finish, carries_light). A part's required flags are LOCKED, or none when its finish is
-  one of EDITABLE_FINISHES (LIT_ENTRIES, the Neon Kit.Palette entries: lines, lenses and exit signs that glow;
-  PLANTING_ENTRIES: lawn, bark and foliage) or it carries a light or emitter (a screen's Panel light, a lens's spot).
+  one of EDITABLE_FINISHES (LIT_ENTRIES, the Neon Kit.Palette entries: lines, lenses and exit signs that glow) or it
+  carries a light or emitter (a screen's Panel light, a lens's spot).
   A sign plate's lettering is a SurfaceGui, not light, so a plate is locked; a sign that glows is ExitGreen.
 - Writer, the section's one writer (seoul_below_fitout.build wraps ctx.rows() in it): every part every fit-out module
   writes passes its check (the "local check" of docs/ops/rules.md "Construction architecture"):
@@ -44,10 +44,9 @@ LIT = FLAG_DECOR + FLAG_NO_SHADOW
 LIT_DECOR = FLAG_DECOR
 NONE = ""
 
-# The Neon Kit.Palette entries (studio/services/ReplicatedStorage/DalbitShared/KitPalette.luau) and the planting ones.
+# The Neon Kit.Palette entries (studio/services/ReplicatedStorage/DalbitShared/KitPalette.luau).
 LIT_ENTRIES = ("Glow", "Ember", "LedWhite", "ExitGreen", "BlueLed", "LaserRed", "UvViolet")
-PLANTING_ENTRIES = ("Lawn", "Bark", "Foliage")
-EDITABLE_FINISHES = frozenset(FINISH_PALETTE + e for e in LIT_ENTRIES + PLANTING_ENTRIES)
+EDITABLE_FINISHES = frozenset(FINISH_PALETTE + e for e in LIT_ENTRIES)
 
 # The flag table: a part's kind -> the flags it carries at least.
 KIND_PART, KIND_EDITABLE, KIND_LIGHT_HOST = "part", "editable", "light host"

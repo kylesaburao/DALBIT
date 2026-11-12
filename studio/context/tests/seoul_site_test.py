@@ -366,7 +366,8 @@ def refused(write):
 def test_locks(tables):
     """Catches a part written without its family's required flags (seoul_landscape_base.FAMILY_FLAGS, docs/ops/gates.md
     "Structural lock"): Out refuses an unlocked part in every family, a decor-only one, one in a family Fam doesn't
-    name and an unlocked door leaf, writing none of them, and writes a locked part, a locked leaf and a light
+    name, an unlocked door leaf and an unlocked lawn part (planting locks: only light stays editable), writing none
+    of them, and writes a locked part, a locked leaf and a light
     (EDITABLE_FINISHES) part without the lock. On the real section's tables: every row is locked but those in an
     editable finish."""
     rows = base.ROWS
@@ -380,6 +381,8 @@ def test_locks(tables):
     check(refused(lambda: o.box(UNIT, 0, 1, base.F_SLAB, UNKNOWN_FAMILY, 0)), "a part of an unknown family is refused")
     check(refused(lambda: o.leaf(gate, 0, 0, 0, 1, 1, 1, base.F_BRONZE, 0, flags="")),
           "an unlocked door leaf is refused")
+    check(refused(lambda: o.box(UNIT, 0, 1, base.F_LAWN, base.Fam.LAWN, 0, flags="")),
+          "an unlocked lawn part is refused (planting locks)")
     check(o.w.count() == 0, f"a refused part is never written ({o.w.count()} written)")
     o.box(UNIT, 0, 1, base.F_SLAB, base.Fam.PLAZA_SLABS, 0)
     o.leaf(gate, 0, 0, 0, 1, 1, 1, base.F_BRONZE, 0)

@@ -11,9 +11,9 @@ What it builds, with the lawn's top at z (the caller stands the stone's foot, z 
   guard's height with the lawn;
 - the lawn (LAWN, structural) on the stone, LAWN_INSET in from each of the stone's edges (the stone's rim shows round
   it), LAWN_H thick, from z - LAWN_H to z;
-- the shrubs (FOLIAGE, decor), SHRUB_W square and SHRUB_H tall, standing on the lawn in rows, SHRUBS evenly along
-  each row at (i + 1/2) / SHRUBS: a solid bed has one row through the lawn's centroid along the outline's longest
-  side, as far as the lawn reaches with each shrub's corners inside it; a ring has a row along each side of its
+- the shrubs (FOLIAGE, decor and structural), SHRUB_W square and SHRUB_H tall, standing on the lawn in rows, SHRUBS
+  evenly along each row at (i + 1/2) / SHRUBS: a solid bed has one row through the lawn's centroid along the outline's
+  longest side, as far as the lawn reaches with each shrub's corners inside it; a ring has a row along each side of its
   middle line (the outline inset by depth / 2), turned with that side.
 The bed: a ring `depth` wide in from the outline when the outline inset by depth keeps every side (each at least
 MIN_SIZE and running its own way); the whole outline when depth reaches half the outline's least width (its
@@ -45,7 +45,7 @@ ROLE_STONE = "planter_stone"
 ROLE_LAWN = "planter_lawn"
 ROLE_SHRUB = "planter_shrub"
 SOLID = SR.FLAG_STRUCTURAL
-DECOR = SR.FLAG_DECOR
+SHRUB = SR.FLAG_DECOR + SR.FLAG_STRUCTURAL   # a shrub: no collision, locked as planting is
 HALF = 0.5
 EPS = TL.EPS                   # studs: geometry agreement (seoul_towers_layout's)
 
@@ -208,5 +208,5 @@ def planter(sink: SK.Sink, outline: F.Outline, z: float, *, depth: float) -> lis
     shrub = sink.meta(ROLE_SHRUB, ROLE_SHRUB)
     for (x, y), turn in spots:
         out.append(sink.box(V.PIECE_PLANTER, x, y, top + V.SHRUB_H * HALF, V.SHRUB_W, V.SHRUB_W, V.SHRUB_H, turn,
-                            finish=V.FOLIAGE, meta=shrub, flags=DECOR))
+                            finish=V.FOLIAGE, meta=shrub, flags=SHRUB))
     return out

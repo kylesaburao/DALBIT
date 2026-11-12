@@ -82,8 +82,9 @@ def _refused(write) -> bool:
 
 def check_flags():
     """Catches a piece writing a part without the flags its kind requires (seoul_towerkit_values.PIECE_FLAGS): every
-    piece but the lattice refuses an unlocked part, the lattice a part not both decor and structural; light and
-    planting finishes (EDITABLE_FINISHES) need none; the table names every piece."""
+    piece but the lattice refuses an unlocked part, the lattice a part not both decor and structural; planting (a
+    decor-only FOLIAGE shrub or LAWN on the planter) is refused as any part is, so it can't stay selectable; light
+    finishes (EDITABLE_FINISHES) need none; the table names every piece."""
     rows, sink, _ = fresh()
     m = sink.meta(V.PIECE_BAND, COMPONENT)
     refused = [p for p in V.PIECES if _refused(lambda p=p: sink.box(p, 0, 0, 0, SIZE, SIZE, SIZE, finish=V.STONE,
@@ -93,6 +94,10 @@ def check_flags():
                                              meta=m, flags=SR.FLAG_DECOR))
     ok = ok and _refused(lambda: sink.triangle(V.PIECE_COLLAR, (0, 0, 0), (10, 0, 0), (3, 7, 0), SIZE,
                                                finish=V.GLASS, meta=m, flags=SR.FLAG_DECOR))
+    planting = [f for f in (V.FOLIAGE, V.LAWN)
+                if _refused(lambda f=f: sink.box(V.PIECE_PLANTER, 0, 0, 0, SIZE, SIZE, SIZE, finish=f, meta=m,
+                                                 flags=SR.FLAG_DECOR))]
+    ok = ok and len(planting) == 2
     ok = ok and rows.count() == 0
     sink.member(V.PIECE_LATTICE, (0, 0, 0), (5, 0, 0), SIZE, SIZE, finish=V.BRONZE, meta=m, flags=V.FACADE_TRIM)
     for finish in V.EDITABLE_FINISHES:
@@ -100,7 +105,8 @@ def check_flags():
                  flags=SR.FLAG_DECOR + SR.FLAG_NO_SHADOW)
     ok = ok and rows.count() == 1 + len(V.EDITABLE_FINISHES)
     return ok, (f"every piece refuses an unlocked part ({len(refused)} of {len(V.PIECES)}), the lattice a decor-only "
-                f"one; locked parts and light or planting finishes written ({rows.count()})")
+                f"one, the planter unlocked planting ({len(planting)} of 2); locked parts and light finishes written "
+                f"({rows.count()})")
 
 
 def main():

@@ -10,11 +10,11 @@
 --     bench, bollard, bin, planter), facing yaw (Kit.yaw's convention) where it has a front, at world height
 --     plan.Root.z + z, into a scratch model, then moved whole into the pieces' chunk models (SeoulParts.chunker:
 --     SeoulNames.Site.PiecesModel, at most plan.Root.chunk parts each, a yield after each), which are Atomic.
--- The locks (docs/ops/gates.md "Structural lock"; StreetKit leaves them to its caller): each kind's SPEC entry says
--- whether it locks. A locking kind's parts go through Kit.structural as the piece is built, but those that give light
--- (a Light on them, or a light finish: StreetKit.Finish.Glow) or are planting (StreetKit.Finish.Foliage), which stay
--- editable: the grate, bench, bollard and bin lock whole, the lamp all but its lens, the planter all but its shrubs.
--- The tree is planting and stays editable whole. A kind without a SPEC entry has no constructor and errors as below.
+-- The locks (docs/ops/gates.md "Structural lock"; StreetKit leaves them to its caller): every piece's parts go through
+-- Kit.structural as the piece is built, but those that give light (a Light on them, or a light finish:
+-- StreetKit.Finish.Glow), which stay editable. Planting locks too: the tree and the planter (its shrubs with it) lock
+-- whole, as the grate, bench, bollard and bin do; the lamp all but its lens. A kind without a SPEC entry has no
+-- constructor and errors as below.
 -- Every Pieces row is checked before any is built: a row that isn't a list of numbers, a kind index that names no
 -- PieceKinds entry or a kind StreetKit has no constructor for errors whole, naming SeoulSite and the row, building no
 -- piece (as SeoulRows errors on a bad part row). Types: Piece (a decoded row).
@@ -29,17 +29,16 @@ type SeoulKit = SeoulParts.SeoulKit
 
 export type Piece = { kind: string, x: number, y: number, z: number, yaw: number, seed: number }
 
+-- a kind's constructor
 type Builder = (m: Model, p: Piece, z: number) -> ()
--- a kind's constructor and whether its parts lock (the header's locks)
-type Spec = { build: Builder, locked: boolean }
 
 local N = SeoulNames.Site
 local K, C = N.Piece, N.PieceColumns
 local F = StreetKit.Finish
 local PART_CLASS = "BasePart" -- the class every part is a kind of
 local LIGHT_CLASS = "Light" -- the class every light (PointLight, SpotLight, SurfaceLight) is a kind of
--- the finishes of parts that give light or are planting: editable in a locking kind
-local EDITABLE_FINISHES = { F.Glow, F.Foliage }
+-- the finishes of parts that give light: editable in any piece
+local EDITABLE_FINISHES = { F.Glow }
 
 local SeoulSite = {}
 
@@ -49,50 +48,29 @@ local function facing(yaw: number): { number }
 	return { math.cos(a), math.sin(a) }
 end
 
--- each kind's StreetKit constructor and lock
-local SPEC: { [string]: Spec } = {
-	[K.Tree] = {
-		locked = false, -- planting
-		build = function(m, p, z)
-			StreetKit.tree(m, p.x, p.y, z, p.seed)
-		end,
-	},
-	[K.Grate] = {
-		locked = true,
-		build = function(m, p, z)
-			StreetKit.grate(m, p.x, p.y, z)
-		end,
-	},
-	[K.Lamp] = {
-		locked = true,
-		build = function(m, p, z)
-			StreetKit.lamp(m, p.x, p.y, z, facing(p.yaw))
-		end,
-	},
-	[K.Bench] = {
-		locked = true,
-		build = function(m, p, z)
-			StreetKit.bench(m, p.x, p.y, z, facing(p.yaw))
-		end,
-	},
-	[K.Bollard] = {
-		locked = true,
-		build = function(m, p, z)
-			StreetKit.bollard(m, p.x, p.y, z)
-		end,
-	},
-	[K.Bin] = {
-		locked = true,
-		build = function(m, p, z)
-			StreetKit.bin(m, p.x, p.y, z)
-		end,
-	},
-	[K.Planter] = {
-		locked = true,
-		build = function(m, p, z)
-			StreetKit.planter(m, p.x, p.y, z, facing(p.yaw), Random.new(p.seed))
-		end,
-	},
+-- each kind's StreetKit constructor
+local SPEC: { [string]: Builder } = {
+	[K.Tree] = function(m, p, z)
+		StreetKit.tree(m, p.x, p.y, z, p.seed)
+	end,
+	[K.Grate] = function(m, p, z)
+		StreetKit.grate(m, p.x, p.y, z)
+	end,
+	[K.Lamp] = function(m, p, z)
+		StreetKit.lamp(m, p.x, p.y, z, facing(p.yaw))
+	end,
+	[K.Bench] = function(m, p, z)
+		StreetKit.bench(m, p.x, p.y, z, facing(p.yaw))
+	end,
+	[K.Bollard] = function(m, p, z)
+		StreetKit.bollard(m, p.x, p.y, z)
+	end,
+	[K.Bin] = function(m, p, z)
+		StreetKit.bin(m, p.x, p.y, z)
+	end,
+	[K.Planter] = function(m, p, z)
+		StreetKit.planter(m, p.x, p.y, z, facing(p.yaw), Random.new(p.seed))
+	end,
 }
 
 local function fail(where: string, why: string): never
@@ -175,7 +153,7 @@ local function partCount(m: Instance): number
 	return n
 end
 
--- whether a part gives light (a Light on it, or a light finish) or is planting: editable in a locking kind
+-- whether a part gives light (a Light on it, or a light finish): editable in any piece
 local function isEditable(p: BasePart): boolean
 	for _, c in p:GetChildren() do
 		if c:IsA(LIGHT_CLASS) then
@@ -190,7 +168,7 @@ local function isEditable(p: BasePart): boolean
 	return false
 end
 
--- a locking kind's parts but the editable ones through Kit.structural
+-- a piece's parts but the editable ones through Kit.structural
 local function lockPiece(kit: SeoulKit, scratch: Model)
 	for _, d in scratch:GetDescendants() do
 		if d:IsA(PART_CLASS) and not isEditable(d :: BasePart) then
@@ -199,18 +177,15 @@ local function lockPiece(kit: SeoulKit, scratch: Model)
 	end
 end
 
--- Each piece through its constructor into a scratch model, locked by its kind, then its parts into the pieces' chunks.
+-- Each piece through its constructor into a scratch model, locked, then its parts into the pieces' chunks.
 local function buildPieces(sectionModel: Model, plan: SeoulPlan, kit: SeoulKit, pieces: { Piece })
 	local chunks = SeoulParts.chunker(kit, plan, sectionModel, N.PiecesModel, false)
 	local gz = plan.Root.z
 	for _, p in pieces do
 		local scratch = Instance.new("Model")
 		scratch.Name = N.PieceScratch
-		local spec = SPEC[p.kind]
-		spec.build(scratch, p, gz + p.z)
-		if spec.locked then
-			lockPiece(kit, scratch)
-		end
+		SPEC[p.kind](scratch, p, gz + p.z)
+		lockPiece(kit, scratch)
 		local chunk = chunks.take(partCount(scratch))
 		for _, child in scratch:GetChildren() do
 			child.Parent = chunk

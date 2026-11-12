@@ -90,8 +90,7 @@ class Fam:
 
 FAMILIES = tuple(v for k, v in vars(Fam).items() if not k.startswith("_"))
 # The locks (docs/ops/gates.md "Structural lock"): every family's parts are locked; a part that gives light stays
-# editable. The site's planting (the trees, the planters' shrubs) is its Pieces, which SeoulSite builds and leaves
-# editable; its lawn is ground, walked on, and locked as paving is.
+# editable. Planting locks too: the lawn here, and the trees and the planters' shrubs, the Pieces SeoulSite builds.
 LOCKED = FLAG_S
 FAMILY_FLAGS = MappingProxyType({fam: LOCKED for fam in FAMILIES})
 EDITABLE_FINISHES = (F_GLOW,)        # light: editable in any family
