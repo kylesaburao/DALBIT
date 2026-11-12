@@ -19,7 +19,8 @@
 --             over the bottom safe inset.
 --   Modes:    full when the screen is fullMinWidth (MixPanelFit: the panel, the margin and the rail kept clear) by
 --             MixConfig.Input.TabsBelowHeight or more (item 129): the Main board at clamp(height / ReferenceHeight, 1,
---             MaxScale) and never wider than the room left of the rail, anchored bottom left, with the hall chat window
+--             MaxScale) and never wider, with its left, than the room left of the rail, anchored bottom left
+--             MixPanelConfig.Full.Left in at its scale, with the hall chat window
 --             and the key hint row kept clear above it (Kind.Region rects, not drawn). Under either size the DECK A, MIXER
 --             and DECK B tabs: the Tablet board's 750 px wide panel at max(1, min(room / 750, (height - chat top and gap) /
 --             325, MaxScale)), centred at the bottom in MixPanelFit.tabsRoom's room (left of the rail, or on a phone the
@@ -59,14 +60,15 @@ local function computeFull(input: Input): Result
 	local ctx = newCtx(d, input.kind == InputKind.Touch, input.listDeck)
 	ctx.pickerOpen = input.pickerOpen == true
 	local height = buildFull(ctx)
+	local full = MixPanelConfig.Full
 	local scale = math.clamp(view.h / d.ReferenceHeight, 1, d.MaxScale)
-	scale =
-		math.min(scale, (view.w - fullMinWidth(d, input.rail) + MixPanelConfig.Full.Width) / MixPanelConfig.Full.Width)
+	-- the panel and its left scale together and stay clear of the rail (the Metrics board's (W - 48) / 1152 cap)
+	scale = math.min(scale, (view.w - MixPanelFit.clear(d, input.rail)) / (full.Left + full.Width))
 	if input.moreOpen then
 		addMoreMenu(ctx)
 	end
 	local origin = {
-		x = MixPanelConfig.Full.Left,
+		x = full.Left * scale,
 		y = view.h - MixPanelFit.bottom(d, input.safe) - height * scale,
 	}
 	local result = finish(ctx, input, Mode.Full, scale, origin)
