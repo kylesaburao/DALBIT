@@ -45,7 +45,9 @@ cap, whichever comes first; what is still open at the cap goes to the user as a 
     a SealRed ring, each with its own focus ring; one PRIMARY per view;
   - consistency with the other house panels (the same words, controls and patterns for the same jobs);
   - readable contrast (4.5:1 for text on its real background), and nothing conveyed by colour alone;
-  - scannability: short labels and numbers, and no wall of text;
+  - scannability: short labels and numbers, and no wall of text; no explanatory or consequence hint lines in game
+    text (the user, 2026-11-11: "stop with the LLM fluff text \"MISS IT: BACK OF DJ LINE\""): a screen shows state,
+    names, numbers and actions; rules the build needs go in board annotations;
   - no wasted space (the user, 2026-11-11, on the MOON EVENTS and GOALS boards: "wasted space", "more wasted space and
     unusually wide layout of content"): a panel sizes to its content, or its content earns the room; no large empty
     areas under sparse content; a label and its value sit close (cap a row's width so the eye doesn't travel across an
