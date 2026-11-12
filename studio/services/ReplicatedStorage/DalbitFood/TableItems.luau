@@ -27,7 +27,9 @@
 --                                                           (each entry by its own Pivot and floor; TableDetail)
 --   TableItems.floorOf(position) -> floor key?              the Kit.Lifts floor nearest the position's height
 --   TableItems.pivot(x, y, z, yaw) -> CFrame                a plan point and yaw as a Pivot (FoodModels' foot)
---   TableItems.planOf(pivot) -> x, y, z, yaw                a Pivot as the plan point and yaw the constructors take
+--   TableItems.planOf(pivot, frame?) -> x, y, z, yaw        a Pivot as the plan point and yaw the constructors take
+--                                                           (planPoint and planBearing in the frame, Kit.Building's
+--                                                           when nil)
 -- The spots (phase 6b3, contract C1; ReplicatedStorage.DalbitFood.Spots holds the rules and the attribute names): one
 -- Configuration per spot under Workspace.DalbitFood/<Kit.Food.Hand.SpotsFolder>/<key>/<spotId> carrying Spots.ATTR (Kind,
 -- Pivot, Size, Capacity, Class) and, for a diner's spot, an ObjectValue child Spots.ATTR.Seat; the Spots/<key> folder
@@ -42,9 +44,14 @@
 --   TableItems.seatSpot(seat, kind) -> spotId?, key?        the diner's spot of that kind (Plate, Drink, Rest)
 -- Pure (no Roblox API, the offline tests drive them):
 --   TableItems.nearestFloor(floors, y0, height) -> key?     floors { [key] = { z } } (plan heights over the datum y0)
+--   TableItems.planPoint(p, frame) -> x, y, z               a world point's plate point in a BuildingFrame.Frame
+--   TableItems.planBearing(v, frame) -> degrees             a world direction's plate bearing (Kit.yaw's convention)
+--   TableItems.planDirection(v, frame) -> dx, dy            a world direction's plate direction (its x and y)
+-- (p and v: anything with X, Y and Z; the conversions are DalbitShared.BuildingFrame's)
 -- Kit (ReplicatedStorage.DalbitShared.Kit) is read when first needed, so the pure parts load without a game.
 -- ModuleScript at ReplicatedStorage.DalbitFood.TableItems. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/TableItems.luau in the project folder.
+local BuildingFrame = require("../DalbitShared/BuildingFrame")
 local Spots = require("./Spots")
 
 local TableItems = {}
@@ -54,6 +61,7 @@ local SA = Spots.ATTR
 -- only real problems
 type Inst = any
 type Value = any -- a CFrame or a Vector3
+type Frame = BuildingFrame.Frame
 
 -- the value that clears an attribute in set (a table cannot hold nil)
 TableItems.NONE = table.freeze({})
@@ -74,6 +82,20 @@ function TableItems.nearestFloor(floors: { [string]: { z: number } }, y0: number
 		end
 	end
 	return best
+end
+
+function TableItems.planPoint(p: Value, frame: Frame): (number, number, number)
+	return BuildingFrame.worldToPlate(frame, p.X, p.Y, p.Z)
+end
+
+-- the world bearing (Kit.yaw's convention) less the frame's yaw: the identity frame gives the world bearing exactly
+function TableItems.planBearing(v: Value, frame: Frame): number
+	return BuildingFrame.worldYawToPlate(frame, math.deg(math.atan2(-v.Z, v.X)))
+end
+
+function TableItems.planDirection(v: Value, frame: Frame): (number, number)
+	local dx, dy = BuildingFrame.worldVectorToPlate(frame, v.X, v.Y, v.Z)
+	return dx, dy
 end
 
 -- ---------------------------------------------------------------- the game's
@@ -219,9 +241,10 @@ function TableItems.pivot(x: number, y: number, z: number, yaw: number): Value
 	return CFrame.new(K.world(x, y, z)) * K.yaw(yaw)
 end
 
-function TableItems.planOf(pivot: Value): (number, number, number, number)
-	local p, x = pivot.Position, pivot.XVector
-	return p.X, -p.Z, p.Y - Kit().Y0, math.deg(math.atan2(-x.Z, x.X))
+function TableItems.planOf(pivot: Value, frame: Frame?): (number, number, number, number)
+	local f: Frame = if frame ~= nil then frame else Kit().Building
+	local x, y, z = TableItems.planPoint(pivot.Position, f)
+	return x, y, z, TableItems.planBearing(pivot.XVector, f)
 end
 
 -- ---------------------------------------------------------------- spots (C1)

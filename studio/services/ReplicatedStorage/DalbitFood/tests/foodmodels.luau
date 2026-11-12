@@ -18,13 +18,14 @@ local function check(ok: boolean, label: string)
 	end
 end
 
--- ReplicatedStorage.DalbitShared (the client's Kit and Build) and ReplicatedStorage.DalbitFood (every DalbitFood source
--- the driver passed), as the tablet facing check sets them up
+-- ReplicatedStorage.DalbitShared (the client's Kit, BuildingFrame, which TableItems requires, and Build) and
+-- ReplicatedStorage.DalbitFood (every DalbitFood source the driver passed), as the tablet facing check sets them up
 local rs = methods.GetService(game, "ReplicatedStorage")
 local shared = new("Folder")
 shared.Name = "DalbitShared"
 shared.Parent = rs
 table.insert(rawget(shared, "__children"), methods.FindFirstChild(kit, "Kit"))
+table.insert(rawget(shared, "__children"), methods.FindFirstChild(kit, "BuildingFrame"))
 table.insert(rawget(shared, "__children"), build)
 local food = new("Folder")
 food.Name = "DalbitFood"

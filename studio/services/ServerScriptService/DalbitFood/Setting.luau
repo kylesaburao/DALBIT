@@ -422,9 +422,10 @@ local function settingsFolder(key: string): Instance
 end
 
 -- ---------------------------------------------------------------- the layout
--- a world direction's plan bearing (degrees), as Kit.yaw takes it
+-- a world direction's plan bearing (degrees) on the Building, as Kit.yaw takes it
 local function bearing(v: Vector3): number
-	return math.deg(math.atan2(-v.Z, v.X))
+	local m = M()
+	return m.TableItems.planBearing(v, m.Kit.Building)
 end
 
 -- rays that skip the food folder, the diners, the NPCs and the table's empty setting but its table number (the layout's
@@ -916,7 +917,8 @@ local function counterNumbersOf(key: string): { [any]: number }
 	for _, k in m.Tables.all() do
 		if CounterSeats.isCounter(k, prefix) then
 			for _, seat in m.Tables.seatsOf(k) do
-				table.insert(seats, { seat = seat, x = seat.Position.X, y = -seat.Position.Z })
+				local x, y = m.TableItems.planPoint(seat.Position, m.Kit.Building)
+				table.insert(seats, { seat = seat, x = x, y = y })
 			end
 		end
 	end
@@ -941,7 +943,8 @@ local function numbersOf(s: State, key: string): { [any]: number }
 	local plane = m.Tables.plane(key)
 	local seats, from = {}, nil
 	for _, seat in m.Tables.seatsOf(key) do
-		local p = { seat, seat.Position.X, -seat.Position.Z }
+		local x, y = m.TableItems.planPoint(seat.Position, m.Kit.Building)
+		local p = { seat, x, y }
 		table.insert(seats, p)
 		if not from or p[3] > from[2] then
 			from = { p[2], p[3] }
@@ -949,10 +952,11 @@ local function numbersOf(s: State, key: string): { [any]: number }
 	end
 	local plate = numberPlate(s)
 	if plate then
-		from = { plate.Position.X, -plate.Position.Z }
+		local x, y = m.TableItems.planPoint(plate.Position, m.Kit.Building)
+		from = { x, y }
 	end
-	local c = (plane :: CFrame).Position
-	s.numbers = if from then m.PlaceRules.number(seats, { c.X, -c.Z }, from) else {}
+	local cx, cy = m.TableItems.planPoint((plane :: CFrame).Position, m.Kit.Building)
+	s.numbers = if from then m.PlaceRules.number(seats, { cx, cy }, from) else {}
 	return s.numbers :: { [any]: number }
 end
 
@@ -1741,7 +1745,9 @@ function Setting.spot(key: string, r: number): (number, number, number, number)
 		s.ring += 1
 		v = centre + Vector3.new(math.cos(a), 0, -math.sin(a)) * ringR
 	end
-	return v.X, -v.Z, top - m.Kit.Y0, bearing(v - centre)
+	-- top itself, not v.Y (a Vector3 holds it to float32)
+	local x, y, z = m.TableItems.planPoint({ X = v.X, Y = top, Z = v.Z }, m.Kit.Building)
+	return x, y, z, bearing(v - centre)
 end
 
 function Setting.plateOf(key: string, seat: any): Instance?
