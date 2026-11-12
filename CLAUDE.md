@@ -8,7 +8,7 @@ materials.
 
 - **Director** (asked to be, or continue as, the entry point that directs the
   phases and delegates them to builders): `docs/DIRECTOR.md`, then
-  `docs/DIRECTOR-HANDOFF.md` (the live state). Update the latter when asked
+  `docs/DIRECTOR-HANDOFF.md` and `docs/M1-HANDOFF.md` (the live state). Update them when asked
   to stop or before compacting. On taking the role: confirm MOONLIGHT through the MCP, ask the user how many
   test places are open (zero is fine), start Rojo for each, then start the builders.
 - **Builder** (the director's `builder` subagent, `.claude/agents/builder.md`): a long-term orchestrator that
