@@ -21,6 +21,10 @@
 -- and never where the open edge panel leaves it no room (`covered`: HotbarRules.layout's, as the compact MOON panel on a
 -- phone; board-check R3-7).
 --   HotbarRules.visible(count, photo, under, covered?) -> boolean
+--   HotbarRules.obstacles(panel?, jump?) -> { Rect }   what the bar keeps clear of: none while no edge panel's box is
+--                                    given; the open panel's box, and on touch the jump button's (`jump`, Sprint's
+--                                    published box), so the bar never stands beside the panel over the jump button
+--                                    (board-check R3-7)
 -- Input (answers 34, 36, 51, 57, 58): the number keys 1 to 0 pick slots 1 to 10 (V.Keys); the same key or a click on
 -- the equipped slot puts the tool away; the gamepad's D-pad steps through the bar (wrapping round its ends), its right
 -- trigger takes a bite or sip and B puts the tool away (V.Gamepad). Any other input, the mouse wheel included, is no
@@ -175,6 +179,13 @@ function HotbarRules.count<T>(slots: Slots<T>): number
 		n += 1
 	end
 	return n
+end
+
+function HotbarRules.obstacles(panel: Rect?, jump: Rect?): { Rect }
+	if panel == nil then
+		return {}
+	end
+	return if jump ~= nil then { panel, jump } else { panel }
 end
 
 function HotbarRules.visible(count: number, photo: boolean, under: boolean, covered: boolean?): boolean

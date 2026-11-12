@@ -122,6 +122,10 @@ test("shows only while carrying something, never in photo mode (26, 56)", functi
 	eq(HotbarRules.visible(3, false, true), false, "under the hall DJ panel")
 	eq(HotbarRules.visible(3, false, false, true), false, "no room beside the open panel (board-check R3-7)")
 	eq(HotbarRules.visible(3, false, false, false), true, "room beside the open panel")
+	local panel, jump = { x = 0, y = 0, w = 100, h = 300 }, { x = 700, y = 250, w = 70, h = 70 }
+	eq(#HotbarRules.obstacles(nil, jump), 0, "no open panel: nothing to keep clear of")
+	eq(#HotbarRules.obstacles(panel, nil), 1, "the open panel")
+	eq(HotbarRules.obstacles(panel, jump)[2], jump, "on touch, the jump button beside it")
 end)
 
 -- ---------------------------------------------------------------- input
