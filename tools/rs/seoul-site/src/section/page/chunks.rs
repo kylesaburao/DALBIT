@@ -89,9 +89,9 @@ fn drop_family_models(e: &mut ElementRows) -> Result<(), SiteError> {
     let id = e.id.to_string();
     let renumber = |r: &mut Ref| -> Result<(), SiteError> {
         if let Ref::Local(i) = r {
-            *i = *new_index
-                .get(i)
-                .ok_or_else(|| SiteError::Name(format!("{id}: model {i} is a family's, still named after the chunking")))?;
+            *i = *new_index.get(i).ok_or_else(|| {
+                SiteError::Name(format!("{id}: model {i} is a family's, still named after the chunking"))
+            })?;
         }
         Ok(())
     };

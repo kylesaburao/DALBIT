@@ -9,6 +9,8 @@ publish.workspace = true
 # Declared for the packages the skeleton starts: poly and planar for seoul_landscape_geom.py's ported geometry, pyrandom
 # for the groves' and ring trees' draws, kit for Kit.Detail and Kit.Display, datum for context_plan.py's values.
 cache = { path = "../cache" }
+# The page entry's machine pool (`section::entry`, `site_plan`).
+common = { path = "../common" }
 datum = { path = "../datum" }
 geom = { path = "../geom", features = ["serde"] }
 graph = { path = "../graph" }
@@ -26,8 +28,6 @@ seoul-towers = { path = "../seoul-towers" }
 serde.workspace = true
 
 [dev-dependencies]
-# The run's test makes its machine pool.
-common = { path = "../common" }
 # The drift test reads the Python's text (pysource).
 pysource = { path = "../pysource" }
 # The footprint's oracle reads the Python's placed forms (seoul-towers' committed fixture); float_roundtrip parses each

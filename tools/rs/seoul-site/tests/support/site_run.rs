@@ -64,7 +64,11 @@ pub fn build_on_page_stair() -> &'static SiteBuild {
                 std::fs::write(to.join(&name), text).unwrap();
             }
         }
-        assert!(std::fs::read_to_string(to.join("SeoulPlanBelow.luau")).unwrap().contains(PAGE_NE_STAIR.1));
+        assert!(
+            std::fs::read_to_string(to.join("SeoulPlanBelow.luau"))
+                .unwrap()
+                .contains(PAGE_NE_STAIR.1)
+        );
         let mut inputs = RepoInputs::load(&repo()).unwrap();
         inputs.pages = to;
         let pool = pool();

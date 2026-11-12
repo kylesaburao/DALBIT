@@ -36,6 +36,11 @@ const STEP_CENTRE: i64 = 1;
 /// ... its size within this many (the 3-place inputs' rounding reaches a size through both ends).
 const STEP_SIZE: i64 = 2;
 
+/// A key as compared: (component, placement, family).
+type Key = (String, String, String);
+/// A key's names, as the tables below write them.
+type KeyName = (&'static str, &'static str, &'static str);
+
 /// One key's comparison: rows equal, pairs a lattice step apart, and the unpaired rows each side.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct KeyDiff {
@@ -82,7 +87,7 @@ fn key_diff(d: RowDiff) -> KeyDiff {
 }
 
 /// Every key that differs, by (component, placement, family).
-fn diffs(want: &PageOracle, got: &PageOracle) -> BTreeMap<(String, String, String), KeyDiff> {
+fn diffs(want: &PageOracle, got: &PageOracle) -> BTreeMap<Key, KeyDiff> {
     let keys: BTreeSet<OracleKey> = want.keys().chain(got.keys()).cloned().collect();
     keys.into_iter()
         .filter_map(|k| {
@@ -111,7 +116,7 @@ fn assert_extras(want: &PageOracle, got: &PageOracle) {
     assert!(got.unkeyed().is_empty());
 }
 
-fn k(component: &str, placement: &str, fam: &str) -> (String, String, String) {
+fn k(component: &str, placement: &str, fam: &str) -> Key {
     (component.to_owned(), placement.to_owned(), fam.to_owned())
 }
 
@@ -150,7 +155,10 @@ fn on_the_page_s_stair_every_difference_is_a_listed_cause() {
     assert_eq!((posts_page.len(), posts_built.len()), RAMP_POSTS);
     let ramp = b.site_view().unwrap().ramp;
     for r in posts_page.iter().chain(&posts_built) {
-        assert_eq!(r.centre[1], posts_page[0].centre[1], "every post on the ramp's north line");
+        assert_eq!(
+            r.centre[1], posts_page[0].centre[1],
+            "every post on the ramp's north line"
+        );
         let x = r.centre[0].to_f64();
         assert!(ramp[0] <= x && x <= ramp[2], "post at x {x} off the ramp {ramp:?}");
     }
@@ -168,7 +176,7 @@ fn on_the_page_s_stair_every_difference_is_a_listed_cause() {
 }
 
 /// The real run's counts per key that differs: same, one-step, missing, extra.
-const REAL: [((&str, &str, &str), [usize; 4]); 8] = [
+const REAL: [(KeyName, [usize; 4]); 8] = [
     ((role::KERB, "site", family::KERBS), [361, 2, 30, 10]),
     ((role::LAWN, "grounds", family::LAWN), [414, 26, 14, 14]),
     ((role::PATH, "yard_needle", family::PATHS), [60, 2, 0, 0]),
@@ -186,9 +194,8 @@ fn on_below_s_stair_the_page_differs_by_the_listed_causes_and_the_stair() {
     let (want, got) = both(site_run::build(), "seoul-site-page");
     assert_extras(&want, &got);
     let d = diffs(&want, &got);
-    let counts: Vec<((String, String, String), [usize; 4])> = d.iter().map(|(k, v)| (k.clone(), v.counts())).collect();
-    let pinned: Vec<((String, String, String), [usize; 4])> =
-        REAL.iter().map(|((c, p, f), n)| (k(c, p, f), *n)).collect();
+    let counts: Vec<(Key, [usize; 4])> = d.iter().map(|(k, v)| (k.clone(), v.counts())).collect();
+    let pinned: Vec<(Key, [usize; 4])> = REAL.iter().map(|((c, p, f), n)| (k(c, p, f), *n)).collect();
     assert_eq!(counts, pinned);
     assert_eq!(want.part_count(), 6161);
     assert_eq!(got.part_count(), 6146);

@@ -1,13 +1,15 @@
 //! The Site's run end to end (design section 4, package S8) and its page: [`build_all`] runs layers 1 to 4, each as one
 //! graph on an `Executor`, every node registered from plans read off the layers before ([`plans`]) and fed its source
 //! items ([`sources`]), the pieces' keep-out tiles built in their layer ([`tiles`]); [`SiteBuild`] holds every node's
-//! output, the fills and pieces in `FILL_ORDER`. [`page`] writes `SeoulPlanSite.luau` from it.
+//! output, the fills and pieces in `FILL_ORDER`. [`page`] writes `SeoulPlanSite.luau` from it; [`entry`] is the page
+//! entry (`site_plan`).
 //!
 //! - **Layers.** A node's input from an earlier layer is a source item of the producer's id text under its output hash
 //!   (`names::ids::link`), so a layer's graph holds its own nodes and the items they declare.
 //! - **The Towers' forms.** `seoul.towers.form.<T>` runs in layer 1 (seoul-towers' node and sources): Stage A's
 //!   footprints read the placed forms as the Towers make them.
 
+pub mod entry;
 pub mod page;
 pub mod plans;
 pub mod sources;

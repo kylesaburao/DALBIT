@@ -83,7 +83,10 @@ pub fn district(b: &DistrictBlock) -> Result<Value, SiteError> {
     map(vec![
         (
             key::BOULEVARD,
-            map(vec![(key::Y, lat(b.boulevard_y)?), (key::END_X, lat(b.boulevard_end_x)?)])?,
+            map(vec![
+                (key::Y, lat(b.boulevard_y)?),
+                (key::END_X, lat(b.boulevard_end_x)?),
+            ])?,
         ),
         (
             key::SERVICE_ROAD,
@@ -99,7 +102,11 @@ pub fn district(b: &DistrictBlock) -> Result<Value, SiteError> {
 }
 
 /// The tables after the rows, in order (module doc).
-pub fn after(pieces_rows: &[PieceRow], elements: &[ElementRows], block: &DistrictBlock) -> Result<Vec<(String, Value)>, SiteError> {
+pub fn after(
+    pieces_rows: &[PieceRow],
+    elements: &[ElementRows],
+    block: &DistrictBlock,
+) -> Result<Vec<(String, Value)>, SiteError> {
     let low = lowest(elements).ok_or_else(|| SiteError::Name("the Site writes no part".to_owned()))?;
     Ok(vec![
         (key::PIECES.to_owned(), pieces(pieces_rows)?),

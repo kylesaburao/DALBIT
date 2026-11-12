@@ -22,11 +22,11 @@ use seoul_core::finishes::{FinishKey, Finishes};
 use seoul_core::rows::Finish;
 use seoul_core::{ElementRows, SeoulError};
 
+use crate::ElementOut;
 use crate::error::SiteError;
 use crate::facts::FillFacts;
 use crate::oracle::SECTION;
 use crate::section::SiteBuild;
-use crate::ElementOut;
 
 /// The written page and what assembly did.
 #[derive(Clone, Debug)]
