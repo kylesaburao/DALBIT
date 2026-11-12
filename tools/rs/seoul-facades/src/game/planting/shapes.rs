@@ -61,6 +61,22 @@ pub const LIMB_SHARE: f64 = 0.6;
 /// alike (the Sky Garden's pine branch, `PINE["branch_r"]` 0.3 on a 0.7 to 1.0 trunk, is close to it).
 pub const TWIG_SHARE: f64 = 0.3;
 
+/// A tree's spur lobe's radius over its canopy's (brief 64 item 31.3's richer trees): under the diagonal lobes', so
+/// the spurs fill the canopy's sides between them without reaching past it.
+pub const TREE_SPUR: f64 = 0.45;
+/// A rock's skirt: how far its corners reach along the ground axes over the rock's narrower semi-axis, and its
+/// height over the base's. The corners stand between the base's, inside the rock's [`margin`].
+pub const ROCK_SKIRT: f64 = 1.05;
+pub const ROCK_SKIRT_TALL: f64 = 0.5;
+/// A rock's crest: its centre's offset along x and z, its half size across the ground, and its foot and top above
+/// the blob's centre, each over the blob's semi-axis that way. It stands beside the cap, inside the [`margin`].
+pub const ROCK_CREST_AT: [f64; 2] = [0.45, -0.2];
+pub const ROCK_CREST_HALF: f64 = 0.3;
+pub const ROCK_CREST_SPAN: [f64; 2] = [0.2, 0.7];
+/// The least height of a rock's skirt and crest: over the lowering's thinnest part by enough that a face stepping
+/// back by the coplanar set leaves it no thinner.
+pub const ROCK_LEAST: f64 = 0.2;
+
 /// The square root of two: a square's half diagonal over its half side.
 const ROOT_TWO: f64 = std::f64::consts::SQRT_2;
 
@@ -260,6 +276,57 @@ fn tree(out: &mut Vec<Piece>, mass: &Mass) -> Result<()> {
     out.extend(lobes.map(|at| ball(mass, at, lobe)));
     out.push(ball(mass, c + Vec3::Y * (b - crown), crown));
     Ok(())
+}
+
+/// A `tree()` blob's richer canopy (brief 64 item 31.3): a limb to each of the two diagonal lobes [`tree`] leaves
+/// bare, and a spur lobe on each side along the study's x, all inside the ellipsoid.
+pub fn tree_extras(mass: &Mass) -> Result<Vec<Piece>> {
+    let (a, b, c) = (round(mass)?, mass.semi.y, mass.centre);
+    let lobe = TREE_LOBE * a;
+    let half = a * (MAPLE_TRUNK_R[0] + MAPLE_TRUNK_R[1]) / 2.0 / MAPLE_CANOPY;
+    let fork = c - Vec3::Y * lobe;
+    let mut out = Vec::new();
+    for (x, z) in [(-1.0, 1.0), (1.0, -1.0)] {
+        let at = c + Vec3::new(x, 0.0, z) * ((a - lobe) / ROOT_TWO);
+        out.extend(bar(mass, Role::Limb, fork, at, 2.0 * half * LIMB_SHARE));
+    }
+    // A Ball touching the ellipsoid's side from inside is no larger than the side's least radius of curvature.
+    let spur = (TREE_SPUR * a).min(b * b / a);
+    for side in [1.0, -1.0] {
+        out.push(ball(mass, c + Vec3::X * (side * (a - spur)), spur));
+    }
+    Ok(out)
+}
+
+/// A rock's two more pieces (brief 64 item 31.3): a low skirt turned an eighth of a turn under the base, its corners
+/// between the base's, and a crest beside the cap.
+pub fn rock_extras(mass: &Mass) -> Vec<Piece> {
+    let (s, c) = (mass.semi, mass.centre);
+    let foot = ROCK_RISE / ROCK_TALL * s.y;
+    let side = ROCK_SKIRT * ROOT_TWO * s.x.min(s.z);
+    let tall = (ROCK_SKIRT_TALL * (foot + ico_short() * s.y)).max(ROCK_LEAST);
+    let diagonal = Vec3::new(1.0, 0.0, 1.0) * (1.0 / ROOT_TWO);
+    let skirt = block(
+        mass,
+        Role::Mass,
+        c + Vec3::Y * (tall / 2.0 - foot),
+        diagonal,
+        [side, tall, side],
+    );
+    let [y0, y1] = ROCK_CREST_SPAN;
+    let crest_tall = ((y1 - y0) * s.y).max(ROCK_LEAST);
+    let crest = block(
+        mass,
+        Role::Mass,
+        c + Vec3::new(
+            ROCK_CREST_AT[0] * s.x,
+            y0 * s.y + crest_tall / 2.0,
+            ROCK_CREST_AT[1] * s.z,
+        ),
+        Vec3::X,
+        [2.0 * ROCK_CREST_HALF * s.x, crest_tall, 2.0 * ROCK_CREST_HALF * s.z],
+    );
+    vec![skirt, crest]
 }
 
 /// A rock: the base from the ground to `SHORT` of the height and the cap from the centre to `LONG` of it, square to
