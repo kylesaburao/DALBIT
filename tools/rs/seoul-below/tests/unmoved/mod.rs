@@ -1,24 +1,27 @@
 //! The Below pages before GUST's service lift was re-placed, for the tests whose oracle is GUST's lift where the Python
-//! placed it: the pages at [`UNMOVED`] (NEEDLE's lift already moved, GUST's not), read from git, under a scratch repo
-//! beside the Kit files and the archive the node reads.
+//! placed it: the pages at [`UNMOVED`] (NEEDLE's lift already moved, GUST's not), committed byte for byte under
+//! [`FIXTURE`] (its README says how they were made), copied under a scratch repo beside the Kit files and the archive
+//! the node reads.
 #![allow(clippy::unwrap_used, clippy::expect_used, dead_code)]
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use kit::Kit;
 use seoul_below::node::PAGES_DIR;
 use seoul_below::pages::Pages;
 
-/// The commit whose Below pages hold GUST's lift unmoved (b5r-64-shaft, NEEDLE's move and the heads fact).
+/// The commit whose Below pages hold GUST's lift unmoved (b5r-64-shaft, NEEDLE's move and the heads fact): the
+/// fixture's source.
 pub const UNMOVED: &str = "7637f6d50";
-/// The Below pages' files.
-const FILES: [&str; 5] = [
-    "SeoulPlanBelow.luau",
-    "SeoulPlanBelow1.luau",
-    "SeoulPlanBelow2.luau",
-    "SeoulPlanBelow3.luau",
-    "SeoulPlanBelow4.luau",
+/// The fixture folder, under the crate.
+const FIXTURE: &str = "tests/fixtures/unmoved";
+/// Each fixture file and the page name the node reads it under.
+const FILES: [(&str, &str); 5] = [
+    ("below_0.luau.txt", "SeoulPlanBelow.luau"),
+    ("below_1.luau.txt", "SeoulPlanBelow1.luau"),
+    ("below_2.luau.txt", "SeoulPlanBelow2.luau"),
+    ("below_3.luau.txt", "SeoulPlanBelow3.luau"),
+    ("below_4.luau.txt", "SeoulPlanBelow4.luau"),
 ];
 
 /// The repo.
@@ -55,15 +58,9 @@ pub fn root(name: &str) -> PathBuf {
     copy_tree(&repo().join(archive), &root.join(archive));
     let pages = root.join(PAGES_DIR);
     std::fs::create_dir_all(&pages).unwrap();
-    for f in FILES {
-        let out = Command::new("git")
-            .arg("-C")
-            .arg(repo())
-            .args(["show", &format!("{UNMOVED}:{PAGES_DIR}/{f}")])
-            .output()
-            .unwrap();
-        assert!(out.status.success(), "git show {UNMOVED}:{PAGES_DIR}/{f}");
-        std::fs::write(pages.join(f), out.stdout).unwrap();
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURE);
+    for (from, to) in FILES {
+        std::fs::copy(fixture.join(from), pages.join(to)).unwrap();
     }
     root
 }
