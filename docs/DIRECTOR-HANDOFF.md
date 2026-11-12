@@ -10,14 +10,16 @@ list is this seat's to ask.
 tools/hud vanished): MOONLIGHT 34872 (main, auto-pull on); TestPlace2 34873 b6; TestPlace 34874 g2; TestPlace3 34875
 g4. No test place has the Rust towers built.
 
-**Builders (new this session):** b6 (Rust towers: item 30; 30.3 lifts and the check rows building, 30.1 starts with a
-study drawing for the user), b4 (Rust tooling: clash, sdef, caps, docland landed; caps-land.diff next), b5 (wave 0,
-P15, P16; item 30's Rust Site regeneration and stadium door leaves ahead of P14b and PR2), g2 (HUD, DJ, MOON; items 189
-answered; boards on g2-moonboards-189 for the user's review after a judge), g4 (ECLIPSE E2 to E4, item 190 answered),
-b7 (Fable: brief 64 item 31.3 detail pass, approved), and six Fable fit-out builders planning (item 32,
-docs/detail-notes/64/fitout-brief.md): gust-lobby, gust-sky, needle-lobby, needle-sky, skygate-lobby, skygate-sky; their
-combined part budget goes to the user before any build. tower-review (Fable) reported: docs/reviews/64-towers-review.md.
-b2 and b3 stay paused.
+**Builders (new this session):** b6 (item 30: 30.3 Luau done on b6-64-item30-lifts 3a73c22fe, Rust on b6-64-item30
+building; then the service-lift doors, shaft floors, check rows, integration, 30.1's tower side from the accepted joint
+drawing, brief 64 item 34; the deferred tower Play in MOONLIGHT after the turn, with turned-door checks), b5 (item 30:
+the seoul-site Rust port, S1 to S6, Stage A parity then B; the stadium closure and doors after b6's drawing lands; P15
+and P16 land together), b4 (landed clash, sdef, caps, docland, capsland, mholdguard, docsimg; gate-slot Part A HELD:
+the user said "Not now" to the hook diff, brief 62), g2 (MOON boards accepted and landed 6a5214a74; g2-goals189-r2
+6a987a05b to land after proofs, then the TestPlace move and capture run), g4 (ECLIPSE E1 to E4 landed and dormant;
+guest-set branch g4-guestset after proofs; then E5 with the enable, then E6, a two-client Play needing the user), b7
+(detail pass, skeleton on main 5f5a8de6a, three packages building), six Fable fit-out builders in their judge loops
+(item 33; docs/detail-notes/64/fitout-brief.md). Part cap 750,000 (rules.md). b2 and b3 paused.
 
 **Order:** item 30 before the tower Play; b4's clash (cold cargo build) before b5 starts; Plays in MOONLIGHT one at a
 time and never during a write turn, each cleared by this seat.
