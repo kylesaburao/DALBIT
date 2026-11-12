@@ -288,9 +288,63 @@ local function orientation(c)
 	end
 	return Vector3.new(math.asin(s) * DEG, math.atan2(c.rz.X, c.rz.Z) * DEG, math.atan2(c.rx.Y, c.ry.Y) * DEG)
 end
+-- Roblox's own defaults for what a constructor leaves unset and Snapshot reads (engine defaults, not game values)
+local LIGHT_RANGE = { PointLight = 8, SpotLight = 16, SurfaceLight = 16 }
+local function isLight(o)
+	return LIGHT_RANGE[o.ClassName] ~= nil
+end
+local function isPlayer(o)
+	return o.ClassName == "AudioPlayer"
+end
+local DEFAULTS = {
+	Orientation = function(o)
+		return if ctx.BASEPART[o.ClassName] then orientation(o.CFrame) else nil
+	end,
+	UsePartColor = function(o)
+		return if o.ClassName == "UnionOperation" then false else nil
+	end,
+	Color = function(o)
+		return if isLight(o) then Color3.new(1, 1, 1) else nil
+	end,
+	Brightness = function(o)
+		return if isLight(o) then 1 else nil
+	end,
+	Range = function(o)
+		return LIGHT_RANGE[o.ClassName]
+	end,
+	Angle = function(o)
+		return if isLight(o) then 90 else nil
+	end,
+	Face = function(o)
+		return if isLight(o) then ctx.Enum.NormalId.Front else nil
+	end,
+	Shadows = function(o)
+		return if isLight(o) then false else nil
+	end,
+	Volume = function(o)
+		return if isPlayer(o) or o.ClassName == "AudioFader" then 1 else nil
+	end,
+	Looping = function(o)
+		return if isPlayer(o) then false else nil
+	end,
+	AutoPlay = function(o)
+		return if isPlayer(o) then false else nil
+	end,
+	Asset = function(o)
+		return if isPlayer(o) then "" else nil
+	end,
+}
 Inst.__index = function(o, k)
-	if k == "Orientation" and ctx.BASEPART[o.ClassName] then
-		return orientation(o.CFrame)
+	local v = rawget(o, "__props")[k]
+	if k == "DistanceAttenuationBounds" and type(v) == "table" and v.Min == nil then
+		return { Min = v[1], Max = v[2] }
+	end
+	local default = DEFAULTS[k]
+	if v == nil and default ~= nil then
+		local d = default(o)
+		if d ~= nil then
+			return d
+		end
 	end
 	return mockIndex(o, k)
 end
@@ -361,6 +415,27 @@ local moved = smallTree(false)
 OnFrame.set(moved, TURNED, Kit.Y0)
 check(string.match(Snapshot.diff(framed, moved, false, nil, TURNED), "rows changed 0 removed 0 added 0") ~= nil,
 	"(d) diff in the frame of two trees on it finds no change")
+-- the whole Building: at the identity frame its rows in the frame are its plain rows; on the turned frame, the lines
+-- written otherwise than the identity build's are counted (settled at the test-place look, move-plan section 8)
+check(Snapshot.rows(identityRoot, false, Kit.Building) == Snapshot.rows(identityRoot, false),
+	"(d) the Building's rows in today's frame are its plain rows")
+local identityLines = {}
+for _, l in Snapshot.lines(identityRoot) do
+	identityLines[l] = (identityLines[l] or 0) + 1
+end
+local turnedLines = Snapshot.lines(turnedRoot, TURNED)
+local otherwise = 0
+for _, l in turnedLines do
+	if (identityLines[l] or 0) > 0 then
+		identityLines[l] -= 1
+	else
+		otherwise += 1
+		if otherwise <= 5 then
+			print("  the turned Building writes otherwise: " .. l)
+		end
+	end
+end
+print(string.format("  the turned Building, read in its frame: %d of %d lines written otherwise", otherwise, #turnedLines))
 Inst.__index = mockIndex
 
 print(string.format("ALL PASS (%d checks)", passed))
