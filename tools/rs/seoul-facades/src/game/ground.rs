@@ -252,6 +252,29 @@ pub struct Ground {
     pub stops: Vec<StopVolume>,
     /// The passage floor's samples the checks stand on a floor (`joint`: from the drum seam to the hall's floor).
     pub passage: Vec<Vec2>,
+    /// The tower doors' leaves (`joint`).
+    pub leaves: Vec<DoorLeaf>,
+}
+
+/// A tower door's leaf for the stadium doors runtime (`names::doors`): its rows in its element (the leaf, then its
+/// pull), its entrance's name, the side it shuts on (-1 or 1), its track, and its open and closed poses (a row's centre
+/// and angles: x, y, z, yaw, pitch, roll).
+#[derive(Clone, Debug, PartialEq)]
+pub struct DoorLeaf {
+    /// Its element.
+    pub element: ElementId,
+    /// Its rows there.
+    pub rows: Vec<usize>,
+    /// Its entrance.
+    pub entrance: String,
+    /// The side it shuts on.
+    pub side: i8,
+    /// Its track.
+    pub track: u8,
+    /// Its open pose, as built.
+    pub open: [f64; 6],
+    /// Its closed pose.
+    pub closed: [f64; 6],
 }
 
 /// What every part of the ground level reads.

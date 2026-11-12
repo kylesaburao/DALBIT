@@ -5,10 +5,12 @@
 //!   (`collarGlass`'s junction bay, at the bay glass's depth), its clear width across from the street to its head, so
 //!   the bay glass is the panels round each door. The study draws two glass leaves closed in each door; the game stands
 //!   them open: each leaf a quarter turn into the hall about its post, in the post's line behind the bay glass's
-//!   panel, so the door's whole clear width is walkable ([`park`]). Where that park zone meets Below's heads (GUST's
-//!   service shaft behind its third door), the leaf stands stacked inside its partner at the other post instead, read
-//!   from Below's fact, so it parks at its own post again once the shaft clears. Each pull goes with its leaf; the
-//!   leaves are glass and collide, as the hall's glass does.
+//!   panel, so the door's whole clear width is walkable ([`park`]). Where that park zone meets Below's heads, the leaf
+//!   stands stacked inside its partner at the other post instead, read from Below's fact, so it parks at its own post
+//!   whenever the heads leave it room. Each pull goes with its leaf; the leaves are glass and collide, as the hall's
+//!   glass does. Each leaf and its pull are a [`DoorLeaf`] for the stadium doors runtime (`names::doors`): its
+//!   entrance (`<Tower>Door<n>`), the side it shuts on, its track (a stacked leaf the inner, its partner the outer),
+//!   its open pose as built and its closed pose (as the study draws the leaves shut, in the frame's line).
 //! - **The hall's floor:** the seat draws the passage's floor from the drum seam into the hall, to the floor's edge
 //!   behind the bay glass; the hall's floor keeps out of it across the passage ([`floor_holes`]); the seat's floor is
 //!   the walks' study floor there, and the stadium past the seam their way on.
@@ -18,16 +20,17 @@ use geom::{Vec2, Vec3};
 
 use super::geo::{self, plan2, upright};
 use super::hall::{PRIMARY, WALK_CORE};
-use super::{Acc, Ctx, M_JOINT, M_LOBBY, SOLID, StudyChange, StudyFloor, StudyWall, Walk};
+use super::{Acc, Ctx, DoorLeaf, M_JOINT, M_LOBBY, SOLID, StudyChange, StudyFloor, StudyWall, Walk};
 use crate::Result;
+use crate::lower::PartRow;
 use crate::lower::boxes::corners;
 use crate::lower::limits::EPS;
 use crate::lower::limits::PANEL_DEPTH;
 use crate::lower::opening::Door;
 use crate::lower::section::hull;
-use crate::names::{ElementKind, Helper, Mat};
+use crate::names::{ElementKind, Helper, Mat, doors};
 use crate::study::Prim;
-use crate::study::pieces::seat::CollarSeat;
+use crate::study::pieces::seat::{CollarSeat, LEAF};
 use crate::study::poly::fpt;
 
 /// The hall's element (`hall::B_HALL`) and the doors' face in it.
@@ -398,7 +401,7 @@ pub(crate) fn build(ctx: &Ctx<'_>, acc: &mut Acc) -> Result<()> {
     let glass = ctx.finish(Mat::GlassBox);
     let rail = ctx.finish(Mat::Rail);
     let leaf_l = dw / HALF - LEAF_SHORT;
-    for &uc in &s.doors {
+    for (n, &uc) in s.doors.iter().enumerate() {
         let inner = s.glass - PANEL_DEPTH;
         acc.g.changes.push(StudyChange::Doorway {
             kind: DOOR_STADIUM,
@@ -417,34 +420,65 @@ pub(crate) fn build(ctx: &Ctx<'_>, acc: &mut Acc) -> Result<()> {
             half: [dw / HALF, head / HALF],
             out: flat(out),
         });
+        // Each leaf at its own post, else stacked inside its partner's at the other post (its pull's clearance past
+        // the partner's pull), its pull toward the door's middle either way.
+        let mut parked = Vec::new();
         for k in SIDES {
-            // Its own post, else stacked inside its partner's at the other post (its pull's clearance past the
-            // partner's pull), its pull toward the door's middle either way.
             let own = uc + k * (dw + fr) / HALF;
             let stacked = uc - k * (dw + fr) / HALF + k * (LEAF_T + PULL_OUT + PULL[0] + ctx.lobby.set);
-            let (u, mid, toward) = match park(ctx, s, own, leaf_l, &heads) {
-                Some(mid) => (own, mid, -k),
+            parked.push(match park(ctx, s, own, leaf_l, &heads) {
+                Some(mid) => (k, own, mid, -k, false),
                 None => (
+                    k,
                     stacked,
                     park(ctx, s, stacked, leaf_l, &heads).ok_or_else(|| crate::FacadeError::UnknownKey {
                         table: NO_PARK,
                         key: format!("{:?} at {uc:.3} along the drum face", ctx.tower),
                     })?,
                     k,
+                    true,
                 ),
-            };
+            });
+        }
+        let entrance = doors::entrance(ctx.tower.key(), n + 1);
+        for (k, u, mid, toward, is_stacked) in parked {
             let leaf_c = plan2(ctx.place, fpt(f, u, mid)).at_z(tr / HALF);
+            // Its local x runs from its free edge to its hinge: out to the glass standing open, toward its post shut.
             let leaf = upright(leaf_c, out, [leaf_l, LEAF_T, tr]);
             let tag = acc.tag(Helper::CollarSeat, site);
-            acc.push(id, geo::row(&leaf, &glass, tag)?, SOLID, None);
+            let leaf_row = geo::row(&leaf, &glass, tag)?;
+            let open = pose(&leaf_row);
+            let leaf_at = acc.push(id, leaf_row, SOLID, None);
             let [pw, ph, pt] = PULL;
             let pu = u + toward * PULL_OUT;
             let free = mid - leaf_l / HALF;
             let pull_c = plan2(ctx.place, fpt(f, pu, free + PULL_IN)).at_z(tr / HALF);
             let pull = upright(pull_c, out, [pt, pw, ph]);
             let tag = acc.tag(Helper::CollarSeat, site);
-            acc.push(id, geo::row(&pull, &rail, tag)?, SOLID, None);
+            let pull_at = acc.push(id, geo::row(&pull, &rail, tag)?, SOLID, None);
+            let shut_c = plan2(ctx.place, fpt(f, uc + k * dw / (HALF * HALF), s.glass + LEAF[0])).at_z(tr / HALF);
+            let shut = upright(shut_c, along * k, [leaf_l, LEAF_T, tr]);
+            let closed = pose(&geo::row(&shut, &glass, tag)?);
+            acc.g.leaves.push(DoorLeaf {
+                element: id,
+                rows: vec![leaf_at, pull_at],
+                entrance: entrance.clone(),
+                side: if k < 0.0 { -1 } else { 1 },
+                track: if is_stacked {
+                    doors::TRACK_INNER
+                } else {
+                    doors::TRACK_OUTER
+                },
+                open,
+                closed,
+            });
         }
     }
     Ok(())
+}
+
+/// A row's pose as a door leaf's pivot: its centre and its angles.
+fn pose(row: &PartRow) -> [f64; 6] {
+    let [yaw, pitch, roll] = row.angles;
+    [row.centre.x, row.centre.y, row.centre.z, yaw, pitch, roll]
 }

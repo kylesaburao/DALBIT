@@ -52,9 +52,9 @@ const COPE_OUT: f64 = 0.5;
 const EDGE_LINE: [f64; 2] = [3.0, 1.2];
 /// The floor's arc from seam point to seam point, in this many steps (html line 610, `i < 12`).
 const ARC_STEPS: u32 = 12;
-/// A door leaf's glass: its depth behind the frame's face, its width short of half the door, its thickness (html line
-/// 726).
-const LEAF: [f64; 3] = [0.4, 0.2, 0.4];
+/// A door leaf's glass: its depth out of the bay glass's line, its width short of half the door, its thickness (html
+/// line 726).
+pub const LEAF: [f64; 3] = [0.4, 0.2, 0.4];
 /// A pull: its offset either side of the door's middle, depth, width, height, thickness (html line 727).
 const PULL: [f64; 5] = [1.2, 0.9, 0.4, 5.0, 0.4];
 /// The door leaves' sides about the door's middle (html lines 722 and 725, `k = -1; k <= 1; k += 2`).

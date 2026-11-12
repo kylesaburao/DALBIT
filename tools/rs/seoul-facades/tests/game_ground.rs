@@ -1544,3 +1544,66 @@ fn the_passage_samples_lie_between_the_jambs() {
         }
     }
 }
+
+/// Each tower door has its two leaves for the doors runtime (`names::doors`): its entrance `<Tower>Door<n>`, one leaf
+/// shutting on each side, each built open (its open pose its leaf row's) on the outer track unless it stands stacked at
+/// the other post (the inner); shut, the pair stands in the door's line either side of its middle, LEAF_SHORT apart,
+/// together filling its clear width but for LEAF_SHORT at the posts.
+#[test]
+fn each_tower_door_has_its_two_leaves_shutting_across_its_clear_width() {
+    use seoul_facades::names::doors;
+    let [_, leaf_short, _] = seoul_facades::study::pieces::seat::LEAF;
+    for tower in TowerKey::ALL {
+        let (b, g) = &towers()[&tower];
+        let s = b.t.collar_seat.as_ref().unwrap();
+        let dw = s.door[0];
+        let plan = |p: &[f64; 2]| Vec2::new(p[0], p[1]);
+        // The face's direction (u, along which the leaves' sides count), from two doors' places.
+        let last = s.doors.len() - 1;
+        let along = ((plan(&s.doors_plan[last]) - plan(&s.doors_plan[0])) * (s.doors[last] - s.doors[0]).signum())
+            .normalise()
+            .unwrap();
+        assert_eq!(g.leaves.len(), 2 * s.doors.len(), "{tower:?}: two leaves a door");
+        for (n, door) in s.doors_plan.iter().enumerate() {
+            let entrance = doors::entrance(tower.key(), n + 1);
+            let middle = plan(door).dot(along);
+            let pair: Vec<_> = g.leaves.iter().filter(|l| l.entrance == entrance).collect();
+            assert_eq!(pair.len(), 2, "{entrance}");
+            let mut sides: Vec<i8> = pair.iter().map(|l| l.side).collect();
+            sides.sort_unstable();
+            assert_eq!(sides, vec![-1, 1], "{entrance}: one leaf a side");
+            for l in &pair {
+                let row = &g.out.rows[&l.element][l.rows[0]].part;
+                let [yaw, pitch, roll] = row.angles;
+                assert_eq!(
+                    l.open,
+                    [row.centre.x, row.centre.y, row.centre.z, yaw, pitch, roll],
+                    "{entrance}: built open"
+                );
+                let open_side = (Vec2::new(l.open[0], l.open[1]).dot(along) - middle).signum();
+                let stacked = open_side != f64::from(l.side);
+                let track = if stacked {
+                    doors::TRACK_INNER
+                } else {
+                    doors::TRACK_OUTER
+                };
+                assert_eq!(l.track, track, "{entrance}: side {} track", l.side);
+                let shut = Vec2::new(l.closed[0], l.closed[1]).dot(along) - middle;
+                assert!(
+                    (shut - f64::from(l.side) * dw / 4.0).abs() < 1e-6,
+                    "{entrance}: side {} shut at {shut}",
+                    l.side
+                );
+                assert!(
+                    (l.closed[2] - l.open[2]).abs() < 1e-9,
+                    "{entrance}: shut at its open height"
+                );
+            }
+            let leaf_l = g.out.rows[&pair[0].element][pair[0].rows[0]].part.size.x;
+            assert!(
+                (dw / 2.0 - leaf_l - leaf_short).abs() < 1e-6,
+                "{entrance}: the pair LEAF_SHORT apart"
+            );
+        }
+    }
+}
