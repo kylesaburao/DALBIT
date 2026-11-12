@@ -12,14 +12,8 @@ pub mod class {
     pub const PEER_FORK: &str = "fork";
     /// A fork family top shoe (`seoul_roof_fork_rules.PEER_FORK_SHOE`, `:34`).
     pub const PEER_FORK_SHOE: &str = "fork_shoe";
-    /// A Towers row of no other class (`seoul_roof_tower_rules.PEER_TOWER`, `:39`).
-    pub const PEER_TOWER: &str = "tower";
-    /// A roof shoe's row (`seoul_roof_tower_rules.PEER_SHOE`, `:39`).
-    pub const PEER_SHOE: &str = "shoe";
-    /// SKY GATE's tip beam (`seoul_roof_tower_rules.PEER_BEARER`, `:39`).
-    pub const PEER_BEARER: &str = "bearer_beam";
-    /// The kit's proud stone (`seoul_roof_tower_rules.PEER_STONE`, `:39`).
-    pub const PEER_STONE: &str = "kit_stone";
+    /// The Towers classes (their home is `seoul_core::peers::towers`).
+    pub use seoul_core::peers::towers::{PEER_BEARER, PEER_SHOE, PEER_STONE, PEER_TOWER};
     /// A Production row of no other class (`seoul_roof_checks_names.PEER_RIG`, `:71`).
     pub const PEER_RIG: &str = "rig";
     /// A rig ring's row (`seoul_roof_checks_names.PEER_RING`, `:71`).
@@ -35,5 +29,5 @@ pub mod class {
     pub const PEER_EXPOSED: &str = "exposed";
 }
 
-/// A house id's separator (`seoul_roof_tower_rules.ID_SEP`, `:38`).
-pub const ID_SEP: char = '.';
+/// A house id's separator (its home is `seoul_core::peers::towers`).
+pub use seoul_core::peers::towers::ID_SEP;

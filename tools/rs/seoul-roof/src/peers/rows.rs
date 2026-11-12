@@ -3,7 +3,7 @@
 //!
 //! - a Stadium row in the wall's fork family (a model it is in, or a parent of it, named with `FAMILY.model_prefix`)
 //!   [`PEER_FORK_SHOE`] by `FAMILY.top_shoe` or [`PEER_FORK`], any other [`PEER_DRUM`];
-//! - a Towers row by `seoul_roof_tower_rules.tower_tag`;
+//! - a Towers row by seoul-core's [`tower_tag`] (`seoul_roof_tower_rules.tower_tag`);
 //! - a Production row by `seoul_roof_checks_peers.production_tags` but the exposed ids, which need the rig envelopes
 //!   (the checks raise a [`PEER_RIG`] row to [`PEER_EXPOSED`](crate::names::peers::class::PEER_EXPOSED)).
 //!
@@ -15,24 +15,18 @@ use seoul_core::ElementRows;
 use seoul_core::SeoulError;
 use seoul_core::consts::RoofDims;
 use seoul_core::consts::forks::FAMILY;
-use seoul_core::consts::seat::SHOE_ROLE;
-use seoul_core::consts::towers::{BEARER_BEAM_ROLE, COMPONENT, COMPONENT_CAP, COMPONENT_PILASTER};
 use seoul_core::facts::{PeerRow, PeerSection};
 use seoul_core::peers::rows::{RowPlace, model_at};
 use seoul_core::rows::Ref;
 
 use crate::error::RoofError;
-use crate::names::peers::ID_SEP;
 use crate::names::peers::class::{
-    PEER_BEARER, PEER_DROPPED, PEER_DRUM, PEER_FORK, PEER_FORK_SHOE, PEER_HANGER, PEER_RIG, PEER_RING, PEER_SHOE,
-    PEER_STONE, PEER_TOWER, PEER_TRUSS,
+    PEER_DROPPED, PEER_DRUM, PEER_FORK, PEER_FORK_SHOE, PEER_HANGER, PEER_RIG, PEER_RING, PEER_TRUSS,
 };
 use crate::peers::tables::Rig;
 
+pub use seoul_core::peers::towers::{role_of, tower_tag};
 pub use seoul_core::rows::geometry::solid_of;
-
-/// The kit's proud stone's Meta components (`seoul_roof_tower_rules.stone_components`).
-const STONE_COMPONENTS: [&str; 3] = [COMPONENT, COMPONENT_PILASTER, COMPONENT_CAP];
 
 /// A section's rows with the Roof's classes; `rig` is Production's rig tables (their ids class its rows).
 pub fn peer_rows(table: &luaupage::Map, section: PeerSection, rig: &Rig) -> Result<Vec<PeerRow>, RoofError> {
@@ -52,27 +46,6 @@ pub fn peer_rows(table: &luaupage::Map, section: PeerSection, rig: &Rig) -> Resu
         })
     })?;
     Ok(rows)
-}
-
-/// A Towers row's class (`seoul_roof_tower_rules.tower_tag`): a shoe by its house id's role, the kit's stone and the
-/// tip beam by their Meta components, else a tower row.
-#[must_use]
-pub fn tower_tag(source: &str, component: &str) -> &'static str {
-    if role_of(source) == SHOE_ROLE {
-        PEER_SHOE
-    } else if STONE_COMPONENTS.contains(&component) {
-        PEER_STONE
-    } else if component == BEARER_BEAM_ROLE {
-        PEER_BEARER
-    } else {
-        PEER_TOWER
-    }
-}
-
-/// A house id's role, its second-last part (`seoul_roof_tower_rules.role_of`; "" for an id without one).
-#[must_use]
-pub fn role_of(source: &str) -> &str {
-    source.rsplit(ID_SEP).nth(1).unwrap_or("")
 }
 
 /// A Stadium row's class: in the fork family a shoe by its component, else the drum.
