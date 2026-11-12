@@ -223,7 +223,8 @@ export type ButtonSpec = {
 	role: Role,
 	main: boolean?,          -- Spend and Robux only: the view's main action, filled (Primary is always filled)
 	text: string?,           -- ACTION words
-	price: AmountSpec?,      -- a Robux price after the words (BUY R$ 199, GIFT R$ 199)
+	price: AmountSpec?,      -- after the words: a Robux price as words (BUY R$ 199, GIFT R$ 199), or a MOON price as
+	                         -- the coin Amount (DJ LINE's UNLOCK, the coin, 2,500: state 17)
 	icon: string?,           -- a HudIcons.Name at IconSize.S before the words; alone, a square ButtonHeight button
 	key: string?,            -- a KeyCap after the words
 	state: State?,           -- default Rest
@@ -231,6 +232,10 @@ export type ButtonSpec = {
 }
 HudButton.Button(scope: Scope, props: { spec: UsedAs<ButtonSpec>, width: Width, compact: boolean? }) -> TextButton
 ```
+
+A price follows the words in the same line: Robux as its words (`RobuxActionFormat`), MOON as the Amount run, the coin
+then the figure (`SpendActionFormat`; `HudAmountRules.action`). A spend CONFIRM still reads CONFIRM alone: its amount
+is the PriceBlock's (item 179.3).
 
 The button follows its `spec` state: role, words, price, icon, key and state all change in place. Pending starts the
 pulse after `PendingDelay`; any other state stops it. `onActivated` runs only in a state that takes a press (Rest,
