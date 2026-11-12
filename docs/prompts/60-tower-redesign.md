@@ -481,9 +481,11 @@ as keep-outs (b5), and a blocking tower-into-stadium check covers it.
   (house.skyscrapers.fin.001, 106 inside the drum line, up to 80.6 under the roof skin, into light ring
   outer_annulus.002) housed portal columns 001 and 002, whose tops (122.5) rise about 14 over the roof skin; GUST's 005
   and 006 and SKY GATE's 004 (and collecting beam 002) likewise. The rig's portal columns and that beam are lowered to stop
-  under the roof's underside less FIXTURE_CLEAR (about 89.5), following the saved movement-data update procedure (show
+  under the roof's underside less FIXTURE_CLEAR (envelopes topping at 79.058 and shafts at 78.258 under the lowest
+  shell-free underside; column 003 to the return's skin top at 106.725, with no cap), following the saved movement-data update procedure (show
   data regenerated); every tower element then stops at the stadium's outer envelope and the roof closes over the bowl
   (its fin holes and curb go; the dropped rib, deck and skin rows return). The director's call: above the roof the fin
   stands on the skin with a sloped foot following the roof. The new blocking check towers.clear-stadium-envelope (b3's
   spec) guards it; the roof seat's bearer and shoe and the terrace-band collar eaves are exempt as named roof-seat
-  classes.
+  classes, and the drum passage (the lobby joint's neck and its glass) is left out of the volume line while it stands
+  under the drum's top (brief 64 item 21).
