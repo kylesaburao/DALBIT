@@ -75,6 +75,11 @@ pub const SEAT: RowFlags = RowFlags {
 /// (`lower::limits::MIN_THICKNESS`) by enough that a face stepping back by the coplanar set, even twice, leaves it
 /// no thinner.
 pub const THIN: f64 = 0.2;
+/// How far a foot plate round a drawn post (a table's pedestal, a telescope's base) is let into the floor it stands
+/// on: its foot lies inside the floor, never in the plane of the post's foot, whatever their finishes. Less than any
+/// floor is thick, and short of the study's own let-ins (an umbrella's pole goes half the package's least size into
+/// its deck), so the foot meets none of theirs either.
+pub const FOOT_SINK: f64 = THIN / 4.0;
 /// A park part's `b` is its host's park section past this: past every tower's block index, so a park element shares
 /// no id with a terrace's or a facade's.
 pub const PARK_BLOCK: u32 = 1000;
