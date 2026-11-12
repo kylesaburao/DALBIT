@@ -18,7 +18,7 @@
 --   Takeback    FlatBars, BeatsPerBar, ChannelSeconds, OtherFadeSeconds, HandLeadSeconds
 --   Afk         StandRadiusStuds
 --   Handover    RearStuds
---   Rate        TransportPerSecond, ControlHz, ControlPerSecond, JoinLeaveSeconds, InviteGapSeconds
+--   Rate        TransportPerSecond, TransportWindowSeconds, ControlHz, ControlPerSecond, JoinLeaveSeconds, InviteGapSeconds
 --   Request     MaxTrackKeyLength
 --   Keys        the key table: Deck (per deck, by verb), Crossfader (Left, Right, TapTravel, HoldSeconds), FineScale
 --   Input       KnobPixels, TouchTarget, TabsBelowHeight, StickSeconds
@@ -83,6 +83,7 @@ export type MixConfig = {
 	Handover: { RearStuds: number },
 	Rate: {
 		TransportPerSecond: number,
+		TransportWindowSeconds: number,
 		ControlHz: number,
 		ControlPerSecond: number,
 		JoinLeaveSeconds: number,
@@ -287,6 +288,7 @@ local MixConfig: MixConfig = {
 	Handover = table.freeze({ RearStuds = 2.5 }),
 	Rate = table.freeze({
 		TransportPerSecond = 8,
+		TransportWindowSeconds = 1, -- the rolling window TransportPerSecond counts over: its "per second"
 		ControlHz = CONTROL_HZ,
 		ControlPerSecond = 30,
 		JoinLeaveSeconds = 3,
