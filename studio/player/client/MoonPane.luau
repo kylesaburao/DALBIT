@@ -315,7 +315,7 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 	-- the shared action row: its parts in equal cells across the compact panel's body (MoonPaneChrome.actionRow)
 	local function cellRow(parent: Instance, parts: { MoonPaneRules.Row }): Frame
 		local rowW = draw.state.panelW - 2 * V.CompactPadding
-		return MoonPaneChrome.actionRow(look, draw, parent, parts, rowW, buttonChip)
+		return MoonPaneChrome.actionRow(look, draw, parent, parts, rowW, buttonChip, say)
 	end
 
 	local function rowFrame(parent: Instance, r: MoonPaneRules.Row): Frame
