@@ -10,18 +10,16 @@ the measurements are in `b4-rust-history.md`; the earlier b4's club record is `b
   17d512c80 (run_suites caches by default, `--no-cache`, `--plan`), land.sh's docs-only path 219c6715d (a range of only
   docs/ .md files rebases and pushes with no hold read, gate or suites; step 2 stays; BUILDER.md "Heavy runs" item 2 is
   a pointer), caps d4a55fd85 (mhold: pool slots for check.sh and the wrapper builds, the landing queue, the DONE line's
-  `, H cached, R run`). The `--check-new` gate diff is on main (b9824b34e). The director lets b4 land land.sh changes
+  `, H cached, R run`), capsland (below). The `--check-new` gate diff is on main (b9824b34e). The director lets b4 land land.sh changes
   itself with land.sh, one at a time, with a two-line summary after each.
-- In flight: **capsland** (`b4-62-capsland`, worktree `-b4-capsland`, from d4a55fd85): `caps-land.diff` reapplied on
-  the docs-only land.sh by an implementer: the landing lock (`mhold land` coprocess) between the plan and the gate (a
-  docs-only range takes none), run_suites with `--log` and without the no-op `--cache`, land tests stubbing the holder.
-  Lands after g4's two landings (g4-venuevote, g4-docs2), on g4's word.
+- capsland 0da6bfeec: land.sh takes the machine's landing lock (`mhold land` coprocess) between the plan and the
+  gate (a docs-only range takes none) and runs run_suites with `--known-red --log`; 58 suites passed. Nothing in flight.
 - Next pass (the director, from the caps review): (1) bin/mhold lacks the shared-CARGO_TARGET_DIR refusal and the
   mtargets cap; (2) bin/hudicons builds with no pool slots though the README's mhold row says the bin/ wrappers' builds
   take them; (3) the DONE counts show on every default run, and `suites/src/parity/replay.rs` still calls `--cache`
   "a cached run".
 - Then, on the director's word only: the gate-slot user diff, client, pyfreeze, the deploy driver (below).
-- Leftover worktrees to remove: `-b4-kred`, `-b4-prepared`, and the landed `-b4-clash`, `-b4-sdef`, `-b4-caps`.
+- Worktrees: `-b4-docland` (docs branches) and the held ones below; the landed ones are removed.
 
 ## Live state (2026-11-11 late night, the third b4)
 

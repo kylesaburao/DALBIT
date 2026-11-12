@@ -268,7 +268,9 @@ one line:
    a docs-only range (every file a `docs/` .md) then skips step 3 and goes
    straight to the push;
 3. runs the gate, then the suites: `tools/rs/bin/which_suites`'s list for the
-   range and the hold's verdict first, then the code-quality gate once (a gate
+   range and the hold's verdict first, then the machine's landing queue (one
+   landing past its plan at a time; a waiting one prints its position), then
+   the code-quality gate once (a gate
    failure stops it before minutes of suites), then the listed suites (the full
    suite when `which_suites` says so) through `run_suites` and its machine
    lock, and `tools/rs/check.sh` when the range touches `tools/rs/`;
