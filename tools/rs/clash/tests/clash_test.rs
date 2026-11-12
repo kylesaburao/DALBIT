@@ -36,6 +36,8 @@ const TURNED_ONE_IN: i64 = 4;
 const MAX_YAW: f64 = 90.0;
 /// A box longer than 64 cells of [`CELLS`], so it sits on the grid's overflow list.
 const HUGE_LENGTH: f64 = 2000.0;
+/// The overflowing element's id.
+const HUGE: &str = "huge";
 /// The scope of these tests' fingerprints.
 const FP_DOMAIN: &str = "clash-test";
 /// The disk cache's tool name.
@@ -128,10 +130,12 @@ fn snap(v: f64) -> f64 {
 }
 
 /// A seeded scene on a half-stud lattice, so parts touch and share face planes often; one turned part in four; one
-/// huge box (the grid's overflow list), negative coordinates throughout.
+/// huge box (the grid's overflow list) through the first part; negative coordinates throughout.
 fn random_scene() -> Scene {
     let mut rng = Random::new(SEED);
     let mut scene = Vec::new();
+    // The overflowing rod runs through the first part's centre, so it has findings.
+    let mut rod_at: Option<[f64; 3]> = None;
     for e in 0..RANDOM_ELEMENTS {
         let c = [
             snap(rng.uniform(-SPREAD, SPREAD)),
@@ -156,13 +160,15 @@ fn random_scene() -> Scene {
             } else {
                 block(at, size)
             };
+            rod_at.get_or_insert(at);
             parts.push((solid, "f"));
         }
         scene.push(element(&format!("e{e:03}"), parts));
     }
+    let rod = rod_at.unwrap();
     scene.push(element(
-        "huge",
-        vec![(block([0.0, 0.0, 0.0], [HUGE_LENGTH, STEP, STEP]), "f")],
+        HUGE,
+        vec![(block([0.0, rod[1], rod[2]], [HUGE_LENGTH, STEP, STEP]), "f")],
     ));
     scene
 }
@@ -199,13 +205,18 @@ fn all_pairs(scene: &Scene, check: &Check) -> (Vec<Finding<String>>, u64) {
 }
 
 /// Catches a broad phase that drops a pair: a cell or growth bug, the overflow list, negative cells, exactly touching
-/// boxes or a turned part's box. Both checks must find exactly what the all-pairs scan finds, while testing fewer
-/// part pairs; the counts print for the report (`--nocapture`).
+/// boxes or a turned part's box. Each check (a contact with a clearance of a lattice step, so bounds grow) must find
+/// exactly what the all-pairs scan finds, between elements and on the overflowing box too, while testing fewer part
+/// pairs; the counts print for the report (`--nocapture`).
 #[test]
 fn broad_phase_finds_every_all_pairs_finding() {
     let scene = random_scene();
     let vis = Visibility::new(&never, &never);
-    for check in [contact(), coplanar()] {
+    let reaching = Check::Contact {
+        tol: TOL,
+        clearance: STEP,
+    };
+    for check in [contact(), reaching, coplanar()] {
         let o = check_with(&scene, &params(check, Scope::BetweenAndWithin), &Contacts::new(), &vis);
         let (expected, brute_tests) = all_pairs(&scene, &check);
         assert!(
@@ -214,6 +225,14 @@ fn broad_phase_finds_every_all_pairs_finding() {
             check.name()
         );
         assert_eq!(all_findings(&o), expected, "{}", check.name());
+        if !matches!(check, Check::Coplanar { .. }) {
+            assert!(
+                expected.iter().any(|f| f.a.element != f.b.element),
+                "no finding between elements"
+            );
+            let huge = |f: &Finding<String>| f.a.element == HUGE || f.b.element == HUGE;
+            assert!(expected.iter().any(huge), "no finding on the overflowing box");
+        }
         // Every part shares one finish and nothing is opaque: only the same-finish rule hides, and only coplanar pairs.
         let same_finish = o.hidden.iter().all(|(_, h)| *h == Hidden::SameFinish);
         assert!(same_finish, "nothing is opaque, so nothing is buried");
@@ -221,8 +240,9 @@ fn broad_phase_finds_every_all_pairs_finding() {
         assert_eq!(o.hidden.len(), if hides { expected.len() } else { 0 });
         assert!(o.stats.part_tests < brute_tests);
         eprintln!(
-            "{}: {} findings; broad phase {} element pairs, {} part tests; all-pairs {} part tests",
+            "{} (reach {}): {} findings; broad phase {} element pairs, {} part tests; all-pairs {} part tests",
             check.name(),
+            check.reach(),
             expected.len(),
             o.stats.element_pairs,
             o.stats.part_tests,
@@ -308,6 +328,25 @@ fn declared_contacts_are_excused_and_undeclared_reported() {
         "the beam sits on the column"
     );
     assert_eq!(o.unmet, vec![(Declaration::Parts(lamp, wall), ContactKind::Joint)]);
+}
+
+/// Catches a touch that ignores the tolerance on the gap side: parts half a tolerance apart (a lattice rounding) and a
+/// turned block seated on a face both touch with a clearance of 0, and parts a clearance plus a tolerance apart don't.
+#[test]
+fn a_touch_holds_within_the_tolerance() {
+    let left = Part::new(&block([0.0, 0.0, 0.0], [1.0, 1.0, 1.0]), "steel").unwrap();
+    let near = Part::new(&block([1.0 + TOL / 2.0, 0.0, 0.0], [1.0, 1.0, 1.0]), "steel").unwrap();
+    let seated = Part::new(&turned([0.0, 0.0, 1.0], [0.5, 0.5, 1.0], MAX_YAW / 2.0), "steel").unwrap();
+    let far = Part::new(&block([1.0 + 2.0 * TOL, 0.0, 0.0], [1.0, 1.0, 1.0]), "steel").unwrap();
+    assert!(matches!(
+        part_finding(&left, &near, &contact()).unwrap(),
+        Some(Kind::Touch { .. })
+    ));
+    assert!(matches!(
+        part_finding(&left, &seated, &contact()).unwrap(),
+        Some(Kind::Touch { .. })
+    ));
+    assert_eq!(part_finding(&left, &far, &contact()).unwrap(), None);
 }
 
 /// Catches a part declared in contact with itself being accepted.
