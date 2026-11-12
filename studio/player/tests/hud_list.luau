@@ -6,7 +6,8 @@
 -- it shouldn't, when a press picks an unavailable, an action, a fact or the selected row, when a GOALS row without its
 -- button loses its count and reward (read as a pick row, item C of g2's MOON fix round), when the scroll height leaves
 -- rows off their pitch (item 189.1: an action row ButtonHeight with or without its button, its buttons at least
--- TargetSpacing apart; a fact row ValueRowHeight on a 28 px pitch; padded RowGap), when a part's tier outranks the
+-- TargetSpacing apart; a fact row ValueRowHeight on a 28 px pitch; padded RowGap, inside a pick list's height, outside a
+-- flush list's, its outset holding a focus ring), when a part's tier outranks the
 -- name (the reward or count above it) or a title stops outranking a row's name, or when an action list's columns
 -- aren't each its widest value, SectionGap apart, with the action column reserved on every row. Run
 -- from the repo root:
@@ -118,8 +119,14 @@ test("height: every row on its kind's pitch, RowGap apart, padded RowGap", funct
 	eq(HudListRules.gap(D), gap, "every list: RowGap apart")
 	assert(HudListRules.gap(D) >= D.TargetSpacing, "two SWAP buttons in a row stand TargetSpacing apart")
 	eq(D.ValueRowHeight + HudListRules.gap(D), 28, "the fact rows' 28 px pitch (item 189.1)")
-	eq(HudListRules.listHeight({ FACT, FACT }, D), 2 * D.ValueRowHeight + gap + 2 * gap, "fact rows")
-	eq(HudListRules.listHeight({ COUNTED, TAGGED, ACTION }, D), 3 * h + 2 * gap + 2 * gap, "GOALS rows: one pitch")
+	eq(HudListRules.listHeight({ FACT, FACT }, D), 2 * D.ValueRowHeight + gap, "fact rows: flush, no padding in")
+	eq(HudListRules.listHeight({ COUNTED, TAGGED, ACTION }, D), 3 * h + 2 * gap, "GOALS rows: one pitch, flush")
+	eq(HudListRules.listHeight({ pick(PickState.Rest) }, D), h + 2 * gap, "a pick list keeps its padding in")
+	eq(
+		HudListRules.canvasHeight({ FACT, FACT }, D),
+		2 * D.ValueRowHeight + gap + 2 * gap,
+		"the canvas holds the padding"
+	)
 	eq(HudListRules.titleHeight(D), D.ListLineHeight, "a title row")
 	assert(HudListRules.titleHeight(D) >= D.MessageTextSize, "a TITLE line fits its row")
 	assert(D.ValueRowHeight >= D.ChipTextSize, "a VALUE line fits a fact row")
@@ -137,6 +144,10 @@ test("tiers: the title outranks a row's name; the count and reward never outrank
 	assert(tierPx(T.Amount) <= tierPx(HudNames.Tier.Heading), "the reward no bigger than the name's stepped-down tier")
 	eq(HudListRules.nameStrength(TAGGED), Strength.Rest, "a settled row's name at Rest")
 	eq(HudListRules.nameStrength(ACTION), Strength.Full, "an open row's name at Full")
+	eq(HudListRules.factStrength(FACT), Strength.Rest, "a fact's label at Rest")
+	local current = table.clone(FACT)
+	current.state = PickState.Selected
+	eq(HudListRules.factStrength(current), Strength.Full, "the current fact's label at Full")
 end)
 
 test("columns: count and reward each the list's widest, the action column reserved, SectionGap apart", function()
@@ -158,12 +169,20 @@ test("columns: count and reward each the list's widest, the action column reserv
 	eq(HudListRules.columnGap(D), D.SectionGap, "columns SectionGap apart (item 189.6)")
 	eq(
 		HudListRules.fixedWidth(cols, D),
-		2 * (D.RowGap + D.ChipPaddingX) + 3 * D.SectionGap + cols.count + cols.amount + cols.action,
-		"a row less its name"
+		3 * D.SectionGap + cols.count + cols.amount + cols.action,
+		"a flush row less its name: no inset"
 	)
 	local merged = HudListRules.merge(cols, { count = 0, amount = 99, action = 0 })
 	eq(merged.amount, 99, "merged: the wider reward")
 	eq(merged.count, cols.count, "merged: the wider count")
+end)
+
+test("flush: action and fact lists meet their parent's edges, their scroller's padding outside it", function()
+	eq(HudListRules.flush({ FACT, COUNTED, ACTION }), true, "action and fact rows: flush")
+	eq(HudListRules.flush({ pick(PickState.Rest), ACTION }), false, "a pick row keeps the inset")
+	local out = HudListRules.outset(D)
+	assert(out >= D.ButtonFocusGap + D.RingWidth, "the outset holds a button's focus ring")
+	assert(out <= W.CompactPadding and out <= D.BlockGap / 2, "the outset stays inside the panel's padding and gaps")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

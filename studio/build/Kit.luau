@@ -13481,20 +13481,7 @@ do
 	V.ScrollPad = 2 * U
 	V.ScrollLane = 2 * U
 	assert(V.ScrollPad >= D.ButtonFocusGap + D.RingWidth, "Kit.MoonPanel: ScrollPad clips a focus ring")
-	-- a content-sized tab's columns (STATS, GOALS, EVENTS): the longest label, this gap, the value; groups this
-	-- far apart
-	V.LabelValueGap = 6 * U
-	V.ContentGroupGap = 12 * U
-	-- the most a compact line's groups share out of its spare width between them (MoonTabFit): past it the groups stay
-	-- their content's width this far apart and the spare width lies at the line's end (STATS at 1115 x 658, item D of
-	-- g2's MOON fix round)
-	V.ContentGroupGapMost = 2 * V.ContentGroupGap
 	V.MissingGlyphScale = V.MissingGlyphSize / D.ControlTextSize -- the album's "?" made at the Control size
-	-- GOALS' grid (BC-MOON-3; MoonGoalsGrid): its columns this far apart, the action column never narrower than a row's
-	-- action, and a heading's bonus at least this far after its words
-	V.GoalsColumnGap = 4 * U
-	V.GoalsActionMin = D.RowActionWidth
-	V.GoalsHeadingGap = 6 * U
 	-- motion, seconds (note n1 "Motion"): the panel's resize between tabs, the body's cross-fade, CONFIRM's input
 	-- guard, the wait before BUYING shows, one turn of a preview
 	V.ResizeSeconds = 0.16

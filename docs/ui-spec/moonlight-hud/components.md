@@ -436,14 +436,14 @@ wide as its pills.
 
 ### ListRow
 
-One row of a list. A list holds three kinds of row (`HudListRules.kind`): pick, action and fact, and the pick row has a
-two-line Queue variant.
+One row of a list. A list holds three kinds of row (`HudListRules.kind`): pick, action and fact. The moments queue
+draws a fourth, read-only two-line Queue row.
 
 ```luau
 export type ListRowSpec = {
 	name: string, detail: string?, keep: string?, state: "Rest" | "Selected" | "Unavailable",
 	count: string?, amount: AmountSpec?, action: ButtonSpec?, tag: string?,  -- an action row
-	value: string?,   -- a fact row
+	value: string?,   -- a fact row (Selected: the current one, its label at full)
 }
 export type ListColumns = { count: number, amount: number, action: number }
 HudList.List(scope: Scope, props: {
@@ -455,29 +455,40 @@ The caller owns the rows' states: a pick sets its own row Selected. `onPick(inde
 press. Pure rules: `HudListRules`, which is also the one home of the list's tiers (`HudListRules.Tier`) and its column
 gap (`HudListRules.columnGap`).
 
-Every list's rows are `RowGap` apart, in a scroller padded `RowGap` so a focus ring is never clipped. A list's section
-title sits over it in a TITLE row: `ListLineHeight` (24) tall, its words TITLE (18, Primary), so it outranks the rows'
-14 px names. Every row's name steps down a tier before it is cut (Text's `fit`, item 186.3).
+Every list's rows are `RowGap` (8) apart, in a scroller padded `RowGap` so a focus ring is never clipped. Action and
+fact rows have no pill, so their list stands flush: the rows meet the list's edges, and the scroller reaches `RowGap`
+out past them to hold a focus ring. Every row's name steps down a tier and then cuts whole words (Text's `fit`, item
+186.3, the one owner of a name's fit; no engine truncation).
 
-- **Pick (GIFT TO):** pressed whole, with no button inside. It is `ButtonHeight` tall and as wide as the list. The name
-  is VALUE, left; one META detail is right-aligned on the content edge. States: rest, hover (8 %), pressed (14 %),
-  selected (14 % with the lit Led ring inside its edge and all words 100 %, so it reads apart from hover and pressed),
-  focus (Led ring outside) and unavailable (20 %). GIFT TO: tap a row (selected), then the stack's CANCEL | SEND.
-- **Action (GOALS):** never pressed itself. Every action row is `ButtonHeight` (44) tall with the action column always
-  reserved, so rows with a button (SWAP, INVITE) and without one (DONE, or nothing) share one pitch: 44 + `RowGap` = 52,
-  and two buttons in a row stand `TargetSpacing` apart. `ChipPaddingX` inside each end, its name (VALUE; at Rest on a
-  settled row whose action column holds words) fills the left. Then come its columns, `SectionGap` (16) apart: the META
-  count and the META reward Amount, each as wide as the widest value in the list and right-aligned in it, then the
-  action column (`RowActionWidth`), holding a Row Button or META words (DONE) at its right edge. The reward never draws
-  bigger or brighter than the name and count. Lists stacked in one column (a GOALS group's sections) pass one shared
-  `columns`, so all their values end on the same edges.
-- **Fact (STATS, EVENTS):** never pressed and never tinted. It is `ValueRowHeight` (20) tall, so with `RowGap` the rows
-  stand on a 28 px pitch. A META label (Rest) fills the row and is cut short at the end; its number is VALUE (14, Full)
-  at the right edge, `RowGap` after the label. It has no inset of its own because it has no pill.
-- **Queue (the moments queue in the item pane; Shop, PhoneItem; item 191.5):** a two-line variant of the pick row,
-  `ButtonHeight` tall like it. Its position (NOW, NEXT, 3) is a Tag at the left. Beside the Tag, the moment's name is
-  VALUE (14) and the player is META (12) under it, the player's name in its own case (item 191.4). A one-line row can't
-  hold both facts: the worst case is 332 px against the pane's 244.
+**Section titles.** A list's section title sits over it in a TITLE row: `ListLineHeight` (24) tall, its words TITLE
+(18, Primary), so it outranks the rows' 14 px names. Its META words or Amount stand at its right: at the content edge
+(STATS' and EVENTS' state; EVENT's ON or OFF is a Tag), or ending at the action column (GOALS' all-done bonus, as the
+Tabs board draws it). The title stands `RowGap` (8) over the first action or pick row and `SectionGap` (16) over the
+first fact row. Sections stand `BlockGap` (32) apart.
+
+- **Pick (GIFT TO):** pressed whole, with no button inside. It is `ButtonHeight` tall and as wide as the list, its words
+  `ChipPaddingX` in from its pill's ends. The name is VALUE, left; one META detail is right-aligned on the content edge.
+  States: rest, hover (8 %), pressed (14 %), selected (14 % with the lit Led ring inside its edge and all words 100 %,
+  so it reads apart from hover and pressed), focus (Led ring outside) and unavailable (20 %). GIFT TO: tap a row
+  (selected), then the stack's CANCEL | SEND.
+- **Action (GOALS):** never pressed itself, with no inset. Every action row is `ButtonHeight` (44) tall with the action
+  column always reserved, so rows with a button (SWAP, INVITE) and without one (DONE, or nothing) share one pitch: 44 +
+  `RowGap` = 52, and two buttons in a row stand `TargetSpacing` apart. Its name (VALUE; at Rest on a settled row whose
+  action column holds words) fills the left. Then come its columns, `SectionGap` (16) apart: the META count and the
+  signed META reward Amount, each as wide as the widest value in the list (the Amount as drawn: the coin and figure)
+  and right-aligned in it, then the action column (`RowActionWidth`, 120), holding a SECONDARY Row Button, a META
+  status word (DONE) right-aligned, or nothing. The reward never draws bigger or brighter than the name and count.
+  Lists stacked in one column (a GOALS group's sections) pass one shared `columns`, so all their values end on the
+  same edges.
+- **Fact (STATS, EVENTS):** read-only, never pressed or tinted, with no inset. Nothing is pressable, so no 44: it is
+  one VALUE line box, `ValueRowHeight` (20) tall, so with `RowGap` the rows stand on a 28 px pitch. A META label (Rest;
+  the current row's at full, tonight's night) fills the row; its number is VALUE (14, Full) on the column's right edge,
+  `RowGap` after the label.
+- **Queue (the moments queue in the item pane; Shop, PhoneItem; item 191.5):** read-only, not pressable, two lines.
+  It is `ButtonHeight` (44) tall, rows `RowGap` apart, inset like a pick row. The position (NOW, NEXT, 3) is a Tag in a
+  column as wide as the list's widest Tag; `RowGap`; then the moment's name VALUE (14) over the player META (12), the
+  player's name in its own case (`keep`, item 191.4). A one-line row can't hold both facts (the worst case is 332 px
+  against the pane's 244); the longest moment and a 20-letter player fit the pane's row.
 
 ## 5. Containers
 
