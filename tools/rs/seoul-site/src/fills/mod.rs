@@ -3,6 +3,7 @@
 //! facts are [`FillFacts`](crate::facts::FillFacts). Modules and packages (design section 8):
 //!
 //! - [`plaza`] (S4): `site.plaza.<course>`; [`entry`] (S4): `site.entry.<part>`.
+//! - [`apron`] (S7, Stage B): `site.apron.<T>`, the stone between a tower's hull and what stands at grade.
 //! - [`forecourt`], [`exit`], [`walk`], [`face_kerb`], [`footpath`] (S5).
 //! - [`yard`], [`service_head`], [`frames`], [`approach`] (S6).
 //! - [`lawn`] (S4).
@@ -11,6 +12,7 @@
 //! - [`path`]: the shared path and pad builders, with [`path::Paving`] (S5).
 
 pub mod approach;
+pub mod apron;
 pub mod cut;
 pub mod entry;
 pub mod exit;

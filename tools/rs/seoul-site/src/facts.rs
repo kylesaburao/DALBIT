@@ -169,15 +169,25 @@ pub struct ArchiveFacts {
     pub prism_slot: PlanRect,
 }
 
-/// `site.footprint.<T>`: a tower's footprint at grade, a simple CCW polygon (convex or not), and its convex parts.
+/// `site.footprint.<T>`: a tower's footprint at grade: a simple CCW polygon (convex or not) for bounds, setbacks and
+/// the walks, the convex parts that stand at grade (the owner every fill keeps clear of), and the polygon's own convex
+/// parts (the cut the plaza, exits and lawn stop at). Stage A's two sets are the same: the polygon's convex parts.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Footprint {
     /// The tower.
     pub tower: TowerKey,
     /// The polygon, CCW.
     pub points: Vec<Vec2>,
-    /// Its convex parts (`convex_parts`, in the Python's order).
+    /// What stands at grade, as convex parts (Stage A: `convex_parts` of the polygon, in the Python's order; Stage B:
+    /// the facts' `gradeParts` and hall).
     pub parts: Vec<Vec<Vec2>>,
+    /// The polygon's convex parts (`convex_parts`): the plaza, exits and lawn stop here, and the apron lays the polygon
+    /// less [`Self::parts`].
+    pub hull_parts: Vec<Vec<Vec2>>,
+    /// The convex outline the polygon was cut from, CCW: the polygon is it less [`Self::drum_line`].
+    pub bound: Vec<Vec2>,
+    /// The drum's outer line the polygon was cut outside (`seoul_core::consts::drum::outer_line`), convex, CCW.
+    pub drum_line: Vec<Vec2>,
 }
 
 /// `site.frame.main`: the Site's frame (`seoul_landscape_base.Site`'s derived values).

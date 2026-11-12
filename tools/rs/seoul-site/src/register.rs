@@ -138,6 +138,9 @@ pub fn register_fill(g: &mut Graph, ctx: &NodeCtx, plan: &FillPlan) -> Result<Ve
     for course in ids::PLAZA_COURSES {
         add(g, fills::plaza::node(ctx, course, &reads, none, c)?)?;
     }
+    for &t in &plan.towers {
+        add(g, fills::apron::node(ctx, ids::tower_key(t), &reads, none, c)?)?;
+    }
     for part in ids::ENTRY_PARTS {
         add(g, fills::entry::node(ctx, part, &reads, none, c)?)?;
     }

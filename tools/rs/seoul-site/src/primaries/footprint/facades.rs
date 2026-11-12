@@ -2,10 +2,12 @@
 //! with Stage A's cut outside the drum's outer line ([`super::cut`]).
 //!
 //! - **The polygon** (`points`: bounds and setbacks) is the facts' `footprint`, the hull of everything at grade, cut.
-//! - **The parts** (`parts`: the cut every fill keeps clear of) are the facts' `gradeParts`, each cut: a part wholly
-//!   inside the line is under the drum and dropped, a part the line crosses is split into the convex parts of what is
-//!   left (`poly::triangulate::convex_parts`), and a part clear of it is kept as b6 wrote it. Their union is the
-//!   facts' grade outline outside the line.
+//! - **The parts** (`parts`: the owner every fill keeps clear of) are the facts' `gradeParts`, then the hall's outline
+//!   (the hall is the tower's at grade), each cut: a part wholly inside the line is under the drum and dropped, a part
+//!   the line crosses is split into the convex parts of what is left (`poly::triangulate::convex_parts`), and a part
+//!   clear of it is kept as b6 wrote it. Their union is the tower's grade outline outside the line.
+//! - **The hull's parts** (`hull_parts`) are the cut polygon's convex parts: the plaza, exits and lawn stop there, and
+//!   `site.apron.<T>` lays the polygon less the parts.
 
 use geom::Vec2;
 use poly::polygon::ccw;
@@ -43,9 +45,10 @@ fn cut_piece(ctx: &Frames, q: &[Vec2], line: &[Vec2]) -> Result<Cut, SiteError> 
 /// The Stage B footprint of the tower `facts` names (module doc).
 pub fn footprint_of(facts: &TowerFacts, ctx: &Frames) -> Result<Footprint, SiteError> {
     let line = outer_line(ctx);
-    let points = ccw(&cut_outside(ctx, &ccw(&facts.footprint), &line)?);
-    let mut parts = Vec::with_capacity(facts.grade_parts.len());
-    for q in &facts.grade_parts {
+    let bound = ccw(&facts.footprint);
+    let points = ccw(&cut_outside(ctx, &bound, &line)?);
+    let mut parts = Vec::with_capacity(facts.grade_parts.len() + 1);
+    for q in facts.grade_parts.iter().chain(std::iter::once(&facts.hall.outline)) {
         let q = ccw(q);
         match cut_piece(ctx, &q, &line)? {
             Cut::Under => {}
@@ -53,10 +56,14 @@ pub fn footprint_of(facts: &TowerFacts, ctx: &Frames) -> Result<Footprint, SiteE
             Cut::Left(left) => parts.extend(poly::triangulate::convex_parts(&left).map_err(outline_error)?),
         }
     }
+    let hull_parts = poly::triangulate::convex_parts(&points).map_err(outline_error)?;
     Ok(Footprint {
         tower: facts.tower,
         points,
         parts,
+        hull_parts,
+        bound,
+        drum_line: line,
     })
 }
 

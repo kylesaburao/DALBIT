@@ -16,9 +16,9 @@ use seoul_site::names::KEEP_OUT;
 use seoul_site::names::ids;
 use seoul_site::names::keepout as site_keepout;
 use seoul_site::names::kinds::{
-    APPROACH, ARCHIVE, CHECK, COLUMNS, DISTRICT, DISTRICT_BLOCK, DRUM, ENTRY, EXIT, FACE_KERB, FILL_ORDER, FOOTPATH,
-    FOOTPRINT, FORECOURT, FRAME, FRAMES, GROVES, HEAD, KINDS, LAWN, Layer, OPENING, OPENINGS, PATH_LAMPS, PLATE, PLAZA,
-    RING_FURNITURE, SERVICE_HEAD, WALK, YARD, kind_of,
+    APPROACH, APRON, ARCHIVE, CHECK, COLUMNS, DISTRICT, DISTRICT_BLOCK, DRUM, ENTRY, EXIT, FACE_KERB, FILL_ORDER,
+    FOOTPATH, FOOTPRINT, FORECOURT, FRAME, FRAMES, GROVES, HEAD, KINDS, LAWN, Layer, OPENING, OPENINGS, PATH_LAMPS,
+    PLATE, PLAZA, RING_FURNITURE, SERVICE_HEAD, WALK, YARD, kind_of,
 };
 use seoul_site::primaries::footprint::FootprintSource;
 use seoul_site::register::*;
@@ -31,7 +31,7 @@ const SITE_PREFIX: &str = "site.";
 /// The exits' serials.
 const EXITS: std::ops::RangeInclusive<u32> = 1..=12;
 /// The kinds whose packages have filled their builds.
-const PORTED: [&str; 27] = [
+const PORTED: [&str; 28] = [
     DISTRICT,
     DISTRICT_BLOCK,
     OPENINGS,
@@ -44,6 +44,7 @@ const PORTED: [&str; 27] = [
     FRAME,
     PLATE,
     PLAZA,
+    APRON,
     ENTRY,
     LAWN,
     FORECOURT,

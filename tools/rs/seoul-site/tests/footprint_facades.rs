@@ -25,9 +25,12 @@ use seoul_core::decode::{DecodedSection, read_section};
 use seoul_core::diff_parts::part;
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::finishes::Finishes;
+use seoul_site::ElementOut;
 use seoul_site::checks::outcome::{report as check_report, tier_table};
 use seoul_site::consts::district::SETBACK;
 use seoul_site::diff::{Causes, report};
+use seoul_site::facts::FillFacts;
+use seoul_site::fills::apron;
 use seoul_site::inputs::towers_facts::{TowersFacts, from_repo};
 use seoul_site::names::ids::RAMP;
 use seoul_site::oracle::{PAGES, SECTION, key_of};
@@ -179,6 +182,10 @@ fn the_stage_b_build_passes_its_checks_clears_the_halls_and_fills_the_corners() 
         .map(|o| o.rect);
     let diff = report(&committed, &built, &Causes::new(b.view.district.joint, ramp)).unwrap();
     println!("{}", diff.text().lines().take(80).collect::<Vec<_>>().join("\n"));
+    for t in TowerKey::ALL {
+        let apron: ElementOut<FillFacts> = b.get(&apron::id(t.key()).unwrap()).unwrap();
+        println!("{} apron: {} parts", t.key(), apron.rows.parts.len());
+    }
     println!(
         "parts: page {}, built {}",
         committed.rows.parts.len(),

@@ -84,8 +84,9 @@ const PAGE_JOINT: ClearanceSource = ClearanceSource::Page {
 };
 
 /// The fills (layer 3).
-pub const FILLS: [&str; 12] = [
+pub const FILLS: [&str; 13] = [
     kinds::PLAZA,
+    kinds::APRON,
     kinds::ENTRY,
     kinds::FORECOURT,
     kinds::EXIT,
@@ -99,8 +100,9 @@ pub const FILLS: [&str; 12] = [
     kinds::LAWN,
 ];
 /// Every kind that places a part or piece: the fills and the pieces (layer 4).
-pub const PLACERS: [&str; 15] = [
+pub const PLACERS: [&str; 16] = [
     kinds::PLAZA,
+    kinds::APRON,
     kinds::ENTRY,
     kinds::FORECOURT,
     kinds::EXIT,
@@ -117,8 +119,9 @@ pub const PLACERS: [&str; 15] = [
     kinds::GROVES,
 ];
 /// The fills that lay walkable tops.
-const PAVERS: [&str; 11] = [
+const PAVERS: [&str; 12] = [
     kinds::PLAZA,
+    kinds::APRON,
     kinds::ENTRY,
     kinds::FORECOURT,
     kinds::EXIT,

@@ -45,6 +45,8 @@ pub const HEAD: &str = "head";
 pub const PLATE: &str = "plate";
 /// `site.plaza.<course>`: the ring plaza's courses.
 pub const PLAZA: &str = "plaza";
+/// `site.apron.<T>`: the plaza's stone between a tower's footprint polygon and what stands at grade (Stage B).
+pub const APRON: &str = "apron";
 /// `site.entry.<part>`: the entry plaza.
 pub const ENTRY: &str = "entry";
 /// `site.forecourt.<n>`: a boulevard walk's strip paved on to the entry plaza.
@@ -92,7 +94,7 @@ const fn kind(name: &'static str, layer: Layer, key: &'static str) -> Kind {
 }
 
 /// Every Site kind, in section 4's order.
-pub const KINDS: [Kind; 27] = [
+pub const KINDS: [Kind; 28] = [
     kind(DISTRICT, Layer::Interface, "main"),
     kind(DISTRICT_BLOCK, Layer::Interface, "main"),
     kind(OPENINGS, Layer::Interface, "main"),
@@ -105,6 +107,7 @@ pub const KINDS: [Kind; 27] = [
     kind(HEAD, Layer::Primary, "<head>"),
     kind(PLATE, Layer::Primary, "main"),
     kind(PLAZA, Layer::Fill, "<course>"),
+    kind(APRON, Layer::Fill, "<T>"),
     kind(ENTRY, Layer::Fill, "<part>"),
     kind(FORECOURT, Layer::Fill, "<n>"),
     kind(EXIT, Layer::Fill, "<nnn>"),
@@ -125,8 +128,9 @@ pub const KINDS: [Kind; 27] = [
 /// The kinds that write rows or pieces, in `seoul_landscape.generate`'s call order (`seoul_landscape.py:1125`): page
 /// assembly numbers each model family's chunk models and lays the Pieces in this order, so a part's chunk and a
 /// piece's place are the Python's.
-pub const FILL_ORDER: [&str; 15] = [
+pub const FILL_ORDER: [&str; 16] = [
     PLAZA,
+    APRON,
     ENTRY,
     FORECOURT,
     EXIT,

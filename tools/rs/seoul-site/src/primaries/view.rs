@@ -52,7 +52,7 @@ pub struct SiteView {
     pub foundations: Vec<Vec<Vec2>>,
     /// Each footprint's convex parts (`foundation_parts`).
     pub foundation_parts: Vec<Vec<Vec<Vec2>>>,
-    /// Every convex part, in tower order (`solid_parts`).
+    /// Every footprint polygon's convex part, in tower order (`solid_parts`): the plaza, exits and lawn stop here.
     pub solid_parts: Vec<Vec<Vec2>>,
     /// The truck ramp's trench (`ramp`).
     pub ramp: PlanRect,
@@ -196,7 +196,11 @@ impl SiteView {
             drum_r: facts.archive.drum_r,
             columns: facts.archive.columns.clone(),
             towers: facts.footprints.iter().map(|p| p.tower).collect(),
-            solid_parts: foundation_parts.iter().flatten().cloned().collect(),
+            solid_parts: facts
+                .footprints
+                .iter()
+                .flat_map(|p| p.hull_parts.iter().cloned())
+                .collect(),
             foundations,
             foundation_parts,
             ramp,

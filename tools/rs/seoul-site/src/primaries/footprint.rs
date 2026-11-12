@@ -93,12 +93,16 @@ pub fn footprint_from(
     let mut points = raft::corners(&r);
     points.extend_from_slice(collar);
     let tower = poly::polygon::ccw(&hull::hull(&points)?);
-    let points = poly::polygon::ccw(&cut::cut_outside(ctx, &tower, &outer_line(ctx))?);
+    let drum_line = outer_line(ctx);
+    let points = poly::polygon::ccw(&cut::cut_outside(ctx, &tower, &drum_line)?);
     let parts = poly::triangulate::convex_parts(&points).map_err(outline_error)?;
     Ok(Footprint {
         tower: t,
         points,
+        hull_parts: parts.clone(),
         parts,
+        bound: tower,
+        drum_line,
     })
 }
 
