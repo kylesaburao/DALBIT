@@ -60,3 +60,6 @@
 {"id":"g2:106","writer":"g2","seq":106,"t":"2026-11-12T01:14:53.651Z","task":"brief61:g2-djline","kind":"step","stage":"implement","n":3,"total":5}
 {"id":"g2:107","writer":"g2","seq":107,"t":"2026-11-12T01:15:27.491Z","task":"brief61:g2-item155","kind":"step","stage":"implementer: suites green, handing back","n":6,"total":6}
 {"id":"g2:108","writer":"g2","seq":108,"t":"2026-11-12T01:16:02.517Z","task":"brief61:g2-item155","kind":"step","stage":"landing","n":1,"total":1}
+{"id":"g2:109","writer":"g2","seq":109,"t":"2026-11-12T01:16:42.453Z","task":"brief61:g2-bccards","kind":"start","owner":"g2","title":"BC-CARDS kept + chat rect","cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/bccards","branch":"g2-bccards","host_pid":46820}
+{"id":"g2:110","writer":"g2","seq":110,"t":"2026-11-12T01:16:45.093Z","task":"land:g2-djlows","kind":"done","result":"pass","sha":"6e28d7f6e"}
+{"id":"g2:111","writer":"g2","seq":111,"t":"2026-11-12T01:16:45.112Z","task":"brief61:g2-djlows","kind":"done","result":"pass","sha":"6e28d7f6e"}
