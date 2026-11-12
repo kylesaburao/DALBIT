@@ -48,7 +48,7 @@ impl Family {
     }
 }
 
-/// A fixture's group (`GROUP`, `seoul_production.py:122`).
+/// A fixture's group (`GROUP`, `seoul_production.py:123`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum FixtureGroup {
     /// `ring`.

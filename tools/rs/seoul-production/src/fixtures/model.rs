@@ -20,6 +20,8 @@ pub struct FixtureSpec {
     /// The nodes whose outputs give its mount surface (a ring, a portal member, a compound's index, the Stadium's
     /// interfaces for the fascia).
     pub mounts: Vec<NodeId>,
+    /// The source items its model reads (Kit.Detail and Kit.Light fields, a mounting archive box).
+    pub sources: Vec<SourceId>,
 }
 
 /// `production.fixture.<BindingKey>`.
@@ -42,11 +44,12 @@ pub fn build_sensor(_inputs: &BuildInputs) -> BuildResult<()> {
     unported(SENSOR)
 }
 
-/// `production.fixture.<BindingKey>`: the fixture rows, then its mounts.
+/// `production.fixture.<BindingKey>`: the fixture rows, its mounts, then its sources.
 pub fn fixture_node(ctx: &NodeCtx, spec: &FixtureSpec) -> Result<Node, ProductionError> {
     let inputs = Inputs::new(Layer::Tables)
         .node(&fixture_rows_id()?)?
-        .nodes(&spec.mounts)?;
+        .nodes(&spec.mounts)?
+        .sources(&spec.sources);
     element_node(ctx, FIXTURE, &spec.key, inputs, build_fixture)
 }
 
