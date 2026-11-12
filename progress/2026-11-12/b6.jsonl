@@ -60,3 +60,10 @@
 {"id":"b6:70","writer":"b6","seq":70,"t":"2026-11-12T02:13:07.068Z","task":"brief64:l5","kind":"start","owner":"b6","title":"Brief 64 wave 2 l5","expect_s":7200,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":53576}
 {"id":"b6:71","writer":"b6","seq":71,"t":"2026-11-12T02:13:10.071Z","task":"brief64:l6","kind":"start","owner":"b6","title":"Brief 64 wave 2 l6","expect_s":7200,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":53576}
 {"id":"b6:72","writer":"b6","seq":72,"t":"2026-11-12T02:13:13.186Z","task":"brief64:l7","kind":"start","owner":"b6","title":"Brief 64 wave 2 l7","expect_s":7200,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":53576}
+{"id":"b6:73","writer":"b6","seq":73,"t":"2026-11-12T02:14:16.909Z","task":"brief64:l6","kind":"step","stage":"implementing","n":1,"total":1}
+{"id":"b6:74","writer":"b6","seq":74,"t":"2026-11-12T02:14:17.867Z","task":"brief64:l7","kind":"step","stage":"implementing","n":1,"total":1}
+{"id":"b6:75","writer":"b6","seq":75,"t":"2026-11-12T02:14:18.126Z","task":"brief64:l4","kind":"step","stage":"implementing","n":1,"total":1}
+{"id":"b6:76","writer":"b6","seq":76,"t":"2026-11-12T02:14:18.134Z","task":"brief64:l5","kind":"step","stage":"implementing","n":1,"total":1}
+{"id":"b6:77","writer":"b6","seq":77,"t":"2026-11-12T02:14:18.386Z","task":"brief64:l3","kind":"step","stage":"implementing","n":1,"total":1}
+{"id":"b6:78","writer":"b6","seq":78,"t":"2026-11-12T02:14:29.289Z","task":"brief64:wave1","kind":"done","result":"pass","sha":"a68930ce2"}
+{"id":"b6:79","writer":"b6","seq":79,"t":"2026-11-12T02:14:29.334Z","task":"land:b6-wave1","kind":"start","owner":"b6","title":"land.sh b6-64-wave1 (skeleton + wave 1: three towers' stage 1 at parity)","expect_s":3600,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b6-wave1","branch":"b6-64-wave1","host_pid":59439}
