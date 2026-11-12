@@ -61,6 +61,8 @@ ARCHIVE = {k: TL.ARCHIVE for k in TL.SOURCE}
 # The stub roof (b1's seoul_roof isn't written yet): its roles, springs, sections, edge and envelopes.
 ROLE_SPINE, ROLE_EDGE_L, ROLE_EDGE_R = "spine", "edge_l", "edge_r"
 STUB_Z = 120.0                                    # answer 123: the spines spring at about 120
+SEAT_SPRING = ("SkyGate", ROLE_SPINE)             # the stub spring at the real roof's spring height (roof_springs):
+                                                  # SKY GATE's spine, whose shoe meets the recess's lit panels at STUB_Z
 STUB_SECTION = {ROLE_SPINE: (3.0, 5.0), ROLE_EDGE_L: (2.0, 4.0), ROLE_EDGE_R: (2.0, 4.0)}   # (w, h), studs
 STUB_RISE = 2.0                                   # the stub edge's rise at the bearing (a sloped slot)
 STUB_STEP = 2.0                                   # degrees between the stub edge's points
@@ -196,6 +198,13 @@ class Stub:
     def __init__(self, ctx):
         self.towers = {t["key"]: t for t in ST.tower_records(ctx, sources=DESIGN)}
         self.bands = {key: RS.face_band(ctx, key, *BAND) for key in RS.TOWER_KEYS}
+        real = RS.load_roof()
+        self.seat_z = {} if real is None else {(sp[RS.SP_TOWER], sp[RS.SP_ROLE]): sp[RS.SP_POINT][2]
+                                               for sp in real.roof_springs(ctx)}
+
+    def _z(self, key, role):
+        """A spring's height: the real roof's for SEAT_SPRING (when the roof exists), else STUB_Z."""
+        return self.seat_z.get((key, role), STUB_Z) if (key, role) == SEAT_SPRING else STUB_Z
 
     def _frame(self, ctx, key):
         j = ST.joint(ctx, RS.NAME_EN[key])
@@ -222,14 +231,15 @@ class Stub:
         for key in RS.TOWER_KEYS:
             bearing, half = self._frame(ctx, key)
             for role, off in ((ROLE_EDGE_L, -half), (ROLE_SPINE, 0.0), (ROLE_EDGE_R, half)):
-                p, nrm, face = self._hit(ctx, key, bearing + off, STUB_Z)
+                z = self._z(key, role)
+                p, nrm, face = self._hit(ctx, key, bearing + off, z)
                 if face is not None:
                     p = (p[0] + nrm[0] * RS.SHOE_DEPTH, p[1] + nrm[1] * RS.SHOE_DEPTH)
                     d = nrm
                 else:
                     r = math.radians(bearing + off)
                     d = (-math.cos(r), -math.sin(r))
-                out.append({RS.SP_TOWER: key, RS.SP_ROLE: role, RS.SP_POINT: (p[0], p[1], STUB_Z), RS.SP_DIR: d,
+                out.append({RS.SP_TOWER: key, RS.SP_ROLE: role, RS.SP_POINT: (p[0], p[1], z), RS.SP_DIR: d,
                             RS.SP_SECTION: STUB_SECTION[role]})
         return out
 
