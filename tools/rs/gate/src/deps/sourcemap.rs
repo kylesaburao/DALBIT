@@ -8,9 +8,9 @@ use crate::analyze::normalize;
 use crate::py::json::Value;
 
 /// A sourcemap node's keys.
-const NAME: &str = "name";
-const FILE_PATHS: &str = "filePaths";
-const CHILDREN: &str = "children";
+pub(crate) const NAME: &str = "name";
+pub(crate) const FILE_PATHS: &str = "filePaths";
+pub(crate) const CHILDREN: &str = "children";
 
 /// The sourcemap, indexed.
 #[derive(Debug, Default)]

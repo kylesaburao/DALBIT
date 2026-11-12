@@ -17,8 +17,10 @@ use cache::{Cache, Fingerprint, Lookup};
 
 use crate::analyze::driver::Memo;
 use crate::analyze::{ANALYZE_DEFS, ANALYZE_TOOL, Target};
-use crate::deps::graph::Graph;
+use crate::deps::graph::{ALL_FILES, Graph};
+use crate::deps::names::mentions;
 use crate::deps::sourcemap::Sourcemap;
+use crate::deps::view::Tree;
 use crate::keys::{self, ANALYZE_ITEM, LINT_ITEM};
 use crate::lint::selene::SELENE_TOOL;
 use crate::lint::stylua::STYLUA_TOOL;
@@ -144,24 +146,52 @@ impl<'a> GateCache<'a> {
         }
     }
 
-    /// The analyze keys of `targets` (from the sourcemap at `sourcemap` and the require graph).
-    fn analyze_keys(&self, sourcemap: &Path, targets: &[Target]) -> Result<Vec<(Target, Fingerprint)>, String> {
+    /// The analyze keys of `targets` (from the sourcemap at `sourcemap`, the require graph and each target's view of
+    /// the sourcemap).
+    ///
+    /// A target has no key (`None`: it is analyzed every run and its record isn't kept) when its closure holds a
+    /// require through an alias the gate can't place, which can load a file outside the sourcemap. No target has a
+    /// key (the error) when two siblings share an instance path (`deps::view`).
+    fn analyze_keys(&self, sourcemap: &Path, targets: &[Target]) -> Result<Vec<(Target, Option<Fingerprint>)>, String> {
         let bytes = std::fs::read(sourcemap).map_err(|e| format!("sourcemap unreadable: {e}"))?;
         let text = String::from_utf8_lossy(&bytes);
         let root = loads(&text).ok_or("the sourcemap is not JSON")?;
         let map = Sourcemap::new(&self.repo, &root);
         let roots: Vec<PathBuf> = targets.iter().map(|t| PathBuf::from(&t.absolute)).collect();
         let graph = Graph::build(&self.repo, &map, &roots);
-        let configs = keys::luau_configs(&self.repo, graph.paths());
-        let defs = keys::content(&self.repo.join(ANALYZE_DEFS));
-        let global = keys::analyze_global(&self.code, &self.luau_lsp, defs, &bytes, &configs);
+        let defs_path = self.repo.join(ANALYZE_DEFS);
+        let defs = keys::content(&defs_path);
+        let defs_names =
+            std::fs::read(&defs_path).map_or_else(|_| Default::default(), |b| mentions(&String::from_utf8_lossy(&b)));
+        let tree = Tree::new(&self.repo, &root, &bytes, &self.luau_lsp, &defs_names);
+        if let Some(path) = tree.duplicated() {
+            return Err(format!(
+                "the instance path {path} is shared or holds a name with a /, and luau-lsp reads only the last \
+                 instance's file at it"
+            ));
+        }
+        let global = keys::analyze_global(&self.code, &self.luau_lsp, defs);
+        let seeds: Vec<Vec<usize>> = (0..graph.len())
+            .map(|n| {
+                let mut seeds = tree.named(graph.names(n));
+                seeds.extend_from_slice(tree.listing(graph.path(n)));
+                seeds
+            })
+            .collect();
         targets
             .iter()
             .map(|t| {
                 let id = graph
                     .id(Path::new(&t.absolute))
                     .ok_or_else(|| format!("{} is not in the graph", t.absolute))?;
-                Ok((t.clone(), keys::analyze_key(&global, t, &graph.closure(id))))
+                let closure = graph.reachable(id);
+                if closure.iter().any(|&n| graph.path(n).as_os_str() == ALL_FILES) {
+                    return Ok((t.clone(), None));
+                }
+                let view = tree.view(closure.iter().flat_map(|&n| seeds[n].iter().copied()));
+                let configs = keys::luau_configs(&self.repo, graph.paths_of(&closure));
+                let key = keys::analyze_key(&global, t, &graph.closure_of(&closure), &configs, &view);
+                Ok((t.clone(), Some(key)))
             })
             .collect()
     }
@@ -202,7 +232,14 @@ impl Memo for GateCache<'_> {
             .analyze_keys
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let unkeyed = keyed.iter().filter(|(_, key)| key.is_none()).count();
+        if unkeyed > 0 {
+            self.note(&format!(
+                "{unkeyed} analyze targets require through an alias the gate can't place; they are analyzed every run"
+            ));
+        }
         for (target, key) in keyed {
+            let Some(key) = key else { continue };
             let item = keys::item(ANALYZE_ITEM, &target.path);
             match self.read(&item, &key).map(|v| analyze_record(&target, &v)) {
                 Some(Some(record)) => {
