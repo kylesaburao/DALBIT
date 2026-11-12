@@ -13,8 +13,8 @@ use crate::joint::at;
 use crate::joint::wedge::{Piece, RunFrame};
 use crate::lattice::crossings::RibSpan;
 use crate::lattice::lines::LobeLines;
-use crate::ribs::face::{Face, FaceKind, near};
-use crate::ribs::follow::pitch_down_at;
+use crate::ribs::face::{Face, FaceKind, PlaneSolid, near};
+use crate::ribs::follow::{Turn, pitch_down_at};
 use crate::ribs::members::Members;
 use crate::ribs::rib::{RibLine, RibRules, TOP_PLANE_SHARE, TOP_STEPS, bend_back, frames_along};
 use crate::ribs::stations::{Run, past_end, stations};
@@ -78,6 +78,8 @@ pub struct RunFrames {
     pub backs: Vec<(f64, f64)>,
     /// Its start's and end's stops at their faces.
     pub stops: [Option<EndStop>; 2],
+    /// The faces its start and end meet, which the rib's parts stop at again on the solids they land on.
+    pub faces: [Option<Face>; 2],
     /// Its built plan range along the line, when a piece stands.
     pub extent: Option<(f64, f64)>,
 }
@@ -140,6 +142,18 @@ fn top_corners(f: &RunFrame, rules: &RibRules, stop: &Stop, high: bool) -> Vec<(
 /// The draw-back of the fill wedge at `stop` on frame `f` (`Builder.fill`): the wedge turns tip down until its top
 /// stands at most `RIB_RISE` over S, and the piece's end draws back with it.
 pub fn fill_back(sh: &ShellData, rules: &RibRules, f: &RunFrame, stop: &Stop, high: bool) -> Result<f64, RoofError> {
+    Ok(fill_turn(sh, rules, f, stop, high)?.map_or(0.0, |t| t.back()))
+}
+
+/// The fill wedge's turn at `stop` on frame `f` ([`fill_back`]'s): `None` when its top already stands at most
+/// `RIB_RISE` over S.
+pub fn fill_turn(
+    sh: &ShellData,
+    rules: &RibRules,
+    f: &RunFrame,
+    stop: &Stop,
+    high: bool,
+) -> Result<Option<Turn>, RoofError> {
     let h = rules.sec.h;
     let along = if high { f.t } else { f.t * -1.0 };
     let pivot = at(f.o, &[(f.t, stop.s), (f.up, -h)]);
@@ -156,18 +170,43 @@ pub fn fill_back(sh: &ShellData, rules: &RibRules, f: &RunFrame, stop: &Stop, hi
     let height = |p| Ok(sh.height(p)?);
     let angle = pitch_down_at(&height, &points, pivot, along, f.up, rules.rib_rise)?;
     if angle <= 0.0 {
-        return Ok(0.0);
+        return Ok(None);
     }
-    Ok(h * angle.sin())
+    Ok(Some(Turn {
+        pivot,
+        along,
+        up: f.up,
+        angle,
+        depth: h,
+    }))
 }
 
-/// Cuts a run's end at a face (`end_at`): the end piece (or, when the face lies past it, the next one in) stops at its
-/// first corner's contact, less its fill's draw-back; a piece left under `COPLANAR_SET` is dropped.
+/// Cuts a run's end at a face (`end_at`) on the members' stand-ins ([`cut_end`]).
 fn end_at(
     c: &LobeCtx<'_>,
     pieces: &mut [Option<Piece>],
     face: &Face,
     high: bool,
+) -> Result<Option<EndStop>, RoofError> {
+    let near = |x: Vec3, radius: f64| near(&c.members.placed, x.plan(), radius).into_iter().cloned().collect();
+    cut_end(c.sh, c.rules, c.back, pieces, face, high, &near)
+}
+
+/// The solids an end's corners may land on besides its face's: those reaching within a radius of the end's top
+/// centre.
+pub type NearFn<'a> = dyn Fn(Vec3, f64) -> Vec<PlaneSolid> + 'a;
+
+/// Cuts a run's end at a face (`end_at`): the end piece (or, when the face lies past it, the next one in) stops at its
+/// first corner's contact on the face or a solid `near` gives, less its fill's draw-back (`back`); a piece left under
+/// `COPLANAR_SET` is dropped.
+pub fn cut_end(
+    sh: &ShellData,
+    rules: &RibRules,
+    back: BackFn,
+    pieces: &mut [Option<Piece>],
+    face: &Face,
+    high: bool,
+    near: &NearFn<'_>,
 ) -> Result<Option<EndStop>, RoofError> {
     let order: Vec<usize> = if high {
         (0..pieces.len()).rev().collect()
@@ -177,19 +216,20 @@ fn end_at(
     for k in order {
         let Some(pc) = pieces[k] else { continue };
         let end = at(pc.f.o, &[(pc.f.t, if high { pc.hi } else { pc.lo })]);
-        let solids = near(&c.members.placed, end.plan(), pc.f.length + c.rules.slack);
-        let (got, landed) = stop(&pc.f, c.rules, face, &solids, high, if high { pc.lo } else { pc.hi });
+        let solids = near(end, pc.f.length + rules.slack);
+        let solids: Vec<&PlaneSolid> = solids.iter().collect();
+        let (got, landed) = stop(&pc.f, rules, face, &solids, high, if high { pc.lo } else { pc.hi });
         let Some(got) = got else { return Ok(None) };
-        let back = if got.fill > c.rules.coplanar_set {
-            (c.back)(c.sh, c.rules, &pc.f, &got, high)?
+        let back = if got.fill > rules.coplanar_set {
+            back(sh, rules, &pc.f, &got, high)?
         } else {
             0.0
         };
         let cut = if high { got.s - back } else { got.s + back };
         let short = if high {
-            cut <= pc.lo + c.rules.coplanar_set
+            cut <= pc.lo + rules.coplanar_set
         } else {
-            cut >= pc.hi - c.rules.coplanar_set
+            cut >= pc.hi - rules.coplanar_set
         };
         if short {
             pieces[k] = None;
@@ -303,6 +343,7 @@ fn finish(
         frames,
         backs,
         stops,
+        faces: [run.start.clone(), run.end.clone()],
         extent,
     })
 }
