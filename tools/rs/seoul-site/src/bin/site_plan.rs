@@ -8,10 +8,12 @@
 //! Run from inside the repo: its root is the working directory's git toplevel. Both modes build the Site on the
 //! machine pool, write the built page and the per-element diff report against the committed page under
 //! `tools/rs/seoul-site/out/` (gitignored), and print the parts, pieces, the section's hidden parts and the diff's
-//! unexplained count.
+//! unexplained count, and run the Site's checks (layer 5 and the page's P checks), printing every check line and the
+//! summary.
 //!
 //! - `--check` compares the page with `studio/context/SeoulPlanSite.luau` and exits 1 when it differs;
-//! - `--write` writes it there.
+//! - `--write` writes it there;
+//! - either exits 4 on a blocking check's `FAIL`.
 
 use std::path::PathBuf;
 use std::process::{Command, ExitCode};
@@ -28,6 +30,8 @@ const EXIT_DIFFERS: u8 = 1;
 const EXIT_USAGE: u8 = 2;
 /// The run failed.
 const EXIT_FAILED: u8 = 3;
+/// A blocking check failed (whether or not the page differs).
+const EXIT_CHECK_FAILED: u8 = 4;
 /// `--check`'s flag.
 const CHECK: &str = "--check";
 /// `--write`'s flag.
@@ -73,11 +77,18 @@ fn main() -> ExitCode {
     for (id, n) in &outcome.page.hidden {
         println!("hidden {id}: {n}");
     }
+    for line in &outcome.checks {
+        println!("{line}");
+    }
     println!("diff: {} unexplained changes", outcome.unexplained);
     for p in &outcome.written {
         println!("wrote {}", p.display());
     }
     match (mode, outcome.same) {
+        _ if outcome.blocking_fail => {
+            println!("FAIL a blocking check failed");
+            ExitCode::from(EXIT_CHECK_FAILED)
+        }
         (Mode::Check, false) => {
             println!("FAIL the page differs from the committed SeoulPlanSite.luau");
             ExitCode::from(EXIT_DIFFERS)

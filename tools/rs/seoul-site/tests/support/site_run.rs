@@ -1,5 +1,5 @@
 //! The repo's Site run, built once per test binary (pull it in with `#[path = "support/site_run.rs"] mod site_run;`):
-//! [`build`] runs `section::build_all` on a cold executor (no cache) over a machine pool of the test's own.
+//! [`build`] runs `section::build_all` (with the checks) on a cold executor (no cache) over a machine pool of the test's own.
 #![allow(clippy::unwrap_used, clippy::expect_used, dead_code)]
 
 use std::path::{Path, PathBuf};
@@ -7,7 +7,6 @@ use std::sync::OnceLock;
 
 use common::machine_lock::Pool;
 use graph::Executor;
-use seoul_site::register::CheckPlan;
 use seoul_site::section::{SiteBuild, build_all};
 
 /// The test pool's size.
@@ -25,12 +24,12 @@ pub fn pool() -> Pool {
     Pool::new(dir.join("pool.lock"), Some(POOL_SIZE), 0).unwrap()
 }
 
-/// The repo's Site, built once.
+/// The repo's Site with its checks, built once.
 pub fn build() -> &'static SiteBuild {
     static BUILD: OnceLock<SiteBuild> = OnceLock::new();
     BUILD.get_or_init(|| {
         let pool = pool();
-        build_all(&repo(), &Executor::new(&pool, None, POOL_SIZE), &CheckPlan::default()).unwrap()
+        build_all(&repo(), &Executor::new(&pool, None, POOL_SIZE), true).unwrap()
     })
 }
 
@@ -72,6 +71,6 @@ pub fn build_on_page_stair() -> &'static SiteBuild {
         let mut inputs = RepoInputs::load(&repo()).unwrap();
         inputs.pages = to;
         let pool = pool();
-        build_from(&inputs, &Executor::new(&pool, None, POOL_SIZE), &CheckPlan::default()).unwrap()
+        build_from(&inputs, &Executor::new(&pool, None, POOL_SIZE), false).unwrap()
     })
 }

@@ -9,6 +9,8 @@ publish.workspace = true
 # Declared for the packages the skeleton starts: poly and planar for seoul_landscape_geom.py's ported geometry, pyrandom
 # for the groves' and ring trees' draws, kit for Kit.Detail and Kit.Display, datum for context_plan.py's values.
 cache = { path = "../cache" }
+# The checks (package S8b): their outcomes and the tier table (`checks`), the coverage index (`spatial`).
+checks = { path = "../checks" }
 # The page entry's machine pool (`section::entry`, `site_plan`).
 common = { path = "../common" }
 datum = { path = "../datum" }
@@ -26,6 +28,7 @@ seoul-core = { path = "../seoul-core" }
 # The Stage A footprint reads the towers table, the archive centre, the drum line's arc and the form's grade outline.
 seoul-towers = { path = "../seoul-towers" }
 serde.workspace = true
+spatial = { path = "../spatial" }
 
 [dev-dependencies]
 # The drift test reads the Python's text (pysource).

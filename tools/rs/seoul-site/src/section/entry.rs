@@ -1,6 +1,7 @@
 //! The page entry (`site_plan`): the Site built on the machine pool ([`super::build_from`]), its page written
 //! ([`super::page`]), the committed page compared byte for byte, and the per-element diff report against it
-//! (`crate::diff`, side A read before anything is written).
+//! (`crate::diff`, side A read before anything is written), with the checks: layer 5's and the page's P checks
+//! (`checks::page`) over the written page decoded, reported over the tier table.
 //!
 //! - The built page is always written under `tools/rs/seoul-site/out/` ([`OUT_DIR`], gitignored) with the diff report
 //!   ([`crate::diff::TEXT_FILE`], [`crate::diff::CSV_FILE`]) beside it, so `--check` reports the diff too.
@@ -12,11 +13,12 @@ use common::machine_lock::{FULL_RUN_LOCK, Pool, inherited_slots};
 use graph::Executor;
 use seoul_core::decode::read_section;
 
+use crate::checks::outcome::{report as check_report, tier_table};
+use crate::checks::page::{chunk_parts, part_count, tables_fresh};
 use crate::diff::{CSV_FILE, Causes, TEXT_FILE, report};
 use crate::error::SiteError;
 use crate::names::ids::RAMP;
 use crate::oracle::{PAGES, SECTION};
-use crate::register::CheckPlan;
 use crate::section::page::{Page, page, paths, write};
 use crate::section::{RepoInputs, build_from};
 
@@ -45,6 +47,10 @@ pub struct Outcome {
     pub unexplained: usize,
     /// The files written (the out folder's, then `studio/context`'s with [`Mode::Write`]).
     pub written: Vec<PathBuf>,
+    /// The checks' report lines (layer 5's and the page's P checks, over the tier table).
+    pub checks: Vec<String>,
+    /// Whether a blocking check failed.
+    pub blocking_fail: bool,
 }
 
 /// An io failure at `path`.
@@ -58,7 +64,7 @@ pub fn run(root: &Path, mode: Mode) -> Result<Outcome, SiteError> {
         .map_err(|e| io(Path::new(FULL_RUN_LOCK), e))?;
     let exec = Executor::new(&pool, None, pool.size());
     let inputs = RepoInputs::load(root)?;
-    let build = build_from(&inputs, &exec, &CheckPlan::default())?;
+    let build = build_from(&inputs, &exec, true)?;
     let page = page(&build, &inputs.finishes)?;
     let folder = root.join(PAGES);
     let committed = read_section(&folder, SECTION)?;
@@ -83,11 +89,24 @@ pub fn run(root: &Path, mode: Mode) -> Result<Outcome, SiteError> {
         std::fs::write(&path, text).map_err(|e| io(&path, e))?;
         written.push(path);
     }
+    let pieces: Vec<_> = build
+        .elements()?
+        .into_iter()
+        .flat_map(|(_, e)| e.facts.pieces)
+        .collect();
+    let mut outcomes = build.outcomes()?;
+    outcomes.push(chunk_parts(&built.rows)?);
+    outcomes.push(part_count(&built.rows, &pieces)?);
+    outcomes.push(tables_fresh(&built.rows, &page.elements)?);
+    let table = tier_table(root)?;
+    let report = check_report(&table, &outcomes)?;
     if mode == Mode::Write {
         written.extend(write(&folder, &page)?);
     }
     Ok(Outcome {
         unexplained: diff.unexplained().len(),
+        checks: report.lines(),
+        blocking_fail: report.counts().blocking_fail > 0,
         page,
         same,
         written,

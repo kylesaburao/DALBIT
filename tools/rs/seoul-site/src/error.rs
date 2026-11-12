@@ -41,6 +41,10 @@ pub enum SiteError {
     Cache(cache::CacheError),
     /// A plan polygon was degenerate.
     Poly(poly::PolyError),
+    /// A check id, element id, outcome or tier table was refused (`checks`).
+    Check(checks::Error),
+    /// The checks' grid refused a box (`spatial`).
+    Spatial(spatial::SpatialError),
 }
 
 impl fmt::Display for SiteError {
@@ -58,6 +62,8 @@ impl fmt::Display for SiteError {
             Self::Graph(e) => write!(f, "graph: {e}"),
             Self::Cache(e) => write!(f, "cache: {e}"),
             Self::Poly(e) => write!(f, "poly: {e}"),
+            Self::Check(e) => write!(f, "checks: {e}"),
+            Self::Spatial(e) => write!(f, "{e}"),
         }
     }
 }
@@ -97,6 +103,18 @@ impl From<cache::CacheError> for SiteError {
 impl From<poly::PolyError> for SiteError {
     fn from(e: poly::PolyError) -> Self {
         Self::Poly(e)
+    }
+}
+
+impl From<checks::Error> for SiteError {
+    fn from(e: checks::Error) -> Self {
+        Self::Check(e)
+    }
+}
+
+impl From<spatial::SpatialError> for SiteError {
+    fn from(e: spatial::SpatialError) -> Self {
+        Self::Spatial(e)
     }
 }
 

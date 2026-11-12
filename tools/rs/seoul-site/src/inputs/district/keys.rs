@@ -57,6 +57,9 @@ pub const BOULEVARD: &str = "BV";
 pub const SAEBYEOK: &str = "EE";
 /// The prefix of the boulevard extension's walk regions' ids (`BVX_S`, `BVX_N`: `district_plan.site_walks`).
 pub const BOULEVARD_WALKS: &str = "BVX_";
+/// The Site's walk regions' ids among the BLOCKS rows (`district_plan.site_walks`' `row` regions, `district_plan.py:534`
+/// to `:553`): their rects are `site_walk_rects()`.
+pub const SITE_WALK_REGIONS: [&str; 6] = ["BVX_S", "BVX_N", "HG_W", "HE_S", "HG_E", "HE_N"];
 
 /// The StreetKit pieces and fields the Site reads (`GROUND.street.D.<piece>.<field>`).
 pub mod street {

@@ -98,6 +98,8 @@ pub fn read(tree: &PageTree) -> Result<District, SiteError> {
         saebyeok: streets::section(t, keys::SAEBYEOK)?,
         bounds: plates::district_bounds(t, reach)?,
         street: street_dims(t)?,
+        roadways: streets::roadways(t)?,
+        site_walks: streets::site_walks(t)?,
     })
 }
 
