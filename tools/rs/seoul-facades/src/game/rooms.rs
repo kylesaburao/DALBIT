@@ -40,9 +40,10 @@ use crate::study::rooms::RoomGrid;
 use crate::study::rooms::faces::{GlassFace, face_rooms};
 use crate::study::{PieceTag, Prim};
 
-/// A room panel's front face behind the glass plane, studs (the plan's section 6 item 1, "set 1 stud behind the
-/// glass").
-pub const ROOM_SET: f64 = 1.0;
+/// A room panel's front face behind the glass plane, studs (brief 64 item 31.3.3, "deeper lit rooms"): the panel's
+/// back stays in front of the backing ([`BACKING_SET`]), and the depth between the glass and the panel is
+/// [`crate::game::glazing`]'s to fill.
+pub const ROOM_SET: f64 = 3.0;
 
 /// The backing panel's front face behind the glass plane, studs: today's towers' `P:Hood` backing, measured on today's
 /// rows 4.65 studs behind its glass panel (b6's part-count comparison for brief 64, its "Glass backing" row).
@@ -116,18 +117,18 @@ pub struct Rooms {
 }
 
 /// A glass face's frame in plan space: along its bottom edge, and into the tower.
-struct FaceFrame {
+pub(crate) struct FaceFrame {
     /// The bottom edge's length, studs.
-    len: f64,
+    pub(crate) len: f64,
     /// The unit direction from the face's first point to its second.
-    along: Vec3,
+    pub(crate) along: Vec3,
     /// The unit horizontal direction square to the face, toward the outline's inside.
-    inward: Vec3,
+    pub(crate) inward: Vec3,
 }
 
 /// The frame of `face` of a prism whose outline turns with `sense` (the sign of its signed area in the study's
 /// `(x, z)`), or `None` when its bottom edge has no length.
-fn face_frame(face: &GlassFace, sense: f64, place: &Placement) -> Option<FaceFrame> {
+pub(crate) fn face_frame(face: &GlassFace, sense: f64, place: &Placement) -> Option<FaceFrame> {
     let (dx, dz) = (face.b[0] - face.a[0], face.b[1] - face.a[1]);
     let len = dx.hypot(dz);
     if len <= EPS {
@@ -143,7 +144,7 @@ fn face_frame(face: &GlassFace, sense: f64, place: &Placement) -> Option<FaceFra
 }
 
 /// The sign of an outline's signed area in the study's `(x, z)`: 1 counterclockwise there, -1 clockwise, 0 for none.
-fn outline_sense(pb: &[[f64; 2]]) -> f64 {
+pub(crate) fn outline_sense(pb: &[[f64; 2]]) -> f64 {
     let n = pb.len();
     let twice: f64 = (0..n)
         .map(|i| {
@@ -162,7 +163,7 @@ fn panel(frame: &FaceFrame, on_face: Vec3, width: f64, height: f64, set: f64) ->
 }
 
 /// The midpoint of two study points, in plan space.
-fn mid(place: &Placement, p: [f64; 3], q: [f64; 3]) -> Vec3 {
+pub(crate) fn mid(place: &Placement, p: [f64; 3], q: [f64; 3]) -> Vec3 {
     place.point([(p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0, (p[2] + q[2]) / 2.0])
 }
 
