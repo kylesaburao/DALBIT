@@ -15,29 +15,28 @@ Started 2026-11-12 by the director (session k-bbq-roblox). The user: "detail imp
   section 6. Reshaping a study piece needs the user's word.
 - **Worktree and branch:** `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b7-64-detail`, `b7-64-detail`.
 
-## State (2026-11-12, step 1 done: survey and plan, no code)
+## State (2026-11-12, step 2 in flight: the packages are building)
 
-- **Live:** nothing of b7's. MOONLIGHT 397,491 parts; Towers 73,214 (GUST 32,499, NEEDLE 18,941, SKY GATE 21,774).
-- **Plan sent to the director** (the step report, a draft until the user answers): three additive packages under
-  `seoul-facades/src/game/` (window detail, garden detail, trim) in new Atomic elements. Existing elements whose rows
-  change are listed in the plan: the park, terrace and tier elements holding trees, rocks and maples, and every
-  `rooms` element if b6 agrees a deeper lit panel. All others keep their output hash (b6: the expected diff compares
-  each element's output hash). Estimated about 17,900 parts (GUST 5,800, NEEDLE 4,500, SKY GATE 7,600); assumed
-  budget 20,000 of the 102,509 headroom, other pending consumers not checked.
-- **Waiting on:** the director's release of step 2; the user's answers (the park taking floor 181's construction for
-  pines, bamboo, stepping stones and the jeongja; chamfered arrises at the collar; the part budget); b6's final item
-  30 file list (street and hall trim waits for it); tower-review's report.
-- **Facts from the survey** (sources: the crate at main 6e760cfc7, the committed pages, MOONLIGHT read-only):
-  - Glass is one 0.5 pane per face per slice (up to 432 x 164); rooms are flat Neon panels 1.0 behind it, a Hood
-    backing at 4.65; nothing transparent may sit behind TowerGlass (Kit.luau's Glass note).
-  - Loggias are a slab, one rail bar and two posts per floor. Louvres are real slats with no stiles.
-  - The park has floor 181's layout but not its construction: 48 plain stone boxes (181 has 729 coursed blocks),
-    18 paving slabs (about 815 tiles), a 13-piece jeongja, no tower plates, no step lights, no moss.
-  - No joint, coping, rafter end or tile row exists anywhere; `Kit.SeoulTowers.TowerJoint` is defined and unused.
-  - Ground halls are 73 to 123 parts each; the entrance is an unframed 14 x 12 cut.
-- **Findings sent to the director:** SKY GATE's terrace benches and stools carry no Seats (the place has 12 Seats,
-  all in `garden-0-0-0`; rust-facades.md section 6 item 4 promises them). NEEDLE's 19 course joints may show an open
-  ledge (each glass ring 3 inside the one below, uncapped): inferred from code, not seen.
+- **Live:** nothing of b7's. MOONLIGHT 397,491 parts; Towers 73,214.
+- **The plan:** `docs/detail-notes/64/b7-detail-plan.md` (main d05a1bdae), bound by the user's answers in brief 64
+  item 31.3 and judged five rounds (item 33; no blocker; round 5's fixes not judged again). Estimate about 18,150
+  parts (GUST 5,858, NEEDLE 4,607, SKY GATE 7,689); the generator's measured counts replace it.
+- **Worktrees and branches** (all from the skeleton f1ceec676, none on main):
+  - `k-bbq-roblox-b7-64-detail`, `b7-64-detail` (pushed): the skeleton (kinds Glazing, GardenFit, Trim; `strips.rs`).
+  - `k-bbq-roblox-b7-64-glazing`, `b7-64-glazing`: W1 to W8, an implementer running.
+  - `k-bbq-roblox-b7-64-trim`, `b7-64-trim`: T6 to T10, an implementer running (FacadeError::Strip 9f395e7dd; asked
+    to carry rolls and rafter ends through the lifted eave sweeps).
+  - `k-bbq-roblox-b7-64-garden`, `b7-64-garden`: the gardens, an implementer running (substitution plumbing
+    9ca2abe6c, FacadeError::Strip aae460be0).
+  - `k-bbq-roblox-b7-docs`, `b7-64-docs`: docs-only pushes.
+- **Next:** when each implementer reports its local checks, merge the three branches onto `b7-64-detail` (the two
+  identical `FacadeError::Strip` commits collapse), run `check.sh` and `towers --check` once on the result, replace the
+  plan's estimates with measured counts, report to the director. Then T1 to T5 after b6's item 30 file list (the
+  plinth is b6's `src/game/ground/band.rs`: agree who changes its rows), a look when a test place is free, the
+  MOONLIGHT turn after b6's, with README sections 33 and 33.4 rewritten.
+- **Seams agreed:** b6 (crate files, the lowering's Replaced route, rebase order); skygate-sky (terrace lighting,
+  table-top objects, forecourt slab joints, lobby furnishing are its); needle-lobby (T1 within 1 of the portal cut,
+  outside the glass; everything inside the hall glass is its).
 
 ## Open items
 
