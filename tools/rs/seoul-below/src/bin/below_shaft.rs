@@ -6,8 +6,7 @@
 //!
 //! Run from inside the repo: its root is the working directory's git toplevel. The run reads the Below pages, the
 //! towers' hall inputs and Kit, places each service lift, and prints its rung, offsets, door clearances, stair gap,
-//! lobby depth and passage. A re-placed lift is reported, not applied: its rebuilt rows come from the shell and
-//! passage ports.
+//! lobby depth, passage and its block's rows before and after a move.
 //!
 //! - `--check` prints `same` or `differs` for each page and the fact, and exits 1 when one differs;
 //! - `--write` writes the files that differ.
@@ -15,14 +14,12 @@
 //! Exit codes: 0 every file is the run's (or was written), 1 a file differs (`--check`), 2 a usage error, 3 the run
 //! failed (a rule it asserts included).
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 use seoul_below::doors::{FIXTURE, read};
 use seoul_below::fact::PATH as FACT_PATH;
 use seoul_below::node::run;
-use seoul_below::place::Rung;
 use seoul_below::{BelowError, Result};
 
 /// The usage line.
@@ -73,7 +70,7 @@ fn repo_root() -> Result<PathBuf> {
 fn go(write: bool) -> Result<u8> {
     let root = repo_root()?;
     let halls = read(&root.join(CRATE_DIR).join(FIXTURE))?;
-    let out = run(&root, &halls, &BTreeMap::new())?;
+    let out = run(&root, &halls)?;
     for r in &out.report {
         let p = &r.place;
         println!(
@@ -83,10 +80,10 @@ fn go(write: bool) -> Result<u8> {
             p.rung,
             p.dx.to_f64(),
             p.dy.to_f64(),
-            if r.place.rung == Rung::Replace && !r.applied {
-                " (reported, not applied: no rebuilt rows)"
+            if r.applied {
+                format!(", block rows {} -> {}", r.block_rows.0, r.block_rows.1)
             } else {
-                ""
+                String::new()
             }
         );
         for (door, head, d) in &r.clearances {

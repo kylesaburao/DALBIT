@@ -32,8 +32,6 @@ const SCRATCH: &str = "seoul-below-moved";
 
 /// The tower whose lift the tests read.
 const NEEDLE: &str = "Needle";
-/// The tower whose re-placed lift a run reports and doesn't apply without its rebuilt rows.
-const GUST: &str = "Gust";
 /// The archive the walls come from, under the repo.
 const ARCHIVE: &str = seoul_core::archive::ARCHIVE;
 
@@ -61,7 +59,7 @@ struct Output {
 fn output() -> &'static Output {
     static OUTPUT: OnceLock<Output> = OnceLock::new();
     OUTPUT.get_or_init(|| {
-        let out = run(&repo(), &halls(), &BTreeMap::new()).unwrap();
+        let out = run(&repo(), &halls()).unwrap();
         let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(SCRATCH);
         if root.exists() {
             std::fs::remove_dir_all(&root).unwrap();
@@ -130,8 +128,8 @@ fn num(m: &Map, key: &str) -> f64 {
 #[test]
 fn a_run_on_its_own_output_is_the_identity() {
     let first = output();
-    let again = run(&first.root, &halls(), &BTreeMap::new()).unwrap();
-    for r in again.report.iter().filter(|r| r.place.tower != GUST) {
+    let again = run(&first.root, &halls()).unwrap();
+    for r in &again.report {
         assert_eq!(
             (r.place.rung, r.place.dx, r.place.dy),
             (Rung::Keep, Milli(0), Milli(0)),

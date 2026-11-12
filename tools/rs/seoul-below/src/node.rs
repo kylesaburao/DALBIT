@@ -1,11 +1,11 @@
 //! The node `seoul.below.service_lift.<Tower>` ([`run`]): reads the committed Below pages, the towers' hall inputs
 //! and the house values, and places each tower's service lift by the rule's rungs ([`crate::rule::place`]). R0 keeps a
 //! lift as committed. R1 slides it along its axis: its lift rows move, its B1 lobby shortens from its shaft end through
-//! the port of the kit's room shell, and every table that names it moves with them. R2 re-places it: with its rebuilt
-//! lobby and passage rows given ([`Rebuilt`], the shell and passage ports' output) the lift rows move by (dx, dy) and
-//! the rebuilt rows replace the committed ones; with none given the run reports the place and leaves the lift as it
-//! is. The run gives the pages' texts and the heads fact; a run on pages it wrote keeps every lift (R0) and gives the
-//! same bytes.
+//! the port of the kit's room shell, and every table that names it moves with them. R2 re-places it: the lift rows move
+//! by (dx, dy), the lobby is rebuilt through the shell's port from the fitted record (`Room::fitted`) and the passage
+//! through the corridor fit-out's port ([`crate::passage`]), both replacing their committed rows, and the tables move
+//! ([`tables::apply_replace`]). Each move refreshes the section's part estimate. The run gives the pages' texts and the
+//! heads fact; a run on pages it wrote keeps every lift (R0) and gives the same bytes.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -25,11 +25,16 @@ use crate::house::House;
 use crate::keep::Walls;
 use crate::names::{Lift, NODE};
 use crate::pages::Pages;
+use crate::pages::estimate;
+use crate::passage::record::Corridor;
+use crate::passage::{Fitout, ids, passage};
 use crate::place::{Place, Rung};
 use crate::rule::{self, EVEN, Hall};
 use crate::shell::frame::Sink;
 use crate::shell::room::{Room, ShellModels, Side, room_shell};
 use crate::tables::{self, Moves, head_points, lobby_room};
+use seoul_core::rows::Cell;
+use seoul_core::rows::schema::{Col, Target};
 
 /// The pages' folder under the repo.
 pub const PAGES_DIR: &str = "studio/context";
@@ -41,11 +46,11 @@ pub fn node_id(tower: &str) -> Result<ElementId> {
 
 /// A re-placed lift's rebuilt rows, each in the port's element form (references to the page's models foreign).
 #[derive(Clone, Debug, PartialEq)]
-pub struct Rebuilt {
+struct Rebuilt {
     /// The B1 lobby's shell, from the lobby's Room record at the fitted place.
-    pub lobby: seoul_core::ElementRows,
+    lobby: seoul_core::ElementRows,
     /// The passage's fit-out.
-    pub passage: seoul_core::ElementRows,
+    passage: seoul_core::ElementRows,
 }
 
 /// What a run gives.
@@ -70,7 +75,7 @@ pub struct Report {
     pub stair_gap: f64,
     /// The B1 lobby's depth at the place.
     pub lobby_d: f64,
-    /// Whether the run rebuilt the lift's rows and tables (an R2 lift with no rebuilt rows is reported only).
+    /// Whether the run moved the lift's rows and tables (R1 or R2).
     pub applied: bool,
     /// The lift block's rows, before and after.
     pub block_rows: (usize, usize),
@@ -116,9 +121,8 @@ fn lat(v: f64) -> Result<Milli> {
     Milli::from_f64(v).map_err(|e| rule(format!("{v} off the lattice: {e}")))
 }
 
-/// The run (module doc) on the repo at `repo` with the towers' hall inputs `halls` (by tower key) and the rebuilt rows
-/// of re-placed lifts (by tower key).
-pub fn run(repo: &Path, halls: &BTreeMap<String, HallInputs>, rebuilt: &BTreeMap<String, Rebuilt>) -> Result<Outcome> {
+/// The run (module doc) on the repo at `repo` with the towers' hall inputs `halls` (by tower key).
+pub fn run(repo: &Path, halls: &BTreeMap<String, HallInputs>) -> Result<Outcome> {
     let house = House::read(&Kit::load(repo)?)?;
     let walls = Walls::read(repo, &house)?;
     let mut pages = Pages::read(&repo.join(PAGES_DIR))?;
@@ -151,17 +155,20 @@ pub fn run(repo: &Path, halls: &BTreeMap<String, HallInputs>, rebuilt: &BTreeMap
                 r.applied = true;
             }
             Rung::Replace => {
-                if let Some(fit) = r.place.fit {
-                    r.lobby_d = fit.lobby.d.to_f64();
-                }
-                if let (Some(rows), Some(fits)) = (rebuilt.get(&tower), fits.as_ref()) {
-                    r.block_rows = replace_rows(&mut pages, &l, &r.place, fits, rows, &walls)?;
-                    r.applied = true;
-                }
+                let fits = fits.ok_or_else(|| rule(format!("{}: a re-place with no fit", l.id())))?;
+                let fit = r
+                    .place
+                    .fit
+                    .ok_or_else(|| rule(format!("{}: a re-place with no fit", l.id())))?;
+                r.lobby_d = fit.lobby.d.to_f64();
+                let rebuilt = rebuilt(repo, &pages, &l, &tower, &house, &r.place)?;
+                r.block_rows = replace_rows(&mut pages, &l, &r.place, &fits, &rebuilt, &walls)?;
+                r.applied = true;
             }
         }
         report.push(r);
     }
+    estimate::refresh(pages.section_mut()?)?;
     let section_page = &pages.modules.first().ok_or_else(|| page("no section module"))?.page;
     let fact = fact::build(section_page)?;
     Ok(Outcome {
@@ -207,13 +214,16 @@ fn replace_rows(
     let block = select(&rows, l)?;
     let passage = select_model(&rows, &l.passage_model())?;
     let before = block.lobby.len() + block.lift.len();
-    let (first, other) = (block.first.min(passage.first) + 1, block.first.max(passage.first) + 1);
-    if page_of(pages, first)? != page_of(pages, other)? {
-        return Err(rule(format!(
-            "{}: its lift and passage rows lie on two pages; the pages' writer takes one changed block",
-            l.id()
-        )));
-    }
+    let changes = [
+        (
+            block.first + 1,
+            count(rebuilt.lobby.parts.len())? - count(block.lobby.len())?,
+        ),
+        (
+            passage.first + 1,
+            count(rebuilt.passage.parts.len())? - count(passage.lobby.len())?,
+        ),
+    ];
     // the later block first, so the earlier one's indices still hold
     if block.first > passage.first {
         splice(&mut rows, &block, &rebuilt.lobby, (place.dx, place.dy))?;
@@ -222,22 +232,107 @@ fn replace_rows(
         splice(&mut rows, &passage, &rebuilt.passage, (Milli(0), Milli(0)))?;
         splice(&mut rows, &block, &rebuilt.lobby, (place.dx, place.dy))?;
     }
-    pages.put_rows(&rows, first)?;
+    pages.put_rows_at(&rows, &changes)?;
     let section_page = &mut pages.modules.first_mut().ok_or_else(|| page("no section module"))?.page;
     tables::apply_replace(section_page, l, place, fits, walls)?;
     Ok((before, rebuilt.lobby.parts.len() + block.lift.len()))
 }
 
-/// The Parts page (its index in join order) that holds Parts row `row` (from 1).
-fn page_of(pages: &Pages, row: usize) -> Result<usize> {
-    let mut first = 1;
-    for (k, n) in pages.parts_counts()?.iter().enumerate() {
-        if row >= first && row < first + n {
-            return Ok(k);
-        }
-        first += n;
+/// A row count as a signed difference's term.
+fn count(n: usize) -> Result<i64> {
+    i64::try_from(n).map_err(|_| page("a row count past i64"))
+}
+
+/// A re-placed lift's rebuilt rows (module doc): its lobby's shell from the committed Room record fitted at `place`,
+/// and its passage's fit-out from the committed Corridor record moved there, its segment and leaf models the committed
+/// passage's.
+fn rebuilt(repo: &Path, pages: &Pages, l: &Lift, tower: &str, house: &House, place: &Place) -> Result<Rebuilt> {
+    let fit = place
+        .fit
+        .ok_or_else(|| rule(format!("{}: a re-place with no fit", l.id())))?;
+    let rows = pages.decode()?.rows;
+    let mut section = match &pages.modules.first().ok_or_else(|| page("no section module"))?.page.ret {
+        luaupage::Value::Map(m) => m.clone(),
+        _ => return Err(page("the Below module doesn't return a table")),
+    };
+    let committed = lobby_room(&mut section, l)?;
+    let [door] = committed.doors.as_slice() else {
+        return Err(rule(format!("{} hasn't one door", l.lobby())));
+    };
+    let room = committed.fitted(&fit, door.width);
+    let block = select(&rows, l)?;
+    let lobby = rebuild(&rows, &block, house, &room, fit.lobby.near, (l, tower))?;
+    let fitout = Fitout::load(repo, &section)?;
+    let name = l.passage();
+    let rec = Corridor::read(&section, &name)?;
+    let lobby_door = rec
+        .openings
+        .iter()
+        .find(|o| o.to == l.lobby())
+        .ok_or_else(|| rule(format!("{name} has no door to {}", l.lobby())))?;
+    let moved = Corridor::passage(
+        &rec,
+        (&fit.lobby, &l.lobby(), lobby_door.width),
+        &fit.passage,
+        fitout.dims.door_h,
+    )?;
+    let built = passage(&fitout, &moved, &ids::seeds(&rows.meta, &name), node_id(tower)?)?;
+    if let Some(w) = built.warnings.first() {
+        return Err(rule(format!("{name}: {w}")));
     }
-    Err(page(format!("Parts row {row} is on no page")))
+    let models = passage_models(&rows, &l.passage_model())?;
+    Ok(Rebuilt {
+        lobby,
+        passage: onto(built.rows, &models)?,
+    })
+}
+
+/// The committed passage's models (its segment, then its children in order), 1-based.
+fn passage_models(rows: &seoul_core::ElementRows, name: &str) -> Result<Vec<u32>> {
+    let block = select_model(rows, name)?;
+    let top = block.room_model;
+    let mut out = vec![top];
+    for (i, m) in rows.models.iter().enumerate() {
+        if m.parent == Ref::Local(top) {
+            out.push(u32::try_from(i + 1).map_err(|_| page("a model index past u32"))?);
+        }
+    }
+    Ok(out)
+}
+
+/// A built passage's rows with its local models put onto the committed passage's `models`, in order.
+fn onto(mut built: seoul_core::ElementRows, models: &[u32]) -> Result<seoul_core::ElementRows> {
+    if built.models.len() != models.len() {
+        return Err(rule(format!(
+            "the rebuilt passage has {} models, the committed one {}: a longer run's models aren't spliced",
+            built.models.len(),
+            models.len()
+        )));
+    }
+    let pid = page_id()?;
+    let map = |r: &Ref| -> Result<Ref> {
+        match r {
+            Ref::Local(k) => models
+                .get(*k as usize - 1)
+                .map(|&m| Ref::Foreign(pid.clone(), m))
+                .ok_or_else(|| rule("a passage part's model past its models")),
+            other => Ok(other.clone()),
+        }
+    };
+    for p in &mut built.parts {
+        p.model = map(&p.model)?;
+    }
+    for (key, list) in &mut built.rows {
+        let fields = key.fields();
+        for row in list {
+            for ((_, c), cell) in fields.iter().zip(row.iter_mut()) {
+                if let (Col::Ref(Target::Model), Cell::Ref(r)) = (c, &mut *cell) {
+                    *r = map(r)?;
+                }
+            }
+        }
+    }
+    Ok(built)
 }
 
 /// The lobby shell rebuilt from `room` through the port, its references to the page's models foreign; the house

@@ -17,6 +17,8 @@
 //! Run: `cargo test -p seoul-below --test passage`.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+mod unmoved;
+
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -60,6 +62,9 @@ const NEW_LOBBY: (i64, i64) = (1_458_232, 66_432);
 /// north-east legs).
 const MIN_COMPARED: usize = 9;
 
+/// The scratch repo of the pages with GUST's lift unmoved, the oracle's.
+const SCRATCH: &str = "seoul-below-passage";
+
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
 }
@@ -74,7 +79,7 @@ struct Committed {
 fn committed() -> &'static Committed {
     static C: OnceLock<Committed> = OnceLock::new();
     C.get_or_init(|| {
-        let mut pages = Pages::read(&repo().join(PAGES_DIR)).unwrap();
+        let mut pages = unmoved::pages(&unmoved::root(SCRATCH));
         let rows = pages.decode().unwrap().rows;
         let section = pages.section_mut().unwrap().clone();
         let fit = Fitout::load(&repo(), &section).unwrap();

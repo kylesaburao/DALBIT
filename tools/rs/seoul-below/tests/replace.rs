@@ -1,9 +1,11 @@
-//! R2's tables and rows on the committed Below pages: at offset 0 (the fit at the committed place against itself)
+//! R2's tables and rows on the Below pages with GUST's lift unmoved (`unmoved::UNMOVED`): at offset 0 (the fit at the committed place against itself)
 //! every record GUST's lift names keeps its committed bytes, raft slots included; at GUST's place the records move by
 //! (dx, dy) or take the fit (the lobby's centre, omitted sides and door, the passage's start, openings and zone), and
 //! the lift's rows move by (dx, dy) with every row outside its block kept.
 //! Run: `cargo test -p seoul-below --test replace`.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod unmoved;
 
 use std::path::{Path, PathBuf};
 
@@ -16,12 +18,14 @@ use seoul_below::fit::Fits;
 use seoul_below::house::House;
 use seoul_below::keep::{Walls, find, num, point, points};
 use seoul_below::names::Lift;
-use seoul_below::node::{PAGES_DIR, node_id};
+use seoul_below::node::node_id;
 use seoul_below::pages::Pages;
 use seoul_below::place::Place;
 use seoul_below::rule::place;
 use seoul_below::tables::apply_replace;
 
+/// The scratch repo of the pages with GUST's lift unmoved.
+const SCRATCH: &str = "seoul-below-replace";
 /// GUST's tower key.
 const GUST: &str = "Gust";
 
@@ -39,7 +43,7 @@ fn setup() -> (Pages, Place, Fits, Walls) {
     let house = House::read(&Kit::load(&repo).unwrap()).unwrap();
     let walls = Walls::read(&repo, &house).unwrap();
     let halls = read(&Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURE)).unwrap();
-    let mut pages = Pages::read(&repo.join(PAGES_DIR)).unwrap();
+    let mut pages = unmoved::pages(&unmoved::root(SCRATCH));
     let section = pages.section_mut().unwrap().clone();
     let (p, fits) = place(&section, &Lift::new("C"), GUST, &halls[GUST], &house, &walls).unwrap();
     (pages, p, fits.unwrap(), walls)
