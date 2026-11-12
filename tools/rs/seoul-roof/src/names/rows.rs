@@ -34,8 +34,6 @@ pub mod source {
     pub const SPINE_LIGHT: &str = "spine_light";
     /// `H_RETURN` (`seoul_roof_edges.py:91`).
     pub const RETURN_EDGE: &str = "return_edge";
-    /// `SOURCE` (`seoul_roof_curb.py:68`).
-    pub const FIN_CURB: &str = "fin_curb";
     /// The one crown's number (`CROWN_ID`'s and `SOURCE_CROWN`'s `001`).
     pub const ONLY: u32 = 1;
 }
@@ -139,8 +137,6 @@ pub mod component {
     pub const SPINE_CAP: &str = "spine_cap";
     /// `K_CROWN` (`:101`).
     pub const CROWN_CAP: &str = "crown_cap";
-    /// `C_CURB` (`seoul_roof_curb.py:69`).
-    pub const FIN_CURB: &str = "fin_curb";
 }
 
 /// Model names.
@@ -151,8 +147,6 @@ pub mod model {
     pub const DECK: &str = "Deck";
     /// `SKIN_MODEL`, and `CHUNK_NAME`'s stem (`seoul_roof_skin.py:95`, `:96`).
     pub const SKIN: &str = "Skin";
-    /// `CURB_MODEL` (`seoul_roof_curb.py:66`).
-    pub const CURB: &str = "Curb";
     /// `MODEL_MOUTH`'s stem (`seoul_roof_edges.py:87`).
     pub const MOUTH: &str = "RoofMouth";
     /// `MODEL_TOWER`'s stem (`:88`).
@@ -202,12 +196,6 @@ pub fn numbered_id(kind: &str, n: u32) -> String {
 #[must_use]
 pub fn spine_id(tower: TowerKey, bay: u32) -> String {
     format!("{HOUSE_ROOF}.{}.{}.{bay:03}", source::SPINE, tower.key())
-}
-
-/// `house.roof.fin_curb.<tower>.<fin>`.
-#[must_use]
-pub fn curb_id(tower: TowerKey, fin: u32) -> String {
-    format!("{HOUSE_ROOF}.{}.{}.{fin}", source::FIN_CURB, tower.key())
 }
 
 /// A chunked model's name, `<stem><n:02>` (`Lattice%02d`, `Deck%02d`, `Skin%02d`).

@@ -6,7 +6,7 @@ use seoul_core::facts::SpineCurve;
 
 use crate::error::RoofError;
 use crate::names::ids::{self, MAIN};
-use crate::names::kinds::{FIN, KEEPOFF, Layer, SEAT, SPINE, SPINE_CROWN, SPINE_CURVE};
+use crate::names::kinds::{KEEPOFF, Layer, SEAT, SPINE, SPINE_CROWN, SPINE_CURVE};
 use crate::node::{BuildResult, Inputs, NodeCtx, element_node, unported};
 use crate::primaries::{shell_id, tower_kind_id};
 use seoul_core::facts::tower_key::TowerKey;
@@ -31,12 +31,11 @@ pub fn build_spine_crown(_inputs: &BuildInputs) -> BuildResult<()> {
     unported(SPINE_CROWN)
 }
 
-/// `roof.spine_curve.<T>`: the shell, the tower's seat, fin keep-outs and keep-offs (`fixture`).
+/// `roof.spine_curve.<T>`: the shell, the tower's seat and its keep-offs (`fixture`).
 pub fn spine_curve_node(ctx: &NodeCtx, t: TowerKey) -> Result<Node, RoofError> {
     let inputs = Inputs::new(Layer::Primary)
         .node(&shell_id()?)?
         .node(&tower_kind_id(SEAT, t)?)?
-        .node(&tower_kind_id(FIN, t)?)?
         .node(&tower_kind_id(KEEPOFF, t)?)?;
     element_node(ctx, SPINE_CURVE, ids::tower_key(t), inputs, move |i| {
         build_spine_curve(i, t)

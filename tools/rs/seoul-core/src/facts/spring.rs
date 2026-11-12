@@ -2,7 +2,7 @@
 //! spine, then its left and right edge) and [`SpineCurve`] (`seoul_roof.spine_curves`).
 //!
 //! The two carry different spring points: [`RoofSpring::point`] is the face point (where the member meets the tower's
-//! face), [`SpineCurve::spring`] the curve's first point, the cut point when the curve is cut at a fin or a member's
+//! face), [`SpineCurve::spring`] the curve's first point, the cut point when the curve is cut at a member's
 //! clearance (`seoul_roof.py:846`).
 
 use geom::{Vec2, Vec3};
