@@ -153,10 +153,16 @@ pub struct ArchiveFacts {
     pub columns: Vec<Vec<Vec2>>,
     /// The portal footings' boxes, as their outline points.
     pub footings: Vec<Vec<Vec2>>,
+    /// The portal footings' highest top, z above the street (each box's centre z plus half its height).
+    pub footing_top: f64,
     /// The exits, in the archive's order.
     pub exits: Vec<Exit>,
     /// The ground objects' outline points but the towers' (the checks' `nearest`).
     pub ground: Vec<Vec2>,
+    /// The grand entrance's landmark (`seoul_plan.landmarks`' `entrance`: `ENTRANCE_ID`'s centre), plan.
+    pub entrance: Vec2,
+    /// The Bamboo Prism's slot (`tower_slot(BAMBOO_PRISM)`, context_plan's `rect` of its TOWERS row), not grown.
+    pub prism_slot: PlanRect,
 }
 
 /// `site.footprint.<T>`: a tower's footprint at grade, a simple CCW polygon (convex or not), and its convex parts.

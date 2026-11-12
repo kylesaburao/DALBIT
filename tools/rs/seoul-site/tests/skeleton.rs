@@ -1,6 +1,7 @@
 //! The Site's skeleton: every layer registers on sample plans with ids that parse as graph node ids, each layer's graph
 //! validates once the earlier layers' outputs stand in as sources, every kind of the table is registered, each build
-//! is a typed `Unported` until its package fills it, and the names and the check table hold their invariants.
+//! is a typed `Unported` until its package fills it (a filled one fails on its first missing input), and the names
+//! and the check table hold their invariants.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::collections::BTreeSet;
@@ -139,11 +140,14 @@ fn every_layer_registers_and_validates() {
 fn a_build_is_a_typed_unported() {
     for (_, g) in layers() {
         for n in g.nodes() {
-            let err = (n.build_fn())(&BuildInputs::default()).unwrap_err();
-            let BuildError::Failed(text) = err else {
-                panic!("{}: {err:?}", n.id())
-            };
-            assert!(text.contains("unported") && text.contains(n.kind()), "{text}");
+            // A ported kind fails on its first missing input; an unported one names its kind.
+            match (n.build_fn())(&BuildInputs::default()).unwrap_err() {
+                BuildError::Failed(text) => {
+                    assert!(text.contains("unported") && text.contains(n.kind()), "{text}");
+                }
+                BuildError::Undeclared(_) => {}
+                err => panic!("{}: {err:?}", n.id()),
+            }
         }
     }
 }
