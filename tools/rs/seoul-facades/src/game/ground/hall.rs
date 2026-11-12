@@ -1,7 +1,7 @@
 //! The lobby hall (the plan's section 8 items 1 and 7), fresh and minimal: inside block 0's glass a floor at the street
 //! (open over the below-street heads and round the lift shafts), under the collar's slab, which is its ceiling; the core
 //! bank's `LiftLobby` (the house lift lobby, [`super::stops::lay_lobby`]) in its core, the house's core walls round it
-//! from the floor to the slab, open at its mouth (`Lobby.Core`, [`super::stops::core`]); and the heads Below lands in the hall,
+//! from the floor to the slab, open at its mouth ([`super::stops::core`], in the `Lobby` Model); and the heads Below lands in the hall,
 //! under `Lobby.Heads` at today's places ([`super::places`]): a guard round the stair's opening but over the edge it
 //! arrives at, and the service lift's shaft walled to the slab but for its door. Today's places reach past the study's
 //! junction-bay glass, so each heads wall stops at the glass ([`Pane`]): its footprint is cut at the back of the glass's

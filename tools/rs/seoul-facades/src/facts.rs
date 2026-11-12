@@ -1,6 +1,7 @@
 //! The facts other sections' Python readers take from the Towers (the plan's section 10, G4):
 //! `tools/rs/seoul-facades/facts/towers.json`, outside every Rojo tree, so it never becomes a ModuleScript. Per tower,
-//! in `TOWERS` order: its key and names, its placement, its grade footprint, its terraces, its lift stops with their
+//! in `TOWERS` order: its key and names, its placement, its grade footprint (its outer bound and the pieces whose union
+//! Site cuts to), its terraces, its lift stops with their
 //! LiftLobby paths, its show runs and their ArchDomains.
 //!
 //! The file is the run's: [`facts`] makes it from [`RunOut`] and [`to_json`] writes it (pretty, a newline at the end,
@@ -17,7 +18,7 @@ use crate::run::error::{Result, RunError};
 /// The file in the repo.
 pub const FACTS_PATH: &str = "tools/rs/seoul-facades/facts/towers.json";
 /// The shape's number: a reader refuses another.
-pub const SCHEMA: u32 = 1;
+pub const SCHEMA: u32 = 2;
 
 /// The whole file.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -43,10 +44,12 @@ pub struct TowerFacts {
     pub centre: [f64; 2],
     /// The study frame's turn about Roblox Y, degrees.
     pub yaw_deg: f64,
-    /// The grade footprint, the outline Site cuts to: the hull of every piece the study stands at grade (the plinth on
-    /// the collar's outline, block 0's offset 25, NEEDLE's fins' strips), plan points counter-clockwise
-    /// (`run::footprint`).
+    /// The grade footprint's outer bound: the hull of every piece the study stands at grade (the plinth on the collar's
+    /// outline, block 0's offset 25, NEEDLE's fins and their strips), plan points counter-clockwise (`run::footprint`).
     pub footprint: Vec<[f64; 2]>,
+    /// The outline Site cuts to, as the pieces the study stands at grade: each its plan outline, convex, plan points
+    /// counter-clockwise (`run::grade_parts`); the outline is their union.
+    pub grade_parts: Vec<Vec<[f64; 2]>>,
     /// The terraces.
     pub terraces: Vec<TerraceFact>,
     /// The lift stops.
@@ -122,6 +125,7 @@ pub fn facts(run: &RunOut) -> Result<TowersFacts> {
                 centre: [snap(t.placement.centre[0])?, snap(t.placement.centre[1])?],
                 yaw_deg: snap(t.placement.yaw_deg)?,
                 footprint: t.footprint.clone(),
+                grade_parts: t.grade_parts.clone(),
                 // TODO(G3): the terraces' decks.
                 terraces: Vec::new(),
                 lift_stops,

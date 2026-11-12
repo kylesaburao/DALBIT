@@ -12,8 +12,8 @@
 //!
 //! The core bank's sky stops and its street lobby stand in a core shell of the house's core walls round the lobby, open
 //! at its mouth, turned with it ([`core`], the park's [`Shell::round`]): a sky stop's from its floor to its storey's
-//! head, in the floor's model; the street lobby's from the hall's floor to its ceiling, the collar's slab, in
-//! `Lobby.Core`.
+//! head, the street lobby's from the hall's floor to its ceiling, the collar's slab; each in its floor's Model (`SkyFloor`,
+//! `Lobby`: the core's model path `Lobby.Core` names its element, whose rows `run::floors` merges into `Lobby`).
 //!
 //! Each stop reserves its volume ([`StopVolume`]): the lit rooms behind a stop's glass keep out of it.
 

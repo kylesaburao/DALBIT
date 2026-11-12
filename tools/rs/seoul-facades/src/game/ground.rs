@@ -56,7 +56,8 @@ use places::Places;
 pub const M_LOBBY: &str = "Lobby";
 /// The hall's floor and ceiling.
 pub const M_SHELL: &str = "Shell";
-/// The street lobby's core: the house's core walls round its `LiftLobby` (`M_CORE`).
+/// The street lobby's core: the house's core walls round its `LiftLobby` (`M_CORE`); its element's rows go into the
+/// `Lobby` Model (`run::floors`).
 pub const M_CORE: &str = "Core";
 /// A stop's lift hall, the model a lift row's path names (`M_LIFT`).
 pub const M_LIFT: &str = "LiftLobby";

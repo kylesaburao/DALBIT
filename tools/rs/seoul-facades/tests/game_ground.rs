@@ -1031,7 +1031,7 @@ fn entrance_opening(g: &Ground) -> ([Vec2; 2], [f64; 2]) {
 }
 
 /// Each tower's street portal is open through the hall's glass, and only there: the lowering cuts the collar's glass
-/// quad round the entrance's cut ([`Door`] from the ground level, `lower::opening`), so no glass row holds a point of
+/// quad round the entrance's cut ([`Door`] from the ground level, `lower::opening`), so no lowered row holds a point of
 /// the cut's span from the street to its head through the glass's depth; a set (`Kit.Detail.COPLANAR_SET`) past each
 /// of its sides and its head the glass stands again, and only one study quad loses any glass.
 #[test]
@@ -1078,6 +1078,7 @@ fn each_street_portal_is_open_through_the_halls_glass() {
             Vec3::new(p.x, p.y, z)
         };
         let held = |p: Vec3| glass.iter().any(|r| holds(r, p, 0.0));
+        let blocked = |p: Vec3| rows.iter().any(|r| holds(r, p, 0.0));
         let depth = PANEL_DEPTH + 1.0;
         for i in 1..ACROSS {
             let u = lo + (hi - lo) * i as f64 / ACROSS as f64;
@@ -1086,7 +1087,7 @@ fn each_street_portal_is_open_through_the_halls_glass() {
                 let mut z = z0 + UP_STEP / 2.0;
                 while z < z1 {
                     assert!(
-                        !held(at(u, d, z)),
+                        !blocked(at(u, d, z)),
                         "{tower:?}: glass across the street portal at {:?}",
                         at(u, d, z)
                     );
@@ -1138,32 +1139,46 @@ fn each_street_portal_is_open_through_the_halls_glass() {
     }
 }
 
-/// Each tower's grade footprint (the facts' `footprint`, `run::footprint`) holds its plinth on the collar's outline
-/// (block 0's offset 25) and, on NEEDLE, its main fins' strips (html lines 739 to 745) where they reach the street proud
-/// of the fins' prisms, outside the prisms' outlines alone.
+/// Each tower's grade footprint: its outer bound (the facts' `footprint`, `run::footprint`) holds every piece Site
+/// cuts to (`run::grade_parts`, the facts' `gradeParts`), and the pieces hold the plinth's outline (block 0's offset 25)
+/// on the main faces and, on NEEDLE, its main fins' strips (html lines 739 to 745) where they reach the street proud of
+/// the fins' prisms; the bound bridges hollows the pieces don't fill.
 #[test]
 fn the_grade_footprint_holds_the_plinth_and_needles_fin_strips() {
     use seoul_facades::study::needle::sites::FIN;
     for tower in TowerKey::ALL {
         let b = &towers()[&tower].0;
-        let fp: Vec<Vec2> = seoul_facades::run::footprint(&b.t, &b.place)
+        let poly = |pts: Vec<[f64; 2]>| -> Vec<Vec2> { pts.into_iter().map(|p| Vec2::new(p[0], p[1])).collect() };
+        let fp = poly(seoul_facades::run::footprint(&b.t, &b.place).unwrap());
+        let parts: Vec<Vec<Vec2>> = seoul_facades::run::grade_parts(&b.t, &b.place)
             .unwrap()
             .into_iter()
-            .map(|p| Vec2::new(p[0], p[1]))
+            .map(poly)
             .collect();
-        let plan = |p: [f64; 3]| b.place.point(p).plan();
-        let inside = |q: Vec2| {
-            (0..fp.len()).all(|i| {
-                let (a, c) = (fp[i], fp[(i + 1) % fp.len()]);
-                (c - a).cross(q - a) / (c - a).length() >= -HALF_STEP
+        // The outlines are snapped to the lattice each on its own, so a corner on another's edge may stand off it by
+        // a half step from each snap: a whole step.
+        let within = |hull: &[Vec2], q: Vec2| {
+            (0..hull.len()).all(|i| {
+                let (a, c) = (hull[i], hull[(i + 1) % hull.len()]);
+                (c - a).cross(q - a) / (c - a).length() >= -2.0 * HALF_STEP
             })
         };
-        for p in &b.bay.o.pts {
+        let covered = |q: Vec2| parts.iter().any(|p| within(p, q));
+        for p in parts.iter().flatten() {
             assert!(
-                inside(plan([p[0], 0.0, p[1]])),
-                "{tower:?}: the collar's outline at {p:?}"
+                within(&fp, *p),
+                "{tower:?}: a grade part's corner {p:?} outside the bound"
             );
         }
+        let plan = |p: [f64; 3]| b.place.point(p).plan();
+        // The collar's outline away from the drum face (its open run and the junction bay have no plinth).
+        let o = &b.bay.o.pts;
+        let held = o.iter().filter(|q| covered(plan([q[0], 0.0, q[1]]))).count();
+        assert!(
+            held + 2 >= o.len(),
+            "{tower:?}: {held} of {} collar corners on the plinth",
+            o.len()
+        );
         if tower != TowerKey::Needle {
             continue;
         }
@@ -1186,8 +1201,12 @@ fn the_grade_footprint_holds_the_plinth_and_needles_fin_strips() {
                 }
                 for c in corners {
                     assert!(
-                        inside(plan(c)),
-                        "NEEDLE: a fin strip's corner at {c:?} outside the footprint"
+                        covered(plan(c)),
+                        "NEEDLE: a fin strip's corner at {c:?} on no grade part"
+                    );
+                    assert!(
+                        within(&fp, plan(c)),
+                        "NEEDLE: a fin strip's corner at {c:?} outside the bound"
                     );
                     proud += usize::from(!inside_hull(&prisms, plan(c)));
                 }

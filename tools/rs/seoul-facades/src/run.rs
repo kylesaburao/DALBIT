@@ -100,8 +100,11 @@ pub struct TowerRun {
     pub form: PlacedForm,
     /// The study frame's placement.
     pub placement: Placement,
-    /// Its grade footprint ([`footprint`]): the hull of every piece the study stands at grade, counter-clockwise in plan.
+    /// Its grade footprint's outer bound ([`footprint`]): the hull of every piece the study stands at grade,
+    /// counter-clockwise in plan.
     pub footprint: Vec<[f64; 2]>,
+    /// The pieces it stands at grade, each its plan outline ([`grade_parts`]): their union is the outline Site cuts to.
+    pub grade_parts: Vec<Vec<[f64; 2]>>,
     /// Its index: elements and show runs.
     pub index: TowerIndex,
     /// The tower's fingerprint.
@@ -254,6 +257,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
             seed: built.seed,
             form: form.form.clone(),
             footprint: footprint(&built.t, &placement)?,
+            grade_parts: grade_parts(&built.t, &placement)?,
             placement,
             index,
             fingerprint,
@@ -350,38 +354,68 @@ fn to_cache(
     Ok((graph::decode(&bytes)?, elements))
 }
 
-/// The hull, counter-clockwise in plan and on the lattice, of every piece the study stands at grade: each prism's outline
-/// drawn from the street, and the corners of every other piece (a box, a ring segment, a quad) reaching down to the
-/// street (NEEDLE's fins' strips, html lines 739 to 745, which run to the street proud of the fins' prisms).
-pub fn footprint(t: &Tower, place: &Placement) -> Result<Vec<[f64; 2]>> {
-    let mut points = Vec::new();
-    let mut add = |pts: &[[f64; 3]]| {
-        if pts.iter().any(|p| p[1] <= GRADE_Y + GRADE_EPS) {
-            for p in pts {
+/// The plan points of every piece the study stands at grade, one list per piece: each prism's outline drawn from the
+/// street, and the corners of every other piece (a box, a ring segment, a quad) reaching down to the street (NEEDLE's
+/// fins' strips, html lines 739 to 745, which run to the street proud of the fins' prisms).
+fn grade_points(t: &Tower, place: &Placement) -> Vec<Vec<Vec2>> {
+    let plan = |pts: &[[f64; 3]]| -> Vec<Vec2> {
+        pts.iter()
+            .map(|p| {
                 let at = place.point(*p);
-                points.push(Vec2::new(at.x, at.y));
-            }
-        }
+                Vec2::new(at.x, at.y)
+            })
+            .collect()
     };
+    let at_grade = |pts: &[[f64; 3]]| pts.iter().any(|p| p[1] <= GRADE_Y + GRADE_EPS);
+    let mut out = Vec::new();
     for prim in &t.prims {
         match prim {
             Prim::Prism { pb, y0, .. } => {
                 if (y0 - GRADE_Y).abs() <= GRADE_EPS {
-                    add(&pb.iter().map(|p| [p[0], GRADE_Y, p[1]]).collect::<Vec<_>>());
+                    out.push(plan(&pb.iter().map(|p| [p[0], GRADE_Y, p[1]]).collect::<Vec<_>>()));
                 }
             }
-            Prim::RingSegment { corners, .. } => add(corners),
-            Prim::Quad { p, .. } => add(p),
+            Prim::RingSegment { corners, .. } if at_grade(corners) => out.push(plan(corners)),
+            Prim::Quad { p, .. } if at_grade(p) => out.push(plan(p)),
+            Prim::RingSegment { .. } | Prim::Quad { .. } => {}
         }
     }
     for (_, values) in t.boxes.iter() {
         for b in values {
-            add(&crate::lower::boxes::corners(&b.piece));
+            let c = crate::lower::boxes::corners(&b.piece);
+            if at_grade(&c) {
+                out.push(plan(&c));
+            }
         }
     }
-    hull(&points)
+    out
+}
+
+/// Plan points on the lattice.
+fn on_lattice(points: Vec<Vec2>) -> Result<Vec<[f64; 2]>> {
+    points
         .into_iter()
         .map(|p| Ok([snap(p.x)?, snap(p.y)?]))
         .collect::<std::result::Result<Vec<_>, geom::GeomError>>()
         .map_err(|e| RunError::Value(format!("a footprint point off the lattice: {e}")))
+}
+
+/// The grade footprint's outer bound: the hull, counter-clockwise in plan and on the lattice, of every piece the study
+/// stands at grade ([`grade_points`]). It bridges the hollows between pieces (the drum face's open run, the gaps beside
+/// NEEDLE's fins); the outline Site cuts to is the union of [`grade_parts`].
+pub fn footprint(t: &Tower, place: &Placement) -> Result<Vec<[f64; 2]>> {
+    let all: Vec<Vec2> = grade_points(t, place).into_iter().flatten().collect();
+    on_lattice(hull(&all))
+}
+
+/// The pieces the study stands at grade, each as its plan outline (the hull of its points, counter-clockwise, on the
+/// lattice); a piece whose outline has no area (an upright quad seen from above, which stands on a piece's edge) is
+/// left out. Their union is the outline Site cuts to.
+pub fn grade_parts(t: &Tower, place: &Placement) -> Result<Vec<Vec<[f64; 2]>>> {
+    grade_points(t, place)
+        .into_iter()
+        .map(|pts| hull(&pts))
+        .filter(|h| h.len() >= 3)
+        .map(on_lattice)
+        .collect()
 }

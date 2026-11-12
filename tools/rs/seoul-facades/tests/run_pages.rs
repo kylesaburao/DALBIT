@@ -74,13 +74,14 @@ const PAGES: &str = "studio/context";
 /// Kit.SkyArt's Color3 entries (brief 64 R1: the colours its ceiling hook writes).
 const SKY_ART_COLOURS: usize = 12;
 /// The facts' keys of a tower.
-const TOWER_KEYS: [&str; 10] = [
+const TOWER_KEYS: [&str; 11] = [
     "key",
     "nameEn",
     "nameKo",
     "centre",
     "yawDeg",
     "footprint",
+    "gradeParts",
     "terraces",
     "liftStops",
     "showRuns",
@@ -226,6 +227,17 @@ fn cold_and_warm_runs_write_the_same_bytes() {
             })
             .sum();
         assert!(twice > 0.0, "a footprint runs counter-clockwise");
+        let parts: Vec<Vec<[f64; 2]>> = serde_json::from_value(t["gradeParts"].clone()).unwrap();
+        assert!(!parts.is_empty(), "a tower stands at grade");
+        for part in &parts {
+            let twice: f64 = (0..part.len())
+                .map(|i| {
+                    let (p, q) = (part[i], part[(i + 1) % part.len()]);
+                    p[0] * q[1] - q[0] * p[1]
+                })
+                .sum();
+            assert!(part.len() >= 3 && twice > 0.0, "a grade part runs counter-clockwise");
+        }
         let ids: Vec<&serde_json::Value> = t["archDomains"].as_array().unwrap().iter().map(|d| &d["id"]).collect();
         let runs: Vec<&serde_json::Value> = t["showRuns"].as_array().unwrap().iter().collect();
         assert_eq!(ids, runs);

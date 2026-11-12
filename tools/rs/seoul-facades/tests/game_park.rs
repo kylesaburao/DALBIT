@@ -465,6 +465,22 @@ fn the_turned_lobby_stands_square_in_the_shell_facing_its_glass() {
             );
         }
     }
+    // Every part of the model square to the tower: each axis plumb, or level at the tower's yaw plus a whole number of
+    // quarter turns.
+    for r in p.out.rows[&lobby_element(&place)].iter().filter(|r| r.name.is_some()) {
+        let [yaw, pitch, roll] = r.part.angles;
+        let m = row_rotation(RowAngles { yaw, pitch, roll });
+        for k in 0..3 {
+            let a = m.column(k);
+            let off = (a.y.atan2(a.x).to_degrees() - place.yaw_deg).rem_euclid(90.0);
+            let square = (a.z.abs() - 1.0).abs() < CLOSE || (a.z.abs() < CLOSE && (off < CLOSE || 90.0 - off < CLOSE));
+            assert!(
+                square,
+                "{:?} at angles {:?} isn't square to the tower",
+                r.name, r.part.angles
+            );
+        }
+    }
     // Square in the shell: the model's back on the shell's back wall, centred across it.
     let named: Vec<Vec2> = p.out.rows[&lobby_element(&place)]
         .iter()
