@@ -2,6 +2,8 @@
 //! heads, in kerb lengths cut clear where an owner crosses, and the ramp's guard rail (`frames`, `kerb_lengths`,
 //! `rail`).
 
+pub mod kerb;
+
 use graph::{BuildInputs, Node, NodeId, SourceId};
 
 use crate::error::SiteError;
