@@ -146,7 +146,8 @@ pub fn stop_planes(f: &RunFrame, rules: &RibRules, planes: &[Plane], high: bool)
 
 /// A piece end at a face (`_stop`) and whether it landed on a solid: on the face's solids where its corners meet one,
 /// or on any solid in `near` it meets first; a face with no solids (a hub's, a first family rib's side) stops it at
-/// its planes or a nearer solid. A solid the corner line leaves behind `reference` (the piece's other end) is passed.
+/// its planes or a nearer solid, and a first family rib's side planes stop it whatever else the face holds (they
+/// stand in for that rib's built solids, design rule B6). A solid the corner line leaves behind `reference` (the piece's other end) is passed.
 /// Failing all, the face's planes.
 #[must_use]
 pub fn stop(
@@ -162,7 +163,7 @@ pub fn stop(
     let planes = if face.solids.is_empty() {
         toward(f, &face.planes(), high)
     } else {
-        Vec::new()
+        toward(f, &face.sides, high)
     };
     let got = stop_at(f, rules, high, |off| {
         let mut out: Vec<(f64, Plane)> = planes

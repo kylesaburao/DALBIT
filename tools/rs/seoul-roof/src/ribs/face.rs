@@ -87,6 +87,9 @@ pub struct Face {
     pub more: Vec<Plane>,
     /// The solids behind it the end lands on.
     pub solids: Vec<PlaneSolid>,
+    /// A first family rib's side planes, which stand in for its built solids (design rule B6): an end stops at them
+    /// whatever else the face holds.
+    pub sides: Vec<Plane>,
 }
 
 impl Face {
@@ -96,6 +99,7 @@ impl Face {
         self.more.push(b.near);
         self.more.extend(b.more.iter().copied());
         self.solids.extend(b.solids.iter().cloned());
+        self.sides.extend(b.sides.iter().copied());
         self
     }
 
