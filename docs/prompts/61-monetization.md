@@ -1005,3 +1005,15 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
        first: the item name, then the price, then the actions, then the meta, told apart by size, weight and alpha;
        groups separated by more room than their insides (ui-loop "spacing on one scale"); nothing crammed. A board that
        fails either is blocking, whatever its other grades.
+178. **Item 173 follow-ups** (the director's calls, 2026-11-11, from hud-designer's boards):
+    1. SKIPPED shows as the word alone in the emergency pill for its 15 s, with no control (the DJ is barred).
+    2. The outgoing DJ's turn-end pill and its 15 s start when their read-only DJ panel closes.
+    3. Completed turns (GREAT SET, GOOD SET, SET DONE) also use the pill: the set word and REJOIN DJ LINE. The grades
+       go to the DJ LINE panel, the pay to the MOON toast with the coin.
+    4. A call-up closes the outgoing DJ's read-only panel and shows.
+    5. A call-up pill stays on top of the MOON panel; an open MOON confirm steps back to its item, with nothing spent.
+    6. While the DJ LINE panel is open, the pill steps aside, since the panel shows its own TAKE THE DECKS row; only
+       one TAKE THE DECKS is ever on screen. This narrows item 165.2.
+    7. The job's passing line stays top centre with the other passing messages.
+    8. CLOCK OUT confirms in place (CLOCK OUT? with STAY and CLOCK OUT as halves), since an early clock-out loses the
+       shift's pay.
