@@ -333,7 +333,7 @@ cut is recorded in the map report. A check that finds a clash is an assertion, n
 | `stadium-roof-skin` | the Roof's committed page (the shell's inside, underside to S + skin_up), read as peers through `luaupage` | the skin's parts | COPLANAR_SET | as above |
 | `stadium-rig-clearance` | Production's committed page: rig envelopes, Rig.Rings faceted, fixtures | each solid | `RING_CLEAR` from rings, `FIXTURE_CLEAR` from envelopes and fixtures (`seoul_roof_dims`) | as above; a housed column over its housed height is exempt (brief 60's housed-rig rule) |
 | `interface-band` | G2's ported rows (passage, joint block, seat stone, shoes' stone, pilasters) | their solids | JOINT_TOL | the study's collar and facade pieces in the drum sector |
-| `junction` | GUST's junction storey (2001 to 2045 on block 2's outline inset 30) and its roof | the storey's volume | 0 | nothing enters it but its own glazing, posts and floor (item 12) |
+| `junction` | GUST's junction storey (2,000 to 2,092 on block 2's outline inset 30, item 21) and its roof | the storey's volume | 0 | nothing enters it but its own glazing, posts and floor (item 12) |
 | `lift-core` | each stop's LiftLobby and the core in the hall | box | the house clearance standard (README section 4) | lobby fit-out, the sky stops' shells |
 | `below-heads` | the lobby stair and service-lift landings (Below) | boxes | the clearance standard | the hall's fit-out |
 | `walk` | the colonnade, the park's paths, the terraces' decks, the forecourts | headroom prisms | the clearance standard | every decor piece over a walk |
