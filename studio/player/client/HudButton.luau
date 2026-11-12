@@ -13,7 +13,8 @@
 --         stack less RowGap halved, Row RowActionWidth, Fit its icon, words and key cap RowGap apart plus ChipPaddingX
 --         each side, never under ButtonHeight: an icon alone is a ButtonHeight square); it sinks every press, and runs
 --         the spec's onActivated only in a state that takes one (Rest, Lit);
---       - face: the role's fill and RingWidth ring, fully round, ButtonHeight tall, or ButtonCompactHeight when
+--       - face: the role's fill and RingWidth ring (HudChips.ring: inside the face's edge, so the drawn face
+--         is the box and stacked faces stand RowGap apart), fully round, ButtonHeight tall, or ButtonCompactHeight when
 --         `compact` (inside a SlotPill only, item 179.1), centred in the hit box;
 --       - the words: the Action tier's size (Kit.Display.TierActionSize, item 179.3) in the role's text role for the
 --         state, centred, or after the icon (IconSize S) when there is one, one line cut short at the end; a Robux
@@ -334,8 +335,7 @@ local function face(scope: HudProps.Scope, h: number): (Frame, Frame, Frame, UIS
 		[Children] = { tint, content },
 	}) :: Frame
 	HudLook.corner(f)
-	local ring = HudText.ring(f, HudText.RingRole.Rest)
-	return f, tint, content, ring
+	return f, tint, content, HudChips.ring(f)
 end
 
 -- the words: one line at the Action size, as wide as they are up to their room (the constraint, which fit sets), cut

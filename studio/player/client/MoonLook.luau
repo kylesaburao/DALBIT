@@ -332,7 +332,7 @@ local function words(look: Look, D: any)
 		c.BackgroundTransparency = D.ButtonTransparency
 		c.BorderSizePixel = 0
 		look.corner(c, look.round)
-		local ring = HudText.ring(c, "Rest")
+		local ring = HudChips.ring(c)
 		if parent ~= nil then
 			c.Parent = parent
 		end
