@@ -7,10 +7,14 @@
 --       (phone and tablet): FOR YOU and FOR SOMEONE HERE's buttons share one row with no labels, the phone boards' way.
 --       A moment shows no price row and, browsing, no rows: its pane lists every moment (States L, MoonPaneExtras)
 --       boxed: the rows stand in the highlight box (the confirm, SENT and LEFT; States A, G, R and S)
+--   MoonPaneView.buttonWidth(b, V, D) -> number   a pane button's px: CONFIRM ConfirmWidth; a Robux spend and GET MOON
+--       SpendButtonWidth; any other MainButtonWidth; each widened to its words' own room (ChipPaddingX at each end)
+--   MoonPaneView.wordsWidth(words, width, D) -> number   `width`, or the words' own room when wider
 --   MoonPaneView.letter(m, item, ctx) -> string   the States board's letter for this state ("A", "H1", "Browse")
 -- T is Kit.MoonPanel's words (MoonRules.Words). The machine, its phases and the types are MoonPaneRules'.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonPaneView. Mirror of studio/player/client/MoonPaneView.luau in the
 -- project folder.
+local HudLayout = require("./HudLayout")
 local HudNames = require("./HudNames")
 local MoonPaneRules = require("./MoonPaneRules")
 local MoonRules = require("./MoonRules")
@@ -409,6 +413,19 @@ function MoonPaneView.view(
 		list = list,
 		focus = focusOf(m, rows, list),
 	}
+end
+
+function MoonPaneView.wordsWidth(words: string, width: number, D: any): number
+	local own = HudLayout.estimateWidth(words, D.ChipTextSize, D.TextAdvanceEstimate) + 2 * D.ChipPaddingX
+	return math.max(width, math.ceil(own))
+end
+
+function MoonPaneView.buttonWidth(b: MoonPaneRules.Button, V: any, D: any): number
+	if b.confirm then
+		return V.ConfirmWidth
+	end
+	local spend = b.role == ROLE.Robux or b.role == ROLE.RobuxMain or b.act == Act.GetMoon
+	return MoonPaneView.wordsWidth(b.words, if spend then V.SpendButtonWidth else V.MainButtonWidth, D)
 end
 
 function MoonPaneView.letter(m: MoonPaneRules.Machine, item: MoonPaneRules.PaneItem, ctx: MoonPaneRules.Ctx): string

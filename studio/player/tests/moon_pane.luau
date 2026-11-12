@@ -727,6 +727,23 @@ test("steps per task (note n1): buy 5, gift 6 taps from a closed panel", functio
 	eq(OPEN_TO_CARD + presses, 6, "gift")
 end)
 
+-- BC-MOON-12 (States C, H1, H2, M, O, Store; PhoneShort): a Robux spend and GET MOON are 160 px; CONFIRM its own
+-- width; every other button MainButtonWidth or its words' room
+local BOARD_SPEND_W = 160
+test("button widths: BUY R$ n and GET MOON 160, CONFIRM ConfirmWidth, GIFT MainButtonWidth", function()
+	local halo = robux("halo", 199, true, true, false)
+	local v = view(machine(halo), halo, ctx(0))
+	eq(MoonPaneView.buttonWidth(only(v.rows[1]), T, D), BOARD_SPEND_W, "BUY R$ 199")
+	eq(MoonPaneView.buttonWidth(only(v.rows[2]), T, D), T.MainButtonWidth, "GIFT")
+	local short = view(machine(gat()), gat(), ctx(0, 240))
+	eq(MoonPaneView.buttonWidth(only(short.rows[1]), T, D), BOARD_SPEND_W, "GET MOON")
+	local m = machine(gat())
+	MoonPaneRules.press(m, ACT.Buy, gat(), ctx(0))
+	local a = view(m, gat(), ctx(0))
+	eq(MoonPaneView.buttonWidth(a.rows[#a.rows].buttons[2], T, D), T.ConfirmWidth, "CONFIRM")
+	eq(MoonPaneView.buttonWidth(a.rows[#a.rows].buttons[1], T, D), T.MainButtonWidth, "CANCEL")
+end)
+
 -- BC-MOON-2 (States A, F, G, H2, R, S; PhoneConfirm, PhoneGiftConfirm): the confirm, SENT and LEFT stand in the
 -- highlight box (the GIFT TO list always does); the browse rows never
 test("the highlight box: A, G, R and S hold their rows in it; browse, P and Q don't", function()
