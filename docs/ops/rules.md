@@ -103,6 +103,10 @@ its own scope.
     no element positions itself, and the offline test proves no two visible elements overlap across the size matrix
     (one overlay layer, for the emergency pill alone, may cover a panel; brief 61 item 180);
   - a bug found in Play means a rule was too narrow: the fix generalises the rule, and its test, rather than adding a special case.
+- **UI is built with Fusion** (the user, 2026-11-11: "it makes no sense for everything to be manually rolled"; brief 61
+  item 184): house UI is written as Fusion components and trees driven by state objects, never hand-built Instances;
+  Fusion is vendored at one pinned version, never edited, and its one folder is outside the gate's file list by the
+  user's word; all our own code stays gated.
 - **UI is composed from one component hierarchy** (the user, 2026-11-11: "There HAS to be a clear component hiearchy
   that is reused rather than a random lazy list"): one client module per house component (Button by role, Toggle,
   Pill, Disc, Amount, ActionStack, PriceBlock, PaneHeader, Pane, EdgePanel, Card), each with a typed API and its
