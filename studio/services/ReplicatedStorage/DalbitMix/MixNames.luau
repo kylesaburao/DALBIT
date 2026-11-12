@@ -8,7 +8,10 @@
 --                           Hype), and the line and the turn (Leave, Invite, Accept, Decline, JoinLine, LeaveLine, TakeDecks,
 --                           VoteStart, VoteYes, VoteNo)
 --   MixNames.Remote      -- the RemoteEvents under ReplicatedStorage[Remote.Parent]: Request (client to server, every verb) and Rated
---                           (server to a DJ's client: the deck and the rating word)
+--                           (server to a DJ's client: the deck and the rating word). A Request carries its verb's fields,
+--                           MixState.Shape[verb]: Tempo, Load, the hot cue verbs and every press carry At (the press
+--                           time), and one missing a field is refused with that field's Reject (a missing At: Value); the
+--                           panel's requests are MixPanelInputRules' builders
 --   MixNames.Field       -- the keys of a request table: Verb, Deck, At (the press time), Track, Value, Control, Guest, Pad (a hot cue pad)
 --   MixNames.State       -- the state's Configuration: Name (HallMix) and Parent (ReplicatedStorage)
 --   MixNames.Attr        -- the attribute keys of the published state: Deck (per-deck fields), Control (a channel's, the Control

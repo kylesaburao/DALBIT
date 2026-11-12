@@ -529,7 +529,7 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 
 	local function offers(w: Worker): { FrontRules.Offer }
 		local at: { [string]: any } = {}
-		if w.counter == nil then
+		if w.counter == nil and FrontRules.fronts(w.verbs) then
 			ctx.say(
 				"counter:" .. w.chip.id,
 				"DalbitWork.FrontJobs: " .. w.chip.id .. " has no post stand, so it is offered no prompt"
