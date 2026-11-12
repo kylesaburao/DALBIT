@@ -1,7 +1,8 @@
 //! What the Site's run reads from the repo ([`RepoInputs`]), and each graph source item a layer's nodes declare
 //! resolved by its id's namespace ([`RepoInputs::resolve`]): an earlier layer's node output (its id text, under its
 //! output hash), a committed page (`page.<Name>`), an archive object, a scene constant, a datum item, a finish swatch
-//! (`kit.Palette.<entry>`, `kit.<table>.Finish.<entry>`, `context.Finish.<entry>`) or a Kit number (`kit.<path>`).
+//! (`kit.Palette.<entry>`, `kit.<table>.Finish.<entry>`, `context.Finish.<entry>`), a Kit number (`kit.<path>`) or b6's
+//! Towers facts (`facts.towers`, read once at load).
 //! The register plans name which items each node reads; this gives their values, so no value is copied.
 
 use std::collections::BTreeMap;
@@ -23,6 +24,7 @@ use seoul_core::{Archive, SeoulError};
 use seoul_towers::context::TowerContext;
 
 use crate::error::SiteError;
+use crate::inputs::towers_facts::{self, FACTS_SOURCE, TowersFacts};
 use crate::names::ids::{PAGE_BELOW, PAGE_DISTRICT, PAGE_SITE};
 use crate::oracle::PAGES;
 
@@ -54,6 +56,8 @@ pub struct RepoInputs {
     pub finishes: Finishes,
     /// The Towers' values (the placed forms' sources).
     pub towers: TowerContext,
+    /// b6's Towers facts (Stage B's footprints and doors).
+    pub towers_facts: TowersFacts,
 }
 
 impl std::fmt::Debug for RepoInputs {
@@ -80,7 +84,7 @@ pub fn page_module(name: &str) -> Option<String> {
 }
 
 impl RepoInputs {
-    /// Loads the archive, datum, Kit, finishes and the Towers' values under `root`.
+    /// Loads the archive, datum, Kit, finishes, the Towers' values and b6's Towers facts under `root`.
     pub fn load(root: &Path) -> Result<Self, SiteError> {
         let kit = Arc::new(Kit::load(root).map_err(core)?);
         Ok(Self {
@@ -91,6 +95,7 @@ impl RepoInputs {
             finishes: Finishes::with_kit(root, Arc::clone(&kit))?,
             kit,
             towers: TowerContext::load(root).map_err(|e| SiteError::Name(e.to_string()))?,
+            towers_facts: towers_facts::from_repo(root)?,
         })
     }
 
@@ -126,6 +131,7 @@ impl RepoInputs {
                     None => Err(unknown()),
                 }
             }
+            FACTS_SOURCE if *id == towers_facts::source_id()? => self.towers_facts.source(),
             _ => Err(unknown()),
         }
     }

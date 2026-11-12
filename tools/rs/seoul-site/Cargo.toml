@@ -28,14 +28,13 @@ seoul-core = { path = "../seoul-core" }
 # The Stage A footprint reads the towers table, the archive centre, the drum line's arc and the form's grade outline.
 seoul-towers = { path = "../seoul-towers" }
 serde.workspace = true
+# Stage B reads b6's Towers facts (`inputs::towers_facts`); float_roundtrip parses each number to its exact double.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 spatial = { path = "../spatial" }
 
 [dev-dependencies]
 # The drift test reads the Python's text (pysource).
 pysource = { path = "../pysource" }
-# The footprint's oracle reads the Python's placed forms (seoul-towers' committed fixture); float_roundtrip parses each
-# number to its exact double.
-serde_json = { workspace = true, features = ["float_roundtrip"] }
 
 [build-dependencies]
 cache = { path = "../cache" }
