@@ -3,8 +3,8 @@
 -- Pure Luau, no Roblox API: the config is passed in (ReplicatedStorage.DalbitGoals.GoalsConfig). ModuleScript at
 -- ReplicatedStorage.DalbitPlayer.GoalsRowText.
 --   GoalsRowText.count(words, row) -> string    "4 / 8": the count
---   GoalsRowText.reward(row) -> AmountSpec      the MOON the goal pays, a signed MOON Amount on the VALUE tier (HudAmount
---     draws it: the coin and the figure)
+--   GoalsRowText.reward(row) -> AmountSpec      the MOON the goal pays, a signed MOON Amount on the META tier, never
+--     above the goal's words or count (HudAmount draws it: the coin and the figure)
 --   GoalsRowText.bonusWords(words, section) -> string?   "ALL THREE": a section's all-done bonus words, nil for a section
 --     with no bonus
 --   GoalsRowText.bonus(section) -> AmountSpec?   that bonus as a signed MOON Amount on the META tier, nil with none
@@ -24,7 +24,7 @@ function GoalsRowText.count(words: Words, row: { have: number, need: number }): 
 end
 
 function GoalsRowText.reward(row: { points: number }): HudTypes.AmountSpec
-	return { currency = HudNames.Currency.Moon, value = row.points, tier = HudNames.Tier.Value, sign = true }
+	return { currency = HudNames.Currency.Moon, value = row.points, tier = HudNames.Tier.Meta, sign = true }
 end
 
 function GoalsRowText.bonusWords(words: Words, section: { id: string, bonus: number? }): string?

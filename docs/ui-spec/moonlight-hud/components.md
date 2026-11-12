@@ -64,11 +64,11 @@ every tier at one letter-spacing, 0.04 em, and never use spacing as a cue. Every
 | Tier | Size token | px | Strength | Used for | Rank (item 177.4) |
 |---|---|---|---|---|---|
 | FIGURE | `TitleTextSize` | 56 | Primary | the one large number of a view (balance, lift floor) | — |
-| TITLE | `MessageTextSize` | 18 | Primary | a pane's subject: the item name, a confirm's question | 1 name |
-| VALUE | `ChipTextSize` | 14 | Primary | the key value: the price Amount, BPM, a time, a list row's name | 2 price |
+| TITLE | `MessageTextSize` | 18 | Primary | a pane's subject: the item name, a confirm's question; a list's section title (GOALS, STATS, EVENTS) | 1 name |
+| VALUE | `ChipTextSize` | 14 | Primary | the key value: the price Amount, BPM, a time, a list row's name, a fact row's number | 2 price |
 | ACTION | `LabelTextSize` | 12 | the role's | a Button's words | 3 actions |
-| HEADING | `LabelTextSize` | 12 | Primary | section titles, a Notice's words, a SlotPill's words | — |
-| META | `LabelTextSize` | 12 | Secondary | tags, counts, status words, field names, hints | 4 meta |
+| HEADING | `LabelTextSize` | 12 | Primary | a Notice's words, a SlotPill's words; a row name stepped down to fit | — |
+| META | `LabelTextSize` | 12 | Secondary | tags, counts, a reward, status words, field names, hints | 4 meta |
 | CONTROL | `ControlTextSize` | 24 | Primary | photo mode's overlay only | — |
 
 Each step down the rank is smaller, or (meta) dimmer: name 18, price 14, actions 12, meta 12 at 55 %. A button's fill
@@ -436,8 +436,7 @@ wide as its pills.
 
 ### ListRow
 
-One row of a pick-one list, pressable as a whole, with no button inside. It replaces the list box option and the
-highlighted row.
+One row of a list. A list holds three kinds of row (`HudListRules.kind`): pick, action and fact.
 
 ```luau
 export type ListRowSpec = {
@@ -445,34 +444,35 @@ export type ListRowSpec = {
 	count: string?, amount: AmountSpec?, action: ButtonSpec?, tag: string?,  -- an action row
 	value: string?,   -- a fact row
 }
-HudList.List(scope: Scope, props: { rows: UsedAs<{ ListRowSpec }>, onPick: (index: number) -> () }) -> ScrollingFrame
+export type ListColumns = { count: number, amount: number, action: number }
+HudList.List(scope: Scope, props: {
+	rows: UsedAs<{ ListRowSpec }>, onPick: (index: number) -> (), columns: ListColumns?,
+}) -> ScrollingFrame
 ```
 
 The caller owns the rows' states: a pick sets its own row Selected. `onPick(index)` fires for a pick row that takes a
-press. Pure rules: `HudListRules`.
+press. Pure rules: `HudListRules`, which is also the one home of the list's tiers (`HudListRules.Tier`) and its column
+gap (`HudListRules.columnGap`).
 
-A row is `ButtonHeight` tall and as wide as the list. The name is VALUE, left; one META detail is right-aligned on the
-content edge. States: rest, hover (8 %), pressed (14 %), selected (14 % with the lit Led ring inside its edge and all
-words 100 %, so it reads apart from hover and pressed), focus (Led ring outside) and unavailable (20 %). Rows are `RowGap` apart, in a scroller padded `RowGap` so a focus ring is never clipped. GIFT TO:
-tap a row (selected), then the stack's CANCEL | SEND.
+Every list's rows are `RowGap` apart, in a scroller padded `RowGap` so a focus ring is never clipped. A list's section
+title sits over it in a TITLE row: `ListLineHeight` (24) tall, its words TITLE (18, Primary), so it outranks the rows'
+14 px names. Every row's name steps down a tier before it is cut (Text's `fit`, item 186.3).
 
-A list holds three kinds of row (`HudListRules.kind`):
-
-- **Pick:** pressed whole, as above.
-- **Action (GOALS):** never pressed itself. Its name, a META count and an Amount, `RowGap` apart and `ChipPaddingX`
-  inside each end. The list's action column (`RowActionWidth`) holds a Row Button or a Tag (DONE) on every row, so
-  every value ends on one right edge.
-- **Fact (STATS):** never pressed and never tinted. A META label (Rest) fills the row and is cut short at the end; its
-  value is on the HEADING tier (Full) at the right edge, `RowGap` after the label. It is `LabelHeight` tall, with no inset
-  of its own because it has no pill.
-
-Every row's name steps down a tier before it is cut (Text's `fit`, item 186.3): GOALS' VALUE names take HEADING where a
-compact panel leaves them too little room.
-
-**Action row** (GOALS, STATS): a row with an `action` or a `tag` is never pressed itself. Its name (VALUE) fills the
-left; then, `RowGap` apart, a META `count` and an `amount`; then the list's own action column, `RowActionWidth` wide,
-holding a Row Button or, where there is no action, a Tag (DONE) at the column's right edge. A list with any action row
-keeps the column on every row, so all its values end on one right edge.
+- **Pick (GIFT TO):** pressed whole, with no button inside. It is `ButtonHeight` tall and as wide as the list. The name
+  is VALUE, left; one META detail is right-aligned on the content edge. States: rest, hover (8 %), pressed (14 %),
+  selected (14 % with the lit Led ring inside its edge and all words 100 %, so it reads apart from hover and pressed),
+  focus (Led ring outside) and unavailable (20 %). GIFT TO: tap a row (selected), then the stack's CANCEL | SEND.
+- **Action (GOALS):** never pressed itself. Every action row is `ButtonHeight` (44) tall with the action column always
+  reserved, so rows with a button (SWAP, INVITE) and without one (DONE, or nothing) share one pitch: 44 + `RowGap` = 52,
+  and two buttons in a row stand `TargetSpacing` apart. `ChipPaddingX` inside each end, its name (VALUE; at Rest on a
+  settled row whose action column holds words) fills the left. Then come its columns, `SectionGap` (16) apart: the META
+  count and the META reward Amount, each as wide as the widest value in the list and right-aligned in it, then the
+  action column (`RowActionWidth`), holding a Row Button or META words (DONE) at its right edge. The reward never draws
+  bigger or brighter than the name and count. Lists stacked in one column (a GOALS group's sections) pass one shared
+  `columns`, so all their values end on the same edges.
+- **Fact (STATS, EVENTS):** never pressed and never tinted. It is `ValueRowHeight` (20) tall, so with `RowGap` the rows
+  stand on a 28 px pitch. A META label (Rest) fills the row and is cut short at the end; its number is VALUE (14, Full)
+  at the right edge, `RowGap` after the label. It has no inset of its own because it has no pill.
 
 ## 5. Containers
 
@@ -664,6 +664,7 @@ New tokens:
 | `PendingDelay` | 0.3 | from `Kit.MoonPanel.PendingDelaySeconds`, house-wide |
 | `ConfirmGuard` | 0.4 | from `Kit.MoonPanel.ConfirmGuardSeconds`, house-wide |
 | `TextTiers`, `Tier<Name>Size`, `Tier<Name>Role` | the table in 1.2 | the tiers as data, as `ButtonRoles` are |
+| `ValueRowHeight` | `LabelHeight + TightGap` (20) | a fact row; with `RowGap` the 28 px pitch (item 189.1) |
 
 Retired:
 
@@ -673,6 +674,7 @@ Retired:
 - The role names `SpendRing` and `RobuxRing`, which become Spend's and Robux's ring look.
 - `ButtonSpend`'s 70 % ring with resting words (open item 1).
 - `Kit.MoonPanel.MainButtonWidth`, `ConfirmWidth` and `SpendButtonWidth`, which become `StackWidth` or Half.
+- `Kit.MoonPanel.FactHeight` (24), which becomes `ValueRowHeight`; `ListLineHeight` (24) is now a list's TITLE row.
 
 Changed: a Button's words read `LabelTextSize` (ACTION 12), not `ChipTextSize` (open item 4).
 
