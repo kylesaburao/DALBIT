@@ -188,3 +188,7 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
     seat patch and fin stub) verbatim from towerfix2's committed SeoulPlanTowers into a committed data file; every other
     tower row is the study's. The ground-level halls are built fresh, not re-laid from today's rows: the LiftLobby from
     L5's Rust port of the house lift lobby, plus what the study draws; any other fit-out goes to the next pass.
+28. **Flicker is fixed in the conversion** (the user, 2026-11-11: "Fix in conversion"; and "apply the recommendations on
+    the test improvements", `docs/ops/rules.md` "Construction architecture" 3 and 4): towers.coplanar counts only pairs a
+    player could see (different finishes; same textured material pending the shimmer trial in TestPlace2). The study's
+    own different-finish coincident faces are trimmed or offset in the lowering by an invisible amount, not accepted.
