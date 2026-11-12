@@ -141,7 +141,7 @@ My pieces (base kit; +s given, -s mirrored unless said):
 - Seokdeung at (26.5, 3), (129, 46), (106, 93); bollards at (12, 90), (30, 90), (58, 30), (58, 62); patio heaters at
   (24, 54) and (95, 74.5), each outside every aisle between groups.
 - Slat screens: two 8-long panels end to end at s 118, d 56 to 72, on each side (4).
-- A service station at s 116 to 124, d 35 to 37.2 (+s); bins at (+/-97, 4); a sign totem each side of the doorway at
+- A service station at s 118 to 126, d 36 to 38.2 (+s), 6.4 from the corner lounge group; bins at (+/-97, 4); a sign totem each side of the doorway at
   (+/-26, 18.5), clear of the screen posts.
 - A lantern and a tray on each of the five study tables, set beside the centre (2 off it), so they clear the
   umbrella poles on terraces 3 and 4.
@@ -164,7 +164,7 @@ The face zone (s 32 to 58, d 10 to 21), the -s corner zone and the centre carry 
   corner lounge group.
 - Terraces 5, 6: the high-tops and the cabanas as above; in place of the outer lounge group on each side, three
   loungers at s 100, 105, 110 (s 98.3 to 111.7, d 60 to 68.2; 6.3 from the inner group and from the screen) with a
-  side table at their head and an umbrella at (102.5, 64); two loungers at the centre (s +/-6) under an umbrella at
+  side table at their head and an umbrella at (102.5, 64); two loungers at the centre (s +/-2.5) under an umbrella at
   (0, 64); a rolled throw on each lounger; four telescopes at the side balustrades, (+/-129, 54) and (+/-129, 74). All
   loungers face out.
 
@@ -200,29 +200,33 @@ My pieces:
 - Forecourt floor: inset joints on an 18 module and a border band on both slabs, a border round each court and a
   threshold inlay at each leg door.
 
-No seat backs onto a wall: the pyeongsang, tables and loungers stand at least 6 off the leg glass and the guards.
+Outdoors no seat backs onto a wall: the pyeongsang, tables and loungers stand at least 6 off the leg glass and the
+guards.
 
 ### Lobbies (`lobbies.svg`; positions to be checked against b6's item 30.3 frames)
 
-Each leg stop (8), in the lift hall only (26 wide, v -13 to 13; 9.5 deep; doors at v -10.5 to -5.5 and 0 to
-5, the call panel at v -2.75, the directory bay at v 5 to 13: `src/game/park/lobby/layout.rs`). The keep-out is the
-lift wall's whole face and the bay, to 4 from the lift wall. Outside it: the shared lobby dressing (walnut slat
-cladding with skirting and crown on the two side walls from 4 off the lift wall to the mouth, clear of the bay's
-return; a ceiling slat raft under b6's ceiling; flush floor joints), a bench (5 long) against the -v side wall and a
-console with a jar and its spot against the +v side wall, both at the mouth end. 20.8 stays clear between them, in
-front of both doors. b6's LiftLobby already carries the house hall's stone wainscot, hanji panel, ceiling with its
-four glowing slots and the door spots (its parts `LiftHallWainscot`, `LiftHallPanel`, `LiftHallCeiling`,
-`LiftHallSlot`, `LiftDoorSpot`, read in MOONLIGHT), so the dressing adds only what that port lacks: the side walls'
-slats over the wainscot and the raft's slats between the slots. The floor number on the panel is text, with the signs. The hall's two short side walls hold one piece each, so the house lobby's vitrine stands only in
-the core lobby; the plant is the pair of bamboo planters at the doorway; the stop's names are on the runtime
-directory.
+Each leg stop (8), in the lift hall only (26 wide, v -13 to 13; 9.5 deep; doors at v -10.5 to -5.5 and 0 to 5, the
+call panel at v -2.75, the directory bay at v 5 to 13, the staff teleport's landing at v 9, 4.75 from the lift wall:
+`src/game/park/lobby/layout.rs`). The keep-out is the lift wall's whole face and the bay, to 4 from the lift wall,
+and the landing. Outside it:
+- the shared lobby dressing: walnut slat cladding with skirting and crown on the two side walls, standing
+  `COPLANAR_SET` proud of b6's flat walnut panelling there, from 4 off the lift wall to the mouth and clear of the
+  bay's return; a ceiling slat raft under b6's ceiling between its glowing slots; flush floor joints;
+- one bench (5 long) on the -v side wall, the side away from the bay and the landing. It is a wall bench, as the
+  house hall's own (`Circulation.luau:916`), which the seating rule exempts as built-in.
+The +v side wall takes only its slats. The house hall's console, vitrine and hanji panel stand on its end wall; a leg
+hall has none (its mouth is open), so those are in the core lobby only. The plant is the pair of bamboo planters at
+the doorway. The stop's names are on the runtime directory. b6's LiftLobby already carries the stone wainscot, flat
+walnut panelling, the ceiling with its four glowing slots and the door spots (`LiftHallWainscot`, `LiftHallPanel`,
+`LiftHallCeiling`, `LiftHallSlot`, `LiftDoorSpot`).
 
 The core lobby: the same dressing in its hall. The LiftLobby model (30 wide, 23.5 deep) leaves, in the 39.2-square
 room, a space 15.7 deep and 39.2 wide between its mouth and the doorway wall, and 4.6 beside it on each side, which
 takes nothing. In that space: slat panelling on the two side walls and on the doorway wall each side of the doorway,
-a bench on each side wall (the room's width in front of it), a console and a vitrine on the doorway wall (each lit),
-two bamboo planters beside the doorway, a ceiling raft with four downlights, flush floor joints. The 12-wide line
-from the lobby's mouth to the 12.6 doorway is empty.
+a wall bench on each side wall (the room's width in front of it), a console with a jar under a walnut-framed backlit
+hanji panel and a vitrine on the doorway wall (each lit), two bamboo planters beside the doorway, a ceiling raft with
+four downlights, flush floor joints. The 12-wide line from the lobby's mouth to the 12.6 doorway is empty. The house
+hall's moon is not built: it is MOONLIGHT's own mark on its own floors.
 
 ## 5. What gets built, with the restaurant's counterpart, and the estimate
 
@@ -263,7 +267,7 @@ estimate is pieces times parts per piece; density is only the cross-check at the
 | Tea table with 4 cushions | lounger table 33 and jeongja cushions 6 each (`SkyGarden.luau:242`) | 57 | none | 4 |
 | Tea kiosk with props and 2 stools | drinks cart 156 and props 58 (`Service.luau:1464`) | 214 | 2 `CaseGlow`, 1 `CartCanopy` | 2 |
 | Lift lobby dressing (shared piece): side-wall slats 40 with skirting 4 and crown 2, ceiling raft 27, floor joints 8 | the house lift hall's slats, wainscot and ceiling slats (`Core.luau:261`), reduced to the two side walls | 81 | none | 0 |
-| Lobby bench; console with jar | `Circulation.luau:916`; `:967` | 9; 20 | console 1 `LiftVaseSpot` | bench 1 |
+| Lobby bench; console with jar; framed hanji panel | `Circulation.luau:916`; `:967`; the hall's panel (`Core.luau:507`) | 9; 20; 6 | console 1 `LiftVaseSpot` | bench 1 |
 | Vitrine | `Circulation.luau:1054` | 18 | 1 `LiftVitrineGlow` | 0 |
 | Core room: panelling on about 57 of wall 220 with skirting 10 and crown 4, ceiling raft 40, floor joints 16 | panelling (`Architecture.luau:363`), raft (`Raft.luau:72`) | 290 | none | 0 |
 | Forecourt floor: joints and border bands on both slabs, court borders, door inlays | tile joints and thresholds (`Surfaces.luau:44`, `Architecture.luau:683`) | 62 in all | none | 0 |
@@ -275,21 +279,21 @@ Every `Kit.Light` entry named exists in `studio/build/Kit.luau` today; none is a
 | Floor | Pieces | Parts | Lights | Seats |
 |---|---|---|---|---|
 | Terrace base kit (each of six) | 2 lean rails 20, 10 stools 330, 10 planters 250, 2 bamboo planters 64, 4 slat screens 64, 6 seokdeung 66, 8 bollards 24, 4 heaters 68, 5 table settings 60, service station 72, 2 bins 8, 2 totems 16, 2 canopy downlights 10 | 1,052 | 27 | 10 |
-| Leg lobby (each terrace) | dressing 81, bench 9, console 20 | 110 | 1 | 1 |
-| LegTerrace1, 2 each | base 1,052; 6 string runs 156 and 6 hanji lanterns 126; 5 lounge groups 1,215; island bar 830; fire court 178; 4 high-tops 692; lobby 110 | 4,359 | 54 | 69 |
-| LegTerrace3, 4 each | base 1,052; 3 umbrella lanterns 18 and 6 lantern posts 90; 4 lounge groups 972; 2 cabanas 256; 3 game tables 252; 2 byeongpung 60; 4 pyeongsang 280; lobby 110 | 3,090 | 47 | 71 |
-| LegTerrace5, 6 each | base 1,052; 6 string runs 156 and 6 hanji lanterns 126; 3 lounge groups 729; 2 cabanas 256; 8 loungers 200 with 8 throws 8; 2 side tables 66; 3 umbrellas 33; 4 telescopes 24; 4 high-tops 692; lobby 110 | 3,452 | 49 | 61 |
-| Six terraces | | **21,802** | 300 | 402 |
+| Leg lobby (each terrace) | dressing 81, bench 9 | 90 | 0 | 1 |
+| LegTerrace1, 2 each | base 1,052; 6 string runs 156 and 6 hanji lanterns 126; 5 lounge groups 1,215; island bar 830; fire court 178; 4 high-tops 692; lobby 90 | 4,339 | 53 | 69 |
+| LegTerrace3, 4 each | base 1,052; 3 umbrella lanterns 18 and 6 lantern posts 90; 4 lounge groups 972; 2 cabanas 256; 3 game tables 252; 2 byeongpung 60; 4 pyeongsang 280; lobby 90 | 3,070 | 46 | 71 |
+| LegTerrace5, 6 each | base 1,052; 6 string runs 156 and 6 hanji lanterns 126; 3 lounge groups 729; 2 cabanas 256; 8 loungers 200 with 8 throws 8; 2 side tables 66; 3 umbrellas 33; 4 telescopes 24; 4 high-tops 692; lobby 90 | 3,432 | 48 | 61 |
+| Six terraces | | **21,682** | 294 | 402 |
 | Park forecourts and deck | 6 pyeongsang 420; kiosk 214; 4 tea tables 228; 3 game tables 252; service station 72; 2 byeongpung 60; 24 planters 600; 6 slat screens 96; 4 lean rails 40; 16 seokdeung 176; 6 bins 24; 2 totems 16 and a wall plate 3; 8 loungers 200 with 8 throws 8; 4 umbrellas 44; 2 side tables 66; 4 door canopy downlights 20; forecourt floor 62 | 2,601 | 29 | 62 |
-| Park core lobby | dressing 81; core room 290; 2 benches 18; console 20; vitrine 18; 2 bamboo planters 64; 4 downlights 20 | 511 | 8 | 2 |
-| LegPark1, 2 | each: lobby 110 and 2 bamboo planters 64 at the door (each with a `GardenUplight`) | 348 | 6 | 2 |
-| Park floor | | **3,460** | 43 | 66 |
-| **All nine stops** | | **about 25,260** | **343** | **468** |
+| Park core lobby | dressing 81; core room 290; 2 benches 18; console 20; hanji panel 6; vitrine 18; 2 bamboo planters 64; 4 downlights 20 | 517 | 8 | 2 |
+| LegPark1, 2 | each: lobby 90 and 2 bamboo planters 64 at the door (each with a `GardenUplight`) | 308 | 4 | 2 |
+| Park floor | | **3,426** | 41 | 66 |
+| **All nine stops** | | **about 25,110** | **335** | **468** |
 
-Lights by class: PointLight 287, SurfaceLight 29, SpotLight 27. For scale: the restaurant has 415 lights and 650
+Lights by class: PointLight 287, SurfaceLight 29, SpotLight 19. For scale: the restaurant has 415 lights and 650
 seats on 55,965 parts.
 
-**Share of the cap:** about 25,300 of 750,000 (the place is at 397,491; b7's pass is about 17,900).
+**Share of the cap:** about 25,100 of 750,000 (the place is at 397,491; b7's pass is about 17,900).
 
 **Cross-check against the restaurant:** a bar terrace's deck ends at about 4,520 parts (mine 4,249, the study's 120,
 b7's about 150) on 25,056 square studs, 0.18 per square stud; floor 181's Sky Garden is 0.15 and the restaurant's
@@ -335,7 +339,7 @@ Elements (Atomic, kind `Fitout`, one per stop and zone, so a change rebuilds one
 - SkyFloor: `forecourt-a-north` and `forecourt-b-north` (the moon-viewing courts), `forecourt-a-south` (the baduk
   court), `forecourt-b-south` (the tea court), `forecourt-floor` (joints, borders, the leg doors' totems, planters,
   seokdeung, downlights and bins), `deck` (loungers, umbrellas, side tables, seokdeung, bins), `core-lobby`;
-- LegPark1, LegPark2: `lobby` (dressing, bench, console, the two door planters);
+- LegPark1, LegPark2: `lobby` (dressing, bench, the two door planters);
 - each LegTerrace: `lobby`; `doorway` (bamboo planters, totems, canopy downlights); `face` (troughs, the face zone's
   high-tops or pyeongsang, the doorway seokdeung, bins); `lounge-a` and `lounge-b` (each side's lounge groups or
   loungers, screens, planter, service station); `corner` (the bar or cabanas); `centre` (the fire court, game tables
@@ -399,5 +403,10 @@ Round 2 (0 blockers, 4 visible, 9 minor): all fixed, except:
 
 Round 3 (0 blockers, 2 visible, 3 minor): all fixed.
 
-Round 4 (0 blockers, 2 visible, 5 minor): all fixed. Visible 2 (the lobby dressing lacks the house hall's wainscot,
-hanji panel and glowing slots) is answered in section 4: b6's LiftLobby already carries those parts.
+Round 4 (0 blockers, 2 visible, 5 minor): all fixed.
+
+Round 5, the last (0 blockers, 1 visible, 5 minor): all fixed in this version, which no judge has read: b6's
+`LiftHallPanel` is named as the flat walnut panelling it is and the core lobby gains the framed hanji panel; the
+lobby benches are recorded as wall benches; the cladding stands on b6's panelling; the centre loungers moved under
+their umbrella; the service station moved 6.4 from the corner group; the leg halls' console went, so the staff
+landing and the directory bay stay clear.

@@ -43,7 +43,7 @@
 <use xlink:href="#seok" x="26.5" y="3"/><use xlink:href="#seok" x="-26.5" y="3"/><use xlink:href="#seok" x="129" y="46"/><use xlink:href="#seok" x="-129" y="46"/><use xlink:href="#seok" x="106" y="93"/><use xlink:href="#seok" x="-106" y="93"/>
 <use xlink:href="#boll" x="12" y="90"/><use xlink:href="#boll" x="-12" y="90"/><use xlink:href="#boll" x="30" y="90"/><use xlink:href="#boll" x="-30" y="90"/><use xlink:href="#boll" x="58" y="30"/><use xlink:href="#boll" x="-58" y="30"/><use xlink:href="#boll" x="58" y="62"/><use xlink:href="#boll" x="-58" y="62"/>
 <g stroke="#7a4a1c" stroke-width="0.6"><line x1="118" y1="56" x2="118" y2="72"/><line x1="-118" y1="56" x2="-118" y2="72"/></g>
-<rect x="116" y="35" width="8" height="2.2" fill="#7a4a1c"/><use xlink:href="#bin" x="97" y="4"/><use xlink:href="#bin" x="-97" y="4"/>
+<rect x="118" y="36" width="8" height="2.2" fill="#7a4a1c"/><use xlink:href="#bin" x="97" y="4"/><use xlink:href="#bin" x="-97" y="4"/>
 <rect x="21" y="9.5" width="2" height="4" fill="#3f7d4a" stroke="#234" stroke-width="0.15"/><rect x="-23" y="9.5" width="2" height="4" fill="#3f7d4a" stroke="#234" stroke-width="0.15"/><rect x="25" y="18" width="2" height="1" fill="#c0392b"/><rect x="-27" y="18" width="2" height="1" fill="#c0392b"/>
 <use xlink:href="#cabana" x="-125.5" y="24"/><use xlink:href="#cabana" x="-107.5" y="24"/><text x="-125" y="39.2" fill="#7a4a1c">2 cabanas</text>
 <use xlink:href="#gtable" x="107" y="23"/><use xlink:href="#gtable" x="-10" y="64"/><use xlink:href="#gtable" x="10" y="64"/><text x="-13" y="56.5" fill="#7a4a1c">baduk and janggi tables</text>
