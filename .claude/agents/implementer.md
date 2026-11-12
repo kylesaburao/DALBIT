@@ -37,8 +37,8 @@ other sections:
 - Every new pure module ships with an offline test under its folder's `tests/`, whose header names its run command
   (see `tools/rs/bin/run_suites`). Changed behaviour gets a test change.
 - **Heavy runs** (docs/BUILDER.md "Heavy runs" item 1): never run the full suite or `--rebaseline`. Before hand-back,
-  run the plain gate `tools/rs/bin/code_quality` once as a background job with `mwait`, fix any FAIL except a new file's
-  `FAIL new <path>: not in the baseline` line (land.sh records it), and report its last three lines (the user, 2026-11-11). Run only the affected suites
+  run `tools/rs/bin/code_quality --check-new` once as a background job with `mwait`, fix any FAIL (a new file passes as
+  `NEW <path>`; land.sh records it), and report its last three lines (the user, 2026-11-11). Run only the affected suites
   (`tools/rs/bin/run_suites --cache --only <name>`) from the worktree's root (`--only` exits 1 on a name that matches no suite), and check each file you changed with
   the gate's per-file tools: `luau-lsp analyze --formatter=plain --defs=<repo>/tools/luau/globalTypes.None.d.luau
   <file>`, `selene <file>` and `stylua --check <file>`. They must show no new diagnostic; a new file shows none.

@@ -126,7 +126,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 ### gate
 
 ```
-tools/rs/bin/code_quality [--rebaseline] [--self-test] [--per-file] [--dump-analyze OUT_JSON] [--full]
+tools/rs/bin/code_quality [--rebaseline | --check-new] [--self-test] [--per-file] [--dump-analyze OUT_JSON] [--full]
 ```
 
 The code-quality gate (`docs/ops/gates.md` "Code quality"): `studio/gates/tests/code_quality_test.py` ported whole, with
