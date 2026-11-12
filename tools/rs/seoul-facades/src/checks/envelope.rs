@@ -11,7 +11,8 @@
 //! grown by its clearance, so every solid nearer than its clearance is found). A row is near when its box meets the
 //! stadium's or a rig solid's, grown by the largest clearance (b3's plan box and pad). Exempt everywhere, as b3: a row of a
 //! roof seat class ([`RoofSeat`]: G2's bearer, shoes and collar eaves) standing wholly under the seat band's top. One
-//! line per element with a row near the stadium.
+//! line per element with a row near the stadium, between the element and [`STADIUM`], so the tier table can accept one
+//! element's line by name (`except towers.clear-stadium-envelope <element> seoul.stadium`).
 
 use std::collections::BTreeSet;
 
@@ -24,9 +25,12 @@ use seoul_core::consts::RoofDims;
 
 use crate::checks::{Rows, check_id, element, row_name, row_solid, worst};
 use crate::keep::rig::RING_CLEAR;
-use crate::keep::{KeepOuts, Result, class};
+use crate::keep::{KeepError, KeepOuts, Result, class};
 use crate::lower::KeepOutClass;
 use crate::names::{ElementId, check};
+
+/// The line's partner: the stadium (its drum, roof, bowl and rig) every row is measured against.
+pub const STADIUM: &str = "seoul.stadium";
 
 /// The roof seat's rows b3 exempts: the elements holding the bearer, the shoes and the collar's eaves and edges (G2's
 /// interface band), each row only while it stands wholly under `band_top` (the highest seat deck line).
@@ -88,6 +92,7 @@ pub fn clear_stadium_envelope(rows: &Rows<'_>, keep: &KeepOuts, seat: RoofSeat<'
     }
     let region = region.expand(pad)?;
     let id = check_id(check::CLEAR_STADIUM_ENVELOPE)?;
+    let stadium = ::checks::ElementId::new(STADIUM).map_err(KeepError::Check)?;
     let mut out = Vec::new();
     for (e, parts) in rows {
         let mut found = Found::default();
@@ -147,7 +152,13 @@ pub fn clear_stadium_envelope(rows: &Rows<'_>, keep: &KeepOuts, seat: RoofSeat<'
             found.rig.len(),
             worst(&found.rig),
         );
-        out.push(Outcome::new(id.clone(), element(e)?, passed, &message)?);
+        out.push(Outcome::between(
+            id.clone(),
+            element(e)?,
+            stadium.clone(),
+            passed,
+            &message,
+        )?);
     }
     Ok(out)
 }
