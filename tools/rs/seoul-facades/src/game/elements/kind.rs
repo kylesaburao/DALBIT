@@ -101,8 +101,8 @@ impl Kind {
     }
 
     /// Its streaming (the plan's section 6 item 6): the container Nonatomic; the envelope Persistent, so the silhouette
-    /// never streams out (slices, collar, bands, crowns, fins, junction, seal), and the lobbies, whose paths the lifts
-    /// read; the detail, rooms, terraces, park, garden and ceiling Atomic with a StreamingMesh.
+    /// never streams out (slices, collar, bands, crowns, fins, junction, seal, the interface band), and the lobbies,
+    /// whose paths the lifts read; the detail, rooms, terraces, park, garden and ceiling Atomic with a StreamingMesh.
     pub const fn streaming(self) -> Streaming {
         let mode = match self {
             Self::Tower => StreamMode::Nonatomic,

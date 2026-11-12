@@ -14,7 +14,7 @@
 //! passage's opening and builds no rows for it.
 //!
 //! Each row stands for the study's `collar` call (the band replaces the collar's pieces in the drum sector), its tag the
-//! tower's builder, [`Helper::Collar`] at the `collar` function's line, numbered within its element.
+//! tower's builder, [`Helper::Collar`] at the `collar` function's line, numbered across the tower.
 
 pub mod error;
 pub mod neck;
@@ -178,6 +178,8 @@ struct Rows {
     rows: GameOut,
     /// The keep-out solids.
     band: Vec<Solid>,
+    /// The next row's call, numbered across the tower so each row's tag (its name in the checks) is its own.
+    call: u32,
 }
 
 impl Rows {
@@ -186,6 +188,7 @@ impl Rows {
             tower,
             rows: GameOut::default(),
             band: Vec::new(),
+            call: 0,
         }
     }
 
@@ -196,8 +199,9 @@ impl Rows {
             builder: builder_of(self.tower),
             helper: Helper::Collar,
             site: StudyFn::Collar.line(),
-            call: u32::try_from(rows.len()).unwrap_or(u32::MAX),
+            call: self.call,
         };
+        self.call += 1;
         rows.push(GameRow {
             part: b.row(finish, tag),
             flags: SOLID,
