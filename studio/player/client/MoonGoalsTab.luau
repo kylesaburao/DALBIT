@@ -1,305 +1,318 @@
 --!strict
--- The MOON panel's GOALS tab (brief 61 item 45; BC-MOON-3; the Tabs board's GOALS and PhoneGoals): the player's goals in
--- the panel's own look (MoonLook): FIRST NIGHT while unfinished, TONIGHT, THIS WEEK and NIGHTS OUT, each a heading (its
--- all-done bonus at the right) over its rows, the sections of a column group an edge line apart. Two column groups side
--- by side (MoonGoalsGrid.split: TONIGHT and THIS WEEK in the second), ContentGroupGap apart with the divider between
--- (MoonContentView.divider), wide and wherever a compact panel's room holds them (MoonGoalsGrid.sideBySide: the native
--- 1115 x 658); else one (a phone, PhoneGoals). The columns' words are measured (HudText.width, which yields: measured
--- once each, a moment after the first drawing, which estimates them and is drawn again with them while GOALS shows).
--- Each group is a grid (MoonGoalsGrid.columns): the goal's words, its
--- count and its MOON right-aligned in their own columns (GoalsRowText), and the action column at the right: DONE on the
--- TAG tier at its right edge for a finished goal, or SWAP (a SECONDARY at rest) while a TONIGHT goal's swap is left.
--- Last in the first group, a BRING A FRIEND row with INVITE (a SECONDARY at rest; GoalsInvite; no reward). The tab is
--- drawn from the latest payload (GoalsStore) and again whenever one arrives while it is the tab shown.
---   MoonGoalsTab.render(store, request, say) -> (body, draw) -> ()   the render function for MoonTabs.register: store the
---                                  goals' payload; request(action, slot?) sends a request to the goals server; say a
---                                  SayOnce.Say
---   MoonGoalsTab.install(store, request, say)   registers it under GoalsNames.Tab with MoonTabs
+-- The MOON panel's GOALS tab (brief 61 items 45, 176, 177, 184 and 185; the Tabs board's GOALS and PhoneGoals), a Fusion
+-- tree of the house components: the player's goals as column groups (MoonGoalsGrid.groups: wide, FIRST NIGHT and
+-- NIGHTS OUT with BRING A FRIEND, then TONIGHT and THIS WEEK; compact, the timed group first). Each section is a heading
+-- (HudType.Label HEADING words; its all-done bonus's META words and HudAmount on the rows' right edge) over a HudList of
+-- action rows (MoonGoalsGrid.rows: the goal's words, its count, its reward Amount, and DONE or a SECONDARY Row SWAP while
+-- a TONIGHT goal's swap is left; BRING A FRIEND with INVITE, GoalsInvite), sections SectionGap apart with a rule
+-- centred in the gap. Inside a group everything is Roblox layout objects on Kit's sizes.
+-- Screen space is MoonTabFit's, from the tab's model, never measured from the drawing: `fit` places the groups in the
+-- body's room (across while they fit, else wrapped; compact lines fill the width) and gives the panel its content size
+-- (MoonTabs' fit); each group stands in its placed box, a divider centred in each gap, and a group narrower than its
+-- words gives way in them (HudList cuts a name short at the end). Text widths are MoonTextWidths' at each part's tier
+-- (measured once each, estimated until then, and the tab drawn again with them while GOALS shows); a placement other
+-- than the one drawn draws the tab again. The tab is drawn from the latest payload (GoalsStore) and again whenever one
+-- arrives while it is the tab shown; each drawing's Fusion scope is cleaned when its root goes.
+--   MoonGoalsTab.new(store, request, say) -> Tab   the tab: store the goals' payload; request(action, slot?) sends a
+--                                  request to the goals server; say a SayOnce.Say
+--   tab.render(body, draw)         the render function for MoonTabs.register
+--   tab.fit(room) -> MoonTabFit.Fit?   the content size in that room (MoonTabs' fit); nil until a payload arrives
+--   MoonGoalsTab.install(store, request, say)   registers a new tab under GoalsNames.Tab with MoonTabs (Content sizing)
+-- Kit values: Kit.Display's ButtonHeight, RowGap, LabelHeight, SectionGap, BlockGap and TightGap; Kit.MoonPanel's
+-- RowGap, ChipPaddingX, RowActionWidth, GoalsHeadingGap, ContentGroupGap, amount words, Unavailable and the room's
+-- sizes (MoonTabFit.RoomTokens).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonGoalsTab. Mirror of studio/player/client/MoonGoalsTab.luau in the
 -- project folder.
 local Players = game:GetService("Players")
 local SocialService = game:GetService("SocialService")
 
+local Fusion = require("../Packages/Fusion")
 local GoalsConfig = require("../DalbitGoals/GoalsConfig")
-local AmountRules = require("./AmountRules")
 local GoalsInvite = require("./GoalsInvite")
 local GoalsNames = require("../DalbitGoals/GoalsNames")
 local GoalsRowText = require("./GoalsRowText")
 local GoalsStore = require("./GoalsStore")
-local HudLayout = require("./HudLayout")
+local HudAmount = require("./HudAmount")
+local HudLines = require("./HudLines")
+local HudList = require("./HudList")
+local HudListRules = require("./HudListRules")
+local HudNames = require("./HudNames")
+local HudProps = require("./HudProps")
 local HudText = require("./HudText")
-local MoonContentView = require("./MoonContentView")
+local HudType = require("./HudType")
+local HudTypes = require("./HudTypes")
+local Kit = require("../DalbitShared/Kit")
 local MoonGoalsGrid = require("./MoonGoalsGrid")
 local MoonLayout = require("./MoonLayout")
 local MoonLook = require("./MoonLook")
-local MoonRules = require("./MoonRules")
+local MoonTabFit = require("./MoonTabFit")
 local MoonTabs = require("./MoonTabs")
-local MoonType = require("./MoonType")
+local MoonTextWidths = require("./MoonTextWidths")
 
 type Draw = MoonLook.Draw
-type Look = MoonLook.Look
 type Say = (reason: string, message: string) -> ()
+type Request = (action: string, slot: string?) -> ()
+type Scope = HudProps.Scope
+export type Tab = { render: MoonTabs.Render, fit: MoonTabs.Fit }
 
 local MoonGoalsTab = {}
 
-local W = GoalsConfig.Words
-local ACT, LOOK = MoonRules.Act, MoonRules.Look
-local TIER, STRENGTH = MoonType.Tier, MoonType.Strength
-local SECTION = GoalsNames.Section
--- the timed sections, the second column group's (MoonGoalsGrid.split)
-local TIMED = { SECTION.Tonight, SECTION.Week }
-local CLEAR = 1
-local RIGHT_MIDDLE = Vector2.new(1, 0.5)
+local D, V = Kit.Display, Kit.MoonPanel
+local W: MoonGoalsGrid.Words = GoalsConfig.Words
+local PART = MoonGoalsGrid.Tier
+local MODE = MoonLayout.Mode
+local Children = Fusion.Children
+-- the timed sections, one column group (MoonGoalsGrid.split)
+local TIMED = { GoalsNames.Section.Tonight, GoalsNames.Section.Week }
+local GAPS: MoonTabFit.Gaps = { across = V.ContentGroupGap, down = D.BlockGap }
+local HEIGHTS: MoonGoalsGrid.Heights = D
+local TOKENS: MoonGoalsGrid.Tokens = V
+local ROOM: MoonTabFit.RoomTokens = V
+local CLEAR = 1 -- a fully clear frame (Roblox's transparency scale)
+local CLASS = table.freeze({
+	Frame = "Frame",
+	List = "UIListLayout",
+	Padding = "UIPadding",
+})
+local LEFT_MIDDLE, RIGHT_MIDDLE = Vector2.new(0, 0.5), Vector2.new(1, 0.5)
+-- a row's or heading's inset from its group's edges: the list's RowGap padding and the row's ChipPaddingX
+local INSET = V.RowGap + V.ChipPaddingX
 
-local function clearFrame(): Frame
-	local f = Instance.new("Frame")
-	f.BackgroundTransparency = CLEAR
-	f.BorderSizePixel = 0
-	return f
-end
-
--- what a group draws: its sections, and BRING A FRIEND last in the first group
-type GroupPlan = { sections: { GoalsStore.Section }, invite: boolean }
-
--- a text's width at the Label size the grid's words take (HudLayout's estimate; a reward's MOON amount by its words,
--- never narrower than its coin and figure)
-local function measurer(draw: Draw): (text: string) -> number
-	local D = draw.D
-	return function(text: string): number
-		return HudLayout.estimateWidth(AmountRules.plain(text), D.LabelTextSize, D.TextAdvanceEstimate)
+local function measurer(widths: MoonTextWidths.Widths): MoonGoalsGrid.Measure
+	return function(text: string, tier: HudNames.Tier): number
+		return widths.width(text, HudType.look(tier).size)
 	end
 end
 
--- the grid's words' widths: measured (HudText.width, a MOON amount by its words) once each, measurer's estimate until
--- then; `missing` collects the texts not measured yet
-type Widths = { measured: { [string]: number }, missing: { [string]: boolean } }
+-- the model in a room: the column groups and their placement
+type Model = { groups: { MoonGoalsGrid.Group }, placement: MoonTabFit.Placement }
 
-local function widthOf(draw: Draw, widths: Widths): (text: string) -> number
-	local estimate = measurer(draw)
-	return function(text: string): number
-		local w = widths.measured[text]
-		if w ~= nil then
-			return w
-		end
-		widths.missing[text] = true
-		return estimate(text)
+local function modelOf(sections: { MoonGoalsGrid.Section }, room: MoonTabFit.Room, widths: MoonTextWidths.Widths): Model
+	local plan: MoonGoalsGrid.Plan = {
+		words = W,
+		timed = TIMED,
+		amounts = V,
+		measure = measurer(widths),
+		T = TOKENS,
+		H = HEIGHTS,
+	}
+	local groups = MoonGoalsGrid.groups(sections, room.mode == MODE.Wide, plan)
+	local sizes: { MoonTabFit.Size } = {}
+	for i, g in groups do
+		sizes[i] = { width = g.width, height = g.height }
 	end
+	return { groups = groups, placement = MoonTabFit.place(sizes, room, GAPS) }
 end
 
-local function columnsOf(draw: Draw, plan: GroupPlan, widths: Widths): MoonGoalsGrid.Columns
-	local lines: { MoonGoalsGrid.Line } = {}
-	local headings: { MoonGoalsGrid.Heading } = {}
-	for _, section in plan.sections do
-		table.insert(headings, { words = section.words, bonus = GoalsRowText.bonus(W, section) })
-		for _, row in section.rows do
-			table.insert(lines, {
-				words = row.words,
-				count = GoalsRowText.count(W, row),
-				reward = GoalsRowText.points(W, row),
-				action = if row.done then W.Done elseif row.swap == true then W.Swap else nil,
+local function clear(scope: Scope, props: { [any]: any }): Frame
+	props.BackgroundTransparency = CLEAR
+	props.BorderSizePixel = 0
+	return scope:New(CLASS.Frame)(props) :: Frame
+end
+
+local function list(scope: Scope, across: boolean, gap: number): Instance
+	return scope:New(CLASS.List)({
+		FillDirection = if across then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		VerticalAlignment = if across then Enum.VerticalAlignment.Center else Enum.VerticalAlignment.Top,
+		Padding = UDim.new(0, gap),
+	})
+end
+
+-- a section's heading: its words at the left, its bonus's words and Amount TightGap apart on the rows' right edge
+local function heading(scope: Scope, section: MoonGoalsGrid.Section, order: number): Frame
+	local words = HudType.Label(scope, { spec = { tier = PART.Heading, text = section.words } })
+	words.AnchorPoint, words.Position = LEFT_MIDDLE, UDim2.fromScale(0, 0.5)
+	local kids: { Fusion.Child } = {
+		scope:New(CLASS.Padding)({ PaddingLeft = UDim.new(0, INSET), PaddingRight = UDim.new(0, INSET) }),
+		words,
+	}
+	local bonusWords, bonus = GoalsRowText.bonusWords(W, section), GoalsRowText.bonus(section)
+	if bonusWords ~= nil and bonus ~= nil then
+		local label =
+			HudType.Label(scope, { spec = { tier = PART.Bonus, strength = HudNames.Strength.Rest, text = bonusWords } })
+		label.LayoutOrder = 1
+		local amount = HudAmount.Amount(scope, { spec = bonus })
+		amount.LayoutOrder = 2
+		table.insert(
+			kids,
+			clear(scope, {
+				AnchorPoint = RIGHT_MIDDLE,
+				Position = UDim2.fromScale(1, 0.5),
+				Size = UDim2.fromScale(0, 1),
+				AutomaticSize = Enum.AutomaticSize.X,
+				[Children] = { list(scope, true, D.TightGap), label, amount },
 			})
-		end
-	end
-	if plan.invite then
-		table.insert(lines, { words = W.InviteRow, action = W.Invite })
-	end
-	return MoonGoalsGrid.columns(lines, headings, widthOf(draw, widths), draw.V)
-end
-
--- words in a cell `w` wide at `x` in row f, centred down it, at the cell's left or right
-local function cellText(
-	look: Look,
-	f: Frame,
-	text: string,
-	x: number,
-	w: number,
-	right: boolean,
-	strength: MoonType.Strength
-)
-	local t = look.text(nil, TIER.Value, text, { strength = strength })
-	t.AutomaticSize = Enum.AutomaticSize.None
-	t.Size = UDim2.new(0, w, 1, 0)
-	t.TextXAlignment = if right then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left
-	t.TextTruncate = Enum.TextTruncate.AtEnd
-	t.Position = UDim2.fromOffset(x, 0)
-	t.Parent = f
-end
-
--- the action column's chip (SWAP, INVITE) at the row's right end, the column's width
-local function actionChip(look: Look, f: Frame, words: string, c: MoonGoalsGrid.Columns, onTap: () -> ())
-	look.action(f, { act = ACT.None, text = words, look = LOOK.Rest }, onTap, c.action)
-end
-
--- one goal's row: its words, count and MOON in their columns, and its action
-local function drawRow(
-	look: Look,
-	draw: Draw,
-	g: Frame,
-	c: MoonGoalsGrid.Columns,
-	row: GoalsStore.Row,
-	onSwap: (slot: string) -> ()
-)
-	local chip = not row.done and row.swap == true and row.slot ~= nil
-	local f = look.row(g, MoonGoalsGrid.rowHeight({ words = row.words, chip = chip }, draw.V))
-	local strength: MoonType.Strength = if row.done then STRENGTH.Full else STRENGTH.Rest
-	cellText(look, f, row.words, c.x.words, c.words, false, strength)
-	cellText(look, f, GoalsRowText.count(W, row), c.x.count, c.count, true, strength)
-	cellText(look, f, GoalsRowText.points(W, row), c.x.reward, c.reward, true, strength)
-	if row.done then
-		local done = look.text(f, TIER.Tag, W.Done)
-		done.AnchorPoint, done.Position = RIGHT_MIDDLE, UDim2.fromScale(1, 0.5)
-	elseif row.swap == true and row.slot ~= nil then
-		local slot = row.slot
-		actionChip(look, f, W.Swap, c, function()
-			onSwap(slot)
-		end)
-	end
-end
-
-local function drawInvite(look: Look, draw: Draw, g: Frame, c: MoonGoalsGrid.Columns, say: Say)
-	local f = look.row(g, MoonGoalsGrid.rowHeight({ words = W.InviteRow, chip = true }, draw.V))
-	cellText(look, f, W.InviteRow, c.x.words, c.words, false, STRENGTH.Rest)
-	actionChip(look, f, W.Invite, c, function()
-		GoalsInvite.prompt(SocialService, Players.LocalPlayer, say)
-	end)
-end
-
--- a section's heading: its words on the TITLE tier, its bonus on the TAG tier at the group's right edge, RowGap over
--- its first row
-local function heading(look: Look, g: Frame, section: GoalsStore.Section)
-	local f = look.row(g, look.labelH + look.rowGap)
-	local words = look.text(f, TIER.Title, section.words)
-	words.AnchorPoint, words.Position = Vector2.new(0, 0), UDim2.fromScale(0, 0)
-	local bonus = GoalsRowText.bonus(W, section)
-	if bonus ~= nil then
-		local tag = look.text(f, TIER.Tag, bonus)
-		tag.AnchorPoint, tag.Position = Vector2.new(1, 0), UDim2.fromScale(1, 0)
-	end
-end
-
-local function drawGroup(
-	look: Look,
-	draw: Draw,
-	parent: Frame,
-	plan: GroupPlan,
-	c: MoonGoalsGrid.Columns,
-	onSwap: (slot: string) -> (),
-	say: Say
-)
-	local g = clearFrame()
-	g.Size = UDim2.fromOffset(c.width, 0)
-	g.AutomaticSize = Enum.AutomaticSize.Y
-	look.list(g, 0)
-	for i, section in plan.sections do
-		if i > 1 then
-			look.rule(g)
-		end
-		heading(look, g, section)
-		for _, row in section.rows do
-			drawRow(look, draw, g, c, row, onSwap)
-		end
-	end
-	if plan.invite then
-		drawInvite(look, draw, g, c, say)
-	end
-	look.place(g, parent)
-end
-
--- the column groups' plans and grids: two side by side where they fit (wide, or the compact panel's room), else one
-local function groupsOf(
-	draw: Draw,
-	sections: { GoalsStore.Section },
-	widths: Widths
-): { { plan: GroupPlan, columns: MoonGoalsGrid.Columns } }
-	local ids: { string } = {}
-	for _, section in sections do
-		table.insert(ids, section.id)
-	end
-	local function build(wide: boolean): { { plan: GroupPlan, columns: MoonGoalsGrid.Columns } }
-		local out = {}
-		for i, indices in MoonGoalsGrid.split(ids, wide, TIMED) do
-			local plan: GroupPlan = { sections = {}, invite = i == 1 }
-			for _, index in indices do
-				table.insert(plan.sections, sections[index])
-			end
-			table.insert(out, { plan = plan, columns = columnsOf(draw, plan, widths) })
-		end
-		return out
-	end
-	local two = build(true)
-	if draw.mode == nil or draw.mode == MoonLayout.Mode.Wide then
-		return two
-	end
-	local across: { number } = {}
-	for _, g in two do
-		table.insert(across, g.columns.width)
-	end
-	local room = draw.state.panelW - 2 * draw.V.CompactPadding
-	return if MoonGoalsGrid.sideBySide(across, room, draw.V.ContentGroupGap) then two else build(false)
-end
-
-function MoonGoalsTab.render(store: GoalsStore.Store, request: (action: string, slot: string?) -> (), say: Say)
-	-- the words' widths for this tab's life, and whether a measuring of the missing ones is under way
-	local widths: Widths = { measured = {}, missing = {} }
-	local measuring = false
-	-- the texts drawn on estimates measured (HudText.width yields), then GOALS drawn again with them while it shows
-	local function measureMissing(draw: Draw)
-		if measuring or next(widths.missing) == nil then
-			return
-		end
-		measuring = true
-		local texts: { string } = {}
-		for text in widths.missing do
-			table.insert(texts, text)
-		end
-		table.clear(widths.missing)
-		task.spawn(function()
-			for _, text in texts do
-				widths.measured[text] = HudText.width(AmountRules.plain(text), HudText.Size.Label)
-			end
-			measuring = false
-			if draw.state.shown == GoalsNames.Tab then
-				draw.render()
-			end
-		end)
-	end
-	return function(b: Frame, draw: Draw)
-		local look = draw.look
-		look.connect(
-			b,
-			store.changed:Connect(function()
-				if draw.state.shown == GoalsNames.Tab then
-					draw.render()
-				end
-			end)
 		)
+	end
+	return clear(scope, { LayoutOrder = order, Size = UDim2.new(1, 0, 0, D.LabelHeight), [Children] = kids })
+end
+
+-- the rows with their presses: SWAP requests the swap of its goal's slot, INVITE prompts the invite
+local function pressed(
+	section: MoonGoalsGrid.Section,
+	rows: { HudTypes.ListRowSpec },
+	onSwap: (slot: string) -> (),
+	onInvite: () -> ()
+): { HudTypes.ListRowSpec }
+	local out: { HudTypes.ListRowSpec } = {}
+	for r, row in rows do
+		local spec = table.clone(row)
+		local action = row.action
+		if action ~= nil then
+			local press = table.clone(action)
+			local goal = section.rows[r]
+			local slot = if goal ~= nil then goal.slot else nil
+			press.onActivated = if slot ~= nil
+				then function()
+					onSwap(slot)
+				end
+				else onInvite
+			spec.action = press
+		end
+		out[r] = spec
+	end
+	return out
+end
+
+-- the gap between two sections: SectionGap tall, a rule centred in it
+local function sectionGap(scope: Scope, order: number): Frame
+	local rule = HudLines.rule(nil)
+	table.insert(scope, rule)
+	rule.AnchorPoint, rule.Position = Vector2.new(0, 0.5), UDim2.fromScale(0, 0.5)
+	return clear(scope, { LayoutOrder = order, Size = UDim2.new(1, 0, 0, D.SectionGap), [Children] = { rule } })
+end
+
+local function group(
+	scope: Scope,
+	sections: { MoonGoalsGrid.Section },
+	g: MoonGoalsGrid.Group,
+	box: MoonTabFit.Box,
+	onSwap: (slot: string) -> (),
+	onInvite: () -> ()
+): Frame
+	local kids: { Fusion.Child } = { list(scope, false, 0) }
+	for k, i in g.sections do
+		if k > 1 then
+			table.insert(kids, sectionGap(scope, 2 * k - 1))
+		end
+		local section = sections[i]
+		local rows = pressed(section, g.rows[k], onSwap, onInvite)
+		local rowsList = HudList.List(scope, {
+			rows = rows,
+			onPick = function() end, -- action rows only: none is pressed whole
+		})
+		table.insert(
+			kids,
+			clear(scope, {
+				LayoutOrder = 2 * k,
+				Size = UDim2.fromScale(1, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				[Children] = {
+					list(scope, false, 0),
+					heading(scope, section, 1),
+					clear(scope, {
+						LayoutOrder = 2,
+						Size = UDim2.new(1, 0, 0, HudListRules.height(#rows, D.ButtonHeight, D.RowGap)),
+						[Children] = { rowsList },
+					}),
+				},
+			})
+		)
+	end
+	return clear(scope, {
+		Position = UDim2.fromOffset(box.x, box.y),
+		Size = UDim2.fromOffset(box.width, box.height),
+		[Children] = kids,
+	})
+end
+
+local function dividers(scope: Scope, p: MoonTabFit.Placement): { Fusion.Child }
+	local out: { Fusion.Child } = {}
+	for _, d in p.dividers do
+		local rule = HudLines.rule(nil, { vertical = true, length = d.height })
+		table.insert(scope, rule)
+		rule.AnchorPoint, rule.Position = Vector2.new(0.5, 0), UDim2.fromOffset(d.x, d.y)
+		table.insert(out, rule)
+	end
+	return out
+end
+
+function MoonGoalsTab.new(store: GoalsStore.Store, request: Request, say: Say): Tab
+	local widths = MoonTextWidths.new()
+	local laid: MoonTabFit.Room? = nil -- the room the panel last laid GOALS out in
+	local drawn: string? = nil -- the placement last drawn (MoonTabFit.key)
+	local shownDraw: Draw? = nil -- the draw GOALS was last drawn with
+
+	local function redraw()
+		local d = shownDraw
+		if d ~= nil and d.state.shown == GoalsNames.Tab then
+			d.render()
+		end
+	end
+
+	local function fit(room: MoonTabFit.Room): MoonTabFit.Fit?
 		local payload = store.get()
 		if payload == nil then
-			look.note(b, HudText.Role.Disabled, draw.V.Unavailable)
+			return nil
+		end
+		laid = room
+		local m = modelOf(payload.view.sections, room, widths)
+		if drawn ~= nil and drawn ~= MoonTabFit.key(m.placement) then
+			drawn = nil
+			task.defer(redraw)
+		end
+		return MoonTabFit.content(m.placement, room)
+	end
+
+	local function render(b: Frame, draw: Draw)
+		shownDraw = draw
+		draw.look.connect(b, store.changed:Connect(redraw))
+		local payload = store.get()
+		if payload == nil then
+			draw.look.note(b, HudText.Role.Disabled, V.Unavailable)
 			return
 		end
-		local root = clearFrame()
-		root.Size = UDim2.new()
-		root.AutomaticSize = Enum.AutomaticSize.XY
-		local across = look.list(root, 0, true)
-		across.VerticalAlignment = Enum.VerticalAlignment.Top
-		across.ItemLineAlignment = Enum.ItemLineAlignment.Stretch -- the divider as tall as the groups (MoonContentView)
-		look.place(root, b)
+		-- not laid out in this mode yet: drawn in the panel's last body, then again once the panel lays it out
+		local last = laid
+		local room: MoonTabFit.Room = if last ~= nil and last.mode == draw.mode
+			then last
+			else MoonTabFit.firstRoom(draw.state.mode, draw.state.panelW, draw.state.bodyH, ROOM)
+		local sections = payload.view.sections
+		local m = modelOf(sections, room, widths)
+		drawn = MoonTabFit.key(m.placement)
+		local scope: Scope = Fusion.scoped(Fusion)
 		local function onSwap(slot: string)
 			request(GoalsNames.Action.Swap, slot)
 		end
-		for i, g in groupsOf(draw, payload.view.sections, widths) do
-			if i > 1 then
-				MoonContentView.divider(look, root, draw.V)
-			end
-			drawGroup(look, draw, root, g.plan, g.columns, onSwap, say)
+		local function onInvite()
+			GoalsInvite.prompt(SocialService, Players.LocalPlayer, say)
 		end
-		measureMissing(draw)
+		local kids: { Fusion.Child } = dividers(scope, m.placement)
+		for i, g in m.groups do
+			table.insert(kids, group(scope, sections, g, m.placement.boxes[i], onSwap, onInvite))
+		end
+		local root = clear(scope, {
+			Size = UDim2.fromOffset(m.placement.width, m.placement.height),
+			[Children] = kids,
+		})
+		-- the drawing's scope ends with its root (the connection is the scope's, cleaned with it)
+		table.insert(
+			scope,
+			root.Destroying:Connect(function()
+				Fusion.doCleanup(scope)
+			end)
+		)
+		draw.look.place(root, b)
+		widths.measure(redraw)
 	end
+
+	return { render = render, fit = fit }
 end
 
-function MoonGoalsTab.install(store: GoalsStore.Store, request: (action: string, slot: string?) -> (), say: Say)
-	MoonTabs.register(GoalsNames.Tab, MoonGoalsTab.render(store, request, say))
+function MoonGoalsTab.install(store: GoalsStore.Store, request: Request, say: Say)
+	local tab = MoonGoalsTab.new(store, request, say)
+	MoonTabs.register(GoalsNames.Tab, tab.render, { sizing = MoonLayout.Sizing.Content, fit = tab.fit })
 end
 
 return table.freeze(MoonGoalsTab)

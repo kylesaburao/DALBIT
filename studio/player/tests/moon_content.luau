@@ -2,12 +2,16 @@
 -- Offline tests for the content-sized MOON tabs' shape (brief 61 S6; the Tabs board's STATS and EVENTS): the pure module
 -- studio/player/client/MoonContentRules.luau on Kit.MoonPanel's spacing and content tokens, against the boards' group
 -- heights written by hand (a group of a heading and five facts, 136 px; four facts, 112 px), and GOALS' grid
--- (studio/player/client/MoonGoalsGrid.luau; BC-MOON-3, the Tabs board's GOALS). Run from the repo root:
+-- (studio/player/client/MoonGoalsGrid.luau; BC-MOON-3, the Tabs board's GOALS; its rows' heights and the groups' place in
+-- the panel are studio/player/tests/moon_tab_fit.luau's). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/moon_content.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`. It prints one line
 -- per test and ends with the totals; it exits with an error when a test fails.
 local KitArg = require("./kit_arg")
 local MoonContentRules = require("../client/MoonContentRules")
+local AmountRules = require("../client/AmountRules")
+local HudAmountRules = require("../client/HudAmountRules")
+local HudNames = require("../client/HudNames")
 local MoonGoalsGrid = require("../client/MoonGoalsGrid")
 local MoonRules = require("../client/MoonRules")
 
@@ -122,10 +126,8 @@ test("width: groups add up with ContentGroupGap between them, and the panel is n
 	eq(MoonContentRules.panelWidth(900, 40, V), BOARD_MIN + 40, "the figure's extra width counts")
 end)
 
--- BC-MOON-3 (the Tabs board's GOALS): two column groups, each a grid of words, count, reward and an action column at
--- least 120 px, 16 px between columns (the board's px, written by hand)
-local BOARD_ACTION_MIN, BOARD_COLUMN_GAP = 120, 16
-test("GOALS: wide, the timed sections in the second group, the rest first; compact, one group", function()
+-- BC-MOON-3 (the Tabs board's GOALS): two column groups; each row HudList's action row (components.md "ListRow")
+test("GOALS: wide, the timed sections in the second group; compact, in the first", function()
 	local ids = { "FirstNight", "Tonight", "Week", "NightsOut" }
 	local timed = { "Tonight", "Week" }
 	local wide = MoonGoalsGrid.split(ids, true, timed)
@@ -133,50 +135,36 @@ test("GOALS: wide, the timed sections in the second group, the rest first; compa
 	eq(table.concat(wide[1], ","), "1,4", "FIRST NIGHT and NIGHTS OUT")
 	eq(table.concat(wide[2], ","), "2,3", "TONIGHT and THIS WEEK")
 	eq(#MoonGoalsGrid.split({ "Tonight", "Week" }, true, timed), 1, "no empty group")
-	eq(table.concat(MoonGoalsGrid.split(ids, false, timed)[1], ","), "1,2,3,4", "compact: one group in order")
+	local compact = MoonGoalsGrid.split(ids, false, timed)
+	eq(table.concat(compact[1], ","), "2,3", "compact: TONIGHT and THIS WEEK first (PhoneGoals)")
+	eq(table.concat(compact[2], ","), "1,4", "compact: then FIRST NIGHT and NIGHTS OUT")
 end)
 
-test("GOALS: a group's columns as wide as their widest text, the action column at least 120, 16 apart", function()
-	eq(V.GoalsActionMin, BOARD_ACTION_MIN, "Kit: the action column's least width is the board's")
-	eq(V.GoalsColumnGap, BOARD_COLUMN_GAP, "Kit: the column gap is the board's")
-	local function tenEach(text: string): number
-		return 10 * #text
+test(
+	"GOALS: a row is HudList's action row: insets, its parts RowGap apart, the action column; a heading its insets",
+	function()
+		local function tenEach(text: string): number
+			return 10 * #text
+		end
+		local T = V
+		local inset = 2 * (T.RowGap + T.ChipPaddingX)
+		local row = {
+			name = "EAT 2 MEALS",
+			state = HudNames.PickState.Rest,
+			count = "2 / 2",
+			amount = { currency = HudNames.Currency.Moon, value = 20, tier = HudNames.Tier.Value, sign = true },
+		}
+		local amountW = 10 * #AmountRules.plain(HudAmountRules.words(row.amount, V))
+		local w, fixed = MoonGoalsGrid.rowWidth(row, V, tenEach, T)
+		eq(fixed, inset + T.RowGap + 50 + T.RowGap + amountW + T.RowGap + T.RowActionWidth, "fixed parts")
+		eq(w, fixed + 110, "with its words")
+		eq(
+			MoonGoalsGrid.headingWidth({ words = "TONIGHT", bonus = "ALL THREE" }, tenEach, T),
+			inset + 70 + T.GoalsHeadingGap + 90,
+			"a heading and its bonus"
+		)
 	end
-	local c = MoonGoalsGrid.columns({
-		{ words = "EAT 2 MEALS", count = "2 / 2", reward = "+20 MOON", action = nil },
-		{ words = "TAKE A PHOTO", count = "10 / 10", reward = "+100 MOON", action = "SWAP" },
-	}, { { words = "TONIGHT", bonus = "ALL THREE +50 MOON" } }, tenEach, V)
-	eq(c.words, 120, "words")
-	eq(c.count, 70, "count")
-	eq(c.reward, 90, "reward")
-	eq(c.action, BOARD_ACTION_MIN, "action at its least")
-	eq(c.width, 120 + 70 + 90 + BOARD_ACTION_MIN + 3 * BOARD_COLUMN_GAP, "the group's width")
-	eq(c.x.action, c.width - c.action, "the action column ends at the right edge")
-	local wideHead = MoonGoalsGrid.columns({ { words = "A", count = "1", reward = "2" } }, {
-		{ words = "A VERY LONG HEADING", bonus = "ALL SIX +100 MOON" },
-	}, tenEach, V)
-	eq(wideHead.width, 190 + V.GoalsHeadingGap + 170, "a heading and its bonus widen the group")
-	eq(wideHead.x.action + wideHead.action, wideHead.width, "the columns keep the right edge")
-end)
-
--- R2-3 (board-check round 2a): a GOALS row with a button (SWAP, INVITE) is the button's height plus RowGap, so the
--- buttons clear each other and the heading; a row of words alone is FactHeight
-test("GOALS: a row with a button is ChipHeight plus RowGap tall; a row of words FactHeight", function()
-	eq(MoonGoalsGrid.rowHeight({ words = "GRILL", action = "SWAP", chip = true }, V), V.ChipHeight + V.RowGap, "SWAP")
-	eq(MoonGoalsGrid.rowHeight({ words = "EAT", action = "DONE", chip = false }, V), V.FactHeight, "DONE is words")
-	eq(MoonGoalsGrid.rowHeight({ words = "PHOTO" }, V), V.FactHeight, "no action")
-end)
-
--- board-check R3-6: GOALS stands its two column groups side by side wherever they fit the panel's room, not only in the
--- wide mode: the native 1115 x 658 screen is compact, its panel about 987 px inside its padding; a phone's (about 547 at
--- 844 x 390) takes one column (PhoneGoals)
-test("GOALS: two groups side by side where they and ContentGroupGap fit the room, else one", function()
-	local gap = V.ContentGroupGap
-	eq(MoonGoalsGrid.sideBySide({ 420, 440 }, 987, gap), true, "the native compact panel holds two groups")
-	eq(MoonGoalsGrid.sideBySide({ 420, 440 }, 547, gap), false, "a phone's panel takes one column")
-	eq(MoonGoalsGrid.sideBySide({ 420, 440 }, 420 + gap + 440, gap), true, "exactly the room")
-	eq(MoonGoalsGrid.sideBySide({ 420 }, 100, gap), true, "one group always stands")
-end)
+)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then

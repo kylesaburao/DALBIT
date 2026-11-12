@@ -15,7 +15,7 @@
 --   MoonShopTab, MoonStoreTab, MoonOwnedTab, MoonAlbumTab, MoonStatsTab, MoonEventsTab
 --                 the tabs (Kit.MoonPanel.Tabs; MoonNames.Tab), each registered with MoonTabs (the registry any client
 --                 module adds a tab through: GOALS is the goals' own) with its sizing: SHOP, STORE and OWNED Full,
---                 ALBUM Pane, STATS and EVENTS Content. The panel's track shows the registered tabs in Kit's order and
+--                 ALBUM Pane, STATS (sized from its model, MoonStatsTab's fit) and EVENTS Content. The panel's track shows the registered tabs in Kit's order and
 --                 is made anew when a registration comes
 --   MoonStoreRules the STORE tab's rows
 --   MoonRing      the disc's look (EdgeDisc lit and motion); MoonToast the points toast; MoonScroll a shop request's scroll; MoonRequests the
@@ -157,8 +157,9 @@ local connections: { RBXScriptConnection } = {}
 local SIZING = MoonLayout.Sizing
 MoonTabs.register(TAB.Shop, MoonShopTab.render, { sizing = SIZING.Full })
 MoonTabs.register(TAB.Store, MoonStoreTab.render, { sizing = SIZING.Full })
-MoonTabs.register(TAB.Stats, MoonStatsTab.render, { sizing = SIZING.Content })
 local state = MoonHudState.new(V.PanelWidthMax)
+local stats = MoonStatsTab.new(state)
+MoonTabs.register(TAB.Stats, stats.render, { sizing = SIZING.Content, fit = stats.fit })
 -- OWNED is Full, or sized to its content while there is nothing yet (States N)
 MoonTabs.register(TAB.Owned, MoonOwnedTab.render, {
 	sizing = SIZING.Full,

@@ -15,6 +15,10 @@
 --   group.state                the heading's state label, nil without one
 --   fact.label, fact.value     the two TextLabels, for updating in place
 --   fact.setShown(shown)       the row in or out of the group (both cells; the others close up)
+--   MoonContentView.placed(b, look, V, placement) -> View   the groups where MoonTabFit placed them (STATS): the root
+--                              the placement's size, each view.group(...) in the next placed box with its labels at the
+--                              box's left edge and its values on its right edge, the dividers at the placed gaps'
+--                              centres; a group past the placement's boxes warns and stands empty
 --   MoonContentView.divider(look, parent, V)   the divider between two groups as parent's next child: ContentGroupGap
 --                              wide, a hairline centred, as tall as the row: parent's horizontal UIListLayout stretches
 --                              it (ItemLineAlignment Stretch, as view.root's and GOALS' root's). A divider never sizes
@@ -24,6 +28,7 @@
 -- studio/player/client/MoonContentView.luau in the project folder.
 local HudLines = require("./HudLines")
 local MoonLook = require("./MoonLook")
+local MoonTabFit = require("./MoonTabFit")
 local MoonType = require("./MoonType")
 
 type Look = MoonLook.Look
@@ -105,13 +110,31 @@ local function divider(look: Look, parent: Frame, V: Panel)
 	look.place(f, parent)
 end
 
-local function newGroup(look: Look, parent: Frame, V: Panel, heading: string, state: string?): Group
-	local body = holder(true, V.LabelValueGap, false)
-	look.place(body, parent)
+local function newGroup(
+	look: Look,
+	parent: Frame,
+	V: Panel,
+	heading: string,
+	state: string?,
+	box: MoonTabFit.Box?
+): Group
 	local labels = holder(false, look.rowGap, false)
 	local values = holder(false, look.rowGap, true)
-	look.place(labels, body)
-	look.place(values, body)
+	if box ~= nil then
+		-- a placed group: its box, the labels at its left edge and the values on its right edge
+		local f = Instance.new("Frame")
+		f.BackgroundTransparency = CLEAR
+		f.BorderSizePixel = 0
+		f.Position, f.Size = UDim2.fromOffset(box.x, box.y), UDim2.fromOffset(box.width, box.height)
+		f.Parent = parent
+		values.AnchorPoint, values.Position = Vector2.new(1, 0), UDim2.fromScale(1, 0)
+		labels.Parent, values.Parent = f, f
+	else
+		local body = holder(true, V.LabelValueGap, false)
+		look.place(body, parent)
+		look.place(labels, body)
+		look.place(values, body)
+	end
 	cell(look, labels, look.labelH, look.text(nil, TIER.Title, heading))
 	local stateLabel: TextLabel? = if state ~= nil then look.text(nil, TIER.Tag, state) else nil
 	cell(look, values, look.labelH, stateLabel)
@@ -135,6 +158,36 @@ local function newGroup(look: Look, parent: Frame, V: Panel, heading: string, st
 end
 
 MoonContentView.divider = divider
+
+-- a vertical divider at a placed gap's centre (MoonTabFit's dividers), as tall as its line
+local function placedDivider(parent: Frame, d: MoonTabFit.Box)
+	local rule = HudLines.rule(parent, { vertical = true, length = d.height })
+	rule.AnchorPoint, rule.Position = Vector2.new(0.5, 0), UDim2.fromOffset(d.x, d.y)
+end
+
+function MoonContentView.placed(b: Frame, look: Look, V: Panel, placement: MoonTabFit.Placement): View
+	local root = Instance.new("Frame")
+	root.BackgroundTransparency = CLEAR
+	root.BorderSizePixel = 0
+	root.Size = UDim2.fromOffset(placement.width, placement.height)
+	look.place(root, b)
+	for _, d in placement.dividers do
+		placedDivider(root, d)
+	end
+	local count = 0
+	return {
+		root = root,
+		group = function(heading: string, state: string?): Group
+			count += 1
+			local box = placement.boxes[count]
+			if box == nil then
+				warn("MoonContentView.placed: a group past the placement's " .. #placement.boxes .. " is left out")
+				box = { x = 0, y = 0, width = 0, height = 0 }
+			end
+			return newGroup(look, root, V, heading, state, box)
+		end,
+	}
+end
 
 function MoonContentView.new(b: Frame, look: Look, V: Panel): View
 	local root = holder(true, 0, false, true)
