@@ -17,8 +17,8 @@
 -- WORK chip's do (WorkState.profile: UnlockRole, BuyRobux of the Dj pass). A waiting press pulses its button
 -- (MixLinePress). The gamepad's focus goes to the state's default control (MixLinePanel.focus) when the flow says. It
 -- redraws when an attribute changes (coalesced to once a frame) and at the model's next clock second; nothing runs per
--- frame. The screen's size and whether it is touch are read in one place each (screenSize, touch), the seam the Studio-only
--- viewport override (HudViewport) routes. Every connection and instance is the script's scope's.
+-- frame. The screen's size and whether it is touch are read through HudViewport (Studio's phone override), its GUI
+-- confined to it. Every connection and instance is the script's scope's.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.DjLine. Mirror of studio/player/client/DjLine.client.luau in
 -- the project folder.
 local ContextActionService = game:GetService("ContextActionService")
@@ -41,6 +41,7 @@ local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
 local DjLinePanelView = require("./DjLinePanelView")
 local DjLineScreen = require("./DjLineScreen")
+local HudViewport = require("./HudViewport")
 local EdgeBox = require("./EdgeBox")
 local EdgeDisc = require("./EdgeDisc")
 local EdgeSlot = require("./EdgeSlot")
@@ -49,6 +50,7 @@ local HudNames = require("./HudNames")
 local LineWhenChild = require("./LineWhenChild")
 local MoonRules = require("./MoonRules")
 local PlayerNames = require("./PlayerNames")
+local ProfileState = require("./ProfileState")
 local SettingsRules = require("./SettingsRules")
 local WorkState = require("./WorkState")
 
@@ -60,7 +62,7 @@ local BACK_ACTION = "DjLineBack" -- the ContextActionService action of the panel
 -- B: one step over Roblox's High priority, as every open edge panel's B (MoonInput's), over the cards' B
 local BACK_PRIORITY = Enum.ContextActionPriority.High.Value + 1
 local BACK_KEY = Enum.KeyCode.ButtonB
-local VIEWPORT_SIZE, ABSOLUTE_SIZE = "ViewportSize", "AbsoluteSize"
+local ABSOLUTE_SIZE = "AbsoluteSize"
 local HALF = 0.5
 local GAMEPAD = Enum.UserInputType.Gamepad1.Name -- the last input's name starts with it while a gamepad is in use
 -- the DJ role's key in Kit.Profile.RoleLocks and Kit.Store.Passes: the roster role the line seats
@@ -83,13 +85,14 @@ local function warnOnce(reason: string, message: string)
 	end
 end
 
--- ---------------------------------------------------------------- the screen (HudViewport's seam)
+-- ---------------------------------------------------------------- the screen, through HudViewport
+local gui = Instance.new("ScreenGui")
+-- the screen the panel lays out for, px: the GUI's width and the screen's height (Studio's phone override, else the real)
 local function screenSize(): Vector2
-	local camera = Workspace.CurrentCamera
-	return if camera ~= nil then camera.ViewportSize else Vector2.zero
+	return Vector2.new(HudViewport.area(gui).X, HudViewport.height(D.ReferenceHeight))
 end
 local function touch(): boolean
-	return UserInputService.TouchEnabled
+	return HudViewport.touch(UserInputService.TouchEnabled)
 end
 local SPACING: SettingsRules.Sizes & EdgeSlot.Spacing = table.freeze({
 	ReferenceHeight = D.ReferenceHeight,
@@ -126,27 +129,33 @@ LineWhenChild(ReplicatedStorage, MixNames.Remote.Parent, scope, function(folder)
 end)
 
 -- the role's prices as the panel words them: MOON for the unlock, the pass's Robux while it can be bought (it has an Id)
+-- the role's prices as the panel words them (MOON for the unlock, the pass's Robux while it can be bought: it has an Id),
+-- and the MOON balance around the price from the profile's State as the MOON panel reads it (ProfileState, the one
+-- listener; nil until a State arrives)
 local function unlockWords(): MixLinePanel.Unlock
 	local lock, pass = Kit.Profile.RoleLocks[DJ_LOCK], Kit.Store.Passes[DJ_LOCK]
+	local view = ProfileState.view()
+	local b = MixLinePanel.balance(if view ~= nil then view.balance else nil, lock.Moon)
+	local T = Kit.MoonPanel
 	return {
-		price = MoonRules.price(lock.Moon, Kit.MoonPanel),
-		pass = if pass.Id ~= nil then MoonRules.robux(pass.Robux, Kit.MoonPanel) else nil,
+		price = MoonRules.price(lock.Moon, T),
+		pass = if pass.Id ~= nil then MoonRules.robux(pass.Robux, T) else nil,
 		passName = pass.Name,
-		balanceLabel = Kit.MoonPanel.ButtonText,
-		now = nil,
-		after = nil,
+		balanceLabel = T.ButtonText,
+		now = if b.now ~= nil then MoonRules.number(b.now, T.Thousands) else nil,
+		after = if b.after ~= nil then MoonRules.number(b.after, T.Thousands) else nil,
+		short = b.short,
 	}
 end
-local UNLOCK = unlockWords()
 
 -- ---------------------------------------------------------------- the GUI: the disc and the panel
-local gui = Instance.new("ScreenGui")
 gui.Name = GUI_NAME
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = false
 gui.DisplayOrder = Kit.House.HudDisplayOrder
 gui.Parent = player:WaitForChild(PlayerNames.Roblox.PlayerGui)
 scope:add(gui)
+HudViewport.confine(gui)
 
 local config: Instance? = nil
 local flow = MixLineDiscFlow.new()
@@ -190,7 +199,7 @@ end
 
 -- ---------------------------------------------------------------- the rail (DjLineScreen) and the disc
 local function rail(phone: boolean): DjLineScreen.Rail
-	local size = gui.AbsoluteSize
+	local size = HudViewport.area(gui)
 	return DjLineScreen.rail({
 		order = D.EdgeButtons,
 		name = NAME,
@@ -272,7 +281,7 @@ local function draw(model: MixLinePanel.Model, now: number)
 	local p = MixLinePanelLayout.scale(screenSize().Y, display)
 	local laid = MixLinePanelLayout.panel(model.rows, display, LOOK, phone, DjLinePanelView.measure)
 	local rect = MixLinePanelLayout.place({
-		viewH = gui.AbsoluteSize.Y,
+		viewH = HudViewport.area(gui).Y,
 		hud = hudScale(),
 		panel = { w = laid.w * p, h = laid.h * p },
 		right = r.right,
@@ -310,7 +319,7 @@ local function refresh()
 		extra = MixLinePanel.extraOf(playerGet),
 		now = now,
 		ask = flow.ask,
-		unlock = UNLOCK,
+		unlock = unlockWords(),
 		loading = config == nil,
 		refused = MixLinePress.look(flow.press, now) == MixLinePress.Look.Refused,
 	})
@@ -432,9 +441,13 @@ scope:add(gui:GetPropertyChangedSignal(ABSOLUTE_SIZE):Connect(function()
 	placeDisc()
 	schedule()
 end))
-local camera = Workspace.CurrentCamera
-if camera ~= nil then
-	scope:add(camera:GetPropertyChangedSignal(VIEWPORT_SIZE):Connect(schedule))
+for _, connection in
+	HudViewport.watch(function()
+		placeDisc()
+		schedule()
+	end)
+do
+	scope:add(connection)
 end
 
 -- an attribute the panel reads changed: the line answered any press out, and the panel draws again
@@ -448,6 +461,7 @@ local function watch(target: Instance, names: { [string]: string })
 end
 watch(player, MixLineNames.Mine)
 watch(player, MixLineNames.PanelMine)
+scope:add(ProfileState.changed:Connect(schedule)) -- the balance on the UNLOCK confirm
 LineWhenChild(ReplicatedStorage, MixLineNames.State.Name, scope, function(found)
 	config = found
 	watch(found, MixLineNames.Strip)

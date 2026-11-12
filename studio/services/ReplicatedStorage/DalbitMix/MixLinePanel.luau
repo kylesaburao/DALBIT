@@ -39,11 +39,13 @@
 --       Each part is Text or Button (verb: the MixNames.Verb a press sends; act: an Act the client handles; a PartRole;
 --       price: its price span; enabled false: drawn, not pressable), each at a Tier. refreshAt is the server time the words
 --       next change, nil when none.
+--   MixLinePanel.balance(balance, price) -> Balance   the published MOON balance (nil before one arrives) around the unlock's
+--       price: now, after (nil when it doesn't cover the price) and short (CONFIRM unavailable)
 --   MixLinePanel.focus(model) -> (row, part)?   the gamepad's default focus when the panel opens or its state changes (the
 --       board's Focus graph): STAY or CANCEL while a confirm asks, else NO in a running vote, DECLINE on an invite, TAKE THE
 --       DECKS, UNLOCK (never the pass first), else the line action (JOIN or LEAVE DJ LINE); nil while loading or with no
 --       live control
--- Types: Hall, Extra, PublishedMark, Published, Unlock, Input, Part, Row, Model. Names: RowId, Form, Group, Tier, PartKind,
+-- Types: Hall, Extra, PublishedMark, Published, Unlock, Balance, Input, Part, Row, Model. Names: RowId, Form, Group, Tier, PartKind,
 -- PartRole, Act, Ask.
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLinePanel. Tested by tests/mix_line_panel.luau and the server's
 -- tests/mix_line_panel_server.luau.
@@ -77,7 +79,8 @@ export type PublishedMark = { at: number, endsAt: number? }
 -- what MixLine hands its publisher beside the strip and mine: the hall's part, each viewed player's part, and every player's mark
 export type Published = { hall: Hall, mine: { [number]: Extra }, marks: { [number]: PublishedMark } }
 -- the role's prices and the balance, worded by the client: price "2,500 MOON", pass "R$ 299" (nil: not offered), passName
--- "DJ PASS", balanceLabel "MOON", now "3,120" and after "620" (nil: the balance row isn't drawn)
+-- "DJ PASS", balanceLabel "MOON", now "3,120" and after "620" (nil: the balance row isn't drawn), short (the balance doesn't
+-- cover the price: CONFIRM is unavailable)
 export type Unlock = {
 	price: string,
 	pass: string?,
@@ -85,7 +88,11 @@ export type Unlock = {
 	balanceLabel: string,
 	now: string?,
 	after: string?,
+	short: boolean,
 }
+-- the MOON balance around the unlock's price (MixLinePanel.balance): now, after the spend (nil when it doesn't cover it or
+-- there is no balance yet) and whether it is short of the price
+export type Balance = { now: number?, after: number?, short: boolean }
 export type Part = {
 	kind: string,
 	text: string,
@@ -427,8 +434,10 @@ local function unlockAsk(b: Build, unlock: Unlock)
 	if unlock.now ~= nil and unlock.after ~= nil then
 		pair(b, RowId.Balance, unlock.balanceLabel, string.format(Words.Balance, unlock.now, unlock.after))
 	end
+	local confirm = confirmButton(Words.Confirm, PartRole.SpendMain, nil, Act.Unlock, unlock.price)
+	confirm.enabled = not unlock.short -- a balance short of the price can't spend it
 	wide(b, {
-		confirmButton(Words.Confirm, PartRole.SpendMain, nil, Act.Unlock, unlock.price),
+		confirm,
 		confirmButton(Words.Cancel, PartRole.Cancel, nil, Act.Cancel),
 	})
 end
@@ -551,6 +560,14 @@ function MixLinePanel.model(input: Input): Model
 		end
 	end
 	return { rows = b.rows, refreshAt = refreshAt, ask = live }
+end
+
+function MixLinePanel.balance(balance: number?, price: number): Balance
+	if balance == nil then
+		return { now = nil, after = nil, short = false }
+	end
+	local short = balance < price
+	return { now = balance, after = if short then nil else balance - price, short = short }
 end
 
 -- the row and part of the first live button in `rows` reading `words`, nil when there is none

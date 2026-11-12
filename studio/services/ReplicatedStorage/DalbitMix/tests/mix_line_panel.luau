@@ -24,8 +24,15 @@ local Form, Group, Tier = MixLinePanel.Form, MixLinePanel.Group, MixLinePanel.Ti
 local VoteCfg, LineCfg = MixConfig.Vote, MixConfig.Line
 local NOW = 1000
 -- the role's prices as a client words them (the test's own figures: the client reads Kit's)
-local UNLOCK: MixLinePanel.Unlock =
-	{ price = "2,500 MOON", pass = "R$ 299", passName = "DJ PASS", balanceLabel = "MOON", now = "3,120", after = "620" }
+local UNLOCK: MixLinePanel.Unlock = {
+	price = "2,500 MOON",
+	pass = "R$ 299",
+	passName = "DJ PASS",
+	balanceLabel = "MOON",
+	now = "3,120",
+	after = "620",
+	short = false,
+}
 
 local passed, failed = 0, {}
 local function expect(ok: boolean, what: string?)
@@ -531,6 +538,29 @@ test("the gamepad's default focus: STAY, CANCEL, NO, DECLINE, TAKE THE DECKS, UN
 	})
 	expect(focused(loading) == "<none>", "focus while loading")
 end)
+
+test(
+	"the unlock's balance: now and after the price from the published balance; short when it doesn't cover it",
+	function()
+		local price = 2500
+		local b = MixLinePanel.balance(3120, price)
+		expect(b.now == 3120 and b.after == 620 and not b.short, "3,120 less 2,500: " .. tostring(b.after))
+		local exact = MixLinePanel.balance(price, price)
+		expect(exact.after == 0 and not exact.short, "the exact price is short")
+		local low = MixLinePanel.balance(1000, price)
+		expect(low.short and low.after == nil, "a balance under the price reads an after or is not short")
+		local unknown = MixLinePanel.balance(nil, price)
+		expect(unknown.now == nil and unknown.after == nil and not unknown.short, "no balance yet")
+		local e = extra()
+		e.locked = true
+		local short = table.clone(UNLOCK)
+		short.short, short.after = true, nil
+		local m = build(strip(), mine(nil, Action.Join), hall("JOON", 0, true), e, NOW, Ask.Unlock, short)
+		local confirm = pressable(m, Words.Confirm)
+		expect(confirm ~= nil and not confirm.enabled, "CONFIRM pressable on a balance short of the price")
+		expect(row(m, RowId.Balance) == nil, "a balance row with no after")
+	end
+)
 
 test("the client reads the panel's attributes by MixLineNames' names; a wrong type reads as absent", function()
 	local H, M = MixLineNames.PanelHall, MixLineNames.PanelMine

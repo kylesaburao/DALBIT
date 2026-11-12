@@ -8922,8 +8922,10 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               COULDN'T JOIN, DJ ROLE LOCKED), NEXT and YOUR PLACE, JOIN or
               LEAVE DJ LINE (LEAVE asks LEAVE DJ LINE?), YOU'RE UP with TAKE
               THE DECKS, BACK IN while barred, UNLOCK and DJ PASS with their
-              prices (UNLOCK asks UNLOCK THE DJ ROLE?, both through the
-              profile server as the WORK chip's), and under a rule the set
+              prices (UNLOCK asks UNLOCK THE DJ ROLE? with MOON <now> TO
+              <after> from ProfileState's balance, CONFIRM unavailable when
+              it is short; both through the profile server as the WORK
+              chip's), and under a rule the set
               block: SKIP DJ (asks START A SKIP VOTE?), SKIP DJ IN m:ss
               before voting opens, not drawn when no vote can start; the
               vote's SKIP DJ? and clock with YES and NO or the tally and

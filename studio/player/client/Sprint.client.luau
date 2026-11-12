@@ -52,6 +52,7 @@ local scale: number = cfg(ATTR.SprintScale)
 local Kit = require(ReplicatedStorage:WaitForChild(P.Shared):WaitForChild(P.Kit)) :: KitT
 local Tipsy = require("./Tipsy")
 local SprintRules = require("./SprintRules")
+local HudViewport = require("./HudViewport")
 local TIPSY = Kit.Food.Tipsy
 local LEVEL: string = TIPSY.LevelAttribute
 local PHOTO: string = Kit.PhotoMode.Attribute -- the LocalPlayer's, true while photo mode is on
@@ -165,7 +166,6 @@ end
 local EdgeDisc = require("./EdgeDisc")
 local HudIcons = require("./HudIcons")
 local HudLook = require("./HudLook")
-local HudViewport = require("./HudViewport")
 local SettingsRules = require("./SettingsRules")
 local EdgeSlot = require("./EdgeSlot")
 local JUMP: string = Kit.Display.EdgeJumpAttribute -- the LocalPlayer's: the jump button's box while touch shows
