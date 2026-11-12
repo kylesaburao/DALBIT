@@ -188,3 +188,4 @@
 {"id":"g2:234","writer":"g2","seq":234,"t":"2026-11-12T05:35:36.400Z","task":"g2:overlapprobe","kind":"done","result":"pass","sha":"508211af4"}
 {"id":"g2:235","writer":"g2","seq":235,"t":"2026-11-12T05:39:06.711Z","task":"g2:regfix180","kind":"start","owner":"g2","title":"items 183 and 180: HudRegions contract and owner-read fixtures","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":5946}
 {"id":"g2:236","writer":"g2","seq":236,"t":"2026-11-12T05:39:06.733Z","task":"g2:regfix180","kind":"done","result":"pass","sha":"6db1557d5"}
+{"id":"g2:237","writer":"g2","seq":237,"t":"2026-11-12T05:39:28.838Z","task":"g2:containers","kind":"done","result":"pass","sha":"a229d154d"}
