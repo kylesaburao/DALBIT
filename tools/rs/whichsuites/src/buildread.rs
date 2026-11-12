@@ -180,6 +180,7 @@ impl BuildReads {
     /// Scans `files` (from [`build_files`]) against Kit's text.
     pub fn scan(tree: &Tree<'_>, p: &Patterns, files: &BTreeSet<String>, kit_text: &str) -> Result<Self, Error> {
         let blocks = block_names(p, kit_text);
+        let py = pyquoted::PyQuoted::new()?;
         let keys = unique_keys(p, kit_text);
         let mut out = Self::default();
         for path in files {
@@ -195,7 +196,7 @@ impl BuildReads {
                 };
                 let code = sub(&p.hash_comment, &text, "");
                 out.chains(&p.kit_section_read, path, &code);
-                out.quoted(p, path, &code, &blocks, reads_text.then_some(&keys))?;
+                out.quoted(p, &py, path, &code, &blocks, reads_text.then_some(&keys));
             }
         }
         if !out.row_keyed.is_empty() {
@@ -216,16 +217,18 @@ impl BuildReads {
     fn quoted(
         &mut self,
         p: &Patterns,
+        py: &pyquoted::PyQuoted,
         path: &str,
         code: &str,
         blocks: &BTreeSet<String>,
         keys: Option<&UniqueKeys>,
-    ) -> Result<(), Error> {
+    ) {
+        let mut index = None;
         for quoted in p.quoted_name.captures_iter(code) {
             let name = group(&quoted, 1);
             if blocks.contains(name) {
                 let at = quoted.get(0).map_or((0, 0), |m| (m.start(), m.end()));
-                if !pyquoted::on_another_object(code, at, &p.py_reads_kit)? {
+                if !py.on_another_object(code, at, &p.py_reads_kit, &mut index) {
                     self.name(name.to_owned(), path);
                 }
                 continue;
@@ -239,7 +242,6 @@ impl BuildReads {
                 None => {}
             }
         }
-        Ok(())
     }
 
     fn name(&mut self, section: String, path: &str) {
