@@ -893,6 +893,10 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     3. In a handover, the outgoing DJ is moved off DJ_SPOT before the incoming DJ is placed on it, so two players never
        share the spot. The outgoing DJ steps to the booth's rear, clear of both deck sides, and keeps the read-only
        panel (item 153.3) until the song ends.
+    4. The rear spot is off the plinth, on the hall floor behind it between the speakers (MixConfig.Handover.RearStuds),
+       so the outgoing DJ steps down off the decks.
+    5. If the handover is called off (IncomingLeft or HandoverCancelled), the outgoing DJ, still the DJ, is placed back
+       on DJ_SPOT.
 168. **The MOON panel on phones** (the director's calls, 2026-11-11, from g2's BC-MOON batch):
     1. The compact panel's chrome matches the board (86 px: the 50 px header and one 8 px gap), giving the body 239 px
        at 844 x 390 and 229 px at 667 x 375.
