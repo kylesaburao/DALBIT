@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
-"""The stadium roof's accepted check failures: the user's rulings in brief 60's Corrections, "Ship now, all warn" and
+"""The stadium's accepted check failures: the user's rulings in brief 60's Corrections, "Ship now, all warn" and
 "Wait for Rust roof" (docs/prompts/60-tower-redesign.md; docs/detail-notes/60-towers/deploy.md's second-pass list).
-The list ends when b4's Rust roof replaces the Python roof and these checks; this file goes with them.
+The roof's entries end when b4's Rust roof replaces the Python roof and its checks; the tie plates' and the Towers rig
+line's end with the Rust Stadium (b5). This file goes with the last of them.
 
 Each entry is one check's FAIL message exactly as the check returns it (seoul_plan prints it after "FAIL Roof: "),
 split into its key, the message's fixed opening that names the check (built from the check's own constants where
 they exist), and the rest, verbatim, with every figure the check prints: counts, worst values, coordinates and row
 ids. Where a check prints only the first few offenders or the worst pair, the entry holds what it prints.
-The checks keep their thresholds, tolerances and logic, and seoul_plan still prints these lines as FAIL. Only the
-suites below consult the list, each at its checks loop: a FAIL whose whole message equals one of that suite's
-entries prints ACCEPTED and isn't counted. Anything else still fails: an unlisted FAIL, a listed check reporting a
-worse, better or different figure (its message no longer equals the entry), and a listed entry the suite didn't
-report as a FAIL. So every change to these figures updates this list on purpose.
+The checks keep their thresholds, tolerances and logic, and seoul_plan still prints the suites' lines as FAIL. The
+suites below consult the list at their checks loops: a FAIL whose whole message equals one of that suite's entries
+prints ACCEPTED and isn't counted. Anything else still fails: an unlisted FAIL, a listed check reporting a worse,
+better or different figure (its message no longer equals the entry), and a listed entry the suite didn't report as a
+FAIL. So every change to these figures updates this list on purpose. One check consults it where it reports instead,
+so seoul_plan sees its verdict: seoul_towers_stadium_checks.lines (SUITE_TOWERS) passes a FAIL equal to one of its
+entries as "ACCEPTED <msg>" (verdict) and returns any other line unchanged.
 
 The list holds only what a suite reports. Two accepted lines are left off it: seoul_roof_checks' clearance lines from
 the Towers rows (seoul_roof_tower_rules' LBL_TOWER and LBL_TOWER_SEAT, the slot and the seats) show only in
@@ -19,9 +22,14 @@ seoul_plan's output, where ctx.tables holds the Towers section; seoul_roof_test'
 so no suite reports them.
 
 API
-    SUITE_ROOF, SUITE_RIBS, SUITE_SKIN   the suites that consult the list (their file names, less ".py")
+    SUITE_ROOF, SUITE_RIBS, SUITE_SKIN, SUITE_FORKS_LAND, SUITE_TOWERS
+                                         the suites and the check module that consult the list (their file names,
+                                         less ".py")
     Accepted(key, rest, suites)          an entry; .message is key + rest, the whole message
     ENTRIES                              the list
+    verdict(suite, ok, msg, entries=ENTRIES) -> (ok, msg)
+                                         a FAIL equal to one of the suite's entries as (True, "ACCEPTED <msg>"); any
+                                         other line unchanged
     Ledger(suite, entries=ENTRIES)       one suite's judge over its checks loop:
         .check(ok, msg, fail)            a passing line does nothing; a FAIL equal to one of the suite's entries,
                                          reported for the first time, prints "ACCEPTED <msg>"; any other FAIL calls
@@ -39,11 +47,14 @@ from typing import Callable, NamedTuple, Sequence
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONTEXT = os.path.dirname(HERE)
 sys.path.insert(0, CONTEXT)
+import seoul_towers_stadium_checks as tsc  # noqa: E402
 import seoul_towers_values as tv  # noqa: E402
 
 Fail = Callable[[bool, str], None]   # a suite's check(ok, what): prints FAIL and counts it when ok is False
 
 SUITE_ROOF, SUITE_RIBS, SUITE_SKIN = "seoul_roof_test", "seoul_roof_ribs_test", "seoul_roof_skin_test"
+SUITE_FORKS_LAND = "seoul_stadium_wall_forks_land_test"
+SUITE_TOWERS = "seoul_towers_stadium_checks"   # the check module itself, at its report (verdict)
 ACCEPTED_WORD = "ACCEPTED"
 NOT_REPORTED = "roof_accepted: a listed failure wasn't reported as FAIL (fixed or changed: update the list): %s; " \
                "expected: %s"
@@ -62,6 +73,10 @@ K_OUTSIDE_NEEDLE = OUTSIDE % NEEDLE                                             
 K_OUTSIDE_GUST = OUTSIDE % GUST
 K_OUTSIDE_SKY_GATE = OUTSIDE % SKY_GATE
 K_INTERPENETRATION = "roof interpenetration: "
+PLATE = "%s at %s: the plate whole on one face, COPLANAR_SET off it "               # seoul_stadium_wall_forks_land_test
+K_PLATE_NEEDLE_GUST = PLATE % ("NeedleGust", NEEDLE)                                 # each tie's mouth key, its tower
+K_PLATE_SKY_GATE_NEEDLE = PLATE % ("SkyGateNeedle", NEEDLE)
+K_RIG_CLEAR = "%s: every Towers row clear of the rig's " % tsc.CHECK_NAME           # seoul_towers_stadium_checks
 
 
 class Accepted(NamedTuple):
@@ -121,7 +136,26 @@ ENTRIES: tuple[Accepted, ...] = (
              "seoul_roof_skin 3; e.g. rows 13701 and 42846 (0.1295), rows 13702 and 42801 (0.2000), rows 13702 and "
              "42846 (0.2000), rows 13703 and 42849 (0.0731), rows 28542 and 36112 (0.0106) studs",
              (SUITE_ROOF,)),
+    # NEEDLE's tie end plates (z 75.5 to 81.54) rise 0.48 over its drum-side fin stub's top (81.058), so the plate's
+    # top edge stands off the stub's face: a Rust Stadium target for b5 (ST7's forks).
+    Accepted(K_PLATE_NEEDLE_GUST, "(gaps 0.0200 to 15.4619, stone 0.0200)", (SUITE_FORKS_LAND,)),
+    Accepted(K_PLATE_SKY_GATE_NEEDLE, "(gaps 0.0200 to 15.4621, stone 0.0200)", (SUITE_FORKS_LAND,)),
+    # SKY GATE's slot rows 483 and 484 (z 67 to 79.8) lie 1.267 to 1.997 off rig beam 002's open span along its drum
+    # face, under BEAM_GAP 2: a clearance shortfall, no intersection; a Rust Stadium target for b5.
+    Accepted(K_RIG_CLEAR,
+             "11 envelopes (FIXTURE_CLEAR 10, BEAM_GAP 2 for an exposed member; raft hosts and housed members' own "
+             "tower apart) and 376 fixtures (FIXTURE_CLEAR); 6 short, by ['house.skyscrapers.slot.484 -0.733', "
+             "'house.skyscrapers.slot.483 -0.708', 'house.skyscrapers.slot.484 -0.288', 'house.skyscrapers.slot.483 "
+             "-0.263', 'house.skyscrapers.slot.484 -0.028', 'house.skyscrapers.slot.483 -0.003']",
+             (SUITE_TOWERS,)),
 )
+
+
+def verdict(suite: str, ok: bool, msg: str, entries: Sequence[Accepted] = ENTRIES) -> tuple[bool, str]:
+    """One line's verdict where its check reports: a FAIL equal to one of the suite's entries passes as ACCEPTED."""
+    if not ok and any(suite in e.suites and e.message == msg for e in entries):
+        return True, "%s %s" % (ACCEPTED_WORD, msg)
+    return ok, msg
 
 
 class Ledger:

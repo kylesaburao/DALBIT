@@ -17,6 +17,8 @@ Each check names the failure it catches:
   off COPLANAR_SET from the outline by MARGIN or more, a gap under MARGIN an INFO line) or inside the built stone,
   NEEDLE's two plates off the drum-side fin's sides, the SKY GATE to NEEDLE run's first off column 004's pilaster, or
   two end runs' axes nearer than the tie's depth.
+A plate line roof_accepted lists for this suite (SUITE_FORKS_LAND: NEEDLE's two plates over its fin stub's top) prints
+ACCEPTED instead of FAIL and isn't counted; any other figure still fails, and so does a listed line not reported.
 Ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
 """
 from __future__ import annotations
@@ -29,6 +31,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CONTEXT = os.path.dirname(HERE)
 sys.path.insert(0, CONTEXT)
 
+import roof_accepted  # noqa: E402
 import seoul_plan  # noqa: E402
 import seoul_stadium_wall_forks as forks  # noqa: E402
 import seoul_stadium_wall_forks_faces as faces  # noqa: E402
@@ -145,6 +148,7 @@ def test_real_plan() -> None:
     n = needle_spec.fin_normal(needle_spec.FIN_DRUM, bearing)
     across = (-n[1], n[0])
     pilaster = skygate.pilaster(ctx, skygate.form(ctx), skygate.HOUSED_IDS[0]).plan.outline
+    accepted = roof_accepted.Ledger(roof_accepted.SUITE_FORKS_LAND)
     for t in lay.ties:
         ends = ((t.nodes[0], t.nodes[1], t.pieces[0].lines[1]), (t.nodes[-1], t.nodes[-2], t.pieces[-1].lines[0]))
         for (j, nxt, line), (key, shoe) in zip(ends, t.shoes):
@@ -161,8 +165,10 @@ def test_real_plan() -> None:
                 label, min(gaps), max(gaps), stone)
             if off > tie.FIT_TOL and off < MARGIN and stone >= tie.SET - tie.FIT_TOL:
                 print("INFO %s, within MARGIN %g" % (line_, MARGIN))
+            elif off <= tie.FIT_TOL and stone >= tie.SET - tie.FIT_TOL:
+                check(True, line_)
             else:
-                check(off <= tie.FIT_TOL and stone >= tie.SET - tie.FIT_TOL, line_)
+                accepted.check(False, line_, check)
             fa, fb = shoe.face.facet
             if key == V.TOWER_NEEDLE:
                 side = [(p[0] - centre[0]) * across[0] + (p[1] - centre[1]) * across[1] for p in (fa, fb)]
@@ -175,6 +181,7 @@ def test_real_plan() -> None:
     axes = tie_checks.end_axes(lay)
     least = min(landing.segment_gap(a0, a1, b0, b1) for i, (_, a0, a1) in enumerate(axes) for _, b0, b1 in axes[i + 1:])
     check(least >= tie.TIE_H, "the end runs' axes at least the tie's depth apart (least %.3f)" % least)
+    accepted.close(check)
 
 
 face = made_up_face()
