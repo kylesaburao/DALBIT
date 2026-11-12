@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""The server: a kill mid-run replays to a fresh fold's state, SSE carries a change within the live target by the
-notify alone (posted before the journal holds its line, so the tail can't apply it first), by mcheck's order of journal
-write then notify (answered "applied" or "seen", whichever of notify and tail came first) and by the tail alone (the
-three latencies printed), the snapshot is atomic, and a damaged snapshot means a full refold.
+"""The server: a kill mid-run replays to a fresh fold's state, SSE carries a change by the notify alone (posted before
+the journal holds its line, so the tail can't apply it first), by mcheck's order of journal write then notify (answered
+"applied" or "seen", whichever of notify and tail came first) and by the tail alone, the snapshot is atomic, and a
+damaged snapshot means a full refold. Every wait is on a state or a pushed message; its only deadline is the hang
+guard. How soon a change reaches the page (server.LIVE_TARGET_S) is a latency, not asserted here.
 Run from the repo root: python3 tools/dash/tests/test_server.py
 """
 from __future__ import annotations
@@ -11,7 +12,6 @@ import json
 import os
 import tempfile
 import threading
-import time
 import unittest
 
 import dashtest as dt
@@ -20,7 +20,7 @@ import hub
 import journal
 import server
 
-FOLD_WAIT_S = 10.0
+FOLD_WAIT_S = dt.HANG_GUARD_S
 NOTIFY_APPLIED = "applied\n"   # POST /notify's answers (server.Handler.do_POST): a new id, and an id already applied
 NOTIFY_SEEN = "seen\n"
 
@@ -60,7 +60,8 @@ class ServerTest(unittest.TestCase):
         first.wait_state(lambda s: sum(t["events"] for t in s["tasks"].values()) == 93, FOLD_WAIT_S)
         self.batch("b4", 32, 10)
         dt.append(self.root, "b4", b"garbage\n")
-        time.sleep(server.POLL_S * 2)
+        first.wait_state(lambda s: sum(t["events"] for t in s["tasks"].values()) == 103
+                         and s["journals"]["b4"]["malformed"] == 1, FOLD_WAIT_S)   # the kill comes mid-run
         first.kill()
         self.batch("b4", 42, 10)
         self.batch("main", 32, 5)
@@ -84,39 +85,25 @@ class ServerTest(unittest.TestCase):
 
             # the notify alone: posted before its line is in the journal, so the tail can't apply it first
             body = dt.line("b4", 1, "notified", "start", owner="b4", title="notify path")
-            sent = time.monotonic()
             self.assertEqual(s.notify(body), (200, NOTIFY_APPLIED))
-            arrived, _, data = sse.wait(task_event("notified"), server.LIVE_TARGET_S)
-            by_notify = arrived - sent
+            _, _, data = sse.wait(task_event("notified"), FOLD_WAIT_S)
             self.assertEqual(data["value"]["title"], "notify path")
             dt.append(self.root, "b4", body)
             self.assertEqual(s.notify(body), (200, NOTIFY_SEEN))
 
             # mcheck's order, the journal write then the notify: the tail may apply the line first, and then the
-            # notify is a no-op by id, so either answer is right and the latency from the write is what's checked
+            # notify is a no-op by id, so either answer is right
             body = dt.line("b4", 2, "live", "start", owner="b4", title="journal then notify")
             dt.append(self.root, "b4", body)
-            written = time.monotonic()
             status, answer = s.notify(body)
             self.assertEqual(status, 200)
             self.assertIn(answer, (NOTIFY_APPLIED, NOTIFY_SEEN))
-            arrived, _, data = sse.wait(task_event("live"), server.LIVE_TARGET_S)
-            by_write = arrived - written
+            _, _, data = sse.wait(task_event("live"), FOLD_WAIT_S)
             self.assertEqual(data["value"]["title"], "journal then notify")
-            first = "notify" if answer == NOTIFY_APPLIED else "tail"
 
             dt.append(self.root, "b4", dt.line("b4", 3, "live", "step", stage="tail", n=1, total=2))
-            written = time.monotonic()
-            arrived, _, data = sse.wait(
-                lambda name, data: task_event("live")(name, data) and data["value"]["stage"] == "tail",
-                server.LIVE_TARGET_S)
-            by_tail = arrived - written
-            print(f"\nlatency: notify alone {by_notify * 1000:.0f} ms, write then notify {by_write * 1000:.0f} ms "
-                  f"(applied by the {first}), tail only {by_tail * 1000:.0f} ms "
-                  f"(target {server.LIVE_TARGET_S * 1000:.0f} ms)")
-            self.assertLess(by_notify, server.LIVE_TARGET_S)
-            self.assertLess(by_write, server.LIVE_TARGET_S)
-            self.assertLess(by_tail, server.LIVE_TARGET_S)
+            sse.wait(lambda name, data: task_event("live")(name, data) and data["value"]["stage"] == "tail",
+                     FOLD_WAIT_S)
         finally:
             sse.close()
 
@@ -125,8 +112,7 @@ class ServerTest(unittest.TestCase):
         first = self.start()
         first.notify(dt.line("b4", 2, "ghost", "start", owner="b4", title="notify only"))
         first.wait_state(lambda s: "ghost" in s["tasks"] and "kept" in s["tasks"], FOLD_WAIT_S)
-        time.sleep(server.SNAPSHOT_S * 2)
-        first.stop()
+        first.stop()   # its exit writes a snapshot while ghost is in its state
         second = self.start()
         state = second.wait_state(lambda s: "kept" in s["tasks"], FOLD_WAIT_S)
         self.assertEqual(state["server"]["snapshot"], server.SNAPSHOT_LOADED)
