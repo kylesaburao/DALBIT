@@ -67,6 +67,13 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
      `git rebase ... | tail -1` hid a stopped rebase). A missing tool is a failure, never a skip. Skipping the full suite still runs
      every suite `which_suites` names for the range, `prepared_freshness` included (b4, after a docstring edit to a
      numerics input landed by hand turned it red on main).
+  3b. **One area's fix branches land as one** (the user, 2026-11-11: "why is this UI working taking so long? it's
+     literally just HUD UI work"; `docs/reviews/61-hud-landing-fault.md`). Fixes for the same screens merge locally into
+     one branch: conflicts resolved once, the suites and the gate run once, one push, then one Play capture round.
+     Never stack branches on each other to land them one by one. Before any landing's suites start, read the count:
+     a client-only HUD change that selects Seoul `studio/context` suites or club show-data suites is an over-pick;
+     stop it and land per 3a with only the changed files' direct and closure suites. Every landing report gives the
+     suite count and wall time.
   4. Stop only a run you started: `kill -TERM <pid>` to the run's own `land.sh`, `run_suites`, `seoul_plan.py`,
      `seoul_plan_check.py` or `mjob` pid, then TaskStop its task (TaskStop alone ends only the wrapper shell), and
      confirm with `kill -0 <pid>`. The tools trap TERM and end their whole tree, printing `STOPPED by signal`. Never
