@@ -20,6 +20,7 @@ local GoalsPillRules = require("./GoalsPillRules")
 local GoalsStore = require("./GoalsStore")
 local HudChips = require("./HudChips")
 local HudLook = require("./HudLook")
+local HudViewport = require("./HudViewport")
 local HudNames = require("./HudNames")
 local MoonGoalsTab = require("./MoonGoalsTab")
 local PlayerNames = require("./PlayerNames")
@@ -119,10 +120,9 @@ local function panelLeft(): number?
 end
 
 local function place()
-	local camera = workspace.CurrentCamera
-	local s = SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else V.ReferenceHeight, V)
+	local s = SettingsRules.scale(HudViewport.height(V.ReferenceHeight), V)
 	scale.Scale = s
-	local x = GoalsPillRules.centreX(gui.AbsoluteSize.X, row.AbsoluteSize.X, panelLeft(), s, PLACE)
+	local x = GoalsPillRules.centreX(HudViewport.area(gui).X, row.AbsoluteSize.X, panelLeft(), s, PLACE)
 	row.Position = UDim2.new(0, x, row.Position.Y.Scale, row.Position.Y.Offset)
 end
 
@@ -143,6 +143,9 @@ local function watchSize(watched: Instance)
 end
 watchSize(row)
 watchSize(gui)
+for _, c in HudViewport.watch(place) do
+	table.insert(connections, c)
+end
 table.insert(
 	connections,
 	player.AttributeChanged:Connect(function(attribute: string)
@@ -162,3 +165,4 @@ table.insert(
 	end)
 )
 gui.Parent = player:WaitForChild(PlayerNames.Roblox.PlayerGui)
+HudViewport.confine(gui)

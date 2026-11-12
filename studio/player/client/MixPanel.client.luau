@@ -3,7 +3,7 @@
 -- section 1 "The panel"): while the local player owns a deck in the published state (the HallMix Configuration in
 -- ReplicatedStorage), it shows MixPanelView, laid out by MixPanelLayout for the screen and the input in use, and driven by
 -- MixPanelInput. Thin wiring: it decodes the state when an attribute changes (event driven, one decode per change burst),
--- re-lays the panel out when the screen size or the input kind (inputKind) changes, draws the state at MixConfig.Wave.StateHz while
+-- re-lays the panel out when the screen size or the input kind (inputKind) changes (both through HudViewport), draws the state at MixConfig.Wave.StateHz while
 -- the panel is open, shows the rating word MixNames.Remote.Rated brings for MixConfig.Rating.ShowSeconds, and sends the DJ's
 -- requests through MixNames.Remote.Request. The panel is one of the edge panels (MixPanelEdge over EdgeSlot.panel, one open
 -- at a time by Kit.Display.EdgeOpenAttribute, under Kit.Display.EdgeDecks): it opens when the player takes a deck, closing
@@ -30,6 +30,7 @@ local EdgeDisc = require("./EdgeDisc")
 local EdgeSlot = require("./EdgeSlot")
 local HudIcons = require("./HudIcons")
 local HudLook = require("./HudLook")
+local HudViewport = require("./HudViewport")
 local Kit = require("../DalbitShared/Kit")
 local MixConfig = require("../DalbitMix/MixConfig")
 local MixEngine = require("./MixEngine")
@@ -90,6 +91,7 @@ gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = player:WaitForChild(PlayerNames.Roblox.PlayerGui)
 scope:add(gui)
+HudViewport.confine(gui)
 
 local state: MixState.MixState? = nil
 local stateDirty = false
@@ -281,6 +283,7 @@ discGui.ResetOnSpawn = false
 discGui.IgnoreGuiInset = false
 discGui.Parent = gui.Parent
 scope:add(discGui)
+HudViewport.confine(discGui)
 player:SetAttribute(D.EdgeDecksAttribute, nil)
 scope:add(function()
 	player:SetAttribute(D.EdgeDecksAttribute, nil)
@@ -313,12 +316,11 @@ local SPACING: SettingsRules.Sizes & EdgeSlot.Spacing = table.freeze({
 
 -- the disc's place among the right-edge discs present, at the HUD scale; it only places, never re-lays the panel out
 local function placeDisc()
-	local camera = workspace.CurrentCamera
-	local s = SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else SPACING.ReferenceHeight, SPACING)
+	local s = SettingsRules.scale(HudViewport.height(SPACING.ReferenceHeight), SPACING)
 	local present = EdgeSlot.shown(player, D.EdgePresence)
 	local jump = EdgeBox.read(player, D.EdgeJumpAttribute, discGui.AbsolutePosition)
 	local jumpTop = if jump ~= nil then jump.y else nil
-	local slot = EdgeSlot.place(D.EdgeButtons, D.EdgeDecks, present, discGui.AbsoluteSize.Y, s, SPACING, jumpTop)
+	local slot = EdgeSlot.place(D.EdgeButtons, D.EdgeDecks, present, HudViewport.area(discGui).Y, s, SPACING, jumpTop)
 	disc.root.Visible = discShown and slot ~= nil
 	if slot ~= nil then
 		disc.root.Size = UDim2.fromOffset(slot.size, slot.size)
@@ -332,7 +334,7 @@ scope:add(discGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeDisc))
 
 local function inputKind(): string
 	local last = UserInputService:GetLastInputType()
-	if last == Enum.UserInputType.Touch then
+	if HudViewport.touch(last == Enum.UserInputType.Touch) then
 		return InputKind.Touch
 	end
 	if string.find(last.Name, Enum.UserInputType.Gamepad1.Name, 1, true) == 1 then
@@ -494,7 +496,7 @@ local function tick()
 end
 
 relayout = function()
-	local size = gui.AbsoluteSize
+	local size = HudViewport.area(gui)
 	open = ownsDeck() and edge.isOpen() and size.X > 0 and size.Y > 0
 	if not open then
 		listDeck, pickerOpen, moreOpen = nil, false, false
@@ -607,6 +609,14 @@ whenChild(ReplicatedStorage, Remote.Parent, scope, function(folder: Instance)
 end)
 
 scope:add(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(relayout))
+for _, connection in
+	HudViewport.watch(function()
+		placeDisc()
+		relayout()
+	end)
+do
+	scope:add(connection)
+end
 -- mouse, keyboard and every other input share one kind, so only a change of kind re-lays the panel out
 scope:add(UserInputService.LastInputTypeChanged:Connect(function()
 	if open and inputKind() ~= lastKind then

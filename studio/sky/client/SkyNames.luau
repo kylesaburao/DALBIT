@@ -303,6 +303,7 @@ SkyNames.Other = table.freeze({
 	EdgeDisc = "EdgeDisc",
 	HudIcons = "HudIcons",
 	EdgeBox = "EdgeBox",
+	HudViewport = "HudViewport",
 	SeoulShowPlan = "SeoulShowPlan",
 })
 

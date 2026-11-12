@@ -86,6 +86,7 @@ local EdgeDisc = require("./EdgeDisc")
 local HudText = require("./HudText")
 local HudLook = require("./HudLook")
 local HudLayout = require("./HudLayout")
+local HudViewport = require("./HudViewport")
 local HudNames = require("./HudNames")
 local HudIcons = require("./HudIcons")
 local HudLines = require("./HudLines")
@@ -387,11 +388,11 @@ local function rescale()
 	if camera == nil then
 		warnOnce("no camera, so the wheel and its disc are scaled for ReferenceHeight")
 	end
-	local s = SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else SPACING.ReferenceHeight, SPACING)
+	local s = SettingsRules.scale(HudViewport.height(SPACING.ReferenceHeight), SPACING)
 	wheelScale.Scale = s
 	local jump = EdgeBox.read(player, JUMP, gui.AbsolutePosition)
 	local jumpTop = if jump ~= nil then jump.y else nil
-	local slot = EdgeSlot.place(EDGE, SELF, EdgeSlot.shown(player, PRESENCE), gui.AbsoluteSize.Y, s, SPACING, jumpTop)
+	local slot = EdgeSlot.place(EDGE, SELF, EdgeSlot.shown(player, PRESENCE), HudViewport.area(gui).Y, s, SPACING, jumpTop)
 	edgeDisc.root.Visible = slot ~= nil
 	if slot ~= nil then
 		edgeDisc.root.Size = UDim2.fromOffset(slot.size, slot.size)
@@ -402,6 +403,9 @@ for _, c in EdgeSlot.watch(player, PRESENCE, rescale, JUMP) do
 	keep(c)
 end
 keep(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale))
+for _, c in HudViewport.watch(rescale) do
+	keep(c)
+end
 local startCamera = workspace.CurrentCamera
 if startCamera ~= nil then
 	keep(startCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale))
@@ -412,6 +416,8 @@ end
 local playerGui = player:WaitForChild(ROBLOX.PlayerGui)
 sheetGui.Parent = playerGui
 gui.Parent = playerGui
+HudViewport.confine(sheetGui)
+HudViewport.confine(gui)
 rescale() -- the screen height is known once the gui is parented
 
 -- ---------------------------------------------------------------- playing

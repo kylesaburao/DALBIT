@@ -40,7 +40,8 @@
 --                                          the sheet as tall as the head and as much of the body as fits
 --                                          (DanceHudLayout.bodyHeight); the panel left of the disc, its rise kept
 --                                          ScreenMargin inside the screen (DanceHudLayout.panelRise)
--- The components hold their connections on their own instances, so they end with the GUI.
+-- The screen is HudViewport's (Studio's phone override). The components hold their connections on their own instances,
+-- so they end with the GUI.
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceHudView. Mirror of studio/club/client/DanceHudView.luau in the
 -- project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -53,6 +54,7 @@ local DanceHudWidgets = require("./DanceHudWidgets")
 local DanceHudSlider = require("./DanceHudSlider")
 local playerFolder = ReplicatedStorage.DalbitPlayer
 local HudText = require(playerFolder.HudText)
+local HudViewport = require(playerFolder.HudViewport)
 local EdgeSlot = require(playerFolder.EdgeSlot)
 local EdgeBox = require(playerFolder.EdgeBox)
 local ProfileState = require(playerFolder.ProfileState)
@@ -362,6 +364,7 @@ function DanceHudView.build(c: Config, spec: Spec): View
 	local tabTrack, random, sticks, throw, speed, shake = fillHead(w, c, head, spec)
 	local tabGrids, moveChips = grids(c, body, spec)
 	gui.Parent = playerGui
+	HudViewport.confine(gui)
 
 	return {
 		gui = gui,
@@ -404,12 +407,11 @@ function DanceHudView.placeChips(view: View, c: Config, playable: (Slice) -> boo
 end
 
 function DanceHudView.rescale(view: View, c: Config, player: Player)
-	local camera = workspace.CurrentCamera
 	local referenceH = c.live(N.Config.ReferenceHeight)
-	local viewH = if camera ~= nil then camera.ViewportSize.Y else referenceH
+	local viewH = HudViewport.height(referenceH)
 	view.uiScale.Scale = DanceHudLayout.scale(viewH, referenceH, c.live(N.Config.MinScale), c.live(N.Config.MaxScale))
 	local s = view.uiScale.Scale -- as the UIScale holds it
-	local screenPx = view.gui.AbsoluteSize.Y
+	local screenPx = HudViewport.area(view.gui).Y
 	local screenH = screenPx / s
 	local spacing = {
 		ScreenMargin = c.margin,
