@@ -13,13 +13,15 @@
 --                                 TweenInfo when given
 --   amount.show(shown, tween?)    its pieces at their role's transparency or fully clear, faded over a TweenInfo
 --   amount.destroy()              the run gone, its connections ended
+--   Amount.iconShown() -> boolean   whether the coin shows (Kit.Display.AmountIcon holds an id)
+--   Amount.Child.<c>              the names of a run (Run) and its words (Word)
 --   Amount.into(host, words, look)   a text's words (a TextLabel or TextButton HudText made, at look.size and
 --       look.role, a TextLook; at the host's own TextSize as HudText.scale left it): words with no amount, or any
 --       words while there is no id, through HudText.text as their word form; otherwise the host's own text empty and
 --       a run (named Child.Run) inside it where its words would stand (its TextXAlignment, or its left when it sizes
---       itself; again as either changes), centred down it. The coin follows the host's colour and transparency as
---       they change (HudText.role and HudText.show on the host, faded or not), its words the host's role as
---       HudText.role sets it.
+--       its width; centred down it, or at its top when it sizes its height; again as either changes). The coin
+--       follows the host's colour and transparency as they change (HudText.role and HudText.show on the host, faded
+--       or not), its words the host's role as HudText.role sets it.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.Amount. Mirror of studio/player/client/Amount.luau in the
 -- project folder.
 local TweenService = game:GetService("TweenService")
@@ -32,7 +34,7 @@ local AmountRules = require("./AmountRules")
 
 local Amount = {}
 
-Amount.Child = table.freeze({ Run = "Amount", Word = "Word", Gap = "Gap" })
+Amount.Child = table.freeze({ Run = "Amount", Word = "Word" })
 local CHILD = Amount.Child
 
 -- the Kit.Display values a run reads (ReplicatedStorage.DalbitDisplay's attributes)
@@ -242,10 +244,13 @@ function Amount.into(host: TextLabel | TextButton, words: string, look: TextLook
 	local root = amount.root
 	-- where the host's words would stand: its alignment's side, or its left while it sizes itself to the run
 	local function anchor()
-		local sizesItself = host.AutomaticSize == Enum.AutomaticSize.X or host.AutomaticSize == Enum.AutomaticSize.XY
-		local ax = if sizesItself then 0 else ANCHOR_X[host.TextXAlignment]
-		root.AnchorPoint = Vector2.new(ax, 0.5)
-		root.Position = UDim2.fromScale(ax, 0.5)
+		local auto = host.AutomaticSize
+		local ax = if auto == Enum.AutomaticSize.X or auto == Enum.AutomaticSize.XY
+			then 0
+			else ANCHOR_X[host.TextXAlignment]
+		local ay = if auto == Enum.AutomaticSize.Y or auto == Enum.AutomaticSize.XY then 0 else 0.5
+		root.AnchorPoint = Vector2.new(ax, ay)
+		root.Position = UDim2.fromScale(ax, ay)
 	end
 	anchor()
 	-- the host's signals, ended with the run (a later into, or the host destroyed)

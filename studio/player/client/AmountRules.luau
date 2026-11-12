@@ -22,6 +22,7 @@
 --   AmountRules.layout(text, iconShown, measure, m) -> Layout   the one claim of an amount's screen space: each
 --       item's left x and width, and the whole run's width and height (m's line). iconShown false (no id yet) or text
 --       without an amount: one Word item of plain(text). measure(words) is a Word piece's px width at m's size.
+--   AmountRules.Kind.<k>, AmountRules.Sign.<s>   a piece's kinds (Word, Space, Icon, IconGap) and an amount's signs
 -- Each `words` and figure is in the screen's own case; HudText shows them in capitals.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.AmountRules. Mirror of studio/player/client/AmountRules.luau
 -- in the project folder.
