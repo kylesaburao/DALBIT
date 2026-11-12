@@ -6,13 +6,15 @@ damaged snapshot means a full refold. Every wait is on a state or a pushed messa
 guard. How soon a change reaches the page (server.LIVE_TARGET_S) is a latency, not asserted here. While the first scan
 is held on a FIFO snapshot the server answers /state, the page and SSE with server.scan SCANNING (it would not answer
 while the scan held it), then pushes the full state, the same as a fresh fold's, with the server block's keys of a
-server that has finished its scan (missing pushes leave the page's state short).
+server that has finished its scan (missing pushes leave the page's state short); a stop during that scan exits and
+leaves the snapshot on disk as it was (a snapshot written from the unfolded state would replace it).
 Run from the repo root: python3 tools/dash/tests/test_server.py
 """
 from __future__ import annotations
 
 import json
 import os
+import stat
 import tempfile
 import threading
 import unittest
@@ -191,6 +193,17 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(state["server"], page["server"])
         self.assertEqual(state["server"][server.KEY_SNAPSHOT], server.SNAPSHOT_LOADED)
         self.assertEqual(sorted(state["server"]), SCANNED_SERVER_KEYS)
+
+    def test_stop_during_the_first_scan_keeps_the_snapshot(self) -> None:
+        dt.append(self.root, "b4", dt.line("b4", 1, "t", "start", owner="b4", title="x"))
+        path = journal.snapshot_path(self.root)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        os.mkfifo(path)   # the first scan waits on it, so the stop comes before the journals are folded
+        s = self.start()
+        self.assertEqual(s.state()["server"][server.KEY_SCAN], server.SCANNING)
+        s.stop()
+        self.assertEqual(s.proc.returncode, 0)
+        self.assertTrue(stat.S_ISFIFO(os.stat(path).st_mode))
 
 
 class SnapshotTest(unittest.TestCase):
