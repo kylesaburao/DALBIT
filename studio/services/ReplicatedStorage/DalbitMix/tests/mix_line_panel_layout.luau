@@ -280,7 +280,7 @@ type Screen = {
 	eight: { number },
 }
 local DESK = Kit.MoonPanel.TopbarReference
-local PHONE_TOPBAR = 44 -- the phone boards' topbar (Roblox's, not a Kit value)
+local PHONE_TOPBAR = D.TopbarPhone -- the phone boards' topbar
 local MATRIX: { Screen } = {
 	{
 		w = 1920,
@@ -341,8 +341,8 @@ local MATRIX: { Screen } = {
 		w = 844,
 		h = 390,
 		topbar = PHONE_TOPBAR,
-		side = 47,
-		bottom = 21,
+		side = D.NotchSide,
+		bottom = D.NotchBottom,
 		touch = true,
 		phone = true,
 		six = { 409.8, 729.8, 80.8 },

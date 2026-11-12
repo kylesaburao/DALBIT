@@ -98,13 +98,13 @@ end
 
 -- The narrowest screen that shows the full panel at scale 1 (MixPanelFit: the panel, the screen margin and the rail kept
 -- clear at the right). Under it, or under TabsBelowHeight, the tabs show.
-local function fullMinWidth(display: Display, rail: number?): number
-	return MixPanelFit.fullMinWidth(display, rail)
+local function fullMinWidth(display: Display, rail: number?, hud: number?): number
+	return MixPanelFit.fullMinWidth(display, rail, hud)
 end
 
 local function isFull(input: Input): boolean
 	local view = input.viewport
-	return view.w >= fullMinWidth(input.display, input.rail) and view.h >= MixConfig.Input.TabsBelowHeight
+	return view.w >= fullMinWidth(input.display, input.rail, input.hud) and view.h >= MixConfig.Input.TabsBelowHeight
 end
 
 -- The hall chat window and the key hint row, in screen px, clear above the panel (the Main board): the key row RowGap over

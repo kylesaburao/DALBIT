@@ -47,8 +47,9 @@ local BOARD = {
 }
 -- the panels' safe insets: the phone boards' (844 x 390), moon_layout's 667 x 375 (the topbar's 44 and no other inset)
 -- and a desktop's under the Tablet board's 58 topbar
-local PHONE: MoonLayout.Insets = { top = 44, left = 47, right = 47, bottom = 21 }
-local SMALL: MoonLayout.Insets = { top = 44, left = 0, right = 0, bottom = 0 }
+local PHONE: MoonLayout.Insets =
+	{ top = D.TopbarPhone, left = D.NotchSide, right = D.NotchSide, bottom = D.NotchBottom }
+local SMALL: MoonLayout.Insets = { top = D.TopbarPhone, left = 0, right = 0, bottom = 0 }
 local TABLET: MoonLayout.Insets = { top = T.TopbarReference, left = 0, right = 0, bottom = 0 }
 local NO_DISCS: MoonLayout.DiscColumn = { left = 0, gap = 0 }
 

@@ -410,6 +410,17 @@ do
 	-- device px between adjacent touch targets at any HUD scale (docs/ops/ui-loop.md metric 6), after the scale, so off
 	-- the grid: an edge-disc gap that scales below it is not used (EdgeSlot's RowGap tightening)
 	D.TargetSpacing = 8
+	-- Roblox's touch thumbstick area (the dynamic thumbstick's), shares of the screen: its left ThumbstickWidthShare and
+	-- its lower ThumbstickHeightShare, as the boards draw it; the HUD keeps clear of it on touch (brief 61 item 183.4)
+	D.ThumbstickWidthShare = 0.4
+	D.ThumbstickHeightShare = 2 / 3
+	-- a notch phone's safe insets in landscape, device px: each side's and the bottom's, as the Phone boards draw them
+	-- and the screen-size matrix tests them (item 183.4)
+	D.NotchSide = 47
+	D.NotchBottom = 21
+	-- the topbar's band on a phone, device px from the screen's top, as the phone boards draw it (item 183.3); other
+	-- devices' is Kit.MoonPanel.TopbarReference
+	D.TopbarPhone = 44
 	-- an icon's box, px (brief 36 answer 13: line icons drawn from GUI shapes on HudIconShapes.Grid, answer 4), small
 	-- to large, and its line
 	D.IconSmall = 18

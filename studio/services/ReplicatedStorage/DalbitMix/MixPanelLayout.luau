@@ -11,7 +11,8 @@
 --              open: DeckN.TrackList over the deck's column and waveform lane, or its tab's body), pickerOpen (the INVITE B2B
 --              guest picker beside the MORE menu); both optional; rail and safe (MixPanelFit's: the right-edge rail's width
 --              and the device's safe insets), optional; topbar (the device's topbar band in px, HudViewport.topbar: the
---              tabs panel starts under the larger of it and MixPanelConfig.Tabs.Top), optional; padHints (a gamepad's key hint row is kept clear as a keyboard's), optional
+--              tabs panel starts under the larger of it and MixPanelConfig.Tabs.Top), optional; hud (the HUD scale,
+--              SettingsRules.scale: MixPanelFit's gap to the rail scales by it, brief 61 item 183.1), optional; padHints (a gamepad's key hint row is kept clear as a keyboard's), optional
 --     result   mode (Mode: full, tabs), scale, panel (the panel's rect in viewport px), elements (name to Entry: rect in
 --              viewport px, kind, role (MixPanelNames.Role), interactive, parent, text and textSize in px, tone (Value or
 --              Label: its size and role) and align, cells for a meter), order (names, parents first), colors (the DJ
@@ -65,7 +66,7 @@ local function computeFull(input: Input): Result
 	local full = MixPanelConfig.Full
 	local scale = math.clamp(view.h / d.ReferenceHeight, 1, d.MaxScale)
 	-- the panel and its left scale together and stay clear of the rail (the Metrics board's (W - 48) / 1152 cap)
-	scale = math.min(scale, (view.w - MixPanelFit.clear(d, input.rail)) / (full.Left + full.Width))
+	scale = math.min(scale, (view.w - MixPanelFit.clear(d, input.rail, input.hud)) / (full.Left + full.Width))
 	if input.moreOpen then
 		addMoreMenu(ctx)
 	end
@@ -82,7 +83,7 @@ local function computeTabs(input: Input): Result
 	local d, view, tabs = input.display, input.viewport, MixPanelConfig.Tabs
 	local ctx = newCtx(d, input.kind == InputKind.Touch, input.listDeck)
 	ctx.pickerOpen = input.pickerOpen == true
-	local left, room = MixPanelFit.tabsRoom(view.w, d, input.rail, input.safe)
+	local left, room = MixPanelFit.tabsRoom(view.w, d, input.rail, input.safe, input.hud)
 	local panelW = math.min(tabs.Width, room)
 	local height = buildTabs(ctx, input.tab, panelW, (MixPanelFit.tabsHeight(view.h, d, input.safe, input.topbar)))
 	local fitHeight = (view.h - MixPanelConfig.Chat.Top - d.RowGap) / height

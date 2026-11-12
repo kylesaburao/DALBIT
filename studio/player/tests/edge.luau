@@ -707,14 +707,14 @@ end)
 
 -- The screen-size matrix (docs/ops/ui-loop.md stage 2, production metric 1) and the windows the user played in (brief 61
 -- item 141's 1000x585, a 1510x855 laptop window): width, height and the safe insets. 844x390 is ui-loop's phone
--- landscape with its insets (47 px sides, 21 px bottom); the top is the topbar's on every screen (TOPBAR).
+-- landscape with its insets (Kit.Display's NotchSide and NotchBottom); the top is the topbar's on every screen (TOPBAR).
 local MATRIX: { { w: number, h: number, insets: Insets } } = {
 	{ w = 1280, h = 600, insets = NO_INSETS },
 	{ w = 1366, h = 768, insets = NO_INSETS },
 	{ w = 1920, h = 1080, insets = NO_INSETS },
 	{ w = 1024, h = 768, insets = NO_INSETS },
 	{ w = 667, h = 375, insets = NO_INSETS },
-	{ w = 844, h = 390, insets = { side = 47, bottom = 21 } },
+	{ w = 844, h = 390, insets = { side = P.NotchSide, bottom = P.NotchBottom } },
 	{ w = 1000, h = 585, insets = NO_INSETS },
 	{ w = 1510, h = 855, insets = NO_INSETS },
 }
