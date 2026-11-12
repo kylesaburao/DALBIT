@@ -6,34 +6,36 @@ Rust seoul rewrite; "expedite and parallelize for thoroughness and clear improve
 file at each step end and before the director stops or compacts. The lifts, sky and streets record of an older b5 is
 `b5.md`; the brief 46 lasers record is `b5-lasers.md`.
 
-## Live state (2026-11-12, session k-bbq-roblox; the director's order: wave 0, P15, P16, then item 30 first)
-- **Landed on main this session:** Production/Stadium wave 0 (9a48f71b9: the seoul-production and seoul-stadium
-  skeletons, `seoul_core::keepouts`, the fact types, cross-section consts, four tier rows, roof.trusses/band in layer 1, a
-  layer-agreement test); Roof P15 skin + P16 deck (90e9ea1f5: crest seams at every inward step, 23 skin-head-joints WARNs
-  worst 0.792 at course 0229 shipped as the user's answer A, deck 46 lost boards and 27 run ends past 0.1, all at SKY
-  GATE's step; Kit.SeoulTowerKit.CREST_SEAM); Site Stage A (1ab389dd6: the whole `seoul-site` crate, 27 kinds, 38 live
-  checks 0 blocking, per-element diff 0 unexplained, `site_plan --check|--write`, no page written yet).
-- **Landing now:** PR2 (b5r-62-pr2 3b28f45c2: the lowered rig portal; seoul-towers' stone_spec pilaster tops overridden
-  to 85.057 from the Python and the towerfix2 page, since towerkit's face_query.json predates the lowering); the Below
-  heads fact (b5r-64-shaftfact 6ce8b334d: `seoul-below` and `tools/rs/seoul-below/facts/below_heads.json` schema 1).
-- **Item 30 turn branch** `b5r-64-doorsturn` (8f46de1b6, worktree `../k-bbq-roblox-b5r-doors`): 30.1 the joint closure
-  (glazed, 3 doored openings per tower at the entrance records, 36 DoorLeaf models closing in the glass line, 1-stud
-  transom, Kit.StadiumDoors as b3's block) + the Luau world-pivot fix (SeoulRowsRead/SeoulRows, b5r-64-pivot) + 34.5 the
-  NEEDLE service shaft 14.06 east (12 behind the north door's glass). Waits on: a test place from the director (Stadium
-  and Below sections; DoorLeaf GetPivot = OpenPivot; the service lift's Play), then one MOONLIGHT turn together with or
-  right before b6's matching NEEDLE hall change. Placeholder: clear P:Glass for the closure (CLOSURE_GLASS) until brief
-  65's black glass has its Palette entry.
-- **Site Stage B next** (rust-site.md section 8: S7 footprints, S9 entrance courts and the 12-wide walks round each
-  tower outside the plinth, S10 ground east to NEEDLE's fin, answer (a)): waits on b6's facts/towers.json (schema 2:
-  `footprint` for bounds, `gradeParts` for the cut; schema 3 adds doors) reaching main. Writes SeoulPlanSite.luau for a
-  MOONLIGHT turn.
-- **Then:** P14b (plan `docs/detail-notes/62/b5-paused/p14b.md`: the 22 loose ends, the dedupes, `ElementWriter::new`
-  after P15/P16; P9's crown prism and the edges' strip rows stay separate), PR1, PR3, ST1, ST2, ST10, RF per
-  rust-production-stadium.md.
-- **Next pass:** the SKY GATE step's skin fold or seam (the user: next pass) and the deck crease zones with it; P5 (beam
-  002's 1.267 against BEAM_GAP) as an accepted entry in the check that measures it (Roof P18 or b6's envelope check);
-  towerkit's face_query.json re-derived from pages; the rest of Below (the user: next pass); Luau never applies a Models
-  row's levelOfDetail; seoul-facades' private row-to-plandiff copy to `seoul_core::diff_parts` (b6).
+## Live state (2026-11-12 night, session k-bbq-roblox; critical path only until the usage reset)
+- **Landed on main this session:** Production/Stadium wave 0 (9a48f71b9); Roof P15 skin + P16 deck (90e9ea1f5: crest
+  seams at every inward step, 23 skin-head-joints WARNs worst 0.792 at course 0229 as the user's answer A, deck 46 lost
+  boards and 27 run ends past 0.1, all at SKY GATE's step; Kit.SeoulTowerKit.CREST_SEAM); Site Stage A (1ab389dd6: the
+  `seoul-site` crate); the Below heads fact (346eb3026, then GUST's 3ee2c277b: `seoul-below`, `facts/below_heads.json`
+  schema 1 with doorW/doorMid); item 30 itself (a8927c925, landed by b6 as one squash of b5r-64-tp2: b6's Rust towers
+  item 30 + b5's Stadium joint closure (36 DoorLeafs, 1-stud transom, clear P:Glass standing in for brief 65's black
+  glass: CLOSURE_GLASS, one constant to swap), the Luau world-pivot fix, NEEDLE's (14.06 east) and GUST's (re-placed 35 W
+  25.333 N by the seoul-below rule, Below's corridor fit-out ported) service lifts, b3's doors runtime (brief 65 B only;
+  65 A stays b3's) and Kit.StadiumDoors). TestPlace2's build and Plays passed; the user accepted the openings.
+- **Site Stage B, integrated, not landed:** `b5r-64-site-s7` 90226fd37 (worktree `../k-bbq-roblox-b5r-site-s7`): S7 b6's
+  footprints (facts schema 3) and the `apron.<T>` fill (hull less grade parts and hall, exact rects plus flat wedges, 565
+  parts), S9 the 12-wide walks and `entrance_court.<T>` (NEEDLE's court 158.4 long, 29.8 wide), S10 the Site's own ground
+  east to NEEDLE's fin (P:Charcoal Concrete where the district plate is Asphalt: `F:Road` isn't a Kit finish). The written
+  SeoulPlanSite.luau: 7,338 parts, 0 blocking (220 pass), no holes, fixed point; diff UNEXPLAINED 0. Stage A's parity tests
+  and held inputs read the Python page fixture (tests/fixtures/stage_a). Waits on: the usage reset and gust-sky's writer
+  turn, then code_quality and land.sh (regenerated page: the director), a TestPlace2 look (the director shows the user
+  NEEDLE's court and the Concrete east ground), and a MOONLIGHT turn.
+- **Held until after the reset:** PR2 (b5r-62-pr2 3b28f45c2: the lowered rig portal and seoul-towers' stone_spec oracle
+  re-derived from the Python and the towerfix2 page; rerun land.sh, main moved); then P14b (`docs/detail-notes/62/
+  b5-paused/p14b.md`; `ElementWriter::new` removal now possible), PR1, PR3, ST1, ST2, ST10, RF per rust-production-stadium.md.
+- **Open:** rust-site.md is behind (29 kinds, the apron, ground.rs, plates_east, the held page); S8a's Lowest pin still
+  compares Stage A; lawn/strips.rs `keep_out` recomputes the footprints' convex parts (view.solid_parts holds them). The
+  "337/181/121 paving in the halls" figures aren't in docs/reviews/64-towers-review.md (its hall row is "no Site part under
+  a hall slab"); the build has 0 Site parts in any hall. b6 fixes NEEDLE's gradeParts to cover its hall (0.5 at x 1977).
+- **Next pass:** the SKY GATE step's skin fold or seam and the deck crease zones; P5 (beam 002's 1.267 against BEAM_GAP)
+  in the check that measures it; towerkit's face_query.json re-derived from pages; the rest of Below; Gallery B's corridor
+  port difference (pinned in seoul-below's sweep test); seoul-below tests/paging.rs still reads `git show 5f404cdc9`; Luau
+  never applies a Models row's levelOfDetail; seoul-core's assembler should assert a parent Models row comes earlier (b6);
+  seoul-facades' private row-to-plandiff copy to `seoul_core::diff_parts` (b6).
 
 ## The area
 
