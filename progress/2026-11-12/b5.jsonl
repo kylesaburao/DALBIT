@@ -34,3 +34,4 @@
 {"id":"b5:63","writer":"b5","seq":63,"t":"2026-11-12T01:15:20.615Z","task":"b5:brief62-roof-p10","kind":"done","result":"pass","sha":"ebfd0a9b7"}
 {"id":"b5:64","writer":"b5","seq":64,"t":"2026-11-12T01:15:40.295Z","task":"b5:brief62-roof-p9","kind":"done","result":"pass","sha":"dd16920ff"}
 {"id":"b5:65","writer":"b5","seq":65,"t":"2026-11-12T01:17:47.896Z","task":"b5:brief62-roof-p11","kind":"done","result":"pass","sha":"37e5355ca"}
+{"id":"b5:66","writer":"b5","seq":66,"t":"2026-11-12T01:21:34.559Z","task":"b5:brief62-finishes","kind":"step","stage":"kit-context-read","n":1,"total":4}
