@@ -3,10 +3,11 @@
 //! constant; the functions fill a pattern's fields the way its `%` format does. The shared attributes (ShowDomain,
 //! ShowSample) and the venue are `seoul_core::rows::names`'.
 
-/// A house id's prefix (`HOUSE`, `seoul_production_rig.py:121`).
-pub const HOUSE: &str = "house";
-/// An id's separator (`ID_SEP`, `seoul_production_rig.py:120`).
-pub const ID_SEP: &str = ".";
+use seoul_core::rows::house::chunk_name;
+
+/// A house id's prefix and an id's separator (`HOUSE`, `ID_SEP`, `seoul_production_rig.py:120-121`): the show runs'
+/// names, one home.
+pub use seoul_core::consts::show_runs::{HOUSE, ID_SEP};
 
 /// The sourceId and fixture-id patterns' fixed parts.
 pub mod source {
@@ -85,8 +86,6 @@ pub mod model {
     pub const RING_LINES: &str = "RingLines";
     /// `CHUNK_LASER_POSTS` (`seoul_production_rig.py:229`).
     pub const LASER_POSTS: &str = "LaserPosts";
-    /// A chunk past the first's separator (`CHUNK_SEP`, `seoul_production_rig.py:231`): `<stem>_<n>`.
-    pub const CHUNK_SEP: &str = "_";
     /// `COMPOUND_NAME` (`seoul_production_compounds.py:141`): `Compound%02d`.
     pub const COMPOUND: &str = "Compound";
     /// `PLACEMENT` (`seoul_production_compounds.py:143`): a compound part's PlacementGroup, `compound.%02d`.
@@ -157,14 +156,11 @@ pub fn compound_placement(n: u32) -> String {
     format!("{}{ID_SEP}{n:02}", model::COMPOUND_PLACEMENT)
 }
 
-/// A frame chunk's model: the stem for the first, `<stem>_<n>` past it (`n` from 2).
+/// A frame chunk's model: the stem for the first, `<stem>_<n>` past it (`n` from 2; `CHUNK_SEP`,
+/// `seoul_production_rig.py:231`, is the kit writer's, `seoul_core::rows::house::CHUNK_SEP`).
 #[must_use]
-pub fn chunk_model(stem: &str, n: u32) -> String {
-    if n <= 1 {
-        stem.to_owned()
-    } else {
-        format!("{stem}{}{n}", model::CHUNK_SEP)
-    }
+pub fn chunk_model(stem: &str, n: usize) -> String {
+    if n <= 1 { stem.to_owned() } else { chunk_name(stem, n) }
 }
 
 /// A fixture's model path, `Rig/<group>/<BindingKey>`.
