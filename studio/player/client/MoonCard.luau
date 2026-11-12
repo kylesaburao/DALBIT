@@ -10,7 +10,8 @@
 --     at the picture's top left when opts.isNew, the name (ITEM tier, one line) under it, then the price (VALUE at Rest)
 --     at the left and the mark (TAG) at the right. A RingWidth ring round it, CornerRadius corners, the Led focus ring
 --     (HudChips.focus).
---   MoonCard.tile(parent?, opts) -> Card   STORE's tile, TileHeight tall: the icon square (TileIcon) at the left
+--   MoonCard.tile(parent?, opts) -> Card   STORE's tile, TileHeight tall (opts.height: a compact item tile's
+--     CompactCardHeight): the icon square (TileIcon) at the left, centred down it
 --     (`card.picture`; an ImageLabel of opts.image when given, else HudIcons' opts.glyph, else empty: the upload is
 --     pending), then the name with its NEW pill (HudChips.tag, NewPillIndexPaddingX) over the price and the mark.
 --   opts: name, price?, mark?, isNew?, keep? (a HudText.Keep reason for the name), V (Kit.MoonPanel by name),
@@ -55,6 +56,7 @@ export type Options = {
 	onHover: ((on: boolean) -> ())?,
 	image: string?,
 	glyph: string?,
+	height: number?,
 }
 
 export type Card = {
@@ -282,9 +284,10 @@ end
 function MoonCard.tile(parent: Instance?, opts: Options): Card
 	local V, D = opts.V, display()
 	local t, rows = MoonParts.tileRows(D, V), MoonParts.cardRows(D, V)
-	local root, ring = button(V.TileHeight)
+	local root, ring = button(if opts.height ~= nil then opts.height else V.TileHeight)
 	local picture = slot(root)
-	picture.Position = UDim2.fromOffset(t.inset, t.inset)
+	picture.AnchorPoint = Vector2.new(0, 0.5)
+	picture.Position = UDim2.new(0, t.inset, 0.5, 0)
 	picture.Size = UDim2.fromOffset(t.icon, t.icon)
 	icon(picture, opts)
 	local left = t.inset + t.icon + t.gap
