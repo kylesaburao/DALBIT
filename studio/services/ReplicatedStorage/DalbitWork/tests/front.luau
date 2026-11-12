@@ -168,6 +168,16 @@ test("front offers need the chip's verb, a guest waiting and a place", function(
 	eq(#FrontRules.offers(s), 0, "no place, no prompt")
 end)
 
+test("only a chip with a front prompt needs a post stand: a DJ chip's DECKS warned of a missing stand it never uses", function()
+	local Verb = WorkNames.Verb
+	eq(FrontRules.fronts({ [Verb.Decks] = true }), false, "the DJ's DECKS is no front prompt")
+	eq(FrontRules.fronts({}), false, "no verbs, no stand")
+	for _, offer in { Offer.TakeCoat, Offer.ReturnCoat, Offer.WaveIn, Offer.HoldBack, Offer.Welcome, Offer.SeatVip, Offer.PourTower } do
+		eq(FrontRules.fronts({ [offer] = true, [Verb.Decks] = true }), true, offer .. " is a front prompt")
+	end
+	eq(FrontRules.fronts({ [Offer.PourTower] = false }), false, "a verb set false is not the chip's")
+end)
+
 test("only a NEXT that played pays the DJ: a SKIP paying would pay a track the DJ never queued", function()
 	local C = WorkNames.DeckChange
 	eq(JobRules.djPays(C.Next), true)

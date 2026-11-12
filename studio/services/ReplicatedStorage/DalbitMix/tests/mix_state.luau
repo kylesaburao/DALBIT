@@ -165,6 +165,34 @@ test("a well-formed press, load, tempo, channel, crossfader, invite and plain re
 	ok({ verb = Verb.VoteYes, extra = "ignored" })
 end)
 
+test("every verb whose shape carries At is refused without it (a Tempo with no press time is no request)", function()
+	local good: { [string]: unknown } = {
+		[Field.Deck] = MixNames.Deck.A,
+		[Field.Track] = "DjAfterhours",
+		[Field.Value] = 0.01,
+		[Field.Control] = MixNames.Control.Low,
+		[Field.Pad] = 1,
+		[Field.Guest] = 5,
+		[Field.At] = 1,
+	}
+	local timed = 0
+	for verb, shape in MixState.Shape do
+		if table.find(shape, Field.At) ~= nil then
+			timed += 1
+			local raw: { [string]: unknown } = { [Field.Verb] = verb }
+			for _, f in shape do
+				raw[f] = good[f]
+			end
+			local req = MixState.parseRequest(raw)
+			expect(req ~= nil, verb .. " parses with every field")
+			raw[Field.At] = nil
+			local none, why = MixState.parseRequest(raw)
+			expect(none == nil and why == Reject.Value, verb .. " without At: " .. tostring(why))
+		end
+	end
+	expect(timed > 0 and table.find(MixState.Shape[Verb.Tempo], Field.At) ~= nil, "Tempo carries At")
+end)
+
 test(
 	"a request with an unknown verb, wrong deck, wrong control, bad track or bad guest is refused with its reason (the remote trusts nothing)",
 	function()
