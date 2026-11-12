@@ -9,9 +9,9 @@
 --                                    onTab(name) on a tap on a tab not shown
 --   panel.setTabs(tabs)              the track anew for these tabs (a registration changed them); nothing when they are
 --                                    the ones shown
---   panel.drawHeader(state, always)  the header from the state (MoonHudState): MOON and the figure (MoonLayout.figure;
+--   panel.drawHeader(state, always)  the header from the state (MoonHudState): the balance (MoonLayout.figure;
 --                                    the compact figure size while compact) or PROFILE UNAVAILABLE in its place, the
---                                    warn icon with SAVING OFF at the right end while saving is off (MoonRules.header),
+--                                    SAVING OFF tag at the right end while saving is off (MoonRules.header),
 --                                    the tab track (MoonRules.track; the tab shown written to state.shown): the profile
 --                                    tabs unavailable (Disabled words, no input) until a State arrives, the shown one
 --                                    chosen, each tab's box visible while shown
@@ -44,9 +44,10 @@
 -- top and bottom and inside the header's, the edge line's and the body's sides; compact, the header's gaps, the tab
 -- track's padding, gaps and line and the tabs' padding tighten as the phone and Tablet boards draw them
 -- (MoonLayout.trackSpacing; the track is made anew for the mode). The header is HeaderHeight tall (compact
--- CompactHeaderHeight, with one RowGap and no edge line under it): MOON (Title tier) and the figure
--- (Figure tier) SectionGap apart on one baseline (the Title words lifted by MoonRules.baselineLift), then HeaderGap, then
--- the tab track (MoonLook.track at TargetHeight) in its region (TrackRegion); SAVING OFF stands at its right end.
+-- CompactHeaderHeight, with one RowGap and no edge line under it): the balance (Figure tier: the coin, then the figure;
+-- no MOON word, the boards' header), then HeaderGap, then the tab track (MoonLook.track at TargetHeight) in its region
+-- (TrackRegion), both on the header's centre line; SAVING OFF, the small Tag (HudChips.tag with the warn icon), stands
+-- at its right end.
 -- Compact, the header's regions are MoonLayout.headerFit's across the panel's width (board-check R3-1): SAVING OFF in
 -- its own slot at the right end, its words where they fit, else its warn icon alone; the track's region all the width
 -- left (item 188.1), the track inside its clip (TrackScroll), so however wide the drawn track is it never reaches SAVING
@@ -73,7 +74,6 @@ local EdgeSlot = require("./EdgeSlot")
 local HudChips = require("./HudChips")
 local HudIcons = require("./HudIcons")
 local HudLines = require("./HudLines")
-local HudNames = require("./HudNames")
 local HudText = require("./HudText")
 local HudTracks = require("./HudTracks")
 local HudViewport = require("./HudViewport")
@@ -116,7 +116,7 @@ export type Panel = {
 	setPad: (on: boolean) -> (),
 }
 
--- the header's words: MOON, the figure, PROFILE UNAVAILABLE, SAVING OFF and the frames they stand in
+-- the header's words: the figure, PROFILE UNAVAILABLE, SAVING OFF and the frames they stand in
 type Header = {
 	root: Frame,
 	left: Frame,
@@ -125,15 +125,12 @@ type Header = {
 	clip: ScrollingFrame,
 	words: Frame,
 	caps: { GuiObject },
-	label: TextLabel,
 	figure: TextLabel,
 	unavailable: TextLabel,
 	saving: Frame,
 	savingIcon: GuiObject,
 	savingWords: TextLabel,
 	across: UIListLayout,
-	wordsList: UIListLayout,
-	lifts: { UIPadding },
 }
 
 local GUI = MoonNames.Gui
@@ -172,16 +169,6 @@ local function clear(name: string, size: UDim2, auto: Enum.AutomaticSize): Frame
 	return f
 end
 
--- a Title word bottom-aligned on the figure's baseline: its lift is a UIPadding the layout sets per figure size
-local function titleWord(look: Look, parent: Frame, order: number, strength: MoonType.Strength?): (TextLabel, UIPadding)
-	local t = look.text(nil, TIER.Title, "", { strength = strength })
-	t.LayoutOrder = order
-	local lift = Instance.new("UIPadding")
-	lift.Parent = t
-	t.Parent = parent
-	return t, lift
-end
-
 local function makeHeader(V: any, look: Look, frame: Frame): Header
 	local root = clear(GUI.Header, UDim2.new(1, 0, 0, V.HeaderHeight), Enum.AutomaticSize.None)
 	look.padTwo(root, look.panelPad, true)
@@ -192,8 +179,8 @@ local function makeHeader(V: any, look: Look, frame: Frame): Header
 	left.Parent = root
 	local words = clear(GUI.HeaderWords, UDim2.fromScale(0, 1), AUTO_X)
 	words.LayoutOrder = 1
-	local wordsList = look.list(words, look.sectionGap, true)
-	wordsList.VerticalAlignment = Enum.VerticalAlignment.Bottom
+	-- the figure, or PROFILE UNAVAILABLE in its place (one shows at a time)
+	look.list(words, 0, true).VerticalAlignment = Enum.VerticalAlignment.Center
 	words.Parent = left
 	-- the tab track's row: LB, the track, RB (the caps shown on a gamepad)
 	local tabRow = clear(GUI.TabRow, UDim2.fromScale(0, 1), AUTO_X)
@@ -224,23 +211,22 @@ local function makeHeader(V: any, look: Look, frame: Frame): Header
 	clip.Visible = false
 	clip.Parent = region
 	tabRow.Parent = left
-	local label, liftLabel = titleWord(look, words, 1, nil)
 	local figure = look.text(nil, TIER.Figure, "")
-	figure.LayoutOrder = 2
+	figure.LayoutOrder = 1
 	figure.Parent = words
 	-- PROFILE UNAVAILABLE stands in the figure's place, so the header keeps its height when State arrives
-	local unavailable, liftUnavailable = titleWord(look, words, 3, STRENGTH.Dim)
-	-- SAVING OFF at the right end: the warn icon and its words, RowGap apart
+	local unavailable = look.text(nil, TIER.Title, "", { strength = STRENGTH.Dim })
+	unavailable.LayoutOrder = 2
+	unavailable.Parent = words
+	-- SAVING OFF at the right end: the boards' small Tag, the warn icon before its words (PhoneStats, PhoneGoals)
 	local saving = clear(GUI.SavingOff, UDim2.fromScale(0, 1), AUTO_X)
 	saving.AnchorPoint = Vector2.new(1, 0)
 	saving.Position = UDim2.fromScale(1, 0)
 	saving.Visible = false
-	look.list(saving, look.rowGap, true).VerticalAlignment = Enum.VerticalAlignment.Center
-	local savingIcon = HudIcons.new(saving, HudIcons.Name.warn, { size = HudNames.IconSize.M })
-	savingIcon.LayoutOrder = 1
-	local savingWords = look.text(nil, TIER.Title, V.SavingOff)
-	savingWords.LayoutOrder = 2
-	savingWords.Parent = saving
+	look.list(saving, 0, true).VerticalAlignment = Enum.VerticalAlignment.Center
+	local tag = HudChips.tag(saving, V.SavingOff, { icon = HudIcons.Name.warn })
+	local savingIcon: GuiObject = assert(tag.icon, "MoonPanel: SAVING OFF's tag drew no icon")
+	local savingWords = tag.label
 	saving.Parent = root
 	return {
 		root = root,
@@ -250,15 +236,12 @@ local function makeHeader(V: any, look: Look, frame: Frame): Header
 		clip = clip,
 		words = words,
 		caps = caps,
-		label = label,
 		figure = figure,
 		unavailable = unavailable,
 		saving = saving,
 		savingIcon = savingIcon,
 		savingWords = savingWords,
 		across = across,
-		wordsList = wordsList,
-		lifts = { liftLabel, liftUnavailable },
 	}
 end
 
@@ -498,7 +481,7 @@ function MoonPanel.new(
 
 	-- the padding and gaps for the mode (the phone and Tablet boards' tighter frame, CompactChrome: CompactPadding
 	-- inside the RingWidth edge at the top and bottom and inside its rows' sides, the header CompactHeaderHeight, one
-	-- RowGap and no edge line under it, CompactHeaderGap before the track, RowGap between MOON and the figure, the track
+	-- RowGap and no edge line under it, CompactHeaderGap before the track, the track
 	-- made anew with the mode's spacing), set again only when the mode changes; the caller draws the header after
 	local function space(mode: MoonLayout.Mode)
 		if spacedFor == mode then
@@ -524,25 +507,18 @@ function MoonPanel.new(
 			end
 		end
 		header.across.Padding = UDim.new(0, if compact then V.CompactHeaderGap else V.HeaderGap)
-		header.wordsList.Padding = UDim.new(0, if compact then look.rowGap else look.sectionGap)
 		remake(MoonLayout.trackSpacing(mode, V, D))
 	end
 
-	-- MOON and the figure (or PROFILE UNAVAILABLE), on the figure's baseline at the mode's figure size
+	-- the balance (or PROFILE UNAVAILABLE) at the mode's figure size, on the tab track's centre line
 	local function drawWords(state: State)
 		local h = MoonRules.header(state.view, V)
 		local compact = state.mode == MODE.Compact
-		local figureSize = if compact then V.CompactFigureSize else V.TitleTextSize
 		HudText.scale(header.figure, if compact then MoonType.figureScale(D, V) else 1)
-		local lift = UDim.new(0, MoonRules.baselineLift(D.HudFontDescent, figureSize, V.LabelTextSize))
-		for _, liftPad in header.lifts do
-			liftPad.PaddingBottom = lift
-		end
-		HudText.text(header.label, h.label)
 		header.figure.Visible = state.view ~= nil
 		header.unavailable.Visible = h.unavailable ~= nil
 		if state.view ~= nil then
-			-- the balance, a MOON amount: the coin and the figure, or the figure alone (MOON is the header's label)
+			-- the balance, a MOON amount: the coin, then the figure (no MOON word: the boards' header)
 			local figure = MoonLayout.figure(state.view.balance, V)
 			Amount.into(header.figure, AmountRules.amount(figure, figure), MoonType.look(TIER.Figure))
 		end
@@ -614,8 +590,9 @@ function MoonPanel.new(
 		end
 		local saving: MoonLayout.SavingParts? = nil
 		if header.saving.Visible then
-			local icon = header.savingIcon.AbsoluteSize.X
-			saving = { icon = icon, words = widthOf(V.SavingOff, header.savingWords), gap = look.rowGap }
+			-- the tag with its icon alone, then TightGap and its words
+			local icon = header.savingIcon.AbsoluteSize.X + 2 * D.TagPaddingX
+			saving = { icon = icon, words = widthOf(V.SavingOff, header.savingWords), gap = D.TightGap }
 		end
 		local fit = MoonLayout.headerFit({
 			room = w - 2 * pad,
@@ -636,7 +613,7 @@ function MoonPanel.new(
 		setClip(fit.track)
 	end
 
-	-- the header's own width across, in the panel's px (MOON, the figure, the track; SAVING OFF while it shows)
+	-- the header's own width across, in the panel's px (the balance, the track; SAVING OFF while it shows)
 	local function headerWidth(px: number): number
 		local w = header.left.AbsoluteSize.X / px
 		if header.saving.Visible then

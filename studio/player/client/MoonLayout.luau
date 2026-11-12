@@ -42,8 +42,8 @@
 --   MoonLayout.tabSize(sizing, content, headerW, room, V) -> (w, h)   the wide panel's size in reference px for a tab
 --                                             of that sizing: Full the room's width and height; Pane the room's width
 --                                             and the content's height; Content MoonContentRules.panelWidth's (the
---                                             widest of HeaderMinWidth, the header's own width (headerW: MOON, the
---                                             figure and the tab track) and the content's), by the content's height;
+--                                             widest of HeaderMinWidth, the header's own width (headerW: the
+--                                             balance and the tab track) and the content's), by the content's height;
 --                                             never past the room (`room`: the panel's width and full height;
 --                                             `content`: the tab's measured size). A content tab's columns are
 --                                             MoonContentRules'
@@ -56,7 +56,7 @@
 --                                             between tabs and the padding and line inside its ends
 --   MoonLayout.Saving.<s>                     Words, Icon: how SAVING OFF shows in the header
 --   MoonLayout.headerFit(parts) -> HeaderFit  the compact header's regions across `room` (the panel's width inside its
---                                             padding): MOON and the figure (`words`) first, SAVING OFF (while
+--                                             padding): the balance (`words`) first, SAVING OFF (while
 --                                             `saving` is given) in its own slot at the right end, its words where they
 --                                             fit, else its warn icon alone, and the tab track's region all that is left,
 --                                             `gap` apart (item 188.1: the track never reaches SAVING OFF's slot); the
