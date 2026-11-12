@@ -539,7 +539,7 @@ end
 local VIEW_TEXTS = { estimate(T.OnTable, HEADING_PX), estimate(T.OnShow, HEADING_PX) }
 
 -- the views' track as MoonPaneChrome stands it (MoonItemPaneRules.views): inside the preview, TrackPadding in, its
--- options' words fitting their pills
+-- options' words fitting their pills, the item's scene framed above it
 local function viewsFit(body: MoonItemPaneRules.Rect, what: string): MoonItemPaneRules.Views
 	local f = MoonItemPaneRules.views(body.width, body.height, VIEW_TEXTS, D, T)
 	local x = f.box
@@ -560,6 +560,10 @@ local function viewsFit(body: MoonItemPaneRules.Rect, what: string): MoonItemPan
 	for _, t in VIEW_TEXTS do
 		check(t + 2 * f.padX <= x.width + 1e-6, what .. ": a view's words outgrow the track")
 	end
+	-- the item's scene ends TrackPadding above the track's top and keeps some of the preview (item 188.2)
+	local scene = body.height - f.clear
+	check(math.abs(scene + D.TrackPadding - x.y) < 1e-6, what .. ": the scene's foot isn't TrackPadding over the track")
+	check(scene > 0, what .. ": the views' track leaves the item no room")
 	return f
 end
 
@@ -757,7 +761,8 @@ test(
 	end
 )
 
--- item 188.2: the views' track fits its column or stacks, at any preview width, and stands over the item
+-- item 188.2: the views' track fits its column or stacks, at any preview width, and stands over the item; the item's
+-- scene is framed above it (the band `clear` at the preview's foot)
 test("the views' track fits any preview: across, then tighter, then stacked; on the preview's Overlay layer", function()
 	local seen: { [string]: boolean } = {}
 	local height = MoonItemPaneRules.blocks(Layout.Compact, 555, PX, D, T).body.height
