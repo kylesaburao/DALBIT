@@ -2,7 +2,8 @@
 //!
 //! GUST draws its leaning blades in two ranges on each main face, either side of the core (`study::gust::tier`). The
 //! blades are read as built: those of one facade element (a block's face and tier) left and right of the face's
-//! middle are a range each. A range's sill runs the blades' whole reach along the face, stands on the tier's foot
+//! middle are a range each. A range's sill runs the reach of the blades' lean along the face (their long axes' ends,
+//! which stay inside the range, clear of its piers and jambs), stands on the tier's foot
 //! (the blades' own foot) [`SILL_H`] high, and is as deep as the recess less [`SILL_INSET`] at its front and back: the
 //! recess's depth is twice the blades' distance out from the glass plane, where the study centres them.
 
@@ -27,7 +28,7 @@ const SILL_INSET: f64 = 0.75;
 struct Blade {
     /// Its centre along the glass edge from the edge's first point.
     u: f64,
-    /// Half its reach along the edge.
+    /// Half its long axis's reach along the edge.
     reach: f64,
     /// Its foot: its long axis's low end.
     foot: f64,
@@ -74,9 +75,7 @@ pub fn sills(sink: &mut Sink<'_>) {
                     .unwrap_or(1);
                 Blade {
                     u: dot(d, e),
-                    reach: (0..blade.size.len())
-                        .map(|i| dot(blade.axes[i], e).abs() * blade.size[i] / HALF)
-                        .sum(),
+                    reach: dot(blade.axes[long], e).abs() * blade.size[long] / HALF,
                     foot: blade.centre[1] - dot(blade.axes[long], UP).abs() * blade.size[long] / HALF,
                     off: dot(d, normal),
                 }

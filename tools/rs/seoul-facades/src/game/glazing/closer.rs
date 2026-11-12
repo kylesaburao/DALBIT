@@ -4,10 +4,10 @@
 //!
 //! Per joint (two course glass prisms, one's top the other's foot) and face, the step is the strip under the upper
 //! glass's edge, from the lower glass's back face in to the upper glass plane. Whether it is open is computed, not
-//! assumed: points along the strip's middle, [`PROBE`] above and below the joint, are tried against every fixed row
-//! ([`crate::game::DetailInputs::fixed`], each read by its box), and the strip is open where neither point is inside
-//! a row. A closer is one steel plate [`CLOSER_T`] thick under the joint's level over each open run, its ends found
-//! to [`RESOLVE`]:
+//! assumed: points along the strip's front, middle and rear, [`PROBE`] above and below the joint, are tried against
+//! every fixed row ([`crate::game::DetailInputs::fixed`], each read by its box), and the strip is open where none is
+//! inside a row. A closer is one steel plate [`CLOSER_T`] thick under the joint's level over each open run, its ends
+//! found to [`RESOLVE`] and then [`END_SETS`] coplanar sets short, so an end lies in no plane of what parts the runs:
 //!
 //! - on a main face, runs parted by no more than a pier ([`bridge`]) are one closer, passing under the pier that
 //!   stands on the step there;
@@ -39,6 +39,11 @@ const STEP: f64 = 2.0;
 const RESOLVE: f64 = 0.05;
 /// A closer's thickness, studs.
 const CLOSER_T: f64 = 0.3;
+/// A closer's ends short of its run's, in coplanar sets.
+const END_SETS: f64 = 2.0;
+/// The probes' places across the strip's depth, as shares of it: just inside its front, its middle and just inside its
+/// rear, so a row that stands on any of the strip's depth parts the run.
+const ACROSS: [f64; 3] = [0.02, 0.5, 0.98];
 /// The shortest run that takes a closer, studs.
 const MIN_RUN: f64 = 1.0;
 
@@ -196,16 +201,18 @@ fn joint(sink: &mut Sink<'_>, lo: &Slice, hi: &Slice, covers: &[Cover], bridge: 
             out: place.vector([-inward[0], 0.0, -inward[1]]),
         };
         let middle = -(front + deep / HALF);
-        let probe = |u: f64, y: f64| basis.origin + basis.along * u + basis.up * y + basis.out * middle;
-        let centre = probe((from + to) / HALF, 0.0);
+        let probe = |u: f64, y: f64, across: f64| {
+            basis.origin + basis.along * u + basis.up * y - basis.out * (front + deep * across)
+        };
+        let centre = probe((from + to) / HALF, 0.0, 1.0 / HALF);
         let near: Vec<&Cover> = covers
             .iter()
-            .filter(|c| c.near(centre, (to - from) / HALF + PROBE))
+            .filter(|c| c.near(centre, (to - from) / HALF + PROBE + deep))
             .collect();
         let covered = |u: f64| {
             [PROBE, -PROBE]
                 .iter()
-                .any(|y| near.iter().any(|c| c.holds(probe(u, *y))))
+                .any(|y| ACROSS.iter().any(|a| near.iter().any(|c| c.holds(probe(u, *y, *a)))))
         };
         let face = u32::try_from(i + 1).unwrap_or(u32::MAX);
         let slot = Slot {
@@ -221,6 +228,7 @@ fn joint(sink: &mut Sink<'_>, lo: &Slice, hi: &Slice, covers: &[Cover], bridge: 
             bridge
         };
         for [u0, u1] in open_runs(from, to, join, &covered) {
+            let (u0, u1) = (u0 + END_SETS * set, u1 - END_SETS * set);
             if u1 - u0 < MIN_RUN {
                 continue;
             }
