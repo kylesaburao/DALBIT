@@ -17,6 +17,7 @@
 --   MoonShopTab.render(b, draw)          tab box b drawn from draw.state (b already cleared)
 --   MoonShopTab.lanes(b, draw, list, place)   the lanes for MoonShopRules sections `list` (OWNED's too), place a
 --                                        MoonShopRules.Place (the pane's price and gift rows show in SHOP only)
+--   MoonShopTab.specOf(key) -> MoonPreviewRules.Spec   a catalogue item's preview spec (STORE's VIP pieces read it)
 -- The tab box's height: the panel gives a full-height tab a box of fixed height (MoonTabs' "Full" sizing); a box that
 -- sizes to its content (the panel before that sizing) gets PanelHeightFull less the header and the panel's padding,
 -- with a warning once.
@@ -109,6 +110,7 @@ end
 local function specOf(key: string): MoonPreviewRules.Spec
 	return MoonPreviewRules.spec({ key = key, source = MoonPreviewRules.Source.Item }, Catalogue, KINDS)
 end
+MoonShopTab.specOf = specOf
 
 local function paneItemOf(c: Card, draw: Draw, place: MoonShopRules.Place): MoonPaneRules.PaneItem
 	local entry = Catalogue.Items[c.key]

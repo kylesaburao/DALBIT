@@ -2,8 +2,9 @@
 -- The MOON panel's item pane (brief 61 S4; items 109, 110 and 123; the boards Shop, Owned, Inputs, Worst, States A to
 -- S and the Phone* item boards): one pane per panel that SHOP, OWNED and STORE show their picked item in. What each
 -- state shows and how a press, an answer or the clock moves it are MoonPaneRules' (pure); this draws it and wires it:
--- the preview on top (MoonPreview: the item turning, its ON ME / ON SHOW track, NEW, DRAG TO TURN), the item's name with
--- its slot or gift tag, its line, an edge line, the price row, the action rows and GIFT TO. Sizes are px at
+-- the preview on top (MoonPreview: the item turning, its ON ME / ON SHOW track, NEW, DRAG TO TURN), STORE's pick-one
+-- track (MoonPaneExtras.top), the item's name with its slot or gift tag, its line, an edge line, the price row, the
+-- action rows, STORE's moment rows, free row and queue (MoonPaneExtras.body) and GIFT TO. Sizes are px at
 -- ReferenceHeight under the panel's UIScale; every word a Kit.MoonPanel word on a MoonType tier through MoonLook.text.
 --   MoonPane.new(look, draw, preview?) -> Pane   the panel's pane (MoonHud makes it with the panel's MoonPreview and
 --       hands both on as draw.pane and draw.preview; draw: the panel's MoonLook.Draw; preview nil: the pane makes one on
@@ -11,6 +12,7 @@
 --   MoonPane.of(draw) -> Pane   the pane made for this draw (MoonHud's), made now when there is none (a test's draw)
 --   pane.show(item, into)       the item (MoonPaneRules.PaneItem) drawn into `into` (the pane's lane, or the compact
 --                               item view), filling it; the same item again keeps its preview and its state
+--   pane.act(act)               a press on the shown item's `act` as its button's (STORE's BUY on a moment's row)
 --   pane.detach()               the pane taken out of its frame, kept (a tab's MoonLook.beforeClear calls it)
 --   pane.clear()                no item: the state dropped, the preview and the drawing destroyed
 --   pane.back() -> boolean      B while the pane shows in its tab (MoonPaneRules.back): true when it stepped back (a
@@ -57,6 +59,7 @@ local MoonHudState = require("./MoonHudState")
 local MoonLayout = require("./MoonLayout")
 local MoonLook = require("./MoonLook")
 local MoonNames = require("./MoonNames")
+local MoonPaneExtras = require("./MoonPaneExtras")
 local MoonPaneRules = require("./MoonPaneRules")
 local MoonPaneView = require("./MoonPaneView")
 local MoonPreview = require("./MoonPreview")
@@ -64,6 +67,7 @@ local MoonPreviewRules = require("./MoonPreviewRules")
 local MoonType = require("./MoonType")
 
 export type Pane = MoonPaneRules.Pane & {
+	act: (act: MoonPaneRules.Act) -> (),
 	detach: () -> (),
 	preview: (gui: Instance?) -> MoonPreview.Preview?,
 	focus: () -> GuiObject?,
@@ -198,22 +202,24 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 
 	local redraw: () -> ()
 	local schedule: () -> ()
+	local drawExtras: (d: Drawn, shown: MoonPaneRules.PaneItem) -> ()
 
-	-- a press on one of the pane's buttons: the rules move, the request or hand-off goes out, the pane redraws
-	local function press(b: MoonPaneRules.Button)
+	-- a press on one of the pane's buttons (its act and target): the rules move, the request or hand-off goes out, the
+	-- pane redraws
+	local function press(act: MoonPaneRules.Act, target: number?)
 		local shown = item
 		if shown == nil then
 			return
 		end
-		local effect = MoonPaneRules.press(m, b.act, shown, ctx(), b.target)
+		local effect = MoonPaneRules.press(m, act, shown, ctx(), target)
 		if effect ~= nil and effect.kind == MoonPaneRules.EffectKind.Request and effect.action ~= nil then
 			draw.send(effect.action, effect.a, effect.b, effect.c)
 		elseif effect ~= nil and effect.target ~= nil then
-			local target: MoonPaneRules.Store = if effect.target == MoonPaneRules.Store.Packs
+			local store: MoonPaneRules.Store = if effect.target == MoonPaneRules.Store.Packs
 				then MoonPaneRules.Store.Packs
 				else MoonPaneRules.Store.GiftPass
 			if storeOpener ~= nil then
-				storeOpener(target)
+				storeOpener(store)
 			else
 				say("NoStore", MODULE .. "STORE's hand-off isn't wired yet; STORE opens at its top")
 				if MoonHudState.chooseTab(draw.state, MoonNames.Tab.Store, V.EventsTab) then
@@ -238,7 +244,7 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 					state = if b.lit then STATE.Lit else STATE.Rest,
 					width = buttonWidth(b, V, D),
 					onActivated = function()
-						press(b)
+						press(b.act, b.target)
 					end,
 				})
 				chip.root.LayoutOrder = i
@@ -313,6 +319,10 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 		for _, r in v.rows do
 			rowFrame(body, r)
 		end
+		local extras = MoonPaneExtras.of(shown)
+		if extras ~= nil then
+			MoonPaneExtras.body(look, draw, body, extras)
+		end
 		if v.list ~= nil then
 			giftTo(body, v.list)
 		end
@@ -356,6 +366,44 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 		end
 		local hint = look.text(frame, TIER.Body, V.DragToTurn)
 		hint.AnchorPoint, hint.Position = Vector2.new(0, 1), UDim2.new(0, D.RowGap, 1, -D.RowGap)
+	end
+
+	-- the preview showing `spec` in place of the item's own (a VIP piece picked under it)
+	local function remount(d: Drawn, spec: MoonPreviewRules.Spec)
+		local p, frame = pane.preview(d.root), d.previewFrame
+		if p == nil or frame == nil then
+			return
+		end
+		if d.handle ~= nil then
+			d.handle.destroy()
+		end
+		local handle = p.mount(frame, spec, MoonPreviewRules.Role.Pane)
+		handle.live(true)
+		d.handle = handle
+	end
+
+	-- STORE's pick-one track under the preview (MoonPaneExtras.top): a VIP piece worn on the preview, a photo filter on
+	-- its sample shot
+	drawExtras = function(d: Drawn, shown: MoonPaneRules.PaneItem)
+		local e = MoonPaneExtras.of(shown)
+		if e == nil then
+			return
+		end
+		MoonPaneExtras.top(look, draw, d.root, e, {
+			wear = function(key: string)
+				local specOf = e.specOf
+				if specOf ~= nil then
+					remount(d, specOf(key))
+				else
+					say("NoSpec", MODULE .. "a VIP piece picked without a spec; the preview keeps the pass")
+				end
+			end,
+			filter = function(id: string)
+				if d.handle ~= nil then
+					d.handle.filter(id)
+				end
+			end,
+		})
 	end
 
 	-- the focus target's button; the gamepad's selection follows it while it is inside the pane
@@ -425,11 +473,16 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 			d = { root = root, key = shown.key }
 			drawn = d
 			drawPreview(d :: Drawn, shown)
+			drawExtras(d :: Drawn, shown)
 		end
 		local made = d :: Drawn
 		made.root.Parent = into
 		redraw()
 		schedule()
+	end
+
+	function pane.act(act: MoonPaneRules.Act)
+		press(act, nil)
 	end
 
 	function pane.detach()

@@ -10,10 +10,11 @@
 --   tile dimmed, and the pane says NOT ON SALE YET.
 --   Compact (phone and tablet): the tiles CardColumns across; a tap opens the item full width under BACK (TERTIARY),
 --   as SHOP's compact view does.
---   Under MOMENTS' tiles: the VIP's daily confetti (its line, then FREE, or its status: ECLIPSE ONLY, FULL) and the
---   queue while any moment waits (NEXT and a line per waiting moment). The moment on show reads NOW at MOMENTS'
---   heading. Every Robux spend is the pane's (BUY R$ n, ROBUX roles; a pack's GIFT: GIFT TO, CONFIRM R$ n, then
---   Roblox's prompt).
+--   The pane's STORE extras (MoonStoreRules.extras on PaneItem.extras, drawn by MoonPaneExtras): the VIP set's pieces
+--   under the VIP pass's preview (a pick wears it there: MoonShopTab.specOf), PHOTO EXTRAS' filters, and in a moment's
+--   pane every moment's row (BUY on one picks its tile and presses BUY there), the VIP's daily confetti and NOW and the
+--   queue. The moment on show reads NOW at MOMENTS' heading too. Every Robux spend is the pane's (BUY R$ n, ROBUX
+--   roles; a pack's GIFT: GIFT TO, CONFIRM R$ n, then Roblox's prompt).
 --   MoonStoreTab.render(b, draw)          tab box b drawn from draw.state (b already cleared); B (draw.back) steps
 --                                         back in the pane first, then from a compact open tile to the grid
 --   MoonStoreTab.focusOn(draw, target)    GET MOON and VIEW PASS (target a MoonPaneRules.Store): STORE shown on its
@@ -21,8 +22,7 @@
 --                                         Wide and scrolled to; the panel's wiring passes it to pane.setStore
 -- The requests are the profile server's actions (Kit.Profile.Actions) through draw.send: the pane's BuyRobux, and
 -- FreeMoment from the free row. The tab redraws when the player enters or leaves ECLIPSE (a connection held for the tab
--- box, look.connect). The pane draws no STORE extras yet (PaneItem.extras: the VIP set, the queue): a moment whose
--- status stands in for its price reads NOT ON SALE YET in the pane, with a warning once.
+-- box, look.connect).
 -- The tab box's height: as SHOP's (MoonShopTab's header): the box's own when fixed, else PanelHeightFull less the
 -- header and the panel's padding, with a warning once.
 -- State: per panel (weak keys on its draw) the picked tile, the tile open in compact and a hand-off's scroll. Every
@@ -39,6 +39,7 @@ local SayOnce = require("../DalbitShared/SayOnce")
 local HudChips = require("./HudChips")
 local HudIcons = require("./HudIcons")
 local HudNames = require("./HudNames")
+local PhotoExtrasRules = require("./PhotoExtrasRules")
 local HudText = require("./HudText")
 local MoonCard = require("./MoonCard")
 local MoonHudState = require("./MoonHudState")
@@ -52,6 +53,7 @@ local MoonPreviewRules = require("./MoonPreviewRules")
 local MoonScroll = require("./MoonScroll")
 local MoonScroller = require("./MoonScroller")
 local MoonShopRules = require("./MoonShopRules")
+local MoonShopTab = require("./MoonShopTab")
 local MoonStoreRules = require("./MoonStoreRules")
 local MoonType = require("./MoonType")
 
@@ -68,13 +70,23 @@ local GLYPH = HudIcons.Name
 local CARD = MoonCard.State
 local CLEAR = 1
 local RIGHT = Enum.TextXAlignment.Right
-local REQUEST = Kit.Profile.Actions
 local IN_ECLIPSE = Kit.ClubLife.Client.InClubAttribute
 -- STORE's previews are icons (MoonPreviewRules.spec of a Pass, Pack or Moment), never a catalogue item's lit parts
 local KINDS = MoonShopRules.kinds(Kit, function(): boolean
 	return false
 end)
 local say = SayOnce.new(warn)
+-- PHOTO EXTRAS' filters in their order (Kit.PhotoMode.Filters), the pick-one track under its sample shot
+local FILTERS: { MoonStoreRules.Filter } = {}
+do
+	local orders: { [string]: number } = {}
+	for id, f in Kit.PhotoMode.Filters do
+		orders[id] = f.Order
+	end
+	for _, id in PhotoExtrasRules.ordered(orders) do
+		table.insert(FILTERS, { id = id, word = Kit.PhotoMode.Filters[id].Chip })
+	end
+end
 
 -- what the tab keeps per panel (State in the header)
 type Memo = { picked: string?, open: string?, scroll: string? }
@@ -106,7 +118,7 @@ type Lanes = {
 	groups: { MoonStoreRules.Group },
 	rows: { MoonStoreRules.LaneRow },
 	heights: { number },
-	set: { string },
+	extras: MoonStoreRules.ExtrasContext,
 	pane: MoonPane.Pane,
 	tiles: { [string]: MoonCard.Card },
 	picked: string?,
@@ -130,16 +142,16 @@ local function glyphOf(kind: MoonPaneRules.Kind): string
 	return if kind == KIND.Pass then GLYPH.badge elseif kind == KIND.Pack then GLYPH.moon else GLYPH.sparkle
 end
 
+local buyMoment: (l: Lanes, key: string) -> ()
+
 local function paneItemOf(l: Lanes, t: Tile): MoonPaneRules.PaneItem
 	local V = l.draw.V
 	local spec = MoonPreviewRules.spec({ key = t.key, source = MoonStoreRules.source(t.kind) }, Catalogue, KINDS)
-	if t.kind == KIND.Moment and not t.sale and not t.dim then
-		say(
-			"MomentStatus",
-			MODULE .. "the pane has no status word yet; a FULL or ECLIPSE ONLY moment reads NOT ON SALE YET"
-		)
+	local extras = MoonStoreRules.extras(t, l.s, l.extras, V)
+	extras.specOf = MoonShopTab.specOf
+	extras.buy = function(key: string)
+		buyMoment(l, key)
 	end
-	local extras = MoonStoreRules.extras(t, l.s, l.set, Kit.Store.VipPass)
 	return MoonStoreRules.paneItem(t, V, spec, extras)
 end
 
@@ -212,11 +224,6 @@ local function tileRow(l: Lanes, into: Frame, r: MoonStoreRules.LaneRow)
 	end
 end
 
--- words at a row's right end, centred down it
-local function atRight(label: TextLabel)
-	label.AnchorPoint, label.Position = Vector2.new(1, 0.5), UDim2.fromScale(1, 0.5)
-end
-
 local function atLeft(label: TextLabel)
 	label.AnchorPoint, label.Position = Vector2.new(0, 0.5), UDim2.fromScale(0, 0.5)
 end
@@ -240,33 +247,6 @@ local function heading(l: Lanes, into: Frame, g: MoonStoreRules.Group)
 	holder.Parent = into
 end
 
--- the VIP's daily confetti: its name over FREE ONCE A DAY, then FREE, or the status in its place
-local function freeRow(l: Lanes, into: Frame, free: MoonStoreRules.Free)
-	local draw = l.draw
-	local look, V = draw.look, draw.V
-	local stack = clearFrame()
-	stack.AutomaticSize = Enum.AutomaticSize.XY
-	stack.AnchorPoint, stack.Position = Vector2.new(0, 0.5), UDim2.fromScale(0, 0.5)
-	look.list(stack, 0)
-	look.place(look.text(nil, TIER.Item, V.StoreFreeLine), stack)
-	look.place(look.text(nil, TIER.Value, V.StoreFreeOnce), stack)
-	stack.Parent = into
-	if not free.ready then
-		atRight(look.text(into, TIER.Tag, if free.status ~= nil then free.status else V.StoreFull))
-		return
-	end
-	local chip = HudChips.chip(into, {
-		text = V.StoreFree,
-		kind = HudNames.ChipKind.RowAction,
-		role = HudNames.ButtonRole.Secondary,
-		width = V.MainButtonWidth,
-		onActivated = function()
-			draw.send(REQUEST.FreeMoment)
-		end,
-	})
-	chip.root.AnchorPoint, chip.root.Position = Vector2.new(1, 0.5), UDim2.fromScale(1, 0.5)
-end
-
 local function buildRow(l: Lanes, into: Frame, r: MoonStoreRules.LaneRow)
 	local look, V = l.draw.look, l.draw.V
 	if r.kind == ROW.Tiles then
@@ -275,12 +255,6 @@ local function buildRow(l: Lanes, into: Frame, r: MoonStoreRules.LaneRow)
 		heading(l, into, l.groups[r.group :: number])
 	elseif r.kind == ROW.Notice then
 		atLeft(look.text(into, TIER.Body, V.StoreOffSale))
-	elseif r.kind == ROW.Free and l.s.free ~= nil then
-		freeRow(l, into, l.s.free :: MoonStoreRules.Free)
-	elseif r.kind == ROW.Next then
-		atLeft(look.text(into, TIER.Title, V.StoreNext))
-	elseif r.kind == ROW.Queued and r.words ~= nil then
-		atLeft(look.text(into, TIER.Body, r.words :: string))
 	end
 end
 
@@ -288,12 +262,7 @@ end
 local function tileLane(l: Lanes, laneFrame: Frame): MoonScroller.Scroller
 	local V, D = l.draw.V, l.draw.D
 	local columns = if l.compact then V.CardColumns else V.TileColumns
-	l.rows = MoonStoreRules.lane(
-		l.s,
-		l.groups,
-		columns,
-		{ line = D.LabelHeight, tile = V.TileHeight, free = D.TargetHeight }
-	)
+	l.rows = MoonStoreRules.lane(l.s, l.groups, columns, { line = D.LabelHeight, tile = V.TileHeight })
 	local rows: { MoonScroller.Row } = {}
 	l.heights = {}
 	for _, r in l.rows do
@@ -407,6 +376,22 @@ local function compactView(l: Lanes, b: Frame, root: Frame)
 	end
 end
 
+-- BUY on a moment's row in a moment's pane: its tile picked (compact: opened), then BUY pressed there
+buyMoment = function(l: Lanes, key: string)
+	local t = MoonStoreRules.find(l.s, key)
+	if t == nil then
+		say("NoMoment", MODULE .. "a moment's row names no tile; nothing bought")
+		return
+	end
+	if l.compact then
+		l.memo.open = key
+		l.draw.render()
+	else
+		pick(l, t)
+	end
+	l.pane.act(MoonPaneRules.Act.Buy)
+end
+
 -- the tab redraws when the player enters or leaves ECLIPSE, while it is the tab shown
 local function watchEclipse(b: Frame, draw: Draw)
 	draw.look.connect(
@@ -438,7 +423,12 @@ function MoonStoreTab.render(b: Frame, draw: Draw)
 		groups = MoonStoreRules.groups(s, V),
 		rows = {},
 		heights = {},
-		set = if catalogue ~= nil then MoonStoreRules.vipSet(catalogue, Catalogue.Sale.Vip) else {},
+		extras = {
+			set = if catalogue ~= nil then MoonStoreRules.vipItems(catalogue, Catalogue.Sale.Vip) else {},
+			vipPass = Kit.Store.VipPass,
+			photoPass = Kit.PhotoMode.PassKey,
+			filters = FILTERS,
+		},
 		pane = MoonPane.of(draw),
 		tiles = {},
 		picked = memo.picked,

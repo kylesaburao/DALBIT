@@ -12,14 +12,13 @@
 --       moments: a Tile per moment; while the server's queue is full its mark is FULL, and a moment in order.eclipse
 --         reads ECLIPSE ONLY outside ECLIPSE: either status stands in for the price on the tile (the pane shows it) and
 --         the moment can't be bought from the tile's pane
---       now: the name of the moment on show (State's moments.now is its kind), nil with none; next: the queued
---         moments as "NAME BUYER" (StoreMomentFormat); free: the VIP's daily confetti while unused (FREE when the
---         player is in ECLIPSE and the queue has room, else its status); offSale: no product has an id yet (StoreToday)
+--       now: the name of the moment on show (State's moments.now is its kind), nil with none; queue: the waiting
+--         moments, each its name and its buyer's; free: the VIP's daily confetti while unused (FREE when the player is
+--         in ECLIPSE and the queue has room, else its status); offSale: no product has an id yet (StoreToday)
 --   MoonStoreRules.groups(s, T) -> { Group }   PASSES (tag YOURS FOR GOOD), MOON PACKS (FOR YOU OR SOMEONE HERE) and
 --       MOMENTS (NOW and the moment on show at the right while one is)
 --   MoonStoreRules.lane(s, groups, columns, H) -> { LaneRow }   the tile lane's rows top to bottom: the off-sale notice
---       (offSale), each group's heading then its tiles `columns` across; after MOMENTS' tiles the free row (free) and,
---       while any moment waits, the queue (NEXT, then a line per waiting moment)
+--       (offSale), then each group's heading and its tiles `columns` across (the free row and the queue are the pane's)
 --   MoonStoreRules.tileRow(rows, key) -> number?   the lane row holding tile `key` (a STORE hand-off's scroll)
 --   MoonStoreRules.find(s, key?) -> Tile?   the tile `key` in any group (nil: none)
 --   MoonStoreRules.targetKey(target, S) -> string   the tile a STORE hand-off opens on (MoonPaneRules.Store): GET MOON
@@ -27,13 +26,18 @@
 --   MoonStoreRules.source(kind) -> MoonPreviewRules.Source   the preview source of a tile's kind
 --   MoonStoreRules.paneItem(tile, T, spec, extras) -> MoonPaneRules.PaneItem   a tile as the pane shows it: its kind's
 --       word as the tag, its Line, its R$ price (none once a pass is held), BUY a Robux spend, GIFT on a pack
---   MoonStoreRules.extras(tile, s, set, vipPass) -> Extras   the pane's STORE extras (plan section 5.5): the VIP set's
---       slot words (`set`, vipSet's) on the VIP pass (Kit.Store.VipPass), the queue and the free row on a moment
---   MoonStoreRules.vipSet(cat, vipSale) -> { string }   the VIP set's slots, in the catalogue's slot order
+--   MoonStoreRules.extras(tile, s, ctx, T) -> Extras   the pane's STORE extras (plan section 5.5; States L and M, Store): the
+--       VIP set's pieces (ctx.set, vipItems') on the VIP pass (ctx.vipPass), PHOTO EXTRAS' filters (ctx.filters) on its
+--       pass (ctx.photoPass), and on a moment every moment's row (momentRows), the free row and NOW and the queue
+--   MoonStoreRules.momentRows(s, T) -> { MomentRow }   each moment in MomentOrder: its name, its R$ price, and the
+--       status at the right edge where BUY would be (FULL, ECLIPSE ONLY, NOT ON SALE YET), nil while it is on sale
+--   MoonStoreRules.vipItems(cat, vipSale) -> { VipPiece }   the VIP set's pieces in the catalogue's slot order:
+--       each slot with its item's key
 --   MoonStoreRules.shopStore(store, sale) -> MoonRules.Store   what SHOP and OWNED read of the store: store Kit.Store,
 --       sale Catalogue.Sale
 --   MoonStoreRules.orderOf(store) -> Order    Kit.Store's PackOrder, MomentOrder and EclipseMoments
--- Types: Tile, Free, Sections, Group, RowKind, LaneRow, Heights, Extras, Order, Entry, Config.
+-- Types: Tile, Free, Queued, Sections, Group, RowKind, LaneRow, Heights, MomentRow, VipPiece, Filter, ExtrasContext,
+-- Extras, Order, Entry, Config.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonStoreRules. Mirror of studio/player/client/MoonStoreRules.luau in
 -- the project folder.
 local MoonPaneRules = require("./MoonPaneRules")
@@ -61,23 +65,44 @@ export type Tile = {
 }
 -- the VIP's daily confetti while unused: ready (FREE) or the status that stands in for FREE
 export type Free = { ready: boolean, status: string? }
+-- a waiting moment: its name and its buyer's
+export type Queued = { name: string, buyer: string }
 export type Sections = {
 	passes: { Tile },
 	packs: { Tile },
 	moments: { Tile },
 	now: string?,
-	next: { string },
+	queue: { Queued },
 	free: Free?,
 	offSale: boolean,
 }
 export type Group = { heading: string, tag: string?, now: string?, tiles: { Tile } }
-export type RowKind = "Notice" | "Heading" | "Tiles" | "Free" | "Next" | "Queued"
--- a row of the tile lane: its kind, height, group (Heading, Tiles), tiles (Tiles) and words (Queued)
-export type LaneRow = { kind: RowKind, height: number, group: number?, tiles: { Tile }, words: string? }
--- the lane rows' heights, reference px: a line of words, a tile, the free row (a button's)
-export type Heights = { line: number, tile: number, free: number }
--- the pane's STORE extras: the VIP set's slot words, and a moment's queue and free row
-export type Extras = { set: { string }?, now: string?, next: { string }?, free: Free? }
+export type RowKind = "Notice" | "Heading" | "Tiles"
+-- a row of the tile lane: its kind, height, group (Heading, Tiles) and tiles (Tiles)
+export type LaneRow = { kind: RowKind, height: number, group: number?, tiles: { Tile } }
+-- the lane rows' heights, reference px: a line of words, a tile
+export type Heights = { line: number, tile: number }
+-- a moment's row in a moment's pane: its name over its price, and BUY (sale) or its status at the right edge
+export type MomentRow = { key: string, name: string, price: string, robux: number, status: string?, sale: boolean }
+-- a piece of the VIP set: its slot's word and its item's key
+export type VipPiece = { slot: string, key: string }
+-- a photo filter: its Kit.PhotoMode.Filters id and its word
+export type Filter = { id: string, word: string }
+-- what the extras read beyond the store's sections
+export type ExtrasContext = { set: { VipPiece }, vipPass: string, photoPass: string, filters: { Filter } }
+-- the pane's STORE extras (nil where the tile has none): the VIP set's pieces, PHOTO EXTRAS' filters, a moment's rows,
+-- the moment on show, the queue and the free row; the tab's own: buy(key) (BUY on a moment's row) and specOf(key) (a VIP
+-- piece's preview spec)
+export type Extras = {
+	set: { VipPiece }?,
+	filters: { Filter }?,
+	moments: { MomentRow }?,
+	now: string?,
+	queue: { Queued }?,
+	free: Free?,
+	buy: ((key: string) -> ())?,
+	specOf: ((key: string) -> MoonPreviewRules.Spec)?,
+}
 -- an entry of Kit.Store's Passes, Packs or Moments, and Kit.Store as far as the STORE tab reads it
 export type Entry = { Name: string, Robux: number, Line: string, Id: number? }
 export type Config = {
@@ -95,22 +120,11 @@ export type Config = {
 }
 export type Order = { packs: { string }, moments: { string }, eclipse: { string } }
 
-local RowKind: {
-	Notice: RowKind,
-	Heading: RowKind,
-	Tiles: RowKind,
-	Free: RowKind,
-	Next: RowKind,
-	Queued: RowKind,
-} =
-	table.freeze({
-		Notice = "Notice" :: RowKind,
-		Heading = "Heading" :: RowKind,
-		Tiles = "Tiles" :: RowKind,
-		Free = "Free" :: RowKind,
-		Next = "Next" :: RowKind,
-		Queued = "Queued" :: RowKind,
-	})
+local RowKind: { Notice: RowKind, Heading: RowKind, Tiles: RowKind } = table.freeze({
+	Notice = "Notice" :: RowKind,
+	Heading = "Heading" :: RowKind,
+	Tiles = "Tiles" :: RowKind,
+})
 MoonStoreRules.RowKind = RowKind
 
 local KIND = MoonPaneRules.Kind
@@ -195,14 +209,13 @@ local function momentTiles(
 	return tiles
 end
 
-local function nextLines(view: MoonRules.View, S: Config, T: MoonRules.Words): { string }
-	local lines: { string } = {}
+local function queueOf(view: MoonRules.View, S: Config): { Queued }
+	local queue: { Queued } = {}
 	for _, m in view.moments.next do
 		local entry = S.Moments[m.kind]
-		local name = if entry ~= nil then entry.Name else m.kind
-		table.insert(lines, string.format(T.StoreMomentFormat, name, m.name))
+		table.insert(queue, { name = if entry ~= nil then entry.Name else m.kind, buyer = m.name })
 	end
-	return lines
+	return queue
 end
 
 -- the VIP's free confetti of the day: nil when used (or no ECLIPSE moment is sold)
@@ -242,7 +255,7 @@ function MoonStoreRules.sections(
 		packs = packs,
 		moments = moments,
 		now = if entry ~= nil then entry.Name else kind, -- State's now is the moment's kind (a Kit.Store.Moments key)
-		next = nextLines(view, S, T),
+		queue = queueOf(view, S),
 		free = freeOf(view, T, order, inEclipse),
 		offSale = allDim({ passes, packs, moments }),
 	}
@@ -261,22 +274,8 @@ function MoonStoreRules.groups(s: Sections, T: MoonRules.Words): { Group }
 	}
 end
 
-local function laneRow(kind: RowKind, height: number, group: number?, words: string?): LaneRow
-	return { kind = kind, height = height, group = group, tiles = {}, words = words }
-end
-
--- the rows after MOMENTS' tiles: the free row, then NEXT and a line per waiting moment while any waits
-local function queueRows(rows: { LaneRow }, s: Sections, H: Heights)
-	if s.free ~= nil then
-		table.insert(rows, laneRow(RowKind.Free, H.free))
-	end
-	if #s.next == 0 then
-		return
-	end
-	table.insert(rows, laneRow(RowKind.Next, H.line))
-	for _, words in s.next do
-		table.insert(rows, laneRow(RowKind.Queued, H.line, nil, words))
-	end
+local function laneRow(kind: RowKind, height: number, group: number?): LaneRow
+	return { kind = kind, height = height, group = group, tiles = {} }
 end
 
 function MoonStoreRules.lane(s: Sections, groups: { Group }, columns: number, H: Heights): { LaneRow }
@@ -294,9 +293,6 @@ function MoonStoreRules.lane(s: Sections, groups: { Group }, columns: number, H:
 				current = fresh
 			end
 			table.insert((current :: LaneRow).tiles, t)
-		end
-		if g.tiles == s.moments then
-			queueRows(rows, s, H)
 		end
 	end
 	return rows
@@ -381,29 +377,44 @@ function MoonStoreRules.paneItem(
 	}
 end
 
-function MoonStoreRules.extras(t: Tile, s: Sections, set: { string }, vipPass: string): Extras
-	if t.kind == KIND.Pass and t.key == vipPass then
-		return { set = set, now = nil, next = nil, free = nil }
-	elseif t.kind == KIND.Moment then
-		return { set = nil, now = s.now, next = s.next, free = s.free }
+function MoonStoreRules.momentRows(s: Sections, T: MoonRules.Words): { MomentRow }
+	local rows: { MomentRow } = {}
+	for _, t in s.moments do
+		local status = if t.sale then nil elseif t.mark ~= nil then t.mark else T.NotOnSale
+		local row: MomentRow =
+			{ key = t.key, name = t.name, price = t.chip, robux = t.robux, status = status, sale = t.sale }
+		table.insert(rows, row)
 	end
-	return { set = nil, now = nil, next = nil, free = nil }
+	return rows
 end
 
-function MoonStoreRules.vipSet(cat: MoonRules.Catalogue, vipSale: string): { string }
-	local held: { [string]: boolean } = {}
+function MoonStoreRules.extras(t: Tile, s: Sections, ctx: ExtrasContext, T: MoonRules.Words): Extras
+	local e: Extras = {}
+	if t.kind == KIND.Pass and t.key == ctx.vipPass then
+		e.set = ctx.set
+	elseif t.kind == KIND.Pass and t.key == ctx.photoPass then
+		e.filters = ctx.filters
+	elseif t.kind == KIND.Moment then
+		e.moments, e.now, e.queue, e.free = MoonStoreRules.momentRows(s, T), s.now, s.queue, s.free
+	end
+	return e
+end
+
+function MoonStoreRules.vipItems(cat: MoonRules.Catalogue, vipSale: string): { VipPiece }
+	local bySlot: { [string]: string } = {}
 	for _, item in cat.list do
-		if item.sale == vipSale then
-			held[item.slot] = true
+		if item.sale == vipSale and bySlot[item.slot] == nil then
+			bySlot[item.slot] = item.id
 		end
 	end
-	local set: { string } = {}
+	local pieces: { VipPiece } = {}
 	for _, slot in cat.slots do
-		if held[slot] == true then
-			table.insert(set, slot)
+		local key = bySlot[slot]
+		if key ~= nil then
+			table.insert(pieces, { slot = slot, key = key })
 		end
 	end
-	return set
+	return pieces
 end
 
 function MoonStoreRules.shopStore(store: Config, sale: { Robux: string, Vip: string }): MoonRules.Store

@@ -4,7 +4,8 @@
 -- on plain values with no Roblox API, so the offline test (studio/player/tests/moon_pane.luau) drives it.
 --   MoonPaneView.view(m, item, ctx, T, compact) -> MoonPaneRules.View   what the pane shows: the price row, the rows
 --       (label, status, buttons with their words, roles and widths), the GIFT TO list and the focus target. compact
---       (phone and tablet): FOR YOU and FOR SOMEONE HERE's buttons share one row with no labels, the phone boards' way
+--       (phone and tablet): FOR YOU and FOR SOMEONE HERE's buttons share one row with no labels, the phone boards' way.
+--       A moment shows no price row and, browsing, no rows: its pane lists every moment (States L, MoonPaneExtras)
 --   MoonPaneView.letter(m, item, ctx) -> string   the States board's letter for this state ("A", "H1", "Browse")
 -- T is Kit.MoonPanel's words (MoonRules.Words). The machine, its phases and the types are MoonPaneRules'.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonPaneView. Mirror of studio/player/client/MoonPaneView.luau in the
@@ -353,6 +354,8 @@ local function rowsOf(
 		return sentRows(m, item, ctx, T)
 	elseif phase == Phase.Left then
 		return leftRows(m, T)
+	elseif item.kind == Kind.Moment then
+		return {} -- a moment's pane lists every moment, each row with its price and BUY (MoonPaneExtras, States L)
 	end
 	return browseRows(item, ctx, T, phase == Phase.GiftList)
 end
@@ -376,10 +379,10 @@ function MoonPaneView.view(
 	end
 	local rows = rowsOf(m, item, ctx, T)
 	local list = if phase == Phase.GiftList then giftList(m, T) else nil
-	local asking = phase == Phase.Confirm or phase == Phase.GiftConfirm
+	local noPrice = phase == Phase.Confirm or phase == Phase.GiftConfirm or item.kind == Kind.Moment
 	return {
 		phase = phase,
-		price = if asking then nil else priceRow(m, item, ctx, T),
+		price = if noPrice then nil else priceRow(m, item, ctx, T),
 		rows = if compact then compactRows(rows) else rows,
 		list = list,
 		focus = focusOf(m, rows, list),
