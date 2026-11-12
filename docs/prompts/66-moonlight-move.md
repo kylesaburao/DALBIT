@@ -51,3 +51,11 @@
 8. **ECLIPSE's saved show data:** "Keep it in the building's frame": the data stays relative to the building and playback
    applies the building's new frame, so no saved number changes. This departs from the standing movement-data
    procedure for this move only, by the user's word.
+9. **The old site:** "Skyline tower, gap closed": the megatall stays in the skyline, its junction closed with a plain
+   infill at the move; a finer tidy-up later.
+10. **GUST's own sky-storey lift:** "Retire it": the house's six lifts are GUST's one way up.
+
+**The director's calls** (2026-11-12): gust-sky owns the move's design (Fable); every implementer and build helper is
+Opus (`.claude/agents/builder.md` "Fable designs, Opus builds"). The facade's near-view detail is designed by b7, who
+owns the towers' detail pass, and built on Opus. gust-lobby's ground hall makes room for the house's elevator hall and
+the player spawn.
