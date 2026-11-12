@@ -226,7 +226,7 @@ mod tests {
 
     #[test]
     fn results_and_times_round_trip_under_a_root() {
-        let dir = std::env::temp_dir().join(format!("suites-record-{}", std::process::id()));
+        let dir = crate::fresh_temp("record");
         let suite = Suite {
             name: "a/tests/x.luau".into(),
             cmd: "luau studio/a/tests/x.luau".into(),

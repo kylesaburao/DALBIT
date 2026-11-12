@@ -254,8 +254,7 @@ mod tests {
     /// how fast the machine is.
     #[test]
     fn timeout_ends_the_group() {
-        let dir = std::env::temp_dir().join(format!("suites-procs-timeout-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::fresh_temp("procs-timeout");
         let marker = dir.join("x-written");
         let p = Processes::new();
         let cmd = format!("echo x; touch '{}'; sleep 900 & sleep 900", marker.display());
