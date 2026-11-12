@@ -7,7 +7,9 @@ use keepout::KeepOutClass;
 use crate::error::RoofError;
 use crate::names::kinds;
 
-pub use seoul_core::keepouts::{CONTACT, ClearanceSource, KeepOutRow};
+/// The members' real solids ([`STRUCTURE`]) and the Towers' shoes ([`SHOE`]) are cross-section classes, named in
+/// `seoul_core::keepouts`.
+pub use seoul_core::keepouts::{CONTACT, ClearanceSource, KeepOutRow, SHOE, STRUCTURE};
 
 // The class names.
 
@@ -17,8 +19,6 @@ pub const SLOT: &str = "slot";
 pub const BEAM_GAP: &str = "beam-gap";
 /// Exposed member faces, by `FIXTURE_CLEAR`.
 pub const FIXTURE: &str = "fixture";
-/// The members' real solids.
-pub const STRUCTURE: &str = "structure";
 /// The crown hub.
 pub const HUB: &str = "hub";
 /// The lattice's nodes.
@@ -27,8 +27,6 @@ pub const NODE: &str = "node";
 pub const LATTICE: &str = "lattice";
 /// Each skin plate's underside slab.
 pub const SKIN_INNER: &str = "skin-inner";
-/// Towers' shoes.
-pub const SHOE: &str = "shoe";
 
 /// `structure`'s clearance (`MEMBER_DEPTH = 0.0`, `seoul_roof_deck_base.py:83`): the members' real solids, contact
 /// within `JOINT_TOL`.

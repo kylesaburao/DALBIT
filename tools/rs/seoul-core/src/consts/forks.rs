@@ -1,4 +1,5 @@
-//! The fork family's names and reach the Roof reads (`studio/context/seoul_stadium_wall_forks.py`).
+//! The fork family's names, its reach and the lit faces' front depth that the Roof and the core keep-outs read
+//! (`studio/context/seoul_stadium_wall_forks.py`).
 
 use crate::consts::roof_dims::RoofDims;
 use crate::consts::source::{PyDatum, PyValue};
@@ -29,6 +30,8 @@ pub const RIB_CLEAR: &str = "rib_clear";
 pub const TOWER_EDGE_CLEAR: &str = "tower_edge_clear";
 /// How far `fork_clearances` looks (`REACH = rdims.OPEN_BAND_MIN`, `seoul_stadium_wall_forks.py:166`).
 pub const REACH: f64 = RoofDims::OPEN_BAND_MIN;
+/// The space under a lit face is looked at this far down (`FRONT_DEPTH = REACH`, `seoul_stadium_wall_forks.py:176`).
+pub const FRONT_DEPTH: f64 = REACH;
 
 const fn at(name: &'static str, line: usize, value: PyValue) -> PyDatum {
     PyDatum {
@@ -53,4 +56,5 @@ pub const DATUMS: &[PyDatum] = &[
     at("RIB_CLEAR", 146, PyValue::Str(RIB_CLEAR)),
     at("TOWER_EDGE_CLEAR", 146, PyValue::Str(TOWER_EDGE_CLEAR)),
     at("REACH", 166, PyValue::Expr("rdims.OPEN_BAND_MIN")),
+    at("FRONT_DEPTH", 176, PyValue::Expr("REACH")),
 ];
