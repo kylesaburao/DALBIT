@@ -240,7 +240,7 @@ faces and the main faces' ends; positions are fixed against their rows at the bu
 - **Lights:** 286 with the ring, against the restaurant's 459. No rule caps Lights; the count is reported for the
   director. All are the house colour 255,196,140 (the seokdeung's fire 255,156,84), hidden except the pendants, lamps,
   chandeliers and lanterns the restaurant also shows (README section 9), and cast no shadows except the rafts' spots.
-- **Seats:** 612 in the room, 40 on the ring (benches and loungers).
+- **Seats:** 612 in the room, 32 on the ring (benches and loungers).
 
 ## 7. Boundaries
 
