@@ -575,6 +575,7 @@ dependencies = [
  "keepout",
  "kit",
  "luaupage",
+ "plandiff",
  "poly",
  "pysource",
  "seoul-core",
