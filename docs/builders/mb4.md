@@ -23,7 +23,7 @@ director.
 Show/* among them), Kit edits (new values live in DalbitMix's own config), SeoulShowPlan or numerics inputs without the
 director.
 
-**Worktrees** (session scratchpad `g4/`): `docs` (g4-docs5, docs-only landings).
+**Worktrees** (session scratchpad `g4/`): `docs` (g4-stale, in land.sh's queue), `docs6` (g4-docs6, this file).
 No g4 branch is on origin. Safe to remove (landed or folded): g4-docs, -docs2, -fix, -land, -loud, -venue, -wire, -e1, -e2,
 -hold, -onair, -showdeck, -venuevote, -e1eclipse, -e2line, -e2feed, -e3club, -e4rig, -docs3, -docs4, -guestset, -e5enable, and their worktrees vote,
 e1, e2, e2feed, e3, e4, guest, e5.
@@ -83,10 +83,16 @@ ended 135 s after LEAVE.
   DJ swap (DjSwaps) fires on the release's track change and its clock was frozen in the hold, so stand 2's DJ walks down
   at once and the incoming one sets off only then, leaving the stand empty for the walk.
 - The skip vote by stadium players only: not runnable live (one Play client); verified offline (6ca72ebfa).
-- ECLIPSE next: E6, one two-client MOONLIGHT Play (the user as client B; checklist scratchpad g4/e6-checklist.md), the
-  last step. g2 removes the paths unreachable since E5 (the DECKS panel, NEXT/SKIP/Pad/Fade, MixSlot, WorkConfig.decks
-  Pads/PadWords/Fx/Words/Fade, FrontJobs.onPad's DJ DROP job). The director runs the Source-size check on MOONLIGHT
-  (ClubShake.client shares a folder with the deleted ClubDeckNames).
+- ECLIPSE next: E6, one Play in TestPlace3 (checkout cdfaaee59, club built; Source-size check clean, 4 unmapped leftover
+  modules left in place by the director: DalbitClub.RaveRigLasers, StadiumBaseLasers, TowerShapes, DalbitSky.PanelWidth;
+  checklist scratchpad g4/e6-checklist.md). Not run (2026-11-12, a Sonnet playtest stopped before Play): the scripted
+  participant B (a mock Player table) can't reach the line, because MixVenue's playerOf is Players:GetPlayerByUserId and
+  hooks.may refuses a nil player (MixVenue.luau about 102-103 and 148-152, MixLine join about 257). Decision for the
+  director: (a) a Studio-only test change to playerOf and may in TestPlace3's MixVenue source, or (b) items 0 to 4, 7
+  and 8 as an A-only Play and items 5 and 6 (vote by presence, event night with B) another way. Paused by the usage cut
+  (the user: critical path only until the 11pm reset). g2 has removed the paths unreachable since E5 (g2-deadpaths).
+  g4-stale (two header lines after g2's removal) is queued in land.sh. ClubFront.beatOf (orphaned by g2's removal) goes
+  with g4's next club change.
 - The user's ECLIPSE answers (brief 61 items 190, 192.2): Hina steps aside to her spot beside the booth and animates only;
   the hand-over at once; event nights and guest sets pause the line (joinable), the player finishes the turn, the guest
   DJs wait at the booth's two waiting spots while Hina is at hers; moved onto the booth from a JOIN point and back; the
