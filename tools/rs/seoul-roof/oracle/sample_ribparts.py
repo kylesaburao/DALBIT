@@ -8,6 +8,7 @@ EVERY_NODE-th node with its frames and parts, and every node left out. The stand
 faces are left out (the tests rebuild them). Written compact; floats stay their repr.
 
 Run: python3 -I tools/rs/seoul-roof/oracle/sample_ribparts.py <full.json> tools/rs/seoul-roof/tests/fixtures/ribparts.json
+A whole sample (every run and node, the tests' shape) for SEOUL_ORACLE_RIBPARTS: add the rates 1 1 after the paths.
 """
 import json
 import sys
@@ -38,17 +39,17 @@ def run_of(run):
     return out
 
 
-def main(full, out):
+def main(full, out, every_run=EVERY_RUN, every_node=EVERY_NODE):
     with open(full, encoding="utf-8") as f:
         dump = json.load(f)
     laid = [r for r in dump["runs"] if r["emit"] is not None]
-    nodes = [n for i, n in enumerate(dump["nodes"]) if i % EVERY_NODE == 0 or len(n["parts"]) == 0]
+    nodes = [n for i, n in enumerate(dump["nodes"]) if i % every_node == 0 or len(n["parts"]) == 0]
     for n in nodes:
         n["parts"] = [part(p) for p in n["parts"]]
     sample = {k: dump[k] for k in ("root", "params", "seats", "values", "lobes", "cross", "before", "after",
                                    "holed")}
     sample["structure"] = {k: [lattice_row(r) for r in v] for k, v in dump["structure"].items()}
-    sample["runs"] = [run_of(r) for i, r in enumerate(laid) if i % EVERY_RUN == 0]
+    sample["runs"] = [run_of(r) for i, r in enumerate(laid) if i % every_run == 0]
     sample["runs_laid"] = len(laid)
     sample["nodes"] = nodes
     sample["nodes_all"] = len(dump["nodes"])
@@ -58,4 +59,4 @@ def main(full, out):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], *[int(a) for a in sys.argv[3:5]])

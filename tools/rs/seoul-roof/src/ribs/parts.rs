@@ -104,6 +104,8 @@ impl RibCounts {
 pub struct RibOut {
     /// The rib.
     pub rib: RibKey,
+    /// Its place in its family's lines.
+    pub pos: usize,
     /// Its parts, run by run, each run's in `emit`'s order.
     pub parts: Vec<LatticePart>,
     /// Its pieces.
@@ -126,10 +128,12 @@ pub fn part_planes(p: &LatticePart) -> Result<PlaneSolid, RoofError> {
     }
 }
 
-/// A built part an end may land on: its centre, its reach from it (half its box's diagonal) and its planes
-/// (`Placed`).
+/// A built part an end may land on: its first family rib's place in its family's lines (a rib face's key), its
+/// centre, its reach from it (half its box's diagonal) and its planes (`Placed`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Landed {
+    /// Its rib's place.
+    pub rib: usize,
     /// The centre.
     pub c: Vec3,
     /// Its reach.
@@ -139,10 +143,11 @@ pub struct Landed {
 }
 
 impl Landed {
-    /// A laid part as an end lands on it.
-    pub fn of(p: &LatticePart) -> Result<Self, RoofError> {
+    /// A laid part of the rib at place `rib` as an end lands on it.
+    pub fn of(rib: usize, p: &LatticePart) -> Result<Self, RoofError> {
         let [x, y, z] = p.shape.size;
         Ok(Self {
+            rib,
             c: p.shape.c,
             reach: (x * x + y * y + z * z).sqrt() / 2.0,
             planes: part_planes(p)?,
@@ -150,7 +155,8 @@ impl Landed {
     }
 }
 
-/// What a rib's ends land on: the keep-outs of `classes` near an end, and the parts of the ribs it lands on.
+/// What a rib's ends land on: the members' keep-outs of `classes` near an end (`_near`'s stand-ins), and the parts of
+/// the first family ribs it lands on.
 pub struct Landing<'a, S: KeepOutSource + ?Sized> {
     /// The keep-outs.
     pub source: &'a S,
@@ -161,26 +167,30 @@ pub struct Landing<'a, S: KeepOutSource + ?Sized> {
 }
 
 impl<S: KeepOutSource + ?Sized> Landing<'_, S> {
-    /// The solids reaching within `radius` of `x` (`_near`): the keep-outs', then the landed parts'.
+    /// The members' solids reaching within `radius` of `x` (`_near`).
     pub fn near(&self, x: Vec3, radius: f64) -> Result<Vec<PlaneSolid>, RoofError> {
-        let mut out = near_planes(self.source, self.classes, x, radius)?;
-        out.extend(
-            self.landed
-                .iter()
-                .filter(|l| (l.c - x).length() <= l.reach + radius)
-                .map(|l| l.planes.clone()),
-        );
-        Ok(out)
+        near_planes(self.source, self.classes, x, radius)
     }
 
-    /// A run's face as its end lands in the parts stage: a member's or a rib's side on the solids near its end (never
-    /// the frames' stand-ins or side planes); a hub's as it is.
+    /// A run's face as its end lands in the parts stage, never on the frames' stand-ins or side planes: a member's on
+    /// the members' solids near its end; a first family rib's side on that rib's parts reaching within `radius` of the
+    /// end (a cross piece's face, which holds its rib's built solids already, keeps them); a hub's as it is.
     pub fn face(&self, face: &Face, end: Vec3, radius: f64) -> Result<Face, RoofError> {
         let mut out = face.clone();
-        if face.kind != FaceKind::Hub {
-            out.solids = self.near(end, radius)?;
-            out.sides.clear();
+        match face.kind {
+            FaceKind::Hub => return Ok(out),
+            FaceKind::Bound(_) => out.solids = self.near(end, radius)?,
+            FaceKind::Rib if face.solids.is_empty() => {
+                out.solids = self
+                    .landed
+                    .iter()
+                    .filter(|l| l.rib == face.key && (l.c - end).length() <= l.reach + radius)
+                    .map(|l| l.planes.clone())
+                    .collect();
+            }
+            FaceKind::Rib => {}
         }
+        out.sides.clear();
         Ok(out)
     }
 }
@@ -203,6 +213,7 @@ pub fn rib_parts<S: KeepOutSource + ?Sized>(
 ) -> Result<RibOut, RoofError> {
     let mut out = RibOut {
         rib: frames.rib,
+        pos: frames.pos,
         parts: Vec::new(),
         pieces: Vec::new(),
         ends: Vec::new(),
@@ -336,7 +347,7 @@ pub fn build_rib(inputs: &BuildInputs, spec: &RibSpec) -> BuildResult<RibOut> {
         };
         let o: ElementOut<RibOut> = read(inputs, &rib_id(first)?)?;
         for p in &o.facts.parts {
-            landed.push(Landed::of(p)?);
+            landed.push(Landed::of(o.facts.pos, p)?);
         }
         lists.push(o.keep_outs);
     }

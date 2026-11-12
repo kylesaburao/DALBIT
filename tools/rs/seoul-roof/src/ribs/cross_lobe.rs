@@ -18,7 +18,7 @@ use crate::ribs::cross_lay::{
 use crate::ribs::face::PlaneSolid;
 use crate::ribs::frames::RibFrames;
 use crate::ribs::lay::LobeCtx;
-use crate::ribs::parts::{Landed, Landing, RibCounts, RibOut, classes, rib_parts};
+use crate::ribs::parts::{Landing, RibCounts, RibOut, classes, part_planes, rib_parts};
 use crate::ribs::pieces::{LatticePart, PadRule, PartCtx, PartKind};
 use crate::ribs::reads::Both;
 use crate::ribs::reserve::Reserve;
@@ -114,12 +114,10 @@ pub fn lobe_cross<S: KeepOutSource + ?Sized>(
         index: 0,
         kept: Vec::new(),
         planes: Vec::with_capacity(ribs.len()),
-        landed: Vec::new(),
     };
     for r in ribs {
-        let landed = r.out.parts.iter().map(Landed::of).collect::<Result<Vec<_>, _>>()?;
-        b.planes.push(landed.iter().map(|l| l.planes.clone()).collect());
-        b.landed.extend(landed);
+        let planes = r.out.parts.iter().map(part_planes).collect::<Result<Vec<_>, _>>()?;
+        b.planes.push(planes);
     }
     let sec = c.parts.rules.sec;
     let pitch = RoofDims::RIB_PITCH;
@@ -150,8 +148,6 @@ pub(crate) struct Builder<'a, 'r, S: KeepOutSource + ?Sized> {
     pub(crate) kept: Vec<KeepOut>,
     /// Each rib's parts' planes.
     pub(crate) planes: Vec<Vec<PlaneSolid>>,
-    /// Every rib's parts as an end lands on them.
-    pub(crate) landed: Vec<Landed>,
 }
 
 impl<S: KeepOutSource + ?Sized> Builder<'_, '_, S> {
@@ -212,7 +208,7 @@ impl<S: KeepOutSource + ?Sized> Builder<'_, '_, S> {
         let landing = Landing {
             source: &both,
             classes: &land,
-            landed: &self.landed,
+            landed: &[],
         };
         let pads = PadRule {
             source: &both,
