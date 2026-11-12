@@ -569,7 +569,8 @@ do
 	D.JogBandWidth = 4 -- px of the band, at JogSize
 	D.JogLabelAngle = 45 -- degrees below level of the - and + labels, midway between the centre and the band
 	D.JogCentreGap = 2 -- px between the deck letter and the time
-	D.JogLetterMinSize = 120 -- px (scale 1): a smaller jog shows the time alone (the Tablet's 100, the phone's 86)
+	D.JogLetterMinSize = 120 -- px (scale 1): a smaller jog shows the time alone (MixPanelConfig.Tabs' Tablet and
+	                         -- Compact jogs, as their boards draw them)
 	D.JogCueNotchWidth = 2 -- px of the cue notch, standing JogCueNotchOut px out of the centre's rim
 	D.JogCueNotchLength = 7
 	D.JogCueNotchOut = 1

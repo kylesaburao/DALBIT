@@ -9,16 +9,16 @@
 local Kit = require("../../../../player/tests/kit_arg").load(...)
 local MixJogRules = require("../MixJogRules")
 local MixNames = require("../MixNames")
+local MixPanelConfig = require("../MixPanelConfig")
 local MixPanelNames = require("../MixPanelNames")
 
 local D = Kit.Display
 local LOOK: MixJogRules.Look = D
 local Side = MixJogRules.Side
 local Deck = MixNames.Deck
-local EPS = 1e-6
 local MIDDLE_DOT = "\u{00B7}"
 -- the jog sizes MixPanelLayout gives at scale 1: the full panel's (the Main board's), the Tablet's and PhoneCompact's
-local SIZES = { D.JogSize, 100, 86 }
+local SIZES = { D.JogSize, MixPanelConfig.Tabs.Tablet.Jog, MixPanelConfig.Tabs.Compact.Jog }
 
 local passed, failed = 0, {}
 local function expect(ok: boolean, what: string)
@@ -30,7 +30,10 @@ local function near(a: number, b: number): boolean
 	return math.abs(a - b) < 1e-4
 end
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local ok, err = pcall(function(): string?
+		fn()
+		return nil
+	end)
 	if ok then
 		passed += 1
 		print("PASS " .. name)
@@ -40,20 +43,19 @@ local function test(name: string, fn: () -> ())
 	end
 end
 
-local function input(over: { [string]: any }?): MixJogRules.Input
-	local i: MixJogRules.Input = {
+-- the Main board's deck A (2:14 long, at 1:58, its cue at 0:16), with a test's own values over it
+type Over = { position: number?, cue: number?, nudge: number?, loaded: boolean?, owned: boolean? }
+local function input(over: Over?): MixJogRules.Input
+	local o: Over = over or {}
+	return {
 		deck = Deck.A,
-		owned = true,
-		loaded = true,
-		position = 118,
+		owned = if o.owned ~= nil then o.owned else true,
+		loaded = if o.loaded ~= nil then o.loaded else true,
+		position = o.position or 118,
 		duration = 134,
-		cue = 16,
-		nudge = 0,
+		cue = o.cue or 16,
+		nudge = o.nudge or 0,
 	}
-	for k, v in over or {} do
-		(i :: any)[k] = v
-	end
-	return i
 end
 
 local function inside(m: MixJogRules.Mark, size: number, what: string)
@@ -144,7 +146,7 @@ test("every mark exists inside the jog at each layout size and scale", function(
 	for _, size in SIZES do
 		for _, scale in { 1, D.MaxScale } do
 			local px = size * scale
-			local g = MixJogRules.geometry(px, scale, LOOK)
+			local g = MixJogRules.geometry(px, scale, LOOK, D.LineHeight)
 			expect(#g.ticks == #MixJogRules.tickAngles(LOOK), `{size}: {#g.ticks} ticks drawn`)
 			for i, t in g.ticks do
 				inside(t, px, `tick {i}`)
@@ -165,7 +167,7 @@ test("every mark exists inside the jog at each layout size and scale", function(
 end)
 
 test("at the Main board's size the marks are the board's", function()
-	local g = MixJogRules.geometry(D.JogSize, 1, LOOK)
+	local g = MixJogRules.geometry(D.JogSize, 1, LOOK, D.LineHeight)
 	local c = D.JogSize / 2
 	expect(near(g.centre.w, D.JogCentreSize), "the centre is not Kit.Display.JogCentreSize")
 	local outer = c - D.JogBandInset
@@ -185,7 +187,7 @@ test("at the Main board's size the marks are the board's", function()
 end)
 
 test("turned moves a mark round the jog's centre, clockwise", function()
-	local g = MixJogRules.geometry(D.JogSize, 1, LOOK)
+	local g = MixJogRules.geometry(D.JogSize, 1, LOOK, D.LineHeight)
 	local quarter = MixJogRules.turned(g.positionNotch, D.JogSize, 90)
 	local c = D.JogSize / 2
 	expect(quarter.x > c and near(quarter.y, c), "a quarter turn does not move the top notch to the right")
