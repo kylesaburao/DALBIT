@@ -740,8 +740,9 @@ test("all nine discs (STAFF, DECKS, the away copy, DJ LINE up) fit the screen-si
 	end
 end)
 
--- The rail at TargetSpacing (brief 61 item 151 parts 2 and 3, docs/ops/ui-loop.md metric 6): all eight discs up, the
--- columns each screen takes, at least TargetSpacing device px between any two discs (after the HUD scale), every disc
+-- The rail at TargetSpacing (brief 61 item 151 parts 2 and 3, docs/ops/ui-loop.md metric 6): the most discs ever up at
+-- once, eight (DJ LINE and DECKS never show together: the DJ LINE disc goes while the player is on the decks,
+-- MixLineDisc.shown, and DECKS shows only then), each of the two eight-disc sets in turn; the columns each screen takes, at least TargetSpacing device px between any two discs (after the HUD scale), every disc
 -- inside ScreenMargin. On a touch screen the rail stands on the jump button: Roblox's touch jump button by its
 -- small-screen rule (Kit.Player's SprintJumpSize and SprintJumpBottom, from the GUI's bottom), the lowest disc's bottom
 -- ScreenMargin over its top.
@@ -791,20 +792,21 @@ test("TargetSpacing: device px between edge discs, off the grid, among the spaci
 	truthy(P.ButtonGap * P.MinScale >= P.TargetSpacing, "ButtonGap keeps TargetSpacing at the smallest scale")
 end)
 
-test("the rail at TargetSpacing: its columns per screen, the discs apart and inside (item 151)", function()
-	local count = #string.split(LISTED, ",")
-	local wrong = {} -- every screen's misses, so one run reports them all
+-- one disc set's misses on every screen of the matrix, into `wrong`
+local function railAt(order: string, wrong: { string })
+	local count = #string.split(order, ",")
 	for _, m in MATRIX do
 		local where = m.w .. "x" .. m.h
+		local label = where .. " " .. order
 		local h = m.h - TOPBAR - m.insets.bottom
 		local jumpTop = if TOUCH[where] then ruleJumpTop(h) else nil
-		local discs, _, s = placeAll(LISTED, true, m.w, m.h, nil, m.insets, jumpTop)
+		local discs, _, s = placeAll(order, true, m.w, m.h, nil, m.insets, jumpTop)
 		local counts = held(discs)
 		local least = leastGap(discs)
 		print(
 			string.format(
 				"      %s%s: %d column(s) (%s), least gap %.2f device px, lowest bottom %.1f",
-				where,
+				label,
 				if jumpTop ~= nil then " touch" else "",
 				#counts,
 				table.concat(counts, ","),
@@ -814,10 +816,10 @@ test("the rail at TargetSpacing: its columns per screen, the discs apart and ins
 		)
 		local function miss(ok: boolean, what: string)
 			if not ok then
-				table.insert(wrong, where .. ": " .. what)
+				table.insert(wrong, label .. ": " .. what)
 			end
 		end
-		miss(#discs == count, "all eight placed")
+		miss(#discs == count, "all " .. count .. " placed")
 		miss(least >= P.TargetSpacing - 1e-9, string.format("%.2f px between discs", least))
 		if jumpTop ~= nil then
 			miss(s == P.MinScale, "at the smallest scale")
@@ -837,12 +839,19 @@ test("the rail at TargetSpacing: its columns per screen, the discs apart and ins
 			end
 		end
 	end
-	truthy(#wrong == 0, table.concat(wrong, "; "))
 	for _, m in MATRIX do
 		local where = m.w .. "x" .. m.h
 		local h = m.h - TOPBAR - m.insets.bottom
-		check(LISTED, true, m.w, m.h, nil, m.insets, if TOUCH[where] then ruleJumpTop(h) else nil)
+		check(order, true, m.w, m.h, nil, m.insets, if TOUCH[where] then ruleJumpTop(h) else nil)
 	end
+end
+
+test("the rail at TargetSpacing: its columns per screen, the discs apart and inside (item 151)", function()
+	local wrong = {} -- every screen's misses, so one run reports them all
+	for _, eight in { without(LISTED, DJLINE), without(LISTED, DECKS) } do
+		railAt(eight, wrong)
+	end
+	truthy(#wrong == 0, table.concat(wrong, "; "))
 end)
 
 test("the touch jump button's rule (EdgeSlot.jumpRule): Roblox's small-screen place, from Kit.Player", function()

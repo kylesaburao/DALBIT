@@ -312,7 +312,7 @@ local function lineRow(b: Build, mine: Mine, extra: Extra, now: number, unlock: 
 		return
 	elseif barredUntil ~= nil and now < barredUntil then
 		table.insert(b.changes, nextChange(barredUntil, now))
-		local words = string.format(Words.BackIn, MixLineView.clock(barredUntil - now))
+		local words = string.format(Words.PanelBackIn, MixLineView.clock(barredUntil - now))
 		row(b, RowId.Line, { button(b, words, PartRole.Secondary, nil, nil) })
 	elseif extra.locked and unlock ~= nil then
 		row(b, RowId.Line, lockedParts(b, unlock))
