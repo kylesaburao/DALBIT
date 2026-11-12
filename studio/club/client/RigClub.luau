@@ -119,6 +119,7 @@ local StadiumLightsCues = require("./StadiumLightsCues")
 local VenueAt = require("./VenueAt")
 local Kit = require("../DalbitShared/Kit")
 local Plan = require("../DalbitShared/Plan")
+local BuildingFrame = require("../DalbitShared/BuildingFrame")
 
 local MODULE = "RigClub"
 
@@ -131,6 +132,12 @@ export type Deps = RigSession.RigDeps
 export type Session = RigSession.Session
 
 local RigClub = {}
+
+-- a world direction's X and Z as the plate's x and y on the Building's frame (RigCache's plateDir)
+local function plateDir(wx: number, wz: number): (number, number)
+	local x, y = BuildingFrame.worldVectorToPlate(Kit.Building, wx, 0, wz)
+	return x, y
+end
 
 -- the laser engine's lasers while it draws the venue's (the header's), or nil
 local function engineOf(deps: Deps, parts: RigSession.Parts): EclipseLasers.Lasers?
@@ -242,7 +249,7 @@ local function driveOf(deps: Deps, parts: RigSession.Parts, onAir: ClubMusic.OnA
 	local function build(m: Model, cs: Instance): Cache
 		local rays = RaycastParams.new()
 		rays.FilterType = Enum.RaycastFilterType.Exclude
-		local cache = RigCache.build(m, cs, rays, warnOnce, Kit.ClubLife.Show.Flash, engineLive)
+		local cache = RigCache.build(m, cs, rays, warnOnce, Kit.ClubLife.Show.Flash, plateDir, engineLive)
 		cache.laserMax = VenueBeams.laserMax(deps.beams, cache.laserMax)
 		return cache
 	end

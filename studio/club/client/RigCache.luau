@@ -3,8 +3,10 @@
 -- reads the rig's parts and ClubRig's build attributes and writes nothing; RaveRig keeps and drives what it returns.
 -- It uses no Roblox global (only the instances and values it is given), so the offline tests
 -- (studio/club/tests/rave.luau) run it on their mock rig as it is.
---   RigCache.build(m, cs, rays, warn, flash, engineLasers?) -> Cache
+--   RigCache.build(m, cs, rays, warn, flash, plateDir, engineLasers?) -> Cache
 --     m the Rig model, cs its ClubRig script (the build attributes), rays the RaycastParams the lasers' rays use;
+--     plateDir(wx, wz) a world direction's X and Z as the plate's x and y (BuildingFrame.worldVectorToPlate over the
+--     Building's frame, the caller's), which turns the loop's world positions into plan angles;
 --     warn(key, message) is called once per part it has to leave out (a laser with no lens part, a head with no tilt
 --     pivot or number, a par with no lens, a wash with no haze emitter); flash the venue's Show.Flash (its MaxRate and
 --     CalmRate, not ClubRig's built attribute); engineLasers true while the laser engine draws the venue's lasers
@@ -119,6 +121,7 @@ export type Cache = {
 	haze: ParticleEmitter?,
 }
 export type Warn = (key: string, message: string) -> ()
+export type PlateDir = (wx: number, wz: number) -> (number, number)
 
 -- the rig's values (ClubRig's build attributes); the parts are added by the builders below
 local function readRig(cs: Instance, rays: RaycastParams, flash: Comfort.FlashRates): Cache
@@ -205,7 +208,7 @@ local function centreOf(rings: { [string]: { BasePart } }): (number, number)
 end
 
 -- the loop's segments and the corona's lights
-local function buildLoop(c: Cache, m: Model)
+local function buildLoop(c: Cache, m: Model, plateDir: PlateDir)
 	local halo, corona = m:FindFirstChild(N.Rig.Halo), m:FindFirstChild(N.Rig.Corona)
 	local rings: { [string]: { BasePart } } = {}
 	for i = 1, HALO_RINGS do
@@ -214,7 +217,8 @@ local function buildLoop(c: Cache, m: Model)
 	rings[CORONA] = glowsOf(corona)
 	local midX, midZ = centreOf(rings)
 	local function around(pos: Vector3): number
-		return (math.atan2(-(pos.Z - midZ), pos.X - midX) / TURN) % 1
+		local x, y = plateDir(pos.X - midX, pos.Z - midZ)
+		return (math.atan2(y, x) / TURN) % 1
 	end
 	for _, name in HaloShow.RINGS do
 		local list: { Segment } = {}
@@ -374,10 +378,11 @@ function RigCache.build(
 	rays: RaycastParams,
 	warn: Warn,
 	flash: Comfort.FlashRates,
+	plateDir: PlateDir,
 	engineLasers: boolean?
 ): Cache
 	local c = readRig(cs, rays, flash)
-	buildLoop(c, m)
+	buildLoop(c, m, plateDir)
 	if engineLasers == true then
 		c.lasersModel = m:FindFirstChild(N.Rig.Lasers)
 	else

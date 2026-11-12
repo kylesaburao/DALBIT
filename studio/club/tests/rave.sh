@@ -14,10 +14,11 @@
 # The sources go in through a bundle file per part (the test wrapped in a function called with them as long strings),
 # not as command-line arguments, which together pass macOS's argument limit. The bundles sit in a temporary club/tests/
 # folder beside the parts' shared modules (RaveSuite, RaveRoblox, RaveMock) and copies of studio/club/client,
-# studio/sound/client, studio/build/BuildNames.luau, studio/build/PlaceNames.luau and the shared Scope helper
-# (studio/services/ReplicatedStorage/DalbitShared/Scope.luau) laid out as in studio/, so the tests' relative requires
-# (./RaveSuite, ../client/..., ../../sound/client/..., ../../build/BuildNames, ../../build/PlaceNames,
-# ../../services/.../Scope) resolve as in the repo. luau runs them with native code generation (LUAU_FLAGS).
+# studio/sound/client, studio/build/BuildNames.luau, studio/build/PlaceNames.luau, studio/build/BuildingFrame.luau and the
+# shared Scope helper (studio/services/ReplicatedStorage/DalbitShared/Scope.luau) laid out as in studio/, so the tests'
+# relative requires (./RaveSuite, ../client/..., ../../sound/client/..., ../../build/BuildNames, ../../build/PlaceNames,
+# ../../build/BuildingFrame, ../../services/.../Scope) resolve as in the repo. luau runs them with native code generation
+# (LUAU_FLAGS).
 set -e
 BASE=946df14e
 PREV=b0f7a11c
@@ -45,6 +46,7 @@ cp -R studio/club/client "$TMP/club/client"
 cp -R studio/sound/client "$TMP/sound/client"
 cp studio/build/BuildNames.luau "$TMP/build/BuildNames.luau"
 cp studio/build/PlaceNames.luau "$TMP/build/PlaceNames.luau"
+cp studio/build/BuildingFrame.luau "$TMP/build/BuildingFrame.luau"
 mkdir -p "$TMP/services/ReplicatedStorage/DalbitShared"
 cp studio/services/ReplicatedStorage/DalbitShared/Scope.luau "$TMP/services/ReplicatedStorage/DalbitShared/Scope.luau"
 for module in $SHARED; do

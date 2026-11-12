@@ -21,6 +21,9 @@
 --              accent's patches drift through); the white mist's emitters (Mist) with their build rate, brightness and
 --              colour
 --     pars     the wash's par cans: each lens and its light
+--   ClubRigFixtures.around(frame, origin, mid) -> number
+--     origin's plan angle round mid (radians counter-clockwise from plan +x): the world offset in the plate's terms on
+--     frame (BuildingFrame.worldVectorToPlate); find gives each head its angle on the Building's frame (Kit.Building)
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubRigFixtures. Mirror of studio/club/client/ClubRigFixtures.luau in the
 -- project folder.
 local ClubRigNames = require("./ClubRigNames")
@@ -28,6 +31,8 @@ local ClubRigConfig = require("./ClubRigConfig")
 local LaserAims = require("./LaserAims")
 local LaserSystem = require("./LaserSystem")
 local BuildNames = require("../DalbitShared/BuildNames")
+local BuildingFrame = require("../DalbitShared/BuildingFrame")
+local Kit = require("../DalbitShared/Kit")
 
 type Config = ClubRigConfig.Config
 
@@ -91,6 +96,11 @@ export type Fixtures = {
 }
 
 local ClubRigFixtures = {}
+
+function ClubRigFixtures.around(frame: BuildingFrame.Frame, origin: Vector3, mid: Vector3): number
+	local x, y = BuildingFrame.worldVectorToPlate(frame, origin.X - mid.X, 0, origin.Z - mid.Z)
+	return math.atan2(y, x)
+end
 
 -- an attribute's value: any, as each holds its own kind (a number, a CFrame or a Vector3)
 local function attr(x: Instance, name: string): any
@@ -208,7 +218,7 @@ local function headsOf(rig: Instance, clubLife: Instance, cfg: Config): { Head }
 		mid += e.origin / #heads
 	end
 	for _, e in heads do
-		e.around = math.atan2(mid.Z - e.origin.Z, e.origin.X - mid.X)
+		e.around = ClubRigFixtures.around(Kit.Building, e.origin, mid)
 		e.floorY = cfg.pitMin.Y + cfg.beamClear
 	end
 	return heads

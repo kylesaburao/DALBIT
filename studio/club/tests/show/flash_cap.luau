@@ -24,6 +24,7 @@
 local kitSrc, stubsSrc, lookSrc, configSrc, strobesSrc, cuesSrc, djScreensSrc = ...
 local Beat = require("../../client/Show/Beat")
 local BuildNames = require("../../../build/BuildNames")
+local BuildingFrame = require("../../../build/BuildingFrame")
 local ClubLightsConfig = require("../../client/ClubLightsConfig")
 local ClubLightsNames = require("../../client/ClubLightsNames")
 local ClubNames = require("../../client/ClubNames")
@@ -894,7 +895,11 @@ test("RigCache: the gate by reduce motion, and the comfort rate", function()
 			return nil
 		end,
 	}
-	local c = RigCache.build(rigModel, rigScript, {} :: any, function() end, Kit.ClubLife.Show.Flash)
+	local function plateDir(wx: number, wz: number): (number, number)
+		local x, y = BuildingFrame.worldVectorToPlate(Kit.Building, wx, 0, wz)
+		return x, y
+	end
+	local c = RigCache.build(rigModel, rigScript, {} :: any, function() end, Kit.ClubLife.Show.Flash, plateDir)
 	eq(RigCache.gap(c, false), 1 / D.FLASH_CAP_RATE, "normal gap")
 	eq(RigCache.gap(c, true), 1 / D.FLASH_CALM_RATE, "calm gap")
 	eq(RigCache.flashRate(c, false), D.FLASH_CAP_RATE, "normal rate")

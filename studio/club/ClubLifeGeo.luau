@@ -1,11 +1,14 @@
 --!strict
 -- A venue's club geometry in world space (ClubLife, the club's crowd), derived from its plan as Build derives it, never
--- typed: ClubLifeGeo.new builds one read-only record per venue from the values passed in (ECLIPSE's: Plan, Kit and the
--- NPC modules, ClubLifeVenues'). Owns no state and no instances; requires nothing that needs the place, so the offline
--- tests load it.
+-- typed: ClubLifeGeo.new builds one read-only record per venue from the values passed in (ECLIPSE's: Plan, Kit, the
+-- building frame's module and the NPC modules, ClubLifeVenues'). Owns no state and no instances; requires nothing that
+-- needs the place, so the offline tests load it.
 --
---   ClubLifeGeo.new(o) -> Geo     -- o: { Kit, Plan, ClubSpots, HouseRules, keys (the venue's Claims keys,
---                                 -- ClubLifeVenue.Keys) }
+--   ClubLifeGeo.new(o) -> Geo     -- o: { Kit, Plan, BuildingFrame, ClubSpots, HouseRules, keys (the venue's Claims
+--                                 -- keys, ClubLifeVenue.Keys) }
+--   ClubLifeGeo.mappings(Kit, BuildingFrame, zL, zDj) -> (djSpot, worldDir, planOf, routeFeet)
+--                                 -- a Geo's four plan-world mappings below, on the Building's frame (Kit.Building)
+--                                 -- through BuildingFrame, zL the lower floor's height and zDj the plinth's
 --   ClubLifeGeo.point(p) -> { x, z } -- p's floor point, for ClubLifeRules
 --   ClubLifeGeo.flat(p) -> Vector3 -- p on the world's y = 0 plane
 -- A Geo:
@@ -29,11 +32,11 @@
 --   NorthSide, asideWalk      -- B.Wait's north side (by the laptop), and the seconds its step back to the back line
 --                             -- takes at WalkSpeed
 --   route(side) -> { Point }  -- the B2B route from liftFront to the waiting spot of side (B2B.route on the plan)
---   djSpot(p) -> Vector3      -- a plan point { x, y } on the plinth
---   worldDir(d) -> Vector3    -- a plan direction { dx, dy } as a world direction
---   planOf(v) -> (x, y)       -- a world point's plan x and y (Kit.world's axes)
---   routeFeet(p) -> Vector3   -- a route point's floor (B2B.Point): the plinth's for a scripted (booth) point and the
---                             -- lower floor's for a walked one
+--   djSpot(p) -> Vector3      -- a plan point { x, y } on the plinth, in the world (BuildingFrame.toWorld)
+--   worldDir(d) -> Vector3    -- a plan direction { dx, dy } as a world direction (BuildingFrame.toWorldVector)
+--   planOf(v) -> (x, y)       -- a world point's plan x and y (BuildingFrame.worldToPlate): djSpot's inverse
+--   routeFeet(p) -> Vector3   -- a route point's floor (B2B.Point) in the world: the plinth's for a scripted (booth)
+--                             -- point and the lower floor's for a walked one
 -- Mirror of studio/club/ClubLifeGeo.luau in the project folder.
 local N = require("./ClubLifeNames")
 local Rules = require("./ClubLifeRules")
@@ -43,6 +46,7 @@ local Venue = require("./ClubLifeVenue")
 -- the other folders' modules: each one's type from its fixed location (a type only, never run)
 type Kit = typeof(require(game:GetService("ServerStorage").DalbitBuild.Kit))
 type Plan = typeof(require(game:GetService("ServerStorage").DalbitBuild.Plan))
+type BuildingFrame = typeof(require(game:GetService("ServerStorage").DalbitBuild.BuildingFrame))
 type ClubSpots = typeof(require(game:GetService("ServerScriptService").DalbitNpcs.ClubSpots))
 type HouseRules = typeof(require(game:GetService("ServerScriptService").DalbitNpcs.HouseRules))
 
@@ -53,7 +57,14 @@ export type Area = {
 	first: { number }?,
 	near: { [number]: boolean }?,
 }
-export type Opts = { Kit: Kit, Plan: Plan, ClubSpots: ClubSpots, HouseRules: HouseRules, keys: Venue.Keys }
+export type Opts = {
+	Kit: Kit,
+	Plan: Plan,
+	BuildingFrame: BuildingFrame,
+	ClubSpots: ClubSpots,
+	HouseRules: HouseRules,
+	keys: Venue.Keys,
+}
 export type Geo = {
 	clubMin: Vector3,
 	clubMax: Vector3,
@@ -80,6 +91,11 @@ export type Geo = {
 	routeFeet: (p: B2B.Point) -> Vector3,
 }
 
+-- the mappings' shapes: a plan point or direction to the world, a world point to the plan, a route point's floor
+type ToWorld = (p: { number }) -> Vector3
+type ToPlan = (p: Vector3) -> (number, number)
+type ToFeet = (p: B2B.Point) -> Vector3
+
 local ClubLifeGeo = {}
 
 local function point(p: Vector3): Rules.Point
@@ -99,22 +115,26 @@ local function area(spots: { Vector3 }, key: (number) -> string, first: { number
 	return table.freeze({ spots = spots, points = points, key = key, first = first, near = near })
 end
 
--- the plan-to-world mappings on Kit.world's axes, and the plinth's and floor's heights
-local function mappings(Kit: Kit, zL: number, zDj: number)
-	local origin: Vector3 = Kit.world(0, 0, 0)
-	local east: Vector3, north: Vector3 = Kit.world(1, 0, 0) - origin, Kit.world(0, 1, 0) - origin
+-- the plan-to-world mappings on the Building's frame, and the plinth's and floor's heights
+function ClubLifeGeo.mappings(
+	Kit: Kit,
+	BuildingFrame: BuildingFrame,
+	zL: number,
+	zDj: number
+): (ToWorld, ToWorld, ToPlan, ToFeet)
+	local frame = Kit.Building
 	local function djSpot(p: { number }): Vector3
-		return Kit.world(p[1], p[2], zDj)
+		return BuildingFrame.toWorld(frame, p[1], p[2], zDj)
 	end
 	local function worldDir(d: { number }): Vector3
-		return Kit.world(d[1], d[2], 0) - origin
+		return BuildingFrame.toWorldVector(frame, d[1], d[2], 0)
 	end
 	local function planOf(p: Vector3): (number, number)
-		local d = p - origin
-		return d:Dot(east), d:Dot(north)
+		local x, y = BuildingFrame.worldToPlate(frame, p.X, p.Y, p.Z)
+		return x, y
 	end
 	local function routeFeet(p: B2B.Point): Vector3
-		return Kit.world(p.x, p.y, if p.walk then zL else zDj)
+		return BuildingFrame.toWorld(frame, p.x, p.y, if p.walk then zL else zDj)
 	end
 	return djSpot, worldDir, planOf, routeFeet
 end
@@ -140,7 +160,7 @@ function ClubLifeGeo.new(o: Opts): Geo
 	local clubMin, clubMax = Kit.clubBox()
 	local v, vw = Plan.VESTIBULE, Plan.VESTIBULE_WALL
 	local a: Vector3, b: Vector3 = Kit.world(v[1], v[2] - vw, zL), Kit.world(v[3] + vw, v[4] + vw, Plan.Z_LOWER_CEIL)
-	local djSpot, worldDir, planOf, routeFeet = mappings(Kit, zL, zDj)
+	local djSpot, worldDir, planOf, routeFeet = ClubLifeGeo.mappings(Kit, o.BuildingFrame, zL, zDj)
 	local liftDoor = { Plan.SVC_DOOR_LOWER[1], Plan.CORE[4], Plan.SVC_DOOR_LOWER[2], Plan.CORE[4] }
 	local liftFront = o.HouseRules.post(liftDoor, N.Side.North, Kit.Npc.AisleGap).at
 	local function route(side: number): { B2B.Point }
