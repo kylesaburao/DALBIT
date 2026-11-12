@@ -13,9 +13,9 @@ updates this file at each step end and before the director stops or compacts. Th
   b5 owns the kernel and generator crates; b4 owns common, cache, mjob (mwait), mstatus, msizes, mcheck, whichsuites,
   gate, suites, checkset, tools/dash, and the tool sides of land.sh and places.sh (the director's files: send diffs).
 - **Shared build folder** `/private/tmp/moonlight-rs-target`. A build script that bakes `env!("CARGO_MANIFEST_DIR")`
-  hashes whichever checkout compiled it and breaks when that worktree is removed: suites fixed (afacb3034), gate by the
-  user's diff (`scratchpad/b4n/gate-buildrs.diff`), b5's crates on b5r-62-seoul. Recovery: `cargo clean --release -p
-  <crate>` with CARGO_TARGET_DIR set, then rebuild from the main checkout.
+  hashes whichever checkout compiled it and breaks when that worktree is removed: suites fixed (afacb3034), the gate by
+  the user (0c548a5d6), b5's crates on b5r-62-seoul. Recovery: `cargo clean --release -p <crate>` with CARGO_TARGET_DIR
+  set, then rebuild from the main checkout.
 - **Landing:** `tools/land.sh` (gate, then which_suites' suites with --cache --known-red, check.sh when tools/rs moves).
   Show data and regenerated pages stop at "needs the director"; the director clears, then `land.sh --director`.
   Process-script landings go by the director's hand route until the process-script narrowing lands; a hand landing that
