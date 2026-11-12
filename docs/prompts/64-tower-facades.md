@@ -126,3 +126,31 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
       needs: lobbies and entrances, the plaza and streets, the drop-offs, Below and the train, and the stadium's
       envelope. Those changes are designed in the plan.
     - Only each tower's site position and turn come from the plan. Conflicts with the place go to the user.
+21. **b6's plan, the user's answers** (2026-11-11; plan `docs/detail-notes/64/rust-facades.md` on b6-64-plan fceab95ce):
+    - **The stadium side** ("Cut at stadium, but there needs to be sensible architectural transition, not just a naive
+      cut at plane"): study pieces stop at the stadium's outer envelope, and today's landing pieces stay on the drum
+      side only (the roof seats and shoes, the fork and tie shoes, the rig pilasters, the passage and joint block), so
+      the Roof, Stadium and Production don't regenerate for this. Each stop is a designed termination, not a plane cut:
+      the collar, colonnade and eaves return and finish against the stadium, NEEDLE's drum-side fin ends in a finished
+      face, and a band eave over the roof stops with a return. The terminations are drawn into the study first, with
+      the stadium's drum, roof envelope and the towers at their real sites, for the user to accept (the study stays the
+      spec).
+    - **GUST's junction** ("Full 92"): the junction storey is 92 tall, from 2,000 to 2,092, holding MOONLIGHT's two
+      floors, still roofed over the whole footprint (item 12). GUST's top stays at 3,000 (brief 60's massing), so
+      block 3 runs 2,092 to 3,000 and the study's tier stack refits. Drawn into the study with the terminations.
+    - **SKY GATE's terraces** ("Walkable, own lift stops"): each of the six terraces is walkable and reached by its own
+      lift stop. b6 checks that the lift system takes more than three stops per tower and extends it if not.
+    - **The Sky Garden at floor 181** ("Keep until runtime moves"): floor 181's garden and ceiling stay working until
+      the follow-on brief moves the runtime. SKY GATE's park and painting are built now as geometry.
+22. **The director's calls on b6's other questions:**
+    - The study's frame is Roblox's (both right-handed, +y up), so GUST's turn sense and NEEDLE's fin order are as drawn.
+    - The 67 terrace ledge and its TERRACE lift stop go, and the plinth's colonnade replaces them.
+    - Pedestrian forecourts, with no road change.
+    - "The train" names nothing to build.
+    - The ceiling painting is greedy rectangles at 1.3 studs, lit at night.
+    - Everything under `DalbitSeoul` is locked, Seats and door leaves included (scripts move them by CFrame).
+    - Owners:
+      - `seoul-facades` is b6's;
+      - `seoul_plan.py`'s Rust-section skip and its check are b2's;
+      - the show lines' movement-data procedure is b3's.
+    - The lit-room grids' oracle comes from b6's node harness of the spec.
