@@ -310,8 +310,11 @@ fn the_primary_walk_runs_through_its_waypoints_to_the_lift_halls_stand() {
 
 #[test]
 fn every_walk_is_continuous_and_every_reachable_drop_is_guarded() {
-    for tower in TowerKey::ALL {
-        let g = ground(tower);
+    // On the site and as the run places it (off the lattice the lobbies' turns are on): no seam of the floor shows.
+    let placed = TowerKey::ALL
+        .into_iter()
+        .flat_map(|tower| [(tower, ground(tower)), (tower, &run_grounds()[&tower])]);
+    for (tower, g) in placed {
         assert!(!g.walks.is_empty());
         // One flood per start and width.
         let mut done = vec![false; g.walks.len()];

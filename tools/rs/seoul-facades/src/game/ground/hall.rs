@@ -36,6 +36,8 @@ pub(crate) const SLAB_FOOT: f64 = 88.0;
 /// The hall's element (`towers.<tower>.lobby.1.<f>.0`; `lobby.0` is SKY GATE's park lobby, L5's): the shell, the lift
 /// hall and the heads by face.
 pub(crate) const B_HALL: u32 = 1;
+/// The tower's own x axis in the study's frame (x, z): the floor's pieces are laid square to it.
+const TOWER_X: [f64; 2] = [1.0, 0.0];
 const F_SHELL: u32 = 0;
 const F_LIFT: u32 = 2;
 pub(crate) const F_HEADS: u32 = 4;
@@ -355,12 +357,15 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, core: Place, h: &P
     let id = ctx.id(ElementKind::Lobby, B_HALL, F_SHELL);
     acc.model(id, &[M_LOBBY, M_SHELL]);
     let seat_holes = super::joint::floor_holes(ctx)?;
-    // The lobby's keep-out in the floor: its rows reaching under it (its shafts down to their pit), grown by the set,
-    // so no side of the floor lies in a face of the lobby's ("No z-fighting").
+    // The lobby's opening in the floor: round its rows reaching under it (its shafts down to their pit), square to the
+    // tower as the floor's pieces are laid, its sides a set inside the lobby's: the floor runs that far into the lobby's
+    // walls and sills, so no side of the floor lies in a face of the lobby's ("No z-fighting") and no seam opens
+    // between them, and the cut lines run on the tower's axes, so the pieces meet without slivers.
+    let square = geo::dir2(ctx.place, TOWER_X);
     let holes = [
         geo::ccw(h.stair.clone()),
         geo::ccw(h.shaft.clone()),
-        geo::grow(&stops::under(acc, lift, 0.0), ctx.lobby.set),
+        geo::square_within(&stops::under(acc, lift, 0.0), square, ctx.lobby.set),
     ];
     // The seat's holes first (they notch the outline's drum face), then the others; each hole cuts only the pieces it
     // meets (or touches), so its sides' lines don't split the rest of the hall into slivers too thin to build.

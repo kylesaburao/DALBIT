@@ -113,31 +113,22 @@ pub fn ccw(mut poly: Vec<Vec2>) -> Vec<Vec2> {
     poly
 }
 
-/// The convex `poly` grown `d` out (each side moved `d` along its outward normal, the corners mitred), counter-clockwise.
-pub fn grow(poly: &[Vec2], d: f64) -> Vec<Vec2> {
-    let poly = ccw(poly.to_vec());
-    let n = poly.len();
-    let normal = |i: usize| {
-        let e = poly[(i + 1) % n] - poly[i];
-        let l = e.length();
-        if l > 0.0 {
-            Vec2::new(e.y / l, -e.x / l)
-        } else {
-            Vec2::ZERO
-        }
+/// The rectangle on the plan axes `e` and its square that bounds `pts`, each side moved `d` in, counter-clockwise.
+pub fn square_within(pts: &[Vec2], e: Vec2, d: f64) -> Vec<Vec2> {
+    let n = Vec2::new(-e.y, e.x);
+    let span = |axis: Vec2| {
+        pts.iter()
+            .map(|p| p.dot(axis))
+            .fold([f64::INFINITY, f64::NEG_INFINITY], |r, v| [r[0].min(v), r[1].max(v)])
     };
-    (0..n)
-        .map(|i| {
-            let (a, b) = (normal((i + n - 1) % n), normal(i));
-            let m = a + b;
-            let den = 1.0 + a.dot(b);
-            if den > EPS {
-                poly[i] + m * (d / den)
-            } else {
-                poly[i] + b * d
-            }
-        })
-        .collect()
+    let ([u0, u1], [v0, v1]) = (span(e), span(n));
+    let at = |u: f64, v: f64| e * u + n * v;
+    ccw(vec![
+        at(u0 + d, v0 + d),
+        at(u1 - d, v0 + d),
+        at(u1 - d, v1 - d),
+        at(u0 + d, v1 - d),
+    ])
 }
 
 /// The convex `poly` less the convex `hole`, as convex pieces: for each of the hole's edges, the part of `poly` outside
