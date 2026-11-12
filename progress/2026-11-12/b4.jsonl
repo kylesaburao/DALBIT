@@ -108,3 +108,4 @@
 {"id":"b4:212","writer":"b4","seq":212,"t":"2026-11-12T03:55:09.905Z","task":"b4:retire","kind":"done","result":"pass"}
 {"id":"b4:213","writer":"b4","seq":213,"t":"2026-11-12T03:56:04.632Z","task":"b4:tmpdir","kind":"start","owner":"b4","title":"racy test temp folders","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-tmpdir/tools/rs","branch":"b4-62-tmpdir","host_pid":78192}
 {"id":"b4:214","writer":"b4","seq":214,"t":"2026-11-12T03:59:35.273Z","task":"b4:tmpdir","kind":"done","result":"pass"}
+{"id":"b4:215","writer":"b4","seq":215,"t":"2026-11-12T04:02:32.426Z","task":"land:b4-62-tmpdir","kind":"start","owner":"b4","title":"land racy temp-folder fix","log":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b4r/tmpdir-land.log","expect_s":2400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-tmpdir","branch":"b4-62-tmpdir","host_pid":32186}
