@@ -372,8 +372,10 @@ test("B: short of MOON: SHORT 210 MOON with GET MOON (to MOON PACKS), NEEDS MOON
 	eq(e.target, MoonPaneRules.Store.Packs, "at MOON PACKS")
 	eq(MoonPaneRules.press(m, ACT.Buy, item, ctx(0, 240)), nil, "no BUY while short")
 	local phone = view(m, item, ctx(0, 240), true)
-	eq(phone.rows[2].label, "GIFT NEEDS MOON", "PhoneShort's gift row")
-	eq(phone.rows[2].status, nil, "its words alone")
+	local parts = assert(phone.rows[1].parts, "PhoneShort: one action row of parts")
+	eq(parts[1].label, "210 MORE MOON", "PhoneShort: 210 MORE MOON beside GET MOON")
+	eq(parts[2].status, "GIFT NEEDS MOON", "PhoneShort's gift cell: its words alone")
+	eq(parts[2].label, nil, "no FOR SOMEONE HERE")
 end)
 
 test("E: not on sale: the price dimmed, NOT ON SALE YET at the right", function()

@@ -4,11 +4,13 @@
 -- on plain values with no Roblox API, so the offline test (studio/player/tests/moon_pane.luau) drives it.
 --   MoonPaneView.view(m, item, ctx, T, compact) -> MoonPaneRules.View   what the pane shows: the price row, the rows
 --       (label, status, buttons with their words, roles and widths), the GIFT TO list and the focus target. compact
---       (phone and tablet): FOR YOU and FOR SOMEONE HERE's buttons share one row with no labels in equal cells, the
---       phone boards' way (cells); GIFT TO shows its mini item row and the recipients alone (mini, PhoneGift).
+--       (phone and tablet): the item's action rows share one row, each a part in its own equal cell (cells, parts:
+--       MoonPaneRules.Row; the Phone* boards); GIFT TO shows its mini item row and the recipients alone (mini,
+--       PhoneGift).
 --       A moment shows no price row and, browsing, no rows: its pane lists every moment (States L, MoonPaneExtras)
 --       price: nil for a moment, and wide in the confirms, GIFT TO, SENT and LEFT (compact keeps it in the confirms)
 --       boxed: the rows stand in the highlight box (the confirm, SENT and LEFT; States A, G, R and S)
+--   MoonPaneView.part(buttons) -> MoonPaneRules.Row   a cells row's part of these buttons alone (a pass's BUY R$ n)
 --   MoonPaneView.previewHeight(item, V) -> number   the wide pane's preview: StorePreviewHeight for a STORE tile (a
 --       pass, a pack, a moment), PreviewHeight for a catalogue item
 --   MoonPaneView.buttonWidth(b, V, D) -> number   a pane button's px: CONFIRM ConfirmWidth; a Robux spend and GET MOON
@@ -397,55 +399,56 @@ local function focusOf(
 	return nil
 end
 
--- compact: the plain rows' buttons in one row with no labels (PhoneItem: BUY GIFT), every other row as it is
-local function compactRows(rows: { MoonPaneRules.Row }): { MoonPaneRules.Row }
-	local out: { MoonPaneRules.Row } = {}
-	local shared: MoonPaneRules.Row? = nil
+-- compact: the item's action rows (`actions`: browsing, GIFT TO open, just bought) as the parts of one cells row (the
+-- Phone* boards: BUY GIFT, GET MOON and GIFT NEEDS MOON, BUY R$ n and VIEW PASS): a plain row without its label, a row
+-- with compact words those words alone as its status, any other as it is; the other phases' rows stand as they are
+local function compactRows(rows: { MoonPaneRules.Row }, actions: boolean): { MoonPaneRules.Row }
+	if not actions or #rows == 0 then
+		return rows
+	end
+	local shared = row(nil, {})
+	shared.cells = true
+	local parts: { MoonPaneRules.Row } = {}
 	for _, r in rows do
+		local part = table.clone(r)
 		if r.compact ~= nil then
-			local alone = table.clone(r)
-			alone.label, alone.status, alone.compact = r.compact, nil, nil
-			table.insert(out, alone)
-		elseif r.plain and r.status == nil and #r.buttons > 0 then
-			if shared == nil then
-				local made = row(nil, {})
-				made.cells = true
-				shared = made
-				table.insert(out, made)
-			end
-			for _, b in r.buttons do
-				table.insert((shared :: MoonPaneRules.Row).buttons, b)
-			end
-		else
-			table.insert(out, r)
+			part.label, part.status, part.compact = nil, r.compact, nil
+		elseif r.plain then
+			part.label = nil
+		end
+		table.insert(parts, part)
+		for _, b in r.buttons do
+			table.insert(shared.buttons, b)
 		end
 	end
-	return out
+	shared.parts = parts
+	return { shared }
 end
 
+-- the pane's rows for the phase, and whether they are the item's action rows (browsing, GIFT TO open, just bought)
 local function rowsOf(
 	m: MoonPaneRules.Machine,
 	item: MoonPaneRules.PaneItem,
 	ctx: MoonPaneRules.Ctx,
 	T: MoonRules.Words
-): { MoonPaneRules.Row }
+): ({ MoonPaneRules.Row }, boolean)
 	local phase = m.phase
 	if phase == Phase.Confirm or phase == Phase.GiftConfirm then
-		return confirmRows(m, item, ctx, T)
+		return confirmRows(m, item, ctx, T), false
 	elseif phase == Phase.Pending or phase == Phase.Waiting then
-		return waitingRows(m, ctx, T, phase == Phase.Pending)
+		return waitingRows(m, ctx, T, phase == Phase.Pending), false
 	elseif phase == Phase.Failed then
-		return failedRows(m, item, T)
+		return failedRows(m, item, T), false
 	elseif phase == Phase.Sent then
-		return sentRows(m, item, ctx, T)
+		return sentRows(m, item, ctx, T), false
 	elseif phase == Phase.Left then
-		return leftRows(m, T)
+		return leftRows(m, T), false
 	elseif item.kind == Kind.Moment then
-		return {} -- a moment's pane lists every moment, each row with its price and BUY (MoonPaneExtras, States L)
+		return {}, false -- a moment's pane lists every moment, each row with its price and BUY (MoonPaneExtras, States L)
 	elseif item.kind == Kind.Pass and not item.owned then
-		return {} -- a pass's BUY stands on its price row (the Store board)
+		return {}, false -- a pass's BUY stands on its price row (the Store board)
 	end
-	return browseRows(item, ctx, T, phase == Phase.GiftList)
+	return browseRows(item, ctx, T, phase == Phase.GiftList), true
 end
 
 function MoonPaneView.view(
@@ -466,7 +469,10 @@ function MoonPaneView.view(
 		item = bought
 	end
 	local mini = compact and phase == Phase.GiftList
-	local rows = if mini then {} else rowsOf(m, item, ctx, T)
+	local rows: { MoonPaneRules.Row }, actions = {}, false
+	if not mini then
+		rows, actions = rowsOf(m, item, ctx, T)
+	end
 	local list = if phase == Phase.GiftList then giftList(m, T) else nil
 	local noPrice = item.kind == Kind.Moment or (if compact then NO_PRICE_COMPACT else NO_PRICE_WIDE)[phase] == true
 	local price = if noPrice then nil else priceRow(m, item, ctx, T)
@@ -477,12 +483,16 @@ function MoonPaneView.view(
 	return {
 		phase = phase,
 		price = price,
-		rows = if compact then compactRows(rows) else rows,
+		rows = if compact then compactRows(rows, actions) else rows,
 		boxed = BOXED[phase] == true,
 		list = list,
 		focus = focus,
 		mini = mini,
 	}
+end
+
+function MoonPaneView.part(buttons: { MoonPaneRules.Button }): MoonPaneRules.Row
+	return row(nil, buttons, true)
 end
 
 function MoonPaneView.previewHeight(item: MoonPaneRules.PaneItem, V: any): number

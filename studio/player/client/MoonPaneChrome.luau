@@ -16,6 +16,11 @@
 --   MoonPaneChrome.cells(look, draw, parent, height) -> Frame   a row `height` tall across `parent` for equal cells,
 --       RowGap apart; the caller sizes each child with cellSize
 --   MoonPaneChrome.cellSize(count, gap, height) -> UDim2   one of `count` equal cells `gap` apart (MoonPaneCompact.cell)
+--   MoonPaneChrome.actionRow(look, draw, parent, parts, rowW, chip) -> Frame   the compact item's action row (a cells
+--       row's parts, MoonPaneRules.Row): MoonPaneCompact.cellCount equal cells across rowW px, RowGap apart, each part in
+--       its own: buttons alone fill their cell (shared equally); words (a label at the left, cut short at its end, or a
+--       status at the right, TAG) beside its buttons at the right, each MoonPaneCompact.part's width. chip(holder, b, i,
+--       width) draws a button (the pane's, which presses it) and returns it; the row is its tallest cell's height
 --   MoonPaneChrome.mini(look, draw, parent, item, priceWords?, list, back?) -> (Frame, GuiObject?)   GIFT TO's mini item
 --       row (PhoneGift, TargetHeight): BACK (with back; returned second), the thumb frame (GiftThumb square; the caller
 --       mounts the item's still picture in it; returned first), the name (ITEM) and the price (VALUE at Rest), and at the
@@ -42,6 +47,8 @@ export type OverlayOptions = {
 	back: (() -> ())?,
 }
 export type Overlay = { track: HudTracks.Track?, back: GuiObject?, setPad: (on: boolean) -> () }
+-- the pane's button maker for the action row: b in `holder` (its LayoutOrder i) `width` px wide
+export type Chip = (holder: Frame, b: MoonPaneRules.Button, i: number, width: number) -> GuiObject
 
 local TIER, STRENGTH = MoonType.Tier, MoonType.Strength
 local CLEAR = 1
@@ -183,6 +190,74 @@ end
 function MoonPaneChrome.cells(look: MoonLook.Look, draw: MoonLook.Draw, parent: Instance, height: number): Frame
 	local f = look.row(parent, height)
 	across(look, f, draw.D.RowGap)
+	return f
+end
+
+-- one part in its cell `cellW` wide (MoonPaneCompact.part); its height
+local function actionPart(
+	look: MoonLook.Look,
+	draw: MoonLook.Draw,
+	cell: Frame,
+	part: MoonPaneRules.Row,
+	cellW: number,
+	chip: Chip
+): number
+	local D, V = draw.D, draw.V
+	local first = part.buttons[1]
+	local wanted = if first ~= nil then MoonPaneView.buttonWidth(first, V, D) else 0
+	local wordsW, buttonW = MoonPaneCompact.part(cellW, wanted, part, D.RowGap)
+	local h = D.LabelHeight
+	local holder = clearFrame()
+	holder.AnchorPoint, holder.Position = TOP_RIGHT, UDim2.fromScale(1, 0)
+	holder.Size = UDim2.fromScale(0, 1)
+	holder.AutomaticSize = Enum.AutomaticSize.X
+	across(look, holder, D.RowGap).HorizontalAlignment = Enum.HorizontalAlignment.Right
+	holder.Parent = cell
+	local each = (buttonW - (#part.buttons - 1) * D.RowGap) / math.max(1, #part.buttons)
+	for i, b in part.buttons do
+		h = math.max(h, chip(holder, b, i, each).Size.Y.Offset)
+	end
+	local words = if part.label ~= nil then part.label else part.status
+	if words ~= nil and wordsW > 0 then
+		local isLabel = part.label ~= nil
+		local t = look.text(cell, if isLabel then part.tier else TIER.Tag, words, {
+			strength = if isLabel then part.strength else nil,
+		})
+		t.AutomaticSize = Enum.AutomaticSize.None
+		t.Size = UDim2.new(0, wordsW, 1, 0)
+		t.AnchorPoint = if isLabel then TOP_LEFT else TOP_RIGHT
+		t.Position = UDim2.fromScale(if isLabel then 0 else 1, 0)
+		t.TextXAlignment = if isLabel then Enum.TextXAlignment.Left else Enum.TextXAlignment.Right
+		t.TextTruncate = Enum.TextTruncate.AtEnd
+	end
+	return h
+end
+
+function MoonPaneChrome.actionRow(
+	look: MoonLook.Look,
+	draw: MoonLook.Draw,
+	parent: Instance,
+	parts: { MoonPaneRules.Row },
+	rowW: number,
+	chip: Chip
+): Frame
+	local D, V = draw.D, draw.V
+	local count = MoonPaneCompact.cellCount(#parts, V)
+	local scale, offset = MoonPaneCompact.cell(count, D.RowGap)
+	local f = MoonPaneChrome.cells(look, draw, parent, 0)
+	local h = 0
+	local cells: { Frame } = {}
+	for i, part in parts do
+		local cell = clearFrame()
+		cell.LayoutOrder = i
+		cell.Parent = f
+		h = math.max(h, actionPart(look, draw, cell, part, rowW * scale + offset, chip))
+		table.insert(cells, cell)
+	end
+	for _, cell in cells do
+		cell.Size = MoonPaneChrome.cellSize(count, D.RowGap, h)
+	end
+	f.Size = UDim2.new(1, 0, 0, h)
 	return f
 end
 

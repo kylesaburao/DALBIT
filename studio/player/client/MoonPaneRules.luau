@@ -225,9 +225,11 @@ export type Button = {
 	target: number?,
 }
 -- a row: its words at the left on `tier` (default Item at Rest), a player's @username after them, a status word at the
--- right (Tag) or its buttons there; plain rows (FOR YOU, FOR SOMEONE HERE) share one row of buttons in compact (cells:
--- each button one of the row's equal cells, a lone one the whole row), and a row with compact words shows them alone
--- there (GIFT NEEDS MOON in place of FOR SOMEONE HERE and NEEDS MOON)
+-- right (Tag) or its buttons there. Compact (the Phone* boards), the item's action rows share one row (cells): each
+-- one of its `parts`, a cell of at least Kit.MoonPanel.CompactActionCells equal cells (MoonPaneCompact.cellCount), a
+-- plain row (FOR YOU, FOR SOMEONE HERE, FOR STAFF) without its label, a row with compact words showing them alone as its
+-- status (GIFT NEEDS MOON in place of FOR SOMEONE HERE and NEEDS MOON), any other with its label; `buttons` is every
+-- part's buttons
 export type Row = {
 	label: string?,
 	compact: string?,
@@ -238,6 +240,7 @@ export type Row = {
 	buttons: { Button },
 	plain: boolean,
 	cells: boolean?,
+	parts: { Row }?,
 }
 -- the price row: the price (dim: not on sale), and at its right words or a button (a pass's BUY R$ n)
 export type PriceRow = { words: string, dim: boolean, right: string?, button: Button? }

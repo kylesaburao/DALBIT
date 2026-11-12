@@ -13419,6 +13419,8 @@ do
 	V.PhoneGiftConfirmPreviewHeight = 27 * U
 	V.TabletPreviewHeight = 75 * U
 	V.CompactItemRowHeight = 6 * U
+	-- the item view's action row: at least this many equal cells (the Phone* boards' 1fr 1fr), a lone action in one
+	V.CompactActionCells = 2
 	V.GiftThumb = Kit.Display.TargetHeight
 	V.GiftColumns = 2
 	V.GiftColumnGap = 6 * U
