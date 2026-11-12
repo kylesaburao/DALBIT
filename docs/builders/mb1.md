@@ -5,7 +5,8 @@ packs and gifts, VIP and Double MOON, the premium line and the VIP set, the MOON
 VIP booths first, photo mode extras, player shifts (the 6c2 port) and the role locks. Reports to m1 (the monetization
 director), never to the user or director-1. Every helper runs on Sonnet. No test place: offline only.
 
-**Files owned:**
+**Files owned:** (now g2's: g2 owns DalbitWork, DalbitProfile, the MOON panel and the tool-job files; mb2.md's state.
+The list below is the hand-over record.)
 - `studio/services/ServerScriptService/DalbitProfile/` and `studio/services/ReplicatedStorage/DalbitProfile/`: the
   profile, MOON and the shop, and the store (the one MarketplaceService owner).
 - `Kit.Store` and `Kit.Profile` (not `Kit.Profile.Display`, which Build reads) in `studio/build/Kit.luau`; the items
@@ -108,8 +109,7 @@ the role passes can't be bought yet (MOON unlocks work).
 
   - Icons: 24 store icons in /Users/kyle/Documents/MOONLIGHT/uploads/icons-61/ (12 from the generated meshes, item 113),
     upload_list.md beside them.
-- Item 88 (tool-based jobs) moved to builder g3, who edits DalbitWork, the WORK client and ProfileApi (owns) by
-  agreement; slice 1 is on main (ce11e5fa0).
+- Item 88 (tool-based jobs): slice 1 is on main (ce11e5fa0); its files are g2's now.
 
 **MOON panel (shipped whole):** MoonLayout (scales p and s, modes, lanes, compact rect), MoonType tiers, MoonCard,
 MoonScroller, MoonParts, MoonPreview/MoonPreviewRules (ViewportFrame previews, live budget 2 wide / 1 compact, lit-look
