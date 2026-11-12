@@ -1,0 +1,251 @@
+//! The node on the committed Below pages, which hold its output: a run gives the same pages and fact (dx 0), the
+//! shaft and landing keep `CLEAR_PRIMARY` behind the north door's glass and the lobby its least depth, the tables the
+//! lift runtime reads agree with the rows, and a splice keeps every row outside the lift's block, its indices
+//! shifted. Run: `cargo test -p seoul-below --test moved`.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::path::{Path, PathBuf};
+
+use geom::Milli;
+use kit::Kit;
+use luaupage::{Map, Value};
+use seoul_below::block::{LIFT_ROLE, select, splice};
+use seoul_below::doors::needle_doors;
+use seoul_below::fact::PATH as FACT_PATH;
+use seoul_below::house::House;
+use seoul_below::names::lift;
+use seoul_below::node::{PAGES_DIR, rebuild, run, shortened};
+use seoul_below::pages::Pages;
+use seoul_below::rule::{Band, LOBBY, Rect, check};
+use seoul_below::tables::{head_points, lobby_room};
+use seoul_core::rows::schema::{Col, Target};
+use seoul_core::rows::{Cell, Ref};
+
+fn repo() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+}
+
+fn pages() -> Pages {
+    Pages::read(&repo().join(PAGES_DIR)).unwrap()
+}
+
+/// A record of a list by a string field.
+fn record<'m>(m: &'m Map, list: &str, key: &str, value: &str) -> &'m Map {
+    let Some(Value::List(items)) = m.get(list) else {
+        panic!("no {list}")
+    };
+    items
+        .iter()
+        .filter_map(Value::as_map)
+        .find(|r| matches!(r.get(key), Some(Value::Str(s)) if s == value))
+        .unwrap()
+}
+
+/// A number field.
+fn num(m: &Map, key: &str) -> f64 {
+    match m.get(key) {
+        Some(Value::Number(n)) => n.value(),
+        _ => panic!("no number {key}"),
+    }
+}
+
+#[test]
+fn a_run_on_its_own_output_is_the_identity() {
+    let out = run(&repo(), &needle_doors()).unwrap();
+    assert_eq!(out.report.dx, Milli(0));
+    for (path, text) in &out.texts {
+        assert!(
+            std::fs::read_to_string(path).unwrap() == *text,
+            "{} differs",
+            path.display()
+        );
+    }
+    let fact = Path::new(env!("CARGO_MANIFEST_DIR")).join(FACT_PATH);
+    assert_eq!(std::fs::read_to_string(fact).unwrap(), out.fact.text().unwrap());
+    assert_eq!(out.fact.towers.len(), 3);
+}
+
+#[test]
+fn the_heads_clear_the_north_door_and_the_lobby_keeps_its_depth() {
+    let house = House::read(&Kit::load(&repo()).unwrap()).unwrap();
+    let mut section = pages().section_mut().unwrap().clone();
+    let shaft = Rect::of(&head_points(&mut section, lift::HEAD_SHAFT).unwrap()).unwrap();
+    let landing = Rect::of(&head_points(&mut section, lift::HEAD_LANDING).unwrap()).unwrap();
+    let inside = (shaft.x0.to_f64() + shaft.x1.to_f64()) / 2.0;
+    let bands: Vec<Band> = needle_doors().iter().map(|d| Band::of(d, inside).unwrap()).collect();
+    let clear = Milli::from_f64(house.clear_primary).unwrap();
+    let room = lobby_room(&mut section).unwrap();
+    check(&bands, &[shaft, landing], clear, room.d).unwrap();
+    assert!(
+        bands.iter().any(|b| b.crosses(&shaft)),
+        "the north door's band crosses the shaft"
+    );
+    assert_eq!(
+        bands
+            .iter()
+            .filter(|b| b.crosses(&shaft))
+            .map(|b| b.behind(&shaft))
+            .min(),
+        Some(clear)
+    );
+    assert!(room.d >= LOBBY);
+}
+
+#[test]
+fn the_tables_agree_with_the_rows() {
+    let p = pages();
+    let section = p.modules[0].page.ret.as_map().unwrap().clone();
+    let banks = p.modules[0]
+        .page
+        .typed
+        .iter()
+        .find(|t| t.type_name == "LiftFields")
+        .unwrap();
+    let Value::List(banks) = &banks.value else { panic!() };
+    let bank = banks
+        .iter()
+        .filter_map(Value::as_map)
+        .find(|b| matches!(b.get("id"), Some(Value::Str(s)) if s == lift::ID))
+        .unwrap();
+    let doors = bank.get("doors").and_then(Value::as_map).unwrap();
+    let face = num(doors, "face");
+    let shaft_rec = record(&section, "Lifts", "id", lift::ID)
+        .get("shaft")
+        .and_then(Value::as_map)
+        .unwrap();
+    let mut s2 = section.clone();
+    let shaft = Rect::of(&head_points(&mut s2, lift::HEAD_SHAFT).unwrap()).unwrap();
+    let landing = Rect::of(&head_points(&mut s2, lift::HEAD_LANDING).unwrap()).unwrap();
+    let room = lobby_room(&mut s2).unwrap();
+    assert_eq!(
+        num(shaft_rec, "cx") + num(shaft_rec, "w") / 2.0,
+        face,
+        "Lifts' shaft and LiftFields' face"
+    );
+    assert_eq!(shaft.x1.to_f64(), face, "the shaft head's door side");
+    assert_eq!(landing.x0.to_f64(), face, "the landing head");
+    assert_eq!(
+        Milli::from_f64(room.cx - room.d / 2.0).unwrap().to_f64(),
+        face,
+        "the lobby's landing side"
+    );
+    let rows = p.decode().unwrap().rows;
+    let block = select(&rows).unwrap();
+    let meta_of = |i: usize| &rows.meta[rows.parts[i].meta as usize - 1];
+    assert!(block.lift.iter().all(|&i| meta_of(i).source_id.contains(LIFT_ROLE)));
+    let landing_wall: Vec<usize> = block
+        .lift
+        .iter()
+        .copied()
+        .filter(|&i| meta_of(i).component == "landing_wall")
+        .collect();
+    assert!(!landing_wall.is_empty());
+    for &i in &landing_wall {
+        // a landing-wall piece is turned a quarter, so its own y (the wall's thickness) runs along plan x
+        let east = rows.parts[i].centre[0].to_f64() + rows.parts[i].size[1].to_f64() / 2.0;
+        assert!(
+            (east - face).abs() < 1e-9,
+            "the landing wall's room face is LiftFields' face"
+        );
+    }
+    let names: Vec<usize> = rows.rows[&seoul_core::rows::RowKey::PartNames]
+        .iter()
+        .filter(|r| matches!(&r[1], Cell::Str(s) if s == "LiftDoor"))
+        .filter_map(|r| match &r[0] {
+            Cell::Ref(Ref::Local(p)) => Some(*p as usize - 1),
+            _ => None,
+        })
+        .filter(|p| block.lift.contains(p))
+        .collect();
+    assert_eq!(names.len(), 2, "two LiftDoor leaves");
+    let y0 = names
+        .iter()
+        .map(|&i| rows.parts[i].centre[1].to_f64() - rows.parts[i].size[1].to_f64() / 2.0)
+        .fold(f64::MAX, f64::min);
+    let y1 = names
+        .iter()
+        .map(|&i| rows.parts[i].centre[1].to_f64() + rows.parts[i].size[1].to_f64() / 2.0)
+        .fold(f64::MIN, f64::max);
+    let car = num(doors, "a0") + num(doors, "size") / 2.0;
+    assert!(((y0 + y1) / 2.0 - car).abs() < 1e-9, "the leaves centre on the car");
+    for &i in &names {
+        let x = rows.parts[i].centre[0].to_f64();
+        assert!(
+            x < face && x > face - num(doors, "wall"),
+            "a leaf stands in the landing wall"
+        );
+    }
+}
+
+#[test]
+fn a_splice_keeps_every_row_outside_the_block() {
+    let p = pages();
+    let house = House::read(&Kit::load(&repo()).unwrap()).unwrap();
+    let rows = p.decode().unwrap().rows;
+    let block = select(&rows).unwrap();
+    let room = lobby_room(&mut p.clone().section_mut().unwrap().clone()).unwrap();
+    // the most the lobby can still shorten: to its least depth
+    let dx = Milli::from_f64(room.d - LOBBY).unwrap();
+    let (short, _, end) = shortened(&room, dx).unwrap();
+    let port = rebuild(&rows, &block, &house, &short, end).unwrap();
+    let mut back = rows.clone();
+    splice(&mut back, &block, &port, dx).unwrap();
+    let old_end = block.first + block.lobby.len() + block.lift.len();
+    let new_end = block.first + port.parts.len() + block.lift.len();
+    assert_eq!(rows.parts[..block.first], back.parts[..block.first]);
+    assert_eq!(rows.parts[old_end..], back.parts[new_end..]);
+    assert_eq!((&rows.models, &rows.meta), (&back.models, &back.meta));
+    let shift = |i: u32| {
+        if i as usize > old_end {
+            i as usize + new_end - old_end
+        } else {
+            i as usize
+        }
+    };
+    for (key, list) in &rows.rows {
+        let outside = |r: &&Vec<Cell>| {
+            key.fields().iter().zip(r.iter()).all(|((_, c), cell)| match (c, cell) {
+                (Col::Ref(Target::Part), Cell::Ref(Ref::Local(i))) => {
+                    (*i as usize) <= block.first || (*i as usize) > old_end
+                }
+                _ => true,
+            })
+        };
+        let moved: Vec<Vec<Cell>> = list
+            .iter()
+            .filter(outside)
+            .map(|r| {
+                key.fields()
+                    .iter()
+                    .zip(r)
+                    .map(|((_, c), cell)| match (c, cell) {
+                        (Col::Ref(Target::Part), Cell::Ref(Ref::Local(i))) => {
+                            Cell::Ref(Ref::Local(u32::try_from(shift(*i)).unwrap()))
+                        }
+                        _ => cell.clone(),
+                    })
+                    .collect()
+            })
+            .collect();
+        let kept: Vec<&Vec<Cell>> = back.rows[key]
+            .iter()
+            .filter(|r| {
+                key.fields().iter().zip(r.iter()).all(|((_, c), cell)| match (c, cell) {
+                    (Col::Ref(Target::Part), Cell::Ref(Ref::Local(i))) => {
+                        (*i as usize) <= block.first || (*i as usize) > new_end
+                    }
+                    _ => true,
+                })
+            })
+            .collect();
+        assert_eq!(moved.iter().collect::<Vec<_>>(), kept, "{key:?}");
+    }
+    for (i, &k) in block.lift.iter().enumerate() {
+        let (a, b) = (&rows.parts[k], &back.parts[block.first + port.parts.len() + i]);
+        assert_eq!(b.centre[0].0 - a.centre[0].0, dx.0, "a lift row moves by dx");
+        assert_eq!(
+            (a.centre[1], a.centre[2], a.size, &a.finish),
+            (b.centre[1], b.centre[2], b.size, &b.finish)
+        );
+    }
+}
