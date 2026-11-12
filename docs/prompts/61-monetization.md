@@ -850,3 +850,10 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     4. Other players' lightsticks pulse only while the viewer is inside the gate.
     5. The UNBROKEN and HOLO LIGHTSTICK Catalogue text names the hall as well as ECLIPSE; it lands with
        studio/build at its owner's next MOONLIGHT turn.
+163. **Hall presence and the DJ LINE boards** (2026-11-11, from g2's item 153.1 build):
+    1. The director's call: "in the hall" is the main floor's MusicRooms Rest zone (the lobby, kitchen, core-side
+       dining and portal; not the dining rooms or the east wing), where the hall music plays. A player with no
+       character counts as out; on the stair, the floor flips at the midpoint.
+    2. The user, asked whether item 159's DJ LINE disc and panel get boards first: "Boards first". A designer and a
+       judge draw them through ui-loop stage 2 (desktop and phone, every state item 159 names); the user approves
+       them; g2 builds the look from them, and wires the logic and the disc's presence gate meanwhile.
