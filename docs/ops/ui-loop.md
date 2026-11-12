@@ -120,6 +120,10 @@ as built, built differently or missing; spec items and code alone never count as
   - MOON balance captures in Studio: `game.Players.LocalPlayer:SetAttribute("MoonBalanceFixture", 5000)`
     (`Kit.MoonPanel.BalanceFixtureAttribute`, `ProfileState`) shows that balance for the affordable, confirm and GIFT TO
     states; it writes no DataStore, the server still refuses a buy its real balance can't pay, and `nil` restores.
+- In the same run, a script walks the open screen's GuiObjects at each viewport and fails on any two visible
+  interactive or text elements whose AbsolutePosition and AbsoluteSize boxes overlap, or that leave their pane: the
+  engine's real layout is a pass/fail check, not only a picture (the user, 2026-11-11: "why are there so many faults
+  in making roblox GUI elements?").
 - An Opus verifier compares each capture with its board and the house rules (one row per label, margins and padding,
   12 px text, 44 px targets, nothing clipped or overlapping) and the production UI principles (stage 2), and sends the builder numbered fixes.
 - The builder fixes through an implementer; the playtest recaptures only the states that changed.
