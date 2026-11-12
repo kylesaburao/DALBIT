@@ -1,0 +1,25 @@
+[package]
+name = "clash"
+version = "0.1.0"
+description = "The plan generators' local clash and contact checks: element bounds in spatial's grid, exact part tests on overlapping pairs, declared contacts, the visibility classifier and a per-pair result cache. Pure, no I/O beyond the cache crate."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+cache = { path = "../cache" }
+checks = { path = "../checks" }
+geom = { path = "../geom" }
+keepout = { path = "../keepout" }
+planar = { path = "../planar" }
+spatial = { path = "../spatial" }
+serde.workspace = true
+postcard.workspace = true
+
+[build-dependencies]
+cache = { path = "../cache" }
+
+[dev-dependencies]
+pyrandom = { path = "../pyrandom" }
+
+[lints]
+workspace = true

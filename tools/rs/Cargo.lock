@@ -88,6 +88,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "clash"
+version = "0.1.0"
+dependencies = [
+ "cache",
+ "checks",
+ "geom",
+ "keepout",
+ "planar",
+ "postcard",
+ "pyrandom",
+ "serde",
+ "spatial",
+]
+
+[[package]]
 name = "cobs"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
