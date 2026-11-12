@@ -117,3 +117,11 @@ in Kit, the transparency from brief 65's trial); Q6 A; Q7 B, the end screens sta
 louvres"); Q8 budgets reset to the built counts, the place cap holds (about 397,000 of 500,000 with the glass); Q9 to
 Q12 as recommended. **Q13, the crest seams: B**, a joint strip in each tower's own `TowerAccentMetal<T>` with the
 per-tower switch (all three on): each tower's seams take its own joint finish (section above) with no new Finish.
+
+## P15 stop gate (2026-11-12)
+
+- **SKY GATE's open skin joint** at plan (1528.05, -418.09), course 0229 (lobe 1, course 85): 0.608 against the 0.1
+  hairline under every allowed seam (the step's nose folds inside one 3.5-stud piece). The user, 2026-11-12: "Accept it
+  for now": an exact-match accepted entry at 0.608, keeping today's build; a seam along the fold comes in the next pass.
+- **SKY GATE's second inward step** under the return's J bridge, plan (1518.22, -400.48) to (1520.98, -400.38): seamed
+  like the others, by the user's word "every tower's steps" (the director, 2026-11-12).
