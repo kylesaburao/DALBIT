@@ -31,3 +31,11 @@ unsafe_code = "forbid"
 [workspace.lints.clippy]
 unwrap_used = "deny"
 expect_used = "deny"
+
+# Debug builds keep line tables only (panics still name file and line), and dependencies none, which keeps each worktree's
+# target small (tools/rs/README.md "mtargets").
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

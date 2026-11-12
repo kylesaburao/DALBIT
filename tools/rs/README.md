@@ -71,7 +71,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `kit` | none (library) | nothing; Kit's values (`studio/build/Kit.luau`, its sibling modules as `studio/gates/kit_source.py` lists them, and `Plan.luau`) read statically as typed values by path, each with a fingerprint of the source text that decides it; a value Kit only knows when it runs is a typed error naming its line; `Kit::load_module` reads another module the same way (Context.luau's finish table), and a loop's write keyed by the keys of a known table marks only those fields |
 | `luaupage` | none (library) | nothing; the generated Luau data pages every plan generator writes: a value model, a writer already in StyLua's format for the repo's `stylua.toml` (no StyLua per run), paging under a byte cap at element boundaries, and the reader (the diff report's and the Roof-first inputs') |
 | `mcheck` | `mcheck` | nothing (a new tool): the check-in tool of brief 63; each call appends one status event to its writer's journal (`<main checkout>/status/journal/<writer>.jsonl`, flock, one write, fsync) and notifies the dashboard (`tools/dash/server.py`) within 200 ms, never blocking or failing on it; `mcheck flush` copies the journals to the append-only `progress` branch, commits and pushes |
-| `mjob` | `mjob`, `mwait` | nothing (a new tool): `mjob` runs a named check against a sha in its own worktree on the machine pool; `mwait` is the one wait on a run (DONE, the pid's exit or a deadline), in this crate because it reads mjob's job folders and groups FAIL lines as mjob's report does |
+| `mjob` | `mjob`, `mwait`, `mtargets` | nothing (a new tool): `mjob` runs a named check against a sha in its own worktree on the machine pool; `mwait` is the one wait on a run (DONE, the pid's exit or a deadline), in this crate because it reads mjob's job folders and groups FAIL lines as mjob's report does; `mtargets` is the cap on the machine's cargo targets ("mtargets" below), in this crate so `Cargo.lock`, which every code hash reads, gains no package |
 | `msizes` | `msizes` | nothing (a new tool): the Source-size and duplicate check of `docs/ops/rojo.md` "Rojo quirks": every script Rojo maps from a checkout with its Source size, compared with the place's rows |
 | `mstatus` | `mstatus` | status messages: one screen of unlanded branches, jobs, the pool and the places |
 | `planar` | none (library) | nothing: planar operations on solids, `cut_panel` (a convex panel less every keep-out's footprint on its slab, as kept and dropped convex pieces) and the coplanar-face overlap test (`seoul_stadium_checks.coplanar`), on `geom` and `poly`, pure, no I/O |
@@ -270,6 +270,26 @@ the deadline.
   with one `mwait: <reason>` line.
 
 It is on PATH ("Installed binaries" below). `runlog::WAIT_PROGRAM` is the command name `runlog::wait_command` prints.
+
+### mtargets
+
+The cap on the machine's cargo targets (`mjob::targets`; `mtargets [--quiet] [--shared <folder>]`). Every worktree
+builds with targets of its own, so idle worktrees' targets pile up. It finds each worktree's `tools/rs/target` (from
+`git worktree list --porcelain` of the working folder's repo) and, with `--shared`, each checkout's
+`<shared>/*-trees/<checkout>/target` (the wrappers' targets), and totals their disk use. When the total is over
+`TARGETS_CAP_BYTES` (30 GB, the director's number) it deletes the targets of the oldest idle worktrees first, each by
+its exact path with `remove_dir_all`, until it is not. Idle: no file in the target or in its worktree's tracked files
+changed in `IDLE_SECS` (2 h), and no live process names the target, nor a cargo, rustc, rustdoc or clippy-driver
+process names or works in its worktree (`ps` and `lsof -d cwd`; when they can't be read, nothing is deleted). It never
+deletes the caller's own checkout's targets, a main checkout's (a `.git` folder) or `CARGO_TARGET_DIR`. A run within
+`RECHECK_SECS` (10 min) of the last in the same shared folder does nothing (its stamp `mtargets.stamp` there). It
+prints `mtargets: deleted <path> (<size>, <bytes> bytes)` per deletion and a summary of the totals before and after,
+the bytes freed and the cap (`--quiet` prints only when it deleted one or the total stays over the cap), and exits 0
+whatever it freed. `check.sh` runs it before its cargo runs (its lines on stdout); `bin/run_suites` and
+`bin/which_suites` run it before their builds with its lines appended to `<shared>/mtargets.log`, never on their own
+output, which callers parse. Each runs it only when it is on PATH ("Installed binaries"). `tools/land.sh` deletes the
+landing worktree's own `tools/rs/target` after a push. The workspace's dev profile keeps line tables only, and
+dependencies no debuginfo. Tests: `cargo test -p mjob --test targets`.
 
 ### mcheck
 
@@ -611,12 +631,12 @@ cache never reuses, with the walk's seconds on stderr. Its byte-parity cases aga
 
 ## Installed binaries
 
-`mwait`, `mstatus`, `msizes` and `mcheck` are installed once for the machine, on PATH at `~/.cargo/bin/`, so every worktree and
+`mwait`, `mtargets`, `mstatus`, `msizes` and `mcheck` are installed once for the machine, on PATH at `~/.cargo/bin/`, so every worktree and
 agent runs the same build without one of its own (`target/` is per worktree and gitignored). After a change to any of
 them lands, b4 reinstalls them from `tools/rs` in its own worktree at main's sha (never the main checkout):
 
 ```
-CARGO_BUILD_JOBS=2 cargo install --locked --path mjob --bin mwait && CARGO_BUILD_JOBS=2 cargo install --locked --path mstatus && CARGO_BUILD_JOBS=2 cargo install --locked --path msizes && CARGO_BUILD_JOBS=2 cargo install --locked --path mcheck
+CARGO_BUILD_JOBS=2 cargo install --locked --path mjob --bin mwait --bin mtargets && CARGO_BUILD_JOBS=2 cargo install --locked --path mstatus && CARGO_BUILD_JOBS=2 cargo install --locked --path msizes && CARGO_BUILD_JOBS=2 cargo install --locked --path mcheck
 ```
 
 ## The jobs root
