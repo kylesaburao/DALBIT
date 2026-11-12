@@ -171,6 +171,15 @@ test("scroller: follow scrolls the least that shows a child with ScrollPad to sp
 	eq(MoonParts.follow(900, 600, 0, window, canvas, pad), 900 - pad, "a child taller than the window shows its top")
 end)
 
+-- BC-MOON-7 (PhoneShop, PhoneOwned, PhoneWorst, Tablet): a compact item tile is 84 tall round its 56 icon; STORE's
+-- tiles stay 64 (PhoneStore)
+test("compact item tiles: 84 tall, the 56 icon centred down them; STORE's tiles 64", function()
+	eq(V.CompactCardHeight, 84, "Kit: the boards' compact item tile")
+	eq(V.TileIcon, 56, "the icon")
+	eq(V.TileHeight, 64, "STORE's tile")
+	truthy(V.CompactCardHeight >= V.TileIcon + 2 * MoonParts.tileRows(D, V).inset, "the icon fits with its inset")
+end)
+
 -- BC-MOON-23 (the Album board): the missing card's "?" is 28 px, a scale of the Control size it is made at
 test("the missing card's glyph: 28 px, at the Control size scaled", function()
 	eq(V.MissingGlyphSize, 28, "Kit: the board's 28 px")

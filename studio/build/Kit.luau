@@ -13275,6 +13275,8 @@ do
 	V.TileHeight = 16 * U
 	V.TileIcon = 14 * U
 	V.TileColumns = 3
+	-- SHOP's and OWNED's item tiles in the compact panel (the phone and Tablet boards): taller, the icon centred down them
+	V.CompactCardHeight = 21 * U
 end
 -- The item pane, SHOP and OWNED (brief 61 S4; ReplicatedStorage.DalbitPlayer.MoonPane, MoonPaneRules, MoonShopRules,
 -- MoonShopTab and MoonOwnedTab; the boards Shop, Owned, States A to S and the Phone* item boards): the pane's words,

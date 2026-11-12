@@ -208,6 +208,9 @@ local function cardRow(l: Lanes, into: Frame, row: MoonShopRules.LaneRow, compac
 				end
 			end,
 		}
+		if compact then
+			opts.height = V.CompactCardHeight
+		end
 		local card = if compact then MoonCard.tile(into, opts) else MoonCard.new(into, opts)
 		card.root.Size = UDim2.new(1 / columns, -gap * (columns - 1) / columns, 1, 0)
 		card.root.LayoutOrder = i
@@ -226,7 +229,7 @@ end
 -- the grid lane: the sections' headings and card rows in a MoonScroller
 local function grid(l: Lanes, laneFrame: Frame, compact: boolean): MoonScroller.Scroller
 	local V, D, look = l.draw.V, l.draw.D, l.draw.look
-	local cardH = if compact then V.TileHeight else V.CardHeight
+	local cardH = if compact then V.CompactCardHeight else V.CardHeight
 	l.lane = MoonShopRules.lane(l.list, V.CardColumns, cardH, D.LabelHeight)
 	local rows: { MoonScroller.Row } = {}
 	l.gridHeights = {}
