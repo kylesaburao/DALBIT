@@ -95,7 +95,7 @@ context, or one resumed after compaction. To take it on, read this file and
 
 ## Taking the role (zero-context start)
 
-1. Run `/moonlight-director` and read `docs/DIRECTOR-HANDOFF.md` (the live state only; history is in
+1. Run `/moonlight-director` and read `docs/DIRECTOR-HANDOFF.md` and `docs/M1-HANDOFF.md` (the live state only; history is in
    `DIRECTOR-HANDOFF-history.md`). Open this file, `docs/HANDOFF.md`, `docs/ROADMAP.md`, DECISIONS, the briefs
    and the topic docs only as the live state needs them.
 2. Run `git log --oneline -10` and `git status`, and compare them with the
