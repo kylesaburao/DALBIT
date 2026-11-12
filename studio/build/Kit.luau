@@ -1311,6 +1311,23 @@ for zone, placed in Kit.Sound.Placed do
 	assert(Kit.Sound.Zones[zone] == nil, "Kit.Sound.Placed." .. zone .. ": a Building zone too")
 	assert(Kit.Sound.Assets[placed.sounds[1]], "Kit.Sound.Placed." .. zone .. ": no asset " .. placed.sounds[1])
 end
+-- A placed zone's level (brief 61 item 182), read at run time by DalbitSound's PlacedLevel (no constructor reads it):
+-- its emitters' summed roll-off is heard overDb above the hall zone `over` heard at overAt from its emitter at
+-- overFrom (both plan points, on one floor), and every peak there stays at or below ceilingDb (dBFS). reach is the
+-- summed roll-off at the floor's centre at ear height, which only the stadium's plan knows (Kit can't read it):
+-- PlacedLevel.reach over SeoulPlan.Production.SoundPoints, Spots.Floor.Centre raised Kit.Detail.SOUND_Z, and this
+-- zone's Placed roll-off, rounded to 0.01 (the PA hangs about 115 off and the pylons about 196 sum to about 12, the
+-- floor's most). studio/sound/tests/placedlevel.luau recomputes it from the plan and fails when they part.
+Kit.Sound.PlacedLevel = {
+	Hanmadang = {
+		reach = 12.16,
+		over = "Dj",
+		overFrom = Plan.DJ_SPOT,
+		overAt = Plan.DJ_FRONT,
+		overDb = 8, -- the user's "Clearly louder (+8 dB)"
+		ceilingDb = -1,
+	},
+}
 Kit.Sound.Sync = {
 	tag = "DalbitMusic",
 	tolerance = 0.5,   -- a seek is heard as a skip, so only past half a second

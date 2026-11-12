@@ -28,12 +28,13 @@
 -- (the stadium's Hanmadang) is found, not waited for: DalbitSound.PlacedZones watches for the AudioPlayer tagged
 -- Kit.Sound.PlacedTag whose Kit.Sound.PlacedZoneAttribute is the zone's name, from the start and before the house
 -- zones' waits, and starts it like a house zone once it appears (warning once if it hasn't after Kit.Sound.PlacedWait
--- seconds), so a place without it starts the house zones as before. From then on it is a zone like the others: the
--- playlist tag and Zone attribute (so MusicState and MusicSync find it), SoundSync's Track_, Paused_ and List_, the
--- staff's verbs, seek and setList. The house event mode's lists never reach a placed zone from here; the stadium's own
--- event (the sky server's) calls setList(zone, Kit.Sound.Party[zone]) and back setList(zone, Kit.Sound.Rotation[zone]),
--- as the house event does for its zones. placed(zone) returns whether a placed zone's player has appeared (nil for a
--- zone that isn't placed).
+-- seconds), so a place without it starts the house zones as before. Before it starts, PlacedChain puts its level
+-- chain (its gain and peak limiter, Kit.Sound.PlacedLevel) between its player and emitters. From then on it is a zone
+-- like the others: the playlist tag and Zone attribute (so MusicState and MusicSync find it), SoundSync's Track_,
+-- Paused_ and List_, the staff's verbs, seek and setList. The house event mode's lists never reach a placed zone from
+-- here; the stadium's own event (the sky server's) calls setList(zone, Kit.Sound.Party[zone]) and back setList(zone,
+-- Kit.Sound.Rotation[zone]), as the house event does for its zones. placed(zone) returns whether a placed zone's player
+-- has appeared (nil for a zone that isn't placed).
 -- CROSSFADE (brief 61 item 44): fade(zone, seconds) sets a zone's overlap (the hall's, by its player DJ). With it set the
 -- next track is loaded that many seconds earlier and starts that long before the playing one ends, NextStart saying so
 -- (MusicFadeRules' plannedEnd); the clients overlap the tails (MusicFade). A skip or pick is a hard cut as before.
@@ -122,6 +123,7 @@ local Shuffle = require((script.Parent :: Instance):WaitForChild(N.Module.Shuffl
 local MusicFadeRules = require(ReplicatedStorage.DalbitSound.MusicFadeRules)
 local PlaylistRules = require("./PlaylistRules")
 local PlacedZones = require("./PlacedZones")
+local PlacedChain = require("./PlacedChain")
 local S = Kit.Sound
 local rules = PlaylistRules.new(Transport)
 local Act = PlaylistRules.Act
@@ -455,6 +457,7 @@ function Playlists.start()
 				table.find(S.Placed[name].sounds, list[1]),
 				"Kit.Sound.Playlists." .. name .. ": its first key names no placed player"
 			)
+			PlacedChain.apply(name, player :: AudioPlayer, S)
 			begin(name, player :: AudioPlayer)
 		end,
 		-- the Building's players, in turn as they replicate
