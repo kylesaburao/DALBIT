@@ -275,7 +275,11 @@ pub fn walks(g: &Ground, from: Vec3, width: f64, ends: &[Vec3]) -> WalkResult {
                 .filter(|t| (t - h).abs() <= RISER)
                 .collect();
             if steps.is_empty() {
-                let way = g.ways.iter().any(|w| distance(p, w) <= SAME);
+                let here = grid.at(i);
+                let way = g
+                    .ways
+                    .iter()
+                    .any(|w| distance(p, w) <= SAME || distance(here, w) <= SAME);
                 if !way && !buckets.blocked(p, h) {
                     out.unguarded.push(p.at_z(h));
                 }

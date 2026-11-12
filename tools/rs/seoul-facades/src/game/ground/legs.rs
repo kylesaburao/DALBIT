@@ -3,10 +3,10 @@
 //! (`LegTerrace1` to `LegTerrace6`, numbered lowest first, the odd ones on the -x leg; html lines 815 and 846).
 //!
 //! Each stop is a shell inside the leg behind the study's lift-stop portal (html line 847) on the leg's inner face, laid
-//! out in the face's frame (along it `u`, out from it `d`): today's lift hall on a wall across plan x (G5's rule), its
-//! mouth facing the face, set back so every row of it stands behind the face's glass ([`set_back`]); round it a floor
-//! (at the park the study's own), a ceiling at the portal's head and a wall outside each side but the front, which is
-//! open. A threshold level with the stop's floor runs from the shell's front through the face (an opening recorded for
+//! out in the face's frame (along it `u`, out from it `d`): the house lift lobby on a wall across plan x (G5's rule),
+//! its mouth facing the face, set back so all of it stands behind the face's glass ([`set_back`]); round it a floor (at
+//! the park the study's own), a ceiling over the portal's head and the lobby's, and a wall outside each side but the
+//! front, which is open. A threshold level with the stop's floor runs from the shell's front through the face (an opening recorded for
 //! the face's owner) out onto the terrace's deck, or at the park onto the park's nearest walk ([`crate::game::park`]'s
 //! walk surfaces, read, not changed).
 
@@ -14,16 +14,15 @@ use geom::{Vec2, Vec3};
 use seoul_core::facts::tower_key::TowerKey;
 
 use super::geo::{self, plan, plan2, slab, upright};
-use super::hall::{AISLE, palette, put};
-use super::stops::{F_LIFT, F_SHELL, Stop, StopVolume, Template};
-use super::today::{PartName, TODAY_CEILING, TODAY_CEILING_TOP, TODAY_FLOOR_FINISH, TODAY_FLOOR_T, TodayRow};
+use super::hall::AISLE;
+use super::stops::{self, F_LIFT, F_SHELL, Stop, StopVolume};
 use super::{Acc, Ctx, M_LIFT, SOLID, StoreyRule, StudyChange, StudyFloor, StudyWall, Walk};
 use crate::Result;
 use crate::game::park::pieces::ParkBox;
 use crate::game::park::{WALK_SITES, park_boxes};
 use crate::lower::LowerError;
 use crate::lower::limits::PANEL_DEPTH;
-use crate::names::{ElementId, ElementKind, Helper};
+use crate::names::{ElementId, ElementKind, Helper, Mat};
 use crate::study::park::PY;
 use crate::study::poly::{Edge, EdgeTag, fpt};
 
@@ -185,20 +184,25 @@ impl FaceFrame {
     }
 }
 
-/// How far behind the face's middle `p0` the lift hall's mouth stands so that every row of it stands `clear` behind
-/// the face (behind the glass's back): with the mouth at `p0`, each row's furthest point out, plus `clear`.
-fn set_back(tpl: &Template, frame: &FaceFrame, p0: Vec2, mirror: bool, clear: f64) -> f64 {
-    let out = tpl
-        .rows
-        .iter()
-        .flat_map(TodayRow::footprint)
-        .map(|c| frame.ud(tpl.map(c, p0, mirror))[1] - frame.ud(p0)[1])
-        .fold(f64::NEG_INFINITY, f64::max);
-    clear + out
+/// The middle of a leg's lobby: behind the face's middle `p0` so that all of the lobby opening to `side` stands `clear`
+/// behind the face (behind the glass's back).
+fn set_back(ctx: &Ctx, frame: &FaceFrame, p0: Vec2, side: f64, clear: f64) -> Vec2 {
+    let (f, lay) = stops::frame(ctx, side, p0);
+    let laid_at = |u: f64, v: f64| f.at(u, v, 0.0).plan();
+    let out = [
+        laid_at(lay.ub, lay.vb0),
+        laid_at(lay.um, lay.vb0),
+        laid_at(lay.um, lay.vb1),
+        laid_at(lay.ub, lay.vb1),
+    ]
+    .iter()
+    .map(|c| frame.ud(*c)[1] - frame.ud(p0)[1])
+    .fold(f64::NEG_INFINITY, f64::max);
+    p0 - frame.n * (clear + out)
 }
 
 /// Builds the leg stops and their lift rows.
-pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, tpl: &Template, storey: &StoreyRule) -> Result<()> {
+pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, storey: &StoreyRule) -> Result<()> {
     if ctx.tower != TowerKey::SkyGate {
         return Ok(());
     }
@@ -207,64 +211,72 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, tpl: &Template, storey: &StoreyRul
         .filter(|b| WALK_SITES.contains(&b.site()))
         .collect();
     park_floors(ctx, acc, &walks);
+    let head = PORTAL_H.max(ctx.lobby.lobby_h + ctx.lobby.car_slab);
     for (b, s) in stops().into_iter().enumerate() {
         let f = face(s.leg);
         let frame = FaceFrame::of(ctx, &f);
-        let um = f.l / HALF;
-        let p0 = frame.at(um, 0.0);
-        // The hall opens out of the leg: its side along plan x is the face's outward normal's.
-        let mirror = frame.n.x.signum() != tpl.inward.signum();
+        let p0 = frame.at(f.l / HALF, 0.0);
+        // The hall opens out of the leg, to the side along plan x of the face's outward normal.
+        let side = frame.n.x.signum();
         let clear = GLASS_IN + PANEL_DEPTH;
-        let mouth = p0 - frame.n * set_back(tpl, &frame, p0, mirror, clear);
+        let centre = set_back(ctx, &frame, p0, side, clear);
         let stop = Stop {
             floor: s.key,
             wall: Some(WALLS[s.leg]),
             model: s.key,
-            z: s.z,
             storey: Some(storey.storey(s.z)),
         };
-        let index = super::stops::B_SKY + 1 + u32::try_from(b).unwrap_or(u32::MAX);
+        let index = stops::B_SKY + 1 + u32::try_from(b).unwrap_or(u32::MAX);
         let lift = ctx.id(ElementKind::Lobby, index, F_LIFT);
         let shell_id = ctx.id(ElementKind::Lobby, index, F_SHELL);
         acc.model(lift, &[s.key, M_LIFT]);
         acc.model(shell_id, &[s.key]);
-        let rows = tpl.rows_at(mouth, mirror, s.z, PORTAL_H, s.park)?;
-        for r in &rows {
-            let tag = acc.tag(Helper::Inline, SITE_PORTAL);
-            put(acc, lift, r, tag);
-        }
-        let [ru, rd] = frame.extent(rows.iter().flat_map(TodayRow::footprint));
+        let laid = stops::lay_lobby(
+            ctx,
+            acc,
+            lift,
+            stops::frame(ctx, side, centre),
+            s.z,
+            (SITE_PORTAL, s.park),
+        )?;
+        let um = f.l / HALF;
+        let [ru, rd] = frame.extent(laid.footprint().into_iter());
         let ud = [
             [ru[0].min(um - PORTAL_W / HALF), ru[1].max(um + PORTAL_W / HALF)],
             [rd[0], -clear],
         ];
-        shell(acc, shell_id, &frame, ud, s.z, s.park)?;
+        shell(ctx, acc, shell_id, &frame, ud, [s.z, s.z + head], s.park)?;
         let poly = frame.rect(ud[0], ud[1]);
         acc.g.stops.push(StopVolume {
             floor: s.key,
             poly: poly.clone(),
-            z: [s.z, s.z + PORTAL_H],
+            z: [s.z, s.z + head],
         });
-        let row = tpl.row_at(ctx, stop, mouth, mirror);
-        let zone = rows.iter().filter(|r| r.name == Some(PartName::LiftHallZone));
-        let span = frame.extent(zone.flat_map(TodayRow::footprint))[0];
+        let span = frame.extent(laid.zone().into_iter())[0];
         let out = if s.park {
             park_walk(ctx, &walks, &frame, span, s.z)?
         } else {
             DECK[1] / HALF
         };
-        threshold(acc, shell_id, &frame, span, [clear, out], s.z, s.park)?;
+        threshold(ctx, acc, shell_id, &frame, span, [clear, out], s.z, s.park)?;
+        let tp = laid.stop.teleport;
         acc.g.walks.push(Walk {
             name: if s.park { WALK_PARK } else { WALK_LEG },
-            from: Vec3::new(row.teleport[0], row.teleport[1], s.z),
+            from: Vec3::new(tp.x, tp.y, s.z),
             to: frame.at((span[0] + span[1]) / HALF, out).at_z(s.z),
             width: AISLE,
         });
         study(ctx, acc, &f, span, s.z, &poly);
-        if !s.park {
+        if s.park {
+            // The study's floor (segment 1's soffit) runs on from the shell's front to the face.
+            acc.g.floors.push(StudyFloor {
+                poly: frame.rect(span, [-clear, 0.0]),
+                z: s.z,
+            });
+        } else {
             terrace(ctx, acc, &f, s.z);
         }
-        acc.g.lifts.push(row);
+        acc.g.lifts.push(stops::row(ctx, stop, &laid));
     }
     Ok(())
 }
@@ -304,11 +316,13 @@ fn park_walk(ctx: &Ctx, walks: &[ParkBox], frame: &FaceFrame, span: [f64; 2], z:
     })
 }
 
-/// The threshold across the opening `span`, level with the stop's floor at `z`: from the shell's front `d[0]` behind
-/// the face out to the face as deep as the shell's floor; then on a terrace from the face to the deck's start on the
-/// terrace's slab, and at the park from the face out to `d[1]` on the park's walk. It crosses the face's glass and the
-/// portal where the opening (recorded) takes them out.
+/// The threshold across the opening `span`, level with the stop's floor at `z`, as deep as the lobby's floor: on a
+/// terrace from the shell's front `d[0]` behind the face out to the face, then on the terrace's slab to the deck's
+/// start; at the park (where the study's floor runs to the face) from the face out to `d[1]` on the park's walk. It
+/// crosses the face's glass and the portal where the opening (recorded) takes them out.
+#[allow(clippy::too_many_arguments)]
 fn threshold(
+    ctx: &Ctx,
     acc: &mut Acc,
     id: ElementId,
     frame: &FaceFrame,
@@ -317,14 +331,15 @@ fn threshold(
     z: f64,
     park: bool,
 ) -> Result<()> {
-    let stone = palette(TODAY_FLOOR_FINISH);
+    let stone = ctx.finish(Mat::Stone);
+    let floor = z - ctx.lobby.car_slab;
     let slab_top = z - (FLOOR_RISE - SLAB_H / HALF);
-    let outside = if park {
-        ([0.0, d[1]], z - TODAY_FLOOR_T)
+    let parts: Vec<([f64; 2], f64)> = if park {
+        vec![([0.0, d[1]], floor)]
     } else {
-        ([0.0, DECK[0] / HALF], slab_top)
+        vec![([-d[0], 0.0], floor), ([0.0, DECK[0] / HALF], slab_top)]
     };
-    for (dd, z0) in [([-d[0], 0.0], z - TODAY_FLOOR_T), outside] {
+    for (dd, z0) in parts {
         let tag = acc.tag(Helper::Inline, SITE_PORTAL);
         for row in slab(&frame.rect(span, dd), z0, z, &stone, tag)? {
             acc.push(id, row, SOLID, None);
@@ -333,22 +348,30 @@ fn threshold(
     Ok(())
 }
 
-/// The shell: its floor (unless the study's, at the park), ceiling at the portal's head, and a wall outside each side
-/// of the rectangle `ud` (in the face's frame) but its front, toward the face, which is open; each of today's floor
-/// stone and as deep as today's hall ceiling.
-fn shell(acc: &mut Acc, id: ElementId, frame: &FaceFrame, ud: [[f64; 2]; 2], z: f64, park: bool) -> Result<()> {
-    let t = TODAY_CEILING_TOP - TODAY_CEILING;
-    let stone = palette(TODAY_FLOOR_FINISH);
+/// The shell: its floor (unless the study's, at the park), a ceiling over its head and a wall outside each side of the
+/// rectangle `ud` (in the face's frame) but its front, toward the face, which is open; each of the study's stone and the
+/// house's core wall thick.
+fn shell(
+    ctx: &Ctx,
+    acc: &mut Acc,
+    id: ElementId,
+    frame: &FaceFrame,
+    ud: [[f64; 2]; 2],
+    z: [f64; 2],
+    park: bool,
+) -> Result<()> {
+    let t = ctx.lobby.core_wall;
+    let stone = ctx.finish(Mat::Stone);
     let [u, d] = ud;
     let poly = frame.rect(u, d);
     if !park {
         let tag = acc.tag(Helper::Inline, SITE_PORTAL);
-        for row in slab(&poly, z - TODAY_FLOOR_T, z, &stone, tag)? {
+        for row in slab(&poly, z[0] - ctx.lobby.car_slab, z[0], &stone, tag)? {
             acc.push(id, row, SOLID, None);
         }
     }
     let tag = acc.tag(Helper::Inline, SITE_PORTAL);
-    for row in slab(&poly, z + PORTAL_H, z + PORTAL_H + t, &stone, tag)? {
+    for row in slab(&poly, z[1], z[1] + t, &stone, tag)? {
         acc.push(id, row, SOLID, None);
     }
     let walls = [
@@ -359,9 +382,9 @@ fn shell(acc: &mut Acc, id: ElementId, frame: &FaceFrame, ud: [[f64; 2]; 2], z: 
     for (wu, wd) in walls {
         let c = frame.at((wu[0] + wu[1]) / HALF, (wd[0] + wd[1]) / HALF);
         let wall = upright(
-            c.at_z(z + PORTAL_H / HALF),
+            c.at_z((z[0] + z[1]) / HALF),
             frame.e,
-            [wu[1] - wu[0], wd[1] - wd[0], PORTAL_H],
+            [wu[1] - wu[0], wd[1] - wd[0], z[1] - z[0]],
         );
         let tag = acc.tag(Helper::Inline, SITE_PORTAL);
         acc.push(id, geo::row(&wall, &stone, tag)?, SOLID, None);
@@ -404,18 +427,17 @@ fn study(ctx: &Ctx, acc: &mut Acc, f: &Edge, span: [f64; 2], z: f64, poly: &[Vec
     acc.g.floors.push(StudyFloor { poly: poly.to_vec(), z });
 }
 
-/// The park's walk surfaces as the walks' floors (each box's top).
+/// The park's walk surfaces as the walks' floors (each box's top) and ways (the park guards their edges).
 fn park_floors(ctx: &Ctx, acc: &mut Acc, walks: &[ParkBox]) {
     for b in walks {
-        acc.g.floors.push(StudyFloor {
-            poly: outline(ctx, b),
-            z: b.top(),
-        });
+        let poly = outline(ctx, b);
+        acc.g.ways.push(poly.clone());
+        acc.g.floors.push(StudyFloor { poly, z: b.top() });
     }
 }
 
-/// A terrace's deck and its balustrades (html lines 819, 821 and 823: along its front and its two sides) at the stop's
-/// level `z`.
+/// A terrace's slab, deck and balustrades (html lines 817, 819, 821 and 823: along its front and its two sides) at the
+/// stop's level `z`.
 fn terrace(ctx: &Ctx, acc: &mut Acc, f: &Edge, z: f64) {
     let um = f.l / HALF;
     let zs = [z, z + PORTAL_H];
@@ -426,7 +448,10 @@ fn terrace(ctx: &Ctx, acc: &mut Acc, f: &Edge, z: f64) {
         ([um - wt, 0.0], [um - wt, p]),
         ([um + wt, 0.0], [um + wt, p]),
     ] {
-        let at = [plan2(ctx.place, fpt(f, a[0], a[1])), plan2(ctx.place, fpt(f, b[0], b[1]))];
+        let at = [
+            plan2(ctx.place, fpt(f, a[0], a[1])),
+            plan2(ctx.place, fpt(f, b[0], b[1])),
+        ];
         acc.g.walls.push(StudyWall { at, z: zs });
     }
     let w = (f.l - TERRACE_SHORT - DECK[0]) / HALF;
@@ -442,5 +467,14 @@ fn terrace(ctx: &Ctx, acc: &mut Acc, f: &Edge, z: f64) {
     acc.g.floors.push(StudyFloor {
         poly: geo::ccw(deck),
         z,
+    });
+    // The terrace's slab round the deck (html line 817), its top under the deck's.
+    let slab: Vec<Vec2> = [[um - wt, 0.0], [um + wt, 0.0], [um + wt, p], [um - wt, p]]
+        .iter()
+        .map(|q| plan2(ctx.place, fpt(f, q[0], q[1])))
+        .collect();
+    acc.g.floors.push(StudyFloor {
+        poly: geo::ccw(slab),
+        z: z - (FLOOR_RISE - SLAB_H / HALF),
     });
 }

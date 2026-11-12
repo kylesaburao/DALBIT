@@ -5,15 +5,13 @@
 //! lowered as its band outside the glass only: a strip 25 deep along each side (on the drum face only out to its
 //! returns) and a kite at each corner where two strips' offset lines meet. The one street entrance is a cut 14 wide
 //! through the band, square to the main-face bay (not on the drum face) whose middle is nearest today's entrance, under
-//! that bay's X; the street runs through it into the hall at 0, and a paved forecourt the canopy's width stands before
-//! it with a bench each side.
+//! that bay's X; the street runs through it into the hall at 0.
 
 use geom::Vec2;
 use seoul_core::facts::tower_key::TowerKey;
 
-use super::geo::{self, area, is_main, plan2, slab, upright};
-use super::today::TODAY_FLOOR_T;
-use super::{Acc, Ctx, M_ENTRANCE, M_PLINTH, SEAT, SOLID, StudyChange, StudyWall};
+use super::geo::{self, area, is_main, plan2, slab};
+use super::{Acc, Ctx, M_ENTRANCE, M_PLINTH, SOLID, StudyChange, StudyWall};
 use crate::Result;
 use crate::names::{ElementKind, Helper, Mat};
 use crate::study::poly::{Edge, fpt};
@@ -36,26 +34,15 @@ pub(crate) const PIER_HALF: f64 = 10.0;
 const CLIP_SET: f64 = 0.5;
 /// The entrance's width (`seoul_towers_layout.py` `ENTRANCE_W`, the brief's 14).
 pub(crate) const ENTRANCE_W: f64 = 14.0;
-/// The forecourt's width, the canopy's (`seoul_towers_layout.py` `CANOPY_W`).
-const FORECOURT_W: f64 = 30.0;
-/// The forecourt's depth out from the band: the band's own (the builder's call: the brief gives none; the band's
-/// depth reads as its continuation and holds the study's bench square to the face).
-const FORECOURT_D: f64 = PROUD;
-/// The study's terrace bench (html line 839): its length, height and depth, its centre over the terrace's slab, and
-/// the deck's top over the slab (html line 819, `ty + 2.3` and `0.6`).
-const BENCH: [f64; 3] = [18.0, 1.0, 4.0];
-const BENCH_Y: f64 = 4.0;
-const DECK_TOP: f64 = 2.6;
 /// Half: a middle.
 const HALF: f64 = 2.0;
-/// The paving's, the plinth's and the benches' study materials (their finishes are the lowering's, `lower::finish`).
+/// The paving's and the plinth's study materials (their finishes are the lowering's, `lower::finish`).
 const PAVE: Mat = Mat::Pave;
 const STONE: Mat = Mat::Stone;
-const OAK: Mat = Mat::Oak;
 /// What the entrance needs opened in the hall's glass.
 const GLASS_OPENING: &str = "the hall's glass (collarGlass) at the street entrance";
 
-/// The element of the plinth's band, the entrance and the colonnade.
+/// The elements of the plinth's band and of the entrance's cut.
 const B_PLINTH: u32 = 0;
 const B_ENTRANCE: u32 = 2;
 
@@ -75,8 +62,6 @@ pub(crate) struct Entrance {
     pub edge: usize,
     /// The cut's middle along it.
     pub uc: f64,
-    /// The forecourt's middle, at the street.
-    pub court: geom::Vec3,
 }
 
 /// The pier bays of an edge (html line 461).
@@ -120,19 +105,10 @@ fn kite(ctx: &Ctx, k: usize) -> Vec<Vec2> {
     )
 }
 
-/// The entrance: the middle of the main-face bay off the drum face nearest today's entrance (its keep-clear's
-/// centroid).
+/// The entrance: the middle of the main-face bay off the drum face nearest today's entrance (its keep-clear's middle).
 fn entrance(ctx: &Ctx) -> Entrance {
-    let ent = &ctx.today.entrance;
-    let c = ent.iter().fold(Vec2::ZERO, |a, p| a + *p) * (1.0 / ent.len().max(1) as f64);
-    let mut best = (
-        f64::INFINITY,
-        Entrance {
-            edge: 0,
-            uc: 0.0,
-            court: geom::Vec3::ZERO,
-        },
-    );
+    let c = ctx.places.entrance;
+    let mut best = (f64::INFINITY, Entrance { edge: 0, uc: 0.0 });
     for f in ctx.edges.iter().filter(|f| is_main(f) && f.i != ctx.bay.i) {
         let nb = bays(f);
         let mut j = 0.0;
@@ -140,8 +116,7 @@ fn entrance(ctx: &Ctx) -> Entrance {
             let uc = f.l * (j + 1.0 / HALF) / nb;
             let dist = (plan2(ctx.place, fpt(f, uc, PROUD)) - c).length();
             if dist < best.0 {
-                let court = geo::plan(ctx.place, fpt(f, uc, PROUD + FORECOURT_D / HALF), 0.0);
-                best = (dist, Entrance { edge: f.i, uc, court });
+                best = (dist, Entrance { edge: f.i, uc });
             }
             j += 1.0;
         }
@@ -162,7 +137,7 @@ fn spans(ctx: &Ctx, f: &Edge, ent: &Entrance) -> Vec<[f64; 2]> {
     }
 }
 
-/// Builds the band, the entrance's cut, forecourt and benches; records the plinth's and the cut's changes, the hall's
+/// Builds the band and the entrance's cut; records the plinth's and the cut's changes, the hall's
 /// glass as the walks' wall and the opening the entrance needs in it.
 pub(crate) fn build(ctx: &Ctx, acc: &mut Acc) -> Result<Entrance> {
     let site = collar_site(ctx.tower);
@@ -207,39 +182,21 @@ fn study_area(ctx: &Ctx) -> f64 {
     area(&o) - (b.ur1 - b.ur0) * (PROUD + CLIP_SET) - (b.r1 - b.r0 + 2.0 * PIER_HALF) * REC
 }
 
-/// The entrance's cut paving, forecourt and benches.
+/// The entrance's cut: the street's paving through the band, as deep as the hall's floor.
 fn entrance_rows(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, site: u32) -> Result<()> {
     let f = ctx.edges[ent.edge];
     let id = ctx.id(ElementKind::Collar, B_ENTRANCE, ent.edge as u32);
     acc.model(id, &[M_ENTRANCE]);
-    let (h, w) = (ENTRANCE_W / HALF, FORECOURT_W / HALF);
+    let h = ENTRANCE_W / HALF;
     let cut = quad(ctx, &f, [ent.uc - h, ent.uc + h], [0.0, PROUD]);
     acc.g.changes.push(StudyChange::EntranceCut {
         edge: ent.edge,
         u: [ent.uc - h, ent.uc + h],
         area: area(&cut),
     });
-    let court = quad(ctx, &f, [ent.uc - w, ent.uc + w], [PROUD, PROUD + FORECOURT_D]);
-    let (pave, stone, oak) = (ctx.finish(PAVE), ctx.finish(STONE), ctx.finish(OAK));
-    for p in [cut, court] {
-        let tag = acc.tag(Helper::Collar, site);
-        for row in slab(&p, -TODAY_FLOOR_T, 0.0, &pave, tag)? {
-            acc.push(id, row, SOLID, None);
-        }
-    }
-    let [bl, bh, bt] = BENCH;
-    let seat = BENCH_Y - DECK_TOP;
-    let along = geo::dir2(ctx.place, f.n);
-    for side in [-1.0, 1.0] {
-        let u = ent.uc + side * (w - bt / HALF);
-        let foot = geo::plan(ctx.place, fpt(&f, u, PROUD + FORECOURT_D / HALF), 0.0);
-        let base_h = seat - bh / HALF;
-        let base = upright(foot.plan().at_z(base_h / HALF), along, [bl, bt, base_h]);
-        let tag = acc.tag(Helper::Collar, site);
-        acc.push(id, geo::row(&base, &stone, tag)?, SOLID, None);
-        let top = upright(foot.plan().at_z(seat), along, [bl, bt, bh]);
-        let tag = acc.tag(Helper::Collar, site);
-        acc.push(id, geo::row(&top, &oak, tag)?, SEAT, None);
+    let tag = acc.tag(Helper::Collar, site);
+    for row in slab(&cut, -ctx.lobby.car_slab, 0.0, &ctx.finish(PAVE), tag)? {
+        acc.push(id, row, SOLID, None);
     }
     Ok(())
 }

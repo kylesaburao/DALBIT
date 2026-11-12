@@ -1,9 +1,10 @@
 //! G3's tests: the towers' ground level and stops (brief 64 package G3; the plan's section 8), on the three towers as
-//! the port builds them (each from its fixture's `seedStart`, placed on its site), with today's lobby read from the
-//! committed Towers pages and the storey rule's values from their homes. Run with
+//! the port builds them (each from its fixture's `seedStart`, placed on its site), with the places kept from today's
+//! towers read from the committed Towers pages, and the lift lobby's values and the storey rule's from their homes. Run with
 //! `cargo test -p seoul-facades --test game_ground`; the walk test is slow unoptimised (a test opt-level shortens it).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+mod game_park_support;
 mod support;
 
 use std::collections::BTreeMap;
@@ -14,8 +15,8 @@ use kit::Kit;
 use pysource::PySource;
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_facades::game::ground::check::{self, is_junction_glow, is_plinth, walks};
-use seoul_facades::game::ground::today::{self, PartName, Sub, Today};
-use seoul_facades::game::ground::{Ground, M_LIFT, StoreyRule, StudyChange, layout};
+use seoul_facades::game::ground::places::{self, Places};
+use seoul_facades::game::ground::{Ground, Inputs, M_LIFT, StoreyRule, StudyChange, layout};
 use seoul_facades::lower::Placement;
 use seoul_facades::names::{ElementId, ElementKind, Mat, StudyTower};
 use seoul_facades::study::gate::build_gate;
@@ -55,10 +56,10 @@ fn storey() -> StoreyRule {
     }
 }
 
-/// Today's lobbies, read once.
-fn todays() -> &'static BTreeMap<TowerKey, Today> {
-    static TODAY: OnceLock<BTreeMap<TowerKey, Today>> = OnceLock::new();
-    TODAY.get_or_init(|| today::read(&repo().join(CONTEXT)).unwrap())
+/// The places kept from today's towers, read once.
+fn places() -> &'static BTreeMap<TowerKey, Places> {
+    static PLACES: OnceLock<BTreeMap<TowerKey, Places>> = OnceLock::new();
+    PLACES.get_or_init(|| places::read(&repo().join(CONTEXT)).unwrap())
 }
 
 /// A tower as the port builds it: its pieces, its collar's bay and its placement on its site.
@@ -94,11 +95,17 @@ fn towers() -> &'static BTreeMap<TowerKey, (Built, Ground)> {
     static ALL: OnceLock<BTreeMap<TowerKey, (Built, Ground)>> = OnceLock::new();
     ALL.get_or_init(|| {
         let rule = storey();
+        let lobby = game_park_support::values().lobby;
         TowerKey::ALL
             .into_iter()
             .map(|tower| {
                 let b = built(tower);
-                let g = layout(&b.t, &b.bay, &b.place, &todays()[&tower], &rule).unwrap();
+                let inputs = Inputs {
+                    places: &places()[&tower],
+                    lobby: &lobby,
+                    storey: &rule,
+                };
+                let g = layout(&b.t, &b.bay, &b.place, &inputs).unwrap();
                 (tower, (b, g))
             })
             .collect()
@@ -112,21 +119,20 @@ fn ground(tower: TowerKey) -> &'static Ground {
 
 /// A plan polygon's area.
 fn area(p: &[Vec2]) -> f64 {
-    (0..p.len()).map(|i| p[i].cross(p[(i + 1) % p.len()])).sum::<f64>().abs() / 2.0
+    (0..p.len())
+        .map(|i| p[i].cross(p[(i + 1) % p.len()]))
+        .sum::<f64>()
+        .abs()
+        / 2.0
 }
 
 #[test]
-fn today_is_read_from_the_towers_pages() {
+fn the_places_are_read_from_the_towers_pages() {
     for tower in TowerKey::ALL {
-        let t = &todays()[&tower];
-        for sub in [Sub::Core, Sub::LiftLobby, Sub::Fitout, Sub::Heads] {
-            assert!(t.rows.iter().any(|r| r.sub == sub), "{tower:?}: no {sub:?} rows");
-        }
-        let zones = t.rows.iter().filter(|r| r.name == Some(PartName::LiftHallZone)).count();
-        assert_eq!(zones, 1, "{tower:?}: one lift hall zone");
-        assert!(t.lift.inward == 1.0 || t.lift.inward == -1.0, "{tower:?}");
-        assert_eq!(t.lift.call_panel[0], t.lift.face_x, "{tower:?}: the call panel is on the wall");
-        assert!(area(&t.entrance) > 0.0 && area(&t.stair_open) > 0.0 && area(&t.shaft) > 0.0);
+        let p = &places()[&tower];
+        assert!(area(&p.stair) > 0.0 && area(&p.shaft) > 0.0, "{tower:?}");
+        assert!((p.arrival[1] - p.arrival[0]).length() > 0.0 && (p.door[1] - p.door[0]).length() > 0.0);
+        assert!(p.wall_t > 0.0, "{tower:?}");
     }
 }
 
@@ -156,20 +162,22 @@ fn the_banks_meet_the_lift_row_contract() {
             let bank: Vec<_> = g.lifts.iter().filter(|r| r.wall == wall).collect();
             let a = bank[0];
             for r in &bank {
-                assert!(r.inward == 1.0 || r.inward == -1.0, "{tower:?} {}", r.floor);
-                assert_eq!(r.call_panel[0], r.face_x, "{tower:?} {}: the call panel is on the wall", r.floor);
-                assert!(r.inward * (r.directory[0] - r.face_x) >= 0.0, "{tower:?} {}", r.floor);
+                let (st, a) = (&r.stop, &a.stop);
+                assert!(
+                    st.on_plan_x_wall(),
+                    "{tower:?} {}: the lift wall runs across plan x",
+                    r.floor
+                );
                 for (x, y) in [
-                    (r.face_x, a.face_x),
-                    (r.inward, a.inward),
-                    (r.door1_y, a.door1_y),
-                    (r.call_panel[1], a.call_panel[1]),
-                    (r.directory[1], a.directory[1]),
+                    (st.face.x, a.face.x),
+                    (st.inward.x, a.inward.x),
+                    (st.door1.y, a.door1.y),
+                    (st.call_panel.y, a.call_panel.y),
+                    (st.directory.y, a.directory.y),
                 ] {
                     assert!(
                         (x - y).abs() < 1e-9,
-                        "{tower:?} {wall:?}: {} and {} stand on two walls",
-                        a.floor,
+                        "{tower:?} {wall:?}: {} stands on another wall",
                         r.floor
                     );
                 }
@@ -178,7 +186,11 @@ fn the_banks_meet_the_lift_row_contract() {
         }
     }
     let gate = ground(TowerKey::SkyGate);
-    let legs: Vec<_> = gate.lifts.iter().filter(|r| r.floor.starts_with("LegTerrace")).collect();
+    let legs: Vec<_> = gate
+        .lifts
+        .iter()
+        .filter(|r| r.floor.starts_with("LegTerrace"))
+        .collect();
     assert_eq!(legs.len(), LEG_STOREYS.len());
     for (k, r) in legs.iter().enumerate() {
         assert_eq!(r.floor, format!("LegTerrace{}", k + 1));
@@ -208,8 +220,12 @@ fn every_stop_reserves_its_volume() {
         for row in g.lifts.iter().filter(|r| r.floor != "Lobby") {
             let v = g.stops.iter().find(|s| s.floor == row.floor);
             let v = v.unwrap_or_else(|| panic!("{tower:?} {}: no reserved volume", row.floor));
-            let tp = geom::Vec3::new(row.teleport[0], row.teleport[1], row.z);
-            assert!(v.holds(tp), "{tower:?} {}: the lift's teleport is outside its stop", row.floor);
+            let tp = row.stop.teleport;
+            assert!(
+                v.holds(tp),
+                "{tower:?} {}: the lift's teleport is outside its stop",
+                row.floor
+            );
         }
     }
 }
@@ -265,7 +281,14 @@ fn nothing_enters_a_study_solid_but_the_recorded_ones() {
     for tower in TowerKey::ALL {
         let g = ground(tower);
         let heads = ElementId::new(tower, ElementKind::Lobby, HALL, HEADS, 0);
-        let head_tags: Vec<PieceTag> = g.out.rows.get(&heads).into_iter().flatten().map(|r| r.part.tag).collect();
+        let head_tags: Vec<PieceTag> = g
+            .out
+            .rows
+            .get(&heads)
+            .into_iter()
+            .flatten()
+            .map(|r| r.part.tag)
+            .collect();
         let openings: Vec<[Vec2; 2]> = g
             .changes
             .iter()
@@ -298,16 +321,18 @@ fn nothing_enters_a_study_solid_but_the_recorded_ones() {
 fn a_study_solid_in_the_hall_is_found() {
     let tower = TowerKey::Needle;
     let (b, g) = &towers()[&tower];
-    let before = g.changes.iter().filter(|c| matches!(c, StudyChange::Intrusion { .. })).count();
+    let before = check::intrusions(&g.out, &b.t, &b.place, &[]).len();
     let mut t = b.t.clone();
     // A study box in the hall over the lift teleport, on its floor.
-    let tp = g.lifts[0].teleport;
+    let tp = g.lifts[0].stop.teleport;
     let at = b.place;
     let (s, c) = at.yaw_deg.to_radians().sin_cos();
-    let (dx, dy) = (tp[0] - at.centre[0], tp[1] - at.centre[1]);
+    let (dx, dy) = (tp.x - at.centre[0], tp.y - at.centre[1]);
     // The study point whose plan is (tp.x, tp.y): the placement's turn undone.
     let (x, z) = (dx * c + dy * s, dx * s - dy * c);
-    let m = [10.0, 0.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 0.0, 10.0, 0.0, x, 5.0, z, 1.0];
+    let m = [
+        10.0, 0.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 0.0, 10.0, 0.0, x, 5.0, z, 1.0,
+    ];
     let tag = PieceTag {
         builder: seoul_facades::names::Builder::Needle,
         helper: seoul_facades::names::Helper::Inline,
@@ -315,7 +340,7 @@ fn a_study_solid_in_the_hall_is_found() {
         call: 0,
     };
     t.boxes.entry(Mat::Stone).push(Tagged { piece: m, tag });
-    let after = check::intrusions(&g.out, &t, &b.place).len();
+    let after = check::intrusions(&g.out, &t, &b.place, &[]).len();
     assert!(after > before, "{after} intrusions with the box, {before} without");
 }
 
@@ -336,7 +361,9 @@ fn the_plinth_band_is_the_collar_outside_the_glass() {
             .changes
             .iter()
             .find_map(|c| match c {
-                StudyChange::PlinthBand { band_area, study_area, .. } => Some((*band_area, *study_area)),
+                StudyChange::PlinthBand {
+                    band_area, study_area, ..
+                } => Some((*band_area, *study_area)),
                 _ => None,
             })
             .unwrap();
@@ -345,7 +372,10 @@ fn the_plinth_band_is_the_collar_outside_the_glass() {
             "{tower:?}: the plinth prisms {drawn} against the band's study area {study}"
         );
         let block0 = area(&b.bay.o.pts.iter().map(|q| Vec2::new(q[0], q[1])).collect::<Vec<_>>());
-        assert!(band < study && study < block0, "{tower:?}: band {band}, study {study}, collar outline {block0}");
+        assert!(
+            band < study && study < block0,
+            "{tower:?}: band {band}, study {study}, collar outline {block0}"
+        );
     }
 }
 
@@ -355,7 +385,11 @@ fn the_junction_prism_is_gusts_one_warm_storey() {
         let (b, g) = &towers()[&tower];
         let glows = b.t.prims.iter().filter(|p| is_junction_glow(p)).count();
         assert_eq!(glows, usize::from(tower == TowerKey::Gust), "{tower:?}");
-        let hollow = g.changes.iter().filter(|c| matches!(c, StudyChange::Hollow { .. })).count();
+        let hollow = g
+            .changes
+            .iter()
+            .filter(|c| matches!(c, StudyChange::Hollow { .. }))
+            .count();
         assert_eq!(hollow, glows, "{tower:?}: the hollow prism is recorded");
     }
 }
@@ -366,15 +400,18 @@ fn count_the_ground_rows() {
     for tower in TowerKey::ALL {
         let g = ground(tower);
         let rows: usize = g.out.rows.values().map(Vec::len).sum();
-        let intrusions: Vec<_> = g.changes.iter().filter(|c| matches!(c, StudyChange::Intrusion { .. })).collect();
+        let intrusions: Vec<_> = g
+            .changes
+            .iter()
+            .filter(|c| matches!(c, StudyChange::Intrusion { .. }))
+            .collect();
         println!(
-            "{tower:?}: {rows} ground rows in {} elements, {} lights, {} lift rows, {} stops, {} fit-out rows cleared, \
-             {} intrusions: {intrusions:?}",
+            "{tower:?}: {rows} ground rows in {} elements, {} lights, {} lift rows, {} stops, {} intrusions: \
+             {intrusions:?}",
             g.out.rows.len(),
             g.out.lights.values().map(Vec::len).sum::<usize>(),
             g.lifts.len(),
             g.stops.len(),
-            g.cleared.len(),
             intrusions.len()
         );
     }
