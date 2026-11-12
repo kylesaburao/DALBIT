@@ -4,10 +4,12 @@
 -- Kit.MoonPanel's and Kit.Display's by name (draw.V, draw.D); every word a Kit.MoonPanel word on a MoonType tier through
 -- MoonLook.text. The sizes and the rules are MoonPaneCompact's and MoonPaneView's (pure).
 --   MoonPaneChrome.overlay(look, draw, frame, opts) -> Overlay   on the preview `frame`: the views' track (opts.labels,
---       more than one; opts.onView(index) on a pick), NEW (opts.isNew), the hint (DRAG TO TURN) and, compact with
---       opts.back, BACK (TERTIARY). Wide: the track at the top left, NEW at the top right, the hint at the bottom left.
---       Compact (opts.compact): BACK at the top left and the track at the top right, RowGap in; the hint at the bottom
---       right and NEW at the bottom left. overlay.track (HudTracks.Track?) and overlay.back (GuiObject?)
+--       more than one; opts.onView(index) on a pick), NEW (opts.isNew), the hint (MoonPaneView.hint: DRAG TO TURN, or
+--       on a gamepad (opts.pad) RS TURN and Y ON ME OR ON SHOW, each cap a HudChips.key) and, compact with opts.back,
+--       BACK (TERTIARY). Wide: the track at the top left, NEW at the top right, the hint at the bottom left. Compact
+--       (opts.compact): BACK at the top left and the track at the top right, RowGap in; the hint at the bottom right
+--       and NEW at the bottom left. overlay.track (HudTracks.Track?), overlay.back (GuiObject?), overlay.setPad(on)
+--       (the hint for the last input)
 --   MoonPaneChrome.itemRow(look, draw, parent, item, price?)   the compact item's row (CompactItemRowHeight): the name
 --       (ITEM), its slot (TAG) or GIFT FROM tag and its line (BODY, cut short at its end) at the left; the price (PRICE,
 --       Dim when price.dim) and its right words (BODY) at the right
@@ -28,6 +30,7 @@ local HudTracks = require("./HudTracks")
 local MoonLook = require("./MoonLook")
 local MoonPaneCompact = require("./MoonPaneCompact")
 local MoonPaneRules = require("./MoonPaneRules")
+local MoonPaneView = require("./MoonPaneView")
 local MoonType = require("./MoonType")
 
 export type OverlayOptions = {
@@ -35,9 +38,10 @@ export type OverlayOptions = {
 	onView: (index: number) -> (),
 	isNew: boolean,
 	compact: boolean,
+	pad: boolean,
 	back: (() -> ())?,
 }
-export type Overlay = { track: HudTracks.Track?, back: GuiObject? }
+export type Overlay = { track: HudTracks.Track?, back: GuiObject?, setPad: (on: boolean) -> () }
 
 local TIER, STRENGTH = MoonType.Tier, MoonType.Strength
 local CLEAR = 1
@@ -85,7 +89,27 @@ end
 function MoonPaneChrome.overlay(look: MoonLook.Look, draw: MoonLook.Draw, frame: Frame, opts: OverlayOptions): Overlay
 	local V, D = draw.V, draw.D
 	local inset = D.RowGap
-	local out: Overlay = { track = nil, back = nil }
+	local hint: Frame? = nil
+	-- the hint drawn anew for the last input, in its corner
+	local function setPad(on: boolean)
+		if hint ~= nil then
+			hint:Destroy()
+		end
+		local made = clearFrame()
+		made.AutomaticSize = Enum.AutomaticSize.XY
+		across(look, made, D.RowGap)
+		for _, part in MoonPaneView.hint(on, opts.labels, V) do
+			local cap = part.cap
+			if cap ~= nil then
+				look.place(HudChips.key(nil, cap).root, made)
+			end
+			look.place(look.text(nil, TIER.Body, part.words), made)
+		end
+		corner(made, if opts.compact then BOTTOM_RIGHT else BOTTOM_LEFT, inset)
+		made.Parent = frame
+		hint = made
+	end
+	local out: Overlay = { track = nil, back = nil, setPad = setPad }
 	if #opts.labels > 1 then
 		local track = look.track(frame, opts.labels, { selected = 1, onSelect = opts.onView })
 		corner(track.root, if opts.compact then TOP_RIGHT else TOP_LEFT, inset)
@@ -101,8 +125,7 @@ function MoonPaneChrome.overlay(look: MoonLook.Look, draw: MoonLook.Draw, frame:
 		local pill = HudChips.pill(frame, { text = V.New, size = HudNames.PillSize.Small })
 		corner(pill.root, if opts.compact then BOTTOM_LEFT else TOP_RIGHT, inset)
 	end
-	local hint = look.text(frame, TIER.Body, V.DragToTurn)
-	corner(hint, if opts.compact then BOTTOM_RIGHT else BOTTOM_LEFT, inset)
+	setPad(opts.pad)
 	return out
 end
 

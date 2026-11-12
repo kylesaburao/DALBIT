@@ -6471,7 +6471,12 @@ Panel         One glass plate in the Panel plate role (CornerRadius),
               arrives. Compact, the track is made anew with
               CompactTrackPadding (2) inside its CompactTrackLine (1 px)
               line and between its tabs (50 px tall; MoonLayout.trackSpacing,
-              HudTracks.track's padding, gap and line; BC-MOON-22). Under an edge line the tab's body scrolls when the
+              HudTracks.track's padding, gap and line; BC-MOON-22).
+              While the last input is a gamepad (MoonInput; BC-MOON-16)
+              LB and RB key caps stand either side of the track and the
+              preview's hint reads RS TURN and Y ON ME OR ON SHOW in place
+              of DRAG TO TURN; LB and RB step through the tabs, B steps
+              back or closes, Y toggles the preview's views. Under an edge line the tab's body scrolls when the
               screen cuts it short, its scroll bar (RingWidth, Rest) drawn
               only then. Sections SectionGap apart with a rule
               (HudLines.rule) across; headings Primary, a row's label

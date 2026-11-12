@@ -29,6 +29,9 @@
 --   panel.contentChanged(state, sizing) -> boolean   whether the shown box's size, as far as its sizing reads it, moved
 --                                    since the last layout (a Full tab's never does)
 --   panel.paintGlass(transparency)   the panel's glass at that transparency (MoonGlass: day or night glass)
+--   panel.setPad(on)                 the LB and RB key caps (HudChips.key, Kit.MoonPanel's TabBackCap and TabNextCap)
+--                                    RowGap either side of the tab track, shown while the last input is a gamepad
+--                                    (BC-MOON-16, the Inputs board)
 --   panel.watched                    the instances whose AbsoluteSize changes call for a new layout: the screen areas,
 --                                    the header's words and track, SAVING OFF
 -- The panel is one glass plate (the Panel plate role, CornerRadius) with PanelPadding (compact: CompactPadding) at its
@@ -49,6 +52,7 @@ local TweenService = game:GetService("TweenService")
 local EdgeBox = require("./EdgeBox")
 local EdgeDisc = require("./EdgeDisc")
 local EdgeSlot = require("./EdgeSlot")
+local HudChips = require("./HudChips")
 local HudIcons = require("./HudIcons")
 local HudLines = require("./HudLines")
 local HudNames = require("./HudNames")
@@ -83,12 +87,15 @@ export type Panel = {
 	layout: (player: Player, state: State, sizing: MoonLayout.Sizing, still: boolean) -> boolean,
 	contentChanged: (state: State, sizing: MoonLayout.Sizing) -> boolean,
 	paintGlass: (transparency: number) -> (),
+	setPad: (on: boolean) -> (),
 }
 
 -- the header's words: MOON, the figure, PROFILE UNAVAILABLE, SAVING OFF and the frames they stand in
 type Header = {
 	root: Frame,
 	left: Frame,
+	tabRow: Frame,
+	caps: { GuiObject },
 	label: TextLabel,
 	figure: TextLabel,
 	unavailable: TextLabel,
@@ -155,6 +162,18 @@ local function makeHeader(V: any, look: Look, frame: Frame): Header
 	local wordsList = look.list(words, look.sectionGap, true)
 	wordsList.VerticalAlignment = Enum.VerticalAlignment.Bottom
 	words.Parent = left
+	-- the tab track's row: LB, the track, RB (the caps shown on a gamepad)
+	local tabRow = clear(GUI.TabRow, UDim2.fromScale(0, 1), AUTO_X)
+	tabRow.LayoutOrder = 2
+	look.list(tabRow, look.rowGap, true).VerticalAlignment = Enum.VerticalAlignment.Center
+	local caps: { GuiObject } = {}
+	for i, cap in { V.TabBackCap, V.TabNextCap } do
+		local key = HudChips.key(tabRow, cap).root
+		key.LayoutOrder = 2 * i - 1
+		key.Visible = false
+		table.insert(caps, key)
+	end
+	tabRow.Parent = left
 	local label, liftLabel = titleWord(look, words, 1, nil)
 	local figure = look.text(nil, TIER.Figure, "")
 	figure.LayoutOrder = 2
@@ -175,6 +194,8 @@ local function makeHeader(V: any, look: Look, frame: Frame): Header
 	return {
 		root = root,
 		left = left,
+		tabRow = tabRow,
+		caps = caps,
 		label = label,
 		figure = figure,
 		unavailable = unavailable,
@@ -186,11 +207,11 @@ local function makeHeader(V: any, look: Look, frame: Frame): Header
 end
 
 -- the tab track: the tabs' words in Kit's order, spaced for the mode (MoonLayout.trackSpacing); a tap on a tab not
--- chosen names its tab to onTab
+-- chosen names its tab to onTab; in `row` between the LB and RB caps
 local function makeTrack(
 	V: any,
 	look: Look,
-	left: Frame,
+	row: Frame,
 	tabs: { string },
 	spacing: MoonLayout.TrackSpacing,
 	onTab: (name: string) -> ()
@@ -209,7 +230,7 @@ local function makeTrack(
 		end,
 	})
 	track.root.LayoutOrder = 2
-	track.root.Parent = left
+	track.root.Parent = row
 	return track
 end
 
@@ -313,7 +334,7 @@ function MoonPanel.new(
 	local frame, scale = makeFrame(V, look, gui)
 	local header = makeHeader(V, look, frame)
 	local trackMode: MoonLayout.Mode = MODE.Wide -- the mode the track was made for
-	local track = makeTrack(V, look, header.left, tabs, MoonLayout.trackSpacing(trackMode, V, D), onTab)
+	local track = makeTrack(V, look, header.tabRow, tabs, MoonLayout.trackSpacing(trackMode, V, D), onTab)
 	local rule = makeRule(V, look, frame)
 	local body, bodyLayout, tabBoxes = makeBody(D, look, frame, order)
 	local resize = TweenInfo.new(V.ResizeSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -343,7 +364,7 @@ function MoonPanel.new(
 		end
 		tabs = names
 		track.root:Destroy()
-		track = makeTrack(V, look, header.left, tabs, MoonLayout.trackSpacing(trackMode, V, D), onTab)
+		track = makeTrack(V, look, header.tabRow, tabs, MoonLayout.trackSpacing(trackMode, V, D), onTab)
 		p.tabs = track
 	end
 
@@ -374,7 +395,7 @@ function MoonPanel.new(
 		if trackMode ~= mode then
 			trackMode = mode
 			track.root:Destroy()
-			track = makeTrack(V, look, header.left, tabs, MoonLayout.trackSpacing(mode, V, D), onTab)
+			track = makeTrack(V, look, header.tabRow, tabs, MoonLayout.trackSpacing(mode, V, D), onTab)
 			p.tabs = track
 		end
 	end
@@ -545,6 +566,12 @@ function MoonPanel.new(
 
 	function p.paintGlass(transparency: number)
 		frame.BackgroundTransparency = transparency
+	end
+
+	function p.setPad(on: boolean)
+		for _, cap in header.caps do
+			cap.Visible = on
+		end
 	end
 
 	return p

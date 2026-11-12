@@ -13328,6 +13328,16 @@ do
 	V.OnShow = "ON SHOW"
 	V.OnTable = "ON TABLE"
 	V.DragToTurn = "DRAG TO TURN"
+	-- while the last input is a gamepad (BC-MOON-16; the Inputs board): the hint's key caps and words in DRAG TO TURN's
+	-- place (RS TURN, then Y and the views joined by ViewsJoin), the caps either side of the tab track (LB, RB), and
+	-- ViewKey (an Enum.KeyCode name) toggling the views
+	V.TurnCap = "RS"
+	V.Turn = "TURN"
+	V.ViewCap = "Y"
+	V.ViewsJoin = " OR "
+	V.TabBackCap = "LB"
+	V.TabNextCap = "RB"
+	V.ViewKey = "ButtonY"
 	-- the EQUIP row's label: a worn item ON ME, a table item AT YOUR TABLE (the Owned board)
 	V.AtYourTable = "AT YOUR TABLE"
 	-- a slot heading's count on the right ("7 ITEMS"), and a played slot's (MOVE, EMOTE: played, never worn)
