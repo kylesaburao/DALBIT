@@ -462,6 +462,19 @@ test(
 	end
 )
 
+test("a press on a deck anchored ahead of it (the take's hand lead) shows at once, and twice is still once", function()
+	local l, pub = MixLocal.new(), published()
+	pub.decks[Deck.A].anchor = AT + 1
+	pressed(l, Rules.press(Verb.Pause, Deck.A, AT), pub, AT)
+	local deck = merged(l, pub, AT).decks[Deck.A]
+	expect(not deck.playing and deck.anchor == AT + 1, "a PAUSE inside the hand lead did not show")
+	expect(Rules.playVerb(deck.playing) == Verb.Play, "the next press would PAUSE again")
+	local after = served(l, pub, AT)
+	expect(sameState(merged(l, after, AT), after), "the PAUSE was applied twice over the state that holds it")
+	pressed(l, Rules.press(Verb.Play, Deck.A, AT), after, AT)
+	expect(merged(l, after, AT).decks[Deck.A].playing, "a PLAY at the same instant did not act")
+end)
+
 test("Ack before state: a loop and PLAY settle to the server's state once it lands, never applied twice", function()
 	local verbs: { string } = { Verb.Loop4, Verb.Play }
 	for _, verb in verbs do

@@ -29,9 +29,10 @@
 -- takes DeckMath.syncTempo, a LOAD loads when MixJudge.levelsAt reads the deck at or under Silence.Audible and otherwise arms
 -- LOAD AGAIN TO REPLACE for Load.ReplaceSeconds (the same track inside it loads), a channel control or the crossfader is its
 -- absolute value. SYNC's tempo and LOAD's arm-or-load are decided once at the press and kept with it.
--- A replay is idempotent: the server anchors every press it applies at or after its press time, so a kept deck press whose time
--- is at or before the published deck's anchor is already in the published state (or was overtaken) and is not replayed; a
--- continuous value is absolute. The state and the echo may therefore replicate in either order.
+-- A replay is idempotent: each deck press keeps the instant it landed locally, max(at, the merged deck's anchor), which is the
+-- anchor the server gives it (or later, past Press.WindowSeconds). A published deck anchored strictly past that instant already
+-- holds the press (or overtook it), so it is not replayed; one anchored at that instant is replayed there, which changes
+-- nothing it already holds; a continuous value is absolute. The state and the echo may therefore replicate in either order.
 -- Refusals mirrored (the server's order, MixDecksRequests' run): a release of a deck the player doesn't own, NEXT DJ on the deck
 -- (ctx.nextDj), the cap (a Transport verb other than Hype once now >= ctx.capEndsAt), a deck the player doesn't own (the
 -- crossfader and HYPE: either deck), HYPE where ctx.hype is false, a deck verb on an empty deck, a LOAD of a key ctx.trackOf
@@ -80,6 +81,7 @@ type Entry = {
 	loads: boolean, -- a LOAD that loads (false: it armed LOAD AGAIN)
 	flagUntil: number?, -- the LoadAgainUntil this press leaves on its deck
 	flagSync: number?, -- the SyncRefusedAt this press leaves on its deck
+	landed: number?, -- a deck press: the server time it landed locally, max(at, the merged deck's anchor)
 }
 type Arm = { track: string, expires: number }
 export type Local = {
@@ -226,8 +228,9 @@ local function replay(state: MixState.MixState, published: MixState.MixState, en
 	if id == nil or at == nil or not movesDeck(entry) then
 		return
 	end
-	-- the server anchors an applied press at or after its press time: a press the published deck has passed is in it already
-	if entry.act ~= Act.Continuous and published.decks[id].anchor >= at then
+	-- the server anchors an applied press where it landed locally (or later): a deck anchored past that holds it already
+	local landed = entry.landed
+	if entry.act ~= Act.Continuous and landed ~= nil and published.decks[id].anchor > landed then
 		return
 	end
 	releaseDue(state, id, at)
@@ -333,6 +336,9 @@ end
 local function decide(l: Local, entry: Entry, merged: MixState.MixState, ctx: Context, now: number): string?
 	local flat = entry.flat
 	local id, at = flat.deck, flat.at
+	if id ~= nil and at ~= nil then
+		entry.landed = math.max(at, merged.decks[id].anchor)
+	end
 	if flat.verb == Verb.Load then
 		return decideLoad(l, entry, merged, ctx, now)
 	elseif id == nil or at == nil or flat.verb == Verb.Channel then
@@ -403,6 +409,7 @@ local function entryOf(wire: Wire): (Entry?, string?)
 		loads = false,
 		flagUntil = nil,
 		flagSync = nil,
+		landed = nil,
 	},
 		nil
 end

@@ -277,9 +277,11 @@ MixLocal runs `MixState.parseRequest` on it first, so a value is clamped as the 
   true when anything was dropped.
 - `MixLocal.merge(l, published, ctx, now) -> MixState`: the published state with every kept press replayed in sequence order,
   then every unsent value. This is the only state the DJ's client plays, draws and chooses verbs from. The replay is
-  idempotent: the server anchors every press it applies at or after its press time, so a kept deck press whose `at` is at or
-  before the published deck's anchor is already in the published state and is not replayed (a jump, a loop or a LOAD replayed
-  at a later anchor would land elsewhere). A continuous value is absolute. The state and the echo may therefore arrive in
+  idempotent: each deck press keeps the instant it landed locally, `max(at, the merged deck's anchor)`, which is the anchor the
+  server gives it (later only past `Press.WindowSeconds`). A published deck anchored strictly past that instant already holds
+  the press and it is not replayed (a jump, a loop or a LOAD replayed at a later anchor would land elsewhere); one anchored at
+  that instant replays it there, which changes nothing it holds (a press inside the take's hand lead, where the deck is
+  anchored ahead of the press). A continuous value is absolute. The state and the echo may therefore arrive in
   either order: state before Ack shows the press once; Ack before state shows the published state until the state lands.
   SYNC's tempo and LOAD's arm-or-load are decided once at the press and kept with it.
 - `MixLocal.flags(l, published) -> flags`: the published `LoadAgainUntil` and `SyncRefusedAt` with the local ones
