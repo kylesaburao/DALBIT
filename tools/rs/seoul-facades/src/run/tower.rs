@@ -21,6 +21,8 @@ use seoul_core::finishes::FinishKey;
 
 use crate::game::ceiling::{SEAM_LAYER, ceiling};
 use crate::game::elements::{ElementMap, Floor, lift_path};
+use crate::game::garden_fit::garden_fit;
+use crate::game::glazing::glazing;
 use crate::game::ground::places::Places;
 use crate::game::ground::{Ground, Inputs as GroundInputs, StoreyRule, StudyChange, layout};
 use crate::game::park::lobby::names::name::ZONE;
@@ -29,7 +31,8 @@ use crate::game::planting::planting_against;
 use crate::game::rooms::rooms;
 use crate::game::seal::{SealBlock, seal};
 use crate::game::show::{ShowKit, ShowOut, ShowRole, show_sampled};
-use crate::game::{GameLight, GameOut, GameRow};
+use crate::game::trim::trim;
+use crate::game::{DetailInputs, GameLight, GameOut, GameRow};
 use crate::lower::{Coplanar, Lowered, MapReport, PartRow, Placement, lower_sampled};
 use crate::names::{ElementId, ElementPart, Mat, StudyTower};
 use crate::page::hooks::Hook;
@@ -253,6 +256,23 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
         }
         out.merge(painting);
     }
+    // The detail pass: each package's rows in elements of its own kind, placed against every row made so far.
+    let detail = {
+        let fixed: Vec<&PartRow> = out.rows.values().flatten().map(|r| &r.part).collect();
+        let inputs = DetailInputs {
+            t,
+            place,
+            map: &map,
+            fixed: &fixed,
+            stops: &ground.stops,
+            coplanar: inputs.coplanar,
+        };
+        let mut detail = glazing(&inputs)?;
+        detail.merge(garden_fit(&inputs)?);
+        detail.merge(trim(&inputs)?);
+        detail
+    };
+    out.merge(detail);
     lifts.sort_by(|a, b| a.z.total_cmp(&b.z).then_with(|| a.floor.cmp(&b.floor)));
     let mut elements: BTreeMap<ElementId, ElementGame> = BTreeMap::new();
     for (id, rows) in out.rows {

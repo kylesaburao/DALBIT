@@ -2,22 +2,38 @@
 //! lowered study pieces. Each submodule is one wave-2 package's, in its own files: [`rooms`] (L3), [`planting`] (L4),
 //! [`park`] and [`ceiling`] (L5), [`seal`] (L6), [`elements`] (L7) and [`show`] (L8). Every package returns a
 //! [`GameOut`]; the run merges them with the lowering's rows by element.
+//!
+//! The detail pass (brief 64 item 31.3) is three more packages, [`glazing`], [`garden_fit`] and [`trim`], each adding
+//! rows only in elements of its own kind ([`DetailKind`]) from what [`DetailInputs`] holds, through the one step
+//! [`detail_rows`]; [`strips`] is their shared inset-strip helper.
 
 pub mod ceiling;
 pub mod elements;
+pub mod garden_fit;
+pub mod glazing;
 pub mod ground;
 pub mod park;
 pub mod planting;
 pub mod rooms;
 pub mod seal;
 pub mod show;
+pub mod strips;
+pub mod trim;
 
 use std::collections::BTreeMap;
 
 use geom::Vec3;
+use seoul_core::finishes::FinishKey;
 
+use crate::Result;
+use crate::game::elements::ElementMap;
+use crate::game::ground::StopVolume;
 use crate::lower::row::PartRow;
-use crate::names::ElementId;
+use crate::lower::set_back::set_back_against;
+use crate::lower::solid::Solid;
+use crate::lower::{Coplanar, Placed, Placement};
+use crate::names::{ElementId, ElementKind};
+use crate::study::{PieceTag, Tower};
 
 /// A row's role in play: whether it collides, whether it is a Seat and whether it casts a shadow. Every part under
 /// `DalbitSeoul` is locked (brief 64 item 22), so locking is not a flag here.
@@ -95,4 +111,94 @@ impl GameOut {
             self.rows.entry(id).or_default().extend(rows);
         }
     }
+}
+
+/// A detail package's kind: the one [`ElementKind`] its rows go in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DetailKind {
+    /// [`glazing`]'s.
+    Glazing,
+    /// [`garden_fit`]'s.
+    GardenFit,
+    /// [`trim`]'s.
+    Trim,
+}
+
+impl DetailKind {
+    /// Its element kind.
+    pub const fn element_kind(self) -> ElementKind {
+        match self {
+            Self::Glazing => ElementKind::Glazing,
+            Self::GardenFit => ElementKind::GardenFit,
+            Self::Trim => ElementKind::Trim,
+        }
+    }
+}
+
+/// What a detail package reads: one tower after its lowering and the game packages before the detail pass.
+#[derive(Clone, Copy)]
+pub struct DetailInputs<'a> {
+    /// The tower as the study built it (its boxes, blobs and primitive records).
+    pub t: &'a Tower,
+    /// The tower's placement: the study's frame in plan.
+    pub place: &'a Placement,
+    /// Every study piece's element, slot, flags and material, and the glass slices.
+    pub map: &'a ElementMap,
+    /// Every row made before the detail pass (the lowering's and the earlier game packages'), which never move: a
+    /// package's parts are set back against them.
+    pub fixed: &'a [&'a PartRow],
+    /// The keep-outs: each ground-level stop's reserved volume, which no detail part may enter.
+    pub stops: &'a [StopVolume],
+    /// The coplanar set-back's Kit values.
+    pub coplanar: Coplanar,
+}
+
+/// One part a detail package adds, before its set-back.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DetailPart {
+    /// Its element's indices `[b, f, t]` within its package's kind and the tower.
+    pub at: [u32; 3],
+    /// The solid, in plan space.
+    pub solid: Solid,
+    /// The finish.
+    pub finish: FinishKey,
+    /// Its source.
+    pub tag: PieceTag,
+    /// Its flags.
+    pub flags: RowFlags,
+    /// The name a runtime reader looks for, or `None`.
+    pub name: Option<&'static str>,
+}
+
+/// A detail package's parts as game rows, the one way they become rows: each in the element of `kind` at its
+/// [`DetailPart::at`] in the inputs' tower (so never in another package's element, a lowered one or a show run's),
+/// set back against the inputs' fixed rows and among themselves (`lower::set_back`), then checked against the part
+/// limits (`PartRow::of`). No parts give no elements.
+pub fn detail_rows(kind: DetailKind, parts: Vec<DetailPart>, inputs: &DetailInputs<'_>) -> Result<GameOut> {
+    let mut out = GameOut::default();
+    if parts.is_empty() {
+        return Ok(out);
+    }
+    let tower = inputs.place.tower;
+    let mut placed: Vec<Placed> = parts
+        .iter()
+        .map(|p| {
+            let [b, f, t] = p.at;
+            Placed {
+                element: ElementId::new(tower, kind.element_kind(), b, f, t),
+                solid: p.solid,
+                finish: p.finish.clone(),
+                tag: p.tag,
+            }
+        })
+        .collect();
+    set_back_against(&mut placed, inputs.fixed, inputs.coplanar)?;
+    for (stepped, part) in placed.iter().zip(&parts) {
+        out.rows.entry(stepped.element).or_default().push(GameRow {
+            part: PartRow::of(&stepped.solid, &stepped.finish, stepped.tag)?,
+            flags: part.flags,
+            name: part.name,
+        });
+    }
+    Ok(out)
 }

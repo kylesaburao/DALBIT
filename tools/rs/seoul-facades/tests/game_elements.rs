@@ -421,6 +421,19 @@ fn persistent_elements_collide_whole_and_decor_streams_atomic() {
 }
 
 #[test]
+fn the_detail_packages_kinds_stream_atomic_in_their_own_elements() {
+    for (kind, element) in [
+        (Kind::Glazing, ElementKind::Glazing),
+        (Kind::GardenFit, ElementKind::GardenFit),
+        (Kind::Trim, ElementKind::Trim),
+    ] {
+        assert_eq!(kind.streaming().mode, StreamMode::Atomic, "{kind:?}");
+        assert_eq!(kind.element_kind(), Some(element));
+        assert_eq!(kind.as_str(), element.as_str());
+    }
+}
+
+#[test]
 fn rooms_take_their_glass_face() {
     let m = map();
     let id = m.rooms(&piece::glass_a1(), 2).unwrap();
