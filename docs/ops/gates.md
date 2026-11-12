@@ -96,11 +96,8 @@ count above its baseline, a file that becomes too complex to typecheck, and a
 missing tool (`brew install luau selene stylua`). `--self-test` checks the
 counter and the strict check on fixtures.
 
-After migrating a file, or adding one, record it in the same commit:
-
-```
-tools/rs/bin/code_quality --rebaseline
-```
+A migrated or new file is recorded by the landing: `tools/land.sh` runs the gate as `tools/rs/bin/code_quality --rebaseline`
+and commits the baseline on the branch when it changed (docs/BUILDER.md "Heavy runs" item 2).
 
 The gate itself is `tools/rs/bin/code_quality` with no arguments, and `--full` measures every file without the cache.
 Both are heavy runs: a Bash `run_in_background` job with a log (docs/BUILDER.md "Heavy runs"); `--self-test` is quick.
