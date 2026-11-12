@@ -86,23 +86,21 @@ Delay words in the table:
 Every waiting row below has one cause: the engine, the panel and MixWave each read the published state with no local layer
 under them. The fix is one owner for "the DJ's own presses over the published state", not a fix per control.
 
-- **The owner (a proposal):** a pure shared module in `shared/`, `MixLocal` for example. It keeps the DJ's own presses over the
-  published state:
-  - per deck, the deck as `DeckMath.reanchor` moves it at the press time, with the server's own rule
+- **The owner:** `shared/MixLocal.luau`, a pure module that keeps the DJ's own presses over the published state. The exact
+  contract is "Local-first contract" below. In short:
+  - per deck, each press replayed with `DeckMath.reanchor` at its press time, with the server's own rule
     `max(at, deck.anchor)` (`server/MixDecksRequests.luau:227`). `DeckMath` is what the server applies, so an accepted press
     0 to 0.3 s old publishes what the client already predicted;
-  - per channel control and the crossfader, the held value. This absorbs `MixPanelInputRules`' Hold (`hold`/`read`), so one
-    hold serves the shown value and the sound;
-  - each entry for `Press.LocalHoldSeconds` after its touch;
-  - `merge(published, now) -> MixState`, which lays these over the decoded state.
+  - per channel control and the crossfader, the DJ's own value. This replaces `MixPanelInputRules`' Hold (`hold`/`read`), so
+    one local value serves the shown value and the sound;
+  - each press kept until the server's echoed sequence number reaches it (the director's rule; there is no fixed hold);
+  - `merge(published) -> MixState`, which lays the outstanding presses over the decoded state.
 - **Where it lives on the client:** one instance in `MixEngine`, which `MixPanel` already calls (`setHeadphone`,
   `client/MixPanel.client.luau:402-404`), with entry points for a press and a control value. A press re-runs `apply` at once, and
   `apply`, `MixPanel`'s `getState`, MixWave's `getState` and `MixPanelInput`'s `deckState` all read the merged state. That last
   reader makes a second press inside one round trip see the first one (PLAY then PAUSE, a pad set then a jump, Loop then exit,
-  two fine steps).
-  - **To be checked:** whether `MixPanel` and `MixAudio`, two RunContext Client scripts, share one `MixEngine` module
-    instance. PHONES uses Player attributes as the bridge, which suggests this wasn't relied on. If they don't share it, the
-    overlay goes over the same attribute bridge, or `MixPanel` hands its presses to the engine another way.
+  two fine steps). `MixPanel` and `MixAudio` share that one `MixEngine` instance; the contract's "Where the one instance lives"
+  gives the evidence.
 - **Refusals the client can see.** The local apply refuses what the server would refuse from state the client holds:
   - DeckMath's own refusals (the same function);
   - an empty deck (`server/MixDecksRequests.luau:219-225`);
@@ -111,15 +109,12 @@ under them. The fix is one owner for "the DJ's own presses over the published st
   - the 8 a second transport limit, counted locally.
 
   Cap lock (`core.capLocked`, `server/MixDecksRequests.luau:311-316`) comes from the line's hold. **To be checked:** whether
-  the client can see the exact moment it starts; it has `CapEndsAt`. A press the server still refuses shows for the hold, then
-  the published state returns: one audible jump back, which is the accepted cost.
-- **Shared modules this touches:**
-  - `shared/MixPanelInputRules.luau` (the Hold moves to the new owner, or the new owner calls it);
-  - the new `shared/` module;
-  - `shared/DeckMath.luau`, read only.
-
-  Client glue it touches: `client/MixEngine.luau`, `client/MixPanelInput.luau`, `client/MixPanel.client.luau`. The server is
-  unchanged.
+  the client can see the exact moment it starts; it has `CapEndsAt`. A press the server still refuses shows until its echo,
+  then the published state returns: one audible jump back, which is the accepted cost.
+- **Files this touches:** the contract's "Ownership" table lists every file. The core of it is `shared/MixLocal.luau` (new),
+  `shared/MixPanelInputRules.luau` (its Hold goes), the client glue (`client/MixEngine.luau`, `client/MixPanelInput.luau`,
+  `client/MixPanel.client.luau`) and, for the echoed sequence number, `shared/MixState.luau`, `shared/MixNames.luau` and the
+  server's `MixDecksRequests` and `MixDecksCore`.
 
 ### Each row
 
@@ -160,16 +155,17 @@ under them. The fix is one owner for "the DJ's own presses over the published st
   `server/MixDecks.luau:166`): a second control moved with the first reaches the state only on the 0.25 s drain, one parked
   control a tick. This delays the listeners' sound, and the DJ's own until the local fix lands. Fix: the limiter act per control
   (`ACT_CONTINUOUS` plus the request's `pendingKey`), with its gap per control. Touches `server/MixDecksRequests.luau` only.
-- **The hold's end** (`shared/MixPanelInputRules.luau:246-252`): the hold ends 0.5 s after the last touch, whether or not the
-  published value has caught up. With the last send up to 0.1 s after the touch, an RTT over about 0.4 s (or a parked value
-  waiting on the drain) shows the old published value until the new one lands: a visible snap back now, and an audible one once
-  the sound reads the hold. The design's 0.5 s stands. **To be checked** in the two-client Play: the snap back at a high ping.
-  If it shows, the hold ends at the later of 0.5 s and the published value matching it, in the new owner.
-- **HYPE** (`client/MixPanelInput.luau:313-314`): the cheer is heard one RTT late. It is not among item 193.1's controls, and
-  its cooldown and cheer are DalbitWork's (`Decks.hype`, `DeckRules.hype`, `client/DecksCheer.luau`). Fix, if the director
-  includes it: `DecksCheer` plays the DJ's own HYPE at once when the shared `DeckRules.hype` allows it, and skips the echo of
-  that stamp. Touches `studio/services/ReplicatedStorage/DalbitWork/DeckRules.luau` (read only) and `client/DecksCheer.luau`.
-  It is outside DalbitMix, so the director decides whether to include it and who owns the change.
+- **The hold's end** (`shared/MixPanelInputRules.luau:246-252`): today the hold ends 0.5 s after the last touch, whether or not
+  the published value has caught up. An RTT over about 0.4 s, or a value parked for the drain, therefore shows the old
+  published value until the new one lands. **The rule (the director):** there is no fixed hold. Each local press is kept until
+  the published state acknowledges it, through a per-player press sequence number that the server echoes in the venue's state
+  (`Ack_<userId>`, written by `MixDecksCore.flush`). The local layer drops a press once the echoed number is at or past it,
+  which covers a refused press as well as an accepted one. "Local-first contract" below has the exact rule.
+- **HYPE** (`client/MixPanelInput.luau:313-314`): the press reaches the server one RTT later. **The rule (the director):** the
+  DJ's own press shows at once on the DJ's client, and the crowd's cheer stays server-side (brief 61 item 193.5). The cheer is
+  `Hype_<zone>`, which `client/DecksCheer.luau` plays for every client in earshot ("the crowd's cheer", its header), and the
+  NPC glasses follow it (`docs/detail-notes/61/dj-workflow.md` "NPC crowd"). "Local-first contract" below says what the DJ's
+  press shows and the one question left on it.
 
 Local repaints, not server waits: the PHONES lit state and every state-drawn button wait up to one 10 Hz tick
 (`client/MixPanel.client.luau:635-660`), and MixWave reads its state at 10 Hz. Under the local owner, a press can repaint the
@@ -228,3 +224,334 @@ Proposed fixes that touch g2's files: the server calls `sampled` after each acce
 (MixDecks and MixVenue; removes the 0.25 s for everyone, one rule); LOAD's prepare from the local LOAD press through a
 hook in the DJ's local state (MixOnAir). Whether the DJ's own MixOnAir should predict the show deck from its local state
 (the DJ's lights possibly a bar off the listeners') is a question for the director.
+
+## Local-first contract
+
+What g2 sends g4 before anyone edits a shared module. It applies brief 61 item 193 (the DJ hears and sees every press at once)
+and item 193.5 (the DJ's lights instant, everyone else on the server's timing), with the director's two rules: no fixed hold
+(each press is kept until the server echoes its sequence number) and HYPE shown at once on the DJ's client with the crowd's
+cheer kept server-side. Paths are at origin/main `54810c80c`. Names marked (new) don't exist yet. Every value is read from its
+owner (MixConfig, MixNames), never copied.
+
+### 1. MixLocal: the DJ's own presses over the published state
+
+`shared/MixLocal.luau` (new), pure Luau with no Roblox API. It requires DeckMath, MixBeat, MixConfig, MixJudge, MixNames and
+MixState, and none of them requires it. It owns what the DJ's client has pressed and the server hasn't yet echoed. It never
+sends, and it never reads an Instance.
+
+**Types.**
+- `Local`: one per bound venue session; `MixEngine` holds it (section 2).
+- `Context`: what a merge and a refusal check read beside the published state:
+  - `userId`;
+  - `trackOf(key) -> MixBeat.Track?`: the venue's analyses (`MixBound.tracks`), whose beats and duration feed `reanchor`;
+  - `nextDj: { [deck]: boolean }`: the published `Attr.Flag.NextDj`;
+  - `capEndsAt: number?`: the line strip's `CapEndsAt`;
+  - `hype: boolean`: the bound venue's `MixVenues` hype.
+
+**API.**
+- `MixLocal.new() -> Local`: nothing outstanding. The first sequence number is 1.
+- `MixLocal.press(l, request, published, ctx, now) -> (Request?, refusal?)`, for a discrete press: Load, Play, Pause, Cue,
+  CueHold, CueRelease, Sync, NudgeDown, NudgeUp, NudgeRelease, Loop4, Loop8, LoopExit, HotCueSet, HotCueJump, HotCueClear, a
+  fine tempo step (a Tempo request) and Hype.
+  - It checks the refusals below against `merge(l, published, ctx, now)`.
+  - If the press is allowed, it gives the request the next sequence number (`MixNames.Field.Seq`, new), keeps it, and returns
+    the stamped request for the caller to send.
+  - If the press is refused, it keeps and returns nothing, and nothing is sent.
+  - `at` is the press time the request already carries (`workspace:GetServerTimeNow()` at the press,
+    `client/MixPanelInput.luau:165-167`).
+- `MixLocal.set(l, request)`, for a continuous value: Channel (LOW, MID, HIGH, FILTER, fader), Crossfader, or the tempo fader's
+  Tempo.
+  - The control's local value changes at once and is marked unsent. A newer value of the same control replaces it.
+  - The control's key is the server's `pendingKey` (verb, deck, control: `server/MixDecksRequests.luau:278-284`), moved to a
+    shared function so both sides build it the same way.
+- `MixLocal.stamp(l, key) -> Request?`: the throttled send (`client/MixPanelInput.luau:210-217`). It gives the control's latest
+  unsent value the next sequence number and marks it sent. It returns nil when nothing is unsent.
+- `MixLocal.echo(l, ack, parked) -> boolean`: the server's echo (section 1, "Echo"). It drops every settled press and returns
+  true when anything was dropped.
+- `MixLocal.merge(l, published, ctx, now) -> MixState`: the published state with every kept press replayed in sequence order,
+  then every unsent value. This is the only state the DJ's client plays, draws and chooses verbs from.
+- `MixLocal.flags(l, published flags, now) -> flags`: the published `LoadAgainUntil` and `SyncRefusedAt` with the local ones
+  over them: LOAD AGAIN armed by a local press, and a SYNC that found no tempo locally.
+- `MixLocal.hypedAt(l) -> number?`: the press time of the last local HYPE (section 1, "HYPE").
+- `MixLocal.pending(l) -> number`: the presses and values kept, sent or not.
+- `MixLocal.reset(l)`: drops everything.
+
+**What each control applies at once** (the audit's rows 1 to 10). Each replay goes through the same function the server
+applies, so an accepted press publishes what the client already shows:
+- PLAY, PAUSE, CUE, CueHold, CueRelease, the nudges, Loop4, Loop8, LoopExit and the hot cues: `DeckMath.reanchor(deck, t,
+  change)` with `t = max(at, deck.anchor)`, the server's rule (`server/MixDecksRequests.luau:227`). Loops take the track's beats;
+  hot cue sets take its duration.
+- A held nudge past `DeckMath.nudgeEndsAt` is released in the merge at that time, as the server's tick does
+  (`server/MixDecksWatch.luau:45-47`).
+- SYNC: the tempo from `DeckMath.syncTempo` (new). That function is the server's `syncTempo` arithmetic
+  (`server/MixDecksRequests.luau:200-211`) moved into `shared/DeckMath.luau`, taking both tracks' own BPM (`MixBeat.bpmOf`) and
+  the other deck. The server calls it too. No tempo: nothing changes and the local `SyncRefusedAt` is set to `at`.
+- The tempo fader and the fine steps: the absolute Tempo value, through `reanchor` at `t`.
+- LOW, MID, HIGH, FILTER, the channel faders and the crossfader: the absolute value on the merged channel or the shared
+  crossfader.
+- LOAD:
+  - on a deck that isn't audible, `reanchor` Load. The level is measured by `MixJudge.levelsAt` (new: the server's
+    `Core.levels`, `server/MixDecksCore.luau:109-118`, moved into `shared/MixJudge.luau` with its unanalysed level, so both
+    sides call one function) above `MixConfig.Silence.Audible`;
+  - on an audible deck, the local LOAD AGAIN TO REPLACE is armed until `at + Load.ReplaceSeconds`, and a second press of the
+    same track inside that time loads it;
+  - the engine sets the AudioPlayer's Asset from the merged track, so the fetch starts at the press.
+- HYPE: no state changes. `hypedAt` records the press (section 1, "HYPE").
+- PHONES and the headphone level stay where they are: local, never sent, outside MixLocal.
+
+**Refusals mirrored** (a refused press is neither applied nor sent):
+- DeckMath's own (the same function);
+- an empty deck for a transport verb (`server/MixDecksRequests.luau:219-225`);
+- a deck the player doesn't own in the merged state; the crossfader and HYPE go to either owner (`mayDo`, `:137-149`);
+- NEXT DJ on that deck (`ctx.nextDj`, `:304-310`);
+- the cap: a transport verb other than Hype once `now >= ctx.capEndsAt` (`:311-316`). **To be checked:** that `CapEndsAt` is the
+  moment the line sets `capLocked` (`shared/MixLineHolds.luau`). Until that is checked, a cap refusal can arrive only by echo;
+- HYPE where `ctx.hype` is false (`server/MixDecksEnv.luau:162`);
+- the transport limit: `MixConfig.Rate.TransportPerSecond` presses in any rolling second, counted over this client's own press
+  times with the server's slot rule (`server/MixDecksRequests.luau:105-112`). Releases of a held CUE or nudge are never
+  counted;
+- `MixConfig.Load.GapSeconds` per deck, over this client's own LOAD times.
+
+The read-only panel (`MixPanelAccess`) already stops the press before MixLocal (`client/MixPanelInput.luau:332`). A press the
+server still refuses, which the client couldn't see coming, rolls back at its echo: the merge loses it, so the published state
+shows. That is one jump back, the accepted cost.
+
+**Echo: the server acknowledges each press, and the local press ends there.** The director's rule replaces the 0.5 s hold.
+- **On the wire:** every MixDecks verb carries `seq`, `MixNames.Field.Seq` (new): a whole number from 1, one counter per client
+  session. `MixState.Shape` and `buildRequest` (`shared/MixState.luau:80-129`, `:361-397`) add it to every MixDecks verb's
+  shape. `MixLineArgs.parse` ignores it; the line's verbs carry none.
+- **What the server writes:** two attributes per player on the venue's state Configuration, in the same `Core.flush` as the
+  state change (`server/MixDecksCore.luau:75-95`):
+  - `Ack_<userId>` (`MixNames.Attr.ack(userId)`, new): the highest sequence number the server has processed from that player,
+    whether accepted, refused or parked;
+  - `Parked_<userId>` (`MixNames.Attr.parked(userId)`, new): the lowest sequence number among that player's continuous values
+    parked for the drain (`server/MixDecksRequests.luau:325-328`), or `MixNames.Encoding.NoSeq` (new) with none parked.
+    Requests arrive in order on one RemoteEvent, so the processed numbers only rise.
+- **Every exit of `Requests.run` echoes** (`server/MixDecksRequests.luau:286-340`):
+  - a release from a non-owner (`:294-296`), the read-only lock (`:297-303`), NEXT DJ (`:304-310`), the cap (`:311-317`), not
+    the owner (`:318-324`), the transport limit (`:325-334`) and `perform` returning false (`:336`) each set `Ack` and flush;
+  - a parked continuous value sets `Ack` and records its number in `Parked`. A newer value of the same control replaces the
+    parked number;
+  - `drain` (`:351-357`) applies a parked value, clears its number from `Parked` and flushes.
+  - `Requests.handle` reads `seq` before the shape check (`:342-349`), so a request refused by `parseRequest` is echoed too when
+    its `seq` reads.
+- **What never reaches `run`:** a request with no venue (`server/Mix.server.luau:326-328`) or with no decks handler
+  (`:330-333`). Both happen only when the player owns no deck in a built venue, and then the client's reset (below) has already
+  dropped its presses.
+- **The client's drop rule** (`MixLocal.echo`):
+  - a press numbered at or below `Ack` is dropped;
+  - except a continuous value numbered at or above a set `Parked`, which stays until `Parked` passes it. Continuous values are
+    absolute, so replaying one over a state that already holds it changes nothing;
+  - an unsent value is never dropped by an echo;
+  - transport presses are never parked, so `Ack` settles them exactly.
+- **Reset** (`MixLocal.reset`, by MixEngine): on a change of venue (the session's end, `client/MixEngine.luau:372-392`) and
+  when the published state shows the player owns neither deck. There is no timer.
+- **Leaving:** `decks:forget` (`server/MixDecks.luau:344-346`) removes both attributes. `Core.flush` only publishes keys that
+  are present, so MixDecksCore drops them from `sent`, and the Env clears them with `Env.unpublish(keys)` (new;
+  `SetAttribute(key, nil)` at runtime, recorded by the test fake).
+- **Arrival order:**
+  - the server writes the echo and the state change it acknowledges in one flush, in one frame;
+  - the client reads a burst of attribute changes in one deferred pass, in this order: decode, `echo`, `merge`, then the change
+    signal. `MixEngine.apply` (`client/MixEngine.luau:344`) runs once per burst, deferred as the panel's decode already is
+    (`client/MixPanel.client.luau:792-797`);
+  - **to be checked in the two-client Play:** that one server frame's attribute changes arrive in one client frame.
+- **The press time against the server's window:** an accepted press keeps `at` when it is 0 to `Press.WindowSeconds` old
+  (`DeckMath.acceptPress`). When the server uses its receipt time instead (a one-way trip over that window), the echo drops the
+  local press, and the engine's sync rule seeks to the published position. That is the only correction the DJ hears, and only
+  at that ping.
+
+**HYPE** (the director's rule, brief 61 item 193.5).
+- On the DJ's client, the press shows at once as the HYPE button's own pressed look, which needs no server. The boards give
+  HYPE no lit or cooldown state (`docs/detail-notes/61/dj-ui/States.dc.html` lists it only as a button).
+- MixLocal keeps `hypedAt` for any DJ-side effect that needs the press time.
+- The cheer is `Hype_<zone>`, which `client/DecksCheer.luau` plays for every client in earshot (its header: "the crowd's
+  cheer"). With it come the NPC glasses (`docs/detail-notes/61/dj-workflow.md` "NPC crowd") and `HypeGap`
+  (`DeckRules.hype`, `studio/services/ReplicatedStorage/DalbitWork/DeckRules.luau:29-36`, checked in
+  `studio/services/ServerScriptService/DalbitWork/Decks.luau:75-90`). All of these stay server-side and server-timed, so
+  `DecksCheer.luau` and `DeckRules.luau` don't change under this rule.
+- **Open for g2:** whether the DJ's own client should also hear that cheer at once. If so, `DecksCheer` plays it on
+  `MixEngine.changed` when `hypedAt` is new and a client-side `DeckRules.hype` allows it, and skips the server's echo of the
+  same HYPE. The server can still refuse it (`DeckRules.apart(d.booking)`, `Decks.luau:77`), and then only the DJ would hear it.
+
+### 2. Where the one instance lives and who reads the merged state
+
+**One shared `MixEngine` instance (settled).** `MixPanel.client.luau` and `MixAudio.client.luau` are both Scripts with
+RunContext Client in `ReplicatedStorage.DalbitPlayer` (their `.meta.json`; `default.project.json:6` sets `emitLegacyScripts`
+false, so every `.client.luau` there is one), and no Actor holds them. The repo already relies on module state shared between
+such scripts: `EmoteWheel.client.luau:851` calls `ProfileState.openShop`, and `MoonHud.client.luau:397` answers on
+`ProfileState.shopAsked`, a BindableEvent in that module (`client/ProfileState.luau:80-83`). That is precedent, not a test of
+this pair, and the two-client Play confirms it. If it ever failed, the bridge would be Player attributes, as PHONES uses today
+(`client/MixEngine.luau:96-104`, `:345-349`).
+
+**`MixEngine` holds one `MixLocal` per venue session**, made in `run` (`client/MixEngine.luau:185`) and dropped with the
+session. Its API is keyed by the venue's chain folder, as `deckPlayer` is (`:77`):
+- `MixEngine.press(container, request) -> Request?`: `MixLocal.press` with the session's published state and Context, then one
+  `apply` at once; returns the stamped request (nil: refused locally, nothing to send).
+- `MixEngine.set(container, request)` and `MixEngine.stamp(container, key) -> Request?`: the continuous value at once (then
+  `apply`), and the throttled send.
+- `MixEngine.state(container) -> MixState?`: the merged state. It is the published state when nothing is kept or the player
+  owns no deck, and nil while that venue's chain isn't built.
+- `MixEngine.flags(container) -> flags?`: `MixLocal.flags` over the published flags.
+- `MixEngine.pending(container) -> number`: 0 for a non-owner and while no chain is built.
+- `MixEngine.changed`: a BindableEvent's Event, fired with the container after every change of the merged state: a local press
+  or value, a published burst, an echo, a reset.
+
+**Readers:**
+- **The audio:** `apply` builds its targets from `MixLocal.merge`, not the raw decode (`client/MixEngine.luau:321-342`).
+- **The panel:**
+  - `MixPanel.client.luau` drops its own decode (`:745-764`, `:789-797`) and reads `MixEngine.state` and `MixEngine.flags` on
+    `MixEngine.changed`;
+  - it repaints at once on that signal, not only on its tick (`:635-660`);
+  - its `send` (`:373-380`) fires the request `MixEngine.press` returns.
+- **The verb choice:** `MixPanelInput`'s `deckState` (`client/MixPanelInput.luau:153-159`) reads the merged state, so
+  `playVerb`, `cueVerb`, `padVerb`, the loop exit and `stepTempo` see the DJ's own last press.
+- **The continuous controls:** `apply` (`:170-193`) calls `deps.set` in place of `view.setValue` and the hold, and `flush`
+  (`:210-217`) sends what `deps.stamp` returns.
+- **MixWave:** unchanged; its `getState` is the panel's, so it gets the merged state.
+- **`MixPanelView.setPublished`:** reads the merged value directly. `extras.held` and `MixPanelInputRules`' `Hold`, `hold` and
+  `read` go, and so does `MixConfig.Press.LocalHoldSeconds`.
+- **`MixOnAir`:** section 3.
+
+### 3. Instant lights for the DJ (brief 61 item 193.5)
+
+On the DJ's client only, the show deck is predicted from the merged state, by `MixShowDeck`'s own rule. Listeners, the venue's
+stage hold and the NPC dancers keep the server's `ShowDeck`/`ShowAt` and their own server timing.
+
+- **Module:** `client/MixOnAir.luau` changes (g4's implementer). While this client is bound to the venue (`here`) and
+  `MixEngine.pending(names.audio) > 0`:
+  - it runs its own `MixShowDeckFeed` over `MixEngine.state(names.audio)`, sampled on each `MixEngine.changed` for that
+    container and every `MixConfig.Judge.SampleSeconds` while presses are kept;
+  - its `litAt` (`client/MixOnAir.luau:152`) reads the local feed's `showDeck`/`showAt`;
+  - once `pending` returns to 0 (every press echoed), it drops the local feed and reads the published `ShowDeck`/`ShowAt`
+    again. The server samples after each accepted press (section 4), so the published values already hold the press then.
+- **The track key** MixOnAir returns beside the deck's player (`:156`) and the LOAD prepare (`:76-88`, `:119-121`) read the
+  merged state's track while `here`, on `MixEngine.changed`. A local LOAD therefore starts the show's compile at the press.
+  - **To be checked by g4:** the cost of preparing a LOAD the server then refuses.
+- **The seed:** a local feed starts from the published switch, not Dark: `MixShowDeckFeed.seed(feed, showDeck, showAt, now)`
+  (new), with the matching `MixShowDeck` state entry (new). This is g2's edit in `shared/`, specified with g4. A feed that
+  started Dark would pick the leading deck at once and could disagree with a switch the server holds.
+- The DJ's lights may then switch up to a bar before the listeners'. Item 193.5 accepts that ("Instant for the DJ").
+
+### 4. The server
+
+- **One continuous limit per control** (`server/MixDecksRequests.luau`): the limiter's act for Tempo, Channel and Crossfader
+  becomes `ACT_CONTINUOUS` joined to the request's control key (its `pendingKey`, `:278-284`). Each control gets its own gap of
+  `1 / Rate.ControlPerSecond` (`:80-91` names one act per control key).
+- **The show deck after each accepted press** (`server/MixDecks.luau`, `server/MixDecksRequests.luau`):
+  - `run`'s accepted branch (`:336-339`) and `drain` call one `accepted(player)` callback from MixDecks;
+  - that callback calls `deps.sampled(core.state, now)` while `core.active` (as the tick does, `server/MixDecks.luau:168-171`),
+    then `deps.onRequest(player)`;
+  - `sampled` is only MixVenue's show deck feed (`server/MixVenue.luau:281-283`, `:327`), so `MixVenue` doesn't change;
+  - the feed's `ShowDeck`/`ShowAt` and the flush's state and echo are set in the same handler, in one frame.
+- **The echo:** section 1, "Echo" (`MixDecksRequests`, `MixDecksCore`, `MixDecksEnv`, `MixDecksTypes`, `MixDecks.forget`).
+- **The LOAD compile hook:** client-side, in MixOnAir (section 3). The server publishes the track as it does today.
+
+### 5. Ownership
+
+The owners are g2's ruling (2026-11-12): g2 owns DalbitMix's shared modules, `MixEngine`, `MixAudio`, `MixBound`, the panel,
+`MixWave`, `MixDecks`, `MixDecksRequests` and DalbitWork's HYPE; g4's implementer edits `MixOnAir`.
+
+The area files say otherwise in places, and they need updating:
+- `docs/builders/mb2.md` and `docs/builders/mb1.md:16` name mb1 as DalbitWork's owner, and `mb1.md:111` has g3 editing
+  DalbitWork.
+- `docs/builders/mb4.md:46-47` lists `MixShowDeck`, `MixShowDeckFeed`, `MixBind`, `MixBound` and `MixOnAir` as g4's landing.
+
+| File | Change | Owner (ruling) | Edits it |
+|---|---|---|---|
+| `shared/MixLocal.luau` (new) and `shared/tests/mix_local.luau` (new) | the local layer and its tests | g2 | g2 |
+| `shared/MixState.luau`, `shared/tests/mix_state.luau` | `seq` on every MixDecks verb; read first for the echo | g2 | g2 |
+| `shared/MixNames.luau`, `shared/tests/mix_names.luau` | `Field.Seq`, `Attr.ack`, `Attr.parked`, `Encoding.NoSeq`, the shared control key | g2 | g2 |
+| `shared/MixConfig.luau` | `Press.LocalHoldSeconds` removed | g2 | g2 |
+| `shared/MixPanelInputRules.luau`, `shared/tests/mix_panel_input.luau` | Hold removed | g2 | g2 |
+| `shared/DeckMath.luau`, `shared/tests/deck_math.luau` | `syncTempo` | g2 | g2 |
+| `shared/MixJudge.luau`, `shared/tests/mix_judge.luau` | `levelsAt` with the unanalysed level | g2 | g2 |
+| `shared/MixShowDeckFeed.luau`, `shared/MixShowDeck.luau`, their tests | `seed` and its state entry | g2 (mb4.md:46 lists them as g4's landing) | g2, specified with g4 |
+| `client/MixEngine.luau` | the instance, the API, the deferred apply on the merged state | g2 | g2 |
+| `client/MixPanel.client.luau`, `client/MixPanelInput.luau`, `client/MixPanelView.luau` | read the merged state; press, set and stamp through MixEngine | g2 | g2 |
+| `client/MixWave.luau`, `client/MixAudio.client.luau`, `client/MixBound.luau` | unchanged | g2 | none |
+| `client/MixOnAir.luau` | the DJ's local show deck; the track and LOAD prepare from the merged state | g4 (mb4.md:47) | g4's implementer |
+| `server/MixDecksRequests.luau`, `server/MixDecksCore.luau`, `server/MixDecks.luau`, `server/MixDecksEnv.luau`, `server/MixDecksTypes.luau`, `server/tests/mix_decks.luau` | the echo, the per-control limit, the sample after a press, `unpublish` | g2 | g2 |
+| `server/MixVenue.luau`, `shared/MixVenues.luau` | unchanged | g4 | none |
+| `client/DecksCheer.luau`, `studio/services/ReplicatedStorage/DalbitWork/DeckRules.luau` | unchanged under the HYPE rule as read; `DecksCheer` changes only if g2 answers yes to the open question in section 1 | g2 (ruling; mb1.md:16 names mb1) | g2 if changed |
+| `client/HallPulse.client.luau`, `shared/HallPulseRules.luau` | unchanged by this contract | g2 | none |
+| `docs/detail-notes/61/dj-workflow.md` section 3 "Press latency", last bullet | the 0.5 s hold becomes the echo rule | g2 | g2 |
+
+**Overlap with gust-sky:**
+- gust-sky's frame branches `gust-sky-66-frame` and `gust-sky-66-frame-c` edit `shared/HallPulseRules.luau`, its test,
+  `client/HallPulse.client.luau` and `studio/services/ServerScriptService/DalbitWork/FrontJobs.luau`. `gust-sky-66-frame-b`
+  and `-d` touch none of these files.
+- This contract edits none of the four. It overlaps only if the question below is answered yes.
+- **Question for g2:** item 193.5 decides the show deck's lights only. The hall's lights (`HallPulse`) read the published
+  `HallMix`. Should they read `MixEngine.state` on the DJ's client? A yes edits `client/HallPulse.client.luau` and overlaps
+  gust-sky's frame branches.
+
+Stale 0.5 s sources for g2 to bring to the echo rule with the implementation:
+- `MixConfig.Press.LocalHoldSeconds` and its uses (`MixPanelInputRules`, `MixPanelInput`'s header);
+- `docs/detail-notes/61/dj-workflow.md` section 3 "Press latency";
+- brief 61 item 193.2 (`docs/prompts/61-monetization.md`), which quotes that design. A brief records the user's words, so it
+  gets the director's note, not a rewrite.
+
+### 6. Offline tests: each local apply needs no server reply
+
+These are `luau` suites under `shared/tests/` and `server/tests/`, with fakes as today. Each one proves its point without any
+published change after the press.
+
+- **`mix_local.luau` (new), every control in the table applies with no reply.** Each case presses or sets once over a
+  published state that then stays the same. It checks `merge` and `MixAudioRules.targets(merge(...))`, the targets the engine
+  plays:
+  - PLAY: playing, the target's position runs from `at`;
+  - PAUSE: stopped at the position at `at`;
+  - CUE on a paused deck sets the cue; CUE on a playing deck returns and stops; CueHold previews; CueRelease returns;
+  - HotCueSet, HotCueJump and HotCueClear (clear only on a paused deck);
+  - SYNC: the other deck's tempo through `DeckMath.syncTempo`; with no tempo, the local `SyncRefusedAt`;
+  - the tempo fader and a fine step: the target's speed and pitch;
+  - NudgeUp, NudgeDown, NudgeRelease, and the release at `nudgeEndsAt` with no press;
+  - Loop4, Loop8 and LoopExit: the position wraps inside the loop's beats;
+  - LOW, MID, HIGH and FILTER on each channel: the target's EQ dB and filter pass;
+  - each channel fader: the target's fader;
+  - the crossfader: each deck's `crossGain`;
+  - LOAD: on an inaudible deck, the track loaded at `at`; on an audible deck, the local LOAD AGAIN is armed and the same
+    track's second press inside `Load.ReplaceSeconds` loads it;
+  - HYPE: `hypedAt` set, no state changed.
+- **Two quick presses inside one round trip both act.** With no published change between them, the verb functions read the
+  merged deck:
+  - PLAY then PAUSE: `playVerb` gives Pause on the second;
+  - two fine tempo steps: two steps of `Tempo.TouchStep`;
+  - a pad set then a press of the same pad: `padVerb` gives HotCueJump;
+  - LOOP 4 then LOOP 4 again: LoopExit, so the loop is gone.
+- **The echo:**
+  - an echo at or past a press drops it and the merge is the published state;
+  - an echo below a later press keeps that press;
+  - a refused press (the echo with no state change) rolls back to the published state;
+  - a continuous value at or above `Parked` survives an echo past it, and goes when `Parked` passes;
+  - an unsent value survives any echo;
+  - `reset` drops everything;
+  - replaying a kept continuous value over a published state that already holds it changes nothing.
+- **Reconcile:** the server's own `Requests` path, given the stamped request (fakes as in `server/tests/mix_decks.luau`),
+  publishes a state whose deck equals the local merge's at the same server time, for every transport verb. When the server
+  uses its receipt time (a press over `Press.WindowSeconds` old), the merge after the echo is the published state.
+- **The mirrored refusals:**
+  - each is refused locally and sends nothing: an empty deck, a deck not owned, NEXT DJ, the cap (`now >= capEndsAt`), HYPE at
+    a venue without hype, the ninth transport press inside a second, a second LOAD inside `Load.GapSeconds`, and DeckMath's
+    own (CueHold while playing, HotCueJump on an empty pad);
+  - CueRelease and NudgeRelease of a held CUE or nudge are never refused by the count.
+- **`mix_state.luau`:** `seq` required on every MixDecks verb (a whole number from 1); the line's verbs carry none; a refused
+  shape still yields its `seq` for the echo.
+- **`mix_decks.luau` (server):**
+  - an accepted press publishes the state and `Ack_<userId>` in one `publish` call;
+  - each refusal exit in `run` (`:294-336`) and a parse refusal with a readable `seq` publishes `Ack` alone;
+  - a parked continuous value sets `Parked`, and the drain clears it;
+  - two controls in one frame both apply at once, with no drain (the per-control limit);
+  - an accepted press calls `sampled` before the next tick;
+  - `forget` unpublishes both attributes.
+- **`mix_show_deck_feed.luau` and `mix_show_deck.luau`:**
+  - a feed seeded from a published switch keeps it, Showing or Pending, exactly as the server's would;
+  - a PAUSE of the lit deck in the merged state switches at once (Lost);
+  - a sample between ticks changes nothing a tick wouldn't.
+- **`deck_math.luau` and `mix_judge.luau`:** `syncTempo` and `levelsAt` give the server's own values (the cases the server's
+  suites cover today, moved).
+- **What only the two-client Play measures** (E6, and the HALL DJ's):
+  - the DJ's own response with no server delay;
+  - listeners within the sync rule;
+  - one server frame's attributes arriving in one client frame;
+  - the shared `MixEngine` instance.
