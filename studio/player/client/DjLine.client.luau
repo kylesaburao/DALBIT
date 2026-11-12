@@ -128,10 +128,9 @@ LineWhenChild(ReplicatedStorage, MixNames.Remote.Parent, scope, function(folder)
 	end)
 end)
 
--- the role's prices as the panel words them: MOON for the unlock, the pass's Robux while it can be bought (it has an Id)
--- the role's prices as the panel words them (MOON for the unlock, the pass's Robux while it can be bought: it has an Id),
--- and the MOON balance around the price from the profile's State as the MOON panel reads it (ProfileState, the one
--- listener; nil until a State arrives)
+-- the role's prices as the panel words them (MOON for the unlock, the pass's Robux while it can be bought: it has an Id
+-- and the player's policy allows Robux purchases, ProfileState.canBuy; else no DJ PASS) and the MOON balance around the
+-- price from the profile's State as the MOON panel reads it (ProfileState, the one listener; nil until a State arrives)
 local function unlockWords(): MixLinePanel.Unlock
 	local lock, pass = Kit.Profile.RoleLocks[DJ_LOCK], Kit.Store.Passes[DJ_LOCK]
 	local view = ProfileState.view()
@@ -139,7 +138,7 @@ local function unlockWords(): MixLinePanel.Unlock
 	local T = Kit.MoonPanel
 	return {
 		price = MoonRules.price(lock.Moon, T),
-		pass = if pass.Id ~= nil then MoonRules.robux(pass.Robux, T) else nil,
+		pass = if pass.Id ~= nil and ProfileState.canBuy() then MoonRules.robux(pass.Robux, T) else nil,
 		passName = pass.Name,
 		balanceLabel = T.ButtonText,
 		now = if b.now ~= nil then MoonRules.number(b.now, T.Thousands) else nil,
@@ -461,7 +460,7 @@ local function watch(target: Instance, names: { [string]: string })
 end
 watch(player, MixLineNames.Mine)
 watch(player, MixLineNames.PanelMine)
-scope:add(ProfileState.changed:Connect(schedule)) -- the balance on the UNLOCK confirm
+scope:add(ProfileState.changed:Connect(schedule)) -- the balance on the UNLOCK confirm and the DJ PASS offer (canBuy)
 LineWhenChild(ReplicatedStorage, MixLineNames.State.Name, scope, function(found)
 	config = found
 	watch(found, MixLineNames.Strip)
