@@ -33,10 +33,10 @@ before delivery (brief 64 item 26).
 1. **towerfix2: LIVE** in MOONLIGHT from main f88c36a12 (all six Seoul sections, 0 unlocked; Workspace 411,045 parts).
 2. **b4-62-retire: LANDED** at b9b99b6c6 (148 Python Seoul suite files gone). seoul_room green at e74203cda (item 29).
    Next MOONLIGHT turn: gameplay's g4 HANMADANG DJ build, then b6's.
-3. **b6-64-turn READY** at 2fc309944 (2026-11-12 00:00): 73,214 parts in 2,033 elements; towers --check 0 blocking;
-   --check-new ALL PASS; landing rows equal f88c36a12 row for row; b3's numerics 84d3dfd02 merged (SeoulShowPlan
-   byte-identical). Expected diff tools/rs/seoul-facades/out/expected-Towers.json: swap, 2,033 added.
-4. **Next:** b6's one land.sh, then the hold and one moonlight-writer turn (Towers only). Play is free.
+3. **The Rust towers LANDED** on main at 95931259d (2026-11-12; squash b6-64-land of b6-64-turn 2fc309944): 73,214 parts
+   in 2,033 elements, 155 suites, check.sh and gate pass; dark NEEDLE chamfer lines accepted (item 29).
+4. **Now:** b6's moonlight-writer turn (Towers only, expected-Towers.json: swap, 2,033 added), then one Play by a new
+   playtest subagent.
 - **Paused until that turn:** D1a, the deploy driver (unless b6 says the turn needs it), b4's guards except tgt and
   Columns (gameplay's 271-suite cost), b5's Production and Stadium packages. No additions: questions keep today's build.
 - **The decider:** G2 and G3b. The turn can't ship without them (no lobbies, tower lifts off), so they are the path.
