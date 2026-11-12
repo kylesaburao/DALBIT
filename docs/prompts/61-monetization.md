@@ -993,3 +993,15 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     states; every screen board draws instances of it, never its own variant. The code has one client module per
     component with a typed API, and screens only compose them (`docs/ops/rules.md` "Code quality"). A screen that needs
     something new adds a component or a variant to the hierarchy first.
+177. **Consistent buttons, fixed panels, real hierarchy** (the user, 2026-11-11):
+    1. Every button has one height, 44 px; the main button stands out by its solid fill, not its size ("One height").
+       This replaces item 112's taller PRIMARY.
+    2. A panel keeps one height in every state, its tallest; quiet states keep the room at the bottom ("One fixed
+       height").
+    3. Paired choices (YES / NO, STAY / LEAVE) are two equal halves side by side that together fill the stack's width
+       ("Halves side by side").
+    4. On the redrawn item pane: "everything is literally crammed together and there is no visual hiearchy. ALL UI must
+       follow UI design principles for user interfaces." Every board and screen is graded on hierarchy and spacing
+       first: the item name, then the price, then the actions, then the meta, told apart by size, weight and alpha;
+       groups separated by more room than their insides (ui-loop "spacing on one scale"); nothing crammed. A board that
+       fails either is blocking, whatever its other grades.
