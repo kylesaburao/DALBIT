@@ -51,10 +51,14 @@ fn module(sink: &Sink<'_>) -> BTreeMap<u32, f64> {
         let (a, b) = (&pair[0], &pair[1]);
         let step = a.local(b.centre)[1];
         let alike = (a.size[0] - b.size[0]).abs() <= EPS && (a.size[1] - b.size[1]).abs() <= EPS;
-        if level(a) && level(b) && follows(a, b) && alike && step > EPS {
-            if let Some(slot) = a.slot(inputs.map) {
-                steps.entry(slot.b).or_default().push(step);
-            }
+        if level(a)
+            && level(b)
+            && follows(a, b)
+            && alike
+            && step > EPS
+            && let Some(slot) = a.slot(inputs.map)
+        {
+            steps.entry(slot.b).or_default().push(step);
         }
     }
     steps
@@ -88,7 +92,7 @@ pub fn transoms(sink: &mut Sink<'_>) {
     }
     let pitches = module(sink);
     let loggias = by_helper(inputs.t, Helper::Loggia);
-    for frame in mullions.chunks_exact(PER_FRAME) {
+    for frame in mullions.as_chunks::<PER_FRAME>().0 {
         let (first, mid) = (&frame[0], &frame[PER_FRAME / 2]);
         if !mid.upright() || !frame.windows(2).all(|p| follows(&p[0], &p[1])) {
             continue;
