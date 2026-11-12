@@ -1,9 +1,9 @@
 --!strict
 -- Offline test of who steps back at a handover (DalbitMix/MixLineApply.luau through MixLine, brief 61 item 167): before the incoming
 -- DJ is stood at DJ_SPOT, the outgoing DJ steps to the booth's rear (MixLineSpot.Side.Rear) and an outgoing back to back guest to
--- the rear of their deck's side (RearLeft for deck A, RearRight for deck B), so two players never share the spot. Over the real
--- rules and MixConfig with stub decks, a stub shift book and a stub clock. Each test names the failure it catches. Run from the
--- repo root:
+-- the rear on the side of the deck not on air (RearLeft for deck A, RearRight for deck B), so two players never share the spot.
+-- Over the real rules and MixConfig with stub decks, a stub shift book and a stub clock. Each test names the failure it catches.
+-- Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitMix/tests/mix_line_rear.luau
 -- It prints one line per test and the totals; it exits with an error when a test fails.
 local MixConfig = require("../../../ReplicatedStorage/DalbitMix/MixConfig")
@@ -186,7 +186,7 @@ test(
 )
 
 test(
-	"an outgoing guest on deck B steps to the rear of the right side, after the DJ and before the incoming DJ",
+	"with deck A on air an outgoing guest steps to the rear of deck B's side, after the DJ and before the incoming DJ",
 	function()
 		local rig = newRig()
 		rig.onAir.deck = Deck.A
@@ -206,7 +206,7 @@ test(
 	end
 )
 
-test("an outgoing guest on deck A steps to the rear of the left side", function()
+test("with deck B on air an outgoing guest steps to the rear of deck A's side", function()
 	local rig = newRig()
 	rig.onAir.deck = Deck.B
 	take(rig, DJ)
@@ -222,6 +222,27 @@ test("an outgoing guest on deck A steps to the rear of the left side", function(
 		"placements were " .. table.concat(got, " ")
 	)
 end)
+
+test(
+	"a guest who joined on deck B's side steps to deck A's rear when deck B is on air at the handover (the side follows the air)",
+	function()
+		local rig = newRig()
+		rig.onAir.deck = Deck.A
+		take(rig, DJ)
+		rig.line.setInHall(GUEST, true)
+		rig.line.invite(DJ, GUEST)
+		rig.line.accept(GUEST)
+		expect(rig.placed[#rig.placed] == placement(GUEST, Side.Right), "the guest did not stand on deck B's side")
+		playOut(rig, Deck.B)
+		local from = #rig.placed + 1
+		rig.line.takeDecks(NEXT)
+		local got = since(rig, from)
+		expect(
+			same(got, { placement(DJ, Side.Rear), placement(GUEST, Side.RearLeft), placement(NEXT, Side.Spot) }),
+			"placements were " .. table.concat(got, " ")
+		)
+	end
+)
 
 test("a first take steps nobody back (a DJ with nobody to hand over to was moved)", function()
 	local rig = newRig()

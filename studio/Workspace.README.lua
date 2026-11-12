@@ -8872,8 +8872,9 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               the outgoing DJ first steps MixConfig.Handover.RearStuds back
               from DJ_SPOT, away from DJ_FRONT, off the plinth to the booth's
               rear before the south glass (MixLineSpot.Side.Rear), and an
-              outgoing guest as far back on their deck's side (RearLeft,
-              RearRight), then the incoming DJ stands on DJ_SPOT; nobody shares
+              outgoing guest as far back on the side of the deck not on air
+              (RearLeft for A, RearRight for B), then the incoming DJ stands on
+              DJ_SPOT; nobody shares
               the spot, and the outgoing pair keep the read-only panel until
               their song ends. When the house
               holds the decks after a turn and nobody is on them, called or

@@ -56,6 +56,7 @@ local MixLinePrompt = require("./MixLinePrompt")
 local MixLinePay = require("./MixLinePay")
 local MixLinePublish = require("./MixLinePublish")
 local MixLineStand = require("./MixLineStand")
+local MixLineTypes = require("./MixLineTypes")
 local MixPresence = require("./MixPresence")
 
 type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
@@ -123,8 +124,8 @@ local spot = Kit.world(Plan.DJ_SPOT[1], Plan.DJ_SPOT[2], Plan.Z_MAIN)
 -- a player who takes the decks stands at DJ_SPOT facing the decks, a back to back guest beside it, and at a handover the outgoing
 -- pair steps back to the booth's rear (MixLineSpot.stand, MixLineStand)
 local standAt = MixLineStand.new(Kit.world, Kit.Lifts.PlayerAttribute, say)
-local standOffsets: MixLineSpot.Offsets = { side = MixConfig.B2b.GuestOffsetStuds, rear = MixConfig.Handover.RearStuds }
-local function place(id: number, side: MixLineSpot.SideName)
+local standOffsets = { side = MixConfig.B2b.GuestOffsetStuds, rear = MixConfig.Handover.RearStuds }
+local place: MixLineTypes.Place = function(id, side)
 	local player = playerOf(id)
 	if player ~= nil then
 		standAt(player, MixLineSpot.stand(Plan, side, standOffsets))
