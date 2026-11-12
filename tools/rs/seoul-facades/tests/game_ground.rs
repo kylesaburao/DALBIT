@@ -36,9 +36,6 @@ const LOWER: [&str; 2] = ["Lifts", "LOWER"];
 const LEG_STOREYS: [u32; 6] = [139, 147, 155, 163, 171, 179];
 /// The lift rows' path root.
 const PATH_ROOT: &str = "Workspace.DalbitSeoul.Towers";
-/// The hall's element block and the heads' face (`towers.<tower>.lobby.1.4.0`).
-const HALL: u32 = 1;
-const HEADS: u32 = 4;
 
 /// The checkout's root.
 fn repo() -> std::path::PathBuf {
@@ -273,22 +270,23 @@ fn in_opening(p: Vec2, at: &[Vec2; 2]) -> bool {
     (0.0..=1.0).contains(&t)
 }
 
-/// Every intrusion the ground level leaves: GUST's and NEEDLE's below-street heads (Below's landing, today's
-/// `Lobby.Heads`) across the study's junction-bay glass, recorded for the director (b6's call 2), and the rows through a
-/// recorded opening, which the opening's owner cuts. Nothing else enters a study solid.
+/// Nothing the ground level builds enters a study solid but a leg stop's threshold through its face's glass, in the
+/// recorded opening the glass's owner cuts (the doorway's floor, which a cut would leave a slot in): the below-street
+/// heads stop at the junction-bay glass and the thresholds at the study's floors and frames (the director's ruling D).
 #[test]
-fn nothing_enters_a_study_solid_but_the_recorded_ones() {
+fn nothing_enters_a_study_solid_but_the_doorways_glass() {
     for tower in TowerKey::ALL {
-        let g = ground(tower);
-        let heads = ElementId::new(tower, ElementKind::Lobby, HALL, HEADS, 0);
-        let head_tags: Vec<PieceTag> = g
-            .out
-            .rows
-            .get(&heads)
-            .into_iter()
-            .flatten()
-            .map(|r| r.part.tag)
-            .collect();
+        let (b, g) = &towers()[&tower];
+        let glass: Vec<PieceTag> =
+            b.t.prims
+                .iter()
+                .filter_map(|p| match p {
+                    Prim::Prism {
+                        glass: Some(_), tag, ..
+                    } => Some(*tag),
+                    _ => None,
+                })
+                .collect();
         let openings: Vec<[Vec2; 2]> = g
             .changes
             .iter()
@@ -297,19 +295,19 @@ fn nothing_enters_a_study_solid_but_the_recorded_ones() {
                 _ => None,
             })
             .collect();
-        let through = |tag: &PieceTag| {
+        let in_doorway = |row: &PieceTag| {
             g.out
                 .rows
                 .values()
                 .flatten()
-                .filter(|r| r.part.tag == *tag)
-                .any(|r| openings.iter().any(|o| in_opening(r.part.centre.plan(), o)))
+                .filter(|r| r.part.tag == *row)
+                .all(|r| openings.iter().any(|o| in_opening(r.part.centre.plan(), o)))
         };
         let hits: Vec<_> = g
             .changes
             .iter()
             .filter(|c| match c {
-                StudyChange::Intrusion { row, .. } => !head_tags.contains(row) && !through(row),
+                StudyChange::Intrusion { study, row, .. } => !(glass.contains(study) && in_doorway(row)),
                 _ => false,
             })
             .collect();

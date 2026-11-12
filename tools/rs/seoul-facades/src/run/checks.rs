@@ -11,6 +11,9 @@
 //! - `towers.lift-paths`: every `Lifts` row's path (the ground level's stops and the park's `SkyFloor`) against the
 //!   model paths the pages write.
 //!
+//! - `towers.ground-intrusion`: the ground level's rows that enter a study solid (G3's intrusion test), one line per
+//!   ground element and study element.
+//!
 //! The checks no run input feeds are listed in [`NOT_RUN`], each with what it lacks.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -28,7 +31,10 @@ use seoul_towers::drum_line::outer_line;
 
 use crate::checks::envelope::{RoofSeat, clear_stadium_envelope};
 use crate::checks::lift_paths::{LiftStop, lift_paths};
-use crate::checks::{Rows, Values, coplanar::coplanar, junction::junction_roofed, row_solid, study_map::study_map};
+use crate::checks::{
+    Rows, Values, check_id, coplanar::coplanar, element, junction::junction_roofed, row_solid, study_map::study_map,
+    tower_element,
+};
 use crate::game::elements::models::{PATH_ROOT, PATH_SEP};
 
 use crate::game::ground::check::is_junction_glow;
@@ -38,6 +44,7 @@ use crate::lower::{MapReport, PartRow, Placement};
 use crate::names::{ElementId, check};
 use crate::run::error::{Result, RunError};
 use crate::run::lifts::LiftFact;
+use crate::run::tower::Intrusion;
 use crate::study::{Prim, Tower};
 
 /// The folder of the committed peer pages the keep-outs are reserved from.
@@ -84,6 +91,8 @@ pub struct TowerCheck<'a> {
     pub report: MapReport,
     /// Its lift stops' `Lifts` rows.
     pub lifts: Vec<LiftFact>,
+    /// The ground level's rows that enter a study solid.
+    pub intrusions: Vec<Intrusion>,
 }
 
 /// Every outcome of the checks the run feeds (module doc), over `towers` and the written `elements`.
@@ -137,6 +146,37 @@ pub fn outcomes(
         })
         .collect();
     out.extend(lift_paths(&stops, &model_paths(elements)?)?);
+    out.extend(ground_intrusions(towers)?);
+    Ok(out)
+}
+
+/// `towers.ground-intrusion`: one line per ground element and study element a row of the one enters the other by (its
+/// rows and the deepest), and a passing line per tower with none, so an accepted pair is named exactly.
+fn ground_intrusions(towers: &[TowerCheck<'_>]) -> Result<Vec<Outcome>> {
+    let id = check_id(check::GROUND_INTRUSION)?;
+    let mut out = Vec::new();
+    for t in towers {
+        let mut pairs: BTreeMap<(ElementId, ElementId), (usize, f64)> = BTreeMap::new();
+        for i in &t.intrusions {
+            let e = pairs.entry((i.element, i.study_element)).or_insert((0, 0.0));
+            e.0 += 1;
+            e.1 = e.1.max(i.depth);
+        }
+        if pairs.is_empty() {
+            let message = "no ground-level row enters a study solid";
+            out.push(Outcome::new(id.clone(), tower_element(t.tower)?, true, message)?);
+        }
+        for ((row, study), (count, depth)) in pairs {
+            let message = format!("{count} rows enter the study piece, the deepest by {depth:.3}");
+            out.push(Outcome::between(
+                id.clone(),
+                element(&row)?,
+                element(&study)?,
+                false,
+                &message,
+            )?);
+        }
+    }
     Ok(out)
 }
 

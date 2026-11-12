@@ -107,13 +107,15 @@ pub struct Stage2<'a> {
 }
 
 /// A ground-level row entering a study solid deeper than the ground level's tolerance (G3's recorded intrusions,
-/// [`StudyChange::Intrusion`]), with the row's element.
+/// [`StudyChange::Intrusion`]), with the row's element and the study piece's.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Intrusion {
     /// The ground level's element holding the row.
     pub element: ElementId,
     /// The study piece entered.
     pub study: PieceTag,
+    /// The study piece's element.
+    pub study_element: ElementId,
     /// The row.
     pub row: PieceTag,
     /// How deep.
@@ -163,7 +165,7 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
     out.merge(inputs.interface.clone());
     let mut hooks: BTreeMap<ElementId, Vec<Hook>> = BTreeMap::new();
     let went = merge_ground(&ground, &mut out, &mut hooks)?;
-    let intrusions = intrusions(&ground, &went)?;
+    let intrusions = intrusions(&ground, &went, &|tag| map.element_of(tag))?;
     let mut lifts = Vec::new();
     for r in &ground.lifts {
         let names = StopNames {
@@ -239,8 +241,12 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
 }
 
 /// The ground level's recorded intrusions, each with the element holding its row (as [`merge_ground`] placed it,
-/// `went`).
-fn intrusions(ground: &Ground, went: &BTreeMap<ElementId, ElementId>) -> Result<Vec<Intrusion>> {
+/// `went`) and its study piece's (`element_of`).
+fn intrusions(
+    ground: &Ground,
+    went: &BTreeMap<ElementId, ElementId>,
+    element_of: &dyn Fn(&PieceTag) -> ElementId,
+) -> Result<Vec<Intrusion>> {
     let mut out = Vec::new();
     for change in &ground.changes {
         let StudyChange::Intrusion { study, row, depth } = change else {
@@ -256,6 +262,7 @@ fn intrusions(ground: &Ground, went: &BTreeMap<ElementId, ElementId>) -> Result<
         out.push(Intrusion {
             element,
             study: *study,
+            study_element: element_of(study),
             row: *row,
             depth: *depth,
         });

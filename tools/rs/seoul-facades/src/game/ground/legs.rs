@@ -6,13 +6,14 @@
 //! out in the face's frame (along it `u`, out from it `d`): the house lift lobby on a wall across plan x (G5's rule),
 //! its mouth facing the face, set back so all of it stands behind the face's glass ([`set_back`]); round it a floor (at
 //! the park the study's own), a ceiling over the portal's head and the lobby's, and a wall outside each side but the
-//! front, which is open. A threshold level with the stop's floor runs from the shell's front through the face (an opening recorded for
-//! the face's owner) out onto the terrace's deck, or at the park onto the park's nearest walk ([`crate::game::park`]'s
-//! walk surfaces, read, not changed).
+//! front, which is open. A threshold level with the stop's floor runs from the shell's front through the face (an
+//! opening recorded for the face's owner) out onto the terrace's deck, or at the park onto the park's nearest walk
+//! ([`crate::game::park`]'s walk surfaces, read, not changed), where no study piece holds that level already.
 
 use geom::{Vec2, Vec3};
 use seoul_core::facts::tower_key::TowerKey;
 
+use super::check::{RISER, StudySolid, study_solids};
 use super::geo::{self, plan, plan2, slab, upright};
 use super::hall::AISLE;
 use super::stops::{self, F_LIFT, F_SHELL, Stop, StopVolume};
@@ -21,10 +22,12 @@ use crate::Result;
 use crate::game::park::pieces::ParkBox;
 use crate::game::park::{WALK_SITES, park_boxes};
 use crate::lower::LowerError;
-use crate::lower::limits::PANEL_DEPTH;
+use crate::lower::limits::{COINCIDENT, MIN_THICKNESS, PANEL_DEPTH};
+use crate::lower::section::hull;
 use crate::names::{ElementId, ElementKind, Helper, Mat};
 use crate::study::park::PY;
 use crate::study::poly::{Edge, EdgeTag, fpt};
+use crate::study::{PieceTag, Prim};
 
 /// The legs' inner faces (html lines 803 and 804, `clipX(Bp, -/+162.5)`), their length (`Bp`'s depth, html line 799),
 /// and each leg's first terrace over the legs' foot (`ty`, 150 and 255) at 1,700.
@@ -318,8 +321,10 @@ fn park_walk(ctx: &Ctx, walks: &[ParkBox], frame: &FaceFrame, span: [f64; 2], z:
 
 /// The threshold across the opening `span`, level with the stop's floor at `z`, as deep as the lobby's floor: on a
 /// terrace from the shell's front `d[0]` behind the face out to the face, then on the terrace's slab to the deck's
-/// start; at the park (where the study's floor runs to the face) from the face out to `d[1]` on the park's walk. It
-/// crosses the face's glass and the portal where the opening (recorded) takes them out.
+/// start; at the park from the face out to `d[1]` on the park's walk. It fills only what no study piece already holds
+/// ([`open_floor`]): it stops at the study's floors, slabs and frames that reach its level, and stands on those under
+/// it. The face's glass is the one piece it runs through: the doorway's floor, under the opening the glass's owner
+/// cuts (recorded), which a cut threshold would leave a slot in.
 #[allow(clippy::too_many_arguments)]
 fn threshold(
     ctx: &Ctx,
@@ -339,13 +344,133 @@ fn threshold(
     } else {
         vec![([-d[0], 0.0], floor), ([0.0, DECK[0] / HALF], slab_top)]
     };
+    let solids = study_solids(ctx.study, ctx.place);
+    let glass = glass_tags(ctx);
     for (dd, z0) in parts {
         let tag = acc.tag(Helper::Inline, SITE_PORTAL);
-        for row in slab(&frame.rect(span, dd), z0, z, &stone, tag)? {
-            acc.push(id, row, SOLID, None);
+        let (pieces, met) = open_floor(frame.rect(span, dd), [z0, z], &solids, &glass);
+        for (piece, foot) in pieces {
+            for row in slab(&piece, foot, z, &stone, tag)? {
+                acc.push(id, row, SOLID, None);
+            }
         }
+        acc.g.floors.extend(met.floors);
+        acc.g.walls.extend(met.walls);
     }
     Ok(())
+}
+
+/// The tags of the tower's glass: its glass prisms (their faces the lowering's glass panels).
+fn glass_tags(ctx: &Ctx) -> Vec<PieceTag> {
+    ctx.study
+        .prims
+        .iter()
+        .filter_map(|p| match p {
+            Prim::Prism {
+                glass: Some(_), tag, ..
+            } => Some(*tag),
+            _ => None,
+        })
+        .collect()
+}
+
+/// What a threshold's walk meets of the study where the threshold stops: its floors and the walls of what stands up
+/// through it.
+#[derive(Default)]
+struct Met {
+    /// The study floors at the threshold's level.
+    floors: Vec<StudyFloor>,
+    /// The sides of the study solids standing up through it.
+    walls: Vec<StudyWall>,
+}
+
+/// The convex `poly` from `z[0]` to `z[1]` less what the study's solids (but the glass) hold there, as convex pieces each
+/// with its foot: a solid reaching the top (within [`MIN_THICKNESS`]) takes its plan footprint out, and within `poly`
+/// its top is the study floor the walk meets there (within a riser of the threshold's) or its sides are walls (a solid
+/// standing up through it); a lower one raises the piece's foot over it to its top.
+fn open_floor(poly: Vec<Vec2>, z: [f64; 2], solids: &[StudySolid], glass: &[PieceTag]) -> (Vec<(Vec<Vec2>, f64)>, Met) {
+    let (lo, hi) = box2(&poly);
+    let rect = geo::ccw(poly.clone());
+    let apart = |a: (Vec2, Vec2), b: (Vec2, Vec2)| a.0.x >= b.1.x || a.1.x <= b.0.x || a.0.y >= b.1.y || a.1.y <= b.0.y;
+    let mut pieces = vec![(poly, z[0])];
+    let mut met = Met::default();
+    for s in solids {
+        if glass.contains(&s.tag) || s.lo.z >= z[1] - COINCIDENT || s.hi.z <= z[0] + COINCIDENT {
+            continue;
+        }
+        let foot = geo::ccw(hull(&s.pts.iter().map(|p| p.plan()).collect::<Vec<_>>()));
+        // A footprint with no area (an upright panel seen edge on) holds no floor and splits nothing.
+        if foot.len() < 3 || geo::area(&foot) <= MIN_THICKNESS * MIN_THICKNESS || apart(box2(&foot), (lo, hi)) {
+            continue;
+        }
+        // A solid whose top is within a part's least thickness of the threshold's holds its level (a thinner piece over
+        // it couldn't be built).
+        let through = s.hi.z >= z[1] - MIN_THICKNESS;
+        if through {
+            let within = inside(&foot, &rect);
+            if within.len() >= 3 && geo::area(&within) > MIN_THICKNESS * MIN_THICKNESS {
+                if s.hi.z <= z[1] + RISER {
+                    met.floors.push(StudyFloor {
+                        poly: within,
+                        z: s.hi.z,
+                    });
+                } else {
+                    for i in 0..within.len() {
+                        met.walls.push(StudyWall {
+                            at: [within[i], within[(i + 1) % within.len()]],
+                            z: [s.lo.z, s.hi.z],
+                        });
+                    }
+                }
+            }
+        }
+        let fb = box2(&foot);
+        pieces = pieces
+            .into_iter()
+            .flat_map(|(p, foot_z)| {
+                if apart(fb, box2(&p)) || foot_z >= s.hi.z {
+                    return vec![(p, foot_z)];
+                }
+                let mut out: Vec<(Vec<Vec2>, f64)> =
+                    geo::subtract(&p, &foot).into_iter().map(|q| (q, foot_z)).collect();
+                if !through {
+                    let over = inside(&p, &foot);
+                    if over.len() >= 3 {
+                        out.push((over, s.hi.z));
+                    }
+                }
+                out
+            })
+            .collect();
+    }
+    (pieces, met)
+}
+
+/// The part of the convex `poly` inside the convex counter-clockwise `within`.
+fn inside(poly: &[Vec2], within: &[Vec2]) -> Vec<Vec2> {
+    let mut out = poly.to_vec();
+    for i in 0..within.len() {
+        let (a, b) = (within[i], within[(i + 1) % within.len()]);
+        // The outward normal of a counter-clockwise edge.
+        out = geo::clip(&out, a, Vec2::new(b.y - a.y, a.x - b.x));
+    }
+    out
+}
+
+/// A plan polygon's bounds.
+fn box2(p: &[Vec2]) -> (Vec2, Vec2) {
+    p.iter().fold(
+        (
+            Vec2::new(f64::INFINITY, f64::INFINITY),
+            Vec2::new(f64::NEG_INFINITY, f64::NEG_INFINITY),
+        ),
+        |(lo, hi), q| {
+            (
+                Vec2::new(lo.x.min(q.x), lo.y.min(q.y)),
+                Vec2::new(hi.x.max(q.x), hi.y.max(q.y)),
+            )
+        },
+    )
 }
 
 /// The shell: its floor (unless the study's, at the park), a ceiling over its head and a wall outside each side of the

@@ -40,11 +40,13 @@ const ROOF_BLOCKING_TO_WARNING: usize = 1;
 const ROOF_ADDED_BLOCKING: usize = 1;
 const ROOF_WARNING_TO_RETIRED: usize = 2;
 /// The Rust Towers checks (`docs/detail-notes/64/rust-facades.md` section 9), added blocking: clear-stadium-envelope,
-/// study-map, interface-parity, junction-roofed, lift-paths, coplanar, walks and guards.
-const TOWERS_ADDED_BLOCKING: usize = 8;
-/// The accepted exceptions: the director's ruling C on brief 64's Towers checks, `towers.clear-stadium-envelope`'s seven
-/// lines on today's landing pieces (item 27: NeckGlass and NeckRoof on every tower, NEEDLE's FinStub).
-const EXCEPTIONS: usize = 7;
+/// study-map, interface-parity, junction-roofed, lift-paths, coplanar, walks and guards, and ground-intrusion (the
+/// director's ruling D on brief 64's ground level).
+const TOWERS_ADDED_BLOCKING: usize = 9;
+/// The accepted exceptions, the director's rulings on brief 64's Towers checks: C, `towers.clear-stadium-envelope`'s
+/// seven lines on today's landing pieces (item 27: NeckGlass and NeckRoof on every tower, NEEDLE's FinStub); D,
+/// `towers.ground-intrusion`'s six leg-terrace thresholds through their face's glass in the doorway.
+const EXCEPTIONS: usize = 7 + 6;
 
 const EXPECTED_BLOCKING: usize = REVIEW_BLOCKING + RETIRE_TO_BLOCKING + WARNING_TO_BLOCKING - BLOCKING_TO_WARNING
     + ADDED_BLOCKING

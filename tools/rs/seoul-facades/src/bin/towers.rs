@@ -11,9 +11,8 @@
 //! - `--check` makes the pages (`studio/context/SeoulPlanTowers*.luau`, an earlier page this run doesn't need as an
 //!   empty table) and the facts (`tools/rs/seoul-facades/facts/towers.json`), compares each with the file on disk and
 //!   exits 1 when any differs; it runs the Towers checks on every tower's stage 2 built afresh (`run::checks`), prints
-//!   every check line (`PASS`, `FAIL`, `WARN`), the ground level's recorded intrusions (`FAIL ground-intrusion`,
-//!   outside the tier table), each check it doesn't run (`NOT RUN`) or runs in part (`PARTIAL`) and the summary, and
-//!   exits 4 on a blocking `FAIL`;
+//!   every check line (`PASS`, `FAIL`, `WARN`, `EXCEPTED`), each check it doesn't run (`NOT RUN`) or runs in part
+//!   (`PARTIAL`) and the summary, and exits 4 on a blocking `FAIL`;
 //! - `--write` writes the files that differ;
 //! - `--element <id>` runs the element's tower's stage 2 whatever the cache holds and prints the element's line;
 //! - `--diff <ref>` prints the per-tower diff report against the committed Towers pages at `<ref>`, and writes the
@@ -158,12 +157,6 @@ fn go(args: &Args) -> Result<u8, RunError> {
         let report = checks_report(&table, out.checks.clone())?;
         for line in report.lines() {
             println!("{line}");
-        }
-        for i in &out.intrusions {
-            println!(
-                "towers: FAIL ground-intrusion {}: row {} {}.{} enters study {} {}.{} by {:.3}",
-                i.element, i.row.builder, i.row.site, i.row.call, i.study.builder, i.study.site, i.study.call, i.depth
-            );
         }
         for (id, why) in NOT_RUN {
             println!("towers: NOT RUN {id}: {why}");

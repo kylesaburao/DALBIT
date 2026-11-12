@@ -20,6 +20,8 @@ pub mod check {
     pub const GUARDS: &str = "towers.guards";
     /// No two parts' faces coplanar and overlapping.
     pub const COPLANAR: &str = "towers.coplanar";
+    /// No ground-level row enters a study solid.
+    pub const GROUND_INTRUSION: &str = "towers.ground-intrusion";
     /// The place's part cap (an existing check, run with the new count).
     pub const PLACE_PART_CAP: &str = "core.place_part_cap";
 }

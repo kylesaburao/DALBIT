@@ -124,8 +124,6 @@ pub struct RunOut {
     pub hooks: HookValues,
     /// The Towers checks' outcomes, when [`RunInputs::checks`] asks for them.
     pub checks: Vec<::checks::Outcome>,
-    /// The ground level's recorded intrusions, when [`RunInputs::checks`] asks for them.
-    pub intrusions: Vec<tower::Intrusion>,
     /// The tables the pages keep from the committed Towers page (`page::extras::KEPT`).
     pub kept: Vec<(String, luaupage::Value)>,
 }
@@ -153,7 +151,6 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
         floor: datum.derived().own_tower_floor,
         hooks,
         checks: Vec::new(),
-        intrusions: Vec::new(),
         kept: crate::page::extras::kept(&inputs.repo.join(checks::PEER_PAGES))?,
     };
     let places = places::read(&inputs.repo.join(checks::PEER_PAGES))?;
@@ -232,8 +229,8 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                             .collect(),
                         report: game.report.clone(),
                         lifts: game.lifts.clone(),
+                        intrusions: game.intrusions.clone(),
                     });
-                    out.intrusions.extend(game.intrusions.iter().cloned());
                 }
                 to_cache(cache, &fingerprint, game, &out.hooks)?
             }
