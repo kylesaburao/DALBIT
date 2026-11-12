@@ -354,7 +354,7 @@ user answered or a process rule (rules.md "No invented checks"); blocking unless
 - `towers.study-map`: every study piece is mapped (item 20: nothing simplified or dropped).
 - `towers.interface-parity`: the interface band's rows equal today's Python rows of those classes (call 1).
 - `towers.junction-roofed`: no point of the junction storey's footprint open to the sky (item 12).
-- `towers.lift-paths`: every `Lifts` path resolves to a LiftLobby in the pages.
+- `towers.lift-paths`: every `Lifts` path names a model the pages build.
 - `towers.walks` and `towers.guards`: the walks are continuous and every reachable edge over a drop has a guard (the
   clearance standard).
 - `towers.coplanar`: no two parts' faces coplanar and overlapping (the "No z-fighting" process rule), local through the
