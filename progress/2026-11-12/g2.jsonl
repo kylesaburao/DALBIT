@@ -105,3 +105,4 @@
 {"id":"g2:151","writer":"g2","seq":151,"t":"2026-11-12T03:26:50.701Z","task":"brief61:g2-hud1","kind":"step","stage":"bcmoon2","n":2,"total":4}
 {"id":"g2:152","writer":"g2","seq":152,"t":"2026-11-12T03:27:09.495Z","task":"brief61:g2-hud1","kind":"step","stage":"panelhud","n":3,"total":4}
 {"id":"g2:153","writer":"g2","seq":153,"t":"2026-11-12T03:27:11.406Z","task":"brief61:g2-cards169","kind":"step","stage":"suites","n":3,"total":5}
+{"id":"g2:154","writer":"g2","seq":154,"t":"2026-11-12T03:31:35.325Z","task":"brief61:g2-cards169","kind":"note","text":"commits 25b065446 ce5f69b0c 1eb525a0e e8cb808c8 on g2-bccards; HEAD suite rerun queued on the suite lock"}
