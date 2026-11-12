@@ -2,7 +2,7 @@
 //! picked suite, a suite picks reach, a suite nothing picks, and no suite, for both verdicts; and corrupt holds.
 
 use super::cases::{Case, HoldFile};
-use crate::consts::{KIT_ENTRY, RUN_LINE};
+use crate::consts::{KIT_ENTRY, KIT_SOURCE_FILE, RUN_LINE};
 
 /// A suite `--files` of its own test file picks directly.
 const PICKED: &str = "gates/tests/hold_test.py";
@@ -48,6 +48,11 @@ pub fn hold_cases() -> Vec<Case> {
             held(&[REACHED]),
         ),
         case("hold: lands", &["--files", PICKED_FILE], held(&[UNPICKED])),
+        case(
+            "hold: waits on the full suite",
+            &["--files", KIT_SOURCE_FILE],
+            held(&[UNPICKED]),
+        ),
         case(
             "hold: a process script lands on its smoke run",
             &["--files", PROCESS_FILE],
