@@ -38,13 +38,19 @@ const PASSING: Check = shell(
     &["sh", "-c", "cat README; cat ../job.log.status"],
     Slots::Fixed(0),
 );
+/// A hang guard, not a verdict: far beyond any load, so a wait that reaches it has hung.
+const HANG_GUARD: Duration = Duration::from_secs(600);
+/// How often a wait looks for its event.
+const POLL: Duration = Duration::from_millis(10);
+/// Holds its slots until the test writes `go` (with a hang guard of [`HANG_GUARD`]: 12000 looks 0.05 s apart, then a
+/// `hang` line and exit 1), so the test sees the slots held whatever the load.
 const HELD: Check = shell(
     "held",
     &[
         "sh",
         "-c",
-        "echo ready; i=0; while [ ! -f ../go ] && [ $i -lt 400 ]; do sleep 0.05; i=$((i+1)); done; \
-         echo held=$MOONLIGHT_LOCK_HELD",
+        "echo ready; i=0; while [ ! -f ../go ]; do [ $i -ge 12000 ] && { echo hang: no go file; exit 1; }; \
+         sleep 0.05; i=$((i+1)); done; echo held=$MOONLIGHT_LOCK_HELD",
     ],
     Slots::Fixed(2),
 );
@@ -238,7 +244,7 @@ fn held_slots_and_env_reach_the_child() {
     );
 }
 
-/// Waits (at most 10 s) for a job log under `root` holding the line `line`, and returns the log's path.
+/// Waits for a job log under `root` holding the line `line`, failing as a hang at [`HANG_GUARD`]; the log's path.
 fn wait_for_log_line(root: &Path, line: &str) -> std::path::PathBuf {
     let start = Instant::now();
     loop {
@@ -251,10 +257,10 @@ fn wait_for_log_line(root: &Path, line: &str) -> std::path::PathBuf {
             }
         }
         assert!(
-            start.elapsed() < Duration::from_secs(10),
-            "timed out waiting for {line}"
+            start.elapsed() < HANG_GUARD,
+            "hang: no {line} line within {HANG_GUARD:?}"
         );
-        thread::sleep(Duration::from_millis(10));
+        thread::sleep(POLL);
     }
 }
 
