@@ -31,6 +31,7 @@ local Players = game:GetService("Players")
 local WorkNames = require("../DalbitWork/WorkNames")
 local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
+local AmountRules = require("./AmountRules")
 local HudChips = require("./HudChips")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
@@ -192,8 +193,9 @@ local function lockRow(view: WorkView.View, row: WorkView.LockRow)
 		robux = function(n: number): string
 			return MoonRules.robux(n, Kit.MoonPanel)
 		end,
-		number = function(n: number): string
-			return MoonRules.number(n, Kit.MoonPanel.Thousands)
+		number = function(n: number): string -- a shortfall (NEED n MORE): a MOON amount, its figure alone in words
+			local figure = MoonRules.number(n, Kit.MoonPanel.Thousands)
+			return AmountRules.amount(figure, figure)
 		end,
 		confirm = Kit.MoonPanel.Confirm,
 		cancel = Kit.MoonPanel.Cancel,
@@ -316,7 +318,7 @@ task.spawn(function()
 	for key, lock in Kit.Profile.RoleLocks do
 		local passes = Kit.Store.Passes[key]
 		for _, w in { MoonRules.price(lock.Moon, Kit.MoonPanel), MoonRules.robux(passes.Robux, Kit.MoonPanel) } do
-			stateW = math.max(stateW, HudText.width(w, HudText.Size.Chip))
+			stateW = math.max(stateW, HudText.width(AmountRules.plain(w), HudText.Size.Chip))
 		end
 	end
 	local cell = MoonRules.chipWidth(wordW + T.ChipPaddingX + stateW, T) -- a word, a gap and a state, as wide as each

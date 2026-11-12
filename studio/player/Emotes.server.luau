@@ -29,12 +29,14 @@
 --   ReplicatedStorage.DalbitClub's ClubThrowNames), after ThrowRules' checks: a finite aim longer than
 --   ThrowConfig.MinAim, normalised, and no throw within ThrowConfig.Gap of the player's last; the club makes the throw;
 --   shows a JOIN ProximityPrompt (Kit.Emotes.PairPromptName on the picker's HumanoidRootPart, to players within PairRange)
---   while a player dances the pair offered. A player who triggers it within PairRange + PairSlack is set PairGap in front
---   of the picker, facing them (DanceSession.inReach and pairStand); both are told (Start) to begin on the server's
---   clock, the picker dancing the first half and the joiner the partner half. The player who moves
+--   while a player dances the pair offered. A living player who triggers it within PairRange + PairSlack is set PairGap
+--   in front of the picker, facing them (DanceSession.inReach and pairStand), by DalbitLifts' LiftBodies.place with the
+--   pair kept (freed first from whatever else holds them, a seat or a lift ride); both are told (Start) to begin on the
+--   server's clock, the picker dancing the first half and the joiner the partner half. The player who moves
 --   (Humanoid.MoveDirection times WalkSpeed over StopSpeed), whose client reports no dance, dies or leaves, ends their
 --   dance (told Stop when it was the server's call); the other is told (Solo) to carry on alone and offers the pair
---   again.
+--   again. A pair is the Dance hold LiftBodies.place frees a character from (LiftBodies.holdBy): a player with a
+--   partner, let go as a walk-off is.
 -- The food hand (brief 37 answers 22, 87, 88; EmoteFood, the pure rules): the wheel reports the emote it plays (Emote,
 -- Kit.Emotes.RemoteEmote: a wheel emote's key or default emote, from a living character, through the limiter's Emote act
 -- (ReportGap); nil when it ends), and DanceSession tells each dance's start and end (its dancing effect). While either
@@ -73,6 +75,8 @@ type HandT = typeof(require(ReplicatedStorage.DalbitFood.Hand))
 -- the shared limiter and its warning, required by their static paths (the server has the place's tree at start)
 local Limiter = require(ReplicatedStorage.DalbitShared.Limiter)
 local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
+-- the lifts' shared place step, by its static path
+local LiftBodies = require(ServerScriptService.DalbitLifts.LiftBodies)
 
 -- the club's folder (one name in ServerScriptService and ReplicatedStorage): ClubNames.Inst.DalbitClub, ClubNames
 -- required by its static path (ReplicatedStorage.DalbitClub.ClubNames; the server has the place's tree at start), nil
@@ -221,12 +225,12 @@ end
 local session: any -- DanceSession's Session, made below once its effects are defined
 local prompts: { [Player]: ProximityPrompt } = {}
 
--- the joiner takes the offer if they are near enough, alive and standing
+-- the joiner takes the offer if they are near enough and alive (a seated joiner is freed by the placing: begin)
 local function tryJoin(joiner: Player, owner: Player)
 	local mine, theirs = rootOf(joiner), rootOf(owner)
 	local who = humanoidOf(joiner)
-	if mine == nil or theirs == nil or who == nil or who.Health <= 0 or who.SeatPart ~= nil then
-		warnOnce("a JOIN from a player with no character, or dead or seated, or to one with no character, is ignored")
+	if mine == nil or theirs == nil or who == nil or who.Health <= 0 then
+		warnOnce("a JOIN from a player with no character, or dead, or to one with no character, is ignored")
 		return
 	end
 	local d = mine.Position - theirs.Position
@@ -266,16 +270,17 @@ local function offer(player: Player, on: boolean)
 	prompts[player] = prompt
 end
 
--- sets the second in front of the first, facing them (DanceSession.pairStand), then both begin together on the
--- server's clock
+-- sets the second in front of the first, facing them (DanceSession.pairStand, on the floor the first stands on), by
+-- LiftBodies.place with the pair kept; then both begin together on the server's clock
 local function begin(first: Player, second: Player)
-	local a, b = rootOf(first), rootOf(second)
-	local character = second.Character
-	if a ~= nil and b ~= nil and character ~= nil then
+	local a = rootOf(first)
+	local who = humanoidOf(first)
+	if a ~= nil and who ~= nil and second.Character ~= nil then
 		local at, look = a.Position, a.CFrame.LookVector
-		local sx, sy, sz, fx, fy, fz = DanceSession.pairStand(at.X, at.Z, look.X, look.Z, b.Position.Y, E.PairGap)
+		local floor = at.Y - who.HipHeight - a.Size.Y / 2
+		local sx, sy, sz, fx, fy, fz = DanceSession.pairStand(at.X, at.Z, look.X, look.Z, floor, E.PairGap)
 		local facing = CFrame.lookAt(Vector3.new(sx, sy, sz), Vector3.new(fx, fy, fz))
-		character:PivotTo(facing * b.CFrame:Inverse() * character:GetPivot())
+		LiftBodies.place(second, facing, LiftBodies.Holder.Dance)
 	else
 		warnOnce("a pair began with a character missing, so the joiner is not set in front of the picker")
 	end
@@ -665,15 +670,33 @@ end)
 -- without the speed); a jump ends it on the client (DanceHud), which reports the stop. The list is one table, refilled
 -- each frame; the Heartbeat lasts as long as the script
 local pairedNow: { Player } = {}
+-- the server ends the player's dance and tells their client (Stop)
+local function endDance(player: Player)
+	dropHeld(player)
+	session:leave(player)
+	stop:FireClient(player)
+end
 RunService.Heartbeat:Connect(function()
 	for _, player in session:paired(pairedNow) do
 		local who = humanoidOf(player)
 		if who ~= nil and who.MoveDirection.Magnitude * who.WalkSpeed > E.StopSpeed then
-			dropHeld(player)
-			session:leave(player)
-			stop:FireClient(player)
+			endDance(player)
 		end
 	end
 end)
+
+-- a pair is the Dance hold LiftBodies.place frees a character from (as a walk-off ends it), for the script's lifetime
+LiftBodies.holdBy(LiftBodies.Holder.Dance, {
+	holds = function(model: Model): boolean
+		local player = Players:GetPlayerFromCharacter(model)
+		return player ~= nil and session:partner(player) ~= nil
+	end,
+	free = function(model: Model)
+		local player = Players:GetPlayerFromCharacter(model)
+		if player ~= nil then
+			endDance(player)
+		end
+	end,
+})
 
 config.Parent = folder

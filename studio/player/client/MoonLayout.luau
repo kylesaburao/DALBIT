@@ -49,6 +49,18 @@
 --                                             Tablet boards, BC-MOON-22) CompactTrackPadding inside its line and
 --                                             between its tabs, a CompactTrackLine line and CompactTabPaddingX inside
 --                                             each tab; wide the house's (TrackPadding, RingWidth) and TabPaddingX
+--   MoonLayout.trackWidth(texts, height, spacing, padX) -> px   the tab track's natural width: each tab its words
+--                                             (`texts`, px) and padX each side, never narrower than `height`, the gap
+--                                             between tabs and the padding and line inside its ends
+--   MoonLayout.Saving.<s>                     Words, Icon: how SAVING OFF shows in the header
+--   MoonLayout.headerFit(parts) -> HeaderFit  the compact header's regions across `room` (the panel's width inside its
+--                                             padding): MOON and the figure (`words`) first, SAVING OFF (while
+--                                             `saving` is given) at the right end with its words where they fit, else
+--                                             its warn icon alone, and the tab track the rest, `gap` apart; the tabs keep
+--                                             spacing.padX where the track fits, else take padXMin, and a track wider
+--                                             than its region still scrolls inside it (board-check R3-1: nothing
+--                                             overhangs the panel). HeaderFit: padX, track (the track region's width,
+--                                             px), scrolls, saving (nil: not shown)
 --   MoonLayout.figure(n, T) -> words          the balance's figure: grouped ("9,999,999"), or from FigureCompactFrom
 --                                             in millions by FigureCompactFormat ("10.0M")
 --   MoonLayout.toastSlot(screenW, toast, open, topInset, s, D) -> (x, y)   the points toast's top centre in the
@@ -100,6 +112,20 @@ export type TrackPanel = {
 }
 export type TrackDisplay = { TrackPadding: number, RingWidth: number }
 
+-- the compact header's parts (MoonLayout.headerFit), px: SAVING OFF's warn icon, its words and the gap between them
+export type SavingParts = { icon: number, words: number, gap: number }
+export type HeaderParts = {
+	room: number,
+	words: number,
+	gap: number,
+	texts: { number },
+	height: number,
+	spacing: TrackSpacing,
+	padXMin: number,
+	saving: SavingParts?,
+}
+export type Saving = "Words" | "Icon"
+export type HeaderFit = { padX: number, track: number, scrolls: boolean, saving: Saving? }
 export type Mode = "Wide" | "Compact"
 export type Columns = { index: number, grid: number, pane: number }
 export type Insets = { top: number, left: number, right: number, bottom: number }
@@ -129,10 +155,16 @@ local SIZING: { Full: Sizing, Pane: Sizing, Content: Sizing } = table.freeze({
 	Content = "Content" :: Sizing,
 })
 
+local SAVING: { Words: Saving, Icon: Saving } = table.freeze({
+	Words = "Words" :: Saving,
+	Icon = "Icon" :: Saving,
+})
+
 local MoonLayout = {}
 
 MoonLayout.Mode = MODE
 MoonLayout.Sizing = SIZING
+MoonLayout.Saving = SAVING
 
 function MoonLayout.hudScale(h: number, D: Display): number
 	return SettingsRules.scale(h, D)
@@ -266,6 +298,49 @@ function MoonLayout.sizingNow(sizing: Sizing, now: (() -> Sizing?)?): Sizing
 		return sizing
 	end
 	return s
+end
+
+function MoonLayout.trackWidth(texts: { number }, height: number, spacing: TrackSpacing, padX: number): number
+	local w = 2 * (spacing.line + spacing.padding) + math.max(#texts - 1, 0) * spacing.gap
+	for _, t in texts do
+		w += math.max(height, t + 2 * padX)
+	end
+	return w
+end
+
+-- SAVING OFF's width as shown (none: 0)
+local function savingWidth(parts: SavingParts?, show: Saving?): number
+	if parts == nil or show == nil then
+		return 0
+	end
+	return if show == SAVING.Words then parts.icon + parts.gap + parts.words else parts.icon
+end
+
+function MoonLayout.headerFit(parts: HeaderParts): HeaderFit
+	local saving = parts.saving
+	local full, least = parts.spacing.padX, math.min(parts.padXMin, parts.spacing.padX)
+	-- the track's region beside the words and SAVING OFF as `show` shows it
+	local function region(show: Saving?): number
+		local s = savingWidth(saving, show)
+		return math.max(0, parts.room - parts.words - parts.gap - (if s > 0 then parts.gap + s else 0))
+	end
+	local natural = MoonLayout.trackWidth(parts.texts, parts.height, parts.spacing, full)
+	-- the most SAVING OFF can show with the tabs at their full padding, its words first
+	if saving == nil and natural <= region(nil) then
+		return { padX = full, track = natural, scrolls = false, saving = nil }
+	end
+	if saving ~= nil then
+		local words: Saving, icon: Saving = SAVING.Words, SAVING.Icon
+		if natural <= region(words) then
+			return { padX = full, track = natural, scrolls = false, saving = words }
+		elseif natural <= region(icon) then
+			return { padX = full, track = natural, scrolls = false, saving = icon }
+		end
+	end
+	local show: Saving? = if saving ~= nil then SAVING.Icon else nil
+	local room = region(show)
+	local tight = MoonLayout.trackWidth(parts.texts, parts.height, parts.spacing, least)
+	return { padX = least, track = math.min(tight, room), scrolls = tight > room, saving = show }
 end
 
 return table.freeze(MoonLayout)

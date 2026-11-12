@@ -6270,14 +6270,17 @@ Panel         The gear disc (an EdgeDisc: HudIcons' gear, its hover label
               HudInputs.switch at the right); it scrolls when the screen is
               shorter than it.
 Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
-              first: Settings, Staff, Dance, Emote, Moon, Photo, Decks,
-              Away) are all
+              first: Settings, Staff, DjLine, Dance, Emote, Moon, Photo,
+              Decks, Away) are all
               placed by one module, ReplicatedStorage.DalbitPlayer.EdgeSlot,
               which owns which discs are present too: Kit.Display.
               EdgePresence names the ones that come and go and the
               LocalPlayer attribute that shows each (STAFF by SkyStaff, for
               staff; DECKS by the hall DJ panel while the player owns a
-              deck and the panel draws no DECKS button of its own); every
+              deck and the panel draws no DECKS button of its own; DJ LINE
+              by the server's Kit.DjLine.MusicAreaAttribute, in a music
+              area with a DJ line and off its decks, so DJ LINE and DECKS
+              never show together and at most eight discs stand); every
               other disc, DANCE among them, is always
               present. Each disc's client calls EdgeSlot.watch once
               (re-placing when a presence attribute or the jump button's
@@ -6306,7 +6309,7 @@ Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
               or when they don't fit at RowGap either, the edge column
               fills and the rest continue one column further in, from its
               top down (then up the next), each column centred on the edge
-              column's middle. With all eight discs up (measured in
+              column's middle. With eight discs up (measured in
               edge.luau over the ui-loop matrix): 1366 x 768, 1024 x 768,
               1510 x 855 and 1920 x 1080 hold them in one column at
               ButtonGap; 1280 x 600 and 1000 x 585 in two columns at
@@ -6338,7 +6341,17 @@ Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
               (EdgeSlot.shows) and the panel's own DECKS disc closes it;
               they come back in their places when it closes. On desktop
               and tablet the whole rail stays beside the panel (brief 61
-              item 158). MOON
+              item 158). The DJ LINE disc (the queue glyph, just above the
+              gear and STAFF; brief 61 items 159 and 165) opens the DJ
+              LINE panel (DjLine; section 35's DJ decks): ButtonGap left
+              of the rail's leftmost column, level with its disc, raised
+              to end ScreenMargin over the bottom and TargetSpacing over
+              the jump button and RUN (MixLinePanelLayout, DjLineScreen).
+              On a phone it covers the rail as the DJ panel does
+              (EdgeCover names DjLine) and reaches the screen's middle, so
+              the top-centre pills hide while any cover is set
+              (TopStackRules.hidden). Its ring pulses while the line has
+              news the player hasn't seen, until the panel opens. MOON
               (section 30) and PHOTO are always present, PHOTO at the top.
               Offline tests: studio/player/tests/edge.luau and
               dj_panel_clear.luau.
@@ -6394,7 +6407,10 @@ Touch sprint  On a touch screen whose last input was a touch, a RUN disc
               panel covers the rail (EdgeCover) and while the hall DJ panel
               is open (EdgeSlot.clear; brief 61 items 155.2 and 158). On
               touch the Sprint client publishes the jump button's box
-              (EdgeJump, above) for the edge discs that stand over it.
+              (EdgeJump, above) for the edge discs that stand over it. While
+              a panel covers the rail on a phone (the DJ panel or the DJ LINE
+              panel) the Humanoid's Jumping state is also off, which hides
+              the jump button; the thumbstick stays.
 Edge discs    EdgeDisc (ReplicatedStorage.DalbitPlayer) draws the HUD spec's
               icon disc for any client: glass, a ring, a drawn icon, the
               ring inside the disc (its outer edge ButtonSize across, as
@@ -6454,6 +6470,25 @@ Scripts       ServerScriptService.DalbitPlayer: Moon publishes
               (the EVENTS tab's words). Offline tests:
               studio/player/tests/moon.luau, moon_album.luau,
               moon_toast.luau and events.luau.
+Amounts       Every MOON amount on every screen (brief 61 item 171: the
+              balance, prices, rewards, pay, toasts, confirms and the before
+              and after) shows the coin, a round coin with a crescent, before
+              its figure ([coin] 1,240, +[coin] 20), at the text's capital
+              height on its baseline (Kit.Display.HudFontCapHeight), in the
+              text's own colour; the shortfall reads SHORT [coin] 210 and a
+              pack's line [coin] 1,500 +[coin] 150 BONUS; names and actions
+              keep the word (the MOON panel, GET MOON, NEEDS MOON, pack names).
+              A MOON toast shows no glyph of its own: the coin is its icon. The
+              coin is the user's upload MoonCoin: Kit.Display.MoonCoinImage takes
+              its id, and until it is set every amount reads as before, with
+              MOON written out. One component draws them all:
+              ReplicatedStorage.DalbitPlayer.AmountRules (pure: an amount is
+              a marked run inside a screen's words carrying both forms,
+              AmountRules.amount; its layout claims the run's width at every
+              text tier) and Amount (the thin view: a run, or Amount.into on
+              a text HudText made). No screen builds an amount by hand
+              (studio/player/tests/amount_scan.sh); offline test
+              studio/player/tests/amount.luau.
 Profile       The profile server's ReplicatedStorage.DalbitProfile: Config
               (the catalogue and the star roster as JSON), State (the
               player's view as JSON: balance, owned with gift ribbons,
@@ -6517,6 +6552,18 @@ Panel         One glass plate in the Panel plate role (CornerRadius),
               CompactPadding inside the edge, the 50 px header, one
               RowGap, no edge line), so a phone's body is 239 px at
               844 x 390 and 229 at 667 x 375 (brief 61 item 168).
+              Compact, the header's regions are MoonLayout.headerFit's
+              across the panel (board-check R3-1): SAVING OFF's words
+              where they fit, else its warn icon alone; the tabs at
+              CompactTabPaddingX (8), else CompactTabPaddingXMin (4); a
+              track still wider than its region scrolls across inside
+              it (TrackScroll, StripFade at its ends), so nothing
+              overhangs the panel's edge. In Studio the LocalPlayer
+              attribute MoonBalanceFixture (Kit.MoonPanel's
+              BalanceFixtureAttribute, a whole MOON count) is the
+              balance the panel shows, for captures (ProfileState,
+              MoonRules.fixtureBalance; never read outside Studio, no
+              DataStore write; brief 61 item 172).
               While the last input is a gamepad (MoonInput; BC-MOON-16)
               LB and RB key caps stand either side of the track and the
               preview's hint reads RS TURN and Y ON ME OR ON SHOW in place
@@ -6602,7 +6649,9 @@ OWNED         The items the player may use by slot (owned, the VIP set
               index lane fades into the glass over its bottom IndexFade
               (48 px) while more slots lie under it, the compact slot
               strip over its ends StripFade (40 px) while more lies past
-              them (MoonFade, MoonParts.fades; BC-MOON-18).
+              them (MoonFade, MoonParts.fades; BC-MOON-18). A compact
+              tile's name truncates RowGap before its NEW pill
+              (MoonParts.tileNameRoom; board-check R3-2).
 STORE         What MOONLIGHT sells for Robux (brief 61 item 15;
               MoonStoreTab, MoonStoreRules; Kit.Store): PASSES (VIP, DOUBLE
               MOON, GIFT PASS, PHOTO EXTRAS, BARTENDER, CHEF, DJ in
@@ -6625,7 +6674,8 @@ STORE         What MOONLIGHT sells for Robux (brief 61 item 15;
               held carries BUY R$ n on its price row (no FOR YOU), off sale
               its price dimmed with NOT ON SALE YET; the VIP pass shows
               YOURS FOR GOOD over Kit.Store.Passes.Vip.Perks; a pack's price
-              row reads <balance> BECOMES <balance + MOON>. Under the VIP
+              row reads <balance> BECOMES <balance + MOON>, each a MOON
+              amount. Under the VIP
               pass's preview the VIP set's pick-one track (a pick wears that
               piece on the preview); under PHOTO EXTRAS' its filters
               (FilterColumns across) and StoreFiltersNote. A moment's pane
@@ -6650,8 +6700,16 @@ STORE         What MOONLIGHT sells for Robux (brief 61 item 15;
               tile 220), BACK inside it at its top left and the views'
               track at its top right; the name, slot, line and price
               share one row, RowGap under the preview, no edge line; the
-              shared button row splits into equal cells (a lone EQUIP or
-              BUY R$ n fills it). GIFT TO gives the preview way to a mini
+              item's action rows share one row of at least
+              CompactActionCells (2) equal cells, one part each
+              (MoonPaneChrome.actionRow; board-check R3-3): BUY | GIFT,
+              210 MORE MOON with GET MOON | GIFT NEEDS MOON, BUY R$ n |
+              GIFT NEEDS GIFT PASS with VIEW PASS, and for STAFF short of
+              MOON EQUIP | GET MOON | GIFT NEEDS MOON; buttons alone fill
+              their cell, a label beside a button takes what is left (cut
+              short), and a lone action takes one cell, never the row. A
+              browse preview shortens to the room left so the row stays
+              inside the panel. GIFT TO gives the preview way to a mini
               item row (BACK, a GiftThumb picture, the name, the price,
               GIFT TO) over the recipients GiftColumns (2) across. On
               the Tablet the open item's slot (its heading and tiles)
@@ -6662,12 +6720,23 @@ GOALS         The goals' own client registers it (MoonGoalsTab, MoonGoalsGrid;
               the Tabs board): wide, two column groups ContentGroupGap apart
               with the divider between (FIRST NIGHT, NIGHTS OUT and BRING A
               FRIEND; TONIGHT and THIS WEEK); compact, one. Each group is a
-              grid: the goal's words, its count and +N MOON right-aligned
+              grid: the goal's words, its count and its MOON (+[coin] N, an
+              amount) right-aligned
               in their own columns, and the action column (GoalsActionMin)
               with DONE on the TAG tier or SWAP / INVITE as a SECONDARY; a
               row with a button is ChipHeight plus RowGap tall. A compact
               panel sizes to a content tab (STATS, EVENTS, GOALS; never past
-              its room: MoonLayout.compactHeight).
+              its room: MoonLayout.compactHeight). A compact panel whose
+              room holds both GOALS groups (the native 1115 x 658) takes
+              the two as wide does (MoonGoalsGrid.sideBySide; a phone
+              takes one), the grid's words measured (HudText.width, once
+              each); a groups row's list
+              stretches its dividers, which size nothing by Scale
+              (board-check R3-6). While the compact panel is open on a
+              phone the touch RUN disc hides where its box meets it
+              (EdgeBox.clearOf), and the hotbar hides where no room is
+              left beside it (HotbarRules.visible's covered; board-check
+              R3-7); the rail's discs stay beside it.
 Worn items    Decision 25, 6a-14. An equipped PIN, NECK, HEAD, FACE, POCKET
 and flair     or HAND item is built from Parts (built-in materials; its
               uploaded meshes instead once an item's ids are set, section 34) and
@@ -6763,10 +6832,13 @@ Schedule      This server's own night count, the server's: SkySync's
               it on, as it does the event nights. The tab adds no server
               state.
 Toast         Each Toast ("+20 MOON MEAL", "GIFT FROM <NAME>", the name in
-              its own case) shows as a HudChips pill at PillSize Toast
-              (PillToastHeight, 36 px, no ring: never a button) with its glyph (MoonToastRules, from Kit.Profile's
-              formats: a MOON grant or debit the crescent, a gift the gift
-              glyph, other words such as the food loop's notices none),
+              its own case; a grant's or debit's MOON drawn as an amount,
+              +[coin] 20 MEAL, MoonToastRules.amountWords) shows as a
+              HudChips pill at PillSize Toast (PillToastHeight, 36 px, no
+              ring: never a button) with its glyph (MoonToastRules, from
+              Kit.Profile's formats: a gift the gift glyph; a MOON grant or
+              debit none, its coin the only icon; other words such as the
+              food loop's notices none),
               ScreenMargin under the top bar,
               centred on the screen or, while the MOON panel is open, in
               the strip left of it, fading in and out
@@ -7155,8 +7227,8 @@ Build         Facade.portalEnd builds the balustrade's shoe and glass, with
 
 33. THE SEOUL 2100 DEVELOPMENT: 한마당 CONVERGENCE (brief 42)
 ------------------------------------------------------------
-Status: live in MOONLIGHT; brief 60's kit towers (NEEDLE, GUST, SKY GATE) from main 37ce675e,
-section stamps ea47fef26d93 (2026-11-11).
+Status: live in MOONLIGHT; brief 60's kit towers (NEEDLE, GUST, SKY GATE) with towerfix2 from
+main f88c36a12, section stamps 4ba9a42047eb (2026-11-11): every part under DalbitSeoul locked.
 A stadium and three towers east of the city, built from the Seoul_2100
 archive (1,806 objects) one for one, at full scale (0.3 m a stud), from parts
 and built-in materials. Finishes are Kit.Palette and Context.Finish only,
@@ -8904,12 +8976,18 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               MixConfig.B2b.GuestOffsetStuds beside it on their deck's side (A
               left, B right), facing the same way (MixLineSpot.stand,
               MixLineStand; not moved while dead or riding a lift car), so the
-              room sees who is DJing and the on-air stamp runs. Placing frees
-              the character first from whatever holds it (its sitting and
-              every joint or constraint to an anchored part outside it; a
-              carried prop's weld stays) and moves it
-              once a look on a later Heartbeat finds it free, or after
-              MixLineConfig.Place.FreeSeconds anyway (MixLineFree). At a handover
+              room sees who is DJing and the on-air stamp runs. Placing is
+              DalbitLifts' LiftBodies.place: the character is freed first from
+              whatever holds it (a seat or any joint to an anchored part
+              outside it, a paired dance, a lift ride once the lifts register
+              its hold) and stands once nothing holds it, or after
+              Kit.Lifts.FreeSeconds anyway. However a DJ's seat ends (leaving
+              the server, the shift ending elsewhere or idle, a staff REMOVE
+              DJ or a passed SKIP DJ vote), the line decides the turn's
+              outcome, card and pay once (MixLineRules.seatEnded over the seat
+              record in MixLineSeat: who is seated, where they stand, whether
+              they earn), so the order the systems hear of it changes nothing;
+              Work leaves a leaving player's line seat to the line. At a handover
               the outgoing DJ first steps MixConfig.Handover.RearStuds back
               from DJ_SPOT, away from DJ_FRONT, off the plinth to the booth's
               rear before the south glass (MixLineSpot.Side.Rear), and an
@@ -8935,16 +9013,37 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               take claims it again; a take while that release is pending calls
               it off.
               The line's cards (MixLineHud) stand at
-              the left edge under the chat window and its input bar: the
-              waiting place, YOU'RE UP, TAKE THE DECKS with its clock (the take
-              is the booth prompt), and the DJ's turn-end card for 15 s from
+              the left edge under the chat window and its input bar: YOU'RE
+              UP, TAKE THE DECKS with its clock (the take is the booth
+              prompt), and the DJ's turn-end card for 15 s from
               the turn's end (the set word and grades, or LEFT EARLY or SKIPPED;
               SHIFT and JOBS as the MOON paid with VIP or DOUBLE MOON applied,
+              each a MOON amount (+[coin] N; MixLineView carries the numbers),
               MixLinePay, a row with nothing earned left out; REJOIN DJ LINE, or
               DJ LINE BACK IN while a vote's bar runs; the gamepad's B closes
               it; no card for a B2B guest who left; a B2B host who leaves the
               decks gets LEFT EARLY at once, unless they left the server; no
-              hairline on a card with no pay rows). The hall's decks are the
+              hairline on a card with no pay rows). Everything else about
+              the line is the DJ LINE panel's (brief 61 items 159 and 165; the
+              DjLine and PhoneDjLine boards; DjLine over MixLineDiscFlow, one
+              state machine, MixLinePanel.model and MixLinePanelLayout): the
+              disc on the rail (section 29) in a music area off the decks,
+              its ring pulsing for unseen news until the panel opens; the
+              panel's header DJ LINE and its tag (the count, LINE EMPTY,
+              DECKS FREE, or CALL MISSED, LEFT THE DJ LINE, UNLOCK,
+              COULDN'T JOIN, DJ ROLE LOCKED), NEXT and YOUR PLACE, JOIN or
+              LEAVE DJ LINE (LEAVE asks LEAVE DJ LINE?), YOU'RE UP with TAKE
+              THE DECKS, BACK IN while barred, UNLOCK and DJ PASS with their
+              prices (UNLOCK asks UNLOCK THE DJ ROLE? with MOON <now> TO
+              <after> from ProfileState's balance, CONFIRM unavailable when
+              it is short; both through the profile server as the WORK
+              chip's), and under a rule the set
+              block: SKIP DJ (asks START A SKIP VOTE?), SKIP DJ IN m:ss
+              before voting opens, not drawn when no vote can start; the
+              vote's SKIP DJ? and clock with YES and NO or the tally and
+              VOTED; the result; the B2B invite. No hint or reason lines.
+              Leaving the music area, however, drops the panel and unseen
+              news. The hall's decks are the
               player DJ's
               mixer panel (DalbitMix: two decks with PLAY, CUE, LOAD, SYNC, hot
               cues, loops, jog and tempo, a three-band EQ, filter and fader per
@@ -9003,7 +9102,8 @@ Role locks    Host, server, runner, coat check, security and VIP host are free;
               COOK and PASS 1,500, the DJ chips 2,500, or the BARTENDER, CHEF or
               DJ PASS (Kit.Profile.RoleLocks, ProfileLocks, WorkLocks; the
               UnlockRole action spends the MOON, never charging twice). No trial.
-              A locked chip shows LOCKED with UNLOCK, its price and its pass.
+              A locked chip shows LOCKED with UNLOCK, its price (a MOON
+              amount: the coin and the figure) and its pass.
               A profile with a saved shift in a role keeps it; STAFF use every
               role. WorkAccess.may is the only gate to a shift.
 Idle          A player with no job done and no move past WorkConfig.IdleMove

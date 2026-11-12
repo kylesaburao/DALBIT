@@ -1,5 +1,6 @@
 --!strict
--- Offline test of the hall player DJ's line, turn, back to back and vote rules (DalbitMix/MixLineRules.luau). Each test names the
+-- Offline test of the hall player DJ's line, turn, back to back, vote and seat rules (DalbitMix/MixLineRules.luau, MixLineSeat
+-- under it). Each test names the
 -- failure it catches; every limit is read from MixConfig. Run from the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitMix/tests/mix_line_rules.luau
 -- It prints one line per test and the totals; it exits with an error when a test fails.
@@ -8,6 +9,8 @@ local MixLineRules = require("../MixLineRules")
 local MixNames = require("../MixNames")
 
 local Kind, Outcome, Refusal = MixLineRules.Kind, MixLineRules.Outcome, MixLineRules.Refusal
+local SeatPhase, SeatEnd = MixLineRules.SeatPhase, MixLineRules.SeatEnd
+local Side = require("../MixLineSpot").Side
 local Turns, LineCfg, VoteCfg, B2bCfg = MixConfig.Turn, MixConfig.Line, MixConfig.Vote, MixConfig.B2b
 local LineState = MixNames.LineState
 
@@ -385,9 +388,9 @@ test("leaving the server drops a line holder at once and ends a DJ's turn", func
 	seated(line, 1, 0)
 	MixLineRules.join(line, 2, 1)
 	MixLineRules.join(line, 3, 1)
-	local gone = MixLineRules.playerLeft(line, 3, 5)
+	local gone = MixLineRules.seatEnded(line, 3, SeatEnd.Left, 5)
 	expect(has(gone, Kind.LeftLine) and MixLineRules.stateOf(line, 3) == nil, "a disconnect leaves a ghost in the line")
-	local dj = MixLineRules.playerLeft(line, 1, 6)
+	local dj = MixLineRules.seatEnded(line, 1, SeatEnd.Left, 6)
 	expect(has(dj, Kind.TurnEnd) and has(dj, Kind.CallUp), "a disconnected DJ ends the turn and calls the next")
 end)
 
@@ -523,6 +526,145 @@ test(
 			dropped ~= nil and dropped.id == 1 and not has(late, Kind.Missed),
 			"the miss after the rollback was not the player's second (MissesBeforeDrop)"
 		)
+	end
+)
+
+-- the seat (MixLineSeat): what each way a seat ends means, as the audit's rule states it. gone: the player left the server (the
+-- hall and the line drop them, a B2B host gets no card); closed: the shift book closed the shift already (the record goes Off);
+-- forfeit: staff removal or a passed vote ends the turn Forfeit
+local SEAT_ENDS: { MixLineRules.SeatEnd } =
+	{ SeatEnd.Left, SeatEnd.ShiftEnded, SeatEnd.Idle, SeatEnd.Removed, SeatEnd.OutOfArea }
+local GONE: { [string]: boolean } = { [SeatEnd.Left] = true }
+local CLOSED: { [string]: boolean } = { [SeatEnd.ShiftEnded] = true, [SeatEnd.Idle] = true }
+local FORFEIT: { [string]: boolean } = { [SeatEnd.Removed] = true }
+
+-- player 1 in each seat phase: Off waits in the line behind DJ 2; Seated is the solo DJ; Ending is that DJ while the line closes
+-- the shift
+local function inPhase(phase: MixLineRules.SeatPhase): MixLineRules.Line
+	local line = hallWith({ 1, 2 })
+	if phase == SeatPhase.Off then
+		seated(line, 2, 0)
+		MixLineRules.seated(line, 2, true)
+		MixLineRules.join(line, 1, 1)
+	else
+		seated(line, 1, 0)
+		MixLineRules.seated(line, 1, true)
+		if phase == SeatPhase.Ending then
+			expect(MixLineRules.closing(line, 1), "a Seated seat did not start closing")
+		end
+	end
+	return line
+end
+
+test("each seat phase against each way a seat ends: one rule, the why only says gone, closed and forfeit", function()
+	for _, why in SEAT_ENDS do
+		local off = inPhase(SeatPhase.Off)
+		local offEvents = MixLineRules.seatEnded(off, 1, why, 5)
+		if GONE[why] == true then
+			expect(has(offEvents, Kind.LeftLine), why .. ": a gone line holder stays in the line")
+			expect(MixLineRules.stateOf(off, 1) == nil and off.hall[1] == nil, why .. ": a gone player left a trace")
+		else
+			expect(#offEvents == 0, why .. ": a waiting player's seat end changed the line")
+			expect(MixLineRules.placeOf(off, 1) == 1, why .. ": a waiting player lost their place")
+		end
+		expect(MixLineRules.djOf(off) == 2, why .. ": another player's seat end moved the DJ")
+
+		local seatedLine = inPhase(SeatPhase.Seated)
+		local seatedEvents = MixLineRules.seatEnded(seatedLine, 1, why, 5)
+		local ended = find(seatedEvents, Kind.TurnEnd)
+		local outcome = if FORFEIT[why] == true then Outcome.Forfeit else Outcome.Left
+		expect(ended ~= nil and ended.outcome == outcome, why .. ": a Seated DJ's turn did not end " .. outcome)
+		expect(MixLineRules.djOf(seatedLine) == nil, why .. ": the DJ is still on")
+		local phase = MixLineRules.seatOf(seatedLine, 1).phase
+		local expected = if CLOSED[why] == true then SeatPhase.Off else SeatPhase.Seated
+		expect(phase == expected, why .. ": the seat is " .. phase .. ", not " .. expected)
+
+		local ending = inPhase(SeatPhase.Ending)
+		local endingEvents = MixLineRules.seatEnded(ending, 1, why, 5)
+		expect(#endingEvents == 0, why .. ": a seat end while the line closes the seat made events")
+		expect(MixLineRules.djOf(ending) == 1, why .. ": a seat end while Ending changed the turn")
+		expect(MixLineRules.seatOf(ending, 1).phase == SeatPhase.Ending, why .. ": the Ending seat moved")
+	end
+end)
+
+test(
+	"a closed shift with no seat of the line's (the one a seat clocks the player out of) leaves the turn as it is",
+	function()
+		local line = hallWith({ 1 })
+		seated(line, 1, 0)
+		for _, why in SEAT_ENDS do
+			if CLOSED[why] == true then
+				local events = MixLineRules.seatEnded(line, 1, why, 1)
+				expect(
+					#events == 0 and MixLineRules.djOf(line) == 1,
+					why .. ": another shift's close ended the new turn"
+				)
+			end
+		end
+	end
+)
+
+test("the two leave orders give one outcome: the book's stopped inside the line's close changes nothing", function()
+	-- a 3-song DJ with a player waiting leaves the server; the line closes the shift (Ending), and inside that close the shift
+	-- book's stopped callback arrives as ShiftEnded. Without the Ending phase that second end would end the turn again.
+	local function leave(withStopped: boolean): { MixLineRules.Event }
+		local line = hallWith({ 1, 2 })
+		seated(line, 1, 0)
+		MixLineRules.seated(line, 1, true)
+		local at = 0
+		for _ = 1, Turns.Songs do
+			playSong(line, at)
+			at += Turns.OnAirSeconds
+		end
+		MixLineRules.join(line, 2, at)
+		local events = MixLineRules.seatEnded(line, 1, SeatEnd.Left, at)
+		expect(MixLineRules.closing(line, 1), "the left DJ's seat was not Seated for the line to close")
+		if withStopped then
+			for _, e in MixLineRules.seatEnded(line, 1, SeatEnd.ShiftEnded, at) do
+				table.insert(events, e)
+			end
+		end
+		MixLineRules.closed(line, 1)
+		return events
+	end
+	local alone, both = leave(false), leave(true)
+	expect(#alone == #both, "the book's stopped added events")
+	local ended = find(both, Kind.TurnEnd)
+	expect(ended ~= nil and ended.outcome == Outcome.Completed, "a 3-song DJ who left was not Completed")
+	local turnEnds = 0
+	for _, e in both do
+		turnEnds += if e.kind == Kind.TurnEnd then 1 else 0
+	end
+	expect(turnEnds == 1, "the turn ended " .. turnEnds .. " times")
+end)
+
+test(
+	"the seat record: seated, placed, closing and closed; a gone B2B host's HostLeft carries gone and its outcome",
+	function()
+		local line = hallWith({ 1, 5 })
+		seated(line, 1, 0)
+		expect(MixLineRules.seatOf(line, 1).phase == SeatPhase.Off, "a take without the book's seat is already seated")
+		MixLineRules.placed(line, 1, Side.Spot)
+		expect(MixLineRules.seatOf(line, 1).slot == nil, "a player with no seat got a slot")
+		MixLineRules.seated(line, 1, false)
+		MixLineRules.placed(line, 1, Side.Rear)
+		local seat = MixLineRules.seatOf(line, 1)
+		expect(seat.phase == SeatPhase.Seated and seat.slot == Side.Rear and seat.earns == false, "the record")
+		seat.slot = Side.Spot
+		expect(MixLineRules.seatOf(line, 1).slot == Side.Rear, "seatOf handed out the record itself")
+		local at = 0
+		for _ = 1, Turns.Songs do
+			playSong(line, at)
+			at += Turns.OnAirSeconds
+		end
+		MixLineRules.invite(line, 1, 5, at, true)
+		MixLineRules.accept(line, 5, at)
+		local left = find(MixLineRules.seatEnded(line, 1, SeatEnd.Left, at), Kind.HostLeft)
+		expect(left ~= nil and left.gone == true, "a host gone from the server would get a card")
+		expect(left ~= nil and left.outcome == Outcome.Completed, "a host leaving after all songs is not Completed")
+		expect(MixLineRules.closing(line, 1) and not MixLineRules.closing(line, 1), "closing is not once")
+		MixLineRules.closed(line, 1)
+		expect(MixLineRules.seatOf(line, 1).phase == SeatPhase.Off, "a closed seat is still held")
 	end
 )
 

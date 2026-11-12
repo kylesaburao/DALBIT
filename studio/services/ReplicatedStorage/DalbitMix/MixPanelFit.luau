@@ -8,7 +8,7 @@
 --   safe      the device's safe insets (left, right, bottom; the board's notch phone draws 47, 47 and 21), nil for none
 --   MixPanelFit.clear(display, rail) -> number          the px the panel keeps clear at the right: the rail and ButtonGap
 --   MixPanelFit.fullMinWidth(display, rail) -> number   the narrowest screen the full panel fits at scale 1: the panel,
---                                                       ScreenMargin at the left and the clear right
+--                                                       MixPanelConfig.Full.Left at the left and the clear right
 --   MixPanelFit.phone(width, display, rail) -> boolean  a phone: the Tablet board's panel (MixPanelConfig.Tabs.Width) no
 --                                                       longer fits between ScreenMargin and the rail. While the panel is
 --                                                       open on a phone the rail shows only the DECKS disc (the panel's
@@ -18,6 +18,13 @@
 --                                                       ScreenMargin to the clear right
 --   MixPanelFit.bottom(display, safe) -> number         the panel's gap to the screen's bottom: ScreenMargin, or the safe
 --                                                       inset where it is more
+--   MixPanelFit.tabsHeight(height, display, safe, topbar?) -> (h, top)   the tabs panel's height at scale 1 and the top
+--                                                       it may not pass: the larger of MixPanelConfig.Tabs.Top (the phone
+--                                                       boards' topbar band) and topbar (the device's real band, px from
+--                                                       the screen's top: HudViewport.topbar):
+--                                                       the Tablet board's Tabs.Height where the screen holds it under
+--                                                       that top, else the room between it and the bottom, never under
+--                                                       Tabs.MinHeight (the PhoneCompact board's 315 at 667 x 375)
 -- Types: Spacing, Safe. ModuleScript at ReplicatedStorage.DalbitMix.MixPanelFit. Tested by tests/mix_panel_fit.luau.
 local MixPanelConfig = require("./MixPanelConfig")
 
@@ -32,7 +39,7 @@ function MixPanelFit.clear(display: Spacing, rail: number?): number
 end
 
 function MixPanelFit.fullMinWidth(display: Spacing, rail: number?): number
-	return MixPanelConfig.Full.Width + display.ScreenMargin + MixPanelFit.clear(display, rail)
+	return MixPanelConfig.Full.Width + MixPanelConfig.Full.Left + MixPanelFit.clear(display, rail)
 end
 
 function MixPanelFit.phone(width: number, display: Spacing, rail: number?): boolean
@@ -51,6 +58,13 @@ end
 
 function MixPanelFit.bottom(display: Spacing, safe: Safe?): number
 	return if safe ~= nil then math.max(display.ScreenMargin, safe.bottom) else display.ScreenMargin
+end
+
+function MixPanelFit.tabsHeight(height: number, display: Spacing, safe: Safe?, topbar: number?): (number, number)
+	local tabs = MixPanelConfig.Tabs
+	local top = math.max(tabs.Top, if topbar ~= nil then topbar else 0)
+	local room = height - top - MixPanelFit.bottom(display, safe)
+	return math.clamp(room, tabs.MinHeight, tabs.Height), top
 end
 
 return table.freeze(MixPanelFit)

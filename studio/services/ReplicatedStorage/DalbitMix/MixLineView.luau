@@ -16,20 +16,17 @@
 --       reads as Join (a stranger), an empty one as None
 --   MixLineView.playedKeys(played) -> { string }   the track keys of a Strip's played text, in order
 --   MixLineView.clock(secondsLeft) -> "0:24"   whole seconds, rounded up
---   MixLineView.model(strip, mine, now, inHall, closedEndsAt?) -> Model   the rows to draw in order, only those with something
---       to say: Line
---       (the waiting place with LEAVE DJ LINE, or the call-up's YOU'RE UP, TAKE THE DECKS with its dim clock: words only, the
---       take is the booth prompt), Invite (B2B WITH <NAME> with ACCEPT and DECLINE), Set (the turn-end card, below), Vote (only
---       while inHall: SKIP DJ for a listener while a vote may start, the vote's SKIP DJ? YES NO for a voter or its tally, then
---       its result; the last card with buttons, so its coming and going moves no other), Notice (a refusal's words, a passing
---       message, last). Nothing names the player on the decks. Each part is Text (dim or not) or Button (a PartRole, and the
---       MixNames.Verb the press sends; a Button with no verb is drawn unavailable); `reserve` is the widest words a part takes
---       while its row keeps its shape (the vote's tally at the Metrics board's largest counts), nil when its words never grow.
---       refreshAt is the server time the words next change (a clock's next second or an expiry), nil when they never do on
---       their own.
+--   MixLineView.model(mine, now, closedEndsAt?) -> Model   the left cards in order, only those with something to say
+--       (brief 61 item 159: the waiting place, the B2B invite, the vote and the notices are the DJ LINE panel's, MixLinePanel):
+--       Line (the call-up's YOU'RE UP, TAKE THE DECKS with its dim clock: words only, the take is the booth prompt) and Set
+--       (the turn-end card, below). Nothing names the player on the decks. Each part is Text (dim or not) or Button (a
+--       PartRole, and the MixNames.Verb the press sends; a Button with no verb is drawn unavailable); `reserve` is the widest
+--       words a part takes while its row keeps its shape, nil when its words never grow. refreshAt is the server time the
+--       words next change (a clock's next second or an expiry), nil when they never do on their own.
 --   The Set row holds no parts but a Card (the Moments and States boards; brief 61 item 169.1): the headline word (GREAT SET,
---       GOOD SET, SET DONE, LEFT EARLY, SKIPPED) with its dim detail beside it (a completed turn's grades; otherwise JOBS +N
---       MOON), the pay lines of a completed turn (SHIFT +N MOON, then JOBS +N MOON: the MOON the player got, one number each)
+--       GOOD SET, SET DONE, LEFT EARLY, SKIPPED) with its dim detail beside it (a completed turn's grades; otherwise its
+--       jobs: the MOON the turn's jobs paid, drawn as JOBS and that MOON amount), the pay lines of a completed turn (SHIFT,
+--       then JOBS, each with moon: the MOON the player got, one number each; MixLineCardView words each as a MOON amount)
 --       and the action: REJOIN DJ LINE (Primary, JoinLine) for a player out of the line, the disabled DJ LINE BACK IN <clock>
 --       while a vote's bar runs, none for a player in the line or on the decks. Pay with nothing earned is left out: no line
 --       and no detail for it. No clock shows the card's own end. The card ends at its setWordEndsAt; a card the player closed
@@ -52,6 +49,8 @@ export type Strip = {
 	result: string?, -- DJ SKIPPED or VOTE FAILED, until resultEndsAt
 	resultEndsAt: number?,
 	played: string?, -- the track keys on air this turn, joined by MixLineNames.Encoding.PlayedSeparator
+	capEndsAt: number?, -- the server time the running turn reaches its cap (MixLineRules.capSeconds), nil with no turn or
+	-- once its handover began
 }
 export type Mine = {
 	state: string?, -- a MixNames.LineState name, nil for a stranger
@@ -77,8 +76,8 @@ export type Mine = {
 -- grades the turn's ratings joined by Words.GradeSeparator (nil unless Completed), shift and jobs the MOON paid
 export type SetCard = { word: string, endsAt: number, outcome: string, grades: string?, shift: number, jobs: number }
 export type Part = { kind: string, text: string, dim: boolean, verb: string?, role: string?, reserve: string? }
-export type PayLine = { label: string, value: string }
-export type Card = { word: string, detail: string?, lines: { PayLine }, action: Part? }
+export type PayLine = { label: string, moon: number }
+export type Card = { word: string, detail: string?, jobs: number?, lines: { PayLine }, action: Part? }
 export type Row = { id: string, parts: { Part }, card: Card? }
 export type Model = { rows: { Row }, refreshAt: number? }
 type Line = MixLineRules.Line
@@ -91,13 +90,10 @@ local WORDS: { [string]: string } = table.freeze({
 	[Action.None] = "",
 })
 
-local RowId = table.freeze({ Vote = "Vote", Line = "Line", Invite = "Invite", Notice = "Notice", Set = "Set" })
+local RowId = table.freeze({ Line = "Line", Set = "Set" })
 local PartKind = table.freeze({ Text = "Text", Button = "Button" })
 local PartRole = table.freeze({ Primary = "Primary", Secondary = "Secondary", Danger = "Danger" })
-local Format = table.freeze({ Question = "%s?" })
 local SECONDS_PER_MINUTE = 60
--- the largest yes and voter counts the tally's words are reserved for: the Metrics board's worst case ("Counts up to 99")
-local TALLY_RESERVE_COUNT = 99
 
 local MixLineView = {}
 MixLineView.RowId = RowId
@@ -130,7 +126,12 @@ function MixLineView.strip(line: Line, now: number, result: Result?): Strip
 		result = nil,
 		resultEndsAt = nil,
 		played = nil,
+		capEndsAt = nil,
 	}
+	local turn = line.turn
+	if turn ~= nil and not turn.handover then
+		strip.capEndsAt = turn.startedAt + MixLineRules.capSeconds(line)
+	end
 	if result ~= nil and now < result.endsAt then
 		strip.result, strip.resultEndsAt = result.word, result.endsAt
 	end
@@ -204,6 +205,7 @@ function MixLineView.stripOf(get: (string) -> unknown): Strip
 		result = str(get, S.Result),
 		resultEndsAt = num(get, S.ResultEndsAt),
 		played = str(get, S.Played),
+		capEndsAt = num(get, S.CapEndsAt),
 	}
 end
 
@@ -289,67 +291,15 @@ local function running(endsAt: number?, now: number): boolean
 	return endsAt ~= nil and now < endsAt
 end
 
-local function onTheDecks(mine: Mine): boolean
-	return mine.state == LineState.OnDecks or mine.state == LineState.Guest
-end
-
-local function voteRow(tally: string, endsAt: number?, mine: Mine, now: number): Draft
-	local d = draft()
-	if mine.canVote then
-		add(d, text(string.format(Format.Question, Words.SkipDj), false))
-		add(d, button(Words.Yes, MixNames.Verb.VoteYes, PartRole.Danger))
-		add(d, button(Words.No, MixNames.Verb.VoteNo, PartRole.Secondary))
-	else
-		local part = text(tally, false)
-		part.reserve = string.format(Words.VoteTally, TALLY_RESERVE_COUNT, TALLY_RESERVE_COUNT)
-		add(d, part)
-	end
-	addClock(d, endsAt, now)
-	return d
-end
-
--- the vote card: its result while it shows, the running vote, or SKIP DJ for a listener while a vote may start
-local function voteCard(strip: Strip, mine: Mine, now: number): Draft?
-	local d = draft()
-	local resultEnds = strip.resultEndsAt
-	if strip.result ~= nil and resultEnds ~= nil and now < resultEnds then
-		add(d, text(strip.result, false))
-		table.insert(d.changes, resultEnds)
-	elseif strip.voteText ~= nil and running(strip.voteEndsAt, now) then
-		return voteRow(strip.voteText, strip.voteEndsAt, mine, now)
-	elseif strip.canSkip and not onTheDecks(mine) then
-		add(d, button(Words.SkipDj, MixNames.Verb.VoteStart, PartRole.Danger))
-	else
-		return nil
-	end
-	return d
-end
-
+-- the call-up: its words and the dim clock (the take is the booth prompt)
 local function lineRow(mine: Mine, now: number): Draft?
 	local d = draft()
-	if mine.state == LineState.Waiting then
-		if mine.place ~= nil then
-			add(d, text(mine.place, false))
-		end
-		add(d, button(Words.LeaveLine, MixNames.Verb.LeaveLine, PartRole.Danger))
-	elseif mine.state == LineState.CalledUp then
+	if mine.state == LineState.CalledUp then
 		add(d, text(Words.CalledUp, false))
 		addClock(d, mine.calledEndsAt, now)
 	else
 		return nil
 	end
-	return d
-end
-
-local function inviteRow(mine: Mine, now: number): Draft?
-	if mine.invite == nil or not running(mine.inviteEndsAt, now) then
-		return nil
-	end
-	local d = draft()
-	add(d, text(string.format(Words.B2bWith, mine.invite), false))
-	add(d, button(Words.Accept, MixNames.Verb.Accept, PartRole.Primary))
-	add(d, button(Words.Decline, MixNames.Verb.Decline, PartRole.Secondary))
-	addClock(d, mine.inviteEndsAt, now)
 	return d
 end
 
@@ -382,18 +332,18 @@ local function setCard(mine: Mine, now: number, closedEndsAt: number?): CardDraf
 		return nil
 	end
 	local changes: { number } = { ends }
-	local card: Card = { word = word, detail = nil, lines = {}, action = nil }
+	local card: Card = { word = word, detail = nil, jobs = nil, lines = {}, action = nil }
 	local shift, jobs = earned(mine.setShift), earned(mine.setJobs)
 	if mine.setOutcome == MixLineNames.Outcome.Completed then
 		card.detail = mine.setGrades
 		if shift ~= nil then
-			table.insert(card.lines, { label = Words.Shift, value = string.format(Words.MoonPay, shift) })
+			table.insert(card.lines, { label = Words.Shift, moon = shift })
 		end
 		if jobs ~= nil then
-			table.insert(card.lines, { label = Words.Jobs, value = string.format(Words.MoonPay, jobs) })
+			table.insert(card.lines, { label = Words.Jobs, moon = jobs })
 		end
 	elseif jobs ~= nil then
-		card.detail = string.format(Words.LabelValue, Words.Jobs, string.format(Words.MoonPay, jobs))
+		card.jobs = jobs
 	end
 	card.action = cardAction(mine, now, changes)
 	return { card = card, changes = changes }
@@ -404,20 +354,14 @@ function MixLineView.takesFocus(card: Card?, shown: boolean, gamepad: boolean): 
 	return shown and gamepad and action ~= nil and action.kind == PartKind.Button and action.verb ~= nil
 end
 
-function MixLineView.model(strip: Strip, mine: Mine, now: number, inHall: boolean, closedEndsAt: number?): Model
+function MixLineView.model(mine: Mine, now: number, closedEndsAt: number?): Model
 	local set = setCard(mine, now, closedEndsAt)
 	local cards: { { id: string, draft: Draft?, card: Card? } } = {
 		{ id = RowId.Line, draft = lineRow(mine, now) },
-		{ id = RowId.Invite, draft = inviteRow(mine, now) },
 		{
 			id = RowId.Set,
 			draft = if set ~= nil then { parts = {}, changes = set.changes } else nil,
 			card = if set ~= nil then set.card else nil,
-		},
-		{ id = RowId.Vote, draft = if inHall then voteCard(strip, mine, now) else nil },
-		{
-			id = RowId.Notice,
-			draft = if mine.notice ~= nil then { parts = { text(mine.notice, false) }, changes = {} } else nil,
 		},
 	}
 	local model: Model = { rows = {}, refreshAt = nil }

@@ -100,8 +100,13 @@ its own scope.
     list of special cases;
   - screen space has one owner: every HUD element claims a named region through one shared layout module, which
     resolves overlaps and hiding (panels, the rail, the hotbar, chat, jump and the thumbstick) for every device size;
-    no element positions itself, and the offline test proves no two visible elements overlap across the size matrix;
+    no element positions itself, and the offline test proves no two visible elements overlap across the size matrix
+    (one overlay layer, for the emergency pill alone, may cover a panel; brief 61 item 180);
   - a bug found in Play means a rule was too narrow: the fix generalises the rule, and its test, rather than adding a special case.
+- **UI is built with Fusion** (the user, 2026-11-11: "it makes no sense for everything to be manually rolled"; brief 61
+  item 184): house UI is written as Fusion components and trees driven by state objects, never hand-built Instances;
+  Fusion is vendored at one pinned version, never edited, and its one folder is outside the gate's file list by the
+  user's word; all our own code stays gated.
 - **UI is composed from one component hierarchy** (the user, 2026-11-11: "There HAS to be a clear component hiearchy
   that is reused rather than a random lazy list"): one client module per house component (Button by role, Toggle,
   Pill, Disc, Amount, ActionStack, PriceBlock, PaneHeader, Pane, EdgePanel, Card), each with a typed API and its
@@ -365,10 +370,12 @@ that don't change between rounds (the Seoul sections before the one being fixed,
 project has severely degenerated into just running tooling code rather than doing anything useful"). No new Python code
 and no Python fixes: towerfix2, already written, is the last Python change. The Python test harness gets no new
 infrastructure. What the Python generators still own changes only by its Rust rewrite. Tooling work is limited to what
-directly shortens delivery of game changes; game work (the Rust towers, the Rust Seoul sections) comes first. Right after towerfix2's MOONLIGHT turn, the Python Seoul
-test suites (`studio/context/tests/seoul_*`, `seoul_plan_check`, `prepared_freshness`) are deleted and leave every
-landing's selection (the user, 2026-11-11: "Retire and delete"): frozen Python can't change, so they guard nothing. The Rust
-tests and the committed oracle dumps guard the new code; the oracle dump scripts stay as tools.
+directly shortens delivery of game changes; game work (the Rust towers, the Rust Seoul sections) comes first. The Python Seoul
+test suites (`studio/context/tests/seoul_*.py`, `seoul_plan_check` among them) and their drivers are deleted and out of
+every landing's selection (the user, 2026-11-11: "Retire and delete"): frozen Python can't change, so they guard nothing.
+The Rust tests and the committed oracle dumps guard the new code; the oracle dump scripts stay as tools. The Luau Seoul
+suites and their shared files stay in that folder, and so does `prepared_freshness` (the director, 2026-11-11);
+`whichsuites`'s `retired_suites_test` fails on any other `seoul_*` file there.
 
 "Immediately begin Rust tooling adoption, and new tooling is Rust". Every new tool, checker, generator or runner is a
 Rust crate in the workspace `tools/rs/`; existing Python and zsh tools are rewritten whole, one tool at a time, and keep
@@ -402,10 +409,14 @@ acceptance are in `docs/prompts/62-rust-tooling.md` order item 3.
 2. **Elements with fingerprints:** output is built per element (a tower, a roof bay, a deck run, a district block, a
    room's furniture group) from named inputs; an element rebuilds only when an input's fingerprint changes, and
    unchanged elements come from `cache/` ("Computed-result cache"). Tools take `--only <section>` and `--element <id>`.
-3. **Local checks:** a changed element is checked only against its neighbours, through a spatial index; no global
-   all-pairs scan on each run.
+3. **Local checks:** a changed element is checked only against its neighbours: element bounds (box or hull) in a
+   spatial index first, exact part tests (separating axis, GJK) only on overlapping pairs; no all-pairs scan.
+   **Declared contacts** (the user, 2026-11-11: "apply the recommendations on the test improvements"): a builder records
+   each intended joint as it places it (this shoe seats on that bearer); a contact check reports only undeclared ones.
 4. **Two tiers:** every check is marked blocking (a player could see it: a gap, a hole, a part through a face, a blocked
-   path) or warning; only blocking FAILs stop a merge or a MOONLIGHT turn.
+   path) or warning; only blocking FAILs stop a merge or a MOONLIGHT turn. A check counts only what can be seen:
+   coplanar faces only when their finishes differ (or a textured material's tiling could shimmer), overlaps not buried
+   inside solid mass or behind an opaque face.
 5. **The expected diff comes from the elements:** a deploy's expected diff is the list of elements whose fingerprints
    changed, never a hand-written list.
 6. **No fix-up loops:** a generator never places a piece and then lifts, shifts or trims it in repeated rounds until a

@@ -11,13 +11,15 @@
 --                            Dim (a dimmed name or price, the Disabled role)
 --   MoonType.look(tier, strength?) -> Look   { size: HudNames.TextSizeName, role: HudNames.TextRole }: Figure Title size,
 --                            Price Message, Item Chip, Title, Tag, Value and Body Label; Figure, Price, Item, Title and
---                            Value Primary, Tag and Body Secondary; Rest takes Primary to Secondary, Dim any tier to
---                            Disabled. An unknown tier or strength is the caller's error and raises
+--                            Value Primary, Tag and Body Secondary; a strength is HudTypeRules.look's (Rest
+--                            the tier's size in Secondary, Dim in Disabled). An unknown tier or strength is the
+--                            caller's error and raises
 --   MoonType.figureScale(D, V) -> number   the figure's scale on a compact panel (UIScale 1, device px): Kit.MoonPanel's
 --                            CompactFigureSize over Kit.Display's TitleTextSize, for HudText.scale
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonType. Mirror of studio/player/client/MoonType.luau in the project
 -- folder.
 local HudNames = require("./HudNames")
+local HudTypeRules = require("./HudTypeRules")
 
 export type Tier = "Figure" | "Price" | "Item" | "Title" | "Tag" | "Value" | "Body"
 export type Strength = "Full" | "Rest" | "Dim"
@@ -75,15 +77,7 @@ function MoonType.look(tier: Tier, strength: Strength?): Look
 	if full == nil then
 		error("MoonType.look: no tier " .. tostring(tier), 2)
 	end
-	local s: Strength = if strength ~= nil then strength else Strength.Full
-	if s == Strength.Full then
-		return full
-	elseif s == Strength.Rest then
-		return { size = full.size, role = ROLE.Secondary }
-	elseif s == Strength.Dim then
-		return { size = full.size, role = ROLE.Disabled }
-	end
-	error("MoonType.look: no strength " .. tostring(strength), 2)
+	return HudTypeRules.look(full, strength)
 end
 
 function MoonType.figureScale(D: Display, V: Panel): number

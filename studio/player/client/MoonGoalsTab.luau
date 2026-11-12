@@ -1,9 +1,12 @@
 --!strict
 -- The MOON panel's GOALS tab (brief 61 item 45; BC-MOON-3; the Tabs board's GOALS and PhoneGoals): the player's goals in
 -- the panel's own look (MoonLook): FIRST NIGHT while unfinished, TONIGHT, THIS WEEK and NIGHTS OUT, each a heading (its
--- all-done bonus at the right) over its rows, the sections of a column group an edge line apart. Wide, two column groups
--- side by side (MoonGoalsGrid.split: TONIGHT and THIS WEEK in the second), ContentGroupGap apart with the divider
--- between (MoonContentView.divider); compact, one. Each group is a grid (MoonGoalsGrid.columns): the goal's words, its
+-- all-done bonus at the right) over its rows, the sections of a column group an edge line apart. Two column groups side
+-- by side (MoonGoalsGrid.split: TONIGHT and THIS WEEK in the second), ContentGroupGap apart with the divider between
+-- (MoonContentView.divider), wide and wherever a compact panel's room holds them (MoonGoalsGrid.sideBySide: the native
+-- 1115 x 658); else one (a phone, PhoneGoals). The columns' words are measured (HudText.width, which yields: measured
+-- once each, a moment after the first drawing, which estimates them and is drawn again with them while GOALS shows).
+-- Each group is a grid (MoonGoalsGrid.columns): the goal's words, its
 -- count and its MOON right-aligned in their own columns (GoalsRowText), and the action column at the right: DONE on the
 -- TAG tier at its right edge for a finished goal, or SWAP (a SECONDARY at rest) while a TONIGHT goal's swap is left.
 -- Last in the first group, a BRING A FRIEND row with INVITE (a SECONDARY at rest; GoalsInvite; no reward). The tab is
@@ -18,6 +21,7 @@ local Players = game:GetService("Players")
 local SocialService = game:GetService("SocialService")
 
 local GoalsConfig = require("../DalbitGoals/GoalsConfig")
+local AmountRules = require("./AmountRules")
 local GoalsInvite = require("./GoalsInvite")
 local GoalsNames = require("../DalbitGoals/GoalsNames")
 local GoalsRowText = require("./GoalsRowText")
@@ -57,15 +61,32 @@ end
 -- what a group draws: its sections, and BRING A FRIEND last in the first group
 type GroupPlan = { sections: { GoalsStore.Section }, invite: boolean }
 
--- a text's width at the Label size the grid's words take (HudLayout's estimate)
+-- a text's width at the Label size the grid's words take (HudLayout's estimate; a reward's MOON amount by its words,
+-- never narrower than its coin and figure)
 local function measurer(draw: Draw): (text: string) -> number
 	local D = draw.D
 	return function(text: string): number
-		return HudLayout.estimateWidth(text, D.LabelTextSize, D.TextAdvanceEstimate)
+		return HudLayout.estimateWidth(AmountRules.plain(text), D.LabelTextSize, D.TextAdvanceEstimate)
 	end
 end
 
-local function columnsOf(draw: Draw, plan: GroupPlan): MoonGoalsGrid.Columns
+-- the grid's words' widths: measured (HudText.width, a MOON amount by its words) once each, measurer's estimate until
+-- then; `missing` collects the texts not measured yet
+type Widths = { measured: { [string]: number }, missing: { [string]: boolean } }
+
+local function widthOf(draw: Draw, widths: Widths): (text: string) -> number
+	local estimate = measurer(draw)
+	return function(text: string): number
+		local w = widths.measured[text]
+		if w ~= nil then
+			return w
+		end
+		widths.missing[text] = true
+		return estimate(text)
+	end
+end
+
+local function columnsOf(draw: Draw, plan: GroupPlan, widths: Widths): MoonGoalsGrid.Columns
 	local lines: { MoonGoalsGrid.Line } = {}
 	local headings: { MoonGoalsGrid.Heading } = {}
 	for _, section in plan.sections do
@@ -82,7 +103,7 @@ local function columnsOf(draw: Draw, plan: GroupPlan): MoonGoalsGrid.Columns
 	if plan.invite then
 		table.insert(lines, { words = W.InviteRow, action = W.Invite })
 	end
-	return MoonGoalsGrid.columns(lines, headings, measurer(draw), draw.V)
+	return MoonGoalsGrid.columns(lines, headings, widthOf(draw, widths), draw.V)
 end
 
 -- words in a cell `w` wide at `x` in row f, centred down it, at the cell's left or right
@@ -156,8 +177,15 @@ local function heading(look: Look, g: Frame, section: GoalsStore.Section)
 	end
 end
 
-local function drawGroup(look: Look, draw: Draw, parent: Frame, plan: GroupPlan, onSwap: (slot: string) -> (), say: Say)
-	local c = columnsOf(draw, plan)
+local function drawGroup(
+	look: Look,
+	draw: Draw,
+	parent: Frame,
+	plan: GroupPlan,
+	c: MoonGoalsGrid.Columns,
+	onSwap: (slot: string) -> (),
+	say: Say
+)
 	local g = clearFrame()
 	g.Size = UDim2.fromOffset(c.width, 0)
 	g.AutomaticSize = Enum.AutomaticSize.Y
@@ -177,7 +205,64 @@ local function drawGroup(look: Look, draw: Draw, parent: Frame, plan: GroupPlan,
 	look.place(g, parent)
 end
 
+-- the column groups' plans and grids: two side by side where they fit (wide, or the compact panel's room), else one
+local function groupsOf(
+	draw: Draw,
+	sections: { GoalsStore.Section },
+	widths: Widths
+): { { plan: GroupPlan, columns: MoonGoalsGrid.Columns } }
+	local ids: { string } = {}
+	for _, section in sections do
+		table.insert(ids, section.id)
+	end
+	local function build(wide: boolean): { { plan: GroupPlan, columns: MoonGoalsGrid.Columns } }
+		local out = {}
+		for i, indices in MoonGoalsGrid.split(ids, wide, TIMED) do
+			local plan: GroupPlan = { sections = {}, invite = i == 1 }
+			for _, index in indices do
+				table.insert(plan.sections, sections[index])
+			end
+			table.insert(out, { plan = plan, columns = columnsOf(draw, plan, widths) })
+		end
+		return out
+	end
+	local two = build(true)
+	if draw.mode == nil or draw.mode == MoonLayout.Mode.Wide then
+		return two
+	end
+	local across: { number } = {}
+	for _, g in two do
+		table.insert(across, g.columns.width)
+	end
+	local room = draw.state.panelW - 2 * draw.V.CompactPadding
+	return if MoonGoalsGrid.sideBySide(across, room, draw.V.ContentGroupGap) then two else build(false)
+end
+
 function MoonGoalsTab.render(store: GoalsStore.Store, request: (action: string, slot: string?) -> (), say: Say)
+	-- the words' widths for this tab's life, and whether a measuring of the missing ones is under way
+	local widths: Widths = { measured = {}, missing = {} }
+	local measuring = false
+	-- the texts drawn on estimates measured (HudText.width yields), then GOALS drawn again with them while it shows
+	local function measureMissing(draw: Draw)
+		if measuring or next(widths.missing) == nil then
+			return
+		end
+		measuring = true
+		local texts: { string } = {}
+		for text in widths.missing do
+			table.insert(texts, text)
+		end
+		table.clear(widths.missing)
+		task.spawn(function()
+			for _, text in texts do
+				widths.measured[text] = HudText.width(AmountRules.plain(text), HudText.Size.Label)
+			end
+			measuring = false
+			if draw.state.shown == GoalsNames.Tab then
+				draw.render()
+			end
+		end)
+	end
 	return function(b: Frame, draw: Draw)
 		local look = draw.look
 		look.connect(
@@ -193,30 +278,23 @@ function MoonGoalsTab.render(store: GoalsStore.Store, request: (action: string, 
 			look.note(b, HudText.Role.Disabled, draw.V.Unavailable)
 			return
 		end
-		local sections = payload.view.sections
-		local ids: { string } = {}
-		for _, section in sections do
-			table.insert(ids, section.id)
-		end
-		local wide = draw.mode == nil or draw.mode == MoonLayout.Mode.Wide
 		local root = clearFrame()
 		root.Size = UDim2.new()
 		root.AutomaticSize = Enum.AutomaticSize.XY
-		look.list(root, 0, true).VerticalAlignment = Enum.VerticalAlignment.Top
+		local across = look.list(root, 0, true)
+		across.VerticalAlignment = Enum.VerticalAlignment.Top
+		across.ItemLineAlignment = Enum.ItemLineAlignment.Stretch -- the divider as tall as the groups (MoonContentView)
 		look.place(root, b)
 		local function onSwap(slot: string)
 			request(GoalsNames.Action.Swap, slot)
 		end
-		for i, indices in MoonGoalsGrid.split(ids, wide, TIMED) do
+		for i, g in groupsOf(draw, payload.view.sections, widths) do
 			if i > 1 then
 				MoonContentView.divider(look, root, draw.V)
 			end
-			local plan: GroupPlan = { sections = {}, invite = i == 1 }
-			for _, index in indices do
-				table.insert(plan.sections, sections[index])
-			end
-			drawGroup(look, draw, root, plan, onSwap, say)
+			drawGroup(look, draw, root, g.plan, g.columns, onSwap, say)
 		end
+		measureMissing(draw)
 	end
 end
 

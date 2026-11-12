@@ -13,20 +13,33 @@
 --       PhoneGiftConfirmPreviewHeight
 --   MoonPaneCompact.cell(n, gap) -> (scale, offset)   one of n equal cells across a row, gap apart: the shared button
 --       row's buttons and GIFT TO's recipients
+--   MoonPaneCompact.cellCount(n, V) -> number   the action row's cells for n parts: never fewer than CompactActionCells
+--       (the Phone* boards' 1fr 1fr), so a lone action takes one cell, never the row
+--   MoonPaneCompact.part(cellW, sizes, part, gap) -> PartFit   a part in its cell cellW wide: buttons alone fill it;
+--       words (a label or status, sizes.words px) beside a button take what the button leaves, gap before it, the
+--       button yielding from its width (sizes.want) toward its own words' room (sizes.least) to give them room; the
+--       words wrap within the row (sizes.rowH, a line sizes.lineH tall) and fit while their lines do (PartFit: words,
+--       button px, lines, fits; board-check R3-3)
 --   MoonPaneCompact.stack(heights, gap) -> px   rows `heights` tall stacked gap apart
 --   MoonPaneCompact.bodyHeight(v, V, D) -> px   the compact pane's rows under its preview for view `v` (MoonPaneView):
 --       the item's row (or GIFT TO's mini row), a pass's BUY row, the rows (in the highlight box, RowGap inside its top
 --       and bottom, when boxed) and GIFT TO's recipients GiftColumns across; each row its words' or its tallest
---       button's height (the role's Kit.Display Button<Role>Height). STORE's moment rows are not counted
+--       button's height (a cells row its tallest part's) (the role's Kit.Display Button<Role>Height). STORE's moment rows are not counted
 --   MoonPaneCompact.fitPreview(h, below, bodyH, phase, gap) -> px   the preview's height in a body bodyH tall with
---       `below` px of rows under it: a spend confirm (A, G) never scrolls, so where h, the gap and its rows don't fit,
---       the preview drops to 0 (brief 61 item 168.2); every other phase keeps h
+--       `below` px of rows under it, so the rows never fall below the panel's bottom: where h, the gap and the rows
+--       don't fit, a spend confirm (A, G) drops the preview to 0 (brief 61 item 168.2) and every other phase shortens it
+--       to the room left (board-check R3-3; 0 when none is)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonPaneCompact. Mirror of studio/player/client/MoonPaneCompact.luau in
 -- the project folder.
 local ButtonRoles = require("./ButtonRoles")
 local MoonPaneRules = require("./MoonPaneRules")
 
 export type Room = "Phone" | "Tablet"
+-- a part's sizes (MoonPaneCompact.part), px: its button's width and its words' room, its words' own width, the row's
+-- height and a line of its words
+export type PartSizes = { want: number, least: number, words: number, rowH: number, lineH: number }
+-- a part as fitted: its words' width, its button's, the lines its words take and whether they fit the row
+export type PartFit = { words: number, button: number, lines: number, fits: boolean }
 
 -- Kit.MoonPanel, as far as the sizes read it
 export type Panel = {
@@ -38,6 +51,7 @@ export type Panel = {
 	CompactItemRowHeight: number,
 	CompactCardHeight: number,
 	GiftColumns: number,
+	CompactActionCells: number,
 }
 -- Kit.Display, as far as the sizes read it (and its Button<Role>Height entries by name)
 export type Display = {
@@ -96,8 +110,17 @@ function MoonPaneCompact.previewHeight(
 	return V.PhonePreviewHeight
 end
 
--- a row's height: its words' (a name over its @username, or one line) or its tallest button's
+-- a row's height: its words' (a name over its @username, or one line) or its tallest button's; a cells row its
+-- tallest part's
 local function rowHeight(r: MoonPaneRules.Row, D: Display): number
+	local parts = r.parts
+	if parts ~= nil then
+		local tallest = 0
+		for _, part in parts do
+			tallest = math.max(tallest, rowHeight(part, D))
+		end
+		return tallest
+	end
 	local h = if r.user ~= nil then D.ChipTextSize + D.LabelHeight else D.LabelHeight
 	for _, b in r.buttons do
 		h = math.max(h, D[ButtonRoles.attr(b.role, ButtonRoles.Token.Height)])
@@ -141,11 +164,32 @@ function MoonPaneCompact.fitPreview(
 	phase: MoonPaneRules.Phase,
 	gap: number
 ): number
-	local confirm = phase == PHASE.Confirm or phase == PHASE.GiftConfirm
-	if confirm and h > 0 and h + gap + below > bodyH then
+	if h <= 0 or h + gap + below <= bodyH then
+		return h
+	end
+	if phase == PHASE.Confirm or phase == PHASE.GiftConfirm then
 		return 0
 	end
-	return h
+	return math.max(0, bodyH - below - gap)
+end
+
+function MoonPaneCompact.cellCount(n: number, V: Panel): number
+	return math.max(V.CompactActionCells, n)
+end
+
+function MoonPaneCompact.part(cellW: number, sizes: PartSizes, part: MoonPaneRules.Row, gap: number): PartFit
+	if part.label == nil and part.status == nil then
+		return { words = 0, button = cellW, lines = 0, fits = true }
+	end
+	local most = math.max(1, math.floor(sizes.rowH / sizes.lineH))
+	local b = 0
+	if #part.buttons > 0 then
+		local hi = math.min(sizes.want, cellW)
+		b = math.clamp(cellW - gap - sizes.words, math.min(sizes.least, hi), hi)
+	end
+	local room = math.max(0, cellW - b - (if b > 0 then gap else 0))
+	local lines = if room > 0 then math.ceil(sizes.words / room) else math.huge
+	return { words = room, button = b, lines = lines, fits = lines <= most }
 end
 
 function MoonPaneCompact.cell(n: number, gap: number): (number, number)

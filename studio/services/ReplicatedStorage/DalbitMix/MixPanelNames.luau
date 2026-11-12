@@ -8,8 +8,11 @@
 --   Names.deck(id, part), Names.channel(id, part)   an element's name for one deck or channel
 --   Names.displayTitle(name)   a library track's name without its trailing parenthesised library and artist credit
 --   Text        the longest words each element holds (upper case, no middle dot), what the layout sizes against
---   TransportFull, TransportTabs   a deck's transport pads by column (full, six) or by row (tabs, five); KnobOrder the knobs' order
---   Role        what a button means to the house colours (Plain, Danger); the client maps a role to its token
+--   TransportFull, TransportTabs   a deck's transport pads by column (full, six) or by row (tabs, five); TransportTabsSpan the
+--               cells a tabs pad spans (CUE two); KnobOrder the knobs' order
+--   Tone, Align a text's tier (Value or Label) and its alignment in its rect
+--   Role        what a button means to the house colours (Plain, Danger, Tertiary, Strong, Pad, Tab, TabSelected);
+--               MixPanelInk maps a role to its look
 --   focusColumns / focusGraph   the D-pad grid (dj-workflow.md "The inputs"): deck A, channel A, the crossfader and the
 --               panel's own controls, channel B, deck B; a column is rows, a row is names left to right
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixPanelNames. Tested by tests/mix_panel_layout.luau.
@@ -21,6 +24,10 @@ local SEPARATOR = "."
 local DECK_PREFIX = "Deck"
 local CHANNEL_PREFIX = "Channel"
 local PAD_PREFIX = "Pad"
+local PERCENT = 100
+-- the tempo fader's end words: the range in whole percent, signed (the boards' -8 and +8)
+local RANGE_WORDS = table.freeze({ Top = "%d", Foot = "%+d" })
+local TEMPO_REACH = math.round(MixConfig.Tempo.Range * PERCENT)
 
 export type Links = { Up: string?, Down: string?, Left: string?, Right: string? }
 export type Graph = { [string]: Links }
@@ -29,6 +36,10 @@ export type Present = { [string]: boolean }
 local Element = table.freeze({
 	Panel = "Panel",
 	Title = "Title",
+	SongLabel = "SongLabel",
+	Song = "Song",
+	CapLabel = "CapLabel",
+	Cap = "Cap",
 	Tabs = "Tabs",
 	TabDeckA = "TabDeckA",
 	TabMixer = "TabMixer",
@@ -44,6 +55,8 @@ local Element = table.freeze({
 	PhaseMeter = "PhaseMeter",
 	PhaseReadout = "PhaseReadout",
 	Crossfader = "Crossfader",
+	MixerRuleLeft = "MixerRuleLeft", -- the full panel's hairlines either side of the mixer column
+	MixerRuleRight = "MixerRuleRight",
 	Chat = "Chat",
 	KeyRow = "KeyRow",
 })
@@ -55,11 +68,16 @@ local DeckPart = table.freeze({
 	Air = "Air",
 	Notice = "Notice",
 	TrackList = "TrackList",
+	BpmLabel = "BpmLabel",
 	Bpm = "Bpm",
+	TempoLabel = "TempoLabel",
 	Tempo = "Tempo",
 	Time = "Time",
 	Jog = "Jog",
 	Waveform = "Waveform",
+	LaneTag = "LaneTag", -- the deck's letter at its lane's left
+	PhaseTag = "PhaseTag", -- the deck's letter by its row of the phase meter
+	CrossTag = "CrossTag", -- the deck's letter at its end of the full panel's crossfader
 	Overview = "Overview",
 	Load = "Load",
 	Cue = "Cue",
@@ -68,6 +86,8 @@ local DeckPart = table.freeze({
 	Loop4 = "Loop4",
 	Loop8 = "Loop8",
 	TempoFader = "TempoFader",
+	TempoTop = "TempoTop", -- the tempo fader's top word: -Tempo.Range in percent
+	TempoFoot = "TempoFoot", -- its foot word: +Tempo.Range in percent
 	TempoFineDown = "TempoFineDown",
 	TempoFineUp = "TempoFineUp",
 })
@@ -80,6 +100,7 @@ local ChannelPart = table.freeze({
 	Headphone = "Headphone",
 	Fader = "Fader",
 	Meter = "Meter",
+	Tag = "Tag", -- the channel's deck letter under its fader
 	Region = "Region", -- a rect kept clear for another system (the hall chat window, the key hint row): never drawn
 })
 
@@ -99,8 +120,24 @@ local Kind = table.freeze({
 	Region = "Region", -- a rect kept clear for another system (the hall chat window, the key hint row): never drawn
 })
 
--- What a button means to the house colours: the client maps a role to its token, never a literal here.
-local Role = table.freeze({ Plain = "Plain", Danger = "Danger" })
+-- A text's tier (the boards): a Value at Kit.Display.ChipTextSize in Primary, a Label (the word naming a value or a control) at
+-- LabelTextSize in Secondary; a text with no tone is at LabelTextSize in Primary (a track title in the full panel, a tag).
+local Tone = table.freeze({ Value = "Value", Label = "Label" })
+-- A text's alignment in its rect; a text with none is left-aligned.
+local Align = table.freeze({ Left = "Left", Right = "Right", Center = "Center" })
+
+-- What a button means to the house colours (MixPanelInk maps a role to its look, the client to its tokens): Plain a key
+-- (Secondary), Danger, Tertiary (MORE: words only), Strong (HYPE and the DECKS disc: the full Led ring), Pad (a hot cue
+-- pad: tinted while a recall is held), Tab and TabSelected (the tabs: no ring, the selected one tinted).
+local Role = table.freeze({
+	Plain = "Plain",
+	Danger = "Danger",
+	Tertiary = "Tertiary",
+	Strong = "Strong",
+	Pad = "Pad",
+	Tab = "Tab",
+	TabSelected = "TabSelected",
+})
 
 local function padPart(index: number): string
 	return PAD_PREFIX .. tostring(index)
@@ -122,7 +159,11 @@ end
 
 -- The longest words each element holds, so the layout gives it room (upper case, one row each).
 local Text: { [string]: string } = table.freeze({
-	[Element.Title] = "HALL DECKS  SONG 2 OF 3  TURN CAP IN 9:19",
+	[Element.Title] = "HALL DECKS",
+	[Element.SongLabel] = "SONG",
+	[Element.Song] = "2 OF 3",
+	[Element.CapLabel] = "TURN CAP",
+	[Element.Cap] = "88:88", -- the cap's minutes and seconds left, at most two digits each
 	[Element.HeadphoneLevel] = "HEADPHONE LEVEL",
 	[Element.Hype] = "HYPE",
 	[Element.More] = "MORE",
@@ -135,8 +176,12 @@ local Text: { [string]: string } = table.freeze({
 	[DeckPart.Name] = "DECK A",
 	[DeckPart.Air] = "LOADING", -- the longest of ON AIR, IN MIX and LOADING
 	[DeckPart.Notice] = "LOAD AGAIN TO REPLACE", -- takes the track title's place for 2 s; LOAD FAILED (shorter) the same
-	[DeckPart.Bpm] = "BPM 122.0",
-	[DeckPart.Tempo] = "TEMPO +0.0%",
+	[DeckPart.BpmLabel] = "BPM",
+	[DeckPart.Bpm] = "188.8", -- a BPM to one decimal (MixPanelClientConfig.Format.Bpm)
+	[DeckPart.TempoLabel] = "TEMPO",
+	[DeckPart.TempoTop] = string.format(RANGE_WORDS.Top, -TEMPO_REACH),
+	[DeckPart.TempoFoot] = string.format(RANGE_WORDS.Foot, TEMPO_REACH),
+	[DeckPart.Tempo] = "+8.8%", -- a signed tempo to one decimal (Format.Tempo), within MixConfig.Tempo.Range
 	[DeckPart.Time] = "1:58 / -0:16",
 	[DeckPart.Load] = "LOAD",
 	[DeckPart.Cue] = "CUE",
@@ -157,8 +202,6 @@ local Text: { [string]: string } = table.freeze({
 	-- the pinned PLAY buttons name their deck
 	PlayA = "PLAY A",
 	PlayB = "PLAY B",
-	-- the title in a tab, where the screen is narrower: the song and the cap
-	TitleTabs = "SONG 2 OF 3",
 	-- a readout's value while its deck has no track (BPM --)
 	EmptyReadout = "--",
 })
@@ -184,6 +227,9 @@ local TransportTabs: { { string } } = table.freeze({
 	table.freeze({ DeckPart.Load, DeckPart.Loop4, DeckPart.Loop8 }),
 	table.freeze({ DeckPart.Cue, DeckPart.Sync }),
 })
+
+-- a transport pad that spans more than one of the tabs' cells: CUE under LOAD and LOOP 4 (the Tablet board)
+local TransportTabsSpan: { [string]: number } = table.freeze({ [DeckPart.Cue] = 2 })
 
 local KnobOrder: { string } = table.freeze({ ChannelPart.High, ChannelPart.Mid, ChannelPart.Low, ChannelPart.Filter })
 
@@ -324,8 +370,11 @@ return table.freeze({
 	InputKind = InputKind,
 	Kind = Kind,
 	Text = Text,
+	Tone = Tone,
+	Align = Align,
 	TransportFull = TransportFull,
 	TransportTabs = TransportTabs,
+	TransportTabsSpan = TransportTabsSpan,
 	Role = Role,
 	KnobOrder = KnobOrder,
 	focusColumns = focusColumns,

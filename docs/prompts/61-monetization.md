@@ -1028,3 +1028,53 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
        one letter-spacing for every tier; GIFT TO picks a recipient by pressing their list row.
     The build order: the component modules and the new Kit.Display tokens first, then the screens move onto them
     (DJ LINE, the MOON item pane, the emergency pill and shift pill, then the DJ panel and MOON panel).
+180. **HudRegions contract** (the director's calls, 2026-11-11, from g2's layout owner):
+    1. One overlay layer, for the emergency pill only: it may cover a Panel and nothing else, and the test asserts
+       exactly that. Every other pair of shown boxes never overlaps.
+    2. Item 155.2 stands: while the DJ panel is open, its claim hides the hotbar, top stack, shift pill and left
+       cards, even where they would fit beside it.
+    3. The Action and Hotbar regions may slide on two axes (sideways and up), as the boards draw on phones, so the
+       rail and shift pill don't hide whenever the pill shows.
+    4. When the solve hides a pinned Roblox control (the thumbstick, jump, RUN), one glue step disables it until it
+       shows again.
+181. **HANMADANG player DJ placement and safety** (the director's calls, 2026-11-11, from g4's survey; within item
+    147.2's "Main set, NPC stay but they don't speak or say anything. Just animate"):
+    1. While a player holds the decks at Set01, the NPC DJs at stands 2 and 3 step back 1.5 studs off the counter at
+       runtime (no geometry change) and keep animating; the player stands at the set's centre, and a B2B guest at
+       stand 2 or 3 on their deck's side.
+    2. At a call-up, the hold finishes any NPC walk and walks the group to Set01, so they animate beside the player.
+    3. The flash cap holds at any tempo: the moving heads' cap (VenueHeadLevels) scales by PlaybackSpeed, so +12%
+       tempo never raises a flash rate above MaxRate. FlashGuard itself is unchanged.
+182. **HANMADANG's music is too loud and clips** (the user, 2026-11-11: "HANMADANG Stadium music is too loud and sounds
+    distorted or clipping. This is an existing issue but I would like it fixed now. Consider dBFS and loudness safety.
+    It's still a rave stadium but it shouldn't be blowing out player speakers"; answer "Clearly louder (+8 dB)"). The
+    cause: 18 emitters (8 pylons, 10 central hangs) each reach the floor centre at about 0.4 (Kit.Sound.Placed.Hanmadang),
+    and together they sum to roughly 7 times one emitter. The fix:
+    - the floor centre's level is set about 8 dB above the hall's DJ music at its dance floor, computed from the
+      emitters' roll-off and count, with the gain applied once to the zone's player (one named Kit value), never per
+      emitter;
+    - a peak limiter on the zone's output keeps every peak at or below -1 dBFS, so nothing clips on any track;
+    - the same chain holds for the player DJ's mix at HANMADANG (item 140) and its party lists;
+    - an offline test computes the summed level at the floor centre and asserts the target and the ceiling.
+    It is runtime-only where it can be (the zone's player and its output), so it goes live by Rojo without a rebuild.
+183. **HudRegions details** (the director's calls, 2026-11-11, from g2's layout owner):
+    1. One rule for gaps: every Kit size scales with the HUD scale, so MixPanelFit's panel-to-rail gap scales too.
+    2. On a touch tablet with the DJ panel open, the rail outranks the touch controls; the solve hides the thumbstick
+       and the glue disables it (item 180.4), since the DJ stands at the console.
+    3. The matrix uses each device's real topbar (44 px on phones, as the boards draw); sizes below a panel's reference
+       size (640 x 360 for the DJ panel) are out of that panel's matrix, since PanelMinScale is 1.
+    4. Kit.Display owns the thumbstick area and the notch insets, so no module keeps its own copy.
+184. **The UI is built with a framework, not hand-rolled** (the user, 2026-11-11: "We have a component artifact board but
+    it makes no sense for everything to be manually rolled"; answers "Use a UI framework", "Fusion" and "Exclude the
+    vendor folder"):
+    - the house UI is written with Fusion, vendored into the repo at one pinned version and never edited by us;
+    - the component hierarchy (item 176, components.md) is a set of Fusion components with typed props; screens are
+      Fusion trees of them, driven by state objects, never hand-built Instances or per-element pixel offsets;
+    - the user allows the one vendored Fusion folder to be left out of the code-quality gate's file list; everything we
+      write, every component and screen included, stays fully gated;
+    - the item pane (item 170), the MOON tabs and new screens are rebuilt on it first, then the rest of the HUD moves over.
+185. **MOON STATS on a phone is broken** (the user, 2026-11-11, "More UI faults for mobile", a capture at about 844 x
+    390): the tab track is cut off (GOALS clipped, EVENTS gone) and squeezes the SAVING OFF sign to an icon; the OUT AND
+    ABOUT column's values are cut off past the panel's edge; three columns are crammed into the phone panel; amounts
+    say MOON. It is rebuilt from the PhoneStats board on the Fusion components, with the tab track scrolling or
+    collapsing as the board draws.

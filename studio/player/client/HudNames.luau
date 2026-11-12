@@ -19,6 +19,24 @@
 --                          Control
 --   HudNames.TextRole.<r>  HudText's text roles (Kit.Display.TextRoles): Primary, Secondary, Disabled, Inverted, Brass,
 --                          Robux
+-- The house component hierarchy's names (brief 61 item 179; docs/ui-spec/moonlight-hud/components.md, HudTypes their
+-- types):
+--   HudNames.Role.<r>      a Button's role, the six of components.md section 3: Primary, Secondary, Tertiary, Spend,
+--                          Robux, Danger (ButtonRoles.look maps a role and its `main` to the ButtonRole look it draws)
+--   HudNames.ButtonState.<s>  a Button's state: Rest, Lit, Unavailable, Pending (the outline pulses after PendingDelay)
+--   HudNames.Width.<w>     a Button's width: Stack (StackWidth), Half (a pair row's half), Row (RowActionWidth), Fit (its
+--                          words, at least ButtonHeight)
+--   HudNames.Tier.<t>      a text tier (Kit.Display.TextTiers): Figure, Title, Value, Action, Heading, Meta, Control
+--   HudNames.Strength.<s>  a tier's strength: Full (its own role), Rest (Secondary), Dim (Disabled)
+--   HudNames.Align.<a>     a text's alignment: Left, Right
+--   HudNames.Currency.<c>  an Amount's currency: Moon, Robux
+--   HudNames.StackRowKind.<k>  an ActionStack row: One (a Stack button), Pair (keep and commit halves), Notice
+--   HudNames.PriceMetaKind.<k>  a PriceBlock's META line: Left (the balance after), Need (the shortfall), Status
+--   HudNames.NoticeKind.<k>  a Notice: Done, Failed, Info
+--   HudNames.PickState.<s>  a ListRow's or Card's state: Rest, Selected, Unavailable
+--   HudNames.PaneLayout.<l>  a Pane's layout: Tall (one column), Compact (header over columns)
+--   HudNames.Slot.<s>      a SlotPill's screen slot: Emergency, Status, Toast, Bar
+--   HudNames.SlotPartKind.<k>  a SlotPill's words: Heading (HEADING words), Value (a VALUE clock), Amount
 --   HudNames.Attr.<a>      instance attributes: PromptOff (a ProximityPrompt's; true = the house prompt renderer leaves
 --                          it alone), PromptHouse (a ProximityPrompt's house mark, set on the client only by
 --                          HousePrompts: true = restyled by it, false = given back to Roblox's style)
@@ -43,6 +61,20 @@ export type ButtonRole =
 	| "RobuxRing"
 export type TextSizeName = "Chip" | "Label" | "Title" | "Message" | "Control"
 export type TextRole = "Primary" | "Secondary" | "Disabled" | "Inverted" | "Brass" | "Robux"
+export type Role = "Primary" | "Secondary" | "Tertiary" | "Spend" | "Robux" | "Danger"
+export type ButtonState = "Rest" | "Lit" | "Unavailable" | "Pending"
+export type Width = "Stack" | "Half" | "Row" | "Fit"
+export type Tier = "Figure" | "Title" | "Value" | "Action" | "Heading" | "Meta" | "Control"
+export type Strength = "Full" | "Rest" | "Dim"
+export type Align = "Left" | "Right"
+export type Currency = "Moon" | "Robux"
+export type StackRowKind = "One" | "Pair" | "Notice"
+export type PriceMetaKind = "Left" | "Need" | "Status"
+export type NoticeKind = "Done" | "Failed" | "Info"
+export type PickState = "Rest" | "Selected" | "Unavailable"
+export type PaneLayout = "Tall" | "Compact"
+export type Slot = "Emergency" | "Status" | "Toast" | "Bar"
+export type SlotPartKind = "Heading" | "Value" | "Amount"
 
 local State: { Rest: State, Lit: State, Unavailable: State } = table.freeze({
 	Rest = "Rest" :: State,
@@ -129,6 +161,116 @@ local TextRole: {
 		Robux = "Robux" :: TextRole,
 	})
 
+-- the component hierarchy's names, each typed as its union so a caller passes one with no cast
+local Role: {
+	Primary: Role,
+	Secondary: Role,
+	Tertiary: Role,
+	Spend: Role,
+	Robux: Role,
+	Danger: Role,
+} =
+	table.freeze({
+		Primary = "Primary" :: Role,
+		Secondary = "Secondary" :: Role,
+		Tertiary = "Tertiary" :: Role,
+		Spend = "Spend" :: Role,
+		Robux = "Robux" :: Role,
+		Danger = "Danger" :: Role,
+	})
+
+local ButtonState: { Rest: ButtonState, Lit: ButtonState, Unavailable: ButtonState, Pending: ButtonState } =
+	table.freeze({
+		Rest = "Rest" :: ButtonState,
+		Lit = "Lit" :: ButtonState,
+		Unavailable = "Unavailable" :: ButtonState,
+		Pending = "Pending" :: ButtonState,
+	})
+
+local Width: { Stack: Width, Half: Width, Row: Width, Fit: Width } = table.freeze({
+	Stack = "Stack" :: Width,
+	Half = "Half" :: Width,
+	Row = "Row" :: Width,
+	Fit = "Fit" :: Width,
+})
+
+local Tier: {
+	Figure: Tier,
+	Title: Tier,
+	Value: Tier,
+	Action: Tier,
+	Heading: Tier,
+	Meta: Tier,
+	Control: Tier,
+} =
+	table.freeze({
+		Figure = "Figure" :: Tier,
+		Title = "Title" :: Tier,
+		Value = "Value" :: Tier,
+		Action = "Action" :: Tier,
+		Heading = "Heading" :: Tier,
+		Meta = "Meta" :: Tier,
+		Control = "Control" :: Tier,
+	})
+
+local Strength: { Full: Strength, Rest: Strength, Dim: Strength } = table.freeze({
+	Full = "Full" :: Strength,
+	Rest = "Rest" :: Strength,
+	Dim = "Dim" :: Strength,
+})
+
+local Align: { Left: Align, Right: Align } = table.freeze({
+	Left = "Left" :: Align,
+	Right = "Right" :: Align,
+})
+
+local Currency: { Moon: Currency, Robux: Currency } = table.freeze({
+	Moon = "Moon" :: Currency,
+	Robux = "Robux" :: Currency,
+})
+
+local StackRowKind: { One: StackRowKind, Pair: StackRowKind, Notice: StackRowKind } = table.freeze({
+	One = "One" :: StackRowKind,
+	Pair = "Pair" :: StackRowKind,
+	Notice = "Notice" :: StackRowKind,
+})
+
+local PriceMetaKind: { Left: PriceMetaKind, Need: PriceMetaKind, Status: PriceMetaKind } = table.freeze({
+	Left = "Left" :: PriceMetaKind,
+	Need = "Need" :: PriceMetaKind,
+	Status = "Status" :: PriceMetaKind,
+})
+
+local NoticeKind: { Done: NoticeKind, Failed: NoticeKind, Info: NoticeKind } = table.freeze({
+	Done = "Done" :: NoticeKind,
+	Failed = "Failed" :: NoticeKind,
+	Info = "Info" :: NoticeKind,
+})
+
+local PickState: { Rest: PickState, Selected: PickState, Unavailable: PickState } = table.freeze({
+	Rest = "Rest" :: PickState,
+	Selected = "Selected" :: PickState,
+	Unavailable = "Unavailable" :: PickState,
+})
+
+local PaneLayout: { Tall: PaneLayout, Compact: PaneLayout } = table.freeze({
+	Tall = "Tall" :: PaneLayout,
+	Compact = "Compact" :: PaneLayout,
+})
+
+local Slot: { Emergency: Slot, Status: Slot, Toast: Slot, Bar: Slot } = table.freeze({
+	Emergency = "Emergency" :: Slot,
+	Status = "Status" :: Slot,
+	Toast = "Toast" :: Slot,
+	Bar = "Bar" :: Slot,
+})
+
+local SlotPartKind: { Heading: SlotPartKind, Value: SlotPartKind, Amount: SlotPartKind } = table.freeze({
+	Heading = "Heading" :: SlotPartKind,
+	Value = "Value" :: SlotPartKind,
+	Amount = "Amount" :: SlotPartKind,
+})
+
 local Attr = table.freeze({
 	PromptOff = "PromptOff",
 	PromptHouse = "PromptHouse",
@@ -143,5 +285,19 @@ return table.freeze({
 	ButtonRole = ButtonRole,
 	TextSizeName = TextSizeName,
 	TextRole = TextRole,
+	Role = Role,
+	ButtonState = ButtonState,
+	Width = Width,
+	Tier = Tier,
+	Strength = Strength,
+	Align = Align,
+	Currency = Currency,
+	StackRowKind = StackRowKind,
+	PriceMetaKind = PriceMetaKind,
+	NoticeKind = NoticeKind,
+	PickState = PickState,
+	PaneLayout = PaneLayout,
+	Slot = Slot,
+	SlotPartKind = SlotPartKind,
 	Attr = Attr,
 })

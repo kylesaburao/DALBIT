@@ -16,15 +16,19 @@
 --   EdgeBox.publish(player, frame, EdgeBox.name(prefix, panelName)) -> { RBXScriptConnection }
 -- Every edge panel publishes: MENU (ReplicatedStorage.DalbitFood.MenuPanel), MOON (MoonHud), DANCE
 -- (ReplicatedStorage.DalbitClub.DanceHud), settings (Settings), emote wheel (EmoteWheel: the wheel's disc), STAFF
--- (ReplicatedStorage.DalbitSky.SkyPanel), DESK (ReplicatedStorage.DalbitNpcs.DeskPanel) and the hall DJ panel (Decks:
--- ReplicatedStorage.DalbitPlayer.MixPanel's Panel frame; the hotbar hides under it rather than moving clear); a new edge
--- panel does the same with its own frame and name. The hotbar warns, once per panel, when an open panel publishes no box.
+-- (ReplicatedStorage.DalbitSky.SkyPanel), DESK (ReplicatedStorage.DalbitNpcs.DeskPanel), DJ LINE (DjLine) and the hall DJ
+-- panel (Decks: ReplicatedStorage.DalbitPlayer.MixPanel's Panel frame; the hotbar hides under it rather than moving
+-- clear); a new edge panel does the same with its own frame and name. The hotbar warns, once per panel, when an open panel publishes no box.
 --   EdgeBox.name(prefix, panel) -> string          the attribute a panel's box is in
 --   EdgeBox.isName(prefix, attribute) -> boolean   an attribute is some panel's box (a reader's change filter)
 --   EdgeBox.box(minX, minY, maxX, maxY, originX, originY) -> Box?   a published box in a reader's px (nil when empty)
 --   EdgeBox.publish(player, frame, attribute) -> { RBXScriptConnection }   publishes `frame`'s box as above
 --   EdgeBox.read(player, attribute, origin) -> Box?   the box in `attribute` relative to `origin` (a GUI's
 --                                                     AbsolutePosition); nil when none is published
+--   EdgeBox.meets(a, b) -> boolean                  two boxes in the same px overlap (touching edges don't)
+--   EdgeBox.clearOf(control, box?) -> boolean       a control off the rail (the touch RUN disc) shows: no open panel's
+--                                                     box, or one that doesn't meet it (board-check R3-7: the compact
+--                                                     MOON panel on a phone covers the RUN disc, which hides)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.EdgeBox. Mirror of studio/player/client/EdgeBox.luau in the project
 -- folder.
 local EdgeBox = {}
@@ -76,6 +80,14 @@ function EdgeBox.read(player: Player, attribute: string, origin: Vector2): Box?
 	end
 	local r = value :: Rect
 	return EdgeBox.box(r.Min.X, r.Min.Y, r.Max.X, r.Max.Y, origin.X, origin.Y)
+end
+
+function EdgeBox.meets(a: Box, b: Box): boolean
+	return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
+end
+
+function EdgeBox.clearOf(control: Box, box: Box?): boolean
+	return box == nil or not EdgeBox.meets(control, box)
 end
 
 return EdgeBox

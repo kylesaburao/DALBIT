@@ -4,16 +4,18 @@
 -- no Roblox API, requires nothing. Spacing, text sizes and the 44 px target come from Kit.Display and MixConfig.Input; the
 -- hot cue count and the waveform colours are MixConfig's (HotCue.Count, Wave.Colors). This file holds what the panel itself
 -- decides, in px at scale 1.
---   Full      Width, Pad, MixerWidth, TransportCell
---   Tabs      Width, Height, Pad, Tablet and Compact (the cluster's sizes at 750 wide and under it), PlayWidth, MinWidth
+--   Full      Width, Height, Left, Pad, MixerWidth, TransportCell
+--   Tabs      Width, Height, MinHeight, Top, Pad, Tablet and Compact (the cluster's sizes at 750 wide and under it), PlayWidth, MinWidth
 --   List      Width, Rows (the LOAD list and the guest picker)
 --   Chat      Width, Top (the hall chat window, top left under the topbar)
 --   Units     Overview, Meter, Phase, Lane, LaneTag, KeyRow (multiples of Kit.Display.Unit)
---   Count     MeterCells, KnobColumns
+--   Count     MeterCells, KnobColumns, PhaseCells
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixPanelConfig. Tested by tests/mix_panel_layout.luau.
 return table.freeze({
 	Full = table.freeze({
 		Width = 1152, -- the final Main board's panel width (item 117)
+		Height = 484, -- the Main board's panel height at scale 1; the decks and the mixer take what their rows leave
+		Left = 24, -- the Main board's panel left (and the Metrics board's (W - 48) / 1152 cap: 24 each side)
 		Pad = 16, -- the board's side and bottom padding inside the panel
 		MixerWidth = 368, -- the mixer column between the decks: two 110 px knob grids, faders and meters with room between
 		-- a transport pad's width: two columns of three beside the jog, narrow enough that the jog is Kit.Display.JogSize
@@ -23,6 +25,8 @@ return table.freeze({
 	Tabs = table.freeze({
 		Width = 750, -- the tab layout's panel at scale 1 (Metrics board)
 		Height = 325,
+		MinHeight = 315, -- the shortest tabs panel: the PhoneCompact board's at 667 x 375, under the topbar's band
+		Top = 44, -- px from the screen's top the tabs panel never passes: the Phone and PhoneCompact boards' topbar band
 		Pad = 10, -- the phone and tablet boards' padding: the cluster of controls needs the width
 		Tablet = table.freeze({ Cell = 96, Hot = 64, Jog = 100, Fine = 84, Gap = 12, Lane = 32 }),
 		-- from 611 to 749 px of room: pads 78, hot cues 52, jog 86, TEMPO buttons 82, lanes 27 (Metrics board)
@@ -49,5 +53,6 @@ return table.freeze({
 	Count = table.freeze({
 		MeterCells = 15, -- a channel's level meter has this many cells (the user's boards)
 		KnobColumns = 2, -- a strip's knob grid: two columns of two (HIGH MID, LOW FILTER)
+		PhaseCells = 16, -- a phase meter row's cells: a bar's 16ths (the Main board)
 	}),
 })

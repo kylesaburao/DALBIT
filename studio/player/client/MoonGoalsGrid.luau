@@ -6,6 +6,9 @@
 --   MoonGoalsGrid.split(ids, wide, timed) -> { { number } }   the sections (their ids, in the payload's order) as column
 --       groups of their indices: wide, two groups side by side (the timed ones, TONIGHT and THIS WEEK, in the second; the
 --       rest and BRING A FRIEND in the first), a group with no section dropped; compact, one group of all
+--   MoonGoalsGrid.sideBySide(widths, room, gap) -> boolean   whether column groups `widths` px wide stand side by side,
+--       gap apart, in `room` px: the wide panel, and a compact one with the room (the native 1115 x 658), takes two
+--       groups; a phone takes one (PhoneGoals; board-check R3-6). One group always stands
 --   MoonGoalsGrid.columns(lines, headings, measure, T) -> Columns   a group's grid: the goals' words, their counts, their
 --       rewards and the action column (never under GoalsActionMin), GoalsColumnGap apart, as wide as each column's
 --       widest text (`measure` gives a text's width); the group is never narrower than its widest heading with its bonus
@@ -52,6 +55,14 @@ function MoonGoalsGrid.split(ids: { string }, wide: boolean, timed: { string }):
 		end
 	end
 	return groups
+end
+
+function MoonGoalsGrid.sideBySide(widths: { number }, room: number, gap: number): boolean
+	local total = math.max(#widths - 1, 0) * gap
+	for _, w in widths do
+		total += w
+	end
+	return #widths <= 1 or total <= room
 end
 
 local function widest(lines: { Line }, pick: (Line) -> string?, measure: (text: string) -> number): number

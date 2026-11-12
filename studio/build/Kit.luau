@@ -260,6 +260,18 @@ Kit.Display.HudFontWeight = "Medium"
 -- HudFont's line foot under its baseline, a share of TextSize (Montserrat hhea: descent 251 of 1219, ascent + descent;
 -- about 0.206): a text bottom-aligned in a box has its baseline this share of its size over the box's foot
 Kit.Display.HudFontDescent = 251 / 1219
+-- HudFont's capital height over its em (Montserrat OS/2 sCapHeight 700 of unitsPerEm 1000; docs/ui-spec/moonlight-hud/
+-- components.md section 8): a MOON amount's coin is this share of its text size tall, standing on the baseline
+Kit.Display.HudFontCapHeight = 700 / 1000
+-- HudFont's space advance, a share of TextSize (Montserrat hmtx: 269 of 1219): the gap a word break leaves beside a
+-- MOON amount's coin
+Kit.Display.HudFontSpace = 269 / 1219
+-- A MOON amount (brief 61 item 171; Amount; components.md section 2 "Amount"): the coin with a crescent before its
+-- number, in the amount's own colour. MoonCoinImage is the user's upload MoonCoin ("rbxassetid://<id>"); empty until
+-- its id arrives, every amount shows its words with MOON written out. AmountName is the coin's accessible name (its
+-- Name). The coin's smallest height (CoinMin) and its gap to the number (TightGap) are in the spacing system below.
+Kit.Display.MoonCoinImage = ""
+Kit.Display.AmountName = "MOON"
 -- Measuring a screen text's width (HudText.width: TextService:GetTextBoundsAsync, which yields and can fail): tried
 -- this many times, then estimated as its characters times its text size times TextAdvanceEstimate, a share above
 -- HudFont's mean capital advance (about 0.62 of the size, studio/player/tests/text_width.luau's measured runs), so an
@@ -414,6 +426,8 @@ do
 	                          -- title's
 	D.ControlTextSize = 24    -- a control that must read over a busy scene with the HUDs hidden (photo mode's overlay):
 	                          -- the size the user approved there, still under a title's
+	D.TightGap = U            -- the ladder's first step: a MOON amount's coin to its number (components.md section 8)
+	D.CoinMin = 10            -- a MOON amount's coin is never shorter (px; components.md section 8)
 end
 -- The spacing system's names (a list, so not in Kit.Display, which stays flat): the Kit blocks a client reads
 -- instead of ReplicatedStorage.DalbitDisplay (the dance HUD's, the sky panel's, the settings', the emote wheel's) copy
@@ -433,7 +447,7 @@ Kit.DisplayGrid = {
 	"LabelHeight", "SliderHitHeight", "KnobSize", "CornerRadius", "GlyphWeight", "TabHeight", "TrackPadding",
 	"OptionHeight", "RowActionWidth", "PillSmallHeight", "KeyCapSize", "TagHeight", "SwitchWidth", "SwitchHeight",
 	"StripHeight", "RailHeight", "TrackRadius", "TagPaddingX", "KeyPaddingX", "PillLargePaddingX", "StripPaddingX",
-	"PillToastHeight",
+	"PillToastHeight", "ButtonHeight", "StackWidth", "PaneWidth", "SlotBarHeight", "TightGap", "BlockGap",
 }
 -- copies the spacing system into a client's Kit block `t`; returns t
 function Kit.displaySpacing(t)
@@ -487,77 +501,110 @@ do
 	D.PlateSolid = Kit.Palette.PlateBlack[2]
 	D.PlateRoles = "Panel,Solid"
 end
+-- The house component hierarchy's tokens (brief 61 item 179; docs/ui-spec/moonlight-hud/components.md sections 1 and
+-- 8; HudLook names them, ButtonRoles and the Hud* components read them).
+-- Heights and widths, px at ReferenceHeight: ButtonHeight is every Button's of every role (item 177.1) and every Pill's,
+-- ListRow's, Notice's and SlotPill's; ButtonCompactHeight is a compact Button's face, inside a SlotPill only (item
+-- 179.1), its hit box still ButtonHeight; StackWidth is every ActionStack's (item 175), a pair's Half the stack less
+-- RowGap, halved; PaneWidth a stack-holding Pane's, its content the stack's width; SlotBarHeight the hall strip Bar's.
+-- The spacing ladder, each step double the one before: TightGap (coin and number, a name and its meta line), RowGap,
+-- SectionGap, BlockGap (a container's blocks, item 177.4).
+-- PanelMinScale: a panel and everything in it lays out at no less than this UIScale on any input, so its text and
+-- targets never drop under their reference size.
+-- Motion, seconds: PendingDelay, the wait before a pending state shows; ConfirmGuard, how long a CONFIRM ignores input
+-- after it appears.
+-- The text tiers (components.md 1.2), in rank order: TextTiers names them; Tier<Name>Size is each one's text size
+-- name (HudText's, Kit.Display's <Size>TextSize) and Tier<Name>Role its text role at full strength. Action's role is
+-- the default button role's rest words; a Button sets its own role's.
+do
+	local D = Kit.Display
+	local U = D.Unit
+	D.ButtonHeight = D.TargetHeight
+	D.ButtonCompactHeight = D.PillSmallHeight
+	D.StackWidth = 70 * U
+	D.PaneWidth = D.StackWidth + 2 * D.PanelPadding
+	D.SlotBarHeight = D.ButtonHeight + 2 * D.TrackPadding
+	D.BlockGap = 8 * U
+	D.PanelMinScale = 1
+	D.PendingDelay = 0.3
+	D.ConfirmGuard = 0.4
+	D.TextTiers = "Figure,Title,Value,Action,Heading,Meta,Control"
+	D.TierFigureSize, D.TierFigureRole = "Title", "Primary"
+	D.TierTitleSize, D.TierTitleRole = "Message", "Primary"
+	D.TierValueSize, D.TierValueRole = "Chip", "Primary"
+	D.TierActionSize, D.TierActionRole = "Label", "Secondary"
+	D.TierHeadingSize, D.TierHeadingRole = "Label", "Primary"
+	D.TierMetaSize, D.TierMetaRole = "Label", "Secondary"
+	D.TierControlSize, D.TierControlRole = "Control", "Primary"
+end
 -- The button roles (brief 61 item 112, the user: "Buttons of different semantic meaning should have different colors,
 -- sizing, focus, etc"): every HUD button takes one (HudNames.ButtonRole; HudChips.chip's `role`), as Button<Role><Token>
 -- (studio/player/client/ButtonRoles.luau names them): Fill and FillTransparency (the face), TextRest and TextLit (the
 -- text roles of its words at rest and lit), Ring, RingTransparency and RingLitTransparency (its ring, at rest and lit),
--- Focus (the gamepad focus ring's colour) and Height (px, on the grid). An unavailable button of any role is the glass
--- with the Disabled ring and text. Primary: the view's one main action, a solid Led face with dark ink, taller than
--- the base target; Secondary: the Led ring, the house's button and the default; Tertiary: minor or navigation, words
+-- Focus (the gamepad focus ring's colour) and Height (px: ButtonHeight for every role, item 177.1). An unavailable
+-- button of any role is the glass with the Disabled ring and text. Primary: the view's one main action, a solid Led
+-- face with dark ink; Secondary: the Led ring, the house's button and the default; Tertiary: minor or navigation, words
 -- only, still a full touch target; Spend: anything that spends MOON, a ring in the house's brass; Robux: anything that
 -- spends Robux (passes, products, MOON packs, moments; brief 61 item 126), Spend's look in the Robux green, its R$
 -- price on the button; Danger: risky or irreversible, its ring in the HUD's danger red (brief 61 item 128), its words
 -- Led as Secondary's (item 132).
 do
 	local D = Kit.Display
-	local U = D.Unit
 	local brass, red, robux = Kit.Palette.Brass[2], Kit.Palette.DangerRed[2], Kit.Palette.RobuxGreen[2]
 	D.ButtonPrimaryFill, D.ButtonPrimaryFillTransparency = D.Led, 0
 	D.ButtonPrimaryTextRest, D.ButtonPrimaryTextLit = "Inverted", "Inverted"
 	D.ButtonPrimaryRing, D.ButtonPrimaryRingTransparency = D.Led, 0
 	D.ButtonPrimaryRingLitTransparency = D.RingLitTransparency
 	D.ButtonPrimaryFocus = D.Led
-	D.ButtonPrimaryHeight = D.MainButtonHeight -- a view's main action: the house's 52 px main button
+	D.ButtonPrimaryHeight = D.ButtonHeight
 	D.ButtonSecondaryFill, D.ButtonSecondaryFillTransparency = D.Button, D.ButtonTransparency
 	D.ButtonSecondaryTextRest, D.ButtonSecondaryTextLit = "Secondary", "Primary"
 	D.ButtonSecondaryRing, D.ButtonSecondaryRingTransparency = D.RingRest, D.RingRestTransparency
 	D.ButtonSecondaryRingLitTransparency = D.RingLitTransparency
 	D.ButtonSecondaryFocus = D.Led
-	D.ButtonSecondaryHeight = D.ChipHeight
+	D.ButtonSecondaryHeight = D.ButtonHeight
 	D.ButtonTertiaryFill, D.ButtonTertiaryFillTransparency = D.Button, 1 -- no face: words only
 	-- full Led words at rest (brief 61 item 160): with no face or ring, the words alone carry the button
 	D.ButtonTertiaryTextRest, D.ButtonTertiaryTextLit = "Primary", "Primary"
 	D.ButtonTertiaryRing, D.ButtonTertiaryRingTransparency = D.Ring, 1 -- no ring in any state
 	D.ButtonTertiaryRingLitTransparency = 1
 	D.ButtonTertiaryFocus = D.Led
-	D.ButtonTertiaryHeight = 11 * U -- the 44 px touch target the role keeps without a face
+	D.ButtonTertiaryHeight = D.ButtonHeight
 	D.ButtonSpendFill, D.ButtonSpendFillTransparency = D.Button, D.ButtonTransparency
 	D.ButtonSpendTextRest, D.ButtonSpendTextLit = "Secondary", "Primary"
 	D.ButtonSpendRing = brass
 	D.ButtonSpendRingTransparency = 0.3 -- brass at 70%: plainly brass on the glass, short of lit
 	D.ButtonSpendRingLitTransparency = D.RingLitTransparency
 	D.ButtonSpendFocus = brass
-	D.ButtonSpendHeight = D.ChipHeight
+	D.ButtonSpendHeight = D.ButtonHeight
 	D.ButtonRobuxFill, D.ButtonRobuxFillTransparency = D.Button, D.ButtonTransparency
 	D.ButtonRobuxTextRest, D.ButtonRobuxTextLit = "Secondary", "Primary"
 	D.ButtonRobuxRing = robux
 	D.ButtonRobuxRingTransparency = D.ButtonSpendRingTransparency -- as Spend's brass: plainly green, short of lit
 	D.ButtonRobuxRingLitTransparency = D.RingLitTransparency
 	D.ButtonRobuxFocus = robux
-	D.ButtonRobuxHeight = D.ChipHeight
+	D.ButtonRobuxHeight = D.ButtonHeight
 	D.ButtonDangerFill, D.ButtonDangerFillTransparency = D.Button, D.ButtonTransparency
 	D.ButtonDangerTextRest, D.ButtonDangerTextLit = D.ButtonSecondaryTextRest, D.ButtonSecondaryTextLit
 	D.ButtonDangerRing = red
 	D.ButtonDangerRingTransparency = 0 -- full: the measured contrast (item 128) holds only at full strength
 	D.ButtonDangerRingLitTransparency = D.RingLitTransparency
 	D.ButtonDangerFocus = red
-	D.ButtonDangerHeight = D.ChipHeight
-	-- the MOON boards' control sizes (brief 61 items 112 and 134): a view's main action is MainButtonHeight tall, every
-	-- other target (a ring button, a tab, a track option) TargetHeight, the house's 44 px touch target
+	D.ButtonDangerHeight = D.ButtonHeight
 	-- SpendMain and RobuxMain: Spend and Robux as the view's main action (note n1), filled in their colour with dark
-	-- ink, MainButtonHeight tall; Spend and Robux are their ring looks, when the action steps back beside another
+	-- ink; Spend and Robux are their ring looks, when the action steps back beside another
 	D.ButtonSpendMainFill, D.ButtonSpendMainFillTransparency = brass, 0
 	D.ButtonSpendMainTextRest, D.ButtonSpendMainTextLit = D.ButtonPrimaryTextRest, D.ButtonPrimaryTextLit
 	D.ButtonSpendMainRing, D.ButtonSpendMainRingTransparency = brass, 0
 	D.ButtonSpendMainRingLitTransparency = D.RingLitTransparency
 	D.ButtonSpendMainFocus = brass
-	D.ButtonSpendMainHeight = D.MainButtonHeight
+	D.ButtonSpendMainHeight = D.ButtonHeight
 	D.ButtonRobuxMainFill, D.ButtonRobuxMainFillTransparency = robux, 0
 	D.ButtonRobuxMainTextRest, D.ButtonRobuxMainTextLit = D.ButtonPrimaryTextRest, D.ButtonPrimaryTextLit
 	D.ButtonRobuxMainRing, D.ButtonRobuxMainRingTransparency = robux, 0
 	D.ButtonRobuxMainRingLitTransparency = D.RingLitTransparency
 	D.ButtonRobuxMainFocus = robux
-	D.ButtonRobuxMainHeight = D.MainButtonHeight
+	D.ButtonRobuxMainHeight = D.ButtonHeight
 	-- SpendRing and RobuxRing: the MOON panel's ring spends (the States board's roles row, BC-MOON-9a): Spend and Robux
 	-- with the ring at full and the words in its colour (the Brass and Robux text roles)
 	D.ButtonSpendRingFill, D.ButtonSpendRingFillTransparency = D.Button, D.ButtonTransparency
@@ -565,13 +612,13 @@ do
 	D.ButtonSpendRingRing, D.ButtonSpendRingRingTransparency = brass, 0
 	D.ButtonSpendRingRingLitTransparency = D.RingLitTransparency
 	D.ButtonSpendRingFocus = brass
-	D.ButtonSpendRingHeight = D.ChipHeight
+	D.ButtonSpendRingHeight = D.ButtonHeight
 	D.ButtonRobuxRingFill, D.ButtonRobuxRingFillTransparency = D.Button, D.ButtonTransparency
 	D.ButtonRobuxRingTextRest, D.ButtonRobuxRingTextLit = "Robux", "Robux"
 	D.ButtonRobuxRingRing, D.ButtonRobuxRingRingTransparency = robux, 0
 	D.ButtonRobuxRingRingLitTransparency = D.RingLitTransparency
 	D.ButtonRobuxRingFocus = robux
-	D.ButtonRobuxRingHeight = D.ChipHeight
+	D.ButtonRobuxRingHeight = D.ButtonHeight
 	D.ButtonRoles = "Primary,Secondary,Tertiary,Spend,Robux,Danger,SpendMain,RobuxMain,SpendRing,RobuxRing"
 	-- the gamepad focus ring (a button's SelectionImageObject): RingWidth wide in its role's Focus colour, this many
 	-- px outside the button's edge, so a RingWidth of clear shows between it and the button's own ring
@@ -9438,9 +9485,27 @@ Kit.StadiumBreath = table.freeze({
 })
 -- The players' DJ lines (brief 61 items 70 to 72, 153.1 and 159; DalbitMix): MusicAreaAttribute is the Player attribute the
 -- server (DalbitMix's Mix) keeps true, every MixLineConfig.Tick, while the player's character is in a music area with a DJ
--- line (the hall's music zone, MixConfig.Audio.HallZone; ECLIPSE and HANMADANG join with their lines), and nil elsewhere;
--- the DJ LINE disc shows by it (EdgePresence). Read by DalbitMix and its clients, no Build.
-Kit.DjLine = { MusicAreaAttribute = "InMusicArea" }
+-- line (the hall's music zone, MixConfig.Audio.HallZone; ECLIPSE and HANMADANG join with their lines) and the player is not
+-- on its decks (MixLineDisc.shown: the DJ, a B2B guest and the outgoing DJ use the DJ panel), and nil otherwise; the DJ
+-- LINE disc, EdgeName in Kit.Display.EdgeButtons, shows by it (EdgePresence). Read by DalbitMix and its clients, no Build.
+Kit.DjLine = { MusicAreaAttribute = "InMusicArea", EdgeName = "DjLine" }
+-- The line's cards (MixLineHud) draw over the open edge panels: the call-up stays on top for its call (item 165.2)
+Kit.DjLine.CardDisplayOrder = Kit.House.HudDisplayOrder + 1
+-- The DJ LINE disc and its panel on the screen (brief 61 items 159 and 165; docs/detail-notes/61/dj-ui/
+-- DjLine.dc.html and PhoneDjLine.dc.html, whose Build notes are the rules): sizes are px at ReferenceHeight on Kit.Display's
+-- grid, drawn by ReplicatedStorage.DalbitPlayer.DjLine and laid out by ReplicatedStorage.DalbitMix.MixLinePanelLayout; the rest of the look is
+-- Kit.Display's. Read by those clients alone, no Build.
+do
+	local U = Kit.Display.Unit
+	Kit.DjLine.Look = table.freeze({
+		-- the panel at scale 1 with its edge line; on desktop and tablet it grows in whole Units to its widest row
+		PanelWidth = 80 * U,
+		TitleHeight = 6 * U, -- a TITLE row: MessageTextSize words with a clock at its right (SKIP DJ?, YOU'RE UP, a result)
+		ItemHeight = 5 * U, -- a label and its value, or one line at ChipTextSize (NEXT JOON, LEAVE DJ LINE?, LOADING)
+		StackedGap = U, -- on a phone, a value too wide for its row stands this far under its label, right-aligned
+		PhoneShortSide = 500, -- px: a screen whose short side is this or less is a phone (the boards' breakpoint)
+	})
+end
 -- The DJ screens' level meter and waveform (brief 46 item 55, studio/club/client/DjScreens.client.luau; the rules are
 -- DjScreenLevels'). Read by that client alone, no Build. Spacing is the house's, in the screens' SurfaceGui px.
 Kit.DjScreens = {
@@ -9837,6 +9902,10 @@ Kit.Lifts.FrontStep = Kit.House.AgentRadius + Kit.Lifts.SpotGap / 2
 -- Studs between the points of a cab's floor grid a boarding spot moves to when its own is taken (Lifts.board): half a
 -- spot gap, so a spot steps aside past a body by less than a whole gap
 Kit.Lifts.BoardPitch = Kit.Lifts.SpotGap / 2
+-- Seconds a character placed by LiftBodies.place is given to come free of what holds it (a seat, a lift ride, a paired
+-- dance) before it is placed anyway (LiftHolds.look): a seat's let-go replicates from the player's own client within a
+-- few frames, so a second is never felt at a move and ends a hold that will not let go
+Kit.Lifts.FreeSeconds = 1
 -- The service lift (brief 22 B1; docs/detail-notes/6b-design.md decisions 26, 28, 60, 61): one stainless freight car in
 -- the core's SVC_LIFT footprint, a bank of its own on the passenger lifts' machinery (Lifts.banks: its own dispatch,
 -- floors and call panels, no party tickets, only Lifts.depart's rider tickets), the passenger lifts' stationary ride and
@@ -13166,7 +13235,7 @@ end
 -- Its own name: Kit.Moon is the moon jar's (Build/Moon).
 Kit.MoonPanel = {
 	ButtonText = "MOON",            -- the edge disc's word
-	PriceFormat = "MOON %s",        -- a SHOP item's price chip, the same way
+	PriceFormat = "MOON %s",        -- a SHOP item's price chip, the same way: its words without the coin (Amount)
 	RobuxFormat = "R$ %s",          -- a Robux price's chip (SHOP's premium items, STORE's rows), the same way
 	Thousands = ",",                -- between a number's groups of three digits ("1,240")
 	Unavailable = "PROFILE UNAVAILABLE", -- in place of the total until the first State arrives; the profile tabs
@@ -13388,8 +13457,8 @@ do
 	-- guard, the wait before BUYING shows, one turn of a preview
 	V.ResizeSeconds = 0.16
 	V.CrossFadeSeconds = 0.12
-	V.ConfirmGuardSeconds = 0.4
-	V.PendingDelaySeconds = 0.3
+	V.ConfirmGuardSeconds = D.ConfirmGuard
+	V.PendingDelaySeconds = D.PendingDelay
 	V.PreviewTurnSeconds = 12
 	-- the live previews updated per frame (the pane and the hovered or focused card; compact: the pane alone), and the
 	-- grid rows built past those in view
@@ -13398,6 +13467,11 @@ do
 	V.RowsAhead = 1
 	-- the header's word while the profile can't save
 	V.SavingOff = "SAVING OFF"
+	-- Studio only, for captures in Play (brief 61 item 172.1): this LocalPlayer attribute, a whole MOON count, is the
+	-- balance the panel shows (ReplicatedStorage.DalbitPlayer.ProfileState; MoonRules.fixtureBalance), so the
+	-- affordable, confirm and GIFT TO states draw; outside Studio it is never read, and the server's balance and every
+	-- purchase stay the profile server's (it still refuses a buy the real balance can't pay)
+	V.BalanceFixtureAttribute = "MoonBalanceFixture"
 	-- the day glass's outdoor places are profile areas
 	for _, area in string.split(D.GlassDayAreas, ",") do
 		assert(table.find(Kit.Profile.VisitAreas, area), "Kit.Display.GlassDayAreas: no profile area " .. area)
@@ -13412,6 +13486,8 @@ do
 	V.CompactPadding = 3 * U
 	V.CompactHeaderGap = 3 * U
 	V.CompactTabPaddingX = D.RowGap
+	-- the compact tabs' padding where the header lacks room for CompactTabPaddingX (a narrow phone: MoonLayout.headerFit)
+	V.CompactTabPaddingXMin = U
 	-- a gamepad's keys while the panel is open (the Focus board): LB and RB step through the tabs, B closes
 	V.TabBackKey = "ButtonL1"
 	V.TabNextKey = "ButtonR1"
@@ -13457,6 +13533,8 @@ do
 	V.PhoneGiftConfirmPreviewHeight = 27 * U
 	V.TabletPreviewHeight = 75 * U
 	V.CompactItemRowHeight = 6 * U
+	-- the item view's action row: at least this many equal cells (the Phone* boards' 1fr 1fr), a lone action in one
+	V.CompactActionCells = 2
 	V.GiftThumb = Kit.Display.TargetHeight
 	V.GiftColumns = 2
 	V.GiftColumnGap = 6 * U
@@ -13497,7 +13575,10 @@ do
 	-- the confirm (States A and G; brief 61 items 109 and 134 Q4): the question on its own row, the price on CONFIRM
 	V.QuestionBuyFormat = "BUY %s?"
 	V.QuestionGiftFormat = "GIFT TO %s?"
-	V.LeavesFormat = "%s MOON LEAVES %s"
+	-- a confirm's before and after: each a MOON amount (AmountRules.amount), the first worded with AmountAfterFormat
+	-- and the second its figure alone while there is no coin
+	V.LeavesFormat = "%s LEAVES %s"
+	V.AmountAfterFormat = "%s MOON"
 	V.GiftFromFormat = "%s FROM YOUR %s" -- a MOON gift's confirm line: its price, then the balance (States G)
 	V.UsernameFormat = "@%s"
 	V.Cancel = "CANCEL"
@@ -13516,7 +13597,7 @@ do
 	V.PickAgain = "PICK AGAIN"
 	V.NothingSpent = "NOTHING WAS SPENT"
 	-- short of MOON (B), a premium gift without the GIFT PASS (H1), nobody to gift to (H2), not on sale (E)
-	V.MoreMoonFormat = "%s MORE MOON"
+	V.ShortFormat = "SHORT %s" -- the shortfall, a MOON amount (worded with AmountAfterFormat while there is no coin)
 	V.GetMoon = "GET MOON"
 	V.NeedsMoon = "NEEDS MOON"
 	V.GiftNeedsMoon = "GIFT NEEDS MOON"
@@ -13573,7 +13654,10 @@ do
 	V.StorePack = "PACK"
 	V.StoreMoment = "MOMENT"
 	-- a pack's tile mark: its bonus MOON (StoreBonus_<pack key>), the part of its Moon over the base its Line names
-	V.StoreBonusFormat = "+%s"
+	V.StoreBonusFormat = "+%s" -- a MOON amount: its words without the coin
+	-- a pack's line on its tile and in the pane: its base MOON (worded with AmountAfterFormat) and its bonus
+	-- (StoreBonusFormat), each a MOON amount, reading as Kit.Store's Line without the coin; a pack with no bonus its MOON
+	V.PackLineFormat = "%s %s BONUS"
 	-- a pack's price row at its right: the balance, then the balance with the pack's MOON (States O)
 	V.BecomesFormat = "%s BECOMES %s"
 	V.StoreBonus_Moon1650 = 150
@@ -15034,6 +15118,21 @@ assert(
 	Kit.Food.Place.AwayScreenSize <= Kit.Display.ButtonSize,
 	"Kit.Food.Place.AwayScreenSize: wider than an edge disc"
 )
+-- the DJ LINE disc (brief 61 items 159 and 165.5, Kit.DjLine.EdgeName) stands among the right-edge discs (EdgeSlot) just
+-- above the gear and STAFF, present only while Kit.DjLine.MusicAreaAttribute is true: in a music area with a DJ line and off
+-- its decks
+do
+	local order = string.split(Kit.Display.EdgeButtons, ",")
+	local staff = table.find(order, Kit.Atmosphere.Panel.EdgeName)
+	assert(staff, "Kit.Display.EdgeButtons: no STAFF disc to stand the DJ LINE disc over")
+	table.insert(order, staff + 1, Kit.DjLine.EdgeName)
+	Kit.Display.EdgeButtons = table.concat(order, ",")
+end
+Kit.Display.EdgePresence = Kit.Display.EdgePresence
+	.. ","
+	.. Kit.DjLine.EdgeName
+	.. "="
+	.. Kit.DjLine.MusicAreaAttribute
 -- Table detail near the player (brief 22 items 22 and 25; docs/detail-notes/6b/interfaces.md, "Item 22: TableDetail"):
 -- the server keeps each table's setting and food as TableItems entries (Configurations, no parts) and one slab Part per
 -- grill piece; each client builds an entry in full while its table (or, at a table judged per entry, the entry) is

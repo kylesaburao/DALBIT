@@ -61,6 +61,8 @@ local ProfileResult = require("../DalbitProfile/ProfileResult")
 local SayOnce = require("../DalbitShared/SayOnce")
 local Scope = require("../DalbitShared/Scope")
 
+local Amount = require("./Amount")
+local AmountRules = require("./AmountRules")
 local HudChips = require("./HudChips")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
@@ -100,6 +102,8 @@ local CHIP, STATE = HudNames.ChipKind, HudNames.State
 local VIEW = MoonPreviewRules.View
 local CLEAR = 1
 local RIGHT = Enum.TextXAlignment.Right
+-- a pane button's words: HudChips' label at the chip text size (its role follows the chip's state)
+local CHIP_WORDS: Amount.TextLook = { size = HudNames.TextSizeName.Chip, role = HudNames.TextRole.Primary }
 -- the instances the pane names
 local GUI = table.freeze({ Pane = "Pane", Preview = "Preview", Body = "Body" })
 
@@ -289,43 +293,35 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 		schedule()
 	end
 
-	-- a pane button as a chip in `holder` (its LayoutOrder `i`), kept for the focus target
-	local function buttonChip(holder: Frame, b: MoonPaneRules.Button, i: number): GuiObject
+	-- a pane button as a chip in `holder` (its LayoutOrder `i`; `width` px, else MoonPaneView.buttonWidth's), kept for
+	-- the focus target
+	local function buttonChip(holder: Frame, b: MoonPaneRules.Button, i: number, width: number?): GuiObject
 		local chip = HudChips.chip(holder, {
-			text = b.words,
+			text = AmountRules.plain(b.words),
 			kind = CHIP.RowAction,
 			role = b.role,
 			state = if b.lit then STATE.Lit else STATE.Rest,
-			width = MoonPaneView.buttonWidth(b, V, D),
+			width = if width ~= nil then width else MoonPaneView.buttonWidth(b, V, D),
 			onActivated = function()
 				press(b.act, b.target)
 			end,
 		})
+		Amount.into(chip.label, b.words, CHIP_WORDS) -- CONFIRM's price, a MOON amount
 		chip.root.LayoutOrder = i
 		buttons[b.act .. tostring(b.target)] = chip.root
 		return chip.root
 	end
 
-	-- the shared row's buttons in equal cells, each its cell's width (a lone one the row's)
-	local function cellRow(parent: Instance, shared: { MoonPaneRules.Button }): Frame
-		local h = 0
-		local made: { GuiObject } = {}
-		local f = MoonPaneChrome.cells(look, draw, parent, 0)
-		for i, b in shared do
-			local chip = buttonChip(f, b, i)
-			h = math.max(h, chip.Size.Y.Offset)
-			table.insert(made, chip)
-		end
-		for _, chip in made do
-			chip.Size = MoonPaneChrome.cellSize(#made, D.RowGap, chip.Size.Y.Offset)
-		end
-		f.Size = UDim2.new(1, 0, 0, h)
-		return f
+	-- the shared action row: its parts in equal cells across the compact panel's body (MoonPaneChrome.actionRow)
+	local function cellRow(parent: Instance, parts: { MoonPaneRules.Row }): Frame
+		local rowW = draw.state.panelW - 2 * V.CompactPadding
+		return MoonPaneChrome.actionRow(look, draw, parent, parts, rowW, buttonChip, say)
 	end
 
 	local function rowFrame(parent: Instance, r: MoonPaneRules.Row): Frame
-		if r.cells == true then
-			return cellRow(parent, r.buttons)
+		local parts = r.parts
+		if r.cells == true and parts ~= nil then
+			return cellRow(parent, parts)
 		end
 		local f = look.row(parent, 0)
 		local h = if r.user ~= nil then D.ChipTextSize + D.LabelHeight else D.LabelHeight
@@ -355,7 +351,7 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 		local price = v.price
 		local buy = if price ~= nil then price.button else nil
 		if buy ~= nil then
-			cellRow(body, { buy })
+			cellRow(body, { MoonPaneView.part({ buy }) })
 		end
 	end
 

@@ -6,8 +6,7 @@
 --                                    taller than maxH (then fewer rows show), at most List.Width wide
 --   addMoreMenu(ctx)                 the menu right-aligned under MORE (nothing without MORE); the guest picker at its left
 --                                    while ctx.pickerOpen
--- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutOverlays. Tested through tests/mix_panel_layout.luau and
--- tests/mix_panel_split.luau.
+-- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutOverlays. Tested through tests/mix_panel_layout.luau.
 local MixLayoutCtx = require("./MixLayoutCtx")
 local MixPanelConfig = require("./MixPanelConfig")
 local MixPanelNames = require("./MixPanelNames")

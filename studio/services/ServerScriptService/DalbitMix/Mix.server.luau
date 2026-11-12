@@ -2,9 +2,10 @@
 -- Mix: the hall player DJ's server runtime, thin wiring (docs/detail-notes/61/dj-workflow.md, brief 61 items 77 to 93). It builds
 -- MixDecks (the decks and the mixer) and MixLine (the line, the turns, B2B, the vote), claims the hall's DJ chip and binds
 -- DalbitWork's DeckHooks (line: a press of the WORK chip's JOIN DJ LINE, remove: the staff tools' REMOVE DJ, stopped: a shift that
--- ended outside the line), makes the console prompt and the line's remote, publishes the strip and each player's view, and ticks the
--- clocks and the hall's presence. The logic is MixLine's (MixLineRules under it; MixLineSpot places the console prompt and where a
--- player who takes the decks stands; MixPresence the music zone a point is in); the glue modules are MixLinePrompt, MixLinePublish,
+-- ended outside the line, fed to the line as SeatEnd.ShiftEnded; a player leaving the server is SeatEnd.Left), makes the console
+-- prompt and the line's remote, publishes the strip and each player's view, and ticks the clocks and the hall's presence. The logic
+-- is MixLine's (MixLineRules under it; MixLineSpot places the console prompt and where a player who takes the decks stands;
+-- MixPresence the music zone a point is in); the glue modules are MixLinePrompt, MixLinePublish,
 -- MixLineProbe and MixLineStand (which stands the DJ at DJ_SPOT and a back to back guest MixConfig.B2b.GuestOffsetStuds beside it).
 -- The turn-end card's pay is MixLinePay's: Kit.Profile.Earn with the player's play multiplier (their Pass_ attributes and STAFF,
 -- Kit.Store and Kit.Atmosphere.Staff), as the profile credits it.
@@ -15,8 +16,8 @@
 -- (HallTrackData); with none analysed it warns once and MixConfig.Turn.CapFallbackTrackSeconds stands in.
 -- Presence: each tick, whether each player's character is in the hall's music zone (MixLineProbe.presence over the Building's
 -- MusicRooms with DalbitSound's RoomAt, inside the Building's box from Plan) feeds the line (setInHall: the 60 s drop, the SKIP DJ
--- voters, the B2B guests) and the Player attribute Kit.DjLine.MusicAreaAttribute (true while in a music area with a DJ line, nil
--- elsewhere; cleared when the script goes).
+-- voters, the B2B guests) and the Player attribute Kit.DjLine.MusicAreaAttribute, the DJ LINE disc's presence (MixLineDisc.shown:
+-- true while in a music area with a DJ line and off its decks, nil otherwise; cleared when the script goes).
 -- Needs of other systems, each warned once and degraded: DalbitSound's Playlists with hand and release (without them MixDecks
 -- cannot take the hall), the Building's MusicRooms (without it every player in the server counts as in the hall).
 -- Publishes: ReplicatedStorage.HallMixLine (MixLineNames.Strip's attributes), the Player attributes MixLineNames.Mine names and
@@ -40,6 +41,7 @@ local DeckHooks = require(ServerScriptService.DalbitWork.DeckHooks)
 local WorkPaths = require(ServerScriptService.DalbitWork.WorkPaths)
 local MixConfig = require(ReplicatedStorage.DalbitMix.MixConfig)
 local MixLineConfig = require(ReplicatedStorage.DalbitMix.MixLineConfig)
+local MixLineDisc = require("../../ReplicatedStorage/DalbitMix/MixLineDisc")
 local MixLineNames = require(ReplicatedStorage.DalbitMix.MixLineNames)
 local MixLineRules = require(ReplicatedStorage.DalbitMix.MixLineRules)
 local MixLineSpot = require(ReplicatedStorage.DalbitMix.MixLineSpot)
@@ -123,7 +125,7 @@ local spot = Kit.world(Plan.DJ_SPOT[1], Plan.DJ_SPOT[2], Plan.Z_MAIN)
 
 -- a player who takes the decks stands at DJ_SPOT facing the decks, a back to back guest beside it, and at a handover the outgoing
 -- pair steps back to the booth's rear (MixLineSpot.stand, MixLineStand)
-local standAt = MixLineStand.new(Kit.world, Kit.Lifts.PlayerAttribute, say)
+local standAt = MixLineStand.new(Kit.world)
 local standOffsets = { side = MixConfig.B2b.GuestOffsetStuds, rear = MixConfig.Handover.RearStuds }
 local place: MixLineTypes.Place = function(id, side)
 	local player = playerOf(id)
@@ -359,7 +361,7 @@ scope:add(DeckHooks.bind({
 		mixLine.remove(bar)
 	end,
 	stopped = function(player)
-		mixLine.stopped(player.UserId)
+		mixLine.seatEnded(player.UserId, MixLineRules.SeatEnd.ShiftEnded)
 	end,
 }))
 
@@ -372,15 +374,15 @@ local inZone = MixLineProbe.presence(workspace, say, {
 })
 local areaAttribute = Kit.DjLine.MusicAreaAttribute
 
--- the player's music-area attribute: true while in, nil (cleared) while out
+-- the DJ LINE disc's presence attribute: true while in the area off the decks, nil (cleared) otherwise
 local function showArea(player: Player, inArea: boolean)
-	local value = if inArea then true else nil
+	local value = if MixLineDisc.shown(inArea, mixLine.stateOf(player.UserId)) then true else nil
 	if player:GetAttribute(areaAttribute) ~= value then
 		player:SetAttribute(areaAttribute, value)
 	end
 end
 scope:add(Players.PlayerRemoving:Connect(function(player: Player)
-	mixLine.playerLeft(player.UserId)
+	mixLine.seatEnded(player.UserId, MixLineRules.SeatEnd.Left)
 	realDecks:forget(player)
 	limiter.forget(player)
 end))

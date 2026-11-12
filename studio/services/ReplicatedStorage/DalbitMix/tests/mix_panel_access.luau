@@ -115,7 +115,7 @@ test(
 	function()
 		-- catches LEAVE DECKS ending the turn on one press, or B (or the first focus) landing on LEAVE
 		local m = MixLeaveConfirm.model()
-		expect(m.question == Words.LeaveQuestion and m.line == Words.LeaveCost, "the question and its line")
+		expect(m.question == Words.LeaveQuestion, "the question")
 		local leave, stay = m.buttons[1], m.buttons[2]
 		expect(leave.word == Words.Leave and leave.role == MixLeaveConfirm.Role.Danger, "LEAVE is Danger")
 		expect(leave.verb == Verb.Leave, "LEAVE sends Leave")

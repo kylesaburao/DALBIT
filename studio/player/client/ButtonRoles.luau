@@ -13,11 +13,39 @@
 --                               face and ring (a role with no face or ring keeps none)
 --   ButtonRoles.filled(tokens) -> boolean     whether a role's face is solid (Primary, SpendMain, RobuxMain): a view's
 --                               main action
+-- The house Button (brief 61 item 179; docs/ui-spec/moonlight-hud/components.md section 3): six roles, one height, four
+-- widths.
+--   ButtonRoles.Roles           the six roles a Button takes (HudNames.Role), in components.md's order
+--   ButtonRoles.look(role, main?) -> HudNames.ButtonRole   the look a role draws: Spend and Robux with `main` are filled
+--                               (SpendMain, RobuxMain), without it their full ring with words in its colour (SpendRing,
+--                               RobuxRing, item 179.3); every other role is its own look (Primary is always filled)
+--   ButtonRoles.looks(buttons) -> { HudNames.ButtonRole }   the looks of a view's buttons ({ role, main? } each), for
+--                               oneFilled
+--   ButtonRoles.width(width, sizes, wordsPx) -> px   a Button's width (HudNames.Width): Stack the StackWidth, Half the
+--                               stack less RowGap, halved, Row the RowActionWidth, Fit its words' px plus ChipPaddingX
+--                               each side and never under ButtonHeight (wordsPx is read for Fit only)
+--   ButtonRoles.faceHeight(sizes, compact?) -> px   a Button's face: ButtonHeight, or ButtonCompactHeight when compact
+--                               (inside a SlotPill only, item 179.1); its hit box is ButtonHeight either way
 --   ButtonRoles.oneFilled(roles, tokensOf) -> boolean   whether the buttons of a view (their roles, tokensOf reading a
 --                               role's tokens) hold at most one filled button (note n1: never two)
 --   ButtonRoles.focusFill(tokens, tint) -> transparency   the gamepad focus ring's fill: `tint` (Kit.Display's
 --                               SelectedFillTransparency) on a role with no face (Tertiary: its focus is the Led ring plus
 --                               the tint, a look no role has at rest), else clear
+--   ButtonRoles.takesMain(role) -> boolean   whether `main` changes a role's look (Spend, Robux)
+--   ButtonRoles.state(state) -> StateLook   a Button's state (HudNames.ButtonState) as paint (the HudNames.State its
+--                               face, ring and words take: Pending paints as Rest), presses (whether a press acts: Rest
+--                               and Lit) and pending (whether the pending pulse runs, after PendingDelay)
+--   ButtonRoles.pending(tokens, ink) -> PendingLook   how a role shows pending: outline (a pulsing line inside its edge)
+--                               in its ring colour, or `ink` (Kit.Display's InvertInk) over a filled face; a role with no
+--                               face and no ring (Tertiary) has no outline, its words carry the state
+--   ButtonRoles.Interaction.<i> a pointer on a Button: Idle, Hover, Press (the button's GuiState)
+--   ButtonRoles.interact(tokens, ring, interaction, presses, tints) -> Interact   the tint over a Button's face and
+--                               its ring's transparency (`ring` its painted one): Hover tints.hover, Press tints.press,
+--                               in ink over a filled face (ink true) or Led otherwise; a Hover lifts a ring weaker than
+--                               tints.hoverRing to it (Secondary's); Idle, or a button that takes no press, no tint and
+--                               `ring` as it is
+--   ButtonRoles.contentWidth(parts, gap) -> px   a row of parts' px widths (icon, words, key) with `gap` between each
+--                               pair, for a Fit width
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.ButtonRoles. Mirror of studio/player/client/ButtonRoles.luau in the
 -- project folder.
 local HudNames = require("./HudNames")
@@ -53,6 +81,20 @@ export type Paint = {
 	ringTransparency: number,
 }
 
+-- a Button's sizes, px at ReferenceHeight (Kit.Display's ButtonHeight, ButtonCompactHeight, StackWidth, RowGap,
+-- RowActionWidth and ChipPaddingX)
+export type Sizes = {
+	buttonHeight: number,
+	compactHeight: number,
+	stackWidth: number,
+	rowGap: number,
+	rowActionWidth: number,
+	chipPaddingX: number,
+}
+
+-- a button of a view, as oneFilled counts it
+export type Choice = { role: HudNames.Role, main: boolean? }
+
 local Token = table.freeze({
 	Fill = "Fill",
 	FillTransparency = "FillTransparency",
@@ -83,6 +125,60 @@ local LIST: { HudNames.ButtonRole } = {
 	Role.RobuxRing,
 }
 ButtonRoles.List = table.freeze(LIST)
+
+local House = HudNames.Role
+local ROLES: { HudNames.Role } =
+	{ House.Primary, House.Secondary, House.Tertiary, House.Spend, House.Robux, House.Danger }
+ButtonRoles.Roles = table.freeze(ROLES)
+
+-- each role's look, and the look of the roles `main` fills
+local LOOK: { [HudNames.Role]: HudNames.ButtonRole } = table.freeze({
+	[House.Primary] = Role.Primary,
+	[House.Secondary] = Role.Secondary,
+	[House.Tertiary] = Role.Tertiary,
+	[House.Spend] = Role.SpendRing,
+	[House.Robux] = Role.RobuxRing,
+	[House.Danger] = Role.Danger,
+})
+local MAIN_LOOK: { [HudNames.Role]: HudNames.ButtonRole } = table.freeze({
+	[House.Spend] = Role.SpendMain,
+	[House.Robux] = Role.RobuxMain,
+})
+
+function ButtonRoles.look(role: HudNames.Role, main: boolean?): HudNames.ButtonRole
+	if main == true then
+		local filled: HudNames.ButtonRole? = MAIN_LOOK[role]
+		if filled ~= nil then
+			return filled
+		end
+	end
+	return LOOK[role]
+end
+
+function ButtonRoles.looks(buttons: { Choice }): { HudNames.ButtonRole }
+	local out: { HudNames.ButtonRole } = {}
+	for _, b: Choice in buttons do
+		table.insert(out, ButtonRoles.look(b.role, b.main))
+	end
+	return out
+end
+
+local Width = HudNames.Width
+
+function ButtonRoles.width(width: HudNames.Width, sizes: Sizes, wordsPx: number): number
+	if width == Width.Stack then
+		return sizes.stackWidth
+	elseif width == Width.Half then
+		return (sizes.stackWidth - sizes.rowGap) / 2
+	elseif width == Width.Row then
+		return sizes.rowActionWidth
+	end
+	return math.max(wordsPx + 2 * sizes.chipPaddingX, sizes.buttonHeight)
+end
+
+function ButtonRoles.faceHeight(sizes: Sizes, compact: boolean?): number
+	return if compact == true then sizes.compactHeight else sizes.buttonHeight
+end
 
 function ButtonRoles.attr(role: HudNames.ButtonRole, token: string): string
 	return PREFIX .. role .. token
@@ -127,6 +223,79 @@ end
 
 function ButtonRoles.focusFill(t: Tokens, tint: number): number
 	return if t.fillTransparency == CLEAR then tint else CLEAR
+end
+
+function ButtonRoles.takesMain(role: HudNames.Role): boolean
+	return MAIN_LOOK[role] ~= nil
+end
+
+local ButtonState = HudNames.ButtonState
+
+-- a Button's state as its paint, whether a press acts and whether the pending pulse runs
+export type StateLook = { paint: HudNames.State, presses: boolean, pending: boolean }
+
+local STATES: { [HudNames.ButtonState]: StateLook } = table.freeze({
+	[ButtonState.Rest] = table.freeze({ paint = State.Rest, presses = true, pending = false }),
+	[ButtonState.Lit] = table.freeze({ paint = State.Lit, presses = true, pending = false }),
+	[ButtonState.Unavailable] = table.freeze({ paint = State.Unavailable, presses = false, pending = false }),
+	[ButtonState.Pending] = table.freeze({ paint = State.Rest, presses = false, pending = true }),
+})
+
+function ButtonRoles.state(state: HudNames.ButtonState): StateLook
+	local look = STATES[state]
+	if look == nil then
+		error("ButtonRoles.state: no state " .. tostring(state), 2)
+	end
+	return look
+end
+
+-- how a role shows pending: a pulsing outline in `colour`, or none (its words carry it)
+export type PendingLook = { outline: boolean, colour: Color3 }
+
+function ButtonRoles.pending(t: Tokens, ink: Color3): PendingLook
+	local filled = ButtonRoles.filled(t)
+	return {
+		outline = filled or t.ringTransparency < CLEAR,
+		colour = if filled then ink else t.ring,
+	}
+end
+
+export type Interaction = "Idle" | "Hover" | "Press"
+local Interaction: { Idle: Interaction, Hover: Interaction, Press: Interaction } = table.freeze({
+	Idle = "Idle" :: Interaction,
+	Hover = "Hover" :: Interaction,
+	Press = "Press" :: Interaction,
+})
+ButtonRoles.Interaction = Interaction
+
+-- Kit.Display's tints: HighlightTransparency (hover), SelectedFillTransparency (press), HoverRingTransparency
+export type Tints = { hover: number, press: number, hoverRing: number }
+-- the tint over a face (ink: InvertInk over a filled face, else Led) and the ring's transparency
+export type Interact = { ink: boolean, tint: number, ring: number }
+
+function ButtonRoles.interact(
+	t: Tokens,
+	ring: number,
+	interaction: Interaction,
+	presses: boolean,
+	tints: Tints
+): Interact
+	local ink = ButtonRoles.filled(t)
+	if not presses or interaction == Interaction.Idle then
+		return { ink = ink, tint = CLEAR, ring = ring }
+	end
+	if interaction == Interaction.Press then
+		return { ink = ink, tint = tints.press, ring = ring }
+	end
+	return { ink = ink, tint = tints.hover, ring = if ring < CLEAR then math.min(ring, tints.hoverRing) else ring }
+end
+
+function ButtonRoles.contentWidth(parts: { number }, gap: number): number
+	local w = 0
+	for _, part: number in parts do
+		w += part
+	end
+	return w + gap * math.max(#parts - 1, 0)
 end
 
 return table.freeze(ButtonRoles)

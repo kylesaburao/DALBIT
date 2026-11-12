@@ -10,6 +10,10 @@
 -- listening: its State is sent again whole), Do (offer verb, offer id), Hold (offer verb, offer id: a held step's hold-begin), Match (plate id, ticket id), Call (ticket id, or nil to ring only),
 -- Mix (taps, method), Assign (request id, grill key: the player host's pick; a failure's line), Deck (deck verb, value).
 -- A new character has its State sent again whole, as a Ready does.
+-- A player who leaves the server is clocked out and forgotten, except a DJ line seat (DeckHooks.active with the hall claimed):
+-- the line ends that seat itself (DalbitMix's own PlayerRemoving, MixLine.seatEnded), so the turn's outcome decides its pay
+-- whichever handler runs first; Work forgets the player once every PlayerRemoving handler has run, and a seat the line left
+-- open by then is clocked out with a warning.
 --
 --   WorkRequests.new(ctx) -> ()   ctx: Ctx below; connects the remote and the player listeners to ctx.scope
 -- Types: Ctx.
@@ -21,6 +25,7 @@ local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
 local Scope = require(ReplicatedStorage.DalbitShared.Scope)
 local WorkArgs = require(ReplicatedStorage.DalbitWork.WorkArgs)
 local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
+local DeckHooks = require("./DeckHooks")
 local Decks = require("./Decks")
 local Jobs = require("./Jobs")
 local WorkHost = require("./WorkHost")
@@ -151,6 +156,28 @@ function WorkRequests.new(ctx: Ctx)
 
 	-- a new character has its State sent again whole; a leaving player's shift, seat and limiter record are forgotten
 	local listeners: { [Player]: RBXScriptConnection? } = {}
+	local function forget(player: Player)
+		state.seats[player] = nil
+		limiter.forget(player)
+		local mine = listeners[player]
+		if mine ~= nil then
+			mine:Disconnect()
+			listeners[player] = nil
+		end
+	end
+	-- after every PlayerRemoving handler: the DJ line has ended the seat it held (else Work closes it, warned)
+	local function forgetAfterLine(player: Player)
+		if DeckHooks.active(player) then
+			ctx.say(
+				"lineleft:" .. player.Name,
+				"DalbitWork.WorkRequests: the DJ line left the seat of "
+					.. player.Name
+					.. " open as they left; clocked out"
+			)
+			ctx.shifts.clockOut(player, nil)
+		end
+		forget(player)
+	end
 	local function listen(player: Player)
 		listeners[player] = player.CharacterAdded:Connect(function()
 			WorkState.seatOf(state, player).sent = nil
@@ -161,14 +188,12 @@ function WorkRequests.new(ctx: Ctx)
 		listen(player)
 	end
 	ctx.scope:add(Players.PlayerRemoving:Connect(function(player)
-		ctx.shifts.clockOut(player, nil)
-		state.seats[player] = nil
-		limiter.forget(player)
-		local mine = listeners[player]
-		if mine ~= nil then
-			mine:Disconnect()
-			listeners[player] = nil
+		if DeckHooks.hallClaimed() and DeckHooks.active(player) then
+			task.defer(forgetAfterLine, player)
+			return
 		end
+		ctx.shifts.clockOut(player, nil)
+		forget(player)
 	end))
 	ctx.scope:add(function()
 		for _, mine in listeners do

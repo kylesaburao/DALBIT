@@ -166,3 +166,11 @@ room tones at x0.5 Neon; TowerWater's Reflectance 0.3; SKY GATE's 44 seal with 1
 G2 interface band (on P3) and G4 facts with b2's Python readers and `seoul_plan.py`'s Rust-section skip (b2's) -> D1
 (Luau Folders, deploy driver, expected diff) -> land wave 2 with one land.sh -> the test-place look -> the expected diff,
 the hold and the MOONLIGHT turn (with L2's held 13df8728f).
+
+**g2's add-only change in studio/lifts (brief 61 item 174, branch `g2-liftshold`)**: `studio/lifts/Lifts.luau` gains
+`carries(model)` and `forgetRider(model)` (lines 868-894, before `Lifts.start`) and one line in `Lifts.start` after
+`LiftBodies.exclude` (line 970): `LiftBodies.holdBy(LiftBodies.Holder.Lift, { holds = carries, free = forgetRider })`.
+It is the Lift hold of the shared place step (`LiftBodies.place(who, cf, keep?)`, `LiftBodies.holdBy(holder, hold)`,
+`LiftHolds.holderOf`): a player in `carried` or a car's `boarded` is held, and freeing forgets them in both, so a ride's
+end or the void net no longer sets a placed rider back in a cab. `LiftBodies.luau` drops its stand-in Lift hold. No
+other line in studio/lifts changes; b6 rebases its lifts work over it.

@@ -10,6 +10,7 @@
 --     python3 studio/gates/luau_bundle.py studio/player/tests/moon_pane.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`. It prints one line
 -- per test and ends with the totals; it exits with an error when a test fails.
+local AmountRules = require("../client/AmountRules")
 local ButtonRoles = require("../client/ButtonRoles")
 local HudNames = require("../client/HudNames")
 local KitArg = require("./kit_arg")
@@ -91,7 +92,11 @@ local function test(name: string, fn: () -> ())
 	end
 end
 
+-- words compare as the screen reads them while there is no coin: each MOON amount its words (AmountRules.plain)
 local function eq(actual: any, expected: any, what: string)
+	if type(actual) == "string" then
+		actual = AmountRules.plain(actual)
+	end
 	if actual ~= expected then
 		error(string.format("%s: expected %s, got %s", what, tostring(expected), tostring(actual)), 2)
 	end
@@ -348,12 +353,12 @@ test(
 	end
 )
 
-test("B: short of MOON: 210 MORE MOON with GET MOON (to MOON PACKS), NEEDS MOON on the gift row", function()
+test("B: short of MOON: SHORT 210 MOON with GET MOON (to MOON PACKS), NEEDS MOON on the gift row", function()
 	local item = gat()
 	local m = machine(item)
 	local v = view(m, item, ctx(0, 240))
 	eq((assert(v.price, "v.price is missing")).right, "YOU HAVE 240", "balance")
-	eq(v.rows[1].label, "210 MORE MOON", "the reason")
+	eq(v.rows[1].label, "SHORT 210 MOON", "the reason: SHORT and the shortfall, a MOON amount")
 	eq(only(v.rows[1]).words, "GET MOON", "GET MOON")
 	eq(only(v.rows[1]).role, ROLE.SpendMain, "GET MOON's role")
 	eq(v.rows[2].label, "FOR SOMEONE HERE", "the gift row")
@@ -367,8 +372,10 @@ test("B: short of MOON: 210 MORE MOON with GET MOON (to MOON PACKS), NEEDS MOON 
 	eq(e.target, MoonPaneRules.Store.Packs, "at MOON PACKS")
 	eq(MoonPaneRules.press(m, ACT.Buy, item, ctx(0, 240)), nil, "no BUY while short")
 	local phone = view(m, item, ctx(0, 240), true)
-	eq(phone.rows[2].label, "GIFT NEEDS MOON", "PhoneShort's gift row")
-	eq(phone.rows[2].status, nil, "its words alone")
+	local parts = assert(phone.rows[1].parts, "PhoneShort: one action row of parts")
+	eq(parts[1].label, "SHORT 210 MOON", "PhoneShort: the MOON still needed beside GET MOON")
+	eq(parts[2].status, "GIFT NEEDS MOON", "PhoneShort's gift cell: its words alone")
+	eq(parts[2].label, nil, "no FOR SOMEONE HERE")
 end)
 
 test("E: not on sale: the price dimmed, NOT ON SALE YET at the right", function()

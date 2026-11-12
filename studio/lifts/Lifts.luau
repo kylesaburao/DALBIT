@@ -865,6 +865,35 @@ local function heartbeat()
 	end
 end
 
+-- the Lift hold LiftBodies.place frees a rider from (LiftBodies.holdBy, in Lifts.start): a player the lifts carry (a
+-- ride's move carried them: carried; or aboard as a ride started: a car's boarded), let go by forgetting them in both,
+-- so no ride's end or void net sets them back in a cab (g2, brief 61 item 174)
+local function carries(model: Model): boolean
+	local player = Players:GetPlayerFromCharacter(model)
+	if player ~= nil and carried[player] ~= nil then
+		return true
+	end
+	for _, car in cars do
+		local boarded = car.boarded
+		if boarded ~= nil and (boarded[model] :: CFrame?) ~= nil then
+			return true
+		end
+	end
+	return false
+end
+local function forgetRider(model: Model)
+	local player = Players:GetPlayerFromCharacter(model)
+	if player ~= nil then
+		carried[player] = nil
+	end
+	for _, car in cars do
+		local boarded = car.boarded
+		if boarded ~= nil then
+			boarded[model] = nil
+		end
+	end
+end
+
 -- Builds the cars and landings, starts the dispatches and the Heartbeat loop. Called once by LiftServer; later calls do
 -- nothing.
 function Lifts.start()
@@ -938,6 +967,7 @@ function Lifts.start()
 		end
 	end
 	LiftBodies.exclude({ folder })
+	LiftBodies.holdBy(LiftBodies.Holder.Lift, { holds = carries, free = forgetRider })
 
 	-- the server's for its life: Lifts.start runs once, and the remote is its own
 	remote.OnServerEvent:Connect(onRequest)

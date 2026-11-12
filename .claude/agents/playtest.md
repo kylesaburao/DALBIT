@@ -39,6 +39,10 @@ Don't work around it or carry on with the other items.
 - Two-player checks use a scripted second participant. Never ask the user to play.
 - Music position (`TimePosition`, `TrackStart`) is server-side: skip or seek from a server script or the STAFF
   panel's own controls, never a client. Don't build new tooling for it; letting a song play end to end is fine.
+- **One Play run at a time, cleared first** (2026-11-11, after a board-check playtest attached to g2's running Play and
+  cleared its viewport override): every Play run in MOONLIGHT is cleared by the gameplay director (with director-1)
+  before it starts. Your first Studio call is `get_studio_state`; if Play is already running, stop and report before
+  any other Studio call.
 - **A run that touches a screen captures it** (the user, 2026-11-11: "Have you been taking screenshots at all for play tests? ... I had to manually tell you about the UI issue", then "just do it"): every screen state the brief's change affects, at desktop and in
   the phone layout (844 x 390), with `screen_capture`, saved under `docs/*-captures/` (`docs/ops/captures.md`); say in
   the report what each one shows. Other captures, look-checks, FPS or frame-time measurements only when the brief asks.

@@ -3,6 +3,7 @@
 -- drawing and the pill's instances are Roblox glue, not run here. Run from the repo root:
 --     luau studio/player/tests/goals_client.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
+local AmountRules = require("../client/AmountRules")
 local GoalsConfig = require("../../services/ReplicatedStorage/DalbitGoals/GoalsConfig")
 local GoalsInvite = require("../client/GoalsInvite")
 local GoalsPillRules = require("../client/GoalsPillRules")
@@ -45,12 +46,12 @@ local words = GoalsConfig.Words
 test("row text: the count and the MOON as separate elements (BC-MOON-3)", function()
 	local row = { have = 4, need = 8, points = 20 }
 	expect(GoalsRowText.count(words, row) == "4 / 8", "count")
-	expect(GoalsRowText.points(words, row) == "+20 MOON", "points")
+	expect(AmountRules.plain(GoalsRowText.points(words, row)) == "+20 MOON", "points")
 end)
 test("row text: a bonus only for a section with one", function()
 	local sectionId = next(words.Bonus :: { [string]: string }) :: string
 	local b = GoalsRowText.bonus(words, { id = sectionId, bonus = 20 })
-	expect(b == words.Bonus[sectionId] .. " +20 MOON", tostring(b))
+	expect(b ~= nil and AmountRules.plain(b) == words.Bonus[sectionId] .. " +20 MOON", tostring(b))
 	expect(GoalsRowText.bonus(words, { id = sectionId, bonus = nil }) == nil, "no bonus value")
 	expect(GoalsRowText.bonus(words, { id = "Nowhere", bonus = 5 }) == nil, "unknown section")
 end)

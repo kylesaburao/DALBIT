@@ -9,16 +9,18 @@
 --   Notice  Seconds (how long a refusal's words, such as UNLOCK, show to the player)
 --   SetWord Seconds (how long a finished turn's card, with its REJOIN DJ LINE button, shows to the DJ, from the turn's end:
 --           brief 61 item 169.1)
+--   Panel   MaxCount (the DJ LINE panel's line count reads MaxCount+ past it), PendingSeconds (how long a press waits on the
+--           server before its button dims and pulses), AnswerSeconds (how long a JOIN or LEAVE waits for the line to take it
+--           before the panel reads COULDN'T JOIN: MixLinePress)
 --   Rate    ActSeconds (the gap between one player's takes, votes, accepts, declines and leaves of the decks)
---   Place   FreeSeconds (how long a player the line places is given to come free of what holds them: MixLineFree)
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLineConfig. Tested through the server's tests/mix_line.luau.
 export type MixLineConfig = {
 	Tick: { Seconds: number },
 	Prompt: { Distance: number, PartSize: number, HoldSeconds: number, FrontGap: number },
 	Notice: { Seconds: number },
 	SetWord: { Seconds: number },
+	Panel: { MaxCount: number, PendingSeconds: number, AnswerSeconds: number },
 	Rate: { ActSeconds: number },
-	Place: { FreeSeconds: number },
 }
 
 local MixLineConfig: MixLineConfig = {
@@ -33,10 +35,12 @@ local MixLineConfig: MixLineConfig = {
 	}),
 	Notice = table.freeze({ Seconds = 3 }), -- as long as the vote's result words (MixConfig.Vote.ResultSeconds)
 	SetWord = table.freeze({ Seconds = 15 }), -- long enough to read the word and decide to rejoin
+	Panel = table.freeze({
+		MaxCount = 99, -- two digits keep the header's tag one width (the DjLine board's 99+ IN LINE)
+		PendingSeconds = 0.3, -- the DjLine board's state 15: a quick answer never flickers the button
+		AnswerSeconds = 2, -- the line publishes a JOIN or LEAVE it took at once, so a round trip with slack: none came
+	}),
 	Rate = table.freeze({ ActSeconds = 0.5 }), -- a deliberate press, well under a double click, and no flood
-	-- a seat's let-go replicates from the player's own client within a few frames; a second is never felt at a take and ends a
-	-- hold that will not let go
-	Place = table.freeze({ FreeSeconds = 1 }),
 }
 
 return table.freeze(MixLineConfig)

@@ -21,9 +21,9 @@
 --                                            LOW is the bar's whole height, the rms over the track's peak, so the loudest bin
 --                                            fills the lane; MID is the MID and HIGH shares of it, HIGH the HIGH share; all 0
 --                                            outside the track or on a silent one
---   blendRgb(low, mid, high, colors)      -- (r, g, b): the colour of a bar with those band shares, a weighted mean of the colours
---   overview(profile, bars, colors)       -- Overview: bars heights and colours, each the mean of its stretch of bins, the
---                                            height over the track's peak rms as the lane's are
+--   overview(profile, bars)               -- Overview: each bar's three stacked band layers as binLayers' (height the LOW layer,
+--                                            mid and high), from the mean of its stretch of bins, the height over the track's
+--                                            peak rms as the lane's are (the boards' 3-band overview, BC-DJ-20)
 --   playedBars(pos, duration, bars)       -- how many overview bars the playhead has passed (they are dimmed)
 --   markRange(times, from, to)            -- (first, last): the indices of the ascending times inside [from, to], first > last
 --                                            when none (beat ticks and phrase marks)
@@ -32,9 +32,14 @@
 --                                            deck's beats (-0.5..0.5) and in ms, positive when late; the half or double tempo
 --                                            pairing the judge's cut uses (the Sync.Multipliers nearest the tempos), so the
 --                                            meter and the judge read the same gap
---   phaseBars(beats)                      -- (reference, moving): the two phase meter bars' centres across the meter, 0..1
+--   phaseCell(track, songTime, cells)     -- the phase meter cell (1..cells) a deck's row lights: the share of its bar
+--                                            (MixConfig.Takeback.BeatsPerBar beats on the phrase grid) the time is in, so two
+--                                            decks in phase light the same cell (the Main board's 16 cells a row)
 --   phaseText(deckId, ms)                 -- "B +12 MS": the deck, its sign and the whole ms
--- Types: Profile, Overview, Colors, Side, PhaseOffset. Tested by tests/mix_wave_rules.luau.
+--   laneMarks(deck, duration)             -- LaneMarks: the cue point, the loop's span (x, w) and each set hot cue (index, x), in
+--                                            pad order, as shares of the track (the strip's width); nil or left out when
+--                                            outside it (the Main board's lane marks, BC-DJ-6)
+-- Types: Profile, Overview, Colors, Side, PhaseOffset, MarkDeck, LaneMarks. Tested by tests/mix_wave_rules.luau.
 local MixBeat = require("./MixBeat")
 local MixConfig = require("./MixConfig")
 local MixJudge = require("./MixJudge")
@@ -49,9 +54,11 @@ export type Profile = {
 	mid: { number },
 	high: { number },
 }
-export type Overview = { height: { number }, r: { number }, g: { number }, b: { number } }
+export type Overview = { height: { number }, mid: { number }, high: { number } }
 export type Side = { track: MixBeat.Track, pos: number, bpm: number }
 export type PhaseOffset = { beats: number, ms: number }
+export type MarkDeck = { cue: number, hotCues: { [number]: number }, loop: { start: number, length: number }? }
+export type LaneMarks = { cue: number?, loop: { x: number, w: number }?, hots: { { index: number, x: number } } }
 
 local MS = 1000
 local Wave = MixConfig.Wave
@@ -59,12 +66,17 @@ local Wave = MixConfig.Wave
 -- The panel's own drawing numbers; they follow the boards (docs/detail-notes/61/dj-ui/Main and Metrics).
 local Look = table.freeze({
 	BarFill = 0.8, -- the share of a bin's width a bar fills, the rest the gap between bars
-	TickPixels = 1, -- a beat tick's width in px
+	TickPixels = 1, -- a beat tick's width in px (and a loop edge's)
+	TickShare = 0.25, -- a beat tick's length from the lane's top: the Main board's 8 px of its 32 px lane
 	PhrasePixels = 3, -- a phrase mark's width in px
-	TickTransparency = 0.75,
+	CuePixels = 2, -- the cue point's and a hot cue line's width in px (the Main board)
+	CueShare = 0.3125, -- the cue point's height from the lane's foot: the Main board's 10 px of its 32 px lane
+	DotPixels = 4, -- a hot cue's dot over the overview, square (the Main board)
+	HotTagShare = 0.5, -- a hot cue's number tag: the Main board's 16 px of its 32 px lane, square
+	LoopFillTransparency = 0.92, -- the loop region's Led fill at 8% (the Main board), between its two lit edges
 	PlayedTransparency = 0.65, -- the overview's played part
-	ReferenceTransparency = 0.5, -- the phase meter's fixed bar (the moving bar is lit)
-	BarPixels = 3, -- the phase meter bars' width in px
+	PhaseGapPixels = 3, -- px between the phase meter's cells and between its two rows (the Main board)
+	PhaseCellRadius = 2, -- px of a phase meter cell's corners (the Main board)
 	MaxMarks = 64, -- beat ticks drawn at once: 16 s holds 54 beats at 200 BPM
 	MaxPhraseMarks = 4,
 })
@@ -159,33 +171,23 @@ function MixWaveRules.binLayers(profile: Profile, bin: number): (number, number,
 	return height, high + height * profile.mid[index], high
 end
 
-function MixWaveRules.blendRgb(low: number, mid: number, high: number, colors: Colors): (number, number, number)
-	local total = low + mid + high
-	if total <= 0 then
-		return colors.Low.r, colors.Low.g, colors.Low.b
-	end
-	local l, m, h = colors.Low, colors.Mid, colors.High
-	return (low * l.r + mid * m.r + high * h.r) / total,
-		(low * l.g + mid * m.g + high * h.g) / total,
-		(low * l.b + mid * m.b + high * h.b) / total
-end
-
-function MixWaveRules.overview(profile: Profile, bars: number, colors: Colors): Overview
-	local out: Overview = { height = {}, r = {}, g = {}, b = {} }
+function MixWaveRules.overview(profile: Profile, bars: number): Overview
+	local out: Overview = { height = {}, mid = {}, high = {} }
 	for bar = 1, bars do
 		local first = math.floor((bar - 1) * profile.count / bars) + 1
 		local last = math.max(math.floor(bar * profile.count / bars), first)
-		local rms, low, mid, high, n = 0, 0, 0, 0, 0
+		local rms, mid, high, n = 0, 0, 0, 0
 		for index = first, math.min(last, profile.count) do
-			local height = profile.rms[index]
-			rms += height
-			low += height * profile.low[index]
-			mid += height * profile.mid[index]
-			high += height * profile.high[index]
+			rms += profile.rms[index]
+			mid += profile.mid[index]
+			high += profile.high[index]
 			n += 1
 		end
-		out.height[bar] = if n > 0 then normalised(profile, rms / n) else 0
-		out.r[bar], out.g[bar], out.b[bar] = MixWaveRules.blendRgb(low, mid, high, colors)
+		local height = if n > 0 then normalised(profile, rms / n) else 0
+		local midShare, highShare = if n > 0 then mid / n else 0, if n > 0 then high / n else 0
+		out.height[bar] = height
+		out.high[bar] = height * highShare
+		out.mid[bar] = height * (midShare + highShare)
 	end
 	return out
 end
@@ -233,15 +235,42 @@ function MixWaveRules.phaseOffset(incoming: Side, other: Side): PhaseOffset
 	return { beats = beats, ms = beats * beatSeconds * MS }
 end
 
-function MixWaveRules.phaseBars(beats: number): (number, number)
-	local centre = 0.5
-	return centre, math.clamp(centre + beats, 0, 1)
+function MixWaveRules.phaseCell(track: MixBeat.Track, songTime: number, cells: number): number
+	local beats = MixConfig.Takeback.BeatsPerBar
+	local share = MixBeat.phrasePosition(track, songTime, beats) / beats
+	return math.clamp(math.floor(share * cells) + 1, 1, cells)
 end
 
 function MixWaveRules.phaseText(deckId: string, ms: number): string
 	local whole = math.floor(math.abs(ms) + 0.5)
 	local sign = if ms < 0 and whole > 0 then Words.Minus else Words.Plus
 	return `{deckId} {sign}{whole} {Words.Ms}`
+end
+
+local function share(seconds: number, duration: number): number?
+	if duration <= 0 or seconds < 0 or seconds > duration then
+		return nil
+	end
+	return seconds / duration
+end
+
+function MixWaveRules.laneMarks(deck: MarkDeck, duration: number): LaneMarks
+	local marks: LaneMarks = { cue = share(deck.cue, duration), loop = nil, hots = {} }
+	local loop = deck.loop
+	if loop ~= nil then
+		local x = share(loop.start, duration)
+		if x ~= nil then
+			marks.loop = { x = x, w = math.min(loop.length, duration - loop.start) / duration }
+		end
+	end
+	for index = 1, MixConfig.HotCue.Count do
+		local at = deck.hotCues[index]
+		local x = if at ~= nil then share(at, duration) else nil
+		if x ~= nil then
+			table.insert(marks.hots, { index = index, x = x })
+		end
+	end
+	return marks
 end
 
 return table.freeze(MixWaveRules)

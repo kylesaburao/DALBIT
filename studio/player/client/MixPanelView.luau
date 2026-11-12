@@ -11,27 +11,36 @@
 --     view.render(state, now, extras)  puts the decoded state and the flags on the frames: knob and fader values (the DJ's
 --                                 own held values first), hot cue pads lit, the PLAY and PHONES lit states, the deck name
 --                                 rows (BPM, TEMPO, time, track title, air tag), LOAD AGAIN TO REPLACE while the flag's time
---                                 is ahead, the SYNC flash, the rating word, each jog (MixPanelJog: its ring lit on air,
+--                                 is ahead, the SYNC flash, the header's SONG and TURN CAP (hidden without a cap), the rating word, each jog (MixPanelJog: its ring lit on air,
 --                                 MixPanelAir.onAir; unavailable on a deck another player holds). extras: Extras
 --     view.frames[name]           the GuiObject of an element; onCreate(name, frame, entry) is called once as each is made
 --     view.value(name)            the value shown on a knob or fader (0..1); before the state gives one, its default
 --                                 (MixPanelPieces.defaultValue)
 --     view.setValue(name, v)      a knob or fader's shown value (the DJ's drag)
---     view.setFocus(name?, side?) the gamepad focus ring; on a jog, side (MixJogRules.Side) is the focused half's ring
+--     view.holdPad(name, on, touch)  a hot cue pad pressed or let go (MixPanelInput): a held recall is tinted, and a touch
+--                                 long press that would clear runs the pad's clear line (MixPanelPads)
+--     view.setFocus(name?, side?) the gamepad focus outline (MixPanelFocus); on a jog, side (MixJogRules.Side) is the
+--                                 focused half's ring. Buttons are inked by MixPanelInk through HudChips.dress (a tab by
+--                                 its own look: no ring, the selected one tinted)
 --     view.setAccess(available)   the controls the player may use (MixPanelAccess.available, bound by the client): an
---                                 interactive element it refuses shows unavailable (ring Disabled, its words Disabled);
---                                 repainted at once and on each layout
+--                                 interactive element it refuses shows unavailable (a button in its role's Unavailable
+--                                 look, MixPanelInk; a knob's or jog's ring Disabled, a knob's words and a fader's handle
+--                                 ring Disabled); repainted at once and on each layout
 --     view.slots(ledDim) -> Slots the Frames MixWave draws into: per deck waveform, overview and the meter's cells (bottom
 --                                 up), the phase meter and its readout. The Frames persist across layouts
 --     view.destroy()
--- Slot Frames are never recreated, so a mounted MixWave keeps its Frames when the layout changes.
+-- Each piece is made once by MixPanelMake. Slot Frames are never recreated, so a mounted MixWave keeps its Frames when the
+-- layout changes.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MixPanelView. Mirror of studio/player/client/MixPanelView.luau.
 local Players = game:GetService("Players")
 
-local HudIcons = require("./HudIcons")
 local HudLook = require("./HudLook")
 local HudText = require("./HudText")
-local MixDanger = require("./MixDanger")
+local HudChips = require("./HudChips")
+local HudNames = require("./HudNames")
+local MixPanelFocus = require("./MixPanelFocus")
+local MixPanelMake = require("./MixPanelMake")
+local MixPanelPads = require("./MixPanelPads")
 local MixPanelJog = require("./MixPanelJog")
 local DeckMath = require("../DalbitMix/DeckMath")
 local MixConfig = require("../DalbitMix/MixConfig")
@@ -42,19 +51,19 @@ local MixPanelClientConfig = require("../DalbitMix/MixPanelClientConfig")
 local MixPanelInputRules = require("../DalbitMix/MixPanelInputRules")
 local MixPanelLayout = require("../DalbitMix/MixPanelLayout")
 local MixPanelNames = require("../DalbitMix/MixPanelNames")
+local MixPanelInk = require("../DalbitMix/MixPanelInk")
 local MixPanelPieces = require("../DalbitMix/MixPanelPieces")
 local MixState = require("../DalbitMix/MixState")
 local Scope = require("../DalbitShared/Scope")
 local ShowTypes = require("../DalbitClub/Show/ShowTypes")
 
 local Element, DeckPart, ChannelPart = MixPanelNames.Element, MixPanelNames.DeckPart, MixPanelNames.ChannelPart
-local Kind, Role = MixPanelNames.Kind, MixPanelNames.Role
-local Surface = MixPanelPieces.Surface
+local Kind, Mode = MixPanelNames.Kind, MixPanelNames.Mode
 local Deck, Words = MixNames.Deck, MixNames.Words
 local Name = HudLook.Name
 local MODULE = "MixPanelView"
 local SIZE_SUFFIX = "TextSize" -- Kit.Display's <size>TextSize, the way HudText names a text size
-local PIECE_CHILD = table.freeze({ Dial = "Dial", Rail = "Rail", Handle = "Handle" }) -- the named parts a control piece keeps
+local PIECE_CHILD = MixPanelMake.Child
 local CLEAR = 1
 local HALF = 0.5
 
@@ -62,7 +71,9 @@ export type Tracks = { [string]: ShowTypes.TrackAnalysis }
 export type Extras = {
 	tracks: Tracks,
 	titles: { [string]: string }, -- a track key's title
-	title: string?, -- the panel's title row
+	title: string?, -- the panel's title (HALL DECKS)
+	song: string?, -- SONG's value (2 OF 3), nil while no turn runs
+	cap: string?, -- TURN CAP's value (9:19), nil while none is known: TURN CAP is then hidden
 	flags: { [string]: { loadAgainUntil: number, syncRefusedAt: number, nextDj: boolean } }, -- by deck id
 	rated: { [string]: string }, -- the rating word each deck shows now
 	phonesOn: { [string]: boolean },
@@ -78,6 +89,7 @@ export type View = {
 	value: (string) -> number,
 	setValue: (string, number) -> (),
 	setFocus: (string?, MixJogRules.Side?) -> (),
+	holdPad: (string, boolean, boolean) -> (),
 	setAccess: ((string) -> boolean) -> (),
 	slots: (number?) -> Slots,
 	destroy: () -> (),
@@ -102,15 +114,13 @@ function MixPanelView.display(): MixPanelLayout.Display
 		ChipPaddingX = HudLook.number(Name.ChipPaddingX),
 		TrackPadding = HudLook.number(Name.TrackPadding),
 		LabelTextSize = HudLook.number(HudText.Size.Label .. SIZE_SUFFIX),
+		ChipTextSize = HudLook.number(HudText.Size.Chip .. SIZE_SUFFIX),
+		Hairline = HudLook.number(Name.Hairline),
 		TextAdvanceEstimate = HudLook.number(Name.TextAdvanceEstimate),
 		ReferenceHeight = HudLook.number(Name.ReferenceHeight),
 		MaxScale = HudLook.number(Name.MaxScale),
 		Led = HudLook.color(Name.Led),
 	}
-end
-
-local function leadWord(sample: string): string
-	return string.match(sample, "^%S+") or sample
 end
 
 local function clock(seconds: number): string
@@ -123,38 +133,15 @@ local function rect(frame: GuiObject, r: MixPanelLayout.Rect)
 	frame.Size = UDim2.fromOffset(r.w, r.h)
 end
 
-local function glass(frame: GuiObject)
-	frame.BackgroundColor3 = HudLook.color(Name.Button)
-	frame.BackgroundTransparency = HudLook.number(Name.ButtonTransparency)
-	frame.BorderSizePixel = 0
+-- A fader handle's length along its travel and its corners at scale 1 in a mode: a cap (the boards), not a pill.
+local function handleLook(name: string, mode: string): (number, number)
+	return MixPanelPieces.handleLook(name, mode, HudLook.number(Name.Unit))
 end
 
--- A fader handle's corners at scale 1: a cap (the Main board), not a pill.
-local function handleRadius(): number
-	return MixPanelClientConfig.Look.HandleRadiusUnits * HudLook.number(Name.Unit)
-end
+local radii = MixPanelMake.radii
 
--- The corner radii MixPanelPieces.corner reads (Kit.Display's, at scale 1).
-local function radii(): MixPanelPieces.Radii
-	return {
-		CornerRadius = HudLook.number(Name.CornerRadius),
-		TrackRadius = HudLook.number(Name.TrackRadius),
-		ListRadius = HudLook.number(Name.ListRadius),
-		Unit = HudLook.number(Name.Unit),
-	}
-end
-
-type Piece = {
-	frame: GuiObject,
-	ring: UIStroke?,
-	mark: Frame?,
-	handle: Frame?,
-	rail: Frame?,
-	label: TextLabel?,
-	corner: UICorner?, -- a plate's or handle's corners, sized again on each layout as the scale changes
-	jog: MixPanelJog.Jog?,
-	handleRing: UIStroke?, -- a fader handle's ring (its Lit ring, Disabled while the fader is unavailable)
-}
+type Piece = MixPanelMake.Piece
+type PadInfo = { index: number, cue: number?, playing: boolean }
 
 local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate): View
 	local root = Instance.new("Frame")
@@ -179,13 +166,18 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 	local warned: { [string]: boolean } = {}
 	local ringRole = HudText.RingRole
 	local unavailable: { [string]: boolean } = {} -- a jog on a deck another player holds (a B2B partner's)
+	local held: { [string]: boolean } = {} -- a pad pressed now (view.holdPad)
+	local longPress: { [string]: boolean } = {} -- the press is a touch, whose long press clears
+	local padInfo: { [string]: PadInfo } = {} -- each pad's cue and its deck's play, at the last render
+	local padRole: { [string]: string } = {} -- each pad's text role, from its look
+	local mode = Mode.Full
 	local me = Players.LocalPlayer.UserId
 	local jogLook = MixPanelJog.look()
 	local flashUntil: { [string]: number } = {}
+	local seenRefusal: { [string]: number } = {}
 	local access: (string) -> boolean = function(_name: string): boolean
 		return true
 	end
-	local seenRefusal: { [string]: number } = {}
 
 	local function warnOnce(reason: string)
 		if not warned[reason] then
@@ -194,49 +186,80 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		end
 	end
 
+	-- A button's face, ring and words from its role and state (MixPanelInk over Kit.Display's button roles); a knob's dial
+	-- and a jog take a ring role. The focus never changes them: it is the outline outside (MixPanelFocus).
 	local function paintRing(name: string)
 		local piece = pieces[name]
 		local entry = entries[name]
 		if piece == nil or piece.ring == nil or entry == nil then
 			return
 		end
-		local role = ringRole.Rest
-		local danger = if entry.role == Role.Danger then MixDanger.ring() else nil
-		if entry.role == Role.Danger and danger == nil then
-			warnOnce(`{MixDanger.MISSING}, so a danger button's ring is the strong one`)
-		end
-		if lit[name] == true then
-			role = ringRole.Lit
-		end
-		if focused == name and entry.kind ~= Kind.Jog then
-			role = ringRole.Strong -- a focused jog shows its half's ring instead (MixPanelJog.focus)
-		end
-		if entry.role == Role.Danger and danger == nil and role == ringRole.Rest then
-			role = ringRole.Strong -- without a danger ring colour the button still stands out
-		end
-		if unavailable[name] == true or (entry.interactive and not access(name)) then
-			role = ringRole.Disabled
-		end
 		local ring = piece.ring :: UIStroke
-		HudText.ringRole(ring, role)
-		if danger ~= nil and role == ringRole.Rest then
-			ring.Color = danger
+		local off = unavailable[name] == true or (entry.interactive and not access(name))
+		if entry.kind ~= Kind.Button then
+			local role = if off then ringRole.Disabled elseif lit[name] == true then ringRole.Lit else ringRole.Rest
+			HudText.ringRole(ring, role)
+			return
+		end
+		local look = MixPanelInk.button(entry.role, {
+			lit = lit[name] == true,
+			unavailable = off,
+			held = held[name] == true,
+		})
+		local button = piece.frame :: TextButton
+		ring.Enabled = look.ring
+		local textRole = look.text
+		if look.buttonRole ~= nil then
+			textRole =
+				HudChips.dress(button, ring, look.buttonRole :: HudNames.ButtonRole, look.state :: HudNames.State)
+		else
+			button.BackgroundTransparency = CLEAR
+		end
+		if look.tint then
+			button.BackgroundColor3 = HudLook.color(Name.Led)
+			button.BackgroundTransparency = HudLook.number(Name.SelectedFillTransparency)
+		end
+		if textRole ~= nil then
+			HudText.role(button, textRole)
+			if piece.pad ~= nil then
+				padRole[name] = textRole
+			end
 		end
 	end
 
-	-- an interactive element's words and a fader's handle ring in the access's look: Disabled while the player may not use it
+	local function setLit(name: string, on: boolean)
+		if lit[name] ~= on then
+			lit[name] = on
+			paintRing(name)
+		end
+	end
+
+	-- a pad's words and clear line (MixPanelInk.pad) from its last rendered cue and the press on it
+	local function renderPad(name: string)
+		local piece, info = pieces[name], padInfo[name]
+		if piece == nil or piece.pad == nil or info == nil then
+			return
+		end
+		local words = MixPanelInk.pad(info.index, info.cue, {
+			full = mode == Mode.Full,
+			playing = info.playing,
+			held = held[name] == true,
+			longPress = longPress[name] == true,
+		})
+		MixPanelPads.render(piece.pad, words, padRole[name] or HudText.Role.Secondary)
+	end
+
+	-- a knob's words and a fader's handle ring in the access's look: Disabled while the player may not use it (a button's
+	-- words and ring are its role's Unavailable look, paintRing's)
 	local function paintAccess(name: string)
 		local piece, entry = pieces[name], entries[name]
-		if piece == nil or entry == nil or not entry.interactive then
+		if piece == nil or entry == nil or not entry.interactive or entry.kind == Kind.Button then
 			return
 		end
 		local off = not access(name)
-		local words = if piece.label ~= nil
-			then piece.label
-			elseif piece.frame:IsA("TextButton") then piece.frame
-			else nil
-		if words ~= nil then
-			HudText.role(words :: TextLabel, if off then HudText.Role.Disabled else HudText.Role.Primary)
+		local label = piece.label
+		if label ~= nil then
+			HudText.role(label, if off then HudText.Role.Disabled else HudText.Role.Secondary)
 		end
 		local handleRing = piece.handleRing
 		if handleRing ~= nil then
@@ -244,159 +267,59 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		end
 	end
 
-	local function makeKnob(entry: MixPanelLayout.Entry): Piece
-		local frame = Instance.new("Frame")
-		frame.BackgroundTransparency = CLEAR
-		frame.Active = true
-		local dial = Instance.new("Frame")
-		glass(dial)
-		HudLook.corner(dial)
-		local ring = HudText.ring(dial, ringRole.Rest)
-		local mark = Instance.new("Frame")
-		mark.BackgroundColor3 = HudLook.color(Name.Led)
-		mark.BorderSizePixel = 0
-		mark.AnchorPoint = Vector2.new(HALF, 1)
-		mark.Parent = dial
-		dial.Name = PIECE_CHILD.Dial
-		dial.Parent = frame
-		local label = HudText.new("TextLabel", frame, { text = entry.text, size = HudText.Size.Label })
-		label.TextXAlignment = Enum.TextXAlignment.Center
-		return { frame = frame, ring = ring, mark = mark :: Frame, label = label }
-	end
-
-	local function makeFader(): Piece
-		local frame = Instance.new("Frame")
-		frame.BackgroundTransparency = CLEAR
-		frame.Active = true
-		-- the Main board's fader: a slider rail (its fill and border) with a glass cap ringed in Led riding on it
-		local rail = Instance.new("Frame")
-		rail.BackgroundColor3 = HudLook.color(Name.Led)
-		rail.BackgroundTransparency = HudLook.number(Name.RailFillTransparency)
-		rail.BorderSizePixel = 0
-		HudLook.corner(rail)
-		HudLook.stroke(
-			rail,
-			HudLook.color(Name.Led),
-			HudLook.number(Name.RailBorderTransparency),
-			HudLook.number(Name.Hairline)
+	-- the focus outline round the focused piece (a knob's dial), in its role's Focus colour; a jog shows its half's ring
+	local function paintFocus(name: string, on: boolean)
+		local piece, entry = pieces[name], entries[name]
+		if piece == nil or entry == nil or entry.kind == Kind.Jog then
+			return
+		end
+		if not on then
+			MixPanelFocus.hide(piece.focus)
+			return
+		end
+		local host: GuiObject = piece.frame
+		if entry.kind == Kind.Knob then
+			host = piece.frame:FindFirstChild(PIECE_CHILD.Dial) :: Frame
+		end
+		local look = MixPanelInk.button(entry.role, { lit = false, unavailable = false, held = false })
+		local colour = if look.buttonRole ~= nil
+			then HudLook.role(look.buttonRole :: HudNames.ButtonRole).focus
+			else HudLook.color(Name.Led)
+		piece.focus = MixPanelFocus.show(
+			host,
+			piece.focus,
+			colour,
+			scale,
+			MixPanelPieces.corner(name, entry.kind, radii(), scale)
 		)
-		rail.Name = PIECE_CHILD.Rail
-		rail.Parent = frame
-		local handle = Instance.new("Frame")
-		glass(handle)
-		local corner = HudLook.corner(handle, handleRadius())
-		local handleRing = HudText.ring(handle, ringRole.Lit)
-		handle.Name = PIECE_CHILD.Handle
-		handle.Parent = frame
-		return { frame = frame, handle = handle, rail = rail, corner = corner, handleRing = handleRing }
 	end
 
-	local function makeMeter(entry: MixPanelLayout.Entry): Piece
-		local frame = Instance.new("Frame")
-		frame.BackgroundTransparency = CLEAR
-		local cells = entry.cells
-		if cells == nil then
-			warnOnce("a meter was laid out with no cell count")
-			cells = 0
-		end
-		for index = 1, cells :: number do
-			local cell = Instance.new("Frame")
-			cell.Name = tostring(index)
-			cell.BorderSizePixel = 0
-			cell.BackgroundColor3 = HudLook.color(Name.Led)
-			cell.BackgroundTransparency = CLEAR
-			cell.Parent = frame
-		end
-		return { frame = frame }
-	end
-
-	-- A waveform lane or the phase meter sits in a faint track well (the Main board); the overview has no plate. Their
-	-- contents are MixWave's.
-	local function makeGraphic(name: string, entry: MixPanelLayout.Entry): Piece
-		local frame = Instance.new("Frame")
-		frame.BackgroundTransparency = CLEAR
-		frame.BorderSizePixel = 0
-		frame.ClipsDescendants = true
-		if MixPanelPieces.surface(name, entry.kind) == Surface.Well then
-			frame.BackgroundColor3 = HudLook.color(Name.Led)
-			frame.BackgroundTransparency = HudLook.number(Name.TrackFillTransparency)
-			HudLook.stroke(
-				frame,
-				HudLook.color(Name.Led),
-				HudLook.number(Name.TrackBorderTransparency),
-				HudLook.number(Name.Hairline)
-			)
-			return { frame = frame, corner = HudLook.corner(frame, MixPanelPieces.corner(name, entry.kind, radii(), 1)) }
-		end
-		return { frame = frame }
-	end
-
-	local function makeButton(name: string, entry: MixPanelLayout.Entry): Piece
-		local button = HudText.new("TextButton", nil, { text = entry.text, size = HudText.Size.Label })
-		glass(button)
-		HudLook.corner(button)
-		local piece: Piece = { frame = button, ring = HudText.ring(button, ringRole.Rest) }
-		if name == Element.DecksDisc then
-			local icon = HudIcons.new(button, HudIcons.Name.note)
-			icon.AnchorPoint = Vector2.new(HALF, HALF)
-			icon.Position = UDim2.fromScale(HALF, HALF)
-		end
-		return piece
-	end
-
-	local function makePiece(name: string, entry: MixPanelLayout.Entry): Piece
-		local k = entry.kind
-		if k == Kind.Knob then
-			return makeKnob(entry)
-		elseif k == Kind.Fader then
-			return makeFader()
-		elseif k == Kind.Meter then
-			return makeMeter(entry)
-		elseif k == Kind.Graphic then
-			return makeGraphic(name, entry)
-		elseif k == Kind.Button then
-			return makeButton(name, entry)
-		elseif k == Kind.Jog then
-			local jog = MixPanelJog.new(scope, function(): boolean
-				return root.Visible
-			end)
-			return { frame = jog.frame, ring = jog.ring, jog = jog }
-		elseif k == Kind.Text then
-			-- one row: a long title is cut at its own field's end, never run into the next field
-			local label = HudText.new("TextLabel", nil, { text = entry.text, size = HudText.Size.Label })
-			label.TextXAlignment = Enum.TextXAlignment.Left
-			label.TextTruncate = Enum.TextTruncate.AtEnd
-			label.ClipsDescendants = true
-			return { frame = label, label = label }
-		end
-		local frame = Instance.new("Frame")
-		frame.BackgroundTransparency = CLEAR
-		frame.BorderSizePixel = 0
-		local look = MixPanelPieces.surface(name, k)
-		if look == Surface.Panel or look == Surface.Solid then
-			HudText.plate(frame, if look == Surface.Panel then HudText.PlateRole.Panel else HudText.PlateRole.Solid)
-			local corner = HudLook.corner(frame, MixPanelPieces.corner(name, k, radii(), 1))
-			if entry.text ~= nil then
-				local label = HudText.new("TextLabel", frame, { text = entry.text, size = HudText.Size.Label })
-				label.Size = UDim2.fromScale(1, 1)
-				label.TextTruncate = Enum.TextTruncate.AtEnd
-				return { frame = frame, label = label, corner = corner }
-			end
-			return { frame = frame, corner = corner }
-		end
-		return { frame = frame }
-	end
+	local make: MixPanelMake.Deps = {
+		scope = scope,
+		shown = function(): boolean
+			return root.Visible
+		end,
+		warn = function(reason: string)
+			warnOnce(reason)
+		end,
+	}
 
 	local function ensure(name: string, entry: MixPanelLayout.Entry): Piece
-		local piece = pieces[name]
-		if piece == nil then
-			piece = makePiece(name, entry)
-			piece.frame.Name = name
-			piece.frame.Parent = root
-			pieces[name] = piece
-			frames[name] = piece.frame
-			onCreate(name, piece.frame, entry)
+		local existing = pieces[name]
+		if existing ~= nil then
+			if entry.kind ~= Kind.Text or existing.tone == entry.tone then
+				return existing
+			end
+			-- a row whose tone changed with the mode (a track title is a Value on the tabs) is made again in its tone
+			existing.frame:Destroy()
+			pieces[name], frames[name] = nil, nil
 		end
+		local piece = MixPanelMake.piece(name, entry, make)
+		piece.frame.Name = name
+		piece.frame.Parent = root
+		pieces[name] = piece
+		frames[name] = piece.frame
+		onCreate(name, piece.frame, entry)
 		return piece
 	end
 
@@ -413,16 +336,42 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		local mark = piece.mark :: Frame
 		mark.Size = UDim2.fromOffset(MixPanelClientConfig.Look.MarkUnits * unit, parts.dial.w / 2 - unit)
 		mark.Position = UDim2.fromScale(HALF, HALF)
+		local look, click = MixPanelClientConfig.Look, piece.click
+		if click ~= nil then
+			click.Size = UDim2.fromOffset(look.KnobClickWidth * scale, look.KnobClickHeight * scale)
+			click.Position = UDim2.new(HALF, 0, 0, -look.KnobClickRise * scale)
+		end
 		local label = piece.label :: TextLabel
 		rect(label, parts.label)
 		label.TextXAlignment = if parts.beside then Enum.TextXAlignment.Right else Enum.TextXAlignment.Center
 		HudText.scale(label, scale)
 	end
 
-	local function arrangeFader(piece: Piece, r: MixPanelLayout.Rect)
+	local function arrangeFader(name: string, piece: Piece, r: MixPanelLayout.Rect)
 		rect(piece.rail :: Frame, MixPanelPieces.rail({ w = r.w, h = r.h }, HudLook.number(Name.RailHeight) * scale))
+		local _, radius = handleLook(name, mode)
 		if piece.corner ~= nil then
-			piece.corner.CornerRadius = UDim.new(0, handleRadius() * scale)
+			piece.corner.CornerRadius = UDim.new(0, radius * scale)
+		end
+		local centre, length = piece.centre, MixPanelPieces.centreMark(name, mode)
+		if centre ~= nil then
+			centre.Visible = length ~= nil
+			if length ~= nil then
+				local thick = HudLook.number(Name.RingWidth) * scale
+				centre.Size = if r.w > r.h
+					then UDim2.fromOffset(thick, length * scale)
+					else UDim2.fromOffset(length * scale, thick)
+			end
+		end
+	end
+
+	-- a tempo fader's centre mark lit while its readout reads 0.0% (MixPanelInk.tempoCentred), at the resting ring's
+	-- strength otherwise
+	local function setCentred(name: string, centred: boolean)
+		local piece = pieces[name]
+		if piece ~= nil and piece.centre ~= nil then
+			piece.centre.BackgroundTransparency =
+				HudLook.number(if centred then Name.RingLitTransparency else Name.RingTransparency)
 		end
 	end
 
@@ -455,15 +404,27 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			local mark = piece.mark :: Frame
 			mark.Rotation = (v - HALF) * sweep
 			dial.Rotation = 0
+			-- the ring lit off centre, the centre-click mark lit at centre (MixPanelInk.knob)
+			local knob = MixPanelInk.knob(name, v)
+			setLit(name, knob.ring == MixPanelInk.State.Lit)
+			local click = piece.click
+			if click ~= nil then
+				click.Visible = knob.click ~= nil
+				click.BackgroundTransparency = HudLook.number(
+					if knob.click == true then Name.RingLitTransparency else Name.RingDisabledTransparency
+				)
+			end
 		elseif entry.kind == Kind.Fader and piece.handle ~= nil then
 			-- from the handle's computed thickness, not its AbsoluteSize (0 until the GUI has laid it out)
-			local thickness = MixPanelClientConfig.Look.HandleUnits * HudLook.number(Name.Unit) * scale
+			local along = handleLook(name, mode)
+			local thickness = along * scale
 			rect(piece.handle :: Frame, MixPanelPieces.handle({ w = entry.rect.w, h = entry.rect.h }, v, thickness))
 		end
 	end
 
 	local function layout(result: MixPanelLayout.Result)
 		scale = result.scale
+		mode = result.mode
 		root.Visible = result.open
 		for name, piece in pieces do
 			if result.elements[name] == nil then
@@ -489,19 +450,28 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			if entry.kind == Kind.Knob then
 				arrangeKnob(piece, entry.rect)
 			elseif entry.kind == Kind.Fader then
-				arrangeFader(piece, entry.rect)
+				arrangeFader(name, piece, entry.rect)
 			elseif entry.kind == Kind.Meter then
 				arrangeMeter(piece, entry.rect, entry)
 			elseif piece.jog ~= nil then
 				piece.jog.layout(entry.rect.w, scale)
 			elseif piece.label ~= nil then
 				HudText.scale(piece.label, scale)
+				if entry.kind == Kind.Text then
+					MixPanelMake.align(piece.label :: TextLabel, entry)
+				end
 			end
 			if entry.kind == Kind.Button then
 				HudText.scale(piece.frame, scale)
 			end
+			if piece.pad ~= nil then
+				MixPanelPads.layout(piece.pad, scale)
+			end
 			paintRing(name)
 			paintAccess(name)
+			if focused == name then
+				paintFocus(name, true) -- the gap follows the scale
+			end
 			showValue(name)
 		end
 	end
@@ -510,13 +480,6 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		local piece = pieces[name]
 		if piece ~= nil and piece.label ~= nil then
 			HudText.text(piece.label, text)
-		end
-	end
-
-	local function setLit(name: string, on: boolean)
-		if lit[name] ~= on then
-			lit[name] = on
-			paintRing(name)
 		end
 	end
 
@@ -576,6 +539,25 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		piece.jog.render(face, { deck = deck, duration = duration })
 	end
 
+	-- the air tag: a pill (a ring round its words, fully round) lit on air, at rest otherwise, none without a word
+	local function renderAir(name: string, word: string, onAir: boolean)
+		local piece = pieces[name]
+		if piece == nil or piece.label == nil then
+			return
+		end
+		local label = piece.label :: TextLabel
+		if piece.ring == nil then
+			piece.ring = HudText.ring(label, ringRole.Rest)
+			HudLook.corner(label)
+		end
+		setText(name, word)
+		local look = MixPanelInk.air(word, onAir)
+		local ring = piece.ring :: UIStroke
+		ring.Enabled = look.ring ~= nil
+		setLit(name, look.ring == MixPanelInk.State.Lit)
+		HudText.role(label, look.text)
+	end
+
 	-- louder: the server's held louder deck (MixState.louder), which ON AIR follows
 	local function renderDeck(id: string, now: number, extras: Extras, deck: MixState.DeckState, louder: string?)
 		local words = extras.deckWords
@@ -592,13 +574,9 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			then MixPanelInputRules.readoutBpm(analysis.beats, deck.tempo, deck.nudge)
 			else nil
 		local fmt = MixPanelClientConfig.Format
-		local bpmWord = leadWord(MixPanelNames.Text[DeckPart.Bpm])
 		local bpmValue = if bpm ~= nil then string.format(fmt.Bpm, bpm) else MixPanelNames.Text.EmptyReadout
-		setText(MixPanelNames.deck(id, DeckPart.Bpm), `{bpmWord} {bpmValue}`)
-		setText(
-			MixPanelNames.deck(id, DeckPart.Tempo),
-			`{leadWord(MixPanelNames.Text[DeckPart.Tempo])} {string.format(fmt.Tempo, deck.tempo * 100)}`
-		)
+		setText(MixPanelNames.deck(id, DeckPart.Bpm), bpmValue)
+		setText(MixPanelNames.deck(id, DeckPart.Tempo), string.format(fmt.Tempo, deck.tempo * 100))
 		local duration = if analysis ~= nil then analysis.duration else nil
 		local pos = DeckMath.position(deck, now, duration)
 		local timeText = clock(pos)
@@ -615,8 +593,9 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			levels = extras.levels,
 			louder = louder,
 		}
-		setText(MixPanelNames.deck(id, DeckPart.Air), MixPanelAir.word(air))
-		renderJog(id, deck, pos, duration, MixPanelAir.onAir(air))
+		local onAir = MixPanelAir.onAir(air)
+		renderAir(MixPanelNames.deck(id, DeckPart.Air), MixPanelAir.word(air), onAir)
+		renderJog(id, deck, pos, duration, onAir)
 		local notice = MixPanelNames.deck(id, DeckPart.Notice)
 		local noticeWord = MixPanelAir.notice(load, flags ~= nil and flags.loadAgainUntil > now)
 		if noticeWord ~= nil then
@@ -640,7 +619,10 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		setLit(MixPanelNames.deck(id, DeckPart.Loop4), loopBeats == MixConfig.Loop.Short)
 		setLit(MixPanelNames.deck(id, DeckPart.Loop8), loopBeats == MixConfig.Loop.Long)
 		for index, part in MixPanelNames.PadParts do
-			setLit(MixPanelNames.deck(id, part), deck.hotCues[index] ~= nil)
+			local name = MixPanelNames.deck(id, part)
+			setLit(name, deck.hotCues[index] ~= nil)
+			padInfo[name] = { index = index, cue = deck.hotCues[index], playing = deck.playing }
+			renderPad(name)
 		end
 		setLit(MixPanelNames.channel(id, ChannelPart.Headphone), extras.phonesOn[id] == true)
 	end
@@ -658,6 +640,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 					setPublished(MixPanelNames.channel(id, part), v, now, extras)
 				end
 			end
+			setCentred(MixPanelNames.deck(id, DeckPart.TempoFader), MixPanelInk.tempoCentred(state.decks[id].tempo))
 			setPublished(
 				MixPanelNames.deck(id, DeckPart.TempoFader),
 				MixPanelInputRules.faderFromTempo(state.decks[id].tempo),
@@ -669,6 +652,29 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		if extras.title ~= nil then
 			setText(Element.Title, extras.title)
 		end
+		local song = extras.song
+		setText(Element.Song, if song ~= nil then song else MixPanelNames.Text.EmptyReadout)
+		local cap = extras.cap
+		if cap ~= nil then
+			setText(Element.Cap, cap)
+		end
+		setVisible(Element.Cap, cap ~= nil)
+		setVisible(Element.CapLabel, cap ~= nil)
+	end
+
+	local function holdPad(name: string, on: boolean, touch: boolean)
+		if on then
+			held[name] = true
+		else
+			held[name] = nil
+		end
+		if on and touch then
+			longPress[name] = true
+		else
+			longPress[name] = nil
+		end
+		paintRing(name)
+		renderPad(name)
 	end
 
 	local function setValue(name: string, v: number)
@@ -680,7 +686,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		local before = focused
 		focused = name
 		if before ~= nil then
-			paintRing(before)
+			paintFocus(before, false)
 			local jog = if pieces[before] ~= nil then pieces[before].jog else nil
 			if jog ~= nil then
 				jog.focus(nil)
@@ -691,7 +697,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			jog.focus(if side ~= nil then side else MixJogRules.Side.Minus)
 		end
 		if name ~= nil then
-			paintRing(name)
+			paintFocus(name, true)
 		end
 	end
 
@@ -751,6 +757,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		end,
 		setValue = setValue,
 		setFocus = setFocus,
+		holdPad = holdPad,
 		setAccess = setAccess,
 		slots = slots,
 		destroy = function()

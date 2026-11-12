@@ -43,7 +43,8 @@
 --   look.beforeClear(box, fn) -> disconnect   fn run at each look.clear(box) before its rows are destroyed (a tab
 --                                that keeps instances across draws takes them out there), until disconnect() is called
 --   look.text(parent?, tier, words, opts?) -> TextLabel   words on a MoonType tier (MoonType.look: its HudText size and
---                                role), as wide and tall as they are (AutomaticSize XY), on one line; opts: strength
+--                                role), as wide and tall as they are (AutomaticSize XY), on one line, each MOON amount
+--                                in them drawn by Amount.into (the coin and its figure); opts: strength
 --                                (MoonType.Strength), align (an Enum.TextXAlignment, default Left; a Tag is always Right),
 --                                keep (a HudText.Keep reason), compact (true: the Figure at Kit.MoonPanel's
 --                                CompactFigureSize, HudText.scale)
@@ -66,6 +67,7 @@
 -- Text roles and chip states are HudText's role and ring-role names.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonLook. Mirror of studio/player/client/MoonLook.luau in the project
 -- folder.
+local Amount = require("./Amount")
 local HudChips = require("./HudChips")
 local HudIcons = require("./HudIcons")
 local HudLines = require("./HudLines")
@@ -305,9 +307,10 @@ local function words(look: Look, D: any)
 		room: number?,
 		keep: string?
 	): TextLabel
-		local t = HudText.new("TextLabel", f, { text = text, size = "Label", role = role, keep = keep })
+		local t = HudText.new("TextLabel", f, { size = "Label", role = role, keep = keep })
 		t.Size = UDim2.new(1, -(room or 0), 1, 0)
 		t.TextXAlignment = side
+		Amount.into(t, text, { size = HudNames.TextSizeName.Label, role = role :: HudNames.TextRole }) -- a MOON amount in it
 		return t
 	end
 	-- a heading or a fact: its words at the left in `role`, its value (Primary) at the right
@@ -444,12 +447,13 @@ local function tiers(look: Look, V: any, D: any)
 	function look.text(parent: Instance?, tier: MoonType.Tier, text: string, opts: TextOptions?): TextLabel
 		local o: TextOptions = if opts ~= nil then opts else {}
 		local t = MoonType.look(tier, o.strength)
-		local made: HudText.Options = { text = text, size = t.size, role = t.role, keep = o.keep }
+		local made: HudText.Options = { size = t.size, role = t.role, keep = o.keep }
 		local label: TextLabel = HudText.new("TextLabel", nil, made)
 		label.Size = UDim2.new()
 		label.AutomaticSize = Enum.AutomaticSize.XY
 		label.TextWrapped = false
 		label.TextXAlignment = if tier == MoonType.Tier.Tag then RIGHT elseif o.align ~= nil then o.align else LEFT
+		Amount.into(label, text, t)
 		if o.compact == true and tier == MoonType.Tier.Figure then
 			HudText.scale(label, MoonType.figureScale(D, V))
 		end

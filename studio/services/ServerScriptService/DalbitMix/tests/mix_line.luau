@@ -1,12 +1,14 @@
 --!strict
 -- Offline test of the hall DJ line's server (DalbitMix/MixLine.luau, MixLineApply, MixLineView) over the real rules and MixConfig,
--- with stub decks, a stub shift book and a stub clock. Each test names the failure it catches. Run from the repo root:
+-- with stub decks, a stub shift book and a stub clock. The stub book calls the line back from inside its close, as DeckHooks.unseat
+-- runs the stopped callback (SeatEnd.ShiftEnded). Each test names the failure it catches. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitMix/tests/mix_line.luau
 -- It prints one line per test and the totals; it exits with an error when a test fails.
 local MixConfig = require("../../../ReplicatedStorage/DalbitMix/MixConfig")
 local MixLineConfig = require("../../../ReplicatedStorage/DalbitMix/MixLineConfig")
 local MixLineNames = require("../../../ReplicatedStorage/DalbitMix/MixLineNames")
 local MixLineRules = require("../../../ReplicatedStorage/DalbitMix/MixLineRules")
+local MixLineSpot = require("../../../ReplicatedStorage/DalbitMix/MixLineSpot")
 local MixLineView = require("../../../ReplicatedStorage/DalbitMix/MixLineView")
 local MixNames = require("../../../ReplicatedStorage/DalbitMix/MixNames")
 local MixLine = require("../MixLine")
@@ -17,6 +19,7 @@ local MixLinePay = require("../MixLinePay")
 local Turns, VoteCfg, LineCfg = MixConfig.Turn, MixConfig.Vote, MixConfig.Line
 local Rating, Deck = MixNames.Rating, MixNames.Deck
 local Action = MixLineNames.Action
+local SeatEnd = MixLineRules.SeatEnd
 local CHIP, WORD = "ChipId", "ChipWord"
 local RENEW_OK, RENEW_REFUSED = "ok", "refused"
 local OUTCOMES = { Completed = "Completed", Forfeit = "Forfeit", Left = "Left" }
@@ -67,6 +70,7 @@ type Rig = {
 	strip: { last: MixLineView.Strip?, mine: { [number]: MixLineView.Mine } },
 	said: { string },
 	attrs: { [number]: { [string]: unknown } },
+	book: { [number]: boolean }, -- the stub shift book: who holds a line chip's shift (DeckHooks.active)
 }
 
 local function count(log: { string }, entry: string): number
@@ -91,6 +95,9 @@ local function newRig(renewMode: string?): Rig
 	local strip: { last: MixLineView.Strip?, mine: { [number]: MixLineView.Mine } } = { last = nil, mine = {} }
 	local said: { string } = {}
 	local attrs: { [number]: { [string]: unknown } } = {}
+	local book: { [number]: boolean } = {}
+	-- the line, once built: the stub book's close calls it back (DeckHooks.unseat runs the stopped callback)
+	local built: { line: MixLine.MixLine? } = { line = nil }
 	local function note(entry: string)
 		table.insert(log, entry)
 	end
@@ -140,10 +147,19 @@ local function newRig(renewMode: string?): Rig
 		hooks = {
 			seat = function(id, chipId, retireNpc)
 				note("seat:" .. id .. ":" .. chipId .. ":" .. tostring(retireNpc))
-				return refuseSeat[id] ~= true
+				if refuseSeat[id] == true then
+					return false
+				end
+				book[id] = true
+				return true
 			end,
 			unseat = function(id, lineWord, outcome)
 				note("unseat:" .. id .. ":" .. tostring(lineWord) .. ":" .. outcome)
+				book[id] = nil
+				local reenter = built.line
+				if reenter ~= nil then
+					reenter.seatEnded(id, SeatEnd.ShiftEnded)
+				end
 			end,
 			job = function(id)
 				note("job:" .. id)
@@ -204,6 +220,7 @@ local function newRig(renewMode: string?): Rig
 			table.insert(said, reason .. ": " .. message)
 		end,
 	})
+	built.line = line
 	return {
 		line = line,
 		log = log,
@@ -217,6 +234,7 @@ local function newRig(renewMode: string?): Rig
 		strip = strip,
 		said = said,
 		attrs = attrs,
+		book = book,
 	}
 end
 
@@ -519,7 +537,7 @@ test(
 		rig.line.leaveDecks(1)
 		local card = rig.strip.mine[1]
 		eq(card ~= nil and card.setWord, MixNames.Words.LeftEarly, "a DJ outside the hall still gets the card")
-		rig.line.playerLeft(1)
+		rig.line.seatEnded(1, SeatEnd.Left)
 		eq(
 			rig.strip.mine[1] ~= nil and rig.strip.mine[1].setWord,
 			MixNames.Words.LeftEarly,
@@ -687,7 +705,7 @@ test("a B2B host who leaves the server gets no card (item 169.4)", function()
 	rig.line.setInHall(5, true)
 	rig.line.invite(1, 5)
 	rig.line.accept(5)
-	rig.line.playerLeft(1)
+	rig.line.seatEnded(1, SeatEnd.Left)
 	eq(count(rig.log, "unseat:1:" .. WORD .. ":Left"), 1, "the host is unseated")
 	eq(stateOf(rig, 5), MixNames.LineState.OnDecks, "the guest is the DJ")
 	local host = rig.strip.mine[1]
@@ -697,7 +715,8 @@ end)
 test("a shift that ends outside the line (the stopped callback) ends the turn without a second unseat", function()
 	local rig = newRig()
 	seatDj(rig, 1)
-	rig.line.stopped(1)
+	rig.book[1] = nil -- the shift book closed the shift itself, then ran the stopped callback
+	rig.line.seatEnded(1, SeatEnd.ShiftEnded)
 	eq(stateOf(rig, 1), nil, "off the decks")
 	eq(count(rig.log, "unseat:1:" .. WORD .. ":Left"), 0, "the shift book already ended it")
 	eq(count(rig.log, "fade"), 1, "the house takes the decks")
@@ -728,8 +747,89 @@ test("a line holder who leaves the server drops at once", function()
 	local rig = newRig()
 	seatDj(rig, 1)
 	rig.line.join(2)
-	rig.line.playerLeft(2)
+	rig.line.seatEnded(2, SeatEnd.Left)
 	eq(stateOf(rig, 2), nil, "out of the line")
+end)
+
+-- the shift book's plain clock-out (WorkShifts.clockOut): the shift closes, then Decks' stopped reaches the line as ShiftEnded
+local function plainClose(rig: Rig, id: number)
+	if rig.book[id] == true then
+		table.insert(rig.log, "close:" .. id)
+		rig.book[id] = nil
+		rig.line.seatEnded(id, SeatEnd.ShiftEnded)
+	end
+end
+
+-- Work's PlayerRemoving as WorkRequests runs it (a model: WorkRequests is Roblox glue): a line seat (DeckHooks.active) is left
+-- to the line, and what runs once every PlayerRemoving handler has (task.defer) closes a seat the line left open; with no line
+-- seat the plain clock-out at once has nothing of the line's to close
+local function workLeaves(rig: Rig, id: number): () -> ()
+	return function()
+		plainClose(rig, id)
+	end
+end
+
+test(
+	"a 3-song DJ who quits is paid SHIFT once whichever PlayerRemoving handler runs first (audit finding 1)",
+	function()
+		local logs: { { string } } = {}
+		for _, workFirst in { true, false } do
+			local rig = newRig()
+			seatDj(rig, 1)
+			for _ = 1, Turns.Songs do
+				playSong(rig, Deck.A)
+			end
+			rig.line.setInHall(2, true)
+			rig.line.join(2)
+			local from = #rig.log + 1
+			local after: () -> ()
+			if workFirst then
+				after = workLeaves(rig, 1)
+				rig.line.seatEnded(1, SeatEnd.Left)
+			else
+				rig.line.seatEnded(1, SeatEnd.Left)
+				after = workLeaves(rig, 1)
+			end
+			after()
+			eq(count(rig.log, "unseat:1:" .. WORD .. ":Completed"), 1, "the line closes the shift Completed once")
+			eq(count(rig.log, "close:1"), 0, "Work's plain clock-out ran")
+			eq(rig.line.seatOf(1).phase, MixLineRules.SeatPhase.Off, "the seat is closed")
+			table.insert(logs, table.move(rig.log, from, #rig.log, 1, {}))
+		end
+		eq(table.concat(logs[1], " "), table.concat(logs[2], " "), "the two orders' seam calls")
+	end
+)
+
+test(
+	"a rollover without renew closes and reopens the seat once, the book's stopped inside the close ignored",
+	function()
+		local rig = newRig()
+		seatDj(rig, 1)
+		for _ = 1, Turns.Songs + 1 do
+			playSong(rig, Deck.A)
+		end
+		eq(count(rig.log, "unseat:1:" .. WORD .. ":Completed"), 1, "the spent turn's shift closed Completed")
+		eq(count(rig.log, "seat:1:" .. CHIP .. ":false"), 1, "and opened again")
+		eq(stateOf(rig, 1), MixNames.LineState.OnDecks, "the DJ carries on")
+		eq(rig.line.seatOf(1).phase, MixLineRules.SeatPhase.Seated, "seated in the new turn")
+		eq(rig.line.seatOf(1).slot, MixLineSpot.Side.Spot, "the seat again still stands at DJ_SPOT")
+	end
+)
+
+test("the seat record holds the slot a handover sends the outgoing DJ to, and the earning", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	local seat = rig.line.seatOf(1)
+	eq(seat.slot, MixLineSpot.Side.Spot, "the DJ stands at DJ_SPOT")
+	eq(seat.earns, true, "a DJ who may earns")
+	rig.line.setInHall(2, true)
+	rig.line.join(2)
+	for _ = 1, Turns.Songs do
+		playSong(rig, Deck.A)
+	end
+	rig.line.takeDecks(2)
+	eq(rig.line.seatOf(1).slot, MixLineSpot.Side.Rear, "the outgoing DJ at the rear")
+	eq(rig.line.seatOf(2).slot, MixLineSpot.Side.Spot, "the incoming DJ at DJ_SPOT")
 end)
 
 test("a request must be a table naming a line verb; an invite needs a whole positive user id", function()

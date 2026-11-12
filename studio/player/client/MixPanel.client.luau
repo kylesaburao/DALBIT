@@ -20,7 +20,9 @@
 -- phase meter) into the slot Frames when that module is present, warning once when it is not. LOAD opens the deck's track list and
 -- MORE's INVITE B2B the guest picker (MixPanelLists, laid out by MixPanelLayout); the played marks are the line strip's Played. While
 -- the panel is open the hall's chat window is resized to the layout's chat rect (MixPanelChat). The deck name rows' air tags and
--- notices come from MixPanelAir, the load status from MixEngine.loadAttribute and the levels from MixWave.
+-- notices come from MixPanelAir, the load status from MixEngine.loadAttribute and the levels from MixWave. The header's SONG is
+-- MixPanelHeader.song of the played count; TURN CAP is MixPanelHeader.cap of the time left to the strip's CapEndsAt (hidden
+-- with none).
 -- Access (MixPanelAccess; brief 61 items 153.3 and 157 BC-DJ-18): the panel shows while the player owns a deck, and stays,
 -- read-only, once their handover is taken (the LocalPlayer attribute MixLineNames.Mine.State is HandingOver) until the line
 -- clocks them out: then the header reads <NAME> HAS THE DECKS and only the way out acts. A deck a back to back partner owns
@@ -56,6 +58,7 @@ local MixPanelChat = require("./MixPanelChat")
 local MixPanelInput = require("./MixPanelInput")
 local MixPanelEdge = require("./MixPanelEdge")
 local MixPanelFit = require("../DalbitMix/MixPanelFit")
+local MixPanelHeader = require("../DalbitMix/MixPanelHeader")
 local MixPanelLists = require("./MixPanelLists")
 local MixTrackList = require("../DalbitMix/MixTrackList")
 local MixPanelInputRules = require("../DalbitMix/MixPanelInputRules")
@@ -121,6 +124,7 @@ local listDeck: string? = nil -- the deck whose LOAD list is open
 local pickerOpen = false -- the INVITE B2B guest picker
 local selectFirst = false -- the next list render moves the gamepad's selection to its first row
 local played: { string } = {} -- the turn's played track keys (the line strip's Played)
+local capEndsAt: number? = nil -- the server time the running turn reaches its cap (the line strip's CapEndsAt)
 local ticking = false
 local mountKey = ""
 local mount: WaveMount? = nil
@@ -389,7 +393,9 @@ player:SetAttribute(D.EdgeDecksAttribute, nil)
 scope:add(function()
 	player:SetAttribute(D.EdgeDecksAttribute, nil)
 	player:SetAttribute(DECKS_BOX, nil)
-	player:SetAttribute(D.EdgeCoverAttribute, nil)
+	if player:GetAttribute(D.EdgeCoverAttribute) == D.EdgeDecks then
+		player:SetAttribute(D.EdgeCoverAttribute, nil)
+	end
 	if player:GetAttribute(D.EdgeOpenAttribute) == D.EdgeDecks then
 		player:SetAttribute(D.EdgeOpenAttribute, nil)
 	end
@@ -618,7 +624,9 @@ local function tick()
 	for _, id in Deck.Ids do
 		deckWords[id] = MixPanelAccess.deckWord(id, if mode == MixPanelAccess.Mode.Owner then holderOf(id) else nil)
 	end
-	view.render(state, workspace:GetServerTimeNow(), extras)
+	local now = workspace:GetServerTimeNow()
+	extras.cap = MixPanelHeader.cap(if capEndsAt ~= nil then capEndsAt - now else nil)
+	view.render(state, now, extras)
 	renderLists()
 	task.delay(1 / MixConfig.Wave.StateHz, tick)
 end
@@ -646,12 +654,17 @@ relayout = function()
 		pickerOpen = pickerOpen,
 		rail = rail,
 		safe = safe,
+		topbar = HudViewport.topbar(),
 		padHints = true, -- MixKeyRow draws the gamepad's row too
 	})
 	-- on a phone the open panel covers the rail, which keeps only the DECKS disc (the panel's own, in its header)
+	-- it clears only its own cover: another panel's (the DJ LINE panel's on a phone) stays
 	local cover = if open and MixPanelFit.phone(size.X, display, rail) then D.EdgeDecks else nil
-	if player:GetAttribute(D.EdgeCoverAttribute) ~= cover then
+	local current = player:GetAttribute(D.EdgeCoverAttribute)
+	if cover ~= nil and current ~= cover then
 		player:SetAttribute(D.EdgeCoverAttribute, cover)
+	elseif cover == nil and current == D.EdgeDecks then
+		player:SetAttribute(D.EdgeCoverAttribute, nil)
 	end
 	lastResult = result
 	local picked = GuiService.SelectedObject
@@ -729,6 +742,8 @@ whenChild(ReplicatedStorage, MixLineNames.State.Name, scope, function(config: In
 			return config:GetAttribute(name)
 		end)
 		played = MixLineView.playedKeys(strip.played)
+		extras.song = MixPanelHeader.song(#played)
+		capEndsAt = strip.capEndsAt
 	end
 	read()
 	scope:add(config.AttributeChanged:Connect(read))
@@ -771,6 +786,8 @@ for _, connection in
 do
 	scope:add(connection)
 end
+-- the topbar's band bounds the tabs panel's top (MixPanelFit.tabsHeight)
+scope:add(HudViewport.watchTopbar(relayout))
 -- mouse, keyboard and every other input share one kind, so only a change of kind re-lays the panel out
 scope:add(UserInputService.LastInputTypeChanged:Connect(function()
 	if open and inputKind() ~= lastKind then
