@@ -15,3 +15,6 @@
 {"id":"b6:25","writer":"b6","seq":25,"t":"2026-11-12T01:09:29.465Z","task":"brief64:f6","kind":"start","owner":"b6","title":"Brief 64 wave 1 f6","expect_s":5400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":65286}
 {"id":"b6:26","writer":"b6","seq":26,"t":"2026-11-12T01:09:29.481Z","task":"brief64:f7","kind":"start","owner":"b6","title":"Brief 64 wave 1 f7","expect_s":5400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":65286}
 {"id":"b6:27","writer":"b6","seq":27,"t":"2026-11-12T01:09:29.501Z","task":"brief64:f8","kind":"start","owner":"b6","title":"Brief 64 wave 1 f8","expect_s":5400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":65286}
+{"id":"b6:28","writer":"b6","seq":28,"t":"2026-11-12T01:10:26.089Z","task":"brief64:f23","kind":"done","result":"pass"}
+{"id":"b6:29","writer":"b6","seq":29,"t":"2026-11-12T01:10:26.110Z","task":"brief64:f8","kind":"done","result":"pass"}
+{"id":"b6:30","writer":"b6","seq":30,"t":"2026-11-12T01:10:26.130Z","task":"brief64:f2","kind":"start","owner":"b6","title":"Brief 64 wave 1 F2: primitives and shared pieces","expect_s":5400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":80654}
