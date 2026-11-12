@@ -91,3 +91,4 @@
 {"id":"b4:195","writer":"b4","seq":195,"t":"2026-11-12T03:37:52.893Z","task":"b4:sdef","kind":"start","owner":"b4","title":"run_suites cache default + count","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":48980}
 {"id":"b4:196","writer":"b4","seq":196,"t":"2026-11-12T03:37:53.709Z","task":"b4:tgt","kind":"start","owner":"b4","title":"refuse shared cargo target","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":49354}
 {"id":"b4:197","writer":"b4","seq":197,"t":"2026-11-12T03:37:53.783Z","task":"b4:client","kind":"start","owner":"b4","title":"client-only diffs skip context suites","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":49055}
+{"id":"b4:198","writer":"b4","seq":198,"t":"2026-11-12T03:39:05.263Z","task":"b4:gateslot","kind":"done","result":"pass","sha":"526ffb2bfa69d4405901b0defd465465590734d5"}
