@@ -15,7 +15,7 @@
 --       -- DjHandoverAt, and the upcoming DJ carries DjNext (markNext). While a guest has the booth the rotation holds
 --       -- (its schedule made again from the primary after the set). Off the event: Hina takes the deck back (but from a
 --       -- guest at the deck for its set), nobody is upcoming and no swap is coming; the B2B DJs' trips take them out.
---       -- While a player holds ECLIPSE's decks (ClubLifeDeck.step: the line's hand, or the EclipseDj chip) the rotation pauses and
+--       -- While a player holds ECLIPSE's decks (ClubLifeDeck.step: the DJ line's hand) the rotation pauses and
 --       -- resumes from now, as it does for a guest set. An event starting during a line player's turn leaves it to them
 --       -- (item 146.3): the event's B2B DJs come in to B2B.Wait[1] and [2] and wait there, Hina at her spot beside the booth
 --       -- (ClubLifeAside.spot; her waiting spot side counts as free meanwhile, ClubLifeAside.heldSlots), and the rotation

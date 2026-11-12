@@ -1,10 +1,9 @@
 --!strict
 -- Offline tests of ECLIPSE's booth while a player DJ holds its decks (the pure module studio/club/ClubLifeAside.luau): the
--- rules over the line's hold and the EclipseDj chip's (with nothing handed, exactly the chip's rules before the line), an
--- event during a line player's turn, Hina's spot beside the booth against the real Kit and Plan (clear of both monitors, both
--- waiting spots, the deck, the lane and the LED wall) and the walk to and from it; under the line's hold both waiting spots
--- free for the event's B2B DJs or a guest set's DJ, and a guest set's DJ waiting until Hina is back on the deck (item
--- 192.2). Run from the repo root:
+-- hold on the line's hand alone (Hina steps aside, stays, walks back, and the rotation pauses through her walk), Hina's spot
+-- beside the booth against the real Kit and Plan (clear of both monitors, both waiting spots, the deck, the lane and the LED
+-- wall) and the walk to and from it; under the line's hold both waiting spots free for the event's B2B DJs or a guest set's
+-- DJ, and a guest set's DJ waiting until Hina is back on the deck (item 192.2). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/clublifeaside.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local kitSrc, stubsHostSrc = ...
@@ -36,69 +35,53 @@ local function truthy(v: unknown, what: string)
 end
 
 local B = Kit.ClubLife.B2B
-local BOOLS = { false, true }
+local MOVE = Aside.Move
 
--- every input with the given hand, as the chip's and the event's states run through them
-local function eachInput(handed: boolean, fn: (input: Aside.Input) -> ())
-	for _, chip in BOOLS do
-		for _, eventOn in BOOLS do
-			for _, guestOn in BOOLS do
-				for _, hina in BOOLS do
-					fn({ handed = handed, chip = chip, eventOn = eventOn, guestOn = guestOn, hina = hina })
-				end
-			end
+test(
+	"hold: the line's hand alone steps Hina aside and back; the rotation pauses until she is back on the deck",
+	function()
+		-- catches a hold that never steps her aside, steps her twice, brings her back while held, leaves her aside after the
+		-- release, starts a walk over a walk, or lets the rotation run while she is away or walking
+		type Case = { input: Aside.Input, move: string?, paused: boolean, what: string }
+		local function case(handed: boolean, aside: boolean, walking: boolean, ready: boolean): Aside.Input
+			return { handed = handed, aside = aside, walking = walking, ready = ready }
+		end
+		local cases: { Case } = {
+			{
+				input = case(true, false, false, true),
+				move = MOVE.Aside,
+				paused = true,
+				what = "handed: she walks to her spot",
+			},
+			{ input = case(true, true, false, true), move = nil, paused = true, what = "handed and aside: she stays" },
+			{
+				input = case(false, true, false, true),
+				move = MOVE.Back,
+				paused = true,
+				what = "released: she walks back",
+			},
+			{
+				input = case(false, false, false, true),
+				move = nil,
+				paused = false,
+				what = "no hold, on the deck: it runs",
+			},
+			{
+				input = case(true, false, true, true),
+				move = nil,
+				paused = true,
+				what = "a walk under way: no second walk",
+			},
+			{ input = case(false, true, true, true), move = nil, paused = true, what = "walking back: still paused" },
+			{ input = case(true, false, false, false), move = nil, paused = true, what = "not ready: no walk yet" },
+		}
+		for _, c in cases do
+			local hold = Aside.hold(c.input)
+			eq(hold.move, c.move, "move, " .. c.what)
+			eq(hold.paused, c.paused, "paused, " .. c.what)
 		end
 	end
-end
-
-test("nothing handed: the chip's rules as before the line (open, clear, held after the clear), never the line", function()
-	eachInput(false, function(input)
-		local rule = Aside.rule(input)
-		local open = not input.eventOn and not input.guestOn and input.hina
-		local what = string.format(
-			"chip %s event %s guest %s hina %s",
-			tostring(input.chip),
-			tostring(input.eventOn),
-			tostring(input.guestOn),
-			tostring(input.hina)
-		)
-		eq(rule.open, open, "open, " .. what)
-		eq(rule.clear, not open and input.chip, "clear, " .. what)
-		eq(rule.aside, input.chip and open, "aside, " .. what)
-		eq(rule.line, false, "line, " .. what)
-	end)
-end)
-
-test("handed: Hina aside and the line's hold whatever else holds; the chip's open and clear unchanged by it", function()
-	eachInput(true, function(input)
-		local rule = Aside.rule(input)
-		local alone = Aside.rule({
-			handed = false,
-			chip = input.chip,
-			eventOn = input.eventOn,
-			guestOn = input.guestOn,
-			hina = input.hina,
-		})
-		eq(rule.aside, true, "aside")
-		eq(rule.line, true, "line")
-		eq(rule.open, alone.open, "open")
-		eq(rule.clear, alone.clear, "clear")
-	end)
-end)
-
-test("an event starting during a line player's turn: the turn goes on (aside, nothing cleared, the chip closed)", function()
-	local rule = Aside.rule({ handed = true, chip = false, eventOn = true, guestOn = false, hina = true })
-	eq(rule.aside, true, "still aside: the rotation pauses, the guest DJs wait")
-	eq(rule.clear, false, "nothing is cleared")
-	eq(rule.open, false, "the chip is closed in the event")
-	eq(rule.line, true, "Hina at her spot, silent")
-end)
-
-test("under the chip alone Hina stands at the free side's waiting spot, as before the line", function()
-	for side in B.Wait do
-		eq(Aside.standAt(B, side, false), B.Wait[side], "side " .. side)
-	end
-end)
+)
 
 -- a body facing the crowd at plan point p: { x0, y0, x1, y1 } (its depth across x, its span across y)
 local function body(p: { number }): { number }
@@ -117,41 +100,39 @@ local function boxGap(a: { number }, b: { number }): number
 	return math.max(dx, dy)
 end
 
-test("Hina's spot under the line clears both monitors, both waiting spots, the deck, the lane and the LED wall", function()
-	for side in B.Wait do
-		local spot = Aside.standAt(B, side, true)
-		local me = body(spot)
-		local what = "side " .. side
-		for i, m in B.Monitors do
-			truthy(toBox(m[1], m[2], me) - B.MonitorReach >= 0, what .. ": monitor " .. i)
+test(
+	"Hina's spot under the line clears both monitors, both waiting spots, the deck, the lane and the LED wall",
+	function()
+		for side in B.Wait do
+			local spot = Aside.spot(B, side)
+			local me = body(spot)
+			local what = "side " .. side
+			for i, m in B.Monitors do
+				truthy(toBox(m[1], m[2], me) - B.MonitorReach >= 0, what .. ": monitor " .. i)
+			end
+			for i, w in B.Wait do
+				truthy(boxGap(me, body(w)) > 0, what .. ": waiting spot " .. i)
+			end
+			truthy(boxGap(me, body(B.Deck)) > 0, what .. ": the deck")
+			-- on the back line, which Kit's clearances measure against the lane and the LED wall
+			eq(spot[1], B.Back, what .. ": on the back line")
+			eq(spot[2], B.Wait[side][2], what .. ": behind the free side's waiting spot")
+			truthy(B.Clearance.backLane >= 0, what .. ": the lane")
+			truthy(B.Clearance.back >= 0, what .. ": the LED wall")
 		end
-		for i, w in B.Wait do
-			truthy(boxGap(me, body(w)) > 0, what .. ": waiting spot " .. i)
-		end
-		truthy(boxGap(me, body(B.Deck)) > 0, what .. ": the deck")
-		-- on the back line, which Kit's clearances measure against the lane and the LED wall
-		eq(spot[1], B.Back, what .. ": on the back line")
-		eq(spot[2], B.Wait[side][2], what .. ": behind the free side's waiting spot")
-		truthy(B.Clearance.backLane >= 0, what .. ": the lane")
-		truthy(B.Clearance.back >= 0, what .. ": the LED wall")
 	end
-end)
+)
 
 local function same(a: { number }, b: { number }): boolean
 	return a[1] == b[1] and a[2] == b[2]
 end
 
-test("the walk to a waiting spot is the back line's four points; to the spot on it, three; back is the reverse", function()
-	local wait = B.Wait[1]
-	local toWait = Aside.route(B, wait, true)
-	eq(#toWait, 4, "four points to the waiting spot")
-	truthy(same(toWait[1], B.Deck), "from the deck")
-	truthy(same(toWait[2], { B.Back, B.Deck[2] }), "the back line at the deck")
-	truthy(same(toWait[3], { B.Back, wait[2] }), "the back line at the spot")
-	truthy(same(toWait[4], wait), "the spot")
+test("the walk to the spot on the back line is three points; back is the reverse", function()
 	local spot = Aside.spot(B, 2)
 	local there, back = Aside.route(B, spot, true), Aside.route(B, spot, false)
 	eq(#there, 3, "three points to the spot on the back line")
+	truthy(same(there[1], B.Deck), "from the deck")
+	truthy(same(there[2], { B.Back, B.Deck[2] }), "the back line at the deck")
 	truthy(same(there[3], spot), "ends at the spot")
 	eq(#back, 3, "three back")
 	for i = 1, 3 do
@@ -191,12 +172,6 @@ test("handed and the event: both B2B DJs get trips, to B.Wait[1] and B.Wait[2], 
 	end
 end)
 
-test("under the chip alone Hina's waiting spot stays held, as before the line (one B2B side, then none)", function()
-	local got = tripSides({ 1 }, nil, { 1, 2 })
-	eq(got[1], 2, "the first takes the other side")
-	eq(got[2], nil, "the second finds none")
-end)
-
 test("a guest set during a held turn: its DJ gets the free side's waiting spot and waits until Hina is back", function()
 	for side in B.Wait do
 		local got = tripSides({ side }, 1, { side })
@@ -208,12 +183,12 @@ test("a guest set during a held turn: its DJ gets the free side's waiting spot a
 	eq(Aside.guestWaits(true, false), true, "handed before Hina has stepped aside: the guest waits")
 end)
 
-test("a guest set during a held turn clears nothing: the turn runs on, Hina aside", function()
-	local rule = Aside.rule({ handed = true, chip = false, eventOn = false, guestOn = true, hina = true })
-	eq(rule.clear, false, "nothing cleared")
-	eq(rule.aside, true, "Hina stays aside, the rotation paused")
-	eq(rule.line, true, "the line's hold: Hina at her spot, silent")
-	eq(rule.open, false, "the chip closed while the guest holds the booth")
+test("an event or a guest set during a held turn clears nothing: the turn runs on, Hina aside", function()
+	-- catches a player sent off the decks, or Hina brought back, by anything but the release: the hold has no event or
+	-- guest input, so while handed she stays aside and the rotation paused (the guest DJs wait: heldSlots, guestWaits)
+	local hold = Aside.hold({ handed = true, aside = true, walking = false, ready = true })
+	eq(hold.move, nil, "Hina stays aside")
+	eq(hold.paused, true, "the rotation stays paused")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
