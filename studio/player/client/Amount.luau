@@ -6,19 +6,20 @@
 -- wide as the layout claims (each piece measured by HudText.width, which yields, so a run is laid out at once at the
 -- house estimate, HudLayout.estimateWidth at Kit.Display.TextAdvanceEstimate, and again once measured).
 --   Amount.new(parent?, words, look) -> Amount   a run at look.size (a HudText.Size name) in look.role (a
---       HudText.Role name); its root a clear Frame the run's width and one line tall (you set Position, AnchorPoint
---       and LayoutOrder; the root's Size is the run's)
+--       HudText.Role name), scaled by look.scale (HudText.scale's; default 1); its root a clear Frame the run's width
+--       and one line tall (you set Position, AnchorPoint and LayoutOrder; the root's Size is the run's)
 --   amount.set(words)             new words, laid out anew
 --   amount.role(role, tween?)     its pieces' role (the coin takes the role's colour and transparency), faded over a
 --                                 TweenInfo when given
 --   amount.show(shown, tween?)    its pieces at their role's transparency or fully clear, faded over a TweenInfo
 --   amount.destroy()              the run gone, its connections ended
 --   Amount.into(host, words, look)   a text's words (a TextLabel or TextButton HudText made, at look.size and
---       look.role): words with no amount, or any words while there is no id, through HudText.text as their word form;
---       otherwise the host's own text empty and a run (named Child.Run) inside it where its words would stand (its
---       TextXAlignment; at its left when it sizes itself), centred down it. The coin follows the host's colour and
---       transparency as they change (HudText.role and HudText.show on the host, faded or not), its words the host's
---       role as HudText.role sets it.
+--       look.role, a TextLook; at the host's own TextSize as HudText.scale left it): words with no amount, or any
+--       words while there is no id, through HudText.text as their word form; otherwise the host's own text empty and
+--       a run (named Child.Run) inside it where its words would stand (its TextXAlignment, or its left when it sizes
+--       itself; again as either changes), centred down it. The coin follows the host's colour and transparency as
+--       they change (HudText.role and HudText.show on the host, faded or not), its words the host's role as
+--       HudText.role sets it.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.Amount. Mirror of studio/player/client/Amount.luau in the
 -- project folder.
 local TweenService = game:GetService("TweenService")
@@ -48,7 +49,10 @@ local KIT = table.freeze({
 -- HudText's own attributes on a text it made (its role as HudText.role last set it)
 local HUDTEXT = table.freeze({ Role = "HudTextRole" })
 
-export type Look = { size: HudNames.TextSizeName, role: HudNames.TextRole }
+-- a text's look: its HudText size and role (MoonType.Look's shape)
+export type TextLook = { size: HudNames.TextSizeName, role: HudNames.TextRole }
+-- a run's look: a text look at a scale
+export type Look = { size: HudNames.TextSizeName, role: HudNames.TextRole, scale: number? }
 export type Amount = {
 	root: Frame,
 	set: (words: string) -> (),
@@ -84,7 +88,8 @@ local function tweenOr(inst: Instance, props: { [string]: any }, tween: TweenInf
 end
 
 function Amount.new(parent: Instance?, words: string, look: Look): Amount
-	local px = HudLook.number(look.size .. KIT.SizeSuffix)
+	local scale = if look.scale ~= nil then look.scale else 1
+	local px = HudLook.number(look.size .. KIT.SizeSuffix) * scale
 	local m = AmountRules.metrics(px, display())
 	local root = Instance.new("Frame")
 	root.Name = CHILD.Run
@@ -141,6 +146,9 @@ function Amount.new(parent: Instance?, words: string, look: Look): Amount
 				local made: HudText.Options = { text = item.text, size = look.size, role = role }
 				local t: TextLabel = HudText.new("TextLabel", nil, made)
 				t.Name = CHILD.Word
+				if scale ~= 1 then
+					HudText.scale(t, scale)
+				end
 				t.TextXAlignment = LEFT
 				t.Parent = root
 				table.insert(texts, t)
@@ -158,7 +166,7 @@ function Amount.new(parent: Instance?, words: string, look: Look): Amount
 		place(layout)
 		task.spawn(function()
 			local measured = AmountRules.layout(newWords, shown, function(s: string): number
-				return HudText.width(s, look.size)
+				return HudText.width(s, look.size) * scale
 			end, m)
 			if mine == drawn and root.Parent ~= nil then
 				place(measured)
@@ -199,7 +207,12 @@ function Amount.new(parent: Instance?, words: string, look: Look): Amount
 end
 
 -- the host's properties the coin follows
-local PROP = table.freeze({ Colour = "TextColor3", Transparency = "TextTransparency" })
+local PROP = table.freeze({
+	Colour = "TextColor3",
+	Transparency = "TextTransparency",
+	Align = "TextXAlignment",
+	AutoSize = "AutomaticSize",
+})
 
 -- every coin in a run
 local function eachIcon(root: Frame, fn: (ImageLabel) -> ())
@@ -210,7 +223,7 @@ local function eachIcon(root: Frame, fn: (ImageLabel) -> ())
 	end
 end
 
-function Amount.into(host: TextLabel | TextButton, words: string, look: Look)
+function Amount.into(host: TextLabel | TextButton, words: string, look: TextLook)
 	local old = host:FindFirstChild(CHILD.Run)
 	if old ~= nil then
 		old:Destroy()
@@ -224,14 +237,21 @@ function Amount.into(host: TextLabel | TextButton, words: string, look: Look)
 	local amount = Amount.new(nil, words, {
 		size = look.size,
 		role = if type(roleNow) == "string" then roleNow :: HudNames.TextRole else look.role,
+		scale = host.TextSize / HudLook.number(look.size .. KIT.SizeSuffix),
 	})
 	local root = amount.root
-	local sizesItself = host.AutomaticSize == Enum.AutomaticSize.X or host.AutomaticSize == Enum.AutomaticSize.XY
-	local ax = if sizesItself then 0 else ANCHOR_X[host.TextXAlignment]
-	root.AnchorPoint = Vector2.new(ax, 0.5)
-	root.Position = UDim2.fromScale(ax, 0.5)
+	-- where the host's words would stand: its alignment's side, or its left while it sizes itself to the run
+	local function anchor()
+		local sizesItself = host.AutomaticSize == Enum.AutomaticSize.X or host.AutomaticSize == Enum.AutomaticSize.XY
+		local ax = if sizesItself then 0 else ANCHOR_X[host.TextXAlignment]
+		root.AnchorPoint = Vector2.new(ax, 0.5)
+		root.Position = UDim2.fromScale(ax, 0.5)
+	end
+	anchor()
 	-- the host's signals, ended with the run (a later into, or the host destroyed)
 	local connections = {
+		host:GetPropertyChangedSignal(PROP.Align):Connect(anchor),
+		host:GetPropertyChangedSignal(PROP.AutoSize):Connect(anchor),
 		host:GetAttributeChangedSignal(HUDTEXT.Role):Connect(function()
 			local r = host:GetAttribute(HUDTEXT.Role)
 			if type(r) == "string" then
