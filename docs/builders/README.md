@@ -64,6 +64,10 @@ While this trial runs, the director starts it on its own, without asking:
 | g1 | TestPlace (34874) | Gameplay (brief 61): monetization, player shifts and the DJ fixes | `mb1.md` |
 | g2 | TestPlace4 (34876) | Gameplay (brief 61): retention, the DJ and chef game systems, TABLESIDE GRILL | `mb2.md` |
 | g3 | see `docs/M1-HANDOFF.md` | Gameplay (brief 61): tool-based jobs | `g3.md` |
+| gust-sky | none (offline only) | MOONLIGHT's move into GUST's junction storey (brief 66): the building frame, the Build, Snapshot and gates, the elevator hall and spawn at G, and the move's work in the house's runtime areas with no builder (NPCs, lifts, sky, sound, streets, updraft, music rooms) and the frame conversions in food, bars, work, mix and club (brief 66 "The director's calls on step 1") | `gust-sky.md` |
+| gust-lobby | none (offline only) | GUST's ground hall fit-out (brief 64), with room for the house's elevator hall and spawn (brief 66) | `gust-lobby.md` |
+| b7 | none (offline only) | The towers' detail pass (brief 64 item 31.2), and the near-view detail design of MOONLIGHT's facade in J (brief 66) | `b7-tower-detail.md` |
+| g4 | TestPlace3 (34875) | The venue DJ (brief 61), and ECLIPSE's playback through the building frame (brief 66) | `mb4.md` |
 
 g1 to g3 report to the gameplay director (`docs/M1-HANDOFF.md`), never to this director. Earlier sessions' files are in
 `history/`.
