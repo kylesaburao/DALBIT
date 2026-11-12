@@ -2,13 +2,12 @@
 //! `collars`): polar slabs and bands, the kerb ring, the joint bed, the drum's foot course with its brass line, the
 //! columns' collars; each course cut against the foundations' convex parts (`tower_cut`) and the openings (`clip_fit`).
 //!
-//! - [`view`]: S4's adapter for the decoded primaries; [`slab`]: what a course lays and the rules it lays by.
+//! - [`slab`]: what a course lays and the rules it lays by.
 //! - [`ring`]: the ring's pieces, lines and cut; [`courses`]: one layout per course.
 
 pub mod courses;
 pub mod ring;
 pub mod slab;
-pub mod view;
 
 use graph::{BuildInputs, Node, NodeId, SourceId};
 
@@ -18,7 +17,7 @@ use crate::names::ids;
 use crate::names::kinds::{Layer, PLAZA};
 use crate::node::{BuildResult, Inputs, NodeCtx, element_node, unported};
 use slab::{Rules, Slab};
-use view::SiteView;
+use crate::primaries::view::SiteView;
 
 /// `seoul.site.plaza.<key>` (`key` one of `names::ids::PLAZA_COURSES`).
 pub fn id(key: &str) -> Result<NodeId, SiteError> {

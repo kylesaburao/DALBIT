@@ -14,7 +14,7 @@ use crate::consts::landscape::BED_EDGE_EPS;
 use crate::fills::cut::tower_cut;
 use crate::fills::plaza::ring::{chords, ring_cut, ring_lines, ring_pieces, sag};
 use crate::fills::plaza::slab::{Rules, Slab, look};
-use crate::fills::plaza::view::{SiteView, polys};
+use crate::primaries::view::SiteView;
 use crate::names::rows::family;
 
 /// A `D` entry that is a multiple of the grid (`kerb_arc`, `foot_arc`, `band_arc`, `lawn_strip`), in studs.
@@ -51,7 +51,7 @@ fn slab(rect: Rect, z: (f64, f64), finish: &'static str, fam: &'static str, surf
 /// The radii and widths of the ring's courses: the drum's edge less a joint, then each grid line with its width.
 fn courses(s: &SiteView, rules: &Rules) -> (Vec<f64>, Vec<f64>, Vec<(f64, bool)>) {
     let lines = ring_lines(s, rules);
-    let mut radii = vec![s.drum + rules.joint];
+    let mut radii = vec![s.drum_r + rules.joint];
     radii.extend(lines.iter().map(|(rr, _)| *rr));
     let mut widths = vec![0.0];
     widths.extend(lines.iter().map(|(_, b)| if *b { rules.band } else { rules.joint }));
@@ -89,7 +89,7 @@ pub fn paving(s: &SiteView, rules: &Rules) -> Vec<Slab> {
 #[must_use]
 pub fn kerb(s: &SiteView, rules: &Rules) -> Vec<Slab> {
     let (radii, _, _) = courses(s, rules);
-    let last = radii.last().copied().unwrap_or(s.drum + rules.joint);
+    let last = radii.last().copied().unwrap_or(s.drum_r + rules.joint);
     let mut out = Vec::new();
     let pieces = ring_pieces(s, last + rules.joint / 2.0, D_PLAZA_R, grid_arc(rules, KERB_ARC), rules.joint, false);
     for p in pieces {
@@ -110,7 +110,7 @@ pub fn bed(s: &SiteView, rules: &Rules) -> Vec<Slab> {
     let mut long = vec![s.entry_band.as_slice()];
     long.extend(polys(&s.long_blocks));
     let mut out = Vec::new();
-    let (mut r, mut k) = (s.drum + rules.joint, 0_u32);
+    let (mut r, mut k) = (s.drum_r + rules.joint, 0_u32);
     while r < D_PLAZA_R - BED_EDGE_EPS {
         let r1 = D_PLAZA_R.min(r + D_BED_RING);
         let n = chords(r1, D_BED_ARC);
@@ -138,7 +138,7 @@ pub fn foot(s: &SiteView, rules: &Rules) -> Vec<Slab> {
     let parts = polys(&s.solid_parts);
     let columns = polys(&s.columns);
     let arc = grid_arc(rules, FOOT_ARC);
-    let (r0, r1) = (s.drum + rules.joint, s.drum + D_FOOT);
+    let (r0, r1) = (s.drum_r + rules.joint, s.drum_r + D_FOOT);
     let mut out = Vec::new();
     for p in ring_pieces(s, r0, r1, arc, rules.joint, false) {
         let cut = clip_all(&p.rect, &columns, rules.joint, MIN_PIECE);

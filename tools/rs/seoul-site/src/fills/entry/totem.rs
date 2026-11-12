@@ -12,7 +12,7 @@ use crate::consts::base::{D_SIGN_GAP, D_SIGN_H, D_SIGN_T, D_TOTEM};
 use crate::consts::entry::{HALF_TURN_DEG, TOTEM_LINES, TOTEM_SET_IN_GRIDS, TURN_DEG, TotemLine, WRAP_SHIFT_DEG};
 use crate::fills::entry::paving::EntryFrame;
 use crate::fills::plaza::slab::{Rules, Slab, look};
-use crate::fills::plaza::view::SiteView;
+use crate::primaries::view::SiteView;
 use crate::names::rows::family;
 
 /// A totem part and, for a lettered plate, its sign (face, text).
@@ -50,7 +50,7 @@ pub fn totem(s: &SiteView, rules: &Rules, landmarks: &[(TowerKey, Vec2)]) -> Vec
     let f = EntryFrame::new(s, rules);
     let [w, dpt, h, base, cap] = D_TOTEM;
     let cx = f.x0 + rules.grid * TOTEM_SET_IN_GRIDS + dpt / 2.0 + base;
-    let cy = s.boulevard[0] + s.walk_w / 2.0;
+    let cy = boulevard(s)[0] + s.frame().walk_w / 2.0;
     let plain = |slab| TotemPart { slab, sign: None };
     let mut out = vec![
         plain(part(cx, cy, dpt / 2.0 + base, w / 2.0 + base, (0.0, base), look::DARK)),

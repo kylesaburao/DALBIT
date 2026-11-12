@@ -9,7 +9,7 @@ use crate::consts::base::{D_ENTRY_BOLLARD, D_TILE_T};
 use crate::consts::geom::MIN_PIECE;
 use crate::facts::PieceRow;
 use crate::fills::plaza::slab::{Rules, Slab, look};
-use crate::fills::plaza::view::SiteView;
+use crate::primaries::view::SiteView;
 use crate::names::rows::{PIECE_KINDS, family};
 
 /// The bollard's piece kind (`BOLLARD`).
@@ -33,10 +33,10 @@ impl EntryFrame {
     #[must_use]
     pub fn new(s: &SiteView, rules: &Rules) -> Self {
         Self {
-            x0: s.end_x + rules.joint / 2.0,
-            y: s.boulevard,
+            x0: s.facts.block.boulevard_end_x + rules.joint / 2.0,
+            y: boulevard(s),
             c: s.root,
-            rin: s.drum + rules.joint,
+            rin: s.drum_r + rules.joint,
         }
     }
 
@@ -145,7 +145,7 @@ pub fn paving(s: &SiteView, rules: &Rules) -> Vec<Slab> {
 #[must_use]
 pub fn bollards(s: &SiteView, rules: &Rules) -> Vec<PieceRow> {
     let f = EntryFrame::new(s, rules);
-    let n = whole((f.y[1] - f.y[0] - 2.0 * s.walk_w) / D_ENTRY_BOLLARD);
+    let n = whole((f.y[1] - f.y[0] - 2.0 * s.frame().walk_w) / D_ENTRY_BOLLARD);
     (0..=n)
         .map(|k| {
             #[allow(clippy::cast_precision_loss)]

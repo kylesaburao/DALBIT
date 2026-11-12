@@ -16,7 +16,7 @@ use crate::facts::PlanRect;
 use crate::fills::plaza::courses::{LAWN_STRIP, grid_arc};
 use crate::fills::plaza::ring::{chords, ring_pieces, sag};
 use crate::fills::plaza::slab::{Rules, Slab, look};
-use crate::fills::plaza::view::{SiteView, polys};
+use crate::primaries::view::SiteView;
 use crate::names::rows::family;
 
 /// The box of a plan rect.
@@ -42,14 +42,14 @@ pub fn keep_out(s: &SiteView, rules: &Rules) -> Vec<Vec<Vec2>> {
 /// y edges (so the strips meet them flush), edges within `BAND_EPS` of the last kept one a single break.
 #[must_use]
 pub fn rows(s: &SiteView, rules: &Rules) -> Vec<(f64, f64)> {
-    let (y0, y1) = (s.bounds[1], s.bounds[3]);
+    let (y0, y1) = (s.frame().bounds[1], s.frame().bounds[3]);
     let mut edges: Vec<f64> = s
         .district_boxes
         .iter()
         .chain(&s.block_boxes)
         .flat_map(|b| [b[1] - rules.joint, b[3] + rules.joint])
         .collect();
-    if let Some(e) = s.east {
+    if let Some(e) = s.frame().east {
         edges.extend([e[1], e[3]]);
     }
     edges.retain(|y| y0 < *y && *y < y1);
@@ -88,7 +88,7 @@ fn turf(rect: Rect, z: (f64, f64)) -> Slab {
 /// `site.lawn.main`: the strips and the ring (`lawn`).
 #[must_use]
 pub fn lawn(s: &SiteView, rules: &Rules) -> Vec<Slab> {
-    let x0 = s.bounds[0];
+    let x0 = s.frame().bounds[0];
     let z = -(D_TILE_T + rules.set);
     let big_r = D_PLAZA_R + rules.joint;
     let keep = keep_out(s, rules);
@@ -105,7 +105,7 @@ pub fn lawn(s: &SiteView, rules: &Rules) -> Vec<Slab> {
             let hw = (big_r * big_r - dy * dy).sqrt();
             cuts.push((c.x - hw, c.x + hw));
         }
-        for (a0, b) in free_spans(x0, s.east_x1(ya, yb, BAND_EPS), &cuts, MIN_PIECE) {
+        for (a0, b) in free_spans(x0, s.east_x1(ya, yb), &cuts, MIN_PIECE) {
             let mut a = a0;
             while b - a > LAWN_RUN_EPS {
                 let e = b.min(a + rules.max_part);

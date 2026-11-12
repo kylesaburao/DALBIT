@@ -13,7 +13,7 @@ use crate::consts::geom::MIN_PIECE;
 use crate::consts::landscape::RING_MIN_PIECES;
 use crate::fills::cut::tower_cut;
 use crate::fills::plaza::slab::Rules;
-use crate::fills::plaza::view::{SiteView, polys};
+use crate::primaries::view::SiteView;
 
 /// One chord piece: its rect, its angle about the root (radians) and its index round the ring.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -79,7 +79,7 @@ pub fn ring_lines(s: &SiteView, rules: &Rules) -> Vec<(f64, bool)> {
     let mut out = Vec::new();
     let mut rr = D_PLAZA_R - D_KERB;
     let mut k: u32 = 0;
-    while rr > s.drum {
+    while rr > s.drum_r {
         out.push((rr, k % rules.band_every == 0 && k > 0));
         rr -= rules.grid;
         k += 1;

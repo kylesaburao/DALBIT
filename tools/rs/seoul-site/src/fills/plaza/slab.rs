@@ -5,6 +5,7 @@
 use poly::Rect;
 
 use crate::facts::District;
+use crate::primaries::view::SiteView;
 
 /// One part a course lays (`Out.box`'s arguments).
 #[derive(Clone, Debug, PartialEq)]
@@ -101,4 +102,32 @@ pub mod look {
     pub const FACE_LEFT: &str = "Left";
     /// `FACE_RIGHT`.
     pub const FACE_RIGHT: &str = "Right";
+}
+
+/// Kit.Detail's `BRASS_LINE` (`seoul_landscape_base.BRASS_W`, `seoul_landscape_base.py:62`).
+pub const BRASS_LINE_PATH: [&str; 2] = [seoul_core::consts::kit_refs::DETAIL, "BRASS_LINE"];
+
+/// Borrowed polygons, as poly's cuts take them.
+#[must_use]
+pub fn polys(list: &[Vec<geom::Vec2>]) -> Vec<&[geom::Vec2]> {
+    list.iter().map(Vec::as_slice).collect()
+}
+
+/// The boulevard's outer sidewalk edges (`district["boulevard"]`): its south walk's south edge, its north walk's north
+/// edge.
+#[must_use]
+pub fn boulevard(s: &SiteView) -> [f64; 2] {
+    let b = &s.frame().boulevard;
+    [b[0][1], b[2][3]]
+}
+
+/// The rules of the view's district with the node's Kit.Detail inputs (`COPLANAR_SET`, [`BRASS_LINE_PATH`]).
+pub fn rules_from(s: &SiteView, inputs: &graph::BuildInputs) -> Result<Rules, graph::BuildError> {
+    use seoul_core::consts::kit_refs::COPLANAR_SET_PATH;
+    use seoul_core::sources::kit_number_from;
+    Ok(Rules::new(
+        &s.facts.district,
+        kit_number_from(inputs, &COPLANAR_SET_PATH)?,
+        kit_number_from(inputs, &BRASS_LINE_PATH)?,
+    ))
 }

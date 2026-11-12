@@ -12,7 +12,7 @@ use crate::consts::entry::{GLYPH_GAP, PLATE_PAD_GLYPHS, PLATE_PADS, PLATE_SET_IN
 use crate::consts::geom::MIN_PIECE;
 use crate::fills::entry::paving::EntryFrame;
 use crate::fills::plaza::slab::{Rules, Slab, look};
-use crate::fills::plaza::view::SiteView;
+use crate::primaries::view::SiteView;
 use crate::names::rows::family;
 
 fn mark(rect: Rect, z: (f64, f64), finish: &'static str, flags: &'static str, surface: Option<&'static str>, base: bool) -> Slab {
@@ -32,10 +32,10 @@ fn mark(rect: Rect, z: (f64, f64), finish: &'static str, flags: &'static str, su
 /// drum (`entry_borders`).
 #[must_use]
 pub fn borders(s: &SiteView, rules: &Rules) -> Vec<Slab> {
-    let ([y0, y1], c, j) = (s.boulevard, s.root, rules.joint);
+    let ([y0, y1], c, j) = (boulevard(s), s.root, rules.joint);
     let w = D_BORDER;
     let outer = D_PLAZA_R + D_LAWN_RING;
-    let inner = s.drum + j;
+    let inner = s.drum_r + j;
     [(y0 - w, y0 - j / 2.0), (y1 + j / 2.0, y1 + w)]
         .into_iter()
         .map(|(ya, yb)| {
