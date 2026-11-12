@@ -72,7 +72,8 @@
 -- the scripted gap legs to a free waiting spot, or in the event to the waiting spot of the next B2B DJ due
 -- (GuestSet.replaced), who walks out for the set (benched) and back in after it; a B2B DJ due in while the guest has
 -- the booth stays out the same way (the booth keeps its three spots). On the spot it takes the deck at once
--- (handover; Hina steps to a waiting spot and hypes), and the B2B's rotation holds; it mixes in the star's
+-- (handover; Hina steps to a waiting spot and hypes), but while a player DJ holds the decks by the line it waits there
+-- until Hina is back on the deck after the release (ClubLifeGuest, item 192.2), and the B2B's rotation holds; it mixes in the star's
 -- guestSet.tracks new tracks (counted on its own CueClock's track changes) and hands back at the last one's swap
 -- (B2B.swapAt, GuestSet.handBack): to Hina outside the event, to the next in the rotation in it; then it walks back
 -- out to the hand-over point and is given back to the house (GuestSet.show(star, false): unanchored, its DJ attributes
