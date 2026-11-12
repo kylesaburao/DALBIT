@@ -12,6 +12,7 @@
 --       long press clears: MixPanelInputRules.padVerb's HotCueClear)
 --   MixPanelInk.air(word, onAir) -> Air   the air tag's pill (BC-DJ-13; the Main board): on air the lit ring and Primary
 --       words, else the resting ring and Secondary words; no ring while the tag has no word
+--   MixPanelInk.tempoCentred(tempo) -> boolean   the tempo fader's centre mark is lit: the readout reads 0.0%
 --   MixPanelInk.focusRect(size, gap, radius?) -> (Rect, number?)   the focus outline's rect, gap px outside a control of
 --       size (relative to its top left), and its corner (the control's grown by gap; nil for a round one)
 -- Names: ButtonRole (HudNames.ButtonRole's names it uses), State (HudNames.State's), TextRole (HudText.Role's).
@@ -22,6 +23,8 @@ local MixPanelNames = require("./MixPanelNames")
 
 local Role = MixPanelNames.Role
 local MINUTE = 60
+local PERCENT = 100
+local HALF_STEP = 0.05 -- half the readout's last digit (MixPanelClientConfig.Format.Tempo's one decimal of a percent)
 
 -- the house button roles, states and text roles this module names (Kit.Display's ButtonRoles, the HUD's chip states and
 -- TextRoles; the client passes them to HudChips.dress and HudText.role)
@@ -97,6 +100,10 @@ function MixPanelInk.air(word: string, onAir: boolean): Air
 		ring = if onAir then State.Lit else State.Rest,
 		text = if onAir then TextRole.Primary else TextRole.Secondary,
 	}
+end
+
+function MixPanelInk.tempoCentred(tempo: number): boolean
+	return math.abs(tempo * PERCENT) < HALF_STEP
 end
 
 function MixPanelInk.focusRect(size: { w: number, h: number }, gap: number, radius: number?): (Rect, number?)

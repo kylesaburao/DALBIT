@@ -56,13 +56,18 @@ test(
 	end
 )
 
-test("the tempo fader maps centre to 0, ends to the range and lands on the step grid", function()
+-- BC-DJ-14: the boards' tempo fader reads -8 at its top and +8 at its foot, as a CDJ's: the top (value 1) is -range
+test("the tempo fader maps centre to 0, its top to -range and its foot to +range, on the step grid", function()
 	local range, step = MixConfig.Tempo.Range, MixConfig.Tempo.Step
 	expect(Rules.tempoFromFader(MixConfig.Defaults.Knob, false) == 0)
-	expect(near(Rules.tempoFromFader(1, false), range) and near(Rules.tempoFromFader(0, false), -range))
+	expect(
+		near(Rules.tempoFromFader(1, false), -range) and near(Rules.tempoFromFader(0, false), range),
+		"the top is not -range"
+	)
 	local t = Rules.tempoFromFader(0.5123, false)
 	expect(near(t / step, math.round(t / step)))
-	expect(near(Rules.faderFromTempo(range), 1) and near(Rules.faderFromTempo(0), 0.5))
+	expect(near(Rules.faderFromTempo(-range), 1) and near(Rules.faderFromTempo(0), 0.5), "-range is not the top")
+	expect(near(Rules.faderFromTempo(Rules.tempoFromFader(0.25, false)), 0.25), "the two maps disagree")
 end)
 
 test(

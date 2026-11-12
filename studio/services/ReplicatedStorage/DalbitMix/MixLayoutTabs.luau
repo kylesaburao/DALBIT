@@ -31,7 +31,7 @@ local addHeadphoneLevel, headphoneLevelWidth = MixLayoutParts.addHeadphoneLevel,
 local addCrossfader, addTransport = MixLayoutParts.addCrossfader, MixLayoutParts.addTransport
 local addHotPads, addJog = MixLayoutParts.addHotPads, MixLayoutParts.addJog
 local addReading, addDeckReadings = MixLayoutParts.addReading, MixLayoutParts.addDeckReadings
-local addLaneStack = MixLayoutParts.addLaneStack
+local addLaneStack, addTempoFader = MixLayoutParts.addLaneStack, MixLayoutParts.addTempoFader
 local deckReadingsWidth, addPhaseReadout = MixLayoutParts.deckReadingsWidth, MixLayoutParts.addPhaseReadout
 local addList = MixLayoutOverlays.addList
 local HOT_TABS_COLUMNS = 2 -- the tabs' hot cues: two columns of two
@@ -156,7 +156,7 @@ local function addCluster(ctx: Ctx, id: string, x: number, y: number, w: number,
 		})
 		cx += p.Fine + p.Gap
 	end
-	put(ctx, deckName(id, DeckPart.TempoFader), Kind.Fader, cx, y, m.knob, h)
+	addTempoFader(ctx, id, cx, y, h)
 end
 
 -- The deck tab's body: the lanes A and B, tagged (the Tablet, PhoneDeck and PhoneCompact boards), the time row (time, BPM and TEMPO on the compact profile, overview, phase readout)
