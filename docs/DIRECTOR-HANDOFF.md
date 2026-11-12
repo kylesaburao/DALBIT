@@ -25,6 +25,8 @@ hand-back and now have SendMessage (b82f8df46).
 (7856fbfcf), b3 ab1abb97173399272 (490fb150e), b4 ae4c4dc994f982edd (b4e928c43), b5 aa1927a1bf980c927 (af7cffc43), b6
 ada52adb5d183ca02 (39ecdd574); each record is at the top of docs/builders/<file>. Nothing running.
 
+**The user saved MOONLIGHT after the pause** (2026-11-12), with the Rust towers in it.
+
 **Left as is:** b6's package worktrees k-bbq-roblox-b6-* (remove next session), D1a parked at b6-64-d1a 346ae3d7c; in the
 main checkout, docs/reviews/61-board-check.md (modified, not this seat's) and an untracked "Pasted ... .textClipping"
 (the user's). No Studio backups left. Rojo serves and the auto-pull are stopped (`places.sh serve` restarts them).
