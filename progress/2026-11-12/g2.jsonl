@@ -120,3 +120,4 @@
 {"id":"g2:166","writer":"g2","seq":166,"t":"2026-11-12T03:47:45.491Z","task":"brief61:g2-split2","kind":"step","stage":"split","n":2,"total":4}
 {"id":"g2:167","writer":"g2","seq":167,"t":"2026-11-12T03:48:44.893Z","task":"brief61:g2-split2","kind":"done","result":"pass","sha":"2520bda5e"}
 {"id":"g2:168","writer":"g2","seq":168,"t":"2026-11-12T03:54:54.690Z","task":"brief61:g2-bcdjb","kind":"start","owner":"g2","title":"BC-DJ behaviour","expect_s":10800,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":75817}
+{"id":"g2:169","writer":"g2","seq":169,"t":"2026-11-12T03:57:16.613Z","task":"brief61:g2-bcdja","kind":"start","owner":"g2","title":"BC-DJ visual","cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/bcdja","branch":"g2-bcdja","host_pid":88510}
