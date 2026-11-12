@@ -28,15 +28,16 @@
 <rect x="117.4" y="460.8" width="46.4" height="28.8" fill="#777" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
 <rect x="136.8" y="413.6" width="51.2" height="24.0" fill="#777" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
 <text x="108.8" y="454.4" text-anchor="end" font-size="6" fill="#111">Below stair (b6)</text>
-<text x="200.0" y="406.4" text-anchor="start" font-size="6" fill="#111">service lift and landing (b5, moved)</text>
+<text x="108.8" y="422.4" text-anchor="end" font-size="6" fill="#111">service lift,</text>
+<text x="108.8" y="433.6" text-anchor="end" font-size="6" fill="#111">landing (b5)</text>
 <text x="524.8" y="556.8" text-anchor="middle" font-size="6.5" fill="#111">core and LiftLobby (b6; size to come)</text>
 <rect x="116.0" y="327.2" width="0.8" height="369.6" fill="#224" fill-opacity="1" stroke="#224" stroke-width="0.8"/>
 <text x="108.8" y="624.0" text-anchor="end" font-size="6.5" fill="#111">junction bay glass (b6)</text>
 <rect x="108.8" y="605.4" width="16.0" height="19.2" fill="#c33" fill-opacity="1" stroke="#c33" stroke-width="0.8"/>
 <rect x="108.8" y="502.4" width="16.0" height="19.2" fill="#c33" fill-opacity="1" stroke="#c33" stroke-width="0.8"/>
 <rect x="108.8" y="399.4" width="16.0" height="19.2" fill="#c33" fill-opacity="1" stroke="#c33" stroke-width="0.8"/>
-<text x="105.6" y="633.6" text-anchor="end" font-size="6.5" fill="#a00">3 stadium doors (b6, item 34;</text>
-<text x="105.6" y="648.0" text-anchor="end" font-size="6.5" fill="#a00">centres to be confirmed)</text>
+<text x="105.6" y="633.6" text-anchor="end" font-size="6.5" fill="#a00">3 stadium doors</text>
+<text x="105.6" y="648.0" text-anchor="end" font-size="6.5" fill="#a00">(b6, item 34)</text>
 <rect x="333.6" y="72.8" width="19.2" height="4.8" fill="#8a6a4a" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
 <rect x="456.8" y="72.8" width="19.2" height="4.8" fill="#8a6a4a" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
 <rect x="703.2" y="72.8" width="19.2" height="4.8" fill="#8a6a4a" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
@@ -167,9 +168,9 @@
 <rect x="880.0" y="208.0" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
 <text x="905.6" y="230.4" text-anchor="middle" font-size="6" fill="#111">025LA</text>
 <text x="905.6" y="244.8" text-anchor="middle" font-size="6" fill="#111">474</text>
-<rect x="128.0" y="268.8" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="153.6" y="291.2" text-anchor="middle" font-size="6" fill="#111">026LB</text>
-<text x="153.6" y="305.6" text-anchor="middle" font-size="6" fill="#111">528</text>
+<rect x="131.2" y="268.8" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="156.8" y="291.2" text-anchor="middle" font-size="6" fill="#111">026LB</text>
+<text x="156.8" y="305.6" text-anchor="middle" font-size="6" fill="#111">528</text>
 <rect x="371.2" y="268.8" width="51.2" height="51.2" fill="#b9a98a" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
 <text x="396.8" y="291.2" text-anchor="middle" font-size="6" fill="#111">027T</text>
 <text x="396.8" y="305.6" text-anchor="middle" font-size="6" fill="#111">573</text>
@@ -182,9 +183,9 @@
 <rect x="880.0" y="268.8" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
 <text x="905.6" y="291.2" text-anchor="middle" font-size="6" fill="#111">030LB</text>
 <text x="905.6" y="305.6" text-anchor="middle" font-size="6" fill="#111">528</text>
-<rect x="128.0" y="329.6" width="51.2" height="51.2" fill="#8a7a66" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="153.6" y="352.0" text-anchor="middle" font-size="6" fill="#111">031R</text>
-<text x="153.6" y="366.4" text-anchor="middle" font-size="6" fill="#111">560</text>
+<rect x="131.2" y="329.6" width="51.2" height="51.2" fill="#8a7a66" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="156.8" y="352.0" text-anchor="middle" font-size="6" fill="#111">031R</text>
+<text x="156.8" y="366.4" text-anchor="middle" font-size="6" fill="#111">560</text>
 <rect x="371.2" y="329.6" width="51.2" height="51.2" fill="#a89a7a" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
 <text x="396.8" y="352.0" text-anchor="middle" font-size="6" fill="#111">032G</text>
 <text x="396.8" y="366.4" text-anchor="middle" font-size="6" fill="#111">597</text>
@@ -302,9 +303,9 @@
 <rect x="899.2" y="646.4" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
 <text x="924.8" y="668.8" text-anchor="middle" font-size="6" fill="#111">070LB</text>
 <text x="924.8" y="683.2" text-anchor="middle" font-size="6" fill="#111">528</text>
-<rect x="128.0" y="659.2" width="51.2" height="51.2" fill="#8a7a66" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="153.6" y="681.6" text-anchor="middle" font-size="6" fill="#111">071R</text>
-<text x="153.6" y="696.0" text-anchor="middle" font-size="6" fill="#111">560</text>
+<rect x="131.2" y="659.2" width="51.2" height="51.2" fill="#8a7a66" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="156.8" y="681.6" text-anchor="middle" font-size="6" fill="#111">071R</text>
+<text x="156.8" y="696.0" text-anchor="middle" font-size="6" fill="#111">560</text>
 <rect x="102.4" y="720.0" width="51.2" height="51.2" fill="#a89a7a" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
 <text x="128.0" y="742.4" text-anchor="middle" font-size="6" fill="#111">072G</text>
 <text x="128.0" y="756.8" text-anchor="middle" font-size="6" fill="#111">597</text>
