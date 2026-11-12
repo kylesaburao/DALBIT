@@ -11,7 +11,7 @@
 --   addPhaseReadout(ctx, right, y, band) -> width        the phase readout, a Value right-aligned to right
 --   addLaneStack(ctx, x, y, w, laneH, phase) -> height   lanes A and B, tagged, with the phase meter between them or not
 --   addStrip(ctx, id, x, y, h) (deck B's mirrored, the faders facing the crossfader); stripWidth(m), stripMinHeight(m)
---   addHeadphoneLevel(ctx, x, y, w), headphoneLevelWidth(m); addCrossfader(ctx, x, y, w)
+--   addHeadphoneLevel(ctx, x, y, w), headphoneLevelWidth(m); addCrossfader(ctx, x, y, w); addTaggedCrossfader(ctx, x, y, w) (A and B at its ends)
 --   addTempoColumn(ctx, id, x, y, h); addTempoFader(ctx, id, x, y, h) (the fader and its range's words); addTransport(ctx, id, layout, x, y, cell, byColumn)
 --   addHotPads(ctx, id, x, y, padW, columns); addJog(ctx, id, x, y, size)
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutParts. Tested through tests/mix_panel_layout.luau.
@@ -275,6 +275,23 @@ local function addCrossfader(ctx: Ctx, x: number, y: number, w: number)
 	put(ctx, Element.Crossfader, Kind.Fader, x, y, w, ctx.m.rowH)
 end
 
+-- The full panel's crossfader with its decks' letters at its ends (the Main board), RowGap from its rail.
+local function addTaggedCrossfader(ctx: Ctx, x: number, y: number, w: number)
+	local m = ctx.m
+	local tagW = textWidth(m, Deck.A)
+	putWord(ctx, deckName(Deck.A, DeckPart.CrossTag), x, y, m.rowH, tagW, { text = Deck.A, align = Align.Center })
+	putWord(
+		ctx,
+		deckName(Deck.B, DeckPart.CrossTag),
+		x + w - tagW,
+		y,
+		m.rowH,
+		tagW,
+		{ text = Deck.B, align = Align.Center }
+	)
+	addCrossfader(ctx, x + tagW + m.gap, y, w - 2 * (tagW + m.gap))
+end
+
 -- A tempo fader in its column from y, h tall: the range's words (Labels, centred) over and under its rail.
 local function addTempoFader(ctx: Ctx, id: string, x: number, y: number, h: number)
 	local m = ctx.m
@@ -367,6 +384,7 @@ return table.freeze({
 	addHeadphoneLevel = addHeadphoneLevel,
 	headphoneLevelWidth = headphoneLevelWidth,
 	addCrossfader = addCrossfader,
+	addTaggedCrossfader = addTaggedCrossfader,
 	addTempoColumn = addTempoColumn,
 	addTempoFader = addTempoFader,
 	addTransport = addTransport,

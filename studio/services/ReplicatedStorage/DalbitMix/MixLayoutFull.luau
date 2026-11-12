@@ -23,8 +23,8 @@ local addHype, addMore, addAir = MixLayoutParts.addHype, MixLayoutParts.addMore,
 local addTrackAndNotice, addStrip = MixLayoutParts.addTrackAndNotice, MixLayoutParts.addStrip
 local stripWidth, stripMinHeight = MixLayoutParts.stripWidth, MixLayoutParts.stripMinHeight
 local addHeadphoneLevel, headphoneLevelWidth = MixLayoutParts.addHeadphoneLevel, MixLayoutParts.headphoneLevelWidth
-local addCrossfader, addTempoColumn, addTransport =
-	MixLayoutParts.addCrossfader, MixLayoutParts.addTempoColumn, MixLayoutParts.addTransport
+local addTaggedCrossfader, addTempoColumn, addTransport =
+	MixLayoutParts.addTaggedCrossfader, MixLayoutParts.addTempoColumn, MixLayoutParts.addTransport
 local addHotPads, addJog = MixLayoutParts.addHotPads, MixLayoutParts.addJog
 local addReading, addDeckReadings = MixLayoutParts.addReading, MixLayoutParts.addDeckReadings
 local addLaneStack = MixLayoutParts.addLaneStack
@@ -125,7 +125,7 @@ local function addFullMixer(ctx: Ctx, x: number, y: number, w: number, h: number
 	local stripH = h - 2 * (m.knob + m.gap)
 	addStrip(ctx, Deck.A, x + m.gap, stripY, stripH)
 	addStrip(ctx, Deck.B, x + w - m.gap - stripWidth(m), stripY, stripH)
-	addCrossfader(ctx, x + m.gap, y + h - m.rowH, w - 2 * m.gap)
+	addTaggedCrossfader(ctx, x + m.gap, y + h - m.rowH, w - 2 * m.gap)
 end
 
 local function addFullHeader(ctx: Ctx, x: number, y: number, w: number)
