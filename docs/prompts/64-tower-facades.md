@@ -154,3 +154,18 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
       - `seoul_plan.py`'s Rust-section skip and its check are b2's;
       - the show lines' movement-data procedure is b3's.
     - The lit-room grids' oracle comes from b6's node harness of the spec.
+23. **The revised study is the spec** (the user, 2026-11-11, on artifact version 7: "Accept as drawn"). It is
+    `docs/detail-notes/64/facade-3d.html`, from the Fable agent's revision for item 21. It adds:
+    - **Collar stops at the stadium:** each tower's collar, colonnade, plinth and eave return to the shaft at the drum
+      face's corner piers. The face between carries the order in low relief, 1.5 proud, inside the roof's slot. The junction
+      bay sets back 18 to the tower's glass line round today's passage, joint block, roof seat and rig columns.
+    - **NEEDLE's drum-side fin:** it stops at the envelope's top plus 35 (170). It feathers back in three tiers, with a
+      keel on the shaft below. Its plan overhang above the roof, about 124 out at 235 with at least 36 clear, stays as
+      drawn: it enters nothing.
+    - **GUST's junction:** one constant, 2,092, with a roof slab over block 2's outline. Block 3 runs 2,092 to 3,000.
+    - **SKY GATE's terraces:** each of the six has a lift stop on the leg face (portal, two lit leaves, tteulsal side
+      screens, oak canopy).
+    - **The export:** it adds `export-lit` (the room grids), each tower's site, its collar bay and its fin foot in `meta`.
+
+    Measured clearance (b3's `depth_in` over the final export): no piece enters the drum, the roof or any rig envelope.
+    The draw counts and seeds are unchanged.
