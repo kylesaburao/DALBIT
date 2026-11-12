@@ -5,27 +5,42 @@ use super::{LiftStop, Out};
 use crate::game::park::LobbyValues;
 
 /// The bank's plan geometry in the hall's frame (`lift_layout`'s dict).
-pub(super) struct Layout {
-    pub(super) ub: f64,
-    pub(super) u_shaft: f64,
-    pub(super) u_back: f64,
-    pub(super) uf: f64,
-    pub(super) um: f64,
-    pub(super) v0: f64,
-    pub(super) v1: f64,
-    pub(super) vb0: f64,
-    pub(super) vb1: f64,
-    pub(super) bank: f64,
-    pub(super) doors: Vec<[f64; 2]>,
-    pub(super) shafts: Vec<[f64; 2]>,
-    pub(super) dir_v: f64,
-    pub(super) call_v: f64,
-    pub(super) hall_d: f64,
+pub struct Layout {
+    /// The lobby's back (u).
+    pub ub: f64,
+    /// The shafts' back.
+    pub u_shaft: f64,
+    /// The lift wall's back.
+    pub u_back: f64,
+    /// The lift wall's hall face.
+    pub uf: f64,
+    /// The hall's mouth.
+    pub um: f64,
+    /// The hall's first side (v).
+    pub v0: f64,
+    /// Its other side.
+    pub v1: f64,
+    /// The lobby's first side, outside its core wall.
+    pub vb0: f64,
+    /// Its other side.
+    pub vb1: f64,
+    /// The bank's width.
+    pub bank: f64,
+    /// Each door's span along v.
+    pub doors: Vec<[f64; 2]>,
+    /// Each shaft's span along v.
+    pub shafts: Vec<[f64; 2]>,
+    /// The directory's place along v.
+    pub dir_v: f64,
+    /// The call panel's place along v.
+    pub call_v: f64,
+    /// The hall's depth.
+    pub hall_d: f64,
 }
 
 impl Layout {
     /// `lift_layout` about the lobby's middle.
-    pub(super) fn new(v: &LobbyValues) -> Self {
+    pub fn new(v: &LobbyValues) -> Self {
         let hall_d = v.front_clear + v.core_wall;
         let l_u = v.core_wall + v.shaft_d + v.lobby_wall + hall_d;
         let ub = -l_u / 2.0;
@@ -69,7 +84,7 @@ impl Layout {
 }
 
 /// `lifts_row`'s fields in plan space.
-pub(super) fn stop(out: &Out, lay: &Layout, v: &LobbyValues, z: f64) -> LiftStop {
+pub fn stop(out: &Out, lay: &Layout, v: &LobbyValues, z: f64) -> LiftStop {
     let frame = &out.frame;
     let point = |u: f64, w: f64| frame.at(u, w, z);
     let first = lay.doors.first().map_or(lay.v0, |d| (d[0] + d[1]) / 2.0);

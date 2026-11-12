@@ -18,7 +18,7 @@ use crate::game::GameOut;
 use crate::lower::limits::{COINCIDENT, PANEL_DEPTH};
 use crate::lower::place::Placement;
 use crate::lower::row::PartRow;
-use crate::names::{Builder, Helper, Mat};
+use crate::names::{Builder, ElementId, Helper, Mat};
 use crate::study::{PieceTag, Prim, Tower};
 
 /// GUST's junction storey's warm prism (html line 609): its foot one stud over block 2 and its head the junction's
@@ -77,9 +77,59 @@ fn panel(q: &[Vec3]) -> Vec<Vec3> {
         .collect()
 }
 
-/// A study piece's corners in plan space: a box's cube, a prism's outlines at its foot and top, a ring segment's
-/// section at its two rows, a quad thickened behind it as the lowering's panel.
-fn study_solids(t: &Tower, prims: &[Prim], place: &Placement) -> Vec<(PieceTag, Vec<Vec3>)> {
+/// The points' plan and height bounds.
+fn bounds(pts: &[Vec3]) -> (Vec3, Vec3) {
+    pts.iter().fold(
+        (
+            Vec3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY),
+            Vec3::new(f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY),
+        ),
+        |(lo, hi), p| (lo.min(*p), hi.max(*p)),
+    )
+}
+
+/// A study piece as the lowering makes it, for the ground level to keep clear of: its tag, corners in plan space and
+/// their bounds.
+pub(crate) struct StudySolid {
+    /// The piece.
+    pub tag: PieceTag,
+    /// Its corners.
+    pub pts: Vec<Vec3>,
+    /// Their low bound.
+    pub lo: Vec3,
+    /// Their high bound.
+    pub hi: Vec3,
+}
+
+impl StudySolid {
+    /// The piece with corners `pts`.
+    fn new(tag: PieceTag, pts: Vec<Vec3>) -> Self {
+        let (lo, hi) = bounds(&pts);
+        Self { tag, pts, lo, hi }
+    }
+}
+
+/// A prism's side faces, each as the lowering's panel behind it.
+fn sides(pb: &[[f64; 2]], pt: &[[f64; 2]], y: [f64; 2], place: &Placement) -> Vec<Vec<Vec3>> {
+    let n = pb.len();
+    (0..n)
+        .map(|i| {
+            let j = (i + 1) % n;
+            panel(&[
+                place.point([pb[i][0], y[0], pb[i][1]]),
+                place.point([pb[j][0], y[0], pb[j][1]]),
+                place.point([pt[j][0], y[1], pt[j][1]]),
+                place.point([pt[i][0], y[1], pt[i][1]]),
+            ])
+        })
+        .collect()
+}
+
+/// Every study piece of `t` placed by `place`, as the lowering makes it: a box's cube; a glass prism (its faces are
+/// panels, the lit rooms the game's) and GUST's junction prism ([`is_junction_glow`]) as their side panels; another
+/// prism as its outlines at its foot and top; a ring segment's section at its two rows; a quad thickened behind it as
+/// a panel. The plinth's prisms are left out ([`is_plinth`]): the band replaces them.
+pub(crate) fn study_solids(t: &Tower, place: &Placement) -> Vec<StudySolid> {
     let mut out = Vec::new();
     for (_, values) in t.boxes.iter() {
         for b in values {
@@ -97,81 +147,76 @@ fn study_solids(t: &Tower, prims: &[Prim], place: &Placement) -> Vec<(PieceTag, 
                     }
                 }
             }
-            out.push((b.tag, pts));
+            out.push(StudySolid::new(b.tag, pts));
         }
     }
-    for prim in prims.iter().filter(|p| !is_plinth(p)) {
-        if let (true, Prim::Prism { pb, pt, y0, y1, .. }) = (is_junction_glow(prim), prim) {
-            let n = pb.len();
-            for i in 0..n {
-                let j = (i + 1) % n;
-                let side = [
-                    place.point([pb[i][0], *y0, pb[i][1]]),
-                    place.point([pb[j][0], *y0, pb[j][1]]),
-                    place.point([pt[j][0], *y1, pt[j][1]]),
-                    place.point([pt[i][0], *y1, pt[i][1]]),
-                ];
-                out.push((prim.tag(), panel(&side)));
+    for prim in t.prims.iter().filter(|p| !is_plinth(p)) {
+        let tag = prim.tag();
+        match prim {
+            Prim::Prism {
+                pb, pt, y0, y1, glass, ..
+            } if glass.is_some() || is_junction_glow(prim) => {
+                out.extend(
+                    sides(pb, pt, [*y0, *y1], place)
+                        .into_iter()
+                        .map(|q| StudySolid::new(tag, q)),
+                );
             }
-            continue;
+            Prim::Prism { pb, pt, y0, y1, .. } => {
+                let pts = pb
+                    .iter()
+                    .map(|p| place.point([p[0], *y0, p[1]]))
+                    .chain(pt.iter().map(|p| place.point([p[0], *y1, p[1]])))
+                    .collect();
+                out.push(StudySolid::new(tag, pts));
+            }
+            Prim::RingSegment { corners, .. } => {
+                out.push(StudySolid::new(tag, corners.iter().map(|p| place.point(*p)).collect()));
+            }
+            Prim::Quad { p, .. } => {
+                out.push(StudySolid::new(
+                    tag,
+                    panel(&p.iter().map(|c| place.point(*c)).collect::<Vec<_>>()),
+                ));
+            }
         }
-        let pts = match prim {
-            Prim::Prism { pb, pt, y0, y1, .. } => pb
-                .iter()
-                .map(|p| place.point([p[0], *y0, p[1]]))
-                .chain(pt.iter().map(|p| place.point([p[0], *y1, p[1]])))
-                .collect(),
-            Prim::RingSegment { corners, .. } => corners.iter().map(|p| place.point(*p)).collect(),
-            Prim::Quad { p, .. } => panel(&p.iter().map(|c| place.point(*c)).collect::<Vec<_>>()),
-        };
-        out.push((prim.tag(), pts));
     }
     out
 }
 
-/// The points' plan and height bounds.
-fn bounds(pts: &[Vec3]) -> (Vec3, Vec3) {
-    pts.iter().fold(
-        (
-            Vec3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY),
-            Vec3::new(f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY),
-        ),
-        |(lo, hi), p| (lo.min(*p), hi.max(*p)),
-    )
-}
-
-/// Every row of `out` entering a study solid of `t` (placed by `place`) deeper than [`COINCIDENT`]: the plinth's prisms
-/// left out ([`is_plinth`]) and GUST's junction prism taken as its side panels ([`is_junction_glow`]).
-pub fn intrusions(out: &GameOut, t: &Tower, place: &Placement) -> Vec<StudyChange> {
-    let study: Vec<(PieceTag, (Vec3, Vec3), Vec<Vec3>)> = study_solids(t, &t.prims, place)
-        .into_iter()
-        .map(|(tag, pts)| (tag, bounds(&pts), pts))
-        .collect();
+/// Every row of `out` entering a study solid of `t` (placed by `place`, [`study_solids`]) deeper than [`COINCIDENT`],
+/// but the rows of the `skip` elements (the plinth's band, which is the study's plinth outside the glass, so it meets
+/// what the plinth the study draws meets).
+pub fn intrusions(out: &GameOut, t: &Tower, place: &Placement, skip: &[ElementId]) -> Vec<StudyChange> {
+    let study = study_solids(t, place);
     let mut hits = Vec::new();
-    for rows in out.rows.values() {
+    for (id, rows) in &out.rows {
+        if skip.contains(id) {
+            continue;
+        }
         for row in rows {
             let pts = corners(&row.part);
             let (lo, hi) = bounds(&pts);
             let Ok(mine) = ConvexHull::from_points(&pts) else {
                 continue;
             };
-            for (tag, (slo, shi), spts) in &study {
+            for s in &study {
                 let apart = (0..3).any(|k| {
                     let (a, b) = (
-                        lo.to_array()[k].max(slo.to_array()[k]),
-                        hi.to_array()[k].min(shi.to_array()[k]),
+                        lo.to_array()[k].max(s.lo.to_array()[k]),
+                        hi.to_array()[k].min(s.hi.to_array()[k]),
                     );
                     b - a <= COINCIDENT
                 });
                 if apart {
                     continue;
                 }
-                let Ok(theirs) = ConvexHull::from_points(spts) else {
+                let Ok(theirs) = ConvexHull::from_points(&s.pts) else {
                     continue;
                 };
                 if let Ok(Some(o)) = geom::sat::overlap(mine.polyhedron(), theirs.polyhedron(), COINCIDENT) {
                     hits.push(StudyChange::Intrusion {
-                        study: *tag,
+                        study: s.tag,
                         row: row.part.tag,
                         depth: o.depth,
                     });

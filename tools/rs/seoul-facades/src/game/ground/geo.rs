@@ -85,20 +85,6 @@ pub fn ccw(mut poly: Vec<Vec2>) -> Vec<Vec2> {
     poly
 }
 
-/// Whether the convex polygons `a` and `b` share more than [`EPS`] of area.
-pub fn meets(a: &[Vec2], b: &[Vec2]) -> bool {
-    let b = ccw(b.to_vec());
-    let mut rest = a.to_vec();
-    for i in 0..b.len() {
-        let (p, q) = (b[i], b[(i + 1) % b.len()]);
-        rest = clip(&rest, p, Vec2::new(q.y - p.y, p.x - q.x));
-        if area(&rest) <= EPS {
-            return false;
-        }
-    }
-    true
-}
-
 /// The convex `poly` less the convex `hole`, as convex pieces: for each of the hole's edges, the part of `poly` outside
 /// it and inside the edges before it.
 pub fn subtract(poly: &[Vec2], hole: &[Vec2]) -> Vec<Vec<Vec2>> {

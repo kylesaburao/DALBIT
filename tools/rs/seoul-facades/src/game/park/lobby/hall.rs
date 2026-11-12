@@ -20,7 +20,7 @@ const SPOT_KIND: &str = "LiftDoorSpot";
 const SPOT_FACE: &str = "Bottom";
 
 /// The `LiftLobby` model of layout `lay` at the floor `z` (plan z) into `out`, in its frame, and its stop.
-pub(super) fn build(out: &mut Out, lay: &Layout, v: &LobbyValues, z: f64) -> Result<LiftStop> {
+pub fn build(out: &mut Out, lay: &Layout, v: &LobbyValues, z: f64) -> Result<LiftStop> {
     let f = Fins::new()?;
     let z_base = z - v.car_slab;
     let z_top = z + v.lobby_h + v.car_slab;

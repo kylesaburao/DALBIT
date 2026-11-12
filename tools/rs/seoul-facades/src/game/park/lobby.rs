@@ -11,9 +11,12 @@
 //! placed by one rule ([`fit`]): pushed back from the glass front and sideways away from the way the hall opens, as
 //! far as the shell's inside allows, so the clear floor between the hall's mouth and the shell is the most the shell
 //! gives; a lobby that doesn't fit the shell's inside is an error.
+//!
+//! The house lobby itself ([`layout`], [`hall`], [`Frame`], [`Out`]) is shared: the towers' ground level (G3) lays
+//! every other stop's `LiftLobby` with it.
 
-mod hall;
-mod layout;
+pub mod hall;
+pub mod layout;
 pub mod names;
 
 use geom::Vec3;
@@ -94,33 +97,62 @@ pub struct Lobby {
 
 /// A local frame in plan space (`seoul_towers_lift.lift_layout`'s): `u` and `v` horizontal unit directions square to
 /// each other, heights plan z (the study's y).
-pub(super) struct Frame {
+pub struct Frame {
     /// The local origin (plan; its z unused).
-    origin: Vec3,
+    pub origin: Vec3,
     /// The plan direction of `u`.
-    u: Vec3,
+    pub u: Vec3,
     /// The plan direction of `v`.
-    v: Vec3,
+    pub v: Vec3,
 }
 
 impl Frame {
+    /// The hall's frame of a lobby laid out by `lay` (`lift_layout`'s, about the lobby's middle): `u` along plan x to
+    /// the `side` (+1 or -1) the hall opens to, `v` plan y, the lobby's footprint (`ub` to `um` by `vb0` to `vb1`)
+    /// centred on the plan point `centre`.
+    pub fn hall(lay: &layout::Layout, side: f64, centre: Vec3) -> Self {
+        let (u, v) = (Vec3::X * side, Vec3::Y);
+        let mid = [(lay.um + lay.ub) / 2.0, (lay.vb1 + lay.vb0) / 2.0];
+        Self {
+            origin: centre - u * mid[0] - v * mid[1],
+            u,
+            v,
+        }
+    }
+
     /// The plan point at (`u`, `v`) and height `z`.
-    fn at(&self, u: f64, v: f64, z: f64) -> Vec3 {
+    pub fn at(&self, u: f64, v: f64, z: f64) -> Vec3 {
         let p = self.origin + self.u * u + self.v * v;
         Vec3::new(p.x, p.y, z)
     }
 }
 
-/// A row-writing context: the frame the rows are laid in, the rows so far and their lights.
-pub(super) struct Out {
-    frame: Frame,
-    rows: Vec<GameRow>,
-    lights: Vec<crate::game::GameLight>,
+/// A row-writing context: the frame the rows are laid in, the rows so far and their lights, and the source the rows
+/// take (each row its own call).
+pub struct Out {
+    /// The frame.
+    pub frame: Frame,
+    /// The rows.
+    pub rows: Vec<GameRow>,
+    /// Their lights (`part` indexes `rows`).
+    pub lights: Vec<crate::game::GameLight>,
+    /// The rows' source: its builder, helper and site; each row's call is its index.
+    pub source: PieceTag,
 }
 
 impl Out {
+    /// An empty context laying rows in `frame`, sourced from `source`.
+    pub fn new(frame: Frame, source: PieceTag) -> Self {
+        Self {
+            frame,
+            rows: Vec::new(),
+            lights: Vec::new(),
+            source,
+        }
+    }
+
     /// Adds the frame's box over `u`, `v` and heights `z` as a row with `finish`, `flags` and `name`; returns its index.
-    pub(super) fn add(
+    pub fn add(
         &mut self,
         u: [f64; 2],
         v: [f64; 2],
@@ -134,7 +166,11 @@ impl Out {
         // The part's axes: u along the frame's, v along or against its v, so that u x v is up.
         let along = if f.u.cross(f.v).dot(Vec3::Z) < 0.0 { -f.v } else { f.v };
         let size = [u[1] - u[0], v[1] - v[0], z[1] - z[0]];
-        let part = row(centre, f.u, along, size, finish, tag(site::CORE, self.rows.len()));
+        let tag = PieceTag {
+            call: u32::try_from(self.rows.len()).unwrap_or(u32::MAX),
+            ..self.source
+        };
+        let part = row(centre, f.u, along, size, finish, tag);
         self.rows.push(GameRow { part, flags, name });
         self.rows.len() - 1
     }
@@ -181,11 +217,7 @@ pub fn lobby(place: &Placement, boxes: &[ParkBox], v: &LobbyValues) -> Result<Op
     };
     let lay = layout::Layout::new(v);
     let hall_frame = fit(&shell, &shell_frame, &lay, v)?;
-    let mut out = Out {
-        frame: shell_frame,
-        rows: Vec::new(),
-        lights: Vec::new(),
-    };
+    let mut out = Out::new(shell_frame, tag(site::CORE, 0));
     shell.build(&mut out, v)?;
     let shell_rows = out.rows.len();
     out.frame = hall_frame;
@@ -206,7 +238,6 @@ fn fit(shell: &Shell, sf: &Frame, lay: &layout::Layout, v: &LobbyValues) -> Resu
     let side = if sf.u.x >= 0.0 { 1.0 } else { -1.0 };
     let (hu, hv) = (Vec3::X * side, Vec3::Y);
     let half = [(lay.um - lay.ub) / 2.0, (lay.vb1 - lay.vb0) / 2.0];
-    let mid = [(lay.um + lay.ub) / 2.0, (lay.vb1 + lay.vb0) / 2.0];
     let t = v.core_wall;
     // In the shell's frame: the footprint's half reach along each axis, and the room the inside leaves it.
     let reach = |a: Vec3| half[0] * hu.dot(a).abs() + half[1] * hv.dot(a).abs();
@@ -227,12 +258,7 @@ fn fit(shell: &Shell, sf: &Frame, lay: &layout::Layout, v: &LobbyValues) -> Resu
         (shell.u[0] + shell.u[1]) / 2.0 - room[0].max(0.0),
         (shell.v[0] + shell.v[1]) / 2.0 + sideways * room[1].max(0.0),
     ];
-    let at = sf.at(centre[0], centre[1], shell.y[0]);
-    Ok(Frame {
-        origin: at - hu * mid[0] - hv * mid[1],
-        u: hu,
-        v: hv,
-    })
+    Ok(Frame::hall(lay, side, sf.at(centre[0], centre[1], shell.y[0])))
 }
 
 /// The core shell in local terms: the block's extent, and the door under the glass front.

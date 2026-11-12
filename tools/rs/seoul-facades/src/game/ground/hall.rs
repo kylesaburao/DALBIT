@@ -1,240 +1,181 @@
-//! The lobby hall (the plan's section 8 items 1 and 7): inside block 0's glass, its floor's top at the street, its
-//! ceiling under the collar's slab at 88 (today's oak slab, as deep as today's), and today's core and lift hall,
-//! fit-out and below-street heads re-laid at their places in the taller hall ([`today::relay`]). The floor is open over
-//! the heads' stair and service shaft (Below lands them in the hall under `Lobby.Heads`) and round the lift shafts.
-//!
-//! The primary route (README section 4's 12-stud width) from the street entrance to the lift hall's mouth is reserved
-//! before the fit-out is laid ([`route`]): a fit-out group (today's rows that touch each other, a planter's pot, soil
-//! and tree or a seating group) that meets it is left out whole and listed ([`super::Ground::cleared`]).
+//! The lobby hall (the plan's section 8 items 1 and 7), fresh and minimal: inside block 0's glass a floor at the street
+//! (open over the below-street heads and round the lift shafts), under the collar's slab, which is its ceiling; the core
+//! bank's `LiftLobby` (the house lift lobby, [`super::stops::lay_lobby`]); and the heads Below lands in the hall,
+//! under `Lobby.Heads` at today's places ([`super::places`]): a guard round the stair's opening but over the edge it
+//! arrives at, and the service lift's shaft walled to the slab but for its door.
 
 use geom::{Vec2, Vec3};
-use seoul_core::finishes::{FinishKey, FinishSource};
-use seoul_core::rows::Shape;
 
-use super::band::{Entrance, PIER_HALF, collar_site, quad};
+use super::band::{Entrance, PROUD, collar_site};
 use super::check::STEP;
-use super::geo::{self, meets, offset_pts, plan2, slab, subtract};
-use super::stops::Template;
-use super::today::{
-    self, Extra, Sub, TODAY_CEILING, TODAY_CEILING_FINISH, TODAY_CEILING_TOP, TODAY_FLOOR_FINISH, TODAY_FLOOR_T,
-    TodayRow,
-};
-use super::{Acc, Ctx, M_CORE, M_FITOUT, M_HEADS, M_LIFT, M_LOBBY, M_SHELL, SOLID, Walk};
+use super::geo::{self, slab, subtract, upright};
+use super::places::Places;
+use super::stops::{self, LOBBY, Stop};
+use super::{Acc, Ctx, M_HEADS, M_LIFT, M_LOBBY, M_SHELL, SOLID, Walk};
 use crate::Result;
-use crate::lower::limits::PANEL_DEPTH;
-use crate::lower::row::PartRow;
-use crate::names::{ElementId, ElementKind, Helper};
-use crate::study::PieceTag;
+use crate::lower::limits::EPS;
+use crate::names::{ElementKind, Helper, Mat};
 use crate::study::poly::fpt;
 
-/// The collar's slab's foot (html line 456): the hall's ceiling stands under it.
-const SLAB_FOOT: f64 = 88.0;
-/// Block 0's recess, the junction bay's set-back (html lines 527, 644 and 801).
-const REC: f64 = 18.0;
-/// The hall's element (`towers.<tower>.lobby.1.<f>.0`; `lobby.0` is SKY GATE's park lobby, L5's).
+/// The collar's slab's foot (html line 456): the hall's head, the slab its ceiling.
+pub(crate) const SLAB_FOOT: f64 = 88.0;
+/// The hall's element (`towers.<tower>.lobby.1.<f>.0`; `lobby.0` is SKY GATE's park lobby, L5's): the shell, the lift
+/// hall and the heads by face.
 pub(crate) const B_HALL: u32 = 1;
-/// The hall's parts by element face index: the shell, then each of today's sub-models.
 const F_SHELL: u32 = 0;
+const F_LIFT: u32 = 2;
+const F_HEADS: u32 = 4;
+/// The study's balustrade (html lines 821 and 823): the glass's centre over the terrace's slab, its height and depth;
+/// the rail's centre, height and depth; the deck's top over the slab. The heads' guard stands on the hall's floor.
+const GUARD_Y: f64 = 5.0;
+const GUARD_H: f64 = 5.6;
+const GUARD_T: f64 = 0.5;
+const RAIL_Y: f64 = 8.0;
+const RAIL_H: f64 = 0.7;
+const RAIL_T: f64 = 1.0;
+const DECK_TOP: f64 = 2.6;
 /// The walks into the hall.
-const WALK_CORE: &str = "the street entrance through the portal to the lift hall's mouth (the primary route)";
+const WALK_CORE: &str = "the street through the entrance's cut to the lift hall's mouth (the primary route)";
 const WALK_LIFT: &str = "the lift hall's mouth to the lift";
 /// The clearance standard's widths (README section 4): a primary route and an aisle.
 pub(crate) const PRIMARY: f64 = 12.0;
 pub(crate) const AISLE: f64 = 6.0;
+/// Half: a middle.
+const HALF: f64 = 2.0;
+
 /// A clear width's reserve: the width and the walk check's grid step each side, so the flood's grid finds the width at
 /// any turn of the tower.
 pub(crate) fn reserve(width: f64) -> f64 {
     width + 2.0 * STEP
 }
-/// Half: a middle.
-const HALF: f64 = 2.0;
 
-/// The face index and model of a sub-model.
-fn sub(s: Sub) -> (u32, &'static str) {
-    match s {
-        Sub::Core => (1, M_CORE),
-        Sub::LiftLobby => (2, M_LIFT),
-        Sub::Fitout => (3, M_FITOUT),
-        Sub::Heads => (4, M_HEADS),
+/// The parts of the segment `a` to `b` off the segment `gap` when `gap` lies along it.
+fn less(a: Vec2, b: Vec2, gap: [Vec2; 2]) -> Vec<[Vec2; 2]> {
+    let d = b - a;
+    let len2 = d.dot(d);
+    let on = |p: Vec2| d.cross(p - a).abs() <= EPS * len2.sqrt();
+    if len2 <= 0.0 || !on(gap[0]) || !on(gap[1]) {
+        return vec![[a, b]];
     }
+    let t = |p: Vec2| ((p - a).dot(d) / len2).clamp(0.0, 1.0);
+    let (t0, t1) = (t(gap[0]).min(t(gap[1])), t(gap[0]).max(t(gap[1])));
+    [[0.0, t0], [t1, 1.0]]
+        .into_iter()
+        .filter(|s| s[1] - s[0] > EPS)
+        .map(|s| [a + d * s[0], a + d * s[1]])
+        .collect()
 }
 
-/// A palette finish (`P:<entry>`).
-pub(crate) fn palette(entry: &str) -> FinishKey {
-    FinishKey {
-        source: FinishSource::Palette(entry.to_owned()),
-        tone: None,
-    }
+/// An upright wall from `a` to `b` (plan), `t` thick on its left (inside a counter-clockwise outline), from `z0` to
+/// `z1`.
+fn wall(a: Vec2, b: Vec2, t: f64, z: [f64; 2]) -> Option<crate::lower::solid::Solid> {
+    let dir = (b - a).normalise().ok()?;
+    let mid = (a + b) * (1.0 / HALF) + dir.perp() * (t / HALF);
+    Some(upright(
+        mid.at_z((z[0] + z[1]) / HALF),
+        dir,
+        [(b - a).length(), t, z[1] - z[0]],
+    ))
 }
 
-/// The top of the lift hall's ceiling in today's rows (the lift hall's head).
-pub(crate) fn lift_head(rows: &[TodayRow]) -> f64 {
-    rows.iter()
-        .filter(|r| r.name == Some(today::PartName::LobbyCeiling))
-        .map(|r| r.span()[1])
-        .fold(0.0, f64::max)
-}
-
-/// Adds one of today's rows to `id` with `tag`; its light to the element's lights, a sign or zone as an extra.
-pub(crate) fn put(acc: &mut Acc, id: ElementId, row: &TodayRow, tag: PieceTag) {
-    let part = PartRow {
-        shape: Shape::Box,
-        centre: Vec3::new(row.centre[0], row.centre[1], row.centre[2]),
-        size: Vec3::new(row.size[0], row.size[1], row.size[2]),
-        angles: row.angles,
-        finish: row.finish.clone(),
-        tag,
-    };
-    let at = acc.push(id, part, row.flags, row.name.map(today::PartName::as_str));
-    match &row.extra {
-        Extra::None => {}
-        Extra::Light(light) => {
-            let mut light = light.clone();
-            light.part = at;
-            light.at = Vec3::new(row.centre[0], row.centre[1], row.centre[2]);
-            acc.g.out.lights.entry(id).or_default().push(light);
-        }
-        extra @ (Extra::Interior(_) | Extra::Sign { .. }) => acc.g.extras.push((id, at, extra.clone())),
-    }
-}
-
-/// The plan rectangle round today's lift lobby rows under the floor's top (the shafts and the lift wall's feet).
-fn shafts(rows: &[TodayRow]) -> Vec<Vec2> {
-    let pts: Vec<Vec2> = rows
-        .iter()
-        .filter(|r| r.sub == Sub::LiftLobby && r.span()[0] < 0.0)
-        .flat_map(TodayRow::footprint)
-        .collect();
-    let lo = pts.iter().fold(Vec2::new(f64::INFINITY, f64::INFINITY), |a, p| {
-        Vec2::new(a.x.min(p.x), a.y.min(p.y))
-    });
-    let hi = pts
-        .iter()
-        .fold(Vec2::new(f64::NEG_INFINITY, f64::NEG_INFINITY), |a, p| {
-            Vec2::new(a.x.max(p.x), a.y.max(p.y))
-        });
-    vec![lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)]
-}
-
-/// The hall's floor and ceiling: the floor block 0's outline less the heads' openings and the lift shafts; the ceiling
-/// the outline inside the glass's panels, less the junction bay's set-back.
-fn shell(ctx: &Ctx, acc: &mut Acc, ceiling: f64) -> Result<()> {
+/// The heads: the stair's guard round its opening (outside it, on the floor) but over its arrival edge, and the shaft's
+/// walls inside its outline from under the floor to the slab, the door's span open to the lift door's head.
+fn heads(ctx: &Ctx, acc: &mut Acc, h: &Places, floor_t: f64) -> Result<()> {
     let site = collar_site(ctx.tower);
-    let id = ctx.id(ElementKind::Lobby, B_HALL, F_SHELL);
-    acc.model(id, &[M_LOBBY, M_SHELL]);
-    let holes = [
-        geo::ccw(ctx.today.stair_open.clone()),
-        geo::ccw(ctx.today.shaft.clone()),
-        shafts(&ctx.today.rows),
-    ];
-    acc.g.ways.push(holes[0].clone());
-    let mut floor = vec![geo::ccw(ctx.outline())];
-    for h in &holes {
-        floor = floor.iter().flat_map(|p| subtract(p, h)).collect();
-    }
-    let (stone, oak) = (palette(TODAY_FLOOR_FINISH), palette(TODAY_CEILING_FINISH));
-    for p in floor {
-        let tag = acc.tag(Helper::Collar, site);
-        for row in slab(&p, -TODAY_FLOOR_T, 0.0, &stone, tag)? {
-            acc.push(id, row, SOLID, None);
-        }
-    }
-    let inner: Vec<Vec2> = offset_pts(&ctx.poly, -PANEL_DEPTH)
-        .iter()
-        .map(|p| plan2(ctx.place, *p))
-        .collect();
-    let f = ctx.edges[ctx.bay.i];
-    let b = ctx.bay;
-    let setback = quad(
-        ctx,
-        &f,
-        [b.r0 - PIER_HALF, b.r1 + PIER_HALF],
-        [-(REC + PANEL_DEPTH), 0.0],
-    );
-    for p in subtract(&geo::ccw(inner), &setback) {
-        let tag = acc.tag(Helper::Collar, site);
-        for row in slab(&p, ceiling, SLAB_FOOT, &oak, tag)? {
-            acc.push(id, row, SOLID, None);
-        }
-    }
-    Ok(())
-}
-
-/// The primary route's reserve: from the entrance's opening in the glass to the stand before the lift hall's mouth,
-/// [`reserve`]`(PRIMARY)` wide.
-fn route(from: Vec2, to: Vec2) -> Vec<Vec2> {
-    let Ok(d) = (to - from).normalise() else {
-        return Vec::new();
-    };
-    let h = d.perp() * (reserve(PRIMARY) / HALF);
-    let (a, b) = (from - d * (reserve(PRIMARY) / HALF), to + d * (reserve(PRIMARY) / HALF));
-    geo::ccw(vec![a - h, b - h, b + h, a + h])
-}
-
-/// Today's fit-out rows in groups: rows whose footprints touch are one group.
-fn groups(rows: &[&TodayRow]) -> Vec<usize> {
-    let feet: Vec<Vec<Vec2>> = rows.iter().map(|r| geo::ccw(r.footprint().to_vec())).collect();
-    let mut group: Vec<usize> = (0..rows.len()).collect();
-    let root = |g: &Vec<usize>, mut k: usize| {
-        while g[k] != k {
-            k = g[k];
-        }
-        k
-    };
-    for i in 0..rows.len() {
-        for j in i + 1..rows.len() {
-            if meets(&feet[i], &feet[j]) {
-                let (a, b) = (root(&group, i), root(&group, j));
-                group[a.max(b)] = a.min(b);
+    let id = ctx.id(ElementKind::Lobby, B_HALL, F_HEADS);
+    acc.model(id, &[M_LOBBY, M_HEADS]);
+    let (glass, rail, stone) = (ctx.finish(Mat::Bglass), ctx.finish(Mat::Rail), ctx.finish(Mat::Stone));
+    let stair = geo::ccw(h.stair.clone());
+    let glass_h = GUARD_Y + GUARD_H / HALF - DECK_TOP;
+    for i in 0..stair.len() {
+        // Clockwise round the opening, so each guard stands on the floor's side of its edge.
+        let (a, b) = (stair[(i + 1) % stair.len()], stair[i]);
+        for [p, q] in less(a, b, h.arrival) {
+            for (t, z, fin) in [
+                (GUARD_T, [0.0, glass_h], &glass),
+                (
+                    RAIL_T,
+                    [RAIL_Y - DECK_TOP - RAIL_H / HALF, RAIL_Y - DECK_TOP + RAIL_H / HALF],
+                    &rail,
+                ),
+            ] {
+                if let Some(s) = wall(p, q, t, z) {
+                    let tag = acc.tag(Helper::Collar, site);
+                    acc.push(id, geo::row(&s, fin, tag)?, SOLID, None);
+                }
             }
         }
     }
-    (0..rows.len()).map(|k| root(&group, k)).collect()
+    let shaft = geo::ccw(h.shaft.clone());
+    for i in 0..shaft.len() {
+        let (a, b) = (shaft[i], shaft[(i + 1) % shaft.len()]);
+        let walls = less(a, b, h.door);
+        let door = walls.len() > 1 || walls.first().is_some_and(|w| w != &[a, b]);
+        for [p, q] in walls {
+            if let Some(s) = wall(p, q, h.wall_t, [-floor_t, SLAB_FOOT]) {
+                let tag = acc.tag(Helper::Collar, site);
+                acc.push(id, geo::row(&s, &stone, tag)?, SOLID, None);
+            }
+        }
+        let head = || wall(h.door[0], h.door[1], h.wall_t, [ctx.lobby.lift_door_h, SLAB_FOOT]);
+        if let Some(s) = head().filter(|_| door) {
+            let tag = acc.tag(Helper::Collar, site);
+            acc.push(id, geo::row(&s, &stone, tag)?, SOLID, None);
+        }
+    }
+    acc.g.ways.push(stair);
+    acc.g.ways.push(shaft);
+    Ok(())
 }
 
-/// Builds the hall: its shell, today's rows re-laid (the fit-out groups that meet the primary route left out), and the
+/// Builds the hall: the core bank's lobby at `core` and its lift row, the heads `h`, the floor round them, and the
 /// walks in from the street.
-pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, tpl: &Template) -> Result<()> {
-    let ceiling = SLAB_FOOT - (TODAY_CEILING_TOP - TODAY_CEILING);
-    shell(ctx, acc, ceiling)?;
+pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, core: (f64, Vec2), h: &Places) -> Result<()> {
     let site = collar_site(ctx.tower);
-    let head = lift_head(&ctx.today.rows);
-    let f = ctx.edges[ent.edge];
-    let door = geo::plan(ctx.place, fpt(&f, ent.uc, 0.0), 0.0);
-    let stand = tpl.mouth + Vec2::new(tpl.inward * PRIMARY / HALF, 0.0);
-    let reserved = route(door.plan(), stand);
-    let fitout: Vec<&TodayRow> = ctx.today.rows.iter().filter(|r| r.sub == Sub::Fitout).collect();
-    let group = groups(&fitout);
-    let blocked: Vec<usize> = (0..fitout.len())
-        .filter(|&k| meets(&geo::ccw(fitout[k].footprint().to_vec()), &reserved))
-        .map(|k| group[k])
-        .collect();
-    for (k, row) in fitout.iter().enumerate() {
-        if blocked.contains(&group[k]) {
-            acc.g.cleared.push((*row).clone());
-        }
+    let floor_t = ctx.lobby.car_slab;
+    let lift = ctx.id(ElementKind::Lobby, B_HALL, F_LIFT);
+    acc.model(lift, &[M_LOBBY, M_LIFT]);
+    let laid = stops::lay_lobby(ctx, acc, lift, stops::frame(ctx, core.0, core.1), 0.0, (site, false))?;
+    let stop = Stop {
+        floor: LOBBY,
+        wall: None,
+        model: M_LOBBY,
+        storey: None,
+    };
+    acc.g.lifts.push(stops::row(ctx, stop, &laid));
+    heads(ctx, acc, h, floor_t)?;
+    let id = ctx.id(ElementKind::Lobby, B_HALL, F_SHELL);
+    acc.model(id, &[M_LOBBY, M_SHELL]);
+    let holes = [
+        geo::ccw(h.stair.clone()),
+        geo::ccw(h.shaft.clone()),
+        stops::under(acc, lift, 0.0),
+    ];
+    let mut floor = vec![geo::ccw(ctx.outline())];
+    for hole in holes.iter().filter(|p| p.len() >= 3) {
+        floor = floor.iter().flat_map(|p| subtract(p, hole)).collect();
     }
-    for row in &ctx.today.rows {
-        if acc.g.cleared.contains(row) {
-            continue;
-        }
-        let (fi, model) = sub(row.sub);
-        let id = ctx.id(ElementKind::Lobby, B_HALL, fi);
-        acc.model(id, &[M_LOBBY, model]);
+    let pave = ctx.finish(Mat::Pave);
+    for p in floor {
         let tag = acc.tag(Helper::Collar, site);
-        put(acc, id, &today::relay(row.clone(), head, ceiling), tag);
+        for row in slab(&p, -floor_t, 0.0, &pave, tag)? {
+            acc.push(id, row, SOLID, None);
+        }
     }
+    let f = ctx.edges[ent.edge];
+    let street = geo::plan(ctx.place, fpt(&f, ent.uc, PROUD + reserve(PRIMARY) / HALF), 0.0);
+    let stand = laid.mouth() + laid.out() * (PRIMARY / HALF);
     acc.g.walks.push(Walk {
         name: WALK_CORE,
-        from: ent.court,
+        from: street,
         to: stand.at_z(0.0),
         width: PRIMARY,
     });
-    let tp = ctx.today.lift.teleport;
+    let tp = laid.stop.teleport;
     acc.g.walks.push(Walk {
         name: WALK_LIFT,
         from: stand.at_z(0.0),
-        to: Vec3::new(tp[0], tp[1], tp[2]),
+        to: Vec3::new(tp.x, tp.y, 0.0),
         width: AISLE,
     });
     Ok(())
