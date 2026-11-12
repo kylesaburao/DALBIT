@@ -1,14 +1,14 @@
-//! `towers.interface-parity` (the plan's section 9): the interface band's rows equal today's Python Towers rows of
-//! those classes, read at run time from the committed Towers pages (`studio/context/SeoulPlanTowers*.luau` through
+//! `towers.interface-parity` (the plan's section 9) for the law-built classes ([`LAW`]; the copied ones are
+//! `interface_copied`'s): the interface band's rows equal today's Python Towers rows of those classes, read at run time from the committed Towers pages (`studio/context/SeoulPlanTowers*.luau` through
 //! `seoul_core::decode::read_section`), so a regenerated page (b2's towerfix2) is checked as it stands, never a frozen
 //! copy. The band is built from the repo's own forms, joints and stone specs (`interface_support`).
 //!
-//! The manifest is [`Class`]: a page row is of a class when its Meta component is the class's name and its Meta
+//! The manifest is [`LAW`]: a page row is of a class when its Meta component is the class's name and its Meta
 //! placement's first part is the tower's key; a `cap_stone` row is a pilaster's cap only where it stands on one of the
 //! tower's page pilasters (its plan box the pilaster's, its foot the pilaster's top, within `Kit.Detail.JOINT_TOL`).
-//! Per tower and built class the counts are equal and the rows match one to one: shape and finish exact, none decor (both collide), the
-//! plan corners and the foot and top within `Kit.Detail.JOINT_TOL`. Each class in [`UNPORTED`] builds no rows; its
-//! page counts are printed (`cargo test -p seoul-facades --test interface_parity -- --nocapture`).
+//! Per tower and class the counts are equal and the rows match one to one: shape and finish exact, none decor (both
+//! collide), the plan corners and the foot and top within `Kit.Detail.JOINT_TOL` (`cargo test -p seoul-facades --test
+//! interface_parity -- --nocapture` prints the counts).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod interface_support;
@@ -22,7 +22,7 @@ use seoul_core::rows::names::FLAG_DECOR;
 use seoul_core::rows::{Part, Shape};
 use seoul_facades::game::GameRow;
 use seoul_facades::ground::interface::plumb::PlumbBox;
-use seoul_facades::ground::interface::{Class, Inputs, InterfaceKit, UNPORTED, interface};
+use seoul_facades::ground::interface::{Class, Inputs, InterfaceKit, LAW, interface};
 use seoul_towers::towers::ALL;
 
 /// The folder of the committed pages.
@@ -105,7 +105,6 @@ fn the_band_equals_todays_rows_of_its_classes() {
             })
             .collect()
     };
-    let mut unported = Vec::new();
     for t in ALL {
         let inputs = Inputs {
             frames: &built.cx.frame,
@@ -117,7 +116,7 @@ fn the_band_equals_todays_rows_of_its_classes() {
         };
         let out = interface(t, &inputs).unwrap();
         let pilasters: Vec<PlumbBox> = of_class(t, Class::Pilaster).into_iter().map(page_box).collect();
-        for class in Class::ALL.iter().copied() {
+        for class in LAW {
             let mut want: Vec<&Part> = of_class(t, class);
             if class == Class::PilasterCap {
                 want.retain(|p| {
@@ -136,11 +135,6 @@ fn the_band_equals_todays_rows_of_its_classes() {
                 });
             }
             let got: &[GameRow] = out.rows.rows.get(&class.element(t)).map_or(&[], Vec::as_slice);
-            if UNPORTED.contains(&class) {
-                assert!(got.is_empty(), "{t:?} {class}: built though listed unported");
-                unported.push(format!("{} {class}: {} page rows, not built", t.key(), want.len()));
-                continue;
-            }
             assert_eq!(got.len(), want.len(), "{t:?} {class}: built rows against page rows");
             let mut free: Vec<&Part> = want;
             for row in got {
@@ -165,8 +159,5 @@ fn the_band_equals_todays_rows_of_its_classes() {
             println!("{} {class}: {} rows match", t.key(), got.len());
         }
         assert!(!out.band.is_empty(), "{t:?}: no keep-out solids");
-    }
-    for line in unported {
-        println!("{line}");
     }
 }

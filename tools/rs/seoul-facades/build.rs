@@ -1,15 +1,23 @@
 //! Hashes the sources whose code shapes the facades into `CODE_HASH`, their code fingerprint: this crate's `src` and that
 //! of every path dependency in its `[dependencies]` closure (`cache::code_closure_of`, read from the manifests), the
-//! data files cut from the study (`data/`, which the port embeds), and the workspace's `Cargo.lock`. Cargo reruns it
-//! when any of those folders, files, the closure's manifests or the lock changes.
+//! data files cut from the study and the interface band's copied rows (`data/`, which the crate embeds), and the
+//! workspace's `Cargo.lock`. Cargo reruns it when any of those folders, files, the closure's manifests or the lock
+//! changes.
 
 use std::error::Error;
 use std::path::PathBuf;
 
 /// The environment variable the crate reads with `env!`.
 const CODE_HASH_VAR: &str = "CODE_HASH";
-/// The data files cut from the study (relative to the crate's folder), each hashed under its path.
-const DATA_FILES: [&str; 4] = ["data/park.json", "data/ceil.rle", "data/site.json", "data/spec.sha256"];
+/// The data files cut from the study, and the interface band's rows copied from today's Towers page (relative to the
+/// crate's folder), each hashed under its path.
+const DATA_FILES: [&str; 5] = [
+    "data/park.json",
+    "data/ceil.rle",
+    "data/site.json",
+    "data/spec.sha256",
+    "data/interface_rows.json",
+];
 
 fn main() -> Result<(), Box<dyn Error>> {
     // Read when the script runs, not baked in when it compiles: a shared target dir reuses the compiled script for

@@ -1,21 +1,25 @@
 //! The drum-side interface band (G2; the plan's section 8 item 4, section 9's `interface-band` keep-out and
 //! `towers.interface-parity`): where each tower meets the stadium drum, today's landing geometry stays, so the Python
-//! Roof, Stadium and Production land on it without regenerating. It is ported from today's Python Towers rows of those
-//! classes ([`Class`], each its Python Meta component), with row parity, and built from the tower's stone spec, its
-//! placed form, its joint record and Kit, never from copied rows.
+//! Roof, Stadium and Production land on it without regenerating. Its rows are today's Python Towers rows of those
+//! classes ([`Class`]), in two kinds:
+//! - [`LAW`]: built from the tower's stone spec, its placed form, its joint record and Kit, with row parity to today's
+//!   rows (`tests/interface_parity.rs`): [`pilaster`] (GUST's and SKY GATE's pilasters and caps) and [`neck`] (the
+//!   passage's opening and the neck's glass end walls);
+//! - [`COPIED`]: the landing pieces copied verbatim from today's page (brief 64 item 27, "Copy landing pieces"), from
+//!   [`copied`]'s data file: the neck's roof, SKY GATE's shoes, bearer and bearer beam, the roof seats and the tie shoes'
+//!   stone (the rows the Roof's and the forks' tie plates land on), NEEDLE's seat patch and its fin stub. No other row
+//!   of today's towers goes into an element.
 //!
 //! [`interface`] gives the band's rows, one element per class (`towers.<Tower>.interface.<b>.0.0`, `b` the class's
 //! place in [`Class::ALL`]), and its keep-out solids for `keep::Inputs::interface_band`: every row's volume and the
-//! passage's opening from the street to the drum's top, so the study's collar and facade pieces stop at the band.
-//!
-//! Built: [`pilaster`] (GUST's and SKY GATE's pilasters and caps) and [`neck`] (the passage's opening and the neck's
-//! glass end walls). [`UNPORTED`] lists the classes not built yet. The joint block (27.67 to 67) is the Stadium's rows
-//! (`seoul_stadium_joint_block.build`, the Stadium page), not the Towers': the band reserves its volume through the
-//! passage's opening and builds no rows for it.
+//! passage's opening from the street to the drum's top, so the study's collar and facade pieces stop at the band. The
+//! joint block (27.67 to 67) is the Stadium's rows (`seoul_stadium_joint_block.build`, the Stadium page), not the
+//! Towers': the band reserves its volume through the passage's opening and builds no rows for it.
 //!
 //! Each row stands for the study's `collar` call (the band replaces the collar's pieces in the drum sector), its tag the
 //! tower's builder, [`Helper::Collar`] at the `collar` function's line, numbered across the tower.
 
+pub mod copied;
 pub mod error;
 pub mod neck;
 pub mod pilaster;
@@ -37,6 +41,7 @@ use seoul_towers::spec::values::{SpecValues, TowerValues};
 pub use error::{InterfaceError, Result};
 
 use crate::game::{GameOut, GameRow, RowFlags};
+use crate::lower::row::PartRow;
 use crate::names::{Builder, ElementId, ElementKind, Helper, StudyFn, StudyTower, named_enum};
 use crate::study::PieceTag;
 use pilaster::Push;
@@ -54,7 +59,8 @@ pub const FIN_FINISH: &str = "K:SeoulTowers.TowerFin";
 pub const GLASS_FINISH: &str = "P:Glass";
 
 named_enum! {
-    /// A class of the band's rows, named by today's Python Meta component (the parity test's manifest).
+    /// A class of the band's rows: a class of one Python Meta component is named by it; the landing classes that have
+    /// none are named for what lands on them (the extractor's selection, `tests/interface_copied.rs`).
     pub enum Class {
         /// A housed column's pilaster (`seoul_towerkit_fin.COMPONENT_PILASTER`).
         Pilaster => COMPONENT_PILASTER,
@@ -70,11 +76,30 @@ named_enum! {
         Bearer => BEARER_ROLE,
         /// SKY GATE's tip bearer's beam (`seoul_towers_roof_brace.BEARER_BEAM_ROLE`).
         BearerBeam => BEARER_BEAM_ROLE,
+        /// NEEDLE's drum-side fin stub: the whole fin a tie plate lands on.
+        FinStub => "fin_stub",
+        /// NEEDLE's seat patch: the stone its roof spine's end plate lands on (b3's post-trim build).
+        SeatPatch => "seat_patch",
+        /// The stone a fork tie's end plate lands on.
+        TieShoe => "tie_shoe",
+        /// The stone a roof piece lands on (its tower edge, spine end plates, fin curbs and edge end plates).
+        RoofSeat => "roof_seat",
     }
 }
 
-/// The classes [`interface`] doesn't build yet (the hand-back's open items).
-pub const UNPORTED: [Class; 4] = [Class::NeckRoof, Class::Shoe, Class::Bearer, Class::BearerBeam];
+/// The classes built from the laws (`tests/interface_parity.rs`).
+pub const LAW: [Class; 3] = [Class::Pilaster, Class::PilasterCap, Class::NeckGlass];
+/// The classes copied verbatim from today's page ([`copied`]).
+pub const COPIED: [Class; 8] = [
+    Class::NeckRoof,
+    Class::Shoe,
+    Class::Bearer,
+    Class::BearerBeam,
+    Class::FinStub,
+    Class::SeatPatch,
+    Class::TieShoe,
+    Class::RoofSeat,
+];
 
 impl Class {
     /// Its element in `tower`: `towers.<Tower>.interface.<b>.0.0`, `b` its place in [`Class::ALL`].
@@ -130,7 +155,7 @@ pub struct InterfaceOut {
     pub band: Vec<Solid>,
 }
 
-/// Every row of the band collides (none is decor in the Python: no `d` flag); locking is not a flag (`RowFlags`).
+/// Every law-built row collides (none is decor in the Python: no `d` flag); locking is not a flag (`RowFlags`).
 const SOLID: RowFlags = RowFlags {
     collide: true,
     seat: false,
@@ -164,6 +189,13 @@ pub fn interface(t: TowerKey, inputs: &Inputs<'_>) -> Result<InterfaceOut> {
         out.push(Class::NeckGlass, w, &glass)?;
     }
     out.band.push(neck.passage.solid()?);
+    for row in copied::copied()?.rows.iter().filter(|r| r.tower == tower) {
+        let class = Class::from_key(&row.class)
+            .filter(|c| COPIED.contains(c))
+            .ok_or_else(|| InterfaceError::input(tower, "a copied row's class", row.class.clone()))?;
+        let tag = out.tag();
+        out.add(class, row.row(tag)?, row.row_flags(), row.solid()?);
+    }
     Ok(InterfaceOut {
         rows: out.rows,
         band: out.band,
@@ -192,9 +224,8 @@ impl Rows {
         }
     }
 
-    /// Adds `b`'s row in `finish` to `class`'s element, and its volume to the band.
-    fn push(&mut self, class: Class, b: &PlumbBox, finish: &FinishKey) -> Result<()> {
-        let rows = self.rows.rows.entry(class.element(self.tower)).or_default();
+    /// The next row's tag.
+    fn tag(&mut self) -> PieceTag {
         let tag = PieceTag {
             builder: builder_of(self.tower),
             helper: Helper::Collar,
@@ -202,12 +233,25 @@ impl Rows {
             call: self.call,
         };
         self.call += 1;
+        tag
+    }
+
+    /// Adds `part` with `flags` to `class`'s element, and `solid` to the band.
+    fn add(&mut self, class: Class, part: PartRow, flags: RowFlags, solid: Solid) {
+        let rows = self.rows.rows.entry(class.element(self.tower)).or_default();
         rows.push(GameRow {
-            part: b.row(finish, tag),
-            flags: SOLID,
+            part,
+            flags,
             name: None,
         });
-        self.band.push(b.solid()?);
+        self.band.push(solid);
+    }
+
+    /// Adds `b`'s row in `finish` to `class`'s element, and its volume to the band.
+    fn push(&mut self, class: Class, b: &PlumbBox, finish: &FinishKey) -> Result<()> {
+        let tag = self.tag();
+        let solid = b.solid()?;
+        self.add(class, b.row(finish, tag), SOLID, solid);
         Ok(())
     }
 }
