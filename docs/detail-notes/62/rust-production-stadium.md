@@ -47,7 +47,7 @@ scratchpad files are ephemeral, so the figures this design needs are copied here
 | S4 | **Black-glass transparency** comes from a test-place trial, asked for when the panes exist (the director, 2026-11-11) | ST8, ST14 |
 | S5 | **The lowered rig columns** (intent 9) are on b3's `b3-needle-roof` branches (b1537fc32: `portal_top`, `_lowered_column`, `_lowered_beam`, `_floor`; d33ad47a9: column 003's `Cap`), not main: PR2 holds on that landing and takes its oracle from it (the director, 2026-11-11) | PR2 |
 | S6 | `production.spines-outside-towers` belongs with b6's Towers checks (seoul-facades); the Towers' `bearer` is built on uncut stone so forks and tower cuts form no cycle (the director, 2026-11-11; b6 told) | 7, 5 |
-| I5 | The bronze tie's end landings: each plate seats whole on one face within COPLANAR_SET (intent 5; the rule's form is Q4) | ST12 |
+| I5 | The bronze tie's end landings as the Python builds them today: all six runs straight, no re-aims (intent 5; Q4, main e8985333d) | ST12 |
 | I7 | Black glass in every fork cell (z 67 to 110) and behind the louvres (z 30 to 55); a new Palette entry; the doors take the same glass (intent 7) | ST8, ST14, ST4 |
 | I8 | No tower element enters the stadium: the drum wall and the rig clearance are keep-outs reserved by Stadium and Production primaries before any tower element; the roof-seat bearer and shoe and the terrace-band collar eaves are exempt (intent 8) | 4 |
 | R1 | No fin holes; each tower keeps its own visual language (`rust-roof.md` decisions 1 and the standing rule) | wall cap, glass |
@@ -217,16 +217,16 @@ Their outputs reach show bytes, so they keep the Python's method; none places an
 | P2 | `underside_rows` reads every fixture part written before it (`rig.py:845`, `rows.py:98`) | fixtures reserve `ring-mount`; ring lines cut free runs against its tiles |
 | P3 | `strip_runs` breaks at PA carriers (`strips.py:158`) | `pa-carrier` keep-out |
 | P4 | `_riser_across`, `_plate_floor` reach into the compounds module (`risers.py:33-65`) | the candidate rule against `compound-floor` |
-| P5 | rig beam 002's open span stands 1.267 to 1.997 off SKY GATE's skin in plan against BEAM_GAP 2, accepted in Python (the director, 2026-11-11) | BEAM_GAP held by construction: the beam's exposed faces reserve the Roof's `beam-gap` keep-out (`roof.keepoff.SkyGate`, BEAM_GAP 2.0, `seoul_roof_dims.py:101`) before the edge chain and skin are laid, which clear it |
+| P5 | rig beam 002's open span stands 1.267 to 1.997 off SKY GATE's skin in plan against BEAM_GAP 2, accepted in Python (the director, 2026-11-11) | an accepted entry, as in the Python (Q4, main e8985333d): the beam and the roof stay where the Python puts them, the 1.267 carried as accepted |
 | W3 | `seoul_towers_layout.plate` band halving (joint block) | `poly::plate` exact strips (box plus at most 2 right wedges, as Roof C2) |
 | G6 | ring cap `cut_spans`/`kept` against tower stone (`beams.py:363-410`) | a fill against keep-outs; which classes it cuts at is Q9 |
 | L1, L3 | `land.contact` march and 20 bisections; `tie.meet` z fixed point (`land.py:84`, `tie.py:349`) | exact facet-plane hit on `TowerFace`'s z-bands; the facet kind is known |
 | L2 | `land.aim` z settle (`land.py:141`) | a bracketed 1-D solve on the drum prism; assert upright and the bottom at SHOE_BAND_Z |
-| L4, L4a | `face_shoe` push loop (`tie.py:434-444`); the straight-or-aim choice (`land.py:111`) | closed form square to the hit facet; candidate rule of Q4 |
+| L4, L4a | `face_shoe` push loop (`tie.py:434-444`); the straight-or-aim choice (`land.py:111`) | closed form square to the hit facet; the Python's straight-or-aim choice kept, all six runs straight today (Q4) |
 | L5, L6 | `fit_end`/`_most`, `knuckle._fit` bisections through the whole-table `ends.apart` (`ends.py:69`) | exact first contact of a linear sweep against prepared solids (`keepout`); socket start = least s beyond every blocked interval |
 | L7, L8, L9 | top knuckle candidates; `_slide` secant; `_axis_of` bisection | the literal candidate list (t, foot) as a fact; closed forms |
 | L11 | shoe pieces' reveal at a bend (`ends.py:223`) | kept (one deterministic pass) |
-| L12 | NEEDLE's tie plates rise to 81.54, over the fin stub's top at 81.058: a 0.48 bronze lip the Python accepted, because `seoul_stadium_wall_forks_land` caps the height at the face, not at the plate top (the director, 2026-11-11) | the landing places the plate whole on its facet in height as in plan: the plate's top no higher than the facet's (the stub's) top, so neither the plate nor the stub stands proud; a C assertion in `stadium.fork_tie_land.<AB>` |
+| L12 | NEEDLE's tie plates rise to 81.54, over the fin stub's top at 81.058: a 0.48 bronze lip the Python accepted, because `seoul_stadium_wall_forks_land` caps the height at the face, not at the plate top (the director, 2026-11-11) | an accepted entry, as in the Python (Q4, main e8985333d): the plates land where the Python lands them, the 0.48 lip carried as accepted |
 
 ### 6.3 Give-ups and accepted figures
 
@@ -240,8 +240,8 @@ Their outputs reach show bytes, so they keep the Python's method; none places an
 - **PA_ACCEPTED_CLEAR 2.6** (`seoul_production_checks.py:40`; the user, 2026-11-04, "Grow down, accept 2.6"): a named
   exemption on `production.ring-vs-pa-compounds`, not a keep-out (Q10).
 - **COMPOUND_FIN_SHIFT 5.6** (`seoul_production.py:203`): a datum (Q10).
-- No ACCEPT_* constant exists in either section (grep, all four surveys). Two accepted figures close by construction:
-  beam 002's 1.267 against BEAM_GAP (P5) and NEEDLE's 0.48 tie-plate lip (L12).
+- No ACCEPT_* constant exists in either section (grep, all four surveys). Two accepted figures stay accepted entries,
+  as in the Python (Q4, main e8985333d): beam 002's 1.267 against BEAM_GAP (P5) and NEEDLE's 0.48 tie-plate lip (L12).
 
 ## 7. Checks -> Rust form
 
@@ -321,7 +321,7 @@ hold; every other package starts from the skeleton at once.
 |---|---|---|---|---|---|---|
 | RF Roof mouth ends | 1 | `seoul-roof/src/edges/{mouth,ends,trim}.rs` (on p10) | `roof.mouth.<AB>` fills MouthPlan ext and MouthTrim (which `structure` entries are the beam); keep-outs `mouth-trim`, `line-front` (additive) | W0, P10 | page: Roof mouth rows by component; inv: each end face on its end plate's outer face or the Meet wedge's leg midpoint | - |
 | PR1 compounds | 1 | `seoul-production/src/{compound_index,compounds/*,risers}.rs` | `compound_index(&Archive) -> CompoundIndex`; `compound_floor(n, ..) -> ElementOut<()>`; `riser(n, .., floor: &[KeepOut]) -> Result<RiserBox>`; `compound_rows(n, .., house_base: u32) -> Result<ElementOut<()>>` | W0 | page: Production `Compounds`, `Compound%02d` rows and ids (the house-id serial as a per-compound prefix sum); inv: riser clear of `compound-floor` | - |
-| PR2 portal | 1 | `seoul-production/src/{portal,envelope,nodes}.rs`, `src/frame/{footing,column,beam}.rs` | `portal_top(&[Truss], RoofBand, drum_top) -> PortalTop`; `portal_rows(member, top, cap: bool) -> ElementOut<()>`; envelopes take the top and `Cap` | W0, roof trusses and band | page after b3's landing: Rig.Columns (Top, Cap), Beams, Frame rows; fixture `tools/rs/seoul-production/tests/fixtures/rig_envelopes.json` for the un-lowered members; inv: `production.portal-under-rig-top`, beam 002 at least BEAM_GAP off the roof (6.2 P5) | S5 |
+| PR2 portal | 1 | `seoul-production/src/{portal,envelope,nodes}.rs`, `src/frame/{footing,column,beam}.rs` | `portal_top(&[Truss], RoofBand, drum_top) -> PortalTop`; `portal_rows(member, top, cap: bool) -> ElementOut<()>`; envelopes take the top and `Cap` | W0, roof trusses and band | page after b3's landing: Rig.Columns (Top, Cap), Beams, Frame rows; fixture `tools/rs/seoul-production/tests/fixtures/rig_envelopes.json` for the un-lowered members; inv: `production.portal-under-rig-top`; beam 002's 1.267 against BEAM_GAP an accepted entry (6.2 P5) | S5 |
 | PR3 rig members | 1 | `src/rig/{rings,cross,pa,rams,hangers}.rs`, `src/frame/{ring,hanger,cross,pa}.rs` | `ring(id, ..) -> ElementOut<RigRing>`; `cross(&[RigRing]) -> ElementOut<()>`; `pa(n, ..) -> ElementOut<PaHang>`; `hangers(&[SpineCurve], &[RigRing]) -> ElementOut<Vec<Hanger>>` | W0; Roof P9 curves | page: Rig.Rings (Segments exact), CrossMembers, Pa, Hangers and Saddles (a difference goes to the director first: section 11), PaSteel rows and `PaRamSpan`/`PaRamRing` | - |
 | PR4 show tables | 2 | `src/show/{spots,monitors,emitters,lasers,laserrows,fixturelist}.rs` | `spots(&Interfaces, &[EntranceRecord], &Openings, ..) -> Spots`; `monitors(..) -> Vec<MonitorRow>`; `laser_sets(..) -> LaserSets`; `fixture_rows(..) -> FixtureRows` | PR1, PR3; Stadium tables (page until ST2, ST4, ST6 land) | page, **bytes**: SeoulShowPlan.Production Fixtures (376), Spots, Zones, HeadLimits, SoundPoints, Production ArchDomains; Detail | - |
 | PR5 fixture models, lines | 3 | `src/fixtures/{model,heads,laser,geom}.rs`, `src/lines/{ring_lines,strips,posts}.rs` | `fixture_model(&FixtureRow, &MountSurface) -> ElementOut<()>`; `ring_lines(ring, tiles)`; `strips(run, tiles) -> ElementOut<StripRun>`; `laser_post(n, ..)` | PR3, PR4 | page, **bytes**: `Rig/<group>/<BindingKey>` models, Pivot, Origin/End/Target<n>, Fixture* attrs, `led/<BindingKey>` ShowDomain/ShowSample; RingLines, LaserPosts rows | - |
@@ -338,7 +338,7 @@ hold; every other package starts from the skeleton at once.
 | ST9 inner wall | 3 | `src/innerwall/{wall,piers}.rs` | `standing(..) -> Vec<InnerPier>`; `chord(k, ..)` | ST2, ST4, ST5 | page: inner_glazing and inner_pier rows; 30 standing; inner_pier_line counts 18/9/24/9/24/6 | - |
 | ST10 fork lattice | 1 | `src/forks/{frame,beam,bearings,lattice,specs,ids}.rs` | `beam_of(&MouthPlan, key) -> Beam`; `fork_bearings(..) -> ForkBearings`; `branches(..)`; `pairs`; `crossing(..)` | RF (the Roof page's mouth rows until) | page: fork, fork_node ids and counts (45 forks, 84 branches, 6 skipped, 42 crossings); inv: SURVEY_GAP 0.041, pairs' n | - |
 | ST11 fork ends | 2 | `src/forks/{shoe,knuckle}.rs` | `shoe(&Beam, .., &MouthTrim) -> Shoe`; `foot(..) -> Foot`; `top(.., &KeepOutView) -> Knuckle` | ST10, ST7 keep-outs (`wall-ring-cap`, `wall-pier`) | page: fork_shoe rows within FIT_TOL 1e-3, foot rows but the socket starts; inv: socket start the least s clear of every keep-out; (t, foot) from the candidate list | - |
-| ST12 fork tie | 2 | `src/forks/{land,tie,face_cuts}.rs` | `land(&TowerFace, ..) -> Landing`; `face_shoe`; `split_packs`, `fit_end`, `tabs`; `face_cuts(..) -> Vec<FaceCut>` | ST10, ST1 | page: fork_tie rows of straight runs; inv: every plate whole on one facet within SET - FIT_TOL, no plate top over its facet's top (6.2 L12), `stadium.tie_run_axes_apart` | - |
+| ST12 fork tie | 2 | `src/forks/{land,tie,face_cuts}.rs` | `land(&TowerFace, ..) -> Landing`; `face_shoe`; `split_packs`, `fit_end`, `tabs`; `face_cuts(..) -> Vec<FaceCut>` | ST10, ST1 | page: fork_tie rows of straight runs; inv: all six runs straight as the Python builds them (Q4), the 0.48 lip an accepted entry (6.2 L12), `stadium.tie_run_axes_apart` | - |
 | ST13 fork members | 3 | `src/forks/{give,branches,nodes,strips,emit}.rs` | `gaps(..)`; `branches(..) -> ElementOut<_>`; `node(k, ..)`; `strips(..)`; emission order and numbering | ST10-ST12, Towers `bearer` (page peer until b6's node) | page: WallForks* rows within FIT_TOL; ids, models, components exact; strip pieces per run exact | - |
 | ST14 fork glass | 3 | `src/forks/glass.rs` | `cells(&Lattice, &Tie) -> Vec<Cell>`; `pane(&Cell, &KeepOutView) -> PaneRows` | ST13, black-glass datum | inv: 162 cells, pane edges on their bounding faces' offset planes, every keep-out cleared | S4 (transparency) |
 | ST15 show runs, assembly | 4 | `src/show/{strips,lines,runs,fork_runs}.rs`, `src/section.rs` | `run(role, n, &[StripFact]) -> ElementOut<RunFacts>`; `fork_runs(..)`; the Stadium page (`built`, DrumRecord, StageRecord, WallRecord, `omitted`, `interfaces`, `entrances`) | ST3-ST13 | page, **bytes**: 34 Stadium ArchDomains rows and sample counts (base_groove 20/24/24/24/24/20, band 12/36/39/36/39/12, louvre_edge 60/49/49/49/49/59, ring_beam_line 25/20/20/20/20/25, arch_line 30, inner_pier_line 18/9/24/9/24/6, tower_ring_band 230/147/148, fork_line 001-006), Show.Runs, PartAttrs, StageRecord.models | - |
@@ -352,13 +352,17 @@ when b3's lowered portal lands (S5). Page fixtures let any of these begin before
 
 ## 10. Questions
 
-**Answered** (the director, brief 62 "Rust Production and Stadium decisions", main cbf1255c0): every question as
-recommended below, except Q13 (the Roof's crest seams, raised after this list): **B**, a joint strip in each tower's own
+**Answered** (the director, brief 62 "Rust Production and Stadium decisions", main cbf1255c0, with Q3 and Q4 kept to
+today's build at main e8985333d): every question as recommended below, except Q3, Q4 and Q13. **Q3** is B without the
+head track across the openings (next pass). **Q4** keeps today's build: the tie ends as the Python builds them, all six
+runs straight with no re-aims, the 0.48 tie-plate lip (6.2 L12) and beam 002's 1.267 against BEAM_GAP (6.2 P5) carried
+as accepted entries. **Q13** (the Roof's crest seams, raised after this list) is **B**, a joint strip in each tower's own
 `TowerAccentMetal<T>` with a per-tower switch, all three on, no new Finish. Q7 is B and the end screens stay clear; Q8:
 the budgets reset to the built counts (the place cap holds, about 397,000 of 500,000 with the glass); Q5: b5 names the
-bead and pane sizes in Kit, the transparency from brief 65's trial. Q4 addition (b3, taken): NEEDLE's fin stub reserves
-the tie plates' band (stub top at or above the plate top, 81.54 today) as a keep-out placed before the stub, so
-NeedleGust@Needle and SkyGateNeedle@Needle seat whole and stay straight, closing the 0.48 lip (6.2 L12).
+bead and pane sizes in Kit, the transparency from brief 65's trial.
+
+**Standing rule** (the user, main e8985333d): where a question has an option that keeps today's build, that option is
+taken; additions go to the next pass.
 
 Terms: a keep-out class is a reserved volume type with one named clearance, placed before the elements that must stay
 out of it; b6's `towers.clear-stadium-envelope` (blocking) fails any tower row more than COPLANAR_SET (0.02) inside the
