@@ -17,7 +17,10 @@ b5r-64-doorsturn 8f46de1b6, building Stadium and Below for item 30's test; TestP
 34875 g4's (cdfaaee59). MOONLIGHT's Source-size check after E5 clean (only the old DalbitDistrict_Pre5o leftovers).
 
 **Running (message by name; ids for after compaction):**
-- b6 ab5ce2de653d4d6f3 (critical path): item 30 on b6-64-item30 (30.3 lifts turned, portals cut, service doors, pits;
+- ITEM 30 DONE and LIVE (2026-11-12, main a8927c925; writer turn: diffs as expected, gates PASS; place 398,551 parts;
+  tower Play in MOONLIGHT 9/9 PASS). Next pass: NEEDLE lift call panel stand point (NoPath), gradeParts over the hall,
+  the section stamp (build.md step 2, b4), the partial walks/guards, interface-parity.
+- b6 ab5ce2de653d4d6f3 (was critical path): item 30 on b6-64-item30 (30.3 lifts turned, portals cut, service doors, pits;
   joint build from the accepted drawing, casings to the real column tops; check rows) -> towers --write and expected
   diff -> MOONLIGHT turn (with b5's Stadium and Below) -> tower Play in MOONLIGHT. Fitout skeleton (b6-64-fitout) lands
   if close; no fan-out.
