@@ -6254,24 +6254,39 @@ Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
               deck and the panel draws no DECKS button of its own); every
               other disc, DANCE among them, is always
               present. Each disc's client calls EdgeSlot.watch once
-              (re-placing when a presence attribute changes) and
-              EdgeSlot.place with EdgeSlot.shown on every rescale. The
+              (re-placing when a presence attribute or the jump button's
+              box changes) and EdgeSlot.place with EdgeSlot.shown on every
+              rescale, every client passing the same inputs (its GUI's
+              height in screen px, the real HUD scale and, on touch, the
+              jump button's top), so all discs agree on one layout. The
               present discs stand in rows ButtonSize + ButtonGap apart, in
               order upward, the column centred on the edge's vertical
               middle, so the rest close up and recentre when one goes. A
               column holds the rows that stay ScreenMargin inside the
-              screen's top and bottom; when the present discs don't fit one
-              column at ButtonGap the gap tightens to RowGap, and only when
-              they don't fit at that either does the edge column fill and
-              the rest continue one column further in, from its top down
-              (then up the next), each column centred on the middle. A
-              With all eight discs up (measured in edge.luau over the
-              ui-loop matrix): 1366 x 768, 1024 x 768, 1510 x 855 and
-              1920 x 1080 hold them in one column at ButtonGap; 1280 x 600
-              and 1000 x 585 in one column at RowGap; a landscape phone
-              (844 x 390, and 667 x 375) in two columns at RowGap, five on
-              the edge and three one pitch in. With fewer discs up the
-              gap widens back to ButtonGap where they fit.
+              screen's top and its floor: ScreenMargin over the bottom,
+              and on a touch screen ScreenMargin over the top of Roblox's
+              jump button, where the edge column stands on that floor.
+              The jump button's box is the LocalPlayer attribute EdgeJump
+              (Kit.Display.EdgeJumpAttribute, a Rect set locally by the
+              Sprint client from the measured JumpButton, else Roblox's
+              small-screen rule from Kit.Player's SprintJump values; nil
+              off touch). Any two discs keep Kit.Display.TargetSpacing
+              (8 device px, after the HUD scale; ui-loop metric 6) apart:
+              when the present discs don't fit one column at ButtonGap the
+              gap tightens to RowGap only where RowGap at the HUD scale
+              keeps TargetSpacing (a scale of 1 or more), and otherwise,
+              or when they don't fit at RowGap either, the edge column
+              fills and the rest continue one column further in, from its
+              top down (then up the next), each column centred on the edge
+              column's middle. With all eight discs up (measured in
+              edge.luau over the ui-loop matrix): 1366 x 768, 1024 x 768,
+              1510 x 855 and 1920 x 1080 hold them in one column at
+              ButtonGap; 1280 x 600 and 1000 x 585 in two columns at
+              ButtonGap, seven on the edge and one a pitch in; a touch
+              phone (844 x 390, and 667 x 375) in three columns at
+              ButtonGap (3, 3, 2) over the jump button, the lowest disc
+              ScreenMargin over its top. With fewer discs up the gap
+              widens back to ButtonGap where they fit.
               One disc's panel is open at a time (photo mode counts as
               one): each client holds an EdgeSlot.panel, and the
               LocalPlayer attribute EdgeOpen (Kit.Display.
@@ -6334,7 +6349,9 @@ Touch sprint  On a touch screen whose last input was a touch, a RUN disc
               small-screen spot when there is no jump button) toggles sprint
               as Shift does; a respawn turns it off, and so does the disc
               hiding (the last input no longer a touch). Roblox's jump button
-              stays as it is (brief 36 answer 11).
+              stays as it is (brief 36 answer 11). While the disc shows, the
+              Sprint client publishes the jump button's box (EdgeJump, above)
+              for the edge discs that stand over it.
 Edge discs    EdgeDisc (ReplicatedStorage.DalbitPlayer) draws the HUD spec's
               icon disc for any client: glass, a ring, a drawn icon, the
               ring inside the disc (its outer edge ButtonSize across, as

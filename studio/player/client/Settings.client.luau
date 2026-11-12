@@ -7,7 +7,8 @@
 -- the right). The disc toggles the panel and is lit while it is open. While the panel shows it publishes its box
 -- (EdgeBox), so the tools' hotbar keeps clear of it.
 -- Place: the edge discs' form (ButtonSize), at its step among the right-edge discs this player has (Kit.Display.
--- EdgeButtons, the column centred on the edge's middle, the discs present by Kit.Display.EdgePresence; EdgeSlot.place):
+-- EdgeButtons, the column centred on the edge's middle or on touch standing over the jump button, the discs present by
+-- Kit.Display.EdgePresence; EdgeSlot.place):
 -- first in the list, so lowest in the column, clear of the lift HUD on the left. The panel (PanelWidth, a glass plate
 -- in the Panel plate role) stands beside it, ButtonGap clear of it between the panel's edge line and the disc's ring as
 -- drawn (SettingsRules.panel with the panel's edge line, which draws outside its frame; the disc's ring stands inside
@@ -71,6 +72,7 @@ local P: SettingsRules.Sizes & EdgeSlot.Spacing = table.freeze({
 	ButtonSize = cfg(A.ButtonSize),
 	ButtonGap = cfg(A.ButtonGap),
 	RowGap = cfg(A.RowGap),
+	TargetSpacing = cfg(A.TargetSpacing),
 })
 
 local player = Players.LocalPlayer
@@ -259,6 +261,7 @@ end
 
 -- ---------------------------------------------------------------- open and close
 local EDGE: string, PRESENCE: string, SELF: string = kit(LOOK.EdgeButtons), kit(LOOK.EdgePresence), cfg(A.EdgeSelf)
+local JUMP: string = kit(LOOK.EdgeJumpAttribute) -- the touch jump button's box, which the discs stand over
 local STATE = HudNames.State
 -- the one edge panel open at a time (EdgeSlot.panel, set below): the disc toggles it, another disc's panel closes it
 local edge: EdgeSlot.Panel
@@ -296,7 +299,9 @@ local function place()
 	local camera = workspace.CurrentCamera
 	local screen = gui.AbsoluteSize
 	local s = SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else P.ReferenceHeight, P)
-	local slot = EdgeSlot.place(EDGE, SELF, EdgeSlot.shown(player, PRESENCE), screen.Y, s, P)
+	local jump = EdgeBox.read(player, JUMP, gui.AbsolutePosition)
+	local slot =
+		EdgeSlot.place(EDGE, SELF, EdgeSlot.shown(player, PRESENCE), screen.Y, s, P, if jump then jump.y else nil)
 	if slot == nil then
 		warnOnce("the gear has no place: EdgeSelf " .. SELF .. " is not in EdgeButtons")
 		return
@@ -314,7 +319,7 @@ local function place()
 	list.ScrollBarThickness = if cut then stroke else 0
 end
 -- script-lifetime: the presence attributes and the panel's own GUI live for the whole session
-EdgeSlot.watch(player, PRESENCE, place)
+EdgeSlot.watch(player, PRESENCE, place, JUMP)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(place)
 local viewportWatch: RBXScriptConnection? = nil -- the current camera's, replaced with the camera

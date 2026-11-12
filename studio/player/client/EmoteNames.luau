@@ -64,6 +64,7 @@ local EmoteNames = table.freeze({
 		ButtonSize = "ButtonSize",
 		ButtonGap = "ButtonGap",
 		RowGap = "RowGap",
+		TargetSpacing = "TargetSpacing",
 		ReferenceHeight = "ReferenceHeight",
 		MinScale = "MinScale",
 		MaxScale = "MaxScale",

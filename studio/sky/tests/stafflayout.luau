@@ -254,8 +254,13 @@ do
 		ButtonSize = D.ButtonSize,
 		ButtonGap = D.ButtonGap,
 	}
-	local spacing =
-		{ ScreenMargin = D.ScreenMargin, ButtonSize = D.ButtonSize, ButtonGap = D.ButtonGap, RowGap = D.RowGap }
+	local spacing = {
+		ScreenMargin = D.ScreenMargin,
+		ButtonSize = D.ButtonSize,
+		ButtonGap = D.ButtonGap,
+		RowGap = D.RowGap,
+		TargetSpacing = D.TargetSpacing,
+	}
 	local shown: { [string]: boolean } = {} -- every disc present
 	local function disc(h: number): StaffLayout.Disc
 		local slot = EdgeSlot.place(D.EdgeButtons, P.EdgeName, shown, h, 1, spacing)

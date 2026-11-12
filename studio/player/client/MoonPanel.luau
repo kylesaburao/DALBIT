@@ -15,7 +15,8 @@
 --                                    the tab track (MoonRules.track; the tab shown written to state.shown): the profile
 --                                    tabs unavailable (Disabled words, no input) until a State arrives, the shown one
 --                                    chosen, each tab's box visible while shown
---   panel.layout(player, state, sizing, still) -> boolean   the disc at its edge slot (EdgeSlot.place) and the panel
+--   panel.layout(player, state, sizing, still) -> boolean   the disc at its edge slot (EdgeSlot.place; on touch over
+--                                    the jump button's box, Kit.Display.EdgeJumpAttribute) and the panel
 --                                    for the shown tab's sizing (MoonTabs.sizing): wide, left-anchored ScreenMargin x s in
 --                                    and ScreenMargin x s under the top inset, under UIScale p, its size MoonLayout.tabSize
 --                                    (Full: the panel's widest by its full height; Pane: the widest by its rows; Content:
@@ -43,6 +44,7 @@
 -- folder.
 local TweenService = game:GetService("TweenService")
 
+local EdgeBox = require("./EdgeBox")
 local EdgeDisc = require("./EdgeDisc")
 local EdgeSlot = require("./EdgeSlot")
 local HudIcons = require("./HudIcons")
@@ -468,10 +470,10 @@ function MoonPanel.new(
 		return x, y, w, h, room.width
 	end
 
-	local function compactRect(player: Player, state: State, insets: MoonLayout.Insets, s: number)
+	local function compactRect(player: Player, state: State, insets: MoonLayout.Insets, s: number, jumpTop: number?)
 		local _, count = EdgeSlot.index(D.EdgeButtons, V.EdgeSelf, EdgeSlot.shown(player, D.EdgePresence))
 		local screenSize = area.AbsoluteSize
-		local column = MoonLayout.discColumn(screenSize.X, screenSize.Y, s, count, V)
+		local column = MoonLayout.discColumn(screenSize.X, screenSize.Y, s, count, V, jumpTop)
 		column = { left = column.left + insets.left, gap = column.gap }
 		local rect = MoonLayout.compact(whole.AbsoluteSize.Y, insets, column, V)
 		state.p = 1
@@ -479,11 +481,12 @@ function MoonPanel.new(
 		return rect.x, rect.y, rect.width, rect.height
 	end
 
-	-- the disc at its edge slot among the discs present; false when it has none
-	local function placeDisc(player: Player, s: number): boolean
+	-- the disc at its edge slot among the discs present (on touch over the jump button's top, jumpTop); false when it
+	-- has none
+	local function placeDisc(player: Player, s: number, jumpTop: number?): boolean
 		local screenSize = area.AbsoluteSize
-		local slot =
-			EdgeSlot.place(D.EdgeButtons, V.EdgeSelf, EdgeSlot.shown(player, D.EdgePresence), screenSize.Y, s, V)
+		local shown = EdgeSlot.shown(player, D.EdgePresence)
+		local slot = EdgeSlot.place(D.EdgeButtons, V.EdgeSelf, shown, screenSize.Y, s, V, jumpTop)
 		disc.root.Visible = slot ~= nil
 		if slot == nil then
 			return false
@@ -498,7 +501,9 @@ function MoonPanel.new(
 		local insets = insetsOf(area, whole)
 		local s = MoonLayout.hudScale(view.Y, V)
 		state.hudScale, state.topInset = s, insets.top
-		if not placeDisc(player, s) then
+		local jump = EdgeBox.read(player, D.EdgeJumpAttribute, area.AbsolutePosition)
+		local jumpTop = if jump then jump.y else nil
+		if not placeDisc(player, s, jumpTop) then
 			return false
 		end
 		local mode: MoonLayout.Mode = MoonLayout.mode(view.X, view.Y, V, V)
@@ -511,7 +516,7 @@ function MoonPanel.new(
 			x, y, w, h, widest = wideRect(state, sizing, view, insets)
 			state.lanes = MoonLayout.columns(widest, V)
 		else
-			x, y, w, h = compactRect(player, state, insets, s)
+			x, y, w, h = compactRect(player, state, insets, s, jumpTop)
 			state.lanes = MoonLayout.columns(w, V)
 			if state.shown ~= nil then
 				shapeBox(tabBoxes[state.shown], sizing, true, 0, h - chrome)

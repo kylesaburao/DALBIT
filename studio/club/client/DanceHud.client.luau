@@ -337,7 +337,7 @@ local function wirePresence()
 	table.insert(connections, view.panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale))
 	table.insert(connections, view.head:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale))
 	table.insert(connections, view.bodyList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(rescale))
-	hold(EdgeSlot.watch(player, c.edgePresence, rescale))
+	hold(EdgeSlot.watch(player, c.edgePresence, rescale, c.edgeJumpAttribute))
 	refresh()
 end
 

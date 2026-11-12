@@ -28,15 +28,18 @@ local AwayRingGui = require("./AwayRingGui")
 local PLAYER = table.freeze({
 	Folder = "DalbitPlayer",
 	EdgeSlot = "EdgeSlot",
+	EdgeBox = "EdgeBox",
 	HudText = "HudText",
 	SettingsRules = "SettingsRules",
 })
 -- their types, from their fixed locations (types only, never run)
 type EdgeSlotT = typeof(require(ReplicatedStorage.DalbitPlayer.EdgeSlot))
+type EdgeBoxT = typeof(require(ReplicatedStorage.DalbitPlayer.EdgeBox))
 type HudTextT = typeof(require(ReplicatedStorage.DalbitPlayer.HudText))
 type SettingsRulesT = typeof(require(ReplicatedStorage.DalbitPlayer.SettingsRules))
 local playerFolder = ReplicatedStorage:WaitForChild(PLAYER.Folder)
 local EdgeSlot = require(playerFolder:WaitForChild(PLAYER.EdgeSlot)) :: EdgeSlotT
+local EdgeBox = require(playerFolder:WaitForChild(PLAYER.EdgeBox)) :: EdgeBoxT
 local HudText = require(playerFolder:WaitForChild(PLAYER.HudText)) :: HudTextT
 local SettingsRules = require(playerFolder:WaitForChild(PLAYER.SettingsRules)) :: SettingsRulesT
 
@@ -90,8 +93,10 @@ function AwayTimer.new(deps: Deps): Timer
 		local camera = workspace.CurrentCamera
 		local s = SettingsRules.scale(if camera then camera.ViewportSize.Y else D.ReferenceHeight, D)
 		cellScale.Scale = s
-		local slot =
-			EdgeSlot.place(D.EdgeButtons, P.EdgeName, EdgeSlot.shown(player, D.EdgePresence), gui.AbsoluteSize.Y, s, D)
+		local jump = EdgeBox.read(player, D.EdgeJumpAttribute, gui.AbsolutePosition)
+		local jumpTop = if jump then jump.y else nil
+		local shown = EdgeSlot.shown(player, D.EdgePresence)
+		local slot = EdgeSlot.place(D.EdgeButtons, P.EdgeName, shown, gui.AbsoluteSize.Y, s, D, jumpTop)
 		if slot then
 			cell.Position = UDim2.new(1, -slot.inset, CENTRE, -slot.rise)
 		end
@@ -168,7 +173,7 @@ function AwayTimer.new(deps: Deps): Timer
 			table.insert(connections, camera:GetPropertyChangedSignal("ViewportSize"):Connect(place))
 		end
 		table.insert(connections, gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
-		for _, c in EdgeSlot.watch(player, D.EdgePresence, place) do
+		for _, c in EdgeSlot.watch(player, D.EdgePresence, place, D.EdgeJumpAttribute) do
 			table.insert(connections, c)
 		end
 		step()
