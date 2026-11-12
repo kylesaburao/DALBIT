@@ -79,3 +79,5 @@
 {"id":"run_suites:79","writer":"run_suites","seq":79,"t":"2026-11-12T16:13:31.055Z","task":"suites:63590-1794500005","kind":"step","stage":"suites, last club/tests/golden_compare_test.py 5.4s, slot wait 0.0s","n":16,"total":19}
 {"id":"run_suites:80","writer":"run_suites","seq":80,"t":"2026-11-12T16:13:46.089Z","task":"suites:63590-1794500005","kind":"step","stage":"suites, last club/tests/rave_room.sh 20.5s, slot wait 0.0s","n":17,"total":19}
 {"id":"run_suites:81","writer":"run_suites","seq":81,"t":"2026-11-12T16:13:48.823Z","task":"suites:63590-1794500005","kind":"step","stage":"suites, last club/tests/rave_hook.sh 23.2s, slot wait 0.0s","n":18,"total":19}
+{"id":"run_suites:82","writer":"run_suites","seq":82,"t":"2026-11-12T16:13:57.822Z","task":"suites:63590-1794500005","kind":"step","stage":"suites, last club/tests/rave_bus.sh 32.2s, slot wait 0.0s","n":19,"total":19}
+{"id":"run_suites:83","writer":"run_suites","seq":83,"t":"2026-11-12T16:13:57.829Z","task":"suites:63590-1794500005","kind":"done","result":"pass","sha":"de045fdc3b411e784ebf56de1784367140cdbf1e"}
