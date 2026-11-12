@@ -1,7 +1,7 @@
 //! The result cache and the times around each suite ([`crate::runner::Hooks`]):
 //!
-//! - with `--cache`, a suite whose key has a stored result prints that result's lines without running (a hit); a miss
-//!   runs and, once it ran to an exit of its own, stores its verdict and lines (PASS and FAIL alike);
+//! - unless `--no-cache`, a suite whose key has a stored result prints that result's lines without running (a hit); a
+//!   miss runs and, once it ran to an exit of its own, stores its verdict and lines (PASS and FAIL alike);
 //! - with `--known-red`, a FAIL whose key has a FAIL stored at a commit on main ([`MAIN_REF`]) prints
 //!   `KNOWN RED on main <sha>: <name>` in place of its FAIL line and counts apart in the DONE line; it doesn't fail
 //!   the run (the caller decides what it means);

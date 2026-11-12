@@ -13,8 +13,8 @@
 //!   group of its own, the ordered lines, and the stop on SIGTERM and SIGINT;
 //! - [`outcome`]: a suite's verdict and the DONE line;
 //! - [`batch`], [`key`], [`scan`], [`record`], [`hooks`], [`prepare`] and [`timing`]: beyond the Python, the light
-//!   suites batched on one slot, the per-suite result cache in the main checkout's `cache/` (off by default:
-//!   `--cache`), the known reds judged against main (`--known-red`), and the per-suite times beside `--log`;
+//!   suites batched on one slot, the per-suite result cache in the main checkout's `cache/` (on unless
+//!   `--no-cache`), the known reds judged against main (`--known-red`), and the per-suite times beside `--log`;
 //! - [`checkin`]: with `--log`, the run's check-ins to the status dashboard (brief 63);
 //! - [`selftest`]: the lock self-test;
 //! - [`repo`]: git and the files on disk;
