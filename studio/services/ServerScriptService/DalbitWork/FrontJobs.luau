@@ -32,6 +32,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
+local BuildingFrame = require(ServerStorage.DalbitBuild.BuildingFrame) -- Kit's sibling (ctx.Kit is DalbitBuild's)
 local Scope = require(ReplicatedStorage.DalbitShared.Scope)
 local FrontConfig = require(ReplicatedStorage.DalbitWork.FrontConfig)
 local FrontRules = require(ReplicatedStorage.DalbitWork.FrontRules)
@@ -606,8 +607,11 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 		end
 		local rect = ledgeRect
 		local function consider(id: any, root: BasePart?)
-			if root ~= nil and FrontRules.inRect(rect, root.Position.X, -root.Position.Z) then
-				table.insert(out, id)
+			if root ~= nil then
+				local x, y = BuildingFrame.toPlate(Kit.Building, root.Position)
+				if FrontRules.inRect(rect, x, y) then
+					table.insert(out, id)
+				end
 			end
 		end
 		for _, player in Players:GetPlayers() do
