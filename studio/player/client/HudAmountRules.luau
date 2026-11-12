@@ -10,6 +10,9 @@
 --       the coin and the figure once Kit.Display.MoonCoinImage is set; until then the sign before W.PriceFormat's
 --       words, "MOON 1,240", the word standing where the coin goes); Robux the sign before W.RobuxFormat's words
 --       ("R$ 199"), which never take the coin
+--   HudAmountRules.action(text, price?, W) -> string   a Button's words: text, then a price (W an ActionWords): Robux
+--       as its words by W.RobuxActionFormat ("BUY R$ 199"), MOON as its marked amount by W.SpendActionFormat (Amount
+--       draws the coin, then the figure: "UNLOCK", the coin, "2,500"); either alone when the other is missing
 --   HudAmountRules.width(spec, W, px, iconShown, measure, D) -> px   the amount's drawn width at text size px, as Amount
 --       lays its run out (AmountRules.layout: the coin and the figure while `iconShown`, Kit.Display.MoonCoinImage set;
 --       else its words); measure(text, px) a word's width (HudFontMetrics), D Kit.Display's AmountRules.Display
@@ -30,6 +33,9 @@ export type Words = {
 	PriceFormat: string,
 	RobuxFormat: string,
 }
+
+-- Kit.MoonPanel's words a Button's price reads too
+export type ActionWords = Words & { RobuxActionFormat: string, SpendActionFormat: string }
 
 local HudAmountRules = {}
 
@@ -52,6 +58,19 @@ function HudAmountRules.words(spec: HudTypes.AmountSpec, W: Words): string
 		return lead .. string.format(W.RobuxFormat, figure)
 	end
 	return AmountRules.amount(figure, lead .. string.format(W.PriceFormat, figure), sign)
+end
+
+function HudAmountRules.action(text: string, price: HudTypes.AmountSpec?, W: ActionWords): string
+	if price == nil then
+		return text
+	end
+	local marked = HudAmountRules.words(price, W)
+	local isMoon = price.currency == HudNames.Currency.Moon
+	local priced = if isMoon then marked else AmountRules.plain(marked)
+	if text == "" then
+		return priced
+	end
+	return string.format(if isMoon then W.SpendActionFormat else W.RobuxActionFormat, text, priced)
 end
 
 function HudAmountRules.width(
