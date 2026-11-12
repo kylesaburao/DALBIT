@@ -4,6 +4,8 @@
 //! boulevard's rects and the forecourt, the slot, the north promenade's line (`clear_line`'s exact line), the exits'
 //! landings, and each head's eaves and door (`fit_head`'s candidate order); reserves `district` grown by `JOINT`.
 
+pub mod doors;
+
 use graph::{BuildInputs, Node, NodeId};
 
 use crate::error::SiteError;
