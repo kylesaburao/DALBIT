@@ -31,3 +31,5 @@
 {"id":"g2:77","writer":"g2","seq":77,"t":"2026-11-12T00:33:02.737Z","task":"brief61:g2-djlows","kind":"step","stage":"failing-first","n":1,"total":4}
 {"id":"g2:78","writer":"g2","seq":78,"t":"2026-11-12T00:33:12.233Z","task":"brief61:g2-item155","kind":"step","stage":"implementer: merge g2-rail, items 158 and hotbar","n":1,"total":6}
 {"id":"g2:79","writer":"g2","seq":79,"t":"2026-11-12T00:33:41.769Z","task":"brief61:g2-djlows","kind":"step","stage":"checks","n":2,"total":4}
+{"id":"g2:80","writer":"g2","seq":80,"t":"2026-11-12T00:35:32.447Z","task":"brief61:g2-djlows","kind":"step","stage":"suites","n":3,"total":4}
+{"id":"g2:81","writer":"g2","seq":81,"t":"2026-11-12T00:35:51.244Z","task":"brief61:g2-bcmoon","kind":"step","stage":"BC-MOON-3 landed","n":5,"total":25}
