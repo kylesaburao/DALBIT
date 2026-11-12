@@ -243,14 +243,18 @@ local function cardRow(l: Lanes, into: Frame, row: MoonShopRules.LaneRow, compac
 	end
 end
 
--- the grid lane: the sections' headings and card rows in a MoonScroller
-local function grid(l: Lanes, laneFrame: Frame, compact: boolean): MoonScroller.Scroller
+-- the grid lane: the sections' headings and card rows in a MoonScroller; `headless`, the card rows alone (the Tablet's
+-- open item stands its slot's heading over the lane, on the panel's right edge)
+local function grid(l: Lanes, laneFrame: Frame, compact: boolean, headless: boolean?): MoonScroller.Scroller
 	local V, D, look = l.draw.V, l.draw.D, l.draw.look
 	local cardH = if compact then V.CompactCardHeight else V.CardHeight
 	l.lane = MoonShopRules.lane(l.list, V.CardColumns, cardH, D.ListLineHeight, V.CardGap)
 	local rows: { MoonScroller.Row } = {}
 	l.gridHeights = {}
 	for _, r in l.lane do
+		if headless == true and r.heading then
+			continue
+		end
 		table.insert(l.gridHeights, r.height)
 		table.insert(rows, {
 			height = r.height,
@@ -391,21 +395,26 @@ local function wide(l: Lanes, b: Frame, root: Frame, slot: number?)
 	end
 end
 
--- the Tablet's open item: its slot's heading and tiles under it, filling what the pane leaves (the Tablet board)
+-- the Tablet's open item: its slot's heading across the panel's content (its count on the shared right edge, outside
+-- the scroller's bar lane), then its tiles under it, filling what the pane leaves (the Tablet board)
 local function slotUnder(l: Lanes, root: Frame, open: Card): MoonScroller.Scroller
 	local laneFrame = clearFrame()
 	laneFrame.Size = UDim2.fromScale(1, 0)
 	local grow = Instance.new("UIFlexItem")
 	grow.FlexMode = Enum.UIFlexMode.Fill
 	grow.Parent = laneFrame
-	l.draw.look.place(laneFrame, root)
 	for _, s in l.list do
 		if s.slot == open.slot then
 			l.list = { s }
+			local head = clearFrame()
+			head.Size = UDim2.new(1, 0, 0, l.draw.D.ListLineHeight)
+			heading(head, s, l.draw.look, l.draw.D)
+			l.draw.look.place(head, root)
 			break
 		end
 	end
-	return grid(l, laneFrame, true)
+	l.draw.look.place(laneFrame, root)
+	return grid(l, laneFrame, true, true)
 end
 
 local function compactView(l: Lanes, b: Frame, root: Frame, slot: number?)
