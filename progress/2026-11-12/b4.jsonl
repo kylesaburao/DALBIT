@@ -49,3 +49,4 @@
 {"id":"b4:153","writer":"b4","seq":153,"t":"2026-11-12T01:42:53.455Z","task":"b4:hook-gatepath","kind":"done","result":"pass"}
 {"id":"b4:154","writer":"b4","seq":154,"t":"2026-11-12T01:43:39.745Z","task":"b4:wrapper-lock","kind":"step","stage":"commit","n":2,"total":2}
 {"id":"b4:155","writer":"b4","seq":155,"t":"2026-11-12T01:43:39.766Z","task":"b4:wrapper-lock","kind":"done","result":"pass"}
+{"id":"b4:156","writer":"b4","seq":156,"t":"2026-11-12T01:44:10.873Z","task":"b4:hook-gatecwd","kind":"start","owner":"b4","title":"hook: inline code writes resolve against cwd","expect_s":2400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":33663}
