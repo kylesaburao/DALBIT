@@ -68,4 +68,10 @@ arranges one for the look).
 
 ## Live state
 
-- Starting: step 1.
+- Worktree `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b6-64`, branch `b6-64-plan` (from main 5edb17df0): the plan
+  `docs/detail-notes/64/rust-facades.md` in draft, and b5's Luau folder audit copied to
+  `docs/detail-notes/64/luau-folder-audit.md`. Not committed or sent yet.
+- Surveys (ephemeral, session scratchpad `b6/`): `spec-survey.md` (the study's port inventory, counts, palette 01),
+  `towers-survey.md` (pages, readers, rows per tower), `crates-survey.md` (b5's crates on `b5r-62-seoul`), and the node
+  harness `b6/run/` that reproduces the study's counts. The facts the plan needs are copied into it.
+- No implementer dispatched (the director reviews the plan first). No test place.
