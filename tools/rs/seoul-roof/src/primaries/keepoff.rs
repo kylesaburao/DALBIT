@@ -2,9 +2,11 @@
 //! - `beam-gap` (BEAM_GAP, `seoul_roof_dims.py:101`): each member standing in the seat's band, its face toward the
 //!   stage swept back past the band's outlines (`member_keep_off`, `seoul_roof.py:431`) and offset by the gap, over
 //!   the member's heights in the band. The tower edge keeps out of it, and the return lands on its arc.
-//! - `fixture` (FIXTURE_CLEAR, `seoul_roof_dims.py:109`): each member in the roof's band, every point within the
-//!   clearance of its face in plan, over its heights grown by the clearance (`_near_member`'s rule, `seoul_roof.py:772`:
-//!   both the plan distance and the height gap under it). A spine's curve ends where it last leaves one.
+//! - `fixture` (FIXTURE_CLEAR, `seoul_roof_dims.py:109`): every one of the tower's exposed members (all of
+//!   `RoofTower::members`, not only the seat's band's: SKY GATE's collecting beam stands over the seat's band and cuts
+//!   its spine), every point within the clearance of its face in plan, over its heights grown by the clearance
+//!   (`_near_member`'s rule, `seoul_roof.py:782`, over the tower's members: both the plan distance and the height gap
+//!   under it). A spine's curve ends where it last leaves one.
 //!
 //! Both are built already offset (each arc as circumscribed chords, [`super::offset`]) as convex prisms, and grown by
 //! nothing more (design section 4): the clearance each carries is its constant's name with 0.
@@ -92,7 +94,19 @@ pub fn prisms(
         .collect()
 }
 
-/// The `beam-gap` and `fixture` keep-outs: the band members' keep-offs, then every member's fixture clearance.
+/// The `fixture` keep-outs: each member's capsule of FIXTURE_CLEAR over its heights grown by it.
+pub fn fixture_keep_outs(owner: &NodeId, members: &[MemberFace]) -> std::result::Result<Vec<KeepOut>, RoofError> {
+    let c = RoofDims::FIXTURE_CLEAR;
+    let mut out = Vec::new();
+    for m in members {
+        let piece = capsule(m.a, m.b, c)?;
+        out.extend(prisms(owner, FIXTURE, &[piece], m.z0 - c, m.z1 + c)?);
+    }
+    Ok(out)
+}
+
+/// The `beam-gap` and `fixture` keep-outs: the seat's band members' keep-offs, then every member's fixture clearance
+/// ([`fixture_keep_outs`]).
 pub fn keep_outs(
     owner: &NodeId,
     members: &[MemberFace],
@@ -110,11 +124,7 @@ pub fn keep_outs(
             m.z1.min(seat_band.z1),
         )?);
     }
-    let c = RoofDims::FIXTURE_CLEAR;
-    for m in members {
-        let piece = capsule(m.a, m.b, c)?;
-        out.extend(prisms(owner, FIXTURE, &[piece], m.z0 - c, m.z1 + c)?);
-    }
+    out.extend(fixture_keep_outs(owner, members)?);
     Ok(out)
 }
 

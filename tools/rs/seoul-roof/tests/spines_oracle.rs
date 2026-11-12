@@ -5,7 +5,9 @@
 //! - rule A2: the Rust drop runs to convergence, so it equals the Python's three passes where those settled, and every
 //!   chord stands at most `SPINE_OVER_S` over S but at the spring end, whose height is kept (the figures printed);
 //! - rule A3 on the Python's `_under_s` points: the member rule's cut (`by_member`) with the same points, its cut point
-//!   within `FIT_TOL` (the Python's bisection step); design decision 1 leaves NEEDLE's fin cut out (printed);
+//!   within `FIT_TOL` (the Python's bisection step); design decision 1 leaves NEEDLE's fin cut out (printed); the
+//!   keep-off node's `fixture` keep-outs over all the tower's exposed members cut at least where the seat's band's
+//!   members' do, and SKY GATE's collecting beam, over that band, cuts its spine (both ends printed);
 //! - the spine rows and the crown's given the Python's shipped curves: every row's shape, finish, flags, Meta and model
 //!   exactly, and its numbers on the lattice (the Python's floats rounded to thousandths) exactly.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::float_cmp)]
@@ -15,8 +17,11 @@ mod spines;
 use geom::{Milli, Vec3};
 use graph::NodeId;
 use seoul_core::ElementRows;
+use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::rows::Ref;
 use seoul_roof::names::keepout::{FIXTURE as FIXTURE_CLASS, class};
+use seoul_roof::primaries::band::seat_band;
+use seoul_roof::primaries::keepoff::band_members;
 use seoul_roof::spines::consts::{FIT_TOL, SPINE_OVER_S, SPINE_UNDER_AT};
 use seoul_roof::spines::crown::crown;
 use seoul_roof::spines::curve::{cut_end, eased, over_at_spring, plate, spine_curve, under_s};
@@ -105,6 +110,29 @@ fn curves_match_the_python_under_the_rust_rules() {
         );
         close("the cut point", got[0], want[0], FIT_TOL);
         let full = spine_curve(&sh, seat, keep.as_slice(), &fixture).unwrap();
+        let in_band = band_members(&members, seat_band(seat.deck_z, section));
+        let band_keep = fixture_keep_outs(&owner, &in_band);
+        let band_only = spine_curve(&sh, seat, band_keep.as_slice(), &fixture).unwrap();
+        assert!(
+            full.points.len() <= band_only.points.len(),
+            "{tower:?}: every exposed member's keep-out cuts the spine at least where the seat's band's members' do"
+        );
+        if tower == TowerKey::SkyGate {
+            assert!(
+                full.points.len() < band_only.points.len(),
+                "SkyGate: its collecting beam, over the seat's band, cuts the spine"
+            );
+        }
+        println!(
+            "spines oracle: {tower:?} the spine's end with the seat's band's {} members' keep-outs {:?} ({} points), \
+             with all {} exposed members' {:?} ({} points)",
+            in_band.len(),
+            band_only.spring,
+            band_only.points.len(),
+            members.len(),
+            full.spring,
+            full.points.len()
+        );
         let own = cut_end(tower, &under, section, keep.as_slice(), std::slice::from_ref(&fixture)).unwrap();
         assert_eq!(
             full.points,
