@@ -9,13 +9,19 @@
 - Brief 64 item 12: the junction storey at 2,000 to 2,045 is "the moonlight bbq transfer point", roofed over its whole
   footprint.
 
+- 2026-11-12, the user's idea for the move: "the internal structure is preserved but the facade is allowed to take the
+  design of gust sky section (with more detail applied because the players are directly in view of it)".
+
 ## Scope
 
 1. GUST's sky storey (J, the junction storey at 2,001, and its planted ring) is MOONLIGHT's new home. No other fit-out goes
    there: gust-sky's sky-lounge plan (brief 64 item 32) is withdrawn.
 2. **This brief is planning only.** gust-sky drafts the move plan, runs it through brief 64 item 33's Sonnet judge loop
    (at most 5 rounds), and the director brings it to the user. Nothing is built or moved until the user accepts a plan.
-3. The plan answers, with one proposed answer each for anything the user decides:
+3. **The user's direction:** MOONLIGHT's interior keeps its structure as it is (its floors, rooms, layout and fit-out);
+   its outside takes GUST's sky-section design from the accepted study, at a finer level of detail than the study's,
+   because players see it up close.
+4. The plan answers, with one proposed answer each for anything the user decides:
    - what moves (the restaurant's two floors, ECLIPSE, the Sky Garden, the hall DJ, staff and NPC service, the lifts'
      landing, MOONLIGHT's runtime systems) and what stays;
    - how it fits J and the ring: the storey's size and clear height against the two restaurant floors, levels, the
