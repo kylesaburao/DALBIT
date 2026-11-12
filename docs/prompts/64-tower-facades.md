@@ -169,3 +169,11 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
 
     Measured clearance (b3's `depth_in` over the final export): no piece enters the drum, the roof or any rig envelope.
     The draw counts and seeds are unchanged.
+24. **The eaves are built as plates** (the user, 2026-11-11: "Hybrid plates"). One block and wedge per lofted eave
+    segment missed the study by 5.0 to 6.4 studs on the upturned band eaves. So:
+    - each eave is built from thin plates, one per face;
+    - lips, rails and closures stay one solid each.
+
+    That gives 31,572 ring parts, with a worst miss of 0.1 and a worst poke-out of 0.77 (the thin lips). The three
+    towers come to about 75,300 parts, against 85,349 today, and MOONLIGHT to about 394,600 of 500,000. The route is
+    one named switch in the lowering.
