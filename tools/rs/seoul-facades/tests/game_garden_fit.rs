@@ -877,9 +877,9 @@ fn reached_at(w: &World, s: &Site, width: f64) -> (CheckGrid, Vec<bool>) {
     let mut seen = vec![false; g.level.len()];
     let mut queue: VecDeque<usize> = VecDeque::new();
     let seed = |pick: &dyn Fn(usize) -> bool, seen: &mut Vec<bool>, queue: &mut VecDeque<usize>| {
-        for k in 0..g.level.len() {
-            if !seen[k] && ok(k) && pick(k) {
-                seen[k] = true;
+        for (k, done) in seen.iter_mut().enumerate() {
+            if !*done && ok(k) && pick(k) {
+                *done = true;
                 queue.push_back(k);
             }
         }
