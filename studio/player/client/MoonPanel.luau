@@ -502,7 +502,7 @@ function MoonPanel.new(
 		local s = MoonLayout.hudScale(view.Y, V)
 		state.hudScale, state.topInset = s, insets.top
 		local jump = EdgeBox.read(player, D.EdgeJumpAttribute, area.AbsolutePosition)
-		local jumpTop = if jump then jump.y else nil
+		local jumpTop = if jump ~= nil then jump.y else nil
 		if not placeDisc(player, s, jumpTop) then
 			return false
 		end

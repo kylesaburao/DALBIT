@@ -94,7 +94,7 @@ function AwayTimer.new(deps: Deps): Timer
 		local s = SettingsRules.scale(if camera then camera.ViewportSize.Y else D.ReferenceHeight, D)
 		cellScale.Scale = s
 		local jump = EdgeBox.read(player, D.EdgeJumpAttribute, gui.AbsolutePosition)
-		local jumpTop = if jump then jump.y else nil
+		local jumpTop = if jump ~= nil then jump.y else nil
 		local shown = EdgeSlot.shown(player, D.EdgePresence)
 		local slot = EdgeSlot.place(D.EdgeButtons, P.EdgeName, shown, gui.AbsoluteSize.Y, s, D, jumpTop)
 		if slot then

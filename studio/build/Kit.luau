@@ -221,8 +221,9 @@ Kit.Display = {
 	-- (Kit.MoonPanel; EVENTS is its tab), the photo mode. They stack upward in ButtonSize + ButtonGap steps (the spacing system's), the column
 	-- centred on the right edge's vertical middle; a disc the player lacks or that is hidden takes no place (EdgePresence,
 	-- set below with the discs' own Kit blocks), so the rest close up and the column centres again. On a screen too
-	-- short for them inside ScreenMargin the gap tightens to RowGap (a landscape phone holds all six in one column), and
-	-- on one shorter still the rest continue in a second column further in, from its top down, centred too.
+	-- short for them inside ScreenMargin the gap tightens to RowGap where that keeps TargetSpacing at the HUD scale, and
+	-- otherwise, or on one shorter still, the rest continue in a second column further in, from its top down, centred
+	-- too; on a touch screen the column stands ScreenMargin over the jump button (EdgeJumpAttribute).
 	-- ReplicatedStorage.DalbitPlayer.EdgeSlot places each.
 	EdgeButtons = "Settings,Staff,Dance,Emote,Moon,Photo",
 	-- One edge disc's panel is open at a time (photo mode counts as one): this LocalPlayer attribute, set locally by

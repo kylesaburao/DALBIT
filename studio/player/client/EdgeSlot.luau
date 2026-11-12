@@ -15,10 +15,10 @@
 -- (Kit.Display's spacing system, whole Units, at the HUD scale), in EdgeButtons' order upward from the lowest, the
 -- column centred on the screen's vertical middle. A column holds the rows whose discs stay ScreenMargin inside the
 -- screen's top and its floor (at least one): ScreenMargin over the bottom, and on a touch screen ScreenMargin over the
--- touch jump button's top, where the edge column stands on the floor rather than on the middle. When the present discs
--- don't fit one column at ButtonGap, the gap tightens to RowGap (the spacing system's gap between buttons in a row)
--- only where RowGap at the HUD scale keeps Kit.Display.TargetSpacing device px (ui-loop metric 6), else it stays
--- ButtonGap; when they still don't fit, the edge column fills and the rest continue in the next column in (a pitch to
+-- touch jump button's top, the edge column lifted from the middle just enough to stand on that floor where centred it
+-- would cross it (on a landscape phone it stands on the floor). When the present discs don't fit one column at
+-- ButtonGap, the gap tightens to RowGap (the spacing system's gap between buttons in a row) only where RowGap at the
+-- HUD scale keeps Kit.Display.TargetSpacing device px (ui-loop metric 6), else it stays ButtonGap; when they still don't fit, the edge column fills and the rest continue in the next column in (a pitch to
 -- the left), downward from its top, then upward in the one after, and so on, each column centred on the edge column's
 -- middle on its own (a shorter column stands half a pitch off the edge column's rows when their counts differ by an
 -- odd number; half a pitch is whole Units). With all eight discs up: one column at 1366x768, 1024x768, 1510x855 and
@@ -241,11 +241,13 @@ function EdgeSlot.place(
 	-- odd columns run upward, even ones downward from their top row
 	local row = if column % 2 == 1 then along else held + 1 - along
 	local size, pitch = p.ButtonSize * s, (p.ButtonSize + grid.gap) * s
-	-- the edge column's middle, risen from the screen's: on touch the column stands on its floor
+	-- the edge column's middle, risen from the screen's: on touch, lifted just enough that its lowest disc clears the
+	-- floor (centred where it already does)
 	local middle = 0
 	if jumpTop ~= nil then
 		local edgeHeld = math.min(rows, n)
-		middle = screenH / 2 - (floorOf(screenH, s, p, jumpTop) - (size + (edgeHeld - 1) * pitch) / 2)
+		local bottom = screenH / 2 + (size + (edgeHeld - 1) * pitch) / 2 -- the centred edge column's lowest edge
+		middle = math.max(0, bottom - floorOf(screenH, s, p, jumpTop))
 	end
 	return {
 		inset = p.ScreenMargin * s + (column - 1) * pitch,
