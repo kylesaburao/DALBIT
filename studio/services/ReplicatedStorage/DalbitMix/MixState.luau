@@ -20,6 +20,11 @@
 --   MixState.Sequenced[verb]       -- true for the verbs that carry a Seq: every MixDecks verb, none of the line's
 --   MixState.seqOf(raw)            -- the Seq an untrusted remote argument carries, read before any other check (so the server can
 --                                     echo a request parseRequest refuses), or nil when it has none that reads
+--   MixState.Act                   -- the rate classes of the MixDecks verbs: Transport (a press, Rate.TransportPerSecond in any
+--                                     Rate.TransportWindowSeconds; Hype among them), Release (CueRelease, NudgeRelease: free when
+--                                     they let go of something held, else a press) and Continuous (Tempo, Channel, Crossfader:
+--                                     absolute values, at Rate.ControlPerSecond per control)
+--   MixState.actOf(verb)           -- the verb's MixState.Act, nil for the line's verbs
 -- Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_state.luau.
 local MixConfig = require("./MixConfig")
 local MixNames = require("./MixNames")
@@ -154,6 +159,43 @@ for verb in Shape do
 	end
 end
 MixState.Sequenced = table.freeze(Sequenced)
+
+local Act = table.freeze({ Transport = "transport", Release = "release", Continuous = "continuous" })
+MixState.Act = Act
+local ACT_OF: { [string]: string } = {}
+local TRANSPORT_VERBS: { string } = {
+	Verb.Load,
+	Verb.Play,
+	Verb.Pause,
+	Verb.Cue,
+	Verb.CueHold,
+	Verb.Sync,
+	Verb.NudgeDown,
+	Verb.NudgeUp,
+	Verb.Loop4,
+	Verb.Loop8,
+	Verb.LoopExit,
+	Verb.HotCueSet,
+	Verb.HotCueJump,
+	Verb.HotCueClear,
+	Verb.Hype,
+}
+local RELEASE_VERBS: { string } = { Verb.CueRelease, Verb.NudgeRelease }
+local CONTINUOUS_VERBS: { string } = { Verb.Tempo, Verb.Channel, Verb.Crossfader }
+for _, verb in TRANSPORT_VERBS do
+	ACT_OF[verb] = Act.Transport
+end
+for _, verb in RELEASE_VERBS do
+	ACT_OF[verb] = Act.Release
+end
+for _, verb in CONTINUOUS_VERBS do
+	ACT_OF[verb] = Act.Continuous
+end
+table.freeze(ACT_OF)
+
+function MixState.actOf(verb: string): string?
+	return ACT_OF[verb]
+end
 
 local function emptyDeck(): DeckState
 	return {
