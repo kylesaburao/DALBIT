@@ -88,15 +88,15 @@ UPLIGHT_PITCH = 24.0      # one uplight about this often along the spines and ed
 # --- the springs and the shoes (answer 127; b3 builds the shoes) ---------------------------------------------------
 SPRING_BOX_L = 6.0        # the member end a spring's gap is measured from: this long from the roof's edge
 # answer 137: the collecting beams at NEEDLE and GUST go with the trusses' tower ends (s3's task); the fit leaves them
-# out while rig_envelopes still holds them. SKY GATE's beam 002 stays, exposed, and the springs keep BEAM_GAP off it.
+# out while rig_envelopes still holds them. SKY GATE's beam 002 stays, exposed in front of the tower's face, under the
+# roof's lowest underside less FIXTURE_CLEAR like every portal member (rig_top).
 DROPPED_RIG = ("rigging.portal_collecting_beam.001", "rigging.portal_collecting_beam.003")
-# brief 43 answer 10: SKY GATE's spine lands in a bronze shoe on the tower's face like the others; exposed beam 002
-# (SEAT_BEAM) stands proud over its seat, BEAM_GAP clear (answer 12), and the fit checks the recess soffit there
+# brief 43 answer 10: SKY GATE's spine lands in a bronze shoe on the tower's face like the others, and the fit checks
+# the recess soffit there
 SEAT_BEAM_TOWER = "SkyGate"
 # the archive's radial truss chords' role (seoul_production.Role.CHORD), read through ctx so s3's rig, which reads the
 # roof's springs and spines, is never called by them
 ARCHIVE_CHORD = "radial_truss_chord"
-SEAT_BEAM = "rigging.portal_collecting_beam.002"
 SHOE_MARGIN = 1.0
 BEAM_GAP = 2.0            # every spring's end and shoe stay this clear of the rig's remaining members (beam 002),
                           # and the roof this clear of the exposed members at the towers' glass (s3's Exposed)
@@ -127,6 +127,52 @@ PARTS_PER_NODE = 1 + NODE_BOLTS + 2      # the plate, its bolt caps, two tenon e
 def skin_up():
     """The skin's top above S: the boards, a shingle and its lap, a raised tile's rise."""
     return DECK_T + SHINGLE_T + SHINGLE_LAP + RAISED_PROUD
+
+
+# --- the deck line and the lowest underside, shell-free (the user, "Lower the rig columns", brief 60) ----------------
+# Pure arithmetic on the drum's top and the archive's truss chords, so s3's rig_envelopes reads them without calling
+# seoul_roof (whose inputs read rig_envelopes back through the towers' roof seat). seoul_roof's heights use these too.
+Chord = tuple[Sequence[float], Sequence[float], float, float]   # (a, b, w, h): a truss chord as ctx.beam gives it
+
+
+def lowered(top: float, design_s: float) -> float:
+    """S at a point of the edge from its design S (answer 7): the edge's underside (S less EDGE_H) rises over the
+    drum's top by EDGE_RISE_SHARE of its design rise."""
+    return top + EDGE_H + EDGE_RISE_SHARE * (design_s - EDGE_H - top)
+
+
+def truss_band(chords: Sequence[Chord]) -> tuple[float, float]:
+    """A radial truss's (centre z, depth) over its chords: from the lowest chord's underside to the highest's top."""
+    z0 = min(min(a[2], b[2]) - h / 2 for a, b, _, h in chords)
+    z1 = max(max(a[2], b[2]) + h / 2 for a, b, _, h in chords)
+    return (z0 + z1) / 2, z1 - z0
+
+
+def spine_depth(truss_h: float) -> float:
+    """A spine's depth: the truss's, clad in oak each side (SPINE_CLAD)."""
+    return truss_h + 2 * SPINE_CLAD
+
+
+def deepest(spine_depths: Sequence[float]) -> float:
+    """The deepest member under S: the spines, a mouth's edge beam with its light line, the tower edge, a rib."""
+    return max(list(spine_depths) + [EDGE_H + EDGE_LIGHT_T, TOWER_EDGE_H, RIB_H])
+
+
+def deck_z(top: float, truss_z: float, truss_h: float) -> float:
+    """A spine seat's deck line (S at its tower's edge): the truss's centre plus half the spine's depth, lowered over
+    the drum's top (lowered)."""
+    return lowered(top, truss_z + spine_depth(truss_h) / 2)
+
+
+def lowest_underside(top: float, bands: Sequence[tuple[float, float]]) -> float:
+    """The roof's lowest underside: S falls from the centre to its tower edges, so its least is the lowest seat's deck
+    line (deck_z over each truss's (centre z, depth) band) less the deepest member (deepest)."""
+    return min(deck_z(top, z, h) for z, h in bands) - deepest([spine_depth(h) for _, h in bands])
+
+
+def rig_top(top: float, bands: Sequence[tuple[float, float]]) -> float:
+    """The highest a rig member under the roof reaches: the lowest underside less FIXTURE_CLEAR."""
+    return lowest_underside(top, bands) - FIXTURE_CLEAR
 
 
 # --- the accepted leftovers (brief 46 item 26, the user: the roof stays as smoothed, SkyGate's step isn't softened, and
