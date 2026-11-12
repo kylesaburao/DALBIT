@@ -1,12 +1,14 @@
 //! `seoul_rows`' plan-space helpers on geom: [`corners`] and [`bounds`] by rows.md's exact transform
-//! ([`geom::Frame::from_row`]), and [`member_frame`], the yaw, pitch and length `RowWriter.member` writes.
+//! ([`geom::Frame::from_row`]), [`solid_of`], a row's solid by those corners, and [`member_frame`], the yaw, pitch and
+//! length `RowWriter.member` writes.
 //!
 //! Corner order is `seoul_rows.corners`': Roblox's local axes X (along sx), Y (along sz, up) and Z (along sy, plan -y
 //! before yaw); a box's corner `4 * ix + 2 * iy + iz` has X, Y, Z signs from the bits, so corner 0 to corner
 //! [`AXIS_CORNER`]`[a]` runs along local axis a. geom's plan-local axes are (u, v, w) = (X, -Z, Y).
 
 use geom::pymath::{degrees, hypot};
-use geom::{Aabb3, Frame, RowAngles, Vec3};
+use geom::solid::{Block, Wedge};
+use geom::{Aabb3, Frame, RowAngles, Solid, Vec3};
 
 use crate::error::{Result, SeoulError};
 use crate::rows::part::{PITCH, Part, ROLL, YAW};
@@ -84,6 +86,22 @@ pub fn corners(part: &Part) -> Vec<Vec3> {
     pts.into_iter().map(|p| f.point_to_world(p)).collect()
 }
 
+/// A row's solid (`seoul_roof_checks_solids.solid_of`): a wedge row a [`Wedge`], any other row the oriented box of
+/// its [`corners`] (a cyl's box sx long and its least cross size across, a ball's sx cube).
+pub fn solid_of(part: &Part) -> Result<Solid> {
+    let s = part.size_f64();
+    let f = frame(part);
+    Ok(match part.shape {
+        Shape::Wedge => Solid::Wedge(Wedge::new(f, Vec3::new(s[0], s[1], s[2]))?),
+        Shape::Box => Solid::Block(Block::new(f, Vec3::new(s[0], s[1], s[2]))?),
+        Shape::Cyl => {
+            let across = s[1].min(s[2]);
+            Solid::Block(Block::new(f, Vec3::new(s[0], across, across))?)
+        }
+        Shape::Ball => Solid::Block(Block::new(f, Vec3::new(s[0], s[0], s[0]))?),
+    })
+}
+
 /// The plan box over parts (`seoul_rows.bounds`, a cyl or ball by its bounding box); an error for no parts.
 pub fn bounds(parts: &[Part]) -> Result<Aabb3> {
     let pts: Vec<Vec3> = parts.iter().flat_map(corners).collect();
@@ -121,6 +139,9 @@ mod tests {
     use super::*;
     use crate::rows::value::{Finish, Flags, Ref};
     use geom::Milli;
+
+    /// The corners' agreement.
+    const CORNER_TOL: f64 = 1e-9;
 
     fn part(shape: Shape, size: [f64; 3], angles: [f64; 3]) -> Part {
         let m = |v: f64| Milli::from_f64(v).unwrap();
@@ -170,6 +191,23 @@ mod tests {
         );
         let b = bounds(&[part(Shape::Ball, [2.0, 9.0, 9.0], [0.0; 3])]).unwrap();
         assert!(close(b.size(), [2.0, 2.0, 2.0]));
+    }
+
+    #[test]
+    fn a_solid_has_the_rows_corners() {
+        for shape in [Shape::Box, Shape::Wedge, Shape::Cyl, Shape::Ball] {
+            let p = part(shape, [4.0, 2.0, 6.0], [30.0, 15.0, -10.0]);
+            let got = match solid_of(&p).unwrap() {
+                Solid::Block(b) => b.corners(),
+                Solid::Wedge(w) => w.corners(),
+                other => panic!("{other:?}"),
+            };
+            let want = corners(&p);
+            assert_eq!(got.len(), want.len(), "{shape:?}");
+            for c in &want {
+                assert!(got.iter().any(|g| (*g - *c).length() < CORNER_TOL), "{shape:?}: {c:?}");
+            }
+        }
     }
 
     #[test]

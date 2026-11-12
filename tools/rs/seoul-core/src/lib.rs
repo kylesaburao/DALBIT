@@ -8,6 +8,8 @@
 //!   functions.
 //! - [`rows`]: the row model of `seoul_rows.py`, element-local, on the lattice, with its writer.
 //! - [`element`]: [`ElementId`] and [`ElementRows`].
+//! - [`node`]: making a section's element nodes: [`ElementOut`], the section's layers ([`node::SectionLayer`]),
+//!   [`node::link`], [`node::Inputs`] and [`node::element_node`].
 //! - [`assemble`]: page assembly: the global numbering in element-id order, the section table in the Python's key
 //!   order, paging at element boundaries, the Elements table and the part ledger.
 //! - [`decode`]: a section table (a committed page tree) back into rows, and its split into elements, the round
@@ -31,6 +33,7 @@ pub mod element;
 pub mod error;
 pub mod facts;
 pub mod frames;
+pub mod node;
 pub mod oracle;
 pub mod rows;
 pub mod sources;
@@ -41,3 +44,4 @@ pub use element::{ElementId, ElementRows};
 pub use error::{Result, SeoulError};
 pub use frames::Frames;
 pub use geom::pymath::pyround;
+pub use node::ElementOut;
