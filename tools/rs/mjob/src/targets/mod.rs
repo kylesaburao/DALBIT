@@ -127,6 +127,9 @@ pub fn run(config: &Config, probe: &dyn Fn() -> Option<Vec<Proc>>, out: &mut dyn
     };
     if before > config.cap {
         let procs = probe();
+        if procs.is_none() {
+            writeln!(out, "{}ps or lsof couldn't be read; every target kept", format::PREFIX)?;
+        }
         let trees = measure::par_map(&found, |f| {
             if f.protected {
                 Err(io::Error::other("protected"))
