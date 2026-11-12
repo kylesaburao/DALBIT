@@ -194,8 +194,9 @@ Hold a package only on an input it reads (the user, 2026-11-11, on a tower rebui
 as much as possible but don't blindly do it where we crash into bugs or conflicts at the merge point"). Start it against
 the landed skeleton's signatures and the current spec, and rebase or apply a later spec diff on top. Merges stay clean
 because each package owns its files. The shared surface (names, types, the crate root, Cargo files) is frozen at the
-skeleton: a change to it is one small commit of yours, landed before the packages rebase. Packages land one at a time
-as each passes, and a conflicting rebase stops and comes to you.
+skeleton: a change to it is one small commit of yours, landed before the packages rebase. Packages that depend on each
+other stack in order onto one integration branch, each step built and checked in its own worktree, and the branch lands
+with one land.sh run, not one per package. A conflicting rebase or a failed step stops and comes to you.
 Each worktree builds and tests Rust with its own cargo target, never another checkout's (`CARGO_TARGET_DIR` unset for
 the in-tree `tools/rs/target`, or a folder of its own). Cargo builds a workspace crate as one unit in every checkout
 that shares a target, and treats it as fresh by file times, so a shared target can test another tree's code (b4,
