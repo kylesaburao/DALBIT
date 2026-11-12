@@ -12,7 +12,7 @@
 //! elements, then L5's: the park as a place on a tower with a park (its core block
 //! replaced by the lift lobby, which the lowering leaves out; the lobby's `LiftLobby` model rows and zone as
 //! [`Hook::LiftLobby`]) and the ceiling painting under SKY GATE's lintel (each block's tiles as
-//! [`Hook::SkyArtTiles`]).
+//! [`Hook::SkyArtTiles`]), then the detail pass and the fit-out (`game::fitout`, after it, in its own elements).
 
 use std::collections::BTreeMap;
 
@@ -21,6 +21,8 @@ use seoul_core::finishes::FinishKey;
 
 use crate::game::ceiling::{SEAM_LAYER, ceiling};
 use crate::game::elements::{ElementMap, Floor, lift_path};
+use crate::game::fitout::pieces::PieceValues;
+use crate::game::fitout::{FitoutInputs, fitout};
 use crate::game::garden_fit::garden_fit;
 use crate::game::glazing::glazing;
 use crate::game::ground::places::Places;
@@ -32,7 +34,7 @@ use crate::game::rooms::rooms;
 use crate::game::seal::{SealBlock, seal};
 use crate::game::show::{ShowKit, ShowOut, ShowRole, show_sampled};
 use crate::game::trim::trim;
-use crate::game::{DetailInputs, GameLight, GameOut, GameRow};
+use crate::game::{DetailInputs, GameLight, GameOut, GameRow, GameSign};
 use crate::lower::{Coplanar, Lowered, MapReport, PartRow, Placement, lower_sampled};
 use crate::names::{ElementId, ElementPart, Mat, StudyTower};
 use crate::page::hooks::Hook;
@@ -56,14 +58,16 @@ pub struct ShowAttr {
     pub sample: u32,
 }
 
-/// One element's rows before they are written: its game rows, its lights (each on one of its rows), the show data of
-/// its run's parts and the hooks for what rows can't carry.
+/// One element's rows before they are written: its game rows, its lights and signs (each on one of its rows), the show
+/// data of its run's parts and the hooks for what rows can't carry.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ElementGame {
     /// The rows, in the module doc's order.
     pub rows: Vec<GameRow>,
     /// The lights; a light's `part` indexes `rows`.
     pub lights: Vec<GameLight>,
+    /// The signs; a sign's `part` indexes `rows`.
+    pub signs: Vec<GameSign>,
     /// The show data, for a run's element.
     pub show: Vec<ShowAttr>,
     /// The hooks ([`Hook`]).
@@ -114,6 +118,8 @@ pub struct Stage2<'a> {
     pub heights: &'a LiftHeights,
     /// The coplanar set-back's Kit values (the lowering's and the game packages').
     pub coplanar: Coplanar,
+    /// The fit-out's shared pieces' house values.
+    pub pieces: &'a PieceValues,
 }
 
 /// A ground-level row entering a study solid deeper than the ground level's tolerance (G3's recorded intrusions,
@@ -273,6 +279,14 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
         detail
     };
     out.merge(detail);
+    // The fit-out: each of the tower's packages' rows in its own stops' Fitout elements.
+    out.merge(fitout(&FitoutInputs {
+        t,
+        place,
+        stops: &ground.stops,
+        walks: &ground.walks,
+        pieces: inputs.pieces,
+    })?);
     lifts.sort_by(|a, b| a.z.total_cmp(&b.z).then_with(|| a.floor.cmp(&b.floor)));
     let mut elements: BTreeMap<ElementId, ElementGame> = BTreeMap::new();
     for (id, rows) in out.rows {
@@ -280,6 +294,9 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
     }
     for (id, lights) in out.lights {
         elements.entry(id).or_default().lights = lights;
+    }
+    for (id, signs) in out.signs {
+        elements.entry(id).or_default().signs = signs;
     }
     for (id, hooks) in hooks {
         elements.entry(id).or_default().hooks = hooks;

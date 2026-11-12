@@ -53,6 +53,8 @@ named_enum! {
         GardenFit => "garden_fit",
         /// The physical trims the game adds on the envelope (`game::trim`): decor.
         Trim => "trim",
+        /// One zone of a lift stop's fit-out (`game::fitout`): furniture, fittings and lights.
+        Fitout => "fitout",
     }
 }
 
@@ -105,14 +107,15 @@ impl Kind {
             Self::Glazing => Some(ElementKind::Glazing),
             Self::GardenFit => Some(ElementKind::GardenFit),
             Self::Trim => Some(ElementKind::Trim),
+            Self::Fitout => Some(ElementKind::Fitout),
             Self::Tower => None,
         }
     }
 
     /// Its streaming (the plan's section 6 item 6): the container Nonatomic; the envelope Persistent, so the silhouette
     /// never streams out (slices, collar, bands, crowns, fins, junction, seal, the interface band), and the lobbies,
-    /// whose paths the lifts read; the detail, rooms, terraces, park, garden, ceiling, glazing, garden fit and trim
-    /// Atomic with a StreamingMesh.
+    /// whose paths the lifts read; the detail, rooms, terraces, park, garden, ceiling, glazing, garden fit, trim and
+    /// fit-out Atomic with a StreamingMesh.
     pub const fn streaming(self) -> Streaming {
         let mode = match self {
             Self::Tower => StreamMode::Nonatomic,
@@ -133,7 +136,8 @@ impl Kind {
             | Self::Ceiling
             | Self::Glazing
             | Self::GardenFit
-            | Self::Trim => StreamMode::Atomic,
+            | Self::Trim
+            | Self::Fitout => StreamMode::Atomic,
         };
         let lod = match mode {
             StreamMode::Atomic => Some(LevelOfDetail::StreamingMesh),
@@ -205,6 +209,7 @@ impl Slot {
             ElementKind::Glazing => Kind::Glazing,
             ElementKind::GardenFit => Kind::GardenFit,
             ElementKind::Trim => Kind::Trim,
+            ElementKind::Fitout => Kind::Fitout,
         };
         Self {
             tower: id.tower,

@@ -15,6 +15,7 @@ use super::places::Places;
 use super::stops::{self, LOBBY, Stop};
 use super::{Acc, Ctx, M_HEADS, M_LIFT, M_LOBBY, M_SHELL, SOLID, Walk};
 use crate::Result;
+use crate::game::fitout;
 use crate::lower::limits::{EPS, PANEL_DEPTH};
 use crate::lower::solid::Plane;
 use crate::names::{ElementKind, Helper, Mat};
@@ -40,8 +41,8 @@ const RAIL_Y: f64 = 8.0;
 const RAIL_H: f64 = 0.7;
 const RAIL_T: f64 = 1.0;
 const DECK_TOP: f64 = 2.6;
-/// The walks into the hall.
-const WALK_CORE: &str = "the street through the entrance's cut to the lift hall's mouth (the primary route)";
+/// The walks into the hall: the primary route is one walk per leg of its polyline.
+pub const WALK_CORE: &str = "the street through the entrance's cut to the lift hall's mouth (the primary route)";
 const WALK_LIFT: &str = "the lift hall's mouth to the lift";
 /// The clearance standard's widths (README section 4): a primary route and an aisle.
 pub(crate) const PRIMARY: f64 = 12.0;
@@ -264,7 +265,9 @@ fn heads(ctx: &Ctx, acc: &mut Acc, h: &Places, floor_t: f64) -> Result<()> {
 }
 
 /// Builds the hall: the core bank's lobby at `core` and its lift row, the heads `h`, the floor round them, and the
-/// walks in from the street.
+/// walks in from the street: the primary route from the entrance through the street lobby package's waypoints
+/// ([`fitout::hall_via`], the tower's study frame, on the hall's floor) to the stand before the lift hall's mouth, one
+/// walk per leg (the straight line with none), then on to the lift.
 pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, core: (f64, Vec2), h: &Places) -> Result<()> {
     let site = collar_site(ctx.tower);
     let floor_t = ctx.lobby.car_slab;
@@ -300,12 +303,21 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, core: (f64, Vec2),
     let f = ctx.edges[ent.edge];
     let street = geo::plan(ctx.place, fpt(&f, ent.uc, PROUD + reserve(PRIMARY) / HALF), 0.0);
     let stand = laid.mouth() + laid.out() * (PRIMARY / HALF);
-    acc.g.walks.push(Walk {
-        name: WALK_CORE,
-        from: street,
-        to: stand.at_z(0.0),
-        width: PRIMARY,
-    });
+    let via = fitout::hall_via(ctx.tower)
+        .iter()
+        .map(|p| geo::plan(ctx.place, *p, 0.0));
+    let route: Vec<Vec3> = std::iter::once(street)
+        .chain(via)
+        .chain(std::iter::once(stand.at_z(0.0)))
+        .collect();
+    for leg in route.windows(2) {
+        acc.g.walks.push(Walk {
+            name: WALK_CORE,
+            from: leg[0],
+            to: leg[1],
+            width: PRIMARY,
+        });
+    }
     let tp = laid.stop.teleport;
     acc.g.walks.push(Walk {
         name: WALK_LIFT,

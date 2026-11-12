@@ -1,21 +1,23 @@
 //! L7's elements on a synthetic tower: every piece in exactly one element, ids stable and well formed, the envelope and
 //! decor rule on one piece of each family, slices and details apart, slots and ids one to one, the lift paths the
-//! `Lifts` table writes resolving in the model tree, and a tower's container written before its elements by
-//! `seoul_core`'s page assembly whatever order they come in. Run: `cargo test -p seoul-facades --test game_elements`.
+//! `Lifts` table writes resolving in the model tree, a tower's container written before its elements by
+//! `seoul_core`'s page assembly whatever order they come in, and every Model's parent an earlier row of the page (the
+//! Luau builder parents each Model as it reads it). Run: `cargo test -p seoul-facades --test game_elements`.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use seoul_core::assemble::Assembly;
 use seoul_core::facts::tower_key::TowerKey;
-use seoul_core::rows::{ElementWriter, Ref, Stream};
+use seoul_core::rows::{ElementWriter, Ref, Stream, Target};
 use seoul_facades::FacadeError;
 use seoul_facades::game::elements::classify;
 use seoul_facades::game::elements::{
-    ElementError, ElementMap, Floor, Kind, Slot, StreamMode, lift_path, model_name, write_models,
+    ElementError, ElementMap, Floor, Kind, Slot, StreamMode, lift_path, model_name, write_models, write_run_model,
 };
+use seoul_facades::game::fitout::{MODEL_PREFIX, Stop};
 use seoul_facades::game::park::{DECOR, WALK_FLAGS};
-use seoul_facades::names::{Builder, ElementId, ElementKind, Helper, Mat};
+use seoul_facades::names::{Builder, ElementId, ElementKind, Helper, Mat, ShowRole};
 use seoul_facades::study::park::site as park_site;
 use seoul_facades::study::rooms::faces::GlassTex;
 use seoul_facades::study::{GlassFaces, GlassSide, PieceTag, Prim, Tagged, Tower};
@@ -434,6 +436,13 @@ fn the_detail_packages_kinds_stream_atomic_in_their_own_elements() {
 }
 
 #[test]
+fn the_fitout_kind_streams_atomic_in_its_own_elements() {
+    assert_eq!(Kind::Fitout.streaming().mode, StreamMode::Atomic);
+    assert_eq!(Kind::Fitout.element_kind(), Some(ElementKind::Fitout));
+    assert_eq!(Kind::Fitout.as_str(), ElementKind::Fitout.as_str());
+}
+
+#[test]
 fn rooms_take_their_glass_face() {
     let m = map();
     let id = m.rooms(&piece::glass_a1(), 2).unwrap();
@@ -510,6 +519,66 @@ fn the_container_is_assembled_before_its_elements() {
         elements.reverse();
         let assembly = Assembly::new(ROWS_SECTION, elements).unwrap();
         assert_eq!(assembly.elements[0].id, container, "{tower:?}");
+    }
+}
+
+#[test]
+fn every_models_parent_is_an_earlier_row() {
+    for tower in TowerKey::ALL {
+        let container = ElementId::container(tower).rows_id(ROWS_SECTION, ROWS_KIND).unwrap();
+        let mut w = ElementWriter::new(container.clone());
+        write_models(&mut w, &Slot::container(tower), Ref::None).unwrap();
+        let mut elements = vec![w.finish()];
+        // One element of every kind, the fit-out's among them.
+        let fitout = Stop::SkyFloor.element(tower, 0, 0);
+        let ids = ElementKind::ALL
+            .iter()
+            .map(|kind| ElementId::new(tower, *kind, Stop::SkyFloor.index(), 0, 0));
+        for id in ids {
+            let mut w = ElementWriter::new(id.rows_id(ROWS_SECTION, ROWS_KIND).unwrap());
+            let slot = Slot::of_id(&id);
+            write_models(&mut w, &slot, Ref::Foreign(container.clone(), 1)).unwrap();
+            let name = model_name(&slot).unwrap();
+            assert!(
+                !name.contains(FORBIDDEN) && !name.starts_with(FORBIDDEN_FIRST),
+                "{name}"
+            );
+            elements.push(w.finish());
+        }
+        for role in ShowRole::ALL {
+            let run = ElementId::show_run(tower, *role, 1);
+            let mut w = ElementWriter::new(run.rows_id(ROWS_SECTION, ROWS_KIND).unwrap());
+            write_run_model(&mut w, &run, Ref::Foreign(container.clone(), 1)).unwrap();
+            elements.push(w.finish());
+        }
+        elements.reverse();
+        let assembly = Assembly::new(ROWS_SECTION, elements).unwrap();
+        for (pos, e) in assembly.elements.iter().enumerate() {
+            let first = assembly.numbering.first_model(pos);
+            for (i, m) in e.models.iter().enumerate() {
+                let own = first + u32::try_from(i).unwrap();
+                let parent = assembly
+                    .numbering
+                    .resolve(pos, Target::Model, &m.parent, &m.name)
+                    .unwrap();
+                assert!(
+                    parent < own,
+                    "{}: {} under row {parent}, not earlier than {own}",
+                    e.id,
+                    m.name
+                );
+            }
+        }
+        // A fit-out element sorts before its stop's lobby element, so its Model sits in the container.
+        let stop = Floor::SkyFloor.slot(tower).id().unwrap();
+        assert!(fitout.to_string() < stop.to_string());
+        let at = assembly
+            .elements
+            .iter()
+            .find(|e| e.id == fitout.rows_id(ROWS_SECTION, ROWS_KIND).unwrap())
+            .unwrap();
+        assert!(at.models[0].name.starts_with(MODEL_PREFIX));
+        assert_eq!(at.models[0].parent, Ref::Foreign(container.clone(), 1));
     }
 }
 

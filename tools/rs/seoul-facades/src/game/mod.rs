@@ -6,9 +6,14 @@
 //! The detail pass (brief 64 item 31.3) is three more packages, [`glazing`], [`garden_fit`] and [`trim`], each adding
 //! rows only in elements of its own kind ([`DetailKind`]) from what [`DetailInputs`] holds, through the one step
 //! [`detail_rows`]; [`strips`] is their shared inset-strip helper.
+//!
+//! The fit-out (brief 64 item 32) is one package per tower floor in [`fitout`], each adding rows, lights and signs
+//! only in elements of kind `Fitout`, from what [`fitout::FitoutInputs`] holds, with the shared furniture of
+//! [`fitout::pieces`].
 
 pub mod ceiling;
 pub mod elements;
+pub mod fitout;
 pub mod garden_fit;
 pub mod glazing;
 pub mod ground;
@@ -85,20 +90,42 @@ pub struct GameLight {
     pub at: Vec3,
 }
 
-/// A package's rows and lights by element.
+/// One sign, as `seoul_core`'s sign rows take it (`ElementWriter::sign`, the `Signs` table), owned: a SurfaceGui on
+/// one face of the part it hangs on (an index into its element's rows), its label fitted to that face's height, so the
+/// plate sets the sign's size (`SeoulRowsRead.signLine`). Bilingual text is two signs on two plates, or one text
+/// holding both.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GameSign {
+    /// The index of the row it hangs on, in its element's rows.
+    pub part: usize,
+    /// The face of that part it shows on (an `Enum.NormalId` name).
+    pub face: String,
+    /// The text, UTF-8 (Hangul included), never the middle dot.
+    pub text: String,
+    /// A `Kit.Display` family key or an `Enum.Font` name.
+    pub font: String,
+    /// The text's colour, as a finish key's colour.
+    pub colour: String,
+    /// Its line rule and light (`seoul_core::rows::names::SIGN_STYLES`).
+    pub style: String,
+}
+
+/// A package's rows, lights and signs by element.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GameOut {
     /// The rows of each element.
     pub rows: BTreeMap<ElementId, Vec<GameRow>>,
     /// The lights of each element.
     pub lights: BTreeMap<ElementId, Vec<GameLight>>,
+    /// The signs of each element.
+    pub signs: BTreeMap<ElementId, Vec<GameSign>>,
 }
 
 impl GameOut {
-    /// Adds `other`'s rows and lights after this one's, element by element. A light's row index is moved by the rows
-    /// already in its element, whether or not `other` has rows there.
+    /// Adds `other`'s rows, lights and signs after this one's, element by element. A light's or sign's row index is
+    /// moved by the rows already in its element, whether or not `other` has rows there.
     pub fn merge(&mut self, other: GameOut) {
-        let GameOut { rows, lights } = other;
+        let GameOut { rows, lights, signs } = other;
         for (id, lights) in lights {
             let before = self.rows.get(&id).map_or(0, Vec::len);
             let moved = lights.into_iter().map(|mut light| {
@@ -106,6 +133,14 @@ impl GameOut {
                 light
             });
             self.lights.entry(id).or_default().extend(moved);
+        }
+        for (id, signs) in signs {
+            let before = self.rows.get(&id).map_or(0, Vec::len);
+            let moved = signs.into_iter().map(|mut sign| {
+                sign.part += before;
+                sign
+            });
+            self.signs.entry(id).or_default().extend(moved);
         }
         for (id, rows) in rows {
             self.rows.entry(id).or_default().extend(rows);

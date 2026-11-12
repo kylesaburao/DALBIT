@@ -28,6 +28,7 @@ mod legs;
 pub mod places;
 mod stops;
 
+pub use hall::WALK_CORE;
 pub use legs::{WALK_LEG, WALK_PARK};
 
 use std::collections::BTreeMap;

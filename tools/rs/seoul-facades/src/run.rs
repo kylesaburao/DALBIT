@@ -43,6 +43,7 @@ use seoul_towers::context::TowerContext;
 pub use error::{Result, RunError};
 
 use crate::CODE_HASH;
+use crate::game::fitout::pieces::PieceValues;
 use crate::game::ground::StoreyRule;
 use crate::game::ground::places;
 use crate::game::show::{CHAMFER_SAMPLE_PATHS, ShowRole, chamfer_sample};
@@ -141,11 +142,13 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
     let (park_values, park_fp) = park::values(&kit)?;
     let (heights, heights_fp) = lifts::LiftHeights::read(&kit)?;
     let (coplanar, coplanar_fp) = Coplanar::read(&kit)?;
+    let (pieces, pieces_fp) = PieceValues::read(&kit)?;
     let kit_fp = FingerprintBuilder::new(KIT_DOMAIN)
         .fingerprint(&show_fp)
         .fingerprint(&park_fp)
         .fingerprint(&heights_fp)
         .fingerprint(&coplanar_fp)
+        .fingerprint(&pieces_fp)
         .finish();
     let stage1 = stage1::build(&SiteData::load()?)?;
     let mut out = RunOut {
@@ -221,6 +224,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                         storey: &storey,
                         heights: &heights,
                         coplanar,
+                        pieces: &pieces,
                     },
                 )?;
                 if inputs.checks {

@@ -18,9 +18,12 @@ use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::finishes::FinishKey;
 use seoul_facades::checks::coplanar::{COUNT_TEXTURED_SAME_FINISH, Looks, coplanar};
 use seoul_facades::checks::{Values, row_solid};
+use seoul_facades::game::fitout::hall_via;
 use seoul_facades::game::ground::check::{self, is_junction_glow, is_plinth, walks};
 use seoul_facades::game::ground::places::{self, Places};
-use seoul_facades::game::ground::{Ground, Inputs, M_LIFT, StoreyRule, StudyChange, WALK_LEG, WALK_PARK, layout};
+use seoul_facades::game::ground::{
+    Ground, Inputs, M_LIFT, StoreyRule, StudyChange, WALK_CORE, WALK_LEG, WALK_PARK, Walk, layout,
+};
 use seoul_facades::lower::finish::finish;
 use seoul_facades::lower::{Coplanar, PartRow, Placement, lower_sampled};
 use seoul_facades::names::{ElementId, ElementKind, Mat, StudyTower};
@@ -232,6 +235,25 @@ fn every_stop_reserves_its_volume() {
                 row.floor
             );
         }
+    }
+}
+
+/// The street lobby's primary walk is a polyline: one leg from the street through each of its lobby package's waypoints
+/// to the stand before the lift hall's mouth (one straight leg with none), where the walk to the lift starts.
+#[test]
+fn the_primary_walk_runs_through_its_waypoints_to_the_lift_halls_stand() {
+    for tower in TowerKey::ALL {
+        let g = ground(tower);
+        let legs: Vec<&Walk> = g.walks.iter().filter(|w| w.name == WALK_CORE).collect();
+        assert_eq!(legs.len(), hall_via(tower).len() + 1, "{tower:?}");
+        for pair in legs.windows(2) {
+            assert_eq!(pair[0].to, pair[1].from, "{tower:?}: the legs chain");
+        }
+        let stand = legs.last().unwrap().to;
+        assert!(
+            g.walks.iter().any(|w| w.name != WALK_CORE && w.from == stand),
+            "{tower:?}: the lift's walk starts at the stand"
+        );
     }
 }
 
