@@ -275,6 +275,11 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
        note above was wrong for GUST): the same seoul-below rule moves ServiceLiftC CLEAR_PRIMARY 12 behind that door's
        glass (b5), folded into the item 30 turn branch with one more TestPlace2 build; the joint and door stay as drawn,
        so no leaf stacks. SKY GATE's three doors are clear.
+       **GUST's service-lift area is rebuilt now** (the user, 2026-11-12, after b5 found no simple move works: the door
+       is 61 degrees off the lift's axis and the B1 lobby is already at LOBBY 12): "Rebuild the lift area now": GUST's whole
+       service-lift group (shaft, landing, lobby and passage C's start) is re-placed clear of the door at full width,
+       which needs Below's corridor fit-out ported to Rust and a new position rule (b5); item 30's MOONLIGHT turn waits
+       for it. Not chosen: the folded leaf (about 15.2 clear) or a lobby under LOBBY 12.
        6. **SKY GATE's terrace sides** (item 14's "the low stacked-stone terraces"; the study's lawns cover the stone
           bodies, so every side reads as lawn): "Face them in stone": a thin coursed-stone facing on each lawn terrace's
           exposed side, lawn tops and every drawn piece unchanged (b7's G1).
