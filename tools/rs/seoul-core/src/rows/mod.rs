@@ -2,7 +2,7 @@
 //!
 //! - [`names`]: the key, column, shape, flag, stream, finish, light, emitter, sign and attribute names, with the
 //!   Python's names.
-//! - [`value`]: the cell types ([`Shape`], [`Flags`], [`Finish`], [`Stream`], [`AttrValue`], [`Ref`]).
+//! - [`value`]: the cell types ([`Shape`], [`Flags`], [`Finish`], [`Stream`], [`AttrValue`], [`CFrame`], [`Ref`]).
 //! - [`detail`]: [`LevelOfDetail`], a Models row's optional level of detail.
 //! - [`part`]: [`Part`], [`Model`] and [`Meta`].
 //! - [`schema`]: the per-part keys ([`RowKey`]) as one schema of [`Cell`]s.
@@ -25,5 +25,5 @@ pub mod writer;
 pub use detail::LevelOfDetail;
 pub use part::{Meta, Model, Part, Pivot};
 pub use schema::{Cell, Col, Row, RowKey, Target};
-pub use value::{AttrValue, Finish, Flags, Ref, Shape, Stream, is_finish};
-pub use writer::{BeamSpec, ElementWriter, GateSpec, LightSpec, PartSpec, attr_number};
+pub use value::{AttrValue, CFrame, Finish, Flags, Ref, Shape, Stream, attr_value_len, is_finish};
+pub use writer::{BeamSpec, ElementWriter, GateSpec, LightSpec, PartSpec, attr_cframe, attr_number, cframe};
