@@ -155,3 +155,5 @@
 {"id":"g2:201","writer":"g2","seq":201,"t":"2026-11-12T04:45:02.869Z","task":"brief61:g2-moonr3","kind":"step","stage":"R3-8","n":7,"total":9}
 {"id":"g2:202","writer":"g2","seq":202,"t":"2026-11-12T04:45:53.256Z","task":"brief61:g2-moonicon-fix","kind":"start","owner":"g2","title":"item 171 MOON icon: spec fixes","cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/moonicon","branch":"g2-moonicon","host_pid":93267}
 {"id":"g2:203","writer":"g2","seq":203,"t":"2026-11-12T04:47:07.991Z","task":"brief61:g2-moonr3","kind":"step","stage":"fixture","n":8,"total":9}
+{"id":"g2:204","writer":"g2","seq":204,"t":"2026-11-12T04:47:41.404Z","task":"brief61:g2-moonr3","kind":"done","result":"pass","sha":"443dde081"}
+{"id":"g2:205","writer":"g2","seq":205,"t":"2026-11-12T04:48:08.516Z","task":"brief61:g2-bcdja","kind":"done","result":"pass","sha":"0dd5189c7"}
