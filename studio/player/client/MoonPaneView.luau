@@ -1,0 +1,418 @@
+--!strict
+-- The MOON panel's item pane, what each state shows (brief 61 S4; items 109, 110 and 123; the States board A to S, the
+-- Shop, Owned and Phone* item boards; note n1 "Button roles"): MoonPaneRules' machine read into the rows MoonPane draws,
+-- on plain values with no Roblox API, so the offline test (studio/player/tests/moon_pane.luau) drives it.
+--   MoonPaneView.view(m, item, ctx, T, compact) -> MoonPaneRules.View   what the pane shows: the price row, the rows
+--       (label, status, buttons with their words, roles and widths), the GIFT TO list and the focus target. compact
+--       (phone and tablet): FOR YOU and FOR SOMEONE HERE's buttons share one row with no labels, the phone boards' way
+--   MoonPaneView.letter(m, item, ctx) -> string   the States board's letter for this state ("A", "H1", "Browse")
+-- T is Kit.MoonPanel's words (MoonRules.Words). The machine, its phases and the types are MoonPaneRules'.
+-- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonPaneView. Mirror of studio/player/client/MoonPaneView.luau in the
+-- project folder.
+local HudNames = require("./HudNames")
+local MoonPaneRules = require("./MoonPaneRules")
+local MoonRules = require("./MoonRules")
+local MoonType = require("./MoonType")
+
+local ROLE = HudNames.ButtonRole
+local TIER, STRENGTH = MoonType.Tier, MoonType.Strength
+local Phase, Act, Kind = MoonPaneRules.Phase, MoonPaneRules.Act, MoonPaneRules.Kind
+local isMoon, affordable = MoonPaneRules.isMoon, MoonPaneRules.affordable
+local NO_ANSWER, REASON_KEY = MoonPaneRules.NoAnswer, MoonPaneRules.ReasonKey
+
+local MoonPaneView = {}
+
+local function button(
+	act: MoonPaneRules.Act,
+	words: string,
+	role: HudNames.ButtonRole,
+	lit: boolean?
+): MoonPaneRules.Button
+	return { act = act, words = words, role = role, lit = lit == true, confirm = false }
+end
+
+local function row(label: string?, buttons: { MoonPaneRules.Button }?, plain: boolean?): MoonPaneRules.Row
+	return {
+		label = label,
+		tier = TIER.Item,
+		strength = STRENGTH.Rest,
+		buttons = if buttons ~= nil then buttons else {},
+		plain = plain == true,
+	}
+end
+
+local function statusRow(label: string?, status: string, plain: boolean?): MoonPaneRules.Row
+	local r = row(label, nil, plain)
+	r.status = status
+	return r
+end
+
+-- a line of words alone (a reason, the LEAVES line, the pending line): BODY
+local function bodyRow(words: string): MoonPaneRules.Row
+	local r = row(words)
+	r.tier, r.strength = TIER.Body, STRENGTH.Full
+	return r
+end
+
+local function number(n: number, T: MoonRules.Words): string
+	return MoonRules.number(n, T.Thousands)
+end
+
+local function priceWords(item: MoonPaneRules.PaneItem, T: MoonRules.Words): string
+	if item.priceText ~= nil then
+		return item.priceText
+	end
+	local price = if item.price ~= nil then item.price else 0
+	return if isMoon(item) then MoonRules.price(price, T) else MoonRules.robux(price, T)
+end
+
+-- a spend's words: the word with the price for a Robux spend (the R$ is the cue, n1), the word alone for MOON
+local function spendWords(word: string, item: MoonPaneRules.PaneItem, T: MoonRules.Words): string
+	return if isMoon(item) then word else string.format(T.RobuxActionFormat, word, priceWords(item, T))
+end
+
+local function spendRole(item: MoonPaneRules.PaneItem, main: boolean): HudNames.ButtonRole
+	if isMoon(item) then
+		return if main then ROLE.SpendMain else ROLE.Spend
+	end
+	return if main then ROLE.RobuxMain else ROLE.Robux
+end
+
+local function buyButton(item: MoonPaneRules.PaneItem, T: MoonRules.Words, main: boolean): MoonPaneRules.Button
+	return button(Act.Buy, spendWords(T.Buy, item, T), spendRole(item, main))
+end
+
+-- EQUIP's row: EQUIP the PRIMARY, or WORN as a lit SECONDARY that takes it off
+local function equipRow(item: MoonPaneRules.PaneItem, T: MoonRules.Words): MoonPaneRules.Row
+	local label = if item.equipWord ~= nil then item.equipWord else T.OnMe
+	local b = if item.worn
+		then button(Act.Equip, T.Worn, ROLE.Secondary, true)
+		else button(Act.Equip, T.Equip, ROLE.Primary)
+	return row(label, { b }, true)
+end
+
+-- the gift row: GIFT (lit while the list is open), NEEDS MOON when short, VIEW PASS without the GIFT PASS (H1), nothing
+-- when the item can't be gifted at all
+local function giftRow(
+	item: MoonPaneRules.PaneItem,
+	ctx: MoonPaneRules.Ctx,
+	T: MoonRules.Words,
+	label: string,
+	lit: boolean
+): MoonPaneRules.Row?
+	if not item.giftable then
+		if item.needsPass == true then
+			return row(T.GiftNeedsPass, { button(Act.ViewPass, T.ViewPass, ROLE.Secondary) })
+		end
+		return nil
+	end
+	if not affordable(item, ctx) then
+		local r = statusRow(label, T.NeedsMoon)
+		r.compact = T.GiftNeedsMoon
+		return r
+	end
+	return row(label, { button(Act.Gift, T.Gift, ROLE.Secondary, lit) }, true)
+end
+
+local function add(rows: { MoonPaneRules.Row }, r: MoonPaneRules.Row?)
+	if r ~= nil then
+		table.insert(rows, r)
+	end
+end
+
+-- FOR YOU's row as the item stands: OWNED's EQUIP, NOT ON SALE YET, the MOON still needed with GET MOON, or BUY
+-- (main unless something else is: STAFF's EQUIP, the open list)
+local function forYou(
+	item: MoonPaneRules.PaneItem,
+	ctx: MoonPaneRules.Ctx,
+	T: MoonRules.Words,
+	main: boolean
+): MoonPaneRules.Row?
+	if item.owned then
+		return if item.equippable == true then equipRow(item, T) else nil
+	elseif not item.saleable or item.price == nil then
+		return statusRow(T.ForYou, T.NotOnSale, true)
+	elseif not affordable(item, ctx) then
+		local short = (item.price :: number) - ctx.balance
+		return row(
+			string.format(T.MoreMoonFormat, number(short, T)),
+			{ button(Act.GetMoon, T.GetMoon, ROLE.SpendMain) }
+		)
+	end
+	return row(T.ForYou, { buyButton(item, T, main) }, true)
+end
+
+local function browseRows(
+	item: MoonPaneRules.PaneItem,
+	ctx: MoonPaneRules.Ctx,
+	T: MoonRules.Words,
+	listOpen: boolean
+): { MoonPaneRules.Row }
+	local rows: { MoonPaneRules.Row } = {}
+	local staffEquip = ctx.staff and not item.owned and item.equippable == true
+	if staffEquip then
+		local r = equipRow(item, T)
+		r.label = T.ForStaff
+		add(rows, r)
+	end
+	add(rows, forYou(item, ctx, T, not staffEquip and not listOpen))
+	add(rows, giftRow(item, ctx, T, T.ForSomeoneHere, listOpen))
+	return rows
+end
+
+local function priceRow(
+	m: MoonPaneRules.Machine,
+	item: MoonPaneRules.PaneItem,
+	ctx: MoonPaneRules.Ctx,
+	T: MoonRules.Words
+): MoonPaneRules.PriceRow?
+	if item.price == nil then
+		return nil
+	elseif item.owned and item.kind == Kind.Item then
+		return { words = T.Owned, dim = false, right = T.AlsoInOwned }
+	elseif not isMoon(item) then
+		return {
+			words = priceWords(item, T),
+			dim = not item.saleable,
+			right = if m.phase == Phase.Waiting then T.RobloxConfirms else nil,
+		}
+	end
+	return { words = priceWords(item, T), dim = false, right = string.format(T.YouHaveFormat, number(ctx.balance, T)) }
+end
+
+-- the confirm's rows (A, G): the question on its own row (a gift's @username under it), the LEAVES line on its own
+-- (a MOON spend: 9,999,999 MOON LEAVES 9,987,499 beside CONFIRM would not fit the pane), then CANCEL and CONFIRM with its
+-- price at the row's right end (PhoneConfirm's order)
+local function confirmRows(
+	m: MoonPaneRules.Machine,
+	item: MoonPaneRules.PaneItem,
+	ctx: MoonPaneRules.Ctx,
+	T: MoonRules.Words
+): { MoonPaneRules.Row }
+	local to = m.recipient
+	local q = if to ~= nil
+		then string.format(T.QuestionGiftFormat, to.name)
+		else string.format(T.QuestionBuyFormat, item.name)
+	local question = row(q)
+	question.strength = STRENGTH.Full
+	question.user = if to ~= nil then string.format(T.UsernameFormat, to.user) else nil
+	local rows = { question }
+	if isMoon(item) and item.price ~= nil then
+		add(rows, bodyRow(string.format(T.LeavesFormat, number(ctx.balance, T), number(ctx.balance - item.price, T))))
+	end
+	local yes =
+		button(Act.Confirm, string.format(T.SpendActionFormat, T.Confirm, priceWords(item, T)), spendRole(item, true))
+	yes.confirm = true
+	add(rows, row(nil, { button(Act.Cancel, T.Cancel, ROLE.Tertiary), yes }))
+	return rows
+end
+
+local function waitingRows(
+	m: MoonPaneRules.Machine,
+	ctx: MoonPaneRules.Ctx,
+	T: MoonRules.Words,
+	pending: boolean
+): { MoonPaneRules.Row }
+	local label = if m.recipient ~= nil then T.ForSomeoneHere else T.ForYou
+	if not pending then
+		return { statusRow(label, T.Waiting) }
+	end
+	if ctx.now < m.since + m.V.PendingDelaySeconds then
+		return { row(label) }
+	end
+	return { statusRow(label, T.Buying), bodyRow(T.PendingLine) }
+end
+
+local function failedRows(
+	m: MoonPaneRules.Machine,
+	item: MoonPaneRules.PaneItem,
+	T: MoonRules.Words
+): { MoonPaneRules.Row }
+	local reason = if m.reason ~= nil then m.reason else NO_ANSWER
+	local words = T[REASON_KEY .. reason]
+	local retry = button(Act.TryAgain, spendWords(T.TryAgain, item, T), spendRole(item, true))
+	return {
+		row(T.DidntGoThrough, { retry }),
+		bodyRow(if type(words) == "string" then words else T[REASON_KEY .. NO_ANSWER]),
+	}
+end
+
+local function sentRows(
+	m: MoonPaneRules.Machine,
+	item: MoonPaneRules.PaneItem,
+	ctx: MoonPaneRules.Ctx,
+	T: MoonRules.Words
+): { MoonPaneRules.Row }
+	local to = m.recipient
+	local sent = statusRow(string.format(T.SentToFormat, if to ~= nil then to.name else ""), T.Done)
+	sent.strength = STRENGTH.Full
+	sent.user = if to ~= nil then string.format(T.UsernameFormat, to.user) else nil
+	local rows = { sent }
+	if isMoon(item) and item.price ~= nil and m.before ~= nil then
+		local before = m.before :: number
+		add(rows, bodyRow(string.format(T.LeavesFormat, number(before, T), number(before - item.price, T))))
+	end
+	add(rows, giftRow(item, ctx, T, T.ForSomeoneElse, false))
+	return rows
+end
+
+local function leftRows(m: MoonPaneRules.Machine, T: MoonRules.Words): { MoonPaneRules.Row }
+	local to = m.recipient
+	local gone = row(
+		string.format(T.LeftFormat, if to ~= nil then to.name else ""),
+		{ button(Act.PickAgain, T.PickAgain, ROLE.Secondary) }
+	)
+	gone.strength = STRENGTH.Full
+	gone.user = if to ~= nil then string.format(T.UsernameFormat, to.user) else nil
+	return { gone, bodyRow(T.NothingSpent) }
+end
+
+-- GIFT TO: each recipient's name over their @username with SEND; NO ONE HERE WITHOUT IT when none; WAITING while asked
+local function giftList(m: MoonPaneRules.Machine, T: MoonRules.Words): MoonPaneRules.List
+	local rows: { MoonPaneRules.Row } = {}
+	local targets = m.targets
+	if targets == nil then
+		return { heading = T.GiftHeading, rows = rows, empty = T.Waiting }
+	end
+	for _, r in targets do
+		local send = button(Act.Send, T.Send, ROLE.Secondary)
+		send.target = r.id
+		local line = row(r.name, { send })
+		line.strength = STRENGTH.Full
+		line.user = string.format(T.UsernameFormat, r.user)
+		table.insert(rows, line)
+	end
+	return { heading = T.GiftHeading, rows = rows, empty = if #rows == 0 then T.NoOneWithout else nil }
+end
+
+-- the focus target: the phase's main button, else the first button shown
+local function focusOf(
+	m: MoonPaneRules.Machine,
+	rows: { MoonPaneRules.Row },
+	list: MoonPaneRules.List?
+): MoonPaneRules.Focus?
+	local wants: MoonPaneRules.Act? = nil
+	if m.phase == Phase.Confirm or m.phase == Phase.GiftConfirm then
+		wants = Act.Confirm
+	elseif m.phase == Phase.Failed then
+		wants = Act.TryAgain
+	elseif m.phase == Phase.Left then
+		wants = Act.PickAgain
+	elseif m.phase == Phase.GiftList and list ~= nil and #list.rows > 0 then
+		local first = list.rows[1].buttons[1]
+		return { act = first.act, target = first.target }
+	end
+	for _, r in rows do
+		for _, b in r.buttons do
+			if wants == nil or b.act == wants then
+				return { act = b.act, target = b.target }
+			end
+		end
+	end
+	return nil
+end
+
+-- compact: the plain rows' buttons in one row with no labels (PhoneItem: BUY GIFT), every other row as it is
+local function compactRows(rows: { MoonPaneRules.Row }): { MoonPaneRules.Row }
+	local out: { MoonPaneRules.Row } = {}
+	local shared: MoonPaneRules.Row? = nil
+	for _, r in rows do
+		if r.compact ~= nil then
+			local alone = table.clone(r)
+			alone.label, alone.status, alone.compact = r.compact, nil, nil
+			table.insert(out, alone)
+		elseif r.plain and r.status == nil and #r.buttons > 0 then
+			if shared == nil then
+				shared = row(nil, {})
+				table.insert(out, shared :: MoonPaneRules.Row)
+			end
+			for _, b in r.buttons do
+				table.insert((shared :: MoonPaneRules.Row).buttons, b)
+			end
+		else
+			table.insert(out, r)
+		end
+	end
+	return out
+end
+
+local function rowsOf(
+	m: MoonPaneRules.Machine,
+	item: MoonPaneRules.PaneItem,
+	ctx: MoonPaneRules.Ctx,
+	T: MoonRules.Words
+): { MoonPaneRules.Row }
+	local phase = m.phase
+	if phase == Phase.Confirm or phase == Phase.GiftConfirm then
+		return confirmRows(m, item, ctx, T)
+	elseif phase == Phase.Pending or phase == Phase.Waiting then
+		return waitingRows(m, ctx, T, phase == Phase.Pending)
+	elseif phase == Phase.Failed then
+		return failedRows(m, item, T)
+	elseif phase == Phase.Sent then
+		return sentRows(m, item, ctx, T)
+	elseif phase == Phase.Left then
+		return leftRows(m, T)
+	end
+	return browseRows(item, ctx, T, phase == Phase.GiftList)
+end
+
+function MoonPaneView.view(
+	m: MoonPaneRules.Machine,
+	item: MoonPaneRules.PaneItem,
+	ctx: MoonPaneRules.Ctx,
+	T: MoonRules.Words,
+	compact: boolean
+): MoonPaneRules.View
+	local phase: MoonPaneRules.Phase = if m.key == item.key then m.phase else Phase.Browse
+	if m.key ~= item.key then
+		MoonPaneRules.reset(m, item.key)
+	end
+	if phase == Phase.Bought and not item.owned then
+		-- bought before State says so: D shows it owned at once
+		local bought = table.clone(item)
+		bought.owned = true
+		item = bought
+	end
+	local rows = rowsOf(m, item, ctx, T)
+	local list = if phase == Phase.GiftList then giftList(m, T) else nil
+	local asking = phase == Phase.Confirm or phase == Phase.GiftConfirm
+	return {
+		phase = phase,
+		price = if asking then nil else priceRow(m, item, ctx, T),
+		rows = if compact then compactRows(rows) else rows,
+		list = list,
+		focus = focusOf(m, rows, list),
+	}
+end
+
+function MoonPaneView.letter(m: MoonPaneRules.Machine, item: MoonPaneRules.PaneItem, ctx: MoonPaneRules.Ctx): string
+	local phase: MoonPaneRules.Phase = if m.key == item.key then m.phase else Phase.Browse
+	local letters: { [MoonPaneRules.Phase]: string } = {
+		[Phase.Confirm] = "A",
+		[Phase.Waiting] = "C",
+		[Phase.Bought] = "D",
+		[Phase.GiftConfirm] = "G",
+		[Phase.Pending] = "P",
+		[Phase.Failed] = "Q",
+		[Phase.Sent] = "R",
+		[Phase.Left] = "S",
+	}
+	if letters[phase] ~= nil then
+		return letters[phase]
+	elseif phase == Phase.GiftList then
+		return if m.targets ~= nil and #m.targets == 0 then "H2" else "F"
+	elseif item.owned then
+		return "D"
+	elseif not item.saleable then
+		return "E"
+	elseif not affordable(item, ctx) then
+		return "B"
+	elseif ctx.staff and item.equippable == true then
+		return "I"
+	elseif not item.giftable and item.needsPass == true then
+		return "H1"
+	end
+	return Phase.Browse
+end
+return table.freeze(MoonPaneView)
