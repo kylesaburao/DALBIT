@@ -1,13 +1,15 @@
 //! The Site's run end to end (design section 4, package S8) and its page: [`build_all`] runs layers 1 to 4, each as one
 //! graph on an `Executor`, every node registered from plans read off the layers before ([`plans`]) and fed its source
 //! items ([`sources`]), the pieces' keep-out tiles built in their layer ([`tiles`]); [`SiteBuild`] holds every node's
-//! output, the fills and pieces in `FILL_ORDER`. [`page`] writes `SeoulPlanSite.luau` from it.
+//! output, the fills and pieces in `FILL_ORDER`. [`page`] writes `SeoulPlanSite.luau` from it; [`entry`] is the page
+//! entry (`site_plan`).
 //!
 //! - **Layers.** A node's input from an earlier layer is a source item of the producer's id text under its output hash
 //!   (`names::ids::link`), so a layer's graph holds its own nodes and the items they declare.
 //! - **The Towers' forms.** `seoul.towers.form.<T>` runs in layer 1 (seoul-towers' node and sources): Stage A's
 //!   footprints read the placed forms as the Towers make them.
 
+pub mod entry;
 pub mod page;
 pub mod plans;
 pub mod sources;
@@ -20,11 +22,12 @@ use graph::{Executor, Graph, InputId, NodeId, SourceId};
 use seoul_core::facts::tower_key::TowerKey;
 use serde::de::DeserializeOwned;
 
+use crate::checks::outcome::SiteOutcome;
 use crate::error::SiteError;
 use crate::facts::FillFacts;
 use crate::node::NodeCtx;
 use crate::primaries::view::{SiteView, ViewInputs};
-use crate::register::{self, CheckPlan};
+use crate::register;
 use crate::{ElementOut, inputs, primaries};
 pub use sources::{NodeOutput, RepoInputs};
 
@@ -40,12 +43,23 @@ pub struct SiteBuild {
     pub fills: Vec<NodeId>,
     /// The pieces' nodes, in `register_pieces`' order.
     pub pieces: Vec<NodeId>,
+    /// The check nodes layer 5 ran (`checks::plan`'s), in id order; none when the checks weren't asked for.
+    pub checks: Vec<NodeId>,
 }
 
 impl SiteBuild {
     /// Node `id`'s output, decoded.
     pub fn get<T: DeserializeOwned>(&self, id: &NodeId) -> Result<T, SiteError> {
         decode(&self.outputs, id)
+    }
+
+    /// Every check node's outcomes, in id order.
+    pub fn outcomes(&self) -> Result<Vec<SiteOutcome>, SiteError> {
+        let mut out = Vec::new();
+        for id in &self.checks {
+            out.extend(self.get::<ElementOut<Vec<SiteOutcome>>>(id)?.facts);
+        }
+        Ok(out)
     }
 
     /// The Site's view of the layer 1 and 2 facts.
@@ -135,15 +149,15 @@ fn view_inputs(outputs: &BTreeMap<NodeId, NodeOutput>, towers: &[TowerKey]) -> R
     })
 }
 
-/// The Site built from the repo at `root` on `exec` (module doc), the checks of `checks` run in layer 5 when it plans
-/// any.
-pub fn build_all(root: &Path, exec: &Executor<'_>, checks: &CheckPlan) -> Result<SiteBuild, SiteError> {
+/// The Site built from the repo at `root` on `exec` (module doc), with layer 5's checks (`checks::plan` over every fill
+/// and piece) when `run_checks`.
+pub fn build_all(root: &Path, exec: &Executor<'_>, run_checks: bool) -> Result<SiteBuild, SiteError> {
     let repo = RepoInputs::load(root)?;
-    build_from(&repo, exec, checks)
+    build_from(&repo, exec, run_checks)
 }
 
 /// [`build_all`] from loaded inputs.
-pub fn build_from(repo: &RepoInputs, exec: &Executor<'_>, checks: &CheckPlan) -> Result<SiteBuild, SiteError> {
+pub fn build_from(repo: &RepoInputs, exec: &Executor<'_>, run_checks: bool) -> Result<SiteBuild, SiteError> {
     let ctx = NodeCtx::new()?;
     let towers = TowerKey::ALL.to_vec();
     let mut outputs = BTreeMap::new();
@@ -161,8 +175,7 @@ pub fn build_from(repo: &RepoInputs, exec: &Executor<'_>, checks: &CheckPlan) ->
 
     let mut g = Graph::new();
     let fill = plans::fill(&SiteView::assemble(view.clone())?, &towers)?;
-    let fills = plans::fill_ids(&fill)?;
-    register::register_fill(&mut g, &ctx, &fill)?;
+    let fills = register::register_fill(&mut g, &ctx, &fill)?;
     run_layer(g, exec, repo, &mut outputs)?;
 
     let mut g = Graph::new();
@@ -179,15 +192,21 @@ pub fn build_from(repo: &RepoInputs, exec: &Executor<'_>, checks: &CheckPlan) ->
     register::register_pieces(&mut g, &ctx, &pieces)?;
     run_layer(g, exec, repo, &mut outputs)?;
 
-    if !checks.element_checks.is_empty() || !checks.main_checks.is_empty() {
+    let piece_ids = plans::piece_ids()?;
+    let mut checks = Vec::new();
+    if run_checks {
+        let placers: Vec<NodeId> = fills.iter().chain(&piece_ids).cloned().collect();
         let mut g = Graph::new();
-        register::register_check(&mut g, &ctx, checks)?;
+        register::register_check(&mut g, &ctx, &crate::checks::plan(&towers, &placers)?)?;
+        checks = g.nodes().map(|n| n.id().clone()).collect();
+        checks.sort();
         run_layer(g, exec, repo, &mut outputs)?;
     }
     Ok(SiteBuild {
         outputs,
         view,
         fills,
-        pieces: plans::piece_ids()?,
+        pieces: piece_ids,
+        checks,
     })
 }

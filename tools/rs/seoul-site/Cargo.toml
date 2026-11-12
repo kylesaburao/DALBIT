@@ -11,6 +11,8 @@ publish.workspace = true
 cache = { path = "../cache" }
 # The checks (package S8b): their outcomes and the tier table (`checks`), the coverage index (`spatial`).
 checks = { path = "../checks" }
+# The page entry's machine pool (`section::entry`, `site_plan`).
+common = { path = "../common" }
 datum = { path = "../datum" }
 geom = { path = "../geom", features = ["serde"] }
 graph = { path = "../graph" }
@@ -18,6 +20,8 @@ keepout = { path = "../keepout" }
 kit = { path = "../kit" }
 luaupage = { path = "../luaupage" }
 planar = { path = "../planar" }
+# The per-element diff report against the committed page (`diff`).
+plandiff = { path = "../plandiff" }
 poly = { path = "../poly" }
 pyrandom = { path = "../pyrandom" }
 seoul-core = { path = "../seoul-core" }
@@ -27,8 +31,6 @@ serde.workspace = true
 spatial = { path = "../spatial" }
 
 [dev-dependencies]
-# The run's test makes its machine pool.
-common = { path = "../common" }
 # The drift test reads the Python's text (pysource).
 pysource = { path = "../pysource" }
 # The footprint's oracle reads the Python's placed forms (seoul-towers' committed fixture); float_roundtrip parses each

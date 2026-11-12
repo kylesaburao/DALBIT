@@ -11,6 +11,7 @@ use std::path::Path;
 
 use geom::Milli;
 use luaupage::Value;
+use seoul_core::ElementRows;
 use seoul_core::decode::read_section;
 use seoul_core::rows::{Finish, Flags, Part, Ref, Shape};
 
@@ -154,28 +155,9 @@ impl PageOracle {
         let mut rows: BTreeMap<OracleKey, Vec<OracleRow>> = BTreeMap::new();
         let mut unkeyed = Vec::new();
         for p in &whole.parts {
-            let meta = usize::try_from(p.meta)
-                .ok()
-                .and_then(|m| m.checked_sub(1))
-                .and_then(|m| whole.meta.get(m));
-            let model = match &p.model {
-                Ref::Local(m) => usize::try_from(*m)
-                    .ok()
-                    .and_then(|m| m.checked_sub(1))
-                    .and_then(|m| whole.models.get(m)),
-                _ => None,
-            };
-            match (meta, model) {
-                (Some(meta), Some(model)) => {
-                    let k = OracleKey {
-                        source_id: meta.source_id.clone(),
-                        component: meta.component.clone(),
-                        placement: meta.placement.clone(),
-                        family: family_of(&model.name).to_owned(),
-                    };
-                    rows.entry(k).or_default().push(OracleRow::from(p));
-                }
-                _ => unkeyed.push(OracleRow::from(p)),
+            match key_of(whole, p) {
+                Some(k) => rows.entry(k).or_default().push(OracleRow::from(p)),
+                None => unkeyed.push(OracleRow::from(p)),
             }
         }
         for list in rows.values_mut() {
@@ -255,8 +237,26 @@ impl PageOracle {
     }
 }
 
-/// The Pieces rows of the page's `Pieces` table.
-fn pieces_of(v: &Value) -> Result<Vec<PieceRow>, SiteError> {
+/// Part `p`'s key in `rows`, a decoded section's (global references): its Meta row's sourceId, component and placement
+/// and its model's family; none when it has no Meta row or no model of the section's.
+#[must_use]
+pub fn key_of(rows: &ElementRows, p: &Part) -> Option<OracleKey> {
+    let row = |i: u32| usize::try_from(i).ok().and_then(|i| i.checked_sub(1));
+    let meta = row(p.meta).and_then(|m| rows.meta.get(m))?;
+    let model = match &p.model {
+        Ref::Local(m) => row(*m).and_then(|m| rows.models.get(m))?,
+        _ => return None,
+    };
+    Some(OracleKey {
+        source_id: meta.source_id.clone(),
+        component: meta.component.clone(),
+        placement: meta.placement.clone(),
+        family: family_of(&model.name).to_owned(),
+    })
+}
+
+/// The Pieces rows of a page's `Pieces` table.
+pub fn pieces_of(v: &Value) -> Result<Vec<PieceRow>, SiteError> {
     let rows = v
         .to_rows()
         .ok_or_else(|| page_error(format!("{} isn't numeric rows", key::PIECES)))?;

@@ -33,14 +33,14 @@ pub fn chunk_parts(page: &ElementRows) -> Result<SiteOutcome, SiteError> {
         *counts.entry(m).or_default() += 1;
     }
     let worst = counts.values().copied().max().unwrap_or(0);
-    Ok(outcome(
+    outcome(
         "chunk_parts",
         worst <= CHUNK && !counts.contains_key(&0),
         &format!(
             "every chunk model holds at most {CHUNK} parts (the most {worst}, {} models)",
             counts.len()
         ),
-    )?)
+    )
 }
 
 /// `site.part_count` on the decoded page's rows and its Pieces.
@@ -62,7 +62,7 @@ pub fn part_count(page: &ElementRows, pieces: &[PieceRow]) -> Result<SiteOutcome
     let total = n + est;
     let [lo, hi] = SITE_SHARE;
     let outside = if (lo..=hi).contains(&total) { "" } else { ", OUTSIDE it" };
-    Ok(outcome(
+    outcome(
         "part_count",
         total <= BUDGET_TOP,
         &format!(
@@ -70,7 +70,7 @@ pub fn part_count(page: &ElementRows, pieces: &[PieceRow]) -> Result<SiteOutcome
              the plaza, boulevard and landscaping budget tops at {BUDGET_TOP})",
             pieces.len()
         ),
-    )?)
+    )
 }
 
 /// A part's key for the round trip: its own columns, its model's name and its Meta row, each resolved from the
@@ -139,7 +139,7 @@ pub fn tables_fresh(written: &ElementRows, built: &[ElementRows]) -> Result<Site
         let missing = want.iter().filter(|k| page.binary_search(k).is_err()).count();
         format!(": {extra} page parts not built, {missing} built parts not on the page")
     };
-    Ok(outcome(
+    outcome(
         "tables_fresh",
         same,
         &format!(
@@ -147,5 +147,5 @@ pub fn tables_fresh(written: &ElementRows, built: &[ElementRows]) -> Result<Site
             page.len(),
             want.len()
         ),
-    )?)
+    )
 }

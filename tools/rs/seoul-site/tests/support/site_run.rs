@@ -1,5 +1,5 @@
 //! The repo's Site run, built once per test binary (pull it in with `#[path = "support/site_run.rs"] mod site_run;`):
-//! [`build`] runs `section::build_all` on a cold executor (no cache) over a machine pool of the test's own.
+//! [`build`] runs `section::build_all` (with the checks) on a cold executor (no cache) over a machine pool of the test's own.
 #![allow(clippy::unwrap_used, clippy::expect_used, dead_code)]
 
 use std::path::{Path, PathBuf};
@@ -7,7 +7,6 @@ use std::sync::OnceLock;
 
 use common::machine_lock::Pool;
 use graph::Executor;
-use seoul_site::register::CheckPlan;
 use seoul_site::section::{SiteBuild, build_all};
 
 /// The test pool's size.
@@ -25,11 +24,53 @@ pub fn pool() -> Pool {
     Pool::new(dir.join("pool.lock"), Some(POOL_SIZE), 0).unwrap()
 }
 
-/// The repo's Site, built once.
+/// The repo's Site with its checks, built once.
 pub fn build() -> &'static SiteBuild {
     static BUILD: OnceLock<SiteBuild> = OnceLock::new();
     BUILD.get_or_init(|| {
         let pool = pool();
-        build_all(&repo(), &Executor::new(&pool, None, POOL_SIZE), &CheckPlan::default()).unwrap()
+        build_all(&repo(), &Executor::new(&pool, None, POOL_SIZE), true).unwrap()
+    })
+}
+
+/// The page's north-east stair opening as the committed Site page was laid on it (rust-site.md section 9: 2 west and
+/// 1 south of Below's, the door span 1 lower), replacing Below's in its `PlateOpenings` text.
+pub const PAGE_NE_STAIR: (&str, &str) = (
+    "x0 = 1859,\n\t\t\ty0 = 12.583,\n\t\t\tx1 = 1890,\n\t\t\ty1 = 34.583,\n\t\t\tname = \"North-east service stair\",\n\t\t\tdoor = \"W\",\n\t\t\tdoor_from = 24.583,\n\t\t\tdoor_to = 32.583,",
+    "x0 = 1857,\n\t\t\ty0 = 11.583,\n\t\t\tx1 = 1888,\n\t\t\ty1 = 33.583,\n\t\t\tname = \"North-east service stair\",\n\t\t\tdoor = \"W\",\n\t\t\tdoor_from = 23.583,\n\t\t\tdoor_to = 31.583,",
+);
+
+/// The repo's Site built once on the page's north-east stair ([`PAGE_NE_STAIR`]): the committed pages copied under the
+/// test's target folder with Below's opening replaced, the run's page items read there.
+pub fn build_on_page_stair() -> &'static SiteBuild {
+    use seoul_site::oracle::PAGES;
+    use seoul_site::section::{RepoInputs, build_from};
+    static BUILD: OnceLock<SiteBuild> = OnceLock::new();
+    BUILD.get_or_init(|| {
+        let from = repo().join(PAGES);
+        let to = Path::new(env!("CARGO_TARGET_TMPDIR")).join("seoul-site-stair-pages");
+        std::fs::create_dir_all(&to).unwrap();
+        for entry in std::fs::read_dir(&from).unwrap() {
+            let name = entry.unwrap().file_name().to_string_lossy().into_owned();
+            let ours = ["SeoulPlanBelow", "SeoulPlanSite", "DistrictPlan"]
+                .iter()
+                .any(|m| name.starts_with(m) && name.ends_with(".luau"));
+            if ours {
+                let mut text = std::fs::read_to_string(from.join(&name)).unwrap();
+                if text.contains(PAGE_NE_STAIR.0) {
+                    text = text.replace(PAGE_NE_STAIR.0, PAGE_NE_STAIR.1);
+                }
+                std::fs::write(to.join(&name), text).unwrap();
+            }
+        }
+        assert!(
+            std::fs::read_to_string(to.join("SeoulPlanBelow.luau"))
+                .unwrap()
+                .contains(PAGE_NE_STAIR.1)
+        );
+        let mut inputs = RepoInputs::load(&repo()).unwrap();
+        inputs.pages = to;
+        let pool = pool();
+        build_from(&inputs, &Executor::new(&pool, None, POOL_SIZE), false).unwrap()
     })
 }

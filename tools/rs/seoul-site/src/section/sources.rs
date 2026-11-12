@@ -42,6 +42,8 @@ pub struct NodeOutput {
 pub struct RepoInputs {
     /// The repo root.
     pub root: PathBuf,
+    /// The committed pages' folder the `page.<Name>` items are read from (`<root>/studio/context`).
+    pub pages: PathBuf,
     /// The archive.
     pub archive: Archive,
     /// The datum (the frames' items).
@@ -83,6 +85,7 @@ impl RepoInputs {
         let kit = Arc::new(Kit::load(root).map_err(core)?);
         Ok(Self {
             root: root.to_owned(),
+            pages: root.join(PAGES),
             archive: Archive::load(root)?,
             datum: Datum::from_kit(Arc::clone(&kit)).map_err(core)?,
             finishes: Finishes::with_kit(root, Arc::clone(&kit))?,
@@ -106,7 +109,7 @@ impl RepoInputs {
         match space {
             PAGE_SOURCE => {
                 let module = page_module(rest).ok_or_else(unknown)?;
-                let texts = PageTexts::read_module(&self.root.join(PAGES), &module)?;
+                let texts = PageTexts::read_module(&self.pages, &module)?;
                 Ok(texts.source_as(id.clone())?)
             }
             ARCHIVE_SOURCE => Ok(object_source(self.archive.object(rest)?)?),
