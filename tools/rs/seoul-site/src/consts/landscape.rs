@@ -14,6 +14,10 @@ pub const YARD_LINK: &str = "yard_needle";
 pub const BOOTH_SIGNS: [&str; 2] = ["경비실", "SECURITY"];
 /// A service head's lit sign's plates, top row first (`seoul_landscape.py:892`).
 pub const HEAD_SIGNS: [&str; 2] = ["서비스 출입구", "SERVICE ENTRANCE"];
+/// The yard's and its booth's Meta placement (`seoul_landscape.py:714`, `:748`).
+pub const YARD_PLACEMENT: &str = "yard";
+/// The kerbs' and landings' Meta placement (`seoul_landscape.py:925`, `:974`).
+pub const SITE_PLACEMENT: &str = "site";
 /// The pad's placement where a head's path meets the yard's link (`seoul_landscape.py:784`).
 pub const HEAD_PAD: &str = "head";
 /// The pad's placement where a landing's path meets the yard's link (`seoul_landscape.py:991`).
