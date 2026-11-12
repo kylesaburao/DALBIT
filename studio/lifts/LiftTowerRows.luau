@@ -1,6 +1,6 @@
 --!strict
 -- The Seoul towers' lift banks (brief 42 answers 6, 10, 19, 26, 49 and 104; brief 64 items 21 and 22): one bank or more
--- per tower, each two cars or more (1호기 and 2호기: the numbers with Kit.Lifts.Display's CarUnit) on a lift wall of
+-- per tower, each its cars (1호기, 2호기 and on: the numbers with Kit.Lifts.Display's CarUnit) on a lift wall of
 -- its own, its directory plate titled with the tower's names, its staff teleports in the Towers group under the tower.
 -- The rows are the towers' landings (studio/context/seoul_towers_lift.py's lifts_row, one per tower and landing):
 -- SeoulPlan.Towers.Lifts[towerKey][floorKey], every z above the street. A tower's stops are its rows' floor keys, each
