@@ -7,12 +7,16 @@
 --       path under Workspace.Dalbit.Building, else under Workspace), lowest first, and their lobbies; none (warned) when
 --       Workspace.Dalbit.Building is missing
 --   LiftBanks.moonlight(specs, built, doors, shafts, service, states, now) -> { Bank }   Moonlight's banks
---   LiftBanks.tagLandings(lobbies, doors, carOf, levels), LiftBanks.tagServiceLandings(lobbies, spec, car)
+--   LiftBanks.tagLandings(lobbies, doors, carOf, levels, frame), LiftBanks.tagServiceLandings(lobbies, spec, car)
 --   LiftBanks.towers() -> { TowerRun }   the tower banks of Kit.Lifts.Towers and the Seoul plan's (SeoulBanks.read:
 --       none where no SeoulPlan is) that are valid (LiftTowers.check) and whose every lobby is in Workspace, each with
---       its doors, shafts and floors; a bank or record left out warns why
---   LiftBanks.tower(run, folder, states, now) -> Bank   a tower bank built (LiftBuild.tower), started and its landing
---       leaves tagged
+--       its doors, shafts and floors (its frame's local plan numbers) and its frame (LiftTowers.frame); a bank or
+--       record left out warns why
+--   LiftBanks.tower(run, folder, states, now) -> Bank   a tower bank built (LiftBuild.tower, turned by its frame),
+--       started and its landing leaves tagged
+-- Every bank carries its frame (LiftFrame; Moonlight's LiftFrame.IDENTITY): its doors and shafts are in the frame's
+-- local plan numbers, which the runtime turns into world points through it (LiftParts.world, LiftParts.facing) and a
+-- body's world point back through it (LiftBodies.localXY).
 -- ModuleScript at ServerScriptService.DalbitLifts.LiftBanks. Mirror of studio/lifts/LiftBanks.luau in the project
 -- folder.
 local CollectionService = game:GetService("CollectionService")
@@ -25,6 +29,7 @@ type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
 local Kit = require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Module.Kit)) :: KitApi
 local Dispatch = require("./Dispatch")
 local LiftBuild = require("./LiftBuild")
+local LiftFrame = require("./LiftFrame")
 local LiftGeometry = require("./LiftGeometry")
 local LiftParts = require("./LiftParts")
 local LiftRules = require("./LiftRules")
@@ -50,7 +55,8 @@ export type Panel =
 -- a bank: its name, its Dispatch (d), its cars, its panels (floor -> Panel), its live floors (lowest first), serves
 -- (floor -> true for those), levels (floor -> its level, for every z its runtime reads), served (its floors and look),
 -- tickets (arrive and a passenger depart choose among it), service (the service bank), halls (its Halls attributes as
--- last set), opened (the service bank's BindableEvent: (floor) as its car's doors finish opening)
+-- last set), opened (the service bank's BindableEvent: (floor) as its car's doors finish opening) and frame (the turn
+-- and pivot its doors' and shafts' local plan numbers are laid out in: LiftFrame)
 export type Bank = {
 	name: string,
 	d: Dispatch.Dispatcher,
@@ -64,6 +70,7 @@ export type Bank = {
 	service: boolean,
 	halls: { [string]: string? },
 	opened: BindableEvent?,
+	frame: LiftFrame.Frame,
 }
 -- a car: LiftBuild's record's pieces, and its bank, doors (floor -> its landing door), shaft, state (its Cars.<car>
 -- Configuration), shown (the state attributes as last set), at (the floor it stands at), landing (floor -> its
@@ -97,7 +104,7 @@ export type Car = {
 }
 -- a car for bank: LiftBuild's record, its landing door on each floor and its shaft
 type CarSetup = { record: LiftBuild.CarRecord, doors: { [string]: Door }, shaft: LiftGeometry.Cab }
--- a tower bank ready to start (LiftBanks.towers): its data, spec, floors and look, doors, shafts and lobbies
+-- a tower bank ready to start (LiftBanks.towers): its data, spec, floors and look, doors, shafts, lobbies and frame
 export type TowerRun = {
 	tower: LiftTowers.Tower,
 	spec: LiftGeometry.BankSpec,
@@ -105,6 +112,7 @@ export type TowerRun = {
 	doors: { Door },
 	shafts: { LiftGeometry.Shaft },
 	lobbies: { [string]: Instance },
+	frame: LiftFrame.Frame,
 }
 
 -- what separates the names in a dotted path (a lobby's)
@@ -185,14 +193,15 @@ local function carRecord(setup: CarSetup, bank: Bank, states: Folder): Car
 	}
 end
 
--- The bank of spec on served's floors: its Dispatch (the ride times by served's counter numbers), its cars (setups,
--- in spec's order) and its call panels (floor -> LiftBuild's), whose prompts make a player's hall call (now: the
--- server clock Lifts hands its dispatches)
+-- The bank of spec on served's floors in frame: its Dispatch (the ride times by served's counter numbers), its cars
+-- (setups, in spec's order) and its call panels (floor -> LiftBuild's), whose prompts make a player's hall call (now:
+-- the server clock Lifts hands its dispatches)
 local function bank(
 	spec: LiftGeometry.BankSpec,
 	setups: { CarSetup },
 	panels: { [string]: LiftParts.CallPanel },
 	served: Served,
+	frame: LiftFrame.Frame,
 	states: Folder,
 	now: () -> number
 ): Bank
@@ -229,6 +238,7 @@ local function bank(
 		service = spec.service,
 		halls = {},
 		opened = nil,
+		frame = frame,
 	}
 	for _, key in spec.floors do
 		b.serves[key] = true
@@ -297,7 +307,7 @@ function LiftBanks.moonlight(
 				panels[key] = built.landings[key].panels[b]
 			end
 		end
-		local made = bank(spec, setups, panels, LiftParts.MOONLIGHT, states, now)
+		local made = bank(spec, setups, panels, LiftParts.MOONLIGHT, LiftFrame.IDENTITY, states, now)
 		if spec.service then
 			made.opened = Instance.new("BindableEvent")
 		end
@@ -309,14 +319,17 @@ end
 -- The landing leaves and their seam strips: each lobby's DoorName and Seam.name parts (lobbies: floor -> its lobby),
 -- each to the door of doors whose middle is nearest (carOf(i): door i's car), tagged for the clients, each sliding the
 -- half of the door its leaf shuts; the leaves collide while the doors are shut (the strips are decor). levels: floor
--- -> its level. Only a bank's own lobbies and doors are passed, so a leaf goes to a car of its own bank.
+-- -> its level. Only a bank's own lobbies and doors are passed, so a leaf goes to a car of its own bank. The doors are in
+-- frame's local plan numbers and the leaves stand in the world, so each door's middle and the wall's way are frame's.
 function LiftBanks.tagLandings(
 	lobbies: { [string]: Instance },
 	doors: { Door },
 	carOf: (number) -> Car,
-	levels: { [string]: number }
+	levels: { [string]: number },
+	frame: LiftFrame.Frame
 )
-	local axis = Kit.world(0, 1, 0) - Kit.world(0, 0, 0)
+	local world = LiftParts.world
+	local axis = world(frame, 0, 1, 0) - world(frame, 0, 0, 0)
 	for floor, lobby in lobbies do
 		local z = levels[floor]
 		for _, leaf in lobby:GetDescendants() do
@@ -325,7 +338,7 @@ function LiftBanks.tagLandings(
 				local part = leaf :: BasePart
 				local best, bestD = 1, math.huge
 				for i, door in doors do
-					local d = (part.Position - Kit.world(door.x :: number, door.mid, z)).Magnitude
+					local d = (part.Position - world(frame, door.x :: number, door.mid, z)).Magnitude
 					if d < bestD then
 						best, bestD = i, d
 					end
@@ -343,7 +356,7 @@ function LiftBanks.tagLandings(
 				part:SetAttribute(ATTR.LiftFloor, floor)
 				part:SetAttribute(
 					ATTR.LiftSlide,
-					LiftBuild.slide(part, Kit.world(door.x :: number, door.mid, z), axis, (door.a1 - door.a0) / 2)
+					LiftBuild.slide(part, world(frame, door.x :: number, door.mid, z), axis, (door.a1 - door.a0) / 2)
 				)
 				CollectionService:AddTag(part, L.LeafTag)
 			end
@@ -443,6 +456,7 @@ function LiftBanks.towers(): { TowerRun }
 				doors = doors,
 				shafts = LiftTowers.shafts(tower, doors, L),
 				lobbies = lobbies,
+				frame = LiftTowers.frame(tower),
 			})
 		end
 	end
@@ -460,6 +474,7 @@ function LiftBanks.tower(run: TowerRun, folder: Instance, states: Folder, now: (
 		served = run.served,
 		panel = LiftTowers.panelAt(tower, run.doors),
 		directory = tower.directory,
+		frame = run.frame,
 	})
 	local setups: { CarSetup } = {}
 	for k, record in built.cars do
@@ -469,10 +484,10 @@ function LiftBanks.tower(run: TowerRun, folder: Instance, states: Folder, now: (
 	for key, landing in built.landings do
 		panels[key] = landing.panel
 	end
-	local b = bank(spec, setups, panels, run.served, states, now)
+	local b = bank(spec, setups, panels, run.served, run.frame, states, now)
 	LiftBanks.tagLandings(run.lobbies, run.doors, function(i: number): Car
 		return b.cars[i]
-	end, b.levels)
+	end, b.levels, run.frame)
 	return b
 end
 

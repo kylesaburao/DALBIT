@@ -1,4 +1,4 @@
-//! Ports `Tower.prototype.ring` (html lines 306 to 339): a tube of a 4-point cross-section swept round a polygon's
+//! Ports `Tower.prototype.ring` (html lines 334 to 367): a tube of a 4-point cross-section swept round a polygon's
 //! edges, each edge's ends mitred with its neighbours. The section is a [`Profile`] of the corner lift `f`: a chamfer
 //! edge lifts 1 at its ends and 1.35 at its middle; a main edge samples its ends and, when `liftLen` is positive, six
 //! steps in from each end, lifted quadratically toward a chamfer neighbour; a return (`'r'`) keeps the lift its run
@@ -19,15 +19,15 @@ pub const PROFILE_POINTS: usize = 4;
 /// at the ring's height (the study's `prof`, `eaveProf` and the rest).
 pub type Profile = Box<dyn Fn(f64) -> [[f64; 2]; PROFILE_POINTS]>;
 
-/// A chamfer edge's lift at its ends (html line 314).
+/// A chamfer edge's lift at its ends (html line 342).
 const CHAMFER_END_LIFT: f64 = 1.0;
-/// A chamfer edge's lift at its middle (html line 314, `1.35`).
+/// A chamfer edge's lift at its middle (html line 342, `1.35`).
 const CHAMFER_MID_LIFT: f64 = 1.35;
-/// The steps sampled in from each end of a main edge over `liftLen` (html line 321, `k <= 6`).
+/// The steps sampled in from each end of a main edge over `liftLen` (html line 349, `k <= 6`).
 const LIFT_STEPS: u32 = 6;
-/// The gap a sample keeps short of a main edge's middle (html line 321, `s < f.L / 2 - 1`).
+/// The gap a sample keeps short of a main edge's middle (html line 349, `s < f.L / 2 - 1`).
 const MID_GAP: f64 = 1.0;
-/// The halving divisor (html lines 314 and 321, `f.L / 2`).
+/// The halving divisor (html lines 342 and 349, `f.L / 2`).
 const HALF: f64 = 2.0;
 
 /// `mit(n1, n2)`: the mitre offset at a corner between normals `n1` and `n2`, per unit out.

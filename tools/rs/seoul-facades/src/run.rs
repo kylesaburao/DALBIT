@@ -19,6 +19,7 @@ pub mod band;
 pub mod checks;
 pub mod entries;
 pub mod error;
+pub mod fit;
 pub mod floors;
 pub mod lifts;
 pub mod openings;
@@ -100,8 +101,11 @@ pub struct TowerRun {
     pub form: PlacedForm,
     /// The study frame's placement.
     pub placement: Placement,
-    /// Its grade footprint: the hull of the outlines the study draws at the street, counter-clockwise in plan.
+    /// Its grade footprint's outer bound ([`footprint`]): the hull of every piece the study stands at grade,
+    /// counter-clockwise in plan.
     pub footprint: Vec<[f64; 2]>,
+    /// The pieces it stands at grade, each its plan outline ([`grade_parts`]): their union is the outline Site cuts to.
+    pub grade_parts: Vec<Vec<[f64; 2]>>,
     /// Its index: elements and show runs.
     pub index: TowerIndex,
     /// The tower's fingerprint.
@@ -127,8 +131,8 @@ pub struct RunOut {
     pub hooks: HookValues,
     /// The Towers checks' outcomes, when [`RunInputs::checks`] asks for them.
     pub checks: Vec<::checks::Outcome>,
-    /// The tables the pages keep from the committed Towers page (`page::extras::KEPT`).
-    pub kept: Vec<(String, luaupage::Value)>,
+    /// The `BelowHeads` table the pages write (`game::ground::places::below_heads`).
+    pub heads: luaupage::Value,
 }
 
 /// Runs stage 1, then each tower's elements from the cache or stage 2 (module doc).
@@ -150,7 +154,15 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
         .fingerprint(&coplanar_fp)
         .fingerprint(&pieces_fp)
         .finish();
-    let stage1 = stage1::build(&SiteData::load()?)?;
+    let pages = inputs.repo.join(checks::PEER_PAGES);
+    let mut site = SiteData::load()?;
+    let places = places::read_run(inputs.repo, &pages)?;
+    let (mut seat_fit, fit_lines) = fit::seat_fit(&band::page_portal(&pages)?, &site)?;
+    seat_fit.heads = fit::heads(&places);
+    let joints = fit::joints(&cx, &forms)?;
+    (seat_fit.openings, seat_fit.drum) = fit::drum(&cx, &joints);
+    site.seat_fit = seat_fit;
+    let stage1 = stage1::build(&site)?;
     let mut out = RunOut {
         elements: Vec::new(),
         towers: Vec::new(),
@@ -158,9 +170,8 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
         floor: datum.derived().own_tower_floor,
         hooks,
         checks: Vec::new(),
-        kept: crate::page::extras::kept(&inputs.repo.join(checks::PEER_PAGES))?,
+        heads: places::below_heads(inputs.repo)?,
     };
-    let places = places::read(&inputs.repo.join(checks::PEER_PAGES))?;
     let storey = StoreyRule {
         m_per_stud: datum::M_PER_STUD,
         lower_storey: kit
@@ -180,7 +191,10 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
             .get(&key)
             .ok_or_else(|| RunError::Value(format!("no placed form for {}", key.key())))?;
         let placement = place::placement(key, &form.form);
-        let (band_out, band_fp) = band::band(key, &form.form, &cx, &kit, &band_inputs)?;
+        let record = joints
+            .get(&key)
+            .ok_or_else(|| RunError::Value(format!("no joint record for {}", key.key())))?;
+        let (band_out, band_fp) = band::band(key, (&form.form, record), &cx, &kit, &band_inputs)?;
         band_solids.extend(band_out.band.iter().cloned());
         let tower_places = places
             .get(&key)
@@ -188,7 +202,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
         let tower_kit = FingerprintBuilder::new(KIT_DOMAIN)
             .fingerprint(&kit_fp)
             .fingerprint(&band_fp)
-            .str(&format!("{tower_places:?} {storey:?}"))
+            .str(&format!("{tower_places:?} {storey:?} {:?}", site.seat_fit))
             .finish();
         let container = ElementId::container(key);
         let fingerprint = tower_fingerprint(
@@ -210,7 +224,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
         let (index, elements) = match cached {
             Some(found) => found,
             None => {
-                let game = stage2(
+                let mut game = stage2(
                     built,
                     &Stage2 {
                         grids: &stage1.grids,
@@ -225,8 +239,13 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                         heights: &heights,
                         coplanar,
                         pieces: &pieces,
+                        routes: inputs.checks,
                     },
                 )?;
+                let study = StudyTower::of_tower_key(key);
+                game.report
+                    .fits
+                    .extend(fit_lines.iter().filter(|f| f.tower == study).map(fit::ColumnFit::line));
                 if inputs.checks {
                     checked.push(checks::TowerCheck {
                         tower: key,
@@ -237,9 +256,15 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                             .iter()
                             .map(|(id, e)| (*id, e.rows.iter().map(|r| r.part.clone()).collect()))
                             .collect(),
+                        collides: game
+                            .elements
+                            .iter()
+                            .map(|(id, e)| (*id, e.rows.iter().map(|r| r.flags.collide).collect()))
+                            .collect(),
                         report: game.report.clone(),
                         lifts: game.lifts.clone(),
                         intrusions: game.intrusions.clone(),
+                        joint: game.joint.clone(),
                     });
                 }
                 to_cache(cache, &fingerprint, game, &out.hooks)?
@@ -254,6 +279,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
             seed: built.seed,
             form: form.form.clone(),
             footprint: footprint(&built.t, &placement)?,
+            grade_parts: grade_parts(&built.t, &placement)?,
             placement,
             index,
             fingerprint,
@@ -262,7 +288,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
         });
     }
     if inputs.checks {
-        out.checks = checks::outcomes(inputs.repo, &kit, &checked, &band_solids, &out.elements)?;
+        out.checks = checks::outcomes(inputs.repo, &kit, &joints, &checked, &band_solids, &out.elements)?;
     }
     Ok(out)
 }
@@ -346,26 +372,74 @@ fn to_cache(
         .collect();
     index.lifts = game.lifts;
     index.openings = game.openings;
+    index.doors = game.doors;
+    index.hall = game.hall;
     let bytes = entries::write(cache, &index_item(&container), fingerprint, &index)?;
     Ok((graph::decode(&bytes)?, elements))
 }
 
-/// The hull, counter-clockwise in plan and on the lattice, of every prism outline the study draws from the street.
-fn footprint(t: &Tower, place: &Placement) -> Result<Vec<[f64; 2]>> {
-    let mut points = Vec::new();
+/// The plan points of every piece the study stands at grade, one list per piece: each prism's outline drawn from the
+/// street, and the corners of every other piece (a box, a ring segment, a quad) reaching down to the street (NEEDLE's
+/// fins' strips, html lines 967 to 973, which run to the street proud of the fins' prisms).
+fn grade_points(t: &Tower, place: &Placement) -> Vec<Vec<Vec2>> {
+    let plan = |pts: &[[f64; 3]]| -> Vec<Vec2> {
+        pts.iter()
+            .map(|p| {
+                let at = place.point(*p);
+                Vec2::new(at.x, at.y)
+            })
+            .collect()
+    };
+    let at_grade = |pts: &[[f64; 3]]| pts.iter().any(|p| p[1] <= GRADE_Y + GRADE_EPS);
+    let mut out = Vec::new();
     for prim in &t.prims {
-        if let Prim::Prism { pb, y0, .. } = prim
-            && (y0 - GRADE_Y).abs() <= GRADE_EPS
-        {
-            for p in pb {
-                let at = place.point([p[0], GRADE_Y, p[1]]);
-                points.push(Vec2::new(at.x, at.y));
+        match prim {
+            Prim::Prism { pb, y0, .. } => {
+                if (y0 - GRADE_Y).abs() <= GRADE_EPS {
+                    out.push(plan(&pb.iter().map(|p| [p[0], GRADE_Y, p[1]]).collect::<Vec<_>>()));
+                }
+            }
+            Prim::RingSegment { corners, .. } if at_grade(corners) => out.push(plan(corners)),
+            Prim::Quad { p, .. } if at_grade(p) => out.push(plan(p)),
+            Prim::RingSegment { .. } | Prim::Quad { .. } => {}
+        }
+    }
+    for (_, values) in t.boxes.iter() {
+        for b in values {
+            let c = crate::lower::boxes::corners(&b.piece);
+            if at_grade(&c) {
+                out.push(plan(&c));
             }
         }
     }
-    hull(&points)
+    out
+}
+
+/// Plan points on the lattice.
+fn on_lattice(points: Vec<Vec2>) -> Result<Vec<[f64; 2]>> {
+    points
         .into_iter()
         .map(|p| Ok([snap(p.x)?, snap(p.y)?]))
         .collect::<std::result::Result<Vec<_>, geom::GeomError>>()
         .map_err(|e| RunError::Value(format!("a footprint point off the lattice: {e}")))
+}
+
+/// The grade footprint's outer bound: the hull, counter-clockwise in plan and on the lattice, of every piece the study
+/// stands at grade ([`grade_points`]). It bridges the hollows between pieces (the drum face's open run, the gaps beside
+/// NEEDLE's fins); the outline Site cuts to is the union of [`grade_parts`].
+pub fn footprint(t: &Tower, place: &Placement) -> Result<Vec<[f64; 2]>> {
+    let all: Vec<Vec2> = grade_points(t, place).into_iter().flatten().collect();
+    on_lattice(hull(&all))
+}
+
+/// The pieces the study stands at grade, each as its plan outline (the hull of its points, counter-clockwise, on the
+/// lattice); a piece whose outline has no area (an upright quad seen from above, which stands on a piece's edge) is
+/// left out. Their union is the outline Site cuts to.
+pub fn grade_parts(t: &Tower, place: &Placement) -> Result<Vec<Vec<[f64; 2]>>> {
+    grade_points(t, place)
+        .into_iter()
+        .map(|pts| hull(&pts))
+        .filter(|h| h.len() >= 3)
+        .map(on_lattice)
+        .collect()
 }

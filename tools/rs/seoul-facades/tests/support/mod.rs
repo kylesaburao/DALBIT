@@ -132,10 +132,12 @@ pub mod meta {
     pub const YAW_DEGREES: &str = "yawDegrees";
     /// Where the collar meets the stadium (`stadiumBay`'s result).
     pub const COLLAR_BAY: &str = "collarBay";
+    /// The junction seat, passage and doors (`collarSeat`'s record).
+    pub const COLLAR_SEAT: &str = "collarSeat";
     /// NEEDLE's drum-side fin's foot (`null` on the other towers).
     pub const FIN_FOOT: &str = "finFoot";
     /// Every field kept.
-    pub const KEPT: [&str; 11] = [
+    pub const KEPT: [&str; 12] = [
         TOWER,
         NAME,
         ORDER_INDEX,
@@ -144,6 +146,7 @@ pub mod meta {
         SEED_END,
         SITE,
         COLLAR_BAY,
+        COLLAR_SEAT,
         FIN_FOOT,
         COUNTS,
         MATERIALS,

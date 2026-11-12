@@ -19,12 +19,14 @@ use std::collections::BTreeMap;
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::finishes::FinishKey;
 
+use crate::checks::joint::{JointData, Route};
 use crate::game::ceiling::{SEAM_LAYER, ceiling};
 use crate::game::elements::{ElementMap, Floor, lift_path};
 use crate::game::fitout::pieces::PieceValues;
 use crate::game::fitout::{FitoutInputs, fitout};
 use crate::game::garden_fit::garden_fit;
 use crate::game::glazing::glazing;
+use crate::game::ground::check::walks;
 use crate::game::ground::places::Places;
 use crate::game::ground::{Ground, Inputs as GroundInputs, StoreyRule, StudyChange, layout};
 use crate::game::park::lobby::names::name::ZONE;
@@ -35,13 +37,13 @@ use crate::game::seal::{SealBlock, seal};
 use crate::game::show::{ShowKit, ShowOut, ShowRole, show_sampled};
 use crate::game::trim::trim;
 use crate::game::{DetailInputs, GameLight, GameOut, GameRow, GameSign};
-use crate::lower::{Coplanar, Lowered, MapReport, PartRow, Placement, lower_sampled};
+use crate::lower::{Coplanar, Lowered, MapReport, PartRow, Placement, lower_against};
 use crate::names::{ElementId, ElementPart, Mat, StudyTower};
 use crate::page::hooks::Hook;
 use crate::run::error::{Result, RunError};
 use crate::run::floors::merge_ground;
-use crate::run::lifts::{LiftFact, LiftHeights, StopNames};
-use crate::run::openings::{self, LobbyOpeningFact};
+use crate::run::lifts::{LiftFact, LiftHeights, StopNames, check_banks};
+use crate::run::openings::{self, DoorFact, HallFact, LobbyOpeningFact};
 use crate::run::stage1::Built;
 use crate::study::ceiling::ceiling_art;
 use crate::study::rooms::RoomGrid;
@@ -90,8 +92,14 @@ pub struct TowerGame {
     pub lifts: Vec<LiftFact>,
     /// The lobby's `LobbyOpenings` rows (the ground level's street entrance).
     pub openings: Vec<LobbyOpeningFact>,
+    /// The doorways into the hall (the facts' `doors`).
+    pub doors: Vec<DoorFact>,
+    /// The hall and the junction seat (the facts' `hall`, `core`, `columns`, `jambs`).
+    pub hall: HallFact,
     /// The ground level's recorded intrusions.
     pub intrusions: Vec<Intrusion>,
+    /// The junction seat's and the hall's check data (`checks::joint`), when [`Stage2::routes`] asks for the walks.
+    pub joint: JointData,
 }
 
 /// What stage 2 reads besides the tower.
@@ -120,6 +128,66 @@ pub struct Stage2<'a> {
     pub coplanar: Coplanar,
     /// The fit-out's shared pieces' house values.
     pub pieces: &'a PieceValues,
+    /// Whether to flood the primary walks for the checks (`checks::joint`).
+    pub routes: bool,
+}
+
+/// The junction seat's and the hall's check data: the passage floor's samples, the named rows of `out` (the ground
+/// level's rows, as it names them), each ground stop's shafts, and, when [`Stage2::routes`] asks, every ground-level
+/// walk flooded over the ground level with the interface band's rows among its obstacles (one flood per start and
+/// width, as the walk check's own test floods them), with the unguarded edges the floods met.
+fn joint_data(ground: &Ground, inputs: &Stage2<'_>, out: &GameOut) -> Result<JointData> {
+    let named = out
+        .rows
+        .iter()
+        .flat_map(|(id, rows)| {
+            rows.iter()
+                .filter_map(move |r| r.name.map(|n| (*id, n, r.part.clone())))
+        })
+        .collect();
+    let mut routes = Vec::new();
+    let mut unguarded = Vec::new();
+    if inputs.routes {
+        let mut g = ground.clone();
+        g.out.merge(inputs.interface.clone());
+        // One flood per start and width, to each of the walks' ends from there.
+        let mut done = vec![false; g.walks.len()];
+        for i in 0..g.walks.len() {
+            if done[i] {
+                continue;
+            }
+            let (from, width) = (g.walks[i].from, g.walks[i].width);
+            let set: Vec<usize> = (i..g.walks.len())
+                .filter(|&k| g.walks[k].from == from && g.walks[k].width == width)
+                .collect();
+            let ends: Vec<_> = set.iter().map(|&k| g.walks[k].to).collect();
+            let r = walks(&g, from, width, &ends);
+            for (n, &k) in set.iter().enumerate() {
+                let w = &g.walks[k];
+                routes.push(Route {
+                    name: w.name,
+                    from: w.from,
+                    to: w.to,
+                    width: w.width,
+                    reached: r.reached.get(n).copied().unwrap_or(false),
+                });
+                done[k] = true;
+            }
+            unguarded.extend(r.unguarded);
+        }
+    }
+    Ok(JointData {
+        passage: ground.passage.clone(),
+        routes,
+        unguarded,
+        named,
+        shafts: ground
+            .lifts
+            .iter()
+            .map(|l| (l.floor.to_owned(), l.shafts.clone()))
+            .collect(),
+        car_slab: inputs.park.lobby.car_slab,
+    })
 }
 
 /// A ground-level row entering a study solid deeper than the ground level's tolerance (G3's recorded intrusions,
@@ -164,7 +232,8 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
             storey: inputs.storey,
         },
     )?;
-    let Lowered { rows: lowered, report } = lower_sampled(
+    let interface: Vec<&PartRow> = inputs.interface.rows.values().flatten().map(|r| &r.part).collect();
+    let Lowered { rows: lowered, report } = lower_against(
         t,
         &t.prims,
         place,
@@ -174,6 +243,7 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
         inputs.coplanar,
         show_kit.chamfer_cut(),
         &ground.doors,
+        &interface,
     )?;
     let mut out = GameOut::default();
     for (id, rows) in lowered {
@@ -210,6 +280,9 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
     let went = merge_ground(&ground, &mut out, &mut hooks)?;
     let intrusions = intrusions(&ground, &went, &|tag| map.element_of(tag))?;
     let openings = openings::of_changes(&ground.changes);
+    let doors = openings::doors_of_changes(&ground.changes)?;
+    let hall = openings::hall_of_changes(&ground.changes)?;
+    let joint = joint_data(&ground, inputs, &ground.out)?;
     let mut lifts = Vec::new();
     for r in &ground.lifts {
         let names = StopNames {
@@ -246,6 +319,7 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
         }
         out.merge(p.out);
     }
+    check_banks(&lifts)?;
     if built.tower == StudyTower::Gate {
         let painting = ceiling(&ceiling_art(), place)?;
         for (id, rows) in &painting.rows {
@@ -309,7 +383,10 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
         report,
         lifts,
         openings,
+        doors,
+        hall,
         intrusions,
+        joint,
     })
 }
 

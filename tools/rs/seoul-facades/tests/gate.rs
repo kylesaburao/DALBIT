@@ -2,7 +2,7 @@
 //! (with its park) has the export's record count under every material, every sampled record within the plan's
 //! tolerance and with the export's builder, site and helper, leaves the seed at `seedEnd` and stops its collar at
 //! `meta.collarBay` (`support::parity`). A second test checks the segments alone (`build_gate_segments`, html lines
-//! 798 to 898), the first records under each material, so the gate's own pieces are checked apart from the park's. A
+//! 1027 to 1127), the first records under each material, so the gate's own pieces are checked apart from the park's. A
 //! failure names the first mismatch by its tag.
 //!
 //! `cargo test -p seoul-facades --test gate`
@@ -20,7 +20,7 @@ use support::parity::{self, Scope};
 use support::{field, meta, read_json};
 
 /// The html line `buildGate` calls `buildPark` at: the segments' pieces are drawn before it.
-const PARK_CALL_LINE: u64 = 899;
+const PARK_CALL_LINE: u64 = 1128;
 
 fn fixture() -> Value {
     read_json(&support::tower_fixture(StudyTower::Gate.as_str()))

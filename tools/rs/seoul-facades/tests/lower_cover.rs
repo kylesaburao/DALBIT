@@ -289,7 +289,7 @@ fn a_fin_flank_quad_is_a_panel_of_two_parts_and_a_flat_quad_is_nothing() {
         [30.0, 1010.0, 26.0],
         [30.0, 1010.0, 18.0],
     ];
-    let l = quad(Mat::GlassBox, &p, &place());
+    let l = quad(Mat::GlassBox, &p, &place(), &[], tag()).unwrap();
     assert_eq!((l.family, l.parts.len()), (Family::Quad, 2));
     let parts = ship(&l);
     sizes_ok(&parts);
@@ -301,8 +301,16 @@ fn a_fin_flank_quad_is_a_panel_of_two_parts_and_a_flat_quad_is_nothing() {
         [30.0, 1010.0, 18.0],
     ];
     let collinear = [flat[0], flat[1], [30.0, 900.0, 60.0], flat[0]];
-    assert_eq!(quad(Mat::GlassBox, &collinear, &place()).family, Family::ZeroArea);
-    assert!(quad(Mat::GlassBox, &collinear, &place()).parts.is_empty());
+    assert_eq!(
+        quad(Mat::GlassBox, &collinear, &place(), &[], tag()).unwrap().family,
+        Family::ZeroArea
+    );
+    assert!(
+        quad(Mat::GlassBox, &collinear, &place(), &[], tag())
+            .unwrap()
+            .parts
+            .is_empty()
+    );
 }
 
 /// A segment's four side faces, as the study's `ring` draws them.
@@ -453,7 +461,7 @@ fn a_lofted_lip_takes_one_solid_and_reports_its_gap() {
 /// A ring profile: the section's four (out, dy) points at lift `f`.
 type Profile = dyn Fn(f64) -> [[f64; 2]; 4];
 
-/// The study's `ring` sweep (html line 197) as segments: `(corners, lifted)` per segment.
+/// The study's `ring` sweep (html line 225) as segments: `(corners, lifted)` per segment.
 fn sweep(poly: &[[f64; 2]], chamfered: &[bool], y: f64, prof: &Profile, lift_len: f64) -> Vec<([[f64; 3]; 8], bool)> {
     let n = poly.len();
     let edge = |i: usize| {
@@ -604,7 +612,7 @@ fn solid_cost(f: Family) -> usize {
 /// One ring call: its name, outline, profile, lift length and how many times the tower draws it.
 type RingCall = (String, Vec<[f64; 2]>, Box<Profile>, f64, usize);
 
-/// A band's three rings (`band`, html line 236).
+/// A band's three rings (`band`, html line 264).
 fn band_calls(name: &str, poly: &[[f64; 2]], b: [f64; 6], times: usize) -> Vec<RingCall> {
     let [p, t, lift, extra, len, inn] = b;
     vec![
@@ -632,7 +640,7 @@ fn band_calls(name: &str, poly: &[[f64; 2]], b: [f64; 6], times: usize) -> Vec<R
     ]
 }
 
-/// The collar's rings (`collar`, html line 305) on the outline offset 25.
+/// The collar's rings (`collar`, html line 333) on the outline offset 25.
 fn collar_calls(name: &str, poly: Vec<[f64; 2]>) -> Vec<RingCall> {
     vec![
         (

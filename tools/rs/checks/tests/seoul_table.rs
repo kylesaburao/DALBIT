@@ -43,6 +43,10 @@ const ROOF_WARNING_TO_RETIRED: usize = 2;
 /// study-map, interface-parity, junction-roofed, lift-paths, coplanar, walks and guards, and ground-intrusion (the
 /// director's ruling D on brief 64's ground level).
 const TOWERS_ADDED_BLOCKING: usize = 9;
+/// The junction seat's and the hall's checks (brief 64 items 30.1 and 34, the director's request on review finding 6),
+/// added blocking: towers.joint-floor, towers.route-exit-hall, towers.route-street-hall, towers.service-doors and
+/// towers.shaft-floors.
+const TOWERS_JOINT_ADDED_BLOCKING: usize = 5;
 /// The accepted exceptions: the director's ruling C on brief 64's Towers checks, `towers.clear-stadium-envelope`'s six
 /// lines on today's landing pieces (item 27: NeckGlass and NeckRoof on every tower); and ruling 4 on item 28,
 /// `towers.coplanar`'s three element pairs the one round of source fixes leaves (NEEDLE's collar and detail posts on the
@@ -65,6 +69,7 @@ const EXPECTED_BLOCKING: usize = REVIEW_BLOCKING + RETIRE_TO_BLOCKING + WARNING_
     - ROOF_BLOCKING_TO_WARNING
     + ROOF_ADDED_BLOCKING
     + TOWERS_ADDED_BLOCKING
+    + TOWERS_JOINT_ADDED_BLOCKING
     + PS_ADDED_BLOCKING
     - FINS_BLOCKING_TO_RETIRED;
 const EXPECTED_WARNING: usize = REVIEW_WARNING + BLOCKING_TO_WARNING + RETIRE_TO_WARNING

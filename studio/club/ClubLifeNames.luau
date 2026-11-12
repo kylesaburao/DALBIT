@@ -25,7 +25,9 @@
 --                             -- shared names, ClubLifeDeps and ClubLights wait for it); LifeNames (the
 --                             -- house life's names, whose Module.StaffSpeech ClubLifeDeps finds); VenueHere and
 --                             -- ClubThrowNames, which ClubThrow waits for; the LIGHTS cues' names and values,
---                             -- which ClubLights waits for; ClubZone, ECLIPSE's box test, which ClubMoments waits for
+--                             -- which ClubLights waits for; ClubZone, ECLIPSE's box test, which ClubMoments waits for;
+--                             -- the stadium doors' StadiumDoorNames, StadiumDoorRules and StadiumDoorLeaves, which the
+--                             -- door server (StadiumDoorState) and the crowd's door pass (StadiumDoorPass) wait for
 --   ClubLifeNames.Phase.<p>   -- the guest set's phases: Wait, In, Deck, Out (ClubLifeGuest)
 --   ClubLifeNames.Want.<w>    -- where a trip's body is wanted: Booth, Lounge, Gone (ClubLifeRules.wanted)
 --   ClubLifeNames.TripKind.Guest -- a trip key's kind for the guest set's lent body
@@ -113,6 +115,9 @@ ClubLifeNames.Module = keyed({
 	"ClubLightsConfig",
 	"ClubBlastsConfig",
 	"ClubZone",
+	"StadiumDoorNames",
+	"StadiumDoorRules",
+	"StadiumDoorLeaves",
 	-- the sound's
 	"DalbitSound",
 	"Transport",

@@ -1,19 +1,19 @@
-//! Ports `buildGust` (html lines 523 to 636): GUST's four turned blocks under stone eaves, bronze blades leaning one
+//! Ports `buildGust` (html lines 750 to 864): GUST's four turned blocks under stone eaves, bronze blades leaning one
 //! way then the other, its junction storey and seal (wave 1, package F4).
 //!
 //! The port keeps the study's order of drawing calls and every `rnd()` draw in place, so the pieces land in the
 //! study's order under each material and the seed ends where the study's does. Before each drawing call it sets the
 //! tag cursor's site to that call's html line (`at`); the builder is set once, at the start.
 //!
-//! - `blocks`: the junction head `JT` and the four blocks' table (lines 525 to 532) and each block's levels (line
-//!   536).
-//! - `block`: one block's build (lines 534 to 606): its slab, glass, tiers, plant louvres, crown, band, brackets and
+//! - `blocks`: the junction head `JT` and the four blocks' table (lines 752 to 759) and each block's levels (line
+//!   763).
+//! - `block`: one block's build (lines 761 to 833): its slab, glass, tiers, plant louvres, crown, band, brackets and
 //!   terrace trees.
-//! - `tier`: one tier's eave rings and faces (lines 540 to 585): corner screens, piers, the core panel or loggia, the
+//! - `tier`: one tier's eave rings and faces (lines 767 to 812): corner screens, piers, the core panel or loggia, the
 //!   occasional bay and the leaning blades.
-//! - `junction`: the junction storey and its roof (lines 608 to 632), the collar and the seal (633 to 635).
+//! - `junction`: the junction storey and its roof (lines 835 to 859), the collar and the seal (860 to 862).
 //!
-//! The study's `T.accent = 'titan'` (line 524) is only ever set, never read by the geometry, so the port leaves it
+//! The study's `T.accent = 'titan'` (line 751) is only ever set, never read by the geometry, so the port leaves it
 //! out.
 
 mod block;
@@ -32,7 +32,7 @@ use crate::names::{Builder, Mat};
 
 /// The halving divisor of the study's centres and half-widths (`/ 2`).
 const HALVE: f64 = 2.0;
-/// The corner-lift length of the tiers' and the junction roof's eave rings (html lines 543, 544, 613 and 614).
+/// The corner-lift length of the tiers' and the junction roof's eave rings (html lines 770, 771, 840 and 841).
 const EAVE_LIFT_LEN: f64 = 80.0;
 /// No turn: `fbox`'s yaw, lean or pitch left out (falsy in the study, so its factor is skipped).
 const NO_TURN: f64 = 0.0;

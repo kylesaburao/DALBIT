@@ -1,10 +1,10 @@
-//! The park's lights (the plan's section 6 item 7): the study's bollards (html line 988: a dark post under a `line`
-//! cap) and uplights (line 989: a `line` block at a feature tree's foot) stand in for today's Sky Garden lights, so each
+//! The park's lights (the plan's section 6 item 7): the study's bollards (html line 1218: a dark post under a `line`
+//! cap) and uplights (line 1219: a `line` block at a feature tree's foot) stand in for today's Sky Garden lights, so each
 //! gets its Kit.Light kind (`Kit.Light.GardenBollard`, a point light, and `Kit.Light.GardenUplight`, a spot on its top
 //! face), the kinds `Kit.SkyArt.GardenLights` names, which DayNight switches at dusk and the ceiling's glow dims. A light
 //! hangs on a carrier of the package's own: an invisible, non-colliding cube of the crate's thinnest part, in the
 //! middle of a bollard's cap and on the top face of an uplight's block. The study's caps and blocks keep their place
-//! and size. The forecourts' bollards (html line 946, [`site::FORECOURT_BOLLARDS`]) carry no light: they are lowered as
+//! and size. The forecourts' bollards (html line 1176, [`site::FORECOURT_BOLLARDS`]) carry no light: they are lowered as
 //! drawn, a post and a `line` cap each.
 
 use geom::Vec3;
@@ -29,7 +29,7 @@ pub const UPLIGHT_FACE: &str = "Top";
 pub const CARRIER_FINISH: &str = "P:Invisible";
 /// A carrier's side: the crate's thinnest part.
 const CARRIER: f64 = MIN_THICKNESS;
-/// The lit pieces' material (html lines 988 and 989).
+/// The lit pieces' material (html lines 1218 and 1219).
 const LAMP: Mat = Mat::Line;
 /// A carrier: no collision, no shadow.
 const CARRIER_FLAGS: RowFlags = RowFlags {

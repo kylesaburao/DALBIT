@@ -1,4 +1,4 @@
-//! A SKY GATE face other than the opening's (html lines 861 to 895): a corner mass or leg end with its light line, or
+//! A SKY GATE face other than the opening's (html lines 1090 to 1124): a corner mass or leg end with its light line, or
 //! a framed face: the light lines between bays, the deep frames bay by tier (some double-height) with their oak sills
 //! and their infill (a tteulsal screen, maybe with hanji, or mullions, maybe a loggia, or a blank), the plant louvres,
 //! and under a band its brackets and, on the lower block, the planter on its top.
@@ -13,82 +13,82 @@ use crate::study::pieces::{bracket, grid_bars, loggia, louvres, vline};
 use crate::study::poly::{Edge, EdgeTag};
 use crate::study::rng::Lcg;
 
-/// A leg's faces shorter than this are leg ends, solid like the corners (html line 861, `f.L < 70`).
+/// A leg's faces shorter than this are leg ends, solid like the corners (html line 1090, `f.L < 70`).
 const LEG_END_MAX: f64 = 70.0;
-/// The light lines' depth out on a corner mass and between bays (html lines 863 and 867).
+/// The light lines' depth out on a corner mass and between bays (html lines 1092 and 1096).
 const MASS_LINE_D: f64 = 0.7;
 const BAY_LINE_D: f64 = -3.0;
-/// The bays' target width, and the least bay count (html line 866, `Math.max(1, Math.round(f.L / 112))`).
+/// The bays' target width, and the least bay count (html line 1095, `Math.max(1, Math.round(f.L / 112))`).
 const BAY_W: f64 = 112.0;
 const MIN_BAYS: f64 = 1.0;
-/// The gap round each frame (html line 866).
+/// The gap round each frame (html line 1095).
 const GAP: f64 = 2.5;
-/// A frame doubles with the tier above when the two meet within this (html line 871, `< 0.01`), at this chance.
+/// A frame doubles with the tier above when the two meet within this (html line 1100, `< 0.01`), at this chance.
 const MEET_TOL: f64 = 0.01;
 const DOUBLE_CHANCE: f64 = 0.17;
-/// The oak sill's height over the frame's foot member (html lines 878 and 879, `iy0 = y0 + m + 13`, `y0 + m + 6.5`).
+/// The oak sill's height over the frame's foot member (html lines 1107 and 1108, `iy0 = y0 + m + 13`, `y0 + m + 6.5`).
 const SILL_H: f64 = 13.0;
-/// The sill's, a blank's and the mullions' depth as a share of the recess (html lines 879, 884 and 885, `rec * 0.6`).
+/// The sill's, a blank's and the mullions' depth as a share of the recess (html lines 1108, 1113 and 1114, `rec * 0.6`).
 const INFILL_SHARE: f64 = 0.6;
-/// The infill's checkerboard (`% 2 === 0`, faces paired by `fi >> 1`) and the chance it flips (html line 880).
+/// The infill's checkerboard (`% 2 === 0`, faces paired by `fi >> 1`) and the chance it flips (html line 1109).
 const CHECKER: usize = 2;
 const FACE_PAIR_SHIFT: usize = 1;
 const FLIP_CHANCE: f64 = 0.27;
-/// The screen's hanji: its chance, set-in from the recess's back and thickness (html line 881).
+/// The screen's hanji: its chance, set-in from the recess's back and thickness (html line 1110).
 const HANJI_CHANCE: f64 = 0.5;
 const HANJI_BACK: f64 = 0.8;
 const HANJI_T: f64 = 0.5;
-/// The tteulsal's depth share of the recess, bar width and thickness (html line 882, `-rec * 0.4, 1.8, 3`).
+/// The tteulsal's depth share of the recess, bar width and thickness (html line 1111, `-rec * 0.4, 1.8, 3`).
 const GRID_DEPTH_SHARE: f64 = 0.4;
 const GRID_BW: f64 = 1.8;
 const GRID_BT: f64 = 3.0;
-/// The mullions: three at quarters, their depth out as a share of the recess, and their width (html line 885, `q < 4`,
+/// The mullions: three at quarters, their depth out as a share of the recess, and their width (html line 1114, `q < 4`,
 /// `-rec * 0.7, 1.2`).
 const QUARTERS: u32 = 4;
 const MULLION_DEPTH_SHARE: f64 = 0.7;
 const MULLION_W: f64 = 1.2;
-/// The first segment whose mullions are the signature metal (html line 885, `si >= 2`: the legs).
+/// The first segment whose mullions are the signature metal (html line 1114, `si >= 2`: the legs).
 const FIRST_LEG: usize = 2;
-/// The widest opening a loggia fills whole; wider ones take its middle half (html lines 886 and 887, `W > 60`).
+/// The widest opening a loggia fills whole; wider ones take its middle half (html lines 1115 and 1116, `W > 60`).
 const LOGGIA_WHOLE_MAX: f64 = 60.0;
-/// The middle half's ends, in quarters (html line 886, `iu0 + W / 4`, `iu0 + 3 * W / 4`).
+/// The middle half's ends, in quarters (html line 1115, `iu0 + W / 4`, `iu0 + 3 * W / 4`).
 const LOGGIA_FROM: f64 = 1.0;
 const LOGGIA_TO: f64 = 3.0;
-/// The band's brackets keep this far in from the face's ends, at this scale (html line 893).
+/// The band's brackets keep this far in from the face's ends, at this scale (html line 1122).
 const BRACKET_END: f64 = 6.0;
 const BRACKET_SCALE: f64 = 1.0;
-/// The louvres run the whole face, from its start (html line 891, `0, f.L`).
+/// The louvres run the whole face, from its start (html line 1120, `0, f.L`).
 const FACE_START: f64 = 0.0;
-/// The lower block's planter on its top: its rise, depth out, share of the face, height and depth (html line 894,
+/// The lower block's planter on its top: its rise, depth out, share of the face, height and depth (html line 1123,
 /// `top + 2.5, 9, f.L * 0.8, 3, 5`).
 const PLANTER_Y: f64 = 2.5;
 const PLANTER_D: f64 = 9.0;
 const PLANTER_SHARE: f64 = 0.8;
 const PLANTER_H: f64 = 3.0;
 const PLANTER_T: f64 = 5.0;
-/// The segment with the planter (html line 894, `si === 0`).
+/// The segment with the planter (html line 1123, `si === 0`).
 const PLANTER_SEG: usize = 0;
 
 /// The html lines of the faces' drawing calls.
-const SITE_MASS: u32 = 862;
-const SITE_MASS_LINE: u32 = 863;
-const SITE_BAY_LINE: u32 = 867;
-const SITE_JAMB_A: u32 = 874;
-const SITE_JAMB_B: u32 = 875;
-const SITE_HEAD_A: u32 = 876;
-const SITE_HEAD_B: u32 = 877;
-const SITE_SILL: u32 = 879;
-const SITE_HANJI: u32 = 881;
-const SITE_GRID: u32 = 882;
-const SITE_BLANK: u32 = 884;
-const SITE_MULLION: u32 = 885;
-const SITE_LOGGIA_HALF: u32 = 886;
-const SITE_LOGGIA_WHOLE: u32 = 887;
-const SITE_LOUVRES: u32 = 891;
-const SITE_BRACKET: u32 = 893;
-const SITE_PLANTER: u32 = 894;
+const SITE_MASS: u32 = 1091;
+const SITE_MASS_LINE: u32 = 1092;
+const SITE_BAY_LINE: u32 = 1096;
+const SITE_JAMB_A: u32 = 1103;
+const SITE_JAMB_B: u32 = 1104;
+const SITE_HEAD_A: u32 = 1105;
+const SITE_HEAD_B: u32 = 1106;
+const SITE_SILL: u32 = 1108;
+const SITE_HANJI: u32 = 1110;
+const SITE_GRID: u32 = 1111;
+const SITE_BLANK: u32 = 1113;
+const SITE_MULLION: u32 = 1114;
+const SITE_LOGGIA_HALF: u32 = 1115;
+const SITE_LOGGIA_WHOLE: u32 = 1116;
+const SITE_LOUVRES: u32 = 1120;
+const SITE_BRACKET: u32 = 1122;
+const SITE_PLANTER: u32 = 1123;
 
-/// Face `fi`, `f`, of the segment in `ctx` (html lines 861 to 895), any face but the opening's.
+/// Face `fi`, `f`, of the segment in `ctx` (html lines 1090 to 1124), any face but the opening's.
 pub(super) fn face(t: &mut Tower, rng: &mut Lcg, ctx: &SegCtx<'_>, fi: usize, f: &Edge) -> Result<()> {
     let s = ctx.spec;
     let (rec, top) = (s.rec, s.y1);
@@ -139,7 +139,7 @@ pub(super) fn face(t: &mut Tower, rng: &mut Lcg, ctx: &SegCtx<'_>, fi: usize, f:
     Ok(())
 }
 
-/// Bay `ci` (of width `cw`) of face `fi`, `f`: its frames up the tiers (html lines 869 to 889).
+/// Bay `ci` (of width `cw`) of face `fi`, `f`: its frames up the tiers (html lines 1098 to 1118).
 fn bay_column(t: &mut Tower, rng: &mut Lcg, ctx: &SegCtx<'_>, fi: usize, f: &Edge, ci: usize, cw: f64) -> Result<()> {
     let (s, tiers) = (ctx.spec, &ctx.levels.st.tiers);
     let (m, rec) = (s.m, s.rec);

@@ -10,7 +10,8 @@
 //! - **Tapered, top the bottom scaled (the pavilion roof):** a shell: each side face a panel behind it, the base a
 //!   panel under it, and one box under the top for the small top cap (its overshoot reported).
 //! - **Loose quad:** a panel behind it (a right trapezoid is a box and a wedge); a quad off its plane two triangle
-//!   panels; a quad with no area nothing.
+//!   panels; a quad with no area nothing. A glass quad a doorway crosses is the panels round the doorway
+//!   ([`opening::cut`]).
 
 use geom::{Vec2, Vec3};
 
@@ -68,8 +69,31 @@ fn worse(a: Gap, b: Gap) -> Gap {
     }
 }
 
-/// Lowers a loose quad (its corners in the study's frame and winding).
-pub fn quad(mat: Mat, p: &[[f64; 3]; 4], place: &Placement) -> Lowering {
+/// Lowers a loose quad (its corners in the study's frame and winding); a glass quad less the `openings` on its plane,
+/// each piece its own panel (`tag` names the quad in a cut's error).
+pub fn quad(mat: Mat, p: &[[f64; 3]; 4], place: &Placement, openings: &[Opening], tag: PieceTag) -> Result<Lowering> {
+    if let Some(q) = opening::glass_quad(mat, p, place) {
+        let pieces = opening::cut(q, openings, tag)?;
+        if pieces != [q] {
+            let mut lowering = Lowering {
+                family: Family::Quad,
+                parts: Vec::new(),
+                gap: Gap::default(),
+            };
+            for piece in pieces {
+                if let Some((solids, gap)) = panel(&piece) {
+                    lowering.parts.extend(solids.into_iter().map(|s| (mat, s)));
+                    lowering.gap = worse(lowering.gap, gap);
+                }
+            }
+            return Ok(lowering);
+        }
+    }
+    Ok(whole_quad(mat, p, place))
+}
+
+/// Lowers a loose quad whole ([`quad`]).
+fn whole_quad(mat: Mat, p: &[[f64; 3]; 4], place: &Placement) -> Lowering {
     let pts: Vec<Vec3> = p.iter().map(|c| place.point(*c)).collect();
     let flat_area = Plane::through(&pts).map_or(0.0, |pl| area(&pts.iter().map(|q| pl.local(*q)).collect::<Vec<_>>()));
     if flat_area <= EPS {
@@ -168,7 +192,21 @@ pub fn prism(call: &PrismCall<'_>, place: &Placement) -> Result<Lowering> {
         let plane = Plane::horizontal(bottom[0]);
         let outline: Vec<Vec2> = bottom.iter().map(|p| plane.local(*p)).collect();
         if !is_convex(&outline) {
-            return Err(LowerError::NotConvex { tag });
+            let mut solids = Vec::new();
+            let mut gap = Gap::default();
+            for run in fan_runs(&outline).ok_or(LowerError::NotConvex { tag })? {
+                let c = cut(&run);
+                gap.section = gap.section.max(c.gap);
+                solids.extend(extrude(&plane, &c, [0.0, call.y1 - call.y0]));
+            }
+            if solids.is_empty() {
+                return Err(LowerError::Degenerate { tag, what: "the prism" });
+            }
+            return Ok(Lowering {
+                family: Family::SolidFan,
+                parts: solids.into_iter().map(|s| (call.mat, s)).collect(),
+                gap,
+            });
         }
         let c = cut(&outline);
         let family = match n {
@@ -199,6 +237,34 @@ pub fn prism(call: &PrismCall<'_>, place: &Placement) -> Result<Lowering> {
         parts: solids.into_iter().map(|s| (call.mat, s)).collect(),
         gap,
     })
+}
+
+/// A non-convex outline's cap as the study draws it, the fan of triangles from point 0, gathered into convex runs: each
+/// run is point 0 and the next corners for as long as they stay convex. `None` when a fan triangle turns against the
+/// outline's winding (the fan from point 0 doesn't cover the outline).
+fn fan_runs(outline: &[Vec2]) -> Option<Vec<Vec<Vec2>>> {
+    let wind = (1..outline.len() - 1)
+        .map(|i| (outline[i] - outline[0]).cross(outline[i + 1] - outline[0]))
+        .sum::<f64>()
+        .signum();
+    let mut runs: Vec<Vec<Vec2>> = Vec::new();
+    let mut run = vec![outline[0], outline[1]];
+    for i in 1..outline.len() - 1 {
+        let next = outline[i + 1];
+        if (outline[i] - outline[0]).cross(next - outline[0]) * wind < -EPS {
+            return None;
+        }
+        let mut grown = run.clone();
+        grown.push(next);
+        if grown.len() > 3 && !is_convex(&grown) {
+            runs.push(run);
+            run = vec![outline[0], outline[i], next];
+        } else {
+            run = grown;
+        }
+    }
+    runs.push(run);
+    Some(runs)
 }
 
 /// A four-corner prism whose side faces k and k + 2 are one face moved square to itself: that face extruded.

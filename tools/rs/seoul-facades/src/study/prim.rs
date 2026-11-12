@@ -21,7 +21,7 @@ const FAN_SKIP: usize = 2;
 /// A ring segment's corners: its profile's points at row `j`, then at row `j + 1`.
 pub const SEGMENT_CORNERS: usize = 2 * PROFILE_POINTS;
 
-/// One glass side face's draws and run (`prism` on `glass`, html lines 289 to 296): what the lit-room mapping
+/// One glass side face's draws and run (`prism` on `glass`, html lines 317 to 324): what the lit-room mapping
 /// ([`GlassFace`]) takes besides the face's corners.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct GlassSide {

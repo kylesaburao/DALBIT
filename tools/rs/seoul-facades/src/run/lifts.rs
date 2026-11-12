@@ -1,7 +1,8 @@
 //! The towers' lift stops as the `Lifts` table writes them (`studio/lifts/LiftTowerRows.luau`'s header): each stop's
 //! row ([`LiftFact`]) from its floor key, bank wall, storey, `LiftLobby` path and the house lobby's fields
 //! ([`LiftStop`]), its call panel and directory raised by `Kit.Lifts.CallPanel.z` and `Kit.Lifts.Directory.z` over the
-//! floor. The stops are the ground level's (G3: every tower's lobby and sky stops, SKY GATE's legs) and the park's
+//! floor. The fields are the lobby's local ones; a turned lobby's row adds its `turn` and `pivot` (world = pivot +
+//! rotate(turn)(local - pivot)), an unturned one's has neither. The stops are the ground level's (G3: every tower's lobby and sky stops, SKY GATE's legs) and the park's
 //! `SkyFloor` (L5). A tower's facts keep them, so a tower read from the cache writes its rows too.
 
 use cache::{Fingerprint, FingerprintBuilder};
@@ -44,7 +45,7 @@ impl LiftHeights {
     }
 }
 
-/// One stop's `Lifts` row (`SeoulPlan.Towers.Lifts[tower][floor]`), plan space, `z` above the street.
+/// One stop's `Lifts` row (`SeoulPlan.Towers.Lifts[tower][floor]`), in the lobby's local frame, `z` above the street.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LiftFact {
     /// The floor key.
@@ -57,11 +58,11 @@ pub struct LiftFact {
     pub path: String,
     /// The floor's level.
     pub z: f64,
-    /// The lift wall's hall face, plan x.
+    /// The lift wall's hall face, local x.
     pub face_x: f64,
-    /// +1 or -1 along plan x, into the hall.
+    /// +1 or -1 along local x, into the hall.
     pub inward: f64,
-    /// The first door's middle along the wall, plan y.
+    /// The first door's middle along the wall, local y.
     pub door1_y: f64,
     /// The doors' pitch.
     pub pitch: f64,
@@ -79,6 +80,10 @@ pub struct LiftFact {
     pub directory: [f64; 3],
     /// The staff teleport's landing.
     pub teleport: [f64; 3],
+    /// The lobby's turn, degrees counter-clockwise from above, when it is turned.
+    pub turn: Option<f64>,
+    /// The plan point (x, y) it turns about, when it is turned.
+    pub pivot: Option<[f64; 2]>,
 }
 
 /// What names a stop besides its lobby's fields.
@@ -96,15 +101,17 @@ pub struct StopNames<'a> {
 
 impl LiftFact {
     /// The row of the stop `names` with the lobby fields `stop`, its points raised by `heights`. A lift wall not
-    /// across plan x (which LiftTowerRows refuses) is an error.
+    /// across local x (which LiftTowerRows refuses) is an error.
     pub fn of(names: StopNames<'_>, stop: &LiftStop, heights: &LiftHeights) -> Result<Self> {
         if !stop.on_plan_x_wall() {
             return Err(RunError::Value(format!(
-                "{}: its lift wall is not across plan x",
+                "{}: its lift wall is not across local x",
                 names.path
             )));
         }
         let raised = |p: geom::Vec3, by: f64| [p.x, p.y, stop.z + by];
+        let turned = stop.turn.is_turned();
+        let pivot = stop.turn.pivot;
         Ok(Self {
             floor: names.floor.to_owned(),
             wall: names.wall.map(str::to_owned),
@@ -122,6 +129,24 @@ impl LiftFact {
             call_panel: raised(stop.call_panel, heights.call_panel),
             directory: raised(stop.directory, heights.directory),
             teleport: raised(stop.teleport, 0.0),
+            turn: turned.then_some(stop.turn.deg),
+            pivot: turned.then_some([pivot.x, pivot.y]),
         })
     }
+}
+
+/// Checks that every bank's rows (one `wall`, `None` the tower's own bank) carry one turn and pivot, or none:
+/// `LiftTowerRows` lays one bank on one wall, so a bank in mixed frames would be refused at server start.
+pub fn check_banks(lifts: &[LiftFact]) -> Result<()> {
+    for (i, a) in lifts.iter().enumerate() {
+        if let Some(b) = lifts[..i].iter().find(|b| b.wall == a.wall)
+            && (a.turn != b.turn || a.pivot != b.pivot)
+        {
+            return Err(RunError::Value(format!(
+                "{} and {}: one bank in two frames (turn {:?} and {:?}, pivot {:?} and {:?})",
+                b.path, a.path, b.turn, a.turn, b.pivot, a.pivot
+            )));
+        }
+    }
+    Ok(())
 }

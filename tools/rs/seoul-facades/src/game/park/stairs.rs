@@ -1,5 +1,5 @@
 //! The stairs' treads and cheeks (the plan's section 6 item 4). The study draws each flight of the garden's stairs as
-//! one paving block over its whole run at half its rise (html line 951, `s[4] + s[5] * 0.5`), which stands in for the
+//! one paving block over its whole run at half its rise (html line 1181, `s[4] + s[5] * 0.5`), which stands in for the
 //! flight's steps, and leaves out the flight's granite cheeks (`studio/context/skygarden_plan.py`'s `cheeks`), so a
 //! slot as deep as the flight opens beside it where the stone terraces stop short of it.
 //!

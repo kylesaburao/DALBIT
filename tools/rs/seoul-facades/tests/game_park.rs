@@ -3,7 +3,8 @@
 //! on a carrier row of its element, inside or on its study lamp; each flight gets its treads on its high half, every
 //! step at most a riser; the lobby (the SkyFloor stop's element, its LiftLobby model's rows after the shell's) lies
 //! inside the core block, its shell's outside is the block's, and it replaces the block; on the turned tower the stop
-//! is on a plan-x wall facing the glass front's side, the hall lies inside the shell and its mouth has
+//! is on a local x wall, turned square so its hall opens straight at the glass front, its back on the shell's back wall
+//! and centred across it, the hall lies inside the shell and its mouth has
 //! Plan.CLEAR_AISLE of clear floor before the shell, the door aside; the stop's fields are
 //! `lifts_row`'s; the park's walk surfaces and guards collide and its water and glass front don't; the forecourts' 10
 //! bollards are lowered as drawn, a post and a `line` cap each, with no light or carrier.
@@ -48,9 +49,9 @@ const CLOSE: f64 = 1e-6;
 /// The plan's lights: 15 bollards and 4 uplights (section 6 item 7).
 const BOLLARDS: usize = 15;
 const UPLIGHTS: usize = 4;
-/// The forecourts' bollards (html line 946): five each side, each a post and a `line` cap.
+/// The forecourts' bollards (html line 1176): five each side, each a post and a `line` cap.
 const FORECOURT_BOLLARDS: usize = 10;
-/// The study's forecourt bollard cap (html line 946): 0.9 by 0.6 high by 0.9.
+/// The study's forecourt bollard cap (html line 1176): 0.9 by 0.6 high by 0.9.
 const CAP: [f64; 3] = [0.9, 0.6, 0.9];
 /// A part's corners: each axis's half size either way.
 const SIGNS: [f64; 2] = [-0.5, 0.5];
@@ -411,7 +412,7 @@ fn clear_depth(a: Vec2, b: Vec2, dir: Vec2, lo: Vec2, hi: Vec2, door: [f64; 2]) 
 }
 
 #[test]
-fn the_turned_lobby_stands_on_a_plan_x_wall_inside_the_shell() {
+fn the_turned_lobby_stands_square_in_the_shell_facing_its_glass() {
     let t = park_sink();
     let boxes = park_boxes(&t);
     let block = |s: u32, m: Mat| *boxes.iter().find(|b| b.site() == s && b.mat == m).unwrap();
@@ -420,7 +421,8 @@ fn the_turned_lobby_stands_on_a_plan_x_wall_inside_the_shell() {
     let place = placed();
     let p = park(&t, &place, &values()).unwrap();
     let stop = p.stop.unwrap();
-    // LiftTowerRows' rule: inward exactly +1 or -1 along plan x, the call panel and directory on the wall's x.
+    // LiftTowerRows' rule, in the lobby's local frame: inward exactly +1 or -1 along x, the call panel and directory on
+    // the wall's x.
     assert!(stop.on_plan_x_wall());
     assert_eq!(stop.inward.y, 0.0);
     assert_eq!(stop.inward.x.abs(), 1.0);
@@ -428,9 +430,15 @@ fn the_turned_lobby_stands_on_a_plan_x_wall_inside_the_shell() {
     for q in [stop.door1, stop.call_panel, stop.directory] {
         assert_eq!(q.x, stop.face.x);
     }
-    // The hall opens toward the glass front's side.
-    let front = place.point(glass.centre()) - place.point(core.centre());
-    assert!(front.x * stop.inward.x > 0.0);
+    // Turned by the tower's yaw reduced to a quarter turn, the hall opens straight at the glass front (the study's +x).
+    let off = (stop.turn.deg - place.yaw_deg).rem_euclid(90.0);
+    assert!(off < CLOSE || 90.0 - off < CLOSE, "turn {}", stop.turn.deg);
+    let opens = stop.world(stop.face + stop.inward) - stop.world(stop.face);
+    let study = study_xz(&place, place.point([0.0; 3]) + opens) - study_xz(&place, place.point([0.0; 3]));
+    assert!(
+        (study - Vec2::new(1.0, 0.0)).length() < CLOSE,
+        "the hall opens along {study:?}"
+    );
     // The study's front is the core's +x face.
     assert!(glass.centre()[0] > core.hi[0] - (core.hi[0] - core.lo[0]) / 2.0);
     let cw = v.core_wall;
@@ -457,16 +465,55 @@ fn the_turned_lobby_stands_on_a_plan_x_wall_inside_the_shell() {
             );
         }
     }
+    // Every part of the model square to the tower: each axis plumb, or level at the tower's yaw plus a whole number of
+    // quarter turns.
+    for r in p.out.rows[&lobby_element(&place)].iter().filter(|r| r.name.is_some()) {
+        let [yaw, pitch, roll] = r.part.angles;
+        let m = row_rotation(RowAngles { yaw, pitch, roll });
+        for k in 0..3 {
+            let a = m.column(k);
+            let off = (a.y.atan2(a.x).to_degrees() - place.yaw_deg).rem_euclid(90.0);
+            let square = (a.z.abs() - 1.0).abs() < CLOSE || (a.z.abs() < CLOSE && (off < CLOSE || 90.0 - off < CLOSE));
+            assert!(
+                square,
+                "{:?} at angles {:?} isn't square to the tower",
+                r.name, r.part.angles
+            );
+        }
+    }
+    // Square in the shell: the model's back on the shell's back wall, centred across it.
+    let named: Vec<Vec2> = p.out.rows[&lobby_element(&place)]
+        .iter()
+        .filter(|r| r.name.is_some())
+        .flat_map(corners)
+        .map(|c| study_xz(&place, c))
+        .collect();
+    let back = named.iter().map(|q| q.x).fold(f64::INFINITY, f64::min);
+    let across = named
+        .iter()
+        .map(|q| q.y)
+        .fold([f64::INFINITY, f64::NEG_INFINITY], |s, y| [s[0].min(y), s[1].max(y)]);
+    // The pivot's snap to the output lattice moves the lobby by at most half a thousandth.
+    let snap = 5e-4;
+    assert!(
+        (back - lo.x).abs() < snap,
+        "the back at {back}, the shell's inside at {}",
+        lo.x
+    );
+    assert!(
+        ((across[0] + across[1]) - (lo.y + hi.y)).abs() / 2.0 < snap,
+        "{across:?} across {lo:?} to {hi:?}"
+    );
     // The hall's mouth: `um` past the wall's face, the hall's width about the face's point.
     let hall_d = v.front_clear + v.core_wall;
     let bank = (v.lifts as f64 - 1.0) * v.lift_pitch + v.lift_size;
     let half = (bank + v.lift_pitch - v.lift_door) / 2.0;
     let mouth = stop.face + stop.inward * hall_d;
     let (a, b) = (
-        study_xz(&place, mouth - stop.along * half),
-        study_xz(&place, mouth + stop.along * half),
+        study_xz(&place, stop.world(mouth - stop.along * half)),
+        study_xz(&place, stop.world(mouth + stop.along * half)),
     );
-    let dir = study_xz(&place, place.point([0.0; 3]) + stop.inward) - study_xz(&place, place.point([0.0; 3]));
+    let dir = study;
     let depth = clear_depth(a, b, dir, lo, hi, [glass.lo[2], glass.hi[2]]);
     println!(
         "park lobby clear depth before the mouth: {depth} (Plan.CLEAR_AISLE {}, Plan.CLEAR_PRIMARY {})",

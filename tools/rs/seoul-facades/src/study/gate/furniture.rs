@@ -1,4 +1,4 @@
-//! A sky terrace's furniture (html lines 829 to 843): the tables with their stools, umbrellas over the even tables of
+//! A sky terrace's furniture (html lines 1058 to 1072): the tables with their stools, umbrellas over the even tables of
 //! odd terraces, and the pergola on even terraces.
 
 use super::terrace::{CENTRED, SIDES, TERRACE_SHORT};
@@ -8,7 +8,7 @@ use crate::names::Mat;
 use crate::study::Tower;
 use crate::study::poly::{Edge, fpt};
 
-/// The tables: five, spread over the width at a share, set in at two depths by turns (html line 830, `um + W * (q / 4
+/// The tables: five, spread over the width at a share, set in at two depths by turns (html line 1059, `um + W * (q / 4
 /// - 0.5) * 0.62, td = 30 + (q % 2) * 32`).
 pub(super) const TABLES: u32 = 5;
 const TABLE_SPANS: f64 = 4.0;
@@ -16,21 +16,21 @@ const TABLE_SPREAD: f64 = 0.62;
 const TABLE_D: f64 = 30.0;
 const TABLE_D_STEP: f64 = 32.0;
 /// Every other one, by turns (`% 2`): tables at the back, umbrellas over the even tables of odd terraces, pergolas on
-/// even terraces (html lines 830, 834 and 840).
+/// even terraces (html lines 1059, 1063 and 1069).
 pub(super) const TURNS: u32 = 2;
-/// The table's leg and top (html line 831, `ty + 4.2, td, 1, 3.2, 1`, `ty + 6, td, 7, 0.6, 7`).
+/// The table's leg and top (html line 1060, `ty + 4.2, td, 1, 3.2, 1`, `ty + 6, td, 7, 0.6, 7`).
 const LEG_Y: f64 = 4.2;
 const LEG_W: f64 = 1.0;
 const LEG_H: f64 = 3.2;
 const TOP_Y: f64 = 6.0;
 const TOP_W: f64 = 7.0;
 const TOP_H: f64 = 0.6;
-/// The stools, round the table: their offset, rise, width and height (html lines 832 and 833).
+/// The stools, round the table: their offset, rise, width and height (html lines 1061 and 1062).
 const STOOL_OFF: f64 = 6.0;
 const STOOL_Y: f64 = 3.7;
 const STOOL_W: f64 = 2.4;
 const STOOL_H: f64 = 2.2;
-/// The umbrella's pole and canopy (html lines 835 and 836, `ty + 10.5, td, 0.6, 16, 0.6`, `ty + 18, ..., 9, 1.5,
+/// The umbrella's pole and canopy (html lines 1064 and 1065, `ty + 10.5, td, 0.6, 16, 0.6`, `ty + 18, ..., 9, 1.5,
 /// 9`).
 const POLE_Y: f64 = 10.5;
 const POLE_W: f64 = 0.6;
@@ -38,18 +38,18 @@ const POLE_H: f64 = 16.0;
 const CANOPY_Y: f64 = 18.0;
 const CANOPY_R: f64 = 9.0;
 const CANOPY_H: f64 = 1.5;
-/// The pergola's posts: their offset from the middle, rise, two depths out and section and height (html line 841).
+/// The pergola's posts: their offset from the middle, rise, two depths out and section and height (html line 1070).
 const POST_U: f64 = 52.0;
 const POST_Y: f64 = 10.0;
 const POST_DS: [f64; 2] = [22.0, 72.0];
 const POST_W: f64 = 1.8;
 const POST_H: f64 = 15.0;
-/// The pergola's beams: their rise, length and section (html line 842, `ty + 17.6, ..., 110, 1.6, 1.8`).
+/// The pergola's beams: their rise, length and section (html line 1071, `ty + 17.6, ..., 110, 1.6, 1.8`).
 const BEAM_Y: f64 = 17.6;
 const BEAM_W: f64 = 110.0;
 const BEAM_H: f64 = 1.6;
 const BEAM_T: f64 = 1.8;
-/// The pergola's slats: eleven, spaced along the beams, their rise, depth out, section and length (html line 843,
+/// The pergola's slats: eleven, spaced along the beams, their rise, depth out, section and length (html line 1072,
 /// `um + q * 10, ty + 19, 47, 1.2, 1.2, 60`).
 const SLAT_REACH: i32 = 5;
 const SLAT_STEP: f64 = 10.0;
@@ -58,16 +58,16 @@ const SLAT_D: f64 = 47.0;
 const SLAT_W: f64 = 1.2;
 const SLAT_L: f64 = 60.0;
 /// The html lines of the tables' and the pergola's drawing calls.
-const SITE_TABLE: u32 = 831;
-const SITE_SIDE_STOOLS: u32 = 832;
-const SITE_END_STOOLS: u32 = 833;
-const SITE_POLE: u32 = 835;
-const SITE_CANOPY: u32 = 836;
-const SITE_POST: u32 = 841;
-const SITE_BEAM: u32 = 842;
-const SITE_SLAT: u32 = 843;
+const SITE_TABLE: u32 = 1060;
+const SITE_SIDE_STOOLS: u32 = 1061;
+const SITE_END_STOOLS: u32 = 1062;
+const SITE_POLE: u32 = 1064;
+const SITE_CANOPY: u32 = 1065;
+const SITE_POST: u32 = 1070;
+const SITE_BEAM: u32 = 1071;
+const SITE_SLAT: u32 = 1072;
 
-/// Table `q` of terrace `tn` at `ty` on `f` (html lines 830 to 837): its leg and top, four stools, and on the even
+/// Table `q` of terrace `tn` at `ty` on `f` (html lines 1059 to 1066): its leg and top, four stools, and on the even
 /// tables of odd terraces an umbrella.
 pub(super) fn table(t: &mut Tower, f: &Edge, ty: f64, tn: u32, q: u32) -> Result<()> {
     let w = f.l - TERRACE_SHORT;
@@ -125,7 +125,7 @@ pub(super) fn table(t: &mut Tower, f: &Edge, ty: f64, tn: u32, q: u32) -> Result
     Ok(())
 }
 
-/// The pergola on terrace `ty` on `f` (html lines 841 to 843): four posts, two beams and the slats.
+/// The pergola on terrace `ty` on `f` (html lines 1070 to 1072): four posts, two beams and the slats.
 pub(super) fn pergola(t: &mut Tower, f: &Edge, ty: f64) -> Result<()> {
     let um = f.l / HALVE;
     for su in SIDES {

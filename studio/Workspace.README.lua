@@ -5538,7 +5538,24 @@ Tower banks     Lift banks in other towers and below the street, declared
                 counter number, framed doors or not, and a staff teleport
                 point or none), one landing wall of doors, its cars'
                 names and numbers, its home floor (where its cars start),
-                its cab height and a directory plate or none. The same
+                its cab height and a directory plate or none. A tower
+                bank may be turned with its tower: its frame (LiftFrame)
+                is a turn, plan degrees counter-clockwise seen from
+                above, about a plan pivot (a Seoul row's optional turn
+                and pivot, given by all of a bank's rows alike or by
+                none; one without the other refuses the bank, and so do
+                rows of one bank apart in them). Every other plan number
+                of the bank (its wall, doors, call panel, directory plate
+                and staff teleports) is in the frame's local plan
+                coordinates, the unturned layout across local plan x, and
+                its world point is pivot + rotate(turn)(local - pivot); a
+                bank with no frame is unturned. Its cars and landings are
+                built as laid out and each turned about the pivot before
+                it is parented, its leaves' slides turned with them; its
+                lobbies' leaves, its exits and boarding spots are placed
+                through the frame, a body's position is read back into it
+                for who is aboard and the void net, and its teleport
+                chips stand at the turned points. The same
                 runtime runs it as Moonlight's banks: its cars, a landing
                 on each of its floors with one call panel, a display and
                 held strip per door and its plate, its lobbies' leaves
@@ -5559,8 +5576,8 @@ Tower banks     Lift banks in other towers and below the street, declared
                 and the tower banks run. Each tower names a staff teleport group
                 (Kit.Lifts.TeleportGroup: Towers, Below; LiftTowers.groups
                 and teleports). Offline tests: studio/lifts/tests/
-                towers.luau, liftfields.luau, towerbanks.luau and
-                towerrun.py.
+                towers.luau, liftfields.luau, towerbanks.luau,
+                liftframe.luau and towerrun.py.
 6a ticketsHouse NPC parties ride the same cars: Lifts.arrive(floor,
                 n, timeout, from) and Lifts.depart(floor, n, timeout, to)
                 give tickets with spots inside the car, clear of anyone

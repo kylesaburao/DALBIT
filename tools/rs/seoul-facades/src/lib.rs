@@ -35,7 +35,7 @@ pub use error::{FacadeError, Result};
 pub const CODE_HASH: &str = env!("CODE_HASH");
 
 /// The sha256 of the study file the port follows: line numbers in the docs are to this version.
-pub const SPEC_SHA256: &str = "9f20ee01b690bd9960dbb43ab03876ed846f279a8a53bf15f8f33836a5a491c4";
+pub const SPEC_SHA256: &str = "35bffbaaa430f6580fa08fabdd7c3257cc20a5436f7187bdb788e01a2f121fa4";
 
 /// The main commit whose `docs/detail-notes/64/facade-3d.html` is the spec ([`SPEC_SHA256`]).
-pub const SPEC_COMMIT: &str = "eeda0bd9d";
+pub const SPEC_COMMIT: &str = "b6a96f5a4";

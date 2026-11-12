@@ -1,0 +1,2137 @@
+{
+ "Gust": {
+  "yaw": 29.072,
+  "stops": [
+   {
+    "along": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "bay_width": 7.9,
+    "call_panel": [
+     1457.866,
+     228.741,
+     0.0
+    ],
+    "depth": 11.0,
+    "directory": [
+     1457.866,
+     240.491,
+     0.0
+    ],
+    "door1": [
+     1457.866,
+     223.491,
+     0.0
+    ],
+    "doors": 2,
+    "face": [
+     1457.866,
+     231.491,
+     0.0
+    ],
+    "floor": "Lobby",
+    "inward": [
+     -1.0,
+     -0.0,
+     -0.0
+    ],
+    "panel_d": 0.1,
+    "path": "Workspace.DalbitSeoul.Towers.Gust.Lobby.LiftLobby",
+    "pitch": 10.5,
+    "teleport": [
+     1453.116,
+     240.491,
+     0.0
+    ],
+    "wall": null,
+    "z": 0.0
+   },
+   {
+    "along": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "bay_width": 7.9,
+    "call_panel": [
+     1457.866,
+     228.741,
+     2001.0
+    ],
+    "depth": 11.0,
+    "directory": [
+     1457.866,
+     240.491,
+     2001.0
+    ],
+    "door1": [
+     1457.866,
+     223.491,
+     2001.0
+    ],
+    "doors": 2,
+    "face": [
+     1457.866,
+     231.491,
+     2001.0
+    ],
+    "floor": "SkyFloor",
+    "inward": [
+     -1.0,
+     -0.0,
+     -0.0
+    ],
+    "panel_d": 0.1,
+    "path": "Workspace.DalbitSeoul.Towers.Gust.SkyFloor.LiftLobby",
+    "pitch": 10.5,
+    "teleport": [
+     1453.116,
+     240.491,
+     2001.0
+    ],
+    "wall": null,
+    "z": 2001.0
+   }
+  ]
+ },
+ "Needle": {
+  "yaw": 270.0,
+  "stops": [
+   {
+    "along": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "bay_width": 7.9,
+    "call_panel": [
+     2254.317,
+     -202.75,
+     0.0
+    ],
+    "depth": 11.0,
+    "directory": [
+     2254.317,
+     -191.0,
+     0.0
+    ],
+    "door1": [
+     2254.317,
+     -208.0,
+     0.0
+    ],
+    "doors": 2,
+    "face": [
+     2254.317,
+     -200.0,
+     0.0
+    ],
+    "floor": "Lobby",
+    "inward": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "panel_d": 0.1,
+    "path": "Workspace.DalbitSeoul.Towers.Needle.Lobby.LiftLobby",
+    "pitch": 10.5,
+    "teleport": [
+     2259.067,
+     -191.0,
+     0.0
+    ],
+    "wall": null,
+    "z": 0.0
+   },
+   {
+    "along": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "bay_width": 7.9,
+    "call_panel": [
+     2254.317,
+     -202.75,
+     3010.0
+    ],
+    "depth": 11.0,
+    "directory": [
+     2254.317,
+     -191.0,
+     3010.0
+    ],
+    "door1": [
+     2254.317,
+     -208.0,
+     3010.0
+    ],
+    "doors": 2,
+    "face": [
+     2254.317,
+     -200.0,
+     3010.0
+    ],
+    "floor": "SkyFloor",
+    "inward": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "panel_d": 0.1,
+    "path": "Workspace.DalbitSeoul.Towers.Needle.SkyFloor.LiftLobby",
+    "pitch": 10.5,
+    "teleport": [
+     2259.067,
+     -191.0,
+     3010.0
+    ],
+    "wall": null,
+    "z": 3010.0
+   }
+  ],
+  "rows": [
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -211.75,
+     6.75
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:BlackStone",
+    "name": "LobbyWall",
+    "size": [
+     1.0,
+     2.5,
+     14.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -202.75,
+     6.75
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:BlackStone",
+    "name": "LobbyWall",
+    "size": [
+     1.0,
+     5.5,
+     14.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -191.0,
+     6.75
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:BlackStone",
+    "name": "LobbyWall",
+    "size": [
+     1.0,
+     8.0,
+     14.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -208.0,
+     12.0
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:BlackStone",
+    "name": "LobbyWall",
+    "size": [
+     1.0,
+     5.0,
+     4.0
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -208.0,
+     9.25
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:BlackStone",
+    "name": "LiftHeadInfill",
+    "size": [
+     1.0,
+     5.0,
+     1.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -208.0,
+     -0.25
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:Stainless",
+    "name": "LiftSill",
+    "size": [
+     1.0,
+     5.0,
+     0.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -209.3,
+     4.25
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "K:SeoulTowers.LiftDoor",
+    "name": "LiftDoor",
+    "size": [
+     0.3999999999999999,
+     2.4000000000000004,
+     8.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -206.75,
+     4.25
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "K:SeoulTowers.LiftDoor",
+    "name": "LiftDoor",
+    "size": [
+     0.3999999999999999,
+     2.5,
+     8.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -208.05,
+     4.25
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:Hood",
+    "name": "LiftSeam",
+    "size": [
+     0.10000000000000009,
+     0.09999999999999964,
+     8.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -197.5,
+     12.0
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:BlackStone",
+    "name": "LobbyWall",
+    "size": [
+     1.0,
+     5.0,
+     4.0
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -197.5,
+     9.25
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:BlackStone",
+    "name": "LiftHeadInfill",
+    "size": [
+     1.0,
+     5.0,
+     1.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -197.5,
+     -0.25
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:Stainless",
+    "name": "LiftSill",
+    "size": [
+     1.0,
+     5.0,
+     0.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -198.8,
+     4.25
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "K:SeoulTowers.LiftDoor",
+    "name": "LiftDoor",
+    "size": [
+     0.3999999999999999,
+     2.4,
+     8.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -196.25,
+     4.25
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "K:SeoulTowers.LiftDoor",
+    "name": "LiftDoor",
+    "size": [
+     0.3999999999999999,
+     2.5,
+     8.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -197.55,
+     4.25
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:Hood",
+    "name": "LiftSeam",
+    "size": [
+     0.10000000000000009,
+     0.10000000000000009,
+     8.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2259.067,
+     -214.0,
+     7.25
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:Concrete",
+    "name": "LobbyWall",
+    "size": [
+     9.5,
+     2.0,
+     14.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2259.067,
+     -186.0,
+     7.25
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:Concrete",
+    "name": "LobbyWall",
+    "size": [
+     9.5,
+     2.0,
+     14.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2258.567,
+     -200.0,
+     14.25
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:BlackStone",
+    "name": "LobbyCeiling",
+    "size": [
+     10.5,
+     26.0,
+     0.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2258.567,
+     -200.0,
+     7.0
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:Invisible",
+    "name": "LiftHallZone",
+    "size": [
+     10.5,
+     26.0,
+     14.0
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2259.067,
+     -212.95,
+     1.0
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:BlackStone",
+    "name": "LiftHallWainscot",
+    "size": [
+     9.5,
+     0.09999999999999964,
+     2.0
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2259.067,
+     -212.95,
+     8.0
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:Walnut",
+    "name": "LiftHallPanel",
+    "size": [
+     9.5,
+     0.09999999999999964,
+     12.0
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2259.067,
+     -187.05,
+     1.0
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:BlackStone",
+    "name": "LiftHallWainscot",
+    "size": [
+     9.5,
+     0.09999999999999964,
+     2.0
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2259.067,
+     -187.05,
+     8.0
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:Walnut",
+    "name": "LiftHallPanel",
+    "size": [
+     9.5,
+     0.09999999999999964,
+     12.0
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2256.217,
+     -200.0,
+     13.825
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:Glow",
+    "name": "LiftHallSlot",
+    "size": [
+     0.5999999999999996,
+     25.8,
+     0.34999999999999964
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2258.117,
+     -200.0,
+     13.825
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:Glow",
+    "name": "LiftHallSlot",
+    "size": [
+     0.5999999999999996,
+     25.8,
+     0.34999999999999964
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2260.017,
+     -200.0,
+     13.825
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:Glow",
+    "name": "LiftHallSlot",
+    "size": [
+     0.6000000000000005,
+     25.8,
+     0.34999999999999964
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2261.917,
+     -200.0,
+     13.825
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:Glow",
+    "name": "LiftHallSlot",
+    "size": [
+     0.6000000000000014,
+     25.8,
+     0.34999999999999964
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2255.117,
+     -200.0,
+     13.75
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:Walnut",
+    "name": "LiftHallCeiling",
+    "size": [
+     1.6000000000000005,
+     25.8,
+     0.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2257.167,
+     -200.0,
+     13.75
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:Walnut",
+    "name": "LiftHallCeiling",
+    "size": [
+     1.2999999999999998,
+     25.8,
+     0.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2259.067,
+     -200.0,
+     13.75
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:Walnut",
+    "name": "LiftHallCeiling",
+    "size": [
+     1.2999999999999998,
+     25.8,
+     0.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2260.967,
+     -200.0,
+     13.75
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:Walnut",
+    "name": "LiftHallCeiling",
+    "size": [
+     1.299999999999999,
+     25.8,
+     0.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2263.017,
+     -200.0,
+     13.75
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:Walnut",
+    "name": "LiftHallCeiling",
+    "size": [
+     1.5999999999999996,
+     25.8,
+     0.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2256.817,
+     -208.0,
+     13.49
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:Stainless",
+    "name": "LiftDoorSpot",
+    "size": [
+     0.5999999999999996,
+     0.6000000000000005,
+     0.019999999999999574
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2256.817,
+     -197.5,
+     13.49
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:Stainless",
+    "name": "LiftDoorSpot",
+    "size": [
+     0.5999999999999996,
+     0.5999999999999996,
+     0.019999999999999574
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2241.317,
+     -200.0,
+     7.0
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:Concrete",
+    "name": "ShaftWall",
+    "size": [
+     2.0,
+     30.0,
+     15.0
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2248.317,
+     -214.0,
+     7.0
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:Concrete",
+    "name": "ShaftWall",
+    "size": [
+     12.0,
+     2.0,
+     15.0
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2248.317,
+     -186.0,
+     7.0
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:Concrete",
+    "name": "ShaftWall",
+    "size": [
+     12.0,
+     2.0,
+     15.0
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2247.817,
+     -202.75,
+     7.0
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:Concrete",
+    "name": "ShaftWall",
+    "size": [
+     11.0,
+     0.5,
+     15.0
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2247.817,
+     -189.75,
+     7.0
+    ],
+    "element": "towers.Needle.lobby.1.2.0",
+    "finish": "P:Concrete",
+    "name": "ShaftWall",
+    "size": [
+     11.0,
+     5.5,
+     15.0
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -211.75,
+     3017.0
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:BlackStone",
+    "name": "LobbyWall",
+    "size": [
+     1.0,
+     2.5,
+     14.0
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -202.75,
+     3017.0
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:BlackStone",
+    "name": "LobbyWall",
+    "size": [
+     1.0,
+     5.5,
+     14.0
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -191.0,
+     3017.0
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:BlackStone",
+    "name": "LobbyWall",
+    "size": [
+     1.0,
+     8.0,
+     14.0
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -208.0,
+     3022.0
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:BlackStone",
+    "name": "LobbyWall",
+    "size": [
+     1.0,
+     5.0,
+     4.0
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -208.0,
+     3019.25
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:BlackStone",
+    "name": "LiftHeadInfill",
+    "size": [
+     1.0,
+     5.0,
+     1.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -209.3,
+     3014.25
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "K:SeoulTowers.LiftDoor",
+    "name": "LiftDoor",
+    "size": [
+     0.3999999999999999,
+     2.4000000000000004,
+     8.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -206.75,
+     3014.25
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "K:SeoulTowers.LiftDoor",
+    "name": "LiftDoor",
+    "size": [
+     0.3999999999999999,
+     2.5,
+     8.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -208.05,
+     3014.25
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:Hood",
+    "name": "LiftSeam",
+    "size": [
+     0.10000000000000009,
+     0.09999999999999964,
+     8.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -197.5,
+     3022.0
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:BlackStone",
+    "name": "LobbyWall",
+    "size": [
+     1.0,
+     5.0,
+     4.0
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -197.5,
+     3019.25
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:BlackStone",
+    "name": "LiftHeadInfill",
+    "size": [
+     1.0,
+     5.0,
+     1.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -198.8,
+     3014.25
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "K:SeoulTowers.LiftDoor",
+    "name": "LiftDoor",
+    "size": [
+     0.3999999999999999,
+     2.4,
+     8.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -196.25,
+     3014.25
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "K:SeoulTowers.LiftDoor",
+    "name": "LiftDoor",
+    "size": [
+     0.3999999999999999,
+     2.5,
+     8.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2253.817,
+     -197.55,
+     3014.25
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:Hood",
+    "name": "LiftSeam",
+    "size": [
+     0.10000000000000009,
+     0.10000000000000009,
+     8.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2259.067,
+     -214.0,
+     3017.25
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:Concrete",
+    "name": "LobbyWall",
+    "size": [
+     9.5,
+     2.0,
+     14.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2259.067,
+     -186.0,
+     3017.25
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:Concrete",
+    "name": "LobbyWall",
+    "size": [
+     9.5,
+     2.0,
+     14.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2258.567,
+     -200.0,
+     3024.25
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:BlackStone",
+    "name": "LobbyCeiling",
+    "size": [
+     10.5,
+     26.0,
+     0.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2258.567,
+     -200.0,
+     3017.0
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:Invisible",
+    "name": "LiftHallZone",
+    "size": [
+     10.5,
+     26.0,
+     14.0
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2259.067,
+     -212.95,
+     3011.0
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:BlackStone",
+    "name": "LiftHallWainscot",
+    "size": [
+     9.5,
+     0.09999999999999964,
+     2.0
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2259.067,
+     -212.95,
+     3018.0
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:Walnut",
+    "name": "LiftHallPanel",
+    "size": [
+     9.5,
+     0.09999999999999964,
+     12.0
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2259.067,
+     -187.05,
+     3011.0
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:BlackStone",
+    "name": "LiftHallWainscot",
+    "size": [
+     9.5,
+     0.09999999999999964,
+     2.0
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2259.067,
+     -187.05,
+     3018.0
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:Walnut",
+    "name": "LiftHallPanel",
+    "size": [
+     9.5,
+     0.09999999999999964,
+     12.0
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2256.217,
+     -200.0,
+     3023.825
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:Glow",
+    "name": "LiftHallSlot",
+    "size": [
+     0.5999999999999996,
+     25.8,
+     0.34999999999990905
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2258.117,
+     -200.0,
+     3023.825
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:Glow",
+    "name": "LiftHallSlot",
+    "size": [
+     0.5999999999999996,
+     25.8,
+     0.34999999999990905
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2260.017,
+     -200.0,
+     3023.825
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:Glow",
+    "name": "LiftHallSlot",
+    "size": [
+     0.6000000000000005,
+     25.8,
+     0.34999999999990905
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2261.917,
+     -200.0,
+     3023.825
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:Glow",
+    "name": "LiftHallSlot",
+    "size": [
+     0.6000000000000014,
+     25.8,
+     0.34999999999990905
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2255.117,
+     -200.0,
+     3023.75
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:Walnut",
+    "name": "LiftHallCeiling",
+    "size": [
+     1.6000000000000005,
+     25.8,
+     0.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2257.167,
+     -200.0,
+     3023.75
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:Walnut",
+    "name": "LiftHallCeiling",
+    "size": [
+     1.2999999999999998,
+     25.8,
+     0.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2259.067,
+     -200.0,
+     3023.75
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:Walnut",
+    "name": "LiftHallCeiling",
+    "size": [
+     1.2999999999999998,
+     25.8,
+     0.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2260.967,
+     -200.0,
+     3023.75
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:Walnut",
+    "name": "LiftHallCeiling",
+    "size": [
+     1.299999999999999,
+     25.8,
+     0.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2263.017,
+     -200.0,
+     3023.75
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:Walnut",
+    "name": "LiftHallCeiling",
+    "size": [
+     1.5999999999999996,
+     25.8,
+     0.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2256.817,
+     -208.0,
+     3023.49
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:Stainless",
+    "name": "LiftDoorSpot",
+    "size": [
+     0.5999999999999996,
+     0.6000000000000005,
+     0.01999999999998181
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2256.817,
+     -197.5,
+     3023.49
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:Stainless",
+    "name": "LiftDoorSpot",
+    "size": [
+     0.5999999999999996,
+     0.5999999999999996,
+     0.01999999999998181
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2241.317,
+     -200.0,
+     3017.25
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:Concrete",
+    "name": "ShaftWall",
+    "size": [
+     2.0,
+     30.0,
+     14.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2248.317,
+     -214.0,
+     3017.25
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:Concrete",
+    "name": "ShaftWall",
+    "size": [
+     12.0,
+     2.0,
+     14.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2248.317,
+     -186.0,
+     3017.25
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:Concrete",
+    "name": "ShaftWall",
+    "size": [
+     12.0,
+     2.0,
+     14.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2247.817,
+     -202.75,
+     3017.25
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:Concrete",
+    "name": "ShaftWall",
+    "size": [
+     11.0,
+     0.5,
+     14.5
+    ]
+   },
+   {
+    "angles": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "centre": [
+     2247.817,
+     -189.75,
+     3017.25
+    ],
+    "element": "towers.Needle.lobby.2.2.0",
+    "finish": "P:Concrete",
+    "name": "ShaftWall",
+    "size": [
+     11.0,
+     5.5,
+     14.5
+    ]
+   }
+  ]
+ },
+ "SkyGate": {
+  "yaw": -209.037,
+  "stops": [
+   {
+    "along": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "bay_width": 7.9,
+    "call_panel": [
+     1507.2358005279013,
+     -587.2164793756019,
+     0.0
+    ],
+    "depth": 11.0,
+    "directory": [
+     1507.2358005279013,
+     -575.4664793756019,
+     0.0
+    ],
+    "door1": [
+     1507.2358005279013,
+     -592.4664793756019,
+     0.0
+    ],
+    "doors": 2,
+    "face": [
+     1507.2358005279013,
+     -584.4664793756019,
+     0.0
+    ],
+    "floor": "Lobby",
+    "inward": [
+     -1.0,
+     -0.0,
+     -0.0
+    ],
+    "panel_d": 0.1,
+    "path": "Workspace.DalbitSeoul.Towers.SkyGate.Lobby.LiftLobby",
+    "pitch": 10.5,
+    "teleport": [
+     1502.4858005279013,
+     -575.4664793756019,
+     0.0
+    ],
+    "wall": null,
+    "z": 0.0
+   },
+   {
+    "along": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "bay_width": 7.9,
+    "call_panel": [
+     1625.7847375280498,
+     -707.4521991326433,
+     1701.0
+    ],
+    "depth": 11.0,
+    "directory": [
+     1625.7847375280498,
+     -695.7021991326433,
+     1701.0
+    ],
+    "door1": [
+     1625.7847375280498,
+     -712.7021991326433,
+     1701.0
+    ],
+    "doors": 2,
+    "face": [
+     1625.7847375280498,
+     -704.7021991326433,
+     1701.0
+    ],
+    "floor": "LegPark1",
+    "inward": [
+     -1.0,
+     -0.0,
+     -0.0
+    ],
+    "panel_d": 0.1,
+    "path": "Workspace.DalbitSeoul.Towers.SkyGate.LegPark1.LiftLobby",
+    "pitch": 10.5,
+    "teleport": [
+     1621.0347375280498,
+     -695.7021991326433,
+     1701.0
+    ],
+    "wall": "LegA",
+    "z": 1701.0
+   },
+   {
+    "along": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "bay_width": 7.9,
+    "call_panel": [
+     1311.9432624719502,
+     -530.7238008673567,
+     1701.0
+    ],
+    "depth": 11.0,
+    "directory": [
+     1311.9432624719502,
+     -518.9738008673567,
+     1701.0
+    ],
+    "door1": [
+     1311.9432624719502,
+     -535.9738008673567,
+     1701.0
+    ],
+    "doors": 2,
+    "face": [
+     1311.9432624719502,
+     -527.9738008673567,
+     1701.0
+    ],
+    "floor": "LegPark2",
+    "inward": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "panel_d": 0.1,
+    "path": "Workspace.DalbitSeoul.Towers.SkyGate.LegPark2.LiftLobby",
+    "pitch": 10.5,
+    "teleport": [
+     1316.6932624719502,
+     -518.9738008673567,
+     1701.0
+    ],
+    "wall": "LegB",
+    "z": 1701.0
+   },
+   {
+    "along": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "bay_width": 7.9,
+    "call_panel": [
+     1625.7847375280498,
+     -707.4521991326433,
+     1852.6
+    ],
+    "depth": 11.0,
+    "directory": [
+     1625.7847375280498,
+     -695.7021991326433,
+     1852.6
+    ],
+    "door1": [
+     1625.7847375280498,
+     -712.7021991326433,
+     1852.6
+    ],
+    "doors": 2,
+    "face": [
+     1625.7847375280498,
+     -704.7021991326433,
+     1852.6
+    ],
+    "floor": "LegTerrace1",
+    "inward": [
+     -1.0,
+     -0.0,
+     -0.0
+    ],
+    "panel_d": 0.1,
+    "path": "Workspace.DalbitSeoul.Towers.SkyGate.LegTerrace1.LiftLobby",
+    "pitch": 10.5,
+    "teleport": [
+     1621.0347375280498,
+     -695.7021991326433,
+     1852.6
+    ],
+    "wall": "LegA",
+    "z": 1852.6
+   },
+   {
+    "along": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "bay_width": 7.9,
+    "call_panel": [
+     1311.9432624719502,
+     -530.7238008673567,
+     1957.6
+    ],
+    "depth": 11.0,
+    "directory": [
+     1311.9432624719502,
+     -518.9738008673567,
+     1957.6
+    ],
+    "door1": [
+     1311.9432624719502,
+     -535.9738008673567,
+     1957.6
+    ],
+    "doors": 2,
+    "face": [
+     1311.9432624719502,
+     -527.9738008673567,
+     1957.6
+    ],
+    "floor": "LegTerrace2",
+    "inward": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "panel_d": 0.1,
+    "path": "Workspace.DalbitSeoul.Towers.SkyGate.LegTerrace2.LiftLobby",
+    "pitch": 10.5,
+    "teleport": [
+     1316.6932624719502,
+     -518.9738008673567,
+     1957.6
+    ],
+    "wall": "LegB",
+    "z": 1957.6
+   },
+   {
+    "along": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "bay_width": 7.9,
+    "call_panel": [
+     1625.7847375280498,
+     -707.4521991326433,
+     2067.6
+    ],
+    "depth": 11.0,
+    "directory": [
+     1625.7847375280498,
+     -695.7021991326433,
+     2067.6
+    ],
+    "door1": [
+     1625.7847375280498,
+     -712.7021991326433,
+     2067.6
+    ],
+    "doors": 2,
+    "face": [
+     1625.7847375280498,
+     -704.7021991326433,
+     2067.6
+    ],
+    "floor": "LegTerrace3",
+    "inward": [
+     -1.0,
+     -0.0,
+     -0.0
+    ],
+    "panel_d": 0.1,
+    "path": "Workspace.DalbitSeoul.Towers.SkyGate.LegTerrace3.LiftLobby",
+    "pitch": 10.5,
+    "teleport": [
+     1621.0347375280498,
+     -695.7021991326433,
+     2067.6
+    ],
+    "wall": "LegA",
+    "z": 2067.6
+   },
+   {
+    "along": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "bay_width": 7.9,
+    "call_panel": [
+     1311.9432624719502,
+     -530.7238008673567,
+     2172.6
+    ],
+    "depth": 11.0,
+    "directory": [
+     1311.9432624719502,
+     -518.9738008673567,
+     2172.6
+    ],
+    "door1": [
+     1311.9432624719502,
+     -535.9738008673567,
+     2172.6
+    ],
+    "doors": 2,
+    "face": [
+     1311.9432624719502,
+     -527.9738008673567,
+     2172.6
+    ],
+    "floor": "LegTerrace4",
+    "inward": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "panel_d": 0.1,
+    "path": "Workspace.DalbitSeoul.Towers.SkyGate.LegTerrace4.LiftLobby",
+    "pitch": 10.5,
+    "teleport": [
+     1316.6932624719502,
+     -518.9738008673567,
+     2172.6
+    ],
+    "wall": "LegB",
+    "z": 2172.6
+   },
+   {
+    "along": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "bay_width": 7.9,
+    "call_panel": [
+     1625.7847375280498,
+     -707.4521991326433,
+     2282.6
+    ],
+    "depth": 11.0,
+    "directory": [
+     1625.7847375280498,
+     -695.7021991326433,
+     2282.6
+    ],
+    "door1": [
+     1625.7847375280498,
+     -712.7021991326433,
+     2282.6
+    ],
+    "doors": 2,
+    "face": [
+     1625.7847375280498,
+     -704.7021991326433,
+     2282.6
+    ],
+    "floor": "LegTerrace5",
+    "inward": [
+     -1.0,
+     -0.0,
+     -0.0
+    ],
+    "panel_d": 0.1,
+    "path": "Workspace.DalbitSeoul.Towers.SkyGate.LegTerrace5.LiftLobby",
+    "pitch": 10.5,
+    "teleport": [
+     1621.0347375280498,
+     -695.7021991326433,
+     2282.6
+    ],
+    "wall": "LegA",
+    "z": 2282.6
+   },
+   {
+    "along": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "bay_width": 7.9,
+    "call_panel": [
+     1311.9432624719502,
+     -530.7238008673567,
+     2387.6
+    ],
+    "depth": 11.0,
+    "directory": [
+     1311.9432624719502,
+     -518.9738008673567,
+     2387.6
+    ],
+    "door1": [
+     1311.9432624719502,
+     -535.9738008673567,
+     2387.6
+    ],
+    "doors": 2,
+    "face": [
+     1311.9432624719502,
+     -527.9738008673567,
+     2387.6
+    ],
+    "floor": "LegTerrace6",
+    "inward": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "panel_d": 0.1,
+    "path": "Workspace.DalbitSeoul.Towers.SkyGate.LegTerrace6.LiftLobby",
+    "pitch": 10.5,
+    "teleport": [
+     1316.6932624719502,
+     -518.9738008673567,
+     2387.6
+    ],
+    "wall": "LegB",
+    "z": 2387.6
+   }
+  ]
+ }
+}

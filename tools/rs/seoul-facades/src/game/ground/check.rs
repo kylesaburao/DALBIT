@@ -23,13 +23,11 @@ use crate::lower::row::PartRow;
 use crate::names::{Builder, ElementId, Helper, Mat};
 use crate::study::{PieceTag, Prim, Tower};
 
-/// GUST's junction storey's warm prism (html line 609): its foot one stud over block 2 and its head the junction's
+/// GUST's junction storey's warm prism (html line 836): its foot one stud over block 2 and its head the junction's
 /// (`JT`).
 const JUNCTION_FOOT: f64 = 2001.0;
 const JUNCTION_HEAD: f64 = 2092.0;
 
-/// A unit cube's half side (the study's boxes are unit cubes under their matrix).
-const UNIT_HALF: f64 = 0.5;
 /// Half: a middle.
 const HALF: f64 = 2.0;
 
@@ -54,14 +52,14 @@ pub fn corners(part: &PartRow) -> Vec<Vec3> {
     local.into_iter().map(|p| f.point_to_world(p)).collect()
 }
 
-/// Whether a primitive is one of the plinth's prisms (`collar`, html line 455: stone from the street to 12), which the
+/// Whether a primitive is one of the plinth's prisms (`collar`, html line 483: stone from the street to 12), which the
 /// ground level's band replaces: the lowering reports it replaced and lowers no rows for it.
 pub fn is_plinth(prim: &Prim) -> bool {
     matches!(prim, Prim::Prism { mat: Mat::Stone, tag, y0, y1, .. }
         if tag.helper == Helper::Collar && *y0 == 0.0 && *y1 == PLINTH_TOP)
 }
 
-/// Whether a primitive is GUST's junction storey prism (html line 609: warm, 2,001 to 2,092), which the lowering makes
+/// Whether a primitive is GUST's junction storey prism (html line 836: warm, 2,001 to 2,092), which the lowering makes
 /// hollow: its side faces, the glow surface, each a panel behind its face, and no solid filling the storey, so the sky
 /// stop's lift hall stands inside.
 pub fn is_junction_glow(prim: &Prim) -> bool {
@@ -133,26 +131,16 @@ fn sides(
 /// Every study piece of `t` placed by `place`, as the lowering makes it: a box's cube; a glass prism (its faces are
 /// panels round the doorways cut through them, the lift-stop portals' and `doors`, the lit rooms the game's) and GUST's
 /// junction prism ([`is_junction_glow`]) as their side panels; another prism as its outlines at its foot and top; a ring segment's section at its two rows; a quad thickened behind it as
-/// a panel. The plinth's prisms are left out ([`is_plinth`]): the band replaces them.
+/// a panel, a glass quad as the panels round the doorways cut through it. The plinth's prisms are left out ([`is_plinth`]): the band replaces them.
 pub(crate) fn study_solids(t: &Tower, place: &Placement, doors: &[Door], set: f64) -> Result<Vec<StudySolid>> {
     let openings = opening::openings(t, place, doors, set)?;
     let mut out = Vec::new();
     for (_, values) in t.boxes.iter() {
         for b in values {
-            let m = b.piece;
-            let mut pts = Vec::new();
-            for sx in [-UNIT_HALF, UNIT_HALF] {
-                for sy in [-UNIT_HALF, UNIT_HALF] {
-                    for sz in [-UNIT_HALF, UNIT_HALF] {
-                        let p = [
-                            m[0] * sx + m[4] * sy + m[8] * sz + m[12],
-                            m[1] * sx + m[5] * sy + m[9] * sz + m[13],
-                            m[2] * sx + m[6] * sy + m[10] * sz + m[14],
-                        ];
-                        pts.push(place.point(p));
-                    }
-                }
-            }
+            let pts = crate::lower::boxes::corners(&b.piece)
+                .iter()
+                .map(|p| place.point(*p))
+                .collect();
             out.push(StudySolid::new(b.tag, pts));
         }
     }
@@ -180,12 +168,17 @@ pub(crate) fn study_solids(t: &Tower, place: &Placement, doors: &[Door], set: f6
             Prim::RingSegment { corners, .. } => {
                 out.push(StudySolid::new(tag, corners.iter().map(|p| place.point(*p)).collect()));
             }
-            Prim::Quad { p, .. } => {
-                out.push(StudySolid::new(
+            Prim::Quad { mat, p, .. } => match opening::glass_quad(*mat, p, place) {
+                Some(q) => {
+                    for piece in opening::cut(q, &openings, tag)? {
+                        out.push(StudySolid::new(tag, panel(&piece)));
+                    }
+                }
+                None => out.push(StudySolid::new(
                     tag,
                     panel(&p.iter().map(|c| place.point(*c)).collect::<Vec<_>>()),
-                ));
-            }
+                )),
+            },
         }
     }
     Ok(out)

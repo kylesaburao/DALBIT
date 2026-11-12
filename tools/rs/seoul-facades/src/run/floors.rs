@@ -3,8 +3,8 @@
 //! (`DalbitSeoul.Towers.<Key>.<Floor>`) with its `LiftLobby` (and the street lobby's `Heads`) inside. G3's lobby
 //! elements are named by their model paths ([`Ground::models`]: the floor first, then `LiftLobby`, `Heads` or the
 //! hall's shell): each is merged into its floor's element, its rows in the `LiftLobby` Model by [`Hook::LiftLobby`]
-//! (its `LiftHallZone` the zone), in the `Heads` Model by [`Hook::Heads`], and any other in the floor's Model. Every
-//! other element of the ground level is kept as it is.
+//! (its `LiftHallZone` the zone), in the `Heads` Model by [`Hook::Heads`], and any other in the floor's Model; each
+//! tower door's leaf in its own Model by [`Hook::DoorLeaf`]. Every other element of the ground level is kept as it is.
 
 use std::collections::BTreeMap;
 
@@ -13,8 +13,9 @@ use crate::game::elements::Floor;
 use crate::game::ground::{Ground, M_HEADS, M_LIFT};
 use crate::game::park::lobby::names::name::ZONE;
 use crate::names::{ElementId, ElementKind};
-use crate::page::hooks::Hook;
+use crate::page::hooks::{DoorLeafHook, Hook};
 use crate::run::error::{Result, RunError};
+use seoul_core::rows::cframe;
 
 /// Merges `ground`'s rows, lights and signs into `out` (module doc), adding their hooks to `hooks`; gives each ground element
 /// the element it went to.
@@ -54,6 +55,19 @@ pub fn merge_ground(
             }
             Some(M_HEADS) => hooks.entry(target).or_default().push(Hook::Heads(span)),
             _ => {}
+        }
+        for leaf in ground.leaves.iter().filter(|l| l.element == *id) {
+            hooks
+                .entry(target)
+                .or_default()
+                .push(Hook::DoorLeaf(Box::new(DoorLeafHook {
+                    rows: leaf.rows.iter().map(|r| at + r).collect(),
+                    entrance: leaf.entrance.clone(),
+                    side: leaf.side,
+                    track: leaf.track,
+                    open: cframe(&leaf.entrance, leaf.open)?,
+                    closed: cframe(&leaf.entrance, leaf.closed)?,
+                })));
         }
         if let Some(lights) = ground.out.lights.get(id) {
             let moved = lights.iter().cloned().map(|mut l| {

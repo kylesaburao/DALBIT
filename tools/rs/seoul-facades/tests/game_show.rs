@@ -65,14 +65,14 @@ const AREA_TOL: f64 = 1e-4;
 /// The venue the club reads (`seoul_core`'s `VENUE_ID`).
 const VENUE: &str = seoul_core::rows::names::VENUE_ID;
 
-/// The study's sites the synthetic tower draws at (html lines at main eeda0bd9d).
-const BAND: u32 = 598;
-const TIER_LINE: u32 = 544;
-const JUNCTION_EAVE: u32 = 613;
-const JUNCTION_LIP: u32 = 614;
-const COLLAR: u32 = 633;
-const CHAMFER_LINE: u32 = 550;
-const CORE_LINE: u32 = 562;
+/// The study's sites the synthetic tower draws at (html lines at main b6a96f5a4).
+const BAND: u32 = 825;
+const TIER_LINE: u32 = 771;
+const JUNCTION_EAVE: u32 = 840;
+const JUNCTION_LIP: u32 = 841;
+const COLLAR: u32 = 860;
+const CHAMFER_LINE: u32 = 777;
+const CORE_LINE: u32 = 789;
 
 /// The synthetic outline: GUST's top block (`chamferRect(445, 340, 0.15)`).
 const W: f64 = 445.0;
@@ -83,7 +83,7 @@ const BAND_LIP: [f64; 5] = [22.0, 30.0, 25.0, 25.0, 120.0];
 const COLLAR_LIP: [f64; 5] = [10.0, 20.0, 15.0, 10.0, 80.0];
 /// The collar's open run: the edge its ring skips (the stadium bay's face).
 const OPEN_EDGE: usize = 2;
-/// The tiers the chamfer lines run through, and their inset from a chamfer's ends (html line 550).
+/// The tiers the chamfer lines run through, and their inset from a chamfer's ends (html line 777).
 const TIERS: [[f64; 2]; 3] = [[130.0, 280.0], [290.0, 440.0], [450.0, 600.0]];
 const LINE_INSET: f64 = 3.0;
 
@@ -118,7 +118,7 @@ fn edge(poly: &[[f64; 2]], i: usize) -> ([f64; 2], [f64; 2], [f64; 2], f64) {
     (a, e, [-e[1], e[0]], l)
 }
 
-/// `lipProf(p, t, lift, extra)` at lift `f` (html line 345).
+/// `lipProf(p, t, lift, extra)` at lift `f` (html line 373).
 fn lip(p: [f64; 5], f: f64) -> [[f64; 2]; 4] {
     let (o, y) = (p[0] + p[3] * f, p[1] + p[2] * f);
     [[o - 3.0, y], [o + 0.7, y - 1.0], [o + 0.7, y + 2.6], [o - 3.0, y + 2.6]]
@@ -129,7 +129,7 @@ fn plain(_: f64) -> [[f64; 2]; 4] {
     [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]
 }
 
-/// The study's `ring` sweep (html line 307) round `poly` (odd edges chamfers) as `(edge, corners, lifted)` per
+/// The study's `ring` sweep (html line 335) round `poly` (odd edges chamfers) as `(edge, corners, lifted)` per
 /// segment, skipping the edge `open` (an open run).
 fn sweep(
     poly: &[[f64; 2]],
@@ -250,7 +250,7 @@ fn ring_call(
     tags
 }
 
-/// `fbox(T, 'line', f, u, (ya + yb) / 2, d, 3, yb - ya, 1.2)` on edge `i` of `poly` (`vline`, html line 364).
+/// `fbox(T, 'line', f, u, (ya + yb) / 2, d, 3, yb - ya, 1.2)` on edge `i` of `poly` (`vline`, html line 392).
 fn vline(poly: &[[f64; 2]], i: usize, u: f64, ya: f64, yb: f64) -> [f64; 16] {
     let (a, e, n, _) = edge(poly, i);
     let (w, h, t, d) = (3.0, yb - ya, 1.2, 0.7);
@@ -777,8 +777,8 @@ fn a_role_switched_off_makes_no_run() {
     assert!(none.runs.is_empty() && none.arch_domains.is_empty() && none.show.runs.is_empty());
 }
 
-/// GUST's glass slices' site (html line 541): the slice the element map places the synthetic tower's pieces by.
-const GLASS_SLICE: u32 = 541;
+/// GUST's glass slices' site (html line 768): the slice the element map places the synthetic tower's pieces by.
+const GLASS_SLICE: u32 = 768;
 
 #[test]
 fn the_element_map_moves_each_played_piece_to_its_run() {

@@ -10,7 +10,7 @@ const sha256 = crypto.createHash('sha256').update(TEXT).digest('hex');
 if (sha256 !== SPEC_SHA256) { console.error('geom: ' + SRC + ' has sha256 ' + sha256 + ', not the spec ' + SPEC_SHA256); process.exit(2); }
 const L = TEXT.toString('utf8').split('\n');
 // the plan helpers (F to clipHP) and glassSlices and stack
-const helpers = L.slice(73, 142).join('\n') + '\n' + L.slice(407, 419).join('\n');   // lines 74-142, 408-419
+const helpers = L.slice(73, 142).join('\n') + '\n' + L.slice(435, 447).join('\n');   // lines 74-142, 436-447
 const sb = { Math, console, JSON, THREE: { Matrix4: function () { } } };
 vm.createContext(sb);
 vm.runInContext(helpers + `

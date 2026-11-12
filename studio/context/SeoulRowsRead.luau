@@ -7,11 +7,14 @@
 --     one; a boolean 0 or 1; a model's attrs and tags in ModelAttrs and ModelTags, a part's attrs in PartAttrs, each
 --     value by its AttrKind: a number, a string, a boolean (one value cell each), a CFrame (PivotLength cells {x, y, z,
 --     yaw, pitch, roll}, composed by SeoulRowsRead.frame at plan.Root.z) or a Color3 (Rgb.Length cells {r, g, b},
---     Color3.fromRGB's scale), so an attribute row's width follows its kind; other keys are left alone) decoded into
---     the Set's lists, with the swatches its finish keys name and the Enum.NormalId of each face it names. It errors,
---     naming SeoulRows, the key and the row, on: a cell that isn't a finite number; a Strings index that names no
---     string (or 0 where the string is required); a boolean that isn't 0 or 1; an attribute kind that isn't an
---     AttrKind, an attribute row whose width isn't its kind's, or a Color3 cell that isn't a whole number in Rgb's
+--     Color3.fromRGB's scale), so an attribute row's width follows its kind; a Models row is Columns.Models, then
+--     optionally ModelTail's levelOfDetail (not read here), then optionally ModelTail's world pivot (PivotLength cells,
+--     composed by SeoulRowsRead.frame into the ModelRow's worldPivot, nil without them); other keys are left alone)
+--     decoded into the Set's lists, with the swatches its finish keys name and the Enum.NormalId of each face it
+--     names. It errors, naming SeoulRows, the key and the row, on: a cell that isn't a finite number; a Strings index
+--     that names no string (or 0 where the string is required); a boolean that isn't 0 or 1; a Models row wider than
+--     its levelOfDetail cell but not exactly as wide as its world pivot; an attribute kind that isn't an AttrKind, an
+--     attribute row whose width isn't its kind's, or a Color3 cell that isn't a whole number in Rgb's
 --     range; a gate width that isn't positive; an index that names no row (1-based; 0 for none only in Parts' meta and
 --     model and Models' parent, which must name an earlier row); an unknown shape, stream, flag (or a repeated one),
 --     emitter kind or sign style; a finish key that names no swatch (P:<Kit.Palette entry>, F:<Context.Finish entry>,
@@ -27,8 +30,8 @@
 --   SeoulRowsRead.PartSize: { Least }, the engine's least part size in studs.
 --   SeoulRowsRead.frame(kit, plan, p) -> CFrame: the rows' one composition (rows.md "The exact transform") of
 --     p = {x, y, z, yaw, pitch, roll}, z above the street: CFrame.new(Kit.world(x, y, plan.Root.z + z)) * Kit.yaw(yaw)
---     * CFrame.Angles(0, 0, rad(pitch)) * CFrame.Angles(rad(roll), 0, 0); a part's CFrame, a model's pivot attribute
---     and a CFrame attribute alike.
+--     * CFrame.Angles(0, 0, rad(pitch)) * CFrame.Angles(rad(roll), 0, 0); a part's CFrame, a model's pivot attribute,
+--     a model's world pivot and a CFrame attribute alike.
 --   SeoulRowsRead.sizeOf(part) -> Vector3: a Parts row's Size: (sx, sz, sy), a cyl's (sx, d, d) with d = min(sy, sz),
 --     a ball's (sx, sx, sx).
 --   SeoulRowsRead.faceSize(size, face) -> (width, height): a face's size in studs.
@@ -64,6 +67,8 @@ export type ModelRow = {
 	tags: { string },
 	pivotAttr: string,
 	pivot: { number },
+	-- the model's WorldPivot (ModelTail's world pivot cells), nil when the row has none
+	worldPivot: CFrame?,
 }
 export type PartRow = {
 	shape: string,
@@ -482,6 +487,19 @@ function SeoulRowsRead.signLine(kit: SeoulKit, style: string, height: number): n
 end
 
 -- ---------------------------------------------------------------- the rows
+-- a Models row's world pivot: SeoulRowsRead.frame of its ModelTail world pivot cells when the row is that wide, nil
+-- when it ends at Columns.Models or at levelOfDetail; any width between those and past the last pivot cell errors
+local function worldPivotOf(c: Cell, space: Space): CFrame?
+	local T, n = R.ModelTail, #c.row
+	local full = T.worldPivot - 1 + R.PivotLength
+	if n == full then
+		return SeoulRowsRead.frame(space.kit, space.plan, numsFrom(c, T.worldPivot, R.PivotLength))
+	elseif n > T.levelOfDetail then
+		return fail(c.where, `{n} cells, but a Models row with a world pivot takes {full}`)
+	end
+	return nil
+end
+
 local function readModels(set: Set, tables: { [string]: unknown }, space: Space)
 	local P, MA, MT, strings = C.Models, C.ModelAttrs, C.ModelTags, set.strings
 	for i, c in rowsOf(tables, K.Models, strings) do
@@ -498,6 +516,7 @@ local function readModels(set: Set, tables: { [string]: unknown }, space: Space)
 			tags = {},
 			pivotAttr = pivotAttr,
 			pivot = pivot,
+			worldPivot = worldPivotOf(c, space),
 		}
 	end
 	for _, c in rowsOf(tables, K.ModelAttrs, strings) do

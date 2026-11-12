@@ -1,5 +1,5 @@
-//! Ports three.js r128's `Matrix4` as the study uses it (`_m` and `_t`, html line 244; `boxW` line 253 and `fbox` lines
-//! 260 to 265): `set`, `makeTranslation`, `makeScale`, `makeRotationX`, `makeRotationY`, `makeRotationZ` and
+//! Ports three.js r128's `Matrix4` as the study uses it (`_m` and `_t`, html line 272; `boxW` line 281 and `fbox` lines
+//! 288 to 293): `set`, `makeTranslation`, `makeScale`, `makeRotationX`, `makeRotationY`, `makeRotationZ` and
 //! `multiply`, in the operation order of the oracle harness's `Matrix4` (`oracle/harness.js`). The study mutates two
 //! globals; the port returns values (`m = m.multiply(&Mat4::make_scale(w, h, d))` for `_m.multiply(_t.makeScale(w, h,
 //! d))`).

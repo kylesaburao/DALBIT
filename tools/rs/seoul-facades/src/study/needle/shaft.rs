@@ -1,33 +1,33 @@
-//! NEEDLE's shaft as `buildNeedle` lays it out (html lines 641 to 650): the taper of its side and chamfer share, the
+//! NEEDLE's shaft as `buildNeedle` lays it out (html lines 869 to 878): the taper of its side and chamfer share, the
 //! fins' tops and reach, the four zones, the plant floors, the pagoda tiers, and one course's measures.
 
 use crate::study::poly::{Edge, EdgeTag, Poly, chamfer_rect, edges};
 
 /// The halving divisor (`/ 2` throughout).
 pub const HALF: f64 = 2.0;
-/// The shaft's side at the street (html line 641, `550 - ...`).
+/// The shaft's side at the street (html line 869, `550 - ...`).
 const SIDE_FOOT: f64 = 550.0;
-/// How much the side narrows over [`TAPER_SPAN`] (html line 641, `120 * y / 3000`).
+/// How much the side narrows over [`TAPER_SPAN`] (html line 869, `120 * y / 3000`).
 const SIDE_TAPER: f64 = 120.0;
-/// The height the taper of side and share is measured over (html line 641, `/ 3000`).
+/// The height the taper of side and share is measured over (html line 869, `/ 3000`).
 const TAPER_SPAN: f64 = 3000.0;
-/// The chamfer's share of the side at the street (html line 641, `0.15 + ...`).
+/// The chamfer's share of the side at the street (html line 869, `0.15 + ...`).
 const SHARE_FOOT: f64 = 0.15;
-/// How much the share grows over [`TAPER_SPAN`] (html line 641, `0.1429 * y / 3000`).
+/// How much the share grows over [`TAPER_SPAN`] (html line 869, `0.1429 * y / 3000`).
 const SHARE_GROWTH: f64 = 0.1429;
-/// The plan's turn: none (html line 649, `chamferRect(..., 0)`).
+/// The plan's turn: none (html line 877, `chamferRect(..., 0)`).
 pub const NO_TURN: f64 = 0.0;
-/// Each main edge's fin top, by edge index (html line 642, `finTop`; edge 6 faces +z, the arrival).
+/// Each main edge's fin top, by edge index (html line 870, `finTop`; edge 6 faces +z, the arrival).
 const FIN_TOP: [(usize, f64); 4] = [(0, 2200.0), (2, 1800.0), (4, 1400.0), (6, 2600.0)];
-/// The fin's reach out from the shaft at the street (html line 643, `proj`).
+/// The fin's reach out from the shaft at the street (html line 871, `proj`).
 const FIN_PROJ: f64 = 140.0;
-/// The pier width by zone (html line 644, `PW`).
+/// The pier width by zone (html line 872, `PW`).
 pub const PIER_W: [f64; 4] = [16.0, 13.0, 10.0, 7.0];
-/// The glass's recess by zone (html line 644, `REC`).
+/// The glass's recess by zone (html line 872, `REC`).
 pub const RECESS: [f64; 4] = [18.0, 14.0, 11.0, 8.0];
-/// The fine verticals' spacing by zone (html line 644, `FS`).
+/// The fine verticals' spacing by zone (html line 872, `FS`).
 pub const FINE_SPACING: [f64; 4] = [9.0, 7.0, 5.5, 4.0];
-/// The plant floors, `[bottom, top]` (html line 645, `plants`).
+/// The plant floors, `[bottom, top]` (html line 873, `plants`).
 pub const PLANT_FLOORS: [[f64; 2]; 8] = [
     [347.0, 375.0],
     [692.0, 720.0],
@@ -38,27 +38,27 @@ pub const PLANT_FLOORS: [[f64; 2]; 8] = [
     [2597.0, 2625.0],
     [2972.0, 3000.0],
 ];
-/// The pagoda tiers' roof levels, by course (html line 646, `roofs`).
+/// The pagoda tiers' roof levels, by course (html line 874, `roofs`).
 const ROOFS: [(usize, f64); 3] = [(4, 720.0), (9, 1470.0), (14, 2220.0)];
-/// The courses (html line 648, `k < 20`).
+/// The courses (html line 876, `k < 20`).
 pub const COURSES: usize = 20;
-/// A course's height (html line 649, `k * 150`, `y0 + 150`).
+/// A course's height (html line 877, `k * 150`, `y0 + 150`).
 const COURSE_H: f64 = 150.0;
-/// Courses per zone (html line 649, `Math.floor(k / 5)`); the last of each feathers (line 650, `k % 5 === 4`).
+/// Courses per zone (html line 877, `Math.floor(k / 5)`); the last of each feathers (line 878, `k % 5 === 4`).
 const COURSES_PER_ZONE: usize = 5;
-/// The top of the base collar, where the first course's glass and piers start (html line 650, `k === 0 ? 130`).
+/// The top of the base collar, where the first course's glass and piers start (html line 878, `k === 0 ? 130`).
 const COLLAR_TOP: f64 = 130.0;
-/// How far the piers stand behind the glass's recess (html line 650, `t = rec + 1`).
+/// How far the piers stand behind the glass's recess (html line 878, `t = rec + 1`).
 const PIER_BACK: f64 = 1.0;
-/// The top zone (html lines 670 and 677, `z === 3`).
+/// The top zone (html lines 898 and 905, `z === 3`).
 pub const TOP_ZONE: usize = 3;
 
-/// `side(y)`: the shaft's side at height `y` (html line 641).
+/// `side(y)`: the shaft's side at height `y` (html line 869).
 pub fn side(y: f64) -> f64 {
     SIDE_FOOT - SIDE_TAPER * y / TAPER_SPAN
 }
 
-/// `sh(y)`: the chamfer's share of the side at height `y` (html line 641).
+/// `sh(y)`: the chamfer's share of the side at height `y` (html line 869).
 fn share(y: f64) -> f64 {
     SHARE_FOOT + SHARE_GROWTH * y / TAPER_SPAN
 }
@@ -68,7 +68,7 @@ pub fn fin_top(i: usize) -> Option<f64> {
     FIN_TOP.iter().find(|(at, _)| *at == i).map(|(_, top)| *top)
 }
 
-/// `proj(y, top)`: the fin's reach at `y` on a fin topping out at `top` (html line 643).
+/// `proj(y, top)`: the fin's reach at `y` on a fin topping out at `top` (html line 871).
 pub fn proj(y: f64, top: f64) -> f64 {
     FIN_PROJ * (1.0 - y / top)
 }
@@ -78,7 +78,7 @@ pub fn roof(k: usize) -> Option<f64> {
     ROOFS.iter().find(|(at, _)| *at == k).map(|(_, y)| *y)
 }
 
-/// One course's measures (html lines 649 to 651, 654).
+/// One course's measures (html lines 877 to 879, 882).
 pub struct Course {
     /// `k`: its index from the street.
     pub k: usize,
@@ -143,7 +143,7 @@ impl Course {
     }
 }
 
-/// One face of a course (html line 656): its edge, whether it is a main face, its fin top and whether its piers part
+/// One face of a course (html line 884): its edge, whether it is a main face, its fin top and whether its piers part
 /// for the fin.
 pub struct Face<'a> {
     /// `f`: the edge.
@@ -156,7 +156,7 @@ pub struct Face<'a> {
     pub fin: bool,
 }
 
-/// How far below the fin's top the piers still part for it (html line 656, `y0 < ft - 40`).
+/// How far below the fin's top the piers still part for it (html line 884, `y0 < ft - 40`).
 const FIN_PIER_CLEAR: f64 = 40.0;
 
 impl<'a> Face<'a> {

@@ -1,21 +1,28 @@
 //! The lobby hall (the plan's section 8 items 1 and 7), fresh and minimal: inside block 0's glass a floor at the street
 //! (open over the below-street heads and round the lift shafts), under the collar's slab, which is its ceiling; the core
-//! bank's `LiftLobby` (the house lift lobby, [`super::stops::lay_lobby`]); and the heads Below lands in the hall,
+//! bank's `LiftLobby` (the house lift lobby, [`super::stops::lay_lobby`]) in its core, the house's core walls round it
+//! from the floor to the slab, open at its mouth ([`super::stops::core`], in the `Lobby` Model), its feet reaching into
+//! the floor a set short of its foot and its sills a set under its top ([`in_own_floor`]), its shafts floored
+//! by their pit under the parked car (the street is the bank's lowest stop); and the heads Below lands in the hall,
+//! open across the junction seat's passage, whose floor the seat draws ([`super::joint::floor_holes`]),
 //! under `Lobby.Heads` at today's places ([`super::places`]): a guard round the stair's opening but over the edge it
-//! arrives at, and the service lift's shaft walled to the slab but for its door. Today's places reach past the study's
-//! junction-bay glass, so each heads wall stops at the glass ([`Pane`]): its footprint is cut at the back of the glass's
-//! panel, where the lowering's panel ends.
+//! arrives at, and the service lift's shaft walled to the slab but for its door, which the landing's leaves close
+//! ([`service_door`]). Today's places reach past the study's junction-bay glass, so each heads wall stops at the glass
+//! ([`Pane`]): its footprint is cut at the back of the glass's panel, where the lowering's panel ends.
 
 use geom::{Vec2, Vec3};
 
 use super::band::{Entrance, PROUD, collar_site};
-use super::check::STEP;
+use super::check::{STEP, corners};
 use super::geo::{self, slab, subtract, upright};
 use super::places::Places;
-use super::stops::{self, LOBBY, Stop};
-use super::{Acc, Ctx, M_HEADS, M_LIFT, M_LOBBY, M_SHELL, SOLID, Walk};
+use super::stops::{self, F_CORE, LOBBY, Place, Stop};
+use super::{Acc, Ctx, M_CORE, M_HEADS, M_LIFT, M_LOBBY, M_SHELL, SOLID, Walk};
 use crate::Result;
 use crate::game::fitout;
+use crate::game::park::lobby::hall::landing_door;
+use crate::game::park::lobby::{Frame, Out, in_own_floor};
+use crate::lower::error::LowerError;
 use crate::lower::limits::{EPS, PANEL_DEPTH};
 use crate::lower::solid::Plane;
 use crate::names::{ElementKind, Helper, Mat};
@@ -24,15 +31,17 @@ use crate::study::poly::fpt;
 
 /// The study's glass materials a collar quad of the hall's glass takes (`collarGlass`'s faces).
 const GLASS: [Mat; 3] = [Mat::Glass0, Mat::Glass1, Mat::Glass2];
-/// The collar's slab's foot (html line 456): the hall's head, the slab its ceiling.
+/// The collar's slab's foot (html line 484): the hall's head, the slab its ceiling.
 pub(crate) const SLAB_FOOT: f64 = 88.0;
 /// The hall's element (`towers.<tower>.lobby.1.<f>.0`; `lobby.0` is SKY GATE's park lobby, L5's): the shell, the lift
 /// hall and the heads by face.
 pub(crate) const B_HALL: u32 = 1;
+/// The tower's own x axis in the study's frame (x, z): the floor's pieces are laid square to it.
+const TOWER_X: [f64; 2] = [1.0, 0.0];
 const F_SHELL: u32 = 0;
 const F_LIFT: u32 = 2;
-const F_HEADS: u32 = 4;
-/// The study's balustrade (html lines 821 and 823): the glass's centre over the terrace's slab, its height and depth;
+pub(crate) const F_HEADS: u32 = 4;
+/// The study's balustrade (html lines 1050 and 1052): the glass's centre over the terrace's slab, its height and depth;
 /// the rail's centre, height and depth; the deck's top over the slab. The heads' guard stands on the hall's floor.
 const GUARD_Y: f64 = 5.0;
 const GUARD_H: f64 = 5.6;
@@ -49,6 +58,9 @@ pub(crate) const PRIMARY: f64 = 12.0;
 pub(crate) const AISLE: f64 = 6.0;
 /// Half: a middle.
 const HALF: f64 = 2.0;
+/// Why the service lift's landing door can't be laid.
+const NO_DOOR: &str = "the heads' service lift door, a span of no length";
+const DOOR_AT_GLASS: &str = "the heads' service lift door meets the hall's glass, where its leaves couldn't slide";
 
 /// A clear width's reserve: the width and the walk check's grid step each side, so the flood's grid finds the width at
 /// any turn of the tower.
@@ -88,7 +100,7 @@ fn wall(a: Vec2, b: Vec2, t: f64, z: [f64; 2]) -> Option<crate::lower::solid::So
 /// A heads wall cut at a pane's back itself, none short of it ([`heads_wall`]).
 const AT_BACK: f64 = 0.0;
 
-/// One of the hall's glass panes (the collar's glass quads, html lines 420 to 440), as the lowering builds it: a panel
+/// One of the hall's glass panes (the collar's glass quads, html lines 448 to 468), as the lowering builds it: a panel
 /// [`PANEL_DEPTH`] deep behind the quad's front, from its plan edge's `span` along `along` and its heights `z`.
 struct Pane {
     /// A point on the quad's plane, plan.
@@ -259,21 +271,81 @@ fn heads(ctx: &Ctx, acc: &mut Acc, h: &Places, floor_t: f64) -> Result<()> {
             }
         }
     }
+    service_door(ctx, acc, h, &panes, floor_t)?;
     acc.g.ways.push(stair);
     acc.g.ways.push(shaft);
     Ok(())
 }
 
-/// Builds the hall: the core bank's lobby at `core` and its lift row, the heads `h`, the floor round them, and the
-/// walks in from the street: the primary route from the entrance through the street lobby package's waypoints
-/// ([`fitout::hall_via`], the tower's study frame, on the hall's floor) to the stand before the lift hall's mouth, one
-/// walk per leg (the straight line with none), then on to the lift.
-pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, core: (f64, Vec2), h: &Places) -> Result<()> {
+/// The service lift's landing door in the heads' shaft wall, at its door's span ([`landing_door`]: the sill through
+/// the wall's depth and the two leaves with their seam, door high), in `Lobby.Heads`, where Below's service lift's
+/// tower bank finds and slides them. The sill keeps the lobby's rule in the hall's floor (`floor_t` deep): its top a set
+/// under the floor's, its foot a set over the floor's ([`in_own_floor`]). The door stands clear of the
+/// junction-bay glass, or it is an error: a leaf cut at a pane couldn't slide.
+fn service_door(ctx: &Ctx, acc: &mut Acc, h: &Places, panes: &[Pane], floor_t: f64) -> Result<()> {
+    let site = collar_site(ctx.tower);
+    let id = ctx.id(ElementKind::Lobby, B_HALL, F_HEADS);
+    // The source the door's errors name; each row takes its own call.
+    let tag = crate::study::PieceTag {
+        builder: acc.builder,
+        helper: Helper::Collar,
+        site,
+        call: 0,
+    };
+    let [a, b] = h.door;
+    let n = h.shaft.len().max(1) as f64;
+    let middle = h.shaft.iter().fold(Vec2::ZERO, |s, p| s + *p) * (1.0 / n);
+    let (Ok(v), mid) = ((b - a).normalise(), (a + b) * (1.0 / HALF)) else {
+        return Err(LowerError::Degenerate { tag, what: NO_DOOR }.into());
+    };
+    // The frame's u from the shaft's face into its wall (the walls stand inside the shaft's outline).
+    let u = if v.perp().dot(middle - mid) >= 0.0 {
+        v.perp()
+    } else {
+        -v.perp()
+    };
+    let frame = Frame {
+        origin: mid.at_z(0.0),
+        u: u.at_z(0.0),
+        v: v.at_z(0.0),
+    };
+    let half = (b - a).length() / HALF;
+    let mut out = Out::new(frame, tag);
+    landing_door(&mut out, [0.0, h.wall_t], [-half, half], [-floor_t, 0.0], ctx.lobby)?;
+    for row in out.rows {
+        let mut part = row.part;
+        in_own_floor(&mut part, [-floor_t, 0.0], ctx.lobby.set);
+        let foot = corners(&part).iter().map(|p| p.plan()).collect::<Vec<_>>();
+        let z = [part.centre.z - part.size.z / HALF, part.centre.z + part.size.z / HALF];
+        if panes.iter().any(|pane| pane.meets(&foot, z, AT_BACK)) {
+            return Err(LowerError::Unmapped {
+                tag,
+                why: DOOR_AT_GLASS,
+            }
+            .into());
+        }
+        part.tag = acc.tag(Helper::Collar, site);
+        acc.push(id, part, row.flags, row.name);
+    }
+    Ok(())
+}
+
+/// Builds the hall: the core bank's lobby at `core` and its lift row, the heads `h`, the floor round them, the lobby's
+/// core, and the walks in from the street: the primary route from the entrance through the street lobby package's
+/// waypoints ([`fitout::hall_via`], the tower's study frame, on the hall's floor) to the stand before the lift hall's
+/// mouth, one walk per leg (the straight line with none), then on to the lift.
+pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, core: Place, h: &Places) -> Result<()> {
     let site = collar_site(ctx.tower);
     let floor_t = ctx.lobby.car_slab;
     let lift = ctx.id(ElementKind::Lobby, B_HALL, F_LIFT);
     acc.model(lift, &[M_LOBBY, M_LIFT]);
-    let laid = stops::lay_lobby(ctx, acc, lift, stops::frame(ctx, core.0, core.1), 0.0, (site, false))?;
+    // The street is the core bank's lowest stop and the hall's floor is open round its shafts: their pit floors them,
+    // a car slab deep under the parked car's floor.
+    let pit = ctx.lobby.car_slab;
+    let laid = stops::lay_lobby(ctx, acc, lift, stops::turned(ctx, core), 0.0, (site, false, pit))?;
+    for r in acc.g.out.rows.get_mut(&lift).into_iter().flatten() {
+        in_own_floor(&mut r.part, [-floor_t, 0.0], ctx.lobby.set);
+    }
     let stop = Stop {
         floor: LOBBY,
         wall: None,
@@ -284,19 +356,43 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, core: (f64, Vec2),
     heads(ctx, acc, h, floor_t)?;
     let id = ctx.id(ElementKind::Lobby, B_HALL, F_SHELL);
     acc.model(id, &[M_LOBBY, M_SHELL]);
+    let seat_holes = super::joint::floor_holes(ctx)?;
+    // The lobby's opening in the floor: round its rows reaching under it (its shafts down to their pit), square to the
+    // tower as the floor's pieces are laid, its sides a set inside the lobby's: the floor runs that far into the lobby's
+    // walls and sills, so no side of the floor lies in a face of the lobby's ("No z-fighting") and no seam opens
+    // between them, and the cut lines run on the tower's axes, so the pieces meet without slivers.
+    let square = geo::dir2(ctx.place, TOWER_X);
     let holes = [
         geo::ccw(h.stair.clone()),
         geo::ccw(h.shaft.clone()),
-        stops::under(acc, lift, 0.0),
+        geo::square_within(&stops::under(acc, lift, 0.0), square, ctx.lobby.set),
     ];
+    // The seat's holes first (they notch the outline's drum face), then the others; each hole cuts only the pieces it
+    // meets (or touches), so its sides' lines don't split the rest of the hall into slivers too thin to build.
     let mut floor = vec![geo::ccw(ctx.outline())];
-    for hole in holes.iter().filter(|p| p.len() >= 3) {
-        floor = floor.iter().flat_map(|p| subtract(p, hole)).collect();
+    for hole in seat_holes.iter().chain(holes.iter()).filter(|p| p.len() >= 3) {
+        floor = floor
+            .iter()
+            .flat_map(|p| {
+                if geo::meets(p, hole) {
+                    subtract(p, hole)
+                } else {
+                    vec![p.clone()]
+                }
+            })
+            .collect();
     }
     let pave = ctx.finish(Mat::Pave);
+    let along = super::joint::face_dir(ctx);
     for p in floor {
         let tag = acc.tag(Helper::Collar, site);
-        for row in slab(&p, -floor_t, 0.0, &pave, tag)? {
+        // A piece beside the seat's floor keeps its edge there exact: the seat's floor is the study's.
+        let rows = if super::joint::borders(&p, &seat_holes) {
+            geo::slab_along(&p, -floor_t, 0.0, &pave, tag, along)?
+        } else {
+            slab(&p, -floor_t, 0.0, &pave, tag)?
+        };
+        for row in rows {
             acc.push(id, row, SOLID, None);
         }
     }
@@ -318,12 +414,30 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, core: (f64, Vec2),
             width: PRIMARY,
         });
     }
-    let tp = laid.stop.teleport;
+    let tp = laid.teleport();
     acc.g.walks.push(Walk {
         name: WALK_LIFT,
         from: stand.at_z(0.0),
         to: Vec3::new(tp.x, tp.y, 0.0),
         width: AISLE,
+    });
+    let walls = ctx.id(ElementKind::Lobby, B_HALL, F_CORE);
+    acc.model(walls, &[M_LOBBY, M_CORE]);
+    stops::core(ctx, acc, walls, &laid, [0.0, SLAB_FOOT], site)?;
+    let core: Vec<Vec2> = [walls, lift]
+        .iter()
+        .flat_map(|id| acc.g.out.rows.get(id).into_iter().flatten())
+        .flat_map(|r| corners(&r.part))
+        .map(|p| p.plan())
+        .collect();
+    let (columns, jambs) = super::joint::standing(ctx)?;
+    acc.g.changes.push(super::StudyChange::HallFacts {
+        outline: geo::ccw(ctx.outline()),
+        floor: 0.0,
+        ceiling: SLAB_FOOT,
+        core: geo::ccw(crate::lower::section::hull(&core)),
+        columns,
+        jambs,
     });
     Ok(())
 }

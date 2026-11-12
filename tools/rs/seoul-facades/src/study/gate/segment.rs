@@ -1,4 +1,4 @@
-//! One SKY GATE segment (html lines 807 to 897): its glass in slices, each face by its kind (the opening's inner face,
+//! One SKY GATE segment (html lines 1036 to 1126): its glass in slices, each face by its kind (the opening's inner face,
 //! a corner mass or leg end, or a framed face), then its band and soffit.
 
 use super::segs::Seg;
@@ -11,31 +11,31 @@ use crate::study::poly::{Edge, EdgeTag, F, Offset, Poly, Stack, edges, offset, s
 use crate::study::prism::PrismOpt;
 use crate::study::rng::Lcg;
 
-/// The inner face's glass inset (html line 808, `f.tag === 'i' ? -1.5 : -rec`).
+/// The inner face's glass inset (html line 1037, `f.tag === 'i' ? -1.5 : -rec`).
 const INNER_GLASS_INSET: f64 = 1.5;
-/// The band's drop below the top (html line 809, `top - 30`).
+/// The band's drop below the top (html line 1038, `top - 30`).
 const BAND_DROP: f64 = 30.0;
-/// The plant floors' drop below the band (html line 809, `bandY - 28`).
+/// The plant floors' drop below the band (html line 1038, `bandY - 28`).
 const PLANT_DROP: f64 = 28.0;
-/// The tiers' target height, in floors (html line 809, `10 * F`).
+/// The tiers' target height, in floors (html line 1038, `10 * F`).
 const TIER_FLOORS: f64 = 10.0;
-/// The band's eave projection, depth, corner lift, extra reach and lift length (html lines 897 and 908,
+/// The band's eave projection, depth, corner lift, extra reach and lift length (html lines 1126 and 1137,
 /// `band(T, poly, y, 22, 30, 25, 25, 120, inn)`), shared with the lintel's band.
 pub(super) const BAND_P: f64 = 22.0;
 pub(super) const BAND_T: f64 = 30.0;
 pub(super) const BAND_LIFT: f64 = 25.0;
 pub(super) const BAND_EXTRA: f64 = 25.0;
 pub(super) const BAND_LEN: f64 = 120.0;
-/// The band's reach in behind the face beyond the recess (html line 897, `rec + 1`).
+/// The band's reach in behind the face beyond the recess (html line 1126, `rec + 1`).
 const BAND_INN_OVER_REC: f64 = 1.0;
-/// The soffit's half-thickness about the top (html line 897, `top - 1` to `top + 1`).
+/// The soffit's half-thickness about the top (html line 1126, `top - 1` to `top + 1`).
 const SOFFIT_HALF: f64 = 1.0;
 
 /// The html lines of the segment's own drawing calls.
-const SITE_GLASS: u32 = 810;
-const SITE_BAND: u32 = 897;
+const SITE_GLASS: u32 = 1039;
+const SITE_BAND: u32 = 1126;
 
-/// A segment's levels and tiers (html line 809, with the plant floors under the band added at line 811).
+/// A segment's levels and tiers (html line 1038, with the plant floors under the band added at line 1040).
 pub(super) struct Levels {
     /// The band's foot (`bandY`), the top when the segment has no band.
     pub band_y: f64,
@@ -45,7 +45,7 @@ pub(super) struct Levels {
     pub st: Stack,
 }
 
-/// What a face's builder reads of its segment (html lines 807 to 811).
+/// What a face's builder reads of its segment (html lines 1036 to 1040).
 pub(super) struct SegCtx<'a> {
     /// The segment's index (`si`).
     pub si: usize,
@@ -55,7 +55,7 @@ pub(super) struct SegCtx<'a> {
     pub levels: &'a Levels,
 }
 
-/// One segment `spec` (index `si`) on `poly` (html lines 807 to 897).
+/// One segment `spec` (index `si`) on `poly` (html lines 1036 to 1126).
 pub(super) fn build(t: &mut Tower, rng: &mut Lcg, si: usize, spec: &Seg, poly: &Poly) -> Result<()> {
     let fs = edges(poly);
     let (rec, top) = (spec.rec, spec.y1);

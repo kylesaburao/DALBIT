@@ -110,6 +110,18 @@ pub fn merge(boxes: &[StudyBox]) -> (Vec<StudyBox>, Vec<Merged>) {
     (kept, merges)
 }
 
+/// The unit cube's eight corners under a box's matrix `m` (three.js column-major), in the study's frame (the study's
+/// boxes are unit cubes under their matrix).
+pub fn corners(m: &[f64; 16]) -> [[f64; 3]; 8] {
+    let mut out = [[0.0; 3]; 8];
+    for (k, c) in out.iter_mut().enumerate() {
+        let s = [(k >> 2) & 1, (k >> 1) & 1, k & 1].map(|b| if b == 0 { -HALF } else { HALF });
+        *c =
+            std::array::from_fn(|r| m[r] * s[0] + m[COLUMN + r] * s[1] + m[2 * COLUMN + r] * s[2] + m[TRANSLATION + r]);
+    }
+    out
+}
+
 /// The box's part in plan space.
 pub fn solid(b: &StudyBox, place: &Placement) -> Result<Solid> {
     let col = |c: usize| place.vector([b.m[c * COLUMN], b.m[c * COLUMN + 1], b.m[c * COLUMN + 2]]);

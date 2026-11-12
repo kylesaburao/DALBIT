@@ -16,7 +16,8 @@
 --       --   the crowd (Crowd.Runner on): a VenueCrowd runner on the geometry's Floor (VenueRun.crowd's spots), through its
 --       --   Entrances and Exits, at the venue's crowd level (VenueSignals.level), its bodies in Workspace.<Names.Crowd>,
 --       --   each built on a thread of its own so the venue's tick never waits on a build (VenueBuilds), walked on the
---       --   navmesh (NpcWalk) and dancing through the venue's controller from its arrival (VenueDance):
+--       --   navmesh (NpcWalk; through the stadium's sliding doors, held open for the pass: StadiumDoorPass) and dancing
+--       --   through the venue's controller from its arrival (VenueDance):
 --       --   its moves by ClubDance's draw at the music's tempo and on its beat, a new one every Kit.ClubLife.MoveChange,
 --       --   moments, pairs and glowsticks at ECLIPSE's shares, its sticks gone as it walks out; its drift over the floor's
 --       --   spots (VenueFloor, up to Crowd.DriftRoom spots a dancer), pushed off its spot it walks back, all on ECLIPSE's one
