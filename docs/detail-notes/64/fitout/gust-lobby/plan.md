@@ -149,17 +149,19 @@ the strip north of z 150) stays open paving with planters: it is the heads' land
 | Route lights: 78 slim titanium post lanterns (about 8 parts each) at 24 centres along the cross aisles, side aisles, stadium walk, Below walk and service walk | `Hall.lantern`, seokdeung | Routes | 624 |
 | Core lining: about 100 studs of wainscot and slats at 1.4 a stud, a cap, 4 hanji panels, plates (to be agreed with b6, whose core it stands on) | `Core` cladWall, hanjiPanel | Core north and east | 170 |
 | Restrooms: the block's lined outer walls with skirting (about 144 studs at 1.4), two rooms' fittings (the restaurant's block is 159), 2 doors with frames and hardware | Main's Restrooms, `Architecture` panelled, `Walls.door` | Restrooms | 420 |
+| Props: a tea setting on each of the 19 tea tables (pot, 4 cups, tray: about 10), ware on the bar's 6 low tables (6) and 4 booth tables (12), books on the 3 reading tables (10) | `Props.luau` (tableware, bar ware, books) | Tea house, wind bar, reading room | 304 |
 | Bins: 16 along the routes (about 4 parts each) | `Kit.Detail`'s bin | Routes | 64 |
 | Window ledges: 8 oak counters with foot rails, 48 stools; a floor cove along the glass; 30 trough planters | the hall's window ledges and `Furniture.stool`, `Fitout.cove` | Both side faces | 2,490 |
 | Columns: 12 round, 16 across, 0 to 88, in 2-stud board-formed bands with a titanium ring at base and capital | the mega-columns (README section 3) | x -192, -96, 96, 192 by z -125, 0, 118 | 552 |
 | Ceiling: a downstand beam grid on the slab, 40 hanging hanji lanterns, the wind mobile (120 titanium plates on rods over the axis), ceiling services, 48 column uplight fittings | main-floor soffit and services, `Hall.lantern`, `Fitout.ceilingService` | Whole hall | 1,540 |
 | Floor finish and joints: 8 x 8 stone tiles 0.2 thick (over the crate's 0.135 minimum) with 0.1 joints over the route fields (31,872 square studs: 498 tiles, and about 60 border strips) and over each furnished zone's floor off its platforms, rugs and beds (1,235) | `Surfaces.tileField`, `Surfaces.boards` on the platforms | Routes and zones | 1,793 |
 | Signs: 32 plates (the schedule in section 8) | `Fitout.wordmark`, `Circulation` sign, directory, exitSign | Throughout | 64 |
-| **Total** | | | **32,759** |
+| **Total** | | | **33,063** |
 
 Construction detail in every zone, as in the restaurant: each platform has a nosing, kick and step; each counter a
 kick, top, foot rail and reeded front; each wall piece a wainscot, slats and a backing; each raft slat caps, fascias,
-hangers and turnbuckles; each planter walls, lip, kick and soil; each column bands and rings; each freestanding wall, bookcase and room a
+hangers and turnbuckles; each planter walls, lip, kick and soil; each column bands and rings; each raft area built in bays that stop 6 short
+of the columns standing in it (hangers included), the slab's beam grid running over the column heads; each freestanding wall, bookcase and room a
 skirting or wainscot; each of the three rooms (two pantries, the cloakroom) a door with frame, pulls and plates.
 
 **Seats:** every sofa, armchair, chair, stool, booth and bench carries Seats (the row's `seat` flag), inside the
@@ -168,29 +170,30 @@ per-piece figures: 373 in all (16 seating groups 64, reading room 32, tea house 
 
 ## 6. Part estimate and my share
 
-- **32,800 parts** (the table's sum, 32,759), plus a 10 percent allowance for joints and trims found in building: **ask 36,000**.
+- **33,100 parts** (the table's sum, 33,063), plus a 10 percent allowance for joints and trims found in building: **ask 36,400**.
 - How: each row is a count of pieces times the restaurant's measured parts per piece (section 3). Pieces with no
   restaurant twin are estimated and marked "about": the bookcase wall, the towers model, the garden's planting (b6's
   planting constructors set the real figure), the wind mobile.
-- Density: 144 parts per 1,000 square studs over the whole hall. By zone it runs from 140 (the lift forecourt) to
+- Density: 145 parts per 1,000 square studs over the whole hall. By zone it runs from 140 (the lift forecourt) to
   about 550 (the concierge); the large zones are 169 (garden court), 180 (wind lounge) and 283 (tea house). The whole hall is lower than the restaurant's 477 because 12-wide routes and an 88-high open volume are
   what a megatall's public hall is; each zone is furnished at the restaurant's piece detail. Furnishing all 227,307
   square studs at 477 would be about 108,000 parts; I do not propose it, since it would fill the routes with furniture.
-- **Share:** 36,000 is 10.2 percent of the 352,509 between the place's 397,491 and the 750,000 cap.
+- **Share:** 36,400 is 10.3 percent of the 352,509 between the place's 397,491 and the 750,000 cap.
 
 ## 7. Lights
 
-About **402 Light instances, 54 shadowed**. The rafts', coves', vitrines' and planters' light is hidden, as README
+About **421 Light instances, 54 shadowed**. The rafts', coves', vitrines' and planters' light is hidden, as README
 section 9 asks; the lanterns, post lanterns, lamps and pendants are visible fittings (section 8 item 5). All take their values from
 existing Kit.Light entries through `GameLight`'s `kit:<kind>`. The hall's glass is dark `TowerGlass` and the user's capture
 showed "a dark ground hall" (item 30), so the hall carries its own light on every route and in every zone.
 
 | Source | Count | Class |
 |---|---|---|
-| Raft downlights (19 rafts, 6 each) | 114 | SurfaceLight |
-| Route post lanterns (cross aisles 38, side aisles 24, stadium walk 6, Below walk 4, service walk 6) | 78 | PointLight |
-| Hanji lanterns (12 on the axis, 40 hanging) | 52 | PointLight |
-| Column uplights washing the slab (4 a column) | 48 | SpotLight |
+| Raft downlights (19 rafts, 6 each; `RaftDown`) | 114 | SurfaceLight |
+| Raft fill (1 under each raft; `Soffit`, Range 52, the restaurant's fill kind) | 19 | SurfaceLight |
+| Route post lanterns (cross aisles 38, side aisles 24, stadium walk 6, Below walk 4, service walk 6; `Lantern`) | 78 | PointLight |
+| Hanji lanterns (12 on the axis, 40 hanging; `Lantern`) | 52 | PointLight |
+| Column uplights washing the slab (4 a column; `Soffit`) | 48 | SpotLight |
 | Coves (glass line 16, bars 6) | 22 | SurfaceLight |
 | Vitrines 16, scroll picture lights 10, towers model 2 | 28 | SurfaceLight, SpotLight |
 | Lamps (16 seating groups, 8 wing chairs), booth lamps 4, bar pendants 4 | 32 | PointLight |
@@ -203,8 +206,16 @@ forecourt (6), the arrival lounge (6), the concourse (6), the tea house's counte
 raft (6) and the gallery (18); the lanterns cast none, as `Kit.Light.Lantern` has it; the rest cast none (the restaurant's rule for
 small accents and for everything behind fabric). No light hangs from the 88 slab to light the floor: a Roblox light's
 range tops out at 60, so the fill comes from the rafts at +24 and the fittings at furniture height, and the column
-uplights wash the slab so the volume reads. Over the whole hall this is 1.8 lights per 1,000 square studs against the
-restaurant's 4.0; over the furnished zones and routes (about 120,000) it is 3.3.
+uplights wash the slab so the volume reads. Over the whole hall this is 1.9 lights per 1,000 square studs against the
+restaurant's 4.0; over the furnished zones and routes (about 120,000) it is 3.5.
+
+Placement: a post lantern stands 2 outside its route's edge at 24 centres, and is shifted along the route wherever
+that spot is within 6 of a column or inside another route's field. The other fittings take the kind of their
+restaurant counterpart (cove, vitrine, scroll light, seokdeung, lamp, pendant, planter spot). Coverage is not proven
+on paper: `RaftDown` (Range 25) only just reaches the floor from +24, as in the restaurant, where the `Soffit` fill
+does the rest; here the raft fills and the lanterns (Range about 17, pools overlapping at 24 centres) stand in for it.
+If the built hall still reads dark, a brighter tower-hall fill is a new light value, which is the user's to allow
+(section 11 question 5).
 
 ## 8. Departures and additions against the accepted study
 
@@ -230,6 +241,11 @@ Those a player sees from outside through the collar glass, each with one propose
    square and on the 4-stud grid, the garden's beds and pool included, except the wind bar's four horseshoe booths and
    round stools and the columns. Proposed: accept them as the bar's signature, as the restaurant's own bar lounge has
    the horseshoe booth; if refused, square U booths and square stools.
+
+7. **Lit paper** (README section 1: no neon, and Glow is recessed only). The hanji panels and the lanterns' paper
+   use `TowerHanji`, the towers' own lit-paper entry (Neon, as the towers' lit rooms and screens already are), always
+   as a sheet inside a frame; the house's `Hanji` and `LanternPaper` are `Kit.Finish` entries a row can't name.
+   Proposed: accept `TowerHanji` for them; if refused, the paper is OatmealLinen with the light inside.
 
 Not a departure, but needing the director: **signs**. `seoul-core` already writes signs (`rows/writer.rs` `sign`)
 and `SeoulRows.luau` reads them into SurfaceGuis; the gap is that `seoul-facades`' `GameOut` carries only rows and
@@ -299,7 +315,7 @@ lined wall with skirting, door with frame and hardware, coat rack, kiosk, bin, r
 
 ## 11. Open questions for the director
 
-1. The six answers in section 8.
+1. The seven answers in section 8.
 2. b6's three numbers (mouth side, core box, stadium door x): the layout is drawn on provisional values and re-keys
    when they land; the render is redrawn then.
 3. House Palette entries in a tower hall (BlackStone, Glow, the fabrics, Walnut at the lift forecourt), or tower-only
@@ -307,13 +323,15 @@ lined wall with skirting, door with frame and hardware, coat rack, kiosk, bin, r
 4. Korean identity (README section 1: abstracted, no literal motifs): the hall follows the restaurant's own precedent
    (its Hall has hanji lanterns and seokdeung); the garden is stone, maple, bamboo and water, and its tea shelter is a
    plain oak frame with a flat slat roof, no tiled roof or ornament.
+5. A brighter fill light for the tower halls, if the built hall reads dark: a new light value through b6's tower
+   tables, with the user's yes (Lighting is frozen). Not asked for now.
 
 ## Judge log
 
 - Round 1 (Sonnet judge, on ba8c8c7d7): 0 blockers, 4 visible, 12 minor. All fixed in the next commit: the core
   redrawn flush with the mouth (V1); the Below and service walks, the Transit and Cloakroom zones (V2); tiles 0.2
   thick (V3); route post lanterns, 6 downlights a raft, 60 shadowed (V4); the render redrawn to the stated counts, tea
-  house 19 tables (M1); rafts 19 and lamps 24 reconciled (M2); "side faces" (M3); density 180 (M4); b7's T1 named (M5);
+  house 19 tables, for the principal pieces (M1); rafts 19 and lamps 24 reconciled (M2); "side faces" (M3); density 180 (M4); b7's T1 named (M5);
   planting dependency and the SkyFloor's z (M6); threshold 2 inside the glass (M7); `P:` fabric keys (M8); doors,
   skirting and zone floor fields added (M9); "counts per zone" dropped (M10); platform rise 1 (M11); the identity
   stance stated (M12).
@@ -331,3 +349,8 @@ lined wall with skirting, door with frame and hardware, coat rack, kiosk, bin, r
   is 바람 GUST (V1); the gallery's scroll walls and a bar group redrawn 6 clear of the columns (V2); the density range
   by zone (M1); the shadowed 54 are raft lights only (M2); the garden drawn with its 12 maples, 8 benches and 8
   seokdeung (M3); staff doors closed and static, restroom doors open (M4); restrooms and bins added (M5).
+- Round 5 (Sonnet judge, on 82f7f6c42; the last round allowed): 0 blockers, 2 visible, 4 minor. Fixed in the next
+  commit, not judged again: a props row, 304 (V1); each light row's Kit kind named, 19 raft fills added, the coverage
+  limit stated and a brighter fill left as question 5 (V2); rafts in bays clear of the columns (M3); `TowerHanji`'s
+  Neon listed as section 8 item 7 (M4); the post lanterns' placement rule (M5); the render marked a schematic (M6:
+  it draws zones, routes and principal pieces, not every counted piece).

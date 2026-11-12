@@ -22,7 +22,7 @@ construction detail as the moonlight bbq floor".
 - **Live:** nothing of mine. The hall today is 123 parts and 2 lights (floor, LiftLobby, Heads).
 - **The plan:** `docs/detail-notes/64/fitout/gust-lobby/plan.md` with `ground-hall-plan.svg` and `.png`. Its judge
   log records each Sonnet round.
-- **Waiting on:** the director's release; the user's answers to the plan's section 8 (six items) and section 11; b6's
+- **Waiting on:** the director's release; the user's answers to the plan's section 8 (seven items) and section 11; b6's
   three numbers (the lift mouth's side, the core's box, the stadium door's x) and its skeleton; the written seam with
   b7 on the portal (T1) and the glass line.
 - **Agreed with b6 (2026-11-12):** one `Fitout` kind, elements `seoul.towers.facade.towers.Gust.fitout.<stop>.<zone>.0`,
