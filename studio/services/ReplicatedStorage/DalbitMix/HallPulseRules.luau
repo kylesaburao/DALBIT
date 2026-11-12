@@ -39,8 +39,8 @@
 --   HallPulseRules.lightValue(peak, built, frame, drive, params) -- a can's or the wash's value in a Frame: canBrightness at the
 --                                                 frame's L (the house scale is in the pulse and lift heights, never in L),
 --                                                 faded from the built value by the frame's gate
---   HallPulseRules.roomLevel(value, room)      -- a house-track curve value (rms or bass) at the hall zone's MusicRooms level
---                                                 (its music fader's Volume on this client, held to 0..1)
+--   HallPulseRules.roomLevel(bass, room)       -- the house track's bass (its L) at the hall zone's MusicRooms level (its
+--                                                 music fader's Volume on this client, held to 0..1)
 --   HallPulseRules.published(frame, hasLead)   -- the hall's beat for the lightsticks (MixNames.Lights.Pulse): the frame's pulse
 --                                                 while the lights run (gate above 0) with a lead feed, nil otherwise (the
 --                                                 lightsticks then stay as built)
@@ -258,8 +258,8 @@ function HallPulseRules.lightValue(peak: number, built: number, frame: Frame, dr
 	return HallPulseRules.fade(built, HallPulseRules.canBrightness(peak, frame.level, drive, params), frame.gate)
 end
 
-function HallPulseRules.roomLevel(value: number, room: number): number
-	return value * math.clamp(room, 0, 1)
+function HallPulseRules.roomLevel(bass: number, room: number): number
+	return bass * math.clamp(room, 0, 1)
 end
 
 function HallPulseRules.published(frame: Frame, hasLead: boolean): number?

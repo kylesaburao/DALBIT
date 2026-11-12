@@ -322,7 +322,7 @@ test(
 	end
 )
 
-test("the house track's level and bass follow the MusicRooms level (BC-LIGHTS-3)", function()
+test("the house track's bass (its L) follows the MusicRooms level (BC-LIGHTS-3)", function()
 	expect(R.roomLevel(0.8, 0) == 0, "a muted hall zone still drives the lights")
 	expect(near(R.roomLevel(0.8, 0.5), 0.4), "a half-level hall zone drives full level")
 	expect(near(R.roomLevel(0.8, 1), 0.8), "the hall at full level is not the curve")
