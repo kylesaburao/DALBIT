@@ -20,14 +20,16 @@
 --                                    for the shown tab's sizing (MoonTabs.sizing): wide, left-anchored ScreenMargin x s in
 --                                    and ScreenMargin x s under the top inset, under UIScale p, its size MoonLayout.tabSize
 --                                    (Full: the panel's widest by its full height; Pane: the widest by its rows; Content:
---                                    its rows' size), or compact, UIScale 1 in MoonLayout.compact's rect beside the
+--                                    its content's size: the tab's fit for the body's room (MoonTabs, MoonTabFit) where
+--                                    it registered one, never the drawn box's, else its rows' size), or compact, UIScale 1 in MoonLayout.compact's rect beside the
 --                                    disc column EdgeSlot places (MoonLayout.discColumn). A new size tweens over
 --                                    ResizeSeconds (ease out) with the top edge and header still, or is set at once when
 --                                    `still` (reduce motion, the panel closed) or the mode or screen changed. It writes
 --                                    state's mode, p, hudScale, panelW, bodyH, lanes and topInset; false when the disc
 --                                    has no slot (hidden)
 --   panel.contentChanged(state, sizing) -> boolean   whether the shown box's size, as far as its sizing reads it, moved
---                                    since the last layout (a Full tab's never does)
+--                                    since the last layout (a Full tab's never does); for a fit tab, whether its fit for
+--                                    the room last laid out gives a new size
 --   panel.paintGlass(transparency)   the panel's glass at that transparency (MoonGlass: day or night glass)
 --   panel.setPad(on)                 the LB and RB key caps (HudChips.key, Kit.MoonPanel's TabBackCap and TabNextCap)
 --                                    RowGap either side of the tab track, shown while the last input is a gamepad
@@ -74,6 +76,8 @@ local MoonLayout = require("./MoonLayout")
 local MoonLook = require("./MoonLook")
 local MoonNames = require("./MoonNames")
 local MoonRules = require("./MoonRules")
+local MoonTabFit = require("./MoonTabFit")
+local MoonTabs = require("./MoonTabs")
 local MoonType = require("./MoonType")
 
 type State = MoonHudState.State
@@ -389,6 +393,8 @@ function MoonPanel.new(
 	local target: Vector2? = nil -- the panel's size as last laid out (its own px)
 	local laidFor: { mode: MoonLayout.Mode?, screen: Vector2 } = { mode = nil, screen = Vector2.zero }
 	local measured = Vector2.zero -- the shown box's size as last laid out, in the panel's px
+	-- a fit tab's room and content size as last laid out (MoonTabs' fit), so a change of its model calls for a layout
+	local fitted: { room: MoonTabFit.Room, size: Vector2 }? = nil
 	local tween: Tween? = nil
 	local spacedFor: MoonLayout.Mode? = nil -- the mode the padding and gaps were last set for
 	local pad = look.panelPad -- the panel's padding now: PanelPadding wide, CompactPadding compact
@@ -599,8 +605,31 @@ function MoonPanel.new(
 		if sizing == SIZING.Full or (state.mode == MODE.Compact and sizing ~= SIZING.Content) then
 			return false
 		end
+		local fit = if state.shown ~= nil then MoonTabs.fit(state.shown) else nil
+		local last = fitted
+		if sizing == SIZING.Content and fit ~= nil and last ~= nil then
+			local f = fit(last.room)
+			return f ~= nil and (math.abs(f.width - last.size.X) >= 1 or math.abs(f.height - last.size.Y) >= 1)
+		end
 		local now = boxSize(state)
 		return math.abs(now.Y - measured.Y) >= 1 or (sizing == SIZING.Content and math.abs(now.X - measured.X) >= 1)
+	end
+
+	-- a Content tab's content size from its model (MoonTabs' fit) for the body's room, in the panel's px; nil when the
+	-- tab has no fit or no model yet, so its box is measured
+	local function fitContent(state: State, sizing: MoonLayout.Sizing, room: MoonTabFit.Room): Vector2?
+		fitted = nil
+		local fit = if state.shown ~= nil and sizing == SIZING.Content then MoonTabs.fit(state.shown) else nil
+		if fit == nil then
+			return nil
+		end
+		local f = fit(room)
+		if f == nil then
+			return nil
+		end
+		local size = Vector2.new(f.width, f.height)
+		fitted = { room = room, size = size }
+		return size
 	end
 
 	-- the frame at its size: at once when still, on the first layout, or when the mode or screen changed; else tweened
@@ -638,7 +667,14 @@ function MoonPanel.new(
 			shapeBox(tabBoxes[state.shown], sizing, false, floorW, room.height - V.PanelChrome)
 		end
 		measured = boxSize(state)
-		local content = { width = measured.X + 2 * look.panelPad, height = measured.Y + V.PanelChrome }
+		local bodyRoom = {
+			mode = MODE.Wide,
+			width = room.width - 2 * look.panelPad,
+			height = room.height - V.PanelChrome,
+		}
+		local modelled = fitContent(state, sizing, bodyRoom)
+		local size: Vector2 = if modelled ~= nil then modelled else measured
+		local content = { width = size.X + 2 * look.panelPad, height = size.Y + V.PanelChrome }
 		local w, h = MoonLayout.tabSize(sizing, content, headerWidth(px), room, V)
 		local x, y = MoonLayout.wideOrigin(insets, s, V)
 		return x, y, w, h, room.width
@@ -698,7 +734,9 @@ function MoonPanel.new(
 				shapeBox(tabBoxes[state.shown], sizing, true, 0, h - chrome)
 				-- a content tab's compact panel is as tall as its content (BC-MOON-6), never past the room
 				measured = boxSize(state)
-				h = MoonLayout.compactHeight(sizing, measured.Y, h, chrome)
+				local bodyRoom = { mode = MODE.Compact, width = w - 2 * V.CompactPadding, height = h - chrome }
+				local size = fitContent(state, sizing, bodyRoom)
+				h = MoonLayout.compactHeight(sizing, if size ~= nil then size.Y else measured.Y, h, chrome)
 			end
 		end
 		state.panelW, state.bodyH = w, math.max(0, h - chrome)
