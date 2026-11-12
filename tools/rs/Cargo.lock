@@ -491,6 +491,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "seoul-facades"
+version = "0.1.0"
+dependencies = [
+ "cache",
+ "geom",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "seoul-production"
 version = "0.1.0"
 dependencies = [
