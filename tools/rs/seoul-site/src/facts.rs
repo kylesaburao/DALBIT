@@ -73,6 +73,10 @@ pub struct District {
     pub bounds: PlanRect,
     /// The StreetKit dimensions.
     pub street: StreetDims,
+    /// `roadways()`: every street's roadway rect, in STREETS order (the checks' `site.plate_cuts_roads`).
+    pub roadways: Vec<PlanRect>,
+    /// `site_walk_rects()`: the Site's walks, in BLOCKS order (`site.plate_cuts_roads`, `site.boulevard_end`).
+    pub site_walks: Vec<PlanRect>,
 }
 
 /// The service road's centre line (`District.ServiceRoad`).

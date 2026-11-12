@@ -10,7 +10,7 @@
 use luaupage::{Map, Value};
 
 use crate::error::SiteError;
-use crate::facts::StreetSection;
+use crate::facts::{PlanRect, StreetSection};
 use crate::inputs::district::{at, keys};
 use crate::inputs::read::rect_list;
 
@@ -46,6 +46,41 @@ pub fn section(t: &Map, id: &str) -> Result<StreetSection, SiteError> {
         half: a.number_at(s, keys::MEDIAN, &place)? / HALF + lanes * lane,
         sw,
     })
+}
+
+/// Every street's roadway rect, in STREETS order (`district_plan.roadways()`' values: each row's `rect`,
+/// `street_at(s, 0)`).
+pub fn roadways(t: &Map) -> Result<Vec<PlanRect>, SiteError> {
+    let a = at();
+    let Value::List(items) = a.get(t, keys::STREETS, keys::STREETS)? else {
+        return Err(a.error(keys::STREETS, "isn't a list of streets").into());
+    };
+    let mut out = Vec::new();
+    for (n, v) in items.iter().enumerate() {
+        let place = format!("{}[{}]", keys::STREETS, n + 1);
+        let m = a.map(v, &place)?;
+        out.push(rect_list(a, a.get(m, keys::RECT, &place)?, &place)?);
+    }
+    Ok(out)
+}
+
+/// The Site's walks (`district_plan.site_walk_rects()`): the rects of the BLOCKS rows of
+/// [`keys::SITE_WALK_REGIONS`], in page order.
+pub fn site_walks(t: &Map) -> Result<Vec<PlanRect>, SiteError> {
+    let a = at();
+    let mut out = Vec::new();
+    for (n, v) in a
+        .list(a.get(t, keys::BLOCKS, keys::BLOCKS)?, keys::BLOCKS)?
+        .iter()
+        .enumerate()
+    {
+        let place = format!("{}[{}]", keys::BLOCKS, n + 1);
+        let m = a.map(v, &place)?;
+        if keys::SITE_WALK_REGIONS.contains(&a.string_at(m, keys::ID, &place)?.as_str()) {
+            out.push(rect_list(a, a.get(m, keys::RECT, &place)?, &place)?);
+        }
+    }
+    Ok(out)
 }
 
 /// A street's two sidewalks' widths.

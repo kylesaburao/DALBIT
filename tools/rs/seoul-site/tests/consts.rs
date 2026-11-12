@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use pysource::{Binding, PySource};
-use seoul_site::consts::{PyNumber, base, district, geom, site};
+use seoul_site::consts::{PyNumber, base, checks, district, geom, site};
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
@@ -39,6 +39,16 @@ fn the_module_values_match_their_python() {
         ("DOOR_KEY", site::DOOR_KEY),
     ] {
         assert_eq!(src.string(name).unwrap(), value, "{name}");
+    }
+}
+
+#[test]
+fn the_checks_values_match_their_python() {
+    check_numbers(base::BASE_PY, &checks::NUMBERS);
+    for l in checks::LITERALS {
+        let src = PySource::load(&repo(), l.file).unwrap();
+        let at = src.text().lines().nth(l.line - 1).unwrap_or_default();
+        assert!(at.contains(l.text), "{}:{} lacks {:?}: {at}", l.file, l.line, l.text);
     }
 }
 
