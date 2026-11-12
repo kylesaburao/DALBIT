@@ -12,7 +12,7 @@ use crate::error::SiteError;
 use crate::primaries::footprint::outline_error;
 
 /// `inside(poly, p)`: `p` strictly inside the convex CCW polygon.
-fn inside(poly: &[Vec2], p: Vec2) -> bool {
+pub fn inside(poly: &[Vec2], p: Vec2) -> bool {
     let n = poly.len();
     (0..n).all(|k| {
         let (a, b) = (poly[k], poly[(k + 1) % n]);

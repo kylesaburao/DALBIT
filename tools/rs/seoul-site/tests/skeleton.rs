@@ -20,6 +20,7 @@ use seoul_site::names::kinds::{
     FILL_ORDER, FOOTPATH, FOOTPRINT, FORECOURT, FRAME, FRAMES, GROVES, HEAD, KINDS, LAWN, Layer, OPENING, OPENINGS,
     PATH_LAMPS, PLATE, PLAZA, RING_FURNITURE, SERVICE_HEAD, WALK, YARD, kind_of,
 };
+use seoul_site::primaries::footprint::FootprintSource;
 use seoul_site::register::*;
 use seoul_site::{NodeCtx, fills, primaries};
 
@@ -107,6 +108,7 @@ fn layers() -> Vec<(Layer, Graph)> {
         &ctx,
         &PrimaryPlan {
             towers: towers.clone(),
+            footprints: FootprintSource::default(),
             consts: consts(),
         },
     )

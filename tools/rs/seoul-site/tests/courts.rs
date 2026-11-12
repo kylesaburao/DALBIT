@@ -1,6 +1,6 @@
 //! Package S9's entrance courts (`fills::entrance_court`) and the walks they join, on the real repo's [`SiteView`]
-//! (S3's shared test view) over the Towers' facts (b6's `footprint` for the hull, `gradeParts` for the cut), with no
-//! Site build. Each court is laid by its own rule and checked against its invariants: clear of every keep-out (each
+//! (S3's shared test view) on the Stage B footprints (S7's `facades::footprint_of`: b6's hull cut outside the drum's
+//! line, the `gradeParts`), with no Site build. Each court is laid by its own rule and checked against its invariants: clear of every keep-out (each
 //! owner's outline, the site's blocks, the drum and the walk, a joint off), joined to its walk (its walk end a joint off
 //! a walk strip, a part between the plinth and the walk a joint off the plinth), on the grounds, its pieces on it and
 //! off its door's aisle; the walk continuous round each tower (every point of its middle line paved, or where the walk
@@ -17,8 +17,8 @@ use kit::Kit;
 use poly::Rect;
 use poly::locate::{dist_poly_poly, dist_pt_poly};
 use poly::spans::frange;
-use seoul_core::ElementId;
 use seoul_core::facts::tower_key::TowerKey;
+use seoul_core::{ElementId, Frames};
 use seoul_site::consts::base::D_WALK;
 use seoul_site::consts::base::kit_reads::COPLANAR_SET_PATH;
 use seoul_site::consts::checks::BOUNDS_EPS;
@@ -34,6 +34,7 @@ use seoul_site::inputs::towers_facts::{self, TowersFacts};
 use seoul_site::names::ids;
 use seoul_site::names::kinds::{ENTRANCE_COURT, FOOTPATH, WALK};
 use seoul_site::pieces::kinds::{BENCH, PLANTER};
+use seoul_site::primaries::footprint::facades::footprint_of;
 use seoul_site::primaries::view::SiteView;
 use site_view::{repo, view_inputs_on};
 
@@ -50,18 +51,12 @@ fn facts() -> TowersFacts {
     towers_facts::from_repo(&repo()).unwrap()
 }
 
-/// The footprints from the Towers' facts, in `TOWER_NAMES` order.
+/// The Stage B footprints (S7's `facades::footprint_of`), in `TOWER_NAMES` order.
 fn facts_footprints(f: &TowersFacts) -> Vec<Footprint> {
+    let ctx = Frames::load(&repo()).unwrap();
     TowerKey::ALL
         .into_iter()
-        .map(|t| {
-            let tf = f.tower(t).unwrap();
-            Footprint {
-                tower: t,
-                points: tf.footprint.clone(),
-                parts: tf.grade_parts.clone(),
-            }
-        })
+        .map(|t| footprint_of(f.tower(t).unwrap(), &ctx).unwrap())
         .collect()
 }
 
