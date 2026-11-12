@@ -914,3 +914,6 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     3. The Studio viewport override confines the house HUDs only; Roblox's chat and jump button aren't moved, and a
        capture says so. A house HUD the override doesn't reach yet (MENU) is routed through it when its screen is next
        checked.
+    4. A B2B host whose turn ends because they left (HostLeft) gets the turn-end card with LEFT EARLY while they are
+       still in the game; only a player who has left the server gets none. A card with no pay rows draws no hairline:
+       the outcome line sits straight above its button.
