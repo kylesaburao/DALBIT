@@ -49,6 +49,16 @@ suitable for orchestrator"; `.claude/agents/builder.md`). Implementers and build
   prepared_freshness PASS, prepared/venue_wire/rave_show PASS, ECLIPSE proofs SAME; each implementer's focused suites
   and `--check-new` PASS. g2 and g4 told of every file in their areas (g2: HallPulse.client.luau:422 is the only line
   of mine in that file).
+- **Turn 1 done (2026-11-12; the user, answer 13: "GUST move, turn 1 now"):** step 1 landed at 1864d7ba7 (213 suites,
+  gate ALL PASS, 6 counts down; ECLIPSE proofs and rave golden SAME). The moonlight-writer built the sibling with
+  `Build.onFrame` last; the trial diff (Snapshot given `Kit.Building`) was exactly the 2 accepted MusicDj rows (0c0521d1d,
+  asset 125586394550795 to 105297737079379); swapped; locks PASS, joints PASS offline (54,116 parts, 0 offenders),
+  clearances 129 lines unchanged in value. The Building is 54,924 parts; MOONLIGHT 398,551 of 750,000. building.sums
+  at 11503b4aa. Five clearance lines name a different part hit at the same value (the ECLIPSE flush door and its jamb
+  line: InteriorWall_Hwa to InteriorWall_Eclipse; the hall ledge stool, the wing 2-top to ledge stools and the communal
+  south lane: Cushion to Seat): co-located parts, accepted by the director, no change.
+- **Step 1b also:** `studio/services/ReplicatedStorage/DalbitShared/BuildingFrame.luau` is a symlink, which does not
+  sync under a running serve (`docs/ops/rojo.md`); replace it with a regular forwarder file.
 - **Turn 1 checklist:** (1) rebase `gust-sky-66-frame` onto main, re-check HallPulse.client.luau:422 after g2's item 193
   edits; (2) land it through land.sh (its suites, about 262, wait until no other heavy build runs), with the Rojo
   folder check printing nothing; (3) the director lands the recipe text below with it; (4) a moonlight-writer turn:
