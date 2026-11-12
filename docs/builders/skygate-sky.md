@@ -31,16 +31,26 @@ fully detailed at the level of furniture and construction detail as the moonligh
   25,100 parts); the three choices are accepted (terraces in three themed pairs, lights hung from the pergola and
   under the umbrellas, house upholstery on loose seating). Signs: b6 and b5 add a text field to rows; totems and the
   plate are built with their text when it lands, never blank.
-- **Waiting on:** b6's `Fitout` skeleton and shared `pieces.rs` (not on main at 744baaa4c); b6's item 30.3 frames
-  (lobby positions); the rows' text field (signs).
+- **b6's skeleton is on main** (f5f97bf3e, b6's message of 2026-11-12; not yet read by skygate-sky):
+  - the stub is `src/game/fitout/skygate_sky.rs`, exporting `PACKAGE` (name, tower, stops, `hall_via` waypoints in the
+    study frame, build); inputs are `FitoutInputs { t, place, stops, walks, pieces }`;
+  - ids come from `Stop::element`, model names from `fitout::model_name` (`Fitout-<Floor>-<zone>-<n>`, flat in the
+    tower container);
+  - `src/game/fitout/pieces.rs` holds the merged table of shared pieces in its header; `bench()` is the one worked
+    piece and the others are declared, to be filled in;
+  - **the lift lobby dressing stays in this package**, not in `pieces.rs` (only skygate-sky asked for it), which
+    replaces plan section 2's "one shared piece";
+  - signs are possible now: `GameSign { part, face, text, font, colour, style }` in `GameOut.signs`.
+- **Waiting on:** the director's word to start builds (b6: under today's usage cut it is the director's call); b6's
+  item 30.3 frames (lobby positions); the shared pieces being filled in `pieces.rs`.
 
 ## Taking over the build (for the next skygate-sky)
 
 1. Read `docs/detail-notes/64/fitout-brief.md`, then the plan: section 2 holds every agreement with b6 and b7 as
    facts, section 4 the layout and keep-outs, section 5 the pieces and counts, section 7 the files, elements and
    tests. The five SVG sheets beside it are the layouts the user accepted.
-2. Nothing starts before b6's skeleton is on main (`tools/rs/seoul-facades/src/game/fitout.rs` and
-   `fitout/pieces.rs`). This package then owns only `src/game/fitout/skygate_sky.rs`, its folder and
+2. b6's skeleton is on main (`tools/rs/seoul-facades/src/game/fitout.rs` and `fitout/pieces.rs`); read it before
+   briefing anyone. This package owns only `src/game/fitout/skygate_sky.rs`, its folder and
    `tests/fitout_skygate_sky.rs`; a new shared piece is a spec or patch sent to b6, never an edit here.
    Fitout Models go flat in the tower's container, named `Fitout-<Stop>-<zone>` by the skeleton's one naming
    function (b6's later correction; plan section 2 carries it).
@@ -58,6 +68,6 @@ fully detailed at the level of furniture and construction detail as the moonligh
 
 ## Open items
 
-- Signs: rows carry no text today. The list of signs, with places and texts, is plan section 8.
+- Signs: built with their text through `GameOut.signs`; the list, with places and texts, is plan section 8.
 - Lobby furnishing positions wait on b6's item 30.3 frames.
 - Runtime for the bar, kiosk and game tables is a later brief.
