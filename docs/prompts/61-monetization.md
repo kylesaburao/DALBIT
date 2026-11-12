@@ -1064,3 +1064,17 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     3. The matrix uses each device's real topbar (44 px on phones, as the boards draw); sizes below a panel's reference
        size (640 x 360 for the DJ panel) are out of that panel's matrix, since PanelMinScale is 1.
     4. Kit.Display owns the thumbstick area and the notch insets, so no module keeps its own copy.
+184. **The UI is built with a framework, not hand-rolled** (the user, 2026-11-11: "We have a component artifact board but
+    it makes no sense for everything to be manually rolled"; answers "Use a UI framework", "Fusion" and "Exclude the
+    vendor folder"):
+    - the house UI is written with Fusion, vendored into the repo at one pinned version and never edited by us;
+    - the component hierarchy (item 176, components.md) is a set of Fusion components with typed props; screens are
+      Fusion trees of them, driven by state objects, never hand-built Instances or per-element pixel offsets;
+    - the user allows the one vendored Fusion folder to be left out of the code-quality gate's file list; everything we
+      write, every component and screen included, stays fully gated;
+    - the item pane (item 170), the MOON tabs and new screens are rebuilt on it first, then the rest of the HUD moves over.
+185. **MOON STATS on a phone is broken** (the user, 2026-11-11, "More UI faults for mobile", a capture at about 844 x
+    390): the tab track is cut off (GOALS clipped, EVENTS gone) and squeezes the SAVING OFF sign to an icon; the OUT AND
+    ABOUT column's values are cut off past the panel's edge; three columns are crammed into the phone panel; amounts
+    say MOON. It is rebuilt from the PhoneStats board on the Fusion components, with the tab track scrolling or
+    collapsing as the board draws.
