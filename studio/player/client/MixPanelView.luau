@@ -165,6 +165,7 @@ type Piece = {
 	jog: MixPanelJog.Jog?,
 	focus: MixPanelFocus.Outline?, -- the focus outline, made the first time the piece takes the focus
 	centre: Frame?, -- a fader's centre mark
+	click: Frame?, -- a knob's centre-click mark
 	pad: MixPanelPads.Pad?, -- a hot cue pad's words and clear line
 }
 type PadInfo = { index: number, cue: number?, playing: boolean }
@@ -252,6 +253,13 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		end
 	end
 
+	local function setLit(name: string, on: boolean)
+		if lit[name] ~= on then
+			lit[name] = on
+			paintRing(name)
+		end
+	end
+
 	-- a pad's words and clear line (MixPanelInk.pad) from its last rendered cue and the press on it
 	local function renderPad(name: string)
 		local piece, info = pieces[name], padInfo[name]
@@ -307,11 +315,22 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		mark.BorderSizePixel = 0
 		mark.AnchorPoint = Vector2.new(HALF, 1)
 		mark.Parent = dial
+		-- the centre-click mark over the dial (an EQ or filter knob's; MixPanelInk.knob), shown by showValue
+		local click = Instance.new("Frame")
+		click.BackgroundColor3 = HudLook.color(Name.Led)
+		click.BorderSizePixel = 0
+		click.AnchorPoint = Vector2.new(HALF, 0)
+		click.Visible = false
+		click.Parent = dial
 		dial.Name = PIECE_CHILD.Dial
 		dial.Parent = frame
-		local label = HudText.new("TextLabel", frame, { text = entry.text, size = HudText.Size.Label })
+		local label = HudText.new(
+			"TextLabel",
+			frame,
+			{ text = entry.text, size = HudText.Size.Label, role = HudText.Role.Secondary }
+		)
 		label.TextXAlignment = Enum.TextXAlignment.Center
-		return { frame = frame, ring = ring, mark = mark :: Frame, label = label }
+		return { frame = frame, ring = ring, mark = mark :: Frame, label = label, click = click }
 	end
 
 	local function makeFader(): Piece
@@ -488,6 +507,11 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		local mark = piece.mark :: Frame
 		mark.Size = UDim2.fromOffset(MixPanelClientConfig.Look.MarkUnits * unit, parts.dial.w / 2 - unit)
 		mark.Position = UDim2.fromScale(HALF, HALF)
+		local look, click = MixPanelClientConfig.Look, piece.click
+		if click ~= nil then
+			click.Size = UDim2.fromOffset(look.KnobClickWidth * scale, look.KnobClickHeight * scale)
+			click.Position = UDim2.new(HALF, 0, 0, -look.KnobClickRise * scale)
+		end
 		local label = piece.label :: TextLabel
 		rect(label, parts.label)
 		label.TextXAlignment = if parts.beside then Enum.TextXAlignment.Right else Enum.TextXAlignment.Center
@@ -551,6 +575,16 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			local mark = piece.mark :: Frame
 			mark.Rotation = (v - HALF) * sweep
 			dial.Rotation = 0
+			-- the ring lit off centre, the centre-click mark lit at centre (MixPanelInk.knob)
+			local knob = MixPanelInk.knob(name, v)
+			setLit(name, knob.ring == MixPanelInk.State.Lit)
+			local click = piece.click
+			if click ~= nil then
+				click.Visible = knob.click ~= nil
+				click.BackgroundTransparency = HudLook.number(
+					if knob.click == true then Name.RingLitTransparency else Name.RingDisabledTransparency
+				)
+			end
 		elseif entry.kind == Kind.Fader and piece.handle ~= nil then
 			-- from the handle's computed thickness, not its AbsoluteSize (0 until the GUI has laid it out)
 			local along = handleLook(name, mode)
@@ -613,13 +647,6 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		local piece = pieces[name]
 		if piece ~= nil and piece.label ~= nil then
 			HudText.text(piece.label, text)
-		end
-	end
-
-	local function setLit(name: string, on: boolean)
-		if lit[name] ~= on then
-			lit[name] = on
-			paintRing(name)
 		end
 	end
 
