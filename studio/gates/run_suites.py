@@ -32,9 +32,10 @@ temporary lock of SELF_TEST_POOL slots, and the full-suite lock on a temporary f
 `PASS lock queue` or `FAIL lock queue`.
 
 While a hold exists (hold.py, docs/BUILDER.md "Heavy runs" item 3), a run starts only when none of its selected suites
-is held or reaches a held one through its closure (which_suites.suite_reach), and a full run only when the hold holds
-no suite; otherwise it prints hold.py's one REFUSED line, naming each held suite, what brings it in and the hold's setter
-and reason, and exits hold.HOLD_EXIT before it takes any lock. A hold file that can't be read refuses too. --list and
+is held or reaches a held one through its closure (`tools/rs/bin/which_suites --reach`, the closure which_suites lists
+by), and a full run only when the hold holds no suite; otherwise it prints hold.py's one REFUSED line, naming each held
+suite, what brings it in and the hold's setter and reason, and exits hold.HOLD_EXIT before it takes any lock. A hold
+file that can't be read refuses too, as does a closure which_suites can't give (REACH_FAILED). --list and
 --self-test-lock ignore the hold.
 
 A stop takes the whole tree (docs/BUILDER.md "Heavy runs" item 4). Each suite runs in a session, and so a process group,
@@ -95,6 +96,10 @@ OPTIONAL_ARGS = re.compile(r"\s*\[[^\]]*\]\s*$")
 SCRIPT = re.compile(r"\bstudio/\S+\.(?:luau|sh|py)\b")
 PLAIN_LUAU = re.compile(r"^luau (studio/\S+\.luau)$")
 BUNDLE_RUNNER = "studio/gates/luau_bundle.py"  # runs the test named after it, so the test names the suite
+WHICH_SUITES = os.path.join(REPO, "tools", "rs", "bin", "which_suites")  # the Rust tool, built from this checkout
+REACH_FLAG = "--reach"     # which_suites prints a line per named suite: its name, then the suites it reaches
+REACH_SEPARATOR = "\t"     # between a --reach line's names
+REACH_FAILED = "REFUSED by the hold: which_suites --reach failed (exit {code}): {why}"
 
 # Suites that fail on main for a reason outside this runner, by name, with the reason: they print KNOWN instead of
 # FAIL and don't fail the run. A suite comes off the list the moment its fix lands.
@@ -439,22 +444,29 @@ def self_test_lock():
     print(f"PASS {SELF_TEST_NAME}", flush=True)
 
 
-def hold_refusal_line(only: list[str], discovered: list[tuple[str, str]], selected: list[str]) -> str | None:
+def suite_reach(names: list[str]) -> dict[str, set[str]]:
+    """Each of names (a discovered suite) -> the other suites its closure reaches, from `which_suites --reach`; HoldError
+    with REACH_FAILED's line when which_suites fails."""
+    if not names:
+        return {}
+    out = subprocess.run([WHICH_SUITES, REACH_FLAG, *names], cwd=REPO, capture_output=True, text=True)
+    if out.returncode != 0:
+        why = (out.stderr.strip().splitlines() or ["no message"])[-1]
+        raise HoldError(REACH_FAILED.format(code=out.returncode, why=why))
+    return {name: set(reached) for name, *reached in (line.split(REACH_SEPARATOR) for line in out.stdout.splitlines())}
+
+
+def hold_refusal_line(only: list[str], selected: list[str]) -> str | None:
     """The hold's one refusal line for this run (hold.hold_refusal), or None to run: no hold, or one this run doesn't
-    reach. A hold file that can't be read refuses. The closure is which_suites.suite_reach over discovered, loaded only
-    under a hold that holds a suite, as it reads the whole tree."""
+    reach. A hold file that can't be read refuses, as does a closure which_suites can't give. The closure is asked for
+    only under a hold that holds a suite, as it reads the whole tree."""
     try:
         hold = read_hold()
+        if hold is None:
+            return None
+        return hold_refusal(hold, len(only) > 0, selected, suite_reach)
     except HoldError as e:
         return str(e)
-    if hold is None:
-        return None
-
-    def closure(names: list[str]):
-        import which_suites  # a cycle at the top level: which_suites imports this module
-        return which_suites.suite_reach(which_suites.repo_tree(), discovered, set(names))
-
-    return hold_refusal(hold, len(only) > 0, selected, closure)
 
 
 def main():
@@ -480,7 +492,7 @@ def main():
         for name, cmd in suites:
             print(f"{name}: {cmd}")
         return
-    refusal = hold_refusal_line(args.only, discovered, [name for name, _ in suites])
+    refusal = hold_refusal_line(args.only, [name for name, _ in suites])
     if refusal is not None:
         print(refusal, flush=True)
         sys.exit(HOLD_EXIT)

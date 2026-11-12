@@ -1,0 +1,305 @@
+--!strict
+-- Offline test of the hall DJ line and the mixer server together (MixLine, MixLineApply, MixLineDecks and the real MixDecks over
+-- a fake Env and the real HallTrackData): who holds the decks as turns begin, end and hand over, and whether the house fill keeps
+-- a turn going. Each test names the failure it catches; every number is read from MixConfig. Run from the repo root:
+--     luau studio/services/ServerScriptService/DalbitMix/tests/mix_takeover.luau
+-- It prints one line per test and the totals; it exits with an error when a test fails. The server's ticks run at OFF_PHASE, a
+-- step that is not the analysis's own knot spacing, as a live server's ticks are not.
+local HallTrackData = require("../../../../club/client/HallTrackData")
+local MixBeat = require("../../../ReplicatedStorage/DalbitMix/MixBeat")
+local MixConfig = require("../../../ReplicatedStorage/DalbitMix/MixConfig")
+local MixNames = require("../../../ReplicatedStorage/DalbitMix/MixNames")
+local MixState = require("../../../ReplicatedStorage/DalbitMix/MixState")
+local MixDecks = require("../MixDecks")
+local MixLine = require("../MixLine")
+local MixLineDecks = require("../MixLineDecks")
+
+local Attr, Deck, Field, Verb = MixNames.Attr, MixNames.Deck, MixNames.Field, MixNames.Verb
+
+type P = { UserId: number }
+type Rig = {
+	line: MixLine.MixLine?, -- set once the decks it is built on exist
+	clock: { now: number },
+	attrs: { [string]: MixState.AttrValue },
+	handler: (P, unknown) -> (),
+	tick: () -> (),
+	filled: { string },
+	unseated: { string },
+	releases: { number },
+	people: { [number]: P },
+	fillKey: { key: string },
+}
+
+local passed, failed = 0, {}
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(function()
+		fn()
+	end)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+local function expect(ok: boolean, what: string)
+	if not ok then
+		error(what, 2)
+	end
+end
+
+local DJ, NEXT = 11, 22
+-- the house track the first DJ takes over, and the fill whose intro sits under Silence.Audible for seconds
+local HOUSE_KEY, QUIET_INTRO_KEY = "MusicDj", "DjAfterhours"
+local HOUSE_STARTED = 60 -- seconds the house track had played when the hall was handed over
+local OFF_PHASE = MixConfig.Judge.SampleSeconds * 1.2 -- a tick step off the analysis's knots
+local LINE_TICK = 1 -- seconds between the line's own ticks, as Mix.server runs them
+
+local cache: { [string]: MixDecks.TrackInfo } = {}
+local function trackInfo(key: string): MixDecks.TrackInfo?
+	local known = cache[key]
+	if known ~= nil then
+		return known
+	end
+	local analysis = HallTrackData[key]
+	if analysis == nil then
+		return nil
+	end
+	local curves = analysis.curves
+	local info = {
+		analysis = MixBeat.track(analysis, curves.rms, curves.bass, curves.mid, curves.high),
+		duration = analysis.duration,
+	}
+	cache[key] = info
+	return info
+end
+
+local function lineOf(rig: Rig): MixLine.MixLine
+	local line = rig.line
+	if line == nil then
+		error("the rig's line is not built", 2)
+	end
+	return line
+end
+
+local function newRig(): Rig
+	local rig: Rig = {
+		line = nil,
+		clock = { now = 1000 },
+		attrs = {},
+		handler = function() end,
+		tick = function() end,
+		filled = {},
+		unseated = {},
+		releases = {},
+		people = { [DJ] = { UserId = DJ }, [NEXT] = { UserId = NEXT } },
+		fillKey = { key = QUIET_INTRO_KEY },
+	}
+	local env: MixDecks.Env<P> = {
+		now = function()
+			return rig.clock.now
+		end,
+		idOf = function(player: P)
+			return player.UserId
+		end,
+		every = function(_seconds: number, fn: () -> ())
+			rig.tick = fn
+			return function()
+				rig.tick = function() end
+			end
+		end,
+		publish = function(changed)
+			for key, value in changed do
+				rig.attrs[key] = value
+			end
+		end,
+		connect = function(handler)
+			rig.handler = handler
+			return function() end
+		end,
+		tell = function() end,
+		track = trackInfo,
+		nextTrack = function()
+			return rig.fillKey.key
+		end,
+		playlists = {
+			hand = function(at: number)
+				return { key = HOUSE_KEY, start = at - HOUSE_STARTED }
+			end,
+			release = function(endsAt: number)
+				table.insert(rig.releases, endsAt)
+			end,
+		},
+		claimHall = function()
+			return function() end
+		end,
+		hype = function()
+			return true
+		end,
+		warn = function() end,
+		close = function() end,
+	}
+	local real = MixDecks.new({
+		env = env,
+		onRated = function() end,
+		onLouder = function(deck)
+			lineOf(rig).onLouder(deck)
+		end,
+		onFilled = function(deck)
+			table.insert(rig.filled, deck)
+			lineOf(rig).onFilled(deck)
+		end,
+		onRequest = function(player: P)
+			lineOf(rig).onRequest(player.UserId)
+		end,
+	})
+	local decks = MixLineDecks.wrap(real, function(id: number): P?
+		return rig.people[id]
+	end, function() end)
+	rig.line = MixLine.new({
+		decks = decks,
+		hooks = {
+			seat = function()
+				return true
+			end,
+			unseat = function(id: number, _line: string?, outcome: string)
+				table.insert(rig.unseated, id .. ":" .. outcome)
+			end,
+			job = function()
+				return true
+			end,
+			busy = function()
+				return true
+			end,
+			may = function()
+				return true
+			end,
+		},
+		outcomes = { Completed = "Completed", Forfeit = "Forfeit", Left = "Left" },
+		chipId = "HallDj",
+		lineWord = "HALL DJ",
+		now = function()
+			return rig.clock.now
+		end,
+		nameOf = tostring,
+		bump = function()
+			return true
+		end,
+		setRated = function() end,
+		crowd = function() end,
+		distanceToSpot = function()
+			return 0
+		end,
+		publish = function() end,
+		say = function() end,
+	})
+	return rig
+end
+
+-- the server's ticks every OFF_PHASE and the line's every LINE_TICK, for `seconds`
+local function run(rig: Rig, seconds: number)
+	local stop = rig.clock.now + seconds
+	local lineAt = rig.clock.now
+	while rig.clock.now < stop do
+		rig.clock.now += OFF_PHASE
+		rig.tick()
+		if rig.clock.now - lineAt >= LINE_TICK then
+			lineAt = rig.clock.now
+			lineOf(rig).tick()
+		end
+	end
+end
+
+local function press(rig: Rig, id: number, verb: string, deck: string)
+	local request: { [string]: unknown } = { [Field.Verb] = verb, [Field.Deck] = deck, [Field.At] = rig.clock.now }
+	rig.handler(rig.people[id], request)
+end
+local function owner(rig: Rig, deck: string): MixState.AttrValue?
+	return rig.attrs[Attr.key(deck, Attr.Deck.Owner)]
+end
+local function playing(rig: Rig, deck: string): MixState.AttrValue?
+	return rig.attrs[Attr.key(deck, Attr.Deck.Playing)]
+end
+
+-- the first DJ on, a second player in line behind them
+local function withLine(): Rig
+	local rig = newRig()
+	lineOf(rig).setInHall(DJ, true)
+	lineOf(rig).setInHall(NEXT, true)
+	lineOf(rig).join(DJ)
+	lineOf(rig).takeDecks(DJ)
+	lineOf(rig).join(NEXT)
+	return rig
+end
+
+test(
+	"a solo DJ owns deck B and its channel as well as deck A (every deck B press was refused as not the owner)",
+	function()
+		local rig = newRig()
+		lineOf(rig).join(DJ)
+		lineOf(rig).takeDecks(DJ)
+		expect(owner(rig, Deck.A) == DJ and owner(rig, Deck.B) == DJ, "the solo DJ does not own both decks")
+		run(rig, OFF_PHASE)
+		press(rig, DJ, Verb.Pause, Deck.A)
+		expect(playing(rig, Deck.A) == false, "the solo DJ's deck A press was refused")
+	end
+)
+
+test(
+	"a DJ who leaves with someone waiting hands the decks to them when they take: they own both and the house stops holding (the next DJ owned nothing and the silence rule stayed off)",
+	function()
+		local rig = withLine()
+		run(rig, 2)
+		lineOf(rig).leaveDecks(DJ)
+		run(rig, 2)
+		lineOf(rig).takeDecks(NEXT)
+		expect(owner(rig, Deck.A) == NEXT and owner(rig, Deck.B) == NEXT, "the next DJ does not own the decks")
+		run(rig, OFF_PHASE)
+		press(rig, NEXT, Verb.Pause, Deck.A)
+		expect(playing(rig, Deck.A) == false, "the next DJ's press was refused")
+		run(rig, MixConfig.Silence.FillSeconds + OFF_PHASE * 2)
+		expect(#rig.filled >= 1, "the silence rule stayed off once the next DJ held the decks")
+	end
+)
+
+test(
+	"a turn's handover passes the decks to the incoming DJ, and an incoming DJ who leaves gives them back to the outgoing one unlocked (the outgoing DJ stayed read-only)",
+	function()
+		local rig = withLine()
+		-- the turn reaches its cap on the line's clock alone, so no house fill ends it first
+		rig.clock.now += MixConfig.Turn.CapFallbackTrackSeconds * MixConfig.Turn.Songs + MixConfig.Turn.CapExtraSeconds
+		lineOf(rig).tick()
+		lineOf(rig).takeDecks(NEXT)
+		expect(owner(rig, Deck.A) == NEXT and owner(rig, Deck.B) == NEXT, "the incoming DJ was not given the decks")
+		local wasPlaying = playing(rig, Deck.A)
+		press(rig, DJ, Verb.Pause, Deck.A)
+		expect(playing(rig, Deck.A) == wasPlaying, "the outgoing DJ's panel was not read-only")
+		lineOf(rig).leaveDecks(NEXT)
+		expect(owner(rig, Deck.A) == DJ and owner(rig, Deck.B) == DJ, "the decks did not go back to the outgoing DJ")
+		run(rig, OFF_PHASE)
+		press(rig, DJ, Verb.Play, Deck.B)
+		press(rig, DJ, Verb.Pause, Deck.A)
+		expect(playing(rig, Deck.A) == false, "the outgoing DJ stayed locked after the incoming DJ left")
+	end
+)
+
+test(
+	"a DJ who pauses the house track gets one house fill and keeps the turn: the fill starts where its track is audible, so its quiet intro is not a second silence (a second fill ended the turn ~10 s in)",
+	function()
+		local rig = newRig()
+		lineOf(rig).join(DJ)
+		lineOf(rig).takeDecks(DJ)
+		run(rig, MixConfig.Takeback.HandLeadSeconds + LINE_TICK)
+		press(rig, DJ, Verb.Pause, Deck.A)
+		run(rig, MixConfig.Silence.FillSeconds * 6)
+		expect(#rig.filled == 1, "filled " .. #rig.filled .. " times, not once")
+		expect(#rig.unseated == 0, "the turn ended: " .. table.concat(rig.unseated, ", "))
+		expect(#rig.releases == 0, "the house took the hall back")
+	end
+)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("failed: " .. table.concat(failed, "; "))
+end

@@ -125,10 +125,44 @@ attempt, superseded. mb2-line, mb2-perfect, mb2-shop, mb2-retention, mb2-debtfix
   - HallPulse, the hall lights client driven by the mix (e5a3eaa53): HallPulseRules, HallPulseFixtures, MixConfig.Lights.
 - Not verified in Studio or Play: the DJ stack, HallPulse (the user play-tests, item 137).
 
+**Item 141, the hall DJ panel fix (builder g2, restarted 2026-11-11): on main at be289b63d** (branches g2-djfix, -layout, -client, -srv merged; new files MixPanelPieces, tests/mix_takeover; empty-deck "BPM --" is not on a board, the brief's suggestion). Choices for the director to overrule: the hotbar's keys are ignored while the panel is open; house fills skip quiet intros (MusicDj from 15.5 s); a called-off hand-over gives the decks back (a scope addition). The capture's GUI viewport was about 1510 x 855 (full mode), not item 141's 1000 x 585. Causes found (a read-only
+MOONLIGHT Play run, an offline simulation and the Fable review docs/reviews/61-dj-review.md) and fixed:
+- Audio only through PHONES: MixEngine build() parented Channel->Crossfader to the crossfader and route() destroyed every
+  crossfader child (471233fdf: output wires kept apart in Chain.outs; empty hall outputs never intact,
+  MixAudioRules.routeIntact).
+- Dead buttons: a solo take owned only deck A (MixDecks take now gives both decks and the crossfader); a take while the
+  decks are active (house held, or a hand-over) did nothing, so the next DJ owned nothing (MixDecks retake;
+  MixLineApply onIncomingLeft and onHandoverCancelled give the decks back, ownPair, lockOutgoing).
+- The turn ending ~10 s after a PLAY press paused the house track: a house fill started in a quiet intro counted as
+  silence, so a second fill ended the turn (MixJudge.heldFrom; MixDecksWatch starts a fill where the level holds).
+- Playlists.hand left the zone handed and stopped when it handed nothing (PlaylistRules.hand -> Warn); a hand refused
+  while a release waits no longer calls the release off.
+- Flicker: a relayout on every LastInputTypeChanged (now only on an input kind change), and MixPanelView.layout re-showed
+  notices and reset meter cells (layout is idempotent now).
+- Layout: panel corners from Kit.Display.CornerRadius (MixPanelPieces), Chat and KeyRow as Kind.Region (never drawn),
+  waveform layers normalised to the track's peak (MixWaveRules.binLayers), titles through MixPanelNames.displayTitle and
+  truncated, "BPM --" on an empty deck, HEADPHONE LEVEL's label beside its knob, faders and the crossfader handle from
+  defaults, ZIndexBehavior Sibling, tabs mode clear of the disc column (MixPanelConfig.Tabs.MinWidth), the DECKS disc in
+  the rail (Kit.Display.EdgeDecks, EdgeDecksAttribute; EdgeButtons and EdgePresence), the hotbar hidden under the open
+  panel (EdgeBox, HotbarRules.visible's `under`; its keys ignored meanwhile).
+
 **Open items (next steps):**
-0. The panel layout split: origin/g2-split 8c777da08 (MixPanelLayout into Ctx, Overlays, Parts, Full, Tabs and Place
-   behind the same facade; identical output proven over 17 viewports). Needs the downward --rebaseline, the gate and
-   its four suites, then the landing.
+0. From item 141, not fixed: at 667 x 375 the tabs panel still runs under the rail discs (Compact needs 611 px; a
+   narrower profile or hiding the discs while open is a design call); key hint row caps and lane tags are not drawn;
+   the phase meter is two bars, not the board's 2 x 16 cells; the crossfader cap is 16 px (board 22); MixPanelLayout is
+   at 970 lines (split before adding). Server: a take during a pending Playlists release fails (handnone; needs
+   Playlists.handed to tell "still handed" from "nothing to hand"); any failed take leaves a seated DJ with no decks; a
+   genuine second fill hands the hall back at once (heldDeck nil); while the house holds with a line waiting, an
+   ended track is never filled; outro quiet stretches (DjPartyMesmerize 8.85 s at 239 s) trigger a fill near a fill's
+   end. Review: B6 HallPulse's house branch is unreachable while HallMix exists (item 131); G1 hall presence is not
+   wired (MixLineProbe returns true for everyone; items 70, 71, 79). EdgeBox and EdgeSlot headers and README section 29
+   should name the DECKS disc and the hotbar's hide. Main's state at the landing, not this branch's (director-1 owns
+   Seoul): seoul_room, seoul_plan_check (SeoulPlanRoof5-8 and SeoulShowPlan stale), seoul_roof_test,
+   seoul_site_test (timeout) and seoul_stadium_wall_forks_land_test failed in land.sh's Kit-wide run. Verified only offline and by one Studio run before the fix: the
+   fix itself is not Play-tested.
+1. The panel layout split: origin/g2-split 8c777da08 (MixPanelLayout into Ctx, Overlays, Parts, Full, Tabs and Place
+   behind the same facade; identical output proven over 17 viewports). It predates item 141's layout changes, so it
+   must be redone on top of them.
 1. The 6 pre-existing coplanar overlaps in Main/Hall found by the hall turn's scoped joints check (LivingWall frame or
    trough against Clump, x4; HanjiField HanjiStile against HanjiGlow, x2); the whole-Building mock passes them.
 2. DANGER buttons use the ButtonDangerRing fallback (MixDanger) until g1-roles' HudChips (role Danger) is on main;

@@ -9,7 +9,8 @@ report and stop. Your brief gives the scope, the worktree and branch, the files 
 against. The builder who sent you decides scope; you don't widen it.
 
 **Before writing**
-- Read `docs/ops/rules.md` "Code quality" in full, then the header comment (the contract) of every module you
+- Read `docs/ops/rules.md` "Code quality" in full (and `docs/ops/architecture.md` when you add a module, remote or
+  shared state), then the header comment (the contract) of every module you
   change or call. Read the brief's contract section (for example `docs/detail-notes/6b/interfaces.md`).
 - Work only in the worktree the brief names. Never touch the main checkout, a test-place checkout, Rojo, Studio or
   any place.

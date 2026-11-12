@@ -14,7 +14,8 @@
 --     Mount.destroy()       stops drawing and removes what mount made (the slot Frames stay, the cells are cleared)
 -- Cost: mount makes every Frame once (the bars, the marks, the overview, the phase bars), none per frame. A RenderStepped
 -- connection, bound to the mount, moves each strip by its Position from the cached deck state and draws a bar only when its
--- bin enters the window (about four a second); the deck state, the meters, the overview's dimming and the phase meter are read
+-- bin enters the window (about four a second) and shows or hides a beat tick only when its beat enters or leaves
+-- (MixWaveRules.markChanges); no Visible is written unless it changes. The deck state, the meters, the overview's dimming and the phase meter are read
 -- at MixConfig.Wave.StateHz. The phase meter reads the same state and MixBeat as the judge (MixWaveRules.phaseOffset).
 -- The phase meter's reference bar is the deck on air (the louder); the moving bar and the readout are the other deck's beat
 -- against it, positive when it is late.
@@ -35,6 +36,9 @@ local Deck, Encoding = MixNames.Deck, MixNames.Encoding
 local Wave, Look = MixConfig.Wave, MixWaveRules.Look
 local MODULE = "MixWave"
 local OPAQUE, CLEAR = 0, 1
+local HALF = 0.5 -- a centred anchor or position
+-- the draw order in a lane: a bar's bands, LOW at the back, then the beat ticks, phrase marks and playhead over them
+local BAND_LAYER = table.freeze({ Low = 1, Mid = 2, High = 3, Marks = 4 })
 local BAR_POOL = Wave.WindowBars + 2
 local PHRASE_UNIT = MixConfig.Judge.Phrase.Units[1]
 
@@ -110,7 +114,7 @@ local function rgbColor(rgb: MixConfig.Rgb): Color3
 end
 
 local function emptyProfile(): MixWaveRules.Profile
-	return { count = 0, rms = {}, low = {}, mid = {}, high = {} }
+	return { count = 0, peak = 0, rms = {}, low = {}, mid = {}, high = {} }
 end
 
 -- A pool of thin full height lines, hidden until used.
@@ -118,20 +122,23 @@ local function lineBars(parent: Instance, count: number, pixels: number, colour:
 	local pool = {}
 	for i = 1, count do
 		local line = newFrame(parent, colour, alpha)
-		line.AnchorPoint = Vector2.new(0.5, 0)
+		line.AnchorPoint = Vector2.new(HALF, 0)
 		line.Size = UDim2.new(0, pixels, 1, 0)
+		line.ZIndex = BAND_LAYER.Marks
 		line.Visible = false
 		pool[i] = line
 	end
 	return pool
 end
 
--- One band's pooled bar segments, hidden until a bin is drawn into them.
-local function segmentPool(strip: Frame, colour: Color3): { Frame }
+-- One band's pooled bar segments, hidden until a bin is drawn into them; each centred on the lane, its layer above the
+-- band before it.
+local function segmentPool(strip: Frame, colour: Color3, layer: number): { Frame }
 	local pool = {}
 	for i = 1, BAR_POOL do
 		local segment = newFrame(strip, colour, OPAQUE)
-		segment.AnchorPoint = Vector2.new(0, 1)
+		segment.AnchorPoint = Vector2.new(0, HALF)
+		segment.ZIndex = layer
 		segment.Visible = false
 		pool[i] = segment
 	end
@@ -145,16 +152,17 @@ local function buildStrip(ctx: Context, view: View, lane: Frame)
 	view.strip = strip
 	local colors = ctx.colors
 	view.segments = {
-		low = segmentPool(strip, rgbColor(colors.Low)),
-		mid = segmentPool(strip, rgbColor(colors.Mid)),
-		high = segmentPool(strip, rgbColor(colors.High)),
+		low = segmentPool(strip, rgbColor(colors.Low), BAND_LAYER.Low),
+		mid = segmentPool(strip, rgbColor(colors.Mid), BAND_LAYER.Mid),
+		high = segmentPool(strip, rgbColor(colors.High), BAND_LAYER.High),
 	}
 	view.ticks = lineBars(strip, Look.MaxMarks, Look.TickPixels, ctx.deps.led, Look.TickTransparency)
 	view.phrases = lineBars(strip, Look.MaxPhraseMarks, Look.PhrasePixels, ctx.deps.led, OPAQUE)
 	local head = newFrame(lane, ctx.deps.led, OPAQUE)
-	head.AnchorPoint = Vector2.new(0.5, 0)
+	head.AnchorPoint = Vector2.new(HALF, 0)
 	head.Position = UDim2.fromScale(Wave.PlayheadShare, 0)
 	head.Size = UDim2.new(0, Look.PhrasePixels, 1, 0)
+	head.ZIndex = BAND_LAYER.Marks
 	table.insert(ctx.created, head)
 end
 
@@ -162,8 +170,8 @@ local function buildOverview(ctx: Context, view: View, lane: Frame)
 	local count = Wave.OverviewBars
 	for i = 1, count do
 		local bar = newFrame(lane, ctx.deps.led, OPAQUE)
-		bar.AnchorPoint = Vector2.new(0, 0.5)
-		bar.Position = UDim2.fromScale((i - 1) / count, 0.5)
+		bar.AnchorPoint = Vector2.new(0, HALF)
+		bar.Position = UDim2.fromScale((i - 1) / count, HALF)
 		bar.Visible = false
 		view.overviewBars[i] = bar
 		table.insert(ctx.created, bar)
@@ -210,64 +218,85 @@ local function newView(ctx: Context, id: string, slots: DeckSlots): View
 	return view
 end
 
-local function hideAll(frames: { Frame })
-	for _, frame in frames do
-		frame.Visible = false
+-- Writes Visible only when it changes, so a held picture fires no property change.
+local function setVisible(frame: Frame, visible: boolean)
+	if frame.Visible ~= visible then
+		frame.Visible = visible
 	end
 end
 
--- One bin's bar: the three band segments stacked from the bar's bottom, centred on the lane.
+local function hideAll(frames: { Frame })
+	for _, frame in frames do
+		setVisible(frame, false)
+	end
+end
+
+-- One bin's bar: the three band layers, each centred on the lane, LOW under MID under HIGH (MixWaveRules.binLayers).
 local function drawBin(view: View, bin: number)
 	local slot = bin % BAR_POOL + 1
 	local low, mid, high = view.segments.low[slot], view.segments.mid[slot], view.segments.high[slot]
-	local lowH, midH, highH = MixWaveRules.binStack(view.profile, bin)
-	local total = lowH + midH + highH
-	if total <= 0 or view.duration <= 0 then
-		low.Visible, mid.Visible, high.Visible = false, false, false
+	local lowH, midH, highH = MixWaveRules.binLayers(view.profile, bin)
+	if lowH <= 0 or view.duration <= 0 then
+		setVisible(low, false)
+		setVisible(mid, false)
+		setVisible(high, false)
 		return
 	end
 	local seconds = MixWaveRules.barSeconds()
 	local x, width = bin * seconds / view.duration, seconds * Look.BarFill / view.duration
-	local bottom = 0.5 + total / 2
-	low.Position, low.Size = UDim2.fromScale(x, bottom), UDim2.fromScale(width, lowH)
-	mid.Position, mid.Size = UDim2.fromScale(x, bottom - lowH), UDim2.fromScale(width, midH)
-	high.Position, high.Size = UDim2.fromScale(x, bottom - lowH - midH), UDim2.fromScale(width, highH)
-	low.Visible, mid.Visible, high.Visible = true, true, true
+	low.Position, low.Size = UDim2.fromScale(x, HALF), UDim2.fromScale(width, lowH)
+	mid.Position, mid.Size = UDim2.fromScale(x, HALF), UDim2.fromScale(width, midH)
+	high.Position, high.Size = UDim2.fromScale(x, HALF), UDim2.fromScale(width, highH)
+	setVisible(low, true)
+	setVisible(mid, midH > 0)
+	setVisible(high, highH > 0)
 end
 
-local function drawMarks(
-	pool: { Frame },
-	times: { number },
-	first: number,
-	last: number,
-	duration: number,
-	ctx: Context
-)
+-- The last mark the pool can draw from first (a window holding more than the pool draws the first #pool).
+local function poolLast(ctx: Context, pool: { Frame }, first: number, last: number): number
 	local count = last - first + 1
 	if count > #pool then
 		warnOnce(ctx, "marks", `{count} marks in one window, drawing {#pool}`)
-		last = first + #pool - 1
+		return first + #pool - 1
 	end
-	hideAll(pool)
-	for i = first, last do
-		local mark = pool[i % #pool + 1]
-		mark.Position = UDim2.fromScale(times[i] / duration, 0)
-		mark.Visible = true
+	return last
+end
+
+-- Moves a pool from the old mark range to the new one: hides the marks that left, draws the ones that entered.
+local function drawMarks(
+	pool: { Frame },
+	times: { number },
+	oldFirst: number,
+	oldLast: number,
+	first: number,
+	last: number,
+	duration: number
+)
+	local hide, draw = MixWaveRules.markChanges(oldFirst, oldLast, first, last, #pool)
+	for _, slot in hide do
+		setVisible(pool[slot], false)
+	end
+	for _, index in draw do
+		local mark = pool[MixWaveRules.poolSlot(index, #pool)]
+		mark.Position = UDim2.fromScale(times[index] / duration, 0)
+		setVisible(mark, true)
 	end
 end
 
--- Beat ticks and phrase marks follow the window; they are laid out again only when the set of marks in it changes.
+-- Beat ticks and phrase marks follow the window; a mark is drawn when it enters and hidden when it leaves.
 local function updateMarks(ctx: Context, view: View, track: MixBeat.Track, windowStart: number)
 	local to = windowStart + Wave.WindowSeconds
 	local first, last = MixWaveRules.markRange(track.beats, windowStart, to)
+	last = poolLast(ctx, view.ticks, first, last)
 	if first ~= view.tickFirst or last ~= view.tickLast then
+		drawMarks(view.ticks, track.beats, view.tickFirst, view.tickLast, first, last, view.duration)
 		view.tickFirst, view.tickLast = first, last
-		drawMarks(view.ticks, track.beats, first, last, view.duration, ctx)
 	end
 	first, last = MixWaveRules.markRange(view.phraseStarts, windowStart, to)
+	last = poolLast(ctx, view.phrases, first, last)
 	if first ~= view.phraseFirst or last ~= view.phraseLast then
+		drawMarks(view.phrases, view.phraseStarts, view.phraseFirst, view.phraseLast, first, last, view.duration)
 		view.phraseFirst, view.phraseLast = first, last
-		drawMarks(view.phrases, view.phraseStarts, first, last, view.duration, ctx)
 	end
 end
 
@@ -301,7 +330,7 @@ local function clearView(view: View)
 		hideAll(group)
 	end
 	if view.overviewHead ~= nil then
-		view.overviewHead.Visible = false
+		setVisible(view.overviewHead, false)
 	end
 end
 
@@ -312,7 +341,7 @@ local function drawOverview(ctx: Context, view: View)
 		bar.Size = UDim2.fromScale(width * Look.BarFill, overview.height[i])
 		bar.BackgroundColor3 = Color3.fromRGB(overview.r[i], overview.g[i], overview.b[i])
 		bar.BackgroundTransparency = OPAQUE
-		bar.Visible = true
+		setVisible(bar, true)
 	end
 end
 
@@ -363,7 +392,7 @@ local function updateOverview(view: View, pos: number)
 	end
 	local played = MixWaveRules.playedBars(pos, view.duration, Wave.OverviewBars)
 	head.Position = UDim2.fromScale(math.clamp(pos / view.duration, 0, 1), 0)
-	head.Visible = true
+	setVisible(head, true)
 	if played == view.played then
 		return
 	end
@@ -378,7 +407,7 @@ local function buildPhase(ctx: Context, meter: Frame)
 	local colour = ctx.deps.led
 	local function bar(alpha: number): Frame
 		local frame = newFrame(meter, colour, alpha)
-		frame.AnchorPoint = Vector2.new(0.5, 0)
+		frame.AnchorPoint = Vector2.new(HALF, 0)
 		frame.Size = UDim2.new(0, Look.BarPixels, 1, 0)
 		frame.Visible = false
 		table.insert(ctx.created, frame)
@@ -403,8 +432,8 @@ end
 local function showPhase(ctx: Context, offset: MixWaveRules.PhaseOffset?, incomingId: string)
 	local bars, readout = ctx.phaseBars, ctx.slots.phaseReadout
 	if bars ~= nil then
-		bars.reference.Visible = offset ~= nil
-		bars.moving.Visible = offset ~= nil
+		setVisible(bars.reference, offset ~= nil)
+		setVisible(bars.moving, offset ~= nil)
 		if offset ~= nil then
 			local reference, moving = MixWaveRules.phaseBars(offset.beats)
 			bars.reference.Position = UDim2.fromScale(reference, 0)

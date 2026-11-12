@@ -3,14 +3,14 @@
 //! (`docs/ops/rules.md` "Construction architecture" point 1). It is local (point 3): only the keep-outs a source finds
 //! near the solid are tested.
 
-use geom::Solid;
-use geom::gjk::{Proximity, proximity};
+use geom::gjk::{Proximity, proximity_prepared};
+use geom::{Prepared, Solid};
 use graph::NodeId;
 
 use crate::error::Result;
 use crate::keepout::KeepOut;
 use crate::name::KeepOutClass;
-use crate::place::{check_tol, clash};
+use crate::place::{check_tol, clash_prepared};
 use crate::registry::{KeepOutSource, require_classes};
 
 /// A keep-out a solid clashes with: which keep-out (its owner, class and clearance are on it), its index among its
@@ -27,7 +27,8 @@ pub struct Violation<'a> {
 }
 
 /// The keep-outs of `classes` that `solid` [`crate::clash`]es with at `tol`, in key order, skipping those `owner`
-/// (the solid's own element) owns. An error when `classes` is empty, `tol` is out of range or the geometry fails.
+/// (the solid's own element) owns. The solid is prepared once and tested against each near keep-out's prepared solid.
+/// An error when `classes` is empty, `tol` is out of range or the geometry fails.
 pub fn violations<'a, S: KeepOutSource + ?Sized>(
     solid: &Solid,
     owner: &NodeId,
@@ -37,15 +38,20 @@ pub fn violations<'a, S: KeepOutSource + ?Sized>(
 ) -> Result<Vec<Violation<'a>>> {
     require_classes("violations", classes)?;
     check_tol("violations", tol)?;
+    let prepared = Prepared::new(solid)?;
     let mut out = Vec::new();
-    for hit in source.near(&solid.aabb()?, classes)? {
-        if hit.keep_out.owner() == owner || !clash(solid, hit.keep_out.solid(), tol)? {
+    for hit in source.near(prepared.aabb(), classes)? {
+        if hit.keep_out.owner() == owner {
+            continue;
+        }
+        let keep_out = hit.prepare()?;
+        if !clash_prepared(&prepared, &keep_out, tol)? {
             continue;
         }
         out.push(Violation {
             keep_out: hit.keep_out,
             index: hit.index,
-            proximity: proximity(solid, hit.keep_out.solid())?,
+            proximity: proximity_prepared(&prepared, &keep_out)?,
         });
     }
     Ok(out)

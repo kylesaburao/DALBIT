@@ -488,6 +488,84 @@ test("louderOf is the louder audible deck, A on a tie, nil with neither audible"
 	expect(MixJudge.louderOf(0, audible + 0.01) == "B", "one audible deck is on air")
 end)
 
+-- heldFrom: where a house fill starts. A quiet intro (one knot of it over Audible) then the track at RMS.
+local KNOT = MixConfig.Judge.SampleSeconds -- the analysis's curve spacing
+local QUIET_SECONDS = MixConfig.Silence.FillSeconds * 2
+local BLIP_KNOT = 3 -- the intro's one knot over Audible
+local function introTrack(intro: number, blip: number): MixBeat.Track
+	local track = trackOf()
+	local values: { number } = {}
+	for i = 1, math.floor((QUIET_SECONDS + MixConfig.Silence.FillSeconds * 2) / KNOT) do
+		local t = (i - 1) * KNOT
+		values[i] = if t >= QUIET_SECONDS then RMS elseif i == BLIP_KNOT then blip else intro
+	end
+	track.curves.rms = { hop = KNOT, start = 0, values = values }
+	return track
+end
+local OPEN_STRIP: ChannelState = { low = FLAT, mid = FLAT, high = FLAT, filter = FLAT, fader = OPEN }
+
+test(
+	"heldFrom is the first knot from which the level holds at or above Audible for FillSeconds: a blip in a quiet intro is not it",
+	function()
+		local audible = MixConfig.Silence.Audible
+		local track = introTrack(audible / 2, audible * 1.4)
+		local at = MixJudge.heldFrom(Deck.A, deckState(), track, OPEN_STRIP, 0)
+		expect(at == QUIET_SECONDS, "held from " .. tostring(at))
+		expect(
+			MixJudge.heldFrom(Deck.A, deckState(), trackOf(), OPEN_STRIP, 0) == 0,
+			"a track loud from its start holds from 0"
+		)
+		expect(
+			MixJudge.heldFrom(Deck.A, deckState(), introTrack(audible, audible), OPEN_STRIP, 0) == 0,
+			"a level of exactly Audible is not silence to the fill rule, so it holds"
+		)
+	end
+)
+
+test(
+	"heldFrom is nil for a track that never holds, and reads the deck through its strip (a closed fader never holds)",
+	function()
+		local audible = MixConfig.Silence.Audible
+		local quiet = trackOf()
+		quiet.curves.rms = { hop = KNOT, start = 0, values = { audible / 2, audible / 2 } }
+		expect(MixJudge.heldFrom(Deck.A, deckState(), quiet, OPEN_STRIP, 0) == nil, "a quiet track held")
+		local shut: ChannelState = { low = FLAT, mid = FLAT, high = FLAT, filter = FLAT, fader = 0 }
+		expect(MixJudge.heldFrom(Deck.A, deckState(), trackOf(), shut, 0) == nil, "a closed fader held")
+	end
+)
+
+test(
+	"every hall track has a place a fill holds from, and from there ticks at any phase read no FillSeconds of silence for a FillSeconds after",
+	function()
+		local fill, audible = MixConfig.Silence.FillSeconds, MixConfig.Silence.Audible
+		local step = KNOT * 1.2 -- ticks off the knots, as a live server's are
+		local phases = 5
+		for key, analysis in HallTrackData do
+			local c = analysis.curves
+			local track = MixBeat.track(analysis, c.rms, c.bass, c.mid, c.high)
+			local at = MixJudge.heldFrom(Deck.A, deckState(), track, OPEN_STRIP, 0)
+			expect(at ~= nil, key .. " has no place a fill holds from")
+			local start = at :: number
+			for phase = 0, phases - 1 do
+				local t, silentSince = start + step * phase / phases, nil :: number?
+				while t < start + fill * 2 do
+					local level = MixJudge.deckLevel(Deck.A, deckState(), MixBeat.curvesAt(track, t), OPEN_STRIP, 0)
+					if level >= audible then
+						silentSince = nil
+					else
+						silentSince = if silentSince ~= nil then silentSince else t
+						expect(
+							t - (silentSince :: number) < fill,
+							key .. " reads silent for FillSeconds from " .. start
+						)
+					end
+					t += step
+				end
+			end
+		end
+	end
+)
+
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))

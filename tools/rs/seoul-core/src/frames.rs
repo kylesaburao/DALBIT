@@ -10,11 +10,11 @@
 use std::path::Path;
 
 use cache::Fingerprint;
+use datum::{Datum, GROUND_Z, Item, M_PER_STUD};
 use geom::{Vec2, Vec3};
 
 use crate::archive::{Geometry, Object};
 use crate::error::{Result, SeoulError};
-use crate::pyconst::{ContextPlan, FALL_Z, GROUND_Z, M_PER_STUD};
 
 /// The root (answer 39 item 1): the DJ platform's centre on the plan, on Dalbit-daero's centre line, the one placement
 /// value of the plan core (`ROOT_XY`, `studio/context/seoul_plan.py:141`).
@@ -32,7 +32,9 @@ const RIM_MIN: usize = 2;
 /// A box's outline corners as half-size signs (`Ctx.outline`'s order).
 const BOX_SIGNS: [(f64, f64); 4] = [(1.0, 1.0), (1.0, -1.0), (-1.0, -1.0), (-1.0, 1.0)];
 
-/// The frame values: the root and the scale, each with the fingerprint of what decides it.
+/// The frame values: the root and the scale, each with the fingerprint of what decides it. `context_plan.py`'s
+/// `GROUND_Z`, `M_PER_STUD` and `FALL_Z` come from their one owner, the `datum` crate, and each fingerprint is datum's
+/// source fingerprint of that value ([`datum::DatumSource::fingerprint`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Frames {
     /// Root(x, y, z): the DJ platform's centre and the street's world height (GROUND_Z).
@@ -41,11 +43,11 @@ pub struct Frames {
     pub m_per_stud: f64,
     /// context_plan's FALL_Z (world height).
     pub fall_z: f64,
-    /// GROUND_Z's fingerprint.
+    /// GROUND_Z's fingerprint (datum's `datum.GROUND_Z` source item).
     pub ground_z_fingerprint: Fingerprint,
-    /// M_PER_STUD's fingerprint.
+    /// M_PER_STUD's fingerprint (datum's `datum.M_PER_STUD`).
     pub m_per_stud_fingerprint: Fingerprint,
-    /// FALL_Z's fingerprint.
+    /// FALL_Z's fingerprint (datum's `datum.FALL_Z`, which follows the Plan entries it derives from).
     pub fall_z_fingerprint: Fingerprint,
 }
 
@@ -87,29 +89,21 @@ pub struct PlanBounds {
 }
 
 impl Frames {
-    /// The frames from `context_plan.py` under `repo` and [`ROOT_XY`].
+    /// The frames from the datum under `repo` (Kit and Plan, for `FALL_Z`) and [`ROOT_XY`]; a caller that already
+    /// holds a [`Datum`] uses [`Frames::from_datum`].
     pub fn load(repo: &Path) -> Result<Self> {
-        Self::from_context_plan(&ContextPlan::load(repo)?)
+        Self::from_datum(&Datum::load(repo)?)
     }
 
-    /// The frames from a read `context_plan.py`.
-    pub fn from_context_plan(cp: &ContextPlan) -> Result<Self> {
-        let ground = cp.constant(GROUND_Z)?;
-        let m = cp.constant(M_PER_STUD)?;
-        let fall = cp.constant(FALL_Z)?;
-        if !(m.value > 0.0 && m.value.is_finite()) {
-            return Err(SeoulError::Constant {
-                name: M_PER_STUD.to_owned(),
-                reason: format!("is {}, not a positive length", m.value),
-            });
-        }
+    /// The frames from a loaded datum and [`ROOT_XY`].
+    pub fn from_datum(datum: &Datum) -> Result<Self> {
         Ok(Self {
-            root: Vec3::new(ROOT_XY.0, ROOT_XY.1, ground.value),
-            m_per_stud: m.value,
-            fall_z: fall.value,
-            ground_z_fingerprint: ground.fingerprint,
-            m_per_stud_fingerprint: m.fingerprint,
-            fall_z_fingerprint: fall.fingerprint,
+            root: Vec3::new(ROOT_XY.0, ROOT_XY.1, GROUND_Z),
+            m_per_stud: M_PER_STUD,
+            fall_z: datum.derived().fall_z,
+            ground_z_fingerprint: datum.source(Item::GroundZ)?.fingerprint,
+            m_per_stud_fingerprint: datum.source(Item::MPerStud)?.fingerprint,
+            fall_z_fingerprint: datum.source(Item::FallZ)?.fingerprint,
         })
     }
 
@@ -314,14 +308,19 @@ fn wrong_kind(obj: &Object, what: &str) -> SeoulError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pyconst::ContextPlan;
+    use cache::FingerprintBuilder;
 
+    /// Frames from datum's constants, with a stand-in FALL_Z and fingerprints (no Kit is loaded).
     fn frames() -> Frames {
-        let cp = ContextPlan::from_texts(
-            "M_PER_STUD = 0.3\nALTITUDE_M = 600\nGROUND_Z = -ALTITUDE_M / M_PER_STUD\nFALL_Z = GROUND_Z - 85\n",
-            "",
-        );
-        Frames::from_context_plan(&cp).unwrap()
+        let fp = FingerprintBuilder::new("seoul-core.frames.test").finish();
+        Frames {
+            root: Vec3::new(ROOT_XY.0, ROOT_XY.1, GROUND_Z),
+            m_per_stud: M_PER_STUD,
+            fall_z: GROUND_Z,
+            ground_z_fingerprint: fp,
+            m_per_stud_fingerprint: fp,
+            fall_z_fingerprint: fp,
+        }
     }
 
     fn obj(kind: &str, geometry: &str) -> Object {
@@ -335,7 +334,7 @@ mod tests {
     fn the_transform_is_a_quarter_turn_about_the_root() {
         let f = frames();
         let p = f.xy(3.0, 6.0);
-        assert_eq!((p.x, p.y), (1700.0 + 6.0 / 0.3, -200.0 - 3.0 / 0.3));
+        assert_eq!((p.x, p.y), (1700.0 + 6.0 / M_PER_STUD, -200.0 - 3.0 / M_PER_STUD));
         assert_eq!(f.yaw(90.0), 0.0);
         assert_eq!(f.yaw(0.0), -90.0);
         assert_eq!(f.yaw(-90.0), 180.0);
@@ -364,19 +363,22 @@ mod tests {
         let b = f
             .plan_box(&obj("box", r#"{"center":[0,0,3],"size":[3,6,9],"rotation_z_deg":90}"#))
             .unwrap();
-        assert_eq!(b.size, Vec3::new(3.0 / 0.3, 6.0 / 0.3, 9.0 / 0.3));
+        assert_eq!(b.size, Vec3::new(3.0 / M_PER_STUD, 6.0 / M_PER_STUD, 9.0 / M_PER_STUD));
         assert_eq!(b.yaw, 0.0);
-        assert_eq!(b.centre, Vec3::new(1700.0, -200.0, 3.0 / 0.3));
+        assert_eq!(b.centre, Vec3::new(1700.0, -200.0, 3.0 / M_PER_STUD));
         let beam = f
             .beam(&obj(
                 "beam",
                 r#"{"start":[0,0,0],"end":[3,0,3],"section_width_m":0.3,"section_height_m":0.6}"#,
             ))
             .unwrap();
-        assert_eq!(beam.end, Vec3::new(1700.0, -200.0 - 3.0 / 0.3, 3.0 / 0.3));
-        assert_eq!((beam.width, beam.height), (0.3 / 0.3, 0.6 / 0.3));
+        assert_eq!(beam.end, Vec3::new(1700.0, -200.0 - 3.0 / M_PER_STUD, 3.0 / M_PER_STUD));
+        assert_eq!((beam.width, beam.height), (0.3 / M_PER_STUD, 0.6 / M_PER_STUD));
         let bounds = f.bounds(&obj("box", r#"{"center":[0,0,0],"size":[3,6,1]}"#));
-        assert_eq!((bounds.x0, bounds.x1), (1700.0 - 3.0 / 0.3, 1700.0 + 3.0 / 0.3));
+        assert_eq!(
+            (bounds.x0, bounds.x1),
+            (1700.0 - 3.0 / M_PER_STUD, 1700.0 + 3.0 / M_PER_STUD)
+        );
         assert!(f.beam(&obj("point", r#"{"position_m":[0,0,0]}"#)).is_err());
     }
 }

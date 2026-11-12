@@ -83,7 +83,7 @@ from __future__ import annotations
 
 import bisect
 import math
-from typing import Any, NamedTuple, Optional, Sequence
+from typing import NamedTuple, Optional, Sequence
 
 import seoul_roof_window as window
 
@@ -148,7 +148,6 @@ class Seat(NamedTuple):
     deck_z: float
     spine_start: Optional[Point2] = None   # where the spine starts when it doesn't start at the tower edge (a beam)
     members: Sequence[Member] = ()         # the exposed rig members standing in the roof's band (a return lands on one)
-    fins: Optional[Any] = None             # a kit tower's fins (seoul_roof_fin_holes.KitFins): the roof's holes
 
 
 # --------------------------------------------------------------------------------------------- plane helpers

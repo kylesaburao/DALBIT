@@ -9,7 +9,8 @@
 --                               (a deck's load serial pays once), starts a HYPE on CLEAN, and calls deps.onRated(deck, rating,
 --                               owners); a change of the louder deck calls deps.onLouder; Silence.FillSeconds of summed level under
 --                               Silence.Audible loads Env.nextTrack onto the stopped or quieter deck, plays it with its strip flat
---                               and the crossfader at it, and calls deps.onFilled(deck)
+--                               and the crossfader at it from where its level holds (MixJudge.heldFrom; from 0, warned once per
+--                               track, when it never holds), and calls deps.onFilled(deck)
 -- Types are MixDecksTypes'.
 local DeckMath = require("../../ReplicatedStorage/DalbitMix/DeckMath")
 local MixBeat = require("../../ReplicatedStorage/DalbitMix/MixBeat")
@@ -138,10 +139,25 @@ local function fillDeck<P>(core: Core<P>, levels: { [string]: MixJudge.DeckLevel
 	return if levels[Deck.A].level <= levels[Deck.B].level then Deck.A else Deck.B
 end
 
+-- the fill's deck plays from where its level holds (MixJudge.heldFrom through its flat strip at full), so it is not silence itself
+local function heldStart<P>(core: Core<P>, id: MixNames.DeckId, key: string, info: Types.TrackInfo): number
+	local state = core.state
+	local at = MixJudge.heldFrom(id, state.decks[id], info.analysis, state.channels[id], state.crossfader)
+	if at == nil or at >= info.duration then
+		core.say(
+			"fillstart:" .. key,
+			Core.MODULE .. "fill track " .. key .. " never holds an audible level, so it plays from its start"
+		)
+		return 0
+	end
+	return at
+end
+
 local function fill<P>(core: Core<P>, deps: Deps<P>, now: number, levels: { [string]: MixJudge.DeckLevels })
 	core.silentSince = nil
 	local key = core.env.nextTrack()
-	if key == nil or core.env.track(key) == nil then
+	local info = if key ~= nil then core.env.track(key) else nil
+	if key == nil or info == nil then
 		core.say(
 			"fill",
 			Core.MODULE
@@ -156,6 +172,9 @@ local function fill<P>(core: Core<P>, deps: Deps<P>, now: number, levels: { [str
 	core.state.decks[id] = DeckMath.reanchor(loaded, now, { verb = Verb.Play })
 	core.state.channels[id] = MixState.empty().channels[id]
 	core.state.crossfader = Fade.crossfaderToward(id)
+	local played = table.clone(core.state.decks[id])
+	played.pos = heldStart(core, id, key, info)
+	core.state.decks[id] = played
 	core.loadSerial[id] += 1
 	core.armed[id], core.loadAgainUntil[id] = nil, nil
 	deps.onFilled(id)

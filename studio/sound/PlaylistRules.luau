@@ -29,10 +29,10 @@
 --   rules.setList(deck, keys)      -- Warn for an empty list; Wait while handed; Carry while the track playing is on the
 --                                  -- new list and not paused; else Advance
 --   rules.refuses(deck)            -- whether a player DJ's decks have the zone, so a skip, pick or staff verb is refused
---   rules.hand(deck, now)          -- Refuse while already handed; else Hold with the track the zone had on, for the
---                                  -- decks to take over: its key and its TrackStart (a paused track's start as a resume
---                                  -- would set it now), both nil while nothing of its list plays (the built track
---                                  -- looping)
+--   rules.hand(deck, now)          -- Refuse while already handed; Warn while nothing of its list plays (the built
+--                                  -- track looping): nothing to hand, so the zone plays on; else Hold with the track the
+--                                  -- zone had on, for the decks to take over: its key and its TrackStart (a paused
+--                                  -- track's start as a resume would set it now)
 --   rules.release(deck, endsAt)    -- Warn unless handed with a finite end time (server seconds), else Advance
 --   rules.releaseAt(endsAt, fade, now, pressLead) -- the server time the house's next track starts once loaded on a
 --                                  -- release: `fade` seconds before the decks' end, under its last seconds; one reach
@@ -186,7 +186,7 @@ function PlaylistRules.new(transport: Transport): Rules
 		end
 		local key, start, paused = deck.now, deck.start, deck.paused
 		if key == nil or start == nil or deck.length == nil then
-			return Act.Hold, nil, nil
+			return Act.Warn, nil, nil
 		end
 		return Act.Hold, key, if paused ~= nil then transport.resume(paused, now) else start
 	end

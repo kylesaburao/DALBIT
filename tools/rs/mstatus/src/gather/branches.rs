@@ -13,6 +13,9 @@ use crate::select::{ROW_LIMIT, newest, window_start};
 const FIELD_SEPARATOR: char = '\t';
 /// Between the upstream and the branch in a symmetric range.
 const SYMMETRIC: &str = "...";
+/// Branches that are never landed by design, so never listed: `progress`, the append-only check-in log mcheck
+/// flushes to (brief 63 item 7).
+pub const NEVER_LANDED: [&str; 1] = ["progress"];
 
 /// One for-each-ref line: name, short sha and commit time.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -48,6 +51,14 @@ pub fn parse_refs(text: &str) -> Result<Vec<RefLine>, String> {
         .collect()
 }
 
+/// The lines of branches that may land: every line but those of [`NEVER_LANDED`].
+pub fn landable(lines: Vec<RefLine>) -> Vec<RefLine> {
+    lines
+        .into_iter()
+        .filter(|line| !NEVER_LANDED.contains(&line.name.as_str()))
+        .collect()
+}
+
 /// `git rev-list --left-right --count`'s `<left>\t<right>` as (ahead, behind) for `upstream...branch`.
 pub fn parse_counts(text: &str) -> Result<(u64, u64), String> {
     let mut parts = text.split_whitespace().map(str::parse::<u64>);
@@ -57,7 +68,7 @@ pub fn parse_counts(text: &str) -> Result<(u64, u64), String> {
     }
 }
 
-/// The branches of the repo at `dir` not on `upstream` whose last commit is within `hours` of `now`, newest first,
+/// The branches of the repo at `dir` not on `upstream` (less [`NEVER_LANDED`]) whose last commit is within `hours` of `now`, newest first,
 /// at most [`ROW_LIMIT`], with the worktree each is checked out in.
 pub fn gather(dir: &Path, upstream: &str, worktrees: &[Worktree], now: u64, hours: u64) -> Result<Branches, String> {
     let no_merged = format!("--no-merged={upstream}");
@@ -72,7 +83,7 @@ pub fn gather(dir: &Path, upstream: &str, worktrees: &[Worktree], now: u64, hour
         ],
     )?;
     let (shown, more) = newest(
-        parse_refs(&text)?,
+        landable(parse_refs(&text)?),
         |line| line.committed,
         window_start(now, hours),
         ROW_LIMIT,
@@ -111,5 +122,12 @@ mod tests {
         assert_eq!(refs[0].committed, 1_762_900_000);
         assert_eq!(parse_counts("3\t1\n"), Ok((1, 3)));
         assert!(parse_counts("3").is_err());
+    }
+
+    #[test]
+    fn never_landed_branches_are_left_out() {
+        let refs = parse_refs("b4-63\tabc\t1\nprogress\tdef\t2\nprogress-x\t123\t3\n").unwrap();
+        let names: Vec<String> = landable(refs).into_iter().map(|line| line.name).collect();
+        assert_eq!(names, ["b4-63", "progress-x"]);
     }
 }

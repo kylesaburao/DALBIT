@@ -1,12 +1,13 @@
 //! cut_linear at arbitrary turns, checked independently of its slice SAT: for turned members and turned block and
 //! wedge keep-outs from a fixed seed, a thin slice of the member just outside each removed interval's end is apart
-//! from the keep-out (GJK distance above 0) and one just inside meets it (distance 0).
+//! from the keep-out (GJK distance above 0) and one just inside meets it (distance 0); and `cut_linear_prepared` on the
+//! keep-out prepared gives `cut_linear`'s result exactly.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use geom::cut::cut_linear;
+use geom::cut::{cut_linear, cut_linear_prepared};
 use geom::gjk::distance;
 use geom::solid::{Block, Wedge};
-use geom::{Frame, RowAngles, Solid, Vec3};
+use geom::{Frame, Prepared, RowAngles, Solid, Vec3};
 
 const LCG_MUL: u64 = 6_364_136_223_846_793_005;
 const LCG_ADD: u64 = 1_442_695_040_888_963_407;
@@ -64,6 +65,8 @@ fn removed_interval_ends_are_where_the_slice_meets_the_keep_out() {
             Solid::Wedge(Wedge::new(frame, size).unwrap())
         };
         let cut = cut_linear(&member, std::slice::from_ref(&keep), 0.0, 0.0).unwrap();
+        let prepared = Prepared::new(&keep).unwrap();
+        assert_eq!(cut_linear_prepared(&member, &[&prepared], 0.0, 0.0).unwrap(), cut);
         let mut whole = 0.0;
         for p in cut.kept.iter().chain(&cut.dropped) {
             whole += p.to - p.from;

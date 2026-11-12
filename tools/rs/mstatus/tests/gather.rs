@@ -208,6 +208,23 @@ fn one_screen_from_a_temp_repo() {
     for message in ["one", "two"] {
         git(&feature, &["commit", "-q", "--allow-empty", "-m", message]);
     }
+    let progress = dir.join("progress-wt");
+    git(
+        &repo,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "--orphan",
+            "-b",
+            "progress",
+            &progress.to_string_lossy(),
+        ],
+    );
+    git(
+        &progress,
+        &["commit", "-q", "--allow-empty", "-m", "progress: 1 events, b4"],
+    );
     git(&repo, &["commit", "-q", "--allow-empty", "-m", "main moves"]);
     git(&repo, &["update-ref", "refs/remotes/origin/main", "HEAD"]);
 
@@ -223,7 +240,11 @@ fn one_screen_from_a_temp_repo() {
     let now = unix_now().unwrap();
     let screen = gather::gather(&sources, now, 24);
     let branches = screen.branches.unwrap();
-    assert_eq!(branches.rows.len(), 1, "main and the landed branch are on origin/main");
+    assert_eq!(
+        branches.rows.len(),
+        1,
+        "main and the landed branch are on origin/main, and progress is never listed"
+    );
     let row = &branches.rows[0];
     assert_eq!((row.name.as_str(), row.counts.clone()), ("feature", Ok((2, 1))));
     let worktree = Path::new(row.worktree.as_deref().unwrap()).canonicalize().unwrap();

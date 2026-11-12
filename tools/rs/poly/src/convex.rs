@@ -2,6 +2,7 @@
 //! clipping (Sutherland-Hodgman), the hull of points, and the distance between two convex polygons.
 
 use geom::Vec2;
+use geom::pymath::hypot;
 
 use crate::eps::{AREA_EPS, CONVEX_EPS, EDGE_EPS, MIN_POLYGON_SIDES};
 use crate::error::{PolyError, Result, finite_points};
@@ -225,7 +226,7 @@ pub fn plan_distance(a: &[Vec2], b: &[Vec2]) -> f64 {
 #[must_use]
 pub fn prism_distance(a: (&[Vec2], f64, f64), b: (&[Vec2], f64, f64)) -> f64 {
     let dz = 0.0_f64.max(a.1 - b.2).max(b.1 - a.2);
-    plan_distance(a.0, b.0).hypot(dz)
+    hypot(plan_distance(a.0, b.0), dz)
 }
 
 /// Whether the polygon, either winding, is convex within [`CONVEX_EPS`] (made counter-clockwise, then [`is_convex`]).

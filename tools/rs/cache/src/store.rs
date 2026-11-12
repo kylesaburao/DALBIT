@@ -4,7 +4,9 @@
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::SystemTime;
 
 use crate::entry::{self, HEADER_BYTES};
 use crate::error::{CacheError, CacheWarning};
@@ -122,8 +124,13 @@ impl Cache {
             return Err(CacheError::io("rename", temp_path, error));
         }
         sync_dir(&self.dir)?;
+        // Another process (a second worktree, a parallel job) may have written this item at another fingerprint
+        // since the listing: its entry is newer than this one and stays; only entries older than this write go.
+        let written = modified(&target);
         for (path, _) in earlier {
-            remove_if_present(&path)?;
+            if is_older(&path, written) {
+                remove_if_present(&path)?;
+            }
         }
         Ok(replaced)
     }
@@ -138,7 +145,11 @@ impl Cache {
 
     /// Every entry file of the encoded item, with its fingerprint, sorted by path.
     fn entries_of(&self, encoded: &str) -> Result<Vec<(PathBuf, Fingerprint)>, CacheError> {
-        let listing = fs::read_dir(&self.dir).map_err(|e| CacheError::io("list", &self.dir, e))?;
+        let listing = match fs::read_dir(&self.dir) {
+            Ok(listing) => listing,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) => return Err(CacheError::io("list", &self.dir, error)),
+        };
         let mut entries = Vec::new();
         for dir_entry in listing {
             let dir_entry = dir_entry.map_err(|e| CacheError::io("list", &self.dir, e))?;
@@ -220,6 +231,18 @@ fn sync_dir(dir: &Path) -> Result<(), CacheError> {
         .map_err(|e| CacheError::io("sync", dir, e))
 }
 
+/// When the file at `path` was last written, `None` when that can't be read.
+fn modified(path: &Path) -> Option<SystemTime> {
+    fs::metadata(path).and_then(|m| m.modified()).ok()
+}
+
+/// Whether the entry at `path` was written strictly before `written` (this write's entry). An entry whose time can't
+/// be read, or this write's own unknown time, counts as not older, so it is kept: a kept stale entry is never read
+/// (reads need its exact fingerprint), while a deleted newer one would be lost.
+fn is_older(path: &Path, written: Option<SystemTime>) -> bool {
+    matches!((modified(path), written), (Some(entry), Some(written)) if entry < written)
+}
+
 /// Deletes `path`; already gone is fine.
 fn remove_if_present(path: &Path) -> Result<(), CacheError> {
     match fs::remove_file(path) {
@@ -233,5 +256,52 @@ fn remove_if_present(path: &Path) -> Result<(), CacheError> {
 fn discard_temp(path: &Path) {
     if let Err(error) = fs::remove_file(path) {
         let _ = writeln!(io::stderr(), "cache: temp file {} not deleted: {error}", path.display());
+    }
+}
+
+// The one shared cache (docs/ops/rules.md "Computed-result cache", "One place, shared"): `cache/` at the main
+// checkout's root, found from any worktree or folder of the repo as the parent of `git rev-parse --git-common-dir`.
+
+/// The git command whose answer is the main checkout's `.git` folder, from any linked worktree.
+const COMMON_DIR_ARGS: [&str; 2] = ["rev-parse", "--git-common-dir"];
+/// The program.
+const GIT: &str = "git";
+
+/// The main checkout's root for the repo that holds `start` (a folder): the parent of git's common folder, with
+/// links resolved. Every worktree of one repo gets the same root.
+pub fn shared_root(start: &Path) -> Result<PathBuf, CacheError> {
+    let no_repo = |why: String| CacheError::NoRepo {
+        start: start.to_owned(),
+        why,
+    };
+    let output = Command::new(GIT)
+        .args(COMMON_DIR_ARGS)
+        .current_dir(start)
+        .output()
+        .map_err(|e| no_repo(format!("{GIT} didn't start: {e}")))?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(no_repo(format!(
+            "{GIT} {} failed: {}",
+            COMMON_DIR_ARGS.join(" "),
+            stderr.trim()
+        )));
+    }
+    let text = String::from_utf8(output.stdout).map_err(|_| no_repo("git's answer is not UTF-8".to_owned()))?;
+    // git answers relative to `start` (`.git` in the main checkout) or absolute (from a linked worktree).
+    let common = start.join(text.trim_end_matches(['\n', '\r']));
+    let common = common
+        .canonicalize()
+        .map_err(|e| CacheError::io("resolve", &common, e))?;
+    common
+        .parent()
+        .map(Path::to_owned)
+        .ok_or_else(|| no_repo(format!("{} has no parent folder", common.display())))
+}
+
+impl Cache {
+    /// The shared cache of `tool`: [`Cache::open`] at [`shared_root`] of `start`.
+    pub fn open_shared(start: &Path, tool: &str) -> Result<Self, CacheError> {
+        Self::open(&shared_root(start)?, tool)
     }
 }

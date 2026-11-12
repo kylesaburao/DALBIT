@@ -9,11 +9,21 @@
 --   binRange(windowStartSeconds)          -- (lo, hi): the first and last bin the window touches (bin k spans k x barSeconds on)
 --   enterRange(oldLo, oldHi, lo, hi)      -- (from, to): the bins to draw when the window moves from the old range to the new one
 --                                            (only the entering ones when it moved forward, all when it jumped or moved back)
---   profile(track, duration)              -- Profile: per 0.25 s bin the rms and the bass, mid and high shares, made once per track
---   binStack(profile, bin)                -- (low, mid, high): the three band heights of one bar as shares of the lane, bottom up,
---                                            summing to the rms (all 0 outside the track)
+--   poolSlot(index, size)                 -- the pool slot (1..size) a mark index draws into, the same while it stays in the window
+--   markChanges(oldFirst, oldLast, first, last, size)
+--                                         -- (hide, draw): when a mark range moves, the pool slots to hide (marks that left, unless
+--                                            an entering mark takes the slot) and the mark indices to draw (the entering ones);
+--                                            marks that stay are untouched, so no mark is hidden and shown again
+--   profile(track, duration)              -- Profile: per 0.25 s bin the rms and the bass, mid and high shares, and the track's
+--                                            peak rms, made once per track
+--   binLayers(profile, bin)               -- (low, mid, high): one bar's three band layers as shares of the lane's height, each
+--                                            centred on the lane and drawn LOW first, HIGH on top (the Main board's 3-band bar):
+--                                            LOW is the bar's whole height, the rms over the track's peak, so the loudest bin
+--                                            fills the lane; MID is the MID and HIGH shares of it, HIGH the HIGH share; all 0
+--                                            outside the track or on a silent one
 --   blendRgb(low, mid, high, colors)      -- (r, g, b): the colour of a bar with those band shares, a weighted mean of the colours
---   overview(profile, bars, colors)       -- Overview: bars heights and colours, each the mean of its stretch of bins
+--   overview(profile, bars, colors)       -- Overview: bars heights and colours, each the mean of its stretch of bins, the
+--                                            height over the track's peak rms as the lane's are
 --   playedBars(pos, duration, bars)       -- how many overview bars the playhead has passed (they are dimmed)
 --   markRange(times, from, to)            -- (first, last): the indices of the ascending times inside [from, to], first > last
 --                                            when none (beat ticks and phrase marks)
@@ -33,6 +43,7 @@ export type Rgb = MixConfig.Rgb
 export type Colors = { Low: Rgb, Mid: Rgb, High: Rgb }
 export type Profile = {
 	count: number,
+	peak: number, -- the loudest bin's rms, 0 for a silent track
 	rms: { number },
 	low: { number },
 	mid: { number },
@@ -86,14 +97,43 @@ function MixWaveRules.enterRange(oldLo: number?, oldHi: number?, lo: number, hi:
 	return math.max(lo, oldHi + 1), hi
 end
 
+function MixWaveRules.poolSlot(index: number, size: number): number
+	return index % size + 1
+end
+
+function MixWaveRules.markChanges(
+	oldFirst: number,
+	oldLast: number,
+	first: number,
+	last: number,
+	size: number
+): ({ number }, { number })
+	local draw, taken = {}, {}
+	for index = first, last do
+		if index < oldFirst or index > oldLast then
+			table.insert(draw, index)
+			taken[MixWaveRules.poolSlot(index, size)] = true
+		end
+	end
+	local hide = {}
+	for index = oldFirst, oldLast do
+		local slot = MixWaveRules.poolSlot(index, size)
+		if (index < first or index > last) and not taken[slot] then
+			table.insert(hide, slot)
+		end
+	end
+	return hide, draw
+end
+
 function MixWaveRules.profile(track: MixBeat.Track, duration: number): Profile
 	local seconds = MixWaveRules.barSeconds()
 	local count = math.max(math.ceil(duration / seconds), 0)
-	local profile: Profile = { count = count, rms = {}, low = {}, mid = {}, high = {} }
+	local profile: Profile = { count = count, peak = 0, rms = {}, low = {}, mid = {}, high = {} }
 	for index = 1, count do
 		local curves = MixBeat.curvesAt(track, (index - 0.5) * seconds)
 		local total = curves.bass + curves.mid + curves.high
 		profile.rms[index] = math.clamp(curves.rms, 0, 1)
+		profile.peak = math.max(profile.peak, profile.rms[index])
 		profile.low[index] = if total > 0 then curves.bass / total else 0
 		profile.mid[index] = if total > 0 then curves.mid / total else 0
 		profile.high[index] = if total > 0 then curves.high / total else 0
@@ -101,13 +141,22 @@ function MixWaveRules.profile(track: MixBeat.Track, duration: number): Profile
 	return profile
 end
 
-function MixWaveRules.binStack(profile: Profile, bin: number): (number, number, number)
+-- A bin's rms as a share of the lane: over the track's peak, so the loudest bin fills it.
+local function normalised(profile: Profile, rms: number): number
+	if profile.peak <= 0 then
+		return 0
+	end
+	return rms / profile.peak
+end
+
+function MixWaveRules.binLayers(profile: Profile, bin: number): (number, number, number)
 	local index = bin + 1
 	if bin < 0 or index > profile.count then
 		return 0, 0, 0
 	end
-	local height = profile.rms[index]
-	return height * profile.low[index], height * profile.mid[index], height * profile.high[index]
+	local height = normalised(profile, profile.rms[index])
+	local high = height * profile.high[index]
+	return height, high + height * profile.mid[index], high
 end
 
 function MixWaveRules.blendRgb(low: number, mid: number, high: number, colors: Colors): (number, number, number)
@@ -135,7 +184,7 @@ function MixWaveRules.overview(profile: Profile, bars: number, colors: Colors): 
 			high += height * profile.high[index]
 			n += 1
 		end
-		out.height[bar] = if n > 0 then rms / n else 0
+		out.height[bar] = if n > 0 then normalised(profile, rms / n) else 0
 		out.r[bar], out.g[bar], out.b[bar] = MixWaveRules.blendRgb(low, mid, high, colors)
 	end
 	return out

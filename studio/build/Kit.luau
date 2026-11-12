@@ -1352,8 +1352,8 @@ Kit.Atmosphere.Keys = {
 			ColorShift_Bottom = rgb(0, 0, 0),
 			EnvironmentDiffuseScale = 1,
 		},
-		Atmosphere = { Density = 0.35, Offset = 0.2, Color = rgb(250, 180, 120), Decay = rgb(230, 140, 80),
-			Glare = 0.6, Haze = 2.6 },
+		Atmosphere = { Density = 0.35, Offset = 0.2, Color = rgb(200, 210, 222), Decay = rgb(232, 200, 168),
+			Glare = 0.6, Haze = 1.0 }, -- clear air, a light warm tint near the sun only (the user: no smog)
 		SunRaysEffect = { Intensity = 0.05 },
 		Sky = { StarCount = 0, SunAngularSize = 21 }, -- the frozen sun disc (README section 9, lighting-sound-notes)
 	},
@@ -1373,10 +1373,10 @@ Kit.Atmosphere.Keys = {
 		Atmosphere = {
 			Density = 0.36,                          -- the haze thickens a little as the air cools
 			Offset = 0.2,                            -- the horizon line holds
-			Color = rgb(250, 168, 112),              -- the warm haze (LS4) reddens: the last of the sun
-			Decay = rgb(230, 116, 64),               -- the glow round the sun goes redder
+			Color = rgb(204, 208, 218),              -- clear pale blue-grey air (the user: no smog)
+			Decay = rgb(236, 184, 144),              -- a light warm tint round the setting sun
 			Glare = 0.9,                             -- widens that glow; Decay only shows with Glare above 0
-			Haze = 2.6,                              -- the ring's fade tiers hold
+			Haze = 1.0,                              -- thin near haze; Density keeps the far towers' fade
 		},
 		SunRaysEffect = { Intensity = 0.10 },        -- the rays reach through the gap
 		Sky = { StarCount = 0 },                     -- still too light for stars; its SunAngularSize is Golden's (below)
@@ -1398,7 +1398,7 @@ Kit.Atmosphere.Keys = {
 			Color = rgb(112, 124, 164),              -- the haze turns blue
 			Decay = rgb(190, 110, 80),               -- a warm residue on the west horizon
 			Glare = 0.3,                             -- still lets that residue show
-			Haze = 2.0,                              -- clearer, so the coming city lights carry further
+			Haze = 0.8,                              -- clear, so the coming city lights carry further
 		},
 		SunRaysEffect = { Intensity = 0 },           -- no sun
 		-- the stars ramp in after Blue (the user); the sun's disc, drawn below the horizon, has shrunk to nothing
@@ -1422,7 +1422,7 @@ Kit.Atmosphere.Keys = {
 			Color = rgb(56, 62, 88),                 -- the haze at night
 			Decay = rgb(110, 76, 58),                -- the city's warmth in the haze
 			Glare = 0,                               -- nothing left to glare
-			Haze = 1.6,                              -- clearer night air: lit floors read out to the ghost tier
+			Haze = 0.7,                              -- clear night air: lit floors read out to the ghost tier
 		},
 		SunRaysEffect = { Intensity = 0 },           -- no sun
 		Sky = { StarCount = 2000, SunAngularSize = 0 }, -- a field of stars above the haze (DECISIONS 5d-24)
@@ -1455,7 +1455,7 @@ do
 			Color = rgb(116, 126, 168),              -- Blue's haze, a little cooler
 			Decay = rgb(200, 130, 140),              -- a pink residue on the east horizon, where the sun will rise
 			Glare = 0.3,                             -- lets that residue show, as Blue's
-			Haze = 2.0,                              -- as Blue
+			Haze = 0.8,                              -- as Blue
 		},
 		SunRaysEffect = { Intensity = 0 },           -- no sun
 		Sky = { StarCount = 0, SunAngularSize = 0 }, -- the stars gone; the sun's disc still hidden below the horizon
@@ -1478,14 +1478,12 @@ do
 			EnvironmentDiffuseScale = 0.95,          -- as Sunset
 		},
 		Atmosphere = {
-			Density = 0.36,                          -- as Sunset: at Sunset's Density and Haze its colours read
-			                                         -- warm, so the colours, not the haze, set the look
+			Density = 0.36,                          -- as Sunset
 			Offset = 0.2,                            -- as Sunset
-			Color = rgb(250, 128, 148),              -- a rose haze: about Sunset's saturation, pink for its orange
-			Decay = rgb(255, 200, 90),               -- the gold glow round the rising sun: about Sunset's
-			                                         -- saturation, gold for its red
+			Color = rgb(210, 206, 220),              -- clear air with a faint rose cast (the user: no smog)
+			Decay = rgb(240, 212, 172),              -- a light gold tint round the rising sun
 			Glare = 0.9,                             -- as Sunset: widens that glow
-			Haze = 2.6,                              -- as Sunset
+			Haze = 1.0,                              -- as Sunset
 		},
 		SunRaysEffect = { Intensity = 0.10 },        -- as Sunset: rays at the horizon
 		Sky = { StarCount = 0, SunAngularSize = K.Golden.Sky.SunAngularSize }, -- the disc back at its frozen size
@@ -1504,10 +1502,10 @@ do
 		Atmosphere = {
 			Density = 0.30,                          -- a thinner haze (the user)
 			Offset = K.Golden.Atmosphere.Offset,     -- the horizon line holds: Golden's
-			Color = rgb(200, 196, 190),              -- a pale warm grey (the user)
-			Decay = rgb(214, 208, 198),              -- pale too, so nothing colours the haze round the sun
+			Color = rgb(200, 212, 226),              -- clear pale blue-grey air (the user: no smog)
+			Decay = rgb(210, 218, 228),              -- pale too, so nothing colours the haze round the sun
 			Glare = 0,                               -- no glow round the high sun (the user)
-			Haze = 1.2,                              -- clear midday air (the user)
+			Haze = 0.5,                              -- clear midday air (the user)
 		},
 		SunRaysEffect = { Intensity = 0 },           -- off at noon (the user)
 		Sky = { StarCount = 0, SunAngularSize = K.Golden.Sky.SunAngularSize }, -- the frozen disc
@@ -14759,6 +14757,19 @@ Kit.Food.Tray = {
 	Trays = 2,
 	Gap = Kit.Food.Models.StonePlate.Gap,
 }
+-- The hall DJ panel's DECKS disc (ReplicatedStorage.DalbitPlayer.MixPanel) stands among the right-edge discs (EdgeSlot),
+-- over PHOTO, present only while its LocalPlayer attribute EdgeDecksAttribute is true: the panel's client holds it true
+-- while the player owns a hall deck and the panel's layout draws no DECKS disc of its own. While the panel shows, its
+-- client publishes the panel's box under EdgeDecks (EdgeBox.name with EdgeBoxAttribute), and the tools' hotbar hides
+-- while that box is there (ReplicatedStorage.DalbitFood.Hotbar)
+Kit.Display.EdgeDecks = "Decks"
+Kit.Display.EdgeDecksAttribute = "DecksShown"
+Kit.Display.EdgeButtons = Kit.Display.EdgeButtons .. "," .. Kit.Display.EdgeDecks
+Kit.Display.EdgePresence = Kit.Display.EdgePresence
+	.. ","
+	.. Kit.Display.EdgeDecks
+	.. "="
+	.. Kit.Display.EdgeDecksAttribute
 -- the away timer's screen copy stands among the right-edge discs (EdgeSlot), the last one up the column, present only
 -- while its LocalPlayer attribute is true (Kit.Food.Place.EdgeShownAttribute)
 Kit.Display.EdgeButtons = Kit.Display.EdgeButtons .. "," .. Kit.Food.Place.EdgeName

@@ -1,5 +1,5 @@
-"""The stadium roof deck's layout (b1's section `Roof`): every lobe's runs laid, lifted off the lattice and the members'
-rows, and holed round the kit towers' fins. Pure but for reading the lattice and building the members' rows on a
+"""The stadium roof deck's layout (b1's section `Roof`): every lobe's runs laid and lifted off the lattice and the
+members' rows. Pure but for reading the lattice and building the members' rows on a
 scratch writer; no ctx. seoul_roof_deck's docstring is the deck's design and its contract.
 The suite: python3 studio/context/tests/seoul_roof_deck_test.py
 
@@ -19,15 +19,14 @@ from typing import Any, Optional, Sequence
 
 import seoul_memo
 import seoul_roof_deck_joints as joints_of   # the board joints under the joints gate
-import seoul_roof_fin_holes as fin_holes
 import seoul_roof_geom as geom
 import seoul_roof_lattice as lattice
 import seoul_roof_ribs as ribs
 import seoul_rows as rows
 import seoul_stadium_checks as sc
 from seoul_roof_deck_base import (
-    DECK_MEMO, LIFT_ROUNDS, LIFT_STEP, MEMBER_MODULES, N_BOARDS, N_BOXES, N_DROPPED, N_EMPTY, N_FIN, N_MISFIT, N_RUNS,
-    N_SPLIT, N_WEDGES, OWNER_STRIDE, WARN, Board, Deck, Vec, _cross, _dot, _mul, _sub, _unit, sizes,
+    DECK_MEMO, LIFT_ROUNDS, LIFT_STEP, MEMBER_MODULES, N_BOARDS, N_BOXES, N_DROPPED, N_EMPTY, N_MISFIT, N_RUNS,
+    N_SPLIT, N_WEDGES, OWNER_STRIDE, Board, Deck, Vec, _cross, _dot, _mul, _sub, _unit, sizes,
 )
 from seoul_roof_deck_cover import bays, cover
 from seoul_roof_deck_run import CutRun, _run
@@ -56,21 +55,7 @@ def _deck(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]], c
         if not (joints_of.even(_runs(d), lifts, LIFT_STEP) or met):
             break
         d = _lay_deck(shell, dims, spines, lifts, held)
-    return _holed(shell, dims, d)
-
-
-def _holed(shell: geom.Shell, dims: Any, d: Deck) -> Deck:
-    """The deck less its parts entering a kit tower's fin (seoul_roof_fin_holes), each board keeping the rest."""
-    holes = fin_holes.of(shell, dims.TOWER_SAMPLES)
-    kept, cut = fin_holes.cut(holes, d.parts, lambda p: rows.corners(ribs.part_row(p)))
-    if len(cut) == 0:
-        return d
-    print("%s %s" % (WARN, fin_holes.warn_line("seoul_roof_deck", cut)))
-    keep = {id(p) for p in kept}
-    boards = [b._replace(parts=[p for p in b.parts if id(p) in keep]) for b in d.boards]
-    counts = dict(d.counts)
-    counts[N_FIN] = len(cut)
-    return d._replace(parts=kept, boards=[b for b in boards if len(b.parts) > 0], counts=counts, fin_cut=tuple(cut))
+    return d
 
 
 def _runs(d: Deck) -> list[list[str]]:

@@ -465,3 +465,27 @@ show the three stone towers round the drum from the arrival, from above and NEED
 
 What merged (shas), the part counts, the checks, the captures (paths, said in words), and what's open. Never ask the
 user anything directly.
+
+## NEEDLE through the stadium roof (the user, 2026-11-11)
+
+"your builders thought it was acceptable for NEEDLE tower to rip through the stadium roof and collide into the lighting
+rings. That monolithic block should not break through the roof" (a Play capture from the bowl: a NEEDLE mass inside the
+roof, against the rig's light rings). A blocking failure: no tower part enters the stadium's roof, bowl or rig volume.
+The user, on it: "It looks like it was intentional by your builders, because the stadium roof intentionally stops
+before the concrete mass." It was: the roof was cut around the tower so the tower could pass through. That design is
+withdrawn: **no tower mass enters the stadium**; each tower stops at the stadium's outer envelope (the roof's outer skin,
+the drum wall and the rig's clearance), and the roof closes over the bowl with no tower hole. The same holds for GUST's and
+SKY GATE's pilasters where they meet the stadium. Owner b3 (NEEDLE); the fix rides towerfix2's regeneration and Towers turn; the Rust Towers reserve the stadium and rig
+as keep-outs (b5), and a blocking tower-into-stadium check covers it.
+- **How (the user, "Lower the rig columns"; b3's report scratchpad/b3/needle-roof.md):** NEEDLE's drum-side fin
+  (house.skyscrapers.fin.001, 106 inside the drum line, up to 80.6 under the roof skin, into light ring
+  outer_annulus.002) housed portal columns 001 and 002, whose tops (122.5) rise about 14 over the roof skin; GUST's 005
+  and 006 and SKY GATE's 004 (and collecting beam 002) likewise. The rig's portal columns and that beam are lowered to stop
+  under the roof's underside less FIXTURE_CLEAR (envelopes topping at 79.058 and shafts at 78.258 under the lowest
+  shell-free underside; column 003 to the return's skin top at 106.725, with no cap), following the saved movement-data update procedure (show
+  data regenerated); every tower element then stops at the stadium's outer envelope and the roof closes over the bowl
+  (its fin holes and curb go; the dropped rib, deck and skin rows return). The director's call: above the roof the fin
+  stands on the skin with a sloped foot following the roof. The new blocking check towers.clear-stadium-envelope (b3's
+  spec) guards it; the roof seat's bearer and shoe and the terrace-band collar eaves are exempt as named roof-seat
+  classes, and the drum passage (the lobby joint's neck and its glass) is left out of the volume line while it stands
+  under the drum's top (brief 64 item 21).

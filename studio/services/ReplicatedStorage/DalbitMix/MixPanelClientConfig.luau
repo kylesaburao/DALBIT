@@ -4,7 +4,8 @@
 -- and colours are Kit.Display's.
 --   Input   DoubleClickSeconds, StickDeadzone, JogMinDegrees, CueEpsilonSeconds
 --   Format  string.format patterns for the readouts (Tempo, Bpm)
---   Look    KnobSweepDegrees, FlashSeconds, TrackUnits, HandleUnits, MarkUnits (multiples of Kit.Display.Unit)
+--   Look    KnobSweepDegrees, FlashSeconds, HandleUnits, HandleRadiusUnits, MarkUnits, LaneRadiusUnits (multiples of
+--           Kit.Display.Unit); a fader's rail is Kit.Display.RailHeight thick
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixPanelClientConfig. Tested by tests/mix_panel_input.luau.
 return table.freeze({
 	Input = table.freeze({
@@ -20,8 +21,9 @@ return table.freeze({
 	Look = table.freeze({
 		KnobSweepDegrees = 270, -- a knob's mark sweeps this far, centred at the top
 		FlashSeconds = 0.6, -- the BPM readout's flash after a refused SYNC
-		TrackUnits = 1, -- a fader's rail thickness
-		HandleUnits = 4, -- a fader handle's thickness
+		HandleUnits = 4, -- a fader handle's thickness (the Main board's 16 px cap)
+		HandleRadiusUnits = 1, -- a fader handle's corners: a cap, not a pill (the Main board's 4 px)
 		MarkUnits = 1, -- a knob mark's width
+		LaneRadiusUnits = 2, -- a waveform lane's and the phase meter's corners (the Main board's 8 px)
 	}),
 })

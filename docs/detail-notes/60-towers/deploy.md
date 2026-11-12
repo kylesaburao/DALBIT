@@ -197,6 +197,16 @@ The backups stay until this passes. A FAIL goes back to the section that owns it
   into skin plate 39622, deepest 0.200; roof clear of the towers at the slot 1.977 (at least 2, 9 pairs); at the seats
   0.0738 deep (102 touching, 2 past); outside GUST and SKY GATE off the seats 1.957 (the slot 2); interpenetration 74
   pairs past brief 46's figures (deck x skin 251, skin x skin 67, ribs x skin 4, edges x skin 3), deepest 0.200.
+- **NEEDLE through the roof, towerfix2's warnings (the user, "Ship now, all warn"; b3-needle-roof-final; each a Rust
+  target for b5):**
+  - roof outside Needle -0.000 at the seat (the spine bears on the shaft face), an exact-match roof_accepted entry;
+  - the Towers clearance hairlines seoul_plan prints: slot 0.020 (29 pairs), seats 0.0738 (2 past), kit fin on skin
+    0.087 (19 past);
+  - NEEDLE's two tie plates (z 75.5 to 81.54) stand 0.48 over the fin stub's top (81.058): forks_land's NeedleGust and
+    SkyGateNeedle lines, exact-match accepted entries in its test; the Rust Stadium's forks (ST7) seat them;
+  - rig beam 002's open span runs 1.267 to 1.997 off SKY GATE's skin (slot.483/484, z 67 to 79.8) against BEAM_GAP 2,
+    with no intersection: towers.clear-stadium-envelope's rig line, an exact-match accepted entry; the Rust Stadium
+    reserves the beam.
 - **Roof, deck/ribs (b3):** rib 1.0.020's fill stands 0.1045 over S against RIB_RISE 0.005. Fix it at its source in the
   ribs' fill placement, so it stays within RIB_RISE. Then remove CLEAR_ROUNDS and the clear pass from seoul_roof_deck
   (2562ea77), which the Construction architecture rule forbids as a fix-up loop.

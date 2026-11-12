@@ -18,6 +18,10 @@
 --                                                  not 1, else 1) and volume (channel fader x makeupGain x level)
 --   MixAudioRules.loadFailed(startedAt, known, now), MixAudioRules.loadStatus(startedAt, failedAt, ready, now)  -- a set track that did not become ready; the
 --                                                  MixNames.LoadStatus word the panel shows (Failed for Load.FailedSeconds), nil when none
+--   MixAudioRules.routeIntact(samePlayer, alive) -- whether the crossfaders' output wires still stand: the hall player is the one
+--                                                  they were wired for and the outputs (alive: one flag per output, still
+--                                                  parented) are non-empty and all alive. No outputs is never intact, so the
+--                                                  runtime asks again until the hall player's wires replicate.
 --   MixAudioRules.Action, MixAudioRules.Names   -- the decision names; the instance, attribute and tag names the runtime uses
 -- Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_audio_rules.luau.
 local DeckMath = require("./DeckMath")
@@ -152,6 +156,18 @@ function MixAudioRules.playback(target: DeckTarget, decision: Decision, level: n
 	local pitch = if lock.Enabled and rate ~= 1 then DeckMath.keyLockPitch(rate) else 1
 	local makeup = if lock.Enabled and target.speed ~= 1 then 10 ^ (lock.MakeupDb / DB_PER_BEL) else 1
 	return { rate = rate, pitch = pitch, makeupGain = makeup, volume = target.fader * makeup * level }
+end
+
+function MixAudioRules.routeIntact(samePlayer: boolean, alive: { boolean }): boolean
+	if not samePlayer or #alive == 0 then
+		return false
+	end
+	for _, isAlive in alive do
+		if not isAlive then
+			return false
+		end
+	end
+	return true
 end
 
 return table.freeze(MixAudioRules)

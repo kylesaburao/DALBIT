@@ -7,11 +7,13 @@
 -- gear (Kit.Food.Tools.GearAttribute: glowsticks, and a role kit's work tools in the WORK tone), one slot each, a new
 -- one in the first free slot from the left (HotbarRules.sync, on a deferred resync so a Tool moving between the Backpack and the hand keeps its slot).
 -- Roblox's own backpack is off (StarterGui:SetCoreGuiEnabled(Backpack, false), again whenever photo mode ends, since
--- photo mode puts back the core UI it found). The bar shows while anything is carried and not in photo mode
--- (Kit.PhotoMode.Attribute on the LocalPlayer); its frame hides, so photo mode's own hold on the ScreenGui is untouched.
+-- photo mode puts back the core UI it found). The bar shows while anything is carried, not in photo mode
+-- (Kit.PhotoMode.Attribute on the LocalPlayer) and not while the hall DJ panel shows (its published box, EdgeBox under
+-- Kit.Display.EdgeDecks, is there: the panel fills the screen's lower part); its frame hides, so photo mode's own hold on
+-- the ScreenGui is untouched.
 --   Equipping: the keys 1 to 0, a click or tap on a slot (the same slot again puts it away), the gamepad's D-pad steps
 -- and B puts away (HotbarRules.action, press, step), all through Humanoid:EquipTool and UnequipTools; a key typed into
--- a text box, or any key in photo mode, is ignored. The gamepad's trigger (a bite or sip) is ToolIntent's, not the
+-- a text box, or any key in photo mode or while the hall DJ panel shows, is ignored. The gamepad's trigger (a bite or sip) is ToolIntent's, not the
 -- bar's; the mouse wheel is no action. Dragging a slot onto another swaps them (not on a touch screen while the bar
 -- scrolls: a drag there scrolls).
 --   Drawing: HotbarRing.ring per slot, lit when equipped; the key numbers on the keyboard only; the model (HotbarModel:
@@ -176,6 +178,8 @@ local layout: HotbarRules.Layout? = nil
 local scale = 1
 local device: string = HotbarRules.DEVICE.Keyboard
 local photo = player:GetAttribute(Kit.PhotoMode.Attribute) == true
+local under = false -- the hall DJ panel shows (its box is published): the bar hides and takes no keys
+local DECKS_BOX = EdgeBox.name(D.EdgeBoxAttribute, D.EdgeDecks)
 local fullShown = 0 -- counts HANDS FULL showings; a hide only ends the latest
 local pressing: { tool: Tool, kind: Enum.UserInputType }? = nil
 
@@ -298,6 +302,7 @@ local function place()
 	if size.X <= 0 or size.Y <= 0 then
 		return
 	end
+	under = EdgeBox.read(player, DECKS_BOX, gui.AbsolutePosition) ~= nil
 	scale = SettingsRules.scale(size.Y, D)
 	uiScale.Scale = scale
 	root.Size = UDim2.fromOffset(size.X / scale, size.Y / scale)
@@ -318,7 +323,7 @@ local function place()
 		end
 	end
 	fullPill.root.Position = UDim2.fromOffset(l.x + l.width / 2, l.y - V.Gap)
-	root.Visible = HotbarRules.visible(HotbarRules.count(slots), photo)
+	root.Visible = HotbarRules.visible(HotbarRules.count(slots), photo, under)
 	names()
 end
 
@@ -602,8 +607,8 @@ local function onInput(input: InputObject, processed: boolean)
 		device = kind
 		drawAll()
 	end
-	if processed or photo then
-		return -- typed into a box, or photo mode has the keys
+	if processed or photo or under then
+		return -- typed into a box, or photo mode or the hall DJ panel has the keys
 	end
 	local action = HotbarRules.action(V, input.KeyCode.Name)
 	if action ~= nil then

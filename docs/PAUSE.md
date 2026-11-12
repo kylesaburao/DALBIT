@@ -79,7 +79,7 @@ their current call (the dashboard agent included), then leave them idle.
 4. While paused, incoming messages are recorded, not acted on.
 5. **Shut Rojo down** (the user, 2026-11-04: "You need to shutdown rojo during closing up. Document this rule."): once every builder has replied and the handoff is pushed, stop every `rojo serve`
    (MOONLIGHT's and each test place's) and the main auto-pull with `tools/director/places.sh stop`, which ends by
-   checking that no `rojo serve` is left. They run detached and outlive the session. Record it in the handoff; the next director starts
+   checking that no `rojo serve` is left; `places.sh stop` also flushes the check-in log and stops the dashboard. They run detached and outlive the session. Record it in the handoff; the next director starts
    them again (`docs/ops/rojo.md`).
 
 ### Complete when

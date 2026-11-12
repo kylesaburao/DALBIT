@@ -12,6 +12,9 @@ tools move by "Full rewrite per tool"; the owner is "New builder b4" (no test pl
 2. **Existing tools are rewritten whole, one tool at a time** (no Python and Rust mixed in one tool, no PyO3). The Python
    tool stays the one everyone runs until the Rust tool reaches parity; then one switch commit moves every call site
    (docs, land.sh, hooks, which_suites, briefs' commands) to the Rust binary and deletes the Python tool and its tests.
+   A Rust tool never reads the Python's files at run time (b5, 2026-11-11): a ported constant is a Rust named const with
+   the Python name and a `file:line` comment, covered by the crate's code hash; a dev-only drift test reads the Python
+   and fails until the port follows a Python change, and is deleted with the Python at the switch.
 3. **Parity** (every tool but seoul, which order item 3 covers) means the same inputs give byte-identical outputs at the same sha: every generated page, and every
    PASS, FAIL and WARN line with its numbers. A parity run compares both on main's head; the tool's tests are ported.
 4. **Quality:** `rust-toolchain.toml` pins the installed toolchain (1.99.1); `cargo fmt --check`, `cargo clippy
@@ -19,9 +22,13 @@ tools move by "Full rewrite per tool"; the owner is "New builder b4" (no test pl
    tests; named constants carrying the Python names (no magic values); small modules. `tools/rs/README.md` lists each
    crate, its binary and what it replaces.
 5. **The machine:** while the director has announced a delivery regeneration (`docs/BUILDER.md` "Heavy runs" item 3),
-   b4 builds with `CARGO_BUILD_JOBS=2` and starts no Python seoul_plan run. A Python seoul_plan parity run is a heavy
-   run: one at a time, on a sha, never beside a delivery regeneration, and the director is told before it starts.
+   b4 and b5 build with `CARGO_BUILD_JOBS=2` and start no Python seoul_plan run. Brief 62 is top priority: b4 and b5 run
+   as many parallel helpers as the machine pool allows. A tool's parity batch (b4) runs without asking the director
+   first; a Python seoul_plan run (b5's acceptance diff) is announced to the director before it starts. Either is one
+   heavy run at a time, on a sha, never beside a delivery regeneration.
 6. **The cache** follows `docs/ops/rules.md` "Computed-result cache"; the Rust tools implement it in `cache/`.
+   **Deliveries:** the train owner's pre-merge `seoul_plan --check` runs cold (no cache) until a cold and a warm run of the
+   same sha have once been compared and match; the director records that result here before warm delivery runs start.
 
 ## The order (the director's calls, for the user to overrule)
 
@@ -82,9 +89,15 @@ measured run time against the Python tool, and what it unblocks.
 ## Rust roof decisions (2026-11-11 night)
 
 The user: SKY GATE's crest joint (0.608 at course 85) closes with **a seam along the crest**: S's crease lines become
-cell edges, so the ridge carries a deliberate joint line ("Seam along the crest"). The director's calls on b5's Roof
-survey (scratchpad survey-{A,B,C}), all as b5 recommended: fin holes cut exactly at each fin's keep-out (the curb's four
-widths 44.85, 40.46, 45.11, 27.89 kept as named constants); exact slot_edge by offset union and sweep; the slot as a
+cell edges, so the ridge carries a deliberate joint line ("Seam along the crest"); the seams are the beak-bridge
+rays, at every inward step of every tower's outline (the user: "Every tower's steps"), never at every small bend.
+**Each tower keeps its own visual language** (the user, 2026-11-11: "I still want each tower to maintain a distinct
+visual language"): no rule in the Rust rewrite makes the towers look alike. Anything a tower shows (its seams, joints,
+trim, finishes, accents, light lines) is a value of that tower's own entry in `Kit.SeoulTowers` and
+`Kit.SeoulTowerKit`, never one shared value: the crest seams follow each tower's own steps, take that tower's own joint finish, and
+a tower's design can turn them off. A shared rule decides only geometry that players don't read as style (clearances,
+keep-outs, cuts). The director's calls on b5's Roof
+survey (scratchpad survey-{A,B,C}), all as b5 recommended: no fin holes: the roof closes over the bowl and the towers stop at the stadium's outer envelope (brief 60, "NEEDLE through the stadium roof"; this replaces the director's earlier call to cut the holes exactly); exact slot_edge by offset union and sweep; the slot as a
 deck and skin keep-out at GUST and SKY GATE; skin in skin by shared end planes within a course and a `rise` lap clearance
 across courses (skin lifts over tower-edge and beam tops at SKY GATE); one tower-edge node (the shipped variant); rib ends
 cut against the real member solids; resolve's loser order becomes a reservation order; rib stations keep the settle

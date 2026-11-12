@@ -1,0 +1,135 @@
+--!strict
+-- MixPanelPieces: how the hall player DJ panel draws each laid out element, pure (values passed in, no Roblox API); requires
+-- MixConfig, MixNames, MixPanelClientConfig, MixPanelInputRules and MixPanelNames. MixPanelView (the client glue) applies
+-- what these return. The boards: docs/detail-notes/61/dj-ui/ (Main, Tablet, PhoneCompact).
+--   surface(name, kind) -> Surface    what an element's own frame is drawn as: Panel (the panel's glass), Solid (an overlay's
+--                                     or the tab track's plate), Well (a waveform lane or the phase meter: a faint track),
+--                                     None (a Region, never drawn) or Clear (the rest draw their own parts)
+--   corner(name, kind, radii, scale) -> number?  an element's corner radius in screen px, nil for fully round: the panel
+--                                     and the MORE menu Kit.Display.CornerRadius, the tab track TrackRadius, the LOAD list
+--                                     and the guest picker ListRadius, a lane MixPanelClientConfig.Look.LaneRadiusUnits;
+--                                     buttons, chips, the jog, dials and tags are fully round
+--   knob(size, metrics) -> KnobParts   a knob's dial and label rects inside its own rect: the label under the dial when the
+--                                     rect is tall enough for both, else beside it on the left (HEADPHONE LEVEL), so the two
+--                                     never overlap
+--   rail(size, thickness) -> Rect      a fader's rail: centred across its rect, its full length
+--   handle(size, value, thickness) -> Rect  a fader's handle at value 0..1 (horizontal when wider than tall: 0 at the left;
+--                                     vertical: 0 at the bottom), from its computed thickness, never a measured size
+--   defaultValue(name) -> number       a knob or fader's value before the state gives one (MixConfig.Defaults)
+-- Rects are relative to the element's own top left, in screen px. ModuleScript at ReplicatedStorage.DalbitMix.MixPanelPieces.
+-- Tested by tests/mix_panel_layout.luau.
+local MixConfig = require("./MixConfig")
+local MixNames = require("./MixNames")
+local MixPanelClientConfig = require("./MixPanelClientConfig")
+local MixPanelInputRules = require("./MixPanelInputRules")
+local MixPanelNames = require("./MixPanelNames")
+
+local Element, DeckPart, ChannelPart = MixPanelNames.Element, MixPanelNames.DeckPart, MixPanelNames.ChannelPart
+local Kind = MixPanelNames.Kind
+local Deck = MixNames.Deck
+local Defaults = MixConfig.Defaults
+local EPS = 1e-6
+
+export type Rect = { x: number, y: number, w: number, h: number }
+export type Size = { w: number, h: number }
+export type Radii = { CornerRadius: number, TrackRadius: number, ListRadius: number, Unit: number }
+export type KnobMetrics = { dial: number, labelRow: number, gap: number } -- screen px: the dial's size, a text row, a gap
+export type KnobParts = { dial: Rect, label: Rect, beside: boolean }
+
+local Surface = table.freeze({ Panel = "Panel", Solid = "Solid", Well = "Well", Clear = "Clear", None = "None" })
+
+-- Element names by what they are, made once from the deck ids.
+local lanes: { [string]: boolean } = { [Element.PhaseMeter] = true }
+local lists: { [string]: boolean } = { [Element.GuestPicker] = true }
+local defaults: { [string]: number } = { [Element.Crossfader] = Defaults.Crossfader }
+for _, id in Deck.Ids do
+	lanes[MixPanelNames.deck(id, DeckPart.Waveform)] = true
+	lists[MixPanelNames.deck(id, DeckPart.TrackList)] = true
+	defaults[MixPanelNames.channel(id, ChannelPart.Fader)] = Defaults.Fader
+	defaults[MixPanelNames.deck(id, DeckPart.TempoFader)] = MixPanelInputRules.faderFromTempo(Defaults.Tempo)
+end
+table.freeze(lanes)
+table.freeze(lists)
+table.freeze(defaults)
+
+local function surface(name: string, kind: string): string
+	if kind == Kind.Region then
+		return Surface.None
+	elseif name == Element.Panel then
+		return Surface.Panel
+	elseif kind == Kind.Overlay or name == Element.Tabs then
+		return Surface.Solid
+	elseif lanes[name] == true then
+		return Surface.Well
+	end
+	return Surface.Clear
+end
+
+local function corner(name: string, kind: string, radii: Radii, scale: number): number?
+	if name == Element.Panel or name == Element.MoreMenu then
+		return radii.CornerRadius * scale
+	elseif name == Element.Tabs then
+		return radii.TrackRadius * scale
+	elseif lists[name] == true then
+		return radii.ListRadius * scale
+	elseif lanes[name] == true then
+		return MixPanelClientConfig.Look.LaneRadiusUnits * radii.Unit * scale
+	elseif kind == Kind.Container then
+		return radii.CornerRadius * scale
+	end
+	return nil
+end
+
+local function knob(size: Size, m: KnobMetrics): KnobParts
+	local dial = math.min(size.w, size.h, m.dial)
+	if size.h + EPS >= dial + m.labelRow then
+		return {
+			dial = { x = (size.w - dial) / 2, y = 0, w = dial, h = dial },
+			label = { x = 0, y = dial, w = size.w, h = size.h - dial },
+			beside = false,
+		}
+	end
+	local labelW = math.max(size.w - dial - m.gap, 0)
+	return {
+		dial = { x = size.w - dial, y = (size.h - dial) / 2, w = dial, h = dial },
+		label = { x = 0, y = 0, w = labelW, h = size.h },
+		beside = true,
+	}
+end
+
+local function rail(size: Size, thickness: number): Rect
+	if size.w > size.h then
+		local t = math.min(thickness, size.h)
+		return { x = 0, y = (size.h - t) / 2, w = size.w, h = t }
+	end
+	local t = math.min(thickness, size.w)
+	return { x = (size.w - t) / 2, y = 0, w = t, h = size.h }
+end
+
+local function handle(size: Size, value: number, thickness: number): Rect
+	local v = math.clamp(value, 0, 1)
+	if size.w > size.h then
+		local t = math.min(thickness, size.w)
+		return { x = v * (size.w - t), y = 0, w = t, h = size.h }
+	end
+	local t = math.min(thickness, size.h)
+	return { x = 0, y = (1 - v) * (size.h - t), w = size.w, h = t }
+end
+
+local function defaultValue(name: string): number
+	local v = defaults[name]
+	if v ~= nil then
+		return v
+	end
+	return Defaults.Knob
+end
+
+return table.freeze({
+	Surface = Surface,
+	surface = surface,
+	corner = corner,
+	knob = knob,
+	rail = rail,
+	handle = handle,
+	defaultValue = defaultValue,
+})

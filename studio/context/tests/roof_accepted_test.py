@@ -3,7 +3,7 @@
 key is the opening of its whole message and names one check, every entry belongs to at least one known suite, and a
 suite's Ledger accepts only a whole-message match among its own entries: a changed figure, an unlisted FAIL, another
 suite's entry, a listed entry reported twice and a listed entry not reported all fail, and passing lines are left
-alone.
+alone; verdict passes only a FAIL equal to one of the suite's own entries, as ACCEPTED.
 Run from the repo root: python3 studio/context/tests/roof_accepted_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -17,7 +17,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import roof_accepted as ra  # noqa: E402
 
-SUITES = (ra.SUITE_ROOF, ra.SUITE_RIBS, ra.SUITE_SKIN)
+SUITES = (ra.SUITE_ROOF, ra.SUITE_RIBS, ra.SUITE_SKIN, ra.SUITE_FORKS_LAND, ra.SUITE_TOWERS)
 TOY_SUITE, OTHER_SUITE = "toy_suite", "other_suite"
 TOY_KEY, TOY_REST, CHANGED_REST = "toy check: ", "3 pairs, the worst 0.25", "3 pairs, the worst 0.24"
 OTHER_KEY, OTHER_REST = "other check: ", "1 inside"
@@ -85,9 +85,22 @@ def test_ledger():
     check(failed == [], "a suite expects only its own entries (%s)" % failed)
 
 
+def test_verdict():
+    toy = (ra.Accepted(TOY_KEY, TOY_REST, (TOY_SUITE,)), ra.Accepted(OTHER_KEY, OTHER_REST, (OTHER_SUITE,)))
+    exact = TOY_KEY + TOY_REST
+    got = ra.verdict(TOY_SUITE, False, exact, toy)
+    check(got == (True, "%s %s" % (ra.ACCEPTED_WORD, exact)),
+          "verdict: an exact match passes as ACCEPTED (%s)" % (got,))
+    for ok, msg, why in ((False, TOY_KEY + CHANGED_REST, "a changed figure"), (False, UNLISTED, "an unlisted FAIL"),
+                         (False, OTHER_KEY + OTHER_REST, "another suite's entry"), (True, exact, "a passing line")):
+        got = ra.verdict(TOY_SUITE, ok, msg, toy)
+        check(got == (ok, msg), "verdict: %s is returned unchanged (%s)" % (why, got))
+
+
 def main():
     test_entries()
     test_ledger()
+    test_verdict()
     if failures:
         sys.exit(1)
     print("ALL PASS")

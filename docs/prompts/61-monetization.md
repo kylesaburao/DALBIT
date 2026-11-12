@@ -653,3 +653,38 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     The fix brings the built panel to the approved DJ boards (`docs/detail-notes/61/dj-ui/`) at this window size and
     the screen-size matrix in `docs/ops/ui-loop.md`, hides or clears the hotbar while the panel is open, and gives each
     rail button its own slot. Checked offline through the layout module at 1000 x 585 and the other matrix sizes.
+142. **Fix: taking the decks again during a pending release** (the user, 2026-11-11, chose "Fix it now" under item
+    139): a DJ who takes the decks, presses LEAVE DECKS with an empty line and takes them again before the on-air track
+    ends is seated with no decks ("handnone") and every control is refused. Playlists.handed tells "still handed" from
+    "nothing to hand", and MixDecks re-takes its own state. Lands on its DJ suites, prepared_freshness and the gate
+    (BUILDER.md 3a), then g2 stops.
+143. **Bug-fix loop** (the user, 2026-11-11: "Just keep fixing bugs, run an autonomous review loop with Opus agent").
+    This lifts item 139's stop for bug fixes in brief 61's landed gameplay code; it starts no new features. The
+    loop:
+    - an Opus reviewer (read-only) reviews the landed code area by area, the player DJ first (DalbitMix, the DJ
+      panel, the sound handover, HallPulse), then the MOON panel and DalbitWork, then tool jobs slice 1. It sends
+      each confirmed bug to g2 with its file:line, the failing path and a failing input, highest severity first, and
+      re-reviews each landing;
+    - g2 fixes each bug through implementers, with a test that fails before the fix, and lands by hand per
+      BUILDER.md 3a in small batches;
+    - design calls, spec gaps and anything needing the user's eyes go to the director as questions, never into a
+      fix;
+    - the loop ends for an area when a re-review finds no High or Medium bug, or after 4 rounds per area. Whatever
+      is open then goes to the user. Builder reports come only at landings (item 138).
+144. **Preparation for item 140** (the user, 2026-11-11: "And do the preparation work to support ECLIPSE and
+    HANMADANG"). Before the design round, an Opus designer prepares it from the code, with no build:
+    - a map of what exists: ECLIPSE's and HANMADANG's booths and decks in the Plan, the NPC DJ rosters and hand-over
+      points, how saved shows are chosen, timed and played per track, and what DalbitMix assumes is the hall;
+    - the seams a player DJ needs at each venue, and what in DalbitMix must become per-venue;
+    - the light-through-a-mix options from item 140, each costed against the show runtime and the movement-data
+      procedure (docs/detail-notes/45-precomputed-shows/README.md), with a recommendation;
+    - the design questions for the user, each with a recommended answer, and the points to settle with director-1.
+    Written to `docs/detail-notes/61/venue-dj-prep.md`. The director then runs the design round.
+145. **Bug: the top-centre HUD stack jumps** (the user, 2026-11-11, a capture of the FIRST NIGHT goal pill with HIDE
+    over the DJ turn card (SET DONE, REJOIN LINE, 0:07): "The content here appears to vertically stack and the
+    controls jump up and down for moon coin gained or other system messages. That should NOT be the case."). A
+    passing message (MOON gained, a system line, a toast) must never move a control. Persistent controls (the goal
+    pill, the DJ line and turn cards, any card with buttons) keep fixed places; passing messages take their own
+    reserved place that doesn't push them, and stack only among themselves. Fixed in the bug loop (item 143) at the
+    owner of that stack, with a layout test that a message's arrival and departure leave every control's position
+    unchanged.

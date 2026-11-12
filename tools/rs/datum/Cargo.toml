@@ -1,0 +1,16 @@
+[package]
+name = "datum"
+version = "0.1.0"
+description = "Layer 0 of the construction graph: studio/context/context_plan.py's values every plan generator shares, as typed Rust values with graph source items."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+cache = { path = "../cache" }
+geom = { path = "../geom" }
+graph = { path = "../graph" }
+kit = { path = "../kit" }
+serde.workspace = true
+
+[lints]
+workspace = true

@@ -17,6 +17,7 @@ from typing import Any
 
 CONTEXT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(CONTEXT))
+import seoul_face_cuts as FCU  # noqa: E402
 import seoul_rows as SR  # noqa: E402
 import seoul_stadium_dims as SDIM  # noqa: E402
 import seoul_tower_needle as N  # noqa: E402
@@ -31,9 +32,12 @@ import seoul_towerkit_sink as SK  # noqa: E402
 import seoul_towerkit_skin as SKN  # noqa: E402
 import seoul_towerkit_values as KV  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
+import seoul_towers_stadium as STAD  # noqa: E402
+import seoul_towers_values as TV  # noqa: E402
 
 REAL_TIER = CRK.tier          # the kit's own tier and roof stone, kept before install() swaps in recorders
 REAL_ROOF_STONE = CRK.RS.roof_stone
+REAL_FIN_TRIM = N.fin_trim    # the real trim, kept before install() swaps in the fake stadium's
 EPS = 1e-6                    # float rounding only
 BEARING = 0.0                 # NEEDLE's pad bearing (seoul_towers_loft: on the arrival axis, behind the drum)
 WEST, NORTH, EAST, SOUTH = (-1.0, 0.0), (0.0, 1.0), (1.0, 0.0), (0.0, -1.0)
@@ -47,6 +51,17 @@ MASSING_WRAPS = ([0, 1, 2, 3], [0, 1], [])    # the fins whose wrap shows past e
 # the pieces in kit.md's composition order (form and place, skin, brackets, the ledges' caps, fins, roof stones,
 # crown, collar, seal, show), each run of one piece's calls counted once
 ORDER = ("place", "skin", "brackets", "cap", "fin", "roof_stone", "tier", "cap", "finial", "collar", "seal")
+# a fake stadium trim for the drum-side fin (the real one reads the roof): a stub STUB_RUN out from the face up to
+# STUB_TOP, and a foot rising from FOOT[0] at the face to FOOT[1] at the fin's projection at the street
+STUB_RUN, STUB_TOP, FOOT = 20.0, 100.0, (120.0, 170.0)
+TRIM_Z = (95.0, 110.0, 140.0)  # the face query's heights through the trim (over the collar's eave): the stub, the gap,
+                               # over the foot
+# a fake stadium for the real trim: a domed roof over a drum, the drum's line DRUM_IN in from the face at the collar's
+# top and the roof's edge SLOT in from it, the roof's S DOME_TOP at the root falling as DOME_FALL r^2, its skin and
+# depth SKIN and DEPTH, the housed columns' tops COLUMN_TOPS
+DRUM_IN, SLOT, DOME_TOP, DOME_FALL, SKIN, DEPTH = 20.0, 2.0, 200.0, 0.0015, 1.3, 16.0
+COLUMN_TOPS = [79.0, 78.5]
+DRUM_FACETS = 120
 
 results: list[tuple[bool, str]] = []
 
@@ -79,8 +94,21 @@ def _collar_out(sink: Any, outline: F.Outline, z0: float, z1: float, **_: Any) -
     return COL.CollarOut([], outline, [_ring(outline, z1)])
 
 
-def _fin_out(sink: Any, face: F.Face, z0: float, z1: float, thick: float, proj0: float, proj1: float) -> Any:
-    return FINK.FinOut((), face, z0, z1, thick, proj0, proj1)
+def _fin_out(sink: Any, face: F.Face, z0: float, z1: float, thick: float, proj0: float, proj1: float,
+             trim: Any = None) -> Any:
+    return FINK.FinOut((), face, z0, z1, thick, proj0, proj1, trim)
+
+
+def _origin() -> F.Point2:
+    return P.face_point(CENTRE, BEARING, S.FIN_DRUM, S.COLLAR_TOP)
+
+
+def _trim() -> FINK.Trim:
+    return FINK.Trim(_origin(), ((0.0, FOOT[0]), (S.FIN_PROJ, FOOT[1])), STUB_RUN, STUB_TOP)
+
+
+def _fin_trim(ctx: Any, fm: F.Form, bearing: float) -> FINK.Trim:
+    return _trim()
 
 
 def _eave_out(sink: Any, *args: Any, **_: Any) -> Any:
@@ -132,6 +160,7 @@ def install() -> None:
     N.F.place_on_pad = _place_on_pad
     N.joint_quad = _joint_quad
     N._exporter = _exporter
+    N.fin_trim = _fin_trim
 
 
 def of(name: str) -> list[dict[str, Any]]:
@@ -275,10 +304,12 @@ def check_built(out: N.NeedleOut) -> None:
           "the drum-side fin springs from the collar's top %.2f" % S.fin_start(S.FIN_DRUM))
     for k in range(len(S.FIN_TOPS)):
         mine = [kw["args"] for kw in fins if math.dist(kw["args"][1].normal, S.fin_normal(k, BEARING)) <= EPS]
-        want = [(p.z0, p.z1, S.FIN_THICK, p.proj0, p.proj1) for p in S.fin_pieces(k)]
+        trim = _trim() if k == S.FIN_DRUM else None   # only the drum-side fin meets the stadium
+        want = [(p.z0, p.z1, S.FIN_THICK, p.proj0, p.proj1, trim) for p in S.fin_pieces(k)]
         on_course = all(a[1].z0 == S.SPANS[p.i][0] for a, p in zip(mine, S.fin_pieces(k)))
         check([tuple(a[2:]) for a in mine] == want and on_course,
-              "fin %d is built as its %d course pieces, each on its course's face" % (k, len(want)))
+              "fin %d is built as its %d course pieces, each on its course's face, %s" % (
+                  k, len(want), "cut to the stadium's trim" if trim else "whole"))
     rows = [(kw["args"][2], {p.centre[2] for p in kw["args"][1]}) for kw in of("brackets")]
     check(rows == [(z, {z}) for z in S.ROOF_STONE_Z],
           "each roof stone's brackets hang over the piers of the course under it: %s" % rows)
@@ -456,18 +487,24 @@ def check_sections(out: N.NeedleOut) -> None:
     below its top; above it the shaft and each fin standing there; no fin where none stands), with the matching edge
     kinds."""
     sp = N.spec_of(N.site(SimpleNamespace(root=ROOT), door=DOOR))
-    for z in SECTION_Z:
+    trim = _trim()
+    for z in SECTION_Z + TRIM_Z:
         section = FQ.face_section(sp, z)
         kinds = {e.kind for e in section.edges}
         collar = KV.COLLAR_PROUD if z < S.COLLAR_TOP else 0.0
+        reaches = []
         for k in range(len(S.FIN_TOPS)):
             fin_z = S.COLLAR_Z0 if collar > 0 else z
             fin = S.fin_reach(k, fin_z) if k in S.fins_at(fin_z) else 0.0
+            if k == S.FIN_DRUM and collar == 0.0 and fin > 0.0:   # the trim keeps the stub and what stands on the foot
+                qb = P.face_run(CENTRE, BEARING, k, z, trim.origin)
+                fin = max([q1 - qb for _, q1 in trim.runs(qb, qb + fin, z)], default=0.0)
+            reaches.append(fin)
             want = S.width_at(S.COLLAR_Z0 if collar > 0 else z) / 2 + fin + collar
             got = _reach(section, S.fin_normal(k, BEARING))
             check(near(got, want), "face_section at z %g reaches %.2f toward fin %d's face (%.2f wanted)"
                   % (z, got, k, want))
-        has_fin = len(S.fins_at(z)) > 0 and collar == 0.0
+        has_fin = max(reaches) > 0.0 and collar == 0.0
         check((KV.EDGE_COLLAR in kinds) == (collar > 0) and (KV.EDGE_FIN in kinds) == has_fin,
               "face_section at z %g: edge kinds %s" % (z, sorted(kinds)))
 
@@ -531,6 +568,69 @@ def check_exports() -> None:
           "spec adds each exporter's cut to base_spec's (asked %s, %d added)" % (EXPORTS, len(extra)))
 
 
+def _fake_stadium() -> STAD.Stadium:
+    face = P.face_point(CENTRE, BEARING, S.FIN_DRUM, S.COLLAR_TOP)
+    edge = math.dist(face, (ROOT.x, ROOT.y)) - SLOT
+    r = math.dist(face, (ROOT.x, ROOT.y)) - DRUM_IN
+    turn = [2 * math.pi * k / DRUM_FACETS for k in range(DRUM_FACETS)]
+    drum = tuple((ROOT.x + r * math.cos(a), ROOT.y + r * math.sin(a)) for a in turn)
+
+    def inside(x: float, y: float) -> bool:
+        return math.hypot(x - ROOT.x, y - ROOT.y) <= edge
+
+    def deck(x: float, y: float) -> float:
+        return DOME_TOP - DOME_FALL * ((x - ROOT.x) ** 2 + (y - ROOT.y) ** 2)
+    box = (ROOT.x - edge, ROOT.y - edge, ROOT.x + edge, ROOT.y + edge)
+    return STAD.Stadium(drum, inside, deck, SKIN, DEPTH, S.COLLAR_TOP, 0.0, DOME_TOP + SKIN, box)
+
+
+def check_fin_trim() -> None:
+    """Catches the drum-side fin's trim off the stadium (seoul_tower_needle.fin_trim on a fake domed roof and drum): its
+    foot under the roof's top skin anywhere across the fin by more than SET, or standing more than twice SET over it on
+    the fin's middle line (the dome's highest across it); its stub reaching past the drum's outer line, or not up to the
+    housed columns' tops plus PILASTER_COVER; and the trim worked out inside a placement (the roof's inputs, which read
+    this spec)."""
+    stad = _fake_stadium()
+    real_of, real_tops = STAD.of, N._housed_tops
+    STAD.of, N._housed_tops = (lambda ctx: stad), (lambda ctx: COLUMN_TOPS)
+    try:
+        fm = P.form(CENTRE, BEARING)
+        trim = REAL_FIN_TRIM(SimpleNamespace(root=ROOT), fm, BEARING)
+    finally:
+        STAD.of, N._housed_tops = real_of, real_tops
+    n = S.fin_normal(S.FIN_DRUM, BEARING)
+    across = (-n[1], n[0])
+    worst_under, worst_over = 0.0, 0.0
+    for i in range(int(S.fin_pieces(S.FIN_DRUM)[0].proj0) + 1):   # the fin's longest run, at its foot
+        for j in range(-6, 7):
+            t = S.FIN_THICK / 2 * j / 6
+            p = (trim.origin[0] + n[0] * i + across[0] * t, trim.origin[1] + n[1] * i + across[1] * t)
+            top = STAD.top(stad, p)
+            if top is not None:
+                worst_under = max(worst_under, top - trim.foot_at(i))
+                if j == 0:
+                    worst_over = max(worst_over, trim.foot_at(i) - top)
+    check(worst_under <= TV.SET and worst_over <= 2 * TV.SET + EPS,
+          "the foot follows the top skin: at most %.4f under it (SET %g), at most %.4f over it on the middle line"
+          % (worst_under, TV.SET, worst_over))
+    check(near(trim.stub_run, DRUM_IN) and near(trim.stub_top, max(COLUMN_TOPS) + KV.PILASTER_COVER),
+          "the stub runs %.3f out to the drum's outer line (%g) and stands to %.3f, the columns' top plus "
+          "PILASTER_COVER" % (trim.stub_run, DRUM_IN, trim.stub_top))
+    ctx = SimpleNamespace(root=ROOT)
+    st = N.site(ctx, door=DOOR)
+    inner = []
+    real_trim = N.fin_trim
+    N.fin_trim = lambda c, fm, b: (inner.append(st.trim()), _trim())[1]   # a read of the fin from inside the trim
+    try:
+        with FCU.placing(ctx):
+            placed = st.trim()
+    finally:
+        N.fin_trim = real_trim
+    check(placed is not None and inner == [None],
+          "a placement reads the trimmed fin (placements and builds read one fin); a read from inside the trim's own "
+          "working-out (the roof's inputs read this spec) sees the fin whole")
+
+
 def check_order() -> None:
     """Catches add() calling the pieces out of kit.md's composition order."""
     seen: list[str] = []
@@ -564,6 +664,7 @@ def main() -> int:
     check_palette()
     check_order()
     check_sections(out)
+    check_fin_trim()
     check_terrace()
     check_exports()
     check_add()

@@ -14,7 +14,6 @@ from __future__ import annotations
 import math
 from typing import Any, NamedTuple, Sequence
 
-import seoul_roof_fin_holes as fin_holes
 import seoul_roof_geom as geom
 import seoul_rows as rows
 import seoul_stadium_checks as sc
@@ -152,7 +151,7 @@ def _coverage(shell: geom.Shell, d: Any, got: _Rows, lay: Layout) -> list[Check]
     x0, x1 = min(p[0] for p in outline), max(p[0] for p in outline)
     y0, y1 = min(p[1] for p in outline), max(p[1] for p in outline)
     holes: list[Point2] = []
-    n, opened = 0, 0
+    n = 0
     for i in range(math.ceil((x1 - x0) / COVER_STEP)):
         for j in range(math.ceil((y1 - y0) / COVER_STEP)):
             p = (x0 + (i + 0.5) * COVER_STEP, y0 + (j + 0.5) * COVER_STEP)
@@ -160,20 +159,15 @@ def _coverage(shell: geom.Shell, d: Any, got: _Rows, lay: Layout) -> list[Check]
             if r > shell.edge_radius(shell.bearing(p)) - COVER_EDGE_TOL:
                 continue
             n += 1
-            if cover.covered(p):
-                continue
-            if fin_holes.left_open(lay.fin_cut, p, COVER_JOINT_TOL):
-                opened += 1
-            else:
+            if not cover.covered(p):
                 holes.append(p)
     where = ", ".join("(%.1f, %.1f)" % p for p in holes[:HOLES_LISTED])
     hairline = 2 * COVER_JOINT_TOL
     wide = [shell.spring_distance(p) for g, p in lay.joints if g > hairline]
     joints_ok = lay.joint_max <= d.ACCEPT_JOINT_MAX and all(r <= d.ACCEPT_JOINT_REACH for r in wide)
     return [(len(holes) == 0, "roof skin closes the outline: %d of %d samples %g apart uncovered (more than %g inside "
-             "the outline, %g from a part)%s; %d left open round a kit tower's fin (seoul_roof_fin_holes)"
-             % (len(holes), n, COVER_STEP, COVER_EDGE_TOL, COVER_JOINT_TOL, "" if where == "" else ": " + where,
-                opened)),
+             "the outline, %g from a part)%s"
+             % (len(holes), n, COVER_STEP, COVER_EDGE_TOL, COVER_JOINT_TOL, "" if where == "" else ": " + where)),
             (joints_ok, "roof skin head joints: the widest opens %.3f studs (at most %g; %d wider, at most %g within %g "
              "of a mouth spring: brief 46 item 26; the farthest %.1f)" % (lay.joint_max, hairline, len(wide),
                                                                           d.ACCEPT_JOINT_MAX, d.ACCEPT_JOINT_REACH,
@@ -210,11 +204,10 @@ def _tiles(d: Any, lay: Layout, got: _Rows) -> list[Check]:
     judged = {k: v[1] / v[0] for k, v in bands.items() if v[0] >= SPREAD_MIN_CELLS}
     off = sorted((abs(f - share) / share, k) for k, f in judged.items())
     worst = off[-1] if len(off) > 0 else (0.0, (NO_INDEX, NO_INDEX))
-    laid = sum(1 for p in lay.parts if p.kind == K_RAISED)   # less those a fin's hole left out (seoul_roof_fin_holes)
+    laid = sum(1 for p in lay.parts if p.kind == K_RAISED)
     return [(abs(overall - share) <= COUNT_TOL * share and got.kinds.count(K_RAISED) == laid,
-             "roof skin raised tiles: %d on %d whole cells (%.4f, one in %d is %.4f, within %g of it), %d built "
-             "(%d left out round a kit tower's fin)" % (tiled, whole, overall, d.TILE_MOD, share, COUNT_TOL, laid,
-                                                        tiled - laid)),
+             "roof skin raised tiles: %d on %d whole cells (%.4f, one in %d is %.4f, within %g of it), %d built"
+             % (tiled, whole, overall, d.TILE_MOD, share, COUNT_TOL, laid)),
             (len(judged) > 0 and worst[0] <= SPREAD_TOL,
              "roof skin raised tiles spread evenly: %d bands (lobe and %g radial studs) of at least %d cells, the "
              "farthest lobe %d band %d at %.0f%% off one in %d (at most %.0f%%)"

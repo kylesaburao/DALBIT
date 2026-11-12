@@ -1,0 +1,169 @@
+//! The tool's named constants (and those it shares with run_suites.py and kit_source.py, named for their files).
+
+/// Kit's source files, the entry module first (`KIT_MODULES`, studio/gates/kit_source.py:38).
+pub const KIT_MODULES: [&str; 2] = [
+    "studio/build/Kit.luau",
+    "studio/services/ReplicatedStorage/DalbitShared/KitPalette.luau",
+];
+/// Kit's entry module.
+pub const KIT_ENTRY: &str = KIT_MODULES[0];
+/// Kit.Palette's values (`PALETTE_FILE`).
+pub const PALETTE_FILE: &str = KIT_MODULES[1];
+/// The suite runner the bundled tests go through (`BUNDLE_RUNNER`, studio/gates/run_suites.py:98).
+pub const BUNDLE_RUNNER: &str = "studio/gates/luau_bundle.py";
+
+/// The plain run line (`RUN_LINE`).
+pub const RUN_LINE: &str = "python3 studio/gates/run_suites.py";
+/// `FULL_REASON`.
+pub const FULL_REASON: &str = "run the full suite: ";
+/// `FULL_SHARED`.
+pub const FULL_SHARED: &str = "shared test infrastructure changed: ";
+/// `FULL_UNREAD`.
+pub const FULL_UNREAD: &str = "no suite reads ";
+/// `FULL_ONLY`.
+pub const FULL_ONLY: &str = concat!(
+    "run only the line above, once: the full run replaces any listed suites, so don't run a list of suites ",
+    "before it or as well"
+);
+/// `ONLY`.
+pub const ONLY: &str = "--only";
+/// `UPSTREAM`.
+pub const UPSTREAM: &str = "origin/main";
+/// `BASE_PLACEHOLDER`.
+pub const BASE_PLACEHOLDER: &str = "<base>";
+
+/// `LUAU_EXT`.
+pub const LUAU_EXT: &str = ".luau";
+/// `PY_EXT`.
+pub const PY_EXT: &str = ".py";
+/// `SH_EXT`.
+pub const SH_EXT: &str = ".sh";
+/// `SCANNED_EXTS`.
+pub const SCANNED_EXTS: [&str; 3] = [LUAU_EXT, PY_EXT, SH_EXT];
+/// `READABLE_EXTS`.
+pub const READABLE_EXTS: [&str; 7] = [LUAU_EXT, PY_EXT, SH_EXT, ".json", ".md", ".txt", ".csv"];
+/// A changed file of these that no suite reads can't be attributed (`ATTRIBUTED_EXTS`).
+pub const ATTRIBUTED_EXTS: [&str; 5] = [LUAU_EXT, PY_EXT, SH_EXT, ".json", ".csv"];
+/// `DOCS_PREFIX`.
+pub const DOCS_PREFIX: &str = "docs/";
+/// The one place under docs/ that holds code (`DOCS_TOOLS`).
+pub const DOCS_TOOLS: &str = "/tools/";
+/// Larger files are generated data: they count as read but aren't walked for reads (`MAX_SCAN_BYTES`).
+pub const MAX_SCAN_BYTES: u64 = 512 * 1024;
+/// A stem this common across the repo says nothing (`STEM_MATCHES_MAX`).
+pub const STEM_MATCHES_MAX: usize = 6;
+/// A changed key shorter than this would match any Python file's word (`SHORTEST_KEY`).
+pub const SHORTEST_KEY: usize = 3;
+
+/// `KIT_TOKEN`.
+pub const KIT_TOKEN: &str = "kit";
+/// `LS_PREFIX`.
+pub const LS_PREFIX: &str = "ls:";
+/// `GIT_PREFIX`.
+pub const GIT_PREFIX: &str = "git:";
+/// `PLAN_FILE`.
+pub const PLAN_FILE: &str = "studio/build/Plan.luau";
+/// `KIT_FORWARDER`.
+pub const KIT_FORWARDER: &str = "studio/build/KitPalette.luau";
+/// `KIT_SOURCE_FILE`.
+pub const KIT_SOURCE_FILE: &str = "studio/gates/kit_source.py";
+/// `KIT_FILES`: Kit's modules and the forwarder.
+pub const KIT_FILES: [&str; 3] = [KIT_MODULES[0], KIT_MODULES[1], KIT_FORWARDER];
+/// `BUILD_MOCK_MODULE`.
+pub const BUILD_MOCK_MODULE: &str = "build_mock_test";
+/// The one shared-infrastructure file that is walked (luau_bundle imports long_string from it).
+pub const BUILD_MOCK_FILE: &str = "studio/gates/tests/build_mock_test.py";
+/// `FULL_SUITE_FILES`: shared test infrastructure.
+pub const FULL_SUITE_FILES: [&str; 8] = [
+    BUNDLE_RUNNER,
+    KIT_SOURCE_FILE,
+    "studio/gates/run_suites.py",
+    "studio/gates/machine_lock.py",
+    BUILD_MOCK_FILE,
+    "studio/npc/tests/kit.luau",
+    "studio/npc/tests/kitload.luau",
+    "studio/club/tests/KitShim.luau",
+];
+/// Checks Kit's whole text against the numerics' hash (`EVERY_KIT_FIELD`).
+pub const EVERY_KIT_FIELD: [&str; 1] = ["club/tests/prepared_freshness.py"];
+
+/// `NUMERICS_TOOLS`.
+pub const NUMERICS_TOOLS: &str = "docs/detail-notes/45-precomputed-shows/tools";
+/// `NUMERICS_MANIFEST`.
+pub const NUMERICS_MANIFEST: &str = "docs/detail-notes/45-precomputed-shows/tools/numerics_manifest.json";
+/// `NUMERICS_DEPENDENCIES`.
+pub const NUMERICS_DEPENDENCIES: &str = "dependencies";
+/// `NUMERICS_README`.
+pub const NUMERICS_README: &str = "docs/detail-notes/45-precomputed-shows/README.md";
+/// Each ECLIPSE proof with the dump that holds its entry points (`PROOFS`).
+pub const PROOFS: [(&str, &str); 2] = [
+    (
+        "studio/club/tests/show/eclipse_proofs.sh",
+        "studio/club/tests/show/eclipse_dump.luau",
+    ),
+    ("studio/club/tests/rave_golden.sh", "studio/club/tests/rave_golden.luau"),
+];
+/// The stadium's generated numerics (`STADIUM_DATA`).
+pub const STADIUM_DATA: [&str; 2] = [
+    "studio/club/client/PreparedNumerics/Hanmadang",
+    "studio/club/client/PreparedNumerics/Index.luau",
+];
+/// `STADIUM_NOTE`.
+pub const STADIUM_NOTE: &str = " (skip if stadium-only: see the numerics README)";
+/// `RUST_TOOLS_PREFIX`.
+pub const RUST_TOOLS_PREFIX: &str = "tools/rs/";
+/// `RUST_CHECK`.
+pub const RUST_CHECK: &str = "tools/rs/check.sh";
+
+/// The dashboard's tools (brief 63's server): their own tests check them, never run_suites.
+pub const DASH_TOOLS_PREFIX: &str = "tools/dash/";
+/// The dashboard tools' tests, each file run on its own.
+pub const DASH_TESTS: &str = "tools/dash/tests";
+
+/// `SCOPE_ROOT_ALL`.
+pub const SCOPE_ROOT_ALL: &str = "studio";
+/// `LUAU_MODULE_SUFFIXES`.
+pub const LUAU_MODULE_SUFFIXES: [&str; 5] = [".luau", ".client.luau", ".server.luau", ".lua", "/init.luau"];
+/// The suffixes a relative require tries (`_relative_require`).
+pub const RELATIVE_REQUIRE_SUFFIXES: [&str; 3] = [LUAU_EXT, ".lua", "/init.luau"];
+/// What marks a glob over a whole tree in a placeholder path (`_add_path`).
+pub const DEEP_GLOB: &str = "**";
+/// The shell's `ls-files` call that reads the whole tree (`_scan_py`).
+pub const LS_FILES: &str = "ls-files";
+
+/// Whether `path` ends with any of `exts` (`str.endswith(tuple)`).
+pub fn ends_with_any(path: &str, exts: &[&str]) -> bool {
+    exts.iter().any(|e| path.ends_with(e))
+}
+
+/// Whether `path` is shared test infrastructure.
+pub fn is_full_suite_file(path: &str) -> bool {
+    FULL_SUITE_FILES.contains(&path)
+}
+
+/// Whether `path` is one of Kit's files.
+pub fn is_kit_file(path: &str) -> bool {
+    KIT_FILES.contains(&path)
+}
+
+/// Whether `path` isn't walked for reads (`NOT_WALKED`): shared infrastructure but build_mock_test, Kit's files and
+/// the plan.
+pub fn is_not_walked(path: &str) -> bool {
+    (is_full_suite_file(path) && path != BUILD_MOCK_FILE) || is_kit_file(path) || path == PLAN_FILE
+}
+
+/// True for a path under DASH_TOOLS_PREFIX, which DASH_TESTS check instead of any suite.
+pub fn is_dash_tool(path: &str) -> bool {
+    path.starts_with(DASH_TOOLS_PREFIX)
+}
+
+/// True for a path checked outside run_suites (the Rust tools and the dashboard's tools): it lists no suite and gives
+/// no full-suite reason, only its reminder.
+pub fn is_self_checked(path: &str) -> bool {
+    is_rust_tool(path) || is_dash_tool(path)
+}
+
+/// True for a path under RUST_TOOLS_PREFIX, which RUST_CHECK checks instead of any suite (`is_rust_tool`).
+pub fn is_rust_tool(path: &str) -> bool {
+    path.starts_with(RUST_TOOLS_PREFIX)
+}
