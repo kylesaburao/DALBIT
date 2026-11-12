@@ -9,8 +9,6 @@
 //!   ignored `sample_oracle` test) and the node harness in `oracle/` that runs the study's code verbatim.
 //! - [`lower`]: stage 2, the total map from study pieces to game rows ([`lower::MapOutcome`]).
 //! - [`error`]: [`FacadeError`], the crate's one error type.
-//!
-//! A study function whose wave-1 package hasn't ported it returns [`FacadeError::Unported`].
 
 pub mod error;
 pub mod lower;

@@ -5,8 +5,7 @@
 //!
 //! This module holds the pieces ([`StudyPiece`], [`PieceTag`]) and the sink they go to ([`Tower`], keyed by material
 //! in first-use order through [`MatTable`]), with the primitive calls whole ([`Prim`], for the lowering). The submodules
-//! port the study's functions, one wave-1 package each (the plan's section 14); until a package fills one, its
-//! functions return [`crate::FacadeError::Unported`].
+//! port the study's functions (the plan's section 14).
 
 pub mod ceiling;
 pub mod fbox;
