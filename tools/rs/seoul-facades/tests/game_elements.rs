@@ -10,10 +10,13 @@ use seoul_core::assemble::Assembly;
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::rows::{ElementWriter, Ref};
 use seoul_facades::FacadeError;
+use seoul_facades::game::elements::classify;
 use seoul_facades::game::elements::{
     ElementError, ElementMap, Floor, Kind, Slot, StreamMode, Unwritten, lift_path, model_name, write_models,
 };
+use seoul_facades::game::park::{DECOR, WALK_FLAGS};
 use seoul_facades::names::{Builder, ElementId, ElementKind, Helper, Mat};
+use seoul_facades::study::park::site as park_site;
 use seoul_facades::study::rooms::faces::GlassTex;
 use seoul_facades::study::{GlassFaces, GlassSide, PieceTag, Prim, Tagged, Tower};
 
@@ -388,6 +391,19 @@ fn the_envelope_collides_and_the_detail_is_decor() {
         assert!(!collides(decor), "{decor:?}");
     }
     assert!(m.all().values().all(|p| p.flags.shadow && !p.flags.seat));
+}
+
+#[test]
+fn the_parks_own_pieces_take_the_parks_flags() {
+    let park = |site| tag(Builder::Park, Helper::Inline, site, 0);
+    // The water and the lobby's glass front don't collide, whatever their material; the stepping stones and the
+    // guards do.
+    for (site, mat) in [(park_site::WATER, Mat::Water), (park_site::CORE_GLASS, Mat::GlassBox)] {
+        assert_eq!(classify::flags(&park(site), mat).unwrap(), DECOR, "{site}");
+    }
+    for (site, mat) in [(park_site::STONES, Mat::Stone), (park_site::GUARDS, Mat::Bglass)] {
+        assert_eq!(classify::flags(&park(site), mat).unwrap(), WALK_FLAGS, "{site}");
+    }
 }
 
 #[test]

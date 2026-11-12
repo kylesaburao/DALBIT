@@ -57,9 +57,14 @@ fn count_the_elements() {
             centre: [0.0, 0.0],
             yaw_deg: 0.0,
         };
-        let lowered = lower(&t, &t.prims, &place, &|mat: Mat| finish(mat, key), &|tag: &PieceTag| {
-            map.element_of(tag)
-        })
+        let lowered = lower(
+            &t,
+            &t.prims,
+            &place,
+            &|mat: Mat| finish(mat, key),
+            &|tag: &PieceTag| map.element_of(tag),
+            &[],
+        )
         .unwrap();
         assert!(
             !lowered.rows.contains_key(&ElementId::container(key)),

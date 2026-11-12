@@ -1,5 +1,5 @@
 //! The lowering's frame rule, its box rule through the row transform, the coincident-box merge, the blobs' game
-//! objects, the map report's totals and its errors, on a synthetic tower.
+//! objects, the seal grid's and the park core's replacement, the map report's totals and its errors, on a synthetic tower.
 //!
 //! Run: `cargo test -p seoul-facades --test lower_report` (from `tools/rs`).
 
@@ -104,7 +104,7 @@ fn a_box_ships_with_the_study_cubes_corners() {
             tag: tag(Builder::Gust, Helper::Inline, 0),
         });
         t.count = 1;
-        let out = lower(&t, &[], &p, &finish, &element).unwrap();
+        let out = lower(&t, &[], &p, &finish, &element, &[]).unwrap();
         let row = &out.rows.values().next().unwrap()[0];
         let mut w = ElementWriter::new(RowsElement::of("towers", "test", "box").unwrap());
         row.write(&mut w, 0, "", Ref::None).unwrap();
@@ -170,7 +170,7 @@ fn coincident_boxes_merge_and_the_report_totals_match_stage_1() {
         tag: tag(Builder::Needle, Helper::Inline, 7),
     };
     t.tris.entry(Mat::GlassBox).extend([tri, tri]);
-    let out = lower(&t, std::slice::from_ref(&quad), &p, &finish, &element).unwrap();
+    let out = lower(&t, std::slice::from_ref(&quad), &p, &finish, &element, &[]).unwrap();
     let r = &out.report;
     assert_eq!(r.merged.len(), 1);
     assert_eq!(
@@ -203,7 +203,7 @@ fn coincident_boxes_merge_and_the_report_totals_match_stage_1() {
     // A triangle stage 1 drew that no primitive accounts for is a totals error.
     t.tris.entry(Mat::GlassBox).push(tri);
     assert!(matches!(
-        lower(&t, std::slice::from_ref(&quad), &p, &finish, &element),
+        lower(&t, std::slice::from_ref(&quad), &p, &finish, &element, &[]),
         Err(LowerError::Count { .. })
     ));
 }
@@ -237,13 +237,41 @@ fn the_seals_white_grid_is_replaced_and_its_red_block_ships() {
         tag: grid,
     });
     t.count = 2;
-    let out = lower(&t, &[], &p, &finish, &element).unwrap();
+    let out = lower(&t, &[], &p, &finish, &element, &[]).unwrap();
     assert!(!out.rows.contains_key(&element(&grid)), "the grid ships no rows");
     assert_eq!(out.rows[&element(&block)].len(), 1, "the red block ships as one part");
     let line = &out.report.families[&Family::SealGrid];
     assert_eq!(line.outcome, MapOutcome::Replaced(GameObject::Seal));
     assert_eq!((line.pieces, line.parts), (1, 0));
     assert_eq!(out.report.families[&Family::Box].pieces, 1);
+}
+
+#[test]
+fn the_parks_core_block_is_replaced_and_an_unknown_core_is_an_error() {
+    let p = place(TowerKey::SkyGate, -209.037);
+    let core = tag(Builder::Park, Helper::Inline, 0);
+    let deck = tag(Builder::Park, Helper::Inline, 1);
+    let mut t = Tower::new();
+    t.boxes.entry(Mat::Stone).push(Tagged {
+        piece: matrix([0.0, 300.0, 0.0], 0.0, [16.0, 20.0, 12.0]),
+        tag: core,
+    });
+    t.boxes.entry(Mat::Pave).push(Tagged {
+        piece: matrix([30.0, 300.0, 0.0], 0.0, [20.0, 1.0, 20.0]),
+        tag: deck,
+    });
+    t.count = 2;
+    let out = lower(&t, &[], &p, &finish, &element, &[core]).unwrap();
+    assert!(!out.rows.contains_key(&element(&core)), "the core block ships no rows");
+    assert_eq!(out.rows[&element(&deck)].len(), 1, "the deck ships as one part");
+    let line = &out.report.families[&Family::CoreBlock];
+    assert_eq!(line.outcome, MapOutcome::Replaced(GameObject::CoreShell));
+    assert_eq!((line.pieces, line.parts), (1, 0));
+    let unknown = tag(Builder::Park, Helper::Inline, 2);
+    assert!(matches!(
+        lower(&t, &[], &p, &finish, &element, &[unknown]),
+        Err(LowerError::Unmapped { .. })
+    ));
 }
 
 #[test]
@@ -256,7 +284,7 @@ fn a_part_outside_the_limits_is_an_error() {
             tag: tag(Builder::Gust, Helper::Inline, 0),
         });
         t.count = 1;
-        let got = lower(&t, &[], &p, &finish, &element);
+        let got = lower(&t, &[], &p, &finish, &element, &[]);
         if thin {
             assert!(matches!(got, Err(LowerError::Thin { .. })));
         } else {
@@ -275,6 +303,6 @@ fn a_sheared_box_is_an_error() {
         tag: tag(Builder::Gust, Helper::Inline, 0),
     });
     t.count = 1;
-    let got = lower(&t, &[], &place(TowerKey::Gust, 29.072), &finish, &element);
+    let got = lower(&t, &[], &place(TowerKey::Gust, 29.072), &finish, &element, &[]);
     assert!(matches!(got, Err(LowerError::Shear { .. })));
 }

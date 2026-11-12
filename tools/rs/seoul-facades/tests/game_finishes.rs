@@ -1,6 +1,6 @@
 //! Every finish key the game packages write resolves to a swatch in this checkout's Kit (`studio/build/Kit.luau`, read
-//! by `seoul_core::finishes`): the glass backing, each lit-room tone's `TowerRoom` entry, the seal strokes' and the
-//! planting's.
+//! by `seoul_core::finishes`): the glass backing, each lit-room tone's `TowerRoom` entry, the seal strokes', the
+//! planting's, and the ceiling painting's colours and seams.
 //!
 //! Run: `cargo test -p seoul-facades --test game_finishes` (from `tools/rs`).
 
@@ -9,6 +9,7 @@
 use std::path::{Path, PathBuf};
 
 use seoul_core::finishes::{FinishKey, Finishes};
+use seoul_facades::game::ceiling::{FINISHES as CEILING, SEAM_FINISH};
 use seoul_facades::game::planting::finish as planting;
 use seoul_facades::game::rooms::BACKING_FINISH;
 use seoul_facades::game::rooms::tone::{distinct_tones, tone_finishes};
@@ -39,6 +40,12 @@ fn game_keys() -> Vec<FinishKey> {
         FinishKey::parse(STROKE_FINISH).unwrap(),
     ];
     keys.extend(PLANTING.iter().map(|key| FinishKey::parse(key).unwrap()));
+    keys.extend(
+        CEILING
+            .iter()
+            .chain([&SEAM_FINISH])
+            .map(|key| FinishKey::parse(key).unwrap()),
+    );
     let tones = tone_finishes().expect("every lit-room tone has a finish key");
     keys.extend(tones.into_iter().flatten());
     keys.sort();
@@ -50,8 +57,11 @@ fn game_keys() -> Vec<FinishKey> {
 fn every_game_finish_resolves_in_the_kit() {
     let finishes = Finishes::load(&repo()).unwrap();
     let keys = game_keys();
-    // The backing, the strokes, the planting's and one entry per distinct tone.
-    assert_eq!(keys.len(), 2 + PLANTING.len() + distinct_tones().len());
+    // The backing, the strokes, the planting's, one entry per distinct tone, the ceiling's colours and its seams.
+    assert_eq!(
+        keys.len(),
+        2 + PLANTING.len() + distinct_tones().len() + CEILING.len() + 1
+    );
     let missing: Vec<String> = keys
         .iter()
         .filter_map(|key| finishes.swatch(key).err().map(|e| format!("{key}: {e}")))

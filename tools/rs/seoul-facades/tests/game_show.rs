@@ -881,9 +881,14 @@ fn count_the_towers_runs() {
         }
         let mut map = ElementMap::of(p.tower, &t, &t.prims).unwrap();
         map.assign_runs(&out).unwrap();
-        let lowered = lower(&t, &t.prims, &p, &|mat: Mat| finish(mat, p.tower), &|tag: &PieceTag| {
-            map.element_of(tag)
-        })
+        let lowered = lower(
+            &t,
+            &t.prims,
+            &p,
+            &|mat: Mat| finish(mat, p.tower),
+            &|tag: &PieceTag| map.element_of(tag),
+            &[],
+        )
         .unwrap();
         for r in &out.runs {
             let rows = lowered.rows.get(&r.element).map_or(0, Vec::len);

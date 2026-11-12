@@ -57,6 +57,8 @@ named_enum! {
         PlantBlob => "plant-blob",
         /// A canopy blob, replaced by an umbrella.
         UmbrellaBlob => "umbrella-blob",
+        /// SKY GATE park's core block, replaced by the core shell and its lift lobby (`game::park`).
+        CoreBlock => "core-block",
     }
 }
 

@@ -5,7 +5,9 @@
 //! the html line ranges in [`SITE_KINDS`] (GUST's crown and junction, NEEDLE's fins and crown, SKY GATE's terraces and
 //! lintel); then the `band` helper a band piece and `plantTerrace` a terrace piece; anything else is a facade slice.
 //!
-//! **Flags** ([`flags`]), one rule by helper and material (the plan's section 6 item 5): the envelope collides (piers,
+//! **Flags** ([`flags`]): a piece of SKY GATE's park the park package names ([`park::study_flags`]: its walk surfaces
+//! and guards collide, the water and the lobby's glass front don't) takes the park's flags; any other piece, one rule
+//! by helper and material (the plan's section 6 item 5): the envelope collides (piers,
 //! glass, bands' eaves and rails, the collar, crowns, slabs and soffits, the walkable surfaces and their guards); the
 //! fine detail behind the glass line or in a recess is decor (no collide, no touch). A piece drawn through one of
 //! [`DECOR_HELPERS`] (lattice bars, mullions, louvres, loggias, brackets, the lip lines, the trees) is decor whatever its
@@ -17,7 +19,7 @@
 use super::error::ElementError;
 use super::kind::Kind;
 use crate::Result;
-use crate::game::RowFlags;
+use crate::game::{RowFlags, park};
 use crate::names::{Builder, Helper, Mat};
 use crate::study::PieceTag;
 
@@ -158,6 +160,9 @@ pub fn park_section(tag: &PieceTag) -> Result<u32> {
 
 /// A piece's flags (the module's header).
 pub fn flags(tag: &PieceTag, mat: Mat) -> Result<RowFlags> {
+    if let Some(park) = park::study_flags(tag) {
+        return Ok(park);
+    }
     let collide = if DECOR_HELPERS.contains(&tag.helper) {
         false
     } else if MATERIAL_HELPERS.contains(&tag.helper) {

@@ -54,7 +54,7 @@ named_enum! {
         Terrace => "terrace",
         /// One zone of SKY GATE's park.
         Park => "park",
-        /// One panel of the ceiling painting.
+        /// One block of 60 by 60 tiles of the ceiling painting, or its seams.
         Ceiling => "ceiling",
         /// One lift lobby.
         Lobby => "lobby",
@@ -68,6 +68,8 @@ named_enum! {
         Seal => "seal",
         /// The lit rooms behind one glass face.
         Rooms => "rooms",
+        /// The garden rows the game adds to SKY GATE's park (treads, cheeks, guard ends, Seats, light carriers).
+        Garden => "garden",
     }
 }
 

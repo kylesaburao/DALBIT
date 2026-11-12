@@ -12,11 +12,13 @@
 //!   lips, rails, closures and bands one solid);
 //! - [`prism`]: a solid prism its outline cut and extruded, a glass prism one panel per face, a loose quad a panel;
 //! - blobs are replaced ([`GameObject`]): a `tree()` blob by a tree, a park blob by the Sky Garden's plant, a canopy
-//!   by an umbrella; a seal's white grid bars by the seal's strokes ([`seal::stands_in`]), so they ship as no rows.
+//!   by an umbrella; a seal's white grid bars by the seal's strokes ([`seal::stands_in`]), and SKY GATE park's core
+//!   block by the core shell with its lift lobby (`game::park`'s `ParkOut::replaced`), so they ship as no rows.
 //!
 //! The pieces' frame becomes plan space by [`Placement`] (the plan's section 7); the parts' frames are the rows'
-//! (`geom::frame`). [`finish`] gives each material's finish on its tower (the plan's section 12). [`section`] cuts a convex section into rectangles and right triangles, [`solid`] makes them boxes
-//! and wedges, [`limits`] names every tolerance.
+//! (`geom::frame`). [`finish`] gives each material's finish on its tower (the plan's section 12), [`section`] cuts a
+//! convex section into rectangles and right triangles, [`solid`] makes them boxes and wedges, [`limits`] names every
+//! tolerance.
 
 pub mod boxes;
 pub mod error;
@@ -71,15 +73,17 @@ pub fn blob_object(mat: Mat, tag: &PieceTag) -> Result<(GameObject, Family)> {
     }
 }
 
-/// Lowers one tower: its boxes (coincident ones merged; a seal's white grid replaced, with no rows), its primitives and
-/// its blobs, each to rows in the element `element_of` gives its tag, each part's finish `finish` of its material. An
-/// unmapped piece, a part outside the limits or totals that differ from stage 1's are errors.
+/// Lowers one tower: its boxes (coincident ones merged; a seal's white grid and the boxes in `core`, the park's core
+/// block `game::park` replaces, each replaced with no rows), its primitives and its blobs, each to rows in the element
+/// `element_of` gives its tag, each part's finish `finish` of its material. An unmapped piece, a tag in `core` that is
+/// no study box, a part outside the limits or totals that differ from stage 1's are errors.
 pub fn lower(
     t: &Tower,
     prims: &[Prim],
     place: &Placement,
     finish: &dyn Fn(Mat) -> FinishKey,
     element_of: &dyn Fn(&PieceTag) -> ElementId,
+    core: &[PieceTag],
 ) -> Result<Lowered> {
     let mut rows: BTreeMap<ElementId, Vec<PartRow>> = BTreeMap::new();
     let mut report = MapReport::new(place.tower);
@@ -91,6 +95,17 @@ pub fn lower(
     for b in &grid {
         let outcome = MapOutcome::Replaced(GameObject::Seal);
         report.add(Family::SealGrid, outcome, 1, 0, Gap::default(), b.tag);
+    }
+    let (shell, study): (Vec<_>, Vec<_>) = study.into_iter().partition(|b| core.contains(&b.tag));
+    if let Some(tag) = core.iter().find(|tag| !shell.iter().any(|b| b.tag == **tag)) {
+        return Err(LowerError::Unmapped {
+            tag: *tag,
+            why: "a replaced core block that is no study box",
+        });
+    }
+    for b in &shell {
+        let outcome = MapOutcome::Replaced(GameObject::CoreShell);
+        report.add(Family::CoreBlock, outcome, 1, 0, Gap::default(), b.tag);
     }
     let (kept, merged) = boxes::merge(&study);
     for b in &kept {
@@ -184,6 +199,8 @@ named_enum! {
         Umbrella => game_object::UMBRELLA,
         /// A seal with the tower's name for the study's white grid.
         Seal => game_object::SEAL,
+        /// SKY GATE park's core shell with today's lift lobby inside, for the study's core block.
+        CoreShell => game_object::CORE_SHELL,
     }
 }
 

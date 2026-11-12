@@ -35,7 +35,7 @@ named_enum! {
         Terrace => "terrace",
         /// One section of SKY GATE's park.
         Park => "park",
-        /// One panel of the ceiling painting.
+        /// One block of 60 by 60 tiles of the ceiling painting, or its seams.
         Ceiling => "ceiling",
         /// The seal.
         Seal => "seal",
@@ -43,6 +43,8 @@ named_enum! {
         Rooms => "rooms",
         /// A lift stop's lobby.
         Lobby => "lobby",
+        /// The garden rows the game adds to SKY GATE's park (treads, cheeks, guard ends, Seats, light carriers).
+        Garden => "garden",
     }
 }
 
@@ -90,13 +92,14 @@ impl Kind {
             Self::Junction => Some(ElementKind::Junction),
             Self::Seal => Some(ElementKind::Seal),
             Self::Rooms => Some(ElementKind::Rooms),
+            Self::Garden => Some(ElementKind::Garden),
             Self::Tower => None,
         }
     }
 
     /// Its streaming (the plan's section 6 item 6): the container Nonatomic; the envelope Persistent, so the silhouette
     /// never streams out (slices, collar, bands, crowns, fins, junction, seal), and the lobbies, whose paths the lifts
-    /// read; the detail, rooms, terraces, park and ceiling Atomic with a StreamingMesh.
+    /// read; the detail, rooms, terraces, park, garden and ceiling Atomic with a StreamingMesh.
     pub const fn streaming(self) -> Streaming {
         let mode = match self {
             Self::Tower => StreamMode::Nonatomic,
@@ -108,7 +111,9 @@ impl Kind {
             | Self::Junction
             | Self::Seal
             | Self::Lobby => StreamMode::Persistent,
-            Self::Detail | Self::Rooms | Self::Terrace | Self::Park | Self::Ceiling => StreamMode::Atomic,
+            Self::Detail | Self::Rooms | Self::Terrace | Self::Park | Self::Garden | Self::Ceiling => {
+                StreamMode::Atomic
+            }
         };
         let lod = match mode {
             StreamMode::Atomic => Some(LevelOfDetail::StreamingMesh),
@@ -175,6 +180,7 @@ impl Slot {
             ElementKind::Junction => Kind::Junction,
             ElementKind::Seal => Kind::Seal,
             ElementKind::Rooms => Kind::Rooms,
+            ElementKind::Garden => Kind::Garden,
         };
         Self {
             tower: id.tower,

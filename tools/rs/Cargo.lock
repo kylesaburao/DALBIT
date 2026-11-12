@@ -503,6 +503,7 @@ dependencies = [
  "kit",
  "luaupage",
  "planar",
+ "pysource",
  "seoul-core",
  "seoul-towers",
  "serde",
