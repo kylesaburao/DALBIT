@@ -120,12 +120,14 @@ end
 
 local spot = Kit.world(Plan.DJ_SPOT[1], Plan.DJ_SPOT[2], Plan.Z_MAIN)
 
--- a player who takes the decks stands at DJ_SPOT facing the decks, a back to back guest beside it (MixLineSpot.stand, MixLineStand)
+-- a player who takes the decks stands at DJ_SPOT facing the decks, a back to back guest beside it, and at a handover the outgoing
+-- pair steps back to the booth's rear (MixLineSpot.stand, MixLineStand)
 local standAt = MixLineStand.new(Kit.world, Kit.Lifts.PlayerAttribute, say)
-local function place(id: number, side: number)
+local standOffsets: MixLineSpot.Offsets = { side = MixConfig.B2b.GuestOffsetStuds, rear = MixConfig.Handover.RearStuds }
+local function place(id: number, side: MixLineSpot.SideName)
 	local player = playerOf(id)
 	if player ~= nil then
-		standAt(player, MixLineSpot.stand(Plan, side, MixConfig.B2b.GuestOffsetStuds))
+		standAt(player, MixLineSpot.stand(Plan, side, standOffsets))
 	end
 end
 

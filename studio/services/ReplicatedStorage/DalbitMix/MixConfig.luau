@@ -17,6 +17,7 @@
 --   Silence     Audible, FillSeconds, PauseGraceSeconds, CutGapSeconds
 --   Takeback    FlatBars, BeatsPerBar, ChannelSeconds, OtherFadeSeconds, HandLeadSeconds
 --   Afk         StandRadiusStuds
+--   Handover    RearStuds
 --   Rate        TransportPerSecond, ControlHz, ControlPerSecond, JoinLeaveSeconds, InviteGapSeconds
 --   Request     MaxTrackKeyLength
 --   Keys        the key table: Deck (per deck, by verb), Crossfader (Left, Right, TapTravel, HoldSeconds), FineScale
@@ -79,6 +80,7 @@ export type MixConfig = {
 		HandLeadSeconds: number,
 	},
 	Afk: { StandRadiusStuds: number },
+	Handover: { RearStuds: number },
 	Rate: {
 		TransportPerSecond: number,
 		ControlHz: number,
@@ -280,6 +282,9 @@ local MixConfig: MixConfig = {
 		HandLeadSeconds = 1, -- Playlists.hand: deck A takes over at a server time this far ahead
 	}),
 	Afk = table.freeze({ StandRadiusStuds = 12 }), -- a deck on air with its owner this close to DJ_SPOT stamps the idle clock
+	-- at a handover the outgoing DJ and guest step this far back from their places, off the plinth's rear edge onto the hall floor
+	-- between it and the south glass (Plan.DJ_BASE, Plan.GLASS_IN), so the incoming DJ has DJ_SPOT to themselves
+	Handover = table.freeze({ RearStuds = 2.5 }),
 	Rate = table.freeze({
 		TransportPerSecond = 8,
 		ControlHz = CONTROL_HZ,

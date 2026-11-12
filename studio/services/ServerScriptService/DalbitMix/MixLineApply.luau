@@ -10,7 +10,9 @@
 -- What each event does to the decks and the shift book (docs/detail-notes/61/dj-workflow.md sections 1 and 4):
 --   TookDecks      seat the player (the first DJ retires the NPC DJ, an incoming DJ books beside it; a refused seat rolls them back),
 --                  give the decks over (refused: unseated and called again at the head of the line, MixLineRules.untake), lock the
---                  outgoing DJ's controls on a handover, and stand the player at DJ_SPOT (deps.place, MixLineSpot.Side.Spot)
+--                  outgoing DJ's controls on a handover, and stand the player at DJ_SPOT (deps.place, MixLineSpot.Side.Spot). On a
+--                  handover the outgoing DJ steps to the booth's rear first (Side.Rear) and an outgoing guest to the rear of their
+--                  deck's side (Side.RearLeft for deck A, RearRight for deck B, by the held-deck split), so nobody shares the spot
 --   HandoverBegan  the outgoing DJ's (and guest's) idle deck locks; at the turn cap their transport and loop-in lock too
 --   HandoverCancelled   the turn's DJ (and guest) get the decks back with those locks lifted
 --   GuestJoined    seat the guest beside the host; the guest takes the deck the held-deck rule does not pick (decks:airDeck: the
@@ -32,7 +34,8 @@
 --   SongCounted    a house fill is a ROUGH song in the turn's ratings
 --   VotePassed, VoteFailed (too few yes)   the strip's result words for MixConfig.Vote.ResultSeconds
 --   Refused        a warning with the player and the reason, once per reason
--- ModuleScript at ServerScriptService.DalbitMix.MixLineApply. Tested through tests/mix_line.luau.
+-- ModuleScript at ServerScriptService.DalbitMix.MixLineApply. Tested through tests/mix_line.luau, tests/mix_line_place.luau and
+-- tests/mix_line_rear.luau.
 local MixConfig = require("../../ReplicatedStorage/DalbitMix/MixConfig")
 local MixHallRelease = require("../../ReplicatedStorage/DalbitMix/MixHallRelease")
 local MixJudge = require("../../ReplicatedStorage/DalbitMix/MixJudge")
@@ -52,7 +55,11 @@ local Rating, SetWord, Words = MixNames.Rating, MixNames.SetWord, MixNames.Words
 local Songs = MixConfig.Turn.Songs
 local Side = MixLineSpot.Side
 -- a back to back guest stands on their deck's side of the DJ: deck A on the DJ's left, deck B on the right
-local GUEST_SIDE = table.freeze({ [MixNames.Deck.A] = Side.Left, [MixNames.Deck.B] = Side.Right })
+type SideOf = { [string]: MixLineSpot.SideName }
+local GUEST_SIDE: SideOf = table.freeze({ [MixNames.Deck.A] = Side.Left, [MixNames.Deck.B] = Side.Right } :: SideOf)
+-- at a handover an outgoing guest steps back on their deck's side
+local GUEST_REAR: SideOf =
+	table.freeze({ [MixNames.Deck.A] = Side.RearLeft, [MixNames.Deck.B] = Side.RearRight } :: SideOf)
 local MODULE = "DalbitMix.MixLineApply: "
 
 local MixLineApply = {}
@@ -129,11 +136,25 @@ local function untake(ctx: Ctx, id: number, now: number, more: { Event })
 	end
 end
 
--- stands a player who took the decks or joined back to back (deps.place; absent in offline rigs)
-local function place(ctx: Ctx, id: number, side: number)
+-- stands a player who took the decks, joined back to back or steps back at a handover (deps.place; absent in offline rigs)
+local function place(ctx: Ctx, id: number, side: MixLineSpot.SideName)
 	local stand = ctx.deps.place
 	if stand ~= nil then
 		stand(id, side)
+	end
+end
+
+-- the deck a back to back guest holds: the one the held-deck rule (decks:airDeck) does not pick
+local function guestDeck(ctx: Ctx): string
+	return if ctx.deps.decks:airDeck() == MixNames.Deck.A then MixNames.Deck.B else MixNames.Deck.A
+end
+
+-- the outgoing DJ, and their guest if any, step off DJ_SPOT and the deck sides to the booth's rear
+local function stepBack(ctx: Ctx, outgoing: number)
+	place(ctx, outgoing, Side.Rear)
+	local turn = ctx.line.turn
+	if turn ~= nil and turn.dj == outgoing and turn.guest ~= nil then
+		place(ctx, turn.guest, GUEST_REAR[guestDeck(ctx)])
 	end
 end
 
@@ -150,6 +171,7 @@ local function onTookDecks(ctx: Ctx, event: Event, now: number, more: { Event })
 	end
 	if outgoing ~= nil then
 		ctx.deps.decks:lockHandover(outgoing)
+		stepBack(ctx, outgoing)
 	end
 	ctx.houseHeld = false
 	place(ctx, id, Side.Spot)
@@ -174,9 +196,9 @@ local function onGuestJoined(ctx: Ctx, event: Event, now: number, more: { Event 
 		return
 	end
 	ctx.earns[guest] = event.may == true and ctx.earns[guest] == true
-	local guestDeck = if ctx.deps.decks:airDeck() == MixNames.Deck.A then MixNames.Deck.B else MixNames.Deck.A
+	local deck = guestDeck(ctx)
 	ownPair(ctx, host, guest)
-	place(ctx, guest, GUEST_SIDE[guestDeck])
+	place(ctx, guest, GUEST_SIDE[deck])
 end
 
 -- the outgoing DJ's (and guest's) idle deck locks for the handover, and at the turn cap their transport and loop-in too
