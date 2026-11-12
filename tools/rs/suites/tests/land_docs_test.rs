@@ -9,10 +9,12 @@
 //! - `a_docs_only_range_lands_with_no_gate_or_suites`: a range of docs/ .md files lands (origin's main is the branch
 //!   head) with no stub called (the landing lock's holder included), and the summary's suites and gate lines say the
 //!   range is docs-only.
+//! - `a_design_render_range_lands_with_no_gate_or_suites`: a range of only .svg and .png renders under docs/, and one
+//!   of a docs/ .md beside a .png render, each lands the same way.
 //! - `a_docs_only_dry_run_stops_before_the_push`: the dry run leaves origin's main where it was and calls no stub.
-//! - `a_mixed_range_runs_the_gate_and_suites`: one path that is not a docs/ .md (a docs/ CSV, a docs/ tool, the root
-//!   README) beside a docs/ .md takes the full path: the hold reader, which_suites, the landing lock, the gate and the
-//!   suites run.
+//! - `a_mixed_range_runs_the_gate_and_suites`: one path that is not a docs/ .md, .svg or .png (a docs/ CSV, JSON, HTML
+//!   page, tool or script, the root README, a .png at the root or a .svg outside docs/) beside a docs/ .md takes the
+//!   full path: the hold reader, which_suites, the landing lock, the gate and the suites run.
 //! - `a_docs_folder_that_vanishes_needs_the_director`: deleting a docs folder's last file stops at step 2 with
 //!   "needs the director", with no stub called and nothing pushed.
 //!
@@ -35,6 +37,9 @@ const OLD_FILE: &str = "studio/x/Old.luau";
 const LONE_DOC: &str = "docs/lone/only.md";
 const KEPT_DOC: &str = "docs/kept/notes.md";
 const NEW_DOC: &str = "docs/kept/more.md";
+/// A plan's design renders under docs/.
+const RENDER_SVG: &str = "docs/detail-notes/fitout/plan.svg";
+const RENDER_PNG: &str = "docs/detail-notes/fitout/plan.png";
 const BRANCH: &str = "feature";
 /// The stubs that record their calls, each to `<name>.calls` in the fixture's folder.
 const RECORDED: [&str; 5] = ["gate", "which", "suites", "hold", "landing"];
@@ -251,6 +256,29 @@ fn a_docs_only_range_lands_with_no_gate_or_suites() {
 }
 
 #[test]
+fn a_design_render_range_lands_with_no_gate_or_suites() {
+    let ranges: [(&str, &[&str]); 2] = [
+        ("renders", &[RENDER_SVG, RENDER_PNG]),
+        ("doc-and-render", &[NEW_DOC, RENDER_PNG]),
+    ];
+    for (name, paths) in ranges {
+        let changes: Vec<Change> = paths.iter().map(|&p| Change::Write(p)).collect();
+        let f = fixture(name, &changes);
+        let landing = f.land(&[BRANCH]);
+        assert_eq!(landing.code, 0, "{name}: {}", landing.out);
+        assert!(
+            landing.out.contains(&format!("LANDED {BRANCH} on main")),
+            "{name}: {}",
+            landing.out
+        );
+        assert_docs_only_summary(&landing);
+        assert!(f.called().is_empty(), "{name}: stubs called: {:?}", f.called());
+        assert_eq!(f.origin_main(), f.head(), "{name}");
+        f.done();
+    }
+}
+
+#[test]
 fn a_docs_only_dry_run_stops_before_the_push() {
     let f = fixture("dry", &[Change::Write(NEW_DOC)]);
     let origin_before = f.origin_main();
@@ -273,8 +301,13 @@ fn a_docs_only_dry_run_stops_before_the_push() {
 fn a_mixed_range_runs_the_gate_and_suites() {
     let others = [
         ("csv", "docs/x.csv"),
+        ("json", "docs/x.json"),
+        ("html", "docs/x.html"),
         ("tool", "docs/detail-notes/45-precomputed-shows/tools/generate.py"),
+        ("script", "docs/detail-notes/fitout/render.py"),
         ("readme", "README.md"),
+        ("root-png", "art.png"),
+        ("outside-svg", "studio/x/icon.svg"),
     ];
     for (name, other) in others {
         let f = fixture(
