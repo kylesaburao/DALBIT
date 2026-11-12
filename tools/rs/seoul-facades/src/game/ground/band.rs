@@ -5,14 +5,16 @@
 //! lowered as its band outside the glass only: a strip 25 deep along each side (on the drum face only out to its
 //! returns) and a kite at each corner where two strips' offset lines meet. The one street entrance is a cut 14 wide
 //! through the band, square to the main-face bay (not on the drum face) whose middle is nearest today's entrance, under
-//! that bay's X; the street runs through it into the hall at 0.
+//! that bay's X; the street runs through it into the hall at 0, through a doorway the lowering cuts in the hall's glass
+//! ([`Door`], `lower::opening`) across the cut, from the street to the plinth's top.
 
-use geom::Vec2;
+use geom::{Vec2, Vec3};
 use seoul_core::facts::tower_key::TowerKey;
 
 use super::geo::{self, area, is_main, plan2, slab};
 use super::{Acc, Ctx, M_ENTRANCE, M_PLINTH, SOLID, StudyChange, StudyWall};
 use crate::Result;
+use crate::lower::opening::Door;
 use crate::names::{ElementKind, Helper, Mat};
 use crate::study::poly::{Edge, fpt};
 
@@ -206,7 +208,8 @@ fn entrance_rows(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, site: u32) -> Result<
 }
 
 /// The hall's glass (`collarGlass`, html line 420) as the walks' walls: block 0's outline from the street to 110, the
-/// junction bay's run set back, the entrance's span left open (the opening it needs, recorded).
+/// junction bay's run set back, the entrance's span left open: the opening it needs, recorded, and its doorway for the
+/// lowering to cut ([`Door`]: the cut's span from the street to the plinth's top, on the band's outer line, facing out).
 fn glass_walls(ctx: &Ctx, acc: &mut Acc, ent: &Entrance) {
     let z = [0.0, GLASS_TOP];
     for f in &ctx.edges {
@@ -230,6 +233,14 @@ fn glass_walls(ctx: &Ctx, acc: &mut Acc, ent: &Entrance) {
     }
     let f = ctx.edges[ent.edge];
     let h = ENTRANCE_W / HALF;
+    let [z0, z1] = GLASS_OPENING_Z;
+    let flat = |v: Vec2| Vec3::new(v.x, v.y, 0.0);
+    acc.g.doors.push(Door {
+        centre: plan2(ctx.place, fpt(&f, ent.uc, PROUD)).at_z((z0 + z1) / HALF),
+        axes: [flat(geo::dir2(ctx.place, f.e)), Vec3::Z],
+        half: [h, (z1 - z0) / HALF],
+        out: flat(geo::dir2(ctx.place, f.n)),
+    });
     acc.g.changes.push(StudyChange::Opening {
         what: GLASS_OPENING,
         at: [

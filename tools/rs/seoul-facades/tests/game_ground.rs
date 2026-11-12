@@ -417,7 +417,12 @@ const HALF_OF: f64 = 0.5;
 fn the_leg_stop_doorways_are_open() {
     let (b, g) = &towers()[&TowerKey::SkyGate];
     let parks = 2;
-    assert_eq!(g.doors.len(), parks, "the park stops' doors");
+    // The park stops' doors and the street entrance's.
+    assert_eq!(
+        g.doors.len(),
+        parks + 1,
+        "the park stops' doors and the street entrance's"
+    );
     for (name, stops) in [(WALK_LEG, 6), (WALK_PARK, parks)] {
         assert_eq!(g.walks.iter().filter(|w| w.name == name).count(), stops, "{name}");
         let shut = glass_across(b, g, name);
@@ -1007,5 +1012,128 @@ fn a_bank_in_two_frames_is_refused() {
             moved[last].pivot = moved[last].pivot.map(|[x, y]| [x + 1.0, y]);
             assert!(check_banks(&moved).is_err(), "{tower:?}: a pivot apart");
         }
+    }
+}
+
+/// The street entrance's opening in the hall's glass: its span's ends on the glass's line and its foot and head (the one
+/// opening the ground level records from the street).
+fn entrance_opening(g: &Ground) -> ([Vec2; 2], [f64; 2]) {
+    let found: Vec<_> = g
+        .changes
+        .iter()
+        .filter_map(|c| match c {
+            StudyChange::Opening { at, z, .. } if z[0] == 0.0 => Some((*at, *z)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(found.len(), 1);
+    found[0]
+}
+
+/// Each tower's street portal is open through the hall's glass, and only there: the lowering cuts the collar's glass
+/// quad round the entrance's cut ([`Door`] from the ground level, `lower::opening`), so no glass row holds a point of
+/// the cut's span from the street to its head through the glass's depth; a set (`Kit.Detail.COPLANAR_SET`) past each
+/// of its sides and its head the glass stands again, and only one study quad loses any glass.
+#[test]
+fn each_street_portal_is_open_through_the_halls_glass() {
+    use seoul_facades::lower::limits::PANEL_DEPTH;
+    let set = game_park_support::values().lobby.set;
+    for tower in TowerKey::ALL {
+        let (b, g) = &towers()[&tower];
+        let lower = |doors: &[seoul_facades::lower::opening::Door]| {
+            lower_sampled(
+                &b.t,
+                &b.t.prims,
+                &b.place,
+                &|mat: Mat| finish(mat, b.place.tower),
+                &|_: &PieceTag| ElementId::container(b.place.tower),
+                &[],
+                Coplanar::read(&Kit::load(&repo()).unwrap()).unwrap().0,
+                None,
+                doors,
+            )
+            .unwrap()
+        };
+        let rows: Vec<PartRow> = lower(&g.doors).rows.into_values().flatten().collect();
+        let quads: Vec<PieceTag> =
+            b.t.prims
+                .iter()
+                .filter_map(|p| match p {
+                    Prim::Quad {
+                        mat: Mat::Glass0 | Mat::Glass1 | Mat::Glass2,
+                        tag,
+                        ..
+                    } => Some(*tag),
+                    _ => None,
+                })
+                .collect();
+        let glass: Vec<&PartRow> = rows.iter().filter(|r| quads.contains(&r.tag)).collect();
+        let ([a, c], [z0, z1]) = entrance_opening(g);
+        let along = (c - a) * (1.0 / (c - a).length());
+        let (lo, hi) = (a.dot(along).min(c.dot(along)), a.dot(along).max(c.dot(along)));
+        let n = Vec2::new(-along.y, along.x);
+        let face = a.dot(n);
+        let at = |u: f64, d: f64, z: f64| {
+            let p = along * u + n * (face + d);
+            Vec3::new(p.x, p.y, z)
+        };
+        let held = |p: Vec3| glass.iter().any(|r| holds(r, p, 0.0));
+        let depth = PANEL_DEPTH + 1.0;
+        for i in 1..ACROSS {
+            let u = lo + (hi - lo) * i as f64 / ACROSS as f64;
+            let mut d = -depth;
+            while d <= depth {
+                let mut z = z0 + UP_STEP / 2.0;
+                while z < z1 {
+                    assert!(
+                        !held(at(u, d, z)),
+                        "{tower:?}: glass across the street portal at {:?}",
+                        at(u, d, z)
+                    );
+                    z += UP_STEP;
+                }
+                d += WALK_STEP;
+            }
+        }
+        // Inside the panel's depth: the glass stands again a set past each side and the head, not half a set past.
+        let mid = (z0 + z1) / 2.0;
+        let behind = |d: f64| {
+            [d, -d]
+                .into_iter()
+                .find(|&x| [lo - 2.0 * set, hi + 2.0 * set].iter().all(|&u| held(at(u, x, mid))))
+        };
+        let d = behind(PANEL_DEPTH / 2.0).unwrap_or_else(|| panic!("{tower:?}: no glass beside the portal"));
+        assert!(
+            held(at((lo + hi) / 2.0, d, z1 + 2.0 * set)),
+            "{tower:?}: no glass over the portal"
+        );
+        for p in [
+            at(lo - set / 2.0, d, mid),
+            at(hi + set / 2.0, d, mid),
+            at((lo + hi) / 2.0, d, z1 + set / 2.0),
+        ] {
+            assert!(
+                !held(p),
+                "{tower:?}: the glass at {p:?} isn't a set back from the portal"
+            );
+        }
+        // Only the entrance's quad changed: without its door, every other row is the same.
+        let entrance: Vec<_> = g
+            .doors
+            .iter()
+            .filter(|door| (door.centre.z - mid).abs() < NEAR)
+            .copied()
+            .collect();
+        assert_eq!(entrance.len(), 1, "{tower:?}: one street door");
+        let others: Vec<_> = g.doors.iter().filter(|door| **door != entrance[0]).copied().collect();
+        let without: Vec<PartRow> = lower(&others).rows.into_values().flatten().collect();
+        let changed: std::collections::BTreeSet<PieceTag> = without
+            .iter()
+            .filter(|r| !rows.contains(r))
+            .chain(rows.iter().filter(|r| !without.contains(r)))
+            .map(|r| r.tag)
+            .collect();
+        assert_eq!(changed.len(), 1, "{tower:?}: {changed:?}");
+        assert!(quads.contains(changed.iter().next().unwrap()), "{tower:?}");
     }
 }

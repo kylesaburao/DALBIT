@@ -199,7 +199,7 @@ pub fn lower_sampled(
             Prim::RingSegment {
                 mat, corners, lifted, ..
             } => ring::segment(*mat, corners, *lifted, tag, place)?,
-            Prim::Quad { mat, p, .. } => prism::quad(*mat, p, place),
+            Prim::Quad { mat, p, .. } => prism::quad(*mat, p, place, &openings, tag)?,
         };
         if lowering.family == Family::ZeroArea {
             report.zero_area.push(tag);

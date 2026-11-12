@@ -17,7 +17,7 @@ use crate::names::Mat;
 /// A lit-room cell's width, in studs (html line 284, `28`).
 const ROOM_W: f64 = 28.0;
 /// The glass keys a glass face picks from, low to high (html line 292, `'glass' + 0..2`).
-const GLASS_KEYS: [Mat; 3] = [Mat::Glass0, Mat::Glass1, Mat::Glass2];
+pub const GLASS_KEYS: [Mat; 3] = [Mat::Glass0, Mat::Glass1, Mat::Glass2];
 /// The height over which a face's texture key steps up by one (html line 292, `y1 / 1500`).
 const GLASS_STEP: f64 = 1500.0;
 /// The jitter's centre on a draw (html line 292, `rnd() - 0.5`).

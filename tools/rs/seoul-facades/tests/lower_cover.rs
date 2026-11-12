@@ -289,7 +289,7 @@ fn a_fin_flank_quad_is_a_panel_of_two_parts_and_a_flat_quad_is_nothing() {
         [30.0, 1010.0, 26.0],
         [30.0, 1010.0, 18.0],
     ];
-    let l = quad(Mat::GlassBox, &p, &place());
+    let l = quad(Mat::GlassBox, &p, &place(), &[], tag()).unwrap();
     assert_eq!((l.family, l.parts.len()), (Family::Quad, 2));
     let parts = ship(&l);
     sizes_ok(&parts);
@@ -301,8 +301,16 @@ fn a_fin_flank_quad_is_a_panel_of_two_parts_and_a_flat_quad_is_nothing() {
         [30.0, 1010.0, 18.0],
     ];
     let collinear = [flat[0], flat[1], [30.0, 900.0, 60.0], flat[0]];
-    assert_eq!(quad(Mat::GlassBox, &collinear, &place()).family, Family::ZeroArea);
-    assert!(quad(Mat::GlassBox, &collinear, &place()).parts.is_empty());
+    assert_eq!(
+        quad(Mat::GlassBox, &collinear, &place(), &[], tag()).unwrap().family,
+        Family::ZeroArea
+    );
+    assert!(
+        quad(Mat::GlassBox, &collinear, &place(), &[], tag())
+            .unwrap()
+            .parts
+            .is_empty()
+    );
 }
 
 /// A segment's four side faces, as the study's `ring` draws them.

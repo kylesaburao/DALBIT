@@ -133,7 +133,7 @@ fn sides(
 /// Every study piece of `t` placed by `place`, as the lowering makes it: a box's cube; a glass prism (its faces are
 /// panels round the doorways cut through them, the lift-stop portals' and `doors`, the lit rooms the game's) and GUST's
 /// junction prism ([`is_junction_glow`]) as their side panels; another prism as its outlines at its foot and top; a ring segment's section at its two rows; a quad thickened behind it as
-/// a panel. The plinth's prisms are left out ([`is_plinth`]): the band replaces them.
+/// a panel, a glass quad as the panels round the doorways cut through it. The plinth's prisms are left out ([`is_plinth`]): the band replaces them.
 pub(crate) fn study_solids(t: &Tower, place: &Placement, doors: &[Door], set: f64) -> Result<Vec<StudySolid>> {
     let openings = opening::openings(t, place, doors, set)?;
     let mut out = Vec::new();
@@ -180,12 +180,17 @@ pub(crate) fn study_solids(t: &Tower, place: &Placement, doors: &[Door], set: f6
             Prim::RingSegment { corners, .. } => {
                 out.push(StudySolid::new(tag, corners.iter().map(|p| place.point(*p)).collect()));
             }
-            Prim::Quad { p, .. } => {
-                out.push(StudySolid::new(
+            Prim::Quad { mat, p, .. } => match opening::glass_quad(*mat, p, place) {
+                Some(q) => {
+                    for piece in opening::cut(q, &openings, tag)? {
+                        out.push(StudySolid::new(tag, panel(&piece)));
+                    }
+                }
+                None => out.push(StudySolid::new(
                     tag,
                     panel(&p.iter().map(|c| place.point(*c)).collect::<Vec<_>>()),
-                ));
-            }
+                )),
+            },
         }
     }
     Ok(out)

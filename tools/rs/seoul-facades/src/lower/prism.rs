@@ -10,7 +10,8 @@
 //! - **Tapered, top the bottom scaled (the pavilion roof):** a shell: each side face a panel behind it, the base a
 //!   panel under it, and one box under the top for the small top cap (its overshoot reported).
 //! - **Loose quad:** a panel behind it (a right trapezoid is a box and a wedge); a quad off its plane two triangle
-//!   panels; a quad with no area nothing.
+//!   panels; a quad with no area nothing. A glass quad a doorway crosses is the panels round the doorway
+//!   ([`opening::cut`]).
 
 use geom::{Vec2, Vec3};
 
@@ -68,8 +69,31 @@ fn worse(a: Gap, b: Gap) -> Gap {
     }
 }
 
-/// Lowers a loose quad (its corners in the study's frame and winding).
-pub fn quad(mat: Mat, p: &[[f64; 3]; 4], place: &Placement) -> Lowering {
+/// Lowers a loose quad (its corners in the study's frame and winding); a glass quad less the `openings` on its plane,
+/// each piece its own panel (`tag` names the quad in a cut's error).
+pub fn quad(mat: Mat, p: &[[f64; 3]; 4], place: &Placement, openings: &[Opening], tag: PieceTag) -> Result<Lowering> {
+    if let Some(q) = opening::glass_quad(mat, p, place) {
+        let pieces = opening::cut(q, openings, tag)?;
+        if pieces != [q] {
+            let mut lowering = Lowering {
+                family: Family::Quad,
+                parts: Vec::new(),
+                gap: Gap::default(),
+            };
+            for piece in pieces {
+                if let Some((solids, gap)) = panel(&piece) {
+                    lowering.parts.extend(solids.into_iter().map(|s| (mat, s)));
+                    lowering.gap = worse(lowering.gap, gap);
+                }
+            }
+            return Ok(lowering);
+        }
+    }
+    Ok(whole_quad(mat, p, place))
+}
+
+/// Lowers a loose quad whole ([`quad`]).
+fn whole_quad(mat: Mat, p: &[[f64; 3]; 4], place: &Placement) -> Lowering {
     let pts: Vec<Vec3> = p.iter().map(|c| place.point(*c)).collect();
     let flat_area = Plane::through(&pts).map_or(0.0, |pl| area(&pts.iter().map(|q| pl.local(*q)).collect::<Vec<_>>()));
     if flat_area <= EPS {
