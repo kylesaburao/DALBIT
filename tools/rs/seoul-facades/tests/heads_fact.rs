@@ -1,6 +1,6 @@
 //! The heads' source (brief 64 item 34.5, `game::ground::places::below_heads`): Below's heads fact joined with the
-//! Towers section's own fields gives GUST's and SKY GATE's `BelowHeads` rows as today's committed Towers page holds
-//! them but for the service door (Below's lift door, its width about its middle), and NEEDLE's with its moved shaft;
+//! Towers section's own fields gives every tower's `BelowHeads` row as the committed Towers page holds it (the page
+//! written from the fact, never a kept copy), the service door Below's lift door (its width about its middle);
 //! another schema is refused.
 //!
 //! `cargo test -p seoul-facades --test heads_fact`
@@ -38,22 +38,16 @@ fn get<'a>(v: &'a Value, k: &str) -> &'a Value {
 }
 
 #[test]
-fn the_heads_are_belows_fact_with_the_towers_own_fields() {
+fn the_pages_heads_are_belows_fact_with_the_towers_own_fields() {
     let built = heads_table(&below_fact(&repo()).unwrap()).unwrap();
     let page = read_tree(&repo().join("studio/context/SeoulPlanTowers.luau")).unwrap();
     let kept = get(&page, places::key::BELOW_HEADS);
-    for tower in ["Gust", "SkyGate"] {
-        let (b, k) = (get(&built, tower), get(kept, tower));
-        for part in ["z", "stair", "landing"] {
-            assert_eq!(get(b, part), get(k, part), "{tower}.{part}");
-        }
-        for field in ["poly", "doorX", "face", "wallT"] {
-            assert_eq!(
-                get(get(b, "shaft"), field),
-                get(get(k, "shaft"), field),
-                "{tower}.shaft.{field}"
-            );
-        }
+    for tower in ["Needle", "Gust", "SkyGate"] {
+        assert_eq!(
+            get(&built, tower),
+            get(kept, tower),
+            "{tower}: the page's BelowHeads is the fact's"
+        );
     }
     let needle = get(get(&built, "Needle"), "shaft");
     let first = &list(get(needle, "poly"))[0];
