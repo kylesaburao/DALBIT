@@ -24,6 +24,8 @@ pub mod rng;
 pub mod rooms;
 pub mod tower;
 
+use std::collections::BTreeMap;
+
 use crate::names::{Builder, Helper, Mat};
 
 /// One piece the study draws, in the study's frame.
@@ -154,6 +156,23 @@ pub struct Tower {
     pub blobs: MatTable<Tagged<[f64; 6]>>,
     /// The study's `count`: boxes and blobs drawn.
     pub count: usize,
+    /// Where the next piece comes from: the attribution every push tags its piece with.
+    pub cursor: TagCursor,
+}
+
+/// The attribution state a build draws under, matching the node harness's (`oracle/recorder.js`): the builder, the html
+/// line of the builder's current drawing call, the outermost shared helper it is inside (an inner helper leaves it),
+/// and each site's next call index. Its methods are ported with the pushes (`study/tower.rs`).
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct TagCursor {
+    /// The builder drawing, once one has started.
+    pub builder: Option<Builder>,
+    /// The html line of the builder's current drawing call.
+    pub site: u32,
+    /// The outermost shared helper the current call is inside, or `None` for a piece drawn inline.
+    pub helper: Option<Helper>,
+    /// Each site's next call index, by site line.
+    pub calls: BTreeMap<u32, u32>,
 }
 
 impl Tower {
