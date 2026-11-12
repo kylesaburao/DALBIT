@@ -27,6 +27,7 @@ use crate::error::SiteError;
 use crate::inputs::towers_facts::{self, FACTS_SOURCE, TowersFacts};
 use crate::names::ids::{PAGE_BELOW, PAGE_DISTRICT, PAGE_SITE};
 use crate::oracle::PAGES;
+use crate::primaries::footprint::FootprintSource;
 
 /// Separates a source id's segments.
 const SEP: char = '.';
@@ -58,6 +59,8 @@ pub struct RepoInputs {
     pub towers: TowerContext,
     /// b6's Towers facts (Stage B's footprints and doors).
     pub towers_facts: TowersFacts,
+    /// Where the footprints come from: Stage B's facts unless a Stage A oracle test sets the Towers' forms.
+    pub footprints: FootprintSource,
 }
 
 impl std::fmt::Debug for RepoInputs {
@@ -96,6 +99,7 @@ impl RepoInputs {
             kit,
             towers: TowerContext::load(root).map_err(|e| SiteError::Name(e.to_string()))?,
             towers_facts: towers_facts::from_repo(root)?,
+            footprints: FootprintSource::default(),
         })
     }
 
