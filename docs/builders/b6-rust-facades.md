@@ -122,7 +122,10 @@ Updated at each step (the director's order, 2026-11-11), so a fresh b6 can take 
   and the missing ElementKind variants) (`b6-64-l3`..`l7`). Asked b5 for a `nonatomic` stream and a LevelOfDetail
   column in seoul-core's Models rows; D1 changes the Luau reader to match. L8 show lines (done 47f1c555c: runs eave/chamfer GUST 6/32, NEEDLE 7/160, SKY GATE 4/12 against today's 4/16,
   7/80, 4/16; run models are elements of a ShowRun kind; the inventory goes to b3 with the stack's sha)
-  and G5, the lift banks per leg with more stops (`b6-64-g5`, Luau in `studio/lifts`, from main; lands on its own). Game contract: `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b6/w2-contract.md`.
+  and G5, the lift banks per leg with more stops (`b6-64-g5` 7fce3aabe: several banks per tower by a `wall` field,
+  LegTerrace1-6 roles; follow-up running: LegPark1/2 stops so players reach the leg banks from the park, every plate
+  lists all the tower's stops, liftfields split, README 22 updated; lands on its own; walls stay plan-x, so G3 puts
+  each LiftLobby on a plan-x wall inside the core or the leg). Game contract: `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b6/w2-contract.md`.
 - **Contract for the ports:** `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b6/w1-contract.md` (ephemeral; its rules: frozen shared surface, own files, own
   cargo target, no check.sh outside land.sh, tags, parity at 1e-4).
 - **Peers:** b5's finish keys (`seoul_core::finishes`) landing on `b5r-62-finishes`; P3 `stone_spec` 8e16328cd lands
