@@ -40,13 +40,14 @@ hall is one 88-high room with the lift box standing free in the middle.
 
 A megatall's ground hall in 2100 Seoul: a quiet, dark, warm room in the house's language (README sections 1, 7, 8, 9),
 read as low oak pavilions (roofs at 24) standing free in a tall stone hall, the way the restaurant's main floor is
-rafts at +24 under a 48 soffit (README section 3). The whole floor is furnished: named zones along the walks and 48
-pavilion bays, 32 square, over the rest.
+rafts at +24 under a 48 soffit (README section 3). Named zones stand along the walks and 44 pavilion bays, 32
+square, stand over the rest, 8 or more apart.
 
 Local frame used in the render: u = plan x - 2252.067, v = plan y + 200. The tables give plan coordinates.
 
 **Clear walks** (README section 4: primary routes at least 12). They are reserved first as keep-outs; no zone, post
-or piece stands in one, and every zone is 8 or more from every walk.
+or piece stands in one, and every zone is 8 or more from every walk. The one exception is the portal vestibule's
+canopy and two screens, which stand inside the avenue's first 18 and leave 19 clear between the screens.
 
 | Walk | Plan x | Plan y | Width |
 |---|---|---|---|
@@ -76,7 +77,8 @@ or piece stands in one, and every zone is 8 or more from every walk.
   service lift's landing strip, joined to the stadium walk. Nothing of mine stands on the landings.
 
 **Zones** (keys as in the render; every seating group stands free of the walls; aisles between zones are 8 or more,
-checked for every pair; every zone is 12 or more from the core and the Below heads and 24 or more from the glass):
+checked for every pair; every zone is 12 or more from the core and the Below heads and 24 or more from the glass,
+the junction bay's set-back glass at plan x 1995.067 included):
 
 - Z2 Reception: 2 pavilion, 3 desk module with props, 3 slat screen, 1 backlit hanji field, 1 name plate, 2 console with moon jar, 2 bench, 2 vase plinth
 - Z4 Lobby bar: 2 pavilion, 1 bar or info counter, 14 bar stool, 1 bottle wall, 4 standing table, 4 nook bench, 6 pendant, 2 foot or lean rail
@@ -133,11 +135,6 @@ checked for every pair; every zone is 12 or more from the core and the Below hea
 - B42 Lounge B: 1 pavilion, 4 club seat, 1 rug, 2 round side table, 1 floor lamp, 1 table props set, 1 slat screen, 1 vase plinth
 - B43 Tea room: 1 pavilion, 2 kumiko screen, 1 inlaid low table, 4 floor seat, 1 brass table lamp, 1 vase plinth
 - B44 Lounge A: 1 pavilion, 1 sofa, 2 armchair, 1 rug, 1 inlaid low table, 1 round side table, 1 floor lamp, 1 table props set, 1 slat screen, 1 vase plinth
-- B45 Gallery bay: 1 pavilion, 2 display wall (panel, base, cap, 2 returns), 2 ink scroll with picture light, 2 vitrine, 2 bench, 2 vase plinth
-- B46 Lounge B: 1 pavilion, 4 club seat, 1 rug, 2 round side table, 1 floor lamp, 1 table props set, 1 slat screen, 1 vase plinth
-- B47 Reading bay: 1 pavilion, 2 sideboard or shelf unit, 2 wing chair, 1 round side table, 1 floor lamp, 1 rug, 1 table props set
-- B48 Game bay: 1 pavilion, 2 game table, 4 club seat, 1 rug, 2 brass table lamp, 1 slat screen
-
 Bay types: Lounge A (a sofa group), Lounge B (club seats), Tea room (kumiko screens, a low table, floor seats),
 Gallery bay (two display walls carrying scrolls, vitrines, benches), Reading bay (shelves, wing chairs), Game bay
 (two inlaid game tables, club seats). In Z11 the ten scrolls hang on the five display walls, two each.
@@ -146,7 +143,9 @@ Hall-wide:
 - Ceiling: a hung ceiling in the 3 under b6's slab (85 to 88; the slab is not cut): downstand ribs on the pier lines
   (6 each way, 77 apart, the outer bays 82.5), 45 square coffers and the 4 corner bays halved by the chamfers, each
   with 4 reveals, a slat field and 4 recessed downlight rings round one hidden fill light.
-- Floor: joint lines at the house's 8 pitch over b6's slab, and brass inlay fields where the walks cross; set flush
+- Floor: joint lines at the house's 8 pitch over b6's slab (69 each way, clipped at the slab's holes: the Below
+  stair opening, the service shaft and the LiftLobby, 24 more segments), and brass inlay fields where the walks
+  cross; set flush
   with the floor, with no lip at any door (b6's condition; the six packages treat the hall floors one way, which
   skygate-lobby is putting to the director).
 - Core cladding on b6's core: stone wainscot, walnut slats to 24, stone panels with reveals from 24 to 85.
@@ -160,80 +159,81 @@ Hall-wide:
   lantern each side (plan x 2496.1 to 2502.1). b7's T1 builds the frame, threshold and lit head (section 7 item 5).
 - Perimeter: 19 modules (2 benches, a stone lantern, a vase plinth), 16 in from the glass at the pier-bay centres;
   none in the portal's bay, the east axis' bay or the junction bay.
-- Glass foot: a stone skirting run with a brass line on the inside of each glass face (12 runs: the east face in
-  two at the portal, the west face's two returns and the junction bay's three, north, south and four chamfers), and
+- Glass foot: a stone skirting run with a brass line on the inside of each glass face (13 runs: the east face in
+  two at the portal, north, south, four chamfers, the west face's two returns, the junction bay's two jambs and its
+  set-back glass), and
   six window ledges with a foot rail and three counter stools each, between perimeter modules.
 
 ## 3. What gets built, by kind
 
 Parts per piece are the restaurant's, counted from an offline build of `studio/build/Build` at main (a helper's
 harness over the gates' mock build; 54,914 parts in all). Composed pieces (the pavilion, the coffer, the garden's
-stone, the display wall) are estimates built from the named restaurant pieces. This table and section 4's are two
+stone, the display wall) are estimates built from the named restaurant pieces; the pavilion stands on its own four
+posts and hangs from nothing. This table and section 4's are two
 views of one list.
 
-| Kind | Restaurant counterpart | Parts each | Count | Parts | Lights |
-|---|---|---|---|---|---|
-| pavilion | `Raft.luau raft` (70 to 190) on posts; `Fitout.luau downlight` (5) x4, one hidden fill Light | 90 | 61 | 5490 | 61 |
-| sofa | `Fitout.luau loungeChair` 2-seat sofa | 35 | 12 | 420 | 0 |
-| armchair | `Fitout.luau loungeChair` armchair | 22 | 24 | 528 | 0 |
-| club seat | `Fitout.luau loungeChair` club seat | 26 | 84 | 2184 | 0 |
-| wing chair | `Fitout.luau loungeChair` wing chair | 31 | 18 | 558 | 0 |
-| rug | `Fitout.luau rug` | 24 | 43 | 1032 | 0 |
-| inlaid low table | `Fitout.luau loungeTable` | 36 | 21 | 756 | 0 |
-| round side table | `Fitout.luau roundTable` | 12 | 48 | 576 | 0 |
-| floor lamp | `Fitout.luau floorLamp` | 6 | 37 | 222 | 37 |
-| table props set | `Hall.luau deskProps`, `Props.luau` (books, vase, tea lights, menus) | 30 | 35 | 1050 | 0 |
-| slat screen | `Fitout.luau slatScreen` | 17 | 37 | 629 | 0 |
-| kumiko screen | `Fitout.luau screen` | 75 | 12 | 900 | 0 |
-| folding screen | `Fitout.luau byeongpung` | 30 | 5 | 150 | 0 |
-| vase plinth | `Hall.luau vasePlinths` (plinth 3, vase 6) | 9 | 71 | 639 | 0 |
-| desk module with props | `Hall.luau Hall.desk` (5) and `deskProps` (20) | 25 | 4 | 100 | 4 |
-| name plate | `Fitout.luau wordmark` | 2 | 2 | 4 | 2 |
-| backlit hanji field | `Hall.luau moonField` | 22 | 1 | 22 | 1 |
-| bar or info counter | `Hall.luau` coffee bar (45), `Hall.desk` | 60 | 2 | 120 | 4 |
-| bar stool | `Furniture.luau barStool` | 38 | 14 | 532 | 0 |
-| bottle wall | `Hall.luau wineWall` (53 and 252 bottles) | 305 | 1 | 305 | 3 |
-| standing table | `Fitout.luau standingTable` | 3 | 10 | 30 | 0 |
-| nook bench | `Fitout.luau banquette` nook bench | 37 | 4 | 148 | 0 |
-| pendant | `Circulation.luau stair` pendant | 11 | 6 | 66 | 6 |
-| foot or lean rail | `Fitout.luau footRail`, `ledge` | 9 | 6 | 54 | 0 |
-| floor seat | `Fitout.luau bench` scaled to one seat | 8 | 24 | 192 | 0 |
-| brass table lamp | `Fitout.luau detailedLamp` | 6 | 18 | 108 | 18 |
-| bench | `Circulation.luau hallBench` | 9 | 82 | 738 | 0 |
-| vitrine | `Circulation.luau hallVitrine` | 18 | 20 | 360 | 20 |
-| ink scroll with picture light | the ink scroll (52 to 65, `Ink.luau`) | 60 | 22 | 1320 | 22 |
-| sideboard or shelf unit | `Fitout.luau sideboard` | 27 | 20 | 540 | 0 |
-| coat rack | `Fitout.luau coatRack` | 9 | 4 | 36 | 0 |
-| console with moon jar | `Circulation.luau hallConsole`, `moonJar` | 20 | 4 | 80 | 4 |
-| bamboo planter | `Circulation.luau bamboo` | 32 | 8 | 256 | 8 |
-| planter with tree | `Fitout.luau planter`, `tree` | 25 | 2 | 50 | 0 |
-| stone lantern | `Hall.luau seokdeung` (its `Kit.Light.Seokdeung` light) | 11 | 31 | 341 | 31 |
-| display wall (panel, base, cap, 2 returns) | `Architecture.luau panelled`, the wine wall's frame | 5 | 17 | 85 | 0 |
-| window ledge with 3 counter stools and foot rail | the window ledge (`Fitout.luau ledge` 9, `footRail` 9, `Furniture.luau counterStool` 55 x3) | 183 | 6 | 1098 | 0 |
-| glass-foot skirting run and brass line | `Architecture.luau walls` skirting | 2 | 12 | 24 | 0 |
-| sliding glass leaf with track | `Walls.luau door` (the 14-wide sliding openings) | 2 | 2 | 4 | 0 |
-| game table | `Fitout.luau loungeTable` with an inlaid board | 36 | 12 | 432 | 0 |
-| floor inlay field | `Architecture.luau inlays` | 37 | 9 | 333 | 0 |
-| oak canopy | `Raft.luau raft` (small) | 40 | 1 | 40 | 2 |
-| kerb wash block | `Hall.luau` kerb strips, `Fitout.luau cove` (3) | 3 | 12 | 36 | 12 |
-| coursed stone kerb block | floor 181's garden stone (729 coursed blocks) | 1 | 1520 | 1520 | 0 |
-| garden paving tile | floor 181's garden paving (about 815 tiles) | 1 | 800 | 800 | 0 |
-| stepping stone | the Sky Garden's stepping stones | 1 | 120 | 120 | 0 |
-| maple | `Fitout.luau tree` | 16 | 12 | 192 | 0 |
-| moss mound or rock | `Hall.luau planters` ferns, garden rocks | 1 | 250 | 250 | 0 |
-| pool (basin and water) | `Main.Water`, the hall's water channel | 14 | 1 | 14 | 2 |
-| garden step light | `Fitout.luau sconce` (2) | 2 | 7 | 14 | 7 |
-| hero moon | `Moon.luau Moon.build`, 96-cell plan | 1060 | 1 | 1060 | 1 |
-| ceiling rib | `Fitout.luau soffit` reveals | 1 | 12 | 12 | 0 |
-| coffer (4 reveals, 38 slats, 4 downlight rings of 5, 1 fill) | `Core.luau slatCeiling`, `Fitout.luau soffit`, `downlight` | 62 | 45 | 2790 | 45 |
-| corner half coffer | the same, clipped on the chamfer | 45 | 4 | 180 | 4 |
-| floor joint line | `Surfaces.luau tileField` joints | 1 | 138 | 138 | 0 |
-| core wainscot run | `Core.luau cladWall` Wainscot | 1 | 12 | 12 | 0 |
-| core slat (to 24) | `Core.luau cladWall` Slat | 1 | 170 | 170 | 0 |
-| core slat backing | `Core.luau cladWall` SlatBacking | 1 | 3 | 3 | 0 |
-| core stone panel (24 to 85) | `Architecture.luau panelled` | 1 | 110 | 110 | 0 |
-| **Total** | | | | **29973** | **294** |
-
+| Kind | Restaurant counterpart | Parts each | Count | Parts | Lights | Seats |
+|---|---|---|---|---|---|---|
+| pavilion | composed: 4 posts each with shoe and cap (12), 4 beams, 4 fascia, 16 roof slats each with 2 end caps as `Raft.luau raft` (48), a roof backing, 4 `Fitout.luau downlight` rings (20), 1 hidden fill carrier | 90 | 57 | 5130 | 57 | 0 |
+| sofa | `Fitout.luau loungeChair` 2-seat sofa | 35 | 12 | 420 | 0 | 24 |
+| armchair | `Fitout.luau loungeChair` armchair | 22 | 24 | 528 | 0 | 24 |
+| club seat | `Fitout.luau loungeChair` club seat | 26 | 76 | 1976 | 0 | 76 |
+| wing chair | `Fitout.luau loungeChair` wing chair | 31 | 16 | 496 | 0 | 16 |
+| rug | `Fitout.luau rug` | 24 | 40 | 960 | 0 | 0 |
+| inlaid low table | `Fitout.luau loungeTable` | 36 | 21 | 756 | 0 | 0 |
+| round side table | `Fitout.luau roundTable` | 12 | 45 | 540 | 0 | 0 |
+| floor lamp | `Fitout.luau floorLamp` | 6 | 35 | 210 | 35 | 0 |
+| table props set | `Hall.luau deskProps`, `Props.luau` (books, vase, tea lights, menus) | 30 | 33 | 990 | 0 | 0 |
+| slat screen | `Fitout.luau slatScreen` | 17 | 35 | 595 | 0 | 0 |
+| kumiko screen | `Fitout.luau screen` | 75 | 12 | 900 | 0 | 0 |
+| folding screen | `Fitout.luau byeongpung` | 30 | 5 | 150 | 0 | 0 |
+| vase plinth | `Hall.luau vasePlinths` (plinth 3, vase 6) | 9 | 68 | 612 | 0 | 0 |
+| desk module with props | `Hall.luau Hall.desk` (5) and `deskProps` (20) | 25 | 4 | 100 | 4 | 0 |
+| name plate | `Fitout.luau wordmark` | 2 | 2 | 4 | 2 | 0 |
+| backlit hanji field | `Hall.luau moonField` | 22 | 1 | 22 | 1 | 0 |
+| bar or info counter | `Hall.luau` coffee bar (45), `Hall.desk` | 60 | 2 | 120 | 4 | 0 |
+| bar stool | `Furniture.luau barStool` | 38 | 14 | 532 | 0 | 14 |
+| bottle wall | `Hall.luau wineWall` (53 and 252 bottles) | 305 | 1 | 305 | 3 | 0 |
+| standing table | `Fitout.luau standingTable` | 3 | 10 | 30 | 0 | 0 |
+| nook bench | `Fitout.luau banquette` nook bench | 37 | 4 | 148 | 0 | 12 |
+| pendant | `Circulation.luau stair` pendant | 11 | 6 | 66 | 6 | 0 |
+| foot or lean rail | `Fitout.luau footRail`, `ledge` | 9 | 6 | 54 | 0 | 0 |
+| floor seat | `Fitout.luau bench` scaled to one seat | 8 | 24 | 192 | 0 | 24 |
+| brass table lamp | `Fitout.luau detailedLamp` | 6 | 16 | 96 | 16 | 0 |
+| bench | `Circulation.luau hallBench` | 9 | 80 | 720 | 0 | 80 |
+| vitrine | `Circulation.luau hallVitrine` | 18 | 18 | 324 | 18 | 0 |
+| ink scroll with picture light | the ink scroll (52 to 65, `Ink.luau`) | 60 | 20 | 1200 | 20 | 0 |
+| sideboard or shelf unit | `Fitout.luau sideboard` | 27 | 18 | 486 | 0 | 0 |
+| coat rack | `Fitout.luau coatRack` | 9 | 4 | 36 | 0 | 0 |
+| console with moon jar | `Circulation.luau hallConsole`, `moonJar` | 20 | 4 | 80 | 4 | 0 |
+| bamboo planter | `Circulation.luau bamboo` | 32 | 8 | 256 | 8 | 0 |
+| planter with tree | `Fitout.luau planter`, `tree` | 25 | 2 | 50 | 0 | 0 |
+| stone lantern | `Hall.luau seokdeung` (its `Kit.Light.Seokdeung` light) | 11 | 31 | 341 | 31 | 0 |
+| display wall (panel, base, cap, 2 returns) | `Architecture.luau panelled`, the wine wall's frame | 5 | 15 | 75 | 0 | 0 |
+| window ledge with 3 counter stools and foot rail | the window ledge (`Fitout.luau ledge` 9, `footRail` 9, `Furniture.luau counterStool` 55 x3) | 183 | 6 | 1098 | 0 | 18 |
+| glass-foot skirting run and brass line | `Architecture.luau walls` skirting | 2 | 13 | 26 | 0 | 0 |
+| sliding glass leaf with track | `Walls.luau door` (the 14-wide sliding openings) | 2 | 2 | 4 | 0 | 0 |
+| game table | `Fitout.luau loungeTable` with an inlaid board | 36 | 10 | 360 | 0 | 0 |
+| floor inlay field | `Architecture.luau inlays` | 37 | 9 | 333 | 0 | 0 |
+| oak canopy | `Raft.luau raft` (small) | 40 | 1 | 40 | 2 | 0 |
+| kerb wash block | `Hall.luau` kerb strips, `Fitout.luau cove` (3) | 3 | 12 | 36 | 12 | 0 |
+| coursed stone kerb block | floor 181's garden stone (729 coursed blocks) | 1 | 1520 | 1520 | 0 | 0 |
+| garden paving tile | floor 181's garden paving (about 815 tiles) | 1 | 800 | 800 | 0 | 0 |
+| stepping stone | the Sky Garden's stepping stones | 1 | 120 | 120 | 0 | 0 |
+| maple | `Fitout.luau tree` | 16 | 12 | 192 | 0 | 0 |
+| moss mound or rock | `Hall.luau planters` ferns, garden rocks | 1 | 250 | 250 | 0 | 0 |
+| pool (basin and water) | `Main.Water`, the hall's water channel | 14 | 1 | 14 | 2 | 0 |
+| garden step light | `Fitout.luau sconce` (2) | 2 | 7 | 14 | 7 | 0 |
+| hero moon | `Moon.luau Moon.build`, 96-cell plan | 1060 | 1 | 1060 | 1 | 0 |
+| ceiling rib | `Fitout.luau soffit` reveals | 1 | 12 | 12 | 0 | 0 |
+| coffer (4 reveals, 38 slats, 4 downlight rings of 5, 1 fill) | `Core.luau slatCeiling`, `Fitout.luau soffit`, `downlight` | 62 | 45 | 2790 | 45 | 0 |
+| corner half coffer | the same, clipped on the chamfer | 45 | 4 | 180 | 4 | 0 |
+| floor joint line | `Surfaces.luau tileField` joints | 1 | 162 | 162 | 0 | 0 |
+| core wainscot run | `Core.luau cladWall` Wainscot | 1 | 12 | 12 | 0 | 0 |
+| core slat (to 24) | `Core.luau cladWall` Slat | 1 | 170 | 170 | 0 | 0 |
+| core slat backing | `Core.luau cladWall` SlatBacking | 1 | 3 | 3 | 0 | 0 |
+| core stone panel (24 to 85) | `Architecture.luau panelled` | 1 | 110 | 110 | 0 | 0 |
+| **Total** | | | | **28806** | **282** | **288** |
 Restaurant kinds and where they are here: walls with skirting and trims (the core cladding; the glass-foot
 skirting); ceilings (ribs and coffers; pavilion roofs); floor finishes and joints (lines, inlays, rugs, garden
 paving); doors and frames (the portal's sliding leaves; its frame is b7's T1; the stadium door and lift doors are
@@ -277,67 +277,62 @@ the portal's frame and pier chamfers (b7).
 | B11 Tea room | 2012.1 to 2044.1 | -40.0 to -8.0 | 1024 | 323 | 2 | 4 | 32 |
 | B12 Lounge A | 2436.1 to 2468.1 | -48.0 to -16.0 | 1024 | 303 | 2 | 4 | 30 |
 | B13 Gallery bay | 2308.1 to 2340.1 | -72.0 to -40.0 | 1024 | 292 | 5 | 2 | 29 |
-| B14 Lounge B | 2012.1 to 2044.1 | -80.0 to -48.0 | 1024 | 304 | 2 | 4 | 30 |
-| B15 Reading bay | 2436.1 to 2468.1 | -88.0 to -56.0 | 1024 | 278 | 2 | 2 | 27 |
-| B16 Game bay | 2012.1 to 2044.1 | -120.0 to -88.0 | 1024 | 319 | 3 | 4 | 31 |
-| B17 Lounge A | 2188.1 to 2220.1 | -120.0 to -88.0 | 1024 | 303 | 2 | 4 | 30 |
-| B18 Lounge B | 2228.1 to 2260.1 | -120.0 to -88.0 | 1024 | 304 | 2 | 4 | 30 |
-| B19 Tea room | 2072.1 to 2104.1 | -136.0 to -104.0 | 1024 | 323 | 2 | 4 | 32 |
-| B20 Lounge A | 2112.1 to 2144.1 | -136.0 to -104.0 | 1024 | 303 | 2 | 4 | 30 |
-| B21 Gallery bay | 2308.1 to 2340.1 | -176.0 to -144.0 | 1024 | 292 | 5 | 2 | 29 |
-| B22 Lounge B | 2428.1 to 2460.1 | -176.0 to -144.0 | 1024 | 304 | 2 | 4 | 30 |
-| B23 Reading bay | 2084.1 to 2116.1 | -248.0 to -216.0 | 1024 | 278 | 2 | 2 | 27 |
-| B24 Game bay | 2124.1 to 2156.1 | -248.0 to -216.0 | 1024 | 319 | 3 | 4 | 31 |
-| B25 Lounge A | 2164.1 to 2196.1 | -248.0 to -216.0 | 1024 | 303 | 2 | 4 | 30 |
-| B26 Lounge B | 2308.1 to 2340.1 | -248.0 to -216.0 | 1024 | 304 | 2 | 4 | 30 |
-| B27 Tea room | 2348.1 to 2380.1 | -248.0 to -216.0 | 1024 | 323 | 2 | 4 | 32 |
-| B28 Lounge A | 2388.1 to 2420.1 | -248.0 to -216.0 | 1024 | 303 | 2 | 4 | 30 |
-| B29 Gallery bay | 2428.1 to 2460.1 | -248.0 to -216.0 | 1024 | 292 | 5 | 2 | 29 |
-| B30 Lounge B | 2204.1 to 2236.1 | -280.0 to -248.0 | 1024 | 304 | 2 | 4 | 30 |
-| B31 Reading bay | 2012.1 to 2044.1 | -288.0 to -256.0 | 1024 | 278 | 2 | 2 | 27 |
-| B32 Game bay | 2308.1 to 2340.1 | -288.0 to -256.0 | 1024 | 319 | 3 | 4 | 31 |
-| B33 Lounge A | 2348.1 to 2380.1 | -288.0 to -256.0 | 1024 | 303 | 2 | 4 | 30 |
-| B34 Lounge B | 2388.1 to 2420.1 | -288.0 to -256.0 | 1024 | 304 | 2 | 4 | 30 |
-| B35 Tea room | 2428.1 to 2460.1 | -288.0 to -256.0 | 1024 | 323 | 2 | 4 | 32 |
-| B36 Lounge A | 2188.1 to 2220.1 | -320.0 to -288.0 | 1024 | 303 | 2 | 4 | 30 |
-| B37 Gallery bay | 2228.1 to 2260.1 | -320.0 to -288.0 | 1024 | 292 | 5 | 2 | 29 |
-| B38 Lounge B | 2012.1 to 2044.1 | -328.0 to -296.0 | 1024 | 304 | 2 | 4 | 30 |
-| B39 Reading bay | 2308.1 to 2340.1 | -328.0 to -296.0 | 1024 | 278 | 2 | 2 | 27 |
-| B40 Game bay | 2348.1 to 2380.1 | -328.0 to -296.0 | 1024 | 319 | 3 | 4 | 31 |
-| B41 Lounge A | 2388.1 to 2420.1 | -328.0 to -296.0 | 1024 | 303 | 2 | 4 | 30 |
-| B42 Lounge B | 2428.1 to 2460.1 | -328.0 to -296.0 | 1024 | 304 | 2 | 4 | 30 |
-| B43 Tea room | 2012.1 to 2044.1 | -368.0 to -336.0 | 1024 | 323 | 2 | 4 | 32 |
-| B44 Lounge A | 2420.1 to 2452.1 | -424.0 to -392.0 | 1024 | 303 | 2 | 4 | 30 |
-| B45 Gallery bay | 2188.1 to 2220.1 | -440.0 to -408.0 | 1024 | 292 | 5 | 2 | 29 |
-| B46 Lounge B | 2228.1 to 2260.1 | -440.0 to -408.0 | 1024 | 304 | 2 | 4 | 30 |
-| B47 Reading bay | 2308.1 to 2340.1 | -440.0 to -408.0 | 1024 | 278 | 2 | 2 | 27 |
-| B48 Game bay | 2348.1 to 2380.1 | -440.0 to -408.0 | 1024 | 319 | 3 | 4 | 31 |
+| B14 Lounge B | 2436.1 to 2468.1 | -88.0 to -56.0 | 1024 | 304 | 2 | 4 | 30 |
+| B15 Reading bay | 2188.1 to 2220.1 | -120.0 to -88.0 | 1024 | 278 | 2 | 2 | 27 |
+| B16 Game bay | 2228.1 to 2260.1 | -120.0 to -88.0 | 1024 | 319 | 3 | 4 | 31 |
+| B17 Lounge A | 2072.1 to 2104.1 | -136.0 to -104.0 | 1024 | 303 | 2 | 4 | 30 |
+| B18 Lounge B | 2112.1 to 2144.1 | -136.0 to -104.0 | 1024 | 304 | 2 | 4 | 30 |
+| B19 Tea room | 2308.1 to 2340.1 | -176.0 to -144.0 | 1024 | 323 | 2 | 4 | 32 |
+| B20 Lounge A | 2428.1 to 2460.1 | -176.0 to -144.0 | 1024 | 303 | 2 | 4 | 30 |
+| B21 Gallery bay | 2084.1 to 2116.1 | -248.0 to -216.0 | 1024 | 292 | 5 | 2 | 29 |
+| B22 Lounge B | 2124.1 to 2156.1 | -248.0 to -216.0 | 1024 | 304 | 2 | 4 | 30 |
+| B23 Reading bay | 2164.1 to 2196.1 | -248.0 to -216.0 | 1024 | 278 | 2 | 2 | 27 |
+| B24 Game bay | 2308.1 to 2340.1 | -248.0 to -216.0 | 1024 | 319 | 3 | 4 | 31 |
+| B25 Lounge A | 2348.1 to 2380.1 | -248.0 to -216.0 | 1024 | 303 | 2 | 4 | 30 |
+| B26 Lounge B | 2388.1 to 2420.1 | -248.0 to -216.0 | 1024 | 304 | 2 | 4 | 30 |
+| B27 Tea room | 2428.1 to 2460.1 | -248.0 to -216.0 | 1024 | 323 | 2 | 4 | 32 |
+| B28 Lounge A | 2204.1 to 2236.1 | -280.0 to -248.0 | 1024 | 303 | 2 | 4 | 30 |
+| B29 Gallery bay | 2308.1 to 2340.1 | -288.0 to -256.0 | 1024 | 292 | 5 | 2 | 29 |
+| B30 Lounge B | 2348.1 to 2380.1 | -288.0 to -256.0 | 1024 | 304 | 2 | 4 | 30 |
+| B31 Reading bay | 2388.1 to 2420.1 | -288.0 to -256.0 | 1024 | 278 | 2 | 2 | 27 |
+| B32 Game bay | 2428.1 to 2460.1 | -288.0 to -256.0 | 1024 | 319 | 3 | 4 | 31 |
+| B33 Lounge A | 2188.1 to 2220.1 | -320.0 to -288.0 | 1024 | 303 | 2 | 4 | 30 |
+| B34 Lounge B | 2228.1 to 2260.1 | -320.0 to -288.0 | 1024 | 304 | 2 | 4 | 30 |
+| B35 Tea room | 2308.1 to 2340.1 | -328.0 to -296.0 | 1024 | 323 | 2 | 4 | 32 |
+| B36 Lounge A | 2348.1 to 2380.1 | -328.0 to -296.0 | 1024 | 303 | 2 | 4 | 30 |
+| B37 Gallery bay | 2388.1 to 2420.1 | -328.0 to -296.0 | 1024 | 292 | 5 | 2 | 29 |
+| B38 Lounge B | 2428.1 to 2460.1 | -328.0 to -296.0 | 1024 | 304 | 2 | 4 | 30 |
+| B39 Reading bay | 2012.1 to 2044.1 | -360.0 to -328.0 | 1024 | 278 | 2 | 2 | 27 |
+| B40 Game bay | 2420.1 to 2452.1 | -424.0 to -392.0 | 1024 | 319 | 3 | 4 | 31 |
+| B41 Lounge A | 2188.1 to 2220.1 | -440.0 to -408.0 | 1024 | 303 | 2 | 4 | 30 |
+| B42 Lounge B | 2228.1 to 2260.1 | -440.0 to -408.0 | 1024 | 304 | 2 | 4 | 30 |
+| B43 Tea room | 2308.1 to 2340.1 | -440.0 to -408.0 | 1024 | 323 | 2 | 4 | 32 |
+| B44 Lounge A | 2348.1 to 2380.1 | -440.0 to -408.0 | 1024 | 303 | 2 | 4 | 30 |
 | Ceiling at 85 to 88 (hung under b6's slab) | hall-wide | | | 2982 | 49 | 0 | |
-| Floor lines and inlays | hall-wide | | | 397 | 0 | 0 | |
+| Floor lines and inlays | hall-wide | | | 421 | 0 | 0 | |
 | Core cladding | hall-wide | | | 295 | 0 | 0 | |
 | Hero moon | hall-wide | | | 1060 | 1 | 0 | |
 | Lift forecourt | hall-wide | | | 159 | 4 | 2 | |
 | Avenue kerb wash, 12 blocks | hall-wide | | | 36 | 12 | 0 | |
 | Portal vestibule (inside the portal) | hall-wide | | | 187 | 4 | 0 | |
 | Perimeter modules x19 (2 benches, stone lantern, vase plinth) | hall-wide | | | 722 | 19 | 38 | |
-| Glass foot: skirting on 12 runs, 6 window ledges | hall-wide | | | 1122 | 0 | 18 | |
-| **Total** | | | zones 103232 | **29973** | **294** | **300** | |
-
+| Glass foot: skirting on 13 runs, 6 window ledges | hall-wide | | | 1124 | 0 | 18 | |
+| **Total** | | | zones 99136 | **28806** | **282** | **288** | |
 **How it was got.** Each zone is a list of pieces (section 2) at the parts per piece in section 3.
 
 **Against the restaurant** (parts per 100 square studs). Measured in MOONLIGHT, every part inside a floor box: the
 host area of the main floor's hall 13.0 (504 parts on 3,888), the whole arrival hall 25.5 (2,863 on 11,232), a
 dining box 71. From the offline build: the main lift lobby 52 without its moon, the waiting lounge 81 on its own
-footprint, the main floor west of the portal 45. This plan: 29,973 parts on 288,900 square studs, 10.4 over the
-whole hall, 24 inside the zones' rectangles, each pavilion bay 27 to 32.
+footprint, the main floor west of the portal 45. This plan: 28,806 parts on 288,900 square studs, 10.0 over the
+whole hall; 21,820 of them on the zones' 99,136 square studs, 22.0; each pavilion bay 27 to 32.
 
 **The share.** The place is at 397,491 of 750,000; b7's pass is about 17,900, which leaves about 334,600 for the six
-fit-out builders. As drawn this plan is **29,973 parts** (9.0% of that), 294 Lights and 300 Seats.
+fit-out builders. As drawn this plan is **28,806 parts** (8.6% of that), 282 Lights and 288 Seats.
 
 ## 5. Lights
 
-294 Light instances (section 3's last column), none casting shadows (README section 9: accent lights cast none):
-49 coffer fills, one hidden fill per pavilion (61), 12 kerb washes, the stone lanterns' own (as the restaurant's
+282 Light instances (section 3's Lights column), none casting shadows (README section 9: accent lights cast none):
+49 coffer fills, one hidden fill per pavilion (57), 12 kerb washes, the stone lanterns' own (as the restaurant's
 `seokdeung`), and the fixtures' own (lamps, picture lights, cases, counters, pendants, the moon). The pavilions'
 other downlight rings and everything else that glows are Neon at low value in a recess, as in the restaurant.
 Visible fixtures are only kinds the house already has: pendants (over the bar), small brass table lamps, stone
@@ -353,12 +348,13 @@ What needs the user's word:
 1. **How dense the hall is** (the user: "fully detailed at the level of furniture and construction detail as the
    moonlight bbq floor"; rules.md "Detail over low poly": the detailed option first, its part cost the user's
    trade-off). The hall is about 288,900 square studs, five times the restaurant's main floor. Every option
-   furnishes the whole floor with the restaurant's pieces at the restaurant's fineness; they differ in how close the
-   groups stand.
+   uses the restaurant's pieces at the restaurant's fineness; they differ in how close the groups stand. As drawn,
+   the zones' rectangles cover 99,136 square studs (34%) and the walks, aisles and margins between them carry the
+   joint lines, inlays, ceiling and perimeter only.
    - At the main floor's whole-floor rate (45 per 100): about 130,000 parts, 39% of the six builders' headroom;
      three ground halls at that rate pass the cap alone.
    - At the arrival hall's rate (25.5): about 74,000 parts, 22%.
-   - As drawn (10.4, near the host area's 13.0): 29,973 parts, 9%.
+   - As drawn (10.0, near the host area's 13.0): 28,806 parts, 8.6%.
    Proposed answer: as drawn; it is the user's trade-off against the other five floors' budgets.
 2. **Light behind the collar glass.** The study's collar glass is dark and b6's record says the collar glass gets
    no lit rooms. A furnished hall with warm Lights will glow dimly through the dark glass at night. Proposed
@@ -434,3 +430,7 @@ What needs the user's word:
   pieces placed and the 12-from-glass claim corrected; the moon's sight line corrected; stone lanterns carry their
   Light; scrolls hang on display walls; exit signs added; signs moved out of the totals as pending, for the
   director.
+- Round 3: 8 issues (2 visible, 6 minor), all fixed: the bays kept 24 from the junction bay's set-back glass (44
+  bays); joint lines clipped at the slab's holes; the vestibule named as the walks' one exception; the skirting runs
+  recounted (13); the density figures recomputed; the pavilion's make-up and posts stated; a Seats column added;
+  the as-drawn coverage stated in section 6 item 1.

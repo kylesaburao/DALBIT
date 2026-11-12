@@ -14,8 +14,8 @@ Started 2026-11-12 by the director (session k-bbq-roblox). Brief: `docs/detail-n
 ## State (2026-11-12, step 1: survey and plan, no code)
 
 - **Live:** nothing of mine. The hall today is 73 parts, 2 Lights, no Seat, no fit-out.
-- **Plan:** `docs/detail-notes/64/fitout/needle-lobby/plan.md` with `lobby-plan.png`; 29,973 parts as drawn, 294 Lights,
-  300 Seats. The judge loop's result is in the step report to the director.
+- **Plan:** `docs/detail-notes/64/fitout/needle-lobby/plan.md` with `lobby-plan.png`; 28,806 parts as drawn, 282 Lights,
+  288 Seats. The judge loop's result is in the step report to the director.
 - **Waiting on:** the director's release; the user's answers (plan section 6); b6's core size (30.3) and stadium door
   position (30.1); b7 on the perimeter sill; the sign rows (plan section 7 item 6).
 
