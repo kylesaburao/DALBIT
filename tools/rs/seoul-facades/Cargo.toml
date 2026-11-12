@@ -1,0 +1,21 @@
+[package]
+name = "seoul-facades"
+version = "0.1.0"
+description = "The Seoul towers' facades (GUST, NEEDLE, SKY GATE) ported from the accepted facade study (docs/detail-notes/64/facade-3d.html), proved against its export, then lowered to game rows."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+geom = { path = "../geom" }
+serde.workspace = true
+
+[dev-dependencies]
+# The fixtures, the study's export and the harness's output are JSON: float_roundtrip parses each number to its exact
+# double.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+
+[build-dependencies]
+cache = { path = "../cache" }
+
+[lints]
+workspace = true
