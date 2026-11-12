@@ -5,6 +5,10 @@
 //! centres drawn over the grounds, each kept when it is clear and further than `grove_r` from every kept centre; then
 //! per centre a jittered `tree_pitch` grid within `grove_r`, each tree kept when it is clear and `tree_pitch` from every
 //! kept tree; then each tree's seed.
+//!
+//! A piece within its reach of an owner's outline or a site block (the SiteView's `blocks` and `owners()`, the outlines
+//! the owner keep-outs carry) isn't placed: the Python's plan rule (`dist_pt_poly` under the reach), never a test
+//! against placed rows; the plan-region probes are S8's assertion checks.
 
 use geom::Vec2;
 use geom::pymath::{dist, hypot};

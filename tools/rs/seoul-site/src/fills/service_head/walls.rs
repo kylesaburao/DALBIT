@@ -143,7 +143,15 @@ mod tests {
             meta: 0,
         };
         let door = walls_round(&mut o, &w, &[]).unwrap();
-        assert_eq!(door, Door { face: Face::W, edge: -1.0, g0: 7.0, g1: 13.0 });
+        assert_eq!(
+            door,
+            Door {
+                face: Face::W,
+                edge: -1.0,
+                g0: 7.0,
+                g1: 13.0
+            }
+        );
         let e = o.finish(FillFacts::default()).unwrap();
         // the west wall in two, its header and sill, then the south and north walls
         assert_eq!(e.rows.parts.len(), 6);

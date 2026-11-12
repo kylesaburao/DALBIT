@@ -1,5 +1,9 @@
 //! `site.path_lamps.main` (layer 4, package S6): lamps every `lamp_step` just off the grounds' flush paths and walks,
 //! none on paving or near an owner (`path_lamps`).
+//!
+//! A piece within its reach of an owner's outline or a site block (the SiteView's `blocks` and `owners()`, the outlines
+//! the owner keep-outs carry) isn't placed: the Python's plan rule (`dist_pt_poly` under the reach), never a test
+//! against placed rows; the plan-region probes are S8's assertion checks.
 
 use geom::Vec2;
 use geom::pymath::{degrees, dist};

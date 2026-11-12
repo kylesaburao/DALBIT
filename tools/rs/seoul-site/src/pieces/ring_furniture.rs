@@ -1,6 +1,10 @@
 //! `site.ring_furniture.main` (layer 4, package S6): the ring of trees in grates round `tree_r` in the free arcs
 //! between the exits, columns and entry band, with lamps, benches and bins between (`ring_furniture`, `blocked`,
 //! `free_arcs`, `put`); a piece within its reach of an owner's keep-out isn't placed.
+//!
+//! A piece within its reach of an owner's outline or a site block (the SiteView's `blocks` and `owners()`, the outlines
+//! the owner keep-outs carry) isn't placed: the Python's plan rule (`dist_pt_poly` under the reach), never a test
+//! against placed rows; the plan-region probes are S8's assertion checks.
 
 pub mod arcs;
 
