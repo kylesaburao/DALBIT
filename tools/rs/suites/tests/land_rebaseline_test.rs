@@ -1,13 +1,18 @@
-//! `tools/land.sh`'s gate step, which runs the gate as its downward `--rebaseline` and commits a changed baseline on
-//! the branch before the suites, end to end on a fixture: a bare origin, a main checkout and a worktree on branch
+//! `tools/land.sh`'s step 3 for a code range: the machine's landing lock between the plan and the gate, and the gate
+//! step, which runs the gate as its downward `--rebaseline` and commits a changed baseline on the branch before the
+//! suites, end to end on a fixture: a bare origin, a main checkout and a worktree on branch
 //! `feature` holding one commit, with stubs for the gate, which_suites, the suites, the hold reader, mcheck and the
-//! landing lock's holder (it prints land.sh's own LANDING_TAKEN and holds until its stdin ends, so the machine's
-//! landing queue is never touched; a land.sh without the lock leaves it unused). The
-//! driver sources land.sh's functions (every line before its trap loop) and points its tool constants at the stubs; the
-//! gate keeps land.sh's own arguments, so the stub fails unless it is given `--rebaseline`. The baseline sits at a
-//! fixture path, which the stub names in its `wrote` line as the gate does; the real gate and baseline are never run or
-//! touched.
+//! landing lock's holder (it prints land.sh's own LANDING_TAKEN and holds until its stdin ends, so the real mhold and
+//! the machine's landing queue are never touched). The driver sources land.sh's functions (every line before its trap
+//! loop) and points its tool constants at the stubs; the gate keeps land.sh's own arguments, so the stub fails unless
+//! it is given `--rebaseline`. The baseline sits at a fixture path, which the stub names in its `wrote` line as the
+//! gate does; the real gate and baseline are never run or touched. which_suites, the holder, the gate and the suites
+//! each append a line to one order file as they start, and land.sh's texts are read from land.sh rather than copied.
 //!
+//! - `a_code_range_takes_the_lock_between_the_plan_and_the_gate`: the holder is called once, as `land <checkout>
+//!   <branch>`, after which_suites and before the gate, and land.sh prints its LANDING_TAKEN line.
+//! - `a_holder_that_ends_before_the_lock_stops_at_step_3`: a holder that prints a queue line and ends stops the
+//!   landing at step 3 with LANDING_ENDED, its queue line printed, no gate or suite run and nothing pushed.
 //! - `a_new_file_at_zero_commits_the_baseline_and_lands`: the rebaseline adds a file at 0 and lowers a count, so one
 //!   commit of the baseline alone, BASELINE_SUBJECT naming both files, is on the branch when the suites run, and the
 //!   push carries it to origin's main.
@@ -24,8 +29,11 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// land.sh's line that names the baseline commit's subject, which the test reads rather than copies.
+/// land.sh's names for the texts the test reads: the baseline commit's subject, the holder's taken line and the stop
+/// when the holder ends first.
 const SUBJECT_KEY: &str = "BASELINE_SUBJECT=";
+const TAKEN_KEY: &str = "LANDING_TAKEN=";
+const ENDED_KEY: &str = "LANDING_ENDED=";
 /// The fixture's baseline: a path of the fixture's own, never the gate's.
 const BASELINE: &str = "gates/fixture_baseline.json";
 const BASELINE_TEXT: &str = "{\"studio/x/Old.luau\": 2}\n";
@@ -36,6 +44,12 @@ const FEATURE_SUBJECT: &str = "feature: New";
 /// What the stubs record: the gate's arguments, one line per call, and the branch as the suites see it.
 const GATE_CALLS: &str = "gate.calls";
 const SUITES_SEEN: &str = "suites.seen";
+/// The stubs' start lines, in order: which_suites, the holder (with its arguments), the gate and the suites.
+const ORDER: &str = "order";
+/// The holder's case that prints a queue line (given in QUEUE_ENV) and ends before it holds the lock.
+const ENDS_CASE: &str = "ends";
+const QUEUE_ENV: &str = "FIXTURE_QUEUE_LINE";
+const QUEUE_LINE: &str = "landing queue: position 2 of 2, held by 1 /fixture/other other";
 /// The case the gate stub plays.
 const CASE_ENV: &str = "FIXTURE_CASE";
 
@@ -60,6 +74,7 @@ land "$@"
 
 /// The gate stub: records its arguments, then plays the case in FIXTURE_CASE in the gate's own lines.
 const GATE_STUB: &str = r#"#!/bin/zsh
+print -r -- gate >> ${0:h:h}/order
 print -r -- "$*" >> ${0:h:h}/gate.calls
 [[ "$*" == --rebaseline ]] || { print -r -- "FAIL stub: given '$*', not --rebaseline"; exit 2 }
 b=gates/fixture_baseline.json
@@ -93,15 +108,25 @@ print -r -- "ALL PASS"
 "#;
 
 /// which_suites' stub: one listed suite, run through the suites stub beside it.
-const WHICH_STUB: &str = "#!/bin/zsh\nprint -r -- \"${0:h}/suites --only fixture/tests/run.luau\"\n";
+const WHICH_STUB: &str = r#"#!/bin/zsh
+print -r -- which >> ${0:h:h}/order
+print -r -- "${0:h}/suites --only fixture/tests/run.luau"
+"#;
 /// The suites stub: records the branch's last subject and the tree's status, then passes.
 const SUITES_STUB: &str = r#"#!/bin/zsh
+print -r -- suites >> ${0:h:h}/order
 { git log -1 --format=%s; git status --porcelain } > ${0:h:h}/suites.seen
 print -r -- "PASS fixture/tests/run.luau"
 print -r -- "DONE 1 passed, 0 failed"
 "#;
-/// The landing lock's holder: says it holds the lock, and holds it until land.sh ends.
+/// The landing lock's holder: records its arguments, then says it holds the lock and holds it until land.sh ends, or
+/// in the `ends` case prints FIXTURE_QUEUE_LINE and ends.
 const LANDING_STUB: &str = r#"#!/bin/zsh
+print -r -- "landing $*" >> ${0:h:h}/order
+if [[ $FIXTURE_CASE == ends ]]; then
+  print -r -- "$FIXTURE_QUEUE_LINE"
+  exit 0
+fi
 print -r -- "$LANDING_TAKEN"
 cat > /dev/null
 "#;
@@ -129,13 +154,15 @@ fn land_sh() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../land.sh")
 }
 
-fn subject() -> String {
+/// The quoted value on land.sh's line that starts with `key`.
+fn constant(key: &str) -> String {
     let text = fs::read_to_string(land_sh()).unwrap();
     let line = text
         .lines()
-        .find(|l| l.starts_with(SUBJECT_KEY))
-        .expect("land.sh names BASELINE_SUBJECT");
-    line[SUBJECT_KEY.len()..].trim_matches('"').to_owned()
+        .find(|l| l.starts_with(key))
+        .unwrap_or_else(|| panic!("land.sh names {key}"));
+    let value = line[key.len()..].strip_prefix('"').expect("a quoted value");
+    value[..value.find('"').expect("a closing quote")].to_owned()
 }
 
 /// `program` in `dir` with git reading no user or system config, so the machine's settings can't change a fixture
@@ -212,6 +239,7 @@ impl Fixture {
         let out = isolated("zsh", &self.wt)
             .env("PATH", path)
             .env(CASE_ENV, case)
+            .env(QUEUE_ENV, QUEUE_LINE)
             .env_remove("MCHECK_TASK")
             .env_remove("MCHECK_WRITER")
             .args(["-c", DRIVER, "land"])
@@ -230,12 +258,24 @@ impl Fixture {
         fs::read_to_string(self.dir.join(name)).ok()
     }
 
+    /// The lines a stub recorded in `name`, none when it wrote nothing.
+    fn lines(&self, name: &str) -> Vec<String> {
+        self.read(name).unwrap_or_default().lines().map(str::to_owned).collect()
+    }
+
     fn gate_calls(&self) -> Vec<String> {
-        self.read(GATE_CALLS)
-            .unwrap_or_default()
-            .lines()
-            .map(str::to_owned)
-            .collect()
+        self.lines(GATE_CALLS)
+    }
+
+    /// The stubs' start lines, in order.
+    fn order(&self) -> Vec<String> {
+        self.lines(ORDER)
+    }
+
+    /// The holder's start line for this fixture's worktree, as land.sh calls it.
+    fn holder_line(&self) -> String {
+        let checkout = fs::canonicalize(&self.wt).unwrap();
+        format!("landing land {} {BRANCH}", checkout.display())
     }
 
     /// The branch's subjects beyond main's first commit, newest first.
@@ -269,7 +309,7 @@ fn a_new_file_at_zero_commits_the_baseline_and_lands() {
         landing.out
     );
     assert_eq!(f.gate_calls(), ["--rebaseline"]);
-    let subject = subject();
+    let subject = constant(SUBJECT_KEY);
     assert_eq!(f.branch_subjects(), [subject.clone(), FEATURE_SUBJECT.to_owned()]);
     let body = git(&f.wt, &["log", "-1", "--format=%b"]);
     assert!(body.contains(&format!("entered at 0: {NEW_FILE}")), "{body}");
@@ -345,6 +385,53 @@ fn an_unchanged_baseline_makes_no_commit() {
     assert_eq!(f.gate_calls(), ["--rebaseline"]);
     assert_eq!(f.branch_subjects(), [FEATURE_SUBJECT]);
     assert_eq!(f.read(SUITES_SEEN).unwrap(), format!("{FEATURE_SUBJECT}\n"));
+    assert!(f.clean());
+    f.done();
+}
+
+#[test]
+fn a_code_range_takes_the_lock_between_the_plan_and_the_gate() {
+    let f = fixture("lock");
+    let landing = f.land("same", &[BRANCH]);
+    assert_eq!(landing.code, 0, "{}", landing.out);
+    assert_eq!(
+        f.order(),
+        [
+            "which".to_owned(),
+            f.holder_line(),
+            "gate".to_owned(),
+            "suites".to_owned()
+        ],
+        "{}",
+        landing.out
+    );
+    let taken = constant(TAKEN_KEY);
+    assert!(landing.out.lines().any(|l| l == taken), "{}", landing.out);
+    assert_eq!(
+        git(&f.origin, &["rev-parse", "main"]),
+        git(&f.wt, &["rev-parse", "HEAD"])
+    );
+    f.done();
+}
+
+#[test]
+fn a_holder_that_ends_before_the_lock_stops_at_step_3() {
+    let f = fixture(ENDS_CASE);
+    let before = git(&f.wt, &["rev-parse", "HEAD"]);
+    let origin_before = git(&f.origin, &["rev-parse", "main"]);
+    let landing = f.land(ENDS_CASE, &[BRANCH]);
+    assert_eq!(landing.code, 1, "{}", landing.out);
+    assert!(landing.out.lines().any(|l| l == QUEUE_LINE), "{}", landing.out);
+    let stop = format!("STOPPED at step 3: {} (", constant(ENDED_KEY));
+    assert!(landing.out.lines().any(|l| l.starts_with(&stop)), "{}", landing.out);
+    assert_eq!(
+        f.order(),
+        ["which".to_owned(), f.holder_line()],
+        "no gate or suite after the holder ends: {}",
+        landing.out
+    );
+    assert_eq!(git(&f.wt, &["rev-parse", "HEAD"]), before);
+    assert_eq!(git(&f.origin, &["rev-parse", "main"]), origin_before);
     assert!(f.clean());
     f.done();
 }
