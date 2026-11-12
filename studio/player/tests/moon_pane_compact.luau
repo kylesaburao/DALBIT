@@ -7,6 +7,8 @@
 --     python3 studio/gates/luau_bundle.py studio/player/tests/moon_pane_compact.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`. It prints one line
 -- per test (and the phone fit's table) and ends with the totals; it exits with an error when a test fails.
+local EdgeSlot = require("../client/EdgeSlot")
+local HudLayout = require("../client/HudLayout")
 local HudNames = require("../client/HudNames")
 local KitArg = require("./kit_arg")
 local MoonLayout = require("../client/MoonLayout")
@@ -155,25 +157,34 @@ test("equal cells: two buttons half the row less half the gap; a lone one the ro
 	local s1, o1 = MoonPaneCompact.cell(1, BOARD.gap)
 	eq(s1, 1, "one: scale")
 	eq(o1, 0, "one: offset")
+	eq(
+		MoonPaneCompact.cellCount(1, T),
+		BOARD.columns,
+		"the action row: a lone action takes one of the board's two cells"
+	)
+	eq(MoonPaneCompact.cellCount(3, T), 3, "three parts, three cells")
 end)
 
-test("the shared button row is split into cells (PhoneItem BUY GIFT, PhoneEquip, PhoneViewPass)", function()
+test("the action row is one row of parts in cells (PhoneItem BUY GIFT, PhoneEquip, PhoneViewPass)", function()
 	local v = compactView(gat())
 	eq(#v.rows, 1, "PhoneItem: one row")
 	eq(v.rows[1].cells, true, "PhoneItem: BUY and GIFT in cells")
+	eq(#(v.rows[1].parts :: { MoonPaneRules.Row }), 2, "PhoneItem: two parts")
 	local owned = gat()
 	owned.owned, owned.equippable, owned.giftable = true, true, false
 	local lone = compactView(owned)
-	eq(#lone.rows[1].buttons, 1, "a lone EQUIP")
-	eq(lone.rows[1].cells, true, "a lone EQUIP fills the row")
+	local loneParts = lone.rows[1].parts :: { MoonPaneRules.Row }
+	eq(#loneParts, 1, "a lone EQUIP")
+	eq(loneParts[1].label, nil, "EQUIP without its label")
 	local halo = gat()
 	halo.key, halo.price, halo.currency = "aurora_scarf", 99, MoonPaneRules.Currency.Robux
 	halo.giftable, halo.needsPass = false, true
 	local pass = compactView(halo)
-	eq(pass.rows[1].cells, true, "PhoneViewPass: BUY R$ 99 fills its row")
-	eq(pass.rows[1].buttons[1].role, ROLE.RobuxMain, "BUY R$ 99 is the main Robux spend")
-	eq(pass.rows[2].buttons[1].act, ACT.ViewPass, "VIEW PASS on its own row")
-	eq(pass.rows[2].cells, nil, "VIEW PASS keeps its label")
+	local passParts = pass.rows[1].parts :: { MoonPaneRules.Row }
+	eq(#pass.rows, 1, "PhoneViewPass: one row")
+	eq(passParts[1].buttons[1].role, ROLE.RobuxMain, "BUY R$ 99 is the main Robux spend")
+	eq(passParts[2].buttons[1].act, ACT.ViewPass, "VIEW PASS in the second cell")
+	eq(passParts[2].label, T.GiftNeedsPass, "VIEW PASS keeps its label (GIFT NEEDS GIFT PASS)")
 	local confirm = compactView(gat(), PHASE.Confirm)
 	eq(confirm.rows[#confirm.rows].cells, nil, "CANCEL and CONFIRM keep their widths (PhoneConfirm)")
 end)
@@ -223,6 +234,96 @@ test("the phone fit: browse fits with its preview; a confirm fits, its preview d
 			if not c.spend then
 				eq(h, BOARD.phone, c.name .. " keeps its preview at " .. screen.name)
 			end
+		end
+	end
+end)
+
+-- board-check R3-3: on a phone the item view's actions share one row of at least CompactActionCells equal cells (the
+-- Phone* boards' 1fr 1fr: PhoneItem BUY GIFT, PhoneShort GET MOON and GIFT NEEDS MOON, PhoneViewPass BUY R$ 99 and
+-- VIEW PASS; a staff member short of MOON gets EQUIP, GET MOON and GIFT NEEDS MOON), and nothing of it sits below the
+-- panel's bottom at 844 x 390 or 667 x 375 (under the phone's 44 px topbar or Studio's 58), every disc present. Each
+-- cell's button keeps its words' room; a label beside a button takes what is left (truncated).
+type PhoneScreen = { name: string, W: number, h: number, insets: MoonLayout.Insets }
+local STUDIO: MoonLayout.Insets = { top = T.TopbarReference, left = 0, right = 0, bottom = 0 }
+local PHONES: { PhoneScreen } = {
+	{ name = "844x390", W = 844, h = 390, insets = PHONE },
+	{ name = "667x375", W = 667, h = 375, insets = SMALL },
+	{ name = "667x375 studio", W = 667, h = 375, insets = STUDIO },
+}
+
+-- the compact panel's rect beside every disc on touch (MoonPanel.layout's)
+local function phoneRect(sc: PhoneScreen): MoonLayout.Rect
+	local s = MoonLayout.hudScale(sc.h, D)
+	local guiW, guiH = sc.W - sc.insets.left - sc.insets.right, sc.h - sc.insets.top - sc.insets.bottom
+	local jumpTop = EdgeSlot.jumpRule(guiW, guiH, Kit.Player).y
+	local n = #string.split(D.EdgeButtons, ",")
+	local column = MoonLayout.discColumn(guiW, guiH, s, n, D, jumpTop)
+	return MoonLayout.compact(sc.h, sc.insets, { left = column.left + sc.insets.left, gap = column.gap }, D)
+end
+
+test("R3-3: the phone item view's actions share one row of equal cells, inside the panel", function()
+	local short = gat()
+	short.price = 1400 -- more than the balance: GET MOON and GIFT NEEDS MOON
+	local owned = gat()
+	owned.owned, owned.equippable = true, true
+	local pass = gat()
+	pass.key, pass.price, pass.currency = "aurora_scarf", 99, MoonPaneRules.Currency.Robux
+	pass.giftable, pass.needsPass = false, true
+	local staffShort = table.clone(short)
+	staffShort.equippable = true
+	local cases: { { name: string, item: MoonPaneRules.PaneItem, staff: boolean, parts: number } } = {
+		{ name = "BUY GIFT", item = gat(), staff = false, parts = 2 },
+		{ name = "GET MOON", item = short, staff = false, parts = 2 },
+		{ name = "EQUIP GIFT", item = owned, staff = false, parts = 2 },
+		{ name = "BUY R$ VIEW PASS", item = pass, staff = false, parts = 2 },
+		{ name = "staff EQUIP GET MOON", item = staffShort, staff = true, parts = 3 },
+	}
+	for _, c in cases do
+		local m = MoonPaneRules.new(NAMES, T)
+		MoonPaneRules.reset(m, c.item.key)
+		local cx = ctx()
+		cx.staff = c.staff
+		local v = MoonPaneView.view(m, c.item, cx, T, true)
+		eq(#v.rows, 1, c.name .. ": one action row")
+		local r = v.rows[1]
+		eq(r.cells, true, c.name .. ": in cells")
+		local parts: { MoonPaneRules.Row } = if r.parts ~= nil then r.parts else {}
+		eq(#parts, c.parts, c.name .. ": its parts")
+		local below = MoonPaneCompact.bodyHeight(v, T, D)
+		for _, sc in PHONES do
+			local rect = phoneRect(sc)
+			local room = rect.height - T.CompactChrome
+			local want = MoonPaneCompact.previewHeight(KIND.Item, v.phase, ROOM.Phone, T)
+			local h = MoonPaneCompact.fitPreview(want, below, room, v.phase, D.RowGap)
+			local need = below + (if h > 0 then h + D.RowGap else 0)
+			local what = c.name .. " at " .. sc.name
+			eq(need <= room, true, string.format("%s: needs %d of %d", what, need, room))
+			local count = MoonPaneCompact.cellCount(#parts, T)
+			local scale, offset = MoonPaneCompact.cell(count, D.RowGap)
+			local cellW = (rect.width - 2 * T.CompactPadding) * scale + offset
+			for _, part in parts do
+				for _, b in part.buttons do
+					local _, buttonW = MoonPaneCompact.part(cellW, MoonPaneView.buttonWidth(b, T, D), part, D.RowGap)
+					local words = HudLayout.estimateWidth(b.words, D.ChipTextSize, D.TextAdvanceEstimate)
+					eq(
+						words + 2 * D.ChipPaddingX <= buttonW,
+						true,
+						string.format("%s: %s in %.1f px", what, b.words, buttonW)
+					)
+				end
+			end
+			print(
+				string.format(
+					"  CELLS %-22s %s: %d cells of %.1f, preview %d, needs %d of %d",
+					c.name,
+					sc.name,
+					count,
+					cellW,
+					h,
+					need,
+					room
+				)
+			)
 		end
 	end
 end)
