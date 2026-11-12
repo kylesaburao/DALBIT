@@ -49,6 +49,15 @@ const HALL: u32 = 1;
 const HEADS: u32 = 4;
 /// The hall's lift lobby's face (`towers.<tower>.lobby.1.2.0`).
 const HALL_LIFT: u32 = 2;
+/// The shaft enclosure's parts' name (`seoul_towers_layout.py`'s `N_SHAFT`), its pit's among them.
+const SHAFT: &str = seoul_facades::game::park::lobby::names::name::SHAFT;
+
+/// Whether a lobby row is its shafts' pit: a shaft part whose top is the parked car's floor's underside at the street
+/// (the floor's foot, a car slab under it).
+fn is_pit(r: &seoul_facades::game::GameRow) -> bool {
+    let v = game_park_support::values().lobby;
+    r.name == Some(SHAFT) && (r.part.centre.z + r.part.size.z / 2.0 + v.car_slab).abs() < NEAR
+}
 
 /// The checkout's root.
 fn repo() -> std::path::PathBuf {
@@ -808,10 +817,16 @@ fn each_rows_local_fields_are_todays() {
     }
 }
 
-/// Today's row of the street lobby's `LiftLobby` as the hall sets it in its floor: a row wholly in the floor ends a set
-/// under its top, and a row whose foot is the floor's foot starts a set over it (the floor the lobby's car slab deep).
-fn in_street_floor(centre: &mut Vec3, size: &mut Vec3) {
+/// Today's row of the street lobby's `LiftLobby` as the hall sets it in its floor: a shaft wall reaches down its pit
+/// (a car slab deeper); any other row wholly in the floor ends a set under its top, and one whose foot is the floor's
+/// foot starts a set over it (the floor the lobby's car slab deep).
+fn in_street_floor(name: Option<&str>, centre: &mut Vec3, size: &mut Vec3) {
     let v = game_park_support::values().lobby;
+    if name == Some(SHAFT) {
+        size.z += v.car_slab;
+        centre.z -= v.car_slab / 2.0;
+        return;
+    }
     if centre.z + size.z / 2.0 <= NEAR {
         size.z -= v.set;
         centre.z -= v.set / 2.0;
@@ -845,6 +860,7 @@ fn needles_lift_rows_and_lobbies_are_todays() {
     let rows: Vec<(ElementId, &seoul_facades::game::GameRow)> = lift_lobbies(g)
         .into_iter()
         .flat_map(|id| g.out.rows[&id].iter().map(move |r| (id, r)))
+        .filter(|(_, r)| !is_pit(r))
         .collect();
     let was = was["rows"].as_array().unwrap();
     assert_eq!(rows.len(), was.len());
@@ -854,7 +870,7 @@ fn needles_lift_rows_and_lobbies_are_todays() {
         assert_eq!(r.part.finish.to_string(), w["finish"].as_str().unwrap());
         let (mut centre, mut size) = (v3(&w["centre"]), v3(&w["size"]));
         if *id == ElementId::new(TowerKey::Needle, ElementKind::Lobby, HALL, HALL_LIFT, 0) {
-            in_street_floor(&mut centre, &mut size);
+            in_street_floor(w["name"].as_str(), &mut centre, &mut size);
         }
         assert_eq!(r.part.centre, centre, "{id} {:?}", r.name);
         assert_eq!(r.part.size, size, "{id} {:?}", r.name);
@@ -1336,5 +1352,45 @@ fn each_service_lift_landing_is_closed_by_leaves_the_runtime_slides() {
             .iter()
             .filter(|r| r.name == Some(seoul_facades::game::park::lobby::names::name::SILL));
         assert_eq!(sill.count(), 1, "{tower:?}: a sill under the door");
+    }
+}
+
+/// The core bank's lowest stop is the street, where the hall's floor is open round its shafts: one pit slab floors
+/// them, its top the parked car's floor's underside (a car slab under the street), under every shaft's middle, the
+/// shafts' walls reaching its foot. No other stop has a pit.
+#[test]
+fn the_street_lobbys_shafts_stand_on_their_pit() {
+    let v = game_park_support::values().lobby;
+    for tower in TowerKey::ALL {
+        let g = ground(tower);
+        let id = ElementId::new(tower, ElementKind::Lobby, HALL, HALL_LIFT, 0);
+        let pits: Vec<_> = g.out.rows[&id].iter().filter(|r| is_pit(r)).collect();
+        assert_eq!(pits.len(), 1, "{tower:?}: one pit");
+        let pit = &pits[0].part;
+        let foot = pit.centre.z - pit.size.z / 2.0;
+        assert!((pit.size.z - v.car_slab).abs() < NEAR, "{tower:?}: a car slab thick");
+        let lobby = g
+            .lifts
+            .iter()
+            .find(|r| r.path == format!("{PATH_ROOT}.{}.Lobby.LiftLobby", tower.key()))
+            .unwrap();
+        let s = &lobby.stop;
+        for i in 0..s.doors {
+            let local = s.door1 + s.along * (s.pitch * i as f64) - s.inward * (v.lobby_wall + s.depth / 2.0);
+            let p = s.world(Vec3::new(local.x, local.y, foot + pit.size.z / 2.0));
+            assert!(holds(pit, p, 0.0), "{tower:?}: shaft {i}'s middle over the pit");
+        }
+        let shafts = g.out.rows[&id].iter().filter(|r| r.name == Some(SHAFT) && !is_pit(r));
+        for r in shafts {
+            assert!(
+                (r.part.centre.z - r.part.size.z / 2.0 - foot).abs() < NEAR,
+                "{tower:?}: a shaft wall to the pit's foot"
+            );
+        }
+        for (other, rows) in &g.out.rows {
+            if *other != id {
+                assert!(!rows.iter().any(is_pit), "{tower:?}: {other} has a pit");
+            }
+        }
     }
 }

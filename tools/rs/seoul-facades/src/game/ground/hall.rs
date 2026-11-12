@@ -2,13 +2,12 @@
 //! (open over the below-street heads and round the lift shafts), under the collar's slab, which is its ceiling; the core
 //! bank's `LiftLobby` (the house lift lobby, [`super::stops::lay_lobby`]) in its core, the house's core walls round it
 //! from the floor to the slab, open at its mouth ([`super::stops::core`], in the `Lobby` Model), its feet reaching into
-//! the floor a set short of its foot and its sills a set under its top ([`off_foot`], [`in_floor`]); and the heads Below
-//! lands in the hall,
+//! the floor a set short of its foot and its sills a set under its top ([`in_own_floor`]), its shafts floored
+//! by their pit under the parked car (the street is the bank's lowest stop); and the heads Below lands in the hall,
 //! under `Lobby.Heads` at today's places ([`super::places`]): a guard round the stair's opening but over the edge it
 //! arrives at, and the service lift's shaft walled to the slab but for its door, which the landing's leaves close
-//! ([`service_door`]). Today's places reach past the study's
-//! junction-bay glass, so each heads wall stops at the glass ([`Pane`]): its footprint is cut at the back of the glass's
-//! panel, where the lowering's panel ends.
+//! ([`service_door`]). Today's places reach past the study's junction-bay glass, so each heads wall stops at the glass
+//! ([`Pane`]): its footprint is cut at the back of the glass's panel, where the lowering's panel ends.
 
 use geom::{Vec2, Vec3};
 
@@ -21,7 +20,7 @@ use super::{Acc, Ctx, M_CORE, M_HEADS, M_LIFT, M_LOBBY, M_SHELL, SOLID, Walk};
 use crate::Result;
 use crate::game::fitout;
 use crate::game::park::lobby::hall::landing_door;
-use crate::game::park::lobby::{Frame, Out, in_floor, off_foot};
+use crate::game::park::lobby::{Frame, Out, in_own_floor};
 use crate::lower::error::LowerError;
 use crate::lower::limits::{EPS, PANEL_DEPTH};
 use crate::lower::solid::Plane;
@@ -278,7 +277,7 @@ fn heads(ctx: &Ctx, acc: &mut Acc, h: &Places, floor_t: f64) -> Result<()> {
 /// The service lift's landing door in the heads' shaft wall, at its door's span ([`landing_door`]: the sill through
 /// the wall's depth and the two leaves with their seam, door high), in `Lobby.Heads`, where Below's service lift's
 /// tower bank finds and slides them. The sill keeps the lobby's rule in the hall's floor (`floor_t` deep): its top a set
-/// under the floor's, its foot a set over the floor's ([`in_floor`], [`off_foot`]). The door stands clear of the
+/// under the floor's, its foot a set over the floor's ([`in_own_floor`]). The door stands clear of the
 /// junction-bay glass, or it is an error: a leaf cut at a pane couldn't slide.
 fn service_door(ctx: &Ctx, acc: &mut Acc, h: &Places, panes: &[Pane], floor_t: f64) -> Result<()> {
     let site = collar_site(ctx.tower);
@@ -312,8 +311,7 @@ fn service_door(ctx: &Ctx, acc: &mut Acc, h: &Places, panes: &[Pane], floor_t: f
     landing_door(&mut out, [0.0, h.wall_t], [-half, half], [-floor_t, 0.0], ctx.lobby)?;
     for row in out.rows {
         let mut part = row.part;
-        in_floor(&mut part, 0.0, ctx.lobby.set);
-        off_foot(&mut part, -floor_t, ctx.lobby.set);
+        in_own_floor(&mut part, [-floor_t, 0.0], ctx.lobby.set);
         let foot = corners(&part).iter().map(|p| p.plan()).collect::<Vec<_>>();
         let z = [part.centre.z - part.size.z / HALF, part.centre.z + part.size.z / HALF];
         if panes.iter().any(|pane| pane.meets(&foot, z, AT_BACK)) {
@@ -338,10 +336,12 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, core: Place, h: &P
     let floor_t = ctx.lobby.car_slab;
     let lift = ctx.id(ElementKind::Lobby, B_HALL, F_LIFT);
     acc.model(lift, &[M_LOBBY, M_LIFT]);
-    let laid = stops::lay_lobby(ctx, acc, lift, stops::turned(ctx, core), 0.0, (site, false))?;
+    // The street is the core bank's lowest stop and the hall's floor is open round its shafts: their pit floors them,
+    // a car slab deep under the parked car's floor.
+    let pit = ctx.lobby.car_slab;
+    let laid = stops::lay_lobby(ctx, acc, lift, stops::turned(ctx, core), 0.0, (site, false, pit))?;
     for r in acc.g.out.rows.get_mut(&lift).into_iter().flatten() {
-        in_floor(&mut r.part, 0.0, ctx.lobby.set);
-        off_foot(&mut r.part, -floor_t, ctx.lobby.set);
+        in_own_floor(&mut r.part, [-floor_t, 0.0], ctx.lobby.set);
     }
     let stop = Stop {
         floor: LOBBY,

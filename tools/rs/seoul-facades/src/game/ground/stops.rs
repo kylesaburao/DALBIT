@@ -65,6 +65,8 @@ const WALK_STOP: &str = "a sky stop's lift to its floor";
 /// Why a stop can't be laid.
 const NO_JUNCTION: &str = "GUST's study has no junction storey prism for its sky stop";
 const NO_PARK_LOBBY: &str = "SKY GATE's park has no lift lobby for its core bank";
+/// A stop that isn't its bank's lowest, or whose shafts a floor runs under, has no pit.
+pub(crate) const NO_PIT: f64 = 0.0;
 /// Half: a middle.
 const HALF: f64 = 2.0;
 
@@ -207,14 +209,15 @@ fn from_floor(mut part: PartRow, floor: f64) -> Option<PartRow> {
 }
 
 /// Lays the house lift lobby in its local `frame` at the floor `z`, turned by `turn`, into the element `id` (its rows'
-/// sources at the study's html line `site`); when the floor is the study's (`study_floor`), the rows stop at it.
+/// sources at the study's html line `site`); when the floor is the study's (`study_floor`), the rows stop at it; `pit`
+/// is its shafts' pit's depth under the parked car's floor slab ([`hall::build`]; [`NO_PIT`] for none).
 pub(crate) fn lay_lobby(
     ctx: &Ctx,
     acc: &mut Acc,
     id: ElementId,
     (frame, lay, turn): (Frame, Layout, Turn),
     z: f64,
-    (site, study_floor): (u32, bool),
+    (site, study_floor, pit): (u32, bool, f64),
 ) -> Result<Laid> {
     let source = PieceTag {
         builder: acc.builder,
@@ -224,7 +227,7 @@ pub(crate) fn lay_lobby(
     };
     let mut out = Out::new(frame, source);
     out.turn = turn;
-    let stop = hall::build(&mut out, &lay, ctx.lobby, z)?;
+    let stop = hall::build(&mut out, &lay, ctx.lobby, z, pit)?;
     out.turn_from(0);
     let Out {
         frame, rows, lights, ..
@@ -385,7 +388,7 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, place: Place, storey: &StoreyRule)
     };
     let id = ctx.id(ElementKind::Lobby, B_SKY, F_LIFT);
     acc.model(id, &[SKY_FLOOR, M_LIFT]);
-    let laid = lay_lobby(ctx, acc, id, turned(ctx, place), z, (site, true))?;
+    let laid = lay_lobby(ctx, acc, id, turned(ctx, place), z, (site, true, NO_PIT))?;
     let shell = ctx.id(ElementKind::Lobby, B_SKY, F_CORE);
     acc.model(shell, &[SKY_FLOOR]);
     core(ctx, acc, shell, &laid, [z, z + head], site)?;

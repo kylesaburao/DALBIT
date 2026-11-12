@@ -38,6 +38,8 @@ use crate::study::park::site;
 use seoul_core::finishes::FinishKey;
 pub use turn::Turn;
 
+/// The park's stop is the core bank's `SkyFloor`, never its lowest: no pit.
+const NO_PIT: f64 = 0.0;
 /// The core shell's finish: the study's `stone` (`Kit.SeoulTowers.Finish.TowerConcrete`, the plan's section 12).
 pub const SHELL_FINISH: &str = "K:SeoulTowers.TowerConcrete";
 /// The study's frame's up (its y).
@@ -251,7 +253,7 @@ pub fn lobby(place: &Placement, boxes: &[ParkBox], v: &LobbyValues) -> Result<Op
     let shell_rows = out.rows.len();
     out.frame = hall_frame;
     out.turn = turn;
-    let stop = hall::build(&mut out, &lay, v, floor)?;
+    let stop = hall::build(&mut out, &lay, v, floor, NO_PIT)?;
     for r in out.rows.iter_mut().skip(shell_rows) {
         in_floor(&mut r.part, floor, v.set);
     }
@@ -275,14 +277,24 @@ pub(crate) fn in_floor(part: &mut PartRow, floor: f64, set: f64) {
 }
 
 /// A lobby row whose foot lies in the foot `foot` of a floor of the lobby's own, no deeper than its feet (a pier's, a
-/// sill's, a shaft wall's: the street hall's), starts `set` (`Kit.Detail.COPLANAR_SET`) above it, so its underside never
-/// lies in the floor's: the lobby is turned by its lattice turn and the floor laid on the tower's yaw, so their edges
-/// may cross by a sliver ("No z-fighting"); any other row is unchanged.
+/// sill's: the street hall's), starts `set` (`Kit.Detail.COPLANAR_SET`) above it, so its underside never lies in the
+/// floor's: the lobby is turned by its lattice turn and the floor laid on the tower's yaw, so their edges may cross by a
+/// sliver ("No z-fighting"); any other row is unchanged.
 pub(crate) fn off_foot(part: &mut PartRow, foot: f64, set: f64) {
     if (part.centre.z - part.size.z / 2.0 - foot).abs() <= EPS {
         part.size.z -= set;
         part.centre.z += set / 2.0;
     }
+}
+
+/// A lobby row in a floor of the lobby's own from `foot` to `top` (the street hall's): wholly in it, it ends a set under
+/// its top ([`in_floor`]); its foot in the floor's foot, it starts a set over it ([`off_foot`]); a row reaching under the
+/// floor (a shaft's pit) or standing on it is unchanged.
+pub(crate) fn in_own_floor(part: &mut PartRow, [foot, top]: [f64; 2], set: f64) {
+    if part.centre.z - part.size.z / 2.0 >= foot - EPS {
+        in_floor(part, top, set);
+    }
+    off_foot(part, foot, set);
 }
 
 /// The hall's local frame and its turn: the lobby centred across the shell's inside, its back (`ub`) on the inside of the

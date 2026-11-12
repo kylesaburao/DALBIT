@@ -270,7 +270,7 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, storey: &StoreyRule) -> Result<()>
             lift,
             stops::turned(ctx, Place { side, turn }),
             s.z,
-            (SITE_PORTAL, s.park),
+            (SITE_PORTAL, s.park, stops::NO_PIT),
         )?;
         if !s.park {
             // The shell's floor is the lobby's: its sills, wholly in it, end a set under its top.
