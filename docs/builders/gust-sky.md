@@ -57,6 +57,9 @@ suitable for orchestrator"; `.claude/agents/builder.md`). Implementers and build
   at 11503b4aa. Five clearance lines name a different part hit at the same value (the ECLIPSE flush door and its jamb
   line: InteriorWall_Hwa to InteriorWall_Eclipse; the hall ledge stool, the wing 2-top to ledge stools and the communal
   south lane: Cushion to Seat): co-located parts, accepted by the director, no change.
+- **Turn 1 smoke Play (a new Sonnet playtest):** spawn, the lift 151 to 150 and back, a seat, ECLIPSE's show, the
+  error gate and the spawn-to-stair pathfinding check (main to stair top: Success, 14 waypoints) all PASS; the backup
+  `ServerStorage.Building_66turn1` deleted after it.
 - **Step 1b also:** `studio/services/ReplicatedStorage/DalbitShared/BuildingFrame.luau` is a symlink, which does not
   sync under a running serve (`docs/ops/rojo.md`); replace it with a regular forwarder file.
 - **Turn 1 checklist:** (1) rebase `gust-sky-66-frame` onto main, re-check HallPulse.client.luau:422 after g2's item 193
