@@ -16,27 +16,46 @@ fully detailed at the level of furniture and construction detail as the moonligh
   five renders beside it.
 - **Worktree and branch:** `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-skygate-sky`, `skygate-sky-64-plan`.
 - **Sibling:** skygate-lobby (the ground hall).
-- **Models:** the plan and its judge loop are skygate-sky's on Fable (judges on Sonnet); at the build, every
-  implementer and build helper is started with model "opus" (`.claude/agents/builder.md` "Fable designs, Opus
-  builds"; `fitout-brief.md` "Standing rules").
+- **Models** (`.claude/agents/builder.md` "Fable for fine physical design; Opus orchestrates and builds"): the
+  builder that orchestrates the build runs on Opus, as does every implementer and build helper; fine physical design
+  questions go to a Fable design subagent. The plan below was designed on Fable and judged on Sonnet.
 
-## State (2026-11-12, step 1: survey and plan, no code)
+## State (2026-11-12, design done and handed over; no code)
 
-- **Live:** nothing of skygate-sky's.
-- **Plan:** about 25,110 parts, 335 Lights and 468 Seats over the nine stops (six terraces 21,682; the park floor
-  3,426). Judged five rounds by Sonnet judges (issues 17, 13, 5, 7, 6; no blocker after round 1); the last round's
-  fixes are not re-judged. The record is the plan's section 10.
+- **Live:** nothing of skygate-sky's. No implementer has been started; no worktree but the plan's.
+- **Plan (the spec for the build):** `docs/detail-notes/64/fitout/skygate-sky/plan.md`. About 25,110 parts, 335
+  Lights and 468 Seats over the nine stops (six terraces 21,682; the park floor 3,426). Judged five rounds by Sonnet
+  judges (issues 17, 13, 5, 7, 6; no blocker after round 1). The loop ended at its cap: the round 5 fixes (plan
+  section 10) were never read by a judge.
 - **The user's answers** (brief 64 item 36, relayed by the director): the floors are built as planned (about
   25,100 parts); the three choices are accepted (terraces in three themed pairs, lights hung from the pergola and
   under the umbrellas, house upholstery on loose seating). Signs: b6 and b5 add a text field to rows; totems and the
   plate are built with their text when it lands, never blank.
-- **Next:** build in `src/game/fitout/skygate_sky` through implementers started with model "opus", once b6's `Fitout`
-  skeleton is on main. The design side stays skygate-sky's.
-- **Waiting on:** b6's skeleton and shared `pieces.rs`; b6's item 30.3 frames (lobby positions); the rows' text field
-  (signs).
+- **Waiting on:** b6's `Fitout` skeleton and shared `pieces.rs` (not on main at 744baaa4c); b6's item 30.3 frames
+  (lobby positions); the rows' text field (signs).
+
+## Taking over the build (for the next skygate-sky)
+
+1. Read `docs/detail-notes/64/fitout-brief.md`, then the plan: section 2 holds every agreement with b6 and b7 as
+   facts, section 4 the layout and keep-outs, section 5 the pieces and counts, section 7 the files, elements and
+   tests. The five SVG sheets beside it are the layouts the user accepted.
+2. Nothing starts before b6's skeleton is on main (`tools/rs/seoul-facades/src/game/fitout.rs` and
+   `fitout/pieces.rs`). This package then owns only `src/game/fitout/skygate_sky.rs`, its folder and
+   `tests/fitout_skygate_sky.rs`; a new shared piece is a spec or patch sent to b6, never an edit here.
+3. A split that keeps implementers off each other's files: the park forecourts and deck; the terraces' base kit;
+   the three pairs' own pieces; the lobbies. The lobbies go last: their positions are "to be checked" against b6's
+   item 30.3 frames, and the shell space beside each leg hall is unconfirmed and not counted.
+4. Keep-outs are reserved before placing (plan section 4): the routes, b7's 6-wide Seat reach, the back trees'
+   crowns read from b7's landed trees, each lobby mouth, and in the halls the lift wall's face, the directory bay
+   and the staff landing. A clash is a test assertion, never a search.
+5. Sources of the plan's numbers: the as-built figures are one read-only studio-reader pass over MOONLIGHT; the
+   parts per piece are a helper's offline mock-build tally of the restaurant. Neither was re-measured, so the build's
+   own count is the check, and a floor that lands far from its estimate goes to the director.
+6. Peers: b6 has the piece list (plan section 7) and the lobby dressing's keep-outs. b7 was told that the forecourt
+   paving's joints and border are this package's, using its `src/game/strips.rs`, and had not replied.
 
 ## Open items
 
-- Signs: rows carry no text today (b6). The list of signs is plan section 8.
+- Signs: rows carry no text today. The list of signs, with places and texts, is plan section 8.
 - Lobby furnishing positions wait on b6's item 30.3 frames.
 - Runtime for the bar, kiosk and game tables is a later brief.
