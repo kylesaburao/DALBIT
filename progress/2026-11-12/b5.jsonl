@@ -91,3 +91,4 @@
 {"id":"b5:120","writer":"b5","seq":120,"t":"2026-11-12T04:17:09.132Z","task":"land:b5-datum","kind":"done","result":"pass","sha":"4d4da8277"}
 {"id":"b5:121","writer":"b5","seq":121,"t":"2026-11-12T04:29:55.214Z","task":"land:b5-roof-train","kind":"done","result":"pass","sha":"c3c1dfc94"}
 {"id":"b5:122","writer":"b5","seq":122,"t":"2026-11-12T15:17:32.348Z","task":"brief62:b5-w0-stad","kind":"start","owner":"b5","title":"w0-stad","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b5r-psw0-stad","branch":"b5r-62-psw0-stad","host_pid":45284}
+{"id":"b5:123","writer":"b5","seq":123,"t":"2026-11-12T15:17:33.603Z","task":"brief62:b5-w0-prod","kind":"start","owner":"b5","title":"w0-prod","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b5r-psw0-prod","branch":"b5r-62-psw0-prod","host_pid":45416}
