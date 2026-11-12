@@ -60,7 +60,6 @@ local N = table.freeze({
 	Jump = "Jump",
 	Thumbstick = "Thumbstick",
 	Run = "Run",
-	Rail = "Rail",
 	Panel = "Panel",
 	Toast = "Toast",
 	Goals = "Goals",
@@ -102,19 +101,16 @@ local function scaleOf(h: number): number
 	return SettingsRules.scale(h, D)
 end
 
--- the screens made from the matrix that are phones (ScreenMatrix's `phone`)
-local PHONES: { [Screen]: boolean } = {}
-
+-- a matrix screen; a phone by EdgeSlot.phone (the one phone test, Kit.Display.PhoneShortSide)
 local function screenOf(m: ScreenMatrix.Screen): Screen
-	local screen: Screen = {
+	return {
 		w = m.w,
 		h = m.h,
 		scale = scaleOf(m.h),
 		touch = m.touch,
 		safe = ScreenMatrix.insets(m, D, MOON.TopbarReference),
+		phone = EdgeSlot.phone(m.w, m.h, D.PhoneShortSide),
 	}
-	PHONES[screen] = m.phone
-	return screen
 end
 
 local function claim(region: HudRegions.Region, w: number, h: number, priority: number, at: Rect?): Claim
@@ -142,6 +138,23 @@ local function presentWith(panel: string): { [string]: boolean }
 	return if panel == PANEL.Decks then { [Kit.DjLine.EdgeName] = false } else { [D.EdgeDecks] = false }
 end
 
+-- each panel's own disc on the rail, the one that opens and closes it
+local OWN_DISC: { [string]: string } = table.freeze({
+	[PANEL.Decks] = D.EdgeDecks,
+	[PANEL.Moon] = MOON.EdgeSelf,
+	[PANEL.Settings] = Kit.Settings.Client.EdgeSelf,
+})
+local DISC_PREFIX = "Disc" -- a disc's claim name: this and its name in EdgeButtons
+
+local function discClaimName(disc: string): string
+	return DISC_PREFIX .. disc
+end
+
+-- the disc a phone keeps with `panel` open (EdgeSlot.kept), nil for the whole rail
+local function keptDisc(screen: Screen, panel: string): string?
+	return EdgeSlot.kept(screen.phone == true, if panel == PANEL.None then nil else OWN_DISC[panel])
+end
+
 -- the rail's GUI: inside the safe insets, under the topbar; on touch the jump button's top in its px
 local function railGui(screen: Screen): (number, number, number?)
 	local safe = screen.safe
@@ -152,27 +165,72 @@ end
 -- the rail's width from the GUI's right edge, as MixPanel's client gives MixPanelFit (EdgeSlot.extent)
 local function railExtent(screen: Screen, panel: string): number
 	local _, guiH, jumpTop = railGui(screen)
-	local _, count = EdgeSlot.index(D.EdgeButtons, DISC_NAMES[1], presentWith(panel))
+	local kept = keptDisc(screen, panel)
+	local shown = if kept ~= nil then EdgeSlot.alone(D.EdgeButtons, kept) else presentWith(panel)
+	local _, count = EdgeSlot.index(D.EdgeButtons, DISC_NAMES[1], shown)
 	return EdgeSlot.extent(count, guiH, screen.scale, D, jumpTop)
 end
 
--- the rail's box, screen px: the union of every present disc's place by EdgeSlot.place (its owner, which stands it over
--- the jump button on touch)
-local function railBox(screen: Screen, panel: string, present: { [string]: boolean }?): Rect
+-- disc `name`'s box among the discs `shown`, screen px, by EdgeSlot.place (its owner, which stands the rail over the jump
+-- button on touch); nil when it isn't present
+local function discBox(screen: Screen, name: string, shown: { [string]: boolean }): Rect?
 	local guiW, guiH, jumpTop = railGui(screen)
-	local left, top = screen.safe.left, screen.safe.top
+	if shown[name] == false then
+		return nil
+	end
+	local slot = EdgeSlot.place(D.EdgeButtons, name, shown, guiH, screen.scale, D, jumpTop)
+	if slot == nil then
+		return nil
+	end
+	local x = screen.safe.left + guiW - slot.inset - slot.size
+	local y = screen.safe.top + guiH / 2 - slot.rise - slot.size / 2
+	return { x = x, y = y, w = slot.size, h = slot.size }
+end
+
+-- the rail's claims, one per present disc at its place; on a phone with a panel open its own disc stands alone in the
+-- edge column (EdgeSlot.alone), and HudRegions hides the rest (item 186.1). On a phone the DJ panel draws its own DECKS
+-- disc in its header, so the rail's is absent
+local function railClaims(screen: Screen, panel: string, present: { [string]: boolean }?): { [string]: Claim }
 	local shown = if present ~= nil then present else presentWith(panel)
-	local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
+	local kept = keptDisc(screen, panel)
+	local out: { [string]: Claim } = {}
 	for _, name in DISC_NAMES do
-		local slot = if shown[name] == false
-			then nil
-			else EdgeSlot.place(D.EdgeButtons, name, shown, guiH, screen.scale, D, jumpTop)
-		if slot ~= nil then
-			local x, y = left + guiW - slot.inset - slot.size, top + guiH / 2 - slot.rise - slot.size / 2
-			x0, y0, x1, y1 = math.min(x0, x), math.min(y0, y), math.max(x1, x + slot.size), math.max(y1, y + slot.size)
+		local alone = kept ~= nil and name == kept
+		local box = discBox(screen, name, if alone then EdgeSlot.alone(D.EdgeButtons, name) else shown)
+		local drawnByPanel = alone and panel == PANEL.Decks
+		if box ~= nil and not drawnByPanel then
+			out[discClaimName(name)] = claim(R.Rail, 0, 0, P.Rail, box)
 		end
 	end
-	return { x = x0, y = y0, w = x1 - x0, h = y1 - y0 }
+	return out
+end
+
+-- the union of the rail's shown discs in `out`, nil when none shows
+local function railShown(out: { [string]: Rect }): Rect?
+	local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
+	for _, name in DISC_NAMES do
+		local r = out[discClaimName(name)]
+		if r ~= nil then
+			x0, y0, x1, y1 = math.min(x0, r.x), math.min(y0, r.y), math.max(x1, r.x + r.w), math.max(y1, r.y + r.h)
+		end
+	end
+	return if x0 == math.huge then nil else { x = x0, y = y0, w = x1 - x0, h = y1 - y0 }
+end
+
+-- the rail's claims alone (no other element), solved: the discs that show with nothing else on the screen
+local function railOnly(screen: Screen, panel: string): { [string]: Rect }
+	return HudRegions.solve(screen, railClaims(screen, panel), SPACING)
+end
+
+-- the rail's discs shown in `out`, by disc name
+local function railDiscs(out: { [string]: Rect }): { string }
+	local names = {}
+	for _, name in DISC_NAMES do
+		if out[discClaimName(name)] ~= nil then
+			table.insert(names, name)
+		end
+	end
+	return names
 end
 
 -- the DJ panel's box from its own layout (MixPanelLayout.compute, DECK A), given the rail, the safe insets, the topbar
@@ -218,7 +276,9 @@ local function moonBox(screen: Screen): Rect
 	end
 	local areaW, areaH = screen.w - safe.left - safe.right, screen.h - safe.top - safe.bottom
 	local jumpTop = if screen.touch then jumpBox(screen).y - safe.top else nil
-	local _, count = EdgeSlot.index(D.EdgeButtons, DISC_NAMES[1], presentWith(PANEL.Moon))
+	local kept = keptDisc(screen, PANEL.Moon)
+	local shown = if kept ~= nil then EdgeSlot.alone(D.EdgeButtons, kept) else presentWith(PANEL.Moon)
+	local _, count = EdgeSlot.index(D.EdgeButtons, DISC_NAMES[1], shown)
 	local column = MoonLayout.discColumn(areaW, areaH, screen.scale, count, V, jumpTop)
 	column = { left = column.left + safe.left, gap = column.gap }
 	local r = MoonLayout.compact(screen.h, insets, column, V)
@@ -276,7 +336,7 @@ local function claimsOf(screen: Screen, panel: string, pill: boolean): { [string
 	local area = HudRegions.area(screen, SPACING)
 	local tipsyW, tipsyH = tipsySize(screen)
 	local pillW = math.min(
-		(if PHONES[screen] == true then D.RowActionWidth + 2 * D.SectionGap else D.StackWidth) * pillScale,
+		(if screen.phone == true then D.RowActionWidth + 2 * D.SectionGap else D.StackWidth) * pillScale,
 		area.w
 	)
 	local hotbarW, hotbarH = hotbarSize(screen)
@@ -286,7 +346,6 @@ local function claimsOf(screen: Screen, panel: string, pill: boolean): { [string
 		[N.Jump] = claim(R.Touch, 0, 0, P.Roblox, jumpBox(screen)),
 		[N.Thumbstick] = claim(R.Touch, 0, 0, P.Roblox, thumbBox(screen)),
 		[N.Run] = claim(R.Touch, D.ButtonSize * s, D.ButtonSize * s, P.Run),
-		[N.Rail] = claim(R.Rail, 0, 0, P.Rail, railBox(screen, panel)),
 		[N.Toast] = claim(R.Band, row, chip, P.Band),
 		[N.Goals] = claim(R.TopStack, row, chip, P.Top),
 		[N.WorkLine] = claim(R.TopStack, row, chip, P.Top - 1),
@@ -301,12 +360,16 @@ local function claimsOf(screen: Screen, panel: string, pill: boolean): { [string
 		[N.Tipsy] = claim(R.Corner, tipsyW, tipsyH, P.Tipsy),
 		[N.Hotbar] = claim(R.Hotbar, hotbarW, hotbarH, P.Hotbar),
 	}
+	for name, disc in railClaims(screen, panel) do
+		c[name] = disc
+	end
 	c[N.Toast].keep = true
 	c[N.ShiftGoal].keep = true
 	-- the pill is held while the DJ panel is open, and shows when it closes (EmergencyAction boards D4 and P4)
 	c[N.Pill].visible = pill and panel ~= PANEL.Decks
 	if panel ~= PANEL.None then
 		c[N.Panel] = panelClaim(panel, screen)
+		c[N.Panel].disc = discClaimName(OWN_DISC[panel])
 		if panel == PANEL.Decks then
 			c[N.Panel].hides = DECKS_HIDE
 		end
@@ -326,7 +389,12 @@ local function boardState(screen: Screen, claims: { [string]: Claim }): { [strin
 		claims[name].visible = false
 		claims[name].keep = false
 	end
-	claims[N.Rail].at = railBox(screen, PANEL.None, BOARD_PRESENT)
+	for _, name in DISC_NAMES do
+		claims[discClaimName(name)] = nil
+	end
+	for name, disc in railClaims(screen, PANEL.None, BOARD_PRESENT) do
+		claims[name] = disc
+	end
 	return claims
 end
 
@@ -404,34 +472,45 @@ test("an open panel shows on every screen of its matrix", function()
 	end
 end)
 
-test(
-	"the rail shows on every screen with any panel, but under a DJ panel that is a phone's (MixPanelFit.phone)",
-	function()
-		local dropped = {}
-		for _, m in ScreenMatrix.Screens do
-			local screen = screenOf(m)
-			for _, panel in PANELS do
-				if not inMatrix(panel, screen) then
-					table.insert(dropped, `{m.name} {panel}`)
-					continue
-				end
-				local out = HudRegions.solve(screen, claimsOf(screen, panel, false), SPACING)
-				-- covered: the DJ panel by its owner's phone rule; the settings panel where it can't stand beside the rail
-				local rail = screen.safe.right + railExtent(screen, panel)
-				local covered = panel == PANEL.Decks and MixPanelFit.phone(screen.w, D, rail, screen.scale)
-				if panel == PANEL.Settings then
-					local area, w = HudRegions.area(screen, SPACING), settingsSize(screen)
-					covered = w + D.ButtonGap * screen.scale + railBox(screen, panel).w > area.w
-				end
-				expect((out[N.Rail] ~= nil) == not covered, `{m.name} {panel}: the rail shows {out[N.Rail] ~= nil}`)
-				if panel == PANEL.Decks and screen.touch and not covered then
+test("on a phone any open panel keeps only its own disc; off a phone the whole rail stays (item 186.1)", function()
+	local dropped = {}
+	for _, m in ScreenMatrix.Screens do
+		local screen = screenOf(m)
+		local whole = railDiscs((HudRegions.solve(screen, claimsOf(screen, PANEL.None, false), SPACING)))
+		expect(#whole > 0, `{m.name}: the rail shows with no panel open`)
+		for _, panel in { PANEL.Decks, PANEL.Moon, PANEL.Settings } do
+			if not inMatrix(panel, screen) then
+				table.insert(dropped, `{m.name} {panel}`)
+				continue
+			end
+			local out = HudRegions.solve(screen, claimsOf(screen, panel, false), SPACING)
+			local discs = table.concat(railDiscs(out), ",")
+			local where = `{m.name} {panel}`
+			expect(out[N.Panel] ~= nil, `{where}: the panel shows`)
+			if screen.phone == true then
+				-- no other disc shows; the panel's own stays where the panel leaves it room (the DJ panel draws its own
+				-- DECKS disc in its header; on the boards' landscape phones every other panel's disc shows, tested below)
+				local own = if panel == PANEL.Decks then "" else OWN_DISC[panel]
+				expect(discs == "" or discs == own, `{where}: the rail keeps {discs}, not {own}`)
+			else
+				expect(
+					discs == table.concat(railDiscs(railOnly(screen, panel)), ","),
+					`{where}: the rail keeps {discs}`
+				)
+			end
+			-- the one phone test agrees with the DJ panel's own fit rule across its matrix
+			if panel == PANEL.Decks then
+				local rail = screen.safe.right + railExtent(screen, PANEL.None)
+				local fits = MixPanelFit.phone(screen.w, D, rail, screen.scale)
+				expect(fits == (screen.phone == true), `{m.name}: MixPanelFit.phone {fits} and EdgeSlot.phone disagree`)
+				if screen.touch and not fits then
 					expect(out[N.Thumbstick] == nil, `{m.name}: the DJ panel hides the thumbstick (item 183.2)`)
 				end
 			end
 		end
-		print(`      out of the DJ panel's matrix: {table.concat(dropped, ", ")}`)
 	end
-)
+	print(`      out of the DJ panel's matrix: {table.concat(dropped, ", ")}`)
+end)
 
 test("an unpinned rail stands at its anchor, slides up over a lower pinned box by its gap, or hides", function()
 	local screen: Screen =
@@ -486,11 +565,28 @@ local function find(name: string): Screen
 end
 local DESKTOP, PHONE = find("1920x1080"), find("844x390 phone")
 
+test("phones: the MOON panel beside its lone disc takes the boards' width (item 186.1)", function()
+	-- the boards' compact MOON widths (moon_layout.luau's 844 x 390 and 667 x 375 cases), printed beside the owners'
+	local boards: { { name: string, width: number } } =
+		{ { name = "844x390 phone", width = 698 }, { name = "667x375 phone", width = 583 } }
+	for _, case in boards do
+		local screen = find(case.name)
+		local box = moonBox(screen)
+		print(string.format("      %s: the MOON panel %.1f px wide, the board %d", case.name, box.w, case.width))
+		for _, panel in { PANEL.Moon, PANEL.Settings } do
+			local out = HudRegions.solve(screen, claimsOf(screen, panel, false), SPACING)
+			local disc = out[discClaimName(OWN_DISC[panel])]
+			expect(out[N.Panel] ~= nil and disc ~= nil, `{case.name} {panel}: the panel and its own disc show`)
+		end
+	end
+end)
+
 test("desktop: the DJ panel stands ButtonGap left of the rail, which stays (item 158)", function()
 	local out = HudRegions.solve(DESKTOP, claimsOf(DESKTOP, PANEL.Decks, false), SPACING)
-	local panel, rail = out[N.Panel], out[N.Rail]
+	local panel, rail = out[N.Panel], railShown(out)
 	expect(panel ~= nil and rail ~= nil, "both show")
-	expect(panel.x + panel.w <= rail.x - D.ButtonGap * DESKTOP.scale + 1e-6, "the panel stands clear of the rail")
+	local r = rail :: Rect
+	expect(panel.x + panel.w <= r.x - D.ButtonGap * DESKTOP.scale + 1e-6, "the panel stands clear of the rail")
 end)
 
 test("touch tablets: each panel stands clear of the rail, which stays (items 158, 183.1)", function()
@@ -498,20 +594,20 @@ test("touch tablets: each panel stands clear of the rail, which stays (items 158
 		local screen = find(name)
 		for _, panel in { PANEL.Decks, PANEL.Moon, PANEL.Settings } do
 			local out = HudRegions.solve(screen, claimsOf(screen, panel, false), SPACING)
-			local p, rail = out[N.Panel], out[N.Rail]
+			local p, rail = out[N.Panel], railShown(out)
 			expect(p ~= nil and rail ~= nil, `{name} {panel}: both show`)
 			-- the DJ panel keeps ButtonGap at the HUD scale (MixPanelFit, item 183.1); every panel keeps at least
 			-- TargetSpacing (the MOON panel the disc column's own gap, MoonLayout's)
 			local least = if panel == PANEL.Decks then D.ButtonGap * screen.scale else D.TargetSpacing
-			expect(p.x + p.w <= rail.x - least + 1e-6, `{name} {panel}: clear of the rail`)
+			expect(p.x + p.w <= (rail :: Rect).x - least + 1e-6, `{name} {panel}: clear of the rail`)
 		end
 	end
 end)
 
-test("phone: the DJ panel, too wide beside the rail, takes its room and the rail hides (item 158)", function()
+test("phone: the DJ panel takes the rail's room and the rail hides (item 158, a case of 186.1)", function()
 	local out = HudRegions.solve(PHONE, claimsOf(PHONE, PANEL.Decks, false), SPACING)
 	expect(out[N.Panel] ~= nil, "the panel shows")
-	expect(out[N.Rail] == nil, "the rail hides")
+	expect(railShown(out) == nil, "the rail hides")
 end)
 
 test("phone: the DJ panel keeps clear of the jump button and the RUN disc yields (finding 2)", function()
@@ -526,9 +622,12 @@ end)
 
 test("touch: the rail stands ScreenMargin over the jump button (EdgeSlot's floor)", function()
 	local out = HudRegions.solve(PHONE, claimsOf(PHONE, PANEL.None, false), SPACING)
-	local rail, jump = out[N.Rail], out[N.Jump]
+	local rail, jump = railShown(out), out[N.Jump]
 	expect(rail ~= nil and jump ~= nil, "both show")
-	expect(bottomOf(rail) <= jump.y - D.ScreenMargin * PHONE.scale + 1e-6, "the rail over the jump button")
+	expect(
+		bottomOf(rail :: Rect) <= (jump :: Rect).y - D.ScreenMargin * PHONE.scale + 1e-6,
+		"the rail over the jump button"
+	)
 end)
 
 test("touch: the RUN disc stands left of the jump button; off touch no touch control shows", function()
@@ -660,7 +759,7 @@ test(
 	function()
 		local claims = claimsOf(DESKTOP, PANEL.Decks, false)
 		local out = HudRegions.solve(DESKTOP, claims, SPACING)
-		expect(out[N.Panel] ~= nil and out[N.Rail] ~= nil, "the panel and the rail show")
+		expect(out[N.Panel] ~= nil and railShown(out) ~= nil, "the panel and the rail show")
 		for _, name in { N.Hotbar, N.Goals, N.WorkLine, N.Shift, N.ShiftGoal, N.Tipsy, N.DjCard } do
 			expect(out[name] == nil, name .. " hides under the DJ panel")
 		end
@@ -677,9 +776,10 @@ test("phones: the pill moves sideways, so the rail and the shift pill keep showi
 		local screen = find(name)
 		local claims = boardState(screen, claimsOf(screen, PANEL.None, true))
 		local out = HudRegions.solve(screen, claims, SPACING)
-		for _, shown in { N.Pill, N.Rail, N.Shift, N.Jump, N.Thumbstick } do
+		for _, shown in { N.Pill, N.Shift, N.Jump, N.Thumbstick } do
 			expect(out[shown] ~= nil, `{name}: {shown} shows`)
 		end
+		expect(railShown(out) ~= nil, `{name}: the rail shows`)
 		local thumb = out[N.Thumbstick]
 		expect(not HudRegions.overlaps(out[N.Pill], thumb, 0), `{name}: the pill clear of the thumbstick area`)
 	end
@@ -698,11 +798,13 @@ test("the solve names each shown pinned claim it hid, for the glue to disable (1
 	local tablet = find("1024x768 touch")
 	local _, disabled = HudRegions.solve(tablet, claimsOf(tablet, PANEL.Decks, false), SPACING)
 	expect(table.find(disabled, N.Thumbstick) ~= nil, "the DJ panel hides the thumbstick on a tablet")
-	expect(table.find(disabled, N.Rail) == nil, "the rail stays")
+	for _, name in DISC_NAMES do
+		expect(table.find(disabled, discClaimName(name)) == nil, `the rail's {name} disc stays`)
+	end
 	local _, none = HudRegions.solve(DESKTOP, claimsOf(DESKTOP, PANEL.None, false), SPACING)
 	expect(#none == 0, "nothing hidden on a desktop with no panel")
 	local _, phone = HudRegions.solve(PHONE, claimsOf(PHONE, PANEL.Decks, false), SPACING)
-	for _, name in { N.Jump, N.Thumbstick, N.Rail } do
+	for _, name in { N.Jump, N.Thumbstick } do
 		expect(table.find(phone, name) ~= nil, `the phone's DJ panel hides {name}`)
 	end
 end)
