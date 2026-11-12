@@ -6,10 +6,40 @@
 # when no crate changed; its line prints first, after `check.sh: `. CHECK_BASE names the base to diff from (else the
 # merge-base with origin/main). CARGO_BUILD_JOBS passes through from the environment (set it to 2 while the director
 # has announced a delivery regeneration). Ends on one line, `check.sh: PASS` or `check.sh: FAIL at <step>` (`select`,
-# `fmt`, `clippy` or `test`), and exits with 0 or the failing step's code.
+# `fmt`, `clippy` or `test`), and exits with 0 or the failing step's code. Before any cargo run it refuses a
+# CARGO_TARGET_DIR that is the machine's shared build folder itself (SHARED_KEY's value on WRAPPER's line; a trailing
+# / dropped, TMP_LINK read as TMP_REAL), where one checkout's build runs another checkout's code: one
+# `check.sh: FAIL at target: <why and the allowed route>` line, exit REFUSED_EXIT.
 # Run: tools/rs/check.sh [--all]
 
+WRAPPER=bin/run_suites  # names the machine's shared build folder on its SHARED_KEY line
+SHARED_KEY=SHARED_TARGET=
+TMP_LINK=/tmp  # macOS's link to TMP_REAL, so a path under either names the same folder
+TMP_REAL=/private/tmp
+REFUSED_EXIT=1
+
 cd "${0:A:h}" || { print -r -- "check.sh: FAIL at cd"; exit 1 }
+
+folder() {  # $1 as one name per folder: absolute, with no trailing /, TMP_LINK read as TMP_REAL
+  local p=${1:a}
+  [[ $p == "$TMP_LINK" || $p == "$TMP_LINK"/* ]] && p=$TMP_REAL${p#"$TMP_LINK"}
+  print -r -- $p
+}
+
+shared=
+while IFS= read -r line; do
+  [[ $line == "$SHARED_KEY"* ]] && { shared=${${line#"$SHARED_KEY"}%%[[:space:]]*}; break }
+done < $WRAPPER
+if [[ -z $shared ]]; then
+  print -r -- "check.sh: FAIL at target: no $SHARED_KEY line in $WRAPPER"
+  exit $REFUSED_EXIT
+fi
+if [[ -n ${CARGO_TARGET_DIR-} && "$(folder $CARGO_TARGET_DIR)" == "$(folder $shared)" ]]; then
+  print -r -- "check.sh: FAIL at target: CARGO_TARGET_DIR is the shared folder $shared, where one checkout's build \
+runs another checkout's code (docs/BUILDER.md: each checkout builds with its own cargo target): leave \
+CARGO_TARGET_DIR unset for the in-tree target, or use a folder of your own"
+  exit $REFUSED_EXIT
+fi
 [[ -n "${CARGO_BUILD_JOBS-}" ]] && export CARGO_BUILD_JOBS
 
 step() {
