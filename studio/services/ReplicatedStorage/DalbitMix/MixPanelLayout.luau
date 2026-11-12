@@ -12,8 +12,9 @@
 --              guest picker beside the MORE menu); both optional; rail and safe (MixPanelFit's: the right-edge rail's width
 --              and the device's safe insets), optional
 --     result   mode (Mode: full, tabs), scale, panel (the panel's rect in viewport px), elements (name to Entry: rect in
---              viewport px, kind, role, interactive, parent, text and textSize in px, cells for a meter), order (names,
---              parents first), colors (the DJ waveforms'), tab (tabs mode only); a closed panel has no elements
+--              viewport px, kind, role (MixPanelNames.Role), interactive, parent, text and textSize in px, tone (Value or
+--              Label: its size and role) and align, cells for a meter), order (names, parents first), colors (the DJ
+--              waveforms'), tab (tabs mode only); a closed panel has no elements
 --   Fit:      the rail kept clear, the phone rule and the room are MixPanelFit's (items 155 and 158): on a phone the tabs
 --             panel takes the width inside the safe insets (the rail then shows only the panel's own DECKS disc) and stands
 --             over the bottom safe inset.
