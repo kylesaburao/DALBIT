@@ -46,6 +46,8 @@ suitable for orchestrator"; `.claude/agents/builder.md`). Implementers and build
   once": "then Build.onFrame(root) once (the order of Build.building)"; every Building Snapshot call in build.md (~:57,
   ~:85, ~:328) and gates.md (~:155, ~:157, ~:172) passes `require(c.Kit).Building` as the last argument; gates.md ~:182
   and ~:200 document the optional trailing frame.
+- **gust-sky's call as the sky's owner (tell the user at turn 3):** the drone show turns and moves with the house
+  (`sky/SkyDrones.luau` takes its origin and axes from the frame), so the show keeps its place round the restaurant.
 - **Open for step 1b or step 3 (from implementer A):** on a turned frame 1,583 of 55,955 snapshot lines read otherwise
   (a yaw of plus or minus 180 written with the other sign, 0.0005 rounding boundaries, the pitch-90 gimbal), to settle in
   `Snapshot.luau` before the move's turn; a lone `Build.zone`, props or sizzle rerun is not set on the frame; the
@@ -137,6 +139,22 @@ at load), box (a world axis-aligned box or rect, which a yaw breaks), other. The
 - `club/client/ShakeMath.luau` - `:41` pit ellipse on world X/Z - box
 - `club/client/StickColor.client.luau` - `:132, 217`; `ClubRigHaze.luau` `:180`; `VenueHere.luau` `:46-47`; `ClubZone.luau` `:15-16` - ClubMin/ClubMax world AABB - box (generic ones need the frame per venue)
 - Numerics: H files (EclipseManifest, RoomHaze, LaserScan) need generate + --check; keep Kit.Y0 value and name.
+
+#### Found while migrating step 1 (implementers B, C, D)
+- `sky/SkyCarriers.luau` - the streak check now reads the frame but the carriers are still forward on Kit.world: at a
+  turned frame its assert errors Sky at server start - forward (first in 1b)
+- `player/Updraft.server.luau`, `player/client/Updraft.client.luau` - the carry and both set-downs - forward
+- `lifts/LiftBodies.luau` - `spots`; `rescue`'s car level and `nearest` compare across the two mappings - forward
+- `npc/LifeCelebParty.luau` - follow and sidestep `MoveTo` - forward
+- `npc/LifeGeo.luau`, `npc/HouseRules.luau` - `floorAt` compares plate z with G's site z - other
+- `club/ClubLifeSetup.luau`, `club/VenueStageSetup.luau` - the stadium passes `Kit.Npc.WalkFail`, whose `Frame` is now
+  the building frame; the stadium needs a site frame - other
+- `DalbitFood/SeatServe.luau:134`, `DalbitBars/Bars.server.luau:187` - heights as `hit.Position.Y - Kit.Y0`, compared with
+  heights from the frame's y0 - other
+- `DalbitFood/Setting.luau` pivotAt (~:677) and ring (~:1742) take `bearing()`; `TableItems.floorOf` - forward
+- `club/client/ConePlaces.luau:55, 60` - `around`/`side` on world X/Z, beside RigCache's and ClubRigFixtures' plate
+  angles - other
+- `studio/Workspace.README.lua` - the Updraft and weather text still describes the old terms - other
 
 #### S files that must stay on the site mapping (Kit.world / own mapping)
 Context/* (12 files, District, SkyGarden, Shophouse...), streets/StreetRoute+Streets.server, club/Venue* (VenueStageParts/Swaps/Setup, VenueFloor, VenueConfig), client VenueAt/StadiumRings/StadiumDjStands/StadiumMoments/StadiumBlastsPlan/SeoulManifest/BeamLimit, sky/SkyTeleports, sky/client/DryZone, lifts tower banks (LiftTowers, LiftTowerRows, LiftFields), MixVenues/MixVenueProbe, Bars.server:409-419, Kit ExtraTeleports and G/181 teleports.
