@@ -53,3 +53,4 @@
 {"id":"b5:82","writer":"b5","seq":82,"t":"2026-11-12T02:42:16.216Z","task":"b5:brief62-roof-p14","kind":"note","text":"oracle dumped; parts, nodes, cross written; parity: pieces and caps exact, nodes exact; whole-lattice run in release"}
 {"id":"b5:83","writer":"b5","seq":83,"t":"2026-11-12T02:44:14.343Z","task":"b5:brief62-models-cols","kind":"step","stage":"code","n":1,"total":3}
 {"id":"b5:84","writer":"b5","seq":84,"t":"2026-11-12T02:51:25.372Z","task":"b5:brief62-models-cols","kind":"done","result":"pass","sha":"0b4ec9232"}
+{"id":"b5:85","writer":"b5","seq":85,"t":"2026-11-12T02:54:45.803Z","task":"b5:brief62-peers-move","kind":"start","owner":"b5","title":"Peer-page reader into seoul-core; RigRing fields","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":30965}
