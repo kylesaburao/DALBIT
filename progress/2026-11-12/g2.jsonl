@@ -225,3 +225,4 @@
 {"id":"g2:271","writer":"g2","seq":271,"t":"2026-11-12T15:37:18.558Z","task":"g2:brief61-djplay2","kind":"done","result":"pass","sha":"db7c58b65"}
 {"id":"g2:272","writer":"g2","seq":272,"t":"2026-11-12T15:37:32.633Z","task":"g2:brief61-moonr3b","kind":"done","result":"pass","sha":"a87bb3ed9"}
 {"id":"g2:273","writer":"g2","seq":273,"t":"2026-11-12T15:37:36.509Z","task":"g2:brief61-goals189","kind":"step","stage":"rules","n":1,"total":5}
+{"id":"g2:274","writer":"g2","seq":274,"t":"2026-11-12T15:48:08.239Z","task":"g2:brief61-goals189","kind":"step","stage":"tests","n":2,"total":5}
