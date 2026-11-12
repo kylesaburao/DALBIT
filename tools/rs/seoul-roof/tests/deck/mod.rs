@@ -1,53 +1,29 @@
 //! The deck's test inputs (package P16): the Shell from the rib parts oracle's seats (`tests/fixtures/ribparts.json`),
-//! Kit.Detail's deck rules, and the committed Roof pages' rows (`studio/context/SeoulPlanRoof*.luau`, read through
-//! `seoul_core::decode`) classed by sourceId into the keep-outs the deck reads: the members' rows (spines, the crown,
-//! mouths, returns, tower edges; never the spine lights) as `structure`, the ribs' as `lattice`, the nodes' as `node`,
-//! and each skin plate (courses, spine caps, the crown cap) grown by `COPLANAR_SET` as `skin-inner`; and the Python's
-//! deck boards by sourceId, the oracle.
+//! Kit.Detail's deck rules, and the committed Roof page through the shared reader ([`roof_page`]): its keep-outs
+//! (`structure`, `lattice`, `node`, and `skin-inner` grown by `COPLANAR_SET`), the Python's deck boards by sourceId (the
+//! oracle) and the ribs' parts.
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used)]
 
-use std::collections::BTreeMap;
-use std::path::Path;
+#[path = "../support/roof_page.rs"]
+pub mod roof_page;
 
-use geom::{Solid, Vec2};
-use graph::NodeId;
-use keepout::{Clearance, KeepOut, KeepOutClass, Registry};
+use std::collections::BTreeMap;
+
+use geom::Vec2;
+use keepout::{KeepOut, Registry};
 use kit::Kit;
 use seoul_core::consts::kit_refs::KitDetail;
-use seoul_core::decode::read_section;
 use seoul_core::facts::shell::{Seat, ShellData, ShellParams};
 use seoul_core::rows::Part;
 use seoul_roof::deck::consts::DeckRules;
-use seoul_roof::names::ids;
-use seoul_roof::names::keepout::{CONTACT, LATTICE, NODE, SKIN_INNER, STRUCTURE, class, row};
-use seoul_roof::names::rows::{HOUSE_ROOF, source};
-use seoul_roof::peers::rows::solid_of;
-use seoul_roof::ribs::reads::REGISTRY_CELL;
+use seoul_roof::names::rows::source::{DECK, RIB};
 use seoul_roofshell::build_shell;
 use serde_json::Value;
 
+pub use roof_page::repo;
+
 /// The rib parts dump's committed sample (its seats and params make the Shell).
 pub const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/ribparts.json");
-/// The pages' folder under the repo.
-pub const PAGES: &str = "studio/context";
-/// The Roof's section key.
-pub const ROOF: &str = "Roof";
-
-/// The sourceId kinds of the members' rows (`structure`).
-const MEMBERS: [&str; 5] = [
-    source::SPINE,
-    source::SPINE_CROWN,
-    source::MOUTH_EDGE,
-    source::TOWER_EDGE,
-    source::RETURN_EDGE,
-];
-/// The sourceId kinds of the skin's plates (`skin-inner`).
-const PLATES: [&str; 3] = [source::SKIN_COURSE, source::SPINE_CAP, source::CROWN_CAP];
-
-/// The repo's root.
-pub fn repo() -> std::path::PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
-}
 
 /// The Shell from the fixture's seats.
 pub fn shell() -> ShellData {
@@ -71,79 +47,34 @@ pub fn rules() -> DeckRules {
     }
 }
 
-/// A sourceId's kind: its segment after `house.roof.`.
-fn kind(sid: &str) -> Option<&str> {
-    sid.strip_prefix(HOUSE_ROOF)?.strip_prefix('.')?.split('.').next()
-}
-
 /// The page's rows, read and classed.
 pub struct Page {
-    /// The keep-outs, one list per class.
+    /// The keep-outs, one list per class of [`roof_page::CLASSES`].
     pub keep_outs: Vec<Vec<KeepOut>>,
     /// The Python's deck parts by board sourceId.
     pub boards: BTreeMap<String, Vec<Part>>,
-    /// The ribs' parts (the cover's rib tops).
+    /// The ribs' parts (the cover's rib tops), by sourceId.
     pub ribs: Vec<Part>,
 }
 
 impl Page {
     /// The keep-outs as one registry.
     pub fn registry(&self) -> Registry {
-        Registry::from_lists(&self.keep_outs, REGISTRY_CELL).unwrap()
+        roof_page::registry(&self.keep_outs)
     }
 }
 
-/// Reads the committed Roof pages (module doc).
+/// Reads the committed Roof page (module doc).
 pub fn page(rules: &DeckRules) -> Page {
-    let decoded = read_section(&repo().join(PAGES), ROOF).unwrap();
-    let rows = &decoded.rows;
-    let classes: [(&str, f64); 4] = [
-        (STRUCTURE, 0.0),
-        (LATTICE, 0.0),
-        (NODE, 0.0),
-        (SKIN_INNER, rules.coplanar_set),
-    ];
-    let mut lists: Vec<Vec<KeepOut>> = vec![Vec::new(); classes.len()];
-    let owners: Vec<(NodeId, KeepOutClass, Clearance)> = classes
-        .iter()
-        .map(|&(c, v)| {
-            let name = row(c).map_or(CONTACT, |r| r.clearance);
-            (
-                ids::roof("page", c.replace('-', "_").as_str()).unwrap(),
-                class(c).unwrap(),
-                Clearance::new(name, v).unwrap(),
-            )
-        })
+    let rows = roof_page::rows();
+    let parts = |kind: &str| roof_page::by_source(&rows, &[kind]);
+    let boards = parts(DECK)
+        .into_iter()
+        .map(|(sid, ps)| (sid, ps.into_iter().map(|(p, _)| p).collect()))
         .collect();
-    let mut boards: BTreeMap<String, Vec<Part>> = BTreeMap::new();
-    let mut ribs = Vec::new();
-    for p in &rows.parts {
-        let Some(meta) = p.meta.checked_sub(1).and_then(|i| rows.meta.get(i as usize)) else {
-            continue;
-        };
-        let sid = meta.source_id.as_str();
-        let Some(k) = kind(sid) else { continue };
-        let at = if MEMBERS.contains(&k) {
-            0
-        } else if k == source::RIB {
-            ribs.push(p.clone());
-            1
-        } else if k == source::NODE {
-            2
-        } else if PLATES.contains(&k) {
-            3
-        } else {
-            if k == source::DECK {
-                boards.entry(sid.to_owned()).or_default().push(p.clone());
-            }
-            continue;
-        };
-        let (owner, c, clear) = &owners[at];
-        let solid: Solid = solid_of(p).unwrap();
-        lists[at].push(KeepOut::inflated(owner.clone(), c.clone(), &solid, clear.clone()).unwrap());
-    }
+    let ribs = parts(RIB).into_values().flatten().map(|(p, _)| p).collect();
     Page {
-        keep_outs: lists,
+        keep_outs: roof_page::keep_outs(&rows, rules.coplanar_set),
         boards,
         ribs,
     }

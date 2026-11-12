@@ -33,8 +33,8 @@ use crate::primaries::{shell_id, tower_kind_id};
 use crate::ribs::reads::read;
 use crate::spines::crown::CrownFacts;
 use crate::spines::crown_id;
-use crate::tower_offset::{bound_face, chord_face, faces_after};
 pub use crate::tower_offset::{CoverPoint, Face2, clip, meet, outline};
+use crate::tower_offset::{bound_face, chord_face, faces_after};
 
 /// The hub's plan circle (the `hub` keep-out's cylinder): its centre and radius.
 #[derive(Clone, Copy, Debug, PartialEq)]
