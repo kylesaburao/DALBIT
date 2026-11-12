@@ -77,3 +77,5 @@
 {"id":"b5:106","writer":"b5","seq":106,"t":"2026-11-12T03:23:48.828Z","task":"land:b5-peers2","kind":"done","result":"pass","sha":"ef2bf1d49"}
 {"id":"b5:107","writer":"b5","seq":107,"t":"2026-11-12T03:24:04.334Z","task":"brief62:b5-ps-surveys","kind":"done","result":"pass"}
 {"id":"b5:108","writer":"b5","seq":108,"t":"2026-11-12T03:24:04.360Z","task":"brief62:b5-ps-design","kind":"start","owner":"b5","title":"rust-production-stadium.md design","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":47071}
+{"id":"b5:109","writer":"b5","seq":109,"t":"2026-11-12T03:27:27.474Z","task":"land:b5-roof-train","kind":"done","result":"pass","sha":"058e7f486"}
+{"id":"b5:110","writer":"b5","seq":110,"t":"2026-11-12T03:27:56.803Z","task":"land:b5-roof-train","kind":"start","owner":"b5","title":"land the Roof train (retire, P8-P14, P3, follow-ups)","pid":92088,"log":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b5n/land-train/run.log","expect_s":3600,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":92658}
