@@ -131,21 +131,35 @@ With reduce motion on there are no tweens, and the pending pulse holds steady.
 
 ## 2. Primitives
 
+Every component is a Fusion function `(scope, props) -> root`. `scope` is a Fusion scope the caller makes with
+`Fusion.scoped(Fusion)`; everything the component makes is cleaned with it (`Fusion.doCleanup(scope)`). Props are
+`HudProps.luau`'s. A prop typed `UsedAs<T>` is a plain value or a Fusion state object: the component follows every
+change of a state it was given and keeps nothing the caller must set again. The caller places the root with
+`scope:Hydrate(root)({ LayoutOrder = ..., Position = ... })` or by parenting it under a layout. The types of the
+spec records are `HudTypes.luau`'s, the names `HudNames.luau`'s.
+
+```luau
+local Fusion = require(ReplicatedStorage.Packages.Fusion)
+local scope = Fusion.scoped(Fusion)
+local text = scope:Value({ tier = "Title", text = "Gift to" })    -- a state the caller owns
+local label = HudType.Label(scope, { spec = text })               -- text:set(...) updates the label in place
+label.Parent = body
+-- on close: Fusion.doCleanup(scope)
+```
+
 ### Text
 
 ```luau
-export type Tier = "Figure" | "Title" | "Value" | "Action" | "Heading" | "Meta" | "Control"
-export type Strength = "Full" | "Rest" | "Dim"
-export type Align = "Left" | "Right"
-export type TextSpec = { tier: Tier, strength: Strength?, text: string, keep: HudText.Keep?, align: Align? }
+export type TextSpec = { tier: Tier, strength: Strength?, text: string, keep: string?, align: Align? }
+-- Tier: "Figure" | "Title" | "Value" | "Action" | "Heading" | "Meta" | "Control"; Strength: "Full" | "Rest" | "Dim"; Align: "Left" | "Right"
 
-HudType.text(parent: Instance, spec: TextSpec) -> TextLabel
-HudType.set(label: TextLabel, spec: TextSpec)
+HudType.Label(scope: Scope, props: { spec: UsedAs<TextSpec> }) -> TextLabel
 HudType.look(tier: Tier, strength: Strength?) -> { size: HudNames.TextSizeName, role: HudNames.TextRole }  -- pure
 ```
 
-Tokens: the tier's size token (1.2), `Text<Role>` and `Text<Role>Transparency`, `HudFont`, `HudFontWeight`. It is
-built on `HudText.new`, which stays the only way any text is made.
+Tokens: the tier's size token (1.2), `Text<Role>` and `Text<Role>Transparency`, `HudFont`, `HudFontWeight`. The words are
+capitals unless `keep` names a `HudText.Keep` reason. Pure rules: `HudTypeRules`. It is built on `HudText`, which
+stays the only way any text is made.
 
 ### Icon
 
@@ -165,9 +179,10 @@ export type AmountSpec = {
 	strength: Strength?,
 	sign: boolean?,            -- a leading + or − (rewards, pay)
 }
-HudAmount.new(parent: Instance, spec: AmountSpec) -> Amount
-HudAmount.set(amount: Amount, value: number)
+HudAmount.Amount(scope: Scope, props: { spec: UsedAs<AmountSpec> }) -> Frame
 ```
+
+A new `value` updates the number in place; a new tier or strength draws the run anew. Pure rules: `HudAmountRules`.
 
 - **Moon:** the coin image comes before the number. It is `MoonCoinImage` **new**: a round coin with a crescent cut
   out, white so it tints. Its height is the tier's cap height (`HudFontCapHeight` **new**, Montserrat's 700 / 1000),
@@ -199,18 +214,19 @@ export type ButtonSpec = {
 	role: Role,
 	main: boolean?,          -- Spend and Robux only: the view's main action, filled (Primary is always filled)
 	text: string?,           -- ACTION words
-	price: AmountSpec?,      -- Robux only: its R$ price after the words (BUY R$ 199)
-	icon: HudIcons.Name?,    -- IconSize.S before the words; alone, a square ButtonHeight button
+	price: AmountSpec?,      -- a Robux price after the words (BUY R$ 199, GIFT R$ 199)
+	icon: string?,           -- a HudIcons.Name at IconSize.S before the words; alone, a square ButtonHeight button
 	key: string?,            -- a KeyCap after the words
 	state: State?,           -- default Rest
 	onActivated: () -> (),
 }
-HudButton.new(parent: Instance, spec: ButtonSpec, width: Width, compact: boolean?) -> Button
-HudButton.setState(button: Button, state: State)  -- Pending starts the pulse after PendingDelay; any other state stops it
-HudButton.setText(button: Button, text: string)
+HudButton.Button(scope: Scope, props: { spec: UsedAs<ButtonSpec>, width: Width, compact: boolean? }) -> TextButton
 ```
 
-The placing group sets the `width` and `compact` arguments, never the screen.
+The button follows its `spec` state: role, words, price, icon, key and state all change in place. Pending starts the
+pulse after `PendingDelay`; any other state stops it. `onActivated` runs only in a state that takes a press (Rest,
+Lit). `width` and `compact` are fixed for the button's life; the placing group sets them, never the screen. Pure
+rules: `ButtonRoles`.
 
 Anatomy, from the outside in:
 
@@ -261,9 +277,8 @@ States:
 | Unavailable | glass, `RingDisabled`, 20 % words; no press | the same (the fill goes) | 20 % words |
 | Pending | after `PendingDelay` the outline pulses every `PendingPulsePeriod`; the words stay; no press | the outline pulses over the face | the words pulse (it has no outline) |
 
-Fed by: `HudChips.chip` (its kinds Chip, RowAction, Footer, Cancel and Square become the widths Fit, Row, Stack,
-SECONDARY and the square icon), `HudChips.pair`, `focus`, `pending` and `dress`, `ButtonRoles` (its roles cut from ten
-to six), and `HudPulse`.
+Drawn with `HudChips.dress` (face and ring) and `HudChips.focus` (the gamepad focus ring), `HudPulse`, and
+`ButtonRoles`.
 
 ### Toggle
 
@@ -273,8 +288,12 @@ HEADING, on the left. States: off, on, hover (8 % tint, ring 75 %), pressed (14 
 row), unavailable (20 %), and pending (the ring pulses until the server answers).
 
 ```luau
-HudToggle.new(parent: Instance, spec: { label: string, on: boolean, onChange: (boolean) -> () }) -> Toggle
+export type ToggleSpec = { label: string, on: boolean, onChange: (boolean) -> () }
+HudToggle.Toggle(scope: Scope, props: { spec: UsedAs<ToggleSpec> }) -> TextButton
 ```
+
+The caller owns `on`: the switch follows `spec`. A press anywhere on the row flips the switch at once and calls
+`onChange` with the new value. It has no maths of its own, so no rules module.
 
 ### Pill
 
@@ -321,19 +340,21 @@ This is the only way buttons stand together in a container (item 175).
 ```luau
 export type StackRow =
 	{ kind: "One", button: ButtonSpec }
-	| { kind: "Pair", keep: ButtonSpec, commit: ButtonSpec }  -- keep is SECONDARY, on the left
+	| { kind: "Pair", keep: ButtonSpec, commit: ButtonSpec }  -- two choices; the filled one, if any, is `commit`
 	| { kind: "Notice", notice: NoticeSpec }
-export type StackSpec = { slots: number, rows: { StackRow } }
-HudActionStack.new(parent: Instance, spec: StackSpec) -> ActionStack
-HudActionStack.set(stack: ActionStack, rows: { StackRow })  -- a state change: rows swap in place; the size never changes
+HudActionStack.ActionStack(scope: Scope, props: { slots: number, rows: UsedAs<{ StackRow }> }) -> Frame
 HudActionStackRules.height(slots: number, buttonHeight: number, rowGap: number) -> number  -- pure
-HudActionStackRules.check(rows: { StackRow }, slots: number) -> (boolean, string?)        -- pure: slots, one filled, pair keep role
+HudActionStackRules.check(rows: { StackRow }, slots: number) -> (boolean, string?)        -- pure: the first house rule broken
 ```
 
+`slots` is fixed for the stack's life. `rows` is a state: rows swap in place and the size never changes. Rows that
+break `check` warn with the rule; the first `slots` rows are drawn.
+
 - The stack is `StackWidth` wide. Every button in it is Stack wide or, in a pair row, Half wide.
-- Pairs (item 177.3) are two equal halves filling the width. The left half is always the keep or back-out choice in
-  SECONDARY (CANCEL, NO, STAY, DECLINE). The right half is the commit, in its role (CONFIRM, YES, LEAVE DECKS,
-  ACCEPT). Focus lands on the keep half.
+- Pairs (item 177.3) are two equal halves filling the width. A pair is any two choices with at most one filled, and
+  the filled half stands on the right, so a confirm reads CANCEL | CONFIRM. The left half is the `keep` spec: a ring
+  button (SECONDARY CANCEL, NO, STAY, DECLINE, or another ring role) or, with no filled half, either choice. The
+  right half is `commit`, in its role (CONFIRM, YES, LEAVE DECKS, ACCEPT). Focus lands on the left half.
 - A Notice takes one row (slot). A follow-up action is a Stack Button in the next row.
 - Rows are `ButtonHeight` tall and `RowGap` apart. The height is `slots × ButtonHeight + (slots − 1) × RowGap` and is
   fixed: a state with fewer rows leaves its room empty at the bottom.
@@ -346,14 +367,17 @@ What a spend costs and what it leaves. It sits right above the stack that pays i
 
 ```luau
 export type PriceSpec = {
-	price: AmountSpec,                  -- VALUE tier
+	price: AmountSpec?,                 -- VALUE tier; none: the META line alone (a held pass)
 	meta: { kind: "Left", amount: AmountSpec }    -- on a confirm: LEFT and the balance after
 		| { kind: "Need", amount: AmountSpec }    -- when short: NEED and the shortfall
+		| { kind: "Have", amount: AmountSpec }    -- YOU HAVE and the balance
+		| { kind: "Becomes", amount: AmountSpec } -- BECOMES and the balance with a pack
 		| { kind: "Status", text: string }?,      -- OWNED, NOT ON SALE YET
 }
-HudPriceBlock.new(parent: Instance, spec: PriceSpec) -> PriceBlock
-HudPriceBlock.set(block: PriceBlock, spec: PriceSpec)
+HudPriceBlock.PriceBlock(scope: Scope, props: { spec: UsedAs<PriceSpec> }) -> Frame
 ```
+
+Both lines follow `spec` in place. Pure rules: `HudPriceBlockRules`.
 
 It has two lines `TightGap` apart: the price (a VALUE Amount) and one META line. Its height is fixed, so the META
 line's room stays when that line is empty: VALUE line box 20, `TightGap` 4, META line box 16, which is 40. A text
@@ -371,8 +395,11 @@ export type HeaderSpec = {
 	tag: string?,                  -- a META status word on the right content edge
 	trailing: ButtonSpec?,         -- one TERTIARY Fit button at the right (MORE), or a Disc's lit copy on a phone
 }
-HudPaneHeader.new(parent: Instance, spec: HeaderSpec) -> PaneHeader
+HudPaneHeader.PaneHeader(scope: Scope, props: { spec: UsedAs<HeaderSpec> }) -> Frame
 ```
+
+A part is made or ended as `spec` gains or drops it. A `trailing` button that isn't TERTIARY warns. Pure rules:
+`HudPaneHeaderRules`.
 
 The header is `ButtonHeight` tall, so BACK and MORE fit. The tag and trailing button end on the content edge that the
 stack and right-aligned values share. `SectionGap` follows it.
@@ -383,8 +410,10 @@ A Notice shows a result or a state in place of an action. It is never a disabled
 
 ```luau
 export type NoticeSpec = { kind: "Done" | "Failed" | "Info", text: string, detail: string? }
-HudNotice.new(parent: Instance, spec: NoticeSpec) -> Notice
+HudNotice.Notice(scope: Scope, props: { spec: UsedAs<NoticeSpec> }) -> Frame
 ```
+
+A new `kind` swaps the icon. Pure rules: `HudNoticeRules`.
 
 It is one stack slot, `ButtonHeight` tall: an `IconSmall` icon in the words' role, then `RowGap`, then HEADING words
 and optional META detail (a state or a number, never an explanation). It has words only. Its follow-up action (TRY AGAIN, PICK AGAIN) is a Stack Button in the
@@ -403,11 +432,14 @@ highlighted row.
 
 ```luau
 export type ListRowSpec = {
-	name: string, detail: string?, keep: HudText.Keep?, state: "Rest" | "Selected" | "Unavailable",
+	name: string, detail: string?, keep: string?, state: "Rest" | "Selected" | "Unavailable",
 	count: string?, amount: AmountSpec?, action: ButtonSpec?, tag: string?,  -- an action row
 }
-HudList.new(parent: Instance, spec: { rows: { ListRowSpec }, onPick: (index: number) -> () }) -> List
+HudList.List(scope: Scope, props: { rows: UsedAs<{ ListRowSpec }>, onPick: (index: number) -> () }) -> ScrollingFrame
 ```
+
+The caller owns the rows' states: a pick sets its own row Selected. `onPick(index)` fires for a pick row that takes a
+press. Pure rules: `HudListRules`.
 
 A row is `ButtonHeight` tall and as wide as the list. The name is VALUE, left; one META detail is right-aligned on the
 content edge. States: rest, hover (8 %), pressed (14 %), selected (14 % with the lit Led ring inside its edge and all
@@ -562,20 +594,20 @@ EdgePanel MOON
 | Component | Module (ReplicatedStorage.DalbitPlayer) | Becomes from / fed by |
 |---|---|---|
 | tokens | `HudLook` (reads Kit.Display, no fallback) | unchanged; gains the new names |
-| Text | `HudType` (new, pure) over `HudText` | `MoonType` generalised to the seven tiers; `HudText` stays the only text maker |
+| Label | `HudType` over `HudText`; `HudTypeRules` (pure) | `MoonType` generalised to the seven tiers; `HudText` stays the only text maker |
 | Icon | `HudIcons` | unchanged |
-| Amount | `HudAmount` (new) | the coin of item 171; `Kit.MoonPanel.SpendActionFormat` and `RobuxActionFormat` fold in |
+| Amount | `HudAmount`; `HudAmountRules` (pure) | the coin of item 171; `Kit.MoonPanel.SpendActionFormat` and `RobuxActionFormat` fold in |
 | Tag, KeyCap, Rule | `HudChips.tag`, `HudChips.key`, `HudLines.rule` | unchanged |
-| Button | `HudButton` (new) over `ButtonRoles` (pure) | `HudChips.chip`, `pair`, `focus`, `pending`, `dress`; `HudPulse` |
-| Toggle | `HudToggle` (new, thin) | `HudInputs.switch` |
+| Button | `HudButton`; `ButtonRoles` (pure) | `HudChips.chip`, `pair`, `focus`, `pending`, `dress`; `HudPulse` |
+| Toggle | `HudToggle` (thin) | `HudInputs.switch` |
 | Pill, Track | `HudTracks` | unchanged API |
 | Disc | `EdgeDisc`, `EdgeSlot` | unchanged |
 | Stepper, Slider, Field | `HudInputs` | unchanged |
-| ActionStack | `HudActionStack` (new) and `HudActionStackRules` (pure) | `MoonPaneChrome`'s button rows, `MixPanelView`'s confirms, `WorkCard`'s actions |
-| PriceBlock | `HudPriceBlock` (new) | `MoonPane`'s price and balance lines |
-| PaneHeader | `HudPaneHeader` (new) | `MoonLook`'s header, `MixPanelView`'s header row |
-| Notice | `HudNotice` (new) | `MoonPane`'s result lines |
-| ListRow | `HudList` (new) over `HudLayout`'s list maths | `HudTracks` list box, `HudLines.highlight`, the GIFT TO list |
+| ActionStack | `HudActionStack`; `HudActionStackRules` (pure) | `MoonPaneChrome`'s button rows, `MixPanelView`'s confirms, `WorkCard`'s actions |
+| PriceBlock | `HudPriceBlock`; `HudPriceBlockRules` (pure) | `MoonPane`'s price and balance lines |
+| PaneHeader | `HudPaneHeader`; `HudPaneHeaderRules` (pure) | `MoonLook`'s header, `MixPanelView`'s header row |
+| Notice | `HudNotice`; `HudNoticeRules` (pure) | `MoonPane`'s result lines |
+| ListRow | `HudList`; `HudListRules` (pure) | `HudTracks` list box, `HudLines.highlight`, the GIFT TO list |
 | Pane | `HudPane` (new) | `HudText.plate`, `MoonPaneChrome`, `MoonPaneCompact`, `WorkCard`, `MixLineCardView`'s plate |
 | EdgePanel | `HudEdgePanel` (new) over `EdgeSlot`, `EdgeBox` | `MoonPanel`, `MixPanel`, `Settings`, `DanceHud`, `SkyPanel` frames |
 | Card | `HudCard` (new) | `MoonCard` |
