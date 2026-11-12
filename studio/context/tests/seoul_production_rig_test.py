@@ -253,7 +253,7 @@ def check_chunks_and_flags(rs, report, tag):
     check(tag + " no part outside a chunk", all(p[COL["model"]] in chunked for p in parts))
     for p in parts:
         f = p[COL["flags"]]
-        ok = f == rig.FLAGS_STEEL or (sr.FLAG_STRUCTURAL not in f and sr.FLAG_DECOR in f)
+        ok = f in (rig.FLAGS_STEEL, rig.FLAGS_LIT)   # both locked: everything in DalbitSeoul is
         if not ok:
             check(tag + " flags steel or lit", False, repr(f))
             break
@@ -301,8 +301,8 @@ def check_tower_white(rs, tables):
     for ring in tables["Rig"]["Rings"]:
         mine = by_source.get(ring["Id"], [])
         check("Tower white under every ring piece " + ring["Id"], len(mine) == ring["Segments"], str(len(mine)))
-    check("Tower white flags decor and no shadow",
-          all(rs.part(i)[COL["flags"]] == sr.FLAG_DECOR + sr.FLAG_NO_SHADOW for i in white))
+    check("Tower white flags decor, no shadow and locked",
+          all(rs.part(i)[COL["flags"]] == sr.FLAG_DECOR + sr.FLAG_NO_SHADOW + sr.FLAG_STRUCTURAL for i in white))
 
 
 def check_heads(rs, tables, report):
