@@ -104,10 +104,7 @@ impl Repo {
             .env(FLUSH_INTERVAL_ENV, TEST_FLUSH_INTERVAL_MS)
             .env(LOCK_HELD_ENV, std::process::id().to_string())
             .env(FULL_SUITE_HELD_ENV, std::process::id().to_string())
-            .env(
-                POOL_FILE_ENV,
-                std::env::temp_dir().join(format!("suites-test-pool-{}", std::process::id())),
-            )
+            .env(POOL_FILE_ENV, self.out.join("pool"))
             .output()
             .unwrap();
         let times = fs::read_to_string(format!("{}.times", log.display())).unwrap_or_default();
