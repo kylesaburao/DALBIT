@@ -17,9 +17,11 @@ const EDITED: &str = "suites/src/lib.rs";
 /// Cargo's default build folder in the workspace, which the copies leave out.
 const BUILD_FOLDER: &str = "target";
 
-/// A copy of the workspace (the folder above this crate's) at `<base>/<name>/tools/rs`, without its own build folder.
+/// A copy of the workspace (the folder above this crate's, read when the test runs, as the test binary is shared
+/// across checkouts too) at `<base>/<name>/tools/rs`, without its own build folder.
 fn copy_workspace(base: &Path, name: &str) -> PathBuf {
-    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let manifest = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap());
+    let workspace = manifest.parent().unwrap();
     let copy = base.join(name).join("tools").join(workspace.file_name().unwrap());
     copy_tree(workspace, &copy, true);
     copy
