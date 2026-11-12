@@ -89,3 +89,4 @@
 {"id":"b5:118","writer":"b5","seq":118,"t":"2026-11-12T04:03:17.755Z","task":"land:b5-datum","kind":"start","owner":"b5","title":"datum parity: committed snapshot (main red fix)","pid":37373,"log":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b5n/land-datum/run2.log","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":38025}
 {"id":"b5:119","writer":"b5","seq":119,"t":"2026-11-12T04:05:11.632Z","task":"land:b5-attrkinds","kind":"done","result":"pass","sha":"c22bad6b2"}
 {"id":"b5:120","writer":"b5","seq":120,"t":"2026-11-12T04:17:09.132Z","task":"land:b5-datum","kind":"done","result":"pass","sha":"4d4da8277"}
+{"id":"b5:121","writer":"b5","seq":121,"t":"2026-11-12T04:29:55.214Z","task":"land:b5-roof-train","kind":"done","result":"pass","sha":"c3c1dfc94"}

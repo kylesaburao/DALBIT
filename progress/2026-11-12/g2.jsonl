@@ -141,3 +141,5 @@
 {"id":"g2:187","writer":"g2","seq":187,"t":"2026-11-12T04:27:25.521Z","task":"brief61:g2-bcdja","kind":"step","stage":"BC-DJ-16","n":9,"total":18}
 {"id":"g2:188","writer":"g2","seq":188,"t":"2026-11-12T04:27:38.247Z","task":"brief61:g2-bcdjb","kind":"step","stage":"panel-and-docs","n":4,"total":5}
 {"id":"g2:189","writer":"g2","seq":189,"t":"2026-11-12T04:28:27.484Z","task":"brief61:g2-djlook","kind":"step","stage":"suites","n":4,"total":5}
+{"id":"g2:190","writer":"g2","seq":190,"t":"2026-11-12T04:29:34.905Z","task":"brief61:g2-bcdja","kind":"step","stage":"BC-DJ-7","n":10,"total":18}
+{"id":"g2:191","writer":"g2","seq":191,"t":"2026-11-12T04:29:56.515Z","task":"brief61:g2-moonr3","kind":"step","stage":"R3-3","n":4,"total":9}
