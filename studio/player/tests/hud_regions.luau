@@ -252,9 +252,25 @@ test("an open panel shows on every screen", function()
 	end
 end)
 
-test("the shift pill and the emergency pill show with no panel open on every screen", function()
+-- the screens the EmergencyAction and ShiftPill boards draw (the 640x360 phone and the portrait phone are past them:
+-- there the pills may hide)
+local BOARD_SCREENS = table.freeze({
+	["1920x1080"] = true,
+	["1366x768"] = true,
+	["1280x720"] = true,
+	["1280x600"] = true,
+	["1024x768"] = true,
+	["1024x768 touch"] = true,
+	["844x390 phone"] = true,
+	["667x375 phone"] = true,
+})
+
+test("the shift pill and the emergency pill show with no panel open on every board screen", function()
 	for _, m in ScreenMatrix.Screens do
 		local screen = screenOf(m)
+		if BOARD_SCREENS[m.name] ~= true then
+			continue
+		end
 		local out = HudRegions.solve(screen, claimsOf(screen, PANEL.None, true), SPACING)
 		expect(out[N.Shift] ~= nil, `{m.name}: the shift pill hides`)
 		expect(out[N.Pill] ~= nil, `{m.name}: the emergency pill hides`)
@@ -278,6 +294,18 @@ test("desktop: the DJ panel stands ButtonGap left of the rail, which stays (item
 	local panel, rail = out[N.Panel], out[N.Rail]
 	expect(panel ~= nil and rail ~= nil, "both show")
 	expect(panel.x + panel.w <= rail.x - D.ButtonGap * DESKTOP.scale + 1e-6, "the panel stands clear of the rail")
+end)
+
+test("touch tablets: each panel stands clear of the rail, which stays (item 158)", function()
+	for _, name in { "1024x768 touch", "1366x1024 touch" } do
+		local screen = find(name)
+		for _, panel in { PANEL.Decks, PANEL.Moon, PANEL.Small } do
+			local out = HudRegions.solve(screen, claimsOf(screen, panel, false), SPACING)
+			local p, rail = out[N.Panel], out[N.Rail]
+			expect(p ~= nil and rail ~= nil, `{name} {panel}: both show`)
+			expect(p.x + p.w <= rail.x - D.ButtonGap * screen.scale + 1e-6, `{name} {panel}: clear of the rail`)
+		end
+	end
 end)
 
 test("phone: the DJ panel, too wide beside the rail, takes its room and the rail hides (item 158)", function()
@@ -307,7 +335,7 @@ test("touch: the RUN disc stands left of the jump button; off touch no touch con
 	local out = HudRegions.solve(PHONE, claimsOf(PHONE, PANEL.None, false), SPACING)
 	local run, jump = out[N.Run], out[N.Jump]
 	expect(run ~= nil and jump ~= nil, "both show on touch")
-	expect(run.x + run.w <= jump.x - D.TargetSpacing * PHONE.scale + 1e-6, "RUN left of the jump button")
+	expect(run.x + run.w <= jump.x - D.TargetSpacing + 1e-6, "RUN left of the jump button")
 	local desk = HudRegions.solve(DESKTOP, claimsOf(DESKTOP, PANEL.None, false), SPACING)
 	for _, name in { N.Jump, N.Run, N.Thumbstick } do
 		expect(desk[name] == nil, name .. " hides off touch")
@@ -324,9 +352,9 @@ test("the shift pill: bottom left on a desktop, over the thumbstick on touch (it
 	local out = HudRegions.solve(PHONE, claims, SPACING)
 	local pill, thumb, goal = out[N.Shift], out[N.Thumbstick], out[N.ShiftGoal]
 	expect(pill ~= nil and thumb ~= nil and goal ~= nil, "all show on the phone")
-	expect(bottomOf(pill) <= thumb.y - D.TargetSpacing * PHONE.scale + 1e-6, "over the thumbstick")
+	expect(bottomOf(pill) <= thumb.y - D.TargetSpacing + 1e-6, "over the thumbstick")
 	expect(math.abs(pill.x - HudRegions.area(PHONE, SPACING).x) < 1e-6, "at the left edge")
-	expect(bottomOf(goal) <= pill.y - D.TargetSpacing * PHONE.scale + 1e-6, "the goal above the pill")
+	expect(bottomOf(goal) <= pill.y - D.TargetSpacing + 1e-6, "the goal above the pill")
 	claims[N.ShiftGoal].visible = false
 	local quiet = HudRegions.solve(PHONE, claims, SPACING)
 	expect(quiet[N.ShiftGoal] == nil, "with no goal its row hides")

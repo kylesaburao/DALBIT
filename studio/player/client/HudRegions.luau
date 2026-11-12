@@ -23,7 +23,7 @@
 -- The one rule. Claims are placed highest priority first (ties by name). Each takes the first place along its region's
 -- slide, from the anchor, that is inside the area and keeps its region's gap from every element already placed; it
 -- also keeps clear of the places the lower claims of other regions would take at their own anchors, as many of them as
--- it can, highest priority first, dropping the lowest until a place is found. So a higher element occludes a lower one,
+-- it can: highest priority first, each kept while a place clear of it and of those kept before remains. So a higher element occludes a lower one,
 -- which then slides further along its own region or, with no place left, hides; and a higher element leaves a lower one
 -- its place where room allows (an open panel stands beside the rail on a wide screen, and on a phone, too wide for that,
 -- takes the rail's room and the rail hides). A pinned claim keeps its box, or hides when a higher element holds it.
@@ -37,8 +37,8 @@
 --   HudRegions.solve(screen, claims, spacing) -> { [string]: Rect }   each shown claim's box by name; a hidden one absent
 --   HudRegions.overlaps(a, b, gap) -> boolean               two boxes come nearer than `gap` (0: they intersect)
 --   HudRegions.inside(r, area) -> boolean                   `r` lies within `area`
--- Kit values (read by name from Kit.Display by the caller): ScreenMargin, ButtonGap, RowGap, TargetSpacing, in px at
--- ReferenceHeight, scaled by screen.scale (the HUD scale, SettingsRules.scale).
+-- Kit values (read by name from Kit.Display by the caller): ScreenMargin, ButtonGap and RowGap, px at ReferenceHeight
+-- scaled by screen.scale (the HUD scale, SettingsRules.scale), and TargetSpacing, device px, never scaled.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudRegions. Mirror of studio/player/client/HudRegions.luau.
 
 export type Region = "Panel" | "Rail" | "TopStack" | "LeftStack" | "Action" | "Hotbar" | "Touch" | "Band" | "Corner"
@@ -94,6 +94,8 @@ local G = table.freeze({
 	RowGap = "RowGap" :: "RowGap",
 	TargetSpacing = "TargetSpacing" :: "TargetSpacing",
 })
+-- the gaps given in device px, never scaled (Kit.Display.TargetSpacing: after the HUD scale); the rest scale
+local DEVICE_PX: { [GapName]: boolean } = table.freeze({ [G.TargetSpacing] = true })
 HudRegions.Align = A
 HudRegions.Slide = S
 
@@ -257,15 +259,15 @@ local function placeOne(
 		end
 	end
 	local slide: Slide = SPEC[claim.region].slide
-	for k = #lower, 0, -1 do
-		local obstacles = table.clone(placed)
-		table.move(lower, 1, k, #obstacles + 1, obstacles)
-		local r = slideTo(start, slide, gap, area, obstacles)
-		if r ~= nil then
-			return r
+	-- the lower places it can keep clear of, highest first: each one kept only while a place clear of it remains
+	local obstacles = table.clone(placed)
+	for _, r in lower do
+		table.insert(obstacles, r)
+		if slideTo(start, slide, gap, area, obstacles) == nil then
+			table.remove(obstacles)
 		end
 	end
-	return nil
+	return slideTo(start, slide, gap, area, obstacles)
 end
 
 function HudRegions.solve(screen: Screen, claims: { [string]: Claim }, spacing: Spacing): { [string]: Rect }
@@ -279,7 +281,8 @@ function HudRegions.solve(screen: Screen, claims: { [string]: Claim }, spacing: 
 	local out: { [string]: Rect } = {}
 	for i, name in names do
 		local claim = claims[name]
-		local gap = spacing[SPEC[claim.region].gap] * screen.scale
+		local gapName: GapName = SPEC[claim.region].gap
+		local gap = if DEVICE_PX[gapName] == true then spacing[gapName] else spacing[gapName] * screen.scale
 		local r = placeOne(names, i, claims, starts, placed, area, gap)
 		if r ~= nil then
 			table.insert(placed, r)
