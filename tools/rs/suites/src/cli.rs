@@ -17,7 +17,7 @@ pub const USAGE: &str = "usage: run_suites [-h] [--only NAME] [--skip NAME] [--l
 /// (studio/gates/run_suites.py:473-477).
 pub const HELP_BODY: &str = "\nRun every offline suite (see the module docstring).\n\noptional arguments:\n  -h, --help        show this help message and exit\n  --only NAME       run only suites matching NAME\n  --skip NAME       skip suites matching NAME\n  --list            print the suites' names and commands\n  --self-test-lock  check the machine pool of thread slots and exit\n";
 /// The help lines of the options this tool adds.
-pub const EXTRA_HELP: &str = "\nrun_suites (Rust) options, not in the usage line:\n  --cache           reuse and store per-suite results in the shared cache (off by default)\n  --no-cache        neither reuse nor store results (wins over --cache)\n  --log PATH        the run's log: progress to PATH.status, per-suite times to PATH.times\n  --known-red       a FAIL whose fingerprint matches a FAIL cached at a commit on main prints KNOWN RED\n";
+pub const EXTRA_HELP: &str = "\nrun_suites (Rust) options, not in the usage line:\n  --cache           accepted with no effect: the shared per-suite result cache is on unless --no-cache\n  --no-cache        neither reuse nor store results\n  --log PATH        the run's log: progress to PATH.status, per-suite times to PATH.times\n  --known-red       a FAIL whose fingerprint matches a FAIL cached at a commit on main prints KNOWN RED\n";
 /// argparse's error line.
 const ERROR_LINE: &str = "{prog}: error: {message}\n";
 /// The exit code of a bad command line (argparse's).
@@ -85,9 +85,7 @@ pub struct Args {
     pub list: bool,
     /// `--self-test-lock`.
     pub self_test_lock: bool,
-    /// `--cache`.
-    pub cache: bool,
-    /// `--no-cache`.
+    /// `--no-cache` (`--cache` is accepted and sets nothing: the cache is on by default).
     pub no_cache: bool,
     /// `--log`.
     pub log: Option<PathBuf>,
@@ -237,9 +235,9 @@ fn apply(args: &mut Args, opt: Opt, value: Option<String>) -> bool {
         (Opt::Only, Some(v)) => args.only.push(v),
         (Opt::Skip, Some(v)) => args.skip.push(v),
         (Opt::Log, Some(v)) => args.log = Some(PathBuf::from(v)),
+        (Opt::Cache, _) => {}
         (Opt::List, _) => args.list = true,
         (Opt::SelfTestLock, _) => args.self_test_lock = true,
-        (Opt::Cache, _) => args.cache = true,
         (Opt::NoCache, _) => args.no_cache = true,
         (Opt::KnownRed, _) => args.known_red = true,
         (Opt::Only | Opt::Skip | Opt::Log, None) => {}
@@ -303,6 +301,16 @@ mod tests {
         };
         assert_eq!(args.only, ["a", "b"]);
         assert_eq!(args.skip, ["-1"]);
-        assert!(args.list && args.no_cache && !args.cache);
+        assert!(args.list && args.no_cache);
+    }
+
+    /// Catches: `--cache` (still passed by land.sh) rejected or changing the run, now that the cache is on by default.
+    #[test]
+    fn cache_is_accepted_with_no_effect() {
+        assert_eq!(run(&["--cache"]), Parsed::Run(Args::default()));
+        let Parsed::Run(args) = run(&["--cache", "--no-cache"]) else {
+            panic!()
+        };
+        assert!(args.no_cache);
     }
 }

@@ -91,7 +91,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `seoul-towerkit` | none (library) | nothing: the kit towers' stone evaluator, pure functions over seoul-core's `TowerStoneSpec` that the Towers and Roof crates share: the face query (`seoul_towerkit_face.face_section` without cuts: the owned-piece union, the rhythm's slot edges, the bands' and collars' eaves), the eave law (`eave_ring`, `split`), the stone the roof reads (`stone_at`, `edge_stone_at`, `pushed`), `KitFins` and NEEDLE's fin law; its Python oracle is `oracle/dump_face_query.py` |
 | `seoul-towers` | none (library) | nothing: the Seoul towers' interface nodes `seoul.towers.form.<Tower>` (each tower's form law placed on its slid pad against the drum's joint line, `seoul_towerkit_form.place_on_pad`), `seoul.towers.joint.<Tower>` (`seoul_towers_joint.joint`, read from the form), `seoul.towers.stone_spec.<Tower>` (each tower module's `base_spec`: bands, collar, proud solids and zones, from the form, Production's rig list and Kit), `seoul.towers.housed.all` (`seoul_roof_fit.housed_ranges`) and `seoul.towers.shoes.all` (`seoul_towers_roof_seat.shoe_pairs`), their sources, the oracle dump `oracle/dump_form_joints.py` with its ignored test, and a drift test of every ported Python constant; context_plan's values come through `datum`, Kit's through `kit` |
 | `spatial` | none (library) | nothing: one deterministic 3D index (a uniform grid over AABBs) for keep-outs and local checks |
-| `suites` | `run_suites` (run through `bin/run_suites`), `run_suites_parity` | `studio/gates/run_suites.py`, whole: runs every offline suite by its header's command on the machine pool, at byte parity when it switched, with light suites batched on one slot, a per-suite result cache (off by default) and per-suite times; `run_suites_parity` is its cache harness (replay, uncacheable) |
+| `suites` | `run_suites` (run through `bin/run_suites`), `run_suites_parity` | `studio/gates/run_suites.py`, whole: runs every offline suite by its header's command on the machine pool, at byte parity when it switched, with light suites batched on one slot, a per-suite result cache (on unless `--no-cache`) and per-suite times; `run_suites_parity` is its cache harness (replay, uncacheable) |
 | `whichsuites` | `which_suites` (run through `bin/which_suites`), `which_suites_parity` | `studio/gates/which_suites.py` with `which_suites_kit.py`, whole: the suites to run for a diff, and with `--reach` the closure `run_suites` refuses a run under a hold by. `which_suites_parity` replays the parity cases on a reference build and this one to prove a change to what it selects; also the library `suites` takes discovery and closures from |
 
 ### common
@@ -583,8 +583,8 @@ Discovery and closures have one owner, the whichsuites crate: this crate uses it
 commands past the header), its `closures` module (the tree and suites as `--reach` reads them, each suite's reach,
 owned closures with `takes_kit`), `FULL_SUITE_FILES`, `KIT_FILES` and its CPython `py` helpers. The closures a run
 needs are walked in-process for the selected suites only: under a hold of suites for an `--only` run (the reach), and
-when `--cache`, `--known-red` or `--log` needs keys; a plain run walks nothing. Discovery lists `studio/` and
-`tools/dash/` (`SUITE_ROOTS`). The walk isn't cached: every suite's closures take about 0.6 s, and a key over the tree's contents would cost as much (reading the tracked tree is about
+when the cache, `--known-red` or `--log` needs keys; a `--no-cache` run without the other two walks nothing.
+Discovery lists `studio/` and `tools/dash/` (`SUITE_ROOTS`). The walk isn't cached: every suite's closures take about 0.6 s, and a key over the tree's contents would cost as much (reading the tracked tree is about
 0.6 s).
 
 What differed from the Python at the switch:
@@ -603,7 +603,7 @@ Beyond the Python (none of it changes a line on stdout but `KNOWN RED`):
   consecutive light suites share one slot while their seconds add up to at most `BATCH_BUDGET_SECONDS`; a suite never
   measured counts as light (`UNMEASURED_LUAU_SECONDS`) when its command is a plain `luau <test>`, else heavy. Each
   suite's last seconds live in the shared cache (`cache/run_suites_times/`, keyed by its command), written by every run.
-- **Per-suite result cache** (`--cache`, off by default until the director turns it on; `--no-cache` wins): a suite
+- **Per-suite result cache** (on unless `--no-cache`; `--cache` is accepted with no effect, for older callers): a suite
   whose key (`key`: the code hash, the `luau`, `python3` and `sh` binaries and `sys.version`, `SUITE_ENV`, its name and
   command, its closure's files and folders by content, `FULL_SUITE_FILES`, Kit's files when it takes Kit, each
   `git:<ref>:<path>` blob, the ignored files under studio/ for a luau_bundle suite, the hold file when its closure holds

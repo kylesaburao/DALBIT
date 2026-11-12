@@ -131,11 +131,12 @@ fn sources(times: &str) -> Vec<String> {
     found
 }
 
+/// Catches: the cache off by default, `--cache` (land.sh still passes it) changing a run, `--no-cache` reusing a
+/// result, or a suite the scan marks (`c_clock` reads the time) reused.
 #[test]
 fn warm_runs_replay_the_cold_lines() {
     let repo = Repo::new("warm");
-    let args = ["--only", "x/tests/", "--cache"];
-    let (cold, times) = repo.run(&args, "cold.log");
+    let (cold, times) = repo.run(&["--only", "x/tests/"], "cold.log");
     assert_eq!(
         stdout(&cold),
         "PASS x/tests/a_pass.sh (ok 1)\nFAIL x/tests/b_fail.sh (exit 1)\n     FAIL b\nPASS x/tests/c_clock.sh (t)\nDONE 2 \
@@ -145,7 +146,7 @@ fn warm_runs_replay_the_cold_lines() {
         sources(&times),
         [format!("{PASS} run"), format!("{FAIL} run"), format!("{CLOCK} run")]
     );
-    let (warm, times) = repo.run(&args, "warm.log");
+    let (warm, times) = repo.run(&["--only", "x/tests/"], "warm.log");
     assert_eq!(stdout(&warm), stdout(&cold));
     assert_eq!(warm.status.code(), cold.status.code());
     assert_eq!(
@@ -157,7 +158,13 @@ fn warm_runs_replay_the_cold_lines() {
         status.contains("step 3 of 3") && status.ends_with("done exit 1\n"),
         "{status}"
     );
-    let (fresh, times) = repo.run(&["--only", "x/tests/", "--cache", "--no-cache"], "fresh.log");
+    let (flagged, times) = repo.run(&["--only", "x/tests/", "--cache"], "flagged.log");
+    assert_eq!(stdout(&flagged), stdout(&cold));
+    assert_eq!(
+        sources(&times),
+        [format!("{PASS} hit"), format!("{FAIL} hit"), format!("{CLOCK} run")]
+    );
+    let (fresh, times) = repo.run(&["--only", "x/tests/", "--no-cache"], "fresh.log");
     assert_eq!(stdout(&fresh), stdout(&cold));
     assert!(sources(&times).iter().all(|s| s.ends_with(" run")));
 }
@@ -165,15 +172,13 @@ fn warm_runs_replay_the_cold_lines() {
 #[test]
 fn a_changed_closure_file_is_a_miss() {
     let repo = Repo::new("miss");
-    let args = ["--only", "a_pass", "--cache"];
-    repo.run(&args, "one.log");
+    repo.run(&["--only", "a_pass"], "one.log");
     fs::write(
         repo.dir.join("studio/x/tests/a_pass.sh"),
         "# sh studio/x/tests/a_pass.sh\necho ok 2\n",
     )
     .unwrap();
-    let args = ["--only", "a_pass", "--cache"];
-    let (out, times) = repo.run(&args, "two.log");
+    let (out, times) = repo.run(&["--only", "a_pass"], "two.log");
     assert_eq!(stdout(&out), "PASS x/tests/a_pass.sh (ok 2)\nDONE 1 passed, 0 failed\n");
     assert_eq!(sources(&times), [format!("{PASS} run")]);
 }
@@ -181,9 +186,8 @@ fn a_changed_closure_file_is_a_miss() {
 #[test]
 fn a_fail_stored_on_main_is_a_known_red() {
     let repo = Repo::new("red");
-    repo.run(&["--only", "b_fail", "--cache"], "main.log");
+    repo.run(&["--only", "b_fail"], "main.log");
     git(&repo.dir, &["checkout", "-q", "-b", "topic"]);
-    let (out, _) = repo.run(&["--only", "b_fail", "--known-red"], "topic.log");
     let sha = String::from_utf8(
         Command::new("git")
             .args(["rev-parse", "--short=9", "main"])
@@ -193,19 +197,24 @@ fn a_fail_stored_on_main_is_a_known_red() {
             .stdout,
     )
     .unwrap();
-    assert_eq!(
-        stdout(&out),
-        format!(
-            "KNOWN RED on main {}: {FAIL}\n     FAIL b\nDONE 0 passed, 0 failed, 1 known red on main\n",
-            sha.trim()
-        )
-    );
-    assert_eq!(out.status.code(), Some(0));
-    let (plain, _) = repo.run(&["--only", "b_fail"], "plain.log");
-    assert_eq!(
-        stdout(&plain),
-        "FAIL x/tests/b_fail.sh (exit 1)\n     FAIL b\nDONE 0 passed, 1 failed\n"
-    );
+    // The suite runs (`--no-cache`), then its stored result is a hit (the default): both judge it alike.
+    for (extra, source) in [(&["--no-cache"][..], "run"), (&[][..], "hit")] {
+        let (out, times) = repo.run(&[&["--only", "b_fail", "--known-red"][..], extra].concat(), "topic.log");
+        assert_eq!(
+            stdout(&out),
+            format!(
+                "KNOWN RED on main {}: {FAIL}\n     FAIL b\nDONE 0 passed, 0 failed, 1 known red on main\n",
+                sha.trim()
+            )
+        );
+        assert_eq!(out.status.code(), Some(0));
+        assert_eq!(sources(&times), [format!("{FAIL} {source}")]);
+        let (plain, _) = repo.run(&[&["--only", "b_fail"][..], extra].concat(), "plain.log");
+        assert_eq!(
+            stdout(&plain),
+            "FAIL x/tests/b_fail.sh (exit 1)\n     FAIL b\nDONE 0 passed, 1 failed\n"
+        );
+    }
 }
 
 /// The run's check-in lines.
