@@ -1,23 +1,18 @@
-//! The grounds the path lamps and groves read (`seoul_landscape.py:1064`, `:1090`): the frame's bounds and the
-//! ground's run east (`Site.inside`, `Site.areas`), the fills' tops from the `paved` and `lawn` keep-outs (`Index` over
-//! `Out.surfaces`), and the owners' outlines with the site's blocks. A candidate is tested against these, never against
-//! placed rows.
+//! The grounds the path lamps and groves test a candidate against (`seoul_landscape.py:1064`, `:1090`): the Site's
+//! view (its bounds and the ground's run east, `SiteView::inside`), the fills' tops from the `paved` and `lawn`
+//! keep-outs (`Index` over `Out.surfaces`), and the owners' outlines with the site's blocks. Never placed rows.
 
 use geom::Vec2;
 use poly::Rect;
 
-use crate::facts::PlanRect;
 use crate::pieces::put::clear_of;
+use crate::primaries::view::SiteView;
 
 /// The grounds a piece is tested against.
 #[derive(Clone, Debug)]
 pub struct Ground<'a> {
-    /// The root.
-    pub root: Vec2,
-    /// The frame's bounds.
-    pub bounds: PlanRect,
-    /// The ground's run east of the plate's edge, when there is one.
-    pub east: Option<PlanRect>,
+    /// The Site's view.
+    pub view: &'a SiteView,
     /// The walkable tops (the `paved` keep-outs).
     pub paved: &'a [Rect],
     /// The lawn's tops (the `lawn` keep-outs).
@@ -33,21 +28,10 @@ pub fn covered(rects: &[Rect], p: Vec2, tol: f64) -> bool {
 }
 
 impl Ground<'_> {
-    /// Whether `p` lies on the grounds (the bounds, or the run east from the bounds' west edge), at least `margin` in
-    /// from their outer edges (`Site.inside`).
-    #[must_use]
-    pub fn inside(&self, p: Vec2, margin: f64) -> bool {
-        let b = self.bounds;
-        let east = self.east.map(|e| [b[0], e[1], e[2], e[3]]);
-        std::iter::once(b)
-            .chain(east)
-            .any(|r| r[0] + margin <= p.x && p.x <= r[2] - margin && r[1] + margin <= p.y && p.y <= r[3] - margin)
-    }
-
     /// The grounds' east edge at its furthest (`max(r[2] for r in Site.areas())`).
     #[must_use]
     pub fn x1(&self) -> f64 {
-        self.east.map_or(self.bounds[2], |e| self.bounds[2].max(e[2]))
+        self.view.areas().iter().map(|r| r[2]).fold(f64::NEG_INFINITY, f64::max)
     }
 
     /// Whether `p` stands at least `reach` off every owner (`dist_pt_poly`).
@@ -60,22 +44,6 @@ impl Ground<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_run_east_starts_at_the_bounds_west_edge() {
-        let g = Ground {
-            root: Vec2::ZERO,
-            bounds: [0.0, 0.0, 10.0, 10.0],
-            east: Some([10.0, 2.0, 20.0, 8.0]),
-            paved: &[],
-            lawn: &[],
-            owners: vec![],
-        };
-        assert!(g.inside(Vec2::new(15.0, 5.0), 1.0));
-        assert!(!g.inside(Vec2::new(15.0, 9.0), 0.0));
-        assert!(g.inside(Vec2::new(5.0, 7.5), 0.5));
-        assert_eq!(g.x1(), 20.0);
-    }
 
     #[test]
     fn a_point_within_tol_of_a_turned_rect_is_covered() {

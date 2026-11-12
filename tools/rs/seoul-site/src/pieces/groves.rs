@@ -27,10 +27,10 @@ use crate::pieces::put::{TREE, piece};
 #[must_use]
 pub fn clear(g: &Ground<'_>, p: Vec2) -> bool {
     let c = D_TREE_CLEAR;
-    if hypot(p.x - g.root.x, p.y - g.root.y) < D_PLAZA_R + c {
+    if hypot(p.x - g.view.root.x, p.y - g.view.root.y) < D_PLAZA_R + c {
         return false;
     }
-    if !g.inside(p, c) {
+    if !g.view.inside(p, c) {
         return false;
     }
     if !covered(g.lawn, p, 0.0) || covered(g.paved, p, c) {
@@ -42,7 +42,8 @@ pub fn clear(g: &Ground<'_>, p: Vec2) -> bool {
 /// The groves' trees in the Python's order, `z` their foot (the lawn's top), with `ok` the clearance test ([`clear`]).
 pub fn grove_trees(g: &Ground<'_>, z: f64, ok: impl Fn(Vec2) -> bool) -> Result<Vec<PieceRow>, pyrandom::Error> {
     let mut rng = Random::new(D_SEED as i128);
-    let (x0, y0, x1, y1) = (g.bounds[0], g.bounds[1], g.x1(), g.bounds[3]);
+    let b = g.view.frame().bounds;
+    let (x0, y0, x1, y1) = (b[0], b[1], g.x1(), b[3]);
     let (r, pitch) = (D_GROVE_R, D_TREE_PITCH);
     let mut centres: Vec<Vec2> = Vec::new();
     let mut tries = 0;
