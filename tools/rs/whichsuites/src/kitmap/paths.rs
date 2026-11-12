@@ -11,13 +11,13 @@
 //! An alias is a name a statement's `local` line binds to a chain from Kit or an earlier alias (`local a, b = Kit.X,
 //! a.Y`; in `local n, D = V.Note, Kit.Display` only D); a one-line top-level one is seen by every statement, as is a
 //! top-level local stored whole into Kit (`local Joint = {}` with `Kit.Joint = Joint`). A function's head (`function
-//! Joint.audit(`) writes the path its name resolves to, and a top-level call statement of a Kit function writes what
-//! that function writes ([`calls`]). A line reads every chain from Kit or an alias on it (its write target aside), up to
+//! Joint.audit(`) writes the path its name resolves to, and a call statement of a Kit function writes what that
+//! function writes ([`calls`]). A line reads every chain from Kit or an alias on it (its write target aside), up to
 //! the first name the text can't follow (`[`, `:`, a call), so a read the text can't resolve reads the whole of what
 //! it names, with one exception: a chain indexed by the value of an enclosing `for _, v in L do` (or `ipairs(L)`)
 //! over a list of strings only, L a Kit list (one `L = { "a", "b" }` statement, no other write into it, no call
-//! passing it), reads the chain at each of those strings (`Kit.displaySpacing`'s `Kit.Display[name]` over
-//! Kit.DisplaySpacing). Kit itself indexed
+//! passing it) or an inline `{ "a", "b" }`, reads the chain at each of those strings (`Kit.displaySpacing`'s
+//! `Kit.Display[name]` over Kit.DisplaySpacing), and an assignment to such an index writes there. Kit itself indexed
 //! by a variable, or iterated, reads all of Kit (`reads_kit_whole`); an alias's own value on its defining line isn't a
 //! read.
 
@@ -45,8 +45,9 @@ const DOT: char = '.';
 const METHOD: &str = ":";
 /// Where an indexed target's index starts.
 const INDEX_OPEN: char = '[';
-/// A `for _, v in L do` (or `ipairs(L)`) loop's head: the value's name (group 1) and the list's chain (group 2).
-const LIST_LOOP: &str = r"^\s*for\s+[A-Za-z_]\w*\s*,\s*([A-Za-z_]\w*)\s+in\s+(?:ipairs\s*\(\s*)?([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*\)?\s*do\b";
+/// A `for _, v in L do` (or `ipairs(L)`) loop's head: the value's name (group 1) and the list's chain (group 2), or
+/// an inline list's opening brace (group 3).
+const LIST_LOOP: &str = r"^\s*for\s+[A-Za-z_]\w*\s*,\s*([A-Za-z_]\w*)\s+in\s+(?:ipairs\s*\(\s*)?(?:([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*\)?\s*do\b|(\{))";
 /// A chain's index by a name (group 1), at the text right after the chain.
 const NAME_INDEX: &str = r"^\[\s*([A-Za-z_]\w*)\s*\]";
 /// What a list of strings' code holds besides its strings (`Parsed::code` empties each string to `""`): separators,
@@ -399,7 +400,18 @@ impl<'a, 't> Paths<'a, 't> {
                 if base.is_empty() {
                     return Vec::new();
                 }
-                vec![base]
+                let index = target[chain_text.len()..].trim();
+                let whole_index = self.lists.as_ref().and_then(|(_, by_name, _)| by_name.find(index));
+                match whole_index
+                    .filter(|m| m.end() == index.len())
+                    .and_then(|_| self.loop_keys(n, i, index))
+                {
+                    Some(keys) => keys
+                        .into_iter()
+                        .map(|key| base.iter().cloned().chain(std::iter::once(key)).collect())
+                        .collect(),
+                    None => vec![base],
+                }
             })
             .collect()
     }
@@ -418,9 +430,7 @@ impl<'a, 't> Paths<'a, 't> {
         let Some((n, s)) = self.statement(i) else {
             return Vec::new();
         };
-        if s.kind != Kind::Compound
-            && let Some(writes) = self.call_writes(n, i)
-        {
+        if let Some(writes) = self.call_writes(n, i) {
             return writes;
         }
         let mut between: Vec<Path> = Vec::new();

@@ -1,8 +1,9 @@
 //! kitmap's derivation inside Kit for docs/BUILDER.md "Heavy runs" item 3a: a value Kit computes from Kit.Display
 //! depends on the keys it indexes, through an alias (one bound beside other values on its line included) or a loop
 //! over a Kit list of strings, so a new key nothing indexes reaches none of them; a block a statement iterates stays
-//! whole. A top-level call of a Kit function writes what the function writes (its argument at the keys it writes).
-//! Each test is named for the failure it catches.
+//! whole. A call of a Kit function writes what the function writes (its argument at the keys it writes, at top level
+//! and inside a compound alike), and a loop over an inline list of strings reads and writes only those keys. Each test
+//! is named for the failure it catches.
 //! Run: tools/rs/check.sh (cargo test -p whichsuites --test kit_derive_test)
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -104,7 +105,7 @@ fn a_display_a_statement_iterates_stays_whole() {
     );
 }
 
-/// A Kit whose HUD tables take the spacing through `Kit.spacing` calls.
+/// A Kit whose HUD tables take the spacing through `Kit.spacing` calls, and a club block copied by an inline list.
 const CALLS: &str = "local Kit = {}
 Kit.Display = {
 \tA = 1,
@@ -169,6 +170,22 @@ fn a_top_level_call_derives_its_argument_at_the_keys_it_writes() {
 }
 
 #[test]
+fn a_call_in_a_compound_derives_what_the_function_writes_only() {
+    let change = edit(CALLS, "A = 1");
+    assert!(change.derived_sections.contains("Panel.A"), "{change:?}");
+    assert!(
+        !change.derived_sections.contains("Other.X"),
+        "the call touched everything its do-block writes: {change:?}"
+    );
+    assert!(
+        change.derived_sections.contains("Other.Y"),
+        "a call writing a local table (which the block may store into Kit) narrowed: {change:?}"
+    );
+    let unlisted = add_key(CALLS, "C");
+    assert!(unlisted.derived_sections.is_empty(), "{unlisted:?}");
+}
+
+#[test]
 fn a_function_that_passes_its_argument_on_writes_it_whole() {
     let kit = CALLS.replacen("return Kit\n", "Kit.Box = {}\nKit.keep(Kit.Box)\nreturn Kit\n", 1);
     let box_line = edit(&kit, "Kit.keep(Kit.Box)");
@@ -176,4 +193,15 @@ fn a_function_that_passes_its_argument_on_writes_it_whole() {
         box_line.sections.contains("Kept") && box_line.sections.contains("Box"),
         "a call that stores its argument: {box_line:?}"
     );
+}
+
+#[test]
+fn an_inline_list_loop_reads_and_writes_only_its_keys() {
+    let loose = edit(CALLS, "Loose = 3");
+    assert!(
+        !loose.derived_sections.contains("Club.Client"),
+        "CL[key] over the inline list read all of Kit.Club: {loose:?}"
+    );
+    let rate = edit(CALLS, "Rate = 1");
+    assert!(rate.derived_sections.contains("Club.Client"), "{rate:?}");
 }
