@@ -115,8 +115,9 @@ as built, built differently or missing; spec items and code alone never count as
   capture of each under `docs/*-captures/` (local only, `ops/captures.md`).
   - Phone captures in Studio: on the Play client, `game.Players.LocalPlayer:SetAttribute("ViewportOverride",
     Vector3.new(844, 390, 1))` (width, height, touch 1 or 0; `Kit.Display.ViewportOverrideAttribute`, `HudViewport`)
-    lays the HUD out for that screen in the viewport's top-left corner: crop the capture to it, keep the Studio viewport
-    larger than it, and set `nil` to restore.
+    lays the HUD out for that screen in the viewport's top-left corner: keep the Studio viewport larger than it, send
+    the full capture with no crop (the frame's origin in the capture is not (0, 0), and crops cut the wrong area), and
+    set `nil` to restore.
   - MOON balance captures in Studio: `game.Players.LocalPlayer:SetAttribute("MoonBalanceFixture", 5000)`
     (`Kit.MoonPanel.BalanceFixtureAttribute`, `ProfileState`) shows that balance for the affordable, confirm and GIFT TO
     states; it writes no DataStore, the server still refuses a buy its real balance can't pay, and `nil` restores.
