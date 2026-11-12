@@ -250,18 +250,24 @@ test(
 )
 
 test(
-	"hidden: the stacks hide while a client holds them or the hall DJ panel is open, and only then (item 155)",
+	"hidden: the stacks hide while a client holds them, the hall DJ panel is open or a panel covers the rail, only then",
 	function()
 		local DECKS, MOON = "Decks", "Moon" -- the edge panels' names, the tests' own: only their difference matters
-		expect(TopStackRules.hidden(false, DECKS, DECKS), "the DJ panel open")
-		expect(TopStackRules.hidden(true, nil, DECKS), "held, no panel")
-		expect(TopStackRules.hidden(true, DECKS, DECKS), "held and the DJ panel open")
-		expect(not TopStackRules.hidden(false, nil, DECKS), "nothing open")
-		expect(not TopStackRules.hidden(false, MOON, DECKS), "another panel open and not held")
-		expect(not TopStackRules.hidden(false, 5, DECKS), "a stray value is no panel")
+		expect(TopStackRules.hidden(false, DECKS, DECKS, nil), "the DJ panel open")
+		expect(TopStackRules.hidden(true, nil, DECKS, nil), "held, no panel")
+		expect(TopStackRules.hidden(true, DECKS, DECKS, nil), "held and the DJ panel open")
+		expect(not TopStackRules.hidden(false, nil, DECKS, nil), "nothing open")
+		expect(not TopStackRules.hidden(false, MOON, DECKS, nil), "another panel open and not held")
+		expect(not TopStackRules.hidden(false, 5, DECKS, nil), "a stray value is no panel")
+		-- a panel covering the rail on a phone (Kit.Display.EdgeCoverAttribute: the DJ LINE panel, brief 61 item 165) reaches
+		-- the screen's middle: the stacks hide under it; a stray value covers nothing
+		local DJLINE = "DjLine"
+		expect(TopStackRules.hidden(false, DJLINE, DECKS, DJLINE), "the DJ LINE panel covering the rail")
+		expect(not TopStackRules.hidden(false, DJLINE, DECKS, nil), "the DJ LINE panel open beside the rail")
+		expect(not TopStackRules.hidden(false, nil, DECKS, true), "a stray cover value")
 		-- the MOON panel's close (held false) while the DJ panel opens keeps them hidden, whichever comes first
 		expect(
-			TopStackRules.hidden(false, DECKS, DECKS) and TopStackRules.hidden(true, DECKS, DECKS),
+			TopStackRules.hidden(false, DECKS, DECKS, nil) and TopStackRules.hidden(true, DECKS, DECKS, nil),
 			"the two causes apart"
 		)
 	end

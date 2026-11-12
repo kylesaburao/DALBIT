@@ -22,7 +22,10 @@
 -- gamepads, and while a panel covers the rail (Kit.Display.EdgeCoverAttribute) or the hall DJ panel is open (Kit.Display.EdgeOpenAttribute
 -- names Kit.Display.EdgeDecks), so nothing overlaps it (EdgeSlot.clear; brief 61 items 155.2 and 158); hiding it turns its sprint
 -- off. Photo mode (Kit.PhotoMode.Attribute) turning off puts it back as the last
--- input says. The screen and its touch are HudViewport's (Studio's phone override).
+-- input says. The screen and its touch are HudViewport's (Studio's phone override). While an edge panel covers the rail
+-- on a phone (Kit.Display.EdgeCoverAttribute set: the DJ panel, the DJ LINE panel; brief 61 items 158 and 165.4) the
+-- Humanoid's Jumping state is also off, which hides the touch jump button (as photo mode does); the thumbstick stays, so
+-- the player still walks. Both come back as they were when it clears.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Sprint. Mirror of
 -- studio/player/client/Sprint.client.luau in the project folder.
 local Players = game:GetService("Players")
@@ -51,13 +54,16 @@ local scale: number = cfg(ATTR.SprintScale)
 local Kit = require(ReplicatedStorage:WaitForChild(P.Shared):WaitForChild(P.Kit)) :: KitT
 local Tipsy = require("./Tipsy")
 local SprintRules = require("./SprintRules")
+local HudViewport = require("./HudViewport")
 local TIPSY = Kit.Food.Tipsy
 local LEVEL: string = TIPSY.LevelAttribute
 local PHOTO: string = Kit.PhotoMode.Attribute -- the LocalPlayer's, true while photo mode is on
+local COVER: string = Kit.Display.EdgeCoverAttribute -- the LocalPlayer's: set while an open panel covers the rail
 
 local KEYS = { Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift }
 local TOUCH = "Touch" -- the touch disc's entry among the held keys while it is on
 local toggleTouch: (() -> ())? = nil -- the bound character's toggle, nil between characters
+local coverJump: (() -> ())? = nil -- the bound character's: the jump follows the rail's cover
 local releaseTouch: (() -> ())? = nil -- the bound character's: turns the touch disc's sprint off
 local showTouch: (boolean) -> () -- lights the disc's ring (set below)
 
@@ -67,7 +73,7 @@ local function unbind()
 		c:Disconnect()
 	end
 	table.clear(connections)
-	toggleTouch, releaseTouch = nil, nil
+	toggleTouch, releaseTouch, coverJump = nil, nil, nil
 	showTouch(false)
 end
 
@@ -141,6 +147,20 @@ local function bind(character: Model)
 	-- another system putting sprint's value (or the spawn base) back hands the WalkSpeed back to sprint
 	table.insert(connections, humanoid:GetPropertyChangedSignal("WalkSpeed"):Connect(apply))
 	table.insert(connections, humanoid:GetPropertyChangedSignal("HipHeight"):Connect(apply))
+	-- the rail's cover on a phone turns the jump off (its touch button hides) and back to what it was
+	local jumpWas: boolean? = nil
+	local function followCover()
+		local covered = player:GetAttribute(COVER) ~= nil and HudViewport.touch(UserInputService.TouchEnabled)
+		if covered and jumpWas == nil then
+			jumpWas = humanoid:GetStateEnabled(Enum.HumanoidStateType.Jumping)
+			humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+		elseif not covered and jumpWas ~= nil then
+			humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, jumpWas)
+			jumpWas = nil
+		end
+	end
+	coverJump = followCover
+	followCover()
 	apply()
 end
 
@@ -148,7 +168,6 @@ end
 local EdgeDisc = require("./EdgeDisc")
 local HudIcons = require("./HudIcons")
 local HudLook = require("./HudLook")
-local HudViewport = require("./HudViewport")
 local SettingsRules = require("./SettingsRules")
 local EdgeSlot = require("./EdgeSlot")
 local JUMP: string = Kit.Display.EdgeJumpAttribute -- the LocalPlayer's: the jump button's box while touch shows
@@ -245,6 +264,9 @@ local function visible()
 	end
 	if not shown and releaseTouch ~= nil then
 		releaseTouch()
+	end
+	if coverJump ~= nil then
+		coverJump()
 	end
 	gui.Enabled = shown
 end

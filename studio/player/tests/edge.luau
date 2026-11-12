@@ -3,7 +3,8 @@
 -- values: Kit.Display.EdgeButtons and EdgePresence, Kit.Display's spacing (TargetSpacing among it) and scale clamp,
 -- Kit.Player's touch jump button rule (the rail over the jump button on a touch phone),
 -- Kit.Atmosphere.Panel.EdgeName (the STAFF disc, only staff have it), Kit.ClubLife.Client.EdgeName (the DANCE
--- disc, always present) and Kit.Display.EdgeDecks (the hall DJ panel's DECKS disc, while the player owns a deck); a stand-in Player for the presence helpers
+-- disc, always present), Kit.Display.EdgeDecks (the hall DJ panel's DECKS disc, while the player owns a deck) and
+-- Kit.DjLine.EdgeName (the DJ LINE disc, while in a music area off the decks); a stand-in Player for the presence helpers
 -- and the edge panels (EdgeSlot.panel, and the DJ panel's MixPanelEdge); and that every Settings Configuration attribute
 -- the gear's panel reads by name (studio/player/client/SettingsNames.luau's Attr) is a Kit.Settings.Client key.
 -- Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as studio/lifts/tests/hud.luau's).
@@ -87,9 +88,22 @@ local P = Kit.Display
 local LISTED: string = Kit.Display.EdgeButtons
 local AWAY: string = Kit.Food.Place.EdgeName
 local DECKS: string = Kit.Display.EdgeDecks
--- the six discs always on offer: the list less the DECKS disc (only while the player owns a hall deck) and the away copy
+local DJLINE: string = Kit.DjLine.EdgeName
+-- the list less one disc
+local function without(list: string, name: string): string
+	local kept = {}
+	for _, disc in string.split(list, ",") do
+		if disc ~= name then
+			table.insert(kept, disc)
+		end
+	end
+	return table.concat(kept, ",")
+end
+-- the list less the DJ LINE disc (over STAFF, only while in a music area off the decks)
+local HOUSE: string = without(LISTED, DJLINE)
+-- the six discs always on offer: that list less the DECKS disc (only while the player owns a hall deck) and the away copy
 -- (only while a player is away), each with its own test below
-local EDGE: string = string.sub(LISTED, 1, #LISTED - #DECKS - #AWAY - 2)
+local EDGE: string = string.sub(HOUSE, 1, #HOUSE - #DECKS - #AWAY - 2)
 local PRESENCE: string = Kit.Display.EdgePresence
 local STAFF: string = Kit.Atmosphere.Panel.EdgeName
 local DANCE: string = Kit.ClubLife.Client.EdgeName
@@ -236,10 +250,11 @@ local function check(
 end
 
 test(
-	"the list: bottom-up SETTINGS, STAFF, DANCE, EMOTE, MOON, PHOTO, DECKS, then the away copy, each named by its Kit block",
+	"the list: SETTINGS, STAFF, DJ LINE, DANCE, EMOTE, MOON, PHOTO, DECKS, the away copy, each named by its Kit block",
 	function()
 		truthy(EDGE == "Settings,Staff,Dance,Emote,Moon,Photo", "EdgeButtons is " .. LISTED)
-		truthy(LISTED == EDGE .. "," .. DECKS .. "," .. AWAY, "DECKS over PHOTO, the away copy last: " .. LISTED)
+		truthy(HOUSE == EDGE .. "," .. DECKS .. "," .. AWAY, "DECKS over PHOTO, the away copy last: " .. LISTED)
+		truthy(string.split(LISTED, ",")[3] == DJLINE, "DJ LINE just above the gear and STAFF: " .. LISTED)
 		local order = string.split(EDGE, ",")
 		truthy(order[1] == Kit.Settings.Client.EdgeSelf, "the gear first")
 		truthy(order[2] == STAFF, "STAFF right on top of the gear")
@@ -255,7 +270,7 @@ test(
 	end
 )
 
-test("presence: STAFF, DECKS and the away copy come and go by their attributes, every other disc stays", function()
+test("presence: STAFF, DECKS, the away copy and DJ LINE come and go by their attributes, the rest stay", function()
 	local map = EdgeSlot.presence(PRESENCE)
 	truthy(map[STAFF] == Kit.Atmosphere.Staff.attribute, "STAFF by the staff attribute")
 	truthy(map[DANCE] == nil, "DANCE always present")
@@ -263,7 +278,8 @@ test("presence: STAFF, DECKS and the away copy come and go by their attributes, 
 	for _ in map do
 		count += 1
 	end
-	truthy(count == 3, "only STAFF, DECKS and the away copy come and go")
+	truthy(count == 4, "only STAFF, DECKS, the away copy and DJ LINE come and go")
+	truthy(map[DJLINE] == Kit.DjLine.MusicAreaAttribute, "DJ LINE by the music-area attribute")
 	truthy(map[AWAY] == Kit.Food.Place.EdgeShownAttribute, "the away copy by its attribute")
 	truthy(map[DECKS] == Kit.Display.EdgeDecksAttribute, "DECKS by its attribute")
 	-- a stand-in Player: its attributes, and a change signal per attribute that records its connections
@@ -699,12 +715,12 @@ local MATRIX: { { w: number, h: number, insets: Insets } } = {
 }
 
 -- Prints one line per screen: the scale, the columns and the rows each holds, and the gap used.
-test("all eight discs (STAFF, DECKS and the away copy up) fit the screen-size matrix, apart and inside", function()
+test("all nine discs (STAFF, DECKS, the away copy, DJ LINE up) fit the screen-size matrix, apart and inside", function()
 	local count = #string.split(LISTED, ",")
 	for _, m in MATRIX do
 		local discs, h, s = check(LISTED, true, m.w, m.h, nil, m.insets)
 		local where = m.w .. "x" .. m.h
-		truthy(#discs == count, "all eight placed at " .. where)
+		truthy(#discs == count, "all nine placed at " .. where)
 		local columns = 0
 		for _, d in discs do
 			columns = math.max(columns, d.slot.column)
@@ -725,8 +741,9 @@ test("all eight discs (STAFF, DECKS and the away copy up) fit the screen-size ma
 	end
 end)
 
--- The rail at TargetSpacing (brief 61 item 151 parts 2 and 3, docs/ops/ui-loop.md metric 6): all eight discs up, the
--- columns each screen takes, at least TargetSpacing device px between any two discs (after the HUD scale), every disc
+-- The rail at TargetSpacing (brief 61 item 151 parts 2 and 3, docs/ops/ui-loop.md metric 6): the most discs ever up at
+-- once, eight (DJ LINE and DECKS never show together: the DJ LINE disc goes while the player is on the decks,
+-- MixLineDisc.shown, and DECKS shows only then), each of the two eight-disc sets in turn; the columns each screen takes, at least TargetSpacing device px between any two discs (after the HUD scale), every disc
 -- inside ScreenMargin. On a touch screen the rail stands on the jump button: Roblox's touch jump button by its
 -- small-screen rule (Kit.Player's SprintJumpSize and SprintJumpBottom, from the GUI's bottom), the lowest disc's bottom
 -- ScreenMargin over its top.
@@ -776,20 +793,21 @@ test("TargetSpacing: device px between edge discs, off the grid, among the spaci
 	truthy(P.ButtonGap * P.MinScale >= P.TargetSpacing, "ButtonGap keeps TargetSpacing at the smallest scale")
 end)
 
-test("the rail at TargetSpacing: its columns per screen, the discs apart and inside (item 151)", function()
-	local count = #string.split(LISTED, ",")
-	local wrong = {} -- every screen's misses, so one run reports them all
+-- one disc set's misses on every screen of the matrix, into `wrong`
+local function railAt(order: string, wrong: { string })
+	local count = #string.split(order, ",")
 	for _, m in MATRIX do
 		local where = m.w .. "x" .. m.h
+		local label = where .. " " .. order
 		local h = m.h - TOPBAR - m.insets.bottom
 		local jumpTop = if TOUCH[where] then ruleJumpTop(h) else nil
-		local discs, _, s = placeAll(LISTED, true, m.w, m.h, nil, m.insets, jumpTop)
+		local discs, _, s = placeAll(order, true, m.w, m.h, nil, m.insets, jumpTop)
 		local counts = held(discs)
 		local least = leastGap(discs)
 		print(
 			string.format(
 				"      %s%s: %d column(s) (%s), least gap %.2f device px, lowest bottom %.1f",
-				where,
+				label,
 				if jumpTop ~= nil then " touch" else "",
 				#counts,
 				table.concat(counts, ","),
@@ -799,10 +817,10 @@ test("the rail at TargetSpacing: its columns per screen, the discs apart and ins
 		)
 		local function miss(ok: boolean, what: string)
 			if not ok then
-				table.insert(wrong, where .. ": " .. what)
+				table.insert(wrong, label .. ": " .. what)
 			end
 		end
-		miss(#discs == count, "all eight placed")
+		miss(#discs == count, "all " .. count .. " placed")
 		miss(least >= P.TargetSpacing - 1e-9, string.format("%.2f px between discs", least))
 		if jumpTop ~= nil then
 			miss(s == P.MinScale, "at the smallest scale")
@@ -822,12 +840,19 @@ test("the rail at TargetSpacing: its columns per screen, the discs apart and ins
 			end
 		end
 	end
-	truthy(#wrong == 0, table.concat(wrong, "; "))
 	for _, m in MATRIX do
 		local where = m.w .. "x" .. m.h
 		local h = m.h - TOPBAR - m.insets.bottom
-		check(LISTED, true, m.w, m.h, nil, m.insets, if TOUCH[where] then ruleJumpTop(h) else nil)
+		check(order, true, m.w, m.h, nil, m.insets, if TOUCH[where] then ruleJumpTop(h) else nil)
 	end
+end
+
+test("the rail at TargetSpacing: its columns per screen, the discs apart and inside (item 151)", function()
+	local wrong = {} -- every screen's misses, so one run reports them all
+	for _, eight in { without(LISTED, DJLINE), without(LISTED, DECKS) } do
+		railAt(eight, wrong)
+	end
+	truthy(#wrong == 0, table.concat(wrong, "; "))
 end)
 
 test("the touch jump button's rule (EdgeSlot.jumpRule): Roblox's small-screen place, from Kit.Player", function()

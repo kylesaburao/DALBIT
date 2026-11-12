@@ -25,7 +25,7 @@
 -- ReplicatedStorage.DalbitFood.Hotbar and AwayTimer (the AWAY disc), TopStack's scale, EmoteWheel (both GUIs),
 -- PhotoCamera, Sprint, ReplicatedStorage.DalbitClub.DanceHudView and DanceHud, ReplicatedStorage.DalbitSky.PanelFrame
 -- (STAFF, through SkyPanel's Edge), GoalsHud, MixLineHudView (the DJ line's cards) and WorkUi's GUIs (WorkHud, BarHud,
--- DecksHud, HostHud). Any other HUD reads the real screen.
+-- DecksHud, HostHud) and DjLine (the DJ LINE disc and panel). Any other HUD reads the real screen.
 -- A capture is of the whole Studio viewport: the override's screen is its top-left width x height px, and the Studio
 -- viewport must be at least that large. The core UI (chat, topbar), BillboardGuis and ProximityPrompts are not confined.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudViewport. Mirror of studio/player/client/HudViewport.luau in the

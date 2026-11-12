@@ -15,8 +15,8 @@
 -- (HallTrackData); with none analysed it warns once and MixConfig.Turn.CapFallbackTrackSeconds stands in.
 -- Presence: each tick, whether each player's character is in the hall's music zone (MixLineProbe.presence over the Building's
 -- MusicRooms with DalbitSound's RoomAt, inside the Building's box from Plan) feeds the line (setInHall: the 60 s drop, the SKIP DJ
--- voters, the B2B guests) and the Player attribute Kit.DjLine.MusicAreaAttribute (true while in a music area with a DJ line, nil
--- elsewhere; cleared when the script goes).
+-- voters, the B2B guests) and the Player attribute Kit.DjLine.MusicAreaAttribute, the DJ LINE disc's presence (MixLineDisc.shown:
+-- true while in a music area with a DJ line and off its decks, nil otherwise; cleared when the script goes).
 -- Needs of other systems, each warned once and degraded: DalbitSound's Playlists with hand and release (without them MixDecks
 -- cannot take the hall), the Building's MusicRooms (without it every player in the server counts as in the hall).
 -- Publishes: ReplicatedStorage.HallMixLine (MixLineNames.Strip's attributes), the Player attributes MixLineNames.Mine names and
@@ -40,6 +40,7 @@ local DeckHooks = require(ServerScriptService.DalbitWork.DeckHooks)
 local WorkPaths = require(ServerScriptService.DalbitWork.WorkPaths)
 local MixConfig = require(ReplicatedStorage.DalbitMix.MixConfig)
 local MixLineConfig = require(ReplicatedStorage.DalbitMix.MixLineConfig)
+local MixLineDisc = require("../../ReplicatedStorage/DalbitMix/MixLineDisc")
 local MixLineNames = require(ReplicatedStorage.DalbitMix.MixLineNames)
 local MixLineRules = require(ReplicatedStorage.DalbitMix.MixLineRules)
 local MixLineSpot = require(ReplicatedStorage.DalbitMix.MixLineSpot)
@@ -372,9 +373,9 @@ local inZone = MixLineProbe.presence(workspace, say, {
 })
 local areaAttribute = Kit.DjLine.MusicAreaAttribute
 
--- the player's music-area attribute: true while in, nil (cleared) while out
+-- the DJ LINE disc's presence attribute: true while in the area off the decks, nil (cleared) otherwise
 local function showArea(player: Player, inArea: boolean)
-	local value = if inArea then true else nil
+	local value = if MixLineDisc.shown(inArea, mixLine.stateOf(player.UserId)) then true else nil
 	if player:GetAttribute(areaAttribute) ~= value then
 		player:SetAttribute(areaAttribute, value)
 	end
