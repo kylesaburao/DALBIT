@@ -69,6 +69,8 @@ local CASES: { Case } = {
 	-- measured from the capture is about 1510 x 855 (the full panel, as the capture shows); and 1000 x 585 itself
 	{ name = "1510x855 capture", w = 1510, h = 855, kind = InputKind.Mouse },
 	{ name = "1000x585 tabs", w = 1000, h = 585, kind = InputKind.Mouse },
+	-- capture run 4's Studio viewport (docs/reviews/61-board-check.md): the tabs at about 1.34
+	{ name = "1115x658 capture 4", w = 1115, h = 658, kind = InputKind.Mouse },
 }
 local TABS = { Tab.DeckA, Tab.Mixer, Tab.DeckB }
 
@@ -81,6 +83,7 @@ local function layout(w: number, h: number, kind: string, tab: string?, more: bo
 		open = true,
 		tab = tab or Tab.DeckA,
 		moreOpen = more == true,
+		measure = MixPanelText.rowWidth, -- every word's width, as MixPanel.client passes it
 	})
 end
 
@@ -639,7 +642,7 @@ test(
 						`{label(case, result)}: {name} text is under the house size`
 					)
 					expect(entry.rect.h >= size - EPS, `{label(case, result)}: {name} row is shorter than its text`)
-					local needed = #text * size * DISPLAY.TextAdvanceEstimate
+					local needed = MixPanelText.rowWidth(text, size / result.scale) * result.scale
 					expect(
 						needed <= entry.rect.w + EPS,
 						`{label(case, result)}: {name} "{text}" needs {needed}, has {entry.rect.w}`
@@ -887,6 +890,7 @@ local function withList(case: Case, tab: string, deck: string?, picker: boolean?
 		moreOpen = picker == true,
 		listDeck = deck,
 		pickerOpen = picker,
+		measure = MixPanelText.rowWidth,
 	})
 end
 
@@ -911,12 +915,12 @@ test(
 				expect(result.elements[other] == nil, case.name .. ": a list for the other deck")
 				expect(entry.kind == Kind.Overlay, case.name .. ": the list is not an overlay")
 				expect(inside(entry.rect, result.panel), case.name .. ": the list leaves the panel")
-				expect(
-					entry.rect.w <= MixPanelConfig.List.Width * result.scale + EPS,
-					case.name .. ": the list is wider than the board's"
-				)
 				if result.mode == Mode.Full then
 					local screen = result.elements[MixPanelNames.deck(id, DeckPart.Screen)].rect
+					expect(
+						math.abs(entry.rect.w - screen.w) < EPS,
+						case.name .. ": the list is not its deck column's width"
+					)
 					expect(
 						math.abs(entry.rect.x - screen.x) < EPS,
 						case.name .. ": the list is not over its deck's column"
@@ -942,6 +946,82 @@ test("track list: it shows the board's four rows when the room allows and fewer 
 	expect(entry.rect.h >= (MixPanelConfig.List.Rows + 1) * rowH - EPS, "the full list shows under four rows")
 	local tabs = withList(CASES[9], Tab.DeckA, Deck.A)
 	expect(tabs.elements[MixPanelNames.deck(Deck.A, DeckPart.TrackList)].rect.h > 0, "the tabs list has no height")
+end)
+
+test(
+	"track list: it covers each control under it whole or none of it, and ends TargetSpacing over the pinned row",
+	function()
+		for _, case in CASES do
+			for _, id in Deck.Ids do
+				local tab = if id == Deck.A then Tab.DeckA else Tab.DeckB
+				local result = withList(case, tab, id)
+				local list = result.elements[MixPanelNames.deck(id, DeckPart.TrackList)]
+				expect(list ~= nil, `{case.name}: no list for deck {id}`)
+				local r = list.rect
+				for name, entry in result.elements do
+					local e = entry.rect
+					if entry.interactive and overlaps(r, e) then
+						local inside = e.x >= r.x - EPS
+							and e.y >= r.y - EPS
+							and e.x + e.w <= r.x + r.w + EPS
+							and e.y + e.h <= r.y + r.h + EPS
+						expect(inside, `{case.name} deck {id}: {name} is partly under the list`)
+					end
+				end
+				if result.mode == Mode.Tabs then
+					local play = result.elements[MixPanelNames.deck(Deck.A, DeckPart.Play)].rect
+					local gap = (play.y - (r.y + r.h)) / result.scale
+					expect(
+						gap >= DISPLAY.TargetSpacing - EPS,
+						`{case.name} deck {id}: the list ends {gap} px over PLAY`
+					)
+				end
+			end
+		end
+		-- failure caught: a pad's end peeking out beside or under the list, or the list crowding PLAY A
+	end
+)
+
+test(
+	"cluster: on a deck tab the transport grid starts on the content edge and the tempo fader ends on the right",
+	function()
+		eachState(false, function(case: Case, result: Result)
+			if result.mode ~= Mode.Tabs or result.tab == Tab.Mixer then
+				return
+			end
+			local id = if result.tab == Tab.DeckA then Deck.A else Deck.B
+			local panel, pad = result.panel, MixPanelConfig.Tabs.Pad * result.scale
+			local load = result.elements[MixPanelNames.deck(id, DeckPart.Load)].rect
+			local fader = result.elements[MixPanelNames.deck(id, DeckPart.TempoFader)].rect
+			expect(math.abs(load.x - (panel.x + pad)) < 1e-3, `{label(case, result)}: LOAD at {load.x - panel.x}`)
+			local right = panel.x + panel.w - pad
+			expect(
+				math.abs(fader.x + fader.w - right) < 1e-3,
+				`{label(case, result)}: the fader ends short of the edge`
+			)
+		end)
+		-- failure caught: the cluster centred, leaving an empty run each side where the touch fine buttons are absent
+	end
+)
+
+test("mixer: the knobs' centre-click marks keep TargetSpacing from the header on a full-height tabs panel", function()
+	eachState(false, function(case: Case, result: Result)
+		if result.tab ~= Tab.Mixer then
+			return
+		end
+		local s = result.scale
+		local header = result.elements[Element.Tabs].rect
+		local knob = result.elements[MixPanelNames.channel(Deck.A, ChannelPart.High)].rect
+		local tick = knob.y - MixPanelClientConfig.Look.KnobClickRise * s
+		local gap = (tick - (header.y + header.h)) / s
+		-- the Tablet board's full height has the room; the shortest phone panel (Tabs.MinHeight) keeps what it can
+		if result.panel.h / s >= MixPanelConfig.Tabs.Height - 1e-3 then
+			expect(gap >= DISPLAY.TargetSpacing - 1e-3, `{label(case, result)}: the tick is {gap} px under the track`)
+		else
+			expect(gap >= -1e-3, `{label(case, result)}: the tick reaches into the track by {-gap} px`)
+		end
+	end)
+	-- failure caught: the mixer body starting one Unit under the tab track, its knobs' ticks touching it
 end)
 
 test("guest picker: beside the MORE menu inside the viewport, only when asked and the menu is open", function()
@@ -1134,7 +1214,8 @@ test("knob: the label is never under the dial; HEADPHONE LEVEL's sits beside it,
 				end
 				local size = entry.textSize :: number
 				expect(
-					#(entry.text :: string) * size * DISPLAY.TextAdvanceEstimate <= parts.label.w + EPS
+					MixPanelText.rowWidth(entry.text :: string, size / result.scale) * result.scale
+							<= parts.label.w + EPS
 						and parts.label.h >= size - EPS,
 					`{label(case, result)}: {name}'s label has no room for its words`
 				)

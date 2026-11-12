@@ -190,7 +190,7 @@ local function buildFull(ctx: Ctx): number
 	addFullDeck(ctx, Deck.B, deckX[Deck.B], bodyY, deckW, bodyH)
 	local open = ctx.listDeck
 	if open ~= nil then
-		-- over the deck's column and its waveform lane
+		-- over the deck's whole column (the States board's 358 px deck column) and its waveform lane
 		addList(
 			ctx,
 			deckName(open, DeckPart.TrackList),

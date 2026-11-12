@@ -246,9 +246,9 @@ Kit.Display = {
 	-- 0), makes the HUD lay out for that screen and confines each HUD GUI's content to it at the top left
 	-- (ReplicatedStorage.DalbitPlayer.HudViewport, whose header is the contract); outside Studio it is never read
 	ViewportOverrideAttribute = "ViewportOverride",
-	-- A panel covering the rail (the hall DJ panel open on a phone, brief 61 item 158): this LocalPlayer attribute, set
-	-- locally by that panel's client, names the one disc that keeps showing (its DECKS disc); every other disc hides
-	-- until it clears (EdgeSlot.shows). nil while nothing covers the rail
+	-- A panel covering the rail on a phone (brief 61 item 158): this LocalPlayer attribute, set locally by the covering
+	-- panel's client (the DJ panel, the DJ LINE panel or the MOON panel), names the one disc that keeps showing (that
+	-- panel's own disc); every other disc hides until it clears (EdgeSlot.shows). nil while nothing covers the rail
 	EdgeCoverAttribute = "EdgeCover",
 }
 -- The inverted look, a display calling for attention (a lift standing open for its passengers): a solid Led field
@@ -505,7 +505,8 @@ end
 -- The plate roles: every glass plate takes one, Glass at Plate<Role>Transparency with its GlassEdge line (RingWidth)
 -- at Plate<Role>EdgeTransparency (HudText.plate), in Plate<Role>'s colour. Panel: a panel's glass, a hint of the
 -- scene behind; Solid: near opaque, behind text read over a busy scene (photo mode's overlay), in the spec's photo
--- plate near-black.
+-- plate near-black; Opaque: the Solid plate with nothing behind showing, for a surface opened over a panel's own
+-- controls (the DJ panel's LOAD list and its leave confirm), whose lit lanes read through even Solid's hint.
 do
 	local D = Kit.Display
 	D.RingRest, D.RingRestTransparency = D.Ring, D.RingTransparency
@@ -521,7 +522,9 @@ do
 	D.PlateSolidEdgeTransparency = 0.3 -- its GlassEdge line plain on every side, not the faint frame of a panel
 	D.PlatePanel = D.Glass
 	D.PlateSolid = Kit.Palette.PlateBlack[2]
-	D.PlateRoles = "Panel,Solid"
+	D.PlateOpaque, D.PlateOpaqueTransparency = D.PlateSolid, 0
+	D.PlateOpaqueEdgeTransparency = D.PlateSolidEdgeTransparency
+	D.PlateRoles = "Panel,Solid,Opaque"
 end
 -- The house component hierarchy's tokens (brief 61 item 179; docs/ui-spec/moonlight-hud/components.md sections 1 and
 -- 8; HudLook names them, ButtonRoles and the Hud* components read them).

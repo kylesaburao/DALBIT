@@ -38,7 +38,7 @@
 --   HudText.Role.<r>: the text roles (Primary, Secondary, Disabled, Inverted);
 --   HudText.Size.<s>: the text sizes (Chip, Label, Title, Message, Control);
 --   HudText.RingRole.<r>: the ring roles (Rest, Lit, Strong, Disabled);
---   HudText.PlateRole.<r>: the plate roles (Panel, Solid);
+--   HudText.PlateRole.<r>: the plate roles (Panel, Solid, Opaque);
 --   HudText.Keep.<k>: the reasons a text keeps its own case (Typed, Track);
 --   HudText.Face.<f>: the faces (Hud: every screen text; World: an in-world SurfaceGui's text).
 -- text, role and show take a TextLabel, TextButton or TextBox and error naming anything else.
@@ -103,6 +103,7 @@ HudText.RingRole = table.freeze({
 HudText.PlateRole = table.freeze({
 	Panel = "Panel",
 	Solid = "Solid",
+	Opaque = "Opaque",
 })
 
 -- the faces: Hud (Kit.Display's HudFont, every screen text) and World (LabelFont, an in-world SurfaceGui's text)
