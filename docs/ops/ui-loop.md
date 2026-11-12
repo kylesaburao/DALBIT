@@ -109,4 +109,5 @@ as built, built differently or missing; spec items and code alone never count as
   (`ops/captures.md`), with anything left open.
 - **Every screen change runs this stage** (the user, 2026-11-11: "Have you been taking screenshots at all for play tests? ... I had to manually tell you about the UI issue", then "just do it"), not only a new screen: a fix, a bug-loop item or any landing that
   changes what a player sees is captured at desktop and phone and checked against its boards before it counts as
-  done, and the director sends the user the captures at each screen landing. Offline layout tests never replace it.
+  done. The captures are the reviewer's evidence that the screen isn't broken (the user, 2026-11-11: "You don't necessarily need to show the UI, but the screenshots should be used by reviewer to confirm that the UI isn't actually totally broken"); the director doesn't send
+  them to the user unless asked. Offline layout tests never replace it.
