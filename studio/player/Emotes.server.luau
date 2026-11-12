@@ -270,14 +270,14 @@ local function offer(player: Player, on: boolean)
 	prompts[player] = prompt
 end
 
--- sets the second in front of the first, facing them (DanceSession.pairStand, at the floor under the second's root),
--- by LiftBodies.place with the pair kept; then both begin together on the server's clock
+-- sets the second in front of the first, facing them (DanceSession.pairStand, on the floor the first stands on), by
+-- LiftBodies.place with the pair kept; then both begin together on the server's clock
 local function begin(first: Player, second: Player)
-	local a, b = rootOf(first), rootOf(second)
-	local who = humanoidOf(second)
-	if a ~= nil and b ~= nil and who ~= nil then
+	local a = rootOf(first)
+	local who = humanoidOf(first)
+	if a ~= nil and who ~= nil and second.Character ~= nil then
 		local at, look = a.Position, a.CFrame.LookVector
-		local floor = b.Position.Y - who.HipHeight - b.Size.Y / 2
+		local floor = at.Y - who.HipHeight - a.Size.Y / 2
 		local sx, sy, sz, fx, fy, fz = DanceSession.pairStand(at.X, at.Z, look.X, look.Z, floor, E.PairGap)
 		local facing = CFrame.lookAt(Vector3.new(sx, sy, sz), Vector3.new(fx, fy, fz))
 		LiftBodies.place(second, facing, LiftBodies.Holder.Dance)
