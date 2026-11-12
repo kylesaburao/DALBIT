@@ -107,7 +107,13 @@ plinth's pier bays are closed alcoves, no colonnade walk; GUST's junction warm p
 **Branches:** `b6-64-turn` (full history), `b6-64-land` (the landed squash), the package branches `b6-64-*` (folded;
 their worktrees `k-bbq-roblox-b6-*` can go at the close-out). `b6-64-d1a` 346ae3d7c is parked WIP (Folders and Models).
 
-**Next session's first item: the turn's one Play** (the user deferred it, 2026-11-12). A fresh `playtest` subagent
+**Next session, first: brief 64 item 30** (the user's findings in MOONLIGHT after the turn; read the item in full):
+1. Stadium to towers: the buildings join as built and the stadium stays a closed enclosure with a door to each tower
+   (revises item 21's cut); the copied roof-seat blocks sit loose on the drum wall's top.
+2. Gaps in the ground around the new towers.
+3. The Sky Garden lift box stands rotated against its building.
+
+**Then: the turn's one Play** (the user deferred it, 2026-11-12). A fresh `playtest` subagent
 (Sonnet) in MOONLIGHT, main path only:
 1. Walk each tower's ground hall from its street entrance (GUST, NEEDLE, SKY GATE): the portal is open and the hall floor at 0 is continuous.
 2. Ride each tower's lift from the Lobby to its SkyFloor and back (GUST 2,000, NEEDLE 3,010, SKY GATE the park at 1,701).
