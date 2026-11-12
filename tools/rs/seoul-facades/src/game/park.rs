@@ -15,6 +15,9 @@
 //! - **Guards** ([`guards`]): the study's glass guards along both open edges stop short of the legs, so the game
 //!   closes each end to the leg. Inside them no drop beside a walk reaches two risers (the garden plan's rule,
 //!   `studio/context/skygarden_plan.py`'s `check_drops`), so no other guard is needed (`tests/game_park_walk.rs`).
+//! - **Pieces built properly** ([`REBUILT_SITES`], brief 64 item 31.3): the study pieces at these sites ship as no
+//!   lowered rows ([`ParkOut::replaced`]); `game::planting` writes the rows that replace them into the pieces' own
+//!   elements.
 //!
 //! Elements: the treads, cheeks, guard ends, Seats and light carriers are `towers.<tower>.garden.0.0.0` ([`GARDEN`]);
 //! the lobby is the `SkyFloor` stop's lobby element ([`LOBBY`], `Floor::SkyFloor`'s slot), its model the stop's
@@ -54,6 +57,9 @@ pub const WALK_SITES: [u32; 10] = [
 ];
 /// The study's pieces players pass through: the pool's water and the lift lobby's glass front.
 pub const OPEN_SITES: [u32; 2] = [site::WATER, site::CORE_GLASS];
+
+/// The study sites whose pieces the game builds properly in place of their lowered rows.
+pub const REBUILT_SITES: [u32; 0] = [];
 
 /// A walk surface or a guard: it collides and casts its shadow.
 pub const WALK_FLAGS: RowFlags = RowFlags {
@@ -148,8 +154,8 @@ pub struct ParkOut {
     /// The lobby element's rows in its `LiftLobby` model: from this index on (the shell's come first), when the park
     /// has a core.
     pub lobby_model: Option<usize>,
-    /// The study pieces the package's rows replace (the core block): the run passes them to `lower` as its `core`,
-    /// which reports each `Replaced(GameObject::CoreShell)` with no rows.
+    /// The study pieces game rows replace (the core block, then the pieces at [`REBUILT_SITES`]): the run passes them
+    /// to `lower` as its `core`, which reports each `Replaced` by its object (`lower::replaced_object`) with no rows.
     pub replaced: Vec<PieceTag>,
 }
 
@@ -187,7 +193,7 @@ pub fn park(t: &Tower, place: &Placement, values: &ParkValues) -> Result<ParkOut
     out.rows.insert(id, rows);
     out.lights.insert(id, lit);
     let lobby = lobby::lobby(place, &boxes, &values.lobby)?;
-    let (stop, lobby_model, replaced) = match lobby {
+    let (stop, lobby_model, mut replaced) = match lobby {
         Some(l) => {
             let id = lobby_element(place);
             out.rows.insert(id, l.rows);
@@ -196,12 +202,21 @@ pub fn park(t: &Tower, place: &Placement, values: &ParkValues) -> Result<ParkOut
         }
         None => (None, None, Vec::new()),
     };
+    replaced.extend(rebuilt_tags(t));
     Ok(ParkOut {
         out,
         stop,
         lobby_model,
         replaced,
     })
+}
+
+/// The tags of the park's study pieces at [`REBUILT_SITES`]: its boxes, then its primitives, in the sink's order.
+pub fn rebuilt_tags(t: &Tower) -> Vec<PieceTag> {
+    let rebuilt = |tag: &PieceTag| tag.builder == Builder::Park && REBUILT_SITES.contains(&tag.site);
+    let boxes = park_boxes(t).into_iter().map(|b| b.tag);
+    let prims = t.prims.iter().map(crate::study::Prim::tag);
+    boxes.chain(prims).filter(rebuilt).collect()
 }
 
 /// The flags of one of the park's own study pieces, for its lowered row: [`WALK_FLAGS`] on a walk surface and a

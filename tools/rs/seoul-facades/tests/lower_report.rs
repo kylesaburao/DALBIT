@@ -13,6 +13,7 @@ use seoul_core::rows::geometry::corners;
 use seoul_core::rows::{ElementWriter, Ref};
 use seoul_facades::lower::{Coplanar, Family, GameObject, LowerError, MapOutcome, Placement, blob_object, lower};
 use seoul_facades::names::{Builder, ElementId, ElementKind, Helper, Mat};
+use seoul_facades::study::park::site;
 use seoul_facades::study::{PieceTag, Prim, Tagged, Tower, Tri};
 
 /// The set-back's Kit values (`lower::set_back`).
@@ -273,6 +274,26 @@ fn the_parks_core_block_is_replaced_and_an_unknown_core_is_an_error() {
     let line = &out.report.families[&Family::CoreBlock];
     assert_eq!(line.outcome, MapOutcome::Replaced(GameObject::CoreShell));
     assert_eq!((line.pieces, line.parts), (1, 0));
+    // A park piece the game builds properly is replaced by its own object, a box or a primitive alike.
+    for (at, object, family) in [
+        (site::PINE_TRUNKS, GameObject::PineTrunk, Family::PineTrunk),
+        (site::CULMS, GameObject::Culm, Family::Culm),
+        (site::STONES, GameObject::SteppingStone, Family::SteppingStone),
+        (site::POSTS, GameObject::Jeongja, Family::JeongjaPiece),
+    ] {
+        let piece = PieceTag { site: at, ..core };
+        let mut t = Tower::new();
+        t.boxes.entry(Mat::Oak).push(Tagged {
+            piece: matrix([0.0, 300.0, 0.0], 0.0, [1.0, 9.0, 1.0]),
+            tag: piece,
+        });
+        t.count = 1;
+        let out = lower(&t, &[], &p, &finish, &element, &[piece], coplanar()).unwrap();
+        assert!(out.rows.is_empty(), "{object:?} ships no lowered rows");
+        let line = &out.report.families[&family];
+        assert_eq!(line.outcome, MapOutcome::Replaced(object));
+        assert_eq!((line.pieces, line.parts), (1, 0));
+    }
     let unknown = tag(Builder::Park, Helper::Inline, 2);
     assert!(matches!(
         lower(&t, &[], &p, &finish, &element, &[unknown], coplanar()),
