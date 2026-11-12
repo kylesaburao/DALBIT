@@ -16,11 +16,16 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-use seoul_below::doors::needle_doors;
+use seoul_below::doors::{FIXTURE, read};
 use seoul_below::fact::PATH as FACT_PATH;
+use seoul_below::names::Lift;
 use seoul_below::node::run;
 use seoul_below::{BelowError, Result};
 
+/// The tower the run moves the lift of.
+const NEEDLE: &str = "Needle";
+/// Its service lift's letter.
+const NEEDLE_LIFT: &str = "A";
 /// The usage line.
 const USAGE: &str = "usage: below_shaft --check | --write";
 /// The crate's folder under the repo (the fact's home).
@@ -68,7 +73,11 @@ fn repo_root() -> Result<PathBuf> {
 /// The run (module doc); its exit code.
 fn go(write: bool) -> Result<u8> {
     let root = repo_root()?;
-    let out = run(&root, &needle_doors())?;
+    let halls = read(&root.join(CRATE_DIR).join(FIXTURE))?;
+    let needle = halls
+        .get(NEEDLE)
+        .ok_or_else(|| BelowError::Page(format!("the towers fact has no {NEEDLE}")))?;
+    let out = run(&root, &Lift::new(NEEDLE_LIFT), NEEDLE, &needle.doors)?;
     let r = &out.report;
     println!("dx {}", r.dx.to_f64());
     for (door, head, d) in &r.clearances {

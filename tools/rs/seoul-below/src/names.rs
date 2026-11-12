@@ -3,8 +3,8 @@
 
 /// The section key.
 pub const SECTION: &str = "Below";
-/// The node's section, kind and key: `seoul.below.service_lift.Needle`.
-pub const NODE: (&str, &str, &str) = ("below", "service_lift", "Needle");
+/// The node's section and kind: `seoul.below.service_lift.<Tower>`, its key the tower's.
+pub const NODE: (&str, &str) = ("below", "service_lift");
 /// The element id the committed page's own rows go by when the lobby port references them (models).
 pub const PAGE: (&str, &str, &str) = ("below", "page", "all");
 
@@ -22,22 +22,116 @@ pub mod keys {
     pub const LIFT_FIELDS: &str = "LiftFields";
 }
 
-/// Below's names for NEEDLE's service lift (`seoul_below_slots.py`, `seoul_below_lifts.py`).
+/// Below's names for a tower's service lift (`seoul_below_slots.py`, `seoul_below_lifts.py`), each a form whose `{}` is
+/// the lift's letter (its gallery's key: A NEEDLE, B SKY GATE, C GUST); [`Lift`] fills them.
 pub mod lift {
-    /// The lift's id and its top model.
-    pub const ID: &str = "ServiceLiftA";
+    /// A form's place for the letter.
+    pub const LETTER: &str = "{}";
+    /// The lift's id, its top model and its `Lifts` and `LiftFields` record.
+    pub const ID: &str = "ServiceLift{}";
     /// Its B1 landing model, `<id>_SERVICE`, which holds the lobby.
-    pub const SERVICE: &str = "ServiceLiftA_SERVICE";
-    /// Its shaft model.
-    pub const SHAFT: &str = "ServiceLiftA_Shaft";
+    pub const SERVICE: &str = "ServiceLift{}_SERVICE";
     /// A swing door's leaf model (`seoul_below_kit._leaf`'s `w.model("Leaf", ...)`).
     pub const LEAF: &str = "Leaf";
     /// The B1 lobby's Room and Zone name.
-    pub const LOBBY: &str = "Service lift lobby A";
+    pub const LOBBY: &str = "Service lift lobby {}";
+    /// The lobby's passage to the gallery: its Corridor and Zone name.
+    pub const PASSAGE: &str = "Service lift passage {}";
     /// The shaft's Heads row.
-    pub const HEAD_SHAFT: &str = "Service lift A shaft";
+    pub const HEAD_SHAFT: &str = "Service lift {} shaft";
     /// The landing's Heads row.
-    pub const HEAD_LANDING: &str = "Service lift A landing";
+    pub const HEAD_LANDING: &str = "Service lift {} landing";
+    /// The lobby stair's Heads row (its cut) and its Stairs record.
+    pub const STAIR: &str = "Lobby stair {}";
+    /// The lobby stair's passage, a Corridor.
+    pub const STAIR_PASSAGE: &str = "Lobby stair passage {}";
+    /// The gallery, a Corridor.
+    pub const GALLERY: &str = "Gallery {}";
+}
+
+/// One service lift's names (module [`lift`]'s forms filled with its letter).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Lift {
+    /// The letter.
+    pub letter: String,
+}
+
+impl Lift {
+    /// The lift of a letter.
+    #[must_use]
+    pub fn new(letter: &str) -> Self {
+        Self {
+            letter: letter.to_owned(),
+        }
+    }
+
+    /// The lift whose id is `id` (`ServiceLiftC`), if it is a service lift's.
+    #[must_use]
+    pub fn of_id(id: &str) -> Option<Self> {
+        let (head, tail) = lift::ID.split_once(lift::LETTER)?;
+        let letter = id.strip_prefix(head)?.strip_suffix(tail)?;
+        (!letter.is_empty()).then(|| Self::new(letter))
+    }
+
+    /// A form filled with the letter.
+    #[must_use]
+    pub fn name(&self, form: &str) -> String {
+        form.replace(lift::LETTER, &self.letter)
+    }
+
+    /// [`lift::ID`].
+    #[must_use]
+    pub fn id(&self) -> String {
+        self.name(lift::ID)
+    }
+
+    /// [`lift::SERVICE`].
+    #[must_use]
+    pub fn service(&self) -> String {
+        self.name(lift::SERVICE)
+    }
+
+    /// [`lift::LOBBY`].
+    #[must_use]
+    pub fn lobby(&self) -> String {
+        self.name(lift::LOBBY)
+    }
+
+    /// [`lift::PASSAGE`].
+    #[must_use]
+    pub fn passage(&self) -> String {
+        self.name(lift::PASSAGE)
+    }
+
+    /// [`lift::HEAD_SHAFT`].
+    #[must_use]
+    pub fn head_shaft(&self) -> String {
+        self.name(lift::HEAD_SHAFT)
+    }
+
+    /// [`lift::HEAD_LANDING`].
+    #[must_use]
+    pub fn head_landing(&self) -> String {
+        self.name(lift::HEAD_LANDING)
+    }
+
+    /// [`lift::STAIR`].
+    #[must_use]
+    pub fn stair(&self) -> String {
+        self.name(lift::STAIR)
+    }
+
+    /// [`lift::STAIR_PASSAGE`].
+    #[must_use]
+    pub fn stair_passage(&self) -> String {
+        self.name(lift::STAIR_PASSAGE)
+    }
+
+    /// [`lift::GALLERY`].
+    #[must_use]
+    pub fn gallery(&self) -> String {
+        self.name(lift::GALLERY)
+    }
 }
 
 /// The kit's names (`seoul_below_kit.py`).
