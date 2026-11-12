@@ -149,6 +149,11 @@ function MixDecksEnv.runtime(seams: Seams): Types.Env<Player>
 				state:SetAttribute(key, value)
 			end
 		end,
+		unpublish = function(keys)
+			for _, key in keys do
+				state:SetAttribute(key, nil)
+			end
+		end,
 		connect = seams.connect,
 		tell = function(player: Player, deck: string, rating: string)
 			if player.Parent == Players then

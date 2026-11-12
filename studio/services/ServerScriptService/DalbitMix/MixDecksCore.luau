@@ -3,7 +3,9 @@
 -- MixDecksWatch, MixDecksFade). Requires the pure DalbitMix modules, DalbitShared.Limiter and SayOnce; no Roblox API.
 --   Core.new(env, gaps)               -- a core with both decks empty, nothing taken; gaps are the limiter's (act -> seconds)
 --   Core.flush(core)                  -- publishes every attribute that changed since the last flush (all of them the first time):
---                                        MixState.encode plus the two per-deck timestamps (MixNames.Attr.Flag)
+--                                        MixState.encode, the per-deck flags (MixNames.Attr.Flag) and each player's press echo
+--                                        (Attr.ack: core.acks; Attr.parked: the lowest seq of their values in core.pending, else
+--                                        Encoding.NoSeq), and unpublishes (Env.unpublish) every key it published before that is gone
 --   Core.trackOf(core, deck)          -- the loaded track's TrackInfo, nil when the deck is empty or the key has no analysis
 --   Core.levels(core, deck, t)        -- { level, bass } of the deck at server time t: MixJudge.levelsAt over the loaded track's
 --                                        analysis (a playing deck with no analysis reads as heard)
@@ -52,6 +54,7 @@ function MixDecksCore.new<P>(env: Env<P>, gaps: Limiter.Gaps): Core<P>
 		people = {},
 		locked = {},
 		pending = {},
+		acks = {},
 		judge = MixJudge.new(),
 		louderNext = nil,
 		louderSince = nil,
@@ -70,6 +73,22 @@ function MixDecksCore.new<P>(env: Env<P>, gaps: Limiter.Gaps): Core<P>
 	}
 end
 
+-- each player's press echo: the Seq of the latest request handled, and the lowest Seq of their parked values (NoSeq: none)
+local function encodeEcho<P>(core: Core<P>, attrs: { [string]: MixState.AttrValue })
+	local parked: { [number]: number } = {}
+	for _, held in core.pending do
+		local seq, lowest = held.seq, parked[held.userId]
+		if seq ~= nil and (lowest == nil or seq < lowest) then
+			parked[held.userId] = seq
+		end
+	end
+	for userId, ack in core.acks do
+		local lowest = parked[userId]
+		attrs[Attr.ack(userId)] = ack
+		attrs[Attr.parked(userId)] = if lowest ~= nil then lowest else Encoding.NoSeq
+	end
+end
+
 function MixDecksCore.flush<P>(core: Core<P>)
 	local attrs = MixState.encode(core.state)
 	for _, id in Deck.Ids do
@@ -78,6 +97,7 @@ function MixDecksCore.flush<P>(core: Core<P>)
 		attrs[Attr.key(id, Attr.Flag.NextDj)] = core.nextDj[id] == true
 		attrs[Attr.key(id, Attr.Flag.SyncRefusedAt)] = if refusedAt ~= nil then refusedAt else NO_TIME
 	end
+	encodeEcho(core, attrs)
 	local changed: { [string]: MixState.AttrValue } = {}
 	local any = false
 	for key, value in attrs do
@@ -86,9 +106,20 @@ function MixDecksCore.flush<P>(core: Core<P>)
 			any = true
 		end
 	end
-	if any then
+	local gone: { string } = {}
+	for key in core.sent do
+		if attrs[key] == nil then
+			table.insert(gone, key)
+		end
+	end
+	if any or #gone > 0 then
 		core.sent = attrs
+	end
+	if any then
 		core.env.publish(changed)
+	end
+	if #gone > 0 then
+		core.env.unpublish(gone)
 	end
 end
 
