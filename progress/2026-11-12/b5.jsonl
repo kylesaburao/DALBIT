@@ -43,3 +43,5 @@
 {"id":"b5:72","writer":"b5","seq":72,"t":"2026-11-12T01:29:25.932Z","task":"b5:brief62-core-move","kind":"done","result":"pass","sha":"693d16f0d"}
 {"id":"b5:73","writer":"b5","seq":73,"t":"2026-11-12T01:31:34.196Z","task":"b5:brief62-roof-p3","kind":"step","stage":"fmt, clippy, crate tests pass","n":3,"total":3}
 {"id":"b5:74","writer":"b5","seq":74,"t":"2026-11-12T01:31:34.219Z","task":"b5:brief62-roof-p3","kind":"done","result":"pass","sha":"06aa75b4b"}
+{"id":"b5:75","writer":"b5","seq":75,"t":"2026-11-12T01:40:06.778Z","task":"b5:brief62-finishes","kind":"step","stage":"verified","n":4,"total":4}
+{"id":"b5:76","writer":"b5","seq":76,"t":"2026-11-12T01:40:06.793Z","task":"b5:brief62-finishes","kind":"done","result":"pass","sha":"c64612557"}
