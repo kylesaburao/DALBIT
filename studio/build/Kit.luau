@@ -273,9 +273,10 @@ Kit.Display.HudFontSpace = 269 / 1219
 Kit.Display.MoonCoinImage = ""
 Kit.Display.AmountName = "MOON"
 -- Measuring a screen text's width (HudText.width: TextService:GetTextBoundsAsync, which yields and can fail): tried
--- this many times, then estimated as its characters times its text size times TextAdvanceEstimate, a share above
--- HudFont's mean capital advance (about 0.62 of the size, studio/player/tests/text_width.luau's measured runs), so an
--- estimated text is sized a little wide rather than cut
+-- this many times, then estimated: in HudFont from its measured advances (ReplicatedStorage.DalbitPlayer's
+-- HudFontMetrics), elsewhere as its characters times its text size times TextAdvanceEstimate, a share above HudFont's
+-- mean capital advance (about 0.6 of the size, HudFontMetrics' rows), so an estimated text is sized a little wide
+-- rather than cut
 Kit.Display.MeasureTries = 2
 Kit.Display.TextAdvanceEstimate = 0.7
 -- A button's face over a panel (brief 36 answer 13): the HUD spec's 85% glass, the panel's own, so a chip reads as
