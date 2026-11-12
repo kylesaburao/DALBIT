@@ -28,7 +28,7 @@
 --                                    disc column EdgeSlot places (MoonLayout.discColumn). A new size tweens over
 --                                    ResizeSeconds (ease out) with the top edge and header still, or is set at once when
 --                                    `still` (reduce motion, the panel closed) or the mode or screen changed. It writes
---                                    state's mode, p, hudScale, panelW, bodyH, lanes and topInset; false when the disc
+--                                    state's mode, phone, p, hudScale, panelW, bodyH, lanes and topInset; false when the disc
 --                                    has no slot (hidden)
 --   panel.contentChanged(state, sizing) -> boolean   whether the shown box's size, as far as its sizing reads it, moved
 --                                    since the last layout (a Full tab's never does); for a fit tab, whether its fit for
@@ -746,6 +746,7 @@ function MoonPanel.new(
 		local jump = EdgeBox.read(player, D.EdgeJumpAttribute, area.AbsolutePosition)
 		local jumpTop = if jump ~= nil then jump.y else nil
 		local standing = standingOf(player, state, view)
+		state.phone = standing.phone
 		if not placeDisc(s, jumpTop, insets.right, standing) then
 			return false
 		end
@@ -767,7 +768,8 @@ function MoonPanel.new(
 				shapeBox(tabBoxes[state.shown], sizing, true, 0, h - chrome)
 				-- a content tab's compact panel is as tall as its content (BC-MOON-6), never past the room
 				measured = boxSize(state)
-				local bodyRoom = MoonTabFit.room(MODE.Compact, w - 2 * V.CompactPadding, h - chrome)
+				local bodyRoom =
+					MoonTabFit.room(MODE.Compact, w - 2 * V.CompactPadding, h - chrome, nil, standing.phone)
 				local size = fitContent(state, sizing, bodyRoom)
 				h = MoonLayout.compactHeight(sizing, if size ~= nil then size.Y else measured.Y, h, chrome)
 			end

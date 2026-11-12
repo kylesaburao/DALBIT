@@ -11,24 +11,27 @@
 -- flex: 1 columns); where a group's content is wider than that share, each group is its content's width and an equal
 -- share of the line's spare width instead, so no group is ever narrower than its content. A group wider than the room
 -- stands alone on its line, narrowed to the room (its flexible column gives way).
--- Compact: the tab's declared columns (each a list of its groups, the phone boards' own: MoonContentRules.Compact's
--- and MoonGoalsGrid.Compact's) stand `gap` apart, each the room's equal share, its groups stacked down it
+-- Compact with declared columns (the phone boards' own: MoonContentRules.Compact's, which a data tab passes only on a
+-- phone room, Room.phone, the house phone rule EdgeSlot.phone; and MoonGoalsGrid.Compact's): the columns stand `gap` apart, each the room's equal share, its groups stacked down it
 -- `gap` apart at the column's width. Where a column's widest group is wider than the share, every group stands in one
--- column instead, in the table's order, each the room's width.
+-- column instead, in the table's order, each the room's width. Compact without declared columns (a desktop or tablet
+-- compact panel's data tab): the wide arrangement, the Tabs board's content-wide columns side by side where they fit,
+-- wrapping in order.
 --   MoonTabFit.lines(widths, room, gap) -> { { number } }   the groups' indices by wide line
 --   MoonTabFit.columnsOf(ids, declared) -> { { number } }   a declared column table (columns of group ids) as columns of
 --       the groups' indices (`ids`, by group index): an id the table doesn't name joins the last column, in order; a
 --       named id with no group is passed over, and an emptied column dropped
 --   MoonTabFit.place(sizes, room, gap, columns?) -> Placement   each group's box and the content's size; `columns`
---       (compact only; default one column of every group in order)
+--       (compact only; none: the wide lines)
 --   MoonTabFit.key(placement) -> string   a placement's identity: its boxes to the px, so a tab knows when the
 --       placement it drew is no longer the panel's
 --   MoonTabFit.measure(D) -> (text, tier) -> px   a text's one-row width on a tier, as the tabs' models read it: its
 --       capitals in HudFontMetrics' rows (the engine's own advances, read from TextService) at the tier's text size
 --       (Kit.Display.Tier<Name>Size, a <Size>TextSize name)
 --   MoonTabFit.roomTokens(V) -> RoomTokens   the sizes a room reads: Kit.MoonPanel's (V) chrome and floor
---   MoonTabFit.room(mode, width, height, floor?) -> Room   a body's room: its width and height, and (wide) `floor`, the
---       panel's floor width inside its padding (the wider of HeaderMinWidth and the header, MoonPanel's)
+--   MoonTabFit.room(mode, width, height, floor?, phone?) -> Room   a body's room: its width and height, (wide) `floor`,
+--       the panel's floor width inside its padding (the wider of HeaderMinWidth and the header, MoonPanel's), and
+--       `phone`, whether the screen is a phone (EdgeSlot.phone at Kit.Display.PhoneShortSide)
 --   MoonTabFit.dataRoom(room, T) -> Room   a data tab's room (STATS, EVENTS: item 189.2): wide, no wider than the
 --       room's floor (with none yet, HeaderMinWidth inside PanelPadding), so the panel keeps the header's width and the
 --       tab row never moves; compact, the room as it is
@@ -36,7 +39,7 @@
 --       compact, the room less `clear` at its right (the phone boards' clear between the content and the scroll bar or
 --       panel edge, Kit.Display.SectionGap), so the content ends that far in from the body's right; wide, the room as
 --       it is
---   MoonTabFit.firstRoom(mode, panelW, bodyH, T) -> Room   the body's room before the panel has laid a tab out in this
+--   MoonTabFit.firstRoom(mode, panelW, bodyH, T, phone?) -> Room   the body's room before the panel has laid a tab out in this
 --       mode: wide, the widest panel's (PanelWidthMax) inside PanelPadding by PanelHeightFull less PanelChrome; compact,
 --       the panel's width (panelW) inside CompactPadding by its body (bodyH). The tab is drawn again once laid out
 --   MoonTabFit.content(placement, room) -> Fit   the content size the panel takes: the placement's, never past the
@@ -50,7 +53,7 @@ local HudFontMetrics = require("./HudFontMetrics")
 local HudNames = require("./HudNames")
 local MoonLayout = require("./MoonLayout")
 
-export type Room = { mode: MoonLayout.Mode, width: number, height: number, floor: number? }
+export type Room = { mode: MoonLayout.Mode, width: number, height: number, floor: number?, phone: boolean? }
 export type Size = { width: number, height: number }
 export type Box = { x: number, y: number, width: number, height: number }
 export type Placement = {
@@ -185,16 +188,8 @@ end
 
 function MoonTabFit.place(sizes: { Size }, room: Room, gap: number, columns: { { number } }?): Placement
 	local p: Placement = { lines = {}, columns = {}, boxes = {}, width = 0, height = 0 }
-	if room.mode == COMPACT then
-		local declared: { { number } } = if columns ~= nil and #columns > 0 then columns else {}
-		if #declared == 0 then
-			local one: { number } = {}
-			for i in sizes do
-				table.insert(one, i)
-			end
-			declared = { one }
-		end
-		placeColumns(declared, sizes, room, gap, p)
+	if room.mode == COMPACT and columns ~= nil and #columns > 0 then
+		placeColumns(columns, sizes, room, gap, p)
 		return p
 	end
 	local widths: { number } = {}
@@ -253,8 +248,8 @@ function MoonTabFit.roomTokens(V: {
 	})
 end
 
-function MoonTabFit.room(mode: MoonLayout.Mode, width: number, height: number, floor: number?): Room
-	return { mode = mode, width = width, height = height, floor = floor }
+function MoonTabFit.room(mode: MoonLayout.Mode, width: number, height: number, floor: number?, phone: boolean?): Room
+	return { mode = mode, width = width, height = height, floor = floor, phone = phone }
 end
 
 function MoonTabFit.dataRoom(room: Room, T: RoomTokens): Room
@@ -263,19 +258,25 @@ function MoonTabFit.dataRoom(room: Room, T: RoomTokens): Room
 	end
 	local floor = room.floor
 	local w = if floor ~= nil then floor else T.HeaderMinWidth - 2 * T.PanelPadding
-	return MoonTabFit.room(room.mode, math.min(room.width, w), room.height, floor)
+	return MoonTabFit.room(room.mode, math.min(room.width, w), room.height, floor, room.phone)
 end
 
 function MoonTabFit.clearRoom(room: Room, clear: number): Room
 	if room.mode ~= COMPACT then
 		return room
 	end
-	return MoonTabFit.room(room.mode, room.width - clear, room.height, room.floor)
+	return MoonTabFit.room(room.mode, room.width - clear, room.height, room.floor, room.phone)
 end
 
-function MoonTabFit.firstRoom(mode: MoonLayout.Mode, panelW: number, bodyH: number, T: RoomTokens): Room
+function MoonTabFit.firstRoom(
+	mode: MoonLayout.Mode,
+	panelW: number,
+	bodyH: number,
+	T: RoomTokens,
+	phone: boolean?
+): Room
 	if mode == COMPACT then
-		return MoonTabFit.room(mode, panelW - 2 * T.CompactPadding, bodyH)
+		return MoonTabFit.room(mode, panelW - 2 * T.CompactPadding, bodyH, nil, phone)
 	end
 	return MoonTabFit.room(mode, T.PanelWidthMax - 2 * T.PanelPadding, T.PanelHeightFull - T.PanelChrome)
 end
