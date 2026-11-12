@@ -70,6 +70,8 @@ named_enum! {
         Rooms => "rooms",
         /// The garden rows the game adds to SKY GATE's park (treads, cheeks, guard ends, Seats, light carriers).
         Garden => "garden",
+        /// One class of the drum-side interface band's rows (`ground::interface`, the plan's section 8 item 4).
+        Interface => "interface",
     }
 }
 

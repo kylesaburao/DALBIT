@@ -10,12 +10,14 @@
 //! - [`lower`]: stage 2, the total map from study pieces to game rows ([`lower::MapOutcome`]).
 //! - [`game`]: what the study only stands in for, made as game rows (rooms, planting, park, ceiling, seals, elements,
 //!   show lines).
+//! - [`ground`]: the ground level's rows ported from today's towers (the drum-side interface band).
 //! - [`keep`]: the Towers keep-outs, reserved before any tower element; [`checks`]: the Towers checks over the rows.
 //! - [`error`]: [`FacadeError`], the crate's one error type.
 
 pub mod checks;
 pub mod error;
 pub mod game;
+pub mod ground;
 pub mod keep;
 pub mod lower;
 pub mod names;
