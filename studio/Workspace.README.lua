@@ -6371,9 +6371,11 @@ Touch sprint  On a touch screen whose last input was a touch, a RUN disc
               small-screen spot when there is no jump button) toggles sprint
               as Shift does; a respawn turns it off, and so does the disc
               hiding (the last input no longer a touch). Roblox's jump button
-              stays as it is (brief 36 answer 11). While the disc shows, the
-              Sprint client publishes the jump button's box (EdgeJump, above)
-              for the edge discs that stand over it.
+              stays as it is (brief 36 answer 11). The disc hides while a
+              panel covers the rail (EdgeCover) and while the hall DJ panel
+              is open (EdgeSlot.clear; brief 61 items 155.2 and 158). On
+              touch the Sprint client publishes the jump button's box
+              (EdgeJump, above) for the edge discs that stand over it.
 Edge discs    EdgeDisc (ReplicatedStorage.DalbitPlayer) draws the HUD spec's
               icon disc for any client: glass, a ring, a drawn icon, the
               ring inside the disc (its outer edge ButtonSize across, as
@@ -8821,7 +8823,12 @@ Time clocks   One brass punch clock per floor, built at run time under
 WORK panel    WorkHud, BarHud, HostHud and DecksHud (studio/player/client)
               with WorkState, WorkUi, WorkPills, WorkPrompts, WorkCard: the
               chips by group (Kitchen, Floor, Bars, Club, Front), each OPEN,
-              FULL or LOCKED, the ON SHIFT pill (one row: the role, its rank word
+              FULL or LOCKED (a lock's row: UNLOCK with its MOON price, which
+              asks UNLOCK THE <ROLE> ROLE? with PRICE, CONFIRM and CANCEL;
+              short of the price a BALANCE row and NEED n MORE; the pass chip
+              its pass's name and Robux price, hidden while the profile says
+              canBuy is false; the hall line chip reads BACK IN mm:ss while a
+              skip's bar runs), the ON SHIFT pill (one row: the role, its rank word
               and CLOCK OUT) with the role's work goal in a pill of its own
               under the top-centre controls (a message: it moves no control;
               brief 61 item 155), the job prompts at stations. The top-centre
@@ -8875,15 +8882,28 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               MixConfig.B2b.GuestOffsetStuds beside it on their deck's side (A
               left, B right), facing the same way (MixLineSpot.stand,
               MixLineStand; not moved while dead or riding a lift car), so the
-              room sees who is DJing and the on-air stamp runs. At a handover
+              room sees who is DJing and the on-air stamp runs. Placing frees
+              the character first from whatever holds it (its sitting and
+              every joint or constraint to an anchored part outside it; a
+              carried prop's weld stays) and moves it
+              once a look on a later Heartbeat finds it free, or after
+              MixLineConfig.Place.FreeSeconds anyway (MixLineFree). At a handover
               the outgoing DJ first steps MixConfig.Handover.RearStuds back
               from DJ_SPOT, away from DJ_FRONT, off the plinth to the booth's
               rear before the south glass (MixLineSpot.Side.Rear), and an
               outgoing guest as far back on the side of the deck not on air
               (RearLeft for A, RearRight for B), then the incoming DJ stands on
               DJ_SPOT; nobody shares
-              the spot, and the outgoing pair keep the read-only panel until
-              their song ends. A handover called off (IncomingLeft,
+              the spot, and the outgoing DJ keeps the panel read-only
+              (MixPanelAccess: their Mine.State HandingOver) until the line
+              clocks them out: <NAME> HAS THE DECKS in its header, every
+              control unavailable but MORE, LEAVE DECKS, the tabs and DECKS.
+              A back to back host sees the guest's deck and channel strip
+              unavailable (DECK B <NAME>, the meter live). LEAVE DECKS asks
+              first: LEAVE THE DECKS?, LEAVE (Danger) and STAY (Primary,
+              focus first, B). The key hint row over the full panel shows
+              the keyboard's caps and words, or the gamepad's (MixKeyHints,
+              MixKeyRow). A handover called off (IncomingLeft,
               HandoverCancelled) puts a pair sent to the rear back on DJ_SPOT
               and the guest's deck side. When the house
               holds the decks after a turn and nobody is on them, called or

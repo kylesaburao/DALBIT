@@ -27,11 +27,13 @@ pub struct RoofReturn {
     pub section: MemberSection,
 }
 
-/// The return's light line as one band: its plan polygon and its underside height.
+/// The return's light line as one band: its plan polygon, its underside height and its top.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LineBand {
     /// The band's plan polygon, counter-clockwise.
     pub polygon: Vec<Vec2>,
     /// Its underside, studs above the street.
     pub z: f64,
+    /// Its top (the underside plus the band's depth), studs above the street.
+    pub top: f64,
 }

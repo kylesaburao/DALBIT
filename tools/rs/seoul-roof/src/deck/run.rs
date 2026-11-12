@@ -24,7 +24,7 @@ pub struct RunSpec {
     pub tiles: Vec<NodeId>,
 }
 
-/// A run's rows (facts: P16's `RunFacts`, its misfits and `FinCut`).
+/// A run's rows (facts: P16's `RunFacts` and its misfits).
 pub fn build_run(_inputs: &BuildInputs, _spec: &RunSpec) -> BuildResult<()> {
     unported(DECK_RUN)
 }

@@ -7,7 +7,9 @@
 -- deps.send and keeps no state a caller needs.
 --   MixPanelInput.new(deps) -> Input
 --     deps.view, deps.holds (MixPanelInputRules.Hold), deps.scope, deps.now() (the server time), deps.send(request),
---     deps.getState(), deps.setHeadphone(deck, on, level),
+--     deps.getState(), deps.setHeadphone(deck, on, level), deps.available(name) (MixPanelAccess.available as the client binds
+--     it: a control it refuses takes no press, key, stick or focus; the client also refuses every one while the LEAVE
+--     confirm is up),
 --     deps.panel (PanelHooks: close, toggle, toggleMore, toggleList, toggleInvite, listOpen, setTab, leave, isOpen)
 --   input.onFrame(name, frame, entry)    pass to MixPanelView.new as onCreate: connects a frame's pointer input once
 --   input.setLayout(result)              the elements now on screen (the focus grid follows them)
@@ -49,6 +51,11 @@ local TAB_OF = table.freeze({
 	[Element.TabDeckB] = Tab.DeckB,
 })
 local STEP_UP, STEP_DOWN = 1, -1
+-- the deck control a key stands for, whose access it follows (the nudges are the jog's)
+local keyPart: { [string]: string } = {}
+keyPart[Verb.Cue] = DeckPart.Cue
+keyPart[Verb.Play] = DeckPart.Play
+local KEY_PART = table.freeze(keyPart)
 -- the D-pad's moves: MixPanelNames.focusGraph's link names, and each one's step across a row (-1 left, 1 right)
 local DIRECTION = table.freeze({ Up = "Up", Down = "Down", Left = "Left", Right = "Right" })
 local ACROSS = table.freeze({ [DIRECTION.Left] = -1, [DIRECTION.Right] = 1 })
@@ -72,6 +79,7 @@ export type Deps = {
 	send: (MixPanelInputRules.Request) -> (),
 	getState: () -> MixState.MixState?,
 	setHeadphone: (string, boolean, number) -> (),
+	available: (string) -> boolean,
 	panel: PanelHooks,
 }
 export type Input = {
@@ -211,17 +219,19 @@ local function newInput(deps: Deps): Input
 	local function drive(dt: number)
 		local now = deps.now()
 		local fine = fineHeld()
+		local crossOk = deps.available(Element.Crossfader)
 		for _, key in held do
-			local value = Rules.crossfaderHeld(key.start, key.dir, now - key.at, fine)
-			apply(Element.Crossfader, value, fine)
+			if crossOk then
+				apply(Element.Crossfader, Rules.crossfaderHeld(key.start, key.dir, now - key.at, fine), fine)
+			end
 		end
 		local triggers = rightTrigger - leftTrigger
-		if triggers ~= 0 then
+		if triggers ~= 0 and crossOk then
 			apply(Element.Crossfader, Rules.stickStep(view.value(Element.Crossfader), triggers, dt, fine), fine)
 		end
 		if stick ~= 0 and focus ~= nil then
 			local entry = entries[focus]
-			if entry ~= nil and (entry.kind == Kind.Knob or entry.kind == Kind.Fader) then
+			if entry ~= nil and (entry.kind == Kind.Knob or entry.kind == Kind.Fader) and deps.available(focus) then
 				apply(focus, Rules.stickStep(view.value(focus), stick, dt, fine), fine)
 			end
 		end
@@ -319,7 +329,7 @@ local function newInput(deps: Deps): Input
 	-- A button pressed by any input: `clear` is the clear gesture (Ctrl or Cmd click, LB with A).
 	local function beginButton(name: string, clear: boolean)
 		local target = Rules.target(name)
-		if target == nil then
+		if target == nil or not deps.available(name) then
 			return
 		end
 		if target.kind == TargetKind.Pad then
@@ -416,7 +426,7 @@ local function newInput(deps: Deps): Input
 
 	local function onPointer(name: string, frame: GuiObject, entry: MixPanelLayout.Entry, input: InputObject)
 		local target = Rules.target(name)
-		if target == nil or not isPointer(input) or not deps.panel.isOpen() then
+		if target == nil or not isPointer(input) or not deps.panel.isOpen() or not deps.available(name) then
 			return
 		end
 		if entry.kind == Kind.Button or entry.kind == Kind.Overlay then
@@ -508,7 +518,7 @@ local function newInput(deps: Deps): Input
 	local function focusables(): { [string]: boolean }
 		local out: { [string]: boolean } = {}
 		for name, entry in entries do
-			if entry.interactive and present[name] == true then
+			if entry.interactive and present[name] == true and deps.available(name) then
 				out[name] = true
 			end
 		end
@@ -598,7 +608,9 @@ local function newInput(deps: Deps): Input
 			ACTION_PREFIX .. id .. verb,
 			keyHandler(function(down: boolean)
 				local deck = deckState(id)
-				if deck == nil then
+				if
+					deck == nil or (down and not deps.available(MixPanelNames.deck(id, KEY_PART[verb] or DeckPart.Jog)))
+				then
 					return
 				end
 				if verb == Verb.Play then
@@ -657,6 +669,9 @@ local function newInput(deps: Deps): Input
 		end)
 		button(Enum.KeyCode.ButtonX, function(down: boolean)
 			local id = focusDeck()
+			if down and not deps.available(MixPanelNames.deck(id, DeckPart.Cue)) then
+				return
+			end
 			if down then
 				beginDeckButton({ kind = TargetKind.Deck, deck = id, part = DeckPart.Cue })
 			else
@@ -665,7 +680,7 @@ local function newInput(deps: Deps): Input
 		end)
 		button(Enum.KeyCode.ButtonY, function(down: boolean)
 			local deck = deckState(focusDeck())
-			if down and deck ~= nil then
+			if down and deck ~= nil and deps.available(MixPanelNames.deck(focusDeck(), DeckPart.Play)) then
 				press(Rules.playVerb(deck.playing), focusDeck())
 			end
 		end)
@@ -674,7 +689,13 @@ local function newInput(deps: Deps): Input
 				return
 			end
 			local target = Rules.target(focus :: string)
-			if jogSide ~= nil and target ~= nil and target.deck ~= nil and isJog(focus) then
+			if
+				jogSide ~= nil
+				and target ~= nil
+				and target.deck ~= nil
+				and isJog(focus)
+				and deps.available(focus :: string)
+			then
 				local verb = if MixJogRules.nudge(jogSide :: MixJogRules.Side) < 0 then Verb.NudgeDown else Verb.NudgeUp
 				press(if down then verb else Verb.NudgeRelease, target.deck)
 				return

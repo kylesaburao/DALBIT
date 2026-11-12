@@ -10,7 +10,7 @@
 --              tab (Tab: which tab shows in the tabs mode), moreOpen (the MORE menu is open), listDeck (the deck whose LOAD list is
 --              open: DeckN.TrackList over the deck's column and waveform lane, or its tab's body), pickerOpen (the INVITE B2B
 --              guest picker beside the MORE menu); both optional; rail and safe (MixPanelFit's: the right-edge rail's width
---              and the device's safe insets), optional
+--              and the device's safe insets), optional; padHints (a gamepad's key hint row is kept clear as a keyboard's), optional
 --     result   mode (Mode: full, tabs), scale, panel (the panel's rect in viewport px), elements (name to Entry: rect in
 --              viewport px, kind, role, interactive, parent, text and textSize in px, cells for a meter), order (names,
 --              parents first), colors (the DJ waveforms'), tab (tabs mode only); a closed panel has no elements

@@ -971,3 +971,60 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     The user, the same day: "you don't need to specify the different cases of leaving the DJ area, you just need to
     generalize. I'm worried you're trying to make 100 edge cases when there's 1 general solution": each flow is a few
     general states and rules, never a list of edge cases.
+175. **Button sizes are consistent** (the user, 2026-11-11, on the redrawn item pane boards: "There are A LOT of button
+    sizing inconsistences"). On the boards, BUY, GET MOON, EQUIP, WORN and BUY R$ 199 each have their own width, GIFT
+    is narrower than GIFT 450, PRIMARY buttons stand taller than the buttons under them, and the pane's height changes
+    from state to state. The rule, house-wide:
+    - every button in one action stack has the same width (the stack's), whatever its label;
+    - each button role has one fixed height everywhere; role shows by fill, ring and colour (item 112), not by a
+      different size in the same stack;
+    - a pane keeps one height across its states, so switching state never moves the layout.
+    The item pane boards are redrawn to it before the build.
+176. **One reused component hierarchy** (the user, 2026-11-11: "There HAS to be a clear component hiearchy that is
+    reused rather than a random lazy list"). The house UI is built from one small hierarchy, the same in the boards and
+    in the code:
+    - tokens (Kit.Display: colours, type tiers, Unit spacing, radii, role heights);
+    - primitives: text on its tier, icon, Amount (item 171's coin and number);
+    - controls: Button in its roles (item 112) at fixed sizes (item 175), Toggle, Pill, Disc;
+    - groups: ActionStack (one width), PriceBlock, PaneHeader, Notice;
+    - containers: Pane, EdgePanel, Card, the emergency Pill (item 173);
+    - screens, which only compose these.
+    A components board (`docs/ui-spec/moonlight-hud/Components.dc.html`) draws each component once with its sizes and
+    states; every screen board draws instances of it, never its own variant. The code has one client module per
+    component with a typed API, and screens only compose them (`docs/ops/rules.md` "Code quality"). A screen that needs
+    something new adds a component or a variant to the hierarchy first.
+177. **Consistent buttons, fixed panels, real hierarchy** (the user, 2026-11-11):
+    1. Every button has one height, 44 px; the main button stands out by its solid fill, not its size ("One height").
+       This replaces item 112's taller PRIMARY.
+    2. A panel keeps one height in every state, its tallest; quiet states keep the room at the bottom ("One fixed
+       height").
+    3. Paired choices (YES / NO, STAY / LEAVE) are two equal halves side by side that together fill the stack's width
+       ("Halves side by side").
+    4. On the redrawn item pane: "everything is literally crammed together and there is no visual hiearchy. ALL UI must
+       follow UI design principles for user interfaces." Every board and screen is graded on hierarchy and spacing
+       first: the item name, then the price, then the actions, then the meta, told apart by size, weight and alpha;
+       groups separated by more room than their insides (ui-loop "spacing on one scale"); nothing crammed. A board that
+       fails either is blocking, whatever its other grades.
+178. **Item 173 follow-ups** (the director's calls, 2026-11-11, from hud-designer's boards):
+    1. SKIPPED shows as the word alone in the emergency pill for its 15 s, with no control (the DJ is barred).
+    2. The outgoing DJ's turn-end pill and its 15 s start when their read-only DJ panel closes.
+    3. Completed turns (GREAT SET, GOOD SET, SET DONE) also use the pill: the set word and REJOIN DJ LINE. The grades
+       go to the DJ LINE panel, the pay to the MOON toast with the coin.
+    4. A call-up closes the outgoing DJ's read-only panel and shows.
+    5. A call-up pill stays on top of the MOON panel; an open MOON confirm steps back to its item, with nothing spent.
+    6. While the DJ LINE panel is open, the pill steps aside, since the panel shows its own TAKE THE DECKS row; only
+       one TAKE THE DECKS is ever on screen. This narrows item 165.2.
+    7. The job's passing line stays top centre with the other passing messages.
+    8. CLOCK OUT confirms in place (CLOCK OUT? with STAY and CLOCK OUT as halves), since an early clock-out loses the
+       shift's pay.
+179. **The component library and its screens are approved** (the user, 2026-11-11, "Approve all", on
+    Components.dc.html with components.md, DjLine and PhoneDjLine, the MOON item boards Shop, PhoneItem, PhoneShort and
+    Tablet, EmergencyAction and ShiftPill):
+    1. Inside the emergency and shift pills only, the button is a compact 28 px face with a 44 px hit area ("28 px in
+       pills"); everywhere else every button is 44 px.
+    2. On a touch phone the shift pill sits at the left edge just above the thumbstick area ("Above the thumbstick").
+    3. The director's calls on components.md section 9: the SPEND ring is a full Brass ring with Brass words; a MOON
+       CONFIRM half reads CONFIRM with the amount in the PriceBlock above it; button words are 12 px, below the price;
+       one letter-spacing for every tier; GIFT TO picks a recipient by pressing their list row.
+    The build order: the component modules and the new Kit.Display tokens first, then the screens move onto them
+    (DJ LINE, the MOON item pane, the emergency pill and shift pill, then the DJ panel and MOON panel).

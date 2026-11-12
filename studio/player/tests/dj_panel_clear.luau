@@ -30,6 +30,7 @@ local MixPanelFit = require("../../services/ReplicatedStorage/DalbitMix/MixPanel
 local MixPanelLayout = require("../../services/ReplicatedStorage/DalbitMix/MixPanelLayout")
 local MixPanelNames = require("../../services/ReplicatedStorage/DalbitMix/MixPanelNames")
 local SettingsRules = require("../client/SettingsRules")
+local SprintNames = require("../client/SprintNames")
 local TopStackRules = require("../client/TopStackRules")
 
 local passed, failed = 0, 0
@@ -268,6 +269,26 @@ local function hotbar(case: Case): { Hud }
 	}
 end
 
+-- the touch RUN disc (Sprint.client): on touch, Kit.Display.ButtonSize at the HUD scale, SprintDiscGap of the jump button's size
+-- left of Roblox's small-screen jump button (EdgeSlot.jumpRule) and centred on it, in a GUI over the whole screen; shown
+-- as EdgeSlot.clear says with the cover the open panel sets and the panel open
+local function sprintDisc(case: Case): { Hud }
+	if
+		case.kind ~= InputKind.Touch or not EdgeSlot.clear(SprintNames.Gui.Disc, case.keep, D.EdgeDecks, D.EdgeDecks)
+	then
+		return {}
+	end
+	local jump = EdgeSlot.jumpRule(case.w, case.h, Kit.Player)
+	local d = D.ButtonSize * case.s
+	local right = jump.x - jump.size * Kit.Player.SprintDiscGap
+	return {
+		{
+			name = "sprint " .. SprintNames.Gui.Disc,
+			rect = { x = right - d, y = jump.y + jump.size / 2 - d / 2, w = d, h = d },
+		},
+	}
+end
+
 -- ---------------------------------------------------------------- the cases
 
 -- a screen with the panel open: its size, input, HUD scale, safe insets, the edge GUIs' height and jump top, the rail's
@@ -354,6 +375,12 @@ local GROUPS: { Group } = {
 		name = "the right-edge discs",
 		huds = function(case)
 			return discs(case)
+		end,
+	},
+	{
+		name = "the touch RUN disc",
+		huds = function(case)
+			return sprintDisc(case)
 		end,
 	},
 	{

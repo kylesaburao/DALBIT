@@ -102,6 +102,10 @@ its own scope.
     resolves overlaps and hiding (panels, the rail, the hotbar, chat, jump and the thumbstick) for every device size;
     no element positions itself, and the offline test proves no two visible elements overlap across the size matrix;
   - a bug found in Play means a rule was too narrow: the fix generalises the rule, and its test, rather than adding a special case.
+- **UI is composed from one component hierarchy** (the user, 2026-11-11: "There HAS to be a clear component hiearchy
+  that is reused rather than a random lazy list"): one client module per house component (Button by role, Toggle,
+  Pill, Disc, Amount, ActionStack, PriceBlock, PaneHeader, Pane, EdgePanel, Card), each with a typed API and its
+  sizes from Kit.Display; screens only compose them and never build a control inline (brief 61 item 176).
 - **Explicit nil checks.** Write `x ~= nil` for any value that can be a table, `false` or `0`; never test
   such a value by truthiness. Never use `a and b or c` where `b` can be falsy. (Builder4's celebrity bug:
   a lobby list is a table, so it's always truthy.)

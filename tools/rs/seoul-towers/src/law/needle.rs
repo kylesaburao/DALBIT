@@ -7,6 +7,7 @@ use seoul_core::consts::stadium::DRUM_TOP;
 use seoul_core::facts::form::Block;
 
 use crate::form_query::Form;
+use seoul_towerkit::needle::course_at;
 use serde::{Deserialize, Serialize};
 
 use crate::error::Result;
@@ -60,6 +61,14 @@ pub fn chamfer_top() -> f64 {
 /// `_lerp(a, b, z)`: `a + (b - a) * z / TOP_Z`.
 fn lerp(a: f64, b: f64, z: f64) -> f64 {
     a + (b - a) * z / TOP_Z
+}
+
+/// `chamfer_at(z)` (`seoul_tower_needle_spec.py:194`): the corner chamfer's share of the course holding `z`
+/// (`seoul_towerkit::needle::course_at`), item 7's taper of the chamfer at that course's mid-height.
+#[must_use]
+pub fn chamfer_at(z: f64) -> f64 {
+    let (z0, z1) = SPANS[course_at(z)];
+    lerp(CHAMFER_FOOT, chamfer_top(), (z0 + z1) / HALF)
 }
 
 /// One course of the law: its heights, its square's width and its chamfer share.

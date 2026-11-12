@@ -12,10 +12,16 @@
 -- ClockIn, chip); a JOIN DJ LINE chip (the hall's while a DJ line holds it) is at rest and a tap sends ClockIn alone, from any
 -- shift (the server puts the player in the line); a FULL chip is dimmed and takes no tap; a chip the player's roles don't
 -- open (a role lock) reads LOCKED, dimmed; the chip on shift is lit. After the groups, each lock covering a locked chip has
--- a row (brief 61 item 35): its pass's name, then an UNLOCK chip with the MOON price (the Spend button role; a tap sends
--- the profile's UnlockRole) and a PASS chip with the Robux price (the Robux button role; a tap sends BuyRobux, Pass, the
--- key; UNAVAILABLE and dimmed while the pass has no Id). CLOSE shuts it at once and sends (Close, Panel.Work); it stays
--- shut until the server's State has shut it too, so a State already on its way doesn't open it again.
+-- a row (brief 61 item 35; the States board, item 157 BC-DJ-21), as WorkView's rules.lockRow says: its heading (JOIN DJ
+-- LINE over the hall line chip's lock), then an UNLOCK chip with the MOON price (the Spend button role) whose tap asks
+-- first: the question (UNLOCK THE DJ ROLE?), PRICE with the price, CONFIRM with the price (Spend; a tap sends the
+-- profile's UnlockRole) and CANCEL. Short of the price (the balance from ProfileState), a BALANCE row and the MOON chip
+-- unavailable as NEED n MORE. The pass chip is the pass's own name (DJ PASS) with the Robux price (the Robux button role;
+-- a tap sends BuyRobux, Pass, the key; UNAVAILABLE and dimmed while the pass has no Id), and is left out while the
+-- profile says Robux purchases are off (ProfileState's canBuy). While a skip's bar runs on the player (the LocalPlayer
+-- attribute MixLineNames.Mine.BarEndsAt), the line chip reads BACK IN with its clock (MixLineView.clock), unavailable,
+-- redrawn each second until the bar ends. CLOSE shuts it at once and sends (Close, Panel.Work); it stays shut until the
+-- server's State has shut it too, so a State already on its way doesn't open it again.
 -- Sizes are px at ReferenceHeight under a UIScale of the HUD scale. Nothing waits on the shift server: the HUD builds
 -- itself from the config at once, and the widths of its chips a moment later (HudText.width yields).
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.WorkHud. Mirror of
@@ -28,6 +34,10 @@ local Scope = require("../DalbitShared/Scope")
 local HudChips = require("./HudChips")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
+local MixConfig = require("../DalbitMix/MixConfig")
+local MixLineNames = require("../DalbitMix/MixLineNames")
+local MixLineView = require("../DalbitMix/MixLineView")
+local ProfileState = require("./ProfileState")
 local MoonRules = require("./MoonRules")
 local WorkCard = require("./WorkCard")
 local WorkClientNames = require("./WorkClientNames")
@@ -115,48 +125,134 @@ local function stateChip(parent: Instance, c: WorkView.GroupChip)
 	end
 end
 
--- a lock's row: its pass's name over the UNLOCK chip (MOON) and the PASS chip (Robux)
-local function lockRow(row: WorkView.LockRow)
-	local pass = Kit.Store.Passes[row.key]
-	look.note(drawn, ROLE.Primary, pass.Name)
-	local grid = ui.grid(drawn, workW :: number, T.WorkColumns)
-	local unlock, unlockRing =
-		ui.pairChip(grid, 0, T.Unlock, MoonRules.price(row.moon, Kit.MoonPanel), ui.role(CHIP.Rest))
-	unlock.Size = UDim2.fromScale(1, 1)
-	HudChips.dress(unlock, unlockRing, HudNames.ButtonRole.Spend, CHIP.Rest)
-	look.place(unlock, grid)
-	look.connect(
-		drawn,
-		unlock.Activated:Connect(function()
-			state.profile(ACTION.UnlockRole, row.key)
-		end)
-	)
-	local passLook: HudNames.State = if row.pass then CHIP.Rest else CHIP.Unavailable
-	local passState = if row.pass then MoonRules.robux(row.robux, Kit.MoonPanel) else T.PassUnavailable
-	local buy, buyRing = ui.pairChip(grid, 0, T.PassWord, passState, ui.role(passLook))
-	buy.Size = UDim2.fromScale(1, 1)
-	buy.Active = row.pass
-	HudChips.dress(buy, buyRing, HudNames.ButtonRole.Robux, passLook)
-	look.place(buy, grid)
-	if row.pass then
-		look.connect(
-			drawn,
-			buy.Activated:Connect(function()
-				state.profile(ACTION.BuyRobux, KINDS.Pass, row.key)
-			end)
-		)
+local asking: string? = nil -- the lock whose UNLOCK is asking to confirm
+local askedAt = 0 -- os.clock() when it began asking
+local renderWork: (view: WorkView.View?) -> ()
+
+-- a lock row's chip as the rules give it, dressed in its button role; a tap that acts runs onTap
+local function lockChip(grid: Frame, c: WorkView.LockChip, role: HudNames.ButtonRole, onTap: () -> ())
+	local chip, ring = ui.pairChip(grid, 0, c.word, c.state, ui.role(c.look))
+	chip.Size = UDim2.fromScale(1, 1)
+	chip.Active = c.tap
+	HudChips.dress(chip, ring, role, c.look)
+	look.place(chip, grid)
+	if c.tap then
+		look.connect(drawn, chip.Activated:Connect(onTap))
 	end
 end
 
-local function renderWork(view: WorkView.View?)
+-- the confirm in the lock row's place: the question, PRICE and the price, CONFIRM (Spend, with the price) and CANCEL
+local function lockConfirm(key: string, c: WorkView.LockConfirm)
+	look.note(drawn, ROLE.Primary, c.question)
+	look.line(drawn, c.priceLabel, ROLE.Secondary, c.price)
+	local grid = ui.grid(drawn, workW :: number, T.WorkColumns)
+	if not c.ready then
+		-- drawn again once CONFIRM takes a tap
+		task.delay(Kit.MoonPanel.ConfirmGuardSeconds - (os.clock() - askedAt), function()
+			if asking == key then
+				renderWork(state.view())
+			end
+		end)
+	end
+	lockChip(
+		grid,
+		{ word = c.confirm, state = c.price, look = CHIP.Rest, tap = c.ready },
+		HudNames.ButtonRole.Spend,
+		function()
+			asking = nil
+			state.profile(ACTION.UnlockRole, key)
+			renderWork(state.view())
+		end
+	)
+	local cancel = HudChips.chip(grid, {
+		text = c.cancel,
+		kind = HudNames.ChipKind.Cancel,
+		onActivated = function()
+			asking = nil
+			renderWork(state.view())
+		end,
+	})
+	look.place(cancel.root, grid)
+end
+
+-- a lock's rows, as rules.lockRow gives them (the balance and the Robux policy from the profile)
+local function lockRow(view: WorkView.View, row: WorkView.LockRow)
+	local profile = ProfileState.view()
+	local money: WorkView.LockMoney = {
+		balance = if profile ~= nil then profile.balance else nil,
+		canBuy = profile == nil or profile.canBuy,
+		confirming = asking == row.key,
+		askedFor = if asking == row.key then os.clock() - askedAt else nil,
+	}
+	local m = rules.lockRow(view, row, money, {
+		passName = Kit.Store.Passes[row.key].Name,
+		price = function(n: number): string
+			return MoonRules.price(n, Kit.MoonPanel)
+		end,
+		robux = function(n: number): string
+			return MoonRules.robux(n, Kit.MoonPanel)
+		end,
+		number = function(n: number): string
+			return MoonRules.number(n, Kit.MoonPanel.Thousands)
+		end,
+		confirm = Kit.MoonPanel.Confirm,
+		cancel = Kit.MoonPanel.Cancel,
+		guard = Kit.MoonPanel.ConfirmGuardSeconds,
+	})
+	if m.confirm ~= nil then
+		lockConfirm(row.key, m.confirm)
+		return
+	end
+	look.note(drawn, ROLE.Primary, m.heading)
+	if m.balance ~= nil then
+		look.line(drawn, m.balance.label, ROLE.Secondary, m.balance.value)
+	end
+	local grid = ui.grid(drawn, workW :: number, T.WorkColumns)
+	lockChip(grid, m.unlock, HudNames.ButtonRole.Spend, function()
+		asking, askedAt = row.key, os.clock()
+		renderWork(state.view())
+	end)
+	local pass = m.pass
+	if pass ~= nil then
+		lockChip(grid, pass, HudNames.ButtonRole.Robux, function()
+			state.profile(ACTION.BuyRobux, KINDS.Pass, row.key)
+		end)
+	end
+end
+
+-- the clock of a skip's bar on the player (MixLineView.clock), nil when none runs; while one runs the panel is drawn
+-- again at the next second
+local me = Players.LocalPlayer
+local barTick = 0 -- the redraw scheduled last; an older one does nothing
+local function barClock(): string?
+	local ends = me:GetAttribute(MixLineNames.Mine.BarEndsAt)
+	if type(ends) ~= "number" then
+		return nil
+	end
+	local left = ends - workspace:GetServerTimeNow()
+	if left <= 0 then
+		return nil
+	end
+	barTick += 1
+	local mine = barTick
+	task.delay(left - math.floor(left - 1e-3), function()
+		if mine == barTick then
+			renderWork(state.view())
+		end
+	end)
+	return MixLineView.clock(left)
+end
+
+function renderWork(view: WorkView.View?)
 	local shown = view ~= nil and view.open and not dismissed and workW ~= nil
 	work.frame.Visible = shown
 	if not shown then
+		asking = nil -- a confirm never outlives the panel: it opens again on UNLOCK
 		return
 	end
 	look.clear(drawn)
 	local first = true
-	for _, g in rules.groups(view) do
+	for _, g in rules.groups(view, barClock()) do
 		if not first then
 			look.rule(drawn)
 		end
@@ -170,7 +266,7 @@ local function renderWork(view: WorkView.View?)
 	if view ~= nil then
 		for _, row in view.locks do
 			look.rule(drawn)
-			lockRow(row)
+			lockRow(view, row)
 		end
 	end
 	work.fit()
@@ -203,8 +299,19 @@ task.spawn(function()
 	for _, c in config.Chips do
 		wordW = math.max(wordW, HudText.width(c.word, HudText.Size.Chip))
 	end
-	for _, w in { config.Open, config.Full, T.JoinLine, T.Locked, T.PassUnavailable, T.Unlock, T.PassWord } do
+	for _, w in { config.Open, config.Full, T.JoinLine, T.Locked, T.PassUnavailable, T.Unlock } do
 		stateW = math.max(stateW, HudText.width(w, HudText.Size.Chip))
+	end
+	-- the barred line chip's state at the bar's full length (MixConfig.Vote.BarSeconds)
+	stateW = math.max(
+		stateW,
+		HudText.width(string.format(T.BackIn, MixLineView.clock(MixConfig.Vote.BarSeconds)), HudText.Size.Chip)
+	)
+	for key, lock in Kit.Profile.RoleLocks do
+		stateW = math.max(stateW, HudText.width(Kit.Store.Passes[key].Name, HudText.Size.Chip))
+		-- the MOON chip short of the whole price: NEED and the price, the widest shortfall
+		local need = string.format(T.NeedMore, MoonRules.number(lock.Moon, Kit.MoonPanel.Thousands))
+		wordW = math.max(wordW, HudText.width(need, HudText.Size.Chip))
 	end
 	for key, lock in Kit.Profile.RoleLocks do
 		local passes = Kit.Store.Passes[key]
@@ -238,4 +345,11 @@ task.spawn(function()
 end)
 
 scope:add(state.changed:Connect(render))
+-- the balance and the Robux policy (the lock rows) and a skip's bar (the line chip) redraw the panel
+scope:add(ProfileState.changed:Connect(function()
+	renderWork(state.view())
+end))
+scope:add(me:GetAttributeChangedSignal(MixLineNames.Mine.BarEndsAt):Connect(function()
+	renderWork(state.view())
+end))
 render()

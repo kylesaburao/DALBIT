@@ -88,15 +88,49 @@ end
 -- the tests' own words and sizes (Kit.MoonPanel's shape)
 local W = {
 	SavingOff = "SO",
-	PriceFormat = "M%s", RobuxActionFormat = "%s+%s", Thousands = ",", Owned = "OWNED", GiftFrom = "FROM %s",
-	DateFormat = "!%Y-%m-%d", SetFormat = "%d/%d", Yes = "Y", No = "N", YesNoStats = "umbraFound",
-	Group_Table = "TABLE", Group_Work = "WORK", Group_Night = "NIGHT",
-	PulseBreaths = 2, PulsePeriod = 3, ToastSeconds = 3, ToastFade = 1, BannerHold = 8, BannerFade = 1,
-	Unit = 4, ChipPaddingX = 12, RowGap = 8, PanelPadding = 20, PanelWidth = 384, AlbumColumns = 3, CardAspect = 4 / 3,
-	ButtonGap = 16, ScreenMargin = 16,
-	ButtonText = "M", Unavailable = "NA", Tab_Shop = "SH", Tab_Owned = "OW", Tab_Events = "EV",
-	Buy = "B", Gift = "G", Equip = "E", Worn = "W", Send = "S", ForYou = "FY", ForSomeoneHere = "FS", ForStaff = "FT",
-	GiftHeading = "TO", NoPlayers = "NONE",
+	PriceFormat = "M%s",
+	RobuxActionFormat = "%s+%s",
+	Thousands = ",",
+	Owned = "OWNED",
+	GiftFrom = "FROM %s",
+	DateFormat = "!%Y-%m-%d",
+	SetFormat = "%d/%d",
+	Yes = "Y",
+	No = "N",
+	YesNoStats = "umbraFound",
+	Group_Table = "TABLE",
+	Group_Work = "WORK",
+	Group_Night = "NIGHT",
+	PulseBreaths = 2,
+	PulsePeriod = 3,
+	ToastSeconds = 3,
+	ToastFade = 1,
+	BannerHold = 8,
+	BannerFade = 1,
+	Unit = 4,
+	ChipPaddingX = 12,
+	RowGap = 8,
+	PanelPadding = 20,
+	PanelWidth = 384,
+	AlbumColumns = 3,
+	CardAspect = 4 / 3,
+	ButtonGap = 16,
+	ScreenMargin = 16,
+	ButtonText = "M",
+	Unavailable = "NA",
+	Tab_Shop = "SH",
+	Tab_Owned = "OW",
+	Tab_Events = "EV",
+	Buy = "B",
+	Gift = "G",
+	Equip = "E",
+	Worn = "W",
+	Send = "S",
+	ForYou = "FY",
+	ForSomeoneHere = "FS",
+	ForStaff = "FT",
+	GiftHeading = "TO",
+	NoPlayers = "NONE",
 }
 setmetatable(W, {
 	__index = function(_, k) -- a stat's label is its own name, so a line reads back as the stat it is
@@ -121,8 +155,17 @@ local SMALL = {
 local function houseJson()
 	local items, played = {}, {}
 	for _, item in Catalogue.List do
-		table.insert(items, { id = item.id, name = item.name, slot = item.slot, price = item.price,
-			earned = item.earn ~= nil, sale = item.sale })
+		table.insert(
+			items,
+			{
+				id = item.id,
+				name = item.name,
+				slot = item.slot,
+				price = item.price,
+				earned = item.earn ~= nil,
+				sale = item.sale,
+			}
+		)
 	end
 	for _, slot in Catalogue.Slots do
 		if Catalogue.Played[slot] then
@@ -148,14 +191,20 @@ end)
 
 -- ---------------------------------------------------------------- State and Config
 test("state: the server's arrays decoded, checked, with saving, welcome and staff", function()
-	local v = assert(MoonRules.state({
-		balance = 1240, earned = 2000,
-		owned = { { id = "cup_a", from = "MINA" }, { id = "cup_b" }, { from = "X" }, "junk" },
-		equipped = { { slot = "CUP", id = "cup_a" }, { slot = "NECK" } },
-		album = { { star = "han", at = 1700000000 }, { at = 3 } },
-		statRows = { { group = "Table", name = "meals", value = 4 }, { group = "Table", name = "bad", value = -1 } },
-		saving = false, welcome = true, staff = true,
-	}), "a view")
+	local v = assert(
+		MoonRules.state({
+			balance = 1240,
+			earned = 2000,
+			owned = { { id = "cup_a", from = "MINA" }, { id = "cup_b" }, { from = "X" }, "junk" },
+			equipped = { { slot = "CUP", id = "cup_a" }, { slot = "NECK" } },
+			album = { { star = "han", at = 1700000000 }, { at = 3 } },
+			statRows = { { group = "Table", name = "meals", value = 4 }, { group = "Table", name = "bad", value = -1 } },
+			saving = false,
+			welcome = true,
+			staff = true,
+		}),
+		"a view"
+	)
 	eq(v.balance, 1240, "balance")
 	eq(v.owned.cup_a, true, "owned")
 	eq(v.owned.cup_b, true, "owned without a ribbon")
@@ -200,8 +249,12 @@ test("catalogue and stars: decoded from Config's JSON, nil or empty when malform
 	eq(MoonRules.catalogue(nil), nil, "nil")
 	eq(MoonRules.catalogue({ slots = "CUP", items = {} }), nil, "slots not a list")
 	eq(MoonRules.catalogue({ slots = { "CUP" } }), nil, "no items")
-	local stars = MoonRules.stars({ { id = "a", name = "A" }, { id = "b" }, { name = "C" },
-		{ id = "d", name = "D", group = "G" } })
+	local stars = MoonRules.stars({
+		{ id = "a", name = "A" },
+		{ id = "b" },
+		{ name = "C" },
+		{ id = "d", name = "D", group = "G" },
+	})
 	eq(stars.a.name, "A", "a named star")
 	eq(stars.a.group, nil, "outside a group")
 	eq(stars.d.group, "G", "in a group")
@@ -331,8 +384,15 @@ test("album: the stars by name, then a group's members as a set; silhouettes, da
 		{ id = "unbroken_kaede", name = "KAEDE", group = "UNBROKEN" },
 		{ id = "unbroken_suzu", name = "SUZU", group = "UNBROKEN" },
 	})
-	local view = assert(MoonRules.state({ album = { { star = "han_seoah", at = 0 },
-		{ star = "unbroken_ira", at = 86400 }, { star = "unbroken_suzu", at = 86400 * 365 } } }))
+	local view = assert(
+		MoonRules.state({
+			album = {
+				{ star = "han_seoah", at = 0 },
+				{ star = "unbroken_ira", at = 86400 },
+				{ star = "unbroken_suzu", at = 86400 * 365 },
+			},
+		})
+	)
 	local sections = MoonRules.album(stars, view, "unbroken_ira", W)
 	eq(#sections, 2, "the solos and UNBROKEN")
 	local solo = sections[1]
@@ -374,16 +434,25 @@ end)
 
 -- ---------------------------------------------------------------- STATS
 test("stats: State's rows under their groups' headings, numbers grouped, UMBRA FOUND yes or no", function()
-	local view = assert(MoonRules.state({ statRows = {
-		{ group = "Table", name = "meals", value = 1240 }, { group = "Table", name = "toasts", value = 3 },
-		{ group = "Work", name = "shifts", value = 0 },
-		{ group = "Night", name = "umbraFound", value = 1 }, { group = "Night", name = "nightsOut", value = 12 },
-	} }))
+	local view = assert(MoonRules.state({
+		statRows = {
+			{ group = "Table", name = "meals", value = 1240 },
+			{ group = "Table", name = "toasts", value = 3 },
+			{ group = "Work", name = "shifts", value = 0 },
+			{ group = "Night", name = "umbraFound", value = 1 },
+			{ group = "Night", name = "nightsOut", value = 12 },
+		},
+	}))
 	local lines = MoonRules.stats(view.statRows, W)
 	local want = {
-		{ heading = "TABLE" }, { label = "meals", value = "1,240" }, { label = "toasts", value = "3" },
-		{ heading = "WORK" }, { label = "shifts", value = "0" },
-		{ heading = "NIGHT" }, { label = "umbraFound", value = "Y" }, { label = "nightsOut", value = "12" },
+		{ heading = "TABLE" },
+		{ label = "meals", value = "1,240" },
+		{ label = "toasts", value = "3" },
+		{ heading = "WORK" },
+		{ label = "shifts", value = "0" },
+		{ heading = "NIGHT" },
+		{ label = "umbraFound", value = "Y" },
+		{ label = "nightsOut", value = "12" },
 	}
 	eq(#lines, #want, "lines")
 	for i, w in want do
@@ -503,22 +572,25 @@ test("state: a card flips each tap, closing drops the scroll", function()
 end)
 
 -- ---------------------------------------------------------------- the header, the tab track, the row actions
-test("header: MOON and the balance's figure, the warn mark while not saving; PROFILE UNAVAILABLE without a view", function()
-	local h = MoonRules.header(assert(MoonRules.state({ balance = 1240, saving = true })), W)
-	eq(h.label, "M", "the label")
-	eq(h.figure, "1,240", "the figure")
-	eq(h.unavailable, nil, "available")
-	eq(h.warn, false, "saving: no warn mark")
-	eq(MoonRules.header(assert(MoonRules.state({ saving = false })), W).warn, true, "not saving: the warn mark")
-	local none = MoonRules.header(nil, W)
-	eq(none.label, "M", "the label without a view")
-	eq(none.figure, nil, "no figure without a view")
-	eq(none.unavailable, "NA", "PROFILE UNAVAILABLE in its place")
-	eq(none.warn, false, "no warn mark without a view")
-	eq(none.savingOff, nil, "no SAVING OFF without a view")
-	eq(h.savingOff, nil, "saving: no SAVING OFF")
-	eq(MoonRules.header(assert(MoonRules.state({ saving = false })), W).savingOff, "SO", "not saving: SAVING OFF")
-end)
+test(
+	"header: MOON and the balance's figure, the warn mark while not saving; PROFILE UNAVAILABLE without a view",
+	function()
+		local h = MoonRules.header(assert(MoonRules.state({ balance = 1240, saving = true })), W)
+		eq(h.label, "M", "the label")
+		eq(h.figure, "1,240", "the figure")
+		eq(h.unavailable, nil, "available")
+		eq(h.warn, false, "saving: no warn mark")
+		eq(MoonRules.header(assert(MoonRules.state({ saving = false })), W).warn, true, "not saving: the warn mark")
+		local none = MoonRules.header(nil, W)
+		eq(none.label, "M", "the label without a view")
+		eq(none.figure, nil, "no figure without a view")
+		eq(none.unavailable, "NA", "PROFILE UNAVAILABLE in its place")
+		eq(none.warn, false, "no warn mark without a view")
+		eq(none.savingOff, nil, "no SAVING OFF without a view")
+		eq(h.savingOff, nil, "saving: no SAVING OFF")
+		eq(MoonRules.header(assert(MoonRules.state({ saving = false })), W).savingOff, "SO", "not saving: SAVING OFF")
+	end
+)
 
 test("track: labels in order, the shown tab selected, EVENTS alone enabled before a State", function()
 	local order = { "Shop", "Owned", "Events" }
@@ -588,49 +660,73 @@ test("names: MoonNames' tables, MoonRules' name tables and Kit.Profile.Actions f
 	end
 end)
 
-test("Kit: every entry publishes as an attribute, the spacing system is Kit.Display's, the contract Kit.Profile's", function()
-	for name, value in M do
-		local t = type(value)
-		truthy(t == "string" or t == "number" or t == "boolean", "Kit.MoonPanel." .. name .. " is a " .. t)
+test(
+	"Kit: every entry publishes as an attribute, the spacing system is Kit.Display's, the contract Kit.Profile's",
+	function()
+		for name, value in M do
+			local t = type(value)
+			truthy(t == "string" or t == "number" or t == "boolean", "Kit.MoonPanel." .. name .. " is a " .. t)
+		end
+		for _, name in Kit.DisplaySpacing do
+			eq(M[name], Kit.Display[name], "Kit.MoonPanel." .. name)
+		end
+		eq(M.PanelWidth % Kit.Display.Unit, 0, "PanelWidth on the grid")
+		local P = Kit.Profile.Client
+		for _, name in
+			{
+				"Folder",
+				"Config",
+				"Request",
+				"State",
+				"Toast",
+				"RequestGap",
+				"ToastSeconds",
+				"PulseBreaths",
+				"CatalogueAttribute",
+				"StarsAttribute",
+			}
+		do
+			eq(M[name], P[name], "Kit.MoonPanel." .. name)
+		end
+		eq(M.EdgeSelf, P.EdgeName, "the disc")
+		eq(M.Tabs, table.concat(P.Tabs, ","), "the tabs")
+		for _, tab in P.Tabs do
+			eq(MoonNames.Tab[tab], tab, "MoonNames.Tab." .. tab)
+		end
+		local tabNames = 0
+		for _ in MoonNames.Tab do
+			tabNames += 1
+		end
+		eq(tabNames, #P.Tabs, "MoonNames.Tab is Kit's tabs")
+		eq(MoonNames.Tab[M.ShopTab], M.ShopTab, "SHOP among MoonNames.Tab")
+		eq(MoonNames.Tab[M.EventsTab], M.EventsTab, "EVENTS among MoonNames.Tab")
+		eq(M.PulsePeriod, Kit.Events.PulsePeriod, "the event's breath")
+		local edge = string.split(Kit.Display.EdgeButtons, ",")
+		local at = table.find(edge, M.EdgeSelf)
+		truthy(at, "MOON in EdgeButtons")
+		eq(edge[at - 1], Kit.Emotes.EdgeSelf, "MOON over EMOTE")
+		eq(edge[at + 1], Kit.PhotoMode.EdgeSelf, "MOON under PHOTO")
 	end
-	for _, name in Kit.DisplaySpacing do
-		eq(M[name], Kit.Display[name], "Kit.MoonPanel." .. name)
-	end
-	eq(M.PanelWidth % Kit.Display.Unit, 0, "PanelWidth on the grid")
-	local P = Kit.Profile.Client
-	for _, name in { "Folder", "Config", "Request", "State", "Toast", "RequestGap", "ToastSeconds", "PulseBreaths",
-		"CatalogueAttribute", "StarsAttribute" } do
-		eq(M[name], P[name], "Kit.MoonPanel." .. name)
-	end
-	eq(M.EdgeSelf, P.EdgeName, "the disc")
-	eq(M.Tabs, table.concat(P.Tabs, ","), "the tabs")
-	for _, tab in P.Tabs do
-		eq(MoonNames.Tab[tab], tab, "MoonNames.Tab." .. tab)
-	end
-	local tabNames = 0
-	for _ in MoonNames.Tab do
-		tabNames += 1
-	end
-	eq(tabNames, #P.Tabs, "MoonNames.Tab is Kit's tabs")
-	eq(MoonNames.Tab[M.ShopTab], M.ShopTab, "SHOP among MoonNames.Tab")
-	eq(MoonNames.Tab[M.EventsTab], M.EventsTab, "EVENTS among MoonNames.Tab")
-	eq(M.PulsePeriod, Kit.Events.PulsePeriod, "the event's breath")
-	local edge = string.split(Kit.Display.EdgeButtons, ",")
-	local at = table.find(edge, M.EdgeSelf)
-	truthy(at, "MOON in EdgeButtons")
-	eq(edge[at - 1], Kit.Emotes.EdgeSelf, "MOON over EMOTE")
-	eq(edge[at + 1], Kit.PhotoMode.EdgeSelf, "MOON under PHOTO")
-end)
+)
 
 test("Kit: the words are upper-case English, no middle dot, every tab and stat has its words", function()
 	for name, value in M do
 		-- a name ending Key is an Enum.KeyCode name (the gamepad's keys), not words
-		if type(value) == "string" and not string.match(name, "Attribute$") and not string.match(name, "Key$")
-			and name ~= "Tabs" and name ~= "EdgeSelf"
-			and name ~= "EventsTab" and name ~= "ShopTab" and name ~= "EmotePage"
-			and name ~= "YesNoStats" and name ~= "DateFormat" and name ~= "HeldCard"
+		if
+			type(value) == "string"
+			and not string.match(name, "Attribute$")
+			and not string.match(name, "Key$")
+			and name ~= "Tabs"
+			and name ~= "EdgeSelf"
+			and name ~= "EventsTab"
+			and name ~= "ShopTab"
+			and name ~= "EmotePage"
+			and name ~= "YesNoStats"
+			and name ~= "DateFormat"
+			and name ~= "HeldCard"
 			and name ~= "ShopPromptTag"
-			and not table.find({ "Folder", "Config", "Request", "State", "Toast" }, name) then
+			and not table.find({ "Folder", "Config", "Request", "State", "Toast" }, name)
+		then
 			local words = string.gsub(value, "%%[%d%.]*[dsf]", "") -- a format's slots (%d, %s, %.1f) stay lower case
 			eq(string.upper(words), words, "Kit.MoonPanel." .. name .. " in capitals")
 		end
@@ -658,58 +754,80 @@ test("Kit: the words are upper-case English, no middle dot, every tab and stat h
 	eq(MoonRules.bannerUntil(0, M), Kit.Atmosphere.Banner.Hold + Kit.Atmosphere.Banner.Fade, "Kit's banner")
 end)
 
-test("Kit: the STORE tab and SHOP's premium rows on Kit.Store as it stands (a product with no id is dimmed, never an error)", function()
-	local MoonStoreRules = require("../client/MoonStoreRules")
-	local order = MoonStoreRules.orderOf(Kit.Store)
-	local v = assert(MoonRules.state({ canGift = true, moments = { freeConfetti = true, now = Kit.Store.MomentOrder[1] } }))
-	local s = MoonStoreRules.sections(v, Kit.Store, M, order, true)
-	eq(#s.passes, #Kit.Store.PassOrder, "every pass listed")
-	eq(#s.packs, #Kit.Store.PackOrder, "every pack listed")
-	eq(#s.moments, #Kit.Store.MomentOrder, "every moment listed")
-	for _, pair in { { s.passes, Kit.Store.Passes }, { s.packs, Kit.Store.Packs }, { s.moments, Kit.Store.Moments } } do
-		for _, r in pair[1] do
-			truthy(type(r.chip) == "string" and type(r.name) == "string", r.key .. " has its words")
-			eq(r.dim, pair[2][r.key].Id == nil, r.key .. " is dimmed exactly while it has no id")
-		end
+test(
+	"state: canBuy is true unless State says false, as the store's unknown policy buys (the WORK lock row's pass chip)",
+	function()
+		eq(assert(MoonRules.state({})).canBuy, true, "no canBuy reads as allowed")
+		eq(assert(MoonRules.state({ canBuy = true })).canBuy, true, "canBuy true")
+		eq(assert(MoonRules.state({ canBuy = false })).canBuy, false, "canBuy false hides Robux buying")
 	end
-	local store = MoonStoreRules.shopStore(Kit.Store, Catalogue.Sale)
-	local cat = assert(MoonRules.catalogue(houseJson()))
-	local premium, priced, sections = 0, 0, 0
-	for _, section in MoonShopRules.shop(cat, v, M, store, function()
-		return false
-	end) do
-		sections += 1
-		for _, card in section.cards do
-			if card.robux then
-				premium += 1
-				eq(card.priceText, MoonRules.robux(assert(card.price, "a premium price"), M), "a premium item's chip")
-			else
-				priced += 1
+)
+
+test(
+	"Kit: the STORE tab and SHOP's premium rows on Kit.Store as it stands (a product with no id is dimmed, never an error)",
+	function()
+		local MoonStoreRules = require("../client/MoonStoreRules")
+		local order = MoonStoreRules.orderOf(Kit.Store)
+		local v = assert(
+			MoonRules.state({ canGift = true, moments = { freeConfetti = true, now = Kit.Store.MomentOrder[1] } })
+		)
+		local s = MoonStoreRules.sections(v, Kit.Store, M, order, true)
+		eq(#s.passes, #Kit.Store.PassOrder, "every pass listed")
+		eq(#s.packs, #Kit.Store.PackOrder, "every pack listed")
+		eq(#s.moments, #Kit.Store.MomentOrder, "every moment listed")
+		for _, pair in
+			{ { s.passes, Kit.Store.Passes }, { s.packs, Kit.Store.Packs }, { s.moments, Kit.Store.Moments } }
+		do
+			for _, r in pair[1] do
+				truthy(type(r.chip) == "string" and type(r.name) == "string", r.key .. " has its words")
+				eq(r.dim, pair[2][r.key].Id == nil, r.key .. " is dimmed exactly while it has no id")
 			end
 		end
-	end
-	local want = 0
-	for _ in Kit.Store.Items do
-		want += 1
-	end
-	eq(premium, want, "every Kit.Store item is a premium card in SHOP")
-	-- the house catalogue: a section per slot that sells something, a card per item with a MOON price (the earned
-	-- titles, the premium items and the VIP set have none)
-	local sellingSlots, pricedItems, sellingCount = {}, 0, 0
-	for _, item in Catalogue.List do
-		if item.price ~= nil or (store.items[item.id] ~= nil and item.sale == store.sale.Robux) then
-			sellingSlots[item.slot] = true
+		local store = MoonStoreRules.shopStore(Kit.Store, Catalogue.Sale)
+		local cat = assert(MoonRules.catalogue(houseJson()))
+		local premium, priced, sections = 0, 0, 0
+		for _, section in
+			MoonShopRules.shop(cat, v, M, store, function()
+				return false
+			end)
+		do
+			sections += 1
+			for _, card in section.cards do
+				if card.robux then
+					premium += 1
+					eq(
+						card.priceText,
+						MoonRules.robux(assert(card.price, "a premium price"), M),
+						"a premium item's chip"
+					)
+				else
+					priced += 1
+				end
+			end
 		end
-		if item.price ~= nil then
-			pricedItems += 1
+		local want = 0
+		for _ in Kit.Store.Items do
+			want += 1
 		end
+		eq(premium, want, "every Kit.Store item is a premium card in SHOP")
+		-- the house catalogue: a section per slot that sells something, a card per item with a MOON price (the earned
+		-- titles, the premium items and the VIP set have none)
+		local sellingSlots, pricedItems, sellingCount = {}, 0, 0
+		for _, item in Catalogue.List do
+			if item.price ~= nil or (store.items[item.id] ~= nil and item.sale == store.sale.Robux) then
+				sellingSlots[item.slot] = true
+			end
+			if item.price ~= nil then
+				pricedItems += 1
+			end
+		end
+		for _ in sellingSlots do
+			sellingCount += 1
+		end
+		eq(priced, pricedItems, "a card per item with a MOON price")
+		eq(sections, sellingCount, "a section per selling slot")
 	end
-	for _ in sellingSlots do
-		sellingCount += 1
-	end
-	eq(priced, pricedItems, "a card per item with a MOON price")
-	eq(sections, sellingCount, "a section per selling slot")
-end)
+)
 
 -- docs/ops/ui-loop.md's worst case: no real string is cut short. STORE's row actions' column (MoonRules.spendWidth at
 -- RobuxWidestPrice, the rule's 5-digit price) fits BUY and SEND at every Kit.Store price; a SHOP premium item's own
@@ -754,8 +872,10 @@ end)
 -- difference (Kit.Display.HudFontDescent, the HUD face's)
 test("the header: MOON lifted onto the figure's baseline", function()
 	local D = Kit.Display
-	truthy(type(D.HudFontDescent) == "number" and D.HudFontDescent > 0 and D.HudFontDescent < 1,
-		"Kit.Display.HudFontDescent: a share of the TextSize")
+	truthy(
+		type(D.HudFontDescent) == "number" and D.HudFontDescent > 0 and D.HudFontDescent < 1,
+		"Kit.Display.HudFontDescent: a share of the TextSize"
+	)
 	local lift = MoonRules.baselineLift(D.HudFontDescent, D.TitleTextSize, D.LabelTextSize)
 	eq(lift, D.HudFontDescent * (D.TitleTextSize - D.LabelTextSize), "the descent of the figure less the label's")
 	-- the label's baseline over the row's foot: its lift and its own descent; the figure's: its descent

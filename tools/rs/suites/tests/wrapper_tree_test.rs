@@ -17,6 +17,11 @@
 //!   run in A waits for this one), and a run in B builds, prints B and clears a vanished checkout's folder. It catches a
 //!   lock held across the build that every checkout shares, which makes one checkout's cold build hold up every
 //!   other checkout's wrapper (and land.sh with it), and a build in a checkout that no longer serialises its own runs.
+//! - `the_shared_folder_itself_is_refused`: the real wrapper, run with `CARGO_TARGET_DIR` at its `SHARED_TARGET` as
+//!   written, with one or two trailing `/` and in its `TMP_LINK` form, exits with its `REFUSED_EXIT` and one stderr line
+//!   naming the rule and the allowed route, before anything else; at a folder inside `SHARED_TARGET` it goes on. It
+//!   catches a caller whose `CARGO_TARGET_DIR` points its own cargo runs at the target every checkout would share. Each
+//!   run is in a folder outside any git repo, so a wrapper that goes on stops at `git rev-parse`, before any build.
 //!
 //! The whichsuites crate runs this file too, for its own wrapper.
 //! Run: cargo test -p suites --test wrapper_tree_test (or -p whichsuites)
@@ -36,6 +41,21 @@ const TREES_KEY: &str = "TREES_DIR=";
 const MARK_KEY: &str = "PATH_MARK=";
 const LOCK_KEY: &str = "LOCK_NAME=";
 const TREE_LOCK_KEY: &str = "TREE_LOCK=";
+/// A wrapper's lines naming the machine's shared build folder, the link and the folder it reads as one (`/tmp` and
+/// `/private/tmp`), and its refusal's exit code.
+const SHARED_KEY: &str = "SHARED_TARGET=";
+const TMP_LINK_KEY: &str = "TMP_LINK=";
+const TMP_REAL_KEY: &str = "TMP_REAL=";
+const REFUSED_EXIT_KEY: &str = "REFUSED_EXIT=";
+/// The refusal's line: what it says is wrong, the rule it names and its allowed route.
+const REFUSAL_WHAT: &str = "CARGO_TARGET_DIR is the shared folder";
+const REFUSAL_RULE: &str = "docs/BUILDER.md";
+const REFUSAL_ROUTE: &str = "leave CARGO_TARGET_DIR unset";
+const REFUSAL_OWN: &str = "or use a folder of your own";
+/// Stops git's search for a repo above a folder.
+const GIT_CEILING_ENV: &str = "GIT_CEILING_DIRECTORIES";
+/// git's variables that name a repo outright, removed so a run outside any repo stays outside one.
+const GIT_REPO_ENVS: [&str; 2] = ["GIT_DIR", "GIT_WORK_TREE"];
 /// The fixture's library crate, which holds the checkout's name.
 const MARKER: &str = "marker";
 /// The fixture checkouts, in the order of the first runs: B's first run is the one a shared target gets wrong.
@@ -60,6 +80,10 @@ struct Wrapper {
     mark: String,
     lock: String,
     tree_lock: String,
+    shared: String,
+    tmp_link: String,
+    tmp_real: String,
+    refused_exit: i32,
 }
 
 /// The real workspace, `tools/rs`: the parent of this crate's folder.
@@ -93,6 +117,10 @@ fn wrapper() -> Wrapper {
                 mark: named(MARK_KEY),
                 lock: named(LOCK_KEY),
                 tree_lock: named(TREE_LOCK_KEY),
+                shared: named(SHARED_KEY),
+                tmp_link: named(TMP_LINK_KEY),
+                tmp_real: named(TMP_REAL_KEY),
+                refused_exit: named(REFUSED_EXIT_KEY).parse().unwrap(),
             };
         }
     }
@@ -330,5 +358,76 @@ fn another_checkouts_build_holds_nothing_up() {
         String::from_utf8_lossy(&a.stderr)
     );
     assert_eq!(String::from_utf8_lossy(&a.stdout).trim(), TREES[0]);
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn the_shared_folder_itself_is_refused() {
+    let wrapper = wrapper();
+    let file = &wrapper.file;
+    let root = std::env::temp_dir().join(format!(
+        "wrapper-tree-{}-refuse-{}",
+        env!("CARGO_PKG_NAME"),
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(&root).unwrap();
+    let real = workspace().join(WRAPPERS_DIR).join(file);
+    let run = |target: &str| {
+        let mut command = Command::new("zsh");
+        command
+            .arg(&real)
+            .current_dir(&root)
+            .env("CARGO_TARGET_DIR", target)
+            .env(GIT_CEILING_ENV, root.parent().unwrap());
+        for name in GIT_REPO_ENVS {
+            command.env_remove(name);
+        }
+        command.output().unwrap()
+    };
+    let shared = &wrapper.shared;
+    let linked = shared.replacen(&wrapper.tmp_real, &wrapper.tmp_link, 1);
+    assert_ne!(
+        &linked, shared,
+        "{file}'s SHARED_TARGET {shared} is not under {}",
+        wrapper.tmp_real
+    );
+    let forms = [
+        shared.clone(),
+        format!("{shared}/"),
+        format!("{shared}//"),
+        linked.clone(),
+        format!("{linked}/"),
+    ];
+    for form in &forms {
+        let out = run(form);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(
+            out.status.code(),
+            Some(wrapper.refused_exit),
+            "{file} with CARGO_TARGET_DIR={form} wasn't refused: {stderr}"
+        );
+        assert!(
+            out.stdout.is_empty(),
+            "{file} with CARGO_TARGET_DIR={form} wrote to stdout"
+        );
+        let lines: Vec<&str> = stderr.lines().collect();
+        assert_eq!(lines.len(), 1, "{file}'s refusal for {form} isn't one line: {stderr}");
+        let line = lines[0];
+        assert!(
+            line.starts_with(&format!("{}: {REFUSAL_WHAT}", wrapper.bin)),
+            "{file}: {line}"
+        );
+        for part in [REFUSAL_RULE, REFUSAL_ROUTE, REFUSAL_OWN] {
+            assert!(line.contains(part), "{file}'s refusal doesn't say {part:?}: {line}");
+        }
+    }
+    let inside = format!("{shared}/{}", wrapper.trees);
+    let out = run(&inside);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        !stderr.contains(REFUSAL_WHAT),
+        "{file} refused a folder inside the shared folder, {inside}: {stderr}"
+    );
     let _ = fs::remove_dir_all(&root);
 }
