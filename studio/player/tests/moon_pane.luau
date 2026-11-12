@@ -730,6 +730,18 @@ test("steps per task (note n1): buy 5, gift 6 taps from a closed panel", functio
 	eq(OPEN_TO_CARD + presses, 6, "gift")
 end)
 
+-- R2-2 (board-check round 2a; Bangjja Brass in Studio, where the player is STAFF): STAFF short of MOON keep EQUIP the
+-- one PRIMARY; GET MOON steps back to a SPEND RING as BUY does in state I, never a second filled button
+test("I short of MOON: EQUIP the PRIMARY, GET MOON a SPEND RING (never two filled buttons)", function()
+	local item = gat()
+	item.equippable = true
+	local v = view(machine(item), item, ctx(0, 35, true))
+	eq(v.rows[1].label, "FOR STAFF", "FOR STAFF first")
+	eq(only(v.rows[1]).role, ROLE.Primary, "EQUIP")
+	eq(only(v.rows[2]).act, ACT.GetMoon, "GET MOON")
+	eq(only(v.rows[2]).role, ROLE.SpendRing, "GET MOON steps back")
+end)
+
 -- BC-MOON-11 (States A, F, G, H2, R, S; PhoneConfirm, PhoneGiftConfirm): wide, the price row is gone in the confirms,
 -- while GIFT TO is open, after SENT and after LEFT; compact keeps it above the confirm
 test("the price row: wide, none in A, F, G, R, S; compact, kept above the confirm", function()
