@@ -33,9 +33,10 @@ hall is one 88-high room with the lift box standing free in the middle.
   keeps its frame (270) and its mouth. The core's outer size is to come from b6.
 - 30.1, accepted by the user (brief 64 item 34): a stone seat, a passage and three framed glass doors per tower
   in the junction bay glass, at the Stadium's `entrances` centres, the outer two framed by the housed columns'
-  casings (each about 7.5 to 13 clear). Read from b6's study branch, NEEDLE's centres come to about plan y -262.8,
-  -200 and -137.2; b6 confirms them when 30.1 is built. As derived, the north door overlaps the Below service
-  shaft (plan y -153.5 to -138.5); how the door and the shaft meet is b6's and is asked of b6.
+  casings (each about 7.5 to 13 clear). b6 (2026-11-12): NEEDLE's centres project from the Stadium records to plan
+  y -264.36, -200 and -135.64 at x 1995.07. The north door there overlaps the Below service shaft (plan y -153.5 to
+  -138.5); b6 has put a shift of that door north along the glass to the director, and until it is answered the
+  north door is drawn provisionally at about plan y -130 to -122.
 - 30.2 (ground gaps) is outside the hall and is b5's Site.
 
 ## 2. Programme
@@ -61,6 +62,8 @@ canopy and two screens, which stand inside the avenue's first 18 and leave 19 cl
 | Stadium walk | 1995.1 to 2212.1 | -208.0 to -192.0 | 16 |
 | East axis | 2300.1 to 2527.1 | -208.0 to -192.0 | 16 |
 | Heads walk | 2025.5 to 2062.1 | -192.0 to -138.0 | 37 |
+| West concourse | 1995.1 to 2019.1 | -280.0 to -192.0 | 24 |
+| North door walk | 1995.1 to 2062.1 | -136.0 to -116.0 | 20 |
 - **b6's registered walks.** `src/game/ground/hall.rs` registers `WALK_CORE` today as one straight 12-wide line
   from the street entrance to the mouth stand, diagonal across the hall. b6 agreed (2026-11-12) to register each
   hall's route as waypoints, with the `Fitout` skeleton, and a second route from the stadium door the same way.
@@ -68,9 +71,11 @@ canopy and two screens, which stand inside the avenue's first 18 and leave 19 cl
   - street to lift: (2558, -123), (2288.1, -123), (2288.1, -200), the mouth stand (about 2270, -200);
   - stadium's centre door to lift: (1995.1, -200), (2224.1, -200), (2224.1, -170.5), (2282.1, -170.5), (2282.1,
     -200), the mouth stand;
-  - south door: (1995.1, -262.8), (2007.1, -262.8), (2007.1, -200), then the centre door's route;
-  - north door: (1995.1, -130), (2044.1, -130), (2044.1, -200), then the centre door's route.
-  The doors' points move with their confirmed centres (30.1).
+  - south door: (1995.1, -264.4), (2007.1, -264.4), (2007.1, -200), then the centre door's route;
+  - north door: (1995.1, -126), (2044.1, -126), (2044.1, -200), then the centre door's route.
+  The centre door carries the 12-wide primary route. The outer doors are 7.5 to 13 clear (item 34.4), so the legs
+  through them are registered at the aisle width, 6; the walks beyond them are 20 and 24 wide. The doors' points
+  move with their confirmed centres (30.1).
 - The core ring's three rows assume b6's core is no larger than plan x 2236.1 to 2263.8, y -219 to -181 (the
   LiftLobby box plus 4); the ring's outer edge is fixed and its width is what the core leaves (21 or more at that
   size). If 30.3's core is larger, the ring's outer edge moves out by the difference; no zone is within 8 of it.
@@ -89,13 +94,13 @@ canopy and two screens, which stand inside the avenue's first 18 and leave 19 cl
 checked for every pair; every zone is 12 or more from the core and the Below heads and 24 or more from the glass,
 the junction bay's set-back glass at plan x 1995.067 included):
 
-- Z2 Reception: 2 pavilion, 3 desk module with props, 3 slat screen, 1 backlit hanji field, 1 name plate, 2 console with moon jar, 2 bench, 2 vase plinth
+- Z2 Reception: 2 pavilion, 3 desk module with props, 3 slat screen, 1 backlit hanji field, 2 console with moon jar, 2 bench, 2 vase plinth
 - Z4 Lobby bar: 2 pavilion, 1 bar or info counter, 14 bar stool, 1 bottle wall, 4 standing table, 4 nook bench, 6 pendant, 2 foot or lean rail
 - Z5 Library: 2 pavilion, 6 sideboard or shelf unit, 6 wing chair, 3 inlaid low table, 4 floor lamp, 2 rug, 2 table props set
 - Z6 Winter bed: 120 coursed stone kerb block, 3 maple, 40 moss mound or rock, 2 stone lantern, 3 garden step light
 - Z7 Garden court: 1400 coursed stone kerb block, 800 garden paving tile, 120 stepping stone, 9 maple, 6 bamboo planter, 210 moss mound or rock, 1 pool (basin and water), 6 stone lantern, 8 bench, 4 garden step light
 - Z8 Work lounge: 2 pavilion, 8 club seat, 4 round side table, 2 rug, 2 floor lamp, 2 slat screen, 2 table props set
-- Z9 Stadium info: 1 pavilion, 1 bar or info counter, 4 foot or lean rail, 6 standing table, 4 bench, 1 name plate
+- Z9 Stadium info: 1 pavilion, 1 bar or info counter, 4 foot or lean rail, 6 standing table, 4 bench
 - Z10 Coat and luggage: 1 pavilion, 1 desk module with props, 4 coat rack, 2 sideboard or shelf unit, 2 bench
 - Z11 Gallery: 2 pavilion, 6 vitrine, 10 ink scroll with picture light, 5 display wall (panel, base, cap, 2 returns), 3 folding screen, 8 vase plinth, 8 bench, 2 rug
 - Z12 Gallery annex: 1 pavilion, 2 folding screen, 4 club seat, 1 rug, 2 round side table, 1 floor lamp, 2 vitrine, 1 table props set
@@ -151,7 +156,10 @@ Gallery bay (two display walls carrying scrolls, vitrines, benches), Reading bay
 Hall-wide:
 - Ceiling: a hung ceiling in the 3 under b6's slab (85 to 88; the slab is not cut): downstand ribs on the pier lines
   (6 each way, 77 apart, the outer bays 82.5), 45 square coffers and the 4 corner bays halved by the chamfers, each
-  with 4 reveals, a slat field and 4 recessed downlight rings round one hidden fill light.
+  with 4 reveals, a slat field, 4 recessed downlight rings round one hidden fill light, and 4 ceiling services
+  (sprinkler, detector, speaker, diffuser). The centre bay's coffer is cut round the core, and the three west bays
+  in the junction bay stop at its set-back glass (plan x 1995.067) and round the service shaft; they are priced
+  as whole coffers, a few parts high.
 - Floor: joint lines at the house's 8 pitch over b6's slab (69 each way, clipped at the slab's holes: the Below
   stair opening, the service shaft and the LiftLobby, 24 more segments), and brass inlay fields where the walks
   cross; set flush
@@ -203,7 +211,6 @@ views of one list.
 | folding screen | `Fitout.luau byeongpung` | 30 | 5 | 150 | 0 | 0 |
 | vase plinth | `Hall.luau vasePlinths` (plinth 3, vase 6) | 9 | 68 | 612 | 0 | 0 |
 | desk module with props | `Hall.luau Hall.desk` (5) and `deskProps` (20) | 25 | 4 | 100 | 4 | 0 |
-| name plate | `Fitout.luau wordmark` | 2 | 2 | 4 | 2 | 0 |
 | backlit hanji field | `Hall.luau moonField` | 22 | 1 | 22 | 1 | 0 |
 | bar or info counter | `Hall.luau` coffee bar (45), `Hall.desk` | 60 | 2 | 120 | 4 | 0 |
 | bar stool | `Furniture.luau barStool` | 38 | 14 | 532 | 0 | 14 |
@@ -240,6 +247,7 @@ views of one list.
 | garden step light | `Fitout.luau sconce` (2) | 2 | 7 | 14 | 7 | 0 |
 | hero moon | `Moon.luau Moon.build`, 96-cell plan | 1060 | 1 | 1060 | 1 | 0 |
 | ceiling rib | `Fitout.luau soffit` reveals | 1 | 12 | 12 | 0 | 0 |
+| ceiling service (sprinkler, detector, speaker or diffuser) | `Fitout.luau ceilingService` | 2 | 196 | 392 | 0 | 0 |
 | coffer (4 reveals, 38 slats, 4 downlight rings of 5, 1 fill) | `Core.luau slatCeiling`, `Fitout.luau soffit`, `downlight` | 63 | 45 | 2835 | 45 | 0 |
 | corner half coffer | the same, clipped on the chamfer | 45 | 4 | 180 | 4 | 0 |
 | floor joint line | `Surfaces.luau tileField` joints | 1 | 162 | 162 | 0 | 0 |
@@ -247,16 +255,18 @@ views of one list.
 | core slat (to 24) | `Core.luau cladWall` Slat | 1 | 170 | 170 | 0 | 0 |
 | core slat backing | `Core.luau cladWall` SlatBacking | 1 | 3 | 3 | 0 | 0 |
 | core stone panel (24 to 85) | `Architecture.luau panelled` | 1 | 110 | 110 | 0 | 0 |
-| **Total** | | | | **28839** | **282** | **286** |
+| **Total** | | | | **29227** | **280** | **286** |
 Restaurant kinds and where they are here: walls with skirting and trims (the core cladding; the glass-foot
 skirting); ceilings (ribs and coffers; pavilion roofs); floor finishes and joints (lines, inlays, rugs, garden
 paving); doors and frames (the portal's sliding leaves; its frame is b7's T1; the stadium door and lift doors are
 b6's); counters (reception, bar, info, coat desk, window ledges); seating; tables; planters; lights and fittings;
 signage (pending, below); rails (foot and lean rails; the stair guard is b6's); screens (slat, kumiko, folding).
 
-**Pending, not in the totals:** 14 sign plates (directory, floor number, stair and lift plates, wayfinding to the
+**Pending, not in the totals:** the 2 name plates at the reception and the stadium info counter (`Fitout.luau
+wordmark`, 2 parts each, a plate with text), 14 sign plates (directory, floor number, stair and lift plates, wayfinding to the
 stadium and the street; `Circulation.luau sign`, `directory`, 1 part each) and 4 exit signs (`Circulation.luau
-exitSign`, 3 parts each) at the portal, the stadium door, the Below stair and the service lift: 26 parts. Rows
+exitSign`, 3 parts each) at the portal, the stadium doors, the Below stair and the service lift: 30 parts. The bar
+counter is built without the coffee bar's lettered tap handles. Rows
 can't carry text today (section 7 item 6), so none is built until that lands.
 
 Not built by me: call panels, directory plates on the lift wall, car doors and staff teleports (studio/lifts builds
@@ -267,13 +277,13 @@ the portal's frame and pier chamfers (b7).
 
 | Zone | Plan x | Plan y | Area | Parts | Lights | Seats | Parts per 100 sq |
 |---|---|---|---|---|---|---|---|
-| Z2 Reception | 2372.1 to 2420.1 | -184.0 to -148.0 | 1728 | 406 | 9 | 2 | 23 |
+| Z2 Reception | 2372.1 to 2420.1 | -184.0 to -148.0 | 1728 | 404 | 8 | 2 | 23 |
 | Z4 Lobby bar | 2348.1 to 2428.1 | -88.0 to -32.0 | 4480 | 1321 | 13 | 26 | 29 |
 | Z5 Library | 2316.1 to 2412.1 | -400.0 to -352.0 | 4608 | 768 | 6 | 6 | 17 |
 | Z6 Winter bed | 2436.1 to 2484.1 | -384.0 to -352.0 | 1536 | 236 | 5 | 0 | 15 |
 | Z7 Garden court | 2052.1 to 2180.1 | -416.0 to -288.0 | 16384 | 3026 | 18 | 8 | 18 |
 | Z8 Work lounge | 2196.1 to 2260.1 | -400.0 to -336.0 | 4096 | 590 | 4 | 8 | 14 |
-| Z9 Stadium info | 2036.1 to 2076.1 | -248.0 to -224.0 | 960 | 242 | 4 | 4 | 25 |
+| Z9 Stadium info | 2036.1 to 2076.1 | -248.0 to -224.0 | 960 | 240 | 3 | 4 | 25 |
 | Z10 Coat and luggage | 2076.1 to 2124.1 | -176.0 to -144.0 | 1536 | 223 | 2 | 2 | 15 |
 | Z11 Gallery | 2052.1 to 2180.1 | -96.0 to 0.0 | 12288 | 1195 | 18 | 8 | 10 |
 | Z12 Gallery annex | 2196.1 to 2260.1 | -80.0 to 0.0 | 5120 | 374 | 4 | 4 | 7 |
@@ -316,13 +326,13 @@ the portal's frame and pier chamfers (b7).
 | B36 Lounge A | 2348.1 to 2380.1 | -328.0 to -296.0 | 1024 | 303 | 2 | 4 | 30 |
 | B37 Gallery bay | 2388.1 to 2420.1 | -328.0 to -296.0 | 1024 | 292 | 5 | 2 | 29 |
 | B38 Lounge B | 2428.1 to 2460.1 | -328.0 to -296.0 | 1024 | 304 | 2 | 4 | 30 |
-| B39 Reading bay | 2012.1 to 2044.1 | -360.0 to -328.0 | 1024 | 278 | 2 | 2 | 27 |
+| B39 Reading bay | 2012.1 to 2044.1 | -372.0 to -340.0 | 1024 | 278 | 2 | 2 | 27 |
 | B40 Game bay | 2420.1 to 2452.1 | -424.0 to -392.0 | 1024 | 319 | 3 | 4 | 31 |
 | B41 Lounge A | 2188.1 to 2220.1 | -440.0 to -408.0 | 1024 | 303 | 2 | 4 | 30 |
 | B42 Lounge B | 2228.1 to 2260.1 | -440.0 to -408.0 | 1024 | 304 | 2 | 4 | 30 |
 | B43 Tea room | 2308.1 to 2340.1 | -440.0 to -408.0 | 1024 | 323 | 2 | 4 | 32 |
 | B44 Lounge A | 2348.1 to 2380.1 | -440.0 to -408.0 | 1024 | 303 | 2 | 4 | 30 |
-| Ceiling at 85 to 88 (hung under b6's slab) | hall-wide | | | 3027 | 49 | 0 | |
+| Ceiling at 85 to 88 (hung under b6's slab) | hall-wide | | | 3419 | 49 | 0 | |
 | Floor lines and inlays | hall-wide | | | 421 | 0 | 0 | |
 | Core cladding | hall-wide | | | 295 | 0 | 0 | |
 | Hero moon | hall-wide | | | 1060 | 1 | 0 | |
@@ -331,24 +341,26 @@ the portal's frame and pier chamfers (b7).
 | Portal vestibule (inside the portal) | hall-wide | | | 187 | 4 | 0 | |
 | Perimeter modules x19 (2 benches, stone lantern, vase plinth) | hall-wide | | | 722 | 19 | 38 | |
 | Glass foot: skirting on 16 runs, 6 window ledges | hall-wide | | | 1130 | 0 | 18 | |
-| **Total** | | | zones 99136 | **28839** | **282** | **286** | |
+| **Total** | | | zones 99136 | **29227** | **280** | **286** | |
 **How it was got.** Each zone is a list of pieces (section 2) at the parts per piece in section 3.
 
 **Against the restaurant** (parts per 100 square studs). Measured in MOONLIGHT, every part inside a floor box: the
 host area of the main floor's hall 13.0 (504 parts on 3,888), the whole arrival hall 25.5 (2,863 on 11,232), a
 dining box 71. From the offline build: the main lift lobby 52 without its moon, the waiting lounge 81 on its own
-footprint, the main floor west of the portal 45. This plan: 28,839 parts on 288,900 square studs, 10.0 over the
-whole hall; 21,820 of them on the zones' 99,136 square studs, 22.0; each pavilion bay 27 to 32.
+footprint, the main floor west of the portal 45. This plan: 29,227 parts on 288,900 square studs, 10.1 over the
+whole hall; 21,816 of them on the zones' 99,136 square studs, 22.0; each pavilion bay 27 to 32.
 
 **The share.** The place is at 397,491 of 750,000; b7's pass is about 17,900, which leaves about 334,600 for the six
-fit-out builders. As drawn this plan is **28,839 parts** (8.6% of that), 282 Lights and 286 Seats.
+fit-out builders. As drawn this plan is **29,227 parts** (8.7% of that), 280 Lights and 286 Seats.
 
 ## 5. Lights
 
-282 Light instances (section 3's Lights column), none casting shadows (README section 9: accent lights cast none):
+280 Light instances (section 3's Lights column), each built with Shadows off (README section 9: accent lights
+cast none; `Kit.light` defaults Shadows on, so the rows set it):
 49 coffer fills, one hidden fill per pavilion (57), 12 kerb washes, the stone lanterns' own (as the restaurant's
 `seokdeung`), and the fixtures' own (lamps, picture lights, cases, counters, pendants, the moon). The pavilions'
-other downlight rings and everything else that glows are Neon at low value in a recess, as in the restaurant.
+and coffers' downlight rings are Neon only, lit by the one hidden fill beside them; the restaurant's `downlight`
+puts a Light in every ring (section 6 item 8).
 Visible fixtures are only kinds the house already has: pendants (over the bar), small brass table lamps, stone
 lanterns, floor lamps and picture lights (section 6 item 6). For scale: the restaurant holds 459 Lights, 111 of them
 on its main floor. No rule gives a cap on Lights; the count goes to the user with the budget.
@@ -368,7 +380,7 @@ What needs the user's word:
    - At the main floor's whole-floor rate (45 per 100): about 130,000 parts, 39% of the six builders' headroom;
      three ground halls at that rate pass the cap alone.
    - At the arrival hall's rate (25.5): about 74,000 parts, 22%.
-   - As drawn (10.0, near the host area's 13.0): 28,839 parts, 8.6%.
+   - As drawn (10.1, near the host area's 13.0): 29,227 parts, 8.7%.
    Proposed answer: as drawn; it is the user's trade-off against the other five floors' budgets.
 2. **Light behind the collar glass.** The study's collar glass is dark and b6's record says the collar glass gets
    no lit rooms. A furnished hall with warm Lights will glow dimly through the dark glass at night. Proposed
@@ -386,6 +398,11 @@ What needs the user's word:
 7. **The portal's doors.** The portal is an open 14 by 12 cut today. The plan adds two sliding glass leaves parked
    open (the house's 14-wide sliding openings, README section 2), never closing, so the walk stays open. Proposed
    answer: yes, parked open.
+
+8. **Downlights without their own Light.** The restaurant's `Fitout.luau downlight` puts a Light in each ring.
+   Here each pavilion and coffer has four Neon rings round one hidden fill Light, 106 Lights where the
+   restaurant's way would be 424 more (704 in all, against the whole restaurant's 459). Proposed answer: one fill
+   each, as planned.
 
 ## 7. Boundaries and open items
 
@@ -410,7 +427,8 @@ What needs the user's word:
    and leaves start 2 inside the glass line. T1 waits for b6's item 30, so the cut's position is taken from b6's
    code after item 30. b6 agrees the ceiling, floor lines and skirting; the leaves are an addition for the director
    (section 6 item 7) and, if built, stay parked open and clear of the 14-wide opening.
-6. **Signs (for the director):** rows can't carry a SurfaceGui or text today (b6). The 14 plates and 4 exit signs
+6. **Signs (for the director):** rows can't carry a SurfaceGui or text today (b6). The 2 name plates, 14 plates and
+   4 exit signs
    need a rows change in b5's `seoul-core` and the Luau reader, once for all six builders. Until then the hall has
    no signage; this needs the director's call on who makes that change.
 7. **Finishes:** only existing entries: `Kit.SeoulTowers` finishes and the house palette keys the lift lobby already
@@ -455,3 +473,8 @@ What needs the user's word:
   coordinates (the two forecourt benches dropped: they had no place outside the ring). Recorded as not applicable:
   "the stadium walk passes 4 from the stair's guard wall" (README section 4 sets route widths and distances to
   columns; a wall edging a 16-wide walk narrows nothing).
+- Round 5 (the last): 7 issues (2 visible, 5 minor), fixed after it and not judged again: the downlight rings'
+  Lights put to the user (section 6 item 8) and Shadows stated; name plates moved to pending; the coffers' cuts at
+  the core, the shaft and the bay glass stated; a bay moved to keep 24 from the bay glass's corner; the west
+  concourse and north door walk tabled; ceiling services added (392 parts); the door centres taken from b6's
+  answer and the outer doors' legs set at the aisle width. The round 4 "not applicable" item was upheld.
