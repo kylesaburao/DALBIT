@@ -272,6 +272,13 @@ fn is_connector(row: &GameRow) -> bool {
         .any(|r| Some(key.as_str()) == finish_key(*r, Mat::Green))
 }
 
+/// Whether a row is a rebuilt park trunk's (its source a trunk box, not a blob): `tests/game_garden_rebuilt.rs`
+/// checks those.
+fn is_stem(t: &Tower, row: &GameRow) -> bool {
+    let trunks = t.boxes.get(Mat::Trunk).unwrap_or_default();
+    trunks.iter().any(|b| b.tag == row.part.tag)
+}
+
 #[test]
 fn every_blob_is_in_exactly_one_plant() {
     let t = tower();
@@ -343,7 +350,7 @@ fn masses_cover_their_blob_and_stay_within_the_margin() {
     let out = planting(&t, &place, &element_of).unwrap();
     let blobs = masses(&t);
     let mut by_blob: BTreeMap<PieceTag, Vec<&GameRow>> = BTreeMap::new();
-    for row in out.rows.values().flatten() {
+    for row in out.rows.values().flatten().filter(|r| !is_stem(&t, r)) {
         assert!(
             blobs.contains_key(&row.part.tag),
             "a row of no blob: {:?}",
@@ -431,7 +438,12 @@ fn rows_are_the_placed_pieces_with_their_finishes_and_flags() {
     let (t, place) = (tower(), place());
     let out = planting(&t, &place, &element_of).unwrap();
     let all = plants(&t).unwrap();
-    assert_eq!(out.rows.len(), all.len());
+    let stems = out
+        .rows
+        .values()
+        .filter(|rows| rows.iter().all(|r| is_stem(&t, r)))
+        .count();
+    assert_eq!(out.rows.len() - stems, all.len());
     for p in &all {
         let rows = &out.rows[&element_of(&p.masses[0].tag)];
         let ps = pieces(p).unwrap();

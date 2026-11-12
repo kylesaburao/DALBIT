@@ -29,16 +29,25 @@
 //! twigs, the canopy and ribs don't. Every part casts a shadow, as the study's blobs do. Finishes are the plan's
 //! section 12 keys ([`finish`]); every part is locked by the run (brief 64 item 22).
 //!
+//! **Pieces built properly** (brief 64 item 31.3.1): the park's study pieces `game::park` names
+//! (`park::REBUILT_SITES`) ship as no lowered rows, and their replacements enter here, each in its study piece's own
+//! element with that piece's finish and flags (`elements::classify::flags`): the pines' leaning trunks and the leaning
+//! culms ([`stems`]) and the shaped stepping stones (`park::stones`).
+//!
 //! Errors are the lowering's ([`crate::lower::LowerError`], as [`crate::FacadeError::Lower`]): an unmapped blob, a foliage blob that isn't round across
 //! the ground, or a part outside the part limits.
 
 pub mod plants;
 pub mod shapes;
+pub mod stems;
 
 use seoul_core::finishes::FinishKey;
 
 use crate::Result;
+use crate::game::elements::classify;
+use crate::game::park::{park_boxes, stones};
 use crate::game::{GameOut, GameRow, RowFlags};
+use crate::lower::finish::finish as lower_finish;
 use crate::lower::set_back::set_back_against;
 use crate::lower::solid::Solid;
 use crate::lower::{Coplanar, LowerError, PartRow, Placed, Placement};
@@ -100,11 +109,26 @@ fn placed(
     element_of: &dyn Fn(&PieceTag) -> ElementId,
 ) -> Result<Vec<(Placed, RowFlags)>> {
     let mut out = Vec::new();
-    for plant in plants::plants(t)? {
-        let element = element_of(&plant_tag(&plant)?);
-        for piece in shapes::pieces(&plant)? {
+    let all = plants::plants(t)?;
+    for plant in &all {
+        let element = element_of(&plant_tag(plant)?);
+        for piece in shapes::pieces(plant)? {
             out.push(part(&piece, plant.kind, place, element)?);
         }
+    }
+    let stems = stems::stems(t, &all).into_iter().map(|s| (s.part, s.tag, s.mat));
+    let boxes = park_boxes(t);
+    let stones = stones::stones(&boxes);
+    for (local, tag, mat) in stems.chain(stones) {
+        out.push((
+            Placed {
+                element: element_of(&tag),
+                solid: local.placed(place),
+                finish: lower_finish(mat, place.tower),
+                tag,
+            },
+            classify::flags(&tag, mat)?,
+        ));
     }
     Ok(out)
 }
