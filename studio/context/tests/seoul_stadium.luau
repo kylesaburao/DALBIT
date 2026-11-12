@@ -91,14 +91,28 @@ end
 check(count(stadium, isPart) == #parts, `the parts are the Parts rows' {#parts} ({count(stadium, isPart)} built)`)
 
 -- ---------------------------------------------------------------- the models
--- each Models row's built model, found under its parent (the section's model for parent 0)
+-- each Models row's built model, found under its parent (the section's model for parent 0): the first model of its
+-- name there that no earlier row has taken, as SeoulRows parents a row's model in row order (an entrance's DoorLeaf
+-- models share one name)
 local found: { [number]: any } = {}
+local taken: { [any]: boolean } = {}
 local missing: { string } = {}
+local function untaken(parent: any, name: string): any
+	for _, c in parent:GetChildren() do
+		if c.Name == name and c:IsA("Model") and not taken[c] then
+			return c
+		end
+	end
+	return nil
+end
 for i, row in models do
 	local name = strings[row[C.Models.name]]
 	local parentIndex = row[C.Models.parent]
 	local parent = if parentIndex == 0 then stadium else found[parentIndex]
-	local m = if parent ~= nil then parent:FindFirstChild(name) else nil
+	local m = if parent ~= nil then untaken(parent, name) else nil
+	if m ~= nil then
+		taken[m] = true
+	end
 	found[i] = m
 	if m == nil or not m:IsA("Model") then
 		table.insert(missing, name)
@@ -145,16 +159,15 @@ for i, n in expected do
 end
 check(#wrong == 0, `each top-level model holds its rows' parts ({table.concat(wrong, "; ")})`)
 
--- every ModelAttrs row set on its model
-local A, AK, B = C.ModelAttrs, R.AttrKind, R.Bool
+-- every ModelAttrs row set on its model, at the value SeoulRowsRead decodes for it (a CFrame or Color3 by value)
+local decoded = SeoulRowsRead.read(section, kit, SeoulPlan)
 local unset: { string } = {}
-for _, row in modelAttrs do
-	local name = strings[row[A.name]]
-	local kind, raw = row[A.kind], row[A.value]
-	local want: any = if kind == AK.String then strings[raw] elseif kind == AK.Boolean then raw == B.True else raw
-	local m = found[row[A.model]]
-	if m == nil or m:GetAttribute(name) ~= want then
-		table.insert(unset, `{strings[models[row[A.model]][C.Models.name]]}.{name}`)
+for i, row in decoded.models do
+	local m = found[i]
+	for name, want in row.attrs do
+		if m == nil or m:GetAttribute(name) ~= want then
+			table.insert(unset, `{row.name}.{name}`)
+		end
 	end
 end
 check(#unset == 0, `every model attribute the plan gives is set ({#modelAttrs}; wrong: {table.concat(unset, ", ")})`)
