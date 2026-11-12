@@ -56,6 +56,7 @@ export type Tile = {
 	line: string,
 	robux: number,
 	moon: number?,
+	perks: { string }?,
 	chip: string,
 	price: string?,
 	mark: string?,
@@ -105,7 +106,7 @@ export type Extras = {
 	specOf: ((key: string) -> MoonPreviewRules.Spec)?,
 }
 -- an entry of Kit.Store's Passes, Packs or Moments, and Kit.Store as far as the STORE tab reads it
-export type Entry = { Name: string, Robux: number, Line: string, Id: number?, Moon: number? }
+export type Entry = { Name: string, Robux: number, Line: string, Id: number?, Moon: number?, Perks: { string }? }
 export type Config = {
 	Kinds: { Pass: string, Pack: string, Moment: string, Item: string },
 	PassOrder: { string },
@@ -146,6 +147,7 @@ local function tile(kind: MoonPaneRules.Kind, key: string, entry: Entry, T: Moon
 		line = entry.Line,
 		robux = entry.Robux,
 		moon = entry.Moon,
+		perks = entry.Perks,
 		chip = chip,
 		price = chip,
 		mark = nil,
@@ -361,7 +363,8 @@ function MoonStoreRules.paneItem(
 		name = t.name,
 		slot = nil,
 		slotWord = kindWord(t.kind, T),
-		line = t.line,
+		line = if t.perks ~= nil then T.StoreTagPasses else t.line, -- a pass with perks: YOURS FOR GOOD over them
+		perks = t.perks,
 		price = if t.owned then nil else t.robux,
 		priceText = if t.owned then nil else t.chip,
 		currency = MoonPaneRules.Currency.Robux,

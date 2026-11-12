@@ -367,6 +367,45 @@ test("a pack in the pane: BUY R$ n on the ROBUX main role, opening Roblox's prom
 	eq(m.phase, MoonPaneRules.Phase.Waiting, "Roblox's prompt is the confirm")
 end)
 
+-- BC-MOON-10 (States M, Store, StoreToday): a pass's price and BUY R$ n share one row with no FOR YOU; off sale the
+-- price dims with NOT ON SALE YET at the right; the VIP pass lists its perks under YOURS FOR GOOD; STORE's preview 220
+local BOARD_STORE_PREVIEW = 220
+test("a pass in the pane: the price row carries BUY R$ n; off sale NOT ON SALE YET; the VIP's perks", function()
+	local s = MoonStoreRules.sections(view({}), Kit.Store, M, MoonStoreRules.orderOf(Kit.Store), false)
+	local vipTile = assert(MoonStoreRules.find(s, Kit.Store.VipPass), "the VIP pass")
+	vipTile.sale = true -- as with its product id
+	local vip = MoonStoreRules.paneItem(vipTile, M, nil, nil)
+	local ctx: MoonPaneRules.Ctx = { now = 0, balance = 0, staff = false, others = {} }
+	for _, compact in { false, true } do
+		local v = MoonPaneView.view(MoonPaneRules.new(NAMES, M), vip, ctx, M, compact)
+		local price = assert(v.price, "a price row")
+		local buy = assert(price.button, "BUY on the price row")
+		eq(buy.words, string.format(M.RobuxActionFormat, M.Buy, MoonRules.robux(499, M)), "BUY R$ 499")
+		eq(buy.role, HudNames.ButtonRole.RobuxMain, "the ROBUX main role")
+		eq(#v.rows, 0, "no FOR YOU row")
+		eq(assert(v.focus).act, MoonPaneRules.Act.Buy, "focus on BUY")
+	end
+	eq(vip.line, M.StoreTagPasses, "YOURS FOR GOOD")
+	local perks = assert(vip.perks, "the perks")
+	eq(#perks, #Kit.Store.Passes.Vip.Perks, "every perk")
+	eq(perks[3], "1.5X MOON FROM PLAY", "the multiplier from Kit.Store.Multiplier")
+	vipTile.sale, vipTile.dim = false, true
+	local off = MoonPaneView.view(
+		MoonPaneRules.new(NAMES, M),
+		MoonStoreRules.paneItem(vipTile, M, nil, nil),
+		ctx,
+		M,
+		false
+	)
+	local price = assert(off.price, "a price row")
+	eq(price.dim, true, "dimmed")
+	eq(price.right, M.NotOnSale, "NOT ON SALE YET at the right")
+	eq(price.button, nil, "no BUY")
+	eq(#off.rows, 0, "no FOR YOU row")
+	eq(MoonPaneView.previewHeight(vip, M), BOARD_STORE_PREVIEW, "STORE's preview")
+	eq(MoonPaneView.previewHeight(kitPack(false), M), BOARD_STORE_PREVIEW, "a pack's too")
+end)
+
 -- BC-MOON-13 (States O): a pack's price row reads what the balance becomes at its right
 test("a pack in the pane: the price row's right reads 1,240 BECOMES 2,890", function()
 	local item = kitPack(false)

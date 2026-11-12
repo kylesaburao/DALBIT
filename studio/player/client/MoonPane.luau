@@ -221,25 +221,30 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 		schedule()
 	end
 
+	-- a pane button as a chip in `holder` (its LayoutOrder `i`), kept for the focus target
+	local function buttonChip(holder: Frame, b: MoonPaneRules.Button, i: number): GuiObject
+		local chip = HudChips.chip(holder, {
+			text = b.words,
+			kind = CHIP.RowAction,
+			role = b.role,
+			state = if b.lit then STATE.Lit else STATE.Rest,
+			width = MoonPaneView.buttonWidth(b, V, D),
+			onActivated = function()
+				press(b.act, b.target)
+			end,
+		})
+		chip.root.LayoutOrder = i
+		buttons[b.act .. tostring(b.target)] = chip.root
+		return chip.root
+	end
+
 	local function rowFrame(parent: Instance, r: MoonPaneRules.Row): Frame
 		local f = look.row(parent, 0)
 		local h = if r.user ~= nil then D.ChipTextSize + D.LabelHeight else D.LabelHeight
 		if #r.buttons > 0 then
 			local holder = rightHolder(look, f)
 			for i, b in r.buttons do
-				local chip = HudChips.chip(holder, {
-					text = b.words,
-					kind = CHIP.RowAction,
-					role = b.role,
-					state = if b.lit then STATE.Lit else STATE.Rest,
-					width = MoonPaneView.buttonWidth(b, V, D),
-					onActivated = function()
-						press(b.act, b.target)
-					end,
-				})
-				chip.root.LayoutOrder = i
-				buttons[b.act .. tostring(b.target)] = chip.root
-				h = math.max(h, chip.root.Size.Y.Offset)
+				h = math.max(h, buttonChip(holder, b, i).Size.Y.Offset)
 			end
 		elseif r.status ~= nil then
 			local tag = look.text(f, TIER.Tag, r.status)
@@ -265,6 +270,9 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 		if shown.line ~= nil then
 			look.place(look.text(nil, TIER.Body, shown.line), top)
 		end
+		for _, perk in (if shown.perks ~= nil then shown.perks else {}) :: { string } do
+			look.place(look.text(nil, TIER.Body, perk), top)
+		end
 		look.rule(body)
 		local price = v.price
 		if price == nil then
@@ -273,7 +281,10 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 		local f = look.row(body, D.TargetHeight)
 		local words = look.text(f, TIER.Price, price.words, { strength = if price.dim then STRENGTH.Dim else nil })
 		words.AnchorPoint, words.Position = Vector2.new(0, 0.5), UDim2.fromScale(0, 0.5)
-		if price.right ~= nil then
+		local buy = price.button
+		if buy ~= nil then
+			f.Size = UDim2.new(1, 0, 0, buttonChip(rightHolder(look, f), buy, 1).Size.Y.Offset)
+		elseif price.right ~= nil then
 			local right = look.text(f, TIER.Body, price.right, { align = RIGHT })
 			right.AnchorPoint, right.Position = Vector2.new(1, 0.5), UDim2.fromScale(1, 0.5)
 		end
@@ -327,7 +338,7 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 	-- the preview's frame: the turning item, its views' track, NEW, DRAG TO TURN
 	local function drawPreview(d: Drawn, shown: MoonPaneRules.PaneItem)
 		local frame = clearFrame(GUI.Preview)
-		frame.Size = UDim2.new(1, 0, 0, V.PreviewHeight)
+		frame.Size = UDim2.new(1, 0, 0, MoonPaneView.previewHeight(shown, V))
 		look.place(frame, d.root)
 		d.previewFrame = frame
 		local spec = shown.preview
