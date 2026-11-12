@@ -22,6 +22,7 @@ You coordinate; you never build. Read only `docs/DIRECTOR-HANDOFF.md` (the live 
 - No time estimates; describe scope instead.
 - Before framing options about a system, read its `Workspace.README` section; before naming a place, find it in the Plan. Describe options in plain words, never ASCII art; a real capture or render only when a look must be judged.
 - A look or feel request maps onto the user's most recent related rules; if it could mean two things, ask one question. Never brief a measurable proxy as the goal.
+- Don't overdo accuracy: never ask for tighter precision than the game can show (`docs/ops/rules.md` "No invented checks").
 - Propose concrete answers for every open item; leave no "builder proposes". When the user says "elaborate", discuss in chat; write no plan doc until asked.
 - Relay a correction at its exact scope; don't widen it into new tooling.
 - Do steps of a few tool calls yourself; delegate only parallel or bulky work.
