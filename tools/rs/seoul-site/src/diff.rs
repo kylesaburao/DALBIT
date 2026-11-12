@@ -10,7 +10,8 @@
 //! - **Join on**, so a run the Python split across chunk models (its compaction joins inside a chunk only) counts once
 //!   on the joined basis, its raw counts beside (s8-notes: chunk-boundary joins).
 //! - **Causes** are plandiff's named cases ([`Causes`]): [`NE_STAIR_INPUT`], the box over both sides' north-east
-//!   stair head grown by the frame kerb and a joint; [`RAMP_NORTH_END`], the band along the ramp opening's north edge
+//!   stair head grown by the frame kerb and a joint; [`NE_STAIR_LAWN`], that box's y band across the grounds at the
+//!   lawn's height (the lawn's strips the head splits, wherever their centres lie); [`RAMP_NORTH_END`], the band along the ramp opening's north edge
 //!   grown the same. A part a page-rounded input moves by a lattice step is under `MOVE_TOL` and `SIZE_TOL`, so it is
 //!   not listed; one whose cut the rounding tips is (the ramp's north end). Causes are by place: a change whose part
 //!   meets a cause's box carries it, its shift unchecked.
@@ -33,7 +34,7 @@ use crate::consts::base::D_FRAME;
 use crate::error::SiteError;
 use crate::facts::{PieceRow, PlanRect};
 use crate::names::ids::NE_STAIR;
-use crate::names::rows::key;
+use crate::names::rows::{family, key};
 use crate::oracle::{OracleKey, key_of, pieces_of};
 
 /// The text report's file name.
@@ -59,6 +60,11 @@ pub const NE_STAIR_INPUT: &str = "ne_stair_input";
 /// Its description.
 const NE_STAIR_WHY: &str = "Below's north-east stair opening is not the one the committed page was laid on \
 (rust-site.md section 9): every row it places or cuts moves with it";
+/// The case of the lawn's strips across Below's north-east stair's y band.
+pub const NE_STAIR_LAWN: &str = "ne_stair_input_lawn";
+/// Its description.
+const NE_STAIR_LAWN_WHY: &str = "the lawn's strips run east and west across the grounds, and the north-east stair's \
+head splits them by its y band: a strip in that band moves with the stair opening wherever its centre lies";
 /// The case of the ramp's north end.
 pub const RAMP_NORTH_END: &str = "ramp_north_end";
 /// Its description.
@@ -240,6 +246,28 @@ fn cases(page: &DecodedSection, built: &DecodedSection, causes: &Causes) -> Resu
             description: NE_STAIR_WHY.to_owned(),
             aabb: plan_box(b.min().x, b.min().y, b.max().x, b.max().y)?,
         });
+        let lawn: Vec<Part> = [page, built]
+            .into_iter()
+            .flat_map(|s| {
+                let rows = &s.rows;
+                rows.parts
+                    .iter()
+                    .filter(move |p| key_of(rows, p).is_some_and(|k| k.family == family::LAWN))
+            })
+            .cloned()
+            .collect();
+        if !lawn.is_empty() {
+            let band = plan_box(whole.min().x, b.min().y, whole.max().x, b.max().y)?;
+            let l = bounds(&lawn).map_err(SiteError::from)?;
+            out.push(Case {
+                name: NE_STAIR_LAWN.to_owned(),
+                description: NE_STAIR_LAWN_WHY.to_owned(),
+                aabb: Aabb3::new(
+                    Vec3::new(band.min().x, band.min().y, l.min().z),
+                    Vec3::new(band.max().x, band.max().y, l.max().z),
+                )?,
+            });
+        }
     }
     if let Some([x0, _, x1, y1]) = causes.ramp {
         out.push(Case {
