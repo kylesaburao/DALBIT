@@ -1,5 +1,5 @@
 //! The fills' part writer (`seoul_landscape_base.Out`, `seoul_landscape_base.py:434`): [`Out`] writes a fill's boxes
-//! ([`Out::part`], with a [`Course`]), door leaves ([`Out::leaf`]), pieces ([`Out::piece`], [`Out::put`]) and paths'
+//! ([`Out::part`], with a [`Course`]), flat right wedges ([`Out::wedge`], [`wedge`]), door leaves ([`Out::leaf`]), pieces ([`Out::piece`], [`Out::put`]) and paths'
 //! lines ([`Out::push_path`]), and keeps the tops and bases the checks read. [`Out::finish`] gives the element: its rows
 //! compacted by seoul-core's per-element compaction (the committed page is compacted, `seoul_plan.py:829`), a `paved`
 //! keep-out over each pave or overlay top and a `lawn` one over each lawn top (contact, the part's own z range, as laid),
@@ -28,6 +28,8 @@ use crate::names::keepout::{CONTACT, LAWN, PAVED};
 use crate::names::rows::finish::LOCKED;
 use crate::names::rows::{HOUSE_GROUP, PIECE_KINDS, family, house_source};
 use crate::primaries::view::keep::prism_keep_outs;
+
+pub mod wedge;
 
 /// The finish keys of `names` (`names::rows::finish`), for a node's `Inputs::finishes`.
 pub fn finish_keys(names: &[&str]) -> Result<Vec<FinishKey>, SiteError> {
@@ -181,11 +183,38 @@ impl Out {
             let top = Top {
                 rect: rect_tuple(r),
                 surface,
+                tri: None,
             };
             self.tops.push(top);
         }
         if c.base {
             self.bases.push(rect_tuple(r));
+        }
+        Ok(i)
+    }
+
+    /// A flat right wedge over the plan triangle `tri` (its right angle at `tri[0]`, [`wedge::flat_wedge`]), between the
+    /// course's heights: its part's index. Its top is the triangle; it closes nothing from below.
+    pub fn wedge(&mut self, tri: [Vec2; 3], c: &Course<'_>) -> Result<u32, SiteError> {
+        Self::check(c.family, c.finish, c.flags)?;
+        let w = wedge::flat_wedge(tri)?;
+        let model = self.model(c.family)?;
+        let i = self.writer.part(&PartSpec {
+            shape: Shape::Wedge,
+            centre: Vec3::new(w.centre.x, w.centre.y, (c.z0 + c.z1) / 2.0),
+            size: Vec3::new(c.z1 - c.z0, w.legs.0, w.legs.1),
+            angles: [w.yaw, wedge::FLAT_PITCH, 0.0],
+            finish: c.finish,
+            meta: c.meta,
+            flags: c.flags,
+            model,
+        })?;
+        if let Some(surface) = c.surface {
+            self.tops.push(Top {
+                rect: w.rect,
+                surface,
+                tri: Some(tri),
+            });
         }
         Ok(i)
     }
@@ -284,7 +313,10 @@ impl Out {
         let mut keep_outs = Vec::with_capacity(self.tops.len());
         for top in &self.tops {
             let [cx, cy, hu, hv, yaw] = top.rect;
-            let corners = Rect::new(Vec2::new(cx, cy), hu, hv, yaw).corners().to_vec();
+            let corners = match top.tri {
+                Some(t) => t.to_vec(),
+                None => Rect::new(Vec2::new(cx, cy), hu, hv, yaw).corners().to_vec(),
+            };
             let name = if top.surface == Surface::Lawn { LAWN } else { PAVED };
             keep_outs.extend(prism_keep_outs(&owner, name, &[corners], d, &contact)?);
         }

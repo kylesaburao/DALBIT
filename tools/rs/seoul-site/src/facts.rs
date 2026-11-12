@@ -328,10 +328,14 @@ impl Surface {
 /// A walkable or planted top a fill laid (`Out.surfaces`): what the checks and the pieces read.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Top {
-    /// The part's plan rect, `(cx, cy, hu, hv, yaw)` as the Python's rect tuple.
+    /// The part's plan rect, `(cx, cy, hu, hv, yaw)` as the Python's rect tuple (a flat wedge's: the rect its triangle
+    /// halves).
     pub rect: [f64; 5],
     /// Its kind.
     pub surface: Surface,
+    /// A flat wedge's plan triangle, the top it lays (`Out::wedge`); none for a box.
+    #[serde(default)]
+    pub tri: Option<[Vec2; 3]>,
 }
 
 /// What a fill or piece node exports besides its rows and keep-outs.

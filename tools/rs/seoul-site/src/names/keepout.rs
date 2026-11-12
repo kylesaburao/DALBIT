@@ -60,7 +60,7 @@ pub struct KeepOutRow {
 
 /// The drum's disc (`Site.drum`, s2's outline at grade).
 pub const DRUM: &str = "drum";
-/// A tower's footprint, as its convex parts (`Site.solid_parts`).
+/// A tower's footprint, as what stands at grade (`Footprint::parts`, convex).
 pub const FOUNDATION: &str = "foundation";
 /// A portal column's outline (`Site.columns`).
 pub const COLUMN: &str = "column";

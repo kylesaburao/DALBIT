@@ -15,10 +15,14 @@
 //!   grown the same. A part a page-rounded input moves by a lattice step is under `MOVE_TOL` and `SIZE_TOL`, so it is
 //!   not listed; one whose cut the rounding tips is (the ramp's north end). Causes are by place: a change whose part
 //!   meets a cause's box carries it, its shift unchecked.
+//! - **Stage B**: [`stage_b::TOWER_FOOTPRINTS`], one box per tower over its new and its old footprint grown by
+//!   `SETBACK` ([`Causes::footprints`], [`stage_b::footprint_boxes`]).
 //! - **Former ACCEPT regions**: one region group ([`FORMER_ACCEPT`]), its elements and boxes the caller's (empty by
 //!   default: the Site's Python has no `ACCEPT_*` give-ups).
 //! - The text report leads with the [`UNEXPLAINED`] count, the changes in no case and no region group, with each
 //!   element's counts of them (the CSV's rows with empty `region` and `cases` list every one), then plandiff's report.
+
+pub mod stage_b;
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -27,6 +31,7 @@ use geom::{Aabb3, Vec3};
 use plandiff::{Case, Change, Counts, Diff, Options, PlanDiffError, RegionGroup};
 use seoul_core::decode::DecodedSection;
 use seoul_core::diff_parts::part;
+use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::rows::Part;
 use seoul_core::rows::geometry::bounds;
 
@@ -90,6 +95,8 @@ pub struct Causes {
     pub joint: f64,
     /// Below's ramp opening (`site.opening.ramp`), when it is on the site.
     pub ramp: Option<PlanRect>,
+    /// Each tower's footprint box, new with old, ungrown ([`stage_b::footprint_boxes`]); none before Stage B.
+    pub footprints: Vec<(TowerKey, PlanRect)>,
     /// The former ACCEPT regions' elements ([`element_of`]'s names).
     pub former_elements: BTreeSet<String>,
     /// Their boxes.
@@ -105,9 +112,16 @@ impl Causes {
             label_built: LABEL_BUILT.to_owned(),
             joint,
             ramp,
+            footprints: Vec::new(),
             former_elements: BTreeSet::new(),
             former_boxes: Vec::new(),
         }
+    }
+
+    /// With the towers' footprint boxes (Stage B's case).
+    #[must_use]
+    pub fn with_footprints(self, footprints: Vec<(TowerKey, PlanRect)>) -> Self {
+        Self { footprints, ..self }
     }
 }
 
@@ -198,15 +212,22 @@ fn piece_part(p: &PieceRow) -> plandiff::Part {
 
 /// The built page `built` against the committed `page` (module doc).
 pub fn report(page: &DecodedSection, built: &DecodedSection, causes: &Causes) -> Result<SiteDiff, DiffError> {
+    let mut regions = vec![RegionGroup {
+        name: FORMER_ACCEPT.to_owned(),
+        elements: causes.former_elements.clone(),
+        boxes: causes.former_boxes.clone(),
+    }];
+    let all: Vec<Part> = page.rows.parts.iter().chain(&built.rows.parts).cloned().collect();
+    if !causes.footprints.is_empty() && !all.is_empty() {
+        let whole = bounds(&all).map_err(SiteError::from)?;
+        let z = (whole.min().z, whole.max().z);
+        regions.extend(stage_b::groups(page, built, D_FRAME + causes.joint, z)?);
+    }
     let options = Options {
         label_a: causes.label_page.clone(),
         label_b: causes.label_built.clone(),
         join: true,
-        regions: vec![RegionGroup {
-            name: FORMER_ACCEPT.to_owned(),
-            elements: causes.former_elements.clone(),
-            boxes: causes.former_boxes.clone(),
-        }],
+        regions,
         cases: cases(page, built, causes)?,
     };
     let diff = plandiff::diff(&parts_of(page)?, &parts_of(built)?, &options)?;
@@ -269,6 +290,15 @@ fn cases(page: &DecodedSection, built: &DecodedSection, causes: &Causes) -> Resu
             });
         }
     }
+    for (t, r) in &causes.footprints {
+        let [x0, y0, x1, y1] = stage_b::grown(*r);
+        let (lo, hi) = (whole.min(), whole.max());
+        out.push(Case {
+            name: stage_b::case_name(*t),
+            description: stage_b::TOWER_FOOTPRINTS_WHY.to_owned(),
+            aabb: Aabb3::new(Vec3::new(x0, y0, lo.z), Vec3::new(x1, y1, hi.z))?,
+        });
+    }
     if let Some([x0, _, x1, y1]) = causes.ramp {
         out.push(Case {
             name: RAMP_NORTH_END.to_owned(),
@@ -313,6 +343,12 @@ impl SiteDiff {
             }
         }
         out.extend(NOTES.iter().map(|n| format!("note: {n}")));
+        let groups = self.diff.options.regions.iter();
+        out.extend(
+            groups
+                .filter_map(|g| stage_b::note(&g.name))
+                .map(|n| format!("note: {n}")),
+        );
         let mut text = out.join("\n");
         text.push('\n');
         text.push_str(&self.diff.text());
