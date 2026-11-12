@@ -43,10 +43,23 @@ deck's speed; dancers keep time with the deck's tempo. The club edits are listed
   (the counted claim), MixBind and MixBound (client binding by LineVenue, then the music area), MixOnAir and MixOnAirRules,
   MixShowStands, the stadium hold and club seams; landed at 6248c01d4 (65 suites, gate ALL PASS).
 
-**Open items:**
-- The one two-client Play run at HANMADANG (ask the director first): a call-up and carry, a blend by each method with the
-  bass-swap switch, tempo at +8 and -8 with the show and dancers in time, a vote by stadium players only, the hand-back,
-  the NPCs returning to their rotation.
+**Play run at 6248c01d4 (MOONLIGHT, 2026-11-11; report scratchpad g4/playhan.md):** PASS presence, the call-up and carry
+to Set01's centre, the bass-swap switch (ShowAt on B's bar), +8% tempo (rig playhead within 1 ms, dancers x1.08), the carry
+back at LEAVE (immediate) and the rotation resuming at release (about 91 s later, when the held deck's track ends; the
+director accepts it). FAIL (a) the stand 2 and 3 NPCs never stepped back, (b) all four Set01 DjFront lights lit: fixed in
+g4-fix (see below).
+
+**Open items (deferred by the user, 2026-11-11: "defer future bugs to documented issues"):**
+- The rerun after the (a)/(b) fix: the step-back and return, the NPCs silent, stands 2 and 3 lit alone (ask the director).
+- Not yet verified live: the skip vote by stadium players only (no scripted second participant could reach the remotes;
+  a second Play client is needed); NPC silence (14 unresolved restaurant lines arrived, none attributed to the DJs).
+- A turn ended on the 4 s silence fill right after the crossfader went to 0 (the hall's fill rule; may want the stadium's
+  own judgement of "silence" from the show deck).
+- Early warning "RigStadium (hanmadang): no music player for zone Hanmadang; the rig rests dark" (streaming at start;
+  wording for a handed zone with no lit deck is also the house's).
+- g2's (sent): DjLine disc label overflow and overlap with the DjLinePanel header (hud_overlap, desktop and phone); MixPanel
+  DeckA.TrackRow long-title overflow; the Hotbar EdgeBox warning; MixDecks NudgeRelease refused at turn end; FrontJobs
+  "HallDj has no post stand"; Tempo requests need `at`.
 - g2's Lows: CROSSFADE set on the hall zone for one Work step before the counted claim marks it handed; REMOVE DJ reaches
   only the hall (to go venue-general through the registry).
 - ECLIPSE after HANMADANG (prep section 7 slice 4; items 146.3 and 146.4).
