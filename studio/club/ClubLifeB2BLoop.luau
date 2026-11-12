@@ -18,8 +18,11 @@
 --       -- While a player holds ECLIPSE's decks (ClubLifeDeck.step: the line's hand, or the EclipseDj chip) the rotation pauses and
 --       -- resumes from now, as it does for a guest set. An event starting during a line player's turn leaves it to them
 --       -- (item 146.3): the event's B2B DJs come in to B2B.Wait[1] and [2] and wait there, Hina at her spot beside the booth
---       -- (ClubLifeAside.spot), and the rotation takes them in once she is back on the deck after the release. A guest set
---       -- (ClubLifeGuest) during a held turn is not covered: it runs as it does without one.
+--       -- (ClubLifeAside.spot; her waiting spot side counts as free meanwhile, ClubLifeAside.heldSlots), and the rotation
+--       -- takes them in once she is back on the deck after the release. A guest set starting during a line player's turn
+--       -- does the same (item 192.2): its DJ comes in to a waiting spot and waits there, nothing cleared, and takes the deck
+--       -- from Hina once she is back on it (ClubLifeGuest, ClubLifeAside.guestWaits); in the event it benches the next B2B
+--       -- DJ due for its spot, as it does without a hold.
 --       -- A tick that errors is warned (once per error) and the next tick runs: the controller lives as long as the
 --       -- Script.
 --

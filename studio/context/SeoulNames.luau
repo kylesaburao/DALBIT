@@ -82,8 +82,8 @@ local CHUNK_SEPARATOR = "_"
 
 -- The part rows' names (docs/detail-notes/seoul/rows.md, SeoulRows), the same strings and numbers as seoul_rows.py's
 -- KEY_*, COLUMNS, SHAPE_*, FLAG_*, STREAM_*, FINISH_*, LIGHT_*, EMITTER_*, SIGN_*, ATTR_*, BOOL_* and NO_STRING
--- constants, and seoul-core's rows::names (tools/rs/seoul-core), which adds Stream.Nonatomic and AttrKind's CFrame and
--- Color3 (the Python pages never write them). Columns gives each encoded key's column positions in a row (1-based,
+-- constants, and seoul-core's rows::names (tools/rs/seoul-core), which adds Stream.Nonatomic, AttrKind's CFrame and
+-- Color3 and ModelTail (the Python pages never write them). Columns gives each encoded key's column positions in a row (1-based,
 -- COLUMNS' order): every cell is a number, a string cell an index into the table set's Strings (NoString for an empty
 -- optional one), a boolean 0 or 1.
 local Rows = table.freeze({
@@ -186,6 +186,10 @@ local Rows = table.freeze({
 		TabletPlaces = table.freeze({ part = 1, place = 2, key = 3, name = 4, tablet = 5 }),
 		TabletSeats = table.freeze({ list = 1, seat = 2, name = 3 }),
 	}),
+	-- a Models row's optional cells after Columns.Models (seoul-core's MODEL_COLUMN_LEVEL_OF_DETAIL and
+	-- MODEL_COLUMNS_WORLD_PIVOT): levelOfDetail (a Strings index, NoString for none), then the world pivot's
+	-- PivotLength cells {x, y, z, yaw, pitch, roll} from worldPivot, which a row holds only with levelOfDetail before it
+	ModelTail = table.freeze({ levelOfDetail = 11, worldPivot = 12 }),
 	Shape = table.freeze({ Box = "box", Wedge = "wedge", Cyl = "cyl", Ball = "ball" }),
 	-- a part's flag letters: decor (no collide, no touch), structural (Kit.structural), no shadow, a Seat
 	Flag = table.freeze({ Decor = "d", Structural = "s", NoShadow = "n", Seat = "S" }),

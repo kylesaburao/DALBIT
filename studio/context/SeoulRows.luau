@@ -36,6 +36,8 @@
 --     CFrame: the row's part is the tablet's anchor) and TabletSeats (Kit.tabletSeat into that place's seat Folder);
 --     Gates (kit.Walls.park(leaf model, hx, hy, openYaw), then kit.Walls.swing(leaf, hx, hy, Root.z + hz, width,
 --     openYaw, {cx, cy}, carrier part, sound)).
+--   Then each model whose row has a world pivot (SeoulRowsRead's worldPivot, the rows' composition) takes it as its
+--     WorldPivot, after every pass that places its parts, so the built GetPivot() is the row's.
 --   Last, each model with parent 0 goes into sectionModel.
 -- Yields: one task.wait() after every Root.chunk writes, counted across models and passes (a part, a model, a light,
 -- an attachment, a beam, an emitter, a sign, an interior, a tablet place or seat, a gate each count one; putting a top
@@ -124,6 +126,16 @@ local function buildModels(set: Set, kit: SeoulKit, plan: SeoulPlan, pace: Pacer
 		pace.tick()
 	end
 	return out
+end
+
+-- each model's WorldPivot where its row sets one
+local function placePivots(set: Set, models: { Model })
+	for i, row in set.models do
+		local pivot = row.worldPivot
+		if pivot ~= nil then
+			models[i].WorldPivot = pivot
+		end
+	end
 end
 
 local function newPart(row: PartRow): BasePart
@@ -406,6 +418,7 @@ function SeoulRows.build(sectionModel: Model, tables: unknown, plan: SeoulPlan, 
 	buildPartRows(set, kit, parts, pace)
 	buildFixtures(set, kit, parts, pace)
 	buildGates(set, kit, plan, models, parts, pace)
+	placePivots(set, models)
 	local under = partsUnderTops(set)
 	for i, row in set.models do
 		if row.parent == 0 then

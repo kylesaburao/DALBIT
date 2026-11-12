@@ -19,10 +19,11 @@ be fully detailed at the level of furniture and construction detail as the moonl
 - **Live:** nothing of mine. MOONLIGHT 397,491 parts; NEEDLE 18,941.
 - **The plan:** `docs/detail-notes/64/fitout/needle-sky/plan.md`, with `footprints.md` (153 footprints) and
   `plan.png`. Programme: arrival court, four avenues, bar lounge, tea house, gallery, winter garden, promenade.
-  Estimate 44,700 parts, budget asked 49,000; about 240 lights; about 476 Seats.
+  Estimate 44,800 parts, budget asked 49,000; about 240 lights; about 476 Seats.
 - **Judge loop** (item 33): five rounds, 12, 7, 6, 5 and 6 points (no blockers); all fixed or recorded in the plan's section 12; no judge returned "no issues", and round 5's fixes are unjudged.
-- **Waiting on:** the director's release; the user's word on the plan's section 8 departures and the budget; signs
-  (rows carry no SurfaceGui today); b6's shell size at this stop and its yes on the shell cladding.
+- **Waiting on:** the director's release; the user's word on the plan's section 8 departures and the budget; the sign
+  texts; b6's shell size at this stop. Agreed with b6: element ids `fitout.1.<zone>.<n>`, the shell cladding, signs
+  through its skeleton. b7 confirmed no conflict on this tier.
 
 ## Facts worth keeping
 
@@ -32,7 +33,7 @@ be fully detailed at the level of furniture and construction detail as the moonl
 - The lobby: plan x 2240.317 to 2263.817, y -215 to -185; the mouth opens east at x 2263.817.
 - Crate rules for game rows (b6): shapes Box, Wedge, Cyl, Ball; nothing thinner than 0.135; different finishes
   never coplanar (`Kit.Detail.COPLANAR_SET`); finishes `P:<entry>` or `K:SeoulTowers.<entry>`; lights through
-  `GameLight`; flags collide, seat, shadow; no SurfaceGui rows.
+  `GameLight`; flags collide, seat, shadow; signs through the skeleton's signs list.
 - The restaurant's parts per piece and density: the plan's section 4 and 5 (measured on the offline mock build).
 - The step-1 drawing script was a throwaway in the session scratchpad; the footprint table is the layout's record.
 

@@ -15,7 +15,8 @@ brief gives the place and the questions.
 - Read only. Prefer `search_game_tree`, `inspect_instance`, `script_read` and `script_grep`. Use `execute_luau`
   only for reads those can't do (counts, attribute values, a module's returned value), and the code must change
   nothing: no `Instance.new`, `Parent`, `Destroy`, `Set*`, property writes, `require` of anything that builds,
-  remote fires or `task.spawn`. If a question needs a write, stop and report.
+  remote fires, `task.spawn` or `_G`/`shared` keys (return the data instead; a reader once left `_G.GUST` and `_G.BLD`
+  in MOONLIGHT). If a question needs a write, stop and report.
 - Every call is short: no `task.wait` loops, and no walking the whole Workspace or district in one call (the
   Building has hundreds of thousands of parts). Narrow by path first, and chunk large counts.
 - Never change `HttpService.HttpEnabled` or load code over HTTP.

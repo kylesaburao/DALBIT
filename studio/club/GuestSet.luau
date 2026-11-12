@@ -46,7 +46,9 @@
 --                                           -- when it took the deck) and the last one's swap (B2B.swapAt: its mix
 --                                           -- done; nil when the track ends first) is at or before pos
 -- The set (the user's proposal 5, brief 23 answer 8): outside the event the guest walks on from the hand-over point
--- by the B2B DJs' route to a free waiting spot and takes the deck at once, Hina stepping to a waiting spot to hype;
+-- by the B2B DJs' route to a free waiting spot and takes the deck at once, Hina stepping to a waiting spot to hype,
+-- unless a player DJ holds the decks (brief 61 item 192.2): then the guest waits at its waiting spot until the
+-- release and Hina's return (ClubLifeAside.guestWaits, ClubLifeGuest.stepIn), and the DJ line stays paused meanwhile;
 -- in the event the booth's three spots are full, so the guest takes the place of the next B2B DJ due, who walks out
 -- for the set and back in after, and the B2B's rotation holds while the guest has the booth. The guest keeps the deck
 -- for its tracks (handBack), then hands it back (to Hina outside the event, to the next in the rotation in it) and

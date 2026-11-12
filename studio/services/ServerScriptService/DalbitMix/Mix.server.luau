@@ -29,8 +29,12 @@
 --     Kit.DjLine.MusicAreaAttribute, the DJ LINE disc's presence: the venue's id (a MixVenueNames.Id) while in a venue and off its
 --     decks (MixLineDisc.shown), nil otherwise; cleared when the script goes;
 --   each venue's closed feed (MixVenues.Entry.closed), filled here on the server's copy of the entries: ECLIPSE is closed while
---     the club event is on (the attribute Kit.ClubLife.Event.event on ServerStorage.<Kit.ClubLife.Event.folder>, which the
---     staff's event mode sets and ClubLife reads; no folder is no event); the hall and HANMADANG have none (open always);
+--     the club event is on or a guest set is on (MixClubFeed over ServerStorage.<Kit.ClubLife.Event.folder>'s attributes
+--     Kit.ClubLife.Event.event, which the staff's event mode sets and ClubLife reads, and DalbitClub's GuestSetFlag.Attr, which
+--     ClubLife sets; no folder or no attribute is open, and Hina missing closes nothing); GuestSetFlag is found by name once at
+--     start (ServerScriptService.<ClubNames.Inst.DalbitClub>), and while the club or the module is missing or fails to load
+--     (warned once) a guest set never closes the line and this script loads as ever; the hall and HANMADANG have none (open
+--     always);
 --   the tick: each venue's closed feed polled (MixVenue's poll: its line paused or resumed on a change), then its line clocks.
 -- The turn-end card's pay is MixLinePay's: Kit.Profile.Earn with the player's play multiplier (their Pass_ attributes and STAFF,
 -- Kit.Store and Kit.Atmosphere.Staff), as the profile credits it.
@@ -66,6 +70,7 @@ local MixVenueLine = require("../../ReplicatedStorage/DalbitMix/MixVenueLine")
 local MixVenueNames = require("../../ReplicatedStorage/DalbitMix/MixVenueNames")
 local MixVenues = require("../../ReplicatedStorage/DalbitMix/MixVenues")
 local RoomAt = require(ReplicatedStorage.DalbitSound.RoomAt)
+local MixClubFeed = require("./MixClubFeed")
 local MixDecksEnv = require("./MixDecksEnv")
 local MixLineAct = require("./MixLineAct")
 local MixLineArgs = require("./MixLineArgs")
@@ -78,6 +83,8 @@ local MixVenueShare = require("./MixVenueShare")
 type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
 type PlanT = typeof(require(ServerStorage.DalbitBuild.Plan))
 type ProfileApiT = typeof(require(ServerScriptService.DalbitProfile.ProfileApi))
+-- DalbitClub's guest set flag (a type only, never run: the module is found by name, below)
+type GuestSetFlagT = typeof(require(ServerScriptService.DalbitClub.GuestSetFlag))
 
 local MODULE = "DalbitMix.Mix: "
 local say = SayOnce.new(warn)
@@ -129,13 +136,45 @@ local function playerOf(id: number): Player?
 end
 
 local entries = MixVenues.enabled(MixVenues.build(Kit :: MixVenues.KitView))
--- each venue's closed feed, server only: ECLIPSE's reads the club event's attribute; a missing folder means ClubLife is not
--- running, so there is no event and the line stays open
+-- the guest set flag's attribute name, from DalbitClub's GuestSetFlag found by name once: nil (warned) while the club or the
+-- module is missing or fails to load, so the club never stops this script loading
+local GUEST_SET_FLAG = "GuestSetFlag" -- the module's name in ServerScriptService.DalbitClub: its one definition here
+local function guestFlagName(): string?
+	local ok, found = pcall(function(): string?
+		local ClubNames = require(ReplicatedStorage.DalbitClub.ClubNames)
+		local club = ServerScriptService:FindFirstChild(ClubNames.Inst.DalbitClub)
+		local module = if club ~= nil then club:FindFirstChild(GUEST_SET_FLAG) else nil
+		if module == nil then
+			return nil
+		end
+		return (require(module :: ModuleScript) :: GuestSetFlagT).Attr
+	end)
+	local name = if ok and type(found) == "string" then found else nil
+	if name == nil then
+		say(
+			"guestFlag",
+			MODULE
+				.. "DalbitClub's GuestSetFlag was not found ("
+				.. tostring(found)
+				.. "): a guest set never pauses ECLIPSE's line"
+		)
+	end
+	return name
+end
+
+-- each venue's closed feed, server only: ECLIPSE's reads the club event's and the guest set's attributes (MixClubFeed); a
+-- missing folder means ClubLife is not running, so there is neither and the line stays open
 local clubEvent = Kit.ClubLife.Event
+local clubFeed: MixClubFeed.Names = { event = clubEvent.event, guest = guestFlagName() }
 local closedFeeds: { [MixVenueNames.VenueId]: () -> boolean } = {
 	[MixVenueNames.Id.Eclipse] = function(): boolean
 		local clubState = ServerStorage:FindFirstChild(clubEvent.folder)
-		return clubState ~= nil and clubState:GetAttribute(clubEvent.event) == true
+		if clubState == nil then
+			return MixClubFeed.closed(nil, clubFeed)
+		end
+		return MixClubFeed.closed(function(name: string): unknown
+			return clubState:GetAttribute(name)
+		end, clubFeed)
 	end,
 }
 for _, entry in entries do

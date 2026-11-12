@@ -103,7 +103,7 @@ stretchers are drawn at 0.135 here.
 | Promenade slat canopy at 3,040, one per bay (58 x 20 over a hanji bay, 46 x 20 over a view bay, clear of each other at the corners), with a glow diffuser | `Raft.raft`, `slatCeiling` | 70 | 24 | 1,680 |
 | Garden pergolas: oak posts, beams and slats over the decks and lounge clusters | `Raft.raft` on posts | 40 | 8 | 320 |
 | Glass line: skirting shoe and a head trim (no light) per bay between piers; brass base and head lines on each pier's inside face; brass lean rail on posts | `Fitout.cove`, skirting, `Facade.balustradeRun` | 5 + 8 per bay, 4 per pier | 24 bays, 32 piers | 440 |
-| Shell cladding on the three blind faces of b6's shell: walnut slats to the door-head datum, skirting, crown (to agree with b6; its walls stay b6's) | the lift hall's wall slats, `Architecture` trims | 260 | 1 | 260 |
+| Shell cladding on the three blind outer faces of b6's shell: walnut slats to the door-head datum, skirting, crown, `COPLANAR_SET` off its walls, the mouth face and the lift wall's bay left clear (b6 agreed, 2026-11-12; its walls stay b6's) | the lift hall's wall slats, `Architecture` trims | 260 | 1 | 260 |
 | Island bar: counters, under-bars, back-bars with bottles | `Fitout.barCounter` 129, `underBar` 82, `backBar` 41 + 60 | 1,046 | 1 | 1,046 |
 | Tea counter | the same three | 312 | 1 | 312 |
 | Stool | `Furniture.stool` | 44 | 48 | 2,112 |
@@ -131,23 +131,22 @@ stretchers are drawn at 0.135 here.
 | Avenue rafts (12 x 24, at 24, glow diffuser) | `Raft.raft` at a third of its size | 40 | 16 | 640 |
 | Bar pendants, downlights, garden uplights, recessed floor glow strips along the avenues' and garden paths' edges (Neon only, no light, as the lift hall's slots) | the stair pendant 11, `Fitout.downlight` 5; uplight and strip have no restaurant constructor and are priced by me at 3 (housing, lens, trim) | | 12, 184, 24, 112 | 1,460 |
 | Rugs and vitrines in the court, moss in the garden | `Fitout.rug`, vitrine | | | 216 |
-| **Total** (signs excluded) | | | | **44,687** |
+| Signs: black plate in a brass frame with a washer light, the text a sign row (b6, 2026-11-12: the skeleton carries a signs list; seoul-core writes sign rows and the Luau reads them) | the lobby's `LobbySigns` | 6 | 24 | 144 |
+| **Total** | | | | **44,831** |
 
 Per zone: bar lounge about 10,000, tea house 9,100, gallery 8,700, winter garden 8,700, court 1,300, promenade
 3,800, avenues 1,000, floor and soffit beams 2,250. **Seats:** about 476 (bar 172, tea 88, gallery 48, garden 74,
 court 6, promenade 88), each a Seat row in its piece, one per 4 studs on a bench.
 
-**Signs** (the directory at the mouth, a name at each venue, wayfinding to the view and the lifts, about 24 plates):
-the rows can't carry a SurfaceGui today (b6: a seoul-core rows change plus the Luau reader). Proposed answer: the rows gain a
-sign row (seoul-core and the Luau reader, b5's and b6's work, needed by all six fit-out floors), and each sign is
-the restaurant's lobby sign: a black plate in a brass frame with a washer light (`Kit.Light.WordmarkWash`), 6 parts,
-144 in all, inside the budget's margin. Lettering built from parts is not proposed (Hangul at sign size would cost
-more parts than the furniture round it). No blank plate goes in before the answer. The lifts' own call panels and
+**Signs** (the directory at the mouth, a name at each venue, wayfinding to the views and the lifts, 24 plates):
+built as the restaurant's lobby signs, their text carried by sign rows through b6's skeleton. They follow the
+world-display spacing (one row, margin and padding from `Kit.Display`, nothing touching an edge, no middle dot).
+The lifts' own call panels and
 directory plates are built at runtime by `studio/lifts` and stay.
 
 ## 5. The part estimate and my share
 
-- **Estimate: 44,700 parts; I ask for a budget of 49,000** (the estimate plus about 10% for the signs, cut tiles
+- **Estimate: 44,800 parts; I ask for a budget of 49,000** (the estimate plus about 9% for cut tiles
   and pieces priced from a neighbour, for example `Fitout.loungeTable`, which the survey couldn't isolate).
 - **How:** bottom-up, units from the footprint table times the restaurant's measured parts per piece (section 4).
 - **Against the restaurant's density** (fit-out parts per 100 studs^2: UMBRA 65, bar lounge 65, east wing dining 78,
@@ -229,9 +228,9 @@ keeps its place and size; these are the additions that could be seen against it.
 
 - **b6:** I build inside its frame. Mine starts at the mouth line; the lobby, its floor, the shell and its walls are
   b6's. The shell's size and top are provisional (section 1); when b6's implementer reports, the court ring is
-  re-checked at 12 wide. The shell cladding (section 4) needs b6's yes or goes.
+  re-checked at 12 wide. The shell cladding (section 4) has b6's yes.
 - **Registration (b6's seam):** b6 lands the skeleton (one ElementKind `Fitout`, `src/game/fitout.rs`, one merge
-  point in `run/tower.rs`). I own only my package. Element ids `seoul.towers.facade.towers.Needle.fitout.<b>.<f>.<t>` in the crate's numeric form (`names/element.rs`): b = 2 (the SkyFloor stop's index, as its lobby is `lobby.2.0.0`), f = the zone's index in the order listed below (0 to 7), t = 0, or the face 0 to 7 (E, NE, N, NW, W, SW, S, SE) for the promenade; to confirm with b6's skeleton,
+  point in `run/tower.rs`). I own only my package. Element ids `seoul.towers.facade.towers.Needle.fitout.1.<zone>.<n>` (b6's scheme for all six packages, 2026-11-12: stop index 1 is SkyFloor; the zone's index 0 to 7 in the order listed below; n = 0, or the face 0 to 7 (E, NE, N, NW, W, SW, S, SE) for the promenade),
   models `Needle.SkyFloor.Fitout.<zone>`, zones: `floor`, `court`, `avenues`, `bar`, `tea`, `gallery`, `garden` and
   `promenade-<face>` (eight). No row joins an existing element, so every existing element keeps its hash.
 - **Shared pieces** (b6's message to me, 2026-11-12; not yet in its area file): b6 owns `src/game/fitout/pieces` (pure functions returning rows in a local frame, finishes
@@ -267,19 +266,19 @@ keeps its place and size; these are the additions that could be seen against it.
 ## 11. Open items for the director
 
 1. The user's word on section 8's departures 1 to 3, and on the budget (49,000, or the 29,000 alternative).
-2. Signs: whether the rows gain SurfaceGui text (b5's seoul-core and the Luau reader) so the floor can have its
-   directory and venue names.
+2. Signs: answered by b6 (the skeleton carries them); the sign texts come to the director before the build.
 3. The house finishes in section 7 showing in a tower (a look choice; brief 64 item 19 gives the towers palette 01).
    Proposed answer: the interior takes the house's finishes, as b6's lift lobby on this floor already does
    (`P:BlackStone`, `P:Walnut`, `P:Concrete`), since the user's measure is the restaurant floor; the tower table is
    used for the planting. The other answer would be `K:SeoulTowers.TowerOak`, `TowerConcrete` and `TowerSteel` in
    place of `P:Oak`, `P:Concrete` and `P:Stainless`.
-4. b6's shell size, its yes on the cladding, and the element indices.
+4. b6's shell size at this stop (the cladding and the element ids are agreed).
 5. The garden's 24 in-ground uplights: README section 9 names pendants, a few brass lamps and the seokdeung as
    visible fixtures, not uplights; the Sky Garden has them (`Kit.SkyArt.GardenLights`). Proposed answer: keep them,
    recessed flush in the beds, as the Sky Garden's; if not, the trees are lit from the pergolas alone (72 parts
    fewer). At step 2 I check whether the Sky Garden's dusk switch reaches lights of that kind here.
-6. b7's acknowledgement that this tier's glass will show a furnished interior (asked 2026-11-12).
+6. Answered: b7 confirmed (2026-11-12) that none of its rows come inside this tier's glass or assume it stays
+   empty.
 
 ## 12. Judge loop record (brief 64 item 33)
 
@@ -307,3 +306,5 @@ keeps its place and size; these are the additions that could be seen against it.
   gap check; b7's "no rooms" record cited and b7 asked; the uplights raised as open item 5; the light counts
   corrected (238). No judge returned "no issues" within the five rounds; nothing from round 5 is left unfixed, but
   its fixes have not been judged.
+- **After the loop** (unjudged): b6's answers folded in (element ids `fitout.1.<zone>.<n>`, the cladding agreed,
+  signs carried by the skeleton: 144 parts added to the table) and b7's confirmation recorded.
