@@ -1,10 +1,11 @@
 --!strict
--- The content-sized MOON tabs' shape as data (brief 61 S6; the Tabs board's STATS and EVENTS, PhoneStats and
--- PhoneEvents): groups of heading and facts side by side, each group as wide as its longest label, LabelValueGap and its
--- longest value, the groups ContentGroupGap apart (the divider centred in the gap). Pure Luau on plain values, no
--- Roblox API, so the offline tests (studio/player/tests/moon_content.luau) drive it; MoonContentView draws from it and
--- the engine's automatic sizes reproduce its widths and heights. Sizes are px at ReferenceHeight. `S` is Kit.MoonPanel's
--- spacing (LabelHeight, RowGap), `V` its content tokens (LabelValueGap, ContentGroupGap, HeaderMinWidth).
+-- The content-sized MOON tabs' shape as data (brief 61 S6 and item 189; the Tabs board's STATS and EVENTS, PhoneStats
+-- and PhoneEvents): STATS' groups (a title over fact rows, factWidth and factHeight, which MoonStatsTab stands in
+-- MoonTabFit's room) and a content tab's panel width. Pure Luau on plain values, no Roblox API, so the offline tests
+-- (studio/player/tests/moon_content.luau, moon_tab_fit.luau) drive it. Sizes are px at ReferenceHeight. `S` is
+-- Kit.MoonPanel's spacing (LabelHeight, RowGap), `V` its content tokens (LabelValueGap, ContentGroupGap,
+-- HeaderMinWidth). rowsHeight, groupHeight, contentHeight, columnWidth, groupWidth and contentWidth are a packed
+-- side-by-side shape's arithmetic (LabelHeight rows) that no tab draws; only its tests read them.
 --   MoonContentRules.groups(lines) -> { Group }   MoonRules.stats' lines as groups: each heading starts one
 --   MoonContentRules.rowsHeight(rows, S) -> number   `rows` rows LabelHeight tall, RowGap apart (0 for none)
 --   MoonContentRules.groupHeight(group, S) -> number   the heading's row over the facts' rows

@@ -1,7 +1,8 @@
 --!strict
 -- Offline tests for the content-sized MOON tabs' shape (brief 61 S6; the Tabs board's STATS and EVENTS): the pure module
--- studio/player/client/MoonContentRules.luau on Kit.MoonPanel's spacing and content tokens, against the boards' group
--- heights written by hand (a group of a heading and five facts, 136 px; four facts, 112 px), and GOALS' grid
+-- studio/player/client/MoonContentRules.luau on Kit.MoonPanel's spacing and content tokens, against a packed shape's
+-- group heights written by hand (LabelHeight rows: a heading and five facts, 136 px; four facts, 112 px; no tab draws
+-- that shape now), and GOALS' grid
 -- (studio/player/client/MoonGoalsGrid.luau; BC-MOON-3, the Tabs board's GOALS; its rows' heights and the groups' place in
 -- the panel are studio/player/tests/moon_tab_fit.luau's). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/moon_content.luau kit studio/npc/tests/kit.luau
