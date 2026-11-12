@@ -21,9 +21,13 @@ be fully detailed at the level of furniture and construction detail as the moonl
   `plan.png`. Programme: arrival court, four avenues, bar lounge, tea house, gallery, winter garden, promenade.
   Estimate 44,800 parts, budget asked 49,000; about 240 lights; about 476 Seats.
 - **Judge loop** (item 33): five rounds, 12, 7, 6, 5 and 6 points (no blockers); all fixed or recorded in the plan's section 12; no judge returned "no issues", and round 5's fixes are unjudged.
-- **Waiting on:** the director's release; the user's word on the plan's section 8 departures and the budget; the sign
-  texts; b6's shell size at this stop. Agreed with b6: element ids `fitout.1.<zone>.<n>`, the shell cladding, signs
-  through its skeleton. b7 confirmed no conflict on this tier.
+- **The user's answers** (brief 64 item 36): built as planned at 49,000; the three departures accepted; house
+  finishes allowed; uplights kept, recessed; signs when b6's and b5's text field lands (the 24 texts are the plan's
+  section 13). Build through Opus implementers in my package.
+- **Waiting on:** b6's `Fitout` skeleton and `src/game/fitout/pieces` on main (not there at be5931b03), b6's shell
+  size at this stop, and b6's reply on my piece list (the plan's section 9).
+- **Next:** when the skeleton lands, brief implementers per zone (layout data and its four checks first, then
+  floor, court, the four venues, promenade), each with the plan, the footprint table and b6's contract.
 
 ## Facts worth keeping
 
