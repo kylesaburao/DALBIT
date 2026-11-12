@@ -68,7 +68,6 @@ STUB_REACH = 40.0                                 # each stub envelope's length 
 STUB_IN = 0.9                                     # the edge springs stand this share of the opening's half angle out
 STUB_OUT = 3.5                                    # Proud: the edge springs this far out from the outline along dir
 RAY_EPS = 1e-12                                   # a ray this near parallel to a segment misses it
-BEAM_002 = "rigging.portal_collecting_beam.002"   # s3's id of SKY GATE's exposed beam (answer 142)
 COLUMN_003 = "rigging.portal_column.003"          # s3's id of the portal column SKY GATE's return lands on
 SKEW_DEG = 33.0                                   # degrees: a spring this far off the face's normal must not seat
 SQUARE_EPS = 1e-9                                 # two plan normals this near square (dot) are square
@@ -191,8 +190,8 @@ def ray_cross(o, deg, a, b):
 
 class Stub:
     """A stand-in for b1's seoul_roof on the design towers: every spring and edge point on face_band's (stepped)
-    outline, or on an exposed rig member's face where the ray from the root meets that first (answer 142: SKY GATE's
-    spine on beam 002, its point SHOE_DEPTH out from the face)."""
+    outline, or on an exposed rig member's face where the ray from the root meets that first at the spring's height
+    (answer 142: its point SHOE_DEPTH out from the face)."""
 
     def __init__(self, ctx):
         self.towers = {t["key"]: t for t in ST.tower_records(ctx, sources=DESIGN)}
@@ -322,12 +321,14 @@ def arrival_face(ctx, stub):
 
 def landing_spring(spring, face, skew_deg=0.0, at=0.5):
     """The spring moved onto the face: its point SHOE_DEPTH out from the face's point at fraction at between its ends,
-    its dir the face's outward normal turned skew_deg."""
+    its dir the face's outward normal turned skew_deg, at the highest its shoe (the section plus SHOE_MARGIN above)
+    stands within the face's heights: the column's top is the return's skin top (s3's portal_top)."""
     a, b, n = face[RS.MF_A], face[RS.MF_B], face[RS.MF_OUT]
+    z = face[RS.MF_Z1] - (spring[RS.SP_SECTION][1] / 2 + RS.SHOE_MARGIN)
     q = (a[0] + (b[0] - a[0]) * at, a[1] + (b[1] - a[1]) * at)
     r = math.radians(skew_deg)
     d = (n[0] * math.cos(r) - n[1] * math.sin(r), n[0] * math.sin(r) + n[1] * math.cos(r))
-    return dict(spring, **{RS.SP_POINT: (q[0] + n[0] * RS.SHOE_DEPTH, q[1] + n[1] * RS.SHOE_DEPTH, STUB_Z),
+    return dict(spring, **{RS.SP_POINT: (q[0] + n[0] * RS.SHOE_DEPTH, q[1] + n[1] * RS.SHOE_DEPTH, z),
                            RS.SP_DIR: d})
 
 
@@ -599,7 +600,7 @@ def check_shoes(ctx, stub):
                                         sp[RS.SP_SECTION][1] + 2 * RS.SHOE_MARGIN) and s[RS.ENV_ROLE] == RS.SHOE_ROLE
                 for s, sp in pairs)
     kit = sorted(k for k, t in stub.towers.items() if ST.is_kit(t))
-    report(len(springs) == 3 * len(RS.TOWER_KEYS) and [sp for _, sp in pairs] == want and want
+    report(len(springs) == 3 * len(RS.TOWER_KEYS) and [sp for _, sp in pairs] == want and (want or kit)
            and ids == want_ids and sized,
            f"shoes: {len(shoes)} for {len(springs)} springs (none on the stone of kit towers {kit}, "
            f"STONE_SHOE_DEPTH {RS.STONE_SHOE_DEPTH}), ids {ids[:1]}..{ids[-1:]}, each the section plus "
@@ -630,7 +631,7 @@ def check_seat(ctx, stub):
     shod = [t["key"] for t in towers if any(sp[RS.SP_TOWER] == t["key"] for _, sp in RS.shoe_pairs(ctx, stub))]
     bare = all(p[RS.P_FILLS] == [] and p[RS.P_RECESS] is None and p[RS.P_PLAN] is None for p in plans
                if ST.is_kit(p[RS.P_TOWER]))
-    report([p[RS.P_TOWER]["key"] for p in plans] == shod and shod and held and bare and sorted(windows) == own
+    report([p[RS.P_TOWER]["key"] for p in plans] == shod and (shod or kit) and held and bare and sorted(windows) == own
            and not set(own) & set(kit),
            f"seat plans: one per design tower with shoes {shod}, every own hole's facet in its window "
            f"({[[f[RS.P_WINDOW] for f in p[RS.P_FILLS]] for p in plans]}); kit towers {kit} with no facade fill, "
@@ -651,8 +652,8 @@ def check_seat(ctx, stub):
     shoe = RS.shoe_box(spine["SkyGate"])
     seat = RSC.seat_of(shoe, faces)
     on = None if seat is None else seat[RS.MF_ID]
-    report(on == BEAM_002, f"SkyGate: the spine's shoe seats on {on} (answer 142: on exposed beam 002's drum-facing "
-                           f"face)")
+    report(on is None, f"SkyGate: the spine's shoe seats on no rig member ({on}): exposed beam 002 stands under the "
+                       f"roof (s3's portal_top), so the spine reaches its seat on the tower")
     p = next((q for q in plans if q[RS.P_FILLS]), None)
     if p is None:
         report(bool(kit), f"{INFO} rule_hits: no seat window on kit towers {kit} (the run off the kit probes it)")
@@ -680,7 +681,7 @@ def check_archive_and_absent(ctx, stub):
     with contextlib.redirect_stdout(out):
         got = RS.add(ctx, rows, towers, roof=stub)
     shod = sorted({sp[RS.SP_TOWER] for _, sp in RS.shoe_pairs(ctx, stub)})   # a kit tower's stone takes no shoe
-    report(got == {} and rows.count() == 0 and shod and out.getvalue().count("NOTE") == len(shod),
+    report(got == {} and rows.count() == 0 and out.getvalue().count("NOTE") == len(shod),
            f"add builds nothing for an archive tower, with a NOTE for each the roof shoes {shod}")
     if RS.load_roof() is not None:
         report(True, f"{INFO} seoul_roof exists: the absent-roof path isn't run")

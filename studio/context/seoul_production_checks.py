@@ -290,8 +290,8 @@ CLEAR_ROLES = (rig.ENVELOPE_BEAM, rig.ENVELOPE_TRUSS)
 
 
 def _seated_on_exposed(ctx, boxes):
-    """The truss envelopes' ids whose spine's seat lies on an exposed beam's envelope (answer 142: SKY GATE's spine
-    ends on beam 002's drum-facing face), which stand in front of the stepped glass with it."""
+    """The truss envelopes' ids whose spine's seat lies on an exposed beam's envelope (answer 142), which stand in
+    front of the tower's face with it."""
     exposed = [SPN["box_polygon"](e) for e in boxes if e["Role"] == rig.ENVELOPE_BEAM and EXPOSED_KEY in e]
     out = set()
     for n, spine in enumerate(RT["spine_lines"](ctx), 1):

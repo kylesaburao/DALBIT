@@ -82,8 +82,8 @@ Peers (each read through its owner):
   exposed rig member (answers 117, 118, 137), with FB_EDGES_AT and the exposed members' FB_MEMBER_FACES, one call per
   tower over roof_band's heights (face_band reads s3's rig_envelopes itself)), the slot and the shoe depth (its
   SLOT_W, SHOE_DEPTH) and b3's shoes (seoul_towers_roof_seat.shoes(ctx), checks only); the seat module missing
-  raises ImportError; the trusses' lines, height and section and SKY GATE's beam 002 from the archive through ctx
-  (trusses, seat_beam), never
+  raises ImportError; the trusses' lines, height and section from the archive through ctx (trusses; their heights
+  by seoul_roof_dims' shell-free deck line, which s3's rig reads too), never
   through s3's rig functions or tables, as s3's rig reads roof_springs and spine_curves (seoul_production_spines);
   s3's rig_envelopes and Production tables only in checks; the fins' radius (seoul_stadium_dims.FIN_R1); the entry axis
   (seoul_stadium_dims.ARRIVAL's bearing).
@@ -150,7 +150,7 @@ ENVELOPES_MEMO = "roof_envelopes"   # seoul_memo.on_ctx's name for roof_envelope
 
 # --- the peers' names ------------------------------------------------------------------------------------------------
 PRODUCTION, RIG_ENVELOPES = "seoul_production", "rig_envelopes"
-RIG_MODULE = "seoul_production_rig"        # s3's rig values (its flange plates); never its functions
+RIG_MODULE = "seoul_production_rig"        # s3's rig values, read by the roof's checks; never its functions
 TOWER_VALUES = "seoul_towers_values"       # s4's TOWERS rows: (key, letter, nameKo, nameEn, ...)
 TOWER_KEY_COL, TOWER_NAME_COL = 0, 3
 ROOF_SEAT, SEAT_SLOT = "seoul_towers_roof_seat", "SLOT_W"
@@ -205,17 +205,9 @@ class Truss(NamedTuple):
     h: float
 
 
-class Beam(NamedTuple):
-    """A collecting beam from the archive: its plan centre, size (along, across, up) and plan yaw (degrees)."""
-    c: geom.Point3
-    s: geom.Point3
-    yaw: float
-
-
 class Inputs(NamedTuple):
     towers: list[Tower]          # in the shell's seat order (by spine bearing, CCW)
     trusses: list[Truss]         # one per tower in the same order
-    seat_beam: Beam              # SKY GATE's exposed beam 002, proud over its spine's seat (answer 12)
     shell: geom.Shell
     spine_section: list[tuple[float, float]]
     slot_w: float
@@ -340,24 +332,11 @@ def trusses(ctx: Any) -> list[Truss]:
         groups.setdefault(key, []).append((a, b, w, h))
     out = []
     for chords in groups.values():
-        z0 = min(min(a[2], b[2]) - h / 2 for a, b, _, h in chords)
-        z1 = max(max(a[2], b[2]) + h / 2 for a, b, _, h in chords)
+        z, h = dims.truss_band(chords)
         far = max((p for a, b, _, _ in chords for p in (a, b)), key=lambda p: math.hypot(p[0] - ctx.root.x,
                                                                                          p[1] - ctx.root.y))
-        out.append(Truss(_bearing(ctx, far), (z0 + z1) / 2, max(c[2] for c in chords), z1 - z0))
+        out.append(Truss(_bearing(ctx, far), z, max(c[2] for c in chords), h))
     return out
-
-
-def seat_beam(ctx: Any) -> Beam:
-    """The archive's beam standing over SKY GATE's spine seat (dims.SEAT_BEAM), as a box grown by s3's flange plates
-    (seoul_production_rig.FLANGE_OUT each side, FLANGE_T in height), the box rig_envelopes gives it."""
-    rig = _module(RIG_MODULE)
-    if rig is None:
-        raise ImportError("seoul_roof: %s is missing; its flange plates size SKY GATE's beam" % RIG_MODULE)
-    a, b, w, h = ctx.beam(ctx.objects[dims.SEAT_BEAM])
-    c = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2)
-    size = (math.dist(a[:2], b[:2]), w + 2 * rig.FLANGE_OUT, h + rig.FLANGE_T)
-    return Beam(c, size, math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])))
 
 
 def _truss_for(ctx: Any, all_trusses: list[Truss], tower: Tower) -> Truss:
@@ -529,8 +508,8 @@ def drum_top(ctx: Any) -> float:
 
 def lowered(top: float, design_s: float) -> float:
     """S at a point of the edge from its design S (answer 7): the edge's underside (S less dims.EDGE_H) rises over the
-    drum's top by dims.EDGE_RISE_SHARE of its design rise."""
-    return top + dims.EDGE_H + dims.EDGE_RISE_SHARE * (design_s - dims.EDGE_H - top)
+    drum's top by dims.EDGE_RISE_SHARE of its design rise (dims.lowered)."""
+    return dims.lowered(top, design_s)
 
 
 def heights(ctx: Any) -> tuple[float, float]:
@@ -608,7 +587,7 @@ def spine_spring(ctx: Any, tower: Tower, truss: Truss, section: tuple[float, flo
 
 def spine_section(truss: Truss) -> tuple[float, float]:
     """A spine's (w, h): the truss's chords' width and depth, clad in oak each side."""
-    return truss.w + 2 * dims.SPINE_CLAD, truss.h + 2 * dims.SPINE_CLAD
+    return truss.w + 2 * dims.SPINE_CLAD, dims.spine_depth(truss.h)
 
 
 def roof_band(ctx: Any, all_trusses: Sequence[Truss]) -> tuple[float, float]:
@@ -637,7 +616,7 @@ def inputs(ctx: Any, log: Optional[Log] = None) -> Inputs:
 
 
 def _build_inputs(ctx: Any, log: Log) -> Inputs:
-    slot, all_trusses, beam = slot_w(), trusses(ctx), seat_beam(ctx)
+    slot, all_trusses = slot_w(), trusses(ctx)
     seats = []
     for t in towers(ctx, roof_band(ctx, all_trusses), log):
         truss = _truss_for(ctx, all_trusses, t)
@@ -651,7 +630,7 @@ def _build_inputs(ctx: Any, log: Log) -> Inputs:
         seats.append((t, truss, w_h, seat, spring))
     seats.sort(key=lambda s: geom.wrap(s[3].spine_angle))
     shell_ = geom.Shell((ctx.root.x, ctx.root.y), [s[3] for s in seats], _params(ctx))
-    return Inputs([s[0] for s in seats], [s[1] for s in seats], beam, shell_, [s[2] for s in seats], slot,
+    return Inputs([s[0] for s in seats], [s[1] for s in seats], shell_, [s[2] for s in seats], slot,
                   [s[4] for s in seats])
 
 
@@ -830,7 +809,8 @@ def spine_curves_of(ins: Inputs, n: int = SPINE_SAMPLES) -> list[dict[str, Any]]
     differ (a spring set back off the tower edge's line, seat_on_face), and kept under S (_under_s); cut (_cut_end,
     its spring then the cut) where it leaves a kit tower's fin (seoul_roof_fin_holes' blocked rule, COPLANAR_SET off
     the stone: NEEDLE's) or first comes within dims.FIXTURE_CLEAR (the spines' rig clearance) of an exposed rig
-    member of its tower (SKY GATE's beam 002)."""
+    member of its tower standing in the roof's band (SKY GATE's column 003; its beam 002 stands under the roof, s3's
+    portal_top)."""
     out = []
     holes = fin_holes.of(ins.shell, dims.TOWER_SAMPLES)
     for i in range(len(ins.towers)):
@@ -853,7 +833,7 @@ def spine_curves(ctx: Any, n: int = SPINE_SAMPLES) -> list[dict[str, Any]]:
 
 
 def _deepest(spine_sections: Sequence[tuple[float, float]]) -> float:
-    return max([h for _, h in spine_sections] + [dims.EDGE_H + dims.EDGE_LIGHT_T, dims.TOWER_EDGE_H, dims.RIB_H])
+    return dims.deepest([h for _, h in spine_sections])
 
 
 def depth_max(ins: Inputs) -> float:

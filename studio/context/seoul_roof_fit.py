@@ -33,9 +33,8 @@ API
                     dropped beams (dims.DROPPED_RIG, an INFO line while they are there), and every show fixture, at
                     least dims.FIXTURE_CLEAR under the underside;
                     an exposed member (s3's Exposed field, at a tower's face beside the seats) at least dims.BEAM_GAP;
-                    a member its tower houses (housed_ids) left out: a housed column stands in the stone, and the roof
-                    runs under a housed beam to the stone (the director's call A) with its top (S plus skin_up) that
-                    clearance under the beam's underside
+                    a column its tower houses (housed_ids) left out: it stands in the stone. A collecting beam framing
+                    into a housed column stands under the roof (s3's portal_top) and is measured as any member
           seats     each spring's end box and shoe (seoul_towers_roof_seat.shoes(ctx)) at least
                     dims.BEAM_GAP from every rig envelope but the trusses and the dropped beams (beam 002 included);
                     a member-landing spring's shoe sits on its member's envelope (answer 142: the one holding the
@@ -126,7 +125,7 @@ def _heights(ctx: Any, ins: Any, springs: list[dict[str, Any]]) -> list[Check]:
 
 
 def _under_beam(r: dict[str, Any]) -> bool:
-    """Whether a spring is SKY GATE's spine's, under exposed beam 002 (dims.SEAT_BEAM_TOWER)."""
+    """Whether a spring is SKY GATE's spine's (dims.SEAT_BEAM_TOWER), the seat the soffit line reads."""
     return r[K_TOWER] == dims.SEAT_BEAM_TOWER and r[K_ROLE] == ROLE_SPINE
 
 
@@ -419,17 +418,14 @@ def housed_ids(ctx: Any, envelopes: Sequence[dict[str, Any]]) -> frozenset:
 def _rig_clear(ctx: Any, tables: dict[str, Any], ins: Any, depth: float, envelopes: list[dict[str, Any]]
                ) -> list[Check]:
     s, role, housed = ins.shell, _truss_role(), housed_ids(ctx, envelopes)
-    worst_env, worst_fx, worst_in = (math.inf, 0.0, 0.0, ""), (math.inf, ""), (math.inf, 0.0, 0.0, "")
+    worst_env, worst_fx = (math.inf, 0.0, 0.0, ""), (math.inf, "")
     for e in _kept(envelopes):
         if e[E_ROLE] == role or not s.inside(e[E_C][0], e[E_C][1]):
             continue
+        if e[E_ID] in housed and e[E_ROLE] != _beam_role():   # a housed column stands in its tower's stone
+            continue
         pts = _box_corners(e[E_C], e[E_S], e[E_YAW]) + [(e[E_C][0], e[E_C][1])]
         need = _rig_need(e)
-        if e[E_ID] in housed:   # a housed column stands in its tower's stone; the roof runs under a housed beam,
-            if e[E_ROLE] == _beam_role():   # its top that clearance under the beam's underside
-                under = e[E_C][2] - e[E_S][2] / 2 - max(s.height(*p) + dims.skin_up() for p in pts)
-                worst_in = min(worst_in, (under - need, under, need, e[E_ID]))
-            continue
         clear = _under(s, pts, e[E_C][2] + e[E_S][2] / 2, depth)
         worst_env = min(worst_env, (clear - need, clear, need, e[E_ID]))
     for f in tables.get(PRODUCTION, {}).get(FIXTURES, []):
@@ -445,10 +441,7 @@ def _rig_clear(ctx: Any, tables: dict[str, Any], ins: Any, depth: float, envelop
     else:
         rig = (worst_env[0] >= 0.0, "roof over the rig: least %.1f studs over %s (at least %g)"
                % (worst_env[1], worst_env[3], worst_env[2]))
-    under = [] if worst_in[3] == "" else [
-        (worst_in[0] >= 0.0, "roof under the rig its towers house (housed_ids): its top least %.1f studs under %s's "
-         "underside (at least %g)" % (worst_in[1], worst_in[3], worst_in[2]))]
-    return [rig] + under + [
+    return [rig] + [
             (worst_fx[0] >= dims.FIXTURE_CLEAR, "roof over the show's fixtures: least %.1f studs over %s (at least %g)"
              % (worst_fx[0], worst_fx[1], dims.FIXTURE_CLEAR))]
 
