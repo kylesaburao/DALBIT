@@ -195,3 +195,5 @@
 {"id":"g2:241","writer":"g2","seq":241,"t":"2026-11-12T05:50:08.133Z","task":"g2:fontmetrics","kind":"start","owner":"g2","title":"brief 61 item 186.2: HudFontMetrics","cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/fontmetrics","branch":"g2-fontmetrics","host_pid":69344}
 {"id":"g2:242","writer":"g2","seq":242,"t":"2026-11-12T05:50:13.247Z","task":"g2:groups","kind":"done","result":"pass","sha":"172644f86"}
 {"id":"g2:243","writer":"g2","seq":243,"t":"2026-11-12T05:51:32.908Z","task":"g2:railhide","kind":"start","owner":"g2","title":"item 186.1: one phone rail rule","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":82705}
+{"id":"g2:244","writer":"g2","seq":244,"t":"2026-11-12T05:53:47.641Z","task":"g2:containers","kind":"done","result":"pass","sha":"15c5946b2"}
+{"id":"g2:245","writer":"g2","seq":245,"t":"2026-11-12T05:54:13.252Z","task":"g2:fontmetrics","kind":"done","result":"pass","sha":"610ddb6bf"}
