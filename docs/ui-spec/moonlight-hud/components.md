@@ -436,7 +436,8 @@ wide as its pills.
 
 ### ListRow
 
-One row of a list. A list holds three kinds of row (`HudListRules.kind`): pick, action and fact.
+One row of a list. A list holds three kinds of row (`HudListRules.kind`): pick, action and fact, and the pick row has a
+two-line Queue variant.
 
 ```luau
 export type ListRowSpec = {
@@ -473,6 +474,10 @@ title sits over it in a TITLE row: `ListLineHeight` (24) tall, its words TITLE (
 - **Fact (STATS, EVENTS):** never pressed and never tinted. It is `ValueRowHeight` (20) tall, so with `RowGap` the rows
   stand on a 28 px pitch. A META label (Rest) fills the row and is cut short at the end; its number is VALUE (14, Full)
   at the right edge, `RowGap` after the label. It has no inset of its own because it has no pill.
+- **Queue (the moments queue in the item pane; Shop, PhoneItem; item 191.5):** a two-line variant of the pick row,
+  `ButtonHeight` tall like it. Its position (NOW, NEXT, 3) is a Tag at the left. Beside the Tag, the moment's name is
+  VALUE (14) and the player is META (12) under it, the player's name in its own case (item 191.4). A one-line row can't
+  hold both facts: the worst case is 332 px against the pane's 244.
 
 ## 5. Containers
 
