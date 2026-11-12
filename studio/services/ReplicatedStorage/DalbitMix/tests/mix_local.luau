@@ -392,27 +392,36 @@ local function served(l: MixLocal.Local, pub: MixState.MixState, now: number): M
 	return out
 end
 
+-- the server's echo of DJ's presses up to seq, with parked, at a state revision the client has already seen (REV)
+local REV = 7
+local function echoed(l: MixLocal.Local, seq: number, parked: number): boolean
+	return MixLocal.echo(l, { seq = seq, rev = REV, parked = parked }, REV)
+end
+
 test(
 	"an echo at or past a press drops it and the merge is the published state; one below a later press keeps it",
 	function()
 		local l, pub = MixLocal.new(), published()
 		pressed(l, Rules.press(Verb.Pause, Deck.A, AT), pub, AT)
 		pressed(l, Rules.press(Verb.Play, Deck.B, AT + GAP), pub, AT + GAP)
-		expect(MixLocal.echo(l, 1, Encoding.NoSeq), "the echo dropped nothing")
+		expect(echoed(l, 1, Encoding.NoSeq), "the echo dropped nothing")
 		expect(MixLocal.pending(l) == 1 and merged(l, pub, AT + GAP).decks[Deck.B].playing, "the later press went")
 		expect(
-			MixLocal.echo(l, 2, Encoding.NoSeq) and sameState(merged(l, pub, AT + GAP), pub),
+			echoed(l, 2, Encoding.NoSeq) and sameState(merged(l, pub, AT + GAP), pub),
 			"the settled merge isn't published"
 		)
 	end
 )
 
-test("a refused press (an echo with no state change) rolls back to the published state", function()
-	local l, pub = MixLocal.new(), published()
-	pressed(l, Rules.press(Verb.Pause, Deck.A, AT), pub, AT)
-	MixLocal.echo(l, 1, Encoding.NoSeq)
-	expect(merged(l, pub, AT).decks[Deck.A].playing, "a refused PAUSE stayed")
-end)
+test(
+	"a refused press (its echo at the revision already seen, no state change) rolls back to the published state at once",
+	function()
+		local l, pub = MixLocal.new(), published()
+		pressed(l, Rules.press(Verb.Pause, Deck.A, AT), pub, AT)
+		echoed(l, 1, Encoding.NoSeq)
+		expect(merged(l, pub, AT).decks[Deck.A].playing, "a refused PAUSE stayed")
+	end
+)
 
 test(
 	"a continuous value at or above Parked outlives an echo past it and goes when Parked passes; an unsent one never goes",
@@ -422,10 +431,10 @@ test(
 		MixLocal.stamp(l, MixNames.controlKey(Verb.Channel, Deck.A, Control.Low))
 		pressed(l, Rules.press(Verb.Play, Deck.B, AT), pub, AT)
 		MixLocal.set(l, Rules.channel(Deck.A, Control.Mid, 0), pub, CTX, AT)
-		MixLocal.echo(l, 2, 1)
+		echoed(l, 2, 1)
 		local m = merged(l, pub, AT)
 		expect(m.channels[Deck.A].low == 0 and MixLocal.pending(l) == 2, "the parked value went with the echo")
-		MixLocal.echo(l, 2, Encoding.NoSeq)
+		echoed(l, 2, Encoding.NoSeq)
 		expect(MixLocal.pending(l) == 1 and merged(l, pub, AT).channels[Deck.A].mid == 0, "the unsent value went")
 	end
 )
@@ -456,7 +465,7 @@ test(
 			pressed(l, Rules.press(verbs[2], id, AT + GAP), first, AT + GAP)
 			local both = served(l, first, AT + GAP)
 			expect(sameState(merged(l, both, AT + GAP), both), verbs[2] .. " flipped back over the state that holds it")
-			MixLocal.echo(l, 2, Encoding.NoSeq)
+			echoed(l, 2, Encoding.NoSeq)
 			expect(sameState(merged(l, both, AT + GAP), both), "the echo changed what the state already showed")
 		end
 	end
@@ -475,18 +484,25 @@ test("a press on a deck anchored ahead of it (the take's hand lead) shows at onc
 	expect(merged(l, after, AT).decks[Deck.A].playing, "a PLAY at the same instant did not act")
 end)
 
-test("Ack before state: a loop and PLAY settle to the server's state once it lands, never applied twice", function()
-	local verbs: { string } = { Verb.Loop4, Verb.Play }
-	for _, verb in verbs do
-		local l, pub = MixLocal.new(), published()
-		local id = if verb == Verb.Play then Deck.B else Deck.A
-		pressed(l, Rules.press(verb, id, AT), pub, AT)
-		local after = served(l, pub, AT)
-		MixLocal.echo(l, 1, Encoding.NoSeq)
-		expect(sameState(merged(l, pub, AT), pub), "the settled press stayed over the old state")
-		expect(sameState(merged(l, after, AT), after), verb .. " is not the server's once the state lands")
+test(
+	"Ack before state: PLAY, a loop and a jump stay over the old state until a state at the echo's rev lands, never applied twice",
+	function()
+		local verbs: { string } = { Verb.Play, Verb.Loop4, Verb.HotCueJump }
+		for _, verb in verbs do
+			local l, pub = MixLocal.new(), published()
+			local id = if verb == Verb.Play then Deck.B else Deck.A
+			pub.decks[Deck.A].hotCues[1] = POS_A / 2
+			pressed(l, Rules.pad(verb, id, 1, AT), pub, AT)
+			local shown = merged(l, pub, AT)
+			local after = served(l, pub, AT)
+			local early = { seq = 1, rev = REV + 1, parked = Encoding.NoSeq }
+			expect(not MixLocal.echo(l, early, REV), verb .. ": an echo ahead of its state dropped the press")
+			expect(sameState(merged(l, pub, AT), shown), verb .. " stopped showing before its state landed")
+			expect(MixLocal.echo(l, early, REV + 1), verb .. ": the state at the echo's rev did not settle it")
+			expect(sameState(merged(l, after, AT), after), verb .. " is not the server's once the state lands")
+		end
 	end
-end)
+)
 
 test(
 	"reset drops everything and a fresh Local numbers above an old Ack it has seen (an earlier session at this venue)",
@@ -498,7 +514,7 @@ test(
 		expect(MixLocal.pending(l) == 0 and sameState(merged(l, pub, AT), pub), "reset kept a press")
 		expect(pressed(l, Rules.press(Verb.Play, Deck.B, AT), pub, AT)[Field.Seq] == 2, "reset rewound the counter")
 		local fresh = MixLocal.new()
-		MixLocal.echo(fresh, 57, Encoding.NoSeq)
+		echoed(fresh, 57, Encoding.NoSeq)
 		expect(
 			pressed(fresh, Rules.press(Verb.Play, Deck.B, AT), pub, AT)[Field.Seq] == 58,
 			"numbered under the old Ack"

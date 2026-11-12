@@ -13,11 +13,14 @@
 --       and is held unsent under its MixNames.controlKey; a newer value of the same control replaces it
 --   MixLocal.stamp(l, key) -> Wire?           the throttled send: the control's unsent value under the next number, now kept as
 --       sent; nil when nothing of that control is unsent
---   MixLocal.echo(l, ack, parked) -> boolean  the server's echo (MixNames.Attr.ack and Attr.parked of this player): drops every
---       settled press and says whether any was dropped. A press numbered at or below ack is settled, except a continuous value
---       numbered at or above a parked number (not Encoding.NoSeq), which waits for parked to pass it; an unsent value never is.
---       The counter never falls behind ack, so a fresh Local under an old Ack (an earlier session at this venue) numbers above it:
---       the caller echoes once from the published state before the first press
+--   MixLocal.echo(l, echo, rev) -> boolean   the server's echo of this player (MixNames.Echo, read from Attr.ack) beside the
+--       published state's revision rev (Attr.Rev): drops every settled press and says whether any was dropped. Nothing settles
+--       while rev is behind echo.rev (the echo has replicated ahead of the state it belongs to: every press stays until that
+--       state is seen, and a later echo pass settles them). Then a press numbered at or below echo.seq is settled, except a
+--       continuous value numbered at or above echo.parked (not Encoding.NoSeq), which waits for parked to pass it; an unsent value
+--       never is. A refused press's echo carries the revision already published, so it settles, and rolls back, at once.
+--       The counter never falls behind echo.seq, so a fresh Local under an old echo (an earlier session at this venue) numbers
+--       above it: the caller echoes once from the published state before the first press
 --   MixLocal.merge(l, published, ctx, now) -> MixState   the published state with every kept press replayed in sequence order,
 --       then every unsent value, then each held nudge past DeckMath.nudgeEndsAt released at that time (the server's tick rule)
 --   MixLocal.flags(l, published) -> Flags     the published per-deck LoadAgainUntil and SyncRefusedAt with the kept presses' own
@@ -473,12 +476,15 @@ function MixLocal.stamp(l: Local, key: string): Wire?
 	return stamped(entry.wire, entry.seq)
 end
 
-function MixLocal.echo(l: Local, ack: number, parked: number): boolean
-	l.seq = math.max(l.seq, ack)
+function MixLocal.echo(l: Local, echo: MixNames.Echo, rev: number): boolean
+	l.seq = math.max(l.seq, echo.seq)
+	if rev < echo.rev then
+		return false
+	end
 	local kept: { Entry } = {}
 	for _, entry in l.kept do
-		local waits = entry.act == Act.Continuous and parked ~= Encoding.NoSeq and entry.seq >= parked
-		if entry.seq > ack or waits then
+		local waits = entry.act == Act.Continuous and echo.parked ~= Encoding.NoSeq and entry.seq >= echo.parked
+		if entry.seq > echo.seq or waits then
 			table.insert(kept, entry)
 		end
 	end

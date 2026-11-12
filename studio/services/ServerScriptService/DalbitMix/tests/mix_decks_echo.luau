@@ -1,9 +1,10 @@
 --!strict
 -- Offline test of the hall mixer server's press echo, per-control limit and show deck sample (DalbitMix/MixDecks.luau and
 -- MixDecksRequests, docs/detail-notes/61/dj-latency-audit.md "Local-first contract" sections 1 and 4) over a fake Env: every
--- exit of a request with a Seq publishes Ack_<userId> with what it changed, a parked continuous value sets Parked_<userId>
--- until the drain applies it, two controls moved at once both apply, an accepted press is sampled before the next tick, and a
--- player who leaves has both echo attributes unpublished. Each test names the failure it catches; every number is read from
+-- exit of a request with a Seq publishes the sender's echo (Ack_<userId>, MixNames.Echo) after what it changed, carrying the
+-- state's revision Attr.Rev, which rises only with a state change, a parked continuous value sets the echo's parked until the
+-- drain applies it, two controls moved at once both apply, an accepted press is sampled before the next tick, and a player who
+-- leaves has their echo unpublished. Each test names the failure it catches; every number is read from
 -- MixConfig. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitMix/tests/mix_decks_echo.luau
 -- It prints one line per test and the totals; it exits with an error when a test fails.
@@ -190,36 +191,57 @@ end
 local function playing(r: Rig): MixState.AttrValue?
 	return r.attrs[Attr.key(Deck.A, Attr.Deck.Playing)]
 end
--- the publish call made since `count` calls holds only the sender's echo keys
+-- the publish call made since `count` calls holds only the sender's echo, at the revision already published
 local function echoOnly(r: Rig, count: number, userId: number): boolean
 	if #r.published ~= count + 1 then
 		return false
 	end
 	for key in last(r) do
-		if key ~= Attr.ack(userId) and key ~= Attr.parked(userId) then
+		if key ~= Attr.ack(userId) then
 			return false
 		end
 	end
-	return true
+	local echo = MixNames.Echo.decode(r.attrs[Attr.ack(userId)])
+	return echo ~= nil and echo.rev == r.attrs[Attr.Rev]
+end
+-- a player's published echo (nil: none)
+local function echoOf(r: Rig, userId: number): MixNames.Echo?
+	return MixNames.Echo.decode(r.attrs[Attr.ack(userId)])
+end
+local function seqOf(r: Rig, userId: number): number?
+	local echo = echoOf(r, userId)
+	return if echo ~= nil then echo.seq else nil
+end
+local function parkedOf(r: Rig): number?
+	local echo = echoOf(r, DJ.UserId)
+	return if echo ~= nil then echo.parked else nil
 end
 
 test(
-	"an accepted press publishes its state and the sender's Ack in one publish call (an echo a frame apart would roll the DJ's press back)",
+	"an accepted press publishes its state, then the raised Rev and the sender's echo at it (an echo ahead of its state would roll the DJ's press back)",
 	function()
 		local r = rig()
 		hold(r)
+		local count, rev = #r.published, r.attrs[Attr.Rev] :: number
 		press(r, DJ, Verb.Pause, Deck.A, 1)
-		local changed = last(r)
-		expect(changed[Attr.key(Deck.A, Attr.Deck.Playing)] == false, "the pause was not in the call")
-		expect(changed[Attr.ack(DJ.UserId)] == 1, "the Ack was not in the same call")
-		expect(r.attrs[Attr.parked(DJ.UserId)] == Encoding.NoSeq, "Parked was not NoSeq with nothing parked")
+		expect(#r.published == count + 2, "the press was not two publish calls, the state then the echo")
+		local state, echo = r.published[count + 1], last(r)
+		expect(state[Attr.key(Deck.A, Attr.Deck.Playing)] == false, "the pause was not in the first call")
+		expect(state[Attr.Rev] == nil and state[Attr.ack(DJ.UserId)] == nil, "Rev or the echo went with the state")
+		expect(echo[Attr.Rev] == rev + 1, "Rev did not rise with the state it covers")
+		local read = MixNames.Echo.decode(echo[Attr.ack(DJ.UserId)])
+		expect(
+			read ~= nil and read.seq == 1 and read.rev == rev + 1,
+			"the echo does not name the press at its state's Rev"
+		)
+		expect(read ~= nil and read.parked == Encoding.NoSeq, "parked was not NoSeq with nothing parked")
 		press(r, DJ, Verb.Play, Deck.A, 2)
-		expect(last(r)[Attr.ack(DJ.UserId)] == 2 and playing(r) == true, "the next press's Ack did not follow it")
+		expect(seqOf(r, DJ.UserId) == 2 and playing(r) == true, "the next press's echo did not follow it")
 	end
 )
 
 test(
-	"each refusal in run publishes the sender's Ack alone (a refused press the client applied would never roll back)",
+	"each refusal in run publishes the sender's echo alone, at the Rev already published (a refused press the client applied would never roll back)",
 	function()
 		local r = rig()
 		decksOf(r):apply({ owners = { [Deck.A] = DJ, [Deck.B] = GUEST }, locked = {}, capLocked = {} })
@@ -233,7 +255,7 @@ test(
 		count = #r.published
 		press(r, DJ, Verb.Play, Deck.B, 6)
 		expect(echoOnly(r, count, DJ.UserId), "a press on an empty deck was not echoed alone")
-		expect(r.attrs[Attr.ack(DJ.UserId)] == 6, "the empty deck's Ack is not its seq")
+		expect(seqOf(r, DJ.UserId) == 6, "the empty deck's Ack is not its seq")
 		hold(r, { [DJ] = Lock.ReadOnly })
 		count = #r.published
 		press(r, DJ, Verb.Pause, Deck.A, 7)
@@ -275,7 +297,7 @@ test("a press on a deck locked for the next DJ is echoed alone (the outgoing DJ'
 	local count = #r.published
 	press(r, DJ, Verb.Play, Deck.B, 2)
 	expect(echoOnly(r, count, DJ.UserId), "the locked deck's press was not echoed alone")
-	expect(r.attrs[Attr.ack(DJ.UserId)] == 2, "the locked deck's Ack is not its seq")
+	expect(seqOf(r, DJ.UserId) == 2, "the locked deck's Ack is not its seq")
 end)
 
 test(
@@ -291,7 +313,7 @@ test(
 		local before, count = playing(r), #r.published
 		press(r, DJ, if before == true then Verb.Pause else Verb.Play, Deck.A, seq + 1)
 		expect(echoOnly(r, count, DJ.UserId), "the dropped press was not echoed alone")
-		expect(r.attrs[Attr.ack(DJ.UserId)] == seq + 1 and playing(r) == before, "the dropped press changed the deck")
+		expect(seqOf(r, DJ.UserId) == seq + 1 and playing(r) == before, "the dropped press changed the deck")
 	end
 )
 
@@ -303,7 +325,7 @@ test(
 		local count = #r.published
 		send(r, DJ, { [Field.Verb] = Verb.Play, [Field.Deck] = "C", [Field.Seq] = 5 })
 		expect(echoOnly(r, count, DJ.UserId), "a parse refusal was not echoed alone")
-		expect(r.attrs[Attr.ack(DJ.UserId)] == 5, "the parse refusal's Ack is not its seq")
+		expect(seqOf(r, DJ.UserId) == 5, "the parse refusal's Ack is not its seq")
 		count = #r.published
 		send(r, DJ, { [Field.Verb] = Verb.Play, [Field.Deck] = "C", [Field.Seq] = 0 })
 		expect(#r.published == count, "a request with no readable Seq was echoed")
@@ -322,26 +344,26 @@ test("a request with no Seq still applies and echoes nothing (a client that numb
 end)
 
 test(
-	"a parked value sets Parked to its seq, a newer value of its control replaces it, and the drain clears it without moving Ack (the client would drop a value still waiting)",
+	"a parked value sets the echo's parked to its seq, a newer value of its control replaces it, and the drain clears it without moving its seq (the client would drop a value still waiting)",
 	function()
 		local r = rig()
 		hold(r)
 		crossfader(r, 0.2, 1)
 		crossfader(r, 0.9, 2)
 		expect(r.attrs[Attr.Shared.Crossfader] == 0.2, "the second value inside the gap was applied")
-		expect(r.attrs[Attr.ack(DJ.UserId)] == 2 and r.attrs[Attr.parked(DJ.UserId)] == 2, "the parked value's echo")
+		expect(seqOf(r, DJ.UserId) == 2 and parkedOf(r) == 2, "the parked value's echo")
 		crossfader(r, 0.5, 3)
-		expect(r.attrs[Attr.parked(DJ.UserId)] == 3, "a newer value of the control did not replace the parked seq")
+		expect(parkedOf(r) == 3, "a newer value of the control did not replace the parked seq")
 		r.clock.now += 1 / MixConfig.Rate.ControlPerSecond + PAST
 		r.tick()
 		expect(r.attrs[Attr.Shared.Crossfader] == 0.5, "the drain did not apply the latest value")
-		expect(r.attrs[Attr.parked(DJ.UserId)] == Encoding.NoSeq, "the drain did not clear Parked")
-		expect(r.attrs[Attr.ack(DJ.UserId)] == 3, "the drain moved Ack")
+		expect(parkedOf(r) == Encoding.NoSeq, "the drain did not clear parked")
+		expect(seqOf(r, DJ.UserId) == 3, "the drain moved the echo's seq")
 	end
 )
 
 test(
-	"Parked is the lowest seq among the player's parked controls (a later control's echo would drop an earlier one)",
+	"the echo's parked is the lowest seq among the player's parked controls (a later control's echo would drop an earlier one)",
 	function()
 		local r = rig()
 		hold(r)
@@ -349,9 +371,9 @@ test(
 		channel(r, Control.Low, 0.3, 2)
 		crossfader(r, 0.9, 3)
 		channel(r, Control.Low, 0.4, 4)
-		expect(r.attrs[Attr.parked(DJ.UserId)] == 3, "Parked is not the lowest parked seq")
+		expect(parkedOf(r) == 3, "parked is not the lowest parked seq")
 		crossfader(r, 0.7, 5)
-		expect(r.attrs[Attr.parked(DJ.UserId)] == 4, "Parked did not move to the remaining lowest")
+		expect(parkedOf(r) == 4, "parked did not move to the remaining lowest")
 	end
 )
 
@@ -368,7 +390,7 @@ test(
 		expect(r.attrs[Attr.key(Deck.A, Control.Low)] == 0.25, "the second control waited for the drain")
 		expect(r.attrs[Attr.key(Deck.A, Control.Fader)] == 0.6, "the third control waited for the drain")
 		expect(r.attrs[Attr.key(Deck.A, Attr.Deck.Tempo)] == 0.02, "the tempo waited for the drain")
-		expect(r.attrs[Attr.parked(DJ.UserId)] == Encoding.NoSeq, "a control was parked")
+		expect(parkedOf(r) == Encoding.NoSeq, "a control was parked")
 	end
 )
 
@@ -387,23 +409,16 @@ test(
 	end
 )
 
-test(
-	"a player who leaves has their Ack and Parked unpublished (a stale echo would settle the next holder's presses)",
-	function()
-		local r = rig()
-		hold(r)
-		crossfader(r, 0.2, 1)
-		crossfader(r, 0.9, 2)
-		decksOf(r):forget(DJ)
-		expect(r.attrs[Attr.ack(DJ.UserId)] == nil and r.attrs[Attr.parked(DJ.UserId)] == nil, "the echo stayed")
-		expect(
-			table.find(r.unpublished, Attr.ack(DJ.UserId)) ~= nil
-				and table.find(r.unpublished, Attr.parked(DJ.UserId)) ~= nil,
-			"the echo keys were not unpublished"
-		)
-		expect(r.attrs[Attr.Shared.Crossfader] == 0.2, "forget unpublished the state")
-	end
-)
+test("a player who leaves has their echo unpublished (a stale echo would settle the next holder's presses)", function()
+	local r = rig()
+	hold(r)
+	crossfader(r, 0.2, 1)
+	crossfader(r, 0.9, 2)
+	decksOf(r):forget(DJ)
+	expect(r.attrs[Attr.ack(DJ.UserId)] == nil, "the echo stayed")
+	expect(table.find(r.unpublished, Attr.ack(DJ.UserId)) ~= nil, "the echo key was not unpublished")
+	expect(r.attrs[Attr.Shared.Crossfader] == 0.2, "forget unpublished the state")
+end)
 
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then

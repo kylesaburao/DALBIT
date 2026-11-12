@@ -1,7 +1,7 @@
 --!strict
--- MixPanelView: draws the hall player DJ panel from MixPanelLayout's result and keeps it on the published HallMix state
--- (brief 61 items 89 to 93 and 114 to 132; the boards in docs/detail-notes/61/dj-ui/). Roblox glue; the arithmetic is
--- MixPanelLayout and MixPanelInputRules, every look value Kit.Display's through HudLook and every text HudText's.
+-- MixPanelView: draws the hall player DJ panel from MixPanelLayout's result and keeps it on the DJ's merged state
+-- (MixEngine.state; brief 61 items 89 to 93 and 114 to 132; the boards in docs/detail-notes/61/dj-ui/). Roblox glue; the
+-- arithmetic is MixPanelLayout and MixPanelInputRules, every look value Kit.Display's through HudLook and every text HudText's.
 --   MixPanelView.display() -> Display          the layout's Kit.Display values (HudLook)
 --   MixPanelView.rowWidth(tone?, words) -> number   the width at scale 1 a text row of that tone needs for `words` (as
 --                                               shown) to show whole at any panel scale (MixPanelMake.RowText.width at
@@ -15,8 +15,8 @@
 --                                 row's role kept). Idempotent: a piece render() hid stays hidden, cells keep their state
 --     view.build(result)          view.layout of an open result with the panel kept hidden: every piece made and placed
 --                                 before the panel first opens, so the Panel frame has its real size when it first shows
---     view.render(state, now, extras)  puts the decoded state and the flags on the frames: knob and fader values (the DJ's
---                                 own held values first), hot cue pads lit, the PLAY and PHONES lit states, the deck name
+--     view.render(state, now, extras)  puts the merged state and the flags on the frames: knob and fader values, hot cue
+--                                 pads lit, the PLAY and PHONES lit states, the deck name
 --                                 rows (BPM, TEMPO, time, track title, air tag; each row's words fitted as in layout),
 --                                 LOAD AGAIN TO REPLACE while the flag's time is ahead, the SYNC flash, the header's SONG and TURN CAP (hidden without a cap), the rating word, each jog (MixPanelJog: its ring lit on air,
 --                                 MixPanelAir.onAir; unavailable on a deck another player holds). extras: Extras
@@ -24,7 +24,8 @@
 --     view.value(name)            the value shown on a knob or fader (0..1); before the state gives one, its default
 --                                 (MixPanelPieces.defaultValue)
 --     view.setValue(name, v)      a knob or fader's shown value (the DJ's drag)
---     view.holdPad(name, on, touch)  a hot cue pad pressed or let go (MixPanelInput): a held recall is tinted, and a touch
+--     view.holdPad(name, on, touch)  a hot cue pad or HYPE pressed or let go (MixPanelInput): a held recall and HYPE are
+--                                 tinted (MixPanelInk.button), and a touch
 --                                 long press that would clear runs the pad's clear line (MixPanelPads)
 --     view.setFocus(name?, side?) the gamepad focus outline (MixPanelFocus); on a jog, side (MixJogRules.Side) is the
 --                                 focused half's ring. Buttons are inked by MixPanelInk through HudChips.dress (a tab by
@@ -86,7 +87,6 @@ export type Extras = {
 	phonesOn: { [string]: boolean },
 	levels: { [string]: number }, -- each deck's level (MixWave's), empty while the waves are not mounted
 	loads: { [string]: string? }, -- each deck's MixNames.LoadStatus from MixEngine, by deck id
-	held: (name: string, published: number, now: number) -> number, -- the DJ's own value while it is held, else the published
 	deckWords: { [string]: string }?, -- each deck's name row (MixPanelAccess.deckWord: DECK B JOON), by deck id
 }
 export type View = {
@@ -570,8 +570,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		return nil
 	end
 
-	local function setPublished(name: string, published: number, now: number, extras: Extras)
-		local v = extras.held(name, published, now)
+	local function setPublished(name: string, v: number)
 		if values[name] ~= v then
 			values[name] = v
 			showValue(name)
@@ -701,18 +700,16 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			for _, part in MixPanelInputRules.listOf(MixPanelNames.ChannelPart) do
 				local v = channelValue(channel, part)
 				if v ~= nil then
-					setPublished(MixPanelNames.channel(id, part), v, now, extras)
+					setPublished(MixPanelNames.channel(id, part), v)
 				end
 			end
 			setCentred(MixPanelNames.deck(id, DeckPart.TempoFader), MixPanelInk.tempoCentred(state.decks[id].tempo))
 			setPublished(
 				MixPanelNames.deck(id, DeckPart.TempoFader),
-				MixPanelInputRules.faderFromTempo(state.decks[id].tempo),
-				now,
-				extras
+				MixPanelInputRules.faderFromTempo(state.decks[id].tempo)
 			)
 		end
-		setPublished(Element.Crossfader, state.crossfader, now, extras)
+		setPublished(Element.Crossfader, state.crossfader)
 		if extras.title ~= nil then
 			setText(Element.Title, extras.title)
 		end

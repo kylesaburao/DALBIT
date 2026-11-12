@@ -1,7 +1,8 @@
 --!strict
 -- MixPanelInputRules: the hall player DJ panel's input arithmetic, pure (values passed in, no Roblox API); requires
--- MixConfig, MixNames, MixPanelClientConfig and DeckMath. MixPanelInput (the glue) feeds it pointers, keys and clocks.
--- Every rate is MixConfig's (Input.KnobPixels, Keys, Press.LocalHoldSeconds, Rate.ControlHz, HotCue.ClearHoldSeconds).
+-- MixConfig, MixNames, MixPanelClientConfig, MixPanelNames, MixState and DeckMath. MixPanelInput (the glue) feeds it pointers,
+-- keys and clocks, and the deck states it reads are the DJ's merged state (MixEngine.state), so a second press inside one round
+-- trip sees the first. Every rate is MixConfig's (Input.KnobPixels, Keys, Rate.ControlHz, HotCue.ClearHoldSeconds).
 --   knobDrag(start, dy, fine)                        a knob's value after a drag of dy px down the screen (up turns it up)
 --   faderPointer(start, startPos, pos, from, length, flip, fine)  a fader's value: at the pointer, or a quarter-rate drag when fine
 --   tempoFromFader(v, fine), faderFromTempo(t)       the tempo fader (its top is -Tempo.Range, as a CDJ's) and the tempo fraction, on the step grid
@@ -17,9 +18,16 @@
 --   readoutBpm(beats, tempo, nudge)                  a deck's BPM shown: the track's own from its beats, as played
 --                                                    (DeckMath.effectiveBpm: nudge the deck's held nudge, bent by Nudge.Bend)
 --   Throttle: newThrottle(), put(t, key, value), take(t, now)   continuous controls, latest wins, at Rate.ControlHz
---   LocalHold: newHold(), hold(h, key, value, now), read(h, key, now, published)   the DJ's own value kept Press.LocalHoldSeconds
 --   Requests: press(verb, deck, at), pad(verb, deck, pad, at), tempo(deck, value, at), channel(deck, control, value),
 --             crossfader(value), load(deck, track, at), invite(guest), plain(verb)   MixState's shapes, keyed by MixNames.Field
+--   deckPress(part, deck, state, now) -> Request?   the request a deck button's press makes on that deck's state: PLAY or
+--                                                    PAUSE, CUE (or CueHold at the cue), SYNC, LOOP 4 or 8 (LoopExit while
+--                                                    looping), a fine tempo step of Tempo.TouchStep; nil for any other part
+--   padPress(deck, pad, state, clear, now) -> Request   a hot cue pad's press (padVerb on that deck's state)
+--   continuous(name, value, fine, now) -> (Request?, shown)   a knob's, fader's, the tempo fader's or the crossfader's new
+--                                                    value as its request and the value it shows (the tempo fader on the step
+--                                                    grid); nil for any other element
+--   keyOf(request) -> string                         a continuous request's MixNames.controlKey
 --   target(name)                                     what a layout element is: Target { kind (Kind.Deck, Pad, Channel, Shared), deck?, part, pad? }
 --   listOf(names)                                    the values of a name table, as a list
 --   Kind                                             the Target kinds
@@ -29,6 +37,7 @@ local MixConfig = require("./MixConfig")
 local MixNames = require("./MixNames")
 local MixPanelClientConfig = require("./MixPanelClientConfig")
 local MixPanelNames = require("./MixPanelNames")
+local MixState = require("./MixState")
 
 local Verb, Field = MixNames.Verb, MixNames.Field
 local FULL_TURN = 360
@@ -37,7 +46,6 @@ local SECONDS_PER_MINUTE = 60
 
 export type DoubleClick = { key: string, at: number }
 export type Throttle = { pending: { [string]: number }, order: { string }, last: number }
-export type Hold = { [string]: { value: number, at: number } }
 export type Request = { [string]: string | number }
 export type Sent = { key: string, value: number }
 
@@ -235,22 +243,6 @@ function MixPanelInputRules.take(t: Throttle, now: number): { Sent }
 	return out
 end
 
-function MixPanelInputRules.newHold(): Hold
-	return {}
-end
-
-function MixPanelInputRules.hold(h: Hold, key: string, value: number, now: number)
-	h[key] = { value = value, at = now }
-end
-
-function MixPanelInputRules.read(h: Hold, key: string, now: number, published: number): number
-	local held = h[key]
-	if held ~= nil and now - held.at < MixConfig.Press.LocalHoldSeconds then
-		return held.value
-	end
-	return published
-end
-
 function MixPanelInputRules.press(verb: string, deck: string, at: number): Request
 	return { [Field.Verb] = verb, [Field.Deck] = deck, [Field.At] = at }
 end
@@ -281,6 +273,66 @@ end
 
 function MixPanelInputRules.plain(verb: string): Request
 	return { [Field.Verb] = verb }
+end
+
+local DeckPart, Element = MixPanelNames.DeckPart, MixPanelNames.Element
+local STEP_UP, STEP_DOWN = 1, -1
+
+function MixPanelInputRules.deckPress(part: string, id: string, deck: MixState.DeckState, now: number): Request?
+	local Rules = MixPanelInputRules
+	if part == DeckPart.Play then
+		return Rules.press(Rules.playVerb(deck.playing), id, now)
+	elseif part == DeckPart.Cue then
+		return Rules.press(Rules.cueVerb(deck.playing, DeckMath.position(deck, now, nil), deck.cue), id, now)
+	elseif part == DeckPart.Sync then
+		return Rules.press(Verb.Sync, id, now)
+	elseif part == DeckPart.Loop4 or part == DeckPart.Loop8 then
+		local verb = if part == DeckPart.Loop4 then Verb.Loop4 else Verb.Loop8
+		return Rules.press(if deck.loop ~= nil then Verb.LoopExit else verb, id, now)
+	elseif part == DeckPart.TempoFineDown or part == DeckPart.TempoFineUp then
+		local direction = if part == DeckPart.TempoFineUp then STEP_UP else STEP_DOWN
+		return Rules.tempo(id, DeckMath.stepTempo(deck.tempo, direction, MixConfig.Tempo.TouchStep), now)
+	end
+	return nil
+end
+
+function MixPanelInputRules.padPress(
+	id: string,
+	pad: number,
+	deck: MixState.DeckState,
+	clear: boolean,
+	now: number
+): Request
+	local verb = MixPanelInputRules.padVerb(deck.hotCues[pad] ~= nil, deck.playing, clear)
+	return MixPanelInputRules.pad(verb, id, pad, now)
+end
+
+function MixPanelInputRules.continuous(name: string, value: number, fine: boolean, now: number): (Request?, number)
+	local target = targets[name]
+	if target == nil then
+		return nil, value
+	elseif target.part == Element.Crossfader then
+		return MixPanelInputRules.crossfader(value), value
+	elseif
+		target.kind == Kind.Channel
+		and target.deck ~= nil
+		and table.find(MixNames.Control.Ids, target.part) ~= nil
+	then
+		return MixPanelInputRules.channel(target.deck, target.part, value), value
+	elseif target.part == DeckPart.TempoFader and target.deck ~= nil then
+		local tempo = MixPanelInputRules.tempoFromFader(value, fine)
+		return MixPanelInputRules.tempo(target.deck, tempo, now), MixPanelInputRules.faderFromTempo(tempo)
+	end
+	return nil, value
+end
+
+function MixPanelInputRules.keyOf(request: Request): string
+	local deck, control = request[Field.Deck], request[Field.Control]
+	return MixNames.controlKey(
+		tostring(request[Field.Verb]),
+		if deck ~= nil then tostring(deck) else nil,
+		if control ~= nil then tostring(control) else nil
+	)
 end
 
 return table.freeze(MixPanelInputRules)

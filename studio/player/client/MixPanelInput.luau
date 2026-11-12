@@ -3,10 +3,13 @@
 -- "Loading and cueing", "Beatmatching", "Hot cues"): mouse and touch presses and drags on the frames MixPanelView makes, the
 -- keys of MixConfig.Keys and a pad's buttons through ContextActionService, and the gamepad's focus grid. Roblox glue over
 -- MixPanelInputRules (the arithmetic), MixPanelNames.focusGraph and MixJogRules (a jog's two halves are two focus stops on
--- a pad, A holding that half's nudge; brief 61 item 156, the States board's PAD FOCUS); it sends requests through
--- deps.send and keeps no state a caller needs.
+-- a pad, A holding that half's nudge; brief 61 item 156, the States board's PAD FOCUS); it hands every request to the DJ's
+-- local layer through deps (MixEngine's press, set and stamp, as the panel binds them) and keeps no state a caller needs.
+-- Every verb is chosen from deps.getState(), the merged state, so a second press inside one round trip sees the first.
 --   MixPanelInput.new(deps) -> Input
---     deps.view, deps.holds (MixPanelInputRules.Hold), deps.scope, deps.now() (the server time), deps.send(request),
+--     deps.view, deps.scope, deps.now() (the server time), deps.press(request) (a discrete press: applied at once and sent),
+--     deps.set(request) -> boolean (a continuous value applied at once; false: refused, nothing changes),
+--     deps.stamp(key) (the throttled send of that control's latest value, MixNames.controlKey),
 --     deps.getState(), deps.setHeadphone(deck, on, level), deps.available(name) (MixPanelAccess.available as the client binds
 --     it: a control it refuses takes no press, key, stick or focus; the client also refuses every one while the LEAVE
 --     confirm is up),
@@ -18,14 +21,14 @@
 --   input.destroy()
 -- Keys work only while no TextBox has focus and are bound above the house prompts (the emote wheel's page keys bind one
 -- above Roblox's High; these bind two) returning Sink. Continuous controls (knobs, faders, the crossfader, the tempo fader)
--- send at MixConfig.Rate.ControlHz, the latest value only, and the DJ's own value is held Press.LocalHoldSeconds. HEADPHONE
--- and HEADPHONE LEVEL never leave the client. LOAD opens the deck's track list (MixPanelLists); picking a row sends the Load.
+-- apply at once and send at MixConfig.Rate.ControlHz, the latest value only. HEADPHONE and HEADPHONE LEVEL never leave the
+-- client. HYPE, like a pad, shows pressed while it is held (view.holdPad). LOAD opens the deck's track list
+-- (MixPanelLists); picking a row sends the Load.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MixPanelInput. Mirror of studio/player/client/MixPanelInput.luau.
 local ContextActionService = game:GetService("ContextActionService")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
-local DeckMath = require("../DalbitMix/DeckMath")
 local MixConfig = require("../DalbitMix/MixConfig")
 local MixJogRules = require("../DalbitMix/MixJogRules")
 local MixNames = require("../DalbitMix/MixNames")
@@ -50,7 +53,6 @@ local TAB_OF = table.freeze({
 	[Element.TabMixer] = Tab.Mixer,
 	[Element.TabDeckB] = Tab.DeckB,
 })
-local STEP_UP, STEP_DOWN = 1, -1
 -- the deck control a key stands for, whose access it follows (the nudges are the jog's)
 local keyPart: { [string]: string } = {}
 keyPart[Verb.Cue] = DeckPart.Cue
@@ -73,10 +75,11 @@ export type PanelHooks = {
 }
 export type Deps = {
 	view: MixPanelView.View,
-	holds: MixPanelInputRules.Hold,
 	scope: Scope.Scope,
 	now: () -> number,
-	send: (MixPanelInputRules.Request) -> (),
+	press: (MixPanelInputRules.Request) -> (),
+	set: (MixPanelInputRules.Request) -> boolean,
+	stamp: (string) -> (),
 	getState: () -> MixState.MixState?,
 	setHeadphone: (string, boolean, number) -> (),
 	available: (string) -> boolean,
@@ -158,21 +161,16 @@ local function newInput(deps: Deps): Input
 		return state.decks[id]
 	end
 
-	local function sendNow(request: MixPanelInputRules.Request)
-		deps.send(request)
-	end
-
 	local function press(verb: string, id: string)
-		sendNow(Rules.press(verb, id, deps.now()))
+		deps.press(Rules.press(verb, id, deps.now()))
 	end
 
-	-- A control's new value: shown, held against replication, and queued for the server (continuous, latest wins).
+	-- A control's new value: applied at once through the DJ's local layer, shown, and queued for the server (latest wins).
 	local function apply(name: string, value: number, fine: boolean)
 		local target = Rules.target(name)
 		if target == nil then
 			return
 		end
-		local now = deps.now()
 		if target.part == Element.HeadphoneLevel then
 			level = value
 			view.setValue(name, value)
@@ -181,38 +179,18 @@ local function newInput(deps: Deps): Input
 			end
 			return
 		end
-		local shown, sent = value, value
-		if target.part == DeckPart.TempoFader then
-			sent = Rules.tempoFromFader(value, fine)
-			shown = Rules.faderFromTempo(sent)
+		local request, shown = Rules.continuous(name, value, fine, deps.now())
+		if request == nil or not deps.set(request) then
+			return
 		end
 		view.setValue(name, shown)
-		Rules.hold(deps.holds, name, shown, now)
-		Rules.put(throttle, name, sent)
+		Rules.put(throttle, Rules.keyOf(request), shown)
 		setDriver(true)
-	end
-
-	local function requestFor(name: string, value: number): MixPanelInputRules.Request?
-		local target = Rules.target(name)
-		if target == nil then
-			return nil
-		end
-		if target.part == Element.Crossfader then
-			return Rules.crossfader(value)
-		elseif target.kind == TargetKind.Channel and target.deck ~= nil then
-			return Rules.channel(target.deck, target.part, value)
-		elseif target.part == DeckPart.TempoFader and target.deck ~= nil then
-			return Rules.tempo(target.deck, value, deps.now())
-		end
-		return nil
 	end
 
 	local function flush(now: number)
 		for _, sent in Rules.take(throttle, now) do
-			local request = requestFor(sent.key, sent.value)
-			if request ~= nil then
-				sendNow(request)
-			end
+			deps.stamp(sent.key)
 		end
 	end
 
@@ -269,8 +247,7 @@ local function newInput(deps: Deps): Input
 		if id == nil or index == nil or deck == nil then
 			return
 		end
-		local verb = Rules.padVerb(deck.hotCues[index] ~= nil, deck.playing, clear)
-		sendNow(Rules.pad(verb, id, index, deps.now()))
+		deps.press(Rules.padPress(id, index, deck, clear, deps.now()))
 	end
 
 	local function beginDeckButton(target: MixPanelInputRules.Target)
@@ -280,25 +257,18 @@ local function newInput(deps: Deps): Input
 			return
 		end
 		lastDeck = id
-		local part = target.part
-		if part == DeckPart.Load then
+		if target.part == DeckPart.Load then
 			deps.panel.toggleList(id)
-		elseif part == DeckPart.Play then
-			press(Rules.playVerb(deck.playing), id)
-		elseif part == DeckPart.Cue then
-			local verb = Rules.cueVerb(deck.playing, DeckMath.position(deck, deps.now(), nil), deck.cue)
-			cueHeld[id] = verb == Verb.CueHold
-			press(verb, id)
-		elseif part == DeckPart.Sync then
-			press(Verb.Sync, id)
-		elseif part == DeckPart.Loop4 or part == DeckPart.Loop8 then
-			local verb = if part == DeckPart.Loop4 then Verb.Loop4 else Verb.Loop8
-			press(if deck.loop ~= nil then Verb.LoopExit else verb, id)
-		elseif part == DeckPart.TempoFineDown or part == DeckPart.TempoFineUp then
-			local direction = if part == DeckPart.TempoFineUp then STEP_UP else STEP_DOWN
-			local tempo = DeckMath.stepTempo(deck.tempo, direction, MixConfig.Tempo.TouchStep)
-			sendNow(Rules.tempo(id, tempo, deps.now()))
+			return
 		end
+		local request = Rules.deckPress(target.part, id, deck, deps.now())
+		if request == nil then
+			return
+		end
+		if target.part == DeckPart.Cue then
+			cueHeld[id] = request[MixNames.Field.Verb] == Verb.CueHold
+		end
+		deps.press(request)
 	end
 
 	local function endDeckButton(target: MixPanelInputRules.Target)
@@ -311,7 +281,7 @@ local function newInput(deps: Deps): Input
 
 	local function beginShared(name: string)
 		if name == Element.Hype then
-			sendNow(Rules.plain(Verb.Hype))
+			deps.press(Rules.plain(Verb.Hype))
 		elseif name == Element.More then
 			deps.panel.toggleMore()
 		elseif name == Element.MoreLeave then
@@ -335,6 +305,9 @@ local function newInput(deps: Deps): Input
 		if target.kind == TargetKind.Pad then
 			view.holdPad(name, true, false)
 			beginPad(target, clear)
+		elseif name == Element.Hype then
+			view.holdPad(name, true, false) -- HYPE shows pressed at once (brief 61 item 193.5); the cheer stays the server's
+			beginShared(name)
 		elseif target.kind == TargetKind.Deck then
 			beginDeckButton(target)
 		elseif target.kind == TargetKind.Channel and target.part == ChannelPart.Headphone and target.deck ~= nil then
@@ -348,7 +321,7 @@ local function newInput(deps: Deps): Input
 		local target = Rules.target(name)
 		if target ~= nil and target.kind == TargetKind.Deck then
 			endDeckButton(target)
-		elseif target ~= nil and target.kind == TargetKind.Pad then
+		elseif target ~= nil and (target.kind == TargetKind.Pad or name == Element.Hype) then
 			view.holdPad(name, false, false)
 		end
 	end
