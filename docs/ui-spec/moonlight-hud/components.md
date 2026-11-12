@@ -518,6 +518,7 @@ export type SlotPart = { kind: "Text", text: string } | { kind: "Value", text: s
 HudSlotPill.show(slot: Slot, spec: {
 	words: { SlotPart },        -- HEADING words, VALUE clocks, Amounts
 	actions: { ButtonSpec }?,   -- Emergency, Status: at most one, compact; Bar: up to two Row, keep first; Toast: none
+	confirm: { keep: ButtonSpec, commit: ButtonSpec }?,  -- Status only, in its action's place (item 178.8)
 	tag: string?,               -- Status: the goal message, a Tag RowGap off the pill
 	seconds: number?,           -- the slot clears itself when this runs out
 }) -> SlotPill
@@ -529,7 +530,10 @@ HudSlotPillRules.place(slot: Slot, screen: Screen, boxes: Boxes) -> Rect  -- pur
   THE DECKS), stays above an open EdgePanel and keeps clear of the jump button, the thumbstick and the rail.
 - **Status** (item 173.2): bottom left and quiet: ON SHIFT, the role, and a compact DANGER CLOCK OUT. On a touch
   phone it sits at the left edge just above the thumbstick area. Its Tag row (`RowGap + TagHeight`) is reserved
-  whether or not a goal shows, so a goal's arrival never moves the pill.
+  whether or not a goal shows, so a goal's arrival never moves the pill. Its one exception to "at most one action"
+  (item 178.8): CLOCK OUT confirms in place, so Status takes one action or one confirm pair: CLOCK OUT? with STAY
+  (SECONDARY, the keep, left, focused) and CLOCK OUT (DANGER) as two equal compact halves RowGap apart, in the same row
+  and place; B is STAY, and it reverts after 5 s.
 - **Toast:** `PillToastHeight` 36, with no ring and no action, and its glyph. It sits `ScreenMargin` under the top
   bar.
 - **Bar** (the hall strip at the top edge): `SlotBarHeight` 52, with up to two full Row Buttons, the keep one left
