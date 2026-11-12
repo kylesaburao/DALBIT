@@ -243,7 +243,7 @@ test("a line holder dropped out of the hall gets LEFT THE DJ LINE, and their mar
 	rig.line.tick()
 	eq(rig.seen.mine[2], nil, "the player still in view after the notice")
 	eq(markAt(rig, 2), droppedAt, "the mark went with the view")
-	rig.line.playerLeft(2)
+	rig.line.seatEnded(2, MixLineNames.SeatEnd.Left)
 	eq(markAt(rig, 2), nil, "a player who left the server keeps a mark")
 end)
 

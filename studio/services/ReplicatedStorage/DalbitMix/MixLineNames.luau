@@ -9,6 +9,10 @@
 --               songs counted; not Forfeit, so the server decides its pay)
 --   Refusal  -- the reason of a Refused event, or of a returned (false, reason)
 --   Reason   -- the reason of a Dropped, VoteFailed or Barred event
+--   SeatPhase -- a DJ seat's phase (MixLineSeat): Off (no seat), Seated (the shift book holds it), Ending (the line is closing it)
+--   SeatEnd  -- why a seat ends, MixLineRules.seatEnded's one input: Left (the player left the server), ShiftEnded (the shift book
+--               ended the shift outside the line: a clock-in elsewhere), Idle (the shift book's idle rule ended it), Removed (staff
+--               removal), OutOfArea (the player left the music area)
 --   Ordinal  -- the place suffixes (1ST, 2ND, 3RD, then TH) and the digits that pick them
 --   State    -- the line's published Configuration: Name (HallMixLine) and Parent (ReplicatedStorage)
 --   Strip    -- the attribute keys on that Configuration: what every listener in the hall sees (CanSkip, VoteText, VoteEndsAt,
@@ -35,6 +39,9 @@
 --   Role     -- the roster role the DJ line asks DeckHooks.may about: Dj (WorkNames.Role.Dj)
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLineNames. Tested through tests/mix_line_rules.luau and the server's tests/mix_line.luau.
 local WorkNames = require("../DalbitWork/WorkNames")
+
+export type SeatPhase = "Off" | "Seated" | "Ending"
+export type SeatEnd = "Left" | "ShiftEnded" | "Idle" | "Removed" | "OutOfArea"
 
 local Kind = table.freeze({
 	Joined = "Joined" :: "Joined",
@@ -95,6 +102,18 @@ local Reason = table.freeze({
 	Barred = "barred",
 	Ended = "turn ended",
 	TooFew = "not enough yes votes",
+})
+local SeatPhase = table.freeze({
+	Off = "Off" :: "Off",
+	Seated = "Seated" :: "Seated",
+	Ending = "Ending" :: "Ending",
+})
+local SeatEnd = table.freeze({
+	Left = "Left" :: "Left",
+	ShiftEnded = "ShiftEnded" :: "ShiftEnded",
+	Idle = "Idle" :: "Idle",
+	Removed = "Removed" :: "Removed",
+	OutOfArea = "OutOfArea" :: "OutOfArea",
 })
 local Ordinal = table.freeze({
 	Suffix = table.freeze({ [1] = "ST", [2] = "ND", [3] = "RD" }),
@@ -166,6 +185,8 @@ return table.freeze({
 	Outcome = Outcome,
 	Refusal = Refusal,
 	Reason = Reason,
+	SeatPhase = SeatPhase,
+	SeatEnd = SeatEnd,
 	Ordinal = Ordinal,
 	State = State,
 	Strip = Strip,

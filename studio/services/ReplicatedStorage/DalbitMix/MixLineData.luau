@@ -1,7 +1,8 @@
 --!strict
 -- MixLineData: the DJ line's state types and the small helpers every line module shares. Pure Luau, no Roblox API; requires
--- MixConfig and MixLineNames. The Line is a plain table the caller owns (new()); no module-level state.
--- Types: Event (kind plus the fields that kind sets), Entry, Invite, Turn, Vote, Line, Tally.
+-- MixConfig, MixLineNames and MixLineSpot (types). The Line is a plain table the caller owns (new()); no module-level state.
+-- Types: Event (kind plus the fields that kind sets), Entry, Invite, Turn, Vote, Seat (a DJ seat's record: MixLineSeat), Line,
+-- Tally.
 --   new()                      -- an empty Line
 --   emit(events, event)        -- appends an event
 --   refuse(events, id, reason) -- appends a Refused event with a MixLineNames.Refusal reason
@@ -14,6 +15,7 @@
 -- longestTrack, ServerScriptService/DalbitMix/tests/mix_line_cap.luau.
 local MixConfig = require("./MixConfig")
 local MixLineNames = require("./MixLineNames")
+local MixLineSpot = require("./MixLineSpot")
 
 local Turns = MixConfig.Turn
 local Kind = MixLineNames.Kind
@@ -36,7 +38,7 @@ export type Event = {
 	carryOn: boolean?, -- the turn ended on a rollover: the same DJ carries on in a new turn
 	rough: boolean?, -- the song counted was a house fill
 	blocked: boolean?,
-	gone: boolean?, -- a HostLeft's host left the server (MixLineRules.playerLeft)
+	gone: boolean?, -- a HostLeft's host left the server (MixLineRules.seatEnded, SeatEnd.Left)
 }
 export type Entry = { id: number, misses: number, calledAt: number?, outSince: number? }
 export type Invite = { guest: number, may: boolean, expiresAt: number }
@@ -63,6 +65,8 @@ export type Vote = {
 	needed: number,
 	endsAt: number,
 }
+-- a DJ seat: its phase (never Off: an Off seat has no record), where its player stands (nil until placed) and whether they earn
+export type Seat = { phase: MixLineNames.SeatPhase, slot: MixLineSpot.SideName?, earns: boolean }
 export type Line = {
 	entries: { [number]: Entry },
 	queue: { number },
@@ -70,6 +74,7 @@ export type Line = {
 	bars: { [number]: number },
 	turn: Turn?,
 	incoming: Turn?,
+	seats: { [number]: Seat }, -- the one record of who holds a DJ seat (MixLineSeat)
 	longestTrackSeconds: number?,
 }
 export type Tally = { yes: number, needed: number, voters: number, endsAt: number }
@@ -77,7 +82,16 @@ export type Tally = { yes: number, needed: number, voters: number, endsAt: numbe
 local MixLineData = {}
 
 function MixLineData.new(): Line
-	return { entries = {}, queue = {}, hall = {}, bars = {}, turn = nil, incoming = nil, longestTrackSeconds = nil }
+	return {
+		entries = {},
+		queue = {},
+		hall = {},
+		bars = {},
+		turn = nil,
+		incoming = nil,
+		seats = {},
+		longestTrackSeconds = nil,
+	}
 end
 
 function MixLineData.emit(events: { Event }, event: Event)

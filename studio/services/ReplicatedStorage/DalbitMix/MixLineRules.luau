@@ -3,12 +3,17 @@
 -- (docs/detail-notes/61/dj-workflow.md sections 1, 2 and 4, brief 61 items 77 to 93). Pure Luau, no Roblox API: time is passed in
 -- (seconds on one clock), nothing runs by itself, and every call returns the Events it caused, so the server only applies them.
 -- This is the facade over MixLineQueue (the line and call-up), MixLineTurn (the turn and handover), MixLineB2b, MixLineVote (the vote
--- and bars) and MixLinePresence (the hall); the names are MixLineNames'. Every number is MixConfig's, every screen word MixNames'.
--- The state is a Line table the caller owns (MixLineRules.new()); no module-level state.
--- Types: Line, Event (kind plus the fields that kind sets), Tally, Turn, Vote, Entry.
--- Names: Kind, Outcome, Refusal, Reason (MixLineNames; see there).
--- The line: new(), join(line, id, now), leaveLine(line, id, now), playerLeft(line, id, now) (leaving the server: drops at once, and
---   ends a DJ or guest turn; a B2B host's HostLeft carries gone), setInHall(line, id, inHall, now) (every player in the hall, line or not; a waiting entry out of the
+-- and bars), MixLinePresence (the hall) and MixLineSeat (a DJ's seat); the names are MixLineNames'. Every number is MixConfig's,
+-- every screen word MixNames'. The state is a Line table the caller owns (MixLineRules.new()); no module-level state.
+-- Types: Line, Event (kind plus the fields that kind sets), Tally, Turn, Vote, Entry, Seat, SeatPhase, SeatEnd.
+-- Names: Kind, Outcome, Refusal, Reason, SeatPhase, SeatEnd (MixLineNames; see there).
+-- The seat (MixLineSeat; the one record of who holds a DJ seat, at which slot, earning or not): seated(line, id, earns),
+--   placed(line, id, slot), closing(line, id) -> boolean, closed(line, id), seatOf(line, id) -> Seat, gone(why) -> boolean, and
+--   seatEnded(line, id, why, now) -> { Event }: the one input for every way a seat ends (why a MixLineNames.SeatEnd: the player
+--   left the server, the shift book ended the shift, idle, staff removal, out of the area). However the seat ends, the turn's
+--   outcome, the cards and the line's events are decided here once; a seat already Ending (the line is closing it) is left as
+--   it is, so the order two ends arrive in changes nothing.
+-- The line: new(), join(line, id, now), leaveLine(line, id, now), setInHall(line, id, inHall, now) (every player in the hall, line or not; a waiting entry out of the
 --   hall for MixConfig.Line.OutOfHallSeconds is dropped, a called-up one is not), tick(line, now), placeOf(line, id), placeText(line, id)
 --   (YOU ARE 3RD), stateOf(line, id) (a MixNames.LineState name, nil for a stranger), djOf(line), guestOf(line).
 -- The decks: takeDecks(line, id, now), untake(line, id, now) (a take the decks refused: back at the head of the line with the
@@ -26,6 +31,7 @@ local MixLineData = require("./MixLineData")
 local MixLineNames = require("./MixLineNames")
 local MixLinePresence = require("./MixLinePresence")
 local MixLineQueue = require("./MixLineQueue")
+local MixLineSeat = require("./MixLineSeat")
 local MixLineTurn = require("./MixLineTurn")
 local MixLineVote = require("./MixLineVote")
 
@@ -36,13 +42,24 @@ export type Turn = MixLineData.Turn
 export type Vote = MixLineData.Vote
 export type Line = MixLineData.Line
 export type Tally = MixLineData.Tally
+export type Seat = MixLineData.Seat
+export type SeatPhase = MixLineNames.SeatPhase
+export type SeatEnd = MixLineNames.SeatEnd
 
 local MixLineRules = {
 	Kind = MixLineNames.Kind,
 	Outcome = MixLineNames.Outcome,
 	Refusal = MixLineNames.Refusal,
 	Reason = MixLineNames.Reason,
+	SeatPhase = MixLineNames.SeatPhase,
+	SeatEnd = MixLineNames.SeatEnd,
 	new = MixLineData.new,
+	seated = MixLineSeat.seated,
+	placed = MixLineSeat.placed,
+	closing = MixLineSeat.closing,
+	closed = MixLineSeat.closed,
+	seatOf = MixLineSeat.seatOf,
+	gone = MixLineSeat.gone,
 	setLongestTrack = MixLineData.setLongestTrack,
 	capSeconds = MixLineData.capSeconds,
 	longestTrack = MixLineData.longestTrack,
@@ -87,21 +104,9 @@ function MixLineRules.leaveLine(line: Line, id: number, now: number): { Event }
 	return events
 end
 
-function MixLineRules.playerLeft(line: Line, id: number, now: number): { Event }
+function MixLineRules.seatEnded(line: Line, id: number, why: SeatEnd, now: number): { Event }
 	local events: { Event } = {}
-	line.hall[id] = nil
-	if line.entries[id] ~= nil then
-		MixLineQueue.leave(line, id, events)
-	end
-	local t, incoming = line.turn, line.incoming
-	if (t ~= nil and (t.dj == id or t.guest == id)) or (incoming ~= nil and incoming.dj == id) then
-		MixLineTurn.leaveDecks(line, id, now, events)
-		for _, event in events do
-			if event.kind == MixLineNames.Kind.HostLeft and event.id == id then
-				event.gone = true
-			end
-		end
-	end
+	MixLineSeat.ended(line, id, why, now, events)
 	MixLineTurn.advance(line, now, events)
 	return events
 end
