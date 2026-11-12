@@ -1147,3 +1147,6 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
      5. The moments queue rows (Shop, PhoneItem) keep item 176's approved two-line row, added to the components as a
         Queue row variant: the moment as VALUE, the player as META under it, the position (NOW, NEXT, 3) as a Tag. A
         one-line ListRow can't hold both facts (the worst case is 332 px against the pane's 244).
+     6. GOALS on phones below the 844 board width stacks one group per screen width (TONIGHT, THIS WEEK, then FIRST NIGHT,
+        NIGHTS OUT), the PhoneGoals board's own one-column stack, so the longest goal name ("SEE THE SKY GARDEN AT NIGHT")
+        fits at 667 x 375 and 640 x 360 with no cut.
