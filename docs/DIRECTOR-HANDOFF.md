@@ -38,12 +38,15 @@ b5r-64-doorsturn 8f46de1b6, building Stadium and Below for item 30's test; TestP
   36.1's density, asks whether to add enclosed rooms or a mezzanine: after the reset), gust-sky (move plan
   223534a98, area file 648ada385), needle-sky (89a8aa097), skygate-sky (7bd31aac6), b7 (03bf66ce0), tower-review.
 
-**After the reset:** new Opus builders of the same names from their area files, GUST first: gust-sky (the move, brief
+- gust-sky Opus ac489864a5da2d422 (the user: "Start step 1 now, offline"): brief 66 step 1, the building frame at today's
+  place, offline only; turn 1 waits for the reset and my release; cars stay homed at 151 (answer 12).
+
+**After the reset:** new Opus builders of the same names from their area files, GUST first: gust-sky (turn 1, brief
 66 accepted; confirm its section 8 owners; the Sky Garden brief needs an owner and comes first), gust-lobby, b7; then
 needle-lobby, needle-sky, skygate-lobby, skygate-sky. g2's recapture; g4's next.
 
 **For the user:** the hook diff (scratchpad/gatekey/hooks-wrappers.diff; "Not now"; gate-slot Part A held); the old
-DalbitDistrict_Pre5o folder in MOONLIGHT (optional removal); the move plan's lift home floor moving from 151 to G.
+DalbitDistrict_Pre5o folder in MOONLIGHT (optional removal).
 
 ## Pause (2026-11-12, about 00:40; the user: "start closing up")
 
