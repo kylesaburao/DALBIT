@@ -503,7 +503,7 @@ local function place()
 		gui.AbsoluteSize.Y,
 		s,
 		P,
-		if jump then jump.y else nil
+		if jump ~= nil then jump.y else nil
 	)
 	disc.root.Visible = slot ~= nil and not active
 	if slot ~= nil then

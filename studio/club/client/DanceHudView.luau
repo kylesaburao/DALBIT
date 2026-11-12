@@ -420,7 +420,7 @@ function DanceHudView.rescale(view: View, c: Config, player: Player)
 	}
 	local shown = EdgeSlot.shown(player, c.edgePresence)
 	local jump = EdgeBox.read(player, c.edgeJumpAttribute, view.gui.AbsolutePosition)
-	local px = EdgeSlot.place(c.edgeButtons, c.disc, shown, screenPx, s, spacing, if jump then jump.y else nil)
+	local px = EdgeSlot.place(c.edgeButtons, c.disc, shown, screenPx, s, spacing, if jump ~= nil then jump.y else nil)
 	local slot = if px ~= nil then EdgeSlot.inUnits(px, s) else nil -- the GUI's own units, under the UIScale
 	if slot == nil then
 		if not view.placeWarned then

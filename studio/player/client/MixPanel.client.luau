@@ -317,7 +317,7 @@ local function placeDisc()
 	local s = SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else SPACING.ReferenceHeight, SPACING)
 	local present = EdgeSlot.shown(player, D.EdgePresence)
 	local jump = EdgeBox.read(player, D.EdgeJumpAttribute, discGui.AbsolutePosition)
-	local jumpTop = if jump then jump.y else nil
+	local jumpTop = if jump ~= nil then jump.y else nil
 	local slot = EdgeSlot.place(D.EdgeButtons, D.EdgeDecks, present, discGui.AbsoluteSize.Y, s, SPACING, jumpTop)
 	disc.root.Visible = discShown and slot ~= nil
 	if slot ~= nil then

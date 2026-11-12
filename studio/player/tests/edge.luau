@@ -789,7 +789,7 @@ test("the rail at TargetSpacing: its columns per screen, the discs apart and ins
 			string.format(
 				"      %s%s: %d column(s) (%s), least gap %.2f device px, lowest bottom %.1f",
 				where,
-				if jumpTop then " touch" else "",
+				if jumpTop ~= nil then " touch" else "",
 				#counts,
 				table.concat(counts, ","),
 				least,
@@ -843,6 +843,12 @@ test("on touch, fewer discs stand on the jump button too, apart and inside, in o
 			local discs = check(EDGE, case, screen[1], screen[2], nil, nil, ruleJumpTop(h))
 			truthy(leastGap(discs) >= P.TargetSpacing - 1e-9, "apart at " .. screen[1])
 		end
+	end
+	-- a touch screen tall enough keeps the column centred: five discs at 1024x768 clear the jump button on the middle
+	local tall = 768 - TOPBAR
+	local five = placeAll(EDGE, false, 1024, 768, nil, nil, ruleJumpTop(tall))
+	for i, d in five do
+		near(d.slot.rise, (i - (#five + 1) / 2) * pitchAt(scale(768)), d.name .. " centred on a tall touch screen")
 	end
 	-- three discs fit one column over the phone's jump button
 	local three = table.concat(table.move(string.split(EDGE, ","), 3, 5, 1, {}), ",")

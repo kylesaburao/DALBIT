@@ -6265,7 +6265,9 @@ Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
               column holds the rows that stay ScreenMargin inside the
               screen's top and its floor: ScreenMargin over the bottom,
               and on a touch screen ScreenMargin over the top of Roblox's
-              jump button, where the edge column stands on that floor.
+              jump button, the edge column lifted from the middle just
+              enough to stand on that floor where centred it would cross
+              it (on a landscape phone it stands on the floor).
               The jump button's box is the LocalPlayer attribute EdgeJump
               (Kit.Display.EdgeJumpAttribute, a Rect set locally by the
               Sprint client from the measured JumpButton, else Roblox's

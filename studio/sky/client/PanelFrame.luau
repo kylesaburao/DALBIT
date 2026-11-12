@@ -237,7 +237,7 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 		local screen: StaffLayout.Screen = { w = px.X / s, h = px.Y / s }
 		local shown = edgeSlot.shown(player, k.EdgePresence)
 		local jump = edge.box.read(player, k.EdgeJumpAttribute, gui.AbsolutePosition)
-		local jumpTop = if jump then jump.y else nil
+		local jumpTop = if jump ~= nil then jump.y else nil
 		local placed = edgeSlot.place(k.EdgeButtons, v.EdgeName, shown, px.Y, s, spacing, jumpTop)
 		if placed == nil then
 			return -- the disc isn't present (staff revoked): the GUI is off and has nothing to place

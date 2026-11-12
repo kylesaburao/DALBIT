@@ -390,7 +390,7 @@ local function rescale()
 	local s = SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else SPACING.ReferenceHeight, SPACING)
 	wheelScale.Scale = s
 	local jump = EdgeBox.read(player, JUMP, gui.AbsolutePosition)
-	local jumpTop = if jump then jump.y else nil
+	local jumpTop = if jump ~= nil then jump.y else nil
 	local slot = EdgeSlot.place(EDGE, SELF, EdgeSlot.shown(player, PRESENCE), gui.AbsoluteSize.Y, s, SPACING, jumpTop)
 	edgeDisc.root.Visible = slot ~= nil
 	if slot ~= nil then
