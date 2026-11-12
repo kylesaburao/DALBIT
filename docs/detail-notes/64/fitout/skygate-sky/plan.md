@@ -115,8 +115,8 @@ umbrella poles at the three d 30 tables' centres (terraces 3, 4); the stop's sil
 screens at s +/-24 to d 16.2.
 
 Keep-outs reserved before any piece: the routes below; every b7 Seat's 6-wide reach (benches to d 13; table groups
-to 13.2 from the table's centre); a radius of 8 round each back tree's trunk; the lobby mouth; 10 of headroom over
-every route.
+to 13.2 from the table's centre); each back tree's crown as b7 lands it (the study's radius is 4 to 6; 8 is assumed
+until b7's trees land); the lobby mouth; a door's height (10, README section 2) of headroom over every route.
 
 Primary routes, each 12 wide and empty:
 - Two door legs, s 9 to 21 on each side of the doorway bench, d 0 to 40: from the lobby mouth round the bench (15
@@ -142,8 +142,9 @@ My pieces (base kit; +s given, -s mirrored unless said):
   (+/-26, 18.5), clear of the screen posts.
 - A lantern and a tray on each of the five study tables, set beside the centre (2 off it), so they clear the
   umbrella poles on terraces 3 and 4.
-- Overhead on terraces 1, 2, 5, 6: six string-light runs and six hanging hanji lanterns from the study's pergola
-  slats (underside about 15.8 over the deck), the lowest lantern 10 over the deck. On terraces 3 and 4: a lantern
+- Overhead on terraces 1, 2, 5, 6, hung from the study's pergola slats (underside about 15.8 over the deck): six
+  string-light runs, two end to end along s -55 to 55 at each of d 27, 47 and 67, and six hanging hanji lanterns at
+  (+/-28, 37), (+/-14, 57), (+/-28, 72), the lowest 10 over the deck. On terraces 3 and 4: a lantern
   hung under each study umbrella's rim, 10 over the deck, and six lantern posts at (+/-30, 38.5), (+/-56, 38.5),
   (0, 54), (0, 74.5), each outside every route and Seat reach.
 
@@ -154,10 +155,16 @@ The face zone (s 32 to 58, d 10 to 21), the -s corner zone and the centre carry 
   (0, 64), four armchairs at 6.2 round it, side tables at (-6.2, 57.8) and (6.2, 70.2)).
 - Terraces 3, 4: four pyeongsang (10 square) at (+/-37, 16) and (+/-53, 16), 6 apart; two cabanas (12 square) at
   s -125.5 to -113.5 and s -107.5 to -95.5, d 24 to 36, 6 apart, 6.4 off the side guard, 10 from the tree's trunk;
-  two game tables at (+/-10, 64) with a byeongpung at s +/-16.5; a third game table at (107, 23) in place of the +s
+  two game tables at (+/-10, 64) with a byeongpung at s +/-21.5, 6.25 behind each table's outer seat; a third game table at (107, 23) in place of the +s
   corner lounge group.
-- Terraces 5, 6: the high-tops and the cabanas as above; three loungers and a side table in place of the outer
-  lounge group on each side (s 97 to 115, d 60 to 68.2) and two at the centre (s +/-6), all facing out.
+- Terraces 5, 6: the high-tops and the cabanas as above; in place of the outer lounge group on each side, three
+  loungers at s 100, 105, 110 (s 98.3 to 111.7, d 60 to 68.2; 6.3 from the inner group and from the screen) with a
+  side table at their head and an umbrella at (102.5, 64); two loungers at the centre (s +/-6) under an umbrella at
+  (0, 64); a rolled throw on each lounger; four telescopes at the side balustrades, (+/-129, 54) and (+/-129, 74). All
+  loungers face out.
+
+The pergola's posts are the study's furniture, not structural columns (README section 3 lists those), so section 4's
+6 to a column is not applied to them; the nearest of my pieces, a high-top set, is 2.1 from a post.
 
 ### Park (x, z)
 
@@ -180,7 +187,8 @@ My pieces:
 - Seokdeung (16): two per court (8), one each side of each leg door (4), four on the deck at (+/-12, 90) and
   (+/-105, 92).
 - Deck: loungers at x +/-80, 86, 95, 101, z 88 to 96.2, facing the stadium, with one side table at each end between
-  its two pairs (2). They stand between the deck walk and the guard, at least 10 from any telescope.
+  its two pairs (2), an umbrella between the loungers of each pair (4) and a rolled throw on each lounger. They stand
+  between the deck walk and the guard; the nearest telescope is 13.6 away.
 - Bins at (+/-127, +/-22) and (+/-72, 90); a sign totem at each leg door (+/-150, 15); a sign plate on the core
   shell's outer wall beside its doorway.
 - Forecourt floor: inset joints on an 18 module and a border band on both slabs, a border round each court and a
@@ -190,11 +198,15 @@ No seat backs onto a wall: the pyeongsang, tables and loungers stand at least 6 
 
 ### Lobbies (`lobbies.svg`; positions to be checked against b6's item 30.3 frames)
 
-Each leg stop (8), in the lift hall only: the shared lobby dressing (walnut slat cladding with skirting and crown on
-the two side walls, a ceiling slat raft under b6's ceiling, flush floor joints), a bench against one side wall and a
-console with a jar and its spot against the other. The lift wall and its directory bay stay bare for the runtime
-fittings. The 12-wide line from the lift doors to the mouth is empty (the hall is 26 wide; the bench and console
-take 2.2 each).
+Each leg stop (8), in the lift hall only (26 wide, v -13 to 13; about 10.5 deep; doors at v -10.5 to -5.5 and 0 to
+5, the call panel at v -2.75, the directory bay at v 5 to 13: `src/game/park/lobby/layout.rs`). The keep-out is the
+lift wall's whole face and the bay, to 4 from the lift wall. Outside it: the shared lobby dressing (walnut slat
+cladding with skirting and crown on the two side walls from 4 off the lift wall to the mouth, clear of the bay's
+return; a ceiling slat raft under b6's ceiling; flush floor joints), a bench (5 long) against the -v side wall and a
+console with a jar and its spot against the +v side wall, both at the mouth end. 21.6 stays clear between them, in
+front of both doors. The hall's two short side walls hold one piece each, so the house lobby's vitrine stands only in
+the core lobby; the plant is the pair of bamboo planters at the doorway; the stop's names are on the runtime
+directory.
 
 The core lobby: the same dressing in its hall; in the 39.2-square room round it, slat panelling on two shell walls,
 two benches, a console and a vitrine (each lit), two bamboo planters inside the doorway, a ceiling raft with four
@@ -212,7 +224,9 @@ estimate is pieces times parts per piece; density is only the cross-check at the
 | High-top set: table and 4 stools | high-top with stools (`Furniture.luau:516`, `Fitout.luau:1720`) | 173 | 1 `TablePuck` | 4 |
 | Lean rail | terrace lean rail (`Service.luau:1178`) | 10 | none | 0 |
 | Backless stool | counter stool (`Furniture.luau:331`) | 33 | none | 1 |
-| Planter with tree or bamboo | planter with tree 25 (`Fitout.luau:2602`), lobby bamboo planter 32 (`Circulation.luau:1173`) | 25 or 32 | none | 0 |
+| Planter with tree (a board-formed trough with a brass lip) | planter with tree 25 (`Fitout.luau:2602`) | 25 | none | 0 |
+| Bamboo planter | lobby bamboo planter 32 with its spot (`Circulation.luau:1173`) | 32 | 1 `LiftVaseSpot` | 0 |
+| Umbrella; rolled throw; telescope | terrace umbrella 11 (`Service.luau:1000`), lounger throw 1, telescope 6 (`Service.luau:1143`) | 11; 1; 6 | none | 0 |
 | Slat screen | slat screen (`Fitout.luau:2583`) | 16 | none | 0 |
 | Byeongpung | folding screen (`Fitout.luau:3014`) | 30 | none | 0 |
 | Seokdeung | stone lantern (`Hall.luau:871`) | 11 | 1 `Seokdeung` | 0 |
@@ -227,7 +241,7 @@ estimate is pieces times parts per piece; density is only the cross-check at the
 | Bin | street bin (`StreetKit.luau:196`); the restaurant has none | 4 | none | 0 |
 | Sign totem; wall sign plate | lobby sign plates (`Circulation.luau:455`); text is section 8's open item | 8; 3 | none | 0 |
 | Recessed downlight | recessed downlight (`Fitout.luau:2962`) | 5 | 1 `ShopDown` | 0 |
-| Island bar: counter ring, gantry and bottles, under-bar, canopy, 8 stools with backs | bar counter 129, back bar 41, bottles 40, under-bar 82 (`Fitout.luau:2135`, `:1094`), stools 55 (`Furniture.luau:331`) | 830 | 3 `BackBar`, 1 `Lantern` | 8 |
+| Island bar: counter ring 129, gantry 41, bottles 40, under-bar 82, 8 stools with backs 440, oak canopy on four posts 70, plinth and foot rail 28 | bar counter, back bar, bottles, under-bar (`Fitout.luau:2135`, `:1094`), stools 55 (`Furniture.luau:331`), slat raft (`Raft.luau:72`) | 830 | 3 `BackBar`, 1 `Lantern` | 8 |
 | Fire court: fire bowl, 4 armchairs, 2 side tables | heater's burner 24, armchair 22, lounger table 33 | 178 | 1 `PatioHeater` | 4 |
 | Cabana with dressing | cabana 9 and dressing 119 (`Furniture.luau:891`, `Service.luau:1256`) | 128 | 1 `CabanaLantern` | 4 |
 | Game table | game table (`Service.luau:1199`) | 84 | none | 4 |
@@ -248,28 +262,29 @@ Every `Kit.Light` entry named exists in `studio/build/Kit.luau` today; none is a
 
 | Floor | Pieces | Parts | Lights | Seats |
 |---|---|---|---|---|
-| Terrace base kit (each of six) | 2 lean rails 20, 10 stools 330, 10 planters 250, 2 bamboo planters 64, 4 slat screens 64, 6 seokdeung 66, 8 bollards 24, 4 heaters 68, 5 table settings 60, service station 72, 2 bins 8, 2 totems 16, 2 canopy downlights 10 | 1,052 | 25 | 10 |
+| Terrace base kit (each of six) | 2 lean rails 20, 10 stools 330, 10 planters 250, 2 bamboo planters 64, 4 slat screens 64, 6 seokdeung 66, 8 bollards 24, 4 heaters 68, 5 table settings 60, service station 72, 2 bins 8, 2 totems 16, 2 canopy downlights 10 | 1,052 | 27 | 10 |
 | Leg lobby (each terrace) | dressing 81, bench 9, console 20 | 110 | 1 | 1 |
-| LegTerrace1, 2 each | base 1,052; 6 string runs 156 and 6 hanji lanterns 126; 5 lounge groups 1,215; island bar 830; fire court 178; 4 high-tops 692; lobby 110 | 4,359 | 52 | 69 |
-| LegTerrace3, 4 each | base 1,052; 3 umbrella lanterns 18 and 6 lantern posts 90; 4 lounge groups 972; 2 cabanas 256; 3 game tables 252; 2 byeongpung 60; 4 pyeongsang 280; lobby 110 | 3,090 | 45 | 71 |
-| LegTerrace5, 6 each | base 1,052; 6 string runs 156 and 6 hanji lanterns 126; 3 lounge groups 729; 2 cabanas 256; 8 loungers 200; 2 side tables 66; 4 high-tops 692; lobby 110 | 3,387 | 47 | 61 |
-| Six terraces | | **21,672** | 288 | 402 |
-| Park forecourts and deck | 6 pyeongsang 420; kiosk 214; 4 tea tables 228; 3 game tables 252; service station 72; 2 byeongpung 60; 24 planters 600; 6 slat screens 96; 4 lean rails 40; 16 seokdeung 176; 6 bins 24; 2 totems 16 and a wall plate 3; 8 loungers 200; 2 side tables 66; 4 door canopy downlights 20; forecourt floor 62 | 2,549 | 29 | 62 |
+| LegTerrace1, 2 each | base 1,052; 6 string runs 156 and 6 hanji lanterns 126; 5 lounge groups 1,215; island bar 830; fire court 178; 4 high-tops 692; lobby 110 | 4,359 | 54 | 69 |
+| LegTerrace3, 4 each | base 1,052; 3 umbrella lanterns 18 and 6 lantern posts 90; 4 lounge groups 972; 2 cabanas 256; 3 game tables 252; 2 byeongpung 60; 4 pyeongsang 280; lobby 110 | 3,090 | 47 | 71 |
+| LegTerrace5, 6 each | base 1,052; 6 string runs 156 and 6 hanji lanterns 126; 3 lounge groups 729; 2 cabanas 256; 8 loungers 200 with 8 throws 8; 2 side tables 66; 3 umbrellas 33; 4 telescopes 24; 4 high-tops 692; lobby 110 | 3,452 | 49 | 61 |
+| Six terraces | | **21,802** | 300 | 402 |
+| Park forecourts and deck | 6 pyeongsang 420; kiosk 214; 4 tea tables 228; 3 game tables 252; service station 72; 2 byeongpung 60; 24 planters 600; 6 slat screens 96; 4 lean rails 40; 16 seokdeung 176; 6 bins 24; 2 totems 16 and a wall plate 3; 8 loungers 200 with 8 throws 8; 4 umbrellas 44; 2 side tables 66; 4 door canopy downlights 20; forecourt floor 62 | 2,601 | 29 | 62 |
 | Park core lobby | dressing 81; core room 394; 2 benches 18; console 20; vitrine 18; 2 bamboo planters 64; 4 downlights 20 | 615 | 8 | 2 |
 | LegPark1, 2 | each: lobby 110 and 2 bamboo planters 64 at the door (each with a `LiftVaseSpot`) | 348 | 6 | 2 |
-| Park floor | | **3,512** | 43 | 66 |
-| **All nine stops** | | **about 25,180** | **331** | **468** |
+| Park floor | | **3,564** | 43 | 66 |
+| **All nine stops** | | **about 25,370** | **343** | **468** |
 
-Lights by class: PointLight 287, SurfaceLight 29, SpotLight 15. For scale: the restaurant has 415 lights and 650
+Lights by class: PointLight 287, SurfaceLight 29, SpotLight 27. For scale: the restaurant has 415 lights and 650
 seats on 55,965 parts.
 
-**Share of the cap:** about 25,200 of 750,000 (the place is at 397,491; b7's pass is about 17,900).
+**Share of the cap:** about 25,400 of 750,000 (the place is at 397,491; b7's pass is about 17,900).
 
 **Cross-check against the restaurant:** a bar terrace's deck ends at about 4,520 parts (mine 4,249, the study's 120,
 b7's about 150) on 25,056 square studs, 0.18 per square stud; floor 181's Sky Garden is 0.15 and the restaurant's
-Portal terrace 0.35. Every kind the restaurant's terrace and lounges have is on these decks at the restaurant's own
-per-piece detail (lounge groups, bar, high-tops, cabanas, loungers, game tables, heaters, string lights, lanterns,
-planters, screens, a service station). The remaining gap to 0.35 is spacing the study fixes: its five tables stand
+Portal terrace 0.35. The kinds of the restaurant's terrace and lounges are on these decks at the restaurant's own
+per-piece detail (lounge groups, bar, high-tops, cabanas, loungers with umbrellas and throws, telescopes, game
+tables, heaters, string lights, lanterns, trough planters, screens, a service station); its grill tables are not,
+since these floors have no food service. The remaining gap to 0.35 is spacing the study fixes: its five tables stand
 40 to 80 apart where the Portal packs 352-part grill tables at 6-wide aisles, and b7's reach to each of its 23 Seats
 stays clear. The count is a result, not a target.
 
@@ -281,8 +296,7 @@ stays clear. The count is a result, not a target.
 | Stone: planter troughs, seokdeung, fire bowl, kiosk and bar plinths | `K:SeoulTowers.TowerConcrete` |
 | Dark metal: legs, posts, heater bodies, bins | `K:SeoulTowers.TowerSteel` |
 | Brass: sabots, lean-rail caps, bar foot rail, totem plates | `K:SeoulTowers.TowerAccentMetalSkyGate` |
-| Lantern paper and lit faces | `K:SeoulTowers.TowerHanji`, `K:SeoulTowers.TowerWarm` |
-| Outdoor fabric: cabana drapes, cushions, deck mats | `K:SeoulTowers.TowerCanopy` |
+| Outdoor fabric: lantern paper (opaque, as the house lantern's; the light inside does the glowing), cabana drapes, cushions, throws, umbrellas, deck mats | `K:SeoulTowers.TowerCanopy` |
 | Plants in my planters | `K:SeoulTowers.TowerBamboo`, `TowerPine`, `TowerLeaf`, `TowerTrunk` |
 | Forecourt joints | `K:SeoulTowers.TowerJoint` |
 | Upholstery on sofas, armchairs and stools (house look, for the user to see listed) | `P:OatmealLinen`, `P:CharcoalWool` |
@@ -301,25 +315,25 @@ Files (this package's own, after b6's skeleton lands):
 Pieces asked of b6's shared `src/game/fitout/pieces.rs` (each taking its finishes as inputs): lift lobby dressing,
 sofa, armchair, low table, side table, table lantern, deck mat, high-top, lean rail, backless stool, stool with back,
 planter with plant, bamboo planter, slat screen, byeongpung, seokdeung, bollard light, lantern post, patio heater,
-fire bowl, string-light run, hanging lantern, tray, service station, bin, sign totem, sign plate, recessed downlight,
+fire bowl, string-light run, hanging lantern, umbrella, throw, telescope, tray, service station, bin, sign totem, sign plate, recessed downlight,
 bar counter run, bar gantry, cabana, game table, lounger, pyeongsang, tea table with cushions, kiosk, lobby bench,
 console with jar, vitrine, slat panelling run, ceiling raft.
 
 Elements (Atomic, kind `Fitout`, one per stop and zone, so a change rebuilds one zone):
 - SkyFloor: `forecourt-a-north` and `forecourt-b-north` (the moon-viewing courts), `forecourt-a-south` (the baduk
   court), `forecourt-b-south` (the tea court), `forecourt-floor` (joints, borders, the leg doors' totems, planters,
-  seokdeung, downlights and bins), `deck` (loungers, side tables, seokdeung, bins), `core-lobby`;
+  seokdeung, downlights and bins), `deck` (loungers, umbrellas, side tables, seokdeung, bins), `core-lobby`;
 - LegPark1, LegPark2: `lobby` (dressing, bench, console, the two door planters);
 - each LegTerrace: `lobby`; `doorway` (bamboo planters, totems, canopy downlights); `face` (troughs, the face zone's
   high-tops or pyeongsang, the doorway seokdeung, bins); `lounge-a` and `lounge-b` (each side's lounge groups or
   loungers, screens, planter, service station); `corner` (the bar or cabanas); `centre` (the fire court, game tables
-  or loungers); `front` (lean rails and stools); `lights` (seokdeung, bollards, heaters, table settings, and the
+  or loungers; the telescopes on terraces 5 and 6); `front` (lean rails and stools); `lights` (seokdeung, bollards, heaters, table settings, and the
   overhead strings, lanterns and posts).
 
 Construction architecture (`docs/ops/rules.md`): the package first reserves its keep-outs from the study's and b7's
 own sources (section 4's list), then places from the tables; a clash is an assertion in the test, never a search.
-Tests: no piece's footprint enters a route, a mouth, a reach, a tree's radius or the lift wall's keep-out; nothing
-hangs lower than 10 over a route; every Seat of mine has a clear side; no part crosses a guard or leaves its deck;
+Tests: no piece's footprint enters a route, a mouth, a reach, a tree's crown or the lift wall's keep-out; nothing
+hangs lower than a door's height over a route; every Seat of mine has a clear side; no part crosses a guard or leaves its deck;
 `towers.coplanar` stays clean; the other elements' output hashes are unchanged (the expected diff is the new `Fitout`
 elements only). No Play is needed for the plan; the build's one Play (seats sit, lobbies walk) is the director's to
 release.
@@ -356,7 +370,14 @@ Three choices are the builder's and are listed for the user's word, with one pro
 
 ## 10. Judge loop record
 
-Round 1 (1 blocker, 8 visible, 8 minor): all fixed in this version, except:
+Round 1 (1 blocker, 8 visible, 8 minor): all fixed, except:
 - M7 (b7's seating wall and tower plates have no coordinates in either plan): not applicable to this plan. b7 places
-  the plates beside the telescopes at the guard and the wall along the garden walk; none of my pieces is inside the
-  garden, on a garden walk, or within 10 of a telescope, and the build's keep-out test reads b7's landed positions.
+  the plates beside the telescopes at the guard and the wall along the garden walk. None of my pieces is on a bed, a
+  garden path, the pool or the stone terraces; my deck pieces are 13.6 or more from a telescope; and the build's
+  keep-out test reads b7's landed positions.
+
+Round 2 (0 blockers, 4 visible, 9 minor): all fixed, except:
+- Minor 1 (one render per floor): not applicable. The two terraces of a pair have one layout in `s`, `d` and each
+  sheet is labelled with both floors; LegPark1 and 2 are on the park sheet and all eight leg halls are one drawing on
+  `lobbies.svg`, now to scale.
+- Minor 4 (high-tops 2.1 from the pergola's posts): not applicable, as section 4 records: the posts are furniture.
