@@ -410,7 +410,7 @@ msizes compare <disk.tsv> <place.tsv>
   defaults to `default.project.json`, a test place's is `testplace.project.json`), the temp file in the system's temp
   folder, never the checkout. It writes the disk TSV and prints five lines: the script count, `disk tsv: <path>`,
   `roots: { ... }` (the snippet's `ROOTS`), `place tsv: <path>` (`<disk>.tsv` becomes `<disk>.place.tsv`, where the
-  studio-reader saves the snippet's rows) and `compare: msizes compare <disk.tsv> <place.tsv>`. A script whose served
+  helper saves the snippet's rows; a studio-reader has no Write tool, so use a Sonnet general-purpose helper) and `compare: msizes compare <disk.tsv> <place.tsv>`. A script whose served
   file isn't found in its mapped folder gets one `msizes: warning:` line on stderr, its file column the sourcemap's.
 - **`compare`** prints one line per full name that disagrees, sorted by kind then name, then one `probe folder <dir>`
   line per folder holding a differing or missing script's file (the folders the probe-file remedy adds a file to),
@@ -470,7 +470,7 @@ starting with `#` are skipped and a CR before LF is dropped, so pages concatenat
 `# <total> rows` line (the snippet's first line per page) must equal the file's row count, so a page left out, or a place
 that changed between pages, is an error (exit 3) rather than a list of missing scripts.
 
-**The place snippet** (a template; the director reviews it before a studio-reader runs it with `execute_luau` in
+**The place snippet** (a template; the director reviews it before a Sonnet general-purpose helper, read-only in Studio, runs it with `execute_luau` in
 Edit). `ROOTS` is the disk run's `roots:` line. About 1,330 rows may not fit one MCP reply: run it with `FROM` 1, then
 `FROM + COUNT` and so on until a page holds fewer than `COUNT` rows, and save the pages one after another in the place
 TSV. Each page starts with a `# <total> rows` line.
