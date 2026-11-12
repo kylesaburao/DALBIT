@@ -382,6 +382,21 @@ test(
 	end
 )
 
+test(
+	"actOf classes every Sequenced verb and no line verb (the server's limit and the client's count read one table)",
+	function()
+		local Act = MixState.Act
+		expect(MixState.actOf(Verb.Play) == Act.Transport and MixState.actOf(Verb.Hype) == Act.Transport, "a press")
+		expect(MixState.actOf(Verb.Load) == Act.Transport, "LOAD is a press")
+		expect(MixState.actOf(Verb.CueRelease) == Act.Release and MixState.actOf(Verb.NudgeRelease) == Act.Release)
+		expect(MixState.actOf(Verb.Tempo) == Act.Continuous and MixState.actOf(Verb.Crossfader) == Act.Continuous)
+		for verb in MixState.Sequenced do
+			expect(MixState.actOf(verb) ~= nil, verb .. " has no act")
+		end
+		expect(MixState.actOf(Verb.Invite) == nil and MixState.actOf(Verb.TakeDecks) == nil, "a line verb has an act")
+	end
+)
+
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))
