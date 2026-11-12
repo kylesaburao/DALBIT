@@ -5,7 +5,7 @@
 --   MoonStatsRows.heading(look, parent, words, value?) -> (Frame, TextLabel?)
 --       a heading row LabelHeight tall; the value's label when it has one
 --   MoonStatsRows.fact(look, parent, h, label, value) -> (Frame, TextLabel, TextLabel)
---       a fact row h tall (Kit.MoonPanel.FactHeight); its label's and its value's labels, for updating in place
+--       a fact row h tall (Kit.Display.ValueRowHeight); its label's and its value's labels, for updating in place
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonStatsRows. Mirror of studio/player/client/MoonStatsRows.luau in
 -- the project folder.
 local HudText = require("./HudText")

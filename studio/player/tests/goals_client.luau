@@ -48,7 +48,7 @@ test("row text: the count and the reward as separate elements, the reward a sign
 	expect(GoalsRowText.count(words, row) == "4 / 8", "count")
 	local reward = GoalsRowText.reward(row)
 	expect(reward.currency == HudNames.Currency.Moon and reward.value == 20 and reward.sign == true, "reward")
-	expect(reward.tier == HudNames.Tier.Value, "reward on the VALUE tier")
+	expect(reward.tier == HudNames.Tier.Meta, "reward on the META tier, never above the words or the count")
 end)
 test("row text: a bonus's words and Amount only for a section with one", function()
 	local sectionId = next(words.Bonus :: { [string]: string }) :: string

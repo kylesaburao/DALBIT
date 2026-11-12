@@ -51,7 +51,12 @@ export type PriceProps = { spec: UsedAs<HudTypes.PriceSpec> }
 export type HeaderProps = { spec: UsedAs<HudTypes.HeaderSpec> }
 
 -- the caller owns the rows' states (a pick sets its own row Selected); onPick fires for a row that takes a press
-export type ListProps = { rows: UsedAs<{ HudTypes.ListRowSpec }>, onPick: (index: number) -> () }
+-- columns: an action list's column widths when lists share them (a GOALS group's sections); else the list's own
+export type ListProps = {
+	rows: UsedAs<{ HudTypes.ListRowSpec }>,
+	onPick: (index: number) -> (),
+	columns: HudTypes.ListColumns?,
+}
 
 -- containers
 

@@ -380,8 +380,7 @@ do
 	D.RowGap = 2 * U          -- between buttons in a row and between the rows of a section
 	D.ChipPaddingX = 3 * U    -- a button's text inset from its sides; chips are sized from their longest label
 	D.LabelHeight = 4 * U     -- a heading row: one line of LabelTextSize
-	D.ListLineHeight = 6 * U  -- an action list's row with no button in it (a GOALS row: its words, count, reward or a
-	                          -- DONE tag), the GOALS boards' row; a row holding a button is ButtonHeight
+	D.ListLineHeight = 6 * U  -- a list's TITLE row (its section title, MessageTextSize words: GOALS, STATS, EVENTS)
 	D.SliderHitHeight = 8 * U -- a slider's touch area; its rail sits across it
 	D.KnobSize = 5 * U        -- a slider knob's diameter
 	D.CornerRadius = 3 * U    -- a panel's corners; buttons, chips and discs are fully round
@@ -447,6 +446,8 @@ do
 	D.ControlTextSize = 24    -- a control that must read over a busy scene with the HUDs hidden (photo mode's overlay):
 	                          -- the size the user approved there, still under a title's
 	D.TightGap = U            -- the ladder's first step: a MOON amount's coin to its number (components.md section 8)
+	D.ValueRowHeight = D.LabelHeight + D.TightGap -- a list's value row (STATS, EVENTS: a label and its VALUE number),
+	                          -- RowGap apart
 	D.CoinMin = 10            -- a MOON amount's coin is never shorter (px; components.md section 8)
 end
 -- The spacing system's names (a list, so not in Kit.Display, which stays flat): the Kit blocks a client reads
@@ -468,7 +469,7 @@ Kit.DisplayGrid = {
 	"OptionHeight", "RowActionWidth", "PillSmallHeight", "KeyCapSize", "TagHeight", "SwitchWidth", "SwitchHeight",
 	"StripHeight", "RailHeight", "TrackRadius", "TagPaddingX", "KeyPaddingX", "PillLargePaddingX", "StripPaddingX",
 	"PillToastHeight", "ButtonHeight", "StackWidth", "PaneWidth", "SlotBarHeight", "TightGap", "BlockGap",
-	"ListLineHeight",
+	"ListLineHeight", "ValueRowHeight",
 }
 -- copies the spacing system into a client's Kit block `t`; returns t
 function Kit.displaySpacing(t)
@@ -13322,9 +13323,6 @@ Kit.MoonPanel = {
 	Flip = "FLIP",                  -- the pane's button that turns the shown card to its back and again to its front
 	Back = "BACK",                  -- a phone's large card or item view: back to its grid
 	CardAspect = 4 / 3,             -- a card's height over its width: a portrait photocard
-	-- STATS' and EVENTS' label-and-value rows (a heading row is LabelHeight): the spec's fact row, a little taller than
-	-- its one line of LabelTextSize so a long group of them reads as a list
-	FactHeight = 6 * Kit.Display.Unit,
 	-- STATS (decision 21): State's statRows as plain rows in Kit.Profile.StatGroups' order; a yes-or-no stat reads YES
 	-- or NO
 	Yes = "YES",
@@ -13392,8 +13390,6 @@ do
 	-- the card in hand: the character's attributes (Kit.Profile.Held) and HeldKind's value for a photocard
 	local H = Kit.Profile.Held
 	V.HeldItemAttribute, V.HeldKindAttribute, V.HeldCard = H.item, H.kind, H.card
-	-- the EVENTS tab's fact rows are STATS' (MoonEventsTab reads Kit.Events)
-	Kit.Events.FactHeight = V.FactHeight
 	-- STATS' words: each group's heading and each stat's label (Kit.Profile.Stats)
 	local groups = { Table = "AT THE TABLE", Work = "ON SHIFT", Night = "OUT AND ABOUT" }
 	local stats = {
