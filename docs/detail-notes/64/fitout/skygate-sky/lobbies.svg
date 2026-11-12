@@ -11,14 +11,14 @@
 <rect x="-15" y="0" width="2" height="9.5" fill="#445"/><rect x="13" y="0" width="2" height="9.5" fill="#445"/>
 <rect x="-13" y="4" width="0.4" height="5.5" fill="#7a4a1c"/><rect x="12.6" y="4" width="0.4" height="5.5" fill="#7a4a1c"/>
 <rect x="-12.6" y="4.3" width="2.2" height="5" fill="#b5651d"/><text x="-12.4" y="11.6" fill="#7a4a1c">bench</text>
-<rect x="10.4" y="5" width="2.2" height="4" fill="#b5651d"/><circle cx="11.5" cy="7" r="0.5" fill="#f2c200"/><text x="8" y="11.6" fill="#7a4a1c">console, jar, spot</text>
+<circle cx="9" cy="4.75" r="1.2" fill="none" stroke="#c0392b" stroke-width="0.15" stroke-dasharray="0.6 0.4"/><text x="5.6" y="8">staff landing (kept clear)</text>
 <rect x="-6" y="0.4" width="12" height="9.1" fill="#4a90d9" opacity="0.18"/>
 <line x1="-40" y1="9.5" x2="-13" y2="9.5" stroke="#223" stroke-width="0.3"/><line x1="13" y1="9.5" x2="40" y2="9.5" stroke="#223" stroke-width="0.3"/>
 <text x="-39" y="11.6">leg face glass</text><text x="-3" y="11.6">mouth 26</text><text x="-3" y="14">deck or forecourt</text>
 <rect x="-23" y="19" width="2" height="4" fill="#3f7d4a"/><rect x="21" y="19" width="2" height="4" fill="#3f7d4a"/><text x="24" y="21.6" fill="#7a4a1c">bamboo planters with uplights, outside (a terrace: d 9.5 to 13.5)</text>
 <text x="-18" y="24" fill="#7a4a1c">Mine (lobby dressing, one shared piece): walnut slat cladding with skirting and crown on the two side walls,</text>
-<text x="-18" y="26.4" fill="#7a4a1c">from 4 off the lift wall to the mouth (brown); a ceiling slat raft over the hall; flush floor joints.</text>
-<text x="-18" y="28.8" fill="#7a4a1c">Furniture: one bench (5 long) and one console, each on a side wall outside the keep-out. 20.8 clear between them.</text>
+<text x="-18" y="26.4" fill="#7a4a1c">over b6's flat walnut panelling, from 4 off the lift wall to the mouth (brown); a ceiling slat raft over the hall; flush floor joints.</text>
+<text x="-18" y="28.8" fill="#7a4a1c">Furniture: one wall bench (5 long, as the house hall bench) on the side wall away from the directory bay and the staff landing.</text>
 <text x="-18" y="31.2">Door spans, call panel and directory bay from tools/rs/seoul-facades/src/game/park/lobby/layout.rs and Plan.</text>
 </g>
 <!-- core lobby room -->
@@ -29,11 +29,11 @@
 <rect x="23.5" y="13.6" width="15.5" height="12" fill="#4a90d9" opacity="0.18"/>
 <rect x="23.5" y="0.2" width="15.5" height="0.4" fill="#7a4a1c"/><rect x="23.5" y="38.6" width="15.5" height="0.4" fill="#7a4a1c"/><rect x="38.6" y="0.6" width="0.4" height="12.4" fill="#7a4a1c"/><rect x="38.6" y="26.2" width="0.4" height="12.4" fill="#7a4a1c"/>
 <rect x="27" y="0.8" width="5" height="2.2" fill="#b5651d"/><rect x="27" y="36.2" width="5" height="2.2" fill="#b5651d"/>
-<rect x="36.2" y="3.6" width="2.2" height="4" fill="#b5651d"/><circle cx="37.3" cy="5.6" r="0.5" fill="#f2c200"/><rect x="36.2" y="31.6" width="2.2" height="4" fill="#b5651d"/><circle cx="37.3" cy="33.6" r="0.5" fill="#f2c200"/>
+<rect x="38.3" y="3.2" width="0.3" height="4.8" fill="#f2c200"/><rect x="36.2" y="3.6" width="2.2" height="4" fill="#b5651d"/><circle cx="37.3" cy="5.6" r="0.5" fill="#f2c200"/><rect x="36.2" y="31.6" width="2.2" height="4" fill="#b5651d"/><circle cx="37.3" cy="33.6" r="0.5" fill="#f2c200"/>
 <rect x="36.4" y="9" width="2" height="3.6" fill="#3f7d4a"/><rect x="36.4" y="26.6" width="2" height="3.6" fill="#3f7d4a"/>
 <g fill="#f2c200"><circle cx="27.5" cy="9" r="0.5"/><circle cx="34" cy="9" r="0.5"/><circle cx="27.5" cy="30" r="0.5"/><circle cx="34" cy="30" r="0.5"/></g>
 <text x="0" y="42.6" fill="#7a4a1c">Mine, in the 15.7-deep space between the lobby's mouth and the doorway wall: slat panelling on the side walls and the doorway wall (brown),</text>
-<text x="0" y="45" fill="#7a4a1c">a bench on each side wall with the whole room in front of it, a console (top) and a vitrine (bottom) on the doorway wall, each lit, two bamboo</text>
+<text x="0" y="45" fill="#7a4a1c">a bench on each side wall with the whole room in front of it, a console under a framed hanji panel (top) and a vitrine (bottom) on the doorway wall, each lit, two bamboo</text>
 <text x="0" y="47.4" fill="#7a4a1c">planters beside the doorway, a ceiling raft with four downlights, flush floor joints. The 12-wide line from the mouth to the doorway is empty (blue).</text>
 </g>
 </svg>
