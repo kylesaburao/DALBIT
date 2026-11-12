@@ -228,10 +228,17 @@ within 0.01 stud (a coverage test on sampled faces), no part thinner than the st
    today's eave and chamfer runs do (brief 60 item 14). This changes the Hanmadang show's fixtures, so it follows the
    saved movement-data update procedure (`docs/detail-notes/45-precomputed-shows/README.md`), owner to be named by the
    director.
-9. **The ceiling painting:** the study's tiles (`ceiling.rows`, its 13 colours) as greedy rectangles of one colour split
-   at the 10-tile seam grid, at 1.3 studs a tile, under the lintel at the study's place; matte by day, Neon by night
-   (the moved exception, README section 27). About 5,800 rectangles (*measured* by the helper's greedy pass).
-10. **Lift lobbies and sky stops:** the study draws no cores; each lift stop gets a LiftLobby (section 8).
+9. **The ceiling painting:** the study's tiles (`ceiling.rows`, its 13 colours) as greedy rectangles of one colour, at
+   1.3 studs a tile, under the lintel at the study's place, one element per 60 x 60 tiles; matte by day, Neon by night
+   (the moved exception, README section 27). The study's seam lines are 46 overlay strips (black, darkening by the
+   study's 9%) under the tiles, so the tiles aren't split at the 10-tile grid (the director, 2026-11-11).
+10. **Lift lobbies and sky stops:** the study draws no cores; each lift stop gets a LiftLobby (section 8). SKY GATE's
+    park lobby sits in a core shell open behind the study's glass front, its lift wall on plan x.
+11. **The park's walk closures** (forced by the walk tests; the director, 2026-11-11): 12 guard-end pieces closing the
+    study's guards to the legs' glass (they stop 2.5 short, leaving a route to the edge), 24 stair cheeks filling the
+    slots beside each flight, and 6 treads evening each flight's top step to the riser.
+12. **The park's forecourt bollards** (the director, 2026-11-11): the 10 are built as drawn, each with its `line` cap
+    Neon at the house glow and no Light object; only item 7's 15 bollards and 4 uplights carry Lights.
 
 ## 7. Placement and turns
 
