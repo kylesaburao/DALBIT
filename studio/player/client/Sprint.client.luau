@@ -20,7 +20,10 @@
 -- GUI px, which the right-edge discs stand over (EdgeSlot); nil off touch. A tap turns sprint on or off as a held Shift
 -- does, by the same start and stop and the same seated rule; a respawn turns it off. Hidden on keyboards, mice and
 -- gamepads; hiding it turns its sprint off. Photo mode (Kit.PhotoMode.Attribute) turning off puts it back as the last
--- input says. The screen and its touch are HudViewport's (Studio's phone override).
+-- input says. The screen and its touch are HudViewport's (Studio's phone override). While an edge panel covers the rail
+-- on a phone (Kit.Display.EdgeCoverAttribute set: the DJ panel, the DJ LINE panel; brief 61 items 158 and 165.4) the disc
+-- hides and the Humanoid's Jumping state is off, which hides the touch jump button (as photo mode does); the thumbstick
+-- stays, so the player still walks. Both come back as they were when it clears.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Sprint. Mirror of
 -- studio/player/client/Sprint.client.luau in the project folder.
 local Players = game:GetService("Players")
@@ -52,10 +55,12 @@ local SprintRules = require("./SprintRules")
 local TIPSY = Kit.Food.Tipsy
 local LEVEL: string = TIPSY.LevelAttribute
 local PHOTO: string = Kit.PhotoMode.Attribute -- the LocalPlayer's, true while photo mode is on
+local COVER: string = Kit.Display.EdgeCoverAttribute -- the LocalPlayer's: set while an open panel covers the rail
 
 local KEYS = { Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift }
 local TOUCH = "Touch" -- the touch disc's entry among the held keys while it is on
 local toggleTouch: (() -> ())? = nil -- the bound character's toggle, nil between characters
+local coverJump: (() -> ())? = nil -- the bound character's: the jump follows the rail's cover
 local releaseTouch: (() -> ())? = nil -- the bound character's: turns the touch disc's sprint off
 local showTouch: (boolean) -> () -- lights the disc's ring (set below)
 
@@ -65,7 +70,7 @@ local function unbind()
 		c:Disconnect()
 	end
 	table.clear(connections)
-	toggleTouch, releaseTouch = nil, nil
+	toggleTouch, releaseTouch, coverJump = nil, nil, nil
 	showTouch(false)
 end
 
@@ -139,6 +144,20 @@ local function bind(character: Model)
 	-- another system putting sprint's value (or the spawn base) back hands the WalkSpeed back to sprint
 	table.insert(connections, humanoid:GetPropertyChangedSignal("WalkSpeed"):Connect(apply))
 	table.insert(connections, humanoid:GetPropertyChangedSignal("HipHeight"):Connect(apply))
+	-- the rail's cover on a phone turns the jump off (its touch button hides) and back to what it was
+	local jumpWas: boolean? = nil
+	local function followCover()
+		local covered = player:GetAttribute(COVER) ~= nil and HudViewport.touch(UserInputService.TouchEnabled)
+		if covered and jumpWas == nil then
+			jumpWas = humanoid:GetStateEnabled(Enum.HumanoidStateType.Jumping)
+			humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+		elseif not covered and jumpWas ~= nil then
+			humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, jumpWas)
+			jumpWas = nil
+		end
+	end
+	coverJump = followCover
+	followCover()
 	apply()
 end
 
@@ -231,15 +250,19 @@ local function visible()
 	local touching = HudViewport.touch(
 		UserInputService.TouchEnabled and UserInputService:GetLastInputType() == Enum.UserInputType.Touch
 	)
+	local covered = player:GetAttribute(COVER) ~= nil
 	if touching then
 		place()
 	else
 		player:SetAttribute(JUMP, nil) -- off touch: the edge discs stand on the screen's middle again
-		if releaseTouch ~= nil then
-			releaseTouch()
-		end
 	end
-	gui.Enabled = touching
+	if (not touching or covered) and releaseTouch ~= nil then
+		releaseTouch()
+	end
+	if coverJump ~= nil then
+		coverJump()
+	end
+	gui.Enabled = touching and not covered
 end
 local playerGui = player:WaitForChild(ROBLOX.PlayerGui)
 gui.Parent = playerGui
@@ -252,6 +275,7 @@ table.insert(scriptConnections, gui:GetPropertyChangedSignal("AbsoluteSize"):Con
 -- photo mode turns every HUD off and back on as it found them: when it ends, the disc is put back as the last input
 -- says (it may have changed meanwhile)
 table.insert(scriptConnections, player:GetAttributeChangedSignal(PHOTO):Connect(visible))
+table.insert(scriptConnections, player:GetAttributeChangedSignal(COVER):Connect(visible))
 table.insert(
 	scriptConnections,
 	playerGui.DescendantAdded:Connect(function(inst)

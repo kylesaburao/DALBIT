@@ -6244,14 +6244,17 @@ Panel         The gear disc (an EdgeDisc: HudIcons' gear, its hover label
               HudInputs.switch at the right); it scrolls when the screen is
               shorter than it.
 Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
-              first: Settings, Staff, Dance, Emote, Moon, Photo, Decks,
-              Away) are all
+              first: Settings, Staff, DjLine, Dance, Emote, Moon, Photo,
+              Decks, Away) are all
               placed by one module, ReplicatedStorage.DalbitPlayer.EdgeSlot,
               which owns which discs are present too: Kit.Display.
               EdgePresence names the ones that come and go and the
               LocalPlayer attribute that shows each (STAFF by SkyStaff, for
               staff; DECKS by the hall DJ panel while the player owns a
-              deck and the panel draws no DECKS button of its own); every
+              deck and the panel draws no DECKS button of its own; DJ LINE
+              by the server's Kit.DjLine.MusicAreaAttribute, in a music
+              area with a DJ line and off its decks, so DJ LINE and DECKS
+              never show together and at most eight discs stand); every
               other disc, DANCE among them, is always
               present. Each disc's client calls EdgeSlot.watch once
               (re-placing when a presence attribute or the jump button's
@@ -6280,7 +6283,7 @@ Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
               or when they don't fit at RowGap either, the edge column
               fills and the rest continue one column further in, from its
               top down (then up the next), each column centred on the edge
-              column's middle. With all eight discs up (measured in
+              column's middle. With eight discs up (measured in
               edge.luau over the ui-loop matrix): 1366 x 768, 1024 x 768,
               1510 x 855 and 1920 x 1080 hold them in one column at
               ButtonGap; 1280 x 600 and 1000 x 585 in two columns at
@@ -6312,7 +6315,17 @@ Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
               (EdgeSlot.shows) and the panel's own DECKS disc closes it;
               they come back in their places when it closes. On desktop
               and tablet the whole rail stays beside the panel (brief 61
-              item 158). MOON
+              item 158). The DJ LINE disc (the queue glyph, just above the
+              gear and STAFF; brief 61 items 159 and 165) opens the DJ
+              LINE panel (DjLine; section 35's DJ decks): ButtonGap left
+              of the rail's leftmost column, level with its disc, raised
+              to end ScreenMargin over the bottom and TargetSpacing over
+              the jump button and RUN (MixLinePanelLayout, DjLineScreen).
+              On a phone it covers the rail as the DJ panel does
+              (EdgeCover names DjLine) and reaches the screen's middle, so
+              the top-centre pills hide while any cover is set
+              (TopStackRules.hidden). Its ring pulses while the line has
+              news the player hasn't seen, until the panel opens. MOON
               (section 30) and PHOTO are always present, PHOTO at the top.
               Offline tests: studio/player/tests/edge.luau and
               dj_panel_clear.luau.
@@ -6366,7 +6379,10 @@ Touch sprint  On a touch screen whose last input was a touch, a RUN disc
               hiding (the last input no longer a touch). Roblox's jump button
               stays as it is (brief 36 answer 11). While the disc shows, the
               Sprint client publishes the jump button's box (EdgeJump, above)
-              for the edge discs that stand over it.
+              for the edge discs that stand over it. While a panel covers the
+              rail (EdgeCover set: the DJ panel or the DJ LINE panel on a
+              phone) the RUN disc hides and the Humanoid's Jumping state is
+              off, which hides the jump button; the thumbstick stays.
 Edge discs    EdgeDisc (ReplicatedStorage.DalbitPlayer) draws the HUD spec's
               icon disc for any client: glass, a ring, a drawn icon, the
               ring inside the disc (its outer edge ButtonSize across, as
@@ -8886,16 +8902,34 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               take claims it again; a take while that release is pending calls
               it off.
               The line's cards (MixLineHud) stand at
-              the left edge under the chat window and its input bar: the
-              waiting place, YOU'RE UP, TAKE THE DECKS with its clock (the take
-              is the booth prompt), and the DJ's turn-end card for 15 s from
+              the left edge under the chat window and its input bar: YOU'RE
+              UP, TAKE THE DECKS with its clock (the take is the booth
+              prompt), and the DJ's turn-end card for 15 s from
               the turn's end (the set word and grades, or LEFT EARLY or SKIPPED;
               SHIFT and JOBS as the MOON paid with VIP or DOUBLE MOON applied,
               MixLinePay, a row with nothing earned left out; REJOIN DJ LINE, or
               DJ LINE BACK IN while a vote's bar runs; the gamepad's B closes
               it; no card for a B2B guest who left; a B2B host who leaves the
               decks gets LEFT EARLY at once, unless they left the server; no
-              hairline on a card with no pay rows). The hall's decks are the
+              hairline on a card with no pay rows). Everything else about
+              the line is the DJ LINE panel's (brief 61 items 159 and 165; the
+              DjLine and PhoneDjLine boards; DjLine over MixLineDiscFlow, one
+              state machine, MixLinePanel.model and MixLinePanelLayout): the
+              disc on the rail (section 29) in a music area off the decks,
+              its ring pulsing for unseen news until the panel opens; the
+              panel's header DJ LINE and its tag (the count, LINE EMPTY,
+              DECKS FREE, or CALL MISSED, LEFT THE DJ LINE, UNLOCK,
+              COULDN'T JOIN, DJ ROLE LOCKED), NEXT and YOUR PLACE, JOIN or
+              LEAVE DJ LINE (LEAVE asks LEAVE DJ LINE?), YOU'RE UP with TAKE
+              THE DECKS, BACK IN while barred, UNLOCK and DJ PASS with their
+              prices (UNLOCK asks UNLOCK THE DJ ROLE?, both through the
+              profile server as the WORK chip's), and under a rule the set
+              block: SKIP DJ (asks START A SKIP VOTE?), SKIP DJ IN m:ss
+              before voting opens, not drawn when no vote can start; the
+              vote's SKIP DJ? and clock with YES and NO or the tally and
+              VOTED; the result; the B2B invite. No hint or reason lines.
+              Leaving the music area, however, drops the panel and unseen
+              news. The hall's decks are the
               player DJ's
               mixer panel (DalbitMix: two decks with PLAY, CUE, LOAD, SYNC, hot
               cues, loops, jog and tempo, a three-band EQ, filter and fader per

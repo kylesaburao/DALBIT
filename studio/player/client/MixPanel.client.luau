@@ -292,7 +292,9 @@ player:SetAttribute(D.EdgeDecksAttribute, nil)
 scope:add(function()
 	player:SetAttribute(D.EdgeDecksAttribute, nil)
 	player:SetAttribute(DECKS_BOX, nil)
-	player:SetAttribute(D.EdgeCoverAttribute, nil)
+	if player:GetAttribute(D.EdgeCoverAttribute) == D.EdgeDecks then
+		player:SetAttribute(D.EdgeCoverAttribute, nil)
+	end
 	if player:GetAttribute(D.EdgeOpenAttribute) == D.EdgeDecks then
 		player:SetAttribute(D.EdgeOpenAttribute, nil)
 	end
@@ -547,9 +549,13 @@ relayout = function()
 		safe = safe,
 	})
 	-- on a phone the open panel covers the rail, which keeps only the DECKS disc (the panel's own, in its header)
+	-- it clears only its own cover: another panel's (the DJ LINE panel's on a phone) stays
 	local cover = if open and MixPanelFit.phone(size.X, display, rail) then D.EdgeDecks else nil
-	if player:GetAttribute(D.EdgeCoverAttribute) ~= cover then
+	local current = player:GetAttribute(D.EdgeCoverAttribute)
+	if cover ~= nil and current ~= cover then
 		player:SetAttribute(D.EdgeCoverAttribute, cover)
+	elseif cover == nil and current == D.EdgeDecks then
+		player:SetAttribute(D.EdgeCoverAttribute, nil)
 	end
 	lastResult = result
 	local picked = GuiService.SelectedObject
