@@ -22,7 +22,8 @@
 --   Plate           a plate role (HudText.PlateRole): Panel or Solid
 --   PaneSpec        a Pane: its layout, fixed height and plate; PaneSlots the frames a Pane hands its groups
 --   CardSpec        a Card in a grid
---   SlotPart        a SlotPill's words: Text (HEADING), Value (a VALUE clock), Amount; SlotPillSpec what a slot shows
+--   SlotPart        a SlotPill's words: Heading (HEADING words), Value (a VALUE clock), Amount; SlotPillSpec what a
+--                   slot shows
 -- APIs (components.md section 7): TypeApi, AmountApi<A>, ButtonApi<B>, ToggleApi<T>, ActionStackApi<S>,
 -- ActionStackRulesApi, PriceBlockApi<P>, PaneHeaderApi<H>, NoticeApi<N>, ListApi<L>, PaneApi<P>, CardApi<C>,
 -- SlotPillApi<P>.
@@ -113,7 +114,7 @@ export type CardSpec = {
 }
 
 export type SlotPart =
-	{ kind: "Text", text: string }
+	{ kind: "Heading", text: string }
 	| { kind: "Value", text: string }
 	| { kind: "Amount", amount: AmountSpec }
 

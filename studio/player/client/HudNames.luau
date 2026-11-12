@@ -36,7 +36,7 @@
 --   HudNames.PickState.<s>  a ListRow's or Card's state: Rest, Selected, Unavailable
 --   HudNames.PaneLayout.<l>  a Pane's layout: Tall (one column), Compact (header over columns)
 --   HudNames.Slot.<s>      a SlotPill's screen slot: Emergency, Status, Toast, Bar
---   HudNames.SlotPartKind.<k>  a SlotPill's words: Text (HEADING), Value (a VALUE clock), Amount
+--   HudNames.SlotPartKind.<k>  a SlotPill's words: Heading (HEADING words), Value (a VALUE clock), Amount
 --   HudNames.Attr.<a>      instance attributes: PromptOff (a ProximityPrompt's; true = the house prompt renderer leaves
 --                          it alone), PromptHouse (a ProximityPrompt's house mark, set on the client only by
 --                          HousePrompts: true = restyled by it, false = given back to Roblox's style)
@@ -74,7 +74,7 @@ export type NoticeKind = "Done" | "Failed" | "Info"
 export type PickState = "Rest" | "Selected" | "Unavailable"
 export type PaneLayout = "Tall" | "Compact"
 export type Slot = "Emergency" | "Status" | "Toast" | "Bar"
-export type SlotPartKind = "Text" | "Value" | "Amount"
+export type SlotPartKind = "Heading" | "Value" | "Amount"
 
 local State: { Rest: State, Lit: State, Unavailable: State } = table.freeze({
 	Rest = "Rest" :: State,
@@ -265,8 +265,8 @@ local Slot: { Emergency: Slot, Status: Slot, Toast: Slot, Bar: Slot } = table.fr
 	Bar = "Bar" :: Slot,
 })
 
-local SlotPartKind: { Text: SlotPartKind, Value: SlotPartKind, Amount: SlotPartKind } = table.freeze({
-	Text = "Text" :: SlotPartKind,
+local SlotPartKind: { Heading: SlotPartKind, Value: SlotPartKind, Amount: SlotPartKind } = table.freeze({
+	Heading = "Heading" :: SlotPartKind,
 	Value = "Value" :: SlotPartKind,
 	Amount = "Amount" :: SlotPartKind,
 })
