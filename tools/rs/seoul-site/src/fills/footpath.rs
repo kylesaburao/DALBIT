@@ -212,7 +212,7 @@ pub fn build(i: &BuildInputs, towers: &[TowerKey], key: &str, walks: &[NodeId]) 
         }
     }
     let swatches = FinishSet::from_inputs(i, &finish_keys(&FINISHES)?)?;
-    Ok(o.finish(facts, &swatches)?)
+    Ok(o.finish(facts, &swatches, &view.facts.district)?)
 }
 
 /// `seoul.site.footpath.<key>`: the primaries (`fills::primaries`), `extra` (the walks, for `yard`), then `consts`

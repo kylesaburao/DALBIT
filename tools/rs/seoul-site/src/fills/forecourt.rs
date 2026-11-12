@@ -61,7 +61,7 @@ pub fn build(i: &BuildInputs, towers: &[TowerKey], n: u32) -> BuildResult<FillFa
     let mut o = Out::new(ElementId::of(ids::SECTION, FORECOURT, &ids::forecourt_key(n)).map_err(SiteError::from)?);
     forecourt(&mut o, &view, &pv, n)?;
     let swatches = FinishSet::from_inputs(i, &finish_keys(&FINISHES)?)?;
-    Ok(o.finish(FillFacts::default(), &swatches)?)
+    Ok(o.finish(FillFacts::default(), &swatches, &view.facts.district)?)
 }
 
 /// `seoul.site.forecourt.<key>`: the primaries (`fills::primaries`), `extra`, then `consts` (Kit's `COPLANAR_SET`
