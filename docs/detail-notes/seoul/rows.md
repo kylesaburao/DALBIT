@@ -77,7 +77,7 @@ is encoded:
 - `PartAttrs` is {part, name, kind, value...}; kind 1 a number (value the number), 2 a string (value a Strings index), 3
   a boolean (value 0 or 1), each one value cell; kind 4 a CFrame (six value cells x, y, z, yaw, pitch, roll); kind 5 a
   Color3 (three value cells r, g, b, each a whole number 0 to 255). An attribute row's width follows its kind (4, 9 or
-  7 cells); kinds 4 and 5 are Rust only (the Python pages never write them).
+  6 cells); kinds 4 and 5 are Rust only (the Python pages never write them).
 The column positions are seoul_rows.py's `COLUMNS` (`STRING_COLUMNS`, `OPTIONAL_STRING_COLUMNS`, `BOOL_COLUMNS`,
 `ATTR_KIND_*`, `BOOL_*`, `NO_STRING`) and SeoulNames.Rows' `Columns` (`AttrKind`, `Bool`, `NoString`); the two must
 match. The Rust-only codes (`ATTR_KIND_CFRAME` 4, `ATTR_KIND_COLOR3` 5, the world pivot's columns) are

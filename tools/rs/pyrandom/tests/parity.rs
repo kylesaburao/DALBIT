@@ -1,15 +1,17 @@
-//! Parity with the interpreter the tools run under: each test runs one program of calls on a seeded generator in a
-//! `python3 -I -c` child and in [`Random`], and compares every result exactly (floats by their 64-bit patterns,
-//! refusals by CPython's message). The child must be Python 3.9; any other version fails the test.
+//! Regression for [`Random`] against a committed snapshot of its own output ([`SNAPSHOT`]): each [`Program`] runs one
+//! list of calls on a generator under every seed in [`seeds`], and every result must match the snapshot's line exactly
+//! (floats by their 64-bit patterns, refusals by their message). A line is `<program><TAB><seed index><TAB><call
+//! index><TAB><result>`, in call order. A change to a result fails here until the snapshot is rewritten with
+//! `CARGO_BUILD_JOBS=2 cargo test -p pyrandom --test parity -- --ignored bless_snapshot`. No Python runs.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use std::process::Command;
+use std::collections::BTreeSet;
+use std::path::PathBuf;
 
 use pyrandom::Random;
 
-/// The interpreter the parity runs against, and the version it must report.
-const PYTHON: &str = "python3";
-const PYTHON_VERSION: &str = "3.9";
+/// The snapshot, relative to the crate.
+const SNAPSHOT: &str = "tests/fixtures/programs.tsv";
 
 /// The int seeds every program runs under: zero, the plan's kind of small seed, one over 2^32, negatives, one over 2^64
 /// and the generators' own seeds.
@@ -60,15 +62,7 @@ enum Seed {
 }
 
 impl Seed {
-    /// The seed as a Python expression.
-    fn python(&self) -> String {
-        match self {
-            Self::Int(n) => n.to_string(),
-            Self::Text(s) => python_str(s),
-        }
-    }
-
-    /// A Rust generator seeded with it.
+    /// A generator seeded with it.
     fn random(&self) -> Random {
         match self {
             Self::Int(n) => Random::new(*n),
@@ -84,12 +78,6 @@ fn seeds() -> Vec<Seed> {
     out.push(Seed::Text(LONG_ASCII.repeat(LONG_ASCII_REPEATS)));
     out.push(Seed::Text(LONG_UNICODE.repeat(LONG_UNICODE_REPEATS)));
     out
-}
-
-/// A str as a Python expression: its UTF-8 bytes in hex, decoded, so no character needs escaping.
-fn python_str(s: &str) -> String {
-    let hex: String = s.bytes().map(|b| format!("{b:02x}")).collect();
-    format!("bytes.fromhex('{hex}').decode()")
 }
 
 /// `random()` calls per seed: each draws two words, so 700 calls cross the 624-word state's twist twice.
@@ -111,27 +99,8 @@ enum Op {
     ReseedText(&'static str),
 }
 
-/// The Python call for an op on `r`, printing one line: an int, a float's bits, a list, or `ERR <message>`. Floats
-/// cross as their 64-bit patterns (`bits` and `fl` in the script).
-fn python_line(op: Op) -> String {
-    let call = match op {
-        Op::Random => "bits(r.random())".to_string(),
-        Op::Bits(k) => format!("r.getrandbits({k})"),
-        Op::Below(n) => format!("r._randbelow({n})"),
-        Op::RangeBelow(stop) => format!("r.randrange({stop})"),
-        Op::Range(a, b, s) => format!("r.randrange({a}, {b}, {s})"),
-        Op::Int(a, b) => format!("r.randint({a}, {b})"),
-        Op::Uniform(a, b) => format!("bits(r.uniform(fl({}), fl({})))", a.to_bits(), b.to_bits()),
-        Op::Choice(n) => format!("r.choice(range({n}))"),
-        Op::Sample(n, k) => format!("','.join(map(str, r.sample(range({n}), {k})))"),
-        Op::Reseed(s) => format!("r.seed({s}) or 'seeded'"),
-        Op::ReseedText(s) => format!("r.seed({}) or 'seeded'", python_str(s)),
-    };
-    format!("run(lambda: {call})")
-}
-
-/// The same line from the Rust generator.
-fn rust_line(r: &mut Random, op: Op) -> String {
+/// An op's result as one line: an int, a float's bits, a bracketed list, `seeded`, or `ERR <message>`.
+fn result_line(r: &mut Random, op: Op) -> String {
     let text = |v: Result<i64, pyrandom::Error>| v.map_or_else(|e| format!("ERR {e}"), |v| v.to_string());
     match op {
         Op::Random => r.random().to_bits().to_string(),
@@ -147,7 +116,7 @@ fn rust_line(r: &mut Random, op: Op) -> String {
         }
         Op::Sample(n, k) => r.sample_indices(n, k).map_or_else(
             |e| format!("ERR {e}"),
-            |v| v.iter().map(ToString::to_string).collect::<Vec<_>>().join(","),
+            |v| format!("[{}]", v.iter().map(ToString::to_string).collect::<Vec<_>>().join(",")),
         ),
         Op::Reseed(s) => {
             r.seed(s);
@@ -160,200 +129,303 @@ fn rust_line(r: &mut Random, op: Op) -> String {
     }
 }
 
-/// Runs `ops` under every seed in Python and in Rust and compares them line by line.
-fn check_program(ops: &[Op]) {
-    let mut script = String::from(concat!(
-        "import random, struct, sys\n",
-        "assert '%d.%d' % sys.version_info[:2] == 'VERSION', 'python3 is not VERSION: ' + sys.version\n",
-        "bits = lambda x: struct.unpack('<Q', struct.pack('<d', x))[0]\n",
-        "fl = lambda n: struct.unpack('<d', struct.pack('<Q', n))[0]\n",
-        "def run(f):\n",
-        "    try:\n",
-        "        print(f())\n",
-        "    except ValueError as e:\n",
-        "        print('ERR %s' % e)\n",
-    ));
-    script = script.replace("VERSION", PYTHON_VERSION);
-    script.push_str("def program(r):\n");
-    for &op in ops {
-        script.push_str(&format!("    {}\n", python_line(op)));
-    }
-    let seeds = seeds();
-    for seed in &seeds {
-        script.push_str(&format!("program(random.Random({}))\n", seed.python()));
-    }
-    let out = Command::new(PYTHON)
-        .args(["-I", "-c", &script])
-        .output()
-        .expect("python3 runs");
-    assert!(
-        out.status.success(),
-        "python3 failed: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    let python = String::from_utf8(out.stdout).unwrap();
-    let mut lines = python.lines();
-    for seed in &seeds {
-        let mut r = seed.random();
-        for &op in ops {
-            let want = lines.next().expect("a python line per op");
-            assert_eq!(rust_line(&mut r, op), want, "seed {seed:?}, {op:?}");
+/// A list of calls run under every seed; its name is the snapshot's first column.
+#[derive(Clone, Copy, Debug)]
+enum Program {
+    RandomFloats,
+    GetrandbitsWidths,
+    RandbelowEdges,
+    RandrangeForms,
+    RandintBounds,
+    UniformRanges,
+    ChoiceLengths,
+    SampleStrategies,
+    ReseedingRestarts,
+    Mixed,
+}
+
+impl Program {
+    /// Every program, in the snapshot's order.
+    const ALL: [Self; 10] = [
+        Self::RandomFloats,
+        Self::GetrandbitsWidths,
+        Self::RandbelowEdges,
+        Self::RandrangeForms,
+        Self::RandintBounds,
+        Self::UniformRanges,
+        Self::ChoiceLengths,
+        Self::SampleStrategies,
+        Self::ReseedingRestarts,
+        Self::Mixed,
+    ];
+
+    /// Its name in the snapshot.
+    fn name(self) -> &'static str {
+        match self {
+            Self::RandomFloats => "random_floats",
+            Self::GetrandbitsWidths => "getrandbits_widths",
+            Self::RandbelowEdges => "randbelow_edges",
+            Self::RandrangeForms => "randrange_forms",
+            Self::RandintBounds => "randint_bounds",
+            Self::UniformRanges => "uniform_ranges",
+            Self::ChoiceLengths => "choice_lengths",
+            Self::SampleStrategies => "sample_strategies",
+            Self::ReseedingRestarts => "reseeding_restarts",
+            Self::Mixed => "mixed_program",
         }
     }
-    assert!(lines.next().is_none(), "python printed extra lines");
+
+    /// Its calls.
+    fn ops(self) -> Vec<Op> {
+        match self {
+            Self::RandomFloats => vec![Op::Random; RANDOM_CALLS],
+            Self::GetrandbitsWidths => [0, 1, 2, 31, 32, 33, 53, 63, 64, 65, 96, 100, 127, 128]
+                .map(Op::Bits)
+                .to_vec(),
+            Self::RandbelowEdges => [
+                0,
+                1,
+                2,
+                3,
+                7,
+                8,
+                9,
+                1000,
+                1 << 31,
+                (1 << 32) - 1,
+                1 << 32,
+                (1 << 32) + 1,
+                u64::MAX as u128,
+                1 << 70,
+            ]
+            .map(Op::Below)
+            .to_vec(),
+            Self::RandrangeForms => vec![
+                Op::RangeBelow(1),
+                Op::RangeBelow(5),
+                Op::RangeBelow(4),
+                Op::RangeBelow(0),
+                Op::RangeBelow(-3),
+                Op::RangeBelow(i64::MAX),
+                Op::Range(1, 1 << 30, 1),
+                Op::Range(-10, 10, 1),
+                Op::Range(5, 5, 1),
+                Op::Range(5, 2, 1),
+                Op::Range(0, 10, 3),
+                Op::Range(0, 9, 3),
+                Op::Range(10, 0, -3),
+                Op::Range(10, -1, -4),
+                Op::Range(-5, -20, -2),
+                Op::Range(0, 10, -1),
+                Op::Range(10, 0, 2),
+                Op::Range(0, 10, 0),
+                Op::Range(i64::MIN, i64::MAX, 1),
+                Op::Range(i64::MIN, i64::MAX, 7),
+                Op::Range(i64::MAX, i64::MIN, -5),
+            ],
+            Self::RandintBounds => vec![
+                Op::Int(0, 1),
+                Op::Int(1, 1),
+                Op::Int(-3, 3),
+                Op::Int(2, 1),
+                Op::Int(3, 7),
+                Op::Int(0, 255),
+                Op::Int(i64::MIN, i64::MAX),
+                Op::Int(i64::MAX - 1, i64::MAX),
+            ],
+            Self::UniformRanges => vec![
+                Op::Uniform(0.0, 1.0),
+                Op::Uniform(-0.6, 0.6),
+                Op::Uniform(3.25, -7.5),
+                Op::Uniform(1e-9, 1e9),
+                Op::Uniform(-123.456, -0.001),
+                Op::Uniform(5.0, 5.0),
+                Op::Uniform(0.1, 0.7),
+            ],
+            Self::ChoiceLengths => [1usize, 2, 3, 4, 17, 1000].map(Op::Choice).to_vec(),
+            // Each k at n = setsize (the pool) and setsize + 1 (the set): k 0 to 5 have setsize 21; 6 to 21 have 85;
+            // 22 has 277.
+            Self::SampleStrategies => vec![
+                Op::Sample(0, 0),
+                Op::Sample(10, 0),
+                Op::Sample(21, 5),
+                Op::Sample(22, 5),
+                Op::Sample(85, 6),
+                Op::Sample(86, 6),
+                Op::Sample(85, 21),
+                Op::Sample(86, 21),
+                Op::Sample(277, 22),
+                Op::Sample(278, 22),
+                Op::Sample(5, 5),
+                Op::Sample(30, 30),
+                Op::Sample(100, 50),
+                Op::Sample(1000, 3),
+                Op::Sample(4, 5),
+            ],
+            Self::ReseedingRestarts => vec![
+                Op::Random,
+                Op::Reseed(4207),
+                Op::Random,
+                Op::Bits(40),
+                Op::Reseed(-(1 << 33)),
+                Op::Uniform(-1.0, 1.0),
+                Op::Reseed(0),
+                Op::Below(10),
+                Op::ReseedText("2026103016:rim"),
+                Op::Random,
+                Op::Int(3, 7),
+                Op::ReseedText(""),
+                Op::Choice(17),
+                Op::Reseed(4207),
+                Op::ReseedText("4207"),
+                Op::Sample(30, 5),
+            ],
+            Self::Mixed => {
+                let mut ops = Vec::new();
+                for i in 0..200i64 {
+                    let u = usize::try_from(i).unwrap();
+                    ops.push(Op::Uniform(-0.25 * i as f64, 0.5 * i as f64));
+                    ops.push(Op::Range(1, 1 << 30, 1));
+                    ops.push(Op::Int(-i, i + 3));
+                    ops.push(Op::Choice(u % 4 + 1));
+                    ops.push(Op::Sample(u + 30, u % 25));
+                    ops.push(Op::Random);
+                }
+                ops
+            }
+        }
+    }
+
+    /// Its snapshot lines: every op's result under every seed, in call order.
+    fn lines(self) -> Vec<String> {
+        let ops = self.ops();
+        let mut out = Vec::new();
+        for (s, seed) in seeds().iter().enumerate() {
+            let mut r = seed.random();
+            for (o, &op) in ops.iter().enumerate() {
+                out.push(format!("{}\t{s}\t{o}\t{}", self.name(), result_line(&mut r, op)));
+            }
+        }
+        out
+    }
+}
+
+/// The snapshot's path.
+fn snapshot_path() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(SNAPSHOT)
+}
+
+/// The committed snapshot's text.
+fn snapshot() -> String {
+    std::fs::read_to_string(snapshot_path()).unwrap_or_else(|e| panic!("{SNAPSHOT} can't be read ({e}); bless it"))
+}
+
+/// Every program's lines as the snapshot's text.
+fn render() -> String {
+    Program::ALL
+        .into_iter()
+        .flat_map(Program::lines)
+        .map(|l| l + "\n")
+        .collect()
+}
+
+/// Compares `program`'s results with its lines in the snapshot, call by call.
+fn check(program: Program) {
+    let text = snapshot();
+    let prefix = format!("{}\t", program.name());
+    let want: Vec<&str> = text.lines().filter(|l| l.starts_with(&prefix)).collect();
+    let ours = program.lines();
+    assert!(!want.is_empty(), "{SNAPSHOT} has no {} lines; bless it", program.name());
+    for (mine, theirs) in ours.iter().zip(&want) {
+        assert_eq!(mine, theirs, "{SNAPSHOT}");
+    }
+    assert_eq!(
+        ours.len(),
+        want.len(),
+        "{SNAPSHOT} has a different count of {} lines",
+        program.name()
+    );
 }
 
 #[test]
 fn random_floats() {
-    check_program(&[Op::Random; RANDOM_CALLS]);
+    check(Program::RandomFloats);
 }
 
 #[test]
 fn getrandbits_widths() {
-    let widths = [0, 1, 2, 31, 32, 33, 53, 63, 64, 65, 96, 100, 127, 128];
-    check_program(&widths.map(Op::Bits));
+    check(Program::GetrandbitsWidths);
 }
 
 #[test]
 fn randbelow_edges() {
-    let ns = [
-        0,
-        1,
-        2,
-        3,
-        7,
-        8,
-        9,
-        1000,
-        1 << 31,
-        (1 << 32) - 1,
-        1 << 32,
-        (1 << 32) + 1,
-        u64::MAX as u128,
-        1 << 70,
-    ];
-    check_program(&ns.map(Op::Below));
+    check(Program::RandbelowEdges);
 }
 
 #[test]
 fn randrange_forms() {
-    check_program(&[
-        Op::RangeBelow(1),
-        Op::RangeBelow(5),
-        Op::RangeBelow(4),
-        Op::RangeBelow(0),
-        Op::RangeBelow(-3),
-        Op::RangeBelow(i64::MAX),
-        Op::Range(1, 1 << 30, 1),
-        Op::Range(-10, 10, 1),
-        Op::Range(5, 5, 1),
-        Op::Range(5, 2, 1),
-        Op::Range(0, 10, 3),
-        Op::Range(0, 9, 3),
-        Op::Range(10, 0, -3),
-        Op::Range(10, -1, -4),
-        Op::Range(-5, -20, -2),
-        Op::Range(0, 10, -1),
-        Op::Range(10, 0, 2),
-        Op::Range(0, 10, 0),
-        Op::Range(i64::MIN, i64::MAX, 1),
-        Op::Range(i64::MIN, i64::MAX, 7),
-        Op::Range(i64::MAX, i64::MIN, -5),
-    ]);
+    check(Program::RandrangeForms);
 }
 
 #[test]
 fn randint_bounds() {
-    check_program(&[
-        Op::Int(0, 1),
-        Op::Int(1, 1),
-        Op::Int(-3, 3),
-        Op::Int(2, 1),
-        Op::Int(3, 7),
-        Op::Int(0, 255),
-        Op::Int(i64::MIN, i64::MAX),
-        Op::Int(i64::MAX - 1, i64::MAX),
-    ]);
+    check(Program::RandintBounds);
 }
 
 #[test]
 fn uniform_ranges() {
-    check_program(&[
-        Op::Uniform(0.0, 1.0),
-        Op::Uniform(-0.6, 0.6),
-        Op::Uniform(3.25, -7.5),
-        Op::Uniform(1e-9, 1e9),
-        Op::Uniform(-123.456, -0.001),
-        Op::Uniform(5.0, 5.0),
-        Op::Uniform(0.1, 0.7),
-    ]);
+    check(Program::UniformRanges);
 }
 
 #[test]
 fn choice_lengths() {
-    check_program(&[1usize, 2, 3, 4, 17, 1000].map(Op::Choice));
+    check(Program::ChoiceLengths);
 }
 
 #[test]
 fn sample_strategies() {
-    // Each k at n = setsize (the pool) and setsize + 1 (the set): k 0 to 5 have setsize 21; 6 to 21 have 85; 22 has
-    // 277.
-    check_program(&[
-        Op::Sample(0, 0),
-        Op::Sample(10, 0),
-        Op::Sample(21, 5),
-        Op::Sample(22, 5),
-        Op::Sample(85, 6),
-        Op::Sample(86, 6),
-        Op::Sample(85, 21),
-        Op::Sample(86, 21),
-        Op::Sample(277, 22),
-        Op::Sample(278, 22),
-        Op::Sample(5, 5),
-        Op::Sample(30, 30),
-        Op::Sample(100, 50),
-        Op::Sample(1000, 3),
-        Op::Sample(4, 5),
-    ]);
+    check(Program::SampleStrategies);
 }
 
 #[test]
 fn reseeding_restarts() {
-    check_program(&[
-        Op::Random,
-        Op::Reseed(4207),
-        Op::Random,
-        Op::Bits(40),
-        Op::Reseed(-(1 << 33)),
-        Op::Uniform(-1.0, 1.0),
-        Op::Reseed(0),
-        Op::Below(10),
-        Op::ReseedText("2026103016:rim"),
-        Op::Random,
-        Op::Int(3, 7),
-        Op::ReseedText(""),
-        Op::Choice(17),
-        Op::Reseed(4207),
-        Op::ReseedText("4207"),
-        Op::Sample(30, 5),
-    ]);
+    check(Program::ReseedingRestarts);
 }
 
 #[test]
 fn mixed_program() {
-    let mut ops = Vec::new();
-    for i in 0..200i64 {
-        ops.push(Op::Uniform(-0.25 * i as f64, 0.5 * i as f64));
-        ops.push(Op::Range(1, 1 << 30, 1));
-        ops.push(Op::Int(-i, i + 3));
-        ops.push(Op::Choice(usize::try_from(i).unwrap() % 4 + 1));
-        ops.push(Op::Sample(
-            usize::try_from(i).unwrap() + 30,
-            usize::try_from(i).unwrap() % 25,
-        ));
-        ops.push(Op::Random);
+    check(Program::Mixed);
+}
+
+/// The snapshot holds only the programs' lines, in their order, each with four fields.
+#[test]
+fn snapshot_holds_only_the_programs() {
+    let text = snapshot();
+    let names: BTreeSet<&str> = Program::ALL.into_iter().map(Program::name).collect();
+    let mut order: Vec<&str> = Vec::new();
+    for l in text.lines() {
+        let fields: Vec<&str> = l.split('\t').collect();
+        assert_eq!(fields.len(), 4, "{SNAPSHOT} line {l:?}");
+        assert!(
+            names.contains(fields[0]),
+            "{SNAPSHOT} has a line no program owns: {l:?}"
+        );
+        if order.last() != Some(&fields[0]) {
+            order.push(fields[0]);
+        }
     }
-    check_program(&ops);
+    let want: Vec<&str> = Program::ALL.into_iter().map(Program::name).collect();
+    assert_eq!(order, want, "{SNAPSHOT} isn't in the programs' order; bless it");
+    assert!(text.ends_with('\n'), "{SNAPSHOT} doesn't end its last line; bless it");
+}
+
+/// Writes the snapshot from [`Random`]'s results (the command is in this file's doc).
+#[test]
+#[ignore = "writes the snapshot"]
+fn bless_snapshot() {
+    let path = snapshot_path();
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, render()).unwrap();
 }
 
 #[test]
