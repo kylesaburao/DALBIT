@@ -1,5 +1,5 @@
 //! `site.footprint.<T>` (layer 2): a tower's footprint and its convex parts, reserving `foundation` (each part as a
-//! prism through the plate, grown by `JOINT`). One fact, two producers: Stage A (package S2, [`footprint`]) rebuilds the
+//! prism over the owners' band, the plate's underside to the Site's ceiling, grown by `JOINT`). One fact, two producers: Stage A (package S2, [`footprint`]) rebuilds the
 //! Python's (`seoul_towers.footprints`' kit branch, `seoul_towers.py:296`: the hull of the raft's corners and the
 //! collar's outline, cut outside the drum's outer line), Stage B (package S7) takes seoul-facades' footprint and applies
 //! the same cut. Every reader is unchanged.
@@ -106,11 +106,11 @@ impl Footprint {
     }
 }
 
-/// The `foundation` keep-outs of `owner`: each convex part as a prism from the plate's underside to its top, grown by
-/// `JOINT`.
-pub fn keep_outs(owner: &NodeId, fp: &Footprint, d: &District) -> Result<Vec<KeepOut>, SiteError> {
-    let clearance = Clearance::new(JOINT, d.joint)?;
-    let (z0, z1) = (d.road_z - d.ground_t, d.road_z);
+/// The `foundation` keep-outs of `owner`: each convex part as a prism over `z` (the owners' band), grown by `joint`
+/// (`JOINT`, the district's `joint_w`).
+pub fn keep_outs(owner: &NodeId, fp: &Footprint, z: [f64; 2], joint: f64) -> Result<Vec<KeepOut>, SiteError> {
+    let clearance = Clearance::new(JOINT, joint)?;
+    let [z0, z1] = z;
     fp.parts
         .iter()
         .map(|p| {
@@ -140,7 +140,8 @@ fn element(
     set: f64,
 ) -> Result<ElementOut<Footprint>, SiteError> {
     let fp = footprint_from(t, form, sources, ctx, set)?;
-    let keep_outs = keep_outs(&id(t)?, &fp, district)?;
+    let band = [district.road_z - district.ground_t, district.road_z];
+    let keep_outs = keep_outs(&id(t)?, &fp, band, district.joint)?;
     Ok(ElementOut {
         rows: ElementRows::new(ElementId::of(ids::SECTION, FOOTPRINT, ids::tower_key(t))?),
         keep_outs,
