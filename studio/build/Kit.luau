@@ -243,6 +243,10 @@ Kit.Display = {
 	-- 0), makes the HUD lay out for that screen and confines each HUD GUI's content to it at the top left
 	-- (ReplicatedStorage.DalbitPlayer.HudViewport, whose header is the contract); outside Studio it is never read
 	ViewportOverrideAttribute = "ViewportOverride",
+	-- A panel covering the rail (the hall DJ panel open on a phone, brief 61 item 158): this LocalPlayer attribute, set
+	-- locally by that panel's client, names the one disc that keeps showing (its DECKS disc); every other disc hides
+	-- until it clears (EdgeSlot.shows). nil while nothing covers the rail
+	EdgeCoverAttribute = "EdgeCover",
 }
 -- The inverted look, a display calling for attention (a lift standing open for its passengers): a solid Led field
 -- with black ink, faded between the two looks

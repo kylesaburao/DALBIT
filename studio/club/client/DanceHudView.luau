@@ -432,6 +432,7 @@ function DanceHudView.rescale(view: View, c: Config, player: Player)
 		return
 	end
 	view.disc.root.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
+	view.disc.root.Visible = EdgeSlot.shows(c.disc, player:GetAttribute(c.edgeCoverAttribute))
 	local headH = view.head.AbsoluteSize.Y / s
 	local contentH = view.bodyList.AbsoluteContentSize.Y / s
 	local pads = c.sectionGap + c.panelPad -- the body's padding above and below its grid

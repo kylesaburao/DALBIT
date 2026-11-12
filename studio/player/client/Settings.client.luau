@@ -264,6 +264,7 @@ end
 -- ---------------------------------------------------------------- open and close
 local EDGE: string, PRESENCE: string, SELF: string = kit(LOOK.EdgeButtons), kit(LOOK.EdgePresence), cfg(A.EdgeSelf)
 local JUMP: string = kit(LOOK.EdgeJumpAttribute) -- the touch jump button's box, which the discs stand over
+local COVER: string = kit(LOOK.EdgeCoverAttribute) -- the disc a panel covering the rail keeps (EdgeSlot.shows)
 local STATE = HudNames.State
 -- the one edge panel open at a time (EdgeSlot.panel, set below): the disc toggles it, another disc's panel closes it
 local edge: EdgeSlot.Panel
@@ -307,6 +308,7 @@ local function place()
 		warnOnce("the gear has no place: EdgeSelf " .. SELF .. " is not in EdgeButtons")
 		return
 	end
+	disc.root.Visible = EdgeSlot.shows(SELF, player:GetAttribute(COVER))
 	local right, centre, size = screen.X - slot.inset, screen.Y / 2 - slot.rise, slot.size
 	disc.root.Position = UDim2.fromOffset(right, centre)
 	disc.root.Size = UDim2.fromOffset(size, size)
@@ -320,7 +322,7 @@ local function place()
 	list.ScrollBarThickness = if cut then stroke else 0
 end
 -- script-lifetime: the presence attributes and the panel's own GUI live for the whole session
-EdgeSlot.watch(player, PRESENCE, place, JUMP)
+EdgeSlot.watch(player, PRESENCE, place, JUMP, COVER)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(place)
 HudViewport.watch(place) -- script-lifetime: Studio's screen override

@@ -32,6 +32,14 @@
 -- attribute Kit.Display.EdgeJumpAttribute (a Rect in absolute GUI px, measured from PlayerGui.TouchGui's JumpButton,
 -- else EdgeSlot.jumpRule's, nil off touch), read with EdgeBox.read against the GUI's AbsolutePosition. A client watches
 -- that attribute with EdgeSlot.watch's `jump`.
+-- A panel that covers the rail (the hall DJ panel open on a phone, brief 61 item 158) keeps one disc there: the LocalPlayer
+-- attribute Kit.Display.EdgeCoverAttribute (set locally by that panel's client, nil while nothing covers the rail) names the
+-- disc that keeps showing, and every other disc hides until it clears (EdgeSlot.shows, watched with EdgeSlot.watch's
+-- `cover`). The discs keep their places meanwhile, so they come back where they were.
+--   EdgeSlot.shows(name, keep) -> boolean   disc `name` shows: nothing covers the rail (`keep`, the attribute's value, not
+--                                           a string) or it is the disc kept
+--   EdgeSlot.extent(n, screenH, s, p, jumpTop) -> number   the rail's width from its GUI's right edge, screen px: its
+--                                           columns of `n` present discs (EdgeSlot.grid) and ScreenMargin
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.EdgeSlot. Mirror of studio/player/client/EdgeSlot.luau in the
 -- project folder.
 local EdgeSlot = {}
@@ -75,9 +83,10 @@ function EdgeSlot.shown(player: any, spec: string): { [string]: boolean }
 end
 
 -- Calls `callback` whenever one of the presence attributes (Kit.Display.EdgePresence `spec`) changes on `player`, as
--- every disc moves when one comes or goes, and when `jump` (Kit.Display.EdgeJumpAttribute) is given, whenever the jump
--- button's published box does; returns the connections.
-function EdgeSlot.watch(player: any, spec: string, callback: () -> (), jump: string?): { any }
+-- every disc moves when one comes or goes, when `jump` (Kit.Display.EdgeJumpAttribute) is given, whenever the jump
+-- button's published box does, and when `cover` (Kit.Display.EdgeCoverAttribute) is given, whenever a panel starts or
+-- stops covering the rail; returns the connections.
+function EdgeSlot.watch(player: any, spec: string, callback: () -> (), jump: string?, cover: string?): { any }
 	local connections = {}
 	for _, attribute in EdgeSlot.presence(spec) do
 		local connection = player:GetAttributeChangedSignal(attribute):Connect(callback)
@@ -85,6 +94,9 @@ function EdgeSlot.watch(player: any, spec: string, callback: () -> (), jump: str
 	end
 	if jump ~= nil then
 		table.insert(connections, player:GetAttributeChangedSignal(jump):Connect(callback))
+	end
+	if cover ~= nil then
+		table.insert(connections, player:GetAttributeChangedSignal(cover):Connect(callback))
 	end
 	return connections
 end
@@ -256,6 +268,15 @@ function EdgeSlot.place(
 		column = column,
 		row = row,
 	}
+end
+
+function EdgeSlot.extent(n: number, screenH: number, s: number, p: Spacing, jumpTop: number?): number
+	local grid = EdgeSlot.grid(n, screenH, s, p, jumpTop)
+	return p.ScreenMargin * s + (grid.columns - 1) * (p.ButtonSize + grid.gap) * s + p.ButtonSize * s
+end
+
+function EdgeSlot.shows(name: string, keep: unknown): boolean
+	return type(keep) ~= "string" or name == keep
 end
 
 -- `slot` (screen px at the HUD scale s, as EdgeSlot.place gives) in the units of a GUI drawn under a UIScale of s: its

@@ -6300,9 +6300,22 @@ Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
               presence-close, since its tabs layout hides the disc while
               open): taking a deck opens it and closes any other panel,
               losing the deck closes it, and its own close (B, or the
-              disc) clears the attribute. MOON
+              disc) clears the attribute. The DJ panel keeps the rail
+              clear (MixPanelFit: the rail's width, EdgeSlot.extent, and
+              the device's safe insets). On a phone (the Tablet board's
+              750 px panel no longer fits beside the rail: 844 x 390 and
+              667 x 375) the open DJ panel takes the width inside the
+              safe insets (the Tablet board's at 844 x 390, BPM and TEMPO
+              in its header) and covers the rail: the LocalPlayer
+              attribute EdgeCover (Kit.Display.EdgeCoverAttribute, set by
+              the DJ panel's client) names Decks, every other disc hides
+              (EdgeSlot.shows) and the panel's own DECKS disc closes it;
+              they come back in their places when it closes. On desktop
+              and tablet the whole rail stays beside the panel (brief 61
+              item 158). MOON
               (section 30) and PHOTO are always present, PHOTO at the top.
-              Offline test: studio/player/tests/edge.luau.
+              Offline tests: studio/player/tests/edge.luau and
+              dj_panel_clear.luau.
 Volume        The Mixer, on each client: every Wire into an AudioEmitter
               or AudioDeviceOutput gets its source's group fader (a local
               AudioFader, one per source) between them, the Wire re-pointed

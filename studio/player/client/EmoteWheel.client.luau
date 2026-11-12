@@ -354,6 +354,7 @@ end
 
 local EDGE, PRESENCE, SELF = look(LOOK.EdgeButtons), look(LOOK.EdgePresence), cfg(N.Attr.EdgeSelf)
 local JUMP: string = look(LOOK.EdgeJumpAttribute) -- the touch jump button's box, which the discs stand over
+local COVER: string = look(LOOK.EdgeCoverAttribute) -- the disc a panel covering the rail keeps (EdgeSlot.shows)
 -- the one edge panel open at a time (EdgeSlot.panel, set below): the EMOTE disc and the key toggle the wheel
 local edge: EdgeSlot.Panel
 -- the EMOTE disc (EdgeDisc: Kit.Emotes.ButtonIcon, its hover label ButtonLabel), lit while the wheel is open, sized in
@@ -394,13 +395,13 @@ local function rescale()
 	local jumpTop = if jump ~= nil then jump.y else nil
 	local slot =
 		EdgeSlot.place(EDGE, SELF, EdgeSlot.shown(player, PRESENCE), HudViewport.area(gui).Y, s, SPACING, jumpTop)
-	edgeDisc.root.Visible = slot ~= nil
+	edgeDisc.root.Visible = slot ~= nil and EdgeSlot.shows(SELF, player:GetAttribute(COVER))
 	if slot ~= nil then
 		edgeDisc.root.Size = UDim2.fromOffset(slot.size, slot.size)
 		edgeDisc.root.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
 	end
 end
-for _, c in EdgeSlot.watch(player, PRESENCE, rescale, JUMP) do
+for _, c in EdgeSlot.watch(player, PRESENCE, rescale, JUMP, COVER) do
 	keep(c)
 end
 keep(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale))

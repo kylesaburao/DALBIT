@@ -12,7 +12,10 @@
 -- right-edge discs by EdgeSlot, in a GUI of its own under the topbar's inset as theirs are, present while the LocalPlayer
 -- attribute Kit.Display.EdgeDecksAttribute is true, which this script sets locally while the player owns a deck and the
 -- layout draws no DECKS disc of its own. While the panel shows it publishes the Panel frame's box (EdgeBox, under
--- Kit.Display.EdgeDecks), and the tools' hotbar hides under it. Track titles are MixPanelNames.displayTitle's (no library
+-- Kit.Display.EdgeDecks), and the tools' hotbar hides under it. The layout keeps the rail clear and the device's safe
+-- insets (MixPanelFit, from discGui's area inside the panel's GUI and EdgeSlot.extent); while the panel is open on a
+-- phone (MixPanelFit.phone) it covers the rail, so the LocalPlayer attribute Kit.Display.EdgeCoverAttribute names the
+-- DECKS disc and every other disc hides until it closes (EdgeSlot.shows; brief 61 item 158). Track titles are MixPanelNames.displayTitle's (no library
 -- credit). It mounts MixWave (the waveforms, overviews, meters and the
 -- phase meter) into the slot Frames when that module is present, warning once when it is not. LOAD opens the deck's track list and
 -- MORE's INVITE B2B the guest picker (MixPanelLists, laid out by MixPanelLayout); the played marks are the line strip's Played. While
@@ -40,6 +43,7 @@ local MixLineView = require("../DalbitMix/MixLineView")
 local MixPanelChat = require("./MixPanelChat")
 local MixPanelInput = require("./MixPanelInput")
 local MixPanelEdge = require("./MixPanelEdge")
+local MixPanelFit = require("../DalbitMix/MixPanelFit")
 local MixPanelLists = require("./MixPanelLists")
 local MixTrackList = require("../DalbitMix/MixTrackList")
 local MixPanelInputRules = require("../DalbitMix/MixPanelInputRules")
@@ -288,6 +292,7 @@ player:SetAttribute(D.EdgeDecksAttribute, nil)
 scope:add(function()
 	player:SetAttribute(D.EdgeDecksAttribute, nil)
 	player:SetAttribute(DECKS_BOX, nil)
+	player:SetAttribute(D.EdgeCoverAttribute, nil)
 	if player:GetAttribute(D.EdgeOpenAttribute) == D.EdgeDecks then
 		player:SetAttribute(D.EdgeOpenAttribute, nil)
 	end
@@ -314,12 +319,30 @@ local SPACING: SettingsRules.Sizes & EdgeSlot.Spacing = table.freeze({
 	TargetSpacing = D.TargetSpacing,
 })
 
+-- what EdgeSlot places the rail by: the HUD scale, the discs present and on touch the jump button's top in discGui's px
+local function railInputs(): (number, { [string]: boolean }, number?)
+	local s = SettingsRules.scale(HudViewport.height(SPACING.ReferenceHeight), SPACING)
+	local jump = EdgeBox.read(player, D.EdgeJumpAttribute, discGui.AbsolutePosition)
+	return s, EdgeSlot.shown(player, D.EdgePresence), if jump ~= nil then jump.y else nil
+end
+
+-- MixPanelFit's inputs, screen px: the device's safe insets (discGui keeps to them, the panel's GUI spans the screen) and
+-- the rail's width from the screen's right edge (EdgeSlot.extent of the discs present, the DECKS disc among them)
+local function railFit(): (number, MixPanelFit.Safe)
+	local s, present, jumpTop = railInputs()
+	local _, count = EdgeSlot.index(D.EdgeButtons, D.EdgeDecks, present)
+	local wp, ws, ap, as = gui.AbsolutePosition, gui.AbsoluteSize, discGui.AbsolutePosition, discGui.AbsoluteSize
+	local safe: MixPanelFit.Safe = {
+		left = math.max(0, ap.X - wp.X),
+		right = math.max(0, wp.X + ws.X - ap.X - as.X),
+		bottom = math.max(0, wp.Y + ws.Y - ap.Y - as.Y),
+	}
+	return safe.right + EdgeSlot.extent(count, HudViewport.area(discGui).Y, s, SPACING, jumpTop), safe
+end
+
 -- the disc's place among the right-edge discs present, at the HUD scale; it only places, never re-lays the panel out
 local function placeDisc()
-	local s = SettingsRules.scale(HudViewport.height(SPACING.ReferenceHeight), SPACING)
-	local present = EdgeSlot.shown(player, D.EdgePresence)
-	local jump = EdgeBox.read(player, D.EdgeJumpAttribute, discGui.AbsolutePosition)
-	local jumpTop = if jump ~= nil then jump.y else nil
+	local s, present, jumpTop = railInputs()
 	local slot = EdgeSlot.place(D.EdgeButtons, D.EdgeDecks, present, HudViewport.area(discGui).Y, s, SPACING, jumpTop)
 	disc.root.Visible = discShown and slot ~= nil
 	if slot ~= nil then
@@ -327,7 +350,13 @@ local function placeDisc()
 		disc.root.Position = UDim2.new(1, -slot.inset, HALF, -slot.rise)
 	end
 end
-for _, connection in EdgeSlot.watch(player, D.EdgePresence, placeDisc, D.EdgeJumpAttribute) do
+-- a disc coming or going or the jump button moving re-places the disc and re-lays the panel out beside the rail
+for _, connection in
+	EdgeSlot.watch(player, D.EdgePresence, function()
+		placeDisc()
+		relayout()
+	end, D.EdgeJumpAttribute)
+do
 	scope:add(connection)
 end
 scope:add(discGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeDisc))
@@ -503,16 +532,25 @@ relayout = function()
 	end
 	local kind = inputKind()
 	lastKind = kind
+	local display = MixPanelView.display()
+	local rail, safe = railFit()
 	local result = MixPanelLayout.compute({
 		viewport = { w = math.max(size.X, 1), h = math.max(size.Y, 1) },
 		kind = kind,
-		display = MixPanelView.display(),
+		display = display,
 		open = open,
 		tab = tab,
 		moreOpen = moreOpen,
 		listDeck = listDeck,
 		pickerOpen = pickerOpen,
+		rail = rail,
+		safe = safe,
 	})
+	-- on a phone the open panel covers the rail, which keeps only the DECKS disc (the panel's own, in its header)
+	local cover = if open and MixPanelFit.phone(size.X, display, rail) then D.EdgeDecks else nil
+	if player:GetAttribute(D.EdgeCoverAttribute) ~= cover then
+		player:SetAttribute(D.EdgeCoverAttribute, cover)
+	end
 	lastResult = result
 	local picked = GuiService.SelectedObject
 	if listDeck == nil and not pickerOpen and picked ~= nil and picked:IsDescendantOf(gui) then

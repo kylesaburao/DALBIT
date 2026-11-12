@@ -1,0 +1,56 @@
+--!strict
+-- MixPanelFit: where the hall player DJ panel fits among the screen's right-edge rail and the device's safe insets (brief 61
+-- items 155 and 158; the Tablet, Phone and PhoneCompact boards in docs/detail-notes/61/dj-ui/). Pure Luau, no Roblox API;
+-- requires MixPanelConfig. MixPanelLayout places the panel by it; MixPanel's client decides by it whether the open panel
+-- covers the rail. Every length is screen px.
+--   rail      the px from the screen's right edge to the rail's left edge (the client's: the safe inset on the right and
+--             EdgeSlot.extent of the discs present), nil for one edge disc at scale 1 ScreenMargin in
+--   safe      the device's safe insets (left, right, bottom; the board's notch phone draws 47, 47 and 21), nil for none
+--   MixPanelFit.clear(display, rail) -> number          the px the panel keeps clear at the right: the rail and ButtonGap
+--   MixPanelFit.fullMinWidth(display, rail) -> number   the narrowest screen the full panel fits at scale 1: the panel,
+--                                                       ScreenMargin at the left and the clear right
+--   MixPanelFit.phone(width, display, rail) -> boolean  a phone: the Tablet board's panel (MixPanelConfig.Tabs.Width) no
+--                                                       longer fits between ScreenMargin and the rail. While the panel is
+--                                                       open on a phone the rail shows only the DECKS disc (the panel's
+--                                                       own, in its header) and the panel takes the screen's width
+--   MixPanelFit.tabsRoom(width, display, rail, safe) -> (left, room)   the tabs panel's room: on a phone the width inside
+--                                                       the safe insets (at least ScreenMargin each side), else from
+--                                                       ScreenMargin to the clear right
+--   MixPanelFit.bottom(display, safe) -> number         the panel's gap to the screen's bottom: ScreenMargin, or the safe
+--                                                       inset where it is more
+-- Types: Spacing, Safe. ModuleScript at ReplicatedStorage.DalbitMix.MixPanelFit. Tested by tests/mix_panel_fit.luau.
+local MixPanelConfig = require("./MixPanelConfig")
+
+export type Spacing = { ScreenMargin: number, ButtonSize: number, ButtonGap: number }
+export type Safe = { left: number, right: number, bottom: number }
+
+local MixPanelFit = {}
+
+function MixPanelFit.clear(display: Spacing, rail: number?): number
+	local width = if rail ~= nil then rail else display.ScreenMargin + display.ButtonSize
+	return width + display.ButtonGap
+end
+
+function MixPanelFit.fullMinWidth(display: Spacing, rail: number?): number
+	return MixPanelConfig.Full.Width + display.ScreenMargin + MixPanelFit.clear(display, rail)
+end
+
+function MixPanelFit.phone(width: number, display: Spacing, rail: number?): boolean
+	return width - display.ScreenMargin - MixPanelFit.clear(display, rail) < MixPanelConfig.Tabs.Width
+end
+
+function MixPanelFit.tabsRoom(width: number, display: Spacing, rail: number?, safe: Safe?): (number, number)
+	local margin = display.ScreenMargin
+	if not MixPanelFit.phone(width, display, rail) then
+		return margin, width - margin - MixPanelFit.clear(display, rail)
+	end
+	local left = if safe ~= nil then math.max(margin, safe.left) else margin
+	local right = if safe ~= nil then math.max(margin, safe.right) else margin
+	return left, width - left - right
+end
+
+function MixPanelFit.bottom(display: Spacing, safe: Safe?): number
+	return if safe ~= nil then math.max(display.ScreenMargin, safe.bottom) else display.ScreenMargin
+end
+
+return table.freeze(MixPanelFit)

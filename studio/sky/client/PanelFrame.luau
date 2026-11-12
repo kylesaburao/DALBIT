@@ -254,6 +254,7 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 		end
 		local slot = edgeSlot.inUnits(placed, s) -- the GUI's own units, under the UIScale
 		toggle.Position = UDim2.new(1, -slot.inset, HALF, -slot.rise)
+		toggle.Visible = edgeSlot.shows(v.EdgeName, player:GetAttribute(k.EdgeCoverAttribute))
 		local at = { inset = slot.inset, rise = slot.rise, size = slot.size, right = true }
 		local touchFirst = screenOf.touch(UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
 		local phone = phoneMode(gui, touchFirst, { w = px.X, h = px.Y }, at, v, k.RingWidth)
@@ -280,7 +281,7 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 	ui.scope:add(paneList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(rescale))
 	ui.scope:add(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale))
 	ui.scope:add(gui:GetAttributeChangedSignal(N.PanelAttr.ForcePhone):Connect(rescale))
-	for _, c in edgeSlot.watch(player, k.EdgePresence, rescale, k.EdgeJumpAttribute) do
+	for _, c in edgeSlot.watch(player, k.EdgePresence, rescale, k.EdgeJumpAttribute, k.EdgeCoverAttribute) do
 		ui.scope:add(c)
 	end
 	for _, c in edge.viewport.watch(rescale) do

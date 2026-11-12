@@ -103,6 +103,7 @@ function AwayTimer.new(deps: Deps): Timer
 		if slot then
 			cell.Position = UDim2.new(1, -slot.inset, CENTRE, -slot.rise)
 		end
+		gui.Enabled = EdgeSlot.shows(P.EdgeName, player:GetAttribute(D.EdgeCoverAttribute))
 	end
 
 	local timer = {} :: Timer
@@ -176,7 +177,7 @@ function AwayTimer.new(deps: Deps): Timer
 			table.insert(connections, camera:GetPropertyChangedSignal("ViewportSize"):Connect(place))
 		end
 		table.insert(connections, gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
-		for _, c in EdgeSlot.watch(player, D.EdgePresence, place, D.EdgeJumpAttribute) do
+		for _, c in EdgeSlot.watch(player, D.EdgePresence, place, D.EdgeJumpAttribute, D.EdgeCoverAttribute) do
 			table.insert(connections, c)
 		end
 		for _, c in HudViewport.watch(place) do

@@ -1,26 +1,32 @@
 --!strict
--- Offline layout test: nothing of the HUD draws over the open hall DJ panel (brief 61 item 155), on Kit's own Kit.Display, at
--- every size of the screen-size matrix (docs/ops/ui-loop.md metric 1, with the 1510 x 855 and 1000 x 585 MacBook windows and
--- the 844 x 390 phone) with a mouse and with touch. The panel's rect is MixPanelLayout's (every tab in the tabs mode). The
--- HUD's rects: the top-centre stack (the ON SHIFT pill, the work goal and work line, the FIRST NIGHT pill: TopStackRules,
--- each pill at least as wide as it is tall, as a fully round pill is), the left cards (the DJ line's worst-case cards placed
--- by LeftStackRules under the chat window the panel keeps, MixPanelLayout's Chat region), and the right-edge discs
--- (EdgeSlot, every disc that comes and goes present; the DECKS disc only while the panel draws none of its own). A stack
--- hidden while the panel is open (TopStackRules.hidden with the open panel the DECKS disc's) or a card stack that steps
--- aside (LeftStackRules.yields) has no rect. The HUD's GUIs stand under the topbar's inset (Kit.MoonPanel.TopbarReference,
--- the boards' topbar), the panel's GUI over the whole screen. The tools' hotbar is not checked here: its hide under the DJ
--- panel is inline in Hotbar.client (no pure rule a test can drive). Each test names the failure it catches. Run from the
--- repo root:
+-- Offline layout test: nothing of the HUD draws over the open hall DJ panel (brief 61 items 155 and 158), on Kit's own
+-- Kit.Display, at every size of the screen-size matrix (docs/ops/ui-loop.md metric 1, with the 1510 x 855 and 1000 x 585
+-- MacBook windows and the 844 x 390 notch phone) with a mouse and with touch. The panel's rect is MixPanelLayout's (every tab
+-- in the tabs mode), given the rail's width as MixPanel's client gives it (MixPanelFit's `rail`: EdgeSlot.extent of every
+-- disc, past the right safe inset) and the device's safe insets (the Phone board's at 844 x 390, none elsewhere). The HUD's
+-- rects: the top-centre stack (the ON SHIFT pill, the work goal and work line, the FIRST NIGHT pill: TopStackRules, each
+-- pill at least as wide as it is tall, as a fully round pill is), the left cards (the DJ line's worst-case cards placed by
+-- LeftStackRules under the chat window the panel keeps, MixPanelLayout's Chat region), the right-edge discs (EdgeSlot,
+-- every disc that comes and goes present, on touch over the jump button by EdgeSlot.jumpRule; the DECKS disc only while
+-- the panel draws none of its own; on a phone only the DECKS disc, EdgeSlot.shows with MixPanelFit.phone) and the tools'
+-- hotbar (HotbarRules.layout with all ten slots, shown by HotbarRules.visible while the open panel's box is published). A
+-- stack hidden while the panel is open (TopStackRules.hidden), a card stack that steps aside (LeftStackRules.yields) or a
+-- hidden disc or hotbar has no rect. The HUD's GUIs stand under the topbar's inset (Kit.MoonPanel.TopbarReference, the
+-- boards' topbar), the panel's GUI over the whole screen. At 844 x 390 the panel is also the Tablet board's: BPM and TEMPO
+-- in its deck header. Each test names the failure it catches. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/dj_panel_clear.luau kit studio/npc/tests/kit.luau
 -- (Kit's source and the stubs' host are its arguments, loaded by kit_arg.luau). It prints one line per test and the totals;
 -- it exits with an error when a test fails.
 local Kit = require("./kit_arg").load(...)
 local EdgeSlot = require("../client/EdgeSlot")
+local HotbarRules = require("../../services/ReplicatedStorage/DalbitFood/HotbarRules")
 local HudLayout = require("../client/HudLayout")
 local LeftStackRules = require("../client/LeftStackRules")
 local MixLineNames = require("../../services/ReplicatedStorage/DalbitMix/MixLineNames")
 local MixLineView = require("../../services/ReplicatedStorage/DalbitMix/MixLineView")
 local MixNames = require("../../services/ReplicatedStorage/DalbitMix/MixNames")
+local MixPanelConfig = require("../../services/ReplicatedStorage/DalbitMix/MixPanelConfig")
+local MixPanelFit = require("../../services/ReplicatedStorage/DalbitMix/MixPanelFit")
 local MixPanelLayout = require("../../services/ReplicatedStorage/DalbitMix/MixPanelLayout")
 local MixPanelNames = require("../../services/ReplicatedStorage/DalbitMix/MixPanelNames")
 local SettingsRules = require("../client/SettingsRules")
@@ -51,8 +57,13 @@ local L: LeftStackRules.Spacing =
 local R: LeftStackRules.RowSpacing =
 	{ StripPaddingX = D.StripPaddingX, SectionGap = D.SectionGap, RowGap = D.RowGap, ChipHeight = D.ChipHeight }
 local T: TopStackRules.Spacing = { ScreenMargin = D.ScreenMargin, ChipHeight = D.ChipHeight, RowGap = D.RowGap }
-local EDGE: EdgeSlot.Spacing =
-	{ ScreenMargin = D.ScreenMargin, ButtonSize = D.ButtonSize, ButtonGap = D.ButtonGap, RowGap = D.RowGap }
+local EDGE: EdgeSlot.Spacing = {
+	ScreenMargin = D.ScreenMargin,
+	ButtonSize = D.ButtonSize,
+	ButtonGap = D.ButtonGap,
+	RowGap = D.RowGap,
+	TargetSpacing = D.TargetSpacing,
+}
 
 -- the screen-size matrix (docs/ops/ui-loop.md), viewport px
 local MATRIX: { { number } } = {
@@ -70,6 +81,12 @@ local TABS = { Tab.DeckA, Tab.Mixer, Tab.DeckB }
 local NAME = string.rep("W", 20) -- a 20-character player name, wide capitals (ui-loop metric 2)
 local NOW = 1000
 local LATER = NOW + 30
+-- the Phone board's notch phone (docs/detail-notes/61/dj-ui/Phone.dc.html): its screen and its safe insets, px, as the
+-- device reports them (no Kit value: a device's own)
+local NOTCH_W, NOTCH_H = 844, 390
+local NOTCH: MixPanelFit.Safe = { left = 47, right = 47, bottom = 21 }
+local HOTBAR = Kit.Food.Tools.Hotbar
+local HOTBAR_SLOTS = 10 -- every slot taken: the widest bar (the server's tool limit)
 
 local function scaleOf(h: number): number
 	return SettingsRules.scale(h, {
@@ -195,24 +212,24 @@ end
 
 -- ---------------------------------------------------------------- the right-edge discs
 
-local function discs(h: number, s: number, panel: MixPanelLayout.Result): { Hud }
+-- the right-edge discs shown with the panel open: present, the DECKS disc only while the panel draws none of its own, and
+-- each as EdgeSlot.shows says with the disc the open panel keeps (`keep`); in the edge GUIs' box inside the safe insets
+local function discs(case: Case): { Hud }
 	local shown: { [string]: boolean } = {}
 	for disc in EdgeSlot.presence(D.EdgePresence) do
 		shown[disc] = true
 	end
-	shown[D.EdgeDecks] = panel.elements[Element.DecksDisc] == nil
-	local guiH = h - INSET
-	local w = 0 -- the slots are placed from the right edge; the caller shifts them
+	shown[D.EdgeDecks] = case.panel.elements[Element.DecksDisc] == nil
 	local out: { Hud } = {}
 	for _, name in string.split(D.EdgeButtons, ",") do
-		if shown[name] ~= false then
-			local slot = EdgeSlot.place(D.EdgeButtons, name, shown, guiH, s, EDGE)
+		if shown[name] ~= false and EdgeSlot.shows(name, case.keep) then
+			local slot = EdgeSlot.place(D.EdgeButtons, name, shown, case.guiH, case.s, EDGE, case.jumpTop)
 			if slot ~= nil then
 				table.insert(out, {
 					name = "disc " .. name,
 					rect = onScreen({
-						x = w - slot.inset - slot.size,
-						y = guiH / 2 - slot.rise - slot.size / 2,
+						x = case.w - case.safeRight - slot.inset - slot.size,
+						y = case.guiH / 2 - slot.rise - slot.size / 2,
 						w = slot.size,
 						h = slot.size,
 					}),
@@ -223,14 +240,56 @@ local function discs(h: number, s: number, panel: MixPanelLayout.Result): { Hud 
 	return out
 end
 
+-- the tools' hotbar with every slot taken, while HotbarRules.visible shows it under the open panel (its box published)
+local function hotbar(case: Case): { Hud }
+	if not HotbarRules.visible(HOTBAR_SLOTS, false, true) then
+		return {}
+	end
+	local guiW, guiH = case.w, case.h - INSET
+	local scale = scaleOf(guiH)
+	local l = HotbarRules.layout(HOTBAR, HOTBAR_SLOTS, guiW, guiH, scale, {})
+	return {
+		{
+			name = "hotbar",
+			rect = onScreen({ x = l.x * scale, y = l.y * scale, w = l.width * scale, h = l.height * scale }),
+		},
+	}
+end
+
 -- ---------------------------------------------------------------- the cases
 
-type Case = { label: string, w: number, h: number, panel: MixPanelLayout.Result }
+-- a screen with the panel open: its size, input, HUD scale, safe insets, the edge GUIs' height and jump top, the rail's
+-- width as the client gives it, the panel, and the disc the open panel keeps on the rail (nil: the whole rail)
+type Case = {
+	label: string,
+	w: number,
+	h: number,
+	kind: string,
+	s: number,
+	safe: MixPanelFit.Safe?,
+	safeRight: number,
+	guiH: number,
+	jumpTop: number?,
+	rail: number,
+	panel: MixPanelLayout.Result,
+	keep: string?,
+}
 
 local function eachCase(fn: (case: Case) -> ())
+	local count = #string.split(D.EdgeButtons, ",")
 	for _, size in MATRIX do
 		local w, h = size[1], size[2]
+		local s = scaleOf(h)
+		local safe: MixPanelFit.Safe? = if w == NOTCH_W and h == NOTCH_H then NOTCH else nil
+		local safeLeft = if safe ~= nil then safe.left else 0
+		local safeRight = if safe ~= nil then safe.right else 0
+		local guiH = h - INSET - (if safe ~= nil then safe.bottom else 0)
 		for _, kind in KINDS do
+			-- on touch the rail stands over the jump button: Roblox's small-screen place where none is measured
+			local jumpTop = if kind == InputKind.Touch
+				then EdgeSlot.jumpRule(w - safeLeft - safeRight, guiH, Kit.Player).y
+				else nil
+			local rail = safeRight + EdgeSlot.extent(count, guiH, s, EDGE, jumpTop)
 			for _, tab in TABS do
 				local result = MixPanelLayout.compute({
 					viewport = { w = w, h = h },
@@ -239,8 +298,23 @@ local function eachCase(fn: (case: Case) -> ())
 					open = true,
 					tab = tab,
 					moreOpen = false,
+					rail = rail,
+					safe = safe,
 				})
-				fn({ label = string.format("%dx%d %s %s", w, h, kind, tab), w = w, h = h, panel = result })
+				fn({
+					label = string.format("%dx%d %s %s", w, h, kind, tab),
+					w = w,
+					h = h,
+					kind = kind,
+					s = s,
+					safe = safe,
+					safeRight = safeRight,
+					guiH = guiH,
+					jumpTop = jumpTop,
+					rail = rail,
+					panel = result,
+					keep = if MixPanelFit.phone(w, D, rail) then D.EdgeDecks else nil,
+				})
 				if result.mode ~= Mode.Tabs then
 					break
 				end
@@ -266,13 +340,14 @@ local GROUPS: { Group } = {
 	},
 	{
 		name = "the right-edge discs",
-		huds = function(case, s)
-			local out: { Hud } = {}
-			for _, hud in discs(case.h, s, case.panel) do
-				local r = hud.rect
-				table.insert(out, { name = hud.name, rect = { x = case.w + r.x, y = r.y, w = r.w, h = r.h } })
-			end
-			return out
+		huds = function(case)
+			return discs(case)
+		end,
+	},
+	{
+		name = "the tools' hotbar",
+		huds = function(case)
+			return hotbar(case)
 		end,
 	},
 }
@@ -310,6 +385,37 @@ for _, group in GROUPS do
 		end
 	end)
 end
+
+test(
+	"tablet: at 844 x 390 the panel is the Tablet board's, 750 px inside the safe insets with BPM and TEMPO (item 158)",
+	function()
+		local misses: { string } = {}
+		eachCase(function(case)
+			if case.w ~= NOTCH_W or case.h ~= NOTCH_H or case.panel.tab ~= Tab.DeckA then
+				return
+			end
+			local p = case.panel.panel
+			local insets = case.safe :: MixPanelFit.Safe
+			if p.w ~= MixPanelConfig.Tabs.Width or p.x < insets.left or p.x + p.w > case.w - insets.right then
+				table.insert(misses, string.format("%s: the panel %.0f wide at x %.0f", case.label, p.w, p.x))
+			end
+			if case.h - (p.y + p.h) < insets.bottom then
+				table.insert(
+					misses,
+					string.format("%s: the panel's bottom %.0f is in the safe inset", case.label, p.y + p.h)
+				)
+			end
+			for _, part in { MixPanelNames.DeckPart.Bpm, MixPanelNames.DeckPart.Tempo } do
+				if case.panel.elements[MixPanelNames.deck(MixNames.Deck.A, part)] == nil then
+					table.insert(misses, case.label .. ": no " .. part .. " in the deck header")
+				end
+			end
+		end)
+		if #misses > 0 then
+			error(table.concat(misses, "; "))
+		end
+	end
+)
 
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then

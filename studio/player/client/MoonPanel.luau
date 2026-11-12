@@ -523,7 +523,7 @@ function MoonPanel.new(
 		local screenSize = area.AbsoluteSize
 		local shown = EdgeSlot.shown(player, D.EdgePresence)
 		local slot = EdgeSlot.place(D.EdgeButtons, V.EdgeSelf, shown, screenSize.Y, s, V, jumpTop)
-		disc.root.Visible = slot ~= nil
+		disc.root.Visible = slot ~= nil and EdgeSlot.shows(V.EdgeSelf, player:GetAttribute(D.EdgeCoverAttribute))
 		if slot == nil then
 			return false
 		end
