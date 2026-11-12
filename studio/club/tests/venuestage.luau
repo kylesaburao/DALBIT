@@ -2026,7 +2026,7 @@ test("a hold's music on air: the drops follow the source's track, nothing while 
 end)
 
 test(
-	"a hold's deck jumping back keeps the player on air and the mix's end (catches a hot cue read as a new track)",
+	"a hold's deck jumping back keeps the player on air, its mix's end retimed (catches a hot cue read as a new track)",
 	function()
 		local h = start()
 		h.pump()
@@ -2044,7 +2044,7 @@ test(
 		air = onAir(12) -- a hot cue, a CUE return or a loop wrap: the same track, back past the seek jump
 		h.tick()
 		eq(h.configAttrs[on], player, "the same player on air")
-		eq(h.configAttrs[mixEnd], ended, "the mix's end kept")
+		eq(h.configAttrs[mixEnd], -12 + 32, "the mix's end at the deck's moved start, for DjGear's timing")
 		air = table.clone(onAir(0))
 		air.key = DECK_KEY .. "Next"
 		h.tick()

@@ -57,8 +57,7 @@
 --       -- clock's track changes switch the player on air (DjOnAir, the other one at each new track, by DjOnAirChange: while
 --       -- the zone is handed to a player DJ's decks a backward move by the same key is no new track), in every mode;
 --       -- and each start publishes when its mix completes (DjMixEnd: TrackStart plus Gear.MixPhrases phrases,
---       -- B2B.swapAt, at the track's speed: DjMix.publishEnd; while handed, once per track: DjMix.step's handed), for the
---       -- clients' DjGear
+--       -- B2B.swapAt, at the track's speed: DjMix.publishEnd), for the clients' DjGear
 --   ClubLifeMusic.onDrop(S, cue)
 --       -- the drop signal's listener: a hype DJ plays its drop move on each drop, from the drop's beat plus its own
 --       -- lag (ClubDance.lag, as a moment's dancers): still to come, it waits for it; passed, it starts that far into
@@ -330,9 +329,9 @@ local function dropTick(S: S, clock: D.Clock, follower: Follower, mix: DjMix.Mix
 	local key = p.key
 	local track = beatTrack(S, NPCS, key)
 	local map = if track ~= nil then NO_CUES else ClubLifeMusic.cuesOf(S, key)
-	local last, handed = clock.track, Hold.handed(S)
+	local last = clock.track
 	local cues, change = CueClock.step(clock, key, p.pos, p.now, p.paused, map, CL.SeekJump, p.speed)
-	local mixDue = DjMix.step(mix, DjOnAirChange.of(change, last, key, handed), p.start, p.paused, handed)
+	local mixDue = DjMix.step(mix, DjOnAirChange.of(change, last, key, Hold.handed(S)), p.start, p.paused)
 	S.onAir = mix.onAir
 	fireDrops(S, key, cues, track, follower, p)
 	if mixDue then

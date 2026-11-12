@@ -2,7 +2,7 @@
 -- Offline test of the DJs' on-air swap's new-track rule (studio/club/DjOnAirChange.luau), as ClubLifeMusic's drop tick runs it:
 -- the real CueClock reads the deck on air, DjOnAirChange filters its change and the real DjMix puts the other player on air.
 -- While the zone is handed to a player DJ's decks a backward move by the same key (a hot cue jumping back, a CUE return, a loop
--- wrap) keeps the player on air and its mix's end, and a new key swaps it; the house's restart of the same track still swaps
+-- wrap) keeps the player on air, and a new key swaps it; the house's restart of the same track still swaps
 -- it. The seek jump is the test's own, so the expectations don't move when Kit is tuned. Each test names the failure it
 -- catches. Run from the repo root:
 --     luau studio/club/tests/djonairchange.luau
@@ -33,7 +33,6 @@ end
 
 local SEEK_JUMP = 1 -- the test's cue clock tolerance, seconds
 local TICK = 0.25 -- the test's tick, server seconds
-local MIX_SECONDS = 32 -- the test's mix length, song seconds
 local NAMES = { OnAir = "On", MixEnd = "End" }
 local NO_CUES: { CueClock.Cue } = {}
 
@@ -90,28 +89,6 @@ test("the house restarting the same track still swaps (catches the house's rule 
 	eq(run.written.On, "B", "the same key started again")
 	eq(DjOnAirChange.of(nil, "Song", "Song", true), nil, "no change stays none")
 	eq(DjOnAirChange.of(CueClock.CHANGE.JOIN, nil, "Song", true), CueClock.CHANGE.JOIN, "a join passes")
-end)
-
-test("a handed deck's hot cue republishes no mix's end (catches DjMixEnd moved by a jump)", function()
-	local run = fresh()
-	-- one drop tick as ClubLifeMusic's, the mix's end published when due: the deck's start is now minus its place
-	local function tickEnd(key: string, pos: number)
-		run.now += TICK
-		local last = run.clock.track
-		local _, change = CueClock.step(run.clock, key, pos, run.now, false, NO_CUES, SEEK_JUMP, 1)
-		local start = run.now - pos
-		if DjMix.step(run.mix, DjOnAirChange.of(change, last, key, true), start, false, true) then
-			DjMix.publishEnd(run.mix, start, MIX_SECONDS)
-		end
-	end
-	tickEnd("Song", 60)
-	local mixEnd = run.written.End
-	eq(mixEnd, run.now - 60 + MIX_SECONDS, "published on the first tick")
-	tickEnd("Song", 12)
-	eq(run.written.End, mixEnd, "kept after the jump back")
-	eq(run.written.On, "A", "and the same player on air")
-	tickEnd("Other", 0)
-	eq(run.written.End, run.now + MIX_SECONDS, "a new key publishes its own")
 end)
 
 print(string.format("%d passed, %d failed", passed, failed))
