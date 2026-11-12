@@ -13,7 +13,8 @@
 --   MoonCard.tile(parent?, opts) -> Card   STORE's tile, TileHeight tall (opts.height: a compact item tile's
 --     CompactCardHeight): the icon square (TileIcon) at the left, centred down it
 --     (`card.picture`; an ImageLabel of opts.image when given, else HudIcons' opts.glyph, else empty: the upload is
---     pending), then the name with its NEW pill (HudChips.tag, NewPillIndexPaddingX) over the price and the mark.
+--     pending), then the name with its NEW pill (HudChips.tag, NewPillIndexPaddingX) over the price and the mark; the
+--     name truncates before the pill (MoonParts.tileNameRoom).
 --   opts: name, price?, mark?, isNew?, keep? (a HudText.Keep reason for the name), V (Kit.MoonPanel by name),
 --     onActivated?, onHover?(on) (the mouse over it, or the gamepad's focus on it: the live preview's cue).
 --   card.state(state)          its state: Rest the resting ring and a clear face; Hover the ring at
@@ -261,7 +262,8 @@ local function icon(picture: Frame, opts: Options)
 	end
 end
 
--- a tile's name row: the name filling the row, and its NEW pill (the index's tag) RowGap after it at the row's right
+-- a tile's name row: the name filling the row, and its NEW pill (the index's tag) RowGap after it at the row's right;
+-- the name truncates at the end of its room, so it never runs under the pill (MoonParts.tileNameRoom)
 local function nameRow(column: Frame, opts: Options, height: number): (TextLabel, Frame?)
 	local row = band(column, 0, height, 0)
 	local layout = Instance.new("UIListLayout")
@@ -272,6 +274,7 @@ local function nameRow(column: Frame, opts: Options, height: number): (TextLabel
 	layout.Parent = row
 	local name = words(row, TIER.Item, opts.name, LEFT, opts.keep)
 	name.Size = UDim2.fromScale(0, 1)
+	name.TextTruncate = Enum.TextTruncate.AtEnd
 	local grow = Instance.new("UIFlexItem")
 	grow.FlexMode = Enum.UIFlexMode.Fill
 	grow.Parent = name

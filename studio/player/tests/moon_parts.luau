@@ -202,6 +202,36 @@ test("scroll fades: 48 and 40 px, each shown while more lies past its edge", fun
 	eq(fades(199.6, 600, 400), "true,false", "within half a px of the end: none past it")
 end)
 
+-- board-check R3-2: a compact tile's name ends RowGap before its NEW pill and truncates there, at the phones' and the
+-- native compact panel's widths (two tiles across the panel inside CompactPadding, CardGap apart)
+test("R3-2: a compact tile's name keeps clear of its NEW pill and truncates before it", function()
+	local pillW = MoonParts.indexPillWidth(width(V.New, D.LabelTextSize), V)
+	-- the compact panels' widths (MoonLayout.compact beside every disc, moon_layout's matrix): 667 x 375 and 844 x 390
+	-- on touch, 1115 x 658 with a mouse
+	for _, panelW in { 471.8, 570.8, 1011.3 } do
+		local tileW = MoonParts.cells(panelW - 2 * V.CompactPadding, V.CardColumns, V.CardGap)
+		local textRoom = MoonParts.tileTextRoom(tileW, D, V)
+		local nameRoom = MoonParts.tileNameRoom(textRoom, pillW, D)
+		eq(
+			nameRoom + D.RowGap + pillW,
+			textRoom,
+			string.format("at a %.1f px panel: the name, RowGap and the pill", panelW)
+		)
+		truthy(nameRoom > 0, string.format("at a %.1f px panel the name has no room", panelW))
+		local nameW = width(WORST_NAME, D.ChipTextSize)
+		print(
+			string.format(
+				"      %.1f px panel: name room %.1f (%s %.1f px%s)",
+				panelW,
+				nameRoom,
+				WORST_NAME,
+				nameW,
+				if nameW > nameRoom then ", truncated" else ""
+			)
+		)
+	end
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("moon_parts: " .. table.concat(failed, "; "))

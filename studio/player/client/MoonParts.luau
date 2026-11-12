@@ -23,6 +23,9 @@
 --   MoonParts.tileRows(D, V) -> TileRows   a tile's parts left to right: the icon TileIcon square, inset Unit from the
 --                             tile's left, top and bottom; the words ChipPaddingX after it; RowGap kept at the right
 --   MoonParts.tileTextRoom(tileW, D, V) -> px   the room a tile's words (name, price, mark) have across
+--   MoonParts.tileNameRoom(textRoom, pillW, D) -> px   a tile's name's room beside its NEW pill (pillW px, at the row's
+--                             right): the words' room less the pill and RowGap; the name truncates there (board-check
+--                             R3-2)
 --   MoonParts.indexOptionWidth(V) -> px   a slot option's width: the index lane's flush scroller's content
 --   MoonParts.indexPillWidth(newW, V) -> px   the NEW pill beside a slot word: its word newW px wide and
 --                             NewPillIndexPaddingX inside each round end
@@ -141,6 +144,10 @@ end
 function MoonParts.tileTextRoom(tileW: number, D: Display, V: Panel): number
 	local t = MoonParts.tileRows(D, V)
 	return tileW - t.inset - t.icon - t.gap - t.right
+end
+
+function MoonParts.tileNameRoom(textRoom: number, pillW: number, D: Display): number
+	return textRoom - pillW - D.RowGap
 end
 
 function MoonParts.indexOptionWidth(V: Panel): number
