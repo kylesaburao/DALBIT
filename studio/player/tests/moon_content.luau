@@ -159,6 +159,14 @@ test("GOALS: a group's columns as wide as their widest text, the action column a
 	eq(wideHead.x.action + wideHead.action, wideHead.width, "the columns keep the right edge")
 end)
 
+-- R2-3 (board-check round 2a): a GOALS row with a button (SWAP, INVITE) is the button's height plus RowGap, so the
+-- buttons clear each other and the heading; a row of words alone is FactHeight
+test("GOALS: a row with a button is ChipHeight plus RowGap tall; a row of words FactHeight", function()
+	eq(MoonGoalsGrid.rowHeight({ words = "GRILL", action = "SWAP", chip = true }, V), V.ChipHeight + V.RowGap, "SWAP")
+	eq(MoonGoalsGrid.rowHeight({ words = "EAT", action = "DONE", chip = false }, V), V.FactHeight, "DONE is words")
+	eq(MoonGoalsGrid.rowHeight({ words = "PHOTO" }, V), V.FactHeight, "no action")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("FAILED: " .. table.concat(failed, ", "))

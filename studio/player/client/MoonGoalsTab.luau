@@ -118,7 +118,8 @@ local function drawRow(
 	row: GoalsStore.Row,
 	onSwap: (slot: string) -> ()
 )
-	local f = look.row(g, draw.V.FactHeight)
+	local chip = not row.done and row.swap == true and row.slot ~= nil
+	local f = look.row(g, MoonGoalsGrid.rowHeight({ words = row.words, chip = chip }, draw.V))
 	local strength: MoonType.Strength = if row.done then STRENGTH.Full else STRENGTH.Rest
 	cellText(look, f, row.words, c.x.words, c.words, false, strength)
 	cellText(look, f, GoalsRowText.count(W, row), c.x.count, c.count, true, strength)
@@ -135,7 +136,7 @@ local function drawRow(
 end
 
 local function drawInvite(look: Look, draw: Draw, g: Frame, c: MoonGoalsGrid.Columns, say: Say)
-	local f = look.row(g, draw.V.FactHeight)
+	local f = look.row(g, MoonGoalsGrid.rowHeight({ words = W.InviteRow, chip = true }, draw.V))
 	cellText(look, f, W.InviteRow, c.x.words, c.words, false, STRENGTH.Rest)
 	actionChip(look, f, W.Invite, c, function()
 		GoalsInvite.prompt(SocialService, Players.LocalPlayer, say)
