@@ -10,7 +10,8 @@ return's top, its deck line, plus the shoe's lip).
   RETURN_COLUMN in bearing plus skin_up: the rig's shell-free reading agrees with the roof's;
 - every column envelope but RETURN_COLUMN's, and every collecting beam's, tops at or under rig_top, the columns within
   TOP_TOL of it (lowered to it, not past it);
-- RETURN_COLUMN's envelope tops at or under return_top and at or over its deck line plus the roof seat's SHOE_MARGIN;
+- RETURN_COLUMN has no cap plate (its row's Cap False, every other column's True) and its shaft tops at return_top
+  (within TOP_TOL), at or under the return's skin top and at or over its deck line plus the roof seat's SHOE_MARGIN;
 - the same rules fail an envelope raised past them (the check catches what it states).
 Prints a FAIL line per failed check and one DONE line; exits nonzero on a failure.
 Run from the repo root: python3 studio/context/tests/seoul_production_portal_test.py
@@ -86,6 +87,13 @@ def main():
     expect(len(columns) > 0 and not short, "portal columns lowered to rig_top within %g (short: %s)" % (TOP_TOL, short))
     beams = [e for e in envelopes if e["Role"] == RIG["ENVELOPE_BEAM"]]
     expect(len(beams) > 0, "a collecting beam stands (%d)" % len(beams))
+    caps = {c["Id"]: c[RIG["COLUMN_CAP"]] for c in portal["Columns"]}
+    expect(caps[RT["RETURN_COLUMN"]] is False and all(v is True for k, v in caps.items() if k != RT["RETURN_COLUMN"]),
+           "no cap plate on %s alone (%s)" % (RT["RETURN_COLUMN"], caps))
+    row = next(c for c in portal["Columns"] if c["Id"] == RT["RETURN_COLUMN"])
+    expect(abs(row[RIG["COLUMN_TOP"]] - return_top) <= TOP_TOL and abs(top_of(column) - return_top) <= TOP_TOL,
+           "%s's shaft (Top %.4f, envelope %.4f) tops at return_top %.4f" % (row["Id"], row[RIG["COLUMN_TOP"]],
+                                                                          top_of(column), return_top))
     margin = roof.shoe_margin()
     expect(not return_off(column, deck, margin),
            "%s's top %.4f between the shoe's need %.4f and the return's skin top %.4f"

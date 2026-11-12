@@ -3,11 +3,12 @@
 two of them, 1 radial truss, a primary hanger, the 3 rings, a few cross members and a PA hang, in plan studs), run
 with and without the lit key (Tower white): one own part per archive member and one Meta per member, ring piece ends
 meeting, each column built to its Top (a head block up to the beam's top flange where the beam stands on it, the cap
-plate on that top), four Tower white corner strips per column up to it and one under every ring piece (split round a
-mount hung across it, LIT_CLEAR each side), neighbouring bands sharing their inner corners and Segments pieces per
-ring, chunks at or under CHUNK_MAX and splitting under a small limit, the flags, a tilted member's ends and the base
-stiffeners' tall faces, and the clearance envelopes (every footing, column, collecting beam and truss part inside one
-of its member's envelopes, each envelope's faces reached), and the laser posts (post_rows: one box per post from its
+plate on that top unless its row's Cap is False: none on column 3, its envelope then to its Top), four Tower white
+corner strips per column up to it and one under every ring piece (split round a mount hung across it, LIT_CLEAR
+each side), neighbouring bands sharing their inner corners and Segments pieces per ring, chunks at or under
+CHUNK_MAX and splitting under a small limit, the flags, a tilted member's ends and the base stiffeners' tall faces,
+and the clearance envelopes (every footing, column, collecting beam and truss part inside one of its member's
+envelopes, each envelope's faces reached), and the laser posts (post_rows: one box per post from its
 foot to its Top in the structural finish, Meta role LASER_POST, in chunk CHUNK_LASER_POSTS; a top under its foot
 refused).
 Parts are read back through RowWriter.part and corners. Prints a FAIL line per failed check and one DONE line (with
@@ -50,13 +51,14 @@ def box(i, c, s, yaw):
 def mock_rig():
     """A small rig in the archive's proportions (studs: the archive's metres / 0.3), the truss along plan -x."""
     top, chord_lo, chord_hi = 121.7, 117.7, 129.7
-    # columns 1 and 2 carry the collecting beam (a head block each), column 3 none (its cap on its own top)
+    # columns 1 and 2 carry the collecting beam (a head block each), column 3 none and no cap plate (Cap False)
     columns = [box("rigging.portal_column.%03d" % k, (272, y, 58.3), (10.7, 10.7, 126.7), 0)
                for k, y in ((1, 0), (2, 100), (3, 200))]
     beams = [beam("rigging.portal_collecting_beam.001", (272, 0, top), (272, 100, top), 8.3, 9.3)]
     ends = [(b["Id"], tuple(b["A"]), tuple(b["B"]), b["W"], b["H"]) for b in beams]
-    for c in columns:
+    for k, c in enumerate(columns):
         c[rig.COLUMN_TOP] = rig.column_top((c["Id"], tuple(c["C"]), tuple(c["S"]), c["Yaw"]), ends)
+        c[rig.COLUMN_CAP] = k < len(columns) - 1
     truss = {"Azimuth": 0,
              "Chords": [beam("rigging.radial_truss_chord.001", (270, 50, chord_lo), (93, 50, chord_lo), 2.8, 3.2),
                         beam("rigging.radial_truss_chord.002", (270, 50, chord_hi), (93, 50, chord_hi), 2.8, 3.2)],
@@ -185,7 +187,7 @@ def check_line_widths():
     check("COLUMN_PROUD doesn't read the ring lines' width",
           rig.COLUMN_PROUD == max(rig.SPLICE_T + rig.SPLICE_BOLT_L, rig.LIT_W / 2, rig.CAP_OVERHANG))
     column = box("rigging.portal_column.001", (0, 0, 50), (10, 10, 100), 0)
-    specs = rig.column_parts((column["Id"], tuple(column["C"]), tuple(column["S"]), 0), 100.0, P + "Fin", LIT)
+    specs = rig.column_parts((column["Id"], tuple(column["C"]), tuple(column["S"]), 0), 100.0, P + "Fin", LIT, True)
     lit = [s[3] for s in specs if s[0] == rig.SPEC_PART and s[6] == LIT]
     check("column strips are LIT_W square", len(lit) == COLUMN_STRIPS and all(s[:2] == (rig.LIT_W, rig.LIT_W)
                                                                                for s in lit), repr(lit[:1]))
@@ -325,7 +327,9 @@ def check_heads(rs, tables, report):
               str(len(heads)))
         caps = [cs for cs in mine if abs(min(q[2] for q in cs) - want) <= TOL
                 and abs(max(q[2] for q in cs) - want - rig.CAP_T) <= TOL]
-        check("the cap plate on the built top " + column["Id"], len(caps) == 1, str(len(caps)))
+        want_caps = 1 if column[rig.COLUMN_CAP] else 0
+        check("the cap plate on the built top (Cap %s) %s" % (column[rig.COLUMN_CAP], column["Id"]),
+              len(caps) == want_caps, str(len(caps)))
 
 
 def check_split():
