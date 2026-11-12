@@ -104,3 +104,4 @@
 {"id":"b5:133","writer":"b5","seq":133,"t":"2026-11-12T15:48:33.007Z","task":"brief62:b5-p15","kind":"done","result":"fail","sha":"8ca4c30e7"}
 {"id":"b5:134","writer":"b5","seq":134,"t":"2026-11-12T15:48:42.796Z","task":"brief62:b5-p15","kind":"done","result":"fail","sha":"aca3d3c06"}
 {"id":"b5:135","writer":"b5","seq":135,"t":"2026-11-12T15:49:56.307Z","task":"brief62:b5-p15","kind":"done","result":"fail","sha":"37ea3b39c"}
+{"id":"b5:136","writer":"b5","seq":136,"t":"2026-11-12T15:54:02.049Z","task":"brief64:b5-site-s0","kind":"start","owner":"b5","title":"site-s0","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":3248}
