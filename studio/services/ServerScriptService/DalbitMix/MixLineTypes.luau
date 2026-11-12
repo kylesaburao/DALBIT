@@ -17,9 +17,8 @@
 --               length for the turn cap (nil: MixConfig.Turn.CapFallbackTrackSeconds stands in), and place (optional: stands a
 --               player who took the decks, joined back to back or steps back at a handover)
 --   Ctx      -- the line's state: the Line, who this module seated, who is paid, the turn's ratings, JOB counts and the MOON of
---               the JOBs paid, who
---               is being unseated (the stopped callback ignores them), the house hold, the last result, the notices and the
---               turn-end cards
+--               the JOBs paid, who is being unseated (the stopped callback ignores them), who stands at the booth's rear for a
+--               handover, the house hold, the last result, the notices and the turn-end cards
 -- ModuleScript at ServerScriptService.DalbitMix.MixLineTypes.
 local MixLineRules = require("../../ReplicatedStorage/DalbitMix/MixLineRules")
 local MixLineSpot = require("../../ReplicatedStorage/DalbitMix/MixLineSpot")
@@ -83,6 +82,7 @@ export type Ctx = {
 	jobs: { [number]: number }, -- the JOBs offered to each player this turn (at most Turn.Songs)
 	jobsMoon: { [number]: number }, -- the MOON of those the shift book paid (DeckHooks.job true), for the turn-end card
 	ending: { [number]: boolean },
+	rear: { [number]: boolean }, -- the outgoing DJ and guest a handover sent to the booth's rear, until they go back or leave
 	houseHeld: boolean,
 	result: MixLineView.Result?,
 	notices: { [number]: MixLineView.Result },

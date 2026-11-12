@@ -15,7 +15,8 @@
 --                  side of the deck the held-deck rule does not pick then (decks:airDeck: Side.RearLeft for deck A, RearRight for
 --                  deck B), so nobody shares the spot
 --   HandoverBegan  the outgoing DJ's (and guest's) idle deck locks; at the turn cap their transport and loop-in lock too
---   HandoverCancelled   the turn's DJ (and guest) get the decks back with those locks lifted
+--   HandoverCancelled   the turn's DJ (and guest) get the decks back with those locks lifted; a pair a handover sent to the rear
+--                  goes back (deps.place: the DJ to Side.Spot, the guest to their deck's side)
 --   GuestJoined    seat the guest beside the host; the guest takes the deck the held-deck rule does not pick (decks:airDeck: the
 --                  louder deck; with none, A when it plays, else B) and stands beside DJ_SPOT on that deck's side (deps.place:
 --                  deck A Left, deck B Right)
@@ -23,8 +24,9 @@
 --                  a handover the host's idle-deck lock (and at the cap the cap lock) stays on
 --   HostLeft       the host is unseated and, still in the server (not gone), gets the turn-end card reading LEFT EARLY (its pay
 --                  as TurnEnd's); the guest holds both decks (an incoming DJ holding them keeps them), locked as GuestLeft
---   IncomingLeft   the incoming DJ is unseated as Left; the turn's DJ (and guest) get the decks back unlocked, and their idle deck
---                  locks again while the handover goes on (another player is called); with no turn the house holds the decks
+--   IncomingLeft   the incoming DJ is unseated as Left; the turn's DJ (and guest) get the decks back unlocked and go back from the
+--                  rear as on HandoverCancelled, and their idle deck locks again while the handover goes on (another player is
+--                  called); with no turn the house holds the decks
 --   TurnEnd        each of the turn's players gets the turn-end card (MixLineView.SetCard, for MixLineConfig.SetWord.Seconds
 --                  from the turn's end): a Completed turn's set word and its grades, SKIPPED for a Forfeit, LEFT EARLY for a Left
 --                  or Short; the SHIFT pay (deps.pay.shift, the player's multiplier applied) when a Completed turn pays the
@@ -105,7 +107,7 @@ local function unseat(ctx: Ctx, id: number, outcome: string)
 	if not ctx.seated[id] then
 		return
 	end
-	ctx.seated[id], ctx.earns[id] = nil, nil
+	ctx.seated[id], ctx.earns[id], ctx.rear[id] = nil, nil, nil
 	ctx.ending[id] = true
 	local ok = pcall(ctx.deps.hooks.unseat, id, ctx.deps.lineWord, outcome)
 	ctx.ending[id] = nil
@@ -153,9 +155,24 @@ end
 -- the outgoing DJ, and their guest if any, step off DJ_SPOT and the deck sides to the booth's rear
 local function stepBack(ctx: Ctx, outgoing: number)
 	place(ctx, outgoing, Side.Rear)
+	ctx.rear[outgoing] = true
 	local turn = ctx.line.turn
 	if turn ~= nil and turn.dj == outgoing and turn.guest ~= nil then
 		place(ctx, turn.guest, GUEST_REAR[guestDeck(ctx)])
+		ctx.rear[turn.guest] = true
+	end
+end
+
+-- a handover called off: the turn's DJ and guest, still on, go back from the rear to DJ_SPOT and the guest's deck side (after
+-- ownPair, so the guest's deck is the one they hold); a player never sent to the rear stays where they are
+local function stepForward(ctx: Ctx, dj: number, guest: number?)
+	if ctx.rear[dj] == true then
+		ctx.rear[dj] = nil
+		place(ctx, dj, Side.Spot)
+	end
+	if guest ~= nil and ctx.rear[guest] == true then
+		ctx.rear[guest] = nil
+		place(ctx, guest, GUEST_SIDE[guestDeck(ctx)])
 	end
 end
 
@@ -278,6 +295,7 @@ local function onIncomingLeft(ctx: Ctx, event: Event, now: number)
 		return
 	end
 	ownPair(ctx, turn.dj, turn.guest)
+	stepForward(ctx, turn.dj, turn.guest)
 	if turn.handover then
 		lockOutgoing(ctx, turn.dj, turn.guest, now)
 	end
@@ -362,6 +380,7 @@ local function onHandoverCancelled(ctx: Ctx)
 	local turn = ctx.line.turn
 	if turn ~= nil then
 		ownPair(ctx, turn.dj, turn.guest)
+		stepForward(ctx, turn.dj, turn.guest)
 	end
 end
 

@@ -75,6 +75,7 @@ local function newCtx(deps: Deps): Ctx
 		jobs = {},
 		jobsMoon = {},
 		ending = {},
+		rear = {},
 		houseHeld = false,
 		result = nil,
 		notices = {},
