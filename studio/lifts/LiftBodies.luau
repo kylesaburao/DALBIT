@@ -1,7 +1,9 @@
 --!strict
 -- The lifts' body queries (phase 5o; Lifts' header has the contract): who stands in a box, who is aboard a car's Cab, a
--- character's Humanoid and root, standing a character on a floor, and plan x, y and z of a world point. The runtime
--- (Lifts) asks; nothing here keeps state but the overlap's filter (Lifts.start excludes the lifts' own parts).
+-- character's Humanoid and root, standing a character on a floor, plan x, y and z of a world point, and the one shared
+-- step that places a player anywhere (place: freed first from whatever holds it, then stood). The runtime (Lifts) asks
+-- the queries (Lifts.start excludes the lifts' own parts); any server system places through place (the DJ line's
+-- MixLineStand, the updraft's set-down, the paired dance's joiner).
 --   LiftBodies.planXY(v), LiftBodies.planZ(v)   -- a world point's plan x and y, and its plan z (Kit.world's inverse)
 --   LiftBodies.exclude(instances)                -- the box queries leave out these and their descendants
 --   LiftBodies.rootsIn(cf, size)                 -- the root parts of characters in the box: model -> root
