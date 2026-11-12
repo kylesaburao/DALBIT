@@ -17,6 +17,9 @@
 # whose checkout path no longer exists; then, under TREE_LOCK in the checkout's own folder, so that one checkout's
 # build never waits on another's, it builds, links the binary it just built to BIN_NAME beside the checkout's target
 # and runs that link. A failed build prints cargo's errors on stderr and exits with cargo's code.
+# CARGO_TARGET_DIR set to SHARED_TARGET itself (a trailing / dropped, TMP_LINK read as TMP_REAL) is refused before
+# anything else, with one REFUSAL line on stderr and REFUSED_EXIT: a caller holding that value points its own cargo
+# runs at the target every checkout would share. A folder of the caller's own, under SHARED_TARGET or not, is taken.
 set -u
 zmodload zsh/system  # zsystem flock
 
@@ -28,6 +31,24 @@ TARGET_NAME=target  # in a checkout's folder: its cargo target
 TREE_LOCK=lock  # in a checkout's folder: the lock its build and link run under
 BIN_NAME=code_quality
 CRATE=gate
+
+TMP_LINK=/tmp  # macOS's link to TMP_REAL, so a path under either names the same folder
+TMP_REAL=/private/tmp
+REFUSED_EXIT=1
+REFUSAL="CARGO_TARGET_DIR is the shared folder $SHARED_TARGET, where one checkout's build runs another checkout's code \
+(docs/BUILDER.md: each checkout builds with its own cargo target): leave CARGO_TARGET_DIR unset for this checkout's \
+own target, or use a folder of your own"
+
+folder() {  # $1 as one name per folder: absolute, with no trailing /, TMP_LINK read as TMP_REAL
+  local p=${1:a}
+  [[ $p == "$TMP_LINK" || $p == "$TMP_LINK"/* ]] && p=$TMP_REAL${p#"$TMP_LINK"}
+  print -r -- $p
+}
+
+if [[ -n ${CARGO_TARGET_DIR-} && "$(folder $CARGO_TARGET_DIR)" == "$(folder $SHARED_TARGET)" ]]; then
+  print -ru2 -- "$BIN_NAME: $REFUSAL"
+  exit $REFUSED_EXIT
+fi
 
 top=$(git rev-parse --path-format=absolute --show-toplevel) || exit $?
 shared=${CARGO_TARGET_DIR:-$SHARED_TARGET}
