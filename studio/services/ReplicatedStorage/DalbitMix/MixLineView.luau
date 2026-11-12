@@ -24,7 +24,7 @@
 --       passing message, last). Nothing names the player on the decks. Each part is Text (dim or not) or Button (a
 --       MixNames.Verb the press sends, a PartRole). refreshAt is the server time the words next change (a clock's next second or
 --       an expiry), nil when they never do on their own.
--- Types: Strip, Mine, Result, Part, Row, Model. Names: RowId, PartKind, PartRole.
+-- Types: Strip, Mine, Result, SetCard, Part, Row, Model. Names: RowId, PartKind, PartRole.
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLineView. Tested through the server's tests/mix_line.luau and tests/mix_line_hud.luau.
 local MixConfig = require("./MixConfig")
 local MixLineNames = require("./MixLineNames")
@@ -49,9 +49,20 @@ export type Mine = {
 	invite: string?, -- the host's name, while a B2B invite is pending for the player
 	inviteEndsAt: number?,
 	notice: string?, -- a refusal's words (UNLOCK), set by the caller
-	setWord: string?, -- GREAT SET, GOOD SET or SET DONE after a completed turn, set by the caller
+	-- the turn-end card, set by the caller from a SetCard: its headline word (GREAT SET, GOOD SET or SET DONE after a
+	-- completed turn, LEFT EARLY, SKIPPED), its end, its MixLineNames.Outcome name, the completed turn's grades and the MOON
+	-- its SHIFT and JOBS paid
+	setWord: string?,
 	setWordEndsAt: number?,
+	setOutcome: string?,
+	setGrades: string?,
+	setShift: number?,
+	setJobs: number?,
+	barEndsAt: number?, -- a vote's bar on the player ends (DJ LINE BACK IN), while it runs
 }
+-- a finished turn's card for one player (the server keeps one until endsAt): word and outcome as Mine's setWord and setOutcome,
+-- grades the turn's ratings joined by Words.GradeSeparator (nil unless Completed), shift and jobs the MOON paid
+export type SetCard = { word: string, endsAt: number, outcome: string, grades: string?, shift: number, jobs: number }
 export type Part = { kind: string, text: string, dim: boolean, verb: string?, role: string? }
 export type Row = { id: string, parts: { Part } }
 export type Model = { rows: { Row }, refreshAt: number? }
@@ -125,7 +136,16 @@ function MixLineView.mine(line: Line, id: number, now: number, nameOf: (number) 
 		notice = nil,
 		setWord = nil,
 		setWordEndsAt = nil,
+		setOutcome = nil,
+		setGrades = nil,
+		setShift = nil,
+		setJobs = nil,
+		barEndsAt = nil,
 	}
+	local barEnd = line.bars[id]
+	if barEnd ~= nil and now < barEnd then
+		mine.barEndsAt = barEnd
+	end
 	if entry ~= nil and entry.calledAt ~= nil then
 		mine.calledEndsAt = entry.calledAt + MixConfig.Line.CallUpSeconds
 	end
@@ -203,6 +223,11 @@ function MixLineView.mineOf(get: (string) -> unknown): Mine
 		notice = str(get, M.Notice),
 		setWord = str(get, M.SetWord),
 		setWordEndsAt = num(get, M.SetWordEndsAt),
+		setOutcome = str(get, M.SetOutcome),
+		setGrades = str(get, M.SetGrades),
+		setShift = num(get, M.SetShift),
+		setJobs = num(get, M.SetJobs),
+		barEndsAt = num(get, M.BarEndsAt),
 	}
 end
 

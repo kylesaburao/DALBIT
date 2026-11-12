@@ -73,6 +73,7 @@ local function newCtx(deps: Deps): Ctx
 		ratings = {},
 		played = {},
 		jobs = {},
+		jobsPaid = {},
 		ending = {},
 		houseHeld = false,
 		result = nil,
@@ -126,7 +127,8 @@ local function publish(ctx: Ctx, now: number)
 		end
 		local set = ctx.sets[id]
 		if set ~= nil and now < set.endsAt then
-			view.setWord, view.setWordEndsAt = set.word, set.endsAt
+			view.setWord, view.setWordEndsAt, view.setOutcome = set.word, set.endsAt, set.outcome
+			view.setGrades, view.setShift, view.setJobs = set.grades, set.shift, set.jobs
 		elseif set ~= nil then
 			ctx.sets[id] = nil
 		end

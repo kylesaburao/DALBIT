@@ -1,7 +1,7 @@
 --!strict
 -- MixLineApply: applies the Events MixLineRules returns to the seams (the decks, the shift book, the profile counter and the Goals
 -- and crowd buses). Thin: every decision is the rules' and every name and number is MixLineNames', MixNames' or MixConfig's.
--- Requires the rules, the judge (setWord) and MixLineTypes. State lives in the Ctx MixLine passes in.
+-- Requires the rules, the judge (setWord), MixLineView (the SetCard type) and MixLineTypes. State lives in the Ctx MixLine passes in.
 --   MixLineApply.run(ctx, events, now)      applies the events in order, then each follow-up they cause (a refused seat rolls the
 --       player back out of the turn; a take the decks refuse unseats them and calls them again at the head of the line), then settles
 --       the house hold: once MixHallRelease.due, the hall is released at the held deck's end (decks:release)
@@ -21,8 +21,11 @@
 --   HostLeft       the host is unseated; the guest holds both decks (an incoming DJ holding them keeps them), locked as GuestLeft
 --   IncomingLeft   the incoming DJ is unseated as Left; the turn's DJ (and guest) get the decks back unlocked, and their idle deck
 --                  locks again while the handover goes on (another player is called); with no turn the house holds the decks
---   TurnEnd        a Completed turn with a GOOD or GREAT SET bumps the stat and fires the Goals bus for each paid player; the turn's
---                  players are unseated with the outcome (Short is a Left: it pays no SHIFT); a rollover renews each player's shift through
+--   TurnEnd        each of the turn's players gets the turn-end card (MixLineView.SetCard, for MixLineConfig.SetWord.Seconds):
+--                  a Completed turn's set word and its grades, SKIPPED for a Forfeit, LEFT EARLY for a Left or Short; the SHIFT
+--                  pay (deps.pay.shift) when a Completed turn pays the player SHIFT, and the JOBs the shift book paid times
+--                  deps.pay.job. A Completed turn with a GOOD or GREAT SET bumps the stat and fires the Goals bus for each paid
+--                  player; the turn's players are unseated with the outcome (Short is a Left: it pays no SHIFT); a rollover renews each player's shift through
 --                  hooks.renew (absent or refused: the player is unseated and seated again), a handover gives the decks to the next DJ, otherwise the house takes the decks back
 --   SongCounted    a house fill is a ROUGH song in the turn's ratings
 --   VotePassed, VoteFailed (too few yes)   the strip's result words for MixConfig.Vote.ResultSeconds
@@ -35,6 +38,7 @@ local MixLineConfig = require("../../ReplicatedStorage/DalbitMix/MixLineConfig")
 local MixLineNames = require("../../ReplicatedStorage/DalbitMix/MixLineNames")
 local MixLineRules = require("../../ReplicatedStorage/DalbitMix/MixLineRules")
 local MixLineSpot = require("../../ReplicatedStorage/DalbitMix/MixLineSpot")
+local MixLineView = require("../../ReplicatedStorage/DalbitMix/MixLineView")
 local MixNames = require("../../ReplicatedStorage/DalbitMix/MixNames")
 local MixLineTypes = require("./MixLineTypes")
 
@@ -268,6 +272,22 @@ local function renewShift(ctx: Ctx, id: number): boolean
 	return true
 end
 
+-- a turn's card for one of its players: a Completed turn's set word and grades, SKIPPED for a Forfeit, LEFT EARLY otherwise;
+-- SHIFT only when a Completed turn pays the player, and the JOBs the shift book paid
+local function setCard(ctx: Ctx, id: number, outcome: string?, word: string?, now: number): MixLineView.SetCard
+	local completed = outcome == Outcome.Completed
+	local headline = if word ~= nil then word elseif outcome == Outcome.Forfeit then Words.Skipped else Words.LeftEarly
+	local paid = ctx.jobsPaid[id]
+	return {
+		word = headline,
+		endsAt = now + MixLineConfig.SetWord.Seconds,
+		outcome = if outcome ~= nil then outcome else Outcome.Left,
+		grades = if completed and #ctx.ratings > 0 then table.concat(ctx.ratings, Words.GradeSeparator) else nil,
+		shift = if completed and ctx.earns[id] == true then ctx.deps.pay.shift else 0,
+		jobs = (if paid ~= nil then paid else 0) * ctx.deps.pay.job,
+	}
+end
+
 local function onTurnEnd(ctx: Ctx, event: Event, now: number, more: { Event })
 	local members = turnPair(event)
 	local word = if event.outcome == Outcome.Completed then MixJudge.setWord(ctx.ratings) else nil
@@ -275,9 +295,7 @@ local function onTurnEnd(ctx: Ctx, event: Event, now: number, more: { Event })
 	local renewed: { [number]: boolean } = {}
 	for _, id in members do
 		earned[id] = ctx.earns[id] == true
-		if word ~= nil then
-			ctx.sets[id] = { word = word, endsAt = now + MixLineConfig.SetWord.Seconds }
-		end
+		ctx.sets[id] = setCard(ctx, id, event.outcome, word, now)
 		if word == SetWord.GreatSet or word == SetWord.GoodSet then
 			payGoodSet(ctx, id, word)
 		end
@@ -288,7 +306,7 @@ local function onTurnEnd(ctx: Ctx, event: Event, now: number, more: { Event })
 			unseat(ctx, id, shiftOutcome(ctx, event.outcome))
 		end
 	end
-	ctx.ratings, ctx.jobs, ctx.played = {}, {}, {}
+	ctx.ratings, ctx.jobs, ctx.jobsPaid, ctx.played = {}, {}, {}, {}
 	if event.carryOn == true then
 		for _, id in members do
 			if renewed[id] ~= true then
@@ -413,7 +431,10 @@ function MixLineApply.rated(ctx: Ctx, deckId: string, rating: string, owners: { 
 		local paid = ctx.jobs[id] or 0
 		if ctx.earns[id] == true and paid < Songs then
 			ctx.jobs[id] = paid + 1
-			ctx.deps.hooks.job(id)
+			if ctx.deps.hooks.job(id) then
+				local counted = ctx.jobsPaid[id]
+				ctx.jobsPaid[id] = (if counted ~= nil then counted else 0) + 1
+			end
 		end
 	end
 	ctx.deps.crowd(rating)

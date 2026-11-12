@@ -10,12 +10,14 @@
 --   Hooks    -- DeckHooks' calls by user id: seat, unseat, job, busy, may, and renew (optional: a rollover's fresh shift on the same
 --               chip; absent, the line unseats and seats again)
 --   Outcomes -- DeckHooks.Outcome's values
---   Deps     -- what MixLine is built from: decks, hooks, outcomes, the chip's id and word, clocks, names, the stat bump, the Goals
---               and crowd buses, the distance to DJ_SPOT, the publisher and the one-time warning, the longest hall track's
+--   Pay      -- the MOON a SHIFT and a JOB pay before the play multiplier (Kit.Profile.Earn's Shift and Job), for the turn-end card
+--   Deps     -- what MixLine is built from: decks, hooks, outcomes, pay, the chip's id and word, clocks, names, the stat bump, the
+--               Goals and crowd buses, the distance to DJ_SPOT, the publisher and the one-time warning, the longest hall track's
 --               length for the turn cap (nil: MixConfig.Turn.CapFallbackTrackSeconds stands in), and place (optional: stands a
 --               player who took the decks or joined back to back)
---   Ctx      -- the line's state: the Line, who this module seated, who is paid, the turn's ratings and JOB counts, who is being
---               unseated (the stopped callback ignores them), the house hold, the last result and the notices
+--   Ctx      -- the line's state: the Line, who this module seated, who is paid, the turn's ratings, JOB counts and JOBs paid, who
+--               is being unseated (the stopped callback ignores them), the house hold, the last result, the notices and the
+--               turn-end cards
 -- ModuleScript at ServerScriptService.DalbitMix.MixLineTypes.
 local MixLineRules = require("../../ReplicatedStorage/DalbitMix/MixLineRules")
 local MixLineView = require("../../ReplicatedStorage/DalbitMix/MixLineView")
@@ -45,10 +47,12 @@ export type Hooks = {
 	renew: ((id: number) -> boolean)?,
 }
 export type Outcomes = { Completed: string, Forfeit: string, Left: string }
+export type Pay = { shift: number, job: number }
 export type Deps = {
 	decks: Decks,
 	hooks: Hooks,
 	outcomes: Outcomes,
+	pay: Pay,
 	chipId: string,
 	lineWord: string?,
 	now: () -> number,
@@ -70,13 +74,14 @@ export type Ctx = {
 	seated: { [number]: boolean },
 	earns: { [number]: boolean },
 	ratings: { MixNames.RatingName },
-	jobs: { [number]: number },
+	jobs: { [number]: number }, -- the JOBs offered to each player this turn (at most Turn.Songs)
+	jobsPaid: { [number]: number }, -- those the shift book paid (DeckHooks.job true), for the turn-end card
 	ending: { [number]: boolean },
 	houseHeld: boolean,
 	result: MixLineView.Result?,
 	notices: { [number]: MixLineView.Result },
 	played: { string }, -- the track keys that were on air this turn, in order (the strip's Played)
-	sets: { [number]: MixLineView.Result }, -- a finished turn's set word by player, until its endsAt
+	sets: { [number]: MixLineView.SetCard }, -- a finished turn's card by player, until its endsAt
 }
 
 return {}

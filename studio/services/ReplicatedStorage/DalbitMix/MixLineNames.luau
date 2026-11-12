@@ -15,7 +15,8 @@
 --               Result, ResultEndsAt, Played: the turn's track keys joined by Encoding.PlayedSeparator); no key names a player
 --   Encoding -- PlayedSeparator, the Played attribute's separator
 --   Mine     -- the Player attribute keys each player sees of themself (State, Place, Action, CalledEndsAt, CanVote, Invite,
---               InviteEndsAt, Notice, SetWord, SetWordEndsAt)
+--               InviteEndsAt, Notice, and the turn-end card's SetWord, SetWordEndsAt, SetOutcome (an Outcome name), SetGrades
+--               (the turn's blend ratings), SetShift and SetJobs (MOON), and BarEndsAt (a vote's bar on the player))
 --   Action   -- what the console prompt does for a player: Join, Leave, Take (None for a player on the decks)
 --   Bus      -- the BindableEvents under ServerStorage.<Folder>: SetRated (player, set word, zone) and Crowd (rating word)
 --   Console  -- the runtime prompt's instance names under Workspace: Folder, Part, Prompt
@@ -116,6 +117,11 @@ local Mine = table.freeze({
 	Notice = "MixLineNotice",
 	SetWord = "MixLineSetWord",
 	SetWordEndsAt = "MixLineSetWordEndsAt",
+	SetOutcome = "MixLineSetOutcome",
+	SetGrades = "MixLineSetGrades",
+	SetShift = "MixLineSetShift",
+	SetJobs = "MixLineSetJobs",
+	BarEndsAt = "MixLineBarEndsAt",
 })
 local Action = table.freeze({ Join = "Join", Leave = "Leave", Take = "Take", None = "None" })
 local Bus = table.freeze({ Folder = "DalbitMix", SetRated = "SetRated", Crowd = "Crowd" })
