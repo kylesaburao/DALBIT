@@ -1,2 +1,3 @@
 {"id":"g2:47","writer":"g2","seq":47,"t":"2026-11-12T00:00:24.216Z","task":"brief61:g2-verify","kind":"done","result":"pass"}
 {"id":"g2:48","writer":"g2","seq":48,"t":"2026-11-12T00:03:08.947Z","task":"brief61:g2-item156","kind":"step","stage":"orient","n":1,"total":6}
+{"id":"g2:49","writer":"g2","seq":49,"t":"2026-11-12T00:04:14.106Z","task":"brief61:g2-bclights","kind":"start","owner":"g2","title":"BC-LIGHTS 1-3 hall lights","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":94319}
