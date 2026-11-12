@@ -384,6 +384,32 @@ test("handed: the line chip's deck while claimed refuses NEXT, SKIP, pads and CR
 	eq(type(D.RefusalWords[WorkNames.DeckRefusal.Handed]), "string", "a handed refusal has its word")
 end)
 
+test(
+	"a seat the DJ line booked is the line's from its start, and one booked apart writes nothing to the chip's zone",
+	function()
+		-- catches a line seat whose deck writes its zone (its CROSSFADE) before any venue's claim marks it handed, a stadium seat
+		-- on the hall's chip reaching the hall's zone (HYPE included), or a WORK clock-in handed without the claim
+		local V2 = WorkNames.DeckVerb
+		local own: DeckRules.Booking, apart: DeckRules.Booking = { apart = false }, { apart = true }
+		for _, claimed in { false, true } do
+			eq(DeckRules.lineHeld(own, true, claimed), true, "the line's own seat, claimed " .. tostring(claimed))
+			eq(DeckRules.lineHeld(apart, true, claimed), true, "a seat booked apart, claimed " .. tostring(claimed))
+			eq(
+				DeckRules.lineHeld(nil, true, claimed),
+				claimed,
+				"a WORK clock-in on the line chip, claimed " .. tostring(claimed)
+			)
+		end
+		eq(DeckRules.lineHeld(nil, false, true), false, "a deck off the line chip")
+		for _, verb in V2 do
+			eq(DeckRules.zoneRefuses(true, apart, verb, V2.Hype), true, verb .. " from a seat booked apart")
+			eq(DeckRules.zoneRefuses(false, nil, verb, V2.Hype), false, verb .. " on a deck not handed")
+		end
+		eq(DeckRules.zoneRefuses(true, own, V2.Hype, V2.Hype), false, "HYPE from the line's own seat")
+		eq(DeckRules.zoneRefuses(true, own, V2.Fade, V2.Hype), true, "CROSSFADE from the line's own seat")
+	end
+)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("decks tests failed: " .. table.concat(failed, "; "))

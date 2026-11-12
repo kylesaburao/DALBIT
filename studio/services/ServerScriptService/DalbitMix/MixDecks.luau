@@ -13,20 +13,21 @@
 --                           and returns its track and start; deck A plays it from there at speed 1, from the lead on; `owner` owns
 --                           both decks and the crossfader, which sits at A; the hall is claimed (Env.claimHall); the tick starts.
 --                           Already taken: nothing is handed, and `owner` is given both decks and the crossfader as they are (a
---                           handover: the outgoing DJ stays locked); while the house holds the decks (fadeToHouse) its fade stops
+--                           handover: the line's next apply locks the outgoing pair); while the house holds the decks (fadeToHouse) its fade stops
 --                           where it is and the judge and the silence rule start afresh. Released but the zone still handed (its
 --                           release pending, which Playlists.hand calls off): `owner` is given both decks and the crossfader as
 --                           the house left them, the house's fade stops, the judge and the silence rule start afresh, the hall is
 --                           claimed again and the tick starts again (the take wins over the release). No playlists seam or nothing handed: warned once, nothing taken.
 --                           Returns true when `owner` holds the decks after it, false when nothing was taken
---   decks:setOwners(a, b)   who owns deck A and deck B (nil: nobody); the crossfader's last mover is a's, else b's; a player set an
---                           owner is no longer locked
---   decks:lockHandover(outgoing)   that player's every request is refused (a read-only panel) until they are set an owner or a new
---                           take starts
---   decks:lockIdle(outgoing)   (each of an outgoing pair in turn) once that player's non-air deck (the one that is not the louder) is inaudible it locks for them: its
---                           requests are refused and Attr.Flag.NextDj is published for it (until the next setOwners)
---   decks:capLock(owner)    that player's transport and loop-in verbs are refused (Hype and the releases stay); a held loop of
---                           theirs is released when it next reaches its end
+--   decks:apply(hold)       who owns each deck and how the players of an outgoing turn are locked, as the line projects it
+--                           (MixLineRules.decksOf, MixNames.Lock): only what differs from the decks' own state changes, and
+--                           only what changed is published, so the same hold applied again changes nothing. A deck given a
+--                           new owner lets go of what its old owner held (a held nudge, a CUE preview) and drops its NEXT DJ;
+--                           the crossfader's last mover is deck A's owner, else deck B's. ReadOnly: every request of that
+--                           player is refused. Idle: once that player's deck that is not on air (not the louder) is
+--                           inaudible it locks for them: its requests are refused and Attr.Flag.NextDj is published for it,
+--                           while they stay Idle and own it. Cap locked: that player's transport and loop-in verbs are
+--                           refused (Hype and the releases stay); a held loop of theirs is released when it next reaches its end
 --   decks:fadeToHouse()     case 1: nobody owns either deck; the held deck (decks:airDeck) is the house's (decks:heldDeck) and the
 --                           louder one; its EQ, filter and loop go flat over Takeback.FlatBars bars, its fader and the crossfader
 --                           come to it over Takeback.ChannelSeconds and the other deck fades out; nothing
@@ -64,10 +65,11 @@ local Requests = require("./MixDecksRequests")
 local Types = require("./MixDecksTypes")
 local Watch = require("./MixDecksWatch")
 
-local Deck = MixNames.Deck
+local Deck, Lock, Verb = MixNames.Deck, MixNames.Lock, MixNames.Verb
 
 export type Decks<P> = Types.Decks<P>
 export type Deps<P> = Types.Deps<P>
+export type Hold<P> = Types.Hold<P>
 export type Env<P> = Types.Env<P>
 export type Playlists = Types.Playlists
 export type Handed = Types.Handed
@@ -77,23 +79,76 @@ local MODULE = Core.MODULE
 
 local MixDecks = {}
 
-local function owned<P>(core: Types.Core<P>, player: P?): number
+-- a deck changing hands lets go of what its old owner held: a held nudge springs back and a CUE preview stops, at `now`
+local function letGo<P>(core: Types.Core<P>, deck: MixNames.DeckId, now: number)
+	local state = core.state.decks[deck]
+	local at = math.max(now, state.anchor)
+	if state.nudge ~= 0 then
+		state = DeckMath.reanchor(state, at, { verb = Verb.NudgeRelease })
+	end
+	if state.preview then
+		state = DeckMath.reanchor(state, at, { verb = Verb.CueRelease })
+	end
+	core.state.decks[deck] = state
+	core.nextDj[deck] = nil
+end
+
+local function idOf<P>(core: Types.Core<P>, player: P?): number
 	if player == nil then
 		return 0
 	end
 	local userId = core.env.idOf(player)
 	core.people[userId] = player
-	core.locked[userId] = nil
-	core.capLocked[userId] = nil
 	return userId
 end
 
+-- each deck's owner (nil: nobody); a deck that changes hands lets go of its old owner's holds, and with any change the
+-- crossfader's last mover is deck A's owner, else deck B's (unchanged owners keep the last mover)
 local function setOwnerIds<P>(core: Types.Core<P>, a: P?, b: P?)
-	local idA, idB = owned(core, a), owned(core, b)
-	core.state.decks[Deck.A].owner, core.state.decks[Deck.B].owner = idA, idB
-	core.state.crossOwner = if idA ~= 0 then idA else idB
+	local ids = { [Deck.A] = idOf(core, a), [Deck.B] = idOf(core, b) }
+	local now = core.env.now()
+	local changed = false
+	for _, deck in Deck.Ids do
+		if core.state.decks[deck].owner ~= ids[deck] then
+			letGo(core, deck, now)
+			core.state.decks[deck].owner = ids[deck]
+			changed = true
+		end
+	end
+	if changed then
+		core.state.crossOwner = if ids[Deck.A] ~= 0 then ids[Deck.A] else ids[Deck.B]
+	end
+end
+
+-- the hold's locks by user id, replacing the decks' own; a NEXT DJ flag whose deck's owner is no longer Idle drops
+local function setLocks<P>(core: Types.Core<P>, hold: Types.Hold<P>)
+	table.clear(core.locked)
 	table.clear(core.idleOwners)
-	table.clear(core.nextDj)
+	table.clear(core.capLocked)
+	for player, lock in hold.locked do
+		local userId = idOf(core, player)
+		if lock == Lock.ReadOnly then
+			core.locked[userId] = true
+		elseif lock == Lock.Idle then
+			core.idleOwners[userId] = true
+		end
+	end
+	for player, capped in hold.capLocked do
+		if capped then
+			core.capLocked[idOf(core, player)] = true
+		end
+	end
+	for _, deck in Deck.Ids do
+		if core.idleOwners[core.state.decks[deck].owner] ~= true then
+			core.nextDj[deck] = nil
+		end
+	end
+end
+
+-- nobody owns either deck and nobody is locked
+local function clearHold<P>(core: Types.Core<P>)
+	setOwnerIds(core, nil, nil)
+	setLocks(core, { owners = {}, locked = {}, capLocked = {} })
 end
 
 function MixDecks.new<P>(deps: Deps<P>): Decks<P>
@@ -139,6 +194,8 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 			unhold()
 		end
 		setOwnerIds(core, owner, owner)
+		core.locked[env.idOf(owner)] = nil
+		core.capLocked[env.idOf(owner)] = nil
 		Core.flush(core)
 	end
 
@@ -196,27 +253,10 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 		return true
 	end
 
-	function decks.setOwners(_self: Decks<P>, a: P?, b: P?)
-		setOwnerIds(core, a, b)
+	function decks.apply(_self: Decks<P>, projected: Types.Hold<P>)
+		setOwnerIds(core, projected.owners[Deck.A], projected.owners[Deck.B])
+		setLocks(core, projected)
 		Core.flush(core)
-	end
-
-	function decks.lockHandover(_self: Decks<P>, outgoing: P)
-		local userId = env.idOf(outgoing)
-		core.people[userId] = outgoing
-		core.locked[userId] = true
-	end
-
-	function decks.lockIdle(_self: Decks<P>, outgoing: P)
-		local userId = env.idOf(outgoing)
-		core.people[userId] = outgoing
-		core.idleOwners[userId] = true
-	end
-
-	function decks.capLock(_self: Decks<P>, owner: P)
-		local userId = env.idOf(owner)
-		core.people[userId] = owner
-		core.capLocked[userId] = true
 	end
 
 	function decks.fadeToHouse(_self: Decks<P>)
@@ -229,8 +269,7 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 		-- the held deck is the louder one while the house holds the decks (the panel and the lights read it)
 		core.state.louder = target
 		core.louderNext, core.louderSince = nil, nil
-		setOwnerIds(core, nil, nil)
-		core.state.crossOwner = 0
+		clearHold(core)
 		core.pausedAt = nil
 		core.fade = Fade.plan(core, target, env.now())
 		core.houseHeld = true
@@ -254,8 +293,7 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 		if core.fade == nil then
 			stopTick()
 		end
-		setOwnerIds(core, nil, nil)
-		table.clear(core.locked)
+		clearHold(core)
 		unclaim()
 		Core.flush(core)
 	end

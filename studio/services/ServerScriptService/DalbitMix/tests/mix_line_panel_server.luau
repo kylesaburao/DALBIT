@@ -53,10 +53,7 @@ local function newRig(): Rig
 		take = function(_self, _owner)
 			return true
 		end,
-		setOwners = function(_self, _a, _b) end,
-		lockHandover = function(_self, _outgoing) end,
-		lockIdle = function(_self, _outgoing) end,
-		capLock = function(_self, _owner) end,
+		apply = function(_self, _holds) end,
 		fadeToHouse = function(_self) end,
 		release = function(_self, _endsAt) end,
 		endsAt = function(_self, _deckId)

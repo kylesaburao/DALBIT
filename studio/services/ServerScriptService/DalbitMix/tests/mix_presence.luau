@@ -196,16 +196,20 @@ local function newRig(): Rig
 	local function note(entry)
 		table.insert(log, entry)
 	end
+	local applied: { owners: string? } = { owners = nil }
 	local decks = {
 		take = function()
 			return true
 		end,
-		setOwners = function(_, a, b)
-			note("owners:" .. tostring(a) .. "," .. tostring(b))
+		-- each change of owners the line applies, as MixDecks sets only what differs
+		apply = function(_, holds)
+			local owners = holds.owners
+			local entry = "owners:" .. tostring(owners[MixNames.Deck.A]) .. "," .. tostring(owners[MixNames.Deck.B])
+			if entry ~= applied.owners then
+				applied.owners = entry
+				note(entry)
+			end
 		end,
-		lockHandover = function() end,
-		lockIdle = function() end,
-		capLock = function() end,
 		fadeToHouse = function() end,
 		release = function() end,
 		endsAt = function()

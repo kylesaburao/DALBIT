@@ -37,21 +37,21 @@ local function eq(a: unknown, b: unknown, what: string)
 	end
 end
 
-type Rig = { line: MixLine.MixLine, clock: { now: number }, capLocks: { number } }
+type Rig = { line: MixLine.MixLine, clock: { now: number }, capLocked: { [number]: boolean } }
 
--- a line over stub seams: every seat is granted, nobody stands at the spot, and each capLock is recorded
+-- a line over stub seams: every seat is granted, nobody stands at the spot, and the cap locks last applied are kept
 local function newRig(longestTrackSeconds: number?): Rig
 	local clock = { now = 1000 }
-	local capLocks: { number } = {}
+	local capLocked: { [number]: boolean } = {}
 	local decks: MixLine.Decks = {
 		take = function(_self, _owner)
 			return true
 		end,
-		setOwners = function(_self, _a, _b) end,
-		lockHandover = function(_self, _outgoing) end,
-		lockIdle = function(_self, _outgoing) end,
-		capLock = function(_self, owner)
-			table.insert(capLocks, owner)
+		apply = function(_self, holds)
+			table.clear(capLocked)
+			for id, capped in holds.capLocked do
+				capLocked[id] = capped
+			end
 		end,
 		fadeToHouse = function(_self) end,
 		release = function(_self, _endsAt) end,
@@ -110,7 +110,7 @@ local function newRig(longestTrackSeconds: number?): Rig
 		say = function(_reason, _message) end,
 		longestTrackSeconds = longestTrackSeconds,
 	})
-	return { line = line, clock = clock, capLocks = capLocks }
+	return { line = line, clock = clock, capLocked = capLocked }
 end
 
 -- the analysis' longest track, read straight from the data
@@ -122,7 +122,7 @@ local function analysedLongest(): number
 	return longest
 end
 
--- a DJ on the decks with a player waiting in line, the clock moved `seconds` on, then one tick
+-- a DJ on the decks with a player waiting in line, the clock moved `seconds` on, then one tick: how many are cap locked
 local function capLocksAfter(rig: Rig, seconds: number): number
 	rig.line.setInHall(DJ, true)
 	rig.line.join(DJ)
@@ -133,7 +133,11 @@ local function capLocksAfter(rig: Rig, seconds: number): number
 	rig.line.setInHall(DJ, true)
 	rig.line.setInHall(NEXT, true)
 	rig.line.tick()
-	return #rig.capLocks
+	local n = 0
+	for _ in rig.capLocked do
+		n += 1
+	end
+	return n
 end
 
 test("the turn cap is songs x the analysis' longest hall track + the blend allowance, not the fallback", function()

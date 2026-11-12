@@ -25,7 +25,8 @@
 --   Decks.new(ctx) -> Decks   ctx: Ctx below
 --   decks.claim(player, chip) -> boolean  before the shift is booked: a seat chip (ECLIPSE's deck) takes the club's deck
 --                                 (DeckClub: the club says open, Hina steps aside); true for any other chip
---   decks.start(player, chip)     the chip's deck zone opens for the player
+--   decks.start(player, chip, booking?)   the chip's deck zone opens for the player; booking (DeckRules.Booking): the seat
+--                                 the DJ line booked (DeckSeats), which is handed from its start (below)
 --   decks.stop(player)            closes it: NEXT dropped, a seat chip's deck given back to the club
 --   decks.step()                  each WorkConfig.Tick: track changes, NEXT's pick, the pause; ctx.closed says a seat
 --                                 chip's deck is closed while the club does, and a player whose deck the club took back
@@ -44,7 +45,10 @@
 -- (WorkConfig.Chips' line: the hall's) belongs to the DJ line's mixer: its view is nil (no DECKS panel), NEXT, SKIP, the
 -- pads and CROSSFADE are refused (DeckRefusal.Handed), its track changes count nothing and plan no pick, and its
 -- CROSSFADE is off the zone (set again when the hand ends while the player still works it); HYPE still fires
--- (DeckHooks.hype). With no handed, or while it says false, the deck is exactly as above.
+-- (DeckHooks.hype). With no handed, or while it says false, the deck is exactly as above. A seat the line booked is handed from
+-- its start to its end whatever the claim says (DeckRules.lineHeld): the zone a deck writes to is its venue's through the claim,
+-- so nothing (its CROSSFADE included) is written before the claim is taken; a seat booked apart (another venue's) writes nothing
+-- to the chip's zone at all, HYPE included (DeckRules.zoneRefuses).
 -- Types: Ctx, DeckView, Decks.
 -- ECLIPSE's deck (the seat chip, WorkConfig's EclipseDj) goes through the same Playlists.pick and Playlists.skip as the
 -- hall's: both zones play one track at a time on the zone's shared clock (Track and TrackStart on its player), and the
@@ -94,7 +98,7 @@ export type Ctx = {
 export type DeckView = DeckRules.View
 export type Decks = {
 	claim: (player: Player, chip: WorkConfig.Chip) -> boolean,
-	start: (player: Player, chip: WorkConfig.Chip) -> (),
+	start: (player: Player, chip: WorkConfig.Chip, booking: DeckRules.Booking?) -> (),
 	stop: (player: Player) -> (),
 	step: () -> (),
 	view: (player: Player) -> DeckView?,
@@ -114,6 +118,7 @@ type On = {
 	token: number, -- a planned pick is dropped when this moves on
 	line: boolean, -- the line chip's deck (the hall's): the DJ line's mixer takes it over while handed
 	wasHanded: boolean, -- the last step saw it handed: its CROSSFADE is off the zone
+	booking: DeckRules.Booking?, -- the DJ line booked the seat: handed from its start
 }
 
 local Decks = {}
@@ -187,7 +192,7 @@ function Decks.new(ctx: Ctx): Decks
 	end
 
 	local function isHanded(d: On): boolean
-		return DeckRules.handed(d.line, ctx.handed ~= nil and ctx.handed())
+		return DeckRules.lineHeld(d.booking, d.line, ctx.handed ~= nil and ctx.handed())
 	end
 
 	-- a handed deck follows the zone's track without counting or picking; its CROSSFADE leaves the zone as the hand begins
@@ -240,7 +245,7 @@ function Decks.new(ctx: Ctx): Decks
 		end
 	end
 
-	local function start(player: Player, chip: WorkConfig.Chip)
+	local function start(player: Player, chip: WorkConfig.Chip, booking: DeckRules.Booking?)
 		local zone = chip.deck
 		if zone == nil or ctx.Kit.Sound.Playlists[zone] == nil then
 			ctx.say("zone:" .. tostring(zone), "DalbitWork.Decks: chip " .. chip.id .. " has no playlist zone")
@@ -259,6 +264,7 @@ function Decks.new(ctx: Ctx): Decks
 			token = 0,
 			line = chip.line == true,
 			wasHanded = false,
+			booking = booking,
 		}
 		on[player] = d
 		if isHanded(d) then
@@ -355,6 +361,9 @@ function Decks.new(ctx: Ctx): Decks
 	end
 
 	local function hype(d: On): (boolean, string?)
+		if DeckRules.zoneRefuses(false, d.booking, Verb.Hype, Verb.Hype) then
+			return false, Refusal.Handed
+		end
 		local now = serverNow()
 		if not DeckRules.hype(d.deck, now, D) then
 			return false, Refusal.Busy
@@ -405,7 +414,7 @@ function Decks.new(ctx: Ctx): Decks
 			return false, Refusal.NotOn
 		end
 		local ok, reason: string? = true, nil
-		if DeckRules.handedRefuses(isHanded(d), verb, Verb.Hype) then
+		if DeckRules.zoneRefuses(isHanded(d), d.booking, verb, Verb.Hype) then
 			return false, Refusal.Handed
 		elseif verb == Verb.Pad then
 			ok, reason = pad(player, d, value)

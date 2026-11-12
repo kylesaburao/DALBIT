@@ -1,8 +1,9 @@
 --!strict
 -- MixLine: the hall player DJ's line, turn, back to back and SKIP DJ vote on the server (docs/detail-notes/61/dj-workflow.md
 -- sections 1, 2 and 4, brief 61 items 77 to 93). It owns one MixLineRules Line, applies each Event through MixLineApply to the
--- seams in its Deps (the decks, the shift book, the profile counter, the Goals and crowd buses), and publishes what the hall and
--- each player see through deps.publish. No Roblox API: every player is a user id and every seam is passed in (Mix.server wires the
+-- seams in its Deps (the decks, the shift book, the profile counter, the Goals and crowd buses), then applies who owns each deck and
+-- who is locked as the line projects it (MixLineRules.decksOf through deps.decks:apply: the decks set what differs), and publishes
+-- what the hall and each player see through deps.publish. No Roblox API: every player is a user id and every seam is passed in (Mix.server wires the
 -- real ones), so tests/mix_line.luau drives it with stubs. Requires the rules, the view, MixLineApply and MixLineTypes.
 --   MixLine.new(deps) -> MixLine   the line's turn cap reads deps.longestTrackSeconds (MixLineRules.setLongestTrack)
 --   The player's acts (each runs the rules, applies the events and publishes; a refusal is a warning, never a throw):
@@ -233,12 +234,18 @@ function MixLine.new(deps: Deps): MixLine
 		end
 	end
 
-	-- runs one of the rules' acts: its events are applied, a seat it ended is carried off, then the view is published
+	-- the events applied, then who holds the decks as the line now projects it, then a seat they ended carried off
+	local function settle(events: { Event }, before: { [number]: boolean }, now: number)
+		MixLineApply.run(ctx, events, now)
+		deps.decks:apply(MixLineRules.decksOf(line, now))
+		carryEnded(before)
+	end
+
+	-- runs one of the rules' acts: its events are settled, then the view is published
 	local function act(rules: (now: number) -> { Event })
 		local now = deps.now()
 		local before = seated()
-		MixLineApply.run(ctx, rules(now), now)
-		carryEnded(before)
+		settle(rules(now), before, now)
 		publish(ctx, now)
 	end
 
@@ -302,8 +309,7 @@ function MixLine.new(deps: Deps): MixLine
 		seatEnded = function(id, why)
 			local now = deps.now()
 			local before = seated()
-			MixLineApply.run(ctx, MixLineRules.seatEnded(line, id, why, now), now)
-			carryEnded(before)
+			settle(MixLineRules.seatEnded(line, id, why, now), before, now)
 			if MixLineRules.gone(why) then
 				ctx.marks[id], ctx.notices[id], ctx.results[id], ctx.kept[id] = nil, nil, nil, nil
 			end

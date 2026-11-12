@@ -7,6 +7,8 @@
 -- The limiter holds that count as Rate.TransportPerSecond slot acts with a gap of one second each; a press takes the first
 -- free slot. A release (CueRelease, NudgeRelease) of something the deck holds (a CUE preview, a nudge) is never limited, so
 -- a held CUE or nudge always lets go; each such release follows an allowed press. A release with nothing held counts as a press.
+-- A release from a player who does not own its deck (any more) is nothing to do, with no warning: the deck let go of their
+-- holds when it changed hands (MixDecks' apply).
 --   Requests.gaps()                       -- the limiter's gaps: one second per transport slot, continuous at 1 / Rate.ControlPerSecond,
 --                                            Load.GapSeconds per deck (act Requests.loadAct(deck))
 --   Requests.loadAct(deck)                -- the limiter's act of one deck's LOAD
@@ -289,6 +291,9 @@ local function run<P>(core: Core<P>, onRequest: (P) -> (), player: P, request: M
 	end
 	local userId = core.env.idOf(player)
 	core.people[userId] = player
+	if RELEASE[flat.verb] and not mayDo(core, userId, flat) then
+		return
+	end
 	if core.locked[userId] == true then
 		core.say(
 			"locked:" .. userId,
