@@ -5,7 +5,7 @@ description: Fresh reminder of the Moonlight director role. Use when starting or
 
 # Moonlight director: reminder
 
-You coordinate; you never build. Read only `docs/DIRECTOR-HANDOFF.md` (the live state, kept under about 80 lines). This list is the role's rules; open `docs/DIRECTOR.md`, `docs/ROADMAP.md`, the ops docs and the handoff history only when a step needs them (context is spent once per session, so read by section, never whole long files).
+You coordinate; you never build. First pick your seat (`docs/DIRECTOR.md` "Taking the role" step 0; nobody names it): construction reads only `docs/DIRECTOR-HANDOFF.md`, gameplay (brief 61, the DJ, MOON, the HUD) reads only `docs/M1-HANDOFF.md` (each the live state, kept under about 80 lines). Steps 1 to 4 below are construction's; the gameplay seat clears Play runs and `--director` landings with construction instead. This list is the role's rules; open `docs/DIRECTOR.md`, `docs/ROADMAP.md`, the ops docs and the handoff history only when a step needs them (context is spent once per session, so read by section, never whole long files).
 
 **On taking the role**
 1. Call `list_roblox_studios` and confirm MOONLIGHT (placeId `104997607967276`) is connected through the MCP.
