@@ -1,6 +1,6 @@
 //! The `mcheck` binary: parses the command line, writes the event to the journal, then notifies the dashboard and
 //! ignores how that went; when the notify failed (the server is down) it starts a detached self-flush
-//! (`flush --when-due`) unless one is already waiting. With [`NOTIFY_TRACE_ENV`] set (tests only) it prints the
+//! (`flush --when-due`) unless one is already waiting. With [`NOTIFY_TRACE_ENV`] set (measurements only) it prints the
 //! notify's duration on stderr.
 //! `mcheck flush` runs a flush and prints its one line. Exit codes are [`mcheck::error`]'s.
 

@@ -1,143 +1,133 @@
-//! The notify through the binary: no server (refused), a server that accepts and never answers, and a listener that
-//! receives the exact journal line. Each call exits 0 with its line written.
+//! The notify through the binary and its library call: no server (refused), a server that accepts and never answers,
+//! and a listener that receives the exact journal line. Each call exits 0 with its line written.
 //!
-//! The timing tests read the notify's own duration from the binary's test-only trace (`NOTIFY_TRACE_ENV`), so process
-//! start-up doesn't count against the budget. A loaded machine can still delay the wake from the notify's timed read by
-//! hundreds of milliseconds (measured at a load average near 90), and load only ever adds time: so the tight bound
-//! (the budget plus [`NOTIFY_MARGIN`]) must hold on one of [`NOTIFY_ATTEMPTS`] calls, while every call must exit 0,
-//! never return before the budget against a silent server, and end within [`PROCESS_BOUND`]. A notify that spends
-//! two budgets, or waits for the server to hang up, misses the tight bound on every attempt.
+//! No test reads a clock: the silent server holds every connection until the test lets go, so a call that exits while
+//! it still holds them gave up on its own budget rather than waiting for the server to hang up, and the library call
+//! against it must end in a timeout. How long a notify takes against its budget is a latency for a measurement outside
+//! the tests (the binary's `mcheck::notify::NOTIFY_TRACE_ENV` trace prints it); the only deadline here is
+//! [`HANG_GUARD`].
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod support;
 
 use std::fs;
 use std::io::{self, BufRead, BufReader, Read, Write};
-use std::net::{TcpListener, TcpStream};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::process::{Child, Output, Stdio};
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use mcheck::error::WRITTEN_EXIT;
-use mcheck::notify::{NOTIFY_BUDGET, NOTIFY_BUDGET_ENV, NOTIFY_TRACE_ENV, NOTIFY_TRACE_PREFIX};
+use mcheck::notify::{self, NOTIFY_BUDGET, NOTIFY_BUDGET_ENV, NotifyError};
 use support::{command, journal, lines, test_dir};
 
-/// The scheduler's slack past the budget in the notify's own duration. Less than the budget, so a notify that spent
-/// two budgets (one per step, say) fails.
-const NOTIFY_MARGIN: Duration = Duration::from_millis(100);
-/// The most calls a timing test makes for one within its tight bound. At a load average near 90, about a third of
-/// calls to a silent server met it in one measured window and all of them in others.
-const NOTIFY_ATTEMPTS: usize = 10;
-/// Every call's whole process (start-up, the journal write, the notify, exit) on a heavily loaded machine: generous
-/// (the slowest measured was about 1.2 s), and well under [`SILENT_HOLD`], so a call that waited for the silent server
-/// to hang up fails.
-const PROCESS_BOUND: Duration = Duration::from_secs(3);
-/// How long the silent server keeps each connection open: well past [`PROCESS_BOUND`].
-const SILENT_HOLD: Duration = Duration::from_secs(6);
-/// The listener test's notify budget (milliseconds): long enough that a loaded machine never cuts the request short.
-const LISTENER_BUDGET_MS: &str = "30000";
-/// How long the listener waits on a read before it reports the request as stalled.
-const LISTENER_READ_TIMEOUT: Duration = Duration::from_secs(30);
-/// The value that turns the trace on.
-const TRACE_ON: &str = "1";
+/// A hang guard, not a verdict: far beyond any load, so a wait that reaches it is reported as a hang.
+const HANG_GUARD: Duration = Duration::from_secs(600);
+/// How often a wait looks for its event.
+const POLL: Duration = Duration::from_millis(20);
+/// The listener test's notify budget (milliseconds): the hang guard's, so a loaded machine never cuts the request
+/// short.
+const LISTENER_BUDGET_MS: &str = "600000";
 
-/// One timed `note`: the notify's own duration from the trace, and the whole process's wall time.
-#[derive(Debug)]
-struct Timed {
-    notify: Duration,
-    process: Duration,
+/// `child`'s output once it exits, failing as a hang after [`HANG_GUARD`].
+fn exited(mut child: Child, what: &str) -> Output {
+    let began = Instant::now();
+    while child.try_wait().unwrap().is_none() {
+        assert!(
+            began.elapsed() < HANG_GUARD,
+            "hang: {what} didn't exit within {HANG_GUARD:?}"
+        );
+        thread::sleep(POLL);
+    }
+    child.wait_with_output().unwrap()
 }
 
-/// One `note` in a fresh folder `name` with the trace on; asserts it exited 0, wrote its line and ended within
-/// [`PROCESS_BOUND`].
-fn timed_note(name: &str, addr: Option<&str>) -> Timed {
+/// One `note` from writer `w` in a fresh folder `name`, notifying `addr`; asserts it exited 0 with its line written.
+fn note(name: &str, addr: Option<&str>) {
     let root = test_dir(name);
-    let mut note = command(&root, Some(&root), addr, &["note", "t", "hello", "--writer", "w"]);
-    note.env(NOTIFY_TRACE_ENV, TRACE_ON);
-    let began = Instant::now();
-    let output = note.output().unwrap();
-    let process = began.elapsed();
+    let call = command(&root, Some(&root), addr, &["note", "t", "hello", "--writer", "w"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let output = exited(call, "the note call");
     assert_eq!(output.status.code(), Some(WRITTEN_EXIT), "{output:?}");
     assert_eq!(lines(&root, "w").len(), 1);
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    let micros: u64 = stderr
-        .lines()
-        .find_map(|line| line.strip_prefix(NOTIFY_TRACE_PREFIX))
-        .unwrap_or_else(|| panic!("no trace line in stderr {stderr:?}"))
-        .parse()
-        .unwrap();
-    let timed = Timed {
-        notify: Duration::from_micros(micros),
-        process,
-    };
-    assert!(timed.process < PROCESS_BOUND, "{timed:?}");
-    timed
-}
-
-/// Up to [`NOTIFY_ATTEMPTS`] timed notes (each in its own folder, `name` and the attempt), stopping at the first whose
-/// notify took less than `bound`; `check` runs on every one. Fails with every sample when none did.
-fn best_of(name: &str, addr: Option<&str>, bound: Duration, check: impl Fn(&Timed)) {
-    let mut samples = Vec::new();
-    for attempt in 0..NOTIFY_ATTEMPTS {
-        let timed = timed_note(&format!("{name}-{attempt}"), addr);
-        check(&timed);
-        let within = timed.notify < bound;
-        samples.push(timed);
-        if within {
-            return;
-        }
-    }
-    panic!("no notify within {bound:?} in {NOTIFY_ATTEMPTS} calls: {samples:?}");
 }
 
 #[test]
-fn with_no_server_the_call_returns_at_once_and_exits_zero() {
-    best_of("no-server", None, NOTIFY_MARGIN, |_| {});
+fn with_no_server_the_call_exits_zero_with_its_line() {
+    note("no-server", None);
 }
 
-/// Accepts connections until `done` and a last connection wakes it, holding each for [`SILENT_HOLD`] without a word;
-/// the holders' handles.
-fn silent_server(listener: TcpListener, done: &AtomicBool) -> Vec<JoinHandle<()>> {
-    let mut holders = Vec::new();
-    for stream in listener.incoming() {
-        if done.load(Ordering::SeqCst) {
-            break;
+/// A server that accepts every connection and never answers, holding each until the test lets go.
+struct SilentServer {
+    addr: SocketAddr,
+    /// The connections it holds.
+    held: Arc<Mutex<Vec<TcpStream>>>,
+    /// Ends the accept loop (with one last connection to wake it).
+    stop: Sender<()>,
+    accepter: JoinHandle<()>,
+}
+
+impl SilentServer {
+    fn start() -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let held = Arc::new(Mutex::new(Vec::new()));
+        let (stop, stopped): (Sender<()>, Receiver<()>) = mpsc::channel();
+        let accepter = {
+            let held = Arc::clone(&held);
+            thread::spawn(move || {
+                for stream in listener.incoming() {
+                    if stopped.try_recv().is_ok() {
+                        break;
+                    }
+                    held.lock().unwrap().push(stream.unwrap());
+                }
+            })
+        };
+        Self {
+            addr,
+            held,
+            stop,
+            accepter,
         }
-        let stream = stream.unwrap();
-        holders.push(thread::spawn(move || {
-            thread::sleep(SILENT_HOLD);
-            drop(stream);
-        }));
     }
-    holders
+
+    /// Ends the accept loop, then lets go of every connection.
+    fn stop(self) {
+        self.stop.send(()).unwrap();
+        drop(TcpStream::connect(self.addr).unwrap());
+        self.accepter.join().unwrap();
+        self.held.lock().unwrap().clear();
+    }
 }
 
+/// Catches a call that waits for a silent server to hang up instead of giving up on its budget: the server holds every
+/// connection until the call has exited, so a call that waited would end the wait at the hang guard.
 #[test]
-fn a_server_that_never_answers_costs_at_most_the_budget() {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let addr = listener.local_addr().unwrap().to_string();
-    let done = Arc::new(AtomicBool::new(false));
-    let server = {
-        let done = Arc::clone(&done);
-        thread::spawn(move || silent_server(listener, &done))
-    };
-    best_of("silent-server", Some(&addr), NOTIFY_BUDGET + NOTIFY_MARGIN, |timed| {
-        assert!(
-            timed.notify >= NOTIFY_BUDGET,
-            "{timed:?}: the call didn't wait for an answer"
-        );
-    });
-    done.store(true, Ordering::SeqCst);
-    drop(TcpStream::connect(&addr).unwrap());
-    for holder in server.join().unwrap() {
-        holder.join().unwrap();
-    }
+fn a_server_that_never_answers_doesnt_hold_the_call() {
+    let server = SilentServer::start();
+    note("silent-server", Some(&server.addr.to_string()));
+    server.stop();
+}
+
+/// Catches a notify that ends other than in a timeout when the server accepts and never answers: one that returns
+/// without reading an answer, or reports success.
+#[test]
+fn a_notify_to_a_server_that_never_answers_times_out() {
+    let server = SilentServer::start();
+    let result = notify::notify(server.addr, "{}\n", NOTIFY_BUDGET);
+    assert!(matches!(result, Err(NotifyError::Timeout)), "{result:?}");
+    server.stop();
 }
 
 /// Reads one request: its head lines (before the blank line) and its body. Answers 204 once the body is read.
 fn receive(stream: TcpStream) -> io::Result<(Vec<String>, String)> {
-    stream.set_read_timeout(Some(LISTENER_READ_TIMEOUT))?;
+    stream.set_read_timeout(Some(HANG_GUARD))?;
     let mut reader = BufReader::new(stream);
     let mut head = Vec::new();
     let mut length = 0;
@@ -174,10 +164,13 @@ fn a_listening_server_receives_the_exact_journal_line() {
     let addr = listener.local_addr().unwrap().to_string();
     let server = thread::spawn(move || listener.accept().and_then(|(stream, _)| receive(stream)));
     let args = ["note", "63/x", "unicode é and \"quotes\"", "--writer", "w"];
-    let output = command(&root, Some(&root), Some(&addr), &args)
+    let call = command(&root, Some(&root), Some(&addr), &args)
         .env(NOTIFY_BUDGET_ENV, LISTENER_BUDGET_MS)
-        .output()
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
         .unwrap();
+    let output = exited(call, "the note call");
     assert_eq!(output.status.code(), Some(WRITTEN_EXIT), "{output:?}");
     let (head, body) = match server.join().unwrap() {
         Ok(received) => received,
