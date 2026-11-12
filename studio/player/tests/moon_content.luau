@@ -139,13 +139,13 @@ end)
 test("GOALS: a group's columns as wide as their widest text, the action column at least 120, 16 apart", function()
 	eq(V.GoalsActionMin, BOARD_ACTION_MIN, "Kit: the action column's least width is the board's")
 	eq(V.GoalsColumnGap, BOARD_COLUMN_GAP, "Kit: the column gap is the board's")
-	local function measure(text: string): number
+	local function tenEach(text: string): number
 		return 10 * #text
 	end
 	local c = MoonGoalsGrid.columns({
 		{ words = "EAT 2 MEALS", count = "2 / 2", reward = "+20 MOON", action = nil },
 		{ words = "TAKE A PHOTO", count = "10 / 10", reward = "+100 MOON", action = "SWAP" },
-	}, { { words = "TONIGHT", bonus = "ALL THREE +50 MOON" } }, measure, V)
+	}, { { words = "TONIGHT", bonus = "ALL THREE +50 MOON" } }, tenEach, V)
 	eq(c.words, 120, "words")
 	eq(c.count, 70, "count")
 	eq(c.reward, 90, "reward")
@@ -154,7 +154,7 @@ test("GOALS: a group's columns as wide as their widest text, the action column a
 	eq(c.x.action, c.width - c.action, "the action column ends at the right edge")
 	local wideHead = MoonGoalsGrid.columns({ { words = "A", count = "1", reward = "2" } }, {
 		{ words = "A VERY LONG HEADING", bonus = "ALL SIX +100 MOON" },
-	}, measure, V)
+	}, tenEach, V)
 	eq(wideHead.width, 190 + V.GoalsHeadingGap + 170, "a heading and its bonus widen the group")
 	eq(wideHead.x.action + wideHead.action, wideHead.width, "the columns keep the right edge")
 end)

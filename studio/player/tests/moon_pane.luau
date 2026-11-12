@@ -1,7 +1,8 @@
 --!strict
--- Offline tests for the MOON panel's item pane, the pure part (brief 61 S4): studio/player/client/MoonPaneRules on Kit's
--- words and the profile server's Result names (ProfileResult). Every States board state A to S is reached by its
--- presses and answers and checked for its words, button roles and focus target, written by hand from the boards
+-- Offline tests for the MOON panel's item pane, the pure part (brief 61 S4): studio/player/client/MoonPaneRules (the
+-- machine) and MoonPaneView (what each state shows) on Kit's words and the profile server's Result names
+-- (ProfileResult). Every States board state A to S is reached by its presses and answers and checked for its words,
+-- button roles and focus target, written by hand from the boards
 -- (docs/detail-notes/61/moon-ui/States.dc.html and the Phone* item boards) with item 109's correction (the price on
 -- CONFIRM, the question line "BUY <NAME>?"): never two filled buttons in any state, CONFIRM's guard and BUYING's delay
 -- on a passed-in clock, the answer timeout, GET MOON's and VIEW PASS's targets, STAFF and the gifting rules, a recipient
