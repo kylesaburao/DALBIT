@@ -1,7 +1,11 @@
-//! The node `seoul.below.service_lift.Needle` ([`run`]): reads the committed Below pages, the tower doors and the
-//! house values; places the shaft by the rule ([`crate::rule`]); rebuilds the `ServiceLiftA` block and every table
-//! that names it together; and gives the pages' texts and the heads fact. A run on pages it wrote finds dx 0 and
-//! gives the same bytes.
+//! The node `seoul.below.service_lift.<Tower>` ([`run`]): reads the committed Below pages, the towers' hall inputs
+//! and the house values, and places each tower's service lift by the rule's rungs ([`crate::rule::place`]). R0 keeps a
+//! lift as committed. R1 slides it along its axis: its lift rows move, its B1 lobby shortens from its shaft end through
+//! the port of the kit's room shell, and every table that names it moves with them. R2 re-places it: with its rebuilt
+//! lobby and passage rows given ([`Rebuilt`], the shell and passage ports' output) the lift rows move by (dx, dy) and
+//! the rebuilt rows replace the committed ones; with none given the run reports the place and leaves the lift as it
+//! is. The run gives the pages' texts and the heads fact; a run on pages it wrote keeps every lift (R0) and gives the
+//! same bytes.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -12,26 +16,36 @@ use kit::Kit;
 use seoul_core::ElementId;
 use seoul_core::rows::{ElementWriter, Ref};
 
-use crate::block::{Block, page_id, seeds, select, splice};
-use crate::doors::TowerDoor;
+use crate::block::{Block, page_id, seeds, select, select_model, splice};
+use crate::doors::HallInputs;
 use crate::error::{Result, page, rule};
 use crate::fact::{self, Fact};
+use crate::fit::Fits;
 use crate::house::House;
+use crate::keep::Walls;
 use crate::names::{Lift, NODE};
 use crate::pages::Pages;
-use crate::rule::{Band, Rect, check, clearances, shift};
+use crate::place::{Place, Rung};
+use crate::rule::{self, EVEN, Hall};
 use crate::shell::frame::Sink;
 use crate::shell::room::{Room, ShellModels, Side, room_shell};
 use crate::tables::{self, Moves, head_points, lobby_room};
 
 /// The pages' folder under the repo.
 pub const PAGES_DIR: &str = "studio/context";
-/// The lattice step dx keeps even, so half of it (the lobby's centre) stays on the lattice.
-const EVEN: i64 = 2;
 
 /// The node's id for the tower `tower` (`seoul.below.service_lift.<tower>`).
 pub fn node_id(tower: &str) -> Result<ElementId> {
     Ok(ElementId::of(NODE.0, NODE.1, tower)?)
+}
+
+/// A re-placed lift's rebuilt rows, each in the port's element form (references to the page's models foreign).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Rebuilt {
+    /// The B1 lobby's shell, from the lobby's Room record at the fitted place.
+    pub lobby: seoul_core::ElementRows,
+    /// The passage's fit-out.
+    pub passage: seoul_core::ElementRows,
 }
 
 /// What a run gives.
@@ -41,22 +55,24 @@ pub struct Outcome {
     pub texts: Vec<(PathBuf, String)>,
     /// The heads fact.
     pub fact: Fact,
-    /// The move's figures.
-    pub report: Report,
+    /// Each service lift's figures, by its letter.
+    pub report: Vec<Report>,
 }
 
-/// The move's figures.
+/// One lift's figures.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Report {
-    /// The shift east.
-    pub dx: Milli,
-    /// Each door band a head crosses, after the move: (door, head (0 the shaft, 1 the landing), set-back).
-    pub clearances: Vec<(usize, usize, Milli)>,
-    /// The B1 lobby's depth after the move.
+    /// Its place.
+    pub place: Place,
+    /// Each door band a head crosses at the place: (door, head (0 the shaft, 1 the landing), set-back).
+    pub clearances: Vec<(usize, usize, f64)>,
+    /// The heads' least gap to the stair's cut.
+    pub stair_gap: f64,
+    /// The B1 lobby's depth at the place.
     pub lobby_d: f64,
-    /// The Parts rows of each page's join slice, before and after.
-    pub page_parts: (Vec<usize>, Vec<usize>),
-    /// The block's rows, before and after.
+    /// Whether the run rebuilt the lift's rows and tables (an R2 lift with no rebuilt rows is reported only).
+    pub applied: bool,
+    /// The lift block's rows, before and after.
     pub block_rows: (usize, usize),
 }
 
@@ -100,46 +116,128 @@ fn lat(v: f64) -> Result<Milli> {
     Milli::from_f64(v).map_err(|e| rule(format!("{v} off the lattice: {e}")))
 }
 
-/// The run (module doc) on the repo at `repo` for lift `l` of tower `tower`, with the tower's doors `doors`.
-pub fn run(repo: &Path, l: &Lift, tower: &str, doors: &[TowerDoor]) -> Result<Outcome> {
+/// The run (module doc) on the repo at `repo` with the towers' hall inputs `halls` (by tower key) and the rebuilt rows
+/// of re-placed lifts (by tower key).
+pub fn run(repo: &Path, halls: &BTreeMap<String, HallInputs>, rebuilt: &BTreeMap<String, Rebuilt>) -> Result<Outcome> {
     let house = House::read(&Kit::load(repo)?)?;
+    let walls = Walls::read(repo, &house)?;
     let mut pages = Pages::read(&repo.join(PAGES_DIR))?;
-    let mut section = pages.section_mut()?.clone();
-    let shaft = Rect::of(&head_points(&mut section, &l.head_shaft())?)?;
-    let landing = Rect::of(&head_points(&mut section, &l.head_landing())?)?;
-    let room = lobby_room(&mut section, l)?;
-    let inside = (shaft.x0.to_f64() + shaft.x1.to_f64()) / 2.0;
-    let bands = doors.iter().map(|d| Band::of(d, inside)).collect::<Result<Vec<_>>>()?;
-    let clear = lat(house.clear_primary)?;
-    let raw = shift(&bands, &[shaft, landing], clear)?;
-    let dx = Milli(raw.0 + raw.0.rem_euclid(EVEN));
-    let moved = [shaft.moved(dx), landing.moved(dx)];
-    let (room2, moves, end) = shortened(&room, dx)?;
-    check(&bands, &moved, clear, room2.d)?;
-
-    let decoded = pages.decode()?;
-    let mut rows = decoded.rows;
-    let block = select(&rows, l)?;
-    let port = rebuild(&rows, &block, &house, &room2, end, (l, tower))?;
-    let before = pages.parts_counts()?;
-    let block_before = block.lobby.len() + block.lift.len();
-    splice(&mut rows, &block, &port, dx)?;
-    pages.put_rows(&rows, block.first + 1)?;
-    let section_page = &mut pages.modules.first_mut().ok_or_else(|| page("no section module"))?.page;
-    tables::apply(section_page, l, moves)?;
+    let section = pages.section_mut()?.clone();
+    let lifts = fact::service_lifts(&pages.modules.first().ok_or_else(|| page("no section module"))?.page)?;
+    let mut report = Vec::new();
+    for (l, tower) in lifts {
+        let inputs = halls
+            .get(&tower)
+            .ok_or_else(|| page(format!("the towers fact has no {tower}")))?;
+        let (place, fits) = rule::place(&section, &l, &tower, inputs, &house, &walls)?;
+        let mut s = section.clone();
+        let room = lobby_room(&mut s, &l)?;
+        let hall = Hall::new(inputs, head_points(&mut s, &l.stair())?, &house)?;
+        let heads = [place.shaft, place.landing];
+        let mut r = Report {
+            clearances: hall.clearances(&heads),
+            stair_gap: hall.stair_gap(&heads),
+            lobby_d: room.d,
+            applied: false,
+            block_rows: (0, 0),
+            place,
+        };
+        match r.place.rung {
+            Rung::Keep => {}
+            Rung::Slide => {
+                let (room2, moves, end) = shortened(&room, r.place.dx)?;
+                r.lobby_d = room2.d;
+                r.block_rows = slide_rows(&mut pages, &l, &tower, &house, &room2, end, moves)?;
+                r.applied = true;
+            }
+            Rung::Replace => {
+                if let Some(fit) = r.place.fit {
+                    r.lobby_d = fit.lobby.d.to_f64();
+                }
+                if let (Some(rows), Some(fits)) = (rebuilt.get(&tower), fits.as_ref()) {
+                    r.block_rows = replace_rows(&mut pages, &l, &r.place, fits, rows, &walls)?;
+                    r.applied = true;
+                }
+            }
+        }
+        report.push(r);
+    }
+    let section_page = &pages.modules.first().ok_or_else(|| page("no section module"))?.page;
     let fact = fact::build(section_page)?;
-    let after = pages.parts_counts()?;
     Ok(Outcome {
         texts: pages.texts()?,
         fact,
-        report: Report {
-            dx,
-            clearances: clearances(&bands, &moved),
-            lobby_d: room2.d,
-            page_parts: (before, after),
-            block_rows: (block_before, port.parts.len() + block.lift.len()),
-        },
+        report,
     })
+}
+
+/// R1's rows and tables: the lobby rebuilt from its shortened record `room` (its shaft end `end`), the lift's rows
+/// moved by the slide, the tables moved; the block's rows before and after.
+fn slide_rows(
+    pages: &mut Pages,
+    l: &Lift,
+    tower: &str,
+    house: &House,
+    room: &Room,
+    end: Side,
+    moves: Moves,
+) -> Result<(usize, usize)> {
+    let mut rows = pages.decode()?.rows;
+    let block = select(&rows, l)?;
+    let port = rebuild(&rows, &block, house, room, end, (l, tower))?;
+    let before = block.lobby.len() + block.lift.len();
+    splice(&mut rows, &block, &port, (moves.dx, Milli(0)))?;
+    pages.put_rows(&rows, block.first + 1)?;
+    let section_page = &mut pages.modules.first_mut().ok_or_else(|| page("no section module"))?.page;
+    tables::apply(section_page, l, moves)?;
+    Ok((before, port.parts.len() + block.lift.len()))
+}
+
+/// R2's rows and tables: the lift's rows moved by (dx, dy), its lobby's and passage's rows replaced by the rebuilt
+/// ones, the tables moved; the lift block's rows before and after.
+fn replace_rows(
+    pages: &mut Pages,
+    l: &Lift,
+    place: &Place,
+    fits: &Fits,
+    rebuilt: &Rebuilt,
+    walls: &Walls,
+) -> Result<(usize, usize)> {
+    let mut rows = pages.decode()?.rows;
+    let block = select(&rows, l)?;
+    let passage = select_model(&rows, &l.passage_model())?;
+    let before = block.lobby.len() + block.lift.len();
+    let (first, other) = (block.first.min(passage.first) + 1, block.first.max(passage.first) + 1);
+    if page_of(pages, first)? != page_of(pages, other)? {
+        return Err(rule(format!(
+            "{}: its lift and passage rows lie on two pages; the pages' writer takes one changed block",
+            l.id()
+        )));
+    }
+    // the later block first, so the earlier one's indices still hold
+    if block.first > passage.first {
+        splice(&mut rows, &block, &rebuilt.lobby, (place.dx, place.dy))?;
+        splice(&mut rows, &passage, &rebuilt.passage, (Milli(0), Milli(0)))?;
+    } else {
+        splice(&mut rows, &passage, &rebuilt.passage, (Milli(0), Milli(0)))?;
+        splice(&mut rows, &block, &rebuilt.lobby, (place.dx, place.dy))?;
+    }
+    pages.put_rows(&rows, first)?;
+    let section_page = &mut pages.modules.first_mut().ok_or_else(|| page("no section module"))?.page;
+    tables::apply_replace(section_page, l, place, fits, walls)?;
+    Ok((before, rebuilt.lobby.parts.len() + block.lift.len()))
+}
+
+/// The Parts page (its index in join order) that holds Parts row `row` (from 1).
+fn page_of(pages: &Pages, row: usize) -> Result<usize> {
+    let mut first = 1;
+    for (k, n) in pages.parts_counts()?.iter().enumerate() {
+        if row >= first && row < first + n {
+            return Ok(k);
+        }
+        first += n;
+    }
+    Err(page(format!("Parts row {row} is on no page")))
 }
 
 /// The lobby shell rebuilt from `room` through the port, its references to the page's models foreign; the house

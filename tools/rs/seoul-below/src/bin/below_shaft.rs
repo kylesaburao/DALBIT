@@ -1,11 +1,13 @@
-//! `below_shaft`: the node `seoul.below.service_lift.Needle` on the committed Below pages (`seoul_below::node`).
+//! `below_shaft`: the node `seoul.below.service_lift.<Tower>` on the committed Below pages (`seoul_below::node`).
 //!
 //! ```text
 //! below_shaft --check | --write
 //! ```
 //!
 //! Run from inside the repo: its root is the working directory's git toplevel. The run reads the Below pages, the
-//! tower doors and Kit, moves the lift, and prints dx, each door clearance and the page row counts.
+//! towers' hall inputs and Kit, places each service lift, and prints its rung, offsets, door clearances, stair gap,
+//! lobby depth and passage. A re-placed lift is reported, not applied: its rebuilt rows come from the shell and
+//! passage ports.
 //!
 //! - `--check` prints `same` or `differs` for each page and the fact, and exits 1 when one differs;
 //! - `--write` writes the files that differ.
@@ -13,19 +15,16 @@
 //! Exit codes: 0 every file is the run's (or was written), 1 a file differs (`--check`), 2 a usage error, 3 the run
 //! failed (a rule it asserts included).
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 use seoul_below::doors::{FIXTURE, read};
 use seoul_below::fact::PATH as FACT_PATH;
-use seoul_below::names::Lift;
 use seoul_below::node::run;
+use seoul_below::place::Rung;
 use seoul_below::{BelowError, Result};
 
-/// The tower the run moves the lift of.
-const NEEDLE: &str = "Needle";
-/// Its service lift's letter.
-const NEEDLE_LIFT: &str = "A";
 /// The usage line.
 const USAGE: &str = "usage: below_shaft --check | --write";
 /// The crate's folder under the repo (the fact's home).
@@ -74,18 +73,39 @@ fn repo_root() -> Result<PathBuf> {
 fn go(write: bool) -> Result<u8> {
     let root = repo_root()?;
     let halls = read(&root.join(CRATE_DIR).join(FIXTURE))?;
-    let needle = halls
-        .get(NEEDLE)
-        .ok_or_else(|| BelowError::Page(format!("the towers fact has no {NEEDLE}")))?;
-    let out = run(&root, &Lift::new(NEEDLE_LIFT), NEEDLE, &needle.doors)?;
-    let r = &out.report;
-    println!("dx {}", r.dx.to_f64());
-    for (door, head, d) in &r.clearances {
-        println!("door {door} head {head} behind the glass {}", d.to_f64());
+    let out = run(&root, &halls, &BTreeMap::new())?;
+    for r in &out.report {
+        let p = &r.place;
+        println!(
+            "{} {}: {:?} dx {} dy {}{}",
+            p.tower,
+            p.letter,
+            p.rung,
+            p.dx.to_f64(),
+            p.dy.to_f64(),
+            if r.place.rung == Rung::Replace && !r.applied {
+                " (reported, not applied: no rebuilt rows)"
+            } else {
+                ""
+            }
+        );
+        for (door, head, d) in &r.clearances {
+            println!("  door {door} head {head} behind the glass {d}");
+        }
+        println!("  stair gap {} lobby depth {}", r.stair_gap, r.lobby_d);
+        if let Some(fit) = p.fit {
+            let (a, b) = (fit.passage.start, fit.passage.end);
+            println!(
+                "  passage {} ({}, {}) to ({}, {}), length {}",
+                if fit.passage.beside { "beside" } else { "from" },
+                a.x.to_f64(),
+                a.y.to_f64(),
+                b.x.to_f64(),
+                b.y.to_f64(),
+                fit.passage.length.to_f64()
+            );
+        }
     }
-    println!("lobby depth {}", r.lobby_d);
-    println!("block rows {} -> {}", r.block_rows.0, r.block_rows.1);
-    println!("page Parts {:?} -> {:?}", r.page_parts.0, r.page_parts.1);
     let mut files = out.texts.clone();
     files.push((root.join(CRATE_DIR).join(FACT_PATH), out.fact.text()?));
     let mut differs = false;

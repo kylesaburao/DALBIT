@@ -18,6 +18,10 @@ pub mod keys {
     pub const ZONES: &str = "Zones";
     /// The heads.
     pub const HEADS: &str = "Heads";
+    /// The corridors.
+    pub const CORRIDORS: &str = "Corridors";
+    /// The raft slots.
+    pub const RAFT_SLOTS: &str = "RaftSlots";
     /// The lift runtime's bank records (written through a typed local).
     pub const LIFT_FIELDS: &str = "LiftFields";
 }
@@ -47,6 +51,8 @@ pub mod lift {
     pub const STAIR_PASSAGE: &str = "Lobby stair passage {}";
     /// The gallery, a Corridor.
     pub const GALLERY: &str = "Gallery {}";
+    /// The passage's model, its first run (`<passage>/1`).
+    pub const PASSAGE_MODEL: &str = "Service lift passage {}/1";
 }
 
 /// One service lift's names (module [`lift`]'s forms filled with its letter).
@@ -125,6 +131,12 @@ impl Lift {
     #[must_use]
     pub fn stair_passage(&self) -> String {
         self.name(lift::STAIR_PASSAGE)
+    }
+
+    /// [`lift::PASSAGE_MODEL`].
+    #[must_use]
+    pub fn passage_model(&self) -> String {
+        self.name(lift::PASSAGE_MODEL)
     }
 
     /// [`lift::GALLERY`].

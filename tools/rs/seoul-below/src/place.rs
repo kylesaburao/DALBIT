@@ -29,7 +29,8 @@ pub struct At {
 }
 
 /// The B1 lobby `lift_fit` gives: a Room's rect in front of the shaft's door (its `lob`), with the side on the shaft
-/// (the landing wall's, omitted) and the far side.
+/// (the landing wall's, omitted) and the far side. It is in the Room record's frame: the yaw is the `Rooms` row's
+/// (plan degrees), and the sides, here and in [`Passage`], are the record's own side names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Lobby {
     /// The centre.

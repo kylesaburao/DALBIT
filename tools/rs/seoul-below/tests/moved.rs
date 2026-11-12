@@ -1,11 +1,13 @@
 //! The node's output, whether the committed Below pages already hold it or not: the node runs once on the committed
-//! pages, its pages are written under a scratch repo beside the Kit files it read, and every test reads that output. A
-//! run on its own output is the identity (dx 0, the same pages and fact), and the committed fact is the output's; the
-//! shaft and landing keep `CLEAR_PRIMARY` behind the north door's glass and the lobby its least depth; the tables the
-//! lift runtime reads agree with the rows; and a splice keeps every row outside the lift's block, its indices shifted.
+//! pages, its pages are written under a scratch repo beside the Kit files and the archive it read, and every test reads
+//! that output. A run on its own output is the identity (every lift kept, the same pages and fact), and the committed
+//! fact is the output's; NEEDLE's shaft and landing keep `CLEAR_PRIMARY` behind the north door's glass and the lobby
+//! its least depth; the tables the lift runtime reads agree with the rows; and a splice keeps every row outside the
+//! lift's block, its indices shifted.
 //! Run: `cargo test -p seoul-below --test moved`.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -13,13 +15,14 @@ use geom::Milli;
 use kit::Kit;
 use luaupage::{Map, Value};
 use seoul_below::block::{LIFT_ROLE, select, splice};
-use seoul_below::doors::{FIXTURE, TowerDoor, read};
+use seoul_below::doors::{FIXTURE, HallInputs, read};
 use seoul_below::fact::{LIFT_ID_HEAD, PATH as FACT_PATH};
 use seoul_below::house::House;
 use seoul_below::names::Lift;
 use seoul_below::node::{Outcome, PAGES_DIR, rebuild, run, shortened};
 use seoul_below::pages::Pages;
-use seoul_below::rule::{Band, LOBBY, Rect, check};
+use seoul_below::place::Rung;
+use seoul_below::rule::{Hall, LOBBY, Rect};
 use seoul_below::tables::{head_points, lobby_room};
 use seoul_core::rows::schema::{Col, Target};
 use seoul_core::rows::{Cell, Ref};
@@ -27,19 +30,21 @@ use seoul_core::rows::{Cell, Ref};
 /// The scratch repo's folder under cargo's test scratch space.
 const SCRATCH: &str = "seoul-below-moved";
 
-/// The tower the tests move the lift of.
+/// The tower whose lift the tests read.
 const NEEDLE: &str = "Needle";
+/// The tower whose re-placed lift a run reports and doesn't apply without its rebuilt rows.
+const GUST: &str = "Gust";
+/// The archive the walls come from, under the repo.
+const ARCHIVE: &str = seoul_core::archive::ARCHIVE;
 
 /// NEEDLE's service lift.
 fn needle() -> Lift {
     Lift::new("A")
 }
 
-/// NEEDLE's doors, from the crate's copy of b6's fact.
-fn needle_doors() -> Vec<TowerDoor> {
-    read(&Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURE)).unwrap()[NEEDLE]
-        .doors
-        .clone()
+/// The towers' hall inputs, from the crate's copy of b6's fact.
+fn halls() -> BTreeMap<String, HallInputs> {
+    read(&Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURE)).unwrap()
 }
 
 fn repo() -> PathBuf {
@@ -56,7 +61,7 @@ struct Output {
 fn output() -> &'static Output {
     static OUTPUT: OnceLock<Output> = OnceLock::new();
     OUTPUT.get_or_init(|| {
-        let out = run(&repo(), &needle(), NEEDLE, &needle_doors()).unwrap();
+        let out = run(&repo(), &halls(), &BTreeMap::new()).unwrap();
         let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(SCRATCH);
         if root.exists() {
             std::fs::remove_dir_all(&root).unwrap();
@@ -66,6 +71,7 @@ fn output() -> &'static Output {
             std::fs::create_dir_all(to.parent().unwrap()).unwrap();
             std::fs::copy(repo().join(file), to).unwrap();
         }
+        copy_tree(&repo().join(ARCHIVE), &root.join(ARCHIVE));
         let pages = root.join(PAGES_DIR);
         std::fs::create_dir_all(&pages).unwrap();
         for (path, text) in &out.texts {
@@ -73,6 +79,19 @@ fn output() -> &'static Output {
         }
         Output { out, root }
     })
+}
+
+/// Copies a folder's files and folders under `to`.
+fn copy_tree(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for e in std::fs::read_dir(from).unwrap() {
+        let e = e.unwrap();
+        if e.file_type().unwrap().is_dir() {
+            copy_tree(&e.path(), &to.join(e.file_name()));
+        } else {
+            std::fs::copy(e.path(), to.join(e.file_name())).unwrap();
+        }
+    }
 }
 
 /// The output's pages.
@@ -111,8 +130,15 @@ fn num(m: &Map, key: &str) -> f64 {
 #[test]
 fn a_run_on_its_own_output_is_the_identity() {
     let first = output();
-    let again = run(&first.root, &needle(), NEEDLE, &needle_doors()).unwrap();
-    assert_eq!(again.report.dx, Milli(0));
+    let again = run(&first.root, &halls(), &BTreeMap::new()).unwrap();
+    for r in again.report.iter().filter(|r| r.place.tower != GUST) {
+        assert_eq!(
+            (r.place.rung, r.place.dx, r.place.dy),
+            (Rung::Keep, Milli(0), Milli(0)),
+            "{}",
+            r.place.tower
+        );
+    }
     assert_eq!(named(&again.texts), named(&first.out.texts));
     assert_eq!(again.fact, first.out.fact);
     let fact = Path::new(env!("CARGO_MANIFEST_DIR")).join(FACT_PATH);
@@ -171,22 +197,21 @@ fn the_heads_clear_the_north_door_and_the_lobby_keeps_its_depth() {
     let mut section = pages().section_mut().unwrap().clone();
     let shaft = Rect::of(&head_points(&mut section, &needle().head_shaft()).unwrap()).unwrap();
     let landing = Rect::of(&head_points(&mut section, &needle().head_landing()).unwrap()).unwrap();
-    let inside = (shaft.x0.to_f64() + shaft.x1.to_f64()) / 2.0;
-    let bands: Vec<Band> = needle_doors().iter().map(|d| Band::of(d, inside).unwrap()).collect();
-    let clear = Milli::from_f64(house.clear_primary).unwrap();
+    let stair = head_points(&mut section, &needle().stair()).unwrap();
+    let hall = Hall::new(&halls()[NEEDLE], stair, &house).unwrap();
     let room = lobby_room(&mut section, &needle()).unwrap();
-    check(&bands, &[shaft, landing], clear, room.d).unwrap();
-    assert!(
-        bands.iter().any(|b| b.crosses(&shaft)),
-        "the north door's band crosses the shaft"
-    );
+    assert_eq!(hall.fails(&[shaft, landing]), None);
+    let shaft_doors: Vec<f64> = hall
+        .clearances(&[shaft, landing])
+        .into_iter()
+        .filter(|&(_, head, _)| head == 0)
+        .map(|(_, _, d)| d)
+        .collect();
+    assert!(!shaft_doors.is_empty(), "the north door's band crosses the shaft");
     assert_eq!(
-        bands
-            .iter()
-            .filter(|b| b.crosses(&shaft))
-            .map(|b| b.behind(&shaft))
-            .min(),
-        Some(clear)
+        shaft_doors.iter().copied().fold(f64::INFINITY, f64::min),
+        house.clear_primary,
+        "it stands exactly CLEAR_PRIMARY behind the glass"
     );
     assert!(room.d >= LOBBY);
 }
@@ -293,7 +318,7 @@ fn a_splice_keeps_every_row_outside_the_block() {
     let (short, _, end) = shortened(&room, dx).unwrap();
     let port = rebuild(&rows, &block, &house, &short, end, (&needle(), NEEDLE)).unwrap();
     let mut back = rows.clone();
-    splice(&mut back, &block, &port, dx).unwrap();
+    splice(&mut back, &block, &port, (dx, Milli(0))).unwrap();
     let old_end = block.first + block.lobby.len() + block.lift.len();
     let new_end = block.first + port.parts.len() + block.lift.len();
     assert_eq!(rows.parts[..block.first], back.parts[..block.first]);

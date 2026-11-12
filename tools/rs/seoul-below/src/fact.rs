@@ -169,6 +169,28 @@ fn tower_of(bank: &Map) -> Result<Option<String>> {
     Ok(None)
 }
 
+/// Every service lift of the section module's page with its tower's key, in `LiftFields`' order.
+pub fn service_lifts(section_page: &Page) -> Result<Vec<(Lift, String)>> {
+    let banks = section_page
+        .typed
+        .iter()
+        .find(|t| t.type_name == keys::LIFT_FIELDS)
+        .ok_or_else(|| page("no LiftFields typed local"))?;
+    let Value::List(banks) = &banks.value else {
+        return Err(page("LiftFields isn't a list"));
+    };
+    let mut out = Vec::new();
+    for bank in banks.iter().filter_map(Value::as_map) {
+        let Some(Value::Str(id)) = bank.get(field::ID) else {
+            continue;
+        };
+        if let (Some(l), Some(tower)) = (Lift::of_id(id), tower_of(bank)?) {
+            out.push((l, tower));
+        }
+    }
+    Ok(out)
+}
+
 /// The fact from the section module's page (module doc).
 pub fn build(section_page: &Page) -> Result<Fact> {
     let Value::Map(section) = &section_page.ret else {
