@@ -152,9 +152,9 @@ user, 2026-10-28: it is wasteful).
 
 ```lua
 local S = require(game.ServerStorage.DalbitBuild:Clone().Snapshot)
-return S.rows(workspace.Dalbit.Building, false)
+return S.rows(workspace.Dalbit.Building, false, require(game.ServerStorage.DalbitBuild:Clone().Kit).Building)
 -- on a mismatch, against the old Building's backup in ServerStorage:
--- return S.diff(game.ServerStorage.<backup>, workspace.Dalbit.Building, false)
+-- return S.diff(game.ServerStorage.<backup>, workspace.Dalbit.Building, false, nil, require(game.ServerStorage.DalbitBuild:Clone().Kit).Building)
 ```
 
 ```lua
@@ -169,7 +169,7 @@ return S.diff(a, b, false)
 The tables in `studio/snapshots/`, each written byte for byte from the Studio
 return (current totals in [`docs/STATE.md`](../STATE.md)):
 
-- `building.sums`: `rows(Workspace.Dalbit.Building, false)`; a row per system,
+- `building.sums`: `rows(Workspace.Dalbit.Building, false, require(game.ServerStorage.DalbitBuild:Clone().Kit).Building)`; a row per system,
   zone and Props folder; retaken at each Building swap.
 - `context.sums`: `rows(Workspace.DalbitContext, true)`; a row per tower,
   `OwnTower` and `Taxis`.
@@ -180,7 +180,8 @@ return (current totals in [`docs/STATE.md`](../STATE.md)):
 ### `rows` and `diff`
 
 - `Snapshot.rows(root, modelRows)` returns one row per key, in key order,
-  then the total row:
+  then the total row; an optional last argument, the building frame
+  (Kit.Building), reads the rows in the Building's own frame:
   ```
   <key> count <n> checksum <sum>
   (total) count <N> checksum <S>
@@ -199,7 +200,8 @@ return (current totals in [`docs/STATE.md`](../STATE.md)):
   row per tower, `OwnTower` and `Taxis`).
 - `Snapshot.diff(a, b, modelRows, cap)` compares reference `a` (the backup,
   or the live copy when the candidate is built unparented) with candidate
-  `b`, row by row:
+  `b`, row by row; an optional last argument, the building frame
+  (Kit.Building), reads the rows in the Building's own frame:
   ```
   a (total) count <n> checksum <sum>
   b (total) count <n> checksum <sum>
