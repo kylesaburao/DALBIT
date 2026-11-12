@@ -9,11 +9,9 @@
 --     section's own data) are left alone.
 -- First SeoulRowsRead.read checks every row (its header lists each error), so a bad set errors whole, naming
 -- SeoulRows, the key and the row, before anything is built; nothing is skipped. Then, in order:
---   Models: a Model each, ModelStreamingMode from its stream (Atomic, Persistent, Default, Nonatomic), LevelOfDetail
---     from its levelOfDetail when the row names one (SeoulNames.Rows.LevelOfDetail; a row without one keeps the
---     default, and a name that isn't one keeps the default and warns once per build, naming SeoulRows, how many Models
---     rows had one and the first), its attrs as attributes, its tags (Instance:AddTag), and pivotAttr (when not "") set
---     to the CFrame of pivot {x, y, z, yaw, pitch, roll} by the parts' composition. A model with parent 0 stays outside the DataModel until the end; a nested one goes into
+--   Models: a Model each, ModelStreamingMode from its stream (Atomic, Persistent, Default, Nonatomic), its attrs as
+--     attributes, its tags (Instance:AddTag), and pivotAttr (when not "") set to the CFrame of pivot {x, y, z, yaw,
+--     pitch, roll} by the parts' composition. A model with parent 0 stays outside the DataModel until the end; a nested one goes into
 --     its parent model at once (a parent is always an earlier row).
 --   Parts, in row order, into their model (0: sectionModel): a Part, a WedgePart for "wedge", a Seat when flagged
 --     "S" (a cyl or ball sets its Shape to Cylinder or Ball). Size is SeoulRowsRead.sizeOf's; CFrame =
@@ -75,12 +73,6 @@ local STREAMING = table.freeze({
 	[R.Stream.Nonatomic] = Enum.ModelStreamingMode.Nonatomic,
 })
 
-local LEVELS_OF_DETAIL = table.freeze({
-	[R.LevelOfDetail.Automatic] = Enum.ModelLevelOfDetail.Automatic,
-	[R.LevelOfDetail.StreamingMesh] = Enum.ModelLevelOfDetail.StreamingMesh,
-	[R.LevelOfDetail.Disabled] = Enum.ModelLevelOfDetail.Disabled,
-})
-
 local SeoulRows = {}
 
 -- the rows' one composition (rows.md "The exact transform"), z above the street
@@ -120,23 +112,10 @@ end
 
 local function buildModels(set: Set, kit: SeoulKit, plan: SeoulPlan, pace: Pacer): { Model }
 	local out: { Model } = {}
-	-- the Models rows whose levelOfDetail names no level, and the first of them
-	local unknownLevels, firstUnknown = 0, 0
 	for i, row in set.models do
 		local m = Instance.new("Model")
 		m.Name = row.name
 		m.ModelStreamingMode = STREAMING[row.stream]
-		if row.levelOfDetail ~= "" then
-			local level = LEVELS_OF_DETAIL[row.levelOfDetail]
-			if level ~= nil then
-				m.LevelOfDetail = level
-			else
-				unknownLevels += 1
-				if firstUnknown == 0 then
-					firstUnknown = i
-				end
-			end
-		end
 		for k, v in row.attrs do
 			m:SetAttribute(k, v)
 		end
@@ -151,11 +130,6 @@ local function buildModels(set: Set, kit: SeoulKit, plan: SeoulPlan, pace: Pacer
 		end
 		out[i] = m
 		pace.tick()
-	end
-	if unknownLevels > 0 then
-		warn(
-			`SeoulRows: {unknownLevels} Models rows name a levelOfDetail that isn't a ModelLevelOfDetail; left at the default (first: row {firstUnknown})`
-		)
 	end
 	return out
 end

@@ -4,8 +4,7 @@
 -- built, so a bad set errors whole and never half-builds. The names are SeoulNames.Rows. No instance is made here.
 --   SeoulRowsRead.read(tables, kit) -> Set: every row key of tables (each row a flat list of numbers in its key's
 --     column order, SeoulNames.Rows.Columns; a string cell an index into tables.Strings, NoString for an empty
---     optional one; a boolean 0 or 1; a Models row's levelOfDetail cell optional, read only when the row reaches it,
---     NoString or no cell read as "" for none; a model's attrs and tags in ModelAttrs and ModelTags, a part's attrs in
+--     optional one; a boolean 0 or 1; a model's attrs and tags in ModelAttrs and ModelTags, a part's attrs in
 --     PartAttrs, each value by its AttrKind; other keys are left alone) decoded into the Set's lists, with the swatches
 --     its finish keys name and the Enum.NormalId of each face it names. It errors, naming SeoulRows, the key and the
 --     row, on: a cell that isn't a finite number; a Strings index that names no string (or 0 where the string is
@@ -57,8 +56,6 @@ export type ModelRow = {
 	tags: { string },
 	pivotAttr: string,
 	pivot: { number },
-	-- the row's levelOfDetail name ("" when it sets none); SeoulRows checks it against SeoulNames.Rows.LevelOfDetail
-	levelOfDetail: string,
 }
 export type PartRow = {
 	shape: string,
@@ -441,7 +438,6 @@ local function readModels(set: Set, tables: { [string]: unknown }, strings: Stri
 			tags = {},
 			pivotAttr = pivotAttr,
 			pivot = pivot,
-			levelOfDetail = if #c.row >= P.levelOfDetail then str(c, P.levelOfDetail, true) else "",
 		}
 	end
 	for _, c in rowsOf(tables, K.ModelAttrs, strings) do
