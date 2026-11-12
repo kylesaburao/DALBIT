@@ -9,7 +9,7 @@
 --   TierLook        a text tier's text size name and text role (HudLook.tier, HudType.look)
 --   TextSpec        a Text on a tier (HudType); `keep` is a HudText.Keep reason (a text kept in its own case)
 --   AmountSpec      a currency and its number, one unit (HudAmount, item 171)
---   ButtonSpec      a Button (HudButton): its role, `main` (Spend and Robux filled), words, a Robux price, a HudIcons
+--   ButtonSpec      a Button (HudButton): its role, `main` (Spend and Robux filled), words, a price, a HudIcons
 --                   glyph name, a key hint, its state and its press
 --   ToggleSpec      a Toggle (HudToggle)
 --   StackRow        an ActionStack row: One (a Stack button), Pair (two halves: keep on the left, commit on the right,
@@ -62,7 +62,7 @@ export type ButtonSpec = {
 	role: HudNames.Role,
 	main: boolean?, -- Spend and Robux only: the view's main action, filled (Primary is always filled)
 	text: string?, -- ACTION words
-	price: AmountSpec?, -- a Robux price (any role) after the words: BUY R$ 199, GIFT R$ 199
+	price: AmountSpec?, -- a price (any role) after the words: BUY R$ 199, GIFT R$ 199; UNLOCK, the coin, 2,500
 	icon: string?, -- a HudIcons.Name glyph at IconSize.S before the words; alone, a square ButtonHeight button
 	key: string?, -- a KeyCap after the words
 	state: HudNames.ButtonState?, -- default Rest
