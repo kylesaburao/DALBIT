@@ -123,6 +123,7 @@ local PAD_UP, PAD_DOWN = keyCode(A.PadUp), keyCode(A.PadDown)
 local ATTRIBUTE: string, LIFT: string = cfg(A.Attribute), cfg(A.LiftAttribute)
 local PRESENCE: string = look(LOOK.EdgePresence)
 local JUMP: string = look(LOOK.EdgeJumpAttribute) -- the touch jump button's box, which the discs stand over
+local COVER: string = look(LOOK.EdgeCoverAttribute) -- the disc a panel covering the rail keeps (EdgeSlot.shows)
 local RADIUS: number, PITCH_MAX: number = cfg(A.Radius), math.rad(cfg(A.PitchMax))
 local KEEP: { [string]: boolean } = {}
 for _, name in string.split(cfg(A.Keep), ",") do
@@ -506,7 +507,7 @@ local function place()
 		P,
 		if jump ~= nil then jump.y else nil
 	)
-	disc.root.Visible = slot ~= nil and not active
+	disc.root.Visible = slot ~= nil and not active and EdgeSlot.shows(cfg(A.EdgeSelf), player:GetAttribute(COVER))
 	if slot ~= nil then
 		disc.root.Size = UDim2.fromOffset(slot.size, slot.size)
 		disc.root.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
@@ -518,7 +519,7 @@ local function place()
 	flyPad.Position = UDim2.new(1, -margin, 1, -margin)
 end
 -- script-lifetime: the presence attributes and this script's own GUI (ResetOnSpawn off) live for the whole session
-EdgeSlot.watch(player, PRESENCE, place, JUMP)
+EdgeSlot.watch(player, PRESENCE, place, JUMP, COVER)
 gui:GetPropertyChangedSignal(PROP.AbsoluteSize):Connect(place)
 HudViewport.watch(place)
 local viewportWatch: RBXScriptConnection? = nil -- the current camera's, replaced with the camera

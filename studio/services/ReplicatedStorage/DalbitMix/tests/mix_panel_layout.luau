@@ -9,6 +9,7 @@ local MixConfig = require("../MixConfig")
 local MixNames = require("../MixNames")
 local MixPanelClientConfig = require("../MixPanelClientConfig")
 local MixPanelConfig = require("../MixPanelConfig")
+local MixPanelFit = require("../MixPanelFit")
 local MixPanelLayout = require("../MixPanelLayout")
 local MixPanelNames = require("../MixPanelNames")
 local MixPanelPieces = require("../MixPanelPieces")
@@ -646,9 +647,8 @@ end)
 test("disc column: in every mode the panel's right edge stays left of the edge disc column by its gap", function()
 	eachState(true, function(case, result)
 		local columnX = case.w - DISPLAY.ScreenMargin - DISPLAY.ButtonSize
-		local clear = case.w - 2 * DISPLAY.ScreenMargin - DISPLAY.ButtonSize - DISPLAY.ButtonGap
-		if result.mode == Mode.Tabs and clear < MixPanelConfig.Tabs.MinWidth then
-			return -- a landscape phone: the compact cluster needs the full width (the PhoneCompact board)
+		if result.mode == Mode.Tabs and MixPanelFit.phone(case.w, DISPLAY, nil) then
+			return -- a phone: the panel takes the width and the rail shows only its DECKS disc (MixPanelFit, item 158)
 		end
 		for name, entry in result.elements do
 			expect(

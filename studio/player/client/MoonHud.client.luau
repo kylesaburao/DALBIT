@@ -298,7 +298,7 @@ function placeAll()
 		render() -- the tab drawn for the other mode, the figure at its size
 	end
 end
-for _, c in EdgeSlot.watch(player, D.EdgePresence, placeAll, D.EdgeJumpAttribute) do
+for _, c in EdgeSlot.watch(player, D.EdgePresence, placeAll, D.EdgeJumpAttribute, D.EdgeCoverAttribute) do
 	table.insert(connections, c)
 end
 for _, gui in panel.watched do

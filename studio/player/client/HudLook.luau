@@ -130,11 +130,12 @@ HudLook.Name = table.freeze({
 	MeasureTries = "MeasureTries",
 	TextAdvanceEstimate = "TextAdvanceEstimate",
 	-- the right-edge discs (EdgeSlot): their order, the ones that come and go, the open panel's attribute, the touch
-	-- jump button's box they stand over, the DJ panel's name
+	-- jump button's box they stand over, a panel covering them, the DJ panel's name
 	EdgeButtons = "EdgeButtons",
 	EdgePresence = "EdgePresence",
 	EdgeOpenAttribute = "EdgeOpenAttribute",
 	EdgeJumpAttribute = "EdgeJumpAttribute",
+	EdgeCoverAttribute = "EdgeCoverAttribute",
 	EdgeDecks = "EdgeDecks", -- the hall DJ panel's name among the edge panels
 	-- timings (seconds)
 	BreathePeriod = "BreathePeriod",
