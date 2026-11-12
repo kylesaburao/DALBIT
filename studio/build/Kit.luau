@@ -13049,6 +13049,7 @@ Kit.MoonPanel = {
 	DateFormat = "!%Y.%m.%d",       -- that day: os.date's format of the card's time, in UTC
 	SetFormat = "%d OF %d",         -- a set's heading: string.format with the cards held and the set's size
 	Missing = "?",                  -- a silhouette's one glyph
+	MissingGlyphSize = 28,          -- its px (the Album board): ControlTextSize scaled by MissingGlyphScale
 	AlbumColumns = 6,               -- cards across a section of the grid (the wide panel's grid lane and a phone's panel)
 	AlbumStars = "STARS",           -- the heading over the solo stars' cards, beside its SetFormat count
 	Flip = "FLIP",                  -- the pane's button that turns the shown card to its back and again to its front
@@ -13217,6 +13218,7 @@ do
 	-- far apart
 	V.LabelValueGap = 6 * U
 	V.ContentGroupGap = 12 * U
+	V.MissingGlyphScale = V.MissingGlyphSize / D.ControlTextSize -- the album's "?" made at the Control size
 	-- GOALS' grid (BC-MOON-3; MoonGoalsGrid): its columns this far apart, the action column never narrower than a row's
 	-- action, and a heading's bonus at least this far after its words
 	V.GoalsColumnGap = 4 * U

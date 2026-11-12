@@ -171,6 +171,12 @@ test("scroller: follow scrolls the least that shows a child with ScrollPad to sp
 	eq(MoonParts.follow(900, 600, 0, window, canvas, pad), 900 - pad, "a child taller than the window shows its top")
 end)
 
+-- BC-MOON-23 (the Album board): the missing card's "?" is 28 px, a scale of the Control size it is made at
+test("the missing card's glyph: 28 px, at the Control size scaled", function()
+	eq(V.MissingGlyphSize, 28, "Kit: the board's 28 px")
+	eq(D.ControlTextSize * V.MissingGlyphScale, V.MissingGlyphSize, "the scale reaches it")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("moon_parts: " .. table.concat(failed, "; "))
