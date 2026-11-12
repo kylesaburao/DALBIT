@@ -60,7 +60,7 @@ their current call (the dashboard agent included), then leave them idle.
    is built. Work in progress that isn't ready stays uncommitted only if
    the record lists it; otherwise commit it as WIP with "(WIP, paused)" in
    the message.
-4. Commit and push: a docs-only record pushes straight to main, no land.sh (`BUILDER.md` "Heavy runs" item 2). Reply to the director:
+4. Commit and land with `tools/land.sh`: a docs-only record lands with no gate or suites (`BUILDER.md` "Landing on main"). Reply to the director:
    `PAUSED: <notes path>, HEAD <hash>, place <snapshot or "mid-build: …">,
    resume: <first action>`.
 
