@@ -10063,16 +10063,38 @@ Kit.Lifts.RequestGap = 0.1
 -- are added at server start by the lifts' runtime from SeoulPlan (ServerScriptService.DalbitLifts.SeoulBanks), so Kit
 -- reads no SeoulPlan and requires no runtime module
 Kit.Lifts.Towers = {}
--- The Seoul towers' banks' floors (brief 42 answers 6, 10 and 19; brief 60): the lobby, the terrace (a tower's optional
--- second stop, on the collar's top) and the sky deck, by the floor keys of the Seoul plan's lift rows
--- (SeoulPlan.Towers.Lifts[tower]; LiftTowerRows): each floor's names on the displays and the directory, and the lobby's
--- figure, the street level's as the levels below label theirs (the terrace's and the sky deck's figures are their
--- storeys, from their rows). The terrace's storey is the user's 5층 테라스 TERRACE on all three towers (brief 60), the
--- figure the context plan's terrace rows carry (studio/context/seoul_towers_lift.py reads it here)
+-- The Seoul towers' banks' floors (brief 42 answers 6, 10 and 19; brief 60; brief 64 items 21 and 22): the stops a
+-- tower's lift rows may carry, by the floor keys of the Seoul plan's lift rows (SeoulPlan.Towers.Lifts[tower];
+-- LiftTowerRows): each floor's names on the displays and the directory, and the lobby's figure, the street level's as
+-- the levels below label theirs (every other stop's figure is its storey, from its row). The stops: the lobby and the
+-- sky deck on every tower; the terrace (an optional stop on the collar's top, on the Python pages' towers), its storey
+-- the user's 5층 테라스 TERRACE on all three towers (brief 60), the figure the context plan's terrace rows carry
+-- (studio/context/seoul_towers_lift.py reads it here); and SKY GATE's legs' stops (brief 64 item 21: a bank per leg,
+-- each on a lift wall inside its leg): its door onto the park (LegPark1 on the study's -x leg, LegPark2 on its +x leg),
+-- where a rider changes from the core's bank at the sky floor, and the six leg terraces, numbered lowest first, the odd
+-- ones on the -x leg and the even ones on the +x leg. Each leg stop's storey is the 4 m rule's from its level (the Rust
+-- towers' rows carry it)
 Kit.Lifts.TowerFloors = {
 	Lobby = { ko = "로비", en = "LOBBY", label = "L" },
 	Terrace = { ko = "테라스", en = "TERRACE", storey = 5 },
+	LegPark1 = { ko = "공원", en = "PARK", storey = 128 },
+	LegPark2 = { ko = "공원", en = "PARK", storey = 128 },
+	LegTerrace1 = { ko = "테라스 1", en = "TERRACE 1", storey = 139 },
+	LegTerrace2 = { ko = "테라스 2", en = "TERRACE 2", storey = 147 },
+	LegTerrace3 = { ko = "테라스 3", en = "TERRACE 3", storey = 155 },
+	LegTerrace4 = { ko = "테라스 4", en = "TERRACE 4", storey = 163 },
+	LegTerrace5 = { ko = "테라스 5", en = "TERRACE 5", storey = 171 },
+	LegTerrace6 = { ko = "테라스 6", en = "TERRACE 6", storey = 179 },
 	SkyFloor = { ko = "전망대", en = "SKY DECK" },
+}
+-- The Seoul towers' lift banks' names, by the lift wall a bank's rows give (LiftTowerRows: a row's wall; Core, the
+-- tower's own bank, for rows that give none): on a tower of several banks, every bank's directory plate lists all of
+-- the tower's stops, each marked with the names of the bank that serves it. SKY GATE's: its core's and a bank per leg
+-- (Leg1 on the study's -x leg, Leg2 on its +x leg; brief 64 item 21)
+Kit.Lifts.TowerBanks = {
+	Core = { ko = "중앙 승강기", en = "CENTRAL LIFTS" },
+	Leg1 = { ko = "1번 기둥 승강기", en = "PILLAR 1 LIFTS" },
+	Leg2 = { ko = "2번 기둥 승강기", en = "PILLAR 2 LIFTS" },
 }
 -- the context plan's names: the DalbitContext folder, its ContextPlan module and ServerStorage, which holds it
 local CONTEXT = table.freeze({ Folder = "DalbitContext", Plan = "ContextPlan", Storage = "ServerStorage" })
@@ -12784,6 +12806,26 @@ Kit.SeoulStadium = {
 	},
 }
 
+-- Brief 64 item 19's lit rooms (Kit.SeoulTowers.Finish's TowerRoom entries, the study's litTexture tones): Neon, each
+-- tone at TOWER_ROOM_VALUE of its channels, so a room reads as a lit interior behind the glass and never as a light
+-- source, the house's low-value Neon as Kit.Palette.Glow holds it (Kit.SkyArt.NightScale's Play run: Neon at the full
+-- colour blows out to white). The tones keep their relative brightness, so the study's dim rooms stay dim.
+local TOWER_ROOM_VALUE = 0.5
+local function towerRoom(r: number, g: number, b: number): Color3
+	return rgb(math.round(r * TOWER_ROOM_VALUE), math.round(g * TOWER_ROOM_VALUE), math.round(b * TOWER_ROOM_VALUE))
+end
+-- Brief 64 item 19's ceiling painting (the TowerCeiling entries, the study's ceilingArt palette): Kit.SkyArt's colour
+-- `over` laid over its Paper at `share`, each channel rounded to a whole step of Color3.fromRGB's 0 to 255 range (the
+-- 255 below is that range, not a tunable) as the study's canvas fills it.
+local function towerOver(over: Color3, share: number): Color3
+	local paper = Kit.SkyArt.Paper
+	return rgb(
+		math.round((paper.R + (over.R - paper.R) * share) * 255),
+		math.round((paper.G + (over.G - paper.G) * share) * 255),
+		math.round((paper.B + (over.B - paper.B) * share) * 255)
+	)
+end
+
 Kit.SeoulTowers = {
 	Finish = {
 		TowerWhite = { M.Neon, rgb(236, 244, 255) },
@@ -12795,18 +12837,85 @@ Kit.SeoulTowers = {
 		TowerFin = { M.Limestone, rgb(226, 220, 208) }, -- NEEDLE's fins, GUST's pilasters, SKY GATE's legs and lintel faces
 		TowerBand = { M.Metal, rgb(46, 48, 54) }, -- the dark giwa layer: bands, eaves, roof stones and the crown tiers' roofs
 		TowerBronze = { M.Metal, rgb(78, 56, 36) }, -- the brackets and the lattice frames: dark bronze
-		TowerGlass = { M.Glass, rgb(40, 44, 50), Transparency = Kit.Palette.Glass.Transparency }, -- smoked charcoal
-		TowerSoffit = { M.Concrete, rgb(170, 168, 162) }, -- undersides, soffits and service faces only
+		-- brief 64 item 19: the study's glass, 01 171C23, at the house glass's transparency
+		TowerGlass = { M.Glass, rgb(23, 28, 35), Transparency = Kit.Palette.Glass.Transparency },
+		-- undersides, soffits and service faces only (brief 64 item 19: the study's soffit, ORIGINAL 86888A)
+		TowerSoffit = { M.Concrete, rgb(134, 136, 138) },
 		TowerJoint = { M.SmoothPlastic, rgb(150, 145, 135) }, -- the pier faces' recessed panel joints
 		-- one accent metal per tower, on each eave's lifted lip, the seal's frame and the finial ring
 		TowerAccentMetalGust = { M.Metal, rgb(150, 156, 164) }, -- titanium
-		TowerAccentMetalNeedle = { M.Metal, rgb(110, 78, 46) }, -- dark bronze
+		TowerAccentMetalNeedle = { M.Metal, rgb(156, 110, 62) }, -- aged bronze (brief 64 item 19: 01 9C6E3E)
 		TowerAccentMetalSkyGate = { M.Metal, rgb(176, 140, 72) }, -- brass
 		TowerGlow = Kit.Palette.Glow, -- the hanji glow of the lit lattice screens (the user's swatch)
-		TowerSeal = { M.Neon, rgb(255, 40, 50) }, -- the seals' hot neon red (the user's swatch)
-		-- brief 60: the seal's white strokes, softened so the glow fills no gap (a low-value Neon, as Kit.Palette.Glow)
-		TowerSealStroke = { M.Neon, rgb(150, 150, 146) },
+		TowerSeal = { M.Neon, rgb(201, 47, 35) }, -- the seals' red (brief 64 item 19: the study's seal, 01 C92F23)
+		-- the seal's white strokes (brief 64 item 19: the study's white, ORIGINAL FFF4E0)
+		TowerSealStroke = { M.Neon, rgb(255, 244, 224) },
 		TowerAccent = { M.Neon, rgb(80, 230, 255) }, -- the cold cyan show line on eaves and chamfers (the user's swatch)
+		-- brief 64 item 19 (palette 01, Moonlit Seoul; docs/detail-notes/64/rust-facades.md section 12): the Rust
+		-- towers' entries, each named for the study's material key with its 01 colour, or its ORIGINAL colour where 01
+		-- names none; the Roblox material is the builder's (the study fixes none)
+		TowerConcrete = { M.Concrete, rgb(166, 169, 170) }, -- brief 64 item 19: stone, 01 A6A9AA
+		TowerOak = { M.Wood, rgb(150, 104, 58) }, -- brief 64 item 19: oak, 01 96683A
+		TowerSteel = { M.Metal, rgb(52, 58, 65) }, -- brief 64 item 19: bronze and dark, 01 steel 343A41
+		TowerGiwa = { M.Slate, rgb(41, 47, 54) }, -- brief 64 item 19: giwa, 01 292F36
+		TowerLine = { M.Neon, rgb(242, 248, 255) }, -- brief 64 item 19: line, 01 F2F8FF
+		TowerHanji = { M.Neon, rgb(234, 187, 134) }, -- brief 64 item 19: hanji, 01 F3C28B as drawn (EABB86)
+		TowerWarm = { M.Neon, rgb(243, 194, 139) }, -- brief 64 item 19: warm (GUST's junction storey), 01 F3C28B
+		TowerRail = { M.Metal, rgb(180, 190, 198) }, -- brief 64 item 19: rail, ORIGINAL B4BEC6
+		TowerPave = { M.Pavement, rgb(178, 174, 163) }, -- brief 64 item 19: pave, ORIGINAL B2AEA3
+		TowerLeaf = { M.LeafyGrass, rgb(74, 115, 64) }, -- brief 64 item 19: green, ORIGINAL 4A7340
+		TowerLawn = { M.Grass, rgb(82, 112, 62) }, -- brief 64 item 19: lawn, ORIGINAL 52703E
+		TowerPine = { M.LeafyGrass, rgb(46, 81, 54) }, -- brief 64 item 19: pine, ORIGINAL 2E5136
+		TowerMaple = { M.LeafyGrass, rgb(162, 60, 40) }, -- brief 64 item 19: maple, ORIGINAL A23C28
+		TowerBamboo = { M.LeafyGrass, rgb(125, 160, 78) }, -- brief 64 item 19: bamboo, ORIGINAL 7DA04E
+		TowerAzalea = { M.LeafyGrass, rgb(192, 102, 138) }, -- brief 64 item 19: azalea, ORIGINAL C0668A
+		TowerTrunk = { M.Wood, rgb(74, 58, 44) }, -- brief 64 item 19: trunk, ORIGINAL 4A3A2C
+		TowerRock = { M.Rock, rgb(123, 125, 126) }, -- brief 64 item 19: rock, ORIGINAL 7B7D7E
+		-- brief 64 item 19: water, ORIGINAL 223E42, opaque, roughness 0.05 and metalness 0.7. Reflectance stands for
+		-- both: the surface is smooth, but Roblox's reflection is untinted and takes its share of the face from the
+		-- sky, while the study's metal reflection is tinted by the dark base; at this share the pool reads
+		-- mirror-still and the teal stays its colour
+		TowerWater = { M.Glass, rgb(34, 62, 66), Reflectance = 0.3 },
+		-- brief 64 item 19: bglass, ORIGINAL A9C4CC at the study's 0.32 opacity
+		TowerGuardGlass = { M.Glass, rgb(169, 196, 204), Transparency = 0.68 },
+		TowerCanopy = { M.Fabric, rgb(230, 218, 192) }, -- brief 64 item 19: canopy, ORIGINAL E6DAC0
+		-- brief 64 item 19: the lit rooms, litTexture's tones as drawn in the study's order, each once, at the low
+		-- value towerRoom gives them (above)
+		TowerRoom1 = { M.Neon, towerRoom(255, 194, 122) }, -- brief 64 item 19: room tone FFC27A
+		TowerRoom2 = { M.Neon, towerRoom(255, 212, 156) }, -- brief 64 item 19: room tone FFD49C
+		TowerRoom3 = { M.Neon, towerRoom(240, 168, 94) }, -- brief 64 item 19: room tone F0A85E
+		TowerRoom4 = { M.Neon, towerRoom(154, 110, 64) }, -- brief 64 item 19: room tone 9A6E40
+		TowerRoom5 = { M.Neon, towerRoom(230, 200, 160) }, -- brief 64 item 19: room tone E6C8A0
+		TowerRoom6 = { M.Neon, towerRoom(255, 200, 132) }, -- brief 64 item 19: room tone FFC884
+		TowerRoom7 = { M.Neon, towerRoom(255, 220, 174) }, -- brief 64 item 19: room tone FFDCAE
+		TowerRoom8 = { M.Neon, towerRoom(242, 178, 106) }, -- brief 64 item 19: room tone F2B26A
+		TowerRoom9 = { M.Neon, towerRoom(207, 214, 226) }, -- brief 64 item 19: room tone CFD6E2
+		TowerRoom10 = { M.Neon, towerRoom(255, 217, 168) }, -- brief 64 item 19: room tone FFD9A8
+		TowerRoom11 = { M.Neon, towerRoom(255, 240, 216) }, -- brief 64 item 19: room tone FFF0D8
+		TowerRoom12 = { M.Neon, towerRoom(138, 116, 88) }, -- brief 64 item 19: room tone 8A7458
+		TowerRoom13 = { M.Neon, towerRoom(226, 232, 242) }, -- brief 64 item 19: room tone E2E8F2
+		-- brief 64 item 19: the ceiling painting's 13 colours (the study's ceilingArt palette, a to m), Kit.SkyArt's
+		-- roles as the Sky Garden's ceiling paints them: Paper, the six inks palest first (Ink6 to Ink1), Indigo,
+		-- Ochre, Moon, Halo, Seal and Pavilion. Each holds its day swatch only (Kit.SkyArt.DayMaterial); the
+		-- painting's night values are Kit.SkyArt's (NightMaterial, NightNeon, NightScale)
+		TowerCeiling1 = { Kit.SkyArt.DayMaterial, Kit.SkyArt.Paper }, -- brief 64 item 19: ceiling a, Paper
+		TowerCeiling2 = { Kit.SkyArt.DayMaterial, towerOver(Kit.SkyArt.K, Kit.SkyArt.Ink6) }, -- brief 64 item 19: b
+		TowerCeiling3 = { Kit.SkyArt.DayMaterial, towerOver(Kit.SkyArt.K, Kit.SkyArt.Ink5) }, -- brief 64 item 19: c
+		TowerCeiling4 = { Kit.SkyArt.DayMaterial, towerOver(Kit.SkyArt.K, Kit.SkyArt.Ink4) }, -- brief 64 item 19: d
+		TowerCeiling5 = { Kit.SkyArt.DayMaterial, towerOver(Kit.SkyArt.K, Kit.SkyArt.Ink3) }, -- brief 64 item 19: e
+		TowerCeiling6 = { Kit.SkyArt.DayMaterial, towerOver(Kit.SkyArt.K, Kit.SkyArt.Ink2) }, -- brief 64 item 19: f
+		TowerCeiling7 = { Kit.SkyArt.DayMaterial, towerOver(Kit.SkyArt.K, Kit.SkyArt.Ink1) }, -- brief 64 item 19: g
+		TowerCeiling8 = { Kit.SkyArt.DayMaterial, Kit.SkyArt.Indigo }, -- brief 64 item 19: ceiling h, Indigo
+		TowerCeiling9 = { Kit.SkyArt.DayMaterial, Kit.SkyArt.Ochre }, -- brief 64 item 19: ceiling i, Ochre
+		TowerCeiling10 = { Kit.SkyArt.DayMaterial, Kit.SkyArt.Moon }, -- brief 64 item 19: ceiling j, Moon
+		TowerCeiling11 = { Kit.SkyArt.DayMaterial, towerOver(Kit.SkyArt.Moon, Kit.SkyArt.Halo) }, -- brief 64 item 19: k
+		TowerCeiling12 = { Kit.SkyArt.DayMaterial, Kit.SkyArt.Seal }, -- brief 64 item 19: ceiling l, Seal
+		TowerCeiling13 = { Kit.SkyArt.DayMaterial, Kit.SkyArt.Pavilion }, -- brief 64 item 19: ceiling m, Pavilion
+		-- brief 64 item 19: the ceiling painting's seam overlay strips (rust-facades.md section 6 item 9), black at
+		-- Kit.SkyArt.Seam's opacity, so a seam darkens the colour under it by Seam as the Sky Garden's seams darken
+		-- the paper (SkyCeiling mixes toward black). The black stays a literal: it is the darkening's target, not a
+		-- tunable colour, and Kit names no pure black
+		TowerCeilingSeam = { Kit.SkyArt.DayMaterial, rgb(0, 0, 0), Transparency = 1 - Kit.SkyArt.Seam },
 	},
 }
 

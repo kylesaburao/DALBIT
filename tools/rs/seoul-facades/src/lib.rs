@@ -8,11 +8,24 @@
 //!   sink in the study's own frame and order. Its oracle is the study's export (`tests/fixtures/`, sampled by the
 //!   ignored `sample_oracle` test) and the node harness in `oracle/` that runs the study's code verbatim.
 //! - [`lower`]: stage 2, the total map from study pieces to game rows ([`lower::MapOutcome`]).
+//! - [`game`]: what the study only stands in for, made as game rows (rooms, planting, park, ceiling, seals, elements,
+//!   show lines).
+//! - [`ground`]: the ground level's rows ported from today's towers (the drum-side interface band).
+//! - [`keep`]: the Towers keep-outs, reserved before any tower element; [`checks`]: the Towers checks over the rows.
+//! - [`run`], [`page`], [`facts`]: the Towers section's run (stage 1, then stage 2 and the game layer per tower,
+//!   cached per element), its pages and the facts other sections read; the `towers` binary drives them.
 //! - [`error`]: [`FacadeError`], the crate's one error type.
 
+pub mod checks;
 pub mod error;
+pub mod facts;
+pub mod game;
+pub mod ground;
+pub mod keep;
 pub mod lower;
 pub mod names;
+pub mod page;
+pub mod run;
 pub mod study;
 
 pub use error::{FacadeError, Result};

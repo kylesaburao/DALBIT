@@ -69,14 +69,13 @@ fn each_section_has_its_classes() {
         BTreeSet::from([PEER_DRUM, PEER_FORK, PEER_FORK_SHOE])
     );
     let (_, towers) = read(PeerSection::Towers);
-    assert_eq!(
-        classes(&towers),
-        BTreeSet::from([PEER_TOWER, PEER_SHOE, PEER_STONE, PEER_BEARER])
-    );
+    // The Rust towers' rows carry no Python component names (brief 64), so every Towers peer is a tower row.
+    assert_eq!(classes(&towers), BTreeSet::from([PEER_TOWER]));
     let (_, production) = read(PeerSection::Production);
     assert!(classes(&production).is_superset(&BTreeSet::from([PEER_RIG, PEER_RING, PEER_HANGER])));
     assert!(towers.rings.is_empty() && stadium.terraces.is_empty() && production.terraces.is_empty());
-    assert!(!towers.terraces.is_empty() && !production.rings.is_empty() && !production.fixtures.is_empty());
+    // Towers' Terraces may be empty: the Rust towers have no terrace ledge (brief 64 item 22).
+    assert!(!production.rings.is_empty() && !production.fixtures.is_empty());
 }
 
 #[test]

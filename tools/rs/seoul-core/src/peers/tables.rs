@@ -1,18 +1,21 @@
 //! The section tables a page's peers carry beside the rows: Towers' `Terraces` (`seoul_roof_fit.terrace_outline_of` and
 //! `terrace_of`), Production's `Rig.Rings` (`seoul_production_rig._ring`'s fields), `Rig.Hangers` with their saddles
-//! and `Rig.Trusses` (`seoul_production_rig`'s row shapes) and its `Fixtures`. An absent table is empty, as the
+//! and `Rig.Trusses` (`seoul_production_rig`'s row shapes), its portal (`Rig.Footings`, `Rig.Columns` and `Rig.Beams`)
+//! and its `Fixtures`. An absent table is empty, as the
 //! Python's `.get(key, {})` reads it.
 
 use luaupage::{Map, Value};
 
 use crate::error::SeoulError;
 use crate::facts::tower_key::TowerKey;
-use crate::facts::{Fixture, Hanger, RigBar, RigRing, RigTruss, Saddle, Terrace, TerraceEnd};
+use crate::facts::{
+    Fixture, Hanger, RigBar, RigBox, RigColumn, RigPortal, RigRing, RigTruss, Saddle, Terrace, TerraceEnd,
+};
 use crate::peers::key::{
-    BEAM_A, BEAM_B, BEAM_H, BEAM_W, E_INNER, E_OUTER, FIXTURES, FX_POS, FX_SIZE, HANGER_SADDLE, ID, RIG, RIG_HANGERS,
-    RIG_RINGS, RIG_TRUSSES, RING_CENTRE, RING_IN, RING_OUT, RING_SEGMENTS, RING_TOP, RING_Z_MIN, SADDLE_ANGLES,
-    SADDLE_C, SADDLE_SEAT, SADDLE_SIZE, TERRACE_ENDS, TERRACE_OUTLINE, TERRACES, TRUSS_CHORDS, TRUSS_DIAGONALS,
-    TRUSS_VERTICALS, Z,
+    BEAM_A, BEAM_B, BEAM_H, BEAM_W, BOX_C, BOX_S, BOX_YAW, COLUMN_CAP, COLUMN_TOP, E_INNER, E_OUTER, FIXTURES, FX_POS,
+    FX_SIZE, HANGER_SADDLE, ID, RIG, RIG_BEAMS, RIG_COLUMNS, RIG_FOOTINGS, RIG_HANGERS, RIG_RINGS, RIG_TRUSSES,
+    RING_CENTRE, RING_IN, RING_OUT, RING_SEGMENTS, RING_TOP, RING_Z_MIN, SADDLE_ANGLES, SADDLE_C, SADDLE_SEAT,
+    SADDLE_SIZE, TERRACE_ENDS, TERRACE_OUTLINE, TERRACES, TRUSS_CHORDS, TRUSS_DIAGONALS, TRUSS_VERTICALS, Z,
 };
 use crate::peers::value::At;
 
@@ -111,6 +114,60 @@ pub fn rig(at: At<'_>, table: &Map) -> Result<Rig, SeoulError> {
         rings,
         hangers,
         trusses,
+    })
+}
+
+/// Production's portal: `Rig.Footings`, `Rig.Columns` and `Rig.Beams` (`seoul_production_rig.envelopes`' rows), each
+/// absent table empty.
+pub fn portal(at: At<'_>, table: &Map) -> Result<RigPortal, SeoulError> {
+    let Some(v) = table.get(RIG) else {
+        return Ok(RigPortal::default());
+    };
+    if v.is_empty_table() {
+        return Ok(RigPortal::default());
+    }
+    let m = at.map(v, RIG)?;
+    let place = |key: &str, i: usize| format!("{RIG}.{key}[{}]", i + 1);
+    let footings = at
+        .list_or_none(m, RIG_FOOTINGS, RIG)?
+        .iter()
+        .enumerate()
+        .map(|(i, r)| rig_box(at, at.map(r, &place(RIG_FOOTINGS, i))?, &place(RIG_FOOTINGS, i)))
+        .collect::<Result<_, _>>()?;
+    let columns = at
+        .list_or_none(m, RIG_COLUMNS, RIG)?
+        .iter()
+        .enumerate()
+        .map(|(i, r)| {
+            let p = place(RIG_COLUMNS, i);
+            let c = at.map(r, &p)?;
+            Ok(RigColumn {
+                row: rig_box(at, c, &p)?,
+                top: at.number_at(c, COLUMN_TOP, &p)?,
+                cap: at.bool_at(c, COLUMN_CAP, &p)?,
+            })
+        })
+        .collect::<Result<_, SeoulError>>()?;
+    let beams = at
+        .list_or_none(m, RIG_BEAMS, RIG)?
+        .iter()
+        .enumerate()
+        .map(|(i, r)| bar(at, at.map(r, &place(RIG_BEAMS, i))?, &place(RIG_BEAMS, i)))
+        .collect::<Result<_, _>>()?;
+    Ok(RigPortal {
+        footings,
+        columns,
+        beams,
+    })
+}
+
+/// A box row (`seoul_production_rig._box`).
+fn rig_box(at: At<'_>, m: &Map, place: &str) -> Result<RigBox, SeoulError> {
+    Ok(RigBox {
+        id: at.string_at(m, ID, place)?,
+        c: at.vec3_at(m, BOX_C, place)?,
+        s: at.vec3_at(m, BOX_S, place)?,
+        yaw: at.number_at(m, BOX_YAW, place)?,
     })
 }
 

@@ -1,0 +1,345 @@
+//! Stage 2 and the game layer for one tower (the plan's sections 3 items 2 and 3, and 6): the element map, the show
+//! runs, the lowering through the map, then each game package's rows, merged by element into [`TowerGame`].
+//!
+//! The calls are whole-tower: the lowering merges coincident boxes across elements and the show moves played pieces
+//! into their runs' elements, so one element's rows can't be made from its own pieces alone. The run caches the result
+//! per element ([`super::entries`]) and runs this once for a tower with any element missing.
+//!
+//! The order in an element is the lowering's rows first (the study's draw order), then the lit rooms and backings
+//! (L3, each glass face's in its own side's Rooms element, none in a ground-level stop's reserved volume), the
+//! planting (L4), the seals' strokes (L6), the interface band's rows (G2) and the ground level's (G3, its plinth band,
+//! hall and stops; the lowering replaces the plinth prisms and lowers GUST's junction prism hollow), each in their own
+//! elements, then L5's: the park as a place on a tower with a park (its core block
+//! replaced by the lift lobby, which the lowering leaves out; the lobby's `LiftLobby` model rows and zone as
+//! [`Hook::LiftLobby`]) and the ceiling painting under SKY GATE's lintel (each block's tiles as
+//! [`Hook::SkyArtTiles`]).
+
+use std::collections::BTreeMap;
+
+use seoul_core::facts::tower_key::TowerKey;
+use seoul_core::finishes::FinishKey;
+
+use crate::game::ceiling::{SEAM_LAYER, ceiling};
+use crate::game::elements::{ElementMap, Floor, lift_path};
+use crate::game::ground::places::Places;
+use crate::game::ground::{Ground, Inputs as GroundInputs, StoreyRule, StudyChange, layout};
+use crate::game::park::lobby::names::name::ZONE;
+use crate::game::park::{ParkOut, ParkValues, lobby_element, park, park_boxes};
+use crate::game::planting::planting_against;
+use crate::game::rooms::rooms;
+use crate::game::seal::{SealBlock, seal};
+use crate::game::show::{ShowKit, ShowOut, ShowRole, show_sampled};
+use crate::game::{GameLight, GameOut, GameRow};
+use crate::lower::{Coplanar, Lowered, MapReport, PartRow, Placement, lower_sampled};
+use crate::names::{ElementId, ElementPart, Mat, StudyTower};
+use crate::page::hooks::Hook;
+use crate::run::error::{Result, RunError};
+use crate::run::floors::merge_ground;
+use crate::run::lifts::{LiftFact, LiftHeights, StopNames};
+use crate::run::openings::{self, LobbyOpeningFact};
+use crate::run::stage1::Built;
+use crate::study::ceiling::ceiling_art;
+use crate::study::rooms::RoomGrid;
+use crate::study::{PieceTag, Tower};
+
+/// One part's show data: the row it is in its element's rows, its run's id (ShowDomain) and its sample (ShowSample).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ShowAttr {
+    /// The row's index in the element's rows, from 0.
+    pub row: usize,
+    /// The run's id.
+    pub domain: String,
+    /// The strip's place in the run, from 1.
+    pub sample: u32,
+}
+
+/// One element's rows before they are written: its game rows, its lights (each on one of its rows), the show data of
+/// its run's parts and the hooks for what rows can't carry.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ElementGame {
+    /// The rows, in the module doc's order.
+    pub rows: Vec<GameRow>,
+    /// The lights; a light's `part` indexes `rows`.
+    pub lights: Vec<GameLight>,
+    /// The show data, for a run's element.
+    pub show: Vec<ShowAttr>,
+    /// The hooks ([`Hook`]).
+    pub hooks: Vec<Hook>,
+}
+
+/// One tower's elements and its show.
+#[derive(Clone, Debug)]
+pub struct TowerGame {
+    /// The tower.
+    pub tower: TowerKey,
+    /// Every element with rows, by id.
+    pub elements: BTreeMap<ElementId, ElementGame>,
+    /// The show runs.
+    pub show: ShowOut,
+    /// The lowering's map report (`towers.study-map` reads it).
+    pub report: MapReport,
+    /// Every lift stop's `Lifts` row (the ground level's and the park's), lowest first; `towers.lift-paths` checks
+    /// their paths.
+    pub lifts: Vec<LiftFact>,
+    /// The lobby's `LobbyOpenings` rows (the ground level's street entrance).
+    pub openings: Vec<LobbyOpeningFact>,
+    /// The ground level's recorded intrusions.
+    pub intrusions: Vec<Intrusion>,
+}
+
+/// What stage 2 reads besides the tower.
+pub struct Stage2<'a> {
+    /// The lit-room grids.
+    pub grids: &'a [RoomGrid; 3],
+    /// The tower's placement.
+    pub place: &'a Placement,
+    /// Each material's finish.
+    pub finish: &'a dyn Fn(Mat) -> FinishKey,
+    /// The show roles Kit switches on.
+    pub roles: &'a [ShowRole],
+    /// A chamfer line's sample length (`game::show::chamfer_sample`), studs.
+    pub chamfer_sample: f64,
+    /// The park's house values.
+    pub park: &'a ParkValues,
+    /// The tower's interface band's rows (G2, `ground::interface`), each class its own element.
+    pub interface: &'a GameOut,
+    /// The places the ground level keeps from today's tower (G3).
+    pub places: &'a Places,
+    /// The ground level's storey rule.
+    pub storey: &'a StoreyRule,
+    /// The Kit heights of a `Lifts` row's call panel and directory.
+    pub heights: &'a LiftHeights,
+    /// The coplanar set-back's Kit values (the lowering's and the game packages').
+    pub coplanar: Coplanar,
+}
+
+/// A ground-level row entering a study solid deeper than the ground level's tolerance (G3's recorded intrusions,
+/// [`StudyChange::Intrusion`]), with the row's element and the study piece's.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Intrusion {
+    /// The ground level's element holding the row.
+    pub element: ElementId,
+    /// The study piece entered.
+    pub study: PieceTag,
+    /// The study piece's element.
+    pub study_element: ElementId,
+    /// The row.
+    pub row: PieceTag,
+    /// How deep.
+    pub depth: f64,
+}
+
+/// Stage 2 and the game layer of `built` (module doc).
+pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
+    let t = &built.t;
+    let tower = built.tower.tower_key();
+    let place = inputs.place;
+    let mut map = ElementMap::of(tower, t, &t.prims)?;
+    let show_kit = ShowKit {
+        roles: inputs.roles,
+        chamfer_sample: inputs.chamfer_sample,
+    };
+    let shown = show_sampled(t, &t.prims, place, &show_kit)?;
+    map.assign_runs(&shown)?;
+    let element_of = |tag: &PieceTag| map.element_of(tag);
+    let parked = park_of(t, place, inputs.park)?;
+    let core = parked.as_ref().map_or(&[][..], |p| &p.replaced[..]);
+    // The ground level first: the lowering cuts the glass at its stops' doors.
+    let ground = layout(
+        t,
+        &built.bay,
+        place,
+        &GroundInputs {
+            places: inputs.places,
+            lobby: &inputs.park.lobby,
+            storey: inputs.storey,
+        },
+    )?;
+    let Lowered { rows: lowered, report } = lower_sampled(
+        t,
+        &t.prims,
+        place,
+        inputs.finish,
+        &element_of,
+        core,
+        inputs.coplanar,
+        show_kit.chamfer_cut(),
+        &ground.doors,
+    )?;
+    let mut out = GameOut::default();
+    for (id, rows) in lowered {
+        let rows = rows
+            .into_iter()
+            .map(|part| GameRow {
+                flags: map.flags(&part.tag),
+                part,
+                name: None,
+            })
+            .collect();
+        out.rows.insert(id, rows);
+    }
+    let room_of = |tag: &PieceTag, side: usize| map.rooms(tag, side);
+    let lowered_parts: Vec<&PartRow> = out.rows.values().flatten().map(|r| &r.part).collect();
+    let lit = rooms(
+        &t.prims,
+        inputs.grids,
+        place,
+        &room_of,
+        &ground.stops,
+        &lowered_parts,
+        inputs.coplanar,
+    )?;
+    out.merge(lit.out);
+    let made: Vec<&PartRow> = out.rows.values().flatten().map(|r| &r.part).collect();
+    let planted = planting_against(t, place, &element_of, &made, inputs.coplanar)?;
+    out.merge(planted);
+    for block in SealBlock::in_tower(t, &element_of)? {
+        out.merge(seal(tower, &block, place)?);
+    }
+    out.merge(inputs.interface.clone());
+    let mut hooks: BTreeMap<ElementId, Vec<Hook>> = BTreeMap::new();
+    let went = merge_ground(&ground, &mut out, &mut hooks)?;
+    let intrusions = intrusions(&ground, &went, &|tag| map.element_of(tag))?;
+    let openings = openings::of_changes(&ground.changes);
+    let mut lifts = Vec::new();
+    for r in &ground.lifts {
+        let names = StopNames {
+            floor: r.floor,
+            wall: r.wall,
+            storey: r.storey,
+            path: &r.path,
+        };
+        lifts.push(LiftFact::of(names, &r.stop, inputs.heights)?);
+    }
+    if let Some(p) = parked {
+        if let Some(stop) = &p.stop {
+            let path = lift_path(tower, Floor::SkyFloor);
+            let names = StopNames {
+                floor: Floor::SkyFloor.as_str(),
+                wall: None,
+                storey: Some(inputs.storey.storey(stop.z)),
+                path: &path,
+            };
+            lifts.push(LiftFact::of(names, stop, inputs.heights)?);
+        }
+        if let Some(from) = p.lobby_model {
+            let id = lobby_element(place);
+            let at = out.rows.get(&id).map_or(0, Vec::len);
+            let rows = p.out.rows.get(&id).map_or(&[][..], Vec::as_slice);
+            let zone = rows
+                .iter()
+                .position(|r| r.name == Some(ZONE))
+                .ok_or_else(|| RunError::Value(format!("{id}: the lift lobby has no {ZONE}")))?;
+            hooks.entry(id).or_default().push(Hook::LiftLobby {
+                rows: (at + from..at + rows.len()).collect(),
+                zone: at + zone,
+            });
+        }
+        out.merge(p.out);
+    }
+    if built.tower == StudyTower::Gate {
+        let painting = ceiling(&ceiling_art(), place)?;
+        for (id, rows) in &painting.rows {
+            let ElementPart::Element { t: layer, .. } = id.part else {
+                continue;
+            };
+            if layer != SEAM_LAYER {
+                let at = out.rows.get(id).map_or(0, Vec::len);
+                hooks
+                    .entry(*id)
+                    .or_default()
+                    .push(Hook::SkyArtTiles((at..at + rows.len()).collect()));
+            }
+        }
+        out.merge(painting);
+    }
+    lifts.sort_by(|a, b| a.z.total_cmp(&b.z).then_with(|| a.floor.cmp(&b.floor)));
+    let mut elements: BTreeMap<ElementId, ElementGame> = BTreeMap::new();
+    for (id, rows) in out.rows {
+        elements.entry(id).or_default().rows = rows;
+    }
+    for (id, lights) in out.lights {
+        elements.entry(id).or_default().lights = lights;
+    }
+    for (id, hooks) in hooks {
+        elements.entry(id).or_default().hooks = hooks;
+    }
+    show_attrs(&shown, &mut elements)?;
+    Ok(TowerGame {
+        tower,
+        elements,
+        show: shown,
+        report,
+        lifts,
+        openings,
+        intrusions,
+    })
+}
+
+/// The ground level's recorded intrusions, each with the element holding its row (as [`merge_ground`] placed it,
+/// `went`) and its study piece's (`element_of`).
+fn intrusions(
+    ground: &Ground,
+    went: &BTreeMap<ElementId, ElementId>,
+    element_of: &dyn Fn(&PieceTag) -> ElementId,
+) -> Result<Vec<Intrusion>> {
+    let mut out = Vec::new();
+    for change in &ground.changes {
+        let StudyChange::Intrusion { study, row, depth } = change else {
+            continue;
+        };
+        let element = ground
+            .out
+            .rows
+            .iter()
+            .find(|(_, rows)| rows.iter().any(|r| r.part.tag == *row))
+            .map(|(id, _)| went.get(id).copied().unwrap_or(*id))
+            .ok_or_else(|| RunError::Value(format!("an intrusion's row {row:?} is in no ground element")))?;
+        out.push(Intrusion {
+            element,
+            study: *study,
+            study_element: element_of(study),
+            row: *row,
+            depth: *depth,
+        });
+    }
+    Ok(out)
+}
+
+/// The park's game side on a tower with a park (any of the study's park pieces), else `None`.
+fn park_of(t: &Tower, place: &Placement, values: &ParkValues) -> Result<Option<ParkOut>> {
+    if park_boxes(t).is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(park(t, place, values)?))
+}
+
+/// Each run part's show data, by the row the lowering wrote it to: the `part`-th row of its piece in its run's element.
+/// A run part the lowering didn't write there is an error.
+fn show_attrs(shown: &ShowOut, elements: &mut BTreeMap<ElementId, ElementGame>) -> Result<()> {
+    for run in &shown.runs {
+        let missing = || {
+            RunError::Value(format!(
+                "show run {}: a part the lowering didn't write in {}",
+                run.id, run.element
+            ))
+        };
+        let element = elements.get_mut(&run.element).ok_or_else(missing)?;
+        let mut by_tag: BTreeMap<PieceTag, Vec<usize>> = BTreeMap::new();
+        for (i, row) in element.rows.iter().enumerate() {
+            by_tag.entry(row.part.tag).or_default().push(i);
+        }
+        for part in &run.parts {
+            let row = *by_tag
+                .get(&part.tag)
+                .and_then(|rows| rows.get(part.part))
+                .ok_or_else(missing)?;
+            element.show.push(ShowAttr {
+                row,
+                domain: part.domain.clone(),
+                sample: part.sample,
+            });
+        }
+    }
+    Ok(())
+}

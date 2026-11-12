@@ -2,26 +2,33 @@
 -- The Seoul 2100 part rows' reader (brief 42): SeoulRows' first pass, which decodes a section's table set
 -- (docs/detail-notes/seoul/rows.md, its "Encoding") into typed records and checks every row before anything is
 -- built, so a bad set errors whole and never half-builds. The names are SeoulNames.Rows. No instance is made here.
---   SeoulRowsRead.read(tables, kit) -> Set: every row key of tables (each row a flat list of numbers in its key's
---     column order, SeoulNames.Rows.Columns; a string cell an index into tables.Strings, NoString for an empty
---     optional one; a boolean 0 or 1; a model's attrs and tags in ModelAttrs and ModelTags, a part's attrs in
---     PartAttrs, each value by its AttrKind; other keys are left alone) decoded into the Set's lists, with the swatches
---     its finish keys name and the Enum.NormalId of each face it names. It errors, naming SeoulRows, the key and the
---     row, on: a cell that isn't a finite number; a Strings index that names no string (or 0 where the string is
---     required); a boolean that isn't 0 or 1; an attribute kind that isn't an AttrKind; a gate width that isn't
---     positive; an index that names no row (1-based; 0 for none only in Parts' meta and model and Models' parent,
---     which must name an earlier row); an unknown shape, stream, flag (or a repeated one), emitter kind or sign
---     style; a finish key that names no swatch (P:<Kit.Palette entry>, F:<Context.Finish entry>, K:<Kit
---     table>.<entry>, Kit[table].Finish[entry]; each may end in @<signed integer>, the colour toned by Kit.tone that
---     many steps, the material kept); a light
---     class that isn't spot, surface, point or kit:<Kit.Light kind>, or a point light with a face; a face that isn't
---     an Enum.NormalId name; a wedge flagged a Seat; a beam whose att0 or att1 isn't on its part0 or part1, or whose transparency is outside 0..1; a sign
---     font that is neither a Kit.Display font family (LabelFont) nor an Enum.Font, or a face too short for its
---     style's margins; an interior entry that isn't Kit.Atmosphere.Interiors'; a tablet seat that isn't flagged a
---     Seat; a gate whose sound isn't a Kit.Sound.Doors kind, or any gate when the kit has no Walls. A Parts row whose
---     sx, sy or sz isn't positive (still finite) keeps its row and index, that size read as PartSize.Least, and the
---     read warns once, naming SeoulRows, how many Parts rows had one and the first.
+--   SeoulRowsRead.read(tables, kit, plan) -> Set: every row key of tables (each row a flat list of numbers in its key's
+--     column order, SeoulNames.Rows.Columns; a string cell an index into tables.Strings, NoString for an empty optional
+--     one; a boolean 0 or 1; a model's attrs and tags in ModelAttrs and ModelTags, a part's attrs in PartAttrs, each
+--     value by its AttrKind: a number, a string, a boolean (one value cell each), a CFrame (PivotLength cells {x, y, z,
+--     yaw, pitch, roll}, composed by SeoulRowsRead.frame at plan.Root.z) or a Color3 (Rgb.Length cells {r, g, b},
+--     Color3.fromRGB's scale), so an attribute row's width follows its kind; other keys are left alone) decoded into
+--     the Set's lists, with the swatches its finish keys name and the Enum.NormalId of each face it names. It errors,
+--     naming SeoulRows, the key and the row, on: a cell that isn't a finite number; a Strings index that names no
+--     string (or 0 where the string is required); a boolean that isn't 0 or 1; an attribute kind that isn't an
+--     AttrKind, an attribute row whose width isn't its kind's, or a Color3 cell that isn't a whole number in Rgb's
+--     range; a gate width that isn't positive; an index that names no row (1-based; 0 for none only in Parts' meta and
+--     model and Models' parent, which must name an earlier row); an unknown shape, stream, flag (or a repeated one),
+--     emitter kind or sign style; a finish key that names no swatch (P:<Kit.Palette entry>, F:<Context.Finish entry>,
+--     K:<Kit table>.<entry>, Kit[table].Finish[entry]; each may end in @<signed integer>, the colour toned by Kit.tone
+--     that many steps, the material kept); a light class that isn't spot, surface, point or kit:<Kit.Light kind>, or a
+--     point light with a face; a face that isn't an Enum.NormalId name; a wedge flagged a Seat; a beam whose att0 or
+--     att1 isn't on its part0 or part1, or whose transparency is outside 0..1; a sign font that is neither a
+--     Kit.Display font family (LabelFont) nor an Enum.Font, or a face too short for its style's margins; an interior
+--     entry that isn't Kit.Atmosphere.Interiors'; a tablet seat that isn't flagged a Seat; a gate whose sound isn't a
+--     Kit.Sound.Doors kind, or any gate when the kit has no Walls. A Parts row whose sx, sy or sz isn't positive (still
+--     finite) keeps its row and index, that size read as PartSize.Least, and the read warns once, naming SeoulRows, how
+--     many Parts rows had one and the first.
 --   SeoulRowsRead.PartSize: { Least }, the engine's least part size in studs.
+--   SeoulRowsRead.frame(kit, plan, p) -> CFrame: the rows' one composition (rows.md "The exact transform") of
+--     p = {x, y, z, yaw, pitch, roll}, z above the street: CFrame.new(Kit.world(x, y, plan.Root.z + z)) * Kit.yaw(yaw)
+--     * CFrame.Angles(0, 0, rad(pitch)) * CFrame.Angles(rad(roll), 0, 0); a part's CFrame, a model's pivot attribute
+--     and a CFrame attribute alike.
 --   SeoulRowsRead.sizeOf(part) -> Vector3: a Parts row's Size: (sx, sz, sy), a cyl's (sx, d, d) with d = min(sy, sz),
 --     a ball's (sx, sx, sx).
 --   SeoulRowsRead.faceSize(size, face) -> (width, height): a face's size in studs.
@@ -39,6 +46,7 @@ local SeoulNames = require("./SeoulNames")
 local SeoulParts = require("./SeoulParts")
 
 type SeoulKit = SeoulParts.SeoulKit
+type SeoulPlan = SeoulParts.SeoulPlan
 type Swatch = SeoulParts.Swatch
 
 -- an encoded row: numbers in its key's column order (SeoulNames.Rows.Columns); the table set's strings
@@ -46,7 +54,7 @@ export type Row = { number }
 export type Strings = { string }
 -- a table set: each row key a list of rows, and Strings
 export type Tables = { [string]: { Row } | Strings }
-export type AttrValue = string | number | boolean
+export type AttrValue = string | number | boolean | CFrame | Color3
 
 export type ModelRow = {
 	name: string,
@@ -145,6 +153,8 @@ export type Set = {
 
 -- one row being read: its cells, its key, where it is (for the errors) and the set's Strings
 type Cell = { row: { unknown }, key: string, where: string, strings: Strings }
+-- where a CFrame attribute composes (SeoulRowsRead.frame): the kit and the plan
+type Space = { kit: SeoulKit, plan: SeoulPlan }
 
 -- the module the errors name: the builder, whose first pass this is
 local MODULE = "SeoulRows"
@@ -169,6 +179,14 @@ function SeoulRowsRead.hasFlag(flags: string, flag: string): boolean
 	return string.find(flags, flag, 1, true) ~= nil
 end
 local hasFlag = SeoulRowsRead.hasFlag
+
+function SeoulRowsRead.frame(kit: SeoulKit, plan: SeoulPlan, p: { number }): CFrame
+	local Kt = kit.Kit
+	return CFrame.new(Kt.world(p[1], p[2], plan.Root.z + p[3]))
+		* Kt.yaw(p[4])
+		* CFrame.Angles(0, 0, math.rad(p[5]))
+		* CFrame.Angles(math.rad(p[6]), 0, 0)
+end
 
 -- ---------------------------------------------------------------- cells
 -- the name of key's column at pos, for an error
@@ -255,17 +273,59 @@ local function index(c: Cell, pos: number, count: number, none: boolean): number
 	return fail(c.where, `{columnName(c.key, pos)} {v} isn't an index ({lo}..{count})`)
 end
 
--- an attribute row's value by its kind column (AttrKind) and value column
-local function attrValue(c: Cell, kindPos: number, valuePos: number): AttrValue
+-- the value cells of an attribute of kind (AttrKind), nil when kind isn't one
+local function attrLength(kind: number): number?
+	local A = R.AttrKind
+	if kind == A.Number or kind == A.String or kind == A.Boolean then
+		return R.AttrScalarLength
+	elseif kind == A.CFrame then
+		return R.PivotLength
+	elseif kind == A.Color3 then
+		return R.Rgb.Length
+	end
+	return nil
+end
+
+-- a Color3 attribute's component: a whole number in Rgb's range
+local function rgb(c: Cell, pos: number): number
+	local v, G = num(c, pos), R.Rgb
+	if v == math.floor(v) and v >= G.Least and v <= G.Most then
+		return v
+	end
+	return fail(c.where, `Color3 cell {pos} must be a whole number from {G.Least} to {G.Most}, got {v}`)
+end
+
+-- the numbers of n cells from pos
+local function numsFrom(c: Cell, pos: number, n: number): { number }
+	local out: { number } = table.create(n)
+	for i = 1, n do
+		out[i] = num(c, pos + i - 1)
+	end
+	return out
+end
+
+-- an attribute row's value by its kind column (AttrKind) and first value column; the row is exactly as wide as its
+-- kind's value needs
+local function attrValue(c: Cell, space: Space, kindPos: number, valuePos: number): AttrValue
 	local kind, A = num(c, kindPos), R.AttrKind
+	local len = attrLength(kind)
+	if len == nil then
+		return fail(c.where, `{columnName(c.key, kindPos)} {kind} isn't an attribute kind`)
+	end
+	local width = valuePos - 1 + len
+	if #c.row ~= width then
+		return fail(c.where, `{#c.row} cells, but an attribute of kind {kind} takes {width}`)
+	end
 	if kind == A.Number then
 		return num(c, valuePos)
 	elseif kind == A.String then
 		return str(c, valuePos, true)
 	elseif kind == A.Boolean then
 		return bool(c, valuePos)
+	elseif kind == A.CFrame then
+		return SeoulRowsRead.frame(space.kit, space.plan, numsFrom(c, valuePos, len))
 	end
-	return fail(c.where, `{columnName(c.key, kindPos)} {kind} isn't an attribute kind`)
+	return Color3.fromRGB(rgb(c, valuePos), rgb(c, valuePos + 1), rgb(c, valuePos + 2))
 end
 
 local function oneOf(c: Cell, pos: number, choices: { [string]: string }): string
@@ -422,8 +482,8 @@ function SeoulRowsRead.signLine(kit: SeoulKit, style: string, height: number): n
 end
 
 -- ---------------------------------------------------------------- the rows
-local function readModels(set: Set, tables: { [string]: unknown }, strings: Strings)
-	local P, MA, MT = C.Models, C.ModelAttrs, C.ModelTags
+local function readModels(set: Set, tables: { [string]: unknown }, space: Space)
+	local P, MA, MT, strings = C.Models, C.ModelAttrs, C.ModelTags, set.strings
 	for i, c in rowsOf(tables, K.Models, strings) do
 		local pivotAttr = str(c, P.pivotAttr, true)
 		local pivot: { number } = {}
@@ -442,7 +502,7 @@ local function readModels(set: Set, tables: { [string]: unknown }, strings: Stri
 	end
 	for _, c in rowsOf(tables, K.ModelAttrs, strings) do
 		local m = set.models[index(c, MA.model, #set.models, false)]
-		m.attrs[str(c, MA.name, false)] = attrValue(c, MA.kind, MA.value)
+		m.attrs[str(c, MA.name, false)] = attrValue(c, space, MA.kind, MA.value)
 	end
 	for _, c in rowsOf(tables, K.ModelTags, strings) do
 		table.insert(set.models[index(c, MT.model, #set.models, false)].tags, str(c, MT.tag, false))
@@ -502,7 +562,7 @@ local function readParts(set: Set, tables: { [string]: unknown }, kit: SeoulKit)
 	end
 end
 
-local function readPartRows(set: Set, tables: { [string]: unknown })
+local function readPartRows(set: Set, tables: { [string]: unknown }, space: Space)
 	local n = #set.parts
 	local PN, PT, PA, A = C.PartNames, C.PartTags, C.PartAttrs, C.Attachments
 	for _, c in rowsOf(tables, K.PartNames, set.strings) do
@@ -513,7 +573,7 @@ local function readPartRows(set: Set, tables: { [string]: unknown })
 	end
 	for _, c in rowsOf(tables, K.PartAttrs, set.strings) do
 		local name = str(c, PA.name, false)
-		local value = attrValue(c, PA.kind, PA.value)
+		local value = attrValue(c, space, PA.kind, PA.value)
 		table.insert(set.attrs, { part = index(c, PA.part, n, false), name = name, value = value })
 	end
 	for _, c in rowsOf(tables, K.Attachments, set.strings) do
@@ -679,7 +739,7 @@ local function stringsOf(tables: { [string]: unknown }): Strings
 	return out
 end
 
-function SeoulRowsRead.read(tables: { [string]: unknown }, kit: SeoulKit): Set
+function SeoulRowsRead.read(tables: { [string]: unknown }, kit: SeoulKit, plan: SeoulPlan): Set
 	local strings = stringsOf(tables)
 	local set: Set = {
 		models = {},
@@ -701,9 +761,10 @@ function SeoulRowsRead.read(tables: { [string]: unknown }, kit: SeoulKit): Set
 		faces = {},
 		strings = strings,
 	}
-	readModels(set, tables, strings)
+	local space: Space = { kit = kit, plan = plan }
+	readModels(set, tables, space)
 	readParts(set, tables, kit)
-	readPartRows(set, tables)
+	readPartRows(set, tables, space)
 	readLights(set, tables, kit)
 	readBeams(set, tables, kit)
 	readSigns(set, tables, kit)

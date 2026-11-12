@@ -19,7 +19,7 @@ mod crown;
 mod fin;
 mod foot;
 mod shaft;
-mod sites;
+pub mod sites;
 
 use super::Tower;
 use super::poly::chamfer_rect;

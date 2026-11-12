@@ -1,10 +1,13 @@
 //! The portal's clearance boxes (`seoul_production_rig.envelopes` on the Rig table's Footings, Columns and Beams): each
-//! footing as built, each column's shaft grown by [`COLUMN_PROUD`] to its cap plate and its foot, each collecting beam
-//! grown by its flanges, `Exposed` on the exposed members' (`seoul_production_rigtable.envelopes`). Every operation in
-//! the Python's order, so the doubles are the Python's up to the libm calls (`atan2`, `cos`, `sin`, `hypot`).
+//! footing as built, each column's shaft grown by [`COLUMN_PROUD`] to its built top (its cap plate's when capped) and
+//! its foot, each collecting beam grown by its flanges, `Exposed` on the exposed members'
+//! (`seoul_production_rigtable.envelopes`). Every operation in the Python's order, so the doubles are the Python's up to
+//! the libm calls (`atan2`, `cos`, `sin`, `hypot`). The members come from the archive (`crate::nodes`) or from
+//! Production's committed page ([`portal_envelopes`]).
 
 use geom::Vec3;
 use seoul_core::facts::rig::{RigEnvelope, RigRole};
+use seoul_core::facts::{RigBox, RigPortal};
 
 use crate::detail::{CAP_T, COLUMN_PROUD, FLANGE_OUT, FLANGE_T, FOOT_H, FOOT_REACH, STREET_Z, exposed};
 use crate::portal::{PortalBeam, PortalBox, built_top};
@@ -22,12 +25,13 @@ pub fn footing_envelope(footing: &PortalBox) -> RigEnvelope {
     }
 }
 
-/// A column's shaft, grown by [`COLUMN_PROUD`] over its full height to its built top's cap plate, and its foot
-/// (`_column_envelopes`); `top` is the Rig table's rounded `Top`.
+/// A column's shaft, grown by [`COLUMN_PROUD`] over its full height to its built top (its cap plate's top when `cap`),
+/// and its foot (`_column_envelopes`); `top` is the Rig table's rounded `Top`, `cap` its `Cap`.
 #[must_use]
-pub fn column_envelopes(column: &PortalBox, top: f64) -> [RigEnvelope; 2] {
+pub fn column_envelopes(column: &PortalBox, top: f64, cap: bool) -> [RigEnvelope; 2] {
     let (c, s) = (column.c, column.s);
-    let (bottom, top) = (c.z - s.z / 2.0, built_top(column, top) + CAP_T);
+    let plate = if cap { CAP_T } else { 0.0 };
+    let (bottom, top) = (c.z - s.z / 2.0, built_top(column, top) + plate);
     let at = |role, c, s| RigEnvelope {
         id: column.id.clone(),
         role,
@@ -59,6 +63,34 @@ pub fn beam_envelope(beam: &PortalBeam) -> RigEnvelope {
     let mut env = box_around(&beam.id, RigRole::CollectingBeam, &corners, yaw);
     env.exposed = exposed(&beam.id);
     env
+}
+
+/// The portal's envelopes from Production's page (`seoul_production_rig.envelopes` on its Rig table, read by
+/// `seoul_core::peers::tables::portal`): each footing, each column's shaft and foot by its `Top` and `Cap`, each kept
+/// collecting beam, in that order.
+#[must_use]
+pub fn portal_envelopes(portal: &RigPortal) -> Vec<RigEnvelope> {
+    let boxed = |b: &RigBox| PortalBox {
+        id: b.id.clone(),
+        c: b.c,
+        s: b.s,
+        yaw: b.yaw,
+    };
+    let footings = portal.footings.iter().map(|f| footing_envelope(&boxed(f)));
+    let columns = portal
+        .columns
+        .iter()
+        .flat_map(|c| column_envelopes(&boxed(&c.row), c.top, c.cap));
+    let beams = portal.beams.iter().map(|b| {
+        beam_envelope(&PortalBeam {
+            id: b.id.clone(),
+            a: b.a,
+            b: b.b,
+            w: b.w,
+            h: b.h,
+        })
+    });
+    footings.chain(columns).chain(beams).collect()
 }
 
 /// `p + k q` (`_add`).
@@ -163,7 +195,7 @@ mod tests {
             s: Vec3::new(10.0, 10.0, 100.0),
             yaw: 10.5,
         };
-        let [shaft, foot] = column_envelopes(&col, 100.0);
+        let [shaft, foot] = column_envelopes(&col, 100.0, true);
         assert_eq!(shaft.role, RigRole::Column);
         assert_eq!(shaft.s.z, 100.0 + CAP_T);
         assert_eq!(shaft.c.z, (0.0 + 100.0 + CAP_T) / 2.0);
@@ -172,8 +204,10 @@ mod tests {
         assert_eq!(foot.c.z, FOOT_H / 2.0);
         assert_eq!(foot.s.y, 10.0 + 2.0 * FOOT_REACH);
         assert!(shaft.exposed.is_none() && foot.exposed.is_none());
-        let [raised, _] = column_envelopes(&col, 112.25);
+        let [raised, _] = column_envelopes(&col, 112.25, true);
         assert_eq!(raised.s.z, 112.25 + CAP_T);
+        let [bare, _] = column_envelopes(&col, 100.0, false);
+        assert_eq!(bare.s.z, 100.0);
     }
 
     #[test]

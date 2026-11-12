@@ -1,9 +1,10 @@
 -- Offline tests for the tower banks' pure parts (brief 42 answers 6, 10, 19, 26 and 49): LiftTowers (the data's
--- checks, a bank's spec, doors, shafts, floors and look, its call panel's place, the teleport points by group), the
--- per-bank door geometry (LiftGeometry.wallDoors and shaftAt, Moonlight's doors and shafts as they were), and the
--- clients' per-bank reading (LiftGui.figures with figures, LiftHudLayout.groupTexts, LiftRead.floorTables and
--- counter): figures that never collide across banks. Two mock tower banks: NEEDLE (two cars, a ground lobby showing
--- L and a sky deck showing 88, a directory) and STAGE (one car below the street, three stops, its call panel placed).
+-- checks, a plate's stop list (brief 64 item 21), a bank's spec, doors, shafts, floors and look, its call panel's
+-- place, the teleport points by group), the per-bank door geometry (LiftGeometry.wallDoors and shaftAt, Moonlight's
+-- doors and shafts as they were), and the clients' per-bank reading (LiftGui.figures with figures,
+-- LiftHudLayout.groupTexts, LiftRead.floorTables and counter): figures that never collide across banks. Two mock tower
+-- banks: NEEDLE (two cars, a ground lobby showing L and a sky deck showing 88, a directory) and STAGE (one car below
+-- the street, three stops, its call panel placed).
 -- Run from the repo root:
 --     luau studio/lifts/tests/towers.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The values below
@@ -256,6 +257,64 @@ test("check: a one-car bank needs its panel; names are unique across towers", fu
 	twin.id = "NEEDLE2"
 	local valid = LiftTowers.check({ needle(), twin }, taken(), CHECK)
 	eq(#valid, 1, "a second tower reusing the first's car names and floor keys")
+end)
+
+-- Catches a plate's stop list (TowerDirectory.stops, a tower of several banks) passing check when it is not a list,
+-- holds a stop with a field missing or wrongly typed, or leaves out one of the bank's own floors, and check erroring
+-- on such data instead of naming it; and a valid list that names another bank's stop being refused.
+test("check: a plate's stops list the bank's own floors and others', each stop whole", function()
+	local function stop(key: string, label: string): LiftTowers.DirectoryStop
+		return { key = key, label = label, ko = "층", en = key, bankKo = "승강기", bankEn = "LIFTS" }
+	end
+	local function listing(): { LiftTowers.DirectoryStop }
+		return { stop("NEEDLE_L", "L"), stop("OTHER_PARK", "40"), stop("NEEDLE_SKY", "88") }
+	end
+	local good = needle();
+	(good.directory :: LiftTowers.TowerDirectory).stops = listing()
+	local valid, problems = LiftTowers.check({ good }, taken(), CHECK)
+	eq(list(problems), "", "a list with another bank's stop: problems")
+	eq(#valid, 1, "a list with another bank's stop: valid")
+	local cases: { [string]: (LiftTowers.TowerDirectory) -> () } = {
+		["stops not a list"] = function(dir)
+			(dir :: any).stops = 4
+		end,
+		["a stop not a table"] = function(dir)
+			local stops = listing();
+			(stops :: { any })[2] = 4
+			dir.stops = stops
+		end,
+		["a stop without its bank's names"] = function(dir)
+			local stops = listing();
+			(stops[2] :: any).bankEn = nil
+			dir.stops = stops
+		end,
+		["a stop's figure not a string"] = function(dir)
+			local stops = listing();
+			(stops[1] :: any).label = 0
+			dir.stops = stops
+		end,
+		["its own sky deck left out"] = function(dir)
+			local stops = listing()
+			table.remove(stops, 3)
+			dir.stops = stops
+		end,
+	}
+	for what, spoil in cases do
+		local bad = needle()
+		spoil(bad.directory :: LiftTowers.TowerDirectory)
+		local ok, kept, found = pcall(LiftTowers.check, { bad, stage() }, taken(), CHECK)
+		assert(ok, what .. ": check errs: " .. tostring(kept))
+		eq(#kept, 1, what .. ": valid")
+		eq(kept[1].id, "STAGE", what .. ": the good tower stays")
+		assert(#found > 0, what .. ": no problem named")
+	end
+	local bare = needle();
+	(bare.directory :: LiftTowers.TowerDirectory).stops = listing()
+	bare.floors = 4 :: any
+	local ok, err = pcall(function()
+		LiftTowers.check({ bare }, taken(), CHECK)
+	end)
+	assert(ok, "floors not a table with a stop list: check errs: " .. tostring(err))
 end)
 
 -- ---------------------------------------------------------------- a bank's own floors, doors and look
