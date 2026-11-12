@@ -116,17 +116,15 @@ fn the_springs_curves_and_edges_round_trip() {
         section: section(),
     });
     round_trip(&end(EndSide::Left));
-    round_trip(&MouthPlan {
+    round_trip(&mouth(None));
+    round_trip(&mouth(Some([mouth_end(EndRole::Plate), mouth_end(EndRole::Meet)])));
+    round_trip(&MouthTrim {
         k: 1,
-        axis: [v3(1.0), v3(9.0)],
-        stations: vec![0.0, 12.5],
-        ends: [end(EndSide::Right), end(EndSide::Left)],
-        lengths: vec![[v3(1.0), v3(5.0)]],
-        joints: vec![StationJoint {
-            at: v3(5.0),
-            pull: 0.6,
-            core: [v3(4.5), v3(5.5)],
-        }],
+        line: vec![ball(1.0), ball(2.0)],
+        line_fill: vec![ball(3.0)],
+        housings: vec![],
+        beam: vec![0, 2],
+        soffit_lit: vec![1],
     });
     round_trip(&RoofEdge {
         tower: TowerKey::Gust,
@@ -238,4 +236,48 @@ fn the_page_peers_round_trip() {
             }],
         });
     }
+}
+
+fn ball(x: f64) -> Solid {
+    Solid::Ball(Ball::new(v3(x), 1.0).unwrap())
+}
+
+fn mouth(end_details: Option<[MouthEnd; 2]>) -> MouthPlan {
+    MouthPlan {
+        k: 1,
+        axis: [v3(1.0), v3(9.0)],
+        stations: vec![0.0, 12.5],
+        ends: [end(EndSide::Right), end(EndSide::Left)],
+        lengths: vec![[v3(1.0), v3(5.0)]],
+        joints: vec![StationJoint {
+            at: v3(5.0),
+            pull: 0.6,
+            core: [v3(4.5), v3(5.5)],
+        }],
+        end_details,
+    }
+}
+
+fn mouth_end(role: EndRole) -> MouthEnd {
+    let legs = |x| WedgeLegs {
+        u: v3(x),
+        f: v3(x + 1.0),
+    };
+    MouthEnd {
+        role,
+        face: v3(1.0),
+        spring_from: v3(3.0),
+        spring_to: v3(5.0),
+        wedges: vec![legs(2.0), legs(4.0)],
+    }
+}
+
+#[test]
+fn a_mouth_plan_without_its_end_details_still_decodes() {
+    // a fixture written before the end details (JSON, self-describing) reads them as none
+    let full = mouth(Some([mouth_end(EndRole::Plate), mouth_end(EndRole::Plate)]));
+    let mut json = serde_json::to_value(&full).unwrap();
+    json.as_object_mut().unwrap().remove("end_details").unwrap();
+    let old: MouthPlan = serde_json::from_value(json).unwrap();
+    assert_eq!(old, mouth(None));
 }
