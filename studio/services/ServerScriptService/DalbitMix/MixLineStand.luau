@@ -8,7 +8,8 @@
 --   MixLineStand.new(world, liftAttribute, say) -> (player, stand) -> ()   world: Kit.world (plan x, y, z to a world point);
 --       liftAttribute: Kit.Lifts.PlayerAttribute. The returned call turns the player's character to face stand.face and stands its
 --       feet on stand.at, by MixLineFree's one step: the character is freed first from whatever holds it (its sitting, and every
---       joint or constraint from one of its parts to a part outside it, each found by BasePart:GetJoints), then looked at again on
+--       joint or constraint from one of its parts to an anchored part outside it, each found by BasePart:GetJoints; a carried
+--       prop's weld to an unanchored part moves with it and stays), then looked at again on
 --       each Heartbeat and moved once nothing holds it, or placed anyway at MixLineConfig.Place.FreeSeconds (said once). A later
 --       call for the same player replaces a placing still waiting. Not moved, said once per reason: no character, a dead one, or one
 --       riding a lift car (the lift owns its riders)
@@ -43,7 +44,15 @@ local function ends(hold: Instance): (Instance?, Instance?)
 	return nil, nil
 end
 
--- what holds the character now: its sitting, and each joint of its parts with whether it reaches a part outside it
+-- an end that pins the character: an anchored part outside it
+local function pins(character: Model, other: Instance?): boolean
+	return other ~= nil
+		and other:IsA("BasePart")
+		and (other :: BasePart).Anchored
+		and not other:IsDescendantOf(character)
+end
+
+-- what holds the character now: its sitting, and each joint of its parts with whether it pins the character in place
 local function bodyOf(character: Model, humanoid: Humanoid): MixLineFree.Body
 	local joints: { MixLineFree.Joint<Instance> } = {}
 	local seen: { [Instance]: boolean } = {}
@@ -53,9 +62,7 @@ local function bodyOf(character: Model, humanoid: Humanoid): MixLineFree.Body
 				if not seen[hold] and NOT_HOLDS[hold.ClassName] == nil then
 					seen[hold] = true
 					local a, b = ends(hold)
-					local outside = (a ~= nil and not a:IsDescendantOf(character))
-						or (b ~= nil and not b:IsDescendantOf(character))
-					table.insert(joints, { joint = hold, outside = outside })
+					table.insert(joints, { joint = hold, holds = pins(character, a) or pins(character, b) })
 				end
 			end
 		end

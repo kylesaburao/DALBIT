@@ -8877,7 +8877,8 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               MixLineStand; not moved while dead or riding a lift car), so the
               room sees who is DJing and the on-air stamp runs. Placing frees
               the character first from whatever holds it (its sitting and
-              every joint or constraint to a part outside it) and moves it
+              every joint or constraint to an anchored part outside it; a
+              carried prop's weld stays) and moves it
               once a look on a later Heartbeat finds it free, or after
               MixLineConfig.Place.FreeSeconds anyway (MixLineFree). At a handover
               the outgoing DJ first steps MixConfig.Handover.RearStuds back
