@@ -262,11 +262,20 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 	local function header(body: Frame, shown: MoonPaneRules.PaneItem, v: MoonPaneRules.View)
 		local top = look.box(body, D.Unit)
 		local nameRow = look.row(top, D.ChipTextSize + D.Unit)
-		local name = look.text(nameRow, TIER.Item, shown.name)
-		name.AnchorPoint, name.Position = Vector2.new(0, 0.5), UDim2.fromScale(0, 0.5)
-		local tagWords = if shown.from ~= nil then shown.from else shown.slotWord
-		local tag = look.text(nameRow, TIER.Tag, tagWords, { keep = if shown.from ~= nil then look.nameKeep else nil })
-		tag.AnchorPoint, tag.Position = Vector2.new(1, 0.5), UDim2.fromScale(1, 0.5)
+		-- the name, and a gift's GIFT FROM pill (look.tag) RowGap right of it (the Owned board)
+		local named = clearFrame()
+		named.AutomaticSize = Enum.AutomaticSize.XY
+		named.AnchorPoint, named.Position = Vector2.new(0, 0.5), UDim2.fromScale(0, 0.5)
+		look.list(named, D.RowGap, true).VerticalAlignment = Enum.VerticalAlignment.Center
+		look.place(look.text(nil, TIER.Item, shown.name), named)
+		local from = shown.from
+		if from ~= nil then
+			look.tag(named, from, look.nameKeep)
+		else
+			local tag = look.text(nameRow, TIER.Tag, shown.slotWord)
+			tag.AnchorPoint, tag.Position = Vector2.new(1, 0.5), UDim2.fromScale(1, 0.5)
+		end
+		named.Parent = nameRow
 		if shown.line ~= nil then
 			look.place(look.text(nil, TIER.Body, shown.line), top)
 		end
