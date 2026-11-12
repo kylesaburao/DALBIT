@@ -121,3 +121,4 @@
 {"id":"b4:225","writer":"b4","seq":225,"t":"2026-11-12T05:37:00.160Z","task":"b4:tcap","kind":"start","owner":"b4","title":"cargo target cap","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-tcap","branch":"b4-62-tcap","host_pid":92389}
 {"id":"b4:226","writer":"b4","seq":226,"t":"2026-11-12T05:38:46.444Z","task":"b4:onlymiss","kind":"start","owner":"b4","title":"--only unknown name fails","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-onlymiss","branch":"b4-62-onlymiss","host_pid":3137}
 {"id":"b4:227","writer":"b4","seq":227,"t":"2026-11-12T05:43:48.314Z","task":"b4:onlymiss","kind":"done","result":"pass","sha":"12691372352f28b32a90451d2ca442a727c17484"}
+{"id":"b4:228","writer":"b4","seq":228,"t":"2026-11-12T05:49:00.769Z","task":"b4:tcap","kind":"done","result":"pass","sha":"a1a3c4be5"}
