@@ -3,8 +3,8 @@
 //! totals their disk use ([`measure`]) and, when the total is over the cap, deletes the targets of the oldest idle
 //! worktrees first until it is not ([`plan`]): never the caller's own, the main checkout's or `CARGO_TARGET_DIR`, and
 //! never one a live build uses ([`busy`]). It prints a line per deletion and a summary ([`format`]) and never fails its
-//! caller: `tools/rs/check.sh` and the wrappers `bin/run_suites` and `bin/which_suites` run it before their builds when
-//! it is installed.
+//! caller: `tools/rs/check.sh` and the wrappers `bin/run_suites`, `bin/which_suites` and `bin/mhold` run it before
+//! their builds when it is installed.
 //!
 //! - [`find`]: the targets, from the repo's worktree list and the wrappers' trees folders;
 //! - [`measure`]: a target's disk use and newest file, and a worktree's newest tracked file;
