@@ -179,3 +179,6 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
     one named switch in the lowering.
 25. **SKY GATE's lift bank names** (the user, 2026-11-11: "Central / Pillar 1 / 2"): `Kit.Lifts.TowerBanks` names the
     core 중앙 승강기 CENTRAL LIFTS, and the legs 1번 기둥 승강기 PILLAR 1 LIFTS and 2번 기둥 승강기 PILLAR 2 LIFTS.
+26. **No look before delivery** (the user, 2026-11-11: "Skip requiring my look and just go straight to delivery"): the
+    Rust towers go to MOONLIGHT through the expected diff, the hold and one moonlight-writer turn, with no test-place
+    look first.

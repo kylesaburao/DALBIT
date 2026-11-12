@@ -56,8 +56,8 @@ arranges one for the look).
    - the cores and the lifts.
    Elements are fingerprinted per tower, block, face and tier, built with the cache and checked locally. Only visible
    FAILs block, and there are no fix-up loops.
-3. **Structure:** `DalbitSeoul` and its sections are Folders, and each element is its own Model. Every part is locked
-   except the lights and the planting (the hover-lag fix).
+3. **Structure:** `DalbitSeoul` and its sections are Folders, and each element is its own Model. Every part is locked,
+   lights and planting included (docs/DIRECTOR.md; the user: the editable exception "was arbitrary").
 4. **Materials:** palette 01, Moonlit Seoul (brief 64 item 19): the study's proposed set at 01, signature metals
    included. The plan maps every study material to a Kit entry. A tower-only entry at the 01 value replaces any entry
    shared with another building, and the plan lists each new or changed entry.
