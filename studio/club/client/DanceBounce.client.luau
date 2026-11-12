@@ -20,12 +20,13 @@
 -- Animator has written the joints' Transform) a dancer whose dance still plays has its Root joint's Transform lowered by
 -- the dip. A scan's dancers and venue change together, so a crossing never lays one venue's beat on another's bodies.
 -- A venue's pieces are built on first use in a spawned setup (VenueSets). Its track's bpm is its Configuration's
--- Tempo_<key> (Kit.Emotes' TempoPrefix), its downbeat the first cue of CueMap_<key> (CueMapPrefix), its time
--- DanceTempo.track's on its AudioPlayer (VenueMusic.of). A hyped track with no Tempo attribute has no bounce, and warns
--- once per track; a venue other than ECLIPSE with no AudioPlayer warns once. With its ShowBeatDancers attribute on the
--- beat is the show's shared one instead (DanceTempo.grids over ClubBeatPlace.source(id), dipAt), so a tempo that drifts
--- moves the bounce with it; off, or no shared beat for the track (warned once), the Tempo and CueMap grid above. Every
--- name is ClubClientNames'.
+-- Tempo_<key> (Kit.Emotes' TempoPrefix), its downbeat the first cue of CueMap_<key> (CueMapPrefix), its key and time
+-- VenueMusic.song's (DanceTempo.track's on its house AudioPlayer, or while a player DJ holds the venue's music the deck
+-- on air's key and TimePosition; the dip is a beat's phase, so the deck's PlaybackSpeed changes nothing). A hyped track
+-- with no Tempo attribute has no bounce, and warns once per track; a venue other than ECLIPSE with no AudioPlayer warns
+-- once. With its ShowBeatDancers attribute on the beat is the show's shared one instead (DanceTempo.grids over
+-- ClubBeatPlace.source(id), dipAt), so a tempo that drifts moves the bounce with it; off, or no shared beat for the
+-- track (warned once), the Tempo and CueMap grid above. Every name is ClubClientNames'.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitClub.DanceBounce. Mirror of
 -- studio/club/client/DanceBounce.client.luau in the project folder.
 local Players = game:GetService("Players")
@@ -37,6 +38,7 @@ local DanceTempo = require("./DanceTempo")
 -- the generated beats table (studio/anim/build_anims.py), typed as DanceTempo reads it
 local DanceBeats: { [string]: DanceTempo.Beat } = require("./DanceBeats")
 local ClubBeatPlace = require("./ClubBeatPlace")
+local ClubMusic = require("./ClubMusic")
 local ClubWarn = require("./ClubWarn")
 local VenueHere = require("./VenueHere")
 local VenueMusic = require("./VenueMusic")
@@ -79,7 +81,7 @@ end
 type Venue = {
 	id: string,
 	config: Configuration,
-	music: () -> Instance?,
+	song: ClubMusic.Song,
 	grid: ((key: string?) -> DanceTempo.Grid?)?,
 	hyped: (key: string) -> boolean,
 	downbeats: { [string]: number }, -- each track's first downbeat, parsed once
@@ -112,7 +114,7 @@ local function buildVenue(id: string): Venue
 	return {
 		id = id,
 		config = config,
-		music = VenueMusic.of(id, scope),
+		song = VenueMusic.song(id, scope, warnOnce),
 		grid = if ok
 			then DanceTempo.grids(source, function(): boolean
 				return config:GetAttribute(C.ShowBeatDancers) == true
@@ -239,7 +241,7 @@ local stepped = RunService.Stepped:Connect(function()
 	if v == nil or #dancers == 0 or (calm ~= nil and player:GetAttribute(calm) == true) then
 		return
 	end
-	local audio = v.music()
+	local audio, key, seconds = v.song()
 	if audio == nil then
 		-- ECLIPSE's streams in with its Rig, and its dancers with it
 		if v.id ~= VenueNames.Default then
@@ -247,7 +249,6 @@ local stepped = RunService.Stepped:Connect(function()
 		end
 		return
 	end
-	local key, seconds = DanceTempo.track(audio)
 	if key == nil or seconds == nil or not v.hyped(key) then
 		return
 	end
