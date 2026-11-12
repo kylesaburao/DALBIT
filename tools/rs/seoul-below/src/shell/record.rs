@@ -1,5 +1,6 @@
 //! The Room record the lobby shell builds from (contract "Layout records", the Below section's `Rooms` table): its
-//! sides, doors and omitted sides, as `seoul_below_kit.room_shell` reads them.
+//! sides, doors and omitted sides, as `seoul_below_kit.room_shell` reads them, and the lobby beside its passage
+//! ([`Room::beside`]).
 
 use serde::{Deserialize, Serialize};
 
@@ -82,4 +83,23 @@ pub struct Room {
     pub doors: Vec<RoomDoor>,
     /// The sides another element walls.
     pub omit: Vec<Side>,
+}
+
+impl Room {
+    /// The lobby beside its passage (`seoul_below_slots._build_lift` with a `_passage_beside` passage): this record's
+    /// rect with `near` (the shaft's landing wall) and `side` (the passage's wall, one wall between) omitted, and its
+    /// one door `width` wide in the middle of `side`, as `door_to_corridor` adds it. The shell keeps `near`.
+    #[must_use]
+    pub fn beside(&self, near: Side, side: Side, width: f64) -> Self {
+        Self {
+            doors: vec![RoomDoor {
+                side,
+                s: 0.0,
+                width,
+                kind: String::new(),
+            }],
+            omit: vec![near, side],
+            ..self.clone()
+        }
+    }
 }
