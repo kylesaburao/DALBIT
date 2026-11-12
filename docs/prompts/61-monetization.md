@@ -947,3 +947,17 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     2. R3-4 (the item info layout) is fixed by item 170's redraw, not separately.
     3. The wide MOON and full DJ Main layouts are captured with the Studio window enlarged (about 1250 wide; 1200 x 640),
        since the override only crops; the director asks the user before that capture run.
+173. **The rejoin card and the shift pill** (the user, 2026-11-11, with two captures):
+    1. The turn-end card (LEFT EARLY with a full REJOIN DJ LINE button, top left under the chat) "is ugly and oversized.
+       It should be subtle. Consider defining the section above the toolbar as an emergency action section." The area
+       just above the tools' hotbar becomes the house's emergency action section: it holds at most one urgent,
+       time-limited action at a time, as one compact one-row pill (the outcome or prompt word and one small action),
+       never a card. It holds the turn-end card's REJOIN DJ LINE and the call-up's TAKE THE DECKS (item 165.2's card
+       moves here); it stays above an open edge panel, keeps clear of the jump button, the thumbstick and the rail, and
+       goes when its time ends. The left-edge turn-end card is retired.
+    2. The shift pill (ON SHIFT, the role, CLOCK OUT, top centre) "is clunky and there's no reason for it to be in the
+       dead centre of the screen. It's going to bother and distract players. Place it on the bottom left". It moves to
+       the bottom left as a quieter, compact pill: CLOCK OUT becomes a small DANGER control, not a large ring. On a touch
+       phone, where the thumbstick owns the bottom left, it sits at the left edge just above the thumbstick area. Its
+       goal Message (item 161.2) moves with it.
+    Both get boards first (a designer and a judge, desktop and both phones); the user sees them before the build.
