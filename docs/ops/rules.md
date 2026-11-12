@@ -335,6 +335,12 @@ that don't change between rounds (the Seoul sections before the one being fixed,
 
 ## Tooling is Rust (the user, 2026-11-11)
 
+**Python is frozen** (the user, 2026-11-11: "I don't want to further degenerate into building shitty python code"; and "this
+project has severely degenerated into just running tooling code rather than doing anything useful"). No new Python code
+and no Python fixes: towerfix2, already written, is the last Python change. The Python test harness gets no new
+infrastructure. What the Python generators still own changes only by its Rust rewrite. Tooling work is limited to what
+directly shortens delivery of game changes; game work (the Rust towers, the Rust Seoul sections) comes first.
+
 "Immediately begin Rust tooling adoption, and new tooling is Rust". Every new tool, checker, generator or runner is a
 Rust crate in the workspace `tools/rs/`; existing Python and zsh tools are rewritten whole, one tool at a time, and keep
 running until their Rust rewrite reaches byte-identical parity ("Full rewrite per tool": no Python and Rust mixed in one
