@@ -26,7 +26,10 @@
 --   MoonGoalsGrid.sectionGap(H) -> number   the spacer between two sections: BlockGap
 --   MoonGoalsGrid.titleGap(H) -> number   from a section's title to its first row: RowGap (the Tabs board)
 --   MoonGoalsGrid.sectionHeight(rows, H) -> number   a section's height: its title row, titleGap and its list of `rows`
---   MoonGoalsGrid.groupHeight(sectionRows, H) -> number   a group's sections (each its HudList rows) sectionGap apart
+--   MoonGoalsGrid.groupHeight(sectionRows, H) -> number   a group's sections (each its HudList rows) sectionGap apart,
+--       and HudListRules.outset under the last (its last button's focus ring)
+--   MoonGoalsGrid.Compact   the compact columns of its groups (indices: the timed group, then the rest), side by side
+--       where both fit their share, else one column (MoonTabFit's fallback: every phone, item 191.6)
 --   MoonGoalsGrid.groups(sections, P) -> { Group }   the payload's sections as the column groups the tab draws: split's
 --       groups, BRING A FRIEND last in the group of the untimed sections (its last section's, or the last group's when
 --       every section is timed), each with its sections' rows, columns, width, fixed width and height
@@ -106,6 +109,7 @@ MoonGoalsGrid.Tier = table.freeze({
 	Bonus = LIST_TIER.Count,
 })
 local TIER = MoonGoalsGrid.Tier
+MoonGoalsGrid.Compact = table.freeze({ table.freeze({ 1 }), table.freeze({ 2 }) })
 
 function MoonGoalsGrid.split(ids: { string }, timed: { string }): { { number } }
 	local rest: { number }, timedGroup: { number } = {}, {}
@@ -204,7 +208,8 @@ function MoonGoalsGrid.sectionHeight(rows: { HudTypes.ListRowSpec }, H: Heights)
 end
 
 function MoonGoalsGrid.groupHeight(sectionRows: { { HudTypes.ListRowSpec } }, H: Heights): number
-	local h = math.max(#sectionRows - 1, 0) * MoonGoalsGrid.sectionGap(H)
+	-- the last list's flush scroller reaches outset below the group: room for its last button's focus ring
+	local h = math.max(#sectionRows - 1, 0) * MoonGoalsGrid.sectionGap(H) + HudListRules.outset(H)
 	for _, rows in sectionRows do
 		h += MoonGoalsGrid.sectionHeight(rows, H)
 	end
