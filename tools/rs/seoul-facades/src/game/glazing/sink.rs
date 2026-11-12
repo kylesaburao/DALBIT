@@ -1,21 +1,16 @@
 //! Where the items put their parts: [`Sink::add`] gives a solid its element, finish, tag and flags, and counts each by
 //! [`Item`]. It reads the keep-outs first and leaves out a part under the part limit, one with its centre or a corner
-//! in a lift stop's reserved volume, and one that comes within [`SHOW_CLEAR`] of a row the show plays (the fixed rows
-//! of the lip rings and chamfer lines, by their tags: `game::show::play`).
+//! in a lift stop's reserved volume, and one that comes near a row the show plays ([`Played`], the detail pass's shared
+//! keep-out, which [`crate::game::detail_rows`] holds every package to).
 
-use geom::frame::{Frame, RowAngles};
-use geom::sat::overlap;
-use geom::solid::{Block, Polyhedron, Wedge};
-use geom::{Aabb3, Mat3, Vec3};
+use geom::Vec3;
 use seoul_core::finishes::FinishKey;
-use seoul_core::rows::Shape;
 
 use super::{FLAGS, Glazed};
 use crate::game::elements::Slot;
-use crate::game::show::{play_of_box, play_of_ring};
+use crate::game::played::Played;
 use crate::game::{DetailInputs, DetailPart};
 use crate::lower::limits::MIN_THICKNESS;
-use crate::lower::row::PartRow;
 use crate::lower::solid::Solid;
 use crate::study::PieceTag;
 
@@ -23,10 +18,6 @@ use crate::study::PieceTag;
 const ENDS: [f64; 2] = [-1.0, 1.0];
 /// Half: a box's half size.
 const HALF: f64 = 2.0;
-/// The least distance between a part and a row the show plays, studs.
-pub const SHOW_CLEAR: f64 = 0.5;
-/// The overlap that counts as meeting a show row: any depth.
-const ANY_DEPTH: f64 = 0.0;
 
 /// One of the package's items (the detail plan's section 2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -87,7 +78,7 @@ pub struct Counts {
     pub thin: usize,
     /// Parts in a lift stop's reserved volume, not made.
     pub stopped: usize,
-    /// Parts within [`SHOW_CLEAR`] of a row the show plays, not made.
+    /// Parts too near a row the show plays ([`Played::meets`]), not made.
     pub show: usize,
 }
 
@@ -107,35 +98,15 @@ impl Counts {
 pub struct Sink<'a> {
     /// The inputs.
     pub inputs: &'a DetailInputs<'a>,
-    /// The rows the show plays: each one's bounds and solid.
-    played: Vec<(Aabb3, Polyhedron)>,
+    /// The rows the show plays.
+    played: Played,
     out: Glazed,
 }
 
 impl<'a> Sink<'a> {
     /// An empty sink over `inputs`.
     pub fn new(inputs: &'a DetailInputs<'a>) -> Self {
-        let plays = |row: &&&PartRow| {
-            inputs
-                .map
-                .placed(&row.tag)
-                .is_some_and(|p| play_of_box(p.mat, &row.tag).is_some() || play_of_ring(p.mat, &row.tag).is_some())
-        };
-        let played = inputs
-            .fixed
-            .iter()
-            .filter(plays)
-            .filter_map(|row| {
-                let [yaw, pitch, roll] = row.angles;
-                let frame = Frame::from_row(row.centre, RowAngles { yaw, pitch, roll });
-                let solid = match row.shape {
-                    Shape::Wedge => Wedge::new(frame, row.size).and_then(|w| w.polyhedron()),
-                    _ => Block::new(frame, row.size).and_then(|b| b.polyhedron()),
-                }
-                .ok()?;
-                Some((solid.aabb().ok()?, solid))
-            })
-            .collect();
+        let played = Played::of(inputs);
         Self {
             inputs,
             played,
@@ -161,7 +132,7 @@ impl<'a> Sink<'a> {
             counts.stopped += 1;
             return;
         }
-        if meets_show(&self.played, &solid) {
+        if self.played.meets(&solid) {
             counts.show += 1;
             return;
         }
@@ -196,23 +167,4 @@ fn reach(solid: &Solid) -> Vec<Vec3> {
         }
     }
     points
-}
-
-/// Whether `solid`, grown by [`SHOW_CLEAR`] every way, enters one of the `played` rows.
-fn meets_show(played: &[(Aabb3, Polyhedron)], solid: &Solid) -> bool {
-    let [u, v, w] = solid.axes;
-    let frame = Frame {
-        position: solid.centre,
-        rotation: Mat3::from_columns(u, v, w),
-    };
-    let [su, sv, sw] = solid.size.map(|s| s + SHOW_CLEAR * HALF);
-    let Ok(grown) = Block::new(frame, Vec3::new(su, sv, sw)).and_then(|b| b.polyhedron()) else {
-        return false;
-    };
-    let Ok(bounds) = grown.aabb() else {
-        return false;
-    };
-    played
-        .iter()
-        .any(|(b, row)| b.intersects(&bounds) && overlap(row, &grown, ANY_DEPTH).is_ok_and(|o| o.is_some()))
 }
