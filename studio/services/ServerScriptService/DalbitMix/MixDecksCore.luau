@@ -5,8 +5,8 @@
 --   Core.flush(core)                  -- publishes every attribute that changed since the last flush (all of them the first time):
 --                                        MixState.encode plus the two per-deck timestamps (MixNames.Attr.Flag)
 --   Core.trackOf(core, deck)          -- the loaded track's TrackInfo, nil when the deck is empty or the key has no analysis
---   Core.levels(core, deck, t)        -- { level, bass } of the deck at server time t, through MixJudge.deckLevels; a playing deck
---                                        with no analysis reads UNANALYSED_LEVEL (it is playing, the curves just aren't known)
+--   Core.levels(core, deck, t)        -- { level, bass } of the deck at server time t: MixJudge.levelsAt over the loaded track's
+--                                        analysis (a playing deck with no analysis reads as heard)
 --   Core.bpmOf(core, deck)            -- the deck's effective BPM (its track's own, with tempo and nudge), nil without an analysis
 --   Core.setControl(channel, control, value) / Core.getControl(channel, control)   -- one knob of a channel by MixNames.Control name
 --   Core.ownerIds(core)               -- the distinct nonzero owners of both decks, deck A's first
@@ -31,8 +31,6 @@ type Core<P> = Types.Core<P>
 type TrackInfo = Types.TrackInfo
 
 local MODULE = "DalbitMix.MixDecks: "
--- A playing deck whose track has no analysis is heard at full as far as the silence rule goes: the room hears it, the curves are unknown.
-local UNANALYSED_LEVEL = 1
 local NO_TIME = 0 -- a timestamp attribute that has not happened
 
 local MixDecksCore = {}
@@ -107,14 +105,7 @@ function MixDecksCore.trackOf<P>(core: Core<P>, id: MixNames.DeckId): TrackInfo?
 end
 
 function MixDecksCore.levels<P>(core: Core<P>, id: MixNames.DeckId, t: number): MixJudge.DeckLevels
-	local deck = core.state.decks[id]
-	local info = MixDecksCore.trackOf(core, id)
-	if info == nil then
-		local heard = deck.playing and not deck.preview and deck.track ~= Encoding.NoTrack
-		return { level = if heard then UNANALYSED_LEVEL else 0, bass = 0 }
-	end
-	local curves = MixBeat.curvesAt(info.analysis, DeckMath.position(deck, t, info.duration))
-	return MixJudge.deckLevels(id, deck, curves, core.state.channels[id], core.state.crossfader)
+	return MixJudge.levelsAt(id, core.state, MixDecksCore.trackOf(core, id), t)
 end
 
 function MixDecksCore.bpmOf<P>(core: Core<P>, id: MixNames.DeckId): number?
