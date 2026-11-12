@@ -3,6 +3,7 @@
 use std::fmt;
 
 use crate::game::elements::ElementError;
+use crate::game::strips::StripError;
 use crate::lower::LowerError;
 use crate::names::StudyFn;
 
@@ -32,6 +33,8 @@ pub enum FacadeError {
     Lower(LowerError),
     /// A piece or slot the element map (L7) couldn't place, or a Models row it couldn't write.
     Elements(ElementError),
+    /// An inset strip a detail package couldn't lay on its host (`game::strips`).
+    Strip(StripError),
 }
 
 /// The crate's result.
@@ -57,6 +60,7 @@ impl fmt::Display for FacadeError {
             Self::Data { file, detail } => write!(f, "data/{file}: {detail}"),
             Self::Lower(err) => write!(f, "the lowering: {err}"),
             Self::Elements(err) => write!(f, "the elements: {err}"),
+            Self::Strip(err) => write!(f, "the strips: {err}"),
         }
     }
 }
@@ -66,6 +70,7 @@ impl std::error::Error for FacadeError {
         match self {
             Self::Lower(err) => Some(err),
             Self::Elements(err) => Some(err),
+            Self::Strip(err) => Some(err),
             _ => None,
         }
     }
@@ -80,5 +85,11 @@ impl From<LowerError> for FacadeError {
 impl From<ElementError> for FacadeError {
     fn from(err: ElementError) -> Self {
         Self::Elements(err)
+    }
+}
+
+impl From<StripError> for FacadeError {
+    fn from(err: StripError) -> Self {
+        Self::Strip(err)
     }
 }
