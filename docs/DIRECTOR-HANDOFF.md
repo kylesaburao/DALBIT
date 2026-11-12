@@ -27,8 +27,10 @@ b5r-64-doorsturn 8f46de1b6, building Stadium and Below for item 30's test; TestP
 - Idle: g2 ae09cc290e56c466a (fix round 4 landed 065b6b7d6, ebea90022, 9c6028a15, 22a4d86cf; recapture and board-check
   plus leftovers in mb2.md 55b120f71, after the reset), g4 ac98cf172ce659048 (g4-stale 3ccecb116; E6 blocked: a scripted
   player fails MixVenue's playerOf; director's call after the reset: (a) a Studio-only test seam injected in TestPlace3
-  for the run, never committed), b4 afb40a92f627a59af idle (gencheck f92f41986 and hold-rule doc c2f36124b landed; its area file update waits for the reset), b7's Opus merge implementer
-  a5936568a4c5f3231 (old Fable b7 a9b6d6df180e234f6 idle; the hand-back comes here, held for the new b7).
+  for the run, never committed), b4 afb40a92f627a59af idle (gencheck f92f41986 and hold-rule doc c2f36124b landed; its area file update waits for the reset), b7's merge DONE: branch
+  b7-64-detail 01ce094a7 (worktree k-bbq-roblox-b7-64-detail; check.sh PASS, gate ALL PASS, towers --check 0 blocking; Towers
+  73,214 -> 86,245). Not landed: it changes seoul-facades, so it lands after item 30's turn, by the new Opus b7 (report in
+  task a5936568a4c5f3231's output). Open: T10 (4 parts in a 1-wide zone) is a look decision for the user.
 - Fable design builders: gust-lobby done (plan d3f04f490, area file 45614adf5; 83,652 parts, below the 108,000 named;
   its last judge round found 0 blockers, 4 visible, 12 minor, all fixed but not re-judged: the Opus builder's first judge).
   needle-sky Opus a89749910545b128d (started 11:04 before the cut) asked to stop at a safe point and report. Done:
