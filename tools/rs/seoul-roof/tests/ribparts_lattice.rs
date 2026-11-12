@@ -52,6 +52,15 @@ fn top_end(s: &Shape, high: bool) -> Vec3 {
     s.c + s.ex * (if high { 1.0 } else { -1.0 } * s.size[0] / 2.0) + s.ey * (s.size[2] / 2.0)
 }
 
+/// A part's solid as laid (before its row is put on the output lattice).
+fn laid_solid(p: &seoul_roof::ribs::pieces::LatticePart) -> geom::Solid {
+    if p.kind.wedge() {
+        p.shape.wedge_solid().unwrap()
+    } else {
+        p.shape.block_solid().unwrap()
+    }
+}
+
 /// What the run found.
 #[derive(Default)]
 struct Found {
@@ -62,6 +71,8 @@ struct Found {
     landed: BTreeMap<String, (usize, usize)>,
     moved: f64,
     in_member: usize,
+    rows_in_member: usize,
+    offenders: Vec<String>,
     node_in_member: usize,
     nodes_left: usize,
     cross_built: usize,
@@ -77,6 +88,28 @@ struct Found {
 struct Pieces<'a> {
     owner: &'a graph::NodeId,
     list: Vec<(usize, Shape)>,
+    /// Each piece's end kinds (low, high): its run's end face's kind and whether it landed, where it is a run's end.
+    kinds: Vec<[String; 2]>,
+}
+
+/// A rib's pieces' end kinds (`Pieces::kinds`).
+fn end_kinds(out: &seoul_roof::ribs::parts::RibOut) -> Vec<[String; 2]> {
+    out.pieces
+        .iter()
+        .map(|bp| {
+            let run: Vec<usize> = out.pieces.iter().filter(|q| q.run == bp.run).map(|q| q.k).collect();
+            let kind = |high: bool| {
+                let at_end = if high { run.iter().max() } else { run.iter().min() } == Some(&bp.k);
+                out.ends
+                    .iter()
+                    .find(|e| at_end && e.run == bp.run && e.high == high)
+                    .map_or("inner or cut".to_owned(), |e| {
+                        format!("{}{}", e.kind.py_name(), if e.landed { "" } else { " (on its planes)" })
+                    })
+            };
+            [kind(false), kind(true)]
+        })
+        .collect()
 }
 
 /// The station joints and the loose ends of an element's pieces (`_stations`, `rib-end-touch`).
@@ -112,9 +145,8 @@ fn ends_of(f: &mut Found, p: &Pieces<'_>, all: &Registry, tol: f64, reach: f64, 
                 }
             });
             if !touches {
-                *f.loose
-                    .entry(format!("{} end", if high { "high" } else { "low" }))
-                    .or_insert(0) += 1;
+                let kind = p.kinds.get(n).map_or("cross piece", |k| k[e].as_str());
+                *f.loose.entry(kind.to_owned()).or_insert(0) += 1;
             }
         }
     }
@@ -182,9 +214,27 @@ fn the_whole_lattice_holds_its_rules() {
             for (j, p) in r.facts.parts.iter().enumerate() {
                 *f.parts.entry(p.kind.component().to_owned()).or_insert(0) += 1;
                 let ko = &r.keep_outs[j];
-                let bad = !violations(ko.solid(), &r.id, &all, &members, tol).unwrap().is_empty()
+                let row_bad = !violations(ko.solid(), &r.id, &all, &members, tol).unwrap().is_empty()
                     || !violations(ko.solid(), &r.id, &all, &nodes, tol).unwrap().is_empty();
+                f.rows_in_member += usize::from(row_bad);
+                let laid = laid_solid(p);
+                let bad = !violations(&laid, &r.id, &all, &members, tol).unwrap().is_empty()
+                    || !violations(&laid, &r.id, &all, &nodes, tol).unwrap().is_empty();
                 f.in_member += usize::from(bad);
+                if bad {
+                    let v: Vec<String> = violations(&laid, &r.id, &all, &members, tol)
+                        .unwrap()
+                        .iter()
+                        .chain(&violations(&laid, &r.id, &all, &nodes, tol).unwrap())
+                        .map(|v| format!("{} {:?}", v.keep_out.owner(), v.proximity))
+                        .collect();
+                    f.offenders.push(format!(
+                        "{} part {j} ({}) {:?}: {v:?}",
+                        r.id,
+                        p.kind.component(),
+                        p.shape
+                    ));
+                }
             }
             elements.push(Pieces {
                 owner: &r.id,
@@ -196,6 +246,7 @@ fn the_whole_lattice_holds_its_rules() {
                     .filter(|(_, p)| p.kind == PartKind::Piece)
                     .map(|(j, p)| (j, p.shape))
                     .collect(),
+                kinds: end_kinds(&r.facts),
             });
         }
         let cross = &lobe.cross;
@@ -205,11 +256,19 @@ fn the_whole_lattice_holds_its_rules() {
             for (j, p) in parts.iter().enumerate() {
                 *f.parts.entry(format!("{} (cross)", p.kind.component())).or_insert(0) += 1;
                 let ko = &cross.keep_outs[offset + j];
-                let bad = !violations(ko.solid(), &cross.id, &all, &members, tol)
+                let row_bad = !violations(ko.solid(), &cross.id, &all, &members, tol)
                     .unwrap()
                     .is_empty()
                     || !violations(ko.solid(), &cross.id, &all, &nodes, tol).unwrap().is_empty();
+                f.rows_in_member += usize::from(row_bad);
+                let laid = laid_solid(p);
+                let bad = !violations(&laid, &cross.id, &all, &members, tol).unwrap().is_empty()
+                    || !violations(&laid, &cross.id, &all, &nodes, tol).unwrap().is_empty();
                 f.in_member += usize::from(bad);
+                if bad {
+                    f.offenders
+                        .push(format!("{} part {} ({})", cross.id, offset + j, p.kind.component()));
+                }
             }
             elements.push(Pieces {
                 owner: &cross.id,
@@ -219,6 +278,7 @@ fn the_whole_lattice_holds_its_rules() {
                     .filter(|(_, p)| p.kind == PartKind::Piece)
                     .map(|(j, p)| (offset + j, p.shape))
                     .collect(),
+                kinds: Vec::new(),
             });
             offset += parts.len();
         }
@@ -312,8 +372,9 @@ fn print(f: &Found, d: &Value) {
     );
     println!("  placing: {:?}", f.placed);
     println!(
-        "  lattice parts in a member, the hub or a node: {}; node parts in a member or the hub: {}",
-        f.in_member, f.node_in_member
+        "  lattice parts in a member, the hub or a node: {} as laid {:?}, {} as written (rows on the lattice); node \
+         parts in a member or the hub: {}",
+        f.in_member, f.offenders, f.rows_in_member, f.node_in_member
     );
     let loose: usize = f.loose.values().sum();
     println!(

@@ -298,7 +298,7 @@ pub fn build_lobe(i: &Inputs, k: usize) -> Lobe {
         if f.rib.family == SECOND {
             for r in near.iter().filter(|r| r.facts.rib.family == FIRST) {
                 for p in &r.facts.parts {
-                    landed.push(Landed::of(p).unwrap());
+                    landed.push(Landed::of(r.facts.pos, p).unwrap());
                 }
             }
         }
