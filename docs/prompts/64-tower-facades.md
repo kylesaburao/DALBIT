@@ -269,3 +269,6 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
        6. **SKY GATE's terrace sides** (item 14's "the low stacked-stone terraces"; the study's lawns cover the stone
           bodies, so every side reads as lawn): "Face them in stone": a thin coursed-stone facing on each lawn terrace's
           exposed side, lawn tops and every drawn piece unchanged (b7's G1).
+35. **GUST's sky storey is MOONLIGHT's move, not a fit-out** (the user, 2026-11-12: "gust sky section takes moonlight
+    move, not a new area that would be replaced later on by the move"; then "Plan the move now"): gust-sky's sky-lounge
+    plan is withdrawn and gust-sky plans the move instead, in brief 66 (`docs/prompts/66-moonlight-move.md`).
