@@ -26,8 +26,10 @@ b5r-64-doorsturn 8f46de1b6, building Stadium and Below for item 30's test; TestP
 - Finishing then idle: g2 ae09cc290e56c466a (fix round 4 on capture run 4's faults), g4 ac98cf172ce659048 (E6 Play
   with a scripted second player in TestPlace3), b4 afb40a92f627a59af (gencheck landing), b7's Opus merge implementer
   a5936568a4c5f3231 (old Fable b7 a9b6d6df180e234f6 idle; the hand-back comes here, held for the new b7).
-- Fable design builders finishing their last design step, then stop: gust-lobby a73db2f493133bfbe, needle-lobby
-  af7266f4ca04bd8ec, skygate-lobby aeff46f38ef162d73 (denser plans, brief 64 item 36). Done: gust-sky (move plan
+- Fable design builders: gust-lobby a73db2f493133bfbe finishing (its Sonnet judge of the denser plan still running).
+  needle-sky Opus a89749910545b128d (started 11:04 before the cut) asked to stop at a safe point and report. Done:
+  needle-lobby (plan a83bf4015, area file 304f3477e), skygate-lobby (plan 49df0b7ff, area file c52b3fb61; below item
+  36.1's density, asks whether to add enclosed rooms or a mezzanine: after the reset), gust-sky (move plan
   223534a98, area file 648ada385), needle-sky (89a8aa097), skygate-sky (7bd31aac6), b7 (03bf66ce0), tower-review.
 
 **After the reset:** new Opus builders of the same names from their area files, GUST first: gust-sky (the move, brief
