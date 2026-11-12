@@ -4,7 +4,7 @@
 //! - The committed Stadium, Towers and Production pages: each section's classes; the node's build gives what `peers`
 //!   gives. Prints its timings and class counts (`-- --nocapture`).
 //! - A hand-built section written by seoul-core's page writer: the classes (the fork family through a parent model, a
-//!   row with no Meta, every Production class) and the Towers tags.
+//!   row with no Meta, every Production class); the Towers tags are seoul-core's (`seoul_core::peers::towers`).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -19,14 +19,11 @@ use seoul_core::ElementId;
 use seoul_core::assemble::{Assembly, SectionExtras};
 use seoul_core::consts::RoofDims;
 use seoul_core::consts::forks::FAMILY;
-use seoul_core::consts::seat::SHOE_ROLE;
-use seoul_core::consts::towers::{BEARER_BEAM_ROLE, COMPONENT_CAP};
 use seoul_core::facts::{PagePeers, PeerSection};
 use seoul_core::rows::{ElementWriter, PartSpec, Ref, Shape, Stream};
 use seoul_roof::ElementOut;
 use seoul_roof::names::ids::peer_key;
 use seoul_roof::names::peers::class::*;
-use seoul_roof::peers::rows::{role_of, tower_tag};
 use seoul_roof::peers::{self, PageTexts};
 
 /// The pages' folder under the repo.
@@ -245,15 +242,4 @@ fn production_rows_take_the_rig_tables_classes() {
     assert_eq!(ring.centre, Vec2::new(1700.0, -200.0));
     assert_eq!((ring.z_min, ring.z_max, ring.segments), (101.533, 109.333, 50));
     assert_eq!(p.fixtures[0].position, Vec3::new(1.0, 2.0, 3.0));
-}
-
-#[test]
-fn towers_rows_are_tagged_as_tower_rules_does() {
-    let shoe = format!("house.skyscrapers.{SHOE_ROLE}.001");
-    assert_eq!(role_of(&shoe), SHOE_ROLE);
-    assert_eq!(role_of("plain"), "");
-    assert_eq!(tower_tag(&shoe, COMPONENT_CAP), PEER_SHOE);
-    assert_eq!(tower_tag("house.skyscrapers.cap.001", COMPONENT_CAP), PEER_STONE);
-    assert_eq!(tower_tag("x", BEARER_BEAM_ROLE), PEER_BEARER);
-    assert_eq!(tower_tag("", ""), PEER_TOWER);
 }
