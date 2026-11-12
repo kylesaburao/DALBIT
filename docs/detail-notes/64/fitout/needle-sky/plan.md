@@ -107,7 +107,7 @@ stretchers are drawn at 0.135 here.
 | Island bar: counters, under-bars, back-bars with bottles | `Fitout.barCounter` 129, `underBar` 82, `backBar` 41 + 60 | 1,046 | 1 | 1,046 |
 | Tea counter | the same three | 312 | 1 | 312 |
 | Stool | `Furniture.stool` | 44 | 48 | 2,112 |
-| Lounge cluster: 2 sofas, 2 armchairs, low table, rug, side table with lamp, table props | `Fitout.sofa` 35, `loungeChair` 26, `loungeTable`, `rug` 20 | 224 | 20 | 4,480 |
+| Lounge cluster: 2 sofas, 2 armchairs, low table, rug, side table (a small brass lamp on eight of the bar lounge's), table props | `Fitout.sofa` 35, `loungeChair` 26, `loungeTable`, `rug` 20 | 224 | 20 | 4,480 |
 | Horseshoe booth with table and props | `Fitout.horseshoe` 398 | 428 | 4 | 1,712 |
 | Standing-table group: 4 tables, 8 stools | `Fitout.standingTable`, stool | 400 | 4 | 1,600 |
 | Kumiko tea room: low table, 4 seats, kumiko screens, byeongpung, tea setting, pendant | `Fitout.screen` 119, `byeongpung` 30, chair 48, `Props.tableSetting` 60 | 447 | 10 | 4,470 |
