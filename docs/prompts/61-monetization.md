@@ -822,3 +822,16 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     390 the panel is the board's 750 px Tablet profile inside the 47 px safe insets, with BPM and TEMPO in its header.
     While the DJ panel is open on a phone, the right rail shows only the DECKS disc (to close it); the other discs
     return when it closes. On desktop and tablet the whole rail stays beside the open panel.
+159. **The DJ line behind one HUD control** (the user, 2026-11-11, on where NEXT and SKIP DJ go once the strip is
+    removed: "The skip DJ UI should not be showing all the time. It should follow progress disclosure where you have
+    to open something else instead. Like a new UI control in the HUD that appears for users in a music area").
+    - A new DJ LINE disc on the right rail (EdgeSlot), shown only while the player is in a music area (the hall
+      now; ECLIPSE and HANMADANG with item 140), through the presence item 153.1 wires.
+    - It opens a small edge panel (the one-open-panel rule): who's next, the player's own place, JOIN or LEAVE THE
+      LINE, SKIP DJ, and a running vote's YES and NO with its timer. Nothing names the DJ.
+    - A running vote, a call-up or a turn result shows on the disc as its pending ring until the player opens it; no
+      card appears on its own, except the call-up's TAKE THE DECKS when the player is called.
+    - The left line cards (item 149) fold into this panel; only the call-up and the DJ's own turn-end card stay as
+      cards. Applies to every non-DJ player; the DJ uses the DJ panel.
+160. **Text-only buttons at full brightness** (the user, 2026-11-11, for board-check BC-MOON-9b): the shared
+    Kit.Display.ButtonTertiaryTextRest is the Primary role (full Led) on every house screen, as the MOON board draws.
