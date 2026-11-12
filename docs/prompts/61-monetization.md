@@ -968,3 +968,6 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     flow whose transitions are implicit (spread over scripts, flags or event order) and every HUD element that places
     itself; g2 then moves each into a pure state machine or the shared layout owner, worst first, each with the full
     state-by-event or size-matrix test. New work (items 159, 170, 171 and 173) is built this way from the start.
+    The user, the same day: "you don't need to specify the different cases of leaving the DJ area, you just need to
+    generalize. I'm worried you're trying to make 100 edge cases when there's 1 general solution": each flow is a few
+    general states and rules, never a list of edge cases.
