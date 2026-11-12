@@ -57,12 +57,14 @@
 --   MoonLayout.Saving.<s>                     Words, Icon: how SAVING OFF shows in the header
 --   MoonLayout.headerFit(parts) -> HeaderFit  the compact header's regions across `room` (the panel's width inside its
 --                                             padding): MOON and the figure (`words`) first, SAVING OFF (while
---                                             `saving` is given) at the right end with its words where they fit, else
---                                             its warn icon alone, and the tab track the rest, `gap` apart; the tabs keep
---                                             spacing.padX where the track fits, else take padXMin, and a track wider
---                                             than its region still scrolls inside it (board-check R3-1: nothing
+--                                             `saving` is given) in its own slot at the right end, its words where they
+--                                             fit, else its warn icon alone, and the tab track's region all that is left,
+--                                             `gap` apart (item 188.1: the track never reaches SAVING OFF's slot); the
+--                                             tabs keep spacing.padX where the track fits, else take padXMin, and a track
+--                                             wider than its region scrolls inside it (board-check R3-1: nothing
 --                                             overhangs the panel). HeaderFit: padX, track (the track region's width,
---                                             px), scrolls, saving (nil: not shown)
+--                                             px: the room left), scrolls (the track at padX is wider than its region),
+--                                             saving (nil: not shown)
 --   MoonLayout.scrollToShow(canvasX, left, right, viewW) -> canvasX   the least scroll across that brings an item
 --                                             spanning left..right (canvas px) into a view viewW wide: the scrolling
 --                                             tab track keeps its selected tab in view (item 185); never under 0
@@ -345,20 +347,20 @@ function MoonLayout.headerFit(parts: HeaderParts): HeaderFit
 	local natural = MoonLayout.trackWidth(parts.texts, parts.height, parts.spacing, full)
 	-- the most SAVING OFF can show with the tabs at their full padding, its words first
 	if saving == nil and natural <= region(nil) then
-		return { padX = full, track = natural, scrolls = false, saving = nil }
+		return { padX = full, track = region(nil), scrolls = false, saving = nil }
 	end
 	if saving ~= nil then
 		local words: Saving, icon: Saving = SAVING.Words, SAVING.Icon
 		if natural <= region(words) then
-			return { padX = full, track = natural, scrolls = false, saving = words }
+			return { padX = full, track = region(words), scrolls = false, saving = words }
 		elseif natural <= region(icon) then
-			return { padX = full, track = natural, scrolls = false, saving = icon }
+			return { padX = full, track = region(icon), scrolls = false, saving = icon }
 		end
 	end
 	local show: Saving? = if saving ~= nil then SAVING.Icon else nil
 	local room = region(show)
 	local tight = MoonLayout.trackWidth(parts.texts, parts.height, parts.spacing, least)
-	return { padX = least, track = math.min(tight, room), scrolls = tight > room, saving = show }
+	return { padX = least, track = room, scrolls = tight > room, saving = show }
 end
 
 return table.freeze(MoonLayout)

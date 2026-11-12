@@ -34,8 +34,8 @@
 --   panel.setPad(on)                 the LB and RB key caps (HudChips.key, Kit.MoonPanel's TabBackCap and TabNextCap)
 --                                    RowGap either side of the tab track, shown while the last input is a gamepad
 --                                    (BC-MOON-16, the Inputs board)
---   panel.watched                    the instances whose AbsoluteSize changes call for a new layout: the screen areas,
---                                    the header's words and track, SAVING OFF
+--   panel.watched                    the instances whose AbsoluteSize or Visible changes call for a new layout: the
+--                                    screen areas, the header's words and track, SAVING OFF (its slot comes and goes)
 --   panel.held                       the panel's own connections (its scrolling track's fades), ended with its GUI
 -- The panel is one glass plate (the Panel plate role, CornerRadius) with PanelPadding (compact: CompactPadding) at its
 -- top and bottom and inside the header's, the edge line's and the body's sides; compact, the header's gaps, the tab
@@ -44,11 +44,12 @@
 -- CompactHeaderHeight, with one RowGap and no edge line under it): MOON (Title tier) and the figure
 -- (Figure tier) SectionGap apart on one baseline (the Title words lifted by MoonRules.baselineLift), then HeaderGap, then
 -- the tab track (MoonLook.track at TargetHeight) in its region (TrackRegion); SAVING OFF stands at its right end.
--- Compact, the header's regions are MoonLayout.headerFit's across the panel's width (board-check R3-1): SAVING OFF's
--- words where they fit, else its warn icon alone; the tabs at CompactTabPaddingX, else CompactTabPaddingXMin (the track
--- made anew), and a track still wider than its region scrolls across inside it (TrackScroll, the slot strip's fades at its
--- ends), so nothing overhangs the panel's edge; it scrolls the least that keeps the selected tab in view
--- (MoonLayout.scrollToShow; item 185). A Content tab's room carries MoonTabFit's lead, so its content stands BlockGap
+-- Compact, the header's regions are MoonLayout.headerFit's across the panel's width (board-check R3-1): SAVING OFF in
+-- its own slot at the right end, its words where they fit, else its warn icon alone; the track's region all the width
+-- left (item 188.1), the track inside its clip (TrackScroll), so however wide the drawn track is it never reaches SAVING
+-- OFF or the panel's edge; the tabs at CompactTabPaddingX, else CompactTabPaddingXMin (the track made anew), and a track
+-- wider than its region scrolls across inside it (the slot strip's fades at its ends), the least that keeps the selected
+-- tab in view (MoonLayout.scrollToShow; item 185). A Content tab's room carries MoonTabFit's lead, so its content stands BlockGap
 -- under the header while wide.
 -- The edge line has PaneGap clear
 -- above and below; the body scrolls only while its box is taller than it, the bar (the scroll cue, shown while the box
@@ -199,9 +200,9 @@ local function makeHeader(V: any, look: Look, frame: Frame): Header
 		key.Visible = false
 		table.insert(caps, key)
 	end
-	-- the track's region between the caps: the track itself (unclipped, its focus rings free), or, where the compact
-	-- header lacks room (MoonLayout.headerFit), narrower with the track scrolling across in `clip` and the strip's fades
-	-- at its ends (MoonFade.ends)
+	-- the track's region between the caps: wide, the track itself (unclipped, its focus rings free); compact, the room
+	-- MoonLayout.headerFit leaves it, the track in `clip`, scrolling across when it is wider, with the strip's fades at
+	-- its ends (MoonFade.ends)
 	local region = clear(GUI.TrackRegion, UDim2.fromScale(0, 1), AUTO_X)
 	region.LayoutOrder = 2
 	region.Parent = tabRow
@@ -384,7 +385,7 @@ function MoonPanel.new(
 	local header = makeHeader(V, look, frame)
 	-- the spacing the track was made with: its mode's (MoonLayout.trackSpacing), its tabs' padding as the compact
 	-- header's room allows (MoonLayout.headerFit)
-	local scrolling = false -- the track scrolls in its region's clip (MoonLayout.headerFit)
+	local scrolling = false -- the track stands in its region's clip (compact: MoonLayout.headerFit's region)
 	local function trackParent(): GuiObject
 		return if scrolling then header.clip else header.region
 	end
@@ -554,7 +555,7 @@ function MoonPanel.new(
 		paintTrack(t)
 	end
 
-	-- the track's region: the track itself (nil), or `width` px with the track scrolling across inside its clip
+	-- the track's region: the track itself (nil), or `width` px with the track inside its clip, scrolling when wider
 	local function setClip(width: number?)
 		local now = width ~= nil
 		local region = header.region
@@ -587,8 +588,8 @@ function MoonPanel.new(
 	end
 
 	-- the header's regions for the mode: compact, MoonLayout.headerFit across the panel's width w (the tabs' padding, the
-	-- track made anew when it changes, the track's region, SAVING OFF's words or its icon alone); wide, the track as wide
-	-- as itself and SAVING OFF's words
+	-- track made anew when it changes, the track's region the room SAVING OFF's slot leaves, SAVING OFF's words or its
+	-- icon alone); wide, the track as wide as itself and SAVING OFF's words
 	local function fitHeader(compact: boolean, w: number)
 		local compactSpacing = MoonLayout.trackSpacing(MODE.Compact, V, D)
 		if not compact then
@@ -627,7 +628,7 @@ function MoonPanel.new(
 			remake(with)
 		end
 		header.savingWords.Visible = fit.saving ~= MoonLayout.Saving.Icon
-		setClip(if fit.scrolls then fit.track else nil)
+		setClip(fit.track)
 	end
 
 	-- the header's own width across, in the panel's px (MOON, the figure, the track; SAVING OFF while it shows)
