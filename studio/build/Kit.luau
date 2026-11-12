@@ -12699,17 +12699,19 @@ Kit.SeoulTowers = {
 		TowerFin = { M.Limestone, rgb(226, 220, 208) }, -- NEEDLE's fins, GUST's pilasters, SKY GATE's legs and lintel faces
 		TowerBand = { M.Metal, rgb(46, 48, 54) }, -- the dark giwa layer: bands, eaves, roof stones and the crown tiers' roofs
 		TowerBronze = { M.Metal, rgb(78, 56, 36) }, -- the brackets and the lattice frames: dark bronze
-		TowerGlass = { M.Glass, rgb(40, 44, 50), Transparency = Kit.Palette.Glass.Transparency }, -- smoked charcoal
-		TowerSoffit = { M.Concrete, rgb(170, 168, 162) }, -- undersides, soffits and service faces only
+		-- brief 64 item 19: the study's glass, 01 171C23, at the house glass's transparency
+		TowerGlass = { M.Glass, rgb(23, 28, 35), Transparency = Kit.Palette.Glass.Transparency },
+		-- undersides, soffits and service faces only (brief 64 item 19: the study's soffit, ORIGINAL 86888A)
+		TowerSoffit = { M.Concrete, rgb(134, 136, 138) },
 		TowerJoint = { M.SmoothPlastic, rgb(150, 145, 135) }, -- the pier faces' recessed panel joints
 		-- one accent metal per tower, on each eave's lifted lip, the seal's frame and the finial ring
 		TowerAccentMetalGust = { M.Metal, rgb(150, 156, 164) }, -- titanium
-		TowerAccentMetalNeedle = { M.Metal, rgb(110, 78, 46) }, -- dark bronze
+		TowerAccentMetalNeedle = { M.Metal, rgb(156, 110, 62) }, -- aged bronze (brief 64 item 19: 01 9C6E3E)
 		TowerAccentMetalSkyGate = { M.Metal, rgb(176, 140, 72) }, -- brass
 		TowerGlow = Kit.Palette.Glow, -- the hanji glow of the lit lattice screens (the user's swatch)
-		TowerSeal = { M.Neon, rgb(255, 40, 50) }, -- the seals' hot neon red (the user's swatch)
-		-- brief 60: the seal's white strokes, softened so the glow fills no gap (a low-value Neon, as Kit.Palette.Glow)
-		TowerSealStroke = { M.Neon, rgb(150, 150, 146) },
+		TowerSeal = { M.Neon, rgb(201, 47, 35) }, -- the seals' red (brief 64 item 19: the study's seal, 01 C92F23)
+		-- the seal's white strokes (brief 64 item 19: the study's white, ORIGINAL FFF4E0)
+		TowerSealStroke = { M.Neon, rgb(255, 244, 224) },
 		TowerAccent = { M.Neon, rgb(80, 230, 255) }, -- the cold cyan show line on eaves and chamfers (the user's swatch)
 		-- brief 64 item 19 (palette 01, Moonlit Seoul; docs/detail-notes/64/rust-facades.md section 12): the Rust
 		-- towers' entries, each named for the study's material key with its 01 colour, or its ORIGINAL colour where 01
