@@ -8,13 +8,22 @@
 use std::path::Path;
 
 use pysource::{Binding, PySource, PyValue};
+use seoul_core::consts::towers::white_finish;
 use seoul_core::facts::rig::RigRole;
 use seoul_core::facts::tower_key::TowerKey;
+use seoul_core::rows::names::{FINISH_KIT, FINISH_PALETTE};
 use seoul_production::detail::{
     ANCHOR_NUT_D, ANCHOR_NUT_H, ANCHOR_PROUD, BASE_PLATE_MARGIN, BASE_PLATE_T, CAP_OVERHANG, CAP_T, COLUMN_PROUD,
     DROPPED_BEAMS, EXPOSED, FLANGE_OUT, FLANGE_T, FOOT_H, FOOT_REACH, HEAD_TOL, LIT_W, PRECISION, ROLE_COLLECTOR,
     ROLE_FOOTING, ROLE_MEGACOLUMN, SIZE_YX_ROLES, SPLICE_BOLT_L, SPLICE_T, STIFF_H, STIFF_OUT, STREET_Z,
 };
+use seoul_production::frame::beam::{WEB_STIFF_END_CLEAR, WEB_STIFF_PITCH, WEB_STIFF_T};
+use seoul_production::frame::column::{
+    ANCHOR_D, QUARTER_TURN, SPLICE_BOLT_ALONG, SPLICE_BOLT_D, SPLICE_BOLT_UP, SPLICE_H, SPLICE_PITCH, SPLICE_TOP_CLEAR,
+    STIFF_SPREAD, STIFF_T,
+};
+use seoul_production::frame::{CONCRETE, STEEL_LIGHT, STRUCTURAL};
+use seoul_production::portal::RETURN_COLUMN;
 
 /// The Python files.
 const PRODUCTION: &str = "studio/context/seoul_production.py";
@@ -50,6 +59,58 @@ const LITERALS: [(&str, f64); 16] = [
     ("FLANGE_OUT", FLANGE_OUT),
     ("FLANGE_T", FLANGE_T),
 ];
+
+/// The frame's column and beam detail beyond `detail.rs`, by Python name.
+const FRAME_LITERALS: [(&str, f64); 14] = [
+    ("ANCHOR_D", ANCHOR_D),
+    ("STIFF_T", STIFF_T),
+    ("STIFF_SPREAD", STIFF_SPREAD),
+    ("SPLICE_PITCH", SPLICE_PITCH),
+    ("SPLICE_H", SPLICE_H),
+    ("SPLICE_TOP_CLEAR", SPLICE_TOP_CLEAR),
+    ("SPLICE_BOLT_D", SPLICE_BOLT_D),
+    ("SPLICE_BOLT_ALONG", SPLICE_BOLT_ALONG),
+    ("SPLICE_BOLT_UP", SPLICE_BOLT_UP),
+    ("QUARTER_TURN", QUARTER_TURN),
+    ("WEB_STIFF_PITCH", WEB_STIFF_PITCH),
+    ("WEB_STIFF_T", WEB_STIFF_T),
+    ("WEB_STIFF_END_CLEAR", WEB_STIFF_END_CLEAR),
+    ("CAP_T", CAP_T),
+];
+
+/// The squeezed text of an expression.
+fn squeeze(text: &str) -> String {
+    text.chars().filter(|c| !c.is_whitespace()).collect()
+}
+
+#[test]
+fn the_frame_detail_and_finishes_are_the_pythons() {
+    let rig = py(RIG);
+    for (name, port) in FRAME_LITERALS {
+        bits(port, rig.number(name, &[]).unwrap(), name);
+    }
+    let production = py(PRODUCTION);
+    assert_eq!(production.string("PALETTE").unwrap(), FINISH_PALETTE);
+    let finish = squeeze(&production.expr("FINISH").unwrap());
+    for (material, entry) in [
+        ("concrete", CONCRETE),
+        ("structural", STRUCTURAL),
+        ("steel_light", STEEL_LIGHT),
+    ] {
+        let item = format!("{material}=PALETTE+\"{entry}\"");
+        assert!(finish.contains(&item), "FINISH lacks {item}");
+    }
+    assert_eq!(production.string("KIT").unwrap(), FINISH_KIT);
+    let white = white_finish();
+    let item = format!("tower_white=KIT+\"{}\"", white.strip_prefix(FINISH_KIT).unwrap());
+    assert!(finish.contains(&item), "FINISH lacks {item}");
+    let table = py(RIGTABLE);
+    table.expect("RETURN_COLUMN", "RIG_ID % (Role.MEGACOLUMN, 3)").unwrap();
+    assert_eq!(
+        RETURN_COLUMN,
+        rig_id(&table.string("RIG_ID").unwrap(), ROLE_MEGACOLUMN, 3)
+    );
+}
 
 #[test]
 fn the_rig_detail_is_the_pythons() {

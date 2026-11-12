@@ -561,6 +561,8 @@ dependencies = [
  "keepout",
  "pysource",
  "seoul-core",
+ "seoul-roof",
+ "serde",
  "serde_json",
 ]
 

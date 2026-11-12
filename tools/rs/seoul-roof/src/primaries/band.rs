@@ -3,12 +3,11 @@
 //! through, a seat's band and the heights an outline is sampled at through a band. Pure, each in the Python's float
 //! order.
 
-use geom::pymath::{py_remainder, radians};
+use geom::pymath::radians;
 use seoul_core::consts::RoofDims;
 use seoul_core::consts::stadium::DRUM_TOP;
 use seoul_core::facts::{MemberSection, RoofBand, RoofHeights, Truss};
 use seoul_core::frames::Frames;
-use seoul_roofshell::turn::TURN;
 
 use crate::primaries::error::{PrimaryError, Result};
 
@@ -18,11 +17,10 @@ pub fn drum_top(f: &Frames) -> f64 {
     f.z(DRUM_TOP)
 }
 
-/// `lowered(top, design_s)`: S at a point of the edge from its design S, the edge's underside (S less EDGE_H) rising
-/// over the drum's top by EDGE_RISE_SHARE of its design rise.
+/// `lowered(top, design_s)`: S at a point of the edge from its design S ([`RoofDims::lowered`]).
 #[must_use]
 pub fn lowered(top: f64, design_s: f64) -> f64 {
-    top + RoofDims::EDGE_H + RoofDims::EDGE_RISE_SHARE * (design_s - RoofDims::EDGE_H - top)
+    RoofDims::lowered(top, design_s)
 }
 
 /// `heights(ctx)`: (S at the stage's centre, S at each mouth's crown).
@@ -37,7 +35,7 @@ pub fn heights(f: &Frames) -> (f64, f64) {
 pub fn spine_section(t: &Truss) -> MemberSection {
     MemberSection {
         w: t.w + 2.0 * RoofDims::SPINE_CLAD,
-        h: t.h + 2.0 * RoofDims::SPINE_CLAD,
+        h: RoofDims::spine_depth(t.h),
     }
 }
 
@@ -51,15 +49,7 @@ pub fn spring_z(f: &Frames, t: &Truss, s: MemberSection) -> f64 {
 /// `_deepest(spine_sections)`: the deepest member under S.
 #[must_use]
 pub fn deepest(sections: &[MemberSection]) -> f64 {
-    sections
-        .iter()
-        .map(|s| s.h)
-        .chain([
-            RoofDims::EDGE_H + RoofDims::EDGE_LIGHT_T,
-            RoofDims::TOWER_EDGE_H,
-            RoofDims::RIB_H,
-        ])
-        .fold(f64::NEG_INFINITY, f64::max)
+    RoofDims::deepest(sections.iter().map(|s| s.h))
 }
 
 /// `roof_band(ctx, trusses)` with the heights: the band from the lowest spring height less the deepest member to S's
@@ -139,17 +129,10 @@ pub fn band_heights(z0: f64, z1: f64) -> Vec<f64> {
         .collect()
 }
 
-/// `_truss_for(ctx, trusses, tower)`: the truss whose bearing lies nearest the tower's (plan radians), the first on a
-/// tie. An error for no trusses.
+/// `_truss_for(ctx, trusses, tower)`: the truss whose bearing lies nearest the tower's (plan radians,
+/// [`RoofDims::nearest_truss`]). An error for no trusses.
 pub fn truss_for(trusses: &[Truss], plan_bearing: f64) -> Result<&Truss> {
-    let mut best: Option<(f64, &Truss)> = None;
-    for t in trusses {
-        let d = py_remainder(t.angle - plan_bearing, TURN).abs();
-        if best.is_none_or(|(b, _)| d < b) {
-            best = Some((d, t));
-        }
-    }
-    best.map(|(_, t)| t).ok_or(PrimaryError::NoTruss)
+    RoofDims::nearest_truss(trusses, plan_bearing).ok_or(PrimaryError::NoTruss)
 }
 
 #[cfg(test)]

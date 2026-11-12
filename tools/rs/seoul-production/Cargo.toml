@@ -12,6 +12,7 @@ geom = { path = "../geom", features = ["serde"] }
 graph = { path = "../graph" }
 keepout = { path = "../keepout" }
 seoul-core = { path = "../seoul-core" }
+serde.workspace = true
 
 [build-dependencies]
 cache = { path = "../cache" }
@@ -19,6 +20,7 @@ cache = { path = "../cache" }
 [dev-dependencies]
 common = { path = "../common" }
 pysource = { path = "../pysource" }
+seoul-roof = { path = "../seoul-roof" }
 serde_json.workspace = true
 
 [lints]
