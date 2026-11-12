@@ -961,3 +961,10 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
        phone, where the thumbstick owns the bottom left, it sits at the left edge just above the thumbstick area. Its
        goal Message (item 161.2) moves with it.
     Both get boards first (a designer and a judge, desktop and both phones); the user sees them before the build.
+174. **Explicit states and one owner for screen space** (the user, 2026-11-11: "This constant iteration requiring play
+    test to find issues is unacceptable. The code should've been following coding guidelines with modular interfaces
+    and public APIs. A junior developer could easily handle this state transitions and interactions"). The rule is in
+    `docs/ops/rules.md` "Code quality". For brief 61's code: a read-only review lists every DJ, line, shift, card and HUD
+    flow whose transitions are implicit (spread over scripts, flags or event order) and every HUD element that places
+    itself; g2 then moves each into a pure state machine or the shared layout owner, worst first, each with the full
+    state-by-event or size-matrix test. New work (items 159, 170, 171 and 173) is built this way from the start.
