@@ -79,7 +79,8 @@ either and prints a `NOTE` on native. The steps are in the
 
 The enforcement of the Code quality rule ([rules.md](rules.md)), the Rust crate `tools/rs/gate` (its crate docs are
 its contract; `tools/rs/README.md` "gate"), run through the wrapper `tools/rs/bin/code_quality`, which builds it into
-the machine's shared build folder `/private/tmp/moonlight-rs-target` and runs it from the working directory, inside the repo: a per-file
+the checkout's own target under the machine's shared build folder `/private/tmp/moonlight-rs-target`
+(`code_quality-trees/<checkout path, + for each />/target`) and runs it from the working directory, inside the repo: a per-file
 ratchet over every `.luau` file under `studio/` that git tracks (test files
 excluded). `studio/gates/code_quality_baseline.json` records each file's
 `--!strict` first line, its literal-string name accesses (`GetAttribute("X")`,
