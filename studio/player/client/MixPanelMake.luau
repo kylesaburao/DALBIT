@@ -7,6 +7,7 @@
 -- and paints what it returns.
 --   MixPanelMake.piece(name, entry, deps) -> Piece   deps: scope (a jog's), shown() (the panel shows), warn(reason) (once)
 --   MixPanelMake.radii() -> MixPanelPieces.Radii     the corner radii MixPanelPieces.corner reads (Kit.Display's, scale 1)
+--   MixPanelMake.align(label, entry)                 a text row's alignment for its entry, set again on each layout
 --   MixPanelMake.Child                               the named parts a control piece keeps (Dial, Rail, Handle)
 -- Types: Piece, Deps. ModuleScript at ReplicatedStorage.DalbitPlayer.MixPanelMake. Mirror of
 -- studio/player/client/MixPanelMake.luau.
@@ -49,6 +50,7 @@ export type Piece = {
 	centre: Frame?, -- a fader's centre mark
 	click: Frame?, -- a knob's centre-click mark
 	pad: MixPanelPads.Pad?, -- a hot cue pad's words and clear line
+	tone: string?, -- a text row's tone when it was made (its size and role follow it)
 }
 export type Deps = { scope: Scope.Scope, shown: () -> boolean, warn: (string) -> () }
 
@@ -70,6 +72,11 @@ function MixPanelMake.radii(): MixPanelPieces.Radii
 end
 
 local radii = MixPanelMake.radii
+
+-- a text row's alignment for its entry (the same row is right-aligned on one mode's board and left on another's)
+function MixPanelMake.align(label: TextLabel, entry: MixPanelLayout.Entry)
+	label.TextXAlignment = ALIGN[entry.align or Align.Left]
+end
 
 local function makeKnob(entry: MixPanelLayout.Entry): Piece
 	local frame = Instance.new("Frame")
@@ -226,7 +233,7 @@ function MixPanelMake.piece(name: string, entry: MixPanelLayout.Entry, deps: Dep
 		label.TextXAlignment = ALIGN[entry.align or Align.Left]
 		label.TextTruncate = Enum.TextTruncate.AtEnd
 		label.ClipsDescendants = true
-		return { frame = label, label = label }
+		return { frame = label, label = label, tone = entry.tone }
 	end
 	local frame = Instance.new("Frame")
 	frame.BackgroundTransparency = CLEAR
