@@ -596,6 +596,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "seoul-site"
+version = "0.1.0"
+dependencies = [
+ "cache",
+ "datum",
+ "geom",
+ "graph",
+ "keepout",
+ "kit",
+ "luaupage",
+ "planar",
+ "poly",
+ "pyrandom",
+ "pysource",
+ "seoul-core",
+ "serde",
+]
+
+[[package]]
 name = "seoul-stadium"
 version = "0.1.0"
 dependencies = [

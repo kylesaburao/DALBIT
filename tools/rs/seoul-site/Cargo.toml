@@ -1,0 +1,32 @@
+[package]
+name = "seoul-site"
+version = "0.1.0"
+description = "The Seoul plan's Site as fingerprinted graph elements: keep-outs first, fills placed by construction, checks local."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Declared for the packages the skeleton starts: poly and planar for seoul_landscape_geom.py's ported geometry, pyrandom
+# for the groves' and ring trees' draws, kit for Kit.Detail and Kit.Display, datum for context_plan.py's values.
+cache = { path = "../cache" }
+datum = { path = "../datum" }
+geom = { path = "../geom", features = ["serde"] }
+graph = { path = "../graph" }
+keepout = { path = "../keepout" }
+kit = { path = "../kit" }
+luaupage = { path = "../luaupage" }
+planar = { path = "../planar" }
+poly = { path = "../poly" }
+pyrandom = { path = "../pyrandom" }
+seoul-core = { path = "../seoul-core" }
+serde.workspace = true
+
+[dev-dependencies]
+# The drift test reads the Python's text (pysource).
+pysource = { path = "../pysource" }
+
+[build-dependencies]
+cache = { path = "../cache" }
+
+[lints]
+workspace = true
