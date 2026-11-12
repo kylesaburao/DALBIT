@@ -8629,7 +8629,7 @@ Premium items Catalogue items with Sale.Robux, each its own developer product:
               pulse on the beat in ECLIPSE (read from the club rig's Beat
               attribute, only for parts inside ECLIPSE) and in the entrance hall
               (HallPulse's HallPulse attribute on the HallLights Folder under the
-              player's PlayerGui, for parts inside the hall lights' gate), the
+              LocalPlayer, for parts inside the hall lights' gate), the
               aurora scarf's colour drifts, the moon halo breathes; REDUCE MOTION
               holds them at rest. The three animations SKY STEP, FLOAT and FIREWORK CHEERS are
               built in studio/anim/out/premium (the user uploads them) and stay
