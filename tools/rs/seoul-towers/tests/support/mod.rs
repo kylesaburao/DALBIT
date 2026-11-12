@@ -22,6 +22,8 @@ use seoul_towers::spec::node::{rig_envelopes_id, stone_spec_id};
 use seoul_towers::towers::ALL;
 use serde_json::Value;
 
+/// The environment variable naming a rig dump to read instead of [`RIG_FIXTURE`] (Production's oracle's).
+pub const RIG_ENV: &str = "SEOUL_ORACLE_RIG_ENVELOPES";
 /// Production's committed dump of `seoul_production.rig_envelopes(ctx)` (its oracle's fixture).
 pub const RIG_FIXTURE: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -54,9 +56,10 @@ fn role(name: &str) -> RigRole {
     .unwrap_or_else(|| panic!("a rig role {name}"))
 }
 
-/// The rig's envelopes as the Python dumped them, in its order.
+/// The rig's envelopes as the Python dumped them, in its order ([`RIG_ENV`]'s dump, else [`RIG_FIXTURE`]).
 pub fn rig() -> Vec<RigEnvelope> {
-    let dump: Value = serde_json::from_str(&std::fs::read_to_string(RIG_FIXTURE).unwrap()).unwrap();
+    let path = std::env::var(RIG_ENV).unwrap_or_else(|_| RIG_FIXTURE.to_owned());
+    let dump: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     dump["rig_envelopes"]
         .as_array()
         .unwrap()

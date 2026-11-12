@@ -18,9 +18,9 @@ use crate::nodes::{code, form_id, params};
 use crate::spec::stone_spec_with;
 use crate::spec::values::SpecValues;
 
-/// The stone spec nodes' id prefix (`seoul.towers.stone_spec.<Tower>`).
-pub const STONE_SPEC_PREFIX: &str = "seoul.towers.stone_spec";
-/// The stone spec node's build function.
+/// The towers' section segment.
+pub const TOWERS: &str = "towers";
+/// The stone spec node's build function and kind segment (`seoul.towers.stone_spec.<Tower>`).
 pub const STONE_SPEC_KIND: &str = "stone_spec";
 /// A tower's values source prefix (`seoul.towers.stone_spec_values.<Tower>`).
 pub const VALUES_PREFIX: &str = "seoul.towers.stone_spec_values";
@@ -31,9 +31,9 @@ pub const RIG_ENVELOPES: &str = "rig_envelopes";
 /// A list node's key.
 pub const ALL: &str = "all";
 
-/// `seoul.towers.stone_spec.<Tower>`.
+/// `seoul.towers.stone_spec.<Tower>`, the design's section 5 pattern the Roof reads.
 pub fn stone_spec_id(key: TowerKey) -> Result<NodeId> {
-    Ok(NodeId::new(format!("{STONE_SPEC_PREFIX}.{}", key.key()))?)
+    Ok(ElementId::of(TOWERS, STONE_SPEC_KIND, key.key())?.node_id().clone())
 }
 
 /// `seoul.towers.stone_spec_values.<Tower>`.
@@ -70,4 +70,22 @@ pub fn stone_spec_node(key: TowerKey) -> Result<Node> {
             Ok(encode(&spec)?)
         },
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_ids_are_the_design_patterns() {
+        // The design's section 5 node ids, as seoul-roof's `names::ids` spells them.
+        assert_eq!(
+            stone_spec_id(TowerKey::SkyGate).unwrap().as_str(),
+            "seoul.towers.stone_spec.SkyGate"
+        );
+        assert_eq!(
+            rig_envelopes_id().unwrap().as_str(),
+            "seoul.production.rig_envelopes.all"
+        );
+    }
 }
