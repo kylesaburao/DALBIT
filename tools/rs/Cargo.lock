@@ -509,6 +509,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "seoul-below"
+version = "0.1.0"
+dependencies = [
+ "geom",
+ "kit",
+ "luaupage",
+ "seoul-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "seoul-core"
 version = "0.1.0"
 dependencies = [
