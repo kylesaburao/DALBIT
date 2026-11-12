@@ -207,3 +207,4 @@
 {"id":"g2:253","writer":"g2","seq":253,"t":"2026-11-12T06:12:12.034Z","task":"g2:discinset","kind":"done","result":"pass","sha":"aadafbab9"}
 {"id":"g2:254","writer":"g2","seq":254,"t":"2026-11-12T06:20:09.090Z","task":"g2:discinset","kind":"done","result":"pass","sha":"fa35e45e4"}
 {"id":"g2:255","writer":"g2","seq":255,"t":"2026-11-12T06:22:19.052Z","task":"g2:discinset","kind":"done","result":"pass","sha":"b6b00014b"}
+{"id":"g2:256","writer":"g2","seq":256,"t":"2026-11-12T06:36:35.710Z","task":"g2:moonfix","kind":"start","owner":"g2","title":"MOON panel fix round (item 188, overlap gate, GOALS, STATS)","cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/moonfix","branch":"g2-moonfix","host_pid":60695}
