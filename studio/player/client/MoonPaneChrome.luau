@@ -18,7 +18,7 @@
 --   MoonPaneChrome.cellSize(count, gap, height) -> UDim2   one of `count` equal cells `gap` apart (MoonPaneCompact.cell)
 --   MoonPaneChrome.actionRow(look, draw, parent, parts, rowW, chip) -> Frame   the compact item's action row (a cells
 --       row's parts, MoonPaneRules.Row): MoonPaneCompact.cellCount equal cells across rowW px, RowGap apart, each part in
---       its own: buttons alone fill their cell (shared equally); words (a label at the left, cut short at its end, or a
+--       its own: buttons alone fill their cell (shared equally, by Scale); words (a label at the left, cut short at its end, or a
 --       status at the right, TAG) beside its buttons at the right, each MoonPaneCompact.part's width. chip(holder, b, i,
 --       width) draws a button (the pane's, which presses it) and returns it; the row is its tallest cell's height
 --   MoonPaneChrome.mini(look, draw, parent, item, priceWords?, list, back?) -> (Frame, GuiObject?)   GIFT TO's mini item
@@ -213,9 +213,19 @@ local function actionPart(
 	holder.AutomaticSize = Enum.AutomaticSize.X
 	across(look, holder, D.RowGap).HorizontalAlignment = Enum.HorizontalAlignment.Right
 	holder.Parent = cell
+	local alone = part.label == nil and part.status == nil
 	local each = (buttonW - (#part.buttons - 1) * D.RowGap) / math.max(1, #part.buttons)
 	for i, b in part.buttons do
-		h = math.max(h, chip(holder, b, i, each).Size.Y.Offset)
+		local made = chip(holder, b, i, each)
+		h = math.max(h, made.Size.Y.Offset)
+		if alone then
+			-- buttons alone take equal shares of the cell by Scale, so they follow the cell's width as it is laid out
+			made.Size = MoonPaneChrome.cellSize(#part.buttons, D.RowGap, made.Size.Y.Offset)
+		end
+	end
+	if alone then
+		holder.AutomaticSize = Enum.AutomaticSize.None
+		holder.Size = UDim2.fromScale(1, 1)
 	end
 	local words = if part.label ~= nil then part.label else part.status
 	if words ~= nil and wordsW > 0 then
