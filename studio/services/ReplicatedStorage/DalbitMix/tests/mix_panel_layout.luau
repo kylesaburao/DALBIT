@@ -357,6 +357,24 @@ test(
 	end
 )
 
+-- BC-DJ-14: the tempo fader's end words, -8 over its rail and +8 under it (Labels), where no fine buttons stack in its column
+test("tempo: the range's words at the tempo fader's ends, inside its column, top -range and foot +range", function()
+	local range = math.round(MixConfig.Tempo.Range * 100)
+	for _, r in
+		{ layout(1280, 720, InputKind.Mouse), layout(1024, 768, InputKind.Touch), layout(667, 375, InputKind.Touch) }
+	do
+		local id = Deck.A
+		local fader = r.elements[MixPanelNames.deck(id, DeckPart.TempoFader)].rect
+		local top = r.elements[MixPanelNames.deck(id, DeckPart.TempoTop)]
+		local foot = r.elements[MixPanelNames.deck(id, DeckPart.TempoFoot)]
+		expect(top ~= nil and foot ~= nil, `{r.mode}: no tempo range words`)
+		expect(top.text == `-{range}` and foot.text == `+{range}`, `{r.mode}: the words are {top.text} and {foot.text}`)
+		expect(top.tone == Tone.Label and foot.tone == Tone.Label, `{r.mode}: the range words are not Labels`)
+		expect(top.rect.y + top.rect.h <= fader.y + EPS, `{r.mode}: -{range} is not over the rail`)
+		expect(foot.rect.y >= fader.y + fader.h - EPS, `{r.mode}: +{range} is not under the rail`)
+	end
+end)
+
 test("overlap: no two elements overlap, containers aside, at every size and tab", function()
 	eachState(false, function(case, result)
 		local names = result.order
@@ -995,6 +1013,42 @@ test("knob: the label is never under the dial; HEADPHONE LEVEL's sits beside it,
 		end
 	end)
 end)
+
+-- BC-DJ-14 and 16: each fader's handle and centre mark by mode (the Main, Tablet and Phone boards)
+test(
+	"handles: 16 px caps on the full panel, 20 on the tabs; the crossfader 22 wide, a 44 px square on the tabs",
+	function()
+		local look, unit = MixPanelClientConfig.Look, DISPLAY.Unit
+		local tempo, channel =
+			MixPanelNames.deck(Deck.A, DeckPart.TempoFader), MixPanelNames.channel(Deck.B, ChannelPart.Fader)
+		for _, name in { tempo, channel } do
+			local fullAlong, fullR = MixPanelPieces.handleLook(name, Mode.Full, unit)
+			local tabsAlong = MixPanelPieces.handleLook(name, Mode.Tabs, unit)
+			expect(
+				fullAlong == look.HandleUnits * unit and fullR == look.HandleRadiusUnits * unit,
+				`{name}: full handle`
+			)
+			expect(
+				tabsAlong == look.HandleTabsUnits * unit and tabsAlong > fullAlong,
+				`{name}: the tabs' handle is not taller`
+			)
+		end
+		local crossFull, crossR = MixPanelPieces.handleLook(Element.Crossfader, Mode.Full, unit)
+		expect(
+			crossFull == look.CrossHandleFull and crossR == look.HandleRadiusUnits * unit,
+			"the full crossfader handle"
+		)
+		local crossTabs, tabsR = MixPanelPieces.handleLook(Element.Crossfader, Mode.Tabs, unit)
+		expect(
+			crossTabs == MixConfig.Input.TouchTarget and tabsR == look.CrossHandleTabsRadius,
+			"the tabs' square handle"
+		)
+		expect(MixPanelPieces.centreMark(tempo, Mode.Tabs) == look.TempoMarkLength, "a tempo fader has no centre mark")
+		expect(MixPanelPieces.centreMark(Element.Crossfader, Mode.Full) == look.CrossMarkLength, "no crossfader mark")
+		expect(MixPanelPieces.centreMark(Element.Crossfader, Mode.Tabs) == nil, "the tabs' crossfader has a mark")
+		expect(MixPanelPieces.centreMark(channel, Mode.Full) == nil, "a channel fader has a centre mark")
+	end
+)
 
 test(
 	"fader: the handle is centred at 0.5, at the ends at 0 and 1, from its computed size; defaults are the config's",

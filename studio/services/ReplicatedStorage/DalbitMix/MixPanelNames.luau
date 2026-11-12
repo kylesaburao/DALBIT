@@ -23,6 +23,10 @@ local SEPARATOR = "."
 local DECK_PREFIX = "Deck"
 local CHANNEL_PREFIX = "Channel"
 local PAD_PREFIX = "Pad"
+local PERCENT = 100
+-- the tempo fader's end words: the range in whole percent, signed (the boards' -8 and +8)
+local RANGE_WORDS = table.freeze({ Top = "%d", Foot = "%+d" })
+local TEMPO_REACH = math.round(MixConfig.Tempo.Range * PERCENT)
 
 export type Links = { Up: string?, Down: string?, Left: string?, Right: string? }
 export type Graph = { [string]: Links }
@@ -78,6 +82,8 @@ local DeckPart = table.freeze({
 	Loop4 = "Loop4",
 	Loop8 = "Loop8",
 	TempoFader = "TempoFader",
+	TempoTop = "TempoTop", -- the tempo fader's top word: -Tempo.Range in percent
+	TempoFoot = "TempoFoot", -- its foot word: +Tempo.Range in percent
 	TempoFineDown = "TempoFineDown",
 	TempoFineUp = "TempoFineUp",
 })
@@ -168,6 +174,8 @@ local Text: { [string]: string } = table.freeze({
 	[DeckPart.BpmLabel] = "BPM",
 	[DeckPart.Bpm] = "188.8", -- a BPM to one decimal (MixPanelClientConfig.Format.Bpm)
 	[DeckPart.TempoLabel] = "TEMPO",
+	[DeckPart.TempoTop] = string.format(RANGE_WORDS.Top, -TEMPO_REACH),
+	[DeckPart.TempoFoot] = string.format(RANGE_WORDS.Foot, TEMPO_REACH),
 	[DeckPart.Tempo] = "+8.8%", -- a signed tempo to one decimal (Format.Tempo), within MixConfig.Tempo.Range
 	[DeckPart.Time] = "1:58 / -0:16",
 	[DeckPart.Load] = "LOAD",

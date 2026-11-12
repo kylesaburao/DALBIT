@@ -68,6 +68,7 @@ local SIZE_SUFFIX = "TextSize" -- Kit.Display's <size>TextSize, the way HudText 
 local PIECE_CHILD = table.freeze({ Dial = "Dial", Rail = "Rail", Handle = "Handle" }) -- the named parts a control piece keeps
 local CLEAR = 1
 local HALF = 0.5
+local HANDLE_LAYER = 2 -- a fader's handle over its rail and centre mark
 
 export type Tracks = { [string]: ShowTypes.TrackAnalysis }
 export type Extras = {
@@ -138,9 +139,9 @@ local function glass(frame: GuiObject)
 	frame.BorderSizePixel = 0
 end
 
--- A fader handle's corners at scale 1: a cap (the Main board), not a pill.
-local function handleRadius(): number
-	return MixPanelClientConfig.Look.HandleRadiusUnits * HudLook.number(Name.Unit)
+-- A fader handle's length along its travel and its corners at scale 1 in a mode: a cap (the boards), not a pill.
+local function handleLook(name: string, mode: string): (number, number)
+	return MixPanelPieces.handleLook(name, mode, HudLook.number(Name.Unit))
 end
 
 -- The corner radii MixPanelPieces.corner reads (Kit.Display's, at scale 1).
@@ -163,6 +164,7 @@ type Piece = {
 	corner: UICorner?, -- a plate's or handle's corners, sized again on each layout as the scale changes
 	jog: MixPanelJog.Jog?,
 	focus: MixPanelFocus.Outline?, -- the focus outline, made the first time the piece takes the focus
+	centre: Frame?, -- a fader's centre mark
 	pad: MixPanelPads.Pad?, -- a hot cue pad's words and clear line
 }
 type PadInfo = { index: number, cue: number?, playing: boolean }
@@ -332,11 +334,21 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		rail.Parent = frame
 		local handle = Instance.new("Frame")
 		glass(handle)
-		local corner = HudLook.corner(handle, handleRadius())
+		local corner = HudLook.corner(handle)
 		HudText.ring(handle, ringRole.Lit)
 		handle.Name = PIECE_CHILD.Handle
 		handle.Parent = frame
-		return { frame = frame, handle = handle, rail = rail, corner = corner }
+		handle.ZIndex = HANDLE_LAYER
+		-- the centre mark across the rail (MixPanelPieces.centreMark), under the handle
+		local centre = Instance.new("Frame")
+		centre.BackgroundColor3 = HudLook.color(Name.Led)
+		centre.BackgroundTransparency = HudLook.number(Name.RingTransparency)
+		centre.BorderSizePixel = 0
+		centre.AnchorPoint = Vector2.new(HALF, HALF)
+		centre.Position = UDim2.fromScale(HALF, HALF)
+		centre.Visible = false
+		centre.Parent = frame
+		return { frame = frame, handle = handle, rail = rail, corner = corner, centre = centre }
 	end
 
 	local function makeMeter(entry: MixPanelLayout.Entry): Piece
@@ -482,10 +494,31 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		HudText.scale(label, scale)
 	end
 
-	local function arrangeFader(piece: Piece, r: MixPanelLayout.Rect)
+	local function arrangeFader(name: string, piece: Piece, r: MixPanelLayout.Rect)
 		rect(piece.rail :: Frame, MixPanelPieces.rail({ w = r.w, h = r.h }, HudLook.number(Name.RailHeight) * scale))
+		local _, radius = handleLook(name, mode)
 		if piece.corner ~= nil then
-			piece.corner.CornerRadius = UDim.new(0, handleRadius() * scale)
+			piece.corner.CornerRadius = UDim.new(0, radius * scale)
+		end
+		local centre, length = piece.centre, MixPanelPieces.centreMark(name, mode)
+		if centre ~= nil then
+			centre.Visible = length ~= nil
+			if length ~= nil then
+				local thick = HudLook.number(Name.RingWidth) * scale
+				centre.Size = if r.w > r.h
+					then UDim2.fromOffset(thick, length * scale)
+					else UDim2.fromOffset(length * scale, thick)
+			end
+		end
+	end
+
+	-- a tempo fader's centre mark lit while its readout reads 0.0% (MixPanelInk.tempoCentred), at the resting ring's
+	-- strength otherwise
+	local function setCentred(name: string, centred: boolean)
+		local piece = pieces[name]
+		if piece ~= nil and piece.centre ~= nil then
+			piece.centre.BackgroundTransparency =
+				HudLook.number(if centred then Name.RingLitTransparency else Name.RingTransparency)
 		end
 	end
 
@@ -520,7 +553,8 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			dial.Rotation = 0
 		elseif entry.kind == Kind.Fader and piece.handle ~= nil then
 			-- from the handle's computed thickness, not its AbsoluteSize (0 until the GUI has laid it out)
-			local thickness = MixPanelClientConfig.Look.HandleUnits * HudLook.number(Name.Unit) * scale
+			local along = handleLook(name, mode)
+			local thickness = along * scale
 			rect(piece.handle :: Frame, MixPanelPieces.handle({ w = entry.rect.w, h = entry.rect.h }, v, thickness))
 		end
 	end
@@ -553,7 +587,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			if entry.kind == Kind.Knob then
 				arrangeKnob(piece, entry.rect)
 			elseif entry.kind == Kind.Fader then
-				arrangeFader(piece, entry.rect)
+				arrangeFader(name, piece, entry.rect)
 			elseif entry.kind == Kind.Meter then
 				arrangeMeter(piece, entry.rect, entry)
 			elseif piece.jog ~= nil then
@@ -742,6 +776,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 					setPublished(MixPanelNames.channel(id, part), v, now, extras)
 				end
 			end
+			setCentred(MixPanelNames.deck(id, DeckPart.TempoFader), MixPanelInk.tempoCentred(state.decks[id].tempo))
 			setPublished(
 				MixPanelNames.deck(id, DeckPart.TempoFader),
 				MixPanelInputRules.faderFromTempo(state.decks[id].tempo),

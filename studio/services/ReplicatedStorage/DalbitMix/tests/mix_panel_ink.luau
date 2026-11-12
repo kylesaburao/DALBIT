@@ -100,6 +100,11 @@ test("air: ON AIR lit, IN MIX and the rest at rest, nothing without a word", fun
 	expect(MixPanelInk.air("", false).ring == nil, "an empty tag draws a ring")
 end)
 
+test("tempo mark: the centre mark is lit while the readout reads 0.0%, not past it", function()
+	expect(MixPanelInk.tempoCentred(0) and MixPanelInk.tempoCentred(0.0004), "0.0% does not light the mark")
+	expect(not MixPanelInk.tempoCentred(0.0005) and not MixPanelInk.tempoCentred(-0.016), "+0.1% lights the mark")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("mix_panel_ink: " .. table.concat(failed, "; "))

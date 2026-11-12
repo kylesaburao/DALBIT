@@ -16,6 +16,11 @@
 --   rail(size, thickness) -> Rect      a fader's rail: centred across its rect, its full length
 --   handle(size, value, thickness) -> Rect  a fader's handle at value 0..1 (horizontal when wider than tall: 0 at the left;
 --                                     vertical: 0 at the bottom), from its computed thickness, never a measured size
+--   handleLook(name, mode, unit) -> (along, radius)  a fader handle's length along its travel and its corners, px at scale
+--                                     1: Look.HandleUnits (the full panel) or HandleTabsUnits (the tabs) of unit; the
+--                                     crossfader Look.CrossHandleFull, or on the tabs a MixConfig.Input.TouchTarget square
+--   centreMark(name, mode) -> number?  a fader's centre mark length across it: a tempo fader's TempoMarkLength, the full
+--                                     panel's crossfader's CrossMarkLength, else nil
 --   defaultValue(name) -> number       a knob or fader's value before the state gives one (MixConfig.Defaults)
 -- Rects are relative to the element's own top left, in screen px. ModuleScript at ReplicatedStorage.DalbitMix.MixPanelPieces.
 -- Tested by tests/mix_panel_layout.luau.
@@ -26,7 +31,8 @@ local MixPanelInputRules = require("./MixPanelInputRules")
 local MixPanelNames = require("./MixPanelNames")
 
 local Element, DeckPart, ChannelPart = MixPanelNames.Element, MixPanelNames.DeckPart, MixPanelNames.ChannelPart
-local Kind = MixPanelNames.Kind
+local Kind, Mode = MixPanelNames.Kind, MixPanelNames.Mode
+local Look = MixPanelClientConfig.Look
 local Deck = MixNames.Deck
 local Defaults = MixConfig.Defaults
 local EPS = 1e-6
@@ -42,7 +48,8 @@ local Surface = table.freeze({ Panel = "Panel", Solid = "Solid", Well = "Well", 
 -- Element names by what they are, made once from the deck ids.
 local lanes: { [string]: boolean } = { [Element.PhaseMeter] = true }
 local lists: { [string]: boolean } = { [Element.GuestPicker] = true }
-local padShaped: { [string]: boolean } = {} -- the hot cue pads, LOOP 4 and LOOP 8: Look.PadRadius corners
+local padShaped: { [string]: boolean } = {}
+local tempoFaders: { [string]: boolean } = {} -- the hot cue pads, LOOP 4 and LOOP 8: Look.PadRadius corners
 local defaults: { [string]: number } = { [Element.Crossfader] = Defaults.Crossfader }
 for _, id in Deck.Ids do
 	lanes[MixPanelNames.deck(id, DeckPart.Waveform)] = true
@@ -52,10 +59,12 @@ for _, id in Deck.Ids do
 	for _, part in MixPanelNames.PadParts do
 		padShaped[MixPanelNames.deck(id, part)] = true
 	end
+	tempoFaders[MixPanelNames.deck(id, DeckPart.TempoFader)] = true
 	padShaped[MixPanelNames.deck(id, DeckPart.Loop4)] = true
 	padShaped[MixPanelNames.deck(id, DeckPart.Loop8)] = true
 end
 table.freeze(padShaped)
+table.freeze(tempoFaders)
 table.freeze(lanes)
 table.freeze(lists)
 table.freeze(defaults)
@@ -126,6 +135,28 @@ local function handle(size: Size, value: number, thickness: number): Rect
 	return { x = 0, y = (1 - v) * (size.h - t), w = size.w, h = t }
 end
 
+-- A fader's handle along its travel and its corners, px at scale 1 (unit: Kit.Display.Unit).
+local function handleLook(name: string, mode: string, unit: number): (number, number)
+	if name == Element.Crossfader then
+		if mode == Mode.Tabs then
+			return MixConfig.Input.TouchTarget, Look.CrossHandleTabsRadius
+		end
+		return Look.CrossHandleFull, Look.HandleRadiusUnits * unit
+	end
+	local units = if mode == Mode.Tabs then Look.HandleTabsUnits else Look.HandleUnits
+	return units * unit, Look.HandleRadiusUnits * unit
+end
+
+-- A fader's centre mark across it, px at scale 1, or nil for none.
+local function centreMark(name: string, mode: string): number?
+	if tempoFaders[name] == true then
+		return Look.TempoMarkLength
+	elseif name == Element.Crossfader and mode == Mode.Full then
+		return Look.CrossMarkLength
+	end
+	return nil
+end
+
 local function defaultValue(name: string): number
 	local v = defaults[name]
 	if v ~= nil then
@@ -142,4 +173,6 @@ return table.freeze({
 	rail = rail,
 	handle = handle,
 	defaultValue = defaultValue,
+	handleLook = handleLook,
+	centreMark = centreMark,
 })

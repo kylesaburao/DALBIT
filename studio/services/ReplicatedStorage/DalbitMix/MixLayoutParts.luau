@@ -12,7 +12,7 @@
 --   addLaneStack(ctx, x, y, w, laneH, phase) -> height   lanes A and B, tagged, with the phase meter between them or not
 --   addStrip(ctx, id, x, y, h) (deck B's mirrored, the faders facing the crossfader); stripWidth(m), stripMinHeight(m)
 --   addHeadphoneLevel(ctx, x, y, w), headphoneLevelWidth(m); addCrossfader(ctx, x, y, w)
---   addTempoColumn(ctx, id, x, y, h); addTransport(ctx, id, layout, x, y, cell, byColumn)
+--   addTempoColumn(ctx, id, x, y, h); addTempoFader(ctx, id, x, y, h) (the fader and its range's words); addTransport(ctx, id, layout, x, y, cell, byColumn)
 --   addHotPads(ctx, id, x, y, padW, columns); addJog(ctx, id, x, y, size)
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutParts. Tested through tests/mix_panel_layout.luau.
 local MixLayoutCtx = require("./MixLayoutCtx")
@@ -275,24 +275,32 @@ local function addCrossfader(ctx: Ctx, x: number, y: number, w: number)
 	put(ctx, Element.Crossfader, Kind.Fader, x, y, w, ctx.m.rowH)
 end
 
--- The tempo fader, with the fine buttons stacked above and below it when they are shown (touch).
+-- A tempo fader in its column from y, h tall: the range's words (Labels, centred) over and under its rail.
+local function addTempoFader(ctx: Ctx, id: string, x: number, y: number, h: number)
+	local m = ctx.m
+	local row = m.textRowH
+	for _, at in { { part = DeckPart.TempoTop, y = y }, { part = DeckPart.TempoFoot, y = y + h - row } } do
+		put(ctx, deckName(id, at.part), Kind.Text, x, at.y, m.knob, row, {
+			text = Text[at.part],
+			tone = Tone.Label,
+			align = Align.Center,
+		})
+	end
+	put(ctx, deckName(id, DeckPart.TempoFader), Kind.Fader, x, y + row, m.knob, h - 2 * row)
+end
+
+-- The tempo fader with its range's words; with the fine buttons stacked above and below it instead (touch).
 local function addTempoColumn(ctx: Ctx, id: string, x: number, y: number, h: number)
 	local m = ctx.m
-	local trackY, trackH = y, h
-	if m.fine then
-		put(ctx, deckName(id, DeckPart.TempoFineDown), Kind.Button, x, y, m.knob, m.knob, { text = Text.FineDownShort })
-		put(
-			ctx,
-			deckName(id, DeckPart.TempoFineUp),
-			Kind.Button,
-			x,
-			y + h - m.knob,
-			m.knob,
-			m.knob,
-			{ text = Text.FineUpShort }
-		)
-		trackY, trackH = y + m.knob + m.gap, h - 2 * (m.knob + m.gap)
+	if not m.fine then
+		addTempoFader(ctx, id, x, y, h)
+		return
 	end
+	put(ctx, deckName(id, DeckPart.TempoFineDown), Kind.Button, x, y, m.knob, m.knob, { text = Text.FineDownShort })
+	put(ctx, deckName(id, DeckPart.TempoFineUp), Kind.Button, x, y + h - m.knob, m.knob, m.knob, {
+		text = Text.FineUpShort,
+	})
+	local trackY, trackH = y + m.knob + m.gap, h - 2 * (m.knob + m.gap)
 	put(ctx, deckName(id, DeckPart.TempoFader), Kind.Fader, x, trackY, m.knob, trackH)
 end
 
@@ -360,6 +368,7 @@ return table.freeze({
 	headphoneLevelWidth = headphoneLevelWidth,
 	addCrossfader = addCrossfader,
 	addTempoColumn = addTempoColumn,
+	addTempoFader = addTempoFader,
 	addTransport = addTransport,
 	addHotPads = addHotPads,
 	addJog = addJog,

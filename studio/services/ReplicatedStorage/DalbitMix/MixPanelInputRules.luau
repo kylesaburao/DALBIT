@@ -4,7 +4,7 @@
 -- Every rate is MixConfig's (Input.KnobPixels, Keys, Press.LocalHoldSeconds, Rate.ControlHz, HotCue.ClearHoldSeconds).
 --   knobDrag(start, dy, fine)                        a knob's value after a drag of dy px down the screen (up turns it up)
 --   faderPointer(start, startPos, pos, from, length, flip, fine)  a fader's value: at the pointer, or a quarter-rate drag when fine
---   tempoFromFader(v, fine), faderFromTempo(t)       the tempo fader (top is faster) and the tempo fraction, on the step grid
+--   tempoFromFader(v, fine), faderFromTempo(t)       the tempo fader (its top is -Tempo.Range, as a CDJ's) and the tempo fraction, on the step grid
 --   crossfaderHeld(start, dir, held, fine)           the crossfader after a key held for `held` s (a tap is TapTravel)
 --   stickStep(value, axis, dt, fine)                 a control moved by a stick for dt s (dead zone, full travel in StickSeconds)
 --   doubleClick(last, key, now) -> (hit, next)       whether this press on `key` resets it, and the state to keep
@@ -121,14 +121,14 @@ end
 
 function MixPanelInputRules.tempoFromFader(v: number, fine: boolean): number
 	local range = MixConfig.Tempo.Range
-	local raw = (clamp01(v) - MixConfig.Defaults.Knob) * 2 * range
+	local raw = (MixConfig.Defaults.Knob - clamp01(v)) * 2 * range -- the top is -range, as on the boards and a CDJ
 	local step = if fine then MixConfig.Tempo.FineStep else MixConfig.Tempo.Step
 	return math.clamp(onGrid(raw, step), -range, range)
 end
 
 function MixPanelInputRules.faderFromTempo(t: number): number
 	local range = MixConfig.Tempo.Range
-	return clamp01(MixConfig.Defaults.Knob + t / (2 * range))
+	return clamp01(MixConfig.Defaults.Knob - t / (2 * range))
 end
 
 function MixPanelInputRules.crossfaderHeld(start: number, dir: number, held: number, fine: boolean): number
