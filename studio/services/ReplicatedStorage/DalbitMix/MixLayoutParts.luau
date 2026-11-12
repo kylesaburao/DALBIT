@@ -5,7 +5,10 @@
 -- each at scale 1 into a MixLayoutCtx context. Pure numbers, no Roblox API; requires MixLayoutCtx, MixNames,
 -- MixPanelConfig and MixPanelNames.
 --   addHype(ctx, right, y, band) / addMore(ctx, right, y, band) -> width     the chip right-aligned at right, centred in band
---   addAir(ctx, id, right, y, band, parent) -> width     addTrackAndNotice(ctx, id, rect, parent)
+--   addAir(ctx, id, right, y, band, parent) -> width     addTrackAndNotice(ctx, id, rect, parent, tone?, noticeRight)
+--   addReading(ctx, names, keys, x, y, band, parent) -> right   a label (Secondary) and its value (ChipTextSize)
+--   addDeckReadings(ctx, id, x, y, band, parent) -> right, deckReadingsWidth(m)   a deck's BPM and TEMPO readings
+--   addPhaseReadout(ctx, right, y, band) -> width        the phase readout, a Value right-aligned to right
 --   addStrip(ctx, id, x, y, h) (deck B's mirrored, the faders facing the crossfader); stripWidth(m), stripMinHeight(m)
 --   addHeadphoneLevel(ctx, x, y, w), headphoneLevelWidth(m); addCrossfader(ctx, x, y, w)
 --   addTempoColumn(ctx, id, x, y, h); addTransport(ctx, id, layout, x, y, cell, byColumn)
@@ -17,7 +20,7 @@ local MixPanelConfig = require("./MixPanelConfig")
 local MixPanelNames = require("./MixPanelNames")
 
 local Element, DeckPart, ChannelPart = MixPanelNames.Element, MixPanelNames.DeckPart, MixPanelNames.ChannelPart
-local Kind, Text = MixPanelNames.Kind, MixPanelNames.Text
+local Kind, Text, Tone, Align = MixPanelNames.Kind, MixPanelNames.Text, MixPanelNames.Tone, MixPanelNames.Align
 local Deck = MixNames.Deck
 local put, putWord, textWidth, chipWidth =
 	MixLayoutCtx.put, MixLayoutCtx.putWord, MixLayoutCtx.textWidth, MixLayoutCtx.chipWidth
@@ -58,6 +61,70 @@ local function addMore(ctx: Ctx, x: number, y: number, band: number): number
 	return w
 end
 
+-- A reading: its label (Secondary) then its value (ChipTextSize), RowGap apart, each a word centred in the band from y.
+-- keys are the Text keys of the two words, names the element names; returns the value's right edge.
+local function addReading(
+	ctx: Ctx,
+	names: { label: string, value: string },
+	keys: { label: string, value: string },
+	x: number,
+	y: number,
+	band: number,
+	parent: string?
+): number
+	local m = ctx.m
+	local labelW = textWidth(m, Text[keys.label])
+	putWord(ctx, names.label, x, y, band, labelW, { parent = parent, text = Text[keys.label], tone = Tone.Label })
+	local valueX = x + labelW + m.gap
+	local valueW = textWidth(m, Text[keys.value], m.valueSize)
+	putWord(ctx, names.value, valueX, y, band, valueW, { parent = parent, text = Text[keys.value], tone = Tone.Value })
+	return valueX + valueW
+end
+
+-- A deck's BPM and TEMPO readings from x, a section gap between them; returns the right edge.
+local function addDeckReadings(ctx: Ctx, id: string, x: number, y: number, band: number, parent: string?): number
+	local right = addReading(
+		ctx,
+		{ label = deckName(id, DeckPart.BpmLabel), value = deckName(id, DeckPart.Bpm) },
+		{ label = DeckPart.BpmLabel, value = DeckPart.Bpm },
+		x,
+		y,
+		band,
+		parent
+	)
+	return addReading(
+		ctx,
+		{ label = deckName(id, DeckPart.TempoLabel), value = deckName(id, DeckPart.Tempo) },
+		{ label = DeckPart.TempoLabel, value = DeckPart.Tempo },
+		right + ctx.m.section,
+		y,
+		band,
+		parent
+	)
+end
+
+-- The width addDeckReadings takes.
+local function deckReadingsWidth(m: Metrics): number
+	return textWidth(m, Text[DeckPart.BpmLabel])
+		+ textWidth(m, Text[DeckPart.Bpm], m.valueSize)
+		+ textWidth(m, Text[DeckPart.TempoLabel])
+		+ textWidth(m, Text[DeckPart.Tempo], m.valueSize)
+		+ 2 * m.gap
+		+ m.section
+end
+
+-- The phase readout right-aligned to right, a Value centred in the band from y; returns its width.
+local function addPhaseReadout(ctx: Ctx, right: number, y: number, band: number): number
+	local m = ctx.m
+	local w = textWidth(m, Text[Element.PhaseReadout], m.valueSize)
+	putWord(ctx, Element.PhaseReadout, right - w, y, band, w, {
+		text = Text[Element.PhaseReadout],
+		tone = Tone.Value,
+		align = Align.Right,
+	})
+	return w
+end
+
 -- The deck's air tag at the right of its name row; returns its width.
 local function addAir(ctx: Ctx, id: string, right: number, y: number, band: number, parent: string?): number
 	local m = ctx.m
@@ -69,12 +136,13 @@ local function addAir(ctx: Ctx, id: string, right: number, y: number, band: numb
 	return airW
 end
 
--- The track title's row, and the notice (LOAD AGAIN TO REPLACE, LOAD FAILED) that takes its place for a moment.
-local function addTrackAndNotice(ctx: Ctx, id: string, rect: Rect, parent: string?)
+-- The track title's row (tone: a Value on the tabs), and the notice (LOAD AGAIN TO REPLACE, LOAD FAILED) that takes the
+-- title's and the air tag's place for a moment (the States board), from the title's left to noticeRight.
+local function addTrackAndNotice(ctx: Ctx, id: string, rect: Rect, parent: string?, tone: string?, noticeRight: number)
 	local m = ctx.m
 	local y = rect.y + (m.textRowH - rect.h) / 2
-	put(ctx, deckName(id, DeckPart.TrackRow), Kind.Text, rect.x, y, rect.w, rect.h, { parent = parent })
-	put(ctx, deckName(id, DeckPart.Notice), Kind.Overlay, rect.x, y, rect.w, rect.h, {
+	put(ctx, deckName(id, DeckPart.TrackRow), Kind.Text, rect.x, y, rect.w, rect.h, { parent = parent, tone = tone })
+	put(ctx, deckName(id, DeckPart.Notice), Kind.Overlay, rect.x, y, noticeRight - rect.x, rect.h, {
 		parent = parent,
 		text = Text[DeckPart.Notice],
 	})
@@ -241,6 +309,10 @@ return table.freeze({
 	addHype = addHype,
 	addMore = addMore,
 	addAir = addAir,
+	addReading = addReading,
+	addDeckReadings = addDeckReadings,
+	deckReadingsWidth = deckReadingsWidth,
+	addPhaseReadout = addPhaseReadout,
 	addTrackAndNotice = addTrackAndNotice,
 	addStrip = addStrip,
 	stripWidth = stripWidth,

@@ -11,7 +11,7 @@
 --     view.render(state, now, extras)  puts the decoded state and the flags on the frames: knob and fader values (the DJ's
 --                                 own held values first), hot cue pads lit, the PLAY and PHONES lit states, the deck name
 --                                 rows (BPM, TEMPO, time, track title, air tag), LOAD AGAIN TO REPLACE while the flag's time
---                                 is ahead, the SYNC flash, the rating word, each jog (MixPanelJog: its ring lit on air,
+--                                 is ahead, the SYNC flash, the header's SONG and TURN CAP (hidden without a cap), the rating word, each jog (MixPanelJog: its ring lit on air,
 --                                 MixPanelAir.onAir; unavailable on a deck another player holds). extras: Extras
 --     view.frames[name]           the GuiObject of an element; onCreate(name, frame, entry) is called once as each is made
 --     view.value(name)            the value shown on a knob or fader (0..1); before the state gives one, its default
@@ -46,6 +46,12 @@ local ShowTypes = require("../DalbitClub/Show/ShowTypes")
 
 local Element, DeckPart, ChannelPart = MixPanelNames.Element, MixPanelNames.DeckPart, MixPanelNames.ChannelPart
 local Kind, Role = MixPanelNames.Kind, MixPanelNames.Role
+local Tone, Align = MixPanelNames.Tone, MixPanelNames.Align
+local ALIGN: { [string]: Enum.TextXAlignment } = table.freeze({
+	[Align.Left] = Enum.TextXAlignment.Left,
+	[Align.Right] = Enum.TextXAlignment.Right,
+	[Align.Center] = Enum.TextXAlignment.Center,
+})
 local Surface = MixPanelPieces.Surface
 local Deck, Words = MixNames.Deck, MixNames.Words
 local Name = HudLook.Name
@@ -59,7 +65,9 @@ export type Tracks = { [string]: ShowTypes.TrackAnalysis }
 export type Extras = {
 	tracks: Tracks,
 	titles: { [string]: string }, -- a track key's title
-	title: string?, -- the panel's title row
+	title: string?, -- the panel's title (HALL DECKS)
+	song: string?, -- SONG's value (2 OF 3), nil while no turn runs
+	cap: string?, -- TURN CAP's value (9:19), nil while none is known: TURN CAP is then hidden
 	flags: { [string]: { loadAgainUntil: number, syncRefusedAt: number, nextDj: boolean } }, -- by deck id
 	rated: { [string]: string }, -- the rating word each deck shows now
 	phonesOn: { [string]: boolean },
@@ -97,15 +105,12 @@ function MixPanelView.display(): MixPanelLayout.Display
 		ChipPaddingX = HudLook.number(Name.ChipPaddingX),
 		TrackPadding = HudLook.number(Name.TrackPadding),
 		LabelTextSize = HudLook.number(HudText.Size.Label .. SIZE_SUFFIX),
+		ChipTextSize = HudLook.number(HudText.Size.Chip .. SIZE_SUFFIX),
 		TextAdvanceEstimate = HudLook.number(Name.TextAdvanceEstimate),
 		ReferenceHeight = HudLook.number(Name.ReferenceHeight),
 		MaxScale = HudLook.number(Name.MaxScale),
 		Led = HudLook.color(Name.Led),
 	}
-end
-
-local function leadWord(sample: string): string
-	return string.match(sample, "^%S+") or sample
 end
 
 local function clock(seconds: number): string
@@ -334,8 +339,12 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			return { frame = jog.frame, ring = jog.ring, jog = jog }
 		elseif k == Kind.Text then
 			-- one row: a long title is cut at its own field's end, never run into the next field
-			local label = HudText.new("TextLabel", nil, { text = entry.text, size = HudText.Size.Label })
-			label.TextXAlignment = Enum.TextXAlignment.Left
+			local label = HudText.new("TextLabel", nil, {
+				text = entry.text,
+				size = if entry.tone == Tone.Value then HudText.Size.Chip else HudText.Size.Label,
+				role = if entry.tone == Tone.Label then HudText.Role.Secondary else HudText.Role.Primary,
+			})
+			label.TextXAlignment = ALIGN[entry.align or Align.Left]
 			label.TextTruncate = Enum.TextTruncate.AtEnd
 			label.ClipsDescendants = true
 			return { frame = label, label = label }
@@ -558,13 +567,9 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			then MixPanelInputRules.readoutBpm(analysis.beats, deck.tempo, deck.nudge)
 			else nil
 		local fmt = MixPanelClientConfig.Format
-		local bpmWord = leadWord(MixPanelNames.Text[DeckPart.Bpm])
 		local bpmValue = if bpm ~= nil then string.format(fmt.Bpm, bpm) else MixPanelNames.Text.EmptyReadout
-		setText(MixPanelNames.deck(id, DeckPart.Bpm), `{bpmWord} {bpmValue}`)
-		setText(
-			MixPanelNames.deck(id, DeckPart.Tempo),
-			`{leadWord(MixPanelNames.Text[DeckPart.Tempo])} {string.format(fmt.Tempo, deck.tempo * 100)}`
-		)
+		setText(MixPanelNames.deck(id, DeckPart.Bpm), bpmValue)
+		setText(MixPanelNames.deck(id, DeckPart.Tempo), string.format(fmt.Tempo, deck.tempo * 100))
 		local duration = if analysis ~= nil then analysis.duration else nil
 		local pos = DeckMath.position(deck, now, duration)
 		local timeText = clock(pos)
@@ -635,6 +640,14 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		if extras.title ~= nil then
 			setText(Element.Title, extras.title)
 		end
+		local song = extras.song
+		setText(Element.Song, if song ~= nil then song else MixPanelNames.Text.EmptyReadout)
+		local cap = extras.cap
+		if cap ~= nil then
+			setText(Element.Cap, cap)
+		end
+		setVisible(Element.Cap, cap ~= nil)
+		setVisible(Element.CapLabel, cap ~= nil)
 	end
 
 	local function setValue(name: string, v: number)

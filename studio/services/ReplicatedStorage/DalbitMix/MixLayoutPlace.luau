@@ -61,6 +61,8 @@ local function place(ctx: Ctx, scale: number, ox: number, oy: number): { [string
 			text = entry.text,
 			textSize = if entry.textSize ~= nil then entry.textSize * scale else nil,
 			cells = entry.cells,
+			tone = entry.tone,
+			align = entry.align,
 		}
 	end
 	return out

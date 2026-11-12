@@ -9,6 +9,7 @@
 --   Names.displayTitle(name)   a library track's name without its trailing parenthesised library and artist credit
 --   Text        the longest words each element holds (upper case, no middle dot), what the layout sizes against
 --   TransportFull, TransportTabs   a deck's transport pads by column (full, six) or by row (tabs, five); KnobOrder the knobs' order
+--   Tone, Align a text's tier (Value or Label) and its alignment in its rect
 --   Role        what a button means to the house colours (Plain, Danger); the client maps a role to its token
 --   focusColumns / focusGraph   the D-pad grid (dj-workflow.md "The inputs"): deck A, channel A, the crossfader and the
 --               panel's own controls, channel B, deck B; a column is rows, a row is names left to right
@@ -29,6 +30,10 @@ export type Present = { [string]: boolean }
 local Element = table.freeze({
 	Panel = "Panel",
 	Title = "Title",
+	SongLabel = "SongLabel",
+	Song = "Song",
+	CapLabel = "CapLabel",
+	Cap = "Cap",
 	Tabs = "Tabs",
 	TabDeckA = "TabDeckA",
 	TabMixer = "TabMixer",
@@ -55,7 +60,9 @@ local DeckPart = table.freeze({
 	Air = "Air",
 	Notice = "Notice",
 	TrackList = "TrackList",
+	BpmLabel = "BpmLabel",
 	Bpm = "Bpm",
+	TempoLabel = "TempoLabel",
 	Tempo = "Tempo",
 	Time = "Time",
 	Jog = "Jog",
@@ -99,6 +106,12 @@ local Kind = table.freeze({
 	Region = "Region", -- a rect kept clear for another system (the hall chat window, the key hint row): never drawn
 })
 
+-- A text's tier (the boards): a Value at Kit.Display.ChipTextSize in Primary, a Label (the word naming a value or a control) at
+-- LabelTextSize in Secondary; a text with no tone is at LabelTextSize in Primary (a track title in the full panel, a tag).
+local Tone = table.freeze({ Value = "Value", Label = "Label" })
+-- A text's alignment in its rect; a text with none is left-aligned.
+local Align = table.freeze({ Left = "Left", Right = "Right", Center = "Center" })
+
 -- What a button means to the house colours: the client maps a role to its token, never a literal here.
 local Role = table.freeze({ Plain = "Plain", Danger = "Danger" })
 
@@ -122,7 +135,11 @@ end
 
 -- The longest words each element holds, so the layout gives it room (upper case, one row each).
 local Text: { [string]: string } = table.freeze({
-	[Element.Title] = "HALL DECKS  SONG 2 OF 3  TURN CAP IN 9:19",
+	[Element.Title] = "HALL DECKS",
+	[Element.SongLabel] = "SONG",
+	[Element.Song] = "2 OF 3",
+	[Element.CapLabel] = "TURN CAP",
+	[Element.Cap] = "88:88", -- the cap's minutes and seconds left, at most two digits each
 	[Element.HeadphoneLevel] = "HEADPHONE LEVEL",
 	[Element.Hype] = "HYPE",
 	[Element.More] = "MORE",
@@ -135,8 +152,10 @@ local Text: { [string]: string } = table.freeze({
 	[DeckPart.Name] = "DECK A",
 	[DeckPart.Air] = "LOADING", -- the longest of ON AIR, IN MIX and LOADING
 	[DeckPart.Notice] = "LOAD AGAIN TO REPLACE", -- takes the track title's place for 2 s; LOAD FAILED (shorter) the same
-	[DeckPart.Bpm] = "BPM 122.0",
-	[DeckPart.Tempo] = "TEMPO +0.0%",
+	[DeckPart.BpmLabel] = "BPM",
+	[DeckPart.Bpm] = "188.8", -- a BPM to one decimal (MixPanelClientConfig.Format.Bpm)
+	[DeckPart.TempoLabel] = "TEMPO",
+	[DeckPart.Tempo] = "+8.8%", -- a signed tempo to one decimal (Format.Tempo), within MixConfig.Tempo.Range
 	[DeckPart.Time] = "1:58 / -0:16",
 	[DeckPart.Load] = "LOAD",
 	[DeckPart.Cue] = "CUE",
@@ -157,8 +176,6 @@ local Text: { [string]: string } = table.freeze({
 	-- the pinned PLAY buttons name their deck
 	PlayA = "PLAY A",
 	PlayB = "PLAY B",
-	-- the title in a tab, where the screen is narrower: the song and the cap
-	TitleTabs = "SONG 2 OF 3",
 	-- a readout's value while its deck has no track (BPM --)
 	EmptyReadout = "--",
 })
@@ -324,6 +341,8 @@ return table.freeze({
 	InputKind = InputKind,
 	Kind = Kind,
 	Text = Text,
+	Tone = Tone,
+	Align = Align,
 	TransportFull = TransportFull,
 	TransportTabs = TransportTabs,
 	Role = Role,
