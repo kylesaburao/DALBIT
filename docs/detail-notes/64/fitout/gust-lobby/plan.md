@@ -16,6 +16,11 @@ page `studio/context/SeoulPlanTowers.luau`, `studio/context/SeoulPlanBelow.luau`
 | Lobby (z 0) | Core, 2 cars | `Gust.Lobby.LiftLobby` | b6 |
 | LOBBY (z 0) | ServiceLiftC, 1 car (Below's) | `Gust.Lobby.Heads` | b6 and Below |
 
+**Brief 66 changes the first row** (the user, 2026-11-12: "I want the 6 lift, player spawn, and existing elevator hall
+moved into gust"): MOONLIGHT's elevator hall with its six lifts and the player spawn moves into this hall, and GUST's
+own two-car bank retires. The move builds it later (gust-sky's plan); section 4 reserves its block, and what section 2
+says of b6's 30.3 lobby and core describes today's hall, not the end state.
+
 Below's stair also arrives in the hall. There is no other street-level stop; the stadium passage is a door, not a stop
 (b6, item 30.1). gust-sky has the SkyFloor (the junction at 2,000; its lift row's floor z is 2,001).
 
@@ -102,8 +107,8 @@ route is a single 12-wide walk (README section 4's minimum), not a wider field. 
 | Arrival lounge | x -16 to 56, z -200 to -66 | 10 seating groups under rafts, for people being met |
 | Wind lounge | x -276 to -80, z -211 to -66 | 22 seating groups (4 raised oak platforms among them), 12 pairs of wing chairs, 8 baduk tables, planters and slat screens between, ledge counters on the glass |
 | Tea house | x 60 to 276, z -211 to -66 | 70 tables with 280 chairs, two reeded counters with back bars and stools, service stations, a pantry, ledge counters on the glass; the restrooms block (x 70 to 126, z -207 to -191) stands in its south-west corner |
-| Core block (held) | x -60 to 48, z -50 to 34 | The core and lift lobby (b6's 30.3 lobby, or the house's G lobby with its middle on GUST's axis if brief 66 is answered so), with the concierge desk, the lift forecourt and the core's lining round it. Laid out only when the core is settled |
-| Reading room | x -276 to -64, z -50 to 34 | 14 bookcase walls, 11 long tables with 8 chairs each, 12 carrels, wing chairs with lamps, a coffered ceiling |
+| Core block (reserved) | x -60 to 48, z -50 to 34 | Reserved for MOONLIGHT's elevator hall, its six lifts and the player spawn, which move into GUST's ground hall (the user, brief 66: "I want the 6 lift, player spawn, and existing elevator hall moved into gust"); the lobby's middle stands on GUST's axis, and gust-sky sends its footprint and door side. That build is the move's, later. I build nothing inside the block now; the concierge desk, the lift forecourt and the lining of the hall's outer faces (1,600 parts) are laid round it once its footprint is fixed. The house core is 48 x 48 (README section 3), so the 108 x 84 block holds it with room round it |
+| Reading room | x -276 to -76, z -50 to 34 | 12 bookcase walls, 11 long tables with 8 chairs each, 12 carrels, wing chairs with lamps, a coffered ceiling |
 | Gallery | x 52 to 276, z -50 to 34 | Three scale models on stone plinths (the three towers and the stadium; the stadium; GUST's junction), 56 vitrines, 30 hanging scrolls on freestanding walls, benches |
 | Garden court | x -276 to -88, z 50 to 211 | Indoor garden: 20 coursed-stone beds with maples, bamboo and pines, paving, pools, stepping stones, three plain oak tea shelters with low tables and cushions, benches, seokdeung |
 | Cloakroom | x -72 to -48, z 52 to 150 | Between the service walk and the Below walk: a counter fronting the north cross aisle, and behind it a walled room with a door, coat racks and shelves |
@@ -112,14 +117,17 @@ route is a single 12-wide walk (README section 4's minimum), not a wider field. 
 | Wind bar (18+) | x 110 to 276, z 50 to 211 | Two bar counters with back bars and stools, 12 horseshoe booths along its south and east sides, 37 groups of four lounge chairs round low tables, a coffered ceiling, a pantry |
 | Structure and ceiling | whole hall | 12 round concrete columns (x -192, -96, 96, 192 by z -125, 0, 118); a beam grid on the slab; rafts; 80 hanging lanterns |
 
-**Routes** (README section 4; each 12 clear on a tile field): the street portal north along x -42 to -30 to the core
-block and on to the north cross aisle; the lift spur from that route to the lift mouth (inside the held block); the
+**Routes** (README section 4; each 12 clear on a tile field): the street portal north along x -42 to -30 to the south
+cross aisle; the west link (x -74 to -62, z -52 to 36) between the two cross aisles, beside the reserved block; the
+lift spur from a route to the elevator hall's door (inside the reserved block, placed with its footprint); the
 south cross aisle (z -64 to -52) and the north cross aisle (z 36 to 48), both glass to glass; the stadium door south
 along x 0 to 12 to the north cross aisle; the Below walk (x -46 to -34, z 48 to 138) to the stair's arrival edge; the
 service walk (x -86 to -74, z 48 to 190) to the service lift's landing, the open floor at the landing's west corner in
 its keep-out. Inside a zone, aisles between pieces are at least 6 (the render's pitches: seating groups 30 by 26, tea
 tables 16 by 19.5, long tables 28 by 20, booths 21, chair groups 20), and every piece stands at least 6 from a
-column. Kept clear: the held core block until it is laid out, the lift mouth, the Below stair's opening and arrival
+column. Kept clear: the reserved core block, whose four sides all meet a walk (the west link 2 from its west edge, the cross
+aisles 2 from its south and north edges, the gallery's 6-wide edge aisle on its east), so the elevator hall's door
+and the spawn are met by a walk whichever side the door opens; the lift mouth, the Below stair's opening and arrival
 edge, the service lift's landing, b6's walks, the stadium door's leaves. The pantries' and the cloakroom room's doors
 are closed staff doors with static leaves (no Gates row, not a target); the restrooms' doors stand open, so the rooms
 are reached at 6. Seating groups float; only the ledge counters, the back bars, the bookcases, the lockers and the
@@ -134,21 +142,21 @@ Counts of the principal pieces are the render's (drawn at aisles of 6 or more, c
 |---|---|---|---|
 | Tea house | 70 tables each with 4 chairs and a tea setting (222); 2 counters with back bar and kit (530); 24 stools (33); 8 rafts (180); 24 planters; 24 slat screens; 6 service stations (60); pantry (97); restrooms block (420); 4 ledge counters with 24 stools (840); zone tile field (262); glass-line cove and troughs (100) | `Furniture.chair`, `Props` tableware, `Hall.coffeeBar`, `Fitout.backBar`, `Furniture.stool`, `Raft.raft`, Main's Restrooms, `Walls.door` | 21,389 |
 | Wind bar | 2 bar counters with back bars and kit (530); 28 round stools (40); 12 horseshoe booths with ware (410); 37 groups of 4 lounge chairs and a low table (124); 20 rugs; 6 rafts (180); coffers (49 per 1,000 square studs: 1,210); 12 pendants (16); 16 planters; 16 screens; pantry (97); 2 ledge counters with 12 stools (420); tile field (240); ware on the low tables (222) | `Fitout.barCounter`, `backBar`, `horseshoe`, `loungeChair`, `chandelier`, UMBRA's `cofferReveals` | 15,771 |
-| Reading room | 14 bookcase walls with books (about 120); 11 long tables with 8 chairs (414); 24 wing chairs (31); 32 lamps (8); 12 rugs; 4 rafts (150); coffers (735); 12 carrels (desk, chair, lamp: 76); 1 ledge counter with 6 stools (210); board floor (60); books on the tables (200) | UMBRA's bookcases, `Furniture.chair`, the nook's wing chairs, `Fitout.lamp`, `Surfaces.boards` | 10,239 |
+| Reading room | 12 bookcase walls with books (about 120); 11 long tables with 8 chairs (414); 24 wing chairs (31); 32 lamps (8); 12 rugs; 4 rafts (150); coffers (735); 12 carrels (desk, chair, lamp: 76); 1 ledge counter with 6 stools (210); board floor (60); books on the tables (200) | UMBRA's bookcases, `Furniture.chair`, the nook's wing chairs, `Fitout.lamp`, `Surfaces.boards` | 9,999 |
 | Wind lounge | 22 seating groups (sofa, 2 armchairs, A7 table, rug, lamp, side table: 161); 4 platforms with nosings and steps (35); 40 planters (25); 30 slat screens (17); 8 rafts (150); 12 pairs of wing chairs with a side table (82); 8 baduk tables with 2 chairs (126); 3 ledge counters with 18 stools (630); tile field (250); a floor channel (60) | `Hall.waitingLounge`, the floor-seating platform, `Fitout.planter`, `slatScreen`, `Raft.raft` | 9,324 |
 | Garden court | about 900 coursed stone blocks and 800 paving tiles (floor 181's garden has 729 and 815); 30 maples (about 60); 30 bamboo groups (32); 10 pines (about 80); 60 azaleas (8); rocks, pools, stepping stones, moss (730); decks (120); 20 benches (9); 20 seokdeung (11); 3 oak tea shelters (80) with low tables and cushions (60) | floor 181's garden, `Hall` seokdeung, the portal's cabana frame, the crate's planting | 7,400 |
 | Gallery | 3 models (about 450, 300, 300); 56 vitrines with exhibits (30); 30 scroll walls (66); 24 benches (9); 20 plinth pieces (30); 5 rafts (150); 1 ledge counter with 6 stools (210); tile field (180); lined partitions (300 studs at 1.4) | `Circulation` hallVitrine, `hangingScroll`, vase plinths, `Core` cladWall | 7,086 |
 | Stadium concourse | event desk with props (90); 3 locker walls (about 200); merchandise counter and 6 shelving bays (420); 8 kiosks (25); 24 benches (9); 16 standing tables (3); 30 rails (4); 4 totems; 12 bamboo planters (32); 2 rafts (150); tile field (160); linings and props (about 650) | `hostDesk`, `Fitout.standingTable`, `hallBench`, the wine wall's shelving | 3,000 |
 | Arrival lounge | 10 seating groups (161); 3 rafts (150); 12 planters; 8 screens; tile field (100) | `Hall.waitingLounge`, `Raft.raft` | 2,596 |
 | Transit and cloakroom | Transit: 8 kiosks, 14 benches, 2 totems, 12 bamboo planters, raft, tile field (about 1,000). Cloakroom: counter, a lined room with a door, 16 coat racks, shelves, raft (about 900) | `hallBench`, `Circulation` bamboo, `hostDesk`, `Architecture` panelled, `Walls.door` | 1,900 |
-| Core block (held) | Concierge desk, props, lined wall and hanji panels (900); lift forecourt benches, consoles, planters, raft (350); core lining on the faces b6 leaves plain (about 350) | `hostDesk`, `Core` cladWall and hanjiPanel, `Circulation` | 1,600 |
+| Core block (reserved; built after the move's footprint) | Concierge desk, props, lined wall and hanji panels (900); lift forecourt benches, consoles, planters, raft (350); lining on the elevator hall's outer faces where the move leaves them plain (about 350) | `hostDesk`, `Core` cladWall and hanjiPanel, `Circulation` | 1,600 |
 | Arrival axis | 2 channels with kerbs and cubes; 12 hanji lanterns (21); 24 tree planters (25); 16 benches (9) | Hall's channels, `Hall.lantern`, `Fitout.planter`, `hallBench` | 1,200 |
 | Threshold | 2 slat screens, 4 planters, wordmark plate, mat inlay (inside the glass; the portal's frame, sill and lit head are b7's T1) | `Fitout.slatScreen`, `Fitout.wordmark` | 250 |
 | Ceiling | beam grid (40); 80 hanging hanji lanterns (21); the wind mobile (240); 24 ceiling service groups (15); 48 column uplight fittings (5) | the soffit and services, `Hall.lantern`, `Fitout.ceilingService` | 2,560 |
 | Columns | 12 round, 16 across, 0 to 88, in 2-stud bands with a titanium ring at base and capital (46) | the mega-columns | 552 |
 | Routes | 54 post lanterns (about 8); route tile fields (20,900 square studs: 327 tiles and 60 border strips); 24 bins (4); the glass-line cove and troughs outside the zones' own (200) | `Hall.lantern`, `Surfaces.tileField`, `Fitout.cove` | 1,215 |
 | Signs | 44 plates (the schedule in section 8, with one zone-name plate more per large zone's second entrance and a way-finding plate at each route crossing) | `Fitout.wordmark`, `Circulation` sign, directory, exitSign | 88 |
-| **Total** | | | **86,170** |
+| **Total** | | | **85,930** |
 
 Construction detail in every zone, as in the restaurant: each platform has a nosing, kick and step; each counter a
 kick, top, foot rail and reeded front; each wall piece a wainscot, slats and a backing; each raft slat caps, fascias,
@@ -158,19 +166,19 @@ rooms (pantries, cloakroom, restrooms) doors with frames, pulls and plates; floo
 joints, or boards. The slab's beam grid runs over the column heads.
 
 **Seats:** about 1,100, inside the per-piece figures (tea house 328, wind bar 248, wind lounge 146, reading room 130,
-gallery 54, garden 52, concourse 48, arrival lounge 40, transit 28, axis 16, the held block 11).
+gallery 54, garden 52, concourse 48, arrival lounge 40, transit 28, axis 16, the reserved block's surround 11).
 
 ## 6. Part estimate and my share
 
-- **86,200 parts** (the table's sum, 86,170), plus a 10 percent allowance for joints and trims found in building:
-  **ask 94,800**.
+- **85,900 parts** (the table's sum, 85,930), plus a 10 percent allowance for joints and trims found in building:
+  **ask 94,500**.
 - How: each row is a count of pieces times the restaurant's measured parts per piece (section 3). Pieces with no
   restaurant twin are estimated and marked "about": the bookcase wall, the models, the lockers and shelving, the
   garden's planting (the crate's planting constructors set the real figure), the wind mobile, the post lantern.
-- Density: 379 parts per 1,000 square studs over the whole hall, routes included, against the restaurant's 477; the
-  large zones run from 325 (garden court) through 345 (wind lounge) and 410 (gallery) to 640 (wind bar), 680 (reading
-  room) and 725 (tea house). Step 1 was 145.
-- **Share:** 94,800 is 26.9 percent of the 352,509 between the place's 397,491 and the 750,000 cap. Item 36 gives the
+- Density: 378 parts per 1,000 square studs over the whole hall, routes included, against the restaurant's 477; the
+  large zones run from 258 (garden court), 348 (wind lounge) and 377 (gallery) to 595 (reading room), 628 (wind bar)
+  and 720 (tea house). Step 1 was 145.
+- **Share:** 94,500 is 26.8 percent of the 352,509 between the place's 397,491 and the 750,000 cap. Item 36 gives the
   five fit-out floors about 290,000 together.
 
 ## 7. Lights
@@ -310,9 +318,8 @@ lined wall with skirting, door with frame and hardware, coat rack, kiosk, bin, r
 ## 11. Open questions for the director
 
 1. Section 8's seven items: answered (item 36).
-2. The core block is held (the director, 2026-11-12): b6's 30.3 lobby and core, or the house's G lobby with its
-   middle on GUST's axis if brief 66 is answered so. Its 1,600 parts are laid out when that is settled; the stadium
-   door's x is b6's 30.1 value.
+2. The core block is reserved for MOONLIGHT's elevator hall, six lifts and spawn (brief 66); gust-sky sends its
+   footprint and door side, and my 1,600 parts round it are laid out then. The stadium door's x is b6's 30.1 value.
 3. House Palette entries in a tower hall: answered, "Allow them" (item 36).
 4. Korean identity (README section 1: abstracted, no literal motifs): the hall follows the restaurant's own precedent
    (its Hall has hanji lanterns and seokdeung); the garden is stone, maple, bamboo and water, and its tea shelter is a
@@ -352,4 +359,4 @@ lined wall with skirting, door with frame and hardware, coat rack, kiosk, bin, r
 ### Step 2 (the denser layout, item 36)
 
 - The revision: zones run to the glass, each route is one 12-wide walk, the side aisles are gone, the core block is
-  held; 86,170 parts (ask 94,800), about 756 lights, about 1,100 Seats, 44 signs. The render is redrawn.
+  reserved for MOONLIGHT's elevator hall (brief 66); 85,930 parts (ask 94,500), about 756 lights, about 1,100 Seats, 44 signs. The render is redrawn.
