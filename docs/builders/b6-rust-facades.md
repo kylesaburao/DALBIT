@@ -118,3 +118,6 @@ Updated at each step (the director's order, 2026-11-11), so a fresh b6 can take 
   after wave 1 (G2 reads it); b3 sends NEEDLE's spine z and runs the show lines' movement-data procedure on b6's sha;
   the hook's "rs/gate" false positive is fixed on main 1d5368bed.
 - **NEEDLE matched its export in full** (old spec, on an overlay of F1 and F2); GUST reaches seedEnd; park pieces equal.
+- **The Play look's checklist** (before the turn, in the director's test place): the room tones at x0.5 Neon and
+  TowerWater's Reflectance 0.3 against the study's same views (the director's house conventions, changed there only if
+  they don't read like the study).
