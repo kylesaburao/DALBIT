@@ -1,0 +1,73 @@
+--!strict
+-- The house Fusion components' props and constructors (brief 61 items 179 and 184; docs/ui-spec/moonlight-hud/
+-- components.md sections 2 to 4 and 7; docs/ops/rules.md "UI is built with Fusion"): one signature set the Hud*
+-- components implement and the screens call. Types only, no values. It requires Fusion (ReplicatedStorage.Packages.
+-- Fusion) for its state types, so pure *Rules modules and offline tests take the records of HudTypes instead.
+-- A component is a function (scope, props) -> its root Instance. Its props hold state (UsedAs: a plain value or a Fusion
+-- state object): the component follows every change of a state it was given, and keeps nothing a caller must set
+-- again. Everything it makes is cleaned with `scope` (Fusion.doCleanup). A caller places the root with
+-- scope:Hydrate(root)({ LayoutOrder = ..., Position = ..., AnchorPoint = ... }) or by parenting it under a layout.
+-- Types:
+--   Scope           a Fusion scope holding Fusion's constructors (Fusion.scoped(Fusion))
+--   UsedAs<T>       a T or a Fusion state object of T
+--   TextProps, AmountProps, ButtonProps, ToggleProps, NoticeProps, StackProps, PriceProps, HeaderProps, ListProps
+-- APIs: TypeApi (HudType), AmountApi (HudAmount), ButtonApi (HudButton), ToggleApi (HudToggle), NoticeApi (HudNotice),
+-- ActionStackApi (HudActionStack), PriceBlockApi (HudPriceBlock), PaneHeaderApi (HudPaneHeader), ListApi (HudList).
+-- ModuleScript at ReplicatedStorage.DalbitPlayer.HudProps. Mirror of studio/player/client/HudProps.luau in the project
+-- folder.
+local Fusion = require("../Packages/Fusion")
+local HudNames = require("./HudNames")
+local HudTypes = require("./HudTypes")
+
+export type Scope = Fusion.Scope<typeof(Fusion)>
+export type UsedAs<T> = Fusion.UsedAs<T>
+
+-- primitives and controls
+
+export type TextProps = { spec: UsedAs<HudTypes.TextSpec> }
+
+export type AmountProps = { spec: UsedAs<HudTypes.AmountSpec> }
+
+-- width and compact are the placing group's and fixed for the button's life
+export type ButtonProps = { spec: UsedAs<HudTypes.ButtonSpec>, width: HudNames.Width, compact: boolean? }
+
+export type ToggleProps = { spec: UsedAs<HudTypes.ToggleSpec> }
+
+-- groups
+
+export type NoticeProps = { spec: UsedAs<HudTypes.NoticeSpec> }
+
+-- slots fixes the stack's height for its life; rows swap in place
+export type StackProps = { slots: number, rows: UsedAs<{ HudTypes.StackRow }> }
+
+export type PriceProps = { spec: UsedAs<HudTypes.PriceSpec> }
+
+export type HeaderProps = { spec: UsedAs<HudTypes.HeaderSpec> }
+
+-- the caller owns the rows' states (a pick sets its own row Selected); onPick fires for a row that takes a press
+export type ListProps = { rows: UsedAs<{ HudTypes.ListRowSpec }>, onPick: (index: number) -> () }
+
+-- the components' APIs
+
+export type TypeApi = {
+	Label: (scope: Scope, props: TextProps) -> TextLabel,
+	look: (tier: HudNames.Tier, strength: HudNames.Strength?) -> HudTypes.TierLook,
+}
+
+export type AmountApi = { Amount: (scope: Scope, props: AmountProps) -> Frame }
+
+export type ButtonApi = { Button: (scope: Scope, props: ButtonProps) -> TextButton }
+
+export type ToggleApi = { Toggle: (scope: Scope, props: ToggleProps) -> TextButton }
+
+export type NoticeApi = { Notice: (scope: Scope, props: NoticeProps) -> Frame }
+
+export type ActionStackApi = { ActionStack: (scope: Scope, props: StackProps) -> Frame }
+
+export type PriceBlockApi = { PriceBlock: (scope: Scope, props: PriceProps) -> Frame }
+
+export type PaneHeaderApi = { PaneHeader: (scope: Scope, props: HeaderProps) -> Frame }
+
+export type ListApi = { List: (scope: Scope, props: ListProps) -> ScrollingFrame }
+
+return table.freeze({})

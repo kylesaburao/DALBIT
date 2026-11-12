@@ -13526,6 +13526,19 @@ do
 	V.NotOnSale = "NOT ON SALE YET"
 	-- OWNED with nothing (States N)
 	V.OpenShop = "OPEN SHOP"
+	-- the item pane (brief 61 items 170, 175 to 177 and 179; the item states of the boards Shop, PhoneItem, PhoneShort
+	-- and Tablet; ReplicatedStorage.DalbitPlayer.MoonItemPaneView and MoonItemPaneRules): the PriceBlock's META words
+	-- before an amount (NEED the shortfall, LEFT the balance after a confirm, YOU HAVE the balance, BECOMES the balance
+	-- with a pack), the Notices' words, the wide pane's preview height (the stack's width across) and the ActionStack's
+	-- slots, its fixed height in every state
+	V.Need = "NEED"
+	V.BalanceLeft = "LEFT"
+	V.YouHave = "YOU HAVE"
+	V.Becomes = "BECOMES"
+	V.Bought = "BOUGHT"
+	V.NoOneHere = "NO ONE HERE"
+	V.ItemPreviewHeight = 50 * Kit.Display.Unit
+	V.ItemStackSlots = 2
 	-- a failed answer's line, one per ProfileResult.Reason (studio/player/tests/moon_pane.luau checks each has one), and
 	-- NoAnswer for a request the server never answered within BuyAnswerSeconds
 	V.Reason_NoAnswer = "THE SERVER DIDN'T ANSWER; NO MOON WAS SPENT"

@@ -402,7 +402,10 @@ One row of a pick-one list, pressable as a whole, with no button inside. It repl
 highlighted row.
 
 ```luau
-export type ListRowSpec = { name: string, detail: string?, keep: HudText.Keep?, state: "Rest" | "Selected" | "Unavailable" }
+export type ListRowSpec = {
+	name: string, detail: string?, keep: HudText.Keep?, state: "Rest" | "Selected" | "Unavailable",
+	count: string?, amount: AmountSpec?, action: ButtonSpec?, tag: string?,  -- an action row
+}
 HudList.new(parent: Instance, spec: { rows: { ListRowSpec }, onPick: (index: number) -> () }) -> List
 ```
 
@@ -410,6 +413,11 @@ A row is `ButtonHeight` tall and as wide as the list. The name is VALUE, left; o
 content edge. States: rest, hover (8 %), pressed (14 %), selected (14 % with the lit Led ring inside its edge and all
 words 100 %, so it reads apart from hover and pressed), focus (Led ring outside) and unavailable (20 %). Rows are `RowGap` apart, in a scroller padded `RowGap` so a focus ring is never clipped. GIFT TO:
 tap a row (selected), then the stack's CANCEL | SEND.
+
+**Action row** (GOALS, STATS): a row with an `action` or a `tag` is never pressed itself. Its name (VALUE) fills the
+left; then, `RowGap` apart, a META `count` and an `amount`; then the list's own action column, `RowActionWidth` wide,
+holding a Row Button or, where there is no action, a Tag (DONE) at the column's right edge. A list with any action row
+keeps the column on every row, so all its values end on one right edge.
 
 ## 5. Containers
 

@@ -3,8 +3,8 @@
 -- and 7): every component's spec records and its module's API, one signature set the Hud* modules implement and the
 -- screens call. Types only: no values, no Roblox API, no requires but HudNames, so pure *Rules modules and their offline
 -- tests can take these types. Names come from HudNames, sizes from Kit.Display through HudLook.
--- A module's API type takes its handle as a parameter (the record `new` returns), which the module itself defines:
---   local HudButton: HudTypes.ButtonApi<Button> = ...
+-- The Fusion components' props and constructors are HudProps' (they hold Fusion's state types, which these pure types
+-- can't require); the records here are what those props carry.
 -- Records:
 --   TierLook        a text tier's text size name and text role (HudLook.tier, HudType.look)
 --   TextSpec        a Text on a tier (HudType); `keep` is a HudText.Keep reason (a text kept in its own case)
@@ -12,21 +12,24 @@
 --   ButtonSpec      a Button (HudButton): its role, `main` (Spend and Robux filled), words, a Robux price, a HudIcons
 --                   glyph name, a key hint, its state and its press
 --   ToggleSpec      a Toggle (HudToggle)
---   StackRow        an ActionStack row: One (a Stack button), Pair (keep, a SECONDARY half on the left, and commit),
---                   Notice (a result in the row's slot); StackSpec its slots (the fixed height) and rows
---   PriceMeta       a PriceBlock's META line: Left (the balance after), Need (the shortfall), Status (a word);
---                   PriceSpec the VALUE price and that line
+--   StackRow        an ActionStack row: One (a Stack button), Pair (two halves: keep on the left, commit on the right,
+--                   at most one filled and that one on the right), Notice (a result in the row's slot); StackSpec its
+--                   slots (the fixed height) and rows
+--   PriceMeta       a PriceBlock's META line: Left (the balance after), Need (the shortfall), Have (the balance),
+--                   Becomes (the balance with a pack), Status (a word); PriceSpec the VALUE price (optional) and that
+--                   line
 --   HeaderSpec      a PaneHeader: its TITLE, a TERTIARY BACK, a META tag, one TERTIARY trailing button
 --   NoticeSpec      a Notice: its kind, HEADING words and a META detail
---   ListRowSpec     one ListRow; ListSpec the list and its pick
+--   ListRowSpec     one ListRow: a pick row (its name and META detail, pressed whole) or an action row (its name, a
+--                   META count, an Amount and, in the list's action column, a Row button or a Tag); ListSpec the list
+--                   and its pick
 --   Plate           a plate role (HudText.PlateRole): Panel or Solid
 --   PaneSpec        a Pane: its layout, fixed height and plate; PaneSlots the frames a Pane hands its groups
 --   CardSpec        a Card in a grid
 --   SlotPart        a SlotPill's words: Heading (HEADING words), Value (a VALUE clock), Amount; SlotPillSpec what a
 --                   slot shows
--- APIs (components.md section 7): TypeApi, AmountApi<A>, ButtonApi<B>, ToggleApi<T>, ActionStackApi<S>,
--- ActionStackRulesApi, PriceBlockApi<P>, PaneHeaderApi<H>, NoticeApi<N>, ListApi<L>, PaneApi<P>, CardApi<C>,
--- SlotPillApi<P>.
+-- APIs (components.md section 7) of the modules not yet Fusion components: ActionStackRulesApi (pure), PaneApi<P>,
+-- CardApi<C>, SlotPillApi<P>. A module's API type takes its handle as a parameter (the record `new` returns).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudTypes. Mirror of studio/player/client/HudTypes.luau in the project
 -- folder.
 local HudNames = require("./HudNames")
@@ -54,7 +57,7 @@ export type ButtonSpec = {
 	role: HudNames.Role,
 	main: boolean?, -- Spend and Robux only: the view's main action, filled (Primary is always filled)
 	text: string?, -- ACTION words
-	price: AmountSpec?, -- Robux only: its R$ price after the words
+	price: AmountSpec?, -- a Robux price (any role) after the words: BUY R$ 199, GIFT R$ 199
 	icon: string?, -- a HudIcons.Name glyph at IconSize.S before the words; alone, a square ButtonHeight button
 	key: string?, -- a KeyCap after the words
 	state: HudNames.ButtonState?, -- default Rest
@@ -77,9 +80,11 @@ export type StackSpec = { slots: number, rows: { StackRow } }
 export type PriceMeta =
 	{ kind: "Left", amount: AmountSpec }
 	| { kind: "Need", amount: AmountSpec }
+	| { kind: "Have", amount: AmountSpec }
+	| { kind: "Becomes", amount: AmountSpec }
 	| { kind: "Status", text: string }
 
-export type PriceSpec = { price: AmountSpec, meta: PriceMeta? }
+export type PriceSpec = { price: AmountSpec?, meta: PriceMeta? } -- no price: the META line alone (a held pass)
 
 export type HeaderSpec = {
 	title: string, -- TITLE
@@ -88,7 +93,17 @@ export type HeaderSpec = {
 	trailing: ButtonSpec?, -- one TERTIARY Fit button at the right
 }
 
-export type ListRowSpec = { name: string, detail: string?, keep: string?, state: HudNames.PickState }
+export type ListRowSpec = {
+	name: string, -- VALUE, left
+	detail: string?, -- a pick row's META detail, right
+	keep: string?,
+	state: HudNames.PickState,
+	-- an action row (GOALS, STATS): its values end on the list's one right edge
+	count: string?, -- a META count
+	amount: AmountSpec?, -- an Amount after the count
+	action: ButtonSpec?, -- a Row button in the list's action column
+	tag: string?, -- a Tag in the action column (DONE) where there is no action
+}
 
 export type ListSpec = { rows: { ListRowSpec }, onPick: (index: number) -> () }
 
@@ -127,48 +142,10 @@ export type SlotPillSpec = {
 
 -- the modules' APIs
 
-export type TypeApi = {
-	text: (parent: Instance, spec: TextSpec) -> TextLabel,
-	set: (label: TextLabel, spec: TextSpec) -> (),
-	look: (tier: Tier, strength: Strength?) -> TierLook,
-}
-
-export type AmountApi<A> = {
-	new: (parent: Instance, spec: AmountSpec) -> A,
-	set: (amount: A, value: number) -> (),
-}
-
-export type ButtonApi<B> = {
-	new: (parent: Instance, spec: ButtonSpec, width: HudNames.Width, compact: boolean?) -> B,
-	setState: (button: B, state: HudNames.ButtonState) -> (),
-	setText: (button: B, text: string) -> (),
-}
-
-export type ToggleApi<T> = {
-	new: (parent: Instance, spec: ToggleSpec) -> T,
-	set: (toggle: T, on: boolean) -> (), -- a value set by code (onChange doesn't fire)
-}
-
-export type ActionStackApi<S> = {
-	new: (parent: Instance, spec: StackSpec) -> S,
-	set: (stack: S, rows: { StackRow }) -> (),
-}
-
 export type ActionStackRulesApi = {
 	height: (slots: number, buttonHeight: number, rowGap: number) -> number,
 	check: (rows: { StackRow }, slots: number) -> (boolean, string?),
 }
-
-export type PriceBlockApi<P> = {
-	new: (parent: Instance, spec: PriceSpec) -> P,
-	set: (block: P, spec: PriceSpec) -> (),
-}
-
-export type PaneHeaderApi<H> = { new: (parent: Instance, spec: HeaderSpec) -> H }
-
-export type NoticeApi<N> = { new: (parent: Instance, spec: NoticeSpec) -> N }
-
-export type ListApi<L> = { new: (parent: Instance, spec: ListSpec) -> L }
 
 export type PaneApi<P> = { new: (parent: Instance, spec: PaneSpec) -> P }
 
