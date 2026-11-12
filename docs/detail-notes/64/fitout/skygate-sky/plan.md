@@ -333,7 +333,7 @@ sofa, armchair, low table, side table, table lantern, deck mat, high-top, lean r
 planter with plant, bamboo planter, slat screen, byeongpung, seokdeung, bollard light, lantern post, patio heater,
 fire bowl, string-light run, hanging lantern, umbrella, throw, telescope, tray, service station, bin, sign totem, sign plate, recessed downlight,
 bar counter run, bar gantry, cabana, game table, lounger, pyeongsang, tea table with cushions, kiosk, lobby bench,
-console with jar, vitrine, slat panelling run, ceiling raft.
+console with jar, framed hanji panel, vitrine, slat panelling run, ceiling raft.
 
 Elements (Atomic, kind `Fitout`, one per stop and zone, so a change rebuilds one zone):
 - SkyFloor: `forecourt-a-north` and `forecourt-b-north` (the moon-viewing courts), `forecourt-a-south` (the baduk
