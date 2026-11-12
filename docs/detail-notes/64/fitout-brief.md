@@ -88,8 +88,9 @@ director after that report.
 
 ## Standing rules
 
-- **Fable designs, Opus builds** (the user, 2026-11-12): your plan and design work are on Fable; every implementer and
-  build helper you start passes `model: "opus"` (`.claude/agents/builder.md`).
+- **Fable for fine physical design; Opus orchestrates and builds** (the user, 2026-11-12): each floor's builder runs on
+  Opus; the floor's detailed layout and minute details are worked out by a Fable design subagent; every implementer
+  and build helper is Opus (`.claude/agents/builder.md`).
 
 - Never change `HttpEnabled`, never load code over HTTP.
 - Gate tampering is forbidden (CLAUDE.md). Implementers run `code_quality --check-new` before hand-back.
