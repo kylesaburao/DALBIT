@@ -230,10 +230,15 @@ byte for byte, since no geometry changes.
 ## 9. Order of work and MOONLIGHT turns
 
 1. **The building frame, at the old place.** Kit gains the frame, set to today's place (no offset, no yaw, Y0 0); the
-   Build, the snapshot, the gates and every runtime conversion read it. Nothing moves, so the Building's snapshot stays
+   Build, the snapshot, the gates and every runtime conversion read it. The set-on-frame call is the last step of
+   `docs/ops/build.md`'s swap recipe (which builds per system, not through `Build.building`), and its Snapshot recipes
+   pass the frame. Nothing moves, so the Building's snapshot stays
    byte-identical, which proves the change. About 25 older files lose a hand-written inverse; each is migrated as
-   `docs/ops/rules.md` "Code quality" asks when a file is touched, its gate count lowered in the same commit, landed
-   by `land.sh` per owner. Offline, then **turn 1**: the Building built as a sibling and swapped in as always (`docs/ops/rules.md` "Building
+   `docs/ops/rules.md` "Code quality" asks when a file is touched, its gate count lowered in the same commit, all on
+   gust-sky's branch until turn 1 (the director's calls on step 1, brief 66). The rest of the runtime's building
+   conversions (forward plate-to-world calls, Kit's load-time world values, world boxes, the Build's box stamps
+   re-encoded as a centre CFrame and a size) are **step 1b**, listed by owner in `docs/builders/gust-sky.md` and done
+   before step 3. Offline, then **turn 1**: the Building built as a sibling and swapped in as always (`docs/ops/rules.md` "Building
    in the place"), with a trial diff that must be empty.
 2. **The Sky Garden's runtime to SKY GATE's park** (brief 64 item 21's follow-on, its own brief and owner); the house
    lifts lose floor 181 and the service lift its GARDEN stop. **Turn 2.** It can run beside step 1, and must be done before step 4.
