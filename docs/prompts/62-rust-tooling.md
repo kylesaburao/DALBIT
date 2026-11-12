@@ -123,5 +123,8 @@ per-tower switch (all three on): each tower's seams take its own joint finish (s
 - **SKY GATE's open skin joint** at plan (1528.05, -418.09), course 0229 (lobe 1, course 85): 0.608 against the 0.1
   hairline under every allowed seam (the step's nose folds inside one 3.5-stud piece). The user, 2026-11-12: "Accept it
   for now": an exact-match accepted entry at 0.608, keeping today's build; a seam along the fold comes in the next pass.
+  Then b5 found a by-construction close: the fold rule applied to the two short plates too (refit on one across axis)
+  gives 0.0978; if the refitted plates stay on S (ON_S_TOL) and inside their laps, the joint closes and needs no entry;
+  otherwise the accepted entry stands (the director, 2026-11-12).
 - **SKY GATE's second inward step** under the return's J bridge, plan (1518.22, -400.48) to (1520.98, -400.38): seamed
   like the others, by the user's word "every tower's steps" (the director, 2026-11-12).
