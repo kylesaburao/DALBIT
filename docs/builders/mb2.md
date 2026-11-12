@@ -175,6 +175,15 @@ CANCEL | CONFIRM halves), 22a4d86cf g2-fix4d (DJ panel labels whole through meas
 for overlays and the leave confirm; plain track rows; the list covers controls whole; the leave confirm on TITLE 18 and
 equal halves; the pad grid on the content edge; mixer knob ticks clear). Proofs SAME and SAME on goals189 and fix4d.
 
+Item 193 (the DJ's controls answer locally; audit and contract: docs/detail-notes/61/dj-latency-audit.md): ee2dcba8f the
+server (Field.Seq on deck verbs, the per-owner echo, one continuous limit per control, the show-deck pick after each
+press); cbd74b79e MixLocal (presses applied locally and merged over the published state, idempotent replay, DeckMath.syncTempo
+and MixJudge.levelsAt shared); 64067dcf3 the client (MixEngine's one shared instance with state, pending, trackOf, changed;
+the panel, MixWave and verb choice on the merged state; the Rev-tagged echo, Ack_<userId> = "seq/rev/parked", order-safe;
+the HYPE button lit at once; the hall's lights from the DJ's local state; the 0.5 s hold gone). g4 builds MixOnAir's
+show-deck prediction and LOAD hook on it. Owed to the two-client Play: one MixEngine instance across MixAudio, MixPanel and
+HallPulse; the Rev residual; the panel opening only once the chain is built; the drag cost; the DJ and listener timings.
+
 Paused for the usage cut (until the 11pm reset); next, in order:
 - Recapture (TestPlace, a new Sonnet playtest, at a 1280+ desktop if the window allows) of every state fix round 4
   touched: buttons, shop-item, goals, stats, events at desktop/844/667, STORE and ALBUM headings, signed-amount toasts,
