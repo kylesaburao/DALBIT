@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -12 150 62" width="1500" height="620" font-family="Helvetica,Arial,sans-serif" font-size="1.5">
 <rect x="-20" y="-12" width="150" height="62" fill="#fff"/>
 <text x="-18" y="-8" font-size="2.4" font-weight="bold">SKY GATE lift lobbies, to scale (studs). Left: the lift hall of each of the eight leg stops (26 wide, 9.5 deep). Right: the park's core lobby. Positions to be checked against b6 item 30.3.</text>
-<!-- leg hall: v across (-13..13), depth 0 (lift wall) to 10.5 (mouth) -->
+<!-- leg hall: v across (-13..13), depth 0 (lift wall) to 9.5 (mouth) -->
 <g transform="translate(0 0)">
 <rect x="-15" y="-2" width="30" height="2" fill="#d5d5dd" stroke="#445" stroke-width="0.15"/><text x="-14.6" y="-2.6">lift wall (b6)</text>
 <rect x="-10.5" y="-0.4" width="5" height="0.8" fill="#223"/><rect x="0" y="-0.4" width="5" height="0.8" fill="#223"/><text x="-10.3" y="2">door 1</text><text x="0.2" y="2">door 2</text>
@@ -14,11 +14,11 @@
 <rect x="10.4" y="5" width="2.2" height="4" fill="#b5651d"/><circle cx="11.5" cy="7" r="0.5" fill="#f2c200"/><text x="8" y="11.6" fill="#7a4a1c">console, jar, spot</text>
 <rect x="-6" y="0.4" width="12" height="9.1" fill="#4a90d9" opacity="0.18"/>
 <line x1="-40" y1="9.5" x2="-13" y2="9.5" stroke="#223" stroke-width="0.3"/><line x1="13" y1="9.5" x2="40" y2="9.5" stroke="#223" stroke-width="0.3"/>
-<text x="-39" y="12.6">leg face glass</text><text x="-3" y="12.6">mouth 26</text><text x="-3" y="15">deck or forecourt</text>
-<rect x="-23" y="14" width="2" height="4" fill="#3f7d4a"/><rect x="21" y="14" width="2" height="4" fill="#3f7d4a"/><text x="24" y="16.6" fill="#7a4a1c">bamboo planters with spots, outside</text>
+<text x="-39" y="11.6">leg face glass</text><text x="-3" y="11.6">mouth 26</text><text x="-3" y="14">deck or forecourt</text>
+<rect x="-23" y="19" width="2" height="4" fill="#3f7d4a"/><rect x="21" y="19" width="2" height="4" fill="#3f7d4a"/><text x="24" y="21.6" fill="#7a4a1c">bamboo planters with uplights, outside (a terrace: d 9.5 to 13.5)</text>
 <text x="-18" y="24" fill="#7a4a1c">Mine (lobby dressing, one shared piece): walnut slat cladding with skirting and crown on the two side walls,</text>
 <text x="-18" y="26.4" fill="#7a4a1c">from 4 off the lift wall to the mouth (brown); a ceiling slat raft over the hall; flush floor joints.</text>
-<text x="-18" y="28.8" fill="#7a4a1c">Furniture: one bench (5 long) and one console, each on a side wall outside the keep-out. 21.6 clear between them.</text>
+<text x="-18" y="28.8" fill="#7a4a1c">Furniture: one bench (5 long) and one console, each on a side wall outside the keep-out. 20.8 clear between them.</text>
 <text x="-18" y="31.2">Door spans, call panel and directory bay from tools/rs/seoul-facades/src/game/park/lobby/layout.rs and Plan.</text>
 </g>
 <!-- core lobby room -->

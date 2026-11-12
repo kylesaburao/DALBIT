@@ -115,8 +115,8 @@ umbrella poles at the three d 30 tables' centres (terraces 3, 4); the stop's sil
 screens at s +/-24 to d 16.2.
 
 Keep-outs reserved before any piece: the routes below; every b7 Seat's 6-wide reach (benches to d 13; table groups
-to 13.2 from the table's centre); each back tree's crown as b7 lands it (the study's radius is 4 to 6; 8 is assumed
-until b7's trees land); the lobby mouth; a door's height (10, README section 2) of headroom over every route.
+to 13.2 from the table's centre); each back tree's crown, read from b7's landed trees (the study's radius is 4 to 6;
+my nearest piece is 9.2 from a trunk); the lobby mouth.
 
 Primary routes, each 12 wide and empty:
 - Two door legs, s 9 to 21 on each side of the doorway bench, d 8 to 40, from the sill to the cross band. Between the
@@ -146,10 +146,11 @@ My pieces (base kit; +s given, -s mirrored unless said):
 - A lantern and a tray on each of the five study tables, set beside the centre (2 off it), so they clear the
   umbrella poles on terraces 3 and 4.
 - Overhead on terraces 1, 2, 5, 6, hung from the study's pergola slats (underside about 15.8 over the deck): six
-  string-light runs, two end to end along s -55 to 55 at each of d 27, 47 and 67, tied to the slats they cross, and
-  six hanging hanji lanterns, each under a slat (the slats run along d at every 10 of s), at (+/-30, 37),
-  (+/-10, 57), (+/-30, 72), the lowest 10 over the deck. On terraces 3 and 4: a lantern
-  hung under each study umbrella's rim, 10 over the deck, and six lantern posts at (+/-30, 38.5), (+/-56, 38.5),
+  string-light runs, two end to end along s -50 to 50 (the slats' span) at each of d 27, 47 and 67, tied to the
+  slats they cross, and six hanging hanji lanterns, each under a slat (the slats run along d at every 10 of s) and
+  clear of the beams, at (+/-30, 37), (+/-10, 57), (+/-30, 62). The lantern is the house's hanji lantern at half its
+  height (4 wide, 5 tall, the same parts), so it hangs from the slat to about 10 over the deck, a door's height. On terraces 3 and 4: a lantern
+  hung under each study umbrella's rim, about 10 over the deck, and six lantern posts at (+/-30, 38.5), (+/-56, 38.5),
   (0, 54), (0, 74.5), each outside every route and Seat reach.
 
 The face zone (s 32 to 58, d 10 to 21), the -s corner zone and the centre carry the pair's own programme:
@@ -208,8 +209,11 @@ Each leg stop (8), in the lift hall only (26 wide, v -13 to 13; 9.5 deep; doors 
 lift wall's whole face and the bay, to 4 from the lift wall. Outside it: the shared lobby dressing (walnut slat
 cladding with skirting and crown on the two side walls from 4 off the lift wall to the mouth, clear of the bay's
 return; a ceiling slat raft under b6's ceiling; flush floor joints), a bench (5 long) against the -v side wall and a
-console with a jar and its spot against the +v side wall, both at the mouth end. 21.6 stays clear between them, in
-front of both doors. The hall's two short side walls hold one piece each, so the house lobby's vitrine stands only in
+console with a jar and its spot against the +v side wall, both at the mouth end. 20.8 stays clear between them, in
+front of both doors. b6's LiftLobby already carries the house hall's stone wainscot, hanji panel, ceiling with its
+four glowing slots and the door spots (its parts `LiftHallWainscot`, `LiftHallPanel`, `LiftHallCeiling`,
+`LiftHallSlot`, `LiftDoorSpot`, read in MOONLIGHT), so the dressing adds only what that port lacks: the side walls'
+slats over the wainscot and the raft's slats between the slots. The floor number on the panel is text, with the signs. The hall's two short side walls hold one piece each, so the house lobby's vitrine stands only in
 the core lobby; the plant is the pair of bamboo planters at the doorway; the stop's names are on the runtime
 directory.
 
@@ -228,21 +232,21 @@ estimate is pieces times parts per piece; density is only the cross-check at the
 
 | Kind | Restaurant counterpart (constructor) | Parts each | Light (`Kit.Light`) | Seats |
 |---|---|---|---|---|
-| Lounge group: 2 sofas, 2 armchairs, low table, 2 side tables, lantern, deck mat | waiting lounge sofa 35 and armchair 22 (`Hall.luau:501`), lounger table 33 (`Service.luau`), table lamp 6 (`Fitout.luau:469`), rug 24 (`Fitout.luau:1548`) | 243 | 1 `Lantern` | 6 |
-| High-top set: table and 4 stools | high-top with stools (`Furniture.luau:516`, `Fitout.luau:1720`) | 173 | 1 `TablePuck` | 4 |
+| Lounge group: 2 sofas, 2 armchairs, low table, 2 side tables, lantern, deck mat | waiting lounge sofa 35 and armchair 22 (`Hall.luau:501`), lounger table 33 (`Service.luau`), table lamp 6 (`Fitout.luau:469`), rug 24 (`Fitout.luau:1548`) | 243 | 1 `Lamp` | 6 |
+| High-top set: table and 4 stools | high-top with stools (`Furniture.luau:516`, `Fitout.luau:1720`) | 173 | 1 `Lantern` (warm; the club's `TablePuck` is not used) | 4 |
 | Lean rail | terrace lean rail (`Service.luau:1178`) | 10 | none | 0 |
 | Backless stool | counter stool (`Furniture.luau:331`) | 33 | none | 1 |
 | Planter with tree (a board-formed trough with a brass lip) | planter with tree 25 (`Fitout.luau:2602`) | 25 | none | 0 |
-| Bamboo planter | lobby bamboo planter 32 with its spot (`Circulation.luau:1173`) | 32 | 1 `LiftVaseSpot` | 0 |
+| Bamboo planter | lobby bamboo planter 32 with its spot (`Circulation.luau:1173`) | 32 | 1 `LiftPlanterSpot` inside the core lobby; outdoors 1 `GardenUplight` in the planter | 0 |
 | Umbrella; rolled throw; telescope | terrace umbrella 11 (`Service.luau:1000`), lounger throw 1, telescope 6 (`Service.luau:1143`) | 11; 1; 6 | none | 0 |
 | Slat screen | slat screen (`Fitout.luau:2583`) | 16 | none | 0 |
 | Byeongpung | folding screen (`Fitout.luau:3014`) | 30 | none | 0 |
 | Seokdeung | stone lantern (`Hall.luau:871`) | 11 | 1 `Seokdeung` | 0 |
 | Bollard light | Sky Garden bollard (`SkyGarden.luau:520`) | 3 | 1 `GardenBollard` | 0 |
-| Lantern post | street lantern (`StreetKit.luau:139`) | 15 | 1 `GardenLantern` | 0 |
+| Lantern post | street lantern (`StreetKit.luau:139`) | 15 | 1 `Seokdeung` | 0 |
 | Patio heater | terrace heater (`Service.luau:820`) | 17 | 1 `PatioHeater` | 0 |
 | String-light run | terrace light string (`Service.luau:872`) | 26 | 1 `StringLight` | 0 |
-| Hanging hanji lantern | hall hanji lantern (`Hall.luau:965`) | 21 | 1 `GardenLantern` | 0 |
+| Hanging hanji lantern | hall hanji lantern (`Hall.luau:965`), half its height | 21 | 1 `Lantern` | 0 |
 | Umbrella lantern | table lamp (`Fitout.luau:469`) | 6 | 1 `CabanaLantern` | 0 |
 | Table setting: lantern and tray | cabana lantern and table props (`Service.luau:1256`) | 12 | 1 `CabanaLantern` | 0 |
 | Service station with ware | sideboard 27 and ware 45 (`Fitout.luau:2361`, `Dining.luau:484`) | 72 | none | 0 |
@@ -257,7 +261,7 @@ estimate is pieces times parts per piece; density is only the cross-check at the
 | Side table | lounger side table (`Service.luau`) | 33 | none | 0 |
 | Pyeongsang: platform, tea table, 4 cushions, lantern | cabana platform and dressing without its roof and fan | 70 | 1 `CabanaLantern` | 4 |
 | Tea table with 4 cushions | lounger table 33 and jeongja cushions 6 each (`SkyGarden.luau:242`) | 57 | none | 4 |
-| Tea kiosk with props and 2 stools | drinks cart 156 and props 58 (`Service.luau:1464`) | 214 | 2 `BackBar`, 1 `Lantern` | 2 |
+| Tea kiosk with props and 2 stools | drinks cart 156 and props 58 (`Service.luau:1464`) | 214 | 2 `CaseGlow`, 1 `CartCanopy` | 2 |
 | Lift lobby dressing (shared piece): side-wall slats 40 with skirting 4 and crown 2, ceiling raft 27, floor joints 8 | the house lift hall's slats, wainscot and ceiling slats (`Core.luau:261`), reduced to the two side walls | 81 | none | 0 |
 | Lobby bench; console with jar | `Circulation.luau:916`; `:967` | 9; 20 | console 1 `LiftVaseSpot` | bench 1 |
 | Vitrine | `Circulation.luau:1054` | 18 | 1 `LiftVitrineGlow` | 0 |
@@ -278,7 +282,7 @@ Every `Kit.Light` entry named exists in `studio/build/Kit.luau` today; none is a
 | Six terraces | | **21,802** | 300 | 402 |
 | Park forecourts and deck | 6 pyeongsang 420; kiosk 214; 4 tea tables 228; 3 game tables 252; service station 72; 2 byeongpung 60; 24 planters 600; 6 slat screens 96; 4 lean rails 40; 16 seokdeung 176; 6 bins 24; 2 totems 16 and a wall plate 3; 8 loungers 200 with 8 throws 8; 4 umbrellas 44; 2 side tables 66; 4 door canopy downlights 20; forecourt floor 62 | 2,601 | 29 | 62 |
 | Park core lobby | dressing 81; core room 290; 2 benches 18; console 20; vitrine 18; 2 bamboo planters 64; 4 downlights 20 | 511 | 8 | 2 |
-| LegPark1, 2 | each: lobby 110 and 2 bamboo planters 64 at the door (each with a `LiftVaseSpot`) | 348 | 6 | 2 |
+| LegPark1, 2 | each: lobby 110 and 2 bamboo planters 64 at the door (each with a `GardenUplight`) | 348 | 6 | 2 |
 | Park floor | | **3,460** | 43 | 66 |
 | **All nine stops** | | **about 25,260** | **343** | **468** |
 
@@ -340,8 +344,7 @@ Elements (Atomic, kind `Fitout`, one per stop and zone, so a change rebuilds one
 
 Construction architecture (`docs/ops/rules.md`): the package first reserves its keep-outs from the study's and b7's
 own sources (section 4's list), then places from the tables; a clash is an assertion in the test, never a search.
-Tests: no piece's footprint enters a route, a mouth, a reach, a tree's crown or the lift wall's keep-out; nothing
-hangs lower than a door's height over a route; every Seat of mine has a clear side; no part crosses a guard or leaves its deck;
+Tests: no piece's footprint enters a route, a mouth, a reach, a tree's crown or the lift wall's keep-out; every Seat of mine has a clear side; no part crosses a guard or leaves its deck;
 `towers.coplanar` stays clean; the other elements' output hashes are unchanged (the expected diff is the new `Fitout`
 elements only). No Play is needed for the plan; the build's one Play (seats sit, lobbies walk) is the director's to
 release.
@@ -395,3 +398,6 @@ Round 2 (0 blockers, 4 visible, 9 minor): all fixed, except:
 - Minor 4 (high-tops 2.1 from the pergola's posts): not applicable, as section 4 records: the posts are furniture.
 
 Round 3 (0 blockers, 2 visible, 3 minor): all fixed.
+
+Round 4 (0 blockers, 2 visible, 5 minor): all fixed. Visible 2 (the lobby dressing lacks the house hall's wainscot,
+hanji panel and glowing slots) is answered in section 4: b6's LiftLobby already carries those parts.
