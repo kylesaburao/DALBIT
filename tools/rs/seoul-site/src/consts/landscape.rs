@@ -46,3 +46,6 @@ pub const RAMP_NAME: &str = "ramp";
 pub const RAMP_SIDES: [u8; 3] = [0, 2, 3];
 /// A shaft's kerbed sides: all four (`seoul_landscape.py:928`).
 pub const SHAFT_SIDES: [u8; 4] = [0, 1, 2, 3];
+/// Kit's table of Plan's values (Plan.luau through Kit): `DOOR_H`'s path is this and `kit_reads::DOOR_H`
+/// (`seoul_landscape_base.py:61`, `plan_scalar("DOOR_H")`).
+pub const PLAN_TABLE: &str = "Plan";
