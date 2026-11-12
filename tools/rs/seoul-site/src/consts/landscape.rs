@@ -40,3 +40,9 @@ pub const TREE_SEED_BITS: u32 = 30;
 pub const TOWER_PATH_PREFIX: &str = "tower";
 /// See [`TOWER_PATH_PREFIX`].
 pub const WALK_WORD: &str = "walk";
+/// The ramp's kerb's owner name, after the `S5` prefix (`seoul_landscape.py:927`, `S5 + "ramp"`).
+pub const RAMP_NAME: &str = "ramp";
+/// The ramp's railed sides: west, east and its north end (`seoul_landscape.py:927`).
+pub const RAMP_SIDES: [u8; 3] = [0, 2, 3];
+/// A shaft's kerbed sides: all four (`seoul_landscape.py:928`).
+pub const SHAFT_SIDES: [u8; 4] = [0, 1, 2, 3];

@@ -14,7 +14,7 @@ use crate::error::SiteError;
 use crate::names::ids;
 use crate::names::keepout::{LAWN, PAVED};
 use crate::names::kinds::Layer;
-use crate::primaries::view::SiteView;
+use crate::primaries::view::{Owner, SiteView};
 
 /// Tops as plan polygons, each with its box (`Index`).
 #[derive(Clone, Debug, Default)]
@@ -81,6 +81,17 @@ pub fn tile_entries(i: &BuildInputs, extra: &[NodeId]) -> Result<Vec<Entry>, Bui
         tiles.push(t);
     }
     Ok(merge_tiles(&tiles).map_err(SiteError::from)?)
+}
+
+/// The site's blocks then the owners' outlines (`s.blocks + owners`): what a piece keeps its reach off, by the
+/// Python's plan rule (`dist_pt_poly` under the reach, `Out::put`) against the outlines the keep-outs carry.
+#[must_use]
+pub fn keep_of<'a>(v: &'a SiteView, owners: &'a [Owner]) -> Vec<&'a [Vec2]> {
+    v.blocks
+        .iter()
+        .map(Vec::as_slice)
+        .chain(owners.iter().map(|w| w.poly.as_slice()))
+        .collect()
 }
 
 /// The grounds a piece is tested against.

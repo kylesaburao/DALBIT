@@ -18,6 +18,7 @@ use crate::fills::out::Out;
 use crate::names::ids;
 use crate::names::kinds::{Layer, RING_FURNITURE};
 use crate::node::{BuildResult, Inputs, NodeCtx, element_node};
+use crate::pieces::ground::keep_of;
 use crate::pieces::kinds::{BENCH, BIN, GRATE, LAMP, TREE};
 use crate::pieces::ring_furniture::arcs::{BlockInputs, blocked, free_arcs};
 use crate::primaries::view::SiteView;
@@ -92,14 +93,8 @@ pub fn ring_arcs(v: &SiteView) -> Vec<(f64, f64)> {
 /// The ring from the Site's view: its pieces kept off the site's blocks and the owners.
 pub fn ring_out(v: &SiteView, key: &str) -> Result<crate::ElementOut<FillFacts>, SiteError> {
     let owners = v.owners();
-    let keep: Vec<&[Vec2]> = v
-        .blocks
-        .iter()
-        .map(Vec::as_slice)
-        .chain(owners.iter().map(|w| w.poly.as_slice()))
-        .collect();
     let mut o = Out::new(ElementId::of(ids::SECTION, RING_FURNITURE, key)?);
-    ring_pieces(&mut o, v, &ring_arcs(v), &keep)?;
+    ring_pieces(&mut o, v, &ring_arcs(v), &keep_of(v, &owners))?;
     o.finish(FillFacts::default())
 }
 
