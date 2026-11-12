@@ -100,7 +100,8 @@ its own scope.
     list of special cases;
   - screen space has one owner: every HUD element claims a named region through one shared layout module, which
     resolves overlaps and hiding (panels, the rail, the hotbar, chat, jump and the thumbstick) for every device size;
-    no element positions itself, and the offline test proves no two visible elements overlap across the size matrix;
+    no element positions itself, and the offline test proves no two visible elements overlap across the size matrix
+    (one overlay layer, for the emergency pill alone, may cover a panel; brief 61 item 180);
   - a bug found in Play means a rule was too narrow: the fix generalises the rule, and its test, rather than adding a special case.
 - **UI is composed from one component hierarchy** (the user, 2026-11-11: "There HAS to be a clear component hiearchy
   that is reused rather than a random lazy list"): one client module per house component (Button by role, Toggle,
