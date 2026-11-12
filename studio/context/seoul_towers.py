@@ -4,7 +4,9 @@
 Answers 4, 6, 10, 16, 22, 26 and 39: 바늘 NEEDLE (A), 바람 GUST (B) and 하늘문 SKY GATE (C) at full scale
 from the archive's lofts; their foundations; the podium galleries from the drum into each tower. Placement only
 through ctx (seoul_plan.py's docstring lists it); no world coordinates here. Rows through ctx.rows() (s1's
-seoul_rows.RowWriter, docs/detail-notes/seoul/rows.md); the towers' geometry helpers are seoul_towers_rows.py.
+seoul_rows.RowWriter, docs/detail-notes/seoul/rows.md) wrapped in seoul_towers_locks.Writer, one view per writer (the
+kit tower modules and each towers module), so a part written without seoul_rows.FLAG_STRUCTURAL raises at its write
+(everything in DalbitSeoul is locked, lights included); the towers' geometry helpers are seoul_towers_rows.py.
 
 API (for the towers' modules: seoul_towers_frame, seoul_towers_lobby, seoul_towers_crown,
 seoul_towers_sky, seoul_towers_lines, seoul_towers_facade_recess, seoul_towers_roof_seat)
@@ -131,6 +133,7 @@ import seoul_stadium_dims as SDIM  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_heads as TH  # noqa: E402,F401  (re-exported: ST.TH)
 import seoul_towers_joint as TJ  # noqa: E402
+import seoul_towers_locks as TK  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
 import seoul_towers_raft as RF  # noqa: E402
 from seoul_towers_joint import joint  # noqa: E402,F401  (re-exported: ST.joint)
@@ -397,7 +400,7 @@ def merge_module(extra, bands, stem, got, windows=None, owners=None):
 def section(ctx):
     import seoul_towers_kit as KT   # lazily: the kit's values import modules that import this one
     import seoul_towers_lift as LF  # lazily: it imports this one
-    rows = ctx.rows()
+    rows = TK.Writer(ctx.rows())   # every part locked, refused at its write (seoul_towers_locks)
     ids = TR.HouseIds()
     towers = tower_records(ctx, rows)
     slots = RF.by_tower(RF.load_slots(ctx) or [], [t["nameEn"] for t in towers])
@@ -412,7 +415,7 @@ def section(ctx):
     owners = {}
     for record in towers:
         if is_kit(record):
-            got, counts = KT.build(ctx, rows, ids, record, record[KIT])
+            got, counts = KT.build(ctx, rows.for_writer(KT.MODULES[record["key"]]), ids, record, record[KIT])
             print(KIT_COUNTS_NOTE % (record["key"], KT.MODULES[record["key"]], sum(counts.values()), counts))
             merge_module(extra, bands, KT.MODULES[record["key"]], got, windows, owners)
     for stem, mod in load_modules():
@@ -420,7 +423,7 @@ def section(ctx):
         kw = {}
         if BANDS_PARAM in inspect.signature(add).parameters:
             kw[BANDS_PARAM] = {key: [dict(b) for b in got] for key, got in bands.items()}
-        merge_module(extra, bands, stem, add(ctx, rows, towers, **kw), windows, owners)
+        merge_module(extra, bands, stem, add(ctx, rows.for_writer(stem), towers, **kw), windows, owners)
     LF.refuse_banks(extra)
     out = rows.tables()
     out.update(extra)

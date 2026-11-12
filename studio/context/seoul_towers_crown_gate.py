@@ -352,7 +352,7 @@ def ledge(w, g, deck, sign):
         p = plan(g, s, t)
         model, meta = w.put(C_SHRUB, 1)
         w.rows.box(p[0], p[1], top + SHRUB[1] / 2, SHRUB[0], SHRUB[0], SHRUB[1], finish=FIN_SHRUB, meta=meta,
-                   flags=ST.SR.FLAG_DECOR, model=model)
+                   flags=ST.SR.FLAG_DECOR + ST.SR.FLAG_STRUCTURAL, model=model)
         count += 1
     return count
 

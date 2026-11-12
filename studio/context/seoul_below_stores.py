@@ -50,7 +50,7 @@ STORE_KINDS = frozenset(("store_equipment", "store_cable", "spares_cage", "deep_
 SPARES_KIND = "spares_cage"
 WORKSHOP_KIND = "workshop"
 STORE_LIGHT = "HwaDown"  # a Kit.Light kind (contract: existing kinds only)
-# Fit's flags (seoul_below_locks): every part locked but what gives light. SOLID is Fit's default.
+# Fit's flags (seoul_below_locks): every part locked, lights included. SOLID is Fit's default.
 SOLID, DECOR = LOCKED, DECOR_LOCKED
 
 # Finishes the kit's FIN roles don't name (checked against the kit's basement Palette list).

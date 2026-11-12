@@ -33,7 +33,7 @@ LAYOUT_ROOMS = "Rooms"  # the layout's list of Room records (the contract's step
 LEVEL = "L2"  # why= the plant level (answer 43)
 FIT_SUFFIX = "Fit"  # why= a room's fit models are named <room><FIT_SUFFIX><n>
 ROLE_PREFIX = "plant."  # why= house ids: house.basement.plant.<kind>.<nnn>
-# the flags (seoul_below_locks): every part locked but what gives light (LIT, the LEDs); SOLID is Fit's default
+# the flags (seoul_below_locks): every part locked, the LEDs too (LIT); SOLID is Fit's default
 SOLID = LOCKED
 DECOR = TRIM_LOCKED  # why= small surface details: no collision, no shadow
 GLAZING = FLAG_NO_SHADOW + LOCKED  # why= the aisle containment's roof glass: solid, no shadow

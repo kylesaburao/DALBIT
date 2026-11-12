@@ -238,7 +238,7 @@ RAM_ATTR_SPAN = "PaRamSpan"
 RAM_ATTR_RING = "PaRamRing"
 
 FLAGS_STEEL = sr.FLAG_STRUCTURAL
-FLAGS_LIT = sr.FLAG_DECOR + sr.FLAG_NO_SHADOW
+FLAGS_LIT = sr.FLAG_DECOR + sr.FLAG_NO_SHADOW + sr.FLAG_STRUCTURAL   # the Tower white lines, locked
 
 
 # ---------------------------------------------------------------------------------------------------- geometry

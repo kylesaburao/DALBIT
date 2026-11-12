@@ -3,8 +3,8 @@
 values (D), the finishes, layers and piece kinds, the Site (the archive's outlines and the district-facing values),
 the Out writer (chunked part rows, the tops and solids the checks read, the pieces, openings and paths), the locks
 (docs/ops/gates.md "Structural lock": Fam, the part families Out writes; FAMILY_FLAGS, the flags each family's parts
-carry, LOCKED for all; EDITABLE_FINISHES, the light finishes, which need none; required_flags(family, finish); Out
-refuses a part without them, ValueError naming the family, finish and missing flags), the
+carry, LOCKED for all, lights included since DalbitSeoul is generated; required_flags(family); Out refuses a part
+without them, ValueError naming the family, finish and missing flags), the
 shared path and pad builders, and the service heads' fit to the other owners: the road's last leg's band ending short
 of a head (dead_end_bands), the roof's overhangs (eave_strip) and the door's face and span (door_face, door_rect,
 door_span, span_blocker, head_door_point). Pure
@@ -89,19 +89,18 @@ class Fam:
 
 
 FAMILIES = tuple(v for k, v in vars(Fam).items() if not k.startswith("_"))
-# The locks (docs/ops/gates.md "Structural lock"): every family's parts are locked; a part that gives light stays
-# editable. Planting locks too: the lawn here, and the trees and the planters' shrubs, the Pieces SeoulSite builds.
+# The locks (docs/ops/gates.md "Structural lock"): every family's parts are locked, lights and planting included (the
+# lawn here, and the trees, the planters' shrubs and the lamps, the Pieces SeoulSite builds): DalbitSeoul is generated.
 LOCKED = FLAG_S
 FAMILY_FLAGS = MappingProxyType({fam: LOCKED for fam in FAMILIES})
-EDITABLE_FINISHES = (F_GLOW,)        # light: editable in any family
 
 
-def required_flags(family, finish):
-    """The flags a part of `family` in `finish` carries at least: FAMILY_FLAGS[family], or none for an
-    EDITABLE_FINISHES finish (ValueError on a family outside FAMILIES)."""
+def required_flags(family):
+    """The flags every part of `family` carries at least: FAMILY_FLAGS[family] (ValueError on a family outside
+    FAMILIES)."""
     if family not in FAMILY_FLAGS:
         raise ValueError(f"seoul_landscape: unknown part family {family!r} (Fam)")
-    return "" if finish in EDITABLE_FINISHES else FAMILY_FLAGS[family]
+    return FAMILY_FLAGS[family]
 
 
 # Piece kinds (StreetKit's constructors; SeoulNames.Site.Pieces' values, in this order)
@@ -458,7 +457,7 @@ class Out:
     @staticmethod
     def check(family, finish, flags):
         """Refuses a part of `family` in `finish` without the flags required_flags gives (the locks)."""
-        missing = [f for f in required_flags(family, finish) if f not in flags]
+        missing = [f for f in required_flags(family) if f not in flags]
         if len(missing) > 0:
             raise ValueError(f"seoul_landscape: a {family} part in {finish} has flags {flags!r}, without "
                              f"{''.join(missing)!r} (FAMILY_FLAGS; docs/ops/gates.md \"Structural lock\")")

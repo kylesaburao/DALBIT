@@ -53,7 +53,7 @@ MODEL_FIT, MODEL_WALLS = "Fit", "WallFit"  # the room's child models: floating g
 LIGHT_DOWN, LIGHT_WALK, LIGHT_COVE, LIGHT_PANEL = "HwaDown", "HwaWalkDown", "Cove", "Panel"  # Kit.Light kinds
 FACE_DOWN, FACE_UP, FACE_FRONT = "Bottom", "Top", "Front"  # NormalId names a light shines from
 KIT_LIGHT_UNUSED = 0                   # a kit light's range, angle and brightness: Kit.Light's own values win
-# A piece's flags (seoul_below_locks): every part locked but what gives light (LIT, LIT_DECOR: an LED face, a screen
+# A piece's flags (seoul_below_locks): every part locked, what gives light too (LIT, LIT_DECOR: an LED face, a screen
 # with its Panel light). SOLID is Fit's default.
 SOLID, DECOR, SEAT = LOCKED, DECOR_LOCKED, SR.FLAG_SEAT + LOCKED
 

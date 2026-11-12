@@ -16,7 +16,7 @@ API
         Tower white underside lines (seoul_production_rig.underside_rows), broken round every part the fixtures
         wrote, then the LED strips (seoul_production_strips) last, under the fixtures' Rig. Each runs on its piece's
         seoul_production_locks.Writer over the one writer, which refuses a part without its lock flags (every part
-        locked but the lights: seoul_production_locks).
+        locked, lights included: seoul_production_locks).
         show is {Venue: Names.Venue, Rig: the fixtures' Rig Models index, Runs: [{Model, Run}] each LED strip run's
         Models index and id}.
     mount_surfaces(table, decoded, fascia) -> {mount id: surface}: the surface each built fixture's Mount offers,
@@ -87,7 +87,7 @@ def mount_surfaces(table, decoded, fascia):
 def build(ctx, table, fascia, runs):
     """The module docstring's build."""
     rs = ctx.rows()
-    piece = {p: locks.Writer(rs, p, table[rig.FINISH]) for p in locks.PIECES}
+    piece = {p: locks.Writer(rs, p) for p in locks.PIECES}
     compounds.rows(piece[locks.PIECE_COMPOUNDS], table)
     structure = rig.rows(piece[locks.PIECE_RIG], table)
     rams.rows(piece[locks.PIECE_RIG], table, structure)

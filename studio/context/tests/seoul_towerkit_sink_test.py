@@ -83,8 +83,9 @@ def _refused(write) -> bool:
 def check_flags():
     """Catches a piece writing a part without the flags its kind requires (seoul_towerkit_values.PIECE_FLAGS): every
     piece but the lattice refuses an unlocked part, the lattice a part not both decor and structural; planting (a
-    decor-only FOLIAGE shrub or LAWN on the planter) is refused as any part is, so it can't stay selectable; light
-    finishes (EDITABLE_FINISHES) need none; the table names every piece."""
+    decor-only FOLIAGE shrub or LAWN on the planter) and light (a GLOW or ACCENT line, decor and no shadow only) are
+    refused as any part is, so neither stays selectable (everything in DalbitSeoul is locked); the table names every
+    piece."""
     rows, sink, _ = fresh()
     m = sink.meta(V.PIECE_BAND, COMPONENT)
     refused = [p for p in V.PIECES if _refused(lambda p=p: sink.box(p, 0, 0, 0, SIZE, SIZE, SIZE, finish=V.STONE,
@@ -98,15 +99,19 @@ def check_flags():
                 if _refused(lambda f=f: sink.box(V.PIECE_PLANTER, 0, 0, 0, SIZE, SIZE, SIZE, finish=f, meta=m,
                                                  flags=SR.FLAG_DECOR))]
     ok = ok and len(planting) == 2
-    ok = ok and rows.count() == 0
+    lights = (V.GLOW, V.ACCENT)
+    light = [f for f in lights
+             if _refused(lambda f=f: sink.box(V.PIECE_BAND, 0, 0, 0, SIZE, SIZE, SIZE, finish=f, meta=m,
+                                              flags=SR.FLAG_DECOR + SR.FLAG_NO_SHADOW))]
+    ok = ok and len(light) == len(lights) and rows.count() == 0
     sink.member(V.PIECE_LATTICE, (0, 0, 0), (5, 0, 0), SIZE, SIZE, finish=V.BRONZE, meta=m, flags=V.FACADE_TRIM)
-    for finish in V.EDITABLE_FINISHES:
+    for finish in lights:
         sink.box(V.PIECE_BAND, 0, 0, 0, SIZE, SIZE, SIZE, finish=finish, meta=m,
-                 flags=SR.FLAG_DECOR + SR.FLAG_NO_SHADOW)
-    ok = ok and rows.count() == 1 + len(V.EDITABLE_FINISHES)
+                 flags=SR.FLAG_DECOR + SR.FLAG_NO_SHADOW + SR.FLAG_STRUCTURAL)
+    ok = ok and rows.count() == 1 + len(lights)
     return ok, (f"every piece refuses an unlocked part ({len(refused)} of {len(V.PIECES)}), the lattice a decor-only "
-                f"one, the planter unlocked planting ({len(planting)} of 2); locked parts and light finishes written "
-                f"({rows.count()})")
+                f"one, the planter unlocked planting ({len(planting)} of 2), the band unlocked light ({len(light)} of "
+                f"{len(lights)}); locked parts and locked lights written ({rows.count()})")
 
 
 def main():

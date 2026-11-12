@@ -273,14 +273,10 @@ selecting or dragging a part in the viewport; scripts are unaffected (the
 swing doors, the strips and the taxis move by CFrame). Anything that opens or
 moves, gives light or sound, or is furniture, fittings or props stays
 editable; "opens or moves" means the moving or lit part itself, not its fixed
-mount. Inside a model that holds a whole district (`Workspace.DalbitSeoul`),
-every part is locked but the parts that give light: Studio's hover selects
-the top Model above any unlocked part, so one unlocked part outlines the
-whole model and stalls Studio (the user, 2026-11-11). There a fixture's
-housing, yoke and truss lock (a laser's housing too), benches and bollards
-lock, sound carriers lock (a sound plays from a locked part), and plants lock
-too (trees, shrubs, beds); only the lit parts (lenses, LED strips, displays,
-lit lines, an emitter's outlet) stay editable. Lock cases are the builder's
+mount. Everything under `Workspace.DalbitSeoul` is locked, lights included,
+because it's generated: a hand edit is lost at the next regeneration, and an
+unlocked part outlines the whole model on hover. Lights outside DalbitSeoul
+keep the normal rule. Lock cases are the builder's
 call by this rule ("Please stop also asking for roblox part lock, that's trivial"),
 recorded in DECISIONS.
 

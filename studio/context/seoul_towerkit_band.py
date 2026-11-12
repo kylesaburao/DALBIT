@@ -23,8 +23,8 @@ soffit rising from the wall line at z - BAND_H):
   COPLANAR_SET (seoul_towers_values.SET) shallower top and bottom, so its laps at the joints never share a face plane
   with its neighbours';
 - not the cool show line: it is returned as eave_line for seoul_towerkit_show.
-The fascia, the brass line and the edge are structure, locked (FLAGS: seoul_rows.FLAG_STRUCTURAL); the warm line,
-a light, stays editable.
+The fascia, the brass line and the edge are structure, locked (FLAGS: seoul_rows.FLAG_STRUCTURAL); the warm line
+(GLOW_FLAGS: no collision, no shadow) locks too, as all of DalbitSeoul does.
 The lines run one member per segment, meeting the next on the joint (shared mitre points where the line keeps its
 offset from the face; the bronze sits square on each segment's arris), each end lengthened by its section's reach
 across the bend times tan(half the bend) so the outside of the bend closes.
@@ -75,7 +75,7 @@ COMPONENT_LINE = "band_line"
 COMPONENT_EDGE = "band_edge"
 COMPONENT_GLOW = "band_glow"
 FLAGS = SR.FLAG_STRUCTURAL                           # stone, brass and the bronze edge are structure, locked
-GLOW_FLAGS = SR.FLAG_DECOR + SR.FLAG_NO_SHADOW       # a light line: no collision, no shadow (the roof's edge light)
+GLOW_FLAGS = SR.FLAG_DECOR + SR.FLAG_NO_SHADOW + FLAGS   # a light line: no collision, no shadow, locked
 BRASS_ACROSS = V.BAND_LINE_H + 2 * V.BAND_LINE_SET   # the groove plus a lap behind each course
 SKIN = V.BAND_LINE_SET                               # the fascia's skin: the groove's depth, so its walls are the skin
 HALF = 0.5

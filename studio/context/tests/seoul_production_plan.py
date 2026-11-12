@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Offline test of studio/context/seoul_production.py (brief 42, s3): its section, checks and client run by s1's plan
-core, every check passing, the contract's counts and client shape, every real part locked but the lights
+core, every check passing, the contract's counts and client shape, every real part locked, lights included
 (seoul_production_locks.misflagged), the rig's clearance envelopes (rig_envelopes: every footing, column and collecting
 beam part inside its member's envelope, no truss while the roof's spines stand for them; Exposed on the exposed members'
 envelopes only, their keys s4's), and Spots' entrance kinds read from a mock Stadium (grand records, then joints).
@@ -76,16 +76,14 @@ def test_sectors():
 
 
 def test_locks(prod):
-    """On the real rows: every part locked but the lights (seoul_production_locks.misflagged). Catches a part the
-    section writes unlocked that gives no light (one unlocked part makes Studio's hover outline all of DalbitSeoul),
-    and a light locked."""
+    """On the real rows: every part locked, lights included (seoul_production_locks.misflagged). Catches a part the
+    section writes unlocked, a light too (one unlocked part makes Studio's hover outline all of DalbitSeoul)."""
     t = sr.reader(prod).decoded()
-    bad = locks.misflagged(t, prod[rig.FINISH])
+    bad = locks.misflagged(t)
     expect(bad == [], "locks: %d misflagged rows: %s" % (len(bad), bad[:5]))
     flags = sr.FIELDS[sr.KEY_PARTS].index("flags")
     locked = sum(1 for row in t[sr.KEY_PARTS] if locks.LOCKED in row[flags])
-    expect(0 < locked < len(t[sr.KEY_PARTS]), "locks: both locked parts and lights (%d of %d locked)"
-           % (locked, len(t[sr.KEY_PARTS])))
+    expect(0 < locked == len(t[sr.KEY_PARTS]), "locks: every part locked (%d of %d)" % (locked, len(t[sr.KEY_PARTS])))
 
 
 def test_tables(ctx, prod):

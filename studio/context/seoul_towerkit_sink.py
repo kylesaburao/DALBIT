@@ -24,7 +24,7 @@ API
     counts() -> {piece: parts}: parts written per piece (a copy).
     chunks() -> [Models index]: the chunk models opened, in order.
     `piece` is one of seoul_towerkit_values.PIECES; any other name raises ValueError. Each part carries at least the
-    flags seoul_towerkit_values.required_flags(piece, finish) gives (the structural lock, docs/ops/gates.md): a part
+    flags seoul_towerkit_values.required_flags(piece) gives (the structural lock, docs/ops/gates.md): a part
     without them raises ValueError naming the piece, the finish and the missing flags, so no piece writes an unlocked
     part silently.
 
@@ -67,7 +67,7 @@ class Sink:
         parts' flags are checked against the piece's required flags."""
         if piece not in V.PIECES:
             raise ValueError("seoul_towerkit_sink: unknown piece %r (seoul_towerkit_values.PIECES)" % (piece,))
-        missing = [f for f in V.required_flags(piece, finish) if f not in flags]
+        missing = [f for f in V.required_flags(piece) if f not in flags]
         if len(missing) > 0:
             raise ValueError("seoul_towerkit_sink: a %s part in %s has flags %r, without %r (seoul_towerkit_values."
                              "PIECE_FLAGS; docs/ops/gates.md \"Structural lock\")"

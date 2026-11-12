@@ -79,7 +79,7 @@ seoul_towerkit_values.SHOW_CHAMFER, which builds the strip ACCENT_LINE_T proud. 
 
 Locks (docs/ops/gates.md "Structural lock"): the stone, glass, reveals, joints and steps are structure (SOLID); the
 lattice, the screen frames and the dark backs are facade trim, no collision and locked (TRIM: decor and structural);
-the glow panels are light and stay editable (LIT).
+the glow panels lock too (LIT: no collision, no shadow, locked), as all of DalbitSeoul does.
 
 API
     RECESS: a slot's depth behind the pier face. SILL_H: a slot's stone head and sill, up the face. REVEAL_W: a
@@ -157,7 +157,7 @@ COMPONENT_STEP = "slot_step"
 
 SOLID = SR.FLAG_STRUCTURAL                        # stone and glass: structure, locked
 TRIM = V.FACADE_TRIM                              # lattice, screen frames and backs: facade, no collision, locked
-LIT = SR.FLAG_DECOR + SR.FLAG_NO_SHADOW           # the glow panels: light, editable
+LIT = SR.FLAG_DECOR + SR.FLAG_NO_SHADOW + SOLID   # the glow panels: no collision, no shadow, locked
 
 
 @dataclass(frozen=True)

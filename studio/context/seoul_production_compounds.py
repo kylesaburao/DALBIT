@@ -35,7 +35,7 @@ cut round the climbing line keeps its largest piece as that part); detail parts 
 component "<role>.<detail>". House parts carry "house.<group>.<role>.<nnn>" ids and their parent's group and role.
 Players may climb anything: nothing here stops them.
 Every part is locked (FLAG_STRUCTURAL, the swinging gate's leaf and the hatch too: seoul_production_locks' rule, every
-part locked but the lights); the compounds hold no light.
+part locked, lights included); the compounds hold no light.
 
 API
     rows(rs, tables) -> list of Models indices, one compound model per compound in table order

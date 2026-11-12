@@ -902,7 +902,7 @@ def head_top(o, name, box, opening, door, h, sides, owners, meta):
             o.w.sign(plate, FACE_NORMAL[face], text, SIGN_FONT, F_INK)
         z -= sh + gap
     light = o.box(((ox0 + ox1) / 2, (oy0 + oy1) / 2, (ox1 - ox0) / 2, (oy1 - oy0) / 2, 0), h - st, h, F_GLOW,
-                  Fam.SERVICE, meta, flags=FLAG_D + FLAG_N)
+                  Fam.SERVICE, meta, flags=FLAG_D + FLAG_N + FLAG_S)
     o.w.light(light, PAVILION_LIGHT, "", 0, 0, 0, "")
 
 

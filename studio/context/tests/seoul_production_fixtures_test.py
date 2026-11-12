@@ -4,8 +4,8 @@ family, a pylon head beside the ring head, a platform row, a sensor and a monito
 Rig model (no show names: the Luau side applies them), the group models, each fixture model's name and attributes, the
 heads' Pan and Tilt pivots, every light, beam and emitter dark, the beams' Kit transparencies, the lasers' beams never
 under LaserMinZ (by seoul_rows' own transform), the haze emitter, the non-show tags, every part's Meta, every part
-locked but the lights (built through the section's seoul_production_locks.Writer, which refuses a part without its lock
-flags) and the per-model part cap, every fixture's mount part touching its mount (a hung unit at its full size, its
+locked, lights included (built through the section's seoul_production_locks.Writer, which refuses a part without its
+lock flags) and the per-model part cap, every fixture's mount part touching its mount (a hung unit at its full size, its
 clamp or arms taking up the room past hang_reach), a new set's bar unit standing on its post's top (MOUNT_TOP: its
 flange exactly on the top at today's projector's standing_rise, its stem meeting the flange and the housing, the housing
 where bar_plan puts it, one Lens holding its beams in the centre of a row of Kit's LASER_UNIT_LENSES lenses
@@ -117,7 +117,7 @@ def col(key, name):
 
 
 def build(tables):
-    rs = locks.Writer(sr.Rows(), locks.PIECE_FIXTURES, FINISH)   # the section's writer: it refuses an unlocked part
+    rs = locks.Writer(sr.Rows(), locks.PIECE_FIXTURES)   # the section's writer: it refuses an unlocked part
     out = spf.rows(rs, tables)
     return rs, out, rs.decoded()
 
@@ -345,9 +345,9 @@ def test_parts(rs, t, tables):
     finishes = set(FINISH.values())
     check("every part's finish comes from the Finish table",
           all(r[col(sr.KEY_PARTS, "finish")] in finishes for r in t[sr.KEY_PARTS]))
-    # catches a part locked that gives light, or one left editable that gives none (a housing, yoke, clamp or bolt)
-    wrong = locks.misflagged(t, FINISH)
-    check("every part locked but the lights (the lens finish's parts and the haze outlet)", wrong == [],
+    # catches a part left editable (a housing, yoke, clamp or bolt, or a light: a lens, a display, the haze outlet)
+    wrong = locks.misflagged(t)
+    check("every part locked, the lights (the lens finish's parts and the haze outlet) included", wrong == [],
           repr(wrong[:5]))
     check("every part names its Meta", all(r[col(sr.KEY_PARTS, "meta")] > 0 for r in t[sr.KEY_PARTS]))
     check("every model within the part cap",

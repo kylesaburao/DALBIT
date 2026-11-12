@@ -72,12 +72,11 @@ def check_owners():
 
 
 def check_locks():
-    """Catches planting left editable (docs/ops/gates.md "Structural lock": inside DalbitSeoul only what gives light
-    stays unlocked): a FOLIAGE or LAWN part of any piece must carry its piece's flags, while GLOW and ACCENT need none."""
-    planting = [(p, f) for p in V.PIECES for f in (V.FOLIAGE, V.LAWN) if V.required_flags(p, f) != V.PIECE_FLAGS[p]]
-    light = [(p, f) for p in V.PIECES for f in (V.GLOW, V.ACCENT) if V.required_flags(p, f) != ""]
-    return not planting and not light, "planting locks with its piece, light needs no flag (off: %s)" % (
-        planting + light)
+    """Catches a piece left editable (docs/ops/gates.md "Structural lock": everything in DalbitSeoul is locked, lights
+    and planting included): every piece requires its PIECE_FLAGS, each carrying FLAG_STRUCTURAL."""
+    off = [p for p in V.PIECES if V.required_flags(p) != V.PIECE_FLAGS[p]
+           or SR.FLAG_STRUCTURAL not in V.required_flags(p)]
+    return not off and set(V.PIECE_FLAGS) == set(V.PIECES), "every piece requires its lock (off: %s)" % off
 
 
 def main():

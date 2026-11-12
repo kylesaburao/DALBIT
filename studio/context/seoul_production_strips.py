@@ -59,7 +59,7 @@ STRIP_END_GAP = 0.2            # studs: the clear gap between a strip's end and 
 STRIP_BREAK_CLEAR = 0.2        # studs: the clear gap each side between a broken strip's end and the carrier through it
 STRIP_MIN_RUN = rig.LIT_MIN_RUN  # studs: a remnant of a broken strip shorter than this is dropped
 
-FLAGS_STRIP = sr.FLAG_DECOR + sr.FLAG_NO_SHADOW
+FLAGS_STRIP = sr.FLAG_DECOR + sr.FLAG_NO_SHADOW + sr.FLAG_STRUCTURAL   # locked as all of DalbitSeoul is
 FULL_TURN = 360.0
 QUARTER_TURN = 90.0
 

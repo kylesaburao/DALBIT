@@ -31,9 +31,9 @@ What it owns
   (P:Foliage), a planter's lawn and shrubs.
 - The piece names (PIECE_*, PIECES): a Sink counts parts per piece and refuses any other name.
 - The locks (docs/ops/gates.md "Structural lock"): PIECE_FLAGS, the flags every part of each piece carries (LOCKED,
-  seoul_rows.FLAG_STRUCTURAL, for structure, facade and glass; FACADE_TRIM, decor and structural, for the lattice);
-  EDITABLE_FINISHES, the finishes of parts that give light, which stay editable in any piece and need none; planting
-  (the planter's lawn and shrubs) locks with its piece. A Sink refuses a part without the flags required_flags gives.
+  seoul_rows.FLAG_STRUCTURAL, for structure, facade, glass and the lit lines and screens; FACADE_TRIM, decor and
+  structural, for the lattice). Every part locks with its piece, lights and planting (the planter's lawn and shrubs)
+  included: DalbitSeoul is generated. A Sink refuses a part without the flags required_flags gives.
 - The lattice patterns (PATTERN_BITSAL for GUST, PATTERN_AJASAL for NEEDLE, PATTERN_TTEULSAL for SKY GATE,
   PATTERN_X for GUST's junction screens; PATTERNS).
 - The tower keys (TOWER_NEEDLE, TOWER_GUST, TOWER_SKYGATE; TOWER_KEYS) and Korean names (HANGUL), from
@@ -48,8 +48,8 @@ What it owns
 API
     kit(name) -> float: Kit.SeoulTowerKit.<name> (ValueError when Kit doesn't assign it exactly once)
     kit_int(name) -> int: the same, for a count (ValueError when it isn't whole)
-    required_flags(piece, finish) -> str: the flags a part of `piece` in `finish` carries at least: PIECE_FLAGS[piece],
-        or none for an EDITABLE_FINISHES finish (ValueError on a piece outside PIECES)
+    required_flags(piece) -> str: the flags every part of `piece` carries at least: PIECE_FLAGS[piece] (ValueError on
+        a piece outside PIECES)
 
 The suite: python3 studio/context/tests/seoul_towerkit_values_test.py
 """
@@ -232,20 +232,18 @@ PIECES = (PIECE_BAND, PIECE_EAVE, PIECE_CAP, PIECE_BRACKET, PIECE_SLOT, PIECE_LA
           PIECE_ROOFSTONE, PIECE_CROWN, PIECE_COLLAR, PIECE_JUNCTION, PIECE_SHOW, PIECE_PLANTER, PIECE_STAIR)
 
 # ---------------------------------------------------------------------------------------------------- locks
-# docs/ops/gates.md "Structural lock": inside DalbitSeoul every part is locked but those that give light, planting
-# too. Every piece is listed, so a new piece can't skip its flag (the Sink refuses a part without it).
+# docs/ops/gates.md "Structural lock": everything inside DalbitSeoul is locked, lights and planting included. Every
+# piece is listed, so a new piece can't skip its flag (the Sink refuses a part without it).
 LOCKED = SR.FLAG_STRUCTURAL
 FACADE_TRIM = SR.FLAG_DECOR + SR.FLAG_STRUCTURAL   # the lattice: no collision, locked
 PIECE_FLAGS = MappingProxyType({**{piece: LOCKED for piece in PIECES}, PIECE_LATTICE: FACADE_TRIM})
-# light (the warm lines and lit screens, the cool show lines): editable in any piece
-EDITABLE_FINISHES = (GLOW, ACCENT)
 
 
-def required_flags(piece: str, finish: str) -> str:
-    """The flags a part of `piece` in `finish` carries at least (module docstring)."""
+def required_flags(piece: str) -> str:
+    """The flags every part of `piece` carries at least (module docstring)."""
     if piece not in PIECE_FLAGS:
         raise ValueError("seoul_towerkit_values.required_flags: unknown piece %r (PIECES)" % (piece,))
-    return "" if finish in EDITABLE_FINISHES else PIECE_FLAGS[piece]
+    return PIECE_FLAGS[piece]
 
 # ---------------------------------------------------------------------------------------------------- patterns
 PATTERN_BITSAL = "bitsal"         # GUST: the diagonal lattice

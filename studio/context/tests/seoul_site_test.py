@@ -20,8 +20,8 @@ the opening's side. The boulevard's links keep a walk off a tower over their run
 of the plate's edge under a tower standing past it (district_plan.g_plate_east) and the Site's grounds over it; and
 s5's north-east service stair at its preferred head corner where it fits (at NE_SERVICE_AT, its passage in three
 legs round Stair L1-L2 A's reservation), else where the search places it. The locks (seoul_landscape_base's
-FAMILY_FLAGS): Out refuses a part without its family's flags, and every row the real section writes is locked or in
-an editable (light) finish.
+FAMILY_FLAGS): Out refuses a part without its family's flags, and every row the real section writes is locked, lights
+included.
 Run from the repo root: python3 studio/context/tests/seoul_site_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -365,11 +365,10 @@ def refused(write):
 
 def test_locks(tables):
     """Catches a part written without its family's required flags (seoul_landscape_base.FAMILY_FLAGS, docs/ops/gates.md
-    "Structural lock"): Out refuses an unlocked part in every family, a decor-only one, one in a family Fam doesn't
-    name, an unlocked door leaf and an unlocked lawn part (planting locks: only light stays editable), writing none
-    of them, and writes a locked part, a locked leaf and a light
-    (EDITABLE_FINISHES) part without the lock. On the real section's tables: every row is locked but those in an
-    editable finish."""
+    "Structural lock": everything in DalbitSeoul is locked, lights included): Out refuses an unlocked part in every
+    family, a decor-only one, one in a family Fam doesn't name, an unlocked door leaf, an unlocked lawn part (planting)
+    and an unlocked light (a Glow part, decor and no shadow only), writing none of them, and writes a locked part, a
+    locked leaf and a locked light. On the real section's tables: every row is locked."""
     rows = base.ROWS
     o = base.Out(types.SimpleNamespace(rows=rows["RowWriter"]))
     gate = o.w.model("Test" + base.Fam.DOOR)
@@ -383,19 +382,20 @@ def test_locks(tables):
           "an unlocked door leaf is refused")
     check(refused(lambda: o.box(UNIT, 0, 1, base.F_LAWN, base.Fam.LAWN, 0, flags="")),
           "an unlocked lawn part is refused (planting locks)")
+    check(refused(lambda: o.box(UNIT, 0, 1, base.F_GLOW, base.Fam.SERVICE, 0, flags=base.FLAG_D + base.FLAG_N)),
+          "an unlocked light is refused (lights lock)")
     check(o.w.count() == 0, f"a refused part is never written ({o.w.count()} written)")
     o.box(UNIT, 0, 1, base.F_SLAB, base.Fam.PLAZA_SLABS, 0)
     o.leaf(gate, 0, 0, 0, 1, 1, 1, base.F_BRONZE, 0)
-    for finish in base.EDITABLE_FINISHES:
-        o.box(UNIT, 0, 1, finish, base.Fam.SERVICE, 0, flags=base.FLAG_D + base.FLAG_N)
-    check(o.w.count() == 2 + len(base.EDITABLE_FINISHES), "locked parts and light parts without the lock are written")
+    o.box(UNIT, 0, 1, base.F_GLOW, base.Fam.SERVICE, 0, flags=base.FLAG_D + base.FLAG_N + base.FLAG_S)
+    check(o.w.count() == 3, "a locked part, a locked leaf and a locked light are written")
     decoded = rows["reader"](tables).decoded()
     parts = decoded[rows["KEY_PARTS"]]
     finish = rows["FIELDS"][rows["KEY_PARTS"]].index("finish")
     unlocked = rows["unlocked_rows"](decoded[rows["KEY_MODELS"]], parts)
-    stray = [(i, parts[i - 1][finish]) for i in unlocked if parts[i - 1][finish] not in base.EDITABLE_FINISHES]
+    stray = [(i, parts[i - 1][finish]) for i in unlocked]
     check(len(parts) > 0 and not stray, f"the real section's {len(parts)} rows: {len(parts) - len(unlocked)} locked, "
-          f"{len(unlocked)} editable, none unlocked outside an editable finish (the first: {stray[:3]})")
+          f"{len(unlocked)} unlocked (the first: {stray[:3]})")
 
 
 def test_yard_link():
