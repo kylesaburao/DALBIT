@@ -27,6 +27,7 @@ local TextChatService = game:GetService("TextChatService")
 
 local Scope = require("../DalbitShared/Scope")
 local HudLook = require("./HudLook")
+local HudViewport = require("./HudViewport")
 local LeftStackRules = require("./LeftStackRules")
 local SettingsRules = require("./SettingsRules")
 local TopStackRules = require("./TopStackRules")
@@ -60,9 +61,8 @@ end
 
 local function hudScale(): number
 	local N = HudLook.Name
-	local camera: Camera? = workspace.CurrentCamera
 	local ref = HudLook.number(N.ReferenceHeight)
-	return SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else ref, {
+	return SettingsRules.scale(HudViewport.height(ref), {
 		ReferenceHeight = ref,
 		MinScale = HudLook.number(N.MinScale),
 		MaxScale = HudLook.number(N.MaxScale),

@@ -22,6 +22,7 @@
 -- equipped one for V.NameSeconds after a switch; HANDS FULL (Kit.Food.Tools.HandsFullWord, HudChips' large pill) above
 -- the bar with the soft refusal tick (Kit.Food.Hand.Sounds.Spot) when Remotes.ToolsResult reports
 -- ToolNames.REASON.HandsFull, shown as long as a switch's name (V.NameSeconds), the name pill hidden meanwhile.
+--   The screen and its touch are HudViewport's (Studio's phone override, Kit.Display.ViewportOverrideAttribute).
 --   Remotes.ToolsResult (seq, ok, reason) is the tools' server's; until it exists the bar listens for it (a warning,
 -- once) and nothing errors.
 --   An open edge panel: the bar keeps clear of it (answer 56). The panel the LocalPlayer's Kit.Display.EdgeOpenAttribute
@@ -60,6 +61,7 @@ local PLAYER = table.freeze({
 	HudNames = "HudNames",
 	SettingsRules = "SettingsRules",
 	EdgeBox = "EdgeBox",
+	HudViewport = "HudViewport",
 })
 type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
 type HudTextT = typeof(require(ReplicatedStorage.DalbitPlayer.HudText))
@@ -69,6 +71,7 @@ type HudIconsT = typeof(require(ReplicatedStorage.DalbitPlayer.HudIcons))
 type HudNamesT = typeof(require(ReplicatedStorage.DalbitPlayer.HudNames))
 type SettingsRulesT = typeof(require(ReplicatedStorage.DalbitPlayer.SettingsRules))
 type EdgeBoxT = typeof(require(ReplicatedStorage.DalbitPlayer.EdgeBox))
+type HudViewportT = typeof(require(ReplicatedStorage.DalbitPlayer.HudViewport))
 local Kit = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.Kit)) :: KitT
 local playerFolder = ReplicatedStorage:WaitForChild(PLAYER.Folder)
 local HudText = require(playerFolder:WaitForChild(PLAYER.HudText)) :: HudTextT
@@ -78,6 +81,7 @@ local HudIcons = require(playerFolder:WaitForChild(PLAYER.HudIcons)) :: HudIcons
 local HudNames = require(playerFolder:WaitForChild(PLAYER.HudNames)) :: HudNamesT
 local SettingsRules = require(playerFolder:WaitForChild(PLAYER.SettingsRules)) :: SettingsRulesT
 local EdgeBox = require(playerFolder:WaitForChild(PLAYER.EdgeBox)) :: EdgeBoxT
+local HudViewport = require(playerFolder:WaitForChild(PLAYER.HudViewport)) :: HudViewportT
 
 local T = Kit.Food.Tools
 local V = T.Hotbar
@@ -163,6 +167,7 @@ fullPill.root.AnchorPoint = Vector2.new(CENTRE, BOTTOM)
 fullPill.root.Visible = false
 gui.Parent = player:WaitForChild(ROBLOX.PlayerGui)
 session:add(gui)
+HudViewport.confine(gui)
 
 -- ---------------------------------------------------------------- state
 
@@ -178,6 +183,12 @@ local layout: HotbarRules.Layout? = nil
 local scale = 1
 local device: string = HotbarRules.DEVICE.Keyboard
 local photo = player:GetAttribute(Kit.PhotoMode.Attribute) == true
+
+-- the device the bar draws for: touch while HudViewport's screen is touch first, else the last input's
+local function shownDevice(): string
+	local touch = HotbarRules.DEVICE.Touch
+	return if HudViewport.touch(device == touch) then touch else device
+end
 local under = false -- the hall DJ panel shows (its box is published): the bar hides and takes no keys
 local DECKS_BOX = EdgeBox.name(D.EdgeBoxAttribute, D.EdgeDecks)
 local fullShown = 0 -- counts HANDS FULL showings; a hide only ends the latest
@@ -240,7 +251,7 @@ local function drawSlot(view: View)
 	view.slot.ring(ring)
 	view.model.strength(ring.model)
 	local index = HotbarRules.indexOf(slots, view.tool)
-	local key = if index ~= nil and HotbarRules.showKeys(device) then HotbarRules.keyLabel(V, index) else nil
+	local key = if index ~= nil and HotbarRules.showKeys(shownDevice()) then HotbarRules.keyLabel(V, index) else nil
 	view.slot.key(key)
 end
 
@@ -298,7 +309,7 @@ local function obstacles(): { HotbarRules.Rect }
 end
 
 local function place()
-	local size = gui.AbsoluteSize
+	local size = HudViewport.area(gui)
 	if size.X <= 0 or size.Y <= 0 then
 		return
 	end
@@ -636,6 +647,14 @@ session:add(player.AttributeChanged:Connect(function(name: string)
 	end
 end))
 session:add(gui:GetPropertyChangedSignal(PROPS.AbsoluteSize):Connect(place))
+for _, connection in
+	HudViewport.watch(function()
+		place()
+		drawAll()
+	end)
+do
+	session:add(connection)
+end
 session:add(bar:GetPropertyChangedSignal(PROPS.CanvasPosition):Connect(names))
 session:add(namePill.root:GetPropertyChangedSignal(PROPS.AbsoluteSize):Connect(names))
 session:add(UserInputService.InputBegan:Connect(onInput))

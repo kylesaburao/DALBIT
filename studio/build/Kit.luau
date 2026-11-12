@@ -239,6 +239,10 @@ Kit.Display = {
 	-- touch controls show (measured from PlayerGui.TouchGui's JumpButton, else Roblox's small-screen place by
 	-- Kit.Player's SprintJump values), nil off touch
 	EdgeJumpAttribute = "EdgeJump",
+	-- Studio only, for phone captures in Play: this LocalPlayer attribute, a Vector3 (width px, height px, touch 1 or
+	-- 0), makes the HUD lay out for that screen and confines each HUD GUI's content to it at the top left
+	-- (ReplicatedStorage.DalbitPlayer.HudViewport, whose header is the contract); outside Studio it is never read
+	ViewportOverrideAttribute = "ViewportOverride",
 }
 -- The inverted look, a display calling for attention (a lift standing open for its passengers): a solid Led field
 -- with black ink, faded between the two looks

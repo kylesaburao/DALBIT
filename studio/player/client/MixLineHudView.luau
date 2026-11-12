@@ -34,6 +34,7 @@ local HudChips = require("./HudChips")
 local HudLook = require("./HudLook")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
+local HudViewport = require("./HudViewport")
 local LeftStackRules = require("./LeftStackRules")
 local SettingsRules = require("./SettingsRules")
 local TopStack = require("./TopStack")
@@ -247,9 +248,8 @@ local function newStack(scope: Scope.Scope): (Frame, UIScale)
 	local scale = Instance.new("UIScale")
 	scale.Parent = stack
 	local function rescale()
-		local camera = workspace.CurrentCamera
 		local ref = HudLook.number(N.ReferenceHeight)
-		scale.Scale = SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else ref, {
+		scale.Scale = SettingsRules.scale(HudViewport.height(ref), {
 			ReferenceHeight = ref,
 			MinScale = HudLook.number(N.MinScale),
 			MaxScale = HudLook.number(N.MaxScale),
@@ -261,6 +261,9 @@ local function newStack(scope: Scope.Scope): (Frame, UIScale)
 	local camera = workspace.CurrentCamera
 	if camera ~= nil then
 		scope:add(camera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale))
+	end
+	for _, c in HudViewport.watch(rescale) do
+		scope:add(c)
 	end
 	return stack, scale
 end
@@ -292,7 +295,7 @@ function MixLineHudView.new(playerGui: Instance, deps: Deps, scope: Scope.Scope)
 	-- the room a row has short of the centre column, reference px
 	local function room(): number
 		local s = scale.Scale
-		return if s > 0 then LeftStackRules.room(gui.AbsoluteSize.X, L, s) / s else 0
+		return if s > 0 then LeftStackRules.room(HudViewport.area(gui).X, L, s) / s else 0
 	end
 	local function layRow(id: string, b: Built)
 		if #b.parts > 0 then
@@ -340,6 +343,7 @@ function MixLineHudView.new(playerGui: Instance, deps: Deps, scope: Scope.Scope)
 	end)
 	scope:add(gui)
 	gui.Parent = playerGui
+	HudViewport.confine(gui)
 
 	-- a new row laid out now and again whenever one of its parts changes size (its words, a measured width)
 	local function add(row: MixLineView.Row, order: number): Built

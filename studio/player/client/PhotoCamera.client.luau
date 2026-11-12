@@ -80,6 +80,7 @@ local EdgeSlot = require("./EdgeSlot")
 local EdgeBox = require("./EdgeBox")
 local HudText = require("./HudText")
 local HudLook = require("./HudLook")
+local HudViewport = require("./HudViewport")
 local HudNames = require("./HudNames")
 local HudChips = require("./HudChips")
 local HudLines = require("./HudLines")
@@ -483,12 +484,12 @@ local touchHint = plate(flyPad, Names.Inst.TouchHint, 2, SECTION_GAP, PAD_X, tou
 hint(touchHint, TOUCH_LINES)
 
 gui.Parent = playerGui
+HudViewport.confine(gui)
 
 -- ---------------------------------------------------------------- the layout
--- the HUD scale now (SettingsRules.scale at the viewport's height)
+-- the HUD scale now (SettingsRules.scale at HudViewport's screen height)
 local function hudScale(): number
-	local camera = workspace.CurrentCamera
-	return SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else P.ReferenceHeight, P)
+	return SettingsRules.scale(HudViewport.height(P.ReferenceHeight), P)
 end
 
 local active = false
@@ -500,7 +501,7 @@ local function place()
 		look(LOOK.EdgeButtons),
 		cfg(A.EdgeSelf),
 		EdgeSlot.shown(player, PRESENCE),
-		gui.AbsoluteSize.Y,
+		HudViewport.area(gui).Y,
 		s,
 		P,
 		if jump ~= nil then jump.y else nil
@@ -519,6 +520,7 @@ end
 -- script-lifetime: the presence attributes and this script's own GUI (ResetOnSpawn off) live for the whole session
 EdgeSlot.watch(player, PRESENCE, place, JUMP)
 gui:GetPropertyChangedSignal(PROP.AbsoluteSize):Connect(place)
+HudViewport.watch(place)
 local viewportWatch: RBXScriptConnection? = nil -- the current camera's, replaced with the camera
 local function watchViewport()
 	if viewportWatch ~= nil then
@@ -688,11 +690,11 @@ enter = function()
 	-- the overlay
 	-- a keyboard reads the keys' hint under the controls; a touch screen without one reads the touch hint, and any
 	-- touch screen has UP and DOWN
-	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local touch = HudViewport.touch(UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
 	keysHint.Visible, topRule.Visible = not touch, not touch
 	topPlate.Size = UDim2.fromOffset(0, if touch then TOP_BARE else TOP_KEYS)
 	touchHint.Visible = touch
-	flyPad.Visible = UserInputService.TouchEnabled
+	flyPad.Visible = HudViewport.touch(UserInputService.TouchEnabled)
 	readouts()
 	place()
 	showOverlay(true)

@@ -20,7 +20,7 @@
 -- GUI px, which the right-edge discs stand over (EdgeSlot); nil off touch. A tap turns sprint on or off as a held Shift
 -- does, by the same start and stop and the same seated rule; a respawn turns it off. Hidden on keyboards, mice and
 -- gamepads; hiding it turns its sprint off. Photo mode (Kit.PhotoMode.Attribute) turning off puts it back as the last
--- input says.
+-- input says. The screen and its touch are HudViewport's (Studio's phone override).
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Sprint. Mirror of
 -- studio/player/client/Sprint.client.luau in the project folder.
 local Players = game:GetService("Players")
@@ -146,6 +146,7 @@ end
 local EdgeDisc = require("./EdgeDisc")
 local HudIcons = require("./HudIcons")
 local HudLook = require("./HudLook")
+local HudViewport = require("./HudViewport")
 local SettingsRules = require("./SettingsRules")
 local EdgeSlot = require("./EdgeSlot")
 local JUMP: string = Kit.Display.EdgeJumpAttribute -- the LocalPlayer's: the jump button's box while touch shows
@@ -194,6 +195,7 @@ local watchedJump: GuiObject? = nil
 local jumpConnections: { RBXScriptConnection } = {}
 local function place()
 	local jump = jumpButton()
+	local screen = HudViewport.area(gui)
 	local size, right, middle
 	if jump ~= nil then
 		size = jump.AbsoluteSize.Y
@@ -211,14 +213,14 @@ local function place()
 			table.insert(jumpConnections, jump:GetPropertyChangedSignal("AbsoluteSize"):Connect(place))
 		end
 	else
-		local screen, origin = gui.AbsoluteSize, gui.AbsolutePosition
+		local origin = gui.AbsolutePosition
 		local rule = EdgeSlot.jumpRule(screen.X, screen.Y, JUMP_RULE)
 		size = rule.size
 		right, middle = rule.x, rule.y + size / 2
 		local at = origin + Vector2.new(rule.x, rule.y)
 		player:SetAttribute(JUMP, Rect.new(at, at + Vector2.new(size, size)))
 	end
-	local d = HudLook.number(HudLook.Name.ButtonSize) * SettingsRules.scale(gui.AbsoluteSize.Y, Kit.Display)
+	local d = HudLook.number(HudLook.Name.ButtonSize) * SettingsRules.scale(screen.Y, Kit.Display)
 	disc.root.Size = UDim2.fromOffset(d, d)
 	disc.root.Position = UDim2.fromOffset(right - size * cfg(ATTR.SprintDiscGap), middle)
 end
@@ -226,7 +228,9 @@ end
 -- shown on a touch screen while the last input is a touch; hiding it turns its sprint off, so no sprint stays on
 -- without its disc to turn it off
 local function visible()
-	local touching = UserInputService.TouchEnabled and UserInputService:GetLastInputType() == Enum.UserInputType.Touch
+	local touching = HudViewport.touch(
+		UserInputService.TouchEnabled and UserInputService:GetLastInputType() == Enum.UserInputType.Touch
+	)
 	if touching then
 		place()
 	else
@@ -239,7 +243,11 @@ local function visible()
 end
 local playerGui = player:WaitForChild(ROBLOX.PlayerGui)
 gui.Parent = playerGui
+HudViewport.confine(gui)
 table.insert(scriptConnections, UserInputService.LastInputTypeChanged:Connect(visible))
+for _, c in HudViewport.watch(visible) do
+	table.insert(scriptConnections, c)
+end
 table.insert(scriptConnections, gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(visible))
 -- photo mode turns every HUD off and back on as it found them: when it ends, the disc is put back as the last input
 -- says (it may have changed meanwhile)

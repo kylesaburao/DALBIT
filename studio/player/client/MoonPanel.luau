@@ -39,7 +39,8 @@
 -- above and below; the body scrolls only while its box is taller than it, the bar in the padding's lane.
 -- Coordinates. The panel's ScreenGui keeps to the core UI's safe insets (ScreenInsets CoreUISafeInsets, as the other edge
 -- discs' GUIs); a second, empty ScreenGui (`probe`, ScreenInsets None) spans the whole viewport, so the insets are the
--- two GUIs' areas' difference, read from their frames (never the boards' topbar height).
+-- two GUIs' areas' difference, read from their frames (never the boards' topbar height). Both GUIs are HudViewport.confine's,
+-- so in Studio the areas are Kit.Display.ViewportOverrideAttribute's screen's.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonPanel. Mirror of studio/player/client/MoonPanel.luau in the project
 -- folder.
 local TweenService = game:GetService("TweenService")
@@ -52,6 +53,7 @@ local HudLines = require("./HudLines")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
 local HudTracks = require("./HudTracks")
+local HudViewport = require("./HudViewport")
 local MoonHudState = require("./MoonHudState")
 local MoonLayout = require("./MoonLayout")
 local MoonLook = require("./MoonLook")
@@ -115,6 +117,7 @@ local function screen(name: string, insets: Enum.ScreenInsets, V: any): (ScreenG
 	area.BackgroundTransparency = CLEAR
 	area.Size = UDim2.fromScale(1, 1)
 	area.Parent = gui
+	HudViewport.confine(gui) -- in Studio, Kit.Display.ViewportOverrideAttribute's screen at the top left
 	return gui, area
 end
 

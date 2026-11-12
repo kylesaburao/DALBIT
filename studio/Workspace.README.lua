@@ -6382,6 +6382,12 @@ House prompts HousePrompts (RunContext Client, ReplicatedStorage.DalbitPlayer)
               Prompt makers change nothing. Rules in
               HousePromptRules; offline test
               studio/player/tests/house_prompts.luau.
+Phone capture In Studio only, the LocalPlayer attribute ViewportOverride
+              (Kit.Display.ViewportOverrideAttribute), a Vector3 (width px,
+              height px, touch 1 or 0), makes the HUD lay out for that screen
+              in its top-left corner (ReplicatedStorage.DalbitPlayer.
+              HudViewport, whose header lists what it covers); outside Studio
+              it is never read.
 
 30. THE MOON PANEL (phase 6c1; brief 25 item 2 and Answers 1; brief 36)
 -----------------------------------------------------------------------

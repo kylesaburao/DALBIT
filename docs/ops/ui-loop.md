@@ -104,6 +104,10 @@ as built, built differently or missing; spec items and code alone never count as
 - A fresh Sonnet `playtest` in the area's test place opens the screen in each state the boards show, at desktop size
   and in the phone layout (forced through the layout module's mode when Studio can't emulate the device), and saves a
   capture of each under `docs/*-captures/` (local only, `ops/captures.md`).
+  - Phone captures in Studio: on the Play client, `game.Players.LocalPlayer:SetAttribute("ViewportOverride",
+    Vector3.new(844, 390, 1))` (width, height, touch 1 or 0; `Kit.Display.ViewportOverrideAttribute`, `HudViewport`)
+    lays the HUD out for that screen in the viewport's top-left corner: crop the capture to it, keep the Studio viewport
+    larger than it, and set `nil` to restore.
 - An Opus verifier compares each capture with its board and the house rules (one row per label, margins and padding,
   12 px text, 44 px targets, nothing clipped or overlapping) and the production UI principles (stage 2), and sends the builder numbered fixes.
 - The builder fixes through an implementer; the playtest recaptures only the states that changed.
