@@ -197,3 +197,17 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
     broken_orbit leaves house.Needle.chamfer_line.021, .061, .100, .101 and .140 dark, each an exact seoul_room entry.
     The ArchLooks hash-order fix and its look change (broken_orbit, falling_embers in ECLIPSE and Seoul, with the
     show-data procedure) come to the user on the next pass.
+30. **The user's findings in MOONLIGHT after the Rust towers' turn** (the user, 2026-11-12, seven captures, local only:
+    "I'm not sure if these issues are a result of in-progress deployment, but document them for next session"). The
+    next session starts here, before the deferred Play:
+    1. **Stadium to towers** ("There is no proper interface from the stadium to the towers, there's just an incomplete
+       cutout which I assume must be some spatial guard preventing blocks - the buildings have to actually connect to
+       each other, and the stadium is an isolated enclosure with a door interface to the towers"). The captures show a
+       ragged opening between a tower and the roof, the stadium visible through an open, unframed gap from a tower's
+       ground level, and the copied roof-seat blocks sitting loose on the drum wall's top. This revises item 21's "cut at
+       the stadium": the towers and the stadium join as built, and the stadium stays closed with a door at each tower.
+    2. **Gaps in the ground** around the new towers ("There's gaps in the ground around the new towers").
+    3. **The Sky Garden lift** ("The sky garden elevator rotation is screwed up from the building"): the lift box stands
+       rotated against its building (a lone dark box on the paving).
+    Also in the captures: a dark ground hall with copper line lights and two floor pools, and a lift lobby doorway
+    (concrete, oak canopy, bollards) opening onto black.
