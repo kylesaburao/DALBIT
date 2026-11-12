@@ -11,9 +11,8 @@ use seoul_core::facts::tower_key::TowerKey;
 use crate::consts::base::{D_SIGN_GAP, D_SIGN_H, D_SIGN_T, D_TOTEM};
 use crate::consts::entry::{HALF_TURN_DEG, TOTEM_LINES, TOTEM_SET_IN_GRIDS, TURN_DEG, TotemLine, WRAP_SHIFT_DEG};
 use crate::fills::entry::paving::EntryFrame;
-use crate::fills::plaza::slab::{Rules, Slab, boulevard};
+use crate::fills::plaza::slab::{Rules, Slab};
 use crate::names::rows::finish as look;
-use crate::primaries::view::SiteView;
 use crate::names::rows::family;
 
 /// A totem part and, for a lettered plate, its sign (face, text).
@@ -47,11 +46,10 @@ fn part(cx: f64, cy: f64, hu: f64, hv: f64, z: (f64, f64), finish: &'static str)
 /// `site.entry.totem`: the stele, its cap and its lettered plates, both faces; `landmarks` are the towers' points (their footprints'
 /// centroids, `seoul_plan.tower_landmark`).
 #[must_use]
-pub fn totem(s: &SiteView, rules: &Rules, landmarks: &[(TowerKey, Vec2)]) -> Vec<TotemPart> {
-    let f = EntryFrame::new(s, rules);
+pub fn totem(f: &EntryFrame, rules: &Rules, landmarks: &[(TowerKey, Vec2)]) -> Vec<TotemPart> {
     let [w, dpt, h, base, cap] = D_TOTEM;
     let cx = f.x0 + rules.grid * TOTEM_SET_IN_GRIDS + dpt / 2.0 + base;
-    let cy = boulevard(s)[0] + s.frame().walk_w / 2.0;
+    let cy = f.y[0] + f.walk_w / 2.0;
     let plain = |slab| TotemPart { slab, sign: None };
     let mut out = vec![
         plain(part(cx, cy, dpt / 2.0 + base, w / 2.0 + base, (0.0, base), look::F_DARK)),
@@ -80,4 +78,18 @@ pub fn totem(s: &SiteView, rules: &Rules, landmarks: &[(TowerKey, Vec2)]) -> Vec
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_bearing_reads_left_positive_within_half_a_turn() {
+        assert_eq!(relative(90.0, 0.0), 90.0);
+        assert_eq!(relative(-90.0, 0.0), -90.0);
+        assert_eq!(relative(10.0, 180.0), -170.0);
+        assert_eq!(relative(180.0, 0.0), -180.0);
+        assert_eq!(relative(350.0, 0.0), -10.0);
+    }
 }

@@ -106,3 +106,18 @@ pub fn ring_cut(s: &SiteView, rules: &Rules, rect: &Rect, slab_grow: f64) -> Vec
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_ring_holds_an_even_count_of_at_least_four_pieces() {
+        assert_eq!(ring_count(1.0, 100.0), RING_MIN_PIECES);
+        assert_eq!(chords(10.0, 8.0), 8);
+        assert_eq!(ring_count(10.0, 8.0), 8);
+        assert_eq!(chords(11.0, 8.0), 9);
+        assert_eq!(ring_count(11.0, 8.0), 10);
+        assert!(sag(100.0, 4) > sag(100.0, 40) && sag(100.0, 40) > 0.0);
+    }
+}

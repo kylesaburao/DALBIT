@@ -28,6 +28,8 @@ pub struct EntryFrame {
     pub c: Vec2,
     /// `rin`: the drum's radius plus a joint.
     pub rin: f64,
+    /// The boulevard's sidewalk (`Site.walk_w`).
+    pub walk_w: f64,
 }
 
 impl EntryFrame {
@@ -39,6 +41,7 @@ impl EntryFrame {
             y: boulevard(s),
             c: s.root,
             rin: s.drum_r + rules.joint,
+            walk_w: s.frame().walk_w,
         }
     }
 
@@ -87,8 +90,7 @@ fn whole(x: f64) -> i64 {
 
 /// `site.entry.paving`: the beds, slabs and bands from the boulevard's end to the drum (`entry`).
 #[must_use]
-pub fn paving(s: &SiteView, rules: &Rules) -> Vec<Slab> {
-    let f = EntryFrame::new(s, rules);
+pub fn paving(f: &EntryFrame, rules: &Rules) -> Vec<Slab> {
     let (x0, [y0, y1], cy) = (f.x0, f.y, f.c.y);
     let (g, j) = (rules.grid, rules.joint);
     let span = whole((y1 - y0) / g) + 1;
@@ -145,9 +147,8 @@ pub fn paving(s: &SiteView, rules: &Rules) -> Vec<Slab> {
 
 /// The bollards across the boulevard's end, `entry_bollard` apart about the axis between its sidewalks (`entry`).
 #[must_use]
-pub fn bollards(s: &SiteView, rules: &Rules) -> Vec<PieceRow> {
-    let f = EntryFrame::new(s, rules);
-    let n = whole((f.y[1] - f.y[0] - 2.0 * s.frame().walk_w) / D_ENTRY_BOLLARD);
+pub fn bollards(f: &EntryFrame) -> Vec<PieceRow> {
+    let n = whole((f.y[1] - f.y[0] - 2.0 * f.walk_w) / D_ENTRY_BOLLARD);
     (0..=n)
         .map(|k| {
             #[allow(clippy::cast_precision_loss)]
@@ -160,4 +161,31 @@ pub fn bollards(s: &SiteView, rules: &Rules) -> Vec<PieceRow> {
             }
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rules() -> Rules {
+        Rules {
+            joint: 0.1,
+            grid: 8.0,
+            band: 1.0,
+            band_every: 2,
+            road_z: -0.5,
+            max_part: 2048.0,
+            set: 0.02,
+            brass_w: 0.25,
+        }
+    }
+
+    #[test]
+    fn every_second_line_from_the_reference_is_a_band() {
+        let r = rules();
+        assert_eq!(line_w(&r, 100.0, 100.0), r.band);
+        assert_eq!(line_w(&r, 108.0, 100.0), r.joint);
+        assert_eq!(line_w(&r, 84.0, 100.0), r.band);
+        assert_eq!(line_w(&r, 92.0, 100.0), r.joint);
+    }
 }

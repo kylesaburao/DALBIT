@@ -12,9 +12,8 @@ use crate::consts::entry::{GLYPH_GAP, PLATE_PAD_GLYPHS, PLATE_PADS, PLATE_SET_IN
 use crate::consts::geom::MIN_PIECE;
 use crate::fills::entry::paving::EntryFrame;
 use crate::facts::Surface;
-use crate::fills::plaza::slab::{Rules, Slab, boulevard};
+use crate::fills::plaza::slab::{Rules, Slab};
 use crate::names::rows::finish as look;
-use crate::primaries::view::SiteView;
 use crate::names::rows::family;
 
 fn mark(rect: Rect, z: (f64, f64), finish: &'static str, flags: &'static str, surface: Option<Surface>, base: bool) -> Slab {
@@ -33,11 +32,11 @@ fn mark(rect: Rect, z: (f64, f64), finish: &'static str, flags: &'static str, su
 /// `site.entry.border`: dark-stone borders along the entry plaza's long edges, from the lawn ring's outer edge to the
 /// drum (`entry_borders`).
 #[must_use]
-pub fn borders(s: &SiteView, rules: &Rules) -> Vec<Slab> {
-    let ([y0, y1], c, j) = (boulevard(s), s.root, rules.joint);
+pub fn borders(f: &EntryFrame, rules: &Rules) -> Vec<Slab> {
+    let ([y0, y1], c, j) = (f.y, f.c, rules.joint);
     let w = D_BORDER;
     let outer = D_PLAZA_R + D_LAWN_RING;
-    let inner = s.drum_r + j;
+    let inner = f.rin;
     [(y0 - w, y0 - j / 2.0), (y1 + j / 2.0, y1 + w)]
         .into_iter()
         .map(|(ya, yb)| {
@@ -75,9 +74,8 @@ pub fn plate_x(rules: &Rules, x0: f64) -> (f64, f64) {
 /// `site.entry.inlay`: 한마당 CONVERGENCE in brass strokes on a dark-stone plate on the axis, a glyph's up plan east and
 /// its reading direction plan south, Korean over English (`wordmark`).
 #[must_use]
-pub fn wordmark(s: &SiteView, rules: &Rules) -> Vec<Slab> {
-    let f = EntryFrame::new(s, rules);
-    let (u, st, cy) = (D_GLYPH, D_STROKE, s.root.y);
+pub fn wordmark(f: &EntryFrame, rules: &Rules) -> Vec<Slab> {
+    let (u, st, cy) = (D_GLYPH, D_STROKE, f.c.y);
     let (widths, plate_w, plate_d, pad) = plate_dims();
     let (xp0, xp1) = plate_x(rules, f.x0);
     let mut out = vec![mark(
@@ -111,9 +109,8 @@ pub fn wordmark(s: &SiteView, rules: &Rules) -> Vec<Slab> {
 /// `site.entry.axis`: the brass line on the arrival axis from the paving's start to the drum, broken by the inlay
 /// (`axis_line`).
 #[must_use]
-pub fn axis(s: &SiteView, rules: &Rules) -> Vec<Slab> {
-    let f = EntryFrame::new(s, rules);
-    let cy = s.root.y;
+pub fn axis(f: &EntryFrame, rules: &Rules) -> Vec<Slab> {
+    let cy = f.c.y;
     let (ip0, ip1) = plate_x(rules, f.x0);
     let x1 = f.east(cy, cy);
     [(f.x0, ip0 - rules.joint), (ip1 + rules.joint, x1)]

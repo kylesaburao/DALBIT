@@ -27,29 +27,30 @@ pub fn id(key: &str) -> Result<NodeId, SiteError> {
 /// The build of part `key`, reading `reads` (`fills::primaries`).
 pub fn build(key: &str, reads: &[NodeId], inputs: &BuildInputs) -> BuildResult<FillFacts> {
     let (s, rules, mut out) = start(ENTRY, key, reads, inputs)?;
+    let f = paving::EntryFrame::new(&s, &rules);
     let [paving, border, axis, inlay, totem] = ids::ENTRY_PARTS;
     match key {
         k if k == paving => {
-            lay(&mut out, role::ENTRY_PAVING, ENTRY_PLACEMENT, &paving::paving(&s, &rules))?;
-            for p in paving::bollards(&s, &rules) {
+            lay(&mut out, role::ENTRY_PAVING, ENTRY_PLACEMENT, &paving::paving(&f, &rules))?;
+            for p in paving::bollards(&f) {
                 out.piece(&p.kind, p.at, p.yaw, p.seed)?;
             }
         }
         k if k == border => {
-            lay(&mut out, role::ENTRY_BORDER, ENTRY_PLACEMENT, &marks::borders(&s, &rules))?;
+            lay(&mut out, role::ENTRY_BORDER, ENTRY_PLACEMENT, &marks::borders(&f, &rules))?;
         }
         k if k == axis => {
-            lay(&mut out, role::ENTRY_AXIS, ENTRY_PLACEMENT, &marks::axis(&s, &rules))?;
+            lay(&mut out, role::ENTRY_AXIS, ENTRY_PLACEMENT, &marks::axis(&f, &rules))?;
         }
         k if k == inlay => {
-            lay(&mut out, role::ENTRY_INLAY, ENTRY_PLACEMENT, &marks::wordmark(&s, &rules))?;
+            lay(&mut out, role::ENTRY_INLAY, ENTRY_PLACEMENT, &marks::wordmark(&f, &rules))?;
         }
         k if k == totem => {
             let mut landmarks = Vec::new();
             for f in &s.facts.footprints {
                 landmarks.push((f.tower, f.centroid()?));
             }
-            let parts = totem::totem(&s, &rules, &landmarks);
+            let parts = totem::totem(&f, &rules, &landmarks);
             let slabs: Vec<_> = parts.iter().map(|p| p.slab.clone()).collect();
             let at = lay(&mut out, role::ENTRY_TOTEM, ENTRY_PLACEMENT, &slabs)?;
             for (p, i) in parts.iter().zip(at) {
