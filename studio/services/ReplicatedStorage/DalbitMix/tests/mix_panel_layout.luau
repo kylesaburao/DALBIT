@@ -21,10 +21,12 @@ local DISPLAY = Kit.Display
 local EPS = 1e-6
 local MIDDLE_DOT = "\u{00B7}"
 local HOUSE_MIN_TEXT = 12 -- the brief's smallest text on screen, px
+-- the Phone board's notch insets: a device's own, no Kit value
+local NOTCH: MixPanelFit.Safe = { left = 47, right = 47, bottom = 21 }
 
 type Result = MixPanelLayout.Result
 type Entry = MixPanelLayout.Entry
-type Case = { name: string, w: number, h: number, kind: string }
+type Case = { name: string, w: number, h: number, kind: string, safe: MixPanelFit.Safe? }
 
 local passed, failed = 0, {}
 local function expect(ok: boolean, what: string)
@@ -57,6 +59,7 @@ local CASES: { Case } = {
 	{ name = "844x390 Phone", w = 844, h = 390, kind = InputKind.Touch },
 	{ name = "667x375 PhoneCompact", w = 667, h = 375, kind = InputKind.Touch },
 	{ name = "667x375 PhoneCompact mouse", w = 667, h = 375, kind = InputKind.Mouse },
+	{ name = "844x390 Phone notch", w = 844, h = 390, kind = InputKind.Touch, safe = NOTCH },
 	{ name = "1024x768 Tablet touch", w = 1024, h = 768, kind = InputKind.Touch },
 	{ name = "1366x1024 touch full", w = 1366, h = 1024, kind = InputKind.Touch },
 	{ name = "1920x1080 pad", w = 1920, h = 1080, kind = InputKind.Gamepad },
@@ -67,8 +70,9 @@ local CASES: { Case } = {
 }
 local TABS = { Tab.DeckA, Tab.Mixer, Tab.DeckB }
 
-local function layout(w: number, h: number, kind: string, tab: string?, more: boolean?): Result
+local function layout(w: number, h: number, kind: string, tab: string?, more: boolean?, safe: MixPanelFit.Safe?): Result
 	return MixPanelLayout.compute({
+		safe = safe,
 		viewport = { w = w, h = h },
 		kind = kind,
 		display = DISPLAY,
@@ -80,13 +84,13 @@ end
 
 -- Every state a case shows: the full modes once, the tabs mode once per tab.
 local function states(case: Case, more: boolean?): { Result }
-	local first = layout(case.w, case.h, case.kind, Tab.DeckA, more)
+	local first = layout(case.w, case.h, case.kind, Tab.DeckA, more, case.safe)
 	if first.mode ~= Mode.Tabs then
 		return { first }
 	end
 	local out: { Result } = {}
 	for _, tab in TABS do
-		table.insert(out, layout(case.w, case.h, case.kind, tab, more))
+		table.insert(out, layout(case.w, case.h, case.kind, tab, more, case.safe))
 	end
 	return out
 end
@@ -126,8 +130,13 @@ test("mode: tabs exactly under the derived width and the height floor, whatever 
 	local width = MixPanelLayout.fullMinWidth(DISPLAY)
 	local height = MixConfig.Input.TabsBelowHeight
 	expect(
-		width == MixPanelConfig.Full.Width + 2 * DISPLAY.ScreenMargin + DISPLAY.ButtonSize + DISPLAY.ButtonGap,
-		"the width is the panel, both margins, the disc and its gap, all read from Kit.Display"
+		width
+			== MixPanelConfig.Full.Width
+				+ MixPanelConfig.Full.Left
+				+ DISPLAY.ScreenMargin
+				+ DISPLAY.ButtonSize
+				+ DISPLAY.ButtonGap,
+		"the width is the panel, its left, the disc's margin, the disc and its gap"
 	)
 	for _, kind in { InputKind.Mouse, InputKind.Touch, InputKind.Gamepad } do
 		expect(layout(width - 1, 900, kind).mode == Mode.Tabs, "one px under the derived width is not tabs")
@@ -189,6 +198,282 @@ test("mode: the tablet panel is 750 wide at scale 1, the compact one fills the r
 		math.abs(compact.panel.y + compact.panel.h - (375 - DISPLAY.ScreenMargin)) < EPS,
 		"the panel is not 16 px from the bottom"
 	)
+end)
+
+test(
+	"phone: under the topbar the compact panel is the PhoneCompact board's 635 x 315 from y 44, 16 above the bottom",
+	function()
+		for _, tab in TABS do
+			local r = layout(667, 375, InputKind.Touch, tab, false, nil)
+			local p = r.panel
+			expect(r.scale == 1, `{tab}: scale {r.scale}`)
+			expect(
+				math.abs(p.w - 635) < EPS and math.abs(p.h - MixPanelConfig.Tabs.MinHeight) < EPS,
+				`{tab}: {p.w} x {p.h}`
+			)
+			expect(
+				math.abs(p.y - MixPanelConfig.Tabs.Top) < EPS,
+				`{tab}: the panel's top is {p.y}, inside the topbar band`
+			)
+			expect(math.abs(375 - p.y - p.h - DISPLAY.ScreenMargin) < EPS, `{tab}: not ScreenMargin above the bottom`)
+			local notch = layout(844, 390, InputKind.Touch, tab, false, NOTCH).panel
+			expect(
+				math.abs(notch.h - MixPanelConfig.Tabs.Height) < EPS and notch.y >= MixPanelConfig.Tabs.Top - EPS,
+				`{tab}: notch phone`
+			)
+		end
+	end
+)
+
+-- BC-DJ-9, 4 and 8: the boards' two text tiers, values at ChipTextSize in Primary and their labels at LabelTextSize in
+-- Secondary, each reading a label and a value of its own
+local Tone, Align = MixPanelNames.Tone, MixPanelNames.Align
+
+local function expectTone(result: Result, name: string, tone: string?, where: string)
+	local entry = result.elements[name]
+	expect(entry ~= nil, `{where}: no {name}`)
+	expect(entry.tone == tone, `{where}: {name} is {tostring(entry.tone)}, not {tostring(tone)}`)
+	if entry.text == nil then
+		return -- a row whose words come at run time (a track title): its tone is its size
+	end
+	local size = if tone == Tone.Value then DISPLAY.ChipTextSize else DISPLAY.LabelTextSize
+	expect(math.abs((entry.textSize or 0) - size * result.scale) < EPS, `{where}: {name} is not {size} px at scale 1`)
+end
+
+test("tiers: values at ChipTextSize, their labels Secondary, as the Main board draws them", function()
+	local full = layout(1280, 720, InputKind.Mouse)
+	for _, id in Deck.Ids do
+		for _, part in { DeckPart.Name, DeckPart.Bpm, DeckPart.Tempo, DeckPart.Time } do
+			expectTone(full, MixPanelNames.deck(id, part), Tone.Value, "full")
+		end
+		for _, part in { DeckPart.BpmLabel, DeckPart.TempoLabel } do
+			expectTone(full, MixPanelNames.deck(id, part), Tone.Label, "full")
+		end
+		expectTone(full, MixPanelNames.deck(id, DeckPart.TrackRow), nil, "full")
+		expect(
+			full.elements[MixPanelNames.deck(id, DeckPart.Time)].align == Align.Right,
+			"full: the time is not right-aligned"
+		)
+	end
+	for _, name in { Element.Title, Element.Song, Element.Cap, Element.PhaseReadout } do
+		expectTone(full, name, Tone.Value, "full header")
+	end
+	for _, name in { Element.SongLabel, Element.CapLabel } do
+		expectTone(full, name, Tone.Label, "full header")
+	end
+	expect(full.elements[Element.PhaseReadout].align == Align.Right, "full: the phase readout is not right-aligned")
+	local mixer = layout(1024, 768, InputKind.Mouse, Tab.Mixer)
+	expectTone(mixer, Element.Song, Tone.Value, "mixer tab")
+	expectTone(mixer, Element.SongLabel, Tone.Label, "mixer tab")
+	expect(mixer.elements[Element.Title] == nil, "mixer tab: the Phone board shows SONG 2 OF 3, not the panel's title")
+	local tablet = layout(1024, 768, InputKind.Mouse, Tab.DeckA)
+	expectTone(tablet, MixPanelNames.deck(Deck.A, DeckPart.TrackRow), Tone.Value, "tablet")
+	expectTone(tablet, MixPanelNames.deck(Deck.A, DeckPart.Bpm), Tone.Value, "tablet")
+end)
+
+test("air: the air tag's words are centred in its pill, in every mode", function()
+	for _, r in
+		{ layout(1280, 720, InputKind.Mouse), layout(1024, 768, InputKind.Mouse), layout(667, 375, InputKind.Touch) }
+	do
+		local air = r.elements[MixPanelNames.deck(Deck.A, DeckPart.Air)]
+		expect(air ~= nil and air.align == Align.Center, `{r.mode}: the air tag is not centred`)
+	end
+end)
+
+test("compact: BPM and TEMPO move to the time row (PhoneCompact board), between the time and the overview", function()
+	local r = layout(667, 375, InputKind.Touch, Tab.DeckB)
+	local time = r.elements[MixPanelNames.deck(Deck.B, DeckPart.Time)]
+	local over = r.elements[MixPanelNames.deck(Deck.B, DeckPart.Overview)]
+	for _, part in { DeckPart.BpmLabel, DeckPart.Bpm, DeckPart.TempoLabel, DeckPart.Tempo } do
+		local e = r.elements[MixPanelNames.deck(Deck.B, part)]
+		expect(e ~= nil, `compact: no {part}`)
+		expect(math.abs(e.rect.y - time.rect.y) < EPS, `compact: {part} is not on the time row`)
+		expect(e.rect.x >= time.rect.x + time.rect.w - EPS, `compact: {part} is not after the time`)
+		expect(e.rect.x + e.rect.w <= over.rect.x + EPS, `compact: {part} runs into the overview`)
+	end
+end)
+
+-- BC-DJ-5 and the lane tags of BC-DJ-6: a deck tab draws both lanes, and every lane carries its deck's tag
+test("lanes: every deck tab draws lanes A and B, each tagged, the jog at its profile's size under them", function()
+	eachState(false, function(case, result)
+		if result.mode ~= Mode.Tabs or result.tab == Tab.Mixer then
+			return
+		end
+		local where = label(case, result)
+		for _, id in Deck.Ids do
+			local lane = result.elements[MixPanelNames.deck(id, DeckPart.Waveform)]
+			local tag = result.elements[MixPanelNames.deck(id, DeckPart.LaneTag)]
+			expect(lane ~= nil, `{where}: no lane {id}`)
+			expect(tag ~= nil and tag.text == id, `{where}: lane {id} has no tag {id}`)
+			expect(tag.rect.x + tag.rect.w <= lane.rect.x + EPS, `{where}: tag {id} runs into its lane`)
+		end
+		local deck = if result.tab == Tab.DeckA then Deck.A else Deck.B
+		local jog = result.elements[MixPanelNames.deck(deck, DeckPart.Jog)]
+		local compact = result.panel.w / result.scale < MixPanelConfig.Tabs.Width - EPS
+		local profile = if compact then MixPanelConfig.Tabs.Compact else MixPanelConfig.Tabs.Tablet
+		expect(
+			math.abs(jog.rect.w / result.scale - profile.Jog) < EPS,
+			`{where}: the jog is {jog.rect.w / result.scale}`
+		)
+	end)
+end)
+
+test("lanes: the full panel and the mixer tab tag both lanes, and the phase row A over B", function()
+	for _, r in { layout(1280, 720, InputKind.Mouse), layout(1024, 768, InputKind.Mouse, Tab.Mixer) } do
+		for _, id in Deck.Ids do
+			local tag = r.elements[MixPanelNames.deck(id, DeckPart.LaneTag)]
+			expect(tag ~= nil and tag.text == id, `{r.mode}: lane {id} untagged`)
+		end
+		local a, b =
+			r.elements[MixPanelNames.deck(Deck.A, DeckPart.PhaseTag)],
+			r.elements[MixPanelNames.deck(Deck.B, DeckPart.PhaseTag)]
+		local meter = r.elements[Element.PhaseMeter]
+		expect(a ~= nil and b ~= nil and a.text == Deck.A and b.text == Deck.B, `{r.mode}: the phase row is untagged`)
+		expect(a.rect.y < b.rect.y and a.rect.y >= meter.rect.y - EPS, `{r.mode}: A is not over B by the meter`)
+	end
+end)
+
+-- BC-DJ-1 and 11: the roles that pick each button's look (MixPanelInk)
+test(
+	"roles: the shown tab TabSelected, the others Tab; MORE Tertiary; HYPE and the disc Strong; hot cue pads Pad",
+	function()
+		local Role = MixPanelNames.Role
+		for _, tab in TABS do
+			local r = layout(1024, 768, InputKind.Mouse, tab)
+			local shown = ({
+				[Tab.DeckA] = Element.TabDeckA,
+				[Tab.Mixer] = Element.TabMixer,
+				[Tab.DeckB] = Element.TabDeckB,
+			})[tab]
+			for _, name in { Element.TabDeckA, Element.TabMixer, Element.TabDeckB } do
+				local want = if name == shown then Role.TabSelected else Role.Tab
+				expect(r.elements[name].role == want, `{tab}: {name} is {r.elements[name].role}`)
+			end
+			expect(r.elements[Element.DecksDisc].role == Role.Strong, `{tab}: the DECKS disc is not Strong`)
+		end
+		local full = layout(1280, 720, InputKind.Mouse)
+		expect(full.elements[Element.More].role == Role.Tertiary, "MORE is not Tertiary")
+		expect(full.elements[Element.Hype].role == Role.Strong, "HYPE is not Strong")
+		for _, id in Deck.Ids do
+			for _, part in MixPanelNames.PadParts do
+				expect(full.elements[MixPanelNames.deck(id, part)].role == Role.Pad, `{id} {part} is not a Pad`)
+			end
+		end
+	end
+)
+
+-- BC-DJ-14: the tempo fader's end words, -8 over its rail and +8 under it (Labels), where no fine buttons stack in its column
+test("tempo: the range's words at the tempo fader's ends, inside its column, top -range and foot +range", function()
+	local range = math.round(MixConfig.Tempo.Range * 100)
+	for _, r in
+		{ layout(1280, 720, InputKind.Mouse), layout(1024, 768, InputKind.Touch), layout(667, 375, InputKind.Touch) }
+	do
+		local id = Deck.A
+		local fader = r.elements[MixPanelNames.deck(id, DeckPart.TempoFader)].rect
+		local top = r.elements[MixPanelNames.deck(id, DeckPart.TempoTop)]
+		local foot = r.elements[MixPanelNames.deck(id, DeckPart.TempoFoot)]
+		expect(top ~= nil and foot ~= nil, `{r.mode}: no tempo range words`)
+		expect(top.text == `-{range}` and foot.text == `+{range}`, `{r.mode}: the words are {top.text} and {foot.text}`)
+		expect(top.tone == Tone.Label and foot.tone == Tone.Label, `{r.mode}: the range words are not Labels`)
+		expect(top.rect.y + top.rect.h <= fader.y + EPS, `{r.mode}: -{range} is not over the rail`)
+		expect(foot.rect.y >= fader.y + fader.h - EPS, `{r.mode}: +{range} is not under the rail`)
+	end
+end)
+
+-- BC-DJ-16: the full panel's crossfader reads A at its left and B at its right (the Main board); the tabs' PLAY A and PLAY B
+-- flank it instead
+test("crossfader: A and B at the full crossfader's ends, outside its rail; none on the tabs", function()
+	local r = layout(1280, 720, InputKind.Mouse)
+	local cross = r.elements[Element.Crossfader].rect
+	local a, b =
+		r.elements[MixPanelNames.deck(Deck.A, DeckPart.CrossTag)],
+		r.elements[MixPanelNames.deck(Deck.B, DeckPart.CrossTag)]
+	expect(a ~= nil and b ~= nil and a.text == Deck.A and b.text == Deck.B, "the crossfader's ends are untagged")
+	expect(a.rect.x + a.rect.w <= cross.x + EPS and b.rect.x >= cross.x + cross.w - EPS, "a tag is on the rail")
+	local tabs = layout(1024, 768, InputKind.Mouse, Tab.Mixer)
+	expect(tabs.elements[MixPanelNames.deck(Deck.A, DeckPart.CrossTag)] == nil, "the tabs tag the crossfader")
+end)
+
+-- BC-DJ-17: the channel's letter under its fader, the meter ending level with the fader's track, and the full panel's
+-- mixer column between two hairlines (the Main board)
+test(
+	"strips: each fader's deck letter under it, its meter level with its track; the mixer between two hairlines",
+	function()
+		for _, r in { layout(1280, 720, InputKind.Mouse), layout(1024, 768, InputKind.Mouse, Tab.Mixer) } do
+			for _, id in Deck.Ids do
+				local fader = r.elements[MixPanelNames.channel(id, ChannelPart.Fader)].rect
+				local meter = r.elements[MixPanelNames.channel(id, ChannelPart.Meter)].rect
+				local tag = r.elements[MixPanelNames.channel(id, ChannelPart.Tag)]
+				expect(tag ~= nil and tag.text == id, `{r.mode}: channel {id} has no letter`)
+				expect(
+					tag.rect.y >= fader.y + fader.h - EPS and math.abs(tag.rect.x - fader.x) < EPS,
+					`{r.mode}: {id} tag`
+				)
+				expect(
+					math.abs(meter.y + meter.h - (fader.y + fader.h)) < EPS,
+					`{r.mode}: meter {id} ends off the track`
+				)
+			end
+		end
+		local full = layout(1280, 720, InputKind.Mouse)
+		local left, right = full.elements[Element.MixerRuleLeft], full.elements[Element.MixerRuleRight]
+		expect(left ~= nil and right ~= nil, "the mixer column has no hairlines")
+		expect(math.abs(left.rect.w - DISPLAY.Hairline) < EPS, "a hairline is not Kit.Display.Hairline wide")
+		expect(MixPanelPieces.surface(Element.MixerRuleLeft, left.kind) == MixPanelPieces.Surface.Rule, "not a rule")
+		local strip = full.elements[MixPanelNames.channel(Deck.A, ChannelPart.High)].rect
+		expect(
+			left.rect.x < strip.x
+				and right.rect.x > full.elements[MixPanelNames.channel(Deck.B, ChannelPart.High)].rect.x,
+			"rules"
+		)
+		expect(
+			layout(1024, 768, InputKind.Mouse, Tab.Mixer).elements[Element.MixerRuleLeft] == nil,
+			"the tabs have rules"
+		)
+	end
+)
+
+-- BC-DJ-22: the Main board's panel at 1280 x 720 is 1152 x 484 from x 24; the tabs' CUE spans two pads under LOAD and
+-- LOOP 4, SYNC under LOOP 8 (the Tablet and PhoneCompact boards)
+test(
+	"geometry: the Main board's 24 px left and 484 px height; the tabs' CUE two pads wide, SYNC under LOOP 8",
+	function()
+		local full = layout(1280, 720, InputKind.Mouse)
+		expect(full.scale == 1, "1280 x 720 is not scale 1")
+		expect(math.abs(full.panel.x - MixPanelConfig.Full.Left) < EPS, `the panel's left is {full.panel.x}`)
+		expect(math.abs(full.panel.h - MixPanelConfig.Full.Height) < EPS, `the panel is {full.panel.h} tall`)
+		for _, r in { layout(1024, 768, InputKind.Mouse), layout(667, 375, InputKind.Touch) } do
+			local function at(part: string): MixPanelLayout.Rect
+				return r.elements[MixPanelNames.deck(Deck.A, part)].rect
+			end
+			local load, loop4, loop8, cue, sync =
+				at(DeckPart.Load), at(DeckPart.Loop4), at(DeckPart.Loop8), at(DeckPart.Cue), at(DeckPart.Sync)
+			expect(
+				math.abs(cue.x - load.x) < EPS and math.abs(cue.x + cue.w - (loop4.x + loop4.w)) < EPS,
+				`{r.mode}: CUE's span`
+			)
+			expect(
+				math.abs(sync.x - loop8.x) < EPS and math.abs(sync.w - loop8.w) < EPS,
+				`{r.mode}: SYNC is not under LOOP 8`
+			)
+		end
+	end
+)
+
+-- BC-DJ-22: the left scales with the panel (the Metrics board's 1920 x 1080 row: left 34 at 1.4), and a scaled panel keeps
+-- clear of the rail
+test("geometry: the full panel's left is Full.Left at its scale, and it stays left of the rail", function()
+	for _, case in CASES do
+		local r = layout(case.w, case.h, case.kind)
+		if r.mode == Mode.Full then
+			local full = MixPanelConfig.Full
+			expect(math.abs(r.panel.x - full.Left * r.scale) < EPS, `{case.name}: left {r.panel.x} at scale {r.scale}`)
+			expect(
+				r.panel.x + r.panel.w <= case.w - MixPanelFit.clear(DISPLAY, nil) + EPS,
+				`{case.name}: into the rail`
+			)
+		end
+	end
 end)
 
 test("overlap: no two elements overlap, containers aside, at every size and tab", function()
@@ -458,7 +743,7 @@ test("content: 4 hot cue pads and a 15-cell meter per channel, fine tempo button
 			local fine = all[MixPanelNames.deck(id, DeckPart.TempoFineDown)] ~= nil
 			expect(fine == (case.kind == InputKind.Touch), `{case.name}: fine tempo buttons present is {fine}`)
 		end
-		for _, name in { Element.HeadphoneLevel, Element.Hype, Element.More, Element.PhaseMeter, Element.Title } do
+		for _, name in { Element.HeadphoneLevel, Element.Hype, Element.More, Element.PhaseMeter, Element.Song } do
 			expect(all[name] ~= nil, `{case.name}: {name} missing`)
 		end
 	end
@@ -697,7 +982,7 @@ local function scaledKnob(result: Result): MixPanelPieces.KnobMetrics
 	}
 end
 
-test("panel corner: the panel takes Kit.Display.CornerRadius at its scale, never a pill; buttons stay round", function()
+test("panel corner: the panel takes Kit.Display.CornerRadius at its scale, never a pill; keys stay round", function()
 	eachState(true, function(case, result)
 		local radius = MixPanelPieces.corner(Element.Panel, Kind.Container, DISPLAY, result.scale)
 		expect(radius ~= nil, `{label(case, result)}: the panel is fully round, one huge pill`)
@@ -707,7 +992,8 @@ test("panel corner: the panel takes Kit.Display.CornerRadius at its scale, never
 		)
 		expect((radius :: number) * 2 < result.panel.h, `{label(case, result)}: the corners meet`)
 		for name, entry in result.elements do
-			if entry.kind == Kind.Button or entry.kind == Kind.Jog then
+			local pad = MixPanelPieces.corner(name, entry.kind, DISPLAY, 1) == MixPanelClientConfig.Look.PadRadius
+			if (entry.kind == Kind.Button or entry.kind == Kind.Jog) and not pad then
 				expect(
 					MixPanelPieces.corner(name, entry.kind, DISPLAY, result.scale) == nil,
 					`{label(case, result)}: {name} is not round`
@@ -736,11 +1022,42 @@ test("nothing empty is drawn: the chat window and key row are regions with no su
 		local over = MixPanelNames.deck(id, DeckPart.Overview)
 		expect(MixPanelPieces.surface(over, Kind.Graphic) == MixPanelPieces.Surface.Clear, `{over} has a plate`)
 	end
+	-- BC-DJ-7: the phase meter is its two rows of cells, with no well behind them (the Main board)
 	expect(
-		MixPanelPieces.surface(Element.PhaseMeter, Kind.Graphic) == MixPanelPieces.Surface.Well,
-		"the phase meter is not a well"
+		MixPanelPieces.surface(Element.PhaseMeter, Kind.Graphic) == MixPanelPieces.Surface.Clear,
+		"the phase meter sits in a well"
+	)
+	-- BC-DJ-1: the tab track is HudTracks' track (the Tablet board's 6% fill and 10% line), not a solid plate
+	expect(
+		MixPanelPieces.surface(Element.Tabs, Kind.Container) == MixPanelPieces.Surface.Well,
+		"the tab track is no well"
 	)
 end)
+
+test(
+	"pad corners: hot cue pads and LOOP 4 and LOOP 8 take the boards' pad radius at the scale; the rest stay round",
+	function()
+		local radii = {
+			CornerRadius = DISPLAY.CornerRadius,
+			TrackRadius = DISPLAY.TrackRadius,
+			ListRadius = DISPLAY.ListRadius,
+			Unit = DISPLAY.Unit,
+		}
+		local padR = MixPanelClientConfig.Look.PadRadius
+		for _, id in Deck.Ids do
+			for _, part in { MixPanelNames.PadParts[1], DeckPart.Loop4, DeckPart.Loop8 } do
+				expect(
+					MixPanelPieces.corner(MixPanelNames.deck(id, part), Kind.Button, radii, 2) == 2 * padR,
+					`{part} is not a pad`
+				)
+			end
+			expect(
+				MixPanelPieces.corner(MixPanelNames.deck(id, DeckPart.Load), Kind.Button, radii, 1) == nil,
+				"LOAD is a pad"
+			)
+		end
+	end
+)
 
 test("inside: every element of the panel, nested ones included, sits inside it by its padding", function()
 	eachState(true, function(case, result)
@@ -826,6 +1143,42 @@ test("knob: the label is never under the dial; HEADPHONE LEVEL's sits beside it,
 		end
 	end)
 end)
+
+-- BC-DJ-14 and 16: each fader's handle and centre mark by mode (the Main, Tablet and Phone boards)
+test(
+	"handles: 16 px caps on the full panel, 20 on the tabs; the crossfader 22 wide, a 44 px square on the tabs",
+	function()
+		local look, unit = MixPanelClientConfig.Look, DISPLAY.Unit
+		local tempo, channel =
+			MixPanelNames.deck(Deck.A, DeckPart.TempoFader), MixPanelNames.channel(Deck.B, ChannelPart.Fader)
+		for _, name in { tempo, channel } do
+			local fullAlong, fullR = MixPanelPieces.handleLook(name, Mode.Full, unit)
+			local tabsAlong = MixPanelPieces.handleLook(name, Mode.Tabs, unit)
+			expect(
+				fullAlong == look.HandleUnits * unit and fullR == look.HandleRadiusUnits * unit,
+				`{name}: full handle`
+			)
+			expect(
+				tabsAlong == look.HandleTabsUnits * unit and tabsAlong > fullAlong,
+				`{name}: the tabs' handle is not taller`
+			)
+		end
+		local crossFull, crossR = MixPanelPieces.handleLook(Element.Crossfader, Mode.Full, unit)
+		expect(
+			crossFull == look.CrossHandleFull and crossR == look.HandleRadiusUnits * unit,
+			"the full crossfader handle"
+		)
+		local crossTabs, tabsR = MixPanelPieces.handleLook(Element.Crossfader, Mode.Tabs, unit)
+		expect(
+			crossTabs == MixConfig.Input.TouchTarget and tabsR == look.CrossHandleTabsRadius,
+			"the tabs' square handle"
+		)
+		expect(MixPanelPieces.centreMark(tempo, Mode.Tabs) == look.TempoMarkLength, "a tempo fader has no centre mark")
+		expect(MixPanelPieces.centreMark(Element.Crossfader, Mode.Full) == look.CrossMarkLength, "no crossfader mark")
+		expect(MixPanelPieces.centreMark(Element.Crossfader, Mode.Tabs) == nil, "the tabs' crossfader has a mark")
+		expect(MixPanelPieces.centreMark(channel, Mode.Full) == nil, "a channel fader has a centre mark")
+	end
+)
 
 test(
 	"fader: the handle is centred at 0.5, at the ends at 0 and 1, from its computed size; defaults are the config's",

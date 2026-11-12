@@ -295,6 +295,9 @@ local function rowAt(
 	for _, name in string.split(DISPLAY.EdgeButtons, ",") do
 		shown[name] = true
 	end
+	-- eight discs at most: the DJ LINE disc is never up beside the DECKS disc (MixLineDisc.shown); this is the set with
+	-- DECKS (with DJ LINE instead, 568 x 320 has no room for either form: an open point of brief 61 item 159)
+	shown[Kit.DjLine.EdgeName] = false
 	local slot = EdgeSlot.place(DISPLAY.EdgeButtons, Kit.MoonPanel.EdgeSelf, shown, screenH, s, DISPLAY)
 	assert(slot ~= nil, "the MOON disc has its slot")
 	local right = SettingsRules.panel(screenW - slot.inset, screenH / 2 - slot.rise, slot.size, 0, screenH, s, DISPLAY)

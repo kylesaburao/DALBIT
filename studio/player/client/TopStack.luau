@@ -15,8 +15,9 @@
 -- writes only the row's Position Y (X scale and offset stay as the HUD set them), sets the row's AnchorPoint Y to 0 and,
 -- while the stack is hidden, holds the row in its holder. The stacks hide while TopStackRules.hidden says: while a client holds
 -- them hidden (TopStack.hide: the MOON panel) or while the hall DJ panel is open (the LocalPlayer's attribute
--- Kit.Display.EdgeOpenAttribute names Kit.Display.EdgeDecks, watched here; brief 61 item 155), the two causes apart, so one
--- ending leaves the other's hide in place.
+-- Kit.Display.EdgeOpenAttribute names Kit.Display.EdgeDecks, watched here; brief 61 item 155) or while a panel covers the rail
+-- on a phone (Kit.Display.EdgeCoverAttribute, watched here: the DJ LINE panel), the causes apart, so one ending leaves the
+-- others' hide in place.
 --   TopStack.Slot                       TopStackRules.Slot
 --   TopStack.claim(slot, row) -> release   put row in the slot; release ends the claim and its connections. A second
 --                                       claim on a slot replaces the first (warned); an unknown slot warns and claims nothing.
@@ -65,6 +66,7 @@ local hidden = false -- the rows wait in their holders (TopStackRules.hidden)
 local player = Players.LocalPlayer
 local EDGE_OPEN = HudLook.text(HudLook.Name.EdgeOpenAttribute) -- the LocalPlayer attribute naming the open edge panel
 local EDGE_DECKS = HudLook.text(HudLook.Name.EdgeDecks) -- the hall DJ panel's name there
+local EDGE_COVER = HudLook.text(HudLook.Name.EdgeCoverAttribute) -- the LocalPlayer attribute naming the disc a cover keeps
 local chatWatched: ChatWindowConfiguration? = nil -- the chat window whose changes restack
 local chatConnections: { RBXScriptConnection } = {} -- its watch, ended when it leaves TextChatService
 local barWatched: ChatInputBarConfiguration? = nil -- the chat's input bar whose changes restack
@@ -190,7 +192,7 @@ end
 
 -- the rows into their holders or back, as TopStackRules.hidden says now
 local function apply()
-	local on = TopStackRules.hidden(held, player:GetAttribute(EDGE_OPEN), EDGE_DECKS)
+	local on = TopStackRules.hidden(held, player:GetAttribute(EDGE_OPEN), EDGE_DECKS, player:GetAttribute(EDGE_COVER))
 	if on == hidden then
 		return
 	end
@@ -298,6 +300,7 @@ serviceScope:add(function()
 end)
 -- the open edge panel: the hall DJ panel's opening hides the stacks, its closing shows them unless a client holds them
 serviceScope:add(player:GetAttributeChangedSignal(EDGE_OPEN):Connect(apply))
+serviceScope:add(player:GetAttributeChangedSignal(EDGE_COVER):Connect(apply))
 apply()
 
 return table.freeze(TopStack)

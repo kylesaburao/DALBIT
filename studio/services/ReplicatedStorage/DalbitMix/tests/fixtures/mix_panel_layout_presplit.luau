@@ -1,8 +1,7 @@
 --!strict
--- The reference layout for tests/mix_panel_split.luau: MixPanelLayout in one file, the form the facade over the
--- MixLayout* siblings must match. Its code is that one file's, with only the require paths pointing up out of
--- tests/fixtures; the identity test lays out the panel with it and with the facade and compares every output. Not a
--- suite (no run command) and never required by the game.
+-- MixPanelLayout in one file as it stood before the split into the MixLayout* siblings (brief 61 item 157 step 1), kept as
+-- a reference; with only the require paths pointing up out of tests/fixtures. No test reads it: the board fixes changed
+-- the layout since. Not a suite (no run command) and never required by the game.
 local MixConfig = require("../../MixConfig")
 local MixNames = require("../../MixNames")
 local MixPanelConfig = require("../../MixPanelConfig")

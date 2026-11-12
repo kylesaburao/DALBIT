@@ -263,7 +263,7 @@ local viewDeps: ProfileView.Deps = {
 	end,
 }
 
-local mayGift: (buyerId: number, recipientId: number) -> boolean -- the store's (set where it is made, below)
+local policy: Store.Store -- the store, for its mayGift and mayBuy (set where it is made, below)
 
 local function publish(player: Player, s)
 	if states[player] ~= s or s.leaving then
@@ -284,7 +284,8 @@ local function publish(player: Player, s)
 			s.session.ledger.loaded,
 			welcome,
 			isStaff(player),
-			mayGift(player.UserId, player.UserId)
+			policy.mayGift(player.UserId, player.UserId),
+			policy.mayBuy(player.UserId)
 		)
 	)
 end
@@ -503,7 +504,7 @@ local robux = Store.new({
 	end,
 	disconnects = disconnects,
 })
-mayGift = robux.mayGift
+policy = robux
 owed = ProfileOwedRun.new({
 	settleOwed = ProfileRules.settleOwed,
 	repay = robux.repay,
@@ -705,7 +706,7 @@ local function join(player: Player)
 	if moments ~= nil then
 		moments.playerReady(player.UserId)
 	end
-	-- the player's policy and passes, which ask Roblox; the State is sent again once they are known (canGift)
+	-- the player's policy and passes, which ask Roblox; the State is sent again once they are known (canGift, canBuy)
 	task.spawn(function()
 		robux.join(player.UserId)
 		publish(player, s)

@@ -12,11 +12,20 @@
 --   Ordinal  -- the place suffixes (1ST, 2ND, 3RD, then TH) and the digits that pick them
 --   State    -- the line's published Configuration: Name (HallMixLine) and Parent (ReplicatedStorage)
 --   Strip    -- the attribute keys on that Configuration: what every listener in the hall sees (CanSkip, VoteText, VoteEndsAt,
---               Result, ResultEndsAt, Played: the turn's track keys joined by Encoding.PlayedSeparator); no key names a player
+--               Result, ResultEndsAt, Played: the turn's track keys joined by Encoding.PlayedSeparator, CapEndsAt: the server time
+--               the running turn's cap is reached); no key names a player
 --   Encoding -- PlayedSeparator, the Played attribute's separator
 --   Mine     -- the Player attribute keys each player sees of themself (State, Place, Action, CalledEndsAt, CanVote, Invite,
 --               InviteEndsAt, Notice, and the turn-end card's SetWord, SetWordEndsAt, SetOutcome (an Outcome name), SetGrades
 --               (the turn's blend ratings), SetShift and SetJobs (MOON), and BarEndsAt (a vote's bar on the player))
+--   PanelHall -- the DJ LINE panel's attribute keys on the line's Configuration (brief 61 items 159 and 165): NextName (the first
+--               player waiting, never the DJ or guest), NextMore (how many more wait), OnDecks (a player DJs; names nobody),
+--               SkipRefusal (why SKIP DJ may not start now, a MixLineNames.Refusal) and SkipOpensAt (when voting opens)
+--   PanelMine -- the DJ LINE panel's Player attribute keys: Place (the player's place in the line, a number), Voted (their ballot
+--               is in), Locked (no DJ role), BarredUntil (a skipped DJ's bar end), TurnResult and TurnResultEndsAt (the player's
+--               own last turn's Outcome name and until when it shows), MarkAt and MarkEndsAt (the server time of the latest line
+--               event that marks the player's DJ LINE disc pending, and when that news lapses, nil while it holds until seen:
+--               MixLineDisc.marks)
 --   Action   -- what the console prompt does for a player: Join, Leave, Take (None for a player on the decks)
 --   Bus      -- the BindableEvents under ServerStorage.<Folder>: SetRated (player, set word, zone) and Crowd (rating word)
 --   Console  -- the runtime prompt's instance names under Workspace: Folder, Part, Prompt
@@ -104,6 +113,7 @@ local Strip = table.freeze({
 	Result = "Result",
 	ResultEndsAt = "ResultEndsAt",
 	Played = "Played",
+	CapEndsAt = "CapEndsAt",
 })
 local Encoding = table.freeze({ PlayedSeparator = "," })
 local Mine = table.freeze({
@@ -122,6 +132,23 @@ local Mine = table.freeze({
 	SetShift = "MixLineSetShift",
 	SetJobs = "MixLineSetJobs",
 	BarEndsAt = "MixLineBarEndsAt",
+})
+local PanelHall = table.freeze({
+	NextName = "PanelNextName",
+	NextMore = "PanelNextMore",
+	OnDecks = "PanelOnDecks",
+	SkipRefusal = "PanelSkipRefusal",
+	SkipOpensAt = "PanelSkipOpensAt",
+})
+local PanelMine = table.freeze({
+	Place = "MixLinePanelPlace",
+	Voted = "MixLineVoted",
+	Locked = "MixLineLocked",
+	BarredUntil = "MixLineBarredUntil",
+	TurnResult = "MixLineTurnResult",
+	TurnResultEndsAt = "MixLineTurnResultEndsAt",
+	MarkAt = "MixLineMarkAt",
+	MarkEndsAt = "MixLineMarkEndsAt",
 })
 local Action = table.freeze({ Join = "Join", Leave = "Leave", Take = "Take", None = "None" })
 local Bus = table.freeze({ Folder = "DalbitMix", SetRated = "SetRated", Crowd = "Crowd" })
@@ -144,6 +171,8 @@ return table.freeze({
 	Strip = Strip,
 	Encoding = Encoding,
 	Mine = Mine,
+	PanelHall = PanelHall,
+	PanelMine = PanelMine,
 	Action = Action,
 	Bus = Bus,
 	Console = Console,
