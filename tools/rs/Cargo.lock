@@ -563,6 +563,7 @@ dependencies = [
  "kit",
  "pysource",
  "seoul-core",
+ "seoul-towerkit",
  "serde",
  "serde_json",
 ]

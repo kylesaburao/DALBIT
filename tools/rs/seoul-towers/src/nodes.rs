@@ -6,6 +6,8 @@
 //!   `seoul_core::sources::frames_inputs`). Output: [`PlacedForm`].
 //! - `seoul.towers.joint.<Tower>` ([`joint_node`]): inputs: the form node, [`LOBBY_TOP_SOURCE`], then the plan frame.
 //!   Output: [`JointRecord`]. The drum's dims are seoul-core constants (the code hash covers them).
+//! - `seoul.towers.stone_spec.<Tower>` ([`crate::spec::node::stone_spec_node`]): the form node, Production's rig list
+//!   and the tower's stone spec values. Output: `TowerStoneSpec`.
 //!
 //! Archive objects, Kit values and the frame's datum items are `seoul_core::sources`' ids, each carrying its value's
 //! fingerprint; a derived source (the joint line, a form law, `LOBBY_TOP`) is the towers' own, and a derived one with
@@ -25,6 +27,7 @@ use crate::form::{FormInputs, placed_form};
 use crate::joint::joint;
 use crate::joint_line::{JointLine, joint_line};
 use crate::law::FormLaw;
+use crate::spec::node::{stone_spec_node, values_source};
 use crate::towers::{ALL, pad_mass};
 
 /// The code hash of this crate's and seoul-core's sources and the workspace's lock (made by `build.rs`).
@@ -77,12 +80,12 @@ fn derived(source: &SourceId, value: &Output) -> Fingerprint {
 }
 
 /// The nodes' parameters: the node's kind and tower (every number they read is an input or a code constant).
-fn params(kind: &str, key: TowerKey) -> Fingerprint {
+pub(crate) fn params(kind: &str, key: TowerKey) -> Fingerprint {
     FingerprintBuilder::new(PARAMS_DOMAIN).str(kind).str(key.key()).finish()
 }
 
 /// The code fingerprint.
-fn code() -> Result<Fingerprint> {
+pub(crate) fn code() -> Result<Fingerprint> {
     Fingerprint::from_hex(CODE_HASH).map_err(|e| TowersError::Graph(e.to_string()))
 }
 
@@ -95,8 +98,8 @@ fn add<T: Serialize>(graph: &mut Graph, source: SourceId, fingerprint: Option<Fi
 }
 
 /// Adds every source the towers' nodes read: the frame's datum items (each unless the graph holds it already: they
-/// are the datum's, shared by every section), Kit's three values, `LOBBY_TOP`, the joint line, each form law and each
-/// pad mass.
+/// are the datum's, shared by every section), Kit's three values, `LOBBY_TOP`, the joint line, each form law, each
+/// pad mass and each tower's stone spec values.
 pub fn add_sources(graph: &mut Graph, cx: &TowerContext) -> Result<()> {
     use crate::context::COLLAR_PROUD_PATH;
     use seoul_core::consts::kit_refs::SEAM_W_PATH;
@@ -131,6 +134,8 @@ pub fn add_sources(graph: &mut Graph, cx: &TowerContext) -> Result<()> {
         let pad = cx.pad(key)?;
         let (source, fingerprint, value) = object_source(&pad.object)?;
         graph.add_source(source, fingerprint, value)?;
+        let spec = cx.spec_values(key)?;
+        add(graph, values_source(key)?, Some(spec.fingerprint), &spec.value)?;
     }
     Ok(())
 }
@@ -194,12 +199,13 @@ pub fn joint_node(key: TowerKey) -> Result<Node> {
     ))
 }
 
-/// Every towers node: each tower's form, then its joint.
+/// Every towers node: each tower's form, then its joint and its stone spec.
 pub fn nodes() -> Result<Vec<Node>> {
     let mut out = Vec::new();
     for key in ALL {
         out.push(form_node(key)?);
         out.push(joint_node(key)?);
+        out.push(stone_spec_node(key)?);
     }
     Ok(out)
 }
