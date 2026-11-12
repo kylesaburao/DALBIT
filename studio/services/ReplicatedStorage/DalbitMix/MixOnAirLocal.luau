@@ -11,8 +11,9 @@
 --     and each deck's loaded key is the merged state's track, so the DJ's own LOAD is handed to prepare at the press;
 --   - once pending is 0 (every press echoed) the feed goes and the published values rule again: the lit deck is litAt over
 --     ShowDeck/ShowAt, and the loaded keys are the published Track attributes, read at that moment. When the feed's show deck
---     is the published one, its own switch time is kept until the published pair next changes, so the hand-back never swaps
---     the lit deck between two picks that agree; when they differ, the published pick lands at its own ShowAt;
+--     is the published one, the earlier of the two switch times is kept until the published pair next changes, so the
+--     hand-back never swaps the lit deck back between two picks that agree and the DJ's lights are never behind the
+--     listeners'; when they differ, the published pick lands at its own ShowAt;
 --   - with no engine, no pending presses or no merged state nothing is predicted: the lit deck is litAt over the published
 --     values and each deck's key is its Track attribute, handed to prepare when it changes: every listener's
 --     rule.
@@ -130,12 +131,20 @@ local function start(l: Local, published: Published, now: number): MixShowDeckFe
 	return feed
 end
 
+-- the earlier of two switch times: nil (or a ShowAt that is no number) has landed already, as litAt reads it
+local function earlier(mine: number?, published: unknown): number?
+	if mine == nil or type(published) ~= "number" then
+		return nil
+	end
+	return math.min(mine, published)
+end
+
 local function handBack(l: Local, published: Published, prepare: ((key: string) -> boolean)?)
 	l.feed, l.sampledAt = nil, nil
 	l.carry = if l.showDeck == MixShowDeck.publishedDeck(published.showDeck)
 		then {
 			showDeck = l.showDeck,
-			showAt = l.showAt,
+			showAt = earlier(l.showAt, published.showAt),
 			publishedDeck = published.showDeck,
 			publishedAt = published.showAt,
 		}
