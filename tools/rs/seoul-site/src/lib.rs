@@ -14,10 +14,11 @@
 //!   [`SiteError::Unported`].
 //! - [`register`]: one `register_*` per layer.
 //! - [`oracle`]: the committed Site page decoded into rows keyed by Meta and model family, the packages' shared
-//!   oracle and the diff report's reader.
+//!   oracle and the diff report's reader; [`diff`]: the per-element diff report against the committed page.
 
 pub mod checks;
 pub mod consts;
+pub mod diff;
 pub mod error;
 pub mod facts;
 pub mod fills;
