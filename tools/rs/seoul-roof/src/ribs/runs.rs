@@ -142,6 +142,7 @@ fn hub_cut(sh: &ShellData, rules: &RibRules, r: &RibLine, sp: Span) -> Result<Sp
                 key: 0,
                 more: Vec::new(),
                 solids: Vec::new(),
+                sides: Vec::new(),
             };
             if low {
                 (sp.s0, sp.start) = (cut, face);
@@ -205,6 +206,7 @@ pub fn rib_face(
         key: first.pos,
         more: planes[1..].to_vec(),
         solids: Vec::new(),
+        sides: planes,
     })
 }
 
