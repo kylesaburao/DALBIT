@@ -260,7 +260,12 @@ end
 local function tileLane(l: Lanes, laneFrame: Frame): MoonScroller.Scroller
 	local V, D = l.draw.V, l.draw.D
 	local columns = if l.compact then V.CardColumns else V.TileColumns
-	l.rows = MoonStoreRules.lane(l.s, l.groups, columns, { line = D.LabelHeight, head = D.ListLineHeight, tile = V.TileHeight })
+	l.rows = MoonStoreRules.lane(
+		l.s,
+		l.groups,
+		columns,
+		{ line = D.LabelHeight, head = D.ListLineHeight, tile = V.TileHeight }
+	)
 	local rows: { MoonScroller.Row } = {}
 	l.heights = {}
 	for _, r in l.rows do
