@@ -50,9 +50,10 @@ pub const LANTERN_INSET: f64 = 1.6;
 pub const TRAY: [f64; 3] = [1.6, THIN, 1.0];
 pub const POT: [f64; 2] = [0.7, 0.55];
 pub const CUP: [f64; 2] = [0.35, 0.25];
-/// A floor cushion's side and height, and its gap from the centre block (`skygarden_plan.py`'s `CUSHION`: the
-/// house's floor cushion is 2 square and half a stud high).
-pub const CUSHION: [f64; 2] = [2.0, 0.5];
+/// A floor cushion's side and height, in the garden plan's studs (`skygarden_plan.py`'s `CUSHION`: the house's
+/// `Plan.FLOOR_CUSHION` and `Plan.FLOOR_CUSHION_H`, which `tests/garden_constants.rs` reads there), and its gap from
+/// the centre block (`CUSHION["gap"]`).
+pub const CUSHION: [f64; 2] = [2.4, 0.5];
 pub const CUSHION_GAP: f64 = 0.6;
 
 /// A cushion: a Seat players sit on, seen, so it casts its shadow.
@@ -211,9 +212,9 @@ pub fn pavilion(fit: &mut Fit<'_>) -> crate::Result<()> {
     );
     fit.add(block.tag, cup, fit.finish(Mat::Hanji), FLAGS);
     let fabric = fit.finish(Mat::Canopy);
-    let [side, tall] = CUSHION;
+    let [side, tall] = CUSHION.map(|v| v * PS);
     let half = (block.hi[0] - block.lo[0]).max(block.hi[2] - block.lo[2]) / 2.0;
-    let off = half + CUSHION_GAP + side / 2.0;
+    let off = half + CUSHION_GAP * PS + side / 2.0;
     for out in [Vec3::X, -Vec3::X, Vec3::Z, -Vec3::Z] {
         let centre = Vec3::new(mid[0], floor + tall / 2.0, mid[2]) + out * off;
         // The sitter faces the table.

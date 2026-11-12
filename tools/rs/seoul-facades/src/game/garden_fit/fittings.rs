@@ -42,9 +42,9 @@ pub const SCOPE_BASE: [f64; 2] = [1.4, 0.2];
 pub const SCOPE_YOKE: [f64; 3] = [0.9, 0.6, 0.8];
 /// The tube's diameter over the drawn head's side: the round that holds the head's square section.
 pub const SCOPE_TUBE: f64 = 1.45;
-/// The objective ring's diameter over the tube's (`SCOPE["ring_r"]` over `SCOPE["tube_r"]`) and its length
-/// (`SCOPE["ring_l"]`).
-pub const SCOPE_RING: [f64; 2] = [1.2, 0.5];
+/// The objective ring's diameter over the tube's (`SCOPE["ring_r"]` over `SCOPE["tube_r"]`, to two places) and its
+/// length (`SCOPE["ring_l"]`).
+pub const SCOPE_RING: [f64; 2] = [1.22, 0.5];
 /// The eyepiece's diameter and length (`SCOPE["eye_r"]` twice, `SCOPE["eye_l"]`).
 pub const SCOPE_EYE: [f64; 2] = [0.36, 0.6];
 /// A plate's set along the deck from its telescope (`skygarden_plan.py`'s `PLATE_SET`).
@@ -58,7 +58,8 @@ pub const PLATE_TILT: f64 = 35.0;
 pub const PLATE_POST: f64 = 0.25;
 /// A plate panel's thickness: the package's least size.
 pub const PLATE_T: f64 = THIN;
-/// A nosing's depth along the run and its height (`Kit.Detail.BRASS_LINE`'s scale: a brass line on the step's edge).
+/// A nosing's depth along the run (a brass line's size, `Kit.Detail.BRASS_LINE`, which `tests/garden_constants.rs`
+/// reads there) and its height (the package's least size).
 pub const NOSING: [f64; 2] = [0.3, THIN];
 /// A step light's slot: width, height and depth out of the riser (`skygarden_plan.py`'s `STEP_LIGHT`, the depth
 /// brought up to a part's least).
