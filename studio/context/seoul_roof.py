@@ -51,9 +51,10 @@ API (seoul_plan's section contract; plan studs, z above the street):
   (short near it, following the spine's rise), ENV_MOUTH and ENV_TOWER_EDGE runs of at most dims.ENVELOPE_SEG, and
   ENV_SHELL square tiles of dims.SHELL_TILE, finer near the towers and the shoes; no box reaches into a shoe (b3's
   shoes, else the fit's stand-ins) by more than Kit.Detail.JOINT_TOL (seoul_roof_envelopes).
-- spine_curves(ctx, n=SPINE_SAMPLES) -> [{tower, spring, points, section}]: per tower its spine's centre curve (n + 1
-  points from the roof's edge to the stage's centre, on S less half the spine's depth: it rises with the shell, answer
-  139), its spring on the face and its section (w, h); s3 hangs the rings from these.
+- spine_curves(ctx, n=SPINE_SAMPLES) -> [{tower, spring, points, section}]: per tower its spine's centre curve (at
+  most n + 1 points from the roof's edge to the stage's centre, cut per spine_curves_of, on S less half the spine's
+  depth: it rises with the shell, answer 139), its spring on the face and its section (w, h); s3 hangs the rings
+  from these.
 - dry_zone(ctx) -> {DZ_POLYGONS: [[{x, y}, ...], ...], DZ_ZMIN, DZ_ZMAX, DZ_ZTOP}: the roof's plan footprint inside the
   mouths and the return (the open strip beyond the return takes rain) as convex CCW pieces sharing edges (plan studs,
   Fixtures' frame), the dry space from the street (DZ_ZMIN) up to the roof's lowest underside (DZ_ZMAX); studio/sky's
@@ -83,9 +84,10 @@ Peers (each read through its owner):
   tower over roof_band's heights (face_band reads s3's rig_envelopes itself)), the slot and the shoe depth (its
   SLOT_W, SHOE_DEPTH) and b3's shoes (seoul_towers_roof_seat.shoes(ctx), checks only); the seat module missing
   raises ImportError; the trusses' lines, height and section from the archive through ctx (trusses; their heights
-  by seoul_roof_dims' shell-free deck line, which s3's rig reads too), never
-  through s3's rig functions or tables, as s3's rig reads roof_springs and spine_curves (seoul_production_spines);
-  s3's rig_envelopes and Production tables only in checks; the fins' radius (seoul_stadium_dims.FIN_R1); the entry axis
+  by seoul_roof_dims' shell-free deck line, which s3's rig reads too); roof_springs and spine_curves never reach s3's
+  spine_lines or the roof read in seoul_production_spines, as s3's rig reads them (the towers' housed columns read
+  s3's rig_envelopes, which reads no roof function while the spine curves are here); Production's tables only in
+  checks; the fins' radius (seoul_stadium_dims.FIN_R1); the entry axis
   (seoul_stadium_dims.ARRIVAL's bearing).
 """
 from __future__ import annotations
