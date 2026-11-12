@@ -129,6 +129,8 @@
 --   ClubLifeTrip       the B2B DJs' and the guest's way in and out, and the lounge
 --   ClubLifeGuest      the guest set
 --   ClubLifeB2BLoop    the B2B's controller, the night clock and the stand-aside
+--   ClubLifeHold       the house hold for a player DJ (SoundSync's Handed for ECLIPSE's zone); ClubLifeAside the hold's
+--                      rules and Hina's spot beside the booth (pure); VenueDeckSource and DeckOnAir the deck on air
 --   ClubLifeSpawn      the cast at start
 -- Offline tests: studio/club/tests/clubliferules.luau, clublifestint.luau, clublifecast.luau, clublifevenue.luau.
 --
