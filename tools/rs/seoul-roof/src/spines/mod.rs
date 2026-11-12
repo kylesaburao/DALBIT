@@ -25,7 +25,7 @@ use crate::names::ids::{self, MAIN};
 use crate::names::keepout::{FIXTURE, class};
 use crate::names::kinds::{KEEPOFF, Layer, SEAT, SPINE, SPINE_CROWN, SPINE_CURVE};
 use crate::node::{BuildResult, Inputs, NodeCtx, element_node};
-use crate::primaries::{shell_id, tower_kind_id};
+use crate::primaries::{KeepOffFacts, shell_id, tower_kind_id};
 use crate::spines::consts::SpineRules;
 use crate::spines::crown::CrownFacts;
 use crate::spines::spine::SpineFacts;
@@ -45,7 +45,7 @@ fn read<F: serde::de::DeserializeOwned>(inputs: &BuildInputs, id: &NodeId) -> Re
 pub fn build_spine_curve(inputs: &BuildInputs, tower: TowerKey) -> BuildResult<SpineCurve> {
     let shell: ElementOut<ShellData> = read(inputs, &shell_id()?)?;
     let seat: ElementOut<Seat> = read(inputs, &tower_kind_id(SEAT, tower)?)?;
-    let keepoff: ElementOut<()> = read(inputs, &tower_kind_id(KEEPOFF, tower)?)?;
+    let keepoff: ElementOut<KeepOffFacts> = read(inputs, &tower_kind_id(KEEPOFF, tower)?)?;
     let fixture = class(FIXTURE)?;
     let facts = curve::spine_curve(&shell.facts, &seat.facts, keepoff.keep_outs.as_slice(), &fixture)
         .map_err(RoofError::from)?;
