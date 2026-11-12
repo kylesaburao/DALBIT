@@ -15,6 +15,7 @@ local EdgeSlot = require("../client/EdgeSlot")
 local MixPanelEdge = require("../client/MixPanelEdge")
 local HudLayout = require("../client/HudLayout")
 local SettingsNames = require("../client/SettingsNames")
+local SprintNames = require("../client/SprintNames")
 
 local planSrc, kitSrc = ...
 assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source (see the header)")
@@ -900,6 +901,21 @@ test("cover: while a panel covers the rail only the disc it keeps shows; watch r
 	flush()
 	truthy(calls == 1, "the cover changing calls back")
 end)
+
+test(
+	"clear: the touch RUN disc hides under a cover and while the DJ panel is open, nothing else (items 155.2, 158)",
+	function()
+		local RUN = SprintNames.Gui.Disc -- a control off the rail: never the disc a cover keeps
+		truthy(EdgeSlot.clear(RUN, nil, nil, DECKS), "shows with nothing covering and no panel open")
+		truthy(not EdgeSlot.clear(RUN, DECKS, nil, DECKS), "hides while a panel covers the rail")
+		truthy(not EdgeSlot.clear(RUN, nil, DECKS, DECKS), "hides while the DJ panel is open")
+		for _, other in string.split(Kit.Display.EdgeButtons, ",") do
+			if other ~= DECKS then
+				truthy(EdgeSlot.clear(RUN, nil, other, DECKS), "shows while the " .. other .. " panel is open")
+			end
+		end
+	end
+)
 
 test("extent: the rail's width is its columns of discs and ScreenMargin, its leftmost disc's left edge", function()
 	local order = Kit.Display.EdgeButtons
