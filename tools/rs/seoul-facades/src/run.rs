@@ -6,7 +6,7 @@
 //! - [`place`]: each tower's placed form (`seoul-towers`) and the study frame's placement from it;
 //! - [`tower`]: stage 2 and the game packages for one tower, by element;
 //! - [`entries`]: the per-element entries and each tower's index in the shared cache;
-//! - [`error`]: [`RunError`].
+//! - [`error`]: the run's error, [`RunError`].
 //!
 //! [`run`] takes the repo (Kit, the archive), the finish map and the cache, so a test runs it on a cache of its own.
 
@@ -43,12 +43,13 @@ use crate::study::{Prim, Tower};
 use entries::{
     CachedElement, IndexEntry, RunFact, TowerIndex, TowerKeyParts, element_fingerprint, index_item, tower_fingerprint,
 };
-use tower::{ElementGame, Stage2, TowerGame, stage2};
+use tower::{Stage2, TowerGame, stage2};
 
 /// Kit's tower kit table, which holds the show switches.
 pub const SHOW_TABLE: &str = "SeoulTowerKit";
 /// Each show role's switch in [`SHOW_TABLE`] (1 on, 0 off).
-pub const SHOW_SWITCHES: [(ShowRole, &str); 2] = [(ShowRole::Eave, "SHOW_EAVE_ON"), (ShowRole::Chamfer, "SHOW_CHAMFER_ON")];
+pub const SHOW_SWITCHES: [(ShowRole, &str); 2] =
+    [(ShowRole::Eave, "SHOW_EAVE_ON"), (ShowRole::Chamfer, "SHOW_CHAMFER_ON")];
 /// A switch's value when its role plays.
 const SWITCH_ON: f64 = 1.0;
 /// The fingerprint domain of the Kit values every element's key reads.
@@ -100,7 +101,7 @@ pub struct RunOut {
     pub elements: Vec<ElementRows>,
     /// Each tower's run, in `TOWERS` order.
     pub towers: Vec<TowerRun>,
-    /// The Models values the rows couldn't carry ([`apply_unwritten`]).
+    /// The containers written `default` where they stream Nonatomic ([`apply_unwritten`]).
     pub unwritten: usize,
     /// `LOBBY_TOP` (studs), the Facade table's lobby top.
     pub lobby_top: f64,
@@ -231,7 +232,7 @@ fn to_cache(
     hooks: &HookValues,
 ) -> Result<(TowerIndex, Vec<CachedElement>)> {
     let container = ElementId::container(game.tower);
-    game.elements.entry(container).or_insert_with(ElementGame::default);
+    game.elements.entry(container).or_default();
     let mut index = TowerIndex::default();
     let mut elements = Vec::with_capacity(game.elements.len());
     for (id, element) in &game.elements {
@@ -271,12 +272,12 @@ fn to_cache(
 fn footprint(t: &Tower, place: &Placement) -> Result<Vec<[f64; 2]>> {
     let mut points = Vec::new();
     for prim in &t.prims {
-        if let Prim::Prism { pb, y0, .. } = prim {
-            if (y0 - GRADE_Y).abs() <= GRADE_EPS {
-                for p in pb {
-                    let at = place.point([p[0], GRADE_Y, p[1]]);
-                    points.push(Vec2::new(at.x, at.y));
-                }
+        if let Prim::Prism { pb, y0, .. } = prim
+            && (y0 - GRADE_Y).abs() <= GRADE_EPS
+        {
+            for p in pb {
+                let at = place.point([p[0], GRADE_Y, p[1]]);
+                points.push(Vec2::new(at.x, at.y));
             }
         }
     }

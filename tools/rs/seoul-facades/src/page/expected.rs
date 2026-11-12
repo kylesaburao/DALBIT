@@ -116,7 +116,11 @@ pub fn expected(
         .collect();
     let added: Vec<String> = ours.keys().filter(|id| !before.contains_key(*id)).cloned().collect();
     let removed: Vec<String> = before.keys().filter(|id| !ours.contains_key(*id)).cloned().collect();
-    let prefix = format!("{}.{}.{ROWS_KIND}.", seoul_core::element::TOOL, section_segment(SECTION));
+    let prefix = format!(
+        "{}.{}.{ROWS_KIND}.",
+        seoul_core::element::TOOL,
+        section_segment(SECTION)
+    );
     let containers = |ids: &BTreeMap<String, String>| -> BTreeSet<String> {
         ids.keys()
             .filter(|id| {

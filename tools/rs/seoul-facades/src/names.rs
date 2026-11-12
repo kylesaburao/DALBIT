@@ -18,7 +18,9 @@ mod source;
 mod tower;
 
 pub use checks::{check, game_object, keep_out, question};
-pub use element::{ATTR_ELEMENT_ID, ELEMENT_ROOT, ELEMENT_SEP, ElementId, ElementKind, ElementPart, SHOW_KIND, ShowRole};
+pub use element::{
+    ATTR_ELEMENT_ID, ELEMENT_ROOT, ELEMENT_SEP, ElementId, ElementKind, ElementPart, SHOW_KIND, ShowRole,
+};
 pub use mat::Mat;
 pub use source::{Builder, Helper, StudyFn};
 pub use tower::{GENERIC_KEY, STUDY_BUILD_ORDER, StudyTower};

@@ -82,7 +82,11 @@ pub fn extras(run: &RunOut, assembly: &Assembly) -> Result<SectionExtras> {
     let mut towers = Vec::new();
     let mut counts = Vec::new();
     for tower in &run.towers {
-        towers.push(Value::Map(facade_tower(run, tower, model(&ElementId::container(tower.tower))?)?));
+        towers.push(Value::Map(facade_tower(
+            run,
+            tower,
+            model(&ElementId::container(tower.tower))?,
+        )?));
         counts.push((tower.tower.key(), Value::Number(int(NO_FACADE_ROWS)?)));
     }
     let facade = map(vec![

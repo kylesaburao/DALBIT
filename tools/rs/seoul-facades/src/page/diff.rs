@@ -11,10 +11,10 @@ use std::process::Command;
 
 use geom::{RowAngles, Vec3};
 use luaupage::{Error as LuauError, Map, ModuleText, Page, ResolveProblem, Value, parse_page, resolve};
+use seoul_core::ElementRows;
 use seoul_core::assemble::headers::{MODULE_EXT, section_module};
 use seoul_core::decode::{DecodedSection, decode_section};
 use seoul_core::rows::{Ref, Shape};
-use seoul_core::ElementRows;
 
 use crate::page::element::SECTION;
 use crate::page::files::{PAGES_DIR, is_section_file};
@@ -116,7 +116,11 @@ fn root_model(rows: &ElementRows, model: &Ref) -> String {
         let Ref::Local(i) = at else {
             break;
         };
-        let Some(m) = usize::try_from(i).ok().and_then(|i| i.checked_sub(1)).and_then(|i| rows.models.get(i)) else {
+        let Some(m) = usize::try_from(i)
+            .ok()
+            .and_then(|i| i.checked_sub(1))
+            .and_then(|i| rows.models.get(i))
+        else {
             break;
         };
         name.clone_from(&m.name);

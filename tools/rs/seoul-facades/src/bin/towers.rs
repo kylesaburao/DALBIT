@@ -29,8 +29,8 @@ use seoul_core::finishes::FinishKey;
 use seoul_facades::facts::{FACTS_PATH, facts, to_json};
 use seoul_facades::names::{ElementId, Mat};
 use seoul_facades::page::diff::{git, modules_at, modules_of, read_table, report};
-use seoul_facades::page::expected::{EXPECTED_PATH, element_hashes, expected, to_json as expected_json};
 use seoul_facades::page::element::{SECTION, rows_id};
+use seoul_facades::page::expected::{EXPECTED_PATH, element_hashes, expected, to_json as expected_json};
 use seoul_facades::page::files::{Compare, FileText, PAGES_DIR, check, section_files, write};
 use seoul_facades::page::pages;
 use seoul_facades::run::entries::TOOL;
@@ -197,7 +197,7 @@ fn summary(out: &RunOut, element: Option<&ElementId>) -> Result<(), RunError> {
     println!("towers: {parts} parts in {} elements", out.elements.len());
     if out.unwritten > 0 {
         println!(
-            "towers: NOTE {} Models values the rows can't carry yet (Nonatomic, StreamingMesh)",
+            "towers: NOTE {} tower containers written `default`, not Nonatomic, until the branch has the stream",
             out.unwritten
         );
     }

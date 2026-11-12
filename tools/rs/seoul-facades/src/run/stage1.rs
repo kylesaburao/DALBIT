@@ -4,13 +4,13 @@
 
 use crate::Result;
 use crate::names::StudyTower;
+use crate::study::Tower;
 use crate::study::gate::build_gate;
 use crate::study::gust::build_gust;
 use crate::study::needle::build_needle;
 use crate::study::rng::Lcg;
 use crate::study::rooms::{RoomGrid, lit_textures};
 use crate::study::site::SiteData;
-use crate::study::Tower;
 
 /// One tower built by stage 1.
 #[derive(Clone, Debug)]

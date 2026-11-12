@@ -111,7 +111,12 @@ fn stage_one_chains_the_seed_through_the_towers() {
     assert_eq!(order, StudyTower::BUILD_ORDER);
     for b in &built.towers {
         let fx = read_json(&tower_fixture(b.tower.as_str()));
-        assert_eq!(b.seed, parity::seed(&fx, meta::SEED_START), "{}", b.tower.display_name());
+        assert_eq!(
+            b.seed,
+            parity::seed(&fx, meta::SEED_START),
+            "{}",
+            b.tower.display_name()
+        );
     }
 }
 
@@ -122,7 +127,10 @@ fn cold_and_warm_runs_write_the_same_bytes() {
     let cold = run_on(&cache);
     assert!(cold.towers.iter().all(|t| t.built), "a cold run builds every tower");
     let warm = run_on(&cache);
-    assert!(warm.towers.iter().all(|t| !t.built), "a warm run reads every tower from the cache");
+    assert!(
+        warm.towers.iter().all(|t| !t.built),
+        "a warm run reads every tower from the cache"
+    );
     let (cold_pages, cold_facts) = texts(&cold);
     let (warm_pages, warm_facts) = texts(&warm);
     assert_eq!(cold_pages.len(), warm_pages.len());
@@ -131,7 +139,12 @@ fn cold_and_warm_runs_write_the_same_bytes() {
     }
     assert_eq!(cold_facts, warm_facts);
     for t in &warm.towers {
-        println!("{}: {} parts in {} elements", t.tower.key(), t.parts, t.index.elements.len());
+        println!(
+            "{}: {} parts in {} elements",
+            t.tower.key(),
+            t.parts,
+            t.index.elements.len()
+        );
         assert!(t.parts > 0);
     }
 
@@ -275,7 +288,10 @@ fn the_hooks_write_what_rows_cant_carry() {
     assert_eq!(element_id.1, AttrValue::Str(rows.id.to_string()));
     let joined = rows.models[0].attrs.iter().find(|(k, _)| k == "NightNeon").unwrap();
     assert!(matches!(&joined.1, AttrValue::Str(s) if s.contains(',')));
-    assert!(!values.sky_art_colours.is_empty(), "Kit.SkyArt's colours are listed, not written");
+    assert!(
+        !values.sky_art_colours.is_empty(),
+        "Kit.SkyArt's colours are listed, not written"
+    );
 
     // A lift stop: its rows in the LiftLobby Model, its zone the LiftHall interior.
     let lobby = Floor::SkyFloor.slot(tower).id().unwrap();
@@ -338,7 +354,10 @@ fn the_expected_diff_comes_from_the_elements() {
     let theirs = hashes(&[(&container, "0"), (&a, "9"), (&c, "3")]);
     let next = expected(Some(&theirs), &ours, None);
     assert_eq!(next.route, ROUTE_GRAFT);
-    assert_eq!((next.changed, next.added, next.removed), (vec![a.clone()], vec![b], vec![c]));
+    assert_eq!(
+        (next.changed, next.added, next.removed),
+        (vec![a.clone()], vec![b], vec![c])
+    );
 
     // A tower's container added: a swap.
     let without = hashes(&[(&a, "1")]);

@@ -142,7 +142,11 @@ fn sky_art_attr(name: &str, value: &Value, separator: &str) -> Result<Option<Att
             for v in t.list() {
                 match v {
                     Value::Str(s) => parts.push(s.as_str()),
-                    _ => return Err(RunError::Value(format!("Kit.SkyArt.{name} holds an entry that isn't a string"))),
+                    _ => {
+                        return Err(RunError::Value(format!(
+                            "Kit.SkyArt.{name} holds an entry that isn't a string"
+                        )));
+                    }
                 }
             }
             Some(AttrValue::Str(parts.join(separator)))

@@ -13,12 +13,12 @@
 //! element's kind as the component ([`COMPONENT_TOWER`] for the container, the show kind for a run) and the tower's key
 //! as the placement.
 
+use seoul_core::ElementRows;
 use seoul_core::decode::section_segment;
 use seoul_core::rows::names::{
     ATTR_SHOW_DOMAIN, ATTR_SHOW_SAMPLE, FLAG_DECOR, FLAG_NO_SHADOW, FLAG_SEAT, FLAG_STRUCTURAL,
 };
 use seoul_core::rows::{AttrValue, ElementWriter, LightSpec, Ref, attr_number};
-use seoul_core::ElementRows;
 
 use crate::game::RowFlags;
 use crate::game::elements::{ElementModels, Slot, Unwritten, write_models, write_run_model};
@@ -99,9 +99,14 @@ pub fn write_element(id: &ElementId, game: &ElementGame, values: &HookValues) ->
     }
     let part = |i: usize| -> Result<Ref> {
         if i >= game.rows.len() {
-            return Err(RunError::Value(format!("{id}: row {i} names no row of {}", game.rows.len())));
+            return Err(RunError::Value(format!(
+                "{id}: row {i} names no row of {}",
+                game.rows.len()
+            )));
         }
-        Ok(Ref::Local(u32::try_from(i + 1).map_err(|_| RunError::Value(format!("{id}: row {i} is past a u32")))?))
+        Ok(Ref::Local(u32::try_from(i + 1).map_err(|_| {
+            RunError::Value(format!("{id}: row {i} is past a u32"))
+        })?))
     };
     for l in &game.lights {
         let spec = LightSpec {
@@ -155,10 +160,11 @@ fn lobby_rows(id: &ElementId, hooks: &[Hook], models: &ElementModels) -> Result<
     }) else {
         return Ok(None);
     };
-    let lobby = models
-        .lift_lobby
-        .clone()
-        .ok_or_else(|| RunError::Value(format!("{id}: a lift lobby hook on an element that is no lift stop's lobby")))?;
+    let lobby = models.lift_lobby.clone().ok_or_else(|| {
+        RunError::Value(format!(
+            "{id}: a lift lobby hook on an element that is no lift stop's lobby"
+        ))
+    })?;
     Ok(Some((rows, lobby)))
 }
 
@@ -174,17 +180,26 @@ fn model_attrs(rows: &mut ElementRows, model: &Ref, attrs: &[(String, AttrValue)
         .ok_or_else(|| RunError::Value("a Model reference names no Models row".to_owned()))?;
     for (name, value) in attrs {
         if name.is_empty() || target.attrs.iter().any(|(k, _)| k == name) {
-            return Err(RunError::Value(format!("{}: attribute {name:?} is empty or given twice", target.name)));
+            return Err(RunError::Value(format!(
+                "{}: attribute {name:?} is empty or given twice",
+                target.name
+            )));
         }
         target.attrs.push((name.clone(), value.clone()));
     }
     Ok(())
 }
 
-/// What the element's Models rows couldn't carry: the container's `Nonatomic` (written `default`) and a decor
-/// element's `StreamingMesh` level of detail (left unset). Returns how many such values the element has.
-// TODO(b6's rebase onto main dcda40c35): write `Stream::Nonatomic` and `ElementWriter::level_of_detail` here once the
-// branch has them, and make L7's `write_models` return nothing unwritten.
+/// What the element's Models rows don't carry: the container's `Nonatomic` (written `default` until the branch has
+/// the nonatomic stream) and a decor element's `StreamingMesh` level of detail, which the pages never write (b6: the
+/// Luau side doesn't set `Model.LevelOfDetail`), so every Models row keeps its 10 cells. Returns how many `Nonatomic`
+/// values the element has left to write.
+// TODO(b6's rebase onto main dcda40c35): write `Stream::Nonatomic` for the container here; never call
+// `ElementWriter::level_of_detail`.
 pub fn apply_unwritten(written: &Written) -> usize {
-    written.unwritten.len()
+    written
+        .unwritten
+        .iter()
+        .filter(|u| matches!(u, Unwritten::Nonatomic))
+        .count()
 }

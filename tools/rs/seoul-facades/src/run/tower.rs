@@ -11,8 +11,8 @@
 
 use std::collections::BTreeMap;
 
-use seoul_core::finishes::FinishKey;
 use seoul_core::facts::tower_key::TowerKey;
+use seoul_core::finishes::FinishKey;
 
 use crate::game::elements::ElementMap;
 use crate::game::planting::planting;
@@ -139,7 +139,12 @@ fn room_elements(map: &ElementMap, prims: &[Prim]) -> Result<BTreeMap<PieceTag, 
 /// A run part the lowering didn't write there is an error.
 fn show_attrs(shown: &ShowOut, elements: &mut BTreeMap<ElementId, ElementGame>) -> Result<()> {
     for run in &shown.runs {
-        let missing = || RunError::Value(format!("show run {}: a part the lowering didn't write in {}", run.id, run.element));
+        let missing = || {
+            RunError::Value(format!(
+                "show run {}: a part the lowering didn't write in {}",
+                run.id, run.element
+            ))
+        };
         let element = elements.get_mut(&run.element).ok_or_else(missing)?;
         let mut by_tag: BTreeMap<PieceTag, Vec<usize>> = BTreeMap::new();
         for (i, row) in element.rows.iter().enumerate() {
