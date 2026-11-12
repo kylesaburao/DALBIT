@@ -3,7 +3,7 @@
 -- MixConfig, MixNames, MixPanelClientConfig, MixPanelInputRules and MixPanelNames. MixPanelView (the client glue) applies
 -- what these return. The boards: docs/detail-notes/61/dj-ui/ (Main, Tablet, PhoneCompact).
 --   surface(name, kind) -> Surface    what an element's own frame is drawn as: Panel (the panel's glass), Solid (an overlay's
---                                     or the tab track's plate), Well (a waveform lane or the phase meter: a faint track),
+--                                     plate), Well (a waveform lane, the phase meter or the tab track: a faint track),
 --                                     None (a Region, never drawn) or Clear (the rest draw their own parts)
 --   corner(name, kind, radii, scale) -> number?  an element's corner radius in screen px, nil for fully round: the panel
 --                                     and the MORE menu Kit.Display.CornerRadius, the tab track TrackRadius, the LOAD list
@@ -57,9 +57,9 @@ local function surface(name: string, kind: string): string
 		return Surface.None
 	elseif name == Element.Panel then
 		return Surface.Panel
-	elseif kind == Kind.Overlay or name == Element.Tabs then
+	elseif kind == Kind.Overlay then
 		return Surface.Solid
-	elseif lanes[name] == true then
+	elseif lanes[name] == true or name == Element.Tabs then
 		return Surface.Well
 	end
 	return Surface.Clear

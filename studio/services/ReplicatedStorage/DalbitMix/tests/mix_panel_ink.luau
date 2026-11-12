@@ -1,0 +1,75 @@
+--!strict
+-- Offline test of how the hall DJ panel's controls are inked (DalbitMix/MixPanelInk.luau; brief 61 BC-DJ-1, 10, 11 and 12,
+-- the Main, Tablet and States boards). Each test names the failure it catches. Run from the repo root:
+--     luau studio/services/ReplicatedStorage/DalbitMix/tests/mix_panel_ink.luau
+-- It prints one line per test and the totals; it exits with an error when a test fails.
+local MixPanelInk = require("../MixPanelInk")
+local MixPanelNames = require("../MixPanelNames")
+
+local Role = MixPanelNames.Role
+local ButtonRole, State, TextRole = MixPanelInk.ButtonRole, MixPanelInk.State, MixPanelInk.TextRole
+local passed, failed = 0, {}
+local function expect(ok: boolean, what: string)
+	if not ok then
+		error(what, 2)
+	end
+end
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn :: () -> any)
+	if ok then
+		passed += 1
+		print("PASS " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL " .. name .. ": " .. tostring(err))
+	end
+end
+
+local REST: MixPanelInk.Flags = { lit = false, unavailable = false, held = false }
+local LIT: MixPanelInk.Flags = { lit = true, unavailable = false, held = false }
+
+test("tabs: no ring; the selected tab the Led tint with Primary words, the others clear with Secondary", function()
+	local on, off = MixPanelInk.button(Role.TabSelected, REST), MixPanelInk.button(Role.Tab, REST)
+	expect(on.buttonRole == nil and off.buttonRole == nil, "a tab is no ring button")
+	expect(not on.ring and not off.ring, "a tab has a ring")
+	expect(on.tint and on.text == TextRole.Primary, "the selected tab is not tinted with Primary words")
+	expect(not off.tint and off.text == TextRole.Secondary, "an unselected tab is tinted or Primary")
+end)
+
+test("buttons: Secondary's rest and lit (55% words, then 100%); HYPE and the DECKS disc lit; MORE Tertiary", function()
+	local rest, lit = MixPanelInk.button(Role.Plain, REST), MixPanelInk.button(Role.Plain, LIT)
+	expect(rest.buttonRole == ButtonRole.Secondary and rest.state == State.Rest and rest.ring, "a resting key")
+	expect(lit.state == State.Lit and not lit.tint, "a lit key")
+	local hype = MixPanelInk.button(Role.Strong, REST)
+	expect(hype.buttonRole == ButtonRole.Secondary and hype.state == State.Lit, "HYPE is not the full Led ring")
+	local more = MixPanelInk.button(Role.Tertiary, REST)
+	expect(more.buttonRole == ButtonRole.Tertiary and more.state == State.Rest, "MORE is not Tertiary")
+	expect(MixPanelInk.button(Role.Danger, REST).buttonRole == ButtonRole.Danger, "LEAVE DECKS is not Danger")
+end)
+
+test("states: unavailable wins over lit; a recalled pad held is tinted, an empty one never", function()
+	local off = MixPanelInk.button(Role.Plain, { lit = true, unavailable = true, held = false })
+	expect(off.state == State.Unavailable and not off.tint, "an unavailable control looks available")
+	expect(
+		MixPanelInk.button(Role.Pad, { lit = true, unavailable = false, held = true }).tint,
+		"a held recall is not tinted"
+	)
+	expect(
+		not MixPanelInk.button(Role.Pad, { lit = false, unavailable = false, held = true }).tint,
+		"an empty pad tints"
+	)
+	expect(not MixPanelInk.button(Role.Plain, { lit = true, unavailable = false, held = true }).tint, "only pads tint")
+end)
+
+test("focus: the outline sits ButtonFocusGap outside the control, its corner grown by the gap", function()
+	local r, radius = MixPanelInk.focusRect({ w = 80, h = 44 }, 4, 10)
+	expect(r.x == -4 and r.y == -4 and r.w == 88 and r.h == 52, "the outline is not 4 px outside")
+	expect(radius == 14, "a 10 px corner's outline is not 14")
+	local _, round = MixPanelInk.focusRect({ w = 44, h = 44 }, 4, nil)
+	expect(round == nil, "a round control's outline is not round")
+end)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("mix_panel_ink: " .. table.concat(failed, "; "))
+end

@@ -10,7 +10,8 @@
 --   Text        the longest words each element holds (upper case, no middle dot), what the layout sizes against
 --   TransportFull, TransportTabs   a deck's transport pads by column (full, six) or by row (tabs, five); KnobOrder the knobs' order
 --   Tone, Align a text's tier (Value or Label) and its alignment in its rect
---   Role        what a button means to the house colours (Plain, Danger); the client maps a role to its token
+--   Role        what a button means to the house colours (Plain, Danger, Tertiary, Strong, Pad, Tab, TabSelected);
+--               MixPanelInk maps a role to its look
 --   focusColumns / focusGraph   the D-pad grid (dj-workflow.md "The inputs"): deck A, channel A, the crossfader and the
 --               panel's own controls, channel B, deck B; a column is rows, a row is names left to right
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixPanelNames. Tested by tests/mix_panel_layout.luau.
@@ -114,8 +115,18 @@ local Tone = table.freeze({ Value = "Value", Label = "Label" })
 -- A text's alignment in its rect; a text with none is left-aligned.
 local Align = table.freeze({ Left = "Left", Right = "Right", Center = "Center" })
 
--- What a button means to the house colours: the client maps a role to its token, never a literal here.
-local Role = table.freeze({ Plain = "Plain", Danger = "Danger" })
+-- What a button means to the house colours (MixPanelInk maps a role to its look, the client to its tokens): Plain a key
+-- (Secondary), Danger, Tertiary (MORE: words only), Strong (HYPE and the DECKS disc: the full Led ring), Pad (a hot cue
+-- pad: tinted while a recall is held), Tab and TabSelected (the tabs: no ring, the selected one tinted).
+local Role = table.freeze({
+	Plain = "Plain",
+	Danger = "Danger",
+	Tertiary = "Tertiary",
+	Strong = "Strong",
+	Pad = "Pad",
+	Tab = "Tab",
+	TabSelected = "TabSelected",
+})
 
 local function padPart(index: number): string
 	return PAD_PREFIX .. tostring(index)

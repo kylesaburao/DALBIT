@@ -22,6 +22,7 @@ local MixPanelNames = require("./MixPanelNames")
 
 local Element, DeckPart, ChannelPart = MixPanelNames.Element, MixPanelNames.DeckPart, MixPanelNames.ChannelPart
 local Kind, Text, Tone, Align = MixPanelNames.Kind, MixPanelNames.Text, MixPanelNames.Tone, MixPanelNames.Align
+local Role = MixPanelNames.Role
 local Deck = MixNames.Deck
 local put, putWord, textWidth, chipWidth =
 	MixLayoutCtx.put, MixLayoutCtx.putWord, MixLayoutCtx.textWidth, MixLayoutCtx.chipWidth
@@ -42,7 +43,7 @@ local function addHype(ctx: Ctx, x: number, y: number, band: number): number
 		y + (band - ctx.m.rowH) / 2,
 		w,
 		ctx.m.rowH,
-		{ text = Text[Element.Hype] }
+		{ text = Text[Element.Hype], role = Role.Strong }
 	)
 	return w
 end
@@ -57,7 +58,7 @@ local function addMore(ctx: Ctx, x: number, y: number, band: number): number
 		y + (band - ctx.m.rowH) / 2,
 		w,
 		ctx.m.rowH,
-		{ text = Text[Element.More] }
+		{ text = Text[Element.More], role = Role.Tertiary }
 	)
 	return w
 end
@@ -332,6 +333,7 @@ local function addHotPads(ctx: Ctx, id: string, x: number, y: number, padW: numb
 		local col, row = (index - 1) % columns, (index - 1) // columns
 		put(ctx, deckName(id, part), Kind.Button, x + col * (padW + m.gap), y + row * (m.rowH + m.gap), padW, m.rowH, {
 			text = tostring(index),
+			role = Role.Pad,
 		})
 	end
 end

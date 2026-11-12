@@ -17,7 +17,9 @@
 --     view.value(name)            the value shown on a knob or fader (0..1); before the state gives one, its default
 --                                 (MixPanelPieces.defaultValue)
 --     view.setValue(name, v)      a knob or fader's shown value (the DJ's drag)
---     view.setFocus(name?, side?) the gamepad focus ring; on a jog, side (MixJogRules.Side) is the focused half's ring
+--     view.setFocus(name?, side?) the gamepad focus outline (MixPanelFocus); on a jog, side (MixJogRules.Side) is the
+--                                 focused half's ring. Buttons are inked by MixPanelInk through HudChips.dress (a tab by
+--                                 its own look: no ring, the selected one tinted)
 --     view.slots(ledDim) -> Slots the Frames MixWave draws into: per deck waveform, overview and the meter's cells (bottom
 --                                 up), the phase meter and its readout. The Frames persist across layouts
 --     view.destroy()
@@ -28,7 +30,9 @@ local Players = game:GetService("Players")
 local HudIcons = require("./HudIcons")
 local HudLook = require("./HudLook")
 local HudText = require("./HudText")
-local MixDanger = require("./MixDanger")
+local HudChips = require("./HudChips")
+local HudNames = require("./HudNames")
+local MixPanelFocus = require("./MixPanelFocus")
 local MixPanelJog = require("./MixPanelJog")
 local DeckMath = require("../DalbitMix/DeckMath")
 local MixConfig = require("../DalbitMix/MixConfig")
@@ -39,13 +43,14 @@ local MixPanelClientConfig = require("../DalbitMix/MixPanelClientConfig")
 local MixPanelInputRules = require("../DalbitMix/MixPanelInputRules")
 local MixPanelLayout = require("../DalbitMix/MixPanelLayout")
 local MixPanelNames = require("../DalbitMix/MixPanelNames")
+local MixPanelInk = require("../DalbitMix/MixPanelInk")
 local MixPanelPieces = require("../DalbitMix/MixPanelPieces")
 local MixState = require("../DalbitMix/MixState")
 local Scope = require("../DalbitShared/Scope")
 local ShowTypes = require("../DalbitClub/Show/ShowTypes")
 
 local Element, DeckPart, ChannelPart = MixPanelNames.Element, MixPanelNames.DeckPart, MixPanelNames.ChannelPart
-local Kind, Role = MixPanelNames.Kind, MixPanelNames.Role
+local Kind = MixPanelNames.Kind
 local Tone, Align = MixPanelNames.Tone, MixPanelNames.Align
 local ALIGN: { [string]: Enum.TextXAlignment } = table.freeze({
 	[Align.Left] = Enum.TextXAlignment.Left,
@@ -153,6 +158,7 @@ type Piece = {
 	label: TextLabel?,
 	corner: UICorner?, -- a plate's or handle's corners, sized again on each layout as the scale changes
 	jog: MixPanelJog.Jog?,
+	focus: MixPanelFocus.Outline?, -- the focus outline, made the first time the piece takes the focus
 }
 
 local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate): View
@@ -178,6 +184,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 	local warned: { [string]: boolean } = {}
 	local ringRole = HudText.RingRole
 	local unavailable: { [string]: boolean } = {} -- a jog on a deck another player holds (a B2B partner's)
+	local held: { [string]: boolean } = {} -- a pad pressed now (MixPanelInput's setHeld)
 	local me = Players.LocalPlayer.UserId
 	local jogLook = MixPanelJog.look()
 	local flashUntil: { [string]: number } = {}
@@ -190,34 +197,71 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		end
 	end
 
+	-- A button's face, ring and words from its role and state (MixPanelInk over Kit.Display's button roles); a knob's dial
+	-- and a jog take a ring role. The focus never changes them: it is the outline outside (MixPanelFocus).
 	local function paintRing(name: string)
 		local piece = pieces[name]
 		local entry = entries[name]
 		if piece == nil or piece.ring == nil or entry == nil then
 			return
 		end
-		local role = ringRole.Rest
-		local danger = if entry.role == Role.Danger then MixDanger.ring() else nil
-		if entry.role == Role.Danger and danger == nil then
-			warnOnce(`{MixDanger.MISSING}, so a danger button's ring is the strong one`)
-		end
-		if lit[name] == true then
-			role = ringRole.Lit
-		end
-		if focused == name and entry.kind ~= Kind.Jog then
-			role = ringRole.Strong -- a focused jog shows its half's ring instead (MixPanelJog.focus)
-		end
-		if entry.role == Role.Danger and danger == nil and role == ringRole.Rest then
-			role = ringRole.Strong -- without a danger ring colour the button still stands out
-		end
-		if unavailable[name] == true then
-			role = ringRole.Disabled
-		end
 		local ring = piece.ring :: UIStroke
-		HudText.ringRole(ring, role)
-		if danger ~= nil and role == ringRole.Rest then
-			ring.Color = danger
+		if entry.kind ~= Kind.Button then
+			local role = if unavailable[name] == true
+				then ringRole.Disabled
+				elseif lit[name] == true then ringRole.Lit
+				else ringRole.Rest
+			HudText.ringRole(ring, role)
+			return
 		end
+		local look = MixPanelInk.button(entry.role, {
+			lit = lit[name] == true,
+			unavailable = unavailable[name] == true,
+			held = held[name] == true,
+		})
+		local button = piece.frame :: TextButton
+		ring.Enabled = look.ring
+		local textRole = look.text
+		if look.buttonRole ~= nil then
+			textRole =
+				HudChips.dress(button, ring, look.buttonRole :: HudNames.ButtonRole, look.state :: HudNames.State)
+		else
+			button.BackgroundTransparency = CLEAR
+		end
+		if look.tint then
+			button.BackgroundColor3 = HudLook.color(Name.Led)
+			button.BackgroundTransparency = HudLook.number(Name.SelectedFillTransparency)
+		end
+		if textRole ~= nil then
+			HudText.role(button, textRole)
+		end
+	end
+
+	-- the focus outline round the focused piece (a knob's dial), in its role's Focus colour; a jog shows its half's ring
+	local function paintFocus(name: string, on: boolean)
+		local piece, entry = pieces[name], entries[name]
+		if piece == nil or entry == nil or entry.kind == Kind.Jog then
+			return
+		end
+		if not on then
+			MixPanelFocus.hide(piece.focus)
+			return
+		end
+		local host: GuiObject = piece.frame
+		if entry.kind == Kind.Knob then
+			host = piece.frame:FindFirstChild(PIECE_CHILD.Dial) :: Frame
+		end
+		local look = MixPanelInk.button(entry.role, { lit = false, unavailable = false, held = false })
+		local colour = if look.buttonRole ~= nil
+			then HudLook.role(look.buttonRole :: HudNames.ButtonRole).focus
+			else HudLook.color(Name.Led)
+		piece.focus = MixPanelFocus.show(
+			host,
+			piece.focus,
+			colour,
+			scale,
+			MixPanelPieces.corner(name, entry.kind, radii(), scale)
+		)
 	end
 
 	local function makeKnob(entry: MixPanelLayout.Entry): Piece
@@ -286,6 +330,19 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		return { frame = frame }
 	end
 
+	-- A track well: Led at TrackFillTransparency in a Hairline TrackBorder line (a lane, the phase meter, the tab track).
+	local function well(frame: Frame, name: string, kind: string): UICorner
+		frame.BackgroundColor3 = HudLook.color(Name.Led)
+		frame.BackgroundTransparency = HudLook.number(Name.TrackFillTransparency)
+		HudLook.stroke(
+			frame,
+			HudLook.color(Name.Led),
+			HudLook.number(Name.TrackBorderTransparency),
+			HudLook.number(Name.Hairline)
+		)
+		return HudLook.corner(frame, MixPanelPieces.corner(name, kind, radii(), 1))
+	end
+
 	-- A waveform lane or the phase meter sits in a faint track well (the Main board); the overview has no plate. Their
 	-- contents are MixWave's.
 	local function makeGraphic(name: string, entry: MixPanelLayout.Entry): Piece
@@ -294,15 +351,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		frame.BorderSizePixel = 0
 		frame.ClipsDescendants = true
 		if MixPanelPieces.surface(name, entry.kind) == Surface.Well then
-			frame.BackgroundColor3 = HudLook.color(Name.Led)
-			frame.BackgroundTransparency = HudLook.number(Name.TrackFillTransparency)
-			HudLook.stroke(
-				frame,
-				HudLook.color(Name.Led),
-				HudLook.number(Name.TrackBorderTransparency),
-				HudLook.number(Name.Hairline)
-			)
-			return { frame = frame, corner = HudLook.corner(frame, MixPanelPieces.corner(name, entry.kind, radii(), 1)) }
+			return { frame = frame, corner = well(frame, name, entry.kind) }
 		end
 		return { frame = frame }
 	end
@@ -353,6 +402,9 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		frame.BackgroundTransparency = CLEAR
 		frame.BorderSizePixel = 0
 		local look = MixPanelPieces.surface(name, k)
+		if look == Surface.Well then
+			return { frame = frame, corner = well(frame, name, k) }
+		end
 		if look == Surface.Panel or look == Surface.Solid then
 			HudText.plate(frame, if look == Surface.Panel then HudText.PlateRole.Panel else HudText.PlateRole.Solid)
 			local corner = HudLook.corner(frame, MixPanelPieces.corner(name, k, radii(), 1))
@@ -481,6 +533,9 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 				HudText.scale(piece.frame, scale)
 			end
 			paintRing(name)
+			if focused == name then
+				paintFocus(name, true) -- the gap follows the scale
+			end
 			showValue(name)
 		end
 	end
@@ -659,7 +714,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		local before = focused
 		focused = name
 		if before ~= nil then
-			paintRing(before)
+			paintFocus(before, false)
 			local jog = if pieces[before] ~= nil then pieces[before].jog else nil
 			if jog ~= nil then
 				jog.focus(nil)
@@ -670,7 +725,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			jog.focus(if side ~= nil then side else MixJogRules.Side.Minus)
 		end
 		if name ~= nil then
-			paintRing(name)
+			paintFocus(name, true)
 		end
 	end
 

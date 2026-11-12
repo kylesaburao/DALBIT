@@ -319,6 +319,35 @@ test("lanes: the full panel and the mixer tab tag both lanes, and the phase row 
 	end
 end)
 
+-- BC-DJ-1 and 11: the roles that pick each button's look (MixPanelInk)
+test(
+	"roles: the shown tab TabSelected, the others Tab; MORE Tertiary; HYPE and the disc Strong; hot cue pads Pad",
+	function()
+		local Role = MixPanelNames.Role
+		for _, tab in TABS do
+			local r = layout(1024, 768, InputKind.Mouse, tab)
+			local shown = ({
+				[Tab.DeckA] = Element.TabDeckA,
+				[Tab.Mixer] = Element.TabMixer,
+				[Tab.DeckB] = Element.TabDeckB,
+			})[tab]
+			for _, name in { Element.TabDeckA, Element.TabMixer, Element.TabDeckB } do
+				local want = if name == shown then Role.TabSelected else Role.Tab
+				expect(r.elements[name].role == want, `{tab}: {name} is {r.elements[name].role}`)
+			end
+			expect(r.elements[Element.DecksDisc].role == Role.Strong, `{tab}: the DECKS disc is not Strong`)
+		end
+		local full = layout(1280, 720, InputKind.Mouse)
+		expect(full.elements[Element.More].role == Role.Tertiary, "MORE is not Tertiary")
+		expect(full.elements[Element.Hype].role == Role.Strong, "HYPE is not Strong")
+		for _, id in Deck.Ids do
+			for _, part in MixPanelNames.PadParts do
+				expect(full.elements[MixPanelNames.deck(id, part)].role == Role.Pad, `{id} {part} is not a Pad`)
+			end
+		end
+	end
+)
+
 test("overlap: no two elements overlap, containers aside, at every size and tab", function()
 	eachState(false, function(case, result)
 		local names = result.order
@@ -839,6 +868,11 @@ test("nothing empty is drawn: the chat window and key row are regions with no su
 	expect(
 		MixPanelPieces.surface(Element.PhaseMeter, Kind.Graphic) == MixPanelPieces.Surface.Well,
 		"the phase meter is not a well"
+	)
+	-- BC-DJ-1: the tab track is HudTracks' track (the Tablet board's 6% fill and 10% line), not a solid plate
+	expect(
+		MixPanelPieces.surface(Element.Tabs, Kind.Container) == MixPanelPieces.Surface.Well,
+		"the tab track is no well"
 	)
 end)
 
