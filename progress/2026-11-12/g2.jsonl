@@ -190,3 +190,4 @@
 {"id":"g2:236","writer":"g2","seq":236,"t":"2026-11-12T05:39:06.733Z","task":"g2:regfix180","kind":"done","result":"pass","sha":"6db1557d5"}
 {"id":"g2:237","writer":"g2","seq":237,"t":"2026-11-12T05:39:28.838Z","task":"g2:containers","kind":"done","result":"pass","sha":"a229d154d"}
 {"id":"g2:238","writer":"g2","seq":238,"t":"2026-11-12T05:44:04.048Z","task":"g2:groups","kind":"done","result":"pass","sha":"94c5bd56e"}
+{"id":"g2:239","writer":"g2","seq":239,"t":"2026-11-12T05:44:46.288Z","task":"g2:outofarea","kind":"start","owner":"g2","title":"item 174 step 4: one out-of-area event","cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/outofarea","branch":"g2-outofarea","host_pid":40690}
