@@ -15,6 +15,9 @@
 --       SpendButtonWidth; any other MainButtonWidth; each widened to its words' own room (ChipPaddingX at each end)
 --   MoonPaneView.wordsWidth(words, width, D) -> number   `width`, or the words' own room when wider
 --   MoonPaneView.priceWords(item, T) -> string   the item's price as words (MOON 450, R$ 199, or its priceText)
+--   MoonPaneView.hint(pad, views, T) -> { HintPart }   the preview's hint, each part a key cap (nil: none) and words:
+--       DRAG TO TURN; while the last input is a gamepad (pad) RS TURN and, with more than one view, Y and the views'
+--       words joined by ViewsJoin (ON ME OR ON SHOW; the Inputs board)
 --   MoonPaneView.letter(m, item, ctx) -> string   the States board's letter for this state ("A", "H1", "Browse")
 -- T is Kit.MoonPanel's words (MoonRules.Words). The machine, its phases and the types are MoonPaneRules'.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonPaneView. Mirror of studio/player/client/MoonPaneView.luau in the
@@ -32,6 +35,8 @@ local isMoon, affordable = MoonPaneRules.isMoon, MoonPaneRules.affordable
 local NO_ANSWER, REASON_KEY = MoonPaneRules.NoAnswer, MoonPaneRules.ReasonKey
 
 local MoonPaneView = {}
+
+export type HintPart = { cap: string?, words: string }
 
 -- the phases with no price row: wide, the confirms, GIFT TO open, SENT and LEFT (States A, F, G, H2, R, S); compact
 -- keeps it above the confirm (PhoneConfirm, PhoneGiftConfirm)
@@ -476,6 +481,17 @@ function MoonPaneView.buttonWidth(b: MoonPaneRules.Button, V: any, D: any): numb
 	end
 	local spend = b.role == ROLE.RobuxRing or b.role == ROLE.RobuxMain or b.act == Act.GetMoon
 	return MoonPaneView.wordsWidth(b.words, if spend then V.SpendButtonWidth else V.MainButtonWidth, D)
+end
+
+function MoonPaneView.hint(pad: boolean, views: { string }, T: MoonRules.Words): { HintPart }
+	if not pad then
+		return { { cap = nil, words = T.DragToTurn } }
+	end
+	local parts: { HintPart } = { { cap = T.TurnCap, words = T.Turn } }
+	if #views > 1 then
+		table.insert(parts, { cap = T.ViewCap, words = table.concat(views, T.ViewsJoin) })
+	end
+	return parts
 end
 
 function MoonPaneView.letter(m: MoonPaneRules.Machine, item: MoonPaneRules.PaneItem, ctx: MoonPaneRules.Ctx): string

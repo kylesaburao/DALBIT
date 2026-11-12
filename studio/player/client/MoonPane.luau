@@ -18,6 +18,9 @@
 --                               item view), filling it (opts.fit: as tall as its rows); the same item again keeps its
 --                               preview and its state. opts.back: the compact view's BACK (MoonPaneRules.ShowOptions)
 --   pane.backButton() -> GuiObject?   the compact view's BACK as drawn (a tab's draw.focus.first)
+--   pane.setPad(on)             the last input is a gamepad (on) or not: the preview's hint follows (BC-MOON-16)
+--   pane.toggleView() -> boolean   Y: the preview's next view (ON ME, ON SHOW), its track's pick with it; false when
+--                               the pane isn't shown or its item has one view
 --   pane.stepBack()             BACK and B in the compact view: the pane steps back (pane.back), else opts.back
 --   pane.act(act)               a press on the shown item's `act` as its button's (STORE's BUY on a moment's row)
 --   pane.detach()               the pane taken out of its frame, kept (a tab's MoonLook.beforeClear calls it)
@@ -87,6 +90,8 @@ export type Pane = MoonPaneRules.Pane & {
 	destroy: () -> (),
 	backButton: () -> GuiObject?,
 	stepBack: () -> (),
+	setPad: (on: boolean) -> (),
+	toggleView: () -> boolean,
 }
 
 local MODULE = "MoonPane: "
@@ -191,6 +196,9 @@ type Drawn = {
 	list: UIListLayout,
 	compact: boolean,
 	track: HudTracks.Track?,
+	views: { MoonPreviewRules.View },
+	viewAt: number,
+	setPad: (on: boolean) -> (),
 	back: GuiObject?,
 	thumb: MoonPreview.Handle?,
 }
@@ -208,6 +216,7 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 	local storeOpener: ((target: MoonPaneRules.Store) -> ())? = nil
 	local fixturePlayers: { MoonPaneRules.Recipient }? = nil
 	local showOpts: MoonPaneRules.ShowOptions? = nil
+	local padNow = false -- the last input is a gamepad
 	local timerGen = 0
 	local pane = {} :: Pane
 
@@ -485,18 +494,21 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 		for _, view in (if spec ~= nil then spec.views else {}) :: { MoonPreviewRules.View } do
 			table.insert(labels, viewWord(view, V))
 		end
+		d.views = if spec ~= nil then spec.views else {}
 		local overlay = MoonPaneChrome.overlay(look, draw, frame, {
 			labels = labels,
 			onView = function(index: number)
-				if d.handle ~= nil and spec ~= nil then
-					d.handle.setView(spec.views[index])
+				d.viewAt = index
+				if d.handle ~= nil then
+					d.handle.setView(d.views[index])
 				end
 			end,
 			isNew = shown.isNew == true,
 			compact = isCompact(),
+			pad = padNow,
 			back = if showOpts ~= nil and showOpts.back ~= nil then pane.stepBack else nil,
 		})
-		d.track, d.back = overlay.track, overlay.back
+		d.track, d.back, d.setPad = overlay.track, overlay.back, overlay.setPad
 	end
 
 	-- compact: the preview's height for the phase and room (MoonPaneCompact), hidden while GIFT TO's mini row stands in
@@ -634,7 +646,15 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 		showOpts = opts
 		if d == nil then
 			local root = paneScroll(D)
-			d = { root = root, list = look.list(root, gap()), key = shown.key, compact = isCompact() }
+			d = {
+				root = root,
+				list = look.list(root, gap()),
+				key = shown.key,
+				compact = isCompact(),
+				views = {},
+				viewAt = 1,
+				setPad = function(_: boolean) end,
+			}
 			drawn = d
 			drawPreview(d :: Drawn, shown)
 			drawExtras(d :: Drawn, shown)
@@ -647,6 +667,27 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 		made.root.Parent = into
 		redraw()
 		schedule()
+	end
+
+	function pane.setPad(on: boolean)
+		padNow = on
+		if drawn ~= nil then
+			drawn.setPad(on)
+		end
+	end
+
+	function pane.toggleView(): boolean
+		local d = drawn
+		local track = if d ~= nil then d.track else nil
+		if d == nil or track == nil or d.root.Parent == nil or #d.views < 2 then
+			return false
+		end
+		d.viewAt = d.viewAt % #d.views + 1
+		HudTracks.pick(track, d.viewAt)
+		if d.handle ~= nil then
+			d.handle.setView(d.views[d.viewAt])
+		end
+		return true
 	end
 
 	function pane.backButton(): GuiObject?

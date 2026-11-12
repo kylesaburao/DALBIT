@@ -331,9 +331,15 @@ table.insert(connections, workspace:GetPropertyChangedSignal(PROPS.CurrentCamera
 watchCamera()
 
 -- ---------------------------------------------------------------- open and close
--- LB and RB step through the tabs the track allows, in its order; B closes
+-- LB and RB step through the tabs the track allows, in its order; B closes; Y toggles the pane's views; on a gamepad
+-- the tab track shows its LB and RB caps and the preview its RS and Y hint
 input = MoonInput.new({
-	keys = { back = V.TabBackKey, next = V.TabNextKey, close = V.CloseKey },
+	keys = { back = V.TabBackKey, next = V.TabNextKey, close = V.CloseKey, view = V.ViewKey },
+	view = pane.toggleView,
+	onPad = function(on: boolean)
+		panel.setPad(on)
+		pane.setPad(on)
+	end,
 	step = function(by: number)
 		local t = MoonRules.track(state.chosen, MoonTabs.names(TABS), state.view ~= nil, ALWAYS, V)
 		local at = if t.selected ~= nil then t.selected else 1

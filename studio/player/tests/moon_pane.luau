@@ -802,6 +802,26 @@ test("the highlight box: A, G, R and S hold their rows in it; browse, P and Q do
 	end
 end)
 
+-- BC-MOON-16 (the Inputs board, note n1 "Inputs"): while the last input is a gamepad the preview's hint is RS TURN and,
+-- with two views, Y ON ME OR ON SHOW, in place of DRAG TO TURN; the tab track's caps are LB and RB
+test("the turn hint: DRAG TO TURN, or RS TURN and Y ON ME OR ON SHOW on a gamepad", function()
+	local mouse = MoonPaneView.hint(false, { T.OnMe, T.OnShow }, T)
+	eq(#mouse, 1, "mouse: one part")
+	eq(mouse[1].cap, nil, "mouse: no cap")
+	eq(mouse[1].words, "DRAG TO TURN", "mouse: DRAG TO TURN")
+	local pad = MoonPaneView.hint(true, { T.OnMe, T.OnShow }, T)
+	eq(#pad, 2, "pad: two parts")
+	eq(pad[1].cap, "RS", "pad: RS")
+	eq(pad[1].words, "TURN", "pad: TURN")
+	eq(pad[2].cap, "Y", "pad: Y")
+	eq(pad[2].words, "ON ME OR ON SHOW", "pad: ON ME OR ON SHOW")
+	eq(MoonPaneView.hint(true, { T.OnTable, T.OnShow }, T)[2].words, "ON TABLE OR ON SHOW", "a table item")
+	eq(#MoonPaneView.hint(true, { T.OnShow }, T), 1, "one view: RS TURN alone")
+	eq(T.TabBackCap, "LB", "LB")
+	eq(T.TabNextCap, "RB", "RB")
+	eq(T.ViewKey, "ButtonY", "Y toggles the views")
+end)
+
 test("a Studio fixture's forced state, and BuyAnswerSeconds past the request gap", function()
 	local item = gat()
 	local m = machine(item)
