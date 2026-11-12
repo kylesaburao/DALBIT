@@ -1,35 +1,37 @@
 # Director handoff
 
-## Live state (2026-11-12 morning, new session)
+## Live state (2026-11-12, 11:20, before compaction)
 
-**One director this session** (the user, 2026-11-12: gameplay "Fold it into this session"): this session directs the
-towers, tooling and gameplay (brief 61, docs/M1-HANDOFF.md). g2 and g4 report here; M1-HANDOFF's "Waiting on the user"
-list is this seat's to ask.
+**One director this session** (the user: gameplay "Fold it into this session"); M1-HANDOFF's gameplay is this seat's.
+**Usage cut** (the user, 11:05, 54% of the window used: "Critical path only" until the 11pm reset): only item 30 runs.
+**GUST first** after item 30 (the user: "Focus on the gust tower first since it carries MOONLIGHT").
+**Model rule** (builder.md): builders and every implementer on Opus; Fable only as design subagents for fine physical
+detail; Sonnet for playtests, studio reads, judges. Part cap 750,000 (rules.md).
 
-**Places** (all connected by the user; every test checkout moved to main 70326f4e7 with a serve restart, since
-tools/hud vanished): MOONLIGHT 34872 (main, auto-pull on); TestPlace2 34873 b6; TestPlace 34874 g2; TestPlace3 34875
-g4. No test place has the Rust towers built.
+**Places** (all connected; serves and auto-pull up): MOONLIGHT 34872 (main); TestPlace2 34873 b5's, at
+b5r-64-doorsturn 8f46de1b6, building Stadium and Below for item 30's test; TestPlace 34874 g2's (437c09ff6); TestPlace3
+34875 g4's (cdfaaee59). MOONLIGHT's Source-size check after E5 clean (only the old DalbitDistrict_Pre5o leftovers).
 
-**Usage cut (the user, 2026-11-12 11:05, at 54% of the window: "Critical path only" until the 11pm reset).** Only
-item 30 runs: b6 (joint build, towers --write, the MOONLIGHT turn, the tower Play) and b5 (TestPlace2 doors build and
-Play, Below heads fact, Site Stage B, its share of the turn). Everyone else finishes the step in flight and idles: g2
-(fix round 4 then idle; the recapture after the reset), g4 (E6 Play then idle), b4 (gencheck then idle), b7's Opus merge
-implementer a5936568a4c5f3231 (old Fable b7 idle at 03bf66ce0; its hand-back to the director, held for the new Opus b7).
+**Running (message by name; ids for after compaction):**
+- b6 ab5ce2de653d4d6f3 (critical path): item 30 on b6-64-item30 (30.3 lifts turned, portals cut, service doors, pits;
+  joint build from the accepted drawing, casings to the real column tops; check rows) -> towers --write and expected
+  diff -> MOONLIGHT turn (with b5's Stadium and Below) -> tower Play in MOONLIGHT. Fitout skeleton (b6-64-fitout) lands
+  if close; no fan-out.
+- b5 af2b8aa1429b8c658 (critical path): TestPlace2 doors build and Play (leaf pivots, joints, NEEDLE service lift in
+  the moved shaft), door-width fact for b6, Site Stage B once b6's facts land; P14b and the rest wait.
+- Finishing then idle: g2 ae09cc290e56c466a (fix round 4 on capture run 4's faults), g4 ac98cf172ce659048 (E6 Play
+  with a scripted second player in TestPlace3), b4 afb40a92f627a59af (gencheck landing), b7's Opus merge implementer
+  a5936568a4c5f3231 (old Fable b7 a9b6d6df180e234f6 idle; the hand-back comes here, held for the new b7).
+- Fable design builders finishing their last design step, then stop: gust-lobby a73db2f493133bfbe, needle-lobby
+  af7266f4ca04bd8ec, skygate-lobby aeff46f38ef162d73 (denser plans, brief 64 item 36). Done: gust-sky (move plan
+  223534a98, area file 648ada385), needle-sky (89a8aa097), skygate-sky (7bd31aac6), b7 (03bf66ce0), tower-review.
 
-**GUST first** (the user, 2026-11-12: "Focus on the gust tower first since it carries MOONLIGHT"): after item 30's turn
-(which already carries GUST's fixes), GUST's work goes first: MOONLIGHT's move into GUST (brief 66, with the Sky Garden
-brief it depends on), gust-lobby's ground hall (with the house's elevator hall and spawn), and b7's GUST detail; the
-NEEDLE and SKY GATE fit-outs follow.
+**After the reset:** new Opus builders of the same names from their area files, GUST first: gust-sky (the move, brief
+66 accepted; confirm its section 8 owners; the Sky Garden brief needs an owner and comes first), gust-lobby, b7; then
+needle-lobby, needle-sky, skygate-lobby, skygate-sky. g2's recapture; g4's next.
 
-**Builders after the user's model rule** (builder.md: Opus orchestrates and builds, Fable design subagents for fine
-detail): the Fable builders hand over at their design step's end; new Opus builders of the same names start from their
-area files after the reset: b7 (03bf66ce0), needle-sky (89a8aa097), skygate-sky (7bd31aac6), and gust-lobby,
-needle-lobby, skygate-lobby, gust-sky when their denser plans and the move plan land. The fit-out builds (brief 64 item
-36: denser lobbies) and MOONLIGHT's move (brief 66, answered; build after item 30 and the Sky Garden brief) wait for the
-reset. TestPlace2 is b5's for item 30; TestPlace g2's; TestPlace3 g4's.
-
-**Order:** item 30 before the tower Play; b4's clash (cold cargo build) before b5 starts; Plays in MOONLIGHT one at a
-time and never during a write turn, each cleared by this seat.
+**For the user:** the hook diff (scratchpad/gatekey/hooks-wrappers.diff; "Not now"; gate-slot Part A held); the old
+DalbitDistrict_Pre5o folder in MOONLIGHT (optional removal); the move plan's lift home floor moving from 151 to G.
 
 ## Pause (2026-11-12, about 00:40; the user: "start closing up")
 
