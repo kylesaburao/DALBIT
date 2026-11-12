@@ -22,6 +22,8 @@ MOONLIGHT turns, `land.sh --director` landings, the gate and the Rust tooling (b
 - The redrawn MOON tab boards (in gd-design) for review; the ui-judge questions: ListRow variants and 18 px section
   titles, data tabs sized to content, aligning the approved item boards, retiring six old phone boards, event names.
 - Uploads: the MoonCoin image (id into Kit.Display.MoonCoinImage); the others in USER_REQUIRED_ACTIONS.md.
+- Tests only the user can run: a 2-player Studio test for the DJ handover rear spot and B2B sides; the rail on a real
+  notched phone (item 187; HudViewport.safeRight is untested on a device).
 - `docs/reviews/61-board-check.md` is modified uncommitted in the main checkout (likely board-check's); not mine.
 
 ## Rules in force (all in the docs)
