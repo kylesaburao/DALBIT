@@ -110,3 +110,4 @@
 {"id":"b5:139","writer":"b5","seq":139,"t":"2026-11-12T16:19:58.616Z","task":"brief64:b5-site-s0","kind":"done","result":"pass","sha":"88d39559a"}
 {"id":"b5:140","writer":"b5","seq":140,"t":"2026-11-12T16:22:29.245Z","task":"brief64:b5-site-s5","kind":"start","owner":"b5","title":"site s5","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b5r-site-s5","branch":"b5r-64-site-s5","host_pid":47759}
 {"id":"b5:141","writer":"b5","seq":141,"t":"2026-11-12T16:22:30.600Z","task":"brief64:b5-site-s6","kind":"start","owner":"b5","title":"site S6","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b5r-site-s6","branch":"b5r-64-site-s6","host_pid":47845}
+{"id":"b5:142","writer":"b5","seq":142,"t":"2026-11-12T16:24:44.552Z","task":"brief64:b5-site-s4","kind":"start","owner":"b5","title":"site S4 plaza entry lawn","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b5r-site-s4","branch":"b5r-64-site-s4","host_pid":69452}
