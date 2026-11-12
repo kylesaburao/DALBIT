@@ -161,8 +161,7 @@ pub fn build_from(repo: &RepoInputs, exec: &Executor<'_>, checks: &CheckPlan) ->
 
     let mut g = Graph::new();
     let fill = plans::fill(&SiteView::assemble(view.clone())?, &towers)?;
-    let fills = plans::fill_ids(&fill)?;
-    register::register_fill(&mut g, &ctx, &fill)?;
+    let fills = register::register_fill(&mut g, &ctx, &fill)?;
     run_layer(g, exec, repo, &mut outputs)?;
 
     let mut g = Graph::new();

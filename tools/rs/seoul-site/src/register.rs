@@ -120,46 +120,53 @@ pub fn register_primary(g: &mut Graph, ctx: &NodeCtx, plan: &PrimaryPlan) -> Res
     Ok(())
 }
 
-/// Adds layer 3's nodes, in `names::kinds::FILL_ORDER`.
-pub fn register_fill(g: &mut Graph, ctx: &NodeCtx, plan: &FillPlan) -> Result<(), SiteError> {
+/// Adds layer 3's nodes, in `names::kinds::FILL_ORDER` with each kind's keys in their lay order; returns their ids in
+/// that order (the order the Pieces, the lamps' paths and the page's chunk models follow).
+pub fn register_fill(g: &mut Graph, ctx: &NodeCtx, plan: &FillPlan) -> Result<Vec<NodeId>, SiteError> {
     let reads = fills::primaries(&plan.towers)?;
     let c = &plan.consts;
     let none: &[NodeId] = &[];
+    let mut ids_out = Vec::new();
+    let mut add = |g: &mut Graph, n: graph::Node| -> Result<(), SiteError> {
+        ids_out.push(n.id().clone());
+        g.add_node(n)?;
+        Ok(())
+    };
     for course in ids::PLAZA_COURSES {
-        g.add_node(fills::plaza::node(ctx, course, &reads, none, c)?)?;
+        add(g, fills::plaza::node(ctx, course, &reads, none, c)?)?;
     }
     for part in ids::ENTRY_PARTS {
-        g.add_node(fills::entry::node(ctx, part, &reads, none, c)?)?;
+        add(g, fills::entry::node(ctx, part, &reads, none, c)?)?;
     }
     for &n in &plan.forecourts {
-        g.add_node(fills::forecourt::node(ctx, &ids::forecourt_key(n), &reads, none, c)?)?;
+        add(g, fills::forecourt::node(ctx, &ids::forecourt_key(n), &reads, none, c)?)?;
     }
     for &n in &plan.exits {
-        g.add_node(fills::exit::node(ctx, &ids::exit_key(n), &reads, none, c)?)?;
+        add(g, fills::exit::node(ctx, &ids::exit_key(n), &reads, none, c)?)?;
     }
     let mut walks = Vec::new();
     for &t in &plan.towers {
-        g.add_node(fills::walk::node(ctx, ids::tower_key(t), &reads, none, c)?)?;
+        add(g, fills::walk::node(ctx, ids::tower_key(t), &reads, none, c)?)?;
         walks.push(fills::walk::id(ids::tower_key(t))?);
     }
     for &t in &plan.towers {
-        g.add_node(fills::face_kerb::node(ctx, ids::tower_key(t), &reads, none, c)?)?;
+        add(g, fills::face_kerb::node(ctx, ids::tower_key(t), &reads, none, c)?)?;
     }
     for path in ids::FOOTPATHS {
         let extra = if path == ids::YARD_PATH { walks.as_slice() } else { none };
-        g.add_node(fills::footpath::node(ctx, path, &reads, extra, c)?)?;
+        add(g, fills::footpath::node(ctx, path, &reads, extra, c)?)?;
     }
-    g.add_node(fills::yard::node(ctx, ids::MAIN, &reads, none, c)?)?;
+    add(g, fills::yard::node(ctx, ids::MAIN, &reads, none, c)?)?;
     let yard_link = [fills::footpath::id(ids::YARD_PATH)?];
     for h in ids::HEADS {
-        g.add_node(fills::service_head::node(ctx, h.key, &reads, &yard_link, c)?)?;
+        add(g, fills::service_head::node(ctx, h.key, &reads, &yard_link, c)?)?;
     }
-    g.add_node(fills::frames::node(ctx, ids::MAIN, &reads, none, c)?)?;
+    add(g, fills::frames::node(ctx, ids::MAIN, &reads, none, c)?)?;
     for o in &plan.approaches {
-        g.add_node(fills::approach::node(ctx, o.key, &reads, &yard_link, c)?)?;
+        add(g, fills::approach::node(ctx, o.key, &reads, &yard_link, c)?)?;
     }
-    g.add_node(fills::lawn::node(ctx, ids::MAIN, &reads, none, c)?)?;
-    Ok(())
+    add(g, fills::lawn::node(ctx, ids::MAIN, &reads, none, c)?)?;
+    Ok(ids_out)
 }
 
 /// Adds layer 4's nodes.

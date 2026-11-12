@@ -1,9 +1,7 @@
 //! Each layer's register plan, read off the repo or the layers before: the inputs' page and archive items (layer 1)
 //! with the Towers' forms, the footprints' items (layer 2), the fills' keys from the Site's view (layer 3: the
 //! forecourt strips the frame gives, the archive's exits, the openings with a door onto the site and no head), and the
-//! pieces' reads (layer 4: the fills that laid paths, in lay order, then every keep-out tile). [`fill_ids`] is
-//! `register_fill`'s order, `FILL_ORDER` with each kind's keys in their lay order: the Pieces, the lamps' paths, the
-//! chunk models and the section's hidden pass all follow it.
+//! pieces' reads (layer 4: the fills that laid paths, in `register_fill`'s order, then every keep-out tile).
 
 use graph::{Graph, NodeId, SourceId};
 use keepout::KeepOut;
@@ -17,7 +15,6 @@ use crate::consts::base::kit_reads::{BRASS_LINE_PATH, DOOR_H};
 use crate::consts::landscape::PLAN_TABLE;
 use crate::error::SiteError;
 use crate::facts::FillFacts;
-use crate::fills;
 use crate::names::ids::{self, OPENINGS};
 use crate::pieces;
 use crate::primaries::footprint::raft::foundation_id;
@@ -113,42 +110,6 @@ pub fn fill(view: &SiteView, towers: &[TowerKey]) -> Result<FillPlan, SiteError>
             kit_path(&[PLAN_TABLE, DOOR_H])?,
         ],
     })
-}
-
-/// The fills' ids in `register_fill`'s order (module doc).
-pub fn fill_ids(plan: &FillPlan) -> Result<Vec<NodeId>, SiteError> {
-    let mut out = Vec::new();
-    for course in ids::PLAZA_COURSES {
-        out.push(fills::plaza::id(course)?);
-    }
-    for part in ids::ENTRY_PARTS {
-        out.push(fills::entry::id(part)?);
-    }
-    for &n in &plan.forecourts {
-        out.push(fills::forecourt::id(&ids::forecourt_key(n))?);
-    }
-    for &n in &plan.exits {
-        out.push(fills::exit::id(&ids::exit_key(n))?);
-    }
-    for &t in &plan.towers {
-        out.push(fills::walk::id(ids::tower_key(t))?);
-    }
-    for &t in &plan.towers {
-        out.push(fills::face_kerb::id(ids::tower_key(t))?);
-    }
-    for path in ids::FOOTPATHS {
-        out.push(fills::footpath::id(path)?);
-    }
-    out.push(fills::yard::id(ids::MAIN)?);
-    for h in ids::HEADS {
-        out.push(fills::service_head::id(h.key)?);
-    }
-    out.push(fills::frames::id(ids::MAIN)?);
-    for o in &plan.approaches {
-        out.push(fills::approach::id(o.key)?);
-    }
-    out.push(fills::lawn::id(ids::MAIN)?);
-    Ok(out)
 }
 
 /// The pieces' ids in `register_pieces`' order.
