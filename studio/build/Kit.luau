@@ -9931,12 +9931,16 @@ Kit.Lifts.Towers = {}
 -- the levels below label theirs (every other stop's figure is its storey, from its row). The stops: the lobby and the
 -- sky deck on every tower; the terrace (an optional stop on the collar's top, on the Python pages' towers), its storey
 -- the user's 5층 테라스 TERRACE on all three towers (brief 60), the figure the context plan's terrace rows carry
--- (studio/context/seoul_towers_lift.py reads it here); and SKY GATE's six leg terraces (brief 64 item 21: each its own
--- stop, on the opening's inner faces, a bank per leg), numbered lowest first, the odd ones on the study's -x leg and the
--- even ones on its +x leg, each storey by the 4 m rule from its level (the Rust towers' rows carry it)
+-- (studio/context/seoul_towers_lift.py reads it here); and SKY GATE's legs' stops (brief 64 item 21: a bank per leg,
+-- each on a lift wall inside its leg): its door onto the park (LegPark1 on the study's -x leg, LegPark2 on its +x leg),
+-- where a rider changes from the core's bank at the sky floor, and the six leg terraces, numbered lowest first, the odd
+-- ones on the -x leg and the even ones on the +x leg. Each leg stop's storey is the 4 m rule's from its level (the Rust
+-- towers' rows carry it)
 Kit.Lifts.TowerFloors = {
 	Lobby = { ko = "로비", en = "LOBBY", label = "L" },
 	Terrace = { ko = "테라스", en = "TERRACE", storey = 5 },
+	LegPark1 = { ko = "공원", en = "PARK", storey = 128 },
+	LegPark2 = { ko = "공원", en = "PARK", storey = 128 },
 	LegTerrace1 = { ko = "테라스 1", en = "TERRACE 1", storey = 139 },
 	LegTerrace2 = { ko = "테라스 2", en = "TERRACE 2", storey = 147 },
 	LegTerrace3 = { ko = "테라스 3", en = "TERRACE 3", storey = 155 },
@@ -9944,6 +9948,15 @@ Kit.Lifts.TowerFloors = {
 	LegTerrace5 = { ko = "테라스 5", en = "TERRACE 5", storey = 171 },
 	LegTerrace6 = { ko = "테라스 6", en = "TERRACE 6", storey = 179 },
 	SkyFloor = { ko = "전망대", en = "SKY DECK" },
+}
+-- The Seoul towers' lift banks' names, by the lift wall a bank's rows give (LiftTowerRows: a row's wall; Core, the
+-- tower's own bank, for rows that give none): on a tower of several banks, every bank's directory plate lists all of
+-- the tower's stops, each marked with the names of the bank that serves it. SKY GATE's: its core's and a bank per leg
+-- (Leg1 on the study's -x leg, Leg2 on its +x leg; brief 64 item 21)
+Kit.Lifts.TowerBanks = {
+	Core = { ko = "중앙 승강기", en = "CENTRAL LIFTS" },
+	Leg1 = { ko = "1번 기둥 승강기", en = "PILLAR 1 LIFTS" },
+	Leg2 = { ko = "2번 기둥 승강기", en = "PILLAR 2 LIFTS" },
 }
 -- the context plan's names: the DalbitContext folder, its ContextPlan module and ServerStorage, which holds it
 local CONTEXT = table.freeze({ Folder = "DalbitContext", Plan = "ContextPlan", Storage = "ServerStorage" })
