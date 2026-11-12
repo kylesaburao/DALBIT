@@ -196,6 +196,9 @@ checks (the director). A fresh `playtest` subagent (Sonnet) in MOONLIGHT, main p
   freeze the law classes' rows from towerfix2's pages (f88c36a12) with the extractor and check the band's law rows
   against them. towers.walks and guards cover the ground, passages and joint only; the park and terraces wait for an
   Area builder.
+- Item 30's open ends: the joint head as a seoul-core constant (b5; TODO in keep/peers.rs, read from the Stadium page's
+  JointBlock today); one frame, one source (the lobbies' lattice-snapped turn against the tower's exact yaw); shaft-floors
+  samples every SHAFT_STEP, so a gap under 2 between samples passes.
 - Review findings 7 and 8: the keep-outs are reserved only inside checks, and the generator reads its own
   SeoulPlanTowers output.
 - Point seoul-facades' keep-out class names (stadium-drum-wall, stadium-rig-clearance, with rings split from envelopes
