@@ -67,8 +67,9 @@ local function track(spacing: number): MixDecks.TrackInfo
 end
 local TRACKS: { [string]: MixDecks.TrackInfo } = { t1 = track(0.5), t2 = track(60 / 126), t3 = track(0.5) }
 
--- the decks taken by DJ, who owns both: deck A plays the handed house track t1, deck B is empty
-local function rig(): Rig
+-- the decks taken by DJ, who owns both: deck A plays the handed house track t1 from Takeback.HandLeadSeconds ahead, deck B is
+-- empty; the clock is past that lead unless inLead
+local function rig(inLead: boolean?): Rig
 	local r: Rig = {
 		clock = { now = 1000 },
 		attrs = {},
@@ -142,7 +143,9 @@ local function rig(): Rig
 	})
 	decks:take(DJ)
 	decks:apply({ owners = { [Deck.A] = DJ, [Deck.B] = DJ }, locked = {}, capLocked = {} })
-	r.clock.now += MixConfig.Takeback.HandLeadSeconds + 1
+	if inLead ~= true then
+		r.clock.now += MixConfig.Takeback.HandLeadSeconds + 1
+	end
 	return r
 end
 
@@ -291,6 +294,36 @@ test(
 		echo(r)
 		expect(differs(MixLocal.merge(r.l, served, r.ctx, r.clock.now), served) == nil, "the echo did not hand back")
 		expect(r.attrs[Attr.parked(DJ.UserId)] == Encoding.NoSeq, "a press was parked")
+	end
+)
+
+test("a press inside the take's hand lead lands where the server anchors it, ahead of its press time", function()
+	local r = rig(true)
+	expect(publishedOf(r).decks[Deck.A].anchor > r.clock.now, "deck A is not anchored ahead of the clock")
+	step(r, Rules.press(Verb.Pause, Deck.A, r.clock.now), 0)
+	step(r, Rules.press(Verb.Play, Deck.A, r.clock.now), 0)
+end)
+
+test(
+	"two presses in flight (a jump, then PAUSE) show once over the server's state after the first and after both",
+	function()
+		local r = rig()
+		step(r, Rules.pad(Verb.HotCueSet, Deck.A, 1, r.clock.now), 0)
+		r.clock.now += 1
+		local first, second = r.clock.now, r.clock.now + STEP
+		local jump = MixLocal.press(r.l, Rules.pad(Verb.HotCueJump, Deck.A, 1, first), publishedOf(r), r.ctx, first)
+		local pause = MixLocal.press(r.l, Rules.press(Verb.Pause, Deck.A, second), publishedOf(r), r.ctx, second)
+		expect(jump ~= nil and pause ~= nil, "a press was refused locally")
+		local predicted = MixLocal.merge(r.l, publishedOf(r), r.ctx, second)
+		r.handler(DJ, jump)
+		local diff = differs(MixLocal.merge(r.l, publishedOf(r), r.ctx, second), predicted)
+		expect(diff == nil, "over the state with the jump: " .. tostring(diff))
+		r.clock.now = second
+		r.handler(DJ, pause)
+		local served = publishedOf(r)
+		expect(differs(predicted, served) == nil, "the server's state is not the prediction")
+		expect(differs(MixLocal.merge(r.l, served, r.ctx, second), served) == nil, "a press was replayed twice")
+		expect(echo(r) and MixLocal.pending(r.l) == 0, "the echo left a press kept")
 	end
 )
 
