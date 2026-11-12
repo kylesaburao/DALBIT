@@ -17,9 +17,9 @@ use seoul_roof::deck::run::RunSpec;
 use seoul_roof::names::KEEP_OUT;
 use seoul_roof::names::ids;
 use seoul_roof::names::kinds::{
-    ARRIVAL, BAND, CROSS, CROSSINGS, END_FRAMES, ENVELOPES, FACTS, KEEPOFF, KINDS, LINES, Layer, MOUTH, NODES, PEERS,
-    RIB, RIBFRAMES, SEAT, SHELL, SKIN_CAP, SKIN_CROWN, SKIN_DOMAIN, SKIN_HIGH, SKIN_LOW, SLOT, SPINE, SPINE_CROWN,
-    SPINE_CURVE, SPINE_LIGHTS, TOWER, TOWER_EDGE, TRUSSES, kind_of,
+    ARRIVAL, BAND, CROSS, CROSSINGS, DECK_COVER, DECK_RUN, END_FRAMES, ENVELOPES, FACTS, KEEPOFF, KINDS, LINES, Layer,
+    MOUTH, NODES, PEERS, RIB, RIBFRAMES, SEAT, SHELL, SKIN_CAP, SKIN_CROWN, SKIN_DOMAIN, SKIN_HIGH, SKIN_LOW, SLOT, SPINE,
+    SPINE_CROWN, SPINE_CURVE, SPINE_LIGHTS, TOWER, TOWER_EDGE, TRUSSES, kind_of,
 };
 use seoul_roof::names::rows::family::{FIRST, SECOND};
 use seoul_roof::register::*;
@@ -33,7 +33,7 @@ use seoul_roof::{ElementOut, NodeCtx};
 
 const LOBES: [u32; 3] = [0, 1, 2];
 /// The kinds whose packages have filled their builds.
-const PORTED: [&str; 29] = [
+const PORTED: [&str; 31] = [
     PEERS,
     TRUSSES,
     BAND,
@@ -63,6 +63,8 @@ const PORTED: [&str; 29] = [
     SKIN_HIGH,
     SKIN_CAP,
     SKIN_CROWN,
+    DECK_COVER,
+    DECK_RUN,
 ];
 
 fn towers() -> Vec<TowerKey> {
