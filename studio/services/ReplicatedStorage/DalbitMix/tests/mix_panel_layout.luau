@@ -279,6 +279,46 @@ test("compact: BPM and TEMPO move to the time row (PhoneCompact board), between 
 	end
 end)
 
+-- BC-DJ-5 and the lane tags of BC-DJ-6: a deck tab draws both lanes, and every lane carries its deck's tag
+test("lanes: every deck tab draws lanes A and B, each tagged, the jog at its profile's size under them", function()
+	eachState(false, function(case, result)
+		if result.mode ~= Mode.Tabs or result.tab == Tab.Mixer then
+			return
+		end
+		local where = label(case, result)
+		for _, id in Deck.Ids do
+			local lane = result.elements[MixPanelNames.deck(id, DeckPart.Waveform)]
+			local tag = result.elements[MixPanelNames.deck(id, DeckPart.LaneTag)]
+			expect(lane ~= nil, `{where}: no lane {id}`)
+			expect(tag ~= nil and tag.text == id, `{where}: lane {id} has no tag {id}`)
+			expect(tag.rect.x + tag.rect.w <= lane.rect.x + EPS, `{where}: tag {id} runs into its lane`)
+		end
+		local deck = if result.tab == Tab.DeckA then Deck.A else Deck.B
+		local jog = result.elements[MixPanelNames.deck(deck, DeckPart.Jog)]
+		local compact = result.panel.w / result.scale < MixPanelConfig.Tabs.Width - EPS
+		local profile = if compact then MixPanelConfig.Tabs.Compact else MixPanelConfig.Tabs.Tablet
+		expect(
+			math.abs(jog.rect.w / result.scale - profile.Jog) < EPS,
+			`{where}: the jog is {jog.rect.w / result.scale}`
+		)
+	end)
+end)
+
+test("lanes: the full panel and the mixer tab tag both lanes, and the phase row A over B", function()
+	for _, r in { layout(1280, 720, InputKind.Mouse), layout(1024, 768, InputKind.Mouse, Tab.Mixer) } do
+		for _, id in Deck.Ids do
+			local tag = r.elements[MixPanelNames.deck(id, DeckPart.LaneTag)]
+			expect(tag ~= nil and tag.text == id, `{r.mode}: lane {id} untagged`)
+		end
+		local a, b =
+			r.elements[MixPanelNames.deck(Deck.A, DeckPart.PhaseTag)],
+			r.elements[MixPanelNames.deck(Deck.B, DeckPart.PhaseTag)]
+		local meter = r.elements[Element.PhaseMeter]
+		expect(a ~= nil and b ~= nil and a.text == Deck.A and b.text == Deck.B, `{r.mode}: the phase row is untagged`)
+		expect(a.rect.y < b.rect.y and a.rect.y >= meter.rect.y - EPS, `{r.mode}: A is not over B by the meter`)
+	end
+end)
+
 test("overlap: no two elements overlap, containers aside, at every size and tab", function()
 	eachState(false, function(case, result)
 		local names = result.order
