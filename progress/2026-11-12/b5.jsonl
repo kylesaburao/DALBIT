@@ -27,3 +27,5 @@
 {"id":"b5:56","writer":"b5","seq":56,"t":"2026-11-12T00:48:57.436Z","task":"land:b5r-62-seoul","kind":"done","result":"pass","sha":"5a301ad80"}
 {"id":"b5:57","writer":"b5","seq":57,"t":"2026-11-12T00:53:13.461Z","task":"b5:brief62-roof-p11","kind":"done","result":"pass","sha":"1b19cad7b"}
 {"id":"b5:58","writer":"b5","seq":58,"t":"2026-11-12T01:01:15.631Z","task":"b5:brief62-roof-p12","kind":"done","result":"pass","sha":"b91b1ba25"}
+{"id":"b5:59","writer":"b5","seq":59,"t":"2026-11-12T01:07:58.534Z","task":"b5:brief62-roof-p8","kind":"step","stage":"report","n":3,"total":3}
+{"id":"b5:60","writer":"b5","seq":60,"t":"2026-11-12T01:07:58.559Z","task":"b5:brief62-roof-p8","kind":"done","result":"pass","sha":"7b6e527bb"}
