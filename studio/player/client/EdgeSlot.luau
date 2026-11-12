@@ -38,6 +38,10 @@
 -- `cover`). The discs keep their places meanwhile, so they come back where they were.
 --   EdgeSlot.shows(name, keep) -> boolean   disc `name` shows: nothing covers the rail (`keep`, the attribute's value, not
 --                                           a string) or it is the disc kept
+--   EdgeSlot.clear(name, keep, open, panel) -> boolean   a control off the rail that an edge panel can reach (the touch RUN
+--                                           disc) shows: EdgeSlot.shows(name, keep) and the edge panel open (`open`, the
+--                                           Kit.Display.EdgeOpenAttribute value) is not `panel` (the hall DJ panel: nothing
+--                                           overlaps it, brief 61 item 155.2)
 --   EdgeSlot.extent(n, screenH, s, p, jumpTop) -> number   the rail's width from its GUI's right edge, screen px: its
 --                                           columns of `n` present discs (EdgeSlot.grid) and ScreenMargin
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.EdgeSlot. Mirror of studio/player/client/EdgeSlot.luau in the
@@ -277,6 +281,10 @@ end
 
 function EdgeSlot.shows(name: string, keep: unknown): boolean
 	return type(keep) ~= "string" or name == keep
+end
+
+function EdgeSlot.clear(name: string, keep: unknown, open: unknown, panel: string): boolean
+	return EdgeSlot.shows(name, keep) and open ~= panel
 end
 
 -- `slot` (screen px at the HUD scale s, as EdgeSlot.place gives) in the units of a GUI drawn under a UIScale of s: its
