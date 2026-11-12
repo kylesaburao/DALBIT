@@ -1,4 +1,11 @@
-# Gameplay director handoff (brief 61; live state 2026-11-12, stopped for the night)
+# Gameplay handoff (brief 61)
+
+**2026-11-12: folded into the one director session** (docs/DIRECTOR-HANDOFF.md holds the live state). Today: MOON boards
+accepted and landed (items 189 to 192); g2-goals189 landed 437c09ff6; ECLIPSE player DJ E1 to E5 plus G landed and
+enabled (19a9cb47c, item 190); g2 removed the dead DECKS paths (065b6b7d6); capture run 4 judged (63bf3c770), fix round 4
+running; E6 (scripted two-player Play) running. The sections below are the 2026-11-12 early state.
+
+## Earlier state (2026-11-12 early)
 
 The session "gameplay" directs player gameplay, the DJ, MOON and the HUD (brief 61, `docs/prompts/61-monetization.md`,
 items to 188) beside director-1 (session k-bbq-roblox-5c, socket uds:/tmp/cc-socks/31275.sock), who owns serves,
