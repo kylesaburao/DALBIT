@@ -97,3 +97,5 @@
 {"id":"g2:143","writer":"g2","seq":143,"t":"2026-11-12T03:17:25.254Z","task":"brief61:g2-cards169","kind":"step","stage":"plan","n":1,"total":5}
 {"id":"g2:144","writer":"g2","seq":144,"t":"2026-11-12T03:19:52.801Z","task":"brief61:g2-ho167","kind":"done","result":"pass"}
 {"id":"g2:145","writer":"g2","seq":145,"t":"2026-11-12T03:20:39.042Z","task":"brief61:g2-ho167b","kind":"start","owner":"g2","title":"items 167.4-5 return moves","cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/ho167","branch":"g2-handover167","host_pid":15049}
+{"id":"g2:146","writer":"g2","seq":146,"t":"2026-11-12T03:21:23.306Z","task":"brief61:g2-ho167b","kind":"step","stage":"tests-first","n":1,"total":3}
+{"id":"g2:147","writer":"g2","seq":147,"t":"2026-11-12T03:21:45.040Z","task":"brief61:g2-ho167b","kind":"step","stage":"implement","n":2,"total":3}

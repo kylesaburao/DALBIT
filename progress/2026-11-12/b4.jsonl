@@ -78,3 +78,4 @@
 {"id":"b4:182","writer":"b4","seq":182,"t":"2026-11-12T03:14:04.032Z","task":"b4:tiers","kind":"start","owner":"b4","title":"towers tier rows","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":71821}
 {"id":"b4:183","writer":"b4","seq":183,"t":"2026-11-12T03:15:50.350Z","task":"b4:tiers","kind":"done","result":"pass","sha":"0f12a19cd"}
 {"id":"b4:184","writer":"b4","seq":184,"t":"2026-11-12T03:16:27.897Z","task":"b4:tiers","kind":"note","text":"interface-parity row added; cargo test -p checks pass"}
+{"id":"b4:185","writer":"b4","seq":185,"t":"2026-11-12T03:21:52.583Z","task":"b4:disp-ready","kind":"done","result":"pass","sha":"f1f2af4bfb8c241451c385eef80a53ad55e98ac8"}
