@@ -1,7 +1,8 @@
 //! The selection, pure: from changed paths (relative to the workspace root, `/` between components) to the crates to
 //! test, with the line `check.sh` prints and the `cargo test` arguments.
 //!
-//! - A workspace-wide file ([`EVERYTHING_FILES`], matched whole) tests everything.
+//! - A workspace-wide file ([`EVERYTHING_FILES`], matched whole) tests everything, except a change to the manifest
+//!   and lock that only adds crates ([`crate::additive`]): that changes the added crates.
 //! - A path inside a crate's folder (by whole components, the deepest folder that holds it) changes that crate.
 //! - A wrapper in [`WRAPPERS_DIR`] changes the crate its [`CRATE_KEY`] line names, when that is a workspace crate.
 //! - Any other path (the README, a wrapper naming no crate) changes nothing.
@@ -9,13 +10,15 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::additive::{self, LOCK_FILE, MANIFEST_FILE, Versions};
 use crate::metadata::Workspace;
 
-/// The workspace-wide files, relative to the workspace root: a change to any of them tests everything.
+/// The workspace-wide files, relative to the workspace root: a change to any of them tests everything, except a change
+/// to the first two that only adds crates.
 pub const EVERYTHING_FILES: [&str; 6] = [
-    "Cargo.lock",
+    MANIFEST_FILE,
+    LOCK_FILE,
     "rust-toolchain.toml",
-    "Cargo.toml",
     "rustfmt.toml",
     "clippy.toml",
     "check.sh",
@@ -40,6 +43,8 @@ const EVERYTHING: &str = "everything";
 const NOTHING_LINE: &str = "testing nothing (no crate changed)";
 /// Follows the workspace-wide files in an everything reason.
 const CHANGED_SUFFIX: &str = "changed";
+/// Joins the changed files and why their change is more than added crates.
+const REASON_SEPARATOR: &str = ": ";
 /// Joins crate names and file names in the line.
 const LIST_SEPARATOR: &str = ", ";
 /// Stands for an empty list in the line.
@@ -115,22 +120,37 @@ fn list<'a>(names: impl IntoIterator<Item = &'a String>) -> String {
 }
 
 /// Selects for `changed` (paths relative to the workspace root). `wrapper_text` reads a wrapper's text by its path, or
-/// None when it is gone.
-pub fn select(workspace: &Workspace, changed: &[String], wrapper_text: impl Fn(&str) -> Option<String>) -> Selection {
+/// None when it is gone; `versions` reads a workspace-wide file's text at the base and in the working tree, or None
+/// when either can't be read.
+pub fn select(
+    workspace: &Workspace,
+    changed: &[String],
+    wrapper_text: impl Fn(&str) -> Option<String>,
+    versions: impl Fn(&str) -> Option<Versions>,
+) -> Selection {
     let mut wide: Vec<&str> = changed
         .iter()
         .map(String::as_str)
         .filter(|path| EVERYTHING_FILES.contains(path))
         .collect();
+    let mut hit = BTreeSet::new();
     if !wide.is_empty() {
         wide.sort_unstable();
         wide.dedup();
-        return Selection::Everything {
-            reason: format!("{} {CHANGED_SUFFIX}", wide.join(LIST_SEPARATOR)),
-        };
+        let reason = format!("{} {CHANGED_SUFFIX}", wide.join(LIST_SEPARATOR));
+        if wide.iter().any(|file| ![MANIFEST_FILE, LOCK_FILE].contains(file)) {
+            return Selection::Everything { reason };
+        }
+        match additive::added_crates(workspace, &wide, versions) {
+            Ok(added) => hit = added,
+            Err(why) => {
+                return Selection::Everything {
+                    reason: format!("{reason}{REASON_SEPARATOR}{why}"),
+                };
+            }
+        }
     }
     let names: BTreeSet<&str> = workspace.crates.iter().map(|krate| krate.name.as_str()).collect();
-    let mut hit = BTreeSet::new();
     for path in changed {
         if let Some(name) = crate_of(workspace, path) {
             hit.insert(name.to_owned());
