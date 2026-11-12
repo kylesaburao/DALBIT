@@ -1,6 +1,7 @@
 -- Offline test of the DJ line's presence (brief 61 items 70 to 72 and 153.1): MixLineProbe.presence over stub instances
 -- shaped as the Building's MusicRooms (BuildNames.MusicRooms' names, the real RoomAt), and the line (MixLine over the real
--- rules and MixConfig) fed from it each tick as Mix.server feeds it. A player outside the hall's music zone drops from the
+-- rules and MixConfig) fed from it as Mix.server feeds it: each tick sets the player's venue in a MixVenuePresence, whose changed
+-- event is the line's one in or out event. A player outside the hall's music zone drops from the
 -- line after MixConfig.Line.OutOfHallSeconds, is no SKIP DJ voter and can't be a B2B guest; inside, they stay, vote and
 -- can be invited. MixPresence's box is tested here too, on the real Plan. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitMix/tests/mix_presence.luau
@@ -14,6 +15,8 @@ local RoomAt = require("../../../../sound/client/RoomAt")
 local MixLine = require("../MixLine")
 local MixLineProbe = require("../MixLineProbe")
 local MixNames = require("../../../ReplicatedStorage/DalbitMix/MixNames")
+local MixVenueNames = require("../../../ReplicatedStorage/DalbitMix/MixVenueNames")
+local MixVenuePresence = require("../MixVenuePresence")
 
 local N = BuildNames.MusicRooms
 local HALL = MixConfig.Audio.HallZone
@@ -185,6 +188,7 @@ type Rig = {
 	strip: { last: any },
 	where: { [number]: any },
 	inZone: (any, string) -> boolean,
+	venues: MixVenuePresence.Presence<number>,
 }
 
 local function newRig(): Rig
@@ -271,13 +275,31 @@ local function newRig(): Rig
 		end,
 	} :: any)
 	local inZone = presence(newWorld())
-	return { line = line, clock = clock, log = log, mine = mine, strip = strip, where = {}, inZone = inZone }
+	local venues = MixVenuePresence.new()
+	venues.connect(function(id: number, from, to)
+		if from ~= nil then
+			line.setInHall(id, false)
+		end
+		if to ~= nil then
+			line.setInHall(id, true)
+		end
+	end)
+	return {
+		line = line,
+		clock = clock,
+		log = log,
+		mine = mine,
+		strip = strip,
+		where = {},
+		inZone = inZone,
+		venues = venues,
+	}
 end
 
 -- one of Mix.server's ticks: every player's presence in the hall's zone, then the line's clocks
 local function tick(rig: Rig)
 	for id, at in rig.where do
-		rig.line.setInHall(id, rig.inZone(player(id, at), HALL))
+		rig.venues.set(id, if rig.inZone(player(id, at), HALL) then MixVenueNames.Id.Hall else nil)
 	end
 	rig.line.tick()
 end
@@ -313,6 +335,29 @@ test("item 70: a line holder out of the hall drops after OutOfHallSeconds; one i
 	eq(rig.mine[2] == nil or rig.mine[2].state == nil, true, "the one out of the hall left the line")
 	eq(rig.mine[3] ~= nil and rig.mine[3].place ~= nil, true, "the one in the hall keeps their place")
 end)
+
+test(
+	"item 174: a DJ who walks out of the music area loses the seat after the grace, once; the next player is called",
+	function()
+		local rig = newRig()
+		seatDj(rig, 1)
+		rig.where[2] = IN_HALL
+		tick(rig)
+		rig.line.join(2)
+		rig.where[1] = IN_DINING
+		tick(rig)
+		rig.clock.now += Line.OutOfHallSeconds - 1
+		tick(rig)
+		eq(count(rig.log, "unseat:1:" .. OUTCOMES.Left), 0, "the seat ended before the grace")
+		rig.clock.now += 1
+		tick(rig)
+		eq(count(rig.log, "unseat:1:" .. OUTCOMES.Left), 1, "the DJ out past the grace keeps the seat")
+		eq(rig.mine[2] ~= nil and rig.mine[2].state, MixNames.LineState.CalledUp, "the next player is not called")
+		rig.clock.now += Line.OutOfHallSeconds
+		tick(rig)
+		eq(count(rig.log, "unseat:1:" .. OUTCOMES.Left), 1, "the seat ended twice")
+	end
+)
 
 test("item 70: a line holder above or below the Building is out of the hall too", function()
 	local rig = newRig()

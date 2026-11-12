@@ -252,7 +252,7 @@ local MixConfig: MixConfig = {
 	Line = table.freeze({
 		CallUpSeconds = 45, -- a called-up player's window: the far corner is about 11 s away
 		MissesBeforeDrop = 2, -- the first miss sends you to the back, the second drops you
-		OutOfHallSeconds = 60, -- a line holder out of the hall this long is dropped
+		OutOfHallSeconds = 60, -- a place holder out of the music area this long loses every place they hold (MixLinePresence)
 	}),
 	Vote = table.freeze({
 		Seconds = 30,

@@ -1,8 +1,8 @@
 --!strict
 -- MixLineData: the DJ line's state types and the small helpers every line module shares. Pure Luau, no Roblox API; requires
 -- MixConfig, MixLineNames and MixLineSpot (types). The Line is a plain table the caller owns (new()); no module-level state.
--- Types: Event (kind plus the fields that kind sets), Entry, Invite, Turn, Vote, Seat (a DJ seat's record: MixLineSeat), Line,
--- Tally.
+-- Types: Event (kind plus the fields that kind sets), Entry, Invite, Turn, Vote, Seat (a DJ seat's record: MixLineSeat), Line
+-- (its hall and away are MixLinePresence's), Tally.
 --   new()                      -- an empty Line
 --   emit(events, event)        -- appends an event
 --   refuse(events, id, reason) -- appends a Refused event with a MixLineNames.Refusal reason
@@ -40,7 +40,7 @@ export type Event = {
 	blocked: boolean?,
 	gone: boolean?, -- a HostLeft's host left the server (MixLineRules.seatEnded, SeatEnd.Left)
 }
-export type Entry = { id: number, misses: number, calledAt: number?, outSince: number? }
+export type Entry = { id: number, misses: number, calledAt: number? }
 export type Invite = { guest: number, may: boolean, expiresAt: number }
 export type Turn = {
 	dj: number,
@@ -71,6 +71,7 @@ export type Line = {
 	entries: { [number]: Entry },
 	queue: { number },
 	hall: { [number]: boolean },
+	away: { [number]: number }, -- since when a place holder has been out of the music area (MixLinePresence)
 	bars: { [number]: number },
 	turn: Turn?,
 	incoming: Turn?,
@@ -86,6 +87,7 @@ function MixLineData.new(): Line
 		entries = {},
 		queue = {},
 		hall = {},
+		away = {},
 		bars = {},
 		turn = nil,
 		incoming = nil,

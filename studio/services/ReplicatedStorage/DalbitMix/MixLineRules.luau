@@ -10,11 +10,13 @@
 -- The seat (MixLineSeat; the one record of who holds a DJ seat, at which slot, earning or not): seated(line, id, earns),
 --   placed(line, id, slot), closing(line, id) -> boolean, closed(line, id), seatOf(line, id) -> Seat, gone(why) -> boolean, and
 --   seatEnded(line, id, why, now) -> { Event }: the one input for every way a seat ends (why a MixLineNames.SeatEnd: the player
---   left the server, the shift book ended the shift, idle, staff removal, out of the area). However the seat ends, the turn's
+--   left the server, the shift book ended the shift, idle, staff removal, out of the area: tick feeds that one). However the seat ends, the turn's
 --   outcome, the cards and the line's events are decided here once; a seat already Ending (the line is closing it) is left as
 --   it is, so the order two ends arrive in changes nothing.
--- The line: new(), join(line, id, now), leaveLine(line, id, now), setInHall(line, id, inHall, now) (every player in the hall, line or not; a waiting entry out of the
---   hall for MixConfig.Line.OutOfHallSeconds is dropped, a called-up one is not), tick(line, now), placeOf(line, id), placeText(line, id)
+-- The area: setInHall(line, id, inHall, now), the one in or out of the music area event for every player, line or not. A place
+--   holder (waiting, called up, the DJ, the guest, the incoming DJ) out of the area for MixConfig.Line.OutOfHallSeconds loses every
+--   place they hold through one path (MixLinePresence): the line drops their entry and their seat ends as SeatEnd.OutOfArea.
+-- The line: new(), join(line, id, now), leaveLine(line, id, now), tick(line, now), placeOf(line, id), placeText(line, id)
 --   (YOU ARE 3RD), stateOf(line, id) (a MixNames.LineState name, nil for a stranger), djOf(line), guestOf(line).
 -- The decks: takeDecks(line, id, now), untake(line, id, now) (a take the decks refused: back at the head of the line with the
 --   misses they had, called again with a fresh call window),
@@ -74,6 +76,13 @@ local MixLineRules = {
 	tallyText = MixLineVote.tallyText,
 }
 
+-- after every change: a handover begins or is cancelled and the next player is called (MixLineTurn.advance), and every place
+-- holder out of the music area has its clock (MixLinePresence.track)
+local function settle(line: Line, now: number, events: { Event })
+	MixLineTurn.advance(line, now, events)
+	MixLinePresence.track(line, now)
+end
+
 function MixLineRules.djOf(line: Line): number?
 	local t = line.turn
 	if t == nil then
@@ -93,63 +102,63 @@ end
 function MixLineRules.join(line: Line, id: number, now: number): { Event }
 	local events: { Event } = {}
 	MixLineQueue.join(line, id, now, events)
-	MixLineTurn.advance(line, now, events)
+	settle(line, now, events)
 	return events
 end
 
 function MixLineRules.leaveLine(line: Line, id: number, now: number): { Event }
 	local events: { Event } = {}
 	MixLineQueue.leave(line, id, events)
-	MixLineTurn.advance(line, now, events)
+	settle(line, now, events)
 	return events
 end
 
 function MixLineRules.seatEnded(line: Line, id: number, why: SeatEnd, now: number): { Event }
 	local events: { Event } = {}
 	MixLineSeat.ended(line, id, why, now, events)
-	MixLineTurn.advance(line, now, events)
+	settle(line, now, events)
 	return events
 end
 
 function MixLineRules.takeDecks(line: Line, id: number, now: number): { Event }
 	local events: { Event } = {}
 	MixLineTurn.takeDecks(line, id, now, events)
-	MixLineTurn.advance(line, now, events)
+	settle(line, now, events)
 	return events
 end
 
 function MixLineRules.untake(line: Line, id: number, now: number): { Event }
 	local events: { Event } = {}
 	MixLineTurn.untake(line, id, now, events)
-	MixLineTurn.advance(line, now, events)
+	settle(line, now, events)
 	return events
 end
 
 function MixLineRules.onAir(line: Line, now: number): { Event }
 	local events: { Event } = {}
 	MixLineTurn.onAir(line, now, events)
-	MixLineTurn.advance(line, now, events)
+	settle(line, now, events)
 	return events
 end
 
 function MixLineRules.fill(line: Line, now: number): { Event }
 	local events: { Event } = {}
 	MixLineTurn.fill(line, now, events)
-	MixLineTurn.advance(line, now, events)
+	settle(line, now, events)
 	return events
 end
 
 function MixLineRules.leaveDecks(line: Line, id: number, now: number): { Event }
 	local events: { Event } = {}
 	MixLineTurn.leaveDecks(line, id, now, events)
-	MixLineTurn.advance(line, now, events)
+	settle(line, now, events)
 	return events
 end
 
 function MixLineRules.remove(line: Line, now: number, barThem: boolean): { Event }
 	local events: { Event } = {}
 	MixLineVote.remove(line, now, barThem, events)
-	MixLineTurn.advance(line, now, events)
+	settle(line, now, events)
 	return events
 end
 
@@ -162,6 +171,7 @@ end
 function MixLineRules.accept(line: Line, guest: number, now: number): { Event }
 	local events: { Event } = {}
 	MixLineB2b.accept(line, guest, now, events)
+	MixLinePresence.track(line, now)
 	return events
 end
 
@@ -174,14 +184,14 @@ end
 function MixLineRules.voteStart(line: Line, id: number, now: number): { Event }
 	local events: { Event } = {}
 	MixLineVote.start(line, id, now, events)
-	MixLineTurn.advance(line, now, events)
+	settle(line, now, events)
 	return events
 end
 
 function MixLineRules.voteCast(line: Line, id: number, approve: boolean, now: number): { Event }
 	local events: { Event } = {}
 	MixLineVote.cast(line, id, approve, now, events)
-	MixLineTurn.advance(line, now, events)
+	settle(line, now, events)
 	return events
 end
 
@@ -189,10 +199,10 @@ function MixLineRules.tick(line: Line, now: number): { Event }
 	local events: { Event } = {}
 	MixLineB2b.expire(line, now, events)
 	MixLineQueue.expireCalls(line, now, events)
-	MixLinePresence.dropOutOfHall(line, now, events)
+	MixLinePresence.endOutOfArea(line, now, events)
 	MixLineVote.check(line, now, events)
 	MixLineTurn.count(line, now, events)
-	MixLineTurn.advance(line, now, events)
+	settle(line, now, events)
 	return events
 end
 
