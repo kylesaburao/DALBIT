@@ -309,7 +309,8 @@ local function leftRows(m: MoonPaneRules.Machine, T: MoonRules.Words): { MoonPan
 	return { gone, bodyRow(T.NothingSpent) }
 end
 
--- GIFT TO: each recipient's name over their @username with SEND; NO ONE HERE WITHOUT IT when none; WAITING while asked
+-- GIFT TO: each recipient's name over their @username with SEND; NO ONE HERE WITHOUT IT on its own row (the ITEM tier
+-- at Rest, States H2) when none; WAITING at the heading's right while asked
 local function giftList(m: MoonPaneRules.Machine, T: MoonRules.Words): MoonPaneRules.List
 	local rows: { MoonPaneRules.Row } = {}
 	local targets = m.targets
@@ -324,7 +325,10 @@ local function giftList(m: MoonPaneRules.Machine, T: MoonRules.Words): MoonPaneR
 		line.user = string.format(T.UsernameFormat, r.user)
 		table.insert(rows, line)
 	end
-	return { heading = T.GiftHeading, rows = rows, empty = if #rows == 0 then T.NoOneWithout else nil }
+	if #rows == 0 then
+		table.insert(rows, row(T.NoOneWithout)) -- an Item row at Rest with no button
+	end
+	return { heading = T.GiftHeading, rows = rows, empty = nil }
 end
 
 -- the focus target: the phase's main button, else the first button shown
@@ -340,7 +344,7 @@ local function focusOf(
 		wants = Act.TryAgain
 	elseif m.phase == Phase.Left then
 		wants = Act.PickAgain
-	elseif m.phase == Phase.GiftList and list ~= nil and #list.rows > 0 then
+	elseif m.phase == Phase.GiftList and list ~= nil and #list.rows > 0 and #list.rows[1].buttons > 0 then
 		local first = list.rows[1].buttons[1]
 		return { act = first.act, target = first.target }
 	end
