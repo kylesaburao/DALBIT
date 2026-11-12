@@ -3,6 +3,7 @@
 //!
 //! - **Counts:** each item's parts, Seats and lights (`garden_fit::tally`), printed for the builder's report: the
 //!   park's items, the six terraces alike, and GUST's and NEEDLE's trees.
+//! - **Placement:** a turned and moved SKY GATE makes the same parts, item by item.
 //! - **Its own elements:** every row is in a `garden_fit` element, none in an element another package makes; the
 //!   Seats collide and are Seats; each light hangs on a row of its element.
 //! - **Inside the margins:** each rock's two more pieces stay within its blob's margin and each tree's spur lobes
@@ -34,7 +35,8 @@ use seoul_facades::checks::coplanar::{COUNT_TEXTURED_SAME_FINISH, Looks, coplana
 use seoul_facades::game::elements::ElementMap;
 use seoul_facades::game::garden_fit::fittings::{SeatingWall, WALL_LEN};
 use seoul_facades::game::garden_fit::stone::{COURSE_H, FACING_T};
-use seoul_facades::game::garden_fit::{Tally, garden_fit, tally};
+use seoul_facades::game::garden_fit::{PARK_BLOCK, Tally, garden_fit, tally};
+use seoul_facades::game::park::jeongja::Frame;
 use seoul_facades::game::park::{ParkBox, ParkOut, WALK_SITES, lobby_element, park, park_boxes};
 use seoul_facades::game::planting::planting_against;
 use seoul_facades::game::planting::plants::{PlantKind, plants};
@@ -86,13 +88,21 @@ fn coplanar_values() -> Coplanar {
     Coplanar::read(kit()).unwrap().0
 }
 
-fn world(which: StudyTower) -> World {
+/// `which` lowered, planted and detailed: unturned on the study's axis, or `turned` and moved as SKY GATE stands.
+fn world(which: StudyTower, turned: bool) -> World {
     let t = tower(which);
     let key = which.tower_key();
-    let place = Placement {
-        tower: key,
-        centre: [0.0, 0.0],
-        yaw_deg: 0.0,
+    let place = if turned {
+        Placement {
+            tower: key,
+            ..support::placed()
+        }
+    } else {
+        Placement {
+            tower: key,
+            centre: [0.0, 0.0],
+            yaw_deg: 0.0,
+        }
     };
     let map = ElementMap::of(key, t, &t.prims).unwrap();
     let element_of = |tag: &PieceTag| map.element_of(tag);
@@ -141,7 +151,7 @@ fn world(which: StudyTower) -> World {
 
 fn gate() -> &'static World {
     static GATE: OnceLock<World> = OnceLock::new();
-    GATE.get_or_init(|| world(StudyTower::Gate))
+    GATE.get_or_init(|| world(StudyTower::Gate, false))
 }
 
 fn print_tally(w: &World) {
@@ -189,7 +199,8 @@ fn the_counts_per_item() {
     let flights = count(site::STAIRS, Mat::Pave);
     assert_eq!(one("G8").lights, flights);
     assert!(one("G8").parts >= 3 * flights);
-    assert_eq!(one("G6 pool").parts, 4);
+    // A coping a rim, the landing's rim in two.
+    assert_eq!(one("G6 pool").parts, 5);
     assert!(one("G6 guard").seats > 0);
     // The six terraces are alike.
     let terraces = item(w, "terrace");
@@ -202,10 +213,19 @@ fn the_counts_per_item() {
     assert!(one("trees").parts.is_multiple_of(4), "four more parts a terrace tree");
 }
 
+/// The counts don't depend on where the tower stands: a turned and moved SKY GATE makes the same parts, item by
+/// item, though its rows step back in other places.
+#[test]
+fn a_turned_tower_makes_the_same_parts() {
+    let turned = world(StudyTower::Gate, true);
+    assert_eq!(turned.tally, gate().tally);
+    check_elements(&turned);
+}
+
 #[test]
 fn gust_and_needle_gain_their_trees_detail_only() {
     for which in [StudyTower::Gust, StudyTower::Needle] {
-        let w = world(which);
+        let w = world(which, false);
         print_tally(&w);
         let trees = plants(tower(which))
             .unwrap()
@@ -234,6 +254,12 @@ fn gust_and_needle_gain_their_trees_detail_only() {
 fn check_elements(w: &World) {
     for (id, rows) in &w.fit.rows {
         assert_eq!(id.kind(), Some(ElementKind::GardenFit), "{id}");
+        // A park element holds only the park's detail, and no other element any of it.
+        let seoul_facades::names::ElementPart::Element { b, .. } = id.part else {
+            panic!("{id} is no element");
+        };
+        let park = rows.iter().filter(|r| r.part.tag.builder == Builder::Park).count();
+        assert_eq!(park, if b >= PARK_BLOCK { rows.len() } else { 0 }, "{id}");
         assert!(!w.made.rows.contains_key(id));
         assert!(rows.iter().all(|r| !r.flags.seat || r.flags.collide));
     }
@@ -385,7 +411,8 @@ fn site_grid(w: &World) -> Site {
     );
     // The detail's floors: what a player stands on over a walk surface (the copings on the rims, the nosings).
     let fit_rows: Vec<&GameRow> = w.fit.rows.values().flatten().collect();
-    let on_walk = |r: &GameRow| WALK_SITES.contains(&r.part.tag.site) && r.part.tag.builder == Builder::Park;
+    let stood_on = [site::RIMS_ALONG_X, site::RIMS_ALONG_Y, site::STAIRS];
+    let on_walk = |r: &GameRow| stood_on.contains(&r.part.tag.site) && r.part.tag.builder == Builder::Park;
     floors.extend(
         fit_rows
             .iter()
@@ -426,11 +453,19 @@ fn site_grid(w: &World) -> Site {
     solids.extend(lobby.iter().filter(|r| r.flags.collide).map(of_row));
     solids.extend(garden.iter().filter(|r| r.part.tag.site == site::GUARDS).map(of_row));
     // The detail's obstacles: every colliding row that is no floor, Seats included (the wall, the rails, kerbs).
+    // Each grown by half a grid step: a rail is thinner than the step and would fall between its points.
     solids.extend(
         fit_rows
             .iter()
             .filter(|r| r.flags.collide && r.part.tag.builder == Builder::Park && !(on_walk(r) && !r.flags.seat))
-            .map(|r| of_row(r)),
+            .map(|r| {
+                let s = of_row(r);
+                let (lo, hi) = s.bounds();
+                Solid {
+                    foot: Foot::Rect([lo[0] - G / 2.0, lo[1] - G / 2.0], [hi[0] + G / 2.0, hi[1] + G / 2.0]),
+                    y: s.y,
+                }
+            }),
     );
     for s in &solids {
         for k in grid.points(s) {
@@ -507,13 +542,38 @@ fn the_walks_and_every_seat_are_still_reached() {
         );
     }
     let pick = |st: u32| s.boxes.iter().find(|b| b.site() == st).unwrap();
+    // The jeongja through its entry: a point inside the rails (a stud inside the posts' lines) is reached, which the
+    // floor's strip outside the rails doesn't give, and the rails block points of the floor's grid.
+    let frame = Frame::of(tower(StudyTower::Gate)).unwrap();
+    let post =
+        |pick: fn(f64, f64) -> f64, k: usize, start: f64| frame.posts.iter().map(|p| p.centre()[k]).fold(start, pick);
+    let inside = Solid {
+        foot: Foot::Rect(
+            [
+                post(f64::min, 0, f64::INFINITY) + 1.0,
+                post(f64::min, 2, f64::INFINITY) + 1.0,
+            ],
+            [
+                post(f64::max, 0, f64::NEG_INFINITY) - 1.0,
+                post(f64::max, 2, f64::NEG_INFINITY) - 1.0,
+            ],
+        ),
+        y: [frame.floor.lo[1], frame.floor.top()],
+    };
     assert!(
-        any_in(pick(site::FLOOR)),
-        "the jeongja's floor is not reached through its entry"
+        g.points(&inside).into_iter().any(|k| seen[k]),
+        "the jeongja's floor inside its rails is not reached through its entry"
     );
+    let railed = g
+        .points(&of_box(&frame.floor))
+        .into_iter()
+        .filter(|&k| g.blocked[k])
+        .count();
+    assert!(railed > 0, "the rails stand on the floor's grid");
+    println!("jeongja: {railed} floor points under its rails and cushions");
     assert!(any_in(pick(site::DECK)), "the deck is not reached");
-    // The park's new Seats: a reached point within a Seat's own depth of its edge (in front of the wall's, beside a
-    // cushion).
+    // The park's new Seats: a reached point within three grid steps of a Seat's edge (in front of the wall's, beside
+    // a cushion, past the half step its own solid is grown by).
     let mut seats = 0;
     for r in w
         .fit
@@ -525,7 +585,7 @@ fn the_walks_and_every_seat_are_still_reached() {
         seats += 1;
         let solid = of_row(r);
         let (lo, hi) = solid.bounds();
-        let grow = (hi[0] - lo[0]).min(hi[1] - lo[1]) + G;
+        let grow = 3.0 * G;
         let near = Solid {
             foot: Foot::Rect([lo[0] - grow, lo[1] - grow], [hi[0] + grow, hi[1] + grow]),
             y: solid.y,
@@ -660,6 +720,8 @@ fn the_stone_facing_stands_in_front_of_the_lawns_and_enters_nothing() {
         site::LANDING,
         site::PLINTH,
     ];
+    // What a facing never stands over, at any height: a stair and a stepping stone.
+    let never = [site::STAIRS, site::STONES];
     for r in &facings {
         let bed = boxes.iter().find(|b| b.tag == r.part.tag).unwrap();
         let s = of_row(r);
@@ -679,6 +741,25 @@ fn the_stone_facing_stands_in_front_of_the_lawns_and_enters_nothing() {
                 .min(s.y[1].min(b.top()) - s.y[0].max(b.lo[1]));
             assert!(deep <= STEPPED, "a facing enters {:?} by {deep}", b.tag);
         }
+        for b in boxes.iter().filter(|b| never.contains(&b.site())) {
+            let over = (hi[0].min(b.hi[0]) - lo[0].max(b.lo[0])).min(hi[1].min(b.hi[2]) - lo[1].max(b.lo[2]));
+            assert!(over <= STEPPED, "a facing stands over {:?}", b.tag);
+        }
+        // Nor in a kerb: the package's kerbs stop short of it.
+        for kerb in w
+            .fit
+            .rows
+            .values()
+            .flatten()
+            .filter(|k| k.flags.collide && !k.flags.seat && k.part.tag.site == site::BEDS && k.part.finish != rock)
+        {
+            let ks = of_row(kerb);
+            let (klo, khi) = ks.bounds();
+            let deep = (hi[0].min(khi[0]) - lo[0].max(klo[0]))
+                .min(hi[1].min(khi[1]) - lo[1].max(klo[1]))
+                .min(s.y[1].min(ks.y[1]) - s.y[0].max(ks.y[0]));
+            assert!(deep <= STEPPED, "a facing enters a kerb by {deep}");
+        }
     }
     let g1 = item(w, "G1")[0].parts;
     println!(
@@ -686,4 +767,42 @@ fn the_stone_facing_stands_in_front_of_the_lawns_and_enters_nothing() {
         facings.len(),
         g1 - facings.len()
     );
+}
+
+/// The terraces' Seats sit on the study's stools and benches, which stand as drawn: each Seat's centre is within its
+/// host's box across the ground and its top is the host's, so its reach is the study furniture's.
+#[test]
+fn the_terraces_seats_sit_on_their_drawn_stools_and_benches() {
+    let w = gate();
+    let boxes = seoul_facades::lower::boxes::study_boxes(tower(StudyTower::Gate));
+    let mut seats = 0;
+    for r in w
+        .fit
+        .rows
+        .values()
+        .flatten()
+        .filter(|r| r.flags.seat && r.part.tag.builder == Builder::Gate)
+    {
+        seats += 1;
+        let host = boxes.iter().find(|b| b.tag == r.part.tag).unwrap();
+        let col = |k: usize| Vec3::new(host.m[4 * k], host.m[4 * k + 1], host.m[4 * k + 2]);
+        // Plan (x, y, z) is study (x, -z, y).
+        let c = Vec3::new(r.part.centre.x, r.part.centre.z, -r.part.centre.y);
+        let d = c - Vec3::new(host.m[12], host.m[13], host.m[14]);
+        for k in [0, 2] {
+            let axis = col(k);
+            let along = d.dot(axis) / axis.length();
+            assert!(
+                along.abs() <= axis.length() / 2.0 + CLOSE,
+                "a Seat off its host by {along}"
+            );
+        }
+        let top = host.m[13] + col(1).length() / 2.0;
+        assert!(
+            (c.y + r.part.size.z / 2.0 - top).abs() < STEPPED,
+            "a Seat's top is its host's"
+        );
+    }
+    println!("terrace Seats on their drawn stools and benches: {seats}");
+    assert_eq!(seats, TERRACES * item(w, "terrace")[0].seats);
 }
