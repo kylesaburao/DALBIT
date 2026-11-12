@@ -68,10 +68,12 @@ arranges one for the look).
 
 ## Live state
 
-- Worktree `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b6-64`, branch `b6-64-plan` (from main 5edb17df0): the plan
-  `docs/detail-notes/64/rust-facades.md` in draft, and b5's Luau folder audit copied to
-  `docs/detail-notes/64/luau-folder-audit.md`. Not committed or sent yet.
-- Surveys (ephemeral, session scratchpad `b6/`): `spec-survey.md` (the study's port inventory, counts, palette 01),
-  `towers-survey.md` (pages, readers, rows per tower), `crates-survey.md` (b5's crates on `b5r-62-seoul`), and the node
-  harness `b6/run/` that reproduces the study's counts. The facts the plan needs are copied into it.
-- No implementer dispatched (the director reviews the plan first). No test place.
+- Plan: `docs/detail-notes/64/rust-facades.md` on branch `b6-64-plan` (worktree `../k-bbq-roblox-b6-64`), head
+  89396a3d0; reviewed by the director, answers in brief 64 items 21-22. b5's Luau folder audit copied beside it.
+- Wave 0 (the skeleton): implementer running in worktree `../k-bbq-roblox-b6-w0`, branch `b6-64-w0` from
+  b5r-62-seoul-land 7b3d2178e (mcheck `brief64:w0`). Then wave 1's F1, F2, F3, F7 and F8 in parallel. F4 to F6 are held
+  until the revised study (the terminations, GUST at 92) is accepted.
+- Asked: b5 is moving `ElementOut` and its helpers to seoul-core (it sends the sha); b3 sends NEEDLE's shaft-face spring
+  z range from the post-trim build and runs the show lines' movement-data procedure on b6's sha.
+- Surveys (ephemeral, session scratchpad `b6/`): spec-survey, towers-survey, crates-survey, ground-survey,
+  clear/clearance.md, count-compare.md, and the node harness `b6/run/`. The plan carries their facts.
