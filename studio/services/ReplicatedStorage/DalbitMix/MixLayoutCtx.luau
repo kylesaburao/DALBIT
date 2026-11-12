@@ -50,6 +50,7 @@ export type Input = {
 	pickerOpen: boolean?, -- the INVITE B2B guest picker is open
 	rail: number?, -- MixPanelFit's rail: px from the screen's right edge to the rail's left edge
 	safe: MixPanelFit.Safe?, -- the device's safe insets
+	topbar: number?, -- the device's topbar band, px from the screen's top (HudViewport.topbar)
 	padHints: boolean?, -- a gamepad's key hint row is kept clear over the full panel, as a keyboard's is (BC-DJ-19)
 }
 export type Entry = {

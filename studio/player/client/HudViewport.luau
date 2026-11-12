@@ -11,6 +11,9 @@
 --                                            caller's own reading of UserInputService)
 --   HudViewport.area(gui) -> Vector2          a GUI's area: its AbsoluteSize, under the override the override less the
 --                                            GUI's own insets (HudViewportRules.area)
+--   HudViewport.topbar() -> number            the depth of Roblox's topbar band from the screen's top in px (GuiService's
+--                                            TopbarInset; the core UI is not confined, so the override keeps the real one)
+--   HudViewport.watchTopbar(callback) -> RBXScriptConnection   callback() when the topbar band changes; the caller keeps it
 --   HudViewport.watch(callback) -> { RBXScriptConnection }   callback() when the override changes (empty outside
 --                                            Studio); the caller keeps the connections for its lifetime
 --   HudViewport.confine(gui)                  in Studio, from the first time the override is set, every GuiObject child of
@@ -30,6 +33,7 @@
 -- viewport must be at least that large. The core UI (chat, topbar), BillboardGuis and ProximityPrompts are not confined.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudViewport. Mirror of studio/player/client/HudViewport.luau in the
 -- project folder.
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
@@ -46,6 +50,7 @@ local ABSOLUTE_SIZE = "AbsoluteSize"
 local GUI_OBJECT = "GuiObject"
 local UI_SCALE, SCALE = "UIScale", "Scale" -- a GUI-wide UIScale and the property confine() follows
 local IS_STUDIO = RunService:IsStudio()
+local TOPBAR_PROPERTY = "TopbarInset" -- GuiService's: the topbar's box in screen px
 
 local HudViewport = {}
 
@@ -101,6 +106,14 @@ function HudViewport.area(gui: GuiBase2d): Vector2
 	end
 	local w, h = HudViewportRules.area(size.X, size.Y, base, HudViewportRules.screen(base, override(), IS_STUDIO))
 	return Vector2.new(w, h)
+end
+
+function HudViewport.topbar(): number
+	return GuiService.TopbarInset.Max.Y
+end
+
+function HudViewport.watchTopbar(callback: () -> ()): RBXScriptConnection
+	return GuiService:GetPropertyChangedSignal(TOPBAR_PROPERTY):Connect(callback)
 end
 
 function HudViewport.watch(callback: () -> ()): { RBXScriptConnection }

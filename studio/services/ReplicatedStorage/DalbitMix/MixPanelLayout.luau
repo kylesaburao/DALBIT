@@ -10,7 +10,8 @@
 --              tab (Tab: which tab shows in the tabs mode), moreOpen (the MORE menu is open), listDeck (the deck whose LOAD list is
 --              open: DeckN.TrackList over the deck's column and waveform lane, or its tab's body), pickerOpen (the INVITE B2B
 --              guest picker beside the MORE menu); both optional; rail and safe (MixPanelFit's: the right-edge rail's width
---              and the device's safe insets), optional; padHints (a gamepad's key hint row is kept clear as a keyboard's), optional
+--              and the device's safe insets), optional; topbar (the device's topbar band in px, HudViewport.topbar: the
+--              tabs panel starts under the larger of it and MixPanelConfig.Tabs.Top), optional; padHints (a gamepad's key hint row is kept clear as a keyboard's), optional
 --     result   mode (Mode: full, tabs), scale, panel (the panel's rect in viewport px), elements (name to Entry: rect in
 --              viewport px, kind, role (MixPanelNames.Role), interactive, parent, text and textSize in px, tone (Value or
 --              Label: its size and role) and align, cells for a meter), order (names, parents first), colors (the DJ
@@ -83,7 +84,7 @@ local function computeTabs(input: Input): Result
 	ctx.pickerOpen = input.pickerOpen == true
 	local left, room = MixPanelFit.tabsRoom(view.w, d, input.rail, input.safe)
 	local panelW = math.min(tabs.Width, room)
-	local height = buildTabs(ctx, input.tab, panelW, (MixPanelFit.tabsHeight(view.h, d, input.safe)))
+	local height = buildTabs(ctx, input.tab, panelW, (MixPanelFit.tabsHeight(view.h, d, input.safe, input.topbar)))
 	local fitHeight = (view.h - MixPanelConfig.Chat.Top - d.RowGap) / height
 	local scale = math.max(1, math.min(room / tabs.Width, fitHeight, d.MaxScale))
 	if input.moreOpen then

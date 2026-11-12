@@ -102,6 +102,24 @@ test(
 	end
 )
 
+-- the director's call 3: the top is the larger of the boards' Tabs.Top and the device's real topbar band (HudViewport),
+-- never a fixed number alone
+test(
+	"height: under a topbar band deeper than the boards' the panel starts under it and shortens, never under MinHeight",
+	function()
+		local tabs = MixPanelConfig.Tabs
+		for _, band in { 0, 36, tabs.Top } do
+			local h, top = MixPanelFit.tabsHeight(390, D, NOTCH, band)
+			expect(top == tabs.Top and h == tabs.Height, `a {band} px band: {h} tall from y {top}`)
+		end
+		local deep = tabs.Top + 14
+		local h, top = MixPanelFit.tabsHeight(390, D, NOTCH, deep)
+		expect(top == deep and h == 390 - NOTCH.bottom - deep, `a {deep} px band: {h} tall from y {top}`)
+		h, top = MixPanelFit.tabsHeight(375, D, nil, deep)
+		expect(top == deep and h == tabs.MinHeight, `667 x 375 under a {deep} px band: {h} tall from y {top}`)
+	end
+)
+
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then
 	error("mix_panel_fit: " .. failed .. " failed")
