@@ -340,6 +340,48 @@ test(
 	end
 )
 
+test(
+	"every MixDecks verb keeps a whole-number Seq from 1 and the line's verbs carry none (an echo needs the number the client sent)",
+	function()
+		local req = MixState.parseRequest({ verb = Verb.Play, deck = "A", at = 1, seq = 7 })
+		expect(req ~= nil and (req :: MixState.PressRequest).seq == 7, "a Play lost its seq")
+		local fader = MixState.parseRequest({ verb = Verb.Crossfader, value = 0.5, seq = 3 })
+		expect(fader ~= nil and (fader :: MixState.CrossfaderRequest).seq == 3, "a Crossfader lost its seq")
+		local hype = MixState.parseRequest({ verb = Verb.Hype, seq = 2 })
+		expect(hype ~= nil and (hype :: MixState.PlainRequest).seq == 2, "a Hype lost its seq")
+		local line = MixState.parseRequest({ verb = Verb.JoinLine, seq = 4 })
+		expect(line ~= nil and (line :: MixState.PlainRequest).seq == nil, "a line verb carried a seq")
+		expect(MixState.Sequenced[Verb.Channel] == true and MixState.Sequenced[Verb.Hype] == true)
+		expect(MixState.Sequenced[Verb.Invite] == nil and MixState.Sequenced[Verb.TakeDecks] == nil)
+	end
+)
+
+test("a MixDecks verb without a Seq still parses with none (a client that numbers nothing keeps working)", function()
+	local req = MixState.parseRequest({ verb = Verb.Tempo, deck = "A", value = 0.01, at = 1 })
+	expect(req ~= nil and (req :: MixState.TempoRequest).seq == nil)
+end)
+
+test(
+	"a Seq that is not a whole number from 1 is refused (0, 1.5, -1, NaN, infinity or a string would break the echo's order)",
+	function()
+		local bad: { unknown } = { 0, 1.5, -1, 0 / 0, math.huge, "1" }
+		for _, seq in bad do
+			local req, why = MixState.parseRequest({ verb = Verb.Play, deck = "A", at = 1, seq = seq })
+			expect(req == nil and why == Reject.Seq, "accepted seq " .. tostring(seq))
+		end
+	end
+)
+
+test(
+	"seqOf reads the Seq before the shape check (a refused request is still echoed, so the client's press rolls back)",
+	function()
+		local raw = { verb = Verb.Play, deck = "C", at = 1, seq = 9 }
+		expect(MixState.parseRequest(raw) == nil)
+		expect(MixState.seqOf(raw) == 9)
+		expect(MixState.seqOf({ verb = Verb.Play, seq = 0 }) == nil and MixState.seqOf("garbage") == nil)
+	end
+)
+
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))

@@ -223,6 +223,31 @@ test("the hall lights' beat has its Folder and attribute names, distinct (BC-LIG
 	expect(L.Folder ~= MixNames.State.Name, "the Folder's name is HallMix's")
 end)
 
+test(
+	"the press echo's keys and the control key are distinct per player and per control (a clash would settle one DJ's presses with another's echo)",
+	function()
+		local Attr = MixNames.Attr
+		expect(MixNames.Field.Seq ~= nil and MixNames.Reject.Seq ~= nil)
+		expect(Attr.ack(11) ~= Attr.ack(22) and Attr.parked(11) ~= Attr.parked(22) and Attr.ack(11) ~= Attr.parked(11))
+		expect(Attr.ack(11) ~= Attr.key(MixNames.Deck.A, Attr.Deck.Track))
+		expect(MixNames.Encoding.NoSeq < 1, "NoSeq must lie below every Seq, which starts at 1")
+		local V, A, C = MixNames.Verb, MixNames.Deck.A, MixNames.Control
+		local keys: { string } = {
+			MixNames.controlKey(V.Tempo, A, nil),
+			MixNames.controlKey(V.Tempo, MixNames.Deck.B, nil),
+			MixNames.controlKey(V.Channel, A, C.Low),
+			MixNames.controlKey(V.Channel, A, C.Fader),
+			MixNames.controlKey(V.Crossfader, nil, nil),
+		}
+		local seen: { [string]: boolean } = {}
+		for _, key in keys do
+			expect(not seen[key], "duplicate control key " .. key)
+			seen[key] = true
+		end
+		expect(MixNames.controlKey(V.Channel, A, C.Low) == MixNames.controlKey(V.Channel, A, C.Low))
+	end
+)
+
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))
