@@ -15,9 +15,24 @@
 --                                  topbar's inset
 --   LeftStackRules.centreColumn(screenW, T, s) -> (left, right)   the centre column's edges
 --   LeftStackRules.room(screenW, T, s) -> number  the px a card may take from x to ButtonGap short of the centre column
---   LeftStackRules.row(widths, room, R) -> RowBox a card's box in reference px: its parts (widths, reference px, in order)
---                                  laid in lines no wider than `room` (reference px) less StripPaddingX each side,
---                                  SectionGap apart; a part wider than a line has a line to itself
+--   LeftStackRules.wrap(widths, room, R) -> { number }   the line each part stands on: the parts (widths, reference px, in
+--                                  order) laid in lines no wider than `room` (reference px) less PadLeft and PadEnd,
+--                                  SectionGap apart; a part wider than a line has a line to itself. A card's lines are
+--                                  wrapped once, from the widest words each part takes (its reserve), when it is built, so
+--                                  its words being measured or changing never wraps it again (item 154.3)
+--   LeftStackRules.row(widths, room, R, buttons?, lineOf?) -> RowBox   a card's plate in reference px (the HallStrip
+--                                  board's): its parts on the lines `lineOf` gives (default wrap's), each line ChipHeight
+--                                  with RowGap between, PadY above and below them all, PadLeft before each line and after
+--                                  it PadRight when its last part is a button (buttons[i] true: it nests in the plate's
+--                                  round end) or PadEnd after words; `round` while it is one line (its corners fully round,
+--                                  else CornerRadius)
+--   LeftStackRules.card(C, head, pay, action, room) -> CardBox   the turn-end card's box (the Moments board), reference px:
+--                                  head the headline's word and detail widths (no detail: one width), pay each pay line's
+--                                  least width (its label, HeadGap and its value), action the button's least Size (nil:
+--                                  none); the word and detail on one line while they fit the room less PadX each side, else
+--                                  the detail on a second line; as wide as its widest content and its padding, never wider
+--                                  than the room, and as tall as its fixed rows (PadY, the word's line, Gap between rows, the
+--                                  hairline, each pay line, the button), so it never changes height while it shows
 --   LeftStackRules.kept(height, keptHeight) -> number   a card's drawn height: the taller of the height its parts need now
 --                                  and the height it has kept while the stack stays up (nil: none yet), so no card gets
 --                                  shorter under a press (a clock's digits flipping a line, the vote card turning from SKIP
@@ -25,11 +40,37 @@
 --   LeftStackRules.yields(panel, cards) -> boolean   the cards step aside (hide) while an open edge panel's box overlaps
 --                                  theirs; nil panel: never
 export type Spacing = { ScreenMargin: number, RowGap: number, ButtonSize: number, ButtonGap: number }
-export type RowSpacing = { StripPaddingX: number, SectionGap: number, RowGap: number, ChipHeight: number }
+-- a card plate's spacing (Kit.Display): PadLeft PanelPadding, PadRight Unit (after a last button), PadEnd PanelPadding (after
+-- last words), PadY Unit, SectionGap between parts, RowGap between lines, ChipHeight a line
+export type RowSpacing = {
+	PadLeft: number,
+	PadRight: number,
+	PadEnd: number,
+	PadY: number,
+	SectionGap: number,
+	RowGap: number,
+	ChipHeight: number,
+}
+-- the turn-end card's spacing (Kit.Display): PadX PanelPadding, PadY SectionGap, Gap RowGap between its rows, HeadGap
+-- SectionGap between the word and its detail, WordHeight MessageTextSize (the word's line), LineHeight LabelHeight (a detail
+-- or pay line), Hairline (the rule under the headline)
+export type CardSpacing = {
+	PadX: number,
+	PadY: number,
+	Gap: number,
+	HeadGap: number,
+	WordHeight: number,
+	LineHeight: number,
+	Hairline: number,
+}
+-- a width and height, reference px
+export type Size = { w: number, h: number }
+-- the card's box: w and h, and whether its detail stands on a second line
+export type CardBox = { w: number, h: number, split: boolean }
 export type Box = { x: number, y: number, w: number, h: number }
 -- a card: w and h its plate, lines[i] the parts on line i (indices into widths), xs[j] part j's left from the plate's left and
 -- line[j] the line it stands on
-export type RowBox = { w: number, h: number, lines: { { number } }, xs: { number }, line: { number } }
+export type RowBox = { w: number, h: number, lines: { { number } }, xs: { number }, line: { number }, round: boolean }
 
 local LeftStackRules = {}
 
@@ -55,35 +96,82 @@ function LeftStackRules.room(screenW: number, T: Spacing, s: number): number
 	return left - T.ButtonGap * s - LeftStackRules.x(T, s)
 end
 
-function LeftStackRules.row(widths: { number }, room: number, R: RowSpacing): RowBox
-	local inner = room - 2 * R.StripPaddingX
+function LeftStackRules.wrap(widths: { number }, room: number, R: RowSpacing): { number }
+	local inner = room - R.PadLeft - R.PadEnd
+	local lineOf: { number } = {}
+	local line, x = 0, 0
+	for i, w in widths do
+		if line == 0 or x + R.SectionGap + w > inner then
+			line += 1
+			x = w
+		else
+			x += R.SectionGap + w
+		end
+		lineOf[i] = line
+	end
+	return lineOf
+end
+
+function LeftStackRules.row(
+	widths: { number },
+	room: number,
+	R: RowSpacing,
+	buttons: { boolean }?,
+	lineOf: { number }?
+): RowBox
+	local on = if lineOf ~= nil then lineOf else LeftStackRules.wrap(widths, room, R)
 	local lines: { { number } } = {}
 	local xs: { number } = {}
-	local lineOf: { number } = {}
-	local widest = 0
-	local x = 0
+	local placed: { number } = {}
+	local ends: { number } = {} -- each line's right edge so far
 	for i, w in widths do
-		local current = lines[#lines]
-		if current == nil or x + R.SectionGap + w > inner then
-			current = {}
-			table.insert(lines, current)
-			x = -R.SectionGap
+		local n = math.max(1, if on[i] ~= nil then on[i] else 1)
+		while #lines < n do
+			table.insert(lines, {})
+			table.insert(ends, R.PadLeft - R.SectionGap)
 		end
-		x += R.SectionGap
-		table.insert(current, i)
-		xs[i] = R.StripPaddingX + x
-		lineOf[i] = #lines
-		x += w
-		widest = math.max(widest, x)
+		local x = ends[n] + R.SectionGap
+		table.insert(lines[n], i)
+		xs[i], placed[i] = x, n
+		ends[n] = x + w
+	end
+	local widest = 0
+	for n, line in lines do
+		local last = line[#line]
+		local isButton = last ~= nil and buttons ~= nil and buttons[last] == true
+		widest = math.max(widest, ends[n] + (if isButton then R.PadRight else R.PadEnd))
 	end
 	local count = math.max(1, #lines)
 	return {
-		w = widest + 2 * R.StripPaddingX,
-		h = count * R.ChipHeight + (count - 1) * R.RowGap + 2 * R.RowGap,
+		w = widest,
+		h = count * R.ChipHeight + (count - 1) * R.RowGap + 2 * R.PadY,
 		lines = lines,
 		xs = xs,
-		line = lineOf,
+		line = placed,
+		round = count == 1,
 	}
+end
+
+function LeftStackRules.card(C: CardSpacing, head: { number }, pay: { number }, action: Size?, room: number): CardBox
+	local word = if head[1] ~= nil then head[1] else 0
+	local detail = if head[2] ~= nil then head[2] else 0
+	local inner = room - 2 * C.PadX
+	local split = detail > 0 and word + C.HeadGap + detail > inner
+	local widest = if split then math.max(word, detail) elseif detail > 0 then word + C.HeadGap + detail else word
+	local h = 2 * C.PadY + C.WordHeight
+	if split then
+		h += C.Gap + C.LineHeight
+	end
+	h += C.Gap + C.Hairline
+	for _, w in pay do
+		widest = math.max(widest, w)
+		h += C.Gap + C.LineHeight
+	end
+	if action ~= nil then
+		widest = math.max(widest, action.w)
+		h += C.Gap + action.h
+	end
+	return { w = math.min(room, widest + 2 * C.PadX), h = h, split = split }
 end
 
 function LeftStackRules.kept(height: number, keptHeight: number?): number

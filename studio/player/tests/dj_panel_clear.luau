@@ -54,8 +54,15 @@ local Words, LineState, PartKind = MixNames.Words, MixNames.LineState, MixLineVi
 local INSET = Kit.MoonPanel.TopbarReference
 local L: LeftStackRules.Spacing =
 	{ ScreenMargin = D.ScreenMargin, RowGap = D.RowGap, ButtonSize = D.ButtonSize, ButtonGap = D.ButtonGap }
-local R: LeftStackRules.RowSpacing =
-	{ StripPaddingX = D.StripPaddingX, SectionGap = D.SectionGap, RowGap = D.RowGap, ChipHeight = D.ChipHeight }
+local R: LeftStackRules.RowSpacing = {
+	PadLeft = D.PanelPadding,
+	PadRight = D.Unit,
+	PadEnd = D.PanelPadding,
+	PadY = D.Unit,
+	SectionGap = D.SectionGap,
+	RowGap = D.RowGap,
+	ChipHeight = D.ChipHeight,
+}
 local T: TopStackRules.Spacing = { ScreenMargin = D.ScreenMargin, ChipHeight = D.ChipHeight, RowGap = D.RowGap }
 local EDGE: EdgeSlot.Spacing = {
 	ScreenMargin = D.ScreenMargin,
@@ -159,16 +166,20 @@ local function worstRows(): { MixLineView.Row }
 	return MixLineView.model(strip, mine, NOW, true).rows
 end
 
-local function widths(row: MixLineView.Row): { number }
-	local out: { number } = {}
+-- a row's parts' widths (a button's words at LabelTextSize with ChipPaddingX each side) and which are buttons
+local function widths(row: MixLineView.Row): ({ number }, { boolean })
+	local out: { number }, buttons: { boolean } = {}, {}
 	for _, part in row.parts do
-		local w = HudLayout.estimateWidth(part.text, D.ChipTextSize, D.TextAdvanceEstimate)
-		if part.kind == PartKind.Button then
+		local isButton = part.kind == PartKind.Button
+		local size = if isButton then D.LabelTextSize else D.ChipTextSize
+		local w = HudLayout.estimateWidth(part.text, size, D.TextAdvanceEstimate)
+		if isButton then
 			w += 2 * D.ChipPaddingX
 		end
 		table.insert(out, w)
+		table.insert(buttons, isButton)
 	end
-	return out
+	return out, buttons
 end
 
 local function leftCards(w: number, s: number, panel: MixPanelLayout.Result, hidden: boolean): { Hud }
@@ -186,7 +197,8 @@ local function leftCards(w: number, s: number, panel: MixPanelLayout.Result, hid
 	local boxes: { Rect } = {}
 	local all: Rect? = nil
 	for _, row in worstRows() do
-		local box = LeftStackRules.row(widths(row), room, R)
+		local parts, buttons = widths(row)
+		local box = LeftStackRules.row(parts, room, R, buttons)
 		local placed = { x = x, y = y, w = box.w * s, h = box.h * s }
 		table.insert(boxes, placed)
 		all = if all == nil

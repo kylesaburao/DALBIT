@@ -2,17 +2,24 @@
 -- MixLineHudView: the DJ line's rows on the screen, one ScreenGui in the player's PlayerGui
 -- (docs/detail-notes/61/dj-workflow.md sections 1 and 2; the HallStrip and Moments boards; brief 61 item 149). One vertical
 -- stack at the screen's left edge under the hall chat window, in TopStack's Dj slot (the Left column: TopStack sets its top
--- under the chat, LeftStackRules.x its left edge), holding the rows MixLineView.model gives, left-aligned, each a glass plate
--- with its parts laid in lines by LeftStackRules.row (one line
--- while they fit the room LeftStackRules.room leaves short of the screen's centre column, else as many as they need, each
--- ChipHeight with RowGap between and around them), StripPaddingX in from the plate's ends and SectionGap between parts (all
--- Kit.Display through HudLook). A text part is a HudText label, Secondary when dim; a button is a HudChips chip in the Lit
--- ring (the LED), a PRIMARY one also filled, a DANGER one in the danger ring with its words still Led. Each row keeps the
--- tallest height it has drawn while the stack has stayed up (LeftStackRules.kept, by row id), its lines from its top, so a
--- clock's digits or a vote's words never shorten a card and move the cards under it. The vote card is the model's last card
--- with buttons and the Notice row (a passing message) its last row, so neither moves a card above it. A row is rebuilt only when its shape (its
--- parts' kinds and verbs) changes; otherwise only the words change and its lines are laid again, so a clock ticking never
--- replaces a button under a press. The stack scales with the HUD (SettingsRules.scale) and hides while it has no rows; it
+-- under the chat, LeftStackRules.x its left edge), holding the rows MixLineView.model gives, left-aligned. A row is a glass
+-- plate (the HallStrip board, LeftStackRules.row): its parts in lines, each ChipHeight with RowGap between and a Unit above
+-- and below them all, PanelPadding in on the left, a Unit after a last button (it nests in the round end) or PanelPadding
+-- after last words, SectionGap between parts, fully round while it is one line and CornerRadius corners once it wraps (all
+-- Kit.Display through HudLook). Its lines are wrapped once when it is built (LeftStackRules.wrap) from each part's widest
+-- words (its reserve, else its words) estimated by HudLayout.estimateWidth at Kit.Display.TextAdvanceEstimate (a bound above
+-- the face's advance), in the room LeftStackRules.room leaves short of the screen's centre column, so its words being
+-- measured or changing never wraps it again (item 154.3); a new room (the screen's size) wraps it again. A text part is a
+-- HudText label at ChipTextSize, Secondary when dim; a button is a HudChips chip ChipHeight tall in its role
+-- (MixLineCardView.buttonRole: Primary, Danger or Secondary, whose tokens give its face, ring, words and focus ring) with its
+-- words at LabelTextSize, Lit, or Unavailable when it sends nothing. The Set row is the turn-end card (MixLineCardView);
+-- when one shows on the screen (not tucked away under the open DJ panel) with a gamepad in use, the gamepad's focus goes to
+-- its REJOIN DJ LINE (MixLineView.takesFocus), once a card. Each row keeps the tallest height it has drawn while the stack has
+-- stayed up (LeftStackRules.kept, by row id), its lines from its top, so a row's words never shorten a card and move the
+-- cards under it. The vote card is the model's last card with buttons and the Notice row (a passing message) its last row,
+-- so neither moves a card above it. A row is rebuilt only when its shape (its parts' kinds, verbs and roles, a card's lines
+-- and action) changes; otherwise only the words change and its lines are laid again, so a clock ticking never replaces a
+-- button under a press. The stack scales with the HUD (SettingsRules.scale) and hides while it has no rows; it
 -- steps aside (hidden) while an open edge panel's published box (EdgeBox) overlaps it (LeftStackRules.yields), as the MOON
 -- panel does over the left of the screen, and comes back when the panel closes or moves off it; while the hall DJ panel is
 -- open TopStack hides it whatever the boxes (TopStackRules.hidden). Its
@@ -20,54 +27,79 @@
 --
 --   MixLineHudView.new(playerGui, deps, scope) -> View
 --     deps.send(verb)    a button's MixNames.Verb was pressed
---     deps.danger        the DANGER ring's colour, nil when Kit.Display has none (the ring then stays the LED's)
 --     deps.player, deps.edgeOpen, deps.edgeBox   the local player and the attribute names (Kit.Display.EdgeOpenAttribute and
 --                        EdgeBoxAttribute) of the open edge panel and its published box
 --   View.render(model)   draw a MixLineView.Model; a second render replaces the first
 -- Types: View, Deps.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MixLineHudView. Mirror of studio/player/client/MixLineHudView.luau in the
 -- project folder.
+local GuiService = game:GetService("GuiService")
+local UserInputService = game:GetService("UserInputService")
+
 local MixLineView = require("../DalbitMix/MixLineView")
 local Scope = require("../DalbitShared/Scope")
 local EdgeBox = require("./EdgeBox")
 local HudChips = require("./HudChips")
+local HudLayout = require("./HudLayout")
 local HudLook = require("./HudLook")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
 local HudViewport = require("./HudViewport")
 local LeftStackRules = require("./LeftStackRules")
+local MixLineCardView = require("./MixLineCardView")
 local SettingsRules = require("./SettingsRules")
 local TopStack = require("./TopStack")
 
-export type Deps = { send: (verb: string) -> (), danger: Color3?, player: Player, edgeOpen: string, edgeBox: string }
+export type Deps = { send: (verb: string) -> (), player: Player, edgeOpen: string, edgeBox: string }
 export type View = { render: (model: MixLineView.Model) -> () }
 
 type Handle = { label: TextLabel?, chip: HudChips.Chip? }
--- a drawn row: its frame, its shape, a handle per part, the parts' instances in order and the connections that lay it out
--- again when a part's size changes
+-- a drawn row: its frame, its shape, a handle per part, the parts' instances in order, which are buttons, each part's
+-- estimated widest width (reference px), the line each part stands on and the room it was wrapped in, its corner, the
+-- connections that lay it out again when a part's size changes; or the turn-end card it is
 type Built = {
 	frame: Frame,
 	shape: string,
 	handles: { Handle },
 	parts: { GuiObject },
+	buttons: { boolean },
+	widest: { number },
+	lineOf: { number },
+	room: number,
+	corner: UICorner?,
 	connections: { RBXScriptConnection },
+	card: MixLineCardView.Built?,
 }
 
 local NAME = table.freeze({ Gui = "MixLineHud", Yield = "Yield", Stack = "Stack", Row = "Row", Part = "Part" })
 local SHAPE_SEPARATOR = ","
-local SIZE_PROPERTY, POSITION_PROPERTY, SCALE_PROPERTY = "AbsoluteSize", "AbsolutePosition", "Scale"
+local SIZE_PROPERTY, POSITION_PROPERTY, SCALE_PROPERTY, VISIBLE_PROPERTY =
+	"AbsoluteSize", "AbsolutePosition", "Scale", "Visible"
 local N = HudLook.Name
-local PartKind, PartRole = MixLineView.PartKind, MixLineView.PartRole
+local PartKind = MixLineView.PartKind
 local LEFT, MIDDLE = 0, 0.5 -- a part's AnchorPoint: its left edge, its line's middle
+local ROUND = UDim.new(0.5, 0) -- a one-line plate's corners: fully round
+local GAMEPAD = Enum.UserInputType.Gamepad1.Name -- the last input's name starts with it while a gamepad is in use
 
 local MixLineHudView = {}
 
 local function shapeOf(row: MixLineView.Row): string
 	local keys: { string } = { row.id }
+	local card = row.card
+	if card ~= nil then
+		table.insert(keys, MixLineCardView.shape(card))
+	end
 	for _, part in row.parts do
-		table.insert(keys, part.kind .. (if part.verb ~= nil then part.verb else ""))
+		table.insert(
+			keys,
+			part.kind .. (if part.verb ~= nil then part.verb else "") .. (if part.role ~= nil then part.role else "")
+		)
 	end
 	return table.concat(keys, SHAPE_SEPARATOR)
+end
+
+local function gamepadInUse(): boolean
+	return string.find(UserInputService:GetLastInputType().Name, GAMEPAD, 1, true) == 1
 end
 
 local function leftSpacing(): LeftStackRules.Spacing
@@ -81,23 +113,26 @@ end
 
 local function rowSpacing(): LeftStackRules.RowSpacing
 	return {
-		StripPaddingX = HudLook.number(N.StripPaddingX),
+		PadLeft = HudLook.number(N.PanelPadding),
+		PadRight = HudLook.number(N.Unit),
+		PadEnd = HudLook.number(N.PanelPadding),
+		PadY = HudLook.number(N.Unit),
 		SectionGap = HudLook.number(N.SectionGap),
 		RowGap = HudLook.number(N.RowGap),
 		ChipHeight = HudLook.number(N.ChipHeight),
 	}
 end
 
--- a plate row; its size and its parts' places are LeftStackRules.row's (layOut)
-local function newRow(stack: Frame, order: number): Frame
+-- a plate row; its size, its corners and its parts' places are LeftStackRules.row's (layOut)
+local function newRow(stack: Frame, order: number): (Frame, UICorner)
 	local frame = Instance.new("Frame")
 	frame.Name = NAME.Row
 	frame.Size = UDim2.fromOffset(0, 0)
 	frame.LayoutOrder = order
 	HudText.plate(frame, HudText.PlateRole.Panel)
-	HudLook.corner(frame)
+	local corner = HudLook.corner(frame)
 	frame.Parent = stack
-	return frame
+	return frame, corner
 end
 
 local function textRole(part: MixLineView.Part): string
@@ -120,18 +155,12 @@ end
 
 local function newChip(frame: Frame, part: MixLineView.Part, order: number, deps: Deps): HudChips.Chip
 	local verb = part.verb
-	local primary = part.role == PartRole.Primary
-	local accent: Color3? = nil
-	if part.role == PartRole.Danger then
-		accent = deps.danger
-	elseif primary then
-		accent = HudLook.color(N.Led)
-	end
 	local chip = HudChips.chip(frame, {
 		text = part.text,
-		state = HudNames.State.Lit,
-		accent = accent,
-		fill = primary,
+		role = MixLineCardView.buttonRole(part),
+		state = if verb ~= nil then HudNames.State.Lit else HudNames.State.Unavailable,
+		size = HudText.Size.Label,
+		height = HudLook.number(N.ChipHeight), -- a plate's line: a Primary's MainButtonHeight would overrun it
 		onActivated = function()
 			if verb ~= nil then
 				deps.send(verb)
@@ -144,43 +173,98 @@ local function newChip(frame: Frame, part: MixLineView.Part, order: number, deps
 	return chip
 end
 
--- the row's parts laid in lines in `room` reference px (LeftStackRules.row) at UIScale s: the frame as wide as they need and
--- as tall as LeftStackRules.kept of their height and `keptHeight`, each part at its line's middle; returns that height
+-- the widest a part's words may be, reference px: its reserve (else its words) estimated at its label's text size, and a
+-- button's ChipPaddingX each side
+local function widestOf(part: MixLineView.Part, handle: Handle): number
+	local words = if part.reserve ~= nil then part.reserve else part.text
+	local advance = HudLook.number(N.TextAdvanceEstimate)
+	if handle.chip ~= nil then
+		local chip = handle.chip
+		return HudLayout.estimateWidth(words, chip.label.TextSize, advance) + 2 * HudLook.number(N.ChipPaddingX)
+	end
+	local label = handle.label :: TextLabel
+	return HudLayout.estimateWidth(words, label.TextSize, advance)
+end
+
+-- the row's parts laid on its lines in `room` reference px (LeftStackRules.row) at UIScale s: the lines wrapped again only
+-- for a new room, the frame as wide as the parts need and as tall as LeftStackRules.kept of their height and `keptHeight`,
+-- each part at its line's middle; returns that height
 local function layOut(built: Built, room: number, s: number, keptHeight: number?): number
+	local card = built.card
+	if card ~= nil then
+		return LeftStackRules.kept(card.frame.Size.Y.Offset, keptHeight)
+	end
 	local R = rowSpacing()
+	if built.room ~= room then
+		built.lineOf, built.room = LeftStackRules.wrap(built.widest, room, R), room
+	end
 	local widths: { number } = {}
 	for _, part in built.parts do
 		table.insert(widths, if s > 0 then part.AbsoluteSize.X / s else 0)
 	end
-	local box = LeftStackRules.row(widths, room, R)
+	local box = LeftStackRules.row(widths, room, R, built.buttons, built.lineOf)
 	for i, part in built.parts do
-		local y = R.RowGap + (box.line[i] - 1) * (R.ChipHeight + R.RowGap) + R.ChipHeight / 2
+		local y = R.PadY + (box.line[i] - 1) * (R.ChipHeight + R.RowGap) + R.ChipHeight / 2
 		part.Position = UDim2.fromOffset(box.xs[i], y)
+	end
+	local corner = built.corner
+	if corner ~= nil then
+		corner.CornerRadius = if box.round then ROUND else UDim.new(0, HudLook.number(N.CornerRadius))
 	end
 	local h = LeftStackRules.kept(box.h, keptHeight)
 	built.frame.Size = UDim2.fromOffset(box.w, h)
 	return h
 end
 
-local function build(stack: Frame, row: MixLineView.Row, order: number, deps: Deps): Built
-	local handles: { Handle } = {}
-	local frame = newRow(stack, order)
-	local parts: { GuiObject } = {}
-	for i, part in row.parts do
-		if part.kind == PartKind.Button then
-			local chip = newChip(frame, part, i, deps)
-			table.insert(handles, { label = nil, chip = chip })
-			table.insert(parts, chip.root)
-		else
-			local label = newLabel(frame, part, i)
-			table.insert(handles, { label = label, chip = nil })
-			table.insert(parts, label)
-		end
+local NO_ROOM = -1 -- a row's room before its first lay: never a real room, so the first lay wraps it
+
+local function newBuilt(frame: Frame, row: MixLineView.Row, corner: UICorner?, card: MixLineCardView.Built?): Built
+	return {
+		frame = frame,
+		shape = shapeOf(row),
+		handles = {},
+		parts = {},
+		buttons = {},
+		widest = {},
+		lineOf = {},
+		room = NO_ROOM,
+		corner = corner,
+		connections = {},
+		card = card,
+	}
+end
+
+local function build(stack: Frame, row: MixLineView.Row, order: number, deps: Deps, room: number): Built
+	local card = row.card
+	if card ~= nil then
+		local drawn = MixLineCardView.new(stack, card, order, room, deps.send)
+		return newBuilt(drawn.frame, row, nil, drawn)
 	end
-	return { frame = frame, shape = shapeOf(row), handles = handles, parts = parts, connections = {} }
+	local frame, corner = newRow(stack, order)
+	local built = newBuilt(frame, row, corner, nil)
+	for i, part in row.parts do
+		local handle: Handle
+		if part.kind == PartKind.Button then
+			local chip = newChip(built.frame, part, i, deps)
+			handle = { label = nil, chip = chip }
+			table.insert(built.parts, chip.root)
+		else
+			local label = newLabel(built.frame, part, i)
+			handle = { label = label, chip = nil }
+			table.insert(built.parts, label)
+		end
+		table.insert(built.handles, handle)
+		table.insert(built.buttons, part.kind == PartKind.Button)
+		table.insert(built.widest, widestOf(part, handle))
+	end
+	return built
 end
 
 local function retext(built: Built, row: MixLineView.Row)
+	local card, drawn = row.card, built.card
+	if card ~= nil and drawn ~= nil then
+		MixLineCardView.retext(drawn, card)
+	end
 	for i, part in row.parts do
 		local handle = built.handles[i]
 		if handle.chip ~= nil then
@@ -200,6 +284,9 @@ local function destroy(built: Built)
 		if handle.chip ~= nil then
 			HudChips.destroy(handle.chip)
 		end
+	end
+	if built.card ~= nil then
+		MixLineCardView.destroy(built.card)
 	end
 	built.frame:Destroy()
 end
@@ -306,6 +393,35 @@ function MixLineHudView.new(playerGui: Instance, deps: Deps, scope: Scope.Scope)
 		end
 	end))
 	scope:add(TopStack.claim(TopStack.Slot.Dj, stack))
+
+	-- the turn-end card whose action has not taken the gamepad's focus yet, until it does or the card goes
+	local focusCard: { drawn: MixLineCardView.Built, card: MixLineView.Card }? = nil
+	-- the stack is on the screen: no hidden frame over it (TopStack's holder under the open DJ panel, the yield)
+	local function shown(): boolean
+		local node: Instance? = stack
+		while node ~= nil and node ~= gui do
+			if node:IsA("GuiObject") and not node.Visible then
+				return false
+			end
+			node = node.Parent
+		end
+		return node == gui and gui.Enabled
+	end
+	local function focusCheck()
+		local pending = focusCard
+		if pending == nil or not MixLineView.takesFocus(pending.card, shown(), gamepadInUse()) then
+			return
+		end
+		focusCard = nil
+		local target = MixLineCardView.focusTarget(pending.drawn)
+		if target ~= nil then
+			GuiService.SelectedObject = target
+		end
+	end
+	scope:add(stack.AncestryChanged:Connect(focusCheck))
+	scope:add(stack:GetPropertyChangedSignal(VISIBLE_PROPERTY):Connect(focusCheck))
+	scope:add(holder:GetPropertyChangedSignal(VISIBLE_PROPERTY):Connect(focusCheck))
+	scope:add(UserInputService.LastInputTypeChanged:Connect(focusCheck))
 	scope:add(function()
 		for _, b in built do
 			destroy(b)
@@ -318,7 +434,11 @@ function MixLineHudView.new(playerGui: Instance, deps: Deps, scope: Scope.Scope)
 
 	-- a new row laid out now and again whenever one of its parts changes size (its words, a measured width)
 	local function add(row: MixLineView.Row, order: number): Built
-		local b = build(stack, row, order, deps)
+		local b = build(stack, row, order, deps, room())
+		local card, drawn = row.card, b.card
+		if card ~= nil and drawn ~= nil then
+			focusCard = { drawn = drawn, card = card }
+		end
 		for _, part in b.parts do
 			table.insert(
 				b.connections,
@@ -331,6 +451,14 @@ function MixLineHudView.new(playerGui: Instance, deps: Deps, scope: Scope.Scope)
 		return b
 	end
 
+	-- a row going takes its card's pending focus with it
+	local function dropFocus(b: Built)
+		local pending = focusCard
+		if pending ~= nil and pending.drawn == b.card then
+			focusCard = nil
+		end
+	end
+
 	local view = {} :: View
 	function view.render(model: MixLineView.Model)
 		local wanted: { [string]: boolean } = {}
@@ -338,6 +466,7 @@ function MixLineHudView.new(playerGui: Instance, deps: Deps, scope: Scope.Scope)
 			wanted[row.id] = true
 			local existing: Built? = built[row.id]
 			if existing ~= nil and existing.shape ~= shapeOf(row) then
+				dropFocus(existing)
 				destroy(existing)
 				existing = nil
 			end
@@ -351,6 +480,7 @@ function MixLineHudView.new(playerGui: Instance, deps: Deps, scope: Scope.Scope)
 		end
 		for id, b in built do
 			if not wanted[id] then
+				dropFocus(b)
 				destroy(b)
 				built[id] = nil
 			end
@@ -360,6 +490,7 @@ function MixLineHudView.new(playerGui: Instance, deps: Deps, scope: Scope.Scope)
 			heights = {}
 		end
 		place()
+		focusCheck()
 	end
 	return view
 end
