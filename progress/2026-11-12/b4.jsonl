@@ -122,3 +122,4 @@
 {"id":"b4:226","writer":"b4","seq":226,"t":"2026-11-12T05:38:46.444Z","task":"b4:onlymiss","kind":"start","owner":"b4","title":"--only unknown name fails","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-onlymiss","branch":"b4-62-onlymiss","host_pid":3137}
 {"id":"b4:227","writer":"b4","seq":227,"t":"2026-11-12T05:43:48.314Z","task":"b4:onlymiss","kind":"done","result":"pass","sha":"12691372352f28b32a90451d2ca442a727c17484"}
 {"id":"b4:228","writer":"b4","seq":228,"t":"2026-11-12T05:49:00.769Z","task":"b4:tcap","kind":"done","result":"pass","sha":"a1a3c4be5"}
+{"id":"b4:229","writer":"b4","seq":229,"t":"2026-11-12T05:49:34.555Z","task":"land:b4-62-tcap","kind":"start","owner":"b4","title":"land cargo target cap","log":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b4r/tcap-land.log","expect_s":3600,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":65655}
