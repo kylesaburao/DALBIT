@@ -1,0 +1,398 @@
+diff --git a/.claude/hooks/guard.py b/.claude/hooks/guard.py
+index 3ada29f..1e186ff 100644
+--- a/.claude/hooks/guard.py
++++ b/.claude/hooks/guard.py
+@@ -23,8 +23,9 @@ BASH = "Bash"
+ EDITS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
+ EXECUTE_LUAU = "mcp__Roblox_Studio__execute_luau"
+ # A Bash command naming none of these can't trip a rule (prefilter only; the rules parse the command). "gate" covers the
+-# gate's crate and cache folders, `cargo run -p gate` and `mjob run <ref> gate`.
+-BASH_WORDS = ("code_quality", rules.GATE_PACKAGE, rules.ALLOW_RAISE, "git", "seoul_plan", "run_suites", "land.sh", "rm")
++# gate's crate and cache folders, `cargo run -p gate` and `mjob run <ref> gate`; ".py" the Python freeze.
++BASH_WORDS = ("code_quality", rules.GATE_PACKAGE, rules.ALLOW_RAISE, "git", "seoul_plan", "run_suites", "land.sh", "rm",
++              rules.FROZEN_SUFFIX)
+ 
+ 
+ def deny(reason: str) -> None:
+@@ -37,7 +38,7 @@ def decide(event: dict) -> str | None:
+     tool_input = event.get("tool_input") or {}
+     cwd = event.get("cwd") or os.getcwd()
+     if tool in EDITS:
+-        return rules.gate_files_edit(tool_input, cwd)
++        return rules.gate_files_edit(tool_input, cwd) or rules.py_freeze_edit(tool_input, cwd, HOOK_REPO)
+     if tool == EXECUTE_LUAU:
+         return rules.http_enabled(tool_input)
+     if tool != BASH:
+@@ -47,6 +48,7 @@ def decide(event: dict) -> str | None:
+         return None
+     places = rules.Places.load(HOOK_REPO)
+     return (rules.gate_files_bash(tool_input, cwd)
++            or rules.py_freeze_bash(tool_input, cwd, places)
+             or rules.checkouts(tool_input, cwd, places)
+             or rules.foreground(tool_input, cwd)
+             or rules.seoul_runs(tool_input, cwd)
+diff --git a/.claude/hooks/guard_rules.py b/.claude/hooks/guard_rules.py
+index acfbfe7..1e01ce9 100644
+--- a/.claude/hooks/guard_rules.py
++++ b/.claude/hooks/guard_rules.py
+@@ -14,6 +14,9 @@ the one-line reason to deny, or None to allow. Every reason names the rule doc i
+                  (docs/ops/adding-music.md step 3)
+   folder_deletes rm -r, rmdir or git rm -r of a folder in a served checkout or the main checkout's studio/
+                  (docs/ops/rojo.md "Rojo quirks")
++  py_freeze      an edit or Bash write of a .py file in studio/context/ (any depth) or plans/ (in place, a redirect, a
++                 copy or move onto, a git checkout or restore from a ref, inline code) outside the PY_FREEZE_EXEMPT
++                 checkouts; deletes pass (docs/ops/rules.md "Tooling is Rust")
+ """
+ from __future__ import annotations
+ 
+@@ -105,6 +108,7 @@ STASH_READS = {"list", "show"}
+ RESTORE_STAGED = {"--staged", "-S"}
+ RESTORE_WORKTREE = {"--worktree", "-W"}
+ RESTORE_SOURCE = {"--source", "-s"}
++RESTORE_SHORT_SOURCE = "-s"  # also with its ref attached (`-sHEAD`)
+ RESTORE = "restore"
+ CHECKOUT = "checkout"
+ CHECKOUT_SIDES = {"--ours", "--theirs"}  # a conflict's side: a source like a ref
+@@ -138,7 +142,7 @@ class Places:
+ 
+     @staticmethod
+     def load(hook_repo: str) -> "Places":
+-        main = os.environ.get(MAIN_ENV) or _main_checkout(hook_repo)
++        main = main_checkout(hook_repo)
+         served = []
+         try:
+             with open(os.path.join(hook_repo, PLACES_SH), encoding="utf-8") as f:
+@@ -152,6 +156,11 @@ class Places:
+         return Places(main=main, served=served)
+ 
+ 
++def main_checkout(hook_repo: str) -> str:
++    """The main checkout: MAIN_ENV's (tests), else the primary checkout of the repo the hook lives in."""
++    return os.environ.get(MAIN_ENV) or _main_checkout(hook_repo)
++
++
+ def _main_checkout(repo: str) -> str:
+     """The primary checkout of the repo the hook lives in: a worktree's .git file names <main>/.git/worktrees/<name>."""
+     marker = os.path.join(repo, GIT_MARKER)
+@@ -360,13 +369,15 @@ def _repo_root(path: str) -> str | None:
+         p = parent
+ 
+ 
+-def _restored_ancestor(sub: str, rest: list[str], base: str) -> str | None:
+-    """The path of a `git checkout <ref> [--] <path>` (a ref, `--ours` or `--theirs`) or a `git restore [--source
+-    <ref>] [--] <path>` that is a folder above one of the gate's files in its checkout (`.`, `studio`, `tools/rs`, the
+-    root by absolute path), or None. Such a path restores the gate's files with everything else."""
++def _restored_paths(sub: str, rest: list[str], sourced: bool = False) -> list[str]:
++    """The paths a `git checkout <ref> [--] <path>` (a ref, `--ours` or `--theirs`) or a `git restore [--source <ref>]
++    [--] <path>` writes; with sourced, a restore counts only with a source (without one it copies the index back)."""
+     if sub == RESTORE:
+-        paths = _positionals([w for k, w in enumerate(rest) if not (k > 0 and rest[k - 1] in RESTORE_SOURCE)])
+-    elif sub == CHECKOUT:
++        if sourced and not any(w.split(OPTION_VALUE, 1)[0] in RESTORE_SOURCE or w.startswith(RESTORE_SHORT_SOURCE)
++                               for w in rest):
++            return []
++        return _positionals([w for k, w in enumerate(rest) if not (k > 0 and rest[k - 1] in RESTORE_SOURCE)])
++    if sub == CHECKOUT:
+         if PATHSPEC_SEP in rest:
+             cut = rest.index(PATHSPEC_SEP)
+             before, paths = rest[:cut], rest[cut + 1:]
+@@ -376,11 +387,14 @@ def _restored_ancestor(sub: str, rest: list[str], base: str) -> str | None:
+             has_source, paths = len(positional) > 1 or bool(CHECKOUT_SIDES & set(rest)), positional[1:]
+             if CHECKOUT_SIDES & set(rest):
+                 paths = positional
+-        if not has_source:
+-            return None
+-    else:
+-        return None
+-    for word in paths:
++        return paths if has_source else []
++    return []
++
++
++def _restored_ancestor(sub: str, rest: list[str], base: str) -> str | None:
++    """A path _restored_paths gives that is a folder above one of the gate's files in its checkout (`.`, `studio`,
++    `tools/rs`, the root by absolute path), or None. Such a path restores the gate's files with everything else."""
++    for word in _restored_paths(sub, rest):
+         path = resolve(word, base)
+         root = _repo_root(path)
+         if root is None:
+@@ -647,3 +661,143 @@ def folder_deletes(tool_input: dict, cwd: str, places: Places) -> str | None:
+                         f"rojo serve ({ROJO_QUIRKS}). Delete its files and keep the folder (an ignored .gitkeep), or "
+                         f"bring the range to the director for a serve plan.")
+     return None
++
++
++# --- Python freeze ------------------------------------------------------------------------------------------------
++
++FROZEN_TREE = os.path.join("studio", "context")  # its .py files at any depth
++FROZEN_DIR = "plans"  # its .py files at its top level
++FROZEN_SUFFIX = ".py"
++GLOB_CHARS = set("*?[")  # a word with one is expanded (glob) before the check
++# The checkouts, by folder name beside the main checkout (as places.sh's served ones are), that still write the frozen
++# files: b2's towerfix2 until its landing, and b3's two.
++PY_FREEZE_EXEMPT = ("k-bbq-roblox-b2-sp5", "k-bbq-roblox-b3-nr3", "k-bbq-roblox-b3-djlock")
++GIT_MV = "mv"
++FREEZE_GIT_WRITES = {"merge-file", "checkout-index"}  # they write the paths they name
++FROZEN_MENTION = re.compile(r"[\w./~\-]+\.py(?![\w.])")  # a .py path in other interpreters' code
++# Perl's open for writing, two-argument (`open(F, ">x")`) or three (`open(my $f, '>', "x")`), beside CODE_WRITES.
++PERL_OPEN_WRITE = re.compile(r"""open\s*\(?\s*(?:my\s+)?[$\w]+\s*,\s*['"]\s*\+?[>|]""")
++TOOLING_RULE = 'docs/ops/rules.md "Tooling is Rust"'
++
++
++def _freeze_reason(what: str) -> str:
++    return (f"Blocked: {what}. Python generators are frozen (the user, 2026-11-11): new building work is Rust "
++            f"({TOOLING_RULE}); deletions are allowed.")
++
++
++def _frozen(word: str, cwd: str, main: str) -> str | None:
++    """The frozen file (its path in its checkout) a written word names against cwd, or None: a .py file at any depth
++    under studio/context/ or at the top of plans/, found from the checkout root (_repo_root), so a scratch copy or a
++    plans/ folder elsewhere doesn't count. A write in a PY_FREEZE_EXEMPT checkout (the path, or cwd) is allowed."""
++    if not word:
++        return None
++    full = resolve(word, cwd)
++    if GLOB_CHARS & set(full):
++        import glob  # only here: most words have no glob
++
++        paths = glob.glob(full)
++    else:
++        paths = [full]
++    beside = os.path.dirname(main)
++    exempt = [os.path.join(beside, name) for name in PY_FREEZE_EXEMPT]
++    for path in paths:
++        if not path.endswith(FROZEN_SUFFIX):
++            continue
++        root = _repo_root(path)
++        if root is None:
++            continue
++        parent = os.path.dirname(os.path.relpath(path, root))
++        if (parent == FROZEN_DIR or _within(parent, FROZEN_TREE)) and not any(
++                _within(p, e) for e in exempt for p in (path, cwd)):
++            return os.path.relpath(path, root)
++    return None
++
++
++def _destinations(pos: list[str]) -> list[str]:
++    """The paths a copy or move (the destination last) writes: the destination, and each source's name in it."""
++    *sources, dest = pos
++    return [dest, *(os.path.join(dest, os.path.basename(s.rstrip(os.sep))) for s in sources)]
++
++
++def _code_writes_frozen(name: str, code: str, cwd: str, main: str) -> str | None:
++    """The frozen file inline code run in cwd writes, or None: for Python, a non-deleting target (python_targets) that
++    resolves to one, or whose target can't be known while the code names one; for other interpreters (and Python that
++    doesn't parse), any write (CODE_WRITES, PERL_OPEN_WRITE) in code that names one."""
++    named = next((h for h in (_frozen(m, cwd, main) for m in FROZEN_MENTION.findall(code)) if h), None)
++    targets = python_targets(code) if PYTHONS.match(name) else None
++    if targets is None:
++        return named if CODE_WRITES.search(code) or PERL_OPEN_WRITE.search(code) else None
++    for t in targets:
++        if t.deleting:
++            continue
++        hit = next((h for h in (_frozen(x, cwd, main) for x in (os.sep.join(t.texts), *t.texts)) if h), None)
++        if hit or (t.unknown and named):
++            return hit or named
++    return None
++
++
++def _freeze_write(cmd: Command, main: str) -> str | None:
++    """What a command writes of the frozen files, or None. Deletes and a move away pass (only destinations count)."""
++    cwd = cmd.cwd
++
++    def hit(word: str, base: str = cwd) -> str | None:
++        return _frozen(word, base, main)
++
++    for op, target in cmd.redirects:
++        if (op in WRITE_REDIRECTS or op == ">&") and hit(target):
++            return f"a redirect writes {hit(target)}"
++    if not cmd.words:
++        return None
++    name, args = cmd.name, _args(cmd)
++    if name in SED or name == PERL:
++        in_place = any(IN_PLACE.match(a) or (name == PERL and a.startswith("-") and "i" in a) for a in args)
++        hits = [h for h in map(hit, args) if h] if in_place else []
++        if hits:
++            return f"{name} -i on {hits[0]}"
++    if name in COPIERS or name in MOVERS:
++        pos = _positionals(args)
++        hits = [h for h in map(hit, _destinations(pos)) if h] if len(pos) > 1 else []
++        if hits:
++            return f"{name} onto {hits[0]}"
++    if name in WRITERS:
++        hits = [h for h in map(hit, args) if h]
++        if hits:
++            return f"{name} on {hits[0]}"
++    if name == DD:
++        hits = [h for h in (hit(a[len(DD_OUT):]) for a in args if a.startswith(DD_OUT)) if h]
++        if hits:
++            return f"dd of={hits[0]}"
++    if name == GIT:
++        base, sub, rest = _git_parts(cmd)
++        pos = _positionals(rest)
++        if sub == GIT_MV:
++            paths = _destinations(pos) if len(pos) > 1 else []
++        elif sub in FREEZE_GIT_WRITES:
++            paths = pos
++        else:
++            paths = _restored_paths(sub, rest, sourced=True)
++        hits = [h for h in (hit(p, base) for p in paths) if h]
++        if hits:
++            return f"git {sub} onto {hits[0]}"
++    if INTERPRETERS.match(name):
++        code, _rest, _name, _module = _script(cmd)
++        written = _code_writes_frozen(name, code, cwd, main) if code is not None else None
++        if written:
++            return f"inline {name} code that writes {written}"
++    return None
++
++
++def py_freeze_edit(tool_input: dict, cwd: str, hook_repo: str) -> str | None:
++    path = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
++    if not path.endswith(FROZEN_SUFFIX):
++        return None
++    hit = _frozen(path, cwd, main_checkout(hook_repo))
++    return _freeze_reason(f"editing {hit}") if hit else None
++
++
++def py_freeze_bash(tool_input: dict, cwd: str, places: Places) -> str | None:
++    for cmd in _commands(tool_input, cwd):
++        what = _freeze_write(cmd, places.main)
++        if what:
++            return _freeze_reason(what)
++    return None
+diff --git a/.claude/hooks/tests/guard_test.py b/.claude/hooks/tests/guard_test.py
+index 3ee4feb..9fe815e 100644
+--- a/.claude/hooks/tests/guard_test.py
++++ b/.claude/hooks/tests/guard_test.py
+@@ -5,8 +5,8 @@ Run from the repo root: python3 .claude/hooks/tests/guard_test.py
+ 
+ Each case runs the hook as Claude Code does (JSON on stdin, a fresh process) against a fixture tree in a temp dir: a main
+ checkout with studio/ and a builder worktree nested under .claude/worktrees, and the test-place checkouts the real
+-tools/director/places.sh table names, beside it. The hook reads the fixture main checkout from MOONLIGHT_GUARD_MAIN and
+-the running processes from MOONLIGHT_GUARD_PS_FILE, so no live checkout or Seoul run is touched or read. It prints PASS or
++tools/director/places.sh table names and the Python freeze's exempt checkouts, beside it. The hook reads the fixture
++main checkout from MOONLIGHT_GUARD_MAIN and the running processes from MOONLIGHT_GUARD_PS_FILE, so no live checkout or Seoul run is touched or read. It prints PASS or
+ FAIL per case with its CPU time, the slowest case's CPU time as a reported figure (not a verdict: a test never asserts on
+ time, docs/BUILDER.md "Tests stay cheap"), then `DONE <n> passed, <m> failed`, and exits nonzero on a failure.
+ """
+@@ -61,7 +61,13 @@ def fixture(root: str) -> dict:
+     for d in (os.path.join(main, ".git"), os.path.join(main, "studio", "npc", "client"), os.path.join(main, "docs"),
+               os.path.join(worktree, "studio", "npc"), os.path.join(test_place, "studio", "club", "client")):
+         os.makedirs(d, exist_ok=True)
+-    for checkout in (worktree, test_place):
++    exempt = [os.path.join(root, name) for name in rules.PY_FREEZE_EXEMPT]
++    for d in (os.path.join(worktree, rules.FROZEN_DIR), os.path.join(worktree, rules.FROZEN_TREE, "sub"),
++              *(os.path.join(e, rules.FROZEN_DIR) for e in exempt)):
++        os.makedirs(d, exist_ok=True)
++    with open(os.path.join(worktree, rules.FROZEN_TREE, "sub", "y.py"), "w") as f:
++        f.write("")
++    for checkout in (worktree, test_place, *exempt):
+         with open(os.path.join(checkout, ".git"), "w") as f:
+             f.write(f"gitdir: {main}/.git/worktrees/{os.path.basename(checkout)}\n")
+     ps_none = os.path.join(root, "ps-none.txt")
+@@ -76,7 +82,7 @@ def fixture(root: str) -> dict:
+                 "  203   202 /Library/Frameworks/Python.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python "
+                 "studio/context/seoul_plan.py --check\n")
+     return {"main": main, "worktree": worktree, "test_place": test_place, "root": root, "ps_none": ps_none,
+-            "ps_one": ps_one}
++            "ps_one": ps_one, "exempt": exempt}
+ 
+ 
+ def cases(fx: dict) -> list[tuple]:
+@@ -339,6 +345,8 @@ def cases(fx: dict) -> list[tuple]:
+         ("rm file in served checkout", bash(f"rm {t}/studio/club/client/x.luau"), w, ALLOW),
+         ("rm -rf missing folder", bash(f"rm -rf {t}/studio/nothing-here"), w, ALLOW),
+         ("rm -rf scratch", bash("rm -rf /private/tmp/claude-501/x/scratch"), w, ALLOW),
++        # 7. the Python freeze
++        *freeze_cases(fx),
+         # untouched tools
+         ("plain ls", bash("ls -la"), w, ALLOW),
+         ("read tool", ("Read", {"file_path": f"{w}/{base}"}), w, ALLOW),
+@@ -361,6 +369,74 @@ def cases(fx: dict) -> list[tuple]:
+     ]
+ 
+ 
++def freeze_cases(fx: dict) -> list[tuple]:
++    m, w, root = fx["main"], fx["worktree"], fx["root"]
++    bash = lambda cmd, **extra: ("Bash", {"command": cmd, **extra})  # noqa: E731
++    ctx, plans = rules.FROZEN_TREE, rules.FROZEN_DIR
++    frozen = (f"{ctx}/x.py", f"{ctx}/sub/y.py", f"{plans}/render_plan.py")
++    out = []
++    for f in frozen:
++        out += [
++            (f"write {f}", ("Write", {"file_path": f"{w}/{f}", "content": ""}), w, DENY),
++            (f"edit {f} relative", ("Edit", {"file_path": f, "old_string": "a", "new_string": "b"}), w, DENY),
++            (f"redirect onto {f}", bash(f"echo x > {f}"), w, DENY),
++            (f"sed -i on {f}", bash(f"sed -i '' 's/a/b/' {f}"), w, DENY),
++            (f"rm {f}", bash(f"rm {f}"), w, ALLOW),
++            (f"git rm {f}", bash(f"git rm {f}"), w, ALLOW),
++        ]
++    for e in fx["exempt"]:
++        name = os.path.basename(e)
++        out += [
++            (f"write in {name}", ("Write", {"file_path": f"{e}/{plans}/render_plan.py", "content": ""}), w, ALLOW),
++            (f"edit in {name}, its cwd", ("Edit", {"file_path": f"{ctx}/x.py"}), e, ALLOW),
++            (f"redirect in {name}", bash(f"cd {e} && echo x > {ctx}/sub/y.py"), w, ALLOW),
++            (f"sed -i in {name}", bash(f"sed -i '' 's/a/b/' {e}/{plans}/render_plan.py"), w, ALLOW),
++        ]
++    return out + [
++        ("write frozen in the main checkout", ("Write", {"file_path": f"{m}/{plans}/export_luau.py"}), m, DENY),
++        ("append redirect", bash(f"cat >> {ctx}/sub/y.py <<'EOF'\nx = 1\nEOF"), w, DENY),
++        ("redirect after cd", bash(f"cd {plans} && printf x > render_plan.py"), w, DENY),
++        ("sed -i on a glob", bash(f"sed -i '' 's/a/b/' {ctx}/*/*.py"), w, DENY),
++        ("perl -pi", bash(f"perl -pi -e 's/a/b/' {ctx}/x.py"), w, DENY),
++        ("tee onto frozen", bash(f"echo x | tee {plans}/render_plan.py"), w, DENY),
++        ("cp onto frozen", bash(f"cp /private/tmp/x.py {ctx}/sub/y.py"), w, DENY),
++        ("cp into the frozen folder", bash(f"cp /private/tmp/new.py {plans}/"), w, DENY),
++        ("mv onto frozen", bash(f"mv /private/tmp/x.py {plans}/render_plan.py"), w, DENY),
++        ("git checkout a ref onto frozen", bash(f"git checkout origin/main -- {plans}/render_plan.py"), w, DENY),
++        ("git restore --source onto frozen", bash(f"git restore --source=origin/main {ctx}/x.py"), w, DENY),
++        ("git mv onto frozen", bash(f"git mv tools/a.py {plans}/b.py"), w, DENY),
++        ("inline python writes frozen", bash(f"python3 -c \"open('{plans}/render_plan.py', 'w').write('x')\""), w,
++         DENY),
++        ("heredoc python joins a frozen path",
++         bash("python3 - <<'EOF'\nimport os\nopen(os.path.join('studio', 'context', 'sub', 'y.py'), 'w').write('')\n"
++              "EOF"), w, DENY),
++        ("inline perl writes frozen", bash(f"perl -e 'open(F, \">{ctx}/x.py\"); print F 1'"), w, DENY),
++        ("inline perl three-argument open", bash(f"perl -e 'open(my $f, \">\", \"{plans}/a.py\")'"), w, DENY),
++        ("inline perl reads frozen", bash(f"perl -ne 'print if /def/' {plans}/render_plan.py"), w, ALLOW),
++        ("redirect from an exempt cwd", bash(f"echo x > {w}/{plans}/render_plan.py"), fx["exempt"][0], ALLOW),
++        ("mv away from frozen", bash(f"mv {plans}/render_plan.py /private/tmp/"), w, ALLOW),
++        ("cp frozen away", bash(f"cp {plans}/render_plan.py /private/tmp/"), w, ALLOW),
++        ("git checkout without a ref", bash(f"git checkout -- {plans}/render_plan.py"), w, ALLOW),
++        ("git restore --staged", bash(f"git restore --staged {plans}/render_plan.py"), w, ALLOW),
++        ("run a frozen generator", bash(f"python3 {plans}/render_plan.py > /private/tmp/plan.log 2>&1"), w, ALLOW),
++        ("inline python reads frozen, writes elsewhere",
++         bash(f"python3 -c \"d = open('{plans}/render_plan.py').read(); open('/private/tmp/x', 'w').write(d)\""), w,
++         ALLOW),
++        ("write a context .luau", ("Write", {"file_path": f"{w}/{ctx}/SeoulPlan.luau", "content": ""}), w, ALLOW),
++        ("write a context test .luau", ("Write", {"file_path": f"{w}/{ctx}/tests/towers.luau", "content": ""}), w,
++         ALLOW),
++        ("sed -i on a context .luau", bash(f"sed -i '' 's/a/b/' {ctx}/Build5o.luau"), w, ALLOW),
++        ("cp a .luau into the frozen folder", bash(f"cp /private/tmp/A.luau {ctx}/"), w, ALLOW),
++        ("write a tools .py", ("Write", {"file_path": f"{w}/tools/director/x.py", "content": ""}), w, ALLOW),
++        ("write a tools plans .py", ("Write", {"file_path": f"{w}/tools/x/{plans}/y.py", "content": ""}), w, ALLOW),
++        ("write a nested plans .py", ("Write", {"file_path": f"{w}/{plans}/sub/y.py", "content": ""}), w, ALLOW),
++        ("write a doc", ("Write", {"file_path": f"{w}/docs/ops/rules.md", "content": ""}), w, ALLOW),
++        ("redirect onto a doc", bash("echo x > docs/notes.md"), w, ALLOW),
++        ("write a scratch copy outside any checkout",
++         ("Write", {"file_path": f"{root}/scratch/{plans}/render_plan.py", "content": ""}), w, ALLOW),
++    ]
++
++
+ def hook_command() -> str:
+     """The guard's command line exactly as .claude/settings.json gives it, so the test runs what Claude Code runs."""
+     with open(SETTINGS, encoding="utf-8") as f:
+diff --git a/docs/ops/rules.md b/docs/ops/rules.md
+index 76c3d0c..44e1687 100644
+--- a/docs/ops/rules.md
++++ b/docs/ops/rules.md
+@@ -423,6 +423,8 @@ naming the rule and the allowed route:
+   but `false`, except the band-logger playtest in TestPlace2 (marker comment `-- band-log run TestPlace2`).
+ - **Folder deletes** ([rojo.md](rojo.md) "Rojo quirks"): `rm -r`, `rmdir` or `git rm -r` of a folder inside a served
+   checkout or under the main checkout's `studio/`.
++- **Python freeze** ("Tooling is Rust" above): an edit or Bash write of a `.py` file under `studio/context/` or at the
++  top of `plans/`. Allowed: deletes, and the checkouts `PY_FREEZE_EXEMPT` in `.claude/hooks/guard_rules.py` names.
+ 
+ The hooks read only the command line or the edit, not a script's contents, a Monitor command or what the shell
+ expands, so the rules still bind there. A hook bug lets the call through. Test them with

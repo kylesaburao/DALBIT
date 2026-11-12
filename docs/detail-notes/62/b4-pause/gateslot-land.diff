@@ -1,0 +1,51 @@
+diff --git a/tools/land.sh b/tools/land.sh
+index 249058192..0b6cd2bb7 100755
+--- a/tools/land.sh
++++ b/tools/land.sh
+@@ -11,8 +11,12 @@
+ #      folder (named, so the director runs the Source-size check after); --director (only the director, after clearing
+ #      the range itself) prints those reasons as "director cleared: <reason>" and continues;
+ #   3. the gate, then the suites: tools/rs/bin/which_suites's list for the range and the hold's verdict (seconds);
+-#      then the code-quality gate, once, run as its own downward `--rebaseline` (docs/BUILDER.md "Heavy runs" item 2),
+-#      so a gate failure stops the landing before minutes of suites: it fails where the plain gate fails, but records
++#      then the code-quality gate, once, run as its own downward `--rebaseline` (docs/BUILDER.md "Heavy runs" item 2)
++#      through GATE_SLOT, which holds one of the gate's reserved slots beside the machine pool while the gate runs on
++#      it as its inherited slot: its sourcemap and one analyze worker never queue behind suites that hold every
++#      machine slot, and a gate with two or more cache-missed analyze batches still takes machine slots for the rest
++#      (without GATE_SLOT on PATH it runs on machine slots and the gate line says so). A gate failure stops the landing
++#      before minutes of suites: it fails where the plain gate fails, but records
+ #      a new file at 0 where the plain gate fails it as not in the baseline, fails on a new file with any non-zero
+ #      count, and lowers each count that went down; a failure writes nothing. When it passes and the baseline it wrote
+ #      differs, one commit of the baseline alone (BASELINE_SUBJECT, its body naming the files that entered, went down,
+@@ -43,6 +47,7 @@ set -u
+ zmodload zsh/datetime  # EPOCHREALTIME, for a stop's grace period
+ 
+ GATE=(tools/rs/bin/code_quality --rebaseline)  # the gate's downward rebaseline (docs/ops/gates.md "Code quality")
++GATE_SLOT=mgate  # runs a command on one of the gate's reserved slots, on PATH (tools/rs/README.md "mgate")
+ # The gate's --rebaseline lines (tools/rs/gate/src/run.rs and rows.rs) that baseline_step reads, each before a path
+ BASELINE_WROTE="wrote "      # the baseline file it wrote
+ BASELINE_ADDED="ADDED "      # a file that entered the baseline (at 0)
+@@ -208,16 +213,19 @@ suites_step() {  # step 3 without the gate (the push retry's rerun): the plan, t
+   return 0
+ }
+ 
+-gate_step() {  # step 3's gate: the code-quality gate, once; sets the caller's gate_line
+-  local logs=$1 rc
+-  child ${GATE[@]} > $logs/gate.log 2>&1
++gate_step() {  # step 3's gate: the code-quality gate, once, on a reserved slot through GATE_SLOT when it is on PATH;
++               # sets the caller's gate_line
++  local logs=$1 rc reserved_note=""
++  local -a slot=($GATE_SLOT)
++  command -v $GATE_SLOT > /dev/null || { slot=(); reserved_note=" (no reserved slot: $GATE_SLOT is not on PATH)" }
++  child ${slot[@]} ${GATE[@]} > $logs/gate.log 2>&1
+   rc=$?
+   if (( rc != 0 )); then
+     grep '^FAIL' $logs/gate.log | head -20
+     stop 3 "code-quality gate failed: $(grep -c '^FAIL' $logs/gate.log) FAIL lines, exit $rc ($logs/gate.log)"
+     return 1
+   fi
+-  gate_line="gate: $(tail -1 $logs/gate.log)"
++  gate_line="gate: $(tail -1 $logs/gate.log)$reserved_note"
+   return 0
+ }
+ 
