@@ -245,20 +245,37 @@ mod tests {
         assert_eq!(run.status, "exit -15");
     }
 
-    /// Catches a timeout that waits for its group instead of ending it: the sleeps outlast any test, so a run that
-    /// waited for them would end with an exit code, not the timeout's status. No clock is read. The output kept from
-    /// before the timeout is checked as a prefix of what the shell writes, since how much of it a loaded machine gets
-    /// out before the timer fires is not the test's to decide.
+    /// A hang guard, not a verdict: far beyond any load, so a wait that reaches it has hung.
+    const HANG_GUARD: Duration = Duration::from_secs(600);
+
+    /// Catches a timeout that waits for its group instead of ending it, and one that loses the output written before
+    /// it. The sleeps outlast any test, so a run that waited for them would end with an exit code, not the timeout's
+    /// status; the timer starts only once the shell's marker file shows `x` is in the pipe, so no verdict depends on
+    /// how fast the machine is.
     #[test]
     fn timeout_ends_the_group() {
+        let dir = std::env::temp_dir().join(format!("suites-procs-timeout-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let marker = dir.join("x-written");
         let p = Processes::new();
-        let run = p
-            .run_with_timeout("echo x; sleep 900 & sleep 900", &[], Duration::from_millis(300))
-            .unwrap();
+        let cmd = format!("echo x; touch '{}'; sleep 900 & sleep 900", marker.display());
+        let mut child = p.start(&cmd, &[]).unwrap().unwrap();
+        let began = Instant::now();
+        while !marker.exists() {
+            assert!(
+                began.elapsed() < HANG_GUARD,
+                "hang: no {} within {HANG_GUARD:?}",
+                marker.display()
+            );
+            thread::sleep(STOP_POLL);
+        }
+        let pid = child.id();
+        let run = collect(&mut child, Duration::from_millis(300)).unwrap();
+        p.finish(pid);
+        std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(run.code, None);
         assert!(run.status.starts_with("timed out after"), "{}", run.status);
-        let lines: Vec<&str> = run.lines.iter().map(String::as_str).collect();
-        assert!(["x"].starts_with(&lines), "{lines:?}");
+        assert_eq!(run.lines, ["x"]);
     }
 
     #[test]

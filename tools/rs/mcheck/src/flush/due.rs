@@ -1,6 +1,6 @@
 //! When a flush is due: the last flush's time is a stamp file beside the flush lock (unix milliseconds as text),
 //! written by every flush, the server's included. A flush is due when the stamp is the flush interval old or more
-//! ([`FLUSH_INTERVAL`], or [`FLUSH_INTERVAL_ENV`]'s milliseconds, which tests shorten). A call whose notify failed
+//! ([`FLUSH_INTERVAL`], or [`FLUSH_INTERVAL_ENV`]'s milliseconds, which tests set). A call whose notify failed
 //! starts `mcheck flush --when-due` as a detached child, so the call returns at once.
 
 use std::fs;
@@ -14,7 +14,7 @@ use crate::root::ROOT_ENV;
 
 /// The most time between flushes while events arrive (the user, 2026-11-11: every event reaches git within 30 s).
 pub const FLUSH_INTERVAL: Duration = Duration::from_secs(30);
-/// The environment variable that overrides [`FLUSH_INTERVAL`] in milliseconds (tests use a short one).
+/// The environment variable that overrides [`FLUSH_INTERVAL`] in milliseconds (tests set their own).
 pub const FLUSH_INTERVAL_ENV: &str = "MCHECK_FLUSH_INTERVAL_MS";
 /// The subcommand and flag a self-flush runs.
 pub const SELF_FLUSH_ARGS: [&str; 2] = ["flush", "--when-due"];
