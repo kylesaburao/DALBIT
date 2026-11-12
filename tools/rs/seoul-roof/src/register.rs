@@ -129,12 +129,12 @@ pub fn register_primary(g: &mut Graph, ctx: &NodeCtx, plan: &PrimaryPlan) -> Res
         g.add_node(primaries::keepoff_node(ctx, t)?)?;
         g.add_node(primaries::seat_node(ctx, t)?)?;
         g.add_node(spines::spine_curve_node(ctx, t)?)?;
-        g.add_node(spines::spine_node(ctx, t)?)?;
+        g.add_node(spines::spine_node(ctx, t, &plan.consts)?)?;
         g.add_node(edges::tower_edge_node(ctx, t)?)?;
         g.add_node(edges::spine_lights_node(ctx, t)?)?;
     }
     g.add_node(primaries::shell_node(ctx, towers)?)?;
-    g.add_node(spines::spine_crown_node(ctx, towers)?)?;
+    g.add_node(spines::spine_crown_node(ctx, towers, &plan.consts)?)?;
     g.add_node(edges::end_frames_node(ctx)?)?;
     for &ab in &plan.mouths {
         g.add_node(edges::mouth_node(ctx, ab, &plan.consts)?)?;
