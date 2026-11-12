@@ -7,6 +7,7 @@ use poly::eps::BAND_EPS;
 use poly::fit::cut_round;
 use poly::polygon::ccw;
 use poly::spans::free_spans;
+use poly::triangulate::convex_parts;
 use poly::{Box2, Rect};
 
 use crate::consts::base::{D_LAWN_RING, D_PLAZA_R, D_TILE_T};
@@ -28,17 +29,20 @@ fn box2(b: &PlanRect) -> Box2 {
 }
 
 /// What the lawn keeps off (`lawn_keep_out`): the district's boxes and the blocks (the ramp, Below's shafts, the heads)
-/// grown by a joint, then the footprints' convex parts.
-#[must_use]
-pub fn keep_out(s: &SiteView, rules: &Rules) -> Vec<Vec<Vec2>> {
+/// grown by a joint, then each footprint's polygon (the hull: the lawn's boundary at a tower) as its convex parts. On
+/// the Stage A footprints those are the footprints' own parts; on the Stage B ones the hull holds the grade parts and
+/// what lies between them, which the tower's apron paves.
+pub fn keep_out(s: &SiteView, rules: &Rules) -> Result<Vec<Vec<Vec2>>, SiteError> {
     let mut out: Vec<Vec<Vec2>> = s
         .district_boxes
         .iter()
         .chain(&s.block_boxes)
         .map(|b| box2(b).grow(rules.paving.joint).corners().to_vec())
         .collect();
-    out.extend(s.solid_parts.iter().map(|p| ccw(p)));
-    out
+    for f in &s.foundations {
+        out.extend(convex_parts(f)?.iter().map(|p| ccw(p)));
+    }
+    Ok(out)
 }
 
 /// The lawn strips' y bands (`lawn_rows`): the strip grid from the site's south edge and every axis-aligned keep-out's
@@ -110,7 +114,7 @@ pub fn lawn(s: &SiteView, rules: &Rules) -> Result<Vec<Slab>, SiteError> {
     let x0 = s.frame().bounds[0];
     let z = -(D_TILE_T + rules.paving.set);
     let big_r = D_PLAZA_R + rules.paving.joint;
-    let keep = keep_out(s, rules);
+    let keep = keep_out(s, rules)?;
     let c = s.root;
     let mut out = Vec::new();
     for (ya, yb) in rows(s, rules)? {

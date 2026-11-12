@@ -18,14 +18,19 @@ use poly::Box2;
 use poly::convex::plan_distance;
 use poly::locate::in_poly;
 use poly::spans::frange;
+use seoul_core::ElementId;
 use seoul_core::facts::tower_key::TowerKey;
+use seoul_site::consts::base::D_WALK;
 use seoul_site::consts::base::kit_reads::{BRASS_LINE_PATH, COPLANAR_SET_PATH};
 use seoul_site::consts::checks::{BOUNDS_EPS, COVER_STEP, CUT_TOL_JOINTS};
 use seoul_site::facts::{Footprint, PlanRect};
 use seoul_site::fills::lawn::ground::{F_GROUND, ground, keep_off};
+use seoul_site::fills::out::Out;
 use seoul_site::fills::plaza::slab::{Rules, Slab};
+use seoul_site::fills::walk;
 use seoul_site::inputs::towers_facts;
 use seoul_site::names::rows::family;
+use seoul_site::names::{ids, kinds};
 use seoul_site::primaries::frame::east::own_ground;
 use seoul_site::primaries::view::SiteView;
 use site_view::{repo, site_view, view_inputs_on};
@@ -240,4 +245,55 @@ fn on_the_stage_a_footprints_the_district_lays_the_whole_run() {
     let e = s.frame().east.unwrap();
     assert!(own_ground(&e, s.facts.district.plates_east.as_ref()).is_empty());
     assert!(ground(&s, &rules_of(&s)).is_empty());
+}
+
+#[test]
+fn the_lawn_covers_the_own_ground_outside_the_hull() {
+    use seoul_site::fills::lawn::strips;
+    let s = view();
+    let d = &s.facts.district;
+    let rules = rules_of(&s);
+    let turf = strips::lawn(&s, &rules).unwrap();
+    let e = s.frame().east.unwrap();
+    for t in turf.iter().filter(|t| holds(&e, t.rect.centre, 0.0)) {
+        for q in box_of(t).corners() {
+            assert!(s.inside(q, -BOUNDS_EPS), "turf {:?} off the grounds", box_of(t));
+        }
+    }
+    // The walks round each tower (they lie over the turf's stepped ends beside a tower's slanted sides).
+    let mut walks = Vec::new();
+    for (fi, t) in s.towers.iter().enumerate() {
+        let id = ElementId::of(ids::SECTION, kinds::WALK, t.key()).unwrap();
+        let mut o = Out::new(id);
+        walk::walks(&mut o, &s, &rules.paving, fi, D_WALK).unwrap();
+        walks.extend(o.tops().map(|t| t.rect));
+    }
+    let tol = d.joint * CUT_TOL_JOINTS;
+    let on_walk = |p: Vec2| {
+        walks.iter().any(|[cx, cy, hu, hv, yaw]| {
+            let (sn, cs) = yaw.to_radians().sin_cos();
+            let (dx, dy) = (p.x - cx, p.y - cy);
+            (dx * cs + dy * sn).abs() <= hu + tol && (-dx * sn + dy * cs).abs() <= hv + tol
+        })
+    };
+    // Every point of the own ground on the cover step's grid is under turf or a walk within a joint and a half, or
+    // inside a tower's hull (the grade parts and the tower's apron between them).
+    let half = COVER_STEP / 2.0;
+    let mut bare = Vec::new();
+    for r in own_ground(&e, d.plates_east.as_ref()) {
+        for x in frange(r[0] + half, r[2] - half, COVER_STEP) {
+            for y in frange(r[1] + half, r[3] - half, COVER_STEP) {
+                let p = Vec2::new(x, y);
+                if !on_ground(&turf, p, tol) && !on_walk(p) && !s.foundations.iter().any(|f| in_poly(p, f)) {
+                    bare.push(p);
+                }
+            }
+        }
+    }
+    assert!(
+        bare.is_empty(),
+        "{} points bare, e.g. {:?}",
+        bare.len(),
+        &bare[..bare.len().min(8)]
+    );
 }
