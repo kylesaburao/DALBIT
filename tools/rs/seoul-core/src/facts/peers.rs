@@ -1,7 +1,7 @@
 //! The page peers: what another section's checks read from the committed pages of sections not yet ported (Stadium,
 //! Towers, Production), through the peer-page reader (`crate::peers`). [`PagePeers`] is one section's: its rows as
 //! solids with their Meta names ([`PeerRow`]), and its tables (Towers' `Terraces`, Production's `Rig.Rings`,
-//! `Rig.Hangers`, `Rig.Trusses` and `Fixtures`).
+//! `Rig.Hangers`, `Rig.Trusses` and `Fixtures`), and Production's portal ([`RigPortal`]).
 
 use geom::{Solid, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
@@ -103,6 +103,42 @@ pub struct RigBar {
     pub w: f64,
     /// Its depth.
     pub h: f64,
+}
+
+/// A plumb box row of the rig's portal (`{Id, C, S, Yaw}`, a `Rig.Footings` or `Rig.Columns` row).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RigBox {
+    /// Its Id.
+    pub id: String,
+    /// Its centre.
+    pub c: Vec3,
+    /// Its size along its own axes, x along `yaw`.
+    pub s: Vec3,
+    /// Its plan yaw, degrees.
+    pub yaw: f64,
+}
+
+/// A portal column (a `Rig.Columns` row): its box, its built top and whether its cap plate stands on that top.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RigColumn {
+    /// Its box.
+    pub row: RigBox,
+    /// Its built top (`Top`).
+    pub top: f64,
+    /// Whether its cap plate stands on the built top (`Cap`).
+    pub cap: bool,
+}
+
+/// The rig's portal as Production's page writes it: `Rig.Footings`, `Rig.Columns` and `Rig.Beams`, each in the page's
+/// order.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct RigPortal {
+    /// The footings.
+    pub footings: Vec<RigBox>,
+    /// The columns.
+    pub columns: Vec<RigColumn>,
+    /// The kept collecting beams.
+    pub beams: Vec<RigBar>,
 }
 
 /// A hanger's saddle (its `Saddle` row).

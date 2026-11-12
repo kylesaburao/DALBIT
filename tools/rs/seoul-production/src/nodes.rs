@@ -112,7 +112,8 @@ pub fn member_envelopes(
                 .iter()
                 .map(|b| portal_beam(frames, b))
                 .collect::<std::result::Result<Vec<_>, _>>()?;
-            column_envelopes(&column, r(column_top(&column, &rows))).to_vec()
+            // Every archive column carries its cap plate (its oracle's dump).
+            column_envelopes(&column, r(column_top(&column, &rows)), true).to_vec()
         }
         MemberKind::Beam => vec![beam_envelope(&portal_beam(frames, obj)?)],
     })

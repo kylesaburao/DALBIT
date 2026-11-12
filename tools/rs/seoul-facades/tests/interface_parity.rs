@@ -7,6 +7,8 @@
 //! The manifest is [`LAW`]: a page row is of a class when its Meta component is the class's name and its Meta
 //! placement's first part is the tower's key; a `cap_stone` row is a pilaster's cap only where it stands on one of the
 //! tower's page pilasters (its plan box the pilaster's, its foot the pilaster's top, within `Kit.Detail.JOINT_TOL`).
+//! A built pilaster is compared joined with the built cap standing on it, one row from its foot to the cap's top, as
+//! towerfix2's page writes the pair ([`joined`]); a built cap standing on no pilaster is compared as a cap.
 //! Per tower and class the counts are equal and the rows match one to one: shape and finish exact, none decor (both
 //! collide), the plan corners and the foot and top within `Kit.Detail.JOINT_TOL` (`cargo test -p seoul-facades --test
 //! interface_parity -- --nocapture` prints the counts).
@@ -81,6 +83,36 @@ fn gap(a: &PlumbBox, b: &PlumbBox) -> f64 {
     plan.max((a.z0 - b.z0).abs()).max((a.z1 - b.z1).abs())
 }
 
+/// Each built pilaster as the page writes it, joined with the built cap standing on it (one row from the pilaster's foot
+/// to the cap's top: towerfix2's page writes the pair as one), and the built caps that stand on no pilaster.
+fn joined<'r>(
+    pilasters: &'r [GameRow],
+    caps: &'r [GameRow],
+    tol: f64,
+) -> (Vec<(&'r GameRow, PlumbBox)>, Vec<&'r GameRow>) {
+    let mut left: Vec<&GameRow> = caps.iter().collect();
+    let rows = pilasters
+        .iter()
+        .map(|p| {
+            let b = built_box(p);
+            let on = left.iter().position(|c| {
+                let cap = built_box(c);
+                gap(
+                    &PlumbBox {
+                        z0: b.z1,
+                        z1: cap.z1,
+                        ..b
+                    },
+                    &cap,
+                ) <= tol
+            });
+            let top = on.map_or(b.z1, |k| built_box(left.swap_remove(k)).z1);
+            (p, PlumbBox { z1: top, ..b })
+        })
+        .collect();
+    (rows, left)
+}
+
 /// The tower a page row's Meta placement names.
 fn placed(placement: &str) -> Option<TowerKey> {
     TowerKey::from_key(placement.split(PLACEMENT_SEP).next().unwrap_or_default())
@@ -117,6 +149,8 @@ fn the_band_equals_todays_rows_of_its_classes() {
         };
         let out = interface(t, &inputs).unwrap();
         let pilasters: Vec<PlumbBox> = of_class(t, Class::Pilaster).into_iter().map(page_box).collect();
+        let built_of = |class: Class| -> &[GameRow] { out.rows.rows.get(&class.element(t)).map_or(&[], Vec::as_slice) };
+        let (joined, caps_left) = joined(built_of(Class::Pilaster), built_of(Class::PilasterCap), tol);
         for class in LAW {
             let mut want: Vec<&Part> = of_class(t, class);
             if class == Class::PilasterCap {
@@ -135,11 +169,14 @@ fn the_band_equals_todays_rows_of_its_classes() {
                     })
                 });
             }
-            let got: &[GameRow] = out.rows.rows.get(&class.element(t)).map_or(&[], Vec::as_slice);
+            let got: Vec<(&GameRow, PlumbBox)> = match class {
+                Class::Pilaster => joined.clone(),
+                Class::PilasterCap => caps_left.iter().map(|r| (*r, built_box(r))).collect(),
+                _ => built_of(class).iter().map(|r| (r, built_box(r))).collect(),
+            };
             assert_eq!(got.len(), want.len(), "{t:?} {class}: built rows against page rows");
             let mut free: Vec<&Part> = want;
-            for row in got {
-                let b = built_box(row);
+            for (row, b) in got.iter().copied() {
                 let (k, worst) = free
                     .iter()
                     .enumerate()

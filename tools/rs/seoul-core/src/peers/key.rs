@@ -21,6 +21,22 @@ pub const E_INNER: &str = "inner";
 pub const E_OUTER: &str = "outer";
 /// Production's rig table (`seoul_production_rig.RIG`, `:92`).
 pub const RIG: &str = "Rig";
+/// The rig's portal footings (`seoul_production_rig.RIG_FOOTINGS`, `:96`).
+pub const RIG_FOOTINGS: &str = "Footings";
+/// The rig's portal columns (`seoul_production_rig.RIG_COLUMNS`, `:97`).
+pub const RIG_COLUMNS: &str = "Columns";
+/// The rig's kept collecting beams (`seoul_production_rig.RIG_BEAMS`, `:98`).
+pub const RIG_BEAMS: &str = "Beams";
+/// A box row's centre (`seoul_production_rig._box`, `:132`).
+pub const BOX_C: &str = "C";
+/// A box row's size (`seoul_production_rig._box`, `:132`).
+pub const BOX_S: &str = "S";
+/// A box row's plan yaw, degrees (`seoul_production_rig._box`, `:132`).
+pub const BOX_YAW: &str = "Yaw";
+/// A column row's built top (`seoul_production_rig.COLUMN_TOP`, `:107`).
+pub const COLUMN_TOP: &str = "Top";
+/// Whether a column row's cap plate stands on its built top (`seoul_production_rig.COLUMN_CAP`, `:108`).
+pub const COLUMN_CAP: &str = "Cap";
 /// The rig's trusses (`seoul_production_rig.RIG_TRUSSES`, `:97`).
 pub const RIG_TRUSSES: &str = "Trusses";
 /// The rig's hangers (`seoul_production_rig.RIG_HANGERS`, `:98`).

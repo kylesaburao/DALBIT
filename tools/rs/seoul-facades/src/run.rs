@@ -163,7 +163,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
         altitude_m: datum::ALTITUDE_M,
     };
     let mut checked = Vec::new();
-    let band_inputs = band::BandInputs::read(inputs.repo, &cx, &kit)?;
+    let band_inputs = band::BandInputs::read(&inputs.repo.join(checks::PEER_PAGES), &kit)?;
     let mut band_solids = Vec::new();
     for key in seoul_towers::towers::ALL {
         let built = stage1

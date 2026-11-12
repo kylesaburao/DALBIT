@@ -23,7 +23,8 @@ pub use member::RoofTower;
 pub use mouth::{EndFrame, EndSide, MouthPlan, Plane, StationJoint};
 pub use outline::{LineBand, RoofEdge, RoofReturn};
 pub use peers::{
-    Fixture, Hanger, PagePeers, PeerRow, PeerSection, RigBar, RigRing, RigTruss, Saddle, Terrace, TerraceEnd,
+    Fixture, Hanger, PagePeers, PeerRow, PeerSection, RigBar, RigBox, RigColumn, RigPortal, RigRing, RigTruss, Saddle,
+    Terrace, TerraceEnd,
 };
 pub use rig::MemberFace;
 pub use section::MemberSection;

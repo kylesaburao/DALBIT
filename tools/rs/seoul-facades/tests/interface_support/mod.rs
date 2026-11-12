@@ -1,8 +1,8 @@
 //! The interface parity test's inputs: the repo's context and the towers' nodes (`seoul-towers`: each placed form,
 //! joint record and stone spec) run through their own build functions in input order, as `seoul-towers`' own tests run
-//! them (no executor, so no machine lock). Production's rig list node, which the stone specs read, stands in from
-//! Production's committed Python dump ([`RIG_FIXTURE`]), the parity oracle's (the run reads `seoul-production`'s
-//! `nodes::rig_envelopes`, `run::band`).
+//! them (no executor, so no machine lock). Production's rig list node, which the stone specs read, stands in from this
+//! crate's dump of towerfix2's Python `seoul_production.rig_envelopes(ctx)` ([`RIG_FIXTURE`], the lowered portal), which
+//! the run's own rig, read from Production's committed page (`run::band::page_rig`), equals (`tests/rig_page.rs`).
 #![allow(clippy::unwrap_used, clippy::expect_used, dead_code)]
 
 use std::collections::BTreeMap;
@@ -23,13 +23,10 @@ use seoul_towers::spec::node::{rig_envelopes_id, stone_spec_id};
 use seoul_towers::towers::ALL;
 use serde_json::Value;
 
-/// The environment variable naming a rig dump to read instead of [`RIG_FIXTURE`] (Production's oracle's).
+/// The environment variable naming a rig dump to read instead of [`RIG_FIXTURE`].
 pub const RIG_ENV: &str = "SEOUL_ORACLE_RIG_ENVELOPES";
-/// Production's committed dump of `seoul_production.rig_envelopes(ctx)` (its oracle's fixture).
-pub const RIG_FIXTURE: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../seoul-production/tests/fixtures/rig_envelopes.json"
-);
+/// The dump of towerfix2's `seoul_production.rig_envelopes(ctx)`, the lowered portal.
+pub const RIG_FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/rig_envelopes.json");
 /// The stand-in rig node's domain.
 const RIG_STAND_IN: &str = "seoul-facades.tests.rig_envelopes";
 
