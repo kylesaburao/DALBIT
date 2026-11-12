@@ -75,6 +75,12 @@ named_enum! {
         Garden => "garden",
         /// One class of the drum-side interface band's rows (`ground::interface`, the plan's section 8 item 4).
         Interface => "interface",
+        /// The window detail the game adds on a glass face (`game::glazing`).
+        Glazing => "glazing",
+        /// The garden detail the game adds to a park or a terrace (`game::garden_fit`).
+        GardenFit => "garden_fit",
+        /// The physical trims the game adds on the envelope (`game::trim`).
+        Trim => "trim",
     }
 }
 
