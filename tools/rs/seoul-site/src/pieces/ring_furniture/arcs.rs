@@ -6,7 +6,8 @@ use std::f64::consts::PI;
 
 use geom::Vec2;
 use geom::pymath::{hypot, py_mod};
-use poly::polygon::vertex_mean;
+
+use crate::primaries::view::poly_center;
 
 /// An angle a ring keeps off: its middle and half width, radians.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -45,9 +46,9 @@ fn half_angle(reach: f64, rad: f64) -> f64 {
     (reach / rad).min(1.0).asin()
 }
 
-/// The angles the ring at `i.rad` keeps off, in the Python's order: the exits, the columns, the entry band (west); an
-/// error for a column with no corners.
-pub fn blocked(i: &BlockInputs<'_>) -> Result<Vec<Block>, poly::PolyError> {
+/// The angles the ring at `i.rad` keeps off, in the Python's order: the exits, the columns, the entry band (west).
+#[must_use]
+pub fn blocked(i: &BlockInputs<'_>) -> Vec<Block> {
     let mut out = Vec::new();
     for &(angle, width) in i.exits {
         let half = width / 2.0 + i.bollard_off + i.grate_w;
@@ -57,7 +58,7 @@ pub fn blocked(i: &BlockInputs<'_>) -> Result<Vec<Block>, poly::PolyError> {
         });
     }
     for poly in i.columns {
-        let c = vertex_mean(poly)?;
+        let c = poly_center(poly);
         let far = poly
             .iter()
             .map(|p| hypot(p.x - c.x, p.y - c.y))
@@ -72,7 +73,7 @@ pub fn blocked(i: &BlockInputs<'_>) -> Result<Vec<Block>, poly::PolyError> {
         angle: PI,
         half: half_angle((i.root.y - y0).max(y1 - i.root.y) + i.crown, i.rad),
     });
-    Ok(out)
+    out
 }
 
 /// The free (start, length) arcs, radians, between `blocks`.
@@ -104,7 +105,6 @@ pub fn free_arcs(blocks: &[Block]) -> Vec<(f64, f64)> {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used)]
     use super::*;
 
     #[test]
@@ -134,7 +134,7 @@ mod tests {
             columns: &[],
             boulevard: (-20.0, 10.0),
         };
-        let b = blocked(&i).unwrap();
+        let b = blocked(&i);
         assert_eq!(b.len(), 1);
         assert!((b[0].half - 0.25_f64.asin()).abs() < 1e-15);
     }
