@@ -2,7 +2,8 @@
 //! [`wrapper_crate`]) builds that workspace crate and runs its binary, so it reads:
 //! - the crate's folder;
 //! - the folders of every crate it depends on, transitively, by normal and build path dependencies;
-//! - the workspace-wide files ([`EVERYTHING_FILES`]).
+//! - the workspace-wide files ([`EVERYTHING_FILES`]) but its scripts (check.sh checks the workspace, it isn't built
+//!   from; a script that runs cargo would also make run_suites never cache the suite).
 //!
 //! A change to any of them selects the suite: a generator's `--check` suite runs when its code changes. The workspace
 //! is read from the tree's manifests ([`checkset::toml`]), never from cargo, so a test drives it with a fixture. A file
@@ -64,6 +65,7 @@ pub fn built_files(tree: &Tree<'_>, roots: &BTreeSet<String>) -> BTreeSet<String
     files.extend(
         EVERYTHING_FILES
             .iter()
+            .filter(|file| !file.ends_with(SH_EXT))
             .map(|file| join(root(), file))
             .filter(|path| tree.files.contains(path)),
     );

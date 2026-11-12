@@ -29,7 +29,7 @@
 //!   it matches, so a changed file it doesn't match doesn't pick the suite; when it matches none, it reads the folder;
 //! - the Rust a suite builds ([`crates`]): its own script's `CRATE=<name>` line (checkset's wrapper key) reads that
 //!   workspace crate, the crates it depends on by normal and build path dependencies, transitively, read from the
-//!   tree's manifests, and the workspace-wide files.
+//!   tree's manifests, and the workspace-wide files but check.sh.
 //!
 //! Tiers, each included in the command: direct (the suite's command or test file is the changed file), closure (reads
 //! it transitively), kit-field (below), folder (a read this can't name: a glob over folders, a name built at run time, a `cp -R`, so

@@ -594,7 +594,7 @@ run_suites refuses a run by (walked in-process through the `closures` module). P
 the full suite: `check.sh` checks them, and a diff touching them prints a reminder. They list only the process tools'
 smoke run (below) and the suites that build them: a suite whose own script sets `CRATE=<name>` (checkset's wrapper key,
 `crates`) reads that crate, the crates it depends on by normal and build path dependencies (read from the tree's
-manifests) and the workspace-wide files, so a generator's `--check` suite (`studio/context/tests/seoul_towers_check.sh`
+manifests) and the workspace-wide files but `check.sh`, so a generator's `--check` suite (`studio/context/tests/seoul_towers_check.sh`
 for `towers`) runs when its code changes; under a hold that leaves such a suite out, a changed file it builds makes the
 branch land after the clear (`held_builds`). A file-name glob in a read (`studio/context/SeoulPlanTowers*.luau`) reads
 the files of its folder it matches, not the folder. `tools/dash/` is a

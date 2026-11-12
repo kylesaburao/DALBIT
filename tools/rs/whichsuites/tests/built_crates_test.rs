@@ -23,6 +23,8 @@ const PLAIN_SUITE: &str = "context/tests/plain.luau";
 const PLAIN_SCRIPT: &str = "studio/context/tests/plain.luau";
 const WORKSPACE: &str = "tools/rs/Cargo.toml";
 const LOCK: &str = "tools/rs/Cargo.lock";
+/// The workspace's check script: workspace-wide, but nothing is built from it.
+const CHECK_SCRIPT: &str = "tools/rs/check.sh";
 const GEN_SOURCE: &str = "tools/rs/gen/src/bin/gen.rs";
 const DEP_SOURCE: &str = "tools/rs/core/src/lib.rs";
 const DEV_ONLY_SOURCE: &str = "tools/rs/other/src/lib.rs";
@@ -63,6 +65,7 @@ fn files(gen_crate: &str) -> BTreeMap<String, String> {
             "[workspace]\nmembers = [\"core\", \"gen\", \"other\", \"lone\"]\n".to_owned(),
         ),
         (LOCK, "version = 4\n".to_owned()),
+        (CHECK_SCRIPT, "cargo test\n".to_owned()),
         (
             "tools/rs/core/Cargo.toml",
             "[package]\nname = \"core-lib\"\n".to_owned(),
@@ -194,7 +197,7 @@ fn a_change_to_a_page_its_glob_matches_selects_it() {
 #[test]
 fn an_unrelated_change_selects_nothing() {
     let f = Fixture::new("gen-crate");
-    for path in [DEV_ONLY_SOURCE, UNRELATED_SOURCE, "tools/rs/README.md"] {
+    for path in [DEV_ONLY_SOURCE, UNRELATED_SOURCE, CHECK_SCRIPT, "tools/rs/README.md"] {
         let result = f.analyze(&[path]);
         assert!(
             result.picks.is_empty() && result.unread.is_empty() && result.full.is_empty(),
