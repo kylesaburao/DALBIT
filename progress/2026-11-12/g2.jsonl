@@ -56,3 +56,4 @@
 {"id":"g2:102","writer":"g2","seq":102,"t":"2026-11-12T00:58:09.552Z","task":"brief61:g2-bcmoon","kind":"step","stage":"README 30 updated","n":20,"total":25}
 {"id":"g2:103","writer":"g2","seq":103,"t":"2026-11-12T00:58:53.135Z","task":"brief61:g2-djline","kind":"step","stage":"tests-first","n":1,"total":5}
 {"id":"g2:104","writer":"g2","seq":104,"t":"2026-11-12T01:05:54.903Z","task":"brief61:g2-jobs150","kind":"done","result":"fail"}
+{"id":"g2:105","writer":"g2","seq":105,"t":"2026-11-12T01:06:30.601Z","task":"brief61:g2-jobs150","kind":"start","owner":"g2","title":"item 150 follow-ups, JOB-R1-6/7","cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/jobs150","branch":"g2-jobs150","host_pid":47032}
