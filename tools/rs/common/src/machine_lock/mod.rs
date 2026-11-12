@@ -24,6 +24,7 @@ mod full_suite;
 mod lines;
 mod multi;
 mod pool;
+mod reserved;
 mod wait;
 
 use std::ffi::OsString;
@@ -35,6 +36,7 @@ pub use full_suite::{hold_full_suite, probe_full_suite};
 pub use lines::{Lock, LockLine, lock_line};
 pub use multi::multi_path;
 pub use pool::{Pool, Slot, SlotGuard};
+pub use reserved::{GATE_RESERVED_SLOTS, RESERVED_SUFFIX, reserved_path, reserved_pool};
 
 use crate::template::fill;
 

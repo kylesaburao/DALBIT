@@ -66,7 +66,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `kit` | none (library) | nothing; Kit's values (`studio/build/Kit.luau`, its sibling modules as `studio/gates/kit_source.py` lists them, and `Plan.luau`) read statically as typed values by path, each with a fingerprint of the source text that decides it; a value Kit only knows when it runs is a typed error naming its line; `Kit::load_module` reads another module the same way (Context.luau's finish table), and a loop's write keyed by the keys of a known table marks only those fields |
 | `luaupage` | none (library) | nothing; the generated Luau data pages every plan generator writes: a value model, a writer already in StyLua's format for the repo's `stylua.toml` (no StyLua per run), paging under a byte cap at element boundaries, and the reader (the diff report's and the Roof-first inputs') |
 | `mcheck` | `mcheck` | nothing (a new tool): the check-in tool of brief 63; each call appends one status event to its writer's journal (`<main checkout>/status/journal/<writer>.jsonl`, flock, one write, fsync) and notifies the dashboard (`tools/dash/server.py`) within 200 ms, never blocking or failing on it; `mcheck flush` copies the journals to the append-only `progress` branch, commits and pushes |
-| `mjob` | `mjob`, `mwait` | nothing (a new tool): `mjob` runs a named check against a sha in its own worktree on the machine pool; `mwait` is the one wait on a run (DONE, the pid's exit or a deadline), in this crate because it reads mjob's job folders and groups FAIL lines as mjob's report does |
+| `mjob` | `mjob`, `mwait`, `mgate` | nothing (a new tool): `mjob` runs a named check against a sha in its own worktree on the machine pool; `mwait` is the one wait on a run (DONE, the pid's exit or a deadline), in this crate because it reads mjob's job folders and groups FAIL lines as mjob's report does; `mgate` runs a command (land.sh's gate) on one of the gate's reserved slots |
 | `msizes` | `msizes` | nothing (a new tool): the Source-size and duplicate check of `docs/ops/rojo.md` "Rojo quirks": every script Rojo maps from a checkout with its Source size, compared with the place's rows |
 | `mstatus` | `mstatus` | status messages: one screen of unlanded branches, jobs, the pool and the places |
 | `planar` | none (library) | nothing: planar operations on solids, `cut_panel` (a convex panel less every keep-out's footprint on its slab, as kept and dropped convex pieces) and the coplanar-face overlap test (`seoul_stadium_checks.coplanar`), on `geom` and `poly`, pure, no I/O |
@@ -105,6 +105,8 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
   time; held by <holder>` once (`MULTI_WAITING`). `take_many(0)` takes nothing and `take_many(1)` is a plain `take`
   (a single taker can't hold and wait); more than the pool's size is an error. Python's users (`machine_lock.py`'s
   callers) take one slot per process, so they need no change and never touch the multi-take lock.
+- `machine_lock::reserved_pool`: the gate's reserved slots, a `Pool` of `GATE_RESERVED_SLOTS` beside the machine
+  pool and outside its count, which `mgate` holds for land.sh's gate ("mgate" below).
 - `runlog`: a run's log (`RunLog`, open in append mode), whose final line is the run's DONE line, and the wait
   command a caller prints. `RunLog::writer` hands out another append handle (a child's stdout and stderr).
 - `status`: the `<log>.status` file (`StatusFile` writes it; `parse` and `read` read it).
@@ -217,6 +219,22 @@ The checks (`mjob checks`; one constant each in `mjob/src/checks.rs`, in the tab
 | `district` | in `studio/context`: `python3 district_plan.py <jobdir>/District.svg <jobdir>/DistrictPlan.luau` | 1 |
 
 Extra arguments are appended to the command (each after `--only`, for `suites`).
+
+### mgate
+
+`mgate <command> [args...]` (`mjob::gate_slot`, on PATH, "Installed binaries" below) takes one of the gate's reserved
+slots and runs the command with `MOONLIGHT_LOCK_HELD` set to its pid, so the command's first slot is the reserved one;
+it exits with the command's code (128 plus the signal that killed it), `USAGE_EXIT` (2) with no command, and
+`STEP_FAILED_EXIT` (125) with one `mgate: error:` line when the slot can't be taken or the command can't start.
+`tools/land.sh` runs its code-quality gate through it, so the gate's slot never waits behind suites that hold every
+machine slot (without mgate on PATH, land.sh runs the gate on machine slots and its gate line says so).
+
+The reserved slots (`common::machine_lock::reserved_pool`) are a pool of their own beside the machine pool's files,
+outside its count: `machine_lock::reserved_path` is the machine pool's path + `RESERVED_SUFFIX` (`.reserved`), with
+its own gate and slot files after it, and `GATE_RESERVED_SLOTS` slots. Gates wait in turn on its queue file, printing
+the pool's waiting line once. The command runs in mgate's process group, so land.sh's stop ends both and the OS frees
+the slot. The gate inherits one slot (`machine_lock::inherited_slots`): its sourcemap and one analyze worker run on
+it, and with two or more cache-missed analyze batches its other workers still take machine slots.
 
 ### mwait
 
@@ -586,12 +604,12 @@ cache never reuses, with the walk's seconds on stderr. Its byte-parity cases aga
 
 ## Installed binaries
 
-`mwait`, `mstatus`, `msizes` and `mcheck` are installed once for the machine, on PATH at `~/.cargo/bin/`, so every worktree and
+`mwait`, `mgate`, `mstatus`, `msizes` and `mcheck` are installed once for the machine, on PATH at `~/.cargo/bin/`, so every worktree and
 agent runs the same build without one of its own (`target/` is per worktree and gitignored). After a change to any of
 them lands, b4 reinstalls them from `tools/rs` in its own worktree at main's sha (never the main checkout):
 
 ```
-CARGO_BUILD_JOBS=2 cargo install --locked --path mjob --bin mwait && CARGO_BUILD_JOBS=2 cargo install --locked --path mstatus && CARGO_BUILD_JOBS=2 cargo install --locked --path msizes && CARGO_BUILD_JOBS=2 cargo install --locked --path mcheck
+CARGO_BUILD_JOBS=2 cargo install --locked --path mjob --bin mwait --bin mgate && CARGO_BUILD_JOBS=2 cargo install --locked --path mstatus && CARGO_BUILD_JOBS=2 cargo install --locked --path msizes && CARGO_BUILD_JOBS=2 cargo install --locked --path mcheck
 ```
 
 ## The jobs root
