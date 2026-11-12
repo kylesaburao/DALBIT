@@ -1028,3 +1028,12 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
        one letter-spacing for every tier; GIFT TO picks a recipient by pressing their list row.
     The build order: the component modules and the new Kit.Display tokens first, then the screens move onto them
     (DJ LINE, the MOON item pane, the emergency pill and shift pill, then the DJ panel and MOON panel).
+180. **HudRegions contract** (the director's calls, 2026-11-11, from g2's layout owner):
+    1. One overlay layer, for the emergency pill only: it may cover a Panel and nothing else, and the test asserts
+       exactly that. Every other pair of shown boxes never overlaps.
+    2. Item 155.2 stands: while the DJ panel is open, its claim hides the hotbar, top stack, shift pill and left
+       cards, even where they would fit beside it.
+    3. The Action and Hotbar regions may slide on two axes (sideways and up), as the boards draw on phones, so the
+       rail and shift pill don't hide whenever the pill shows.
+    4. When the solve hides a pinned Roblox control (the thumbstick, jump, RUN), one glue step disables it until it
+       shows again.

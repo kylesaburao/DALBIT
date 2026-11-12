@@ -4,8 +4,10 @@
 -- and colours are Kit.Display's.
 --   Input   DoubleClickSeconds, StickDeadzone, JogMinDegrees, CueEpsilonSeconds
 --   Format  string.format patterns for the readouts (Tempo, Bpm)
---   Look    KnobSweepDegrees, FlashSeconds, HandleUnits, HandleRadiusUnits, MarkUnits, LaneRadiusUnits (multiples of
---           Kit.Display.Unit); a fader's rail is Kit.Display.RailHeight thick
+--   Look    KnobSweepDegrees, FlashSeconds, HandleUnits, HandleTabsUnits, HandleRadiusUnits, MarkUnits, LaneRadiusUnits
+--           (multiples of Kit.Display.Unit), KnobClickWidth, KnobClickHeight, KnobClickRise, PadRadius, ClearLineRise, CrossHandleFull, CrossHandleTabsRadius, TempoMarkLength,
+--           CrossMarkLength (px at scale 1; the tabs' crossfader handle is a MixConfig.Input.TouchTarget square); a
+--           fader's rail is Kit.Display.RailHeight thick
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixPanelClientConfig. Tested by tests/mix_panel_input.luau.
 return table.freeze({
 	Input = table.freeze({
@@ -22,8 +24,19 @@ return table.freeze({
 		KnobSweepDegrees = 270, -- a knob's mark sweeps this far, centred at the top
 		FlashSeconds = 0.6, -- the BPM readout's flash after a refused SYNC
 		HandleUnits = 4, -- a fader handle's thickness (the Main board's 16 px cap)
+		HandleTabsUnits = 5, -- a vertical fader's handle on the tabs (the Tablet and Phone boards' 20 px cap)
+		CrossHandleFull = 22, -- px along the full panel's crossfader of its handle, 44 across (the Main board)
+		CrossHandleTabsRadius = 6, -- px of the tabs' square crossfader handle's corners (the Tablet board)
+		TempoMarkLength = 26, -- px across a tempo fader of its centre mark, lit at 0.0% (the Main and Tablet boards)
+		CrossMarkLength = 22, -- px across the full panel's crossfader of its centre mark (the Main board)
 		HandleRadiusUnits = 1, -- a fader handle's corners: a cap, not a pill (the Main board's 4 px)
 		MarkUnits = 1, -- a knob mark's width
 		LaneRadiusUnits = 2, -- a waveform lane's and the phase meter's corners (the Main board's 8 px)
+		KnobClickWidth = 4, -- px of an EQ or filter knob's centre-click mark over its dial (the Main board)
+		KnobClickHeight = 3,
+		KnobClickRise = 7, -- px from the dial's top edge up to the mark's top
+		ClearLineRise = 6, -- px from a pad's foot up to its clear line, which runs PadRadius in from each side (States board)
+		PadRadius = 10, -- px of a hot cue pad's and LOOP 4's and LOOP 8's corners, so the deck reads as a player (the Main
+		-- and Tablet boards; the other keys are fully round)
 	}),
 })

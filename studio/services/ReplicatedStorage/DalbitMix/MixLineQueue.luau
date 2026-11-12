@@ -3,7 +3,7 @@
 -- MixLineData. Time is passed in; each function appends the Events it caused to the list it is given. None of these starts a
 -- handover: MixLineTurn.advance runs after them.
 --   join(line, id, now, events), leave(line, id, events), dequeue(line, id)
---   placeOf(line, id), placeText(line, id) (YOU ARE 3RD), stateOf(line, id) (a MixNames.LineState name, nil for a stranger)
+--   placeOf(line, id), ordinal(n) (3RD), placeText(line, id) (YOU ARE 3RD), stateOf(line, id) (a MixNames.LineState name, nil for a stranger)
 --   hasCallable(line), anyCalled(line), callNext(line, now, events) (calls the first waiting player who is not at the decks, when
 --   nobody is called and the decks are free or handing over), expireCalls(line, now, events) (a miss goes to the back once, a
 --   second drops), drop(line, id, reason, events)
@@ -125,7 +125,7 @@ function MixLineQueue.placeOf(line: Line, id: number): number?
 	return table.find(line.queue, id)
 end
 
-local function ordinal(n: number): string
+function MixLineQueue.ordinal(n: number): string
 	local tail = n % Ordinal.Hundred
 	local suffix = Ordinal.Other
 	if tail < Ordinal.TeenFirst or tail > Ordinal.TeenLast then
@@ -142,7 +142,7 @@ function MixLineQueue.placeText(line: Line, id: number): string?
 	if place == nil then
 		return nil
 	end
-	return string.format(Words.YourPlace, ordinal(place))
+	return string.format(Words.YourPlace, MixLineQueue.ordinal(place))
 end
 
 function MixLineQueue.stateOf(line: Line, id: number): string?

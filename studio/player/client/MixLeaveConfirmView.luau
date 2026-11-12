@@ -1,6 +1,6 @@
 --!strict
 -- MixLeaveConfirmView: draws the hall DJ panel's LEAVE DECKS confirm (MixLeaveConfirm's model; the States board; brief 61 item
--- 157 BC-DJ-2) over the open panel: a glass plate centred on the panel with the question, the line under it and the buttons
+-- 157 BC-DJ-2) over the open panel: a glass plate centred on the panel with the question and the buttons
 -- (LEAVE in the Danger role, STAY the Primary), HudChips' chips in their roles, at the panel's scale. Roblox glue; the words,
 -- roles, the first focus and B's button are MixLeaveConfirm's, every look value Kit.Display's (HudLook, HudText, HudChips).
 --   MixLeaveConfirmView.new(parent, scope, onChoice) -> ConfirmView   onChoice(button) runs for the button pressed (its verb
@@ -67,14 +67,10 @@ function MixLeaveConfirmView.new(
 	question.AutomaticSize = Enum.AutomaticSize.XY
 	question.BackgroundTransparency = CLEAR
 	question.LayoutOrder = 1
-	local line = HudText.new("TextLabel", plate, { text = m.line, role = HudText.Role.Secondary })
-	line.AutomaticSize = Enum.AutomaticSize.XY
-	line.BackgroundTransparency = CLEAR
-	line.LayoutOrder = 2
 	local row = Instance.new("Frame")
 	row.BackgroundTransparency = CLEAR
 	row.AutomaticSize = Enum.AutomaticSize.XY
-	row.LayoutOrder = 3
+	row.LayoutOrder = 2
 	list(row, HudLook.number(Name.ButtonGap), true)
 	row.Parent = plate
 	plate.Parent = parent

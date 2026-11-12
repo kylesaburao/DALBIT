@@ -24,7 +24,9 @@
 -- and action) changes; otherwise only the words change and its lines are laid again, so a clock ticking never replaces a
 -- button under a press. The stack scales with the HUD (SettingsRules.scale) and hides while it has no rows; it
 -- steps aside (hidden) while an open edge panel's published box (EdgeBox) overlaps it (LeftStackRules.yields), as the MOON
--- panel does over the left of the screen, and comes back when the panel closes or moves off it; while the hall DJ panel is
+-- panel does over the left of the screen, and comes back when the panel closes or moves off it, except the call-up (the
+-- Line row), which stays on top of the open panel for its call (brief 61 item 165.2): the GUI draws at deps.order
+-- (Kit.DjLine.CardDisplayOrder, over the edge panels); while the hall DJ panel is
 -- open TopStack hides it whatever the boxes (TopStackRules.hidden). Its
 -- instances and connections are the scope's.
 --
@@ -33,6 +35,7 @@
 --     deps.close()       the gamepad's B closed the turn-end card on the screen
 --     deps.player, deps.edgeOpen, deps.edgeBox   the local player and the attribute names (Kit.Display.EdgeOpenAttribute and
 --                        EdgeBoxAttribute) of the open edge panel and its published box
+--     deps.order         the GUI's DisplayOrder
 --   View.render(model)   draw a MixLineView.Model; a second render replaces the first
 -- Types: View, Deps.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MixLineHudView. Mirror of studio/player/client/MixLineHudView.luau in the
@@ -61,6 +64,7 @@ export type Deps = {
 	player: Player,
 	edgeOpen: string,
 	edgeBox: string,
+	order: number,
 }
 export type View = { render: (model: MixLineView.Model) -> () }
 
@@ -373,6 +377,7 @@ function MixLineHudView.new(playerGui: Instance, deps: Deps, scope: Scope.Scope)
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.DisplayOrder = deps.order
 	local holder = newYield(gui)
 	local stack, scale = newStack(scope)
 	stack.Parent = holder
@@ -400,7 +405,13 @@ function MixLineHudView.new(playerGui: Instance, deps: Deps, scope: Scope.Scope)
 			panel = EdgeBox.read(deps.player, EdgeBox.name(deps.edgeBox, open), gui.AbsolutePosition)
 		end
 		local p, size = stack.AbsolutePosition - gui.AbsolutePosition, stack.AbsoluteSize
-		holder.Visible = not LeftStackRules.yields(panel, { x = p.X, y = p.Y, w = size.X, h = size.Y })
+		local yielding = LeftStackRules.yields(panel, { x = p.X, y = p.Y, w = size.X, h = size.Y })
+		-- the call-up stays on top of an open edge panel for its call (item 165.2); every other card steps aside
+		local callUp = built[MixLineView.RowId.Line]
+		holder.Visible = not yielding or callUp ~= nil
+		for id, b in built do
+			b.frame.Visible = not yielding or id == MixLineView.RowId.Line
+		end
 	end
 	local function place()
 		local x = LeftStackRules.x(L, scale.Scale)

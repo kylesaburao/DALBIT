@@ -10,27 +10,30 @@
 --              tab (Tab: which tab shows in the tabs mode), moreOpen (the MORE menu is open), listDeck (the deck whose LOAD list is
 --              open: DeckN.TrackList over the deck's column and waveform lane, or its tab's body), pickerOpen (the INVITE B2B
 --              guest picker beside the MORE menu); both optional; rail and safe (MixPanelFit's: the right-edge rail's width
---              and the device's safe insets), optional; padHints (a gamepad's key hint row is kept clear as a keyboard's), optional
+--              and the device's safe insets), optional; topbar (the device's topbar band in px, HudViewport.topbar: the
+--              tabs panel starts under the larger of it and MixPanelConfig.Tabs.Top), optional; padHints (a gamepad's key hint row is kept clear as a keyboard's), optional
 --     result   mode (Mode: full, tabs), scale, panel (the panel's rect in viewport px), elements (name to Entry: rect in
---              viewport px, kind, role, interactive, parent, text and textSize in px, cells for a meter), order (names,
---              parents first), colors (the DJ waveforms'), tab (tabs mode only); a closed panel has no elements
+--              viewport px, kind, role (MixPanelNames.Role), interactive, parent, text and textSize in px, tone (Value or
+--              Label: its size and role) and align, cells for a meter), order (names, parents first), colors (the DJ
+--              waveforms'), tab (tabs mode only); a closed panel has no elements
 --   Fit:      the rail kept clear, the phone rule and the room are MixPanelFit's (items 155 and 158): on a phone the tabs
 --             panel takes the width inside the safe insets (the rail then shows only the panel's own DECKS disc) and stands
 --             over the bottom safe inset.
 --   Modes:    full when the screen is fullMinWidth (MixPanelFit: the panel, the margin and the rail kept clear) by
 --             MixConfig.Input.TabsBelowHeight or more (item 129): the Main board at clamp(height / ReferenceHeight, 1,
---             MaxScale) and never wider than the room left of the rail, anchored bottom left, with the hall chat window
+--             MaxScale) and never wider, with its left, than the room left of the rail, anchored bottom left
+--             MixPanelConfig.Full.Left in at its scale, with the hall chat window
 --             and the key hint row kept clear above it (Kind.Region rects, not drawn). Under either size the DECK A, MIXER
 --             and DECK B tabs: the Tablet board's 750 px wide panel at max(1, min(room / 750, (height - chat top and gap) /
 --             325, MaxScale)), centred at the bottom in MixPanelFit.tabsRoom's room (left of the rail, or on a phone the
 --             width inside the safe insets), or the PhoneCompact board's (MixPanelConfig.Tabs.Compact) when the room is
---             under 750. Both PLAY buttons and the crossfader are pinned along the bottom of every tab. The panel never
+--             under 750; MixPanelFit.tabsHeight tall (the PhoneCompact board's 315 under the topbar on a short phone). Both PLAY buttons and the crossfader are pinned along the bottom of every tab. The panel never
 --             scales below 1, so text stays Kit.Display.LabelTextSize or more and every target MixConfig.Input.TouchTarget
 --             or more.
 --   Units:    the layout is drawn at scale 1 and scaled once at the end; the chat window and key row are in screen px.
 --   Names:    MixPanelNames (elements, parts, words, roles, focus graph). Hot cue pads: MixConfig.HotCue.Count.
--- ModuleScript at ReplicatedStorage.DalbitMix.MixPanelLayout. Tested by tests/mix_panel_layout.luau, tests/mix_panel_split.luau
--- (identical to its one-file reference in tests/fixtures) and studio/player/tests/dj_panel_clear.luau.
+-- ModuleScript at ReplicatedStorage.DalbitMix.MixPanelLayout. Tested by tests/mix_panel_layout.luau, tests/mix_panel_fit.luau
+-- and studio/player/tests/dj_panel_clear.luau.
 local MixLayoutCtx = require("./MixLayoutCtx")
 local MixLayoutFull = require("./MixLayoutFull")
 local MixLayoutOverlays = require("./MixLayoutOverlays")
@@ -59,14 +62,15 @@ local function computeFull(input: Input): Result
 	local ctx = newCtx(d, input.kind == InputKind.Touch, input.listDeck)
 	ctx.pickerOpen = input.pickerOpen == true
 	local height = buildFull(ctx)
+	local full = MixPanelConfig.Full
 	local scale = math.clamp(view.h / d.ReferenceHeight, 1, d.MaxScale)
-	scale =
-		math.min(scale, (view.w - fullMinWidth(d, input.rail) + MixPanelConfig.Full.Width) / MixPanelConfig.Full.Width)
+	-- the panel and its left scale together and stay clear of the rail (the Metrics board's (W - 48) / 1152 cap)
+	scale = math.min(scale, (view.w - MixPanelFit.clear(d, input.rail)) / (full.Left + full.Width))
 	if input.moreOpen then
 		addMoreMenu(ctx)
 	end
 	local origin = {
-		x = d.ScreenMargin,
+		x = full.Left * scale,
 		y = view.h - MixPanelFit.bottom(d, input.safe) - height * scale,
 	}
 	local result = finish(ctx, input, Mode.Full, scale, origin)
@@ -80,7 +84,7 @@ local function computeTabs(input: Input): Result
 	ctx.pickerOpen = input.pickerOpen == true
 	local left, room = MixPanelFit.tabsRoom(view.w, d, input.rail, input.safe)
 	local panelW = math.min(tabs.Width, room)
-	local height = buildTabs(ctx, input.tab, panelW)
+	local height = buildTabs(ctx, input.tab, panelW, (MixPanelFit.tabsHeight(view.h, d, input.safe, input.topbar)))
 	local fitHeight = (view.h - MixPanelConfig.Chat.Top - d.RowGap) / height
 	local scale = math.max(1, math.min(room / tabs.Width, fitHeight, d.MaxScale))
 	if input.moreOpen then

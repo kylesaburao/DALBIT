@@ -2,7 +2,8 @@
 -- The player's profile on this client (phase 6c1; docs/detail-notes/6c-design.md decisions 25 and 26): the one
 -- listener of the profile server's State (ReplicatedStorage.<Folder>.<State>, Kit.Profile.Client's names as
 -- Kit.MoonPanel copies them), decoded once by MoonRules.state, for every client that shows what the player may use:
--- MoonHud (the MOON panel), DanceHud (the shop's dances) and EmoteWheel (its MOON page). The profile's other
+-- MoonHud (the MOON panel), DanceHud (the shop's dances), EmoteWheel (its MOON page) and DjLine (the MOON balance on
+-- UNLOCK's confirm). The profile's other
 -- parts (Config's catalogue and star roster, Toast, Request) are the MOON panel's alone, and MoonHud reads them itself.
 -- Nothing here waits on the profile server: until a State arrives view() is nil, so every shop item reads as not usable
 -- and the free dances and emotes play as ever.
@@ -11,6 +12,8 @@
 --   ProfileState.playable(slice) -> boolean   MoonRules.playable on it: a free slice, or a usable shop one
 --   ProfileState.price(n) -> string           a price as the SHOP's chips show it: a MOON amount (MoonRules.price;
 --                                             Amount draws it)
+--   ProfileState.canBuy() -> boolean          the player's policy lets them buy with Robux (State's canBuy); true until a
+--                                             State says otherwise, as the store's unknown policy buys
 --   ProfileState.changed                      a signal fired after each State
 --   ProfileState.openShop(item?)              asks the MOON panel to open on its SHOP tab (Kit.MoonPanel.ShopTab) at
 --                                             that item; MoonHud answers on shopAsked and opens through its
@@ -73,6 +76,10 @@ end
 
 function ProfileState.price(n: number): string
 	return MoonRules.price(n, V)
+end
+
+function ProfileState.canBuy(): boolean
+	return view == nil or view.canBuy
 end
 
 function ProfileState.openShop(item: string?)
