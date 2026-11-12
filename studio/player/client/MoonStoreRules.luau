@@ -40,6 +40,7 @@
 -- Extras, Order, Entry, Config.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonStoreRules. Mirror of studio/player/client/MoonStoreRules.luau in
 -- the project folder.
+local AmountRules = require("./AmountRules")
 local MoonPaneRules = require("./MoonPaneRules")
 local MoonPreviewRules = require("./MoonPreviewRules")
 local MoonRules = require("./MoonRules")
@@ -176,7 +177,8 @@ local function packTiles(view: MoonRules.View, S: Config, T: MoonRules.Words, ke
 		local t = tile(KIND.Pack, key, S.Packs[key], T)
 		local bonus = T[BONUS_KEY .. key]
 		if type(bonus) == "number" then
-			t.mark = string.format(T.StoreBonusFormat, MoonRules.number(bonus, T.Thousands))
+			local figure = MoonRules.number(bonus, T.Thousands)
+			t.mark = AmountRules.amount(figure, string.format(T.StoreBonusFormat, figure), AmountRules.Sign.Plus)
 		end
 		t.gift = t.sale and view.canGift
 		table.insert(tiles, t)

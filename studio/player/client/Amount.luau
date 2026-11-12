@@ -1,11 +1,11 @@
 --!strict
--- A MOON amount on screen (brief 61 item 171; README section 30): words holding MoonAmountRules' marked amounts drawn
+-- A MOON amount on screen (brief 61 item 171; README section 30): words holding AmountRules' marked amounts drawn
 -- as one run, each amount the coin (Kit.Display.AmountIcon, an ImageLabel named AmountName, its accessible name) at the
 -- capital height on the baseline, in the words' own colour, then its figure; until AmountIcon holds an id, the words
--- with MOON written out. The run's screen space is MoonAmountRules.layout's: every piece stands at its x, the run as
+-- with MOON written out. The run's screen space is AmountRules.layout's: every piece stands at its x, the run as
 -- wide as the layout claims (each piece measured by HudText.width, which yields, so a run is laid out at once at the
 -- house estimate, HudLayout.estimateWidth at Kit.Display.TextAdvanceEstimate, and again once measured).
---   MoonAmount.new(parent?, words, look) -> Amount   a run at look.size (a HudText.Size name) in look.role (a
+--   Amount.new(parent?, words, look) -> Amount   a run at look.size (a HudText.Size name) in look.role (a
 --       HudText.Role name); its root a clear Frame the run's width and one line tall (you set Position, AnchorPoint
 --       and LayoutOrder; the root's Size is the run's)
 --   amount.set(words)             new words, laid out anew
@@ -13,13 +13,13 @@
 --                                 TweenInfo when given
 --   amount.show(shown, tween?)    its pieces at their role's transparency or fully clear, faded over a TweenInfo
 --   amount.destroy()              the run gone, its connections ended
---   MoonAmount.into(host, words, look)   a text's words (a TextLabel or TextButton HudText made, at look.size and
+--   Amount.into(host, words, look)   a text's words (a TextLabel or TextButton HudText made, at look.size and
 --       look.role): words with no amount, or any words while there is no id, through HudText.text as their word form;
 --       otherwise the host's own text empty and a run (named Child.Run) inside it where its words would stand (its
 --       TextXAlignment; at its left when it sizes itself), centred down it. The coin follows the host's colour and
 --       transparency as they change (HudText.role and HudText.show on the host, faded or not), its words the host's
 --       role as HudText.role sets it.
--- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonAmount. Mirror of studio/player/client/MoonAmount.luau in the
+-- ModuleScript at ReplicatedStorage.DalbitPlayer.Amount. Mirror of studio/player/client/Amount.luau in the
 -- project folder.
 local TweenService = game:GetService("TweenService")
 
@@ -27,12 +27,12 @@ local HudLayout = require("./HudLayout")
 local HudLook = require("./HudLook")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
-local MoonAmountRules = require("./MoonAmountRules")
+local AmountRules = require("./AmountRules")
 
-local MoonAmount = {}
+local Amount = {}
 
-MoonAmount.Child = table.freeze({ Run = "MoonAmount", Word = "Word", Gap = "Gap" })
-local CHILD = MoonAmount.Child
+Amount.Child = table.freeze({ Run = "Amount", Word = "Word", Gap = "Gap" })
+local CHILD = Amount.Child
 
 -- the Kit.Display values a run reads (ReplicatedStorage.DalbitDisplay's attributes)
 local KIT = table.freeze({
@@ -57,11 +57,11 @@ export type Amount = {
 	destroy: () -> (),
 }
 
-local KIND = MoonAmountRules.Kind
+local KIND = AmountRules.Kind
 local LEFT, CENTRE, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Center, Enum.TextXAlignment.Right
 local ANCHOR_X: { [Enum.TextXAlignment]: number } = { [LEFT] = 0, [CENTRE] = 0.5, [RIGHT] = 1 }
 
-local function display(): MoonAmountRules.Display
+local function display(): AmountRules.Display
 	return {
 		HudFontCapHeight = HudLook.number(KIT.CapHeight),
 		HudFontDescent = HudLook.number(KIT.Descent),
@@ -71,7 +71,7 @@ local function display(): MoonAmountRules.Display
 end
 
 -- whether the coin shows: its id is set
-function MoonAmount.iconShown(): boolean
+function Amount.iconShown(): boolean
 	return HudLook.text(KIT.Icon) ~= ""
 end
 
@@ -83,9 +83,9 @@ local function tweenOr(inst: Instance, props: { [string]: any }, tween: TweenInf
 	end
 end
 
-function MoonAmount.new(parent: Instance?, words: string, look: Look): Amount
+function Amount.new(parent: Instance?, words: string, look: Look): Amount
 	local px = HudLook.number(look.size .. KIT.SizeSuffix)
-	local m = MoonAmountRules.metrics(px, display())
+	local m = AmountRules.metrics(px, display())
 	local root = Instance.new("Frame")
 	root.Name = CHILD.Run
 	root.BackgroundTransparency = 1
@@ -100,10 +100,10 @@ function MoonAmount.new(parent: Instance?, words: string, look: Look): Amount
 		i.ImageColor3 = colour
 		i.ImageTransparency = alpha
 	end
-	local function place(layout: MoonAmountRules.Layout)
+	local function place(layout: AmountRules.Layout)
 		local t, c = 0, 0
 		for _, item in layout.items do
-			if item.kind == KIND.Text then
+			if item.kind == KIND.Word then
 				t += 1
 				texts[t].Position = UDim2.fromOffset(item.x, 0)
 				texts[t].Size = UDim2.fromOffset(math.ceil(item.w), px)
@@ -130,14 +130,14 @@ function MoonAmount.new(parent: Instance?, words: string, look: Look): Amount
 		drawn += 1
 		local mine = drawn
 		clear()
-		local shown = MoonAmount.iconShown()
+		local shown = Amount.iconShown()
 		local advance = HudLook.number(KIT.Advance)
 		local estimate = function(s: string): number
 			return HudLayout.estimateWidth(HudText.upper(s), px, advance)
 		end
-		local layout = MoonAmountRules.layout(newWords, shown, estimate, m)
+		local layout = AmountRules.layout(newWords, shown, estimate, m)
 		for _, item in layout.items do
-			if item.kind == KIND.Text then
+			if item.kind == KIND.Word then
 				local made: HudText.Options = { text = item.text, size = look.size, role = role }
 				local t: TextLabel = HudText.new("TextLabel", nil, made)
 				t.Name = CHILD.Word
@@ -157,7 +157,7 @@ function MoonAmount.new(parent: Instance?, words: string, look: Look): Amount
 		end
 		place(layout)
 		task.spawn(function()
-			local measured = MoonAmountRules.layout(newWords, shown, function(s: string): number
+			local measured = AmountRules.layout(newWords, shown, function(s: string): number
 				return HudText.width(s, look.size)
 			end, m)
 			if mine == drawn and root.Parent ~= nil then
@@ -210,18 +210,18 @@ local function eachIcon(root: Frame, fn: (ImageLabel) -> ())
 	end
 end
 
-function MoonAmount.into(host: TextLabel | TextButton, words: string, look: Look)
+function Amount.into(host: TextLabel | TextButton, words: string, look: Look)
 	local old = host:FindFirstChild(CHILD.Run)
 	if old ~= nil then
 		old:Destroy()
 	end
-	if not MoonAmount.iconShown() or not MoonAmountRules.has(words) then
-		HudText.text(host, MoonAmountRules.plain(words))
+	if not Amount.iconShown() or not AmountRules.has(words) then
+		HudText.text(host, AmountRules.plain(words))
 		return
 	end
 	HudText.text(host, "")
 	local roleNow = host:GetAttribute(HUDTEXT.Role)
-	local amount = MoonAmount.new(nil, words, {
+	local amount = Amount.new(nil, words, {
 		size = look.size,
 		role = if type(roleNow) == "string" then roleNow :: HudNames.TextRole else look.role,
 	})
@@ -257,4 +257,4 @@ function MoonAmount.into(host: TextLabel | TextButton, words: string, look: Look
 	root.Parent = host
 end
 
-return table.freeze(MoonAmount)
+return table.freeze(Amount)

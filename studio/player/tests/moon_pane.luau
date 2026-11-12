@@ -10,6 +10,7 @@
 --     python3 studio/gates/luau_bundle.py studio/player/tests/moon_pane.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`. It prints one line
 -- per test and ends with the totals; it exits with an error when a test fails.
+local AmountRules = require("../client/AmountRules")
 local ButtonRoles = require("../client/ButtonRoles")
 local HudNames = require("../client/HudNames")
 local KitArg = require("./kit_arg")
@@ -91,7 +92,11 @@ local function test(name: string, fn: () -> ())
 	end
 end
 
+-- words compare as the screen reads them while there is no coin: each MOON amount its words (AmountRules.plain)
 local function eq(actual: any, expected: any, what: string)
+	if type(actual) == "string" then
+		actual = AmountRules.plain(actual)
+	end
 	if actual ~= expected then
 		error(string.format("%s: expected %s, got %s", what, tostring(expected), tostring(actual)), 2)
 	end

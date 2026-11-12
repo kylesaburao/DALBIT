@@ -3,7 +3,8 @@
 -- section 30): pure Luau on plain values, so MoonHud draws from it and the offline tests (studio/player/tests/moon.luau)
 -- drive it. `T` is Kit.MoonPanel (read by name: its words, formats and the spacing system; the type Words).
 --   MoonRules.number(n, sep)               -- a whole number with `sep` between its groups of three digits ("1,240")
---   MoonRules.price(price, T)              -- a price chip's words: PriceFormat with the price ("MOON 300")
+--   MoonRules.price(price, T)              -- a price as a MOON amount (AmountRules.amount): the coin and the
+--                                          -- figure, or PriceFormat's words ("MOON 300")
 --   MoonRules.robux(price, T)              -- a Robux price chip's words: RobuxFormat with the price ("R$ 49")
 --   MoonRules.header(view, T)              -- the header's row: { label (ButtonText, "MOON"), figure (the balance as
 --                                          -- MoonRules.number gives it, drawn at TitleTextSize) or unavailable
@@ -89,6 +90,7 @@
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonRules. Mirror of studio/player/client/MoonRules.luau in the
 -- project folder.
 local HudLayout = require("./HudLayout")
+local AmountRules = require("./AmountRules")
 
 local MoonRules = {}
 
@@ -126,7 +128,8 @@ function MoonRules.number(n: number, sep: string): string
 end
 
 function MoonRules.price(price: number, T: Words): string
-	return string.format(T.PriceFormat, MoonRules.number(price, T.Thousands))
+	local figure = MoonRules.number(price, T.Thousands)
+	return AmountRules.amount(figure, string.format(T.PriceFormat, figure))
 end
 
 function MoonRules.robux(price: number, T: Words): string

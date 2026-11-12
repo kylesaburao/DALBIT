@@ -13,8 +13,11 @@
 --       pass, a pack, a moment), PreviewHeight for a catalogue item
 --   MoonPaneView.buttonWidth(b, V, D) -> number   a pane button's px: CONFIRM ConfirmWidth; a Robux spend and GET MOON
 --       SpendButtonWidth; any other MainButtonWidth; each widened to its words' own room (ChipPaddingX at each end)
---   MoonPaneView.wordsWidth(words, width, D) -> number   `width`, or the words' own room when wider
---   MoonPaneView.priceWords(item, T) -> string   the item's price as words (MOON 450, R$ 199, or its priceText)
+--   MoonPaneView.wordsWidth(words, width, D) -> number   `width`, or the words' own room when wider (their word form,
+--       AmountRules.plain)
+--   MoonPaneView.priceWords(item, T) -> string   the item's price as words (a MOON amount, MoonRules.price; R$ 199; or
+--       its priceText). Every MOON amount in the view's words (prices, balances, the before and after) is
+--       AmountRules.amount's, which Amount draws
 --   MoonPaneView.hint(pad, views, T) -> { HintPart }   the preview's hint, each part a key cap (nil: none) and words:
 --       DRAG TO TURN; while the last input is a gamepad (pad) RS TURN and, with more than one view, Y and the views'
 --       words joined by ViewsJoin (ON ME OR ON SHOW; the Inputs board)
@@ -24,6 +27,7 @@
 -- project folder.
 local HudLayout = require("./HudLayout")
 local HudNames = require("./HudNames")
+local AmountRules = require("./AmountRules")
 local MoonPaneRules = require("./MoonPaneRules")
 local MoonRules = require("./MoonRules")
 local MoonType = require("./MoonType")
@@ -95,6 +99,19 @@ end
 
 local function number(n: number, T: MoonRules.Words): string
 	return MoonRules.number(n, T.Thousands)
+end
+
+-- a balance as a MOON amount: its figure alone in words (the screens write no MOON beside a balance)
+local function balance(n: number, T: MoonRules.Words): string
+	local figure = number(n, T)
+	return AmountRules.amount(figure, figure)
+end
+
+-- a confirm's before and after (LeavesFormat): two MOON amounts, the first worded with AmountAfterFormat
+local function leaves(before: number, after: number, T: MoonRules.Words): string
+	local figure = number(before, T)
+	local first = AmountRules.amount(figure, string.format(T.AmountAfterFormat, figure))
+	return string.format(T.LeavesFormat, first, balance(after, T))
 end
 
 local function priceWords(item: MoonPaneRules.PaneItem, T: MoonRules.Words): string
@@ -205,7 +222,7 @@ local function becomes(item: MoonPaneRules.PaneItem, ctx: MoonPaneRules.Ctx, T: 
 	if adds == nil then
 		return nil
 	end
-	return string.format(T.BecomesFormat, number(ctx.balance, T), number(ctx.balance + adds, T))
+	return string.format(T.BecomesFormat, balance(ctx.balance, T), balance(ctx.balance + adds, T))
 end
 
 local function priceRow(
@@ -234,7 +251,7 @@ local function priceRow(
 			right = if m.phase == Phase.Waiting then T.RobloxConfirms else becomes(item, ctx, T),
 		}
 	end
-	return { words = priceWords(item, T), dim = false, right = string.format(T.YouHaveFormat, number(ctx.balance, T)) }
+	return { words = priceWords(item, T), dim = false, right = string.format(T.YouHaveFormat, balance(ctx.balance, T)) }
 end
 
 -- the confirm's rows (A, G): the question on its own row (a gift's @username under it), the LEAVES line on its own
@@ -256,9 +273,9 @@ local function confirmRows(
 	local rows = { question }
 	if isMoon(item) and item.price ~= nil and to ~= nil then
 		-- a gift's line names what it takes from the balance (States G)
-		add(rows, bodyRow(string.format(T.GiftFromFormat, priceWords(item, T), number(ctx.balance, T))))
+		add(rows, bodyRow(string.format(T.GiftFromFormat, priceWords(item, T), balance(ctx.balance, T))))
 	elseif isMoon(item) and item.price ~= nil then
-		add(rows, bodyRow(string.format(T.LeavesFormat, number(ctx.balance, T), number(ctx.balance - item.price, T))))
+		add(rows, bodyRow(leaves(ctx.balance, ctx.balance - item.price, T)))
 	end
 	local yes =
 		button(Act.Confirm, string.format(T.SpendActionFormat, T.Confirm, priceWords(item, T)), spendRole(item, true))
@@ -310,7 +327,7 @@ local function sentRows(
 	local rows = { sent }
 	if isMoon(item) and item.price ~= nil and m.before ~= nil then
 		local before = m.before :: number
-		add(rows, bodyRow(string.format(T.LeavesFormat, number(before, T), number(before - item.price, T))))
+		add(rows, bodyRow(leaves(before, before - item.price, T)))
 	end
 	add(rows, giftRow(item, ctx, T, T.ForSomeoneElse, false))
 	return rows
@@ -471,7 +488,8 @@ end
 MoonPaneView.priceWords = priceWords
 
 function MoonPaneView.wordsWidth(words: string, width: number, D: any): number
-	local own = HudLayout.estimateWidth(words, D.ChipTextSize, D.TextAdvanceEstimate) + 2 * D.ChipPaddingX
+	local own = HudLayout.estimateWidth(AmountRules.plain(words), D.ChipTextSize, D.TextAdvanceEstimate)
+		+ 2 * D.ChipPaddingX
 	return math.max(width, math.ceil(own))
 end
 

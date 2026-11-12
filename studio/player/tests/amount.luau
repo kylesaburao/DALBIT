@@ -1,16 +1,16 @@
 --!strict
 -- Offline tests for a MOON amount's words and layout (brief 61 item 171): the pure module
--- studio/player/client/MoonAmountRules.luau on the repo's Kit (Kit.Display's font metrics and text sizes). Each
+-- studio/player/client/AmountRules.luau on the repo's Kit (Kit.Display's font metrics and text sizes). Each
 -- amount reads as its screen words it until the coin's id is set, and as sign, coin, gap and figure once it is; the
 -- layout claims the run's width at every text tier (HudText's sizes). Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/player/tests/moon_amount.luau kit studio/npc/tests/kit.luau
+--     python3 studio/gates/luau_bundle.py studio/player/tests/amount.luau kit studio/npc/tests/kit.luau
 -- (Kit's source and the stubs' host are its arguments, loaded by kit_arg.luau beside this file). It prints one line
 -- per test and the totals; it exits with an error when a test fails.
 local Kit = require("./kit_arg").load(...)
-local MoonAmountRules = require("../client/MoonAmountRules")
+local AmountRules = require("../client/AmountRules")
 
 local D = Kit.Display
-local KIND = MoonAmountRules.Kind
+local KIND = AmountRules.Kind
 local SIZES = { "Chip", "Label", "Title", "Message", "Control" } -- HudText.Size's names: Kit.Display's <size>TextSize
 local FIGURE = "1,240" -- any figure as a screen shows it
 local ADVANCE = 0.6 -- a stand-in measure's px per character per px of size (any positive share)
@@ -58,25 +58,25 @@ test("Kit.Display: the coin's id, name and the HUD face's metrics", function()
 end)
 
 test("word form: an amount reads exactly as its words", function()
-	local price = MoonAmountRules.amount(FIGURE, "MOON " .. FIGURE)
-	eq(MoonAmountRules.plain(price), "MOON " .. FIGURE, "a price")
-	local leaves = string.format("%s LEAVES %s", MoonAmountRules.amount(FIGURE, FIGURE .. " MOON"), price)
-	eq(MoonAmountRules.plain(leaves), FIGURE .. " MOON LEAVES MOON " .. FIGURE, "two amounts in a sentence")
-	eq(MoonAmountRules.plain("NO AMOUNT"), "NO AMOUNT", "words without an amount")
-	truthy(MoonAmountRules.has(price) and not MoonAmountRules.has("NO AMOUNT"), "has")
+	local price = AmountRules.amount(FIGURE, "MOON " .. FIGURE)
+	eq(AmountRules.plain(price), "MOON " .. FIGURE, "a price")
+	local leaves = string.format("%s LEAVES %s", AmountRules.amount(FIGURE, FIGURE .. " MOON"), price)
+	eq(AmountRules.plain(leaves), FIGURE .. " MOON LEAVES MOON " .. FIGURE, "two amounts in a sentence")
+	eq(AmountRules.plain("NO AMOUNT"), "NO AMOUNT", "words without an amount")
+	truthy(AmountRules.has(price) and not AmountRules.has("NO AMOUNT"), "has")
 end)
 
 test("coin form: sign, coin, gap, figure, words round it", function()
-	local text = "CONFIRM " .. MoonAmountRules.amount("20", "+20 MOON", "+") .. "  MEAL"
-	local p = MoonAmountRules.pieces(text)
+	local text = "CONFIRM " .. AmountRules.amount("20", "+20 MOON", "+") .. "  MEAL"
+	local p = AmountRules.pieces(text)
 	local kinds, texts = {}, {}
 	for _, piece in p do
 		table.insert(kinds, piece.kind)
 		table.insert(texts, if piece.text ~= nil then piece.text else tostring(piece.count))
 	end
-	eq(table.concat(kinds, ","), "Text,Space,Text,Icon,IconGap,Text,Space,Text", "the pieces")
+	eq(table.concat(kinds, ","), "Word,Space,Word,Icon,IconGap,Word,Space,Word", "the pieces")
 	eq(table.concat(texts, ","), "CONFIRM,1,+,nil,nil,20,2,MEAL", "their words and spaces")
-	local bare = MoonAmountRules.pieces(MoonAmountRules.amount(FIGURE, FIGURE))
+	local bare = AmountRules.pieces(AmountRules.amount(FIGURE, FIGURE))
 	eq(#bare, 3, "a bare figure: coin, gap, figure")
 	eq(bare[1].kind, KIND.Icon, "the coin first")
 end)
@@ -84,7 +84,7 @@ end)
 test("metrics: the coin is the capital height and stands on the baseline", function()
 	for _, size in SIZES do
 		local px = D[size .. "TextSize"]
-		local m = MoonAmountRules.metrics(px, D)
+		local m = AmountRules.metrics(px, D)
 		eq(m.icon, math.round(D.HudFontCapHeight * px), size .. ": the coin's side")
 		eq(m.top + m.icon, math.round((1 - D.HudFontDescent) * px), size .. ": its foot on the baseline")
 		truthy(m.top >= 0, size .. ": inside the line")
@@ -94,12 +94,12 @@ test("metrics: the coin is the capital height and stands on the baseline", funct
 end)
 
 test("layout: every tier claims its width, items side by side from 0", function()
-	local text = "CONFIRM " .. MoonAmountRules.amount(FIGURE, "MOON " .. FIGURE)
+	local text = "CONFIRM " .. AmountRules.amount(FIGURE, "MOON " .. FIGURE)
 	for _, size in SIZES do
 		local px = D[size .. "TextSize"]
-		local m = MoonAmountRules.metrics(px, D)
+		local m = AmountRules.metrics(px, D)
 		local measure = measureAt(px)
-		local coin = MoonAmountRules.layout(text, true, measure, m)
+		local coin = AmountRules.layout(text, true, measure, m)
 		local x = 0
 		for i, item in coin.items do
 			eq(item.x, x, size .. ": item " .. i .. " starts where the last ends")
@@ -109,7 +109,7 @@ test("layout: every tier claims its width, items side by side from 0", function(
 		eq(coin.height, px, size .. ": one line")
 		local want = measure("CONFIRM") + m.space + m.icon + m.gap + measure(FIGURE)
 		eq(coin.width, math.ceil(want), size .. ": words, space, coin, gap, figure")
-		local word = MoonAmountRules.layout(text, false, measure, m)
+		local word = AmountRules.layout(text, false, measure, m)
 		eq(#word.items, 1, size .. ": the word form is one text")
 		eq(word.items[1].text, "CONFIRM MOON " .. FIGURE, size .. ": its words")
 		eq(word.width, math.ceil(measure("CONFIRM MOON " .. FIGURE)), size .. ": its width")
@@ -117,13 +117,13 @@ test("layout: every tier claims its width, items side by side from 0", function(
 end)
 
 test("layout: words without an amount are one text in either form", function()
-	local m = MoonAmountRules.metrics(D.ChipTextSize, D)
-	local l = MoonAmountRules.layout("GET MOON", true, measureAt(D.ChipTextSize), m)
+	local m = AmountRules.metrics(D.ChipTextSize, D)
+	local l = AmountRules.layout("GET MOON", true, measureAt(D.ChipTextSize), m)
 	eq(#l.items, 1, "one item")
-	eq(l.items[1].kind, KIND.Text, "a text")
+	eq(l.items[1].kind, KIND.Word, "a text")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
-	error("moon_amount: " .. table.concat(failed, ", "))
+	error("amount: " .. table.concat(failed, ", "))
 end
