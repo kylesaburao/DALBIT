@@ -93,3 +93,4 @@
 {"id":"b4:197","writer":"b4","seq":197,"t":"2026-11-12T03:37:53.783Z","task":"b4:client","kind":"start","owner":"b4","title":"client-only diffs skip context suites","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":49055}
 {"id":"b4:198","writer":"b4","seq":198,"t":"2026-11-12T03:39:05.263Z","task":"b4:gateslot","kind":"done","result":"pass","sha":"526ffb2bfa69d4405901b0defd465465590734d5"}
 {"id":"b4:199","writer":"b4","seq":199,"t":"2026-11-12T03:39:49.459Z","task":"b4:pyfreeze","kind":"start","owner":"b4","title":"Python freeze hook diff","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":63045}
+{"id":"b4:200","writer":"b4","seq":200,"t":"2026-11-12T03:42:16.951Z","task":"b4:retire","kind":"start","owner":"b4","title":"retire Python Seoul suites","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-retire","branch":"b4-62-retire","host_pid":81347}
