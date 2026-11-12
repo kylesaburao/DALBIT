@@ -78,8 +78,8 @@ the glass: a 12-wide promenade runs inside it all round.
 | Zone | Rectangle (x0, z0 to x1, z1) | What it is |
 |---|---|---|
 | Arrival hall | -12, -172 to 62, -28, and the spine's edges | Entry mat and wind screens at the portal; the reception desk (40 long, facing the portal, east of the spine) under its raft with a slat screen behind; two lounge groups and four armchair groups for waiting |
-| Crossing | above x -61 to -13, z -36 to 12 | The hall's centrepiece over the meeting of the spine and the cross route: a field of 48 hanji lanterns hung between 36 and 76 (the main hall's lantern, `Hall.lantern`, many times over) |
-| Lift forecourt | the 4-deep band round b6's core, -54, 16 to 14, 84 | Benches, planters, two consoles with jars, two vitrines, a directory totem, cladding on the core's faces if b6 leaves them bare, and the hall's feature wall: a tteulsal screen 40 wide and 40 high with a hanji glow behind it, on a core face that is not the mouth's (SKY GATE's own motif from the study's lift stops). The band leaves the mouth's face clear for the mouth's width and 6 either side; its pieces stand a hair off b6's faces, never joined into them |
+| Crossing | above x -61 to -13, z -36 to 12 | The hall's centrepiece over the meeting of the spine and the cross route: a field of 48 hanji lanterns hung between 36 and 76 (the main hall's lantern, `Hall.lantern`, many times over), and four floor lamps at the crossing's corners |
+| Lift forecourt | the 4-deep band round b6's core, -54, 16 to 14, 84 | Benches, planters, two consoles with jars, two vitrines, a directory totem, cladding on the core's faces if b6 leaves them bare, and the hall's feature wall: a tteulsal screen 40 wide and 40 high with a hanji glow behind it, on a core face that is not the mouth's (SKY GATE's own motif from the study's lift stops); it takes the widest free face less 4 at each end, so it is narrower than 40 if b6's core is. The band leaves the mouth's face clear for the mouth's width (26) and 6 either side; the render draws the mouth on the street face, a provisional side until b6 gives it, with the band's pieces on the other three faces and at that face's two ends; its pieces stand a hair off b6's faces, never joined into them |
 | Passage hall | x 26 to 48, z 96 to 172, and the shaft's faces | The walk to the stadium door: benches and planters east of it, the service shaft clad as a lift-hall wall, clear of its door |
 | Bar lounge | -246, -158 to -62, -28 | An open-fronted bar pavilion 40 by 48 (a 16-high panelled back wall and returns, a slat canopy over the counter and stools, a staff door, a 44-long counter, 11 stools with backs, a back bar of shelves, bottles and glass racks, pendants); eight lounge groups under rafts, eight cafe sets, four armchair groups, five standing tables, slat screens |
 | Garden court | -246, 4 to -100, 158 | Nine planting beds (maples, bamboo, azalea, moss, rocks, uplights), a pond with stepping stones and a slab bridge, a tea pavilion (a deck 1 above the floor, reached by its 1-stud riser on the two long sides, posts, a slat roof, lanterns, floor tables and cushions), garden floor lamps, benches, two armchair groups |
@@ -116,8 +116,9 @@ at least 6 apart; it reports none. The exceptions, each one piece of furniture i
 under its canopy, the dress band's pieces along the core, and a raft over its group (rafts are overhead, at 24). A zone's rectangle is a
 planning line, not a piece (the four outer zone corners, the bar lounge's, the library's, the garden's and the concourse's, are each 11.8 from a
 chamfer; no piece is within 12 of any glass; the
-nearest is 12.5, a planter by the junction-bay glass). The study's jamb piers at the bay's two ends (20 wide, 19.5 deep behind the
-glass line, `facade-3d.html:497-499`) are kept 12 clear as well.
+nearest is 12.5, a planter by the junction-bay glass). The study's jamb piers at the bay's two ends (20 wide, 20.5 deep, their inner faces at z 178.5,
+`facade-3d.html:497-499`) are kept 12 clear as well; the bay's ends come from the crate's bay (`r0`, `r1`) at the build,
+and the render's bay line is provisional.
 
 ## 4. What gets built, by kind
 
@@ -127,8 +128,8 @@ glass line, `facade-3d.html:497-499`) are kept 12 clear as well.
 | Armchair group L2 (4 armchairs, low table, rug, side table with lamp, table-top pieces) | the same | 172 (88 + 36 + 24 + 16 + 8) | 4 Seats, 1 light |
 | Cafe set (table, 4 chairs, table lamp, table-top pieces) | A dining table's chairs (`Furniture.koreanChair`, 48) and `lamp` | 228 (20 + 192 + 6 + 10) | 4 Seats, 1 light |
 | Reading table set (long table, 6 chairs, 2 lamps, books) | the same | 360 (40 + 288 + 12 + 20) | 6 Seats, 2 lights |
-| Oak raft at 24, 28 by 26, hung from the slab | `Raft.raft` (`Raft.luau:72-137`): 4 fascia, 13 slats, 2 brass caps per slat, a diffuser and a top panel, 4 hangers of 4 (rod, turnbuckle, 2 nuts); `Fitout.downlight` | 71 (4 + 13 + 26 + 2 + 16 + 2 downlights of 5) | 2 lights; one over each L4. Over each reading table a raft 20 by 14 is 53 (7 slats, 14 caps). The reception's raft, 56 by 26 with 6 downlights, is 130. Rafts are overhead: they are not floor obstacles and may stand closer than 6 to each other |
-| Hanji lantern field | `Hall.lantern` | 1,056 (48 lanterns of 22: `Hall.luau:358` builds 4 posts and 12 rails, plus 4 paper faces, a glow core and a hanger rod) | 12 lights (the house's Lantern kind). A 6 by 8 grid at 6 over x -61 to -13, z -36 to 12, each on a rod from the slab, staggered between 36 and 76 |
+| Oak raft at 24, 28 by 26, hung from the slab | `Raft.raft` (`Raft.luau:72-137`): 4 fascia, 13 slats, 2 brass caps per slat, a diffuser and a top panel, 4 hangers of 4 (rod, turnbuckle, 2 nuts); `Fitout.downlight` | 71 (4 + 13 + 26 + 2 + 16 + 2 downlights of 5) | 2 lights; one over each L4. Slats are counted across the long side at 2 (`Raft.luau:85-86`). Over each reading table a raft 20 by 14 is 59 (9 slats, 18 caps). The reception's raft, 56 by 26 with 6 downlights, is 133 (27 slats). Rafts are overhead: they are not floor obstacles and may stand closer than 6 to each other |
+| Hanji lantern field | `Hall.lantern` | 1,056 (48 lanterns of 22: `Hall.luau:358` builds 4 posts and 12 rails, plus 4 paper faces, a glow core and a hanger rod) | 12 lights (the house's Lantern kind): they make the field glow and do not reach the floor, which the lamps at the crossing's corners light. A 6 by 8 grid at 6 over x -61 to -13, z -36 to 12, each on a rod from the slab, staggered between 36 and 76 |
 | Counter stool with back and swivel | `Furniture.counterStool` (`Furniture.luau:331-405`: 33, and 38 with its back and swivel) | 38 | 1 Seat; 11 along the 44-long counter at the house's pitch of 4 |
 | Standing table | `Fitout.standingTable` | 3 | |
 | Bench | `Circulation.hallBench` (4.5 by 1.6, `Plan.LOBBY_BENCH_D`) | 9 | 1 Seat |
@@ -142,13 +143,15 @@ glass line, `facade-3d.html:497-499`) are kept 12 clear as well.
 | Pavilion door | `Architecture.casing` (3), a leaf, a brass threshold, a pull | 6 | three: the bar's and the tickets' staff doors, the cloakroom's |
 | Counter (bar, reception, tickets, cloakroom) | The host desk and the glass bar's counter (body, kick, brass line, top, foot rail, ends) | 20 to 30 | |
 | Back bar | The glass bar's shelves and bottles | 326 (carcass 12, shelves 12, 120 bottles of 2, racks 40, coolers and taps 22) | |
+| Coat rail (a rail, 2 posts, 12 hanger and coat blocks) | `Fitout.coatRack` (`Fitout.luau:3074`) | 15 | six in the cloakroom |
 | Display wall (body, skirting, cap, ends, 4 framed works, 2 picture lights) | `Fitout.pictureLight`, the house's framed pieces | 34 | 2 lights |
 | Plinth with stacked forms | The moon jar on its console | 20 | |
 | Bookcase, double-sided 16 long | UMBRA's bookcases | 68 (carcass 8, shelves 10, 50 book blocks) | UMBRA's own count was not read: to be measured before the build |
 | Planting bed 28 by 24 (kerb 8, soil 1, 2 maples of about 45, 4 bamboo clumps of 20, 6 azaleas of 3, ferns and shrubs 60, 6 moss mounds, 6 rocks of 2, 3 uplights of 2: 8 + 1 + 90 + 80 + 18 + 60 + 6 + 12 + 6) | README section 10 and the crate's `game/planting` shapes | 281 | 3 lights; the maple's count is an estimate, to be taken from `planting` |
 | Tea pavilion | The portal's timber pieces and the hanji lantern | 316 | 16 Seats (floor cushions), 4 lights |
 | Garden floor lamp | `Fitout.floorLamp` | 6 | 1 light |
-| Core and shaft cladding | `Core.cladWall`: a stone wainscot to 2, slats at 0.8 to 16, a cap | shaft 86 (62 of run clear of its door); core 240 (three faces of 60) | the core's only if b6's 30.3 core is bare (section 7 item 7) |
+| Sconce | `Fitout.sconce` (`Fitout.luau:1632`) | 2 | 1 light; 16: six on the bar's back wall, four each on the tickets' and the cloakroom's, two on the shaft's cladding |
+| Core and shaft cladding | `Core.cladWall`: a stone wainscot to 2, slats at 0.8 to 16, a cap | shaft 86 (62 of run clear of its door); core 240 (three faces of 60) | the core's only if b6's 30.3 core is bare (section 7 item 7); it follows the core's real faces, so it falls if the core is smaller than the 60 by 60 guess |
 | Floor tiles 16 by 16 with a 0.1 shadow joint | `Surfaces.tileField` (HWA's size) | 900 | 216,154 / 256 is 844 cells of area; the rest is cut pieces at the chamfers, the stair, the shaft and the core |
 | Inlays | The brass threshold strips | 100 | |
 | Kerb skirting inside the glass | The skirting | 40 | 1 high, standing off the glass |
@@ -169,7 +172,8 @@ glass line, `facade-3d.html:497-499`) are kept 12 clear as well.
 - The Luau constructors named above are cited for their make-up only (several are file-local); the Rust pieces are
   written fresh in b6's `pieces` module and in this package.
 - **Lights** name existing `Kit.Light` kinds only: Lamp (table and floor lamps, planters), RaftDown (rafts), CaseGlow
-  (vitrines), PictureLight, BackBar, Cove, Chandelier (pendants), WordmarkWash (the reception's wash), Lantern (the lantern field and the tea pavilion's lanterns).
+  (vitrines), PictureLight, BackBar, Cove, Chandelier (pendants), WordmarkWash (the reception's wash), Lantern (the lantern field and the tea pavilion's lanterns), GardenUplight
+  (the beds' uplights), Sconce.
   A planter's light is a Lamp on a carrier hidden under its rim, among the culms, not a ceiling spot: nothing hangs
   over the walks' planters. No new Kit
   value is asked for.
@@ -181,38 +185,39 @@ above. Fixed pieces are summed from their own make-up.
 
 | Zone | Piece | Count | Parts | Lights | Seats |
 |---|---|---|---|---|---|
-| **arrival** | | | **2010** | **47** | **30** |
+| **arrival** | | | **1953** | **45** | **30** |
 | | vestibule: mat well (frame 4, mat, 14 ribs) | 1 | 19 | 0 | 0 |
 | | reception: desk 40 long (24), 3 lamps (18), 3 terminals (9), back slat screen 40 long (54), rug (24); 3 lamp and 2 wash lights | 1 | 129 | 5 | 0 |
-| | reception raft 56 x 26 with 6 downlights | 1 | 130 | 6 | 0 |
+| | reception raft 56 x 26 with 6 downlights | 1 | 133 | 6 | 0 |
 | | totem | 2 | 16 | 0 | 0 |
 | | slat screen 16 long | 2 | 48 | 0 | 0 |
 | | lounge group L4 | 2 | 496 | 6 | 12 |
 | | armchair group L2 | 4 | 688 | 4 | 16 |
-| | spine floor lamp | 14 | 84 | 14 | 0 |
-| | planter with bamboo | 8 | 240 | 8 | 0 |
+| | floor lamp at the walk's edge | 14 | 84 | 14 | 0 |
+| | planter with bamboo | 6 | 180 | 6 | 0 |
 | | bench | 2 | 18 | 0 | 2 |
 | | oak raft 28 by 26 | 2 | 142 | 4 | 0 |
-| **crossing** | | | **1056** | **12** | **0** |
+| **crossing** | | | **1080** | **16** | **0** |
 | | hanji lantern field: 48 lanterns of 22 (16 frame, 4 paper, glow core, hanger rod), a 6 by 8 grid at 6 over x -61 to -13, z -36 to 12, hung between 36 and 76; 12 lit | 1 | 1056 | 12 | 0 |
+| | floor lamp at the walk's edge | 4 | 24 | 4 | 0 |
 | **core** | | | **780** | **10** | **4** |
 | | tteulsal screen 40 x 40 with hanji glow | 1 | 300 | 2 | 0 |
 | | core cladding on the three faces without the mouth, if b6's core is bare: wainscot 12, 225 slats to 16, caps 3 | 1 | 240 | 0 | 0 |
+| | planter with bamboo | 4 | 120 | 4 | 0 |
 | | console with jar | 2 | 40 | 2 | 0 |
 | | vitrine | 2 | 36 | 2 | 0 |
 | | totem | 1 | 8 | 0 | 0 |
 | | bench | 4 | 36 | 0 | 4 |
-| | planter with bamboo | 4 | 120 | 4 | 0 |
-| **passage** | | | **258** | **4** | **4** |
-| | service shaft cladding clear of its door: wainscot 4, 78 slats to 16, caps 4 | 1 | 86 | 0 | 0 |
+| **passage** | | | **262** | **6** | **4** |
+| | service shaft cladding clear of its door: wainscot 4, 78 slats to 16, caps 4, 2 sconces (4) | 1 | 90 | 2 | 0 |
 | | bench | 4 | 36 | 0 | 4 |
 | | planter with bamboo | 4 | 120 | 4 | 0 |
 | | totem | 2 | 16 | 0 | 0 |
 | **routes** | | | **480** | **10** | **20** |
 | | bench | 20 | 180 | 0 | 20 |
 | | planter with bamboo | 10 | 300 | 10 | 0 |
-| **bar** | | | **6413** | **65** | **107** |
-| | bar pavilion 40 x 48: back wall and returns 72 run (245), slat canopy (69), 2 coves (6), staff door (6) | 1 | 326 | 2 | 0 |
+| **bar** | | | **6425** | **71** | **107** |
+| | bar pavilion 40 x 48: back wall and returns 72 run (245), slat canopy (69), 2 coves (6), staff door (6), 6 sconces (12) | 1 | 338 | 8 | 0 |
 | | bar counter 44 long, back bar (shelves, bottles, glass racks), 8 pendants | 1 | 404 | 8 | 0 |
 | | 11 counter stools of 38 at a pitch of 4 | 1 | 418 | 0 | 11 |
 | | standing table | 5 | 15 | 0 | 0 |
@@ -234,17 +239,17 @@ above. Fixed pieces are summed from their own make-up.
 | | vitrine | 12 | 216 | 12 | 0 |
 | | plinth with stacked forms | 8 | 160 | 0 | 0 |
 | | bench | 4 | 36 | 0 | 4 |
-| **library** | | | **2788** | **29** | **36** |
+| **library** | | | **2812** | **29** | **36** |
 | | bookcase | 6 | 408 | 0 | 0 |
 | | reading table set | 4 | 1440 | 8 | 24 |
 | | lounge group L4 | 2 | 496 | 6 | 12 |
 | | planter with bamboo | 3 | 90 | 3 | 0 |
 | | oak raft 28 by 26 | 2 | 142 | 4 | 0 |
-| | oak raft 20 by 14 | 4 | 212 | 8 | 0 |
-| **concourse** | | | **5094** | **69** | **84** |
-| | ticket and information pavilion: wall 60 run, canopy, counter 36, 4 terminals, 4 lamps, 2 coves, staff door (6) | 1 | 335 | 6 | 0 |
+| | oak raft 20 by 14 | 4 | 236 | 8 | 0 |
+| **concourse** | | | **5110** | **77** | **84** |
+| | ticket and information pavilion: wall 60 run, canopy, counter 36, 4 terminals, 4 lamps, 2 coves, staff door (6), 4 sconces (8) | 1 | 343 | 10 | 0 |
 | | queue rails: 24 posts, 22 belts | 1 | 94 | 0 | 0 |
-| | cloakroom pavilion 32 x 16: walls 96 run, ceiling, counter, 6 coat rails, door: casing, leaf, threshold, pull (6) | 1 | 491 | 4 | 0 |
+| | cloakroom pavilion 32 x 16: walls 96 run, ceiling, counter, 6 coat rails, door: casing, leaf, threshold, pull (6), 4 sconces (8) | 1 | 499 | 8 | 0 |
 | | kiosk (counter, canopy, shelves, goods) | 2 | 160 | 4 | 0 |
 | | lounge group L4 | 8 | 1984 | 24 | 48 |
 | | armchair group L2 | 6 | 1032 | 6 | 24 |
@@ -259,32 +264,33 @@ above. Fixed pieces are summed from their own make-up.
 | | floor: brass and dark stone inlay strips at the spine, the cross route and each zone | 1 | 100 | 0 | 0 |
 | | perimeter: stone kerb skirting, 40 runs | 1 | 40 | 0 | 0 |
 | | ceiling: 20 primary beams, 51 ribs, 24 coffers of 4 glow slots (slot and 2 lips) | 1 | 359 | 0 | 0 |
-| **Total** | | | **24606** | **317** | **321** |
+| **Total** | | | **24629** | **335** | **321** |
 
-- **Estimate: 24,606 parts, 317 lights, 321 Seats.** With 10% for cuts, joints and the pieces whose counts are still
+- **Estimate: 24,629 parts, 335 lights, 321 Seats.** With 10% for cuts, joints and the pieces whose counts are still
   estimates (the maple, the bookcase, the pendants), **the share asked for is 27,100 parts**: 7.7% of
   the 352,509 between the place (397,491) and the 750,000 cap.
 - **Against the restaurant:** every piece is built as finely as its counterpart (the same sub-parts, the tables'
-  top pieces included). Per 100 square studs the zones come to: bar lounge 27 (6,413 over 23,920), library 26 (2,788
-  over 10,660), arrival hall 19 (2,010 over 10,656; 15 without the lamps, planters, totems and mat along the spine), concourse 17 (5,094 over 29,876), garden 15 (3,396 over 22,484),
-  gallery 7 (752 over 10,920, a gallery being mostly floor); the whole hall 11 (24,606 over 216,154). The restaurant
+  top pieces included). Per 100 square studs the zones come to: bar lounge 27 (6,425 over 23,920), library 26 (2,812
+  over 10,660), arrival hall 18 (1,953 over 10,656; 16 without the lamps, planters, totems and mat along the spine), concourse 17 (5,110 over 29,876), garden 15 (3,396 over 22,484),
+  gallery 7 (752 over 10,920, a gallery being mostly floor); the whole hall 11 (24,629 over 216,154). The restaurant
   runs 41 to 77 in its zones and 49 overall. The difference is space, not fineness: the restaurant's figures include
   its walls, ceilings and structure in rooms 16 to 48 high, while this hall is one glass volume 88 high and four
   times the plate. The space is a choice of this plan, not a limit: the spine and the cross route are 24 wide where
   the standard asks 12; the zones stop 24.5 to 27.5 inside the promenade on the street side and the ends, and 9.5
   short of it on the drum side; and 34 and 28 lie open between the garden and the concourse and the core's ring and
   north leg. Section 7 item 5 puts the choice to the user with the fuller option's figure.
-- **Lights:** 317 Light instances (the restaurant has 459 on a quarter of the area), all on lamps, rafts, planters,
-  cases, pavilions and the lantern field; the coffers glow without Light instances. The walks are lit by the 14
-  spine lamps (a pair every 20), the lantern field over the crossing, the planters' spots along the cross route and
-  promenade, and the spill of the rafts (RaftDown reaches 25) and pavilions beside them. Whether that lifts the
-  hall out of the dark the user saw (item 30) is a look for the turn's Play, not something this plan can show.
+- **Lights:** 335 Light instances (the restaurant has 459 on a quarter of the area), all on lamps, rafts, planters,
+  cases, pavilions, sconces and the lantern field; the coffers glow without Light instances. The walks are lit by
+  the 14 spine lamps (a pair every 20), the four lamps at the crossing's corners, the planters' lamps along the cross
+  route and promenade, and the spill of the rafts (RaftDown reaches 25) and pavilions beside them. Whether that lifts
+  the hall out of the dark the user saw (item 30) is a look for the turn's Play, not something this plan can show.
 
 ## 6. Elements, keep-outs and files
 
 - **Elements** (one per zone, so a change rebuilds one zone): `seoul.towers.facade.towers.SkyGate.fitout.Lobby.<zone>.0`
-  for `floor`, `perimeter`, `ceiling`, `arrival`, `core`, `passage`, `routes`, `bar`, `garden`, `gallery`, `library`,
-  `concourse`; models at `SkyGate.Lobby.Fitout.<zone>`. No row joins an existing element.
+  for `floor`, `perimeter`, `ceiling`, `arrival`, `crossing`, `core`, `passage`, `routes`, `bar`, `garden`, `gallery`, `library`,
+  `concourse`; models at `SkyGate.Lobby.Fitout.<zone>`. No fit-out row joins an existing element; the one existing
+  element that changes is b6's hall floor, by b6's own hand, under section 7 item 6.
 - **Construction architecture:** the walks in section 3, the core, the stair and shaft, the portal's inner threshold
   (b7's T1) and the stadium door are reserved as keep-outs first; every piece is placed against them from one layout
   table, so the clearance holds by construction. Checks are local and of two tiers: blocking (a piece in a walk, two
@@ -328,7 +334,7 @@ owner's agreement (6 to 10). One proposed answer each.
    `Kit.Display`'s unit: 하늘문 SKY GATE (the reception's screen), 안내 RECEPTION, 중앙 승강기 CENTRAL LIFTS (the
    directory totem, the name from `Kit.Lifts.TowerBanks`), 한마당 HANMADANG (two totems on the way to the stadium
    door), 바 BAR, 정원 GARDEN, 전시 GALLERY, 서재 LIBRARY, 매표 TICKETS, 보관소 CLOAKROOM, 지하 BELOW (at the
-   stair), 출구 EXIT (inside the portal). Rows cannot carry text today: it needs a rows change in b5's `seoul-core`
+   stair), 출구 EXIT (on a vestibule totem inside the hall, beside the portal). Rows cannot carry text today: it needs a rows change in b5's `seoul-core`
    (`ElementWriter::sign` exists without a caller in this crate) and the Luau reader. Proposed: the director asks b5
    and b6 for sign rows for all six packages; the plates are built in the same turn if the rows land first, otherwise
    in a follow-up; the wording above is the proposal for the user; nothing lettered is faked from parts.
@@ -337,12 +343,14 @@ owner's agreement (6 to 10). One proposed answer each.
    Proposed: accept as drawn (27,100 parts), a megatall's public hall being wider than a restaurant. The fuller
    option, not drawn: walks at the standard 12 and the zones run out to the promenade and in to the ring, which
    makes room for one more row of groups in each wing (about 14 lounge groups with rafts, 4,466, and 10 armchair
-   groups, 1,720) and three more planting beds (843): about 7,000 more, 34,800 with the allowance.
+   groups, 1,720) and three more planting beds (843): 7,029 more, 31,658 in all, 34,800 with the 10% allowance.
 6. **The floor (b6 and the director).** The hall floor's top stays at 0 (b6: a raise puts a lip at three doors on
    primary routes and breaks the deferred Play's "the hall floor at 0 is continuous"). Two routes: (a) b6 lowers its
    slab's top inside the glass by the tile's thickness (at least 0.135) and the tiles sit on it, changing b6's
-   hall-floor element; (b) the tiles replace the hall floor's top finish through b6's substitution route. Proposed:
-   (b), b6's cleaner one, and the same route for all six packages; which finish the hall floor takes (stone tiles in
+   hall-floor element; (b) the tiles replace the hall floor's top finish through b6's substitution route (b6's words in its message of
+   2026-11-12; the route is b6's to write, it is not in its area file yet). Either way b6's hall-floor element
+   changes and b6 makes that change; under (b) the 900 tiles stand in place of b6's 61 floor pieces. Proposed:
+   (b), which b6 calls the cleaner one, and the same route for all six packages; which finish the hall floor takes (stone tiles in
    TowerStone with a shadow joint, in place of the plain TowerPave slab) is a look for the director to put to the user.
 7. **The core (b6).** If b6's core walls are bare concrete, this package clads the three faces without the mouth
    (a wainscot and slats to 16, as the house's lift halls; 240 parts, in the estimate); if b6 finishes them, it does
@@ -356,7 +364,8 @@ owner's agreement (6 to 10). One proposed answer each.
 9. **The envelope's other meetings (b6).** The kerb stands off the glass's inner face; the beams, ribs, coffers and
    the rafts' and lanterns' hanger rods meet the underside of b6's 88 slab; the shaft's cladding meets b6's Heads
    walls and stays clear of the shaft's door; nothing stands in the stair's guard or landing. Each is a declared
-   contact, off b6's faces by its coplanar set, and no b6 element's rows change. Needs b6's agreement before an
+   contact, off b6's faces by its coplanar set, and none changes a b6 element's rows (the floor, item 6, is the
+   one exception). Needs b6's agreement before an
    implementer starts.
 10. **The stadium door (b6, 30.1).** The north leg and the concourse are drawn for a door near (11.8, 179.5); they
    shift with b6's final position, and widen if all three of b5's openings get a door.
@@ -377,7 +386,7 @@ owner's agreement (6 to 10). One proposed answer each.
   portal reveals (left to b7), the mouth's gap in the dress band, the tea deck's height, the floor at 0, the finish
   keys and upholstery, the pavilions' doors, the tile and transom counts, the bench's depth, the shaft's box, the
   bar's canopy over its counter, the bay glass at 179.5. Recorded as not applicable: the bar lounge rectangle's
-  corner at 11.8 from the chamfer (a planning line, no piece is nearer the glass than 16).
+  corner at 11.8 from the chamfer (a planning line; no piece is within 12 of any glass).
 - Round 2: 0 blockers, 6 visible, 14 minor. Fixed: the mullion fins and transoms are dropped ("Depth, not a grid");
   the coffers take the house's low Glow, the stone lanterns become the house floor lamp, and the Korean pieces are
   listed for the user (section 7 item 3); the stools are the house's counter stool (33); the core's faces are clad
@@ -394,3 +403,10 @@ owner's agreement (6 to 10). One proposed answer each.
   hanji; ceiling services are added; the stools are 38 at the house's pitch (11 of them); the reception screen is
   54; the bed's make-up sums to 281; the arrival figure says what it includes; the two planters near the bay's jamb
   piers are removed and the piers kept clear; the stair's rail gap; all four zone corners named; the door is 6.
+- Round 4: 0 blockers, 3 visible, 10 minor. Fixed: the mouth's gap is drawn (the street face, provisional) and the
+  band's pieces moved off it; the floor's two routes are stated as b6's change to its own element, the only
+  existing element that changes; the lantern field is said to glow, not to light the floor, and four lamps stand at
+  the crossing's corners; sconces and the house coat rack are added; GardenUplight and Sconce are named; the screen
+  and the core's cladding follow the core's real faces; the reading and reception rafts' slat counts; the fuller
+  option's sum; the `crossing` element; the jamb piers' depth and the bay's ends from the crate; the EXIT plate's
+  place; the round-1 note's figure.
