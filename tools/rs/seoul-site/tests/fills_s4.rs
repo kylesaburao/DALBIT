@@ -21,16 +21,13 @@ mod page_classes;
 #[path = "support/site_view.rs"]
 mod site_view;
 
-use std::collections::BTreeMap;
-
 use geom::Milli;
 use kit::Kit;
 use page_classes::{MILLI_PER_STUD, ROUNDING_STEPS, assert_explained, check, keyed, page_rows, rounded, within};
 use pysource::PySource;
-use seoul_core::decode::read_section;
 use seoul_core::finishes::Finishes;
+use seoul_core::rows::Ref;
 use seoul_core::rows::names::SIGN_PLATE;
-use seoul_core::rows::{Cell, Part, Ref, RowKey};
 use seoul_core::{ElementId, ElementRows};
 use seoul_site::consts::base::kit_reads::{BRASS_LINE_PATH, COPLANAR_SET_PATH};
 use seoul_site::consts::entry;
@@ -45,8 +42,8 @@ use seoul_site::inputs;
 use seoul_site::names::ids::{self, HEADS, NE_STAIR, OPENINGS};
 use seoul_site::names::kinds::{ENTRY, LAWN, PLAZA};
 use seoul_site::names::rows::finish::{F_BRASS, SIGN_FONT};
-use seoul_site::names::rows::{house_source, role};
-use seoul_site::oracle::{OracleKey, OracleRow, PAGES, PageOracle, SECTION, compare, family_of};
+use seoul_site::names::rows::role;
+use seoul_site::oracle::{OracleRow, PageOracle};
 use seoul_site::primaries::frame::{FrameInputs, frame};
 use seoul_site::primaries::head::{head, solids};
 use seoul_site::primaries::opening::opening;
