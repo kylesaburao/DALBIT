@@ -917,3 +917,18 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     4. A B2B host whose turn ends because they left (HostLeft) gets the turn-end card with LEFT EARLY while they are
        still in the game; only a player who has left the server gets none. A card with no pay rows draws no hairline:
        the outcome line sits straight above its button.
+170. **The MOON item detail is ugly and wastes space** (the user, 2026-11-11, with a capture of SHOP's open item, the
+    BANGJJA BRASS SET at desktop: "Document that this store UI for item detail is quite ugly and uses way too much
+    space. Don't let the fix block delivery of current work but handle it next"). What the capture shows:
+    - the panel fills the screen while the content uses its top half; the lower half is empty;
+    - EQUIP is a full-width bar across the whole panel, far wider than any house button;
+    - the name, category, description, price and YOU HAVE run along one line from edge to edge, so the eye travels
+      across the screen;
+    - the preview floats small in a large empty area, with BACK, ON TABLE / ON SHOW and DRAG TO TURN spread to the
+      corners;
+    - 165 MORE MOON, GET MOON and GIFT NEEDS MOON sit under EQUIP, and GIFT NEEDS MOON is a hint line (item 165.9);
+    - EQUIP shows beside the price and GET MOON for an item the player can equip, against the owned board (BC-MOON R2-2).
+    The fix, next after the work in flight and never blocking it: the item detail becomes a compact pane sized to its
+    content (ui-loop "no wasted space"): the preview and the item's text side by side, the name, the price and the
+    actions grouped, buttons at house sizes, one PRIMARY, and no hint lines. A designer and judge redraw the Shop and
+    PhoneItem item states first if the boards themselves draw this layout; the user sees the boards before the build.
