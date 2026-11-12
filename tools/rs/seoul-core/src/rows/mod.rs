@@ -7,6 +7,7 @@
 //! - [`part`]: [`Part`], [`Model`] and [`Meta`].
 //! - [`schema`]: the per-part keys ([`RowKey`]) as one schema of [`Cell`]s.
 //! - [`geometry`]: `corners()`, `bounds()` and `member()`'s frame on geom.
+//! - [`house`]: house-added objects' ids ([`house::house_id`], [`house::HouseIds`]) and kit chunk names.
 //! - [`writer`]: [`ElementWriter`], `RowWriter` for one element.
 //!
 //! A row is built element-locally: strings are values and references are [`Ref`]s (an index into the element's own
@@ -16,6 +17,7 @@
 
 pub mod detail;
 pub mod geometry;
+pub mod house;
 pub mod names;
 pub mod part;
 pub mod schema;
