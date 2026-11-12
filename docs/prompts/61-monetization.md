@@ -1045,3 +1045,22 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     2. At a call-up, the hold finishes any NPC walk and walks the group to Set01, so they animate beside the player.
     3. The flash cap holds at any tempo: the moving heads' cap (VenueHeadLevels) scales by PlaybackSpeed, so +12%
        tempo never raises a flash rate above MaxRate. FlashGuard itself is unchanged.
+182. **HANMADANG's music is too loud and clips** (the user, 2026-11-11: "HANMADANG Stadium music is too loud and sounds
+    distorted or clipping. This is an existing issue but I would like it fixed now. Consider dBFS and loudness safety.
+    It's still a rave stadium but it shouldn't be blowing out player speakers"; answer "Clearly louder (+8 dB)"). The
+    cause: 18 emitters (8 pylons, 10 central hangs) each reach the floor centre at about 0.4 (Kit.Sound.Placed.Hanmadang),
+    and together they sum to roughly 7 times one emitter. The fix:
+    - the floor centre's level is set about 8 dB above the hall's DJ music at its dance floor, computed from the
+      emitters' roll-off and count, with the gain applied once to the zone's player (one named Kit value), never per
+      emitter;
+    - a peak limiter on the zone's output keeps every peak at or below -1 dBFS, so nothing clips on any track;
+    - the same chain holds for the player DJ's mix at HANMADANG (item 140) and its party lists;
+    - an offline test computes the summed level at the floor centre and asserts the target and the ceiling.
+    It is runtime-only where it can be (the zone's player and its output), so it goes live by Rojo without a rebuild.
+183. **HudRegions details** (the director's calls, 2026-11-11, from g2's layout owner):
+    1. One rule for gaps: every Kit size scales with the HUD scale, so MixPanelFit's panel-to-rail gap scales too.
+    2. On a touch tablet with the DJ panel open, the rail outranks the touch controls; the solve hides the thumbstick
+       and the glue disables it (item 180.4), since the DJ stands at the console.
+    3. The matrix uses each device's real topbar (44 px on phones, as the boards draw); sizes below a panel's reference
+       size (640 x 360 for the DJ panel) are out of that panel's matrix, since PanelMinScale is 1.
+    4. Kit.Display owns the thumbstick area and the notch insets, so no module keeps its own copy.
