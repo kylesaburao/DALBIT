@@ -33,12 +33,13 @@ answers in brief 64 item 31.3 are settled and bind it.
 - **One owner for joint strips:** `src/game/strips.rs` lays thin surface strips of `TowerJoint` on a host face, standing proud by the crate's
   coplanar offset (`COPLANAR_SET`, read from its constant). Stone coursing, paving and deck joints, pier joints and
   mass bands all use it. No strip shares a face plane with a different finish (item 28).
-- **Substituting a study piece** (only the ones in section 5): one new module `src/game/substitute.rs` names the
-  study pieces to replace by their `PieceTag` (pine trunks, bamboo culms, stepping stones, the jeongja's pieces, the
-  collar piers and plinth). The run leaves those pieces' lowered rows out of their element and the owning package
-  puts its replacement rows into that same element, so the element keeps its id, kind, streaming mode and collision.
-  The study stage and the study-map check still see every piece; the map report lists each as substituted. The hook
-  sits at the merge in `src/run/tower.rs`; its exact place is agreed with b6 before the garden implementer starts.
+- **Substituting a study piece** (only the ones in section 5) uses the crate's own mechanism (b6, 2026-11-12): the
+  lowering reports a replaced piece as `MapOutcome::Replaced(GameObject::<what>)` with no rows (`src/lower/mod.rs`),
+  and the replacing module writes its rows into the element `element_of(&PieceTag)` gives for that piece, as
+  `game::planting::planting` does for the blobs. b7 adds a `GameObject` variant per class (pine trunk, culm, stepping
+  stone, jeongja; later collar pier and plinth), passes the replaced tags the way `ParkOut::replaced` does
+  (`src/game/park.rs`), and makes the rows in `game/park` and `game/planting`. The element keeps its id, kind,
+  streaming mode and collision, and the study-map check sees "replaced".
 - **b6's agreement** (its messages to b7, 2026-11-12): the registration files, `planting/shapes.rs`, `game/park/`
   except `park/lobby*`, `rooms.rs` (`ROOM_SET` is read nowhere else), and substitutions living in `game/`, never in
   `study/`. b7's skeleton lands first; b6's own `Fitout` kind rebases onto it (b6: whoever lands second rebases).
