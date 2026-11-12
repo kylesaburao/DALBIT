@@ -13,8 +13,9 @@
 //!   there, so the rule builds nothing. Its `detail` holds the values `SeoulTowers.read` checks (the Meta group and the
 //!   rule's limits and counts); the rule's finishes and sizes are read only for a section, and no tower has one.
 //!
-//! The ArchDomains go to the facts (`facts/towers.json`), which `SeoulShowPlan` reads; the other tables of today's
-//! Python Towers (Frame, Arrivals, SkyFloors, Galleries, Lowest) have no reader in the Luau.
+//! The ArchDomains go to the facts (`facts/towers.json`) and to the clients' plan's `Towers` table
+//! (`SeoulShowPlan.luau`, [`crate::page::show_plan`]); the other tables of today's Python Towers (Frame, Arrivals,
+//! SkyFloors, Galleries, Lowest) have no reader in the Luau.
 
 use std::path::Path;
 

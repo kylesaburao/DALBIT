@@ -28,9 +28,9 @@ use crate::game::park::{ParkOut, ParkValues, lobby_element, park, park_boxes};
 use crate::game::planting::planting;
 use crate::game::rooms::rooms;
 use crate::game::seal::{SealBlock, seal};
-use crate::game::show::{ShowOut, ShowRole, show};
+use crate::game::show::{ShowKit, ShowOut, ShowRole, show_sampled};
 use crate::game::{GameLight, GameOut, GameRow};
-use crate::lower::{Lowered, MapReport, Placement, lower};
+use crate::lower::{Lowered, MapReport, Placement, lower_sampled};
 use crate::names::{ElementId, ElementPart, Mat, StudyTower};
 use crate::page::hooks::Hook;
 use crate::run::error::{Result, RunError};
@@ -94,6 +94,8 @@ pub struct Stage2<'a> {
     pub finish: &'a dyn Fn(Mat) -> FinishKey,
     /// The show roles Kit switches on.
     pub roles: &'a [ShowRole],
+    /// A chamfer line's sample length (`game::show::chamfer_sample`), studs.
+    pub chamfer_sample: f64,
     /// The park's house values.
     pub park: &'a ParkValues,
     /// The tower's interface band's rows (G2, `ground::interface`), each class its own element.
@@ -128,12 +130,24 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
     let tower = built.tower.tower_key();
     let place = inputs.place;
     let mut map = ElementMap::of(tower, t, &t.prims)?;
-    let shown = show(t, &t.prims, place, inputs.roles)?;
+    let show_kit = ShowKit {
+        roles: inputs.roles,
+        chamfer_sample: inputs.chamfer_sample,
+    };
+    let shown = show_sampled(t, &t.prims, place, &show_kit)?;
     map.assign_runs(&shown)?;
     let element_of = |tag: &PieceTag| map.element_of(tag);
     let parked = park_of(t, place, inputs.park)?;
     let core = parked.as_ref().map_or(&[][..], |p| &p.replaced[..]);
-    let Lowered { rows: lowered, report } = lower(t, &t.prims, place, inputs.finish, &element_of, core)?;
+    let Lowered { rows: lowered, report } = lower_sampled(
+        t,
+        &t.prims,
+        place,
+        inputs.finish,
+        &element_of,
+        core,
+        show_kit.chamfer_cut(),
+    )?;
     let mut out = GameOut::default();
     for (id, rows) in lowered {
         let rows = rows

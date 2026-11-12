@@ -43,7 +43,7 @@ pub use error::{Result, RunError};
 use crate::CODE_HASH;
 use crate::game::ground::StoreyRule;
 use crate::game::ground::places;
-use crate::game::show::ShowRole;
+use crate::game::show::{CHAMFER_SAMPLE_PATHS, ShowRole, chamfer_sample};
 use crate::lower::Placement;
 use crate::lower::section::hull;
 use crate::names::{ElementId, Mat, StudyTower};
@@ -135,7 +135,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
     let cx = TowerContext::load(inputs.repo)?;
     let forms = place::forms(&cx)?;
     let hooks = HookValues::read(&kit)?;
-    let (roles, show_fp) = show_roles(&kit)?;
+    let (roles, sample, show_fp) = show_roles(&kit)?;
     let (park_values, park_fp) = park::values(&kit)?;
     let (heights, heights_fp) = lifts::LiftHeights::read(&kit)?;
     let kit_fp = FingerprintBuilder::new(KIT_DOMAIN)
@@ -210,6 +210,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                         place: &placement,
                         finish: &|mat| (inputs.finish)(mat, key),
                         roles: &roles,
+                        chamfer_sample: sample,
                         park: &park_values,
                         interface: &band_out.rows,
                         places: tower_places,
@@ -257,8 +258,9 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
     Ok(out)
 }
 
-/// The show roles Kit switches on, and the fingerprint of the switches' text.
-fn show_roles(kit: &Kit) -> Result<(Vec<ShowRole>, Fingerprint)> {
+/// The show roles Kit switches on, a chamfer line's sample length (`game::show::chamfer_sample`), and the fingerprint
+/// of the switches' and the sample's Kit text.
+fn show_roles(kit: &Kit) -> Result<(Vec<ShowRole>, f64, Fingerprint)> {
     let mut roles = Vec::new();
     let mut f = FingerprintBuilder::new(KIT_DOMAIN);
     for (role, switch) in SHOW_SWITCHES {
@@ -268,7 +270,11 @@ fn show_roles(kit: &Kit) -> Result<(Vec<ShowRole>, Fingerprint)> {
         }
         f = f.fingerprint(&kit.fingerprint(&path)?);
     }
-    Ok((roles, f.finish()))
+    for path in CHAMFER_SAMPLE_PATHS {
+        f = f.fingerprint(&kit.fingerprint(&path)?);
+    }
+    let sample = chamfer_sample(&seoul_towerkit::values::face_kit(kit)?);
+    Ok((roles, sample, f.finish()))
 }
 
 /// A tower's index and every element's entry from the cache, or `None` when any is missing.
