@@ -54,8 +54,9 @@
 --   HudChips.pair(parent, optsA, optsB) -> (Chip, Chip, Frame): two chips (kind default Footer) in equal halves
 --     RowGap apart, in a transparent row ChipHeight tall and its parent's width.
 --   HudChips.pill(parent, opts) -> Pill: `text`, `size` (PillSize: Small PillSmallHeight with the label size and
---     ChipPaddingX, Large ChipHeight with the chip size and PillLargePaddingX), `icon?`, `keep?` (a HudText.Keep
---     reason). The glass face (Button at ButtonTransparency), the resting ring. HudChips.show(pill, shown, tween?).
+--     ChipPaddingX, Large ChipHeight with the chip size and PillLargePaddingX, Toast PillToastHeight as Large with no
+--     ring: a toast is never a button), `icon?`, `keep?` (a HudText.Keep reason). The glass face (Button at
+--     ButtonTransparency), the resting ring (none on a Toast). HudChips.show(pill, shown, tween?).
 --   HudChips.tag(parent, text, opts?) -> Tag: TagHeight tall, a Hairline ring at RingTransparency, the label size in
 --     Secondary. `opts.keep?` (a HudText.Keep reason, as a pill's) lets a tag holding a player's name keep its case;
 --     `opts.padX?` (px) sets its words' inset from its round ends (default TagPaddingX; the MOON index's NEW pill).
@@ -128,7 +129,7 @@ export type Pill = {
 	root: Frame,
 	label: TextLabel,
 	icon: Frame?,
-	ring: UIStroke,
+	ring: UIStroke?,
 	size: HudNames.PillSize,
 	shown: boolean,
 }
@@ -527,13 +528,21 @@ function HudChips.pair(parent: Instance?, optsA: ChipOptions, optsB: ChipOptions
 	return chips[1], chips[2], frame
 end
 
+-- each pill size's height
+local PILL_HEIGHT: { [HudNames.PillSize]: string } = table.freeze({
+	[PillSize.Small] = N.PillSmallHeight,
+	[PillSize.Large] = N.ChipHeight,
+	[PillSize.Toast] = N.PillToastHeight,
+})
+
 function HudChips.pill(parent: Instance?, opts: PillOptions): Pill
-	local large = opts.size == PillSize.Large
+	local small = opts.size == PillSize.Small
+	local large = not small -- Large and Toast: the chip text size and PillLargePaddingX
 	local root = Instance.new("Frame")
 	root.BorderSizePixel = 0
 	root.BackgroundColor3 = HudLook.color(N.Button)
 	root.BackgroundTransparency = HudLook.number(N.ButtonTransparency)
-	root.Size = UDim2.fromOffset(0, HudLook.number(if large then N.ChipHeight else N.PillSmallHeight))
+	root.Size = UDim2.fromOffset(0, HudLook.number(PILL_HEIGHT[opts.size]))
 	root.AutomaticSize = Enum.AutomaticSize.X
 	HudLook.corner(root)
 	row(root, HudLook.number(if large then N.PillLargePaddingX else N.ChipPaddingX))
@@ -549,7 +558,7 @@ function HudChips.pill(parent: Instance?, opts: PillOptions): Pill
 		root = root,
 		label = words,
 		icon = icon,
-		ring = HudText.ring(root, HudText.RingRole.Rest),
+		ring = if opts.size == PillSize.Toast then nil else HudText.ring(root, HudText.RingRole.Rest),
 		size = opts.size,
 		shown = true,
 	}
@@ -561,10 +570,11 @@ function HudChips.show(pill: Pill, shown: boolean, tween: TweenInfo?)
 	pill.shown = shown
 	local faceAlpha = if shown then HudLook.number(N.ButtonTransparency) else CLEAR
 	paintFace(pill.root, pill.root.BackgroundColor3, faceAlpha, tween)
-	if shown then
-		HudText.ringRole(pill.ring, HudText.RingRole.Rest, tween)
-	else
-		paintRing(pill.ring, pill.ring.Color, CLEAR, tween)
+	local ring = pill.ring
+	if ring ~= nil and shown then
+		HudText.ringRole(ring, HudText.RingRole.Rest, tween)
+	elseif ring ~= nil then
+		paintRing(ring, ring.Color, CLEAR, tween)
 	end
 	HudText.show(pill.label, shown, tween)
 	if pill.icon ~= nil then

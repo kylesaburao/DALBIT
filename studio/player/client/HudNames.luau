@@ -5,8 +5,8 @@
 --   HudNames.ChipKind.<k>  HudChips.chip's shapes: Chip (a pill as wide as its label), RowAction (RowActionWidth, label
 --                          centred), Footer (its parent's width, label centred), Cancel (footer-shaped, the cancel
 --                          fill), Square (ChipHeight square, an icon only)
---   HudNames.PillSize.<p>  HudChips.pill's two sizes: Small (PillSmallHeight, the label text size), Large (ChipHeight,
---                          the chip text size)
+--   HudNames.PillSize.<p>  HudChips.pill's sizes: Small (PillSmallHeight, the label text size), Large (ChipHeight,
+--                          the chip text size), Toast (PillToastHeight, as Large with no ring)
 --   HudNames.Motion.<m>    an edge disc's ring: Still, Breathe (BreathePeriod), Pulse (PulsePeriod)
 --   HudNames.IconSize.<i>  an icon's size: S (IconSmall), M (IconMedium), Default (IconRegular), L (IconLarge)
 --   HudNames.ButtonRole.<r>  a button's semantic role (brief 61 item 112; its look is Kit.Display's
@@ -25,7 +25,7 @@
 
 export type State = "Rest" | "Lit" | "Unavailable"
 export type ChipKind = "Chip" | "RowAction" | "Footer" | "Cancel" | "Square"
-export type PillSize = "Small" | "Large"
+export type PillSize = "Small" | "Large" | "Toast"
 export type Motion = "Still" | "Breathe" | "Pulse"
 export type IconSize = "S" | "M" | "Default" | "L"
 export type ButtonRole = "Primary" | "Secondary" | "Tertiary" | "Spend" | "Robux" | "Danger" | "SpendMain" | "RobuxMain"
@@ -47,9 +47,10 @@ local ChipKind: { Chip: ChipKind, RowAction: ChipKind, Footer: ChipKind, Cancel:
 		Square = "Square" :: ChipKind,
 	})
 
-local PillSize: { Small: PillSize, Large: PillSize } = table.freeze({
+local PillSize: { Small: PillSize, Large: PillSize, Toast: PillSize } = table.freeze({
 	Small = "Small" :: PillSize,
 	Large = "Large" :: PillSize,
+	Toast = "Toast" :: PillSize,
 })
 
 local Motion: { Still: Motion, Breathe: Motion, Pulse: Motion } = table.freeze({
