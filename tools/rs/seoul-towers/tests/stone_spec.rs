@@ -4,7 +4,9 @@
 //! Production's committed dump of the rig's envelopes (`support::RIG_FIXTURE`) and the live Kit, field by field: the
 //! bands, the collar, the zones, the evaluator's Kit values, and each proud solid's kind, heights and law (counts,
 //! kinds and `k` exact; floats within [`ORACLE_TOL`]). The node's output on the repo is checked to be the same
-//! function's (`support::build`).
+//! function's (`support::build`). The face query dump stands on the portal before its lowering, so the housed
+//! columns' pilasters' tops come from [`PORTAL`] (each where the dump holds the top that fixture names, with the
+//! Python's lines and the Python-generated page rows it reads them from).
 //!
 //! `SEOUL_ORACLE_FACE_QUERY=<out.json>` (towerkit's variable) and `SEOUL_ORACLE_RIG_ENVELOPES=<out.json>`
 //! (Production's) name full dumps to read instead of the committed ones.
@@ -42,6 +44,8 @@ const FACE_QUERY: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../seoul-towerkit/tests/fixtures/face_query.json"
 );
+/// The pilasters' tops on the lowered portal, over the face query dump's (its `note` gives the evidence).
+const PORTAL: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/stone_spec_portal.json");
 /// The environment variable naming a face query dump to read instead of [`FACE_QUERY`] (towerkit's oracle's).
 const FACE_QUERY_ENV: &str = "SEOUL_ORACLE_FACE_QUERY";
 /// This test's sidecar's stem (`oracle::sidecar` adds `.inputs`): the dumps it reads are other crates' fixtures.
@@ -222,6 +226,27 @@ fn kit_matches(want: &Value, got: &FaceKit, diff: &mut Diff) {
     );
 }
 
+/// [`PORTAL`]'s tops put over the dump's proud solids that hold its `face_query` top; each entry must find its solid
+/// at that top or at its own.
+fn lower_to_portal(dump: &mut Value) {
+    let portal: Value = serde_json::from_str(&std::fs::read_to_string(PORTAL).unwrap()).unwrap();
+    for entry in portal["proud_z1"].as_array().unwrap() {
+        let key = entry["tower"].as_str().unwrap();
+        let tower = dump["towers"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|t| t["key"] == key)
+            .unwrap_or_else(|| panic!("{PORTAL}: no tower {key} in the dump"));
+        let i = usize::try_from(entry["proud"].as_u64().unwrap()).unwrap();
+        let z1 = &mut tower["proud"][i]["z1"];
+        if *z1 == entry["face_query"] {
+            *z1 = entry["z1"].clone();
+        }
+        assert_eq!(*z1, entry["z1"], "{PORTAL}: {key} proud {i}'s top in the dump");
+    }
+}
+
 /// The spec against the dump's (module doc).
 fn compare(want: &Value, got: &TowerStoneSpec, diff: &mut Diff) {
     let t = got.key.key();
@@ -281,10 +306,11 @@ fn the_specs_match_the_python_base_spec() {
     if !oracle::fresh(NAME, Path::new(SIDECAR_STEM), &repo, &INPUTS).unwrap() {
         return;
     }
-    let dump: Value = serde_json::from_str(
+    let mut dump: Value = serde_json::from_str(
         &std::fs::read_to_string(std::env::var(FACE_QUERY_ENV).unwrap_or_else(|_| FACE_QUERY.to_owned())).unwrap(),
     )
     .unwrap();
+    lower_to_portal(&mut dump);
     let kit = Kit::load(&repo).unwrap();
     let rig = support::rig();
     let mut diff = Diff::default();
