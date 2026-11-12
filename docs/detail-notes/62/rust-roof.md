@@ -315,14 +315,15 @@ assertion. Tiers are the table's (main), except where marked "edit".
 | coplanar-global | blocking | L (union of all contacts results) | contacts |
 | interpen-global | warning | L | contacts |
 
-**Retired with the holes** (no fin hole and no curb exist, so these cannot fire; Open items): `fin-holes`, `curb-rows`,
-`curb-rising`, `curb-overlap`, `curb-box-left-out`, `curb-over-roof`, `out-of-fins`. The Towers side asserts the new
+**Retired with the holes** (no fin hole and no curb exist, so these cannot fire; retired in the tier table):
+`fin-holes`, `curb-rows`, `curb-rising`, `curb-overlap`, `curb-box-left-out`, `curb-over-roof`, `out-of-fins`, and
+Towers' `warn_roof_fins_left_out`. The Towers side asserts the new
 rule as `towers.clear-stadium-envelope` (blocking, L: tower elements against the `stadium-*` keep-outs; pending b3's
 word on which Python check was missing).
 
 Towers' ids that read Roof outputs (`towers.roof_envelope_clear`, `roof_seat_shoe_clear`, `roof_seat_shoe_front`,
-`roof_seat_shoes_built`, `roof_seat_shoes_seat`, `roof_seat_slot_glass`, `roof_seat_slot_reach`,
-`warn_roof_fins_left_out`) belong to Towers; see Open items.
+`roof_seat_shoes_built`, `roof_seat_shoes_seat`, `roof_seat_slot_glass`, `roof_seat_slot_reach`) belong to Towers;
+see Open items.
 
 **Ids the Roof emits that the table lacks** (unlisted = blocking): `roof.flags-brass` (the brass rule; `flags-structural`
 and `flags-decor` are retired, and retired ids are refused at report time). Table edits in wave 0: that row, the
@@ -436,7 +437,6 @@ assemble, compact, decode) and its `tolerance` module isn't there yet; `keepout`
 
 ## 11. Open items
 
-- **Tier table (retired with the holes):** `fin-holes`, `curb-rows`, `roof.curb-rising`, `roof.curb-overlap`, `roof.curb-box-left-out`, `roof.curb-over-roof`, `roof.out-of-fins` and Towers' `warn_roof_fins_left_out` are retired with the fin holes and the curb; the table edit goes in wave 0.
 - **`towers.clear-stadium-envelope`** (blocking, the Towers side's assertion that no tower element enters the roof's outer skin, the drum wall or the rig clearance): pending b3's word on which Python check was missing; the table row and its clearance values (drum wall, rig clearance) are set in the Towers brief.
 - **Per-tower seam switch:** the `Kit.SeoulTowers`/`SeoulTowerKit` field name and each tower's joint finish are named in P15's brief (all three on).
 - **Fin queries:** `KitFins` in `seoul-towerkit` has no Roof reader once the holes are gone; Towers' brief decides whether Towers still needs it.
