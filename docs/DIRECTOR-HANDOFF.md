@@ -16,6 +16,11 @@ Play, Below heads fact, Site Stage B, its share of the turn). Everyone else fini
 (fix round 4 then idle; the recapture after the reset), g4 (E6 Play then idle), b4 (gencheck then idle), b7's Opus merge
 implementer a5936568a4c5f3231 (old Fable b7 idle at 03bf66ce0; its hand-back to the director, held for the new Opus b7).
 
+**GUST first** (the user, 2026-11-12: "Focus on the gust tower first since it carries MOONLIGHT"): after item 30's turn
+(which already carries GUST's fixes), GUST's work goes first: MOONLIGHT's move into GUST (brief 66, with the Sky Garden
+brief it depends on), gust-lobby's ground hall (with the house's elevator hall and spawn), and b7's GUST detail; the
+NEEDLE and SKY GATE fit-outs follow.
+
 **Builders after the user's model rule** (builder.md: Opus orchestrates and builds, Fable design subagents for fine
 detail): the Fable builders hand over at their design step's end; new Opus builders of the same names start from their
 area files after the reset: b7 (03bf66ce0), needle-sky (89a8aa097), skygate-sky (7bd31aac6), and gust-lobby,
