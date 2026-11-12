@@ -1,11 +1,13 @@
 -- Offline tests for table detail near the player (brief 22 items 22 and 25): TableDetail's near and far decision
 -- (near, scan; a table judged as one and one judged per entry) and its recipe and flair registries, and TableItems'
--- pure part (nearestFloor). Run from the repo root:
---     luau studio/services/ReplicatedStorage/DalbitFood/tests/tabledetail.luau
+-- pure part (nearestFloor; planPoint, planBearing, planDirection and planOf in a building frame). Run from the repo root
+-- (luau_bundle, since TableItems requires DalbitShared.BuildingFrame, a symlink plain luau does not resolve):
+--     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitFood/tests/tabledetail.luau
 -- The values are the tests' own (not Kit's), so the expectations don't move when Kit is tuned; they are worked out by
 -- hand. Exits with an error when a test fails.
 local TableDetail = require("../TableDetail")
 local TableItems = require("../TableItems")
+local BuildingFrame = require("../../DalbitShared/BuildingFrame")
 
 local passed, failed = 0, {}
 
@@ -209,6 +211,86 @@ test("nearestFloor: the floor nearest the height over the datum; a tie the same 
 	eq(TableItems.nearestFloor(floors, 100, 123), "151", "over a raised datum")
 	eq(TableItems.nearestFloor(floors, 0, 10), "150", "halfway: the first by name")
 	eq(TableItems.nearestFloor({}, 0, 10), nil)
+end)
+
+-- a turned, raised frame (the test's own numbers) and the identity frame (today's place)
+local TURNED = { plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 }
+local IDENTITY = { plateX = 0, plateY = 0, siteX = 0, siteY = 0, yaw = 0, y0 = 0 }
+-- a round trip through sin and cos at site coordinates near 1,500 studs keeps about 1e-12 of a stud
+local TOL = 1e-9
+
+local function close(actual: number, expected: number, what: string)
+	if math.abs(actual - expected) > TOL then
+		error(string.format("%s: expected %.12f, got %.12f", what, expected, actual), 2)
+	end
+end
+
+-- degrees equal up to whole turns
+local function sameBearing(actual: number, expected: number, what: string)
+	local d = (actual - expected) % 360
+	if math.min(d, 360 - d) > TOL then
+		error(string.format("%s: expected %.12f, got %.12f", what, expected, actual), 2)
+	end
+end
+
+-- the same number, the sign of a zero included
+local function same(actual: number, expected: number, what: string)
+	if actual ~= expected or 1 / actual ~= 1 / expected then
+		error(string.format("%s: expected %s, got %s", what, tostring(expected), tostring(actual)), 2)
+	end
+end
+
+test("planPoint, planDirection: a turned, raised frame's world point and direction back to the plate", function()
+	for _, p in { { 61.5, 120.25, 20 }, { 0, 0, 0 }, { -14, 233.75, -3.5 } } do
+		local wx, wy, wz = BuildingFrame.plateToWorld(TURNED, p[1], p[2], p[3])
+		assert(math.abs(wx - p[1]) > 1 and math.abs(-wz - p[2]) > 1, "the frame moves the point")
+		local x, y, z = TableItems.planPoint(v(wx, wy, wz), TURNED)
+		close(x, p[1], "x")
+		close(y, p[2], "y")
+		close(z, p[3], "z")
+	end
+	local dx, dy, dz = BuildingFrame.plateVectorToWorld(TURNED, 0.6, -0.8, 0.25)
+	assert(math.abs(dx - 0.6) > 0.1, "the frame turns the direction")
+	local x, y = TableItems.planDirection(v(dx, dy, dz), TURNED)
+	close(x, 0.6, "a direction's x")
+	close(y, -0.8, "a direction's y")
+end)
+
+test("planBearing, planOf: a turned frame's world facing back to the plate bearing", function()
+	for _, b in { 0, 45, 90, 179, -120, 180 } do
+		local r = math.rad(b)
+		local wx, wy, wz = BuildingFrame.plateVectorToWorld(TURNED, math.cos(r), math.sin(r), 0)
+		sameBearing(TableItems.planBearing(v(wx, wy, wz), TURNED), b, "bearing " .. b)
+	end
+	local px, py, pz = BuildingFrame.plateToWorld(TURNED, 75.5, 140, 0.9)
+	local xx, xy, xz = BuildingFrame.plateVectorToWorld(TURNED, 0, 1, 0)
+	local x, y, z, yaw = TableItems.planOf({ Position = v(px, py, pz), XVector = v(xx, xy, xz) }, TURNED)
+	close(x, 75.5, "the pivot's x")
+	close(y, 140, "the pivot's y")
+	close(z, 0.9, "the pivot's z")
+	sameBearing(yaw, 90, "the pivot's yaw")
+end)
+
+test("at the identity frame: plan (X, -Z, Y) and the world bearing, bit for bit", function()
+	local x, y, z = TableItems.planPoint(v(12.345, 20.5, -67.25), IDENTITY)
+	same(x, 12.345, "x")
+	same(y, 67.25, "y")
+	same(z, 20.5, "z")
+	local dx, dy = TableItems.planDirection(v(-0.28, 0, 0.96), IDENTITY)
+	same(dx, -0.28, "a direction's x")
+	same(dy, -0.96, "a direction's y")
+	-- along each axis, with either zero: the bearing is math.atan2(-Z, X)'s, so a facing along world -X keeps its sign
+	local axes =
+		{ v(1, 0, 0), v(1, 0, -0), v(-1, 0, 0), v(-1, 0, -0), v(0, 0, 1), v(-0, 0, 1), v(0, 0, -1), v(-0, 0, -1) }
+	for _, d in axes do
+		local what = string.format("bearing of (%s, %s)", tostring(d.X), tostring(d.Z))
+		same(TableItems.planBearing(d, IDENTITY), math.deg(math.atan2(-d.Z, d.X)), what)
+	end
+	local px, py, pz, yaw = TableItems.planOf({ Position = v(3, 4, -5), XVector = v(0, 0, -1) }, IDENTITY)
+	same(px, 3, "the pivot's x")
+	same(py, 5, "the pivot's y")
+	same(pz, 4, "the pivot's z")
+	same(yaw, 90, "the pivot's yaw")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))

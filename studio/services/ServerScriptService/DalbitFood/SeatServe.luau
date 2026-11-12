@@ -242,11 +242,12 @@ function SeatServe.lay(key: string, seat: Seat, pieces: { any }): ({ Instance },
 	local folder = root:FindFirstChild(key) or TableItems.table(root, key, nil)
 	local cast = topCaster(seat)
 	local cf = seat.CFrame
-	local sx, sy, sz = cf.Position.X, -cf.Position.Z, cf.Position.Y - Kit.Y0
+	local sx, sy, sz = TableItems.planPoint(cf.Position, Kit.Building)
 	local floor = cast(sx, sy, sz, sz - CFG.Reach) or (sz - seat.Size.Y / 2)
 	local look = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
 	look = if look.Magnitude > 0 then look.Unit else Vector3.zAxis
-	local s = { x = sx, y = sy, floor = floor, lx = look.X, ly = -look.Z }
+	local lx, ly = TableItems.planDirection(look, Kit.Building)
+	local s = { x = sx, y = sy, floor = floor, lx = lx, ly = ly }
 	-- a cast's height where the seat sees it, else nil
 	local sight = { AgentHeight = Kit.Npc.AgentHeight, FloorExclude = bodies() }
 	local function seen(c, fromZ: number, toZ: number): (number, number) -> number?
@@ -286,8 +287,15 @@ function SeatServe.lay(key: string, seat: Seat, pieces: { any }): ({ Instance },
 		local ax, ay, az = TableItems.planOf(acf)
 		local taken = takenNear(ax, ay)
 		table.insert(taken, { x = ax, y = ay, r = Kit.Food.Models.Tablet.W / 2 })
-		local tspots = FoodRules.seatSpots({ x = ax, y = ay, floor = az - CFG.Min, lx = acf.LookVector.X,
-			ly = -acf.LookVector.Z }, radii(rest), seen(topCaster(seat), az + CFG.Clear, az - CFG.Min), taken, CFG, az)
+		local alx, aly = TableItems.planDirection(acf.LookVector, Kit.Building)
+		local tspots = FoodRules.seatSpots(
+			{ x = ax, y = ay, floor = az - CFG.Min, lx = alx, ly = aly },
+			radii(rest),
+			seen(topCaster(seat), az + CFG.Clear, az - CFG.Min),
+			taken,
+			CFG,
+			az
+		)
 		for i, piece in rest do
 			local at = tspots[i]
 			if at then

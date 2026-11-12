@@ -11,8 +11,9 @@
 --       perfectEvent (fires player for a perfectly grilled piece)
 --   World.rng                    the runtime's Random
 --   World.now()                  grill time, workspace:GetServerTimeNow() (the clients decode by it)
---   World.planOf(v)              plan (x, y, z) of a world point (Kit.world's axes)
---   World.bearing(v)             the plan bearing (degrees) of a world direction
+--   World.planOf(v)              plan (x, y, z) of a world point on the Building (TableItems.planPoint in Kit.Building)
+--   World.bearing(v)             the plan bearing (degrees) of a world direction on the Building (TableItems.planBearing
+--                                in Kit.Building)
 --   World.tableFolder(key), grillFolder(key)   a table's folder under Tables, Grills: made with its Centre (the
 --                                cooking plane's) and Floor (TableItems.table); a tablet place's (no plane) with neither,
 --                                so each client judges its entries one by one (TableDetail)
@@ -23,7 +24,7 @@
 --   World.menuItems, menuItem(itemKey)   MenuServer.items, and the item of a key or nil
 --   World.clearRoots()           empties Grills, Tables and Tablets (a new Building)
 -- Values: Kit.Food.Eat (WorkspaceFolder, GrillsFolder, TablesFolder, RemoteGrill, ServerFolder), Kit.Food.Table
--- (TabletsFolder, SettingsFolder, MealEvent, GiftEvent), Kit.Food.Menu.RemotesName, Kit.Y0.
+-- (TabletsFolder, SettingsFolder, MealEvent, GiftEvent), Kit.Food.Menu.RemotesName, Kit.Building.
 local FoodNames = require("./FoodNames")
 
 local RIG = FoodNames.RIG
@@ -146,10 +147,10 @@ function FoodWorld.new(m: any): World
 			return workspace:GetServerTimeNow()
 		end,
 		planOf = function(v: any): (number, number, number)
-			return v.X, -v.Z, v.Y - Kit.Y0
+			return TableItems.planPoint(v, Kit.Building)
 		end,
 		bearing = function(v: any): number
-			return math.deg(math.atan2(-v.Z, v.X))
+			return TableItems.planBearing(v, Kit.Building)
 		end,
 		tableFolder = function(key: string): Inst
 			return keyFolder(tablesRoot, key)
