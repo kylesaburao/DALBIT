@@ -27,7 +27,8 @@
 #   4. git push origin <branch>:main, a fast-forward or nothing (never forced); --dry-run stops before it. If main moved
 #      during step 3, it rebases and retries (PUSH_RETRIES): at once when the new commits change only docs/ .md files,
 #      after rerunning step 3's suites (not the gate) when they change other files but none of this branch's; a shared
-#      file stops it;
+#      file stops it. Once origin's main is the pushed sha, it deletes this worktree's own cargo target (OWN_TARGET,
+#      tools/rs/README.md "mtargets"); a dry run or a failed landing keeps it;
 #   5. a five-line summary: suites (and the Rust check), gate, main's sha, what the director must do; after a push of
 #      a range that deletes and adds in one folder, then the disk side of the Source-size check (msizes, run here at
 #      the landed sha, its TSV in the logs dir), which prints its TSV and the compare command for the place side.
@@ -68,6 +69,7 @@ PLACES=tools/director/places.sh
 RUST_TOOLS=tools/rs/
 RUST_CHECK=tools/rs/check.sh
 RUST_LOG=rust_check.log
+OWN_TARGET=tools/rs/target  # this worktree's cargo target, deleted after a push (a real folder, never a link)
 DELETE_ADD_REASON="deletes and adds in "  # director_reasons' reason that calls for the Source-size check
 SIZES=msizes                              # the Source-size check, on PATH (tools/rs/README.md "msizes")
 SIZES_TSV=sizes.tsv                       # its disk TSV in the logs dir
@@ -400,6 +402,7 @@ land() {
     done
     local remote=$(git ls-remote origin refs/heads/main | cut -f1)
     [[ $remote == $sha ]] || { stop 4 "pushed, but origin main is $remote, not $sha"; return 1 }
+    [[ -d $top/$OWN_TARGET && ! -L $top/$OWN_TARGET ]] && rm -rf -- $top/$OWN_TARGET
     head_line="LANDED $branch on main"
     main_line="main: $sha"
   fi
