@@ -3,8 +3,14 @@
 -- Roblox API: the config is passed in (ReplicatedStorage.DalbitGoals.GoalsConfig). ModuleScript at
 -- ReplicatedStorage.DalbitPlayer.GoalsRowText.
 --   GoalsRowText.count(words, row) -> string    "4 / 8": the count
---   GoalsRowText.points(words, row) -> string   "+20 MOON": the MOON the goal pays
---   GoalsRowText.bonus(words, section) -> string?   "ALL THREE +20 MOON" for a section with an all-done bonus, nil otherwise
+--   GoalsRowText.points(words, row) -> string   the MOON the goal pays, a MOON amount (AmountRules.amount: +[coin] 20,
+--     or Words.Moon's "+20 MOON")
+--   GoalsRowText.bonus(words, section) -> string?   "ALL THREE" and the bonus as a MOON amount for a section with an
+--     all-done bonus, nil otherwise
+local AmountRules = require("./AmountRules")
+
+local PLUS = AmountRules.Sign.Plus -- a reward's sign before its coin (Words.Moon writes it before the figure)
+
 export type Words = {
 	Count: string,
 	Moon: string,
@@ -18,7 +24,7 @@ function GoalsRowText.count(words: Words, row: { have: number, need: number }): 
 end
 
 function GoalsRowText.points(words: Words, row: { points: number }): string
-	return string.format(words.Moon, row.points)
+	return AmountRules.amount(tostring(row.points), string.format(words.Moon, row.points), PLUS)
 end
 
 function GoalsRowText.bonus(words: Words, section: { id: string, bonus: number? }): string?
@@ -26,7 +32,8 @@ function GoalsRowText.bonus(words: Words, section: { id: string, bonus: number? 
 	if section.bonus == nil or name == nil then
 		return nil
 	end
-	return name .. " " .. string.format(words.Moon, section.bonus)
+	local bonus = section.bonus :: number
+	return name .. " " .. AmountRules.amount(tostring(bonus), string.format(words.Moon, bonus), PLUS)
 end
 
 return table.freeze(GoalsRowText)

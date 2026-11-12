@@ -14,7 +14,8 @@
 --                                  frame starts hidden
 --   ui.chipState(chip, ring, state)  a HudNames state (Lit, Rest, Unavailable) as the chip's look; ui.role(state) the text
 --                                  role its words take
---   ui.pairChip(parent, w, left, right, role) -> (chip, ring)   a chip w wide with a word at each end
+--   ui.pairChip(parent, w, left, right, role) -> (chip, ring)   a chip w wide with a word at each end (either may
+--                                  hold a MOON amount, drawn by Amount)
 --   ui.grid(parent, cellW, cols) -> Frame   a grid of chips cellW wide, cols across, RowGap apart, as tall as its rows
 --   ui.widest(words) -> number     the chip width for the widest of the words at the chip text size (yields: HudText.width)
 --   ui.scale() -> number           the HUD scale now; ui.rescaled fires on each change
@@ -25,6 +26,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local PlaceNames = require("../DalbitShared/PlaceNames")
 local Scope = require("../DalbitShared/Scope")
+local Amount = require("./Amount")
 local HudLook = require("./HudLook")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
@@ -102,12 +104,14 @@ function WorkUi.new(T: WorkView.Values, scope: Scope.Scope): Ui
 		local inset = Instance.new("UIPadding")
 		inset.PaddingLeft, inset.PaddingRight = UDim.new(0, T.ChipPaddingX), UDim.new(0, T.ChipPaddingX)
 		inset.Parent = b
-		local a = HudText.new("TextLabel", b, { text = left, role = role })
+		local a = HudText.new("TextLabel", b, { role = role })
 		a.Size = UDim2.fromScale(1, 1)
 		a.TextXAlignment = Enum.TextXAlignment.Left
-		local z = HudText.new("TextLabel", b, { text = right, role = role })
+		Amount.into(a, left, { size = HudNames.TextSizeName.Chip, role = role :: HudNames.TextRole }) -- NEED's shortfall
+		local z = HudText.new("TextLabel", b, { role = role })
 		z.Size = UDim2.fromScale(1, 1)
 		z.TextXAlignment = Enum.TextXAlignment.Right
+		Amount.into(z, right, { size = HudNames.TextSizeName.Chip, role = role :: HudNames.TextRole }) -- a price
 		b.Parent = parent
 		return b, ring
 	end

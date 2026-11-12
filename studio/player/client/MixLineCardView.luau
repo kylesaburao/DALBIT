@@ -12,6 +12,8 @@
 --   MixLineCardView.buttonRole(part) -> HudNames.ButtonRole   a MixLineView.Part's PartRole as the button role HudChips draws
 --                                                 (Primary, Danger, else Secondary), for every button of the line's cards
 --   MixLineCardView.shape(card) -> string        what a rebuild keys on: the card's lines and its action's verb and role
+--   MixLineCardView.detail(card) -> string?      the headline's detail: its grades, or JOBS and the jobs' pay; each pay,
+--                                                 a line's or the detail's, a MOON amount (MixNames' MoonPay words)
 --   MixLineCardView.new(parent, card, order, room, send) -> Built   the card in `parent` at LayoutOrder `order`, no wider
 --                                                 than `room` reference px; send(verb) when the action is pressed
 --   MixLineCardView.retext(built, card)           the action's words again
@@ -20,6 +22,9 @@
 -- Types: Built. ModuleScript at ReplicatedStorage.DalbitPlayer.MixLineCardView. Mirror of
 -- studio/player/client/MixLineCardView.luau in the project folder.
 local MixLineView = require("../DalbitMix/MixLineView")
+local MixNames = require("../DalbitMix/MixNames")
+local Amount = require("./Amount")
+local AmountRules = require("./AmountRules")
 local HudChips = require("./HudChips")
 local HudLayout = require("./HudLayout")
 local HudLines = require("./HudLines")
@@ -35,6 +40,7 @@ local NAME =
 local SHAPE_SEPARATOR = ","
 local N = HudLook.Name
 local PartRole = MixLineView.PartRole
+local Words = MixNames.Words
 local CLEAR = 1 -- a frame that only holds others
 local RIGHT = 1 -- a value's AnchorPoint X and its share of its line
 
@@ -42,7 +48,8 @@ local MixLineCardView = {}
 
 function MixLineCardView.shape(card: MixLineView.Card): string
 	local action = card.action
-	local keys: { string } = { NAME.Card, tostring(#card.lines), if card.detail ~= nil then NAME.Detail else "" }
+	local keys: { string } =
+		{ NAME.Card, tostring(#card.lines), if MixLineCardView.detail(card) ~= nil then NAME.Detail else "" }
 	if action ~= nil then
 		table.insert(
 			keys,
@@ -75,14 +82,31 @@ local function holder(parent: Instance, name: string, x: number, y: number, w: n
 	return f
 end
 
+-- words on a label (a MOON amount in them drawn by Amount)
 local function label(parent: Instance, words: string, size: string, role: string): TextLabel
-	local l = HudText.new("TextLabel", parent, { text = words, size = size, role = role }) :: TextLabel
+	local l = HudText.new("TextLabel", parent, { size = size, role = role }) :: TextLabel
 	l.AutomaticSize = Enum.AutomaticSize.X
+	Amount.into(l, words, { size = size :: HudNames.TextSizeName, role = role :: HudNames.TextRole })
 	return l
 end
 
-local function estimate(l: TextLabel): number
-	return HudLayout.estimateWidth(l.Text, l.TextSize, HudLook.number(N.TextAdvanceEstimate))
+-- words' estimated width at a label's text size (an amount's words, never narrower than its coin and figure)
+local function estimate(words: string, l: TextLabel): number
+	return HudLayout.estimateWidth(AmountRules.plain(words), l.TextSize, HudLook.number(N.TextAdvanceEstimate))
+end
+
+-- a pay as a MOON amount: +, the coin and the MOON, or MixNames' MoonPay words
+local function pay(moon: number): string
+	return AmountRules.amount(tostring(moon), string.format(Words.MoonPay, moon), AmountRules.Sign.Plus)
+end
+
+-- the headline's dim detail: the turn's grades, or JOBS with its pay; nil for none
+function MixLineCardView.detail(card: MixLineView.Card): string?
+	if card.detail ~= nil then
+		return card.detail
+	end
+	local jobs = card.jobs
+	return if jobs ~= nil then string.format(Words.LabelValue, Words.Jobs, pay(jobs)) else nil
 end
 
 function MixLineCardView.buttonRole(part: MixLineView.Part): HudNames.ButtonRole
@@ -96,7 +120,7 @@ function MixLineCardView.buttonRole(part: MixLineView.Part): HudNames.ButtonRole
 end
 
 -- the headline: the word, and its detail beside it or (split) on the line under it; returns the labels
-local function head(frame: Frame, card: MixLineView.Card): (TextLabel, TextLabel?)
+local function head(frame: Frame, card: MixLineView.Card, words: string?): (TextLabel, TextLabel?)
 	local row = holder(frame, NAME.Head, 0, 0, 0, 0)
 	local list = Instance.new("UIListLayout")
 	list.FillDirection = Enum.FillDirection.Horizontal
@@ -109,8 +133,8 @@ local function head(frame: Frame, card: MixLineView.Card): (TextLabel, TextLabel
 	word.LayoutOrder = 1
 	word.Size = UDim2.fromOffset(0, word.TextSize)
 	local detail: TextLabel? = nil
-	if card.detail ~= nil then
-		local d = label(row, card.detail, HudText.Size.Label, HudText.Role.Secondary)
+	if words ~= nil then
+		local d = label(row, words, HudText.Size.Label, HudText.Role.Secondary)
 		d.Name = NAME.Detail
 		d.LayoutOrder = 2
 		d.Size = UDim2.fromOffset(0, HudLook.number(N.LabelHeight))
@@ -124,11 +148,12 @@ local function payLine(frame: Frame, line: MixLineView.PayLine, h: number): (Fra
 	local row = holder(frame, NAME.Pay, 0, 0, 0, h)
 	local name = label(row, line.label, HudText.Size.Label, HudText.Role.Primary)
 	name.Size = UDim2.fromOffset(0, h)
-	local value = label(row, line.value, HudText.Size.Label, HudText.Role.Primary)
+	local words = pay(line.moon)
+	local value = label(row, words, HudText.Size.Label, HudText.Role.Primary)
 	value.Size = UDim2.fromOffset(0, h)
 	value.AnchorPoint = Vector2.new(RIGHT, 0)
 	value.Position = UDim2.fromScale(RIGHT, 0)
-	return row, estimate(name) + HudLook.number(N.SectionGap) + estimate(value)
+	return row, estimate(line.label, name) + HudLook.number(N.SectionGap) + estimate(words, value)
 end
 
 -- the action (placed later) as a full-width button in a holder of its own: the Footer kind takes its parent's width
@@ -164,11 +189,12 @@ function MixLineCardView.new(
 	HudText.plate(frame, HudText.PlateRole.Panel)
 	HudLook.corner(frame, HudLook.number(N.CornerRadius))
 	local C = spacing()
-	local word, detail = head(frame, card)
+	local detailWords = MixLineCardView.detail(card)
+	local word, detail = head(frame, card, detailWords)
 	C.WordHeight = word.TextSize
-	local headWidths = { estimate(word) }
-	if detail ~= nil then
-		table.insert(headWidths, estimate(detail))
+	local headWidths = { estimate(card.word, word) }
+	if detail ~= nil and detailWords ~= nil then
+		table.insert(headWidths, estimate(detailWords, detail))
 	end
 	local rows: { Frame }, pays: { number } = {}, {}
 	for i, line in card.lines do
@@ -179,7 +205,10 @@ function MixLineCardView.new(
 	if part ~= nil then
 		slot, chip = action(frame, part, send)
 		local c = chip :: HudChips.Chip
-		size = { w = estimate(c.label) + 2 * HudLook.number(N.ChipPaddingX), h = HudLook.role(c.role).height }
+		size = {
+			w = estimate(c.label.Text, c.label) + 2 * HudLook.number(N.ChipPaddingX),
+			h = HudLook.role(c.role).height,
+		}
 	end
 	local box = LeftStackRules.card(C, headWidths, pays, size, room)
 	local inner = box.w - 2 * C.PadX

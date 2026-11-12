@@ -3,7 +3,7 @@
 //! A process script ([`crate::consts::PROCESS_SCRIPTS`] and [`crate::consts::PROCESS_CRATES`]) is how suites are held,
 //! run and landed, not what they check, so a change to one runs:
 //! - its own tests: the suites whose own test file (a root of the suite's command) reads it directly, at the closure
-//!   tier; suites that reach it through a module they load (the Seoul suites through seoul_plan.py's hold guard) are
+//!   tier; suites that reach it through a module they load (a generator's hold guard) are
 //!   not listed for it. A Rust process tool's own tests are RUST_CHECK's, named by its reminder;
 //! - the smoke run: a real run of a few fast suites through run_suites, one per [`SMOKE_KINDS`] runner kind, each the
 //!   suite of that kind with the fewest files in its closure (ties by name), at the smoke tier. The rule is static, from

@@ -61,6 +61,8 @@ local ProfileResult = require("../DalbitProfile/ProfileResult")
 local SayOnce = require("../DalbitShared/SayOnce")
 local Scope = require("../DalbitShared/Scope")
 
+local Amount = require("./Amount")
+local AmountRules = require("./AmountRules")
 local HudChips = require("./HudChips")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
@@ -100,6 +102,8 @@ local CHIP, STATE = HudNames.ChipKind, HudNames.State
 local VIEW = MoonPreviewRules.View
 local CLEAR = 1
 local RIGHT = Enum.TextXAlignment.Right
+-- a pane button's words: HudChips' label at the chip text size (its role follows the chip's state)
+local CHIP_WORDS: Amount.TextLook = { size = HudNames.TextSizeName.Chip, role = HudNames.TextRole.Primary }
 -- the instances the pane names
 local GUI = table.freeze({ Pane = "Pane", Preview = "Preview", Body = "Body" })
 
@@ -292,7 +296,7 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 	-- a pane button as a chip in `holder` (its LayoutOrder `i`), kept for the focus target
 	local function buttonChip(holder: Frame, b: MoonPaneRules.Button, i: number): GuiObject
 		local chip = HudChips.chip(holder, {
-			text = b.words,
+			text = AmountRules.plain(b.words),
 			kind = CHIP.RowAction,
 			role = b.role,
 			state = if b.lit then STATE.Lit else STATE.Rest,
@@ -301,6 +305,7 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 				press(b.act, b.target)
 			end,
 		})
+		Amount.into(chip.label, b.words, CHIP_WORDS) -- CONFIRM's price, a MOON amount
 		chip.root.LayoutOrder = i
 		buttons[b.act .. tostring(b.target)] = chip.root
 		return chip.root

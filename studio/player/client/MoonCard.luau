@@ -25,6 +25,7 @@
 -- folder.
 local Kit = require("../DalbitShared/Kit")
 
+local Amount = require("./Amount")
 local HudChips = require("./HudChips")
 local HudIcons = require("./HudIcons")
 local HudLook = require("./HudLook")
@@ -84,10 +85,11 @@ end
 -- words on a tier, one line, in `parent`
 local function words(parent: GuiObject, tier: MoonType.Tier, text: string, side: Enum.TextXAlignment, keep: string?)
 	local t = MoonType.look(tier)
-	local made: HudText.Options = { text = text, size = t.size, role = t.role, keep = keep }
+	local made: HudText.Options = { size = t.size, role = t.role, keep = keep }
 	local label: TextLabel = HudText.new("TextLabel", nil, made)
 	label.TextWrapped = false
 	label.TextXAlignment = side
+	Amount.into(label, text, t) -- a price or a mark may be a MOON amount
 	label.Parent = parent
 	return label
 end

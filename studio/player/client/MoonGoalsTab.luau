@@ -18,6 +18,7 @@ local Players = game:GetService("Players")
 local SocialService = game:GetService("SocialService")
 
 local GoalsConfig = require("../DalbitGoals/GoalsConfig")
+local AmountRules = require("./AmountRules")
 local GoalsInvite = require("./GoalsInvite")
 local GoalsNames = require("../DalbitGoals/GoalsNames")
 local GoalsRowText = require("./GoalsRowText")
@@ -57,11 +58,12 @@ end
 -- what a group draws: its sections, and BRING A FRIEND last in the first group
 type GroupPlan = { sections: { GoalsStore.Section }, invite: boolean }
 
--- a text's width at the Label size the grid's words take (HudLayout's estimate)
+-- a text's width at the Label size the grid's words take (HudLayout's estimate; a reward's MOON amount by its words,
+-- never narrower than its coin and figure)
 local function measurer(draw: Draw): (text: string) -> number
 	local D = draw.D
 	return function(text: string): number
-		return HudLayout.estimateWidth(text, D.LabelTextSize, D.TextAdvanceEstimate)
+		return HudLayout.estimateWidth(AmountRules.plain(text), D.LabelTextSize, D.TextAdvanceEstimate)
 	end
 end
 

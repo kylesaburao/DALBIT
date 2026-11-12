@@ -10,7 +10,8 @@
 --   ProfileState.view() -> MoonRules.View?    the latest State, decoded; nil until one arrives
 --   ProfileState.owns(id, sold) -> boolean    MoonRules.usable on it: owned, or sold to STAFF
 --   ProfileState.playable(slice) -> boolean   MoonRules.playable on it: a free slice, or a usable shop one
---   ProfileState.price(n) -> string           a price's words as the SHOP's chips show it ("MOON 300", MoonRules.price)
+--   ProfileState.price(n) -> string           a price as the SHOP's chips show it: a MOON amount (MoonRules.price;
+--                                             Amount draws it)
 --   ProfileState.canBuy() -> boolean          the player's policy lets them buy with Robux (State's canBuy); true until a
 --                                             State says otherwise, as the store's unknown policy buys
 --   ProfileState.changed                      a signal fired after each State
