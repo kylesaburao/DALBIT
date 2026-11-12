@@ -101,13 +101,13 @@ fn inputs() -> (Rules, EntryFrame) {
     let archive = Archive::load(&repo).unwrap();
     let drum = frames.studs(archive.number(STADIUM_RADIUS).unwrap());
     let reach = half + walk;
-    let bv = [y - reach, y + reach];
+    let edges = [y - reach, y + reach];
     let f = EntryFrame {
         x0: end_x + rules.joint / 2.0,
-        y: bv,
+        y: edges,
         c: Vec2::new(frames.root.x, frames.root.y),
         rin: drum + rules.joint,
-        walk_w: (bv[1] - bv[0]) / 2.0 - half,
+        walk_w: (edges[1] - edges[0]) / 2.0 - half,
     };
     (rules, f)
 }
