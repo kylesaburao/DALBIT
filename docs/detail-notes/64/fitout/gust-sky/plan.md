@@ -109,7 +109,7 @@ doorway the lining's bay is a door bay: b6's portal stands in the warm panel, an
 through the lining's 4 of depth are mine, in place of that bay's slat screen and within its 56 parts. The 20 niche bays are also counted at the full 56 although
 a niche replaces part of the bay's screen, so the lining's figure is high by up to about 800. Each private-room and
 restroom doorway has its frame and a screen leaf built parked open; they don't move, because the house's `DoorSwing`
-works on `Dalbit.Building` only (open item 5). Rails: the
+works on `Dalbit.Building` only (open item 4). Rails: the
 brass foot rails of the bar, ledges and counters; the ring's guard is b6's. Screens: the lining's slat screens, the
 tea house's byeongpung and slat screens, the rooms' kumiko fronts.
 
@@ -310,7 +310,7 @@ one fingerprinted element per zone; local checks as assertions; only a visible f
 1. D0 to D4 above; within D1, the updraft edges' owner.
 2. The shared furniture kit and its owner.
 3. A sound zone or ambience for the floor (no owner).
-5. Working door leaves for the private rooms and restrooms: built parked open; moving ones need `DoorSwing` to serve
+4. Working door leaves for the private rooms and restrooms: built parked open; moving ones need `DoorSwing` to serve
    `DalbitSeoul`, which has no owner in this plan. Proposed: leave them parked open.
-6. From b6, pending: the lobby mouth's side, the shell's size and its top (b6's seam message says floor to the storey's
+5. From b6, pending: the lobby mouth's side, the shell's size and its top (b6's seam message says floor to the storey's
    ceiling; nothing of mine closes a gap over it) (the court's ring, desk and planters move with them); whether the ring's edge guard runs the whole perimeter.
