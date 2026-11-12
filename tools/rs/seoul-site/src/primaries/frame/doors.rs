@@ -7,10 +7,11 @@
 
 use geom::Vec2;
 use poly::convex::overlap;
+use poly::locate::in_poly;
 
 use crate::consts::base::{D_DOOR, D_FRAME, D_WALL};
-use crate::facts::{Face, PlanRect};
-use crate::primaries::view::{Owner, OwnerKind, rect_poly};
+use crate::facts::{Face, Head, HeadFit, PlanRect};
+use crate::primaries::view::{Owner, OwnerKind, closed, poly_center, rect_poly};
 
 /// `FACE_DEFAULT` (`seoul_landscape_base.py:431`): a head's door face when Below gives none.
 pub const FACE_DEFAULT: Face = Face::W;
@@ -213,4 +214,50 @@ pub fn door_face(
         }
     }
     (None, blocker)
+}
+
+/// A head's eaves and door against the owners (`Site.fit_head`, `seoul_landscape_base.py:327`): the roof overhangs a
+/// walled side no owner closes ([`crate::primaries::view::closed`] on `solids`, the footprints' parts and the columns)
+/// and whose [`eave_strip`] meets none of `owners` but those over the opening; the door stands on Below's `span` on
+/// `given` when [`span_blocker`] finds nothing, else centred by [`door_face`] toward the yard's middle `toward`, its face
+/// `None` (a recorded give-up) when no walled face clears the owners.
+#[must_use]
+pub fn fit_head(
+    head: &Head,
+    given: Face,
+    span: Option<[f64; 2]>,
+    owners: &[Owner],
+    solids: &[Vec<Vec2>],
+    toward: Vec2,
+    joint: f64,
+) -> HeadFit {
+    let over = rect_poly(&head.opening);
+    let keep_off: Vec<Owner> = owners
+        .iter()
+        .filter(|o| !in_poly(poly_center(&o.poly), &over))
+        .cloned()
+        .collect();
+    let eaves = head
+        .walls
+        .iter()
+        .copied()
+        .filter(|&k| !closed(&head.rect, k, solids, joint))
+        .filter(|&k| {
+            eave_strip(&head.rect, &head.opening, k)
+                .is_some_and(|s| !keep_off.iter().any(|o| overlap(&rect_poly(&s), &o.poly, 0.0)))
+        })
+        .collect();
+    let fit = |door, span| HeadFit {
+        key: head.key.clone(),
+        eaves: Vec::clone(&eaves),
+        door,
+        span,
+    };
+    if let Some(s) = span
+        && span_blocker(&head.rect, &head.opening, &head.walls, given, s, &keep_off, joint).is_none()
+    {
+        return fit(Some(given), Some(s));
+    }
+    let (face, _) = door_face(&head.rect, &head.opening, &head.walls, given, &keep_off, toward, joint);
+    fit(face, None)
 }

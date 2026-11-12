@@ -7,10 +7,8 @@ use geom::Vec2;
 use poly::convex::overlap;
 
 use crate::consts::geom::MIN_PIECE;
-use crate::consts::site::BAMBOO_PRISM;
-use crate::error::SiteError;
-use crate::facts::{District, DistrictBlock, PlanRect};
-use crate::primaries::view::rect_poly;
+use crate::facts::{ArchiveFacts, District, DistrictBlock, PlanRect};
+use crate::primaries::view::{grow_rect, rect_poly};
 
 /// The service road's reach: its half width and a sidewalk (`Site.reach`).
 #[must_use]
@@ -102,19 +100,18 @@ pub fn forecourt(d: &District, block: &DistrictBlock) -> [Option<PlanRect>; 2] {
 }
 
 /// The Bamboo Prism's slot grown by SETBACK (`Site.slot`).
-pub fn slot(d: &District) -> Result<PlanRect, SiteError> {
-    let t = datum::tower(BAMBOO_PRISM).map_err(|e| SiteError::Name(e.to_string()))?;
-    let r = datum::rect(t);
-    Ok([r.x0 - d.setback, r.y0 - d.setback, r.x1 + d.setback, r.y1 + d.setback])
+#[must_use]
+pub fn slot(d: &District, archive: &ArchiveFacts) -> PlanRect {
+    grow_rect(&archive.prism_slot, d.setback)
 }
 
 /// The district boxes before the heads: the boulevard's rects, every leg's rect whole, the slot (`Site.district_boxes`
 /// as `on_site` reads it).
-pub fn district_boxes(d: &District, block: &DistrictBlock) -> Result<Vec<PlanRect>, SiteError> {
+pub fn district_boxes(d: &District, block: &DistrictBlock, archive: &ArchiveFacts) -> Vec<PlanRect> {
     let mut out = boulevard(d, block, d.bounds[2]).to_vec();
     out.extend(roads(&block.service_road.legs, reach(block)));
-    out.push(slot(d)?);
-    Ok(out)
+    out.push(slot(d, archive));
+    out
 }
 
 /// The road's last leg's box `road` as boxes (`dead_end_bands`): `[road]`, or where a head's box comes within `joint`
