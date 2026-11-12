@@ -8,8 +8,8 @@
 #      bookkeeping retire;
 #   2. per-section and per-chunk part budgets warn; the whole-place part cap blocks.
 # The three duplicate pairs the corrections name are one check each, under the first-listed id. Ids are the review's,
-# verbatim. Grouped by the review's kinds, in its order; the whole-place part cap, which the review had no row for,
-# closes the file.
+# verbatim. Grouped by the review's kinds, in its order; the Rust Towers checks (docs/detail-notes/64/rust-facades.md
+# section 9) follow as their own group, and the whole-place part cap, which the review had no row for, closes the file.
 
 # clearance
 roof.spring-edge-plate warning  # Edge-beam end plate and face stay outside the tower outlines. Protects: beam touching or poking into the tower glass
@@ -765,6 +765,15 @@ numerics.tracks_valid blocking  # Each shipped track has the expected venue, key
 numerics.scope blocking  # The package scope is all (the first-song experiment is not publish coverage). Protects: Partial show data shipped
 numerics.module_hashes blocking  # Every generated numerical module is present, unmodified and the directory inventory and mapped byte total match the manifest. Protects: missing or corrupt show data: the runtime loads these generated modules
 numerics.plain_mode retired  # The manifest was generated on plain Luau (only with --plain; otherwise a NOTE). Retired: delivery bookkeeping
+
+# towers
+towers.clear-stadium-envelope blocking  # No Towers row more than COPLANAR_SET into the stadium (the drum to the roof's top skin), RING_CLEAR from rig rings, its clearance from rig envelopes or FIXTURE_CLEAR from fixtures; roof seat rows exempt in the seat band. Protects: a tower piece poking into the stadium's drum, roof or rig (brief 60, the stadium clearance)
+towers.study-map blocking  # Every study piece is mapped and the map report's totals equal stage 1's. Protects: a study piece silently simplified or dropped (item 20, "nothing dropped")
+towers.junction-roofed blocking  # No point of GUST's junction storey (2,000 to 2,092) is open to the sky. Protects: sky or rain showing into the junction storey (item 12, the roofed junction)
+towers.lift-paths blocking  # Every Lifts path names a model the pages build. Protects: a lift bank whose stop has nothing built to ride to (the lift banks)
+towers.coplanar blocking  # No two Towers parts' faces are coplanar and overlapping. Protects: flickering faces where two parts share a plane ("No z-fighting")
+towers.walks blocking  # From each area's start, every target is reached at its walks' widths, in steps of one riser. Protects: a walk too narrow or a step too high to pass (the walk clearance standard)
+towers.guards blocking  # Every walk edge over a drop of 2 risers or more has a guard reaching BALUSTRADE_H. Protects: an unguarded edge a player can walk off (the guard clearance standard)
 
 # the whole place
 core.place_part_cap blocking  # The place's total parts (every Seoul section's built parts with the district, the Building and the Sky Garden) are at most the part cap in docs/ops/rules.md "The part cap", its single source; no code constant holds it (rules.md "The part cap"). Protects: a place over the part budget the user set

@@ -38,13 +38,17 @@ const RULING_WARNING_TO_RETIRED: usize = 1;
 const ROOF_BLOCKING_TO_WARNING: usize = 1;
 const ROOF_ADDED_BLOCKING: usize = 1;
 const ROOF_WARNING_TO_RETIRED: usize = 2;
+/// The Rust Towers checks (`docs/detail-notes/64/rust-facades.md` section 9), added blocking: clear-stadium-envelope,
+/// study-map, junction-roofed, lift-paths, coplanar, walks and guards.
+const TOWERS_ADDED_BLOCKING: usize = 7;
 
 const EXPECTED_BLOCKING: usize = REVIEW_BLOCKING + RETIRE_TO_BLOCKING + WARNING_TO_BLOCKING - BLOCKING_TO_WARNING
     + ADDED_BLOCKING
     + RULING_RETIRE_TO_BLOCKING
     + RULING_WARNING_TO_BLOCKING
     - ROOF_BLOCKING_TO_WARNING
-    + ROOF_ADDED_BLOCKING;
+    + ROOF_ADDED_BLOCKING
+    + TOWERS_ADDED_BLOCKING;
 const EXPECTED_WARNING: usize = REVIEW_WARNING + BLOCKING_TO_WARNING + RETIRE_TO_WARNING
     - WARNING_TO_BLOCKING
     - RULING_WARNING_TO_BLOCKING
