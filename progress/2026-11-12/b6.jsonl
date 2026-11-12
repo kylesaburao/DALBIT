@@ -74,3 +74,6 @@
 {"id":"b6:84","writer":"b6","seq":84,"t":"2026-11-12T02:18:57.745Z","task":"brief64:l8","kind":"step","stage":"implementing","n":1,"total":1}
 {"id":"b6:85","writer":"b6","seq":85,"t":"2026-11-12T02:31:53.431Z","task":"brief64:l3","kind":"done","result":"pass","sha":"584718b36"}
 {"id":"b6:86","writer":"b6","seq":86,"t":"2026-11-12T02:32:01.076Z","task":"brief64:l1","kind":"done","result":"pass","sha":"e6d81bdc5"}
+{"id":"b6:87","writer":"b6","seq":87,"t":"2026-11-12T02:33:00.863Z","task":"brief64:l6","kind":"done","result":"pass","sha":"e1f7aee2c"}
+{"id":"b6:88","writer":"b6","seq":88,"t":"2026-11-12T02:33:23.980Z","task":"brief64:wave2","kind":"start","owner":"b6","title":"Brief 64: stack wave 2 onto b6-64-wave2","expect_s":10800,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":40733}
+{"id":"b6:89","writer":"b6","seq":89,"t":"2026-11-12T02:33:24.003Z","task":"brief64:g3","kind":"start","owner":"b6","title":"Brief 64 G3: ground level (lobby, entrances, colonnade, stops)","expect_s":9000,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":40733}
