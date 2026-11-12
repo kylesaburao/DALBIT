@@ -592,8 +592,10 @@ dependencies = [
  "cache",
  "geom",
  "graph",
+ "keepout",
  "pysource",
  "seoul-core",
+ "serde",
  "serde_json",
 ]
 
