@@ -1,5 +1,10 @@
 //! `site.entry.<part>` (layer 3, package S4): the entry plaza on the arrival axis (`seoul_landscape_entry`): its
-//! paving, the borders over the ring's cut courses, the brass axis line, the wordmark inlay and the totem.
+//! paving with the bollards across the boulevard's end ([`paving`]), the borders over the ring's cut courses, the
+//! brass axis line and the wordmark inlay ([`marks`]), and the totem ([`totem`]).
+
+pub mod marks;
+pub mod paving;
+pub mod totem;
 
 use graph::{BuildInputs, Node, NodeId, SourceId};
 
@@ -14,8 +19,8 @@ pub fn id(key: &str) -> Result<NodeId, SiteError> {
     ids::site(ENTRY, key)
 }
 
-/// The build.
-pub fn build(_inputs: &BuildInputs) -> BuildResult<FillFacts> {
+/// The build of part `key`, reading `reads` (`fills::primaries`).
+pub fn build(_key: &str, _reads: &[NodeId], _inputs: &BuildInputs) -> BuildResult<FillFacts> {
     unported(ENTRY)
 }
 
@@ -28,5 +33,6 @@ pub fn node(
     consts: &[SourceId],
 ) -> Result<Node, SiteError> {
     let inputs = Inputs::new(Layer::Fill).nodes(reads)?.nodes(extra)?.sources(consts);
-    element_node(ctx, ENTRY, key, inputs, build)
+    let (k, r) = (key.to_owned(), reads.to_vec());
+    element_node(ctx, ENTRY, key, inputs, move |i: &BuildInputs| build(&k, &r, i))
 }

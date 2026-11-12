@@ -6,6 +6,7 @@
 use geom::Vec2;
 use geom::pymath::{degrees, py_mod};
 use poly::Rect;
+use seoul_core::facts::tower_key::TowerKey;
 
 use crate::consts::base::{D_SIGN_GAP, D_SIGN_H, D_SIGN_T, D_TOTEM};
 use crate::consts::entry::{HALF_TURN_DEG, TOTEM_LINES, TOTEM_SET_IN_GRIDS, TURN_DEG, TotemLine, WRAP_SHIFT_DEG};
@@ -42,10 +43,10 @@ fn part(cx: f64, cy: f64, hu: f64, hv: f64, z: (f64, f64), finish: &'static str)
     }
 }
 
-/// `site.entry.totem`: the stele, its cap and its lettered plates, both faces; `landmarks` are the towers' points by
-/// their landmark name (`seoul_plan.landmarks`).
+/// `site.entry.totem`: the stele, its cap and its lettered plates, both faces; `landmarks` are the towers' points (their footprints'
+/// centroids, `seoul_plan.tower_landmark`).
 #[must_use]
-pub fn totem(s: &SiteView, rules: &Rules, landmarks: &[(String, Vec2)]) -> Vec<TotemPart> {
+pub fn totem(s: &SiteView, rules: &Rules, landmarks: &[(TowerKey, Vec2)]) -> Vec<TotemPart> {
     let f = EntryFrame::new(s, rules);
     let [w, dpt, h, base, cap] = D_TOTEM;
     let cx = f.x0 + rules.grid * TOTEM_SET_IN_GRIDS + dpt / 2.0 + base;
@@ -60,7 +61,7 @@ pub fn totem(s: &SiteView, rules: &Rules, landmarks: &[(String, Vec2)]) -> Vec<T
     for (side, face, view) in [(-1.0, look::FACE_LEFT, 0.0), (1.0, look::FACE_RIGHT, HALF_TURN_DEG)] {
         let mut z = h - cap - gap;
         let left_first = |line: &TotemLine| {
-            landmarks.iter().find(|(k, _)| k == line.2).map_or(0.0, |(_, p)| {
+            landmarks.iter().find(|(k, _)| Some(*k) == line.2).map_or(0.0, |(_, p)| {
                 -relative(degrees((p.y - cy).atan2(p.x - cx)), view)
             })
         };

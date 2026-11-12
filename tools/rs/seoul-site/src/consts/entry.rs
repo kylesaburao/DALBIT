@@ -2,6 +2,8 @@
 //! ([`LATIN`], [`HANGUL`], [`WORDMARK`]), the totem's lines ([`TOTEM_LINES`]) and the multiples its layout is written
 //! in.
 
+use seoul_core::facts::tower_key::TowerKey;
+
 use crate::consts::{PyNumber, py};
 
 /// The file.
@@ -186,13 +188,14 @@ pub const WORDMARK: [WordmarkRow; 2] = [
     },
 ];
 
-/// One totem line: Korean, English, and the landmark the name stands for (`""`: the venue's own, always first).
-pub type TotemLine = (&'static str, &'static str, &'static str);
+/// One totem line: Korean, English, and the tower the name stands for (none: the venue's own, always first; the
+/// Python names the tower by its landmark, `needle`, `gust`, `skyGate`).
+pub type TotemLine = (&'static str, &'static str, Option<TowerKey>);
 
 /// `TOTEM_LINES` (`seoul_landscape_entry.py:157`).
 pub const TOTEM_LINES: [TotemLine; 4] = [
-    ("한마당", "CONVERGENCE", ""),
-    ("바늘", "NEEDLE", "needle"),
-    ("바람", "GUST", "gust"),
-    ("하늘문", "SKY GATE", "skyGate"),
+    ("한마당", "CONVERGENCE", None),
+    ("바늘", "NEEDLE", Some(TowerKey::Needle)),
+    ("바람", "GUST", Some(TowerKey::Gust)),
+    ("하늘문", "SKY GATE", Some(TowerKey::SkyGate)),
 ];
