@@ -1,5 +1,6 @@
 //! [`Cache`]: one tool's entries under `<worktree>/cache/<tool>/`, read only on an exact fingerprint match and written
-//! atomically, each write deleting the item's other entries.
+//! atomically, each write deleting the item's other entries; a tool that bounds its own items lists them
+//! ([`Cache::list`]) and deletes one ([`Cache::remove`]).
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
@@ -11,7 +12,7 @@ use std::time::SystemTime;
 use crate::entry::{self, HEADER_BYTES};
 use crate::error::{CacheError, CacheWarning};
 use crate::fingerprint::Fingerprint;
-use crate::name::{TEMP_SUFFIX, check_tool, encode_item, entry_fingerprint, entry_name};
+use crate::name::{TEMP_SUFFIX, check_tool, encode_item, entry_fingerprint, entry_name, entry_of_name};
 
 /// The cache's one place, at the worktree's root and listed in `.gitignore` as `/cache/` (docs/ops/rules.md
 /// "Computed-result cache").
@@ -57,6 +58,17 @@ pub enum Replaced {
     Different,
     /// An earlier entry's header was corrupt (it is deleted all the same).
     Corrupt(CacheWarning),
+}
+
+/// One entry [`Cache::list`] found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listed {
+    /// Its item.
+    pub item: String,
+    /// Its fingerprint.
+    pub fingerprint: Fingerprint,
+    /// When it was written, `None` when that can't be read.
+    pub modified: Option<SystemTime>,
 }
 
 /// One tool's cache: `<root>/cache/<tool>/`, where `root` is the worktree's root. Opening creates nothing; the folder
@@ -133,6 +145,38 @@ impl Cache {
             }
         }
         Ok(replaced)
+    }
+
+    /// Every entry whose item starts with `prefix`, sorted by item and fingerprint; a missing folder lists nothing,
+    /// and temp files and names no entry has are passed over.
+    pub fn list(&self, prefix: &str) -> Result<Vec<Listed>, CacheError> {
+        let listing = match fs::read_dir(&self.dir) {
+            Ok(listing) => listing,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) => return Err(CacheError::io("list", &self.dir, error)),
+        };
+        let mut found = Vec::new();
+        for dir_entry in listing {
+            let dir_entry = dir_entry.map_err(|e| CacheError::io("list", &self.dir, e))?;
+            let Some((item, fingerprint)) = dir_entry.file_name().to_str().and_then(entry_of_name) else {
+                continue;
+            };
+            if item.starts_with(prefix) {
+                let modified = modified(&dir_entry.path());
+                found.push(Listed {
+                    item,
+                    fingerprint,
+                    modified,
+                });
+            }
+        }
+        found.sort_by(|a, b| (&a.item, a.fingerprint).cmp(&(&b.item, b.fingerprint)));
+        Ok(found)
+    }
+
+    /// Deletes `item`'s entry at `fingerprint`; already gone is fine.
+    pub fn remove(&self, item: &str, fingerprint: &Fingerprint) -> Result<(), CacheError> {
+        remove_if_present(&self.entry_path(item, fingerprint)?)
     }
 
     /// Deletes the tool's folder and every entry in it; a missing folder is fine.

@@ -3,6 +3,8 @@
 //! - [`Results`] (`cache/run_suites/`): one entry per suite (its name and command), keyed by its result key
 //!   ([`crate::key`]): the verdict, the lines it printed, its seconds, and the commit it ran at when every file of its
 //!   key was as that commit has it (else none). A FAIL is stored as a PASS is, so a red suite costs seconds.
+//! - [`Fails`] (`cache/run_suites_fails/`, [`fails`]): every FAIL stored with a commit, one entry per suite and key,
+//!   so a run at another key never evicts main's FAIL; [`Results::fails`] holds it, and its bound is in [`fails`].
 //! - [`Times`] (`cache/run_suites_times/`): one entry per suite, keyed by its command alone: its last measured seconds,
 //!   which decide whether it is light ([`crate::batch`]). Times are written by every run that has a cache root.
 
@@ -15,6 +17,10 @@ use cache::{Cache, Fingerprint, FingerprintBuilder, Lookup};
 use crate::error::Error;
 use crate::outcome::Outcome;
 use crate::select::Suite;
+
+pub mod fails;
+
+pub use fails::Fails;
 
 /// The results' tool folder under `cache/`.
 pub const RESULTS_TOOL: &str = "run_suites";
@@ -31,7 +37,8 @@ const FIELD_LINES: &str = "lines";
 const NO_SHA: &str = "-";
 /// Separates a field's name from its value.
 const FIELD_SEPARATOR: char = ' ';
-/// Joins a suite's name and its command's short hash into a cache item.
+/// Joins a suite's name and its command's short hash into a cache item, and that item and a key's short hex into a
+/// FAIL store item.
 const ITEM_JOIN: &str = "#";
 /// Fingerprint domains.
 const COMMAND_DOMAIN: &str = "suites.command";
@@ -115,21 +122,28 @@ fn read(cache: &Cache, item: &str, key: &Fingerprint) -> Result<Option<Vec<u8>>,
     }
 }
 
-/// The stored results.
+/// The stored results, and the FAIL store beside them.
 #[derive(Debug)]
 pub struct Results {
     cache: Cache,
+    fails: Fails,
 }
 
 impl Results {
-    /// The results under the shared root `root`.
+    /// The results and the FAIL store under the shared root `root`.
     ///
     /// # Errors
-    /// Never for this tool name.
+    /// Never for these tool names.
     pub fn open(root: &Path) -> Result<Self, Error> {
         Ok(Self {
             cache: Cache::open(root, RESULTS_TOOL)?,
+            fails: Fails::open(root)?,
         })
+    }
+
+    /// The FAIL store.
+    pub fn fails(&self) -> &Fails {
+        &self.fails
     }
 
     /// The result stored for the suite at exactly `key`.

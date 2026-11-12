@@ -1,21 +1,25 @@
 //! The result cache and the times around each suite ([`crate::runner::Hooks`]):
 //!
 //! - with `--cache`, a suite whose key has a stored result prints that result's lines without running (a hit); a miss
-//!   runs and, once it ran to an exit of its own, stores its verdict and lines (PASS and FAIL alike);
-//! - with `--known-red`, a FAIL whose key has a FAIL stored at a commit on main ([`MAIN_REF`]) prints
-//!   `KNOWN RED on main <sha>: <name>` in place of its FAIL line and counts apart in the DONE line; it doesn't fail
-//!   the run (the caller decides what it means);
+//!   runs and, once it ran to an exit of its own, stores its verdict and lines (PASS and FAIL alike), and a FAIL with
+//!   a commit in the FAIL store too ([`crate::record::fails`]);
+//! - with `--known-red`, a FAIL whose key has a FAIL stored at a commit on main ([`MAIN_REF`]), in the FAIL store or
+//!   as the suite's result, prints `KNOWN RED on main <sha>: <name>` in place of its FAIL line and counts apart in the
+//!   DONE line; it doesn't fail the run (the caller decides what it means). The stored FAIL is the one found before
+//!   the suite runs, so a run's own FAIL never makes itself a known red;
 //! - every suite that ran records its seconds ([`Times`]) for the batching, and its line in the times file.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
+use std::time::SystemTime;
 
 use cache::Fingerprint;
 
 use crate::key::Keyed;
 use crate::outcome::{Outcome, Verdict};
+use crate::record::fails::is_main_fail;
 use crate::record::{Record, Results, Times};
 use crate::repo;
 use crate::runner::{Hooks, Ran};
@@ -70,7 +74,8 @@ pub struct CacheHooks<'a> {
     pub root: PathBuf,
     /// The commit checked out, and the paths that differ from it.
     pub head: Option<(String, BTreeSet<String>)>,
-    looked_up: Mutex<BTreeMap<usize, Record>>,
+    /// Each suite's FAIL on main found before it ran.
+    main_fails: Mutex<BTreeMap<usize, Record>>,
     on_main: Mutex<BTreeMap<String, bool>>,
 }
 
@@ -100,7 +105,7 @@ impl<'a> CacheHooks<'a> {
             modes,
             root: root.to_path_buf(),
             head,
-            looked_up: Mutex::new(BTreeMap::new()),
+            main_fails: Mutex::new(BTreeMap::new()),
             on_main: Mutex::new(BTreeMap::new()),
         }
     }
@@ -139,14 +144,33 @@ impl<'a> CacheHooks<'a> {
         on
     }
 
-    /// The known red verdict for suite `index`'s FAIL `verdict` when `stored` is a FAIL at a commit on main.
-    fn known_red(&self, index: usize, verdict: &Verdict, stored: Option<&Record>) -> Option<Verdict> {
-        let stored = stored?;
-        let sha = stored.sha.as_deref()?;
-        if !self.modes.known_red || verdict.outcome != Outcome::Fail || stored.outcome != Outcome::Fail {
+    /// With `--known-red`, the FAIL at a commit on main stored for suite `index` at `key`: the FAIL store's, else
+    /// `result` (the suite's stored result) when it is one.
+    fn main_fail(&self, index: usize, key: &Fingerprint, result: Option<&Record>) -> Option<Record> {
+        if !self.modes.known_red {
             return None;
         }
-        if !self.is_on_main(sha) {
+        let held = self.results.as_ref().and_then(|results| {
+            results.fails().get(&self.suites[index], key).unwrap_or_else(|error| {
+                warn(&format!(
+                    "the FAIL store wasn't read for {}: {error}",
+                    self.suites[index].name
+                ));
+                None
+            })
+        });
+        let on_main = |sha: &str| self.is_on_main(sha);
+        [held.as_ref(), result]
+            .into_iter()
+            .flatten()
+            .find(|record| is_main_fail(record, &on_main))
+            .cloned()
+    }
+
+    /// The known red verdict for suite `index`'s FAIL `verdict` against `main_fail`, a FAIL at a commit on main.
+    fn known_red(&self, index: usize, verdict: &Verdict, main_fail: Option<&Record>) -> Option<Verdict> {
+        let sha = main_fail?.sha.as_deref()?;
+        if !self.modes.known_red || verdict.outcome != Outcome::Fail {
             return None;
         }
         let short = sha.get(..SHORT_SHA_LEN).unwrap_or(sha);
@@ -187,19 +211,22 @@ impl Hooks for CacheHooks<'_> {
             return None;
         }
         let key = self.key(index)?;
-        let stored = self.lookup(index, &key)?;
-        if !self.modes.cache {
-            self.looked_up
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .insert(index, stored);
+        let stored = self.lookup(index, &key);
+        let main_fail = self.main_fail(index, &key, stored.as_ref());
+        let Some(stored) = stored.filter(|_| self.modes.cache) else {
+            if let Some(found) = main_fail {
+                self.main_fails
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .insert(index, found);
+            }
             return None;
-        }
+        };
         let verdict = Verdict {
             outcome: stored.outcome,
             lines: stored.lines.clone(),
         };
-        let verdict = self.known_red(index, &verdict, Some(&stored)).unwrap_or(verdict);
+        let verdict = self.known_red(index, &verdict, main_fail.as_ref()).unwrap_or(verdict);
         self.time(index, SOURCE_HIT, None, &verdict);
         Some(verdict)
     }
@@ -226,13 +253,17 @@ impl Hooks for CacheHooks<'_> {
             if let Err(error) = results.put(suite, &key, &record) {
                 warn(&format!("the result of {} wasn't stored: {error}", suite.name));
             }
+            let on_main = |sha: &str| self.is_on_main(sha);
+            if let Err(error) = results.fails().put(suite, &key, &record, &on_main, SystemTime::now()) {
+                warn(&format!("the FAIL of {} wasn't stored: {error}", suite.name));
+            }
         }
-        let stored = self
-            .looked_up
+        let main_fail = self
+            .main_fails
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(&index);
-        let verdict = self.known_red(index, &verdict, stored.as_ref()).unwrap_or(verdict);
+        let verdict = self.known_red(index, &verdict, main_fail.as_ref()).unwrap_or(verdict);
         self.time(index, SOURCE_RUN, Some(ran), &verdict);
         verdict
     }

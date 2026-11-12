@@ -11,7 +11,9 @@
 //! - [`Cache`]: entries at `<worktree>/cache/<tool>/<item>.<fingerprint hex>.bin`, used only on an exact fingerprint
 //!   match. A write goes to a temp file in the same folder, is flushed and renamed into place, and deletes the item's
 //!   other entries, so each item has at most one entry and a stale one can't be read. A missing folder is a miss and
-//!   a corrupt entry is a miss reported as a [`CacheWarning`]; deleting `cache/` costs only a rebuild.
+//!   a corrupt entry is a miss reported as a [`CacheWarning`]; deleting `cache/` costs only a rebuild. A tool that
+//!   keeps several items per thing bounds them itself: [`Cache::list`] names the entries of an item prefix (each a
+//!   [`Listed`]) and [`Cache::remove`] deletes one.
 //!
 //! An entry file is a header ([`ENTRY_MAGIC`], the payload's length and sha256) and the payload, so corruption is
 //! found on read and a hit carries its payload's hash.
@@ -28,4 +30,4 @@ pub use entry::{ENTRY_MAGIC, HEADER_BYTES};
 pub use error::{CacheError, CacheWarning, CorruptReason};
 pub use fingerprint::{FINGERPRINT_BYTES, FINGERPRINT_HEX_LEN, Fingerprint, FingerprintBuilder, SHORT_HEX_LEN};
 pub use name::{ENTRY_SUFFIX, ITEM_CHARS, MAX_ITEM_BYTES, TEMP_SUFFIX, TOOL_CHARS};
-pub use store::{CACHE_DIR, Cache, Lookup, Replaced, shared_root};
+pub use store::{CACHE_DIR, Cache, Listed, Lookup, Replaced, shared_root};

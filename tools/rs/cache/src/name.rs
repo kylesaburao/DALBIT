@@ -1,5 +1,5 @@
 //! Entry file names: `<item>.<fingerprint hex>.bin`, with the item sanitised so two different items never share a
-//! name, on a case-insensitive file system included.
+//! name, on a case-insensitive file system included, and read back from a name ([`entry_of_name`]).
 
 use crate::error::CacheError;
 use crate::fingerprint::{FINGERPRINT_HEX_LEN, Fingerprint};
@@ -71,6 +71,40 @@ pub fn encode_item(item: &str) -> Result<String, CacheError> {
 /// The entry file name of an encoded item at `fingerprint`.
 pub fn entry_name(encoded: &str, fingerprint: &Fingerprint) -> String {
     format!("{encoded}{SEPARATOR}{}{ENTRY_SUFFIX}", fingerprint.to_hex())
+}
+
+/// The item an encoded name stands for: `None` when the name isn't one [`encode_item`] writes (a stray character, a
+/// bad or needless escape, bytes that aren't UTF-8).
+fn decode_item(encoded: &str) -> Option<String> {
+    let mut bytes = Vec::with_capacity(encoded.len());
+    let mut rest = encoded.as_bytes();
+    while let Some((&first, tail)) = rest.split_first() {
+        if first == ESCAPE as u8 {
+            let [high, low, after @ ..] = tail else { return None };
+            let digit = |d: &u8| {
+                ESCAPE_HEX
+                    .iter()
+                    .position(|h| h == d)
+                    .and_then(|v| u8::try_from(v).ok())
+            };
+            bytes.push((digit(high)? << NIBBLE_BITS) | digit(low)?);
+            rest = after;
+        } else {
+            bytes.push(first);
+            rest = tail;
+        }
+    }
+    let item = String::from_utf8(bytes).ok()?;
+    (encode_item(&item).ok()? == encoded).then_some(item)
+}
+
+/// The item and fingerprint of an entry file name: `None` for a temp file or any name [`entry_name`] doesn't write.
+pub fn entry_of_name(file_name: &str) -> Option<(String, Fingerprint)> {
+    let stem = file_name.strip_suffix(ENTRY_SUFFIX)?;
+    let split = stem.len().checked_sub(FINGERPRINT_HEX_LEN)?;
+    let (head, hex) = (stem.get(..split)?, stem.get(split..)?);
+    let item = decode_item(head.strip_suffix(SEPARATOR)?)?;
+    Some((item, Fingerprint::from_hex(hex).ok()?))
 }
 
 /// The fingerprint of an entry file name when it belongs to the encoded item exactly, read from the right (the item

@@ -46,7 +46,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 
 | Crate | Binary | Replaces |
 |---|---|---|
-| `cache` | none (library) | nothing; the computed-result cache (`docs/ops/rules.md` "Computed-result cache"): sha256 fingerprints, crate code hashes for `build.rs` (a crate's sources and the workspace's `Cargo.lock`), and atomic entries at `<main checkout>/cache/<tool>/<item>.<fingerprint>.bin`, the one cache every worktree shares (`shared_root`, `Cache::open_shared`) |
+| `cache` | none (library) | nothing; the computed-result cache (`docs/ops/rules.md` "Computed-result cache"): sha256 fingerprints, crate code hashes for `build.rs` (a crate's sources and the workspace's `Cargo.lock`), and atomic entries at `<main checkout>/cache/<tool>/<item>.<fingerprint>.bin`, the one cache every worktree shares (`shared_root`, `Cache::open_shared`); `list` and `remove` for a tool that bounds its own items |
 | `checks` | none (library) | nothing; the plan generators' check tiers (a checked-in tier table of blocking, warning and retired checks with named exception pairs; a retired check can't be reported), their PASS, FAIL, WARN and EXCEPTED lines (only a failure's line holds FAIL, only a warning's WARN), the tally, the summary and the exit code. `tables/seoul.tiers` is the Seoul plan's table from the user's check review (brief 62), hand-curated, until a seoul crate takes it |
 | `checkset` | `checkset` (run by `check.sh`) | nothing (a new tool): the crates `check.sh` tests for a change, the changed crates and their reverse dependents ("Build and check" above) |
 | `common` | none (library) | nothing; it shares `studio/gates/machine_lock.py`'s pool, so Python and Rust runs take slots from one pool |
@@ -539,7 +539,11 @@ Beyond the Python (none of it changes a line on stdout but `KNOWN RED`):
   command, its closure's files and folders by content, `FULL_SUITE_FILES`, Kit's files when it takes Kit, each
   `git:<ref>:<path>` blob, the ignored files under studio/ for a luau_bundle suite, the hold file when its closure holds
   hold.py) has a stored result prints that result's lines without running; PASS and FAIL are stored alike, in the main
-  checkout's `cache/run_suites/`. A suite the scan marks always runs (`scan`: the time, unseeded randomness, entropy
+  checkout's `cache/run_suites/`, one entry per suite. A FAIL stored with a commit also goes to the FAIL store
+  (`cache/run_suites_fails/`, `record::fails`), one entry per suite and key, so a run at another key never evicts it;
+  a FAIL at a commit on main is never replaced there by one off main at the same key, and each write bounds the
+  suite's entries: FAILs off main older than `OFF_MAIN_MAX_AGE` go, and of those on main the newest `ON_MAIN_KEEP`
+  stay. A suite the scan marks always runs (`scan`: the time, unseeded randomness, entropy
   or the network read by a language's own API in its own code, each file lexed in its language with comments and
   string literals apart, and a shell script's here-documents and `-c` strings scanned as the language they feed; git,
   cargo or rojo run from shell code or named at the start of a Python string; a whole-subtree read; and
@@ -547,7 +551,7 @@ Beyond the Python (none of it changes a line on stdout but `KNOWN RED`):
   rule is static, with no exemption list. A pure formatter or linter (stylua, selene, luau-lsp) found the same way
   doesn't stop caching: the key holds its binary by content, its `--version` and its configuration files.
 - **Known reds** (`--known-red`): a FAIL whose key has a FAIL stored at a commit on `main` (its key files all as that
-  commit has them) prints `KNOWN RED on main <sha>: <name>` in place of its FAIL line, counts as `, N known red on main`
+  commit has them), in the FAIL store or as the suite's result, found before it runs, prints `KNOWN RED on main <sha>: <name>` in place of its FAIL line, counts as `, N known red on main`
   in the DONE line and doesn't fail the run.
 - **`--log <path>`**: `<path>.status` (common's format; the stage names the last suite's seconds and slot wait, the
   step counts suites done) and `<path>.times` (one tab-separated line per suite: name, `run` or `hit`, seconds, slot
