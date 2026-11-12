@@ -232,3 +232,13 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
        5. **SKY GATE's doorway benches** (LegTerrace1, 3 and 5, an 18-long bench 7 studs in front of each lift doorway, as
           the study draws them; review finding 5): "Keep as drawn": all 18 benches stay where the study puts them,
           given legs, backs and Seats.
+32. **Six Fable agents fit out the towers' lift floors** (the user, 2026-11-12: "Also have fable agents individually
+    handle the 6 topics: for each of the three new towers, full detail population of the lobbies and of the sky terrace
+    sections. Every floor accessible by the elevators should be fully detailed at the level of furniture and
+    construction detail as the moonlight bbq floor"). One builder each, on Fable: gust-lobby, gust-sky, needle-lobby,
+    needle-sky, skygate-lobby, skygate-sky. Lobby = the tower's ground hall and every lift stop at street level; sky = every
+    other lift stop of that tower (GUST and NEEDLE's SkyFloor; SKY GATE's park SkyFloor, LegPark1 and 2, LegTerrace1 to 6).
+    Boundaries: b6 owns the crate, the lift lobbies' frames and shells (item 30.3) and the stadium passages (30.1); b7
+    keeps its accepted envelope and landscape items (item 31.3: windows, trim, the park's planting, stone, paving and
+    jeongja, the terrace benches and Seats). Step 1 is a plan per floor with a part estimate; the director brings the
+    combined budget to the user before any build.
