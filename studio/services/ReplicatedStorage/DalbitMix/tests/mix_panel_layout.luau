@@ -826,7 +826,7 @@ local function scaledKnob(result: Result): MixPanelPieces.KnobMetrics
 	}
 end
 
-test("panel corner: the panel takes Kit.Display.CornerRadius at its scale, never a pill; buttons stay round", function()
+test("panel corner: the panel takes Kit.Display.CornerRadius at its scale, never a pill; keys stay round", function()
 	eachState(true, function(case, result)
 		local radius = MixPanelPieces.corner(Element.Panel, Kind.Container, DISPLAY, result.scale)
 		expect(radius ~= nil, `{label(case, result)}: the panel is fully round, one huge pill`)
@@ -836,7 +836,8 @@ test("panel corner: the panel takes Kit.Display.CornerRadius at its scale, never
 		)
 		expect((radius :: number) * 2 < result.panel.h, `{label(case, result)}: the corners meet`)
 		for name, entry in result.elements do
-			if entry.kind == Kind.Button or entry.kind == Kind.Jog then
+			local pad = MixPanelPieces.corner(name, entry.kind, DISPLAY, 1) == MixPanelClientConfig.Look.PadRadius
+			if (entry.kind == Kind.Button or entry.kind == Kind.Jog) and not pad then
 				expect(
 					MixPanelPieces.corner(name, entry.kind, DISPLAY, result.scale) == nil,
 					`{label(case, result)}: {name} is not round`
@@ -875,6 +876,31 @@ test("nothing empty is drawn: the chat window and key row are regions with no su
 		"the tab track is no well"
 	)
 end)
+
+test(
+	"pad corners: hot cue pads and LOOP 4 and LOOP 8 take the boards' pad radius at the scale; the rest stay round",
+	function()
+		local radii = {
+			CornerRadius = DISPLAY.CornerRadius,
+			TrackRadius = DISPLAY.TrackRadius,
+			ListRadius = DISPLAY.ListRadius,
+			Unit = DISPLAY.Unit,
+		}
+		local padR = MixPanelClientConfig.Look.PadRadius
+		for _, id in Deck.Ids do
+			for _, part in { MixPanelNames.PadParts[1], DeckPart.Loop4, DeckPart.Loop8 } do
+				expect(
+					MixPanelPieces.corner(MixPanelNames.deck(id, part), Kind.Button, radii, 2) == 2 * padR,
+					`{part} is not a pad`
+				)
+			end
+			expect(
+				MixPanelPieces.corner(MixPanelNames.deck(id, DeckPart.Load), Kind.Button, radii, 1) == nil,
+				"LOAD is a pad"
+			)
+		end
+	end
+)
 
 test("inside: every element of the panel, nested ones included, sits inside it by its padding", function()
 	eachState(true, function(case, result)

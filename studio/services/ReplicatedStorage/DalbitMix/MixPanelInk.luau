@@ -1,18 +1,25 @@
 --!strict
--- MixPanelInk: how the hall DJ panel inks each button, pure (values passed in, no Roblox API); requires MixPanelNames.
+-- MixPanelInk: how the hall DJ panel inks each button, pure (values passed in, no Roblox API); requires MixNames,
+-- MixPanelInputRules and MixPanelNames.
 -- MixPanelView paints what these return through HudChips.dress (Kit.Display's button roles) and HudText. The boards:
 -- docs/detail-notes/61/dj-ui/ (Main, Tablet, Phone, States).
 --   MixPanelInk.button(role, flags) -> Look   a MixPanelNames.Role's look in a state: Plain the Secondary role (55% words
 --       and the resting ring, lit: the Led ring and words), Danger and Tertiary their own roles, Strong Secondary always lit
 --       (HYPE, the DECKS disc); Unavailable over everything; a Pad held on a set cue (a recall) the Led tint; a tab no ring
 --       and no role, the selected one the tint with Primary words, the others Secondary words
+--   MixPanelInk.pad(index, cue?, opts) -> Pad   a hot cue pad's words: its number (ChipTextSize) and, set in the full panel,
+--       its cue time (MixNames.Words.Clock, whole seconds); progress: the clear line runs (a touch press held on a pad whose
+--       long press clears: MixPanelInputRules.padVerb's HotCueClear)
 --   MixPanelInk.focusRect(size, gap, radius?) -> (Rect, number?)   the focus outline's rect, gap px outside a control of
 --       size (relative to its top left), and its corner (the control's grown by gap; nil for a round one)
 -- Names: ButtonRole (HudNames.ButtonRole's names it uses), State (HudNames.State's), TextRole (HudText.Role's).
--- Types: Flags, Look, Rect. ModuleScript at ReplicatedStorage.DalbitMix.MixPanelInk. Tested by tests/mix_panel_ink.luau.
+-- Types: Flags, Look, Rect, PadOptions, Pad. ModuleScript at ReplicatedStorage.DalbitMix.MixPanelInk. Tested by tests/mix_panel_ink.luau.
+local MixNames = require("./MixNames")
+local MixPanelInputRules = require("./MixPanelInputRules")
 local MixPanelNames = require("./MixPanelNames")
 
 local Role = MixPanelNames.Role
+local MINUTE = 60
 
 -- the house button roles, states and text roles this module names (Kit.Display's ButtonRoles, the HUD's chip states and
 -- TextRoles; the client passes them to HudChips.dress and HudText.role)
@@ -33,6 +40,13 @@ export type Look = {
 	text: string?, -- a tab's text role; nil: the button role's own (HudChips.dress returns it)
 }
 export type Rect = { x: number, y: number, w: number, h: number }
+export type PadOptions = {
+	full: boolean, -- the full panel (the Main board shows a set pad's time; the tabs' pads are too narrow)
+	playing: boolean, -- the deck plays
+	held: boolean, -- the pad is pressed now
+	longPress: boolean, -- by touch, where a long press clears (MixConfig.HotCue.ClearHoldSeconds)
+}
+export type Pad = { number: string, time: string?, progress: boolean }
 
 local ROLE_OF: { [string]: string } = table.freeze({
 	[Role.Plain] = ButtonRole.Secondary,
@@ -74,6 +88,16 @@ end
 function MixPanelInk.focusRect(size: { w: number, h: number }, gap: number, radius: number?): (Rect, number?)
 	local rect = { x = -gap, y = -gap, w = size.w + 2 * gap, h = size.h + 2 * gap }
 	return rect, if radius ~= nil then radius + gap else nil
+end
+
+function MixPanelInk.pad(index: number, cue: number?, opts: PadOptions): Pad
+	local time: string? = nil
+	if cue ~= nil and opts.full then
+		local whole = math.max(0, math.floor(cue))
+		time = string.format(MixNames.Words.Clock, whole // MINUTE, whole % MINUTE)
+	end
+	local clears = MixPanelInputRules.padVerb(cue ~= nil, opts.playing, true) == MixNames.Verb.HotCueClear
+	return { number = tostring(index), time = time, progress = opts.held and opts.longPress and clears }
 end
 
 return table.freeze(MixPanelInk)
