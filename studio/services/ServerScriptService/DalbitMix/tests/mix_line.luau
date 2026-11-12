@@ -12,6 +12,7 @@ local MixNames = require("../../../ReplicatedStorage/DalbitMix/MixNames")
 local MixLine = require("../MixLine")
 local MixLineAct = require("../MixLineAct")
 local MixLineArgs = require("../MixLineArgs")
+local MixLinePay = require("../MixLinePay")
 
 local Turns, VoteCfg, LineCfg = MixConfig.Turn, MixConfig.Vote, MixConfig.Line
 local Rating, Deck = MixNames.Rating, MixNames.Deck
@@ -19,8 +20,18 @@ local Action = MixLineNames.Action
 local CHIP, WORD = "ChipId", "ChipWord"
 local RENEW_OK, RENEW_REFUSED = "ok", "refused"
 local OUTCOMES = { Completed = "Completed", Forfeit = "Forfeit", Left = "Left" }
--- the stub shift book's MOON for a SHIFT and a JOB: any distinct numbers, so the card's pay is seen to come from deps.pay
-local PAY = { shift = 40, job = 7 }
+-- the card's pay comes from the real MixLinePay over the tests' own store and earnings (the multiplier's factors included),
+-- so a change to Kit's values never changes what the card is held to; a player's attributes are the rig's `attrs`
+local STORE = {
+	Multiplier = { Vip = 1.5, DoubleMoon = 2, Both = 3 },
+	VipPass = "Vip",
+	DoublePass = "DoubleMoon",
+	PassOrder = { "Vip", "DoubleMoon" },
+	PassAttributePrefix = "Pass_",
+}
+local EARN = { Shift = 40, Job = 7 } -- any distinct numbers; a JOB's 7 at VIP's 1.5 rounds (10.5 to 11)
+local STAFF = "Staff"
+local VIP_ATTRIBUTE = STORE.PassAttributePrefix .. STORE.VipPass
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
@@ -55,6 +66,7 @@ type Rig = {
 	near: { [number]: boolean },
 	strip: { last: MixLineView.Strip?, mine: { [number]: MixLineView.Mine } },
 	said: { string },
+	attrs: { [number]: { [string]: unknown } },
 }
 
 local function count(log: { string }, entry: string): number
@@ -78,6 +90,7 @@ local function newRig(renewMode: string?): Rig
 	local near: { [number]: boolean } = {}
 	local strip: { last: MixLineView.Strip?, mine: { [number]: MixLineView.Mine } } = { last = nil, mine = {} }
 	local said: { string } = {}
+	local attrs: { [number]: { [string]: unknown } } = {}
 	local function note(entry: string)
 		table.insert(log, entry)
 	end
@@ -151,7 +164,15 @@ local function newRig(renewMode: string?): Rig
 				else nil,
 		},
 		outcomes = OUTCOMES,
-		pay = PAY,
+		pay = MixLinePay.new({
+			store = STORE,
+			earn = EARN,
+			staffAttribute = STAFF,
+			attribute = function(id, name)
+				local held = attrs[id]
+				return if held ~= nil then held[name] else nil
+			end,
+		}),
 		chipId = CHIP,
 		lineWord = WORD,
 		now = function()
@@ -195,6 +216,7 @@ local function newRig(renewMode: string?): Rig
 		near = near,
 		strip = strip,
 		said = said,
+		attrs = attrs,
 	}
 end
 
@@ -388,7 +410,7 @@ test("a turn left before all songs counted pays no SHIFT and no set, and its car
 	eq(card ~= nil and card.setWord, MixNames.Words.LeftEarly, "a turn left early shows LEFT EARLY")
 	eq(card.setOutcome, MixLineNames.Outcome.Left, "its outcome")
 	eq(card.setShift, 0, "no SHIFT")
-	eq(card.setJobs, PAY.job, "the one clean blend's JOB")
+	eq(card.setJobs, EARN.Job, "the one clean blend's JOB")
 	eq(card.setGrades, nil, "no grades on a turn left early")
 	eq(card.setWordEndsAt, rig.clock.now + MixLineConfig.SetWord.Seconds, "the card's window")
 end)
@@ -411,8 +433,8 @@ test("a completed turn's card carries its grades in order, the SHIFT and the JOB
 	eq(card.setWord, MixNames.SetWord.SetDone, "the set word")
 	eq(card.setOutcome, MixLineNames.Outcome.Completed, "its outcome")
 	eq(card.setGrades, Rating.Clean .. sep .. Rating.Smooth .. sep .. Rating.Rough, "the grades in the order they came")
-	eq(card.setShift, PAY.shift, "SHIFT paid")
-	eq(card.setJobs, 2 * PAY.job, "two JOBs: the clean and the smooth blend")
+	eq(card.setShift, EARN.Shift, "SHIFT paid")
+	eq(card.setJobs, 2 * EARN.Job, "two JOBs: the clean and the smooth blend")
 	eq(card.barEndsAt, nil, "no bar")
 end)
 
@@ -425,7 +447,7 @@ test("a JOB the shift book refuses shows no pay for it on the card", function()
 	eq(rig.strip.mine[1].setJobs, 0, "a refused JOB pays nothing")
 end)
 
-test("a B2B guest without the DJ unlock gets the completed turn's card with SHIFT NONE and no JOBS", function()
+test("a B2B guest without the DJ unlock gets the completed turn's card with no SHIFT and no JOBS paid", function()
 	local rig = newRig()
 	seatDj(rig, 1)
 	rig.locked[5] = true
@@ -445,8 +467,47 @@ test("a B2B guest without the DJ unlock gets the completed turn's card with SHIF
 	eq(guest ~= nil and guest.setOutcome, MixLineNames.Outcome.Completed, "the guest's card")
 	eq(guest.setShift, 0, "no SHIFT for a guest who may not work the role")
 	eq(guest.setJobs, 0, "no JOBs either")
-	eq(host.setShift, PAY.shift, "the host is paid SHIFT")
-	eq(host.setJobs, PAY.job, "and the clean blend's JOB")
+	eq(host.setShift, EARN.Shift, "the host is paid SHIFT")
+	eq(host.setJobs, EARN.Job, "and the clean blend's JOB")
+end)
+
+test(
+	"the card shows the pay the player got: each JOB and the SHIFT with VIP applied, rounded per grant as the profile credits (item 169)",
+	function()
+		local rig = newRig()
+		rig.attrs[1] = { [VIP_ATTRIBUTE] = true }
+		seatDj(rig, 1)
+		rig.line.setInHall(2, true)
+		rig.line.join(2)
+		rig.line.onRated(Deck.A, Rating.Clean, { 1 })
+		rig.line.onRated(Deck.B, Rating.Smooth, { 1 })
+		for _ = 1, Turns.Songs do
+			playSong(rig, Deck.A)
+		end
+		rig.line.takeDecks(2)
+		rig.line.onLouder(Deck.B)
+		local card = rig.strip.mine[1]
+		eq(card.setShift, 60, "SHIFT 40 at 1.5")
+		eq(card.setJobs, 22, "two JOBs of 7 at 1.5, each rounded to 11 (the sum scaled would be 21)")
+	end
+)
+
+test("a B2B guest who leaves the decks gets no card; the host's card comes at the turn's end (item 169)", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.line.setInHall(5, true)
+	rig.onAir.deck = Deck.A
+	rig.line.invite(1, 5)
+	rig.line.accept(5)
+	rig.line.onRated(Deck.A, Rating.Clean, { 1, 5 })
+	rig.line.leaveDecks(5)
+	eq(count(rig.log, "unseat:5:" .. WORD .. ":Left"), 1, "the guest is unseated")
+	local guest = rig.strip.mine[5]
+	eq(if guest ~= nil then guest.setWord else nil, nil, "a guest who left has a card")
+	rig.line.leaveDecks(1)
+	eq(rig.strip.mine[1].setWord, MixNames.Words.LeftEarly, "the host's card")
+	guest = rig.strip.mine[5]
+	eq(if guest ~= nil then guest.setWord else nil, nil, "the guest's card came at the turn's end")
 end)
 
 test(

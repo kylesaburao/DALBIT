@@ -73,7 +73,7 @@ local function newCtx(deps: Deps): Ctx
 		ratings = {},
 		played = {},
 		jobs = {},
-		jobsPaid = {},
+		jobsMoon = {},
 		ending = {},
 		houseHeld = false,
 		result = nil,

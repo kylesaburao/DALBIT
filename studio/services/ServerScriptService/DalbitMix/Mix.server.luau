@@ -6,6 +6,8 @@
 -- clocks and the hall's presence. The logic is MixLine's (MixLineRules under it; MixLineSpot places the console prompt and where a
 -- player who takes the decks stands; MixPresence the music zone a point is in); the glue modules are MixLinePrompt, MixLinePublish,
 -- MixLineProbe and MixLineStand (which stands the DJ at DJ_SPOT and a back to back guest MixConfig.B2b.GuestOffsetStuds beside it).
+-- The turn-end card's pay is MixLinePay's: Kit.Profile.Earn with the player's play multiplier (their Pass_ attributes and STAFF,
+-- Kit.Store and Kit.Atmosphere.Staff), as the profile credits it.
 -- MixDecks claims the hall itself (its Env's claimHall) and takes its requests on MixNames.Remote.Request; the line's verbs
 -- (MixNames.Verb's JoinLine, LeaveLine, TakeDecks, Leave, Invite, Accept, Decline, VoteStart, VoteYes, VoteNo) arrive on that same
 -- RemoteEvent, which MixDecks ignores them on, and run here one per MixLineArgs' gap per player.
@@ -51,6 +53,7 @@ local MixLineArgs = require("./MixLineArgs")
 local MixLineDecks = require("./MixLineDecks")
 local MixLineProbe = require("./MixLineProbe")
 local MixLinePrompt = require("./MixLinePrompt")
+local MixLinePay = require("./MixLinePay")
 local MixLinePublish = require("./MixLinePublish")
 local MixLineStand = require("./MixLineStand")
 local MixPresence = require("./MixPresence")
@@ -261,7 +264,15 @@ line = MixLine.new({
 	decks = decks,
 	hooks = hooks,
 	outcomes = DeckHooks.Outcome,
-	pay = { shift = Kit.Profile.Earn.Shift, job = Kit.Profile.Earn.Job },
+	pay = MixLinePay.new({
+		store = Kit.Store,
+		earn = Kit.Profile.Earn,
+		staffAttribute = Kit.Atmosphere.Staff.attribute,
+		attribute = function(id, name)
+			local player = playerOf(id)
+			return if player ~= nil then player:GetAttribute(name) else nil
+		end,
+	}),
 	chipId = lineChip.id,
 	lineWord = lineChip.word,
 	now = function()

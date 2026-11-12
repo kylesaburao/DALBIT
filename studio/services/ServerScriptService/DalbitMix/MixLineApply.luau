@@ -21,11 +21,12 @@
 --   HostLeft       the host is unseated; the guest holds both decks (an incoming DJ holding them keeps them), locked as GuestLeft
 --   IncomingLeft   the incoming DJ is unseated as Left; the turn's DJ (and guest) get the decks back unlocked, and their idle deck
 --                  locks again while the handover goes on (another player is called); with no turn the house holds the decks
---   TurnEnd        each of the turn's players gets the turn-end card (MixLineView.SetCard, for MixLineConfig.SetWord.Seconds):
---                  a Completed turn's set word and its grades, SKIPPED for a Forfeit, LEFT EARLY for a Left or Short; the SHIFT
---                  pay (deps.pay.shift) when a Completed turn pays the player SHIFT, and the JOBs the shift book paid times
---                  deps.pay.job. A Completed turn with a GOOD or GREAT SET bumps the stat and fires the Goals bus for each paid
---                  player; the turn's players are unseated with the outcome (Short is a Left: it pays no SHIFT); a rollover renews each player's shift through
+--   TurnEnd        each of the turn's players gets the turn-end card (MixLineView.SetCard, for MixLineConfig.SetWord.Seconds
+--                  from the turn's end): a Completed turn's set word and its grades, SKIPPED for a Forfeit, LEFT EARLY for a Left
+--                  or Short; the SHIFT pay (deps.pay.shift, the player's multiplier applied) when a Completed turn pays the
+--                  player SHIFT, and the sum of deps.pay.job for each JOB the shift book paid (each rounded as the profile
+--                  credits it). A B2B guest who left the decks before the end is no turn player: no card. A Completed
+--                  turn with a GOOD or GREAT SET bumps the stat and fires the Goals bus for each paid player; the turn's players are unseated with the outcome (Short is a Left: it pays no SHIFT); a rollover renews each player's shift through
 --                  hooks.renew (absent or refused: the player is unseated and seated again), a handover gives the decks to the next DJ, otherwise the house takes the decks back
 --   SongCounted    a house fill is a ROUGH song in the turn's ratings
 --   VotePassed, VoteFailed (too few yes)   the strip's result words for MixConfig.Vote.ResultSeconds
@@ -273,18 +274,18 @@ local function renewShift(ctx: Ctx, id: number): boolean
 end
 
 -- a turn's card for one of its players: a Completed turn's set word and grades, SKIPPED for a Forfeit, LEFT EARLY otherwise;
--- SHIFT only when a Completed turn pays the player, and the JOBs the shift book paid
+-- SHIFT only when a Completed turn pays the player, and the MOON of the JOBs the shift book paid
 local function setCard(ctx: Ctx, id: number, outcome: string?, word: string?, now: number): MixLineView.SetCard
 	local completed = outcome == Outcome.Completed
 	local headline = if word ~= nil then word elseif outcome == Outcome.Forfeit then Words.Skipped else Words.LeftEarly
-	local paid = ctx.jobsPaid[id]
+	local paid = ctx.jobsMoon[id]
 	return {
 		word = headline,
 		endsAt = now + MixLineConfig.SetWord.Seconds,
 		outcome = if outcome ~= nil then outcome else Outcome.Left,
 		grades = if completed and #ctx.ratings > 0 then table.concat(ctx.ratings, Words.GradeSeparator) else nil,
-		shift = if completed and ctx.earns[id] == true then ctx.deps.pay.shift else 0,
-		jobs = (if paid ~= nil then paid else 0) * ctx.deps.pay.job,
+		shift = if completed and ctx.earns[id] == true then ctx.deps.pay.shift(id) else 0,
+		jobs = if paid ~= nil then paid else 0,
 	}
 end
 
@@ -306,7 +307,7 @@ local function onTurnEnd(ctx: Ctx, event: Event, now: number, more: { Event })
 			unseat(ctx, id, shiftOutcome(ctx, event.outcome))
 		end
 	end
-	ctx.ratings, ctx.jobs, ctx.jobsPaid, ctx.played = {}, {}, {}, {}
+	ctx.ratings, ctx.jobs, ctx.jobsMoon, ctx.played = {}, {}, {}, {}
 	if event.carryOn == true then
 		for _, id in members do
 			if renewed[id] ~= true then
@@ -432,8 +433,8 @@ function MixLineApply.rated(ctx: Ctx, deckId: string, rating: string, owners: { 
 		if ctx.earns[id] == true and paid < Songs then
 			ctx.jobs[id] = paid + 1
 			if ctx.deps.hooks.job(id) then
-				local counted = ctx.jobsPaid[id]
-				ctx.jobsPaid[id] = (if counted ~= nil then counted else 0) + 1
+				local moon = ctx.jobsMoon[id]
+				ctx.jobsMoon[id] = (if moon ~= nil then moon else 0) + ctx.deps.pay.job(id)
 			end
 		end
 	end
