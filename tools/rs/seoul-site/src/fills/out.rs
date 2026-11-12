@@ -14,7 +14,7 @@
 //! - **Locks.** A part without its family's flags (`LOCKED`, `FAMILY_FLAGS`) is refused, as `Out.check` does.
 
 use geom::{Vec2, Vec3};
-use keepout::{Clearance, KeepOut, KeepOutError};
+use keepout::Clearance;
 use poly::Rect;
 use poly::locate::dist_pt_poly;
 use seoul_core::compact::{Spec, compact};
@@ -23,10 +23,11 @@ use seoul_core::rows::{ElementWriter, PartSpec, Ref, Shape, Stream};
 use seoul_core::{ElementId, ElementOut};
 
 use crate::error::SiteError;
-use crate::facts::{FillFacts, PathLine, PieceRow, Surface, Top};
-use crate::names::keepout::{CONTACT, LAWN, PAVED, class};
+use crate::facts::{District, FillFacts, PathLine, PieceRow, Surface, Top};
+use crate::names::keepout::{CONTACT, LAWN, PAVED};
 use crate::names::rows::finish::LOCKED;
 use crate::names::rows::{HOUSE_GROUP, PIECE_KINDS, family, house_source};
+use crate::primaries::view::keep::prism_keep_outs;
 
 /// The finish keys of `names` (`names::rows::finish`), for a node's `Inputs::finishes`.
 pub fn finish_keys(names: &[&str]) -> Result<Vec<FinishKey>, SiteError> {
@@ -108,7 +109,7 @@ pub struct Out {
     id: ElementId,
     writer: ElementWriter,
     models: Vec<(String, Ref)>,
-    tops: Vec<(Top, f64, f64)>,
+    tops: Vec<Top>,
     bases: Vec<[f64; 5]>,
     paths: Vec<PathLine>,
     pieces: Vec<PieceRow>,
@@ -181,7 +182,7 @@ impl Out {
                 rect: rect_tuple(r),
                 surface,
             };
-            self.tops.push((top, c.z0, c.z1));
+            self.tops.push(top);
         }
         if c.base {
             self.bases.push(rect_tuple(r));
@@ -257,12 +258,18 @@ impl Out {
 
     /// The tops laid so far, in lay order.
     pub fn tops(&self) -> impl Iterator<Item = &Top> {
-        self.tops.iter().map(|(t, _, _)| t)
+        self.tops.iter()
     }
 
     /// The element: its rows compacted (`swatches` say which finishes hide what they cover), a contact keep-out over
-    /// each top (`lawn` for a lawn top, else `paved`) and `facts` with the paths, pieces, tops and bases appended.
-    pub fn finish(self, mut facts: FillFacts, swatches: &impl Swatches) -> Result<ElementOut<FillFacts>, SiteError> {
+    /// each top (`lawn` for a lawn top, else `paved`), a plan region over the plate's band of the district `d`
+    /// (`primaries::view::keep`), and `facts` with the paths, pieces, tops and bases appended.
+    pub fn finish(
+        self,
+        mut facts: FillFacts,
+        swatches: &impl Swatches,
+        d: &District,
+    ) -> Result<ElementOut<FillFacts>, SiteError> {
         let rows = self.writer.finish();
         let opaque = Opaque::for_rows(swatches, &rows).map_err(|e| SiteError::Name(e.to_string()))?;
         let spec = Spec {
@@ -273,19 +280,17 @@ impl Out {
         };
         let rows = compact(&rows, &spec)?.rows;
         let owner = self.id.node_id().clone();
-        let (paved, lawn) = (class(PAVED)?, class(LAWN)?);
         let contact = Clearance::new(CONTACT, 0.0)?;
         let mut keep_outs = Vec::with_capacity(self.tops.len());
-        for (top, z0, z1) in &self.tops {
+        for top in &self.tops {
             let [cx, cy, hu, hv, yaw] = top.rect;
-            let corners = Rect::new(Vec2::new(cx, cy), hu, hv, yaw).corners();
-            let solid = geom::Solid::Prism(geom::solid::Prism::new(&corners, *z0, *z1).map_err(KeepOutError::from)?);
-            let cls = if top.surface == Surface::Lawn { &lawn } else { &paved };
-            keep_outs.push(KeepOut::inflated(owner.clone(), cls.clone(), &solid, contact.clone())?);
+            let corners = Rect::new(Vec2::new(cx, cy), hu, hv, yaw).corners().to_vec();
+            let name = if top.surface == Surface::Lawn { LAWN } else { PAVED };
+            keep_outs.extend(prism_keep_outs(&owner, name, &[corners], d, &contact)?);
         }
         facts.paths.extend(self.paths);
         facts.pieces.extend(self.pieces);
-        facts.tops.extend(self.tops.into_iter().map(|(t, _, _)| t));
+        facts.tops.extend(self.tops);
         facts.bases.extend(self.bases);
         Ok(ElementOut {
             rows,
@@ -294,6 +299,13 @@ impl Out {
             layout: (),
         })
     }
+}
+
+/// The repo's district, for the fills' unit tests.
+#[cfg(test)]
+pub(crate) fn district() -> District {
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    crate::inputs::district::from_repo(&repo).unwrap()
 }
 
 /// The repo's swatches, for the fills' unit tests.
@@ -322,7 +334,7 @@ mod tests {
         let c = Course::new(-0.3, 0.05, F_DARK, family::PATHS, meta).surface(Surface::Over);
         o.part(&r, &c).unwrap();
         o.part(&r, &c.flags(LOCKED_NO_SHADOW).base()).unwrap();
-        let e = o.finish(FillFacts::default(), &swatches()).unwrap();
+        let e = o.finish(FillFacts::default(), &swatches(), &district()).unwrap();
         assert_eq!(e.rows.models.len(), 1);
         assert_eq!(e.rows.models[0].name, family::PATHS);
         assert_eq!(e.rows.meta[0].source_id, "house.site.path_pad.001");
@@ -351,7 +363,11 @@ mod tests {
         assert!(o.put(PIECE_KINDS[4], [6.0, 2.0, 0.0], 0.0, 0, 1.5, &owners).unwrap());
         assert!(o.piece("swing", [0.0; 3], 0.0, 0).is_err());
         assert_eq!(
-            o.finish(FillFacts::default(), &swatches()).unwrap().facts.pieces.len(),
+            o.finish(FillFacts::default(), &swatches(), &district())
+                .unwrap()
+                .facts
+                .pieces
+                .len(),
             1
         );
     }

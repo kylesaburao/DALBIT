@@ -10,15 +10,18 @@ mod site_view;
 use std::collections::{BTreeMap, BTreeSet};
 
 use kit::Kit;
+use poly::band::band_yrange;
 use seoul_core::compact::hidden::{CRow, hides};
 use seoul_core::consts::kit_refs::{COPLANAR_SET_PATH, JOINT_TOL_PATH};
 use seoul_core::finishes::Finishes;
 use seoul_core::finishes::{FinishKey, Swatches};
+use seoul_core::pyround;
 use seoul_core::rows::{Part, Ref};
 use seoul_core::{ElementId, ElementRows};
-use seoul_site::consts::base::D_WALK;
 use seoul_site::consts::base::kit_reads::BRASS_LINE_PATH;
-use seoul_site::facts::{FillFacts, PathLine};
+use seoul_site::consts::base::{D_LINK, D_PLAZA_R, D_PRIMARY, D_WALK};
+use seoul_site::consts::geom::BAND_EPS;
+use seoul_site::facts::{FillFacts, PathLine, PieceRow};
 use seoul_site::fills::footpath::{Ground, links, north, south, yard};
 use seoul_site::fills::out::Out;
 use seoul_site::fills::path::Paving;
@@ -27,6 +30,14 @@ use seoul_site::names::ids::{self, FORECOURTS};
 use seoul_site::names::kinds::FILL_ORDER;
 use seoul_site::names::rows::{EXIT_COMPONENT, role};
 use seoul_site::oracle::{OracleKey, OracleRow, PageOracle, compare, family_of};
+use seoul_site::primaries::frame::roads::boulevard_band;
+use seoul_site::primaries::view::poly_center;
+
+/// The page's places (`seoul_plan.DIGITS`): a piece's place compares at this.
+const PAGE_DIGITS: i32 = 3;
+
+/// The step between the link runs' starts the rule is tested at, studs.
+const LINK_SCAN: f64 = 7.0;
 
 /// The path names S5 lays, by their heads (the forecourt, the walks and corners, the footpath groups).
 const NAME_HEADS: [&str; 7] = [
@@ -85,43 +96,80 @@ fn s5s_fills_meet_the_page() {
     let brass_w = kit.number(&BRASS_LINE_PATH).unwrap();
     let joint_tol = kit.number(&JOINT_TOL_PATH).unwrap();
     assert!(FILL_ORDER.contains(&seoul_site::names::kinds::FOOTPATH));
+    let d = &view.facts.district;
     let mut built = BTreeMap::new();
     let mut lost = Vec::new();
+    let mut bollards = Vec::new();
     for n in FORECOURTS {
         let mut o = element(seoul_site::names::kinds::FORECOURT, &ids::forecourt_key(n));
         forecourt::forecourt(&mut o, &view, &pv, n).unwrap();
-        keyed(&o.finish(FillFacts::default(), &sw).unwrap().rows, &mut built);
+        keyed(&o.finish(FillFacts::default(), &sw, d).unwrap().rows, &mut built);
     }
     for e in &view.facts.archive.exits {
         let key = e.route_id.rsplit('.').next().unwrap();
         let mut o = element(seoul_site::names::kinds::EXIT, key);
         exit::exit(&mut o, &view, &pv, e, brass_w).unwrap();
-        keyed(&o.finish(FillFacts::default(), &sw).unwrap().rows, &mut built);
+        let out = o.finish(FillFacts::default(), &sw, d).unwrap();
+        bollards.extend(out.facts.pieces.iter().cloned());
+        keyed(&out.rows, &mut built);
     }
     let mut lane: Vec<PathLine> = Vec::new();
     for (fi, t) in view.towers.iter().enumerate() {
         let mut o = element(seoul_site::names::kinds::WALK, t.key());
         walk::walks(&mut o, &view, &pv, fi, D_WALK).unwrap();
-        let out = o.finish(FillFacts::default(), &sw).unwrap();
+        let out = o.finish(FillFacts::default(), &sw, d).unwrap();
         lane.extend(out.facts.paths.iter().cloned());
         keyed(&out.rows, &mut built);
         let mut o = element(seoul_site::names::kinds::FACE_KERB, t.key());
         face_kerb::face_kerbs(&mut o, &view, &pv, fi, (D_WALK, joint_tol)).unwrap();
-        keyed(&o.finish(FillFacts::default(), &sw).unwrap().rows, &mut built);
+        keyed(&o.finish(FillFacts::default(), &sw, d).unwrap().rows, &mut built);
     }
+    // One element per footpath group, as the nodes lay them (each compacted on its own).
     let g = Ground::new(&view, &pv, D_WALK);
-    let mut o = element(seoul_site::names::kinds::FOOTPATH, ids::FOOTPATHS[0]);
+    let group = |key: &str| element(seoul_site::names::kinds::FOOTPATH, key);
+    let mut o = group(ids::FOOTPATHS[0]);
     south(&mut o, &g).unwrap();
+    keyed(&o.finish(FillFacts::default(), &sw, d).unwrap().rows, &mut built);
+    let mut o = group(ids::FOOTPATHS[1]);
     lost.extend(north::north(&mut o, &g).unwrap());
-    for k in 0..links::LINKS.len() {
+    keyed(&o.finish(FillFacts::default(), &sw, d).unwrap().rows, &mut built);
+    for (k, key) in links::LINKS.iter().enumerate() {
+        let mut o = group(key);
         lost.extend(links::link(&mut o, &g, k).unwrap());
+        keyed(&o.finish(FillFacts::default(), &sw, d).unwrap().rows, &mut built);
     }
+    let mut o = group(ids::YARD_PATH);
     let (yard_x, yard_lost) = yard::yard_link(&mut o, &g, &lane).unwrap();
     lost.extend(yard_lost);
-    keyed(&o.finish(FillFacts::default(), &sw).unwrap().rows, &mut built);
+    keyed(&o.finish(FillFacts::default(), &sw, d).unwrap().rows, &mut built);
     println!("yard_link_x {yard_x}; lost {lost:?}");
-
+    // The links' lines against their `far` (D link off the walk edge): whether link_line's rule moved them.
+    let band = boulevard_band(d, &view.facts.block);
+    for (k, name) in links::LINKS.iter().enumerate() {
+        let sg = if k == 0 { -1.0 } else { 1.0 };
+        let far = band[k] + sg * D_LINK;
+        let ys: BTreeSet<i64> = built
+            .iter()
+            .filter(|(key, _)| key.component == role::PATH && key.placement == *name)
+            .flat_map(|(_, v)| v.iter().map(|p| p.centre[1].0))
+            .collect();
+        println!("{name}: far {far:.3}, its rows' y {ys:?}");
+    }
+    // The exits' bollards, each one of the page's Pieces at page precision.
     let page = PageOracle::load(&repo).unwrap();
+    let place = |p: &PieceRow| {
+        (
+            p.kind.clone(),
+            p.at.map(|v| pyround(v, PAGE_DIGITS).to_bits()),
+            pyround(p.yaw, PAGE_DIGITS).to_bits(),
+            p.seed,
+        )
+    };
+    let on_page: Vec<_> = page.pieces().iter().map(place).collect();
+    let unmatched: Vec<&PieceRow> = bollards.iter().filter(|b| !on_page.contains(&place(b))).collect();
+    println!("{} exit bollards, {} not on the page", bollards.len(), unmatched.len());
+    assert!(unmatched.is_empty(), "bollards not on the page: {unmatched:?}");
+
     let keys: BTreeSet<OracleKey> = page.keys().filter(|k| ours(k)).chain(built.keys()).cloned().collect();
     let (mut same, mut bad, mut rounded, mut hidden) = (0, Vec::new(), Vec::new(), Vec::new());
     for k in &keys {
@@ -202,4 +250,76 @@ fn hidden_by(x: &Part, containers: &[Part]) -> bool {
         let boxed = CRow::new(i + 1, c.clone(), String::new());
         hides(&boxed, &boxed.frame(), &row)
     })
+}
+
+/// `link_line`'s passes as the Python runs them (`seoul_landscape.py:623`, at most `LINK_STEPS` 16): the reference
+/// the one-pass rule is held to; `None` where they don't settle.
+fn link_line_passes(g: &Ground<'_>, sg: f64, edge_y: f64, x_start: f64) -> Option<f64> {
+    const LINK_STEPS: usize = 16;
+    let v = g.view;
+    let r = D_PLAZA_R + g.pv.joint;
+    let gap = D_PRIMARY / 2.0 + g.walk_w + 2.0 * g.pv.joint;
+    let parts: Vec<&Vec<geom::Vec2>> = v
+        .foundation_parts
+        .iter()
+        .flatten()
+        .filter(|q| (poly_center(q).y - v.root.y) * sg > 0.0)
+        .collect();
+    let far = edge_y + sg * D_LINK;
+    let mut yl = far;
+    for _ in 0..LINK_STEPS {
+        let x_end = v.circle_x(yl, r, true);
+        let over: Vec<(f64, f64)> = parts.iter().filter_map(|q| band_yrange(q, x_start, x_end)).collect();
+        let mut near = far;
+        if !over.is_empty() {
+            near = if sg > 0.0 {
+                far.min(over.iter().map(|b| b.0).fold(f64::INFINITY, f64::min) - gap)
+            } else {
+                far.max(over.iter().map(|b| b.1).fold(f64::NEG_INFINITY, f64::max) + gap)
+            };
+        }
+        if (near - yl).abs() < BAND_EPS {
+            return Some(near);
+        }
+        yl = near;
+    }
+    None
+}
+
+#[test]
+fn link_lines_rule_meets_the_pythons_passes() {
+    let repo = site_view::repo();
+    let view = site_view::site_view(&repo);
+    let kit = Kit::load(&repo).unwrap();
+    let pv = Paving::new(&view.facts.district, kit.number(&COPLANAR_SET_PATH).unwrap());
+    let g = Ground::new(&view, &pv, D_WALK);
+    let band = boulevard_band(&view.facts.district, &view.facts.block);
+    let (x0, x1) = (view.frame().bounds[0], view.root.x - D_PLAZA_R);
+    let (mut cases, mut moved, mut unsettled) = (0, 0, 0);
+    for (k, sg) in [(0, -1.0), (1, 1.0)] {
+        let far = band[k] + sg * D_LINK;
+        let mut x = x0;
+        while x < x1 {
+            match link_line_passes(&g, sg, band[k], x) {
+                Some(want) => {
+                    let got = links::link_line(&g, sg, band[k], x).unwrap();
+                    assert!(
+                        (got - want).abs() <= BAND_EPS,
+                        "side {sg} x {x}: rule {got}, passes {want}"
+                    );
+                    cases += 1;
+                    moved += usize::from((got - far).abs() > BAND_EPS);
+                }
+                None => unsettled += 1,
+            }
+            x += LINK_SCAN;
+        }
+    }
+    println!(
+        "link_line: {cases} runs agree with the passes, {moved} of them off far; {unsettled} the passes don't settle"
+    );
+    assert!(
+        moved > 0,
+        "no run moved the line off far: the rule's candidates went untested"
+    );
 }

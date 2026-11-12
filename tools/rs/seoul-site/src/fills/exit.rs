@@ -139,7 +139,7 @@ pub fn build(i: &BuildInputs, towers: &[TowerKey], key: &str) -> BuildResult<Fil
     let mut o = Out::new(ElementId::of(ids::SECTION, EXIT, key).map_err(SiteError::from)?);
     exit(&mut o, &view, &pv, e, brass_w)?;
     let swatches = FinishSet::from_inputs(i, &finish_keys(&FINISHES)?)?;
-    Ok(o.finish(FillFacts::default(), &swatches)?)
+    Ok(o.finish(FillFacts::default(), &swatches, &view.facts.district)?)
 }
 
 /// `seoul.site.exit.<key>`: the primaries (`fills::primaries`), `extra`, then `consts` (Kit's `COPLANAR_SET` and

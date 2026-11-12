@@ -238,7 +238,7 @@ pub fn build(i: &BuildInputs, towers: &[TowerKey], t: TowerKey) -> BuildResult<F
     let mut o = Out::new(ElementId::of(ids::SECTION, WALK, ids::tower_key(t)).map_err(SiteError::from)?);
     walks(&mut o, &view, &pv, fi, D_WALK)?;
     let swatches = FinishSet::from_inputs(i, &finish_keys(&FINISHES)?)?;
-    Ok(o.finish(FillFacts::default(), &swatches)?)
+    Ok(o.finish(FillFacts::default(), &swatches, &view.facts.district)?)
 }
 
 /// `seoul.site.walk.<key>`: the primaries (`fills::primaries`), `extra`, then `consts` (Kit's `COPLANAR_SET` among

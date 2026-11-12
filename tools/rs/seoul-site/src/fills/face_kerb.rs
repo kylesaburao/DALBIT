@@ -270,7 +270,7 @@ pub fn build(i: &BuildInputs, towers: &[TowerKey], t: TowerKey) -> BuildResult<F
     let mut o = Out::new(ElementId::of(ids::SECTION, FACE_KERB, ids::tower_key(t)).map_err(SiteError::from)?);
     face_kerbs(&mut o, &view, &pv, fi, (D_WALK, joint_tol))?;
     let swatches = FinishSet::from_inputs(i, &finish_keys(&FINISHES)?)?;
-    Ok(o.finish(FillFacts::default(), &swatches)?)
+    Ok(o.finish(FillFacts::default(), &swatches, &view.facts.district)?)
 }
 
 /// `seoul.site.face_kerb.<key>`: the primaries (`fills::primaries`), `extra`, then `consts` (Kit's `COPLANAR_SET` and
