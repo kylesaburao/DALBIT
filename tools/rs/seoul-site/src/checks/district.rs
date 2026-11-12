@@ -2,12 +2,14 @@
 //! `site.daero_centre` (C, on `site.district_block.main`), `site.plate_cuts_roads` (C, on `site.plate.main`). The
 //! district's roadways and Site walks are DistrictPlan's (`District::roadways`, `District::site_walks`); the plate's
 //! cuts are the held PlateCuts and Below's openings outside them (`site.plate.main`'s fact: an opening inside a cut
-//! meets no rect the cut doesn't).
+//! meets no rect the cut doesn't). The district's rects are read from its page, written to [`DISTRICT_DIGITS`] places,
+//! so `site.plate_cuts_roads` compares them at half that step past `overlaps`' eps: the check's form on page-precision
+//! geometry (b5's ruling; no new number).
 
-use crate::checks::geo::overlaps;
+use crate::checks::geo::{HALF_STEP, overlaps_by};
 use crate::checks::outcome::{SiteOutcome, listed};
 use crate::checks::subject::Subject;
-use crate::consts::checks::DISTRICT_EPS;
+use crate::consts::checks::{DISTRICT_DIGITS, DISTRICT_EPS, OVERLAPS_EPS};
 use crate::consts::site::ENTRY_PLAZA_DEPTH;
 use crate::error::SiteError;
 use crate::facts::PlanRect;
@@ -55,11 +57,12 @@ pub fn daero_centre(s: &Subject) -> Result<Vec<SiteOutcome>, SiteError> {
 pub fn plate_cuts_roads(s: &Subject) -> Result<Vec<SiteOutcome>, SiteError> {
     let d = &s.view.facts.district;
     let cuts = &s.view.facts.plate;
+    let eps = OVERLAPS_EPS + HALF_STEP * 10f64.powi(-DISTRICT_DIGITS);
     let hit: Vec<&PlanRect> = d
         .roadways
         .iter()
         .chain(&d.site_walks)
-        .flat_map(|r| cuts.iter().filter(|c| overlaps(r, c)).map(move |_| r))
+        .flat_map(|r| cuts.iter().filter(move |c| overlaps_by(r, c, eps)).map(move |_| r))
         .collect();
     let named = if hit.is_empty() {
         String::new()

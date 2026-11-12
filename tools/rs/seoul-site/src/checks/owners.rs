@@ -3,11 +3,15 @@
 //! and the footings' clearance over the whole section, `site.over_footings` (W). A part is its plan outline, the
 //! convex hull of its corners (`rd.corners`), tested against each owner's raw outline at grade (`Site.owners`).
 
-use geom::Vec2;
+use geom::pymath::radians;
+use geom::lattice::MILLI;
+use geom::{Vec2, Vec3};
+use seoul_core::rows::Part;
 use poly::convex::{convex_hull, overlap};
 use poly::locate::dist_pt_poly;
 use seoul_core::rows::geometry::corners;
 
+use crate::checks::geo::HALF_STEP;
 use crate::checks::outcome::{SiteOutcome, listed};
 use crate::checks::subject::Subject;
 use crate::consts::checks::{BOUNDS_EPS, OWNER_GROW};
@@ -15,12 +19,36 @@ use crate::error::SiteError;
 use crate::pieces::kinds::TREE;
 use crate::primaries::view::OwnerKind;
 
-/// Each of the element's parts: its plan outline and its least corner z.
-fn outlines(s: &Subject) -> Result<Vec<(Vec<Vec2>, f64)>, SiteError> {
+/// How far the output lattice's rounding may move a part's corner (the Python checks its parts before the page rounds
+/// them, `geom::lattice`): half a step on the centre, half of half a step on each side of its size, and, for each
+/// angle off zero, the corner's radius times half a step of a degree. b5's ruling: the check runs on page-precision
+/// geometry, so this bound joins the Python's grow; it is derived from the lattice, no new number.
+#[must_use]
+pub fn lattice_slack(p: &Part, corners: &[Vec3]) -> f64 {
+    #[allow(clippy::cast_precision_loss)]
+    let half = HALF_STEP / MILLI as f64;
+    let c = p.centre_f64();
+    let r = corners
+        .iter()
+        .map(|q| (*q - Vec3::new(c[0], c[1], c[2])).length())
+        .fold(0.0, f64::max);
+    let turned = p.angles.iter().filter(|(_, (poly, _, _))| poly.iter()|a| a.0 != 0).count();
+    #[allow(clippy::cast_precision_loss)]
+    let turn = turned as f64 * r * radians(half);
+    half + half * HALF_STEP + turn
+}
+
+/// Each of the element's parts: its plan outline, its least corner z and its lattice slack ([`lattice_slack`]).
+fn outlines(s: &Subject) -> Result<Vec<(Vec<Vec2>, f64, f64)>, SiteError> {
     let mut out = Vec::new();
     for p in &s.own()?.rows.parts {
         let c = corners(p);
         let z0 = c.iter().map(|q| q.z).fold(f64::INFINITY, f64::min);
+        let plan: Vec<Vec2> = c.iter().map(|q| Vec2::new(q.x, q.y)).collect();
+        out.push((convex_hull(&plan)?, z0, lattice_slack(p, &c)));
+    }
+    Ok(out)
+}|q| q.z).fold(f64::INFINITY, f64::min);
         let plan: Vec<Vec2> = c.iter().map(|q| Vec2::new(q.x, q.y)).collect();
         out.push((convex_hull(&plan)?, z0));
     }
@@ -34,14 +62,15 @@ pub fn no_overlap_owners(s: &Subject) -> Result<Vec<SiteOutcome>, SiteError> {
     let owners = v.owners();
     let top = s.frame_top();
     let mut bad: Vec<(usize, String)> = Vec::new();
-    for (i, (poly, z0)) in outlines(s)?.iter().enumerate() {
+    for (i, (poly, z0, slack)) in outlines(s)?.iter().enumerate() {
+        let grow = OWNER_GROW - slack;
         for o in &owners {
             let below = matches!(o.kind, OwnerKind::Ramp | OwnerKind::Shaft(_));
-            if overlap(poly, &o.poly, OWNER_GROW) && !(below && *z0 > top) {
+            if overlap(poly, &o.poly, grow) && !(below && *z0 > top) {
                 bad.push((i + 1, format!("{:?}", o.kind)));
             }
         }
-        if poly.iter().any(|p| (*p - v.root).length() < v.drum_r + OWNER_GROW) {
+        if poly.iter().any(|p| (*p - v.root).length() < v.drum_r + grow) {
             bad.push((i + 1, "the drum".to_owned()));
         }
     }

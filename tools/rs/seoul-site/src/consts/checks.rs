@@ -35,6 +35,9 @@ pub const TARGET_PAST: f64 = 2.0;
 pub const DISTRICT_EPS: f64 = 1e-6;
 /// `overlaps`' least overlap each way (`district_plan.overlaps`' `eps` default, `district_plan.py:577`).
 pub const OVERLAPS_EPS: f64 = 1e-6;
+/// The decimal places DistrictPlan writes its rects to (`r1`'s `round(v, 2)`, `district_plan.py:6865`): a rect's edge on
+/// the page stands at most half a step off the Python's.
+pub const DISTRICT_DIGITS: i32 = 2;
 /// The parts a placed piece adds, by piece kind (`PIECE_PARTS`, `seoul_landscape_base.py:110`), in
 /// `names::rows::PIECE_KINDS` order.
 pub const PIECE_PARTS: [usize; 7] = [60, 5, 11, 15, 3, 4, 12];
@@ -63,7 +66,8 @@ const fn lit(file: &'static str, line: usize, text: &'static str) -> Literal {
 }
 
 /// Each literal above at its line.
-pub const LITERALS: [Literal; 15] = [
+pub const LITERALS: [Literal; 16] = [
+    lit(DISTRICT_PY, 6865, "round(v, 2)"),
     lit(CHECKS_PY, 57, "overlap(poly, op, -1e-3)"),
     lit(CHECKS_PY, 59, "s.drum - 1e-3"),
     lit(CHECKS_PY, 85, "e = 1e-3"),
