@@ -40,8 +40,9 @@ b5r-64-doorsturn 8f46de1b6, building Stadium and Below for item 30's test; TestP
   36.1's density, asks whether to add enclosed rooms or a mezzanine: after the reset), gust-sky (move plan
   223534a98, area file 648ada385), needle-sky (89a8aa097), skygate-sky (7bd31aac6), b7 (03bf66ce0), tower-review.
 
-- gust-sky Opus ac489864a5da2d422 (the user: "Start step 1 now, offline"): brief 66 step 1, the building frame at today's
-  place, offline only; turn 1 waits for the reset and my release; cars stay homed at 151 (answer 12).
+- gust-sky Opus ac489864a5da2d422: brief 66 step 1 READY for turn 1 (gust-sky-66-frame 0542957a5; mock_snapshot SAME on
+  five roots, numerics byte-identical, ECLIPSE proofs SAME; area file 79e222ab8 has the turn 1 checklist, the recipe text
+  I land with it, and step 1b by owner). Stopped until turn 1 is released after the reset.
 
 **After the reset:** new Opus builders of the same names from their area files (b6's Fitout skeleton is on main at
 f5f97bf3e: Fitout kind, ids, five package stubs with no gust_sky, the pieces API with the bench, sign rows), GUST first: gust-sky (turn 1, brief
