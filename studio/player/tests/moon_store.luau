@@ -12,6 +12,7 @@ local HudNames = require("../client/HudNames")
 local KitArg = require("./kit_arg")
 local MoonLayout = require("../client/MoonLayout")
 local MoonPaneRules = require("../client/MoonPaneRules")
+local MoonPaneView = require("../client/MoonPaneView")
 local MoonParts = require("../client/MoonParts")
 local MoonRules = require("../client/MoonRules")
 local MoonStoreRules = require("../client/MoonStoreRules")
@@ -317,7 +318,7 @@ test("a pack in the pane: BUY R$ n on the ROBUX main role, opening Roblox's prom
 	local item = kitPack(false)
 	local m = MoonPaneRules.new(NAMES, M)
 	local ctx: MoonPaneRules.Ctx = { now = 0, balance = 0, staff = false, others = {} }
-	local v = MoonPaneRules.view(m, item, ctx, M, false)
+	local v = MoonPaneView.view(m, item, ctx, M, false)
 	local buy = v.rows[1].buttons[1]
 	eq(buy.words, string.format(M.RobuxActionFormat, M.Buy, MoonRules.robux(item.price :: number, M)), "BUY R$ n")
 	eq(buy.role, HudNames.ButtonRole.RobuxMain, "the ROBUX main role")
@@ -347,7 +348,7 @@ test("a pack's gift: GIFT TO, SEND, then CONFIRM R$ n, then Roblox's prompt for 
 	)
 	MoonPaneRules.press(m, MoonPaneRules.Act.Send, item, ctx(2), 7)
 	eq(m.phase, MoonPaneRules.Phase.GiftConfirm, "CONFIRM first")
-	local v = MoonPaneRules.view(m, item, ctx(2), M, false)
+	local v = MoonPaneView.view(m, item, ctx(2), M, false)
 	local yes = v.rows[#v.rows].buttons[2]
 	eq(
 		yes.words,

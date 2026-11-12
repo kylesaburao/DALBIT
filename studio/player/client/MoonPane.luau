@@ -18,7 +18,7 @@
 --   pane.state() -> MoonPaneRules.Machine
 --   pane.preview(gui?) -> MoonPreview.Preview?   the panel's preview (the grids mount their cards through it), made on
 --                               `gui`'s ScreenGui when there is none yet
---   pane.focus() -> GuiObject?  the button the state's focus target is (MoonPaneRules.view's focus): CONFIRM after BUY,
+--   pane.focus() -> GuiObject?  the button the state's focus target is (MoonPaneView.view's focus): CONFIRM after BUY,
 --                               BUY after CANCEL; the gamepad's selection moves to it whenever the state changes while it
 --                               is inside the pane
 --   pane.setStore(fn)           GET MOON and VIEW PASS: fn(MoonPaneRules.Store) opens STORE there (MoonHud's wiring);
@@ -58,6 +58,7 @@ local MoonLayout = require("./MoonLayout")
 local MoonLook = require("./MoonLook")
 local MoonNames = require("./MoonNames")
 local MoonPaneRules = require("./MoonPaneRules")
+local MoonPaneView = require("./MoonPaneView")
 local MoonPreview = require("./MoonPreview")
 local MoonPreviewRules = require("./MoonPreviewRules")
 local MoonType = require("./MoonType")
@@ -307,7 +308,7 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 		body.AutomaticSize = Enum.AutomaticSize.Y
 		look.list(body, V.PaneGap)
 		local compact = draw.mode ~= nil and draw.mode ~= MoonLayout.Mode.Wide
-		local v = MoonPaneRules.view(m, shown, ctx(), V, compact)
+		local v = MoonPaneView.view(m, shown, ctx(), V, compact)
 		header(body, shown, v)
 		for _, r in v.rows do
 			rowFrame(body, r)
