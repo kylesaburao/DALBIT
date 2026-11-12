@@ -6,8 +6,10 @@
 //! - [`forecourt`], [`exit`], [`walk`], [`face_kerb`], [`footpath`] (S5).
 //! - [`yard`], [`service_head`], [`frames`], [`approach`] (S6).
 //! - [`lawn`] (S4).
+//! - [`cut`]: `tower_cut`, the plaza's and the exits' cut against the towers (S4).
 
 pub mod approach;
+pub mod cut;
 pub mod entry;
 pub mod exit;
 pub mod face_kerb;
