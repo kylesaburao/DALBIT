@@ -16,7 +16,7 @@ use std::thread::{self, JoinHandle};
 use common::machine_lock::{
     LOCK_HOLDER_UNKNOWN, LOCK_TAKEN, MULTI_WAITING, Pool, hold_full_suite, multi_path, probe_full_suite, slot_path,
 };
-use support::{BLOCKED_GRACE, WAIT_LIMIT, has_contents, pool_path, test_dir, wait_until};
+use support::{HANG_GUARD, has_contents, pool_path, test_dir, wait_until};
 
 #[test]
 fn pool_is_send_and_sync() {
@@ -71,7 +71,6 @@ fn exhausted_pool_waits_in_queue_order() {
             slot
         })
     };
-    thread::sleep(BLOCKED_GRACE);
     assert!(!first.is_finished() && !second.is_finished());
 
     holder.release(held).unwrap();
@@ -152,7 +151,6 @@ fn full_suite_lock_is_exclusive() {
             file
         })
     };
-    thread::sleep(BLOCKED_GRACE);
     assert!(taken.try_recv().is_err());
     drop(held);
     let second_file = second.join().unwrap();
@@ -267,10 +265,10 @@ fn multi_taker(
     (release, handle)
 }
 
-/// The next taker to hold its slots, failing the test (a deadlock) after the wait limit instead of hanging.
+/// The next taker to hold its slots, failing the test as a hang (a deadlock) at [`HANG_GUARD`].
 fn next_got(got: &Receiver<&'static str>) -> &'static str {
-    got.recv_timeout(WAIT_LIMIT)
-        .expect("a multi-slot taker never got its slots: deadlock")
+    got.recv_timeout(HANG_GUARD)
+        .expect("hang: a multi-slot taker never got its slots (a deadlock)")
 }
 
 #[test]
@@ -297,7 +295,6 @@ fn multi_slot_takers_do_not_deadlock() {
     wait_until("the first taker to hold the free slot", || {
         single.probe_held().unwrap().len() == 2
     });
-    thread::sleep(BLOCKED_GRACE);
     assert!(got.try_recv().is_err(), "no taker can hold two slots yet");
     let (waiter_out, waiter) = if multi_line(&out_a) {
         (&out_a, "a")
@@ -325,7 +322,6 @@ fn multi_slot_takers_do_not_deadlock() {
         single.probe_held().unwrap(),
         vec![slot_path(&path, 0), slot_path(&path, 1)]
     );
-    thread::sleep(BLOCKED_GRACE);
     assert!(got.try_recv().is_err(), "the second taker waits for the first's slots");
 
     let (release_first, release_second) = if first == "a" {

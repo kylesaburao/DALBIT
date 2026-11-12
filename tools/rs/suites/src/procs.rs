@@ -245,17 +245,20 @@ mod tests {
         assert_eq!(run.status, "exit -15");
     }
 
+    /// Catches a timeout that waits for its group instead of ending it: the sleeps outlast any test, so a run that
+    /// waited for them would end with an exit code, not the timeout's status. No clock is read. The output kept from
+    /// before the timeout is checked as a prefix of what the shell writes, since how much of it a loaded machine gets
+    /// out before the timer fires is not the test's to decide.
     #[test]
     fn timeout_ends_the_group() {
         let p = Processes::new();
-        let started = Instant::now();
         let run = p
-            .run_with_timeout("echo x; sleep 30 & sleep 30", &[], Duration::from_millis(300))
+            .run_with_timeout("echo x; sleep 900 & sleep 900", &[], Duration::from_millis(300))
             .unwrap();
-        assert!(started.elapsed() < Duration::from_secs(10));
         assert_eq!(run.code, None);
-        assert_eq!(run.lines, ["x"]);
-        assert!(run.status.starts_with("timed out after"));
+        assert!(run.status.starts_with("timed out after"), "{}", run.status);
+        let lines: Vec<&str> = run.lines.iter().map(String::as_str).collect();
+        assert!(["x"].starts_with(&lines), "{lines:?}");
     }
 
     #[test]
