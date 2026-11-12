@@ -883,3 +883,6 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     9. No explanatory hint text (the user: "stop with the LLM fluff text \"MISS IT: BACK OF DJ LINE\""): the panel and
        cards show state, names, numbers and actions only; consequence lines such as MISS IT: BACK OF DJ LINE and MISS
        AGAIN: OFF DJ LINE are removed from the boards and never built.
+166. **CALL at the pass** (the director's call, 2026-11-11, from g2's landing 2c867c29b): CALL marks a tray called only
+    when it is the player's own last MATCH and that ticket is Plating or Plated in the kitchen lane; another PASS
+    worker can't call a tray they didn't match, so credit stays with the worker who matched it.
