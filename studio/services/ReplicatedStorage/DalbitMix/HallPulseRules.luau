@@ -47,8 +47,9 @@
 --   HallPulseRules.published(frame, hasLead)   -- the hall's beat for the lightsticks (MixNames.Lights.Pulse): while the lights
 --                                                 run (gate above 0) with a lead feed, the frame's pulse over a full-weight
 --                                                 beat's height at its L and scale (height(1, level, scale)), held to 0..1, so
---                                                 it peaks at 1 on the beat under the house track and the decks as ECLIPSE's
---                                                 Beat does; nil otherwise (the lightsticks then stay as built)
+--                                                 a full-weight beat peaks at 1 under the house track and the decks as
+--                                                 ECLIPSE's Beat does (in a deck blend a beat peaks at its deck's weight); nil
+--                                                 otherwise (the lightsticks then stay as built)
 --   HallPulseRules.stripTransparency(drive, params) -- StripRest less StripDrive x drive
 --   HallPulseRules.panelBrightness(base, lift)  -- a hanji panel's: base x (1 + PanelLift x lift)
 --   HallPulseRules.fade(rest, value, gate)     -- from the built state at gate 0 to the value at gate 1

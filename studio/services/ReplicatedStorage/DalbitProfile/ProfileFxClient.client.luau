@@ -8,7 +8,7 @@
 -- The beat is ClubRig's: the Beat attribute (ClubNames.Signal.Beat) of the Rig model under Workspace.Dalbit.Building,
 -- found as ClubShake finds it. A glow reads it only while its part is inside ECLIPSE (VenueHere.at). In the entrance hall
 -- the beat is the hall lights': the attribute MixNames.Lights.Pulse on the Folder MixNames.Lights.Folder that HallPulse
--- makes under this player's PlayerGui, read while the part is inside the hall's gate (HallPulseRules.inGateWorld, the
+-- makes under the LocalPlayer (where a respawn leaves it), read while the part is inside the hall's gate (HallPulseRules.inGateWorld, the
 -- gate HallPulse runs on). ProfileFxRules.beatAt picks between them; anywhere else, while the Rig is not streamed in, and
 -- while the hall lights are idle on this client, a lightstick stays lit as built. A glow's level (ProfileFxRules) shows as the part's
 -- transparency (a number write, nothing allocated); a drifting part's Color is set from its own colour and its target
@@ -36,7 +36,6 @@ local VenueNames = require("../DalbitClub/VenueNames")
 local E, Fx = Kit.Profile.Effects, Catalogue.Fx
 local INST, RIG = ClubClientNames.Inst, ClubClientNames.Rig
 local LIGHTS = MixNames.Lights
-local PLAYER_GUI = "PlayerGui" -- Roblox's name for the player's PlayerGui
 local hallGate = HallPulseRules.gate(Plan.DJ_FRONT[1], Plan.DJ_FRONT[2], Plan.Z_MAIN, Plan.Z_SOFFIT)
 
 type Entry = { part: BasePart, effect: string, restTransparency: number, restColour: Color3, targetColour: Color3? }
@@ -128,7 +127,7 @@ local function beatNow(): number?
 	return if type(beat) == "number" then beat else nil
 end
 
--- the hall lights' Folder (HallPulse's, under this player's PlayerGui), kept as it comes and goes
+-- the hall lights' Folder (HallPulse's, under the LocalPlayer), kept as it comes and goes
 local hallFolder: Instance? = nil
 local function takeHallFolder(inst: Instance)
 	if inst.Name == LIGHTS.Folder and inst:IsA("Folder") then
@@ -183,11 +182,10 @@ for _, d in building:GetDescendants() do
 end
 scope:add(building.DescendantAdded:Connect(takeRig))
 
-local playerGui = player:WaitForChild(PLAYER_GUI)
-for _, child in playerGui:GetChildren() do
+for _, child in player:GetChildren() do
 	takeHallFolder(child)
 end
-scope:add(playerGui.ChildAdded:Connect(takeHallFolder))
+scope:add(player.ChildAdded:Connect(takeHallFolder))
 
 syncReduce()
 scope:add(player:GetAttributeChangedSignal(Kit.House.ReduceMotion):Connect(syncReduce))

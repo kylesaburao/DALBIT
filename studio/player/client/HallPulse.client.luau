@@ -11,8 +11,9 @@
 -- so it doesn't pulse where that fader is 0. With that fader missing the level reads as a gap (hold, then fall) and the
 -- curve's rms decides the pulses.
 -- It publishes the hall's beat for the lightsticks (ProfileFxClient): the attribute MixNames.Lights.Pulse on the Folder
--- MixNames.Lights.Folder it makes under the player's PlayerGui, HallPulseRules.published (0..1, 1 on the beat; cleared
--- while the lights are idle or outside the gate). It writes nothing to the server.
+-- MixNames.Lights.Folder it makes under the LocalPlayer (not PlayerGui, which a respawn clears, so the Folder lasts the
+-- session), HallPulseRules.published (0..1, 1 on a full-weight beat; cleared while the lights are idle or outside the
+-- gate). The Folder is local to this client; it writes nothing to the server.
 -- When it runs: the player is on the main floor within Config.GateRadius of DJ_FRONT (checked every Config.GateCheckSeconds), the gate
 -- fades the lights from and back to the built state over FadeSeconds, and one RenderStepped connection lives only while the gate
 -- is open or fading. Each deck's beat number is looked up per frame (no allocation); the decks' levels and bass are sampled
@@ -44,8 +45,8 @@ local WARN = "DalbitPlayer.HallPulse: "
 local HOUSE_DECK = "House" -- the one feed's id when the house track drives the lights
 local Config = MixConfig.Lights
 local Deck = MixNames.Deck
--- Roblox's names: the character's root part and the player's PlayerGui
-local ROBLOX = table.freeze({ Root = "HumanoidRootPart", PlayerGui = "PlayerGui" })
+-- Roblox's names: the character's root part
+local ROBLOX = table.freeze({ Root = "HumanoidRootPart" })
 local HANDED = SoundNames.Prefix.Handed .. MixConfig.Audio.HallZone -- SoundSync's mark: the hall zone is handed to the decks
 local HALL_PLAYLIST = (Kit.Sound.Playlists :: { [string]: { string } })[MixConfig.Audio.HallZone]
 -- the hall zone's music fader, beside its player (Build's Systems.Sound; MusicRooms sets its Volume)
@@ -452,7 +453,7 @@ end
 local function start()
 	local folder = Instance.new("Folder")
 	folder.Name = MixNames.Lights.Folder
-	folder.Parent = player:WaitForChild(ROBLOX.PlayerGui)
+	folder.Parent = player
 	pulseFolder = folder
 	scope:add(function()
 		pulseFolder = nil
