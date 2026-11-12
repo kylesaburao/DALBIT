@@ -284,7 +284,7 @@ local function slotTrack(l: Lanes, parent: Frame, selected: number?, vertical: b
 		strip.ScrollingDirection = Enum.ScrollingDirection.X
 		strip.AutomaticCanvasSize = Enum.AutomaticSize.X
 		strip.CanvasSize = UDim2.new()
-		strip.Size = UDim2.new(1, 0, 0, draw.D.TargetHeight + 2 * (draw.D.TrackPadding + draw.D.RingWidth))
+		strip.Size = UDim2.new(1, 0, 0, (MoonShopRules.strip(draw.D)))
 		draw.look.place(strip, parent)
 		build(strip)
 		return nil
@@ -390,7 +390,8 @@ local function compactView(l: Lanes, b: Frame, root: Frame, slot: number?)
 	end
 	slotTrack(l, root, slot, false)
 	local gridLane = clearFrame()
-	gridLane.Size = UDim2.fromScale(1, 1)
+	local _, taken = MoonShopRules.strip(draw.D)
+	gridLane.Size = UDim2.new(1, 0, 1, -taken) -- under the strip, so the last row scrolls into view
 	look.place(gridLane, root)
 	local g = grid(l, gridLane, true)
 	onClear(b, draw, l.pane, { g })
