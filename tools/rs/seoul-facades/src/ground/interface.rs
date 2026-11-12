@@ -6,9 +6,9 @@
 //!   rows (`tests/interface_parity.rs`): [`pilaster`] (GUST's and SKY GATE's pilasters and caps) and [`neck`] (the
 //!   passage's opening and the neck's glass end walls);
 //! - [`COPIED`]: the landing pieces copied verbatim from today's page (brief 64 item 27, "Copy landing pieces"), from
-//!   [`copied`]'s data file: the neck's roof, SKY GATE's shoes, bearer and bearer beam, the roof seats and the tie shoes'
-//!   stone (the rows the Roof's and the forks' tie plates land on), NEEDLE's seat patch and its fin stub. No other row
-//!   of today's towers goes into an element.
+//!   [`copied`]'s data file: the neck's roof, SKY GATE's shoes, bearer and bearer beam, the roof seats and the tie
+//!   shoes' stone (the rows the Roof's and the forks' tie plates land on), NEEDLE's seat patch and its fin stub. No
+//!   other row of today's towers goes into an element.
 //!
 //! [`interface`] gives the band's rows, one element per class (`towers.<Tower>.interface.<b>.0.0`, `b` the class's
 //! place in [`Class::ALL`]), and its keep-out solids for `keep::Inputs::interface_band`: every row's volume and the
@@ -16,8 +16,8 @@
 //! joint block (27.67 to 67) is the Stadium's rows (`seoul_stadium_joint_block.build`, the Stadium page), not the
 //! Towers': the band reserves its volume through the passage's opening and builds no rows for it.
 //!
-//! Each row stands for the study's `collar` call (the band replaces the collar's pieces in the drum sector), its tag the
-//! tower's builder, [`Helper::Collar`] at the `collar` function's line, numbered across the tower.
+//! Each row stands for the study's `collar` call (the band replaces the collar's pieces in the drum sector), its tag
+//! the tower's builder, [`Helper::Collar`] at the `collar` function's line, numbered across the tower.
 
 pub mod copied;
 pub mod error;

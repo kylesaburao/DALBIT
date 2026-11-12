@@ -75,7 +75,10 @@ const SEAT_PLATE_Z: (f64, f64) = (89.058, 105.425);
 /// A Meta placement's separator (`Needle.Lobby`).
 const PLACEMENT_SEP: char = '.';
 /// The command that rewrites the data file.
-const EXTRACT: &str = "cd tools/rs && CARGO_BUILD_JOBS=2 cargo test -p seoul-facades --test interface_copied -- --ignored write_interface_rows";
+const EXTRACT: &str = concat!(
+    "cd tools/rs && CARGO_BUILD_JOBS=2 cargo test -p seoul-facades --test interface_copied",
+    " -- --ignored write_interface_rows"
+);
 
 fn repo() -> PathBuf {
     interface_support::repo()

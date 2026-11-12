@@ -1,5 +1,6 @@
 //! `towers.interface-parity` (the plan's section 9) for the law-built classes ([`LAW`]; the copied ones are
-//! `interface_copied`'s): the interface band's rows equal today's Python Towers rows of those classes, read at run time from the committed Towers pages (`studio/context/SeoulPlanTowers*.luau` through
+//! `interface_copied`'s): the interface band's rows equal today's Python Towers rows of those classes, read at run
+//! time from the committed Towers pages (`studio/context/SeoulPlanTowers*.luau` through
 //! `seoul_core::decode::read_section`), so a regenerated page (b2's towerfix2) is checked as it stands, never a frozen
 //! copy. The band is built from the repo's own forms, joints and stone specs (`interface_support`).
 //!

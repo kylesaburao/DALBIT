@@ -2,8 +2,8 @@
 //! opening over the drum span, from the street to the drum's top, and the neck's two glass end walls
 //! (`seoul_towers_lobby_design.neck_walls`), from the floor to the passage's head along the joint's end rays.
 //!
-//! - The bearing is the joint opening's (`_shared`: the mean of its two seam edges' plan angles about the root); the end
-//!   rays lie the opening's half-angle either side of it (`end_rays`; the hall holds them to the joint block's).
+//! - The bearing is the joint opening's (`_shared`: the mean of its two seam edges' plan angles about the root); the
+//!   end rays lie the opening's half-angle either side of it (`end_rays`; the hall holds them to the joint block's).
 //! - The opening ([`Passage`]): where each end ray first crosses the collar's outline at grade (`collar_hit`), both on
 //!   one edge, and where it enters the shaft's outline at grade. The joint block (the Stadium's rows) fills it over the
 //!   neck's roof and the passage runs under it, so it is the band's void as a keep-out, not rows.
