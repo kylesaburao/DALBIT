@@ -125,62 +125,101 @@ attempt, superseded. mb2-line, mb2-perfect, mb2-shop, mb2-retention, mb2-debtfix
   - HallPulse, the hall lights client driven by the mix (e5a3eaa53): HallPulseRules, HallPulseFixtures, MixConfig.Lights.
 - Not verified in Studio or Play: the DJ stack, HallPulse (the user play-tests, item 137).
 
-**State (builder g2, 2026-11-11 late; hand-over to a fresh g2). Start here.** g2 owns this area plus the MOON panel,
-DalbitWork, DalbitProfile and the tool-job files; it reports to the gameplay director (`main`). board-check (item 157)
-verifies each screen against its boards: per item 164 every screen landing gets a new `playtest` capture run (desktop
-plus 844x390 and 667x375 through the Studio-only override `LocalPlayer:SetAttribute("ViewportOverride",
-Vector3.new(844, 390, 1))`, crop from (0,0) at W*1830/1115 x H*1080/658, clear with nil; chat and jump are not confined),
-and the capture paths go to board-check; Play runs are one at a time, coordinate the MOONLIGHT slot with board-check.
+**State (builder g2, 2026-11-12 early, the second g2; session closed for the night). Start here.** g2 owns this area
+plus the MOON panel, DalbitWork, DalbitProfile and the tool-job files, and the house UI components; it reports to the
+gameplay director (`main`). g4 owns the venue DJ (MixVenues, MixVenueNames, MixVenue*, MixVenueShare, MixBind/MixBound;
+docs/builders/mb4.md) and asks g2 before touching shared DalbitMix modules. board-check verifies every screen landing
+from a capture Play run (full images only, no crops: docs/ops/ui-loop.md; the in-Studio overlap gate
+studio/gates/hud_overlap.luau runs at each size and state). Ask the director before every Play run in MOONLIGHT.
 Worktrees: /private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/.
+Working notes: scratchpad g2notes/ (queue.txt, brief-common.md for implementer briefs, capture3-brief.md).
 
-Rules in force (all in BUILDER.md, rules.md): one area's fix branches land as one (3b); land by hand per 3a: the
-changed files' own suites with `run_suites --cache --only`, never which_suites' wide set and never a Seoul or club
-show-data suite for HUD work, then `code_quality --rebaseline` (commits new files), then push with up to three
-rebase-and-push retries; report sha, suite count and wall time per landing; no pipe on a chained step without pipefail;
-CARGO_TARGET_DIR stays unset. Main's known reds until towerfix2's turn: club/tests/show/seoul_room.luau and
-context/tests/seoul_stadium_wall_forks_land_test.py (name them in hand-landing commits). Item 174/rules.md "States and
-screen space are explicit": one general rule per situation (one "leaves the music area" event, one free-then-place
-step), every HUD element claims its region through one layout owner, a Play bug means a rule was too narrow. Item 176/
-rules.md "UI is composed from one component hierarchy". Implementer briefs must say all of this; implementers check types
-with a one-shot `rojo sourcemap` (the gate caught 3 errors they missed without it).
+How landings go now:
+- Land through `tools/land.sh` only. A "needs the director" stop (a folder vanishing, or deletes and adds in one
+  folder) goes to the director with the sha, the folder check's output and the add/delete list; director-1 lands it
+  with `land.sh --director`.
+- Implementers run `tools/rs/bin/code_quality --check-new` once before hand-back, as a background job waited on with
+  mwait, never --rebaseline, and fix every FAIL (new-debt included). New implementers have SendMessage: name g2 and
+  their siblings in each brief.
+- A branch carrying commits that already landed under other shas conflicts in land.sh's rebase: merge origin/main, then
+  `reset --soft origin/main` and one commit.
+- UI is Fusion (rules.md "UI is built with Fusion"; vendored at ReplicatedStorage.Packages.Fusion, v0.3-beta, outside
+  the gate). Components are `HudX.X(scope, props) -> root` with props in HudProps, Roblox layout objects inside, pure
+  rules modules beside them; components.md is the spec and is kept current with the code.
+- Text widths: HudFontMetrics (Studio-measured; its test fails when Kit's face or tier sizes change). Text steps down
+  one tier, then truncates (HudTypeRules.fit, HudType.Label's `fit` prop), never wraps.
+- Screen space: HudRegions.solve owns placement (items 174, 180, 183, 186.1): one overlay layer for the emergency pill
+  only; on phones an open edge panel hides every other rail disc; the rail stands at EdgeSlot.margin, flush to the
+  notch inset (item 187).
 
-Landed this session: 116bfbcaf BC-LIGHTS; d642509b6 item 162 (screen 4 closed); 6e28d7f6e setLongestTrack; 94ad4afeb
-item 153.1 presence; 2c867c29b item 150 and JOB-R1-6/7; 7a915a65b item 151.2/3 rail; cdb43b601 items 153.2/153.4;
-2405d9eb7 item 156 jog; 6a6130c5c BC-MOON batch 1 and item 160; 8766088ac g2-hud1 (the viewport override, BC-MOON 4, 5,
-16, 18, 22, item 168, items 155/158, BC-CARDS 1, 2, 4, 8, 9, 10, the chat rect, 154.3, 169.1, 169.4); 5735be2e6 the
-MixPanelLayout split (MixLayout* behind the facade) and items 167(c), 167.4, 167.5; 6f127afce BC-DJ B (BC-DJ 2, 18 with
-153.3, 19, 21; RUN under the panel's cover; the seated take as the general MixLineFree free-then-place step).
+Landed this session (all through land.sh unless noted): e5c71ec6d item 171 coin (by hand); ea4d212b5 the DJ batch
+(BC-DJ A, djlook's DJ LINE disc and panel, q1: LEAVE confirm line removed, canBuy published); 35c817cb9 item 179 tokens
+plus the HudRegions skeleton; b38de0765 gatefix (MixPanelView, HudLook); afe51ac38 audit step 3 (LiftBodies.place,
+LiftHolds); 60418a1bf audit step 1 (MixLineRules.seatEnded, MixLineSeat); 08213f641 the Lifts hold registration (recorded
+in b6-rust-facades.md); 3804c2a35 regfix; 0ad39b4f2 MOON round 3 and the balance fixture; 60513a764 controls; 3c4d2d203
+items 183 and 180; 3b2243895 Fusion vendored; 674634a15 hud_overlap gate; ed26f54c6 audit step 4 (out of the music
+area); 3d46913c5 the Fusion components; 356277fef components.md; f989f1d65 containers; b36bdf8a4 item 186.1 rule;
+105735931 HudFontMetrics; 9a7ecb2cc GOALS/STATS sizing; a3935b76d (director-1) the item 170 pane plus GOALS/STATS round 2;
+e5fdf04f7 (director-1) the hudicons Rust rewrite (tools/hud and icon_shapes.py gone; Notice glyphs cross and info);
+1649fa7ac item 187 disc inset; f561dd76f the MOON fix round (item 188 2, 3, 5, the short state, disc labels, headers,
+GOALS rows, STATS columns); c6cc06f0a audit step 5 (MixLineRules.decksOf, MixLineHolds; a non-owner's release is a
+no-op; line seats handed from their start).
 
-Ready, not landed:
-1. g2-djlook (b8281c892, rebased on main c3c1dfc94): item 159's DJ LINE disc and panel (MixLineDiscFlow, MixLinePanel,
-   MixLinePanelLayout, DjLine.client, DjLinePanelView), the cards folded to the call-up and turn-end card, UNLOCK's
-   balance from ProfileState, HudViewport routing. Lands with BC-DJ A (director). 061786c61 fails selene alone; b8281c892
-   fixes it.
-In flight (their reports come to the director or the fresh g2):
-2. g2-bcdja (implementer a2680b4eb1cc1d790): BC-DJ 1, 4 to 17 (not 2, 3), 20, 22 and R2-DJ-2 (667 panel in the topbar band).
-3. g2-moonr3 (ab75aa6f961d6f37e): MOON round 3 R3-1, 2, 3, 5, 6, 7, 8 and item 172(a)'s Studio-only MOON balance fixture.
-4. g2-moonicon (a1088e31c0df83f64): item 171, the MOON coin icon and the shared Amount component; send the director the
-   upload file path for USER_REQUIRED_ACTIONS.md.
+Not landed:
+- g2-djplay at 0a65ff894 (WIP, pushed to origin/g2-djplay, not landed; implementer ac61d1bd1159e5ba5 stopped): g4's
+  HANMADANG Play findings. Done with tests: "FrontJobs: HallDj has no post stand" was a false alarm (FrontRules.fronts:
+  warn only for chips with a front prompt verb); the Tempo `at` requirement documented in MixNames' Remote header, with
+  a mix_state test (the client always sends it). Half done: the deck title overflow. TextTruncate.AtEnd trips the
+  overlap gate (TextFits false), so words must be cut in code: new HudTypeCut (step down, then cut words before "...",
+  HudFontMetrics) and MixPanelText (tone to tier) are written but untested and not wired into MixPanelView/MixPanelMake;
+  the widest venue title (about 388 px at Chip) far exceeds the 157 to 248 px row. Not fixed: the open DJ panel's
+  EdgeBox is empty on the first open (its Panel frame is made in the same tick, AbsoluteSize 0); plan: build the panel
+  pieces once, hidden, on a closed relayout before any take. Decide: HudType.Label's fit also uses engine truncation,
+  so fold HudTypeCut into HudType.Label (one owner) rather than a second cutter. Then --check-new and land.
 
-Queue after these landings, in order:
-- Follow-ups decided: remove "NO SHIFT PAY. JOBS STAY." from the LEAVE confirm (165.9); publish canBuy (store.mayBuy)
-  from DalbitProfile and hide DJ PASS from it; move MixLineFree into LiftBodies as the shared free-then-place step,
-  re-applied on slot or character change, used by Updraft and emotes (audit item 3).
-- docs/reviews/61-state-audit.md's migration order: 1 MixLineRules.seatEnded (the SHIFT pay race, WorkRequests vs
-  Mix.server); 2 one pure HudRegions.solve owner, touch controls first; 3 the shared free-then-place (above); 4 out of the
-  area for every line state; 5 deck locks from the line state; 6 one panel state.
-- Item 176 components (docs/ui-spec/moonlight-hud/Components.dc.html and components.md once drawn): Button by role at
-  fixed sizes, Toggle, Pill, Disc, Amount, ActionStack, PriceBlock, PaneHeader, Pane, EdgePanel, Card, one module each
-  with a typed API, sizes from Kit.Display, an offline test each; item 177 (every button 44 px, one fixed panel height)
-  lands with them. Then migrate the DJ, MOON and card screens; 159's look is restyled onto them (items 175 to 177 boards).
-- Items 170 (MOON item detail redraw, R3-4 included), 173 (turn-end card and call-up to an action pill above the
-  hotbar, shift pill bottom left): boards first, build after the user approves.
-- Owed Play checks: two-player handover rear and B2B sides (the director will ask about a 2-player Studio test);
-  the seated take after MixLineFree; the wide MOON and DJ Main layouts need the user to enlarge the Studio window (tell
-  the director when the run is ready); MOON purchase states once the balance fixture lands.
-- Lows: MOON-R1-2/3, the ProfileRules/Profile.server split, a LiftNames entry for LiftBodies (167.2), the item 149 and
-  141 leftovers.
-Working notes: scratchpad g2notes/queue.txt; the hand-landing script g2notes/handland.sh (passes --cache).
+Next round (the director's list, one implementer, one commit), from capture run 3 on f561dd76f
+(scratchpad g2notes/captures-moon3/, overlap.txt; board-check's verdicts in docs/reviews/61-board-check.md):
+- GOALS (desktop): real goal names are cut ("SEE THE SKY GARDEN AT..."); they must step down and fit, not cut (the
+  4 overlap-gate lines); the three SWAPs touch (no 8 px gap); "+MOON n" draws a bigger, brighter tier than the name and
+  count; at 667 the cut rows show no scroll cue;
+- STATS: the panel stays full width (about 700 px empty at the right); it sizes to its content;
+- SAVING OFF in its own header slot, never over the tab track (at 667 it overprints EVENTS, item 188.1);
+- the affordable state's ~70 px empty band between the price and BUY (item 188.4): an empty META line reserves no height;
+- the 3D preview kept under its overlay layer (the item draws over ON SHOW at 844 and 667, item 188.2);
+- staff-off for capture runs made to work (the staff flag is server-set; a client attribute does nothing).
+- Also: record the 24 px button-less ListRow line (no gap) in components.md (the director agreed); short state keeps
+  NEED n; the coin stays pending until the user's MoonCoin upload (Kit.Display.MoonCoinImage).
+Board-check on f561dd76f (docs/reviews/61-board-check.md, last section): item 188.3, .5 and .6 FIXED, .2's toggle fit
+FIXED; PASS shop-affordable, shop-short, buy-confirm, gift-empty. R3-7 at 667 (rail discs touching the panel) goes
+with the HudRegions glue.
+Then a capture run cleared with the director.
+
+Open, needs a word first:
+- L2: staff REMOVE DJ reaches only the hall. The fix passes the pressed zone, add-only, through the sky staff panel's
+  PanelMusic, HallDj (and its test) and SkyDj, then DeckHooks.remove; Mix.server routes it to that venue's line through
+  MixVenues. The sky owner's word is needed first (the director puts it to director-1).
+
+Queue after that, in order:
+- The HudRegions glue (item 186): EdgeCover is retired; each panel publishes only its claim; one client applies
+  HudRegions.solve's output to every element, including the disc clients in club (DanceHudView), sky (PanelFrame) and
+  DalbitFood (AwayTimer); per-panel cover setters in MixPanel and DjLine go; jump, RUN and the top stack stay beside
+  MOON and drop for the DJ and DJ LINE panels; R3-7 (sprint disc and hotbar touching the MOON panel) lands with it.
+- Every remaining TextAdvanceEstimate reader moves onto HudFontMetrics (HudButton's Fit width, Amount/AmountRules'
+  HudFontSpace, MixLayoutCtx, the DjLine and MixLine views, the layout tests).
+- Audit step 6 (one DJ panel state, extending MixPanelEdge).
+- Screens onto the components: DJ LINE (build to Components where ui-judge found the DjLine boards deviate: stacks 280 /
+  136 in a 320 pane, the Components pending state, the gap above the set group on the 4/8/16/32 ladder; list them as
+  board deviations), the emergency pill and shift pill (items 173, 178, 179; on phones the shift pill's goal shows as a
+  passing Message in the top stack, item 183.5; the confirm halves need an equal-halves width in HudButton, board S7
+  100 px), then the DJ panel and the rest of the MOON tabs. The MOON tab boards are being redrawn by moon-designer;
+  GOALS/STATS rebase onto them once approved (provisional: the tab track scrolls at 667/640, compact goal names 12 px).
+- Owed Play checks: two-player handover rear and B2B sides; HudViewport.safeRight on a real notch phone.
+- Lows: dead Kit.MoonPanel words from the old item view (NeedsMoon, GiftNeedsMoon, GiftNeedsPass, RobloxConfirms,
+  AlsoInOwned, Buying, NothingSpent, NoOneWithout, DragToTurn, TurnCap, ViewCap, ViewsJoin, StoreFreeLine,
+  QueueColumnGap/RowGap, StorePreviewHeight, SpendButtonWidth, GiftFromFormat); the header tag's keep-case flag
+  (usernames); HudToggle states, the compact focus ring, the key cap's dim; Profile.server at 991 lines (split before
+  adding); WorkHud's own canBuy copy; README's State field list lacks canBuy; components.md's SlotPill code block and
+  section 7's "new"/"becomes from" wording; MOON-R1-2/3; a LiftNames entry for LiftBodies (167.2).
 
 **Item 141, the hall DJ panel fix (builder g2, restarted 2026-11-11): on main at be289b63d** (branches g2-djfix, -layout, -client, -srv merged; new files MixPanelPieces, tests/mix_takeover; empty-deck "BPM --" is not on a board, the brief's suggestion). Choices for the director to overrule: the hotbar's keys are ignored while the panel is open; house fills skip quiet intros (MusicDj from 15.5 s); a called-off hand-over gives the decks back (a scope addition). The capture's GUI viewport was about 1510 x 855 (full mode), not item 141's 1000 x 585. Causes found (a read-only
 MOONLIGHT Play run, an offline simulation and the Fable review docs/reviews/61-dj-review.md) and fixed:
