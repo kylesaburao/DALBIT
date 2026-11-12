@@ -72,6 +72,9 @@ local N = table.freeze({
 	Tipsy = "Tipsy",
 	Hotbar = "Hotbar",
 })
+-- the regions the open DJ panel hides, whether or not they would fit (items 155.2, 180.2): the hotbar, the top stack,
+-- the corner (the shift pill) and the left cards
+local DECKS_HIDE: { HudRegions.Region } = { R.Hotbar, R.TopStack, R.Corner, R.LeftStack }
 -- the panels a test opens: none, the hall DJ panel, the MOON panel, the settings panel
 local PANEL = table.freeze({ None = "None", Decks = "Decks", Moon = "Moon", Settings = "Settings" })
 local PANELS = { PANEL.None, PANEL.Decks, PANEL.Moon, PANEL.Settings }
@@ -99,14 +102,19 @@ local function scaleOf(h: number): number
 	return SettingsRules.scale(h, D)
 end
 
+-- the screens made from the matrix that are phones (ScreenMatrix's `phone`)
+local PHONES: { [Screen]: boolean } = {}
+
 local function screenOf(m: ScreenMatrix.Screen): Screen
-	return {
+	local screen: Screen = {
 		w = m.w,
 		h = m.h,
 		scale = scaleOf(m.h),
 		touch = m.touch,
 		safe = ScreenMatrix.insets(m, D, MOON.TopbarReference),
 	}
+	PHONES[screen] = m.phone
+	return screen
 end
 
 local function claim(region: HudRegions.Region, w: number, h: number, priority: number, at: Rect?): Claim
@@ -120,13 +128,12 @@ local function jumpBox(screen: Screen): Rect
 	return { x = j.x, y = j.y, w = j.size, h = j.size }
 end
 
--- Roblox's thumbstick area (Kit.Display's ThumbstickWidthShare and ThumbstickHeightShare of the screen inside its safe
--- insets, the boards' "left 40%, lower two thirds")
+-- Roblox's thumbstick area: the screen's left ThumbstickWidthShare and lower ThumbstickHeightShare (Kit.Display, the
+-- boards' "left 40%, lower two thirds"), cut to the safe screen
 local function thumbBox(screen: Screen): Rect
 	local safe = screen.safe
-	local w = (screen.w - safe.left - safe.right) * D.ThumbstickWidthShare
-	local h = (screen.h - safe.top - safe.bottom) * D.ThumbstickHeightShare
-	return { x = safe.left, y = screen.h - safe.bottom - h, w = w, h = h }
+	local right, top = screen.w * D.ThumbstickWidthShare, screen.h * (1 - D.ThumbstickHeightShare)
+	return { x = safe.left, y = top, w = right - safe.left, h = screen.h - safe.bottom - top }
 end
 
 -- the discs present with `panel` open, every one that can be at once (Kit.Display.EdgePresence): on the decks DJ LINE
@@ -151,10 +158,10 @@ end
 
 -- the rail's box, screen px: the union of every present disc's place by EdgeSlot.place (its owner, which stands it over
 -- the jump button on touch)
-local function railBox(screen: Screen, panel: string): Rect
+local function railBox(screen: Screen, panel: string, present: { [string]: boolean }?): Rect
 	local guiW, guiH, jumpTop = railGui(screen)
 	local left, top = screen.safe.left, screen.safe.top
-	local shown = presentWith(panel)
+	local shown = if present ~= nil then present else presentWith(panel)
 	local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
 	for _, name in DISC_NAMES do
 		local slot = if shown[name] == false
@@ -268,6 +275,10 @@ local function claimsOf(screen: Screen, panel: string, pill: boolean): { [string
 	local pillScale = math.max(1, s) -- the boards' pills: never under 12 px text or 44 px targets (item 129)
 	local area = HudRegions.area(screen, SPACING)
 	local tipsyW, tipsyH = tipsySize(screen)
+	local pillW = math.min(
+		(if PHONES[screen] == true then D.RowActionWidth + 2 * D.SectionGap else D.StackWidth) * pillScale,
+		area.w
+	)
 	local hotbarW, hotbarH = hotbarSize(screen)
 	local chip = D.ChipHeight * s
 	local row = 2 * D.RowActionWidth * s -- a status row about two row actions wide
@@ -281,26 +292,42 @@ local function claimsOf(screen: Screen, panel: string, pill: boolean): { [string
 		[N.WorkLine] = claim(R.TopStack, row, chip, P.Top - 1),
 		[N.DjCard] = claim(R.LeftStack, row, 2 * chip, P.Left),
 		-- the emergency pill (EmergencyAction board): a ChipHeight row about the call-up's width
-		[N.Pill] = claim(R.Action, (2 * D.RowActionWidth + D.ChipHeight) * pillScale, D.ChipHeight * pillScale, P.Pill),
-		-- the shift pill (ShiftPill board): about its rank-dropped width (it drops words rather than move), never wider
-		-- than the area, and its goal tag in a kept row above it
-		[N.Shift] = claim(
-			R.Corner,
-			math.min((2 * D.RowActionWidth + D.ChipHeight) * pillScale, area.w),
-			D.ChipHeight * pillScale,
-			P.Corner
-		),
+		-- the emergency pill and the shift pill: SlotPills ButtonHeight tall; a pill's width is its words', measured at run
+		-- time (no owner holds one), so each stands in at Kit.Display.StackWidth (the boards draw 199 to 302), and on a
+		-- phone, where the boards drop the pill's word, at its action alone: a RowActionWidth chip with SectionGap each side
+		[N.Pill] = claim(R.Action, pillW, D.ButtonHeight * pillScale, P.Pill),
+		[N.Shift] = claim(R.Corner, pillW, D.ButtonHeight * pillScale, P.Corner),
 		[N.ShiftGoal] = claim(R.Corner, row, D.TagHeight * pillScale, P.CornerTag),
 		[N.Tipsy] = claim(R.Corner, tipsyW, tipsyH, P.Tipsy),
 		[N.Hotbar] = claim(R.Hotbar, hotbarW, hotbarH, P.Hotbar),
 	}
 	c[N.Toast].keep = true
 	c[N.ShiftGoal].keep = true
-	c[N.Pill].visible = pill
+	-- the pill is held while the DJ panel is open, and shows when it closes (EmergencyAction boards D4 and P4)
+	c[N.Pill].visible = pill and panel ~= PANEL.Decks
 	if panel ~= PANEL.None then
 		c[N.Panel] = panelClaim(panel, screen)
+		if panel == PANEL.Decks then
+			c[N.Panel].hides = DECKS_HIDE
+		end
 	end
 	return c
+end
+
+-- the pill boards' states (EmergencyAction, ShiftPill): no toast and no passing message at the top, and a player off
+-- the decks who is neither staff nor away (no STAFF, DECKS or away disc on the rail)
+local BOARD_PRESENT = table.freeze({
+	[Kit.Atmosphere.Panel.EdgeName] = false,
+	[D.EdgeDecks] = false,
+	[Kit.Food.Place.EdgeName] = false,
+})
+local function boardState(screen: Screen, claims: { [string]: Claim }): { [string]: Claim }
+	for _, name in { N.Toast, N.Goals, N.WorkLine } do
+		claims[name].visible = false
+		claims[name].keep = false
+	end
+	claims[N.Rail].at = railBox(screen, PANEL.None, BOARD_PRESENT)
+	return claims
 end
 
 local function pinned(c: Claim): boolean
@@ -351,8 +378,10 @@ test("no two shown elements overlap, and each stays inside the safe screen, on e
 				for i, a in names do
 					for j = i + 1, #names do
 						local b = names[j]
+						-- the one overlay: the pill over a panel (item 180.1); no other pair ever overlaps
+						local overlay = HudRegions.mayCover(claims[a].region, claims[b].region)
 						local overlap = HudRegions.overlaps(out[a], out[b], 0)
-						expect(not overlap, `{where}: {a} {show(out[a])} overlaps {b} {show(out[b])}`)
+						expect(overlay or not overlap, `{where}: {a} {show(out[a])} overlaps {b} {show(out[b])}`)
 					end
 				end
 				cases += 1
@@ -439,7 +468,7 @@ test("the shift pill and the emergency pill show with no panel open on every boa
 		if BOARD_SCREENS[m.name] ~= true then
 			continue
 		end
-		local out = HudRegions.solve(screen, claimsOf(screen, PANEL.None, true), SPACING)
+		local out = HudRegions.solve(screen, boardState(screen, claimsOf(screen, PANEL.None, true)), SPACING)
 		expect(out[N.Shift] ~= nil, `{m.name}: the shift pill hides`)
 		expect(out[N.Pill] ~= nil, `{m.name}: the emergency pill hides`)
 	end
@@ -519,19 +548,25 @@ test("the shift pill: bottom left on a desktop, over the thumbstick on touch (it
 	local shift = desk[N.Shift]
 	expect(shift ~= nil, "shows on the desktop")
 	expect(math.abs(shift.x - area.x) < 1e-6 and math.abs(bottomOf(shift) - (area.y + area.h)) < 1e-6, "in the corner")
-	-- the ShiftPill board's phone states: no passing message in the top stack (with one, the phone's height above the
-	-- thumbstick area holds the stack or the pill, and the higher stack keeps it)
-	local claims = claimsOf(PHONE, PANEL.None, false)
-	claims[N.Goals].visible = false
-	claims[N.WorkLine].visible = false
+	-- the ShiftPill board's phone states (with a passing message or the toast, the phone's height above the thumbstick
+	-- area holds the stack or the pill, and the higher stack keeps it)
+	local claims = boardState(PHONE, claimsOf(PHONE, PANEL.None, false))
 	local out = HudRegions.solve(PHONE, claims, SPACING)
-	local pill, thumb, goal = out[N.Shift], out[N.Thumbstick], out[N.ShiftGoal]
-	expect(pill ~= nil and thumb ~= nil and goal ~= nil, "all show on the phone")
+	local pill, thumb = out[N.Shift], out[N.Thumbstick]
+	expect(pill ~= nil and thumb ~= nil, "both show on the phone")
 	expect(bottomOf(pill) <= thumb.y - D.TargetSpacing + 1e-6, "over the thumbstick")
 	expect(math.abs(pill.x - HudRegions.area(PHONE, SPACING).x) < 1e-6, "at the left edge")
+	-- the goal's row above the pill: on a touch tablet (the phone boards stand it closer to the topbar than ScreenMargin,
+	-- inside the area's margin, so there it hides)
+	local tablet = find("1024x768 touch")
+	claims = boardState(tablet, claimsOf(tablet, PANEL.None, false))
+	out = HudRegions.solve(tablet, claims, SPACING)
+	pill = out[N.Shift]
+	local goal = out[N.ShiftGoal]
+	expect(pill ~= nil and goal ~= nil, "the pill and its goal show on a tablet")
 	expect(bottomOf(goal) <= pill.y - D.TargetSpacing + 1e-6, "the goal above the pill")
 	claims[N.ShiftGoal].visible = false
-	local quiet = HudRegions.solve(PHONE, claims, SPACING)
+	local quiet = HudRegions.solve(tablet, claims, SPACING)
 	expect(quiet[N.ShiftGoal] == nil, "with no goal its row hides")
 	expect(quiet[N.Shift] ~= nil and quiet[N.Shift].y == pill.y, "the pill keeps its place")
 end)
@@ -590,6 +625,86 @@ test("a pinned claim keeps its box, and hides when a higher claim holds it", fun
 		p = claim(R.Panel, area.w, area.h, 2),
 	}, SPACING)
 	expect(over.p ~= nil and over.j == nil, "hidden under the higher panel")
+end)
+
+-- ---------------------------------------------------------------- item 180
+
+test("the pill stays on top of every open panel but the DJ panel, and covers nothing but the panel (180.1)", function()
+	for _, m in ScreenMatrix.Screens do
+		local screen = screenOf(m)
+		if BOARD_SCREENS[m.name] ~= true then
+			continue
+		end
+		for _, panel in { PANEL.Moon, PANEL.Settings } do
+			local claims = claimsOf(screen, panel, true)
+			local out = HudRegions.solve(screen, claims, SPACING)
+			expect(out[N.Panel] ~= nil and out[N.Pill] ~= nil, `{m.name} {panel}: the panel and the pill both show`)
+			for name, r in out do
+				if name ~= N.Pill and name ~= N.Panel then
+					expect(not HudRegions.overlaps(out[N.Pill], r, 0), `{m.name} {panel}: the pill covers {name}`)
+				end
+			end
+		end
+	end
+	expect(HudRegions.mayCover(R.Action, R.Panel) and HudRegions.mayCover(R.Panel, R.Action), "the pill over a panel")
+	for a: HudRegions.Region in HudRegions.Spec do
+		for b: HudRegions.Region in HudRegions.Spec do
+			local pair = (a == R.Action and b == R.Panel) or (a == R.Panel and b == R.Action)
+			expect(HudRegions.mayCover(a, b) == pair, `{a} and {b}: only the pill and a panel may overlap`)
+		end
+	end
+end)
+
+test(
+	"the open DJ panel hides the hotbar, the top stack, the corner and the left cards where they'd fit (180.2)",
+	function()
+		local claims = claimsOf(DESKTOP, PANEL.Decks, false)
+		local out = HudRegions.solve(DESKTOP, claims, SPACING)
+		expect(out[N.Panel] ~= nil and out[N.Rail] ~= nil, "the panel and the rail show")
+		for _, name in { N.Hotbar, N.Goals, N.WorkLine, N.Shift, N.ShiftGoal, N.Tipsy, N.DjCard } do
+			expect(out[name] == nil, name .. " hides under the DJ panel")
+		end
+		claims[N.Panel].visible = false
+		local closed = HudRegions.solve(DESKTOP, claims, SPACING)
+		for _, name in { N.Hotbar, N.Goals, N.Shift, N.DjCard } do
+			expect(closed[name] ~= nil, name .. " shows again once the panel closes")
+		end
+	end
+)
+
+test("phones: the pill moves sideways, so the rail and the shift pill keep showing beside it (180.3)", function()
+	for _, name in { "844x390 phone", "667x375 phone" } do
+		local screen = find(name)
+		local claims = boardState(screen, claimsOf(screen, PANEL.None, true))
+		local out = HudRegions.solve(screen, claims, SPACING)
+		for _, shown in { N.Pill, N.Rail, N.Shift, N.Jump, N.Thumbstick } do
+			expect(out[shown] ~= nil, `{name}: {shown} shows`)
+		end
+		local thumb = out[N.Thumbstick]
+		expect(not HudRegions.overlaps(out[N.Pill], thumb, 0), `{name}: the pill clear of the thumbstick area`)
+	end
+	-- a lower hotbar under a full-height box beside it moves sideways, not up
+	local screen: Screen =
+		{ w = 600, h = 300, scale = 1, touch = false, safe = { left = 0, top = 0, right = 0, bottom = 0 } }
+	local area = HudRegions.area(screen, SPACING)
+	local wall: Rect = { x = area.x + area.w / 2, y = area.y, w = area.w / 2, h = area.h }
+	local out =
+		HudRegions.solve(screen, { w = claim(R.Panel, 0, 0, 2, wall), b = claim(R.Hotbar, 100, 40, 1) }, SPACING)
+	expect(out.b ~= nil and out.b.x + out.b.w <= wall.x - D.RowGap + 1e-6, "the hotbar beside the wall")
+	expect(math.abs(bottomOf(out.b) - (area.y + area.h)) < 1e-6, "still on the bottom row")
+end)
+
+test("the solve names each shown pinned claim it hid, for the glue to disable (180.4, 183.2)", function()
+	local tablet = find("1024x768 touch")
+	local _, disabled = HudRegions.solve(tablet, claimsOf(tablet, PANEL.Decks, false), SPACING)
+	expect(table.find(disabled, N.Thumbstick) ~= nil, "the DJ panel hides the thumbstick on a tablet")
+	expect(table.find(disabled, N.Rail) == nil, "the rail stays")
+	local _, none = HudRegions.solve(DESKTOP, claimsOf(DESKTOP, PANEL.None, false), SPACING)
+	expect(#none == 0, "nothing hidden on a desktop with no panel")
+	local _, phone = HudRegions.solve(PHONE, claimsOf(PHONE, PANEL.Decks, false), SPACING)
+	for _, name in { N.Jump, N.Thumbstick, N.Rail } do
+		expect(table.find(phone, name) ~= nil, `the phone's DJ panel hides {name}`)
+	end
 end)
 
 print(`{passed} passed, {failed} failed`)
