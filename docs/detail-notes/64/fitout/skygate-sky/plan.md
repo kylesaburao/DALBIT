@@ -33,8 +33,10 @@ open to sky; the next slab on the same leg is 215 up.
 **b6** (crate owner; its answers to the fit-out builders, 2026-11-12):
 - b6 lands a skeleton: one ElementKind `Fitout`, `src/game/fitout.rs` with a submodule stub per package, one merge
   point in `run/tower.rs`. This package owns only `src/game/fitout/skygate_sky.rs`, its folder and its tests.
-- Element ids are one per stop and zone: `seoul.towers.facade.towers.SkyGate.fitout.<stop>.<zone>.0`; Models at
-  `SkyGate.<Stop>.Fitout.<zone>`. New rows never join an existing element.
+- Element ids are one per stop and zone: `seoul.towers.facade.towers.SkyGate.fitout.<stop>.<zone>.<n>`. Models sit
+  flat in the tower's container, named `Fitout-<Stop>-<zone>` by one function in b6's skeleton (use it, never a
+  literal): a model inside the stop's model would be left unparented, since pages write elements in id order and
+  `fitout` sorts before `lobby`. New rows never join an existing element.
 - Rows carry parts with collide, seat and shadow flags and lights through `game::GameLight` (class
   `kit:<Kit.Light entry>`). **Signs are not possible today** (`GameOut` has no sign field; the page writes no `Signs`
   table): b6 looks at it with the skeleton. Section 8 lists the signs as an open item.
