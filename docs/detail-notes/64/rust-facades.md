@@ -536,8 +536,8 @@ refitted in the revised study; Q9 greedy rectangles, lit at night; Q11 floor 181
 8. **GUST's junction height** (answered, "Full 92", items 21 and 23): the junction storey runs 2,000 to 2,092, MOONLIGHT's
    two floors, under a roof slab over block 2's outline; block 3 runs 2,092 to 3,000, and the revised study refits the
    tier stack.
-9. **The ceiling painting's form.** *Recommended: the study's tiles as greedy rectangles at 1.3 studs (5,749 measured, plus 46 seam strips;
-   parts), lit by night under the moved exception.*
+9. **The ceiling painting's form.** *Recommended: the study's tiles as greedy rectangles at 1.3 studs (5,749
+   measured, plus 46 seam strips), lit by night under the moved exception.*
 10. **The part count** (call 6): about 76,200 for the three towers against 85,349 today (section 11).
 11. **The Sky Garden at floor 181.** Item 14 moves it, with its runtime in a follow-on brief. *Recommended: floor 181's
     garden and ceiling stay until that brief; this build adds SKY GATE's.* This is a placeholder for the director to
