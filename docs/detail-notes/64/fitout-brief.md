@@ -41,7 +41,9 @@ megatall setting and palette hold (README sections 1, 7 and 16). MOONLIGHT is an
   and the registration of your package (a module of your own, for example `game/fitout/<tower>_<lobby|sky>`, with its
   own element kinds), before any implementer starts.
 - **b7** keeps its accepted items (brief 64 item 31.3): facade windows, rooms behind the glass, trim, the park's
-  planting, stone, paving and jeongja, the terrace benches with legs, backs and Seats, the street-level pier chamfers.
+  planting, stone, paving and jeongja, the terrace benches with legs, backs and Seats, the street-level pier chamfers,
+  and on SKY GATE's terraces and park: the stools' Seats, planter soil and shrubs, deck joints, balustrade posts, one
+  seating wall, the six tower plates and the telescopes' detail (b7's approved plan, `docs/detail-notes/64/b7-detail-plan.md`).
   Don't duplicate them; agree with b7 where your floor meets them.
 - **b5's crates** (`geom`, `poly`, `planar`, `spatial`, `seoul-core`, `seoul-towerkit`): message b5 before changing one.
 - **Off-limits:** the show fixtures (band, collar and junction lip rings, chamfer lines) and any show-hashed file; Kit's
