@@ -428,7 +428,7 @@ from L3 on the revised spec; the comparison with today, class by class, was b6's
 | Study boxes | 5,780 | 7,970 | 4,236 (tower and park) | exact (revised spec) |
 | Study rings (the hybrid route) | 21,268 | 5,820 | 4,484 | measured (L1) |
 | Study prisms and quads | 262 | 512 | 253 | exact |
-| Ceiling painting | | | 5,808 | measured greedy rectangles |
+| Ceiling painting | | | 5,795 | measured (L5b: 5,749 rectangles in 16 blocks, 46 seam strips) |
 | Lit rooms and glass backings | 3,144 | 3,466 | 3,031 | measured (L3; NEEDLE's sky-stop tier now has none) |
 | Trees and plants (blobs replaced) | 1,104 | 384 | 2,732 | measured (L4) |
 | Ground level and the sky stop's shell | about 1,900 | about 1,900 | about 1,900 | estimate (today's equivalent 990, 770, 1,010) |
@@ -536,7 +536,7 @@ refitted in the revised study; Q9 greedy rectangles, lit at night; Q11 floor 181
 8. **GUST's junction height** (answered, "Full 92", items 21 and 23): the junction storey runs 2,000 to 2,092, MOONLIGHT's
    two floors, under a roof slab over block 2's outline; block 3 runs 2,092 to 3,000, and the revised study refits the
    tier stack.
-9. **The ceiling painting's form.** *Recommended: the study's tiles as greedy rectangles at 1.3 studs (about 5,800
+9. **The ceiling painting's form.** *Recommended: the study's tiles as greedy rectangles at 1.3 studs (5,749 measured, plus 46 seam strips;
    parts), lit by night under the moved exception.*
 10. **The part count** (call 6): about 76,200 for the three towers against 85,349 today (section 11).
 11. **The Sky Garden at floor 181.** Item 14 moves it, with its runtime in a follow-on brief. *Recommended: floor 181's
