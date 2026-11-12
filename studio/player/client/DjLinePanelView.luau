@@ -238,7 +238,7 @@ function DjLinePanelView.new(parent: Instance, deps: Deps): View
 			if rowIndex ~= nil and partIndex ~= nil then
 				local part = rows[rowIndex].parts[partIndex]
 				local key = keyOf(rowIndex, partIndex)
-				local label, chip = labels[key], chips[key]
+				local label: TextLabel?, chip: HudChips.Chip? = labels[key], chips[key]
 				if label ~= nil then
 					HudText.text(label, part.text)
 					place(label, p.rect, inset)
