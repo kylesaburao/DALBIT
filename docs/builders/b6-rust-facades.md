@@ -106,7 +106,8 @@ Updated at each step (the director's order, 2026-11-11), so a fresh b6 can take 
   skeleton, w0b, F1, F2, F8, F7, F4, F5, F6, the convention commit, the primitive records (`study/prim.rs`). Every
   tower matches its revised-spec export (counts exact, samples within 1e-4 with tags, seedEnd, collarBay, NEEDLE's fin
   foot 170). Its one `land.sh` is running (pid 59909, log `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b6/land/wave1.log`, mcheck `land:b6-wave1`).
-  Calls made: collar glass and NEEDLE's fin glass get no lit rooms (lobby glazing, black glass); a `RingSegment` record
+  Calls made: collar glass, NEEDLE's fin glass and NEEDLE's first crown tier (its sky stop) get no lit rooms (lobby
+  glazing, black glass, a real room); a room's tone maps (texture, tone) to the hex's first place among LIT's 13; a `RingSegment` record
   per segment; `lifted` = a corner lift above 0 at either row.
 - **F8 done:** 14b46b72f (`b6-64-f8`): `face_rooms` matches the study on 552 rooms; counts 3,174 / 3,481 / 3,023 (any
   lit pixel shown); stacked after F2.
@@ -115,7 +116,8 @@ Updated at each step (the director's order, 2026-11-11), so a fresh b6 can take 
   named switch; the choice goes to the user at the count review: section 11 becomes about 75,300 for three towers); L2 done on `b6-64-l2`: additions 0ac73f200
   plus its comment-only follow-up 66d42774e (they stack), and the held commit 13df8728f (the 5 changed entries, for the
   MOONLIGHT turn only); rooms stored at the study tone x 0.5 (Neon at the house's low value, not yet seen in Play); the game surface `b6-64-game0`
-  d3ed292f1 (`src/game/mod.rs`: GameRow, RowFlags, GameLight, GameOut), and on it L3 rooms and backings, L4 planting,
+  d3ed292f1 (`src/game/mod.rs`: GameRow, RowFlags, GameLight, GameOut), and on it L3 rooms and backings (4159f8f38: rooms 2,960 / 3,282 / 2,843, backings 184 / 184 / 188; F8's GUST
+  count used a pre-revision export), L4 planting,
   L5 park and ceiling, L6 seals, L7 elements, flags and streaming (`b6-64-l3`..`l7`). L8 show lines (`b6-64-l8`, hands its run inventory to b3)
   and G5, the lift banks per leg with more stops (`b6-64-g5`, Luau in `studio/lifts`, from main; lands on its own). Game contract: `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b6/w2-contract.md`.
 - **Contract for the ports:** `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b6/w1-contract.md` (ephemeral; its rules: frozen shared surface, own files, own
