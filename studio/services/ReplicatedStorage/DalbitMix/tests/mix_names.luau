@@ -61,13 +61,16 @@ test(
 	end
 )
 
-test("the queue is DJ LINE in every word that names it (one word per thing: a stray REJOIN LINE reads as another queue)", function()
-	local W = MixNames.Words
-	for _, word in { W.JoinLine, W.LeaveLine, W.RejoinLine, W.BackIn } do
-		expect(string.find(word, "DJ LINE", 1, true) ~= nil, word)
+test(
+	"the queue is DJ LINE in every word that names it (one word per thing: a stray REJOIN LINE reads as another queue)",
+	function()
+		local W = MixNames.Words
+		for _, word in { W.JoinLine, W.LeaveLine, W.RejoinLine, W.BackIn } do
+			expect(string.find(word, "DJ LINE", 1, true) ~= nil, word)
+		end
+		expect(W.RejoinLine == "REJOIN DJ LINE", W.RejoinLine)
 	end
-	expect(W.RejoinLine == "REJOIN DJ LINE", W.RejoinLine)
-end)
+)
 
 test(
 	"the turn-end card's words: LEFT EARLY, SKIPPED, SHIFT, JOBS, NONE and the +N MOON pay (a missing word draws a blank row)",

@@ -135,6 +135,11 @@ test("a voter sees SKIP DJ? YES NO and the clock; after voting the tally replace
 		same(words(after), { "YES 1 OF 3 NEEDED", "0:24" }) and buttonOf(after, Verb.VoteYes) == nil,
 		"a spent voter must see the tally only"
 	)
+	local reserve = if after ~= nil then after.parts[1].reserve else nil
+	expect(
+		reserve ~= nil and #reserve >= #"YES 99 OF 99 NEEDED",
+		"the tally reserves its widest words, so a count's new digit never wraps the card: " .. tostring(reserve)
+	)
 end)
 
 test("a result shows for its window and then the vote card returns to SKIP DJ, or goes", function()
@@ -159,14 +164,24 @@ test("a waiting player sees YOU ARE 3RD and LEAVE DJ LINE sending LeaveLine", fu
 	expect(leave ~= nil and leave.role == PartRole.Danger, "LEAVE DJ LINE must be danger")
 end)
 
-test("a called-up player sees the call and a TakeDecks button with the 45 s window counting down", function()
-	local calledEnds = NOW + MixConfig.Line.CallUpSeconds
-	local m = mine({ [M.State] = LineState.CalledUp, [M.CalledEndsAt] = calledEnds })
-	local row = rowOf(MixLineView.model(strip({}), m, NOW, true), RowId.Line)
-	expect(same(words(row), { Words.CalledUp, MixLineView.clock(MixConfig.Line.CallUpSeconds) }), "call-up row wrong")
-	local take = buttonOf(row, Verb.TakeDecks)
-	expect(take ~= nil and take.role == PartRole.Primary, "TAKE THE DECKS must be the primary button")
-end)
+test(
+	"a called-up player sees the call as words and the dim 45 s clock, no button: the take is the booth prompt (BC-CARDS-4)",
+	function()
+		local calledEnds = NOW + MixConfig.Line.CallUpSeconds
+		local m = mine({ [M.State] = LineState.CalledUp, [M.CalledEndsAt] = calledEnds })
+		local row = rowOf(MixLineView.model(strip({}), m, NOW, true), RowId.Line)
+		expect(
+			same(words(row), { Words.CalledUp, MixLineView.clock(MixConfig.Line.CallUpSeconds) }),
+			"call-up row wrong"
+		)
+		expect(
+			row ~= nil and row.parts[1].kind == PartKind.Text and not row.parts[1].dim,
+			"the call must be bright words"
+		)
+		expect(row ~= nil and row.parts[2].kind == PartKind.Text and row.parts[2].dim, "the clock must be dim words")
+		expect(buttonOf(row, Verb.TakeDecks) == nil, "no TAKE THE DECKS button on the card")
+	end
+)
 
 test("a B2B invite shows B2B WITH NAME, ACCEPT, DECLINE and the clock, and goes when it expires", function()
 	local m = mine({ [M.Invite] = "MINA", [M.InviteEndsAt] = NOW + MixConfig.B2b.InviteSeconds })
@@ -193,21 +208,101 @@ test("a refusal's words show as a row of their own", function()
 	expect(same(words(row), { Words.Unlock }), "notice row wrong")
 end)
 
+-- the turn-end card of a model's Set row; errors when there is none
+local function cardOf(model: MixLineView.Model): MixLineView.Card
+	local row = rowOf(model, RowId.Set)
+	local card = if row ~= nil then row.card else nil
+	if card == nil then
+		error("no turn-end card", 2)
+	end
+	return card
+end
+local function pay(moon: number): string
+	return string.format(Words.MoonPay, moon)
+end
+
 test(
-	"a finished set shows its word with REJOIN LINE sending JoinLine, only while the player is out of the line, and goes at its end",
+	"a completed turn's card: the set word, its grades dim beside it, SHIFT and JOBS rows, REJOIN DJ LINE as the primary, no clock (BC-CARDS-1)",
 	function()
-		local ends = NOW + MixConfig.Line.CallUpSeconds
-		local m = mine({ [M.SetWord] = Words.GoodSet, [M.SetWordEndsAt] = ends })
-		local row = rowOf(MixLineView.model(strip({}), m, NOW, true), RowId.Set)
-		expect(same(words(row), { Words.GoodSet, Words.RejoinLine, MixLineView.clock(ends - NOW) }), "set row wrong")
-		local rejoin = buttonOf(row, Verb.JoinLine)
-		expect(rejoin ~= nil and rejoin.role == PartRole.Primary, "REJOIN LINE must be the primary button")
+		local ends = NOW + 15
+		local grades = Words.Clean .. Words.GradeSeparator .. Words.Clean .. Words.GradeSeparator .. Words.Smooth
+		local m = mine({
+			[M.SetWord] = Words.GreatSet,
+			[M.SetWordEndsAt] = ends,
+			[M.SetOutcome] = MixLineNames.Outcome.Completed,
+			[M.SetGrades] = grades,
+			[M.SetShift] = 50,
+			[M.SetJobs] = 15,
+		})
+		local model = MixLineView.model(strip({}), m, NOW, true)
+		local card = cardOf(model)
+		expect(card.word == Words.GreatSet and card.detail == grades, "headline wrong")
+		expect(#card.lines == 2, "two pay rows")
+		expect(card.lines[1].label == Words.Shift and card.lines[1].value == pay(50), "SHIFT row wrong")
+		expect(card.lines[2].label == Words.Jobs and card.lines[2].value == pay(15), "JOBS row wrong")
+		local action = card.action
+		expect(action ~= nil and action.text == Words.RejoinLine, "REJOIN DJ LINE missing")
+		expect(
+			action ~= nil and action.verb == Verb.JoinLine and action.role == PartRole.Primary,
+			"REJOIN must be primary"
+		)
+		expect(model.refreshAt == ends, "the card goes at its end and no clock ticks: " .. tostring(model.refreshAt))
 		local back = mine({ [M.SetWord] = Words.SetDone, [M.SetWordEndsAt] = ends, [M.State] = LineState.Waiting })
 		expect(
-			buttonOf(rowOf(MixLineView.model(strip({}), back, NOW, true), RowId.Set), Verb.JoinLine) == nil,
-			"REJOIN offered to a player already in line"
+			cardOf(MixLineView.model(strip({}), back, NOW, true)).action == nil,
+			"REJOIN offered to a player in line"
 		)
-		expect(rowOf(MixLineView.model(strip({}), m, ends, true), RowId.Set) == nil, "an ended set word stayed")
+		expect(rowOf(MixLineView.model(strip({}), m, ends, true), RowId.Set) == nil, "an ended card stayed")
+		local unpaid = mine({
+			[M.SetWord] = Words.SetDone,
+			[M.SetWordEndsAt] = ends,
+			[M.SetOutcome] = MixLineNames.Outcome.Completed,
+			[M.SetShift] = 0,
+			[M.SetJobs] = 0,
+		})
+		expect(cardOf(MixLineView.model(strip({}), unpaid, NOW, true)).lines[1].value == Words.None, "no SHIFT is NONE")
+	end
+)
+
+test("a turn left early reads LEFT EARLY with its JOBS dim beside it, SHIFT NONE, and REJOIN DJ LINE", function()
+	local m = mine({
+		[M.SetWord] = Words.LeftEarly,
+		[M.SetWordEndsAt] = NOW + 15,
+		[M.SetOutcome] = MixLineNames.Outcome.Left,
+		[M.SetShift] = 0,
+		[M.SetJobs] = 10,
+	})
+	local card = cardOf(MixLineView.model(strip({}), m, NOW, true))
+	expect(card.word == Words.LeftEarly, "headline word")
+	expect(
+		card.detail == string.format(Words.LabelValue, Words.Jobs, pay(10)),
+		"JOBS beside it: " .. tostring(card.detail)
+	)
+	expect(#card.lines == 1 and card.lines[1].label == Words.Shift and card.lines[1].value == Words.None, "SHIFT NONE")
+	expect(card.action ~= nil and card.action.verb == Verb.JoinLine, "REJOIN DJ LINE")
+end)
+
+test(
+	"a skipped DJ's card shows the bar's clock on a disabled DJ LINE BACK IN in place of REJOIN, ticking each second",
+	function()
+		local barEnds = NOW + 14 * 60 + 20
+		local m = mine({
+			[M.SetWord] = Words.Skipped,
+			[M.SetWordEndsAt] = NOW + 15,
+			[M.SetOutcome] = MixLineNames.Outcome.Forfeit,
+			[M.SetShift] = 0,
+			[M.SetJobs] = 5,
+			[M.BarEndsAt] = barEnds,
+		})
+		local model = MixLineView.model(strip({}), m, NOW, true)
+		local card = cardOf(model)
+		local action = card.action
+		expect(action ~= nil and action.text == string.format(Words.BackIn, "14:20"), "the bar's words")
+		expect(
+			action ~= nil and action.kind == PartKind.Button and action.verb == nil,
+			"a disabled button sends nothing"
+		)
+		expect(model.refreshAt == NOW + 1, "the bar's clock ticks: " .. tostring(model.refreshAt))
 	end
 )
 
