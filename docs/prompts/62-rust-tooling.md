@@ -111,12 +111,9 @@ INFO lines become notes, not checks. The flag_lines brass rule is enforced.
 ## Rust Production and Stadium decisions (2026-11-11 night)
 
 The director's calls on b5's design (`docs/detail-notes/62/rust-production-stadium.md` section 10, branch
-b5r-62-psdesign), all as b5 recommended except Q13: Q1 A (two rig classes); Q2 C with (ii); Q3 B with the head track
-across the opening; Q4 B (b3 and b6 told; checked on b6's Rust towers); Q5 as recommended (b5 names bead and pane sizes
+b5r-62-psdesign), as b5 recommended except Q3, Q4 and Q13 (no additions: `docs/DIRECTOR.md` "smallest fix"): Q1 A (two rig classes); Q2 C with (ii); Q3 B, no head track across the opening (next pass);
+Q4: the tie ends as the Python builds them today, the 0.48 lip and the other accepted entries carried (next pass); Q5 as recommended (b5 names bead and pane sizes
 in Kit, the transparency from brief 65's trial); Q6 A; Q7 B, the end screens stay clear (brief 65 answer 1: "behind the
 louvres"); Q8 budgets reset to the built counts, the place cap holds (about 397,000 of 500,000 with the glass); Q9 to
 Q12 as recommended. **Q13, the crest seams: B**, a joint strip in each tower's own `TowerAccentMetal<T>` with the
 per-tower switch (all three on): each tower's seams take its own joint finish (section above) with no new Finish.
-Q4 addition (b3's recommendation, taken): NEEDLE's fin stub reserves the tie plates' band (stub top at or above the plate
-top, 81.54 today), so NeedleGust@Needle and SkyGateNeedle@Needle seat whole and stay straight; this closes the 0.48
-forks_land lip.
