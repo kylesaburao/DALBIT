@@ -1,12 +1,14 @@
 'use strict';
 const fs = require('fs'), path = require('path');
-// html line ranges (facade-3d.html at harness.js's SPEC_SHA1)
+// html line ranges (facade-3d.html at harness.js's SPEC_SHA256)
 const HELPERS = [[227, 229, 'eaveProf'], [230, 232, 'lipProf'], [233, 235, 'railProf'], [236, 240, 'band'], [241, 246, 'bracket'],
   [247, 247, 'hbar'], [248, 248, 'vbar'], [249, 249, 'vline'], [250, 253, 'frameBars'], [254, 264, 'diagBars'], [265, 270, 'gridBars'],
   [271, 279, 'ajaCell'], [280, 282, 'louvres'], [283, 292, 'loggia'], [293, 295, 'glassSlices'], [305, 325, 'collar'], [326, 330, 'seal'],
   [331, 341, 'plantTerrace'], [147, 147, 'tree']];
 const BUILDERS = [[343, 455, 'gust'], [456, 565, 'needle'], [566, 680, 'gate'], [693, 768, 'park'], [769, 794, 'ceiling'], [795, 803, 'generic']];
 const inR = (ln, R) => R.find(r => ln >= r[0] && ln <= r[1]);
+// a triangle's corners or normals (3 x 3 floats) and its texture coordinates (3 x 2), as the study's quad pushes them
+const TRI_FLOATS = 9, UV_FLOATS = 6;
 
 function frames() {
   const o = Error.prepareStackTrace, lim = Error.stackTraceLimit;
@@ -28,6 +30,8 @@ function attrib() {
 }
 const R = module.exports = {
   seedAt: {}, seedEnd: {}, towers: {}, groups: new Map(), ctx: [], boxes: [], prims: [], blobsAll: [], directQuads: 0,
+  // each triangle buffer (Tower.tb) with its tower and material, and every triangle as a tagged row
+  buffers: new Map(), trisAll: [],
   key(tower, a, prim, mat) { return [tower, a.builder, a.site, a.helper, prim, mat].join('|'); },
   add(k, extra) {
     let g = R.groups.get(k); if (!g) { g = { n: 0, quads: 0, minDim: Infinity, maxDim: 0, info: [] }; R.groups.set(k, g); }
@@ -50,6 +54,22 @@ const R = module.exports = {
     const a = attrib(); R.add(R.key(T.__name, a, 'blob', mat));
     R.blobsAll.push([T.__name, a.builder, a.site, a.helper, mat].concat(v));
   },
+  buffer(T, mat, b) { if (!R.buffers.has(b)) R.buffers.set(b, { tower: T.__name, mat }); },
+  // quad pushes two triangles (6 corners) into its buffer: their positions, normals and, with uvs, texture coordinates
+  triBegin(b) { return { pos: b.pos.length, uv: b.uv.length }; },
+  triEnd(b, at, uvs) {
+    const owner = R.buffers.get(b);
+    if (!owner) throw new Error('recorder: a quad into a buffer no Tower.tb returned');
+    const a = attrib();
+    if (b.pos.length - at.pos !== 2 * TRI_FLOATS || (uvs ? b.uv.length - at.uv !== 2 * UV_FLOATS : b.uv.length !== at.uv)) {
+      throw new Error('recorder: a quad pushed ' + (b.pos.length - at.pos) + ' position floats');
+    }
+    for (let k = 0; k < 2; k++) {
+      const p = at.pos + k * TRI_FLOATS, u = at.uv + k * UV_FLOATS;
+      R.trisAll.push([owner.tower, a.builder, a.site, a.helper, owner.mat].concat(b.pos.slice(p, p + TRI_FLOATS), b.nor.slice(p, p + TRI_FLOATS),
+        uvs ? b.uv.slice(u, u + UV_FLOATS) : new Array(UV_FLOATS).fill('')));
+    }
+  },
   begin(kind, T, mat, info) {
     const a = attrib(); const g = R.add(R.key(T.__name, a, kind, mat)); g.info.push(info); R.ctx.push(g);
   },
@@ -67,6 +87,8 @@ const R = module.exports = {
     fs.writeFileSync(path.join(dir, 'groups.json'), JSON.stringify({ seedStart: R.seedStart, seedAfterLit: R.seedAfterLit, seedAt: R.seedAt, seedEnd: R.seedEnd, counts: Object.fromEntries(Object.entries(R.towers).map(([k, T]) => [k, T.count])), rows }, null, 1));
     const f6 = v => typeof v === 'number' ? +v.toFixed(6) : v;
     fs.writeFileSync(path.join(dir, 'boxes.csv'), 'tower,builder,site,helper,mat,cx,cy,cz,sx,sy,sz,r00,r10,r20,r01,r11,r21,r02,r12,r22\n' + R.boxes.map(r => r.map(f6).join(',')).join('\n') + '\n');
+    const cols = (c, n) => Array.from({ length: n }, (_, i) => c + i).join(',');
+    fs.writeFileSync(path.join(dir, 'tris.csv'), 'tower,builder,site,helper,mat,' + cols('p', TRI_FLOATS) + ',' + cols('n', TRI_FLOATS) + ',' + cols('u', UV_FLOATS) + '\n' + R.trisAll.map(r => r.map(f6).join(',')).join('\n') + '\n');
     fs.writeFileSync(path.join(dir, 'blobs.csv'), 'tower,builder,site,helper,mat,x,y,z,sx,sy,sz\n' + R.blobsAll.map(r => r.map(f6).join(',')).join('\n') + '\n');
     fs.writeFileSync(path.join(dir, 'rnd.txt'), [...R.rnds.entries()].map(e => e[0] + ' ' + e[1]).join('\n') + '\n');
     console.log('canvas fills at createElement', JSON.stringify(R.canv), 'total', R.litFills);
@@ -74,6 +96,6 @@ const R = module.exports = {
     console.log('glass shell area (perimeter x height)', JSON.stringify(area));
     console.log('seedStart', R.seedStart, 'afterLit', R.seedAfterLit, JSON.stringify(R.seedAt), JSON.stringify(R.seedEnd));
     console.log('Tower.count', JSON.stringify(Object.fromEntries(Object.entries(R.towers).map(([k, T]) => [k, T.count]))));
-    console.log('boxes', R.boxes.length, 'blobs', R.blobsAll.length, 'directQuads', R.directQuads);
+    console.log('boxes', R.boxes.length, 'tris', R.trisAll.length, 'blobs', R.blobsAll.length, 'directQuads', R.directQuads);
   }
 };

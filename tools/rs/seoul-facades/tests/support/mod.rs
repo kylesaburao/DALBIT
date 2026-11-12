@@ -1,12 +1,11 @@
 //! Shared by the integration tests: the fixture and data paths, their formats' names, JSON reading, the ceiling's
-//! run-length decoder and SHA-1 (the spec is named by its sha1; the workspace has no sha1 crate).
+//! run-length decoder and the spec's sha256.
 #![allow(clippy::unwrap_used, clippy::expect_used, dead_code)]
-
-pub mod sha1;
 
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 
 /// The committed fixtures: `<tower>.json` and `rooms.json`.
 pub const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures");
@@ -23,8 +22,8 @@ pub const JSON_EXT: &str = "json";
 
 /// A sampled record's fields in a tower fixture.
 pub mod field {
-    /// The fixture's spec sha1.
-    pub const SPEC_SHA1: &str = "specSha1";
+    /// The fixture's spec sha256.
+    pub const SPEC_SHA256: &str = "specSha256";
     /// The sampling step.
     pub const EVERY: &str = "every";
     /// The export's meta.
@@ -53,7 +52,7 @@ pub mod field {
     pub const NOR: &str = "nor";
     /// A triangle's texture coordinates.
     pub const UV: &str = "uv";
-    /// A record's source (boxes and blobs).
+    /// A record's source (boxes, triangles and blobs).
     pub const TAG: &str = "tag";
     /// A tag's builder.
     pub const BUILDER: &str = "builder";
@@ -126,6 +125,11 @@ pub mod rooms {
     pub const SLOTS: u32 = 4;
     /// litTexture's draws per lit cell besides the cell's own: its tone and its blind test (a blind draws once more).
     pub const DRAWS_PER_LIT: u64 = 2;
+}
+
+/// The sha256 of `bytes` as lower-case hex.
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// `path` read as JSON.

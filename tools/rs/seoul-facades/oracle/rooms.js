@@ -40,7 +40,7 @@ rec.report = function (dir) {
   const head = {
     note: 'litTexture\'s three cell grids (harness.js, rooms.js): rows[r][c] is \'' + UNLIT + '\' unlit, else the letter \'a\' + tone * ' +
       SLOTS + ' + slot (tone indexes tones; slot 0 no blind, else blind - 1, blind being 2, 3 or 4 of ' + PX + ' pixels)',
-    specSha1: rec.specSha1, n: N, px: PX, seedStart: rec.seedStart, seedAfter: rec.seedAfterLit
+    specSha256: rec.specSha256, n: N, px: PX, seedStart: rec.seedStart, seedAfter: rec.seedAfterLit
   };
   const text = JSON.stringify(head).slice(0, -1) + ', "grids": [\n' + rec.grids.map(grid).join(',\n') + '\n]}\n';
   fs.writeFileSync(path.join(dir, 'rooms.json'), text);
