@@ -338,6 +338,30 @@ impl Pool {
         Ok(slots)
     }
 
+    /// Up to `max` machine slots that are free now, taken without waiting for any: the slots it got (none when every
+    /// slot is held), each released when dropped. It takes the pool's gate file (held only while grabbing), then tries
+    /// each slot file once; it never waits while holding a slot, so it can't hold and wait, and it doesn't join the
+    /// queue, so a slot freed while another taker waits may go to it. It never hands out an inherited slot. A `max`
+    /// above the pool's size takes at most the pool's size; when a step fails, the slots already taken are released.
+    pub fn try_take_many(&self, max: usize) -> io::Result<Vec<Slot>> {
+        let mut slots = Vec::new();
+        if max == 0 {
+            return Ok(slots);
+        }
+        let _gate = self.gate()?;
+        for index in 0..self.size {
+            if slots.len() >= max {
+                break;
+            }
+            let file = open(&slot_path(&self.path, index))?;
+            if try_lock(&file, Mode::Exclusive)? {
+                write_details(&file, &self.details)?;
+                slots.push(Slot(Held::Machine(file)));
+            }
+        }
+        Ok(slots)
+    }
+
     /// Releases `slot` where no caller can take the error: a failure goes to stderr.
     fn release_or_warn(&self, slot: Slot) {
         if let Err(error) = self.release(slot) {

@@ -16,6 +16,9 @@
 //! the waiting taker always gets its slots. Python's users (machine_lock.py's callers) take one slot
 //! per process and need no multi-take lock.
 //!
+//! [`Pool::try_take_many`] is the other way to take several slots: only the slots free at once, without waiting for
+//! any, so its taker never waits while holding slots either.
+//!
 //! Every constant of the port carries the Python name and value; the interop tests compare them with the Python
 //! module. The multi-take constants ([`MULTI_SUFFIX`], [`MULTI_WAITING`]) are Rust only.
 

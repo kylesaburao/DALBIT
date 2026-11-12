@@ -105,6 +105,9 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
   time; held by <holder>` once (`MULTI_WAITING`). `take_many(0)` takes nothing and `take_many(1)` is a plain `take`
   (a single taker can't hold and wait); more than the pool's size is an error. Python's users (`machine_lock.py`'s
   callers) take one slot per process, so they need no change and never touch the multi-take lock.
+- `Pool::try_take_many(max)` takes up to `max` machine slots that are free at once, without waiting for any, and
+  returns them (none from a full pool), each released on drop: it never waits while holding a slot, so it keeps the
+  multi-slot rule's no-hold-and-wait, and it never hands out the inherited slot.
 - `machine_lock::reserved_pool`: the gate's reserved slots, a `Pool` of `GATE_RESERVED_SLOTS` beside the machine
   pool and outside its count, which `mgate` holds for land.sh's gate ("mgate" below).
 - `runlog`: a run's log (`RunLog`, open in append mode), whose final line is the run's DONE line, and the wait
