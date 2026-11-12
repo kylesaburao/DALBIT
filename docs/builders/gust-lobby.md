@@ -49,13 +49,20 @@ subagents (`.claude/agents/builder.md`), code to implementers with model "opus".
   tower's container, named by the skeleton's one function (`Gust.Fitout-Lobby-<zone>`); no row joins an existing
   element; b6 owns the shared pieces (the plan's section 10 list) and adds signs to `GameOut`; b6 cuts the portal's
   glass (it stood uncut on all three towers) and builds the core shell plain, its outer faces lined by gust-lobby.
+- **b6's Fitout skeleton is on main at f5f97bf3e** (b6's message, 2026-11-12; read the files, not this summary):
+  the stub is `src/game/fitout/gust_lobby.rs`, exporting `PACKAGE` (name, tower, stops, `hall_via` waypoints in the
+  tower's study frame, build); inputs are `FitoutInputs` (t, place, stops as `StopVolume` keep-outs, walks, pieces as
+  `PieceValues` from Kit); ids come from `Stop::element`, model names from `fitout::model_name`
+  (`Fitout-<Floor>-<zone>-<n>`); pieces are in `src/game/fitout/pieces.rs`, whose header lists the shared set
+  (`bench()` is the one worked piece, the rest declared and still to be filled in); signs are `GameSign` rows in
+  `GameOut.signs`. Change only the package's own file and folder. Starting builds is the director's call.
 - **gust-sky / the move:** the reserved block above.
 - **b7:** not yet written. The proposal: b7 keeps T1 (the portal's frame, threshold, lit head) and the glass;
   gust-lobby starts 2 inside the glass (the floor cove and trough planters along it included).
 
 ## Next steps (for the builder that takes this over)
 
-1. Wait for the director's release and b6's Fitout skeleton on main. Start no implementer before both.
+1. Wait for the director's release (b6's skeleton has landed). Start no implementer before it.
 2. Write the seam with b7; ask the move's orchestrator for the elevator hall's coordinates and core door side.
 3. Build zone by zone as separate elements (keep-outs first: routes, the reserved block, the heads, columns' 6), with
    a Fable design subagent detailing each zone's pieces to the restaurant's counterparts named in the plan's section
