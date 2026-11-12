@@ -20,8 +20,8 @@ fully detailed at the level of furniture and construction detail as the moonligh
 ## State (2026-11-12, step 1: survey and plan, no code)
 
 - **Live:** nothing of skygate-sky's.
-- **Plan:** about 25,370 parts, 343 Lights and 468 Seats over the nine stops (six terraces 21,802; the park floor
-  3,564). The judge loop's rounds and the plan's sha are in the step report to the director.
+- **Plan:** about 25,260 parts, 343 Lights and 468 Seats over the nine stops (six terraces 21,802; the park floor
+  3,460). The judge loop's rounds and the plan's sha are in the step report to the director.
 - **Waiting on:** the director's release; the user's word on the three listed choices; b6's skeleton, its item 30.3
   frames (lobby positions) and its answer on signs.
 
