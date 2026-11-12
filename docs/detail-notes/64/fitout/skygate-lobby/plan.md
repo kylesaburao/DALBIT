@@ -283,7 +283,7 @@ goods) is 80 and a totem 8.
 
 - **Elements** (one per zone, so a change rebuilds one zone): `seoul.towers.facade.towers.SkyGate.fitout.Lobby.<zone>.0`
   for `floor`, `perimeter`, `ceiling`, `arrival`, `crossing`, `core`, `bar`, `garden`, `gallery`, `library`,
-  `concourse`; models at `SkyGate.Lobby.Fitout.<zone>`. No fit-out row joins an existing element; the one existing
+  `concourse`; models flat in the tower's container, named by the skeleton's one function (`SkyGate.Fitout-Lobby-<zone>`; b6, 2026-11-12), never a literal. No fit-out row joins an existing element; the one existing
   element that changes is b6's hall floor, by b6's own hand, under section 7 item 7.
 - **Construction architecture:** the walks in section 3, the core, the stair and shaft, the portal's inner threshold
   (b7's T1) and the stadium door are reserved as keep-outs first; every piece is placed against them from one layout
