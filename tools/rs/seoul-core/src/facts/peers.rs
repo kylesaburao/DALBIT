@@ -70,7 +70,7 @@ pub struct Terrace {
     pub z: f64,
 }
 
-/// A rig ring (Production's `Rig.Rings`, the fields `seoul_production_rig._ring` reads but its Role and Material).
+/// A rig ring (a Production `Rig.Rings` row less its Role and Material: the fields `seoul_production_rig._ring` reads).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RigRing {
     /// Its Id.

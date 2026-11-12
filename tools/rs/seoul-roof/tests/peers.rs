@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
-use geom::Vec3;
+use geom::{Vec2, Vec3};
 use graph::{BuildInputs, InputId};
 use luaupage::{Value, parse_page};
 use seoul_core::ElementId;
@@ -79,6 +79,7 @@ fn each_section_has_its_classes() {
     let (_, production) = read(PeerSection::Production);
     assert!(classes(&production).is_superset(&BTreeSet::from([PEER_RIG, PEER_RING, PEER_HANGER])));
     assert!(towers.rings.is_empty() && stadium.terraces.is_empty() && production.terraces.is_empty());
+    assert!(!towers.terraces.is_empty() && !production.rings.is_empty() && !production.fixtures.is_empty());
 }
 
 #[test]
@@ -234,6 +235,16 @@ fn production_rows_take_the_rig_tables_classes() {
             PEER_RIG
         ]
     );
+    assert_eq!(p.hangers.len(), 2);
+    assert_eq!(p.hangers[0].saddle.as_ref().unwrap().seat, Vec3::new(1.0, 2.0, 30.5));
+    assert!(p.hangers[1].saddle.is_none());
+    let t = &p.trusses[0];
+    assert_eq!((t.chords.len(), t.verticals.len(), t.diagonals.len()), (1, 1, 0));
+    assert_eq!(t.chords[0].b, Vec3::new(9.0, 0.0, 40.0));
+    let ring = &p.rings[0];
+    assert_eq!(ring.centre, Vec2::new(1700.0, -200.0));
+    assert_eq!((ring.z_min, ring.z_max, ring.segments), (101.533, 109.333, 50));
+    assert_eq!(p.fixtures[0].position, Vec3::new(1.0, 2.0, 3.0));
 }
 
 #[test]
