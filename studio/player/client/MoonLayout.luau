@@ -32,6 +32,9 @@
 --                                             x s in from the left (or flush to a wider safe inset), ScreenMargin x s
 --                                             under the top inset
 --   MoonLayout.Sizing.<z>                     Full, Pane, Content: how a tab sizes the panel (MoonTabs.register)
+--   MoonLayout.compactHeight(sizing, contentH, roomH, chrome) -> device px   the compact panel's height: a Content
+--                                             tab's content and chrome (PhoneStats, PhoneEvents), never past roomH;
+--                                             Full and Pane the room
 --   MoonLayout.sizingNow(sizing, now?) -> Sizing   a tab's sizing at this moment: now()'s when it gives one (OWNED
 --                                             with nothing yet sizes to its content), else the registered `sizing`
 --   MoonLayout.tabSize(sizing, content, headerW, room, V) -> (w, h)   the wide panel's size in reference px for a tab
@@ -222,6 +225,13 @@ function MoonLayout.toastSlot(
 	local half = toast.width / 2
 	return math.clamp(screenW / 2, margin + half, math.max(margin + half, screenW - margin - half)),
 		(topInset - toast.height) / 2 - topInset
+end
+
+function MoonLayout.compactHeight(sizing: Sizing, contentH: number, roomH: number, chrome: number): number
+	if sizing ~= SIZING.Content then
+		return roomH
+	end
+	return math.min(roomH, contentH + chrome)
 end
 
 function MoonLayout.sizingNow(sizing: Sizing, now: (() -> Sizing?)?): Sizing

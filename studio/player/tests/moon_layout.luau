@@ -301,6 +301,15 @@ test("a tab's sizing now: its `now` wins while it gives one, else the registered
 	eq(MoonLayout.sizingNow(MoonLayout.Sizing.Pane, nil), MoonLayout.Sizing.Pane, "no `now`")
 end)
 
+-- BC-MOON-6 (PhoneStats 246 tall, PhoneEvents 198): a compact panel sizes to a content tab, never past its room
+test("compact: a Content tab's panel is its content and chrome tall, never past the room; Full and Pane the room", function()
+	local Z = MoonLayout.Sizing
+	eq(MoonLayout.compactHeight(Z.Content, 150, 330, V.CompactChrome), 150 + V.CompactChrome, "STATS: its content")
+	eq(MoonLayout.compactHeight(Z.Content, 900, 330, V.CompactChrome), 330, "never past the room")
+	eq(MoonLayout.compactHeight(Z.Full, 150, 330, V.CompactChrome), 330, "SHOP: the room")
+	eq(MoonLayout.compactHeight(Z.Pane, 150, 330, V.CompactChrome), 330, "ALBUM: the room")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("moon_layout: " .. table.concat(failed, "; "))
