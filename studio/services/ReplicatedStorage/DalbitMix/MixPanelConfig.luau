@@ -16,7 +16,9 @@ return table.freeze({
 		Width = 1152, -- the final Main board's panel width (item 117)
 		Pad = 16, -- the board's side and bottom padding inside the panel
 		MixerWidth = 368, -- the mixer column between the decks: two 110 px knob grids, faders and meters with room between
-		TransportCell = 78, -- a transport pad's width: two columns of three beside the jog
+		-- a transport pad's width: two columns of three beside the jog, narrow enough that the jog is Kit.Display.JogSize
+		-- (the Main board's: deck width less the two columns, the tempo column and two gaps)
+		TransportCell = 75,
 	}),
 	Tabs = table.freeze({
 		Width = 750, -- the tab layout's panel at scale 1 (Metrics board)

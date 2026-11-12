@@ -80,6 +80,17 @@ test("a rating beats NEXT DJ beats LOADING beats the air words", function()
 	expect(MixPanelAir.word(both) == MixNames.Rating.Clean, "the rating does not beat NEXT DJ")
 end)
 
+test("onAir (the jog's lit ring) is the server's louder audible deck, whatever word shows over it", function()
+	local rated = input(Deck.A, 0.6, 0.3)
+	rated.rated = MixNames.Rating.Clean
+	expect(MixPanelAir.onAir(rated), "a rating word turns the on-air ring off")
+	expect(not MixPanelAir.onAir(input(Deck.B, 0.6, 0.3)), "the quieter deck is on air")
+	local silent = input(Deck.A, 0, 0)
+	silent.louder = Deck.A
+	expect(not MixPanelAir.onAir(silent), "a silent deck is on air")
+	-- failure caught: the ring following the air tag's words, so a rating or NEXT DJ puts it out
+end)
+
 test("the notice reads LOAD FAILED over LOAD AGAIN TO REPLACE, and nothing otherwise", function()
 	expect(
 		MixPanelAir.notice(LoadStatus.Failed, true) == Words.LoadFailed,

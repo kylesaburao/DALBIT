@@ -8783,7 +8783,19 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               it off. The hall's decks are the player DJ's
               mixer panel (DalbitMix: two decks with PLAY, CUE, LOAD, SYNC, hot
               cues, loops, jog and tempo, a three-band EQ, filter and fader per
-              channel, the crossfader, HEADPHONE, HYPE and MORE). The ECLIPSE
+              channel, the crossfader, HEADPHONE, HYPE and MORE). Each jog
+              is drawn as the Main board's (brief 61 item 156; MixPanelJog
+              over MixJogRules, every size Kit.Display's Jog values): its
+              ring lit while the deck is on air (MixPanelAir.onAir), a
+              band ticked every JogTickDegrees, the centre lines top and
+              bottom, - and + on the lower halves (the held nudge's side
+              lit, the band filled), the centre's deck letter (full panel
+              only) over the time left or, on an empty deck, the house
+              crescent, the cue notch at the cue's angle and the position
+              notch turning once per JogTurnSeconds of play. A deck another
+              player holds (a B2B partner's) shows the jog unavailable; on
+              a pad each half is a focus stop with its own half ring, and
+              A holds that half's nudge. The ECLIPSE
               DJ chip's controls (Decks; DecksHud): NEXT, SKIP, the
               pads FILTER, ECHO and RISER, HYPE and CROSSFADE (the overlap of one
               track's end and the next's start, Decks.Fade 4 to 16 s, default 8;
