@@ -56,9 +56,9 @@ TOWER_NEEDLE = "Needle"
 TOWER_SKY_GATE = "SkyGate"
 # The members that stand exposed in front of a tower's face, in no stone: SKY GATE's column 003 and its collecting beam
 # (answers 117, 137), the beam under the roof (portal_top). NEEDLE's two columns (megacolumns 001 and 002) are housed
-# in stone, in its collar from the street to the drum's top and in its drum-side fin above, GUST's 005 and 006 in its
-# collar and stone pilasters, and SKY GATE's column 004 in its collar and a stone pilaster above (brief 60), so none
-# stands exposed. Each id -> that tower's key.
+# in stone, in its collar from the street to the drum's top and in its drum-side fin's stub above, GUST's 005 and 006
+# in its collar and stone pilasters, and SKY GATE's column 004 in its collar and a stone pilaster above (brief 60), so
+# none stands exposed. Each id -> that tower's key.
 EXPOSED = {RIG_ID % (Role.MEGACOLUMN, 3): TOWER_SKY_GATE, RIG_ID % (Role.COLLECTOR, 2): TOWER_SKY_GATE}
 EXPOSED_KEY = "Exposed"   # rig_envelopes' field on an exposed member's envelopes
 # The column SKY GATE's roof return lands on (answer 142: its shoe on the column's face): it stands outside the roof's
