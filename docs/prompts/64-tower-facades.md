@@ -222,3 +222,10 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
     2. **b7** (builder, Fable): the detail pass on the three towers: facade window detail, sky garden detail, physical
        detail resolution. The accepted study stays the floor (item 18, rules.md "Building in the place"); b6 owns
        `tools/rs/seoul-facades`, so every change there is agreed with b6 first.
+    3. **b7's plan, the user's answers** (2026-11-12; plan in `docs/builders/b7-tower-detail.md`, about 17,900 parts):
+       1. **The park's stand-ins:** "Build them properly": leaning segmented pine trunks, leaning bamboo culms, shaped
+          stepping stones, and the jeongja with round posts and a tiled roof, at the study's positions and sizes.
+       2. **Street-level pier edges:** "Chamfer them": the collar's 82 piers and plinth, after item 30.
+       3. **Windows:** "Depth, not a grid": deeper lit rooms, partitions, real blinds, loggia balustrades and door frames
+          on all three towers; transoms only on SKY GATE's own frames; no added grid on GUST and NEEDLE (items 4, 6, 15).
+       4. **Part budget:** "Every face": the window detail on every face, about 17,900 parts in all.
