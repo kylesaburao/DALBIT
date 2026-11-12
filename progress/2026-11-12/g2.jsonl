@@ -157,3 +157,5 @@
 {"id":"g2:203","writer":"g2","seq":203,"t":"2026-11-12T04:47:07.991Z","task":"brief61:g2-moonr3","kind":"step","stage":"fixture","n":8,"total":9}
 {"id":"g2:204","writer":"g2","seq":204,"t":"2026-11-12T04:47:41.404Z","task":"brief61:g2-moonr3","kind":"done","result":"pass","sha":"443dde081"}
 {"id":"g2:205","writer":"g2","seq":205,"t":"2026-11-12T04:48:08.516Z","task":"brief61:g2-bcdja","kind":"done","result":"pass","sha":"0dd5189c7"}
+{"id":"g2:206","writer":"g2","seq":206,"t":"2026-11-12T04:48:57.653Z","task":"g2:tokens","kind":"start","owner":"g2","title":"179 step 1a skeleton: tokens, HudTypes, ButtonRoles","cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/tokens","branch":"g2-tokens","host_pid":9245}
+{"id":"g2:207","writer":"g2","seq":207,"t":"2026-11-12T04:49:17.103Z","task":"g2:place","kind":"start","owner":"g2","title":"brief 61 item 174: shared place step in LiftBodies","cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/place","branch":"g2-place","host_pid":11775}
