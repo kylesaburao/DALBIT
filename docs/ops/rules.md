@@ -402,10 +402,14 @@ acceptance are in `docs/prompts/62-rust-tooling.md` order item 3.
 2. **Elements with fingerprints:** output is built per element (a tower, a roof bay, a deck run, a district block, a
    room's furniture group) from named inputs; an element rebuilds only when an input's fingerprint changes, and
    unchanged elements come from `cache/` ("Computed-result cache"). Tools take `--only <section>` and `--element <id>`.
-3. **Local checks:** a changed element is checked only against its neighbours, through a spatial index; no global
-   all-pairs scan on each run.
+3. **Local checks:** a changed element is checked only against its neighbours: element bounds (box or hull) in a
+   spatial index first, exact part tests (separating axis, GJK) only on overlapping pairs; no all-pairs scan.
+   **Declared contacts** (the user, 2026-11-11: "apply the recommendations on the test improvements"): a builder records
+   each intended joint as it places it (this shoe seats on that bearer); a contact check reports only undeclared ones.
 4. **Two tiers:** every check is marked blocking (a player could see it: a gap, a hole, a part through a face, a blocked
-   path) or warning; only blocking FAILs stop a merge or a MOONLIGHT turn.
+   path) or warning; only blocking FAILs stop a merge or a MOONLIGHT turn. A check counts only what can be seen:
+   coplanar faces only when their finishes differ (or a textured material's tiling could shimmer), overlaps not buried
+   inside solid mass or behind an opaque face.
 5. **The expected diff comes from the elements:** a deploy's expected diff is the list of elements whose fingerprints
    changed, never a hand-written list.
 6. **No fix-up loops:** a generator never places a piece and then lifts, shifts or trims it in repeated rounds until a
