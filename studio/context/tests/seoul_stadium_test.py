@@ -7,7 +7,8 @@ It unit-tests seoul_stadium_checks.coplanar() on hand-made rows (an overlapping 
 touching but facing opposite ways, and a Kit.Detail.COPLANAR_SET stand-off, are fine) and solids() (boxes overlapping
 by a quarter of their side, or one turned 30 degrees across another, are offenders; boxes touching face to face or
 overlapping by half the tolerance, and a box above a wedge's slope inside its bounding box, are fine; a cylinder is
-left out and counted), PairSweep (a row edited in place is tested again), a negative sliver raising, then checks peer_openings() (the risers one
+left out and counted), the section's structural lock check (_check_locked: a hand-made unlocked Seoul row fails it,
+with no model excepted, and the same row locked passes), PairSweep (a row edited in place is tested again), a negative sliver raising, then checks peer_openings() (the risers one
 per seoul_production.riser_boxes record, and an
 ImportError without riser_boxes; every key present from s5's stadium_heads, and without it HeadsMissing, a section of
 no module and exactly one FAIL from checks naming seoul_below.stadium_heads), heads_openings() on a fake
@@ -76,6 +77,7 @@ SPIRAL_OUTLINE = ((0, 3), (0, 2), (2, 2), (2, 1), (1, 1), (1, 0), (3, 0), (3, 3)
 SPIRAL_STEP = (1686.7, -199.0, -90.0)
 CONCOURSE_BOX, CONCOURSE_STEP = (1690.5, 13.6, 1733.0, 25.6), (1733.0, 19.6, 180.0)
 CONCOURSE_TURNS = (("Concourse180", 0.0), ("Concourse060", -120.0), ("Concourse300", 120.0))  # plan degrees, unsorted
+FIXTURE_MODEL = "Fixture"                  # the hand-made row's model: any name, as the lock check excepts none
 FAR = 10.0                                 # studs: a step-off this far from every edge stands on none
 
 results: list[tuple[bool, str]] = []
@@ -111,6 +113,21 @@ def test_coplanar() -> None:
     check(len(_offenders(flush)) == 1, "coplanar: the same plate flush with the top is an offender")
     wedge = [rows.SHAPE_WEDGE, 0, 0, 0, UNIT, UNIT, UNIT, 0.0, 0.0, 0.0, FINISH, 1, "", 0]
     check(len(sc.faces(rows.corners(wedge))) == 5, "coplanar: a wedge has five faces")
+
+
+def test_locked() -> None:
+    """The lock check catches an unlocked Seoul row, whatever model holds it; locked, the same rows pass."""
+    def section(flags: str) -> dict[str, list[Any]]:
+        w = rows.RowWriter()
+        fixture = w.model(FIXTURE_MODEL)
+        w.box(0, 0, 0, UNIT, UNIT, UNIT, finish=FINISH, flags=rows.FLAG_STRUCTURAL)
+        w.box(UNIT, 0, 0, UNIT, UNIT, UNIT, finish=FINISH, flags=flags, model=fixture)
+        return w.decoded()
+
+    found = seoul_stadium._check_locked(section(rows.FLAG_DECOR))
+    check(len(found) == 1 and not found[0][0], "lock: an unlocked row in a fixture model fails (%s)" % found[0][1])
+    found = seoul_stadium._check_locked(section(rows.FLAG_DECOR + rows.FLAG_STRUCTURAL))
+    check(len(found) == 1 and found[0][0], "lock: the same row locked passes (%s)" % found[0][1])
 
 
 def _solid_offenders(parts: list[list[Any]]) -> list[tuple[int, int, float]]:
@@ -540,6 +557,7 @@ def test_dj_podium(ctx: Any) -> None:
 def main() -> int:
     test_coplanar()
     test_solids()
+    test_locked()
     test_negative_sliver()
     test_pair_sweep()
     test_walk_round()
