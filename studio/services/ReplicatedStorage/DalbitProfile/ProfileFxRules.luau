@@ -5,8 +5,11 @@
 --
 --   ProfileFxRules.level(Fx, E, effect, t, beat) -> number
 --       -- a glow's level, 1 (as built) down to 1 - Depth, for Pulse, Shimmer and Breathe: t the clock in seconds, beat
---       -- the beat's envelope 0 to 1 in ECLIPSE and nil elsewhere (Pulse then stays at 1; Shimmer sparkles alone).
+--       -- the beat's envelope 0 to 1 in ECLIPSE or the hall and nil elsewhere (Pulse then stays at 1; Shimmer sparkles alone).
 --       -- Any other effect is 1
+--   ProfileFxRules.beatAt(clubBeat, inClub, hallPulse, inHall) -> number?
+--       -- the beat a part reads: ClubRig's Beat while the part is inside ECLIPSE, else the hall lights' HallPulse while it
+--       -- is inside the hall's gate, else nil (either source nil when it isn't there)
 --   ProfileFxRules.mix(E, t) -> number
 --       -- Drift's mix, 0 (the part's own colour) to 1 (its target's), a smooth swing with the period, starting at 0
 --   ProfileFxRules.isGlow(Fx, effect) -> boolean
@@ -51,6 +54,15 @@ function ProfileFxRules.level(Fx: Fx, E: Effects, effect: string, t: number, bea
 		return 1 - B.Depth * (0.5 - 0.5 * math.cos(TAU * t / B.Period))
 	end
 	return 1
+end
+
+function ProfileFxRules.beatAt(clubBeat: number?, inClub: boolean, hallPulse: number?, inHall: boolean): number?
+	if inClub then
+		return clubBeat
+	elseif inHall then
+		return hallPulse
+	end
+	return nil
 end
 
 function ProfileFxRules.mix(E: Effects, t: number): number

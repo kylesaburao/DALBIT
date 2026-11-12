@@ -288,6 +288,66 @@ test(
 	end
 )
 
+local function frameOf(level: number, pulse: number, scale: number, gate: number): HallPulseRules.Frame
+	return {
+		level = level,
+		pulse = pulse,
+		phraseBeats = nil,
+		beatSeconds = BEAT,
+		reduce = false,
+		scale = scale,
+		gate = gate,
+	}
+end
+
+test(
+	"the house scale halves the pulse heights only, never L in a can's or the wash's brightness (BC-LIGHTS-2)",
+	function()
+		local peak = 2
+		local built = peak * params.rest
+		for _, level in { 0, 0.4, 1 } do
+			local full = R.lightValue(peak, built, frameOf(level, 0, 1, 1), 0, params)
+			local house = R.lightValue(peak, built, frameOf(level, 0, C.HouseScale, 1), 0, params)
+			expect(
+				near(house, full),
+				("at L %s the house track's brightness %s is not the decks' %s"):format(level, house, full)
+			)
+			expect(near(full, R.canBrightness(peak, level, 0, params)), "the level term is not L")
+		end
+		local half = R.lightValue(peak, built, frameOf(1, 0, 1, 0.5), 0, params)
+		expect(
+			near(half, R.fade(built, R.canBrightness(peak, 1, 0, params), 0.5)),
+			"the gate does not fade from the built state"
+		)
+	end
+)
+
+test("the house track's level and bass follow the MusicRooms level (BC-LIGHTS-3)", function()
+	expect(R.roomLevel(0.8, 0) == 0, "a muted hall zone still drives the lights")
+	expect(near(R.roomLevel(0.8, 0.5), 0.4), "a half-level hall zone drives full level")
+	expect(near(R.roomLevel(0.8, 1), 0.8), "the hall at full level is not the curve")
+	expect(near(R.roomLevel(0.8, 2), 0.8) and R.roomLevel(0.8, -1) == 0, "the room level is not held to 0..1")
+end)
+
+test("a world point is tested on the gate in plan space, the gate's radius MixConfig's (BC-LIGHTS-1)", function()
+	local y0 = 600
+	local gate = R.gate(68, 22, 20, 68)
+	expect(gate.radius == C.GateRadius, "the gate's radius is not Config.GateRadius")
+	-- plan (x, y, z) is world (x, z + y0, -y)
+	expect(R.inGateWorld(68, y0 + 25, -22, y0, gate), "a stick at the booth is outside the gate")
+	-- plan y 22 less (radius + 1) is outside; read as +Z it would be inside
+	expect(not R.inGateWorld(68, y0 + 25, C.GateRadius + 1 - 22, y0, gate), "plan y is not world -Z")
+	expect(not R.inGateWorld(68, y0 + 5, -22, y0, gate), "a stick on the lower floor is inside the gate")
+	expect(not R.inGateWorld(68 + C.GateRadius + 1, y0 + 25, -22, y0, gate), "a stick past the radius is inside")
+end)
+
+test("the hall's beat is published only while the lights run with a lead feed (BC-LIGHTS-1)", function()
+	expect(R.published(frameOf(0.5, 0.7, 1, 1), true) == 0.7, "the pulse is not what is published")
+	expect(R.published(frameOf(0.5, 0, 1, 1), true) == 0, "a lead between beats is not 0")
+	expect(R.published(frameOf(0.5, 0.7, 1, 1), false) == nil, "an idle hall (no lead) dims the lightsticks")
+	expect(R.published(frameOf(0.5, 0.7, 1, 0), true) == nil, "outside the gate the beat is still published")
+end)
+
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then
 	error("FAIL: " .. table.concat(failed, ", "))

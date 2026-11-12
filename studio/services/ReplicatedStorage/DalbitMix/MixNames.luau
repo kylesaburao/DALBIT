@@ -26,6 +26,9 @@
 --   MixNames.SetWord     -- a turn's closing word: GreatSet, GoodSet, SetDone
 --   MixNames.LineState   -- a player's place in the DJ line: Waiting, CalledUp, OnDecks, Guest, HandingOver, Dropped
 --   MixNames.Words       -- the screen words, upper case, no middle dot; formats take %s and %d
+--   MixNames.Lights      -- the hall lights' beat on this client: Folder (HallLights, the Folder HallPulse makes under the
+--                           player's PlayerGui) and Pulse (HallPulse, its 0..1 attribute: the hall's beat envelope, absent
+--                           while the hall lights are idle on this client), which ProfileFxClient's lightsticks read
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixNames. Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_names.luau.
 
 export type DeckId = string -- "A" or "B": MixNames.Deck
@@ -161,6 +164,9 @@ local Attr = table.freeze({
 
 -- A deck's track load as this client's audio sees it (MixEngine.loadStatus): still loading, or failed
 local LoadStatus = table.freeze({ Loading = "Loading", Failed = "Failed" })
+
+-- the hall lights' beat on this client: HallPulse.client writes it, ProfileFxClient reads it
+local Lights = table.freeze({ Folder = "HallLights", Pulse = "HallPulse" })
 
 local Encoding = table.freeze({ NoTrack = "", NoLoop = 0, NoHotCue = -1, NoDeck = "" })
 
@@ -300,6 +306,7 @@ local MixNames = table.freeze({
 	SetWord = SetWord,
 	LineState = LineState,
 	Words = Words,
+	Lights = Lights,
 })
 
 return MixNames
