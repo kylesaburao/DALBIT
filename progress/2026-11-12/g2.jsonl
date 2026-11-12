@@ -65,3 +65,5 @@
 {"id":"g2:111","writer":"g2","seq":111,"t":"2026-11-12T01:16:45.112Z","task":"brief61:g2-djlows","kind":"done","result":"pass","sha":"6e28d7f6e"}
 {"id":"g2:112","writer":"g2","seq":112,"t":"2026-11-12T01:21:01.012Z","task":"brief61:g2-viewport","kind":"start","owner":"g2","title":"Studio viewport override","cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/viewport","branch":"g2-viewport","host_pid":76031}
 {"id":"g2:113","writer":"g2","seq":113,"t":"2026-11-12T01:25:07.127Z","task":"brief61:g2-bccards","kind":"step","stage":"read","n":1,"total":9}
+{"id":"g2:114","writer":"g2","seq":114,"t":"2026-11-12T01:27:53.875Z","task":"brief61:g2-bccards","kind":"step","stage":"words","n":2,"total":9}
+{"id":"g2:115","writer":"g2","seq":115,"t":"2026-11-12T01:28:16.947Z","task":"brief61:g2-viewport","kind":"step","stage":"test-first","n":1,"total":5}
