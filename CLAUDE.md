@@ -7,11 +7,10 @@ materials.
 ## Read by role
 
 - **Director** (asked to be, or continue as, the entry point that directs the
-  phases and delegates them to builders): `docs/DIRECTOR.md`, then pick your seat yourself (its "Taking the role"
-  step 0; nobody will name it): construction's live state is `docs/DIRECTOR-HANDOFF.md`, gameplay's (brief 61, the
-  DJ, MOON, the HUD) is `docs/M1-HANDOFF.md`. Update your seat's handoff when asked to stop or before compacting.
-  On taking construction: confirm MOONLIGHT through the MCP, ask the user how many test places are open (zero is
-  fine), start Rojo for each, then start the builders.
+  phases and delegates them to builders): `docs/DIRECTOR.md`, then
+  `docs/DIRECTOR-HANDOFF.md` (the live state). Update the latter when asked
+  to stop or before compacting. On taking the role: confirm MOONLIGHT through the MCP, ask the user how many
+  test places are open (zero is fine), start Rojo for each, then start the builders.
 - **Builder** (the director's `builder` subagent, `.claude/agents/builder.md`): a long-term orchestrator that
   owns a topic area across phases. Read `docs/HANDOFF.md`, `docs/BUILDER.md`, `docs/ops/rules.md` by section, your area file
   `docs/builders/<name>.md`, then your brief.
