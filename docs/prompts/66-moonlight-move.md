@@ -65,3 +65,21 @@ the player spawn.
     during the usage cut, code and offline tests only; turn 1 waits for the reset and the director's release.
 12. **The cars' home floor:** "Keep home at 151": the six lifts' idle cars stay homed at 151, not G (overrides the
     plan's section 8 lifts row on this point).
+
+**The director's calls on step 1** (2026-11-12, from gust-sky's survey: 124 runtime and gate files convert between
+plate and world, not about 25):
+1. **Step 1** is the frame in Kit, the Build's set-on-frame last step with the stamped-attribute table and its
+   turned-frame test, the Snapshot in the building's frame, the joints, pathfinding and clearances gates, and the ~24
+   hand-written or axis-derived inverses. **Step 1b**, listed by owner and done before step 3's look: the forward
+   plate-to-world calls (about 60 files), Kit's load-time world values and the runtime world boxes. Step 1 is not
+   reported complete without the 1b list.
+2. **World box stamps** (VipLo/VipHi, PitMin/PitMax, the music rooms' Room rects) are re-encoded in step 1b as a centre
+   CFrame plus a size, read against the box's own CFrame; step 1's test lists them as such.
+3. **Owners:** gust-sky's section 8 list is accepted (gust-sky owns the frame, Build, Snapshot, gates, house lifts,
+   spawn, elevator hall, stamped attributes and the frame conversions in other areas' files; b6 the tower banks and
+   tower finishes; g4 the ECLIPSE runtime and playback; gust-lobby the hall; b7 the near-view detail design). The bars'
+   tray route goes with the Sky Garden's brief, whose owner is named after the reset. gust-sky edits food, bars, work,
+   mix and club files for conversions only, one commit per area, telling g2 or g4 of each file.
+4. **The numerics regenerate** for a club client file's hash: an Opus implementer of gust-sky runs it on gust-sky's
+   branch (the movement-data procedure); numerics must come out byte-identical with only hashes and Kit reads
+   changing, or it stops and reports.
