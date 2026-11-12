@@ -8,6 +8,7 @@
 //! and holes) and [`lay`] (laying a run).
 
 pub mod cross;
+pub mod cross_lay;
 pub mod emit;
 pub mod face;
 pub mod follow;
