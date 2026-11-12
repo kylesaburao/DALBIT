@@ -23,10 +23,10 @@ director.
 Show/* among them), Kit edits (new values live in DalbitMix's own config), SeoulShowPlan or numerics inputs without the
 director.
 
-**Worktrees** (session scratchpad `g4/`): `docs` (g4-docs2, docs-only landings), `vote` (g4-venuevote, the per-venue
-skip-vote tests). No g4 branch is on origin. Safe to remove, every tip an ancestor of origin/main or of g4-wire (squashed
-into main as g4-land): g4-docs, -fix, -land, -loud, -venue, -wire, -e1, -e2, -hold, -onair, -showdeck; their old worktree
-folders are gone (prunable).
+**Worktrees** (session scratchpad `g4/`): `docs` (g4-docs3, docs-only landings), `guest` (g4-guestset, item 192.2).
+No g4 branch is on origin. Safe to remove (landed or folded): g4-docs, -docs2, -fix, -land, -loud, -venue, -wire, -e1, -e2,
+-hold, -onair, -showdeck, -venuevote, -e1eclipse, -e2line, -e2feed, -e3club, -e4rig, and their worktrees vote, e1, e2,
+e2feed, e3, e4.
 
 **Decisions in force** (brief 61 items 146 to 148, 181, and the director): lights follow the deck carrying the bassline,
 switching on the incoming deck's next bar (MixShowDeck); HANMADANG first; at HANMADANG the NPC DJs stay on Set01 and only
@@ -46,6 +46,17 @@ deck's speed; dancers keep time with the deck's tempo. The club edits are listed
 - The HANMADANG switch-on (g4-land, squashed from g4-wire): MixShowDeck and MixShowDeckFeed, DeckPlaying, MixVenueShare
   (the counted claim), MixBind and MixBound (client binding by LineVenue, then the music area), MixOnAir and MixOnAirRules,
   MixShowStands, the stadium hold and club seams; landed at 6248c01d4 (65 suites, gate ALL PASS).
+- 849dab3ce the Play fixes (the hold's step back lands; the DJ front lights keep the stage's parts with no head state).
+- 6ca72ebfa item 148.4's per-venue skip-vote tests (mix_venue_presence: two venue lines fed as Mix.server does).
+- ECLIPSE, dormant until enabled (MixVenues' eclipse entry is `enabled = false`): 0508e887c E1 (the entry, its
+  MixVenueNames group, MixVenues.clubBooth); db7c1233a E2 (the paused line: MixLineRules.setClosed, a closed spent turn
+  ends Completed, MixHallRelease treats closed as empty, LINE PAUSED in the panel Tag, the disc ring stops on a withdrawn
+  call); 1923a7394 E2b (Mix.server's server-only closedFeeds, ECLIPSE's from the event flag; the Crowd bus fired per venue
+  with its zone); 7bf153e90 E4 (the client rig, ClubLightsRig, EclipseShadow, DancePlay and the analyzer follow
+  MixOnAir; ClubMusic, ClubAir, PlayerOnAir; RaveRigBeat/RaveRigCones grids scale with speed; ClubRigDrops read the deck);
+  57c39c275 E3 (ClubLifeHold on Handed or the chip, ClubLifeAside with Hina's spot (d) on the back line behind the free
+  side's waiting spot, DeckOnAir/VenueDeckSource shared with VenueHoldWire, ClubLifeMusic and CueClock with speed, the
+  dancers' cheer on the Crowd bus). E3 and E4 each read ECLIPSE PROOFS SAME and GOLDEN SAME by hand.
 
 **Play run at 6248c01d4 (MOONLIGHT, 2026-11-11; report scratchpad g4/playhan.md):** PASS presence, the call-up and carry
 to Set01's centre, the bass-swap switch (ShowAt on B's bar), +8% tempo (rig playhead within 1 ms, dancers x1.08), the carry
@@ -67,29 +78,27 @@ ended 135 s after LEAVE.
   lights back to DjStand alone. Not confirmed: stage-DJ lines resuming (no drop in the window). Documented, not fixed: the
   DJ swap (DjSwaps) fires on the release's track change and its clock was frozen in the hold, so stand 2's DJ walks down
   at once and the incoming one sets off only then, leaving the stand empty for the walk.
-- The skip vote by stadium players only: not runnable live (one Play client, no second Player). Offline: g4-venuevote
-  09032ee00 adds three item 148.4 tests to mix_venue_presence (two venue lines fed by MixVenuePresence as Mix.server does;
-  a hall player can't vote on HANMADANG's DJ and back; a player who walks out before the vote is no voter); waits for
-  land.sh.
-- ECLIPSE (slice 4), surveyed 2026-11-12: E1 the MixVenues entry off, its MixVenueNames group (Word, PanelTitle, DjWord,
-  EclipseMix/-Line/-Audio/-Console; proposed to g2), a club booth at Kit.ClubLife.B2B.Deck with a carried exit, presence by
-  Room on zone Eclipse; E2 an event-night "closed" gate in g2's MixLineQueue/MixLineTurn; E3 the server on-air source
-  shared from VenueHoldWire (matched by zone) into ClubLifeMusic, CueClock, ClubDance, and ClubLifeDeck reading Handed
-  (club); E4 RigClub and ClubLightsRig reading MixOnAir, the analyzer wired at runtime (club; eclipse_proofs and
-  rave_golden by hand); E5 retiring the EclipseDj chip and NEXT, SKIP, the pads and HYPE (DalbitWork, HUD, club); E6
-  enable and one two-client Play (needs the user's second client; the last step). Nothing hashed; no movement-data
-  procedure. The user's answers (brief 61 item 190, 105eea0e5): Hina steps aside to her spot beside the booth and
-  animates only, no lines; the hand-over at once; on event nights players may still join the paused line, which resumes
-  in order after, and the two guest DJs wait at the booth's two waiting spots while Hina is at her spot; the player is
-  moved onto the booth from a JOIN point on the club floor and back, as HANMADANG; the cheer from good blends is the
-  dancers' reaction only, no HypeCheer sound. E2's contract and E5's go to g2; E3 and E4's club edits to the director
-  before they start; E4's proofs by hand in a director's slot.
-- g2's conditions on ECLIPSE (2026-11-12): DjWord.Eclipse "ECLIPSE DJ" duplicates the EclipseDj chip's word only while
-  the entry is disabled, so the change that enables ECLIPSE also retires the EclipseDj chip; "ECLIPSE DECKS" goes through
-  MixVenues.panelTitle (g2's HudType.Label word-cut fit). g2 owns DalbitWork: E5 goes to g2 as a contract first (files,
-  what is removed, what replaces each seam: WorkConfig's EclipseDj, the deckseats test, FrontRules/FrontJobs), g2
-  reviews the diff before landing, and a folder's last file is never deleted without the Rojo folder check. E2's closed
-  gate goes to g2 as a contract after the user's answers.
+- The skip vote by stadium players only: not runnable live (one Play client); verified offline (6ca72ebfa).
+- ECLIPSE next: G (item 192.2: a guest set outside events pauses the line as an event does; Mix.server's ECLIPSE feed
+  becomes event OR guest set, the guest waits through a held turn; Hina missing is no pause) in flight; then E5 + enable
+  in one change (g2's condition): retire the EclipseDj chip (deletes DalbitWork/DeckClub, club ClubDeck, client
+  ClubDeckNames, tests/clubdeck; no folder empties; edits in WorkConfig, WorkRules, WorkShifts, Decks, Work.server,
+  WorkView, ClubLifeDeck held = Handed only, ClubLifeState, ClubLifeNames, ClubShake's HypeAt), `enabled = true`; g2
+  agreed the contract, reviews the diff and removes the then-unreachable DECKS panel paths after (each marked "unreachable
+  after E5; g2 removes"); club deletes through the director. Then E6: one two-client MOONLIGHT Play (the user's second
+  client; prep section 7 slice 4's list), the last step.
+- The user's ECLIPSE answers (brief 61 items 190, 192.2): Hina steps aside to her spot beside the booth and animates only;
+  the hand-over at once; event nights and guest sets pause the line (joinable), the player finishes the turn, the guest
+  DJs wait at the booth's two waiting spots while Hina is at hers; moved onto the booth from a JOIN point and back; the
+  cheer from good blends is the dancers only, no HypeCheer sound.
+- g2's conditions: DjWord.Eclipse duplicates the EclipseDj chip's word only while the entry is disabled; LINE PAUSED's
+  seven Tag states go into g2's next capture run (listed in db7c1233a's commit message).
+- ECLIPSE documented, not fixed: spot (d) clips a guest walking in or out on event nights (visual; the DJs are
+  anchored); a waiting guest shows DjNext through a held turn on an event night; ClubLifeMusic.djRate/djStart ignore the
+  deck's speed for the DJs' own loops; ClubBeat's follower's seek test has no speed (about 2 s margin at 1.12);
+  ClubLightsRules' LASER SWEEP and BLACKOUT DROP time in nominal bpm; the show-core heads, room LED and glass fields and
+  engine lasers cap only in the compiled plan (the lamps cap in wall time); the clubBooth JOIN point sits 1 stud off the
+  console face (to check in E6's Play); ClubLightsRig and EclipseShadow have no test harness.
 - A turn ended on the 4 s silence fill right after the crossfader went to 0 (the hall's fill rule; may want the stadium's
   own judgement of "silence" from the show deck).
 - Early warning "RigStadium (hanmadang): no music player for zone Hanmadang; the rig rests dark" (streaming at start;
