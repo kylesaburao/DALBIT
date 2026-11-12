@@ -1,7 +1,7 @@
 //! The cache's proof (the director's condition (b), 2026-11-11): a replay over main commits, oldest first. At each
 //! commit, in a detached worktree of its own:
 //!
-//! 1. a cached run (`--cache`), which reuses what earlier commits stored for an unchanged key and runs the rest;
+//! 1. a default run (the cache on), which reuses what earlier commits stored for an unchanged key and runs the rest;
 //! 2. a fresh run (`--no-cache`) of the same suites.
 //!
 //! The two must print the same lines (after [`mask`]) and exit alike: every cached verdict equals a fresh run. Across
@@ -82,7 +82,7 @@ fn replay_one(
     let result = (|| {
         let cached_log = scratch.join(format!("{WORKTREE_PREFIX}{short}-cached.log"));
         let fresh_log = scratch.join(format!("{WORKTREE_PREFIX}{short}-fresh.log"));
-        let (cached, cached_code) = run(rust, &wt, args, &["--cache"], &cached_log)?;
+        let (cached, cached_code) = run(rust, &wt, args, &[], &cached_log)?;
         let (fresh, fresh_code) = run(rust, &wt, args, &["--no-cache"], &fresh_log)?;
         let hits = times(&cached_log)?.values().filter(|(s, _, _)| s == SOURCE_HIT).count();
         let fresh_times = times(&fresh_log)?;
