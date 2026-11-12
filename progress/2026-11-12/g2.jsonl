@@ -6,3 +6,4 @@
 {"id":"g2:52","writer":"g2","seq":52,"t":"2026-11-12T00:07:31.369Z","task":"brief61:g2-item156","kind":"step","stage":"test first","n":2,"total":6}
 {"id":"g2:53","writer":"g2","seq":53,"t":"2026-11-12T00:07:45.061Z","task":"brief61:g2-item155","kind":"step","stage":"implementer: strip removal","n":3,"total":6}
 {"id":"g2:54","writer":"g2","seq":54,"t":"2026-11-12T00:10:07.973Z","task":"brief61:g2-bclights","kind":"step","stage":"failing-first tests","n":2,"total":5}
+{"id":"g2:55","writer":"g2","seq":55,"t":"2026-11-12T00:10:43.320Z","task":"brief61:g2-item155","kind":"step","stage":"implementer: hide rule and one-row ON SHIFT","n":4,"total":6}
