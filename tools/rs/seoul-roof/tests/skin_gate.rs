@@ -22,13 +22,13 @@ use seoul_core::decode::read_section;
 use seoul_core::facts::shell::{BridgeKind, CreaseKind, Seat, ShellData, ShellParams};
 use seoul_roof::lattice::lines::lobe_bounds;
 use seoul_roof::names::rows::course_id;
-use seoul_roof::skin::chain::{chain, joints, reaches, refine};
+use seoul_roof::skin::chain::{Spec, chain, joints, reaches, refine};
 use seoul_roof::skin::consts::{CAP_W, EPS, SkinRules};
 use seoul_roof::skin::courses::{Course, courses, off_spines, pencils};
 use seoul_roof::skin::crown::crown;
 use seoul_roof::skin::laying::{Lay, LayOut, lay_strip};
 use seoul_roof::skin::part::StripId;
-use seoul_roof::skin::plate::{Plate, Xz};
+use seoul_roof::skin::plate::{Plate, Xz, framed};
 use seoul_roof::skin::seam::{Seam, seam_of, seams};
 use seoul_roof::skin::stretch::{cuts, end_pieces, stretches};
 use seoul_roofshell::turn::TURN;
@@ -289,7 +289,8 @@ fn course_85_head_joint() {
 /// The square-end joint rule (P15's plan item 5): at the joint nearest the named point, the earlier plate's end lies
 /// square on the joint point and the later plate's start corners all lie on or past that plane by JOINT_HAIR; the
 /// joint's opening at its farther corners is the Python's measure (`_reaches`). Laid on the joint's own stretch,
-/// which no seam crosses (the gate above), so the bridge split gives the same figure.
+/// which no seam crosses (the gate above), so the bridge split gives the same figure. It also prints the opening's two terms
+/// and the two plates refitted on one across axis (the fold `_folds` makes, which the gate's aspect rule skips here).
 #[test]
 fn course_85_square_end_rule() {
     let s = shell();
@@ -356,5 +357,43 @@ fn course_85_square_end_rule() {
          square-end rule {square:.4}",
         specs.len()
     );
+    // The opening's two terms (`_overhang`: the thickness and the across axis), each plate's length over width (the
+    // gate reads a bar from JOINT_ASPECT), and the two plates refitted on one across axis as `_folds` does.
+    if let [a, b] = specs[..] {
+        for (p, q) in [(a, b), (b, a)] {
+            let thick = th / 2.0 * q.pl.y.dot(p.pl.x).abs();
+            let across = q.hz * q.pl.z.dot(p.pl.x).abs();
+            println!(
+                "  overhang: thickness {thick:.4}, across {across:.4}; half / hz {:.3}",
+                q.pl.half / q.hz
+            );
+        }
+        let ja = a.pl.o - a.pl.x * a.pl.half;
+        let jm = a.pl.o + a.pl.x * a.pl.half;
+        let jb = b.pl.o + b.pl.x * b.pl.half;
+        let span = (jb - ja).normalise().unwrap();
+        let z = a.pl.z + b.pl.z;
+        let z = (z - span * z.dot(span)).normalise().unwrap();
+        let jn = jm - z * (jm - ja).dot(z);
+        let refit = |s: &Spec, p: Plate| {
+            let (e0, e1) = (s.pl.plan(Xz::new(s.x0, 0.0)), s.pl.plan(Xz::new(s.x1, 0.0)));
+            Spec {
+                pl: p,
+                x0: p.plane_x(e0, 0.0),
+                x1: p.plane_x(e1, 0.0),
+                ..*s
+            }
+        };
+        let fa = refit(&a, framed(&a.pl, ja, jn, z).unwrap());
+        let fb = refit(&b, framed(&b.pl, jn, jb, z).unwrap());
+        let opened = joints(&lay, &mut out, &[fa, fb]);
+        let fold = -reaches(&opened[0], &opened[1], th)
+            .into_iter()
+            .fold(f64::INFINITY, f64::min);
+        println!(
+            "  one across axis: opening {fold:.4}, the joint point moved {:.4}",
+            (jn - jm).length()
+        );
+    }
     assert!((opened - ACCEPTED_JOINT).abs() < ACCEPTED_ROUND, "{opened}");
 }
