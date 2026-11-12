@@ -12,7 +12,11 @@
 --                           MixState.Shape[verb]: Tempo, Load, the hot cue verbs and every press carry At (the press
 --                           time), and one missing a field is refused with that field's Reject (a missing At: Value); the
 --                           panel's requests are MixPanelInputRules' builders
---   MixNames.Field       -- the keys of a request table: Verb, Deck, At (the press time), Track, Value, Control, Guest, Pad (a hot cue pad)
+--   MixNames.Field       -- the keys of a request table: Verb, Deck, At (the press time), Track, Value, Control, Guest, Pad (a hot cue pad),
+--                           Seq (a MixDecks verb's press sequence number: a whole number from 1, one counter per client session;
+--                           optional, and the line's verbs carry none)
+--   MixNames.controlKey(verb, deck?, control?)   -- one continuous control's key (a Tempo of a deck, a Channel knob of a deck, the
+--                           Crossfader): the server's per-control rate limit and parked value, and the DJ client's local value
 --   MixNames.State       -- the state's Configuration: Name (HallMix) and Parent (ReplicatedStorage)
 --   MixNames.Attr        -- the attribute keys of the published state: Deck (per-deck fields), Control (a channel's, the Control
 --                           names), Shared (Crossfader, CrossOwner, Louder: the server's held louder deck), Separator, Attr.key(deck, field) joins them, and
@@ -20,11 +24,15 @@
 --                           Attr.Flag the server's two timestamps per deck (key(deck, Flag.x)): LoadAgainUntil (the server time
 --                           LOAD AGAIN TO REPLACE shows until; the name row shows it while it is ahead) and SyncRefusedAt (the
 --                           server time a SYNC found no tempo that fits; the BPM readout flashes when it changes) and NextDj (a
---                           boolean: the outgoing DJ's other deck is locked and its name row reads Words.NextDj)
+--                           boolean: the outgoing DJ's other deck is locked and its name row reads Words.NextDj), and the
+--                           server's echo of one player's presses: Attr.ack(userId) (the Seq of the latest request the server
+--                           handled from them, accepted or refused) and Attr.parked(userId) (the lowest Seq among their continuous
+--                           values parked for the next tick, Encoding.NoSeq with none)
 --   MixNames.Encoding    -- NoTrack (the Track attribute's value for an empty deck) and NoLoop (LoopLength's value for no loop) and NoHotCue (a hot cue pad's value when empty) and NoDeck (Louder's value with no louder deck)
+--                           and NoSeq (Parked's value with nothing parked; below every Seq)
 --   MixNames.LoadStatus  -- a deck's track load as the local audio sees it: Loading, Failed
 --   MixNames.Filter      -- what the filter knob does: Lowpass, Highpass, Flat
---   MixNames.Reject      -- why a request is refused: Shape, Verb, Deck, Control, Value, Track, Guest, Pad
+--   MixNames.Reject      -- why a request is refused: Shape, Verb, Deck, Control, Value, Track, Guest, Pad, Seq
 --   MixNames.Rating      -- a blend's rating, only to its DJ: Clean, Smooth, Rough
 --   MixNames.SetWord     -- a turn's closing word: GreatSet, GoodSet, SetDone
 --   MixNames.LineState   -- a player's place in the DJ line: Waiting, CalledUp, OnDecks, Guest, HandingOver, Dropped
@@ -133,6 +141,7 @@ local Field = table.freeze({
 	Control = "control",
 	Guest = "guest",
 	Pad = "pad",
+	Seq = "seq",
 })
 local Remote = table.freeze({ Request = "MixRequest", Rated = "MixRated", Parent = "DalbitMix" })
 local State = table.freeze({ Name = "HallMix", Parent = "ReplicatedStorage" })
@@ -153,6 +162,7 @@ local DeckAttr = table.freeze({
 })
 local FlagAttr = table.freeze({ LoadAgainUntil = "LoadAgainUntil", SyncRefusedAt = "SyncRefusedAt", NextDj = "NextDj" })
 local SEPARATOR = "_"
+local ECHO_ACK, ECHO_PARKED = "Ack", "Parked"
 local Attr = table.freeze({
 	Deck = DeckAttr,
 	Control = Control,
@@ -167,7 +177,20 @@ local Attr = table.freeze({
 	hotCue = function(deck: string, pad: number): string
 		return deck .. SEPARATOR .. DeckAttr.HotCue .. tostring(pad)
 	end,
+	-- the attribute key of the server's echo of one player's presses: the Seq of the latest it handled, for example ack(123)
+	ack = function(userId: number): string
+		return ECHO_ACK .. SEPARATOR .. tostring(userId)
+	end,
+	-- the attribute key of the lowest Seq of one player's parked continuous values, for example parked(123)
+	parked = function(userId: number): string
+		return ECHO_PARKED .. SEPARATOR .. tostring(userId)
+	end,
 })
+
+-- one continuous control's key: its verb, deck and control (a missing part reads nil), for example "Channel_A_Low"
+local function controlKey(verb: string, deck: string?, control: string?): string
+	return verb .. SEPARATOR .. tostring(deck) .. SEPARATOR .. tostring(control)
+end
 
 -- A deck's track load as this client's audio sees it (MixEngine.loadStatus): still loading, or failed
 local LoadStatus = table.freeze({ Loading = "Loading", Failed = "Failed" })
@@ -175,7 +198,7 @@ local LoadStatus = table.freeze({ Loading = "Loading", Failed = "Failed" })
 -- the hall lights' beat on this client: HallPulse.client writes it, ProfileFxClient reads it
 local Lights = table.freeze({ Folder = "HallLights", Pulse = "HallPulse" })
 
-local Encoding = table.freeze({ NoTrack = "", NoLoop = 0, NoHotCue = -1, NoDeck = "" })
+local Encoding = table.freeze({ NoTrack = "", NoLoop = 0, NoHotCue = -1, NoDeck = "", NoSeq = 0 })
 
 local Filter = table.freeze({
 	Lowpass = "Lowpass",
@@ -192,6 +215,7 @@ local Reject = table.freeze({
 	Track = "track",
 	Guest = "guest",
 	Pad = "pad",
+	Seq = "seq",
 })
 
 local Rating = table.freeze({
@@ -370,6 +394,7 @@ local MixNames = table.freeze({
 	Lock = Lock,
 	Words = Words,
 	Lights = Lights,
+	controlKey = controlKey,
 })
 
 return MixNames
