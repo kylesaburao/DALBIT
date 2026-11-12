@@ -131,6 +131,9 @@ docs/reviews/64-towers-review.md and an offline survey of the pages.
      (facade-3d.html 1320-1327), so it was never built. The joint block (a Stadium part) ends at r 278.5 and the glass
      stands at r 295 to 297, which leaves a 17 to 18.5 deep void from grade to the roof.
    - No passage floor, jambs or door; the copied seat stones bear on nothing; GUST has an open 27-stud glass slot.
+   - The drawing landed at b6a96f5a4 with the user's item 34 answers: the seat houses all six rig columns, and the doors sit
+     at the Stadium records' centres. Item 34.5: NEEDLE's north tower door stays as drawn, and b5 moves Below's NEEDLE service
+     shaft clear of it; b6 runs the same shaft check on GUST and SKY GATE in the build.
    - Fix (b6, branch `b6-64-item30-study`): draw the bay infill, passage, door and seat bearing into the study for the
      user's acceptance, then build them. The stadium's exit door leaves are b5's (brief 65).
 2. **Ground gaps.**
