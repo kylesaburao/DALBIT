@@ -3,7 +3,7 @@
 //! for.
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used)]
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use geom::solid::prism::Prism;
 use geom::{Solid, Vec2, Vec3};
@@ -14,11 +14,37 @@ use seoul_core::consts::kit_refs::{COPLANAR_SET_PATH, JOINT_TOL_PATH};
 use seoul_core::consts::roof_dims::RoofDims;
 use seoul_core::facts::shell::{ChainSource, ChainVertex, Seat, ShellData, ShellParams};
 use seoul_core::facts::{MemberFace, MemberSection, SpineCurve, Truss};
+use seoul_core::oracle::{self, OracleInput};
 use seoul_core::tolerance::COPLANAR_TOL_PATH;
-use seoul_roof::names::keepout::{FIXTURE, class};
+use seoul_roof::names::keepout::{FIXTURE as FIXTURE_CLASS, class};
 use seoul_roof::spines::consts::SpineRules;
 use seoul_roofshell::build_shell;
 use serde_json::Value;
+
+/// The env var naming a dump to read instead of [`FIXTURE`].
+const ORACLE: &str = "SEOUL_ORACLE_SPINES";
+/// The committed dump (whole: under 1 MB).
+const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/spines.json");
+/// The fixture's name in a STALE line.
+const NAME: &str = "spines";
+/// The repo inputs the test reads (the spine rules' Kit values; the Shell and curves are the dump's).
+const INPUTS: [OracleInput; 3] = [
+    OracleInput::Kit(&JOINT_TOL_PATH),
+    OracleInput::Kit(&COPLANAR_TOL_PATH),
+    OracleInput::Kit(&COPLANAR_SET_PATH),
+];
+pub fn repo() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+}
+
+/// The dump, or `None` when the fixture's inputs moved (a STALE line is printed).
+pub fn dump() -> Option<Value> {
+    let path = std::env::var(ORACLE).map_or_else(|_| PathBuf::from(FIXTURE), PathBuf::from);
+    if std::env::var_os(ORACLE).is_none() && !oracle::fresh(NAME, Path::new(FIXTURE), &repo(), &INPUTS).unwrap() {
+        return None;
+    }
+    Some(serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap())
+}
 
 /// The design's parity tolerance (`docs/detail-notes/62/rust-roof.md` section 9).
 pub const PARITY: f64 = 1e-9;
@@ -163,7 +189,7 @@ pub fn fixture_keep_outs(owner: &NodeId, members: &[MemberFace]) -> Vec<KeepOut>
             let raw = Solid::Prism(Prism::new(&poly, m.z0 - c, m.z1 + c).unwrap());
             KeepOut::inflated(
                 owner.clone(),
-                class(FIXTURE).unwrap(),
+                class(FIXTURE_CLASS).unwrap(),
                 &raw,
                 Clearance::new("FIXTURE_CLEAR", 0.0).unwrap(),
             )
