@@ -1080,3 +1080,11 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     ABOUT column's values are cut off past the panel's edge; three columns are crammed into the phone panel; amounts
     say MOON. It is rebuilt from the PhoneStats board on the Fusion components, with the tab track scrolling or
     collapsing as the board draws.
+186. **Phone rail and text metrics** (the director's calls, 2026-11-11, from g2's item 170 build):
+    1. One general rule for phones: while any edge panel is open, the rail's other discs hide and the panel's own disc
+       closes it (items 158 and 165.4 generalised), so every panel keeps its board width.
+    2. Text widths come from the engine: one owner data module holds the HUD face's advance table, measured once in
+       Studio with TextService:GetTextSize (Edit mode, no writes), and HudText's estimate and every layout test read
+       it. A font or size change re-measures it.
+    3. A PaneHeader title stays on one line; the longest real catalogue name must fit at every size, and only a longer
+       name truncates at its end.
