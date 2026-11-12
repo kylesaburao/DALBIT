@@ -8,3 +8,4 @@
 {"id":"b4:112","writer":"b4","seq":112,"t":"2026-11-12T00:07:03.684Z","task":"b4:knownred-store","kind":"step","stage":"committed; review and report","n":4,"total":4}
 {"id":"b4:113","writer":"b4","seq":113,"t":"2026-11-12T00:07:17.863Z","task":"b4:knownred-store","kind":"done","result":"pass"}
 {"id":"b4:114","writer":"b4","seq":114,"t":"2026-11-12T00:07:28.631Z","task":"b4:no-timing-tests","kind":"start","owner":"b4","title":"tests never assert on wall-clock time (b4's crates and tools/dash)","expect_s":5400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-flushtest","branch":"b4-63-flushtest","host_pid":20691}
+{"id":"b4:115","writer":"b4","seq":115,"t":"2026-11-12T00:08:35.880Z","task":"b4:gate-key","kind":"done","result":"pass"}
