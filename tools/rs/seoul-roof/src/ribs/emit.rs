@@ -1,7 +1,7 @@
 //! A lattice element's rows (`seoul_roof_ribs.write` for one element, decision 11: per-element lattice models) and its
 //! keep-outs: each part a Parts row with its Meta row (its sourceId, the Roof's group, its component, its model's
-//! name), a new `Lattice<NN>` model every `CHUNK` parts counted within the element; and each part as written reserved
-//! as the element's keep-out class at contact.
+//! name), a new `Lattice<NN>` model (or another stem's, [`LatticeRows::with_stem`]) every `CHUNK` parts counted within
+//! the element; and each part as written reserved as the element's keep-out class at contact.
 
 use geom::{Frame, Vec3};
 use graph::NodeId;
@@ -61,17 +61,24 @@ pub struct LatticeRows {
     name: String,
     in_model: usize,
     models: u32,
+    stem: &'static str,
 }
 
 impl LatticeRows {
-    /// A writer for element `id`.
+    /// A writer for element `id`, its models `Lattice<NN>`.
     pub fn new(id: &NodeId) -> Result<Self, RoofError> {
+        Self::with_stem(id, model::LATTICE)
+    }
+
+    /// A writer for element `id`, its models `<stem><NN>` (`Deck<NN>` for a deck run).
+    pub fn with_stem(id: &NodeId, stem: &'static str) -> Result<Self, RoofError> {
         Ok(Self {
             w: ElementWriter::new(ElementId::new(id.as_str())?),
             model: Ref::None,
             name: String::new(),
             in_model: CHUNK,
             models: 0,
+            stem,
         })
     }
 
@@ -87,7 +94,7 @@ impl LatticeRows {
     ) -> Result<u32, RoofError> {
         if self.in_model >= CHUNK {
             self.models += 1;
-            self.name = chunk_model(model::LATTICE, self.models);
+            self.name = chunk_model(self.stem, self.models);
             self.model = self
                 .w
                 .model(&self.name, Ref::None, Stream::Atomic, Vec::new(), Vec::new(), None)?;

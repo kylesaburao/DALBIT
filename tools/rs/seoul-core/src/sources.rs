@@ -1,6 +1,7 @@
 //! The graph's source items every Seoul section reads, under one id convention so the binary adds each once:
 //! - an archive object, `archive.<object id>`, its ndjson line as the value, under [`Object::fingerprint`];
-//! - a Kit number, `kit.<path>` (`kit.Detail.GLASS_T`), the number as the value, under kit's fingerprint of the path;
+//! - a Kit number or boolean, `kit.<path>` (`kit.Detail.GLASS_T`), the value as itself, under kit's fingerprint of
+//!   the path;
 //! - a finish key's swatch ([`crate::finishes`]), its encoded `Swatch` as the value: `kit.Palette.<entry>` and
 //!   `kit.<table>.Finish.<entry>` under kit's fingerprint of the path, and `context.Finish.<entry>` (Context.luau's
 //!   finish table, [`context_path`]) under the context module's;
@@ -9,7 +10,7 @@
 //!   The frames' constants are datum items: `datum.GROUND_Z`, `datum.M_PER_STUD` and `datum.FALL_Z`
 //!   ([`frames_sources`]).
 //!
-//! A build function reads them back with [`object_from`], [`frames_from`] and [`kit_number_from`].
+//! A build function reads them back with [`object_from`], [`frames_from`], [`kit_number_from`] and [`kit_bool_from`].
 
 use cache::Fingerprint;
 use datum::{Datum, Item};
@@ -76,6 +77,16 @@ pub fn kit_number_source(kit: &Kit, path: &[&str]) -> Result<SourceItem> {
 
 /// A Kit number, from a build's inputs ([`kit_number_source`]'s).
 pub fn kit_number_from(inputs: &BuildInputs, path: &[&str]) -> std::result::Result<f64, BuildError> {
+    inputs.source(&kit_path(path).map_err(|e| id_failed(&e))?)
+}
+
+/// A Kit boolean (a switch) as a source item, under kit's fingerprint of its path.
+pub fn kit_bool_source(kit: &Kit, path: &[&str]) -> Result<SourceItem> {
+    Ok((kit_path(path)?, kit.fingerprint(path)?, encode(&kit.boolean(path)?)?))
+}
+
+/// A Kit boolean, from a build's inputs ([`kit_bool_source`]'s).
+pub fn kit_bool_from(inputs: &BuildInputs, path: &[&str]) -> std::result::Result<bool, BuildError> {
     inputs.source(&kit_path(path).map_err(|e| id_failed(&e))?)
 }
 

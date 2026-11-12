@@ -137,6 +137,8 @@ pub mod component {
     pub const SPINE_CAP: &str = "spine_cap";
     /// `K_CROWN` (`:101`).
     pub const CROWN_CAP: &str = "crown_cap";
+    /// A crest seam's joint strip (design decision 4; the director's Q13 B, brief 62): no Python kind.
+    pub const CREST_SEAM: &str = "crest_seam";
 }
 
 /// Model names.

@@ -145,6 +145,14 @@ impl Kit {
         }
     }
 
+    /// The boolean at `path`.
+    pub fn boolean(&self, path: &[&str]) -> Result<bool, KitError> {
+        match &self.slot(path)?.val {
+            Val::Bool(b) => Ok(*b),
+            other => Err(self.wrong(path, "boolean", other)),
+        }
+    }
+
     /// The string at `path`.
     pub fn str(&self, path: &[&str]) -> Result<&str, KitError> {
         match &self.slot(path)?.val {
