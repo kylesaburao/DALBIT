@@ -38,3 +38,5 @@
 {"id":"b4:142","writer":"b4","seq":142,"t":"2026-11-12T01:19:11.341Z","task":"b4:checkset-members","kind":"step","stage":"test, clippy, fmt","n":2,"total":4}
 {"id":"b4:143","writer":"b4","seq":143,"t":"2026-11-12T01:20:17.967Z","task":"b4:checkset-members","kind":"step","stage":"commit","n":3,"total":4}
 {"id":"b4:144","writer":"b4","seq":144,"t":"2026-11-12T01:24:17.552Z","task":"b4:checkset-members","kind":"done","result":"pass"}
+{"id":"b4:145","writer":"b4","seq":145,"t":"2026-11-12T01:38:27.748Z","task":"b4:wrapper-lock","kind":"start","owner":"b4","title":"wrappers build under a per-checkout lock","expect_s":3600,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":84739}
+{"id":"b4:146","writer":"b4","seq":146,"t":"2026-11-12T01:38:40.092Z","task":"b4:hook-gatepath","kind":"start","owner":"b4","title":"hook: gate mentions match whole path parts","expect_s":2400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":86777}
