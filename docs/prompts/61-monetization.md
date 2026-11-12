@@ -818,3 +818,7 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     (`docs/detail-notes/61/moon-ui/`) and the hall lights. Every difference goes to g2 as a numbered fix; a
     difference the user has since overruled (items 141 to 156) is listed, not fixed. Exit: every state matches, or 3
     rounds, then the captures go to the user.
+158. **The DJ panel on a landscape phone follows the board** (the user, 2026-11-11, for board-check BC-DJ-3): at 844 x
+    390 the panel is the board's 750 px Tablet profile inside the 47 px safe insets, with BPM and TEMPO in its header.
+    While the DJ panel is open on a phone, the right rail shows only the DECKS disc (to close it); the other discs
+    return when it closes. On desktop and tablet the whole rail stays beside the open panel.
