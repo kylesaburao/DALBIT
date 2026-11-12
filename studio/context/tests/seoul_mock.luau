@@ -16,7 +16,7 @@
 -- CollectionService:AddTag too) and ancestry (IsDescendantOf); Destroy takes it out of its parent. A part or light
 -- answers what studio/build/Snapshot.luau reads: an unset property reads as Roblox's default (a Roblox class default is
 -- the one thing these tables copy), a part's Position and Orientation follow its CFrame (a Position set by itself stays
--- as set), and IsA("Light") holds for the three light classes. Vector3s and CFrames compare by value. A CFrame keeps its position and its rotation (CFrame.new,
+-- as set), and IsA("Light") holds for the three light classes. Vector3s, CFrames and Color3s compare by value. A CFrame keeps its position and its rotation (CFrame.new,
 -- CFrame.Angles as Roblox composes it, products, Inverse, ToObjectSpace, PointToObjectSpace, VectorToWorldSpace,
 -- VectorToObjectSpace, RightVector, UpVector,
 -- LookVector); CFrame.lookAt and fromMatrix keep only the position. An Enum's FromName(name) answers its item for a capitalised word, else nil.
@@ -204,7 +204,12 @@ local ENUM = enumProxy("Enum")
 local ATTACHMENT = "Attachment"
 local PART_CLASSES = { Part = true, WedgePart = true, Seat = true, SpawnLocation = true, UnionOperation = true }
 local LIGHT_CLASSES = { PointLight = true, SpotLight = true, SurfaceLight = true }
-local COLOUR = { [BRAND] = "Color3" }
+local COLOUR = {
+	[BRAND] = "Color3",
+	__eq = function(a: { R: number, G: number, B: number }, b: { R: number, G: number, B: number }): boolean
+		return a.R == b.R and a.G == b.G and a.B == b.B
+	end,
+}
 local function colour(r: number, g: number, b: number): any
 	return setmetatable({ R = r, G = g, B = b }, COLOUR)
 end
