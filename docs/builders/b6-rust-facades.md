@@ -89,8 +89,10 @@ Updated at each step (the director's order, 2026-11-11), so a fresh b6 can take 
   that order onto `b6-64-wave1` (`../k-bbq-roblox-b6-wave1`, from 349314b4a, the skeleton commits at its bottom; rebased onto origin/main once stacked), building and running each package's parity per step in its own target
   (a conflict or a parity failure stops it); then a shared commit adds the primitive records (`Prim`,
   `Tower.prims`: `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b6/w1-contract.md` "Primitive records"); then one `land.sh` on `b6-64-wave1`.
-- **Wave 2 started:** L1 the lowering (`b6-64-l1`, from the skeleton) and F8 the rooms on the glass faces (`b6-64-f8`,
-  from F1), briefed against the contract.
+- **F8 done:** 14b46b72f (`b6-64-f8`): `face_rooms` matches the study on 552 rooms; counts 3,174 / 3,481 / 3,023 (any
+  lit pixel shown); stacked after F2.
+- **Wave 2 running:** L1 the lowering (`b6-64-l1`, from the skeleton); L2 the 46 palette-01 Kit entries plus a held
+  commit of the 5 changed ones (`b6-64-l2`, from main 5613b881c).
 - **Contract for the ports:** `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b6/w1-contract.md` (ephemeral; its rules: frozen shared surface, own files, own
   cargo target, no check.sh outside land.sh, tags, parity at 1e-4).
 - **Peers:** b5's finish keys (`seoul_core::finishes`) landing on `b5r-62-finishes`; P3 `stone_spec` 8e16328cd lands
