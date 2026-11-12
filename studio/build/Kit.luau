@@ -13033,7 +13033,6 @@ Kit.MoonPanel = {
 	StoreFull = "FULL", -- a moment's action while the server's queue is full
 	StoreNow = "NOW", -- the moment on show
 	StoreNext = "NEXT", -- the moments waiting
-	StoreMomentFormat = "%s %s", -- a queued moment: its name, then the buyer's name
 	-- ALBUM (decision 29): a grid of cards, a collected one flips on a tap, a missing one an empty silhouette; a
 	-- group's members as a set under its name
 	Hold = "HOLD",                  -- under the grid for the tapped card: lit while it is in hand
@@ -13367,6 +13366,20 @@ do
 		local bonus = V["StoreBonus_" .. key]
 		assert(bonus == nil or (bonus > 0 and bonus < pack.Moon), "Kit.MoonPanel.StoreBonus_" .. key .. ": not a bonus")
 	end
+	-- the pane's STORE extras (BC-MOON-1; States L and M, Store): the pick-one tracks under the preview (the VIP set's
+	-- pieces, PHOTO EXTRAS' filters FilterColumns across) with their words PickPaddingX in from each round end, the
+	-- line under the filters naming the rest of the pass, and NOW and NEXT's grid in a moment's pane: its columns
+	-- QueueColumnGap apart, its rows QueueRowGap apart
+	local U = Kit.Display.Unit
+	V.PickPaddingX = 2 * U
+	V.FilterColumns = 3
+	local frames = 0
+	for _ in Kit.PhotoMode.Frames do
+		frames += 1
+	end
+	V.StoreFiltersNote = string.format("PLUS %d FRAMES AND THE MOONLIGHT STAMP", frames)
+	V.QueueColumnGap = 4 * U
+	V.QueueRowGap = U
 end
 
 -- The panel's item previews (brief 61 S3; ReplicatedStorage.DalbitPlayer.MoonPreview and MoonPreviewRules; note n1

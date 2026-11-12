@@ -53,7 +53,7 @@ local T = {
 	StoreFull = "FULL",
 	StoreFree = "FREE",
 	StoreNow = "NOW",
-	StoreMomentFormat = "%s / %s",
+	NotOnSale = "SOON",
 	StoreEclipseOnly = "ECL",
 	StoreBonusFormat = "+%s",
 	StoreBonus_P2 = 1250,
@@ -90,7 +90,24 @@ local S: MoonStoreRules.Config = {
 }
 local SALE = { Robux = "Robux", Vip = "Vip" }
 local order = MoonStoreRules.orderOf(S)
-local H: MoonStoreRules.Heights = { line = 16, tile = 64, free = 44 }
+local H: MoonStoreRules.Heights = { line = 16, tile = 64 }
+
+-- the pane's names (MoonPane's) for a machine on Kit's words
+local NAMES: MoonPaneRules.Names = {
+	actions = Kit.Profile.Actions,
+	giftTargets = ProfileResult.Names.GiftTargets,
+	kinds = Kit.Store.Kinds,
+	status = ProfileResult.Status,
+	reason = ProfileResult.Reason,
+}
+
+-- the extras' context: the VIP set's pieces, the passes with tracks, PHOTO EXTRAS' filters in order
+local EXTRAS: MoonStoreRules.ExtrasContext = {
+	set = { { slot = "NECK", key = "pin" } },
+	vipPass = "Gold",
+	photoPass = "Photo",
+	filters = { { id = "Film", word = "FILM" }, { id = "Noir", word = "NOIR" } },
+}
 
 local function view(raw: any): MoonRules.View
 	return assert(MoonRules.state(raw))
@@ -191,14 +208,15 @@ end)
 test("NOW and NEXT", function()
 	local none = sections({})
 	eq(none.now, nil, "nothing on show")
-	eq(#none.next, 0, "nothing waiting")
+	eq(#none.queue, 0, "nothing waiting")
 	local s = sections({
 		moments = { now = "Burst", next = { { kind = "Show", name = "MINJI" }, { kind = "Gone", name = "HARU" } } },
 	})
 	eq(s.now, "BURST", "now by the moment's name")
 	eq(sections({ moments = { now = "Gone" } }).now, "Gone", "an unknown kind by its key")
-	eq(s.next[1], "SHOW / MINJI", "next by the moment's name")
-	eq(s.next[2], "Gone / HARU", "an unknown kind by its key")
+	local first, second = s.queue[1], s.queue[2]
+	eq(first.name .. "/" .. first.buyer, "SHOW/MINJI", "next by the moment's name, its buyer apart")
+	eq(second.name .. "/" .. second.buyer, "Gone/HARU", "an unknown kind by its key")
 end)
 
 test("StoreToday: the off-sale line only while no product has an id", function()
@@ -240,34 +258,22 @@ test("groups: the headings and tags; MOMENTS reads NOW and the moment only while
 	eq(on[3].now, "SHOW", "the moment")
 end)
 
-test(
-	"lane: heading then tiles `columns` across, the free row and the queue after MOMENTS; no NEXT with none waiting",
-	function()
-		local s = sections({ moments = { freeConfetti = true, next = { { kind = "Show", name = "A" } } } })
-		local rows = MoonStoreRules.lane(s, MoonStoreRules.groups(s, T), 1, H)
-		local RK = MoonStoreRules.RowKind
-		local kinds = {}
-		for _, r in rows do
-			table.insert(kinds, r.kind)
-		end
-		eq(
-			table.concat(kinds, ","),
-			"Heading,Tiles,Tiles,Heading,Tiles,Tiles,Heading,Tiles,Tiles,Free,Next,Queued",
-			"one across"
-		)
-		eq(rows[10].height, H.free, "the free row is a button's height")
-		eq(rows[12].words, "SHOW / A", "the queued line")
-		local idle = sections({})
-		local last = MoonStoreRules.lane(idle, MoonStoreRules.groups(idle, T), 1, H)
-		eq(last[#last].kind, RK.Tiles, "nothing waiting: no NEXT")
-		local three = MoonStoreRules.lane(s, MoonStoreRules.groups(s, T), 3, H)
-		eq(three[2].kind, RK.Tiles, "tiles under the heading")
-		eq(#three[2].tiles, 2, "both passes on one row")
-		eq(three[2].height, H.tile, "a tile's height")
-		eq(MoonStoreRules.tileRow(three, "P2"), 4, "the second pack's row")
-		eq(MoonStoreRules.tileRow(three, "nope"), nil, "no such tile")
+test("lane: each group's heading then its tiles `columns` across; the free row and the queue are the pane's", function()
+	local s = sections({ moments = { freeConfetti = true, next = { { kind = "Show", name = "A" } } } })
+	local rows = MoonStoreRules.lane(s, MoonStoreRules.groups(s, T), 1, H)
+	local RK = MoonStoreRules.RowKind
+	local kinds = {}
+	for _, r in rows do
+		table.insert(kinds, r.kind)
 	end
-)
+	eq(table.concat(kinds, ","), "Heading,Tiles,Tiles,Heading,Tiles,Tiles,Heading,Tiles,Tiles", "one across")
+	local three = MoonStoreRules.lane(s, MoonStoreRules.groups(s, T), 3, H)
+	eq(three[2].kind, RK.Tiles, "tiles under the heading")
+	eq(#three[2].tiles, 2, "both passes on one row")
+	eq(three[2].height, H.tile, "a tile's height")
+	eq(MoonStoreRules.tileRow(three, "P2"), 4, "the second pack's row")
+	eq(MoonStoreRules.tileRow(three, "nope"), nil, "no such tile")
+end)
 
 test("the hand-offs: GET MOON on the first pack, VIEW PASS on the GIFT PASS", function()
 	eq(MoonStoreRules.targetKey(MoonPaneRules.Store.Packs, S), "P1", "GET MOON")
@@ -289,21 +295,52 @@ test("paneItem: a Robux spend with its kind's tag; a held pass shows no price; t
 	eq(gold.owned, true, "held")
 	eq(gold.price, nil, "no price row once held")
 	eq(MoonStoreRules.source(MoonPaneRules.Kind.Moment), "Moment", "a moment's preview source")
-	local set = MoonStoreRules.extras(s.passes[1], s, { "NECK" }, S.VipPass)
-	eq(assert(set.set)[1], "NECK", "the VIP set on the VIP pass")
-	local m = MoonStoreRules.extras(s.moments[1], s, {}, S.VipPass)
+	local set = MoonStoreRules.extras(s.passes[1], s, EXTRAS, T)
+	eq(assert(set.set)[1].slot, "NECK", "the VIP set on the VIP pass")
+	eq(assert(set.set)[1].key, "pin", "its item")
+	local m = MoonStoreRules.extras(s.moments[1], s, EXTRAS, T)
 	eq(m.now, "SHOW", "the queue on a moment")
-	eq(MoonStoreRules.extras(s.packs[1], s, {}, S.VipPass).set, nil, "nothing on a pack")
+	eq(MoonStoreRules.extras(s.packs[1], s, EXTRAS, T).set, nil, "nothing on a pack")
 end)
 
--- the pane's names (MoonPane's) for a machine on Kit's words
-local NAMES: MoonPaneRules.Names = {
-	actions = Kit.Profile.Actions,
-	giftTargets = ProfileResult.Names.GiftTargets,
-	kinds = Kit.Store.Kinds,
-	status = ProfileResult.Status,
-	reason = ProfileResult.Reason,
-}
+-- BC-MOON-1 (States L and M, Store): the STORE extras the pane draws
+test("extras: a moment's pane lists every moment, the free row and the queue; the passes' tracks", function()
+	local s = sections({
+		moments = { full = true, freeConfetti = true, now = "Show", next = { { kind = "Burst", name = "HARU" } } },
+	}, false)
+	local e = MoonStoreRules.extras(s.moments[2], s, EXTRAS, T)
+	local rows = assert(e.moments, "the moments' rows")
+	eq(#rows, 2, "one row a moment")
+	eq(rows[1].name .. " " .. rows[1].price, "SHOW R 99", "the name over its price")
+	eq(rows[1].status, "FULL", "FULL at the right edge")
+	eq(rows[2].key, "Burst", "in MomentOrder")
+	eq(assert(e.free).ready, false, "the free row")
+	eq(assert(e.queue)[1].buyer, "HARU", "the queue")
+	local open = sections({}, true)
+	local onSale = assert(MoonStoreRules.extras(open.moments[1], open, EXTRAS, T).moments)
+	eq(onSale[1].status, nil, "on sale: BUY at the right edge")
+	eq(onSale[1].sale, true, "BUY")
+	local away = sections({}, false)
+	local outside = assert(MoonStoreRules.extras(away.moments[2], away, EXTRAS, T).moments)
+	eq(outside[2].status, "ECL", "ECLIPSE ONLY outside ECLIPSE")
+	local photoPass = table.clone(s.passes[2])
+	photoPass.key = EXTRAS.photoPass
+	local photo = MoonStoreRules.extras(photoPass, s, EXTRAS, T)
+	eq(assert(photo.filters)[2].word, "NOIR", "the filters in their order")
+	eq(photo.set, nil, "no VIP set on PHOTO EXTRAS")
+	eq(MoonStoreRules.extras(s.packs[1], s, EXTRAS, T).moments, nil, "no moments on a pack")
+end)
+
+test("a moment in the pane: no price row and no FOR YOU row of its own (its row in the list carries both)", function()
+	local s = sections({}, true)
+	local item = MoonStoreRules.paneItem(s.moments[1], T, nil, MoonStoreRules.extras(s.moments[1], s, EXTRAS, T))
+	local m = MoonPaneRules.new(NAMES, Kit.MoonPanel)
+	local ctx: MoonPaneRules.Ctx = { now = 0, balance = 0, staff = false, others = {} }
+	local v = MoonPaneView.view(m, item, ctx, Kit.MoonPanel, false)
+	eq(v.price, nil, "no price row")
+	eq(#v.rows, 0, "no rows")
+end)
+
 local M = Kit.MoonPanel
 
 local function kitPack(canGift: boolean): MoonPaneRules.PaneItem
@@ -413,6 +450,7 @@ test("Kit: STORE's words are published, the bonus marks name real packs", functi
 			"StorePack",
 			"StoreMoment",
 			"StoreBonusFormat",
+			"StoreFiltersNote",
 		}
 	do
 		eq(type(M[key]), "string", key)
@@ -431,10 +469,10 @@ local ITEMS: { RawItem } = {
 }
 local cat = assert(MoonRules.catalogue({ slots = { "HAND", "NECK" }, items = ITEMS }))
 
-test("the VIP set's slots in the catalogue's order", function()
-	local set = MoonStoreRules.vipSet(cat, SALE.Vip)
-	eq(#set, 1, "one slot")
-	eq(set[1], "NECK", "the pin's")
+test("the VIP set's pieces in the catalogue's slot order", function()
+	local pieces = MoonStoreRules.vipItems(cat, SALE.Vip)
+	eq(#pieces, 1, "one piece")
+	eq(pieces[1].slot .. " " .. pieces[1].key, "NECK pin", "its slot and its item")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
