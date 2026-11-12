@@ -2,9 +2,10 @@
 //! whole Site built on them (`support/site_run.rs`'s `build_stage_b`, the run's default):
 //! - each footprint is counter-clockwise, simple and outside the drum's outer line, as are its parts, each convex and
 //!   within the polygon's bounds;
-//! - on the build: no blocking `site.*` FAIL (every outcome printed), no Site part's plan centre inside a tower's hall
-//!   (`hall.outline`), and a Site part's walkable top over each of the corner holes of
-//!   `docs/reviews/64-towers-review.md` finding 2 (the review's twelve centroids, in its raster band); printed beside:
+//! - on the build: no blocking `site.*` FAIL (every outcome printed), no change the diff leaves unexplained, no Site
+//!   part's plan centre inside a tower's hall (`hall.outline`), and a Site part's walkable top over each of the corner
+//!   holes of `docs/reviews/64-towers-review.md` finding 2 (the review's twelve centroids, in its raster band); printed
+//!   beside:
 //!   the per-element diff against the committed page (`seoul_site::diff`, with the Stage B footprints' case), each
 //!   apron's part count, the page's parts in each hall and in each tower's grade parts, and the diff's changes within
 //!   SETBACK of each footprint.
@@ -29,7 +30,7 @@ use seoul_core::finishes::Finishes;
 use seoul_site::ElementOut;
 use seoul_site::checks::outcome::{report as check_report, tier_table};
 use seoul_site::consts::district::SETBACK;
-use seoul_site::diff::stage_b::footprint_boxes;
+use seoul_site::diff::stage_b::{east_edges, footprint_boxes};
 use seoul_site::diff::{Causes, report};
 use seoul_site::facts::FillFacts;
 use seoul_site::fills::apron;
@@ -184,13 +185,17 @@ fn the_stage_b_build_passes_its_checks_clears_the_halls_and_fills_the_corners() 
         .find(|o| o.key == RAMP.key)
         .map(|o| o.rect);
     let boxes = footprint_boxes(&b.view.footprints, &b.view.block.plate_cuts);
-    let causes = Causes::new(b.view.district.joint, ramp).with_footprints(boxes);
+    let edges = east_edges(b.view.frame.east, b.view.district.plates_east);
+    let causes = Causes::new(b.view.district.joint, ramp)
+        .with_footprints(boxes)
+        .with_east_edges(edges);
     let diff = report(&committed, &built, &causes).unwrap();
     println!("{}", diff.text().lines().take(80).collect::<Vec<_>>().join("\n"));
     for c in diff.unexplained() {
         let at = c.b.as_ref().or(c.a.as_ref()).map(|p| (p.centre, p.size));
         println!("unexplained: {} {:?} at {at:?}", c.element, c.kind);
     }
+    assert!(diff.unexplained().is_empty(), "the diff leaves changes unexplained");
     for t in TowerKey::ALL {
         let apron: ElementOut<FillFacts> = b.get(&apron::id(t.key()).unwrap()).unwrap();
         println!("{} apron: {} parts", t.key(), apron.rows.parts.len());

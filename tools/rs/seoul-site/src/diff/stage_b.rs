@@ -8,8 +8,14 @@
 //!   frame kerb and a joint. Their line follows the footprints' `SETBACK` envelope, so it moves along its whole run.
 //! - [`GROVE_RESHUFFLE`], a region group: every grove tree, by element. The groves are drawn draw for draw against the
 //!   keep-outs (ruling R2), so new footprints redraw them: a listed visible change.
+//! - [`ENTRANCE_COURTS`], a region group: every entrance court's paving (its outer, inner and edge placements) and the
+//!   planters, by element. The courts are new with the facts' street doors (package S9), and only they set planters.
+//! - [`FRAME_EAST`], a case per edge ([`east_edges`]): the ground's run east (`frame.east`) follows the footprints, so
+//!   its south or north edge moves off DistrictPlan's run east (`District::plates_east`, the run the committed page
+//!   was laid on). Those edges break the lawn's east-west strips across the grounds, so a strip at a moved edge moves
+//!   with it, wherever its centre lies.
 //!
-//! A change beyond all three stays unexplained.
+//! A change beyond all of these stays unexplained.
 
 use std::collections::BTreeSet;
 
@@ -24,9 +30,10 @@ use super::{DiffError, element_of, piece_element};
 use crate::consts::district::SETBACK;
 use crate::error::SiteError;
 use crate::facts::{Footprint, PlanRect};
+use crate::fills::entrance_court::{EDGE, INNER, name as court_name};
 use crate::fills::footpath::north::{PROMENADE, PROMENADE_EAST};
 use crate::oracle::key_of;
-use crate::pieces::kinds::TREE;
+use crate::pieces::kinds::{PLANTER, TREE};
 
 /// The case's name: this, `.`, the tower's key (one case per tower).
 pub const TOWER_FOOTPRINTS: &str = "tower_footprints_stage_b";
@@ -43,6 +50,21 @@ pub const GROVE_RESHUFFLE: &str = "grove_reshuffle";
 /// Its note.
 pub const GROVE_RESHUFFLE_WHY: &str = "grove_reshuffle: the groves are drawn draw for draw against the keep-outs \
 (ruling R2), so the new footprints redraw every grove tree";
+/// The entrance courts' region group.
+pub const ENTRANCE_COURTS: &str = "entrance_courts_stage_b";
+/// Its note.
+pub const ENTRANCE_COURTS_WHY: &str = "entrance_courts_stage_b: each tower's entrance court is new with the facts' \
+street doors (S9), so its paving and its planters (only the courts set them) are added wherever they reach";
+/// The case's name: this, `.`, and the run east's moved edge ([`SOUTH`] or [`NORTH`]).
+pub const FRAME_EAST: &str = "frame_east_stage_b";
+/// Its description.
+pub const FRAME_EAST_WHY: &str = "Site Stage B: the ground's run east (frame.east) follows the facts' footprints, not \
+DistrictPlan's run east the committed page was laid on, and its y edges break the lawn's east-west strips across the \
+grounds: a strip at a moved edge moves with it wherever its centre lies";
+/// The run east's south edge (its y0).
+pub const SOUTH: &str = "south";
+/// The run east's north edge (its y1).
+pub const NORTH: &str = "north";
 /// The promenade paths' Meta placements.
 pub const PROMENADE_PLACEMENTS: [&str; 2] = [PROMENADE, PROMENADE_EAST];
 
@@ -71,27 +93,60 @@ pub fn footprint_boxes(footprints: &[Footprint], plate_cuts: &[PlanRect]) -> Vec
         .collect()
 }
 
+/// The run east's y edges that moved off DistrictPlan's: each as its case name ([`FRAME_EAST`] and the edge) and its
+/// y. `east` is the Site's run east (`SiteFrame::east`), `plates_east` the district's (`District::plates_east`); an
+/// edge within plandiff's `MOVE_TOL` of the district's has not moved, and with no run east there is none.
+#[must_use]
+pub fn east_edges(east: Option<PlanRect>, plates_east: Option<PlanRect>) -> Vec<(String, f64)> {
+    let Some(e) = east else {
+        return Vec::new();
+    };
+    [(SOUTH, 1), (NORTH, 3)]
+        .into_iter()
+        .filter(|&(_, i)| plates_east.is_none_or(|d| (e[i] - d[i]).abs() > plandiff::MOVE_TOL))
+        .map(|(edge, i)| (format!("{FRAME_EAST}.{edge}"), e[i]))
+        .collect()
+}
+
+/// Every entrance court's placements: each tower's court, its inner part and its edge paving.
+fn court_placements() -> BTreeSet<String> {
+    TowerKey::ALL
+        .into_iter()
+        .flat_map(|t| {
+            let base = court_name(t);
+            [format!("{base}{INNER}"), format!("{base}{EDGE}"), base]
+        })
+        .collect()
+}
+
 /// Tower `t`'s case name.
 #[must_use]
 pub fn case_name(t: TowerKey) -> String {
     format!("{TOWER_FOOTPRINTS}.{}", t.key())
 }
 
-/// The region groups [`PROMENADE_LINE`] and [`GROVE_RESHUFFLE`] over both sides, the promenade's box grown by `grow`
-/// in plan and over the section's height `z`.
+/// The region groups [`PROMENADE_LINE`], [`GROVE_RESHUFFLE`] and [`ENTRANCE_COURTS`] over both sides, the promenade's
+/// box grown by `grow` in plan and over the section's height `z`.
 pub fn groups(
     page: &DecodedSection,
     built: &DecodedSection,
     grow: f64,
     z: (f64, f64),
 ) -> Result<Vec<RegionGroup>, DiffError> {
+    let courts = court_placements();
     let mut elements = BTreeSet::new();
+    let mut court_elements = BTreeSet::from([piece_element(PLANTER)]);
     let mut parts: Vec<Part> = Vec::new();
     for s in [page, built] {
         for p in &s.rows.parts {
-            if let Some(k) = key_of(&s.rows, p).filter(|k| PROMENADE_PLACEMENTS.contains(&k.placement.as_str())) {
+            let Some(k) = key_of(&s.rows, p) else {
+                continue;
+            };
+            if PROMENADE_PLACEMENTS.contains(&k.placement.as_str()) {
                 elements.insert(element_of(&k));
                 parts.push(p.clone());
+            } else if courts.contains(&k.placement) {
+                court_elements.insert(element_of(&k));
             }
         }
     }
@@ -115,6 +170,11 @@ pub fn groups(
             elements: BTreeSet::from([piece_element(TREE)]),
             boxes: Vec::new(),
         },
+        RegionGroup {
+            name: ENTRANCE_COURTS.to_owned(),
+            elements: court_elements,
+            boxes: Vec::new(),
+        },
     ])
 }
 
@@ -124,6 +184,7 @@ pub fn note(name: &str) -> Option<&'static str> {
     match name {
         PROMENADE_LINE => Some(PROMENADE_LINE_WHY),
         GROVE_RESHUFFLE => Some(GROVE_RESHUFFLE_WHY),
+        ENTRANCE_COURTS => Some(ENTRANCE_COURTS_WHY),
         _ => None,
     }
 }
@@ -156,5 +217,34 @@ mod tests {
         );
         assert_eq!(case_name(TowerKey::Needle), "tower_footprints_stage_b.Needle");
         assert_eq!(grown([0.0; 4]), [-SETBACK, -SETBACK, SETBACK, SETBACK]);
+    }
+
+    #[test]
+    fn the_run_easts_moved_edges_are_cases() {
+        let district = [0.0, -10.0, 5.0, 10.0];
+        let step = 2.0 * plandiff::MOVE_TOL;
+        let south = format!("{FRAME_EAST}.{SOUTH}");
+        let north = format!("{FRAME_EAST}.{NORTH}");
+        assert!(east_edges(None, Some(district)).is_empty());
+        assert!(east_edges(Some(district), Some(district)).is_empty());
+        let near = [0.0, -10.0 - plandiff::MOVE_TOL / 2.0, 9.0, 10.0];
+        assert!(east_edges(Some(near), Some(district)).is_empty());
+        let moved = [0.0, -10.0 - step, 9.0, 10.0];
+        assert_eq!(
+            east_edges(Some(moved), Some(district)),
+            vec![(south.clone(), -10.0 - step)]
+        );
+        assert_eq!(east_edges(Some(district), None), vec![(south, -10.0), (north, 10.0)]);
+    }
+
+    #[test]
+    fn every_towers_court_placement_is_in_the_group() {
+        let p = court_placements();
+        for t in TowerKey::ALL {
+            let base = court_name(t);
+            for n in [format!("{base}{INNER}"), format!("{base}{EDGE}"), base] {
+                assert!(p.contains(&n), "{n}");
+            }
+        }
     }
 }

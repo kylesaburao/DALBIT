@@ -16,7 +16,9 @@
 //!   not listed; one whose cut the rounding tips is (the ramp's north end). Causes are by place: a change whose part
 //!   meets a cause's box carries it, its shift unchecked.
 //! - **Stage B**: [`stage_b::TOWER_FOOTPRINTS`], one box per tower over its new and its old footprint grown by
-//!   `SETBACK` ([`Causes::footprints`], [`stage_b::footprint_boxes`]).
+//!   `SETBACK` ([`Causes::footprints`], [`stage_b::footprint_boxes`]); [`stage_b::FRAME_EAST`], one box per moved
+//!   edge of the ground's run east, its y grown like the others across the grounds at the lawn's height
+//!   ([`Causes::east_edges`], [`stage_b::east_edges`]); and `stage_b`'s region groups.
 //! - **Former ACCEPT regions**: one region group ([`FORMER_ACCEPT`]), its elements and boxes the caller's (empty by
 //!   default: the Site's Python has no `ACCEPT_*` give-ups).
 //! - The text report leads with the [`UNEXPLAINED`] count, the changes in no case and no region group, with each
@@ -97,6 +99,8 @@ pub struct Causes {
     pub ramp: Option<PlanRect>,
     /// Each tower's footprint box, new with old, ungrown ([`stage_b::footprint_boxes`]); none before Stage B.
     pub footprints: Vec<(TowerKey, PlanRect)>,
+    /// The ground's run east's moved edges, each its case name and y ([`stage_b::east_edges`]); none before Stage B.
+    pub east_edges: Vec<(String, f64)>,
     /// The former ACCEPT regions' elements ([`element_of`]'s names).
     pub former_elements: BTreeSet<String>,
     /// Their boxes.
@@ -113,6 +117,7 @@ impl Causes {
             joint,
             ramp,
             footprints: Vec::new(),
+            east_edges: Vec::new(),
             former_elements: BTreeSet::new(),
             former_boxes: Vec::new(),
         }
@@ -122,6 +127,12 @@ impl Causes {
     #[must_use]
     pub fn with_footprints(self, footprints: Vec<(TowerKey, PlanRect)>) -> Self {
         Self { footprints, ..self }
+    }
+
+    /// With the ground's run east's moved edges (Stage B's [`stage_b::FRAME_EAST`] cases).
+    #[must_use]
+    pub fn with_east_edges(self, east_edges: Vec<(String, f64)>) -> Self {
+        Self { east_edges, ..self }
     }
 }
 
@@ -260,6 +271,34 @@ fn cases(page: &DecodedSection, built: &DecodedSection, causes: &Causes) -> Resu
         })
         .cloned()
         .collect();
+    let lawn: Vec<Part> = [page, built]
+        .into_iter()
+        .flat_map(|s| {
+            let rows = &s.rows;
+            rows.parts
+                .iter()
+                .filter(move |p| key_of(rows, p).is_some_and(|k| k.family == family::LAWN))
+        })
+        .cloned()
+        .collect();
+    let lawn_z = if lawn.is_empty() {
+        None
+    } else {
+        let l = bounds(&lawn).map_err(SiteError::from)?;
+        Some((l.min().z, l.max().z))
+    };
+    // A band across the grounds at the lawn's height: the strips a y band splits.
+    let lawn_band = |name: &str, why: &str, y0: f64, y1: f64, (z0, z1): (f64, f64)| -> Result<Case, DiffError> {
+        let band = plan_box(whole.min().x, y0, whole.max().x, y1)?;
+        Ok(Case {
+            name: name.to_owned(),
+            description: why.to_owned(),
+            aabb: Aabb3::new(
+                Vec3::new(band.min().x, band.min().y, z0),
+                Vec3::new(band.max().x, band.max().y, z1),
+            )?,
+        })
+    };
     if !head.is_empty() {
         let b = bounds(&head).map_err(SiteError::from)?;
         out.push(Case {
@@ -267,27 +306,8 @@ fn cases(page: &DecodedSection, built: &DecodedSection, causes: &Causes) -> Resu
             description: NE_STAIR_WHY.to_owned(),
             aabb: plan_box(b.min().x, b.min().y, b.max().x, b.max().y)?,
         });
-        let lawn: Vec<Part> = [page, built]
-            .into_iter()
-            .flat_map(|s| {
-                let rows = &s.rows;
-                rows.parts
-                    .iter()
-                    .filter(move |p| key_of(rows, p).is_some_and(|k| k.family == family::LAWN))
-            })
-            .cloned()
-            .collect();
-        if !lawn.is_empty() {
-            let band = plan_box(whole.min().x, b.min().y, whole.max().x, b.max().y)?;
-            let l = bounds(&lawn).map_err(SiteError::from)?;
-            out.push(Case {
-                name: NE_STAIR_LAWN.to_owned(),
-                description: NE_STAIR_LAWN_WHY.to_owned(),
-                aabb: Aabb3::new(
-                    Vec3::new(band.min().x, band.min().y, l.min().z),
-                    Vec3::new(band.max().x, band.max().y, l.max().z),
-                )?,
-            });
+        if let Some(z) = lawn_z {
+            out.push(lawn_band(NE_STAIR_LAWN, NE_STAIR_LAWN_WHY, b.min().y, b.max().y, z)?);
         }
     }
     for (t, r) in &causes.footprints {
@@ -298,6 +318,11 @@ fn cases(page: &DecodedSection, built: &DecodedSection, causes: &Causes) -> Resu
             description: stage_b::TOWER_FOOTPRINTS_WHY.to_owned(),
             aabb: Aabb3::new(Vec3::new(x0, y0, lo.z), Vec3::new(x1, y1, hi.z))?,
         });
+    }
+    if let Some(z) = lawn_z {
+        for (name, y) in &causes.east_edges {
+            out.push(lawn_band(name, stage_b::FRAME_EAST_WHY, *y, *y, z)?);
+        }
     }
     if let Some([x0, _, x1, y1]) = causes.ramp {
         out.push(Case {
