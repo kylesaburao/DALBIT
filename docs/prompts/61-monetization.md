@@ -893,3 +893,9 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     3. In a handover, the outgoing DJ is moved off DJ_SPOT before the incoming DJ is placed on it, so two players never
        share the spot. The outgoing DJ steps to the booth's rear, clear of both deck sides, and keeps the read-only
        panel (item 153.3) until the song ends.
+168. **The MOON panel on phones** (the director's calls, 2026-11-11, from g2's BC-MOON batch):
+    1. The compact panel's chrome matches the board (86 px: the 50 px header and one 8 px gap), giving the body 239 px
+       at 844 x 390 and 229 px at 667 x 375.
+    2. A spend confirm never scrolls: its price, balance and CONFIRM are always in view. Where item 136's three-row
+       confirm doesn't fit the phone body, it drops the item preview, never a row of the confirm.
+    3. An open STORE item on a phone uses the 124 px phone preview.
