@@ -42,6 +42,8 @@ fully detailed at the level of furniture and construction detail as the moonligh
 2. Nothing starts before b6's skeleton is on main (`tools/rs/seoul-facades/src/game/fitout.rs` and
    `fitout/pieces.rs`). This package then owns only `src/game/fitout/skygate_sky.rs`, its folder and
    `tests/fitout_skygate_sky.rs`; a new shared piece is a spec or patch sent to b6, never an edit here.
+   Fitout Models go flat in the tower's container, named `Fitout-<Stop>-<zone>` by the skeleton's one naming
+   function (b6's later correction; plan section 2 carries it).
 3. A split that keeps implementers off each other's files: the park forecourts and deck; the terraces' base kit;
    the three pairs' own pieces; the lobbies. The lobbies go last: their positions are "to be checked" against b6's
    item 30.3 frames, and the shell space beside each leg hall is unconfirmed and not counted.
