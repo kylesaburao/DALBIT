@@ -82,8 +82,17 @@ local function newCtx(deps: Deps): Ctx
 	}
 end
 
-local function viewIds(ctx: Ctx): { [number]: boolean }
+-- every player with something to see: in the hall, in the line, on a turn, or holding a turn-end card until it ends (wherever
+-- they are, even after they leave: the publisher skips a player who is gone); an ended card is dropped here
+local function viewIds(ctx: Ctx, now: number): { [number]: boolean }
 	local ids: { [number]: boolean } = {}
+	for id, set in ctx.sets do
+		if now < set.endsAt then
+			ids[id] = true
+		else
+			ctx.sets[id] = nil
+		end
+	end
 	local line = ctx.line
 	for id in line.hall do
 		ids[id] = true
@@ -119,18 +128,16 @@ local function publish(ctx: Ctx, now: number)
 	local deps = ctx.deps
 	notePlayed(ctx)
 	local mine: { [number]: MixLineView.Mine } = {}
-	for id in viewIds(ctx) do
+	for id in viewIds(ctx, now) do
 		local view = MixLineView.mine(ctx.line, id, now, deps.nameOf)
 		local notice = ctx.notices[id]
 		if notice ~= nil and now < notice.endsAt then
 			view.notice = notice.word
 		end
 		local set = ctx.sets[id]
-		if set ~= nil and now < set.endsAt then
+		if set ~= nil then
 			view.setWord, view.setWordEndsAt, view.setOutcome = set.word, set.endsAt, set.outcome
 			view.setGrades, view.setShift, view.setJobs = set.grades, set.shift, set.jobs
-		elseif set ~= nil then
-			ctx.sets[id] = nil
 		end
 		mine[id] = view
 	end

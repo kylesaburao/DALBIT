@@ -425,6 +425,51 @@ test("a JOB the shift book refuses shows no pay for it on the card", function()
 	eq(rig.strip.mine[1].setJobs, 0, "a refused JOB pays nothing")
 end)
 
+test("a B2B guest without the DJ unlock gets the completed turn's card with SHIFT NONE and no JOBS", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.locked[5] = true
+	rig.line.setInHall(5, true)
+	rig.onAir.deck = Deck.A
+	rig.line.invite(1, 5)
+	rig.line.accept(5)
+	rig.line.setInHall(2, true)
+	rig.line.join(2)
+	rig.line.onRated(Deck.A, Rating.Clean, { 1, 5 })
+	for _ = 1, Turns.Songs do
+		playSong(rig, Deck.A)
+	end
+	rig.line.takeDecks(2)
+	rig.line.onLouder(Deck.B)
+	local host, guest = rig.strip.mine[1], rig.strip.mine[5]
+	eq(guest ~= nil and guest.setOutcome, MixLineNames.Outcome.Completed, "the guest's card")
+	eq(guest.setShift, 0, "no SHIFT for a guest who may not work the role")
+	eq(guest.setJobs, 0, "no JOBs either")
+	eq(host.setShift, PAY.shift, "the host is paid SHIFT")
+	eq(host.setJobs, PAY.job, "and the clean blend's JOB")
+end)
+
+test(
+	"the card reaches a DJ outside the hall at the turn's end, and goes at its end even after they leave the server",
+	function()
+		local rig = newRig()
+		seatDj(rig, 1)
+		rig.line.setInHall(1, false)
+		rig.line.leaveDecks(1)
+		local card = rig.strip.mine[1]
+		eq(card ~= nil and card.setWord, MixNames.Words.LeftEarly, "a DJ outside the hall still gets the card")
+		rig.line.playerLeft(1)
+		eq(
+			rig.strip.mine[1] ~= nil and rig.strip.mine[1].setWord,
+			MixNames.Words.LeftEarly,
+			"the card is kept to its end"
+		)
+		rig.clock.now += MixLineConfig.SetWord.Seconds
+		rig.line.tick()
+		eq(rig.strip.mine[1], nil, "the card ends")
+	end
+)
+
 test("a rough blend makes the set SET DONE: Completed but no bump", function()
 	local rig = newRig()
 	seatDj(rig, 1)
