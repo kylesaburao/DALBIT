@@ -10,8 +10,7 @@
 --   addHeadphoneLevel(ctx, x, y, w), headphoneLevelWidth(m); addCrossfader(ctx, x, y, w)
 --   addTempoColumn(ctx, id, x, y, h); addTransport(ctx, id, layout, x, y, cell, byColumn)
 --   addHotPads(ctx, id, x, y, padW, columns); addJog(ctx, id, x, y, size)
--- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutParts. Tested through tests/mix_panel_layout.luau and
--- tests/mix_panel_split.luau.
+-- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutParts. Tested through tests/mix_panel_layout.luau.
 local MixLayoutCtx = require("./MixLayoutCtx")
 local MixNames = require("./MixNames")
 local MixPanelConfig = require("./MixPanelConfig")

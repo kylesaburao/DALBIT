@@ -21,10 +21,14 @@ local DISPLAY = Kit.Display
 local EPS = 1e-6
 local MIDDLE_DOT = "\u{00B7}"
 local HOUSE_MIN_TEXT = 12 -- the brief's smallest text on screen, px
+-- the phone boards' top inset (Roblox's topbar band) and the Phone board's notch insets: a device's own, no Kit value
+local PHONE_TOP = 44
+local NOTCH_TOP: MixPanelFit.Safe = { left = 47, right = 47, bottom = 21, top = PHONE_TOP }
+local COMPACT_TOP: MixPanelFit.Safe = { left = 0, right = 0, bottom = 0, top = PHONE_TOP }
 
 type Result = MixPanelLayout.Result
 type Entry = MixPanelLayout.Entry
-type Case = { name: string, w: number, h: number, kind: string }
+type Case = { name: string, w: number, h: number, kind: string, safe: MixPanelFit.Safe? }
 
 local passed, failed = 0, {}
 local function expect(ok: boolean, what: string)
@@ -57,6 +61,8 @@ local CASES: { Case } = {
 	{ name = "844x390 Phone", w = 844, h = 390, kind = InputKind.Touch },
 	{ name = "667x375 PhoneCompact", w = 667, h = 375, kind = InputKind.Touch },
 	{ name = "667x375 PhoneCompact mouse", w = 667, h = 375, kind = InputKind.Mouse },
+	{ name = "844x390 Phone under the topbar", w = 844, h = 390, kind = InputKind.Touch, safe = NOTCH_TOP },
+	{ name = "667x375 PhoneCompact under the topbar", w = 667, h = 375, kind = InputKind.Touch, safe = COMPACT_TOP },
 	{ name = "1024x768 Tablet touch", w = 1024, h = 768, kind = InputKind.Touch },
 	{ name = "1366x1024 touch full", w = 1366, h = 1024, kind = InputKind.Touch },
 	{ name = "1920x1080 pad", w = 1920, h = 1080, kind = InputKind.Gamepad },
@@ -67,8 +73,9 @@ local CASES: { Case } = {
 }
 local TABS = { Tab.DeckA, Tab.Mixer, Tab.DeckB }
 
-local function layout(w: number, h: number, kind: string, tab: string?, more: boolean?): Result
+local function layout(w: number, h: number, kind: string, tab: string?, more: boolean?, safe: MixPanelFit.Safe?): Result
 	return MixPanelLayout.compute({
+		safe = safe,
 		viewport = { w = w, h = h },
 		kind = kind,
 		display = DISPLAY,
@@ -80,13 +87,13 @@ end
 
 -- Every state a case shows: the full modes once, the tabs mode once per tab.
 local function states(case: Case, more: boolean?): { Result }
-	local first = layout(case.w, case.h, case.kind, Tab.DeckA, more)
+	local first = layout(case.w, case.h, case.kind, Tab.DeckA, more, case.safe)
 	if first.mode ~= Mode.Tabs then
 		return { first }
 	end
 	local out: { Result } = {}
 	for _, tab in TABS do
-		table.insert(out, layout(case.w, case.h, case.kind, tab, more))
+		table.insert(out, layout(case.w, case.h, case.kind, tab, more, case.safe))
 	end
 	return out
 end
@@ -190,6 +197,28 @@ test("mode: the tablet panel is 750 wide at scale 1, the compact one fills the r
 		"the panel is not 16 px from the bottom"
 	)
 end)
+
+test(
+	"phone: under the topbar the compact panel is the PhoneCompact board's 635 x 315 from y 44, 16 above the bottom",
+	function()
+		for _, tab in TABS do
+			local r = layout(667, 375, InputKind.Touch, tab, false, COMPACT_TOP)
+			local p = r.panel
+			expect(r.scale == 1, `{tab}: scale {r.scale}`)
+			expect(
+				math.abs(p.w - 635) < EPS and math.abs(p.h - MixPanelConfig.Tabs.MinHeight) < EPS,
+				`{tab}: {p.w} x {p.h}`
+			)
+			expect(math.abs(p.y - PHONE_TOP) < EPS, `{tab}: the panel's top is {p.y}, inside the topbar band`)
+			expect(math.abs(375 - p.y - p.h - DISPLAY.ScreenMargin) < EPS, `{tab}: not ScreenMargin above the bottom`)
+			local notch = layout(844, 390, InputKind.Touch, tab, false, NOTCH_TOP).panel
+			expect(
+				math.abs(notch.h - MixPanelConfig.Tabs.Height) < EPS and notch.y >= PHONE_TOP - EPS,
+				`{tab}: notch phone`
+			)
+		end
+	end
+)
 
 test("overlap: no two elements overlap, containers aside, at every size and tab", function()
 	eachState(false, function(case, result)

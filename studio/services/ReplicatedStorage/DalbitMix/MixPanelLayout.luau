@@ -24,13 +24,13 @@
 --             and DECK B tabs: the Tablet board's 750 px wide panel at max(1, min(room / 750, (height - chat top and gap) /
 --             325, MaxScale)), centred at the bottom in MixPanelFit.tabsRoom's room (left of the rail, or on a phone the
 --             width inside the safe insets), or the PhoneCompact board's (MixPanelConfig.Tabs.Compact) when the room is
---             under 750. Both PLAY buttons and the crossfader are pinned along the bottom of every tab. The panel never
+--             under 750; MixPanelFit.tabsHeight tall (the PhoneCompact board's 315 under the topbar on a short phone). Both PLAY buttons and the crossfader are pinned along the bottom of every tab. The panel never
 --             scales below 1, so text stays Kit.Display.LabelTextSize or more and every target MixConfig.Input.TouchTarget
 --             or more.
 --   Units:    the layout is drawn at scale 1 and scaled once at the end; the chat window and key row are in screen px.
 --   Names:    MixPanelNames (elements, parts, words, roles, focus graph). Hot cue pads: MixConfig.HotCue.Count.
--- ModuleScript at ReplicatedStorage.DalbitMix.MixPanelLayout. Tested by tests/mix_panel_layout.luau, tests/mix_panel_split.luau
--- (identical to its one-file reference in tests/fixtures) and studio/player/tests/dj_panel_clear.luau.
+-- ModuleScript at ReplicatedStorage.DalbitMix.MixPanelLayout. Tested by tests/mix_panel_layout.luau, tests/mix_panel_fit.luau
+-- and studio/player/tests/dj_panel_clear.luau.
 local MixLayoutCtx = require("./MixLayoutCtx")
 local MixLayoutFull = require("./MixLayoutFull")
 local MixLayoutOverlays = require("./MixLayoutOverlays")
@@ -80,7 +80,7 @@ local function computeTabs(input: Input): Result
 	ctx.pickerOpen = input.pickerOpen == true
 	local left, room = MixPanelFit.tabsRoom(view.w, d, input.rail, input.safe)
 	local panelW = math.min(tabs.Width, room)
-	local height = buildTabs(ctx, input.tab, panelW)
+	local height = buildTabs(ctx, input.tab, panelW, (MixPanelFit.tabsHeight(view.h, d, input.safe)))
 	local fitHeight = (view.h - MixPanelConfig.Chat.Top - d.RowGap) / height
 	local scale = math.max(1, math.min(room / tabs.Width, fitHeight, d.MaxScale))
 	if input.moreOpen then

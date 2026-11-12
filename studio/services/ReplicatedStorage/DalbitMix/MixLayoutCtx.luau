@@ -10,8 +10,7 @@
 --                                               padding, never under a target)
 --   deckName(id, part), channelName(id, part)   MixPanelNames' element names
 -- Types: Rect, Rgb, Display, Input, Entry, Colors, Result (MixPanelLayout's public ones), Metrics, Ctx, Extra, Profile.
--- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutCtx. Tested through tests/mix_panel_layout.luau and
--- tests/mix_panel_split.luau.
+-- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutCtx. Tested through tests/mix_panel_layout.luau.
 local MixConfig = require("./MixConfig")
 local MixPanelFit = require("./MixPanelFit")
 local MixPanelNames = require("./MixPanelNames")

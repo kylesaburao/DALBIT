@@ -5,8 +5,7 @@
 -- over its deck's column and waveform lane. Pure numbers, no Roblox API; requires MixLayoutCtx, MixLayoutOverlays,
 -- MixLayoutParts, MixNames, MixPanelConfig and MixPanelNames.
 --   buildFull(ctx) -> height   the panel from the origin at scale 1, MixPanelConfig.Full.Width wide; sets the panel's height
--- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutFull. Tested through tests/mix_panel_layout.luau and
--- tests/mix_panel_split.luau.
+-- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutFull. Tested through tests/mix_panel_layout.luau.
 local MixLayoutCtx = require("./MixLayoutCtx")
 local MixLayoutOverlays = require("./MixLayoutOverlays")
 local MixLayoutParts = require("./MixLayoutParts")

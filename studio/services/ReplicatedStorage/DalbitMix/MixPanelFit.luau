@@ -5,7 +5,8 @@
 -- covers the rail. Every length is screen px.
 --   rail      the px from the screen's right edge to the rail's left edge (the client's: the safe inset on the right and
 --             EdgeSlot.extent of the discs present), nil for one edge disc at scale 1 ScreenMargin in
---   safe      the device's safe insets (left, right, bottom; the board's notch phone draws 47, 47 and 21), nil for none
+--   safe      the device's safe insets (left, right, bottom; the board's notch phone draws 47, 47 and 21) and top (the
+--             screen's top inset: Roblox's topbar band, which the phone boards draw 44 tall), nil for none
 --   MixPanelFit.clear(display, rail) -> number          the px the panel keeps clear at the right: the rail and ButtonGap
 --   MixPanelFit.fullMinWidth(display, rail) -> number   the narrowest screen the full panel fits at scale 1: the panel,
 --                                                       ScreenMargin at the left and the clear right
@@ -18,11 +19,16 @@
 --                                                       ScreenMargin to the clear right
 --   MixPanelFit.bottom(display, safe) -> number         the panel's gap to the screen's bottom: ScreenMargin, or the safe
 --                                                       inset where it is more
+--   MixPanelFit.tabsHeight(height, display, safe) -> (h, top)   the tabs panel's height at scale 1 and the top it may not
+--                                                       pass (the top inset, at least ScreenMargin): the Tablet board's
+--                                                       Tabs.Height where the screen holds it under the top inset, else
+--                                                       the room between the top inset and the bottom, never under
+--                                                       Tabs.MinHeight (the PhoneCompact board's 315 at 667 x 375)
 -- Types: Spacing, Safe. ModuleScript at ReplicatedStorage.DalbitMix.MixPanelFit. Tested by tests/mix_panel_fit.luau.
 local MixPanelConfig = require("./MixPanelConfig")
 
 export type Spacing = { ScreenMargin: number, ButtonSize: number, ButtonGap: number }
-export type Safe = { left: number, right: number, bottom: number }
+export type Safe = { left: number, right: number, bottom: number, top: number? }
 
 local MixPanelFit = {}
 
@@ -51,6 +57,16 @@ end
 
 function MixPanelFit.bottom(display: Spacing, safe: Safe?): number
 	return if safe ~= nil then math.max(display.ScreenMargin, safe.bottom) else display.ScreenMargin
+end
+
+function MixPanelFit.tabsHeight(height: number, display: Spacing, safe: Safe?): (number, number)
+	local tabs = MixPanelConfig.Tabs
+	local top = display.ScreenMargin
+	if safe ~= nil and safe.top ~= nil then
+		top = math.max(top, safe.top)
+	end
+	local room = height - top - MixPanelFit.bottom(display, safe)
+	return math.clamp(room, tabs.MinHeight, tabs.Height), top
 end
 
 return table.freeze(MixPanelFit)

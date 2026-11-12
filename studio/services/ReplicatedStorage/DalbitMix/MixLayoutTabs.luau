@@ -5,11 +5,10 @@
 -- its LOAD list over the body) or the mixer tab (HYPE and MORE; the strips at the ends, the lanes, phase meter and
 -- headphone level between them), and both PLAY buttons and the crossfader pinned along the bottom. Pure numbers, no Roblox
 -- API; requires MixLayoutCtx, MixLayoutOverlays, MixLayoutParts, MixNames, MixPanelConfig and MixPanelNames.
---   buildTabs(ctx, tab, panelW) -> height   the panel from the origin at scale 1, panelW wide: the Tablet board's profile,
---                                           or the PhoneCompact board's (MixPanelConfig.Tabs.Compact) when panelW is under
---                                           Tabs.Width; its height is Tabs.Height
--- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutTabs. Tested through tests/mix_panel_layout.luau and
--- tests/mix_panel_split.luau.
+--   buildTabs(ctx, tab, panelW, panelH) -> height   the panel from the origin at scale 1, panelW wide and panelH tall
+--                                           (MixPanelFit.tabsHeight's): the Tablet board's profile, or the PhoneCompact
+--                                           board's (MixPanelConfig.Tabs.Compact) when panelW is under Tabs.Width
+-- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutTabs. Tested through tests/mix_panel_layout.luau.
 local MixLayoutCtx = require("./MixLayoutCtx")
 local MixLayoutOverlays = require("./MixLayoutOverlays")
 local MixLayoutParts = require("./MixLayoutParts")
@@ -217,14 +216,14 @@ local function addPinned(ctx: Ctx, x: number, y: number, w: number)
 	addCrossfader(ctx, x + playW + m.gap, y, w - 2 * playW - 2 * m.gap)
 end
 
--- The tabs panel at its design size from the origin, width panelW; returns its height (the board's).
-local function buildTabs(ctx: Ctx, tab: string, panelW: number): number
+-- The tabs panel at its design size from the origin, panelW by panelH; returns its height.
+local function buildTabs(ctx: Ctx, tab: string, panelW: number, panelH: number): number
 	local m, tabs = ctx.m, MixPanelConfig.Tabs
 	local compact = panelW < tabs.Width
 	local profile: Profile = if compact then tabs.Compact else tabs.Tablet
 	local pad = tabs.Pad
 	local inner = panelW - 2 * pad
-	put(ctx, Element.Panel, Kind.Container, 0, 0, panelW, tabs.Height)
+	put(ctx, Element.Panel, Kind.Container, 0, 0, panelW, panelH)
 	local headerH
 	if tab == Tab.Mixer then
 		headerH = addMixerHeader(ctx, pad, pad, inner)
@@ -232,7 +231,7 @@ local function buildTabs(ctx: Ctx, tab: string, panelW: number): number
 		headerH = addDeckHeader(ctx, if tab == Tab.DeckA then Deck.A else Deck.B, pad, pad, inner, compact)
 	end
 	local bodyY = pad + headerH + m.gap
-	local pinnedY = tabs.Height - pad - m.rowH
+	local pinnedY = panelH - pad - m.rowH
 	local bodyH = pinnedY - m.gap - bodyY
 	if tab == Tab.Mixer then
 		addMixerBody(ctx, pad, bodyY, inner, bodyH, profile)
@@ -244,7 +243,7 @@ local function buildTabs(ctx: Ctx, tab: string, panelW: number): number
 		end
 	end
 	addPinned(ctx, pad, pinnedY, inner)
-	return tabs.Height
+	return panelH
 end
 
 return table.freeze({
