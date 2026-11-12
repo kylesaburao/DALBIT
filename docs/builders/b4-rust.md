@@ -5,34 +5,23 @@ begin Rust tooling adoption, and new tooling is Rust"; "Full rewrite per tool"; 
 updates this file at each step end and before the director stops or compacts. Earlier sections, the landed list and
 the measurements are in `b4-rust-history.md`; the earlier b4's club record is `b4.md`.
 
-## Pause record (2026-11-12, form: pause; the user: "start closing up")
-- Phase / step: brief 62 tooling and brief 64's deploy driver, all held until b6's MOONLIGHT turn (the director). No
-  subagent or run of b4's is going.
-- HEAD: this commit on main (pushed); uncommitted on purpose: none. Every held branch is pushed to origin and its
-  worktree is clean.
-- Place: n/a (b4 has no test place and wrote nothing to any place).
-- Transient changes left in the place: none.
-- Done this session (on main): procnarrow, wire, the Towers tier rows, the Display over-pick, the temp-folder race, the
-  shared-target refusal, the Python Seoul suites retired, the cargo target cap (mtargets, installed), the `--only`
-  guard; user-applied: the gate key, the gate wrapper's target refusal, the Fusion exclusion, land.sh's target delete.
-  List and shas: `b4-rust-history.md`.
-- Held (branch, head; notes and diffs copied to `docs/detail-notes/62/b4-pause/`):
-  - clash `b4-62-clash` e837006d3: ready; lands right after b6's turn (Cargo.lock change, every cargo build cold once).
-  - sdef `b4-62-sdef` d2d5a8233: ready (cache on by default, the count line, `--plan`).
-  - caps `b4-62-caps` 4b7e62971: drop its land.sh commit (that change is `caps-land.diff`), run check.sh end to end.
-  - gate slot `b4-62-gateslot` 96943b896: Rust side done; the gate-only user diff is still to make (`gateslot.md`);
-    land.sh side is `gateslot-land.diff`.
-  - client `b4-62-client` (no code): cause in `client.md`.
-  - pyfreeze: user diff `pyfreeze.diff`, two small gaps (`pyfreeze.md`).
-  - deploy driver `b4-64-deploy` at 346ae3d7c (b6's D1a, no b4 files yet): design `deploy-design.md`.
-  - `--check-new` gate user diff `check-new.diff` (tested, applies to ceece3d8f), not yet sent to the user: it prints
-    `NEW <p>: strict, every count 0` and passes for a clean new file, a line the director's brief didn't set.
-  - Shelved: cols `b4-62-cols` fed2a8566. Leftover worktrees of cancelled work: `-b4-kred`, `-b4-prepared` (no
-    unlanded work of value; remove on resume).
-- Half done: none beyond the list above.
-- Waiting on: the director's word that b6's turn is done; the director's review of `check-new.diff`.
-- Resume: send the director `docs/detail-notes/62/b4-pause/check-new.diff` for the user; then land clash, sdef and
-  caps in that order with land.sh after b6's turn; then the gate-slot user diff and the deploy driver.
+## Session record (2026-11-12, the fourth b4; the director's session k-bbq-roblox)
+- Landed this session (land.sh, each check.sh and gate passing): clash d48016df5 (Cargo.lock gains clash), sdef
+  17d512c80 (run_suites caches by default, `--no-cache`, `--plan`), land.sh's docs-only path 219c6715d (a range of only
+  docs/ .md files rebases and pushes with no hold read, gate or suites; step 2 stays; BUILDER.md "Heavy runs" item 2 is
+  a pointer), caps d4a55fd85 (mhold: pool slots for check.sh and the wrapper builds, the landing queue, the DONE line's
+  `, H cached, R run`). The `--check-new` gate diff is on main (b9824b34e). The director lets b4 land land.sh changes
+  itself with land.sh, one at a time, with a two-line summary after each.
+- In flight: **capsland** (`b4-62-capsland`, worktree `-b4-capsland`, from d4a55fd85): `caps-land.diff` reapplied on
+  the docs-only land.sh by an implementer: the landing lock (`mhold land` coprocess) between the plan and the gate (a
+  docs-only range takes none), run_suites with `--log` and without the no-op `--cache`, land tests stubbing the holder.
+  Lands after g4's two landings (g4-venuevote, g4-docs2), on g4's word.
+- Next pass (the director, from the caps review): (1) bin/mhold lacks the shared-CARGO_TARGET_DIR refusal and the
+  mtargets cap; (2) bin/hudicons builds with no pool slots though the README's mhold row says the bin/ wrappers' builds
+  take them; (3) the DONE counts show on every default run, and `suites/src/parity/replay.rs` still calls `--cache`
+  "a cached run".
+- Then, on the director's word only: the gate-slot user diff, client, pyfreeze, the deploy driver (below).
+- Leftover worktrees to remove: `-b4-kred`, `-b4-prepared`, and the landed `-b4-clash`, `-b4-sdef`, `-b4-caps`.
 
 ## Live state (2026-11-11 late night, the third b4)
 
@@ -45,7 +34,7 @@ the measurements are in `b4-rust-history.md`; the earlier b4's club record is `b
   Towers come first: b4 serves b6's tower delivery (the Studio deploy driver). Items paused "until b6's MOONLIGHT turn"
   resume only on the director's word.
 - **Owns:** common, cache, mjob (mwait), mstatus, msizes, mcheck, whichsuites, gate, suites, checkset, tools/dash, the
-  new `clash` crate, the tool sides of land.sh and places.sh (the director's files: send diffs), and for brief 64
+  `clash` and `mhold` crates, the tool sides of land.sh (the director's file; b4 lands its changes with land.sh on the director's word) and places.sh (send diffs), and for brief 64
   `studio/context/SeoulDeploy.luau`, `SeoulDeployPlan.luau`, their test and the README's deploy passage (b6's contract).
   b5 owns the kernel and generator crates; b6 owns seoul-facades and SeoulBuild, SeoulGraft, SeoulRows, SeoulPatch,
   SeoulParts (ask before touching).
@@ -63,15 +52,7 @@ the measurements are in `b4-rust-history.md`; the earlier b4's club record is `b
 
 ## In flight (branch, head, worktree `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-<name>`)
 
-1. **clash** (`b4-62-clash`, worktree `-b4-clash`): the shared check crate the user asked for ("apply the
-   recommendations on the test improvements"; rules.md "Construction architecture" 3 and 4): element bounds in
-   `spatial`'s grid with exact tests only in overlapping pairs; a declared-contacts registry (takes the tier table's
-   `except` pairs); visibility (counts a coplanar pair only when finishes differ; textured same-finish off by the
-   director's TestPlace2 trial: no shimmer for Metal, Wood, Concrete, LeafyGrass, Slate; buried overlaps don't count);
-   per-element-fingerprint result cache. Survey: `scratchpad/b4r/checks-survey.md`; report `scratchpad/b4r/clash.md`.
-   Lands after b6's MOONLIGHT turn; b6 and b5 adopt it in their next pass. Doesn't touch b6-64-turn or the towers.* checks.
-
-Paused until b6's MOONLIGHT turn (the director; state committed, nothing running):
+Held for the director's word (state committed, nothing running; notes and diffs in `docs/detail-notes/62/b4-pause/`):
 
 2. **Deploy driver** (`b4-64-deploy` at 346ae3d7c, b6's D1a; no files yet): design `scratchpad/b4r/deploy-design.md`
    (sections 7 and 8 hold the director's and b6's answers). Contract (b6): call plan `{label, sections = {{section,
@@ -80,12 +61,6 @@ Paused until b6's MOONLIGHT turn (the director; state committed, nothing running
    stage, blocking, line}`. The whole-place part cap blocks (find where its value lives before adding a constant);
    errors block, warnings report; trial in TestPlace2 (port 34873, checkout k-bbq-roblox-testplace2). Not on b6's first
    turn path. Rebase on D1a's final head.
-3. **sdef** (`b4-62-sdef` d2d5a8233): run_suites caches by default (`--no-cache` opts out) and prints the suite count
-   with the summed last-measured seconds first; `--plan` prints that line alone. Ready to land. land.sh printing it is a
-   diff for the director.
-4. **caps** (`b4-62-caps` 4b7e62971): the `mhold` crate (cargo and check.sh take pool slots), the machine-wide landing
-   queue with a printed position, hit/run counts in run_suites' DONE line. Before landing: drop the land.sh commit
-   (it goes to the director as `scratchpad/b4r/caps-land.diff`), run check.sh end to end. Overlaps sdef in suites.
 5. **Gate slot** (`b4-62-gateslot` 96943b896): `mgate`, a reserved gate pool of 2 outside the 32, `Pool::try_take_many`,
    `MOONLIGHT_GATE_RESERVED`. Owed: the gate-only user diff (the gate takes its reserved slot plus at most as many free
    slots as it has cache-missed analyze batches, without waiting), from a copy outside `tools/rs/gate` paths; land.sh's
