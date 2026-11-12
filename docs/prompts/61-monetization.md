@@ -835,3 +835,10 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
       cards. Applies to every non-DJ player; the DJ uses the DJ panel.
 160. **Text-only buttons at full brightness** (the user, 2026-11-11, for board-check BC-MOON-9b): the shared
     Kit.Display.ButtonTertiaryTextRest is the Primary role (full Led) on every house screen, as the MOON board draws.
+161. **Item 155 follow-ups** (the director's calls, 2026-11-11, from g2's item 155 build):
+    1. Until item 159's DJ LINE panel lands, the SKIP DJ vote stays as its own left card.
+    2. The ON SHIFT goal Message may stand under the next top-stack row (for example FIRST NIGHT); Messages keep
+       the TopStackRules order below the Control rows.
+    3. Item 154.4's "strip's count" fold is dropped: the strip is gone, and item 159 folds the line cards.
+    4. Item 155 overrides the Main, Metrics and HallStrip boards on the HUD ON THE DECKS strip: the boards' strip
+       is not built. The in-world booth display in cdj-booth.md is not the HUD strip and stays as designed.
