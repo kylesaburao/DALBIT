@@ -79,6 +79,10 @@ pub const RING_CENTRE: &str = "Centre";
 pub const RING_Z_MIN: &str = "ZMin";
 /// A ring's band piece count, a whole number (`seoul_production_rig._ring`, `:140`).
 pub const RING_SEGMENTS: &str = "Segments";
+/// A ring's role (`seoul_production_rigtable._ring_row`, `:87`).
+pub const RING_ROLE: &str = "Role";
+/// A ring's material (`seoul_production_rigtable._ring_row`, `:87`).
+pub const RING_MATERIAL: &str = "Material";
 /// Production's fixtures (`seoul_roof_fit.FIXTURES`, `:74`).
 pub const FIXTURES: &str = "Fixtures";
 /// A fixture's position (`seoul_roof_fit.FX_POS`, `:76`).

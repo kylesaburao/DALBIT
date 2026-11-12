@@ -70,11 +70,18 @@ pub struct Terrace {
     pub z: f64,
 }
 
-/// A rig ring (a Production `Rig.Rings` row less its Role and Material: the fields `seoul_production_rig._ring` reads).
+/// A rig ring: a Production `Rig.Rings` row (`seoul_production_rigtable._ring_row`,
+/// `studio/context/seoul_production_rigtable.py:87`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RigRing {
     /// Its Id.
     pub id: String,
+    /// Its Role (the archive role, or a house ring's); empty when the row carries none.
+    #[serde(default)]
+    pub role: String,
+    /// Its Material; empty when the row carries none.
+    #[serde(default)]
+    pub material: String,
     /// Its plan centre, the root its radii are about.
     pub centre: Vec2,
     /// Its inner radius about the centre, studs.

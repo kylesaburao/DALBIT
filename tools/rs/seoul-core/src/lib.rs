@@ -19,6 +19,7 @@
 //! - [`finishes`]: the rows' finish keys resolved to their material and transparency through `kit`, each a graph
 //!   source item; a node's declared finishes, the writer's check and the compaction's opaque predicate.
 //! - [`facts`]: the cross-section fact types one section's nodes export and another's read.
+//! - [`keepouts`]: the keep-out table's row shape ([`keepouts::KeepOutRow`], [`keepouts::ClearanceSource`]).
 //! - [`peers`]: the peer-page reader: a section's committed pages as [`facts::PagePeers`]' rows and tables.
 //! - [`consts`]: the datum constants, each under its Python name with its line and fingerprint.
 //! - [`pyround`]: Python's `round(x, nd)`, re-exported from its home, `geom::pymath`.
@@ -37,6 +38,7 @@ pub mod error;
 pub mod facts;
 pub mod finishes;
 pub mod frames;
+pub mod keepouts;
 pub mod node;
 pub mod oracle;
 pub mod peers;
