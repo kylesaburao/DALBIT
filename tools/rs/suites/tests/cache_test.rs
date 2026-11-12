@@ -115,9 +115,19 @@ impl Repo {
     }
 }
 
-/// The run's stdout without the pool's waiting and taken lines (two workers of one run can queue behind each other).
+/// The run's stdout without the pool's waiting and taken lines (two workers of one run can queue behind each other)
+/// and the DONE line's cache counts ([`done_line`] reads those).
 fn stdout(out: &Output) -> String {
     suites::parity::mask(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// The run's DONE line as printed, the cache counts included.
+fn done_line(out: &Output) -> String {
+    let text = String::from_utf8_lossy(&out.stdout).into_owned();
+    text.lines()
+        .rfind(|l| l.starts_with("DONE "))
+        .unwrap_or_default()
+        .to_owned()
 }
 
 /// Each suite's source in the times file, sorted (the file is in finish order).
@@ -148,8 +158,10 @@ fn warm_runs_replay_the_cold_lines() {
         sources(&times),
         [format!("{PASS} run"), format!("{FAIL} run"), format!("{CLOCK} run")]
     );
+    assert_eq!(done_line(&cold), "DONE 2 passed, 1 failed, 0 cached, 3 run");
     let (warm, times) = repo.run(&args, "warm.log");
     assert_eq!(stdout(&warm), stdout(&cold));
+    assert_eq!(done_line(&warm), "DONE 2 passed, 1 failed, 2 cached, 1 run");
     assert_eq!(warm.status.code(), cold.status.code());
     assert_eq!(
         sources(&times),
@@ -162,6 +174,7 @@ fn warm_runs_replay_the_cold_lines() {
     );
     let (fresh, times) = repo.run(&["--only", "x/tests/", "--cache", "--no-cache"], "fresh.log");
     assert_eq!(stdout(&fresh), stdout(&cold));
+    assert_eq!(done_line(&fresh), "DONE 2 passed, 1 failed");
     assert!(sources(&times).iter().all(|s| s.ends_with(" run")));
 }
 

@@ -1,6 +1,8 @@
 //! `tools/land.sh`'s gate step, which runs the gate as its downward `--rebaseline` and commits a changed baseline on
 //! the branch before the suites, end to end on a fixture: a bare origin, a main checkout and a worktree on branch
-//! `feature` holding one commit, with stubs for the gate, which_suites, the suites, the hold reader and mcheck. The
+//! `feature` holding one commit, with stubs for the gate, which_suites, the suites, the hold reader, mcheck and the
+//! landing lock's holder (it prints land.sh's own LANDING_TAKEN and holds until its stdin ends, so the machine's
+//! landing queue is never touched; a land.sh without the lock leaves it unused). The
 //! driver sources land.sh's functions (every line before its trap loop) and points its tool constants at the stubs; the
 //! gate keeps land.sh's own arguments, so the stub fails unless it is given `--rebaseline`. The baseline sits at a
 //! fixture path, which the stub names in its `wrote` line as the gate does; the real gate and baseline are never run or
@@ -49,6 +51,8 @@ WHICH=($stubs/which)
 RUN_LINE=$stubs/suites
 HOLD_READER=($stubs/hold)
 CHECK=($stubs/mcheck)
+LANDING_HOLDER=($stubs/landing)
+export LANDING_TAKEN
 PLACES=$stubs/places.sh
 SHOW_GENERATOR=$stubs/generate.py
 land "$@"
@@ -95,6 +99,11 @@ const SUITES_STUB: &str = r#"#!/bin/zsh
 { git log -1 --format=%s; git status --porcelain } > ${0:h:h}/suites.seen
 print -r -- "PASS fixture/tests/run.luau"
 print -r -- "DONE 1 passed, 0 failed"
+"#;
+/// The landing lock's holder: says it holds the lock, and holds it until land.sh ends.
+const LANDING_STUB: &str = r#"#!/bin/zsh
+print -r -- "$LANDING_TAKEN"
+cat > /dev/null
 "#;
 /// No hold, and a silent mcheck.
 const QUIET_STUB: &str = "#!/bin/zsh\nexit 0\n";
@@ -190,6 +199,7 @@ fn fixture(name: &str) -> Fixture {
     stub(&stubs.join("suites"), SUITES_STUB);
     stub(&stubs.join("hold"), QUIET_STUB);
     stub(&stubs.join("mcheck"), QUIET_STUB);
+    stub(&stubs.join("landing"), LANDING_STUB);
     write(&stubs.join("places.sh"), PLACES_STUB);
     write(&stubs.join("generate.py"), "");
     Fixture { dir, wt, origin, base }

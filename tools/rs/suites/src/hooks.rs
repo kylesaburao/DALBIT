@@ -5,11 +5,14 @@
 //! - with `--known-red`, a FAIL whose key has a FAIL stored at a commit on main ([`MAIN_REF`]) prints
 //!   `KNOWN RED on main <sha>: <name>` in place of its FAIL line and counts apart in the DONE line; it doesn't fail
 //!   the run (the caller decides what it means);
-//! - every suite that ran records its seconds ([`Times`]) for the batching, and its line in the times file.
+//! - every suite that ran records its seconds ([`Times`]) for the batching, and its line in the times file;
+//! - with `--cache`, the DONE line ends on the hits and the suites that ran ([`DONE_CACHE`]), so a caller that keeps
+//!   only that line (`tools/land.sh`) can read how well the cache did.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 use cache::Fingerprint;
@@ -29,6 +32,8 @@ pub const MAIN_REF: &str = "main";
 pub const KNOWN_RED_LINE: &str = "KNOWN RED on main {sha}: {name}";
 /// The DONE line's addition when known reds were found.
 pub const DONE_KNOWN_RED: &str = ", {count} known red on main";
+/// The DONE line's last addition with `--cache`: the suites whose stored result was reused, and the suites that ran.
+pub const DONE_CACHE: &str = ", {hits} cached, {ran} run";
 /// The hex digits of a sha shown in a known red's line.
 const SHORT_SHA_LEN: usize = 9;
 /// Starts this tool's warnings on stderr.
@@ -72,6 +77,8 @@ pub struct CacheHooks<'a> {
     pub head: Option<(String, BTreeSet<String>)>,
     looked_up: Mutex<BTreeMap<usize, Record>>,
     on_main: Mutex<BTreeMap<String, bool>>,
+    /// The suites whose stored result was reused.
+    hits: AtomicUsize,
 }
 
 fn warn(what: &str) {
@@ -102,7 +109,14 @@ impl<'a> CacheHooks<'a> {
             head,
             looked_up: Mutex::new(BTreeMap::new()),
             on_main: Mutex::new(BTreeMap::new()),
+            hits: AtomicUsize::new(0),
         }
+    }
+
+    /// With `--cache`, the hits so far and the rest of `finished` suites (the ones that ran); `None` without it.
+    pub fn cache_counts(&self, finished: usize) -> Option<(usize, usize)> {
+        let hits = self.hits.load(Ordering::Relaxed);
+        self.modes.cache.then(|| (hits, finished.saturating_sub(hits)))
     }
 
     fn key(&self, index: usize) -> Option<Fingerprint> {
@@ -201,6 +215,7 @@ impl Hooks for CacheHooks<'_> {
         };
         let verdict = self.known_red(index, &verdict, Some(&stored)).unwrap_or(verdict);
         self.time(index, SOURCE_HIT, None, &verdict);
+        self.hits.fetch_add(1, Ordering::Relaxed);
         Some(verdict)
     }
 
@@ -238,11 +253,36 @@ impl Hooks for CacheHooks<'_> {
     }
 }
 
-/// The DONE line's addition for the known reds among `outcomes`, empty when there are none.
-pub fn done_extra(outcomes: &[Outcome]) -> String {
+/// The DONE line's additions: the known reds among `outcomes` ([`DONE_KNOWN_RED`], none when there are none), then the
+/// cache's hits and runs when `cache` holds them ([`CacheHooks::cache_counts`], [`DONE_CACHE`]).
+pub fn done_extra(outcomes: &[Outcome], cache: Option<(usize, usize)>) -> String {
+    let mut extra = String::new();
     let count = outcomes.iter().filter(|o| **o == Outcome::KnownRed).count();
-    if count == 0 {
-        return String::new();
+    if count > 0 {
+        extra.push_str(&fill(DONE_KNOWN_RED, &[("count", &count.to_string())]));
     }
-    fill(DONE_KNOWN_RED, &[("count", &count.to_string())])
+    if let Some((hits, ran)) = cache {
+        extra.push_str(&fill(
+            DONE_CACHE,
+            &[("hits", &hits.to_string()), ("ran", &ran.to_string())],
+        ));
+    }
+    extra
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn done_extra_puts_known_reds_before_the_cache() {
+        let outcomes = [Outcome::Pass, Outcome::KnownRed];
+        assert_eq!(done_extra(&outcomes, None), ", 1 known red on main");
+        assert_eq!(done_extra(&[Outcome::Pass], Some((12, 8))), ", 12 cached, 8 run");
+        assert_eq!(
+            done_extra(&outcomes, Some((1, 1))),
+            ", 1 known red on main, 1 cached, 1 run"
+        );
+        assert_eq!(done_extra(&[Outcome::Pass], None), "");
+    }
 }

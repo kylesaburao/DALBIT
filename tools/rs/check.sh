@@ -4,13 +4,28 @@
 # the first failure. The checkset crate picks them (tools/rs/README.md "Build and check"): the crates the change
 # touches and every crate that depends on one, everything when a workspace-wide file changed or with --all, nothing
 # when no crate changed; its line prints first, after `check.sh: `. CHECK_BASE names the base to diff from (else the
-# merge-base with origin/main). CARGO_BUILD_JOBS passes through from the environment (set it to 2 while the director
-# has announced a delivery regeneration). Ends on one line, `check.sh: PASS` or `check.sh: FAIL at <step>` (`select`,
-# `fmt`, `clippy` or `test`), and exits with 0 or the failing step's code.
+# merge-base with origin/main). Every step runs under machine-pool slots (tools/rs/README.md "mhold"): the script runs
+# itself again through HOLD (`slots HOLD_PROFILE`, one take for the whole check) with HELD_MARK set, so cargo's jobs
+# and test threads are capped at the slots it holds, or at a lower CARGO_BUILD_JOBS or RUST_TEST_THREADS from the
+# environment (set CARGO_BUILD_JOBS=2 while the director has announced a delivery regeneration), and the pool's
+# waiting line prints first when it queues. Ends on one line, `check.sh: PASS` or `check.sh: FAIL at <step>` (`hold`,
+# `select`, `fmt`, `clippy` or `test`), and exits with 0 or the failing step's code.
 # Run: tools/rs/check.sh [--all]
 
+HOLD=bin/mhold  # holds the check's pool slots
+HOLD_PROFILE=check
+HELD_MARK=MOONLIGHT_CHECK_HELD  # set on this script's own run under HOLD
+HOLD_FAILED_EXIT=125  # mhold's FAILED_EXIT (mhold/src/main.rs): it couldn't hold the slots or start the check; no step
+                      # exits with it (cargo's failures are 1 and 101)
+
 cd "${0:A:h}" || { print -r -- "check.sh: FAIL at cd"; exit 1 }
-[[ -n "${CARGO_BUILD_JOBS-}" ]] && export CARGO_BUILD_JOBS
+if [[ -z ${(P)HELD_MARK-} ]]; then
+  ./$HOLD --help > /dev/null || { code=$?; print -r -- "check.sh: FAIL at hold"; exit $code }  # its build
+  env "$HELD_MARK=1" ./$HOLD slots $HOLD_PROFILE -- zsh ${0:A} "$@"
+  code=$?
+  (( code == HOLD_FAILED_EXIT )) && print -r -- "check.sh: FAIL at hold"
+  exit $code
+fi
 
 step() {
   local name=$1
