@@ -966,6 +966,44 @@ test("phone: an open edge panel keeps only its own disc, alone in the edge colum
 	truthy(EdgeSlot.kept(true, nil) == nil and EdgeSlot.kept(true, true) == nil, "no panel open: the whole rail")
 end)
 
+-- item 186.1 at run time: the MOON panel open on a phone sets the rail's cover to its own disc (EdgeSlot.cover), every
+-- other disc hides (EdgeSlot.shows) and its own stands alone in the edge column (EdgeSlot.standing); closed, it clears
+-- only its own cover
+test("cover: an open panel on a phone covers the rail with its own disc, which stands alone (item 186.1)", function()
+	local order = Kit.Display.EdgeButtons
+	local moon: string = Kit.MoonPanel.EdgeSelf
+	local COVER: string = Kit.Display.EdgeCoverAttribute
+	local player, flush = fakePlayer()
+	local calls = 0
+	EdgeSlot.watch(player, PRESENCE, function()
+		calls += 1
+	end, nil, COVER)
+	EdgeSlot.cover(player, COVER, moon, true)
+	EdgeSlot.cover(player, COVER, moon, true)
+	flush()
+	truthy(player:GetAttribute(COVER) == moon, "the cover names the panel's own disc")
+	truthy(calls == 1, "written once: a second publish with no change writes nothing")
+	local keep = player:GetAttribute(COVER)
+	for _, disc in string.split(order, ",") do
+		truthy(EdgeSlot.shows(disc, keep) == (disc == moon), disc .. ": only the MOON disc shows")
+	end
+	local present = EdgeSlot.shown(player, PRESENCE)
+	local standing = EdgeSlot.standing(order, moon, present, keep)
+	local _, count = EdgeSlot.index(order, moon, standing)
+	truthy(count == 1, "the MOON disc stands alone")
+	for _, size in { { 844, 390 }, { 667, 375 } } do
+		local slot = EdgeSlot.place(order, moon, standing, size[2] - TOPBAR, scale(size[2]), P) :: EdgeSlot.Slot
+		truthy(slot.column == 1, "in the edge column at " .. size[1] .. "x" .. size[2])
+	end
+	truthy(EdgeSlot.standing(order, moon, present, DECKS) == present, "under another panel's cover: its place stays")
+	truthy(EdgeSlot.standing(order, moon, present, nil) == present, "no cover: its place among the present discs")
+	EdgeSlot.cover(player, COVER, moon, false)
+	truthy(player:GetAttribute(COVER) == nil, "closed: its cover clears")
+	player:SetAttribute(COVER, DECKS)
+	EdgeSlot.cover(player, COVER, moon, false)
+	truthy(player:GetAttribute(COVER) == DECKS, "another panel's cover stays")
+end)
+
 -- item 186: the edge column's right edge stands flush to the device's safe inset at the right where it is wider than
 -- ScreenMargin x s (the phone boards' discs, flush to the notch's 47 px), else ScreenMargin x s in from the screen's
 -- edge (desktops and tablets, no inset: today's place); the rail's extent follows
