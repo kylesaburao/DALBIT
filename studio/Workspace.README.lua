@@ -6577,14 +6577,19 @@ STORE         What MOONLIGHT sells for Robux (brief 61 item 15;
               the TAG tier and NO ONE HERE WITHOUT IT is its own row; a MOON
               gift's confirm line reads MOON <price> FROM YOUR <balance>.
               Wide drops the price row in the confirms, GIFT TO, SENT and
-              LEFT; compact keeps it above the confirm.
+              LEFT; compact keeps it above the confirm. The pane scrolls
+              when a state runs past its lane. ALBUM's cards fill from the
+              heading's left edge.
 GOALS         The goals' own client registers it (MoonGoalsTab, MoonGoalsGrid;
               the Tabs board): wide, two column groups ContentGroupGap apart
               with the divider between (FIRST NIGHT, NIGHTS OUT and BRING A
               FRIEND; TONIGHT and THIS WEEK); compact, one. Each group is a
               grid: the goal's words, its count and +N MOON right-aligned
               in their own columns, and the action column (GoalsActionMin)
-              with DONE on the TAG tier or SWAP / INVITE as a SECONDARY.
+              with DONE on the TAG tier or SWAP / INVITE as a SECONDARY; a
+              row with a button is ChipHeight plus RowGap tall. A compact
+              panel sizes to a content tab (STATS, EVENTS, GOALS; never past
+              its room: MoonLayout.compactHeight).
 Worn items    Decision 25, 6a-14. An equipped PIN, NECK, HEAD, FACE, POCKET
 and flair     or HAND item is built from Parts (built-in materials; its
               uploaded meshes instead once an item's ids are set, section 34) and
