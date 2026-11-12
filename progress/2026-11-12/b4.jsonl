@@ -52,3 +52,6 @@
 {"id":"b4:156","writer":"b4","seq":156,"t":"2026-11-12T01:44:10.873Z","task":"b4:hook-gatecwd","kind":"start","owner":"b4","title":"hook: inline code writes resolve against cwd","expect_s":2400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":33663}
 {"id":"b4:157","writer":"b4","seq":157,"t":"2026-11-12T01:45:22.124Z","task":"b4:hook-gatecwd","kind":"done","result":"pass"}
 {"id":"b4:158","writer":"b4","seq":158,"t":"2026-11-12T01:45:48.644Z","task":"b4:land-rebaseline","kind":"step","stage":"orient","n":1,"total":4}
+{"id":"b4:159","writer":"b4","seq":159,"t":"2026-11-12T01:48:08.630Z","task":"land:b4-62-cset","kind":"done","result":"pass","sha":"f1c04780e"}
+{"id":"b4:160","writer":"b4","seq":160,"t":"2026-11-12T01:48:09.348Z","task":"b4:land-rebaseline","kind":"step","stage":"write","n":2,"total":4}
+{"id":"b4:161","writer":"b4","seq":161,"t":"2026-11-12T01:48:37.549Z","task":"land:b4-62-lock","kind":"start","owner":"b4","title":"wrappers: shared lock only for cleanup","log":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b4n/land-lock/run.log","expect_s":2400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-lock","branch":"b4-62-lock","host_pid":60206}

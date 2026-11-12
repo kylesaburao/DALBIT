@@ -41,3 +41,6 @@
 {"id":"b6:51","writer":"b6","seq":51,"t":"2026-11-12T01:46:06.612Z","task":"brief64:f7","kind":"done","result":"pass"}
 {"id":"b6:52","writer":"b6","seq":52,"t":"2026-11-12T01:46:06.628Z","task":"brief64:wave1","kind":"start","owner":"b6","title":"Brief 64: stack wave 1 onto b6-64-wave1 with per-step parity","expect_s":10800,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":45121}
 {"id":"b6:53","writer":"b6","seq":53,"t":"2026-11-12T01:46:30.785Z","task":"brief64:wave1","kind":"step","stage":"stacking","n":1,"total":9}
+{"id":"b6:54","writer":"b6","seq":54,"t":"2026-11-12T01:48:27.021Z","task":"brief64:wave1","kind":"step","stage":"stacking","n":2,"total":9}
+{"id":"b6:55","writer":"b6","seq":55,"t":"2026-11-12T01:48:32.819Z","task":"land:b6-w0","kind":"done","result":"fail"}
+{"id":"b6:56","writer":"b6","seq":56,"t":"2026-11-12T01:48:32.840Z","task":"land:b6-w0","kind":"note","text":"stopped at the push retry: main moved (Cargo.lock, README, checkset); folds into b6-64-wave1's one land.sh"}
