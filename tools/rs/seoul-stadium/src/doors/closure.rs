@@ -1,8 +1,9 @@
 //! The glazed closure across each tower joint (brief 64 item 30.1, the accepted drawing's STADIUM view): in the
 //! Stadium's glazing line, between the joint's oak end posts, from the brass threshold's top to the head bar's
 //! underside. Three doored openings (the exit before the bearing, the gallery, the exit after it), each EXIT_CLEAR wide
-//! on its record's axis, with oak posts, a transom at EXIT_HEAD ([`CLOSURE_TRANSOM_H`]) and glazing above. A
-//! mullion stands on each bay line, and glazing infills between the openings. The doors are [`super::leaves`]'.
+//! on its record's axis, with oak posts, a transom at EXIT_HEAD ([`CLOSURE_TRANSOM_H`]) and glazing above, a
+//! mullion on each bay line in it. Between the openings the glass is one sheet (a piece per facet, no mullions), as
+//! the accepted drawing draws it. The doors are [`super::leaves`]'.
 //!
 //! Everything is laid as the doored exits' `_frame` is (`seoul_stadium_entrances._run`): per facet of the drum's
 //! `RING_FACETS`-gon between the glazing's faces, each piece ending on its run's end lines and meeting its neighbour
@@ -301,5 +302,5 @@ pub fn infill(o: &mut Out<'_>, joint: &Joint, cw: &Opening, ccw: &Opening) -> Re
         t_at(cw.theta, cw.clear / 2.0 + f),
         t_at(ccw.theta, -ccw.clear / 2.0 - f),
     );
-    run(o, theta, (a, b), span_z(), glass(true), Some((start, end)))
+    run(o, theta, (a, b), span_z(), glass(false), Some((start, end)))
 }

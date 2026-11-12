@@ -132,6 +132,22 @@ pub enum Posts {
     Both,
 }
 
+/// Where an exit opening's doors park. Its outer pier stands just past the joint's end post, through the glazing line,
+/// so a stack on that side can't park at the glass.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExitPark {
+    /// Both stacks park toward the gallery, behind the infill glass, at the glazing's inner face, as the gallery's do.
+    /// The pier side's leaves take the near stack and the gallery side's the far one, so on each track the two leaves
+    /// keep their order as they slide, and every leaf closes at the glass (Q3-B), as the accepted drawing draws them.
+    GlassLine,
+    /// Both stacks park inside the outer piers' shoes, one each side, as the doored exits' do (`Spec.park`). Their
+    /// leaves close about 6 studs inboard of the glass.
+    PierShoe,
+}
+
+/// The exit openings' parking: the one switch between [`ExitPark::GlassLine`] and the fallback.
+pub const EXIT_PARK: ExitPark = ExitPark::GlassLine;
+
 /// One doored opening in a joint's closure.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Opening {
@@ -143,9 +159,11 @@ pub struct Opening {
     pub clear: f64,
     /// Its door head (`EXIT_HEAD`).
     pub door_head: f64,
-    /// The radius its parked stacks keep inside (`Spec.park`, metres): an exit's flanking outer piers' shoes, as at
-    /// the doored exits; none (infinite) at the gallery, as at the Arrival.
+    /// The radius its parked stacks keep inside (`Spec.park`, metres): an exit's flanking outer piers' shoes under
+    /// [`ExitPark::PierShoe`], as at the doored exits; none (infinite) otherwise, as at the Arrival.
     pub park: f64,
+    /// The side both stacks park on (`Some(1)` CCW, `Some(-1)` CW), or `None` for a stack each side.
+    pub one_side: Option<i8>,
     /// The posts it adds.
     pub posts: Posts,
     /// Whether the joint's exit sign panel hangs on its axis under the head bar (`_joint_sign`).
@@ -181,12 +199,18 @@ pub fn exit_park(ctx: &Frames) -> f64 {
 pub fn joints(ctx: &Frames) -> Option<Vec<Joint>> {
     let off = joint_exit_offset();
     let exit = |deg: f64, posts: Posts| -> Option<Opening> {
+        let toward_gallery = if posts == Posts::Ccw { 1 } else { -1 };
+        let (park, one_side) = match EXIT_PARK {
+            ExitPark::GlassLine => (f64::INFINITY, Some(toward_gallery)),
+            ExitPark::PierShoe => (exit_park(ctx), None),
+        };
         Some(Opening {
             key: exit_key(exit_at(deg)?),
             theta: deg,
             clear: EXIT_CLEAR,
             door_head: EXIT_HEAD,
-            park: exit_park(ctx),
+            park,
+            one_side,
             posts,
             signed: true,
         })
@@ -199,6 +223,7 @@ pub fn joints(ctx: &Frames) -> Option<Vec<Joint>> {
             clear: EXIT_CLEAR,
             door_head: EXIT_HEAD,
             park: f64::INFINITY,
+            one_side: None,
             posts: Posts::Both,
             signed: false,
         };

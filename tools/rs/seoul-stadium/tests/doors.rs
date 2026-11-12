@@ -24,10 +24,10 @@ use seoul_stadium::doors::append::{append, strings_of};
 use seoul_stadium::doors::closure::{Out, full, glass, oak, pane, run};
 use seoul_stadium::doors::page::{Pages, strip};
 use seoul_stadium::doors::spec::{
-    EXIT_HEAD, JOINT_HEAD, Opening, Posts, SIGN_W, THRESHOLD_PROUD, exit_park, inner_apothem, joints,
+    EXIT_HEAD, JOINT_HEAD, LEAF_LAP, LEAF_T, Opening, Posts, SIGN_W, THRESHOLD_PROUD, exit_park, inner_apothem, joints,
 };
 use seoul_stadium::doors::{PAGES_DIR, build, checks, compacted, element_id, leaves};
-use seoul_stadium::names::doors::{CLOSED_PIVOT, LEAF};
+use seoul_stadium::names::doors::{CLOSED_PIVOT, LEAF, LEAVES_PER_ENTRANCE, OPENINGS_PER_JOINT};
 
 /// `TRANSOM_H` (`studio/context/seoul_stadium_entrances.py:127`): the doored exits' transom bar.
 const TRANSOM_H: f64 = 0.15;
@@ -102,6 +102,7 @@ fn exit01_frame_and_doors_are_its_committed_rows() {
         clear: EXIT_CLEAR,
         door_head: EXIT_HEAD,
         park: exit_park(&ctx),
+        one_side: None,
         posts: Posts::Both,
         signed: false,
     };
@@ -171,7 +172,12 @@ fn the_closure_appends_only_twice_the_same_and_passes_its_checks() {
     let outs = checks::outcomes(&once, section, &ctx, radius, &joints(&ctx).unwrap()).unwrap();
     let failed: Vec<_> = outs.iter().filter(|o| !o.passed).collect();
     assert!(failed.is_empty(), "{failed:?}");
-    assert_eq!(outs.len(), 9 * 2 + 4);
+    let openings = joints(&ctx).unwrap().len() * OPENINGS_PER_JOINT;
+    assert_eq!(
+        outs.len(),
+        openings * 2 + checks::SHOW_KEYS.len(),
+        "two checks per opening and the show keys"
+    );
 }
 
 /// The parts the closure wrote on a decoded page (its last `n`).
@@ -180,7 +186,7 @@ fn tail(d: &DecodedSection, n: usize) -> &[Part] {
 }
 
 #[test]
-fn the_closure_keeps_out_of_the_passage_the_joint_frame_and_its_signs() {
+fn the_closure_keeps_out_of_the_passage_and_every_stadium_part() {
     let ctx = frames();
     let pages = committed();
     let (once, rows) = closed(&pages);
@@ -203,38 +209,54 @@ fn the_closure_keeps_out_of_the_passage_the_joint_frame_and_its_signs() {
             );
         }
     }
-    let names: BTreeSet<u32> = joints(&ctx)
-        .unwrap()
-        .iter()
-        .flat_map(|j| j.openings.iter().map(|o| o.key.clone()))
-        .filter_map(|k| {
-            d.rows
-                .models
-                .iter()
-                .position(|m| m.name == k)
-                .and_then(|i| u32::try_from(i + 1).ok())
-        })
-        .collect();
-    let existing: Vec<&Part> = d.rows.parts[..d.rows.parts.len() - ours.len()]
-        .iter()
-        .filter(|p| matches!(&p.model, Ref::Local(i) if names.contains(i)))
-        .collect();
-    assert!(!existing.is_empty());
     // the Stadium overlap engine's tolerance, PENETRATION_TOL = Kit.Detail.COPLANAR_TOL
     let tol = kit::Kit::load(&root()).unwrap().number(&COPLANAR_TOL_PATH).unwrap();
-    for p in ours {
+    let boxed = |p: &Part| {
+        let cs = corners(p);
+        let lo = cs
+            .iter()
+            .fold(Vec3::new(f64::MAX, f64::MAX, f64::MAX), |a, c| a.min(*c));
+        let hi = cs
+            .iter()
+            .fold(Vec3::new(f64::MIN, f64::MIN, f64::MIN), |a, c| a.max(*c));
+        (lo, hi)
+    };
+    let near = |a: &(Vec3, Vec3), b: &(Vec3, Vec3)| {
+        a.0.x <= b.1.x + tol
+            && b.0.x <= a.1.x + tol
+            && a.0.y <= b.1.y + tol
+            && b.0.y <= a.1.y + tol
+            && a.0.z <= b.1.z + tol
+            && b.0.z <= a.1.z + tol
+    };
+    let all = &d.rows.parts;
+    let first_ours = all.len() - ours.len();
+    let boxes: Vec<(Vec3, Vec3)> = all.iter().map(boxed).collect();
+    let mut checked = 0;
+    for (i, p) in ours.iter().enumerate() {
         let a = solid_of(p).unwrap();
-        for q in &existing {
+        let mine = first_ours + i;
+        for (j, q) in all
+            .iter()
+            .enumerate()
+            .filter(|(j, _)| *j != mine && (*j < first_ours || *j > mine))
+        {
+            if !near(&boxes[mine], &boxes[j]) {
+                continue;
+            }
+            checked += 1;
             let hit = geom::sat::overlap_solids(&a, &solid_of(q).unwrap(), tol).unwrap();
             let depth = hit.map(|h| h.depth);
             assert!(
                 hit.is_none(),
-                "a closure part at {:?} enters the joint's part at {:?} by {depth:?}",
+                "a closure part at {:?} enters part {} at {:?} by {depth:?}",
                 p.centre,
+                j + 1,
                 q.centre
             );
         }
     }
+    assert!(checked > 0);
 }
 
 #[test]
@@ -244,10 +266,7 @@ fn closed_leaves_stay_inside_the_glazing() {
     let d = once.decode().unwrap();
     let root_xy = ctx.xy(0.0, 0.0);
     let limit = ctx.studs(inner_apothem());
-    let (lw, depth) = (
-        ctx.studs(EXIT_CLEAR / 4.0 + seoul_stadium::doors::spec::LEAF_LAP),
-        ctx.studs(0.08),
-    );
+    let (lw, depth) = (ctx.studs(EXIT_CLEAR / 4.0 + LEAF_LAP), ctx.studs(LEAF_T));
     let mut n = 0;
     for m in d.rows.models.iter().filter(|m| m.name == LEAF) {
         let Some((_, AttrValue::CFrame(f))) = m.attrs.iter().find(|(k, _)| k == CLOSED_PIVOT) else {
@@ -269,5 +288,8 @@ fn closed_leaves_stay_inside_the_glazing() {
         }
         n += 1;
     }
-    assert_eq!(n, 36);
+    assert_eq!(
+        n,
+        joints(&ctx).unwrap().len() * OPENINGS_PER_JOINT * LEAVES_PER_ENTRANCE
+    );
 }
