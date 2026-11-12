@@ -30,12 +30,12 @@
 #   4. git push origin <branch>:main, a fast-forward or nothing (never forced); --dry-run stops before it. If main moved
 #      during step 3, it rebases and retries (PUSH_RETRIES): at once when the new commits change only docs/ .md files,
 #      after rerunning step 3's suites (not the gate; a docs-only range has none) when they change other files but none
-#      of this branch's; a shared file stops it. Once origin's main is the pushed sha, it deletes this worktree's own cargo target (OWN_TARGET,
-#      tools/rs/README.md "mtargets"); a dry run or a failed landing keeps it;
+#      of this branch's; a shared file stops it. Once origin's main is the pushed sha, it deletes this worktree's own
+#      cargo target (OWN_TARGET, tools/rs/README.md "mtargets"); a dry run or a failed landing keeps it;
 #   5. a five-line summary: suites (and the Rust check), gate (for a docs-only range, DOCS_SUITES_LINE and
-#      DOCS_GATE_LINE), main's sha, what the director must do; after a push of
-#      a range that deletes and adds in one folder, then the disk side of the Source-size check (msizes, run here at
-#      the landed sha, its TSV in the logs dir), which prints its TSV and the compare command for the place side.
+#      DOCS_GATE_LINE), main's sha, what the director must do; after a push of a range that deletes and adds in one
+#      folder, then the disk side of the Source-size check (msizes, run here at the landed sha, its TSV in the logs
+#      dir), which prints its TSV and the compare command for the place side.
 # Logs go to a new temp dir, named in each stop line. Never run in the main checkout or a served test-place checkout.
 # A stop takes the whole tree (docs/BUILDER.md "Heavy runs" item 4): each long child (git fetch, rebase and push,
 # which_suites, run_suites, check.sh, the gate) runs through child(), as the leader of a process group of its own
@@ -61,7 +61,7 @@ RUN_LINE="tools/rs/bin/run_suites"  # builds the Rust runner from this checkout,
 NO_SUITES="no suites to run"
 FULL_REASON="run the full suite: "
 UPSTREAM=origin/main
-DOCS_ONLY="^docs/.*\\.md$"  # prose only: suites and the gate read data and code under docs/ (CSVs, tools/), never its .md
+DOCS_ONLY="^docs/.*\\.md$"  # prose only: no suite or gate input is a docs .md (suites read docs/ CSVs and tools/)
 DOCS_SUITES_LINE="suites: none (docs-only range: every file is a docs/ .md)"
 DOCS_GATE_LINE="gate: not run (docs-only range)"
 PUSH_RETRIES=3
