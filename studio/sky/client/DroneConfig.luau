@@ -240,7 +240,7 @@ DroneConfig.Attributes = table.freeze({
 	[N.Attr.DronesEnd] = "the server time it ends: a show is live while DronesStart <= now < DronesEnd",
 	[N.Attr.Cool] = "SkySync.Drones: the drones' cool white, the lift displays' LED (Kit.Display.Led)",
 	[N.Attr.Warm] = "SkySync.Drones: the moon's and the embers' warm gold (Kit.LightColorEmber)",
-	[N.Attr.Origin] = "SkySync.Drones: the world point of plan (0, 0, 0) (Kit.world)",
+	[N.Attr.Origin] = "SkySync.Drones: the world point of plan (0, 0, 0) (the building frame, Kit.Building)",
 	[N.Attr.PlanX] = "SkySync.Drones: the world step of one stud of plan x",
 	[N.Attr.PlanY] = "SkySync.Drones: the world step of one stud of plan y",
 	[N.Attr.PlanZ] = "SkySync.Drones: the world step of one stud of plan z",

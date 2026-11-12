@@ -4,8 +4,9 @@
 -- module publishes what the clients need beyond the rain's level (ReplicatedStorage.DalbitSky.RainLevel, unchanged).
 -- Values in ReplicatedStorage.DalbitSky.WeatherConfig; names in SkyNames.
 --   SkyStorm.world(Kit, Plan, CP) -- the WeatherWorld Configuration's values, which Sky publishes on SkySync before
---                                 -- it parents it: Origin (the plate's centre at the cloud deck's top, ContextPlan
---                                 -- CLOUDS.top), East and North (plan +x and +y as world unit vectors), Height (the
+--                                 -- it parents it: Origin (the plate's centre, through the building frame
+--                                 -- Kit.Building, at the cloud deck's top, ContextPlan CLOUDS.top, a site height),
+--                                 -- East and North (the plate's +x and +y as world unit vectors), Height (the
 --                                 -- deck's top to its base), StreetTop (the deck's base as a world height: below it
 --                                 -- is the street), Ground (ContextPlan GROUND_Z as a world height) and ReduceMotion
 --                                 -- (the player attribute Kit.Motion.ReduceMotion names)
@@ -29,6 +30,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local N = require(ReplicatedStorage.DalbitSky.SkyNames)
+local BuildingFrame = require(ServerStorage.DalbitBuild.BuildingFrame)
 local StormPlan = require(ReplicatedStorage.DalbitSky.StormPlan)
 local WeatherConfig = require(ReplicatedStorage.DalbitSky.WeatherConfig)
 
@@ -57,10 +59,11 @@ export type Storm = {
 function SkyStorm.world(Kit: KitApi, Plan: PlanApi, CP: ContextPlanApi): { [string]: any }
 	local C = CP.CLOUDS
 	local half = Plan.PLATE / 2
-	local zero: Vector3 = Kit.world(0, 0, 0)
-	local east: Vector3 = Kit.world(1, 0, 0) - zero
-	local north: Vector3 = Kit.world(0, 1, 0) - zero
-	local origin: Vector3 = Kit.world(half, half, C.top)
+	local frame = Kit.Building
+	local east: Vector3 = BuildingFrame.toWorldVector(frame, 1, 0, 0)
+	local north: Vector3 = BuildingFrame.toWorldVector(frame, 0, 1, 0)
+	local cx, _, cz = BuildingFrame.plateToWorld(frame, half, half, 0)
+	local origin = Vector3.new(cx, Kit.world(0, 0, C.top).Y, cz)
 	local base: Vector3 = Kit.world(0, 0, C.base)
 	local ground: Vector3 = Kit.world(0, 0, CP.GROUND_Z)
 	assert(C.top > C.base, "ContextPlan.CLOUDS: top is not above base")
