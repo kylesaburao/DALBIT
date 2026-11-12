@@ -1,0 +1,107 @@
+{
+ "note": "The heads' fields the Towers section owns (brief 64 item 34.5): each tower's below-street stair's outline, turn, wall thickness and the edge it arrives over, in plan, as today's committed Towers page holds them (BelowHeads). Below owns the rest (tools/rs/seoul-below/facts/below_heads.json); game::ground::places::below_heads joins the two.",
+ "towers": {
+  "Needle": {
+   "stair": {
+    "poly": [
+     {
+      "x": 1993.507,
+      "y": -188
+     },
+     {
+      "x": 2024.507,
+      "y": -188
+     },
+     {
+      "x": 2024.507,
+      "y": -166
+     },
+     {
+      "x": 1993.507,
+      "y": -166
+     }
+    ],
+    "yaw": 0,
+    "wallT": 2,
+    "arrival": [
+     {
+      "x": 2024.507,
+      "y": -176
+     },
+     {
+      "x": 2024.507,
+      "y": -168
+     }
+    ]
+   }
+  },
+  "Gust": {
+   "stair": {
+    "poly": [
+     {
+      "x": 1522.284,
+      "y": 72.099
+     },
+     {
+      "x": 1506.784,
+      "y": 98.946
+     },
+     {
+      "x": 1487.732,
+      "y": 87.946
+     },
+     {
+      "x": 1503.232,
+      "y": 61.099
+     }
+    ],
+    "yaw": 120,
+    "wallT": 2,
+    "arrival": [
+     {
+      "x": 1496.392,
+      "y": 92.946
+     },
+     {
+      "x": 1489.464,
+      "y": 88.946
+     }
+    ]
+   }
+  },
+  "SkyGate": {
+   "stair": {
+    "poly": [
+     {
+      "x": 1578.105,
+      "y": -478.841
+     },
+     {
+      "x": 1562.605,
+      "y": -505.687
+     },
+     {
+      "x": 1581.657,
+      "y": -516.687
+     },
+     {
+      "x": 1597.157,
+      "y": -489.841
+     }
+    ],
+    "yaw": -120,
+    "wallT": 2,
+    "arrival": [
+     {
+      "x": 1572.997,
+      "y": -511.687
+     },
+     {
+      "x": 1579.925,
+      "y": -515.687
+     }
+    ]
+   }
+  }
+ }
+}

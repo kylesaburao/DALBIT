@@ -22,6 +22,16 @@ pub mod check {
     pub const COPLANAR: &str = "towers.coplanar";
     /// No ground-level row enters a study solid.
     pub const GROUND_INTRUSION: &str = "towers.ground-intrusion";
+    /// The passage's floor is continuous from the drum seam to the hall's floor.
+    pub const JOINT_FLOOR: &str = "towers.joint-floor";
+    /// A primary-width walk from each Stadium exit through its tower door to the lift hall's mouth.
+    pub const ROUTE_EXIT_HALL: &str = "towers.route-exit-hall";
+    /// A primary-width walk from each street entrance into the hall to the lift hall's mouth.
+    pub const ROUTE_STREET_HALL: &str = "towers.route-street-hall";
+    /// Each service lift door has its two LiftDoor leaves and its LiftSeam.
+    pub const SERVICE_DOORS: &str = "towers.service-doors";
+    /// Every lift bank's lowest stop has a pit floor under its cars.
+    pub const SHAFT_FLOORS: &str = "towers.shaft-floors";
     /// The place's part cap (an existing check, run with the new count).
     pub const PLACE_PART_CAP: &str = "core.place_part_cap";
 }
@@ -60,6 +70,8 @@ pub mod game_object {
     pub const CORE_SHELL: &str = "CoreShell";
     /// The ground level's plinth band (G3, `game::ground`), for the study's plinth prisms.
     pub const PLINTH_BAND: &str = "PlinthBand";
+    /// A tower door's leaves and pulls standing open (`game::ground::joint`), for the junction seat's closed leaves.
+    pub const DOOR_LEAVES: &str = "DoorLeaves";
 }
 
 /// The user's questions on the plan (section 13b), by number.

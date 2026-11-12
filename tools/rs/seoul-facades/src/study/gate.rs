@@ -1,5 +1,5 @@
-//! Ports `buildGate` (html lines 797 to 923): SKY GATE's deep frames, its legs, lintel, six terraces and seal; it calls
-//! `buildPark` ([`super::park`]). The study's `T.meshes.push(ceilingArt())` (line 900) adds a mesh outside the sink's
+//! Ports `buildGate` (html lines 1026 to 1153): SKY GATE's deep frames, its legs, lintel, six terraces and seal; it calls
+//! `buildPark` ([`super::park`]). The study's `T.meshes.push(ceilingArt())` (line 1129) adds a mesh outside the sink's
 //! boxes, triangles and blobs and draws nothing from the sequence, so the port leaves the painting to
 //! [`super::ceiling::ceiling_art`]'s caller.
 //!
@@ -8,17 +8,17 @@
 //! tag cursor's builder and its site, the call's html line ([`at`]); setting the builder each time also takes it back
 //! from the park and the ceiling once they return.
 //!
-//! - `segs`: the outlines A and Bp and the four segments' table (lines 799 to 805).
-//! - `segment`: one segment (lines 807 to 811 and 897): its glass, its faces and its band.
-//! - `terrace`: an opening's inner face (lines 813 to 860): the mullions and the sky terraces.
-//! - `furniture`: a terrace's tables, stools, umbrellas and pergola (lines 829 to 843).
-//! - `lift_stop`: each terrace's lift stop (lines 845 to 857).
-//! - `frames`: the other faces (lines 861 to 895): the corner masses and leg ends, the frames with their tteulsal,
+//! - `segs`: the outlines A and Bp and the four segments' table (lines 1028 to 1034).
+//! - `segment`: one segment (lines 1036 to 1040 and 1126): its glass, its faces and its band.
+//! - `terrace`: an opening's inner face (lines 1042 to 1089): the mullions and the sky terraces.
+//! - `furniture`: a terrace's tables, stools, umbrellas and pergola (lines 1058 to 1072).
+//! - `lift_stop`: each terrace's lift stop (lines 1074 to 1086).
+//! - `frames`: the other faces (lines 1090 to 1124): the corner masses and leg ends, the frames with their tteulsal,
 //!   double frames, infill, hanji, blanks and loggias, the plant louvres, the band's brackets and the planter.
-//! - `lintel`: lines 901 to 922: the lintel, its glass and light lines, its band, soffit, screens and brackets, the
+//! - `lintel`: lines 1130 to 1151: the lintel, its glass and light lines, its band, soffit, screens and brackets, the
 //!   collar and the seal.
 //!
-//! The study's `T.accent = 'brass'` (line 798) is only ever set, never read by the geometry, so the port leaves it
+//! The study's `T.accent = 'brass'` (line 1027) is only ever set, never read by the geometry, so the port leaves it
 //! out.
 
 mod frames;
@@ -53,7 +53,7 @@ pub fn build_gate(t: &mut Tower, rng: &mut Lcg, data: &SiteData) -> Result<Stadi
     lintel::build(t, rng, data)
 }
 
-/// The part of `buildGate` before it calls `buildPark` (html lines 798 to 898): the four segments' glass, faces,
+/// The part of `buildGate` before it calls `buildPark` (html lines 1027 to 1127): the four segments' glass, faces,
 /// terraces and bands. Each material's first pieces in a whole build are these, in this order.
 pub fn build_gate_segments(t: &mut Tower, rng: &mut Lcg) -> Result<()> {
     let outlines = segs::Outlines::new();

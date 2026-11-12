@@ -1,4 +1,4 @@
-//! Ports `stadiumBay` (html lines 207 to 241): where a tower's collar meets the stadium. The drum face is the main face
+//! Ports `stadiumBay` (html lines 235 to 269): where a tower's collar meets the stadium. The drum face is the main face
 //! of the outline turned most toward the stadium's root; along it, the stretch the envelope takes in front of the face
 //! sets the returns at the nearest piers clear of it, and the junction bay is the whole pier bays round today's
 //! passage, joint block and the rig's portal columns. The collar's ring is the outline 25 proud with the drum face's
@@ -16,33 +16,33 @@ const FACES_TABLE: &str = "stadiumBay: the outline's main faces";
 const COLUMNS_TABLE: &str = "STADIUM.columns";
 /// The stadium's joints table (`STADIUM.joints`).
 const JOINTS_TABLE: &str = "STADIUM.joints";
-/// How far the collar stands proud, which the bay's ring follows (html line 233, `offset(poly, 25)`).
+/// How far the collar stands proud, which the bay's ring follows (html line 261, `offset(poly, 25)`).
 const PROUD: f64 = 25.0;
-/// How far the returns reach back to the shaft (html line 236, `fpt(f, ur0, -30)`).
+/// How far the returns reach back to the shaft (html line 264, `fpt(f, ur0, -30)`).
 const RETURN_BACK: f64 = -30.0;
-/// The depth searched for the envelope in front of the face: the lifted eave's reach (html line 216, `d <= 47`).
+/// The depth searched for the envelope in front of the face: the lifted eave's reach (html line 244, `d <= 47`).
 const REACH: f64 = 47.0;
-/// The first depth searched (html line 216, `d = 1`).
+/// The first depth searched (html line 244, `d = 1`).
 const REACH_FROM: f64 = 1.0;
-/// The depth step (html line 216, `d += 2`).
+/// The depth step (html line 244, `d += 2`).
 const REACH_STEP: f64 = 2.0;
-/// The step along the face (html line 216, `u += 1`).
+/// The step along the face (html line 244, `u += 1`).
 const ALONG_STEP: f64 = 1.0;
-/// The top of the heights searched: the eave's lifted top (html line 218, `146`).
+/// The top of the heights searched: the eave's lifted top (html line 246, `146`).
 const SEARCH_TOP: f64 = 146.0;
-/// A main side's bay length (html line 221, `f.L / 75`).
+/// A main side's bay length (html line 249, `f.L / 75`).
 const BAY: f64 = 75.0;
-/// The fewest bays (html line 221, `Math.max(1, ...)`).
+/// The fewest bays (html line 249, `Math.max(1, ...)`).
 const MIN_BAYS: f64 = 1.0;
-/// A pier's half width (html lines 222, 223 and 231 to 233, `+ 10`).
+/// A pier's half width (html lines 250, 251 and 259 to 261, `+ 10`).
 const PIER_HALF: f64 = 10.0;
-/// The eave return's own reach (html line 221, `RET = 16`).
+/// The eave return's own reach (html line 249, `RET = 16`).
 const RET: f64 = 16.0;
-/// The clearance round a joint block's corner (html line 226, `v - 4`).
+/// The clearance round a joint block's corner (html line 254, `v - 4`).
 const JOINT_CLEAR: f64 = 4.0;
-/// The clearance round a rig column's corner, its fixture's (html line 228, `v - 10`).
+/// The clearance round a rig column's corner, its fixture's (html line 256, `v - 10`).
 const COLUMN_CLEAR: f64 = 10.0;
-/// The bay face's tags in the ring, replacing its one main edge (html line 239).
+/// The bay face's tags in the ring, replacing its one main edge (html line 267).
 const BAY_TAGS: [EdgeTag; 5] = [
     EdgeTag::Main,
     EdgeTag::Return,

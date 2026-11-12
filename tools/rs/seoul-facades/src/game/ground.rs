@@ -7,12 +7,15 @@
 //! - [`hall`]: the lobby hall inside block 0's glass, fresh and minimal: its floor at the street (open over the
 //!   below-street heads and round the lift shafts) under the collar's slab, the core bank's `LiftLobby` and the heads'
 //!   guard and shaft walls under `Lobby.Heads`.
-//! - [`stops`]: every stop's `LiftLobby`, the house lift lobby L5 ported ([`crate::game::park::lobby`], shared): the
-//!   hall's, the sky stops' (GUST's junction, inside its warm prism lowered hollow; NEEDLE's first crown tier) and
-//!   SKY GATE's six leg terraces and its legs' park stops ([`legs`]), every lift row G5's banks read ([`LiftRow`]) and
-//!   each stop's reserved volume ([`StopVolume`]).
+//! - [`stops`]: every stop's `LiftLobby`, the house lift lobby L5 ported ([`crate::game::park::lobby`], shared), laid
+//!   locally and turned square to its tower: the hall's, the sky stops' (GUST's junction, inside its warm prism lowered
+//!   hollow; NEEDLE's first crown tier), each of these in its core shell, and SKY GATE's six leg terraces and its legs'
+//!   park stops ([`legs`]); every lift row G5's banks read ([`LiftRow`]) and each stop's reserved volume
+//!   ([`StopVolume`]).
 //! - [`check`]: the walk and guard flood and the study-solid intrusion test the tests run, and the predicates that pick
 //!   the study prisms the ground level replaces ([`check::is_plinth`], [`check::is_junction_glow`]).
+//! - [`joint`]: the junction seat's game side: the tower doors through the bay glass with their leaves standing open,
+//!   the hall's floor clear of the seat's floor.
 //! - [`places`]: the places kept from today's towers as values (the heads Below lands, the street entrance's side),
 //!   read from the committed Towers pages.
 //!
@@ -24,11 +27,13 @@ mod band;
 pub mod check;
 mod geo;
 mod hall;
+pub mod joint;
 mod legs;
 pub mod places;
 mod stops;
 
 pub use hall::WALK_CORE;
+pub use joint::WALK_EXIT;
 pub use legs::{WALK_LEG, WALK_PARK};
 
 use std::collections::BTreeMap;
@@ -55,7 +60,8 @@ use places::Places;
 pub const M_LOBBY: &str = "Lobby";
 /// The hall's floor and ceiling.
 pub const M_SHELL: &str = "Shell";
-/// The board-formed core (`M_CORE`).
+/// The street lobby's core: the house's core walls round its `LiftLobby` (`M_CORE`); its element's rows go into the
+/// `Lobby` Model (`run::floors`).
 pub const M_CORE: &str = "Core";
 /// A stop's lift hall, the model a lift row's path names (`M_LIFT`).
 pub const M_LIFT: &str = "LiftLobby";
@@ -69,6 +75,8 @@ pub const M_PLINTH: &str = "Plinth";
 pub const M_COLONNADE: &str = "Colonnade";
 /// The street entrance's cut, forecourt and benches.
 pub const M_ENTRANCE: &str = "Entrance";
+/// The tower doors' open leaves at the junction seat ([`joint`]).
+pub const M_JOINT: &str = "Joint";
 
 /// A landing's storey figure (`seoul_towers_lift.py` `storey`, the user's answer 67): its height in metres scaled so
 /// the junction's altitude is the lower floor's key. The caller gives the values from their homes: `M_PER_STUD` and
@@ -96,7 +104,7 @@ impl StoreyRule {
 /// A study piece the ground level changes, or needs changed by its owner, and a conflict it leaves.
 #[derive(Clone, Debug, PartialEq)]
 pub enum StudyChange {
-    /// The plinth's prisms (`collar`, html line 455: stone, 0 to 12, the builder's collar call `site`) are lowered as
+    /// The plinth's prisms (`collar`, html line 483: stone, 0 to 12, the builder's collar call `site`) are lowered as
     /// the band outside block 0's glass: their plan area and the band's (the entrance's cut taken out).
     PlinthBand {
         /// The collar call's tag fields: the builder and the html line of its call.
@@ -141,6 +149,39 @@ pub enum StudyChange {
         row: PieceTag,
         /// How deep.
         depth: f64,
+    },
+    /// A doorway into the hall (the facts' `doors`): a tower door at the junction seat or the street entrance, its
+    /// middle on the hall's glass line, its clear width, frame and head, and the glass line's inner face across it.
+    Doorway {
+        /// `stadium` (a tower door behind a Stadium entrance) or `street`.
+        kind: &'static str,
+        /// Its middle on the glass line, in plan.
+        centre: Vec2,
+        /// Its clear width.
+        clear: f64,
+        /// Its frame's width (none at the street entrance).
+        frame: f64,
+        /// Its head.
+        head: f64,
+        /// The glass line's inner face across it, in plan.
+        glass: [Vec2; 2],
+    },
+    /// The hall and the junction seat as the facts give them: the hall floor's outline (block 0's) and its floor and
+    /// ceiling, the ground lift core's outline, the column casings, piers and jambs standing in or bounding the hall
+    /// and the passage (plan outlines with their foot and top).
+    HallFacts {
+        /// The hall floor's outline.
+        outline: Vec<Vec2>,
+        /// Its floor.
+        floor: f64,
+        /// Its ceiling.
+        ceiling: f64,
+        /// The ground lift core's outline.
+        core: Vec<Vec2>,
+        /// The columns' casings and the piers.
+        columns: Vec<(Vec<Vec2>, [f64; 2])>,
+        /// The passage's jambs.
+        jambs: Vec<(Vec<Vec2>, [f64; 2])>,
     },
     /// A study prism the lowering makes hollow, its side faces only, so a stop stands inside it
     /// ([`check::is_junction_glow`]): the prism and why.
@@ -209,6 +250,31 @@ pub struct Ground {
     pub ways: Vec<Vec<Vec2>>,
     /// Each stop's reserved volume: what must keep out of it (the lit rooms behind its glass).
     pub stops: Vec<StopVolume>,
+    /// The passage floor's samples the checks stand on a floor (`joint`: from the drum seam to the hall's floor).
+    pub passage: Vec<Vec2>,
+    /// The tower doors' leaves (`joint`).
+    pub leaves: Vec<DoorLeaf>,
+}
+
+/// A tower door's leaf for the stadium doors runtime (`names::doors`): its rows in its element (the leaf, then its
+/// pull), its entrance's name, the side it shuts on (-1 or 1), its track, and its open and closed poses (a row's centre
+/// and angles: x, y, z, yaw, pitch, roll).
+#[derive(Clone, Debug, PartialEq)]
+pub struct DoorLeaf {
+    /// Its element.
+    pub element: ElementId,
+    /// Its rows there.
+    pub rows: Vec<usize>,
+    /// Its entrance.
+    pub entrance: String,
+    /// The side it shuts on.
+    pub side: i8,
+    /// Its track.
+    pub track: u8,
+    /// Its open pose, as built.
+    pub open: [f64; 6],
+    /// Its closed pose.
+    pub closed: [f64; 6],
 }
 
 /// What every part of the ground level reads.
@@ -340,6 +406,7 @@ pub fn layout(t: &Tower, bay: &StadiumBay, place: &Placement, inputs: &Inputs<'_
     let door = geo::plan2(ctx.place, crate::study::poly::fpt(&f, entrance.uc, 0.0));
     let core = stops::core_place(&ctx, door)?;
     hall::build(&ctx, &mut acc, &entrance, core, inputs.places)?;
+    joint::build(&ctx, &mut acc)?;
     stops::build(&ctx, &mut acc, core, inputs.storey)?;
     legs::build(&ctx, &mut acc, inputs.storey)?;
     let band: Vec<ElementId> = acc
@@ -352,6 +419,11 @@ pub fn layout(t: &Tower, bay: &StadiumBay, place: &Placement, inputs: &Inputs<'_
     let hits = check::intrusions(&acc.g.out, t, place, &band, &acc.g.doors, inputs.lobby.set)?;
     acc.g.changes.extend(hits);
     Ok(acc.g)
+}
+
+/// The element holding the hall's heads (`Lobby.Heads`): Below's stair guard, the service shaft's walls and its door.
+pub fn heads_element(tower: TowerKey) -> ElementId {
+    ElementId::new(tower, ElementKind::Lobby, hall::B_HALL, hall::F_HEADS, 0)
 }
 
 /// The ground level's rows and lights ([`layout`]'s).

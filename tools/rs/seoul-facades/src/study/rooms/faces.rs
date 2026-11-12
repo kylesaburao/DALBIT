@@ -1,20 +1,20 @@
 //! The lit rooms on one glass face: where the study's lit-room texture shows its lit rectangles on a glass side face, as
 //! the face's texture coordinates and the texture's sampling place them (the plan's section 6 item 1). Line numbers are
-//! to the spec at main eeda0bd9d (sha256 `9f20ee01...`), whose `litCells` (line 1064) and `litTexture` (1077) split
+//! to the spec at main b6a96f5a4 (sha256 `35bffbaa...`), whose `litCells` (line 1294) and `litTexture` (1307) split
 //! the drawing that [`super::lit_textures`] ports from the painting this module maps. Its oracle is
 //! `tests/fixtures/rooms_faces.json`, from `oracle/rooms_ref.js`.
 //!
-//! - **The face's texture coordinates** (`prism`, lines 284 to 296): at `s` studs along the bottom edge from its first
+//! - **The face's texture coordinates** (`prism`, lines 312 to 324): at `s` studs along the bottom edge from its first
 //!   point and height `y`, `u = uo + (run + s) * us` and `v = y * UVV + vo`, with `UVV` one cell per floor
 //!   ([`F`](crate::study::poly::F)). `us` is the face's room width, so a cell is `1 / (N * us)` studs wide.
-//! - **The texture** (`litTexture`, lines 1077 to 1092): a canvas of [`N`] x [`N`] cells of [`PX`] pixels, each lit cell
+//! - **The texture** (`litTexture`, lines 1307 to 1322): a canvas of [`N`] x [`N`] cells of [`PX`] pixels, each lit cell
 //!   painted at `x = c * px + 1`, `y = r * px + 1 + blind`, `px - 1` wide and `px - 2 - blind` high, on black.
-//! - **The sampling** (lines 1089 and 1520): the texture repeats every whole unit of u and v (`RepeatWrapping`), and with
+//! - **The sampling** (lines 1319 and 1820): the texture repeats every whole unit of u and v (`RepeatWrapping`), and with
 //!   `flipY` canvas pixel `(x, y)` is texture `(x / W, 1 - y / W)`, `W` the canvas side: row 0 is the top, so a cell's
 //!   blind hangs from the top of its lit area and rows run downward as `y` rises.
 //!
 //! [`GlassFace`] is one vertical glass side face, which every glass prism draws (each passes `pb` and `pt` the same).
-//! `collarGlass` (line 420) draws its junction bay as three such faces, each with the bay face's `uo`, `us` and `vo` and
+//! `collarGlass` (line 448) draws its junction bay as three such faces, each with the bay face's `uo`, `us` and `vo` and
 //! the run at its own first point.
 
 use super::{N, RoomGrid};
@@ -23,17 +23,17 @@ use crate::study::jsmath::js_hypot;
 use crate::study::prism::uvv;
 use crate::{FacadeError, Result};
 
-/// A cell's side in canvas pixels (html line 1078, `px = 8`).
+/// A cell's side in canvas pixels (html line 1308, `px = 8`).
 const PX: f64 = 8.0;
-/// A lit area's inset from its cell's left edge and from its top (or its blind's foot), in pixels (html line 1090,
+/// A lit area's inset from its cell's left edge and from its top (or its blind's foot), in pixels (html line 1320,
 /// `c * px + 1`, `r * px + 1 + blind`).
 const LIT_INSET: f64 = 1.0;
-/// The pixels a lit area is short of its cell's width (html line 1090, `px - 1`).
+/// The pixels a lit area is short of its cell's width (html line 1320, `px - 1`).
 const LIT_W_SHORT: f64 = 1.0;
-/// The pixels a lit area is short of its cell's height, before its blind (html line 1090, `px - 2 - blind`).
+/// The pixels a lit area is short of its cell's height, before its blind (html line 1320, `px - 2 - blind`).
 const LIT_H_SHORT: f64 = 2.0;
 
-/// The canvas side in pixels (html line 1078, `cv.width = cv.height = N * px`).
+/// The canvas side in pixels (html line 1308, `cv.width = cv.height = N * px`).
 fn canvas() -> f64 {
     N as f64 * PX
 }
@@ -84,7 +84,7 @@ impl GlassTex {
     }
 }
 
-/// One glass side face as `prism` draws it (html lines 289 to 296), in the study's frame: vertical, from the bottom
+/// One glass side face as `prism` draws it (html lines 317 to 324), in the study's frame: vertical, from the bottom
 /// edge `a` to `b` (plan points `[x, z]`) between heights `y0` and `y1`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GlassFace {

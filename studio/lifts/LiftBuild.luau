@@ -96,10 +96,12 @@
 -- display and held strip per door and its directory plate (Kit.Lifts.Directory's look, titled with the tower's names)
 -- when it has one: listing its own floors by their figures, or on a tower of several banks every stop of the tower,
 -- each over the names of the bank that serves it (TowerDirectory.stops). Every bank's displays, panels and LEDs size
--- their text for that bank's floors and car numbers alone (LiftGeometry.Served).
+-- their text for that bank's floors and car numbers alone (LiftGeometry.Served). A bank is built from its frame's local
+-- plan numbers (LiftFrame), each car and landing then turned into the world by its frame (LiftParts.turn) before it is
+-- parented, a car leaf's LiftSlide turned with it; Moonlight's own banks pass LiftFrame.IDENTITY, built as laid out.
 -- The pieces (faceplates, buttons, displays, held strips, call panels, a car's panel, cab, moving parts and doorways) are
 -- LiftParts', the service car and its landings ServiceBuild's; LiftBuild re-exports measure, slide, rise, light,
--- service and serviceLanding. Every part, attribute and GUI name is ReplicatedStorage.DalbitLifts.LiftNames'.
+-- facing, service and serviceLanding. Every part, attribute and GUI name is ReplicatedStorage.DalbitLifts.LiftNames'.
 -- Mirror of studio/lifts/LiftBuild.luau in the project folder (ServerScriptService.DalbitLifts.LiftBuild).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -108,6 +110,7 @@ local ServerStorage = game:GetService("ServerStorage")
 -- ReplicatedStorage.DalbitLifts, there before any server script runs)
 local N = require(ReplicatedStorage.DalbitLifts.LiftNames)
 local LiftGui = require(ReplicatedStorage.DalbitLifts.LiftGui)
+local LiftFrame = require("./LiftFrame")
 local LiftGeometry = require("./LiftGeometry")
 local LiftTowers = require("./LiftTowers")
 -- Kit's type from its static path; the runtime require waits for it by name
@@ -147,8 +150,8 @@ export type Built = {
 -- a directory board's wall: its plane face across plan x, facing out (+1 or -1), and its span y0 to y1 along it
 type Plate = { face: number, out: number, y0: number, y1: number }
 -- A tower bank for build (LiftBuild.tower): its bank's name, its cars' names and doors (car k behind door k) and
--- shafts, its live floors (lowest first), its floors and look (served), its call panel's centre along the wall (panel)
--- and its directory plate (or none)
+-- shafts, its live floors (lowest first), its floors and look (served), its call panel's centre along the wall (panel),
+-- its directory plate (or none) and its frame (the doors' and the rest's numbers are its local ones)
 export type TowerBuild = {
 	bank: string,
 	cars: { string },
@@ -158,6 +161,7 @@ export type TowerBuild = {
 	served: LiftGeometry.Served,
 	panel: number,
 	directory: LiftTowers.TowerDirectory?,
+	frame: LiftFrame.Frame,
 }
 -- a tower bank's landing: its call panel and its directory board's screen (or none)
 export type TowerLanding = { panel: CallPanel, directory: BasePart? }
@@ -171,6 +175,7 @@ LiftBuild.measure = LiftParts.measure
 LiftBuild.slide = LiftParts.slide
 LiftBuild.rise = LiftParts.rise
 LiftBuild.light = LiftParts.light
+LiftBuild.facing = LiftParts.facing
 LiftBuild.service = ServiceBuild.service
 LiftBuild.serviceLanding = ServiceBuild.serviceLanding
 local UI, FACE = LiftParts.UI, LiftParts.FACE
@@ -339,7 +344,8 @@ end
 
 -- Car name behind door (a Lifts.doors entry, or a tower bank's) in shaft s (Lifts.shaft), its floor at z, into folder,
 -- with a panel button per floor in floors (its bank's live floor keys, lowest first) of served (its bank's floors and
--- look: the doors' and the cab's heights, its home). Returns its record: { name, model, cab, hum, chime,
+-- look: the doors' and the cab's heights, its home), laid out in bankFrame's local plan numbers and turned into the world
+-- by it before it is parented. Returns its record: { name, model, cab, hum, chime,
 -- buttons = { floors = { [key] = button }, open, close } (each button { ring, marks }, as button() returns),
 -- doorways = { { leaves, zone, zoneSize } } } (its one doorway, at every floor: doorway()'s, and the leaves that
 -- collide while shut).
@@ -350,7 +356,8 @@ function LiftBuild.car(
 	s: Shaft,
 	z: number,
 	floors: { string },
-	served: LiftGeometry.Served
+	served: LiftGeometry.Served,
+	bankFrame: LiftFrame.Frame
 ): CarRecord
 	local m, flush = Kit.chunk(name)
 	-- Persistent: every client always has every car, so the cab a rider stands in is there wherever the server moves it,
@@ -468,7 +475,8 @@ function LiftBuild.car(
 		end
 	end
 	for _, p in sliding do
-		tagLeaf(p.part, m.Name, cab, LiftBuild.slide(p.part, mid, axis, p.span[2] - p.span[1]))
+		local slide = LiftBuild.slide(p.part, mid, axis, p.span[2] - p.span[1])
+		tagLeaf(p.part, m.Name, cab, LiftParts.turnVector(bankFrame, slide))
 	end
 	-- the doorway, from the door line to the lobby face, door high: where someone holds the doors
 	local way = doorway(cab, rect(s.frontIn, door.a0, door.face, door.a1), z, served.doorH, leaves)
@@ -482,6 +490,7 @@ function LiftBuild.car(
 		doorways = { way },
 		slots = {},
 	}
+	LiftParts.turn(m, bankFrame)
 	flush(folder)
 	return record
 end
@@ -559,7 +568,8 @@ function LiftBuild.landing(folder: Instance, floor: string, doors: { Door }, flo
 end
 
 -- A tower bank's landing on floor (one of t.floors) into folder: its call panel at t.panel along the wall, each door's
--- display and held strip, and its directory board on its plate (when it has one), titled with the tower's names
+-- display and held strip, and its directory board on its plate (when it has one), titled with the tower's names; laid
+-- out in t's local plan numbers and turned into the world by t.frame before it is parented
 function LiftBuild.towerLanding(folder: Instance, floor: string, t: TowerBuild): TowerLanding
 	local m, flush = Kit.chunk(N.Prefix.Landing .. floor)
 	local z = t.served.floors[floor].z
@@ -577,6 +587,7 @@ function LiftBuild.towerLanding(folder: Instance, floor: string, t: TowerBuild):
 		local lines = if stops ~= nil then stopLines(stops) else floorLines(t.floors, t.served)
 		board = directory(m, floor, z, plate, lines, LiftGui.names(dir.ko, dir.en))
 	end
+	LiftParts.turn(m, t.frame)
 	flush(folder)
 	return { panel = panel, directory = board }
 end
@@ -587,7 +598,7 @@ function LiftBuild.tower(folder: Instance, t: TowerBuild): TowerBuilt
 	local out: TowerBuilt = { cars = {}, landings = {} }
 	local z = t.served.floors[t.served.home].z
 	for k, door in t.doors do
-		out.cars[k] = LiftBuild.car(folder, t.cars[k], door, t.shafts[k], z, t.floors, t.served)
+		out.cars[k] = LiftBuild.car(folder, t.cars[k], door, t.shafts[k], z, t.floors, t.served, t.frame)
 	end
 	for _, floor in t.floors do
 		out.landings[floor] = LiftBuild.towerLanding(folder, floor, t)
@@ -624,7 +635,7 @@ function LiftBuild.build(
 	local out: Built = { folder = folder, cars = {}, landings = {} }
 	local z = L.Floors[L.MAIN].z
 	for i, door in doors do
-		out.cars[i] = LiftBuild.car(folder, L.CarName .. i, door, shafts[i], z, floors, MOONLIGHT)
+		out.cars[i] = LiftBuild.car(folder, L.CarName .. i, door, shafts[i], z, floors, MOONLIGHT, LiftFrame.IDENTITY)
 	end
 	for _, floor in floors do
 		out.landings[floor] = LiftBuild.landing(folder, floor, doors, floors)

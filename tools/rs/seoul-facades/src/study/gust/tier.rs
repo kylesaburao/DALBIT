@@ -1,4 +1,4 @@
-//! One GUST tier (html lines 540 to 585): its oak eave and light line, then each face: a chamfer's stone masses round
+//! One GUST tier (html lines 767 to 812): its oak eave and light line, then each face: a chamfer's stone masses round
 //! a lit bitsal slot, or a main face's piers and brackets, its core panel or loggia, an occasional bay beside the core
 //! and the bronze blades leaning one way, the next tier the other.
 
@@ -12,27 +12,27 @@ use crate::study::poly::{D2R, Edge, EdgeTag, Poly};
 use crate::study::ring::Profile;
 use crate::study::rng::Lcg;
 
-/// The eave's height over the tier's top (html line 541, `eh = 10`).
+/// The eave's height over the tier's top (html line 768, `eh = 10`).
 const EAVE_H: f64 = 10.0;
-/// The blades' lean, in degrees (html line 542, `22 * D2R`, twice).
+/// The blades' lean, in degrees (html line 769, `22 * D2R`, twice).
 const BLADE_LEAN_DEG: f64 = 22.0;
-/// The blades' yaw, in degrees, signed as the lean (html line 583, `sgn * 35 * D2R`).
+/// The blades' yaw, in degrees, signed as the lean (html line 810, `sgn * 35 * D2R`).
 const BLADE_YAW_DEG: f64 = 35.0;
-/// The signs: the lean's on odd tiers (block plus tier) and the far range's side (html lines 541 and 574).
+/// The signs: the lean's on odd tiers (block plus tier) and the far range's side (html lines 768 and 801).
 const POS: f64 = 1.0;
-/// The lean's sign on even tiers and the near range's side (html lines 541 and 574).
+/// The lean's sign on even tiers and the near range's side (html lines 768 and 801).
 const NEG: f64 = -1.0;
-/// A half-width's two sides (html lines 551, `sw * 2`, and 561, `zh * 2`).
+/// A half-width's two sides (html lines 778, `sw * 2`, and 788, `zh * 2`).
 const SIDES: f64 = 2.0;
 
-/// The tier eave's projection, corner lift and extra projection at a corner (html lines 543 and 544, `14`, `10` and
+/// The tier eave's projection, corner lift and extra projection at a corner (html lines 770 and 771, `14`, `10` and
 /// `8`): the light line follows the eave.
 const EAVE_P: f64 = 14.0;
 const EAVE_LIFT: f64 = 10.0;
 const EAVE_EXTRA: f64 = 8.0;
-/// The eave's reach inside the face past the recess (html line 543, `rec + 1`).
+/// The eave's reach inside the face past the recess (html line 770, `rec + 1`).
 const EAVE_INN: f64 = 1.0;
-/// The light line under the eave (html line 544): its depth inside and outside its edge, its height, its rise as a
+/// The light line under the eave (html line 771): its depth inside and outside its edge, its height, its rise as a
 /// share of the eave's height and its drop below that.
 const LINE_IN: f64 = 2.0;
 const LINE_OUT: f64 = 0.5;
@@ -40,42 +40,42 @@ const LINE_H: f64 = 2.2;
 const LINE_RISE: f64 = 0.45;
 const LINE_DROP: f64 = 2.4;
 
-/// A chamfer's lit slot, a share of the chamfer each side of its middle (html line 547, `sw = f.L * 0.2`).
+/// A chamfer's lit slot, a share of the chamfer each side of its middle (html line 774, `sw = f.L * 0.2`).
 const SLOT_SHARE: f64 = 0.2;
-/// The light lines' inset from a chamfer's ends and their depth (html lines 550 and 562).
+/// The light lines' inset from a chamfer's ends and their depth (html lines 777 and 789).
 const VLINE_INSET: f64 = 3.0;
 const VLINE_D: f64 = 0.7;
-/// A chamfer's hanji: its chance, its offset from the recess and its thickness (html line 551).
+/// A chamfer's hanji: its chance, its offset from the recess and its thickness (html line 778).
 const SLOT_HANJI_P: f64 = 0.7;
 const SLOT_HANJI_BACK: f64 = 0.8;
 const SLOT_HANJI_T: f64 = 0.5;
 /// A chamfer's bitsal: its margin from the masses, its margin from the tier's ends, its depth, bar width and bar
-/// thickness (html line 552).
+/// thickness (html line 779).
 const SLOT_MARGIN: f64 = 1.0;
 const SLOT_PAD: f64 = 2.0;
 const SLOT_D: f64 = -3.0;
 const SLOT_BW: f64 = 1.5;
 const SLOT_BT: f64 = 3.0;
 
-/// A main face this long is wide: a wider core, and loggias on the loggia blocks (html lines 555 and 560).
+/// A main face this long is wide: a wider core, and loggias on the loggia blocks (html lines 782 and 787).
 const WIDE_FACE: f64 = 300.0;
-/// The core's half-width on a wide face and on a narrow one (html line 555).
+/// The core's half-width on a wide face and on a narrow one (html line 782).
 const CORE_HALF_WIDE: f64 = 28.0;
 const CORE_HALF: f64 = 15.0;
-/// The gap between the core (or a bay) and the blades' range (html lines 556 and 577).
+/// The gap between the core (or a bay) and the blades' range (html lines 783 and 804).
 const RANGE_GAP: f64 = 3.0;
-/// The end piers: their width, which also starts the blades' ranges, and their centre (html lines 556 to 559).
+/// The end piers: their width, which also starts the blades' ranges, and their centre (html lines 783 to 786).
 const PIER_W: f64 = 14.0;
 const PIER_U: f64 = 7.0;
-/// The piers' brackets' scale (html line 559).
+/// The piers' brackets' scale (html line 786).
 const PIER_BRACKET_SCALE: f64 = 0.75;
-/// The core panel's width past the core (html line 561, `zh * 2 + 6`).
+/// The core panel's width past the core (html line 788, `zh * 2 + 6`).
 const CORE_PANEL_EXTRA: f64 = 6.0;
-/// The core loggia's jambs: their offset past the core and width (html lines 564 and 565).
+/// The core loggia's jambs: their offset past the core and width (html lines 791 and 792).
 const JAMB_OFF: f64 = 1.5;
 const JAMB_W: f64 = 5.0;
 /// A bay beside the core: the least range that may hold one, its chance, its width (least and spread), its chance of
-/// being stone rather than a loggia, and its loggia's jamb offset and width (html lines 570 to 574).
+/// being stone rather than a loggia, and its loggia's jamb offset and width (html lines 797 to 801).
 const BAY_MIN_RANGE: f64 = 130.0;
 const BAY_P: f64 = 0.38;
 const BAY_W_MIN: f64 = 30.0;
@@ -83,35 +83,35 @@ const BAY_W_SPAN: f64 = 18.0;
 const BAY_STONE_P: f64 = 0.5;
 const BAY_JAMB_OFF: f64 = 1.5;
 const BAY_JAMB_W: f64 = 3.0;
-/// The blades' spacings, a factor of the block's, one drawn per range (html line 581).
+/// The blades' spacings, a factor of the block's, one drawn per range (html line 808).
 const SPACING: [f64; 4] = [0.72, 1.0, 1.0, 1.5];
 /// The blades' margin from their range's ends past the lean's reach, and their depth short of the recess (html lines
-/// 582 and 583).
+/// 809 and 810).
 const BLADE_MARGIN: f64 = 2.0;
 const BLADE_DEPTH_LESS: f64 = 3.0;
 
 /// The tier's sites: the html line of each drawing call.
-const SITE_EAVE: u32 = 543;
-const SITE_EAVE_LINE: u32 = 544;
-const SITE_SLOT_MASS_A: u32 = 548;
-const SITE_SLOT_MASS_B: u32 = 549;
-const SITE_SLOT_LINES: u32 = 550;
-const SITE_SLOT_HANJI: u32 = 551;
-const SITE_SLOT_BITSAL: u32 = 552;
-const SITE_PIER_A: u32 = 557;
-const SITE_PIER_B: u32 = 558;
-const SITE_PIER_BRACKETS: u32 = 559;
-const SITE_CORE_PANEL: u32 = 561;
-const SITE_CORE_LINE: u32 = 562;
-const SITE_CORE_JAMB_A: u32 = 564;
-const SITE_CORE_JAMB_B: u32 = 565;
-const SITE_CORE_LOGGIA: u32 = 566;
-const SITE_BAY_STONE: u32 = 572;
-const SITE_BAY_JAMB: u32 = 574;
-const SITE_BAY_LOGGIA: u32 = 575;
-const SITE_BLADES: u32 = 583;
+const SITE_EAVE: u32 = 770;
+const SITE_EAVE_LINE: u32 = 771;
+const SITE_SLOT_MASS_A: u32 = 775;
+const SITE_SLOT_MASS_B: u32 = 776;
+const SITE_SLOT_LINES: u32 = 777;
+const SITE_SLOT_HANJI: u32 = 778;
+const SITE_SLOT_BITSAL: u32 = 779;
+const SITE_PIER_A: u32 = 784;
+const SITE_PIER_B: u32 = 785;
+const SITE_PIER_BRACKETS: u32 = 786;
+const SITE_CORE_PANEL: u32 = 788;
+const SITE_CORE_LINE: u32 = 789;
+const SITE_CORE_JAMB_A: u32 = 791;
+const SITE_CORE_JAMB_B: u32 = 792;
+const SITE_CORE_LOGGIA: u32 = 793;
+const SITE_BAY_STONE: u32 = 799;
+const SITE_BAY_JAMB: u32 = 801;
+const SITE_BAY_LOGGIA: u32 = 802;
+const SITE_BLADES: u32 = 810;
 
-/// One tier's levels and blade lean (html lines 541 and 542).
+/// One tier's levels and blade lean (html lines 768 and 769).
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Tier {
     /// The tier's foot (`ta`).
@@ -133,7 +133,7 @@ pub(super) struct Tier {
 }
 
 impl Tier {
-    /// Tier `ti` of block `k`, from `tr`, its `[foot, top]` (html lines 541 and 542).
+    /// Tier `ti` of block `k`, from `tr`, its `[foot, top]` (html lines 768 and 769).
     pub(super) fn new(tr: [f64; 2], k: usize, ti: usize) -> Self {
         let [ta, tb] = tr;
         let hb = tb - EAVE_H - ta;
@@ -152,7 +152,7 @@ impl Tier {
     }
 }
 
-/// The tier's eave rings round `poly`, then each of its faces `fs` (html lines 543 to 585).
+/// The tier's eave rings round `poly`, then each of its faces `fs` (html lines 770 to 812).
 pub(super) fn build(t: &mut Tower, rng: &mut Lcg, b: &Block, poly: &Poly, fs: &[Edge], tier: &Tier) -> Result<()> {
     let eave = eave_prof(EAVE_P, EAVE_H, EAVE_LIFT, EAVE_EXTRA, b.rec + EAVE_INN);
     at(t, SITE_EAVE);
@@ -180,12 +180,12 @@ pub(super) fn build(t: &mut Tower, rng: &mut Lcg, b: &Block, poly: &Poly, fs: &[
 }
 
 /// `fbox(T, mat, f, u, yc, -rec / 2, w, hb, rec)`: a panel `w` wide the face's height under the eave, filling the
-/// recess (html lines 548 to 574).
+/// recess (html lines 775 to 801).
 fn panel(t: &mut Tower, mat: Mat, f: &Edge, u: f64, w: f64, tier: &Tier, rec: f64) -> Result<()> {
     face_box(t, mat, f, [u, tier.yc, -rec / HALVE], [w, tier.hb, rec])
 }
 
-/// A chamfer: two stone masses round a lit bitsal slot, light lines at its ends (html lines 547 to 552).
+/// A chamfer: two stone masses round a lit bitsal slot, light lines at its ends (html lines 774 to 779).
 fn chamfer(t: &mut Tower, rng: &mut Lcg, b: &Block, f: &Edge, tier: &Tier) -> Result<()> {
     let rec = b.rec;
     let sw = f.l * SLOT_SHARE;
@@ -209,7 +209,7 @@ fn chamfer(t: &mut Tower, rng: &mut Lcg, b: &Block, f: &Edge, tier: &Tier) -> Re
     Ok(())
 }
 
-/// A main face: end piers with brackets, the core panel or loggia, then the bays and blades (html lines 555 to 584).
+/// A main face: end piers with brackets, the core panel or loggia, then the bays and blades (html lines 782 to 811).
 fn main_face(t: &mut Tower, rng: &mut Lcg, b: &Block, f: &Edge, tier: &Tier) -> Result<()> {
     let rec = b.rec;
     let zh = if f.l > WIDE_FACE { CORE_HALF_WIDE } else { CORE_HALF };
@@ -254,7 +254,7 @@ fn main_face(t: &mut Tower, rng: &mut Lcg, b: &Block, f: &Edge, tier: &Tier) -> 
 }
 
 /// The blades' two ranges beside the core, each perhaps shortened by a blank or loggia bay at its core end (html
-/// lines 568 to 579).
+/// lines 795 to 806).
 fn bays(
     t: &mut Tower,
     rng: &mut Lcg,

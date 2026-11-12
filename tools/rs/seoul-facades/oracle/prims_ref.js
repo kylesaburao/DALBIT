@@ -1,10 +1,10 @@
 // The primitives', shared pieces' and site's oracle (brief 64 package F2): runs the study's own sink, primitives, shared
 // pieces and site functions on fixed inputs and writes tests/fixtures/prims_ref.json, which tests/prims_ref.rs reads.
-// The study's code is read verbatim from the spec, sha256-checked, at its own lines 74-521: F, D2R, seed and rnd (74-77),
-// the plan helpers and clipHP (79-142), the site data and functions (144-242: SITES 150, STADIUM 155, roofIn 174, roofS
-// 181, envTop 186, envHits 191, siteEnv 196, stadiumBay 207), the sink and primitives (243-339: Tower 245, push 248, boxW
-// 253, blob 256, tree 257, fbox 259, quad 268, prism 285, ring 307) and the shared pieces (341-521: eaveProf 342 to
-// plantTerrace 511). Matrix4 is a copy of oracle/harness.js's exact three.js r128 stand-in (harness.js runs when
+// The study's code is read verbatim from the spec, sha256-checked, at its own lines 74-748: F, D2R, seed and rnd (74-77),
+// the plan helpers and clipHP (79-142), the site data and functions (144-270: SITES 150, STADIUM 155, roofIn 202, roofS
+// 209, envTop 214, envHits 219, siteEnv 224, stadiumBay 235), the sink and primitives (271-367: Tower 273, push 276, boxW
+// 281, blob 284, tree 285, fbox 287, quad 296, prism 313, ring 335) and the shared pieces (369-748: eaveProf 370 to
+// plantTerrace 738, collarSeat 539 among them). Matrix4 is a copy of oracle/harness.js's exact three.js r128 stand-in (harness.js runs when
 // required, so it can't be imported).
 // Each piece is recorded in draw order with the outermost helper on the stack, by this version's helper line ranges
 // (HELPERS). Each case starts a new Tower; the cases share one random sequence from the study's start seed, and each
@@ -16,7 +16,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), crypto = require('crypto');
 // The line ranges below are this version's; another html is refused.
-const SPEC_SHA256 = '9f20ee01b690bd9960dbb43ab03876ed846f279a8a53bf15f8f33836a5a491c4';
+const SPEC_SHA256 = '35bffbaaa430f6580fa08fabdd7c3257cc20a5436f7187bdb788e01a2f121fa4';
 const HTML = 'facade-3d.html';
 const [SRC, OUT] = process.argv.slice(2);
 if (!SRC || !OUT) { console.error('usage: node prims_ref.js <facade-3d.html> <out-dir>'); process.exit(2); }
@@ -26,10 +26,10 @@ if (sha256 !== SPEC_SHA256) { console.error('prims_ref: ' + SRC + ' has sha256 '
 const L = TEXT.toString('utf8').split('\n');
 const line = (a, b) => L.slice(a - 1, b).join('\n');
 // The shared helpers' line ranges in this version (a piece's outermost helper names it).
-const HELPERS = [[342, 344, 'eaveProf'], [345, 347, 'lipProf'], [348, 350, 'railProf'], [351, 355, 'band'], [356, 361, 'bracket'],
-  [362, 362, 'hbar'], [363, 363, 'vbar'], [364, 364, 'vline'], [365, 368, 'frameBars'], [369, 379, 'diagBars'], [380, 385, 'gridBars'],
-  [386, 394, 'ajaCell'], [395, 397, 'louvres'], [398, 407, 'loggia'], [408, 410, 'glassSlices'], [420, 440, 'collarGlass'],
-  [444, 473, 'collar'], [474, 505, 'collarStop'], [506, 510, 'seal'], [511, 521, 'plantTerrace'], [257, 257, 'tree']];
+const HELPERS = [[370, 372, 'eaveProf'], [373, 375, 'lipProf'], [376, 378, 'railProf'], [379, 383, 'band'], [384, 389, 'bracket'],
+  [390, 390, 'hbar'], [391, 391, 'vbar'], [392, 392, 'vline'], [393, 396, 'frameBars'], [397, 407, 'diagBars'], [408, 413, 'gridBars'],
+  [414, 422, 'ajaCell'], [423, 425, 'louvres'], [426, 435, 'loggia'], [436, 438, 'glassSlices'], [448, 468, 'collarGlass'],
+  [472, 501, 'collar'], [502, 533, 'collarStop'], [539, 732, 'collarSeat'], [733, 737, 'seal'], [738, 748, 'plantTerrace'], [285, 285, 'tree']];
 
 // ---- three.js r128 Matrix4, as oracle/harness.js has it ----
 class Matrix4 {
@@ -57,7 +57,7 @@ class Matrix4 {
 // ---- the study's code, padded so stack line numbers are the html's ----
 const sb = { Math, console, THREE: { Matrix4 } };
 vm.createContext(sb);
-vm.runInContext('\n'.repeat(73) + line(74, 521), sb, { filename: HTML });
+vm.runInContext('\n'.repeat(73) + line(74, 748), sb, { filename: HTML });
 
 // The outermost helper on the stack, among the study's frames.
 function helperNow() {

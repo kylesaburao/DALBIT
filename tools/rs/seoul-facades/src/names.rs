@@ -10,8 +10,10 @@
 //!   `TowerKey`.
 //! - [`check`], [`keep_out`], [`game_object`], [`question`]: the Towers check ids and keep-out classes (the plan's
 //!   section 9), the game objects that replace study pieces (section 6) and the user's questions (section 13b).
+//! - [`doors`]: the stadium door leaves' Model, tag and attributes (`SeoulNames.StadiumDoors`).
 
 mod checks;
+pub mod doors;
 mod element;
 mod mat;
 mod source;

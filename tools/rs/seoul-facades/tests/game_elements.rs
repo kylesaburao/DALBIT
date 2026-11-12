@@ -96,73 +96,73 @@ mod piece {
     use super::*;
 
     pub fn pier() -> PieceTag {
-        tag(Builder::Gust, Helper::Inline, 557, 0)
+        tag(Builder::Gust, Helper::Inline, 784, 0)
     }
     pub fn lattice() -> PieceTag {
-        tag(Builder::Gust, Helper::DiagBars, 552, 0)
+        tag(Builder::Gust, Helper::DiagBars, 779, 0)
     }
     pub fn hanji() -> PieceTag {
-        tag(Builder::Gust, Helper::Inline, 551, 0)
+        tag(Builder::Gust, Helper::Inline, 778, 0)
     }
     pub fn collar_pier() -> PieceTag {
-        tag(Builder::Gust, Helper::Collar, 633, 0)
+        tag(Builder::Gust, Helper::Collar, 860, 0)
     }
     pub fn collar_glass() -> PieceTag {
-        tag(Builder::Gust, Helper::Collar, 633, 1)
+        tag(Builder::Gust, Helper::Collar, 860, 1)
     }
     pub fn junction_bar() -> PieceTag {
-        tag(Builder::Gust, Helper::Inline, 627, 0)
+        tag(Builder::Gust, Helper::Inline, 854, 0)
     }
     pub fn seal() -> PieceTag {
-        tag(Builder::Gust, Helper::Seal, 635, 0)
+        tag(Builder::Gust, Helper::Seal, 862, 0)
     }
     pub fn seal_grid() -> PieceTag {
-        tag(Builder::Gust, Helper::Seal, 635, 1)
+        tag(Builder::Gust, Helper::Seal, 862, 1)
     }
     pub fn glass_a0() -> PieceTag {
-        tag(Builder::Gust, Helper::GlassSlices, 539, 0)
+        tag(Builder::Gust, Helper::GlassSlices, 766, 0)
     }
     pub fn glass_a1() -> PieceTag {
-        tag(Builder::Gust, Helper::GlassSlices, 539, 1)
+        tag(Builder::Gust, Helper::GlassSlices, 766, 1)
     }
     pub fn glass_b0() -> PieceTag {
-        tag(Builder::Gust, Helper::GlassSlices, 539, 2)
+        tag(Builder::Gust, Helper::GlassSlices, 766, 2)
     }
     pub fn soffit() -> PieceTag {
-        tag(Builder::Gust, Helper::Inline, 599, 0)
+        tag(Builder::Gust, Helper::Inline, 826, 0)
     }
     pub fn eave() -> PieceTag {
-        tag(Builder::Gust, Helper::Band, 598, 0)
+        tag(Builder::Gust, Helper::Band, 825, 0)
     }
     pub fn lip() -> PieceTag {
-        tag(Builder::Gust, Helper::LipProf, 544, 0)
+        tag(Builder::Gust, Helper::LipProf, 771, 0)
     }
     pub fn flank() -> PieceTag {
-        tag(Builder::Needle, Helper::Inline, 750, 0)
+        tag(Builder::Needle, Helper::Inline, 978, 0)
     }
     pub fn fin() -> PieceTag {
-        tag(Builder::Needle, Helper::Inline, 735, 0)
+        tag(Builder::Needle, Helper::Inline, 963, 0)
     }
     pub fn tree() -> PieceTag {
-        tag(Builder::Needle, Helper::Tree, 762, 0)
+        tag(Builder::Needle, Helper::Tree, 990, 0)
     }
     pub fn terrace_tree() -> PieceTag {
-        tag(Builder::Gust, Helper::PlantTerrace, 606, 0)
+        tag(Builder::Gust, Helper::PlantTerrace, 833, 0)
     }
     pub fn deck() -> PieceTag {
-        tag(Builder::Gate, Helper::Inline, 819, 0)
+        tag(Builder::Gate, Helper::Inline, 1048, 0)
     }
     pub fn forecourt() -> PieceTag {
-        tag(Builder::Park, Helper::Inline, 941, 0)
+        tag(Builder::Park, Helper::Inline, 1171, 0)
     }
     pub fn guard() -> PieceTag {
-        tag(Builder::Park, Helper::Inline, 1009, 0)
+        tag(Builder::Park, Helper::Inline, 1239, 0)
     }
     pub fn pavilion() -> PieceTag {
-        tag(Builder::Park, Helper::Inline, 977, 0)
+        tag(Builder::Park, Helper::Inline, 1207, 0)
     }
     pub fn planting() -> PieceTag {
-        tag(Builder::Park, Helper::Inline, 994, 0)
+        tag(Builder::Park, Helper::Inline, 1224, 0)
     }
 }
 

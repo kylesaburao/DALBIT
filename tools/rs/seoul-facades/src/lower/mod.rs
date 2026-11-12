@@ -14,7 +14,8 @@
 //! - [`prism`]: a solid prism its outline cut and extruded, a glass prism one panel per face, a loose quad a panel;
 //! - blobs are replaced ([`GameObject`]): a `tree()` blob by a tree, a park blob by the Sky Garden's plant, a canopy
 //!   by an umbrella; a seal's white grid bars by the seal's strokes ([`seal::stands_in`]), and SKY GATE park's core
-//!   block by the core shell with its lift lobby (`game::park`'s `ParkOut::replaced`), so they ship as no rows.
+//!   block by the core shell with its lift lobby (`game::park`'s `ParkOut::replaced`), and the junction seat's closed
+//!   door leaves and pulls by the same standing open (`game::ground::joint`, [`stands_open`]), so they ship as no rows.
 //!
 //! The pieces' frame becomes plan space by [`Placement`] (the plan's section 7); the parts' frames are the rows'
 //! (`geom::frame`). [`finish`] gives each material's finish on its tower (the plan's section 12), [`section`] cuts a
@@ -113,6 +114,35 @@ pub fn lower_sampled(
     chamfer_sample: Option<f64>,
     doors: &[opening::Door],
 ) -> Result<Lowered> {
+    lower_against(
+        t,
+        prims,
+        place,
+        finish,
+        element_of,
+        core,
+        coplanar,
+        chamfer_sample,
+        doors,
+        &[],
+    )
+}
+
+/// [`lower_sampled`], its parts set back against the rows `fixed` (the drum-side interface band's, placed first), which
+/// never move: a lowered part sharing a plane with one of them steps back ([`set_back::set_back_against`]).
+#[allow(clippy::too_many_arguments)]
+pub fn lower_against(
+    t: &Tower,
+    prims: &[Prim],
+    place: &Placement,
+    finish: &dyn Fn(Mat) -> FinishKey,
+    element_of: &dyn Fn(&PieceTag) -> ElementId,
+    core: &[PieceTag],
+    coplanar: Coplanar,
+    chamfer_sample: Option<f64>,
+    doors: &[opening::Door],
+    fixed: &[&PartRow],
+) -> Result<Lowered> {
     let mut placed: Vec<Placed> = Vec::new();
     let mut report = MapReport::new(place.tower);
     let rows_out = MapOutcome::Rows;
@@ -123,6 +153,11 @@ pub fn lower_sampled(
     for b in &grid {
         let outcome = MapOutcome::Replaced(GameObject::Seal);
         report.add(Family::SealGrid, outcome, 1, 0, Gap::default(), b.tag);
+    }
+    let (leaves, study): (Vec<_>, Vec<_>) = study.into_iter().partition(|b| stands_open(b.mat, &b.tag));
+    for b in &leaves {
+        let outcome = MapOutcome::Replaced(GameObject::DoorLeaves);
+        report.add(Family::DoorLeaf, outcome, 1, 0, Gap::default(), b.tag);
     }
     let (shell, study): (Vec<_>, Vec<_>) = study.into_iter().partition(|b| core.contains(&b.tag));
     if let Some(tag) = core.iter().find(|tag| !shell.iter().any(|b| b.tag == **tag)) {
@@ -199,7 +234,7 @@ pub fn lower_sampled(
             Prim::RingSegment {
                 mat, corners, lifted, ..
             } => ring::segment(*mat, corners, *lifted, tag, place)?,
-            Prim::Quad { mat, p, .. } => prism::quad(*mat, p, place),
+            Prim::Quad { mat, p, .. } => prism::quad(*mat, p, place, &openings, tag)?,
         };
         if lowering.family == Family::ZeroArea {
             report.zero_area.push(tag);
@@ -222,7 +257,7 @@ pub fn lower_sampled(
         }
     }
 
-    set_back::set_back(&mut placed, coplanar)?;
+    set_back::set_back_against(&mut placed, fixed, coplanar)?;
     let mut rows: BTreeMap<ElementId, Vec<PartRow>> = BTreeMap::new();
     for p in &placed {
         let row = PartRow::of(&p.solid, &p.finish, p.tag)?;
@@ -230,6 +265,12 @@ pub fn lower_sampled(
     }
     report.check_totals(t, prims.len(), prim_tris)?;
     Ok(Lowered { rows, report })
+}
+
+/// Whether a study box is one of the junction seat's door leaves or pulls, which the game stands open
+/// (`game::ground::joint`): the seat's glass and rail boxes.
+pub fn stands_open(mat: Mat, tag: &PieceTag) -> bool {
+    tag.helper == Helper::CollarSeat && matches!(mat, Mat::GlassBox | Mat::Rail)
 }
 
 /// What became of one study piece.
@@ -260,6 +301,8 @@ named_enum! {
         CoreShell => game_object::CORE_SHELL,
         /// The ground level's plinth band, for the study's plinth prisms.
         PlinthBand => game_object::PLINTH_BAND,
+        /// A tower door's leaves and pulls standing open, for the junction seat's closed leaves and pulls.
+        DoorLeaves => game_object::DOOR_LEAVES,
     }
 }
 

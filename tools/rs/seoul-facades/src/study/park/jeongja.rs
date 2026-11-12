@@ -1,4 +1,4 @@
-//! The jeongja tea pavilion (html lines 968 to 981): the stone plinth, the oak floor, posts and centre block, then the
+//! The jeongja tea pavilion (html lines 1198 to 1211): the stone plinth, the oak floor, posts and centre block, then the
 //! octagonal roof over the posts' tops: its oak ceiling, the giwa eave ring with its light line, the tapered giwa
 //! pyramid and the finial.
 
@@ -13,17 +13,17 @@ use crate::study::prism::PrismOpt;
 use crate::study::ring::Profile;
 use crate::study::rng::Lcg;
 
-/// A post's half width (html line 972, `p[0] - 0.55`).
+/// A post's half width (html line 1202, `p[0] - 0.55`).
 const POST_HALF: f64 = 0.55;
-/// The centre block's half width and height (html line 973).
+/// The centre block's half width and height (html line 1203).
 const BLOCK_HALF: f64 = 1.6;
 const BLOCK_H: f64 = 1.1;
 
-/// The roof's plan: a chamfered square of this side, chamfered by this share, unturned (html line 974).
+/// The roof's plan: a chamfered square of this side, chamfered by this share, unturned (html line 1204).
 const ROOF_SIDE: f64 = 13.5;
 const ROOF_CHAMFER: f64 = 0.14;
 const ROOF_TURN: f64 = 0.0;
-/// The roof outline's tags, set by the study after it moves the square (html line 975).
+/// The roof outline's tags, set by the study after it moves the square (html line 1205).
 const ROOF_TAGS: [EdgeTag; 8] = [
     EdgeTag::Main,
     EdgeTag::Chamfer,
@@ -34,36 +34,36 @@ const ROOF_TAGS: [EdgeTag; 8] = [
     EdgeTag::Main,
     EdgeTag::Chamfer,
 ];
-/// The oak ceiling's inset inside the outline (html line 976, `offset(ro, -1.2)`).
+/// The oak ceiling's inset inside the outline (html line 1206, `offset(ro, -1.2)`).
 const CEILING_INSET: f64 = -1.2;
-/// The apex's share of the outline about the centre (html line 976, `* 0.06`).
+/// The apex's share of the outline about the centre (html line 1206, `* 0.06`).
 const APEX_SHARE: f64 = 0.06;
-/// The oak ceiling's thickness below the roof's base (html line 977, `ry - 1`).
+/// The oak ceiling's thickness below the roof's base (html line 1207, `ry - 1`).
 const CEILING_T: f64 = 1.0;
 
-/// The eave's profile (html line 978, `eaveProf(2.6, 0.9, 1.5, 1.2, 1)`): its reach, thickness, corner lift, the extra
-/// reach at full lift and its reach in; the light line's profile (line 979) reads the same reach, thickness, lift and
+/// The eave's profile (html line 1208, `eaveProf(2.6, 0.9, 1.5, 1.2, 1)`): its reach, thickness, corner lift, the extra
+/// reach at full lift and its reach in; the light line's profile (line 1209) reads the same reach, thickness, lift and
 /// extra.
 const EAVE_REACH: f64 = 2.6;
 const EAVE_T: f64 = 0.9;
 const EAVE_LIFT: f64 = 1.5;
 const EAVE_EXTRA: f64 = 1.2;
 const EAVE_IN: f64 = 1.0;
-/// The corner lift's length along each main edge (html lines 978 and 979).
+/// The corner lift's length along each main edge (html lines 1208 and 1209).
 const LIFT_LEN: f64 = 5.0;
-/// The light line's section (html line 979): its depth back from the eave's face, its projection past it and its
+/// The light line's section (html line 1209): its depth back from the eave's face, its projection past it and its
 /// thickness.
 const LINE_BACK: f64 = 0.5;
 const LINE_PROUD: f64 = 0.15;
 const LINE_T: f64 = 0.3;
-/// The pyramid's foot and top above the roof's base (html line 980).
+/// The pyramid's foot and top above the roof's base (html line 1210).
 const PYRAMID_FOOT: f64 = 0.9;
 const PYRAMID_TOP: f64 = 5.2;
-/// The finial's height above the roof's base, and its size (html line 981).
+/// The finial's height above the roof's base, and its size (html line 1211).
 const FINIAL_Y: f64 = 5.8;
 const FINIAL: [f64; 3] = [0.8, 1.6, 0.8];
 
-/// The jeongja (html lines 969 to 981).
+/// The jeongja (html lines 1199 to 1211).
 pub(super) fn jeongja(t: &mut Tower, rng: &mut Lcg, g: &Park) -> Result<()> {
     let pv = &g.pav;
     let (pc, pz) = (pv.centre, pv.heights);

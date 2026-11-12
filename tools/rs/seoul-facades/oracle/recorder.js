@@ -1,18 +1,18 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 // The spec these line ranges are to: harness.js and geom.js refuse any other html.
-const SPEC_SHA256 = '9f20ee01b690bd9960dbb43ab03876ed846f279a8a53bf15f8f33836a5a491c4';
+const SPEC_SHA256 = '35bffbaaa430f6580fa08fabdd7c3257cc20a5436f7187bdb788e01a2f121fa4';
 // html line ranges (facade-3d.html at SPEC_SHA256): the geometry block harness.js runs (from the script's
 // IIFE to the end of buildGeneric), then the lit-room textures' definitions (LITGRID, litCells, litTexture) and calls (LIT)
-const GEOMETRY = [69, 1048], LIT_DEFS = [1063, 1093], LIT_CALLS = [1094, 1098];
-// the shared helpers, by their functions' lines (the outermost one a piece is drawn through tags it); gX, gZ, gbox and gblob (931-936) are in neither table, so a park piece's
+const GEOMETRY = [69, 1278], LIT_DEFS = [1293, 1323], LIT_CALLS = [1324, 1328];
+// the shared helpers, by their functions' lines (the outermost one a piece is drawn through tags it); gX, gZ, gbox and gblob (1161-1166) are in neither table, so a park piece's
 // site is its buildPark line
-const HELPERS = [[134, 142, 'clipHP'], [196, 205, 'siteEnv'], [207, 241, 'stadiumBay'], [342, 344, 'eaveProf'], [345, 347, 'lipProf'],
-  [348, 350, 'railProf'], [351, 355, 'band'], [356, 361, 'bracket'], [362, 362, 'hbar'], [363, 363, 'vbar'], [364, 364, 'vline'],
-  [365, 368, 'frameBars'], [369, 379, 'diagBars'], [380, 385, 'gridBars'], [386, 394, 'ajaCell'], [395, 397, 'louvres'], [398, 407, 'loggia'],
-  [408, 410, 'glassSlices'], [420, 440, 'collarGlass'], [444, 473, 'collar'], [474, 505, 'collarStop'], [506, 510, 'seal'],
-  [511, 520, 'plantTerrace'], [257, 257, 'tree']];
-const BUILDERS = [[523, 638, 'gust'], [639, 796, 'needle'], [797, 924, 'gate'], [937, 1012, 'park'], [1013, 1038, 'ceiling'], [1039, 1047, 'generic']];
+const HELPERS = [[134, 142, 'clipHP'], [224, 233, 'siteEnv'], [235, 269, 'stadiumBay'], [370, 372, 'eaveProf'], [373, 375, 'lipProf'],
+  [376, 378, 'railProf'], [379, 383, 'band'], [384, 389, 'bracket'], [390, 390, 'hbar'], [391, 391, 'vbar'], [392, 392, 'vline'],
+  [393, 396, 'frameBars'], [397, 407, 'diagBars'], [408, 413, 'gridBars'], [414, 422, 'ajaCell'], [423, 425, 'louvres'], [426, 435, 'loggia'],
+  [436, 438, 'glassSlices'], [448, 468, 'collarGlass'], [472, 501, 'collar'], [502, 533, 'collarStop'], [539, 732, 'collarSeat'], [733, 737, 'seal'],
+  [738, 747, 'plantTerrace'], [285, 285, 'tree']];
+const BUILDERS = [[750, 866, 'gust'], [867, 1025, 'needle'], [1026, 1154, 'gate'], [1167, 1242, 'park'], [1243, 1268, 'ceiling'], [1269, 1277, 'generic']];
 // the scalar fields of a tower's collar bay (stadiumBay's result, which collar keeps as T.collarBay)
 const BAY_FIELDS = ['i', 'n', 'j0', 'ja', 'jb', 'j1', 'h0', 'h1', 'ur0', 'ur1', 'r0', 'r1'];
 const inR = (ln, R) => R.find(r => ln >= r[0] && ln <= r[1]);
@@ -100,7 +100,7 @@ const R = module.exports = {
     const per = f => Object.fromEntries(Object.entries(R.towers).map(([k, T]) => [k, f(T)]));
     const bay = T => T.collarBay ? Object.fromEntries(BAY_FIELDS.map(k => [k, T.collarBay[k]])) : null;
     fs.writeFileSync(path.join(dir, 'groups.json'), JSON.stringify({ specSha256: R.specSha256, seedStart: R.seedStart, seedAfterLit: R.seedAfterLit, seedAt: R.seedAt, seedEnd: R.seedEnd,
-      counts: per(T => T.count), collarBay: per(bay), finFoot: per(T => T.finFoot || null), rows }, null, 1));
+      counts: per(T => T.count), collarBay: per(bay), collarSeat: per(T => T.collarSeat || null), finFoot: per(T => T.finFoot || null), rows }, null, 1));
     // the spec's data blocks the geometry reads besides PARK and CEIL, as the study's own objects (extract_spec_data copies them)
     fs.writeFileSync(path.join(dir, 'spec-data.json'), JSON.stringify(Object.assign({ specSha256: R.specSha256 }, R.specData)) + '\n');
     const f6 = v => typeof v === 'number' ? +v.toFixed(6) : v;

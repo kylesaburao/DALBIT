@@ -1,4 +1,4 @@
-//! The deck's furniture, the planting and the guards (html lines 982 to 1010): the telescopes, benches, bollards and
+//! The deck's furniture, the planting and the guards (html lines 1212 to 1240): the telescopes, benches, bollards and
 //! uplights; the pines, maples, bamboo, azaleas and rocks; and the low glass guards along both open edges.
 
 use super::data::Park;
@@ -7,59 +7,59 @@ use crate::Result;
 use crate::names::Mat;
 use crate::study::Tower;
 
-/// A telescope post's half width and height above the deck (html line 984).
+/// A telescope post's half width and height above the deck (html line 1214).
 const SCOPE_POST_HALF: f64 = 0.3;
 const SCOPE_POST_H: f64 = 3.6;
-/// A telescope head's reach back and forward along plan x, its half width and its top above the deck (html line 985).
+/// A telescope head's reach back and forward along plan x, its half width and its top above the deck (html line 1215).
 const SCOPE_BACK: f64 = 2.0;
 const SCOPE_FORWARD: f64 = 1.6;
 const SCOPE_HALF: f64 = 0.45;
 const SCOPE_TOP: f64 = 4.5;
-/// A bench's seat, from and to above its base (html line 987).
+/// A bench's seat, from and to above its base (html line 1217).
 const SEAT_Z: [f64; 2] = [1.2, 1.6];
-/// The bench's legs' inset along plan x and y (html line 987).
+/// The bench's legs' inset along plan x and y (html line 1217).
 const LEG_INSET: [f64; 2] = [0.4, 0.6];
-/// A bollard's half width and height, and its light's half width and top (html line 988).
+/// A bollard's half width and height, and its light's half width and top (html line 1218).
 const BOLLARD_HALF: f64 = 0.25;
 const BOLLARD_H: f64 = 2.4;
 const BOLLARD_LIGHT_HALF: f64 = 0.4;
 const BOLLARD_LIGHT_TOP: f64 = 3.0;
-/// An uplight's half width and height (html line 989).
+/// An uplight's half width and height (html line 1219).
 const UPLIGHT_HALF: f64 = 0.5;
 const UPLIGHT_H: f64 = 0.5;
 
-/// A pine pad's height radius (html line 994).
+/// A pine pad's height radius (html line 1224).
 const PAD_RY: f64 = 1.3;
-/// A maple clump's spread and height, each times its radius (html line 998).
+/// A maple clump's spread and height, each times its radius (html line 1228).
 const LEAF_SPREAD: f64 = 1.5;
 const LEAF_TALL: f64 = 0.9;
-/// A culm's least half width (html line 1001).
+/// A culm's least half width (html line 1231).
 const CULM_MIN_HALF: f64 = 0.3;
-/// A culm crown's height up the culm, spread and height, each times its radius (html line 1003).
+/// A culm crown's height up the culm, spread and height, each times its radius (html line 1233).
 const CROWN_UP: f64 = 0.86;
 const CROWN_SPREAD: f64 = 0.7;
 const CROWN_TALL: f64 = 1.4;
-/// Every third azalea flowers, from the first (html line 1005, `k % 3 === 0`).
+/// Every third azalea flowers, from the first (html line 1235, `k % 3 === 0`).
 const AZALEA_EVERY: usize = 3;
-/// An azalea's centre and height, each times its height (html line 1005).
+/// An azalea's centre and height, each times its height (html line 1235).
 const AZALEA_MID: f64 = 0.6;
 const AZALEA_TALL: f64 = 0.7;
-/// A rock's centre up its height, and its size's share (html line 1006).
+/// A rock's centre up its height, and its size's share (html line 1236).
 const ROCK_MID: f64 = 0.4;
 const ROCK_SHARE: f64 = 0.6;
 
-/// The guards' z either side of the axis (html line 1008).
+/// The guards' z either side of the axis (html line 1238).
 const GUARD_Z: f64 = 108.2;
-/// The guard's glass, its rail and its kerb: material, y above the ledge, w, h and d, on the axis (html line 1009).
+/// The guard's glass, its rail and its kerb: material, y above the ledge, w, h and d, on the axis (html line 1239).
 const GUARD: [(Mat, [f64; 4]); 3] = [
     (Mat::Bglass, [2.2, 323.0, 4.0, 0.4]),
     (Mat::SigRail, [4.3, 323.0, 0.4, 0.7]),
     (Mat::Dark, [0.4, 323.0, 0.8, 0.9]),
 ];
-/// The guards' x, on the axis (html line 1009).
+/// The guards' x, on the axis (html line 1239).
 const GUARD_X: f64 = 0.0;
 
-/// The observation deck's telescopes, the benches and the lights (html lines 982 to 989).
+/// The observation deck's telescopes, the benches and the lights (html lines 1212 to 1219).
 pub(super) fn furniture(t: &mut Tower, g: &Park) -> Result<()> {
     let deck = g.deck[4];
     for s in &g.scopes {
@@ -162,7 +162,7 @@ pub(super) fn furniture(t: &mut Tower, g: &Park) -> Result<()> {
     Ok(())
 }
 
-/// The pines, maples, bamboo, azaleas and rocks (html lines 990 to 1006).
+/// The pines, maples, bamboo, azaleas and rocks (html lines 1220 to 1236).
 pub(super) fn planting(t: &mut Tower, g: &Park) -> Result<()> {
     for p in &g.pines {
         let (a, b, r) = (p.foot, p.head, p.half);
@@ -260,7 +260,7 @@ pub(super) fn planting(t: &mut Tower, g: &Park) -> Result<()> {
     Ok(())
 }
 
-/// The low glass guards along both open edges (html lines 1007 to 1010).
+/// The low glass guards along both open edges (html lines 1237 to 1240).
 pub(super) fn guards(t: &mut Tower) -> Result<()> {
     for sd in SIDES {
         for (mat, [y, w, h, d]) in GUARD {

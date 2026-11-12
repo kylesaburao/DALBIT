@@ -1,4 +1,4 @@
-//! Ports the study's bars on a face (html lines 356 to 394): `bracket` (a gongpo-like stepped cluster under an eave),
+//! Ports the study's bars on a face (html lines 384 to 422): `bracket` (a gongpo-like stepped cluster under an eave),
 //! `hbar`, `vbar` and `vline`, `frameBars`, and the lattices `diagBars` (bitsal), `gridBars` (tteulsal) and `ajaCell`
 //! (ajasal). `u` runs along the face's edge, `y` up and `d` out.
 
@@ -13,37 +13,37 @@ use crate::study::poly::Edge;
 
 /// The halving divisor (a bar's middle, `(a + b) / 2`).
 const HALF: f64 = 2.0;
-/// `bracket`'s oak steps, top down: width, height and depth (html line 357, `st`).
+/// `bracket`'s oak steps, top down: width, height and depth (html line 385, `st`).
 const BRACKET_STEPS: [[f64; 3]; 3] = [[8.0, 5.0, 10.0], [15.0, 5.0, 18.0], [22.0, 5.0, 26.0]];
-/// The top step's drop below `yTop` (html line 358, `12.5 - 5 * i`).
+/// The top step's drop below `yTop` (html line 386, `12.5 - 5 * i`).
 const BRACKET_DROP: f64 = 12.5;
-/// Each step's rise over the one before (html line 358, `5 * i`).
+/// Each step's rise over the one before (html line 386, `5 * i`).
 const BRACKET_RISE: f64 = 5.0;
-/// A step's setback from its half depth (html line 358, `st[i][2] / 2 - 2`).
+/// A step's setback from its half depth (html line 386, `st[i][2] / 2 - 2`).
 const BRACKET_SET: f64 = 2.0;
-/// `bracket`'s bronze arms: drop below `yTop`, distance out and width (html lines 359 and 360).
+/// `bracket`'s bronze arms: drop below `yTop`, distance out and width (html lines 387 and 388).
 const BRACKET_ARMS: [[f64; 3]; 2] = [[6.5, 13.0, 36.0], [11.5, 7.0, 24.0]];
-/// A bronze arm's height (html lines 359 and 360, `2.6 * s`).
+/// A bronze arm's height (html lines 387 and 388, `2.6 * s`).
 const BRACKET_ARM_H: f64 = 2.6;
-/// A bronze arm's depth (html lines 359 and 360, `4 * s`).
+/// A bronze arm's depth (html lines 387 and 388, `4 * s`).
 const BRACKET_ARM_T: f64 = 4.0;
-/// A light line's width (html line 364).
+/// A light line's width (html line 392).
 const VLINE_W: f64 = 3.0;
-/// A light line's depth (html line 364).
+/// A light line's depth (html line 392).
 const VLINE_T: f64 = 1.2;
-/// A lattice frame's bar width over the lattice's (html lines 378 and 384, `bw * 1.6`).
+/// A lattice frame's bar width over the lattice's (html lines 406 and 412, `bw * 1.6`).
 const FRAME_BW: f64 = 1.6;
-/// A lattice frame's bar depth over the lattice's (html lines 378 and 384, `bt * 1.3`).
+/// A lattice frame's bar depth over the lattice's (html lines 406 and 412, `bt * 1.3`).
 const FRAME_BT: f64 = 1.3;
-/// The shortest diagonal `diagBars` draws (html line 373, `s1 - s0 < 2`).
+/// The shortest diagonal `diagBars` draws (html line 401, `s1 - s0 < 2`).
 const DIAG_MIN: f64 = 2.0;
-/// The fewest cells `gridBars` divides a side into (html line 381, `Math.max(1, ...)`).
+/// The fewest cells `gridBars` divides a side into (html line 409, `Math.max(1, ...)`).
 const GRID_MIN: f64 = 1.0;
-/// `ajaCell`'s cross outline's inset, a share of the cell (html line 387, `w * 0.16`).
+/// `ajaCell`'s cross outline's inset, a share of the cell (html line 415, `w * 0.16`).
 const AJA_IN: f64 = 0.16;
-/// `ajaCell`'s cross outline's far side, a share of the cell (html line 387, `w * 0.84`).
+/// `ajaCell`'s cross outline's far side, a share of the cell (html line 415, `w * 0.84`).
 const AJA_OUT: f64 = 0.84;
-/// The thirds `ajaCell`'s cross arms take (html line 388, `/ 3`).
+/// The thirds `ajaCell`'s cross arms take (html line 416, `/ 3`).
 const AJA_THIRDS: f64 = 3.0;
 
 /// `bracket(T, f, u, yTop, s)`: three oak steps and two bronze arms under an eave at `y_top`, scaled `s`.

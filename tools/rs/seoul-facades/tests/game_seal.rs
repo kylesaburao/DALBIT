@@ -75,9 +75,9 @@ mod dump {
     pub const SIZE: &str = "size";
 }
 
-/// The study's seal sizes (eeda0bd9d's html lines 635 and 767: 80; line 922: 44), each name tested on both.
+/// The study's seal sizes (b6a96f5a4's html lines 862 and 995: 80; line 1151: 44), each name tested on both.
 const SIZES: [f64; 2] = [80.0, 44.0];
-/// The study's red block's depth (html line 508).
+/// The study's red block's depth (html line 735).
 const BLOCK_DEPTH: f64 = 1.4;
 
 fn glyph_fixture() -> Value {

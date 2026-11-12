@@ -1,38 +1,38 @@
-//! SKY GATE's outlines A and Bp (html line 799) and its four segments, the study's `segs` (lines 800 to 805): the
+//! SKY GATE's outlines A and Bp (html line 1028) and its four segments, the study's `segs` (lines 1029 to 1034): the
 //! lower block on A, the upper block on Bp, and Bp cut at the opening into the two legs.
 
 use crate::names::Mat;
 use crate::study::poly::{Poly, chamfer_rect, clip_x};
 
-/// Outline A's width and depth (html line 799, `chamferRect(565, 395, ...)`).
+/// Outline A's width and depth (html line 1028, `chamferRect(565, 395, ...)`).
 const A_W: f64 = 565.0;
 const A_D: f64 = 395.0;
-/// Outline Bp's width and depth (html line 799, `chamferRect(540, 375, ...)`).
+/// Outline Bp's width and depth (html line 1028, `chamferRect(540, 375, ...)`).
 const BP_W: f64 = 540.0;
 const BP_D: f64 = 375.0;
-/// Both outlines' chamfer share (html line 799).
+/// Both outlines' chamfer share (html line 1028).
 const CHAMFER_SHARE: f64 = 0.15;
-/// Both outlines' turn, in degrees (html line 799).
+/// Both outlines' turn, in degrees (html line 1028).
 const NO_ROT: f64 = 0.0;
-/// Where the opening cuts Bp into the legs: x of the west leg's inner face (html line 803, `clipX(Bp, -162.5, true)`)
-/// and of the east leg's (line 804, `clipX(Bp, 162.5, false)`).
+/// Where the opening cuts Bp into the legs: x of the west leg's inner face (html line 1032, `clipX(Bp, -162.5, true)`)
+/// and of the east leg's (line 1033, `clipX(Bp, 162.5, false)`).
 const WEST_CUT: f64 = -162.5;
 const EAST_CUT: f64 = 162.5;
 
 /// The outline a segment stands on.
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Outline {
-    /// A (html line 801).
+    /// A (html line 1030).
     A,
-    /// Bp (line 802).
+    /// Bp (line 1031).
     Bp,
-    /// Bp west of the opening (line 803).
+    /// Bp west of the opening (line 1032).
     WestLeg,
-    /// Bp east of the opening (line 804).
+    /// Bp east of the opening (line 1033).
     EastLeg,
 }
 
-/// One segment's row in the study's `segs` (html lines 801 to 804).
+/// One segment's row in the study's `segs` (html lines 1030 to 1033).
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Seg {
     /// Its outline (`poly`).
@@ -61,7 +61,7 @@ pub(super) struct Seg {
     pub ty: Option<f64>,
 }
 
-/// The study's `segs` (html lines 801 to 804), bottom up, west leg before east.
+/// The study's `segs` (html lines 1030 to 1033), bottom up, west leg before east.
 pub(super) const SEGS: [Seg; 4] = [
     Seg {
         outline: Outline::A,
@@ -121,23 +121,23 @@ pub(super) const SEGS: [Seg; 4] = [
     },
 ];
 
-/// The segment whose recess the collar takes (html line 920, `collar(T, A, 'gate', segs[0].rec)`): the lower block.
+/// The segment whose recess the collar takes (html line 1149, `collar(T, A, 'gate', segs[0].rec)`): the lower block.
 pub(super) const COLLAR_SEG: usize = 0;
-/// The segment the seal goes on (html line 921, `segs[3]`): the east leg.
+/// The segment the seal goes on (html line 1150, `segs[3]`): the east leg.
 pub(super) const SEAL_SEG: usize = 3;
 
-/// The outlines A and Bp (html line 799) and each segment's polygon (its `poly`).
+/// The outlines A and Bp (html line 1028) and each segment's polygon (its `poly`).
 pub(super) struct Outlines {
-    /// A: the lower block, and the collar's outline (line 920).
+    /// A: the lower block, and the collar's outline (line 1149).
     pub a: Poly,
-    /// Bp: the upper block and the lintel (lines 901 to 919).
+    /// Bp: the upper block and the lintel (lines 1130 to 1148).
     pub bp: Poly,
     /// Each segment's polygon, in [`SEGS`]' order.
     pub segs: [Poly; 4],
 }
 
 impl Outlines {
-    /// The outlines as the study makes them (html lines 799 to 804).
+    /// The outlines as the study makes them (html lines 1028 to 1033).
     pub fn new() -> Self {
         let a = chamfer_rect(A_W, A_D, CHAMFER_SHARE, NO_ROT);
         let bp = chamfer_rect(BP_W, BP_D, CHAMFER_SHARE, NO_ROT);
@@ -158,7 +158,7 @@ mod tests {
 
     #[test]
     fn the_seal_segment_has_a_main_face() {
-        // The seal (html line 921) takes the seal segment's first main face with the greatest z normal.
+        // The seal (html line 1150) takes the seal segment's first main face with the greatest z normal.
         let outlines = Outlines::new();
         let faces = edges(&outlines.segs[SEAL_SEG]);
         assert!(faces.iter().any(|f| f.tag == EdgeTag::Main));

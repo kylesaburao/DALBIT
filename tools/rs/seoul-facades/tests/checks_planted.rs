@@ -5,7 +5,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use checks::{Outcome, PASS_EXIT, TierTable};
@@ -122,6 +122,7 @@ fn clear_stadium_envelope_roof_part() {
         drum_top: 10.0,
         rings: Vec::new(),
         fixtures: Vec::new(),
+        joint_heads: BTreeMap::new(),
     };
     let drum = square(Vec2::new(0.0, 0.0), 30.0);
     let keep = reserve(
@@ -171,6 +172,7 @@ fn clear_stadium_envelope_rig_part() {
             position: Vec3::new(300.0, 0.0, 50.0),
             size: Vec3::new(2.0, 2.0, 2.0),
         }],
+        joint_heads: BTreeMap::new(),
     };
     let drum = square(root, 30.0);
     let column = RigEnvelope {

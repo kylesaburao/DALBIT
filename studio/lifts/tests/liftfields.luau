@@ -1,10 +1,11 @@
 -- Offline tests for the Seoul plan's lift banks: the lifts below the stadium's street (brief 42 answers 44, 59, 60 and
 -- 61: LiftFields, the plan's LiftFields records as Tower records at absolute levels, and their staff teleport chips),
 -- the three towers' banks (answers 6, 10, 19, 26, 49 and 104: LiftTowerRows, s4's lift rows as Tower records: a bank
--- per tower, its doors, cars, chips and refusals), both together through LiftTowerRows.seoul (the runtime's merge with
--- values passed in), absent data, and Kit, which reads no SeoulPlan (Kit.Lifts.Towers stays empty and ExtraTeleports
--- holds only Kit's own stops with one beside it). The rows' optional fields, the terrace and the banks per lift wall are
--- towerbanks.luau's; the fixtures are LiftFixture.luau's.
+-- per tower, its doors, cars, chips and refusals, and a turned tower's chips in the world), both together through
+-- LiftTowerRows.seoul (the runtime's merge with values passed in), absent data, and Kit, which reads no SeoulPlan
+-- (Kit.Lifts.Towers stays empty and ExtraTeleports holds only Kit's own stops with one beside it). The rows' optional
+-- fields, the terrace, the banks per lift wall and the bank's frame are towerbanks.luau's; the fixtures are
+-- LiftFixture.luau's.
 -- Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as studio/lifts/tests/hud.luau
 -- does). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/lifts/tests/liftfields.luau studio/build/Plan.luau kit
@@ -76,7 +77,7 @@ test("check: LiftTowers.check takes them all against Moonlight's names and Kit's
 	eq(#valid, #IDS, "valid towers")
 end)
 
-test("towers: figures, counters, home and doors survive", function()
+test("towers: figures, counters, home, doors and a frame survive", function()
 	local plan = seoulPlan()
 	local towers = LiftFields.towers(plan, BELOW)
 	local a, goods = towers[1], towers[4]
@@ -109,6 +110,11 @@ test("towers: figures, counters, home and doors survive", function()
 		"GoodsLift_PLANT,GoodsLift_DOCK,GoodsLift_PLAZA",
 		"the goods lift's stops, lowest first"
 	)
+	eq(goods.frame, nil, "a record with no frame stays unturned")
+	local turned = seoulPlan()
+	local frame = { turn = 29.072, pivot = { x = 1900, y = -400 } } -- the tests' own
+	turned.Below.LiftFields[4].frame = frame
+	eq(LiftFields.towers(turned, BELOW)[4].frame, frame, "a record's frame survives")
 end)
 
 test("chips: only the dock and the plant level carry a staff teleport", function()
@@ -314,7 +320,7 @@ test("rows: a tower with no SkyFloor row yet gives no bank and one problem namin
 	eq(#all, #FIX, "a problem a tower")
 end)
 
-test("rows: a wall not across plan x, a pitch not the house's or two walls apart refuse the bank", function()
+test("rows: a wall not across local plan x, a pitch not the house's or two walls apart refuse the bank", function()
 	local plan = towersPlan(true)
 	local lifts = plan.Towers.Lifts
 	lifts.Needle.Lobby.callPanel.x += 1
@@ -324,10 +330,38 @@ test("rows: a wall not across plan x, a pitch not the house's or two walls apart
 	local towers, problems = LiftTowerRows.towers(plan, ROWS_CFG)
 	eq(#towers, 0, "none")
 	eq(#problems, 3, "a problem each")
-	assert(string.find(problems[1], "plan x", 1, true) ~= nil, "Needle's: " .. problems[1])
+	assert(string.find(problems[1], "local plan x", 1, true) ~= nil, "Needle's: " .. problems[1])
 	assert(string.find(problems[2], "pitch", 1, true) ~= nil, "Gust's: " .. problems[2])
 	assert(string.find(problems[3], "walls differ", 1, true) ~= nil, "SkyGate's: " .. problems[3])
 end)
+
+test(
+	"seoul: a turned tower's chips stand at its rows' teleports turned about its pivot; the others' as their rows",
+	function()
+		-- GUST's tower turn (plan degrees, counter-clockwise) and a pivot (the tests' own)
+		local turn, pivot = 29.072, { x = 1460.116, y = 231.491 }
+		local plan = towersPlan(true)
+		for _, r in plan.Towers.Lifts.Gust do
+			r.turn, r.pivot = turn, table.clone(pivot)
+		end
+		local _, chips, problems = LiftTowerRows.seoul(plan, SEOUL_CFG)
+		eq(table.concat(problems, "; "), "", "problems")
+		local c, s = math.cos(turn * math.pi / 180), math.sin(turn * math.pi / 180)
+		for k, t in FIX do
+			local dx, dy = t.tpX - pivot.x, t.dirY - pivot.y
+			local turned = t.key == "Gust"
+			for _, chip in { chips[2 * k - 1], chips[2 * k] } do
+				if turned then
+					near(chip.x, pivot.x + c * dx - s * dy, chip.key .. "'s world x")
+					near(chip.y, pivot.y + s * dx + c * dy, chip.key .. "'s world y")
+				else
+					eq(chip.x, t.tpX, chip.key .. "'s x, its row's")
+					eq(chip.y, t.dirY, chip.key .. "'s y, its row's")
+				end
+			end
+		end
+	end
+)
 
 test("rows: a sky row with no storey or no names", function()
 	local plan = towersPlan(true)

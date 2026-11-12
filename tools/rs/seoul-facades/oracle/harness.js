@@ -82,7 +82,7 @@ Tower.prototype.tb = function (mat) { var b = _tb.call(this, mat); REC.buffer(th
 var _lit = litTexture;
 litTexture = function (base, span, tones) { REC.litBegin(base, span, tones); var t = _lit(base, span, tones); REC.litEnd(); return t; };
 ` + line(...LIT_CALLS) + `
-REC.seedAfterLit = seed; REC.litFills = __ctx.fills;
+REC.seedAfterLit = seed; REC.litFills = __ctx.fills; REC.litGrid = LITGRID;
 var order = ['generic', 'gate', 'gust', 'needle'], builds = { generic: buildGeneric, gate: buildGate, gust: buildGust, needle: buildNeedle };
 order.forEach(function (k) { var T = new Tower(); T.__name = k; REC.seedAt[k] = seed; builds[k](T); REC.towers[k] = T; REC.seedEnd[k] = seed; });
 })();`;

@@ -1,7 +1,8 @@
 --!strict
 -- A show venue's crowd on the server (VenueStage's contract: the crowd): a VenueCrowd runner on the geometry's Floor
 -- (VenueRun.crowd's spots) at the venue's crowd level (VenueSignals.level), each body built on a thread of its own
--- (VenueBuilds), walked on the navmesh (NpcWalk) and drifting over the floor's spots (VenueFloor).
+-- (VenueBuilds), walked on the navmesh (NpcWalk; through the stadium's sliding doors, held open for the pass:
+-- StadiumDoorPass) and drifting over the floor's spots (VenueFloor).
 --
 --   VenueStageCrowd.start(st, looks): the crowd runs, its stop and the dance steps' on st.stops; no crowd data or no
 --       Crowd.DriftRoom is warned and runs nothing
@@ -9,6 +10,7 @@
 local D = require("./ClubLifeDeps")
 local Parts = require("./VenueStageParts")
 local Spots = require("./ClubLifeSpots")
+local StadiumDoorPass = require("./StadiumDoorPass")
 local VenueBuilds = require("./VenueBuilds")
 local VenueCrowd = require("./VenueCrowd")
 local VenueFloor = require("./VenueFloor")
@@ -30,6 +32,8 @@ type Look = Parts.Look
 local VenueStageCrowd = {}
 
 local function crowdFloor(st: Stage, looks: { Look }, spots: { Point }, room: number): VenueFloor.Floor
+	local doors = StadiumDoorPass.new({ tick = st.tick, wait = task.wait })
+	table.insert(st.stops, doors.stop)
 	return VenueFloor.new({
 		spots = spots,
 		world = world,
@@ -43,7 +47,9 @@ local function crowdFloor(st: Stage, looks: { Look }, spots: { Point }, room: nu
 		end,
 		dance = st.dance,
 		walkTo = function(npc: Npc, feet: Vector3): boolean
-			return (NpcWalk.walkTo(npc, feet, C.SpotReach))
+			return doors.walk(npc.root, feet, function(): boolean
+				return (NpcWalk.walkTo(npc, feet, C.SpotReach))
+			end)
 		end,
 		setOnto = function(npc: Npc, feet: Vector3)
 			NpcWalk.setOnto(npc, feet)
