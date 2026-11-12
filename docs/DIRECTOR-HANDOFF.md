@@ -17,15 +17,15 @@ TestPlace 34874 g2's (437c09ff6); TestPlace3 34875 g4's (cdfaaee59).
 **Done today:** ITEM 30 LIVE (main a8927c925: joint, 54 door leaves on b3's doors runtime, turned lift lobbies, both moved
 service lifts incl. GUST's rebuilt group, Below openings accepted by the user from daylight captures; writer diffs as
 expected, gates PASS; place 398,551; tower Play in MOONLIGHT 9/9 PASS). Item 193 DJ local-first: g2's side on main
-(ee2dcba8f, cbd74b79e, 64067dcf3); g4's house readers on main (ba7b58d9a).
+(ee2dcba8f, cbd74b79e, 64067dcf3); g4's house readers (ba7b58d9a) and show-deck prediction P (8cfb4066a; proofs SAME) on main; E6 two-client Play held to after the reset.
 
 **Running (message by name or id):**
 - gust-sky Opus ac489864a5da2d422: brief 66 TURN 1 released (answer 13): rebase gust-sky-66-frame (0542957a5), recheck
   HallPulse:422, add the approved build.md/gates.md recipe text, land, send me the sha -> I run the MOONLIGHT Source-size
   check (msizes disk --out, studio-reader bucket sums, compare) -> its moonlight-writer (sibling with Build.onFrame last,
   empty trial diff, swap, gates) -> a smoke Play I clear. It holds MOONLIGHT from the writer's start.
-- g4 ac98cf172ce659048: landing g4-193predict (show-deck prediction, wired to MixEngine; DjOnAir filter; f1c2a9282+)
-  after rebase, venuestage test check, folder check and proofs; reports the main sha.
+- g4 ac98cf172ce659048: idle; E6 (TestPlace3, Studio-only seam, measures item 193) waits for my go after the reset;
+  its mb4.md entry for H, P and E6 lands at its next step.
 - b5 af2b8aa1429b8c658: Site Stage B offline (b6's facts on main). Delete its unused b5r-64-turn30.
 - Idle: b6 ab5ce2de653d4d6f3 (next-pass list in its area file), g2 ae09cc290e56c466a, b4 afb40a92f627a59af; b7's merged
   branch b7-64-detail 01ce094a7 waits for the new Opus b7 (now unblocked by item 30); fit-out designs done (area files).
