@@ -9,8 +9,15 @@
 local Kit = require("./kit_arg").load(...)
 local EdgeSlot = require("../client/EdgeSlot")
 local HudRegions = require("../client/HudRegions")
-local SettingsRules = require("../client/SettingsRules")
+local HotbarRules = require("../../services/ReplicatedStorage/DalbitFood/HotbarRules")
+local HudIconShapes = require("../client/HudIconShapes")
 local MixPanelConfig = require("../../services/ReplicatedStorage/DalbitMix/MixPanelConfig")
+local MixPanelFit = require("../../services/ReplicatedStorage/DalbitMix/MixPanelFit")
+local MixPanelLayout = require("../../services/ReplicatedStorage/DalbitMix/MixPanelLayout")
+local MixPanelNames = require("../../services/ReplicatedStorage/DalbitMix/MixPanelNames")
+local MoonLayout = require("../client/MoonLayout")
+local SettingsRules = require("../client/SettingsRules")
+local TipsyIndicatorRules = require("../client/TipsyIndicatorRules")
 local ScreenMatrix = require("./screen_matrix")
 
 type Rect = HudRegions.Rect
@@ -19,14 +26,12 @@ type Screen = HudRegions.Screen
 
 local D = Kit.Display
 local HOTBAR = Kit.Food.Tools.Hotbar
+local TIPSY = Kit.Food.Tipsy
 local MOON = Kit.MoonPanel
 local R = HudRegions.Region
 local SPACING: HudRegions.Spacing =
 	{ ScreenMargin = D.ScreenMargin, ButtonGap = D.ButtonGap, RowGap = D.RowGap, TargetSpacing = D.TargetSpacing }
-local DISCS = #string.split(D.EdgeButtons, ",")
--- the discs present while the DJ panel is open: every one but DJ LINE, which goes while the player is on the decks
-local _, DECKS_DISCS =
-	EdgeSlot.index(D.EdgeButtons, string.split(D.EdgeButtons, ",")[1], { [Kit.DjLine.EdgeName] = false })
+local DISC_NAMES = string.split(D.EdgeButtons, ",")
 local TOOLS = #HOTBAR.Keys
 
 local passed, failed = 0, 0
@@ -67,19 +72,19 @@ local N = table.freeze({
 	Tipsy = "Tipsy",
 	Hotbar = "Hotbar",
 })
--- the panels a test opens: none, the hall DJ panel, the MOON panel, a settings-sized panel
-local PANEL = table.freeze({ None = "None", Decks = "Decks", Moon = "Moon", Small = "Small" })
-local PANELS = { PANEL.None, PANEL.Decks, PANEL.Moon, PANEL.Small }
+-- the panels a test opens: none, the hall DJ panel, the MOON panel, the settings panel
+local PANEL = table.freeze({ None = "None", Decks = "Decks", Moon = "Moon", Settings = "Settings" })
+local PANELS = { PANEL.None, PANEL.Decks, PANEL.Moon, PANEL.Settings }
 -- the glue's proposed order, highest first: the emergency pill (item 178.5: it stays above every open panel), the open
--- panel, Roblox's touch controls (an open panel that needs their room hides them, as the DJ LINE panel does on a phone,
--- item 165.4), the rail, the RUN disc, the top stack, the band (lower than the top stack, so the stack leaves the band
--- its row at the top), the corner, the hotbar (lower than the pill, so the pill leaves it its row at the bottom), the
--- left cards
+-- panel, the rail (item 183.2: it outranks the touch controls), Roblox's touch controls (an open panel or the rail that
+-- needs their room hides them and the glue disables them, item 180.4), the RUN disc, the top stack, the band (lower than
+-- the top stack, so the stack leaves the band its row at the top), the corner, the hotbar (lower than the pill, so the
+-- pill leaves it its row at the bottom), the left cards
 local P = table.freeze({
 	Pill = 100,
 	Panel = 95,
+	Rail = 92,
 	Roblox = 90,
-	Rail = 70,
 	Run = 65,
 	Top = 60,
 	Band = 58,
@@ -124,32 +129,137 @@ local function thumbBox(screen: Screen): Rect
 	return { x = safe.left, y = screen.h - safe.bottom - h, w = w, h = h }
 end
 
--- the rail's box: EdgeSlot's grid of the discs present with `panel` open (DJ LINE goes with the DJ panel), on this
--- screen's GUI height (on touch, over the jump button)
-local function railSize(screen: Screen, panel: string): (number, number)
-	local s = screen.scale
-	local guiH = screen.h - screen.safe.top
-	local jumpTop = if screen.touch then jumpBox(screen).y - screen.safe.top else nil
-	local discs = if panel == PANEL.Decks then DECKS_DISCS else DISCS
-	local grid = EdgeSlot.grid(discs, guiH, s, D, jumpTop)
-	local held = math.min(grid.rows, discs)
-	local w = EdgeSlot.extent(discs, guiH, s, D, jumpTop) - D.ScreenMargin * s
-	return w, held * (D.ButtonSize + grid.gap) * s - grid.gap * s
+-- the discs present with `panel` open, every one that can be at once (Kit.Display.EdgePresence): on the decks DJ LINE
+-- goes (it shows only off them); off them the DECKS disc goes (it shows only while the player owns a deck)
+local function presentWith(panel: string): { [string]: boolean }
+	return if panel == PANEL.Decks then { [Kit.DjLine.EdgeName] = false } else { [D.EdgeDecks] = false }
 end
 
--- the open panel's size: the DJ panel at its Tabs board width (never under scale 1), the MOON panel as wide as the room
--- beside the rail allows up to PanelWidthMax and the area's height, a settings-sized panel two row actions wide
-local function panelSize(kind: string, screen: Screen, area: Rect): (number, number)
-	local s = screen.scale
-	if kind == PANEL.Decks then
-		local p = math.max(1, s)
-		return math.min(MixPanelConfig.Tabs.Width * p, area.w), math.min(MixPanelConfig.Tabs.Height * p, area.h)
-	elseif kind == PANEL.Moon then
-		local railW = railSize(screen, kind)
-		local room = area.w - railW - D.ButtonGap * s
-		return math.min(MOON.PanelWidthMax * s, if room > 0 then room else area.w), area.h
+-- the rail's GUI: inside the safe insets, under the topbar; on touch the jump button's top in its px
+local function railGui(screen: Screen): (number, number, number?)
+	local safe = screen.safe
+	local guiW, guiH = screen.w - safe.left - safe.right, screen.h - safe.top - safe.bottom
+	return guiW, guiH, if screen.touch then jumpBox(screen).y - safe.top else nil
+end
+
+-- the rail's width from the GUI's right edge, as MixPanel's client gives MixPanelFit (EdgeSlot.extent)
+local function railExtent(screen: Screen, panel: string): number
+	local _, guiH, jumpTop = railGui(screen)
+	local _, count = EdgeSlot.index(D.EdgeButtons, DISC_NAMES[1], presentWith(panel))
+	return EdgeSlot.extent(count, guiH, screen.scale, D, jumpTop)
+end
+
+-- the rail's box, screen px: the union of every present disc's place by EdgeSlot.place (its owner, which stands it over
+-- the jump button on touch)
+local function railBox(screen: Screen, panel: string): Rect
+	local guiW, guiH, jumpTop = railGui(screen)
+	local left, top = screen.safe.left, screen.safe.top
+	local shown = presentWith(panel)
+	local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
+	for _, name in DISC_NAMES do
+		local slot = if shown[name] == false
+			then nil
+			else EdgeSlot.place(D.EdgeButtons, name, shown, guiH, screen.scale, D, jumpTop)
+		if slot ~= nil then
+			local x, y = left + guiW - slot.inset - slot.size, top + guiH / 2 - slot.rise - slot.size / 2
+			x0, y0, x1, y1 = math.min(x0, x), math.min(y0, y), math.max(x1, x + slot.size), math.max(y1, y + slot.size)
+		end
 	end
-	return math.min(2 * D.RowActionWidth * s, area.w), area.h / 2
+	return { x = x0, y = y0, w = x1 - x0, h = y1 - y0 }
+end
+
+-- the DJ panel's box from its own layout (MixPanelLayout.compute, DECK A), given the rail, the safe insets, the topbar
+-- and the HUD scale as MixPanel's client gives them
+local function decksBox(screen: Screen): Rect
+	local safe, s = screen.safe, screen.scale
+	local result = MixPanelLayout.compute({
+		viewport = { w = screen.w, h = screen.h },
+		kind = if screen.touch then MixPanelNames.InputKind.Touch else MixPanelNames.InputKind.Mouse,
+		display = D,
+		open = true,
+		tab = MixPanelNames.Tab.DeckA,
+		moreOpen = false,
+		rail = safe.right + railExtent(screen, PANEL.Decks),
+		safe = { left = safe.left, right = safe.right, bottom = safe.bottom },
+		topbar = safe.top,
+		hud = s,
+	})
+	local box = result.panel
+	return { x = box.x, y = box.y, w = box.w, h = box.h }
+end
+
+-- the DJ panel's matrix (item 183.3): the screens its smallest box fits at PanelMinScale 1, MixPanelConfig.Tabs.MinWidth
+-- across between ScreenMargins and Tabs.MinHeight tall under the topbar and over MixPanelFit.bottom
+local function decksFit(screen: Screen): boolean
+	local safe, tabs = screen.safe, MixPanelConfig.Tabs
+	local across = screen.w - safe.left - safe.right - 2 * D.ScreenMargin
+	local down = screen.h - math.max(safe.top, tabs.Top) - MixPanelFit.bottom(D, safe)
+	return across >= tabs.MinWidth and down >= tabs.MinHeight
+end
+
+-- the MOON panel's box from its own layout (MoonLayout, as MoonPanel places it): wide, its room at its origin; compact,
+-- beside the disc column
+local function moonBox(screen: Screen): Rect
+	local safe, V = screen.safe, MOON
+	local insets: MoonLayout.Insets = { top = safe.top, left = safe.left, right = safe.right, bottom = safe.bottom }
+	if MoonLayout.mode(screen.w, screen.h, V, V) == MoonLayout.Mode.Wide then
+		local p, s = MoonLayout.panelScale(screen.w, screen.h, V, V)
+		local x, y = MoonLayout.wideOrigin(insets, s, V)
+		local w = MoonLayout.panelWidth(screen.w, screen.h, V, V) * p
+		local h = MoonLayout.fullHeight(screen.h - safe.bottom, safe.top, p, V, V) * p
+		return { x = x, y = y, w = w, h = h }
+	end
+	local areaW, areaH = screen.w - safe.left - safe.right, screen.h - safe.top - safe.bottom
+	local jumpTop = if screen.touch then jumpBox(screen).y - safe.top else nil
+	local _, count = EdgeSlot.index(D.EdgeButtons, DISC_NAMES[1], presentWith(PANEL.Moon))
+	local column = MoonLayout.discColumn(areaW, areaH, screen.scale, count, V, jumpTop)
+	column = { left = column.left + safe.left, gap = column.gap }
+	local r = MoonLayout.compact(screen.h, insets, column, V)
+	return { x = r.x, y = r.y, w = r.width, h = r.height }
+end
+
+-- the settings panel's size from its own layout: Kit.Settings.Client.PanelWidth wide and SettingsRules.panel's tallest
+-- (content taller than the screen), at the HUD scale; HudRegions places it (SettingsRules.panel stands it beside the
+-- gear only, which crosses the rail's inner column where the rail takes two)
+local function settingsSize(screen: Screen): (number, number)
+	local s = screen.scale
+	local _, guiH = railGui(screen)
+	local _, _, h = SettingsRules.panel(0, 0, 0, math.huge, guiH, s, D)
+	return Kit.Settings.Client.PanelWidth * s, h
+end
+
+-- the open panel's claim: the DJ and MOON panels pinned to their own layouts' boxes (each places itself, the DJ panel
+-- flush to a phone's safe insets); the settings panel by its own sizes, placed by HudRegions
+local function panelClaim(kind: string, screen: Screen): Claim
+	if kind == PANEL.Decks then
+		return claim(R.Panel, 0, 0, P.Panel, decksBox(screen))
+	elseif kind == PANEL.Moon then
+		return claim(R.Panel, 0, 0, P.Panel, moonBox(screen))
+	end
+	local w, h = settingsSize(screen)
+	return claim(R.Panel, w, h, P.Panel)
+end
+
+-- the tools' hotbar with all its slots, by HotbarRules.layout, and its name pill's band over it
+local function hotbarSize(screen: Screen): (number, number)
+	local s = screen.scale
+	local layout = HotbarRules.layout(HOTBAR, TOOLS, screen.w, screen.h, s, {})
+	return layout.width * s, (layout.height + HOTBAR.Gap + HOTBAR.NameHeight) * s
+end
+
+-- the tipsy indicator's box by TipsyIndicatorRules.layout, at the HUD scale
+local function tipsySize(screen: Screen): (number, number)
+	local ind = TIPSY.Indicator
+	local layout = TipsyIndicatorRules.layout({
+		glyph = D.IconSmall,
+		gap = ind.RingGap,
+		stroke = TipsyIndicatorRules.stroke(D.IconStroke, D.Hairline, D.IconSmall, HudIconShapes.Grid),
+		dot = ind.Dot,
+		dotGap = ind.DotGap,
+		dotsGap = ind.DotsGap,
+		dots = #TIPSY.Steps,
+	})
+	return layout.width * screen.scale, layout.height * screen.scale
 end
 
 -- every claim on `screen` with `panel` open and the emergency pill shown or not
@@ -157,14 +267,15 @@ local function claimsOf(screen: Screen, panel: string, pill: boolean): { [string
 	local s = screen.scale
 	local pillScale = math.max(1, s) -- the boards' pills: never under 12 px text or 44 px targets (item 129)
 	local area = HudRegions.area(screen, SPACING)
-	local railW, railH = railSize(screen, panel)
+	local tipsyW, tipsyH = tipsySize(screen)
+	local hotbarW, hotbarH = hotbarSize(screen)
 	local chip = D.ChipHeight * s
 	local row = 2 * D.RowActionWidth * s -- a status row about two row actions wide
 	local c: { [string]: Claim } = {
 		[N.Jump] = claim(R.Touch, 0, 0, P.Roblox, jumpBox(screen)),
 		[N.Thumbstick] = claim(R.Touch, 0, 0, P.Roblox, thumbBox(screen)),
 		[N.Run] = claim(R.Touch, D.ButtonSize * s, D.ButtonSize * s, P.Run),
-		[N.Rail] = claim(R.Rail, railW, railH, P.Rail),
+		[N.Rail] = claim(R.Rail, 0, 0, P.Rail, railBox(screen, panel)),
 		[N.Toast] = claim(R.Band, row, chip, P.Band),
 		[N.Goals] = claim(R.TopStack, row, chip, P.Top),
 		[N.WorkLine] = claim(R.TopStack, row, chip, P.Top - 1),
@@ -180,20 +291,14 @@ local function claimsOf(screen: Screen, panel: string, pill: boolean): { [string
 			P.Corner
 		),
 		[N.ShiftGoal] = claim(R.Corner, row, D.TagHeight * pillScale, P.CornerTag),
-		[N.Tipsy] = claim(R.Corner, D.ButtonSize * s, D.ButtonSize * s, P.Tipsy),
-		[N.Hotbar] = claim(
-			R.Hotbar,
-			math.min(TOOLS * HOTBAR.Slot + (TOOLS - 1) * HOTBAR.Gap, area.w / s) * s,
-			(HOTBAR.Slot + HOTBAR.Gap + HOTBAR.NameHeight) * s,
-			P.Hotbar
-		),
+		[N.Tipsy] = claim(R.Corner, tipsyW, tipsyH, P.Tipsy),
+		[N.Hotbar] = claim(R.Hotbar, hotbarW, hotbarH, P.Hotbar),
 	}
 	c[N.Toast].keep = true
 	c[N.ShiftGoal].keep = true
 	c[N.Pill].visible = pill
 	if panel ~= PANEL.None then
-		local w, h = panelSize(panel, screen, area)
-		c[N.Panel] = claim(R.Panel, w, h, P.Panel)
+		c[N.Panel] = panelClaim(panel, screen)
 	end
 	return c
 end
@@ -217,12 +322,20 @@ end
 
 -- ---------------------------------------------------------------- the matrix
 
+-- a panel's matrix: every screen, but the DJ panel's only where its smallest box fits (item 183.3)
+local function inMatrix(panel: string, screen: Screen): boolean
+	return panel ~= PANEL.Decks or decksFit(screen)
+end
+
 test("no two shown elements overlap, and each stays inside the safe screen, on every screen and panel", function()
 	local cases = 0
 	for _, m in ScreenMatrix.Screens do
 		local screen = screenOf(m)
 		local area, safe = HudRegions.area(screen, SPACING), safeArea(screen)
 		for _, panel in PANELS do
+			if not inMatrix(panel, screen) then
+				continue
+			end
 			for _, pill in { true, false } do
 				local claims = claimsOf(screen, panel, pill)
 				local out = HudRegions.solve(screen, claims, SPACING)
@@ -249,14 +362,62 @@ test("no two shown elements overlap, and each stays inside the safe screen, on e
 	print(`      {cases} cases`)
 end)
 
-test("an open panel shows on every screen", function()
+test("an open panel shows on every screen of its matrix", function()
 	for _, m in ScreenMatrix.Screens do
 		local screen = screenOf(m)
-		for _, panel in { PANEL.Decks, PANEL.Moon, PANEL.Small } do
+		for _, panel in { PANEL.Decks, PANEL.Moon, PANEL.Settings } do
+			if not inMatrix(panel, screen) then
+				continue
+			end
 			local out = HudRegions.solve(screen, claimsOf(screen, panel, false), SPACING)
 			expect(out[N.Panel] ~= nil, `{m.name}: the {panel} panel hides`)
 		end
 	end
+end)
+
+test(
+	"the rail shows on every screen with any panel, but under a DJ panel that is a phone's (MixPanelFit.phone)",
+	function()
+		local dropped = {}
+		for _, m in ScreenMatrix.Screens do
+			local screen = screenOf(m)
+			for _, panel in PANELS do
+				if not inMatrix(panel, screen) then
+					table.insert(dropped, `{m.name} {panel}`)
+					continue
+				end
+				local out = HudRegions.solve(screen, claimsOf(screen, panel, false), SPACING)
+				-- covered: the DJ panel by its owner's phone rule; the settings panel where it can't stand beside the rail
+				local rail = screen.safe.right + railExtent(screen, panel)
+				local covered = panel == PANEL.Decks and MixPanelFit.phone(screen.w, D, rail, screen.scale)
+				if panel == PANEL.Settings then
+					local area, w = HudRegions.area(screen, SPACING), settingsSize(screen)
+					covered = w + D.ButtonGap * screen.scale + railBox(screen, panel).w > area.w
+				end
+				expect((out[N.Rail] ~= nil) == not covered, `{m.name} {panel}: the rail shows {out[N.Rail] ~= nil}`)
+				if panel == PANEL.Decks and screen.touch and not covered then
+					expect(out[N.Thumbstick] == nil, `{m.name}: the DJ panel hides the thumbstick (item 183.2)`)
+				end
+			end
+		end
+		print(`      out of the DJ panel's matrix: {table.concat(dropped, ", ")}`)
+	end
+)
+
+test("an unpinned rail stands at its anchor, slides up over a lower pinned box by its gap, or hides", function()
+	local screen: Screen =
+		{ w = 400, h = 300, scale = 1, touch = false, safe = { left = 0, top = 0, right = 0, bottom = 0 } }
+	local area = HudRegions.area(screen, SPACING)
+	local rail = claim(R.Rail, 40, 100, 2)
+	local alone = HudRegions.solve(screen, { r = rail }, SPACING)
+	expect(alone.r ~= nil and math.abs(alone.r.x + alone.r.w - (area.x + area.w)) < 1e-6, "at the right edge")
+	expect(math.abs(alone.r.y + alone.r.h / 2 - (area.y + area.h / 2)) < 1e-6, "on the middle")
+	local box: Rect = { x = area.x + area.w - 40, y = area.y + area.h / 2, w = 40, h = area.h / 2 }
+	local over = HudRegions.solve(screen, { r = rail, j = claim(R.Panel, 0, 0, 1, box) }, SPACING)
+	expect(over.r ~= nil and bottomOf(over.r) <= box.y - D.ScreenMargin + 1e-6, "slid up ScreenMargin over the box")
+	local tall = claim(R.Rail, 40, area.h, 2)
+	local none = HudRegions.solve(screen, { r = tall, p = claim(R.Panel, 0, 0, 3, box) }, SPACING)
+	expect(none.r == nil, "no room left: it hides")
 end)
 
 -- the screens the EmergencyAction and ShiftPill boards draw (the 640x360 phone and the portrait phone are past them:
@@ -303,14 +464,17 @@ test("desktop: the DJ panel stands ButtonGap left of the rail, which stays (item
 	expect(panel.x + panel.w <= rail.x - D.ButtonGap * DESKTOP.scale + 1e-6, "the panel stands clear of the rail")
 end)
 
-test("touch tablets: each panel stands clear of the rail, which stays (item 158)", function()
+test("touch tablets: each panel stands clear of the rail, which stays (items 158, 183.1)", function()
 	for _, name in { "1024x768 touch", "1366x1024 touch" } do
 		local screen = find(name)
-		for _, panel in { PANEL.Decks, PANEL.Moon, PANEL.Small } do
+		for _, panel in { PANEL.Decks, PANEL.Moon, PANEL.Settings } do
 			local out = HudRegions.solve(screen, claimsOf(screen, panel, false), SPACING)
 			local p, rail = out[N.Panel], out[N.Rail]
 			expect(p ~= nil and rail ~= nil, `{name} {panel}: both show`)
-			expect(p.x + p.w <= rail.x - D.ButtonGap * screen.scale + 1e-6, `{name} {panel}: clear of the rail`)
+			-- the DJ panel keeps ButtonGap at the HUD scale (MixPanelFit, item 183.1); every panel keeps at least
+			-- TargetSpacing (the MOON panel the disc column's own gap, MoonLayout's)
+			local least = if panel == PANEL.Decks then D.ButtonGap * screen.scale else D.TargetSpacing
+			expect(p.x + p.w <= rail.x - least + 1e-6, `{name} {panel}: clear of the rail`)
 		end
 	end
 end)
