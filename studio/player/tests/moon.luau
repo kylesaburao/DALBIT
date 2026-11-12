@@ -187,7 +187,7 @@ test("number: groups of three with the separator, whole, never negative", functi
 	eq(MoonRules.number(1234567, ","), "1,234,567", "1234567")
 	eq(MoonRules.number(12.9, ","), "12", "a fraction drops")
 	eq(MoonRules.number(-5, ","), "0", "never negative")
-	eq(MoonRules.price(1000, W), "M1,000", "a price")
+	eq(AmountRules.plain(MoonRules.price(1000, W)), "M1,000", "a price")
 end)
 
 -- ---------------------------------------------------------------- State and Config
