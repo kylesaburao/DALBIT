@@ -199,7 +199,7 @@ Those a player sees from outside through the collar glass, each with one propose
 2. **Rafts, lanterns and the wind mobile in the 88-high volume**, visible from the street. Proposed: build them.
 3. **A bar in a public lobby** (the Wind bar). Proposed: build it; MOONLIGHT is 18+ and it is furniture only (no
    serving runtime in this brief).
-4. **Raised oak platforms and 0.1 tile fields on b6's floor** (the study's floor is flat paving). Proposed: build them
+4. **Raised oak platforms and 0.2 tile fields on b6's floor** (the study's floor is flat paving). Proposed: build them
    as separate elements standing on the floor; the floor itself is unchanged.
 
 Not a departure, but needing the director: **signs**. Rows can't carry a SurfaceGui today (b6: a rows change in b5's
