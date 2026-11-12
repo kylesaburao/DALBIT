@@ -23,6 +23,8 @@ b5r-64-doorsturn 8f46de1b6, building Stadium and Below for item 30's test; TestP
   if close; no fan-out.
 - b5 af2b8aa1429b8c658: TestPlace2 Play PASSED (36 leaves at OpenPivot, three joints closed, NEEDLE service lift in the
   moved shaft, no errors); b5r-64-doorsturn afdb39e3d held for the one turn with b6; Below heads fact on main 346eb3026.
+  NOW (critical path, the user: "Rebuild the lift area now", 34.5 a17d32d37): GUST's service-lift group re-placed
+  clear of the third door (Below's corridor fit-out ported to Rust); item 30's turn waits for it and its TestPlace2 Play.
   Idle: Site Stage B waits on b6's facts/towers.json; PR2 (3b28f45c2, ready), P14b and the rest after the reset.
 - Idle: g2 ae09cc290e56c466a (fix round 4 landed 065b6b7d6, ebea90022, 9c6028a15, 22a4d86cf; recapture and board-check
   plus leftovers in mb2.md 55b120f71, after the reset), g4 ac98cf172ce659048 (g4-stale 3ccecb116; E6 blocked: a scripted
