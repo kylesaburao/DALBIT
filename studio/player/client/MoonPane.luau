@@ -289,17 +289,18 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 		end
 	end
 
-	-- GIFT TO: its heading (with WAITING or NO ONE HERE WITHOUT IT at the right), then each recipient's row
+	-- GIFT TO in the highlight box: its heading (with WAITING or NO ONE HERE WITHOUT IT at the right), then each
+	-- recipient's row
 	local function giftTo(body: Frame, list: MoonPaneRules.List)
-		look.rule(body)
-		local head = look.row(body, D.LabelHeight)
+		local box = look.highlight(body)
+		local head = look.row(box, D.LabelHeight)
 		look.text(head, TIER.Title, list.heading)
 		if list.empty ~= nil then
 			local empty = look.text(head, TIER.Tag, list.empty)
 			empty.AnchorPoint, empty.Position = Vector2.new(1, 0), UDim2.fromScale(1, 0)
 		end
 		for _, r in list.rows do
-			rowFrame(body, r)
+			rowFrame(box, r)
 		end
 	end
 
@@ -316,8 +317,9 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 		local compact = draw.mode ~= nil and draw.mode ~= MoonLayout.Mode.Wide
 		local v = MoonPaneView.view(m, shown, ctx(), V, compact)
 		header(body, shown, v)
+		local into: Frame = if v.boxed and #v.rows > 0 then look.highlight(body) else body
 		for _, r in v.rows do
-			rowFrame(body, r)
+			rowFrame(into, r)
 		end
 		local extras = MoonPaneExtras.of(shown)
 		if extras ~= nil then
