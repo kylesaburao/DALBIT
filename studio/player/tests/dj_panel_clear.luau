@@ -7,7 +7,7 @@
 -- rects: the top-centre stack (the ON SHIFT pill, the work goal and work line, the FIRST NIGHT pill: TopStackRules, each
 -- pill at least as wide as it is tall, as a fully round pill is), the left cards (the DJ line's worst-case cards placed by
 -- LeftStackRules under the chat window the panel keeps, MixPanelLayout's Chat region), the right-edge discs (EdgeSlot,
--- every disc that comes and goes present, on touch over the jump button by EdgeSlot.jumpRule; the DECKS disc only while
+-- every disc that comes and goes present but DJ LINE (gone while on the decks), on touch over the jump button by EdgeSlot.jumpRule; the DECKS disc only while
 -- the panel draws none of its own; on a phone only the DECKS disc, EdgeSlot.shows with MixPanelFit.phone) and the tools'
 -- hotbar (HotbarRules.layout with all ten slots, shown by HotbarRules.visible while the open panel's box is published). A
 -- stack hidden while the panel is open (TopStackRules.hidden), a card stack that steps aside (LeftStackRules.yields) or a
@@ -232,6 +232,7 @@ local function discs(case: Case): { Hud }
 		shown[disc] = true
 	end
 	shown[D.EdgeDecks] = case.panel.elements[Element.DecksDisc] == nil
+	shown[Kit.DjLine.EdgeName] = false -- the DJ LINE disc goes while the player is on the decks (MixLineDisc.shown)
 	local out: { Hud } = {}
 	for _, name in string.split(D.EdgeButtons, ",") do
 		if shown[name] ~= false and EdgeSlot.shows(name, case.keep) then
@@ -288,7 +289,7 @@ type Case = {
 }
 
 local function eachCase(fn: (case: Case) -> ())
-	local count = #string.split(D.EdgeButtons, ",")
+	local count = #string.split(D.EdgeButtons, ",") - 1 -- every disc but DJ LINE, which goes on the decks
 	for _, size in MATRIX do
 		local w, h = size[1], size[2]
 		local s = scaleOf(h)

@@ -220,7 +220,7 @@ local Words = table.freeze({
 	LeftLine = "LEFT THE DJ LINE",
 	Missed = "MISSED, BACK OF DJ LINE", -- a first missed call-up
 	-- the DJ LINE panel (brief 61 items 159 and 165)
-	BackIn = "BACK IN %s", -- a skipped DJ's bar, its clock: 14:20
+	PanelBackIn = "BACK IN %s", -- the DJ LINE panel's line action while a skipped DJ's bar runs, its clock: BACK IN 14:20
 	InLine = "%d IN LINE", -- the players waiting
 	InLineOver = "%d+ IN LINE", -- past MixLineConfig.Panel.MaxCount
 	LineEmpty = "LINE EMPTY",
