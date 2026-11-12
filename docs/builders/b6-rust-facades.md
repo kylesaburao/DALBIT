@@ -110,8 +110,8 @@ Updated at each step (the director's order, 2026-11-11), so a fresh b6 can take 
   plus its comment-only follow-up 66d42774e (they stack), and the held commit 13df8728f (the 5 changed entries, for the
   MOONLIGHT turn only); rooms stored at the study tone x 0.5 (Neon at the house's low value, not yet seen in Play); the game surface `b6-64-game0`
   d3ed292f1 (`src/game/mod.rs`: GameRow, RowFlags, GameLight, GameOut), and on it L3 rooms and backings, L4 planting,
-  L5 park and ceiling, L6 seals, L7 elements, flags and streaming (`b6-64-l3`..`l7`). L8 show lines waits for a slot;
-  G5 (lift stops per leg) after. Game contract: `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b6/w2-contract.md`.
+  L5 park and ceiling, L6 seals, L7 elements, flags and streaming (`b6-64-l3`..`l7`). L8 show lines (`b6-64-l8`, hands its run inventory to b3)
+  and G5, the lift banks per leg with more stops (`b6-64-g5`, Luau in `studio/lifts`, from main; lands on its own). Game contract: `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b6/w2-contract.md`.
 - **Contract for the ports:** `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b6/w1-contract.md` (ephemeral; its rules: frozen shared surface, own files, own
   cargo target, no check.sh outside land.sh, tags, parity at 1e-4).
 - **Peers:** b5's finish keys (`seoul_core::finishes`) landing on `b5r-62-finishes`; P3 `stone_spec` 8e16328cd lands
