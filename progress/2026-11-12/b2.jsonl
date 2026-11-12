@@ -1,3 +1,5 @@
 {"id":"b2:18","writer":"b2","seq":18,"t":"2026-11-12T00:07:57.825Z","task":"towerfix2","kind":"note","text":"planting locked 68b1583e6 (Site editable 9,828 -> 174); Towers core writers (terrace, lobby tree) lock implementer started; seoul_site_test joins the --only set"}
 {"id":"b2:19","writer":"b2","seq":19,"t":"2026-11-12T03:29:23.018Z","task":"towerfix2","kind":"note","text":"Python frozen after towerfix2 (db306349e): no further Python scope; waits only on b3-needle-roof-final"}
 {"id":"b2:20","writer":"b2","seq":20,"t":"2026-11-12T03:33:35.807Z","task":"towerfix2","kind":"note","text":"towerfix2 first (director); runs on Python 3.15.2; after its turn: item-22 Towers switch commit (removal only) for b6's turn branch"}
+{"id":"b2:21","writer":"b2","seq":21,"t":"2026-11-12T03:52:40.863Z","task":"towerfix2","kind":"note","text":"after the turn: Rust-section skip as its own removal commit on b4-62-retire (page writer only), land.sh, sha to b6 and director"}
+{"id":"b2:22","writer":"b2","seq":22,"t":"2026-11-12T03:53:03.958Z","task":"towerfix2","kind":"note","text":"Rust-section skip cancelled (director); only towerfix2 remains"}
