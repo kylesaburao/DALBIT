@@ -1,7 +1,8 @@
 //! The window detail package (`game::glazing`, brief 64 item 31.3) on the three towers as stage 1 builds them: per
 //! tower the parts of each item (W2 to W8) and their sum, printed; every part becomes a row of a Glazing element and
 //! no other; each blind and silhouette lies inside its glass prism's outline; SKY GATE alone has transoms, GUST alone
-//! sills, NEEDLE alone closers; and no row's solid enters the solid of a row the show plays (the lip rings and chamfer
+//! sills, NEEDLE alone closers; what stands in a recess is in front of the glass and each closer lies on its joint's
+//! step, NEEDLE's closers counted by joint and face; and no row's solid enters the solid of a row the show plays (the lip rings and chamfer
 //! lines).
 //!
 //! The fixed rows here are the lowering's and the lit rooms' (no ground level, so no lift stop's volume: the run's
@@ -9,6 +10,8 @@
 //!
 //! `cargo test --release -p seoul-facades --test game_glazing_towers -- --ignored --nocapture` (from `tools/rs`)
 #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::collections::{BTreeMap, BTreeSet};
 
 use geom::Vec3;
 use geom::frame::{Frame, RowAngles};
@@ -183,6 +186,60 @@ fn count_the_towers() {
                     p.solid.centre
                 );
             }
+        }
+
+        // What stands in a recess (W4, W5, W6, W8) is in front of the glass: outside every glass slice at its height.
+        // A closer lies on its joint's step: inside the lower course's glass, outside the upper's, under the joint.
+        let slices = map.slices().all();
+        for (item, p) in &g.parts {
+            let c = p.solid.centre;
+            let at = [c.x, -c.y];
+            match item {
+                Item::Blind | Item::Silhouette => {}
+                Item::Closer => {
+                    let lo = slices.iter().find(|s| s.tag == p.tag).unwrap();
+                    let hi = slices
+                        .iter()
+                        .find(|s| s.tag.site == lo.tag.site && (s.y0 - lo.y1).abs() < 1e-9)
+                        .unwrap();
+                    assert!(
+                        inside(&lo.outline, at) && !inside(&hi.outline, at),
+                        "a closer off its step at {c:?}"
+                    );
+                    assert!(c.z < lo.y1 && c.z > lo.y1 - 1.0, "a closer off its joint at {c:?}");
+                }
+                _ => assert!(
+                    !slices
+                        .iter()
+                        .any(|s| c.z > s.y0 && c.z < s.y1 && inside(&s.outline, at)),
+                    "{}: a {} behind the glass at {c:?}",
+                    tower.as_str(),
+                    item.label()
+                ),
+            }
+        }
+        if tower == StudyTower::Needle {
+            // The closers by joint and face, and the count with only the lowered rows fixed (no lit rooms).
+            let mut pairs: BTreeMap<[u32; 2], usize> = BTreeMap::new();
+            for (_, p) in g.parts.iter().filter(|(item, _)| *item == Item::Closer) {
+                *pairs.entry([p.at[0], p.at[1]]).or_default() += 1;
+            }
+            let joints: BTreeSet<u32> = pairs.keys().map(|k| k[0]).collect();
+            let by_face: Vec<String> = (1..=8)
+                .map(|f| format!("face {f}: {}", pairs.keys().filter(|k| k[1] == f).count()))
+                .collect();
+            let bare = DetailInputs {
+                fixed: &refs[..lowered_rows],
+                ..inputs
+            };
+            println!(
+                "needle closers: {} parts on {} (joint, face) pairs over {} joints ({}); {} with no lit rooms fixed",
+                g.counts.of(Item::Closer),
+                pairs.len(),
+                joints.len(),
+                by_face.join(", "),
+                glazed(&bare).unwrap().counts.of(Item::Closer)
+            );
         }
 
         // Nothing meets a row the show plays.
