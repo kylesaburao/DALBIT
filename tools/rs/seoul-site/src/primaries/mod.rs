@@ -5,6 +5,7 @@
 //! - [`opening`]: `site.opening.<opening>`, `opening`; [`head`]: `site.head.<head>`, `head` (package S3).
 //! - [`frame`]: `site.frame.main`, `district`, after the heads (the road's last leg ends short of a head) (package S3).
 //! - [`plate`]: `site.plate.main`, `plate-cut` (package S3).
+//! - [`view`]: [`view::SiteView`], the layer 2 facts as the fills read them (package S3).
 
 pub mod columns;
 pub mod drum;
@@ -13,6 +14,7 @@ pub mod frame;
 pub mod head;
 pub mod opening;
 pub mod plate;
+pub mod view;
 
 use graph::NodeId;
 use seoul_core::facts::tower_key::TowerKey;
