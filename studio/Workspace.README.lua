@@ -6707,7 +6707,11 @@ GOALS         The goals' own client registers it (MoonGoalsTab, MoonGoalsGrid;
               with DONE on the TAG tier or SWAP / INVITE as a SECONDARY; a
               row with a button is ChipHeight plus RowGap tall. A compact
               panel sizes to a content tab (STATS, EVENTS, GOALS; never past
-              its room: MoonLayout.compactHeight); a groups row's list
+              its room: MoonLayout.compactHeight). A compact panel whose
+              room holds both GOALS groups (the native 1115 x 658) takes
+              the two as wide does (MoonGoalsGrid.sideBySide; a phone
+              takes one), the grid's words measured (HudText.width, once
+              each); a groups row's list
               stretches its dividers, which size nothing by Scale
               (board-check R3-6). While the compact panel is open on a
               phone the touch RUN disc hides where its box meets it
