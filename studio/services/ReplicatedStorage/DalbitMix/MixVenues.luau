@@ -6,8 +6,9 @@
 -- chip, HallDj; the DJ line is the only way to DJ at any of them): the hall's first DJ retires the chip's NPC DJ (retiresNpc),
 -- HANMADANG's and ECLIPSE's DJs book beside it, apart (their NPC DJs stay: on stage, or Hina stepping aside in the booth); their
 -- decks publish the show deck their lights follow (showDeck) and their seat ends carry the player back to the JOIN point
--- (Booth.exit). A CLEAN HYPEs (the deck's camera shake, DeckHooks.hype) only at a venue with hype: the hall; HANMADANG and ECLIPSE
--- have none, by design.
+-- (Booth.exit). A CLEAN HYPEs only at a venue with hype: the hall; HANMADANG and ECLIPSE have none, by design. A HYPE
+-- (DeckHooks.hype through Decks) sets SoundSync's HypeAttribute for the deck's zone, which the clients in earshot play as
+-- the crowd's cheer (DecksCheer) and the HUD as a camera shake.
 --   MixVenues.build(kit) -> { Entry }   the entries in precedence order (the hall, HANMADANG, then ECLIPSE): presence takes the
 --       first enabled venue whose test holds. kit: Kit's Y0, ShowVenues (the stadium's zone, show id and plan name come from
 --       Kit.ShowVenues.hanmadang) and ClubLife (the club's zone, Kit.ClubLife.SoundZone, and its booth, Kit.ClubLife.B2B)
@@ -97,7 +98,7 @@ export type Entry = {
 	showDeck: boolean, -- the decks publish MixVenueNames.Attr's ShowDeck and ShowAt (MixShowDeck) for the venue's show
 	djWord: string?, -- the shift's word shown as a seat ends (MixVenueNames.DjWord); nil: the chip's own word
 	panelTitle: string, -- the DECKS panel's title (the hall's MixNames.Words.PanelTitle, else MixVenueNames.PanelTitle's)
-	hype: boolean, -- a CLEAN on its decks HYPEs (DeckHooks.hype, the line chip's deck zone's); false: a CLEAN shakes no camera
+	hype: boolean, -- a CLEAN on its decks HYPEs (DeckHooks.hype, the line chip's deck zone's); false: a CLEAN raises no HYPE (no cheer, no camera shake)
 	-- whether the venue is closed now (its event night, which pauses its DJ line: MixLineRules.setClosed); nil in every entry
 	-- build makes, so a client's copy never has one: the server fills it on its own copy (Mix.server); nil: open always
 	closed: (() -> boolean)?,
