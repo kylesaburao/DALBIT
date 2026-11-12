@@ -30,7 +30,8 @@ HELD_MARK=MOONLIGHT_CHECK_HELD  # set on this script's own run under HOLD
 HOLD_FAILED_EXIT=125  # mhold's FAILED_EXIT (mhold/src/main.rs): it couldn't hold the slots or start the check; no step
                       # exits with it (cargo's failures are 1 and 101)
 
-cd "${0:A:h}" || { print -r -- "check.sh: FAIL at cd"; exit 1 }
+self=${0:A}  # before the cd, which a relative $0 is read against
+cd "${self:h}" || { print -r -- "check.sh: FAIL at cd"; exit 1 }
 
 folder() {  # $1 as one name per folder: absolute, with no trailing /, TMP_LINK read as TMP_REAL
   local p=${1:a}
@@ -55,7 +56,7 @@ fi
 if [[ -z ${(P)HELD_MARK-} ]]; then
   command -v $CAP > /dev/null && $CAP --quiet --shared $shared
   ./$HOLD --help > /dev/null || { code=$?; print -r -- "check.sh: FAIL at hold"; exit $code }  # its build
-  env "$HELD_MARK=1" ./$HOLD slots $HOLD_PROFILE -- zsh ${0:A} "$@"
+  env "$HELD_MARK=1" ./$HOLD slots $HOLD_PROFILE -- zsh $self "$@"
   code=$?
   (( code == HOLD_FAILED_EXIT )) && print -r -- "check.sh: FAIL at hold"
   exit $code
