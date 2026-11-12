@@ -886,3 +886,10 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
 166. **CALL at the pass** (the director's call, 2026-11-11, from g2's landing 2c867c29b): CALL marks a tray called only
     when it is the player's own last MATCH and that ticket is Plating or Plated in the kitchen lane; another PASS
     worker can't call a tray they didn't match, so credit stays with the worker who matched it.
+167. **Placing DJs at the console** (the director's calls, 2026-11-11, from g2's landing cdb43b601 of items 153.2 and
+    153.4):
+    1. A B2B guest stands 3 studs to their own deck's side: deck A on the DJ's left, deck B on the right.
+    2. MixLineStand's use of LiftBodies.stand gets a LiftNames entry through the lifts owner; until then it is a Low.
+    3. In a handover, the outgoing DJ is moved off DJ_SPOT before the incoming DJ is placed on it, so two players never
+       share the spot. The outgoing DJ steps to the booth's rear, clear of both deck sides, and keeps the read-only
+       panel (item 153.3) until the song ends.
