@@ -6,22 +6,32 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+# The run's per-element entries in the shared cache, and their fingerprints.
+cache = { path = "../cache" }
 # The Towers checks' outcomes, check ids and element ids (checks).
 checks = { path = "../checks" }
+# The facade detail's context_plan values (TIER, OWN_TOWER_FLOOR) for the Towers page's Facade table.
+datum = { path = "../datum" }
 geom = { path = "../geom" }
-# A keep-out's owner, a node id (keep).
+# A keep-out's owner, a node id (keep); the cache entries' payload codec (an element's rows, as the graph's node outputs
+# encode them).
 graph = { path = "../graph" }
 # The keep-outs, their registry and the clash predicate (keep, checks).
 keepout = { path = "../keepout" }
-# Kit.Detail's and Plan's values the checks read by path (checks).
+# The Kit values the run reads by path (the show switches, Kit.SkyArt, the LiftHall interior entry); Kit.Detail's and
+# Plan's values the checks read by path (checks).
 kit = { path = "../kit" }
-# The Roof's, Stadium's and Production's committed pages, read as peers (keep).
+# The Towers section's pages: module texts, the unused page's header and the reader of the pages `--diff` compares; the
+# Roof's, Stadium's and Production's committed pages, read as peers (keep).
 luaupage = { path = "../luaupage" }
 # The coplanar-face overlap test (checks: towers.coplanar).
 planar = { path = "../planar" }
+# The `--diff` report against the committed Python pages.
+plandiff = { path = "../plandiff" }
 # TowerKey, the towers' one naming outside the oracle.
 seoul-core = { path = "../seoul-core" }
-# The drum's outer line (keep).
+# Each tower's placed form (its centre and bearing), which places the study's frame in plan; the drum's outer line
+# (keep).
 seoul-towers = { path = "../seoul-towers" }
 serde.workspace = true
 # The data files cut from the study (data/park.json, data/site.json), the fixtures, the study's export and the harness's

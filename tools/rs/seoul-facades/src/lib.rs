@@ -11,14 +11,19 @@
 //! - [`game`]: what the study only stands in for, made as game rows (rooms, planting, park, ceiling, seals, elements,
 //!   show lines).
 //! - [`keep`]: the Towers keep-outs, reserved before any tower element; [`checks`]: the Towers checks over the rows.
+//! - [`run`], [`page`], [`facts`]: the Towers section's run (stage 1, then stage 2 and the game layer per tower,
+//!   cached per element), its pages and the facts other sections read; the `towers` binary drives them.
 //! - [`error`]: [`FacadeError`], the crate's one error type.
 
 pub mod checks;
 pub mod error;
+pub mod facts;
 pub mod game;
 pub mod keep;
 pub mod lower;
 pub mod names;
+pub mod page;
+pub mod run;
 pub mod study;
 
 pub use error::{FacadeError, Result};
