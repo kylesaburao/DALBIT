@@ -2,7 +2,7 @@
 //! registers sections (rust-roof P19; then it is `seoul --only Towers`).
 //!
 //! ```text
-//! towers --check | --write [--element <id>] [--diff <ref>]
+//! towers --check | --write [--element <id>] [--diff <ref> [--label <text>]]
 //! ```
 //!
 //! Run from inside the repo: its root is the working directory's git toplevel. The run reads Kit and the archive
@@ -14,7 +14,8 @@
 //! - `--write` writes the files that differ;
 //! - `--element <id>` runs the element's tower's stage 2 whatever the cache holds and prints the element's line;
 //! - `--diff <ref>` prints the per-tower diff report against the committed Towers pages at `<ref>`, and writes the
-//!   deploy driver's expected diff (`tools/rs/seoul-facades/out/expected-Towers.json`, gitignored).
+//!   deploy driver's expected diff (`tools/rs/seoul-facades/out/expected-Towers.json`, gitignored), with the turn's
+//!   `--label`.
 //!
 //! It prints each tower's start seed, elements, parts and whether its stage 2 ran, the total, and the run's time.
 
@@ -36,7 +37,7 @@ use seoul_facades::run::entries::TOOL;
 use seoul_facades::run::{RunError, RunInputs, RunOut, run};
 
 /// The usage line.
-const USAGE: &str = "usage: towers --check | --write [--element <id>] [--diff <ref>]";
+const USAGE: &str = "usage: towers --check | --write [--element <id>] [--diff <ref> [--label <text>]]";
 /// Every file is the run's.
 const EXIT_SAME: u8 = 0;
 /// `--check`: a file differs.
@@ -59,6 +60,8 @@ struct Args {
     element: Option<ElementId>,
     /// `--diff <ref>`.
     diff: Option<String>,
+    /// `--label <text>`.
+    label: Option<String>,
 }
 
 fn main() -> ExitCode {
@@ -80,7 +83,7 @@ fn main() -> ExitCode {
 
 /// The arguments, or what is wrong with them.
 fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
-    let (mut mode, mut element, mut diff) = (None, None, None);
+    let (mut mode, mut element, mut diff, mut label) = (None, None, None, None);
     while let Some(arg) = it.next() {
         match arg.as_str() {
             "--check" | "--write" if mode.is_none() => mode = Some(arg == "--write"),
@@ -89,13 +92,18 @@ fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
                 element = Some(text.parse::<ElementId>().map_err(|e| e.to_string())?);
             }
             "--diff" if diff.is_none() => diff = Some(it.next().ok_or("--diff needs a ref")?),
+            "--label" if label.is_none() => label = Some(it.next().ok_or("--label needs a text")?),
             other => return Err(format!("unexpected argument {other:?}")),
         }
+    }
+    if label.is_some() && diff.is_none() {
+        return Err("--label labels --diff's expected diff".to_owned());
     }
     Ok(Args {
         write: mode.ok_or("one of --check and --write")?,
         element,
         diff,
+        label,
     })
 }
 
@@ -153,6 +161,7 @@ fn go(args: &Args) -> Result<u8, RunError> {
         let expected = expected(
             element_hashes(&theirs)?.as_ref(),
             &element_hashes(&ours)?.unwrap_or_default(),
+            args.label.as_deref(),
         );
         let path = root.join(EXPECTED_PATH);
         write(&[FileText {

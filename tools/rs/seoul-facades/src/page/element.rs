@@ -6,6 +6,9 @@
 //! assembly writes a tower's container first. Every row is locked (`s`, brief 64 item 22); a row that doesn't collide
 //! is decor (`d`), one that casts no shadow `n`, a Seat `S`.
 //!
+//! The element's Model carries its `seoul_core` id's text as [`ATTR_ELEMENT_ID`], the Elements table's id, so the
+//! deploy driver finds it in the place.
+//!
 //! The Meta row is the element's: its id as the sourceId (the Model's name derives from it), [`META_GROUP`], the
 //! element's kind as the component ([`COMPONENT_TOWER`] for the container, the show kind for a run) and the tower's key
 //! as the placement.
@@ -19,7 +22,7 @@ use seoul_core::ElementRows;
 
 use crate::game::RowFlags;
 use crate::game::elements::{ElementModels, Slot, Unwritten, write_models, write_run_model};
-use crate::names::{ElementId, ElementPart, SHOW_KIND};
+use crate::names::{ATTR_ELEMENT_ID, ElementId, ElementPart, SHOW_KIND};
 use crate::page::hooks::{Hook, HookValues};
 use crate::run::error::{Result, RunError};
 use crate::run::tower::ElementGame;
@@ -132,6 +135,8 @@ pub fn write_element(id: &ElementId, game: &ElementGame, values: &HookValues) ->
         }
     }
     let mut rows = w.finish();
+    let id_text = AttrValue::Str(rows.id.to_string());
+    model_attrs(&mut rows, &models.element, &[(ATTR_ELEMENT_ID.to_owned(), id_text)])?;
     if sky_art {
         model_attrs(&mut rows, &models.element, &values.sky_art_attrs)?;
     }

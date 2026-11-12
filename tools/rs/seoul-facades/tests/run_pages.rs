@@ -3,14 +3,15 @@
 //! after it write the same page and facts bytes, every tower built cold and none warm; the facts' shape; the pages read
 //! back as the Towers section with its Show, Facade and empty Lifts and Terraces; an unused page is the Python's form
 //! and an earlier page the run doesn't write becomes one; the hooks write a ceiling panel's tags and Model attributes
-//! and a lift stop's LiftLobby rows and LiftHall Interiors row.
+//! and a lift stop's LiftLobby rows and LiftHall Interiors row, and every element's Model its ElementId; the expected
+//! diff's route and lists from two Elements tables.
 //!
 //! Run: `cargo test -p seoul-facades --test run_pages` (from `tools/rs`).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod support;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -26,9 +27,10 @@ use seoul_facades::game::elements::models::LIFT_LOBBY;
 use seoul_facades::game::elements::{Floor, ceiling_panel};
 use seoul_facades::game::{GameRow, RowFlags};
 use seoul_facades::lower::PartRow;
-use seoul_facades::names::{Builder, ElementId, Helper, Mat, StudyTower};
+use seoul_facades::names::{ATTR_ELEMENT_ID, Builder, ElementId, ElementKind, Helper, Mat, StudyTower};
 use seoul_facades::page::diff::{modules_of, read_modules};
-use seoul_facades::page::element::{flags_text, write_element};
+use seoul_facades::page::element::{flags_text, rows_id, write_element};
+use seoul_facades::page::expected::{ROUTE_GRAFT, ROUTE_SWAP, expected, to_json as expected_json};
 use seoul_facades::page::extras::{KEY_FACADE, KEY_FACADE_COUNT, KEY_LIFTS, KEY_SHOW, KEY_TERRACES};
 use seoul_facades::page::files::{Compare, FileText, check, section_files, unused_text, write};
 use seoul_facades::page::hooks::{Hook, HookValues, LIFT_HALL};
@@ -268,6 +270,9 @@ fn the_hooks_write_what_rows_cant_carry() {
     for key in ["Tag", "Seam", "NightScale", "DayMaterial", "NightNeon", "GardenLights"] {
         assert!(attrs.contains(key), "Kit.SkyArt.{key} on the panel's Model");
     }
+    let element_id = rows.models[0].attrs.iter().find(|(k, _)| k == ATTR_ELEMENT_ID).unwrap();
+    assert_eq!(element_id.1, AttrValue::Str(rows_id(&panel).unwrap().to_string()));
+    assert_eq!(element_id.1, AttrValue::Str(rows.id.to_string()));
     let joined = rows.models[0].attrs.iter().find(|(k, _)| k == "NightNeon").unwrap();
     assert!(matches!(&joined.1, AttrValue::Str(s) if s.contains(',')));
     assert!(!values.sky_art_colours.is_empty(), "Kit.SkyArt's colours are listed, not written");
@@ -289,7 +294,7 @@ fn the_hooks_write_what_rows_cant_carry() {
     assert!(format!("{:?}", interiors[0]).contains(LIFT_HALL));
 
     // A lobby hook on an element with no LiftLobby is an error.
-    let slice = ElementId::new(tower, seoul_facades::names::ElementKind::Slice, 0, 1, 0);
+    let slice = ElementId::new(tower, ElementKind::Slice, 0, 1, 0);
     assert!(write_element(&slice, &game, &values).is_err());
 }
 
@@ -307,4 +312,35 @@ fn flags_lock_every_row() {
         shadow: true,
     };
     assert_eq!(flags_text(seat), "sS");
+}
+
+#[test]
+fn the_expected_diff_comes_from_the_elements() {
+    let id = |e: ElementId| rows_id(&e).unwrap().to_string();
+    let container = id(ElementId::container(TowerKey::Gust));
+    let a = id(ElementId::new(TowerKey::Gust, ElementKind::Slice, 0, 1, 0));
+    let b = id(ElementId::new(TowerKey::Gust, ElementKind::Band, 0, 1, 0));
+    let c = id(ElementId::new(TowerKey::Gust, ElementKind::Crown, 0, 0, 0));
+    let hashes = |pairs: &[(&String, &str)]| -> BTreeMap<String, String> {
+        pairs.iter().map(|(k, v)| ((*k).clone(), (*v).to_owned())).collect()
+    };
+    let ours = hashes(&[(&container, "0"), (&a, "1"), (&b, "2")]);
+
+    // Pages with no Elements table (the Python's): a swap, every element added.
+    let first = expected(None, &ours, Some("turn 1"));
+    assert_eq!(first.route, ROUTE_SWAP);
+    assert_eq!(first.added.len(), 3);
+    let json: serde_json::Value = serde_json::from_str(&expected_json(&first).unwrap()).unwrap();
+    assert_eq!(json["label"], "turn 1");
+    assert!(json.get("patch").is_none(), "no patch outside the patch route");
+
+    // A changed, an added and a removed element under the same container: a graft, ids sorted.
+    let theirs = hashes(&[(&container, "0"), (&a, "9"), (&c, "3")]);
+    let next = expected(Some(&theirs), &ours, None);
+    assert_eq!(next.route, ROUTE_GRAFT);
+    assert_eq!((next.changed, next.added, next.removed), (vec![a.clone()], vec![b], vec![c]));
+
+    // A tower's container added: a swap.
+    let without = hashes(&[(&a, "1")]);
+    assert_eq!(expected(Some(&without), &ours, None).route, ROUTE_SWAP);
 }

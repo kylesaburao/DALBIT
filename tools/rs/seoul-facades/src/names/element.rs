@@ -28,6 +28,9 @@ const CONTAINER_PARTS: usize = 2;
 const SHOW_PARTS: usize = 5;
 /// A show run's id's third part, where an element's kind stands.
 pub const SHOW_KIND: &str = "show";
+/// The string attribute on each element's Model holding its Elements table id ([`ElementId::rows_id`]'s text), by which
+/// the deploy driver finds the element's Model in the place.
+pub const ATTR_ELEMENT_ID: &str = "ElementId";
 
 named_enum! {
     /// A show line's role (`seoul_towerkit_values.py`'s `SHOW_ROLES`, in its order).
