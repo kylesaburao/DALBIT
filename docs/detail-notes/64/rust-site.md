@@ -71,6 +71,10 @@ collar_outline))` cut outside `outer_line` (`seoul_towers_drum_line.cut_outside`
 | `paved` | every fill but the lawn | each walkable top (`Out.surfaces`) | contact | clear | path lamps (foot_r + JOINT), groves (tree_clear) |
 | `lawn` | `site.lawn.main` | lawn tops | contact | **cover** | groves |
 
+- **Plan regions.** The Python's owner tests are plan tests, so every keep-out is a plan region carried as a prism
+  over the plate's band, `owner_band(d)` = (`road_z - ground_t`, `road_z`), whatever the owner's real height. Every
+  consumer tests the plan footprint of what it places lifted into the same band (`plan_probe`, `disc_probe`; all three
+  in `primaries::view::keep`). A 3-D clash is then exactly the Python's plan test.
 - A piece's reach (crown, bench length + frame, bollard r + frame) is a constant of its node, applied in `put`'s rule.
 - `paved` and `lawn` make the lamps and groves read the keep-out registry, never placed rows (R2).
 
