@@ -12,9 +12,9 @@
 
 mod support;
 
-use geom::Vec2;
 use geom::gjk::{Proximity, proximity};
 use geom::pymath::{dist, py_remainder};
+use geom::{Vec2, Vec3};
 use kit::Kit;
 use seoul_core::consts::RoofDims;
 use seoul_core::consts::kit_refs::KitDetail;
@@ -395,6 +395,57 @@ fn course_85_square_end_rule() {
             "  one across axis: opening {fold:.4}, the joint point moved {:.4}",
             (jn - jm).length()
         );
+        // The skin checks' two figures on both lays: every corner's height over S square to its plate (`_on_s`: the
+        // band DECK_T to skin_up, ON_S_TOL = SAG_MAX either way), and how far a corner reaches past the strip's
+        // edges (the laps; 0 inside). The boxes' corners and the end points on the end plates.
+        let tol = r.sag_max();
+        let band = (RoofDims::DECK_T - tol, RoofDims::skin_up() + tol);
+        let mid_t = strip.point((t0 + t1) / 2.0).unwrap();
+        let inward: Vec<f64> = strip.edges.iter().map(|e| e.e.cross(mid_t - e.o).signum()).collect();
+        let figures = |sp: &[Spec], with_ends: bool| {
+            let mut corners: Vec<(Plate, Vec3)> = Vec::new();
+            for s in sp {
+                for x in [s.x0, s.x1] {
+                    for zs in [-s.hz, s.hz] {
+                        for ys in [-th / 2.0, th / 2.0] {
+                            corners.push((s.pl, s.pl.at(Xz::new(x, zs)) + s.pl.y * ys));
+                        }
+                    }
+                }
+            }
+            let end_plates = if with_ends {
+                vec![(sp[0].pl, 0), (sp[sp.len() - 1].pl, 1)]
+            } else {
+                Vec::new()
+            };
+            for (pl, at) in end_plates {
+                for e in ends {
+                    let q = e[at];
+                    for ys in [-th / 2.0, th / 2.0] {
+                        corners.push((pl, q.at_z(level(&pl, q)) + pl.y * ys));
+                    }
+                }
+            }
+            let (mut lo, mut hi, mut over) = (f64::INFINITY, f64::NEG_INFINITY, 0.0_f64);
+            for (pl, p) in corners {
+                let off = (p.z - s.height(p.plan()).unwrap()) * pl.y.z.abs();
+                lo = lo.min(off);
+                hi = hi.max(off);
+                for (k, e) in strip.edges.iter().enumerate() {
+                    over = over.max(-inward[k] * e.e.cross(p.plan() - e.o));
+                }
+            }
+            (lo, hi, over)
+        };
+        for (name, sp) in [("Python's lay", &python), ("one across axis", &opened)] {
+            for (part, with_ends) in [("boxes", false), ("boxes and end points", true)] {
+                let (lo, hi, over) = figures(sp, with_ends);
+                println!(
+                    "  {name}, {part}: over S {lo:.4} to {hi:.4} (band {:.4} to {:.4}), past the edges {over:.4}",
+                    band.0, band.1
+                );
+            }
+        }
     }
     assert!((opened - ACCEPTED_JOINT).abs() < ACCEPTED_ROUND, "{opened}");
 }
