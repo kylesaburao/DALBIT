@@ -215,7 +215,14 @@ local function newRig(): Rig
 			end,
 		},
 		outcomes = { Completed = "Completed", Forfeit = "Forfeit", Left = "Left" },
-		pay = { shift = 0, job = 0 }, -- the take-over tests read no card
+		pay = { -- the take-over tests read no card
+			shift = function(_id: number): number
+				return 0
+			end,
+			job = function(_id: number): number
+				return 0
+			end,
+		},
 		chipId = "HallDj",
 		lineWord = "HALL DJ",
 		now = function()

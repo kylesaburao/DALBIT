@@ -10,12 +10,14 @@
 --   Hooks    -- DeckHooks' calls by user id: seat, unseat, job, busy, may, and renew (optional: a rollover's fresh shift on the same
 --               chip; absent, the line unseats and seats again)
 --   Outcomes -- DeckHooks.Outcome's values
---   Pay      -- the MOON a SHIFT and a JOB pay before the play multiplier (Kit.Profile.Earn's Shift and Job), for the turn-end card
+--   Pay      -- the MOON one SHIFT and one JOB pay a player as the profile credits them, the play multiplier applied
+--               (MixLinePay), for the turn-end card
 --   Deps     -- what MixLine is built from: decks, hooks, outcomes, pay, the chip's id and word, clocks, names, the stat bump, the
 --               Goals and crowd buses, the distance to DJ_SPOT, the publisher and the one-time warning, the longest hall track's
 --               length for the turn cap (nil: MixConfig.Turn.CapFallbackTrackSeconds stands in), and place (optional: stands a
 --               player who took the decks or joined back to back)
---   Ctx      -- the line's state: the Line, who this module seated, who is paid, the turn's ratings, JOB counts and JOBs paid, who
+--   Ctx      -- the line's state: the Line, who this module seated, who is paid, the turn's ratings, JOB counts and the MOON of
+--               the JOBs paid, who
 --               is being unseated (the stopped callback ignores them), the house hold, the last result, the notices and the
 --               turn-end cards
 -- ModuleScript at ServerScriptService.DalbitMix.MixLineTypes.
@@ -47,7 +49,7 @@ export type Hooks = {
 	renew: ((id: number) -> boolean)?,
 }
 export type Outcomes = { Completed: string, Forfeit: string, Left: string }
-export type Pay = { shift: number, job: number }
+export type Pay = { shift: (id: number) -> number, job: (id: number) -> number }
 export type Deps = {
 	decks: Decks,
 	hooks: Hooks,
@@ -75,7 +77,7 @@ export type Ctx = {
 	earns: { [number]: boolean },
 	ratings: { MixNames.RatingName },
 	jobs: { [number]: number }, -- the JOBs offered to each player this turn (at most Turn.Songs)
-	jobsPaid: { [number]: number }, -- those the shift book paid (DeckHooks.job true), for the turn-end card
+	jobsMoon: { [number]: number }, -- the MOON of those the shift book paid (DeckHooks.job true), for the turn-end card
 	ending: { [number]: boolean },
 	houseHeld: boolean,
 	result: MixLineView.Result?,
