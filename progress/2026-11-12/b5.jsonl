@@ -24,3 +24,4 @@
 {"id":"b5:53","writer":"b5","seq":53,"t":"2026-11-12T00:39:18.470Z","task":"b5:brief62-core-move","kind":"step","stage":"report","n":3,"total":3}
 {"id":"b5:54","writer":"b5","seq":54,"t":"2026-11-12T00:40:24.318Z","task":"b5:brief62-roof-p10","kind":"step","stage":"check","n":3,"total":4}
 {"id":"b5:55","writer":"b5","seq":55,"t":"2026-11-12T00:41:39.351Z","task":"b5:brief62-core-move","kind":"done","result":"pass","sha":"7759092a8"}
+{"id":"b5:56","writer":"b5","seq":56,"t":"2026-11-12T00:48:57.436Z","task":"land:b5r-62-seoul","kind":"done","result":"pass","sha":"5a301ad80"}
