@@ -1,14 +1,16 @@
 //! Ports `Tower.prototype.prism` (html lines 284 to 305): a prism between two polygons, `pb` at `y0` and `pt` at `y1`,
 //! its sides as quads and, without texture coordinates, its caps as fans (each fan triangle a quad with its last
 //! corner doubled). On `glass` each side face draws four times, in order: its texture key (`glass0` to `glass2`, by
-//! height with a jitter), its u offset, its room width and its v offset.
+//! height with a jitter), its u offset, its room width and its v offset. Each call is recorded whole ([`Prim::Prism`],
+//! with a glass prism's side faces), after its triangles.
 
-use super::Tower;
 use super::jsmath::{js_hypot, js_round};
 use super::poly::{F, Poly};
-use super::quad::{Uvs, quad};
+use super::quad::{Uvs, quad_tris};
 use super::rng::Lcg;
 use super::rooms::N;
+use super::rooms::faces::GlassTex;
+use super::{GlassFaces, GlassSide, Prim, Tower};
 use crate::Result;
 use crate::names::Mat;
 
@@ -79,15 +81,24 @@ impl Tower {
         y1: f64,
         opt: PrismOpt,
     ) -> Result<()> {
+        let tag = self.cursor.peek()?;
         self.tb(mat);
         let (pb, pt) = (&pb.pts, &pt.pts);
         let n = pb.len();
         let mut run = 0.0;
+        let mut sides = Vec::new();
         for i in 0..n {
             let j = (i + 1) % n;
             let l = js_hypot(&[pb[j][0] - pb[i][0], pb[j][1] - pb[i][1]]);
             let (key, uo, us, vo) = if mat == Mat::Glass {
                 let (key, uo, us, vo) = glass_face(rng, y1);
+                sides.push(GlassSide {
+                    tex: GlassTex::from_mat(key)?,
+                    uo,
+                    us,
+                    vo,
+                    run,
+                });
                 (key, Some(uo), us, vo)
             } else {
                 (mat, opt.uv, uvu(), 0.0)
@@ -101,7 +112,7 @@ impl Tower {
                     [uo + run * us, v1],
                 ]
             });
-            quad(
+            quad_tris(
                 self,
                 key,
                 [pb[i][0], y0, pb[i][1]],
@@ -112,14 +123,25 @@ impl Tower {
             )?;
             run += l;
         }
-        if opt.uv.is_none() && opt.caps {
+        let caps = opt.uv.is_none() && opt.caps;
+        if caps {
             for i in 1..n.saturating_sub(1) {
                 let top = |k: usize| [pt[k][0], y1, pt[k][1]];
                 let bottom = |k: usize| [pb[k][0], y0, pb[k][1]];
-                quad(self, mat, top(0), top(i), top(i + 1), top(i + 1), None)?;
-                quad(self, mat, bottom(0), bottom(i + 1), bottom(i), bottom(i), None)?;
+                quad_tris(self, mat, top(0), top(i), top(i + 1), top(i + 1), None)?;
+                quad_tris(self, mat, bottom(0), bottom(i + 1), bottom(i), bottom(i), None)?;
             }
         }
+        self.prims.push(Prim::Prism {
+            mat,
+            tag,
+            pb: pb.clone(),
+            pt: pt.clone(),
+            y0,
+            y1,
+            caps,
+            glass: (mat == Mat::Glass).then_some(GlassFaces { sides }),
+        });
         Ok(())
     }
 }

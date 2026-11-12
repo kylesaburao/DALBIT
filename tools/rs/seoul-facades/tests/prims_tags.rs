@@ -1,6 +1,6 @@
 //! The tag cursor (`study/tower.rs`): each piece takes the builder, the site, the outermost helper and the site's next
 //! call index; an inner helper leaves the outer one's name; leaving a scope restores inline drawing even when its body
-//! fails; a piece drawn before a builder is set is an error.
+//! fails; a piece drawn before a builder is set is an error; a peek gives the next tag without taking it.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use seoul_facades::FacadeError;
@@ -58,4 +58,16 @@ fn a_scope_ends_when_its_body_fails() {
     t.cursor.set_builder(Builder::Needle);
     t.box_w(Mat::Stone, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0).unwrap();
     assert_eq!(tags(&t)[0].helper, Helper::Inline);
+}
+
+#[test]
+fn peeking_gives_the_next_tag_without_taking_it() {
+    let mut t = Tower::new();
+    assert!(t.cursor.peek().is_err(), "no builder yet");
+    t.cursor.set_builder(Builder::Gust);
+    t.cursor.set_site(SITES[0]);
+    let peeked = t.cursor.peek().unwrap();
+    assert_eq!(t.cursor.peek().unwrap(), peeked, "a peek takes nothing");
+    assert_eq!(t.cursor.tag().unwrap(), peeked);
+    assert_eq!(t.cursor.peek().unwrap().call, peeked.call + 1);
 }

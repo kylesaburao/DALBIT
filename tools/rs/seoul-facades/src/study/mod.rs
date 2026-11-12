@@ -4,8 +4,9 @@
 //! (`tests/fixtures/<tower>.json`).
 //!
 //! This module holds the pieces ([`StudyPiece`], [`PieceTag`]) and the sink they go to ([`Tower`], keyed by material
-//! in first-use order through [`MatTable`]). The submodules port the study's functions, one wave-1 package each (the
-//! plan's section 14); until a package fills one, its functions return [`crate::FacadeError::Unported`].
+//! in first-use order through [`MatTable`]), with the primitive calls whole ([`Prim`], for the lowering). The submodules
+//! port the study's functions, one wave-1 package each (the plan's section 14); until a package fills one, its
+//! functions return [`crate::FacadeError::Unported`].
 
 pub mod ceiling;
 pub mod fbox;
@@ -17,6 +18,7 @@ pub mod needle;
 pub mod park;
 pub mod pieces;
 pub mod poly;
+pub mod prim;
 pub mod prism;
 pub mod quad;
 pub mod ring;
@@ -28,6 +30,7 @@ pub mod tower;
 use std::collections::BTreeMap;
 
 use crate::names::{Builder, Helper, Mat};
+pub use prim::{GlassFaces, GlassSide, Prim};
 
 /// One piece the study draws, in the study's frame.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -159,6 +162,8 @@ pub struct Tower {
     pub count: usize,
     /// Where the next piece comes from: the attribution every push tags its piece with.
     pub cursor: TagCursor,
+    /// The primitive calls whole, in draw order ([`prim`]): what the lowering reads besides the boxes and blobs.
+    pub prims: Vec<Prim>,
 }
 
 /// The attribution state a build draws under, matching the node harness's (`oracle/recorder.js`): the builder, the html

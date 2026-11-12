@@ -46,22 +46,26 @@ impl TagCursor {
         }
     }
 
-    /// The next piece's tag: the builder, the outermost helper (or [`Helper::Inline`]), the site and the site's next
-    /// call index, which it advances. A piece drawn before [`TagCursor::set_builder`] is a
-    /// [`FacadeError::UnknownKey`] on the builder table with an empty key.
-    pub fn tag(&mut self) -> Result<PieceTag> {
+    /// The tag the next piece will take, without advancing the call index (a primitive record's tag: its first
+    /// piece's). Before [`TagCursor::set_builder`] it is a [`FacadeError::UnknownKey`] on the builder table with an
+    /// empty key.
+    pub fn peek(&self) -> Result<PieceTag> {
         let builder = self.builder.ok_or_else(|| FacadeError::UnknownKey {
             table: BUILDER_TABLE,
             key: String::new(),
         })?;
-        let call = self.calls.entry(self.site).or_insert(0);
-        let tag = PieceTag {
+        Ok(PieceTag {
             builder,
             helper: self.helper.unwrap_or(Helper::Inline),
             site: self.site,
-            call: *call,
-        };
-        *call += 1;
+            call: self.calls.get(&self.site).copied().unwrap_or(0),
+        })
+    }
+
+    /// The next piece's tag ([`TagCursor::peek`]), advancing its site's call index.
+    pub fn tag(&mut self) -> Result<PieceTag> {
+        let tag = self.peek()?;
+        self.calls.insert(self.site, tag.call + 1);
         Ok(tag)
     }
 }
