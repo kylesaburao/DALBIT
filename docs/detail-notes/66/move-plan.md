@@ -69,7 +69,7 @@ north). The court between the plate and the facade is
 
 | # | Where it doesn't fit as it is | Proposed answer |
 |---|---|---|
-| F1 | **Turn.** J stands 30.928 degrees off plan axes and the building stands on them. Left unturned, the 240 plate does not fit: centred on the axis two corners poke 2.1 through J's face, and with the lift lobby's middle on the axis one pokes 16.8. Unturned it would also sit skew to every face, the mismatch the user rejected for the lift lobbies ("rotation is screwed up from the building", item 30). | Turn the building with the storey: yaw -30.928, the smallest turn that lines it up, so its west glass still faces west-north-west and the sunset. What the turn costs is in section 8: every runtime test that assumes plan axes moves into the building's own frame. |
+| F1 | **Turn.** J stands 30.928 degrees off plan axes and the building stands on them. Left unturned, the 240 plate does not fit: centred on the axis two corners poke 2.1 through J's face, and with the lift lobby's middle on the axis one pokes 16.8. Unturned it would also sit skew to every face, the mismatch the user rejected for the lift lobbies ("rotation is screwed up from the building", item 30). | Turn the building with the storey: yaw -30.928, the smallest turn that lines it up (the quarter-turn the other way does not fit with the lifts on the axis). The frozen sun stands 14 degrees south of west (README section 9). Today the west glass faces it 14 off; turned, the west glass faces 31 north of west and the south glass 31 west of south, so each stands 45 from the sun and the low light comes in across the south-west corner. Lighting is frozen and is not changed. The 5-degree sun passes under J's roof; the facade's posts and braces and the ring's planting (to about 26 above the slab) throw shadows, mostly below the main floor, which is 31 above the slab. The test-place look (section 9 step 3) shows it before any turn. What the turn costs is in section 8: every runtime test that assumes plan axes moves into the building's own frame. |
 | F2 | **Where on the axis.** The plate is smaller than J, so its place is a choice. | The lift lobby's middle on GUST's axis: the house's lifts stand on the tower's axis, and their G lobby is at the middle of GUST's ground hall, where b6's lobby stands now. The alternative, the plate centred in J (97.5 east and west, 42.5 north and south), puts the lifts 53.9 off the axis. |
 | F3 | **Height.** The building is 92 tall and the storey 92 (2,000 to 2,092), but the slab's top is at 2,001 and the lift row at 2,001. | Y0 12, the user's "Full 92". The lower deck's bottom stud sits inside b6's 2-thick slab (buried, a declared contact) and the upper deck's top meets the roof's underside. The lifts stop at 2,012 (150) and 2,032 (151), not 2,001. |
 | F4 | **GUST's `SkyFloor` lobby and the shell b6 builds round it (item 30.3)** stand where the building's core lands. | Item 30.3 builds them now and its turn comes first (b6). They retire at the move's turn as a clean removal of their elements and GUST's lift rows. |
@@ -151,8 +151,10 @@ no NPCs.
 builders use it too. Proposed: `Kit.world` stays as it is (the site's mapping, and the frame the Build constructs
 in); Kit gains one named building frame (a position, a yaw and Y0) with one pair of conversions, plate to world and
 world to plate. The Build constructs the Building as today and sets the finished model on the frame as its last step
-(README section 2: "moving the building later is one PivotTo"). The snapshot is taken in the building's own frame, so
-`building.sums` reads the same before and after the move. Every runtime test then runs in plate coordinates after the
+(README section 2: "moving the building later is one PivotTo"). The snapshot is taken in the building's own frame (each part's CFrame relative to the frame, rounded as today),
+so `building.sums` is meant to read the same before and after the move. Step 1 proves that only at today's place;
+the test-place look (step 3) builds on the turned frame and compares its rows with the committed ones, and any row
+that differs only by how a turned orientation is written is settled in `Snapshot.luau` there, before the move's turn. Every runtime test then runs in plate coordinates after the
 one conversion, so the axis-aligned boxes stay axis-aligned.
 
 **Stamped attributes.** The Build also writes world values into attributes that scripts read: motion pivots
@@ -164,7 +166,8 @@ pass from a fixed table, with no check and retry, so it is not one of the fix-up
 "Construction architecture" forbids; giving every constructor the frame before it stamps would touch each of them
 for the same result. An offline test builds
 on the mock with a turned, raised frame and checks that each named attribute keeps its value relative to its own
-part, and that no CFrame- or Vector3-valued attribute is missing from the table.
+part, and that every attribute the Build sets is either in the table or in a second list of attributes that hold no
+place (so a height stored as a plain number cannot be missed).
 
 From a helper's read of the repo (file and line in its survey); "no owner" means `docs/builders/README.md` names no
 current builder, and the director names one.
@@ -197,7 +200,7 @@ current builder, and the director names one.
 | GUST's ground hall | b6's two-door lobby and core | The house's G lobby | gust-lobby, b6 |
 | Context and district (`studio/context`) | The megatall, its G hall, the Sky Garden, the skyline | The junction infill at the old site, built in the move's turn (section 7) | no owner |
 | Streaming | The building is 2,000 above the street at both sites | A check in a test place that the storey streams in for a player spawning in it | gust-sky (proposed) |
-| `Workspace.README` | Sections 1 to 3, 5, 16, 20 to 27, 32, 33.4 describe the old site | Rewritten at the move's turn | each section's owner |
+| `Workspace.README` | Sections 1 to 3, 5, 16, 20 to 27, 32, 33.4 describe the old site | Rewritten at the move's turn | gust-sky (proposed), each system's owner supplying its section's text |
 
 Hanmadang's saved numbers do not change: no stadium, rig or tower show fixture moves. But the numerics manifest
 (`docs/detail-notes/45-precomputed-shows/tools/numerics_manifest.json`) is shared by ECLIPSE and Hanmadang and
@@ -214,13 +217,14 @@ byte for byte, since no geometry changes.
    by `land.sh` per owner. Offline, then **turn 1**: the Building built as a sibling and swapped in as always (`docs/ops/rules.md` "Building
    in the place"), with a trial diff that must be empty.
 2. **The Sky Garden's runtime to SKY GATE's park** (brief 64 item 21's follow-on, its own brief and owner); the house
-   lifts lose floor 181 and the service lift its GARDEN stop. **Turn 2.** It can run beside step 1.
+   lifts lose floor 181 and the service lift its GARDEN stop. **Turn 2.** It can run beside step 1, and must be done before step 4.
 3. **A look in a test place:** the Building set on the new frame beside the Rust towers, with the facade glazing
    tried (F8), streaming checked, ECLIPSE's show played, the lifts riding G, 150, 151, the pathfinding gate run on the turned building, and an NPC
    party arriving from G, seated, served and leaving (the navmesh is rebuilt on a building 30.9 degrees off the
    world's axes, with lift doors 5 wide), with the fans, doors, sizzle and sounds checked for the stamped attributes.
    No MOONLIGHT turn.
-4. **The move, one hold, turn 3:** b6's towers (GUST's sky lobby, shell and rows out, the facade of section 5, the
+4. **The move, one hold, turn 3** (after steps 1, 2 and 3, and after item 30.3's turn has delivered GUST's sky
+   lobby, which this turn removes): b6's towers (GUST's sky lobby, shell and rows out, the facade of section 5, the
    house G lobby in the ground hall), the old site's junction infill, then the Building built as a sibling on the
    new frame and swapped in with its fins gone, the gates, and one Play on the main path: spawn, ride G to 151 and
    back, walk both floors, one NPC party from arrival to leaving, a song in ECLIPSE. The portal's updraft edges stay live.
@@ -236,7 +240,8 @@ The place stands at 397,491 of 750,000.
 ## 10. Questions for the user (one proposed answer each)
 
 1. **The turn and the place (F1, F2).** Proposed: the building turns with the storey (30.928 degrees clockwise), its
-   lift lobby's middle on GUST's axis.
+   lift lobby's middle on GUST's axis. The sunset then falls across the south-west corner, 45 degrees off the west
+   glass and off the south glass, where today it is 14 off the west glass; Lighting stays as it is.
 2. **Height (F3).** Proposed: the building raised 12, filling 2,000 to 2,092, the lifts stopping at 2,012 and 2,032.
 3. **The facade (section 5, F5, F8, F9).** Proposed: J's faces glazed clear in GUST's design with the near-view detail
    listed, the warm glow coming from the restaurant itself; one new transparent tower finish for that glazing; the
