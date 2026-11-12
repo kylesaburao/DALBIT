@@ -10,16 +10,18 @@ list is this seat's to ask.
 tools/hud vanished): MOONLIGHT 34872 (main, auto-pull on); TestPlace2 34873 b6; TestPlace 34874 g2; TestPlace3 34875
 g4. No test place has the Rust towers built.
 
-**Builders (new this session):** b6 (item 30: 30.3 Luau done on b6-64-item30-lifts 3a73c22fe, Rust on b6-64-item30
-building; then the service-lift doors, shaft floors, check rows, integration, 30.1's tower side from the accepted joint
-drawing, brief 64 item 34; the deferred tower Play in MOONLIGHT after the turn, with turned-door checks), b5 (item 30:
-the seoul-site Rust port, S1 to S6, Stage A parity then B; the stadium closure and doors after b6's drawing lands; P15
-and P16 land together), b4 (landed clash, sdef, caps, docland, capsland, mholdguard, docsimg; gate-slot Part A HELD:
-the user said "Not now" to the hook diff, brief 62), g2 (MOON boards accepted and landed 6a5214a74; g2-goals189-r2
-6a987a05b to land after proofs, then the TestPlace move and capture run), g4 (ECLIPSE E1 to E4 landed and dormant;
-guest-set branch g4-guestset after proofs; then E5 with the enable, then E6, a two-client Play needing the user), b7
-(detail pass, skeleton on main 5f5a8de6a, three packages building), six Fable fit-out builders in their judge loops
-(item 33; docs/detail-notes/64/fitout-brief.md). Part cap 750,000 (rules.md). b2 and b3 paused.
+**Usage cut (the user, 2026-11-12 11:05, at 54% of the window: "Critical path only" until the 11pm reset).** Only
+item 30 runs: b6 (joint build, towers --write, the MOONLIGHT turn, the tower Play) and b5 (TestPlace2 doors build and
+Play, Below heads fact, Site Stage B, its share of the turn). Everyone else finishes the step in flight and idles: g2
+(fix round 4 then idle; the recapture after the reset), g4 (E6 Play then idle), b4 (gencheck then idle), b7's Opus merge
+implementer a5936568a4c5f3231 (old Fable b7 idle at 03bf66ce0; its hand-back to the director, held for the new Opus b7).
+
+**Builders after the user's model rule** (builder.md: Opus orchestrates and builds, Fable design subagents for fine
+detail): the Fable builders hand over at their design step's end; new Opus builders of the same names start from their
+area files after the reset: b7 (03bf66ce0), needle-sky (89a8aa097), skygate-sky (7bd31aac6), and gust-lobby,
+needle-lobby, skygate-lobby, gust-sky when their denser plans and the move plan land. The fit-out builds (brief 64 item
+36: denser lobbies) and MOONLIGHT's move (brief 66, answered; build after item 30 and the Sky Garden brief) wait for the
+reset. TestPlace2 is b5's for item 30; TestPlace g2's; TestPlace3 g4's.
 
 **Order:** item 30 before the tower Play; b4's clash (cold cargo build) before b5 starts; Plays in MOONLIGHT one at a
 time and never during a write turn, each cleared by this seat.
