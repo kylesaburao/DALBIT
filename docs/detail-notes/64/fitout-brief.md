@@ -64,8 +64,19 @@ megatall setting and palette hold (README sections 1, 7 and 16). MOONLIGHT is an
    `docs/detail-notes/64/fitout/<your name>/` (committed design material, docs-only push), so the user can judge the
    layout.
 
-No build starts until the director releases it: the combined part budget of the six (plus b7's about 17,900, on a
-place at 397,491 of 500,000) goes to the user first.
+**The part cap is 750,000** (the user, 2026-11-12: "750k part is approved"; the place is at 397,491). Plan to the
+restaurant's level; say your share.
+
+**The judge loop (brief 64 item 33).** Write your plan to `docs/detail-notes/64/fitout/<your name>/plan.md`. Then, each
+round, start a new `general-purpose` subagent with `model: "sonnet"` as the judge. Give it the plan path, this brief,
+brief 64 items 18 to 33, the study, the README sections and the sources to check, but not your reasoning. It returns
+issues ranked blocker, visible or minor, each with its evidence: against the study, the brief or the user's words; a
+boundary with b6, b7 or a sibling; unbuildable or unreachable; a restaurant-level kind missing; a wrong part estimate;
+clearance (README section 4). Fix every issue, or record a minor one as not applicable with the reason (the next judge
+checks it), and commit the plan. Repeat with a fresh judge, at most 5 rounds, until a judge finds no issues. Then report
+to the director: the plan path and sha, the rounds and each round's issue count, what remains, and every departure from
+the accepted study with one proposed answer each (those still need the user's word). The build is released by the
+director after that report.
 
 ## Standing rules
 
