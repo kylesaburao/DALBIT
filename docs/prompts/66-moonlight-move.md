@@ -41,3 +41,13 @@
    building's own glass and the study's mid ring stay.
 4. **The Sky Garden:** "Move to SKY GATE's park": its runtime moves to SKY GATE's park first, in its own brief; floor
    181 retires.
+5. **Lifts and arrival:** the user: "I want the 6 lift, player spawn, and existing elevator hall moved into gust": the
+   house's six lifts, the player spawn and the existing elevator hall all move into GUST (the hall and spawn to GUST's
+   ground hall, the lifts as GUST's core lifts up to the building).
+6. **Court:** "Garden court, later": a garden court on the slab at 2,001 in a later phase, one stair from the portal's
+   north end.
+7. **Ring:** "Open it": four level doorways on the chamfer faces, a walk among the planting, updraft edges on the band;
+   the band's guard is the fall edge.
+8. **ECLIPSE's saved show data:** "Keep it in the building's frame": the data stays relative to the building and playback
+   applies the building's new frame, so no saved number changes. This departs from the standing movement-data
+   procedure for this move only, by the user's word.
