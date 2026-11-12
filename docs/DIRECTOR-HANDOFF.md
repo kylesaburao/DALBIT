@@ -29,19 +29,18 @@ where it shortens delivery; a recurring fault gets a tool or hook guard (DIRECTO
 configuration (rules.md; the repo pins Python 3.15.2 in its own .python-version only); don't overdo accuracy; no look
 before delivery (brief 64 item 26).
 
-**The order to MOONLIGHT:**
-1. **towerfix2** (b2, k-bbq-roblox-b2-sp5 at 6ec89b9de): waits on b3-needle-roof-final (b3: an implementer adding the
-   exact-match accepted entries for the 0.48 tie-plate lip and beam 002's gap, then the dj-lock merge; no force push).
-   Then b2: gate and suites, the hold (`places.sh hold seoul_plan_check prepared_freshness --regen towerfix2`), the
-   regeneration, the expected diff (stale Site page; 133 Site parts named or the writer stops), one moonlight-writer
-   turn. Then b2 sends b6 its Towers changes.
-2. **b4-62-retire** lands on my word after that turn: deletes the Python Seoul suites, seoul_plan_check and
-   prepared_freshness; a which_suites test keeps them gone.
-3. **b6's one turn branch:** the stack (wave 2: lowering, rooms, seals, L4-L8, 46 Kit entries), R1 (pages, binary),
-   b6-64-rows (SeoulRows nonatomic stream, levelOfDetail cell), G2 (drum interface), G3b (ground level, lobbies,
-   lift lobbies), G5 (bank per leg; names item 25), the 5 changed palette-01 values; one land.sh, the hold, one
-   moonlight-writer turn. D1a (Folders/Models) and the deploy driver (b4) follow. Wave 0 and 1 are on main (b545ea465).
-   Count about 76,200 tower parts (items 24 eaves as plates); MOONLIGHT about 395,500 of 500,000.
+**The ship plan (the user, 2026-11-11 night: "define a concrete plan of how to actually ship the tower work"):**
+1. **towerfix2** (b3 then b2): b3's two helpers (accepted entries, dj-lock) pass, b3 pushes b3-needle-roof-final, b2 runs
+   gate and suites, the hold, the regeneration, the expected diff and one moonlight-writer turn. The last Python change.
+2. **b4-62-retire** lands right after: the Python Seoul suites (94.5% of suite time) leave every later landing.
+3. **b6-64-turn** (b6's integrator T1, building now): the wave-2 stack, R1 (409b06760: 64,012 parts, 1,505 elements),
+   rows (db07d6333), G5 (b41dfa891), the 5 palette values, then G2 and G3b (about 5,700 parts, still running). The
+   combined build and every blocking towers check run first, every FAIL listed at once, smallest fixes only.
+4. **One land.sh** of b6-64-turn on main after retire, the hold, the expected diff, one moonlight-writer turn, on
+   essentials (regeneration, plan checks, gate, rehearsal build, one Play; other suite failures to the next pass).
+- **Paused until that turn:** D1a, the deploy driver (unless b6 says the turn needs it), b4's guards except tgt and
+  Columns (gameplay's 271-suite cost), b5's Production and Stadium packages. No additions: questions keep today's build.
+- **The decider:** G2 and G3b. If they aren't green when the rest is, the user gets one question with b6's facts.
 
 **Tooling guards (b4), landing one at a time:** tgt (refuse the shared CARGO_TARGET_DIR), sdef (cache on by default,
 count line first), client (client-only diffs never pick context/club suites), caps (cargo in the pool, one landing at a
