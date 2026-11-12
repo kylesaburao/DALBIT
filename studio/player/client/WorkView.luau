@@ -12,11 +12,22 @@
 --   rules.state(raw) -> View?              a State decoded: { open, chips = { { id, state, lock? } }, locks = { { key, moon,
 --                                          robux, pass } }, shift = { chip, since, rank? }?, job?, host?, deck?, line? };
 --                                          nil when raw is no State
---   rules.groups(view) -> { Group }        the WORK panel: each group in T.Groups' order with its chips { id, word, state,
---                                          look (a HudNames state: Lit the chip on shift, Rest an OPEN chip, Unavailable
---                                          a FULL or a LOCKED chip: T.Locked), tap (a Tap name, or nil) }; a group without
---                                          chips left out. A chip in N.State.Line (the line chip, always) reads T.JoinLine at
---                                          rest and its tap is ClockIn from any shift (the server sends it to the line)
+--   rules.groups(view, barred?) -> { Group }   the WORK panel: each group in T.Groups' order with its chips { id, word,
+--                                          state, look (a HudNames state: Lit the chip on shift, Rest an OPEN chip,
+--                                          Unavailable a FULL or a LOCKED chip: T.Locked), tap (a Tap name, or nil) }; a group
+--                                          without chips left out. A chip in N.State.Line (the line chip, always) reads
+--                                          T.JoinLine at rest and its tap is ClockIn from any shift (the server sends it to
+--                                          the line); while the player is barred from the line after a skip (barred: the bar's
+--                                          clock, mm:ss) it reads T.BackIn with that clock, Unavailable, with no tap
+--   rules.lockRow(view, row, money, words) -> LockModel   a lock's rows (the States board, brief 61 item 157 BC-DJ-21):
+--                                          the heading (T.JoinLine over the line chip's lock, else the role's word,
+--                                          T[Lock_<key>]); with the balance known and under the price, BALANCE and the balance,
+--                                          and the MOON chip unavailable as T.NeedMore with the shortfall; else UNLOCK with its
+--                                          price (Spend), whose tap asks first: while money.confirming, the confirm instead
+--                                          (T.UnlockQuestion with the role's word, PRICE and the price, CONFIRM with the price,
+--                                          CANCEL). The pass chip is the pass's name (words.passName) with its Robux price, or
+--                                          T.PassUnavailable with no Id; none while money.canBuy is false (Robux purchases
+--                                          hidden by policy). words: passName, price(n), robux(n), number(n), confirm, cancel
 --   rules.shiftWord(view) -> string?       the ON SHIFT pill's role word: the chip's word, with the rank word before it
 --                                          (T.RankFormat) when the State carries one
 --   rules.chipWord(id) -> string?          a chip's word
@@ -98,6 +109,32 @@ export type View = {
 	line: string?,
 }
 export type GroupChip = { id: string, word: string, state: string, look: string, tap: string? }
+-- a lock row's chip: its word, its state (a price or nothing), its look (a HudNames state) and whether a tap acts
+export type LockChip = { word: string, state: string, look: HudNames.State, tap: boolean }
+-- a lock's rows: its heading; the balance row (while short); the MOON chip and the pass chip (nil when hidden by policy);
+-- or, while asked, the confirm: its question, its price, CONFIRM (with the price) and CANCEL
+export type LockConfirm = { question: string, priceLabel: string, price: string, confirm: string, cancel: string }
+export type LockModel = {
+	key: string,
+	heading: string,
+	balance: { label: string, value: string }?,
+	unlock: LockChip,
+	pass: LockChip?,
+	confirm: LockConfirm?,
+}
+-- what the lock row reads besides the State: the balance (nil until the profile says), whether Robux purchases are
+-- allowed, and whether this row's UNLOCK is asking
+export type LockMoney = { balance: number?, canBuy: boolean, confirming: boolean }
+-- the words and formats the lock row takes from Kit (the pass's name, MoonRules' price formats, Kit.MoonPanel's
+-- CONFIRM and CANCEL)
+export type LockWords = {
+	passName: string,
+	price: (n: number) -> string,
+	robux: (n: number) -> string,
+	number: (n: number) -> string,
+	confirm: string,
+	cancel: string,
+}
 export type Group = { group: string, word: string, chips: { GroupChip } }
 export type Diff = { add: { OfferRaw }, change: { OfferRaw }, remove: { string } }
 export type CardStep = { word: string, look: string }
@@ -130,7 +167,8 @@ export type Deck = {
 export type Rules = {
 	list: (text: unknown) -> { string },
 	state: (raw: unknown) -> View?,
-	groups: (view: View?) -> { Group },
+	groups: (view: View?, barred: string?) -> { Group },
+	lockRow: (view: View?, row: LockRow, money: LockMoney, words: LockWords) -> LockModel,
 	chipWord: (chipId: string?) -> string?,
 	shiftWord: (view: View?) -> string?,
 	line: (view: View?) -> string?,
@@ -355,7 +393,7 @@ function WorkView.new(N: Names, T: Values, chips: { ChipRow }): Rules
 		return nil
 	end
 
-	function R.groups(view: View?): { Group }
+	function R.groups(view: View?, barred: string?): { Group }
 		local byId: { [string]: ChipRow } = {}
 		for _, c in chips do
 			byId[c.id] = c
@@ -373,13 +411,17 @@ function WorkView.new(N: Names, T: Values, chips: { ChipRow }): Rules
 					local isOpen = s.state == N.State.Open and not locked
 					local look = chipLook(s.id == current, isOpen or isLine)
 					local tap: string? = nil
-					if isLine and s.id ~= current then
+					local isBarred = isLine and barred ~= nil
+					if isBarred then
+						look = CHIP.Unavailable
+					elseif isLine and s.id ~= current then
 						tap = TAP.ClockIn -- joining the line keeps the shift the player is on
 					elseif isOpen and s.id ~= current then
 						tap = if current ~= nil then TAP.Switch else TAP.ClockIn
 					end
 					local state = if locked
 						then T.Locked
+						elseif isBarred then string.format(T.BackIn, barred)
 						elseif isLine then T.JoinLine
 						elseif isOpen then T.Open
 						else T.Full
@@ -679,6 +721,52 @@ function WorkView.new(N: Names, T: Values, chips: { ChipRow }): Rules
 			end
 		end
 		return { open = host.open == true, parties = parties }
+	end
+
+	-- the lock's heading: the line chip's words when it is the line chip the lock holds, else the role's word
+	local function lockHeading(view: View?, lockKey: string): string
+		if view ~= nil then
+			for _, c in view.chips do
+				if c.lock == lockKey and c.state == N.State.Line then
+					return T.JoinLine
+				end
+			end
+		end
+		return words(P.Lock .. lockKey) or lockKey
+	end
+
+	function R.lockRow(view: View?, row: LockRow, money: LockMoney, w: LockWords): LockModel
+		local short = money.balance ~= nil and money.balance < row.moon
+		local model: LockModel = {
+			key = row.key,
+			heading = lockHeading(view, row.key),
+			balance = nil,
+			unlock = { word = T.Unlock, state = w.price(row.moon), look = CHIP.Rest, tap = true },
+			pass = nil,
+			confirm = nil,
+		}
+		if short then
+			local need = row.moon - (money.balance :: number)
+			model.balance = { label = T.Balance, value = w.price(money.balance :: number) }
+			model.unlock =
+				{ word = string.format(T.NeedMore, w.number(need)), state = "", look = CHIP.Unavailable, tap = false }
+		elseif money.confirming then
+			local role = words(P.Lock .. row.key) or row.key
+			model.confirm = {
+				question = string.format(T.UnlockQuestion, role),
+				priceLabel = T.Price,
+				price = w.price(row.moon),
+				confirm = w.confirm,
+				cancel = w.cancel,
+			}
+		end
+		if money.canBuy and row.pass then
+			model.pass = { word = w.passName, state = w.robux(row.robux), look = CHIP.Rest, tap = true }
+		elseif money.canBuy then
+			model.pass =
+				{ word = w.passName, state = T.PassUnavailable :: string, look = CHIP.Unavailable, tap = false }
+		end
+		return model
 	end
 
 	function R.panelWidth(cellW: number, cols: number): number
