@@ -7,7 +7,7 @@
 --     AudioPlayer (MixEngine.deckPlayer in the venue's chain, names.audio) and that deck's loaded key, the lit deck being the
 --     state Configuration's (names.state) MixVenueNames.Attr ShowDeck from its ShowAt (server time) on, the other deck until
 --     then (MixShowDeck.litAt), and each key its Track attribute; no deck lit: no music (nil, nil);
---   - the DJ's own lights ("Instant for the DJ", brief 61 item 193.5): given an engine, while this client is bound to the
+--   - the DJ's own lights ("Instant for the DJ", brief 61 item 193.5): while this client is bound to the
 --     venue and has presses the server hasn't echoed, the lit deck and the keys are predicted from the engine's merged state
 --     (MixOnAirLocal's rule, sampled on the engine's change for the venue's container and as the source is read), and a LOAD
 --     pressed here is handed to prepare at the press. Listeners and the server's own readers (the stage hold, the dancers)
@@ -21,8 +21,8 @@
 --   attribute set to a key), and each already loaded as it binds, is handed to the rig's prepare once.
 --   MixOnAir.new(zone, scope, engine?) -> OnAir?   nil when no enabled venue plays that zone (the rig then follows the house
 --       alone). Its watches live in scope: the caller cleans it when the rig's session stops. engine: the DJ's engine for
---       the venue (Engine: state, pending, trackOf and changed, fired with a container; nothing passes one yet); nil
---       predicts nothing
+--       the venue (Engine: state, pending, trackOf and changed, fired with a container); nil: MixEngine's own (its state,
+--       pending, trackOf and changed), whose pending is 0 on a client that owns no deck there
 -- Types: Source, OnAir (RigStadium's, by shape), Engine. ModuleScript at ReplicatedStorage.DalbitPlayer.MixOnAir. Mirror of
 -- studio/player/client/MixOnAir.luau. Its pure parts are tested by ReplicatedStorage's DalbitMix/tests/mix_on_air_rules.luau and
 -- mix_on_air_local.luau.
@@ -60,6 +60,14 @@ for _, deck in Deck.Ids do
 end
 table.freeze(TRACKS)
 
+-- the engine a MixOnAir reads when it is given none: MixEngine's per-container accessors and its change signal
+local ENGINE: Engine = table.freeze({
+	state = MixEngine.state,
+	pending = MixEngine.pending,
+	trackOf = MixEngine.trackOf,
+	changed = MixEngine.changed,
+})
+
 local MixOnAir = {}
 
 -- the enabled venue whose decks take over zone, or nil
@@ -77,12 +85,13 @@ function MixOnAir.new(zone: string, scope: Scope.Scope, engine: Engine?): OnAir?
 	if entry == nil then
 		return nil
 	end
+	local deckEngine: Engine = if engine ~= nil then engine else ENGINE
 	local names = entry.names
 	local showDeck: unknown, showAt: unknown = nil, nil -- the state's published switch, as last read
 	local handed = false
 	local here = false -- this client is bound to the venue
 	local state: Instance? = nil
-	local view = MixOnAirLocal.new(engine, names.audio) -- the deck lit and each deck's loaded key while bound
+	local view = MixOnAirLocal.new(deckEngine, names.audio) -- the deck lit and each deck's loaded key while bound
 	local players: { [string]: AudioPlayer } = {} -- each deck's local player, as last found
 	local prepare: ((trackKey: string) -> boolean)? = nil
 	local warned = false
@@ -134,9 +143,7 @@ function MixOnAir.new(zone: string, scope: Scope.Scope, engine: Engine?): OnAir?
 			MixOnAirLocal.reset(view)
 			table.clear(players)
 		end)
-		if engine ~= nil then
-			session:add(engine.changed:Connect(readEngine))
-		end
+		session:add(deckEngine.changed:Connect(readEngine))
 		LineWhenChild(ReplicatedStorage, names.state, session, function(config: Instance)
 			state = config
 			readShow()
