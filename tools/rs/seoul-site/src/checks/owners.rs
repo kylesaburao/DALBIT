@@ -3,12 +3,12 @@
 //! and the footings' clearance over the whole section, `site.over_footings` (W). A part is its plan outline, the
 //! convex hull of its corners (`rd.corners`), tested against each owner's raw outline at grade (`Site.owners`).
 
-use geom::pymath::radians;
 use geom::lattice::MILLI;
+use geom::pymath::radians;
 use geom::{Vec2, Vec3};
-use seoul_core::rows::Part;
 use poly::convex::{convex_hull, overlap};
 use poly::locate::dist_pt_poly;
+use seoul_core::rows::Part;
 use seoul_core::rows::geometry::corners;
 
 use crate::checks::geo::HALF_STEP;
@@ -32,7 +32,7 @@ pub fn lattice_slack(p: &Part, corners: &[Vec3]) -> f64 {
         .iter()
         .map(|q| (*q - Vec3::new(c[0], c[1], c[2])).length())
         .fold(0.0, f64::max);
-    let turned = p.angles.iter().filter(|(_, (poly, _, _))| poly.iter()|a| a.0 != 0).count();
+    let turned = p.angles.iter().filter(|a| a.0 != 0).count();
     #[allow(clippy::cast_precision_loss)]
     let turn = turned as f64 * r * radians(half);
     half + half * HALF_STEP + turn
@@ -46,11 +46,6 @@ fn outlines(s: &Subject) -> Result<Vec<(Vec<Vec2>, f64, f64)>, SiteError> {
         let z0 = c.iter().map(|q| q.z).fold(f64::INFINITY, f64::min);
         let plan: Vec<Vec2> = c.iter().map(|q| Vec2::new(q.x, q.y)).collect();
         out.push((convex_hull(&plan)?, z0, lattice_slack(p, &c)));
-    }
-    Ok(out)
-}|q| q.z).fold(f64::INFINITY, f64::min);
-        let plan: Vec<Vec2> = c.iter().map(|q| Vec2::new(q.x, q.y)).collect();
-        out.push((convex_hull(&plan)?, z0));
     }
     Ok(out)
 }
@@ -131,7 +126,7 @@ pub fn within_bounds(s: &Subject) -> Result<Vec<SiteOutcome>, SiteError> {
     let bad: Vec<usize> = outlines(s)?
         .iter()
         .enumerate()
-        .filter(|(_, (poly, _))| poly.iter().any(|q| !v.inside(*q, -BOUNDS_EPS)))
+        .filter(|(_, (poly, _, _))| poly.iter().any(|q| !v.inside(*q, -BOUNDS_EPS)))
         .map(|(i, _)| i + 1)
         .collect();
     let pb = s

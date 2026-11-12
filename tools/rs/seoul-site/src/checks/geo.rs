@@ -17,7 +17,12 @@ pub const HALF_STEP: f64 = 0.5;
 
 /// The distance from `p` to plan rect `r`, 0 inside (`rect_dist`).
 #[must_use]
-pub fn rect_dist(/// Whether two plan rects overlap by more than [`OVERLAPS_EPS`] each way (`district_plan.overlaps`).
+pub fn rect_dist(r: &PlanRect, p: Vec2) -> f64 {
+    let [x0, y0, x1, y1] = *r;
+    datum::rect_dist(p.x, p.y, &datum::PlanRect { x0, y0, x1, y1 })
+}
+
+/// Whether two plan rects overlap by more than [`OVERLAPS_EPS`] each way (`district_plan.overlaps`).
 #[must_use]
 pub fn overlaps(a: &PlanRect, b: &PlanRect) -> bool {
     overlaps_by(a, b, OVERLAPS_EPS)
@@ -28,16 +33,6 @@ pub fn overlaps(a: &PlanRect, b: &PlanRect) -> bool {
 pub fn overlaps_by(a: &PlanRect, b: &PlanRect, eps: f64) -> bool {
     let bx = |r: &PlanRect| Box2::new(r[0], r[1], r[2], r[3]);
     bx(a).overlaps(&bx(b), eps)
-}, p: Vec2) -> f64 {
-    let [x0, y0, x1, y1] = *r;
-    datum::rect_dist(p.x, p.y, &datum::PlanRect { x0, y0, x1, y1 })
-}
-
-/// Whether two plan rects overlap by more than [`OVERLAPS_EPS`] each way (`district_plan.overlaps`).
-#[must_use]
-pub fn overlaps(a: &PlanRect, b: &PlanRect) -> bool {
-    let bx = |r: &PlanRect| Box2::new(r[0], r[1], r[2], r[3]);
-    bx(a).overlaps(&bx(b), OVERLAPS_EPS)
 }
 
 /// A tower's footprint parts.

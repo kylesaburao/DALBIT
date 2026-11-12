@@ -1,9 +1,10 @@
 //! `site.district.main` (layer 1, package S1): DistrictPlan's values the Site reads (`DistrictPlan.luau`'s GROUND.D,
-//! GROUND.plates, GROUND.street, PLACES.D, STREETS and the BVX_S and BVX_N BLOCKS, read with luaupage), with `SETBACK`
-//! from `consts::district`.
+//! GROUND.plates, GROUND.street, PLACES.D, STREETS and the Site's walk BLOCKS, read with luaupage), with `SETBACK` from
+//! `consts::district`.
 //!
 //! - [`read`]: the [`District`] fact from the page's table.
-//! - [`streets`]: the street sections and where the boulevard's walks end ([`District::walk_ends`]).
+//! - [`streets`]: the street sections, where the boulevard's walks end ([`District::walk_ends`]), the roadways
+//!   ([`District::roadways`]) and the Site's walks ([`District::site_walks`]).
 //! - [`plates`]: the district's bounds from the ground's plates ([`District::bounds`]).
 //! - [`keys`]: the page's keys.
 

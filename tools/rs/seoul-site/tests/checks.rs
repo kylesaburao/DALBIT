@@ -126,7 +126,13 @@ fn placed_moved(f: impl FnMut(&mut Placed)) -> Vec<Placed> {
 
 /// The first placer of `kind`.
 fn first(kind: &str) -> graph::NodeId {
-    real().placed.iter().find(|(id, _)| id.kind() == kind).unwrap().0.clone()
+    real()
+        .placed
+        .iter()
+        .find(|(id, _)| id.kind() == kind)
+        .unwrap()
+        .0
+        .clone()
 }
 
 /// The east tower's footprint bounds.
@@ -161,7 +167,11 @@ fn each_primary_check_fails_when_its_fact_moves() {
     let v = moved(|v| v.facts.openings.retain(|o| o.as_ref().is_none_or(|o| o.key != "ramp")));
     assert!(fails("ramp_fallback_warn", &ramp, &v, p));
     let v = moved(|v| v.facts.block.yard = east_box(v));
-    for (id, at) in [("yard_setback", &yard), ("yard_no_place", &block), ("yard_clear_development", &yard)] {
+    for (id, at) in [
+        ("yard_setback", &yard),
+        ("yard_no_place", &block),
+        ("yard_clear_development", &yard),
+    ] {
         assert!(fails(id, at, &v, p), "{id}");
     }
     let v = moved(|v| {
@@ -208,8 +218,7 @@ fn each_placer_check_fails_when_its_rows_move() {
     assert!(fails("within_bounds", &plaza, &v, p));
     let lamps = first("path_lamps");
     let root = r.view.root;
-    let q = placed_moved(|let mut whole = r.placed.iter().find(|(_, o)| !o.rows.parts.is_empty()).unwrap().1.rows.clone();
-    whole.parts.truncate(seoul_core::assemble::ledger::CHUNK);| o.facts.pieces.iter_mut().for_each(|pc| pc.at = [root.x, root.y, 0.0]));
+    let q = placed_moved(|(_, o)| o.facts.pieces.iter_mut().for_each(|pc| pc.at = [root.x, root.y, 0.0]));
     assert!(fails("piece_reach", &lamps, &r.view, &q));
     let footpath = first("footpath");
     let q = placed_moved(|(_, o)| o.facts.paths.iter_mut().for_each(|pa| pa.width = 1.0));
@@ -267,7 +276,15 @@ fn each_section_check_fails_when_its_inputs_move() {
 fn each_page_check_fails_on_a_moved_page() {
     use seoul_site::checks::page::{chunk_parts, part_count, tables_fresh};
     let r = real();
-    let whole = r.placed.iter().find(|(_, o)| !o.rows.parts.is_empty()).unwrap().1.rows.clone();
+    let mut whole = r
+        .placed
+        .iter()
+        .find(|(_, o)| !o.rows.parts.is_empty())
+        .unwrap()
+        .1
+        .rows
+        .clone();
+    whole.parts.truncate(seoul_core::assemble::ledger::CHUNK);
     assert!(chunk_parts(&whole).unwrap().passed);
     let mut root = whole.clone();
     root.parts[0].model = seoul_core::rows::Ref::None;
@@ -283,9 +300,33 @@ fn each_page_check_fails_on_a_moved_page() {
         seed: 0,
     };
     assert!(part_count(&whole, std::slice::from_ref(&tree)).unwrap().passed);
-    assert!(!part_count(&whole, &vec![tree; seoul_site::consts::checks::BUDGET_TOP]).unwrap().passed);
+    assert!(
+        !part_count(&whole, &vec![tree; seoul_site::consts::checks::BUDGET_TOP])
+            .unwrap()
+            .passed
+    );
     assert!(tables_fresh(&whole, std::slice::from_ref(&whole)).unwrap().passed);
     let mut less = whole.clone();
     less.parts.pop();
     assert!(!tables_fresh(&less, std::slice::from_ref(&whole)).unwrap().passed);
+}
+
+#[test]
+fn the_check_nodes_give_the_graph_free_outcomes() {
+    let b = site_run::build();
+    let ids: Vec<_> = real().placed.iter().map(|(id, _)| id.clone()).collect();
+    let p = plan(&TowerKey::ALL, &ids).unwrap();
+    let mut got = Vec::new();
+    for c in &p.element_checks {
+        let id = seoul_site::checks::id(&c.check, &c.element).unwrap();
+        got.extend(b.get::<seoul_site::ElementOut<Vec<SiteOutcome>>>(&id).unwrap().facts);
+    }
+    for c in &p.main_checks {
+        got.extend(
+            b.get::<seoul_site::ElementOut<Vec<SiteOutcome>>>(&main_id(&c.check).unwrap())
+                .unwrap()
+                .facts,
+        );
+    }
+    assert_eq!(got, outcomes());
 }

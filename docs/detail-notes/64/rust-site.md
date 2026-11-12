@@ -130,17 +130,29 @@ The skeleton registers 63 nodes over 27 kinds.
 ## 6. Checks (the 42 `site.*` rows; `checks::CHECKS`)
 
 Forms:
-- **C** runs in the producing node.
+- **C** runs on the producing node's output: one check node per check and producer, reading its fact.
 - **L** runs on one element against its neighbours or keep-outs.
 - **W** runs on the whole section.
 - **P** runs at page assembly.
 
 Tiers are the table's.
 
+**Page-precision geometry** (b5's rulings). The Python checks its in-memory tables. The Rust checks the rows on the
+output lattice, and inputs as their pages write them. So two checks widen the Python's tolerance by the rounding's own
+bound, which comes from its source and adds no new number:
+- `no_overlap_owners`: by each part's lattice bound (`checks::owners::lattice_slack`). That bound is half a step on the
+  centre, half of half a step on each side of the size, and, for each angle off zero, the corner radius times half a
+  milli-degree.
+- `plate_cuts_roads`: by half the step of DistrictPlan's 2-place rects (`r1`, `district_plan.py:6865`).
+
+Two rows assert their Python condition on the held block:
+- `yard_no_place` holds the held yard to the setback.
+- `ramp_fallback_warn` holds that the ramp is Below's.
+
 | Form | Rows |
 |---|---|
 | C | frame: `road_t_room`, `north_promenade`, `heads_door_face`; district_block: `yard_clear_east_leg`, `yard_on_plate`, `boulevard_end`, `yard_no_place`, `daero_centre`; opening (ramp): `ramp_fallback_warn` (passes: Below gives the ramp), `ramp_orientation`, `ramp_carriageway`; plate: `plate_cuts_roads`; head: `heads_on_site`; exit: `exit_route_plaza`, `exit_route_tower`; frames: `kerbs`; path fills: `path_widths`; footpath: `links_built`; approach: `goods_lift_door_approach` |
-| L | frame: `road_leg_setback`, `road_west_curb`; ramp: `ramp_setback`; yard: `yard_clear_footings`, `yard_setback`, `yard_outside_disc`, `yard_clear_development`, `yard_beside_ramp`; every placer: `no_overlap_owners` (blocking: an assertion over the owner keep-outs), `within_bounds`, `piece_reach` |
+| L | frame: `road_leg_setback`, `road_west_curb`; ramp: `ramp_setback`; yard: `yard_clear_footings`, `yard_setback`, `yard_outside_disc`, `yard_clear_development`, `yard_beside_ramp`; every placer: `no_overlap_owners` (blocking: each part's plan hull against the owners' outlines, as the Python), `within_bounds`, `piece_reach` |
 | W | `over_footings`, `underside_height`, `no_holes` (blocking), `cut_closed_below` (blocking), `walk_reach` (blocking: the flood over paving) |
 | P | `chunk_parts`, `part_count`, `tables_fresh` (blocking: the written page decodes to the elements' rows, seoul-core's round trip) |
 | retired | `ramp_last_leg`, `ramp_axis_leg`, `extension_reach`, `no_galleries_note` |
