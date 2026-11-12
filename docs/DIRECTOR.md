@@ -95,7 +95,13 @@ context, or one resumed after compaction. To take it on, read this file and
 
 ## Taking the role (zero-context start)
 
-1. Run `/moonlight-director` and read `docs/DIRECTOR-HANDOFF.md` (the live state only; history is in
+0. **Pick your seat; nobody will name it for you.** There are two director seats, each with its own live state:
+   construction (buildings, the places, every serve and MOONLIGHT turn: `docs/DIRECTOR-HANDOFF.md`) and gameplay (player
+   gameplay, the DJ, MOON and the HUD, brief 61: `docs/M1-HANDOFF.md`). Run `ListAgents`: a live Moonlight session
+   whose name or first message claims a seat holds it, so take the other; with none live, take construction, and the
+   next director to start takes gameplay. Say which seat you took in your first reply and message the other director
+   if one is live.
+1. Run `/moonlight-director` and read your seat's handoff (the live state only; construction's history is in
    `DIRECTOR-HANDOFF-history.md`). Open this file, `docs/HANDOFF.md`, `docs/ROADMAP.md`, DECISIONS, the briefs
    and the topic docs only as the live state needs them.
 2. Run `git log --oneline -10` and `git status`, and compare them with the
