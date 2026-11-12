@@ -100,3 +100,8 @@
 {"id":"g2:146","writer":"g2","seq":146,"t":"2026-11-12T03:21:23.306Z","task":"brief61:g2-ho167b","kind":"step","stage":"tests-first","n":1,"total":3}
 {"id":"g2:147","writer":"g2","seq":147,"t":"2026-11-12T03:21:45.040Z","task":"brief61:g2-ho167b","kind":"step","stage":"implement","n":2,"total":3}
 {"id":"g2:148","writer":"g2","seq":148,"t":"2026-11-12T03:23:19.939Z","task":"brief61:g2-ho167b","kind":"done","result":"pass"}
+{"id":"g2:149","writer":"g2","seq":149,"t":"2026-11-12T03:26:45.249Z","task":"brief61:g2-hud1","kind":"start","owner":"g2","title":"g2-hud1 combined","cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/hud1","branch":"g2-hud1","host_pid":81965}
+{"id":"g2:150","writer":"g2","seq":150,"t":"2026-11-12T03:26:47.794Z","task":"brief61:g2-hud1","kind":"step","stage":"viewport","n":1,"total":4}
+{"id":"g2:151","writer":"g2","seq":151,"t":"2026-11-12T03:26:50.701Z","task":"brief61:g2-hud1","kind":"step","stage":"bcmoon2","n":2,"total":4}
+{"id":"g2:152","writer":"g2","seq":152,"t":"2026-11-12T03:27:09.495Z","task":"brief61:g2-hud1","kind":"step","stage":"panelhud","n":3,"total":4}
+{"id":"g2:153","writer":"g2","seq":153,"t":"2026-11-12T03:27:11.406Z","task":"brief61:g2-cards169","kind":"step","stage":"suites","n":3,"total":5}
