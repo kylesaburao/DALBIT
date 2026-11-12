@@ -27,7 +27,11 @@
 --       it isn't playing. Otherwise (no composer, the house given back, or no deck lit): house's player with track's key,
 --       seconds and paused at speed 1 (its seconds run on the server clock), or nil, nil, nil, 1, false with no player.
 --       The reader holds nothing: onAir's watches are its maker's scope's
--- Types: Source, OnAir, Prepare, Track, Song. ModuleScript at ReplicatedStorage.DalbitClub.ClubMusic. Mirror of
+--   ClubMusic.onAirOf(make, warn, detail) -> OnAir?   the composer make() gives (its OnAir and why there is none), made
+--       under pcall: none, warned through warn (a ClubWarn: once per reason and detail) with Words.NoAir and detail; a
+--       failure (a module that didn't load), warned with Words.AirFailed and detail and the error, gives nil, so the
+--       reader follows the house rather than its setup failing
+-- Names: Words (below). Types: Source, OnAir, Prepare, Track, Song. ModuleScript at ReplicatedStorage.DalbitClub.ClubMusic. Mirror of
 -- studio/club/client/ClubMusic.luau. Tested by tests/club_music.luau.
 local ClubClientNames = require("./ClubClientNames")
 local RaveRigNames = require("./RaveRigNames")
@@ -42,6 +46,12 @@ local CLASS = ClubClientNames.Class
 local MUSIC = RaveRigNames.Rig.Music
 
 local ClubMusic = {}
+
+ClubMusic.Words = table.freeze({
+	NoAir = "no DalbitPlayer.MixOnAir: the venue's music readers follow the house alone",
+	AirFailed = "the player DJ's on-air music failed to load: the venue's music readers follow the house alone",
+})
+local WORDS = ClubMusic.Words
 
 function ClubMusic.houseOf(cs: Instance?): AudioPlayer?
 	local ref = if cs ~= nil then cs:FindFirstChild(MUSIC) else nil
@@ -100,6 +110,22 @@ function ClubMusic.song(house: () -> Instance?, onAir: OnAir?, track: Track): So
 		local key, seconds, paused = track(home)
 		return home, key, seconds, 1, paused
 	end
+end
+
+function ClubMusic.onAirOf(
+	make: () -> (OnAir?, string?),
+	warn: (reason: string, detail: string?) -> (),
+	detail: string
+): OnAir?
+	local ok, onAir, missing = pcall(make)
+	if not ok then
+		warn(WORDS.AirFailed, detail .. ": " .. tostring(onAir))
+		return nil
+	end
+	if missing ~= nil then
+		warn(WORDS.NoAir, detail)
+	end
+	return onAir
 end
 
 return table.freeze(ClubMusic)
