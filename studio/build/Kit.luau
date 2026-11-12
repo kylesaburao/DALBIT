@@ -233,6 +233,11 @@ Kit.Display = {
 	-- attribute this prefix and the panel's EdgeSlot.panel name make (EdgeBoxMenu), a Rect, set locally by the panel's
 	-- client while it shows (ReplicatedStorage.DalbitPlayer.EdgeBox, whose header is the contract)
 	EdgeBoxAttribute = "EdgeBox",
+	-- The touch jump button's box on the screen, for the right-edge discs that stand over it (EdgeSlot): this
+	-- LocalPlayer attribute, a Rect in absolute GUI px, set locally by ReplicatedStorage.DalbitPlayer.Sprint while the
+	-- touch controls show (measured from PlayerGui.TouchGui's JumpButton, else Roblox's small-screen place by
+	-- Kit.Player's SprintJump values), nil off touch
+	EdgeJumpAttribute = "EdgeJump",
 }
 -- The inverted look, a display calling for attention (a lift standing open for its passengers): a solid Led field
 -- with black ink, faded between the two looks
@@ -380,6 +385,9 @@ do
 	D.KeyCapRadius = 6 -- px of a key cap's corners: a key, not a pill
 	D.SwitchThumb = 14 -- px of a switch's thumb: the spec's, inset inside SwitchHeight
 	D.ListRadius = 18 -- px of a list box's corners: the spec's, a step softer than a panel's
+	-- device px between adjacent touch targets at any HUD scale (docs/ops/ui-loop.md metric 6), after the scale, so off
+	-- the grid: an edge-disc gap that scales below it is not used (EdgeSlot's RowGap tightening)
+	D.TargetSpacing = 8
 	-- an icon's box, px (brief 36 answer 13: line icons drawn from GUI shapes on HudIconShapes.Grid, answer 4), small
 	-- to large, and its line
 	D.IconSmall = 18
@@ -407,7 +415,7 @@ Kit.DisplaySpacing = {
 	"TabHeight", "TrackPadding", "OptionHeight", "ScrollBarWidth", "RowActionWidth", "PillSmallHeight", "KeyCapSize",
 	"TagHeight", "SwitchWidth", "SwitchHeight", "StripHeight", "RailHeight", "TrackRadius", "OptionRows",
 	"StepperButtonWidth", "KeyCapRadius", "SwitchThumb", "ListRadius", "IconSmall", "IconMedium", "IconRegular",
-	"IconLarge", "IconStroke", "TagPaddingX", "KeyPaddingX", "PillLargePaddingX", "StripPaddingX",
+	"IconLarge", "IconStroke", "TagPaddingX", "KeyPaddingX", "PillLargePaddingX", "StripPaddingX", "TargetSpacing",
 }
 Kit.DisplayGrid = {
 	"ScreenMargin", "ButtonSize", "ButtonGap", "PanelPadding", "SectionGap", "RowGap", "ChipHeight", "ChipPaddingX",

@@ -22,8 +22,8 @@
 --                 requests to the profile server; FlashNotice the flashing-lights notice, shown through the toast
 --   MoonHudState  the panel's state, one record this script owns and hands to the others
 -- The disc. MOON on the right edge (Kit.MoonPanel.EdgeSelf among Kit.Display.EdgeButtons, between EMOTE and PHOTO),
--- placed among the discs present on every rescale and whenever a disc comes or goes (EdgeSlot.watch). It is lit while
--- the panel is open (MoonRing).
+-- placed among the discs present on every rescale and whenever a disc comes or goes or the touch jump button's box
+-- (Kit.Display.EdgeJumpAttribute) changes (EdgeSlot.watch). It is lit while the panel is open (MoonRing).
 -- The panel. The disc toggles it (an edge disc's panel has no close key), and it is one of the edge panels of which one
 -- is open at a time (EdgeSlot.panel, by Kit.Display.EdgeOpenAttribute). A tap on the tab track, or a gamepad's LB or
 -- RB, shows its tab (the profile tabs unavailable until a State arrives; EVENTS always); B steps back in the shown tab
@@ -292,7 +292,7 @@ function placeAll()
 		render() -- the tab drawn for the other mode, the figure at its size
 	end
 end
-for _, c in EdgeSlot.watch(player, D.EdgePresence, placeAll) do
+for _, c in EdgeSlot.watch(player, D.EdgePresence, placeAll, D.EdgeJumpAttribute) do
 	table.insert(connections, c)
 end
 for _, gui in panel.watched do

@@ -23,9 +23,11 @@
 --                                             in where the inset is smaller, on its left, top and bottom; its right
 --                                             edge the disc column's gap short of the column's left edge (`disc`:
 --                                             EdgeSlot's placed discs, read at run time)
---   MoonLayout.discColumn(screenW, screenH, s, count, E) -> DiscColumn   where EdgeSlot stands `count` present discs on
---                                             a ScreenGui screenW x screenH (device px) at HUD scale s: the innermost
---                                             column's left edge and the gap between discs (E: EdgeSlot.Spacing)
+--   MoonLayout.discColumn(screenW, screenH, s, count, E, jumpTop?) -> DiscColumn   where EdgeSlot stands `count`
+--                                             present discs on a ScreenGui screenW x screenH (device px) at HUD scale s
+--                                             (on touch over the jump button's top, jumpTop: EdgeSlot.grid): the
+--                                             innermost column's left edge and the gap between discs (E:
+--                                             EdgeSlot.Spacing)
 --   MoonLayout.wideOrigin(insets, s, D) -> (x, y)   the wide panel's top-left in the viewport's device px: ScreenMargin
 --                                             x s in from the left (or flush to a wider safe inset), ScreenMargin x s
 --                                             under the top inset
@@ -170,13 +172,12 @@ function MoonLayout.discColumn(
 	screenH: number,
 	s: number,
 	count: number,
-	E: EdgeSlot.Spacing
+	E: EdgeSlot.Spacing,
+	jumpTop: number?
 ): DiscColumn
-	local gap = EdgeSlot.gap(count, screenH, s, E)
-	local rows = EdgeSlot.rows(screenH, s, E, gap)
-	local columns = math.max(1, math.ceil(count / rows))
-	local pitch = (E.ButtonSize + gap) * s
-	return { left = screenW - E.ScreenMargin * s - (columns - 1) * pitch - E.ButtonSize * s, gap = gap * s }
+	local grid = EdgeSlot.grid(count, screenH, s, E, jumpTop)
+	local pitch = (E.ButtonSize + grid.gap) * s
+	return { left = screenW - E.ScreenMargin * s - (grid.columns - 1) * pitch - E.ButtonSize * s, gap = grid.gap * s }
 end
 
 function MoonLayout.wideOrigin(insets: Insets, s: number, D: Display): (number, number)

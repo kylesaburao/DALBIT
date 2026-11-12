@@ -77,6 +77,7 @@ local PhotoHold = require("./PhotoHold")
 local PhotoExtras = require("./PhotoExtras")
 local SettingsRules = require("./SettingsRules")
 local EdgeSlot = require("./EdgeSlot")
+local EdgeBox = require("./EdgeBox")
 local HudText = require("./HudText")
 local HudLook = require("./HudLook")
 local HudNames = require("./HudNames")
@@ -102,6 +103,7 @@ local P: SettingsRules.Sizes & EdgeSlot.Spacing = table.freeze({
 	ButtonSize = cfg(A.ButtonSize),
 	ButtonGap = cfg(A.ButtonGap),
 	RowGap = cfg(A.RowGap),
+	TargetSpacing = cfg(A.TargetSpacing),
 })
 
 -- the key Kit.PhotoMode names under `field`; a name that is no key stops the script, naming the field
@@ -119,6 +121,7 @@ local SLOWER, FASTER = keyCode(A.Slower), keyCode(A.Faster)
 local PAD_UP, PAD_DOWN = keyCode(A.PadUp), keyCode(A.PadDown)
 local ATTRIBUTE: string, LIFT: string = cfg(A.Attribute), cfg(A.LiftAttribute)
 local PRESENCE: string = look(LOOK.EdgePresence)
+local JUMP: string = look(LOOK.EdgeJumpAttribute) -- the touch jump button's box, which the discs stand over
 local RADIUS: number, PITCH_MAX: number = cfg(A.Radius), math.rad(cfg(A.PitchMax))
 local KEEP: { [string]: boolean } = {}
 for _, name in string.split(cfg(A.Keep), ",") do
@@ -492,13 +495,15 @@ local active = false
 
 local function place()
 	local s = hudScale()
+	local jump = EdgeBox.read(player, JUMP, gui.AbsolutePosition)
 	local slot = EdgeSlot.place(
 		look(LOOK.EdgeButtons),
 		cfg(A.EdgeSelf),
 		EdgeSlot.shown(player, PRESENCE),
 		gui.AbsoluteSize.Y,
 		s,
-		P
+		P,
+		if jump then jump.y else nil
 	)
 	disc.root.Visible = slot ~= nil and not active
 	if slot ~= nil then
@@ -512,7 +517,7 @@ local function place()
 	flyPad.Position = UDim2.new(1, -margin, 1, -margin)
 end
 -- script-lifetime: the presence attributes and this script's own GUI (ResetOnSpawn off) live for the whole session
-EdgeSlot.watch(player, PRESENCE, place)
+EdgeSlot.watch(player, PRESENCE, place, JUMP)
 gui:GetPropertyChangedSignal(PROP.AbsoluteSize):Connect(place)
 local viewportWatch: RBXScriptConnection? = nil -- the current camera's, replaced with the camera
 local function watchViewport()

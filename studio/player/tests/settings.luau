@@ -244,6 +244,7 @@ local P = {
 	ButtonSize = 64,
 	ButtonGap = 16,
 	RowGap = 8,
+	TargetSpacing = 8,
 }
 local EDGE = "Settings,Staff,Dance,Emote,Moon,Photo"
 -- screens: width, height and the topbar's inset (landscape phones and tablets, desktops)

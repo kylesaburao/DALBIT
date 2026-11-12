@@ -308,6 +308,7 @@ local SPACING: SettingsRules.Sizes & EdgeSlot.Spacing = table.freeze({
 	ButtonSize = D.ButtonSize,
 	ButtonGap = D.ButtonGap,
 	RowGap = D.RowGap,
+	TargetSpacing = D.TargetSpacing,
 })
 
 -- the disc's place among the right-edge discs present, at the HUD scale; it only places, never re-lays the panel out
@@ -315,14 +316,16 @@ local function placeDisc()
 	local camera = workspace.CurrentCamera
 	local s = SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else SPACING.ReferenceHeight, SPACING)
 	local present = EdgeSlot.shown(player, D.EdgePresence)
-	local slot = EdgeSlot.place(D.EdgeButtons, D.EdgeDecks, present, discGui.AbsoluteSize.Y, s, SPACING)
+	local jump = EdgeBox.read(player, D.EdgeJumpAttribute, discGui.AbsolutePosition)
+	local jumpTop = if jump then jump.y else nil
+	local slot = EdgeSlot.place(D.EdgeButtons, D.EdgeDecks, present, discGui.AbsoluteSize.Y, s, SPACING, jumpTop)
 	disc.root.Visible = discShown and slot ~= nil
 	if slot ~= nil then
 		disc.root.Size = UDim2.fromOffset(slot.size, slot.size)
 		disc.root.Position = UDim2.new(1, -slot.inset, HALF, -slot.rise)
 	end
 end
-for _, connection in EdgeSlot.watch(player, D.EdgePresence, placeDisc) do
+for _, connection in EdgeSlot.watch(player, D.EdgePresence, placeDisc, D.EdgeJumpAttribute) do
 	scope:add(connection)
 end
 scope:add(discGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeDisc))

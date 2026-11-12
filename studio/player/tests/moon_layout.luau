@@ -7,6 +7,7 @@
 --     python3 studio/gates/luau_bundle.py studio/player/tests/moon_layout.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`. It prints one line
 -- per test and ends with the totals; it exits with an error when a test fails.
+local EdgeSlot = require("../client/EdgeSlot")
 local HudLayout = require("../client/HudLayout")
 local KitArg = require("./kit_arg")
 local MoonLayout = require("../client/MoonLayout")
@@ -202,17 +203,21 @@ test("CONFIRM with the worst-case MOON price fits ConfirmWidth at the ITEM tier"
 	assert(V.ConfirmWidth % D.Unit == 0, "ConfirmWidth is off the grid")
 end)
 
-test("the disc column as EdgeSlot stands it: one column, and two on a phone", function()
+test("the disc column as EdgeSlot stands it: one column, two on a phone, three over its jump button", function()
 	-- 1280 x 600 under a 58 topbar: a GUI 542 tall at s 600 / 720; six discs fit one column at ButtonGap
 	local s = 600 / 720
 	local one = MoonLayout.discColumn(1280, 542, s, 6, D)
 	near(one.left, 1280 - 16 * s - 64 * s, PX_TOL, "one column's left")
 	near(one.gap, 16 * s, PX_TOL, "ButtonGap")
-	-- a phone's safe GUI 750 x 325 at s 0.7: seven discs don't fit at ButtonGap (5 rows) nor RowGap (6 rows), so two
-	-- columns RowGap apart: 750 - 11.2 (margin) - 50.4 (a pitch) - 44.8 (a disc) = 643.6
+	-- a phone's safe GUI 750 x 325 at s 0.7: seven discs don't fit at ButtonGap (5 rows), and RowGap (5.6 px) is under
+	-- TargetSpacing, so two columns ButtonGap apart: 750 - 11.2 (margin) - 56 (a pitch) - 44.8 (a disc) = 638
 	local two = MoonLayout.discColumn(750, 325, 0.7, 7, D)
-	near(two.left, 643.6, PX_TOL, "two columns' left")
-	near(two.gap, 5.6, PX_TOL, "RowGap")
+	near(two.left, 638, PX_TOL, "two columns' left")
+	near(two.gap, 11.2, PX_TOL, "ButtonGap")
+	-- on touch, over the jump button's top (Roblox's small-screen rule in that GUI): eight discs in three columns
+	local jump = EdgeSlot.jumpRule(750, 325, Kit.Player)
+	local three = MoonLayout.discColumn(750, 325, 0.7, 8, D, jump.y)
+	near(three.left, 750 - 11.2 - 2 * 56 - 44.8, PX_TOL, "three columns' left")
 end)
 
 test("the wide panel's origin: ScreenMargin in and under the top inset, or flush to a wider inset", function()

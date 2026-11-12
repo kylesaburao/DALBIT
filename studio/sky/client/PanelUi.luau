@@ -111,6 +111,7 @@ export type PanelValues = {
 	PanelPadding: number,
 	SectionGap: number,
 	RowGap: number,
+	TargetSpacing: number,
 	ChipHeight: number,
 	ChipPaddingX: number,
 	LabelHeight: number,
@@ -149,6 +150,7 @@ export type Look = {
 	EdgeButtons: string,
 	EdgePresence: string,
 	EdgeOpenAttribute: string,
+	EdgeJumpAttribute: string,
 }
 
 -- a category's module: refresh shows its controls from the state in force, rail its state for the rail's row (""
