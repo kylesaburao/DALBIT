@@ -150,7 +150,7 @@ fn sources(times: &str) -> Vec<String> {
     found
 }
 
-/// Catches: the cache off by default, `--cache` (land.sh still passes it) changing a run, `--no-cache` reusing a
+/// Catches: the cache off by default, `--cache` (callers still pass it) changing a run, `--no-cache` reusing a
 /// result, or a suite the scan marks (`c_clock` reads the time) reused.
 #[test]
 fn warm_runs_replay_the_cold_lines() {

@@ -309,7 +309,8 @@ mod tests {
         assert!(args.list && args.no_cache);
     }
 
-    /// Catches: `--cache` (still passed by land.sh) rejected or changing the run, now that the cache is on by default.
+    /// Catches: `--cache` (still in callers' command lines) rejected or changing the run, now that the cache is on
+    /// by default.
     #[test]
     fn cache_is_accepted_with_no_effect() {
         assert_eq!(run(&["--cache"]), Parsed::Run(Args::default()));
