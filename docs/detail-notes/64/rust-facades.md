@@ -229,7 +229,21 @@ within 0.01 stud (a coverage test on sampled faces), no part thinner than the st
 
 ## 7. Placement and turns
 
-*Rule settled; the turn values are being measured by b6's clearance helper and land in a revision.*
+*Measured* by b6's clearance helper (b3's `depth_in` from 21c54a0e4 over main's roof shell, Production's rings and
+fixtures and main's `rig_envelopes`; scripts in the session scratchpad `b6/clear/`, 1-stud sampling). The director's
+call (item 22): the study's frame is Roblox's, as drawn.
+
+| Tower | Yaw about Roblox Y | Study +z points to (plan) | Rule |
+|---|---|---|---|
+| GUST | 29.072 (bearing - 90) | -60.928 deg: the drum's long face of block 0 | the 560 face on today's long side; +z and the seal toward the arrival portal (dot +0.86) |
+| NEEDLE | 270 | west (180 deg): the drum and the arrival axis | brief 60 item 7, the arrival's fin at 2,600 |
+| SKY GATE | -209.037 (bearing - 90) | 60.963 deg: the opening's axis through the drum's centre, +z mouth toward the drum | the +x leg is today's arrival-side leg; the seal toward the portal (dot +0.85) |
+
+The study's +x lands at plan angle `yaw` and +z at `yaw - 90`. For GUST and SKY GATE the other reading of "front"
+(+z along the boulevard's axis, dot -0.49) gives yaw + 180; every clearance finding repeats under it (both measured), so
+the portal reading stands unless the director rules otherwise. Placed, GUST's long sides run (mod 180) 29.07, 179.07,
+149.07, 119.07 (today 29.07, 59.07, 89.07, 119.07: blocks 1 and 2 are 60 degrees off today's); GUST's seal is on block
+3's +z short face; NEEDLE's fin tops run W 2,600, S 2,200, E 1,800, N 1,400 (today N 2,200 and S 1,400).
 
 - **The study's frame is the Roblox local frame** (Q1's recommendation): three.js and Roblox are both right-handed with
   +y up, so taking study (x, y, z) as Roblox (X, Y, Z) about the tower's axis shows the user exactly what the study drew,
@@ -473,16 +487,24 @@ with the Python Towers' retirement.
 
 ### 13b. Questions for the user (each with b6's recommendation)
 
-*Estimates:* Q2's figures and section 11's counts are estimates until the clearance helper's measurement and the port.
+*Answers* (brief 64 items 21 and 22, main d6816fdb2): Q1 as drawn; Q2 terminations, drawn into the study first; Q3
+today's landing pieces stay on the drum side only; Q4 the TERRACE stop goes, the colonnade replaces it; Q5 walkable,
+each with its own lift stop (b6 checks the lift system for more than three stops and extends it); Q6 pedestrian
+forecourts; Q7 nothing to build; Q8 "Full 92": the junction 2,000 to 2,092, block 3 2,092 to 3,000, the tier stack
+refitted in the revised study; Q9 greedy rectangles, lit at night; Q11 floor 181 kept until its runtime moves. Section
+11's counts stay estimates until the port.
 
 1. **Handedness.** The study's frame read as Roblox's (both right-handed, y up) shows exactly what the user saw, and
    reverses today's GUST turn sense and NEEDLE's fin order (section 7). *Recommended: build as drawn.*
-2. **The stadium envelope.** At the towers' sites, study pieces on the drum side enter the stadium's volume: the collar's
-   plinth, colonnade and eave in the drum sector, NEEDLE's drum-side fin (140 proud at the foot) and possibly the
-   pagoda bands' eaves (60 proud plus 25 at the corners) over the roof (measurement in progress). The user's rule is
-   that no tower mass enters the stadium. *Recommended: those pieces stop at the stadium's envelope (cut there, each cut
-   listed), the rest of each tower as drawn.* The alternative, moving the towers out from the drum, moves the roof's
-   seats, the forks, the tie and the rig.
+2. **The stadium envelope** (answered, item 21: stop at the envelope with designed terminations, not plane cuts; the
+   Fable agent draws them into the study). *Measured* entries at the real sites: GUST's collar eave 2.41 and oak band
+   0.42 into the drum, its stone ring (88 to 110) 8.81, oak 6.61 and eave 6.12 into the roof (19 pieces); NEEDLE's
+   drum-side fin, drawn from the street, 77.5 into the drum, 8.83 into the roof, touching light ring
+   outer_annulus.002 (11 pieces within RING_CLEAR) and ring_laser.019 by 0.8, and its collar 3.15 into the drum and 8.83
+   into the roof; SKY GATE's eave 2.52 and oak 0.42 into the drum, oak 8.83, stone ring 8.82 and eave 6.13 into the
+   roof, and 13 collar pieces in exposed rig column 003 (deepest 5.21, blocking). All six portal columns stand in the
+   collar's 25-stud band (tops 122.5 and 126.5, under the eave's 130). Nothing starting above 200.8 reaches the stadium,
+   so the pagoda eaves and everything higher are clear.
 3. **The drum-side interface.** The Python Roof, Stadium and Production land on today's tower faces between 67 and 153
    (the roof's seats and shoes, the fork and tie shoes at 74 to 80, the housed rig columns, NEEDLE's spine on its fin toe
    at 136.6 to 152.8), where the study has its collar and course-0 facade. *Recommended: keep today's interface geometry
@@ -510,9 +532,10 @@ with the Python Towers' retirement.
 
 ### 13c. Items for the director (not the user's)
 
-- **The lock rule:** `docs/ops/gates.md` (moving parts, lights and furniture stay editable) and call 3 (everything locked
-  but lights and planting) disagree over Seats, lift door leaves and furniture. *Recommended: call 3 (Locked stops Studio
-  selection only, so scripts still move the leaves), and gates.md follows.*
+- **The lock rule** (decided, item 22): everything under `DalbitSeoul` is locked, Seats and door leaves included.
+- **The clearance helper's open points:** column 003 is exposed inside SKY GATE's collar; the study's collar has only
+  glass and piers between 12 and 88, so how it houses the columns is part of the terminations; today's raft corners
+  (not the study) put GUST's footprint 15.8 from the NE stair's pin (the study's collar and eave clear it by 5.8).
 - **Ownership:** `seoul-facades` against b5's claim on all `seoul-*` crates; who changes `seoul_plan.py` and its check
   (section 10); who runs the movement-data procedure for the show lines (section 6 item 8).
 - **The Fable agent:** the three lit-room grids added to `#export` (section 5).
