@@ -1,6 +1,6 @@
 //! The file list (Python's `scope`): every `.luau` file under studio/ that git tracks, except a path with a `tests`
-//! directory segment. Read from `git ls-files` exactly as the Python reads it (git's quoting of unusual names
-//! included), never from a flag.
+//! directory segment and a path under a folder of [`EXCLUDED_PREFIXES`]. Read from `git ls-files` exactly as the
+//! Python reads it (git's quoting of unusual names included), never from a flag.
 
 use std::path::Path;
 use std::time::Duration;
@@ -15,13 +15,19 @@ pub const SCOPE_ROOT: &str = "studio";
 pub const SCOPE_EXT: &str = ".luau";
 /// Python's `EXCLUDED_SEGMENT`.
 pub const EXCLUDED_SEGMENT: &str = "tests";
+/// The folders left out of the file list, each a repo-relative prefix ending in `/`: the vendored Fusion UI framework,
+/// kept at one pinned version and never edited by us (brief 61 item 184; the user, 2026-11-11: "Exclude the vendor
+/// folder"). Everything we write stays in scope.
+pub const EXCLUDED_PREFIXES: &[&str] = &["studio/services/ReplicatedStorage/Packages/Fusion/"];
 /// How long `git ls-files` may take (the Python sets no timeout; this one only stops a hung git).
 const GIT_TIMEOUT: Duration = Duration::from_secs(600);
 
 /// Whether a `git ls-files` line is in scope.
 pub fn in_scope(path: &str) -> bool {
     let dirs = path.rsplit_once('/').map_or("", |(dirs, _)| dirs);
-    path.ends_with(SCOPE_EXT) && (dirs.is_empty() || !dirs.split('/').any(|segment| segment == EXCLUDED_SEGMENT))
+    path.ends_with(SCOPE_EXT)
+        && (dirs.is_empty() || !dirs.split('/').any(|segment| segment == EXCLUDED_SEGMENT))
+        && !EXCLUDED_PREFIXES.iter().any(|prefix| path.starts_with(prefix))
 }
 
 /// The files in scope, sorted (Python's `scope()`, run in the repo root).
@@ -61,5 +67,16 @@ mod tests {
         assert!(in_scope("studio/a/tests.luau"));
         assert!(!in_scope("studio/a/B.lua"));
         assert!(!in_scope("\"studio/\\355.luau\""));
+    }
+
+    #[test]
+    fn excluded_prefixes() {
+        assert!(!in_scope("studio/services/ReplicatedStorage/Packages/Fusion/init.luau"));
+        assert!(!in_scope(
+            "studio/services/ReplicatedStorage/Packages/Fusion/Animation/Spring.luau"
+        ));
+        assert!(in_scope("studio/services/ReplicatedStorage/Packages/Other.luau"));
+        assert!(in_scope("studio/services/ReplicatedStorage/Packages/FusionX/a.luau"));
+        assert!(in_scope("studio/services/ReplicatedStorage/Packages/Fusion.luau"));
     }
 }
