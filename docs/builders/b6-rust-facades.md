@@ -173,5 +173,8 @@ checks (the director). A fresh `playtest` subagent (Sonnet) in MOONLIGHT, main p
 - Adopt b4's clash crate (broad phase for the checks) once it lands.
 - Review findings 7 and 8: the keep-outs are reserved only inside checks, and the generator reads its own
   SeoulPlanTowers output.
+- Point seoul-facades' keep-out class names (stadium-drum-wall, stadium-rig-clearance, with rings split from envelopes
+  and fixtures) and game/show.rs's show-run names at seoul_core::keepouts and seoul_core::consts::show_runs (b5, main
+  9a48f71b9).
 - b5's: the copied landing rows' component names for its Towers classifier (seoul-roof peers expects `{tower}` now), and
   the Rust rig portal (the committed fixture predates towerfix2's lowering).
