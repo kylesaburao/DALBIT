@@ -36,7 +36,8 @@
 --       widths `texts` at HEADING, px) at the preview's foot, TrackPadding in: across at P.TabPaddingX where it fits the
 --       preview's width inside TrackPadding, else at P.CompactTabPaddingXMin, else stacked (one option under another, as
 --       wide as the widest, never wider than the preview); its box from the preview's top left (item 188.2: it fits its
---       column or stacks, never cut at the preview's edge)
+--       column or stacks, never cut at the preview's edge), and `clear`, the band at the preview's foot the item's scene
+--       keeps out of (the track's box and TrackPadding above it), so the item is framed clear of its own toggle
 --   MoonItemPaneRules.Backing   the preview's backing plate role (HudText.PlateRole's Solid): the item stands on the
 --       pane's opaque surface, never on the world through the glass (item 188.3)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonItemPaneRules. Mirror of studio/player/client/MoonItemPaneRules.luau
@@ -70,8 +71,9 @@ export type Lane = { ItemPreviewHeight: number, ItemStackSlots: number }
 export type Halves = { left: Rect, right: Rect }
 -- Kit.MoonPanel's tab paddings the views' track takes (its full one and the least)
 export type ViewPads = { TabPaddingX: number, CompactTabPaddingXMin: number }
--- the views' track: its options' padding, whether it stacks, and its box in the preview
-export type Views = { padX: number, vertical: boolean, box: Rect }
+-- the views' track: its options' padding, whether it stacks, its box in the preview, and the band at the preview's foot
+-- (px) the item's scene keeps clear of
+export type Views = { padX: number, vertical: boolean, box: Rect, clear: number }
 export type Blocks = {
 	header: Rect,
 	body: Rect,
@@ -220,10 +222,15 @@ function MoonItemPaneRules.views(bodyW: number, bodyH: number, texts: { number }
 	local function at(w: number, h: number): Rect
 		return rect(D.TrackPadding, bodyH - D.TrackPadding - h, w, h)
 	end
+	-- the band under the scene: the track's box and TrackPadding either side of it
+	local function band(h: number): number
+		return h + 2 * D.TrackPadding
+	end
 	for _, padX in { P.TabPaddingX, least } do
 		local w = across(texts, padX, D)
 		if w <= inside then
-			return { padX = padX, vertical = false, box = at(w, D.ButtonHeight + 2 * (D.TrackPadding + D.RingWidth)) }
+			local h = D.ButtonHeight + 2 * (D.TrackPadding + D.RingWidth)
+			return { padX = padX, vertical = false, box = at(w, h), clear = band(h) }
 		end
 	end
 	local widest = 0
@@ -231,7 +238,7 @@ function MoonItemPaneRules.views(bodyW: number, bodyH: number, texts: { number }
 		widest = math.max(widest, math.max(D.ButtonHeight, t + 2 * least))
 	end
 	local h = #texts * D.ButtonHeight + math.max(0, #texts - 1) * D.TrackPadding
-	return { padX = least, vertical = true, box = at(math.min(widest, inside), h) }
+	return { padX = least, vertical = true, box = at(math.min(widest, inside), h), clear = band(h) }
 end
 
 return table.freeze(MoonItemPaneRules)
