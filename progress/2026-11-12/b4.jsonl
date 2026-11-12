@@ -43,3 +43,7 @@
 {"id":"b4:147","writer":"b4","seq":147,"t":"2026-11-12T01:40:31.110Z","task":"b4:wrapper-lock","kind":"step","stage":"test","n":1,"total":2}
 {"id":"b4:148","writer":"b4","seq":148,"t":"2026-11-12T01:41:55.748Z","task":"land:b4-63-notime","kind":"done","result":"pass","sha":"b57e7292e"}
 {"id":"b4:149","writer":"b4","seq":149,"t":"2026-11-12T01:41:55.852Z","task":"land:b4-62-cset","kind":"start","owner":"b4","title":"checkset: added crates test only themselves","log":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b4n/land-cset/run.log","expect_s":2400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-cset","branch":"b4-62-cset","host_pid":9682}
+{"id":"b4:150","writer":"b4","seq":150,"t":"2026-11-12T01:42:33.241Z","task":"b4:hook-gatepath","kind":"step","stage":"test","n":2,"total":3}
+{"id":"b4:151","writer":"b4","seq":151,"t":"2026-11-12T01:42:45.707Z","task":"b4:land-rebaseline","kind":"start","owner":"b4","title":"land.sh: the branch's downward rebaseline in the landing's gate pass","expect_s":3600,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":24541}
+{"id":"b4:152","writer":"b4","seq":152,"t":"2026-11-12T01:42:51.120Z","task":"b4:hook-gatepath","kind":"step","stage":"report","n":3,"total":3}
+{"id":"b4:153","writer":"b4","seq":153,"t":"2026-11-12T01:42:53.455Z","task":"b4:hook-gatepath","kind":"done","result":"pass"}

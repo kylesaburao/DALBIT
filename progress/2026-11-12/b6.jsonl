@@ -27,3 +27,5 @@
 {"id":"b6:37","writer":"b6","seq":37,"t":"2026-11-12T01:23:25.306Z","task":"brief64:w0b","kind":"start","owner":"b6","title":"Brief 64: oracle and fixtures move to the revised spec eeda0bd9d","expect_s":3600,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":94343}
 {"id":"b6:38","writer":"b6","seq":38,"t":"2026-11-12T01:23:49.706Z","task":"brief64:w0b","kind":"step","stage":"implementing","n":1,"total":1}
 {"id":"b6:39","writer":"b6","seq":39,"t":"2026-11-12T01:40:42.391Z","task":"brief64:f2","kind":"step","stage":"done","n":1,"total":1}
+{"id":"b6:40","writer":"b6","seq":40,"t":"2026-11-12T01:42:50.398Z","task":"brief64:l1","kind":"start","owner":"b6","title":"Brief 64 wave 2 L1: the lowering (pieces to Roblox rows)","expect_s":7200,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":23938}
+{"id":"b6:41","writer":"b6","seq":41,"t":"2026-11-12T01:42:50.416Z","task":"brief64:f8","kind":"start","owner":"b6","title":"Brief 64 F8: lit rooms on the glass faces","expect_s":5400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":23938}
