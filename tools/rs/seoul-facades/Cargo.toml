@@ -31,8 +31,10 @@ plandiff = { path = "../plandiff" }
 # TowerKey, the towers' one naming outside the oracle.
 seoul-core = { path = "../seoul-core" }
 # Each tower's placed form (its centre and bearing), which places the study's frame in plan; the drum's outer line
-# (keep).
+# (keep); the stone specs' pilaster values and the drum's seam line (ground::interface).
 seoul-towers = { path = "../seoul-towers" }
+# The kit towers' stone evaluator: a proud solid's outlines (ground::interface).
+seoul-towerkit = { path = "../seoul-towerkit" }
 serde.workspace = true
 # The data files cut from the study (data/park.json, data/site.json), the fixtures, the study's export and the harness's
 # output are JSON: float_roundtrip parses each number to its exact double.
@@ -41,6 +43,8 @@ serde_json = { workspace = true, features = ["float_roundtrip"] }
 spatial = { path = "../spatial" }
 
 [dev-dependencies]
+# The interface parity test's stand-in for Production's rig node (its fingerprint), as seoul-towers' tests make it.
+cache = { path = "../cache" }
 # The park tests read the garden and lift Python's constants (pysource); they read Plan's and Kit's values through
 # kit, a dependency above.
 pysource = { path = "../pysource" }

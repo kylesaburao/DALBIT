@@ -12,6 +12,8 @@ pub enum TowersError {
     Seoul(seoul_core::SeoulError),
     /// Reading Kit failed.
     Kit(kit::KitError),
+    /// The tower kit's evaluator or its Kit values failed.
+    TowerKit(seoul_towerkit::TowerKitError),
     /// A graph id or an encoding failed.
     Graph(String),
 }
@@ -32,6 +34,7 @@ impl fmt::Display for TowersError {
             Self::Value(message) | Self::Graph(message) => f.write_str(message),
             Self::Seoul(e) => write!(f, "{e}"),
             Self::Kit(e) => write!(f, "{e}"),
+            Self::TowerKit(e) => write!(f, "{e}"),
         }
     }
 }
@@ -47,6 +50,12 @@ impl From<seoul_core::SeoulError> for TowersError {
 impl From<kit::KitError> for TowersError {
     fn from(e: kit::KitError) -> Self {
         Self::Kit(e)
+    }
+}
+
+impl From<seoul_towerkit::TowerKitError> for TowersError {
+    fn from(e: seoul_towerkit::TowerKitError) -> Self {
+        Self::TowerKit(e)
     }
 }
 

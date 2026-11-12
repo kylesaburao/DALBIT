@@ -45,6 +45,8 @@ named_enum! {
         Lobby => "lobby",
         /// The garden rows the game adds to SKY GATE's park (treads, cheeks, guard ends, Seats, light carriers).
         Garden => "garden",
+        /// One class of the drum-side interface band (`ground::interface`): today's landing geometry, stone and glass.
+        Interface => "interface",
     }
 }
 
@@ -93,13 +95,14 @@ impl Kind {
             Self::Seal => Some(ElementKind::Seal),
             Self::Rooms => Some(ElementKind::Rooms),
             Self::Garden => Some(ElementKind::Garden),
+            Self::Interface => Some(ElementKind::Interface),
             Self::Tower => None,
         }
     }
 
     /// Its streaming (the plan's section 6 item 6): the container Nonatomic; the envelope Persistent, so the silhouette
-    /// never streams out (slices, collar, bands, crowns, fins, junction, seal), and the lobbies, whose paths the lifts
-    /// read; the detail, rooms, terraces, park, garden and ceiling Atomic with a StreamingMesh.
+    /// never streams out (slices, collar, bands, crowns, fins, junction, seal, the interface band), and the lobbies,
+    /// whose paths the lifts read; the detail, rooms, terraces, park, garden and ceiling Atomic with a StreamingMesh.
     pub const fn streaming(self) -> Streaming {
         let mode = match self {
             Self::Tower => StreamMode::Nonatomic,
@@ -110,7 +113,8 @@ impl Kind {
             | Self::Fin
             | Self::Junction
             | Self::Seal
-            | Self::Lobby => StreamMode::Persistent,
+            | Self::Lobby
+            | Self::Interface => StreamMode::Persistent,
             Self::Detail | Self::Rooms | Self::Terrace | Self::Park | Self::Garden | Self::Ceiling => {
                 StreamMode::Atomic
             }
@@ -181,6 +185,7 @@ impl Slot {
             ElementKind::Seal => Kind::Seal,
             ElementKind::Rooms => Kind::Rooms,
             ElementKind::Garden => Kind::Garden,
+            ElementKind::Interface => Kind::Interface,
         };
         Self {
             tower: id.tower,

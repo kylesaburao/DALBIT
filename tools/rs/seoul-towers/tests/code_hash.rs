@@ -9,7 +9,7 @@ use cache::{CARGO_LOCK, Fingerprint, MANIFEST_DIR_VAR, SRC_DIR, WORKSPACE_LOCK, 
 use seoul_towers::nodes::CODE_HASH;
 
 /// Crates the nodes' outputs depend on, which the closure must hold.
-const BUILD_PATH: [&str; 5] = ["seoul-towers", "seoul-core", "datum", "kit", "geom"];
+const BUILD_PATH: [&str; 6] = ["seoul-towers", "seoul-core", "seoul-towerkit", "datum", "kit", "geom"];
 
 #[test]
 fn the_code_hash_covers_datum_and_kit() {

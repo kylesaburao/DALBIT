@@ -6,6 +6,8 @@
 //!   (`seoul_towerkit_form.place_on_pad` with the collar meeting the drum).
 //! - [`joint`]: `seoul.towers.joint.<Tower>` -> [`seoul_core::facts::joint::JointRecord`] (`seoul_towers_joint.joint`),
 //!   from the form, never the stone spec, so the joints carry no Production input.
+//! - [`spec`]: `seoul.towers.stone_spec.<Tower>` -> [`seoul_core::facts::stone::TowerStoneSpec`] (each tower module's
+//!   `base_spec`), from the form, the rig's envelopes and Kit.
 //! - [`nodes`]: the graph nodes and their sources; [`context`]: the repo values they read, with fingerprints.
 //! - The ported helpers, under their Python names: [`drum_line`] (`seoul_towers_drum_line`), [`joint_line`]
 //!   (`seoul_stadium_wall_dims`), [`kit_form`] and [`place`] (`seoul_towerkit_form`, `seoul_towers_loft`'s pads),
@@ -26,6 +28,7 @@ pub mod kit_form;
 pub mod law;
 pub mod nodes;
 pub mod place;
+pub mod spec;
 pub mod towers;
 
 pub use error::{Result, TowersError};

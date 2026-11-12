@@ -507,6 +507,7 @@ dependencies = [
  "plandiff",
  "pysource",
  "seoul-core",
+ "seoul-towerkit",
  "seoul-towers",
  "serde",
  "serde_json",
@@ -588,6 +589,7 @@ dependencies = [
  "kit",
  "pysource",
  "seoul-core",
+ "seoul-towerkit",
  "serde",
  "serde_json",
 ]
