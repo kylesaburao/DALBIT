@@ -15,8 +15,10 @@
 -- right-edge discs by EdgeSlot, in a GUI of its own under the topbar's inset as theirs are, present while the LocalPlayer
 -- attribute Kit.Display.EdgeDecksAttribute is true, which this script sets locally while the player owns a deck and the
 -- layout draws no DECKS disc of its own. While the panel shows it publishes the Panel frame's box (EdgeBox, under
--- Kit.Display.EdgeDecks), and the tools' hotbar hides under it. The layout keeps the rail clear and the device's safe
--- insets (MixPanelFit, from discGui's area inside the panel's GUI and EdgeSlot.extent); while the panel is open on a
+-- Kit.Display.EdgeDecks), and the tools' hotbar hides under it. The panel's pieces are built once, hidden
+-- (MixPanelView.build), on the first closed relayout with a real screen, so the first open shows a Panel frame that has
+-- its size already. The header's title row is laid out for the title it shows (MixPanelView.rowWidth). The layout
+-- keeps the rail clear and the device's safe insets (MixPanelFit, from discGui's area inside the panel's GUI and EdgeSlot.extent); while the panel is open on a
 -- phone (MixPanelFit.phone) it covers the rail, so the LocalPlayer attribute Kit.Display.EdgeCoverAttribute names the
 -- DECKS disc and every other disc hides until it closes (EdgeSlot.shows; brief 61 item 158). Track titles are MixPanelNames.displayTitle's (no library
 -- credit). It mounts MixWave (the waveforms, overviews, meters and the
@@ -245,6 +247,7 @@ local extras: MixPanelView.Extras = {
 }
 
 local relayout: () -> ()
+local built = false -- the panel's pieces are made (view.build, on the first closed relayout with a real screen)
 local view: MixPanelView.View
 local available: (name: string) -> boolean
 local refreshAccess: () -> ()
@@ -686,6 +689,13 @@ relayout = function()
 		title = { words = words, width = MixPanelView.rowWidth(MixPanelNames.Tone.Value, words) },
 	}
 	local result = MixPanelLayout.compute(layoutInput)
+	if not open and not built and size.X > 0 and size.Y > 0 then
+		-- the panel's pieces made once, hidden, before any take, so the first open shows a Panel frame that already has
+		-- its size (EdgeBox reads it as the frame shows); the closed layout below then hides them
+		built = true
+		layoutInput.open = true
+		view.build(MixPanelLayout.compute(layoutInput))
+	end
 	-- on a phone the open panel covers the rail, which keeps only the DECKS disc (the panel's own, in its header)
 	-- it clears only its own cover: another panel's (the DJ LINE panel's on a phone) stays
 	local cover = if open and MixPanelFit.phone(size.X, display, rail, hud) then D.EdgeDecks else nil
