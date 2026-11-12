@@ -16,6 +16,9 @@ fully detailed at the level of furniture and construction detail as the moonligh
   five renders beside it.
 - **Worktree and branch:** `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-skygate-sky`, `skygate-sky-64-plan`.
 - **Sibling:** skygate-lobby (the ground hall).
+- **Models:** the plan and its judge loop are skygate-sky's on Fable (judges on Sonnet); at the build, every
+  implementer and build helper is started with model "opus" (`.claude/agents/builder.md` "Fable designs, Opus
+  builds"; `fitout-brief.md` "Standing rules").
 
 ## State (2026-11-12, step 1: survey and plan, no code)
 
