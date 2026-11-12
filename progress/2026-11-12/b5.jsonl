@@ -6,3 +6,7 @@
 {"id":"b5:35","writer":"b5","seq":35,"t":"2026-11-12T00:13:39.230Z","task":"b5:brief62-roof-p10","kind":"step","stage":"oracle-dump","n":1,"total":4}
 {"id":"b5:36","writer":"b5","seq":36,"t":"2026-11-12T00:13:40.583Z","task":"b5:brief62-roof-retire","kind":"step","stage":"check.sh","n":3,"total":4}
 {"id":"b5:37","writer":"b5","seq":37,"t":"2026-11-12T00:14:06.028Z","task":"b5:brief62-roof-p9","kind":"start","owner":"b5","title":"p9 spines: curve, layout, crown","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b5r-p9","branch":"b5r-62-p9","host_pid":53893}
+{"id":"b5:38","writer":"b5","seq":38,"t":"2026-11-12T00:14:22.711Z","task":"b5:brief62-roof-p12","kind":"start","owner":"b5","title":"P12 roof lattice lines and crossings","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b5r-p12","branch":"b5r-62-p12","host_pid":55190}
+{"id":"b5:39","writer":"b5","seq":39,"t":"2026-11-12T00:14:25.478Z","task":"b5:brief62-roof-p12","kind":"step","stage":"orient","n":1,"total":5}
+{"id":"b5:40","writer":"b5","seq":40,"t":"2026-11-12T00:14:50.014Z","task":"b5:brief62-roof-p11","kind":"start","owner":"b5","title":"p11: Roof facts, envelopes, Towers shoes and housed ranges","expect_s":10800,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":57036}
+{"id":"b5:41","writer":"b5","seq":41,"t":"2026-11-12T00:14:50.038Z","task":"b5:brief62-roof-p11","kind":"step","stage":"orient","n":1,"total":6}
