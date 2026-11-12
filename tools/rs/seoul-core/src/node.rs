@@ -120,6 +120,16 @@ impl<S: SectionLayer> Inputs<S> {
         self
     }
 
+    /// Adds the swatch source of each finish key, once each, tones removed ([`crate::finishes::finish_inputs`]); the
+    /// build reads them back with [`crate::finishes::FinishSet::from_inputs`].
+    pub fn finishes<'a>(
+        self,
+        keys: impl IntoIterator<Item = &'a crate::finishes::FinishKey>,
+    ) -> Result<Self, S::Error> {
+        let ids = crate::finishes::finish_inputs(keys)?;
+        Ok(self.sources(&ids))
+    }
+
     /// The inputs.
     #[must_use]
     pub fn finish(self) -> Vec<InputId> {

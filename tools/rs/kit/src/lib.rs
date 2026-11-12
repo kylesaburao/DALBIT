@@ -6,7 +6,8 @@
 //! [`Kit::load`] reads the files, parses them whole (Luau's full grammar: a text Luau wouldn't parse is a
 //! [`KitError::Parse`] naming the line) and evaluates them statically. Lookups take a path of keys (`["Detail",
 //! "JOINT_TOL"]`; a segment that is an integer names a list index first, else the string key): [`Kit::value`],
-//! [`Kit::number`], [`Kit::str`], [`Kit::table`], [`Kit::list`] and [`Kit::fingerprint`].
+//! [`Kit::number`], [`Kit::str`], [`Kit::table`], [`Kit::list`] and [`Kit::fingerprint`]. [`Kit::load_module`] reads
+//! another module the same way (a context module's finish table), its requires of modules outside Kit unknown.
 //!
 //! # The static subset
 //!
@@ -73,10 +74,11 @@ mod token;
 mod value;
 mod values;
 mod walk;
+mod walk_keys;
 mod walk_res;
 
 pub use call::MAX_CALL_DEPTH;
 pub use error::{KitError, Place};
-pub use kit::{FINGERPRINT_DOMAIN, Kit};
+pub use kit::{FINGERPRINT_DOMAIN, KIT_NAME, Kit};
 pub use source::{KIT_MODULES, PLAN_MODULE, REQUIRE_FORM};
 pub use value::{Color3, EnumItem, Key, RGB_MAX, Table, Value, Vector3};

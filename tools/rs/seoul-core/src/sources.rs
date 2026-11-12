@@ -1,6 +1,9 @@
 //! The graph's source items every Seoul section reads, under one id convention so the binary adds each once:
 //! - an archive object, `archive.<object id>`, its ndjson line as the value, under [`Object::fingerprint`];
 //! - a Kit number, `kit.<path>` (`kit.Detail.GLASS_T`), the number as the value, under kit's fingerprint of the path;
+//! - a finish key's swatch ([`crate::finishes`]), its encoded `Swatch` as the value: `kit.Palette.<entry>` and
+//!   `kit.<table>.Finish.<entry>` under kit's fingerprint of the path, and `context.Finish.<entry>` (Context.luau's
+//!   finish table, [`context_path`]) under the context module's;
 //! - a datum item, `datum.<NAME>`, as the datum crate makes it ([`datum::Datum::source`]; [`datum_item`] is its id).
 //!   The frames' constants are datum items: `datum.GROUND_Z`, `datum.M_PER_STUD` and `datum.FALL_Z`
 //!   ([`frames_sources`]).
@@ -20,6 +23,8 @@ use crate::frames::Frames;
 pub const ARCHIVE_SOURCE: &str = "archive";
 /// The namespace of a Kit value's source id.
 pub const KIT_SOURCE: &str = "kit";
+/// The namespace of a context module value's source id (Context.luau, `finishes::CONTEXT_PATH`).
+pub const CONTEXT_SOURCE: &str = "context";
 /// The where of an object source's line that won't parse back.
 const OBJECT_PLACE: &str = "a graph source";
 
@@ -42,6 +47,12 @@ pub fn archive_object(id: &str) -> Result<SourceId> {
 /// The source id of the Kit value at `path` (`["Detail", "GLASS_T"]` gives `kit.Detail.GLASS_T`).
 pub fn kit_path(path: &[&str]) -> Result<SourceId> {
     source_id(format!("{KIT_SOURCE}.{}", path.join(".")))
+}
+
+/// The source id of the context module's value at `path` (`["Finish", "TowerGlass"]` gives
+/// `context.Finish.TowerGlass`).
+pub fn context_path(path: &[&str]) -> Result<SourceId> {
+    source_id(format!("{CONTEXT_SOURCE}.{}", path.join(".")))
 }
 
 /// The source id of the datum item `name` (`TIER`, `DESIGNS.<key>`, `P.<KEY>`), as [`datum::Datum::source`] names it.
