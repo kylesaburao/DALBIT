@@ -10,6 +10,7 @@ cache = { path = "../cache" }
 datum = { path = "../datum" }
 geom = { path = "../geom", features = ["serde"] }
 graph = { path = "../graph" }
+keepout = { path = "../keepout" }
 seoul-core = { path = "../seoul-core" }
 
 [build-dependencies]
