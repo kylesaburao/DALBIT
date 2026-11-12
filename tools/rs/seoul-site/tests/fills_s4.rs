@@ -80,7 +80,8 @@ fn built(
             .unwrap();
     }
     let swatches = Finishes::load(&repo()).unwrap();
-    out.finish(FillFacts::default(), &swatches).unwrap().rows
+    let district = inputs::district::from_repo(&repo()).unwrap();
+    out.finish(FillFacts::default(), &swatches, &district).unwrap().rows
 }
 
 /// The repo's facts with Below's north-east stair where the page was laid on it: moved by the page's frame kerbs
