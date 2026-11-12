@@ -13290,6 +13290,7 @@ do
 	V.QuestionBuyFormat = "BUY %s?"
 	V.QuestionGiftFormat = "GIFT TO %s?"
 	V.LeavesFormat = "%s MOON LEAVES %s"
+	V.GiftFromFormat = "%s FROM YOUR %s" -- a MOON gift's confirm line: its price, then the balance (States G)
 	V.UsernameFormat = "@%s"
 	V.Cancel = "CANCEL"
 	-- waiting for the server (P) or Roblox's prompt (C)

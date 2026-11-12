@@ -482,7 +482,7 @@ test("G: SEND confirms the recipient by name and @username; CANCEL goes back to 
 	local v = view(m, item, ctx(0))
 	eq(v.rows[1].label, "GIFT TO MINJI?", "the question")
 	eq(v.rows[1].user, "@minji_k", "the @username")
-	eq(v.rows[2].label, "1,240 MOON LEAVES 790", "the LEAVES line")
+	eq(v.rows[2].label, "MOON 450 FROM YOUR 1,240", "the gift's line (BC-MOON-19, States G)")
 	eq(v.rows[3].buttons[2].words, "CONFIRM MOON 450", "CONFIRM with the price")
 	eq(v.rows[3].buttons[2].role, ROLE.SpendMain, "CONFIRM's role")
 	eq((assert(v.focus, "v.focus is missing")).act, ACT.Confirm, "focus on CONFIRM")
