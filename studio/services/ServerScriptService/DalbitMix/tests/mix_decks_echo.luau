@@ -49,7 +49,7 @@ local function expect(ok: boolean, what: string)
 	end
 end
 
-local DJ: P, STRANGER: P = { UserId = 11 }, { UserId = 33 }
+local DJ: P, GUEST: P, STRANGER: P = { UserId = 11 }, { UserId = 22 }, { UserId = 33 }
 local SAMPLED, REQUEST = "sampled", "request"
 local TRACK = "t1"
 local PAST = 0.001 -- a step past a limiter gap, so the float sum of the clock lands after it
@@ -222,13 +222,14 @@ test(
 	"each refusal in run publishes the sender's Ack alone (a refused press the client applied would never roll back)",
 	function()
 		local r = rig()
-		hold(r)
+		decksOf(r):apply({ owners = { [Deck.A] = DJ, [Deck.B] = GUEST }, locked = {}, capLocked = {} })
 		local count = #r.published
-		press(r, STRANGER, Verb.NudgeRelease, Deck.A, 4)
-		expect(echoOnly(r, count, STRANGER.UserId), "a non-owner's release was not echoed alone")
+		press(r, DJ, Verb.NudgeRelease, Deck.B, 4)
+		expect(echoOnly(r, count, DJ.UserId), "a release of the other owner's deck was not echoed alone")
 		count = #r.published
-		press(r, STRANGER, Verb.Pause, Deck.A, 5)
-		expect(echoOnly(r, count, STRANGER.UserId) and playing(r) == true, "a non-owner's press was not echoed alone")
+		press(r, DJ, Verb.Play, Deck.B, 5)
+		expect(echoOnly(r, count, DJ.UserId), "a press on the other owner's deck was not echoed alone")
+		hold(r)
 		count = #r.published
 		press(r, DJ, Verb.Play, Deck.B, 6)
 		expect(echoOnly(r, count, DJ.UserId), "a press on an empty deck was not echoed alone")
@@ -241,6 +242,25 @@ test(
 		count = #r.published
 		press(r, DJ, Verb.Pause, Deck.A, 8)
 		expect(echoOnly(r, count, DJ.UserId) and playing(r) == true, "a capped press was not echoed alone")
+	end
+)
+
+test(
+	"a player who owns neither deck writes no attribute, whatever they send (a stranger could drive replicated writes)",
+	function()
+		local r = rig()
+		hold(r)
+		local count = #r.published
+		press(r, STRANGER, Verb.NudgeRelease, Deck.A, 1)
+		press(r, STRANGER, Verb.Pause, Deck.A, 2)
+		send(r, STRANGER, { [Field.Verb] = Verb.Crossfader, [Field.Value] = 0.4, [Field.Seq] = 4 })
+		send(r, STRANGER, { [Field.Verb] = Verb.Play, [Field.Deck] = "C", [Field.Seq] = 5 })
+		send(r, STRANGER, { [Field.Verb] = Verb.Hype, [Field.Seq] = 6 })
+		expect(#r.published == count, "a stranger's request wrote an attribute")
+		expect(
+			r.attrs[Attr.ack(STRANGER.UserId)] == nil and playing(r) == true,
+			"a stranger was echoed or moved a deck"
+		)
 	end
 )
 
