@@ -184,5 +184,7 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
     look first.
 27. **The drum-side landing pieces are copied** (the user, 2026-11-11: "Copy landing pieces"; they also said "I don't
     want to migrate over the older tower we're trying to replace"): G2 takes only item 21's drum-side landing pieces
-    (roof seats, fork and tie shoes, SKY GATE's shoe and bearer, GUST's neck roof, NEEDLE's seat patch and fin stub)
-    verbatim from towerfix2's committed SeoulPlanTowers into a committed data file; every other tower row is the study's.
+    (roof seats, fork and tie shoes, SKY GATE's shoe and bearer, the three towers' neck roofs over their passages, NEEDLE's
+    seat patch and fin stub) verbatim from towerfix2's committed SeoulPlanTowers into a committed data file; every other
+    tower row is the study's. The ground-level halls are built fresh, not re-laid from today's rows: the LiftLobby from
+    L5's Rust port of the house lift lobby, plus what the study draws; any other fit-out goes to the next pass.
