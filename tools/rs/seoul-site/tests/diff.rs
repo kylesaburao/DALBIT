@@ -1,7 +1,7 @@
 //! The per-element diff report (`seoul_site::diff`) on the committed Site page: the page against itself has no
 //! change; a part moved under MOVE_TOL isn't listed, one moved over it is moved, a dropped part removed and an extra
 //! one added; a block split in two changes the raw basis only (the join is on); a change in a cause's box carries the
-//! cause's name, one in the former ACCEPT group goes there, and any other is UNEXPLAINED. Every built side is the page
+//! cause's name (a lawn strip across the north-east stair's y band, far from its head, the stair's lawn case), one in the former ACCEPT group goes there, and any other is UNEXPLAINED. Every built side is the page
 //! with one edit, so no Site build runs. Run with `cargo test -p seoul-site --test diff`.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -15,9 +15,11 @@ use plandiff::{ChangeKind, Counts, MOVE_TOL};
 use seoul_core::decode::{DecodedSection, read_section};
 use seoul_core::rows::{Part, Shape};
 use seoul_site::diff::{
-    Causes, FORMER_ACCEPT, NE_STAIR_INPUT, RAMP_NORTH_END, SiteDiff, UNEXPLAINED, element_of, parts_of, report,
+    Causes, FORMER_ACCEPT, NE_STAIR_INPUT, NE_STAIR_LAWN, RAMP_NORTH_END, SiteDiff, UNEXPLAINED, element_of, parts_of,
+    report,
 };
 use seoul_site::names::ids::NE_STAIR;
+use seoul_site::names::rows::family;
 use seoul_site::oracle::{OracleKey, PAGES, PageOracle, SECTION, key_of};
 
 /// A District joint for the cause boxes (the tests' boxes only need some growth).
@@ -138,8 +140,25 @@ fn a_change_in_a_cause_box_carries_its_name() {
         .iter()
         .map(|&k| d.diff.options.cases[k].name.as_str())
         .collect();
-    assert_eq!(names, [NE_STAIR_INPUT]);
+    assert_eq!(names[0], NE_STAIR_INPUT);
+    assert!(
+        names.iter().all(|n| [NE_STAIR_INPUT, NE_STAIR_LAWN].contains(n)),
+        "{names:?}"
+    );
     assert!(d.unexplained().is_empty());
+
+    // A lawn strip across the stair's y band, far west of its head, carries the lawn's case only.
+    let hy = rows.parts[head].centre[1].to_f64();
+    let hx = rows.parts[head].centre[0].to_f64();
+    let strip = alone(|p, k| {
+        k.family == family::LAWN
+            && (p.centre[1].to_f64() - hy).abs() < FAR / 4.0
+            && p.centre[0].to_f64() < hx - FAR * 10.0
+    });
+    let d = run(&moved(strip, MOVE_TOL * 2.0), &Causes::new(JOINT, None));
+    let c = d.diff.elements.iter().flat_map(|e| e.changes()).next().unwrap();
+    let names: Vec<&str> = c.cases.iter().map(|&k| d.diff.options.cases[k].name.as_str()).collect();
+    assert_eq!(names, [NE_STAIR_LAWN]);
 
     let i = plain();
     let [x, y] = [0, 1].map(|a| rows.parts[i].centre[a].to_f64());
