@@ -225,8 +225,9 @@ export type Button = {
 	target: number?,
 }
 -- a row: its words at the left on `tier` (default Item at Rest), a player's @username after them, a status word at the
--- right (Tag) or its buttons there; plain rows (FOR YOU, FOR SOMEONE HERE) share one row of buttons in compact, and a
--- row with compact words shows them alone there (GIFT NEEDS MOON in place of FOR SOMEONE HERE and NEEDS MOON)
+-- right (Tag) or its buttons there; plain rows (FOR YOU, FOR SOMEONE HERE) share one row of buttons in compact (cells:
+-- each button one of the row's equal cells, a lone one the whole row), and a row with compact words shows them alone
+-- there (GIFT NEEDS MOON in place of FOR SOMEONE HERE and NEEDS MOON)
 export type Row = {
 	label: string?,
 	compact: string?,
@@ -236,13 +237,15 @@ export type Row = {
 	status: string?,
 	buttons: { Button },
 	plain: boolean,
+	cells: boolean?,
 }
 -- the price row: the price (dim: not on sale), and at its right words or a button (a pass's BUY R$ n)
 export type PriceRow = { words: string, dim: boolean, right: string?, button: Button? }
 -- GIFT TO: its heading, its rows, and WAITING at the heading's right while the list is asked for (empty)
 export type List = { heading: string, rows: { Row }, empty: string? }
 export type Focus = { act: Act, target: number? }
--- boxed: the rows stand in the highlight box (the confirm, SENT, LEFT; the GIFT TO list always does)
+-- boxed: the rows stand in the highlight box (the confirm, SENT, LEFT; the GIFT TO list always does); mini: compact
+-- GIFT TO, its mini item row in place of the preview and the name's row (PhoneGift)
 export type View = {
 	phase: Phase,
 	price: PriceRow?,
@@ -250,10 +253,14 @@ export type View = {
 	boxed: boolean,
 	list: List?,
 	focus: Focus?,
+	mini: boolean,
 }
+-- how a pane is shown: back, the compact view's BACK (in the preview, or in GIFT TO's mini item row) when nothing in the
+-- pane steps back first; fit, the pane as tall as its rows (the Tablet's open item, the slot's rows under it)
+export type ShowOptions = { back: (() -> ())?, fit: boolean? }
 -- the pane as MoonPane makes it (plan section 5.5)
 export type Pane = {
-	show: (item: PaneItem, into: Frame) -> (),
+	show: (item: PaneItem, into: Frame, opts: ShowOptions?) -> (),
 	state: () -> Machine,
 	back: () -> boolean,
 	clear: () -> (),
