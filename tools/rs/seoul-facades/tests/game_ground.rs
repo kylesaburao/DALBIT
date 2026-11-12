@@ -1265,3 +1265,76 @@ fn the_grade_footprint_holds_the_plinth_and_needles_fin_strips() {
         assert!(proud > 0, "NEEDLE: no fin strip reaches past the prisms' outlines");
     }
 }
+
+/// `Kit.Lifts.DoorName` and `Kit.Lifts.Seam.name`: the names `LiftBanks.tagLandings` finds a tower bank's landing leaves
+/// and seam strip by, under the floor's lobby path (Below's service lifts' `LOBBY` floor: the tower's `Lobby.Heads`).
+const DOOR_NAME: [&str; 2] = ["Lifts", "DoorName"];
+const SEAM_NAME: [&str; 3] = ["Lifts", "Seam", "name"];
+/// The heads' model path, the Below service lift's `LOBBY` lobby under the tower's model.
+const HEADS_MODEL: [&str; 2] = ["Lobby", "Heads"];
+
+/// Each tower's Below service lift lands at a door in the heads' shaft wall: in `Lobby.Heads` two leaves named as
+/// `tagLandings` reads them and a seam strip between them close the door's whole span, from the hall's floor to the
+/// door's head (the heads' wall over the door starts there), in the wall's depth, over a sill through it.
+#[test]
+fn each_service_lift_landing_is_closed_by_leaves_the_runtime_slides() {
+    let kit = Kit::load(&repo()).unwrap();
+    let (door_name, seam_name) = (kit.str(&DOOR_NAME).unwrap(), kit.str(&SEAM_NAME).unwrap());
+    let v = game_park_support::values().lobby;
+    for tower in TowerKey::ALL {
+        let g = ground(tower);
+        let h = &places()[&tower];
+        let heads = ElementId::new(tower, ElementKind::Lobby, HALL, HEADS, 0);
+        assert_eq!(g.models[&heads], HEADS_MODEL, "{tower:?}");
+        let rows = &g.out.rows[&heads];
+        let named = |n: &str| rows.iter().filter(move |r| r.name == Some(n)).collect::<Vec<_>>();
+        let (leaves, seams) = (named(door_name), named(seam_name));
+        assert_eq!((leaves.len(), seams.len()), (2, 1), "{tower:?}: two leaves and a seam");
+        assert!(
+            leaves.iter().all(|r| r.flags.collide),
+            "{tower:?}: the shut leaves collide"
+        );
+        let [a, b] = h.door;
+        let along = (b - a).normalise().unwrap();
+        let length = (b - a).length();
+        let mut spans: Vec<[f64; 2]> = leaves
+            .iter()
+            .chain(&seams)
+            .map(|r| {
+                let s: Vec<f64> = plan_corners(&r.part).iter().map(|p| (*p - a).dot(along)).collect();
+                let z = [
+                    r.part.centre.z - r.part.size.z / 2.0,
+                    r.part.centre.z + r.part.size.z / 2.0,
+                ];
+                assert!(
+                    z[0].abs() < NEAR && (z[1] - v.lift_door_h).abs() < NEAR,
+                    "{tower:?}: {z:?}"
+                );
+                // Across the wall: inside its depth from the shaft's face.
+                let across: Vec<f64> = plan_corners(&r.part)
+                    .iter()
+                    .map(|p| (*p - a).cross(along).abs())
+                    .collect();
+                assert!(across.iter().all(|d| *d <= h.wall_t + NEAR), "{tower:?}: {across:?}");
+                [
+                    s.iter().copied().fold(f64::INFINITY, f64::min),
+                    s.iter().copied().fold(f64::NEG_INFINITY, f64::max),
+                ]
+            })
+            .collect();
+        spans.sort_by(|p, q| p[0].total_cmp(&q[0]));
+        let mut reach = 0.0;
+        for s in &spans {
+            assert!(s[0] <= reach + NEAR, "{tower:?}: a gap at {reach} in {spans:?}");
+            reach = s[1].max(reach);
+        }
+        assert!(
+            spans[0][0].abs() < NEAR && (reach - length).abs() < NEAR,
+            "{tower:?}: {spans:?} of {length}"
+        );
+        let sill = rows
+            .iter()
+            .filter(|r| r.name == Some(seoul_facades::game::park::lobby::names::name::SILL));
+        assert_eq!(sill.count(), 1, "{tower:?}: a sill under the door");
+    }
+}

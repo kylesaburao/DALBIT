@@ -5,21 +5,24 @@
 //! the floor a set short of its foot and its sills a set under its top ([`off_foot`], [`in_floor`]); and the heads Below
 //! lands in the hall,
 //! under `Lobby.Heads` at today's places ([`super::places`]): a guard round the stair's opening but over the edge it
-//! arrives at, and the service lift's shaft walled to the slab but for its door. Today's places reach past the study's
+//! arrives at, and the service lift's shaft walled to the slab but for its door, which the landing's leaves close
+//! ([`service_door`]). Today's places reach past the study's
 //! junction-bay glass, so each heads wall stops at the glass ([`Pane`]): its footprint is cut at the back of the glass's
 //! panel, where the lowering's panel ends.
 
 use geom::{Vec2, Vec3};
 
 use super::band::{Entrance, PROUD, collar_site};
-use super::check::STEP;
+use super::check::{STEP, corners};
 use super::geo::{self, slab, subtract, upright};
 use super::places::Places;
 use super::stops::{self, F_CORE, LOBBY, Place, Stop};
 use super::{Acc, Ctx, M_CORE, M_HEADS, M_LIFT, M_LOBBY, M_SHELL, SOLID, Walk};
 use crate::Result;
 use crate::game::fitout;
-use crate::game::park::lobby::{in_floor, off_foot};
+use crate::game::park::lobby::hall::landing_door;
+use crate::game::park::lobby::{Frame, Out, in_floor, off_foot};
+use crate::lower::error::LowerError;
 use crate::lower::limits::{EPS, PANEL_DEPTH};
 use crate::lower::solid::Plane;
 use crate::names::{ElementKind, Helper, Mat};
@@ -53,6 +56,9 @@ pub(crate) const PRIMARY: f64 = 12.0;
 pub(crate) const AISLE: f64 = 6.0;
 /// Half: a middle.
 const HALF: f64 = 2.0;
+/// Why the service lift's landing door can't be laid.
+const NO_DOOR: &str = "the heads' service lift door, a span of no length";
+const DOOR_AT_GLASS: &str = "the heads' service lift door meets the hall's glass, where its leaves couldn't slide";
 
 /// A clear width's reserve: the width and the walk check's grid step each side, so the flood's grid finds the width at
 /// any turn of the tower.
@@ -263,8 +269,63 @@ fn heads(ctx: &Ctx, acc: &mut Acc, h: &Places, floor_t: f64) -> Result<()> {
             }
         }
     }
+    service_door(ctx, acc, h, &panes, floor_t)?;
     acc.g.ways.push(stair);
     acc.g.ways.push(shaft);
+    Ok(())
+}
+
+/// The service lift's landing door in the heads' shaft wall, at its door's span ([`landing_door`]: the sill through
+/// the wall's depth and the two leaves with their seam, door high), in `Lobby.Heads`, where Below's service lift's
+/// tower bank finds and slides them. The sill keeps the lobby's rule in the hall's floor (`floor_t` deep): its top a set
+/// under the floor's, its foot a set over the floor's ([`in_floor`], [`off_foot`]). The door stands clear of the
+/// junction-bay glass, or it is an error: a leaf cut at a pane couldn't slide.
+fn service_door(ctx: &Ctx, acc: &mut Acc, h: &Places, panes: &[Pane], floor_t: f64) -> Result<()> {
+    let site = collar_site(ctx.tower);
+    let id = ctx.id(ElementKind::Lobby, B_HALL, F_HEADS);
+    // The source the door's errors name; each row takes its own call.
+    let tag = crate::study::PieceTag {
+        builder: acc.builder,
+        helper: Helper::Collar,
+        site,
+        call: 0,
+    };
+    let [a, b] = h.door;
+    let n = h.shaft.len().max(1) as f64;
+    let middle = h.shaft.iter().fold(Vec2::ZERO, |s, p| s + *p) * (1.0 / n);
+    let (Ok(v), mid) = ((b - a).normalise(), (a + b) * (1.0 / HALF)) else {
+        return Err(LowerError::Degenerate { tag, what: NO_DOOR }.into());
+    };
+    // The frame's u from the shaft's face into its wall (the walls stand inside the shaft's outline).
+    let u = if v.perp().dot(middle - mid) >= 0.0 {
+        v.perp()
+    } else {
+        -v.perp()
+    };
+    let frame = Frame {
+        origin: mid.at_z(0.0),
+        u: u.at_z(0.0),
+        v: v.at_z(0.0),
+    };
+    let half = (b - a).length() / HALF;
+    let mut out = Out::new(frame, tag);
+    landing_door(&mut out, [0.0, h.wall_t], [-half, half], [-floor_t, 0.0], ctx.lobby)?;
+    for row in out.rows {
+        let mut part = row.part;
+        in_floor(&mut part, 0.0, ctx.lobby.set);
+        off_foot(&mut part, -floor_t, ctx.lobby.set);
+        let foot = corners(&part).iter().map(|p| p.plan()).collect::<Vec<_>>();
+        let z = [part.centre.z - part.size.z / HALF, part.centre.z + part.size.z / HALF];
+        if panes.iter().any(|pane| pane.meets(&foot, z, AT_BACK)) {
+            return Err(LowerError::Unmapped {
+                tag,
+                why: DOOR_AT_GLASS,
+            }
+            .into());
+        }
+        part.tag = acc.tag(Helper::Collar, site);
+        acc.push(id, part, row.flags, row.name);
+    }
     Ok(())
 }
 

@@ -48,7 +48,6 @@ fn walls(out: &mut Out, lay: &Layout, v: &LobbyValues, f: &Fins, z: f64, z_base:
             Some(name::WALL),
         );
     }
-    let mid_u = (lay.u_back + lay.uf) / 2.0;
     for &door in &lay.doors {
         out.add(
             wall,
@@ -60,37 +59,7 @@ fn walls(out: &mut Out, lay: &Layout, v: &LobbyValues, f: &Fins, z: f64, z_base:
         );
         let infill = [z + v.lift_door_h, z + v.door_h];
         out.add(wall, door, infill, f.blackstone.clone(), STRUCTURE, Some(name::INFILL));
-        out.add(
-            wall,
-            door,
-            [z_base, z],
-            f.stainless.clone(),
-            STRUCTURE,
-            Some(name::SILL),
-        );
-        let [a0, a1] = door;
-        let mid = (a0 + a1) / 2.0;
-        let leaf = [mid_u - v.leaf_t / 2.0, mid_u + v.leaf_t / 2.0];
-        for side in [[a0, mid - v.seam_w], [mid, a1]] {
-            out.add(
-                leaf,
-                side,
-                [z, z + v.lift_door_h],
-                f.lift_door.clone(),
-                DOOR,
-                Some(name::DOOR),
-            );
-        }
-        let c = v.leaf_t / 2.0 - v.recess;
-        let seam = [mid - v.seam_w, mid];
-        out.add(
-            [mid_u - c, mid_u + c],
-            seam,
-            [z, z + v.lift_door_h],
-            f.hood.clone(),
-            DECOR,
-            Some(name::SEAM),
-        );
+        sill_and_leaves(out, wall, door, [z_base, z], v, f);
     }
     for ret in [[lay.vb0, lay.v0], [lay.v1, lay.vb1]] {
         let y = [z, zt + v.car_slab];
@@ -103,6 +72,52 @@ fn walls(out: &mut Out, lay: &Layout, v: &LobbyValues, f: &Fins, z: f64, z_base:
             Some(name::WALL),
         );
     }
+}
+
+/// A lift landing's door in a wall across `wall` (u) at `door` (v), its floor from `z[0]` to `z[1]` (its top): the
+/// stainless sill under the door through the wall's depth from the floor's foot to its top, and `door_leaves`' two
+/// leaves ([`name::DOOR`], Kit.Lifts.DoorName, colliding) LEAF_T thick about the wall's middle, door high, the first
+/// stopping a seam short of the door's middle, and the [`name::SEAM`] strip in that gap (Kit.Lifts.Seam's, decor): the
+/// parts a tower bank's landing (`LiftBanks.tagLandings`) finds by name and slides. Into `out`, in its frame.
+pub fn landing_door(out: &mut Out, wall: [f64; 2], door: [f64; 2], z: [f64; 2], v: &LobbyValues) -> Result<()> {
+    sill_and_leaves(out, wall, door, z, v, &Fins::new()?);
+    Ok(())
+}
+
+/// [`landing_door`] with the finishes `f`.
+fn sill_and_leaves(out: &mut Out, wall: [f64; 2], door: [f64; 2], [z_base, z]: [f64; 2], v: &LobbyValues, f: &Fins) {
+    out.add(
+        wall,
+        door,
+        [z_base, z],
+        f.stainless.clone(),
+        STRUCTURE,
+        Some(name::SILL),
+    );
+    let mid_u = (wall[0] + wall[1]) / 2.0;
+    let [a0, a1] = door;
+    let mid = (a0 + a1) / 2.0;
+    let leaf = [mid_u - v.leaf_t / 2.0, mid_u + v.leaf_t / 2.0];
+    for side in [[a0, mid - v.seam_w], [mid, a1]] {
+        out.add(
+            leaf,
+            side,
+            [z, z + v.lift_door_h],
+            f.lift_door.clone(),
+            DOOR,
+            Some(name::DOOR),
+        );
+    }
+    let c = v.leaf_t / 2.0 - v.recess;
+    let seam = [mid - v.seam_w, mid];
+    out.add(
+        [mid_u - c, mid_u + c],
+        seam,
+        [z, z + v.lift_door_h],
+        f.hood.clone(),
+        DECOR,
+        Some(name::SEAM),
+    );
 }
 
 /// `_lift_hall`: the ceiling, the zone, the cladding, the slot ceiling and the door spots with their lights.
