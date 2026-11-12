@@ -1165,10 +1165,11 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
         crossfader, PHONES) takes effect on the DJ's own client the moment it is pressed: the control moves, the sound
         changes and the panel shows the new state, with no wait on the server. The server then accepts the press and
         replicates it to everyone else. No DJ control's HUD state waits on a server reply to finish.
-     2. **The design already says this** (`docs/detail-notes/61/dj-workflow.md` section 3 "Press latency": the client
-        sends its press time, the server accepts it 0 to 0.3 s old, and the DJ's client applies its own presses at once
-        and keeps its local value 0.5 s after a touch). The concern is whether the built panels hold to it, given the
-        HUD's general pattern of finishing a state on the server's answer.
+     2. **The design** (`docs/detail-notes/61/dj-workflow.md` section 3 "Press latency"): the client sends its press time,
+        the server accepts it 0 to 0.3 s old, and the DJ's client applies its own presses at once and keeps each one until
+        the server's echo of that press and its state have both arrived (the audit's "Local-first contract"; no timer).
+        The audit found the built panels didn't hold to it (every press waited on the server's state); the client side
+        landed at 64067dcf3.
      3. **To do, after the usage cut (g2 for the HALL DJ panel, g4 for ECLIPSE's venue deck):** an audit of every DJ
         control's path from press to sound and panel state, naming any that waits on a remote, a server attribute or a
         round trip before the DJ hears or sees it; each one found is fixed to apply locally first. Server-only actions
