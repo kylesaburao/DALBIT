@@ -1,11 +1,12 @@
-//! The packages' shared page oracle (design section 7): the committed `studio/context/SeoulPlanSite.luau` decoded by
-//! seoul-core's reader (`decode::read_section`) into rows keyed by their Meta (sourceId, component, placement) and
-//! their model's family ([`OracleKey`]), each key's rows sorted ([`OracleRow`], on the page's lattice: pyround to 3
-//! places), and the page's Pieces, Lowest and the entries after the rows. A package compares its element's rows with
-//! the keys it owns as a multiset ([`compare`]): page assembly numbers parts and chunk models in element-id order, so
-//! neither the page's order nor a chunk's number is compared; a part's family is. The Python's last Site page is held
-//! byte for byte at [`STAGE_A_PAGE`] (its README names the commit): Stage A's oracle with no Python run, and the held
-//! inputs the run reads from it ([`stage_a_texts`]), never the Rust page written over `studio/context`.
+//! The packages' shared page oracle (design section 7): the held Python Site page ([`STAGE_A_PAGE`]) decoded as
+//! seoul-core's reader decodes a committed page ([`stage_a_section`]) into rows keyed by their Meta (sourceId,
+//! component, placement) and their model's family ([`OracleKey`]), each key's rows sorted ([`OracleRow`], on the page's
+//! lattice: pyround to 3 places), and the page's Pieces, Lowest and the entries after the rows. A package compares its
+//! element's rows with the keys it owns as a multiset ([`compare`]): page assembly numbers parts and chunk models in
+//! element-id order, so neither the page's order nor a chunk's number is compared; a part's family is. The Python's
+//! last Site page is held byte for byte at [`STAGE_A_PAGE`] (its README names the commit): Stage A's oracle with no
+//! Python run, and the held inputs the run reads from it ([`stage_a_texts`]), never the Rust page written over
+//! `studio/context`.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -136,7 +137,7 @@ pub fn family_of(model: &str) -> &str {
     model.trim_end_matches(|c: char| c.is_ascii_digit())
 }
 
-/// The committed Site page, decoded.
+/// A Site page decoded: the held Python page's ([`PageOracle::load`]) or a written one's ([`PageOracle::read`]).
 #[derive(Clone, Debug)]
 pub struct PageOracle {
     rows: BTreeMap<OracleKey, Vec<OracleRow>>,

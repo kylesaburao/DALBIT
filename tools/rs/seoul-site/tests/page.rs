@@ -1,5 +1,5 @@
-//! Whole-page parity (package S8a): the Site run's written page, decoded as the committed one is
-//! (`oracle::PageOracle`), against `studio/context/SeoulPlanSite.luau` at page precision, key by key (Meta plus
+//! Whole-page parity (package S8a): the Stage A Site run's written page, decoded as the held Python page is
+//! (`oracle::PageOracle`), against that page (`oracle::STAGE_A_PAGE`) at page precision, key by key (Meta plus
 //! family, as multisets), the Pieces in order and the tables after the rows. The page is written under the test's own
 //! target folder, never over the committed page. Every key that differs is pinned with its counts and its cause
 //! (s8-notes, rust-site.md section 9):

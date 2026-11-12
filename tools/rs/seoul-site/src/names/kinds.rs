@@ -20,8 +20,8 @@ pub enum Layer {
 
 /// `site.district.main`: DistrictPlan's GROUND, PLACES.D, STREETS and BLOCKS values the Site reads.
 pub const DISTRICT: &str = "district";
-/// `site.district_block.main`: the District block (Boulevard, ServiceRoad, Yard, PlateCuts), held from the committed
-/// Site page.
+/// `site.district_block.main`: the District block (Boulevard, ServiceRoad, Yard, PlateCuts), held from the Python Site
+/// page (`oracle::STAGE_A_PAGE`).
 pub const DISTRICT_BLOCK: &str = "district_block";
 /// `site.openings.main`: Below's PlateOpenings.
 pub const OPENINGS: &str = "openings";

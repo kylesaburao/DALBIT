@@ -97,7 +97,7 @@ pub struct ServiceRoad {
     pub sidewalk: f64,
 }
 
-/// `site.district_block.main`: the District block, held from the committed Site page (DistrictPlan is built from it;
+/// `site.district_block.main`: the District block, held from the Python Site page (DistrictPlan is built from it;
 /// it stays as it is in both stages).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DistrictBlock {

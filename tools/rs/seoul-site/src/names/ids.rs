@@ -28,7 +28,8 @@ pub const FORM: &str = "form";
 pub const PAGE_DISTRICT: &str = "DistrictPlan";
 /// The Below pages' source name (`page.Below`).
 pub const PAGE_BELOW: &str = "Below";
-/// The committed Site pages' source name (`page.Site`), read for the held District block.
+/// The Site page's source name (`page.Site`: the held Python page, `oracle::STAGE_A_PAGE`), read for the held District
+/// block.
 pub const PAGE_SITE: &str = "Site";
 
 /// A Below opening's key and its name as `seoul_below.plate_openings` writes it.

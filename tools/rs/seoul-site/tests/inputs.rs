@@ -7,8 +7,9 @@
 //! - archive: the root, drum, columns (CCW), footings, twelve exits, the ground's objects, and the entrance on
 //!   SeoulPlan.luau's `Root.landmarks`.
 //!
-//! The expected numbers are the committed pages' (`studio/context/DistrictPlan.luau`, `SeoulPlanSite.luau`,
-//! `SeoulPlanBelow.luau`, `SeoulPlan.luau`). Run: `cargo test -p seoul-site --test inputs`.
+//! The expected numbers are the committed pages' (`studio/context/DistrictPlan.luau`, `SeoulPlanBelow.luau`,
+//! `SeoulPlan.luau`) and the held Python Site page's (`oracle::STAGE_A_PAGE`). Run: `cargo test -p seoul-site --test
+//! inputs`.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::float_cmp)]
 
 use std::collections::BTreeMap;
