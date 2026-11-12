@@ -13366,6 +13366,8 @@ do
 	V.StoreMoment = "MOMENT"
 	-- a pack's tile mark: its bonus MOON (StoreBonus_<pack key>), the part of its Moon over the base its Line names
 	V.StoreBonusFormat = "+%s"
+	-- a pack's price row at its right: the balance, then the balance with the pack's MOON (States O)
+	V.BecomesFormat = "%s BECOMES %s"
 	V.StoreBonus_Moon1650 = 150
 	V.StoreBonus_Moon6250 = 1250
 	for key, pack in Kit.Store.Packs do
