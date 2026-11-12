@@ -130,3 +130,4 @@
 {"id":"b5:159","writer":"b5","seq":159,"t":"2026-11-12T16:58:49.826Z","task":"brief64:b5-site-s5","kind":"done","result":"pass","sha":"b5f5a7917"}
 {"id":"b5:160","writer":"b5","seq":160,"t":"2026-11-12T17:04:16.838Z","task":"brief64:b5-site-int","kind":"start","owner":"b5","title":"site-int: merge S1-S6 into b5r-64-site, whole-crate check","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":88237}
 {"id":"b5:161","writer":"b5","seq":161,"t":"2026-11-12T17:07:25.203Z","task":"brief64:b5-site-int","kind":"done","result":"pass","sha":"e82b32464"}
+{"id":"b5:162","writer":"b5","seq":162,"t":"2026-11-12T17:08:44.629Z","task":"brief62:b5-shaft","kind":"start","owner":"b5","title":"NEEDLE Below shaft east (64 item 34.5)","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b5r-shaft","branch":"b5r-64-shaft","host_pid":12821}
