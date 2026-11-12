@@ -40,7 +40,8 @@ before delivery (brief 64 item 26).
    essentials (regeneration, plan checks, gate, rehearsal build, one Play; other suite failures to the next pass).
 - **Paused until that turn:** D1a, the deploy driver (unless b6 says the turn needs it), b4's guards except tgt and
   Columns (gameplay's 271-suite cost), b5's Production and Stadium packages. No additions: questions keep today's build.
-- **The decider:** G2 and G3b. If they aren't green when the rest is, the user gets one question with b6's facts.
+- **The decider:** G2 and G3b. The turn can't ship without them (no lobbies, tower lifts off), so they are the path.
+- **No Python skip needed** (b6): nothing runs seoul_plan.py after towerfix2 and retire.
 
 **Tooling guards (b4), landing one at a time:** tgt (refuse the shared CARGO_TARGET_DIR), sdef (cache on by default,
 count line first), client (client-only diffs never pick context/club suites), caps (cargo in the pool, one landing at a
