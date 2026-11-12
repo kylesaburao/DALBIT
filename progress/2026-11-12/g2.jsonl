@@ -22,3 +22,5 @@
 {"id":"g2:68","writer":"g2","seq":68,"t":"2026-11-12T00:20:20.768Z","task":"brief61:g2-bclights","kind":"step","stage":"landing","n":1,"total":1}
 {"id":"g2:69","writer":"g2","seq":69,"t":"2026-11-12T00:23:43.297Z","task":"brief61:g2-presence","kind":"step","stage":"design settled; writing tests","n":2,"total":6}
 {"id":"g2:70","writer":"g2","seq":70,"t":"2026-11-12T00:26:17.313Z","task":"brief61:g2-presence","kind":"step","stage":"failing-first recorded; implementing presence","n":3,"total":6}
+{"id":"g2:71","writer":"g2","seq":71,"t":"2026-11-12T00:29:30.091Z","task":"brief61:g2-djlows","kind":"start","owner":"g2","title":"DJ Low setLongestTrack","cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/djlows","branch":"g2-djlows","host_pid":22038}
+{"id":"g2:72","writer":"g2","seq":72,"t":"2026-11-12T00:29:32.518Z","task":"brief61:g2-jobs150","kind":"start","owner":"g2","title":"item 150 follow-ups, JOB-R1-6/7","cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/jobs150","branch":"g2-jobs150","host_pid":22629}
