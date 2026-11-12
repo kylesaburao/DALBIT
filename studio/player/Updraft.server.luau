@@ -8,15 +8,16 @@
 --   Scan, and a child Configuration per piece. The clients read Kit.Updraft from their own Kit.
 --   Gusts: the server alone announces them, through UpdraftRules.announce (one per carry): the character's
 --   KindAttribute and GustAttribute (the server's time), from which every client plays the sound and the streaks.
---   Every Scan each player's root is placed among the zones (UpdraftRules.zoneOf, as the client does) and a root that
---   enters one is announced; the server's own set-downs announce theirs. A client that sets itself down directly
---   (usually before any scan sees it in the net) fires the RemoteEvent Kit.Updraft.GustRequest under the
---   Configuration. The request is trusted for nothing: it passes DalbitShared.Limiter (act GustRequest, gap
---   GustRequestGap, per player, forgotten when the player leaves) and only marks the player's record; a later scan
---   plays its Direct gust only when a scan saw the root out past a live guard (UpdraftRules.pastGuard) no earlier than
---   SetDownWindow before the request and a scan sees it on a set-down row (UpdraftRules.atRow), both within NetLatency
---   of the request (UpdraftRules.settle). Every announcement spends the record, so one set-down plays one gust. A refused request
---   is warned once per reason (DalbitShared.SayOnce).
+--   Every Scan each player's root is placed among the zones (UpdraftRules.zoneOf, as the client does: its place in
+--   each edge owner's plan terms, the Building's through the building frame, Kit.Building, and the Sky Garden's by
+--   Kit.world's) and a root that enters one is announced; the server's own set-downs announce theirs. A client that
+--   sets itself down directly (usually before any scan sees it in the net) fires the RemoteEvent
+--   Kit.Updraft.GustRequest under the Configuration. The request is trusted for nothing: it passes
+--   DalbitShared.Limiter (act GustRequest, gap GustRequestGap, per player, forgotten when the player leaves) and only
+--   marks the player's record; a later scan plays its Direct gust only when a scan saw the root out past a live guard
+--   (UpdraftRules.pastGuard) no earlier than SetDownWindow before the request and a scan sees it on a set-down row
+--   (UpdraftRules.atRow), both within NetLatency of the request (UpdraftRules.settle). Every announcement spends the
+--   record, so one set-down plays one gust. A refused request is warned once per reason (DalbitShared.SayOnce).
 --   The net: a root still in the net NetGrace after it got there (NetLatency for one too far for a gust: Direct),
 --   which its client would have lifted out by then, and NetLatency past the end of its gust's carry (never while
 --   its client may still carry it), is set down by the server at its set-down point, standing and facing in, with a
@@ -35,6 +36,7 @@ local ServerStorage = game:GetService("ServerStorage")
 -- the modules' types from their static paths; the runtime requires below wait for them by name (DalbitShared's
 -- Limiter and SayOnce, required by their static paths, keep their own types)
 type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
+type BuildingFrameT = typeof(require(ServerStorage.DalbitBuild.BuildingFrame))
 type SkyGardenPlanT = typeof(require(ServerStorage.DalbitContext.SkyGardenPlan))
 type DistrictPlanT = typeof(require(ServerStorage.DalbitContext.DistrictPlan))
 type PlayerNamesT = typeof(require(ReplicatedStorage.DalbitPlayer.PlayerNames))
@@ -48,7 +50,9 @@ local folder = ReplicatedStorage:WaitForChild("DalbitPlayer")
 local PlayerNames = require(folder:WaitForChild("PlayerNames")) :: PlayerNamesT
 local SHARED, MODULE = PlayerNames.Shared, PlayerNames.Module
 local P = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
-local Kit = require(ServerStorage:WaitForChild(P.Build):WaitForChild(P.Kit)) :: KitT
+local build = ServerStorage:WaitForChild(P.Build)
+local Kit = require(build:WaitForChild(P.Kit)) :: KitT
+local BuildingFrame = require(build:WaitForChild(P.BuildingFrame)) :: BuildingFrameT
 local context = ServerStorage:WaitForChild(P.Context)
 local SkyGardenPlan = require(context:WaitForChild(P.SkyGardenPlan)) :: SkyGardenPlanT
 local DistrictPlan = require(context:WaitForChild(P.DistrictPlan)) :: DistrictPlanT
@@ -61,6 +65,7 @@ local LiftBodies = require(ServerScriptService.DalbitLifts.LiftBodies)
 local U = Kit.Updraft
 local KIND = Rules.Kind
 local VERDICT = Rules.Verdict
+local OWNER = Rules.Owner
 
 -- the reasons a GustRequest is refused, each warned once (SayOnce's keys)
 local REASON = table.freeze({
@@ -77,9 +82,28 @@ local EAST, NORTH, UP = Kit.world(1, 0, 0) - ORIGIN, Kit.world(0, 1, 0) - ORIGIN
 local NET_BOTTOM = DistrictPlan.GROUND_Z + DistrictPlan.REACH
 local edges = Rules.edges(Kit.Plan, Kit.Detail, SkyGardenPlan, U)
 
-local function toPlan(v: Vector3): (number, number, number)
+-- a world point in an edge owner's plan terms: the Building's through the building frame (Kit.Building), the Sky
+-- Garden's by Kit.world's inverse (the site)
+local function planOf(owner: string, v: Vector3): (number, number, number)
+	if owner == OWNER.Building then
+		return BuildingFrame.toPlate(Kit.Building, v)
+	end
 	local d = v - ORIGIN
 	return d:Dot(EAST), d:Dot(NORTH), d:Dot(UP)
+end
+
+-- a root's place in each owner's terms (UpdraftRules.Places, refilled by placeOf), and the net's bottom in each
+local places: Rules.Places = { [OWNER.Building] = { 0, 0, 0 }, [OWNER.SkyGarden] = { 0, 0, 0 } }
+local function placeOf(v: Vector3): Rules.Places
+	for owner, p in places do
+		p[1], p[2], p[3] = planOf(owner, v)
+	end
+	return places
+end
+local netBottoms: Rules.Heights = {}
+for owner in places do
+	local _, _, z = planOf(owner, Kit.world(0, 0, NET_BOTTOM))
+	netBottoms[owner] = z
 end
 
 -- ---------------------------------------------------------------- publish
@@ -169,9 +193,9 @@ end
 
 -- a scan's look at p's pending Direct request (UpdraftRules.settle): its gust once the set-down is seen, else a
 -- refusal warned once per reason
-local function settleRequest(p: Player, model: Model, s: Scan, x: number, y: number, z: number, up: number, now: number)
-	local out = Rules.pastGuard(edges, U, x, y, z, NET_BOTTOM, up)
-	local row = Rules.atRow(edges, U, x, y, z, up)
+local function settleRequest(p: Player, model: Model, s: Scan, at: Rules.Places, up: number, now: number)
+	local out = Rules.pastGuard(edges, U, at, netBottoms, up)
+	local row = Rules.atRow(edges, U, at, up)
 	local verdict = Rules.settle(s, out, row, now, U)
 	if verdict == VERDICT.Play then
 		if Rules.announce(s, KIND.Direct, now, U) then
@@ -202,10 +226,10 @@ local function scan()
 			continue
 		end
 		local s = stateOf(p)
-		local x, y, z = toPlan(root.Position)
+		local at = placeOf(root.Position)
 		local up = humanoid.HipHeight + root.Size.Y / 2
-		settleRequest(p, model, s, x, y, z, up, now)
-		local zone = Rules.zoneOf(edges, U, x, y, z, NET_BOTTOM, up)
+		settleRequest(p, model, s, at, up, now)
+		local zone = Rules.zoneOf(edges, U, at, netBottoms, up)
 		if zone == nil then
 			s.inZone, s.netSince = false, nil
 			continue
