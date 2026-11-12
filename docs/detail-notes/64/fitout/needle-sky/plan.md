@@ -36,27 +36,30 @@ MOONLIGHT (2026-11-12), the study `docs/detail-notes/64/facade-3d.html`.
 
 The whole plate is fitted out as the 전망대 SKY DECK: an adults' observation floor in the quiet-future house style
 (README sections 1 and 7: concrete, pale oak, walnut, brass, stone, hidden warm light; no neon signs, no holograms).
-Four avenues 16 wide run from an arrival court round the lifts to a promenade along the glass; the four quadrants
+Four avenues 16 wide run from an arrival court round the lifts to a promenade along the glass, each ending at a face's hanji bay (the lit screen fills that face's middle third, so the bay is a lantern room, not a view; the views are through the clear thirds either side); the four quadrants
 between them are venues. West looks down to the stadium (its drum centre is 552 studs west), north-west to GUST,
 south-west to SKY GATE.
 
 | Zone | Where (plan x, y) | What it is |
 |---|---|---|
 | Arrival court | 2192 to 2312, -260 to -140 (120 x 120 round the lifts) | The lift shell, a 12-wide clear ring round it, and four corner features: the concierge desk with a console and moon jar (south-east, first seen from the mouth), a city model of the stadium and three towers on a plinth (north-east, the floor's hero object, as the lobby's moon disc is the restaurant's), vitrines with benches (south-west), a bamboo grove with benches (north-west). Four chandeliers and four oak rafts over the corners. |
-| Avenues (E, N, W, S) | 16 wide on the two axes, from the court to the promenade | Clear primary routes, each lined by eight low floor lanterns at its edges. The west avenue ends at the stadium view. |
+| Avenues (E, N, W, S) | 16 wide on the two axes, from the court to the promenade | Clear primary routes, each lined by eight low floor lanterns at its edges and ending at a hanji bay. The west avenue leads to the west face, whose two clear thirds hold the viewing steps over the stadium. |
 | Bar lounge (north-west) | x 2059 to 2234, y -182 to -7 | An island bar (54 x 54 with its stools: a ring of four counters, an 8-wide staff aisle inside it entered by a 6-wide gap at the south-east corner, back-bars on a central block; 40 stools outside), 10 lounge clusters, 4 horseshoe booths, 4 standing-table groups. Faces GUST and the stadium. |
 | Tea house (south-west) | x 2059 to 2234, y -393 to -218 | A tea counter with 8 stools, 10 kumiko-screened tea rooms on the outer rows, 6 tables for four, 4 bench booths. Faces SKY GATE and the stadium. |
 | Gallery (north-east) | x 2270 to 2445, y -182 to -7 | An art screen (hero), 6 free-standing display walls with scrolls and benches, 9 groups of four vitrine plinths, 2 library alcoves, 4 lounge clusters. |
 | Winter garden (south-east) | x 2270 to 2445, y -393 to -218 | A reflecting pool with stepping stones, 10 planted beds (trees, bamboo, stone, a lantern, a bench), 2 oak tea decks, 6 lounge clusters. |
-| Promenade | the band 26 deep inside the glass, all eight faces | A 12-wide clear circuit (apothem 197 to 211, 14 wide), and between it and the glass, 9 off the glass: at each hanji bay (the face's middle third) a long bench between two bamboo planters, lit by the screen's glow; at each clear third two viewing benches and a telescope; on the west face two oak viewing steps (two 1-stud risers) instead of benches. A brass lean rail along the glass between piers. |
+| Promenade | everything outside apothem 197 (29.5 deep inside the glass), all eight faces | A 12-wide clear circuit (apothem 197 to 211, 14 wide), and between it and the glass, 8 off the glass: at each hanji bay (the face's middle third) a long bench between two bamboo planters, lit by the screen's glow; at each clear third two viewing benches and a telescope; on the west face two oak viewing steps (two 1-stud risers) instead of benches. A brass lean rail along the glass between piers. |
 
 **Overhead** (the tier is 56 clear, the main floor 48): the soffit carries a grid of oak beams on the venues' 30
 pitch with a perimeter beam, so no bare soffit shows; under it, oak-slat rafts at 24 over the bar, tea house,
 gallery and court; oak pergolas at 24 over the garden's decks and lounge clusters, the trees rising between them; a
-slat canopy at 30 along the promenade, one per bay between piers, stopping 6 short of the glass; a line of four
+slat canopy at 30 along the promenade (apothem 200.5 to 220.5, 6 short of the glass), three per face: 58 long over
+the hanji bay and 46 long over each view bay, the end ones stopping 82 from the face's middle so two faces' canopies
+never meet at a corner; a line of four
 chandeliers down each avenue.
 
-Every seating group floats in the room; nothing is backed against the glass or the shell. Players may stand on
+Every seating group floats in the room; nothing is backed against the glass or the shell. The gallery's benches
+face their display walls from 6 away, as a museum's do. Players may stand on
 anything; no anti-climb pieces. The telescopes are props in this brief (a zoom view would be a runtime brief).
 
 ## 3. Layout and checks
@@ -95,7 +98,7 @@ stretchers are drawn at 0.135 here.
 | Floor: stone tiles 16 x 16 (court, avenues, promenade), 8 x 8 (venues), joints between, wedge half-tiles at the diagonal faces, brass border strips between fields, a 1-deep bevelled threshold at the mouth (floor top 3,010.2 ramps to the lobby's 3,010: no lip) | `Surfaces.tileField` (main 8 x 8, HWA 16 x 16), thresholds | 1 per tile | about 234 + 1,641 tiles, 200 cuts, 120 strips | 2,200 |
 | Ceiling: oak-slat rafts hung at 3,034 (24 over the floor, as the main floor's) from the soffit, each with a glow diffuser | `Raft.raft` | 70 | 24 (6 bar, 6 tea, 8 gallery, 4 court) | 1,680 |
 | Soffit beams: oak, 2 wide by 3 deep, on the 30 pitch both ways, and a perimeter beam inside the glass head | the lower floor's bulkheads (UMBRA `Ceiling`) | 1 per run | 30 + 8 + 8 end cuts | 46 |
-| Promenade slat canopy at 3,040, one per bay (58 x 20), with a glow diffuser | `Raft.raft`, `slatCeiling` | 70 | 24 | 1,680 |
+| Promenade slat canopy at 3,040, one per bay (58 x 20 over a hanji bay, 46 x 20 over a view bay, clear of each other at the corners), with a glow diffuser | `Raft.raft`, `slatCeiling` | 70 | 24 | 1,680 |
 | Garden pergolas: oak posts, beams and slats over the decks and lounge clusters | `Raft.raft` on posts | 40 | 8 | 320 |
 | Glass line: skirting shoe and a head cove per bay between piers; brass base and head lines on each pier's inside face; brass lean rail on posts | `Fitout.cove`, skirting, `Facade.balustradeRun` | 5 + 8 per bay, 4 per pier | 24 bays, 32 piers | 440 |
 | Shell cladding on the three blind faces of b6's shell: walnut slats to the door-head datum, skirting, crown (to agree with b6; its walls stay b6's) | the lift hall's wall slats, `Architecture` trims | 260 | 1 | 260 |
@@ -117,7 +120,7 @@ stretchers are drawn at 0.135 here.
 | Planted bed: coursed stone edge, 5 trees built properly (leaning trunk, branches, canopy clumps, 60 each), bamboo, azaleas, rocks, ground-cover clumps, a stepping path, 2 stone lanterns, bench | `Fitout.planter` 25, `Fitout.tree`, bamboo 32, Seokdeung; floor 181's garden for the planting | 600 | 10 | 6,000 |
 | Reflecting pool: coursed coping, dark water, stepping stones, rocks, 4 lanterns, edge planting | none in the restaurant; the Sky Garden's pool | 400 | 1 | 400 |
 | Oak tea deck: platform, low tables, cushions | `Fitout.loungeTable`, rug | 220 | 2 | 440 |
-| Planter with tree or bamboo (venues, court, promenade) | `Fitout.planter` 25 + `tree` 16, bamboo 32 | 41 or 32 | 32 + 20 | 1,952 |
+| Planter with a small potted tree (bar, tea house, gallery: the restaurant's 16-part indoor tree, none in the garden, whose trees are the planted beds' 60-part ones) or bamboo (promenade, court) | `Fitout.planter` 25 + `tree` 16, bamboo 32 | 41 or 32 | 32 + 20 | 1,952 |
 | Benches: viewing 28, hanji-bay long 8, court 4 | the lobby bench 9, with legs and a back rail | 14 | 40 | 560 |
 | Telescope | none; a brass and steel prop | 24 | 14 | 336 |
 | Viewing steps | `Stair` treads | 30 | 2 | 60 |
@@ -147,8 +150,8 @@ directory plates are built at runtime by `studio/lifts` and stay.
 - **Against the restaurant's density** (fit-out parts per 100 studs^2: UMBRA 65, bar lounge 65, east wing dining 78,
   kitchen 47): the venues' furnished cells (22 x 900 studs^2 a quadrant) come to 50 in the bar lounge, 46 in the tea
   house, 44 in the gallery and 44 in the garden (the kitchen's level and just under; a gallery and a garden hold
-  fewer small pieces than a dining room); the whole plate to 26, because about 27% of it is avenue, court and
-  promenade, which are routes. Piece for piece the detail is the restaurant's; the lower figures come from wider
+  fewer small pieces than a dining room); the whole plate to 26, because about 38% of it is court, avenue and
+  promenade (14,400 + 8,800 + 41,400 of 170,300 studs^2), which are routes with pieces along them. Piece for piece the detail is the restaurant's; the lower figures come from wider
   spacing (a 30 pitch against UMBRA's 3-stud aisles) and from this floor having no grill hoods or 60-part place
   settings at every seat.
 - **Share:** 49,000 is 15% of the 334,600 headroom (750,000 less 397,491 live and b7's 17,900). That headroom is
@@ -275,3 +278,7 @@ keeps its place and size; these are the additions that could be seen against it.
   stated against the six builders; the element id form and the pieces library cited to b6's message; the light
   kinds mapped; the shell height's two sources; the island bar's staff aisle; "about 27%" for the routes' share.
   Not applicable: point 11 (the judge's own confirmation that the hanji, glass and pier facts match the study).
+- **Round 2** (7 points: 0 blockers, 2 visible, 5 minor). Fixed: the avenues end at hanji bays and the west view is
+  from the clear thirds' steps; the promenade canopies sized to clear each other at the corners; one definition of
+  the promenade; the routes' share recomputed (38%); the gallery benches stand 6 off their walls; the render gains
+  the overhead pieces, chandeliers, lanterns, lean rail and the island bar's inside; which tree goes where.

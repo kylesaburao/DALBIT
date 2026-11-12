@@ -8,7 +8,7 @@ The layout behind `plan.png` and `plan.md` section 4. Local frame: u east, v nor
 | court.concierge | Court | concierge desk, console, moon jar | 2301.1 | -249.0 | 18 | 18 | 0 |
 | court.vitrines | Court | vitrines and benches | 2203.1 | -249.0 | 18 | 18 | 0 |
 | court.bamboo | Court | bamboo planters and benches | 2203.1 | -151.0 | 18 | 18 | 0 |
-| bar.island | Bar | island bar (4 counters, 2 back-bars, 40 stools) | 2147.1 | -95.0 | 54 | 54 | 0 |
+| bar.island | Bar | island bar | 2147.1 | -95.0 | 54 | 54 | 0 |
 | bar.c13 | Bar | horseshoe booth | 2222.1 | -110.0 | 24 | 24 | 0 |
 | bar.c14 | Bar | standing tables and stools | 2222.1 | -80.0 | 24 | 24 | 0 |
 | bar.c15 | Bar | horseshoe booth | 2222.1 | -50.0 | 24 | 24 | 0 |
