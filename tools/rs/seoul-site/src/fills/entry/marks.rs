@@ -10,13 +10,20 @@ use crate::consts::base::layer::{L_AXIS, L_BORDER, L_INLAY, L_LETTER};
 use crate::consts::base::{D_BORDER, D_GLYPH, D_LAWN_RING, D_PLAZA_R, D_STROKE, D_TILE_T};
 use crate::consts::entry::{GLYPH_GAP, PLATE_PAD_GLYPHS, PLATE_PADS, PLATE_SET_IN_GRIDS, PLATE_SIDE_PADS, WORDMARK};
 use crate::consts::geom::MIN_PIECE;
-use crate::fills::entry::paving::EntryFrame;
 use crate::facts::Surface;
+use crate::fills::entry::paving::EntryFrame;
 use crate::fills::plaza::slab::{Rules, Slab};
-use crate::names::rows::finish as look;
 use crate::names::rows::family;
+use crate::names::rows::finish as look;
 
-fn mark(rect: Rect, z: (f64, f64), finish: &'static str, flags: &'static str, surface: Option<Surface>, base: bool) -> Slab {
+fn mark(
+    rect: Rect,
+    z: (f64, f64),
+    finish: &'static str,
+    flags: &'static str,
+    surface: Option<Surface>,
+    base: bool,
+) -> Slab {
     Slab {
         rect,
         z0: z.0,
@@ -33,7 +40,7 @@ fn mark(rect: Rect, z: (f64, f64), finish: &'static str, flags: &'static str, su
 /// drum (`entry_borders`).
 #[must_use]
 pub fn borders(f: &EntryFrame, rules: &Rules) -> Vec<Slab> {
-    let ([y0, y1], c, j) = (f.y, f.c, rules.joint);
+    let ([y0, y1], c, j) = (f.y, f.c, rules.paving.joint);
     let w = D_BORDER;
     let outer = D_PLAZA_R + D_LAWN_RING;
     let inner = f.rin;
@@ -43,8 +50,20 @@ pub fn borders(f: &EntryFrame, rules: &Rules) -> Vec<Slab> {
             let near = (ya - c.y).abs().min((yb - c.y).abs());
             let xw = c.x - (outer * outer - near * near).sqrt();
             let xe = c.x - (inner * inner - near * near).sqrt();
-            let r = Rect::new(Vec2::new((xw + xe) / 2.0, (ya + yb) / 2.0), (xe - xw) / 2.0, (yb - ya) / 2.0, 0.0);
-            mark(r, (-D_TILE_T, rules.l(L_BORDER)), look::F_DARK, look::LOCKED, Some(Surface::Over), true)
+            let r = Rect::new(
+                Vec2::new((xw + xe) / 2.0, (ya + yb) / 2.0),
+                (xe - xw) / 2.0,
+                (yb - ya) / 2.0,
+                0.0,
+            );
+            mark(
+                r,
+                (-D_TILE_T, rules.l(L_BORDER)),
+                look::F_DARK,
+                look::LOCKED,
+                Some(Surface::Over),
+                true,
+            )
         })
         .collect()
 }
@@ -67,7 +86,7 @@ fn plate_dims() -> ([f64; 2], f64, f64, f64) {
 #[must_use]
 pub fn plate_x(rules: &Rules, x0: f64) -> (f64, f64) {
     let (_, _, plate_d, _) = plate_dims();
-    let xp0 = x0 + rules.grid * PLATE_SET_IN_GRIDS;
+    let xp0 = x0 + rules.paving.grid * PLATE_SET_IN_GRIDS;
     (xp0, xp0 + plate_d)
 }
 
@@ -96,8 +115,20 @@ pub fn wordmark(f: &EntryFrame, rules: &Rules) -> Vec<Slab> {
                 let pb = (top - (row.cell_h - b.1) * u, left - b.0 * u);
                 let ln = hypot(pb.0 - pa.0, pb.1 - pa.1) + st;
                 let yaw = degrees((pb.1 - pa.1).atan2(pb.0 - pa.0));
-                let r = Rect::new(Vec2::new((pa.0 + pb.0) / 2.0, (pa.1 + pb.1) / 2.0), ln / 2.0, st / 2.0, yaw);
-                out.push(mark(r, (rules.l(L_INLAY), rules.l(L_LETTER)), look::F_BRASS, look::LOCKED_NO_SHADOW, None, false));
+                let r = Rect::new(
+                    Vec2::new((pa.0 + pb.0) / 2.0, (pa.1 + pb.1) / 2.0),
+                    ln / 2.0,
+                    st / 2.0,
+                    yaw,
+                );
+                out.push(mark(
+                    r,
+                    (rules.l(L_INLAY), rules.l(L_LETTER)),
+                    look::F_BRASS,
+                    look::LOCKED_NO_SHADOW,
+                    None,
+                    false,
+                ));
             }
             left -= (row.cell_w + GLYPH_GAP) * u;
         }
@@ -113,12 +144,19 @@ pub fn axis(f: &EntryFrame, rules: &Rules) -> Vec<Slab> {
     let cy = f.c.y;
     let (ip0, ip1) = plate_x(rules, f.x0);
     let x1 = f.east(cy, cy);
-    [(f.x0, ip0 - rules.joint), (ip1 + rules.joint, x1)]
+    [(f.x0, ip0 - rules.paving.joint), (ip1 + rules.paving.joint, x1)]
         .into_iter()
         .filter(|(a, b)| b - a > MIN_PIECE)
         .map(|(a, b)| {
             let r = Rect::new(Vec2::new((a + b) / 2.0, cy), (b - a) / 2.0, rules.brass_w / 2.0, 0.0);
-            mark(r, (0.0, rules.l(L_AXIS)), look::F_BRASS, look::LOCKED_NO_SHADOW, None, false)
+            mark(
+                r,
+                (0.0, rules.l(L_AXIS)),
+                look::F_BRASS,
+                look::LOCKED_NO_SHADOW,
+                None,
+                false,
+            )
         })
         .collect()
 }

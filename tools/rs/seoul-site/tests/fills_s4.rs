@@ -4,29 +4,35 @@
 //! drift against their Python. Prints each key's counts (`cargo test -p seoul-site --test fills_s4 -- --nocapture`).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::float_cmp)]
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use geom::Vec2;
 use kit::Kit;
 use luaupage::Value;
 use pysource::PySource;
+use seoul_core::ElementRows;
 use seoul_core::consts::kit_refs::COPLANAR_SET_PATH;
+use seoul_core::decode::read_section;
 use seoul_core::rows::names::SIGN_PLATE;
-use seoul_core::rows::Ref;
+use seoul_core::rows::{Cell, Ref, RowKey};
 use seoul_core::{Archive, ElementId, Frames};
 use seoul_site::consts::base::kit_reads::BRASS_LINE_PATH;
+use seoul_site::consts::base::{D_FRAME, D_TILE_T};
 use seoul_site::consts::entry;
+use seoul_site::consts::geom::MIN_PIECE;
 use seoul_site::consts::site::STADIUM_RADIUS;
 use seoul_site::facts::{FillFacts, PieceRow};
 use seoul_site::fills::entry::paving::EntryFrame;
 use seoul_site::fills::entry::{marks, paving, totem};
 use seoul_site::fills::out::Out;
+use seoul_site::fills::path::Paving;
 use seoul_site::fills::plaza::slab::{ENTRY_PLACEMENT, Rules, Slab, lay};
 use seoul_site::names::ids;
 use seoul_site::names::kinds::ENTRY;
 use seoul_site::names::rows::finish::{F_BRASS, SIGN_FONT};
 use seoul_site::names::rows::{house_source, key, role};
-use seoul_site::oracle::{OracleRow, PageOracle, compare};
+use seoul_site::oracle::{OracleKey, OracleRow, PAGES, PageOracle, SECTION, compare, family_of};
 
 /// The DistrictPlan page.
 const DISTRICT_PAGE: &str = "studio/context/DistrictPlan.luau";
@@ -75,14 +81,20 @@ fn inputs() -> (Rules, EntryFrame) {
     let repo = repo();
     let dp = luaupage::read_tree(&repo.join(DISTRICT_PAGE)).unwrap();
     let kit = Kit::load(&repo).unwrap();
-    let rules = Rules {
+    let paving = Paving {
         joint: num(&dp, &["PLACES", "D", "joint_w"]),
         grid: num(&dp, &["PLACES", "D", "joint_step"]),
         band: num(&dp, &["PLACES", "D", "band_w"]),
         band_every: u32::try_from(num(&dp, &["PLACES", "D", "band_every"]) as i64).unwrap(),
         road_z: num(&dp, &["GROUND", "D", "road_z"]),
-        max_part: num(&dp, &["GROUND", "D", "max_part"]),
         set: kit.number(&COPLANAR_SET_PATH).unwrap(),
+        tile_t: D_TILE_T,
+        frame: D_FRAME,
+        min_piece: MIN_PIECE,
+    };
+    let rules = Rules {
+        paving,
+        max_part: num(&dp, &["GROUND", "D", "max_part"]),
         brass_w: kit.number(&BRASS_LINE_PATH).unwrap(),
     };
     let streets = list(field(&dp, "STREETS"));
@@ -103,33 +115,105 @@ fn inputs() -> (Rules, EntryFrame) {
     let reach = half + walk;
     let edges = [y - reach, y + reach];
     let f = EntryFrame {
-        x0: end_x + rules.joint / 2.0,
+        x0: end_x + rules.paving.joint / 2.0,
         y: edges,
         c: Vec2::new(frames.root.x, frames.root.y),
-        rin: drum + rules.joint,
+        rin: drum + rules.paving.joint,
         walk_w: (edges[1] - edges[0]) / 2.0 - half,
     };
     (rules, f)
 }
 
-/// The rows `slabs` write under `role`, as the oracle compares them.
-fn rows(role: &str, slabs: &[Slab], signs: &[(usize, &'static str, &'static str)]) -> Vec<OracleRow> {
+/// A role's parts keyed by their Meta and family (the oracle's key, read from each part's own Meta and model), and
+/// each of those parts' signs (its row and the sign's cells past the part).
+#[derive(Debug, Default, PartialEq)]
+struct Keyed {
+    rows: BTreeMap<OracleKey, Vec<OracleRow>>,
+    signs: Vec<(OracleRow, Vec<Cell>)>,
+}
+
+/// The parts of `e` whose Meta is the house role `role`'s.
+fn keyed(e: &ElementRows, role: &str) -> Keyed {
+    let mut out = Keyed::default();
+    let mut by_index = BTreeMap::new();
+    let at = |i: u32| usize::try_from(i).ok().and_then(|i| i.checked_sub(1));
+    for (i, p) in e.parts.iter().enumerate() {
+        let meta = at(p.meta).and_then(|m| e.meta.get(m)).unwrap();
+        if meta.component != role || meta.source_id != house_source(role) {
+            continue;
+        }
+        let Ref::Local(m) = &p.model else {
+            panic!("a {role} part with no model of its own");
+        };
+        let k = OracleKey {
+            source_id: meta.source_id.clone(),
+            component: meta.component.clone(),
+            placement: meta.placement.clone(),
+            family: family_of(&e.models[at(*m).unwrap()].name).to_owned(),
+        };
+        let row = OracleRow::from(p);
+        out.rows.entry(k).or_default().push(row.clone());
+        by_index.insert(u32::try_from(i + 1).unwrap(), row);
+    }
+    for list in out.rows.values_mut() {
+        list.sort();
+    }
+    for r in e.rows(RowKey::Signs) {
+        if let Some(Cell::Ref(Ref::Local(i))) = r.first()
+            && let Some(row) = by_index.get(i)
+        {
+            out.signs.push((row.clone(), r[1..].to_vec()));
+        }
+    }
+    out.signs.sort();
+    out
+}
+
+/// The committed Site page's rows.
+fn page_rows() -> ElementRows {
+    read_section(&repo().join(PAGES), SECTION).unwrap().rows
+}
+
+/// The element `slabs` (and `signs`, by slab index) write under `role`.
+fn built(role: &str, placement: &str, slabs: &[Slab], signs: &[(usize, &'static str, &'static str)]) -> ElementRows {
     let mut out = Out::new(ElementId::of(ids::SECTION, ENTRY, role).unwrap());
-    let at = lay(&mut out, role, ENTRY_PLACEMENT, slabs).unwrap();
+    let at = lay(&mut out, role, placement, slabs).unwrap();
     for &(i, face, text) in signs {
         out.writer()
             .sign(Ref::Local(at[i]), face, text, SIGN_FONT, F_BRASS, SIGN_PLATE)
             .unwrap();
     }
-    let e = out.finish(FillFacts::default()).unwrap();
-    e.rows.parts.iter().map(OracleRow::from).collect()
+    out.finish(FillFacts::default()).unwrap().rows
 }
 
-fn check(o: &PageOracle, role: &str, built: &[OracleRow]) {
-    let page = o.select(|k| k.source_id == house_source(role) && k.component == role);
-    let d = compare(&page, built);
-    println!("{role}: page {}, built {}, same {}", page.len(), built.len(), d.same);
-    assert!(d.is_equal(), "{role}: missing {:?}\nextra {:?}", d.missing, d.extra);
+/// The role's keys, rows and signs on the page against the build's.
+fn check(page: &ElementRows, role: &str, built: &ElementRows) {
+    let (p, b) = (keyed(page, role), keyed(built, role));
+    assert_eq!(
+        p.rows.keys().collect::<Vec<_>>(),
+        b.rows.keys().collect::<Vec<_>>(),
+        "{role}: keys"
+    );
+    for (k, rows) in &p.rows {
+        let d = compare(rows, &b.rows[k]);
+        println!(
+            "{role} {}/{}: page {}, same {}",
+            k.placement,
+            k.family,
+            rows.len(),
+            d.same
+        );
+        assert!(
+            d.is_equal(),
+            "{k:?}: {} missing, {} extra, first {:?} / {:?}",
+            d.missing.len(),
+            d.extra.len(),
+            d.missing.first(),
+            d.extra.first()
+        );
+    }
+    assert_eq!(p.signs, b.signs, "{role}: signs");
+    println!("{role}: {} signs", p.signs.len());
 }
 
 /// The towers' landmarks on SeoulPlan.luau's root, by tower.
@@ -137,7 +221,11 @@ fn landmarks() -> Vec<(seoul_core::facts::tower_key::TowerKey, Vec2)> {
     use seoul_core::facts::tower_key::TowerKey;
     let page = luaupage::read_page_file(&repo().join("studio/context/SeoulPlan.luau")).unwrap();
     let marks = field(field(&page.ret, "Root"), "landmarks");
-    let names = [(TowerKey::Needle, "needle"), (TowerKey::Gust, "gust"), (TowerKey::SkyGate, "skyGate")];
+    let names = [
+        (TowerKey::Needle, "needle"),
+        (TowerKey::Gust, "gust"),
+        (TowerKey::SkyGate, "skyGate"),
+    ];
     names
         .iter()
         .map(|(t, n)| {
@@ -150,19 +238,25 @@ fn landmarks() -> Vec<(seoul_core::facts::tower_key::TowerKey, Vec2)> {
 #[test]
 fn the_entry_parts_match_the_page() {
     let (rules, f) = inputs();
-    let o = PageOracle::load(&repo()).unwrap();
-    check(&o, role::ENTRY_PAVING, &rows(role::ENTRY_PAVING, &paving::paving(&f, &rules), &[]));
-    check(&o, role::ENTRY_BORDER, &rows(role::ENTRY_BORDER, &marks::borders(&f, &rules), &[]));
-    check(&o, role::ENTRY_AXIS, &rows(role::ENTRY_AXIS, &marks::axis(&f, &rules), &[]));
-    check(&o, role::ENTRY_INLAY, &rows(role::ENTRY_INLAY, &marks::wordmark(&f, &rules), &[]));
-    let parts = totem::totem(&f, &rules, &landmarks());
+    let page = page_rows();
+    let parts = [
+        (role::ENTRY_PAVING, paving::paving(&f, &rules)),
+        (role::ENTRY_BORDER, marks::borders(&f, &rules)),
+        (role::ENTRY_AXIS, marks::axis(&f, &rules)),
+        (role::ENTRY_INLAY, marks::wordmark(&f, &rules)),
+    ];
+    for (role, slabs) in &parts {
+        check(&page, role, &built(role, ENTRY_PLACEMENT, slabs, &[]));
+    }
+    let parts = totem::totem(&f, &rules, &landmarks()).unwrap();
     let slabs: Vec<Slab> = parts.iter().map(|p| p.slab.clone()).collect();
     let signs: Vec<_> = parts
         .iter()
         .enumerate()
         .filter_map(|(i, p)| p.sign.map(|(face, text)| (i, face, text)))
         .collect();
-    check(&o, role::ENTRY_TOTEM, &rows(role::ENTRY_TOTEM, &slabs, &signs));
+    let totem = built(role::ENTRY_TOTEM, ENTRY_PLACEMENT, &slabs, &signs);
+    check(&page, role::ENTRY_TOTEM, &totem);
 }
 
 fn place(p: &PieceRow) -> [i64; 3] {

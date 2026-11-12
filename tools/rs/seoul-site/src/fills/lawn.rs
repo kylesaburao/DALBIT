@@ -22,7 +22,7 @@ pub fn id(key: &str) -> Result<NodeId, SiteError> {
 /// The build, reading `reads` (`fills::primaries`).
 pub fn build(key: &str, reads: &[NodeId], inputs: &BuildInputs) -> BuildResult<FillFacts> {
     let (s, rules, mut out) = start(LAWN, key, reads, inputs)?;
-    lay(&mut out, role::LAWN, LAWN_PLACEMENT, &strips::lawn(&s, &rules))?;
+    lay(&mut out, role::LAWN, LAWN_PLACEMENT, &strips::lawn(&s, &rules)?)?;
     Ok(out.finish(FillFacts::default())?)
 }
 
