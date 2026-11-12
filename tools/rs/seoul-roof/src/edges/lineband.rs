@@ -27,8 +27,8 @@ pub struct Band {
 }
 
 impl Band {
-    /// The fact the Towers read: the band's plan rectangle (`seoul_towers_roof_brace._band_row`'s corners, CCW) and
-    /// its underside.
+    /// The fact the Towers read: the band's plan rectangle (`seoul_towers_roof_brace._band_row`'s corners, CCW), its
+    /// underside and its top (the underside plus the depth, as the brace reads it).
     pub fn fact(&self) -> Result<LineBand> {
         let d = self.b.plan() - self.a.plan();
         let ln = d.x.hypot(d.y);
@@ -40,6 +40,7 @@ impl Band {
         Ok(LineBand {
             polygon: vec![a + side, a - side, b - side, b + side],
             z: self.under,
+            top: self.under + self.depth,
         })
     }
 }

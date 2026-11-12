@@ -140,6 +140,7 @@ fn the_springs_curves_and_edges_round_trip() {
     round_trip(&LineBand {
         polygon: vec![v2(0.0), v2(1.0), v2(2.0)],
         z: 120.0,
+        top: 121.5,
     });
 }
 
