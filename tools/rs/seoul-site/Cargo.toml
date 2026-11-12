@@ -24,6 +24,8 @@ seoul-towers = { path = "../seoul-towers" }
 serde.workspace = true
 
 [dev-dependencies]
+# The run's test makes its machine pool.
+common = { path = "../common" }
 # The drift test reads the Python's text (pysource).
 pysource = { path = "../pysource" }
 # The footprint's oracle reads the Python's placed forms (seoul-towers' committed fixture); float_roundtrip parses each

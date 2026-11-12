@@ -600,6 +600,7 @@ name = "seoul-site"
 version = "0.1.0"
 dependencies = [
  "cache",
+ "common",
  "datum",
  "geom",
  "graph",
