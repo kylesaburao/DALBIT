@@ -1,7 +1,7 @@
 --!strict
 -- Offline test of the DJ LINE disc's rules (DalbitMix/MixLineDisc.luau, brief 61 item 159): who sees the disc, which line events
--- mark it pending, when the mark clears, and which events still show a card of their own. Each test names the failure it catches;
--- every time is read from MixConfig and MixLineConfig. Run from the repo root:
+-- mark it pending, when the mark clears (a call the pause withdrew at once), and which events still show a card of their own.
+-- Each test names the failure it catches; every time is read from MixConfig and MixLineConfig. Run from the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitMix/tests/mix_line_disc.luau
 -- It prints one line per test and the totals; it exits with an error when a test fails.
 local MixConfig = require("../MixConfig")
@@ -219,6 +219,36 @@ test("news that lapses unseen clears its ring (an invite or a call that ran out)
 	}
 	local mark = markOf(line, both, 3)
 	expect(mark ~= nil and mark.endsAt == nil, "the longer mark did not win")
+end)
+
+test("a call withdrawn by the pause stops the ring at once, in the same batch that takes the card away", function()
+	local line = hallWith({ 1, 2 })
+	local call = markOf(line, MixLineRules.join(line, 2, 0), 2)
+	expect(call ~= nil and call.endsAt == LineCfg.CallUpSeconds, "the call-up did not mark its player until its end")
+	local at = 1
+	expect(
+		MixLineDisc.pending(0, LineCfg.CallUpSeconds, nil, false, at),
+		"the call's ring is not pulsing before the pause"
+	)
+	local closed: { MixLineRules.Event } = {}
+	MixLineRules.setClosed(line, true, at, closed)
+	local withdrawn = markOf(line, closed, 2)
+	expect(withdrawn ~= nil and withdrawn.endsAt == at, "the withdrawn call's mark did not lapse at the pause")
+	expect(
+		not MixLineDisc.pending(at, (withdrawn :: MixLineDisc.Mark).endsAt, nil, false, at),
+		"the ring still pulses for a withdrawn call"
+	)
+	local mine = MixLineView.mine(line, 2, at, function(_id: number): string
+		return ""
+	end)
+	expect(#MixLineDisc.cards(mine, nil, nil, at) == 0, "the withdrawn call still shows its card")
+	expect(markOf(line, closed, 1) == nil, "the pause marked a player with no call out")
+	local both: { MixLineRules.Event } = {
+		{ kind = Kind.CallUp, id = 3, at = 0, expiresAt = LineCfg.CallUpSeconds },
+		{ kind = Kind.LineClosed, id = 3, at = at },
+	}
+	local same = markOf(line, both, 3)
+	expect(same ~= nil and same.endsAt == at, "a call and its withdrawal in one batch kept the call's end")
 end)
 
 test("the call-up's card stays on top of an open edge panel; the turn-end card yields", function()

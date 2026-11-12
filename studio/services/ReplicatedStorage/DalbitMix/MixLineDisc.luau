@@ -13,9 +13,12 @@
 --         VoteStarted -> everyone in the hall but the DJ and guest (who have no disc), until the vote's end
 --         VotePassed, VoteFailed for want of yes votes (Reason.TooFew: the result shows) -> the same, until seen
 --         CallUp -> that player, until the call's end; InviteSent -> the guest invited, until the invite's end
+--         LineClosed naming a player (their call withdrawn by the pause) -> that player's mark lapses at the pause (endsAt is its
+--           time), so the ring follows the call's state and stops with the call, not at the call's original end
 --         Missed, Dropped for a second miss or out of the hall (LEFT THE DJ LINE) -> that player, until seen
 --         TurnEnd -> the DJ and guest, unless the turn rolls over (carryOn: the DJ carries on), until seen
---       A player marked twice in one batch keeps the mark that lasts longer (until seen beats a time). The player's own presses
+--       A player marked twice in one batch keeps the mark that lasts longer (until seen beats a time); a withdrawn call's lapse
+--       replaces what came before it in the batch. The player's own presses
 --       (join, leave, a ballot, accept, decline) mark nobody: they saw it happen.
 --   MixLineDisc.pending(markAt, markEndsAt, seenAt, isOpen, now) -> boolean   the ring: a mark newer than the last time the player
 --       saw the panel, while it is shut and its news has not lapsed (an invite or a call that ran out unseen clears it). seenAt
@@ -77,6 +80,18 @@ local function add(m: Marking, id: number?, endsAt: number?)
 	end
 end
 
+-- `id`'s mark lapses at `at`, whatever came before it in the batch (a call withdrawn: its news is gone)
+local function lapse(m: Marking, id: number, at: number)
+	local mark = m.byId[id]
+	if mark == nil then
+		mark = { id = id, endsAt = at }
+		m.byId[id] = mark
+		table.insert(m.list, mark)
+	else
+		mark.endsAt = at
+	end
+end
+
 local function addHall(line: Line, m: Marking, endsAt: number?)
 	for id in line.hall do
 		if not MixLineData.isPair(line, id) then
@@ -100,6 +115,8 @@ function MixLineDisc.marks(line: Line, events: { Event }): { Mark }
 			addHall(line, m, nil)
 		elseif kind == Kind.CallUp then
 			add(m, event.id, event.expiresAt)
+		elseif kind == Kind.LineClosed and event.id ~= nil and event.at ~= nil then
+			lapse(m, event.id, event.at)
 		elseif kind == Kind.InviteSent then
 			add(m, event.other, event.expiresAt)
 		elseif kind == Kind.Missed or isToldDrop(event) then
