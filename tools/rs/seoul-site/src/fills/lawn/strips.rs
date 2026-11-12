@@ -15,7 +15,9 @@ use crate::consts::landscape::LAWN_RUN_EPS;
 use crate::facts::PlanRect;
 use crate::fills::plaza::courses::{LAWN_STRIP, grid_arc};
 use crate::fills::plaza::ring::{chords, ring_pieces, sag};
-use crate::fills::plaza::slab::{Rules, Slab, look};
+use crate::facts::Surface;
+use crate::fills::plaza::slab::{Rules, Slab, polys};
+use crate::names::rows::finish as look;
 use crate::primaries::view::SiteView;
 use crate::names::rows::family;
 
@@ -77,10 +79,10 @@ fn turf(rect: Rect, z: (f64, f64)) -> Slab {
         rect,
         z0: z.0,
         z1: z.1,
-        finish: look::LAWN,
+        finish: look::F_LAWN,
         family: family::LAWN,
         flags: look::LOCKED,
-        surface: Some(look::SURF_LAWN),
+        surface: Some(Surface::Lawn),
         base: true,
     }
 }

@@ -12,7 +12,7 @@ use crate::consts::base::{D_KERB, D_PLAZA_R};
 use crate::consts::geom::MIN_PIECE;
 use crate::consts::landscape::RING_MIN_PIECES;
 use crate::fills::cut::tower_cut;
-use crate::fills::plaza::slab::Rules;
+use crate::fills::plaza::slab::{Rules, polys};
 use crate::primaries::view::SiteView;
 
 /// One chord piece: its rect, its angle about the root (radians) and its index round the ring.

@@ -12,7 +12,12 @@ use crate::error::SiteError;
 use crate::facts::FillFacts;
 use crate::names::ids;
 use crate::names::kinds::{ENTRY, Layer};
-use crate::node::{BuildResult, Inputs, NodeCtx, element_node, unported};
+use crate::fills::plaza::slab::{ENTRY_PLACEMENT, lay, start};
+use crate::names::rows::finish::{F_BRASS, SIGN_FONT};
+use crate::names::rows::role;
+use crate::node::{BuildResult, Inputs, NodeCtx, element_node};
+use seoul_core::rows::Ref;
+use seoul_core::rows::names::SIGN_PLATE;
 
 /// `seoul.site.entry.<key>` (`key` one of `names::ids::ENTRY_PARTS`).
 pub fn id(key: &str) -> Result<NodeId, SiteError> {
@@ -20,8 +25,43 @@ pub fn id(key: &str) -> Result<NodeId, SiteError> {
 }
 
 /// The build of part `key`, reading `reads` (`fills::primaries`).
-pub fn build(_key: &str, _reads: &[NodeId], _inputs: &BuildInputs) -> BuildResult<FillFacts> {
-    unported(ENTRY)
+pub fn build(key: &str, reads: &[NodeId], inputs: &BuildInputs) -> BuildResult<FillFacts> {
+    let (s, rules, mut out) = start(ENTRY, key, reads, inputs)?;
+    let [paving, border, axis, inlay, totem] = ids::ENTRY_PARTS;
+    match key {
+        k if k == paving => {
+            lay(&mut out, role::ENTRY_PAVING, ENTRY_PLACEMENT, &paving::paving(&s, &rules))?;
+            for p in paving::bollards(&s, &rules) {
+                out.piece(&p.kind, p.at, p.yaw, p.seed)?;
+            }
+        }
+        k if k == border => {
+            lay(&mut out, role::ENTRY_BORDER, ENTRY_PLACEMENT, &marks::borders(&s, &rules))?;
+        }
+        k if k == axis => {
+            lay(&mut out, role::ENTRY_AXIS, ENTRY_PLACEMENT, &marks::axis(&s, &rules))?;
+        }
+        k if k == inlay => {
+            lay(&mut out, role::ENTRY_INLAY, ENTRY_PLACEMENT, &marks::wordmark(&s, &rules))?;
+        }
+        k if k == totem => {
+            let mut landmarks = Vec::new();
+            for f in &s.facts.footprints {
+                landmarks.push((f.tower, f.centroid()?));
+            }
+            let parts = totem::totem(&s, &rules, &landmarks);
+            let slabs: Vec<_> = parts.iter().map(|p| p.slab.clone()).collect();
+            let at = lay(&mut out, role::ENTRY_TOTEM, ENTRY_PLACEMENT, &slabs)?;
+            for (p, i) in parts.iter().zip(at) {
+                if let Some((face, text)) = p.sign {
+                    let w = out.writer();
+                    w.sign(Ref::Local(i), face, text, SIGN_FONT, F_BRASS, SIGN_PLATE).map_err(SiteError::from)?;
+                }
+            }
+        }
+        other => return Err(SiteError::Name(format!("no entry part {other:?}")).into()),
+    }
+    Ok(out.finish(FillFacts::default())?)
 }
 
 /// `seoul.site.entry.<key>`: the primaries (`fills::primaries`), `extra`, then `consts`.

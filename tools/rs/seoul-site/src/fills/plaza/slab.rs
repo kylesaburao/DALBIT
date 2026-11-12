@@ -4,7 +4,9 @@
 
 use poly::Rect;
 
-use crate::facts::District;
+use crate::error::SiteError;
+use crate::facts::{District, Surface};
+use crate::fills::out::{Course, Out};
 use crate::primaries::view::SiteView;
 
 /// One part a course lays (`Out.box`'s arguments).
@@ -22,8 +24,8 @@ pub struct Slab {
     pub family: &'static str,
     /// The flags.
     pub flags: &'static str,
-    /// The top's surface class, when it is a walkable or planted top (`SURF_*`).
-    pub surface: Option<&'static str>,
+    /// The top's surface class, when it is a walkable or planted top ([`Surface`]).
+    pub surface: Option<Surface>,
     /// Whether it closes the site from below (`Out.bases`).
     pub base: bool,
 }
@@ -72,41 +74,6 @@ impl Rules {
     }
 }
 
-/// The finish keys, flags and surface classes S4 lays, until S5's `names::rows::finish` lands and replaces them.
-pub mod look {
-    /// `F_SLAB`.
-    pub const SLAB: &str = "P:Stone";
-    /// `F_BAND`.
-    pub const BAND: &str = "P:Paving";
-    /// `F_BED`.
-    pub const BED: &str = "P:Concrete";
-    /// `F_DARK`.
-    pub const DARK: &str = "P:BlackStone";
-    /// `F_BRASS`.
-    pub const BRASS: &str = "P:Brass";
-    /// `F_LAWN`.
-    pub const LAWN: &str = "P:Lawn";
-    /// `LOCKED`.
-    pub const LOCKED: &str = "s";
-    /// `FLAG_S + FLAG_N`.
-    pub const LOCKED_NO_SHADOW: &str = "sn";
-    /// `SURF_PAVE`.
-    pub const SURF_PAVE: &str = "pave";
-    /// `SURF_OVER`.
-    pub const SURF_OVER: &str = "overlay";
-    /// `SURF_LAWN`.
-    pub const SURF_LAWN: &str = "lawn";
-    /// `SIGN_FONT`.
-    pub const SIGN_FONT: &str = "LabelFont";
-    /// `FACE_LEFT`.
-    pub const FACE_LEFT: &str = "Left";
-    /// `FACE_RIGHT`.
-    pub const FACE_RIGHT: &str = "Right";
-}
-
-/// Kit.Detail's `BRASS_LINE` (`seoul_landscape_base.BRASS_W`, `seoul_landscape_base.py:62`).
-pub const BRASS_LINE_PATH: [&str; 2] = [seoul_core::consts::kit_refs::DETAIL, "BRASS_LINE"];
-
 /// Borrowed polygons, as poly's cuts take them.
 #[must_use]
 pub fn polys(list: &[Vec<geom::Vec2>]) -> Vec<&[geom::Vec2]> {
@@ -121,13 +88,61 @@ pub fn boulevard(s: &SiteView) -> [f64; 2] {
     [b[0][1], b[2][3]]
 }
 
-/// The rules of the view's district with the node's Kit.Detail inputs (`COPLANAR_SET`, [`BRASS_LINE_PATH`]).
+/// The rules of the view's district with the node's Kit.Detail inputs (`COPLANAR_SET`, `BRASS_LINE`).
 pub fn rules_from(s: &SiteView, inputs: &graph::BuildInputs) -> Result<Rules, graph::BuildError> {
-    use seoul_core::consts::kit_refs::COPLANAR_SET_PATH;
+    use crate::consts::base::kit_reads::{BRASS_LINE_PATH, COPLANAR_SET_PATH};
     use seoul_core::sources::kit_number_from;
     Ok(Rules::new(
         &s.facts.district,
         kit_number_from(inputs, &COPLANAR_SET_PATH)?,
         kit_number_from(inputs, &BRASS_LINE_PATH)?,
     ))
+}
+
+/// The plaza's Meta placement (the exits' too).
+pub const PLAZA_PLACEMENT: &str = crate::names::rows::EXIT_PLACEMENT;
+/// The entry plaza's Meta placement (`seoul_landscape_entry.py:26`).
+pub const ENTRY_PLACEMENT: &str = "entry";
+/// The lawn's Meta placement (`seoul_landscape.py:1033`).
+pub const LAWN_PLACEMENT: &str = "grounds";
+
+/// Writes `slabs` under one Meta row (`house.site.<role>.001`, `placement`): each part's index, in order.
+pub fn lay(out: &mut Out, role: &str, placement: &str, slabs: &[Slab]) -> Result<Vec<u32>, SiteError> {
+    let meta = out.house_meta(role, placement)?;
+    slabs
+        .iter()
+        .map(|s| {
+            let mut c = Course::new(s.z0, s.z1, s.finish, s.family, meta).flags(s.flags);
+            if let Some(top) = s.surface {
+                c = c.surface(top);
+            }
+            if s.base {
+                c = c.base();
+            }
+            out.part(&s.rect, &c)
+        })
+        .collect()
+}
+
+/// The towers a fill reads, from its reads' footprint ids, in order.
+pub fn towers_of(reads: &[graph::NodeId]) -> Vec<seoul_core::facts::tower_key::TowerKey> {
+    reads
+        .iter()
+        .filter(|id| id.kind() == crate::names::kinds::FOOTPRINT)
+        .filter_map(|id| seoul_core::facts::tower_key::TowerKey::from_key(id.key()))
+        .collect()
+}
+
+/// A fill's view, rules and writer: the view of its reads (`fills::primaries`), the rules with its Kit inputs, and an
+/// [`Out`] for the element `kind.key`.
+pub fn start(
+    kind: &str,
+    key: &str,
+    reads: &[graph::NodeId],
+    inputs: &graph::BuildInputs,
+) -> Result<(SiteView, Rules, Out), graph::BuildError> {
+    let s = SiteView::from_inputs(inputs, crate::names::kinds::Layer::Fill, &towers_of(reads))?;
+    let rules = rules_from(&s, inputs)?;
+    let id = seoul_core::ElementId::of(crate::names::ids::SECTION, kind, key).map_err(SiteError::from)?;
+    Ok((s, rules, Out::new(id)))
 }

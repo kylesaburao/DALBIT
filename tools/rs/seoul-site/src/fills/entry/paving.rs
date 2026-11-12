@@ -8,7 +8,9 @@ use poly::Rect;
 use crate::consts::base::{D_ENTRY_BOLLARD, D_TILE_T};
 use crate::consts::geom::MIN_PIECE;
 use crate::facts::PieceRow;
-use crate::fills::plaza::slab::{Rules, Slab, look};
+use crate::facts::Surface;
+use crate::fills::plaza::slab::{Rules, Slab, boulevard};
+use crate::names::rows::finish as look;
 use crate::primaries::view::SiteView;
 use crate::names::rows::{PIECE_KINDS, family};
 
@@ -63,7 +65,7 @@ pub fn line_w(rules: &Rules, v: f64, reference: f64) -> f64 {
     }
 }
 
-fn tile(rect: Rect, z: (f64, f64), finish: &'static str, surface: Option<&'static str>, base: bool) -> Slab {
+fn tile(rect: Rect, z: (f64, f64), finish: &'static str, surface: Option<Surface>, base: bool) -> Slab {
     Slab {
         rect,
         z0: z.0,
@@ -114,7 +116,7 @@ pub fn paving(s: &SiteView, rules: &Rules) -> Vec<Slab> {
         out.push(tile(
             Rect::new(Vec2::new((x0 + xe) / 2.0, ym), (xe - x0) / 2.0, hy, 0.0),
             (rules.road_z, -D_TILE_T - step),
-            look::BED,
+            look::F_BED,
             None,
             true,
         ));
@@ -123,11 +125,11 @@ pub fn paving(s: &SiteView, rules: &Rules) -> Vec<Slab> {
             let xb = if i + 1 < xs.len() { xs[i + 1] - line_w(rules, xs[i + 1], x0) / 2.0 } else { xe }.min(xe);
             if xb - xa >= MIN_PIECE {
                 let r = Rect::new(Vec2::new((xa + xb) / 2.0, ym), (xb - xa) / 2.0, hy, 0.0);
-                out.push(tile(r, (-D_TILE_T, 0.0), look::SLAB, Some(look::SURF_PAVE), false));
+                out.push(tile(r, (-D_TILE_T, 0.0), look::F_SLAB, Some(Surface::Pave), false));
             }
             if i > 0 && line_w(rules, xs[i], x0) == rules.band && xs[i] + rules.band / 2.0 < xe {
                 let r = Rect::new(Vec2::new(xs[i], ym), rules.band / 2.0, hy, 0.0);
-                out.push(tile(r, (-D_TILE_T, 0.0), look::BAND, Some(look::SURF_PAVE), false));
+                out.push(tile(r, (-D_TILE_T, 0.0), look::F_BAND, Some(Surface::Pave), false));
             }
         }
     }
@@ -135,7 +137,7 @@ pub fn paving(s: &SiteView, rules: &Rules) -> Vec<Slab> {
         if line_w(rules, y, cy) == rules.band {
             let xe = f.east(y - rules.band / 2.0, y + rules.band / 2.0);
             let r = Rect::new(Vec2::new((x0 + xe) / 2.0, y), (xe - x0) / 2.0, rules.band / 2.0, 0.0);
-            out.push(tile(r, (-D_TILE_T, 0.0), look::BAND, Some(look::SURF_PAVE), false));
+            out.push(tile(r, (-D_TILE_T, 0.0), look::F_BAND, Some(Surface::Pave), false));
         }
     }
     out
