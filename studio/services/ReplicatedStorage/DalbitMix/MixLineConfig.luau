@@ -10,6 +10,7 @@
 --   SetWord Seconds (how long a finished turn's card, with its REJOIN DJ LINE button, shows to the DJ, from the turn's end:
 --           brief 61 item 169.1)
 --   Rate    ActSeconds (the gap between one player's takes, votes, accepts, declines and leaves of the decks)
+--   Place   FreeSeconds (how long a player the line places is given to come free of what holds them: MixLineFree)
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLineConfig. Tested through the server's tests/mix_line.luau.
 export type MixLineConfig = {
 	Tick: { Seconds: number },
@@ -17,6 +18,7 @@ export type MixLineConfig = {
 	Notice: { Seconds: number },
 	SetWord: { Seconds: number },
 	Rate: { ActSeconds: number },
+	Place: { FreeSeconds: number },
 }
 
 local MixLineConfig: MixLineConfig = {
@@ -32,6 +34,9 @@ local MixLineConfig: MixLineConfig = {
 	Notice = table.freeze({ Seconds = 3 }), -- as long as the vote's result words (MixConfig.Vote.ResultSeconds)
 	SetWord = table.freeze({ Seconds = 15 }), -- long enough to read the word and decide to rejoin
 	Rate = table.freeze({ ActSeconds = 0.5 }), -- a deliberate press, well under a double click, and no flood
+	-- a seat's let-go replicates from the player's own client within a few frames; a second is never felt at a take and ends a
+	-- hold that will not let go
+	Place = table.freeze({ FreeSeconds = 1 }),
 }
 
 return table.freeze(MixLineConfig)
