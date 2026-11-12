@@ -4,7 +4,8 @@
 -- automatic sizes, so the panel reads its content size from the body (MoonLayout "Content" sizing) and a value that
 -- changes in place widens or narrows its group.
 --   MoonContentView.new(b, look, V) -> View   one groups row in tab box b (already cleared); V is Kit.MoonPanel by name
---   view.root                  the row (AutomaticSize XY, groups top-aligned)
+--   view.root                  the row (AutomaticSize XY, groups top-aligned; its list stretches each item to the row's
+--                              height, so a divider is as tall as the tallest group with no Scale height of its own)
 --   view.group(heading, state?) -> Group   the next group, a divider (ContentGroupGap wide, a hairline centred) before it
 --                              after the first; its heading in the Title tier with `state` (the Tag tier) at its right
 --   group.fact(label, value) -> Fact       a row LabelHeight tall, RowGap under the last: the label (Body tier) in the
@@ -15,7 +16,10 @@
 --   fact.label, fact.value     the two TextLabels, for updating in place
 --   fact.setShown(shown)       the row in or out of the group (both cells; the others close up)
 --   MoonContentView.divider(look, parent, V)   the divider between two groups as parent's next child: ContentGroupGap
---                              wide, a hairline centred, as tall as the row (GOALS' groups take it too)
+--                              wide, a hairline centred, as tall as the row: parent's horizontal UIListLayout stretches
+--                              it (ItemLineAlignment Stretch, as view.root's and GOALS' root's). A divider never sizes
+--                              itself by Scale against an automatically sized row, which would hold the row (and a
+--                              content tab's panel) at the tallest height it ever had (board-check R3-6)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonContentView. Mirror of
 -- studio/player/client/MoonContentView.luau in the project folder.
 local HudLines = require("./HudLines")
@@ -47,8 +51,9 @@ local TIER = MoonType.Tier
 local CLEAR = 1
 local LEFT_ANCHOR, CENTRE_Y = 0, 0.5
 
--- a clear auto-sized frame listing its children across or down, `gap` apart, to the right when `right`
-local function holder(across: boolean, gap: number, right: boolean): Frame
+-- a clear auto-sized frame listing its children across or down, `gap` apart, to the right when `right`; `stretch`: each
+-- item as tall as the row
+local function holder(across: boolean, gap: number, right: boolean, stretch: boolean?): Frame
 	local f = Instance.new("Frame")
 	f.BackgroundTransparency = CLEAR
 	f.BorderSizePixel = 0
@@ -61,6 +66,9 @@ local function holder(across: boolean, gap: number, right: boolean): Frame
 	list.VerticalAlignment = Enum.VerticalAlignment.Top
 	if right then
 		list.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	end
+	if stretch == true then
+		list.ItemLineAlignment = Enum.ItemLineAlignment.Stretch
 	end
 	list.Parent = f
 	return f
@@ -82,12 +90,13 @@ local function cell(look: Look, column: Frame, h: number, label: TextLabel?): Fr
 	return f
 end
 
--- the divider between two groups: ContentGroupGap wide, the hairline centred, as tall as the row
+-- the divider between two groups: ContentGroupGap wide, the hairline centred, as tall as the row (its parent's list
+-- stretches it)
 local function divider(look: Look, parent: Frame, V: Panel)
 	local f = Instance.new("Frame")
 	f.BackgroundTransparency = CLEAR
 	f.BorderSizePixel = 0
-	f.Size = UDim2.new(0, V.ContentGroupGap, 1, 0)
+	f.Size = UDim2.fromOffset(V.ContentGroupGap, 0)
 	local rule = HudLines.rule(nil, { vertical = true })
 	rule.AnchorPoint = Vector2.new(0.5, 0)
 	rule.Position = UDim2.fromScale(0.5, 0)
@@ -128,7 +137,7 @@ end
 MoonContentView.divider = divider
 
 function MoonContentView.new(b: Frame, look: Look, V: Panel): View
-	local root = holder(true, 0, false)
+	local root = holder(true, 0, false, true)
 	look.place(root, b)
 	local count = 0
 	local view: View = {
