@@ -120,6 +120,8 @@ test("shows only while carrying something, never in photo mode (26, 56)", functi
 	eq(HotbarRules.visible(1, false, false), true, "one tool")
 	eq(HotbarRules.visible(3, true, false), false, "photo mode")
 	eq(HotbarRules.visible(3, false, true), false, "under the hall DJ panel")
+	eq(HotbarRules.visible(3, false, false, true), false, "no room beside the open panel (board-check R3-7)")
+	eq(HotbarRules.visible(3, false, false, false), true, "room beside the open panel")
 end)
 
 -- ---------------------------------------------------------------- input

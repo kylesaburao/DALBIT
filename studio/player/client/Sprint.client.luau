@@ -26,6 +26,9 @@
 -- on a phone (Kit.Display.EdgeCoverAttribute set: the DJ panel, the DJ LINE panel; brief 61 items 158 and 165.4) the
 -- Humanoid's Jumping state is also off, which hides the touch jump button (as photo mode does); the thumbstick stays, so
 -- the player still walks. Both come back as they were when it clears.
+-- The open edge panel's published box (EdgeBox, the panel Kit.Display.EdgeOpenAttribute names) hides the disc wherever
+-- it meets it, and hiding it turns its sprint off (EdgeBox.clearOf: the compact MOON panel on a phone reaches over it;
+-- board-check R3-7).
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Sprint. Mirror of
 -- studio/player/client/Sprint.client.luau in the project folder.
 local Players = game:GetService("Players")
@@ -291,6 +294,36 @@ table.insert(
 	end)
 )
 visible()
+
+-- the disc hides where the open edge panel's box meets it (EdgeBox.clearOf), turning its sprint off
+local EdgeBox = require("./EdgeBox")
+local OPEN_PANEL: string = Kit.Display.EdgeOpenAttribute -- the LocalPlayer's: the edge panel open
+local BOX_PREFIX: string = Kit.Display.EdgeBoxAttribute -- each edge panel's box: this and its name (EdgeBox.name)
+local DISC_PLACE = { "AbsolutePosition", "AbsoluteSize" } -- the disc's properties that move its box
+local function clearOfPanel()
+	local open = player:GetAttribute(OPEN_PANEL)
+	local box = if type(open) == "string"
+		then EdgeBox.read(player, EdgeBox.name(BOX_PREFIX, open), Vector2.zero)
+		else nil
+	local at, size = disc.root.AbsolutePosition, disc.root.AbsoluteSize
+	local shown = EdgeBox.clearOf({ x = at.X, y = at.Y, w = size.X, h = size.Y }, box)
+	if not shown and disc.root.Visible and releaseTouch ~= nil then
+		releaseTouch()
+	end
+	disc.root.Visible = shown
+end
+table.insert(
+	scriptConnections,
+	player.AttributeChanged:Connect(function(name: string)
+		if name == OPEN_PANEL or EdgeBox.isName(BOX_PREFIX, name) then
+			clearOfPanel()
+		end
+	end)
+)
+for _, prop in DISC_PLACE do
+	table.insert(scriptConnections, disc.root:GetPropertyChangedSignal(prop):Connect(clearOfPanel))
+end
+clearOfPanel()
 
 table.insert(scriptConnections, player.CharacterAdded:Connect(bind))
 table.insert(scriptConnections, player.CharacterRemoving:Connect(unbind))

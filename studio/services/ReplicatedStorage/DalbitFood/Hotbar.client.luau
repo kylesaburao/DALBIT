@@ -28,8 +28,9 @@
 --   An open edge panel: the bar keeps clear of it (answer 56). The panel the LocalPlayer's Kit.Display.EdgeOpenAttribute
 -- names publishes its box (ReplicatedStorage.DalbitPlayer.EdgeBox, whose header is the contract and lists who does), and
 -- that box is HotbarRules.layout's obstacle: the bar sits above it, or beside it when it is as tall as the screen. An
--- open panel with no box published leaves the bar at the bottom (a warning, once per panel); so does a box with no room
--- beside it (HotbarRules' covered: a warning, once). The hall DJ panel (an edge panel too) hides the bar instead.
+-- open panel with no box published leaves the bar at the bottom (a warning, once per panel); a box with no room beside
+-- it hides the bar until the room comes back (HotbarRules' covered, as the compact MOON panel on a phone: a warning,
+-- once; board-check R3-7). The hall DJ panel (an edge panel too) hides the bar instead.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitFood.Hotbar. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/Hotbar.client.luau.
 
@@ -320,7 +321,7 @@ local function place()
 	local span = HotbarRules.span(slots)
 	local l = HotbarRules.layout(V, span, size.X, size.Y, scale, obstacles())
 	if l.covered then
-		warnOnce(NAMES.Bar, "no room beside the open panel: the bar stands over it")
+		warnOnce(NAMES.Bar, "no room beside the open panel: the bar hides until it closes")
 	end
 	layout = l
 	bar.Position = UDim2.fromOffset(l.x, l.y)
@@ -334,7 +335,7 @@ local function place()
 		end
 	end
 	fullPill.root.Position = UDim2.fromOffset(l.x + l.width / 2, l.y - V.Gap)
-	root.Visible = HotbarRules.visible(HotbarRules.count(slots), photo, under)
+	root.Visible = HotbarRules.visible(HotbarRules.count(slots), photo, under, l.covered)
 	names()
 end
 

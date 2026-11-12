@@ -17,8 +17,10 @@
 --   HotbarRules.span(slots) -> number                 the rightmost taken slot (0 with none): the slots the bar shows
 --   HotbarRules.count(slots) -> number                the items carried
 -- Showing (answers 26, 56): the bar shows while the player carries any tool, gear included, never in photo mode, and
--- never under a panel it hides under (`under`: the hall DJ panel, which fills the screen's lower part; brief 61 item 141).
---   HotbarRules.visible(count, photo, under) -> boolean
+-- never under a panel it hides under (`under`: the hall DJ panel, which fills the screen's lower part; brief 61 item 141),
+-- and never where the open edge panel leaves it no room (`covered`: HotbarRules.layout's, as the compact MOON panel on a
+-- phone; board-check R3-7).
+--   HotbarRules.visible(count, photo, under, covered?) -> boolean
 -- Input (answers 34, 36, 51, 57, 58): the number keys 1 to 0 pick slots 1 to 10 (V.Keys); the same key or a click on
 -- the equipped slot puts the tool away; the gamepad's D-pad steps through the bar (wrapping round its ends), its right
 -- trigger takes a bite or sip and B puts the tool away (V.Gamepad). Any other input, the mouse wheel included, is no
@@ -175,8 +177,8 @@ function HotbarRules.count<T>(slots: Slots<T>): number
 	return n
 end
 
-function HotbarRules.visible(count: number, photo: boolean, under: boolean): boolean
-	return count > 0 and not photo and not under
+function HotbarRules.visible(count: number, photo: boolean, under: boolean, covered: boolean?): boolean
+	return count > 0 and not photo and not under and covered ~= true
 end
 
 -- ---------------------------------------------------------------- input

@@ -8,11 +8,14 @@
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`. It prints one line
 -- per test and ends with the totals; it exits with an error when a test fails.
 local AmountRules = require("../client/AmountRules")
+local EdgeBox = require("../client/EdgeBox")
 local EdgeSlot = require("../client/EdgeSlot")
+local HotbarRules = require("../../services/ReplicatedStorage/DalbitFood/HotbarRules")
 local HudLayout = require("../client/HudLayout")
 local KitArg = require("./kit_arg")
 local MoonLayout = require("../client/MoonLayout")
 local MoonRules = require("../client/MoonRules")
+local SettingsRules = require("../client/SettingsRules")
 
 local Kit = KitArg.load(...)
 local D, V = Kit.Display, Kit.MoonPanel
@@ -339,7 +342,8 @@ test("the tab track's spacing: compact padding 2, gap 2, a 1px line (50 tall); w
 end)
 
 -- board-check R3-1: the compact header over the size matrix (ui-loop metric 1, the phone boards' 844 x 390 and the
--- native 1115 x 658), every disc present, touch over its jump button on the phones: MOON and the figure, the tab track
+-- native 1115 x 658; 844 x 390 also under Studio's phone override's insets), every disc present, touch over its jump
+-- button on the phones: MOON and the figure, the tab track
 -- and, while saving is off, SAVING OFF (its words, else its warn icon alone) stand inside the panel's padding, the
 -- track narrowing its tabs' padding and then scrolling within its own region, never over the panel's edge. Widths are
 -- HudLayout's estimates at the tiers' sizes.
@@ -348,18 +352,20 @@ local STUDIO_TOP: MoonLayout.Insets = { top = V.TopbarReference, left = 0, right
 local MATRIX: { Screen } = {
 	{ W = 667, h = 375, insets = STUDIO_TOP, touch = true },
 	{ W = 844, h = 390, insets = PHONE, touch = true },
+	{ W = 844, h = 390, insets = STUDIO_TOP, touch = true }, -- Studio's phone override (its own topbar, no notch)
 	{ W = 1024, h = 768, insets = STUDIO_TOP, touch = false },
 	{ W = 1115, h = 658, insets = STUDIO_TOP, touch = false },
 	{ W = 1280, h = 600, insets = STUDIO_TOP, touch = false },
 }
 local ALL_DISCS = #string.split(D.EdgeButtons, ",")
 
--- the compact panel's rect on a screen, as MoonPanel lays it out beside the disc column
-local function compactRect(sc: Screen): MoonLayout.Rect
+-- the compact panel's rect on a screen, as MoonPanel lays it out beside the disc column of `count` present discs (every
+-- disc when nil)
+local function compactRect(sc: Screen, count: number?): MoonLayout.Rect
 	local s = MoonLayout.hudScale(sc.h, D)
 	local guiW, guiH = sc.W - sc.insets.left - sc.insets.right, sc.h - sc.insets.top - sc.insets.bottom
 	local jumpTop = if sc.touch then EdgeSlot.jumpRule(guiW, guiH, Kit.Player).y else nil
-	local column = MoonLayout.discColumn(guiW, guiH, s, ALL_DISCS, D, jumpTop)
+	local column = MoonLayout.discColumn(guiW, guiH, s, if count ~= nil then count else ALL_DISCS, D, jumpTop)
 	return MoonLayout.compact(sc.h, sc.insets, { left = column.left + sc.insets.left, gap = column.gap }, D)
 end
 
@@ -419,6 +425,64 @@ test("R3-1: the compact header (words, track, SAVING OFF) stays inside the panel
 			)
 		end
 	end
+end)
+
+-- board-check R3-7: with the compact MOON panel open, nothing off the rail shows over it: the touch RUN disc (Sprint: ButtonSize
+-- at the HUD scale, SprintDiscGap of Roblox's small-screen jump button left of it, in a GUI over the whole screen) hides
+-- while the open panel's published box meets it (EdgeBox.meets), and the tools' hotbar (every slot taken, the panel's box
+-- its obstacle) hides where HotbarRules.layout finds no room clear of it (HotbarRules.visible's `covered`), across the
+-- size matrix with every count of present discs (the discs that come and go absent, then each present). Rects are screen
+-- px.
+test("R3-7: the RUN disc and the hotbar never show over the open compact MOON panel", function()
+	local HOTBAR, SLOTS = Kit.Food.Tools.Hotbar, 10
+	local hits: { string } = {}
+	local optional = 0
+	for _ in EdgeSlot.presence(D.EdgePresence) do
+		optional += 1
+	end
+	for _, sc in MATRIX do
+		for count = ALL_DISCS - optional, ALL_DISCS do
+			local panel = compactRect(sc, count)
+			local box: EdgeBox.Box = { x = panel.x, y = panel.y, w = panel.width, h = panel.height }
+			local s = MoonLayout.hudScale(sc.h, D)
+			local what = string.format("%dx%d, %d discs", sc.W, sc.h, count)
+			if sc.touch then
+				local jump = EdgeSlot.jumpRule(sc.W, sc.h, Kit.Player)
+				local d = D.ButtonSize * s
+				local right = jump.x - jump.size * Kit.Player.SprintDiscGap
+				local disc: EdgeBox.Box = { x = right - d, y = jump.y + jump.size / 2 - d / 2, w = d, h = d }
+				local shown = EdgeBox.clearOf(disc, box)
+				if not shown then
+					print(
+						string.format(
+							"      %s: the RUN disc (%d,%d %dx%d) meets the panel: hidden",
+							what,
+							disc.x,
+							disc.y,
+							d,
+							d
+						)
+					)
+				end
+				if shown and EdgeBox.meets(disc, box) then
+					table.insert(hits, what .. ": the RUN disc over the panel")
+				end
+			end
+			local guiH = sc.h - sc.insets.top
+			local scale = SettingsRules.scale(guiH, D)
+			local inGui = { x = box.x, y = box.y - sc.insets.top, w = box.w, h = box.h }
+			local l = HotbarRules.layout(HOTBAR, SLOTS, sc.W, guiH, scale, { inGui })
+			local bar: EdgeBox.Box = { x = l.x * scale, y = l.y * scale, w = l.width * scale, h = l.height * scale }
+			local shown = HotbarRules.visible(SLOTS, false, false, l.covered)
+			if l.covered then
+				print(string.format("      %s: no room for the hotbar beside the panel: hidden", what))
+			end
+			if shown and EdgeBox.meets(bar, inGui) then
+				table.insert(hits, what .. ": the hotbar over the panel")
+			end
+		end
+	end
+	assert(#hits == 0, table.concat(hits, "; "))
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
