@@ -7,7 +7,8 @@
 //! unused page (a name one past the section's committed pages) is the Python's form and an earlier page the run
 //! doesn't write becomes one; the hooks write a ceiling panel's tags and Model attributes (its colours as Color3), a
 //! lift stop's LiftLobby rows and LiftHall Interiors row and the street lobby's Heads rows, and every element's Model
-//! its ElementId; the expected diff's route and lists from two Elements tables.
+//! its ElementId; a fit-out element's sign as a Signs row on its plate; the expected diff's route and lists from two
+//! Elements tables.
 //!
 //! Run: `cargo test -p seoul-facades --test run_pages` (from `tools/rs`).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -25,14 +26,16 @@ use luaupage::Value;
 use seoul_core::assemble::headers::{MODULE_EXT, section_module};
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::finishes::FinishKey;
-use seoul_core::rows::{AttrValue, Ref, RowKey, Shape};
+use seoul_core::rows::names::SIGN_PLATE;
+use seoul_core::rows::{AttrValue, Cell, Ref, RowKey, Shape};
 use seoul_facades::facts::{TowersFacts, facts, from_json, to_json};
 use seoul_facades::game::ceiling::SEAM_LAYER;
 use seoul_facades::game::ceiling::rects::BLOCKS;
 use seoul_facades::game::elements::models::{HEADS, LIFT_LOBBY};
 use seoul_facades::game::elements::{Floor, ceiling_panel};
+use seoul_facades::game::fitout::Stop;
 use seoul_facades::game::ground::places;
-use seoul_facades::game::{GameRow, RowFlags};
+use seoul_facades::game::{GameRow, GameSign, RowFlags};
 use seoul_facades::ground::interface::Class;
 use seoul_facades::lower::PartRow;
 use seoul_facades::names::{ATTR_ELEMENT_ID, Builder, ElementId, ElementKind, Helper, Mat, StudyTower};
@@ -466,6 +469,44 @@ fn the_hooks_write_what_rows_cant_carry() {
     // A lobby hook on an element with no LiftLobby is an error.
     let slice = ElementId::new(tower, ElementKind::Slice, 0, 1, 0);
     assert!(write_element(&slice, &game, &values).is_err());
+}
+
+#[test]
+fn a_fitout_element_writes_its_signs_on_their_plates() {
+    let kit = Kit::load(&repo()).unwrap();
+    let values = HookValues::read(&kit).unwrap();
+    let id = Stop::Lobby.element(TowerKey::Gust, 2, 0);
+    let text = "달빛 MOONLIGHT";
+    let game = ElementGame {
+        rows: vec![row(0.0), row(2.0)],
+        signs: vec![GameSign {
+            part: 1,
+            face: "Front".to_owned(),
+            text: text.to_owned(),
+            font: "LabelFont".to_owned(),
+            colour: ANY_FINISH.to_owned(),
+            style: SIGN_PLATE.to_owned(),
+        }],
+        ..ElementGame::default()
+    };
+    let rows = write_element(&id, &game, &values).unwrap().rows;
+    let signs = rows.rows(RowKey::Signs);
+    assert_eq!(signs.len(), 1);
+    assert_eq!(signs[0].first(), Some(&Cell::Ref(Ref::Local(2))), "on the second row");
+    assert!(signs[0].contains(&Cell::Str(text.to_owned())));
+    assert_eq!(
+        rows.models[0].parent,
+        Ref::Foreign(rows_id(&ElementId::container(TowerKey::Gust)).unwrap(), 1)
+    );
+    // A sign on a row the element doesn't have is an error.
+    let past = ElementGame {
+        signs: vec![GameSign {
+            part: 2,
+            ..game.signs[0].clone()
+        }],
+        ..game
+    };
+    assert!(write_element(&id, &past, &values).is_err());
 }
 
 #[test]

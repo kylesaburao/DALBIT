@@ -16,7 +16,7 @@ use crate::names::{ElementId, ElementKind};
 use crate::page::hooks::Hook;
 use crate::run::error::{Result, RunError};
 
-/// Merges `ground`'s rows and lights into `out` (module doc), adding their hooks to `hooks`; gives each ground element
+/// Merges `ground`'s rows, lights and signs into `out` (module doc), adding their hooks to `hooks`; gives each ground element
 /// the element it went to.
 pub fn merge_ground(
     ground: &Ground,
@@ -61,6 +61,13 @@ pub fn merge_ground(
                 l
             });
             out.lights.entry(target).or_default().extend(moved);
+        }
+        if let Some(signs) = ground.out.signs.get(id) {
+            let moved = signs.iter().cloned().map(|mut s| {
+                s.part += at;
+                s
+            });
+            out.signs.entry(target).or_default().extend(moved);
         }
         out.rows.entry(target).or_default().extend(rows.iter().cloned());
         went.insert(*id, target);

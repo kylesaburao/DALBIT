@@ -1,6 +1,6 @@
 //! One element's rows, written ([`write_element`]): its Models rows (the tower's container, a show run's Model or an
 //! element's, through L7's [`write_models`] and [`write_run_model`]), one Meta row, its parts with their flags and
-//! names, its lights, a run's ShowDomain and ShowSample, and its hooks ([`super::hooks`]).
+//! names, its lights, its signs, a run's ShowDomain and ShowSample, and its hooks ([`super::hooks`]).
 //!
 //! The element's `seoul_core` id is its [`ElementId::rows_id`] under [`ROWS_KIND`] in the Towers section, so page
 //! assembly writes a tower's container first. Every row is locked (`s`, brief 64 item 22); a row that doesn't collide
@@ -123,6 +123,9 @@ pub fn write_element(id: &ElementId, game: &ElementGame, values: &HookValues) ->
             enabled: l.enabled,
         };
         w.light(part(l.part)?, &spec)?;
+    }
+    for s in &game.signs {
+        w.sign(part(s.part)?, &s.face, &s.text, &s.font, &s.colour, &s.style)?;
     }
     for s in &game.show {
         w.attr(part(s.row)?, ATTR_SHOW_DOMAIN, AttrValue::Str(s.domain.clone()))?;
