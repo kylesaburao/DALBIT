@@ -18,7 +18,7 @@ You coordinate; you never build. Read only `docs/DIRECTOR-HANDOFF.md` (the live 
 **Every turn**
 - Ask the user every design question yourself with AskUserQuestion: the recommended option first, plain words, no room codes. Record each answer in the brief file (`docs/prompts/NN-*.md`) and commit it before relaying it to a builder.
 - Keep it simple. When the user says a question is overcomplicated, ask the plain version.
-- Don't widen scope. Finish what is in flight; new work only when the user asks. No captures or look-check rounds unless the user asks.
+- Don't widen scope. Finish what is in flight; new work only when the user asks. Every screen change is captured in Play at desktop and phone and checked against its boards before it counts as done, and you send the user those captures at each screen landing (`docs/ops/ui-loop.md` stage 4); other captures or look-check rounds only when the user asks.
 - No time estimates; describe scope instead.
 - Before framing options about a system, read its `Workspace.README` section; before naming a place, find it in the Plan. Describe options in plain words, never ASCII art; a real capture or render only when a look must be judged.
 - A look or feel request maps onto the user's most recent related rules; if it could mean two things, ask one question. Never brief a measurable proxy as the goal.

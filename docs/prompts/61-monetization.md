@@ -858,3 +858,9 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     2. The user, asked whether item 159's DJ LINE disc and panel get boards first: "Boards first". A designer and a
        judge draw them through ui-loop stage 2 (desktop and phone, every state item 159 names); the user approves
        them; g2 builds the look from them, and wires the logic and the disc's presence gate meanwhile.
+164. **Every screen change is captured** (the user, 2026-11-11: "Have you been taking screenshots at all for play
+    tests? I don't think so because I had to manually tell you about the UI issue", then "Stop proposing and just do
+    it"): every Play run that touches a screen captures each affected state at desktop and phone (844 x 390); an Opus
+    verifier compares them with the approved boards before the change counts as done; the director sends the user the
+    captures at each screen landing (`docs/ops/ui-loop.md` stage 4). It applies to every brief 61 screen already on
+    main or landing: the DJ panel, the HUD top stack and left cards, the right rail, the MOON panel.
