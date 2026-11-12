@@ -156,8 +156,8 @@ singletons `.main`. Each node outputs `ElementOut<F> { rows: ElementRows, keep_o
 | 1 | `towers.stone_spec.<T>` | towers::spec | form, rig_envelopes.all, Kit | TowerStoneSpec | 3 |
 | 1 | `towers.housed.all` | towers::housed | rig_envelopes.all, ring 0 outlines (form), RIG_RULES | Vec<HousedRange> | 1 |
 | 1 | `roof.peers.<Stadium\|Towers\|Production>` | roof::peers | committed page files (source items) | page peers (3.1) | 3 |
-| 2 primary | `roof.trusses.main`, `roof.band.main` | roof::primaries | archive chords; DRUM_TOP, dims | Vec<Truss>; RoofBand, RoofHeights | 2 |
-| 2 | `roof.tower.<T>` | primaries | joints.all, stone_spec, rig_envelopes.all, band | RoofTower (members in band, not housed) | 3 |
+| 1 | `roof.trusses.main`, `roof.band.main` | roof::primaries | archive chords; DRUM_TOP, dims | Vec<Truss>; RoofBand, RoofHeights | 2 |
+| 2 primary | `roof.tower.<T>` | primaries | joints.all, stone_spec, rig_envelopes.all, band | RoofTower (members in band, not housed) | 3 |
 | 2 keep-out | `roof.slot.<T>`, `roof.keepoff.<T>` | primaries | stone_spec, band, RoofTower | keep-outs `slot`; `beam-gap`, `fixture` | 6 |
 | 2 | `roof.seat.<T>` | primaries | tower, trusses, band, slot, seat consts (its member keep-offs computed in the node, `keepoff::keep_offs`) | Seat (spring by exact slide, tagged edge chain, `unfolded`) | 3 |
 | 2 | `roof.shell.main` | primaries (data) + roofshell | 3 seats, params | ShellData (incl. creases) | 1 |

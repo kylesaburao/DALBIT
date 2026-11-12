@@ -23,8 +23,8 @@ pub const ROOF: &str = "roof";
 /// The Stadium's section segment.
 pub const STADIUM: &str = "stadium";
 
-/// The Roof's kinds Production reads, each with its layer here: the trusses and band run in layer 1 (moved up from
-/// the Roof's layer 2), the shell and spine curves in layer 2 (section 5's "Roof 2").
+/// The Roof's kinds Production reads, each with its section 5 layer: the trusses and band in layer 1, the shell, spine
+/// curves and mouths in layer 2 (section 5's "Roof 2").
 pub mod roof {
     use super::Layer;
 

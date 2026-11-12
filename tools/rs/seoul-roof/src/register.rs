@@ -23,11 +23,13 @@ use crate::skin::domain::domain_node;
 use crate::skin::lay::{BaySpec, high_node, low_node};
 use crate::{checks, edges, envelopes, facts, lattice, peers, primaries, spines};
 
-/// Layer 1: the page peers.
+/// Layer 1: the page peers, the trusses and the band.
 #[derive(Clone, Debug, Default)]
 pub struct InterfacePlan {
     /// Each section's page files, as one source item.
     pub pages: Vec<(PeerSection, SourceId)>,
+    /// The archive's radial truss chords.
+    pub chords: Vec<SourceId>,
 }
 
 /// Layer 2: the towers, mouths and their reads.
@@ -39,8 +41,6 @@ pub struct PrimaryPlan {
     pub mouths: Vec<[TowerKey; 2]>,
     /// The arrival mouth's two towers.
     pub arrival: [TowerKey; 2],
-    /// The archive's radial truss chords.
-    pub chords: Vec<SourceId>,
     /// The source items the primaries read (Kit fields, `context_plan` constants).
     pub consts: Vec<SourceId>,
 }
@@ -115,14 +115,14 @@ pub fn register_interface(g: &mut Graph, ctx: &NodeCtx, plan: &InterfacePlan) ->
     for (section, page) in &plan.pages {
         g.add_node(peers::node(ctx, *section, page)?)?;
     }
+    g.add_node(primaries::trusses_node(ctx, &plan.chords)?)?;
+    g.add_node(primaries::band_node(ctx)?)?;
     Ok(())
 }
 
 /// Adds layer 2's nodes.
 pub fn register_primary(g: &mut Graph, ctx: &NodeCtx, plan: &PrimaryPlan) -> Result<(), RoofError> {
     let towers = &plan.towers;
-    g.add_node(primaries::trusses_node(ctx, &plan.chords)?)?;
-    g.add_node(primaries::band_node(ctx)?)?;
     for &t in towers {
         g.add_node(primaries::tower_node(ctx, t)?)?;
         g.add_node(primaries::slot_node(ctx, t)?)?;

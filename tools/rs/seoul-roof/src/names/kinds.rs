@@ -5,7 +5,8 @@
 /// earlier layer enters its graph as a source item of the same id text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Layer {
-    /// Layer 1: the interface nodes (other sections' facts the Roof reads, and the page peers).
+    /// Layer 1: the interface nodes (other sections' facts the Roof reads, and the page peers), and the trusses and
+    /// band, which Production's rig envelopes read.
     Interface,
     /// Layer 2: the primaries, their keep-outs and the exported facts.
     Primary,
@@ -106,8 +107,8 @@ const fn kind(name: &'static str, layer: Layer, key: &'static str) -> Kind {
 /// Every Roof kind, in section 5's order.
 pub const KINDS: [Kind; 34] = [
     kind(PEERS, Layer::Interface, "<Section>"),
-    kind(TRUSSES, Layer::Primary, "main"),
-    kind(BAND, Layer::Primary, "main"),
+    kind(TRUSSES, Layer::Interface, "main"),
+    kind(BAND, Layer::Interface, "main"),
     kind(TOWER, Layer::Primary, "<T>"),
     kind(SLOT, Layer::Primary, "<T>"),
     kind(KEEPOFF, Layer::Primary, "<T>"),

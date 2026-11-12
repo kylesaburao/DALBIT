@@ -79,12 +79,12 @@ fn plans() -> (InterfacePlan, PrimaryPlan, EnvelopesPlan, FillPlan) {
             .into_iter()
             .map(|s| (s, ids::page_source(s).unwrap()))
             .collect(),
+        chords: vec![archive_object("rigging.radial_truss_chord.001").unwrap()],
     };
     let primary = PrimaryPlan {
         towers: t.clone(),
         mouths: vec![[t[0], t[1]], [t[1], t[2]]],
         arrival: [t[2], t[0]],
-        chords: vec![archive_object("rigging.radial_truss_chord.001").unwrap()],
         consts: consts(),
     };
     let mut fill = FillPlan {

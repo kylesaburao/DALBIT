@@ -63,8 +63,8 @@ pub mod foreign {
     pub const PRODUCTION_RIG_ENVELOPES: &str = "rig_envelopes";
 }
 
-/// The other sections' node kinds with the layer each runs in (design section 5's rows; `roof.trusses` and
-/// `roof.band` moved up to layer 1): the kinds a Stadium node reads, and Production's every kind.
+/// The other sections' node kinds with the layer each runs in (design section 5's rows): the kinds a Stadium node
+/// reads, and Production's every kind.
 pub const FOREIGN: [(&str, &str, Layer); 33] = [
     (ROOF, foreign::ROOF_TRUSSES, Layer::Interface),
     (ROOF, foreign::ROOF_BAND, Layer::Interface),
