@@ -25,11 +25,16 @@
 --                           LOAD AGAIN TO REPLACE shows until; the name row shows it while it is ahead) and SyncRefusedAt (the
 --                           server time a SYNC found no tempo that fits; the BPM readout flashes when it changes) and NextDj (a
 --                           boolean: the outgoing DJ's other deck is locked and its name row reads Words.NextDj), and the
---                           server's echo of one player's presses: Attr.ack(userId) (the Seq of the latest request the server
---                           handled from them, accepted or refused) and Attr.parked(userId) (the lowest Seq among their continuous
---                           values parked for the next tick, Encoding.NoSeq with none)
+--                           state's revision Attr.Rev (a whole number the server raises in each flush that changes a state or
+--                           flag key, written after every key it covers) and the server's echo of one player's presses,
+--                           Attr.ack(userId): one string attribute, MixNames.Echo's encoding
+--   MixNames.Echo        -- one player's echo in one attribute, so its parts can't replicate apart: seq (the Seq of the latest
+--                           request the server handled from them, accepted or refused), rev (the state's Rev once that request was
+--                           handled: a press is in every published state at or past it) and parked (the lowest Seq among their
+--                           continuous values parked for the next tick, Encoding.NoSeq with none). Echo.encode(echo) -> string,
+--                           Echo.decode(value) -> Echo? (nil for anything that isn't one)
 --   MixNames.Encoding    -- NoTrack (the Track attribute's value for an empty deck) and NoLoop (LoopLength's value for no loop) and NoHotCue (a hot cue pad's value when empty) and NoDeck (Louder's value with no louder deck)
---                           and NoSeq (Parked's value with nothing parked; below every Seq)
+--                           and NoSeq (the echo's parked with nothing parked; below every Seq)
 --   MixNames.LoadStatus  -- a deck's track load as the local audio sees it: Loading, Failed
 --   MixNames.Filter      -- what the filter knob does: Lowpass, Highpass, Flat
 --   MixNames.Reject      -- why a request is refused: Shape, Verb, Deck, Control, Value, Track, Guest, Pad, Seq
@@ -162,13 +167,14 @@ local DeckAttr = table.freeze({
 })
 local FlagAttr = table.freeze({ LoadAgainUntil = "LoadAgainUntil", SyncRefusedAt = "SyncRefusedAt", NextDj = "NextDj" })
 local SEPARATOR = "_"
-local ECHO_ACK, ECHO_PARKED = "Ack", "Parked"
+local ECHO_ACK = "Ack"
 local Attr = table.freeze({
 	Deck = DeckAttr,
 	Control = Control,
 	Shared = table.freeze({ Crossfader = "Crossfader", CrossOwner = "CrossOwner", Louder = "Louder" }),
 	Flag = FlagAttr,
 	Separator = SEPARATOR,
+	Rev = "Rev",
 	-- the attribute key of one deck's field or control, for example key("A", "Low")
 	key = function(deck: string, field: string): string
 		return deck .. SEPARATOR .. field
@@ -177,13 +183,9 @@ local Attr = table.freeze({
 	hotCue = function(deck: string, pad: number): string
 		return deck .. SEPARATOR .. DeckAttr.HotCue .. tostring(pad)
 	end,
-	-- the attribute key of the server's echo of one player's presses: the Seq of the latest it handled, for example ack(123)
+	-- the attribute key of the server's echo of one player's presses (MixNames.Echo), for example ack(123)
 	ack = function(userId: number): string
 		return ECHO_ACK .. SEPARATOR .. tostring(userId)
-	end,
-	-- the attribute key of the lowest Seq of one player's parked continuous values, for example parked(123)
-	parked = function(userId: number): string
-		return ECHO_PARKED .. SEPARATOR .. tostring(userId)
 	end,
 })
 
@@ -199,6 +201,26 @@ local LoadStatus = table.freeze({ Loading = "Loading", Failed = "Failed" })
 local Lights = table.freeze({ Folder = "HallLights", Pulse = "HallPulse" })
 
 local Encoding = table.freeze({ NoTrack = "", NoLoop = 0, NoHotCue = -1, NoDeck = "", NoSeq = 0 })
+
+-- one player's echo: the latest Seq handled, the state's Rev then, and the lowest parked Seq (Encoding.NoSeq: none)
+export type Echo = { seq: number, rev: number, parked: number }
+local ECHO_FORMAT = "%d/%d/%d" -- seq, rev, parked
+local ECHO_PATTERN = "^(%d+)/(%d+)/(%d+)$" -- ECHO_FORMAT read back
+local Echo = table.freeze({
+	encode = function(echo: Echo): string
+		return string.format(ECHO_FORMAT, echo.seq, echo.rev, echo.parked)
+	end,
+	decode = function(value: unknown): Echo?
+		if type(value) ~= "string" then
+			return nil
+		end
+		local seq, rev, parked = string.match(value, ECHO_PATTERN)
+		if seq == nil or rev == nil or parked == nil then
+			return nil
+		end
+		return { seq = tonumber(seq) :: number, rev = tonumber(rev) :: number, parked = tonumber(parked) :: number }
+	end,
+})
 
 local Filter = table.freeze({
 	Lowpass = "Lowpass",
@@ -385,6 +407,7 @@ local MixNames = table.freeze({
 	State = State,
 	Attr = Attr,
 	Encoding = Encoding,
+	Echo = Echo,
 	LoadStatus = LoadStatus,
 	Filter = Filter,
 	Reject = Reject,

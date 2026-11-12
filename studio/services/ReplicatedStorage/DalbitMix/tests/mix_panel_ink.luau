@@ -47,7 +47,7 @@ test("buttons: Secondary's rest and lit (55% words, then 100%); HYPE and the DEC
 	expect(MixPanelInk.button(Role.Danger, REST).buttonRole == ButtonRole.Danger, "LEAVE DECKS is not Danger")
 end)
 
-test("states: unavailable wins over lit; a recalled pad held is tinted, an empty one never", function()
+test("states: unavailable wins over lit; a recalled pad and HYPE held are tinted, an empty pad never", function()
 	local off = MixPanelInk.button(Role.Plain, { lit = true, unavailable = true, held = false })
 	expect(off.state == State.Unavailable and not off.tint, "an unavailable control looks available")
 	expect(
@@ -58,7 +58,18 @@ test("states: unavailable wins over lit; a recalled pad held is tinted, an empty
 		not MixPanelInk.button(Role.Pad, { lit = false, unavailable = false, held = true }).tint,
 		"an empty pad tints"
 	)
-	expect(not MixPanelInk.button(Role.Plain, { lit = true, unavailable = false, held = true }).tint, "only pads tint")
+	expect(
+		MixPanelInk.button(Role.Strong, { lit = false, unavailable = false, held = true }).tint,
+		"HYPE pressed shows no press on the DJ's client"
+	)
+	expect(
+		not MixPanelInk.button(Role.Strong, { lit = false, unavailable = true, held = true }).tint,
+		"an unavailable HYPE tints"
+	)
+	expect(
+		not MixPanelInk.button(Role.Plain, { lit = true, unavailable = false, held = true }).tint,
+		"a plain key tints"
+	)
 end)
 
 test("focus: the outline sits ButtonFocusGap outside the control, its corner grown by the gap", function()

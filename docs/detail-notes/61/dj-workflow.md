@@ -243,7 +243,7 @@ Position at time t is `pos + (t − anchor) × speed`, wrapped inside a loop. Ev
 - The client sends its press time (`GetServerTimeNow()` at the press). The server accepts it when it is 0 to **0.3 s** old, so a bad ping still lands on the beat the DJ heard, and otherwise uses the receipt time.
 - Listeners get the change one ping later and start that far in, missing 50 to 150 ms of an intro, which isn't heard.
 - A scripted client could send ideal press times inside that window and always land in phase. That is accepted on purpose: the gain is capped at 3 JOBs a turn, so no anti-cheat work is planned.
-- The DJ's client applies its own presses at once and keeps its local value for 0.5 s after each touch, so replication never yanks a control back.
+- The DJ's client applies its own presses at once (MixLocal) and keeps each one until the server's echo of that press, at the state revision that carries it, has arrived, so replication never yanks a control back (dj-latency-audit.md, "Local-first contract").
 
 **Listeners in sync.** `Kit.Sound.Sync.tolerance` (0.5 s) is too loose for two decks. Deck players use their own rule:
 - every 0.25 s, each client compares its copy's `TimePosition` with the state;

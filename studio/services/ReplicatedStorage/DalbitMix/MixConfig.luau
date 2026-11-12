@@ -3,7 +3,7 @@
 -- brief 61 items 77 to 93). Pure Luau, no Roblox API; requires MixNames only. Seconds are seconds, fractions are shares
 -- (0.01 is 1%), knobs run 0..1. "proposal" marks a value the doc itself calls a proposal, which waits for the user's look.
 -- Values another system owns are read through houseFadeSeconds and idleSeconds, never copied.
---   Press       WindowSeconds (a press older than this at the server falls back to the receipt time), LocalHoldSeconds
+--   Press       WindowSeconds (a press older than this at the server falls back to the receipt time)
 --   Listener    CheckSeconds, SeekSeconds, BandSeconds, BendMax, SkewSeconds (a listener's copy against the state)
 --   Tempo       Range, Step, FineStep, TouchStep; Nudge: Bend, MaxSeconds; Sync: Multipliers (tried in order)
 --   Loop        Short, Long (beats); HotCue: Count (pads per deck), ClearHoldSeconds; Load: ReplaceSeconds, GapSeconds, TimeoutSeconds, FailedSeconds
@@ -38,7 +38,7 @@ local Verb, Deck = MixNames.Verb, MixNames.Deck
 export type Rgb = { r: number, g: number, b: number }
 export type DeckKeys = { [string]: string }
 export type MixConfig = {
-	Press: { WindowSeconds: number, LocalHoldSeconds: number },
+	Press: { WindowSeconds: number },
 	Listener: { CheckSeconds: number, SeekSeconds: number, BandSeconds: number, BendMax: number, SkewSeconds: number },
 	Tempo: { Range: number, Step: number, FineStep: number, TouchStep: number },
 	Nudge: { Bend: number, MaxSeconds: number },
@@ -198,7 +198,6 @@ table.freeze(DECK_KEYS)
 local MixConfig: MixConfig = {
 	Press = table.freeze({
 		WindowSeconds = 0.3, -- a press 0 to 0.3 s old keeps its stamp, so a bad ping still lands on the heard beat
-		LocalHoldSeconds = 0.5, -- the DJ's client keeps its own value this long after a touch, so replication never yanks it back
 	}),
 	Listener = table.freeze({
 		CheckSeconds = 0.25, -- each client compares its copy with the state this often

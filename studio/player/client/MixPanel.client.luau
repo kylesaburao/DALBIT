@@ -3,12 +3,15 @@
 -- section 1 "The panel"), bound to one venue (MixBound: the hall, or HANMADANG while the player is there or holds its line or
 -- decks; a change of venue drops the state, the strip, the track list and the waves and binds the new venue's, and the panel's
 -- title is the venue's MixVenues panelTitle): while the
--- local player owns a deck in the venue's published state (its MixVenues names.state Configuration in ReplicatedStorage,
--- HallMix for the hall), it shows MixPanelView, laid out by MixPanelLayout for the screen and the input in use, and driven by
--- MixPanelInput. Thin wiring: it decodes the state when an attribute changes (event driven, one decode per change burst),
--- re-lays the panel out when the screen size or the input kind (inputKind) changes (both through HudViewport), draws the state at MixConfig.Wave.StateHz while
--- the panel is open, shows the rating word MixNames.Remote.Rated brings for MixConfig.Rating.ShowSeconds, and sends the DJ's
--- requests through MixNames.Remote.Request. The panel is one of the edge panels (MixPanelEdge over EdgeSlot.panel, one open
+-- local player owns a deck in the venue's state (its MixVenues names.state Configuration in ReplicatedStorage, HallMix for the
+-- hall), it shows MixPanelView, laid out by MixPanelLayout for the screen and the input in use, and driven by MixPanelInput.
+-- Thin wiring: the state it draws, chooses verbs from and hands MixWave is the DJ's merged state, MixEngine.state of the
+-- venue's chain (names.audio), with MixEngine.flags; it reads them again on each MixEngine.changed of that chain and repaints
+-- at once, so a press shows the moment it is made (brief 61 item 193). It re-lays the panel out when the screen size or the
+-- input kind (inputKind) changes (both through HudViewport), draws the state at MixConfig.Wave.StateHz while the panel is
+-- open, shows the rating word MixNames.Remote.Rated brings for MixConfig.Rating.ShowSeconds, and sends the DJ's requests
+-- through MixNames.Remote.Request: every deck verb through MixEngine.press (applied at once, sent stamped) and the continuous
+-- values through MixEngine.set and stamp; LEAVE and INVITE B2B as they are. The panel is one of the edge panels (MixPanelEdge over EdgeSlot.panel, one open
 -- at a time by Kit.Display.EdgeOpenAttribute, under Kit.Display.EdgeDecks): it opens when the player takes a deck, closing
 -- whichever other edge panel is open, and closes when another opens or the player no longer owns a deck; the DECKS disc
 -- (a right edge disc, and a button in the tab layout) closes and reopens it, and the panel's own close closes it. The edge disc (Kit.Display.EdgeDecks) stands among the
@@ -89,7 +92,7 @@ local DECKS_BOX = EdgeBox.name(D.EdgeBoxAttribute, D.EdgeDecks)
 local InputKind, Tab = MixPanelNames.InputKind, MixPanelNames.Tab
 local Element, DeckPart = MixPanelNames.Element, MixPanelNames.DeckPart
 local NO_LEVELS: { [string]: number } = table.freeze({})
-local Deck, Attr, Remote = MixNames.Deck, MixNames.Attr, MixNames.Remote
+local Deck, Remote = MixNames.Deck, MixNames.Remote
 local HALF = 0.5
 
 type WaveDeps = {
@@ -121,11 +124,9 @@ gui.Parent = player:WaitForChild(PlayerNames.Roblox.PlayerGui)
 scope:add(gui)
 HudViewport.confine(gui)
 
-local state: MixState.MixState? = nil
-local stateConfig: Instance? = nil -- the bound venue's state Configuration, once found
-local stateDirty = false
+local state: MixState.MixState? = nil -- the merged state as last read (MixEngine.state of container)
+local container: string? = nil -- the bound venue's chain (MixVenues names.audio), whose merged state MixEngine holds
 local rated: { [string]: string } = {}
-local flags: { [string]: { loadAgainUntil: number, syncRefusedAt: number, nextDj: boolean } } = {}
 local requestRemote: RemoteEvent? = nil
 local open = false
 local tab = Tab.DeckA
@@ -138,7 +139,6 @@ local capEndsAt: number? = nil -- the server time the running turn reaches its c
 local ticking = false
 local mountKey = ""
 local mount: WaveMount? = nil
-local holds = MixPanelInputRules.newHold()
 local lastKind: string? = nil -- the input kind the panel was last laid out for
 local discShown = false -- the DECKS edge disc shows (its presence attribute is true)
 
@@ -207,19 +207,6 @@ local function holderOf(id: string): string
 	return if other ~= nil then other.DisplayName else ""
 end
 
-local function readFlags(config: Instance)
-	for _, id in Deck.Ids do
-		local until_ = config:GetAttribute(Attr.key(id, Attr.Flag.LoadAgainUntil))
-		local refused = config:GetAttribute(Attr.key(id, Attr.Flag.SyncRefusedAt))
-		local nextDj = config:GetAttribute(Attr.key(id, Attr.Flag.NextDj))
-		flags[id] = {
-			loadAgainUntil = if type(until_) == "number" then until_ else 0,
-			syncRefusedAt = if type(refused) == "number" then refused else 0,
-			nextDj = nextDj == true,
-		}
-	end
-end
-
 -- the bound venue's panel title (MixVenues' panelTitle: the hall's MixNames.Words.PanelTitle until a venue binds)
 local panelTitle = MixNames.Words.PanelTitle
 
@@ -237,14 +224,11 @@ local extras: MixPanelView.Extras = {
 	tracks = tracks,
 	titles = titles,
 	title = panelTitle,
-	flags = flags,
+	flags = {},
 	rated = rated,
 	phonesOn = {},
 	levels = {},
 	loads = {},
-	held = function(name: string, published: number, now: number): number
-		return MixPanelInputRules.read(holds, name, now, published)
-	end,
 }
 
 local relayout: () -> ()
@@ -370,13 +354,29 @@ local panelHooks: MixPanelInput.PanelHooks = {
 }
 
 local input: MixPanelInput.Input
-local function send(request: MixPanelInputRules.Request)
+-- the request remote, warned once when it isn't there yet
+local function remoteFor(what: string): RemoteEvent?
 	local remote = requestRemote
 	if remote == nil then
-		warnOnce(`{Remote.Request} is not there yet; a request was dropped`)
+		warnOnce(`{Remote.Request} is not there yet; {what} was dropped`)
+	end
+	return remote
+end
+-- the merged state now (nil while the venue's chain isn't built): what a press chooses its verb from
+local function merged(): MixState.MixState?
+	local chain = container
+	return if chain ~= nil then MixEngine.state(chain) else nil
+end
+-- a deck verb: applied at once by the DJ's local layer, then sent with its Seq
+local function press(request: MixPanelInputRules.Request)
+	local chain, remote = container, remoteFor("a press")
+	if chain == nil or remote == nil then
 		return
 	end
-	remote:FireServer(request)
+	local stamped = MixEngine.press(chain, request)
+	if stamped ~= nil then
+		remote:FireServer(stamped)
+	end
 end
 
 view = MixPanelView.new(gui, scope, function(name: string, frame: GuiObject, entry: MixPanelLayout.Entry)
@@ -390,15 +390,23 @@ view = MixPanelView.new(gui, scope, function(name: string, frame: GuiObject, ent
 end)
 input = MixPanelInput.new({
 	view = view,
-	holds = holds,
 	scope = scope,
 	now = function(): number
 		return workspace:GetServerTimeNow()
 	end,
-	send = send,
-	getState = function(): MixState.MixState?
-		return state
+	press = press,
+	set = function(request: MixPanelInputRules.Request): boolean
+		local chain = container
+		return chain ~= nil and MixEngine.set(chain, request) == nil
 	end,
+	stamp = function(key: string)
+		local chain, remote = container, remoteFor("a control's value")
+		local stamped = if chain ~= nil and remote ~= nil then MixEngine.stamp(chain, key) else nil
+		if remote ~= nil and stamped ~= nil then
+			remote:FireServer(stamped)
+		end
+	end,
+	getState = merged,
 	setHeadphone = function(id: string, on: boolean, level: number)
 		MixEngine.setHeadphone(id, on, level)
 	end,
@@ -571,12 +579,15 @@ lists = MixPanelLists.new(scope, function(name: string, rowId: string)
 			warnOnce(`a guest row named {rowId} is not a user id; nothing was sent`)
 			return
 		end
-		send(MixPanelInputRules.invite(guest))
+		local remote = remoteFor("an invite")
+		if remote ~= nil then
+			remote:FireServer(MixPanelInputRules.invite(guest))
+		end
 		pickerOpen = false
 		moreOpen = false
 		relayout()
 	elseif deckId ~= nil and name == MixPanelNames.deck(deckId, DeckPart.TrackList) then
-		send(MixPanelInputRules.load(deckId, rowId, workspace:GetServerTimeNow()))
+		press(MixPanelInputRules.load(deckId, rowId, workspace:GetServerTimeNow()))
 		-- the list stays for a second pick only where LOAD is still on screen (the full panel), on a deck that is playing, since
 		-- LOAD on an audible deck asks for a second load inside the replace window; in the tabs it covers LOAD, so it closes
 		local current, shown = state, lastResult
@@ -620,9 +631,7 @@ local function mountWave()
 	end
 	local wave = require(module) :: MixWaveModule
 	mount = wave.mount(slots, {
-		getState = function(): MixState.MixState?
-			return state
-		end,
+		getState = merged,
 		tracks = tracks,
 		led = HudLook.color(HudLook.Name.Led),
 		ledDim = Kit.Display.LedDim,
@@ -632,11 +641,9 @@ local function mountWave()
 	})
 end
 
-local function tick()
-	if not open then
-		ticking = false
-		return
-	end
+-- the open panel drawn from the merged state now
+local function paint()
+	state = merged()
 	extras.phonesOn = { [Deck.A] = input.phones(Deck.A), [Deck.B] = input.phones(Deck.B) }
 	local wave = mount
 	extras.levels = if wave ~= nil then wave.levels() else NO_LEVELS
@@ -656,6 +663,14 @@ local function tick()
 	extras.cap = MixPanelHeader.cap(if capEndsAt ~= nil then capEndsAt - now else nil)
 	view.render(state, now, extras)
 	renderLists()
+end
+
+local function tick()
+	if not open then
+		ticking = false
+		return
+	end
+	paint()
 	task.delay(1 / MixConfig.Wave.StateHz, tick)
 end
 
@@ -742,29 +757,27 @@ relayout = function()
 	end
 end
 
-local function decode(config: Instance)
-	if config ~= stateConfig then
-		return -- a deferred decode of the venue bound before
-	end
-	stateDirty = false
-	local decoded, reason = MixState.decode(config:GetAttributes())
-	if decoded == nil then
-		warnOnce(`the state could not be read: {reason}`)
-		return
-	end
+-- the merged state and flags read again (MixEngine.changed of the bound chain): the panel opens on a take, closes when the
+-- player no longer holds a deck (past a taken handover), and repaints at once while open
+local function pull()
+	local chain = container
 	local had = hasPanel()
-	state = decoded
-	readFlags(config)
+	state = merged()
+	local flags = if chain ~= nil then MixEngine.flags(chain) else nil
+	extras.flags = if flags ~= nil then flags else {}
 	local has = hasPanel()
 	edge.owned(has) -- taking a deck opens the panel and losing it (past a taken handover) closes it, each re-laying it out
 	refreshAccess()
 	if has ~= had or edge.isOpen() ~= open then
 		relayout()
+	elseif open then
+		paint()
 	end
 end
 
 -- the line's state for the player: a taken handover keeps the panel, read-only, until the line clocks them out
 scope:add(player:GetAttributeChangedSignal(MixLineNames.Mine.State):Connect(function()
+	pull()
 	edge.owned(hasPanel())
 	refreshAccess()
 	relayout()
@@ -776,9 +789,8 @@ MixBound.watch(scope, function(entry: MixBound.Entry, bound: Scope.Scope)
 	extras.tracks, extras.titles = tracks, titles
 	panelTitle = entry.panelTitle
 	extras.title = panelTitle
-	state, stateConfig, stateDirty = nil, nil, false
+	container = entry.names.audio
 	played, capEndsAt, extras.song = {}, nil, nil
-	table.clear(flags)
 	-- MixWave mounts again over the venue's analyses
 	mountKey = ""
 	local waves = mount
@@ -786,16 +798,11 @@ MixBound.watch(scope, function(entry: MixBound.Entry, bound: Scope.Scope)
 		waves.destroy()
 		mount = nil
 	end
-	whenChild(ReplicatedStorage, entry.names.state, bound, function(config: Instance)
-		stateConfig = config
-		decode(config)
-		bound:add(config.AttributeChanged:Connect(function()
-			if not stateDirty then
-				stateDirty = true
-				task.defer(decode, config)
-			end
-		end))
-	end)
+	bound:add(MixEngine.changed:Connect(function(chain: string)
+		if chain == entry.names.audio and container == chain then
+			pull()
+		end
+	end))
 	whenChild(ReplicatedStorage, entry.names.line, bound, function(config: Instance)
 		local function read()
 			local strip = MixLineView.stripOf(function(name: string): unknown

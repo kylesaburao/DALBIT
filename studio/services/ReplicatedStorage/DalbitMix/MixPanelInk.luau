@@ -5,7 +5,8 @@
 -- docs/detail-notes/61/dj-ui/ (Main, Tablet, Phone, States).
 --   MixPanelInk.button(role, flags) -> Look   a MixPanelNames.Role's look in a state: Plain the Secondary role (55% words
 --       and the resting ring, lit: the Led ring and words), Danger and Tertiary their own roles, Strong Secondary always lit
---       (HYPE, the DECKS disc); Unavailable over everything; a Pad held on a set cue (a recall) the Led tint; a tab no ring
+--       (HYPE, the DECKS disc); Unavailable over everything; a Pad held on a set cue (a recall) and a Strong button held (HYPE
+--       pressed, shown at once on the DJ's own client: brief 61 item 193.5) the Led tint; a tab no ring
 --       and no role, the selected one the tint with Primary words, the others Secondary words
 --   MixPanelInk.pad(index, cue?, opts) -> Pad   a hot cue pad's words: its number (ChipTextSize) and, set in the full panel,
 --       its cue time (MixNames.Words.Clock, whole seconds); progress: the clear line runs (a touch press held on a pad whose
@@ -89,7 +90,7 @@ function MixPanelInk.button(role: string, flags: Flags): Look
 		buttonRole = buttonRole,
 		state = state,
 		ring = true,
-		tint = role == Role.Pad and state == State.Lit and flags.held,
+		tint = (role == Role.Pad or role == Role.Strong) and state == State.Lit and flags.held,
 		text = nil,
 	}
 end

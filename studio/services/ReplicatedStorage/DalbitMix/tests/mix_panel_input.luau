@@ -7,6 +7,7 @@ local MixConfig = require("../MixConfig")
 local MixNames = require("../MixNames")
 local MixState = require("../MixState")
 local DeckMath = require("../DeckMath")
+local MixPanelNames = require("../MixPanelNames")
 local Rules = require("../MixPanelInputRules")
 
 local Verb, Field, Deck = MixNames.Verb, MixNames.Field, MixNames.Deck
@@ -181,13 +182,66 @@ test(
 )
 
 test(
-	"the DJ's own value holds for Press.LocalHoldSeconds then the published one shows (replication must not yank a control)",
+	"a deck button's press reads the deck it is given (the merged one): PLAY then PAUSE, two fine steps, a loop then its exit, a set pad then its jump",
 	function()
-		local h = Rules.newHold()
-		Rules.hold(h, "k", 0.8, 5)
-		expect(Rules.read(h, "k", 5 + MixConfig.Press.LocalHoldSeconds / 2, 0.2) == 0.8)
-		expect(Rules.read(h, "k", 5 + MixConfig.Press.LocalHoldSeconds, 0.2) == 0.2)
-		expect(Rules.read(h, "other", 5, 0.4) == 0.4)
+		local function field(r: Rules.Request?, name: string): unknown
+			return if r ~= nil then r[name] else nil
+		end
+		local deck = MixState.empty().decks[Deck.A]
+		deck.track = "t"
+		local DeckPart = MixPanelNames.DeckPart
+		expect(field(Rules.deckPress(DeckPart.Play, Deck.A, deck, 1), Field.Verb) == Verb.Play)
+		deck.playing = true
+		expect(
+			field(Rules.deckPress(DeckPart.Play, Deck.A, deck, 1), Field.Verb) == Verb.Pause,
+			"PLAY did not turn to PAUSE"
+		)
+		local up = Rules.deckPress(DeckPart.TempoFineUp, Deck.A, deck, 1)
+		local stepped = field(up, Field.Value) :: number
+		expect(near(stepped, MixConfig.Tempo.TouchStep), "a fine step is not TouchStep")
+		deck.tempo = stepped
+		local twice = Rules.deckPress(DeckPart.TempoFineUp, Deck.A, deck, 1)
+		expect(
+			near(field(twice, Field.Value) :: number, 2 * MixConfig.Tempo.TouchStep),
+			"the second step did not step on"
+		)
+		expect(field(Rules.deckPress(DeckPart.Loop4, Deck.A, deck, 1), Field.Verb) == Verb.Loop4)
+		deck.loop = { start = 0, length = 1 }
+		expect(
+			field(Rules.deckPress(DeckPart.Loop4, Deck.A, deck, 1), Field.Verb) == Verb.LoopExit,
+			"a loop did not exit"
+		)
+		expect(field(Rules.padPress(Deck.A, 1, deck, false, 1), Field.Verb) == Verb.HotCueSet)
+		deck.hotCues[1] = 3
+		expect(
+			field(Rules.padPress(Deck.A, 1, deck, false, 1), Field.Verb) == Verb.HotCueJump,
+			"a set pad did not jump"
+		)
+		expect(Rules.deckPress(DeckPart.Load, Deck.A, deck, 1) == nil, "LOAD made a request (it opens the list)")
+	end
+)
+
+test(
+	"a continuous control's request, the value it shows and its control key (a wrong key sends the wrong value)",
+	function()
+		local Element, ChannelPart = MixPanelNames.Element, MixPanelNames.ChannelPart
+		local low, shown = Rules.continuous(MixPanelNames.channel(Deck.B, ChannelPart.Low), 0.3, false, 1)
+		expect(low ~= nil and shown == 0.3 and low[Field.Control] == MixNames.Control.Low and low[Field.Deck] == Deck.B)
+		expect(Rules.keyOf(low :: Rules.Request) == MixNames.controlKey(Verb.Channel, Deck.B, MixNames.Control.Low))
+		local tempo, fader =
+			Rules.continuous(MixPanelNames.deck(Deck.A, MixPanelNames.DeckPart.TempoFader), 0.37, false, 1)
+		expect(
+			tempo ~= nil and near(fader, Rules.faderFromTempo(tempo[Field.Value] :: number)),
+			"the tempo fader shows off grid"
+		)
+		expect(Rules.keyOf(tempo :: Rules.Request) == MixNames.controlKey(Verb.Tempo, Deck.A, nil))
+		local cross = Rules.continuous(Element.Crossfader, 0.6, false, 1)
+		expect(cross ~= nil and Rules.keyOf(cross) == MixNames.controlKey(Verb.Crossfader, nil, nil))
+		expect(
+			Rules.continuous(MixPanelNames.channel(Deck.A, ChannelPart.Headphone), 0.5, false, 1) == nil,
+			"PHONES is sent"
+		)
+		expect(Rules.continuous(Element.HeadphoneLevel, 0.5, false, 1) == nil, "HEADPHONE LEVEL is sent")
 	end
 )
 

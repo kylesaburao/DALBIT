@@ -3,7 +3,10 @@
 -- docs/detail-notes/61/hall-lights.md). Thin wiring: HallPulseRules is the behaviour, HallPulseFixtures finds and writes the
 -- fixtures. While the hall zone is handed to the decks (SoundSync's Handed_<zone>) it reads the published HallMix state
 -- (decoded when an attribute changes, one decode per burst) through DeckMath, MixBeat and MixJudge, and follows the
--- server's held louder deck (MixState.louder, HallPulseRules.lead); otherwise (no player
+-- server's held louder deck (MixState.louder, HallPulseRules.lead). While this client owns a hall deck the state it reads is
+-- the DJ's own merged state (MixEngine.state of the hall's chain, MixLocalSession.lights), so the DJ's presses light the hall
+-- at once (brief 61 item 193.5), read again on each MixEngine.changed of that chain; every other client reads the published
+-- state; otherwise (no player
 -- DJ, after a release, or no readable state) the hall zone's house track through MusicState (HallPulseRules.source). The
 -- house track, and the decks while the house holds them, drive the heights at MixConfig.Lights.HouseScale. The house
 -- track's bass (its L) and rms (whether it is audible, so whether it pulses) are taken at the hall zone's MusicRooms
@@ -31,8 +34,11 @@ local HallPulseRules = require("../DalbitMix/HallPulseRules")
 local HallTrackData = require("../DalbitClub/HallTrackData")
 local Kit = require("../DalbitShared/Kit")
 local MixBeat = require("../DalbitMix/MixBeat")
+local MixBound = require("./MixBound")
 local MixConfig = require("../DalbitMix/MixConfig")
+local MixEngine = require("./MixEngine")
 local MixJudge = require("../DalbitMix/MixJudge")
+local MixLocalSession = require("../DalbitMix/MixLocalSession")
 local MixNames = require("../DalbitMix/MixNames")
 local MixState = require("../DalbitMix/MixState")
 local MusicState = require("../DalbitSound/MusicState")
@@ -70,6 +76,13 @@ type Feed = {
 }
 
 local player = Players.LocalPlayer
+-- the hall's chain (the MixVenues entry whose state is MixNames.State.Name), whose merged state MixEngine holds
+local hallChain: string? = nil
+for _, entry in MixBound.entries() do
+	if entry.names.state == MixNames.State.Name then
+		hallChain = entry.names.audio
+	end
+end
 local params: HallPulseRules.Params = {
 	flashOn = Kit.Detail.FLASH_ON,
 	capRate = Kit.Detail.FLASH_CAP_RATE,
@@ -204,7 +217,8 @@ local function decodeState()
 		)
 		return
 	end
-	mixState = decoded
+	local chain = hallChain
+	mixState = MixLocalSession.lights(if chain ~= nil then MixEngine.state(chain) else nil, decoded, player.UserId)
 end
 
 -- Points the feeds at the decks of the decoded state, or at the house's track.
@@ -474,6 +488,11 @@ local function start()
 	scope:add(ReplicatedStorage.ChildAdded:Connect(function(child)
 		watchConfig(child)
 		watchSoundSync(child)
+	end))
+	scope:add(MixEngine.changed:Connect(function(chain: string)
+		if chain == hallChain then
+			dirty = true
+		end
 	end))
 	scope:add(ReplicatedStorage.ChildRemoved:Connect(function(child)
 		if child == config then
