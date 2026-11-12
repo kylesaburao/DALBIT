@@ -49,9 +49,25 @@ Fable design subagents for fine physical detail (the user, 2026-11-12, `.claude/
 - **b7:** T1 is b7's, within 1 of the portal cut's faces and outside the glass line; everything inside the hall
   glass is mine, from 2 inside the glass line. None of b7's trim reaches inside the glass.
 
+## b6's skeleton (b6, 2026-11-12: on main at f5f97bf3e)
+
+- My stub is `tools/rs/seoul-facades/src/game/fitout/needle_lobby.rs`, exporting `PACKAGE` (name, tower, stops,
+  `hall_via` waypoints in the tower's study frame (x, z), build). Change only that file and its folder.
+- Inputs: `FitoutInputs { t, place, stops (StopVolume keep-outs), walks, pieces (PieceValues from Kit) }`.
+- Ids through `Stop::element`; Model names through `fitout::model_name` (`Fitout-<Floor>-<zone>-<n>`, flat in the
+  tower's container).
+- Shared pieces: `src/game/fitout/pieces.rs`; its header holds the table of shared pieces. A piece takes a `Frame`
+  (plan origin, yaw in plan degrees counter-clockwise from +x), a finish struct, its house sizes, `&PieceValues` and
+  a `PieceTag`, and returns `PieceOut { rows, lights }`. `bench()` is the one worked piece so far; b6 fills the
+  others.
+- Signs: `GameSign { part, face, text, font, colour, style }` in `GameOut.signs`.
+- The plan's waypoints are in plan coordinates; `hall_via` wants the study frame (plan = (2252.067 - z_study,
+  -200 - x_study), `src/lower/place.rs`).
+- Starting builds is the director's call.
+
 ## Next
 
-1. Wait for b6's `Fitout` skeleton and `pieces` kit on main; read them, then confirm with b6: the core's outer
+1. Read b6's skeleton and `pieces` kit on main (above), then confirm with b6: the core's outer
    size (30.3), the three doors' built positions (30.1), and the walk registration.
 2. Check the moved service shaft against b5's regenerated page (the plan uses today's shaft moved 14.06 east: plan
    x 2007.567 to 2027.567, landing to 2039.567, y -153.5 to -138.5).
