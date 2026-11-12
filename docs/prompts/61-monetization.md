@@ -864,3 +864,6 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     verifier compares them with the approved boards before the change counts as done (`docs/ops/ui-loop.md` stage 4).
     The captures are the reviewer's evidence, not sent to the user (the user, 2026-11-11: "You don't necessarily need to show the UI, but the screenshots should be used by reviewer to confirm that the UI isn't actually totally broken"). It applies to every brief 61 screen already on
     main or landing: the DJ panel, the HUD top stack and left cards, the right rail, the MOON panel.
+    Phone captures use a Studio-only layout override (the director's call, per ui-loop stage 4's "forced through the
+    layout module's mode"): one attribute the HUD layouts read only under RunService:IsStudio(), giving the viewport
+    size and touch; never read in a live server.
