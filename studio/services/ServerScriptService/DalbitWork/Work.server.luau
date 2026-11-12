@@ -11,7 +11,7 @@
 -- The profile's seam: the BindableEvent ServerStorage.<Client.Folder>.<Client.Event> carries (player,
 -- WorkNames.ShiftEvent.ClockIn, role), (player, Job, stat or nil) and (player, ClockOut, WorkNames.ClockOutWhy or nil).
 -- Hooks found by a nil-safe watch, none needed: the host desk (WorkHost), the food's Tables and Setting (the jobs' tables)
--- and the music's Playlists and the club's player deck (DeckClub: ECLIPSE's seat chip) (the decks). The decks' hooks for
+-- and the music's Playlists (the decks). The decks' hooks for
 -- another system (the DJ line's mixer) are DeckHooks', both ways: Work attaches the decks and the shift seam (DeckSeats), and
 -- the line chip reads JOIN DJ LINE from server start and the hall claim turns its deck over to the mixer. TablesideHooks gets the shift question of the food side (a player holds a
 -- shift seat) and the NPC side's grill question (a player on shift holds a chip with the Grill verb).
@@ -31,7 +31,6 @@ local FrontRules = require(ReplicatedStorage.DalbitWork.FrontRules)
 local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
 local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
 local WorkRules = require(ReplicatedStorage.DalbitWork.WorkRules)
-local DeckClub = require("./DeckClub")
 local DeckHooks = require("./DeckHooks")
 local DeckSeats = require("./DeckSeats")
 local Decks = require("./Decks")
@@ -248,8 +247,6 @@ WorkWatch.at(scope, "ServerScriptService.DalbitWork.WorkProps", function(m)
 		props.start({ Kit = Kit, Plan = Plan, W = W, jobs = jobs, say = say, scope = scope })
 	end
 end)
--- clocking a player out is WorkShifts' (made below, once the decks it takes exist)
-local clockOut: ((player: Player, line: string?) -> ())? = nil
 local decks = Decks.new({
 	W = W,
 	Kit = Kit,
@@ -257,13 +254,6 @@ local decks = Decks.new({
 	push = push,
 	say = say,
 	scope = scope,
-	club = DeckClub.new({ W = W, scope = scope, say = say }),
-	closed = state.book.closed,
-	out = function(player: Player, line: string?)
-		if clockOut ~= nil then
-			clockOut(player, line)
-		end
-	end,
 	played = DeckHooks.played,
 	padFired = DeckHooks.padFired,
 	stopped = DeckHooks.stopped,
@@ -319,7 +309,6 @@ local shifts = WorkShifts.new({
 	say = say,
 	line = DeckHooks.line,
 })
-clockOut = shifts.clockOut
 -- the DJ line's shift seam (DeckSeats): seat, unseat, a JOB, on a DJ shift, the role lock
 scope:add(DeckHooks.attachWork(DeckSeats.new({
 	book = state.book,

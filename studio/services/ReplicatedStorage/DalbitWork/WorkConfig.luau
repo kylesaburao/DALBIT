@@ -28,8 +28,7 @@ export type Chip = {
 	uniform: string,
 	deck: string?,
 	role: string?,
-	fade: boolean?, -- a deck with CROSSFADE (the hall's: its music overlaps its tracks; ECLIPSE's saved shows follow one track at a time)
-	seat: boolean?, -- a seat chip: no roster entry stands behind it (the player takes a seat the club clears); its role is given
+	fade: boolean?, -- a deck with CROSSFADE (the hall's: its music overlaps its tracks)
 	line: boolean?, -- the chip a DJ line takes over (the hall's: DeckHooks.claimHall); it reads Line from server start, its press joins the line
 }
 export type VerbEntry = { kind: string?, word: string, deliver: string?, stat: string? }
@@ -118,9 +117,6 @@ export type Config = {
 		Celeb: string,
 		Tower: string,
 		Claims: string,
-		ClubDeck: string,
-		ClubDeckNames: string,
-		ClubConfig: string,
 	},
 	Uniforms: { [string]: Uniform },
 	UniformParts: { Model: string, [string]: unknown },
@@ -146,7 +142,7 @@ export type KitView = {
 	Detail: { WASH_BPM: number },
 	Profile: { Client: { ToastSeconds: number, ServerGapShare: number } },
 	Atmosphere: { Banner: { Fade: number } },
-	ClubLife: { SoundZone: string, Client: { DisplayOrder: number, ReduceMotion: string, ShakeFreq: number } },
+	ClubLife: { Client: { DisplayOrder: number, ReduceMotion: string, ShakeFreq: number } },
 }
 export type PlanView = { AVATAR_H: number }
 
@@ -164,7 +160,7 @@ local function freezeAll(t: { [any]: any })
 	table.freeze(t)
 end
 
-local function chips(kit: KitView): { Chip }
+local function chips(): { Chip }
 	return {
 		{
 			id = "Cook",
@@ -248,17 +244,6 @@ local function chips(kit: KitView): { Chip }
 			deck = "Dj",
 			fade = true,
 			line = true,
-		},
-		{
-			id = "EclipseDj",
-			group = "Club",
-			word = "ECLIPSE DJ",
-			names = {},
-			jobs = { Verb.Decks },
-			uniform = "Dj",
-			deck = kit.ClubLife.SoundZone,
-			role = WorkNames.Role.Dj,
-			seat = true,
 		},
 		{
 			id = "Host",
@@ -555,8 +540,8 @@ local function decks(kit: KitView): Decks
 		-- CROSSFADE (decision 12, the user's 4 to 16 s; the hall deck only): the overlap of one track's end and the next's
 		-- start the DJ sets, and the one a DJ starts at
 		Fade = { Least = 4, Most = 16, Default = 8 },
-		-- the crowd's cheer on HYPE at both decks (an Effects sound through the deck zone's own emitters; in ECLIPSE it comes
-		-- with the dancers' drop moment and the shake): a Kit.Sound.Assets key, nil while the place has no such asset
+		-- the crowd's cheer on HYPE (an Effects sound through the deck zone's own emitters): a Kit.Sound.Assets key, nil
+		-- while the place has no such asset
 		HypeCheer = if kit.Sound.Assets.HypeCheer ~= nil then "HypeCheer" else nil,
 		PadAttribute = "DeckPad_",
 		HypeAttribute = "Hype_",
@@ -588,7 +573,6 @@ local function decks(kit: KitView): Decks
 			NoMusic = "NO MUSIC HERE",
 			NotListed = "NOT ON THE LIST",
 			NotOn = "NOT ON THE DECKS",
-			Closed = "THE BOOTH IS BUSY",
 			NoFade = "NO CROSSFADE HERE",
 			Handed = "THE MIXER HAS THE DECK",
 		},
@@ -752,9 +736,8 @@ function WorkConfig.build(kit: KitView, plan: PlanView): Config
 		-- posts, so a chip names entries, not a role); a player takes the first free one and works as it (its role,
 		-- zones, pickup and runner flag). A chip is FULL when every entry is held by a player. jobs: the prompts the
 		-- chip's player is offered (Verbs); uniform: a key of Uniforms; deck: the DJ's music zone (a
-		-- Kit.Sound.Playlists key). A seat chip (seat) has no entry: it is one seat, named by its id, that the club
-		-- clears (ECLIPSE's deck, Hina stepping aside), and is FULL while the club says closed (WorkRules.state)
-		Chips = chips(kit),
+		-- Kit.Sound.Playlists key)
+		Chips = chips(),
 		Open = "OPEN",
 		Full = "FULL",
 		-- the line chip's word (WorkNames.State.Line, from server start): a press joins the line
@@ -801,10 +784,6 @@ function WorkConfig.build(kit: KitView, plan: PlanView): Config
 			Celeb = "ServerScriptService.DalbitCeleb.Celeb", -- a visit's fans, for the security's HOLD BACK
 			Tower = "ServerScriptService.DalbitBars.Tower", -- the champagne tower's runner, for the VIP host
 			Claims = "ServerScriptService.DalbitNpcs.Claims", -- who holds a seat, for the VIP booths
-			-- ECLIPSE's player deck (the club's seam, its names and the Configuration that carries its state)
-			ClubDeck = "ServerScriptService.DalbitClub.ClubDeck",
-			ClubDeckNames = "ReplicatedStorage.DalbitClub.ClubDeckNames",
-			ClubConfig = "ReplicatedStorage.ClubLife",
 		},
 		-- the uniform pieces (decision 6, "Apron over own outfit": the role's piece over the player's own clothes, no
 		-- name pin): garments, Garments' Part kinds; jacket, the Jacket item of that HouseLookData.STAFF uniform's

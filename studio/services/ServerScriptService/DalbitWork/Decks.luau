@@ -17,20 +17,16 @@
 --   CROSSFADE ("Fade", seconds): the hall deck only (the chip's fade): the overlap, from Decks.Fade.Least to .Most, of a
 --     track's end and the next's start, set on the zone (Playlists.fade: the next track starts that long before the playing
 --     one ends, every client overlapping the tails, DalbitSound.MusicFade) from Decks.Fade.Default when the player clocks in
---     to the zone gapless again when they clock out. A NEXT is picked that much earlier too. ECLIPSE's deck refuses it (NoFade):
---     its saved shows follow one track at a time on the shared clock.
+--     to the zone gapless again when they clock out. A NEXT is picked that much earlier too. A deck without fade refuses it
+--     (NoFade).
 --   HYPE ("Hype"): at most one each HypeGap: SoundSync's HypeAttribute .. zone is set to the server time; every client
 --     shakes its camera (the HUD gates it by where the player is).
 --
 --   Decks.new(ctx) -> Decks   ctx: Ctx below
---   decks.claim(player, chip) -> boolean  before the shift is booked: a seat chip (ECLIPSE's deck) takes the club's deck
---                                 (DeckClub: the club says open, Hina steps aside); true for any other chip
 --   decks.start(player, chip, booking?)   the chip's deck zone opens for the player; booking (DeckRules.Booking): the seat
 --                                 the DJ line booked (DeckSeats), which is handed from its start (below)
---   decks.stop(player)            closes it: NEXT dropped, a seat chip's deck given back to the club
---   decks.step()                  each WorkConfig.Tick: track changes, NEXT's pick, the pause; ctx.closed says a seat
---                                 chip's deck is closed while the club does, and a player whose deck the club took back
---                                 (an event or a guest set needs the booth) is clocked out through ctx.out
+--   decks.stop(player)            closes it: NEXT dropped
+--   decks.step()                  each WorkConfig.Tick: track changes, NEXT's pick, the pause
 --   decks.view(player) -> DeckView?  State.deck, nil off the decks
 --   decks.request(player, verb, value) -> (ok, reason?)   verbs WorkNames.DeckVerb; reasons WorkNames.DeckRefusal
 --   decks.hype(player) -> boolean   the HYPE verb's path for the player's deck, HypeGap included; false when the player
@@ -40,7 +36,7 @@
 -- MixSession binds): played(player, zone, key, start, mixed) on each track change of a zone while the player holds its deck
 -- (mixed is true when the deck's own pick started, the change ctx.done counts, false for a shuffle or a staff skip or pick;
 -- never for a pause); padFired(player, zone, pad, at) when a pad is accepted, at the server time set on its attribute;
--- stopped(player) once when a player who held a deck stops (clock-out, idle clock-out, the club taking the deck back, leaving).
+-- stopped(player) once when a player who held a deck stops (clock-out, idle clock-out, leaving).
 -- Handed (Ctx.handed, optional; Work.server passes DeckHooks.hallClaimed): while it says true, the line chip's deck
 -- (WorkConfig.Chips' line: the hall's) belongs to the DJ line's mixer: its view is nil (no DECKS panel), NEXT, SKIP, the
 -- pads and CROSSFADE are refused (DeckRefusal.Handed), its track changes count nothing and plan no pick, and its
@@ -50,10 +46,6 @@
 -- so nothing (its CROSSFADE included) is written before the claim is taken; a seat booked apart (another venue's) writes nothing
 -- to the chip's zone at all, HYPE included (DeckRules.zoneRefuses).
 -- Types: Ctx, DeckView, Decks.
--- ECLIPSE's deck (the seat chip, WorkConfig's EclipseDj) goes through the same Playlists.pick and Playlists.skip as the
--- hall's: both zones play one track at a time on the zone's shared clock (Track and TrackStart on its player), and the
--- saved shows are keyed per track by that clock, so a pick or skip only changes which track plays. NEXT offers the zone's
--- list in force (Playlists.list), each of whose tracks has a saved show (Kit's cue map per track and PreparedNumerics).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -64,7 +56,6 @@ local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
 local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
 local MusicState = require(ReplicatedStorage.DalbitSound.MusicState)
 local SoundNames = require(ReplicatedStorage.DalbitSound.SoundNames)
-local DeckClub = require("./DeckClub")
 local WorkWatch = require("./WorkWatch")
 
 type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
@@ -87,9 +78,6 @@ export type Ctx = {
 	push: (player: Player) -> (),
 	say: SayOnce.Say,
 	scope: Scope.Scope,
-	club: DeckClub.DeckClub,
-	closed: { [string]: boolean }, -- WorkRules' book.closed: a seat chip's id while the club says its deck is closed
-	out: (player: Player, line: string?) -> (), -- clocks the player out (WorkShifts.clockOut)
 	played: ((player: Player, zone: string, key: string, start: number, mixed: boolean) -> ())?,
 	padFired: ((player: Player, zone: string, pad: string, at: number) -> ())?,
 	stopped: ((player: Player) -> ())?,
@@ -97,7 +85,6 @@ export type Ctx = {
 }
 export type DeckView = DeckRules.View
 export type Decks = {
-	claim: (player: Player, chip: WorkConfig.Chip) -> boolean,
 	start: (player: Player, chip: WorkConfig.Chip, booking: DeckRules.Booking?) -> (),
 	stop: (player: Player) -> (),
 	step: () -> (),
@@ -109,7 +96,6 @@ export type Decks = {
 
 type On = {
 	zone: string,
-	seat: boolean, -- ECLIPSE's deck: the club's, held until stop
 	fades: boolean, -- the chip has CROSSFADE (the hall's): the zone's overlap is the deck's while it plays
 	deck: DeckRules.Deck,
 	seenTrack: string?,
@@ -255,7 +241,6 @@ function Decks.new(ctx: Ctx): Decks
 		local fade = if chip.fade == true then D.Fade.Default else nil
 		local d: On = {
 			zone = zone,
-			seat = chip.seat == true,
 			fades = chip.fade == true,
 			deck = DeckRules.new(fade),
 			seenTrack = track,
@@ -272,13 +257,6 @@ function Decks.new(ctx: Ctx): Decks
 		elseif fade ~= nil and playlists ~= nil then
 			playlists.fade(zone, fade)
 		end
-	end
-
-	local function claim(player: Player, chip: WorkConfig.Chip): boolean
-		if chip.seat ~= true then
-			return true
-		end
-		return (ctx.club.hold(player))
 	end
 
 	-- the deck's CROSSFADE off the zone: it is the deck's while the player works it, and the zone is gapless again after
@@ -298,26 +276,9 @@ function Decks.new(ctx: Ctx): Decks
 				ctx.stopped(player)
 			end
 		end
-		ctx.club.release(player) -- a claim that never became a shift is given back too (no-op for anyone not holding it)
-	end
-
-	-- each seat chip's deck closed while the club says so; a player whose deck the club took back is sent off it
-	local function syncClub()
-		local open = ctx.club.open()
-		for _, chip in W.Chips do
-			if chip.seat == true then
-				ctx.closed[chip.id] = not open
-			end
-		end
-		for player, d in table.clone(on) do
-			if d.seat and not ctx.club.holds(player) then
-				ctx.out(player, D.RefusalWords[Refusal.Closed])
-			end
-		end
 	end
 
 	local function step()
-		syncClub()
 		local now = serverNow()
 		for player, d in table.clone(on) do
 			stepOne(player, d, now)
@@ -369,9 +330,6 @@ function Decks.new(ctx: Ctx): Decks
 			return false, Refusal.Busy
 		end
 		setSync(D.HypeAttribute .. d.zone, now)
-		if d.seat then
-			ctx.club.hype(now) -- ECLIPSE's clients shake through the club's own signal (ClubShake)
-		end
 		return true, nil
 	end
 
@@ -454,7 +412,6 @@ function Decks.new(ctx: Ctx): Decks
 	end
 
 	return {
-		claim = claim,
 		start = start,
 		stop = stop,
 		step = step,

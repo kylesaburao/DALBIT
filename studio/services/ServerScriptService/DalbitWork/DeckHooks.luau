@@ -41,7 +41,7 @@
 --                                 role (a guest without the DJ unlock earns nothing, and a Completed unseat ends as Left)
 --   DeckHooks.busy(player) -> boolean   the DJ's idle clock restarted, nothing paid (the mixer calls it each tick a deck is
 --                                 on air with the DJ in reach); false off a line chip's shift
---   DeckHooks.active(player) -> boolean   on a line chip's shift (the hall's; ECLIPSE's deck is not these calls')
+--   DeckHooks.active(player) -> boolean   on a line chip's shift (the hall's, whose chip seats every venue's DJs)
 --   DeckHooks.may(player, role) -> boolean   WorkAccess's role lock: a player who may not work the role earns nothing. The line chip's
 --                                 role is WorkNames.Role.Dj ("Dj"), the roster role of its NPC (WorkRules.chips) and the key of
 --                                 Kit.Profile.RoleLocks, so the DJ unlock and this agree. Asked before Work attaches its shifts, it
