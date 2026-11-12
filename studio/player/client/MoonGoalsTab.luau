@@ -11,7 +11,7 @@
 -- Screen space is MoonTabFit's, from the tab's model, never measured from the drawing: `fit` places the groups in the
 -- body's room: wide, side by side as the board's equal columns (1168 px, BlockGap apart); compact, MoonGoalsGrid.Compact's
 -- two columns where both groups fit their share, else one column (PhoneGoals, every phone: item 191.6), each group the
--- column's width. It gives the panel its content size (MoonTabs' fit); a group narrower
+-- column's width, SectionGap clear of the body's right (MoonTabFit.clearRoom). It gives the panel its content size (MoonTabs' fit); a group narrower
 -- than its words gives way in them (HudList steps a name down a tier, then cuts whole words). Text widths are
 -- MoonTabFit.measure's (HudFontMetrics, the engine's own advances) at each part's tier, an amount's HudAmountRules.width
 -- (as Amount draws it); a placement other than the one drawn draws the tab again. The tab is drawn from the latest
@@ -22,8 +22,9 @@
 --   tab.render(body, draw)         the render function for MoonTabs.register
 --   tab.fit(room) -> MoonTabFit.Fit?   the content size in that room (MoonTabs' fit); nil until a payload arrives
 --   MoonGoalsTab.install(store, request, say)   registers a new tab under GoalsNames.Tab with MoonTabs (Content sizing)
--- Kit values: Kit.Display's ButtonHeight, ValueRowHeight, ListLineHeight, RowGap, BlockGap and the amount's metrics;
--- Kit.MoonPanel's RowActionWidth, SectionGap, amount words, Unavailable and the room's sizes (MoonTabFit.RoomTokens).
+-- Kit values: Kit.Display's ButtonHeight, ValueRowHeight, ListLineHeight, RowGap, BlockGap, SectionGap and the amount's
+-- metrics; Kit.MoonPanel's RowActionWidth, SectionGap, amount words, Unavailable and the room's sizes
+-- (MoonTabFit.RoomTokens).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonGoalsTab. Mirror of studio/player/client/MoonGoalsTab.luau in the
 -- project folder.
 local Players = game:GetService("Players")
@@ -104,7 +105,8 @@ local function modelOf(sections: { MoonGoalsGrid.Section }, room: MoonTabFit.Roo
 	for i, g in groups do
 		sizes[i] = { width = g.width, height = g.height }
 	end
-	return { groups = groups, placement = MoonTabFit.place(sizes, room, D.BlockGap, MoonGoalsGrid.Compact) }
+	local placed = MoonTabFit.clearRoom(room, D.SectionGap)
+	return { groups = groups, placement = MoonTabFit.place(sizes, placed, D.BlockGap, MoonGoalsGrid.Compact) }
 end
 
 local function clear(scope: Scope, props: { [any]: any }): Frame
