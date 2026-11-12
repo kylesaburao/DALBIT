@@ -97,3 +97,4 @@
 {"id":"b5:126","writer":"b5","seq":126,"t":"2026-11-12T15:23:08.039Z","task":"brief62:b5-p16","kind":"start","owner":"b5","title":"P16 deck","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b5r-p16","branch":"b5r-62-p16r","host_pid":79629}
 {"id":"b5:127","writer":"b5","seq":127,"t":"2026-11-12T15:39:41.625Z","task":"brief62:b5-w0-prod","kind":"done","result":"pass","sha":"365d0fd59119a549d4034b726bf189d920942284"}
 {"id":"b5:128","writer":"b5","seq":128,"t":"2026-11-12T15:44:19.111Z","task":"brief62:b5-w0-prod","kind":"done","result":"pass","sha":"14ebb660e37740ac57aa4ec611b7d491e4e6c07b"}
+{"id":"b5:129","writer":"b5","seq":129,"t":"2026-11-12T15:44:55.616Z","task":"brief62:b5-w0-core","kind":"done","result":"pass","sha":"b6dc63c49"}
