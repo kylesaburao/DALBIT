@@ -2,3 +2,8 @@
 {"id":"b4:106","writer":"b4","seq":106,"t":"2026-11-12T00:02:48.320Z","task":"b4:buildrs-fix","kind":"step","stage":"bug 2 fixed; check.sh","n":5,"total":6}
 {"id":"b4:107","writer":"b4","seq":107,"t":"2026-11-12T00:04:56.810Z","task":"b4:brief63-flush-test","kind":"done","result":"pass","sha":"a443bed9e"}
 {"id":"b4:108","writer":"b4","seq":108,"t":"2026-11-12T00:05:17.481Z","task":"b4:knownred-store","kind":"step","stage":"rust committed, rebased on main; dash knownred","n":3,"total":4}
+{"id":"b4:109","writer":"b4","seq":109,"t":"2026-11-12T00:06:54.727Z","task":"land:b4-62-bfix1","kind":"done","result":"pass","sha":"afacb3034"}
+{"id":"b4:110","writer":"b4","seq":110,"t":"2026-11-12T00:06:54.805Z","task":"land:b4-63-flushtest","kind":"start","owner":"b4","title":"mcheck flush test syncs on locks, not time","log":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b4n/land-flush/run.log","expect_s":1800,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-flushtest","branch":"b4-63-flushtest","host_pid":18805}
+{"id":"b4:111","writer":"b4","seq":111,"t":"2026-11-12T00:06:58.577Z","task":"b4:buildrs-fix","kind":"done","result":"pass"}
+{"id":"b4:112","writer":"b4","seq":112,"t":"2026-11-12T00:07:03.684Z","task":"b4:knownred-store","kind":"step","stage":"committed; review and report","n":4,"total":4}
+{"id":"b4:113","writer":"b4","seq":113,"t":"2026-11-12T00:07:17.863Z","task":"b4:knownred-store","kind":"done","result":"pass"}
