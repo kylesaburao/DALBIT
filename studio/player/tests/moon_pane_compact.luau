@@ -220,7 +220,16 @@ test("the phone fit: browse fits 844 x 390", function()
 		end
 		local need = MoonPaneCompact.stack(heights, gap)
 		for _, screen in screens do
-			print(string.format("  FIT %-12s %s: needs %d of %d (%+d)", s.name, screen.name, need, screen.room, screen.room - need))
+			print(
+				string.format(
+					"  FIT %-12s %s: needs %d of %d (%+d)",
+					s.name,
+					screen.name,
+					need,
+					screen.room,
+					screen.room - need
+				)
+			)
 		end
 		if s.name == "browse" then
 			eq(need <= screens[1].room, true, "browse fits 844 x 390")

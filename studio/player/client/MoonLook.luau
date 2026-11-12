@@ -52,7 +52,8 @@
 --                                opts.vertical the slot index (its options
 --                                the parent's width, a NEW pill, Kit.MoonPanel.New with NewPillIndexPaddingX, on each label
 --                                in opts.pills); opts.padX: px inside each option's sides in place of TabPaddingX (the
---                                pane's pick-one tracks); opts.selected, opts.onSelect(index, label) as HudTracks.track's
+--                                pane's pick-one tracks); opts.padding, opts.gap, opts.line (the compact tab track's),
+--                                opts.selected, opts.onSelect(index, label) as HudTracks.track's
 --   MoonLook.Draw (a type)       what a tab's module draws with: the Look, the panel's state (MoonHudState), Kit.MoonPanel
 --                                and Kit.Display by name, send (MoonRequests) and render (the shown tab drawn anew); and,
 --                                once the wide panel's frame sets them (each optional until then): mode
@@ -92,6 +93,9 @@ export type TrackOptions = {
 	vertical: boolean?,
 	padX: number?,
 	pills: { [string]: boolean }?,
+	padding: number?,
+	gap: number?,
+	line: number?,
 	onSelect: ((index: number, label: string) -> ())?,
 }
 
@@ -463,6 +467,9 @@ local function tiers(look: Look, V: any, D: any)
 			pill = V.New,
 			pillPadX = V.NewPillIndexPaddingX,
 			pills = o.pills,
+			padding = o.padding,
+			gap = o.gap,
+			line = o.line,
 			onSelect = o.onSelect,
 		})
 	end

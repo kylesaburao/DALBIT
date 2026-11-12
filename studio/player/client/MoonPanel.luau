@@ -32,8 +32,9 @@
 --   panel.watched                    the instances whose AbsoluteSize changes call for a new layout: the screen areas,
 --                                    the header's words and track, SAVING OFF
 -- The panel is one glass plate (the Panel plate role, CornerRadius) with PanelPadding (compact: CompactPadding) at its
--- top and bottom and inside the header's, the edge line's and the body's sides; compact, the header's gaps and the
--- tabs' padding tighten as the phone and Tablet boards draw them. The header is HeaderHeight tall: MOON (Title tier) and the figure
+-- top and bottom and inside the header's, the edge line's and the body's sides; compact, the header's gaps, the tab
+-- track's padding, gaps and line and the tabs' padding tighten as the phone and Tablet boards draw them
+-- (MoonLayout.trackSpacing; the track is made anew for the mode). The header is HeaderHeight tall: MOON (Title tier) and the figure
 -- (Figure tier) SectionGap apart on one baseline (the Title words lifted by MoonRules.baselineLift), then HeaderGap, then
 -- the tab track (MoonLook.track at TargetHeight); SAVING OFF stands at its right end. The edge line has PaneGap clear
 -- above and below; the body scrolls only while its box is taller than it, the bar in the padding's lane.
@@ -184,12 +185,14 @@ local function makeHeader(V: any, look: Look, frame: Frame): Header
 	}
 end
 
--- the tab track: the tabs' words in Kit's order; a tap on a tab not chosen names its tab to onTab
+-- the tab track: the tabs' words in Kit's order, spaced for the mode (MoonLayout.trackSpacing); a tap on a tab not
+-- chosen names its tab to onTab
 local function makeTrack(
 	V: any,
 	look: Look,
 	left: Frame,
 	tabs: { string },
+	spacing: MoonLayout.TrackSpacing,
 	onTab: (name: string) -> ()
 ): HudTracks.Track
 	local labels: { string } = {}
@@ -197,6 +200,10 @@ local function makeTrack(
 		labels[i] = V["Tab_" .. name]
 	end
 	local track = look.track(nil, labels, {
+		padX = spacing.padX,
+		padding = spacing.padding,
+		gap = spacing.gap,
+		line = spacing.line,
 		onSelect = function(index: number)
 			onTab(tabs[index])
 		end,
@@ -305,7 +312,8 @@ function MoonPanel.new(
 	disc.root.Parent = gui
 	local frame, scale = makeFrame(V, look, gui)
 	local header = makeHeader(V, look, frame)
-	local track = makeTrack(V, look, header.left, tabs, onTab)
+	local trackMode: MoonLayout.Mode = MODE.Wide -- the mode the track was made for
+	local track = makeTrack(V, look, header.left, tabs, MoonLayout.trackSpacing(trackMode, V, D), onTab)
 	local rule = makeRule(V, look, frame)
 	local body, bodyLayout, tabBoxes = makeBody(D, look, frame, order)
 	local resize = TweenInfo.new(V.ResizeSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -335,14 +343,13 @@ function MoonPanel.new(
 		end
 		tabs = names
 		track.root:Destroy()
-		track = makeTrack(V, look, header.left, tabs, onTab)
+		track = makeTrack(V, look, header.left, tabs, MoonLayout.trackSpacing(trackMode, V, D), onTab)
 		p.tabs = track
-		spacedFor = nil -- the new track's options take the mode's padding at the next layout
 	end
 
 	-- the padding and gaps for the mode (the phone and Tablet boards' tighter header: CompactPadding round the panel
-	-- and inside its rows' sides, CompactHeaderGap before the track, RowGap between MOON and the figure, CompactTabPaddingX
-	-- inside each tab), set again only when the mode changes
+	-- and inside its rows' sides, CompactHeaderGap before the track, RowGap between MOON and the figure, the track made
+	-- anew with the mode's spacing), set again only when the mode changes; the caller draws the header after a change
 	local function space(mode: MoonLayout.Mode)
 		if spacedFor == mode then
 			return
@@ -364,12 +371,11 @@ function MoonPanel.new(
 		end
 		header.across.Padding = UDim.new(0, if compact then V.CompactHeaderGap else V.HeaderGap)
 		header.wordsList.Padding = UDim.new(0, if compact then look.rowGap else look.sectionGap)
-		local tabPad = UDim.new(0, if compact then V.CompactTabPaddingX else V.TabPaddingX)
-		for _, button in track.buttons do
-			local inner = button:FindFirstChildOfClass(CLASS.UIPadding) :: UIPadding?
-			if inner ~= nil then
-				inner.PaddingLeft, inner.PaddingRight = tabPad, tabPad
-			end
+		if trackMode ~= mode then
+			trackMode = mode
+			track.root:Destroy()
+			track = makeTrack(V, look, header.left, tabs, MoonLayout.trackSpacing(mode, V, D), onTab)
+			p.tabs = track
 		end
 	end
 
