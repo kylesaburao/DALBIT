@@ -17,7 +17,7 @@ use luaupage::{Map, Number, Page, Value};
 use serde::Serialize;
 
 use crate::error::{Result, page};
-use crate::names::keys;
+use crate::names::{Lift, keys};
 use crate::rule::Rect;
 use crate::tables::{field, head_points};
 
@@ -27,12 +27,6 @@ pub const SCHEMA: u32 = 1;
 pub const PATH: &str = "facts/below_heads.json";
 /// A service lift bank's id head (`ServiceLiftA`).
 pub const LIFT_ID_HEAD: &str = "ServiceLift";
-/// The Heads row of a lift letter's shaft, `{}` the letter.
-const HEAD_SHAFT: &str = "Service lift {} shaft";
-/// Its landing.
-const HEAD_LANDING: &str = "Service lift {} landing";
-/// Its lobby stair.
-const HEAD_STAIR: &str = "Lobby stair {}";
 /// A LOBBY stop's landing path: its segments, the tower's at this index.
 const PATH_TOWER: usize = 2;
 /// The path's separator.
@@ -194,16 +188,15 @@ pub fn build(section_page: &Page) -> Result<Fact> {
         let Some(Value::Str(id)) = bank.get(field::ID) else {
             continue;
         };
-        let Some(letter) = id.strip_prefix(LIFT_ID_HEAD) else {
+        let Some(l) = Lift::of_id(id) else {
             continue;
         };
         let Some(tower) = tower_of(bank)? else { continue };
-        let name = |form: &str| form.replace("{}", letter);
         let doors = sub(bank, field::DOORS)?;
         let face_x = number(doors, field::FACE)?;
         let door_x = number(doors, field::INWARD)?;
-        let shaft = Rect::of(&head_points(&mut heads, &name(HEAD_SHAFT))?)?;
-        let landing = Rect::of(&head_points(&mut heads, &name(HEAD_LANDING))?)?;
+        let shaft = Rect::of(&head_points(&mut heads, &l.head_shaft())?)?;
+        let landing = Rect::of(&head_points(&mut heads, &l.head_landing())?)?;
         let poly = ccw(&shaft);
         let face = if door_x > 0.0 {
             [poly[1], poly[2]]
@@ -225,14 +218,14 @@ pub fn build(section_page: &Page) -> Result<Fact> {
                 "{id}: LiftFields' door {door_w} about {door_mid} isn't within the shaft's face {y0} to {y1}"
             )));
         }
-        let open = head_points(&mut heads, &name(HEAD_STAIR))?
+        let open = head_points(&mut heads, &l.stair())?
             .into_iter()
             .map(|(x, y)| Xy { x, y })
             .collect();
         towers.insert(
             tower,
             Heads {
-                z: head_z(section, &name(HEAD_SHAFT))?,
+                z: head_z(section, &l.head_shaft())?,
                 stair: Stair { open },
                 shaft: Shaft {
                     poly,

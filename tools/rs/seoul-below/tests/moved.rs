@@ -13,10 +13,10 @@ use geom::Milli;
 use kit::Kit;
 use luaupage::{Map, Value};
 use seoul_below::block::{LIFT_ROLE, select, splice};
-use seoul_below::doors::needle_doors;
+use seoul_below::doors::{FIXTURE, TowerDoor, read};
 use seoul_below::fact::{LIFT_ID_HEAD, PATH as FACT_PATH};
 use seoul_below::house::House;
-use seoul_below::names::lift;
+use seoul_below::names::Lift;
 use seoul_below::node::{Outcome, PAGES_DIR, rebuild, run, shortened};
 use seoul_below::pages::Pages;
 use seoul_below::rule::{Band, LOBBY, Rect, check};
@@ -26,6 +26,21 @@ use seoul_core::rows::{Cell, Ref};
 
 /// The scratch repo's folder under cargo's test scratch space.
 const SCRATCH: &str = "seoul-below-moved";
+
+/// The tower the tests move the lift of.
+const NEEDLE: &str = "Needle";
+
+/// NEEDLE's service lift.
+fn needle() -> Lift {
+    Lift::new("A")
+}
+
+/// NEEDLE's doors, from the crate's copy of b6's fact.
+fn needle_doors() -> Vec<TowerDoor> {
+    read(&Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURE)).unwrap()[NEEDLE]
+        .doors
+        .clone()
+}
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
@@ -41,7 +56,7 @@ struct Output {
 fn output() -> &'static Output {
     static OUTPUT: OnceLock<Output> = OnceLock::new();
     OUTPUT.get_or_init(|| {
-        let out = run(&repo(), &needle_doors()).unwrap();
+        let out = run(&repo(), &needle(), NEEDLE, &needle_doors()).unwrap();
         let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(SCRATCH);
         if root.exists() {
             std::fs::remove_dir_all(&root).unwrap();
@@ -96,7 +111,7 @@ fn num(m: &Map, key: &str) -> f64 {
 #[test]
 fn a_run_on_its_own_output_is_the_identity() {
     let first = output();
-    let again = run(&first.root, &needle_doors()).unwrap();
+    let again = run(&first.root, &needle(), NEEDLE, &needle_doors()).unwrap();
     assert_eq!(again.report.dx, Milli(0));
     assert_eq!(named(&again.texts), named(&first.out.texts));
     assert_eq!(again.fact, first.out.fact);
@@ -154,12 +169,12 @@ fn a_run_on_its_own_output_is_the_identity() {
 fn the_heads_clear_the_north_door_and_the_lobby_keeps_its_depth() {
     let house = House::read(&Kit::load(&repo()).unwrap()).unwrap();
     let mut section = pages().section_mut().unwrap().clone();
-    let shaft = Rect::of(&head_points(&mut section, lift::HEAD_SHAFT).unwrap()).unwrap();
-    let landing = Rect::of(&head_points(&mut section, lift::HEAD_LANDING).unwrap()).unwrap();
+    let shaft = Rect::of(&head_points(&mut section, &needle().head_shaft()).unwrap()).unwrap();
+    let landing = Rect::of(&head_points(&mut section, &needle().head_landing()).unwrap()).unwrap();
     let inside = (shaft.x0.to_f64() + shaft.x1.to_f64()) / 2.0;
     let bands: Vec<Band> = needle_doors().iter().map(|d| Band::of(d, inside).unwrap()).collect();
     let clear = Milli::from_f64(house.clear_primary).unwrap();
-    let room = lobby_room(&mut section).unwrap();
+    let room = lobby_room(&mut section, &needle()).unwrap();
     check(&bands, &[shaft, landing], clear, room.d).unwrap();
     assert!(
         bands.iter().any(|b| b.crosses(&shaft)),
@@ -190,18 +205,18 @@ fn the_tables_agree_with_the_rows() {
     let bank = banks
         .iter()
         .filter_map(Value::as_map)
-        .find(|b| matches!(b.get("id"), Some(Value::Str(s)) if s == lift::ID))
+        .find(|b| matches!(b.get("id"), Some(Value::Str(s)) if *s == needle().id()))
         .unwrap();
     let doors = bank.get("doors").and_then(Value::as_map).unwrap();
     let face = num(doors, "face");
-    let shaft_rec = record(&section, "Lifts", "id", lift::ID)
+    let shaft_rec = record(&section, "Lifts", "id", &needle().id())
         .get("shaft")
         .and_then(Value::as_map)
         .unwrap();
     let mut s2 = section.clone();
-    let shaft = Rect::of(&head_points(&mut s2, lift::HEAD_SHAFT).unwrap()).unwrap();
-    let landing = Rect::of(&head_points(&mut s2, lift::HEAD_LANDING).unwrap()).unwrap();
-    let room = lobby_room(&mut s2).unwrap();
+    let shaft = Rect::of(&head_points(&mut s2, &needle().head_shaft()).unwrap()).unwrap();
+    let landing = Rect::of(&head_points(&mut s2, &needle().head_landing()).unwrap()).unwrap();
+    let room = lobby_room(&mut s2, &needle()).unwrap();
     assert_eq!(
         num(shaft_rec, "cx") + num(shaft_rec, "w") / 2.0,
         face,
@@ -215,7 +230,7 @@ fn the_tables_agree_with_the_rows() {
         "the lobby's landing side"
     );
     let rows = p.decode().unwrap().rows;
-    let block = select(&rows).unwrap();
+    let block = select(&rows, &needle()).unwrap();
     let meta_of = |i: usize| &rows.meta[rows.parts[i].meta as usize - 1];
     assert!(block.lift.iter().all(|&i| meta_of(i).source_id.contains(LIFT_ROLE)));
     let landing_wall: Vec<usize> = block
@@ -271,12 +286,12 @@ fn a_splice_keeps_every_row_outside_the_block() {
     let p = pages();
     let house = House::read(&Kit::load(&repo()).unwrap()).unwrap();
     let rows = p.decode().unwrap().rows;
-    let block = select(&rows).unwrap();
-    let room = lobby_room(&mut p.clone().section_mut().unwrap().clone()).unwrap();
+    let block = select(&rows, &needle()).unwrap();
+    let room = lobby_room(&mut p.clone().section_mut().unwrap().clone(), &needle()).unwrap();
     // the most the lobby can still shorten: to its least depth
     let dx = Milli::from_f64(room.d - LOBBY).unwrap();
     let (short, _, end) = shortened(&room, dx).unwrap();
-    let port = rebuild(&rows, &block, &house, &short, end).unwrap();
+    let port = rebuild(&rows, &block, &house, &short, end, (&needle(), NEEDLE)).unwrap();
     let mut back = rows.clone();
     splice(&mut back, &block, &port, dx).unwrap();
     let old_end = block.first + block.lobby.len() + block.lift.len();

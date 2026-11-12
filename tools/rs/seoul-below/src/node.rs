@@ -17,7 +17,7 @@ use crate::doors::TowerDoor;
 use crate::error::{Result, page, rule};
 use crate::fact::{self, Fact};
 use crate::house::House;
-use crate::names::{NODE, lift};
+use crate::names::{Lift, NODE};
 use crate::pages::Pages;
 use crate::rule::{Band, Rect, check, clearances, shift};
 use crate::shell::frame::Sink;
@@ -29,9 +29,9 @@ pub const PAGES_DIR: &str = "studio/context";
 /// The lattice step dx keeps even, so half of it (the lobby's centre) stays on the lattice.
 const EVEN: i64 = 2;
 
-/// The node's id.
-pub fn node_id() -> Result<ElementId> {
-    Ok(ElementId::of(NODE.0, NODE.1, NODE.2)?)
+/// The node's id for the tower `tower` (`seoul.below.service_lift.<tower>`).
+pub fn node_id(tower: &str) -> Result<ElementId> {
+    Ok(ElementId::of(NODE.0, NODE.1, tower)?)
 }
 
 /// What a run gives.
@@ -100,14 +100,14 @@ fn lat(v: f64) -> Result<Milli> {
     Milli::from_f64(v).map_err(|e| rule(format!("{v} off the lattice: {e}")))
 }
 
-/// The run (module doc) on the repo at `repo` with the tower doors `doors`.
-pub fn run(repo: &Path, doors: &[TowerDoor]) -> Result<Outcome> {
+/// The run (module doc) on the repo at `repo` for lift `l` of tower `tower`, with the tower's doors `doors`.
+pub fn run(repo: &Path, l: &Lift, tower: &str, doors: &[TowerDoor]) -> Result<Outcome> {
     let house = House::read(&Kit::load(repo)?)?;
     let mut pages = Pages::read(&repo.join(PAGES_DIR))?;
     let mut section = pages.section_mut()?.clone();
-    let shaft = Rect::of(&head_points(&mut section, lift::HEAD_SHAFT)?)?;
-    let landing = Rect::of(&head_points(&mut section, lift::HEAD_LANDING)?)?;
-    let room = lobby_room(&mut section)?;
+    let shaft = Rect::of(&head_points(&mut section, &l.head_shaft())?)?;
+    let landing = Rect::of(&head_points(&mut section, &l.head_landing())?)?;
+    let room = lobby_room(&mut section, l)?;
     let inside = (shaft.x0.to_f64() + shaft.x1.to_f64()) / 2.0;
     let bands = doors.iter().map(|d| Band::of(d, inside)).collect::<Result<Vec<_>>>()?;
     let clear = lat(house.clear_primary)?;
@@ -119,14 +119,14 @@ pub fn run(repo: &Path, doors: &[TowerDoor]) -> Result<Outcome> {
 
     let decoded = pages.decode()?;
     let mut rows = decoded.rows;
-    let block = select(&rows)?;
-    let port = rebuild(&rows, &block, &house, &room2, end)?;
+    let block = select(&rows, l)?;
+    let port = rebuild(&rows, &block, &house, &room2, end, (l, tower))?;
     let before = pages.parts_counts()?;
     let block_before = block.lobby.len() + block.lift.len();
     splice(&mut rows, &block, &port, dx)?;
     pages.put_rows(&rows, block.first + 1)?;
     let section_page = &mut pages.modules.first_mut().ok_or_else(|| page("no section module"))?.page;
-    tables::apply(section_page, moves)?;
+    tables::apply(section_page, l, moves)?;
     let fact = fact::build(section_page)?;
     let after = pages.parts_counts()?;
     Ok(Outcome {
@@ -150,6 +150,7 @@ pub fn rebuild(
     house: &House,
     room: &Room,
     end: Side,
+    lift: (&Lift, &str),
 ) -> Result<seoul_core::ElementRows> {
     rebuild_lobby(
         seeds(rows, block)?,
@@ -157,25 +158,28 @@ pub fn rebuild(
         house,
         room,
         end,
+        lift,
     )
 }
 
-/// The lobby shell rebuilt from `room`, its house ids numbered from `seeds` and its models the page's `models`
-/// (the room's, then each leaf's, 1-based).
+/// Lift `lift.0`'s lobby shell (tower `lift.1`) rebuilt from `room`, its house ids numbered from `seeds` and its
+/// models the page's `models` (the room's, then each leaf's, 1-based).
 pub fn rebuild_lobby(
     seeds: BTreeMap<&'static str, u32>,
     models: (u32, &[u32]),
     house: &House,
     room: &Room,
     end: Side,
+    lift: (&Lift, &str),
 ) -> Result<seoul_core::ElementRows> {
     let pid = page_id()?;
-    let mut sink = Sink::new(ElementWriter::new(node_id()?), seeds);
+    let mut sink = Sink::new(ElementWriter::new(node_id(lift.1)?), seeds);
     let room_model = Ref::Foreign(pid.clone(), models.0);
     let leaves: Vec<Ref> = models.1.iter().map(|&m| Ref::Foreign(pid.clone(), m)).collect();
+    let placement = lift.0.service();
     let shell = ShellModels {
         room: &room_model,
-        placement: lift::SERVICE,
+        placement: &placement,
         leaves: &leaves,
     };
     room_shell(&mut sink, house, room, &shell, &[end])?;

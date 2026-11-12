@@ -1,4 +1,4 @@
-//! The section table's records that name NEEDLE's service lift, read and moved together with its rows: `Lifts`
+//! The section table's records that name a service lift, read and moved together with its rows: `Lifts`
 //! (the shaft's centre), `LiftFields` (the door face the lift runtime builds the car from, a typed local), `Heads`
 //! (the shaft and landing outlines), and `Rooms` and `Zones` (the B1 lobby, shortened from its shaft end).
 
@@ -6,7 +6,7 @@ use geom::Milli;
 use luaupage::{Map, Number, Page, Value};
 
 use crate::error::{Result, page};
-use crate::names::{keys, lift};
+use crate::names::{Lift, keys};
 use crate::shell::room::{Room, RoomDoor, Side};
 
 /// A record's field names.
@@ -117,10 +117,10 @@ pub fn head_points(section: &mut Map, name: &str) -> Result<Vec<(f64, f64)>> {
         .collect()
 }
 
-/// The lobby's Room record.
-pub fn lobby_room(section: &mut Map) -> Result<Room> {
-    let r = record(section.get_mut(keys::ROOMS), field::NAME, lift::LOBBY, keys::ROOMS)?;
-    let what = lift::LOBBY;
+/// Lift `l`'s lobby's Room record.
+pub fn lobby_room(section: &mut Map, l: &Lift) -> Result<Room> {
+    let what = &l.lobby();
+    let r = record(section.get_mut(keys::ROOMS), field::NAME, what, keys::ROOMS)?;
     let mut doors = Vec::new();
     for d in records(r.get_mut(field::DOORS), what)? {
         let side = match d.get(field::SIDE) {
@@ -175,28 +175,29 @@ pub struct Moves {
     pub door_s: Milli,
 }
 
-/// Moves every record (module doc) in the section module's page.
-pub fn apply(section_page: &mut Page, m: Moves) -> Result<()> {
+/// Moves lift `l`'s records (module doc) in the section module's page.
+pub fn apply(section_page: &mut Page, l: &Lift, m: Moves) -> Result<()> {
+    let (id, lobby) = (l.id(), l.lobby());
     let Value::Map(section) = &mut section_page.ret else {
         return Err(page("the Below module doesn't return a table"));
     };
-    let lift_rec = record(section.get_mut(keys::LIFTS), field::ID, lift::ID, keys::LIFTS)?;
+    let lift_rec = record(section.get_mut(keys::LIFTS), field::ID, &id, keys::LIFTS)?;
     match lift_rec.get_mut(field::SHAFT) {
         Some(Value::Map(shaft)) => add(shaft, field::CX, m.dx, "the shaft")?,
-        _ => return Err(page("ServiceLiftA has no shaft")),
+        _ => return Err(page(format!("{id} has no shaft"))),
     }
-    for name in [lift::HEAD_SHAFT, lift::HEAD_LANDING] {
-        let r = record(section.get_mut(keys::HEADS), field::NAME, name, keys::HEADS)?;
-        move_points(r.get_mut(field::POINTS), m.dx, name)?;
+    for name in [l.head_shaft(), l.head_landing()] {
+        let r = record(section.get_mut(keys::HEADS), field::NAME, &name, keys::HEADS)?;
+        move_points(r.get_mut(field::POINTS), m.dx, &name)?;
     }
     for key in [keys::ROOMS, keys::ZONES] {
-        let r = record(section.get_mut(key), field::NAME, lift::LOBBY, key)?;
-        add(r, field::CX, m.centre, lift::LOBBY)?;
-        add(r, field::D, m.depth, lift::LOBBY)?;
+        let r = record(section.get_mut(key), field::NAME, &lobby, key)?;
+        add(r, field::CX, m.centre, &lobby)?;
+        add(r, field::D, m.depth, &lobby)?;
         if key == keys::ROOMS {
-            for d in records(r.get_mut(field::DOORS), lift::LOBBY)? {
+            for d in records(r.get_mut(field::DOORS), &lobby)? {
                 if matches!(d.get(field::SIDE), Some(Value::Str(s)) if s.starts_with('u')) {
-                    add(d, field::S, m.door_s, lift::LOBBY)?;
+                    add(d, field::S, m.door_s, &lobby)?;
                 }
             }
         }
@@ -206,10 +207,10 @@ pub fn apply(section_page: &mut Page, m: Moves) -> Result<()> {
         .iter_mut()
         .find(|t| t.type_name == keys::LIFT_FIELDS)
         .ok_or_else(|| page("no LiftFields typed local"))?;
-    let bank = record(Some(&mut local.value), field::ID, lift::ID, keys::LIFT_FIELDS)?;
+    let bank = record(Some(&mut local.value), field::ID, &id, keys::LIFT_FIELDS)?;
     match bank.get_mut(field::DOORS) {
         Some(Value::Map(doors)) => add(doors, field::FACE, m.dx, "LiftFields doors"),
-        _ => Err(page("ServiceLiftA's bank has no doors")),
+        _ => Err(page(format!("{id}'s bank has no doors"))),
     }
 }
 

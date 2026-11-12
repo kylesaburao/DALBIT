@@ -43,10 +43,17 @@ impl Rect {
     /// The rect moved dx along x.
     #[must_use]
     pub fn moved(self, dx: Milli) -> Self {
+        self.moved_by(dx, Milli(0))
+    }
+
+    /// The rect moved by (dx, dy).
+    #[must_use]
+    pub fn moved_by(self, dx: Milli, dy: Milli) -> Self {
         Self {
             x0: Milli(self.x0.0 + dx.0),
             x1: Milli(self.x1.0 + dx.0),
-            ..self
+            y0: Milli(self.y0.0 + dy.0),
+            y1: Milli(self.y1.0 + dy.0),
         }
     }
 }
@@ -150,7 +157,7 @@ pub fn check(bands: &[Band], heads: &[Rect], clear: Milli, lobby_d: f64) -> Resu
 mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
-    use crate::doors::needle_doors;
+    use crate::doors::{FIXTURE, TowerDoor, read};
 
     /// The Python's shaft and landing (the committed Below Heads before the move).
     fn python_heads() -> [Rect; 2] {
@@ -164,6 +171,13 @@ mod tests {
         let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
         let house = crate::house::House::read(&kit::Kit::load(&repo).unwrap()).unwrap();
         Milli::from_f64(house.clear_primary).unwrap()
+    }
+
+    /// NEEDLE's doors, from the crate's copy of b6's fact.
+    fn needle_doors() -> Vec<TowerDoor> {
+        read(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURE)).unwrap()["Needle"]
+            .doors
+            .clone()
     }
 
     fn bands(inside: f64) -> Vec<Band> {
