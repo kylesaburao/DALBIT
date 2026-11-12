@@ -39,7 +39,9 @@
 -- an open panel. Every other pair of shown boxes never overlaps. A shown claim with `hides` hides every claim in those
 -- regions, whether or not they would fit (item 180.2: the open DJ panel hides the hotbar, the top stack, the corner and
 -- the left cards, item 155.2). The solve also names each pinned claim it hid, so the glue hides it or, for a Roblox
--- control (the jump button, the thumbstick), disables it until it shows again (item 180.4).
+-- control (the jump button, the thumbstick), disables it until it shows again (item 180.4). On a phone (screen.phone)
+-- every shown Panel claim keeps only its own disc on the rail (its `disc`, a Rail claim's name): every other Rail claim
+-- hides, whatever the panel (item 186.1; the glue stands the kept disc alone by EdgeSlot.alone).
 --   HudRegions.Region                       the regions' names (above)
 --   HudRegions.Align, HudRegions.Slide      the anchors' names (Start, Centre, End) and the slides' (Left, Right, Up, Down)
 --   HudRegions.Spec                         each region's anchor (across, down: Start, Centre, End), slide (Left, Right,
@@ -66,11 +68,13 @@ export type Size = { w: number, h: number }
 -- the screen's safe insets, screen px (top includes the topbar's inset)
 export type Insets = { left: number, top: number, right: number, bottom: number }
 -- the screen: its size, the HUD scale, whether the touch controls show, and its safe insets
-export type Screen = { w: number, h: number, scale: number, touch: boolean, safe: Insets }
+-- `phone`: the screen is a phone (EdgeSlot.phone), nil for not
+export type Screen = { w: number, h: number, scale: number, touch: boolean, safe: Insets, phone: boolean? }
 -- Kit.Display's spacing (read by name), px at ReferenceHeight
 export type Spacing = { ScreenMargin: number, ButtonGap: number, RowGap: number, TargetSpacing: number }
 -- one element's claim: its region, its size, its priority (higher occludes lower), whether it shows; `at` pins it to a
--- box its owner places; `keep` holds its place while it hides; `hides` the regions whose claims all hide while it shows
+-- box its owner places; `keep` holds its place while it hides; `hides` the regions whose claims all hide while it shows;
+-- `disc` a Panel claim's own disc on the rail (the Rail claim's name), the one a phone keeps while the panel shows
 export type Claim = {
 	region: Region,
 	size: Size,
@@ -79,6 +83,7 @@ export type Claim = {
 	at: Rect?,
 	keep: boolean?,
 	hides: { Region }?,
+	disc: string?,
 }
 -- a region's anchor (across, down), its slide, its gap, whether it also slides sideways, and the one region it may cover
 export type RegionSpec = {
@@ -315,7 +320,28 @@ end
 
 -- the claims that take part, highest priority first (ties by name): shown or kept, on touch or not a Touch claim, and
 -- not in a region a shown claim hides (Claim.hides)
-local function ordered(claims: { [string]: Claim }, touch: boolean): { string }
+-- the Rail claims a phone keeps while a Panel claim shows (item 186.1): each shown panel's own disc; nil, no panel shows
+-- or not a phone (every Rail claim stays)
+local function keptDiscs(claims: { [string]: Claim }, phone: boolean): { [string]: boolean }?
+	if not phone then
+		return nil
+	end
+	local kept: { [string]: boolean }? = nil
+	for _, claim in claims do
+		if claim.visible and claim.region == HudRegions.Region.Panel then
+			local set: { [string]: boolean } = if kept ~= nil then kept else {}
+			local disc = claim.disc
+			if disc ~= nil then
+				set[disc] = true
+			end
+			kept = set
+		end
+	end
+	return kept
+end
+
+local function ordered(claims: { [string]: Claim }, screen: Screen): { string }
+	local touch = screen.touch
 	local hidden: { [Region]: boolean } = {}
 	for _, claim in claims do
 		local hides = claim.hides
@@ -325,11 +351,13 @@ local function ordered(claims: { [string]: Claim }, touch: boolean): { string }
 			end
 		end
 	end
+	local kept = keptDiscs(claims, screen.phone == true)
 	local names = {}
 	for name, claim in claims do
 		local takesPart = claim.visible or claim.keep == true
 		local onScreen = touch or claim.region ~= HudRegions.Region.Touch
-		if takesPart and onScreen and hidden[claim.region] ~= true then
+		local onRail = claim.region ~= HudRegions.Region.Rail or kept == nil or kept[name] == true
+		if takesPart and onScreen and onRail and hidden[claim.region] ~= true then
 			table.insert(names, name)
 		end
 	end
@@ -403,7 +431,7 @@ function HudRegions.solve(
 	spacing: Spacing
 ): ({ [string]: Rect }, { string })
 	local area = HudRegions.area(screen, spacing)
-	local names = ordered(claims, screen.touch)
+	local names = ordered(claims, screen)
 	local starts: { [string]: Rect } = {}
 	for _, name in names do
 		starts[name] = anchored(claims[name], area)

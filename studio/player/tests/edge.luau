@@ -947,6 +947,26 @@ test(
 	end
 )
 
+test("phone: an open edge panel keeps only its own disc, alone in the edge column (item 186.1)", function()
+	local order = Kit.Display.EdgeButtons
+	local short: number = P.PhoneShortSide
+	truthy(EdgeSlot.phone(844, 390, short) and EdgeSlot.phone(390, 844, short), "landscape and portrait phones")
+	truthy(not EdgeSlot.phone(1024, 768, short) and not EdgeSlot.phone(1280, 600, short), "tablets and laptops")
+	for _, open in string.split(order, ",") do
+		truthy(EdgeSlot.kept(true, open) == open, open .. " keeps its own disc on a phone")
+		truthy(EdgeSlot.kept(false, open) == nil, open .. ": the whole rail off a phone")
+		local alone = EdgeSlot.alone(order, open)
+		local _, count = EdgeSlot.index(order, open, alone)
+		truthy(count == 1, open .. " stands alone")
+		for _, size in { { 844, 390 }, { 667, 375 } } do
+			local h, s = size[2] - TOPBAR, scale(size[2])
+			local slot = EdgeSlot.place(order, open, alone, h, s, P) :: EdgeSlot.Slot
+			truthy(slot.column == 1 and math.abs(slot.rise) < 1e-6, open .. " in the edge column's middle")
+		end
+	end
+	truthy(EdgeSlot.kept(true, nil) == nil and EdgeSlot.kept(true, true) == nil, "no panel open: the whole rail")
+end)
+
 test("extent: the rail's width is its columns of discs and ScreenMargin, its leftmost disc's left edge", function()
 	local order = Kit.Display.EdgeButtons
 	local n = #string.split(order, ",")

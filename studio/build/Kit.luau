@@ -421,6 +421,9 @@ do
 	-- the topbar's band on a phone, device px from the screen's top, as the phone boards draw it (item 183.3); other
 	-- devices' is Kit.MoonPanel.TopbarReference
 	D.TopbarPhone = 44
+	-- a phone: a screen whose short side is this many px or less (the boards' breakpoint, brief 61 item 186.1;
+	-- EdgeSlot.phone): on a phone an open edge panel keeps only its own disc on the rail
+	D.PhoneShortSide = 500
 	-- an icon's box, px (brief 36 answer 13: line icons drawn from GUI shapes on HudIconShapes.Grid, answer 4), small
 	-- to large, and its line
 	D.IconSmall = 18
@@ -9531,7 +9534,7 @@ do
 		TitleHeight = 6 * U, -- a TITLE row: MessageTextSize words with a clock at its right (SKIP DJ?, YOU'RE UP, a result)
 		ItemHeight = 5 * U, -- a label and its value, or one line at ChipTextSize (NEXT JOON, LEAVE DJ LINE?, LOADING)
 		StackedGap = U, -- on a phone, a value too wide for its row stands this far under its label, right-aligned
-		PhoneShortSide = 500, -- px: a screen whose short side is this or less is a phone (the boards' breakpoint)
+		PhoneShortSide = Kit.Display.PhoneShortSide, -- a phone's short side, px (Kit.Display's, the boards' breakpoint)
 	})
 end
 -- The DJ screens' level meter and waveform (brief 46 item 55, studio/club/client/DjScreens.client.luau; the rules are

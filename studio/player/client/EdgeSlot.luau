@@ -42,6 +42,15 @@
 --                                           disc) shows: EdgeSlot.shows(name, keep) and the edge panel open (`open`, the
 --                                           Kit.Display.EdgeOpenAttribute value) is not `panel` (the hall DJ panel: nothing
 --                                           overlaps it, brief 61 item 155.2)
+-- On a phone every open edge panel keeps only its own disc on the rail (brief 61 item 186.1; items 158 and 165.4 are cases
+-- of it), the disc that closes it, standing alone in the edge column, so the panel gets the room the rest leave:
+--   EdgeSlot.phone(w, h, shortSide) -> boolean   a phone: the screen's short side is `shortSide` (Kit.Display.PhoneShortSide)
+--                                           or less
+--   EdgeSlot.kept(phone, open) -> string?   the one disc the rail keeps: on a phone while an edge panel is open (`open`, the
+--                                           Kit.Display.EdgeOpenAttribute value, any type), that panel's disc; nil (every
+--                                           disc) otherwise
+--   EdgeSlot.alone(order, keep) -> { [string]: boolean }   the presence that stands `keep` alone: every other disc of
+--                                           `order` (EdgeButtons, comma-separated) absent, for EdgeSlot.place and index
 --   EdgeSlot.extent(n, screenH, s, p, jumpTop) -> number   the rail's width from its GUI's right edge, screen px: its
 --                                           columns of `n` present discs (EdgeSlot.grid) and ScreenMargin
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.EdgeSlot. Mirror of studio/player/client/EdgeSlot.luau in the
@@ -286,6 +295,22 @@ end
 
 function EdgeSlot.shows(name: string, keep: unknown): boolean
 	return type(keep) ~= "string" or name == keep
+end
+
+function EdgeSlot.phone(w: number, h: number, shortSide: number): boolean
+	return math.min(w, h) <= shortSide
+end
+
+function EdgeSlot.kept(phone: boolean, open: unknown): string?
+	return if phone and type(open) == "string" then open else nil
+end
+
+function EdgeSlot.alone(order: string, keep: string): { [string]: boolean }
+	local shown = {}
+	for _, disc in string.split(order, ",") do
+		shown[disc] = disc == keep
+	end
+	return shown
 end
 
 function EdgeSlot.clear(name: string, keep: unknown, open: unknown, panel: string): boolean
