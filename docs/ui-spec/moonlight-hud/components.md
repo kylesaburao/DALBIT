@@ -153,13 +153,22 @@ label.Parent = body
 export type TextSpec = { tier: Tier, strength: Strength?, text: string, keep: string?, align: Align? }
 -- Tier: "Figure" | "Title" | "Value" | "Action" | "Heading" | "Meta" | "Control"; Strength: "Full" | "Rest" | "Dim"; Align: "Left" | "Right"
 
-HudType.Label(scope: Scope, props: { spec: UsedAs<TextSpec> }) -> TextLabel
+HudType.Label(scope: Scope, props: { spec: UsedAs<TextSpec>, fit: { width: UsedAs<number>? }? }) -> TextLabel
 HudType.look(tier: Tier, strength: Strength?) -> { size: HudNames.TextSizeName, role: HudNames.TextRole }  -- pure
 ```
 
 Tokens: the tier's size token (1.2), `Text<Role>` and `Text<Role>Transparency`, `HudFont`, `HudFontWeight`. The words are
 capitals unless `keep` names a `HudText.Keep` reason. Pure rules: `HudTypeRules`. It is built on `HudText`, which
 stays the only way any text is made.
+
+Without `fit` a label is as wide and tall as its words. With `fit` (item 186.3) it is one line in a width: `fit.width`
+(px at `ReferenceHeight`), or with none the width its parent lays it out at; its size is then its parent's to set.
+`HudTypeRules.fit` is the one owner of how a text fits a width. The words take the spec's tier where they fit, else the
+next tier down (TITLE to VALUE, VALUE to HEADING), and past that they are cut in code to whole words before `...`
+(a single word too wide on its own to whole characters), measured by `HudFontMetrics` (the HUD face's Studio-measured
+advances) with `HudTypeRules.box`'s one px of slack. The words a label is given then fit it whole, so its `TextFits`
+holds: a text never wraps and never uses the engine's `TextTruncate`. The DJ panel's rows fit the same way
+(`MixPanelText`).
 
 ### Icon
 

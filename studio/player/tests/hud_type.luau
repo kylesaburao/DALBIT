@@ -5,7 +5,9 @@
 -- Tier<Name>Role, as HudLook.tier reads them). It fails when a strength changes a tier's size, when Rest or Dim lands on
 -- the wrong text role, when Full doesn't keep the tier's own look, when an unknown strength passes silently, or when
 -- MoonType's strengths stop matching the house rule they delegate to, or when a text that fits its tier steps down, one
--- that doesn't fails to step down one tier (Title to Value, Value to Heading; widths HudFontMetrics') or steps past it.
+-- that doesn't fails to step down one tier (Title to Value, Value to Heading; widths HudFontMetrics') or steps past it,
+-- or when a text still too wide one tier down isn't cut to whole words before HudTypeRules.Ellipsis that fit its width
+-- (a single over-long word to whole characters), or a text that fits is changed.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/hud_type.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`. It prints one line
@@ -100,10 +102,10 @@ end
 test("fit: a text that fits keeps its tier; one that doesn't steps down one tier, never two", function()
 	local T = HudNames.Tier
 	local words = "CELADON MAKGEOLLI BOWL"
-	local atTitle = HudFontMetrics.width(words, tierPx(T.Title))
-	local atValue = HudFontMetrics.width(words, tierPx(T.Value))
+	local atTitle = HudTypeRules.box(words, tierPx(T.Title), HudFontMetrics.width)
+	local atValue = HudTypeRules.box(words, tierPx(T.Value), HudFontMetrics.width)
 	local fit = function(tier: HudNames.Tier, width: number): HudNames.Tier
-		return HudTypeRules.fit(tier, words, width, HudFontMetrics.width, tierPx)
+		return (HudTypeRules.fit(tier, words, width, HudFontMetrics.width, tierPx))
 	end
 	eq(fit(T.Title, atTitle), T.Title, "fits at Title")
 	eq(fit(T.Title, atTitle - 1), T.Value, "steps down to Value")
@@ -115,6 +117,58 @@ test("fit: a text that fits keeps its tier; one that doesn't steps down one tier
 	eq(HudTypeRules.stepDown(T.Value), T.Heading, "Value's step")
 	eq(HudTypeRules.stepDown(T.Meta), nil, "Meta's none")
 end)
+
+-- the words HudTypeRules.fit shows `words` as from `tier` in `width`, with the tier's px, checked to fit their width
+local function fitted(tier: HudNames.Tier, words: string, width: number): (HudNames.Tier, string, number)
+	local shown: HudNames.Tier, out = HudTypeRules.fit(tier, words, width, HudFontMetrics.width, tierPx)
+	local px = tierPx(shown)
+	local box = HudTypeRules.box(out, px, HudFontMetrics.width)
+	if box > width then
+		error(string.format("%q at %s is %d px in %d px", out, shown, box, width), 2)
+	end
+	return shown, out, px
+end
+
+test("fit: a fitting text is untouched, its words and its tier", function()
+	local T = HudNames.Tier
+	local words = "HALL DECKS"
+	local tier, out = fitted(T.Value, words, HudTypeRules.box(words, tierPx(T.Value), HudFontMetrics.width))
+	eq(tier, T.Value, "its tier")
+	eq(out, words, "its words")
+end)
+
+test("fit: a long text steps down, then is cut at a word boundary before the ellipsis and fits", function()
+	local T = HudNames.Tier
+	local E = HudTypeRules.Ellipsis
+	local words = "TERRACE AFTER DARK (SOULFUL MIX) EXTENDED"
+	local headingPx = tierPx(T.Heading)
+	-- room for the first three words and the ellipsis at HEADING, never the fourth
+	local three = HudTypeRules.box("TERRACE AFTER DARK" .. E, headingPx, HudFontMetrics.width)
+	local four = HudTypeRules.box("TERRACE AFTER DARK (SOULFUL" .. E, headingPx, HudFontMetrics.width)
+	assert(four > three, "the fourth word is wider than nothing")
+	local tier, out = fitted(T.Value, words, three)
+	eq(tier, T.Heading, "stepped down one tier first")
+	eq(out, "TERRACE AFTER DARK" .. E, "cut after its third whole word")
+	local _, between = fitted(T.Value, words, four - 1)
+	eq(between, "TERRACE AFTER DARK" .. E, "a part of a word is never kept")
+	local _, more = fitted(T.Value, words, four)
+	eq(more, "TERRACE AFTER DARK (SOULFUL" .. E, "the next whole word once it fits")
+end)
+
+test(
+	"fit: a first word too wide for its width is cut to whole characters; no room for the ellipsis shows nothing",
+	function()
+		local T = HudNames.Tier
+		local E = HudTypeRules.Ellipsis
+		local px = tierPx(T.Heading)
+		local width = HudTypeRules.box("MAKG" .. E, px, HudFontMetrics.width)
+		local tier, out = fitted(T.Heading, "MAKGEOLLI BOWL", width)
+		eq(tier, T.Heading, "Heading stays")
+		eq(out, "MAKG" .. E, "the first word's longest start that fits")
+		local _, none = fitted(T.Heading, "MAKGEOLLI", HudTypeRules.box(E, px, HudFontMetrics.width) - 1)
+		eq(none, "", "not even the ellipsis fits")
+	end
+)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
