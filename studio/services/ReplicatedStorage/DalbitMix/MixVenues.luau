@@ -2,10 +2,12 @@
 -- MixVenues: the venues a player DJ can play, one typed entry each (brief 61 items 140 and 146 to 148; docs/detail-notes/61/
 -- venue-dj-prep.md section 2.3). Pure Luau, no Roblox API: Kit's values come in, and each booth is derived from plan data at run
 -- time, never written here. The hall's entry names today's constants (MixNames, MixLineNames, MixAudioRules, MixConfig), so the hall
--- is unchanged; HANMADANG's entry is on; ECLIPSE's is off (enabled false), so no runtime builds it. Both seat their DJs through the one DJ chip (WorkConfig's line chip, HallDj): the hall's
--- first DJ retires the chip's NPC DJ (retiresNpc), HANMADANG's DJs book beside it (its NPC DJs stay on stage); HANMADANG's decks
--- publish the show deck its lights follow (showDeck) and its seat ends carry the player back to the floor (Booth.exit). A CLEAN
--- HYPEs (the deck's camera shake, DeckHooks.hype) only at a venue with hype: the hall; HANMADANG has none, by design.
+-- is unchanged; HANMADANG's and ECLIPSE's entries are on. All three seat their DJs through the one DJ chip (WorkConfig's line
+-- chip, HallDj; the DJ line is the only way to DJ at any of them): the hall's first DJ retires the chip's NPC DJ (retiresNpc),
+-- HANMADANG's and ECLIPSE's DJs book beside it, apart (their NPC DJs stay: on stage, or Hina stepping aside in the booth); their
+-- decks publish the show deck their lights follow (showDeck) and their seat ends carry the player back to the JOIN point
+-- (Booth.exit). A CLEAN HYPEs (the deck's camera shake, DeckHooks.hype) only at a venue with hype: the hall; HANMADANG and ECLIPSE
+-- have none, by design.
 --   MixVenues.build(kit) -> { Entry }   the entries in precedence order (the hall, HANMADANG, then ECLIPSE): presence takes the
 --       first enabled venue whose test holds. kit: Kit's Y0, ShowVenues (the stadium's zone, show id and plan name come from
 --       Kit.ShowVenues.hanmadang) and ClubLife (the club's zone, Kit.ClubLife.SoundZone, and its booth, Kit.ClubLife.B2B)
@@ -238,7 +240,7 @@ function MixVenues.build(kit: KitView): { Entry }
 	}
 	local eclipse: Entry = {
 		id = Id.Eclipse,
-		enabled = false,
+		enabled = true,
 		zone = club.SoundZone,
 		word = Word.Eclipse,
 		names = {

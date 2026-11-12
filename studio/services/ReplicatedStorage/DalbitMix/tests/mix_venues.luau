@@ -4,7 +4,7 @@
 -- nobody carried), HANMADANG's is on with its zone, show id and plan from Kit.ShowVenues.hanmadang (its DJs booking beside the NPC
 -- DJ, its show deck published), ids are unique and no instance name is shared by two venues, and the stadium's booth stands between
 -- its set's two inner stands with the JOIN prompt on the floor in front of the stage, a guest on the inner stand of their deck's
--- side and the exit on the floor at the JOIN point. ECLIPSE's entry is off and comes after HANMADANG, with its zone Kit.ClubLife's
+-- side and the exit on the floor at the JOIN point. ECLIPSE's entry is on and comes after HANMADANG, with its zone Kit.ClubLife's
 -- SoundZone and its own names; MixVenues.clubBooth (on a fake plan and B2B, both facings, and on the real Kit) stands the DJ at
 -- B2B's Deck on the plinth facing the pit, a guest on the waiting spot of their deck's side (deck A's on Kit.ClubLife.Gear.Players'
 -- A end) and the JOIN point and exit on the lower floor in front of the console. No entry build makes has a closed feed;
@@ -108,7 +108,7 @@ test("HANMADANG is on, its zone, show and plan Kit's", function()
 	expect(show.id == stadiumKit.Id and show.plan == stadiumKit.Plan, "its show id and plan are Kit's")
 	expect(stadium.analysis == MixVenueNames.Analysis.Show, "the stadium reads Show/TrackData")
 	expect(stadium.presence == MixVenueNames.Presence.ShowVenue, "the stadium's presence is its show plan's zone")
-	expect(#MixVenues.enabled(entries) == 2, "the hall and HANMADANG are on")
+	expect(#MixVenues.enabled(entries) == 3, "the hall, HANMADANG and ECLIPSE are on")
 end)
 
 test("venue ids are unique and no instance name is shared by two venues", function()
@@ -194,14 +194,14 @@ local function guestAt(booth: MixVenues.Booth, side: MixLineSpot.SideName): MixL
 	return MixLineSpot.stand(booth.stand, side, { side = booth.side :: number, rear = MixConfig.Handover.RearStuds })
 end
 
-test("ECLIPSE's entry is off, after HANMADANG, with its zone Kit's and its own names", function()
+test("ECLIPSE's entry is on, after HANMADANG, with its zone Kit's and its own names", function()
+	-- catches ECLIPSE left off (no line, no presence, the club never holding for a player) or out of precedence order
 	local club = MixVenues.find(entries, Id.Eclipse)
 	assert(club ~= nil, "no ECLIPSE entry")
-	expect(not club.enabled, "ECLIPSE is off: no runtime builds it")
+	expect(club.enabled, "ECLIPSE is on")
 	expect(entries[#entries] == club and entries[#entries - 1].id == Id.Hanmadang, "ECLIPSE comes after HANMADANG")
-	for _, entry in MixVenues.enabled(entries) do
-		expect(entry.id ~= Id.Eclipse, "ECLIPSE among the enabled venues")
-	end
+	local on = MixVenues.enabled(entries)
+	expect(on[#on] == club, "ECLIPSE is the last of the enabled venues")
 	expect(club.zone == clubKit.SoundZone, "the club's zone is Kit.ClubLife.SoundZone")
 	expect(Kit.Sound.Playlists[club.zone] ~= nil, "the club's zone has a playlist")
 	expect(club.word == MixVenueNames.Word.Eclipse, "its screen word is its own")

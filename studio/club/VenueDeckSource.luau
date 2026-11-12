@@ -3,7 +3,7 @@
 -- stage hold (VenueHoldWire) and ECLIPSE's (ClubLifeHold).
 --   VenueDeckSource.entryOf(show, zone) -> MixVenues.Entry?
 --       the enabled DalbitMix MixVenues entry (MixVenues.enabled over MixVenues.build) whose show id is show (when given) or
---       whose zone is zone (DeckOnAir.indexOf); nil for none. ECLIPSE's entry is built disabled, so it has none until it is on
+--       whose zone is zone (DeckOnAir.indexOf; ECLIPSE's entry, which has no show, by its zone); nil for none
 --   VenueDeckSource.read(entry, warn) -> Playing?
 --       the deck on air at entry's venue now (DeckOnAir.read): the deck its show is lit from on ReplicatedStorage.<the entry's
 --       state Configuration> (MixShowDeck.litAt over its MixVenueNames.Attr ShowDeck and ShowAt) as DalbitMix's DeckPlaying
