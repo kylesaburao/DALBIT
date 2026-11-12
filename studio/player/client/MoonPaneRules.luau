@@ -237,6 +237,7 @@ export type Row = {
 	plain: boolean,
 }
 export type PriceRow = { words: string, dim: boolean, right: string? }
+-- GIFT TO: its heading, its rows, and WAITING at the heading's right while the list is asked for (empty)
 export type List = { heading: string, rows: { Row }, empty: string? }
 export type Focus = { act: Act, target: number? }
 -- boxed: the rows stand in the highlight box (the confirm, SENT, LEFT; the GIFT TO list always does)

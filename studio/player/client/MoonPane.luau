@@ -279,12 +279,13 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 		end
 	end
 
-	-- GIFT TO in the highlight box: its heading (with WAITING or NO ONE HERE WITHOUT IT at the right), then each
-	-- recipient's row
+	-- GIFT TO in the highlight box: its heading on the TAG tier (with WAITING at the right while asked), then each
+	-- recipient's row (or NO ONE HERE WITHOUT IT's)
 	local function giftTo(body: Frame, list: MoonPaneRules.List)
 		local box = look.highlight(body)
 		local head = look.row(box, D.LabelHeight)
-		look.text(head, TIER.Title, list.heading)
+		local words = look.text(head, TIER.Tag, list.heading)
+		words.TextXAlignment, words.Position = Enum.TextXAlignment.Left, UDim2.fromScale(0, 0)
 		if list.empty ~= nil then
 			local empty = look.text(head, TIER.Tag, list.empty)
 			empty.AnchorPoint, empty.Position = Vector2.new(1, 0), UDim2.fromScale(1, 0)

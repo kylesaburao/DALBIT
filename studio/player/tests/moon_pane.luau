@@ -451,13 +451,15 @@ test(
 	end
 )
 
-test("H2: nobody here without it: NO ONE HERE WITHOUT IT", function()
+test("H2: nobody here without it: NO ONE HERE WITHOUT IT on its own row, the ITEM tier at 55% (BC-MOON-20)", function()
 	local m, item = giftList({})
-	eq(
-		(assert(view(m, item, ctx(0)).list, "view(m, item, ctx(0)).list is missing")).empty,
-		"NO ONE HERE WITHOUT IT",
-		"H2's words"
-	)
+	local list = assert(view(m, item, ctx(0)).list, "the list")
+	eq(list.empty, nil, "not at the heading's right")
+	eq(#list.rows, 1, "a row of its own")
+	eq(list.rows[1].label, "NO ONE HERE WITHOUT IT", "H2's words")
+	eq(list.rows[1].tier, "Item", "the ITEM tier")
+	eq(list.rows[1].strength, "Rest", "at 55%")
+	eq(#list.rows[1].buttons, 0, "no button")
 	eq(MoonPaneView.letter(m, item, ctx(0)), "H2", "letter")
 end)
 
