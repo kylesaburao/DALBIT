@@ -11,6 +11,7 @@
 //! - [`error`]: [`FacadeError`], the crate's one error type.
 
 pub mod error;
+pub mod game;
 pub mod lower;
 pub mod names;
 pub mod study;
