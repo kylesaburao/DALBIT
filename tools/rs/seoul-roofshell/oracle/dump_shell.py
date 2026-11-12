@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-
-After a new dump, copy (or sample) it into tests/fixtures/shell.json, then record the inputs it was dumped from:
-SEOUL_ORACLE_RECORD=1 cargo test -p seoul-roofshell --test oracle
-(rewrites tests/fixtures/shell.inputs; until then the test prints STALE ORACLE shell and skips whenever the repo
-inputs it names have moved since the last record).
 """The Shell oracle for seoul-roofshell (brief 62 order item 3, package P5; roof-interfaces spec section 3e): builds the
 Python Shell from its own seats (seoul_roof.inputs) and dumps the seats and their chains as inputs, then what the Rust
 evaluator must reproduce given them: the sorted seat order, the tower edges after the return's cut, the return, eases,
@@ -15,6 +10,11 @@ Run (it loads the archive and the seoul modules, a medium run: one inputs(ctx), 
     python3 -I tools/rs/seoul-roofshell/oracle/dump_shell.py <repo> <out.json>
 then SEOUL_ORACLE_SHELL=<out.json> cargo test -p seoul-roofshell --test oracle -- --nocapture
 (without the variable the test reads tests/fixtures/shell.json, the subset sample_shell.py keeps of this output)
+
+After a new dump, copy (or sample) it into tests/fixtures/shell.json, then record the inputs it was dumped from:
+SEOUL_ORACLE_RECORD=1 cargo test -p seoul-roofshell --test oracle
+(rewrites tests/fixtures/shell.inputs; until then the test prints STALE ORACLE shell and skips whenever the repo
+inputs it names have moved since the last record).
 """
 import json
 import math
