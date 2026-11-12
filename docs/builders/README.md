@@ -21,7 +21,8 @@ large"). The director doesn't replace builders on its own initiative, except und
 3. Tell the other builders the new builder's id if it changed. The old one is never resumed: once its area file is on
    main and it has no helper still running, the director stops it with TaskStop, so no message from a peer or helper can
    wake it (TaskStop also kills every helper it started: on 2026-11-11 stopping the old b6 killed five running implementers;
-   while helpers run, leave the old builder idle and send it nothing) (the user,
+   while helpers run, leave the old builder idle and send it nothing; a killed helper resumes from its own transcript when
+   the new builder messages it by id) (the user,
    2026-11-11, after a replaced b4 kept waking at 700k tokens: "its destroying my usage"). The director watches every
    builder's `subagent_tokens` in its notifications and starts the 400k replacement below without waiting to be told.
 
