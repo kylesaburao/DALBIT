@@ -5,7 +5,7 @@
 
 use geom::{Aabb3, GeomError, Solid, Vec3};
 use graph::{BuildError, BuildInputs, NodeId, SourceId};
-use keepout::{Entry, KeepOut, KeepOutClass, KeepOutSource, Registry, TileKeepOuts, merge_tiles, number};
+use keepout::{Entry, Hit, KeepOut, KeepOutClass, KeepOutSource, Registry, TileKeepOuts, merge_tiles, number};
 use seoul_core::consts::RoofDims;
 use seoul_core::consts::kit_refs::{COPLANAR_SET_PATH, JOINT_ASPECT_PATH, JOINT_SECTION_PATH, JOINT_TOL_PATH};
 use seoul_core::sources::{kit_number_from, kit_path};
@@ -133,4 +133,16 @@ pub fn near_planes<S: KeepOutSource + ?Sized>(
         .iter()
         .map(|h| planes_of(h.keep_out.solid()))
         .collect()
+}
+
+/// Two keep-out sources as one, their hits in key order.
+pub struct Both<'a, A: ?Sized, B: ?Sized>(pub &'a A, pub &'a B);
+
+impl<A: KeepOutSource + ?Sized, B: KeepOutSource + ?Sized> KeepOutSource for Both<'_, A, B> {
+    fn near(&self, region: &Aabb3, classes: &[KeepOutClass]) -> keepout::Result<Vec<Hit<'_>>> {
+        let mut out = self.0.near(region, classes)?;
+        out.extend(self.1.near(region, classes)?);
+        out.sort_by(|a, b| (a.keep_out.owner(), a.index).cmp(&(b.keep_out.owner(), b.index)));
+        Ok(out)
+    }
 }
