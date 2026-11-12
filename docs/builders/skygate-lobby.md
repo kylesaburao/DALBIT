@@ -58,6 +58,20 @@ design subagents for fine physical detail (the user, `.claude/agents/builder.md`
 - Keep a 12-wide walk from the portal and from the stadium door to the lift mouth; keep the Below heads' landings
   clear; nothing in the stadium envelope.
 
+## b6's skeleton (on main at f5f97bf3e; b6's message, not yet read in the code by this builder)
+
+- The stub is `src/game/fitout/skygate_lobby.rs`, exporting `PACKAGE` (name, tower, stops, `hall_via` waypoints in the
+  tower's study frame (x, z), build). Inputs: `FitoutInputs { t, place, stops (StopVolume keep-outs), walks, pieces
+  (PieceValues from Kit) }`.
+- Ids through `Stop::element` (`towers.<T>.fitout.<stop>.<zone>.<n>`); model names through `fitout::model_name`
+  (`Fitout-<Floor>-<zone>-<n>`, flat in the tower container).
+- `src/game/fitout/pieces.rs`: its header holds the merged table of shared pieces. `Frame { origin: plan x, y, z
+  height; yaw: plan degrees counter-clockwise from +x }`. A piece takes a per-piece finish struct, its house sizes,
+  `&PieceValues` and a source `PieceTag`, and returns `PieceOut { rows, lights }`. `bench()` is the one worked piece;
+  the others are declared and get filled in later.
+- Signs: `GameSign { part (row index in its element), face, text, font, colour, style }` in `GameOut.signs`.
+- Starting builds is the director's call.
+
 ## Next (in order)
 
 1. Wait for b6's skeleton and `pieces` module on main, and from b6: the 30.3 core's outer faces and the mouth's side
