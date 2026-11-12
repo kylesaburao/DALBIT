@@ -26,6 +26,19 @@ function Kit.yaw(deg)
 	return CFrame.Angles(0, math.rad(deg), 0)
 end
 
+-- The building frame (a BuildingFrame.Frame, studio/build/BuildingFrame.luau, whose header is its contract): the plate
+-- point that stands on a site point, the yaw and the world height of plate z = 0. The Build constructs in Kit.world's
+-- space and its last step sets the Building on this frame (Build.onFrame). Today's place: the plate on the site's
+-- origin, unturned. Its y0 is the frame's own value, apart from Kit.Y0 (the construction datum, read by the numerics).
+Kit.Building = table.freeze({
+	plateX = 0,
+	plateY = 0,
+	siteX = 0,
+	siteY = 0,
+	yaw = 0,
+	y0 = 0,
+})
+
 -- Vertical-slice bay (plan coordinates). West edge: the east water channel's east
 -- face. North edge of the interior strip: the cruciform column's south tip. The
 -- portal strip runs on to the 4-stud grid line past the north parked panel of the
