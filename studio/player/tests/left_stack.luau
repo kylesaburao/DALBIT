@@ -2,8 +2,8 @@
 -- Offline layout test of the left-edge cards (studio/player/client/LeftStackRules.luau, brief 61 item 149) on Kit's own
 -- Kit.Display: the hall DJ line's cards stand at the left edge under the chat window, clear of it and of the
 -- topbar, and never reach the screen's centre column, at every size of the screen-size matrix (docs/ops/ui-loop.md stage 2
--- metric 1, and the 1000 x 585 and 1510 x 855 windows) with worst-case words (20-character names, docs/ops/ui-loop.md metric
--- 2). The cards are MixLineView.model's rows; a part's width is HudLayout.estimateWidth at Kit.Display.TextAdvanceEstimate (a
+-- metric 1, and the 1000 x 585 and 1510 x 855 windows) with worst-case words (docs/ops/ui-loop.md metric 2). The cards are
+-- MixLineView.model's rows (the call-up and the turn-end card, brief 61 item 159); a part's width is HudLayout.estimateWidth at Kit.Display.TextAdvanceEstimate (a
 -- bound above the HUD face's advance) and a button's adds ChipPaddingX each side. Each test names the failure it catches.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/left_stack.luau kit studio/npc/tests/kit.luau
@@ -66,7 +66,6 @@ local MATRIX: { { number } } =
 -- chat windows to clear, as fractions of the GUI's height their bottom reaches (none, the DJ board's window, deeper ones):
 -- the real window's box is read at run time (TopStack), so the rule is checked over a range of them
 local CHAT_BOTTOMS: { number } = { 0.25, 0.4, 0.5 }
-local NAME = string.rep("W", 20) -- a 20-character player name, wide capitals (metric 2)
 local NOW = 1000
 local LATER = NOW + 30
 
@@ -80,38 +79,18 @@ local function scaleOf(h: number): number
 	})
 end
 
--- the longest of the line's own words, the stand-in for a notice (a refusal's words, set by the server)
-local function longestWord(): string
-	local longest = ""
-	local words: { [string]: string } = Words
-	for _, word in words do
-		if #word > #longest then
-			longest = word
-		end
-	end
-	return longest
-end
-
--- the worst-case cards with 20-character names: every row the model gives at once, and with `alternates` also the voter's
--- vote card and the call-up's line, which take the vote card's and the line's places
+-- the worst-case cards: the turn-end card the model gives (its widest grades and pay), and with `alternates` also the
+-- call-up's line (brief 61 item 159: the waiting place, the invite, the vote and the notices are the DJ LINE panel's)
 local function worstRows(alternates: boolean?): { MixLineView.Row }
-	local strip: MixLineView.Strip = {
-		canSkip = true,
-		voteText = nil,
-		voteEndsAt = nil,
-		result = nil,
-		resultEndsAt = nil,
-		played = nil,
-	}
 	local mine: MixLineView.Mine = {
-		state = LineState.Waiting,
-		place = string.format(Words.YourPlace, "99TH"),
-		action = MixLineNames.Action.Leave,
+		state = nil,
+		place = nil,
+		action = MixLineNames.Action.Join,
 		calledEndsAt = nil,
 		canVote = false,
-		invite = NAME,
-		inviteEndsAt = LATER,
-		notice = longestWord(),
+		invite = nil,
+		inviteEndsAt = nil,
+		notice = nil,
 		setWord = Words.GreatSet,
 		setWordEndsAt = LATER,
 		setOutcome = MixLineNames.Outcome.Completed,
@@ -120,23 +99,13 @@ local function worstRows(alternates: boolean?): { MixLineView.Row }
 		setJobs = 9999,
 		barEndsAt = nil,
 	}
-	local rows = MixLineView.model(strip, mine, NOW, true).rows
+	local rows = MixLineView.model(mine, NOW).rows
 	if alternates ~= true then
 		return rows
 	end
-	-- the voter's vote card and the call-up's line, which replace the SKIP DJ card and the waiting line
-	local voteStrip = table.clone(strip)
-	voteStrip.voteText, voteStrip.voteEndsAt = string.format(Words.VoteTally, 99, 99), LATER
-	local voter = table.clone(mine)
-	voter.canVote = true
-	for _, row in MixLineView.model(voteStrip, voter, NOW, true).rows do
-		if row.id == MixLineView.RowId.Vote then
-			table.insert(rows, row)
-		end
-	end
 	local called = table.clone(mine)
 	called.state, called.calledEndsAt = LineState.CalledUp, LATER
-	for _, row in MixLineView.model(strip, called, NOW, true).rows do
+	for _, row in MixLineView.model(called, NOW).rows do
 		if row.id == MixLineView.RowId.Line then
 			table.insert(rows, row)
 		end
@@ -438,42 +407,8 @@ test("top: the status pills keep the Top column; the DJ cards are the Left colum
 	expect(columns[TopStackRules.Slot.Dj] == TopStackRules.Column.Left, "the DJ cards are not on the left")
 end)
 
--- the shortest player name (in wide capitals) whose B2B invite card, with ACCEPT, DECLINE and its clock, wraps on a w x h
--- screen
-local function wrapsAt(w: number, h: number): number
-	local s = scaleOf(h)
-	local room = LeftStackRules.room(w, L, s) / s
-	for n = 1, 20 do
-		local name = string.rep("W", n)
-		local rows = MixLineView.model(
-			{
-				canSkip = false,
-				voteText = nil,
-				voteEndsAt = nil,
-				result = nil,
-				resultEndsAt = nil,
-				played = nil,
-			},
-			MixLineView.mineOf(function(attribute: string): unknown
-				if attribute == MixLineNames.Mine.Invite then
-					return name
-				elseif attribute == MixLineNames.Mine.InviteEndsAt then
-					return LATER
-				end
-				return nil
-			end),
-			NOW,
-			true
-		).rows
-		if boxOf(rows[1], room).lines > 1 then
-			return n
-		end
-	end
-	return math.huge
-end
-
 -- the numbers each matrix size gives, for the report: scale, the room (screen px), the centre column, the lines of each card
--- shown at once (line, invite, set, vote, notice) and their stack's height (screen px)
+-- shown at once (the turn-end card) and their stack's height (screen px)
 for _, size in MATRIX do
 	local s = scaleOf(size[2])
 	local left, right = LeftStackRules.centreColumn(size[1], L, s)
@@ -486,7 +421,7 @@ for _, size in MATRIX do
 	end
 	print(
 		string.format(
-			"INFO %dx%d s %.3f x %.1f room %.1f centre %.1f..%.1f lines %s stack %.1f of %d px invite wraps at %s",
+			"INFO %dx%d s %.3f x %.1f room %.1f centre %.1f..%.1f lines %s stack %.1f of %d px",
 			size[1],
 			size[2],
 			s,
@@ -496,8 +431,7 @@ for _, size in MATRIX do
 			right,
 			table.concat(lines, ","),
 			height * s,
-			size[2],
-			tostring(wrapsAt(size[1], size[2]))
+			size[2]
 		)
 	)
 end
