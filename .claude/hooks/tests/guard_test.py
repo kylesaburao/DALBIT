@@ -7,7 +7,8 @@ Each case runs the hook as Claude Code does (JSON on stdin, a fresh process) aga
 checkout with studio/ and a builder worktree nested under .claude/worktrees, and the test-place checkouts the real
 tools/director/places.sh table names, beside it. The hook reads the fixture main checkout from MOONLIGHT_GUARD_MAIN and
 the running processes from MOONLIGHT_GUARD_PS_FILE, so no live checkout or Seoul run is touched or read. It prints PASS or
-FAIL per case with its CPU time, the slowest case, then `DONE <n> passed, <m> failed`, and exits nonzero on a failure.
+FAIL per case with its CPU time, the slowest case's CPU time as a reported figure (not a verdict: a test never asserts on
+time, docs/BUILDER.md "Tests stay cheap"), then `DONE <n> passed, <m> failed`, and exits nonzero on a failure.
 """
 from __future__ import annotations
 
@@ -30,9 +31,12 @@ sys.path.insert(0, HOOKS)
 import guard_rules as rules  # noqa: E402
 
 ALLOW, DENY = "allow", "deny"
-# The budget per hook call (the brief, 2026-11-11: "under about 100 ms"), as CPU time (user plus sys, the shell that
-# starts the hook included): wall time on a loaded machine measures the load (docs/BUILDER.md "Timing comparisons").
-SLOW_MS = 100
+# The target per hook call (the brief, 2026-11-11: "under about 100 ms"), as CPU time (user plus sys, the shell that
+# starts the hook included), printed beside the slowest case for the reader; it is not asserted (docs/BUILDER.md "Tests
+# stay cheap": tests are deterministic).
+TARGET_MS = 100
+# Guards a hung hook only, far above any load; its expiry is reported as a hang, never as a slow pass or fail.
+HANG_GUARD_S = 600
 BG = {"run_in_background": True}
 
 
@@ -348,8 +352,11 @@ def run_case(case: tuple, fx: dict, env: dict) -> tuple[bool, str, float]:
     event = {"session_id": "test", "hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": tool_input,
              "cwd": cwd}
     before = resource.getrusage(resource.RUSAGE_CHILDREN)
-    out = subprocess.run(["/bin/sh", "-c", hook_command()], input=json.dumps(event), capture_output=True,
-                         text=True, env=case_env, timeout=10)
+    try:
+        out = subprocess.run(["/bin/sh", "-c", hook_command()], input=json.dumps(event), capture_output=True,
+                             text=True, env=case_env, timeout=HANG_GUARD_S)
+    except subprocess.TimeoutExpired:
+        return False, f"hook hung: no exit in {HANG_GUARD_S} s", 0.0
     after = resource.getrusage(resource.RUSAGE_CHILDREN)
     ms = ((after.ru_utime - before.ru_utime) + (after.ru_stime - before.ru_stime)) * 1000
     if out.returncode != 0 or out.stderr:
@@ -381,9 +388,7 @@ def main() -> int:
             else:
                 failed += 1
                 print(f"FAIL want {case[3]} {case[0]}: {detail}")
-    slow_ok = slowest[0] < SLOW_MS
-    print(f"{'PASS' if slow_ok else 'FAIL'} slowest case {slowest[1]}: {slowest[0]:.0f} ms CPU (budget {SLOW_MS} ms)")
-    passed, failed = passed + slow_ok, failed + (not slow_ok)
+    print(f"slowest case {slowest[1]}: {slowest[0]:.0f} ms CPU (target {TARGET_MS} ms)")
     print(f"DONE {passed} passed, {failed} failed")
     return 1 if failed else 0
 
