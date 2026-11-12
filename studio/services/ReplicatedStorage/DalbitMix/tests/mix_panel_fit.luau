@@ -40,8 +40,9 @@ test("clear: one edge disc at scale 1 by default, else the rail given, each with
 	expect(MixPanelFit.clear(D, nil) == D.ScreenMargin + D.ButtonSize + D.ButtonGap, "the default disc column")
 	expect(MixPanelFit.clear(D, 200) == 200 + D.ButtonGap, "a given rail")
 	expect(
-		MixPanelFit.fullMinWidth(D, nil) == MixPanelConfig.Full.Width + 2 * D.ScreenMargin + D.ButtonSize + D.ButtonGap,
-		"the full panel's narrowest screen: the panel, both margins, the disc and its gap"
+		MixPanelFit.fullMinWidth(D, nil)
+			== MixPanelConfig.Full.Width + MixPanelConfig.Full.Left + D.ScreenMargin + D.ButtonSize + D.ButtonGap,
+		"the full panel's narrowest screen: the panel, its left (the Main board's), the disc's margin, the disc, its gap"
 	)
 	expect(MixPanelFit.fullMinWidth(D, railOf(2)) > MixPanelFit.fullMinWidth(D, nil), "a wider rail needs more width")
 end)
@@ -76,6 +77,30 @@ test("bottom: ScreenMargin, or the bottom safe inset where it is more", function
 	expect(MixPanelFit.bottom(D, nil) == D.ScreenMargin, "no insets")
 	expect(MixPanelFit.bottom(D, NOTCH) == math.max(D.ScreenMargin, NOTCH.bottom), "the notch phone's home bar")
 end)
+
+-- R2-DJ-2: the phone boards' panel starts under the topbar's band at MixPanelConfig.Tabs.Top whatever inset the device
+-- reports (a Play run drew it at y 34, in the band); 315 tall at 667 x 375 and the Tablet board's 325 where that fits
+test(
+	"height: the PhoneCompact board's 315 under the topbar at 667 x 375; the Tablet board's 325 where it fits",
+	function()
+		local tabs = MixPanelConfig.Tabs
+		local h, top = MixPanelFit.tabsHeight(375, D, nil)
+		expect(
+			h == tabs.MinHeight and top == tabs.Top,
+			`667 x 375: {h} tall from y {top}, not 315 from the boards' top`
+		)
+		expect(375 - top - h == D.ScreenMargin, "667 x 375: not ScreenMargin over the bottom")
+		h, top = MixPanelFit.tabsHeight(390, D, NOTCH)
+		expect(
+			h == tabs.Height and 390 - NOTCH.bottom - h == top,
+			`the notch phone: {h} tall, not 325 from the boards' top`
+		)
+		h = MixPanelFit.tabsHeight(768, D, nil)
+		expect(h == tabs.Height, "a tablet keeps the Tablet board's 325")
+		h = MixPanelFit.tabsHeight(300, D, nil)
+		expect(h == tabs.MinHeight, "never under the shortest the tab content fits")
+	end
+)
 
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then

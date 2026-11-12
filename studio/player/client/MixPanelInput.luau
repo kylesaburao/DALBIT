@@ -333,6 +333,7 @@ local function newInput(deps: Deps): Input
 			return
 		end
 		if target.kind == TargetKind.Pad then
+			view.holdPad(name, true, false)
 			beginPad(target, clear)
 		elseif target.kind == TargetKind.Deck then
 			beginDeckButton(target)
@@ -347,6 +348,8 @@ local function newInput(deps: Deps): Input
 		local target = Rules.target(name)
 		if target ~= nil and target.kind == TargetKind.Deck then
 			endDeckButton(target)
+		elseif target ~= nil and target.kind == TargetKind.Pad then
+			view.holdPad(name, false, false)
 		end
 	end
 
@@ -444,6 +447,7 @@ local function newInput(deps: Deps): Input
 					cleared = false,
 					touch = true,
 				}
+				view.holdPad(name, true, true) -- a touch: the pad acts on release, or clears on a long press
 				drag.padTimer = task.delay(MixConfig.HotCue.ClearHoldSeconds, function()
 					drag.cleared = true
 					beginPad(target, true)

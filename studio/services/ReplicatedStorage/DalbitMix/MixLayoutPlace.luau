@@ -13,8 +13,7 @@
 --                                                   gamepad with input.padHints), the chat
 --                                                   window top left under the topbar down to RowGap over whichever is
 --                                                   lowest above
--- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutPlace. Tested through tests/mix_panel_layout.luau and
--- tests/mix_panel_split.luau.
+-- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutPlace. Tested through tests/mix_panel_layout.luau.
 local MixConfig = require("./MixConfig")
 local MixLayoutCtx = require("./MixLayoutCtx")
 local MixPanelConfig = require("./MixPanelConfig")
@@ -63,6 +62,8 @@ local function place(ctx: Ctx, scale: number, ox: number, oy: number): { [string
 			text = entry.text,
 			textSize = if entry.textSize ~= nil then entry.textSize * scale else nil,
 			cells = entry.cells,
+			tone = entry.tone,
+			align = entry.align,
 		}
 	end
 	return out
