@@ -49,3 +49,4 @@
 {"id":"g2:95","writer":"g2","seq":95,"t":"2026-11-12T00:47:28.306Z","task":"brief61:g2-bcmoon","kind":"step","stage":"BC-MOON-7, 8 landed","n":15,"total":25}
 {"id":"g2:96","writer":"g2","seq":96,"t":"2026-11-12T00:50:08.890Z","task":"brief61:g2-djline","kind":"start","owner":"g2","title":"item 159 logic","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":29242}
 {"id":"g2:97","writer":"g2","seq":97,"t":"2026-11-12T00:50:22.948Z","task":"brief61:g2-item155","kind":"step","stage":"implementer: item 158 rail cover, phone panel, hotbar in test","n":4,"total":6}
+{"id":"g2:98","writer":"g2","seq":98,"t":"2026-11-12T00:51:20.760Z","task":"brief61:g2-bcmoon","kind":"step","stage":"BC-MOON-21, 17 landed","n":17,"total":25}
