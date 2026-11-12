@@ -51,6 +51,8 @@ pub enum RoofError {
     Geom(geom::GeomError),
     /// A plan polygon operation failed.
     Poly(poly::PolyError),
+    /// A rib's frames failed where the Python would raise: what.
+    Rib(&'static str),
     /// A lattice crossing's rib has no run.
     NoRun {
         /// The lobe.
@@ -82,6 +84,7 @@ impl fmt::Display for RoofError {
             Self::Fact(reason) => write!(f, "seoul_roof: {reason}"),
             Self::Geom(e) => write!(f, "geom: {e}"),
             Self::Poly(e) => write!(f, "poly: {e}"),
+            Self::Rib(what) => write!(f, "rib frames: {what}"),
             Self::NoRun { lobe, family, index } => {
                 write!(f, "lobe {lobe}: no run for family {family} rib {index}")
             }
