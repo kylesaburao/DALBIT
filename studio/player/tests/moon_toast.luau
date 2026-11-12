@@ -113,8 +113,8 @@ test("a grant's and a debit's MOON is a MOON amount; its words read as the serve
 	end
 	eq(
 		table.concat(kinds, ","),
-		"+,Icon,IconGap," .. AMOUNT .. ",Space," .. F.ToastWords.Meal,
-		"sign, coin, figure, word"
+		"Icon,IconGap,+" .. AMOUNT .. ",Space," .. F.ToastWords.Meal,
+		"coin, signed figure, word"
 	)
 	local debit = string.format(F.DebitToast, AMOUNT, F.ToastWords.Spill)
 	eq(AmountRules.plain(MoonToastRules.amountWords(debit, formats)), debit, "the debit's words")

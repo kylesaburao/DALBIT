@@ -1,7 +1,8 @@
 --!strict
 -- Offline tests for a MOON amount's words and layout (brief 61 item 171): the pure module
 -- studio/player/client/AmountRules.luau on the repo's Kit (Kit.Display's font metrics and text sizes). Each
--- amount reads as its screen words it until the coin's id is set, and as sign, coin, gap and figure once it is; the
+-- amount reads as its screen words it until the coin's id is set, and as coin, gap and signed figure once it is (the
+-- boards' [coin] +20); the
 -- layout claims the run's width at every text tier (HudText's sizes). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/amount.luau kit studio/npc/tests/kit.luau
 -- (Kit's source and the stubs' host are its arguments, loaded by kit_arg.luau beside this file). It prints one line
@@ -68,7 +69,7 @@ test("word form: an amount reads exactly as its words", function()
 	truthy(AmountRules.has(price) and not AmountRules.has("NO AMOUNT"), "has")
 end)
 
-test("coin form: sign, coin, gap, figure, words round it", function()
+test("coin form: coin, gap, signed figure (the boards' order), words round it", function()
 	local text = "CONFIRM " .. AmountRules.amount("20", "+20 MOON", "+") .. "  MEAL"
 	local p = AmountRules.pieces(text)
 	local kinds, texts = {}, {}
@@ -76,8 +77,8 @@ test("coin form: sign, coin, gap, figure, words round it", function()
 		table.insert(kinds, piece.kind)
 		table.insert(texts, if piece.text ~= nil then piece.text else tostring(piece.count))
 	end
-	eq(table.concat(kinds, ","), "Word,Space,Word,Icon,IconGap,Word,Space,Word", "the pieces")
-	eq(table.concat(texts, ","), "CONFIRM,1,+,nil,nil,20,2,MEAL", "their words and spaces")
+	eq(table.concat(kinds, ","), "Word,Space,Icon,IconGap,Word,Space,Word", "the pieces")
+	eq(table.concat(texts, ","), "CONFIRM,1,nil,nil,+20,2,MEAL", "their words and spaces")
 	local bare = AmountRules.pieces(AmountRules.amount(FIGURE, FIGURE))
 	eq(#bare, 3, "a bare figure: coin, gap, figure")
 	eq(bare[1].kind, KIND.Icon, "the coin first")

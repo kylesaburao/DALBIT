@@ -68,7 +68,7 @@ test("the sign: minus below 0 always, plus only when asked, none otherwise", fun
 	eq(HudAmountRules.sign(0, false), nil, "zero unsigned")
 end)
 
-test("MOON: the coin's form carries sign, coin and figure; the word form reads PriceFormat", function()
+test("MOON: the coin's form carries the coin, then the signed figure; the word form reads PriceFormat", function()
 	local words = HudAmountRules.words(spec(Currency.Moon, 1240), W)
 	eq(AmountRules.has(words), true, "a MOON amount is marked for the coin")
 	local figure = grouped("1", "240")
@@ -79,8 +79,8 @@ test("MOON: the coin's form carries sign, coin and figure; the word form reads P
 	local gain = HudAmountRules.words(spec(Currency.Moon, 20, true), W)
 	eq(AmountRules.plain(gain), AmountRules.Sign.Plus .. string.format(W.PriceFormat, "20"), "a signed gain's words")
 	local g = AmountRules.pieces(gain)
-	eq(g[1].text, AmountRules.Sign.Plus, "the sign before the coin")
-	eq(g[2].kind, KIND.Icon, "then the coin")
+	eq(g[1].kind, KIND.Icon, "the coin first (the boards' coin, then +20)")
+	eq(g[#g].text, AmountRules.Sign.Plus .. "20", "then the signed figure")
 end)
 
 test("Robux: R$ and the figure in RobuxFormat, never the coin", function()
