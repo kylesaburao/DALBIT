@@ -1,5 +1,7 @@
-//! `roof.deck_cover.l<k>` (`seoul_roof_deck_cover.py`): the lobe's cover outline ([`crate::deck::outline`]) and its
-//! bays ([`crate::deck::bays`]).
+//! `roof.deck_cover.l<k>` (`seoul_roof_deck_cover.py`): the lobe's cover outline and its bays ([`crate::deck::bays`]).
+//! The outline's faces ([`faces`]) are the chords round the crown hub (circumscribing the `hub` keep-out's circle in
+//! chords of at most `HUB_STEP_DEG`), then the lobe's boundary faces, its tower edges `TOWER_DEPTH` in; the faces and
+//! the outline they bound are [`crate::tower_offset`]'s (design row C1).
 //!
 //! Decision 3 (design row C8): the slot is a keep-out for the deck. The tower chords are the seat's edge chain, the
 //! slot's outer boundary (decision 2), so a cover face `TOWER_DEPTH` inside them clears the slot by construction;
@@ -11,15 +13,16 @@ use keepout::KeepOut;
 use poly::locate::polys_meet;
 use seoul_core::consts::RoofDims;
 use seoul_core::facts::tower_key::TowerKey;
+use seoul_roofshell::plane::unit2;
+use seoul_roofshell::turn::ccw_from;
 use seoul_roofshell::{ShellData, ShellEval};
 use serde::{Deserialize, Serialize};
 
 use crate::deck::bays::{Bay, bays};
-use crate::deck::consts::{DeckRules, kit_sources};
-pub use crate::deck::outline::{CoverPoint, Face2, Hub, clip, faces, meet, outline};
+use crate::deck::consts::{DeckRules, HUB_STEP_DEG, kit_sources};
 use crate::element::ElementOut;
 use crate::error::RoofError;
-use crate::lattice::lines::LobeLines;
+use crate::lattice::lines::{Bound, LobeLines};
 use crate::lattice::lines_id;
 use crate::names::ids;
 use crate::names::keepout::{HUB, SLOT, class};
@@ -30,6 +33,72 @@ use crate::primaries::{shell_id, tower_kind_id};
 use crate::ribs::reads::read;
 use crate::spines::crown::CrownFacts;
 use crate::spines::crown_id;
+use crate::tower_offset::{bound_face, chord_face, faces_after};
+pub use crate::tower_offset::{CoverPoint, Face2, clip, meet, outline};
+
+/// The hub's plan circle (the `hub` keep-out's cylinder): its centre and radius.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Hub {
+    /// The centre (the root).
+    pub c: Vec2,
+    /// The radius (`HUB_CLEAR`).
+    pub r: f64,
+}
+
+/// The line of face `f` (direction `d`) meets the circle `(c, r)`: its two points in `d`'s order (`_circle_hits`).
+fn circle_hits(f: &Face2, d: Vec2, c: Vec2, r: f64) -> Option<(Vec2, Vec2)> {
+    let rel = f.q - c;
+    let b = rel.dot(d);
+    let disc = b * b - (rel.dot(rel) - r * r);
+    if disc <= 0.0 {
+        return None;
+    }
+    let k = disc.sqrt();
+    Some((f.q + d * (-b - k), f.q + d * (-b + k)))
+}
+
+/// The faces round the hub from the incoming spine face (`last`) round to the outgoing one (`first`): chords
+/// circumscribing its circle, clockwise about its centre; none when a face misses the circle (`_hub`).
+fn hub_faces(hub: Hub, last: (&Face2, Vec2), first: (&Face2, Vec2)) -> Result<Vec<Face2>, RoofError> {
+    let step = HUB_STEP_DEG.to_radians();
+    let rc = hub.r / (step / 2.0).cos();
+    let (Some(a), Some(b)) = (
+        circle_hits(last.0, last.1, hub.c, rc),
+        circle_hits(first.0, first.1, hub.c, rc),
+    ) else {
+        return Ok(Vec::new());
+    };
+    let (pa, pb) = (a.0, b.1);
+    let angle = |p: Vec2| (p.y - hub.c.y).atan2(p.x - hub.c.x);
+    let ta = angle(pa);
+    let span = ccw_from(angle(pb), ta);
+    let chords = (span / step).ceil().max(1.0);
+    let mut pts = vec![pa];
+    let mut i = 1.0;
+    while i < chords {
+        let t = ta - span * i / chords;
+        pts.push(hub.c + Vec2::new(t.cos(), t.sin()) * rc);
+        i += 1.0;
+    }
+    pts.push(pb);
+    pts.windows(2).map(|w| chord_face(w[0], w[1])).collect()
+}
+
+/// Lobe `bounds`' cover faces in order round it (module doc; `_faces`): the hub's chords, from the last bound's face
+/// round to the first's, then [`faces_after`] them.
+pub fn faces(bounds: &[Bound], hub: Hub, rules: &DeckRules) -> Result<Vec<Face2>, RoofError> {
+    let (Some(bl), Some(b0)) = (bounds.last(), bounds.first()) else {
+        return Err(RoofError::Fact("deck cover: a lobe with no boundary"));
+    };
+    let depth = rules.tower_depth();
+    let (fl, f0) = (bound_face(bl, depth)?, bound_face(b0, depth)?);
+    let (dl, d0) = (
+        unit2(bl.b - bl.a, "deck cover bound")?,
+        unit2(b0.b - b0.a, "deck cover bound")?,
+    );
+    let prefix = hub_faces(hub, (&fl, dl), (&f0, d0))?;
+    faces_after(prefix, bounds, depth, rules.joint_tol)
+}
 
 /// A lobe's cover (node `roof.deck_cover.l<k>`'s facts): its outline, counter-clockwise, and its runs' bays in order.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

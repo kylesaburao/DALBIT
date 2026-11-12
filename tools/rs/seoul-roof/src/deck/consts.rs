@@ -1,6 +1,7 @@
 //! The deck's values (`seoul_roof_deck_base.py`): its Python constants under their names, the Kit.Detail values it reads
 //! ([`kit_sources`], [`DeckRules`]) and the values derived from them as the Python derives them, and a board's sizes
-//! ([`Sizes`]). The shared lift floor `LIFT_THIN_MIN` is `crate::rise`'s (the skin reads it too).
+//! ([`Sizes`]). The shared lift floor `LIFT_THIN_MIN` is `crate::rise`'s (the skin reads it too), and `MITER_MIN_DEG`
+//! and `MEMBER_DEPTH` are `crate::tower_offset`'s (the skin's domain reads them too).
 
 use graph::{BuildError, BuildInputs, SourceId};
 use seoul_core::consts::kit_refs::{COPLANAR_SET_PATH, JOINT_ASPECT_PATH, JOINT_TOL_PATH, SEAM_W_PATH};
@@ -10,6 +11,7 @@ use seoul_core::tolerance::COPLANAR_TOL_PATH;
 use serde::{Deserialize, Serialize};
 
 use crate::error::RoofError;
+pub use crate::tower_offset::{MEMBER_DEPTH, MITER_MIN_DEG};
 
 /// The module's Python file.
 pub const DECK_BASE_PY: &str = "studio/context/seoul_roof_deck_base.py";
@@ -30,8 +32,6 @@ pub const FIT_GRID: usize = 8;
 pub const SPLIT_ROUNDS: usize = 8;
 /// The crown hub's circle in chords of at most this bearing, circumscribed (`HUB_STEP_DEG`, `:52`).
 pub const HUB_STEP_DEG: f64 = 15.0;
-/// Faces closer to parallel than this join by a step, not a mitre (`MITER_MIN_DEG`, `:53`).
-pub const MITER_MIN_DEG: f64 = 1.0;
 /// An open end of a board's window (`BIG`, `:56`).
 pub const BIG: f64 = 1.0e6;
 /// A board at least this share of a joint member's aspect long for its width shares its end lines (`CHAIN_SHARE`,
@@ -45,8 +45,6 @@ pub const SKIN_DIP_SETS: f64 = 3.0;
 pub const FIT_MARGIN_TOLS: f64 = 2.0;
 /// The fit's settle step, as a share of `JOINT_TOL` (`FIT_TOL = JOINT_TOL / 10`, `:76`).
 pub const FIT_TOL_DIV: f64 = 10.0;
-/// A cover face's depth inside its lobe boundary at a member (`MEMBER_DEPTH`, `:81`).
-pub const MEMBER_DEPTH: f64 = 0.0;
 /// A tower edge's cover face depth, in `COPLANAR_SET`s (`TOWER_DEPTH = 4 * COPLANAR_SET`, `:82`).
 pub const TOWER_DEPTH_SETS: f64 = 4.0;
 

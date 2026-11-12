@@ -13,11 +13,11 @@ use serde::{Deserialize, Serialize};
 use crate::error::RoofError;
 use crate::lattice::lines::{Bound, BoundKind};
 
-/// `MITER_MIN_DEG` (`seoul_roof_deck_cover.py:53`): faces closer to parallel than this join by a step, not a mitre.
+/// `MITER_MIN_DEG` (`seoul_roof_deck_base.py:53`): faces closer to parallel than this join by a step, not a mitre.
 pub const MITER_MIN_DEG: f64 = 1.0;
 /// The fewest faces an outline closes with.
 pub const OUTLINE_MIN: usize = 3;
-/// A face's depth inside its lobe boundary at a member (`MEMBER_DEPTH`, `seoul_roof_deck_cover.py:81`).
+/// A face's depth inside its lobe boundary at a member (`MEMBER_DEPTH`, `seoul_roof_deck_base.py:81`).
 pub const MEMBER_DEPTH: f64 = 0.0;
 
 /// A plumb half-plane in plan: `m . (p - q) >= 0` inside, `m` unit (`Face2`).
@@ -80,9 +80,19 @@ pub fn meet(f: &Face2, g: &Face2) -> Option<Vec2> {
     ))
 }
 
-/// `prefix` (faces already round the lobe, the deck's hub chords) followed by lobe `bounds`' inner faces in order round
-/// it: a tower edge's `tower_depth` inside its chord, any other [`MEMBER_DEPTH`]; between two near-parallel faces at
-/// different depths a step face square to them, left out when the step is no deeper than `joint_tol` (`_faces`).
+/// Bound `b`'s inner face: a tower edge's `tower_depth` inside its chord, any other [`MEMBER_DEPTH`].
+pub fn bound_face(b: &Bound, tower_depth: f64) -> Result<Face2, RoofError> {
+    let depth = if b.of.kind == BoundKind::Tower {
+        tower_depth
+    } else {
+        MEMBER_DEPTH
+    };
+    face_on(b.a, b.b, depth)
+}
+
+/// `prefix` (faces already round the lobe, the deck's hub chords) followed by lobe `bounds`' inner faces
+/// ([`bound_face`]) in order round it; between two near-parallel faces at different depths a step face square to them,
+/// left out when the step is no deeper than `joint_tol` (`_faces`).
 pub fn faces_after(
     prefix: Vec<Face2>,
     bounds: &[Bound],
@@ -92,12 +102,7 @@ pub fn faces_after(
     let mut out = prefix;
     out.reserve(bounds.len());
     for b in bounds {
-        let depth = if b.of.kind == BoundKind::Tower {
-            tower_depth
-        } else {
-            MEMBER_DEPTH
-        };
-        let f = face_on(b.a, b.b, depth)?;
+        let f = bound_face(b, tower_depth)?;
         if let Some(prev) = out.last().copied()
             && meet(&prev, &f).is_none()
             && prev.m.dot(f.m) > 0.0
