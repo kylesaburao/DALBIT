@@ -9,7 +9,9 @@
 --   isSpent(turn)              -- every song counted and no handover begun
 --   isBarred(line, id, now)    -- a vote's bar is still running
 --   setLongestTrack(line, seconds or nil), capSeconds(line) -- the turn cap: songs x longest track + extra
--- ModuleScript at ReplicatedStorage.DalbitMix.MixLineData. Tested through tests/mix_line_rules.luau.
+--   longestTrack(keys, lengthOf) -- the longest length lengthOf gives among keys (nil for a key without one), nil with none
+-- ModuleScript at ReplicatedStorage.DalbitMix.MixLineData. Tested through tests/mix_line_rules.luau and, for the turn cap and
+-- longestTrack, ServerScriptService/DalbitMix/tests/mix_line_cap.luau.
 local MixConfig = require("./MixConfig")
 local MixLineNames = require("./MixLineNames")
 
@@ -88,6 +90,17 @@ end
 
 function MixLineData.setLongestTrack(line: Line, seconds: number?)
 	line.longestTrackSeconds = seconds
+end
+
+function MixLineData.longestTrack(keys: { string }, lengthOf: (key: string) -> number?): number?
+	local longest: number? = nil
+	for _, key in keys do
+		local seconds = lengthOf(key)
+		if seconds ~= nil and (longest == nil or seconds > longest) then
+			longest = seconds
+		end
+	end
+	return longest
 end
 
 function MixLineData.capSeconds(line: Line): number

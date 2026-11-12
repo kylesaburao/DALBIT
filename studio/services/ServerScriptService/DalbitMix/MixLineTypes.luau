@@ -11,7 +11,8 @@
 --               chip; absent, the line unseats and seats again)
 --   Outcomes -- DeckHooks.Outcome's values
 --   Deps     -- what MixLine is built from: decks, hooks, outcomes, the chip's id and word, clocks, names, the stat bump, the Goals
---               and crowd buses, the distance to DJ_SPOT, the publisher and the one-time warning
+--               and crowd buses, the distance to DJ_SPOT, the publisher and the one-time warning, and the longest hall track's
+--               length for the turn cap (nil: MixConfig.Turn.CapFallbackTrackSeconds stands in)
 --   Ctx      -- the line's state: the Line, who this module seated, who is paid, the turn's ratings and JOB counts, who is being
 --               unseated (the stopped callback ignores them), the house hold, the last result and the notices
 -- ModuleScript at ServerScriptService.DalbitMix.MixLineTypes.
@@ -57,6 +58,7 @@ export type Deps = {
 	distanceToSpot: (id: number) -> number?,
 	publish: (strip: MixLineView.Strip, mine: { [number]: MixLineView.Mine }) -> (),
 	say: (reason: string, message: string) -> (),
+	longestTrackSeconds: number?, -- the longest hall track's length in seconds, for the turn cap
 }
 export type Ctx = {
 	line: MixLineRules.Line,

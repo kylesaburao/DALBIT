@@ -4,7 +4,7 @@
 -- seams in its Deps (the decks, the shift book, the profile counter, the Goals and crowd buses), and publishes what the hall and
 -- each player see through deps.publish. No Roblox API: every player is a user id and every seam is passed in (Mix.server wires the
 -- real ones), so tests/mix_line.luau drives it with stubs. Requires the rules, the view, MixLineApply and MixLineTypes.
---   MixLine.new(deps) -> MixLine
+--   MixLine.new(deps) -> MixLine   the line's turn cap reads deps.longestTrackSeconds (MixLineRules.setLongestTrack)
 --   The player's acts (each runs the rules, applies the events and publishes; a refusal is a warning, never a throw):
 --     join(id) (needs the DJ role through deps.hooks.may: a locked player sees UNLOCK), leaveLine(id), takeDecks(id),
 --     leaveDecks(id), invite(host, guest), accept(id), decline(id), voteStart(id), vote(id, approve)
@@ -23,7 +23,7 @@
 --   publish adds the turn's played track keys (the tracks that were on air, Strip.played) to the strip
 --   actionOf(id)              the MixLineNames.Action the console prompt does for this player now
 -- Types: MixLine (the table new returns), plus MixLineTypes' Deps, Decks and Hooks.
--- ModuleScript at ServerScriptService.DalbitMix.MixLine. Tested through tests/mix_line.luau.
+-- ModuleScript at ServerScriptService.DalbitMix.MixLine. Tested through tests/mix_line.luau and tests/mix_line_cap.luau.
 local MixConfig = require("../../ReplicatedStorage/DalbitMix/MixConfig")
 local MixLineConfig = require("../../ReplicatedStorage/DalbitMix/MixLineConfig")
 local MixLineNames = require("../../ReplicatedStorage/DalbitMix/MixLineNames")
@@ -163,6 +163,7 @@ end
 function MixLine.new(deps: Deps): MixLine
 	local ctx = newCtx(deps)
 	local line = ctx.line
+	MixLineRules.setLongestTrack(line, deps.longestTrackSeconds)
 
 	-- runs one of the rules' acts: its events are applied, then the view is published
 	local function act(rules: (now: number) -> { Event })

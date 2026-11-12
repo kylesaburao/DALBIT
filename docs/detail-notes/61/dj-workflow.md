@@ -165,7 +165,7 @@ GOOD SET and GREAT SET both bump `greatSets` through `ProfileApi.bump` ("good se
 - **The NPC DJ** stays off the floor while players hold the booth back to back. It returns only when the house takes the music back.
 
 **The turn cap.** While the line isn't empty, a turn lasts at most (songs per turn × the longest hall track's length) + 3 minutes for blends.
-- The longest length comes from the hall analysis once it exists. Until then 5 minutes stands in, which gives 18 minutes for 3 songs and 13 for 2.
+- The longest length is the longest hall playlist track in the hall analysis (`HallTrackData`), read when the server starts. Only when no hall track has an analysis does 5 minutes stand in, which gives 18 minutes for 3 songs and 13 for 2.
 - At the cap the handover starts as if the last song had gone on air: the next DJ is called up and your transport and loop-in lock.
 - Any held loop is released at its next end.
 - This stops a DJ holding the room on an endless LOOP 8 while the line waits. With an empty line there is no cap.

@@ -14,7 +14,8 @@
 -- The decks: takeDecks(line, id, now), untake(line, id, now) (a take the decks refused: back at the head of the line with the
 --   misses they had, called again with a fresh call window),
 --   onAir(line, now), offAir(line), fill(line, now), leaveDecks(line, id, now),
---   remove(line, now, bar) (staff), setLongestTrack(line, seconds or nil), capSeconds(line). See MixLineTurn.
+--   remove(line, now, bar) (staff), setLongestTrack(line, seconds or nil), capSeconds(line),
+--   longestTrack(keys, lengthOf) (the longest of the keys' lengths, nil with none). See MixLineTurn.
 -- Back to back: invite(line, host, guest, now, may), accept(line, guest, now), decline(line, guest). `may` is whether the guest may
 --   DJ (WorkAccess.may); GuestJoined carries it, and only a guest who may is paid JOBs.
 -- The vote: canStartVote(line, now), voteStart(line, id, now), voteCast(line, id, approve, now), tally(line), tallyText(line) (YES 2 OF 3
@@ -44,6 +45,7 @@ local MixLineRules = {
 	new = MixLineData.new,
 	setLongestTrack = MixLineData.setLongestTrack,
 	capSeconds = MixLineData.capSeconds,
+	longestTrack = MixLineData.longestTrack,
 	isBarred = MixLineData.isBarred,
 	setInHall = MixLinePresence.setInHall,
 	placeOf = MixLineQueue.placeOf,

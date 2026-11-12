@@ -8,6 +8,8 @@
 -- MixDecks claims the hall itself (its Env's claimHall) and takes its requests on MixNames.Remote.Request; the line's verbs
 -- (MixNames.Verb's JoinLine, LeaveLine, TakeDecks, Leave, Invite, Accept, Decline, VoteStart, VoteYes, VoteNo) arrive on that same
 -- RemoteEvent, which MixDecks ignores them on, and run here one per MixLineArgs' gap per player.
+-- The line's turn cap reads the longest length among the hall zone's Kit.Sound.Playlists tracks, through the decks' track reader
+-- (HallTrackData); with none analysed it warns once and MixConfig.Turn.CapFallbackTrackSeconds stands in.
 -- Needs of other systems, each warned once and degraded: DalbitSound's Playlists with hand and release (without them MixDecks
 -- cannot take the hall), DalbitSound's RoomAt (without it every player in the server counts as in the hall).
 -- Publishes: ReplicatedStorage.HallMixLine (MixLineNames.Strip's attributes), the Player attributes MixLineNames.Mine names, and under ServerStorage.DalbitMix the BindableEvents MixLineNames.Bus names: SetRated (player,
@@ -30,6 +32,7 @@ local WorkPaths = require(ServerScriptService.DalbitWork.WorkPaths)
 local MixConfig = require(ReplicatedStorage.DalbitMix.MixConfig)
 local MixLineConfig = require(ReplicatedStorage.DalbitMix.MixLineConfig)
 local MixLineNames = require(ReplicatedStorage.DalbitMix.MixLineNames)
+local MixLineRules = require(ReplicatedStorage.DalbitMix.MixLineRules)
 local MixLineSpot = require(ReplicatedStorage.DalbitMix.MixLineSpot)
 local MixNames = require(ReplicatedStorage.DalbitMix.MixNames)
 local MixDecks = require("./MixDecks")
@@ -166,9 +169,12 @@ local function idsOf(players: { Player }): { number }
 	return ids
 end
 
+-- the hall zone's playlist tracks
+local hallKeys: { string }? = (Kit :: WorkConfig.KitView).Sound.Playlists[zone]
+
 -- the next shuffle track of the hall's zone, for the house's fill
 local function nextTrack(): string?
-	local keys = (Kit :: WorkConfig.KitView).Sound.Playlists[zone]
+	local keys = hallKeys
 	if keys == nil or #keys == 0 then
 		say(
 			"tracks",
@@ -179,11 +185,31 @@ local function nextTrack(): string?
 	return keys[math.random(#keys)]
 end
 
+local env = MixDecksEnv.runtime({
+	playlists = MixLineProbe.playlists(ServerScriptService, zone, say),
+	nextTrack = nextTrack,
+})
+
+-- the turn cap's longest track: the longest length among the hall zone's playlist tracks the decks can load
+local function longestHallTrack(): number?
+	local longest = MixLineRules.longestTrack(hallKeys or {}, function(key)
+		local info = env.track(key)
+		return if info ~= nil then info.duration else nil
+	end)
+	if longest == nil then
+		say(
+			"longest",
+			MODULE
+				.. "no Kit.Sound.Playlists."
+				.. zone
+				.. " track has a hall analysis, so the turn cap uses MixConfig.Turn.CapFallbackTrackSeconds"
+		)
+	end
+	return longest
+end
+
 local realDecks = MixDecks.new({
-	env = MixDecksEnv.runtime({
-		playlists = MixLineProbe.playlists(ServerScriptService, zone, say),
-		nextTrack = nextTrack,
-	}),
+	env = env,
 	onRated = function(deckId, rating, owners)
 		if line ~= nil then
 			line.onRated(deckId, rating, idsOf(owners))
@@ -237,6 +263,7 @@ line = MixLine.new({
 	distanceToSpot = distanceToSpot,
 	publish = publish,
 	say = say,
+	longestTrackSeconds = longestHallTrack(),
 })
 local mixLine = line :: MixLine.MixLine
 
