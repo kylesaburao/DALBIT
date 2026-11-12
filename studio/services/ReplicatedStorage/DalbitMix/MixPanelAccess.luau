@@ -76,7 +76,7 @@ function MixPanelAccess.deckWord(id: string, holder: string?): string
 	return string.format(Words.DeckOf, word, holder)
 end
 
-function MixPanelAccess.title(mode: ModeName, holder: string?): string?
+function MixPanelAccess.title(mode: string, holder: string?): string?
 	if mode ~= Mode.ReadOnly or holder == nil or holder == "" then
 		return nil
 	end
