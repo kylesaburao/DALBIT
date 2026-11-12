@@ -64,10 +64,10 @@ every tier at one letter-spacing, 0.04 em, and never use spacing as a cue. Every
 | Tier | Size token | px | Strength | Used for | Rank (item 177.4) |
 |---|---|---|---|---|---|
 | FIGURE | `TitleTextSize` | 56 | Primary | the one large number of a view (balance, lift floor) | — |
-| TITLE | `MessageTextSize` | 18 | Primary | a pane's subject: the item name, a confirm's question | 1 name |
+| TITLE | `MessageTextSize` | 18 | Primary | a pane's subject (the item name, a confirm's question); a list section's title | 1 name |
 | VALUE | `ChipTextSize` | 14 | Primary | the key value: the price Amount, BPM, a time, a list row's name | 2 price |
 | ACTION | `LabelTextSize` | 12 | the role's | a Button's words | 3 actions |
-| HEADING | `LabelTextSize` | 12 | Primary | section titles, a Notice's words, a SlotPill's words | — |
+| HEADING | `LabelTextSize` | 12 | Primary | a Notice's words, a SlotPill's words, a Toggle's or Slider's label | — |
 | META | `LabelTextSize` | 12 | Secondary | tags, counts, status words, field names, hints | 4 meta |
 | CONTROL | `ControlTextSize` | 24 | Primary | photo mode's overlay only | — |
 
@@ -410,6 +410,29 @@ A row is `ButtonHeight` tall and as wide as the list. The name is VALUE, left; o
 content edge. States: rest, hover (8 %), pressed (14 %), selected (14 % with the lit Led ring inside its edge and all
 words 100 %, so it reads apart from hover and pressed), focus (Led ring outside) and unavailable (20 %). Rows are `RowGap` apart, in a scroller padded `RowGap` so a focus ring is never clipped. GIFT TO:
 tap a row (selected), then the stack's CANCEL | SEND.
+
+ListRow has two more variants, for lists that are not a pick-one choice:
+
+- **Action** (a wide list whose rows each have their own action: GOALS). The row is not pressable as a whole. It is
+  `ButtonHeight` tall, with rows `RowGap` apart. The VALUE name is on the left. On the right are fixed columns
+  `SectionGap` apart, each as wide as its widest value in the list: META progress (2 / 6), a signed META Amount
+  (+ coin 20), then the `RowActionWidth` action column. The action column is always reserved. It holds a SECONDARY
+  Row Button (SWAP), a META status word right-aligned (DONE), or nothing.
+- **Value** (read-only: STATS, EVENTS). Nothing in it is pressable, so it is not 44 tall. It is one VALUE line box
+  (20) tall, with rows `RowGap` apart (a 28 pitch). The META label is on the left and the VALUE number is
+  right-aligned on the column edge.
+
+```luau
+export type ActionRowSpec = { name: string, progress: string?, reward: AmountSpec?, action: ButtonSpec?, status: string? }
+export type ValueRowSpec = { label: string, value: string }
+HudList.actions(parent: Instance, rows: { ActionRowSpec }) -> List
+HudList.values(parent: Instance, rows: { ValueRowSpec }) -> List
+```
+
+A section of a list starts with its title. The title is TITLE 18 at Primary, so it outranks its rows' VALUE 14 names.
+Any META word or Amount for the section sits on the title's right, on the content edge. Above the first row the gap
+is `RowGap` 8 for Action and Pick rows, since a 44 row centres its words, and `SectionGap` 16 for Value rows.
+Sections sit `BlockGap` 32 apart.
 
 ## 5. Containers
 
