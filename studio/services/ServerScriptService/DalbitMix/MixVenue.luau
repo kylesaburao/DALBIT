@@ -15,8 +15,9 @@
 --       - the claim: shared.claim, the line chip's deck's one claim (DeckHooks.claimHall, counted over the venues), held while
 --         any venue's decks are taken, so a DJ seated on the chip from any venue gets no DECKS panel of the chip's own zone;
 --       - a CLEAN's HYPE: the entry's hype (MixVenues: the hall's DeckHooks.hype; HANMADANG has none, by design);
---       - the chip's own room (a venue whose zone is the chip's deck zone, the hall): the crowd bus; any other venue fires
---         none;
+--       - the crowd bus: every venue's crowd fires it with the rating word and the venue's zone (MixVenues.crowd);
+--       - the pause: entry.closed (the server's feed, Mix.server's; nil: open always) read by poll, which pauses or resumes the
+--         line (MixLine.setClosed) only when its answer changes (MixVenues.closedPoll);
 --       - the stand: MixLineSpot.stand over the booth, a guest booth.side aside (else MixConfig.B2b.GuestOffsetStuds); a seat
 --         that ends (MixLine's carryOff) carries the player to booth.exit when the booth has one;
 --       - the players' own attributes: written only while shared.owns(venue, id) (MixLinePublish's owns), cleared by release,
@@ -25,7 +26,7 @@
 --         turn takes the decks, its ShowDeck (a MixNames.Deck id, nil for none) and ShowAt (server time) set on the decks'
 --         state Configuration (entry.names.state) when they change.
 --   Venue: id, line (the guarded MixLine), release(id) (the line's player attributes cleared: MixLinePublish's release),
---       forget(player) (the decks forget a player who left), destroy()
+--       forget(player) (the decks forget a player who left), poll() (the closed feed read, once per Mix.server tick), destroy()
 -- Types: Venue, Shared. ModuleScript at ServerScriptService.DalbitMix.MixVenue. Runtime only: its parts are tested on their own
 -- (tests/mix_line.luau, mix_decks.luau, mix_presence.luau, ReplicatedStorage's mix_venues.luau and mix_line_stand.luau).
 local Players = game:GetService("Players")
@@ -89,6 +90,7 @@ export type Venue = {
 	line: MixLine.MixLine,
 	release: (id: number) -> (),
 	forget: (player: Player) -> (),
+	poll: () -> (),
 	destroy: () -> (),
 }
 
@@ -234,9 +236,6 @@ function MixVenue.build(entry: MixVenues.Entry, shared: Shared, chip: WorkConfig
 			end
 		end
 		else nil
-	-- the chip's own room (its deck's zone): its crowd
-	local ownRoom = zone == chip.deck
-
 	local function distanceToSpot(id: number): number?
 		local player = playerOf(id)
 		local character = if player ~= nil then player.Character else nil
@@ -388,11 +387,9 @@ function MixVenue.build(entry: MixVenues.Entry, shared: Shared, chip: WorkConfig
 				shared.setRated:Fire(player, setWord, zone)
 			end
 		end,
-		crowd = function(rating)
-			if ownRoom then
-				shared.crowd:Fire(rating)
-			end
-		end,
+		crowd = MixVenues.crowd(entry, function(rating, crowdZone)
+			shared.crowd:Fire(rating, crowdZone)
+		end),
 		distanceToSpot = distanceToSpot,
 		place = place,
 		publish = publish,
@@ -431,6 +428,7 @@ function MixVenue.build(entry: MixVenues.Entry, shared: Shared, chip: WorkConfig
 		forget = function(player: Player)
 			realDecks:forget(player)
 		end,
+		poll = MixVenues.closedPoll(entry, mixLine.setClosed),
 		destroy = function()
 			scope:clean()
 		end,

@@ -28,7 +28,10 @@
 --     keep the SKIP DJ voters and the B2B guests); the tick also sets the Player attribute
 --     Kit.DjLine.MusicAreaAttribute, the DJ LINE disc's presence: the venue's id (a MixVenueNames.Id) while in a venue and off its
 --     decks (MixLineDisc.shown), nil otherwise; cleared when the script goes;
---   the tick: each venue's line clocks.
+--   each venue's closed feed (MixVenues.Entry.closed), filled here on the server's copy of the entries: ECLIPSE is closed while
+--     the club event is on (the attribute Kit.ClubLife.Event.event on ServerStorage.<Kit.ClubLife.Event.folder>, which the
+--     staff's event mode sets and ClubLife reads; no folder is no event); the hall and HANMADANG have none (open always);
+--   the tick: each venue's closed feed polled (MixVenue's poll: its line paused or resumed on a change), then its line clocks.
 -- The turn-end card's pay is MixLinePay's: Kit.Profile.Earn with the player's play multiplier (their Pass_ attributes and STAFF,
 -- Kit.Store and Kit.Atmosphere.Staff), as the profile credits it.
 -- Needs of other systems, each warned once and degraded: DalbitSound's Playlists with hand and release (without them MixDecks
@@ -37,7 +40,7 @@
 -- Publishes: each venue's strip (ReplicatedStorage.HallMixLine for the hall: MixLineNames.Strip's attributes), the Player
 -- attributes MixLineNames.Mine names, MixVenueNames.Attr.LineVenue and Kit.DjLine.MusicAreaAttribute, and under ServerStorage.DalbitMix the BindableEvents
 -- MixLineNames.Bus names: SetRated (player, set word, zone: a GOOD or GREAT SET, the Goals bus; the venue's zone) and Crowd (rating
--- word: NPC guests near the booth raise a glass).
+-- word, zone: the venue's zone, fired for every venue; a listener reacts only to its own zone).
 -- Connections: every one is held in `scope`, cleaned when the script is destroyed.
 -- Script (RunContext Legacy) at ServerScriptService.DalbitMix.Mix. Mirror of
 -- studio/services/ServerScriptService/DalbitMix/Mix.server.luau in the project folder.
@@ -126,6 +129,18 @@ local function playerOf(id: number): Player?
 end
 
 local entries = MixVenues.enabled(MixVenues.build(Kit :: MixVenues.KitView))
+-- each venue's closed feed, server only: ECLIPSE's reads the club event's attribute; a missing folder means ClubLife is not
+-- running, so there is no event and the line stays open
+local clubEvent = Kit.ClubLife.Event
+local closedFeeds: { [MixVenueNames.VenueId]: () -> boolean } = {
+	[MixVenueNames.Id.Eclipse] = function(): boolean
+		local clubState = ServerStorage:FindFirstChild(clubEvent.folder)
+		return clubState ~= nil and clubState:GetAttribute(clubEvent.event) == true
+	end,
+}
+for _, entry in entries do
+	entry.closed = closedFeeds[entry.id]
+end
 -- the shared request and rated remotes, by the names an entry gives (the hall's: MixNames.Remote's); the other venues use them
 local requestName, ratedName = MixNames.Remote.Request, MixNames.Remote.Rated
 for _, entry in entries do
@@ -354,7 +369,9 @@ local ticking = task.spawn(function()
 			showArea(player, at)
 		end
 		for _, venueId in order do
-			venues[venueId].line.tick()
+			local venue = venues[venueId]
+			venue.poll()
+			venue.line.tick()
 		end
 		task.wait(MixLineConfig.Tick.Seconds)
 	end

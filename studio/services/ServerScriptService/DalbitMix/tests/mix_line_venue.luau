@@ -4,7 +4,7 @@
 -- NPC DJ and apart, so no seat of it takes over the NPC's name; nil keeps the hall's first DJ retiring it, its seats not apart), the one carry-off rule (any seat end leaves the booth: deps.carryOff gets
 -- exactly the players whose seat went from held to Off, however it ended) and the owns filter (each player's own attributes come
 -- from the one line that owns them, LineVenue naming the line that holds them; the old owner's release clears what it wrote) and a
--- paused line's Closed on the strip and each view. Stub decks, a stub shift book, a stub clock and
+-- paused line's Closed on the strip and each view, set through MixLine.setClosed (an act: settled and published). Stub decks, a stub shift book, a stub clock and
 -- stand-in attribute holders. Each test names the failure it catches. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitMix/tests/mix_line_venue.luau
 -- It prints one line per test and the totals; it exits with an error when a test fails.
@@ -324,6 +324,28 @@ test(
 		MixLineRules.setClosed(line, false, 3, {})
 		show(3)
 		expect(config.attrs[Strip.Closed] == nil and player.attrs[Mine.Closed] == nil, "resuming left Closed written")
+	end
+)
+
+test(
+	"MixLine.setClosed pauses and resumes its line and publishes each (catches a passthrough that skips the rules or the publish)",
+	function()
+		local strips: { any } = {}
+		local rig = newRig({
+			publish = function(strip: any, _mine: any, _panel: any)
+				table.insert(strips, strip)
+			end,
+		})
+		rig.line.setInHall(GUEST, true)
+		rig.line.join(GUEST)
+		local before = #strips
+		rig.line.setClosed(true)
+		expect(#strips == before + 1, "the pause was not published")
+		expect(strips[#strips].closed == true, "the published strip does not carry the pause")
+		expect(rig.line.stateOf(GUEST) ~= nil, "the pause dropped the waiting player (JOIN's order is kept)")
+		rig.line.setClosed(false)
+		expect(#strips == before + 2, "the resume was not published")
+		expect(strips[#strips].closed ~= true, "the resumed strip still carries the pause")
 	end
 )
 

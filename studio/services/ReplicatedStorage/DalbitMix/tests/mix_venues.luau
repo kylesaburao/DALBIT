@@ -7,7 +7,9 @@
 -- side and the exit on the floor at the JOIN point. ECLIPSE's entry is off and comes after HANMADANG, with its zone Kit.ClubLife's
 -- SoundZone and its own names; MixVenues.clubBooth (on a fake plan and B2B, both facings, and on the real Kit) stands the DJ at
 -- B2B's Deck on the plinth facing the pit, a guest on the waiting spot of their deck's side (deck A's on Kit.ClubLife.Gear.Players'
--- A end) and the JOIN point and exit on the lower floor in front of the console. Each test names the
+-- A end) and the JOIN point and exit on the lower floor in front of the console. No entry build makes has a closed feed;
+-- MixVenues.closedPoll treats a nil feed as open and calls setClosed only on a change; MixVenues.crowd fires every venue's
+-- crowd with its own zone. Each test names the
 -- failure it catches. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitMix/tests/mix_venues.luau kit studio/npc/tests/kit.luau
 -- (Kit's source and the stubs' host are its arguments, loaded by kit_arg.luau in studio/player/tests). It prints one line per test
@@ -283,6 +285,90 @@ test("ECLIPSE's booth on the real Kit: Kit.ClubLife.B2B's deck, deck A's guest o
 	assert(exit ~= nil, "a seat end carries the player off the booth")
 	near(exit.at[3], Plan.Z_LOWER, "the exit on the lower floor")
 end)
+
+test("no entry build makes has a closed feed (catches a client's copy carrying a server feed)", function()
+	expect(#entries == 3, "three entries")
+	for _, entry in entries do
+		expect(entry.closed == nil, entry.id .. "'s closed is not nil")
+	end
+end)
+
+test("closedPoll treats a nil feed as open: it never calls setClosed (catches the hall or HANMADANG paused)", function()
+	local calls: { boolean } = {}
+	for _, entry in entries do
+		local poll = MixVenues.closedPoll(entry, function(closed: boolean)
+			table.insert(calls, closed)
+		end)
+		poll()
+		poll()
+	end
+	expect(#calls == 0, "a nil feed called setClosed " .. #calls .. " times")
+end)
+
+test(
+	"closedPoll calls setClosed once per change of the feed, never on no change (catches a call every tick)",
+	function()
+		local eclipse = MixVenues.find(entries, Id.Eclipse)
+		assert(eclipse ~= nil, "no ECLIPSE entry")
+		local feed = false
+		local served = table.clone(eclipse)
+		served.closed = function(): boolean
+			return feed
+		end
+		local calls: { boolean } = {}
+		local poll = MixVenues.closedPoll(served, function(closed: boolean)
+			table.insert(calls, closed)
+		end)
+		poll()
+		expect(#calls == 0, "an open feed at the first poll called setClosed")
+		feed = true
+		poll()
+		expect(#calls == 1 and calls[1] == true, "the feed turning true did not pause the line once")
+		poll()
+		expect(#calls == 1, "a feed still true called setClosed again")
+		feed = false
+		poll()
+		expect(#calls == 2 and calls[2] == false, "the feed turning false did not resume the line once")
+		poll()
+		expect(#calls == 2, "a feed still false called setClosed again")
+	end
+)
+
+test(
+	"closedPoll pauses at the first poll when the feed is already true (catches the line left open at start)",
+	function()
+		local served = table.clone(entries[1])
+		served.closed = function(): boolean
+			return true
+		end
+		local calls: { boolean } = {}
+		local poll = MixVenues.closedPoll(served, function(closed: boolean)
+			table.insert(calls, closed)
+		end)
+		poll()
+		poll()
+		expect(#calls == 1 and calls[1] == true, "a feed true at start did not pause the line exactly once")
+	end
+)
+
+test(
+	"crowd fires every venue's crowd with its own zone (catches the hall-only gate or another venue's zone)",
+	function()
+		for _, entry in entries do
+			local fired: { { rating: string, zone: string } } = {}
+			local crowd = MixVenues.crowd(entry, function(rating: string, zone: string)
+				table.insert(fired, { rating = rating, zone = zone })
+			end)
+			crowd(MixNames.Rating.Clean)
+			expect(#fired == 1, entry.id .. "'s crowd did not fire once")
+			expect(fired[1].rating == MixNames.Rating.Clean, entry.id .. "'s crowd lost the rating")
+			expect(fired[1].zone == entry.zone, entry.id .. "'s crowd fired another zone: " .. fired[1].zone)
+		end
+		local hall = MixVenues.find(entries, Id.Hall)
+		assert(hall ~= nil, "no hall entry")
+		expect(hall.zone == MixConfig.Audio.HallZone, "the hall's crowd zone is MixConfig.Audio.HallZone")
+	end
+)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
