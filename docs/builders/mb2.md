@@ -162,11 +162,35 @@ boards' 16 px right clear (MoonTabFit.clearRoom), MoonFactTab replacing MoonCont
 30). Parked: origin/g2-boardtools (moon-designer2's headless Chrome board renderer and DOM checks: a candidate
 tools/rs crate), origin/gd-redraws-autostash (the boards' stash), origin/g2-spike (the key-lock spike).
 
-In flight:
-- The capture run on 437c09ff6 in TestPlace (brief in the session scratchpad g2notes/capture4-brief.md): the DJ panel's
-  first open and titles, SAVING OFF and the preview, GOALS/STATS/EVENTS at desktop, 844 x 390 and 667 x 375, and g4's
-  seven LINE PAUSED states (client: HallMixLine attribute Closed and the Player's MixLineClosed). board-check judges
-  the captures after. (TestPlace's Kit was unsynced; the director's probe-file remedy fixed it.)
+Also landed: 065b6b7d6 the DECKS paths E5 left unreachable (the DECKS panel, DecksFx, MixSlot, Request.Deck, the DROP
+job, Decks' non-line paths; Decks is now only the line seat's deck; WorkConfig.Decks.Fade.Default stays); capture run 4
+on 437c09ff6 (docs/reviews/61-board-check.md, its verdicts at 63bf3c770); fix round 4: ebea90022 g2-fix4m (button rings
+inside the 44 edge, HudChips.ring; a MOON price on HudButton as the coin Amount; MOON section titles TITLE 18; the header
+without the MOON word on one centre line; 6 ITEMS on the right edge; signed amounts as coin then +n everywhere; STATS and
+EVENTS use the phone column tables only on a phone; SAVING OFF as a HudChips.tag; the phone rail hide for MOON through
+EdgeSlot.cover/standing, the full cover as HudRegions.solve computes, jump off and RUN hidden on phones), 9c6028a15
+g2-fix4l (DJ LINE on the components: TITLE 18, HudActionStack 44 buttons, one height 293 in a 320 PaneWidth plate with the
+edge outside, a board deviation by ruling; the unlock words: UNLOCK coin once, UNLOCK FOR coin?, BALANCE coin TO coin,
+CANCEL | CONFIRM halves), 22a4d86cf g2-fix4d (DJ panel labels whole through measured layout widths; Kit.Display.PlateOpaque
+for overlays and the leave confirm; plain track rows; the list covers controls whole; the leave confirm on TITLE 18 and
+equal halves; the pad grid on the content edge; mixer knob ticks clear). Proofs SAME and SAME on goals189 and fix4d.
+
+Paused for the usage cut (until the 11pm reset); next, in order:
+- Recapture (TestPlace, a new Sonnet playtest, at a 1280+ desktop if the window allows) of every state fix round 4
+  touched: buttons, shop-item, goals, stats, events at desktop/844/667, STORE and ALBUM headings, signed-amount toasts,
+  DJ LINE states 1 to 21 (5, 7, 11, 17, 18, LINE PAUSED end to end on ECLIPSE's feed), the DJ panel open, mixer, track list
+  and leave confirm; then board-check.
+- Not done in fix round 4: M's item 4 (headings snap at scroll edges: shop-item at 844, STATS' OUT AND ABOUT at 667; the
+  selected GOALS pill fully in view at 667); L's item 3, the emergency pill (one row above the hotbar, centred; the
+  left-edge card retired, 173.1; no call-up pill while DJ LINE is open, 178.6; plan: a pure MixLinePillRules, MixLineHudView
+  on HudSlotPill(Emergency), MixLineCardView deleted); the HALL DJ pill at top centre (very likely WorkPills' ON SHIFT pill,
+  item 173.2's ShiftPill board moves it bottom left); D's knob ticks on the 315-tall compact phone panel keep 3 px, not 8.
+- Small: Kit.DjLine.Look.PanelWidth and StackedGap unread (a Kit edit); HudPulse.outline paints over the inner ring while
+  pending; the header's coin-to-figure gap (the board draws 16, 8 compact); MixPanel.client, MixPanelView and
+  MixPanelInput near 870 lines (split before growing); the thumbstick isn't disabled under a cover (the HudRegions glue).
+- The HudRegions glue (item 186) now also wires MENU, DANCE, settings, emote, STAFF, DESK and photo to the cover rule.
+- g4's E6 (the two-client ECLIPSE Play) is blocked: a scripted second player can't pass MixVenue's playerOf
+  (GetPlayerByUserId); the director decides (a) a Studio-only test seam in TestPlace3 or (b) an A-only run.
 
 Agreed with g4 (brief 61 items 190, 192.2): E1 ECLIPSE names (landed; DjWord.Eclipse may repeat the EclipseDj chip's
 word only while ECLIPSE is disabled); E2 the line pauses on event nights (in-between cases tested, a spent turn ends
@@ -180,10 +204,7 @@ Open, needs a word first:
   SkyDj needs the sky owner's word (through the director).
 
 Queue, in order:
-- After the capture run: board-check's verdicts fixed in one round.
 - Item 191.4 in code: player names keep their case everywhere, the confirm header included (HudType's keep flag).
-- After E5 lands: remove the dead DECKS paths (the DECKS panel, NEXT/SKIP/Pad/Fade, MixSlot, WorkConfig.decks Pads,
-  PadWords, Fx, Words, Fade); keep DecksHud.client for DecksCheer.new.
 - The HudRegions glue (item 186): EdgeCover retired; one client applies HudRegions.solve to every element, including
   the club (DanceHudView), sky (PanelFrame) and DalbitFood (AwayTimer) discs; R3-7 lands with it.
 - Every remaining TextAdvanceEstimate reader onto HudFontMetrics (HudButton's Fit width, AmountRules' HudFontSpace,
