@@ -1,6 +1,6 @@
 --!strict
 -- HallPulseRules: what the entrance hall's light fixtures do with the mix, pure (time and values passed in, no Roblox API;
--- requires MixConfig and MixJudge). docs/detail-notes/61/hall-lights.md "Behaviour". The client HallPulse feeds it the
+-- requires MixConfig, MixJudge and DalbitShared.BuildingFrame). docs/detail-notes/61/hall-lights.md "Behaviour". The client HallPulse feeds it the
 -- louder deck's beat number and phrase position, the room's effective bass and the clock, and writes what it returns.
 -- Every Kit value it uses arrives in Params (the client builds it from Kit.Detail FLASH_*, Kit.HallLights Rest and
 -- StripRest); the design's own numbers are MixConfig.Lights. Nothing allocates after new().
@@ -14,8 +14,9 @@
 --                                                 player owns a deck, Config.HouseScale while the house holds the decks or plays
 --   HallPulseRules.gate(frontX, frontY, zMin, zMax) -- the Gate: DJ_FRONT's plan x and y, the main floor's z span, Config.GateRadius
 --   HallPulseRules.inGate(x, y, z, gate)       -- true when a plan-space point is on the main floor and within the radius of DJ_FRONT
---   HallPulseRules.inGateWorld(x, y, z, y0, gate) -- inGate for a world point (X, Y up, Z; Kit.Y0 the plan's z 0): plan
---                                                 (X, -Z, Y - y0). HallPulse tests the player, ProfileFxClient each lightstick
+--   HallPulseRules.inGateWorld(x, y, z, frame, gate) -- inGate for a world point (X, Y up, Z) on the Building: its plate
+--                                                 point in the building frame (a BuildingFrame.Frame, Kit.Building).
+--                                                 HallPulse tests the player, ProfileFxClient each lightstick
 --   HallPulseRules.inGap(gaps, time)           -- true when the time is inside one of a curve's unknown spans
 --   HallPulseRules.lead(louder, first, second) -- which of the two deck feeds (by id) the fixtures follow: 1 or 2 for the server's held
 --                                                 louder deck (MixState.louder, so the lights agree with the judge), nil with none
@@ -59,6 +60,7 @@
 -- since the phrase line, nil with no louder deck), beatSeconds, reduce (reduce motion), scale (1, or HouseScale for the
 -- house track: the pulse and lift heights), gate (0..1).
 -- Types: Params, Gate, State, Frame. Tested by studio/services/ReplicatedStorage/DalbitMix/tests/hall_pulse_rules.luau.
+local BuildingFrame = require("../DalbitShared/BuildingFrame")
 local MixConfig = require("./MixConfig")
 local MixJudge = require("./MixJudge")
 
@@ -130,8 +132,9 @@ function HallPulseRules.inGate(x: number, y: number, z: number, gate: Gate): boo
 	return dx * dx + dy * dy <= gate.radius * gate.radius
 end
 
-function HallPulseRules.inGateWorld(x: number, y: number, z: number, y0: number, gate: Gate): boolean
-	return HallPulseRules.inGate(x, -z, y - y0, gate)
+function HallPulseRules.inGateWorld(x: number, y: number, z: number, frame: BuildingFrame.Frame, gate: Gate): boolean
+	local px, py, pz = BuildingFrame.worldToPlate(frame, x, y, z)
+	return HallPulseRules.inGate(px, py, pz, gate)
 end
 
 function HallPulseRules.inGap(gaps: { { startTime: number, endTime: number } }?, time: number): boolean

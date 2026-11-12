@@ -433,7 +433,7 @@ local function insideGate(): boolean
 		return false
 	end
 	local p = root.Position
-	return HallPulseRules.inGateWorld(p.X, p.Y, p.Z, Kit.Y0, gate)
+	return HallPulseRules.inGateWorld(p.X, p.Y, p.Z, Kit.Building, gate)
 end
 
 local function checkGate()

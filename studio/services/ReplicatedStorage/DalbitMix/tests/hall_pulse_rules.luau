@@ -1,8 +1,10 @@
 --!strict
--- Offline test of the hall lights' rules (DalbitMix/HallPulseRules.luau). Each test names the failure it catches. Run from the repo root:
---     luau studio/services/ReplicatedStorage/DalbitMix/tests/hall_pulse_rules.luau
+-- Offline test of the hall lights' rules (DalbitMix/HallPulseRules.luau). Each test names the failure it catches. Run from the repo root
+-- (luau_bundle, since HallPulseRules requires DalbitShared.BuildingFrame, a symlink plain luau does not resolve):
+--     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitMix/tests/hall_pulse_rules.luau
 -- It prints one line per test and the totals; it exits with an error when a test fails. Params are the Kit values' roles
 -- (any consistent set works: the rules read none of Kit); the tests read the design's numbers from HallPulseRules.Config.
+local BuildingFrame = require("../../DalbitShared/BuildingFrame")
 local HallPulseRules = require("../HallPulseRules")
 local MixConfig = require("../MixConfig")
 local MixNames = require("../MixNames")
@@ -335,14 +337,34 @@ end)
 
 test("a world point is tested on the gate in plan space, the gate's radius MixConfig's (BC-LIGHTS-1)", function()
 	local y0 = 600
+	local raised: BuildingFrame.Frame = { plateX = 0, plateY = 0, siteX = 0, siteY = 0, yaw = 0, y0 = y0 }
 	local gate = R.gate(68, 22, 20, 68)
 	expect(gate.radius == C.GateRadius, "the gate's radius is not Config.GateRadius")
-	-- plan (x, y, z) is world (x, z + y0, -y)
-	expect(R.inGateWorld(68, y0 + 25, -22, y0, gate), "a stick at the booth is outside the gate")
+	-- plan (x, y, z) is world (x, z + y0, -y) in an unturned frame
+	expect(R.inGateWorld(68, y0 + 25, -22, raised, gate), "a stick at the booth is outside the gate")
 	-- plan y 22 less (radius + 1) is outside; read as +Z it would be inside
-	expect(not R.inGateWorld(68, y0 + 25, C.GateRadius + 1 - 22, y0, gate), "plan y is not world -Z")
-	expect(not R.inGateWorld(68, y0 + 5, -22, y0, gate), "a stick on the lower floor is inside the gate")
-	expect(not R.inGateWorld(68 + C.GateRadius + 1, y0 + 25, -22, y0, gate), "a stick past the radius is inside")
+	expect(not R.inGateWorld(68, y0 + 25, C.GateRadius + 1 - 22, raised, gate), "plan y is not world -Z")
+	expect(not R.inGateWorld(68, y0 + 5, -22, raised, gate), "a stick on the lower floor is inside the gate")
+	expect(not R.inGateWorld(68 + C.GateRadius + 1, y0 + 25, -22, raised, gate), "a stick past the radius is inside")
+end)
+
+test("a world point is tested on the gate in the building frame, turned and raised (brief 66)", function()
+	local turned: BuildingFrame.Frame =
+		{ plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 }
+	local gate = R.gate(68, 22, 20, 68)
+	local function world(x: number, y: number, z: number): (number, number, number)
+		return BuildingFrame.plateToWorld(turned, x, y, z)
+	end
+	local wx, wy, wz = world(68, 22, 25)
+	expect(R.inGateWorld(wx, wy, wz, turned, gate), "a stick at the booth is outside the gate")
+	expect(not R.inGateWorld(68, 25 + 12, -22, turned, gate), "the plate point is read as the world point")
+	-- just inside and just outside the radius along the plate's own y, which the frame turns off the world axes
+	wx, wy, wz = world(68, 22 - (C.GateRadius - 0.5), 25)
+	expect(R.inGateWorld(wx, wy, wz, turned, gate), "a stick inside the radius is outside the gate")
+	wx, wy, wz = world(68, 22 - (C.GateRadius + 0.5), 25)
+	expect(not R.inGateWorld(wx, wy, wz, turned, gate), "a stick past the radius is inside")
+	wx, wy, wz = world(68, 22, 5)
+	expect(not R.inGateWorld(wx, wy, wz, turned, gate), "a stick on the lower floor is inside the gate")
 end)
 
 test("the hall's beat is published only while the lights run with a lead feed (BC-LIGHTS-1)", function()
