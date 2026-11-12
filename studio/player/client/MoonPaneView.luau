@@ -207,7 +207,10 @@ local function confirmRows(
 	question.strength = STRENGTH.Full
 	question.user = if to ~= nil then string.format(T.UsernameFormat, to.user) else nil
 	local rows = { question }
-	if isMoon(item) and item.price ~= nil then
+	if isMoon(item) and item.price ~= nil and to ~= nil then
+		-- a gift's line names what it takes from the balance (States G)
+		add(rows, bodyRow(string.format(T.GiftFromFormat, priceWords(item, T), number(ctx.balance, T))))
+	elseif isMoon(item) and item.price ~= nil then
 		add(rows, bodyRow(string.format(T.LeavesFormat, number(ctx.balance, T), number(ctx.balance - item.price, T))))
 	end
 	local yes =
