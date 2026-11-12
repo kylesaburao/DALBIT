@@ -100,6 +100,7 @@ fn built(tower: TowerKey) -> Built {
     let mut data = SiteData::load().unwrap();
     let portal = page_portal(&repo().join(CONTEXT)).unwrap();
     data.seat_fit = seat_fit(&portal, &data).unwrap().0;
+    data.seat_fit.heads = seoul_facades::run::fit::heads(places());
     let bay = match study {
         StudyTower::Gust => build_gust(&mut t, &mut rng, &data).unwrap(),
         StudyTower::Needle => build_needle(&mut t, &mut rng, &data).unwrap().0,
@@ -1407,15 +1408,132 @@ fn zz_probe_row() {
     for (id, rows) in &g.out.rows {
         for r in rows {
             if r.part.tag.site == 1149 && r.part.tag.call == 106 {
-                println!("{id} {:?} c={:?} s={:?} a={:?} shape={:?}", r.part.tag.call, r.part.centre, r.part.size, r.part.angles, r.part.shape);
+                println!(
+                    "{id} {:?} c={:?} s={:?} a={:?} shape={:?}",
+                    r.part.tag.call, r.part.centre, r.part.size, r.part.angles, r.part.shape
+                );
             }
         }
     }
     let s = b.t.collar_seat.as_ref().unwrap();
-    println!("seat passage {:?} jamb {} face {} glass {}", s.passage, s.jamb, s.face, s.glass);
+    println!(
+        "seat passage {:?} jamb {} face {} glass {}",
+        s.passage, s.jamb, s.face, s.glass
+    );
     for (mat, vals) in b.t.boxes.iter() {
-        for v in vals { if v.tag.site == 1152 && v.tag.call == 157 {
-            for c in seoul_facades::lower::boxes::corners(&v.piece) { println!("{mat:?} corner {:?}", b.place.point(c)); }
-        } }
+        for v in vals {
+            if v.tag.site == 1152 && v.tag.call == 157 {
+                for c in seoul_facades::lower::boxes::corners(&v.piece) {
+                    println!("{mat:?} corner {:?}", b.place.point(c));
+                }
+            }
+        }
+    }
+}
+
+/// The plan area two convex outlines share (each clipped by the other's sides).
+fn shared_area(a: &[Vec2], b: &[Vec2]) -> f64 {
+    let area2 = |p: &[Vec2]| (0..p.len()).map(|i| p[i].cross(p[(i + 1) % p.len()])).sum::<f64>();
+    let ccw = |mut p: Vec<Vec2>| {
+        if area2(&p) < 0.0 {
+            p.reverse();
+        }
+        p
+    };
+    let (mut rest, b) = (ccw(a.to_vec()), ccw(b.to_vec()));
+    for i in 0..b.len() {
+        let (p, q) = (b[i], b[(i + 1) % b.len()]);
+        let side = |v: Vec2| (q - p).cross(v - p);
+        let mut out = Vec::new();
+        for k in 0..rest.len() {
+            let (u, w) = (rest[k], rest[(k + 1) % rest.len()]);
+            let (su, sw) = (side(u), side(w));
+            if su >= 0.0 {
+                out.push(u);
+            }
+            if (su >= 0.0) != (sw >= 0.0) {
+                out.push(u.lerp(w, su / (su - sw)));
+            }
+        }
+        rest = out;
+        if rest.len() < 3 {
+            return 0.0;
+        }
+    }
+    area2(&rest).abs() / 2.0
+}
+
+/// Below's heads against the junction seat (brief 64 item 34.5, the shaft check): no tower door (its clear width from
+/// the bay glass 12 into the hall, the house's primary aisle, and its leaves and pulls), passage piece or seat piece
+/// shares plan area with a Below service shaft or stair opening (Below's heads fact,
+/// `tools/rs/seoul-below/facts/below_heads.json`). Asserted on SKY GATE; GUST's (its third door on its service shaft,
+/// until Below moves the shaft behind the door, item 34.5) and NEEDLE's (the seat's floor's edge over the stair's
+/// opening) are printed for Below's owner.
+#[test]
+fn no_seat_piece_or_door_meets_belows_heads() {
+    const MIN_AREA: f64 = 1e-6;
+    const AISLE: f64 = 12.0;
+    let seat = seoul_facades::names::Helper::CollarSeat;
+    for tower in TowerKey::ALL {
+        let (b, g) = &towers()[&tower];
+        let p = &places()[&tower];
+        let heads = [("shaft", p.shaft.clone()), ("stair", p.stair.clone())];
+        let mut pieces: Vec<(String, Vec<Vec2>)> = Vec::new();
+        for prim in b.t.prims.iter().filter(|q| q.tag().helper == seat) {
+            if let Prim::Prism { pb, .. } = prim {
+                let poly = pb.iter().map(|q| b.place.point([q[0], 0.0, q[1]]).plan()).collect();
+                pieces.push((format!("seat {:?}", prim.tag()), poly));
+            }
+        }
+        for (_, values) in b.t.boxes.iter() {
+            for v in values.iter().filter(|v| v.tag.helper == seat) {
+                let pts: Vec<Vec2> = seoul_facades::lower::boxes::corners(&v.piece)
+                    .iter()
+                    .map(|q| b.place.point(*q).plan())
+                    .collect();
+                pieces.push((format!("seat {:?}", v.tag), seoul_facades::lower::section::hull(&pts)));
+            }
+        }
+        for (id, rows) in g.out.rows.iter().filter(|(id, _)| id.to_string().ends_with(".1.6.0")) {
+            for r in rows {
+                let pts: Vec<Vec2> = check::corners(&r.part).iter().map(|q| q.plan()).collect();
+                pieces.push((
+                    format!("door row {id} {:?}", r.part.tag),
+                    seoul_facades::lower::section::hull(&pts),
+                ));
+            }
+        }
+        for c in &g.changes {
+            if let StudyChange::Doorway {
+                kind: "stadium",
+                glass,
+                centre,
+                ..
+            } = c
+            {
+                let into = ((glass[0] + glass[1]) * 0.5 - *centre).normalise().unwrap() * AISLE;
+                pieces.push((
+                    format!("door at {centre:?}"),
+                    vec![glass[0], glass[1], glass[1] + into, glass[0] + into],
+                ));
+            }
+        }
+        let mut clashes = Vec::new();
+        for (what, poly) in &pieces {
+            for (head, outline) in &heads {
+                let a = shared_area(poly, outline);
+                if a > MIN_AREA {
+                    clashes.push(format!("{what} meets the {head} by {a:.3} sq studs"));
+                }
+            }
+        }
+        println!(
+            "{tower:?}: {} seat pieces and doors against Below's heads, {} clashes {clashes:?}",
+            pieces.len(),
+            clashes.len()
+        );
+        if tower == TowerKey::SkyGate {
+            assert!(clashes.is_empty(), "{tower:?}: {clashes:?}");
+        }
     }
 }

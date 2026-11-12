@@ -136,6 +136,19 @@ pub struct SiteData {
 pub struct SeatFit {
     /// Each tower's columns' real tops, by the tower's key.
     pub column_tops: BTreeMap<String, Vec<f64>>,
+    /// Below's heads in each tower's hall (its stair's opening and its service shaft, plan outlines; b5's heads fact),
+    /// by the tower's key: the seat keeps out of them a set clear, its floor's edge stops a set short of them, and the
+    /// service shafts stand in for the study's `STADIUM.shafts`, cased to the seat's coping.
+    pub heads: BTreeMap<String, Heads>,
+}
+
+/// One tower's Below heads for the seat's fit (plan outlines).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Heads {
+    /// The stair's opening.
+    pub stair: Vec<Pt>,
+    /// The service shaft.
+    pub shaft: Vec<Pt>,
 }
 
 impl SiteData {

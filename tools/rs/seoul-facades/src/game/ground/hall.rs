@@ -38,7 +38,7 @@ pub(crate) const SLAB_FOOT: f64 = 88.0;
 pub(crate) const B_HALL: u32 = 1;
 const F_SHELL: u32 = 0;
 const F_LIFT: u32 = 2;
-const F_HEADS: u32 = 4;
+pub(crate) const F_HEADS: u32 = 4;
 /// The study's balustrade (html lines 1050 and 1052): the glass's centre over the terrace's slab, its height and depth;
 /// the rail's centre, height and depth; the deck's top over the slab. The heads' guard stands on the hall's floor.
 const GUARD_Y: f64 = 5.0;
@@ -366,7 +366,13 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, core: Place, h: &P
     for hole in seat_holes.iter().chain(holes.iter()).filter(|p| p.len() >= 3) {
         floor = floor
             .iter()
-            .flat_map(|p| if geo::meets(p, hole) { subtract(p, hole) } else { vec![p.clone()] })
+            .flat_map(|p| {
+                if geo::meets(p, hole) {
+                    subtract(p, hole)
+                } else {
+                    vec![p.clone()]
+                }
+            })
             .collect();
     }
     let pave = ctx.finish(Mat::Pave);

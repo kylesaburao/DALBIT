@@ -151,7 +151,15 @@ pub(super) fn build(
     at(t, SITE_SEAL);
     seal(t, &sf, sf.l / HALVE, SEAL_Y, SEAL_D, SEAL_S)?;
     at(t, SITE_SEAT);
-    t.collar_seat = Some(collar_seat(t, rng, data, &base.poly, StudyTower::Gust, base.b.rec, &bay)?);
+    t.collar_seat = Some(collar_seat(
+        t,
+        rng,
+        data,
+        &base.poly,
+        StudyTower::Gust,
+        base.b.rec,
+        &bay,
+    )?);
     Ok(bay)
 }
 

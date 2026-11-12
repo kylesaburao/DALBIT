@@ -90,9 +90,9 @@ pub(super) fn floor_and_casings(
         .collect();
     let mut runs = vec![passage];
     for p in &clipped {
-        let (ua, ub) = p
-            .iter()
-            .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), q| (a.min(q[0]), b.max(q[0])));
+        let (ua, ub) = p.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), q| {
+            (a.min(q[0]), b.max(q[0]))
+        });
         let mut chain: Vec<Pt> = p.iter().filter(|q| q[1] > d_b + PAST).copied().collect();
         chain.sort_by(|a, b| sign(b[0] - a[0]));
         let mut fan = vec![[(ua + ub) / HALF, d_f], [ub, d_f], [ub, d_b]];
@@ -156,9 +156,17 @@ fn case_corner(seat: &Seat<'_>, t: &mut Tower, rng: &mut Lcg, p: &[Pt]) -> Resul
         .collect();
     let last = sides.len() - 1;
     for (i, fc) in sides.iter().enumerate() {
-        let o0 = if i == 0 { on_glass(fc, fc.a, rec) } else { meet(&sides[i - 1], fc) };
-        let o1 = if i == last { on_glass(fc, fc.a, rec) } else { meet(fc, &sides[i + 1]) };
-        seat.prism(t, rng, &[fc.a, fc.c, o1, o0], 0.0, seat.head)?;
+        let o0 = if i == 0 {
+            on_glass(fc, fc.a, rec)
+        } else {
+            meet(&sides[i - 1], fc)
+        };
+        let o1 = if i == last {
+            on_glass(fc, fc.a, rec)
+        } else {
+            meet(fc, &sides[i + 1])
+        };
+        seat.prism(t, rng, &[fc.a, fc.c, o1, o0], 0.0, seat.case_top)?;
     }
     Ok(())
 }

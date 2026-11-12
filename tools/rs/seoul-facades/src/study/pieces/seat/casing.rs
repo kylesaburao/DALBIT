@@ -23,6 +23,8 @@ const FAR_D: usize = 3;
 const GRID: f64 = 0.25;
 /// The halving divisor (`/ 2`).
 const HALF: f64 = 2.0;
+/// A piece's least area to draw.
+const MIN_AREA: f64 = 1e-6;
 /// A casing outline's corners.
 const SIDES: usize = 4;
 
@@ -88,7 +90,11 @@ pub(super) fn casing(
             continue;
         }
         for w in &walls {
-            let p = if ym < cap { clip(w, 0.0, -1.0, -seat.d_f) } else { w.to_vec() };
+            let p = if ym < cap {
+                clip(w, 0.0, -1.0, -seat.d_f)
+            } else {
+                w.to_vec()
+            };
             seat.slab(t, rng, &p, ys[yi], ys[yi + 1])?;
         }
     }
@@ -103,8 +109,12 @@ fn round_today(tri: &[[f64; 2]], ym: f64, today: &[FaceBox]) -> Vec<[f64; 2]> {
         if ym < ks[2] || ym > ks[3] || p.is_empty() {
             continue;
         }
-        let (u0, u1) = p.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(v[0]), b.max(v[0])));
-        let (d0, d1) = p.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(v[1]), b.max(v[1])));
+        let (u0, u1) = p.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| {
+            (a.min(v[0]), b.max(v[0]))
+        });
+        let (d0, d1) = p.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| {
+            (a.min(v[1]), b.max(v[1]))
+        });
         if u0 >= ks[1] || u1 <= ks[0] || d0 >= ks[5] || d1 <= ks[4] {
             continue;
         }
@@ -127,9 +137,9 @@ fn round_today(tri: &[[f64; 2]], ym: f64, today: &[FaceBox]) -> Vec<[f64; 2]> {
 fn band_over(seat: &Seat<'_>, data: &SiteData, cl: &Column) -> Result<Option<[f64; 2]>> {
     let g = &data.stadium;
     let span = |ax: usize| {
-        cl.or
-            .iter()
-            .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), q| (a.min(q[ax]), b.max(q[ax])))
+        cl.or.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), q| {
+            (a.min(q[ax]), b.max(q[ax]))
+        })
     };
     let ((u0, u1), (d0, d1)) = (span(0), span(1));
     let mut rb = [f64::INFINITY, f64::NEG_INFINITY];
@@ -158,16 +168,17 @@ pub(super) fn roof_band(seat: &Seat<'_>, data: &SiteData, cl: &Column) -> Result
         return Ok(None);
     }
     let span = |ax: usize| {
-        cl.or
-            .iter()
-            .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), q| (a.min(q[ax]), b.max(q[ax])))
+        cl.or.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), q| {
+            (a.min(q[ax]), b.max(q[ax]))
+        })
     };
     let ((u0, u1), (d0, d1)) = (span(0), span(1));
     Ok(band_over(seat, data, cl)?.map(|[r0, r1]| [u0, u1, r0, r1, d0, d1]))
 }
 
 /// `cl.ext(nearU)`: column `cl`'s casing run on to the glass beside the door at `near_u` (`dw` clear, `fr` frame), as
-/// that door's jamb (html lines 709 to 714).
+/// that door's jamb (html lines 709 to 714), less the face boxes `keep` (the fit's Below heads; none as drawn).
+#[allow(clippy::too_many_arguments)]
 pub(super) fn jamb(
     seat: &Seat<'_>,
     t: &mut Tower,
@@ -176,6 +187,7 @@ pub(super) fn jamb(
     near_u: f64,
     dw: f64,
     fr: f64,
+    keep: &[[f64; 4]],
 ) -> Result<()> {
     let rec = seat.rec;
     let sg = if near_u > cl.u { 1.0 } else { -1.0 };
@@ -186,5 +198,37 @@ pub(super) fn jamb(
     let mut pts = vec![[uj, -rec], [uj, -rec + fr], [far, -rec]];
     pts.extend(or.iter().filter(|v| v[1] < cd).copied());
     let wall_top = if cl.fitted { seat.head.min(cl.top) } else { seat.head };
-    seat.slab(t, rng, &hull(&pts), 0.0, wall_top)
+    let mut pieces = vec![hull(&pts)];
+    for k in keep {
+        pieces = pieces.iter().flat_map(|p| less_box(p, k)).collect();
+    }
+    for p in &pieces {
+        seat.slab(t, rng, p, 0.0, wall_top)?;
+    }
+    Ok(())
+}
+
+/// The convex face outline `p` less the face box `k` (`[u0, u1, d0, d1]`), as convex pieces: for each of the box's
+/// sides, the part of `p` beyond it and within the sides before it.
+fn less_box(p: &[[f64; 2]], k: &[f64; 4]) -> Vec<Vec<[f64; 2]>> {
+    let sides = [
+        (-1.0, 0.0, -k[0]),
+        (1.0, 0.0, k[1]),
+        (0.0, -1.0, -k[2]),
+        (0.0, 1.0, k[3]),
+    ];
+    let mut rest = p.to_vec();
+    let mut out = Vec::new();
+    for (nu, nd, c) in sides {
+        // Beyond the side: u * nu + d * nd >= c, kept as -(u * nu + d * nd) <= -c.
+        let beyond = clip(&rest, -nu, -nd, -c);
+        if beyond.len() > 2 && area(&beyond).abs() > MIN_AREA {
+            out.push(beyond);
+        }
+        rest = clip(&rest, nu, nd, c);
+        if rest.len() < 3 {
+            return out;
+        }
+    }
+    out
 }

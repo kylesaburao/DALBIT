@@ -14,6 +14,8 @@
 //!
 //! - `towers.ground-intrusion`: the ground level's rows that enter a study solid (G3's intrusion test), one line per
 //!   ground element and study element.
+//! - `towers.joint-floor`, `towers.route-exit-hall`, `towers.route-street-hall`, `towers.service-doors` and
+//!   `towers.shaft-floors`: the junction seat's and the hall's ([`crate::checks::joint`]), per tower.
 //!
 //! The checks no run input feeds are listed in [`NOT_RUN`], each with what it lacks.
 
@@ -33,21 +35,28 @@ use seoul_towers::drum_line::outer_line;
 
 use crate::checks::coplanar::{COUNT_TEXTURED_SAME_FINISH, Looks, coplanar};
 use crate::checks::envelope::{RoofSeat, clear_stadium_envelope};
+use crate::checks::joint::{self, JointData};
 use crate::checks::lift_paths::{LiftStop, lift_paths};
 use crate::checks::{
     Rows, Values, check_id, element, junction::junction_roofed, row_solid, study_map::study_map, tower_element,
 };
 use crate::game::elements::models::{PATH_ROOT, PATH_SEP};
+use crate::game::ground::{WALK_CORE, WALK_EXIT, heads_element};
 
 use crate::game::ground::check::is_junction_glow;
 use crate::ground::interface::Class;
+use crate::keep::stadium::JointSpan;
 use crate::keep::{Inputs, JUNCTION_FLOOR, JUNCTION_TOP, Junction, KeepError, PeerPages, reserve};
 use crate::lower::{MapReport, PartRow, Placement};
 use crate::names::{ElementId, check};
 use crate::run::error::{Result, RunError};
 use crate::run::lifts::LiftFact;
 use crate::run::tower::Intrusion;
+use crate::study::site::SiteData;
 use crate::study::{Prim, Tower};
+
+/// The halving divisor.
+const HALF: f64 = 2.0;
 
 /// The folder of the committed peer pages the keep-outs are reserved from.
 pub const PEER_PAGES: &str = "studio/context";
@@ -75,6 +84,35 @@ pub const PARTIAL: [(&str, &str); 1] = [(
      the highest roof seat row's top, not the roof's seat deck line (seoul_roof_geom.Seat.deck_z)",
 )];
 
+/// The joint spans (b6's ruling on brief 64 item 30.1): each tower's joint block's two drum-side corners (the spec's
+/// `STADIUM.joints`, b5's joint blocks) bound the span's bearings about the drum's centre (`STADIUM.root`); its wall
+/// from the street to the span's head (`STADIUM.jointHead`, b5's `JOINT_HEAD`) is the glazed closure's outer face
+/// (`STADIUM.closure`, the drum seam), as the spec's own stadium draws it.
+pub fn joint_spans(data: &SiteData) -> Result<Vec<JointSpan>> {
+    let g = &data.stadium;
+    let root = Vec2::new(g.root[0], g.root[1]);
+    let seam = g.closure.r + g.closure.t / HALF;
+    let mut out = Vec::new();
+    for corners in g.joints.values() {
+        let mut near: Vec<Vec2> = corners.iter().map(|c| Vec2::new(c[0], c[1])).collect();
+        near.sort_by(|a, b| (*a - root).length().total_cmp(&(*b - root).length()));
+        let [a, b] = [near.first(), near.get(1)].map(|p| p.map(|p| (p.y - root.y).atan2(p.x - root.x)));
+        let (Some(a), Some(b)) = (a, b) else {
+            return Err(RunError::Value("a joint block with under two corners".to_owned()));
+        };
+        let ccw = (b - a).rem_euclid(std::f64::consts::TAU) < std::f64::consts::PI;
+        let (from, to) = if ccw { (a, b) } else { (b, a) };
+        out.push(JointSpan {
+            root,
+            from,
+            to,
+            seam,
+            head: g.joint_head,
+        });
+    }
+    Ok(out)
+}
+
 /// The interface band's classes b3's exemption names as the roof seat (`seoul_towers_stadium_checks.ROOF_SEAT_CLASSES`:
 /// the bearer, its beam and the shoes), with the stone the roof lands on.
 pub const ROOF_SEAT: [Class; 4] = [Class::Shoe, Class::Bearer, Class::BearerBeam, Class::RoofSeat];
@@ -95,6 +133,8 @@ pub struct TowerCheck<'a> {
     pub lifts: Vec<LiftFact>,
     /// The ground level's rows that enter a study solid.
     pub intrusions: Vec<Intrusion>,
+    /// The junction seat's and the hall's check data.
+    pub joint: JointData,
 }
 
 /// Every outcome of the checks the run feeds (module doc), over `towers` and the written `elements`.
@@ -114,6 +154,13 @@ pub fn outcomes(
     let mut out = Vec::new();
     for t in towers {
         out.push(study_map(t.t, &t.t.prims, &t.report)?);
+        let mine: Vec<&PartRow> = t.rows.iter().flat_map(|(_, rows)| rows.iter()).collect();
+        out.push(joint::joint_floor(t.tower, &t.joint, &mine)?);
+        out.push(joint::routes(t.tower, &t.joint, check::ROUTE_EXIT_HALL, WALK_EXIT)?);
+        out.push(joint::routes(t.tower, &t.joint, check::ROUTE_STREET_HALL, WALK_CORE)?);
+        let heads = heads_element(t.tower);
+        out.push(joint::service_doors(&t.joint, &heads)?);
+        out.push(joint::shaft_floors(t.tower, &t.joint, &t.lifts)?);
     }
     let looks = Looks::load(repo, kit)?;
     let look = |key: &FinishKey| looks.look(key);
@@ -124,12 +171,14 @@ pub fn outcomes(
     }
     let peers = PeerPages::read(&repo.join(PEER_PAGES))?;
     let drum = outer_line(&Frames::load(repo)?);
+    let spans = joint_spans(&SiteData::load()?)?;
     let keep = reserve(
         &peers,
         &Inputs {
             drum: &drum,
             junction: junction.as_ref(),
             interface_band: band,
+            spans: &spans,
             ..Inputs::default()
         },
     )?;

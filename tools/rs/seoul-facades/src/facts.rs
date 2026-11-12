@@ -13,8 +13,8 @@ use crate::game::elements::{Floor, Slot, lift_path};
 use crate::game::seal::glyphs::hangul;
 use crate::names::ElementKind;
 use crate::run::RunOut;
-use crate::run::openings::DoorFact;
 use crate::run::error::{Result, RunError};
+use crate::run::openings::DoorFact;
 
 /// The file in the repo.
 pub const FACTS_PATH: &str = "tools/rs/seoul-facades/facts/towers.json";

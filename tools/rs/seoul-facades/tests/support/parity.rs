@@ -244,9 +244,12 @@ pub fn seat_differs(fx: &Value, t: &Tower) -> Option<String> {
     fields.into_iter().find_map(|(name, ours)| {
         let w = &want[name];
         let wanted = match w {
-            Value::Array(items) if items.iter().all(Value::is_array) => {
-                Value::from(items.iter().flat_map(|i| i.as_array().unwrap().clone()).collect::<Vec<_>>())
-            }
+            Value::Array(items) if items.iter().all(Value::is_array) => Value::from(
+                items
+                    .iter()
+                    .flat_map(|i| i.as_array().unwrap().clone())
+                    .collect::<Vec<_>>(),
+            ),
             Value::Array(_) => w.clone(),
             _ => Value::from(vec![w.clone()]),
         };

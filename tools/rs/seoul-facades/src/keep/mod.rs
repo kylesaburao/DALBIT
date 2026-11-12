@@ -102,6 +102,8 @@ pub struct Inputs<'a> {
     pub below_heads: &'a [Solid],
     /// The walks' headroom.
     pub walks: &'a [Solid],
+    /// The joint spans, where the stadium's wall is the glazed closure ([`stadium::JointSpan`]).
+    pub spans: &'a [stadium::JointSpan],
 }
 
 /// The reserved keep-outs.
@@ -181,7 +183,7 @@ pub fn reserve(peers: &PeerPages, inputs: &Inputs<'_>) -> Result<KeepOuts> {
     ];
     Ok(KeepOuts {
         registry: Registry::from_lists(&lists, INDEX_CELL)?,
-        stadium: Stadium::new(inputs.drum.to_vec(), &peers.roof, peers.drum_top, street)?,
+        stadium: Stadium::new(inputs.drum.to_vec(), &peers.roof, peers.drum_top, street)?.with_spans(inputs.spans),
         rig,
     })
 }

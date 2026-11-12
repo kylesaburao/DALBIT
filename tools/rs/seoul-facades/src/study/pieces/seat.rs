@@ -126,6 +126,9 @@ struct Seat<'a> {
     rec: f64,
     d_f: f64,
     head: f64,
+    /// The shaft casing's top: the span's head as drawn; the seat's coping where the fit keeps the seat out of the
+    /// shaft over its whole height.
+    case_top: f64,
 }
 
 impl Seat<'_> {
@@ -133,7 +136,20 @@ impl Seat<'_> {
     fn put(&self, t: &mut Tower, mat: Mat, bx: FaceBox, keeps: &[FaceBox]) -> Result<()> {
         for b in cut(bx, keeps) {
             let (c, s) = centre_size(&b);
-            fbox(t, mat, self.face.f, c[0], c[1], c[2], s[0], s[1], s[2], NO_TURN, NO_TURN, NO_TURN)?;
+            fbox(
+                t,
+                mat,
+                self.face.f,
+                c[0],
+                c[1],
+                c[2],
+                s[0],
+                s[1],
+                s[2],
+                NO_TURN,
+                NO_TURN,
+                NO_TURN,
+            )?;
         }
         Ok(())
     }
@@ -198,7 +214,10 @@ fn draw(
     let env = SiteEnv::new(data, key)?;
     let face = Face::new(&fs[bay.i], env, poly);
     let (r, s) = (face.ud(g.root), g.closure.r + g.closure.t / HALF);
-    let mut j: Vec<Pt> = must(&g.joints, JOINTS_TABLE, key)?.iter().map(|p| face.ud(*p)).collect();
+    let mut j: Vec<Pt> = must(&g.joints, JOINTS_TABLE, key)?
+        .iter()
+        .map(|p| face.ud(*p))
+        .collect();
     if j.len() != JOINT_CORNERS {
         return Err(FacadeError::UnknownKey {
             table: JOINTS_TABLE,
@@ -222,6 +241,11 @@ fn draw(
         rec,
         d_f,
         head: g.joint_head,
+        case_top: if data.seat_fit.heads.contains_key(key.as_str()) {
+            HEAD + COPE
+        } else {
+            g.joint_head
+        },
     };
 
     let cols = columns(&seat, data, key)?;
@@ -238,6 +262,23 @@ fn draw(
         })
         .collect();
     keeps.extend(today.iter().copied());
+    let mut head_boxes: Vec<[f64; 4]> = Vec::new();
+    if let Some(h) = data.seat_fit.heads.get(key.as_str()) {
+        for outline in [&h.stair, &h.shaft] {
+            if let Some(b) = face_extent(&seat, outline) {
+                let set = g.coplanar_set;
+                head_boxes.push([b[0] - set, b[1] + set, b[2] - set, b[3] + set]);
+                keeps.push([
+                    b[0] - set,
+                    b[1] + set,
+                    f64::NEG_INFINITY,
+                    f64::INFINITY,
+                    b[2] - set,
+                    b[3] + set,
+                ]);
+            }
+        }
+    }
     for cl in cols.iter().filter(|cl| cl.fitted) {
         if let Some(band) = casing::roof_band(&seat, data, cl)? {
             keeps.push(band);
@@ -264,7 +305,10 @@ fn draw(
         seat.prism(t, rng, &p, 0.0, ph)?;
     }
     let (cs0, cs1) = (on_seam(r, s, c0, o0), on_seam(r, s, c1, o1));
-    let (a0, a1) = ((cs0[1] - r[1]).atan2(cs0[0] - r[0]), (cs1[1] - r[1]).atan2(cs1[0] - r[0]));
+    let (a0, a1) = (
+        (cs0[1] - r[1]).atan2(cs0[0] - r[0]),
+        (cs1[1] - r[1]).atan2(cs1[0] - r[0]),
+    );
     let mut neck = vec![[(o0[0] + o1[0]) / HALF, d_f], o0, cs0];
     for i in 1..ARC_STEPS {
         let a = a0 + (a1 - a0) * f64::from(i) / f64::from(ARC_STEPS);
@@ -273,12 +317,16 @@ fn draw(
     neck.extend([cs1, o1]);
     seat.prism(t, rng, &neck, g.lid_top, 0.0)?;
 
-    let runs = shaft::floor_and_casings(&seat, t, rng, &row(&g.shafts, key), [pl, pr], g.lid_top)?;
+    let heads = data.seat_fit.heads.get(key.as_str());
+    let shafts = heads.map_or_else(|| row(&g.shafts, key), |h| vec![bounds(&h.shaft)]);
+    let runs = shaft::floor_and_casings(&seat, t, rng, &shafts, [pl, pr], g.lid_top)?;
     let d_b = shaft::floor_edge(rec);
-    for run in runs {
+    // The shaft's corner is floored round as drawn (its fan); the stair's opening stops the floor's edge.
+    let outlines: Vec<Vec<Pt>> = heads.map_or_else(Vec::new, |h| vec![h.stair.clone()]);
+    for (run, d_in) in clear_of(&seat, runs, d_b, &outlines, g.coplanar_set) {
         let (u, w) = ((run[0] + run[1]) / HALF, run[1] - run[0]);
         let (y, h) = (g.lid_top / HALF, -g.lid_top);
-        let (d, th) = ((d_f + d_b) / HALF, d_f - d_b);
+        let (d, th) = ((d_f + d_in) / HALF, d_f - d_in);
         fbox(t, Mat::Stone, seat.face.f, u, y, d, w, h, th, NO_TURN, NO_TURN, NO_TURN)?;
     }
 
@@ -293,7 +341,7 @@ fn draw(
     for i in OUTER_DOORS {
         let Some(&uc) = doors.get(i) else { continue };
         if let Some(cl) = nearest(&cols, uc) {
-            casing::jamb(&seat, t, rng, cl, uc, dw.w, dw.frame)?;
+            casing::jamb(&seat, t, rng, cl, uc, dw.w, dw.frame, &head_boxes)?;
         }
     }
     for &uc in &doors {
@@ -380,12 +428,64 @@ fn columns(seat: &Seat<'_>, data: &SiteData, key: StudyTower) -> Result<Vec<Colu
         .collect())
 }
 
+/// A plan outline's extent on the face, `[u0, u1, d0, d1]`, or none for an empty outline.
+fn face_extent(seat: &Seat<'_>, outline: &[Pt]) -> Option<[f64; 4]> {
+    let pts: Vec<Pt> = outline.iter().map(|p| seat.face.ud(*p)).collect();
+    let first = pts.first()?;
+    Some(pts.iter().fold([first[0], first[0], first[1], first[1]], |b, q| {
+        [b[0].min(q[0]), b[1].max(q[0]), b[2].min(q[1]), b[3].max(q[1])]
+    }))
+}
+
+/// A plan outline's bounds as `STADIUM.shafts` writes a shaft: x0, x1, y0, y1.
+fn bounds(outline: &[Pt]) -> [f64; 4] {
+    outline.iter().fold(
+        [f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY],
+        |b, p| [b[0].min(p[0]), b[1].max(p[0]), b[2].min(p[1]), b[3].max(p[1])],
+    )
+}
+
+/// The floor's runs (along the face) with their inner edges: at the floor's edge `d_b`, else, across an outline of
+/// `heads` that reaches past it, a set (`set`) short of the outline's reach (the game's fit to Below's heads).
+fn clear_of(seat: &Seat<'_>, runs: Vec<[f64; 2]>, d_b: f64, heads: &[Vec<Pt>], set: f64) -> Vec<([f64; 2], f64)> {
+    let mut out: Vec<([f64; 2], f64)> = runs.into_iter().map(|r| (r, d_b)).collect();
+    for outline in heads {
+        let Some([u0, u1, _, d1]) = face_extent(seat, outline) else {
+            continue;
+        };
+        if d1 + set <= d_b {
+            continue;
+        }
+        out = out
+            .into_iter()
+            .flat_map(|(r, d)| {
+                if u1 <= r[0] || u0 >= r[1] {
+                    return vec![(r, d)];
+                }
+                let mut parts = Vec::new();
+                if u0 > r[0] {
+                    parts.push(([r[0], u0], d));
+                }
+                parts.push(([u0.max(r[0]), u1.min(r[1])], d.max(d1 + set)));
+                if u1 < r[1] {
+                    parts.push(([u1, r[1]], d));
+                }
+                parts
+            })
+            .filter(|(r, d)| r[1] - r[0] > face::MIN_SIDE && seat.d_f - d > face::MIN_SIDE)
+            .collect();
+    }
+    out
+}
+
 /// The column nearest the door at `uc` along the face, the first of equals (`cols.reduce`).
 fn nearest(cols: &[Column], uc: f64) -> Option<&Column> {
     let first = cols.first()?;
-    Some(cols.iter().skip(1).fold(first, |b, x| {
-        if (x.u - uc).abs() < (b.u - uc).abs() { x } else { b }
-    }))
+    Some(
+        cols.iter()
+            .skip(1)
+            .fold(first, |b, x| if (x.u - uc).abs() < (b.u - uc).abs() { x } else { b }),
+    )
 }
 
 /// A door square at `uc` on the bay's glass (html lines 720 to 729): the portal's posts, head and transom, then two
@@ -405,9 +505,35 @@ fn door(seat: &Seat<'_>, t: &mut Tower, uc: f64, dw: f64, fr: f64, tr: f64) -> R
     let [pull_u, pull_d, pull_w, pull_h, pull_t] = PULL;
     for k in SIDES {
         let leaf_u = uc + k * dw / (HALF * HALF);
-        fbox(t, Mat::GlassBox, f, leaf_u, tr / HALF, -rec + leaf_d, dw / HALF - leaf_short, tr, leaf_t, NO_TURN, NO_TURN, NO_TURN)?;
+        fbox(
+            t,
+            Mat::GlassBox,
+            f,
+            leaf_u,
+            tr / HALF,
+            -rec + leaf_d,
+            dw / HALF - leaf_short,
+            tr,
+            leaf_t,
+            NO_TURN,
+            NO_TURN,
+            NO_TURN,
+        )?;
         let pull = uc + k * pull_u;
-        fbox(t, Mat::Rail, f, pull, tr / HALF, -rec + pull_d, pull_w, pull_h, pull_t, NO_TURN, NO_TURN, NO_TURN)?;
+        fbox(
+            t,
+            Mat::Rail,
+            f,
+            pull,
+            tr / HALF,
+            -rec + pull_d,
+            pull_w,
+            pull_h,
+            pull_t,
+            NO_TURN,
+            NO_TURN,
+            NO_TURN,
+        )?;
     }
     Ok(())
 }

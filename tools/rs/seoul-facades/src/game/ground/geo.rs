@@ -191,7 +191,11 @@ pub fn slab_along(
     }
     let plane = Plane::horizontal(Vec3::new(0.0, 0.0, z0));
     let whole = cut(&poly);
-    let c = if whole.gap <= EPS { whole } else { cut_along(&poly, along) };
+    let c = if whole.gap <= EPS {
+        whole
+    } else {
+        cut_along(&poly, along)
+    };
     let rows = extrude(&plane, &c, [0.0, z1 - z0])
         .iter()
         .filter(|s| s.size.iter().copied().fold(f64::INFINITY, f64::min) >= MIN_THICKNESS)

@@ -13,7 +13,17 @@ pub const BAYS: &str = "collarBay";
 /// The harness's collar seats in `groups.json`, by tower.
 pub const SEATS: &str = "collarSeat";
 /// The export's collar seat fields, each the harness's `T.collarSeat` field of the same name (`towerJSON`).
-const SEAT_FIELDS: [&str; 9] = ["face", "passage", "jamb", "seam", "glass", "doors", "doorsPlan", "door", "casings"];
+const SEAT_FIELDS: [&str; 9] = [
+    "face",
+    "passage",
+    "jamb",
+    "seam",
+    "glass",
+    "doors",
+    "doorsPlan",
+    "door",
+    "casings",
+];
 /// The harness's fin feet in `groups.json`, by tower.
 pub const FIN_FOOT: &str = "finFoot";
 /// The harness's copy of the spec's data blocks (`SITES` and `STADIUM`, with the spec's sha256).

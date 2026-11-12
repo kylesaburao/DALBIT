@@ -114,6 +114,35 @@ pub fn lower_sampled(
     chamfer_sample: Option<f64>,
     doors: &[opening::Door],
 ) -> Result<Lowered> {
+    lower_against(
+        t,
+        prims,
+        place,
+        finish,
+        element_of,
+        core,
+        coplanar,
+        chamfer_sample,
+        doors,
+        &[],
+    )
+}
+
+/// [`lower_sampled`], its parts set back against the rows `fixed` (the drum-side interface band's, placed first), which
+/// never move: a lowered part sharing a plane with one of them steps back ([`set_back::set_back_against`]).
+#[allow(clippy::too_many_arguments)]
+pub fn lower_against(
+    t: &Tower,
+    prims: &[Prim],
+    place: &Placement,
+    finish: &dyn Fn(Mat) -> FinishKey,
+    element_of: &dyn Fn(&PieceTag) -> ElementId,
+    core: &[PieceTag],
+    coplanar: Coplanar,
+    chamfer_sample: Option<f64>,
+    doors: &[opening::Door],
+    fixed: &[&PartRow],
+) -> Result<Lowered> {
     let mut placed: Vec<Placed> = Vec::new();
     let mut report = MapReport::new(place.tower);
     let rows_out = MapOutcome::Rows;
@@ -228,7 +257,7 @@ pub fn lower_sampled(
         }
     }
 
-    set_back::set_back(&mut placed, coplanar)?;
+    set_back::set_back_against(&mut placed, fixed, coplanar)?;
     let mut rows: BTreeMap<ElementId, Vec<PartRow>> = BTreeMap::new();
     for p in &placed {
         let row = PartRow::of(&p.solid, &p.finish, p.tag)?;

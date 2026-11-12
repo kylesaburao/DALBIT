@@ -4,10 +4,10 @@
 //! - **The tower doors:** each of the seat's three doors is a [`Door`] the lowering cuts through the hall's glass
 //!   (`collarGlass`'s junction bay, at the bay glass's depth), its clear width across from the street to its head, so
 //!   the bay glass is the panels round each door. The study draws two glass leaves closed in each door; the game stands
-//!   them open: each leaf swung a quarter turn about its post, in the post's line, so the door's whole
-//!   clear width is walkable; into the hall behind the bay glass's panel unless that meets a keep-out (Below's heads,
-//!   the seat's stone), else into the passage in front of the frame ([`swing`]); a leaf with no clear side at its own
-//!   post stands open stacked inside its partner at the other post; each pull goes with its leaf. The
+//!   them open: each leaf a quarter turn into the hall about its post, in the post's line behind the bay glass's
+//!   panel, so the door's whole clear width is walkable ([`park`]). Where that park zone meets Below's heads (GUST's
+//!   service shaft behind its third door), the leaf stands stacked inside its partner at the other post instead, read
+//!   from Below's fact, so it parks at its own post again once the shaft clears. Each pull goes with its leaf; the
 //!   leaves are glass and collide, as the hall's glass does.
 //! - **The hall's floor:** the seat draws the passage's floor from the drum seam into the hall, to the floor's edge
 //!   behind the bay glass; the hall's floor keeps out of it across the passage ([`floor_holes`]); the seat's floor is
@@ -17,13 +17,14 @@
 use geom::{Vec2, Vec3};
 
 use super::geo::{self, plan2, upright};
-use super::{Acc, Ctx, M_JOINT, M_LOBBY, SOLID, StudyChange, StudyFloor, StudyWall};
+use super::hall::{PRIMARY, WALK_CORE};
+use super::{Acc, Ctx, M_JOINT, M_LOBBY, SOLID, StudyChange, StudyFloor, StudyWall, Walk};
+use crate::Result;
 use crate::lower::boxes::corners;
 use crate::lower::limits::EPS;
-use crate::lower::section::hull;
-use crate::Result;
 use crate::lower::limits::PANEL_DEPTH;
 use crate::lower::opening::Door;
+use crate::lower::section::hull;
 use crate::names::{ElementKind, Helper, Mat};
 use crate::study::Prim;
 use crate::study::pieces::seat::CollarSeat;
@@ -37,7 +38,7 @@ pub const DOOR_STADIUM: &str = "stadium";
 /// The street entrance's kind in the facts.
 pub const DOOR_STREET: &str = "street";
 /// Why a door's leaf can't stand open.
-const NO_SWING: &str = "a tower door's leaf meets a keep-out standing open into the hall and into the passage";
+const NO_PARK: &str = "a tower door's leaves meet Below's heads standing open at either post";
 /// Why a tower has no seat to read.
 const NO_SEAT: &str = "the tower's build drew no junction seat (collarSeat)";
 /// A leaf's glass thickness and a pull's size (the study's, html lines 726 and 727): leaf thickness; pull width,
@@ -52,6 +53,10 @@ const LEAF_SHORT: f64 = 0.2;
 const FLOOR_BEHIND: f64 = 0.5;
 /// How near a hole's edge a floor piece's corner lies to border it.
 const ON_EDGE: f64 = 1e-6;
+/// The passage floor's sample spacing.
+const PASSAGE_STEP: f64 = 1.0;
+/// How far inside the drum seam an exit's walk starts.
+const SEAM_STEP: f64 = 1.0;
 /// The stadium's floor past the seam the walks go on to: its depth inside the seam and its steps across the passage.
 const WAY_DEPTH: f64 = 2.0;
 const WAY_STEPS: u32 = 12;
@@ -155,14 +160,21 @@ fn study_floors(ctx: &Ctx<'_>, acc: &mut Acc) {
         }
     }
     for (mat, values) in ctx.study.boxes.iter() {
-        for b in values.iter().filter(|b| b.tag.helper == Helper::CollarSeat && mat == Mat::Stone) {
+        for b in values
+            .iter()
+            .filter(|b| b.tag.helper == Helper::CollarSeat && mat == Mat::Stone)
+        {
             let corners: Vec<Vec3> = corners(&b.piece).iter().map(|p| ctx.place.point(*p)).collect();
             let top = corners.iter().map(|p| p.z).fold(f64::NEG_INFINITY, f64::max);
             let foot = corners.iter().map(|p| p.z).fold(f64::INFINITY, f64::min);
             if top.abs() > EPS || foot >= 0.0 {
                 continue;
             }
-            let plan: Vec<Vec2> = corners.iter().filter(|p| (p.z - top).abs() <= EPS).map(|p| Vec2::new(p.x, p.y)).collect();
+            let plan: Vec<Vec2> = corners
+                .iter()
+                .filter(|p| (p.z - top).abs() <= EPS)
+                .map(|p| Vec2::new(p.x, p.y))
+                .collect();
             acc.g.floors.push(StudyFloor {
                 poly: geo::ccw(hull(&plan)),
                 z: 0.0,
@@ -176,18 +188,26 @@ fn study_floors(ctx: &Ctx<'_>, acc: &mut Acc) {
 fn standing_stone(ctx: &Ctx<'_>) -> Vec<(Vec<Vec2>, [f64; 2])> {
     let mut out = Vec::new();
     for prim in &ctx.study.prims {
-        let Prim::Prism { mat, pb, y0, y1, .. } = prim else { continue };
+        let Prim::Prism { mat, pb, y0, y1, .. } = prim else {
+            continue;
+        };
         if prim.tag().helper == Helper::CollarSeat && *mat == Mat::Stone && *y0 >= -EPS {
             out.push((pb.iter().map(|p| plan2(ctx.place, *p)).collect(), [*y0, *y1]));
         }
     }
     for (mat, values) in ctx.study.boxes.iter() {
-        for b in values.iter().filter(|b| b.tag.helper == Helper::CollarSeat && mat == Mat::Stone) {
+        for b in values
+            .iter()
+            .filter(|b| b.tag.helper == Helper::CollarSeat && mat == Mat::Stone)
+        {
             let pts: Vec<Vec3> = corners(&b.piece).iter().map(|p| ctx.place.point(*p)).collect();
             let foot = pts.iter().map(|p| p.z).fold(f64::INFINITY, f64::min);
             let top = pts.iter().map(|p| p.z).fold(f64::NEG_INFINITY, f64::max);
             if foot >= -EPS {
-                out.push((hull(&pts.iter().map(|p| Vec2::new(p.x, p.y)).collect::<Vec<_>>()), [foot, top]));
+                out.push((
+                    hull(&pts.iter().map(|p| Vec2::new(p.x, p.y)).collect::<Vec<_>>()),
+                    [foot, top],
+                ));
             }
         }
     }
@@ -206,36 +226,76 @@ fn study_walls(acc: &mut Acc, stone: &[(Vec<Vec2>, [f64; 2])]) {
     }
 }
 
-/// The sides a door's leaf may stand open on, as the sign of its run off the glass line: into the hall first, then
-/// into the passage.
-const SWINGS: [f64; 2] = [-1.0, 1.0];
-
-/// The first side a leaf `leaf_l` long can stand open on at `u` along the face, from the glass line, clear of the
-/// keep-outs `keep` (Below's stair and shaft heads in the hall, the seat's standing stone): into the hall, else into
-/// the passage. Returns the leaf's middle's distance off the face (d) and the sign it runs toward; an error when
-/// neither side is clear.
-fn swing(ctx: &Ctx<'_>, s: &CollarSeat, u: f64, leaf_l: f64, keep: &[Vec<Vec2>]) -> Result<(f64, f64)> {
+/// Where a leaf `leaf_l` long stands open at `u` along the face: a quarter turn into the hall from the back of the
+/// glass's panel. Returns the leaf's middle's distance off the face (d), or `None` when that park zone meets Below's
+/// heads (`heads`: the stair's opening and the service shaft in the hall).
+fn park(ctx: &Ctx<'_>, s: &CollarSeat, u: f64, leaf_l: f64, heads: &[Vec<Vec2>]) -> Option<f64> {
     let f = &ctx.edges[ctx.bay.i];
-    let fr = s.door[1];
-    let set = ctx.lobby.set;
-    for sign in SWINGS {
-        // From the back of the glass's panel into the hall, or from the frame's face into the passage.
-        let from = if sign < 0.0 { s.glass - PANEL_DEPTH - set } else { s.glass + fr + set };
-        let to = from + sign * leaf_l;
-        let half = LEAF_T / HALF;
-        let foot: Vec<Vec2> = [[u - half, from], [u + half, from], [u + half, to], [u - half, to]]
-            .iter()
-            .map(|q| plan2(ctx.place, fpt(f, q[0], q[1])))
-            .collect();
-        let foot = geo::ccw(foot);
-        if !keep.iter().any(|k| k.len() >= 3 && geo::shares_area(&foot, k)) {
-            return Ok(((from + to) / HALF, sign));
+    let from = s.glass - PANEL_DEPTH - ctx.lobby.set;
+    let to = from - leaf_l;
+    let half = LEAF_T / HALF;
+    let foot: Vec<Vec2> = [[u - half, from], [u + half, from], [u + half, to], [u - half, to]]
+        .iter()
+        .map(|q| plan2(ctx.place, fpt(f, q[0], q[1])))
+        .collect();
+    let foot = geo::ccw(foot);
+    (!heads.iter().any(|k| k.len() >= 3 && geo::shares_area(&foot, k))).then_some((from + to) / HALF)
+}
+
+/// The walk from each Stadium exit (a stadium door) through its tower door to the stand before the lift hall's mouth,
+/// at the house's primary width: from the passage's floor a step inside the drum seam at the door's middle to where
+/// the street's primary route ends ([`WALK_CORE`]'s last leg).
+pub const WALK_EXIT: &str = "a Stadium exit through its tower door to the lift hall's mouth (the primary route)";
+
+/// The passage floor's samples ([`PASSAGE_STEP`] apart): across the passage between its jambs, from the seat's floor's
+/// edge behind the bay glass to a step inside the drum seam, less those under Below's heads or the seat's stone.
+fn passage_samples(ctx: &Ctx<'_>, acc: &mut Acc, s: &CollarSeat, stone: &[(Vec<Vec2>, [f64; 2])], heads: &[Vec<Vec2>]) {
+    let f = &ctx.edges[ctx.bay.i];
+    let [pl, pr] = s.passage;
+    let d_b = s.glass - FLOOR_BEHIND;
+    let inside = |poly: &[Vec2], p: Vec2| {
+        let n = poly.len();
+        n >= 3 && {
+            let sides: Vec<f64> = (0..n)
+                .map(|i| (poly[(i + 1) % n] - poly[i]).cross(p - poly[i]))
+                .collect();
+            sides.iter().all(|v| *v >= 0.0) || sides.iter().all(|v| *v <= 0.0)
         }
+    };
+    let mut u = pl + PASSAGE_STEP / HALF;
+    while u < pr {
+        let du = u - s.root[0];
+        let seam = s.root[1] - (s.seam * s.seam - du * du).max(0.0).sqrt() - SEAM_STEP;
+        let mut d = d_b + PASSAGE_STEP / HALF;
+        while d < seam {
+            let p = plan2(ctx.place, fpt(f, u, d));
+            let covered =
+                heads.iter().any(|h| inside(h, p)) || stone.iter().any(|(poly, z)| z[0] <= EPS && inside(poly, p));
+            if !covered {
+                acc.g.passage.push(p);
+            }
+            d += PASSAGE_STEP;
+        }
+        u += PASSAGE_STEP;
     }
-    Err(crate::FacadeError::UnknownKey {
-        table: NO_SWING,
-        key: format!("{:?} at {u:.3} along the drum face", ctx.tower),
-    })
+}
+
+/// The exits' walks ([`WALK_EXIT`]).
+fn exit_walks(ctx: &Ctx<'_>, acc: &mut Acc, s: &CollarSeat) {
+    let Some(stand) = acc.g.walks.iter().rev().find(|w| w.name == WALK_CORE).map(|w| w.to) else {
+        return;
+    };
+    let f = &ctx.edges[ctx.bay.i];
+    for &uc in &s.doors {
+        let du = uc - s.root[0];
+        let seam = s.root[1] - (s.seam * s.seam - du * du).max(0.0).sqrt();
+        acc.g.walks.push(Walk {
+            name: WALK_EXIT,
+            from: plan2(ctx.place, fpt(f, uc, seam - SEAM_STEP)).at_z(0.0),
+            to: stand,
+            width: PRIMARY,
+        });
+    }
 }
 
 /// Where the passage's floor goes on into the stadium past the drum seam (the Stadium's floor, whose edges it guards):
@@ -255,7 +315,12 @@ fn stadium_way(ctx: &Ctx<'_>, acc: &mut Acc, s: &CollarSeat) {
             u0 + (u1 - u0) * f64::from(k + 1) / f64::from(WAY_STEPS),
         );
         let inner = s.seam - WAY_DEPTH;
-        acc.g.ways.push(geo::ccw(vec![ring(a, s.seam), ring(b, s.seam), ring(b, inner), ring(a, inner)]));
+        acc.g.ways.push(geo::ccw(vec![
+            ring(a, s.seam),
+            ring(b, s.seam),
+            ring(b, inner),
+            ring(a, inner),
+        ]));
     }
 }
 
@@ -267,14 +332,10 @@ pub(crate) fn build(ctx: &Ctx<'_>, acc: &mut Acc) -> Result<()> {
     study_walls(acc, &stone);
     let s = seat(ctx)?;
     // The leaves' keep-outs: the seat's stone up to the leaves' height and Below's heads in the hall.
-    let mut keep: Vec<Vec<Vec2>> = stone
-        .iter()
-        .filter(|(_, z)| z[0] < s.door[2])
-        .map(|(p, _)| p.clone())
-        .collect();
-    keep.push(geo::ccw(ctx.places.stair.clone()));
-    keep.push(geo::ccw(ctx.places.shaft.clone()));
+    let heads = [geo::ccw(ctx.places.stair.clone()), geo::ccw(ctx.places.shaft.clone())];
     stadium_way(ctx, acc, s);
+    exit_walks(ctx, acc, s);
+    passage_samples(ctx, acc, s, &stone, &heads);
     let f = &ctx.edges[ctx.bay.i];
     let [dw, fr, _, head] = s.door;
     let tr = s.door[2];
@@ -311,9 +372,16 @@ pub(crate) fn build(ctx: &Ctx<'_>, acc: &mut Acc) -> Result<()> {
             // partner's pull), its pull toward the door's middle either way.
             let own = uc + k * (dw + fr) / HALF;
             let stacked = uc - k * (dw + fr) / HALF + k * (LEAF_T + PULL_OUT + PULL[0] + ctx.lobby.set);
-            let (u, (mid, sign), toward) = match swing(ctx, s, own, leaf_l, &keep) {
-                Ok(at) => (own, at, -k),
-                Err(_) => (stacked, swing(ctx, s, stacked, leaf_l, &keep)?, k),
+            let (u, mid, toward) = match park(ctx, s, own, leaf_l, &heads) {
+                Some(mid) => (own, mid, -k),
+                None => (
+                    stacked,
+                    park(ctx, s, stacked, leaf_l, &heads).ok_or_else(|| crate::FacadeError::UnknownKey {
+                        table: NO_PARK,
+                        key: format!("{:?} at {uc:.3} along the drum face", ctx.tower),
+                    })?,
+                    k,
+                ),
             };
             let leaf_c = plan2(ctx.place, fpt(f, u, mid)).at_z(tr / HALF);
             let leaf = upright(leaf_c, out, [leaf_l, LEAF_T, tr]);
@@ -321,8 +389,8 @@ pub(crate) fn build(ctx: &Ctx<'_>, acc: &mut Acc) -> Result<()> {
             acc.push(id, geo::row(&leaf, &glass, tag)?, SOLID, None);
             let [pw, ph, pt] = PULL;
             let pu = u + toward * PULL_OUT;
-            let free = mid + sign * leaf_l / HALF;
-            let pull_c = plan2(ctx.place, fpt(f, pu, free - sign * PULL_IN)).at_z(tr / HALF);
+            let free = mid - leaf_l / HALF;
+            let pull_c = plan2(ctx.place, fpt(f, pu, free + PULL_IN)).at_z(tr / HALF);
             let pull = upright(pull_c, out, [pt, pw, ph]);
             let tag = acc.tag(Helper::CollarSeat, site);
             acc.push(id, geo::row(&pull, &rail, tag)?, SOLID, None);

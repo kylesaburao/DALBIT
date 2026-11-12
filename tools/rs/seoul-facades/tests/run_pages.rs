@@ -247,11 +247,19 @@ fn cold_and_warm_runs_write_the_same_bytes() {
         assert_eq!(kinds.iter().filter(|k| **k == "street").count(), 1, "{kinds:?}");
         for d in doors {
             let fields: BTreeSet<&str> = d.as_object().unwrap().keys().map(String::as_str).collect();
-            assert_eq!(fields, ["centre", "clear", "frame", "glass", "head", "kind"].into_iter().collect());
+            assert_eq!(
+                fields,
+                ["centre", "clear", "frame", "glass", "head", "kind"]
+                    .into_iter()
+                    .collect()
+            );
             let (a, b) = (&d["glass"]["a"], &d["glass"]["b"]);
             let span = (b["x"].as_f64().unwrap() - a["x"].as_f64().unwrap())
                 .hypot(b["y"].as_f64().unwrap() - a["y"].as_f64().unwrap());
-            assert!((span - d["clear"].as_f64().unwrap()).abs() < 1e-2, "a door's glass spans its clear width");
+            assert!(
+                (span - d["clear"].as_f64().unwrap()).abs() < 1e-2,
+                "a door's glass spans its clear width"
+            );
             assert!(d["head"].as_f64().unwrap() > 0.0);
         }
         let ids: Vec<&serde_json::Value> = t["archDomains"].as_array().unwrap().iter().map(|d| &d["id"]).collect();

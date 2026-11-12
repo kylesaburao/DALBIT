@@ -156,7 +156,10 @@ struct OwnStair {
 /// Below's heads fact in `repo`.
 pub fn below_fact(repo: &Path) -> Result<BelowFact> {
     let path = repo.join(BELOW_FACT);
-    let text = std::fs::read_to_string(&path).map_err(|source| SeoulError::Io { path: path.clone(), source })?;
+    let text = std::fs::read_to_string(&path).map_err(|source| SeoulError::Io {
+        path: path.clone(),
+        source,
+    })?;
     parse_fact(&text, &path.display().to_string())
 }
 
@@ -193,9 +196,21 @@ fn door_span(s: &BelowShaft) -> Result<[Xy; 2]> {
         });
     }
     let t = (s.door_mid - a.y) / dy;
-    let mid = Xy { x: a.x + dx * t, y: a.y + dy * t };
+    let mid = Xy {
+        x: a.x + dx * t,
+        y: a.y + dy * t,
+    };
     let (ex, ey) = (dx / len * s.door_w / HALF, dy / len * s.door_w / HALF);
-    Ok([Xy { x: mid.x - ex, y: mid.y - ey }, Xy { x: mid.x + ex, y: mid.y + ey }])
+    Ok([
+        Xy {
+            x: mid.x - ex,
+            y: mid.y - ey,
+        },
+        Xy {
+            x: mid.x + ex,
+            y: mid.y + ey,
+        },
+    ])
 }
 
 /// A number on the page's lattice.
@@ -207,14 +222,21 @@ fn num(v: f64) -> Result<Value> {
 fn pts(points: &[Xy]) -> Result<Value> {
     let items = points
         .iter()
-        .map(|p| Ok(Value::Map(Map::from_entries([(X.to_owned(), num(p.x)?), (Y.to_owned(), num(p.y)?)])?)))
+        .map(|p| {
+            Ok(Value::Map(Map::from_entries([
+                (X.to_owned(), num(p.x)?),
+                (Y.to_owned(), num(p.y)?),
+            ])?))
+        })
         .collect::<Result<Vec<_>>>()?;
     Ok(Value::List(items))
 }
 
 /// A map of `entries` in their order.
 fn map(entries: Vec<(&str, Value)>) -> Result<Value> {
-    Ok(Value::Map(Map::from_entries(entries.into_iter().map(|(k, v)| (k.to_owned(), v)))?))
+    Ok(Value::Map(Map::from_entries(
+        entries.into_iter().map(|(k, v)| (k.to_owned(), v)),
+    )?))
 }
 
 /// The `BelowHeads` table the run builds from and writes (module doc): Below's fact in `repo` joined with the Towers
@@ -253,7 +275,12 @@ pub fn heads_table(fact: &BelowFact) -> Result<Value> {
         let landing = map(vec![(key::POLY, pts(&b.landing.poly)?)])?;
         towers.push((
             tower,
-            map(vec![(Z_KEY, num(b.z)?), (key::STAIR, stair), (key::SHAFT, shaft), (LANDING_KEY, landing)])?,
+            map(vec![
+                (Z_KEY, num(b.z)?),
+                (key::STAIR, stair),
+                (key::SHAFT, shaft),
+                (LANDING_KEY, landing),
+            ])?,
         ));
     }
     map(towers)

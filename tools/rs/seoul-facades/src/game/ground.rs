@@ -33,6 +33,7 @@ pub mod places;
 mod stops;
 
 pub use hall::WALK_CORE;
+pub use joint::WALK_EXIT;
 pub use legs::{WALK_LEG, WALK_PARK};
 
 use std::collections::BTreeMap;
@@ -232,6 +233,8 @@ pub struct Ground {
     pub ways: Vec<Vec<Vec2>>,
     /// Each stop's reserved volume: what must keep out of it (the lit rooms behind its glass).
     pub stops: Vec<StopVolume>,
+    /// The passage floor's samples the checks stand on a floor (`joint`: from the drum seam to the hall's floor).
+    pub passage: Vec<Vec2>,
 }
 
 /// What every part of the ground level reads.
@@ -376,6 +379,11 @@ pub fn layout(t: &Tower, bay: &StadiumBay, place: &Placement, inputs: &Inputs<'_
     let hits = check::intrusions(&acc.g.out, t, place, &band, &acc.g.doors, inputs.lobby.set)?;
     acc.g.changes.extend(hits);
     Ok(acc.g)
+}
+
+/// The element holding the hall's heads (`Lobby.Heads`): Below's stair guard, the service shaft's walls and its door.
+pub fn heads_element(tower: TowerKey) -> ElementId {
+    ElementId::new(tower, ElementKind::Lobby, hall::B_HALL, hall::F_HEADS, 0)
 }
 
 /// The ground level's rows and lights ([`layout`]'s).

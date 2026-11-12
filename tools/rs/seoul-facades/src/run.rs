@@ -156,7 +156,9 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
         .finish();
     let pages = inputs.repo.join(checks::PEER_PAGES);
     let mut site = SiteData::load()?;
-    let (seat_fit, fit_lines) = fit::seat_fit(&band::page_portal(&pages)?, &site)?;
+    let places = places::read_run(inputs.repo, &pages)?;
+    let (mut seat_fit, fit_lines) = fit::seat_fit(&band::page_portal(&pages)?, &site)?;
+    seat_fit.heads = fit::heads(&places);
     site.seat_fit = seat_fit;
     let stage1 = stage1::build(&site)?;
     let mut out = RunOut {
@@ -168,7 +170,6 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
         checks: Vec::new(),
         heads: places::below_heads(inputs.repo)?,
     };
-    let places = places::read_run(inputs.repo, &inputs.repo.join(checks::PEER_PAGES))?;
     let storey = StoreyRule {
         m_per_stud: datum::M_PER_STUD,
         lower_storey: kit
@@ -233,6 +234,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                         heights: &heights,
                         coplanar,
                         pieces: &pieces,
+                        routes: inputs.checks,
                     },
                 )?;
                 let study = StudyTower::of_tower_key(key);
@@ -252,6 +254,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                         report: game.report.clone(),
                         lifts: game.lifts.clone(),
                         intrusions: game.intrusions.clone(),
+                        joint: game.joint.clone(),
                     });
                 }
                 to_cache(cache, &fingerprint, game, &out.hooks)?

@@ -4,7 +4,8 @@
 //! The volume is two parts, as b3's `depth_in`:
 //! - the drum: inside the drum's outer line (`seoul_towers::drum_line::outer_line`) from the street
 //!   (`RoofDims::STREET_Z`) up to the roof's top skin over the point, or the drum's top (the Stadium page's
-//!   `interfaces.drumTop`) where no Roof row stands over it;
+//!   `interfaces.drumTop`) where no Roof row stands over it; across each joint span ([`JointSpan`]), from the street to
+//!   the span's head, inside the glazed closure's outer face instead;
 //! - the roof: where Roof rows stand over the point, from the lowest row's bottom to the highest row's top there, and
 //!   no deeper than the point lies inside a row's upright faces (b3's roof part measures heights only, its slab having
 //!   no sides inside the roof's plan; here a point on a Roof row's side face, where a piece cut against the
@@ -27,6 +28,34 @@ pub struct Stadium {
     drum_top: f64,
     street: f64,
     bounds: Aabb3,
+    spans: Vec<JointSpan>,
+}
+
+/// A joint span, where the stadium's wall from the street to the span's head is b5's glazed closure, not the drum: its
+/// bearings about the drum's centre (radians, `from` counter-clockwise to `to`), the closure's outer face's radius and
+/// the span's head.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct JointSpan {
+    /// The drum's centre.
+    pub root: Vec2,
+    /// The span's first bearing.
+    pub from: f64,
+    /// Its last, counter-clockwise from `from`.
+    pub to: f64,
+    /// The closure's outer face's radius (the drum seam).
+    pub seam: f64,
+    /// The span's head.
+    pub head: f64,
+}
+
+impl JointSpan {
+    /// How far the plan point `p` lies inside the closure's outer face, when it stands in the span's bearings.
+    fn depth(&self, p: Vec2) -> Option<f64> {
+        let d = p - self.root;
+        let turn = std::f64::consts::TAU;
+        let a = (d.y.atan2(d.x) - self.from).rem_euclid(turn);
+        (a <= (self.to - self.from).rem_euclid(turn)).then(|| self.seam - d.length())
+    }
 }
 
 impl Stadium {
@@ -52,7 +81,16 @@ impl Stadium {
             drum_top,
             street,
             bounds,
+            spans: Vec::new(),
         })
+    }
+
+    /// The volume with the joint spans `spans` (b6's ruling on brief 64 item 30.1): across each, from the street to
+    /// the span's head, the wall is the closure's outer face in place of the drum's outer line.
+    #[must_use]
+    pub fn with_spans(mut self, spans: &[JointSpan]) -> Self {
+        self.spans = spans.to_vec();
+        self
     }
 
     /// A box holding the whole volume.
@@ -80,7 +118,13 @@ impl Stadium {
         let xy = p.plan();
         let over = self.roof.extent_at(xy)?;
         let ceiling = over.map_or(self.drum_top, |s| s.hi);
-        let drum = plan_depth(&self.drum, xy).min(p.z - self.street).min(ceiling - p.z);
+        let wall = self
+            .spans
+            .iter()
+            .filter(|s| p.z <= s.head)
+            .find_map(|s| s.depth(xy))
+            .unwrap_or_else(|| plan_depth(&self.drum, xy));
+        let drum = wall.min(p.z - self.street).min(ceiling - p.z);
         let roof = over.map_or(f64::NEG_INFINITY, |s| (p.z - s.lo).min(s.hi - p.z).min(s.side));
         Ok(drum.max(roof))
     }
