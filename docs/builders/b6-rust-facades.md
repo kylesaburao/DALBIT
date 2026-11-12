@@ -179,6 +179,10 @@ checks (the director). A fresh `playtest` subagent (Sonnet) in MOONLIGHT, main p
 - The Rust Towers pages' header still names seoul_plan.py and "pages 1 to 12"; it should name the towers binary and 13.
 - Folders and Models (D1a, `b6-64-d1a`): three tests, the README and its suites left; b4's deploy driver builds on it.
 - Adopt b4's clash crate (broad phase for the checks) once it lands.
+- src/lower/set_back.rs `set_back_against` is one pass: a face stepped off one fixed plane is never tested where it lands
+  (b7's case on SKY GATE). Nothing fails on main; item 30's FAIL had another cause. Fix by construction: a fixed layer per
+  row class, offset = layer x set off its plane, computed once, lined up with b7's detail_rows layer table. No re-run loop
+  (the director).
 - Review findings 7 and 8: the keep-outs are reserved only inside checks, and the generator reads its own
   SeoulPlanTowers output.
 - Point seoul-facades' keep-out class names (stadium-drum-wall, stadium-rig-clearance, with rings split from envelopes
