@@ -15,14 +15,17 @@
 --   Rail       right middle, sliding up         the right-edge disc column (EdgeSlot's box of the present discs)
 --   TopStack   top centre, sliding down         the top status pills and passing messages
 --   LeftStack  top left, sliding down           the chat window (pinned) and the cards under it
---   Action     bottom centre, sliding up        the emergency action pill (item 173.1)
---   Hotbar     bottom centre, sliding up        the tools' hotbar
+--   Action     bottom centre, up and sideways   the emergency action pill (item 173.1); it alone may cover a Panel
+--   Hotbar     bottom centre, up and sideways   the tools' hotbar
 --   Touch      bottom right, sliding left       Roblox's jump button and thumbstick (pinned), the RUN disc; on touch only
 --   Band       top centre, sliding down         the MOON toast and the staff banner
 --   Corner     bottom left, sliding up          the shift pill (item 173.2) and the tipsy indicator
--- and the gap (a Kit.Display spacing name) an element of the region keeps from whatever it clears.
--- The one rule. Claims are placed highest priority first (ties by name). Each takes the first place along its region's
--- slide, from the anchor, that is inside the area and keeps its region's gap from every element already placed; it
+-- and the gap (a Kit.Display spacing name) of the region, at the HUD scale and never under TargetSpacing device px (ui-loop
+-- metric 6): two placed boxes keep the larger of their regions' gaps, a placed box beside a pinned one its own region's,
+-- and two pinned boxes only stay apart (their owners space them).
+-- The one rule. Claims are placed highest priority first (ties by name). Each takes the nearest place to its anchor
+-- (along its region's slide, and for the pill and the hotbar sideways too: the least move in all) that is inside the
+-- area and keeps its region's gap from every element already placed; it
 -- also keeps clear of the places the lower claims of other regions would take at their own anchors, as many of them as
 -- it can: highest priority first, each kept while a place clear of it and of those kept before remains. So a higher element occludes a lower one,
 -- which then slides further along its own region or, with no place left, hides; and a higher element leaves a lower one
@@ -31,12 +34,20 @@
 -- owner spaces it from the other pinned boxes, so between two pinned boxes only an intersection counts.
 -- Touch claims take part only on a touch screen. A claim with `keep` holds its place while hidden (`visible` false): it
 -- is placed and cleared like a shown one but returns nil, so the elements round it never move when it comes and goes.
+-- The one overlay (item 180.1): a region may name one region it covers (HudRegions.Spec's `covers`), and boxes of the
+-- two never count against each other; only the emergency pill's Action region does, over a Panel, so it stays on top of
+-- an open panel. Every other pair of shown boxes never overlaps. A shown claim with `hides` hides every claim in those
+-- regions, whether or not they would fit (item 180.2: the open DJ panel hides the hotbar, the top stack, the corner and
+-- the left cards, item 155.2). The solve also names each pinned claim it hid, so the glue hides it or, for a Roblox
+-- control (the jump button, the thumbstick), disables it until it shows again (item 180.4).
 --   HudRegions.Region                       the regions' names (above)
 --   HudRegions.Align, HudRegions.Slide      the anchors' names (Start, Centre, End) and the slides' (Left, Right, Up, Down)
 --   HudRegions.Spec                         each region's anchor (across, down: Start, Centre, End), slide (Left, Right,
---                                           Up, Down) and gap (a Spacing name)
+--                                           Up, Down), gap (a Spacing name), sideways and covers
 --   HudRegions.area(screen, spacing) -> Rect                the area every placed element stays inside
---   HudRegions.solve(screen, claims, spacing) -> { [string]: Rect }   each shown claim's box by name; a hidden one absent
+--   HudRegions.solve(screen, claims, spacing) -> ({ [string]: Rect }, { string })   each shown claim's box by name (a
+--                                           hidden one absent), and the names of the shown pinned claims it hid, sorted
+--   HudRegions.mayCover(a, b) -> boolean                    boxes of regions a and b may overlap (the one overlay)
 --   HudRegions.overlaps(a, b, gap) -> boolean               two boxes come nearer than `gap` (0: they intersect)
 --   HudRegions.inside(r, area) -> boolean                   `r` lies within `area`
 -- Kit values (read by name from Kit.Display by the caller): ScreenMargin, ButtonGap and RowGap, px at ReferenceHeight
@@ -59,7 +70,7 @@ export type Screen = { w: number, h: number, scale: number, touch: boolean, safe
 -- Kit.Display's spacing (read by name), px at ReferenceHeight
 export type Spacing = { ScreenMargin: number, ButtonGap: number, RowGap: number, TargetSpacing: number }
 -- one element's claim: its region, its size, its priority (higher occludes lower), whether it shows; `at` pins it to a
--- measured box (an element Roblox places); `keep` holds its place while it hides
+-- box its owner places; `keep` holds its place while it hides; `hides` the regions whose claims all hide while it shows
 export type Claim = {
 	region: Region,
 	size: Size,
@@ -67,8 +78,17 @@ export type Claim = {
 	visible: boolean,
 	at: Rect?,
 	keep: boolean?,
+	hides: { Region }?,
 }
-export type RegionSpec = { across: Align, down: Align, slide: Slide, gap: GapName }
+-- a region's anchor (across, down), its slide, its gap, whether it also slides sideways, and the one region it may cover
+export type RegionSpec = {
+	across: Align,
+	down: Align,
+	slide: Slide,
+	gap: GapName,
+	sideways: boolean,
+	covers: Region?,
+}
 
 local EPS = 1e-6
 
@@ -101,23 +121,38 @@ local DEVICE_PX: { [GapName]: boolean } = table.freeze({ [G.TargetSpacing] = tru
 HudRegions.Align = A
 HudRegions.Slide = S
 
-local function spec(across: Align, down: Align, slide: Slide, gap: GapName): RegionSpec
-	return table.freeze({ across = across, down = down, slide = slide, gap = gap })
+local function regionSpec(
+	across: Align,
+	down: Align,
+	slide: Slide,
+	gap: GapName,
+	sideways: boolean?,
+	covers: Region?
+): RegionSpec
+	return table.freeze({
+		across = across,
+		down = down,
+		slide = slide,
+		gap = gap,
+		sideways = sideways == true,
+		covers = covers,
+	})
 end
 
 -- the gaps: a panel ButtonGap from the rail (a disc and the panel it opens); the rail ScreenMargin over the jump button
 -- (EdgeSlot's floor); the touch controls and the corner TargetSpacing (the RUN disc beside the jump button, the shift
--- pill over the thumbstick area); the rows of the stacks, the pill and the hotbar RowGap (control to control)
+-- pill over the thumbstick area); the rows of the stacks, the pill and the hotbar RowGap (control to control). The pill
+-- and the hotbar also slide sideways (item 180.3); the pill alone may cover a panel (item 180.1)
 local SPEC: { [Region]: RegionSpec } = table.freeze({
-	Panel = spec(A.End, A.End, S.Left, G.ButtonGap),
-	Rail = spec(A.End, A.Centre, S.Up, G.ScreenMargin),
-	TopStack = spec(A.Centre, A.Start, S.Down, G.RowGap),
-	LeftStack = spec(A.Start, A.Start, S.Down, G.RowGap),
-	Action = spec(A.Centre, A.End, S.Up, G.RowGap),
-	Hotbar = spec(A.Centre, A.End, S.Up, G.RowGap),
-	Touch = spec(A.End, A.End, S.Left, G.TargetSpacing),
-	Band = spec(A.Centre, A.Start, S.Down, G.RowGap),
-	Corner = spec(A.Start, A.End, S.Up, G.TargetSpacing),
+	Panel = regionSpec(A.End, A.End, S.Left, G.ButtonGap),
+	Rail = regionSpec(A.End, A.Centre, S.Up, G.ScreenMargin),
+	TopStack = regionSpec(A.Centre, A.Start, S.Down, G.RowGap),
+	LeftStack = regionSpec(A.Start, A.Start, S.Down, G.RowGap),
+	Action = regionSpec(A.Centre, A.End, S.Up, G.RowGap, true, HudRegions.Region.Panel),
+	Hotbar = regionSpec(A.Centre, A.End, S.Up, G.RowGap, true),
+	Touch = regionSpec(A.End, A.End, S.Left, G.TargetSpacing),
+	Band = regionSpec(A.Centre, A.Start, S.Down, G.RowGap),
+	Corner = regionSpec(A.Start, A.End, S.Up, G.TargetSpacing),
 })
 HudRegions.Spec = SPEC
 
@@ -146,6 +181,10 @@ function HudRegions.inside(r: Rect, area: Rect): boolean
 		and r.y + r.h <= area.y + area.h + EPS
 end
 
+function HudRegions.mayCover(a: Region, b: Region): boolean
+	return SPEC[a].covers == b or SPEC[b].covers == a
+end
+
 -- where along one axis a box `size` long stands in the area's stretch from `from`, `length` long
 local function along(align: Align, from: number, length: number, size: number): number
 	if align == A.Start then
@@ -167,16 +206,23 @@ local function anchored(claim: Claim, area: Rect): Rect
 	return { x = along(r.across, area.x, area.w, w), y = along(r.down, area.y, area.h, h), w = w, h = h }
 end
 
--- the box `start` moved `d` px along `slide`
-local function moved(start: Rect, slide: Slide, d: number): Rect
+-- the box `start` moved `d` px along `slide` and `side` px across (left negative)
+local function moved(start: Rect, slide: Slide, d: number, side: number): Rect
+	local r = { x = start.x, y = start.y, w = start.w, h = start.h }
 	if slide == S.Left then
-		return { x = start.x - d, y = start.y, w = start.w, h = start.h }
+		r.x -= d
+		r.y += side
 	elseif slide == S.Right then
-		return { x = start.x + d, y = start.y, w = start.w, h = start.h }
+		r.x += d
+		r.y += side
 	elseif slide == S.Up then
-		return { x = start.x, y = start.y - d, w = start.w, h = start.h }
+		r.y -= d
+		r.x += side
+	else
+		r.y += d
+		r.x += side
 	end
-	return { x = start.x, y = start.y + d, w = start.w, h = start.h }
+	return r
 end
 
 -- how far along `slide` the box `start` moves to stand `gap` past `o`
@@ -191,51 +237,99 @@ local function past(start: Rect, o: Rect, slide: Slide, gap: number): number
 	return o.y + o.h + gap - start.y
 end
 
--- the boxes of `all` that are not in `pinned`
-local function unpinned(all: { Rect }, pinned: { Rect }): { Rect }
-	local out: { Rect } = {}
-	for _, r in all do
-		if table.find(pinned, r) == nil then
-			table.insert(out, r)
-		end
+-- the moves across the slide that stand the box `start` `gap` to either side of `o` (negative: left or up)
+local function aside(start: Rect, o: Rect, slide: Slide, gap: number): (number, number)
+	if slide == S.Up or slide == S.Down then
+		return o.x - gap - (start.x + start.w), o.x + o.w + gap - start.x
 	end
-	return out
+	return o.y - gap - (start.y + start.h), o.y + o.h + gap - start.y
 end
 
-local function clears(r: Rect, obstacles: { Rect }, gap: number): boolean
-	for _, o in obstacles do
-		if HudRegions.overlaps(r, o, gap) then
-			return false
+-- a box placed or held, with its region and whether its owner placed it (pinned)
+type Placed = { rect: Rect, region: Region, pinned: boolean }
+-- a candidate move: `d` along the slide and `side` across it
+type Move = { d: number, side: number }
+
+-- `r` (of `region`, pinned or not) keeps `gap` from every box of `others` it may not cover; between two pinned boxes only
+-- an intersection counts (their owners space them)
+-- the gaps by region, px
+type Gaps = { [Region]: number }
+
+-- the gap between a box of region a and one of region b (each pinned or not): none between two pinned boxes (their
+-- owners space them), the unpinned one's region gap beside a pinned box, else the larger of the two regions' gaps
+local function between(gaps: Gaps, a: Region, aPinned: boolean, b: Region, bPinned: boolean): number
+	if aPinned and bPinned then
+		return 0
+	elseif aPinned then
+		return gaps[b]
+	elseif bPinned then
+		return gaps[a]
+	end
+	return math.max(gaps[a], gaps[b])
+end
+
+local function clears(r: Rect, region: Region, pinned: boolean, others: { Placed }, gaps: Gaps): boolean
+	for _, o in others do
+		if not HudRegions.mayCover(region, o.region) then
+			local g = between(gaps, region, pinned, o.region, o.pinned)
+			if HudRegions.overlaps(r, o.rect, g) then
+				return false
+			end
 		end
 	end
 	return true
 end
 
--- the first place along the slide from `start` inside `area` that keeps `gap` from every obstacle; nil when none
-local function slideTo(start: Rect, slide: Slide, gap: number, area: Rect, obstacles: { Rect }): Rect?
-	local steps = { 0 }
-	for _, o in obstacles do
-		local d = past(start, o, slide, gap)
+-- every move worth trying from `start`, nearest first: along the slide to the anchor or `gap` past each box of `others`,
+-- and, for a region that also slides sideways, across it to the anchor or `gap` beside each box
+local function moves(start: Rect, region: Region, others: { Placed }, gaps: Gaps): { Move }
+	local spec = SPEC[region]
+	local ds, sides = { 0 }, { 0 }
+	for _, o in others do
+		local gap = between(gaps, region, false, o.region, o.pinned)
+		local d = past(start, o.rect, spec.slide, gap)
 		if d > 0 then
-			table.insert(steps, d)
+			table.insert(ds, d)
+		end
+		if spec.sideways then
+			local a, b = aside(start, o.rect, spec.slide, gap)
+			table.insert(sides, a)
+			table.insert(sides, b)
 		end
 	end
-	table.sort(steps)
-	for _, d in steps do
-		local r = moved(start, slide, d)
-		if HudRegions.inside(r, area) and clears(r, obstacles, gap) then
-			return r
+	local out: { Move } = {}
+	for _, d in ds do
+		for _, side in sides do
+			table.insert(out, { d = d, side = side })
 		end
 	end
-	return nil
+	table.sort(out, function(m: Move, n: Move): boolean
+		local a, b = m.d + math.abs(m.side), n.d + math.abs(n.side)
+		if a ~= b then
+			return a < b
+		end
+		return math.abs(m.side) < math.abs(n.side)
+	end)
+	return out
 end
 
--- the claims that take part, highest priority first (ties by name)
+-- the claims that take part, highest priority first (ties by name): shown or kept, on touch or not a Touch claim, and
+-- not in a region a shown claim hides (Claim.hides)
 local function ordered(claims: { [string]: Claim }, touch: boolean): { string }
+	local hidden: { [Region]: boolean } = {}
+	for _, claim in claims do
+		local hides = claim.hides
+		if claim.visible and hides ~= nil and (touch or claim.region ~= HudRegions.Region.Touch) then
+			for _, region: Region in hides do
+				hidden[region] = true
+			end
+		end
+	end
 	local names = {}
 	for name, claim in claims do
 		local takesPart = claim.visible or claim.keep == true
-		if takesPart and (touch or claim.region ~= HudRegions.Region.Touch) then
+		local onScreen = touch or claim.region ~= HudRegions.Region.Touch
+		if takesPart and onScreen and hidden[claim.region] ~= true then
 			table.insert(names, name)
 		end
 	end
@@ -249,69 +343,99 @@ local function ordered(claims: { [string]: Claim }, touch: boolean): { string }
 	return names
 end
 
--- the place of claim i of `names`, clear of `placed` and of as many of the lower claims' anchored places in other
--- regions as it can (highest first); nil when it hides
+-- the place of claim i of `names`: clear of `placed` and of as many of the lower claims' anchored places in other
+-- regions as it can (highest first, each kept while a place clear of it remains); nil when it hides
 local function placeOne(
 	names: { string },
 	i: number,
 	claims: { [string]: Claim },
 	starts: { [string]: Rect },
-	placed: { Rect },
-	pinnedPlaced: { Rect },
+	placed: { Placed },
 	area: Rect,
-	gap: number
+	gaps: Gaps
 ): Rect?
 	local claim = claims[names[i]]
 	local start = starts[names[i]]
 	if claim.at ~= nil then
-		-- a pinned box's owner spaces it from the other pinned boxes; from the rest it keeps its region's gap
-		local ok = clears(start, pinnedPlaced, 0) and clears(start, unpinned(placed, pinnedPlaced), gap)
-		return if ok then start else nil
+		return if clears(start, claim.region, true, placed, gaps) then start else nil
 	end
-	local lower: { Rect } = {}
+	local lower: { Placed } = {}
 	for j = i + 1, #names do
-		if claims[names[j]].region ~= claim.region then
-			table.insert(lower, starts[names[j]])
+		local other = claims[names[j]]
+		if other.region ~= claim.region then
+			table.insert(lower, { rect = starts[names[j]], region = other.region, pinned = other.at ~= nil })
 		end
 	end
-	local slide: Slide = SPEC[claim.region].slide
-	-- the lower places it can keep clear of, highest first: each one kept only while a place clear of it remains
-	local obstacles = table.clone(placed)
-	for _, r in lower do
-		table.insert(obstacles, r)
-		if slideTo(start, slide, gap, area, obstacles) == nil then
-			table.remove(obstacles)
+	local spec = SPEC[claim.region]
+	local all = table.clone(placed)
+	table.move(lower, 1, #lower, #all + 1, all)
+	local tries = moves(start, claim.region, all, gaps)
+	-- the first move that fits among `others`, from index `from`; nil when none
+	local function first(from: number, others: { Placed }): number?
+		for k = from, #tries do
+			local r = moved(start, spec.slide, tries[k].d, tries[k].side)
+			if HudRegions.inside(r, area) and clears(r, claim.region, false, others, gaps) then
+				return k
+			end
+		end
+		return nil
+	end
+	local kept = table.clone(placed)
+	local at = first(1, kept)
+	if at == nil then
+		return nil
+	end
+	for _, o in lower do
+		table.insert(kept, o)
+		local further = first(at, kept)
+		if further ~= nil then
+			at = further
+		else
+			table.remove(kept)
 		end
 	end
-	return slideTo(start, slide, gap, area, obstacles)
+	return moved(start, spec.slide, tries[at].d, tries[at].side)
 end
 
-function HudRegions.solve(screen: Screen, claims: { [string]: Claim }, spacing: Spacing): { [string]: Rect }
+function HudRegions.solve(
+	screen: Screen,
+	claims: { [string]: Claim },
+	spacing: Spacing
+): ({ [string]: Rect }, { string })
 	local area = HudRegions.area(screen, spacing)
 	local names = ordered(claims, screen.touch)
 	local starts: { [string]: Rect } = {}
 	for _, name in names do
 		starts[name] = anchored(claims[name], area)
 	end
-	local placed: { Rect } = {}
-	local pinnedPlaced: { Rect } = {}
+	local gaps: Gaps = {}
+	for region: Region, spec in SPEC do
+		local gapName: GapName = spec.gap
+		local scaled = if DEVICE_PX[gapName] == true then spacing[gapName] else spacing[gapName] * screen.scale
+		gaps[region] = math.max(scaled, spacing.TargetSpacing)
+	end
+	local placed: { Placed } = {}
 	local out: { [string]: Rect } = {}
 	for i, name in names do
 		local claim = claims[name]
-		local gapName: GapName = SPEC[claim.region].gap
-		local gap = if DEVICE_PX[gapName] == true then spacing[gapName] else spacing[gapName] * screen.scale
-		local r = placeOne(names, i, claims, starts, placed, pinnedPlaced, area, gap)
+		local r = placeOne(names, i, claims, starts, placed, area, gaps)
 		if r ~= nil then
-			table.insert(placed, r)
-			if claim.at ~= nil then
-				table.insert(pinnedPlaced, r)
-			end
+			table.insert(placed, { rect = r, region = claim.region, pinned = claim.at ~= nil })
 			if claim.visible then
 				out[name] = r
 			end
 		end
 	end
-	return out
+	-- the pinned controls the glue disables (item 180.4): shown on this screen, but hidden by the solve
+	local disabled: { string } = {}
+	for name, claim in claims do
+		local onScreen = screen.touch or claim.region ~= HudRegions.Region.Touch
+		if claim.at ~= nil and claim.visible and onScreen and out[name] == nil then
+			table.insert(disabled, name)
+		end
+	end
+	table.sort(disabled)
+	return out, disabled
 end
 
 return table.freeze(HudRegions)
