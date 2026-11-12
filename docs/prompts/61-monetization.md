@@ -1121,3 +1121,19 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
         titles, the coin Amount instead of "MOON 250", one glass plate, the components' letter-spacing.
      4. **Old phone boards:** "Retire them": PhoneConfirm, PhoneEquip, PhoneGift, PhoneGiftConfirm, PhoneViewPass and
         States go; PhoneItem and Shop cover them (docs only).
+     5. **Event names:** "No names": EVENTS shows the event and its time; MOONRISE is dropped.
+     6. **Board detail:** "Follow the boards": STATS and EVENTS numbers on VALUE 14 at the 28 pitch (not HEADING 12);
+        the GOALS columns (count, +coin, action) each as wide as its widest value, SectionGap 16 apart (not RowGap 8).
+        components.md and HudList.List change to match.
+     7. **Minor points:** "Accept all": the 56 px balance (the approved Shop header); SWAP on every unfinished TONIGHT
+        goal; INCLUDES, NOT YET and ROLE added, the hint headers dropped.
+190. **ECLIPSE player DJ, the user's answers** (2026-11-12, g4's survey questions, asked by the director):
+     1. **Hina when a player takes the booth:** "Steps aside, animates only": she moves to her spot beside the booth and
+        hypes by movement, with no spoken lines (as HANMADANG's NPCs, item 147.2); this replaces 6c-design item 13's
+        spoken hype.
+     2. **The hand-over:** "At once", as at HANMADANG.
+     3. **Event night** (item 146.3): "Yes, join and wait": players may join the paused line, which resumes in order after
+        the event; the two guest DJs wait at the booth's two waiting spots while Hina is at her spot beside the booth.
+     4. **On and off the booth:** "Moved there, as HANMADANG": a JOIN point on the club floor, moved onto the booth when
+        called up and back to the JOIN point after the turn.
+     5. **The cheer from good blends** (item 146.4): "Dancers only": the dancers react; no HypeCheer sound.
