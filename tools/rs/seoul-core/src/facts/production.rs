@@ -1,12 +1,13 @@
 //! Production's cross-section fact types (`docs/detail-notes/62/rust-production-stadium.md` section 3.1), one file per
 //! family, each field in the Python table's order:
 //!
-//! - [`compounds`]: [`CompoundIndex`], [`RiserBox`], [`CompoundRow`] and its parts;
-//! - [`rig`]: [`PortalTop`], [`PaHang`] (the ring and hanger facts are [`crate::facts::peers`]' `RigRing`, `Hanger`);
-//! - [`show`]: [`Spots`], [`Detail`], [`MonitorRow`], [`SoundPoint`], [`LaserSets`];
-//! - [`fixtures`]: [`FixtureRow`], [`LedRun`], [`FixtureRows`];
-//! - [`domains`]: [`ArchDomain`] with [`stadium_domain`], [`ShowRun`] (both show sections write them);
-//! - [`anchors`]: [`Anchors`].
+//! - [`compounds`] holds [`CompoundIndex`], [`RiserBox`], [`CompoundRow`] and its parts;
+//! - [`rig`] holds [`PortalTop`], [`PaHang`] (the ring and hanger facts are [`crate::facts::peers`]' `RigRing` and
+//!   `Hanger`);
+//! - [`show`] holds [`Spots`], [`Detail`], [`MonitorRow`], [`SoundPoint`], [`LaserSets`];
+//! - [`fixtures`] holds [`FixtureRow`], [`LedRun`], [`FixtureRows`];
+//! - [`domains`] holds [`ArchDomain`] with [`stadium_domain`], [`ShowRun`] (both show sections write them);
+//! - [`anchors`] holds [`Anchors`].
 
 pub mod anchors;
 pub mod compounds;
