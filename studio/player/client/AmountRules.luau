@@ -1,20 +1,20 @@
 --!strict
 -- A MOON amount's words and layout (brief 61 item 171; README section 30): every amount of the currency shows the coin
--- with a crescent before its number ([coin] 200, +[coin] 20) once Kit.Display.MoonCoinImage holds the upload's id, and
+-- with a crescent before its number ([coin] 200, [coin] +20, the boards' order) once Kit.Display.MoonCoinImage holds the upload's id, and
 -- its words with MOON written out until then ("MOON 200", "+20 MOON"), exactly as each screen words it. Pure Luau, no
 -- Roblox API: Amount draws from it and the offline test (studio/player/tests/amount.luau) drives it.
 -- An amount travels inside a screen's words as one marked run that carries both of its forms, so the rules that word a
 -- screen (MoonRules, GoalsRowText, the toast) stay plain strings and only Amount reads the marks:
 --   AmountRules.amount(number, words, sign?) -> string   the marked amount: `number` its figure as shown ("1,240"),
 --       `words` the whole amount as the screen words it without the coin ("MOON 1,240", "+20 MOON", or the figure
---       alone where the screen writes no MOON), `sign` the figure's sign shown before the coin (AmountRules.Sign: Plus
---       "+", Minus "-"; none by default)
+--       alone where the screen writes no MOON), `sign` the figure's sign, shown after the coin and before the figure
+--       (AmountRules.Sign: Plus "+", Minus "-"; none by default)
 --   AmountRules.has(text) -> boolean      whether text holds a marked amount
 --   AmountRules.plain(text) -> string     text with each amount as its words (the word form, and what a measure or
 --       a width estimate reads)
 --   AmountRules.pieces(text) -> { Piece } text in the coin's form: its words as Word pieces with no space at
---       either end, a Space piece for each run of spaces between words, and each amount as its sign (Word), the coin
---       (Icon), an IconGap and its figure (Word)
+--       either end, a Space piece for each run of spaces between words, and each amount as the coin (Icon), an IconGap
+--       and its signed figure (one Word: the sign, then the figure)
 --   AmountRules.metrics(px, D) -> Metrics  at text size px (Kit.Display's HudFontCapHeight, HudFontDescent,
 --       HudFontSpace, TightGap and CoinMin, read by name): icon (the coin's side, the capital height in whole px and
 --       never under CoinMin), top (its top under the top of a line px tall, so its foot stands on the baseline), space
@@ -96,12 +96,9 @@ function AmountRules.pieces(text: string): { Piece }
 			return out
 		end
 		addWords(out, string.sub(text, at, s - 1))
-		if sign ~= "" then
-			table.insert(out, { kind = KIND.Word :: Kind, text = sign })
-		end
 		table.insert(out, { kind = KIND.Icon :: Kind })
 		table.insert(out, { kind = KIND.IconGap :: Kind })
-		table.insert(out, { kind = KIND.Word :: Kind, text = number })
+		table.insert(out, { kind = KIND.Word :: Kind, text = sign .. number })
 		at = e + 1
 	end
 end
