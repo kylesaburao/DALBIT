@@ -33,11 +33,10 @@ before delivery (brief 64 item 26).
 1. **towerfix2: LIVE** in MOONLIGHT from main f88c36a12 (all six Seoul sections, 0 unlocked; Workspace 411,045 parts).
 2. **b4-62-retire: LANDED** at b9b99b6c6 (148 Python Seoul suite files gone). seoul_room green at e74203cda (item 29).
    Next MOONLIGHT turn: gameplay's g4 HANMADANG DJ build, then b6's.
-3. **b6-64-turn** (b6's integrator T1, building now): the wave-2 stack, R1 (409b06760: 64,012 parts, 1,505 elements),
-   rows (db07d6333), G5 (b41dfa891), the 5 palette values, then G2 and G3b (about 5,700 parts, still running). The
-   combined build and every blocking towers check run first, every FAIL listed at once, smallest fixes only.
-4. **One land.sh** of b6-64-turn on main after retire, the hold, the expected diff, one moonlight-writer turn, on
-   essentials (regeneration, plan checks, gate, rehearsal build, one Play; other suite failures to the next pass).
+3. **b6-64-turn READY** at 2fc309944 (2026-11-12 00:00): 73,214 parts in 2,033 elements; towers --check 0 blocking;
+   --check-new ALL PASS; landing rows equal f88c36a12 row for row; b3's numerics 84d3dfd02 merged (SeoulShowPlan
+   byte-identical). Expected diff tools/rs/seoul-facades/out/expected-Towers.json: swap, 2,033 added.
+4. **Next:** b6's one land.sh, then the hold and one moonlight-writer turn (Towers only). Play is free.
 - **Paused until that turn:** D1a, the deploy driver (unless b6 says the turn needs it), b4's guards except tgt and
   Columns (gameplay's 271-suite cost), b5's Production and Stadium packages. No additions: questions keep today's build.
 - **The decider:** G2 and G3b. The turn can't ship without them (no lobbies, tower lifts off), so they are the path.
