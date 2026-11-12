@@ -24,7 +24,7 @@
 --       owner gave no free
 --   LiftBodies.holdBy(holder, hold)              -- the owner of a Lift or Dance hold names it: hold.holds(model) whether
 --       it holds the character, hold.free(model) lets go (nil: it cannot, and place leaves the character where it is).
---       The Lift hold is LiftBodies' own until the lifts name theirs: a player with Kit.Lifts.PlayerAttribute set, no free
+--       Lifts.start names the Lift hold (a player the lifts carry, let go by forgetting them); Emotes the Dance hold
 --   LiftBodies.Holder                            -- LiftHolds.Holder: Free, Seat, Lift, Dance, Gone
 -- Types: Holder (LiftHolds.HolderName), Hold.
 -- State: the overlap's filter, the holds named through holdBy and each character's latest place (its token), all
@@ -186,16 +186,8 @@ local CLASS = table.freeze({
 })
 local NOT_HOLDS = table.freeze({ NoCollisionConstraint = true })
 
--- the holds their owners name (holdBy); the lifts' own stands until they name theirs
-local holds: { [Holder]: Hold } = {
-	[Holder.Lift] = {
-		holds = function(model: Model): boolean
-			local player = Players:GetPlayerFromCharacter(model)
-			return player ~= nil and player:GetAttribute(L.PlayerAttribute) ~= nil
-		end,
-		free = nil,
-	},
-}
+-- the holds their owners name (holdBy)
+local holds: { [Holder]: Hold } = {}
 -- each character's latest place; an older one still waiting stops
 local placing: { [Model]: {} } = {}
 
