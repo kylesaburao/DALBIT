@@ -17,3 +17,4 @@
 {"id":"b4:121","writer":"b4","seq":121,"t":"2026-11-12T00:16:12.376Z","task":"b4:no-timing-tests","kind":"step","stage":"flush one-waiter test committed (cb4489013), 5/5","n":1,"total":4}
 {"id":"b4:122","writer":"b4","seq":122,"t":"2026-11-12T00:16:24.046Z","task":"b4:wrapper-binary","kind":"step","stage":"fix","n":2,"total":4}
 {"id":"b4:123","writer":"b4","seq":123,"t":"2026-11-12T00:16:31.500Z","task":"land:b4-63-flushtest","kind":"start","owner":"b4","title":"mcheck flush test deterministic","log":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b4n/land-flush/run.log","expect_s":1800,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-flushtest","branch":"b4-63-flushtest","host_pid":81630}
+{"id":"b4:124","writer":"b4","seq":124,"t":"2026-11-12T00:18:36.389Z","task":"b4:wrapper-binary","kind":"step","stage":"test","n":3,"total":4}
