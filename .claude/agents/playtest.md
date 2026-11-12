@@ -35,6 +35,8 @@ Don't work around it or carry on with the other items.
   that logs events with timestamps, then read it back with short calls.
 - Wait outside Studio with a background Bash command or a Monitor that ends itself (a DONE line or a condition),
   never a bare `tail -f`. Never block the foreground: no `sleep`, wait loops or `pgrep` loops (BUILDER.md "Runs and waits").
+  For a game-time event, read its due time from the code and the live state and arm one wait for it, not a chain of
+  timed waits; stop every wait still running before the final report, so the report is sent once.
 - Force rare events from a server script (a visit, an order, a flare-up) rather than waiting for chance.
 - Two-player checks use a scripted second participant. Never ask the user to play.
 - Music position (`TimePosition`, `TrackStart`) is server-side: skip or seek from a server script or the STAFF
