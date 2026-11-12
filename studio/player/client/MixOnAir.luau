@@ -1,35 +1,51 @@
 --!strict
 -- MixOnAir: a venue rig's on-air music while a player DJ holds the venue's music (brief 61 item 146), the source RigStadium's
--- onAir composes (RigStadium's header: Source, OnAir). Roblox glue over MixShowDeck.litAt (pure: the deck lit from the
--- published switch) and MixOnAirRules (pure: the pick). For the rig's zone's player DJ venue (the enabled MixVenues entry whose zone it is):
+-- onAir composes (RigStadium's header: Source, OnAir). Roblox glue over MixOnAirLocal (pure: the deck lit and each deck's
+-- loaded key, from the published switch or, on the DJ's own client, predicted) and MixOnAirRules (pure: the pick). For the
+-- rig's zone's player DJ venue (the enabled MixVenues entry whose zone it is):
 --   - while ReplicatedStorage.SoundSync's Handed_<zone> (SoundNames.Prefix.Handed) is true, the source is the lit deck's local
---     AudioPlayer (MixEngine.deckPlayer in the venue's chain, names.audio) and that deck's Track key from the venue's state
---     Configuration (names.state), the lit deck being the state's MixVenueNames.Attr ShowDeck from its ShowAt (server time) on,
---     the other deck until then (MixShowDeck.litAt); no deck lit: no music (nil, nil);
+--     AudioPlayer (MixEngine.deckPlayer in the venue's chain, names.audio) and that deck's loaded key, the lit deck being the
+--     state Configuration's (names.state) MixVenueNames.Attr ShowDeck from its ShowAt (server time) on, the other deck until
+--     then (MixShowDeck.litAt), and each key its Track attribute; no deck lit: no music (nil, nil);
+--   - the DJ's own lights ("Instant for the DJ", brief 61 item 193.5): given an engine, while this client is bound to the
+--     venue and has presses the server hasn't echoed, the lit deck and the keys are predicted from the engine's merged state
+--     (MixOnAirLocal's rule, sampled on the engine's change for the venue's container and as the source is read), and a LOAD
+--     pressed here is handed to prepare at the press. Listeners and the server's own readers (the stage hold, the dancers)
+--     follow the published values only, so the DJ's lights can differ from the listeners' by up to the server's echo;
 --   - otherwise the house source it was given;
 --   - while handed on a client that has no deck audio for the venue (MixBound bound it elsewhere, or its chain isn't built
 --     yet), the house source, warned once.
 --   Prepare on LOAD: while this client is bound to the venue (MixBound), each key a deck of the venue's state loads (its Track
 --   attribute set to a key), and each already loaded as it binds, is handed to the rig's prepare once.
---   MixOnAir.new(zone, scope) -> OnAir?   nil when no enabled venue plays that zone (the rig then follows the house alone).
---       Its watches live in scope: the caller cleans it when the rig's session stops
--- Types: Source, OnAir (RigStadium's, by shape). ModuleScript at ReplicatedStorage.DalbitPlayer.MixOnAir. Mirror of
+--   MixOnAir.new(zone, scope, engine?) -> OnAir?   nil when no enabled venue plays that zone (the rig then follows the house
+--       alone). Its watches live in scope: the caller cleans it when the rig's session stops. engine: the DJ's engine for
+--       the venue (Engine: MixEngine's state, pending, trackOf and changed, fired with a container); nil predicts nothing
+-- Types: Source, OnAir (RigStadium's, by shape), Engine. ModuleScript at ReplicatedStorage.DalbitPlayer.MixOnAir. Mirror of
 -- studio/player/client/MixOnAir.luau. Its pure parts are tested by ReplicatedStorage's DalbitMix/tests/mix_on_air_rules.luau and
--- mix_show_deck_feed.luau.
+-- mix_on_air_local.luau.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local LineWhenChild = require("./LineWhenChild")
 local MixBound = require("./MixBound")
 local MixEngine = require("./MixEngine")
 local MixNames = require("../DalbitMix/MixNames")
+local MixJudge = require("../DalbitMix/MixJudge")
+local MixOnAirLocal = require("../DalbitMix/MixOnAirLocal")
 local MixOnAirRules = require("../DalbitMix/MixOnAirRules")
-local MixShowDeck = require("../DalbitMix/MixShowDeck")
+local MixState = require("../DalbitMix/MixState")
 local MixVenueNames = require("../DalbitMix/MixVenueNames")
 local Scope = require("../DalbitShared/Scope")
 local SoundNames = require("../DalbitSound/SoundNames")
 
 export type Source = () -> (AudioPlayer?, string?)
 export type OnAir = (house: Source, prepare: (trackKey: string) -> boolean) -> Source
+-- MixOnAirLocal.Engine's accessors and the engine's change signal, fired with the container whose merged state changed
+export type Engine = {
+	state: (container: string) -> MixState.MixState?,
+	pending: (container: string) -> number,
+	trackOf: (container: string, key: string) -> MixJudge.TrackInfo?,
+	changed: RBXScriptSignal,
+}
 
 local WARN = "DalbitPlayer.MixOnAir: "
 local Attr, Deck, Pick = MixNames.Attr, MixNames.Deck, MixOnAirRules.Pick
@@ -53,7 +69,7 @@ local function venueOf(zone: string): MixBound.Entry?
 	return nil
 end
 
-function MixOnAir.new(zone: string, scope: Scope.Scope): OnAir?
+function MixOnAir.new(zone: string, scope: Scope.Scope, engine: Engine?): OnAir?
 	local entry = venueOf(zone)
 	if entry == nil then
 		return nil
@@ -63,7 +79,7 @@ function MixOnAir.new(zone: string, scope: Scope.Scope): OnAir?
 	local handed = false
 	local here = false -- this client is bound to the venue
 	local state: Instance? = nil
-	local loaded: { [string]: string? } = {} -- each deck's loaded key while bound
+	local view = MixOnAirLocal.new(engine, names.audio) -- the deck lit and each deck's loaded key while bound
 	local players: { [string]: AudioPlayer } = {} -- each deck's local player, as last found
 	local prepare: ((trackKey: string) -> boolean)? = nil
 	local warned = false
@@ -76,15 +92,24 @@ function MixOnAir.new(zone: string, scope: Scope.Scope): OnAir?
 	local function readTrack(deck: string)
 		local config = state
 		local value = if config ~= nil then config:GetAttribute(TRACKS[deck]) else nil
-		local key = if type(value) == "string" and value ~= MixNames.Encoding.NoTrack then value else nil
-		if key == loaded[deck] then
+		MixOnAirLocal.loadPublished(view, deck, value, prepare)
+	end
+	-- the engine changed the venue's merged state: the published values read now, so the hand-back reads the echo's burst
+	local function readEngine(container: string)
+		if container ~= names.audio then
 			return
 		end
-		loaded[deck] = key
-		local prep = prepare
-		if key ~= nil and prep ~= nil then
-			prep(key)
+		local config = state
+		local tracks: { [string]: unknown } = {}
+		for deck, name in TRACKS do
+			tracks[deck] = if config ~= nil then config:GetAttribute(name) else nil
 		end
+		local published: MixOnAirLocal.Published = {
+			showDeck = if config ~= nil then config:GetAttribute(SHOW.ShowDeck) else nil,
+			showAt = if config ~= nil then config:GetAttribute(SHOW.ShowAt) else nil,
+			tracks = tracks,
+		}
+		MixOnAirLocal.update(view, published, workspace:GetServerTimeNow(), prepare)
 	end
 
 	LineWhenChild(ReplicatedStorage, SoundNames.Inst.SoundSync, scope, function(sync: Instance)
@@ -103,9 +128,12 @@ function MixOnAir.new(zone: string, scope: Scope.Scope): OnAir?
 		here = true
 		session:add(function()
 			here, state, showDeck, showAt = false, nil, nil, nil
-			table.clear(loaded)
+			MixOnAirLocal.reset(view)
 			table.clear(players)
 		end)
+		if engine ~= nil then
+			session:add(engine.changed:Connect(readEngine))
+		end
 		LineWhenChild(ReplicatedStorage, names.state, session, function(config: Instance)
 			state = config
 			readShow()
@@ -140,7 +168,7 @@ function MixOnAir.new(zone: string, scope: Scope.Scope): OnAir?
 
 	return function(house: Source, prep: (trackKey: string) -> boolean): Source
 		prepare = prep
-		for _, key in loaded do
+		for _, key in MixOnAirLocal.keys(view) do
 			if key ~= nil then
 				prep(key)
 			end
@@ -149,11 +177,11 @@ function MixOnAir.new(zone: string, scope: Scope.Scope): OnAir?
 			if not handed then
 				return house()
 			end
-			local deck = MixShowDeck.litAt(showDeck, showAt, workspace:GetServerTimeNow())
+			local deck = MixOnAirLocal.lit(view, showDeck, showAt, workspace:GetServerTimeNow())
 			local player = if here and deck ~= nil then playerOf(deck) else nil
 			local pick = MixOnAirRules.pick(handed, here and (deck == nil or player ~= nil), deck)
 			if pick == Pick.Deck and deck ~= nil then
-				return player, loaded[deck]
+				return player, MixOnAirLocal.key(view, deck)
 			elseif pick == Pick.Dark then
 				return nil, nil
 			end

@@ -7,6 +7,9 @@
 --   MixShowDeckFeed.new() -> Feed                      Dark, its first sample published whatever it gives
 --   MixShowDeckFeed.reset(feed)                        a new turn: Dark again, its next sample published whatever it gives (so
 --       a show deck left from the last turn never stays lit)
+--   MixShowDeckFeed.seed(feed, showDeck, showAt, now)  starts the feed from a published switch as read off the attributes
+--       (MixShowDeck.seeded at server time now), not from Dark, so a second feed over the same mix (the DJ's own client's,
+--       MixOnAirLocal) agrees with the server's wherever the two overlap; its samples then publish only what changes
 --   MixShowDeckFeed.sample(feed, mix, now, trackOf) -> MixShowDeck.Change?   one sample at server time now: each deck with a track
 --       whose analysis trackOf(key) gives (nil: the deck is left out, as an empty one) through MixShowDeck.deckInput over the
 --       mix's deck, channel and crossfader, one MixShowDeck.step; the Change when the published values change (or the first
@@ -29,6 +32,10 @@ end
 
 function MixShowDeckFeed.reset(feed: Feed)
 	feed.state, feed.fresh = MixShowDeck.new(), true
+end
+
+function MixShowDeckFeed.seed(feed: Feed, showDeck: unknown, showAt: unknown, now: number)
+	feed.state, feed.fresh = MixShowDeck.seeded(showDeck, showAt, now), false
 end
 
 function MixShowDeckFeed.sample(
