@@ -33,12 +33,13 @@ before delivery (brief 64 item 26).
 1. **towerfix2: LIVE** in MOONLIGHT from main f88c36a12 (all six Seoul sections, 0 unlocked; Workspace 411,045 parts).
 2. **b4-62-retire: LANDED** at b9b99b6c6 (148 Python Seoul suite files gone). seoul_room green at e74203cda (item 29).
    Next MOONLIGHT turn: gameplay's g4 HANMADANG DJ build, then b6's.
-3. **The Rust towers LANDED** on main at 95931259d (2026-11-12; squash b6-64-land of b6-64-turn 2fc309944): 73,214 parts
-   in 2,033 elements, 155 suites, check.sh and gate pass; dark NEEDLE chamfer lines accepted (item 29).
-4. **Now:** b6's moonlight-writer turn (Towers only, expected-Towers.json: swap, 2,033 added). The one Play (halls,
-   each tower's lifts, SKY GATE's park and terrace, F9) is deferred to the next session (the user, 2026-11-12: "defer
-   play test to next session"); its checklist is in b6's area file.
-- **Paused until that turn:** D1a, the deploy driver (unless b6 says the turn needs it), b4's guards except tgt and
+3. **The Rust towers are LIVE in MOONLIGHT** (2026-11-12, main 95931259d plus the lift Kit key fix 173c6c0d9): every
+   gate passed; Workspace 411,044 to 397,491 parts, Towers 86,767 to 73,214; backup deleted, hold cleared.
+4. **Next session, in order:** (a) brief 64 item 30, the user's findings: the stadium-to-towers interface (join the
+   buildings; a closed stadium with a door per tower, revising item 21), gaps in the ground round the towers, the Sky
+   Garden lift box rotated; (b) the deferred Play (b6's area file); (c) lift b4's and b5's holds (clash lands first:
+   one cold cargo build).
+- **Paused until the next session:** D1a, the deploy driver (unless b6 says the turn needs it), b4's guards except tgt and
   Columns (gameplay's 271-suite cost), b5's Production and Stadium packages. No additions: questions keep today's build.
 - **The decider:** G2 and G3b. The turn can't ship without them (no lobbies, tower lifts off), so they are the path.
 - **No Python skip needed** (b6): nothing runs seoul_plan.py after towerfix2 and retire.
