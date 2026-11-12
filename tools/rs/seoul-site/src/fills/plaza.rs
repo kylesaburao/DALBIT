@@ -13,12 +13,18 @@ use graph::{BuildInputs, Node, NodeId, SourceId};
 
 use crate::error::SiteError;
 use crate::facts::FillFacts;
+use crate::fills::out::finish_keys;
 use crate::names::ids;
 use crate::names::kinds::{Layer, PLAZA};
+use crate::names::rows::finish::{F_BAND, F_BED, F_BRASS, F_DARK, F_SLAB};
 use crate::names::rows::role;
 use crate::node::{BuildResult, Inputs, NodeCtx, element_node};
 use crate::primaries::view::SiteView;
+use seoul_core::finishes::FinishSet;
 use slab::{PLAZA_PLACEMENT, Rules, Slab, lay, start};
+
+/// The finishes the courses lay.
+pub const FINISHES: [&str; 5] = [F_SLAB, F_BAND, F_DARK, F_BED, F_BRASS];
 
 /// `seoul.site.plaza.<key>` (`key` one of `names::ids::PLAZA_COURSES`).
 pub fn id(key: &str) -> Result<NodeId, SiteError> {
@@ -43,7 +49,8 @@ pub fn build(key: &str, reads: &[NodeId], inputs: &BuildInputs) -> BuildResult<F
     let (s, rules, mut out) = start(PLAZA, key, reads, inputs)?;
     let (role, slabs) = layout(key, &s, &rules)?;
     lay(&mut out, role, PLAZA_PLACEMENT, &slabs)?;
-    Ok(out.finish(FillFacts::default())?)
+    let swatches = FinishSet::from_inputs(inputs, &finish_keys(&FINISHES)?)?;
+    Ok(out.finish(FillFacts::default(), &swatches)?)
 }
 
 /// `seoul.site.plaza.<key>`: the primaries (`fills::primaries`), `extra`, then `consts`.
@@ -54,7 +61,11 @@ pub fn node(
     extra: &[NodeId],
     consts: &[SourceId],
 ) -> Result<Node, SiteError> {
-    let inputs = Inputs::new(Layer::Fill).nodes(reads)?.nodes(extra)?.sources(consts);
+    let inputs = Inputs::new(Layer::Fill)
+        .nodes(reads)?
+        .nodes(extra)?
+        .sources(consts)
+        .finishes(&finish_keys(&FINISHES)?)?;
     let (k, r) = (key.to_owned(), reads.to_vec());
     element_node(ctx, PLAZA, key, inputs, move |i: &BuildInputs| build(&k, &r, i))
 }
