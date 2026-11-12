@@ -10,14 +10,19 @@ use graph::{BuildInputs, Node, NodeId, SourceId};
 
 use crate::error::SiteError;
 use crate::facts::FillFacts;
+use crate::fills::out::finish_keys;
 use crate::fills::plaza::slab::{ENTRY_PLACEMENT, lay, start};
 use crate::names::ids;
 use crate::names::kinds::{ENTRY, Layer};
-use crate::names::rows::finish::{F_BRASS, SIGN_FONT};
+use crate::names::rows::finish::{F_BAND, F_BED, F_BRASS, F_DARK, F_SLAB, SIGN_FONT};
 use crate::names::rows::role;
 use crate::node::{BuildResult, Inputs, NodeCtx, element_node};
+use seoul_core::finishes::FinishSet;
 use seoul_core::rows::Ref;
 use seoul_core::rows::names::SIGN_PLATE;
+
+/// The finishes the entry lays.
+pub const FINISHES: [&str; 5] = [F_BED, F_SLAB, F_BAND, F_DARK, F_BRASS];
 
 /// `seoul.site.entry.<key>` (`key` one of `names::ids::ENTRY_PARTS`).
 pub fn id(key: &str) -> Result<NodeId, SiteError> {
@@ -78,7 +83,8 @@ pub fn build(key: &str, reads: &[NodeId], inputs: &BuildInputs) -> BuildResult<F
         }
         other => return Err(SiteError::Name(format!("no entry part {other:?}")).into()),
     }
-    Ok(out.finish(FillFacts::default())?)
+    let swatches = FinishSet::from_inputs(inputs, &finish_keys(&FINISHES)?)?;
+    Ok(out.finish(FillFacts::default(), &swatches)?)
 }
 
 /// `seoul.site.entry.<key>`: the primaries (`fills::primaries`), `extra`, then `consts`.
@@ -89,7 +95,11 @@ pub fn node(
     extra: &[NodeId],
     consts: &[SourceId],
 ) -> Result<Node, SiteError> {
-    let inputs = Inputs::new(Layer::Fill).nodes(reads)?.nodes(extra)?.sources(consts);
+    let inputs = Inputs::new(Layer::Fill)
+        .nodes(reads)?
+        .nodes(extra)?
+        .sources(consts)
+        .finishes(&finish_keys(&FINISHES)?)?;
     let (k, r) = (key.to_owned(), reads.to_vec());
     element_node(ctx, ENTRY, key, inputs, move |i: &BuildInputs| build(&k, &r, i))
 }

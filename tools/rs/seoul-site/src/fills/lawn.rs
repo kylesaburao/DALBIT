@@ -8,11 +8,17 @@ use graph::{BuildInputs, Node, NodeId, SourceId};
 
 use crate::error::SiteError;
 use crate::facts::FillFacts;
+use crate::fills::out::finish_keys;
 use crate::fills::plaza::slab::{LAWN_PLACEMENT, lay, start};
 use crate::names::ids;
 use crate::names::kinds::{LAWN, Layer};
+use crate::names::rows::finish::F_LAWN;
 use crate::names::rows::role;
 use crate::node::{BuildResult, Inputs, NodeCtx, element_node};
+use seoul_core::finishes::FinishSet;
+
+/// The finish the lawn lays.
+pub const FINISHES: [&str; 1] = [F_LAWN];
 
 /// `seoul.site.lawn.<key>` (`key` `names::ids::MAIN`).
 pub fn id(key: &str) -> Result<NodeId, SiteError> {
@@ -23,7 +29,8 @@ pub fn id(key: &str) -> Result<NodeId, SiteError> {
 pub fn build(key: &str, reads: &[NodeId], inputs: &BuildInputs) -> BuildResult<FillFacts> {
     let (s, rules, mut out) = start(LAWN, key, reads, inputs)?;
     lay(&mut out, role::LAWN, LAWN_PLACEMENT, &strips::lawn(&s, &rules)?)?;
-    Ok(out.finish(FillFacts::default())?)
+    let swatches = FinishSet::from_inputs(inputs, &finish_keys(&FINISHES)?)?;
+    Ok(out.finish(FillFacts::default(), &swatches)?)
 }
 
 /// `seoul.site.lawn.<key>`: the primaries (`fills::primaries`), `extra`, then `consts`.
@@ -34,7 +41,11 @@ pub fn node(
     extra: &[NodeId],
     consts: &[SourceId],
 ) -> Result<Node, SiteError> {
-    let inputs = Inputs::new(Layer::Fill).nodes(reads)?.nodes(extra)?.sources(consts);
+    let inputs = Inputs::new(Layer::Fill)
+        .nodes(reads)?
+        .nodes(extra)?
+        .sources(consts)
+        .finishes(&finish_keys(&FINISHES)?)?;
     let (k, r) = (key.to_owned(), reads.to_vec());
     element_node(ctx, LAWN, key, inputs, move |i: &BuildInputs| build(&k, &r, i))
 }

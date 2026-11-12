@@ -1,6 +1,6 @@
 //! Package S4's fills against the committed Site page (`seoul_site::oracle`) on the real repo's [`SiteView`] (S3's
 //! shared test view): the plaza's five courses, the entry's five parts and its bollards, and the lawn. Each built
-//! element is compacted as a node compacts it (seoul-core's per-element compaction), each part keyed by its own Meta
+//! element is compacted as its node compacts it (`Out::finish`, seoul-core's per-element compaction), each part keyed by its own Meta
 //! and model family, and compared per key as a multiset at page precision, with the totem's signs. The entry is exact.
 //! Every other difference must be one of the page's own:
 //!
@@ -9,9 +9,9 @@
 //!   a page part of another role.
 //! - **Rounded inputs.** Below's openings and the District block come from pages at 3 places, so a part may move by
 //!   one lattice step.
-//! - **Below's north-east stair.** The page was laid on that stair a whole stud south of where Below's page has it now
+//! - **Below's north-east stair.** The page was laid on that stair a stud south and two west of where Below's page has it now
 //!   (rust-site.md section 9): the plaza and lawn are compared on Below's openings with that stair moved by the
-//!   difference between the head's box and the page's frame kerb round it.
+//!   difference between the head's box and the page's frame kerbs round it.
 //!
 //! Prints each key's counts and each class's (`cargo test -p seoul-site --test fills_s4 -- --nocapture`).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::float_cmp)]
@@ -24,14 +24,14 @@ use std::collections::BTreeMap;
 use geom::Milli;
 use kit::Kit;
 use pysource::PySource;
-use seoul_core::compact::{Spec, compact};
 use seoul_core::decode::read_section;
+use seoul_core::finishes::Finishes;
 use seoul_core::rows::names::SIGN_PLATE;
-use seoul_core::rows::{Cell, Finish, Part, Ref, RowKey};
+use seoul_core::rows::{Cell, Part, Ref, RowKey};
 use seoul_core::{ElementId, ElementRows};
 use seoul_site::consts::base::kit_reads::{BRASS_LINE_PATH, COPLANAR_SET_PATH};
 use seoul_site::consts::entry;
-use seoul_site::facts::{FillFacts, PieceRow, PlateOpening};
+use seoul_site::facts::{Face, FillFacts, PieceRow, PlateOpening};
 use seoul_site::fills::entry::paving::EntryFrame;
 use seoul_site::fills::entry::{marks, paving, totem};
 use seoul_site::fills::lawn::strips;
@@ -55,7 +55,8 @@ use site_view::{footprints, repo, site_view};
 const PAGE_DIGITS: i32 = 3;
 /// A page number's lattice steps per stud.
 const MILLI_PER_STUD: f64 = 1000.0;
-/// A rounded input moves a part by at most this many lattice steps on any coordinate.
+/// A rounded input moves a part's centre or angle by at most this many lattice steps, and its size by twice it (both
+/// ends).
 const ROUNDING_STEPS: i64 = 1;
 
 /// The rules of the view, with the repo's Kit.Detail values.
@@ -133,16 +134,8 @@ fn built(
             .sign(Ref::Local(at[i]), face, text, SIGN_FONT, F_BRASS, SIGN_PLATE)
             .unwrap();
     }
-    let rows = out.finish(FillFacts::default()).unwrap().rows;
-    // Every finish S4 lays is opaque.
-    let opaque = |_: &Finish| true;
-    let spec = Spec {
-        opaque: &opaque,
-        keep_components: Default::default(),
-        extra_refs: Vec::new(),
-        moving: Default::default(),
-    };
-    compact(&rows, &spec).unwrap().rows
+    let swatches = Finishes::load(&repo()).unwrap();
+    out.finish(FillFacts::default(), &swatches).unwrap().rows
 }
 
 /// Whether `inner` lies wholly inside the box `outer` (plan corners and z range).
@@ -164,15 +157,15 @@ fn within(inner: &OracleRow, outer: &Part) -> bool {
     plan && c[2] - s[2] / 2.0 <= ic[2] - is[2] / 2.0 + slack && ic[2] + is[2] / 2.0 <= c[2] + s[2] / 2.0 + slack
 }
 
-/// Whether two rows differ by at most [`ROUNDING_STEPS`] on every number and agree on the rest.
+/// Whether two rows differ by at most a rounded input's move ([`ROUNDING_STEPS`]) and agree on the rest.
 fn rounded(a: &OracleRow, b: &OracleRow) -> bool {
-    let near = |x: &[Milli; 3], y: &[Milli; 3]| (0..3).all(|i| (x[i].0 - y[i].0).abs() <= ROUNDING_STEPS);
+    let near = |x: &[Milli; 3], y: &[Milli; 3], steps: i64| (0..3).all(|i| (x[i].0 - y[i].0).abs() <= steps);
     a.shape == b.shape
         && a.finish == b.finish
         && a.flags == b.flags
-        && near(&a.centre, &b.centre)
-        && near(&a.size, &b.size)
-        && near(&a.angles, &b.angles)
+        && near(&a.centre, &b.centre, ROUNDING_STEPS)
+        && near(&a.size, &b.size, 2 * ROUNDING_STEPS)
+        && near(&a.angles, &b.angles, ROUNDING_STEPS)
 }
 
 /// What a role's comparison found.
@@ -253,8 +246,8 @@ fn assert_explained(all: &[Classes]) {
     );
 }
 
-/// The repo's facts with Below's north-east stair where the page was laid on it: moved along y by the page's frame
-/// kerb south of its head (the kerb's inner edge nearest the head's south edge less a joint) against the head the builds
+/// The repo's facts with Below's north-east stair where the page was laid on it: moved by the page's frame kerbs
+/// south and west of its head (each strip's inner edge is the head's edge less a joint) against the head the builds
 /// make.
 fn page_inputs() -> ViewInputs {
     let repo = repo();
@@ -267,21 +260,31 @@ fn page_inputs() -> ViewInputs {
     let ne = below.iter_mut().find(|o| o.key == NE_STAIR.key).unwrap();
     let now = head(ne, &solid, district.joint).unwrap();
     let kerbs = keyed(&page_rows(), role::KERB);
-    let want = now.rect[1] - district.joint;
-    let inner_y0 = kerbs
-        .rows
-        .values()
-        .flatten()
-        .filter(|r| r.angles[0].0 == 0 && r.size[0].0 > r.size[1].0)
-        .filter(|r| (now.rect[0]..=now.rect[2]).contains(&r.centre[0].to_f64()))
-        .map(|r| r.centre[1].to_f64() + r.size[1].to_f64() / 2.0)
-        .min_by(|a, b| (a - want).abs().total_cmp(&(b - want).abs()))
-        .unwrap();
-    let shift = inner_y0 + district.joint - now.rect[1];
-    ne.rect[1] += shift;
-    ne.rect[3] += shift;
-    ne.span = ne.span.map(|[a, b]| [a + shift, b + shift]);
-    println!("north-east stair moved {shift:.3} along y");
+    // The page's kerb strip along the head's south (axis 1) or west (axis 0) side: its inner edge, nearest the head's
+    // edge less a joint, among the strips running across that axis over the head.
+    let inner = |axis: usize| {
+        let (across, want) = (1 - axis, now.rect[axis] - district.joint);
+        kerbs
+            .rows
+            .values()
+            .flatten()
+            .filter(|r| r.angles[0].0 == 0 && r.size[across].0 > r.size[axis].0)
+            .filter(|r| (now.rect[across]..=now.rect[across + 2]).contains(&r.centre[across].to_f64()))
+            .map(|r| r.centre[axis].to_f64() + r.size[axis].to_f64() / 2.0)
+            .min_by(|a, b| (a - want).abs().total_cmp(&(b - want).abs()))
+            .unwrap()
+    };
+    let shift = [0, 1].map(|axis| inner(axis) + district.joint - now.rect[axis]);
+    for axis in [0, 1] {
+        ne.rect[axis] += shift[axis];
+        ne.rect[axis + 2] += shift[axis];
+    }
+    let along = match ne.door {
+        Some(Face::W | Face::E) => shift[1],
+        _ => shift[0],
+    };
+    ne.span = ne.span.map(|[a, b]| [a + along, b + along]);
+    println!("north-east stair moved {:.3}, {:.3}", shift[0], shift[1]);
     let openings: Vec<Option<PlateOpening>> = OPENINGS
         .into_iter()
         .map(|o| opening(o, &below, &archive, &district, &block, &fps).unwrap())
