@@ -1,7 +1,7 @@
 --!strict
 -- FrontJobs: the front roles' jobs on a clocked-in player's prompts (brief 61 item 44; 6c-design.md decision 15): COAT CHECK's TAKE
 -- COAT and RETURN COAT, SECURITY's WAVE IN, the VIP HOST's WELCOME, the ECLIPSE bar's NPC orders (the MIX the bartender's player
--- takes) and the DJ's DROP. The rules are ReplicatedStorage.DalbitWork's FrontRules and JobRules, the values FrontConfig's (WorkConfig.Front),
+-- takes). The rules are ReplicatedStorage.DalbitWork's FrontRules, the values FrontConfig's (WorkConfig.Front),
 -- the rail FrontCoats'. ModuleScript at ServerScriptService.DalbitWork.FrontJobs.
 --
 -- A worked post that sees no guest for FrontConfig.GuestFloorSeconds gets one from ClubFront.visit (the guest floor, FrontRules.floor*).
@@ -25,9 +25,7 @@
 --   front.served(player)              that order is out: the guest walks on
 --   front.release(player)             the mixer closed: the order waits again
 --   front.hooks                       the staff speech's and the NPC body's modules, filled by Work's watches
---   front.attach(club)                the club's ClubFront found: its arrive and leaving slots filled, beatOf read for DROP
---   front.bindSync(sync)              the music's SoundSync found: each deck zone's RISER pad watched for a DROP; the line
---                                     chip's (the hall's) is no DROP while ctx.handed says the DJ line holds it
+--   front.attach(club)                the club's ClubFront found: its arrive and leaving slots filled
 --   front.destroy()                   the club's slots emptied again
 -- Types: FrontJobs, Worker, Ctx, Hooks.
 local Players = game:GetService("Players")
@@ -35,10 +33,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Scope = require(ReplicatedStorage.DalbitShared.Scope)
-local DeckRules = require(ReplicatedStorage.DalbitWork.DeckRules)
 local FrontConfig = require(ReplicatedStorage.DalbitWork.FrontConfig)
 local FrontRules = require(ReplicatedStorage.DalbitWork.FrontRules)
-local JobRules = require(ReplicatedStorage.DalbitWork.JobRules)
 local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
 local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
 local FrontCoats = require("./FrontCoats")
@@ -64,7 +60,6 @@ export type ClubFront = {
 	arrive: ((npc: any) -> { any })?,
 	leaving: ((npc: any) -> ())?,
 	visit: ((make: (npc: any) -> { any }) -> boolean)?,
-	beatOf: ((key: string) -> { phrases: { number }, bpm: number }?)?,
 }
 export type Hooks = {
 	celeb: FrontSeams.CelebHook?,
@@ -92,8 +87,6 @@ export type Ctx = {
 	items: { FrontRules.Item },
 	held: () -> { [string]: boolean },
 	done: (player: Player, verb: string) -> (),
-	music: (zone: string) -> (string?, number?),
-	handed: (() -> boolean)?, -- the DJ line holds the line chip's deck (DeckHooks.hallClaimed): its DROP is off
 }
 export type FrontJobs = {
 	hooks: Hooks,
@@ -103,7 +96,6 @@ export type FrontJobs = {
 	offers: (worker: Worker) -> { FrontRules.Offer },
 	press: (worker: Worker, id: unknown, verb: unknown, reach: (at: Vector3) -> boolean) -> boolean?,
 	attach: (club: ClubFront) -> (),
-	bindSync: (sync: Instance) -> (),
 	destroy: () -> (),
 	claimOrder: (player: Player) -> string?,
 	served: (player: Player) -> (),
@@ -113,7 +105,6 @@ export type FrontJobs = {
 type Npc = any
 local FrontJobs = {}
 
-local SECONDS_PER_MINUTE = 60
 local TWO = 2
 
 function FrontJobs.new(ctx: Ctx): FrontJobs
@@ -137,7 +128,6 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 	local leaving: { [Npc]: boolean } = {}
 	local goneAt: { [any]: number } = {}
 	local ledge = { known = {} :: { [any]: boolean }, welcomed = {} :: { [any]: boolean }, seeded = false }
-	local lastDrop: { [Player]: number } = {}
 	local counts = { coat = 0, bar = 0, orders = 0 }
 	local drinks = FrontRules.drinks(ctx.items, F.BarPlace, F.BarClass, F.BarSkip)
 	local plan = (ctx.Plan :: unknown) :: { [string]: unknown }
@@ -681,48 +671,6 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 		stepFloor(now)
 	end
 
-	-- a RISER pressed on a deck zone: a DROP job for its DJ when it lands on a phrase start of the zone's track
-	local function onPad(zone: string, pressAt: unknown)
-		local club = hooks.club
-		local trackKey, trackStart = ctx.music(zone)
-		if type(pressAt) ~= "number" or trackKey == nil or trackStart == nil or club == nil or club.beatOf == nil then
-			return
-		end
-		local beat = club.beatOf(trackKey)
-		if beat == nil then
-			return
-		end
-		local tolerance = F.DropBeats * SECONDS_PER_MINUTE / beat.bpm
-		if not JobRules.dropLanded(beat.phrases, pressAt - trackStart, W.Decks.PadSeconds, tolerance) then
-			return
-		end
-		for player, w in workers do
-			if
-				w.chip.deck == zone
-				and w.verbs[Verb.Decks] == true
-				and FrontRules.allow(lastDrop[player], pressAt, F.Gap[Gate.Drop])
-			then
-				lastDrop[player] = pressAt
-				ctx.done(player, Verb.Drop)
-			end
-		end
-	end
-
-	local function bindSync(sync: Instance)
-		for _, chip in W.Chips do
-			local zone = chip.deck
-			if zone ~= nil then
-				local name = W.Decks.PadAttribute .. zone .. F.PadSeparator .. F.DropPad
-				ctx.scope:add(sync:GetAttributeChangedSignal(name):Connect(function()
-					if DeckRules.handed(chip.line == true, ctx.handed ~= nil and ctx.handed()) then
-						return -- the DJ line's mixer pays its own JOBs: the hall's DROP is off
-					end
-					onPad(zone, sync:GetAttribute(name))
-				end))
-			end
-		end
-	end
-
 	local function attach(club: ClubFront)
 		hooks.club = club
 		club.arrive = arrive
@@ -743,7 +691,6 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 	return {
 		hooks = hooks,
 		attach = attach,
-		bindSync = bindSync,
 		destroy = destroy,
 		start = start,
 		stop = stop,

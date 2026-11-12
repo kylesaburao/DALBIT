@@ -5,13 +5,13 @@
 -- (Uniform), the jobs (Jobs), the DJ's decks (Decks), the host desk's hooks (WorkHost), each player's State (WorkView) and the
 -- requests (WorkRequests). The rules are ReplicatedStorage.DalbitWork's WorkRules, JobRules, DeckRules and WorkArgs.
 --
--- Every WorkConfig.Tick: each shift's move and the idle clock-out, the uniforms, the jobs and decks stepped, and each
+-- Every WorkConfig.Tick: each shift's move and the idle clock-out, the uniforms, the jobs stepped, and each
 -- player's State sent when its JSON changed. Shift times are the server clock (workspace:GetServerTimeNow()), the queue's
 -- Life's (os.clock()). Destroying this script clocks every player out and removes what it made.
 -- The profile's seam: the BindableEvent ServerStorage.<Client.Folder>.<Client.Event> carries (player,
 -- WorkNames.ShiftEvent.ClockIn, role), (player, Job, stat or nil) and (player, ClockOut, WorkNames.ClockOutWhy or nil).
--- Hooks found by a nil-safe watch, none needed: the host desk (WorkHost), the food's Tables and Setting (the jobs' tables)
--- and the music's Playlists (the decks). The decks' hooks for
+-- Hooks found by a nil-safe watch, none needed: the host desk (WorkHost) and the food's Tables and Setting (the jobs'
+-- tables). The decks' hooks for
 -- another system (the DJ line's mixer) are DeckHooks', both ways: Work attaches the decks and the shift seam (DeckSeats), and
 -- the line chip reads JOIN DJ LINE from server start and the hall claim turns its deck over to the mixer. TablesideHooks gets the shift question of the food side (a player holds a
 -- shift seat) and the NPC side's grill question (a player on shift holds a chip with the Grill verb).
@@ -25,8 +25,6 @@ local ServerStorage = game:GetService("ServerStorage")
 local PlaceNames = require(ReplicatedStorage.DalbitShared.PlaceNames)
 local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
 local Scope = require(ReplicatedStorage.DalbitShared.Scope)
-local MusicState = require(ReplicatedStorage.DalbitSound.MusicState)
-local SoundNames = require(ReplicatedStorage.DalbitSound.SoundNames)
 local FrontRules = require(ReplicatedStorage.DalbitWork.FrontRules)
 local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
 local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
@@ -137,8 +135,7 @@ for _, item in MenuData.items do
 	menu[item.key] = item.class
 end
 
--- the front roles' jobs (FrontJobs): the club's seam, the staff speech and the NPC body found when they appear, the music's
--- sync for the DJ's DROP
+-- the front roles' jobs (FrontJobs): the club's seam, the staff speech and the NPC body found when they appear
 local menuItems: { FrontRules.Item } = {}
 for _, item in MenuData.items do
 	table.insert(menuItems, { key = item.key, class = item.class, places = item.places })
@@ -159,12 +156,6 @@ local front = FrontJobs.new({
 		return held
 	end,
 	done = done,
-	music = function(zone: string): (string?, number?)
-		local source = MusicState.find(zone)
-		local music = if source ~= nil then MusicState.read(source) else nil
-		return if music ~= nil then music.key else nil, if music ~= nil then music.start else nil
-	end,
-	handed = DeckHooks.hallClaimed,
 })
 WorkWatch.at(scope, W.Hooks.ClubFront, function(m)
 	local club = WorkWatch.module(m, {}, say)
@@ -192,7 +183,6 @@ end)
 WorkWatch.at(scope, W.Hooks.Claims, function(m)
 	front.hooks.claims = WorkWatch.module(m, { "owner" }, say)
 end)
-WorkWatch.at(scope, "ReplicatedStorage." .. SoundNames.Inst.SoundSync, front.bindSync)
 
 -- the TEAM bonus: each finish of an order's job noted (Jobs), each tray delivered settled (FoodBus.Delivered)
 local team = WorkTeam.new({
@@ -250,14 +240,8 @@ end)
 local decks = Decks.new({
 	W = W,
 	Kit = Kit,
-	done = done,
-	push = push,
 	say = say,
-	scope = scope,
-	played = DeckHooks.played,
-	padFired = DeckHooks.padFired,
 	stopped = DeckHooks.stopped,
-	handed = DeckHooks.hallClaimed,
 })
 scope:add(DeckHooks.attach(decks))
 -- the food side asks whether a player holds a shift seat (a staff player at a table has no meal)
@@ -288,7 +272,6 @@ local access = WorkAccess.new({ api = ProfileApi, kit = Kit :: WorkAccess.Kit, s
 local views = WorkView.new({
 	state = state,
 	jobs = jobs,
-	decks = decks,
 	host = host,
 	access = access,
 	event = remotes.state,
@@ -328,7 +311,6 @@ WorkRequests.new({
 	request = remotes.request,
 	shifts = shifts,
 	jobs = jobs,
-	decks = decks,
 	host = host,
 	view = views,
 	done = done,
@@ -355,12 +337,11 @@ local function guarded(name: string, fn: (...any) -> (), ...: any)
 	end
 end
 
--- the shift pass: idle clock-outs, the uniforms, the jobs' holds and cover, the decks, each State
+-- the shift pass: idle clock-outs, the uniforms, the jobs' holds and cover, each State
 task.spawn(function()
 	while state.alive do
 		guarded("shifts", shifts.pass)
 		guarded("jobs", jobs.step, os.clock())
-		guarded("decks", decks.step)
 		guarded("views", views.pushAll)
 		task.wait(W.Tick)
 	end

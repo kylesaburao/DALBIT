@@ -23,13 +23,11 @@ local function eq(actual: any, expected: any, what: string?)
 	end
 end
 
-local R, D = WorkNames.Request, WorkNames.DeckVerb
+local R = WorkNames.Request
 local args = WorkArgs.new({
 	request = WorkNames.Request,
 	panel = WorkNames.Panel,
 	offer = WorkNames.Offer,
-	deckVerb = WorkNames.DeckVerb,
-	pads = { "Filter", "Echo" },
 	maxTaps = 3,
 	maxText = 8,
 	separator = ":",
@@ -108,29 +106,6 @@ test("Mix wants an array of at most maxTaps texts and a method text", function()
 	eq(args.check(R.Mix, { "Soju" }, nil), nil, "no method")
 end)
 
-test("Deck Fade wants a finite number, counted as Fade", function()
-	eq(args.check(R.Deck, D.Fade, 8), "Deck:Fade")
-	eq(args.check(R.Deck, D.Fade, 8.5), "Deck:Fade")
-	eq(args.check(R.Deck, D.Fade, nil), nil, "no number")
-	eq(args.check(R.Deck, D.Fade, "8"), nil, "text")
-	eq(args.check(R.Deck, D.Fade, 0 / 0), nil, "NaN")
-	eq(args.check(R.Deck, D.Fade, math.huge), nil, "infinity")
-	eq(args.check(R.Deck, D.Fade, -math.huge), nil, "minus infinity")
-	eq(args.check(R.Deck, D.Fade, {}), nil, "a table")
-end)
-
-test("Deck wants a deck verb; a pad its name, counted per pad; Next a key; Skip and Hype nothing", function()
-	eq(args.check(R.Deck, D.Skip, nil), "Deck:Skip")
-	eq(args.check(R.Deck, D.Skip, "x"), nil)
-	eq(args.check(R.Deck, D.Hype, nil), "Deck:Hype")
-	eq(args.check(R.Deck, D.Next, "Track"), "Deck:Next")
-	eq(args.check(R.Deck, D.Next, nil), nil)
-	eq(args.check(R.Deck, D.Pad, "Echo"), "Deck:Pad:Echo")
-	eq(args.check(R.Deck, D.Pad, "Filter"), "Deck:Pad:Filter")
-	eq(args.check(R.Deck, D.Pad, "Riser"), nil, "not a pad of this config")
-	eq(args.check(R.Deck, "Nope", 3), nil, "no such deck verb")
-end)
-
 test("acts lists every act check can return, once each", function()
 	local seen = {}
 	for _, act in args.acts() do
@@ -150,22 +125,11 @@ test("acts lists every act check can return, once each", function()
 			"Assign",
 			"Do:Cook",
 			"Do:Deliver",
-			"Deck:Next",
-			"Deck:Skip",
-			"Deck:Hype",
-			"Deck:Fade",
-			"Deck:Pad",
-			"Deck:Pad:Echo",
 		}
 	do
 		eq(seen[act], true, "missing " .. act)
 	end
 	eq(seen["Do"], nil, "Do alone is no act")
-	eq(seen["Deck"], nil, "Deck alone is no act")
-	for _, name in { "Do", "Deck" } do
-		eq(seen[name], nil)
-	end
-	eq(seen["Deck:Pad:Riser"], nil, "a pad not in the config")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
