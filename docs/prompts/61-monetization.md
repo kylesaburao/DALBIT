@@ -940,3 +940,10 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     - the icon is a new round coin with a crescent on it, drawn in the house icon pipeline with the other HUD icons,
       at text size (its height is the amount's cap height), in the amount's own colour, with an accessible name;
     - it is a new image the user uploads (`USER_REQUIRED_ACTIONS.md`); until its id is set, amounts keep the word.
+172. **Capture fixtures** (the director's calls, 2026-11-11, from board-check's MOON round 3):
+    1. A Studio-only MOON balance fixture, behind the same RunService:IsStudio() gate as the viewport override, so the
+       affordable, confirm and GIFT TO states can be captured. It never writes a DataStore and is never read in a live
+       server.
+    2. R3-4 (the item info layout) is fixed by item 170's redraw, not separately.
+    3. The wide MOON and full DJ Main layouts are captured with the Studio window enlarged (about 1250 wide; 1200 x 640),
+       since the override only crops; the director asks the user before that capture run.
