@@ -820,8 +820,9 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     rounds, then the captures go to the user.
 158. **The DJ panel on a landscape phone follows the board** (the user, 2026-11-11, for board-check BC-DJ-3): at 844 x
     390 the panel is the board's 750 px Tablet profile inside the 47 px safe insets, with BPM and TEMPO in its header.
-    While the DJ panel is open on a phone, the right rail shows only the DECKS disc (to close it); the other discs
-    return when it closes. On desktop and tablet the whole rail stays beside the open panel.
+    While the DJ panel is open on a phone, every rail disc hides (the user's answer: "Board layout, hide rail"); the
+    DECKS disc in the panel's own header closes it, as the Phone, Tablet and PhoneCompact boards draw, and the rail
+    returns when it closes (a rail disc at 844 would sit over the 750 px panel). On desktop and tablet the whole rail stays beside the open panel.
 159. **The DJ line behind one HUD control** (the user, 2026-11-11, on where NEXT and SKIP DJ go once the strip is
     removed: "The skip DJ UI should not be showing all the time. It should follow progress disclosure where you have
     to open something else instead. Like a new UI control in the HUD that appears for users in a music area").
