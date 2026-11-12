@@ -42,7 +42,8 @@ pub const COMPONENT_TOWER: &str = "tower";
 pub struct Written {
     /// The rows.
     pub rows: ElementRows,
-    /// What the Models rows couldn't carry ([`apply_unwritten`]).
+    /// What the Models rows couldn't carry: a decor element's `StreamingMesh` level of detail, which the pages never
+    /// write (b6: the Luau side doesn't set `Model.LevelOfDetail`), so every Models row keeps its 10 cells.
     pub unwritten: Vec<Unwritten>,
 }
 
@@ -188,18 +189,4 @@ fn model_attrs(rows: &mut ElementRows, model: &Ref, attrs: &[(String, AttrValue)
         target.attrs.push((name.clone(), value.clone()));
     }
     Ok(())
-}
-
-/// What the element's Models rows don't carry: the container's `Nonatomic` (written `default` until the branch has
-/// the nonatomic stream) and a decor element's `StreamingMesh` level of detail, which the pages never write (b6: the
-/// Luau side doesn't set `Model.LevelOfDetail`), so every Models row keeps its 10 cells. Returns how many `Nonatomic`
-/// values the element has left to write.
-// TODO(b6's rebase onto main dcda40c35): write `Stream::Nonatomic` for the container here; never call
-// `ElementWriter::level_of_detail`.
-pub fn apply_unwritten(written: &Written) -> usize {
-    written
-        .unwritten
-        .iter()
-        .filter(|u| matches!(u, Unwritten::Nonatomic))
-        .count()
 }

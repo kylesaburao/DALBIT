@@ -6,27 +6,33 @@
 //! per element ([`super::entries`]) and runs this once for a tower with any element missing.
 //!
 //! The order in an element is the lowering's rows first (the study's draw order), then the lit rooms and backings
-//! (L3), the planting (L4) and the seals' strokes (L6). The L5 packages (the park as a walkable place, the ceiling
-//! painting, their lobby) add their rows and hooks here when they land.
+//! (L3, each glass face's in its own side's Rooms element), the planting (L4), the seals' strokes (L6), then L5's: the
+//! park as a place on a tower with a park (its core block replaced by the lift lobby, which the lowering leaves out;
+//! the lobby's `LiftLobby` model rows and zone as [`Hook::LiftLobby`]) and the ceiling painting under SKY GATE's
+//! lintel (each block's tiles as [`Hook::SkyArtTiles`]).
 
 use std::collections::BTreeMap;
 
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::finishes::FinishKey;
 
+use crate::game::ceiling::{SEAM_LAYER, ceiling};
 use crate::game::elements::ElementMap;
+use crate::game::park::lobby::names::name::ZONE;
+use crate::game::park::{ParkOut, ParkValues, lobby_element, park, park_boxes};
 use crate::game::planting::planting;
 use crate::game::rooms::rooms;
 use crate::game::seal::{SealBlock, seal};
 use crate::game::show::{ShowOut, ShowRole, show};
 use crate::game::{GameLight, GameOut, GameRow};
 use crate::lower::{Placement, lower};
-use crate::names::{ElementId, Mat};
+use crate::names::{ElementId, ElementPart, Mat, StudyTower};
 use crate::page::hooks::Hook;
 use crate::run::error::{Result, RunError};
 use crate::run::stage1::Built;
+use crate::study::ceiling::ceiling_art;
 use crate::study::rooms::RoomGrid;
-use crate::study::{PieceTag, Prim};
+use crate::study::{PieceTag, Tower};
 
 /// One part's show data: the row it is in its element's rows, its run's id (ShowDomain) and its sample (ShowSample).
 #[derive(Clone, Debug, PartialEq)]
@@ -74,6 +80,8 @@ pub struct Stage2<'a> {
     pub finish: &'a dyn Fn(Mat) -> FinishKey,
     /// The show roles Kit switches on.
     pub roles: &'a [ShowRole],
+    /// The park's house values.
+    pub park: &'a ParkValues,
 }
 
 /// Stage 2 and the game layer of `built` (module doc).
@@ -85,7 +93,9 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
     let shown = show(t, &t.prims, place, inputs.roles)?;
     map.assign_runs(&shown)?;
     let element_of = |tag: &PieceTag| map.element_of(tag);
-    let lowered = lower(t, &t.prims, place, inputs.finish, &element_of)?;
+    let parked = park_of(t, place, inputs.park)?;
+    let core = parked.as_ref().map_or(&[][..], |p| &p.replaced[..]);
+    let lowered = lower(t, &t.prims, place, inputs.finish, &element_of, core)?;
     let mut out = GameOut::default();
     for (id, rows) in lowered.rows {
         let rows = rows
@@ -98,21 +108,54 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
             .collect();
         out.rows.insert(id, rows);
     }
-    let room_elements = room_elements(&map, &t.prims)?;
-    let room_of = |tag: &PieceTag| room_elements.get(tag).copied().unwrap_or_else(|| map.element_of(tag));
+    let room_of = |tag: &PieceTag, side: usize| map.rooms(tag, side);
     out.merge(rooms(&t.prims, inputs.grids, place, &room_of)?.out);
     out.merge(planting(t, place, &element_of)?);
     for block in SealBlock::in_tower(t, &element_of)? {
         out.merge(seal(tower, &block, place)?);
     }
-    // TODO(L5): the park as a walkable place and the ceiling painting merge here, with their hooks
-    // (`Hook::SkyArtTiles` on each ceiling panel's tiles, `Hook::LiftLobby` on the park's stop).
+    let mut hooks: BTreeMap<ElementId, Vec<Hook>> = BTreeMap::new();
+    if let Some(p) = parked {
+        if let Some(from) = p.lobby_model {
+            let id = lobby_element(place);
+            let at = out.rows.get(&id).map_or(0, Vec::len);
+            let rows = p.out.rows.get(&id).map_or(&[][..], Vec::as_slice);
+            let zone = rows
+                .iter()
+                .position(|r| r.name == Some(ZONE))
+                .ok_or_else(|| RunError::Value(format!("{id}: the lift lobby has no {ZONE}")))?;
+            hooks.entry(id).or_default().push(Hook::LiftLobby {
+                rows: (at + from..at + rows.len()).collect(),
+                zone: at + zone,
+            });
+        }
+        out.merge(p.out);
+    }
+    if built.tower == StudyTower::Gate {
+        let painting = ceiling(&ceiling_art(), place)?;
+        for (id, rows) in &painting.rows {
+            let ElementPart::Element { t: layer, .. } = id.part else {
+                continue;
+            };
+            if layer != SEAM_LAYER {
+                let at = out.rows.get(id).map_or(0, Vec::len);
+                hooks
+                    .entry(*id)
+                    .or_default()
+                    .push(Hook::SkyArtTiles((at..at + rows.len()).collect()));
+            }
+        }
+        out.merge(painting);
+    }
     let mut elements: BTreeMap<ElementId, ElementGame> = BTreeMap::new();
     for (id, rows) in out.rows {
         elements.entry(id).or_default().rows = rows;
     }
     for (id, lights) in out.lights {
         elements.entry(id).or_default().lights = lights;
+    }
+    for (id, hooks) in hooks {
+        elements.entry(id).or_default().hooks = hooks;
     }
     show_attrs(&shown, &mut elements)?;
     Ok(TowerGame {
@@ -122,17 +165,12 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
     })
 }
 
-/// The Rooms element of each glass prism with lit faces: its first side's ([`ElementMap::rooms`]). `rooms` gives one
-/// element per prism, so every side's rooms share the first side's element until it takes one per side.
-fn room_elements(map: &ElementMap, prims: &[Prim]) -> Result<BTreeMap<PieceTag, ElementId>> {
-    let mut out = BTreeMap::new();
-    for prim in prims {
-        if matches!(prim, Prim::Prism { .. }) && !prim.glass_faces().is_empty() {
-            let tag = prim.tag();
-            out.insert(tag, map.rooms(&tag, 0)?);
-        }
+/// The park's game side on a tower with a park (any of the study's park pieces), else `None`.
+fn park_of(t: &Tower, place: &Placement, values: &ParkValues) -> Result<Option<ParkOut>> {
+    if park_boxes(t).is_empty() {
+        return Ok(None);
     }
-    Ok(out)
+    Ok(Some(park(t, place, values)?))
 }
 
 /// Each run part's show data, by the row the lowering wrote it to: the `part`-th row of its piece in its run's element.

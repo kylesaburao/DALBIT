@@ -82,6 +82,8 @@ impl LiftStop {
 pub struct Lobby {
     /// The rows: the shell's, then the model's.
     pub rows: Vec<GameRow>,
+    /// How many of [`Lobby::rows`] are the shell's; the rest are the `LiftLobby` model's.
+    pub shell: usize,
     /// The lights on them (`part` indexes `rows`).
     pub lights: Vec<crate::game::GameLight>,
     /// The stop.
@@ -185,10 +187,12 @@ pub fn lobby(place: &Placement, boxes: &[ParkBox], v: &LobbyValues) -> Result<Op
         lights: Vec::new(),
     };
     shell.build(&mut out, v)?;
+    let shell_rows = out.rows.len();
     out.frame = hall_frame;
     let stop = hall::build(&mut out, &lay, v, floor)?;
     Ok(Some(Lobby {
         rows: out.rows,
+        shell: shell_rows,
         lights: out.lights,
         stop,
         replaced: core.tag,

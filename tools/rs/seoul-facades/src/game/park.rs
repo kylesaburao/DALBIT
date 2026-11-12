@@ -17,7 +17,8 @@
 //!   `studio/context/skygarden_plan.py`'s `check_drops`), so no other guard is needed (`tests/game_park_walk.rs`).
 //!
 //! Elements: the treads, cheeks, guard ends, Seats and light carriers are `towers.<tower>.garden.0.0.0` ([`GARDEN`]);
-//! the lobby is `towers.<tower>.lobby.0.0.0` ([`LOBBY`]), its model the stop's `LiftLobby`.
+//! the lobby is the `SkyFloor` stop's lobby element ([`LOBBY`], `Floor::SkyFloor`'s slot), its model the stop's
+//! `LiftLobby`.
 //!
 //! The house's values ([`ParkValues`]) are Plan's and Kit's, which this crate doesn't read: the caller passes them.
 
@@ -28,6 +29,7 @@ pub mod pieces;
 pub mod seats;
 pub mod stairs;
 
+use super::elements::Floor;
 use super::{GameOut, RowFlags};
 use crate::Result;
 use crate::lower::Placement;
@@ -143,6 +145,9 @@ pub struct ParkOut {
     pub out: GameOut,
     /// The `SkyFloor` stop, when the park has a core.
     pub stop: Option<LiftStop>,
+    /// The lobby element's rows in its `LiftLobby` model: from this index on (the shell's come first), when the park
+    /// has a core.
+    pub lobby_model: Option<usize>,
     /// The study pieces the package's rows replace (the core block): the run passes them to `lower` as its `core`,
     /// which reports each `Replaced(GameObject::CoreShell)` with no rows.
     pub replaced: Vec<PieceTag>,
@@ -160,8 +165,8 @@ pub fn lobby_element(place: &Placement) -> ElementId {
 
 /// The garden's element index (`b`, `f`, `t`).
 pub const GARDEN: [u32; 3] = [0, 0, 0];
-/// The lobby's element index.
-pub const LOBBY: [u32; 3] = [0, 0, 0];
+/// The lobby's element index: the `SkyFloor` stop's lobby slot, `b` its floor's place in [`Floor::ALL`].
+pub const LOBBY: [u32; 3] = [Floor::SkyFloor as u32, 0, 0];
 
 fn element(place: &Placement, kind: ElementKind) -> ElementId {
     let [b, f, t] = if kind == ElementKind::Lobby { LOBBY } else { GARDEN };
@@ -182,16 +187,21 @@ pub fn park(t: &Tower, place: &Placement, values: &ParkValues) -> Result<ParkOut
     out.rows.insert(id, rows);
     out.lights.insert(id, lit);
     let lobby = lobby::lobby(place, &boxes, &values.lobby)?;
-    let (stop, replaced) = match lobby {
+    let (stop, lobby_model, replaced) = match lobby {
         Some(l) => {
             let id = lobby_element(place);
             out.rows.insert(id, l.rows);
             out.lights.insert(id, l.lights);
-            (Some(l.stop), vec![l.replaced])
+            (Some(l.stop), Some(l.shell), vec![l.replaced])
         }
-        None => (None, Vec::new()),
+        None => (None, None, Vec::new()),
     };
-    Ok(ParkOut { out, stop, replaced })
+    Ok(ParkOut {
+        out,
+        stop,
+        lobby_model,
+        replaced,
+    })
 }
 
 /// The flags of one of the park's own study pieces, for its lowered row: [`WALK_FLAGS`] on a walk surface and a

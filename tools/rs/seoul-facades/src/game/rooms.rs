@@ -3,7 +3,7 @@
 //! [`rooms`] takes one tower's primitive records and reads its glass prisms, the tier glass whose side faces carry the
 //! lit-room texture ([`Prim::glass_faces`]); the collar's glass (a direct `quad`, the lobby hall's glazing) and any
 //! other record get no rooms, and clear glass ([`clear`]: NEEDLE's sky stop, a room players see out of) gets neither
-//! rooms nor backing. Per glass face it gives, in the element of the prism's tag:
+//! rooms nor backing. Per glass face it gives, in the element of the prism's tag and the face's side:
 //!
 //! - **the backing:** one `P:Hood` panel the size of the face, [`BACKING_SET`] behind the glass plane, so unlit glass
 //!   reads dark;
@@ -159,13 +159,13 @@ fn mid(place: &Placement, p: [f64; 3], q: [f64; 3]) -> Vec3 {
 
 /// The lit rooms and glass backings of one tower's glass prisms in `prims`, mapped onto the lit-room `grids`
 /// ([`crate::study::rooms::lit_textures`]) and placed by `place`, each row in the element `element_of` gives its
-/// prism's tag. A face with no edge, an outline with no area or a panel past the part limits is an error; a panel
+/// prism's tag and the face's side (its index in the prism's outline). A face with no edge, an outline with no area or a panel past the part limits is an error; a panel
 /// thinner than [`MIN_THICKNESS`] is counted in the report.
 pub fn rooms(
     prims: &[Prim],
     grids: &[RoomGrid; 3],
     place: &Placement,
-    element_of: &dyn Fn(&PieceTag) -> ElementId,
+    element_of: &dyn Fn(&PieceTag, usize) -> Result<ElementId>,
 ) -> Result<Rooms> {
     let finishes = tone::tone_finishes();
     let backing_finish = FinishKey::parse(BACKING_FINISH);
@@ -194,8 +194,8 @@ pub fn rooms(
         let backing_finish = backing_finish
             .as_ref()
             .map_err(|_| unmapped("the backing's finish key"))?;
-        let mut rows = Vec::new();
-        for face in &faces {
+        for (side, face) in faces.iter().enumerate() {
+            let mut rows = Vec::new();
             let frame = face_frame(face, sense, place).ok_or_else(|| degenerate("a glass face's bottom edge"))?;
             report.faces += 1;
             let height = face.y1 - face.y0;
@@ -233,9 +233,9 @@ pub fn rooms(
                 });
                 report.rooms += 1;
             }
-        }
-        if !rows.is_empty() {
-            done.out.rows.entry(element_of(&tag)).or_default().extend(rows);
+            if !rows.is_empty() {
+                done.out.rows.entry(element_of(&tag, side)?).or_default().extend(rows);
+            }
         }
     }
     Ok(done)

@@ -105,13 +105,11 @@ pub struct TowerIndex {
     pub runs: Vec<RunFact>,
 }
 
-/// An element's entry: its written rows and how many Nonatomic values they couldn't carry.
+/// An element's entry: its written rows.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CachedElement {
     /// The rows.
     pub rows: ElementRows,
-    /// The Nonatomic values the rows couldn't carry.
-    pub unwritten: usize,
 }
 
 /// The index item of `tower` (its container's id).

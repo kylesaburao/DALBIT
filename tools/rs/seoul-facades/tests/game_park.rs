@@ -1,9 +1,10 @@
 //! L5's park rows (`game::park`) on the study's park (`study::park::build_park` into an empty sink): the benches'
 //! Seats lie on their boards, a pitch each, facing the garden plan's way; each of the 15 bollards and 4 uplights hangs
 //! on a carrier row of its element, inside or on its study lamp; each flight gets its treads on its high half, every
-//! step at most a riser; the lobby lies inside the core block, its shell's outside is the block's, and it replaces the
-//! block; on the turned tower the stop is on a plan-x wall facing the glass front's side, the hall lies inside the shell
-//! and its mouth has Plan.CLEAR_AISLE of clear floor before the shell, the door aside; the stop's fields are
+//! step at most a riser; the lobby (the SkyFloor stop's element, its LiftLobby model's rows after the shell's) lies
+//! inside the core block, its shell's outside is the block's, and it replaces the block; on the turned tower the stop
+//! is on a plan-x wall facing the glass front's side, the hall lies inside the shell and its mouth has
+//! Plan.CLEAR_AISLE of clear floor before the shell, the door aside; the stop's fields are
 //! `lifts_row`'s; the park's walk surfaces and guards collide and its water and glass front don't; the forecourts' 10
 //! bollards are lowered as drawn, a post and a `line` cap each, with no light or carrier.
 //!
@@ -16,6 +17,9 @@ mod support;
 
 use geom::frame::{RowAngles, row_rotation};
 use geom::{Vec2, Vec3};
+use seoul_core::facts::tower_key::TowerKey;
+use seoul_facades::game::elements::Floor;
+use seoul_facades::game::park::lobby::names::name::ZONE;
 use seoul_facades::game::park::{
     ParkBox, WALK_FLAGS, garden, lobby_element, park, park_boxes,
     seats::SEAT_FINISH,
@@ -231,7 +235,21 @@ fn the_lobby_fills_the_core_block_it_replaces() {
         .unwrap();
     let p = park(&t, &unturned(), &values()).unwrap();
     assert_eq!(p.replaced, vec![core.tag]);
-    let lobby = &p.out.rows[&lobby_element(&unturned())];
+    // The lobby is the SkyFloor stop's element; its LiftLobby model's rows follow the shell's and hold the zone.
+    let id = lobby_element(&unturned());
+    assert_eq!(id, Floor::SkyFloor.slot(TowerKey::SkyGate).id().unwrap());
+    let lobby = &p.out.rows[&id];
+    let from = p.lobby_model.unwrap();
+    assert!(from > 0 && from < lobby.len(), "the shell's rows, then the model's");
+    assert!(
+        lobby[..from].iter().all(|r| r.name.is_none()),
+        "the shell's rows are unnamed"
+    );
+    assert_eq!(lobby.iter().filter(|r| r.name == Some(ZONE)).count(), 1);
+    assert!(
+        lobby[from..].iter().any(|r| r.name == Some(ZONE)),
+        "the zone is the model's"
+    );
     let mut lo = [f64::INFINITY; 3];
     let mut hi = [f64::NEG_INFINITY; 3];
     for r in lobby {
@@ -461,4 +479,14 @@ fn the_forecourt_bollards_lower_as_drawn_with_no_light() {
         assert!(lamp == site::BOLLARDS || lamp == site::UPLIGHTS);
     }
     println!("forecourt bollards lowered: {} rows, {} caps", rows.len(), caps.len());
+}
+
+#[test]
+fn the_run_reads_the_park_values_from_their_homes() {
+    let (got, _) = seoul_facades::run::park::values(support::kit()).unwrap();
+    assert_eq!(
+        got,
+        values(),
+        "Kit's and Plan's values, and the Python constants run::park names"
+    );
 }

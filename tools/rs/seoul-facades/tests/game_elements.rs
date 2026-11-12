@@ -8,11 +8,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use seoul_core::assemble::Assembly;
 use seoul_core::facts::tower_key::TowerKey;
-use seoul_core::rows::{ElementWriter, Ref};
+use seoul_core::rows::{ElementWriter, Ref, Stream};
 use seoul_facades::FacadeError;
 use seoul_facades::game::elements::classify;
 use seoul_facades::game::elements::{
-    ElementError, ElementMap, Floor, Kind, Slot, StreamMode, Unwritten, lift_path, model_name, write_models,
+    ElementError, ElementMap, Floor, Kind, Slot, StreamMode, lift_path, model_name, write_models,
 };
 use seoul_facades::game::park::{DECOR, WALK_FLAGS};
 use seoul_facades::names::{Builder, ElementId, ElementKind, Helper, Mat};
@@ -527,7 +527,8 @@ fn the_lift_stops_paths_resolve() {
         let mut w = ElementWriter::new(container_id.clone());
         let c = write_models(&mut w, &Slot::container(tower), Ref::None).unwrap();
         assert_eq!(c.element, Ref::Local(1));
-        assert_eq!(c.unwritten, [Unwritten::Nonatomic]);
+        assert!(c.unwritten.is_empty());
+        assert_eq!(w.rows().models[0].stream, Stream::Nonatomic);
         elements.insert(container_id.as_str().to_owned(), models(&w));
         for floor in Floor::ALL {
             let id = floor

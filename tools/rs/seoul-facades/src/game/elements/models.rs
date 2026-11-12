@@ -9,8 +9,8 @@
 //! its floor and the container by its tower's key, as the paths need; a show run's Model by its run id
 //! ([`write_run_model`]), as today's are (no lift path runs through it).
 //!
-//! The row writer's Models rows carry `atomic`, `persistent` and `default` and no level of detail, so [`write_models`]
-//! writes Nonatomic as `default` and leaves `LevelOfDetail` unset, and returns each as an [`Unwritten`].
+//! The row writer's Models rows carry every stream mode (the container's is `nonatomic`) and no level of detail, so
+//! [`write_models`] leaves `LevelOfDetail` unset and returns it as an [`Unwritten`]; the pages never write it.
 
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::rows::{ElementWriter, Ref, Stream};
@@ -68,8 +68,6 @@ impl Floor {
 /// A Model the row writer can't fully carry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unwritten {
-    /// `ModelStreamingMode.Nonatomic`, written as `default`.
-    Nonatomic,
     /// A `LevelOfDetail`, left unset.
     LevelOfDetail(LevelOfDetail),
 }
@@ -109,18 +107,12 @@ pub fn model_name(slot: &Slot) -> Result<String> {
 /// reference, or in the section for the container itself), and a lobby's `LiftLobby` and the street lobby's `Heads`.
 pub fn write_models(w: &mut ElementWriter, slot: &Slot, container: Ref) -> Result<ElementModels> {
     let streaming = slot.kind.streaming();
-    let mut unwritten = Vec::new();
     let stream = match streaming.mode {
         StreamMode::Persistent => Stream::Persistent,
         StreamMode::Atomic => Stream::Atomic,
-        StreamMode::Nonatomic => {
-            unwritten.push(Unwritten::Nonatomic);
-            Stream::Default
-        }
+        StreamMode::Nonatomic => Stream::Nonatomic,
     };
-    if let Some(lod) = streaming.lod {
-        unwritten.push(Unwritten::LevelOfDetail(lod));
-    }
+    let unwritten = streaming.lod.map(Unwritten::LevelOfDetail).into_iter().collect();
     let parent = if slot.kind == Kind::Tower { Ref::None } else { container };
     let element = model(w, &model_name(slot)?, parent, stream)?;
     let floor = Floor::of_slot(slot);
@@ -151,7 +143,7 @@ pub fn write_run_model(w: &mut ElementWriter, run: &ElementId, container: Ref) -
     let stream = match streaming.mode {
         StreamMode::Persistent => Stream::Persistent,
         StreamMode::Atomic => Stream::Atomic,
-        StreamMode::Nonatomic => Stream::Default,
+        StreamMode::Nonatomic => Stream::Nonatomic,
     };
     let unwritten = streaming.lod.map(Unwritten::LevelOfDetail).into_iter().collect();
     let element = model(w, &run_id(run.tower.key(), role, n), container, stream)?;

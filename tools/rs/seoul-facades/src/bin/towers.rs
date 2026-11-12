@@ -24,10 +24,9 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use cache::Cache;
-use seoul_core::facts::tower_key::TowerKey;
-use seoul_core::finishes::FinishKey;
 use seoul_facades::facts::{FACTS_PATH, facts, to_json};
-use seoul_facades::names::{ElementId, Mat};
+use seoul_facades::lower::finish::finish;
+use seoul_facades::names::ElementId;
 use seoul_facades::page::diff::{git, modules_at, modules_of, read_table, report};
 use seoul_facades::page::element::{SECTION, rows_id};
 use seoul_facades::page::expected::{EXPECTED_PATH, element_hashes, expected, to_json as expected_json};
@@ -46,11 +45,8 @@ const EXIT_DIFFERS: u8 = 1;
 const EXIT_USAGE: u8 = 2;
 /// The run failed.
 const EXIT_FAILED: u8 = 3;
-/// The finish of every material until L2's finish map (`lower::finish`) is on the branch: the glass backing's.
-// TODO(L2): pass `lower::finish` and drop this.
-const INTERIM_FINISH: &str = "P:Hood";
-/// The finish map's name in the cache keys while it is [`INTERIM_FINISH`].
-const INTERIM_FINISH_NAME: &str = "interim:P:Hood";
+/// The finish map's name in the cache keys: L2's map, [`finish`].
+const FINISH_NAME: &str = "lower::finish";
 
 /// What the command line asks.
 struct Args {
@@ -113,13 +109,11 @@ fn go(args: &Args) -> Result<u8, RunError> {
     let here = std::env::current_dir().map_err(|e| RunError::io(".", e))?;
     let root = PathBuf::from(git(&here, &["rev-parse", "--show-toplevel"])?.trim());
     let cache = Cache::open_shared(&root, TOOL)?;
-    let finish = FinishKey::parse(INTERIM_FINISH).map_err(|e| RunError::Value(e.to_string()))?;
-    let finish_of = |_: Mat, _: TowerKey| finish.clone();
     let out = run(
         &RunInputs {
             repo: &root,
-            finish: &finish_of,
-            finish_name: INTERIM_FINISH_NAME,
+            finish: &finish,
+            finish_name: FINISH_NAME,
             rebuild: args.element.map(|e| e.tower),
         },
         &cache,
@@ -195,12 +189,6 @@ fn summary(out: &RunOut, element: Option<&ElementId>) -> Result<(), RunError> {
     }
     let parts: usize = out.towers.iter().map(|t| t.parts).sum();
     println!("towers: {parts} parts in {} elements", out.elements.len());
-    if out.unwritten > 0 {
-        println!(
-            "towers: NOTE {} tower containers written `default`, not Nonatomic, until the branch has the stream",
-            out.unwritten
-        );
-    }
     if !out.hooks.sky_art_colours.is_empty() {
         println!(
             "towers: NOTE Kit.SkyArt colours no row attribute carries: {}",

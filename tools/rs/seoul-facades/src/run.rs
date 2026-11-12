@@ -3,6 +3,7 @@
 //! ([`crate::facts`]) are written from.
 //!
 //! - [`stage1`]: the study's one random sequence, the lit-room textures, then each tower from its start seed;
+//! - [`park`]: the park's house values from Kit;
 //! - [`place`]: each tower's placed form (`seoul-towers`) and the study frame's placement from it;
 //! - [`tower`]: stage 2 and the game packages for one tower, by element;
 //! - [`entries`]: the per-element entries and each tower's index in the shared cache;
@@ -12,6 +13,7 @@
 
 pub mod entries;
 pub mod error;
+pub mod park;
 pub mod place;
 pub mod stage1;
 pub mod tower;
@@ -36,7 +38,7 @@ use crate::game::show::ShowRole;
 use crate::lower::Placement;
 use crate::lower::section::hull;
 use crate::names::{ElementId, Mat, StudyTower};
-use crate::page::element::{apply_unwritten, write_element};
+use crate::page::element::write_element;
 use crate::page::hooks::{Hook, HookValues};
 use crate::study::site::SiteData;
 use crate::study::{Prim, Tower};
@@ -101,8 +103,6 @@ pub struct RunOut {
     pub elements: Vec<ElementRows>,
     /// Each tower's run, in `TOWERS` order.
     pub towers: Vec<TowerRun>,
-    /// The containers written `default` where they stream Nonatomic ([`apply_unwritten`]).
-    pub unwritten: usize,
     /// `LOBBY_TOP` (studs), the Facade table's lobby top.
     pub lobby_top: f64,
     /// `OWN_TOWER_FLOOR` (studs), the Facade table's floor step.
@@ -118,12 +118,16 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
     let cx = TowerContext::load(inputs.repo)?;
     let forms = place::forms(&cx)?;
     let hooks = HookValues::read(&kit)?;
-    let (roles, kit_fp) = show_roles(&kit)?;
+    let (roles, show_fp) = show_roles(&kit)?;
+    let (park_values, park_fp) = park::values(&kit)?;
+    let kit_fp = FingerprintBuilder::new(KIT_DOMAIN)
+        .fingerprint(&show_fp)
+        .fingerprint(&park_fp)
+        .finish();
     let stage1 = stage1::build(&SiteData::load()?)?;
     let mut out = RunOut {
         elements: Vec::new(),
         towers: Vec::new(),
-        unwritten: 0,
         lobby_top: cx.lobby_top.value,
         floor: datum.derived().own_tower_floor,
         hooks,
@@ -163,6 +167,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                         place: &placement,
                         finish: &|mat| (inputs.finish)(mat, key),
                         roles: &roles,
+                        park: &park_values,
                     },
                 )?;
                 to_cache(cache, &fingerprint, game, &out.hooks)?
@@ -170,7 +175,6 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
         };
         let parts = elements.iter().map(|e| e.rows.parts.len()).sum();
         for e in elements {
-            out.unwritten += e.unwritten;
             out.elements.push(e.rows);
         }
         out.towers.push(TowerRun {
@@ -237,13 +241,9 @@ fn to_cache(
     let mut elements = Vec::with_capacity(game.elements.len());
     for (id, element) in &game.elements {
         let written = write_element(id, element, hooks)?;
-        let unwritten = apply_unwritten(&written);
         let kinds: Vec<_> = element.hooks.iter().map(Hook::kind).collect();
         let key = element_fingerprint(fingerprint, id, &hooks.fingerprint_of(&kinds));
-        let entry = CachedElement {
-            rows: written.rows,
-            unwritten,
-        };
+        let entry = CachedElement { rows: written.rows };
         let bytes = entries::write(cache, &id.to_string(), &key, &entry)?;
         elements.push(graph::decode(&bytes)?);
         index.elements.push(IndexEntry { id: *id, hooks: kinds });

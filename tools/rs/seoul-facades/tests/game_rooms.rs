@@ -3,7 +3,7 @@
 //! face's extent, its front at `ROOM_SET` behind the glass plane, its size the lit rectangle's and its finish its
 //! tone's Kit entry; the backing covers its face at `BACKING_SET`; the counts are `face_rooms`'; a face thinner than
 //! the part limit is counted, not dropped; only glass prisms get rows; NEEDLE's sky stop (its first crown tier's glass)
-//! is clear, with no rows.
+//! is clear, with no rows; each face's rows go to the element of its prism and side.
 //!
 //! `cargo test -p seoul-facades --test game_rooms`
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -42,8 +42,15 @@ fn tag(call: u32) -> PieceTag {
     }
 }
 
-fn element(t: &PieceTag) -> ElementId {
-    ElementId::new(TowerKey::Gust, ElementKind::Slice, t.call, 0, 0)
+/// The rooms' element of the face on side `side` of the prism tagged `t`: one per prism and side.
+fn element(t: &PieceTag, side: usize) -> seoul_facades::Result<ElementId> {
+    Ok(ElementId::new(
+        TowerKey::Gust,
+        ElementKind::Slice,
+        t.call,
+        side as u32,
+        0,
+    ))
 }
 
 /// GUST's turn and a centre off the origin (the plan's section 7), so the frame rule is exercised.
@@ -128,10 +135,12 @@ fn check_outline(outline: &[[f64; 2]]) {
     let prim = glass_prism(7, outline, 280.0, 700.0);
     let g = grids();
     let got = rooms(std::slice::from_ref(&prim), &g, &place(), &element).unwrap();
-    let rows = &got.out.rows[&element(&tag(7))];
-    let mut at = 0;
+    assert_eq!(got.out.rows.len(), outline.len(), "each side's rows in its own element");
     let mut lit = 0;
-    for face in prim.glass_faces() {
+    let mut total = 0;
+    for (side, face) in prim.glass_faces().into_iter().enumerate() {
+        let rows = &got.out.rows[&element(&tag(7), side).unwrap()];
+        let mut at = 0;
         let len = (face.b[0] - face.a[0]).hypot(face.b[1] - face.a[1]);
         let backing = &rows[at];
         at += 1;
@@ -175,14 +184,15 @@ fn check_outline(outline: &[[f64; 2]]) {
             assert_eq!(row.part.finish.to_string(), format!("{ROOM_KEY}{entry}"));
             assert!(!row.flags.collide && !row.flags.shadow && row.name.is_none());
         }
+        assert_eq!(at, rows.len(), "every row of side {side} checked");
+        total += rows.len();
     }
-    assert_eq!(at, rows.len(), "every row checked");
     let report = got.report;
     assert_eq!(report.faces, outline.len());
     assert_eq!(report.lit, lit, "the rooms are face_rooms'");
     assert_eq!(report.rooms + report.thin_rooms.count, lit);
     assert_eq!(report.backings, outline.len());
-    assert_eq!(rows.len(), report.rooms + report.backings);
+    assert_eq!(total, report.rooms + report.backings);
     assert!(report.rooms > 0, "the faces show rooms");
 }
 
