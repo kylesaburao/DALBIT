@@ -53,7 +53,8 @@ pub const DONE_KNOWN: &str = ", {known} known failures";
 pub const LIST_LINE: &str = "{name}: {cmd}";
 /// A test file whose command sits past the header (`late_command_problems`, studio/gates/run_suites.py:153).
 pub const LATE_COMMAND: &str = "FAIL {path}:{line} run command past line {header}, move it into the header: {text}";
-/// The exit code of a failed run, and of a late command (`sys.exit(1 ...)`, studio/gates/run_suites.py:506).
+/// The exit code of a failed run, of a late command (`sys.exit(1 ...)`, studio/gates/run_suites.py:506), and of an
+/// `--only` name that matches no suite (`select::NO_SUITE`).
 pub const FAIL_EXIT: i32 = 1;
 
 /// The self-test's name in its PASS or FAIL line (`SELF_TEST_NAME`, studio/gates/run_suites.py:83).

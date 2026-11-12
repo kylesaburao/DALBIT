@@ -573,6 +573,9 @@ hold refusal (hold.py's file and `MOONLIGHT_HOLD_FILE`), machine pool and full-s
 signal ...`, exit 128 + n), timeouts, and the same lines in the same order; its usage and error lines name
 `run_suites`, as argparse prints them for that name.
 Its repo is the git top folder of the current folder.
+An `--only` name that no discovered suite's name holds (a typo, or a test file git doesn't list yet) stops the run
+before anything runs, `--list` included: one `no suite: <name>; is it committed?` line on stderr per such name and
+exit 1 (`FAIL_EXIT`); `--skip` names are not checked.
 
 Discovery and closures have one owner, the whichsuites crate: this crate uses its `discover` (the suites and the run
 commands past the header), its `closures` module (the tree and suites as `--reach` reads them, each suite's reach,

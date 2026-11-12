@@ -1,5 +1,6 @@
-//! A whole run (run_suites.py `main`): the command line, the late-command check, discovery and selection, `--list`,
-//! the hold, the stop's trap, the full-suite lock, the parallel run and the DONE line.
+//! A whole run (run_suites.py `main`): the command line, the late-command check, discovery and selection, the stop on
+//! an `--only` name that matches no suite (before `--list` and the hold), `--list`, the hold, the stop's trap, the
+//! full-suite lock, the parallel run and the DONE line.
 
 use std::ffi::OsString;
 use std::fs::File;
@@ -115,6 +116,14 @@ fn run(args: &Args) -> Result<i32, Error> {
         return Ok(FAIL_EXIT);
     }
     let discovered = found.suites;
+    let unmatched = select::unmatched(&discovered, &args.only);
+    if !unmatched.is_empty() {
+        let mut err = io::stderr().lock();
+        for name in unmatched {
+            writeln!(err, "{}", fill(select::NO_SUITE, &[("name", name)])).map_err(|e| Error::io("stderr", e))?;
+        }
+        return Ok(FAIL_EXIT);
+    }
     let selected = select::select(&discovered, &args.only, &args.skip);
     if args.list {
         let lines: Vec<String> = selected
