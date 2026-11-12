@@ -116,7 +116,8 @@ Updated at each step (the director's order, 2026-11-11), so a fresh b6 can take 
   plus its comment-only follow-up 66d42774e (they stack), and the held commit 13df8728f (the 5 changed entries, for the
   MOONLIGHT turn only); rooms stored at the study tone x 0.5 (Neon at the house's low value, not yet seen in Play); the game surface `b6-64-game0`
   d3ed292f1 (`src/game/mod.rs`: GameRow, RowFlags, GameLight, GameOut), and on it L3 rooms and backings (584718b36: rooms 2,960 / 3,231 / 2,843, backings 184 / 176 / 188, NEEDLE's sky-stop tier clear; F8's GUST
-  count used a pre-revision export), L4 planting,
+  count used a pre-revision export), L4 planting (4e7e8819a; cylinders for pine pads and azaleas as the Sky Garden, follow-up running; about 1,104 /
+  384 / 2,732 parts, full detail kept),
   L5 park and ceiling, L6 seals (done e1f7aee2c: strokes 17 / 14 / 24, narrowest gap 2 strokes at every size), L7 elements, flags and streaming (done e9aad2645; into the wave-2 stack with the container id `towers.<Tower>`
   and the missing ElementKind variants) (`b6-64-l3`..`l7`). Asked b5 for a `nonatomic` stream and a LevelOfDetail
   column in seoul-core's Models rows; D1 changes the Luau reader to match. L8 show lines (`b6-64-l8`, hands its run inventory to b3)
