@@ -88,3 +88,4 @@
 {"id":"b6:98","writer":"b6","seq":98,"t":"2026-11-12T02:43:45.461Z","task":"brief64:l4","kind":"done","result":"pass","sha":"5c1b71d36"}
 {"id":"b6:99","writer":"b6","seq":99,"t":"2026-11-12T02:44:46.428Z","task":"brief64:wave2","kind":"step","stage":"stacking","n":4,"total":6}
 {"id":"b6:100","writer":"b6","seq":100,"t":"2026-11-12T02:46:46.241Z","task":"brief64:wave2","kind":"step","stage":"stacking","n":5,"total":6}
+{"id":"b6:101","writer":"b6","seq":101,"t":"2026-11-12T02:47:59.781Z","task":"brief64:c1","kind":"block","reason":"stopped before code: seoul-facades needs new deps (keepout, graph, spatial, checks, luaupage, kit, planar, seoul-towers) and a page-peer reader in seoul-core; shared changes for b6"}
