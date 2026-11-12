@@ -1,5 +1,5 @@
 //! The Roof's primaries (layer 2, package P8): the trusses and band, each tower as the Roof reads it, the keep-outs
-//! at the towers (`fin`, `slot`, `beam-gap`, `fixture`), each seat and the shell's data. Inputs follow design section
+//! at the towers (`slot`, `beam-gap`, `fixture`), each seat and the shell's data. Inputs follow design section
 //! 5's order; `consts` are the source items a kind reads (Kit fields, `context_plan` constants); the datum constants
 //! are code.
 
@@ -9,7 +9,7 @@ use seoul_core::facts::{RoofBand, RoofHeights, RoofTower, Truss};
 
 use crate::error::RoofError;
 use crate::names::ids::{self, MAIN};
-use crate::names::kinds::{BAND, FIN, KEEPOFF, Layer, SEAT, SHELL, SLOT, TOWER, TRUSSES};
+use crate::names::kinds::{BAND, KEEPOFF, Layer, SEAT, SHELL, SLOT, TOWER, TRUSSES};
 use crate::node::{BuildResult, Inputs, NodeCtx, element_node, unported};
 use seoul_core::facts::tower_key::TowerKey;
 
@@ -46,11 +46,6 @@ pub fn build_band(_inputs: &BuildInputs) -> BuildResult<(RoofBand, RoofHeights)>
 /// A tower's build.
 pub fn build_tower(_inputs: &BuildInputs, _tower: TowerKey) -> BuildResult<RoofTower> {
     unported(TOWER)
-}
-
-/// A tower's fin keep-outs (`fin`); its facts are the exposed footprint faces (P8's `FinFaces`).
-pub fn build_fin(_inputs: &BuildInputs, _tower: TowerKey) -> BuildResult<()> {
-    unported(FIN)
 }
 
 /// A tower's slot keep-outs (`slot`).
@@ -93,14 +88,6 @@ pub fn tower_node(ctx: &NodeCtx, t: TowerKey) -> Result<Node, RoofError> {
         .node(&ids::rig_envelopes()?)?
         .node(&band_id()?)?;
     element_node(ctx, TOWER, ids::tower_key(t), inputs, move |i| build_tower(i, t))
-}
-
-/// `roof.fin.<T>`: the tower's stone spec and the band.
-pub fn fin_node(ctx: &NodeCtx, t: TowerKey) -> Result<Node, RoofError> {
-    let inputs = Inputs::new(Layer::Primary)
-        .node(&ids::stone_spec(t)?)?
-        .node(&band_id()?)?;
-    element_node(ctx, FIN, ids::tower_key(t), inputs, move |i| build_fin(i, t))
 }
 
 /// `roof.slot.<T>` or `roof.keepoff.<T>`: the tower's stone spec, the band and the tower.

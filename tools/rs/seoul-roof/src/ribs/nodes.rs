@@ -29,7 +29,7 @@ pub fn nodes_id(lobe: u32, first: u32) -> Result<NodeId, RoofError> {
     ids::roof(NODES, &ids::nodes_key(lobe, first))
 }
 
-/// A node group's rows and `node` keep-outs (facts: P14's `FinCut`).
+/// A node group's rows and `node` keep-outs.
 pub fn build_nodes(_inputs: &BuildInputs, _spec: &NodesSpec) -> BuildResult<()> {
     unported(NODES)
 }
