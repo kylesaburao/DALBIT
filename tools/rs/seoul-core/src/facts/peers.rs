@@ -44,7 +44,7 @@ pub struct PeerRow {
     pub component: String,
     /// Its model's name.
     pub model: String,
-    /// The class the Roof's rules give it (Towers: `tower_rules.tower_tag`; the fork family by model prefix).
+    /// The class the Roof's rules give it (Towers: [`crate::peers::towers::tower_tag`]; the fork family by model prefix).
     pub class: String,
 }
 

@@ -6,6 +6,7 @@
 //!   table `luaupage::read_tree` reads. Prints its timings (`-- --nocapture`).
 //! - Hand-written tables: a rig with a hanger with no saddle and a truss, the fixtures, a terrace's two ends, and a
 //!   ring's segment count a whole number.
+//! - The Towers classifier (`peers::towers`) tags rows as `seoul_roof_tower_rules.tower_tag` does.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::path::{Path, PathBuf};
@@ -13,11 +14,14 @@ use std::time::Instant;
 
 use geom::{Vec2, Vec3};
 use luaupage::{Map, Value, parse_page};
+use seoul_core::consts::seat::SHOE_ROLE;
+use seoul_core::consts::towers::{BEARER_BEAM_ROLE, COMPONENT_CAP};
 use seoul_core::decode::read_section;
 use seoul_core::facts::PeerSection;
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::peers::rows::peer_rows;
 use seoul_core::peers::tables::{Rig, fixtures, rig, terraces};
+use seoul_core::peers::towers::{PEER_BEARER, PEER_SHOE, PEER_STONE, PEER_TOWER, role_of, tower_tag};
 use seoul_core::peers::{At, PageTexts, PageTree};
 use seoul_core::rows::geometry::solid_of;
 use seoul_core::sources::page_source;
@@ -253,4 +257,15 @@ fn a_terrace_needs_its_two_ends() {
     assert_eq!(two[0].outline.len(), 2);
     assert_eq!(two[0].ends[1].outer.x, 0.0);
     assert!(terraces(at, &terraces_of(end)).is_err());
+}
+
+#[test]
+fn towers_rows_are_tagged_as_tower_rules_does() {
+    let shoe = format!("house.skyscrapers.{SHOE_ROLE}.001");
+    assert_eq!(role_of(&shoe), SHOE_ROLE);
+    assert_eq!(role_of("plain"), "");
+    assert_eq!(tower_tag(&shoe, COMPONENT_CAP), PEER_SHOE);
+    assert_eq!(tower_tag("house.skyscrapers.cap.001", COMPONENT_CAP), PEER_STONE);
+    assert_eq!(tower_tag("x", BEARER_BEAM_ROLE), PEER_BEARER);
+    assert_eq!(tower_tag("", ""), PEER_TOWER);
 }
