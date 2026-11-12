@@ -32,7 +32,7 @@
 //! **Pieces built properly** (brief 64 item 31.3.1): the park's study pieces `game::park` names
 //! (`park::REBUILT_SITES`) ship as no lowered rows, and their replacements enter here, each in its study piece's own
 //! element with that piece's finish and flags (`elements::classify::flags`): the pines' leaning trunks and the leaning
-//! culms ([`stems`]) and the shaped stepping stones (`park::stones`).
+//! culms ([`stems`]), the shaped stepping stones (`park::stones`) and the jeongja's posts and roof (`park::jeongja`).
 //!
 //! Errors are the lowering's ([`crate::lower::LowerError`], as [`crate::FacadeError::Lower`]): an unmapped blob, a foliage blob that isn't round across
 //! the ground, or a part outside the part limits.
@@ -45,7 +45,7 @@ use seoul_core::finishes::FinishKey;
 
 use crate::Result;
 use crate::game::elements::classify;
-use crate::game::park::{park_boxes, stones};
+use crate::game::park::{jeongja, park_boxes, rebuilt_tags, stones};
 use crate::game::{GameOut, GameRow, RowFlags};
 use crate::lower::finish::finish as lower_finish;
 use crate::lower::set_back::set_back_against;
@@ -119,7 +119,20 @@ fn placed(
     let stems = stems::stems(t, &all).into_iter().map(|s| (s.part, s.tag, s.mat));
     let boxes = park_boxes(t);
     let stones = stones::stones(&boxes);
-    for (local, tag, mat) in stems.chain(stones) {
+    let jeongja = jeongja::jeongja(t).into_iter().map(|r| (r.part, r.tag, r.mat));
+    let rebuilt: Vec<_> = stems.chain(stones).chain(jeongja).collect();
+    // Every site the lowering leaves out has its replacement here: a replaced piece is never just dropped.
+    if let Some(tag) = rebuilt_tags(t)
+        .into_iter()
+        .find(|tag| !rebuilt.iter().any(|(_, made, _)| made.site == tag.site))
+    {
+        return Err(LowerError::Unmapped {
+            tag,
+            why: "a park piece the lowering leaves out that nothing rebuilds",
+        }
+        .into());
+    }
+    for (local, tag, mat) in rebuilt {
         out.push((
             Placed {
                 element: element_of(&tag),
