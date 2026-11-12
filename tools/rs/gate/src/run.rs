@@ -1,5 +1,6 @@
 //! A gate run, ported from code_quality_test.py: `in_scope`, `measure`, `run` (the ratchet and the baseline) and
-//! `dump_analyze`. Each returns the exit code; a [`GateError`] is where the Python stops with a traceback.
+//! `dump_analyze`, plus `check_new` (`--check-new`). Each returns the exit code; a [`GateError`] is where the Python
+//! stops with a traceback.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -216,6 +217,16 @@ impl Gate<'_> {
 
     /// Python's `run`.
     pub fn run(&self, rebaseline: bool, allow_raise: bool, per_file: bool) -> Result<i32, GateError> {
+        self.ratchet(rebaseline, allow_raise, false, per_file)
+    }
+
+    /// `--check-new`: the plain run, with each new file checked as `--rebaseline` checks it; writes no baseline.
+    pub fn check_new(&self, per_file: bool) -> Result<i32, GateError> {
+        self.ratchet(false, false, true, per_file)
+    }
+
+    /// The ratchet over the tree: [`Gate::run`], or [`Gate::check_new`] with `check_new` (never with `rebaseline`).
+    fn ratchet(&self, rebaseline: bool, allow_raise: bool, check_new: bool, per_file: bool) -> Result<i32, GateError> {
         let paths = self.in_scope()?;
         let base = baseline::load(&self.settings.repo)?;
         let m = self.measure(&paths, per_file)?;
@@ -245,7 +256,7 @@ impl Gate<'_> {
                 self.new_file(
                     p,
                     rec,
-                    (rebaseline, allow_raise),
+                    (rebaseline, allow_raise, check_new),
                     &mut failures,
                     &mut notes,
                     &mut written,
