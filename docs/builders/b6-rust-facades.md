@@ -22,6 +22,11 @@ arranges one for the look).
 - **Crates:** b6 owns the new `tools/rs/seoul-facades`. It builds on b5's crates (`geom`, `poly`, `planar`, `spatial`,
   `graph`, `checks`, `luaupage`, `kit`, `keepout`, `datum`, `seoul-core`, `seoul-towers`, `seoul-towerkit`) and b4's
   (`common`, `cache`). Message the owner first before changing either's crate.
+- **`studio/lifts` (G5, brief 64 item 21):** no builder owns the lifts today (`docs/builders/README.md`), so b6 makes
+  the change: several banks per tower and more stop keys, today's rows and behaviour unchanged, the lifts' own suites
+  (as `which_suites` names them) at the landing; a pointer is in `docs/builders/b5.md`, the old lifts record.
+- **TowerCeiling is Rust-only** (b5): no `TowerCeiling` key in `seoul_towerkit_values.FINISHES` and no Python
+  generator emitting `K:SeoulTowers.TowerCeiling*`, since the Python resolver can't read Kit.SkyArt's material.
 - **Not b6's:** the Python towers generators stay b2's until the Towers switch. Python Roof, Production, Stadium,
   Below and Site keep their owners.
 
