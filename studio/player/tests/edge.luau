@@ -307,6 +307,11 @@ test("presence: STAFF, DECKS, the away copy and DJ LINE come and go by their att
 	attributes[map[STAFF]] = true
 	shown = EdgeSlot.shown(player, PRESENCE)
 	truthy(shown[STAFF] == true, "staff: STAFF shown")
+	attributes[map[DJLINE]] = "Hall"
+	shown = EdgeSlot.shown(player, PRESENCE)
+	truthy(shown[DJLINE] == true, "in a venue: DJ LINE shown by the venue's id")
+	attributes[map[DJLINE]] = nil
+	truthy(EdgeSlot.present(false) == false and EdgeSlot.present(nil) == false, "false and nil show nothing")
 	truthy(shown[Kit.Emotes.EdgeSelf] == nil, "an always-present disc isn't in the map")
 	local calls = 0
 	local connections = EdgeSlot.watch(player, PRESENCE, function()

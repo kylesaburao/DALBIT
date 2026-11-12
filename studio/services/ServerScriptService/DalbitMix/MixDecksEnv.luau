@@ -1,24 +1,43 @@
 --!strict
--- MixDecksEnv: the Roblox side of the hall mixer server, the one place MixDecks touches the engine (docs/ops/rules.md "Compose":
+-- MixDecksEnv: the Roblox side of a venue's mixer server, the one place MixDecks touches the engine (docs/ops/rules.md "Compose":
 -- thin runtime glue apart from the logic MixDecks tests offline). Not required by any offline test.
---   MixDecksEnv.runtime(seams) -> Env<Player>   the Env MixDecks.new takes at runtime. seams: the house's playlists seam
---                                               (Playlists.hand and release, nil until it exists) and nextTrack (the next shuffle
---                                               track's key). It creates, under ReplicatedStorage, the state's Configuration
---                                               (MixNames.State.Name) and, under the MixNames.Remote.Parent folder, the request and
---                                               rated RemoteEvents; the clock is the server's, the ticker a task loop whose errors are
---                                               warned and never stop it, the hall tracks are HallTrackData read through MixBeat.track
---                                               (cached per key), the claim and HYPE are DeckHooks'. close() removes what it made
--- Types: Seams. MixDecks' types are MixDecksTypes'.
+--   MixDecksEnv.remotes(request, rated) -> Remotes   creates, under the MixNames.Remote.Parent folder, the request and rated
+--                                               RemoteEvents of those names (once, shared by every venue: Mix.server routes them)
+--   MixDecksEnv.runtime(seams) -> Env<Player>   the Env MixDecks.new takes at runtime for one venue. seams: the house's playlists
+--                                               seam (Playlists.hand and release, nil until it exists), nextTrack (the next
+--                                               shuffle track's key), state (the venue's state Configuration's name, its
+--                                               MixVenues names.state), analysis (the venue's beat analysis: HallTrackData or
+--                                               Show/TrackData, read through MixBeat.track, cached per key), claim (the venue's
+--                                               claim: DeckHooks.claimHall for the hall, MixDecksEnv.noClaim elsewhere), remotes
+--                                               (MixDecksEnv.remotes': the rating word goes to the DJ on rated) and connect (the
+--                                               venue's share of the request remote: Mix.server's router hands it the requests of
+--                                               the players it routes to the venue). It creates the state's Configuration under
+--                                               ReplicatedStorage; distinct venue names keep venues from replacing each other's.
+--                                               The clock is the server's, the ticker a task loop whose errors are warned and
+--                                               never stop it, HYPE is DeckHooks'. close() removes the state it made
+--   MixDecksEnv.noClaim() -> () -> ()           a claim that holds nothing, for a venue the house's DJ chips don't play
+-- Types: Seams, Remotes, Analysis. MixDecks' types are MixDecksTypes'.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MixBeat = require("../../ReplicatedStorage/DalbitMix/MixBeat")
 local MixNames = require("../../ReplicatedStorage/DalbitMix/MixNames")
-local HallTrackData = require(ReplicatedStorage.DalbitClub.HallTrackData)
 local DeckHooks = require("../DalbitWork/DeckHooks")
 local Types = require("./MixDecksTypes")
 
-export type Seams = { playlists: Types.Playlists?, nextTrack: () -> string? }
+-- a venue's beat analysis: HallTrackData's shape, which Show/TrackData shares (ShowTypes.TrackAnalysis by key)
+export type Analysis = typeof(require(ReplicatedStorage.DalbitClub.HallTrackData))
+export type Remotes = { request: RemoteEvent, rated: RemoteEvent }
+type Handler = (player: Player, raw: unknown) -> ()
+export type Seams = {
+	playlists: Types.Playlists?,
+	nextTrack: () -> string?,
+	state: string,
+	analysis: Analysis,
+	claim: () -> () -> (),
+	remotes: Remotes,
+	connect: (handler: Handler) -> () -> (),
+}
 
 local MODULE = "DalbitMix.MixDecksEnv: "
 
@@ -49,14 +68,14 @@ local function remoteFolder(): Instance
 	return folder
 end
 
-local function trackReader(): (key: string) -> Types.TrackInfo?
+local function trackReader(analyses: Analysis): (key: string) -> Types.TrackInfo?
 	local cache: { [string]: Types.TrackInfo } = {}
 	return function(key: string): Types.TrackInfo?
 		local cached = cache[key]
 		if cached ~= nil then
 			return cached
 		end
-		local analysis = HallTrackData[key]
+		local analysis = analyses[key]
 		if analysis == nil then
 			return nil
 		end
@@ -94,11 +113,21 @@ local function ticker(seconds: number, fn: () -> ()): () -> ()
 	end
 end
 
-function MixDecksEnv.runtime(seams: Seams): Types.Env<Player>
-	local state = fresh("Configuration", MixNames.State.Name, ReplicatedStorage)
+function MixDecksEnv.remotes(request: string, rated: string): Remotes
 	local folder = remoteFolder()
-	local request = fresh("RemoteEvent", MixNames.Remote.Request, folder) :: RemoteEvent
-	local ratedEvent = fresh("RemoteEvent", MixNames.Remote.Rated, folder) :: RemoteEvent
+	return {
+		request = fresh("RemoteEvent", request, folder) :: RemoteEvent,
+		rated = fresh("RemoteEvent", rated, folder) :: RemoteEvent,
+	}
+end
+
+function MixDecksEnv.noClaim(): () -> ()
+	return function() end
+end
+
+function MixDecksEnv.runtime(seams: Seams): Types.Env<Player>
+	local state = fresh("Configuration", seams.state, ReplicatedStorage)
+	local ratedEvent = seams.remotes.rated
 	return {
 		now = function()
 			return workspace:GetServerTimeNow()
@@ -112,29 +141,22 @@ function MixDecksEnv.runtime(seams: Seams): Types.Env<Player>
 				state:SetAttribute(key, value)
 			end
 		end,
-		connect = function(handler)
-			local connection = request.OnServerEvent:Connect(handler)
-			return function()
-				connection:Disconnect()
-			end
-		end,
+		connect = seams.connect,
 		tell = function(player: Player, deck: string, rating: string)
 			if player.Parent == Players then
 				ratedEvent:FireClient(player, deck, rating)
 			end
 		end,
-		track = trackReader(),
+		track = trackReader(seams.analysis),
 		nextTrack = seams.nextTrack,
 		playlists = seams.playlists,
-		claimHall = DeckHooks.claimHall,
+		claimHall = seams.claim,
 		hype = DeckHooks.hype,
 		warn = function(message: string)
 			warn(message)
 		end,
 		close = function()
 			state:Destroy()
-			request:Destroy()
-			ratedEvent:Destroy()
 		end,
 	}
 end

@@ -4,8 +4,8 @@
 -- MixLineDiscFlow's state machine (this script turns signals into its events and applies its effects), the panel's content
 -- MixLinePanel.model's, its look DjLinePanelView's and its place on the screen DjLineScreen.rail's and MixLinePanelLayout's.
 -- The disc (EdgeDisc, the queue glyph, DJ LINE its hover label) stands among the right-edge discs by EdgeSlot as
--- Kit.DjLine.EdgeName, present while the server keeps Kit.DjLine.MusicAreaAttribute true (Kit.Display.EdgePresence; its
--- changes are the flow's AreaEntered and AreaLeft, however the player left). Its ring pulses (EdgeDisc Pulse; still under
+-- Kit.DjLine.EdgeName, present while the server keeps Kit.DjLine.MusicAreaAttribute set to the player's venue's id
+-- (Kit.Display.EdgePresence, EdgeSlot.present; its changes are the flow's AreaEntered and AreaLeft, however the player left). Its ring pulses (EdgeDisc Pulse; still under
 -- reduce motion) while the line has news the player hasn't seen (MixLineDisc.pending of MixLineNames.PanelMine's MarkAt and
 -- MarkEndsAt against the flow's seenAt): it stays until the panel is opened (item 169.2). The panel is one of the edge panels
 -- (EdgeSlot.panel: its open and shut are the flow's Opened and Closed; the disc's press is Toggle, the gamepad's B is Back).
@@ -421,7 +421,7 @@ end)
 local presence = EdgeSlot.presence(D.EdgePresence)[NAME]
 local inArea = false
 local function followArea()
-	local now = player:GetAttribute(presence) == true
+	local now = EdgeSlot.present(player:GetAttribute(presence))
 	if now ~= inArea then
 		inArea = now
 		feed(event(if now then Kind.AreaEntered else Kind.AreaLeft))

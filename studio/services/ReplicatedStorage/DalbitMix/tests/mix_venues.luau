@@ -1,0 +1,158 @@
+--!strict
+-- Offline test of the player DJ's venue registry (DalbitMix/MixVenues.luau, brief 61 items 140 and 146 to 148) on the real Kit,
+-- Plan and SeoulShowPlan: the hall's entry is today's constants (names, zone, booth), HANMADANG's is present and off with its zone,
+-- show id and plan from Kit.ShowVenues.hanmadang, ids are unique and no instance name is shared by two venues, and the stadium's
+-- booth stands between its set's two inner stands with the JOIN prompt on the floor in front of the stage. Each test names the
+-- failure it catches. Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitMix/tests/mix_venues.luau kit studio/npc/tests/kit.luau
+-- (Kit's source and the stubs' host are its arguments, loaded by kit_arg.luau in studio/player/tests). It prints one line per test
+-- and the totals; it exits with an error when a test fails.
+local Kit = require("../../../../player/tests/kit_arg").load(...)
+local Plan = require("../../../../build/Plan")
+local SeoulShowPlan = require("../../DalbitShared/SeoulShowPlan")
+local MixAudioRules = require("../MixAudioRules")
+local MixConfig = require("../MixConfig")
+local MixLineConfig = require("../MixLineConfig")
+local MixLineNames = require("../MixLineNames")
+local MixLineSpot = require("../MixLineSpot")
+local MixNames = require("../MixNames")
+local MixVenueNames = require("../MixVenueNames")
+local MixVenues = require("../MixVenues")
+
+local passed, failed = 0, {}
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+local function expect(ok: boolean, what: string)
+	if not ok then
+		error(what, 2)
+	end
+end
+local function near(a: number, b: number, what: string)
+	expect(math.abs(a - b) < 1e-6, what .. ": " .. tostring(a) .. " ~= " .. tostring(b))
+end
+
+local entries = MixVenues.build(Kit :: MixVenues.KitView)
+local Id = MixVenueNames.Id
+local stadiumKit = Kit.ShowVenues.hanmadang
+
+test("the hall's entry is today's constants: the hall unchanged", function()
+	local hall = MixVenues.find(entries, Id.Hall)
+	assert(hall ~= nil, "no hall entry")
+	expect(hall.enabled, "the hall is on")
+	expect(hall.zone == MixConfig.Audio.HallZone, "the hall's zone is MixConfig.Audio.HallZone")
+	expect(hall.names.state == MixNames.State.Name, "the decks' state is HallMix")
+	expect(hall.names.line == MixLineNames.State.Name, "the line's strip is HallMixLine")
+	expect(hall.names.audio == MixAudioRules.Names.Container, "the chain folder is HallMixAudio")
+	expect(hall.names.console == MixLineNames.Console.Folder, "the console folder is MixLineConsole")
+	expect(hall.names.request == MixNames.Remote.Request, "the request remote is MixRequest")
+	expect(hall.names.rated == MixNames.Remote.Rated, "the rated remote is MixRated")
+	expect(hall.analysis == MixVenueNames.Analysis.Hall, "the hall reads HallTrackData")
+	expect(hall.presence == MixVenueNames.Presence.Room, "the hall's presence is the music rooms")
+	expect(hall.show == nil, "the hall is no show venue")
+end)
+
+test("the hall's booth is today's stand and prompt", function()
+	local hall = MixVenues.find(entries, Id.Hall)
+	assert(hall ~= nil, "no hall entry")
+	local booth = hall.booth(Plan, nil)
+	assert(booth ~= nil, "the hall has a booth")
+	local offsets = { side = MixConfig.B2b.GuestOffsetStuds, rear = MixConfig.Handover.RearStuds }
+	for _, side in MixLineSpot.Side do
+		local now, was = MixLineSpot.stand(booth.stand, side, offsets), MixLineSpot.stand(Plan, side, offsets)
+		for i = 1, 3 do
+			near(now.at[i], was.at[i], side .. " stand")
+			near(now.face[i], was.face[i], side .. " facing")
+		end
+	end
+	local prompt = MixLineSpot.prompt(Plan, MixLineConfig.Prompt.FrontGap)
+	for i = 1, 3 do
+		near(booth.prompt[i], prompt[i], "the prompt")
+	end
+end)
+
+test("HANMADANG is present and off, its zone, show and plan Kit's", function()
+	local stadium = MixVenues.find(entries, Id.Hanmadang)
+	assert(stadium ~= nil, "no HANMADANG entry")
+	expect(not stadium.enabled, "HANMADANG lands off")
+	expect(stadium.zone == stadiumKit.Zone, "the stadium's zone is Kit.ShowVenues.hanmadang.Zone")
+	expect(Kit.Sound.Playlists[stadium.zone] ~= nil, "the stadium's zone has a playlist")
+	local show = stadium.show
+	assert(show ~= nil, "the stadium is a show venue")
+	expect(show.id == stadiumKit.Id and show.plan == stadiumKit.Plan, "its show id and plan are Kit's")
+	expect(stadium.analysis == MixVenueNames.Analysis.Show, "the stadium reads Show/TrackData")
+	expect(stadium.presence == MixVenueNames.Presence.ShowVenue, "the stadium's presence is its show plan's zone")
+	expect(#MixVenues.enabled(entries) == 1, "only the hall is on")
+end)
+
+test("venue ids are unique and no instance name is shared by two venues", function()
+	local ids, names = {}, {}
+	for _, entry in entries do
+		expect(ids[entry.id] == nil, "venue id " .. entry.id .. " twice")
+		ids[entry.id] = true
+		for field, name in entry.names :: { [string]: string } do
+			local owner = names[name]
+			expect(
+				owner == nil or owner == entry.id,
+				field .. " " .. name .. " shared by " .. tostring(owner) .. " and " .. entry.id
+			)
+			names[name] = entry.id
+		end
+	end
+end)
+
+test(
+	"the stadium's booth: between its set's inner stands, facing the set, the JOIN point on the floor at the stage front",
+	function()
+		local stadium = MixVenues.find(entries, Id.Hanmadang)
+		assert(stadium ~= nil, "no HANMADANG entry")
+		local booth = stadium.booth(Plan, SeoulShowPlan)
+		assert(booth ~= nil, "the stadium has a booth")
+		local spots = SeoulShowPlan.Production.Spots
+		local set = nil
+		for _, candidate in spots.Sets do
+			if candidate.Set == MixVenues.Stage.Set then
+				set = candidate
+			end
+		end
+		assert(set ~= nil, "the plan has the stage's set")
+		local a, b = set.Stands[MixVenues.Stage.Stands[1]], set.Stands[MixVenues.Stage.Stands[2]]
+		local raise = SeoulShowPlan.Root.z - Kit.Y0
+		near(booth.stand.DJ_SPOT[1], (a.x + b.x) / 2, "the stand's x")
+		near(booth.stand.DJ_SPOT[2], (a.y + b.y) / 2, "the stand's y")
+		near(booth.stand.Z_MAIN, a.z + raise, "the stand's floor")
+		-- the stand maps to the world as the stage's own points do (VenueAt: world Y is plan z plus Root.z)
+		near(Kit.world(0, 0, booth.stand.Z_MAIN).Y, a.z + SeoulShowPlan.Root.z, "Kit.world puts the stand on the stage")
+		local fx, fy =
+			booth.stand.DJ_FRONT[1] - booth.stand.DJ_SPOT[1], booth.stand.DJ_FRONT[2] - booth.stand.DJ_SPOT[2]
+		near(
+			math.atan2(fy, fx),
+			math.atan2(math.sin(math.rad(set.Facing)), math.cos(math.rad(set.Facing))),
+			"the facing"
+		)
+		local floor = spots.Floor
+		local px, py = booth.prompt[1] - floor.Centre.x, booth.prompt[2] - floor.Centre.y
+		near(
+			math.sqrt(px * px + py * py),
+			floor.InnerR + MixVenues.Stage.JoinGapStuds,
+			"the prompt's distance from the centre"
+		)
+		local sx, sy = booth.stand.DJ_SPOT[1] - floor.Centre.x, booth.stand.DJ_SPOT[2] - floor.Centre.y
+		near(px * sy - py * sx, 0, "the prompt on the line from the centre through the stand")
+		expect(px * sx + py * sy > 0, "the prompt on the stand's side of the centre")
+		near(booth.prompt[3], floor.Z + Plan.AVATAR_H / 2 + raise, "the prompt at a standing avatar's middle")
+		expect(stadium.booth(Plan, nil) == nil, "no show plan: no booth")
+	end
+)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("mix_venues: " .. table.concat(failed, ", "))
+end
