@@ -938,3 +938,5 @@
 {"id":"run_suites:938","writer":"run_suites","seq":938,"t":"2026-11-12T18:29:42.299Z","task":"suites:63467-1794508164","kind":"step","stage":"suites, last services/ReplicatedStorage/DalbitProfile/tests/display.luau 0.8s, slot wait 0.0s","n":157,"total":160}
 {"id":"run_suites:939","writer":"run_suites","seq":939,"t":"2026-11-12T18:29:42.632Z","task":"suites:63467-1794508164","kind":"step","stage":"suites, last club/tests/show/prepared_parity.luau 17.4s, slot wait 0.0s","n":158,"total":160}
 {"id":"run_suites:940","writer":"run_suites","seq":940,"t":"2026-11-12T18:29:53.566Z","task":"suites:63467-1794508164","kind":"step","stage":"suites, last club/tests/show/prepared_parity_repertoire.luau 28.4s, slot wait 0.0s","n":159,"total":160}
+{"id":"run_suites:941","writer":"run_suites","seq":941,"t":"2026-11-12T18:30:04.890Z","task":"suites:63467-1794508164","kind":"step","stage":"suites, last club/tests/show/flash_cap.luau 39.7s, slot wait 0.0s","n":160,"total":160}
+{"id":"run_suites:942","writer":"run_suites","seq":942,"t":"2026-11-12T18:30:04.896Z","task":"suites:63467-1794508164","kind":"done","result":"pass","sha":"22a4d86cfe9f08d25ccee5d6df10097cf55005da"}
