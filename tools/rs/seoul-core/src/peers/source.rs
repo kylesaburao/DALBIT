@@ -10,9 +10,9 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use cache::{Fingerprint, FingerprintBuilder};
+use graph::SourceId;
 use luaupage::resolve::{MODULE_EXT, require_name};
 use luaupage::{Map, Value, parse_page, read_tree};
-use graph::SourceId;
 use serde::{Deserialize, Serialize};
 
 use crate::assemble::section_module;
