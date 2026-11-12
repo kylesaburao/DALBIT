@@ -19,6 +19,7 @@ use mcheck::notify::{NOTIFY_BUDGET_ENV, SERVER_ADDR_ENV};
 use mcheck::root::ROOT_ENV;
 use suites::app::POOL_FILE_ENV;
 use suites::checkin::DEFAULT_WRITER;
+use suites::summary::masked_line;
 
 const BIN: &str = env!("CARGO_BIN_EXE_run_suites");
 const PASS: &str = "x/tests/a_pass.sh";
@@ -117,6 +118,14 @@ fn stdout(out: &Output) -> String {
     suites::parity::mask(&String::from_utf8_lossy(&out.stdout))
 }
 
+/// A run's stdout after its first line, which must be the masked first line of `count` suites.
+fn ran(out: &Output, count: usize) -> String {
+    let text = stdout(out);
+    let (first, rest) = text.split_once('\n').unwrap();
+    assert_eq!(first, masked_line(count), "{text}");
+    rest.to_owned()
+}
+
 /// Each suite's source in the times file, sorted (the file is in finish order).
 fn sources(times: &str) -> Vec<String> {
     let mut found: Vec<String> = times
@@ -138,7 +147,7 @@ fn warm_runs_replay_the_cold_lines() {
     let repo = Repo::new("warm");
     let (cold, times) = repo.run(&["--only", "x/tests/"], "cold.log");
     assert_eq!(
-        stdout(&cold),
+        ran(&cold, 3),
         "PASS x/tests/a_pass.sh (ok 1)\nFAIL x/tests/b_fail.sh (exit 1)\n     FAIL b\nPASS x/tests/c_clock.sh (t)\nDONE 2 \
          passed, 1 failed\n"
     );
@@ -179,7 +188,7 @@ fn a_changed_closure_file_is_a_miss() {
     )
     .unwrap();
     let (out, times) = repo.run(&["--only", "a_pass"], "two.log");
-    assert_eq!(stdout(&out), "PASS x/tests/a_pass.sh (ok 2)\nDONE 1 passed, 0 failed\n");
+    assert_eq!(ran(&out, 1), "PASS x/tests/a_pass.sh (ok 2)\nDONE 1 passed, 0 failed\n");
     assert_eq!(sources(&times), [format!("{PASS} run")]);
 }
 
@@ -201,7 +210,7 @@ fn a_fail_stored_on_main_is_a_known_red() {
     for (extra, source) in [(&["--no-cache"][..], "run"), (&[][..], "hit")] {
         let (out, times) = repo.run(&[&["--only", "b_fail", "--known-red"][..], extra].concat(), "topic.log");
         assert_eq!(
-            stdout(&out),
+            ran(&out, 1),
             format!(
                 "KNOWN RED on main {}: {FAIL}\n     FAIL b\nDONE 0 passed, 0 failed, 1 known red on main\n",
                 sha.trim()
@@ -211,7 +220,7 @@ fn a_fail_stored_on_main_is_a_known_red() {
         assert_eq!(sources(&times), [format!("{FAIL} {source}")]);
         let (plain, _) = repo.run(&[&["--only", "b_fail"][..], extra].concat(), "plain.log");
         assert_eq!(
-            stdout(&plain),
+            ran(&plain, 1),
             "FAIL x/tests/b_fail.sh (exit 1)\n     FAIL b\nDONE 0 passed, 1 failed\n"
         );
     }
@@ -233,7 +242,7 @@ fn a_logged_run_checks_in_its_stages_and_ends_with_the_commit() {
     let repo = Repo::new("checkin");
     let (out, _) = repo.run(&["--only", "x/tests/"], "run.log");
     assert_eq!(
-        stdout(&out),
+        ran(&out, 3),
         "PASS x/tests/a_pass.sh (ok 1)\nFAIL x/tests/b_fail.sh (exit 1)\n     FAIL b\nPASS x/tests/c_clock.sh (t)\nDONE 2 \
          passed, 1 failed\n"
     );
@@ -273,7 +282,7 @@ fn a_logged_run_checks_in_its_stages_and_ends_with_the_commit() {
 fn under_a_parent_task_the_run_writes_only_labelled_steps() {
     let repo = Repo::new("checkin-parent");
     let (out, _) = repo.run_under(&["--only", "a_pass"], "run.log", Some("land:b4-x"));
-    assert_eq!(stdout(&out), "PASS x/tests/a_pass.sh (ok 1)\nDONE 1 passed, 0 failed\n");
+    assert_eq!(ran(&out, 1), "PASS x/tests/a_pass.sh (ok 1)\nDONE 1 passed, 0 failed\n");
     let lines = checkins(&repo);
     assert_eq!(lines.len(), 3, "{lines:?}");
     assert!(

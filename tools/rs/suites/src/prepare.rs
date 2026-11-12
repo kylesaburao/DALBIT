@@ -80,21 +80,29 @@ pub fn keys(root: &Path, suites: &[Suite], patterns: &Patterns, modes: Modes, lo
         .collect()
 }
 
-/// The work items: light suites batched on one slot by their last measured seconds and the pool's free slots now
-/// ([`crate::batch`]).
-pub fn items(suites: &[Suite], times: Option<&Times>, patterns: &Patterns, pool: &Pool) -> Vec<Vec<usize>> {
-    let weights: Vec<_> = suites
-        .iter()
+/// Each suite's last measured seconds (`None` when never measured, or when the times can't be read, with a warning).
+pub fn measured<'a>(suites: impl IntoIterator<Item = &'a Suite>, times: Option<&Times>) -> Vec<Option<f64>> {
+    suites
+        .into_iter()
         .map(|suite| {
-            let measured = times.and_then(|t| match t.get(suite) {
+            times.and_then(|t| match t.get(suite) {
                 Ok(found) => found,
                 Err(error) => {
                     warn(&format!("the time of {} wasn't read: {error}", suite.name));
                     None
                 }
-            });
-            weight(measured, patterns.which.plain_luau.is_match(&suite.cmd))
+            })
         })
+        .collect()
+}
+
+/// The work items: light suites batched on one slot by their last measured seconds (`measured`, one per suite) and the
+/// pool's free slots now ([`crate::batch`]).
+pub fn items(suites: &[Suite], measured: &[Option<f64>], patterns: &Patterns, pool: &Pool) -> Vec<Vec<usize>> {
+    let weights: Vec<_> = suites
+        .iter()
+        .zip(measured)
+        .map(|(suite, measured)| weight(*measured, patterns.which.plain_luau.is_match(&suite.cmd)))
         .collect();
     let free = match pool.probe_held() {
         Ok(held) => pool.size().saturating_sub(held.len()),

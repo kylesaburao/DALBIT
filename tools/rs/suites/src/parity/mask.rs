@@ -5,8 +5,11 @@
 //! - In `--self-test-lock`'s shown lines: pids, start times and the temporary folder (Python's `tempfile` name, this
 //!   tool's own).
 //! - `luau_bundle.py`'s temporary folder (`luau_bundle-<random>`), which a FAIL's tail can name.
+//! - The first line's measured seconds and never-measured count ([`crate::summary::mask_plan_lines`]).
 
 use regex::Regex;
+
+use crate::summary::mask_plan_lines;
 
 /// A dropped line's prefix or whole text.
 const DROPPED_PREFIXES: [&str; 2] = ["waiting for lock ", "waiting for the full-suite lock "];
@@ -34,7 +37,7 @@ pub fn mask(text: &str) -> String {
             out = re.replace_all(&out, replacement).into_owned();
         }
     }
-    out
+    mask_plan_lines(&out)
 }
 
 #[cfg(test)]
