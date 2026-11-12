@@ -52,7 +52,6 @@ local SayOnce = require("../DalbitShared/SayOnce")
 local Scope = require("../DalbitShared/Scope")
 
 local HudChips = require("./HudChips")
-local HudLayout = require("./HudLayout")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
 local MoonHudState = require("./MoonHudState")
@@ -115,15 +114,6 @@ end
 -- the preview's view words (Kit.MoonPanel)
 local function viewWord(view: string, V: any): string
 	return if view == VIEW.OnMe then V.OnMe elseif view == VIEW.OnTable then V.OnTable else V.OnShow
-end
-
--- a button's width: CONFIRM's ConfirmWidth, else MainButtonWidth or its words' own room when wider
-local function buttonWidth(b: MoonPaneRules.Button, V: any, D: any): number
-	if b.confirm then
-		return V.ConfirmWidth
-	end
-	local words = HudLayout.estimateWidth(b.words, D.ChipTextSize, D.TextAdvanceEstimate) + 2 * D.ChipPaddingX
-	return math.max(V.MainButtonWidth, math.ceil(words))
 end
 
 -- words at a row's left, centred down it: a player's name over their @username, or one line
@@ -242,7 +232,7 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 					kind = CHIP.RowAction,
 					role = b.role,
 					state = if b.lit then STATE.Lit else STATE.Rest,
-					width = buttonWidth(b, V, D),
+					width = MoonPaneView.buttonWidth(b, V, D),
 					onActivated = function()
 						press(b.act, b.target)
 					end,

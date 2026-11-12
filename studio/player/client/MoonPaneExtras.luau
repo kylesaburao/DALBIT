@@ -8,7 +8,7 @@
 --       pass under them; nothing for any other tile
 --   MoonPaneExtras.body(look, draw, body, extras)   a moment's pane under its header (States L): every moment's row (its
 --       name on the ITEM tier over its R$ price on the VALUE tier at 55%, and at the right edge BUY R$ n, a Robux spend
---       look.spendW wide that extras.buy(key) carries out, or its status on the TAG tier: FULL, ECLIPSE ONLY), the VIP
+--       SpendButtonWidth wide (MoonPaneView.wordsWidth) that extras.buy(key) carries out, or its status on the TAG tier: FULL, ECLIPSE ONLY), the VIP
 --       DAILY CONFETTI row (FREE, the FreeMoment request, or its status), then an edge line and NOW and NEXT's grid: the
 --       word on the TAG tier, the moment's name and its buyer's, QueueColumnGap apart; NOW's row full, NEXT's at 55%
 --   MoonPaneExtras.of(item) -> MoonStoreRules.Extras?   a PaneItem's extras as STORE made them (nil: none)
@@ -23,6 +23,7 @@ local HudNames = require("./HudNames")
 local HudTracks = require("./HudTracks")
 local MoonLook = require("./MoonLook")
 local MoonPaneRules = require("./MoonPaneRules")
+local MoonPaneView = require("./MoonPaneView")
 local MoonStoreRules = require("./MoonStoreRules")
 local MoonType = require("./MoonType")
 
@@ -135,7 +136,7 @@ local function momentRow(
 		text = string.format(V.RobuxActionFormat, V.Buy, r.price),
 		kind = HudNames.ChipKind.RowAction,
 		role = HudNames.ButtonRole.Robux,
-		width = look.spendW(r.robux),
+		width = MoonPaneView.wordsWidth(string.format(V.RobuxActionFormat, V.Buy, r.price), V.SpendButtonWidth, draw.D),
 		onActivated = function()
 			local buy = e.buy
 			if buy ~= nil then

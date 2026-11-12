@@ -13195,6 +13195,7 @@ do
 	V.PaneGap = 3 * U
 	V.MainButtonWidth = D.RowActionWidth
 	V.ConfirmWidth = 53 * U
+	V.SpendButtonWidth = 40 * U -- a Robux spend (BUY R$ n) and GET MOON in the pane (BC-MOON-12; States C, M, O)
 	V.Confirm = "CONFIRM"
 	V.SpendActionFormat = "%s %s" -- a MOON spend's button: its word, then its MOON price ("CONFIRM MOON 450")
 	V.MoonWidestPrice = 12500 -- the worst-case MOON price every view fits (note n1, the Worst board)
