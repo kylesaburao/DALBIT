@@ -7,3 +7,5 @@
 {"id":"b6:17","writer":"b6","seq":17,"t":"2026-11-12T00:33:46.782Z","task":"brief64:count-compare","kind":"done","result":"pass"}
 {"id":"b6:18","writer":"b6","seq":18,"t":"2026-11-12T00:39:23.039Z","task":"brief64:w0","kind":"note","text":"implementer running its check.sh in background; b6 resumes on its report"}
 {"id":"b6:19","writer":"b6","seq":19,"t":"2026-11-12T00:57:16.996Z","task":"brief64:f1","kind":"start","owner":"b6","title":"Brief 64 wave 1 F1: study kernel (rng, jsmath, mat4, poly, lit textures)","expect_s":3600,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":83937}
+{"id":"b6:20","writer":"b6","seq":20,"t":"2026-11-12T00:57:56.532Z","task":"brief64:w0","kind":"step","stage":"fix-pass","n":2,"total":2}
+{"id":"b6:21","writer":"b6","seq":21,"t":"2026-11-12T00:57:57.185Z","task":"brief64:f1","kind":"step","stage":"implementing","n":1,"total":1}
