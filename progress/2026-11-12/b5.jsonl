@@ -47,3 +47,4 @@
 {"id":"b5:76","writer":"b5","seq":76,"t":"2026-11-12T01:40:06.793Z","task":"b5:brief62-finishes","kind":"done","result":"pass","sha":"c64612557"}
 {"id":"b5:77","writer":"b5","seq":77,"t":"2026-11-12T01:49:20.247Z","task":"b5:brief62-finishes","kind":"done","result":"pass","sha":"5613b881c"}
 {"id":"b5:78","writer":"b5","seq":78,"t":"2026-11-12T01:54:26.464Z","task":"b5:brief62-roof-p13","kind":"done","result":"pass","sha":"a67fa066b"}
+{"id":"b5:79","writer":"b5","seq":79,"t":"2026-11-12T02:02:44.343Z","task":"b5:brief62-roof-p14","kind":"start","owner":"b5","title":"Roof P14: rib parts, nodes, cross pieces and the lattice timing","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b5r-p14","branch":"b5r-62-p14","host_pid":20733}
