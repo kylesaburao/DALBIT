@@ -269,6 +269,9 @@ const REAL_GENERATORS: [(&str, &str); 3] = [
     ("context/tests/seoul_towers_check.sh", "tools/rs/seoul-core/src/lib.rs"),
 ];
 
+/// A real crate no generator is built from.
+const UNRELATED_REAL: &str = "tools/rs/mjob/src/main.rs";
+
 #[test]
 fn the_real_generator_suites_run_on_their_crates() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
@@ -291,4 +294,16 @@ fn the_real_generator_suites_run_on_their_crates() {
             "run_suites' cache key for {suite} misses {changed}, so a cached PASS replays after it changes"
         );
     }
+    let result = analyze(&tree, &p, &list, &[UNRELATED_REAL.to_owned()], None);
+    let generators: BTreeSet<&str> = REAL_GENERATORS.iter().map(|(suite, _)| *suite).collect();
+    let picked: Vec<&str> = result
+        .picks
+        .iter()
+        .map(|pk| pk.name.as_str())
+        .filter(|name| generators.contains(name))
+        .collect();
+    assert!(
+        picked.is_empty(),
+        "{UNRELATED_REAL} selects {picked:?}: a manifest stopped parsing and the suites read all of tools/rs"
+    );
 }
