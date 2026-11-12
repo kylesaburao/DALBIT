@@ -341,6 +341,26 @@ for _, sign in { 1, -1 } do
 	)
 end
 
+test("a published switch seeds its phase (catches a seeded state lit unlike the published values)", function()
+	local pending = MixShowDeck.seeded(Deck.B, 20, 15)
+	expect(pending.phase == Phase.Pending and pending.deck == Deck.B, "B ahead: Pending B")
+	expect(pending.at == 20 and pending.from == Deck.A, "landing at ShowAt, A lit until then")
+	local landed = MixShowDeck.seeded(Deck.B, 20, 20)
+	expect(landed.phase == Phase.Showing and landed.deck == Deck.B and landed.at == nil, "B landed: Showing B")
+	expect(MixShowDeck.seeded(Deck.A, nil, 5).phase == Phase.Showing, "no ShowAt: Showing")
+	local junks: { unknown } = { MixNames.Encoding.NoDeck, "C", true }
+	for _, junk in junks do
+		local dark = MixShowDeck.seeded(junk, 20, 15)
+		expect(dark.phase == Phase.Dark and dark.deck == nil, "Dark for " .. tostring(junk))
+	end
+	expect(MixShowDeck.seeded(nil, 20, 15).phase == Phase.Dark, "Dark for nothing published")
+	for _, now in { 15, 20, 25 } do
+		local seeded = MixShowDeck.seeded(Deck.B, 20, now)
+		local lit = if seeded.phase == Phase.Pending then seeded.from else seeded.deck
+		expect(lit == MixShowDeck.litAt(Deck.B, 20, now), "lit as litAt at " .. now)
+	end
+end)
+
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then
 	error("mix_show_deck: " .. table.concat(failed, ", "))

@@ -1,8 +1,8 @@
 --!strict
 -- Offline test of the show deck feed (DalbitMix/MixShowDeckFeed.luau) and the lit deck read (MixShowDeck.litAt): a synthetic blend
 -- from deck A to deck B as a real MixState, fed on the judge's interval, publishes A at once, then B once with ShowAt ahead; a reset
--- (a new turn) publishes again whatever the first sample gives; a deck with no analysis is left out. Each test names the failure it
--- catches. Run from the repo root:
+-- (a new turn) publishes again whatever the first sample gives; a deck with no analysis is left out; a feed seeded from what the
+-- server published carries on as the server's. Each test names the failure it catches. Run from the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitMix/tests/mix_show_deck_feed.luau
 -- It prints one line per test and the totals; it exits with an error when a test fails.
 local MixBeat = require("../MixBeat")
@@ -134,6 +134,49 @@ test("nothing published, or no deck id, lights none (catches a show lit from an 
 	expect(MixShowDeck.litAt(MixNames.Encoding.NoDeck, 50, 100) == nil, "a deck lit for NoDeck")
 	expect(MixShowDeck.litAt("C", 50, 100) == nil, "an unknown deck lit")
 	expect(MixShowDeck.litAt(true, 50, 100) == nil, "a boolean lit")
+end)
+
+test(
+	"a feed seeded from the server's published switch carries on as the server's (catches a second feed that disagrees)",
+	function()
+		local server = MixShowDeckFeed.new()
+		local log = feedRun(server, 16, KEY_B)
+		local switch = log[2]
+		for _, from in { log[1], switch } do
+			-- a second feed starts one interval after the server published, from what it published
+			local seeded = MixShowDeckFeed.new()
+			local twin = MixShowDeckFeed.new()
+			feedRun(twin, from.t, KEY_B)
+			local start = from.t + DT
+			MixShowDeckFeed.seed(seeded, from.change.showDeck, from.change.showAt, start)
+			for i = math.floor(start / DT), math.floor(24 / DT) do
+				local t = i * DT
+				local mix = blendAt(t, 4, 12, KEY_B)
+				local mine, theirs =
+					MixShowDeckFeed.sample(seeded, mix, t, analysed), MixShowDeckFeed.sample(twin, mix, t, analysed)
+				expect((mine == nil) == (theirs == nil), "the same samples publish at " .. t)
+				if mine ~= nil and theirs ~= nil then
+					expect(
+						mine.showDeck == theirs.showDeck and mine.showAt == theirs.showAt,
+						"the same change at " .. t
+					)
+				end
+				expect(
+					seeded.state.phase == twin.state.phase and seeded.state.deck == twin.state.deck,
+					"the same state at " .. t
+				)
+			end
+		end
+	end
+)
+
+test("a seed publishes only what changes (catches a seeded feed republishing its seed)", function()
+	local feed = MixShowDeckFeed.new()
+	MixShowDeckFeed.seed(feed, Deck.A, 0, 4)
+	expect(MixShowDeckFeed.sample(feed, blendAt(4, 4, 12, KEY_B), 4, analysed) == nil, "A as seeded: nothing new")
+	local dark = MixShowDeckFeed.new()
+	MixShowDeckFeed.seed(dark, MixNames.Encoding.NoDeck, 0, 20)
+	expect(MixShowDeckFeed.sample(dark, MixState.empty(), 20, analysed) == nil, "none as seeded: nothing new")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

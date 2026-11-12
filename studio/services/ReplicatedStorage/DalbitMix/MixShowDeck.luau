@@ -30,6 +30,11 @@
 --       published values as read off the attributes: before showAt the other deck (a set switch still to land; a switch at
 --       once lands at its own now), from showAt (or with no number there) showDeck; nil for none (showDeck nil or no
 --       MixNames.Deck id). The one lit rule: the server's stage hold and the clients' rig on-air source both read it
+--   MixShowDeck.publishedDeck(showDeck) -> DeckId?                    a ShowDeck as read off its attribute: the deck, nil for none
+--       (not a MixNames.Deck id), as litAt reads it
+--   MixShowDeck.seeded(showDeck, showAt, now) -> State                 the state a published switch stands for at server time
+--       now, read as litAt reads it: Pending (from the other deck) while showAt is a number ahead of now, else Showing; Dark
+--       for none. Rising is never published, so a seeded state starts its own hold from its next sample
 -- Types: DeckInput, Sample, State, Event, Change. Names: Phase, Kind. Values: Config.
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixShowDeck. Tested by tests/mix_show_deck.luau.
 local DeckMath = require("./DeckMath")
@@ -240,15 +245,38 @@ function MixShowDeck.step(state: State, sample: Sample): (State, Change?)
 	return MixShowDeck.transition(state, MixShowDeck.eventOf(state, sample))
 end
 
-function MixShowDeck.litAt(showDeck: unknown, showAt: unknown, now: number): DeckId?
+function MixShowDeck.publishedDeck(showDeck: unknown): DeckId?
 	if type(showDeck) ~= "string" or table.find(Deck.Ids, showDeck) == nil then
 		return nil
 	end
-	local deck = showDeck :: DeckId
-	if type(showAt) == "number" and now < showAt then
+	return showDeck :: DeckId
+end
+
+-- a published switch still to land at server time now
+local function ahead(showAt: unknown, now: number): boolean
+	return type(showAt) == "number" and now < showAt
+end
+
+function MixShowDeck.litAt(showDeck: unknown, showAt: unknown, now: number): DeckId?
+	local deck = MixShowDeck.publishedDeck(showDeck)
+	if deck == nil then
+		return nil
+	end
+	if ahead(showAt, now) then
 		return otherDeck(deck)
 	end
 	return deck
+end
+
+function MixShowDeck.seeded(showDeck: unknown, showAt: unknown, now: number): State
+	local deck = MixShowDeck.publishedDeck(showDeck)
+	if deck == nil then
+		return MixShowDeck.new()
+	end
+	if ahead(showAt, now) then
+		return { phase = Phase.Pending, deck = deck, since = nil, at = showAt :: number, from = otherDeck(deck) }
+	end
+	return showing(deck)
 end
 
 function MixShowDeck.handles(phase: string, kind: string): boolean
