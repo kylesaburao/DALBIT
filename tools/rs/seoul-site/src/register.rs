@@ -156,7 +156,7 @@ pub fn register_fill(g: &mut Graph, ctx: &NodeCtx, plan: &FillPlan) -> Result<()
     }
     g.add_node(fills::frames::node(ctx, ids::MAIN, &reads, none, c)?)?;
     for o in &plan.approaches {
-        g.add_node(fills::approach::node(ctx, o.key, &reads, none, c)?)?;
+        g.add_node(fills::approach::node(ctx, o.key, &reads, &yard_link, c)?)?;
     }
     g.add_node(fills::lawn::node(ctx, ids::MAIN, &reads, none, c)?)?;
     Ok(())

@@ -1,6 +1,7 @@
 //! The Site's skeleton: every layer registers on sample plans with ids that parse as graph node ids, each layer's graph
 //! validates once the earlier layers' outputs stand in as sources, every kind of the table is registered, each build
-//! is a typed `Unported` until its package fills it, and the names and the check table hold their invariants.
+//! is a typed `Unported` until its package fills it (a filled kind, `PORTED`, fails on its first undeclared input), and
+//! the names and the check table hold their invariants.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::collections::BTreeSet;
@@ -14,7 +15,7 @@ use seoul_site::checks::{CHECKS, Form};
 use seoul_site::names::KEEP_OUT;
 use seoul_site::names::ids;
 use seoul_site::names::keepout as site_keepout;
-use seoul_site::names::kinds::{FILL_ORDER, KINDS, Layer, kind_of};
+use seoul_site::names::kinds::{FILL_ORDER, FOOTPRINT, KINDS, Layer, kind_of};
 use seoul_site::register::*;
 use seoul_site::{NodeCtx, fills, primaries};
 
@@ -24,6 +25,8 @@ const TIERS: &str = include_str!("../../checks/tables/seoul.tiers");
 const SITE_PREFIX: &str = "site.";
 /// The exits' serials.
 const EXITS: std::ops::RangeInclusive<u32> = 1..=12;
+/// The kinds whose packages have filled their builds.
+const PORTED: [&str; 1] = [FOOTPRINT];
 
 fn consts() -> Vec<SourceId> {
     vec![kit_path(&["Detail", "COPLANAR_SET"]).unwrap()]
@@ -140,6 +143,11 @@ fn a_build_is_a_typed_unported() {
     for (_, g) in layers() {
         for n in g.nodes() {
             let err = (n.build_fn())(&BuildInputs::default()).unwrap_err();
+            if PORTED.contains(&n.kind()) {
+                // A ported kind reads its inputs first: with none given, its first is undeclared.
+                assert!(matches!(err, BuildError::Undeclared(_)), "{}: {err:?}", n.id());
+                continue;
+            }
             let BuildError::Failed(text) = err else {
                 panic!("{}: {err:?}", n.id())
             };

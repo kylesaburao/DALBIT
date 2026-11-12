@@ -19,7 +19,7 @@ pub fn build(_inputs: &BuildInputs) -> BuildResult<FillFacts> {
     unported(APPROACH)
 }
 
-/// `seoul.site.approach.<key>`: the primaries (`fills::primaries`), `extra`, then `consts`.
+/// `seoul.site.approach.<key>`: the primaries (`fills::primaries`), `extra` (`site.footpath.yard`), then `consts`.
 pub fn node(
     ctx: &NodeCtx,
     key: &str,

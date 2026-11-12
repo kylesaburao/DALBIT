@@ -1,13 +1,79 @@
 //! `site.groves.main` (layer 4, package S6): the groves: seeded centres and jittered trees on the lawn, each candidate
 //! tested against the keep-out registry (`paved`, `lawn`, the owners), never against placed rows (`groves`).
+//!
+//! The draws are the Python's, draw for draw (`random.Random(D["seed"])`, b5's ruling R2): up to `GROVE_TRIES`
+//! centres drawn over the grounds, each kept when it is clear and further than `grove_r` from every kept centre; then
+//! per centre a jittered `tree_pitch` grid within `grove_r`, each tree kept when it is clear and `tree_pitch` from every
+//! kept tree; then each tree's seed.
 
+use geom::Vec2;
+use geom::pymath::{dist, hypot};
 use graph::{BuildInputs, Node, NodeId, SourceId};
+use pyrandom::Random;
 
+use crate::consts::base::{D_GROVE_R, D_GROVES, D_PLAZA_R, D_SEED, D_TREE_CLEAR, D_TREE_PITCH};
+use crate::consts::landscape::{GROVE_JITTER_DIV, GROVE_TRIES, TREE_SEED_BITS};
 use crate::error::SiteError;
-use crate::facts::FillFacts;
+use crate::facts::{FillFacts, PieceRow};
 use crate::names::ids;
 use crate::names::kinds::{GROVES, Layer};
 use crate::node::{BuildResult, Inputs, NodeCtx, element_node, unported};
+use crate::pieces::frange;
+use crate::pieces::ground::{Ground, covered};
+use crate::pieces::put::{TREE, piece};
+
+/// Whether a grove tree may stand at `p` (`groves.ok`): off the plaza by `tree_clear`, on the grounds that far in, on
+/// the lawn, `tree_clear` off every walkable top and every owner.
+#[must_use]
+pub fn clear(g: &Ground<'_>, p: Vec2) -> bool {
+    let c = D_TREE_CLEAR;
+    if hypot(p.x - g.root.x, p.y - g.root.y) < D_PLAZA_R + c {
+        return false;
+    }
+    if !g.inside(p, c) {
+        return false;
+    }
+    if !covered(g.lawn, p, 0.0) || covered(g.paved, p, c) {
+        return false;
+    }
+    g.clear_of_owners(p, c)
+}
+
+/// The groves' trees in the Python's order, `z` their foot (the lawn's top), with `ok` the clearance test ([`clear`]).
+pub fn grove_trees(g: &Ground<'_>, z: f64, ok: impl Fn(Vec2) -> bool) -> Result<Vec<PieceRow>, pyrandom::Error> {
+    let mut rng = Random::new(D_SEED as i128);
+    let (x0, y0, x1, y1) = (g.bounds[0], g.bounds[1], g.x1(), g.bounds[3]);
+    let (r, pitch) = (D_GROVE_R, D_TREE_PITCH);
+    let mut centres: Vec<Vec2> = Vec::new();
+    let mut tries = 0;
+    while (centres.len() as f64) < D_GROVES && tries < GROVE_TRIES {
+        tries += 1;
+        let x = rng.uniform(x0, x1);
+        let p = Vec2::new(x, rng.uniform(y0, y1));
+        if ok(p) && centres.iter().all(|&c| dist(p, c) > r) {
+            centres.push(p);
+        }
+    }
+    let jitter = pitch / GROVE_JITTER_DIV;
+    let mut trees: Vec<Vec2> = Vec::new();
+    for &c in &centres {
+        for gx in frange(c.x - r, c.x + r, pitch) {
+            for gy in frange(c.y - r, c.y + r, pitch) {
+                let x = gx + rng.uniform(-jitter, jitter);
+                let p = Vec2::new(x, gy + rng.uniform(-jitter, jitter));
+                if dist(p, c) <= r && ok(p) && trees.iter().all(|&q| dist(p, q) >= pitch) {
+                    trees.push(p);
+                }
+            }
+        }
+    }
+    let mut out = Vec::with_capacity(trees.len());
+    for p in trees {
+        let seed = rng.randrange(1, 1 << TREE_SEED_BITS, 1)?;
+        out.push(piece(TREE, p, z, 0.0, seed.unsigned_abs()));
+    }
+    Ok(out)
+}
 
 /// `seoul.site.groves.<key>` (`key` `names::ids::MAIN`).
 pub fn id(key: &str) -> Result<NodeId, SiteError> {
