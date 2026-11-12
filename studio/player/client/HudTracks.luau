@@ -29,7 +29,8 @@
 --     across, just inside its edge on a vertical one (its list scrolls flush to its lane).
 --     onSelect(index, label) fires on a press of an option not chosen, never for a choice made by code.
 --   HudTracks.pick(track, index?): the chosen option (nil: none); an index that doesn't exist warns and keeps it.
---   HudTracks.pill(track, label, shown): a vertical track's pill on that option shown or hidden.
+--   HudTracks.pill(track, label, shown): an option's pill shown or hidden: vertical, RowGap in from its right;
+--     across, RowGap after its words, the option widening to hold it. opts.pills draws them at the start either way.
 --   HudTracks.list(parent, opts: ListOptions) -> List: a list box (the track's fill and line, ListRadius corners) of
 --     `rows` (default OptionRows) OptionHeight options TrackPadding apart: a two-digit number and the name, the
 --     selected one Led-tinted (SelectedFillTransparency) with Primary text and its state on the right; a ScrollBarWidth
@@ -364,8 +365,8 @@ end
 
 function HudTracks.pill(picks: Track, label: string, shown: boolean)
 	local index = table.find(picks.labels, label)
-	if index == nil or not picks.vertical then
-		warn(WARN .. "pill: no option " .. label .. " in a vertical track; no pill")
+	if index == nil then
+		warn(WARN .. "pill: no option " .. label .. " in the track; no pill")
 		return
 	end
 	local made: Frame? = picks.pills[index]
@@ -373,9 +374,22 @@ function HudTracks.pill(picks: Track, label: string, shown: boolean)
 		made.Visible = shown
 	elseif shown then
 		local words = if picks.pill ~= nil then picks.pill else ""
-		local tag = HudChips.tag(picks.buttons[index], words, { padX = picks.pillPadX })
-		tag.root.AnchorPoint = Vector2.new(1, 0.5)
-		tag.root.Position = UDim2.new(1, -HudLook.number(N.RowGap), 0.5, 0)
+		local button = picks.buttons[index]
+		local tag = HudChips.tag(button, words, { padX = picks.pillPadX })
+		if picks.vertical then
+			tag.root.AnchorPoint = Vector2.new(1, 0.5)
+			tag.root.Position = UDim2.new(1, -HudLook.number(N.RowGap), 0.5, 0)
+		else
+			-- across, the pill RowGap after the words, the option widening to hold it (the compact slot track)
+			local row = Instance.new("UIListLayout")
+			row.FillDirection = Enum.FillDirection.Horizontal
+			row.VerticalAlignment = Enum.VerticalAlignment.Center
+			row.SortOrder = Enum.SortOrder.LayoutOrder
+			row.Padding = UDim.new(0, HudLook.number(N.RowGap))
+			row.Parent = button
+			picks.texts[index].LayoutOrder = 1
+			tag.root.LayoutOrder = 2
+		end
 		picks.pills[index] = tag.root
 	end
 end
