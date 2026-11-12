@@ -17,6 +17,11 @@
 --   Mine     -- the Player attribute keys each player sees of themself (State, Place, Action, CalledEndsAt, CanVote, Invite,
 --               InviteEndsAt, Notice, and the turn-end card's SetWord, SetWordEndsAt, SetOutcome (an Outcome name), SetGrades
 --               (the turn's blend ratings), SetShift and SetJobs (MOON), and BarEndsAt (a vote's bar on the player))
+--   PanelHall -- the DJ LINE panel's attribute keys on the line's Configuration (brief 61 item 159): NextName (the first player
+--               waiting, never the DJ or guest) and NextMore (how many more wait)
+--   PanelMine -- the DJ LINE panel's Player attribute keys: BarredUntil (a skipped DJ's bar end), TurnResult and
+--               TurnResultEndsAt (the player's own last turn's Outcome name and until when it shows), MarkAt (the server time of
+--               the latest line event that marks the player's DJ LINE disc pending, MixLineDisc.marks)
 --   Action   -- what the console prompt does for a player: Join, Leave, Take (None for a player on the decks)
 --   Bus      -- the BindableEvents under ServerStorage.<Folder>: SetRated (player, set word, zone) and Crowd (rating word)
 --   Console  -- the runtime prompt's instance names under Workspace: Folder, Part, Prompt
@@ -123,6 +128,13 @@ local Mine = table.freeze({
 	SetJobs = "MixLineSetJobs",
 	BarEndsAt = "MixLineBarEndsAt",
 })
+local PanelHall = table.freeze({ NextName = "PanelNextName", NextMore = "PanelNextMore" })
+local PanelMine = table.freeze({
+	BarredUntil = "MixLineBarredUntil",
+	TurnResult = "MixLineTurnResult",
+	TurnResultEndsAt = "MixLineTurnResultEndsAt",
+	MarkAt = "MixLineMarkAt",
+})
 local Action = table.freeze({ Join = "Join", Leave = "Leave", Take = "Take", None = "None" })
 local Bus = table.freeze({ Folder = "DalbitMix", SetRated = "SetRated", Crowd = "Crowd" })
 local Console = table.freeze({ Folder = "MixLineConsole", Part = "ConsoleFront", Prompt = "LinePrompt" })
@@ -144,6 +156,8 @@ return table.freeze({
 	Strip = Strip,
 	Encoding = Encoding,
 	Mine = Mine,
+	PanelHall = PanelHall,
+	PanelMine = PanelMine,
 	Action = Action,
 	Bus = Bus,
 	Console = Console,
