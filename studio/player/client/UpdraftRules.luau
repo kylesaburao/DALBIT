@@ -14,6 +14,9 @@
 -- the guard's height stand: the shoe, the portal's lean rail), slab (o of the floor slab's outer edge), stepA0, stepA1
 -- and stepRise (a raised floor along the edge from stepA0 to stepA1, stepRise over floor: the Sky Garden's deck; 0
 -- where none), and pieces (the furniture inside it a set-down keeps clear of: { a0, a1, o0, o1, top }).
+-- A root's place is given in each owner's plan terms (Places: Owner key -> { x, y, z }; the Building's through the
+-- building frame, the Sky Garden's on the site's), and so is the net's bottom (Heights: Owner key -> a plan z): each
+-- edge reads its own owner's. The callers keep one Places table and refill it, so a frame allocates nothing.
 -- UpdraftRules.Kind names the zones (Band, Net, Direct: UpdraftRules.zoneOf's kinds), UpdraftRules.Owner the Kit.Updraft
 -- keys an edge's owner is (OwnerBuilding, OwnerSkyGarden), UpdraftRules.Axis an edge's axis (x, y) and
 -- UpdraftRules.Verdict the server's verdicts on a client's Direct request (UpdraftRules.settle).
@@ -38,6 +41,9 @@ UpdraftRules.Verdict = table.freeze({
 local KIND, OWNER, AXIS = UpdraftRules.Kind, UpdraftRules.Owner, UpdraftRules.Axis
 
 export type Piece = { a0: number, a1: number, o0: number, o1: number, top: number }
+-- a root's place, and a height, in each owner's plan terms (UpdraftRules.Owner key -> { x, y, z }, -> a plan z)
+export type Places = { [string]: { number } }
+export type Heights = { [string]: number }
 export type Box = { owner: string, x0: number, y0: number, x1: number, y1: number, top: number }
 export type Edge = {
 	name: string,
@@ -377,8 +383,8 @@ function UpdraftRules.returnPoint(e: Edge, K: Tuning, a: number): (number, numbe
 	return best, -K.ReturnInset, UpdraftRules.floorAt(e, K, best)
 end
 
--- The zone a root at plan (x, y, z), standing rootUp over its feet, is in, of the live edges (an edge whose `live` is
--- false is skipped), or nil:
+-- The zone a root at `at` (its place in each owner's terms), standing rootUp over its feet, is in, of the live edges
+-- (an edge whose `live` is false is skipped; each reads the place and netBottom in its owner's terms), or nil:
 --   Band: past the guard's outer face by BodyHalf, out to BandOut, along the span and BandSide past its ends, from
 --         NetDepth under the floor up to the edge's ceil;
 --   Net:  as far out as NetOut, along the span and NetOut past its ends, from NetDepth under the floor down to where
@@ -386,21 +392,15 @@ end
 --         on a prop a body tall, is netted); Direct instead when the set-down point is further than GustReach.
 -- A band beats a net; among several, the nearest set-down point wins. Returns { kind, edge, a, o, h (the root in the
 -- edge's terms), ra, ro, rh (its set-down point), dist (to it) }.
-function UpdraftRules.zoneOf(
-	edges: { Edge },
-	K: Tuning,
-	x: number,
-	y: number,
-	z: number,
-	netBottom: number,
-	rootUp: number
-): Zone?
+function UpdraftRules.zoneOf(edges: { Edge }, K: Tuning, at: Places, netBottom: Heights, rootUp: number): Zone?
 	local best: Zone? = nil
 	for _, e in edges do
 		if e.live == false then
 			continue
 		end
-		local a, o, h = UpdraftRules.toLocal(e, x, y, z)
+		local p = at[e.owner]
+		local z = p[3]
+		local a, o, h = UpdraftRules.toLocal(e, p[1], p[2], z)
 		if o < e.outer + K.BodyHalf then
 			continue
 		end
@@ -411,7 +411,7 @@ function UpdraftRules.zoneOf(
 			and z <= e.ceil
 		local net = not band
 			and h < -K.NetDepth
-			and z - rootUp > netBottom
+			and z - rootUp > netBottom[e.owner]
 			and o <= K.NetOut
 			and a >= e.a0 - K.NetOut
 			and a <= e.a1 + K.NetOut
@@ -579,30 +579,25 @@ function UpdraftRules.announce(s: Announcements, kind: string, now: number, K: T
 	return true
 end
 
--- Whether a root at plan (x, y, z), standing rootUp over its feet, is out past a live edge's guard: past its outer face
--- by BodyHalf, out to NetOut and along its span NetOut past its ends, from where its feet are over netBottom up to the
--- edge's ceil (the band, the net and the open air beside the band between them).
-function UpdraftRules.pastGuard(
-	edges: { Edge },
-	K: Tuning,
-	x: number,
-	y: number,
-	z: number,
-	netBottom: number,
-	rootUp: number
-): boolean
+-- Whether a root at `at` (its place in each owner's terms), standing rootUp over its feet, is out past a live edge's
+-- guard (each edge in its owner's terms, netBottom too): past its outer face by BodyHalf, out to NetOut and along its
+-- span NetOut past its ends, from where its feet are over netBottom up to the edge's ceil (the band, the net and the
+-- open air beside the band between them).
+function UpdraftRules.pastGuard(edges: { Edge }, K: Tuning, at: Places, netBottom: Heights, rootUp: number): boolean
 	for _, e in edges do
 		if e.live == false then
 			continue
 		end
-		local a, o = UpdraftRules.toLocal(e, x, y, z)
+		local p = at[e.owner]
+		local z = p[3]
+		local a, o = UpdraftRules.toLocal(e, p[1], p[2], z)
 		if
 			o >= e.outer + K.BodyHalf
 			and o <= K.NetOut
 			and a >= e.a0 - K.NetOut
 			and a <= e.a1 + K.NetOut
 			and z <= e.ceil
-			and z - rootUp > netBottom
+			and z - rootUp > netBottom[e.owner]
 		then
 			return true
 		end
@@ -610,15 +605,16 @@ function UpdraftRules.pastGuard(
 	return false
 end
 
--- Whether a root at plan (x, y, z), standing rootUp over its feet, stands on a live edge's set-down row
--- (UpdraftRules.returnPoint: ReturnInset inside its line, SetSide in from its span's ends, on the floor there), within
--- RowSlack of it each way.
-function UpdraftRules.atRow(edges: { Edge }, K: Tuning, x: number, y: number, z: number, rootUp: number): boolean
+-- Whether a root at `at` (its place in each owner's terms), standing rootUp over its feet, stands on a live edge's
+-- set-down row (UpdraftRules.returnPoint: ReturnInset inside its line, SetSide in from its span's ends, on the floor
+-- there), within RowSlack of it each way.
+function UpdraftRules.atRow(edges: { Edge }, K: Tuning, at: Places, rootUp: number): boolean
 	for _, e in edges do
 		if e.live == false then
 			continue
 		end
-		local a, o, h = UpdraftRules.toLocal(e, x, y, z)
+		local p = at[e.owner]
+		local a, o, h = UpdraftRules.toLocal(e, p[1], p[2], p[3])
 		if
 			math.abs(o + K.ReturnInset) <= K.RowSlack
 			and a >= e.a0 + K.SetSide - K.RowSlack

@@ -3,12 +3,15 @@
 --     python3 studio/gates/luau_bundle.py studio/player/tests/updraft.luau kit studio/npc/tests/kit.luau
 -- (Kit's source and the stubs' host are its arguments, loaded by kit_arg.luau beside this file with
 -- studio/build/Plan.luau as its Plan). It prints one line per test, the carries' measured peaks and times, and the
--- totals; it exits with an error when a test fails.
+-- totals; it exits with an error when a test fails. A root's place is given in each edge owner's terms; the tests
+-- give the same plan point to both (the building frame at today's identity) except the frame's own test, which turns
+-- and raises it (studio/build/BuildingFrame.luau).
 -- The avatar's numbers are the tests' own: Roblox's defaults for an R15 (HipHeight 2 and a 2-stud root, so the root
 -- stands 3 over the feet; a 7.2-stud jump under 196.2 gravity; a 16 walk), the sprint Kit.Player's scale of it.
 local Kit = require("./kit_arg").load(...)
 local SkyGardenPlan = require("../../context/SkyGardenPlan")
 local Rules = require("../client/UpdraftRules")
+local BuildingFrame = require("../../build/BuildingFrame")
 local Names = require("../client/UpdraftNames")
 local Limiter = require("../../services/ReplicatedStorage/DalbitShared/Limiter")
 local SayOnce = require("../../services/ReplicatedStorage/DalbitShared/SayOnce")
@@ -22,6 +25,12 @@ local WALK = 16
 local SPRINT = WALK * Kit.Player.SprintScale
 local DistrictPlan = require("../../context/DistrictPlan")
 local NET_BOTTOM = DistrictPlan.GROUND_Z + DistrictPlan.REACH -- the server's: the district's reach over the street
+local OWNER = Rules.Owner
+-- one plan for both owners (the building frame at the identity): the net's bottom and a root's place in each
+local NET_BOTTOMS = { [OWNER.Building] = NET_BOTTOM, [OWNER.SkyGarden] = NET_BOTTOM }
+local function both(x: number, y: number, z: number): Rules.Places
+	return { [OWNER.Building] = { x, y, z }, [OWNER.SkyGarden] = { x, y, z } }
+end
 
 local passed, failed = 0, {}
 
@@ -62,7 +71,7 @@ local function at(e, a, o, h)
 	return Rules.toPlan(e, a, o, h)
 end
 local function zone(x, y, z)
-	return Rules.zoneOf(edges, K, x, y, z, NET_BOTTOM, ROOT_UP)
+	return Rules.zoneOf(edges, K, both(x, y, z), NET_BOTTOMS, ROOT_UP)
 end
 local function trigger(e)
 	return e.outer + K.BodyHalf
@@ -225,7 +234,7 @@ test("never inside the plate, never the street, never a dead edge", function()
 		}
 	do
 		truthy(not zone(p[1], p[2], p[3]), "a zone inside the plate at " .. table.concat(p, ","))
-		local out = Rules.pastGuard(edges, K, p[1], p[2], p[3], NET_BOTTOM, ROOT_UP)
+		local out = Rules.pastGuard(edges, K, both(p[1], p[2], p[3]), NET_BOTTOMS, ROOT_UP)
 		truthy(not out, "out past a guard inside the plate at " .. table.concat(p, ","))
 	end
 	-- the street's players: their feet never over the highest head the street reaches (a body tall prop on the deck,
@@ -473,16 +482,16 @@ local VERDICT = Rules.Verdict
 -- whether a root out past edge e's guard, on its set-down row, or standing well inside is out or on a row
 local function outside(e)
 	local x, y, z = Rules.toPlan(e, (e.a0 + e.a1) / 2, K.BandOut * 2, ROOT_UP)
-	return Rules.pastGuard(edges, K, x, y, z, NET_BOTTOM, ROOT_UP)
+	return Rules.pastGuard(edges, K, both(x, y, z), NET_BOTTOMS, ROOT_UP)
 end
 local function onRow(e)
 	local ra, ro, rh = Rules.returnPoint(e, K, (e.a0 + e.a1) / 2)
 	local x, y, z = Rules.toPlan(e, ra, ro, rh + ROOT_UP)
-	return Rules.atRow(edges, K, x, y, z, ROOT_UP)
+	return Rules.atRow(edges, K, both(x, y, z), ROOT_UP)
 end
 local function inside(e)
 	local x, y, z = Rules.toPlan(e, (e.a0 + e.a1) / 2, -K.ReturnInset * 4, ROOT_UP)
-	return Rules.pastGuard(edges, K, x, y, z, NET_BOTTOM, ROOT_UP), Rules.atRow(edges, K, x, y, z, ROOT_UP)
+	return Rules.pastGuard(edges, K, both(x, y, z), NET_BOTTOMS, ROOT_UP), Rules.atRow(edges, K, both(x, y, z), ROOT_UP)
 end
 
 test("the request's places: out past every guard, on every set-down row, neither well inside", function()
@@ -494,7 +503,7 @@ test("the request's places: out past every guard, on every set-down row, neither
 	end
 	local ra, ro, rh = Rules.returnPoint(south, K, (south.a0 + south.a1) / 2)
 	local x, y, z = Rules.toPlan(south, ra, ro, rh + ROOT_UP + K.RowSlack * 2)
-	truthy(not Rules.atRow(edges, K, x, y, z, ROOT_UP), "a body high over the row is not on it")
+	truthy(not Rules.atRow(edges, K, both(x, y, z), ROOT_UP), "a body high over the row is not on it")
 end)
 
 test("a request with no fall seen past a guard is refused", function()
@@ -596,6 +605,57 @@ test(
 			truthy(table.find({ Rules.Axis.X, Rules.Axis.Y }, e.axis) ~= nil, e.name .. ": an Axis")
 			truthy(K[e.owner] ~= nil, e.name .. ": an Owner")
 		end
+	end
+)
+
+-- ---------------------------------------------------------------- the building frame, turned and raised
+-- The scripts place a world point in each owner's terms: the Building's through the building frame, the Sky Garden's by
+-- Kit.world's inverse (x, -z, y - Kit.Y0), and the net's bottom (a site height) likewise. With the frame turned and
+-- raised (the move's: plate (68, 134) on site (1460.116, 231.491), yaw -30.928, y0 12), a root past a portal end,
+-- given in the frame's world, still finds that end's zone, and a root past the Sky Garden still finds the garden's.
+local MOVE: BuildingFrame.Frame =
+	{ plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 }
+local function placed(frame: BuildingFrame.Frame, wx: number, wy: number, wz: number): Rules.Places
+	local bx, by, bz = BuildingFrame.worldToPlate(frame, wx, wy, wz)
+	return { [OWNER.Building] = { bx, by, bz }, [OWNER.SkyGarden] = { wx, -wz, wy - Kit.Y0 } }
+end
+local function bottoms(frame: BuildingFrame.Frame): Rules.Heights
+	local _, _, bz = BuildingFrame.worldToPlate(frame, 0, Kit.Y0 + NET_BOTTOM, 0)
+	return { [OWNER.Building] = bz, [OWNER.SkyGarden] = NET_BOTTOM }
+end
+
+test(
+	"a turned, raised building frame: each edge reads its own owner's place, and at the identity nothing moves",
+	function()
+		local x, y, z = at(south, (south.a0 + south.a1) / 2, trigger(south) + 1, ROOT_UP)
+		local want = zone(x, y, z) :: Rules.Zone
+		truthy(want and want.edge == south and want.kind == "Band", "the plan point is in the south end's band")
+		local got =
+			Rules.zoneOf(edges, K, placed(MOVE, BuildingFrame.plateToWorld(MOVE, x, y, z)), bottoms(MOVE), ROOT_UP)
+		truthy(got and got.edge == south and got.kind == want.kind, "turned: the portal's world point finds its end")
+		local g = got :: Rules.Zone
+		near(g.a, want.a, "along", 1e-9)
+		near(g.o, want.o, "out", 1e-9)
+		near(g.h, want.h, "up", 1e-9)
+		near(
+			bottoms(MOVE)[OWNER.Building],
+			Kit.Y0 + NET_BOTTOM - MOVE.y0,
+			"the net's bottom in the raised plate's terms"
+		)
+		-- the Sky Garden's root stands where Kit.world puts it, whatever the frame
+		local gx, gy, gz = at(sgSouth, (sgSouth.a0 + sgSouth.a1) / 2, trigger(sgSouth) + 1, ROOT_UP)
+		local gwant = zone(gx, gy, gz) :: Rules.Zone
+		truthy(gwant and gwant.edge == sgSouth, "the plan point is past the garden's south side")
+		local ggot = Rules.zoneOf(edges, K, placed(MOVE, gx, Kit.Y0 + gz, -gy), bottoms(MOVE), ROOT_UP)
+		truthy(ggot and ggot.edge == sgSouth and ggot.kind == gwant.kind, "turned: the garden's root finds its side")
+		near((ggot :: Rules.Zone).o, gwant.o, "the garden's out, unchanged", 0)
+		-- at the identity frame both owners read the site's numbers exactly
+		local identity: BuildingFrame.Frame = { plateX = 0, plateY = 0, siteX = 0, siteY = 0, yaw = 0, y0 = Kit.Y0 }
+		local p = placed(identity, x, Kit.Y0 + z, -y)
+		for i = 1, 3 do
+			truthy(p[OWNER.Building][i] == p[OWNER.SkyGarden][i], "identity: the same number, component " .. i)
+		end
+		truthy(bottoms(identity)[OWNER.Building] == NET_BOTTOM, "identity: the same net bottom")
 	end
 )
 

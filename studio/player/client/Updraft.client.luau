@@ -18,7 +18,9 @@
 -- Connections: the carry's Heartbeat, the streaks' RenderStepped and each edge's LiveAttribute last the script's lifetime
 -- (the published edges never change); each character's gust watch is replaced with its character and ends when its
 -- player leaves.
--- Values from Kit.Updraft (the client's copy of Kit, ReplicatedStorage.DalbitShared.Kit, with Kit.world's mapping);
+-- Values from Kit.Updraft (the client's copy of Kit, ReplicatedStorage.DalbitShared.Kit); a root's place in each edge
+-- owner's plan terms: the Building's through the building frame (Kit.Building, by DalbitShared.BuildingFrame), the Sky
+-- Garden's by Kit.world's mapping;
 -- the edges from ReplicatedStorage.DalbitPlayer.UpdraftConfig (Kit.Updraft.Config), which
 -- ServerScriptService.DalbitPlayer.Updraft publishes with NetBottom: one child Configuration per edge, its
 -- LiveAttribute true while its owner is built, with a child Configuration per piece. The gust's sound is preloaded.
@@ -31,6 +33,7 @@ local RunService = game:GetService("RunService")
 
 -- the shared modules' types from their static paths; the runtime requires below wait for them by name
 type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
+type BuildingFrameT = typeof(require(ReplicatedStorage.DalbitShared.BuildingFrame))
 type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
 
 local folder = script.Parent
@@ -40,9 +43,12 @@ local Rules = require("./UpdraftRules")
 local INSTANCE = Names.Instance
 local SHARED = PlayerNames.Shared
 local P = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
-local Kit = require(ReplicatedStorage:WaitForChild(P.Shared):WaitForChild(P.Kit)) :: KitT
+local shared = ReplicatedStorage:WaitForChild(P.Shared)
+local Kit = require(shared:WaitForChild(P.Kit)) :: KitT
+local BuildingFrame = require(shared:WaitForChild(P.BuildingFrame)) :: BuildingFrameT
 local K = Kit.Updraft
 local KIND = Rules.Kind
+local OWNER = Rules.Owner
 local config = folder:WaitForChild(K.Config)
 local NET_BOTTOM: number = config:GetAttribute(Names.Attr.NetBottom) :: number
 local ORIGIN = Kit.world(0, 0, 0)
@@ -87,12 +93,33 @@ for _, c in config:GetChildren() do
 	end
 end
 
-local function toPlan(v: Vector3): (number, number, number)
+-- a world point and a world direction in an edge owner's plan terms: the Building's through the building frame
+-- (Kit.Building), the Sky Garden's by Kit.world's inverse (the site)
+local function planOf(owner: string, v: Vector3): (number, number, number)
+	if owner == OWNER.Building then
+		return BuildingFrame.toPlate(Kit.Building, v)
+	end
 	local d = v - ORIGIN
 	return d:Dot(EAST), d:Dot(NORTH), d:Dot(UP)
 end
-local function planVec(v: Vector3): (number, number, number)
+local function planVec(owner: string, v: Vector3): (number, number, number)
+	if owner == OWNER.Building then
+		return BuildingFrame.worldVectorToPlate(Kit.Building, v.X, v.Y, v.Z)
+	end
 	return v:Dot(EAST), v:Dot(NORTH), v:Dot(UP)
+end
+-- a root's place in each owner's terms (UpdraftRules.Places, refilled by placeOf), and the net's bottom in each
+local places: Rules.Places = { [OWNER.Building] = { 0, 0, 0 }, [OWNER.SkyGarden] = { 0, 0, 0 } }
+local function placeOf(v: Vector3): Rules.Places
+	for owner, p in places do
+		p[1], p[2], p[3] = planOf(owner, v)
+	end
+	return places
+end
+local netBottoms: Rules.Heights = {}
+for owner in places do
+	local _, _, z = planOf(owner, Kit.world(0, 0, NET_BOTTOM))
+	netBottoms[owner] = z
 end
 local function world(x: number, y: number, z: number): Vector3
 	return ORIGIN + EAST * x + NORTH * y + UP * z
@@ -142,7 +169,7 @@ local function begin(model: Model, humanoid: Humanoid, root: BasePart, z: Rules.
 		return
 	end
 	local e = z.edge
-	local va, vo, vh = Rules.vecLocal(e, planVec(root.AssemblyLinearVelocity))
+	local va, vo, vh = Rules.vecLocal(e, planVec(e.owner, root.AssemblyLinearVelocity))
 	local path = Rules.carry(z, K, rootUp(humanoid, root), va, vo, vh)
 	local att = Instance.new("Attachment")
 	att.Name = INSTANCE.UpdraftAttachment
@@ -190,8 +217,7 @@ RunService.Heartbeat:Connect(function()
 	if root.Anchored or humanoid.SeatPart ~= nil then
 		return
 	end
-	local x, y, z = toPlan(root.Position)
-	local zone = Rules.zoneOf(edges, K, x, y, z, NET_BOTTOM, rootUp(humanoid, root))
+	local zone = Rules.zoneOf(edges, K, placeOf(root.Position), netBottoms, rootUp(humanoid, root))
 	if zone ~= nil then
 		begin(model, humanoid, root, zone)
 	end
