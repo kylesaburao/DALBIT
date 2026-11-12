@@ -61,3 +61,4 @@
 {"id":"b4:165","writer":"b4","seq":165,"t":"2026-11-12T02:14:58.491Z","task":"b4:display-read","kind":"step","stage":"testing","n":3,"total":4}
 {"id":"b4:166","writer":"b4","seq":166,"t":"2026-11-12T02:16:24.516Z","task":"land:b4-62-lock","kind":"done","result":"pass","sha":"d80418b7c"}
 {"id":"b4:167","writer":"b4","seq":167,"t":"2026-11-12T02:16:39.072Z","task":"b4:display-read","kind":"done","result":"pass"}
+{"id":"b4:168","writer":"b4","seq":168,"t":"2026-11-12T02:17:11.824Z","task":"b4:display-read2","kind":"start","owner":"b4","title":"which_suites: Python quoted block names and kitmap derivation trace Display keys","expect_s":5400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-disp","branch":"b4-62-disp","host_pid":75649}
