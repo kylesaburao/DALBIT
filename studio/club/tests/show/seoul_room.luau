@@ -8,7 +8,7 @@
 -- places and the wall's follow them, ahead of the two rings; the fixtures (one RoomLed fixture per domain, each bar's BindingKey its
 -- azimuth-order sample); the keys (each reveal's BindingKey its azimuth-order sample, the washes' and the cabinets'); every
 -- scene's arch row moving RoomLed's levels for the rig's, the bars' and the reveals' domains on a real session's frames
--- (but a scene's ACCEPTED_DARK domain, an exact match); a forced scene reaching the frame's room row and clearing back to the plan; the strips' level passing the knee at a real
+-- (but a scene's ACCEPTED_DARK domains, an exact list); a forced scene reaching the frame's room row and clearing back to the plan; the strips' level passing the knee at a real
 -- track's biggest energy, which itself never does; the blasts' emitters (StadiumBlastsPlan) and no haze zones; every
 -- Kit-sourced value (the rows, semantic, flash, beats a bar, every family's params) ECLIPSE's own, as EclipseRoom builds
 -- them over the house Plan; and the venue's RoomShow compiling on a logged stadium track through the venue session
@@ -26,6 +26,7 @@ local SeoulManifest = require("../../client/SeoulManifest")
 local EclipseManifest = require("../../client/EclipseManifest")
 local BeatMap = require("../../client/Show/BeatMap")
 local RoomNames = require("../../client/Show/RoomNames")
+local ShowNames = require("../../client/Show/ShowNames")
 local RoomShow = require("../../client/Show/RoomShow")
 local ShowTypes = require("../../client/Show/ShowTypes")
 local StadiumBlastsPlan = require("../../client/StadiumBlastsPlan")
@@ -556,22 +557,35 @@ local function probeTimes(
 	return times
 end
 
--- the one path domain a scene's row is accepted to leave dark, by scene: an exact match, so any other dark domain, or
--- this one in another scene, still fails, and the accepted domain moving fails too until its entry goes. No scene has one.
-local ACCEPTED_DARK: { [ShowTypes.SceneId]: string } = {}
-for scene, id in ACCEPTED_DARK do
+-- the path domains a scene's row is accepted to leave dark, by scene: an exact list, so any other dark domain, or
+-- these in another scene, still fail, and an accepted domain moving fails too until its entry goes.
+-- fracture's broken_orbit: ArchLooks.keyed appends the gap index last, so its FNV-1a hash barely moves between gaps and
+-- the gaps hardly redraw, leaving these short NEEDLE lines dark at every probe. Brief 64 item 29 accepts them (the
+-- user: "Accept until next pass"); the entry ends when the next pass decides the ArchLooks hash-order fix.
+local ACCEPTED_DARK: { [ShowTypes.SceneId]: { string } } = {
+	[ShowNames.SceneId.Fracture] = {
+		"house.Needle.chamfer_line.021",
+		"house.Needle.chamfer_line.061",
+		"house.Needle.chamfer_line.100",
+		"house.Needle.chamfer_line.101",
+		"house.Needle.chamfer_line.140",
+	},
+}
+for scene, ids in ACCEPTED_DARK do
 	assert(ROWS[scene] ~= nil, "an accepted dark domain's scene has a room row: " .. scene)
-	local found = false
-	for _, row in TOWER_ROWS do
-		found = found or row.id == id
+	for _, id in ids do
+		local found = false
+		for _, row in TOWER_ROWS do
+			found = found or row.id == id
+		end
+		assert(found, "an accepted dark domain is a tower row: " .. id)
 	end
-	assert(found, "an accepted dark domain is a tower row: " .. id)
 end
 
 -- every scene's row, forced on a real session's frames: which of the fixtures' levels move over its probe times. RoomLed's
 -- table on its own bus is what the stadium's strips read. A row whose intensity is at or under Show.Arch's floor is flat
 -- by ArchFields' rule (a level is floor + (intensity - floor) * shape, the floor min(floor, intensity)) on every domain,
--- ECLIPSE's too: such a scene holds its intensity, and every other scene moves every domain but its ACCEPTED_DARK one
+-- ECLIPSE's too: such a scene holds its intensity, and every other scene moves every domain but its ACCEPTED_DARK ones
 test(
 	"each scene's arch row reaches RoomLed for the rig's, the bars' and the reveals' domains: moving, or flat under the floor",
 	function()
@@ -657,14 +671,20 @@ test(
 					tostring(sharesMoved)
 				)
 			)
-			local accepted = ACCEPTED_DARK[scene :: ShowTypes.SceneId]
-			if not flat and accepted ~= nil and moved[accepted] == true then
-				table.insert(stale, scene .. " " .. accepted)
+			local accepted: { string } = ACCEPTED_DARK[scene :: ShowTypes.SceneId] or {}
+			local acceptedSet: { [string]: boolean } = {}
+			for _, id in accepted do
+				acceptedSet[id] = true
+				if not flat and moved[id] == true then
+					table.insert(stale, scene .. " " .. id)
+				end
 			end
-			-- a flat row leaves every path domain dark; any other leaves none, or exactly its accepted one
-			local darkRight = if flat
-				then strips == 0
-				else #dark == (if accepted ~= nil then 1 else 0) and (accepted == nil or dark[1] == accepted)
+			-- a flat row leaves every path domain dark; any other leaves none, or exactly its accepted ones
+			local darkAccepted = #dark == #accepted
+			for _, id in dark do
+				darkAccepted = darkAccepted and acceptedSet[id] == true
+			end
+			local darkRight = if flat then strips == 0 else darkAccepted
 			local right = written == #times and darkRight and barsMoved == not flat and revealsMoved == not flat
 			if not right then
 				table.insert(wrong, scene .. " (dark: " .. table.concat(dark, " ") .. ")")
