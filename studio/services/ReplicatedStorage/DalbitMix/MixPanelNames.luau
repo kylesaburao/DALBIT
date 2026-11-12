@@ -74,6 +74,7 @@ local DeckPart = table.freeze({
 	Waveform = "Waveform",
 	LaneTag = "LaneTag", -- the deck's letter at its lane's left
 	PhaseTag = "PhaseTag", -- the deck's letter by its row of the phase meter
+	CrossTag = "CrossTag", -- the deck's letter at its end of the full panel's crossfader
 	Overview = "Overview",
 	Load = "Load",
 	Cue = "Cue",

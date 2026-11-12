@@ -375,6 +375,20 @@ test("tempo: the range's words at the tempo fader's ends, inside its column, top
 	end
 end)
 
+-- BC-DJ-16: the full panel's crossfader reads A at its left and B at its right (the Main board); the tabs' PLAY A and PLAY B
+-- flank it instead
+test("crossfader: A and B at the full crossfader's ends, outside its rail; none on the tabs", function()
+	local r = layout(1280, 720, InputKind.Mouse)
+	local cross = r.elements[Element.Crossfader].rect
+	local a, b =
+		r.elements[MixPanelNames.deck(Deck.A, DeckPart.CrossTag)],
+		r.elements[MixPanelNames.deck(Deck.B, DeckPart.CrossTag)]
+	expect(a ~= nil and b ~= nil and a.text == Deck.A and b.text == Deck.B, "the crossfader's ends are untagged")
+	expect(a.rect.x + a.rect.w <= cross.x + EPS and b.rect.x >= cross.x + cross.w - EPS, "a tag is on the rail")
+	local tabs = layout(1024, 768, InputKind.Mouse, Tab.Mixer)
+	expect(tabs.elements[MixPanelNames.deck(Deck.A, DeckPart.CrossTag)] == nil, "the tabs tag the crossfader")
+end)
+
 test("overlap: no two elements overlap, containers aside, at every size and tab", function()
 	eachState(false, function(case, result)
 		local names = result.order
