@@ -1,8 +1,9 @@
 --!strict
 -- MixPanelPads: a hot cue pad's inside in the hall DJ panel (brief 61 BC-DJ-10; the Main, Tablet and States boards): its
 -- number at Kit.Display.ChipTextSize and, set in the full panel, its cue time at LabelTextSize, RowGap apart and centred;
--- and the clear line, RingWidth tall along the pad's foot, that runs across it over MixConfig.HotCue.ClearHoldSeconds while a
--- touch long press would clear the pad. Roblox glue over MixPanelInk.pad; every look value is Kit.Display's through HudLook,
+-- and the clear line, RingWidth tall on a dim track Look.ClearLineRise over the pad's foot and Look.PadRadius in from each
+-- side (the States board), that runs across it over MixConfig.HotCue.ClearHoldSeconds while a touch long press would clear
+-- the pad. Roblox glue over MixPanelInk.pad; every look value is Kit.Display's through HudLook,
 -- every text HudText's. MixPanelView makes one per pad and paints its words in the button's text role.
 --   MixPanelPads.new(button) -> Pad          the words row and the line inside button (whose own text stays empty)
 --   MixPanelPads.layout(pad, scale)          the gap, the text sizes and the line's thickness at the panel's scale
@@ -14,11 +15,12 @@ local TweenService = game:GetService("TweenService")
 local HudLook = require("./HudLook")
 local HudText = require("./HudText")
 local MixConfig = require("../DalbitMix/MixConfig")
+local MixPanelClientConfig = require("../DalbitMix/MixPanelClientConfig")
 local MixPanelInk = require("../DalbitMix/MixPanelInk")
 
 local Name = HudLook.Name
 local CLEAR, OPAQUE = 1, 0
-local CHILD = table.freeze({ Words = "Words", Number = "Number", Time = "Time", Line = "Line" })
+local CHILD = table.freeze({ Words = "Words", Number = "Number", Time = "Time", Track = "Track", Line = "Line" })
 local ORDER = table.freeze({ Number = 1, Time = 2 })
 
 export type Pad = {
@@ -26,6 +28,7 @@ export type Pad = {
 	list: UIListLayout,
 	number: TextLabel,
 	time: TextLabel,
+	track: Frame,
 	line: Frame,
 	running: Tween?,
 	role: string?,
@@ -58,23 +61,41 @@ function MixPanelPads.new(button: TextButton): Pad
 	local number = label(words, HudText.Size.Chip, ORDER.Number, CHILD.Number)
 	local time = label(words, HudText.Size.Label, ORDER.Time, CHILD.Time)
 	words.Parent = button
+	-- the clear line's track (the Disabled ring's strength) and the lit line that runs across it
+	local track = Instance.new("Frame")
+	track.Name = CHILD.Track
+	track.BackgroundColor3 = HudLook.color(Name.Led)
+	track.BackgroundTransparency = HudLook.number(Name.RingDisabledTransparency)
+	track.BorderSizePixel = 0
+	track.AnchorPoint = Vector2.new(0, 1)
+	track.Visible = false
+	track.Parent = button
 	local line = Instance.new("Frame")
 	line.Name = CHILD.Line
 	line.BackgroundColor3 = HudLook.color(Name.Led)
 	line.BackgroundTransparency = OPAQUE
 	line.BorderSizePixel = 0
-	line.AnchorPoint = Vector2.new(0, 1)
-	line.Position = UDim2.fromScale(0, 1)
-	line.Visible = false
-	line.Parent = button
-	return { words = words, list = list, number = number, time = time, line = line, running = nil, role = nil }
+	line.Parent = track
+	return {
+		words = words,
+		list = list,
+		number = number,
+		time = time,
+		track = track,
+		line = line,
+		running = nil,
+		role = nil,
+	}
 end
 
 function MixPanelPads.layout(pad: Pad, scale: number)
 	pad.list.Padding = UDim.new(0, HudLook.number(Name.RowGap) * scale)
 	HudText.scale(pad.number, scale)
 	HudText.scale(pad.time, scale)
-	pad.line.Size = UDim2.new(pad.line.Size.X.Scale, 0, 0, HudLook.number(Name.RingWidth) * scale)
+	local look = MixPanelClientConfig.Look
+	local inset = look.PadRadius * scale
+	pad.track.Position = UDim2.new(0, inset, 1, -look.ClearLineRise * scale)
+	pad.track.Size = UDim2.new(1, -2 * inset, 0, HudLook.number(Name.RingWidth) * scale)
 end
 
 local function runLine(pad: Pad, on: boolean)
@@ -85,12 +106,11 @@ local function runLine(pad: Pad, on: boolean)
 		pad.running:Cancel()
 		pad.running = nil
 	end
-	local thickness = pad.line.Size.Y.Offset
-	pad.line.Size = UDim2.fromOffset(0, thickness)
-	pad.line.Visible = on
+	pad.line.Size = UDim2.fromScale(0, 1)
+	pad.track.Visible = on
 	if on then
 		local info = TweenInfo.new(MixConfig.HotCue.ClearHoldSeconds, Enum.EasingStyle.Linear)
-		local tween = TweenService:Create(pad.line, info, { Size = UDim2.new(1, 0, 0, thickness) })
+		local tween = TweenService:Create(pad.line, info, { Size = UDim2.fromScale(1, 1) })
 		pad.running = tween
 		tween:Play()
 	end
