@@ -114,3 +114,4 @@
 {"id":"g2:160","writer":"g2","seq":160,"t":"2026-11-12T03:36:14.802Z","task":"brief61:g2-split2","kind":"step","stage":"cherry-pick","n":1,"total":4}
 {"id":"g2:161","writer":"g2","seq":161,"t":"2026-11-12T03:36:22.759Z","task":"brief61:g2-djlook","kind":"step","stage":"cherry-pick","n":1,"total":4}
 {"id":"g2:162","writer":"g2","seq":162,"t":"2026-11-12T03:36:41.766Z","task":"brief61:g2-djlook","kind":"step","stage":"cherry-pick","n":2,"total":4}
+{"id":"g2:163","writer":"g2","seq":163,"t":"2026-11-12T03:38:27.909Z","task":"brief61:g2-djlook","kind":"step","stage":"integrate","n":3,"total":4}
