@@ -13,6 +13,8 @@ graph = { path = "../graph" }
 keepout = { path = "../keepout" }
 kit = { path = "../kit" }
 luaupage = { path = "../luaupage" }
+# The diff report's part, which `diff_parts` builds from a row.
+plandiff = { path = "../plandiff" }
 serde.workspace = true
 serde_json.workspace = true
 
