@@ -51,4 +51,6 @@ distance through walls. Only `SkyCycle` (studio/sky/client) writes Lighting.
     attributes Entrance, Side, Track, OpenPivot and ClosedPivot. The keys are in `SeoulNames.StadiumDoors`.
   - b3 builds the runtime offline against that contract (the server door state, a pure rule, the client and the
     `Kit.Npc.Doors`/`DoorHold` passes for the venue crowd), unmerged until the Rust Stadium emits the leaves.
+    Its first Kit values are confirmed by the director (2026-11-11), to be tuned at its Play: `Kit.StadiumDoors` Radius
+    40, Duration 1, HoldMargin 1.5, Scan 0.1.
 - **The black glass** (answers 3, 4 and 5): b5's Rust Stadium, from the analyst's item 3a.
