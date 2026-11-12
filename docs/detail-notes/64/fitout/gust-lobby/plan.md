@@ -94,7 +94,7 @@ Zones (local x, z; the render shows them):
 | Threshold | x -76 to 6, z -213 to -200 (2 clear of the glass panel) | Inside the portal: two slat screens, planters, the GUST wordmark, a floor mat inlay |
 | Arrival axis | x -70 to -2, z -200 to -64 | On the portal's axis; a 24-wide tile field (x -48 to -24) runs from the portal to the north cross aisle with the 12-wide primary route down its middle (x -42 to -30); a reflecting channel each side, hanji lanterns, tree planters and benches outside the channels, the titanium wind mobile overhead |
 | Arrival lounge | x 4 to 54, z -176 to -80 | 4 seating groups under a raft, for people being met |
-| Concierge | x -12 to 46, z -52 to -24 | A 48-long dark stone desk (x -8 to 40, z -40 to -34) facing the street, 8 clear behind it to a walnut-slat and backlit hanji wall standing 2 deep on the core's south face |
+| Concierge | x -12 to 46, z -52 to -24 | A 48-long dark stone desk (x -8 to 40, z -40 to -34) facing the street, 8 clear behind it to an oak-slat and backlit hanji wall standing 2 deep on the core's south face |
 | Lift forecourt | x -64 to -12, z -24 to 24 | In front of the lift mouth: benches, consoles with jars, bamboo planters, a raft |
 | Wind lounge | x -236 to -76, z -180 to -70 | 12 seating groups, 9 of them on 2 raised oak platforms, planters and slat screens between |
 | Reading room | x -236 to -76, z -40 to 30 | Bookcase walls, 3 long tables with chairs, wing chairs with lamps |
@@ -172,8 +172,8 @@ per-piece figures: 373 in all (16 seating groups 64, reading room 32, tea house 
 ## 7. Lights
 
 About **388 Light instances, 54 shadowed**. The rafts', coves', vitrines' and planters' light is hidden, as README
-section 9 asks; the lanterns, post lanterns, lamps and pendants are visible fittings (section 8 item 5). All take their values from existing
-Kit.Light entries through `GameLight`'s `kit:<kind>`. The hall's glass is dark `TowerGlass` and the user's capture
+section 9 asks; the lanterns, post lanterns, lamps and pendants are visible fittings (section 8 item 5). All take their values from
+existing Kit.Light entries through `GameLight`'s `kit:<kind>`. The hall's glass is dark `TowerGlass` and the user's capture
 showed "a dark ground hall" (item 30), so the hall carries its own light on every route and in every zone.
 
 | Source | Count | Class |
@@ -244,9 +244,9 @@ are built blank at their places, and the 60 parts stay in the count.
   platform, counter and frame; TowerSteel and TowerAccentMetalGust for metal; TowerHanji, TowerWarm, TowerPave,
   TowerRail, TowerGuardGlass, TowerWater, the planting entries). House Palette entries only where the towers have none:
   BlackStone (desk and counter tops, wainscots, plinths), Glow (hidden light panels) and the fabrics; Walnut only in
-  the lift forecourt's benches and consoles, matching b6's LiftLobby beside them. For reference, the reachable keys are the house Palette entries a row can name as `P:` keys (the fabrics are OatmealLinen, CharcoalWool, CognacLeather). `Kit.Finish` entries are not reachable from
-  a row, so none is used. If the user wants the towers' lobbies
-  in tower-only fabrics, that is a Kit change for the director.
+  the lift forecourt's benches and consoles, matching b6's LiftLobby beside them. A row names these as `P:` keys (the fabrics are OatmealLinen, CharcoalWool and
+  CognacLeather); `Kit.Finish` entries are not reachable from a row, so none is used. Tower-only entries for any of
+  them would be a Kit change for the director (section 11 question 3).
 
 ## 10. Files I'd add, and the piece list for b6
 
