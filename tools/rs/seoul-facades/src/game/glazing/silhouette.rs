@@ -3,8 +3,8 @@
 //!
 //! Measured behind the glass plane: the glass is [`PANEL_DEPTH`] thick, a piece's front is [`FRONT_CLEAR`] behind its
 //! back face, and its rear stops the coplanar set short of the lit panel's front ([`ROOM_SET`]). A piece stands on its
-//! room's foot inside the lit rectangle, keeps [`SIDE`] inside the rectangle's ends and the lit panel's reach
-//! ([`ROOM_SET`] and [`PANEL_DEPTH`]) inside its face's ends, where the next face's rooms stand. Which rooms, which
+//! room's foot inside the lit rectangle, keeps [`SIDE`] inside the rectangle's ends, [`CORNER`] inside its face's
+//! ends and [`HEAD`] under its face's top. Which rooms, which
 //! kind, where and how big come from the room's own draws ([`seed`]). A room with no row (under the part limit, or in
 //! a stop's volume) gets none.
 
@@ -13,7 +13,7 @@ use seoul_core::finishes::FinishKey;
 use super::pieces::HALF;
 use super::seed::{Use, between, generator};
 use super::sink::{Item, Sink};
-use super::walk::Face;
+use super::walk::{CORNER, Face, HEAD};
 use crate::game::rooms::ROOM_SET;
 use crate::lower::limits::{MIN_THICKNESS, PANEL_DEPTH};
 use crate::study::rng::Lcg;
@@ -56,9 +56,11 @@ pub fn free_depth(set: f64) -> [f64; 2] {
     [PANEL_DEPTH + FRONT_CLEAR, ROOM_SET - set]
 }
 
-/// The piece `rng` draws for `room` on a face `len` long, or `None` for a room too small or too near a face's end.
-pub fn piece(rng: &mut Lcg, room: &RoomRect, len: f64, set: f64) -> Option<Piece> {
-    let (width, height) = (room.s[1] - room.s[0], room.y[1] - room.y[0]);
+/// The piece `rng` draws for `room` on a face `len` long with its top at `top`, or `None` for a room too small or
+/// too near a face's end.
+pub fn piece(rng: &mut Lcg, room: &RoomRect, len: f64, top: f64, set: f64) -> Option<Piece> {
+    let room_top = room.y[1].min(top - HEAD);
+    let (width, height) = (room.s[1] - room.s[0], room_top - room.y[0]);
     if width < MIN_ROOM || height < MIN_ROOM {
         return None;
     }
@@ -68,7 +70,7 @@ pub fn piece(rng: &mut Lcg, room: &RoomRect, len: f64, set: f64) -> Option<Piece
         let at = room.s[0] + width * between(rng, PARTITION_AT[0], PARTITION_AT[1]);
         (
             [at - PARTITION_W / HALF, at + PARTITION_W / HALF],
-            room.y,
+            [room.y[0], room_top],
             [front, rear],
         )
     } else {
@@ -81,8 +83,7 @@ pub fn piece(rng: &mut Lcg, room: &RoomRect, len: f64, set: f64) -> Option<Piece
             [rear - FURNITURE_D, rear],
         )
     };
-    let corner = ROOM_SET + PANEL_DEPTH;
-    (s[0] >= corner && s[1] <= len - corner).then_some(Piece { s, y, d })
+    (s[0] >= CORNER && s[1] <= len - CORNER).then_some(Piece { s, y, d })
 }
 
 /// The silhouettes of `face`'s rooms, in `finish`.
@@ -97,7 +98,7 @@ pub fn silhouettes(sink: &mut Sink<'_>, face: &Face<'_>, grids: &[RoomGrid; 3], 
         if rng.rnd() >= CHANCE {
             continue;
         }
-        let Some(p) = piece(&mut rng, &room, face.len, set) else {
+        let Some(p) = piece(&mut rng, &room, face.len, face.face.y1, set) else {
             continue;
         };
         let centre = [
