@@ -1,10 +1,11 @@
-//! The command line, parsed as the Python's argparse parser parses it: the same options (plus `--full`), unique
-//! prefixes accepted (`--rebase` is `--rebaseline`), `--opt=value` and `--opt value`, unknown arguments collected and
-//! reported together, and argparse's usage, help and `prog: error: message` text (exit 2), wrapped at its default
-//! 80 columns.
+//! The command line, parsed as the Python's argparse parser parses it: the same options (plus `--full` and
+//! `--check-new`), unique prefixes accepted (`--rebase` is `--rebaseline`) except for [`CHECK_NEW`], which matches
+//! only in full (so `--check` stays an unrecognized argument), `--opt=value` and `--opt value`, unknown arguments
+//! collected and reported together, and argparse's usage, help and `prog: error: message` text (exit 2), wrapped at
+//! its default 80 columns.
 
 /// The options, in argparse's order: `(long name, metavar when it takes a value, help)`.
-const OPTIONS: [(&str, Option<&str>, &str); 7] = [
+const OPTIONS: [(&str, Option<&str>, &str); 8] = [
     ("--help", None, "show this help message and exit"),
     (
         "--rebaseline",
@@ -33,7 +34,17 @@ const OPTIONS: [(&str, Option<&str>, &str); 7] = [
          no ratchet)",
     ),
     ("--full", None, "measure every file, reading and writing no cache"),
+    (
+        CHECK_NEW,
+        None,
+        "check each new file as --rebaseline does (strict, then every count 0) and write nothing; files in the \
+         baseline as without it",
+    ),
 ];
+/// The check-only option for new files, matched only when written in full.
+pub const CHECK_NEW: &str = "--check-new";
+/// The options no prefix of their name selects.
+const EXACT_ONLY: [&str; 1] = [CHECK_NEW];
 /// The short form of `--help`.
 const SHORT_HELP: &str = "-h";
 /// The parser's description.
@@ -64,6 +75,8 @@ pub struct Args {
     pub dump_analyze: Option<String>,
     /// `--full`.
     pub full: bool,
+    /// `--check-new`.
+    pub check_new: bool,
 }
 
 /// What the command line asks.
@@ -162,12 +175,14 @@ pub fn error(prog: &str, message: &str) -> String {
     format!("{}{prog}: error: {message}\n", usage(prog))
 }
 
-/// The long option `word` names: exact, or the one option it is a prefix of.
+/// The long option `word` names: exact, or the one option outside [`EXACT_ONLY`] it is a prefix of.
 fn option(word: &str) -> Result<Option<usize>, String> {
     if let Some(i) = OPTIONS.iter().position(|(name, _, _)| *name == word) {
         return Ok(Some(i));
     }
-    let matches: Vec<usize> = (0..OPTIONS.len()).filter(|&i| OPTIONS[i].0.starts_with(word)).collect();
+    let matches: Vec<usize> = (0..OPTIONS.len())
+        .filter(|&i| !EXACT_ONLY.contains(&OPTIONS[i].0) && OPTIONS[i].0.starts_with(word))
+        .collect();
     match matches.as_slice() {
         [] => Ok(None),
         [one] => Ok(Some(*one)),
@@ -236,7 +251,8 @@ pub fn parse(prog: &str, argv: &[String]) -> Parsed {
             2 => args.allow_raise = true,
             3 => args.self_test = true,
             4 => args.per_file = true,
-            _ => args.full = true,
+            6 => args.full = true,
+            _ => args.check_new = true,
         }
     }
     if !extras.is_empty() {
@@ -261,7 +277,7 @@ mod tests {
         assert_eq!(
             usage("code_quality_test.py"),
             "usage: code_quality_test.py [-h] [--rebaseline] [--allow-raise] [--self-test]\n                            \
-             [--per-file] [--dump-analyze OUT_JSON] [--full]\n"
+             [--per-file] [--dump-analyze OUT_JSON] [--full]\n                            [--check-new]\n"
         );
     }
 
@@ -289,5 +305,27 @@ mod tests {
             matches!(run(&["--bogus", "x"]), Parsed::Error(e) if e.ends_with("error: unrecognized arguments: --bogus x\n"))
         );
         assert!(matches!(run(&["--full=1"]), Parsed::Error(e) if e.ends_with("ignored explicit argument '1'\n")));
+    }
+
+    #[test]
+    fn check_new_matches_only_in_full() {
+        let want = Args {
+            check_new: true,
+            ..Args::default()
+        };
+        assert_eq!(run(&[CHECK_NEW]), Parsed::Run(want));
+        for prefix in ["--check", "--check-n", "--c"] {
+            assert!(
+                matches!(run(&[prefix]), Parsed::Error(e) if e.ends_with(&format!("error: unrecognized arguments: {prefix}\n"))),
+                "{prefix}"
+            );
+        }
+        assert_eq!(
+            run(&["--full"]),
+            Parsed::Run(Args {
+                full: true,
+                ..Args::default()
+            })
+        );
     }
 }

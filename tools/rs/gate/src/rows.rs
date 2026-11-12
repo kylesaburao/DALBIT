@@ -10,12 +10,14 @@ use crate::record::{COUNTS, KEYS, Record};
 use crate::run::Gate;
 
 impl Gate<'_> {
-    /// A file not in the baseline (Python's `if p not in base` branch).
+    /// A file not in the baseline (Python's `if p not in base` branch). `check_new` (`--check-new`, never with
+    /// `rebaseline`) runs `--rebaseline`'s checks, strict and then the debt, with their lines, and records nothing: a
+    /// file that passes them gets a NEW note instead of the plain run's `FAIL new` line.
     pub(crate) fn new_file(
         &self,
         p: &str,
         rec: &Record,
-        (rebaseline, allow_raise): (bool, bool),
+        (rebaseline, allow_raise, check_new): (bool, bool, bool),
         failures: &mut Vec<String>,
         notes: &mut Vec<String>,
         written: &mut Vec<(String, Value)>,
@@ -24,10 +26,14 @@ impl Gate<'_> {
             failures.push(format!(
                 "FAIL strict {p}: new file does not start with {STRICT_DIRECTIVE}"
             ));
-        } else if rebaseline {
+        } else if rebaseline || check_new {
             let debt = ratchet::new_file_debt(rec);
             if !debt.is_empty() && !allow_raise {
                 failures.push(format!("FAIL new-debt {p}: {} {debt}", ratchet::NEW_FILE_DEBT));
+                return;
+            }
+            if check_new {
+                notes.push(format!("NEW {p}: strict, every count 0 (record it with --rebaseline)"));
                 return;
             }
             written.push((p.to_owned(), rec.to_value()));

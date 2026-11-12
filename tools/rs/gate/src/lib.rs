@@ -4,7 +4,8 @@
 //! fast gate"): incremental, cached analysis, and one pass per landing. Its checks, counts, thresholds, file list
 //! (less the vendor folder the user left out, [`scope::EXCLUDED_PREFIXES`]), ratchet, baseline file and format,
 //! messages, exit codes and modes are the Python's, byte for byte (`tests/selftest.expected` is the Python's
-//! `--self-test` output); this header is their contract.
+//! `--self-test` output), with two options the Python lacks, `--full` and the check-only `--check-new`; this header is
+//! their contract.
 //!
 //! # The checks
 //!
@@ -40,14 +41,16 @@
 //! slot is free the gate prints `waiting for lock <path> (<free> of <size> slots free; held by <holders>)` once, then
 //! `lock taken`; run as a suite, its first slot is the one its parent holds for it.
 //!
-//! A run fails on: a file not in the baseline (record it with `--rebaseline`; it must be strict); a file recorded
-//! strict that isn't; any count above its baseline; a file with a numeric analyze count that becomes too complex; a
-//! missing tool; a baseline entry that lacks a count key; a failed tool run, never read as zero diagnostics (a luau-lsp
-//! run that exits nonzero or logs `[ERROR]`, a selene run that exits nonzero with no diagnostic, is killed by a
-//! signal, writes to stderr or writes a line that isn't JSON).
+//! A run fails on: a file not in the baseline (record it with `--rebaseline`; it must be strict; under `--check-new`
+//! only a new file that `--rebaseline` would refuse); a file recorded strict that isn't; any count above its baseline;
+//! a file with a numeric analyze count that becomes too complex; a missing tool; a baseline entry that lacks a count
+//! key; a failed tool run, never read as zero diagnostics (a luau-lsp run that exits nonzero or logs `[ERROR]`, a
+//! selene run that exits nonzero with no diagnostic, is killed by a signal, writes to stderr or writes a line that
+//! isn't JSON).
 //!
 //! ```text
 //! tools/rs/bin/code_quality [--full]
+//! tools/rs/bin/code_quality --check-new [--full]
 //! tools/rs/bin/code_quality --rebaseline
 //! tools/rs/bin/code_quality --self-test
 //! tools/rs/bin/code_quality --dump-analyze <out.json> [--per-file]
@@ -67,6 +70,14 @@
 //! with it prints a GATE TAMPERING WARNING. `--dump-analyze` writes each file's analyze record and too-complex flag and
 //! exits, writing nothing else, so `--per-file` and the batches can be compared on one commit. `--self-test` checks
 //! the counters, the strict check, the ratchet and the batches on fixtures.
+//!
+//! `--check-new` (matched only in full, never with `--rebaseline` or `--dump-analyze`) is the plain run with each new
+//! file checked as `--rebaseline` checks it, so a file's debt shows before it lands. A new file that isn't strict
+//! fails with `FAIL strict <path>: new file does not start with --!strict`; a strict one with any non-zero count fails
+//! with `FAIL new-debt <path>: a new file starts at 0, it has <key> <count>, ...`; one that passes both prints
+//! `NEW <path>: strict, every count 0 (record it with --rebaseline)` in place of the plain run's `FAIL new` line.
+//! Every file in the baseline, the STALE lines, the totals and the exit codes are the plain run's. It writes no
+//! baseline and nothing but the cache entries every run writes.
 //!
 //! # What is cached
 //!
@@ -270,6 +281,11 @@ pub fn main_with(prog: &str, argv: &[String], mut settings: Settings, runner: &d
         out.err_line(args::error(prog, message).trim_end_matches('\n'));
         return args::USAGE_EXIT;
     }
+    if parsed.check_new && (parsed.rebaseline || parsed.dump_analyze.is_some()) {
+        let message = "--check-new is check-only: not with --rebaseline or --dump-analyze";
+        out.err_line(args::error(prog, message).trim_end_matches('\n'));
+        return args::USAGE_EXIT;
+    }
     if parsed.self_test {
         return selftest::self_test(runner, &settings.repo, out);
     }
@@ -281,7 +297,11 @@ pub fn main_with(prog: &str, argv: &[String], mut settings: Settings, runner: &d
             if parsed.allow_raise {
                 out.tamper_warning("--allow-raise was passed: this run records raised counts and non-strict new files");
             }
-            gate.run(parsed.rebaseline, parsed.allow_raise, parsed.per_file)
+            if parsed.check_new {
+                gate.check_new(parsed.per_file)
+            } else {
+                gate.run(parsed.rebaseline, parsed.allow_raise, parsed.per_file)
+            }
         }
     };
     match result {
