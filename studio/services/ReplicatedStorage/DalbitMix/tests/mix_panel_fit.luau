@@ -11,8 +11,8 @@ local MixPanelFit = require("../MixPanelFit")
 
 local D = Kit.Display
 local TABS_W = MixPanelConfig.Tabs.Width
--- the Phone board's notch phone: its safe insets, px, as the device reports them (a device's own, no Kit value)
-local NOTCH: MixPanelFit.Safe = { left = 47, right = 47, bottom = 21 }
+-- the Phone board's notch phone: its safe insets, px (Kit.Display's NotchSide and NotchBottom)
+local NOTCH: MixPanelFit.Safe = { left = D.NotchSide, right = D.NotchSide, bottom = D.NotchBottom }
 
 local passed, failed = 0, 0
 local function expect(cond: boolean, what: string)
@@ -39,6 +39,17 @@ end
 test("clear: one edge disc at scale 1 by default, else the rail given, each with ButtonGap to the panel", function()
 	expect(MixPanelFit.clear(D, nil) == D.ScreenMargin + D.ButtonSize + D.ButtonGap, "the default disc column")
 	expect(MixPanelFit.clear(D, 200) == 200 + D.ButtonGap, "a given rail")
+	-- brief 61 item 183.1: every Kit size scales with the HUD, the gap to the rail and the default disc column too
+	local hud = D.MaxScale
+	local tolerance = 1e-9 -- float rounding of the scaled sums
+	expect(
+		math.abs(MixPanelFit.clear(D, 200, hud) - (200 + D.ButtonGap * hud)) < tolerance,
+		"a given rail at the HUD scale"
+	)
+	expect(
+		math.abs(MixPanelFit.clear(D, nil, hud) - (D.ScreenMargin + D.ButtonSize + D.ButtonGap) * hud) < tolerance,
+		"the default disc column at the HUD scale"
+	)
 	expect(
 		MixPanelFit.fullMinWidth(D, nil)
 			== MixPanelConfig.Full.Width + MixPanelConfig.Full.Left + D.ScreenMargin + D.ButtonSize + D.ButtonGap,
@@ -66,7 +77,7 @@ test("room: beside the rail off a phone; inside the safe insets (ScreenMargin at
 	left, room = MixPanelFit.tabsRoom(1024, D, nil, NOTCH)
 	expect(left == D.ScreenMargin, "off a phone the safe insets leave the room beside the rail")
 	left, room = MixPanelFit.tabsRoom(844, D, nil, NOTCH)
-	expect(left == NOTCH.left and room == TABS_W, "the notch phone: the Tablet board's 750 inside 47 px insets")
+	expect(left == NOTCH.left and room == TABS_W, "the notch phone: the Tablet board's 750 inside its side insets")
 	left, room = MixPanelFit.tabsRoom(667, D, nil, nil)
 	expect(left == D.ScreenMargin and room == 667 - 2 * D.ScreenMargin, "a phone with no notch: ScreenMargin each side")
 	left, room = MixPanelFit.tabsRoom(667, D, nil, { left = 1, right = 1, bottom = 1 })

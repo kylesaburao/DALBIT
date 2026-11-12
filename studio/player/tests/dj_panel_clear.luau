@@ -92,10 +92,10 @@ local TABS = { Tab.DeckA, Tab.Mixer, Tab.DeckB }
 local NAME = string.rep("W", 20) -- a 20-character player name, wide capitals (ui-loop metric 2)
 local NOW = 1000
 local LATER = NOW + 30
--- the Phone board's notch phone (docs/detail-notes/61/dj-ui/Phone.dc.html): its screen and its safe insets, px, as the
--- device reports them (no Kit value: a device's own)
+-- the Phone board's notch phone (docs/detail-notes/61/dj-ui/Phone.dc.html): its screen, and its safe insets, px
+-- (Kit.Display's NotchSide and NotchBottom)
 local NOTCH_W, NOTCH_H = 844, 390
-local NOTCH: MixPanelFit.Safe = { left = 47, right = 47, bottom = 21 }
+local NOTCH: MixPanelFit.Safe = { left = D.NotchSide, right = D.NotchSide, bottom = D.NotchBottom }
 local HOTBAR = Kit.Food.Tools.Hotbar
 local HOTBAR_SLOTS = 10 -- every slot taken: the widest bar (the server's tool limit)
 
@@ -329,6 +329,7 @@ local function eachCase(fn: (case: Case) -> ())
 					moreOpen = false,
 					rail = rail,
 					safe = safe,
+					hud = s,
 				})
 				fn({
 					label = string.format("%dx%d %s %s", w, h, kind, tab),
@@ -342,7 +343,7 @@ local function eachCase(fn: (case: Case) -> ())
 					jumpTop = jumpTop,
 					rail = rail,
 					panel = result,
-					keep = if MixPanelFit.phone(w, D, rail) then D.EdgeDecks else nil,
+					keep = if MixPanelFit.phone(w, D, rail, s) then D.EdgeDecks else nil,
 				})
 				if result.mode ~= Mode.Tabs then
 					break

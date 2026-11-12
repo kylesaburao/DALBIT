@@ -5,15 +5,18 @@
 -- covers the rail. Every length is screen px.
 --   rail      the px from the screen's right edge to the rail's left edge (the client's: the safe inset on the right and
 --             EdgeSlot.extent of the discs present), nil for one edge disc at scale 1 ScreenMargin in
---   safe      the device's safe insets (left, right, bottom; the board's notch phone draws 47, 47 and 21), nil for none
---   MixPanelFit.clear(display, rail) -> number          the px the panel keeps clear at the right: the rail and ButtonGap
---   MixPanelFit.fullMinWidth(display, rail) -> number   the narrowest screen the full panel fits at scale 1: the panel,
+--   safe      the device's safe insets (left, right, bottom; the board's notch phone draws Kit.Display's NotchSide and
+--             NotchBottom), nil for none
+--   hud       the HUD scale (SettingsRules.scale) every Kit size here scales by (brief 61 item 183.1), nil for 1
+--   MixPanelFit.clear(display, rail, hud) -> number     the px the panel keeps clear at the right: the rail and ButtonGap
+--                                                       at the HUD scale
+--   MixPanelFit.fullMinWidth(display, rail, hud) -> number   the narrowest screen the full panel fits at scale 1: the panel,
 --                                                       MixPanelConfig.Full.Left at the left and the clear right
---   MixPanelFit.phone(width, display, rail) -> boolean  a phone: the Tablet board's panel (MixPanelConfig.Tabs.Width) no
+--   MixPanelFit.phone(width, display, rail, hud) -> boolean  a phone: the Tablet board's panel (MixPanelConfig.Tabs.Width) no
 --                                                       longer fits between ScreenMargin and the rail. While the panel is
 --                                                       open on a phone the rail shows only the DECKS disc (the panel's
 --                                                       own, in its header) and the panel takes the screen's width
---   MixPanelFit.tabsRoom(width, display, rail, safe) -> (left, room)   the tabs panel's room: on a phone the width inside
+--   MixPanelFit.tabsRoom(width, display, rail, safe, hud) -> (left, room)   the tabs panel's room: on a phone the width inside
 --                                                       the safe insets (at least ScreenMargin each side), else from
 --                                                       ScreenMargin to the clear right
 --   MixPanelFit.bottom(display, safe) -> number         the panel's gap to the screen's bottom: ScreenMargin, or the safe
@@ -33,23 +36,30 @@ export type Safe = { left: number, right: number, bottom: number }
 
 local MixPanelFit = {}
 
-function MixPanelFit.clear(display: Spacing, rail: number?): number
-	local width = if rail ~= nil then rail else display.ScreenMargin + display.ButtonSize
-	return width + display.ButtonGap
+function MixPanelFit.clear(display: Spacing, rail: number?, hud: number?): number
+	local s = if hud ~= nil then hud else 1
+	local width = if rail ~= nil then rail else (display.ScreenMargin + display.ButtonSize) * s
+	return width + display.ButtonGap * s
 end
 
-function MixPanelFit.fullMinWidth(display: Spacing, rail: number?): number
-	return MixPanelConfig.Full.Width + MixPanelConfig.Full.Left + MixPanelFit.clear(display, rail)
+function MixPanelFit.fullMinWidth(display: Spacing, rail: number?, hud: number?): number
+	return MixPanelConfig.Full.Width + MixPanelConfig.Full.Left + MixPanelFit.clear(display, rail, hud)
 end
 
-function MixPanelFit.phone(width: number, display: Spacing, rail: number?): boolean
-	return width - display.ScreenMargin - MixPanelFit.clear(display, rail) < MixPanelConfig.Tabs.Width
+function MixPanelFit.phone(width: number, display: Spacing, rail: number?, hud: number?): boolean
+	return width - display.ScreenMargin - MixPanelFit.clear(display, rail, hud) < MixPanelConfig.Tabs.Width
 end
 
-function MixPanelFit.tabsRoom(width: number, display: Spacing, rail: number?, safe: Safe?): (number, number)
+function MixPanelFit.tabsRoom(
+	width: number,
+	display: Spacing,
+	rail: number?,
+	safe: Safe?,
+	hud: number?
+): (number, number)
 	local margin = display.ScreenMargin
-	if not MixPanelFit.phone(width, display, rail) then
-		return margin, width - margin - MixPanelFit.clear(display, rail)
+	if not MixPanelFit.phone(width, display, rail, hud) then
+		return margin, width - margin - MixPanelFit.clear(display, rail, hud)
 	end
 	local left = if safe ~= nil then math.max(margin, safe.left) else margin
 	local right = if safe ~= nil then math.max(margin, safe.right) else margin

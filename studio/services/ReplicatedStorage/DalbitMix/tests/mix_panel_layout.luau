@@ -21,8 +21,8 @@ local DISPLAY = Kit.Display
 local EPS = 1e-6
 local MIDDLE_DOT = "\u{00B7}"
 local HOUSE_MIN_TEXT = 12 -- the brief's smallest text on screen, px
--- the Phone board's notch insets: a device's own, no Kit value
-local NOTCH: MixPanelFit.Safe = { left = 47, right = 47, bottom = 21 }
+-- the Phone board's notch insets (Kit.Display's NotchSide and NotchBottom)
+local NOTCH: MixPanelFit.Safe = { left = DISPLAY.NotchSide, right = DISPLAY.NotchSide, bottom = DISPLAY.NotchBottom }
 
 type Result = MixPanelLayout.Result
 type Entry = MixPanelLayout.Entry

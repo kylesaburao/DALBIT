@@ -29,9 +29,11 @@ local MIN_TEXT, MIN_TARGET = 12, 44
 -- the boards' panel sizes (note n1 "Size"): the full height, the narrowest and widest wide panel, the disc column
 local BOARD_FULL, BOARD_MIN, BOARD_MAX, BOARD_DISCS = 630, 1100, 1168, 112
 
--- no safe insets but the topbar (a desktop), and the phone boards' (the topbar's 44, 47 at each side, 21 at the foot)
+-- no safe insets but the topbar (a desktop), and the phone boards' (Kit.Display's TopbarPhone, NotchSide at each side,
+-- NotchBottom at the foot)
 local DESKTOP: MoonLayout.Insets = { top = V.TopbarReference, left = 0, right = 0, bottom = 0 }
-local PHONE: MoonLayout.Insets = { top = 44, left = 47, right = 47, bottom = 21 }
+local PHONE: MoonLayout.Insets =
+	{ top = D.TopbarPhone, left = D.NotchSide, right = D.NotchSide, bottom = D.NotchBottom }
 
 local passed, failed = 0, {}
 
@@ -164,7 +166,7 @@ test("1024 x 768: compact, p 0.82 (the Tablet board: 912 x 694)", function()
 end)
 
 test("844 x 390: compact (the phone boards: 698 x 325)", function()
-	local disc = { left = 844 - 47 - 44, gap = 8 } -- the board's discs
+	local disc = { left = 844 - PHONE.right - 44, gap = 8 } -- the board's discs
 	compact({ W = 844, h = 390, insets = PHONE, disc = disc, p = 0.70, x = 47, y = 44, width = 698, height = 325 })
 end)
 
@@ -235,8 +237,8 @@ test("the wide panel's origin: ScreenMargin in and under the top inset, or flush
 	local x, y = MoonLayout.wideOrigin(DESKTOP, 1, D)
 	eq(x, 16, "desktop left")
 	eq(y, 74, "desktop top (the Shop board's 74)")
-	x, y = MoonLayout.wideOrigin({ top = 58, left = 47, right = 0, bottom = 0 }, 1.2, D)
-	eq(x, 47, "a wider left inset")
+	x, y = MoonLayout.wideOrigin({ top = 58, left = PHONE.left, right = 0, bottom = 0 }, 1.2, D)
+	eq(x, PHONE.left, "a wider left inset")
 	near(y, 58 + 19.2, PX_TOL, "ScreenMargin at s 1.2")
 end)
 

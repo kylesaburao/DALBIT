@@ -20,7 +20,6 @@ type Screen = HudRegions.Screen
 local D = Kit.Display
 local HOTBAR = Kit.Food.Tools.Hotbar
 local MOON = Kit.MoonPanel
-local TOUCH_CLEAR: number = Kit.Food.Tipsy.Indicator.TouchClear
 local R = HudRegions.Region
 local SPACING: HudRegions.Spacing =
 	{ ScreenMargin = D.ScreenMargin, ButtonGap = D.ButtonGap, RowGap = D.RowGap, TargetSpacing = D.TargetSpacing }
@@ -101,7 +100,7 @@ local function screenOf(m: ScreenMatrix.Screen): Screen
 		h = m.h,
 		scale = scaleOf(m.h),
 		touch = m.touch,
-		safe = ScreenMatrix.insets(m, MOON.TopbarReference),
+		safe = ScreenMatrix.insets(m, D, MOON.TopbarReference),
 	}
 end
 
@@ -116,10 +115,13 @@ local function jumpBox(screen: Screen): Rect
 	return { x = j.x, y = j.y, w = j.size, h = j.size }
 end
 
--- the thumbstick's resting area before it can be measured: TouchClear square at the safe bottom left
+-- Roblox's thumbstick area (Kit.Display's ThumbstickWidthShare and ThumbstickHeightShare of the screen inside its safe
+-- insets, the boards' "left 40%, lower two thirds")
 local function thumbBox(screen: Screen): Rect
 	local safe = screen.safe
-	return { x = safe.left, y = screen.h - safe.bottom - TOUCH_CLEAR, w = TOUCH_CLEAR, h = TOUCH_CLEAR }
+	local w = (screen.w - safe.left - safe.right) * D.ThumbstickWidthShare
+	local h = (screen.h - safe.top - safe.bottom) * D.ThumbstickHeightShare
+	return { x = safe.left, y = screen.h - safe.bottom - h, w = w, h = h }
 end
 
 -- the rail's box: EdgeSlot's grid of the discs present with `panel` open (DJ LINE goes with the DJ panel), on this
@@ -353,7 +355,11 @@ test("the shift pill: bottom left on a desktop, over the thumbstick on touch (it
 	local shift = desk[N.Shift]
 	expect(shift ~= nil, "shows on the desktop")
 	expect(math.abs(shift.x - area.x) < 1e-6 and math.abs(bottomOf(shift) - (area.y + area.h)) < 1e-6, "in the corner")
+	-- the ShiftPill board's phone states: no passing message in the top stack (with one, the phone's height above the
+	-- thumbstick area holds the stack or the pill, and the higher stack keeps it)
 	local claims = claimsOf(PHONE, PANEL.None, false)
+	claims[N.Goals].visible = false
+	claims[N.WorkLine].visible = false
 	local out = HudRegions.solve(PHONE, claims, SPACING)
 	local pill, thumb, goal = out[N.Shift], out[N.Thumbstick], out[N.ShiftGoal]
 	expect(pill ~= nil and thumb ~= nil and goal ~= nil, "all show on the phone")

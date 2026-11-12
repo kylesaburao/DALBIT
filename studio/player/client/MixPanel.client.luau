@@ -429,9 +429,9 @@ local function railInputs(): (number, { [string]: boolean }, number?)
 	return s, EdgeSlot.shown(player, D.EdgePresence), if jump ~= nil then jump.y else nil
 end
 
--- MixPanelFit's inputs, screen px: the device's safe insets (discGui keeps to them, the panel's GUI spans the screen) and
+-- MixPanelFit's inputs, screen px, and the HUD scale: the device's safe insets (discGui keeps to them, the panel's GUI spans the screen) and
 -- the rail's width from the screen's right edge (EdgeSlot.extent of the discs present, the DECKS disc among them)
-local function railFit(): (number, MixPanelFit.Safe)
+local function railFit(): (number, MixPanelFit.Safe, number)
 	local s, present, jumpTop = railInputs()
 	local _, count = EdgeSlot.index(D.EdgeButtons, D.EdgeDecks, present)
 	local wp, ws, ap, as = gui.AbsolutePosition, gui.AbsoluteSize, discGui.AbsolutePosition, discGui.AbsoluteSize
@@ -440,7 +440,7 @@ local function railFit(): (number, MixPanelFit.Safe)
 		right = math.max(0, wp.X + ws.X - ap.X - as.X),
 		bottom = math.max(0, wp.Y + ws.Y - ap.Y - as.Y),
 	}
-	return safe.right + EdgeSlot.extent(count, HudViewport.area(discGui).Y, s, SPACING, jumpTop), safe
+	return safe.right + EdgeSlot.extent(count, HudViewport.area(discGui).Y, s, SPACING, jumpTop), safe, s
 end
 
 -- the disc's place among the right-edge discs present, at the HUD scale; it only places, never re-lays the panel out
@@ -642,7 +642,7 @@ relayout = function()
 	local kind = inputKind()
 	lastKind = kind
 	local display = MixPanelView.display()
-	local rail, safe = railFit()
+	local rail, safe, hud = railFit()
 	local result = MixPanelLayout.compute({
 		viewport = { w = math.max(size.X, 1), h = math.max(size.Y, 1) },
 		kind = kind,
@@ -655,11 +655,12 @@ relayout = function()
 		rail = rail,
 		safe = safe,
 		topbar = HudViewport.topbar(),
+		hud = hud,
 		padHints = true, -- MixKeyRow draws the gamepad's row too
 	})
 	-- on a phone the open panel covers the rail, which keeps only the DECKS disc (the panel's own, in its header)
 	-- it clears only its own cover: another panel's (the DJ LINE panel's on a phone) stays
-	local cover = if open and MixPanelFit.phone(size.X, display, rail) then D.EdgeDecks else nil
+	local cover = if open and MixPanelFit.phone(size.X, display, rail, hud) then D.EdgeDecks else nil
 	local current = player:GetAttribute(D.EdgeCoverAttribute)
 	if cover ~= nil and current ~= cover then
 		player:SetAttribute(D.EdgeCoverAttribute, cover)

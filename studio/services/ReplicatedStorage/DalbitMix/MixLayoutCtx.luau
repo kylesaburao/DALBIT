@@ -51,6 +51,7 @@ export type Input = {
 	rail: number?, -- MixPanelFit's rail: px from the screen's right edge to the rail's left edge
 	safe: MixPanelFit.Safe?, -- the device's safe insets
 	topbar: number?, -- the device's topbar band, px from the screen's top (HudViewport.topbar)
+	hud: number?, -- the HUD scale (SettingsRules.scale): MixPanelFit's Kit sizes scale by it, nil for 1
 	padHints: boolean?, -- a gamepad's key hint row is kept clear over the full panel, as a keyboard's is (BC-DJ-19)
 }
 export type Entry = {
