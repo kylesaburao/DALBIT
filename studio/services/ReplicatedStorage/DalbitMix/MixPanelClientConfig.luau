@@ -5,7 +5,7 @@
 --   Input   DoubleClickSeconds, StickDeadzone, JogMinDegrees, CueEpsilonSeconds
 --   Format  string.format patterns for the readouts (Tempo, Bpm)
 --   Look    KnobSweepDegrees, FlashSeconds, HandleUnits, HandleRadiusUnits, MarkUnits, LaneRadiusUnits (multiples of
---           Kit.Display.Unit); a fader's rail is Kit.Display.RailHeight thick
+--           Kit.Display.Unit), PadRadius (px at scale 1); a fader's rail is Kit.Display.RailHeight thick
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixPanelClientConfig. Tested by tests/mix_panel_input.luau.
 return table.freeze({
 	Input = table.freeze({
@@ -25,5 +25,7 @@ return table.freeze({
 		HandleRadiusUnits = 1, -- a fader handle's corners: a cap, not a pill (the Main board's 4 px)
 		MarkUnits = 1, -- a knob mark's width
 		LaneRadiusUnits = 2, -- a waveform lane's and the phase meter's corners (the Main board's 8 px)
+		PadRadius = 10, -- px of a hot cue pad's and LOOP 4's and LOOP 8's corners, so the deck reads as a player (the Main
+		-- and Tablet boards; the other keys are fully round)
 	}),
 })

@@ -17,6 +17,8 @@
 --     view.value(name)            the value shown on a knob or fader (0..1); before the state gives one, its default
 --                                 (MixPanelPieces.defaultValue)
 --     view.setValue(name, v)      a knob or fader's shown value (the DJ's drag)
+--     view.holdPad(name, on, touch)  a hot cue pad pressed or let go (MixPanelInput): a held recall is tinted, and a touch
+--                                 long press that would clear runs the pad's clear line (MixPanelPads)
 --     view.setFocus(name?, side?) the gamepad focus outline (MixPanelFocus); on a jog, side (MixJogRules.Side) is the
 --                                 focused half's ring. Buttons are inked by MixPanelInk through HudChips.dress (a tab by
 --                                 its own look: no ring, the selected one tinted)
@@ -33,6 +35,7 @@ local HudText = require("./HudText")
 local HudChips = require("./HudChips")
 local HudNames = require("./HudNames")
 local MixPanelFocus = require("./MixPanelFocus")
+local MixPanelPads = require("./MixPanelPads")
 local MixPanelJog = require("./MixPanelJog")
 local DeckMath = require("../DalbitMix/DeckMath")
 local MixConfig = require("../DalbitMix/MixConfig")
@@ -50,7 +53,7 @@ local Scope = require("../DalbitShared/Scope")
 local ShowTypes = require("../DalbitClub/Show/ShowTypes")
 
 local Element, DeckPart, ChannelPart = MixPanelNames.Element, MixPanelNames.DeckPart, MixPanelNames.ChannelPart
-local Kind = MixPanelNames.Kind
+local Kind, Role, Mode = MixPanelNames.Kind, MixPanelNames.Role, MixPanelNames.Mode
 local Tone, Align = MixPanelNames.Tone, MixPanelNames.Align
 local ALIGN: { [string]: Enum.TextXAlignment } = table.freeze({
 	[Align.Left] = Enum.TextXAlignment.Left,
@@ -87,6 +90,7 @@ export type View = {
 	value: (string) -> number,
 	setValue: (string, number) -> (),
 	setFocus: (string?, MixJogRules.Side?) -> (),
+	holdPad: (string, boolean, boolean) -> (),
 	slots: (number?) -> Slots,
 	destroy: () -> (),
 }
@@ -159,7 +163,9 @@ type Piece = {
 	corner: UICorner?, -- a plate's or handle's corners, sized again on each layout as the scale changes
 	jog: MixPanelJog.Jog?,
 	focus: MixPanelFocus.Outline?, -- the focus outline, made the first time the piece takes the focus
+	pad: MixPanelPads.Pad?, -- a hot cue pad's words and clear line
 }
+type PadInfo = { index: number, cue: number?, playing: boolean }
 
 local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate): View
 	local root = Instance.new("Frame")
@@ -184,7 +190,11 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 	local warned: { [string]: boolean } = {}
 	local ringRole = HudText.RingRole
 	local unavailable: { [string]: boolean } = {} -- a jog on a deck another player holds (a B2B partner's)
-	local held: { [string]: boolean } = {} -- a pad pressed now (MixPanelInput's setHeld)
+	local held: { [string]: boolean } = {} -- a pad pressed now (view.holdPad)
+	local longPress: { [string]: boolean } = {} -- the press is a touch, whose long press clears
+	local padInfo: { [string]: PadInfo } = {} -- each pad's cue and its deck's play, at the last render
+	local padRole: { [string]: string } = {} -- each pad's text role, from its look
+	local mode = Mode.Full
 	local me = Players.LocalPlayer.UserId
 	local jogLook = MixPanelJog.look()
 	local flashUntil: { [string]: number } = {}
@@ -234,7 +244,25 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		end
 		if textRole ~= nil then
 			HudText.role(button, textRole)
+			if piece.pad ~= nil then
+				padRole[name] = textRole
+			end
 		end
+	end
+
+	-- a pad's words and clear line (MixPanelInk.pad) from its last rendered cue and the press on it
+	local function renderPad(name: string)
+		local piece, info = pieces[name], padInfo[name]
+		if piece == nil or piece.pad == nil or info == nil then
+			return
+		end
+		local words = MixPanelInk.pad(info.index, info.cue, {
+			full = mode == Mode.Full,
+			playing = info.playing,
+			held = held[name] == true,
+			longPress = longPress[name] == true,
+		})
+		MixPanelPads.render(piece.pad, words, padRole[name] or HudText.Role.Secondary)
 	end
 
 	-- the focus outline round the focused piece (a knob's dial), in its role's Focus colour; a jog shows its half's ring
@@ -361,6 +389,9 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		glass(button)
 		HudLook.corner(button)
 		local piece: Piece = { frame = button, ring = HudText.ring(button, ringRole.Rest) }
+		if entry.role == Role.Pad then
+			piece.pad = MixPanelPads.new(button)
+		end
 		if name == Element.DecksDisc then
 			local icon = HudIcons.new(button, HudIcons.Name.note)
 			icon.AnchorPoint = Vector2.new(HALF, HALF)
@@ -496,6 +527,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 
 	local function layout(result: MixPanelLayout.Result)
 		scale = result.scale
+		mode = result.mode
 		root.Visible = result.open
 		for name, piece in pieces do
 			if result.elements[name] == nil then
@@ -531,6 +563,9 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			end
 			if entry.kind == Kind.Button then
 				HudText.scale(piece.frame, scale)
+			end
+			if piece.pad ~= nil then
+				MixPanelPads.layout(piece.pad, scale)
 			end
 			paintRing(name)
 			if focused == name then
@@ -666,7 +701,10 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		setLit(MixPanelNames.deck(id, DeckPart.Loop4), loopBeats == MixConfig.Loop.Short)
 		setLit(MixPanelNames.deck(id, DeckPart.Loop8), loopBeats == MixConfig.Loop.Long)
 		for index, part in MixPanelNames.PadParts do
-			setLit(MixPanelNames.deck(id, part), deck.hotCues[index] ~= nil)
+			local name = MixPanelNames.deck(id, part)
+			setLit(name, deck.hotCues[index] ~= nil)
+			padInfo[name] = { index = index, cue = deck.hotCues[index], playing = deck.playing }
+			renderPad(name)
 		end
 		setLit(MixPanelNames.channel(id, ChannelPart.Headphone), extras.phonesOn[id] == true)
 	end
@@ -703,6 +741,13 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		end
 		setVisible(Element.Cap, cap ~= nil)
 		setVisible(Element.CapLabel, cap ~= nil)
+	end
+
+	local function holdPad(name: string, on: boolean, touch: boolean)
+		held[name] = if on then true else nil
+		longPress[name] = if on and touch then true else nil
+		paintRing(name)
+		renderPad(name)
 	end
 
 	local function setValue(name: string, v: number)
@@ -777,6 +822,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		end,
 		setValue = setValue,
 		setFocus = setFocus,
+		holdPad = holdPad,
 		slots = slots,
 		destroy = function()
 			root:Destroy()

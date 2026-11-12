@@ -69,6 +69,28 @@ test("focus: the outline sits ButtonFocusGap outside the control, its corner gro
 	expect(round == nil, "a round control's outline is not round")
 end)
 
+-- BC-DJ-10: a pad's number and, set in the full panel, its time; the clear line on a touch long press that would clear
+test(
+	"pads: the number always, the time when set in the full panel; the clear line only where a long press clears",
+	function()
+		local set = MixPanelInk.pad(2, 64.7, { full = true, playing = false, held = false, longPress = false })
+		expect(set.number == "2" and set.time == "1:04", `a set pad reads {set.number} {tostring(set.time)}`)
+		expect(
+			MixPanelInk.pad(2, 64.7, { full = false, playing = false, held = false, longPress = false }).time == nil,
+			"tabs"
+		)
+		expect(
+			MixPanelInk.pad(4, nil, { full = true, playing = false, held = false, longPress = false }).time == nil,
+			"empty"
+		)
+		local hold = { full = true, playing = false, held = true, longPress = true }
+		expect(MixPanelInk.pad(1, 16, hold).progress, "a touch long press on a paused set pad shows no clear line")
+		expect(not MixPanelInk.pad(1, nil, hold).progress, "an empty pad never clears")
+		hold.playing = true
+		expect(not MixPanelInk.pad(1, 16, hold).progress, "a playing deck's pad recalls, it never clears")
+	end
+)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("mix_panel_ink: " .. table.concat(failed, "; "))
