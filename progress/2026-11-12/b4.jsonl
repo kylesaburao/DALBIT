@@ -59,3 +59,5 @@
 {"id":"b4:163","writer":"b4","seq":163,"t":"2026-11-12T01:56:16.488Z","task":"b4:land-rebaseline","kind":"done","result":"pass","sha":"f6d6b5f68"}
 {"id":"b4:164","writer":"b4","seq":164,"t":"2026-11-12T02:01:09.660Z","task":"b4:display-read","kind":"start","owner":"b4","title":"which_suites: SeoulRows' Display read resolves to the keys it can index","expect_s":3600,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":15038}
 {"id":"b4:165","writer":"b4","seq":165,"t":"2026-11-12T02:14:58.491Z","task":"b4:display-read","kind":"step","stage":"testing","n":3,"total":4}
+{"id":"b4:166","writer":"b4","seq":166,"t":"2026-11-12T02:16:24.516Z","task":"land:b4-62-lock","kind":"done","result":"pass","sha":"d80418b7c"}
+{"id":"b4:167","writer":"b4","seq":167,"t":"2026-11-12T02:16:39.072Z","task":"b4:display-read","kind":"done","result":"pass"}
