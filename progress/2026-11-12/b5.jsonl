@@ -128,3 +128,4 @@
 {"id":"b5:157","writer":"b5","seq":157,"t":"2026-11-12T16:58:09.865Z","task":"brief64:b5-site-s4","kind":"done","result":"pass","sha":"2b9e5c8e2"}
 {"id":"b5:158","writer":"b5","seq":158,"t":"2026-11-12T16:58:34.648Z","task":"brief64:b5-site-s4","kind":"done","result":"pass","sha":"2b9e5c8e2"}
 {"id":"b5:159","writer":"b5","seq":159,"t":"2026-11-12T16:58:49.826Z","task":"brief64:b5-site-s5","kind":"done","result":"pass","sha":"b5f5a7917"}
+{"id":"b5:160","writer":"b5","seq":160,"t":"2026-11-12T17:04:16.838Z","task":"brief64:b5-site-int","kind":"start","owner":"b5","title":"site-int: merge S1-S6 into b5r-64-site, whole-crate check","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":88237}
