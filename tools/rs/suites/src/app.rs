@@ -1,5 +1,6 @@
 //! A whole run (run_suites.py `main`): the command line, the late-command check, discovery and selection, `--list`,
-//! the hold, the stop's trap, the full-suite lock, the parallel run and the DONE line.
+//! the first line and `--plan` ([`crate::summary`]), the hold, the stop's trap, the full-suite lock, the parallel run
+//! and the DONE line.
 
 use std::ffi::OsString;
 use std::fs::File;
@@ -29,6 +30,7 @@ use crate::runner::{ERROR_PREFIX, Run};
 use crate::select::{self, Suite};
 use crate::selftest::{self, FULL_TAKER_MODE, TAKER_MODE};
 use crate::stop;
+use crate::summary::plan_line;
 use crate::template::fill;
 use crate::timing::{STAGE_LOCK, Timing};
 
@@ -124,10 +126,18 @@ fn run(args: &Args) -> Result<i32, Error> {
         print_lines(&lines).map_err(|e| Error::io("stdout", e))?;
         return Ok(0);
     }
+    let (results, times) = prepare::stores(&root);
+    let measured = prepare::measured(selected.iter().copied(), times.as_ref());
+    let first = [plan_line(&measured)];
+    if args.plan {
+        print_lines(&first).map_err(|e| Error::io("stdout", e))?;
+        return Ok(0);
+    }
     if let Some(line) = refusal(args, &root, &patterns, &discovered, &selected)? {
         print_lines(&[line]).map_err(|e| Error::io("stdout", e))?;
         return Ok(HOLD_EXIT);
     }
+    print_lines(&first).map_err(|e| Error::io("stdout", e))?;
     let suites: Vec<Suite> = selected.into_iter().cloned().collect();
     let timing = Arc::new(timing_for(args, &root, suites.len()));
     let procs = Arc::new(Processes::new());
@@ -147,9 +157,8 @@ fn run(args: &Args) -> Result<i32, Error> {
         cache: !args.no_cache,
         known_red: args.known_red,
     };
-    let (results, times) = prepare::stores(&root);
     let keys = prepare::keys(&root, &suites, &patterns, modes, args.log.is_some());
-    let items = prepare::items(&suites, times.as_ref(), &patterns, &pool);
+    let items = prepare::items(&suites, &measured, &patterns, &pool);
     let head = if modes.cache { head_state(&root) } else { None };
     let hooks = CacheHooks::new(&suites, keys, results, times, &timing, modes, &root, head);
     let run = Run {

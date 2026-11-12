@@ -15,6 +15,8 @@
 //! - [`batch`], [`key`], [`scan`], [`record`], [`hooks`], [`prepare`] and [`timing`]: beyond the Python, the light
 //!   suites batched on one slot, the per-suite result cache in the main checkout's `cache/` (on unless
 //!   `--no-cache`), the known reds judged against main (`--known-red`), and the per-suite times beside `--log`;
+//! - [`summary`]: beyond the Python, the run's first line (the suites and their last measured seconds), and
+//!   `--plan`, which prints it alone;
 //! - [`checkin`]: with `--log`, the run's check-ins to the status dashboard (brief 63);
 //! - [`selftest`]: the lock self-test;
 //! - [`repo`]: git and the files on disk;
@@ -43,5 +45,6 @@ pub mod scan;
 pub mod select;
 pub mod selftest;
 pub mod stop;
+pub mod summary;
 mod template;
 pub mod timing;
