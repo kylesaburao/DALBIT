@@ -5,10 +5,14 @@
 //!   value, from the record with its start inside the start's lattice cell where the Python's unrounded start lay
 //!   ([`PYTHON_START`]). The page's rounded record lands [`ROUNDED_OFF`] parts one lattice step off, and nothing else.
 //!   The record built from the lift's lobby and passage is the committed one.
-//! - At GUST's provisional place (brief 64 item 34.5, the plan's figures: the start at x 1449.232, the lobby north of
-//!   the passage) the passage runs 95.5: still one model, the lobby's door in its left wall, a hose cabinet and an
+//! - At GUST's place against b6's hall (brief 64 item 34.5: the start at x 1452.232, the lobby north of the passage)
+//!   the passage runs 92.5: still one model, the lobby's door in its left wall, a hose cabinet and an
 //!   extinguisher on that wall, every Meta tuple one the page holds, and the parts at its unchanged end B (the
 //!   blade sign) the committed rows.
+//!
+//! - Every committed straight corridor the port builds (no mitred end, no stair's exit sign) comes within a lattice
+//!   step of its committed rows, among them hose cabinets, a room door in a left wall and several segments; and a
+//!   record put back writes the committed bytes.
 //!
 //! Run: `cargo test -p seoul-below --test passage`.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -22,6 +26,8 @@ use seoul_below::names::Lift;
 use seoul_below::node::PAGES_DIR;
 use seoul_below::pages::Pages;
 use seoul_below::passage::ids::seeds;
+use seoul_below::passage::names::Kind;
+use seoul_below::passage::page::maps;
 use seoul_below::passage::record::{Corridor, Wall};
 use seoul_below::passage::values::{BLADE_JAMB, role};
 use seoul_below::passage::{Built, Fitout, passage};
@@ -46,10 +52,13 @@ const PYTHON_START: (f64, f64) = (1_487.231_71, 53.765_17);
 /// The parts the page's rounded record lands one lattice step off the committed rows.
 const ROUNDED_OFF: usize = 41;
 
-/// The plan's provisional start of GUST's passage (`gust-lift-plan.md` section 1): 38 west of the committed one.
-const NEW_START_X: i64 = 1_449_232;
-/// The plan's lobby centre there: the landing x 1449.232 to 1461.232, the shaft y 58.931 to 73.931.
-const NEW_LOBBY: (i64, i64) = (1_455_232, 66_431);
+/// GUST's start against b6's hall (b5: the shaft at (-35, +25.333)): 35 west of the committed one.
+const NEW_START_X: i64 = 1_452_232;
+/// The lobby's centre there: the landing x 1452.232 to 1464.232, the shaft's y moved 25.333.
+const NEW_LOBBY: (i64, i64) = (1_458_232, 66_432);
+/// The straight committed corridors the sweep compares at least (the service lift and lobby stair passages, the
+/// north-east legs).
+const MIN_COMPARED: usize = 9;
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
@@ -295,7 +304,7 @@ fn at_gusts_new_start_the_passage_grows_and_keeps_its_end() {
     let door_w = rec.openings[0].width;
     let moved = Corridor::passage(&rec, (&lobby, &gust().lobby(), door_w), &pas, c.fit.dims.door_h).unwrap();
     let length = moved.b.0 - moved.a.0;
-    assert_eq!(Milli::from_f64(length).unwrap(), Milli(95_500), "the passage's length");
+    assert_eq!(Milli::from_f64(length).unwrap(), Milli(92_500), "the passage's length");
     let door = &moved.openings[0];
     assert_eq!(
         (door.side, door.s, door.to.as_str()),
@@ -333,4 +342,73 @@ fn at_gusts_new_start_the_passage_grows_and_keeps_its_end() {
         mine.len(),
         rows.iter().map(|(k, v)| (k.name(), v.len())).collect::<Vec<_>>()
     );
+}
+
+/// Committed corridors whose rows the port doesn't reproduce within a step, with the parts it makes beyond theirs:
+/// Gallery B's walls split two courses at a room door's head in pieces where the committed rows don't (cause not
+/// found; no service lift passage has the shape).
+const UNEXPLAINED: [(&str, usize); 1] = [("Gallery B", 2)];
+
+/// Whether two keyed parts agree in every field, each number within one lattice step.
+fn within_a_step(p: &(Part, Meta), q: &(Part, Meta)) -> bool {
+    let nums = |x: &Part| [x.centre, x.size, x.angles].concat();
+    let close = nums(&p.0).iter().zip(nums(&q.0)).all(|(a, b)| (a.0 - b.0).abs() <= 1);
+    let mut p2 = p.clone();
+    (p2.0.centre, p2.0.size, p2.0.angles) = (q.0.centre, q.0.size, q.0.angles);
+    p2 == *q && close
+}
+
+#[test]
+fn every_straight_committed_corridor_comes_within_a_step() {
+    let c = committed();
+    let (mut fire, mut room_left, mut segments) = (false, false, false);
+    let mut compared = 0;
+    for m in maps(&c.section, "Corridors") {
+        let rec = Corridor::from_map(m).unwrap();
+        let name = rec.name.clone();
+        let Ok(b) = passage(&c.fit, &rec, &seeds(&c.rows.meta, &name), element()) else {
+            continue;
+        };
+        let (ms, parts) = block(&c.rows, &name);
+        let theirs: Vec<(Part, Meta)> = parts.iter().map(|&i| keyed(&c.rows.parts[i], &c.rows, &ms)).collect();
+        let (mine, rows) = port_form(&b);
+        if let Some((_, extra)) = UNEXPLAINED.iter().find(|(n, _)| *n == name) {
+            assert_eq!(mine.len(), theirs.len() + extra, "{name}");
+            continue;
+        }
+        assert_eq!(mine.len(), theirs.len(), "{name}: the part count");
+        for (i, (p, q)) in mine.iter().zip(&theirs).enumerate() {
+            assert!(within_a_step(p, q), "{name} part {}: {p:?} vs {q:?}", i + 1);
+        }
+        let committed_rows = per_part(&c.rows, &parts, &ms);
+        let lens = |r: &PerPart| r.iter().map(|(k, v)| (*k, v.len())).collect::<Vec<_>>();
+        assert_eq!(lens(&rows), lens(&committed_rows), "{name}: the per-part rows");
+        compared += 1;
+        fire |= mine.iter().any(|(_, m)| m.component == role::FIRE_HOSE);
+        room_left |= rec
+            .side_openings(Wall::L)
+            .any(|o| c.fit.names.kind(&o.to) == Kind::Room);
+        segments |= b.rows.models.iter().filter(|m| m.parent == Ref::None).count() > 1;
+    }
+    assert!(compared >= MIN_COMPARED, "only {compared} corridors compared");
+    assert!(
+        fire && room_left && segments,
+        "fire {fire}, a room door on the left {room_left}, segments {segments}"
+    );
+}
+
+#[test]
+fn a_record_put_back_writes_the_committed_bytes() {
+    let mut pages = Pages::read(&repo().join(PAGES_DIR)).unwrap();
+    let name = gust().passage();
+    let section = pages.section_mut().unwrap();
+    let rec = Corridor::read(section, &name).unwrap();
+    rec.put(section).unwrap();
+    for (path, text) in pages.texts().unwrap() {
+        assert!(
+            std::fs::read_to_string(&path).unwrap() == text,
+            "{} differs",
+            path.display()
+        );
+    }
 }

@@ -51,7 +51,7 @@ pub(crate) fn point(m: &Map, k: &str, what: &str) -> Result<(f64, f64)> {
 }
 
 /// The record maps of a list field (none when it is missing or empty).
-pub(crate) fn maps<'m>(m: &'m Map, k: &str) -> impl Iterator<Item = &'m Map> {
+pub fn maps<'m>(m: &'m Map, k: &str) -> impl Iterator<Item = &'m Map> {
     let items: &[Value] = match m.get(k) {
         Some(Value::List(items)) => items,
         _ => &[],
