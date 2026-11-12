@@ -18,3 +18,6 @@
 {"id":"b5:47","writer":"b5","seq":47,"t":"2026-11-12T00:26:06.315Z","task":"b5:brief62-roof-p12","kind":"step","stage":"check","n":4,"total":5}
 {"id":"b5:48","writer":"b5","seq":48,"t":"2026-11-12T00:35:21.132Z","task":"b5:brief62-roof-p9","kind":"step","stage":"check","n":1,"total":1}
 {"id":"b5:49","writer":"b5","seq":49,"t":"2026-11-12T00:35:59.197Z","task":"b5:brief62-roof-p11","kind":"step","stage":"code","n":4,"total":6}
+{"id":"b5:50","writer":"b5","seq":50,"t":"2026-11-12T00:36:19.533Z","task":"b5:brief62-roof-p8","kind":"start","owner":"b5","title":"Roof primaries (P8): trusses, band, towers, slot, keep-offs, seats, shell","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b5r-p8","branch":"b5r-62-p8","host_pid":85923}
+{"id":"b5:51","writer":"b5","seq":51,"t":"2026-11-12T00:36:19.558Z","task":"b5:brief62-roof-p8","kind":"step","stage":"code","n":1,"total":3}
+{"id":"b5:52","writer":"b5","seq":52,"t":"2026-11-12T00:36:28.585Z","task":"b5:brief62-roof-p8","kind":"step","stage":"check","n":2,"total":3}
