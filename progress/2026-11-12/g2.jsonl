@@ -174,3 +174,4 @@
 {"id":"g2:220","writer":"g2","seq":220,"t":"2026-11-12T04:58:14.856Z","task":"g2:regions","kind":"done","result":"pass","sha":"29676d76b"}
 {"id":"g2:221","writer":"g2","seq":221,"t":"2026-11-12T04:59:04.504Z","task":"g2:place","kind":"done","result":"pass","sha":"fe81ab191"}
 {"id":"g2:222","writer":"g2","seq":222,"t":"2026-11-12T04:59:33.564Z","task":"brief61:g2-moonr3","kind":"done","result":"pass","sha":"2be21aacf"}
+{"id":"g2:223","writer":"g2","seq":223,"t":"2026-11-12T05:02:59.646Z","task":"g2:seat","kind":"done","result":"pass","sha":"9a169e123"}
