@@ -21,7 +21,7 @@ face's normal doesn't seat and a shoe past the face's end doesn't seat wholly; a
 (reach_proud on a square: a grazing spring's shoe deepened until its nearer back corner is SET past the face, one
 already in or one whose run misses left as it is; with GUST's edge_l spring GRAZE_DEG off tangent, GRAZE_OUT past where
 its shoe would reach, Grazed, its shoe seats only when the roof names its edge roles, the other shoes unchanged). Back
-on the kit: the envelope check's exempt rows the kit's fin and pilaster stone's only, nothing built for an archive
+on the kit: the envelope check's exempt rows NEEDLE's fin's only (a pilaster measured), nothing built for an archive
 tower; without the roof, add builds nothing and prints one NOTE line, and the section's Facade carries no windows. Run
 from the repo root:
     python3 studio/context/tests/seoul_towers_roof_seat_test.py
@@ -50,6 +50,7 @@ import seoul_towers_roof_seat as RS  # noqa: E402
 import seoul_towers_roof_seat_checks as RSC  # noqa: E402
 import seoul_towers_roof_brace as RB  # noqa: E402
 import seoul_roof_dims as RD  # noqa: E402
+import seoul_towerkit_fin as KFIN  # noqa: E402
 
 BAND = (100.0, 140.0)    # the roof's band round its springs at about z 120 (answer 123), as b1 reads it
 FAILS = []
@@ -433,16 +434,17 @@ def check_reach():
 
 
 def check_stone_through():
-    """The envelope check's exempt rows are those whose Meta component is the kit's fin or pilaster stone."""
+    """The envelope check's exempt rows are NEEDLE's fin's (the kit's fin component), not the kit's pilasters or
+    another component's: catches a pilaster let off the roof envelopes."""
     class Stub:
-        metas = [("a", "g", c, "p") for c in sorted(RSC.STONE_THROUGH)] + [("b", "g", "other", "p")]
+        metas = [("a", "g", KFIN.COMPONENT, "p"), ("b", "g", KFIN.COMPONENT_PILASTER, "p"), ("c", "g", "other", "p")]
         parts = [1, 2, 3, 0, 1]
 
         def col(self, i, name):
             return self.parts[i - 1]
 
     got = RSC._rows_of(Stub(), RSC.STONE_THROUGH)
-    report(got == {1, 2, 5}, f"the envelope check exempts the kit's fin and pilaster rows only ({sorted(got)})")
+    report(got == {1, 5}, f"the envelope check exempts the fin's rows only, not the pilasters' ({sorted(got)})")
 
 
 def check_grazed(ctx, stub):

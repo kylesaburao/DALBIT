@@ -3,8 +3,8 @@
 shoe in the rows; no shoe meets another Towers row or the facade rule's parts outside every window; each shoe seats on
 an exposed rig member's face (its back wholly on the face, answer 142) or in the facade (its spring on or outside
 face_band's stepped outline, a corner inside it, brief 46 item 15); every roof envelope clears every Towers row and the rule's
-facade (touching a face is allowed: that is where a member lands on its shoe) but the kit's fin and pilaster stone
-(STONE_THROUGH: it passes through the roof, which stops COPLANAR_SET off it, seoul_roof_checks' fin check), a kit
+facade (touching a face is allowed: that is where a member lands on its shoe) but NEEDLE's fin (STONE_THROUGH: the
+only kit stone on the roof, standing on its top skin, which seoul_roof_tower_rules' kit fin rule measures), a kit
 tower having no facade rule; where the roof's edge stands SLOT_W (a kit tower, with no slot glass, left out)
 off the (stepped) outline through the roof's band below it (seoul_towers_roof_seat.slot_gap) and no spine passes, the
 slot's lit glass follows it within SLOT_TOL (a sample within the fill's merge distance of a shoe's opening is at the
@@ -60,8 +60,8 @@ AXIS_EPS = 1e-9      # an axis this short (squared) gives no separating directio
 BOX_CORNERS, WEDGE_CORNERS = 8, 6
 META_SOURCE = 0      # a decoded Meta row's sourceId column
 META_COMPONENT = 2   # a decoded Meta row's component column
-STONE_THROUGH = frozenset((KFIN.COMPONENT, KFIN.COMPONENT_PILASTER))   # the kit's proud stone the roof passes and
-                     # stops against (its fins and pilasters): the roof's own fin check keeps the roof off it
+STONE_THROUGH = frozenset((KFIN.COMPONENT,))   # NEEDLE's fin, standing on the roof's top skin: the kit's only stone
+                                               # on the roof (its pilasters stop under it)
 
 
 # ---------------------------------------------------------------------------------------------------- solids
@@ -314,12 +314,12 @@ def check_envelopes(ctx, roof, view, tables, towers):
         rows = hits_rows(view, corners_of(env), skip=through)
         rule = []
         for t in towers:
-            if not ST.is_kit(t):   # a kit tower has no loft facade rule: its face is stone (the roof's fin check)
+            if not ST.is_kit(t):   # a kit tower has no loft facade rule: its face is stone
                 rule += [(t["key"], k, z) for k, z in rule_hits(t, tower_windows(tables, t["key"]), env)]
         out.append((not rows and not rule, f"roof envelope {env[RS.ENV_ID]} ({env[RS.ENV_ROLE]}): meets {len(rows)} "
                                            f"Towers rows {rows[:5]} and the facade rule at {len(rule)} facet "
-                                           f"heights {rule[:3]} (touching allowed; the kit's fin and pilaster "
-                                           f"stone, {len(through)} rows, the roof's fin check measures)"))
+                                           f"heights {rule[:3]} (touching allowed; NEEDLE's fin, {len(through)} "
+                                           f"rows, stands on the roof's skin)"))
     return out
 
 
