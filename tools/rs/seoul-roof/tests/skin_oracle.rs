@@ -7,8 +7,9 @@
 //! - Per course and per bay: each strip's parts by kind against the page's rows of its sourceId (printed: decisions 3
 //!   to 5 change the strips they reach; the strips the page and the lay both hold are asserted the same set).
 //! - Invariants (asserted): no stretch dropped; every seam split's joint strip finds parts under both ends; no plate
-//!   meets a `structure` or `lattice` keep-out past `COPLANAR_TOL` once lifted. The head joints' verdict
-//!   (`skin::accept`, a warning) is printed, and each lay's joints past the hairline rule by rule (`joints_rule_by_rule`).
+//!   meets a `structure` or `lattice` keep-out past `COPLANAR_TOL` once lifted. Printed: the high plates still meeting
+//!   the low courses' `skin-inner` after the one re-lay, the head joints' verdict (`skin::accept`, a warning), and each
+//!   lay's joints past the hairline and strips that differ from the page, rule by rule (`joints_rule_by_rule`).
 //! - The nodes built through their graph inputs agree with the pure lay (`the_nodes_build_through_their_inputs`).
 //! - The timing: the whole skin, release, one thread (printed).
 //!
@@ -46,7 +47,7 @@ use seoul_roof::skin::crest::CrestRules;
 use seoul_roof::skin::crown::crown;
 use seoul_roof::skin::domain::{SkinDomain, build_domain, course_count, domain_id, skin_domain};
 use seoul_roof::skin::emit::{self, finish_keys};
-use seoul_roof::skin::lay::{BaySpec, build_high, build_low, crest_seam_path, low_id};
+use seoul_roof::skin::lay::{BaySpec, SkinOut, build_high, build_low, crest_seam_path, low_id};
 use seoul_roof::skin::lift::{LiftRule, Lifter, lattice_floor};
 use seoul_roof::skin::part::{PartKind, SkinPart};
 use seoul_roof::spines::crown_id;
@@ -85,19 +86,34 @@ fn switched_on(kit: &Kit) -> Vec<TowerKey> {
         .collect()
 }
 
+/// The plates of `parts` that meet a keep-out of class `name` past `tol`.
+fn meets_class(parts: &[SkinPart], reg: &Registry, name: &str, tol: f64) -> Vec<String> {
+    meets_any(parts, reg, &[class(name).unwrap()], tol)
+}
+
 /// The plates of `parts` that meet a `structure` or `lattice` keep-out past `tol`.
-fn meets(parts: &[SkinPart], reg: &Registry, tol: f64) -> usize {
-    let classes = [class(STRUCTURE).unwrap(), class(LATTICE).unwrap()];
-    let mut n = 0;
+fn meets(parts: &[SkinPart], reg: &Registry, tol: f64) -> Vec<String> {
+    meets_any(parts, reg, &[class(STRUCTURE).unwrap(), class(LATTICE).unwrap()], tol)
+}
+
+/// The plates of `parts` that meet a keep-out of `classes` past `tol`.
+fn meets_any(parts: &[SkinPart], reg: &Registry, classes: &[keepout::KeepOutClass], tol: f64) -> Vec<String> {
+    let mut n = Vec::new();
     for p in parts
         .iter()
         .filter(|p| !matches!(p.kind, PartKind::Raised | PartKind::CrestSeam(_)))
     {
         let solid = p.solid().unwrap();
         let mine = Prepared::new(&solid).unwrap();
-        for h in reg.near(&solid.aabb().unwrap(), &classes).unwrap() {
+        for h in reg.near(&solid.aabb().unwrap(), classes).unwrap() {
             if clash_prepared(&mine, &h.prepare().unwrap(), tol).unwrap() {
-                n += 1;
+                n.push(format!(
+                    "{} {} at ({:.2}, {:.2})",
+                    p.tag.strip.source_id(),
+                    p.kind.component(),
+                    p.centre.x,
+                    p.centre.y
+                ));
                 break;
             }
         }
@@ -113,7 +129,7 @@ fn whole(
     page: &[KeepOut],
     crest: CrestRules,
     over: &[&str],
-) -> (Laid, usize) {
+) -> (Laid, usize, Vec<String>) {
     let cr = crown(s, r).unwrap();
     let ctx = SkinCtx {
         shell: s,
@@ -145,6 +161,7 @@ fn whole(
     let base = skin::roof_page::registry(&[page.to_vec()]);
     let mut all = Laid::default();
     let mut bays = 0;
+    let mut under = Vec::new();
     let add = |all: &mut Laid, l: Laid| {
         all.parts.extend(l.parts);
         all.joints.extend(l.joints);
@@ -178,25 +195,17 @@ fn whole(
                 rules: &high_rules,
                 pen_tol: r.coplanar_tol,
             };
-            add(
-                &mut all,
-                lay_courses(&ctx, d, &list, (!over.is_empty()).then_some(lifter)).unwrap(),
-            );
+            let laid = lay_courses(&ctx, d, &list, (!over.is_empty()).then_some(lifter)).unwrap();
+            under.extend(meets_class(&laid.parts, &upper, SKIN_INNER, r.coplanar_tol));
+            add(&mut all, laid);
         }
     }
-    let lifter = Lifter {
-        source: &base,
-        rules: &low_rules,
-        pen_tol: r.coplanar_tol,
-    };
+    let caps = SkinCtx { crest: None, ..ctx };
     for i in 0..s.seats.len() {
-        add(
-            &mut all,
-            lay_cap(&ctx, &doms[0], i, (!over.is_empty()).then_some(lifter)).unwrap(),
-        );
+        add(&mut all, lay_cap(&caps, &doms[i], i, None).unwrap());
     }
-    add(&mut all, lay_crown(&ctx).unwrap());
-    (all, bays)
+    add(&mut all, lay_crown(&caps).unwrap());
+    (all, bays, under)
 }
 
 #[test]
@@ -214,7 +223,7 @@ fn the_skin_against_the_page() {
         coplanar_set: r.coplanar_set,
         on: &on,
     };
-    let (laid, bays) = whole(&s, &r, &doms, &page_keep, crest, &[STRUCTURE, LATTICE, SKIN_INNER]);
+    let (laid, bays, under) = whole(&s, &r, &doms, &page_keep, crest, &[STRUCTURE, LATTICE, SKIN_INNER]);
     let took = start.elapsed();
     // Numbering.
     let mut py_before = 0u32;
@@ -274,7 +283,15 @@ fn the_skin_against_the_page() {
     }
     let reg = skin::roof_page::registry(&[page_keep]);
     let clashing = meets(&laid.parts, &reg, r.coplanar_tol);
-    println!("plates meeting structure or lattice past COPLANAR_TOL: {clashing}");
+    println!(
+        "plates meeting structure or lattice past COPLANAR_TOL: {}; high plates meeting the low courses' skin-inner \
+         past it after the one re-lay: {}",
+        clashing.len(),
+        under.len()
+    );
+    for u in &under {
+        println!("  {u}");
+    }
     let verdict = judge(&laid.joints, &ACCEPTED);
     for (j, _) in &verdict.accepted {
         println!(
@@ -302,7 +319,7 @@ fn the_skin_against_the_page() {
     assert_eq!(both.len(), theirs.len(), "every page strip is laid");
     assert!(laid.dropped.is_empty());
     assert_eq!(laid.missed, 0);
-    assert_eq!(clashing, 0);
+    assert!(clashing.is_empty());
 }
 
 /// The Python's domain as a skin domain (`_lobe_poly`, its caps' outline, no seam).
@@ -351,6 +368,12 @@ fn joints_rule_by_rule() {
         })
         .collect();
     let python = python_domains(&s, &r);
+    let mut theirs: Counts = BTreeMap::new();
+    for (sid, parts) in skin::page_skin() {
+        for (_, comp) in parts {
+            *theirs.entry(sid.clone()).or_default().entry(comp).or_default() += 1;
+        }
+    }
     let lays: [(&str, &[SkinDomain], &[&str]); 5] = [
         ("python domain, no seam", &python, &[]),
         ("decision-3 domain, no seam", &bare, &[]),
@@ -363,7 +386,7 @@ fn joints_rule_by_rule() {
         ("decision-3, seams, all lifts", &doms, &[STRUCTURE, LATTICE, SKIN_INNER]),
     ];
     for (name, ds, over) in lays {
-        let (laid, _) = whole(&s, &r, ds, &page_keep, crest, over);
+        let (laid, _, under) = whole(&s, &r, ds, &page_keep, crest, over);
         let mut open: Vec<_> = judge(&laid.joints, &[]).open;
         open.sort_by(|a, b| b.opening.total_cmp(&a.opening));
         let worst = open.first().map_or(String::new(), |j| {
@@ -376,11 +399,25 @@ fn joints_rule_by_rule() {
             )
         });
         println!(
-            "{name}: {} past the hairline, worst {worst}; most lift {:.4}; dropped {}",
+            "{name}: {} past the hairline, worst {worst}; most lift {:.4}; dropped {}; high plates in low skin-inner \
+             {}; parts {}",
             open.len(),
             laid.lifted,
-            laid.dropped.len()
+            laid.dropped.len(),
+            under.len(),
+            laid.parts.len()
         );
+        let mut ours: Counts = BTreeMap::new();
+        count(&mut ours, &laid.parts);
+        let off: Vec<String> = ours
+            .iter()
+            .filter(|(k, v)| theirs.get(*k) != Some(*v))
+            .map(|(k, v)| format!("{k} {v:?} (page {:?})", theirs.get(k)))
+            .collect();
+        println!("  strips that differ from the page: {}", off.len());
+        for o in &off {
+            println!("    {o}");
+        }
         for j in &open {
             println!(
                 "  {:.4} {} ({:.2}, {:.2}), {:.1} from a mouth spring",
@@ -394,6 +431,49 @@ fn joints_rule_by_rule() {
     }
 }
 
+/// One bay laid as its node lays it (the pure functions), over `reg` with the classes the low bays lift over and
+/// `extra` (a high bay's `skin-inner`).
+fn pure_bay(
+    s: &ShellData,
+    r: &SkinRules,
+    d: &SkinDomain,
+    over: (&Registry, &[&str]),
+    bay: u32,
+    level: Level,
+    crest: CrestRules,
+) -> Laid {
+    let cr = crown(s, r).unwrap();
+    let ctx = SkinCtx {
+        shell: s,
+        rules: *r,
+        crown: &cr,
+        crest: Some(crest),
+    };
+    let mut rules = vec![
+        LiftRule {
+            class: class(STRUCTURE).unwrap(),
+            floor: 0.0,
+        },
+        LiftRule {
+            class: class(LATTICE).unwrap(),
+            floor: lattice_floor(r.coplanar_set),
+        },
+    ];
+    for c in over.1 {
+        rules.push(LiftRule {
+            class: class(c).unwrap(),
+            floor: 0.0,
+        });
+    }
+    let lifter = Lifter {
+        source: over.0,
+        rules: &rules,
+        pen_tol: r.coplanar_tol,
+    };
+    let list = bay_courses(d, r, i64::from(bay), level).unwrap();
+    lay_courses(&ctx, d, &list, Some(lifter)).unwrap()
+}
+
 /// An element output's encoding with no rows, as a node input.
 fn encoded<T: serde::Serialize>(id: &NodeId, facts: T, keep_outs: Vec<KeepOut>) -> Arc<[u8]> {
     let out = ElementOut {
@@ -405,8 +485,9 @@ fn encoded<T: serde::Serialize>(id: &NodeId, facts: T, keep_outs: Vec<KeepOut>) 
     graph::encode(&out).unwrap().into_bytes().into()
 }
 
-/// The skin's node kinds built through their graph inputs give what the pure functions give: lobe 1's domain, the low
-/// and high bays holding course 0229 (their tile one tile of the page's members and ribs), spine 1's cap and the crown.
+/// The skin's node kinds built through their graph inputs give what the pure functions give: lobe 1's domain, and the
+/// low and high bays holding course 0229 (their tile one tile of the page's members and ribs; facts and part counts
+/// equal); spine 1's cap and the crown build.
 #[test]
 fn the_nodes_build_through_their_inputs() {
     let s = skin::shell();
@@ -479,6 +560,13 @@ fn the_nodes_build_through_their_inputs() {
     let tile_id = tile_node_id(seoul_core::element::TOOL, ids::SECTION, key).unwrap();
     put(&mut values, &tile_id, graph::encode(&tile).unwrap().into_bytes().into());
     let bay = 21;
+    let base = skin::roof_page::registry(&[page.clone()]);
+    let crest = CrestRules {
+        seam_w,
+        coplanar_set: r.coplanar_set,
+        on: &on,
+    };
+    let mut lows: Vec<KeepOut> = Vec::new();
     let spec = |low: Vec<u32>| BaySpec {
         lobe: k,
         bay,
@@ -495,16 +583,21 @@ fn the_nodes_build_through_their_inputs() {
             },
         )
         .unwrap();
+        let pure = pure_bay(&s, &r, &dom.facts, (&base, &[]), b, Level::Low, crest);
+        assert_eq!(low.facts, SkinOut::of(&pure));
+        assert_eq!(low.rows.parts.len(), pure.parts.len());
+        lows.extend(low.keep_outs.iter().cloned());
         put(
             &mut values,
             &low_id(k, b).unwrap(),
             graph::encode(&low).unwrap().into_bytes().into(),
         );
-        if b == bay {
-            assert!(!low.rows.parts.is_empty() && !low.keep_outs.is_empty());
-        }
     }
     let high = build_high(&BuildInputs::new(values.clone()), &spec(vec![bay, bay + 1])).unwrap();
+    let upper = skin::roof_page::registry(&[page.clone(), lows]);
+    let pure = pure_bay(&s, &r, &dom.facts, (&upper, &[SKIN_INNER]), bay, Level::High, crest);
+    assert_eq!(high.facts, SkinOut::of(&pure));
+    assert_eq!(high.rows.parts.len(), pure.parts.len());
     assert!(
         high.facts
             .joints
