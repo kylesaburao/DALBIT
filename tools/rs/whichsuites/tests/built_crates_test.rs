@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use whichsuites::analyze::{Analysis, Tier, analyze};
-use whichsuites::closures::Repo;
+use whichsuites::closures::{Repo, closures};
 use whichsuites::disk::Disk;
 use whichsuites::hold::{self, Hold, VERDICT_LANDS, VERDICT_WAITS};
 use whichsuites::holdreport::{apply_hold, held_builds, suite_reach};
@@ -280,6 +280,12 @@ fn the_real_generator_suites_run_on_their_crates() {
         assert!(
             picks.contains(&(suite, Tier::Closure)),
             "{changed} doesn't select {suite}: {picks:?}"
+        );
+        let wanted: Vec<(String, String)> = list.iter().filter(|(name, _)| name == suite).cloned().collect();
+        let owned = closures(&repo, &p, &wanted);
+        assert!(
+            owned.iter().all(|closure| closure.files.contains(changed)),
+            "run_suites' cache key for {suite} misses {changed}, so a cached PASS replays after it changes"
         );
     }
 }
