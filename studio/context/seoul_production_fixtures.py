@@ -42,9 +42,9 @@ What it builds
   BindingKey with FIXTURE_ATTRS. Platform rows (Names.Group.Platform) are s2's geometry and emit nothing.
 - Every part carries Meta: the fixture's SourceObjectId (its Id for a house fixture without one), the family, the
   part's role and the fixture's group. Lights, beams and emitters are built dark. Every part is locked (FLAGS_LOCKED,
-  seoul_production_locks' rule) but the lights: the lens finish's parts (lenses, a head's display, the sensors' and
-  monitors' lenses) and the haze unit's outlet, which holds its emitter (FLAGS_CARRIER). Locked stops only Studio's
-  viewport selection; the runtime still moves the heads by CFrame.
+  seoul_production_locks' rule), lights included: the lens finish's parts (lenses, a head's display, the sensors' and
+  monitors' lenses: FLAGS_LENS, no collision, locked) and the haze unit's outlet, which holds its emitter. Locked stops
+  only Studio's viewport selection; the runtime still moves the heads by CFrame.
 - Every fixture meets its Mount (MOUNT_PART names the part that does): a hung unit under a ring band reaches its
   underside (a head's clamp, a ring laser's base, an LED bar's hangers) at its row's Size, the clamp or the arms taking
   up any room past hang_reach; a pylon unit carries a wall plate on its column's nearest face and an arm to it; a bar
@@ -141,11 +141,10 @@ FINISH_METAL = "fixture_metal"
 FINISH_LENS = "lens"
 FINISH_CABLE = "cable"
 
-# Part flags (seoul_production_locks: every part locked but the lights)
-FLAGS_LOCKED = sr.FLAG_STRUCTURAL                       # every part that gives no light, the default
+# Part flags (seoul_production_locks: every part locked, lights included)
+FLAGS_LOCKED = sr.FLAG_STRUCTURAL                       # the default
 FLAGS_DECOR_LOCKED = sr.FLAG_DECOR + sr.FLAG_STRUCTURAL  # small trim: no collision, locked
-FLAGS_LENS = sr.FLAG_DECOR                               # a lens-finish part: no collision, editable
-FLAGS_CARRIER = ""                                       # a body-finish part holding an emitter: collides, editable
+FLAGS_LENS = FLAGS_DECOR_LOCKED                          # a lens-finish part: no collision, locked
 
 # ---------------------------------------------------------------- values
 MODEL_PART_CAP = 1000  # rows.md: a model is a chunk of at most about 1,000 parts
@@ -557,7 +556,7 @@ def _haze(u, m, row):
     n = _Frame(top, row.yaw, row.tilt)
     u.rod(PART["NOZZLE"], m, n, h["NOZZLE_L"] / 2, 0, 0, h["NOZZLE_L"], h["NOZZLE_R"], FINISH_BODY)
     outlet = u.rod(PART["OUTLET"], m, n, h["NOZZLE_L"] + h["OUTLET_T"] / 2, 0, 0, h["OUTLET_T"], h["OUTLET_R"],
-                   FINISH_METAL, FLAGS_CARRIER)
+                   FINISH_METAL)
     u.rs.emitter(outlet, sr.EMITTER_HAZE, False)
     return [m]
 

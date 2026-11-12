@@ -68,7 +68,7 @@ from seoul_towers_layout import (  # noqa: E402
     FIN_SIGN_PLATE, FIN_SIGN_TEXT, FIN_STAINLESS, FIN_STONE, FIN_WALNUT, FLOOR, FLOOR_LOBBY, FLOOR_SKY, GLASS_IN,
     GLASS_T, GROUP, KEY_LIFTS, KEY_OPENINGS, KIND_ENTRANCE, KIND_GALLERY, KIND_NORMAL, LIGHT_COVE, LIGHT_DOWN,
     LOBBY_H, MCOL, MULLION_W, M_CORE, M_FITOUT, M_GLAZING, M_LIFT, M_LOBBY, M_SHELL, N_COVE, N_SEAT, PATH_ROOT,
-    PATH_SEP, PCOL, RECESS, ROLE, ROUTE_CELL, RP, S, SEAM_W, SEAT_Z, SET, SIGN_FACE, SIGN_FONT, STADIUM_EN,
+    PATH_SEP, PCOL, RECESS, ROLE, ROUTE_CELL, RP, S, SEAM_W, SEAT, SEAT_Z, SET, SIGN_FACE, SIGN_FONT, STADIUM_EN,
     STADIUM_KO, STAND_Z, TABLE_H, TABLE_HALF, TOP_GLASS, View, WAINSCOT_H, ZC, area, box_at, canopy_box, ccw, cell,
     clip, crossing, facing, flat_wedge, free_grid, hits, hull, inset, inside, kit_detail, lobby_plan, overlap, plate,
     poly_dist, reach, vdot, vlen, vlerp, vsub, vunit)
@@ -250,9 +250,9 @@ def entrance_leaves(rows, plan, kw, set_in=None, z_floor=0.0):
             mid = vlerp(p0, p1, 0.5)
             c = (mid[0] + n_in[0] * set_in, mid[1] + n_in[1] * set_in)
             length = vlen(vsub(p1, p0))
-            box_at(rows, c, t, length, GLASS_T, z_floor, z_floor + DOOR_H - HEAD_H, finish=FIN_GLASS, **kw)
+            box_at(rows, c, t, length, GLASS_T, z_floor, z_floor + DOOR_H - HEAD_H, finish=FIN_GLASS, flags=S, **kw)
             box_at(rows, c, t, length, GLASS_T + 2 * SET, z_floor + DOOR_H - HEAD_H, z_floor + DOOR_H,
-                   finish=FIN_STAINLESS, **kw)
+                   finish=FIN_STAINLESS, flags=S, **kw)
 
 
 def gallery_jambs(rows, plan, kw):
@@ -426,7 +426,7 @@ def name_sign(rows, plan, lay, tower, kw):
     width = (lay["um"] - lay["ub"]) - 2 * CORE_WALL
     z = NAME_BAND * BAND
     plates(rows, c, normal, width, [(tower["nameKo"], z + 2 * BAND, z + 4 * BAND), (tower["nameEn"], z, z + BAND)],
-           dict(kw, flags=""))
+           dict(kw, flags=S))
     return normal
 
 
@@ -483,7 +483,7 @@ def _at(plan, along, across):
 def desk(rows, plan, along, across, kw):
     frame = plan["frame"]
     c = _at(plan, along, across)
-    body = dict(kw, flags="")
+    body = dict(kw, flags=S)
     box_at(rows, c, frame.d, DESK_L, DESK_D, 0.0, DESK_H - SEAT_T, finish=FIN_BLACKSTONE, **body)
     box_at(rows, c, frame.d, DESK_L + 2 * RECESS, DESK_D + 2 * RECESS, DESK_H - SEAT_T, DESK_H, finish=FIN_OAK,
            **body)
@@ -496,7 +496,7 @@ def seating(rows, plan, along, across, kw):
     """A floating group: a low oak table on a stone base, a lounge chair on each side facing it."""
     frame = plan["frame"]
     c = _at(plan, along, across)
-    body = dict(kw, flags="")
+    body = dict(kw, flags=S)
     box_at(rows, c, frame.d, TABLE_HALF, TABLE_HALF, 0.0, TABLE_H - SEAT_T, finish=FIN_BLACKSTONE, **body)
     box_at(rows, c, frame.d, 2 * TABLE_HALF, 2 * TABLE_HALF, TABLE_H - SEAT_T, TABLE_H, finish=FIN_OAK, **body)
     seats = []
@@ -509,7 +509,7 @@ def seating(rows, plan, along, across, kw):
         facing(rows, p, toward, CHAIR_W, CHAIR_DEPTH, 0.0, SEAT_Z - SEAT_T, finish=FIN_WALNUT, **body)
         sc = (p[0] + toward[0] * BACK_T / 2, p[1] + toward[1] * BACK_T / 2)
         seat = facing(rows, sc, toward, CHAIR_W, CHAIR_DEPTH - BACK_T, SEAT_Z - SEAT_T, SEAT_Z, finish=FIN_LINEN,
-                      meta=kw["meta"], flags=SR.FLAG_SEAT, model=kw["model"])
+                      meta=kw["meta"], flags=SEAT, model=kw["model"])
         rows.name(seat, N_SEAT)
         seats.append(seat)
         bc = (p[0] + out[0] * (CHAIR_DEPTH - BACK_T) / 2, p[1] + out[1] * (CHAIR_DEPTH - BACK_T) / 2)
@@ -521,7 +521,7 @@ def tree(rows, plan, c, kw, z_floor=0.0, yaw=None):
     """A planter (concrete, planted) with a planter tree: STEMS stems of TREE_LEVELS segments leaning out, a foliage
     cube on every joint and tip (the house's planter trees), on the floor at z_floor, the planter turned yaw degrees
     (plan["frame"]'s axis when None)."""
-    body = dict(kw, flags="")
+    body = dict(kw, flags=S)
     if yaw is None:
         yaw = math.degrees(math.atan2(plan["frame"].d[1], plan["frame"].d[0]))
     rows.box(c[0], c[1], z_floor + WAINSCOT_H / 2, PLANTER, PLANTER, WAINSCOT_H, yaw, finish=FIN_CONCRETE, **body)
@@ -549,13 +549,13 @@ def stadium_sign(rows, plan, kw):
     u = g["far"] + CLEAR_AISLE + PYLON_D / 2
     v = -(g["half"] - CLEAR_AISLE - PYLON_W / 2)
     c = frame.plan(u, v)
-    facing(rows, c, frame.d, PYLON_W, PYLON_D, 0.0, PYLON_H, finish=FIN_BLACKSTONE, **dict(kw, flags=""))
+    facing(rows, c, frame.d, PYLON_W, PYLON_D, 0.0, PYLON_H, finish=FIN_BLACKSTONE, **dict(kw, flags=S))
     off = PYLON_D / 2 + PLATE_T / 2
     pc = (c[0] + frame.d[0] * off, c[1] + frame.d[1] * off)
     width = PYLON_W - 2 * MULLION_W
     top = PYLON_H - BAND / 2
     plates(rows, pc, frame.d, width, [(STADIUM_KO, top - BAND, top), (STADIUM_EN, top - 2 * BAND, top - 3 * BAND / 2)],
-           dict(kw, flags=""))
+           dict(kw, flags=S))
 
 
 def fitout_spots(plan, lay):

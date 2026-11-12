@@ -5,7 +5,7 @@ checks(ctx, tables) -> list of (passed, message): one for one against the archiv
 structure's rules (ring sag, ladder pitch, gates, the rig's clearances, the risers), the spots, the perimeter monitors
 against s2's stair wells (seoul_production_monitors), and the part rows
 (read back through seoul_rows.reader: the per-model part cap, every archive object's id in Meta, the part total, the
-gates, every part locked but the lights (seoul_production_locks), every light, beam and emitter dark, the fixture
+gates, every part locked, lights included (seoul_production_locks), every light, beam and emitter dark, the fixture
 models' names, every fixture touching its mount, the LED strip runs with their show attributes and domains, and the
 Tower white strips), and the LED strip runs against the venue's run
 contract (seoul_show_runs.validate), and brief 51's new laser sets and the ring rig's gap windows
@@ -524,13 +524,13 @@ def _under(kids, root):
 LOCK_LISTED = 5   # misflagged rows named by the lock check
 
 
-def _check_locked(prod, t):
-    """Every part locked but the lights (seoul_production_locks.misflagged): a part in a light finish or carrying a
-    light, emitter, beam or show sample stays editable; every other part carries the structural flag."""
-    bad = locks.misflagged(t, prod[rig.FINISH])
+def _check_locked(t):
+    """Every part locked, lights included (seoul_production_locks.misflagged): every part carries the structural
+    flag."""
+    bad = locks.misflagged(t)
     parts = t[sr.KEY_PARTS]
     locked = sum(1 for row in parts if locks.LOCKED in row[sr.FIELDS[sr.KEY_PARTS].index("flags")])
-    return [(len(bad) == 0, "structural lock: every part locked but the lights (%d rows, %d locked, %d misflagged%s)"
+    return [(len(bad) == 0, "structural lock: every part locked (%d rows, %d locked, %d misflagged%s)"
              % (len(parts), locked, len(bad), ": " + "; ".join("%d %s" % b for b in bad[:LOCK_LISTED]) if bad
                 else ""))]
 
@@ -847,7 +847,7 @@ def _aabb(points):
 
 def _check_rows(ctx, prod):
     t = sr.reader(prod).decoded()
-    return (_check_parts(ctx, prod, t) + _check_locked(prod, t) + _check_dark(t) + _check_mounts(ctx, prod, t)
+    return (_check_parts(ctx, prod, t) + _check_locked(t) + _check_dark(t) + _check_mounts(ctx, prod, t)
             + _check_ring_clearance(prod, t) + _check_strip_runs(prod, t) + _check_strip_parts(prod, t)
             + _check_strips_carriers(prod, t) + _check_tower_white(prod, t) + _check_strips_clear(prod, t) + _check_ring_neighbours(prod, t)
             + _check_rams(prod, t))

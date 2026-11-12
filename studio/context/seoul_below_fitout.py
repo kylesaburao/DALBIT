@@ -4,10 +4,10 @@
 `build(ctx, layout)` makes one row writer (ctx.rows(), wrapped in seoul_below_locks.Writer, which checks each part's
 structural lock as it is written) and calls every fit-out module's `build(ctx, layout, w, kit)` in MODULES order on the
 Below table's layout records (the contract's keys: Rooms, Corridors, Stairs, Lifts, Pit, Hub, Risers, Dock, Drainage),
-with the kit module (seoul_below_kit) as `kit`, then closes the writer, so a part left without its lock and without a
-light raises there. It returns a Fit: the writer and each module's span of Parts indices (first, last; 1-based,
-inclusive; first > last when the module wrote none), so the checks can charge every part and light to the module that
-made it. `claims(layout)` names, for every Room record, the modules that build it (the room coverage check).
+with the kit module (seoul_below_kit) as `kit`; a part written without its lock raises at its write. It returns a
+Fit: the writer and each module's span of Parts indices (first, last; 1-based, inclusive; first > last when the module
+wrote none), so the checks can charge every part and light to the module that made it. `claims(layout)` names, for
+every Room record, the modules that build it (the room coverage check).
 `lift_fields(layout)` is the lifts module's LiftFields over the same records.
 
 Junctions: one owner each (the checks' cross-module overlap test holds every pair of modules to it, no exceptions)
@@ -89,7 +89,6 @@ def build(ctx, layout):
         first = w.count() + 1
         mod.build(ctx, layout, w, kit)
         spans[key] = (first, w.count())
-    w.close()
     return Fit(w, spans)
 
 

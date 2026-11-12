@@ -11,10 +11,9 @@
 --     plan.Root.z + z, into a scratch model, then moved whole into the pieces' chunk models (SeoulParts.chunker:
 --     SeoulNames.Site.PiecesModel, at most plan.Root.chunk parts each, a yield after each), which are Atomic.
 -- The locks (docs/ops/gates.md "Structural lock"; StreetKit leaves them to its caller): every piece's parts go through
--- Kit.structural as the piece is built, but those that give light (a Light on them, or a light finish:
--- StreetKit.Finish.Glow), which stay editable. Planting locks too: the tree and the planter (its shrubs with it) lock
--- whole, as the grate, bench, bollard and bin do; the lamp all but its lens. A kind without a SPEC entry has no
--- constructor and errors as below.
+-- Kit.structural as the piece is built, lights included (DalbitSeoul is generated, so every part locks): the tree and
+-- the planter (its shrubs with it) lock whole, as the grate, bench, bollard, bin and lamp (its lens too) do. A kind
+-- without a SPEC entry has no constructor and errors as below.
 -- Every Pieces row is checked before any is built: a row that isn't a list of numbers, a kind index that names no
 -- PieceKinds entry or a kind StreetKit has no constructor for errors whole, naming SeoulSite and the row, building no
 -- piece (as SeoulRows errors on a bad part row). Types: Piece (a decoded row).
@@ -34,11 +33,7 @@ type Builder = (m: Model, p: Piece, z: number) -> ()
 
 local N = SeoulNames.Site
 local K, C = N.Piece, N.PieceColumns
-local F = StreetKit.Finish
 local PART_CLASS = "BasePart" -- the class every part is a kind of
-local LIGHT_CLASS = "Light" -- the class every light (PointLight, SpotLight, SurfaceLight) is a kind of
--- the finishes of parts that give light: editable in any piece
-local EDITABLE_FINISHES = { F.Glow }
 
 local SeoulSite = {}
 
@@ -153,25 +148,10 @@ local function partCount(m: Instance): number
 	return n
 end
 
--- whether a part gives light (a Light on it, or a light finish): editable in any piece
-local function isEditable(p: BasePart): boolean
-	for _, c in p:GetChildren() do
-		if c:IsA(LIGHT_CLASS) then
-			return true
-		end
-	end
-	for _, f in EDITABLE_FINISHES do
-		if p.Material == f[1] and p.Color == f[2] then
-			return true
-		end
-	end
-	return false
-end
-
--- a piece's parts but the editable ones through Kit.structural
+-- every part of a piece through Kit.structural
 local function lockPiece(kit: SeoulKit, scratch: Model)
 	for _, d in scratch:GetDescendants() do
-		if d:IsA(PART_CLASS) and not isEditable(d :: BasePart) then
+		if d:IsA(PART_CLASS) then
 			kit.Kit.structural(d)
 		end
 	end

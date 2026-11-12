@@ -42,7 +42,7 @@ API
     house.basement.<role>.<nnn> (group "basement", component the piece, placement the part's model's name).
 
 Ids, solids and decor
-    Every part is locked (seoul_below_locks: LOCKED, DECOR_LOCKED, TRIM_LOCKED, re-exported here) but what gives light
+    Every part is locked (seoul_below_locks: LOCKED, DECOR_LOCKED, TRIM_LOCKED, re-exported here), what gives light too
     (LIT: the glow strips, lenses and exit signs), so Studio's viewport never selects it. Trim that only dresses a face
     (casings, skirting, rings, bands of light, plates, trays, pipes) is also decor, so it never blocks a player and the
     overlap check (solid parts only) holds without cutting trim round every joint. Decor still never shares a visible

@@ -12,7 +12,7 @@
 --     (Atomic, so the player streams in with the emitters it feeds), parented into parent when whole. Per point a
 --     hidden carrier named by the point's Name, at world (x, Root.z + z, -y) as SeoulParts maps plan heights, holding
 --     an AudioEmitter of the same name rolling off by the row's mode, near and far, locked (Kit.structural: every
---     production part is locked but the lights, seoul_production_locks). One chain of the zone's sound
+--     production part is locked, lights included, seoul_production_locks). One chain of the zone's sound
 --     (Kit.Audio.chain over the zone's Placed row: the player named by its key, at its Assets entry) wired from its
 --     output to every emitter. The player carries
 --     Kit.Sound.PlacedZoneAttribute = the zone, set before the tag Kit.Sound.PlacedTag, so DalbitSound's PlacedZones
