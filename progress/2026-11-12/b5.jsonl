@@ -38,3 +38,4 @@
 {"id":"b5:67","writer":"b5","seq":67,"t":"2026-11-12T01:26:20.117Z","task":"b5:brief62-roof-p3","kind":"start","owner":"b5","title":"P3: the towers' stone spec node (seoul.towers.stone_spec)","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b5r-p3","branch":"b5r-62-p3","host_pid":8294}
 {"id":"b5:68","writer":"b5","seq":68,"t":"2026-11-12T01:26:22.458Z","task":"b5:brief62-roof-p3","kind":"step","stage":"oracle passes (270 floats bit-equal)","n":1,"total":3}
 {"id":"b5:69","writer":"b5","seq":69,"t":"2026-11-12T01:26:22.475Z","task":"b5:brief62-roof-p3","kind":"step","stage":"fmt, clippy, crate tests","n":2,"total":3}
+{"id":"b5:70","writer":"b5","seq":70,"t":"2026-11-12T01:26:51.928Z","task":"b5:brief62-finishes","kind":"step","stage":"finishes-module-and-dump","n":2,"total":4}
