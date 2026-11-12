@@ -11,8 +11,9 @@
 --   Reason   -- the reason of a Dropped, VoteFailed or Barred event
 --   SeatPhase -- a DJ seat's phase (MixLineSeat): Off (no seat), Seated (the shift book holds it), Ending (the line is closing it)
 --   SeatEnd  -- why a seat ends, MixLineRules.seatEnded's one input: Left (the player left the server), ShiftEnded (the shift book
---               ended the shift outside the line: a clock-in elsewhere), Idle (the shift book's idle rule ended it), Removed (staff
---               removal), OutOfArea (the player left the music area)
+--               ended a shift outside the line), Idle (the shift book's idle rule ended it), Removed (staff removal), OutOfArea (the
+--               player left the music area). Mix.server feeds Left and ShiftEnded; DeckHooks' stopped callback names no reason, so
+--               an idle end arrives as ShiftEnded
 --   Ordinal  -- the place suffixes (1ST, 2ND, 3RD, then TH) and the digits that pick them
 --   State    -- the line's published Configuration: Name (HallMixLine) and Parent (ReplicatedStorage)
 --   Strip    -- the attribute keys on that Configuration: what every listener in the hall sees (CanSkip, VoteText, VoteEndsAt,

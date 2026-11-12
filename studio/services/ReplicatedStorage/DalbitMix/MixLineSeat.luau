@@ -14,8 +14,9 @@
 --   ended(line, id, why, now, events) -- every way a seat ends (MixLineNames.SeatEnd), one rule: a seat that is Ending stays as
 --       it is; otherwise the player leaves the turn (MixLineTurn.leaveDecks: the outcome is the turn's, the same whatever ended
 --       it). What `why` changes is only what END says of it: gone (the player left the server: they leave the hall and the line,
---       and a B2B host's HostLeft carries gone, so no card) and closed (the shift book has closed the shift already, so the
---       record goes Off and the line does not close it again)
+--       and a B2B host's HostLeft carries gone, so no card) and closed (the shift book has closed a shift already: when it holds
+--       the player's seat, the record goes Off and the line does not close it again; when it holds none, the shift that closed
+--       was another one, such as the one a seat clocks the player out of, and the turn is left as it is)
 --   gone(why) -> boolean             END's gone for why
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLineSeat. Tested through tests/mix_line_rules.luau and the server's
 -- tests/mix_line.luau.
@@ -98,6 +99,9 @@ function MixLineSeat.ended(line: Line, id: number, why: SeatEnd, now: number, ev
 		return
 	end
 	if rule.closed then
+		if seat == nil then
+			return
+		end
 		line.seats[id] = nil
 	end
 	if not onTurn(line, id) then
