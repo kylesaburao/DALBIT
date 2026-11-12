@@ -64,7 +64,7 @@ The layout is drawn in J's own frame: u along its long axis, v across, the tower
 | Lounge | u -104 to -10, v 10 to 146 | Lounge clusters and sofa groups on rugs, wing chairs |
 | Library | u -201 to -110, v 10 to 146 | Freestanding shelving, reading tables, wing chairs |
 | Garden court | u -104 to -10, v -146 to -10 | A reflecting pool, maples, stone benches, cabanas, loungers |
-| Tea house | u -201 to -110, v -146 to -10 | A raised oak platform, 80 x 100, one 1-stud riser up, with 20 sobans and floor cushions; byeongpung and slat screens on its west and south rims, sideboards on its north rim; entered by a 12-wide step on its avenue side and a 6-wide step on its east side; a tea counter north of it |
+| Tea house | u -201 to -110, v -146 to -10 | A raised oak platform, 80 x 100, one 1-stud riser up, with 20 sobans and floor cushions; byeongpung, slat screens and sideboards along its two outer rims (away from the avenue and from the garden court); entered by a 12-wide step on its avenue side and a 6-wide step on its garden-court side; a tea counter beyond its far side, toward the promenade |
 | Games | u 10 to 104, v -146 to -10 | Card tables, pool tables, baduk tables, a service bar |
 | Private rooms | u 110 to 201, v -146 to -10 | Four screened rooms (26 x 22, ceilings at 14, no raft over them, each with an 8-wide door onto the 14-wide corridor between them), a restroom block (two 6-wide doors onto a 12-wide corridor), a waiting group |
 | The ring (D1 only) | 30 wide round J | 12 oak benches in the strip 20 to 23 from J, at the edge posts' mid-spans; 8 telescopes at the post line; 12 seokdeung, three by each doorway; the route is the 12 next to J, where the study puts no trunk |
@@ -73,7 +73,12 @@ The layout is drawn in J's own frame: u along its long axis, v across, the tower
 12-wide walk are reserved first; every group is placed against them. The render shows every group, the rafts, the room doors and the bench niches. On the drawn layout (175 groups): least gap
 between groups 6.00, every group at least 16.5 from J's face (lining 4, promenade 12), nothing within 50 of the axis
 but the court's pieces, nothing in an avenue. README section 4's flood over a 0.5 grid from the court reaches every
-group at aisle width 6, and every zone, each private room and the restroom block at primary width 12. No columns stand in J. Seating groups float off the walls; the only
+group at aisle width 6, and at primary width 12 every zone and the corridors outside each private room's and the
+restroom block's doors. The doors themselves are 8 wide (private rooms, the house's inner-door width) and 6 wide
+(restrooms), README section 2's widths. Groups are spaced evenly between the reserved routes, not on the plate's
+4-stud planning grid (README section 2): J has no columns or grid lines and stands turned against the plan, so its
+module is the study's 32-stud post pitch, which the lining's bays, the niches and the ceiling beams follow (recorded
+as not applicable to the furniture, as UMBRA's clusters are off grid). No columns stand in J. Seating groups float off the walls; the only
 wall-backed seats are the lining's built-in bench niches, the restaurant's built-in kind.
 
 **Not in the programme:** no kitchen, no ordering, no NPCs, no music zone, no new runtime. Seats are the rows' seat
@@ -89,7 +94,7 @@ has no counterpart for, estimated from its nearest kin.
 | Kind | Count | Parts | Restaurant counterpart |
 |---|---|---|---|
 | Wall lining, per 32-stud bay (the exterior posts' pitch): concrete skirting, an oak slat screen to +24 at the restaurant's 0.8 pitch (40 slats) on a backing, two brass rail lines, a crown, 8 oak fins from +24 to the roof with the warm panels glowing between them, a concrete pilaster with two titanium rings | 45 bays x 56 | 2,520 | `Architecture` panelling (slats, reveals, caps), `panelField` 66 to 127 per field |
-| Built-in oak bench niche in the lining (3 seats) | 20 x 41 | 820 | `Dining` built-in oak bench, 3-seat, 41 |
+| Built-in oak bench niche in the lining (3 seats): 4 on each main face, 1 on each chamfer face beside its doorway | 20 x 41 | 820 | `Dining` built-in oak bench, 3-seat, 41 |
 | Hanging scrolls on the lining | 8 x 58 | 464 | `Props.frame` scroll 58 |
 | Service stations built into lining bays (sideboard, ware) | 8 x 64 | 512 | service station 19 plus 45 ware |
 | Floor finish 0.2 over the slab: 16 x 16 warm-stone tiles on the routes and court (about 134), oak-board and black-stone fields in the zones (about 395), brass inlay lines at the avenues' edges and the court's ring (about 60), thresholds | | 650 | `Surfaces.tileField` (HWA's 16 x 16 tiles), `boards` |
@@ -98,7 +103,9 @@ has no counterpart for, estimated from its nearest kin.
 | Court: concierge desk 20 long (counter 72, back shelf 22, props 30), 3 planters (108), floor inlay (40) | | 272 | `Fitout.barCounter` 3.6 per stud; `Hall.planter` 36 |
 | **Construction total** | | **6,238** | |
 
-Doors and frames are in the private rooms and the restroom block (below) and, with D1, b6's four portals. Rails: the
+Doors and frames are in the private rooms and the restroom block (below) and, with D1, b6's four portals. At each
+doorway the lining's bay is a door bay: b6's portal stands in the warm panel, and the jambs, head and threshold
+through the lining's 4 of depth are mine, in place of that bay's slat screen and within its 56 parts. Rails: the
 brass foot rails of the bar, ledges and counters; the ring's guard is b6's. Screens: the lining's slat screens, the
 tea house's byeongpung and slat screens, the rooms' kumiko fronts.
 
@@ -159,7 +166,7 @@ Zone total: 6506 parts, 17 Lights, 54 Seats.
 |---|---|---|---|---|---|
 | Reflecting pool: stone curb, water, stepping stones, rock and moss groups, 4 hidden lights under the curb | 1 | 100 | 100 | 4 | Portal garden; TowerWater |
 | Dark-stone bench | 4 | 12 | 48 | 0 | Portal long dark-stone benches |
-| Cabana: oak frame, cream fabric, floor cushions, low table, one lantern | 4 | 120 | 480 | 4 | Portal cabanas (count estimated) |
+| Cabana: oak frame, cream fabric, floor cushions, low table, one fire-coloured lantern | 4 | 120 | 480 | 4 | Portal cabanas (count estimated) |
 | Planter with a Korean maple | 14 | 36 | 504 | 0 | Hall.planter 36 |
 | Two oak loungers, umbrella, side table | 4 | 82 | 328 | 0 | Portal ends: oak loungers, umbrellas |
 | Sofa group: 2 sofas, 2 chairs, low table, rug, props, floor lamp | 2 | 196 | 392 | 2 | Fitout.sofa 35, loungeChair 26, loungeTable 22, Fitout.rug 24, props 18, lamp |
@@ -171,7 +178,7 @@ Zone total: 2132 parts, 20 Lights, 52 Seats.
 
 | Kind | Count | Parts each | Parts | Lights | Restaurant counterpart |
 |---|---|---|---|---|---|
-| Raised oak platform, one 1-stud riser: deck; on its west and south rims 6 byeongpung and 10 slat screens (6 hidden lights at their feet); 3 sideboards on its north rim; a 12-wide step and shoe shelves on its avenue side, a 6-wide step on its east side | 1 | 636 | 636 | 6 | core-side floor-seating platform; byeongpung 30; slatScreen 15; sideboard 27 + 45 ware |
+| Raised oak platform, one 1-stud riser: deck; along its outer rims (the two away from the avenue and the garden court) 6 byeongpung, 10 slat screens (6 hidden lights at their feet) and 3 sideboards; a 12-wide step and shoe shelves on its avenue side, a 6-wide step on its garden-court side | 1 | 636 | 636 | 6 | core-side floor-seating platform; byeongpung 30; slatScreen 15; sideboard 27 + 45 ware |
 | Soban with 4 floor cushions and a tea set | 20 | 64 | 1280 | 0 | main-floor sobans and floor cushions |
 | Tea counter: 36 studs, back-bar, 6 square counter stools, 3 hidden lights under the counter and shelves | 1 | 510 | 510 | 3 | Fitout.barCounter 129, backBar 183, communal counterStool 33 |
 | Oak-slat raft at +24 with hangers, 4 spots and 1 hidden cove SurfaceLight under it | 2 | 140 | 280 | 10 | Raft.raft 64 to 220 |
@@ -207,7 +214,7 @@ Zone total: 4100 parts, 27 Lights, 60 Seats.
 
 Zones total: 32754 parts, 186 Lights, 612 Seats. Items placed: 175.
 Checks on the drawn layout: least gap between groups 6.00, least distance to J's face 16.5, least distance to the tower axis 50.1; failures: none.
-Reachability (README section 4's flood over a 0.5 grid from the court, on this layout): at aisle width 6, every group is reached; at primary width 12, every zone, each private room and the restroom block is reached, and the groups deeper inside a zone are reached by its 6-wide aisles.
+Reachability (README section 4's flood over a 0.5 grid from the court, on this layout): at aisle width 6, every group is reached; at primary width 12, every zone and the corridor outside each private room and the restroom block is reached, and the groups deeper inside a zone are reached by its 6-wide aisles.
 
 A raft's uplight is counted in section 6, not in the zone totals. The island bar's 14 pendants are Glow shades over 10 Lights. The private rooms have their own ceilings at 14 and no raft.
 
@@ -254,7 +261,7 @@ director before anything is cut.
   the new kinds' estimates; b6's portals and guard for D1 are not in it). The headroom is 750,000 less 397,491 less b7's 17,900, about 334,600: this floor is 12.9% of it.
   An even sixth would be about 55,800.
 - **Lights:** 256 with the ring, against the restaurant's 459. No rule caps Lights; the count is reported for the
-  director. All are the house colour 255,196,140 (the seokdeung's fire 255,156,84), hidden except D4's pendants, lamps and lanterns, and cast no shadows except the rafts' spots.
+  director. All are the house colour 255,196,140, hidden except D4's pendants, lamps and lanterns; the seokdeung and the 4 cabana lanterns are the fire colour 255,156,84, as the restaurant's are, and cast no shadows except the rafts' spots.
 - **Seats:** 672 in the room (612 in the zones, 60 in the bench niches), 36 on the ring.
 
 ## 7. Boundaries
@@ -298,4 +305,5 @@ one fingerprinted element per zone; local checks as assertions; only a visible f
 1. D0 to D4 above; within D1, the updraft edges' owner.
 2. The shared furniture kit and its owner.
 3. A sound zone or ambience for the floor (no owner).
-4. From b6, pending: the lobby mouth's side and the shell's size (the court's ring, desk and planters move with them); whether the ring's edge guard runs the whole perimeter.
+4. From b6, pending: the lobby mouth's side, the shell's size and its top (b6's seam message says floor to the storey's
+   ceiling; nothing of mine closes a gap over it) (the court's ring, desk and planters move with them); whether the ring's edge guard runs the whole perimeter.
