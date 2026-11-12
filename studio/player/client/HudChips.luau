@@ -63,7 +63,9 @@
 --     ButtonTransparency), the resting ring (none on a Toast). HudChips.show(pill, shown, tween?).
 --   HudChips.tag(parent, text, opts?) -> Tag: TagHeight tall, a Hairline ring at RingTransparency, the label size in
 --     Secondary. `opts.keep?` (a HudText.Keep reason, as a pill's) lets a tag holding a player's name keep its case;
---     `opts.padX?` (px) sets its words' inset from its round ends (default TagPaddingX; the MOON index's NEW pill).
+--     `opts.padX?` (px) sets its words' inset from its round ends (default TagPaddingX; the MOON index's NEW pill);
+--     `opts.icon?` (a HudIcons name) draws that glyph at the words' size (LabelTextSize) in their role, TightGap before
+--     them (the MOON header's SAVING OFF); `tag.icon` is it, and hiding the words (tag.label.Visible) leaves it alone.
 --   HudChips.key(parent, key, opts?) -> Key: a key cap at least KeyCapSize square, KeyCapRadius corners, a ring at
 --     KeyRingTransparency (`strong`: the Strong ring role, over a busy scene), the label size in Primary.
 --   HudChips.destroy(handle).
@@ -138,9 +140,9 @@ export type Pill = {
 	shown: boolean,
 }
 
-export type Tag = { root: Frame, label: TextLabel, ring: UIStroke }
+export type Tag = { root: Frame, label: TextLabel, ring: UIStroke, icon: Frame? }
 
-export type TagOptions = { keep: string?, padX: number? }
+export type TagOptions = { keep: string?, padX: number?, icon: string? }
 
 export type KeyOptions = { strong: boolean? }
 
@@ -193,7 +195,7 @@ end
 
 -- a horizontal row inside `root`: its content centred, RowGap apart (the spacing system's small step, an icon to its
 -- label), inset `padX` px from both sides when given
-local function row(root: GuiObject, padX: number?)
+local function row(root: GuiObject, padX: number?): UIListLayout
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
@@ -207,6 +209,7 @@ local function row(root: GuiObject, padX: number?)
 		pad.PaddingRight = UDim.new(0, padX)
 		pad.Parent = root
 	end
+	return layout
 end
 
 -- a label as wide as its words, its row's height
@@ -601,26 +604,35 @@ function HudChips.show(pill: Pill, shown: boolean, tween: TweenInfo?)
 end
 
 -- a clear Frame `height` tall, as wide as its content, inset padX each side
-local function capsule(height: number, padX: number): Frame
+local function capsule(height: number, padX: number): (Frame, UIListLayout)
 	local root = Instance.new("Frame")
 	root.BorderSizePixel = 0
 	root.BackgroundTransparency = CLEAR
 	root.Size = UDim2.fromOffset(0, height)
 	root.AutomaticSize = Enum.AutomaticSize.X
-	row(root, padX)
-	return root
+	return root, row(root, padX)
 end
 
 function HudChips.tag(parent: Instance?, text: string, opts: TagOptions?): Tag
 	local padX = if opts ~= nil and opts.padX ~= nil then opts.padX else HudLook.number(N.TagPaddingX)
-	local root = capsule(HudLook.number(N.TagHeight), padX)
+	local root, layout = capsule(HudLook.number(N.TagHeight), padX)
 	HudLook.corner(root)
 	local ring =
 		HudLook.stroke(root, HudLook.color(N.Led), HudLook.number(N.RingTransparency), HudLook.number(N.Hairline))
 	local keep = if opts ~= nil then opts.keep else nil
 	local words = label(root, { text = text, size = HudText.Size.Label, role = HudText.Role.Secondary, keep = keep })
+	words.LayoutOrder = 2
+	local glyph = if opts ~= nil then opts.icon else nil
+	local icon: Frame? = nil
+	if glyph ~= nil then
+		local made =
+			HudIcons.new(root, glyph, { size = HudLook.number(N.LabelTextSize), role = HudText.Role.Secondary })
+		made.LayoutOrder = 1
+		layout.Padding = UDim.new(0, HudLook.number(N.TightGap))
+		icon = made
+	end
 	root.Parent = parent
-	return { root = root, label = words, ring = ring }
+	return { root = root, label = words, ring = ring, icon = icon }
 end
 
 function HudChips.key(parent: Instance?, key: string, opts: KeyOptions?): Key

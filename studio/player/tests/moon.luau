@@ -156,17 +156,14 @@ local SMALL = {
 local function houseJson()
 	local items, played = {}, {}
 	for _, item in Catalogue.List do
-		table.insert(
-			items,
-			{
-				id = item.id,
-				name = item.name,
-				slot = item.slot,
-				price = item.price,
-				earned = item.earn ~= nil,
-				sale = item.sale,
-			}
-		)
+		table.insert(items, {
+			id = item.id,
+			name = item.name,
+			slot = item.slot,
+			price = item.price,
+			earned = item.earn ~= nil,
+			sale = item.sale,
+		})
 	end
 	for _, slot in Catalogue.Slots do
 		if Catalogue.Played[slot] then
@@ -385,15 +382,13 @@ test("album: the stars by name, then a group's members as a set; silhouettes, da
 		{ id = "unbroken_kaede", name = "KAEDE", group = "UNBROKEN" },
 		{ id = "unbroken_suzu", name = "SUZU", group = "UNBROKEN" },
 	})
-	local view = assert(
-		MoonRules.state({
-			album = {
-				{ star = "han_seoah", at = 0 },
-				{ star = "unbroken_ira", at = 86400 },
-				{ star = "unbroken_suzu", at = 86400 * 365 },
-			},
-		})
-	)
+	local view = assert(MoonRules.state({
+		album = {
+			{ star = "han_seoah", at = 0 },
+			{ star = "unbroken_ira", at = 86400 },
+			{ star = "unbroken_suzu", at = 86400 * 365 },
+		},
+	}))
 	local sections = MoonRules.album(stars, view, "unbroken_ira", W)
 	eq(#sections, 2, "the solos and UNBROKEN")
 	local solo = sections[1]
@@ -586,16 +581,14 @@ end)
 
 -- ---------------------------------------------------------------- the header, the tab track, the row actions
 test(
-	"header: MOON and the balance's figure, the warn mark while not saving; PROFILE UNAVAILABLE without a view",
+	"header: the balance's figure (no MOON word), the warn mark while not saving; PROFILE UNAVAILABLE without a view",
 	function()
 		local h = MoonRules.header(assert(MoonRules.state({ balance = 1240, saving = true })), W)
-		eq(h.label, "M", "the label")
 		eq(h.figure, "1,240", "the figure")
 		eq(h.unavailable, nil, "available")
 		eq(h.warn, false, "saving: no warn mark")
 		eq(MoonRules.header(assert(MoonRules.state({ saving = false })), W).warn, true, "not saving: the warn mark")
 		local none = MoonRules.header(nil, W)
-		eq(none.label, "M", "the label without a view")
 		eq(none.figure, nil, "no figure without a view")
 		eq(none.unavailable, "NA", "PROFILE UNAVAILABLE in its place")
 		eq(none.warn, false, "no warn mark without a view")
@@ -761,7 +754,6 @@ test("Kit: the words are upper-case English, no middle dot, every tab and stat h
 	for _, name in string.split(M.YesNoStats, ",") do
 		truthy(M["Stat_" .. name], "a yes-or-no stat is a stat: " .. name)
 	end
-	eq(MoonRules.header(assert(MoonRules.state({ balance = 1240 })), M).label, M.ButtonText, "Kit's header label")
 	eq(AmountRules.plain(MoonRules.price(300, M)), "MOON 300", "Kit's price chip")
 	eq(MoonRules.welcomeUntil(0, M), Kit.Profile.Client.PulseBreaths * Kit.Events.PulsePeriod, "Kit's welcome")
 	eq(MoonRules.bannerUntil(0, M), Kit.Atmosphere.Banner.Hold + Kit.Atmosphere.Banner.Fade, "Kit's banner")
@@ -878,23 +870,6 @@ test("Kit: STORE's column fits every Store price and the 5-digit case; a SHOP it
 	end
 	-- a one-digit price's label fits RowActionWidth, so its button keeps it: the rule only widens what needs it
 	eq(spendW(1), D.RowActionWidth, "a short label keeps RowActionWidth")
-end)
-
--- the user's look round (brief 36, 07): MOON and the 56 px figure on one baseline. Both are bottom-aligned in the
--- TitleTextSize row, so each baseline stands its size's descent over the row's foot; the label is lifted by the
--- difference (Kit.Display.HudFontDescent, the HUD face's)
-test("the header: MOON lifted onto the figure's baseline", function()
-	local D = Kit.Display
-	truthy(
-		type(D.HudFontDescent) == "number" and D.HudFontDescent > 0 and D.HudFontDescent < 1,
-		"Kit.Display.HudFontDescent: a share of the TextSize"
-	)
-	local lift = MoonRules.baselineLift(D.HudFontDescent, D.TitleTextSize, D.LabelTextSize)
-	eq(lift, D.HudFontDescent * (D.TitleTextSize - D.LabelTextSize), "the descent of the figure less the label's")
-	-- the label's baseline over the row's foot: its lift and its own descent; the figure's: its descent
-	eq(lift + D.HudFontDescent * D.LabelTextSize, D.HudFontDescent * D.TitleTextSize, "one baseline")
-	eq(MoonRules.baselineLift(D.HudFontDescent, D.LabelTextSize, D.LabelTextSize), 0, "one size: no lift")
-	eq(M.TitleTextSize, D.TitleTextSize, "the header row's size is Kit.Display's")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
