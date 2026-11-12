@@ -31,3 +31,13 @@
 {"id":"b6:41","writer":"b6","seq":41,"t":"2026-11-12T01:42:50.416Z","task":"brief64:f8","kind":"start","owner":"b6","title":"Brief 64 F8: lit rooms on the glass faces","expect_s":5400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":23938}
 {"id":"b6:42","writer":"b6","seq":42,"t":"2026-11-12T01:43:48.287Z","task":"brief64:f8","kind":"step","stage":"implementing","n":1,"total":1}
 {"id":"b6:43","writer":"b6","seq":43,"t":"2026-11-12T01:43:48.736Z","task":"brief64:l1","kind":"step","stage":"implementing","n":1,"total":1}
+{"id":"b6:44","writer":"b6","seq":44,"t":"2026-11-12T01:46:06.496Z","task":"brief64:w0","kind":"done","result":"pass","sha":"349314b4a"}
+{"id":"b6:45","writer":"b6","seq":45,"t":"2026-11-12T01:46:06.519Z","task":"brief64:w0b","kind":"done","result":"pass","sha":"8d63a1849"}
+{"id":"b6:46","writer":"b6","seq":46,"t":"2026-11-12T01:46:06.533Z","task":"brief64:f1","kind":"done","result":"pass"}
+{"id":"b6:47","writer":"b6","seq":47,"t":"2026-11-12T01:46:06.549Z","task":"brief64:f2","kind":"done","result":"pass"}
+{"id":"b6:48","writer":"b6","seq":48,"t":"2026-11-12T01:46:06.565Z","task":"brief64:f4","kind":"done","result":"pass"}
+{"id":"b6:49","writer":"b6","seq":49,"t":"2026-11-12T01:46:06.583Z","task":"brief64:f5","kind":"done","result":"pass"}
+{"id":"b6:50","writer":"b6","seq":50,"t":"2026-11-12T01:46:06.598Z","task":"brief64:f6","kind":"done","result":"pass"}
+{"id":"b6:51","writer":"b6","seq":51,"t":"2026-11-12T01:46:06.612Z","task":"brief64:f7","kind":"done","result":"pass"}
+{"id":"b6:52","writer":"b6","seq":52,"t":"2026-11-12T01:46:06.628Z","task":"brief64:wave1","kind":"start","owner":"b6","title":"Brief 64: stack wave 1 onto b6-64-wave1 with per-step parity","expect_s":10800,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":45121}
+{"id":"b6:53","writer":"b6","seq":53,"t":"2026-11-12T01:46:30.785Z","task":"brief64:wave1","kind":"step","stage":"stacking","n":1,"total":9}
