@@ -199,7 +199,7 @@ local function makeHeader(V: any, look: Look, frame: Frame): Header
 	clip.Name = GUI.TrackScroll
 	clip.BackgroundTransparency = CLEAR
 	clip.BorderSizePixel = 0
-	clip.Size = UDim2.fromScale(1, 1)
+	clip.Size = UDim2.new() -- the region's size by Scale only while it scrolls (setClip): never Scale in an automatic size
 	clip.CanvasSize = UDim2.new()
 	clip.AutomaticCanvasSize = AUTO_X
 	clip.ScrollingDirection = Enum.ScrollingDirection.X
@@ -521,6 +521,7 @@ function MoonPanel.new(
 		if now ~= scrolling then
 			scrolling = now
 			header.clip.Visible = now
+			header.clip.Size = if now then UDim2.fromScale(1, 1) else UDim2.new()
 			track.root.Parent = trackParent()
 		end
 	end
