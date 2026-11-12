@@ -1,7 +1,7 @@
 -- Offline tests for the shift HUDs' rules (6c-design.md decisions 5, 8 to 12 and 14): the pure module
 -- studio/player/client/WorkView.luau (a State read as it comes, the WORK panel's groups and taps, the passing lines, the
 -- pill's place, the station prompts' words, holds and diff, the job card, the PASS card's picking, the mixer's taps and
--- recipe, the HOST panel, the DECKS view) over WorkConfig.build's Client, and that Client has every name the HUDs read
+-- recipe, the HOST panel) over WorkConfig.build's Client, and that Client has every name the HUDs read
 -- (WorkClientNames.Needs and the per-name words by WorkNames' prefixes). Plan.luau and Kit.luau are passed in as source
 -- text and loaded in a shim environment (as studio/services/ReplicatedStorage/DalbitWork/tests/work.luau's). Run from
 -- the repo root:
@@ -117,18 +117,6 @@ test("Client has every name the HUDs read", function()
 end)
 
 test("Client has each word the HUDs look up by prefix", function()
-	for _, name in WorkClientNames.Deck do
-		assert(type(T[P.Deck .. name]) == "string", "no Deck word " .. name)
-	end
-	for _, pad in R.list(T.Pads) do
-		assert(type(T[P.Pad .. pad]) == "string", "no Pad word " .. pad)
-	end
-	for _, name in WorkClientNames.Fx do
-		assert(T[P.Fx .. name] ~= nil, "no Fx value " .. name)
-	end
-	for _, name in WorkClientNames.Pad do
-		assert(table.find(R.list(T.Pads), name), "no pad " .. name)
-	end
 	assert(type(T[P.Verb .. WorkNames.Verb.Decks]) == "string", "no DECKS verb word")
 	for _, key in R.list(T.BackBar) do
 		assert(type(T[P.Bar .. key]) == "string", "no Bar word " .. key)
@@ -145,13 +133,6 @@ test("every chip's group is one of Client.Groups, and a group word exists", func
 	end
 	for _, g in groups do
 		assert(type(T[P.Group .. g]) == "string", "no word for group " .. g)
-	end
-end)
-
-test("every pad that has a sound is a pad", function()
-	local pads = R.list(T.Pads)
-	for _, pad in WorkClientNames.Pad do
-		assert(table.find(pads, pad) ~= nil, pad .. " is no pad")
 	end
 end)
 
@@ -440,7 +421,7 @@ test("recipe: a drink's taps and method as words", function()
 	eq(R.recipe(C.Bar.Recipes, nil), nil)
 end)
 
--- ---------------------------------------------------------------- the HOST panel and the DECKS panel
+-- ---------------------------------------------------------------- the HOST panel
 test("host: parties with their sizes and free tables", function()
 	local host = R.host({
 		open = true,
@@ -458,31 +439,6 @@ test("host: parties with their sizes and free tables", function()
 	eq(host.parties[1].tables[2].word, "T2", "a bare key is its own words")
 	eq(host.parties[2].size, nil)
 	eq(R.host(nil), nil)
-end)
-
-test("deck: the view's fields kept, the rest left out", function()
-	local deck = R.deck({
-		zone = "Dj",
-		track = "MusicDj",
-		title = "A TITLE",
-		start = 10,
-		length = 200,
-		list = { "MusicDj", 3, "Other" },
-		titles = { MusicDj = "A TITLE", Other = 5 },
-		next = "Other",
-		pads = { Filter = 20, Echo = "x" },
-		hypeAt = 30,
-	})
-	assert(deck ~= nil, "deck ~= nil")
-	eq(deck.zone, "Dj")
-	eq(#deck.list, 2)
-	eq(deck.titles.MusicDj, "A TITLE")
-	eq(deck.titles.Other, nil)
-	eq(deck.pads.Filter, 20)
-	eq(deck.pads.Echo, nil)
-	eq(deck.hypeAt, 30)
-	eq(deck.paused, nil)
-	eq(R.deck(nil), nil)
 end)
 
 test("goal: the attribute's text is the pill's words, an empty or other value is none; no name is wired yet", function()

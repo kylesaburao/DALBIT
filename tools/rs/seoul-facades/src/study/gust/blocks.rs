@@ -1,9 +1,9 @@
-//! GUST's four blocks (html lines 526 to 532, the study's `B`), their plan polygons and each block's levels (line
-//! 536).
+//! GUST's four blocks (html lines 753 to 759, the study's `B`), their plan polygons and each block's levels (line
+//! 763).
 
 use crate::study::poly::{Poly, chamfer_rect};
 
-/// One block's row in the study's `B` (html lines 527 to 530).
+/// One block's row in the study's `B` (html lines 754 to 757).
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Block {
     /// Its width (`w`).
@@ -32,11 +32,11 @@ pub(super) struct Block {
     pub mid: bool,
 }
 
-/// The junction storey's head: MOONLIGHT's two floors, 2,000 to 2,092; the top block stands on it (html lines 525 and
-/// 530, `JT`).
+/// The junction storey's head: MOONLIGHT's two floors, 2,000 to 2,092; the top block stands on it (html lines 752 and
+/// 757, `JT`).
 pub(super) const JT: f64 = 2092.0;
 
-/// The study's `B` (html lines 527 to 530), bottom up.
+/// The study's `B` (html lines 754 to 757), bottom up.
 pub(super) const BLOCKS: [Block; 4] = [
     Block {
         w: 560.0,
@@ -96,30 +96,30 @@ pub(super) const BLOCKS: [Block; 4] = [
     },
 ];
 
-/// The blocks' chamfer, a share of the shorter side (html line 532).
+/// The blocks' chamfer, a share of the shorter side (html line 759).
 const CHAMFER_SHARE: f64 = 0.15;
-/// The block the junction storey stands on (html line 533, `B[2]`; line 606, `k < 2` plants against the next block
-/// and block 2 against the junction; line 611, `R3 = B[2].poly`).
+/// The block the junction storey stands on (html line 760, `B[2]`; line 833, `k < 2` plants against the next block
+/// and block 2 against the junction; line 838, `R3 = B[2].poly`).
 pub(super) const JUNCTION_UNDER: usize = 2;
-/// The junction storey's inset from that block's outline (html line 533, `offset(B[2].poly, -30)`).
+/// The junction storey's inset from that block's outline (html line 760, `offset(B[2].poly, -30)`).
 pub(super) const JUNCTION_INSET: f64 = -30.0;
-/// The top block: its slab, its crown and no green or terrace (html lines 536, 537, 589, 604 and 606, `k === 3` and
+/// The top block: its slab, its crown and no green or terrace (html lines 763, 764, 816, 831 and 833, `k === 3` and
 /// `k < 3`).
 pub(super) const TOP_BLOCK: usize = 3;
-/// The block the collar wraps, whose glass starts on the collar's top (html lines 536, `k === 0`, and 633, `B[0]`).
+/// The block the collar wraps, whose glass starts on the collar's top (html lines 763, `k === 0`, and 860, `B[0]`).
 pub(super) const COLLAR_BLOCK: usize = 0;
-/// The collar's top, where the first block's glass starts (html line 536, `k === 0 ? 130`).
+/// The collar's top, where the first block's glass starts (html line 763, `k === 0 ? 130`).
 const COLLAR_TOP: f64 = 130.0;
-/// The top block's giwa slab over the junction roof, which its glass starts on (html lines 536 and 537, `b.y0 + 6`).
+/// The top block's giwa slab over the junction roof, which its glass starts on (html lines 763 and 764, `b.y0 + 6`).
 pub(super) const TOP_SLAB: f64 = 6.0;
-/// The band's drop below the block's top (html line 536, `bandY = top - 30`).
+/// The band's drop below the block's top (html line 763, `bandY = top - 30`).
 const BAND_DROP: f64 = 30.0;
-/// The plant band under the band: two floors (html lines 536, 587 and 591, `28`).
+/// The plant band under the band: two floors (html lines 763, 814 and 818, `28`).
 pub(super) const PLANT_BAND: f64 = 28.0;
-/// The top block's plant band and crown attic under its band (html line 536, `k === 3 ? 56`).
+/// The top block's plant band and crown attic under its band (html line 763, `k === 3 ? 56`).
 const TOP_PLANT_DROP: f64 = 56.0;
 
-/// A block with its plan polygon (`b.poly`, html line 532).
+/// A block with its plan polygon (`b.poly`, html line 759).
 #[derive(Clone, Debug)]
 pub(super) struct Planned {
     /// The block's row.
@@ -128,7 +128,7 @@ pub(super) struct Planned {
     pub poly: Poly,
 }
 
-/// The study's `B` with each block's polygon (html line 532).
+/// The study's `B` with each block's polygon (html line 759).
 pub(super) fn plan() -> Vec<Planned> {
     BLOCKS
         .iter()
@@ -139,7 +139,7 @@ pub(super) fn plan() -> Vec<Planned> {
         .collect()
 }
 
-/// A block's levels (html line 536).
+/// A block's levels (html line 763).
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Levels {
     /// The glass's foot (`yb`).
@@ -152,7 +152,7 @@ pub(super) struct Levels {
     pub plant_y: f64,
 }
 
-/// Block `k`'s levels (html line 536).
+/// Block `k`'s levels (html line 763).
 pub(super) fn levels(b: &Block, k: usize) -> Levels {
     let yb = if k == COLLAR_BLOCK {
         COLLAR_TOP

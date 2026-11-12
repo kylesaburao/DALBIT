@@ -1,6 +1,6 @@
 --!strict
 -- The shift HUDs' rules (6c-design.md decisions 5, 8 to 12 and 14): what the WORK panel, the ON SHIFT pill, the job card,
--- the station prompts, the PASS card, the mixer, the HOST panel and the DECKS panel show for a State from the shift
+-- the station prompts, the PASS card, the mixer and the HOST panel show for a State from the shift
 -- server, decided on plain values. Pure Luau: no Roblox API, the names and the values passed in, so the offline tests
 -- drive it (studio/player/tests/work.luau). Every reader takes the server's JSON as it was decoded (unknown) and keeps
 -- only what has the right shape, so a field the server leaves out reads as absent, never as an error.
@@ -10,7 +10,7 @@
 --     chips  WorkConfig.Chips
 --   rules.list(text)                       a comma-separated Client list as { string }
 --   rules.state(raw) -> View?              a State decoded: { open, chips = { { id, state, lock? } }, locks = { { key, moon,
---                                          robux, pass } }, shift = { chip, since, rank? }?, job?, host?, deck?, line? };
+--                                          robux, pass } }, shift = { chip, since, rank? }?, job?, host?, line? };
 --                                          nil when raw is no State
 --   rules.groups(view, barred?) -> { Group }   the WORK panel: each group in T.Groups' order with its chips { id, word,
 --                                          state, look (a HudNames state: Lit the chip on shift, Rest an OPEN chip,
@@ -53,9 +53,8 @@
 --   rules.tap(taps, key) / untap(taps)     the mixer's taps after a back-bar tap (at most T.MaxTaps) or a tap on those held
 --   rules.recipe(recipes, drink) -> { string }?   a drink's recipe as words (its taps, then its method)
 --   rules.host(host) -> Host?              the HOST panel: { open, parties = { { id, party, size?, tables } } }
---   rules.deck(raw) -> Deck?               the DECKS panel's view of a State's deck (with line: a refused press's word)
 --   rules.panelWidth(cellW, cols) -> number   a panel cols chips cellW wide across, RowGap apart, inside PanelPadding
--- Types: Names, Values, Recipe, ChipRow, View, Group, GroupChip, OfferRaw, Diff, Card, CardStep, PassView, Host, Party, Deck, Rules.
+-- Types: Names, Values, Recipe, ChipRow, View, Group, GroupChip, OfferRaw, Diff, Card, CardStep, PassView, Host, Party, Rules.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.WorkView. Mirror of studio/player/client/WorkView.luau in the project
 -- folder.
 local HudNames = require("./HudNames")
@@ -76,8 +75,6 @@ export type ChipRow = {
 	uniform: string,
 	deck: string?,
 	role: string?,
-	fade: boolean?,
-	seat: boolean?,
 	line: boolean?,
 }
 export type Names = typeof(require("../DalbitWork/WorkNames"))
@@ -105,7 +102,6 @@ export type View = {
 	shift: { chip: string, since: number?, rank: string? }?,
 	job: Job?,
 	host: { [any]: any }?,
-	deck: { [any]: any }?,
 	line: string?,
 }
 export type GroupChip = { id: string, word: string, state: string, look: string, tap: string? }
@@ -157,21 +153,6 @@ export type Party = {
 	tables: { { key: string | number, word: string } },
 }
 export type Host = { open: boolean, parties: { Party } }
-export type Deck = {
-	zone: string?,
-	track: string?,
-	title: string?,
-	start: number?,
-	length: number?,
-	paused: number?,
-	list: { string },
-	titles: { [string]: string },
-	next: string?,
-	pads: { [string]: number },
-	hypeAt: number?,
-	fade: number?,
-	line: string?,
-}
 export type Rules = {
 	list: (text: unknown) -> { string },
 	state: (raw: unknown) -> View?,
@@ -199,7 +180,6 @@ export type Rules = {
 	untap: (taps: { string }) -> { string },
 	recipe: (recipes: { [string]: Recipe }, drink: string?) -> { string }?,
 	host: (host: { [any]: any }?) -> Host?,
-	deck: (raw: { [any]: any }?) -> Deck?,
 	panelWidth: (cellW: number, cols: number) -> number,
 }
 
@@ -285,45 +265,6 @@ local function jobOf(raw: unknown): Job?
 	}
 end
 
-local function deckOf(raw: { [any]: any }?): Deck?
-	if raw == nil then
-		return nil
-	end
-	local list: { string } = {}
-	for _, k in rows(raw.list) do
-		if str(k) ~= nil then
-			table.insert(list, k)
-		end
-	end
-	local titles: { [string]: string } = {}
-	for k, title in rows(raw.titles) do
-		if str(k) ~= nil and str(title) ~= nil then
-			titles[k] = title
-		end
-	end
-	local pads: { [string]: number } = {}
-	for name, ends in rows(raw.pads) do
-		if str(name) ~= nil and num(ends) ~= nil then
-			pads[name] = ends
-		end
-	end
-	return {
-		zone = str(raw.zone),
-		track = str(raw.track),
-		title = str(raw.title),
-		start = num(raw.start),
-		length = num(raw.length),
-		paused = num(raw.paused),
-		list = list,
-		titles = titles,
-		next = str(raw.next),
-		pads = pads,
-		hypeAt = num(raw.hypeAt),
-		fade = num(raw.fade),
-		line = str(raw.line),
-	}
-end
-
 local function stateOf(raw: unknown): View?
 	local s = tbl(raw)
 	if s == nil then
@@ -351,7 +292,6 @@ local function stateOf(raw: unknown): View?
 			else nil,
 		job = jobOf(s.job),
 		host = tbl(s.host),
-		deck = tbl(s.deck),
 		line = str(s.line),
 	}
 end
@@ -388,9 +328,6 @@ function WorkView.new(N: Names, T: Values, chips: { ChipRow }): Rules
 
 	R.list = listOf
 	R.state = stateOf
-	R.deck = function(raw)
-		return deckOf(raw)
-	end
 
 	function R.chipWord(chipId: string?): string?
 		for _, c in chips do

@@ -1156,3 +1156,35 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
      2. **ECLIPSE guest sets outside events:** "Same as events": the player finishes their turn, then the guest takes
         over, and the DJ line pauses (still joinable) until the guest set ends, as item 190.3. Hina missing is no pause;
         the deck stays the player's (the director).
+193. **The DJ's controls answer locally, at once** (the user, 2026-11-12, a concern to document: "the UI operates on a
+     system where the server must respond for server wide state which a HUD could affect before the HUD reaches a
+     completion state. For the DJ features, I suspect that it may require server round trip but in order for a DJ
+     gameplay to work well, it requires the least or no latency possible. Therefore it must be the case that the DJ can
+     perceive their game effects instantly and the server can propagate as required to other players").
+     1. **The requirement:** every DJ control (decks, transport, tempo and nudge, cue, loop, EQ, filter, faders,
+        crossfader, PHONES) takes effect on the DJ's own client the moment it is pressed: the control moves, the sound
+        changes and the panel shows the new state, with no wait on the server. The server then accepts the press and
+        replicates it to everyone else. No DJ control's HUD state waits on a server reply to finish.
+     2. **The design already says this** (`docs/detail-notes/61/dj-workflow.md` section 3 "Press latency": the client
+        sends its press time, the server accepts it 0 to 0.3 s old, and the DJ's client applies its own presses at once
+        and keeps its local value 0.5 s after a touch). The concern is whether the built panels hold to it, given the
+        HUD's general pattern of finishing a state on the server's answer.
+     3. **To do, after the usage cut (g2 for the HALL DJ panel, g4 for ECLIPSE's venue deck):** an audit of every DJ
+        control's path from press to sound and panel state, naming any that waits on a remote, a server attribute or a
+        round trip before the DJ hears or sees it; each one found is fixed to apply locally first. Server-only actions
+        that are not performance controls (joining or leaving the line, a paid unlock, the hand-over) may keep their
+        server confirmation. The two-client Play (E6, and the HALL DJ's) measures both sides: the DJ's own response
+        with no server delay, and the listeners within the sync rule.
+     4. **Started now** (the user, 2026-11-12: "begin the work for my aforementioned DJ server timing concern"), during
+        the usage cut: g2 and g4 audit, then fix each control found waiting on the server; the two-client measure
+        follows with E6's test seam.
+     5. **ECLIPSE's audit answers** (the user, 2026-11-12, from g4's audit: every press is sent to the server and the
+        deck audio is built only from the server's state, so g2's local-first mixer path is the main fix):
+        - **The lights' deck switch:** "Instant for the DJ": the DJ's own client predicts the show deck from its local
+          deck state; the server also picks the show deck after each accepted press, not only on its 0.25 s tick, and
+          everyone else follows the server's pick. LOAD's show compile starts from the local press.
+        - **NPC dancers' tempo:** "Keep server timing": one shared crowd, the same on every screen (a round trip plus
+          0.2 s after a tempo change). The crowd cheer and TAKE stay server-side.
+        - **Found, fixed with this item** (the director): ECLIPSE's DJ screens, ClubShake, DanceBounce, DanceHud and
+          DjGear follow the house track, which is stopped during a player's set; they read the deck on air (MixOnAir or
+          PlayerOnAir) as the rig does (g4).

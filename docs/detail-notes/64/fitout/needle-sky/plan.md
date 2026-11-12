@@ -231,7 +231,7 @@ keeps its place and size; these are the additions that could be seen against it.
   re-checked at 12 wide. The shell cladding (section 4) has b6's yes.
 - **Registration (b6's seam):** b6 lands the skeleton (one ElementKind `Fitout`, `src/game/fitout.rs`, one merge
   point in `run/tower.rs`). I own only my package. Element ids `seoul.towers.facade.towers.Needle.fitout.1.<zone>.<n>` (b6's scheme for all six packages, 2026-11-12: stop index 1 is SkyFloor; the zone's index 0 to 7 in the order listed below; n = 0, or the face 0 to 7 (E, NE, N, NW, W, SW, S, SE) for the promenade),
-  models `Needle.SkyFloor.Fitout.<zone>`, zones: `floor`, `court`, `avenues`, `bar`, `tea`, `gallery`, `garden` and
+  one Model per element named by the skeleton's function, `Fitout-SkyFloor-<zone>-<n>` flat in the tower's container (b6, 2026-11-12), zones: `floor`, `court`, `avenues`, `bar`, `tea`, `gallery`, `garden` and
   `promenade-<face>` (eight). No row joins an existing element, so every existing element keeps its hash.
 - **Shared pieces** (b6's message to me, 2026-11-12; not yet in its area file): b6 owns `src/game/fitout/pieces` (pure functions returning rows in a local frame, finishes
   passed in) and merges the six builders' lists. My list: stool, chair, floor seat, sofa, armchair, wing chair, low
@@ -308,3 +308,31 @@ keeps its place and size; these are the additions that could be seen against it.
   its fixes have not been judged.
 - **After the loop** (unjudged): b6's answers folded in (element ids `fitout.1.<zone>.<n>`, the cladding agreed,
   signs carried by the skeleton: 144 parts added to the table) and b7's confirmation recorded.
+
+## 13. The user's answers (brief 64 item 36, 2026-11-12) and the sign texts
+
+- **Built as planned:** the sky deck at 49,000 parts (the "Denser" answer applies to the lobbies).
+- **Section 8's departures 1 to 3 accepted** ("Accept all"): the lit interior through the glass, the tile floor,
+  the rafts and trees seen from outside. The in-ground uplights stay, recessed.
+- **Finishes** ("Allow them"): the house's finishes for the interior and furniture, the towers' own entries for the
+  building, the tower hanji glow only as framed paper (none is used inside this floor).
+- **Signs:** b6 and b5 add a text field to rows; the plates are built when it lands.
+- **Build:** through implementers on Opus in my package, once b6's `Fitout` skeleton lands.
+
+The 24 sign plates, each one row (Korean then English, no middle dot; the world-display spacing):
+
+| Plates | Where | Text |
+|---|---|---|
+| 1 | The court, facing the lift mouth | 전망대 SKY DECK (`Kit.Lifts.TowerFloors.SkyFloor`) |
+| 1 | The concierge desk | 안내 CONCIERGE |
+| 2 | The bar lounge, at its north and west avenue entries | 라운지 바 BAR LOUNGE |
+| 2 | The tea house, at its south and west avenue entries | 다실 TEA HOUSE |
+| 2 | The gallery, at its north and east avenue entries | 갤러리 GALLERY |
+| 2 | The winter garden, at its south and east avenue entries | 겨울 정원 WINTER GARDEN |
+| 4 | The court, one at each avenue's mouth | 동쪽 전망 EAST VIEW, 북쪽 전망 NORTH VIEW, 서쪽 전망 WEST VIEW, 남쪽 전망 SOUTH VIEW |
+| 4 | Each avenue's promenade end, read from the promenade | 승강기 LIFTS |
+| 2 | The west face's viewing steps | 한마당 CONVERGENCE (the stadium's name, Kit.luau line 9023) |
+| 1 | The city model's plinth | 서울 2100 SEOUL 2100 |
+| 1 | The island bar | 바 BAR |
+| 1 | The tea counter | 차 TEA |
+| 1 | The east avenue's promenade end, read from the avenue | 산책로 PROMENADE |

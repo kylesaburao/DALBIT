@@ -5,12 +5,14 @@
 -- the queries (Lifts.start excludes the lifts' own parts); any server system places through place (the DJ line's
 -- MixLineStand, the updraft's set-down, the paired dance's joiner).
 --   LiftBodies.planXY(v), LiftBodies.planZ(v)   -- a world point's plan x and y, and its plan z (Kit.world's inverse)
+--   LiftBodies.localXY(v, frame)                -- a world point's plan x and y in a bank's frame (LiftFrame.toLocal)
 --   LiftBodies.exclude(instances)                -- the box queries leave out these and their descendants
 --   LiftBodies.rootsIn(cf, size)                 -- the root parts of characters in the box: model -> root
 --   LiftBodies.bodiesIn(cf, size)                -- the characters any of whose parts are in the box: model -> root
 --   LiftBodies.inside(part, p)                   -- whether world point p is inside part's box
 --   LiftBodies.rootOf(model?)                    -- a character's Humanoid and root part (either nil)
---   LiftBodies.aboardIn(cab, shaft, carZ)        -- everyone aboard a car (its Cab, its footprint, its floor's level)
+--   LiftBodies.aboardIn(cab, shaft, carZ, frame) -- everyone aboard a car (its Cab, its footprint in its bank's frame,
+--                                                -- its floor's level, that frame)
 --   LiftBodies.stand(model, root, cf)            -- a character stood at cf on a floor, still, the place streamed in (a
 --                                                -- failed streaming request warned once per message)
 --   LiftBodies.place(who, cf, keep?)             -- the one step that moves a player or character anywhere: freed first
@@ -38,6 +40,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local N = require(ReplicatedStorage.DalbitLifts.LiftNames)
 local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
+local LiftFrame = require("./LiftFrame")
 local LiftGeometry = require("./LiftGeometry")
 local LiftHolds = require("./LiftHolds")
 -- Kit's type from its static path; the runtime require waits for it by name
@@ -54,6 +57,9 @@ local EAST: Vector3, NORTH: Vector3 = Kit.world(1, 0, 0) - ORIGIN, Kit.world(0, 
 function LiftBodies.planXY(v: Vector3): LiftGeometry.Point
 	local d = v - ORIGIN
 	return { d:Dot(EAST), d:Dot(NORTH) }
+end
+function LiftBodies.localXY(v: Vector3, frame: LiftFrame.Frame): LiftGeometry.Point
+	return LiftFrame.toLocal(frame, LiftBodies.planXY(v))
 end
 local UP: Vector3 = Kit.world(0, 0, 1) - ORIGIN
 function LiftBodies.planZ(v: Vector3): number
@@ -113,10 +119,15 @@ function LiftBodies.bodiesIn(cf: CFrame, size: Vector3): { [Model]: BasePart }
 	return out
 end
 
--- everyone aboard the car whose Cab is cab, shaft its footprint (Lifts.shaft's or Lifts.serviceShaft's), its floor at
--- level carZ: model -> root. A player by Lifts.aboard (any part of them in the Cab, or their root over its floor within
+-- everyone aboard the car whose Cab is cab, shaft its footprint (Lifts.shaft's or Lifts.serviceShaft's, in its bank's
+-- frame's local plan numbers), its floor at level carZ: model -> root. A player by Lifts.aboard (any part of them in the Cab, or their root over its floor within
 -- AboardReach: mid-jump); an NPC by its root in the Cab
-function LiftBodies.aboardIn(cab: BasePart, shaft: LiftGeometry.Cab, carZ: number): { [Model]: BasePart }
+function LiftBodies.aboardIn(
+	cab: BasePart,
+	shaft: LiftGeometry.Cab,
+	carZ: number,
+	frame: LiftFrame.Frame
+): { [Model]: BasePart }
 	local out: { [Model]: BasePart } = {}
 	for model, root in LiftBodies.rootsIn(cab.CFrame, cab.Size) do
 		if Players:GetPlayerFromCharacter(model) == nil then
@@ -133,7 +144,7 @@ function LiftBodies.aboardIn(cab: BasePart, shaft: LiftGeometry.Cab, carZ: numbe
 			and LiftGeometry.aboard(
 				shaft,
 				(touching[model] :: BasePart?) ~= nil,
-				LiftBodies.planXY(root.Position),
+				LiftBodies.localXY(root.Position, frame),
 				LiftBodies.planZ(root.Position) - carZ,
 				L.AboardReach
 			)

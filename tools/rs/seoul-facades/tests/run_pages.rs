@@ -3,11 +3,12 @@
 //! after it write the same page and facts bytes, every tower built cold and none warm; SKY GATE's garden, SkyFloor
 //! lobby (with its LiftLobby Model) and ceiling blocks, and each tower's interface band, among the elements; the
 //! facts' shape; the pages read back as the Towers section with its Show, every tower's Lobby and SkyFloor in Lifts,
-//! LobbyOpenings (the entrance read back from it), no Terraces, the kept BelowHeads (read back), and Facade; an
+//! LobbyOpenings (the entrance read back from it), no Terraces, the written BelowHeads (read back), and Facade; an
 //! unused page (a name one past the section's committed pages) is the Python's form and an earlier page the run
 //! doesn't write becomes one; the hooks write a ceiling panel's tags and Model attributes (its colours as Color3), a
 //! lift stop's LiftLobby rows and LiftHall Interiors row and the street lobby's Heads rows, and every element's Model
-//! its ElementId; the expected diff's route and lists from two Elements tables.
+//! its ElementId; a fit-out element's sign as a Signs row on its plate; the expected diff's route and lists from two
+//! Elements tables.
 //!
 //! Run: `cargo test -p seoul-facades --test run_pages` (from `tools/rs`).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -25,14 +26,16 @@ use luaupage::Value;
 use seoul_core::assemble::headers::{MODULE_EXT, section_module};
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::finishes::FinishKey;
-use seoul_core::rows::{AttrValue, Ref, RowKey, Shape};
+use seoul_core::rows::names::SIGN_PLATE;
+use seoul_core::rows::{AttrValue, Cell, Ref, RowKey, Shape};
 use seoul_facades::facts::{TowersFacts, facts, from_json, to_json};
 use seoul_facades::game::ceiling::SEAM_LAYER;
 use seoul_facades::game::ceiling::rects::BLOCKS;
 use seoul_facades::game::elements::models::{HEADS, LIFT_LOBBY};
 use seoul_facades::game::elements::{Floor, ceiling_panel};
+use seoul_facades::game::fitout::Stop;
 use seoul_facades::game::ground::places;
-use seoul_facades::game::{GameRow, RowFlags};
+use seoul_facades::game::{GameRow, GameSign, RowFlags};
 use seoul_facades::ground::interface::Class;
 use seoul_facades::lower::PartRow;
 use seoul_facades::names::{ATTR_ELEMENT_ID, Builder, ElementId, ElementKind, Helper, Mat, StudyTower};
@@ -71,13 +74,19 @@ const PAGES: &str = "studio/context";
 /// Kit.SkyArt's Color3 entries (brief 64 R1: the colours its ceiling hook writes).
 const SKY_ART_COLOURS: usize = 12;
 /// The facts' keys of a tower.
-const TOWER_KEYS: [&str; 10] = [
+const TOWER_KEYS: [&str; 16] = [
     "key",
     "nameEn",
     "nameKo",
     "centre",
     "yawDeg",
     "footprint",
+    "gradeParts",
+    "doors",
+    "hall",
+    "core",
+    "columns",
+    "jambs",
     "terraces",
     "liftStops",
     "showRuns",
@@ -223,6 +232,56 @@ fn cold_and_warm_runs_write_the_same_bytes() {
             })
             .sum();
         assert!(twice > 0.0, "a footprint runs counter-clockwise");
+        let parts: Vec<Vec<[f64; 2]>> = serde_json::from_value(t["gradeParts"].clone()).unwrap();
+        assert!(!parts.is_empty(), "a tower stands at grade");
+        for part in &parts {
+            let twice: f64 = (0..part.len())
+                .map(|i| {
+                    let (p, q) = (part[i], part[(i + 1) % part.len()]);
+                    p[0] * q[1] - q[0] * p[1]
+                })
+                .sum();
+            assert!(part.len() >= 3 && twice > 0.0, "a grade part runs counter-clockwise");
+        }
+        // The doorways (schema 3): the junction seat's three tower doors and the street entrance, each with its
+        // middle, clear width, frame, head and the glass line's inner face across it, as wide as the door.
+        let doors = t["doors"].as_array().unwrap();
+        let kinds: Vec<&str> = doors.iter().map(|d| d["kind"].as_str().unwrap()).collect();
+        assert_eq!(kinds.iter().filter(|k| **k == "stadium").count(), 3, "{kinds:?}");
+        assert_eq!(kinds.iter().filter(|k| **k == "street").count(), 1, "{kinds:?}");
+        for d in doors {
+            let fields: BTreeSet<&str> = d.as_object().unwrap().keys().map(String::as_str).collect();
+            assert_eq!(
+                fields,
+                ["centre", "clear", "frame", "glass", "head", "kind"]
+                    .into_iter()
+                    .collect()
+            );
+            let (a, b) = (&d["glass"]["a"], &d["glass"]["b"]);
+            let span = (b["x"].as_f64().unwrap() - a["x"].as_f64().unwrap())
+                .hypot(b["y"].as_f64().unwrap() - a["y"].as_f64().unwrap());
+            assert!(
+                (span - d["clear"].as_f64().unwrap()).abs() < 1e-2,
+                "a door's glass spans its clear width"
+            );
+            assert!(d["head"].as_f64().unwrap() > 0.0);
+        }
+        // The hall (schema 3): its floor's outline with floor and ceiling, the lift core, the casings and the jambs.
+        let hall = &t["hall"];
+        assert!(hall["outline"].as_array().unwrap().len() >= 3);
+        assert!(hall["ceilingZ"].as_f64().unwrap() > hall["floorZ"].as_f64().unwrap());
+        assert!(t["core"].as_array().unwrap().len() >= 3, "the lift core's outline");
+        assert_eq!(t["jambs"].as_array().unwrap().len(), 2, "the passage's two jambs");
+        for solid in t["columns"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .chain(t["jambs"].as_array().unwrap())
+        {
+            let z = solid["z"].as_array().unwrap();
+            assert!(z[1].as_f64().unwrap() > z[0].as_f64().unwrap());
+            assert!(solid["outline"].as_array().unwrap().len() >= 3);
+        }
         let ids: Vec<&serde_json::Value> = t["archDomains"].as_array().unwrap().iter().map(|d| &d["id"]).collect();
         let runs: Vec<&serde_json::Value> = t["showRuns"].as_array().unwrap().iter().collect();
         assert_eq!(ids, runs);
@@ -275,20 +334,20 @@ fn cold_and_warm_runs_write_the_same_bytes() {
             tower.key()
         );
     }
-    // The kept BelowHeads read back as the heads the ground level was built from, and the street entrance as the
-    // middle of the entrance's cut the run wrote in LobbyOpenings.
+    // The written BelowHeads read back as the heads the ground level was built from (Below's fact with the Towers
+    // section's own fields), and the street entrance as the middle of the entrance's cut the run wrote in LobbyOpenings.
     let dir = fresh("run_pages_kept");
     write(&section_files(&dir, "Towers", &modules).unwrap()).unwrap();
     let (back, built) = (
         places::read(&dir).unwrap(),
-        places::read(&repo().join("studio/context")).unwrap(),
+        places::read_run(&repo(), &repo().join("studio/context")).unwrap(),
     );
     for t in &warm.towers {
         let (b, p) = (&back[&t.tower], &built[&t.tower]);
         assert_eq!(
             (&b.stair, b.arrival, &b.shaft, b.door, b.wall_t),
             (&p.stair, p.arrival, &p.shaft, p.door, p.wall_t),
-            "{:?}'s BelowHeads kept",
+            "{:?}'s BelowHeads written",
             t.tower
         );
         let entrance = t
@@ -466,6 +525,44 @@ fn the_hooks_write_what_rows_cant_carry() {
     // A lobby hook on an element with no LiftLobby is an error.
     let slice = ElementId::new(tower, ElementKind::Slice, 0, 1, 0);
     assert!(write_element(&slice, &game, &values).is_err());
+}
+
+#[test]
+fn a_fitout_element_writes_its_signs_on_their_plates() {
+    let kit = Kit::load(&repo()).unwrap();
+    let values = HookValues::read(&kit).unwrap();
+    let id = Stop::Lobby.element(TowerKey::Gust, 2, 0);
+    let text = "달빛 MOONLIGHT";
+    let game = ElementGame {
+        rows: vec![row(0.0), row(2.0)],
+        signs: vec![GameSign {
+            part: 1,
+            face: "Front".to_owned(),
+            text: text.to_owned(),
+            font: "LabelFont".to_owned(),
+            colour: ANY_FINISH.to_owned(),
+            style: SIGN_PLATE.to_owned(),
+        }],
+        ..ElementGame::default()
+    };
+    let rows = write_element(&id, &game, &values).unwrap().rows;
+    let signs = rows.rows(RowKey::Signs);
+    assert_eq!(signs.len(), 1);
+    assert_eq!(signs[0].first(), Some(&Cell::Ref(Ref::Local(2))), "on the second row");
+    assert!(signs[0].contains(&Cell::Str(text.to_owned())));
+    assert_eq!(
+        rows.models[0].parent,
+        Ref::Foreign(rows_id(&ElementId::container(TowerKey::Gust)).unwrap(), 1)
+    );
+    // A sign on a row the element doesn't have is an error.
+    let past = ElementGame {
+        signs: vec![GameSign {
+            part: 2,
+            ..game.signs[0].clone()
+        }],
+        ..game
+    };
+    assert!(write_element(&id, &past, &values).is_err());
 }
 
 #[test]

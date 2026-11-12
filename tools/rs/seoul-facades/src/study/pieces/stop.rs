@@ -1,4 +1,4 @@
-//! Ports `collarStop` (html lines 474 to 505), the collar's drum face: its end piers with a light line down each one's
+//! Ports `collarStop` (html lines 502 to 533), the collar's drum face: its end piers with a light line down each one's
 //! bay-side flank, the flanks carrying the order in low relief (plinth, slab and head courses, giwa, a light slot and
 //! flat X accents with engaged piers), the junction bay's jamb piers and its head on the tower's glass line.
 
@@ -12,47 +12,47 @@ use crate::study::pieces::collar::{BAY_MID, PIER, X_H, X_SHORT, X_Y};
 use crate::study::poly::{Edge, fpt};
 use crate::study::site::StadiumBay;
 
-/// The relief's projection, inside the roof's slot off the face (html line 475, `RP = 1.5`).
+/// The relief's projection, inside the roof's slot off the face (html line 503, `RP = 1.5`).
 const RP: f64 = 1.5;
 /// The halving divisor (`RP / 2`, `(a + b) / 2`).
 const HALF: f64 = 2.0;
-/// The end piers' light line: its distance along the flank, foot, top and distance out (html line 479).
+/// The end piers' light line: its distance along the flank, foot, top and distance out (html line 507).
 const END_LINE: [f64; 4] = [12.5, 12.0, 88.0, 0.7];
-/// The flanks' distance in from the junction bay (html line 481, `bay.r0 - 20`).
+/// The flanks' distance in from the junction bay (html line 509, `bay.r0 - 20`).
 const FLANK_GAP: f64 = 20.0;
-/// A relief course's setback from the relief's half projection (html lines 483 and 484, `RP / 2 - 0.25`).
+/// A relief course's setback from the relief's half projection (html lines 511 and 512, `RP / 2 - 0.25`).
 const COURSE_SET: f64 = 0.25;
-/// A relief course's depth past the relief (html lines 483 and 484, `RP + 0.5`).
+/// A relief course's depth past the relief (html lines 511 and 512, `RP + 0.5`).
 const COURSE_DEEP: f64 = 0.5;
-/// The plinth and slab courses: centre height and height (html lines 483 and 484).
+/// The plinth and slab courses: centre height and height (html lines 511 and 512).
 const COURSES: [[f64; 2]; 2] = [[6.0, 12.0], [99.0, 22.0]];
-/// The head band's centre height and height (html lines 485 and 502).
+/// The head band's centre height and height (html lines 513 and 530).
 const HEAD: [f64; 2] = [120.0, 20.0];
-/// The head band's setback from the relief's half projection (html lines 485 and 502, `RP / 2 - 3`).
+/// The head band's setback from the relief's half projection (html lines 513 and 530, `RP / 2 - 3`).
 const HEAD_SET: f64 = 3.0;
-/// The head band's depth past the relief (html lines 485 and 502, `RP + 6`).
+/// The head band's depth past the relief (html lines 513 and 530, `RP + 6`).
 const HEAD_DEEP: f64 = 6.0;
-/// The giwa over the head: centre height, distance in, height and depth (html lines 486 and 503).
+/// The giwa over the head: centre height, distance in, height and depth (html lines 514 and 531).
 const HEAD_GIWA: [f64; 4] = [129.0, 2.05, 2.6, 7.9];
-/// The light slot under the head: centre height, height and depth (html lines 487 and 504).
+/// The light slot under the head: centre height, height and depth (html lines 515 and 532).
 const HEAD_LINE: [f64; 3] = [112.0, 1.2, 0.5];
-/// The light slot's distance out past the relief (html lines 487 and 504, `RP + 0.1`).
+/// The light slot's distance out past the relief (html lines 515 and 532, `RP + 0.1`).
 const HEAD_LINE_OUT: f64 = 0.1;
-/// The flat X's bronze: distance out, width and depth (html lines 490 and 491).
+/// The flat X's bronze: distance out, width and depth (html lines 518 and 519).
 const X_BRONZE: [f64; 3] = [0.6, 3.4, 1.0];
-/// The flat X's light line: distance out, width, length short of the bronze's and depth (html lines 492 and 493).
+/// The flat X's light line: distance out, width, length short of the bronze's and depth (html lines 520 and 521).
 const X_LINE: [f64; 4] = [1.4, 1.4, 6.0, 0.5];
-/// A jamb pier's centre height and height (html line 498).
+/// A jamb pier's centre height and height (html line 526).
 const JAMB: [f64; 2] = [65.0, 130.0];
-/// A jamb pier's depth past the recess and the relief (html line 498, `RP - rec - 1`, `RP + rec + 1`).
+/// A jamb pier's depth past the recess and the relief (html line 526, `RP - rec - 1`, `RP + rec + 1`).
 const JAMB_DEEP: f64 = 1.0;
-/// A jamb pier's light line: foot and top (html line 499).
+/// A jamb pier's light line: foot and top (html line 527).
 const JAMB_LINE: [f64; 2] = [12.0, 110.0];
-/// The jamb's light line's distance out past the relief (html line 499, `RP + 0.15`).
+/// The jamb's light line's distance out past the relief (html line 527, `RP + 0.15`).
 const JAMB_LINE_OUT: f64 = 0.15;
 
-/// The relief's flat courses, head, giwa and light slot over `um`, `w` wide, set `back` behind the face (html lines 483
-/// to 487 at 0; the bay's head, 502 to 504, at `-rec`; the bay's head draws no plinth or slab course).
+/// The relief's flat courses, head, giwa and light slot over `um`, `w` wide, set `back` behind the face (html lines 511
+/// to 515 at 0; the bay's head, 530 to 532, at `-rec`; the bay's head draws no plinth or slab course).
 fn head(t: &mut Tower, f: &Edge, um: f64, w: f64, back: f64) -> Result<()> {
     let [hy, hh] = HEAD;
     fbox(

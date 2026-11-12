@@ -161,6 +161,11 @@ local function harness(withPlaylists: boolean): Harness
 				h.attrs[key] = value
 			end
 		end,
+		unpublish = function(keys)
+			for _, key in keys do
+				h.attrs[key] = nil
+			end
+		end,
 		connect = function(handler)
 			h.handler = handler
 			return function() end

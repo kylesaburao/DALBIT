@@ -1,10 +1,11 @@
 //! SKY GATE's leg stops (brief 64 items 21 and 22): a bank per leg (`wall` `LegA` on the study's -x leg, `LegB` on its
 //! +x leg), each stopping at the park's level (`LegPark1`, `LegPark2`) and at its leg's three sky terraces
-//! (`LegTerrace1` to `LegTerrace6`, numbered lowest first, the odd ones on the -x leg; html lines 815 and 846).
+//! (`LegTerrace1` to `LegTerrace6`, numbered lowest first, the odd ones on the -x leg; html lines 1044 and 1075).
 //!
-//! Each stop is a shell inside the leg behind the study's lift-stop portal (html line 847) on the leg's inner face, laid
-//! out in the face's frame (along it `u`, out from it `d`): the house lift lobby on a wall across plan x (G5's rule),
-//! its mouth facing the face, set back so all of it stands behind the face's glass ([`set_back`]); round it a floor (at
+//! Each stop is a shell inside the leg behind the study's lift-stop portal (html line 1076) on the leg's inner face, laid
+//! out in the face's frame (along it `u`, out from it `d`): the house lift lobby on a local wall across x (G5's rule),
+//! turned square to the tower ([`Turn`]) so its mouth faces the face straight, about the middle [`set_back`] gives it
+//! (so it stands behind the face's glass, which is checked); round it a floor (at
 //! the park the study's own), a ceiling over the portal's head and the lobby's, and a wall outside each side but the
 //! front, which is open. A threshold level with the stop's floor runs from the shell's front through the face (an
 //! opening recorded for the face's owner; the lowering cuts the face's glass at a terrace stop's portal and at a park
@@ -17,48 +18,48 @@ use seoul_core::facts::tower_key::TowerKey;
 use super::check::{RISER, StudySolid, study_solids};
 use super::geo::{self, plan, plan2, slab, upright};
 use super::hall::AISLE;
-use super::stops::{self, F_LIFT, F_SHELL, Stop, StopVolume};
+use super::stops::{self, F_LIFT, F_SHELL, Place, Stop, StopVolume};
 use super::{Acc, Ctx, M_LIFT, SOLID, StoreyRule, StudyChange, StudyFloor, StudyWall, Walk};
 use crate::Result;
-use crate::game::park::lobby::in_floor;
+use crate::game::park::lobby::{SQUARE, Turn, in_floor};
 use crate::game::park::pieces::ParkBox;
 use crate::game::park::{WALK_SITES, park_boxes};
 use crate::lower::LowerError;
-use crate::lower::limits::{COINCIDENT, MIN_THICKNESS, PANEL_DEPTH};
+use crate::lower::limits::{COINCIDENT, EPS, MIN_THICKNESS, PANEL_DEPTH};
 use crate::lower::opening::Door;
 use crate::lower::section::hull;
 use crate::names::{ElementId, ElementKind, Helper, Mat};
 use crate::study::park::PY;
 use crate::study::poly::{Edge, EdgeTag, fpt};
 
-/// The legs' inner faces (html lines 803 and 804, `clipX(Bp, -/+162.5)`), their length (`Bp`'s depth, html line 799),
+/// The legs' inner faces (html lines 1032 and 1033, `clipX(Bp, -/+162.5)`), their length (`Bp`'s depth, html line 1028),
 /// and each leg's first terrace over the legs' foot (`ty`, 150 and 255) at 1,700.
 const LEG_X: f64 = 162.5;
 const FACE_L: f64 = 375.0;
 const LEG_FOOT: f64 = 1700.0;
 const FIRST: [f64; 2] = [150.0, 255.0];
-/// The terraces' step, and how far under the legs' top (2,560) the last stops (html line 815).
+/// The terraces' step, and how far under the legs' top (2,560) the last stops (html line 1044).
 const STEP: f64 = 215.0;
 const LEG_TOP: f64 = 2560.0;
 const TOP_CLEAR: f64 = 90.0;
-/// The stop's floor over the terrace's slab (html line 846, `vy = ty + 2.6`).
+/// The stop's floor over the terrace's slab (html line 1075, `vy = ty + 2.6`).
 const FLOOR_RISE: f64 = 2.6;
-/// The portal (html line 847): its width, height, and its front (0.6 out, 1.2 deep).
+/// The portal (html line 1076): its width, height, and its front (0.6 out, 1.2 deep).
 const PORTAL_W: f64 = 46.0;
 const PORTAL_H: f64 = 21.0;
 const PORTAL_FRONT: f64 = 1.2;
-/// The inner face's glass's set-in (html line 808, `-1.5` on an `i` face).
+/// The inner face's glass's set-in (html line 1037, `-1.5` on an `i` face).
 const GLASS_IN: f64 = 1.5;
-/// The terrace's deck (html line 819): its width short of the face's less 110 (html line 816), its depth out.
+/// The terrace's deck (html line 1048): its width short of the face's less 110 (html line 1045), its depth out.
 const DECK: [f64; 2] = [4.0, 100.0];
 const TERRACE_SHORT: f64 = 110.0;
-/// The terrace slab's depth (html line 817, `fbox(T, 'soffit', f, um, ty, P / 2, W, 4, P)`).
+/// The terrace slab's depth (html line 1046, `fbox(T, 'soffit', f, um, ty, P / 2, W, 4, P)`).
 const SLAB_H: f64 = 4.0;
-/// The side screens' place from the stop's middle and their reach out (html lines 852 and 853).
+/// The side screens' place from the stop's middle and their reach out (html lines 1081 and 1082).
 const SCREEN_U: f64 = 24.0;
 const SCREEN_OUT: [f64; 2] = [1.5, 15.5];
 /// The html lines the leg stops stand behind: the terrace stop's portal.
-const SITE_PORTAL: u32 = 847;
+const SITE_PORTAL: u32 = 1076;
 /// Half: a middle.
 const HALF: f64 = 2.0;
 /// The banks' walls and their stops.
@@ -80,6 +81,9 @@ pub const WALK_PARK: &str = "a leg's park stop's lift to the park's walk";
 const OPENING: &str = "a leg's inner-face glass and its lift stop's portal, leaves and their light lines (html lines 847 to 851), where the stop's threshold crosses them";
 /// Why no park walk is found.
 const NO_PARK_WALK: &str = "no park walk surface at the park's level outside a leg's inner face";
+/// Why a leg's lobby can't be laid.
+const NOT_SQUARE: &str = "the tower's turn doesn't bring a leg's lift lobby square to its face";
+const PAST_GLASS: &str = "a leg's turned lift lobby reaches past the face's glass";
 
 /// The inner face of leg `k` (0 the -x leg, 1 the +x leg) as an edge, its normal into the opening.
 fn face(k: usize) -> Edge {
@@ -202,8 +206,9 @@ impl FaceFrame {
     }
 }
 
-/// The middle of a leg's lobby: behind the face's middle `p0` so that all of the lobby opening to `side` stands `clear`
-/// behind the face (behind the glass's back).
+/// The middle of a leg's lobby: behind the face's middle `p0` so that all of the lobby laid unturned, opening to `side`,
+/// stands `clear` behind the face (behind the glass's back). Turned square to the face about it, the lobby reaches no
+/// further out (checked in [`build`]).
 fn set_back(ctx: &Ctx, frame: &FaceFrame, p0: Vec2, side: f64, clear: f64) -> Vec2 {
     let (f, lay) = stops::frame(ctx, side, p0);
     let laid_at = |u: f64, v: f64| f.at(u, v, 0.0).plan();
@@ -237,7 +242,17 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, storey: &StoreyRule) -> Result<()>
         // The hall opens out of the leg, to the side along plan x of the face's outward normal.
         let side = frame.n.x.signum();
         let clear = GLASS_IN + PANEL_DEPTH;
-        let centre = set_back(ctx, &frame, p0, side, clear);
+        let tag = crate::study::PieceTag {
+            builder: acc.builder,
+            helper: Helper::Inline,
+            site: SITE_PORTAL,
+            call: 0,
+        };
+        let error = |why| LowerError::Unmapped { tag, why };
+        let turn = Turn::square(ctx.place.yaw_deg, set_back(ctx, &frame, p0, side, clear), tag)?;
+        if (turn.dir(Vec3::X * side).plan() - frame.n).length() > SQUARE {
+            return Err(error(NOT_SQUARE).into());
+        }
         let stop = Stop {
             floor: s.key,
             wall: Some(WALLS[s.leg]),
@@ -253,9 +268,9 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, storey: &StoreyRule) -> Result<()>
             ctx,
             acc,
             lift,
-            stops::frame(ctx, side, centre),
+            stops::turned(ctx, Place { side, turn }),
             s.z,
-            (SITE_PORTAL, s.park),
+            (SITE_PORTAL, s.park, stops::NO_PIT),
         )?;
         if !s.park {
             // The shell's floor is the lobby's: its sills, wholly in it, end a set under its top.
@@ -265,6 +280,9 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, storey: &StoreyRule) -> Result<()>
         }
         let um = f.l / HALF;
         let [ru, rd] = frame.extent(laid.footprint().into_iter());
+        if rd[1] > -clear + EPS {
+            return Err(error(PAST_GLASS).into());
+        }
         let ud = [
             [ru[0].min(um - PORTAL_W / HALF), ru[1].max(um + PORTAL_W / HALF)],
             [rd[0], -clear],
@@ -286,7 +304,7 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, storey: &StoreyRule) -> Result<()>
             DECK[1] / HALF
         };
         threshold(ctx, acc, shell_id, &frame, span, [clear, out], s.z, s.park)?;
-        let tp = laid.stop.teleport;
+        let tp = laid.teleport();
         acc.g.walks.push(Walk {
             name: if s.park { WALK_PARK } else { WALK_LEG },
             from: Vec3::new(tp.x, tp.y, s.z),
@@ -488,7 +506,8 @@ fn box2(p: &[Vec2]) -> (Vec2, Vec2) {
 /// rectangle `ud` (in the face's frame) but its front, toward the face, which is open; each of the study's stone and the
 /// house's core wall thick. The floor is the lobby's floor deep and a set (`Kit.Detail.COPLANAR_SET`) more, so the
 /// lobby's feet (its lift wall, sills and shafts, a floor deep) end inside it rather than in its underside; the sills,
-/// wholly in it, end a set under its top (`game::park::lobby::in_floor`).
+/// wholly in it, end a set under its top (`game::park::lobby::in_floor`). It runs on under the walls, so its edges lie
+/// in the walls' outer faces, never in the square lobby's back or sides ("No z-fighting").
 fn shell(
     ctx: &Ctx,
     acc: &mut Acc,
@@ -504,7 +523,8 @@ fn shell(
     let poly = frame.rect(u, d);
     if !park {
         let tag = acc.tag(Helper::Inline, SITE_PORTAL);
-        for row in slab(&poly, z[0] - ctx.lobby.car_slab - ctx.lobby.set, z[0], &stone, tag)? {
+        let under = frame.rect([u[0] - t, u[1] + t], [d[0] - t, d[1]]);
+        for row in slab(&under, z[0] - ctx.lobby.car_slab - ctx.lobby.set, z[0], &stone, tag)? {
             acc.push(id, row, SOLID, None);
         }
     }
@@ -574,7 +594,7 @@ fn park_floors(ctx: &Ctx, acc: &mut Acc, walks: &[ParkBox]) {
     }
 }
 
-/// A terrace's slab, deck and balustrades (html lines 817, 819, 821 and 823: along its front and its two sides) at the
+/// A terrace's slab, deck and balustrades (html lines 1046, 1048, 1050 and 1052: along its front and its two sides) at the
 /// stop's level `z`.
 fn terrace(ctx: &Ctx, acc: &mut Acc, f: &Edge, z: f64) {
     let um = f.l / HALF;
@@ -606,7 +626,7 @@ fn terrace(ctx: &Ctx, acc: &mut Acc, f: &Edge, z: f64) {
         poly: geo::ccw(deck),
         z,
     });
-    // The terrace's slab round the deck (html line 817), its top under the deck's.
+    // The terrace's slab round the deck (html line 1046), its top under the deck's.
     let slab: Vec<Vec2> = [[um - wt, 0.0], [um + wt, 0.0], [um + wt, p], [um - wt, p]]
         .iter()
         .map(|q| plan2(ctx.place, fpt(f, q[0], q[1])))

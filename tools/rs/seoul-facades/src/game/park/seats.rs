@@ -1,5 +1,5 @@
 //! The benches' Seats (the plan's section 6 item 4): the study draws each bench as an oak seat board on dark legs
-//! (html line 987); the game seats a sitter every [`ParkValues::seat_pitch`] along it, as today's Sky Garden benches do
+//! (html line 1217); the game seats a sitter every [`ParkValues::seat_pitch`] along it, as today's Sky Garden benches do
 //! (`studio/context/SkyGarden.luau`'s `bench`): `floor(length / pitch)` invisible Seats of equal width, each
 //! [`ParkValues::seat_t`] thick with its top on the board's top, across the board's whole depth. The study board keeps
 //! its place and size.
@@ -21,7 +21,7 @@ use crate::study::park::site;
 
 /// The Seats' finish: invisible (today's bench Seats, `Kit.Palette.Invisible`).
 pub const SEAT_FINISH: &str = "P:Invisible";
-/// The material of a bench's seat board (html line 987: oak, its legs dark).
+/// The material of a bench's seat board (html line 1217: oak, its legs dark).
 const BOARD: Mat = Mat::Oak;
 /// A Seat: players sit on it and stand on it; invisible, it casts no shadow.
 const SEAT_FLAGS: RowFlags = RowFlags {

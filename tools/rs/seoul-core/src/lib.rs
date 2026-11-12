@@ -15,6 +15,7 @@
 //! - [`decode`]: a section table (a committed page tree) back into rows, and its split into elements, the round
 //!   trip's and the diff report's reader.
 //! - [`compact`]: `seoul_rows_compact` per element.
+//! - [`diff_parts`]: a row as the diff report's part (`plandiff::Part`), the adapter every section's report shares.
 //! - [`tolerance`]: the one tolerance table.
 //! - [`finishes`]: the rows' finish keys resolved to their material and transparency through `kit`, each a graph
 //!   source item; a node's declared finishes, the writer's check and the compaction's opaque predicate.
@@ -34,6 +35,7 @@ pub mod assemble;
 pub mod compact;
 pub mod consts;
 pub mod decode;
+pub mod diff_parts;
 pub mod element;
 pub mod error;
 pub mod facts;

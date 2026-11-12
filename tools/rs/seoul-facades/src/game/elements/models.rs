@@ -7,7 +7,9 @@
 //! An element's Model name is its id's kind and indices joined by [`NAME_SEP`] (`slice-2-5-11`): stable, derived from
 //! the id (its Meta sourceId), and free of `/`, `|`, newlines, a leading `(` and the paths' `.`. A lobby is named by
 //! its floor and the container by its tower's key, as the paths need; a show run's Model by its run id
-//! ([`write_run_model`]), as today's are (no lift path runs through it).
+//! ([`write_run_model`]), as today's are (no lift path runs through it); a fit-out element's by its stop's floor
+//! ([`crate::game::fitout::model_name`]: `Fitout-SkyFloor-7-3`), in the container like every other decor element, since
+//! the stop's Model is a lobby element written after it.
 //!
 //! The row writer's Models rows carry every stream mode (the container's is `nonatomic`) and no level of detail, so
 //! [`write_models`] leaves `LevelOfDetail` unset and returns it as an [`Unwritten`]; the pages never write it.
@@ -18,6 +20,7 @@ use seoul_core::rows::{ElementWriter, Ref, Stream};
 use super::error::ElementError;
 use super::kind::{Kind, LevelOfDetail, Slot, StreamMode};
 use crate::Result;
+use crate::game::fitout;
 use crate::game::show::run_id;
 use crate::names::{ElementId, ElementPart, named_enum};
 
@@ -114,6 +117,9 @@ pub fn model_name(slot: &Slot) -> Result<String> {
     }
     if let Some(floor) = Floor::of_slot(slot) {
         return Ok(floor.as_str().to_owned());
+    }
+    if slot.kind == Kind::Fitout {
+        return fitout::model_name(slot);
     }
     let kind = slot.kind.element_kind().ok_or(ElementError::Container(*slot))?;
     let sep = NAME_SEP;

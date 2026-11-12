@@ -72,6 +72,11 @@ local function newRig(): (MixDecks.Decks<P>, Rig)
 				rig.attrs[key] = value
 			end
 		end,
+		unpublish = function(keys)
+			for _, key in keys do
+				rig.attrs[key] = nil
+			end
+		end,
 		connect = function(_handler)
 			return function() end
 		end,

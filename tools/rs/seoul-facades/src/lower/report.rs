@@ -39,6 +39,10 @@ named_enum! {
         Solid8 => "solid-8",
         /// A solid upright prism of another corner count.
         SolidOther => "solid-other",
+        /// A solid upright prism whose outline isn't convex (the junction seat's floor round the drum seam, its fans
+        /// over a shaft's corner): its cap's fan from point 0, as the study draws it, in convex runs, each cut as a
+        /// convex outline.
+        SolidFan => "solid-fan",
         /// A tapered four-corner prism that is an extrusion sideways (NEEDLE's fin courses).
         Tapered => "tapered",
         /// A tapered prism whose top is its bottom scaled (the pavilion roof).
@@ -61,6 +65,8 @@ named_enum! {
         CoreBlock => "core-block",
         /// A plinth prism (`collar`, stone from the street to the plinth's top), replaced by the ground level's band.
         Plinth => "plinth",
+        /// A junction seat's door leaf or pull, replaced by the same standing open (`game::ground::joint`).
+        DoorLeaf => "door-leaf",
         /// GUST's junction storey prism, lowered hollow: a panel behind each side face, so its sky stop stands inside.
         Hollow => "hollow",
     }
@@ -121,6 +127,8 @@ pub struct MapReport {
     pub merged: Vec<Merged>,
     /// The quads with no area, dropped.
     pub zero_area: Vec<PieceTag>,
+    /// The game's fits to the study (each a departure the user approved, one line each: `run::fit`).
+    pub fits: Vec<String>,
 }
 
 impl MapReport {
@@ -131,6 +139,7 @@ impl MapReport {
             families: BTreeMap::new(),
             merged: Vec::new(),
             zero_area: Vec::new(),
+            fits: Vec::new(),
         }
     }
 

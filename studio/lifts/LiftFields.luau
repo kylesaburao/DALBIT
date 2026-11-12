@@ -113,6 +113,7 @@ local function towerOf(rec: Tower, rootZ: number): Tower
 		doors = rec.doors,
 		directory = rec.directory,
 		tickets = rec.tickets,
+		frame = rec.frame,
 	}
 end
 

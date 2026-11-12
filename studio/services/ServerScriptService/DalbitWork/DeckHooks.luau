@@ -1,18 +1,16 @@
 --!strict
 -- The one place another system binds to the DJ decks (Decks) and the DJ's shifts, both ways: ServerScriptService.DalbitMix
 -- binds it, so Work.server and Decks need nothing of the mixer or its DJ line. Work.server attaches the Decks it made and its
--- shift seam (WorkSeam: DeckSeats'), and forwards Decks' played, padFired and stopped hooks to the bound handlers; a system
--- without a bound handler loses nothing, and with no hall claim the decks and the WORK panel are exactly as without this
--- module's claim.
+-- shift seam (WorkSeam: DeckSeats'), and forwards Decks' stopped hook to the bound handler; a system without a bound
+-- handler loses nothing, and with no hall claim the decks and the WORK panel are exactly as without this module's claim.
 --
---   DeckHooks.bind(h: Handlers) -> () -> ()   the handlers (Decks.Ctx.played, padFired and stopped) take over, replacing any bound
+--   DeckHooks.bind(h: Handlers) -> () -> ()   the handlers (Decks.Ctx.stopped, line and remove) take over, replacing any bound
 --                                 before; returns the unbind, which clears them only while they are still the bound ones
 --   DeckHooks.hype(player) -> boolean   the player's deck HYPE (Decks.hype, HypeGap included); false when no decks are
 --                                 attached (a warn, once until they attach) or when the deck refuses or isn't held
 --   DeckHooks.attach(decks: HypeSeam) -> () -> ()   Work.server: the decks now running; returns the detach, which the script's
 --                                 Scope runs (a stale detach leaves a newer attach alone)
---   DeckHooks.played(player, zone, key, start, mixed) / DeckHooks.padFired(player, zone, pad, at) / DeckHooks.stopped(player)   Work.server's
---                                 forwards into the bound handlers (nil-safe)
+--   DeckHooks.stopped(player)     Work.server's forward into the bound handler (nil-safe)
 --   DeckHooks.line(player) -> boolean   Work.server: a press of the line chip (the WORK panel's HALL DJ, from server start) goes
 --                                 to the bound line handler; false when none is bound (a warn, once until one binds)
 --   DeckHooks.remove(staffPlayer, bar)   the staff tools' REMOVE DJ (bar: and bar them) into the bound remove handler; a
@@ -41,17 +39,17 @@
 --                                 role (a guest without the DJ unlock earns nothing, and a Completed unseat ends as Left)
 --   DeckHooks.busy(player) -> boolean   the DJ's idle clock restarted, nothing paid (the mixer calls it each tick a deck is
 --                                 on air with the DJ in reach); false off a line chip's shift
---   DeckHooks.active(player) -> boolean   on a line chip's shift (the hall's; ECLIPSE's deck is not these calls')
+--   DeckHooks.active(player) -> boolean   on a line chip's shift (the hall's, whose chip seats every venue's DJs)
 --   DeckHooks.may(player, role) -> boolean   WorkAccess's role lock: a player who may not work the role earns nothing. The line chip's
 --                                 role is WorkNames.Role.Dj ("Dj"), the roster role of its NPC (WorkRules.chips) and the key of
 --                                 Kit.Profile.RoleLocks, so the DJ unlock and this agree. Asked before Work attaches its shifts, it
 --                                 yields until the attach (woken by attachWork, no polling) for at most DeckHooks.AttachWaitSeconds,
 --                                 so a staff or pass holder is never refused by start-up order; false with a warn when the bound
 --                                 passes, or at once from a thread that cannot yield
--- The hall claim (the binding system's; Work.server and Decks read it):
---   DeckHooks.claimHall() -> () -> ()   the line chip's deck is the DJ line's: its NEXT, SKIP, pads, CROSSFADE and DROP off, the
---                                 chip reading WorkConfig.JoinLine and its press going to the line handler; returns the unclaim
---                                 (a stale unclaim leaves a newer claim alone)
+-- The hall claim (the binding system's; WorkRequests reads it):
+--   DeckHooks.claimHall() -> () -> ()   the line chip's deck is the DJ line's: a DJ line seat that leaves the server is the
+--                                 line's to end (WorkRequests); returns the unclaim (a stale unclaim leaves a newer claim
+--                                 alone)
 --   DeckHooks.hallClaimed() -> boolean
 --   DeckHooks.Outcome             frozen { Completed, Forfeit, Left }
 -- Types: Handlers, HypeSeam, WorkSeam, Outcome.
@@ -59,8 +57,6 @@
 -- is Work.server for the attaches and detaches, and the binding system (DalbitMix) for bind, unbind, claim and unclaim.
 -- ModuleScript at ServerScriptService.DalbitWork.DeckHooks.
 export type Handlers = {
-	played: ((player: Player, zone: string, key: string, start: number, mixed: boolean) -> ())?,
-	padFired: ((player: Player, zone: string, pad: string, at: number) -> ())?,
 	stopped: ((player: Player) -> ())?,
 	line: ((player: Player) -> ())?,
 	remove: ((staffPlayer: Player, bar: boolean) -> ())?,
@@ -152,20 +148,6 @@ function DeckHooks.hype(player: Player): boolean
 		return false
 	end
 	return decks.hype(player)
-end
-
-function DeckHooks.played(player: Player, zone: string, key: string, start: number, mixed: boolean)
-	local h = bound
-	if h ~= nil and h.played ~= nil then
-		h.played(player, zone, key, start, mixed)
-	end
-end
-
-function DeckHooks.padFired(player: Player, zone: string, pad: string, at: number)
-	local h = bound
-	if h ~= nil and h.padFired ~= nil then
-		h.padFired(player, zone, pad, at)
-	end
 end
 
 function DeckHooks.stopped(player: Player)

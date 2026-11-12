@@ -4,12 +4,12 @@
 //! - **Show** `{ Venue, Runs = { { Model, Run } } }`: each run's Model by its global Models index (the run element's
 //!   first Models row, its run Model), as `SeoulTowers.read` checks it.
 //! - **Lifts** `{ [towerKey]: { [floorKey]: row } }`: every lift stop's row (`run::lifts::LiftFact`, the fields
-//!   `LiftTowerRows` reads), lowest first.
+//!   `LiftTowerRows` reads, a turned lobby's `turn` and `pivot` `{ x, y }` last), lowest first.
 //! - **LobbyOpenings** `{ [towerKey]: { { kind, poly, z0, z1 } } }`: G3b's hall's openings (`run::openings`, the
 //!   street entrance's cut), whose entrance `game::ground::places` reads back;
 //! - **Terraces**: none per tower, G3b's hall having no terrace (brief 64 item 27: no data from today's towers);
-//! - **BelowHeads**: kept as the committed Towers page holds it ([`kept`]): Below's landings, which G3's ground level
-//!   reads back (`game::ground::places`).
+//! - **BelowHeads**: Below's landings as the run built from them (`game::ground::places::below_heads`: Below's heads
+//!   fact joined with the Towers section's own fields), which `game::ground::places::read` reads back.
 //! - **Facade** `{ detail, towers }` with no facade rows (`FacadeCount` 0 per tower), as `seoul_towers.facade_view`
 //!   writes a kit tower: each tower one ring pair, its grade footprint at the street and at `LOBBY_TOP`, its top
 //!   there, so the rule builds nothing. Its `detail` holds the values `SeoulTowers.read` checks (the Meta group and the
@@ -19,11 +19,7 @@
 //! (`SeoulShowPlan.luau`, [`crate::page::show_plan`]); the other tables of today's Python Towers (Frame, Arrivals,
 //! SkyFloors, Galleries, Lowest) have no reader in the Luau.
 
-use std::path::Path;
-
-use luaupage::{Map, Number, Value, read_tree};
-use seoul_core::assemble::headers::MODULE_EXT;
-use seoul_core::assemble::section_module;
+use luaupage::{Map, Number, Value};
 use seoul_core::assemble::{Assembly, SectionExtras};
 use seoul_core::peers::key::{X, Y};
 use seoul_core::rows::names::VENUE_ID;
@@ -31,7 +27,7 @@ use seoul_core::rows::names::VENUE_ID;
 use crate::game::ground::places::key;
 use crate::game::seal::glyphs::hangul;
 use crate::names::ElementId;
-use crate::page::element::{META_GROUP, SECTION, rows_id};
+use crate::page::element::{META_GROUP, rows_id};
 use crate::run::error::{Result, RunError};
 use crate::run::lifts::LiftFact;
 use crate::run::{GRADE_Y, RunOut, TowerRun};
@@ -54,8 +50,6 @@ pub const KEY_TERRACES: &str = "Terraces";
 pub const KEY_LOBBY_OPENINGS: &str = "LobbyOpenings";
 /// The below-street heads by tower (Below's landings).
 pub const KEY_BELOW_HEADS: &str = "BelowHeads";
-/// The tables kept from the committed page, in the order they are written.
-pub const KEPT: [&str; 1] = [KEY_BELOW_HEADS];
 /// The facade's table and its fields (`SeoulTowersFacade`'s `Facade`, `Detail` and `RawTower`).
 pub const KEY_FACADE: &str = "Facade";
 /// Its facade rule's per-tower counts.
@@ -117,15 +111,7 @@ pub fn extras(run: &RunOut, assembly: &Assembly) -> Result<SectionExtras> {
         (KEY_LOBBY_OPENINGS.to_owned(), Value::Map(openings(run)?)),
         (KEY_TERRACES.to_owned(), Value::Map(map::<String>(Vec::new())?)),
     ];
-    for key in KEPT {
-        let value = run
-            .kept
-            .iter()
-            .find(|(k, _)| k == key)
-            .map(|(_, v)| v.clone())
-            .ok_or_else(|| RunError::Value(format!("the run kept no {key}")))?;
-        after.push((key.to_owned(), value));
-    }
+    after.push((KEY_BELOW_HEADS.to_owned(), run.heads.clone()));
     after.extend([
         (KEY_FACADE.to_owned(), Value::Map(facade)),
         (KEY_FACADE_COUNT.to_owned(), Value::Map(map(counts)?)),
@@ -135,22 +121,6 @@ pub fn extras(run: &RunOut, assembly: &Assembly) -> Result<SectionExtras> {
         after,
         typed: Vec::new(),
     })
-}
-
-/// The tables [`KEPT`] as the committed Towers page in `folder` (`studio/context`) holds them.
-pub fn kept(folder: &Path) -> Result<Vec<(String, Value)>> {
-    let tree = read_tree(&folder.join(format!("{}{MODULE_EXT}", section_module(SECTION))))?;
-    let section = tree
-        .as_map()
-        .ok_or_else(|| RunError::Value(format!("the committed {SECTION} page is not a table")))?;
-    KEPT.iter()
-        .map(|key| {
-            let value = section
-                .get(key)
-                .ok_or_else(|| RunError::Value(format!("the committed {SECTION} page has no {key}")))?;
-            Ok(((*key).to_owned(), value.clone()))
-        })
-        .collect()
 }
 
 /// The `Lifts` table: each tower with stops, its rows by floor key, lowest first.
@@ -226,6 +196,12 @@ fn lift_row(l: &LiftFact) -> Result<Map> {
         ("directory", point(l.directory)?),
         ("teleport", point(l.teleport)?),
     ]);
+    if let Some(turn) = l.turn {
+        row.push(("turn", num(turn)?));
+    }
+    if let Some([x, y]) = l.pivot {
+        row.push(("pivot", Value::Map(map(vec![(X, num(x)?), (Y, num(y)?)])?)));
+    }
     map(row)
 }
 

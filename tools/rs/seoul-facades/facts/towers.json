@@ -1,0 +1,6118 @@
+{
+  "schema": 3,
+  "towers": [
+    {
+      "key": "Needle",
+      "nameEn": "NEEDLE",
+      "nameKo": "바늘",
+      "centre": [
+        2252.067,
+        -200.0
+      ],
+      "yawDeg": -90.0,
+      "footprint": [
+        [
+          1938.287,
+          -273.516
+        ],
+        [
+          1952.067,
+          -402.855
+        ],
+        [
+          2049.211,
+          -500.0
+        ],
+        [
+          2191.767,
+          -616.297
+        ],
+        [
+          2208.067,
+          -616.298
+        ],
+        [
+          2296.067,
+          -616.298
+        ],
+        [
+          2312.367,
+          -616.297
+        ],
+        [
+          2454.922,
+          -500.0
+        ],
+        [
+          2552.067,
+          -402.855
+        ],
+        [
+          2668.363,
+          -260.3
+        ],
+        [
+          2668.364,
+          -244.0
+        ],
+        [
+          2668.364,
+          -156.0
+        ],
+        [
+          2668.363,
+          -139.7
+        ],
+        [
+          2552.067,
+          2.855
+        ],
+        [
+          2454.922,
+          100.0
+        ],
+        [
+          2312.367,
+          216.294
+        ],
+        [
+          2296.067,
+          216.296
+        ],
+        [
+          2208.067,
+          216.296
+        ],
+        [
+          2191.767,
+          216.294
+        ],
+        [
+          2049.211,
+          100.0
+        ],
+        [
+          1952.067,
+          2.855
+        ],
+        [
+          1938.287,
+          -126.484
+        ]
+      ],
+      "gradeParts": [
+        [
+          [
+            2192.067,
+            -615.0
+          ],
+          [
+            2312.067,
+            -615.0
+          ],
+          [
+            2312.067,
+            -463.0
+          ],
+          [
+            2192.067,
+            -463.0
+          ]
+        ],
+        [
+          [
+            2515.067,
+            -260.0
+          ],
+          [
+            2667.067,
+            -260.0
+          ],
+          [
+            2667.067,
+            -140.0
+          ],
+          [
+            2515.067,
+            -140.0
+          ]
+        ],
+        [
+          [
+            2192.067,
+            63.0
+          ],
+          [
+            2312.067,
+            63.0
+          ],
+          [
+            2312.067,
+            215.0
+          ],
+          [
+            2192.067,
+            215.0
+          ]
+        ],
+        [
+          [
+            1995.567,
+            -446.355
+          ],
+          [
+            2049.211,
+            -500.0
+          ],
+          [
+            2454.922,
+            -500.0
+          ],
+          [
+            2552.067,
+            -402.855
+          ],
+          [
+            2552.067,
+            2.855
+          ],
+          [
+            2454.922,
+            100.0
+          ],
+          [
+            2049.211,
+            100.0
+          ],
+          [
+            1995.567,
+            46.355
+          ]
+        ],
+        [
+          [
+            1977.567,
+            -84.5
+          ],
+          [
+            1995.567,
+            -84.5
+          ],
+          [
+            1995.567,
+            46.355
+          ],
+          [
+            1977.567,
+            28.355
+          ]
+        ],
+        [
+          [
+            1977.567,
+            -428.355
+          ],
+          [
+            1995.567,
+            -446.355
+          ],
+          [
+            1995.567,
+            -315.5
+          ],
+          [
+            1977.567,
+            -315.5
+          ]
+        ],
+        [
+          [
+            1952.067,
+            -17.5
+          ],
+          [
+            1977.567,
+            -17.5
+          ],
+          [
+            1977.567,
+            28.355
+          ],
+          [
+            1952.067,
+            2.855
+          ]
+        ],
+        [
+          [
+            1952.067,
+            -402.855
+          ],
+          [
+            1977.567,
+            -428.355
+          ],
+          [
+            1977.567,
+            -382.5
+          ],
+          [
+            1952.067,
+            -382.5
+          ]
+        ],
+        [
+          [
+            1938.287,
+            -126.484
+          ],
+          [
+            1938.655,
+            -127.688
+          ],
+          [
+            1978.5,
+            -115.429
+          ],
+          [
+            1978.5,
+            -114.111
+          ]
+        ],
+        [
+          [
+            1938.287,
+            -273.516
+          ],
+          [
+            1978.5,
+            -285.889
+          ],
+          [
+            1978.5,
+            -284.572
+          ],
+          [
+            1938.655,
+            -272.312
+          ]
+        ],
+        [
+          [
+            1961.5,
+            -260.5
+          ],
+          [
+            1982.5,
+            -260.5
+          ],
+          [
+            1980.02,
+            -258.02
+          ],
+          [
+            1963.98,
+            -258.02
+          ]
+        ],
+        [
+          [
+            1980.02,
+            -258.02
+          ],
+          [
+            1982.5,
+            -260.5
+          ],
+          [
+            1982.5,
+            -240.5
+          ],
+          [
+            1980.02,
+            -242.98
+          ]
+        ],
+        [
+          [
+            1961.5,
+            -240.5
+          ],
+          [
+            1963.98,
+            -242.98
+          ],
+          [
+            1980.02,
+            -242.98
+          ],
+          [
+            1982.5,
+            -240.5
+          ]
+        ],
+        [
+          [
+            1961.5,
+            -260.5
+          ],
+          [
+            1963.98,
+            -258.02
+          ],
+          [
+            1963.98,
+            -242.98
+          ],
+          [
+            1961.5,
+            -240.5
+          ]
+        ],
+        [
+          [
+            1961.5,
+            -159.5
+          ],
+          [
+            1982.5,
+            -159.5
+          ],
+          [
+            1980.02,
+            -157.02
+          ],
+          [
+            1963.98,
+            -157.02
+          ]
+        ],
+        [
+          [
+            1980.02,
+            -157.02
+          ],
+          [
+            1982.5,
+            -159.5
+          ],
+          [
+            1982.5,
+            -139.5
+          ],
+          [
+            1980.02,
+            -141.98
+          ]
+        ],
+        [
+          [
+            1961.5,
+            -139.5
+          ],
+          [
+            1963.98,
+            -141.98
+          ],
+          [
+            1980.02,
+            -141.98
+          ],
+          [
+            1982.5,
+            -139.5
+          ]
+        ],
+        [
+          [
+            1961.5,
+            -159.5
+          ],
+          [
+            1963.98,
+            -157.02
+          ],
+          [
+            1963.98,
+            -141.98
+          ],
+          [
+            1961.5,
+            -139.5
+          ]
+        ],
+        [
+          [
+            1982.5,
+            -260.5
+          ],
+          [
+            1995.067,
+            -255.027
+          ],
+          [
+            1995.067,
+            -240.5
+          ],
+          [
+            1982.5,
+            -240.5
+          ]
+        ],
+        [
+          [
+            1982.5,
+            -159.5
+          ],
+          [
+            1995.067,
+            -159.5
+          ],
+          [
+            1995.067,
+            -153.52
+          ],
+          [
+            1982.5,
+            -153.52
+          ]
+        ],
+        [
+          [
+            1982.5,
+            -153.52
+          ],
+          [
+            1995.067,
+            -153.52
+          ],
+          [
+            1995.067,
+            -144.974
+          ],
+          [
+            1982.5,
+            -139.5
+          ]
+        ],
+        [
+          [
+            1975.567,
+            -74.5
+          ],
+          [
+            1977.567,
+            -74.5
+          ],
+          [
+            1977.567,
+            -17.5
+          ],
+          [
+            1975.567,
+            -17.5
+          ]
+        ],
+        [
+          [
+            1975.567,
+            -382.5
+          ],
+          [
+            1977.567,
+            -382.5
+          ],
+          [
+            1977.567,
+            -325.5
+          ],
+          [
+            1975.567,
+            -325.5
+          ]
+        ],
+        [
+          [
+            1975.567,
+            -94.5
+          ],
+          [
+            1996.067,
+            -94.5
+          ],
+          [
+            1996.067,
+            -74.5
+          ],
+          [
+            1975.567,
+            -74.5
+          ]
+        ],
+        [
+          [
+            1975.567,
+            -325.5
+          ],
+          [
+            1996.067,
+            -325.5
+          ],
+          [
+            1996.067,
+            -305.5
+          ],
+          [
+            1975.567,
+            -305.5
+          ]
+        ],
+        [
+          [
+            1978.5,
+            -115.429
+          ],
+          [
+            1995.067,
+            -115.429
+          ],
+          [
+            1995.067,
+            -94.5
+          ],
+          [
+            1978.5,
+            -94.5
+          ]
+        ],
+        [
+          [
+            1978.5,
+            -305.5
+          ],
+          [
+            1995.067,
+            -305.5
+          ],
+          [
+            1995.067,
+            -284.572
+          ],
+          [
+            1978.5,
+            -284.572
+          ]
+        ],
+        [
+          [
+            1977.0,
+            -114.1
+          ],
+          [
+            1978.5,
+            -114.1
+          ],
+          [
+            1978.5,
+            -94.5
+          ],
+          [
+            1977.0,
+            -94.5
+          ]
+        ],
+        [
+          [
+            1977.0,
+            -305.5
+          ],
+          [
+            1978.5,
+            -305.5
+          ],
+          [
+            1978.5,
+            -285.9
+          ],
+          [
+            1977.0,
+            -285.9
+          ]
+        ],
+        [
+          [
+            1978.5,
+            -168.0
+          ],
+          [
+            1995.567,
+            -168.0
+          ],
+          [
+            1995.567,
+            -115.429
+          ],
+          [
+            1978.5,
+            -115.429
+          ]
+        ],
+        [
+          [
+            1978.5,
+            -186.0
+          ],
+          [
+            1995.487,
+            -186.0
+          ],
+          [
+            1995.487,
+            -168.0
+          ],
+          [
+            1978.5,
+            -168.0
+          ]
+        ],
+        [
+          [
+            1978.5,
+            -284.572
+          ],
+          [
+            1995.567,
+            -284.572
+          ],
+          [
+            1995.567,
+            -186.0
+          ],
+          [
+            1978.5,
+            -186.0
+          ]
+        ],
+        [
+          [
+            2191.767,
+            -616.297
+          ],
+          [
+            2200.367,
+            -616.297
+          ],
+          [
+            2200.367,
+            -602.157
+          ],
+          [
+            2191.767,
+            -602.157
+          ]
+        ],
+        [
+          [
+            2303.767,
+            -616.297
+          ],
+          [
+            2312.367,
+            -616.297
+          ],
+          [
+            2312.367,
+            -602.157
+          ],
+          [
+            2303.767,
+            -602.157
+          ]
+        ],
+        [
+          [
+            2652.104,
+            -260.3
+          ],
+          [
+            2668.363,
+            -260.3
+          ],
+          [
+            2668.363,
+            -251.7
+          ],
+          [
+            2652.104,
+            -251.7
+          ]
+        ],
+        [
+          [
+            2652.104,
+            -148.3
+          ],
+          [
+            2668.363,
+            -148.3
+          ],
+          [
+            2668.363,
+            -139.7
+          ],
+          [
+            2652.104,
+            -139.7
+          ]
+        ],
+        [
+          [
+            2303.767,
+            196.706
+          ],
+          [
+            2312.367,
+            196.706
+          ],
+          [
+            2312.367,
+            216.294
+          ],
+          [
+            2303.767,
+            216.294
+          ]
+        ],
+        [
+          [
+            2191.767,
+            196.706
+          ],
+          [
+            2200.367,
+            196.706
+          ],
+          [
+            2200.367,
+            216.294
+          ],
+          [
+            2191.767,
+            216.294
+          ]
+        ],
+        [
+          [
+            2208.067,
+            -616.298
+          ],
+          [
+            2210.067,
+            -616.298
+          ],
+          [
+            2210.067,
+            -602.557
+          ],
+          [
+            2208.067,
+            -602.557
+          ]
+        ],
+        [
+          [
+            2294.067,
+            -616.298
+          ],
+          [
+            2296.067,
+            -616.298
+          ],
+          [
+            2296.067,
+            -602.557
+          ],
+          [
+            2294.067,
+            -602.557
+          ]
+        ],
+        [
+          [
+            2652.503,
+            -244.0
+          ],
+          [
+            2668.364,
+            -244.0
+          ],
+          [
+            2668.364,
+            -242.0
+          ],
+          [
+            2652.503,
+            -242.0
+          ]
+        ],
+        [
+          [
+            2652.503,
+            -158.0
+          ],
+          [
+            2668.364,
+            -158.0
+          ],
+          [
+            2668.364,
+            -156.0
+          ],
+          [
+            2652.503,
+            -156.0
+          ]
+        ],
+        [
+          [
+            2294.067,
+            197.104
+          ],
+          [
+            2296.067,
+            197.104
+          ],
+          [
+            2296.067,
+            216.296
+          ],
+          [
+            2294.067,
+            216.296
+          ]
+        ],
+        [
+          [
+            2208.067,
+            197.104
+          ],
+          [
+            2210.067,
+            197.104
+          ],
+          [
+            2210.067,
+            216.296
+          ],
+          [
+            2208.067,
+            216.296
+          ]
+        ],
+        [
+          [
+            2221.067,
+            -615.799
+          ],
+          [
+            2233.067,
+            -615.799
+          ],
+          [
+            2233.067,
+            -602.456
+          ],
+          [
+            2221.067,
+            -602.456
+          ]
+        ],
+        [
+          [
+            2271.067,
+            -615.799
+          ],
+          [
+            2283.067,
+            -615.799
+          ],
+          [
+            2283.067,
+            -602.456
+          ],
+          [
+            2271.067,
+            -602.456
+          ]
+        ],
+        [
+          [
+            2652.402,
+            -231.0
+          ],
+          [
+            2667.865,
+            -231.0
+          ],
+          [
+            2667.865,
+            -219.0
+          ],
+          [
+            2652.402,
+            -219.0
+          ]
+        ],
+        [
+          [
+            2652.402,
+            -181.0
+          ],
+          [
+            2667.865,
+            -181.0
+          ],
+          [
+            2667.865,
+            -169.0
+          ],
+          [
+            2652.402,
+            -169.0
+          ]
+        ],
+        [
+          [
+            2271.067,
+            197.003
+          ],
+          [
+            2283.067,
+            197.003
+          ],
+          [
+            2283.067,
+            215.797
+          ],
+          [
+            2271.067,
+            215.797
+          ]
+        ],
+        [
+          [
+            2221.067,
+            197.003
+          ],
+          [
+            2233.067,
+            197.003
+          ],
+          [
+            2233.067,
+            215.797
+          ],
+          [
+            2221.067,
+            215.797
+          ]
+        ],
+        [
+          [
+            1994.467,
+            -264.26
+          ],
+          [
+            1994.867,
+            -264.26
+          ],
+          [
+            1994.867,
+            -256.127
+          ],
+          [
+            1994.467,
+            -256.127
+          ]
+        ],
+        [
+          [
+            1994.467,
+            -272.594
+          ],
+          [
+            1994.867,
+            -272.594
+          ],
+          [
+            1994.867,
+            -264.46
+          ],
+          [
+            1994.467,
+            -264.46
+          ]
+        ],
+        [
+          [
+            1994.467,
+            -199.9
+          ],
+          [
+            1994.867,
+            -199.9
+          ],
+          [
+            1994.867,
+            -191.767
+          ],
+          [
+            1994.467,
+            -191.767
+          ]
+        ],
+        [
+          [
+            1994.467,
+            -208.234
+          ],
+          [
+            1994.867,
+            -208.234
+          ],
+          [
+            1994.867,
+            -200.1
+          ],
+          [
+            1994.467,
+            -200.1
+          ]
+        ],
+        [
+          [
+            1994.467,
+            -135.54
+          ],
+          [
+            1994.867,
+            -135.54
+          ],
+          [
+            1994.867,
+            -127.407
+          ],
+          [
+            1994.467,
+            -127.407
+          ]
+        ],
+        [
+          [
+            1994.467,
+            -143.874
+          ],
+          [
+            1994.867,
+            -143.874
+          ],
+          [
+            1994.867,
+            -135.74
+          ],
+          [
+            1994.467,
+            -135.74
+          ]
+        ],
+        [
+          [
+            2239.067,
+            -615.799
+          ],
+          [
+            2265.067,
+            -615.799
+          ],
+          [
+            2265.067,
+            -602.456
+          ],
+          [
+            2239.067,
+            -602.456
+          ]
+        ],
+        [
+          [
+            2652.402,
+            -213.0
+          ],
+          [
+            2667.865,
+            -213.0
+          ],
+          [
+            2667.865,
+            -187.0
+          ],
+          [
+            2652.402,
+            -187.0
+          ]
+        ],
+        [
+          [
+            2239.067,
+            197.003
+          ],
+          [
+            2265.067,
+            197.003
+          ],
+          [
+            2265.067,
+            215.797
+          ],
+          [
+            2239.067,
+            215.797
+          ]
+        ],
+        [
+          [
+            2189.967,
+            -593.0
+          ],
+          [
+            2192.767,
+            -593.0
+          ],
+          [
+            2192.767,
+            -491.0
+          ],
+          [
+            2189.967,
+            -491.0
+          ]
+        ],
+        [
+          [
+            2311.367,
+            -593.0
+          ],
+          [
+            2314.167,
+            -593.0
+          ],
+          [
+            2314.167,
+            -491.0
+          ],
+          [
+            2311.367,
+            -491.0
+          ]
+        ],
+        [
+          [
+            2185.067,
+            -480.2
+          ],
+          [
+            2191.067,
+            -480.2
+          ],
+          [
+            2191.067,
+            -474.2
+          ],
+          [
+            2185.067,
+            -474.2
+          ]
+        ],
+        [
+          [
+            2313.067,
+            -480.2
+          ],
+          [
+            2319.067,
+            -480.2
+          ],
+          [
+            2319.067,
+            -474.2
+          ],
+          [
+            2313.067,
+            -474.2
+          ]
+        ],
+        [
+          [
+            2543.067,
+            -262.1
+          ],
+          [
+            2645.067,
+            -262.1
+          ],
+          [
+            2645.067,
+            -259.3
+          ],
+          [
+            2543.067,
+            -259.3
+          ]
+        ],
+        [
+          [
+            2543.067,
+            -140.7
+          ],
+          [
+            2645.067,
+            -140.7
+          ],
+          [
+            2645.067,
+            -137.9
+          ],
+          [
+            2543.067,
+            -137.9
+          ]
+        ],
+        [
+          [
+            2526.267,
+            -267.0
+          ],
+          [
+            2532.267,
+            -267.0
+          ],
+          [
+            2532.267,
+            -261.0
+          ],
+          [
+            2526.267,
+            -261.0
+          ]
+        ],
+        [
+          [
+            2526.267,
+            -139.0
+          ],
+          [
+            2532.267,
+            -139.0
+          ],
+          [
+            2532.267,
+            -133.0
+          ],
+          [
+            2526.267,
+            -133.0
+          ]
+        ],
+        [
+          [
+            2311.367,
+            91.0
+          ],
+          [
+            2314.167,
+            91.0
+          ],
+          [
+            2314.167,
+            193.0
+          ],
+          [
+            2311.367,
+            193.0
+          ]
+        ],
+        [
+          [
+            2189.967,
+            91.0
+          ],
+          [
+            2192.767,
+            91.0
+          ],
+          [
+            2192.767,
+            193.0
+          ],
+          [
+            2189.967,
+            193.0
+          ]
+        ],
+        [
+          [
+            2313.067,
+            74.2
+          ],
+          [
+            2319.067,
+            74.2
+          ],
+          [
+            2319.067,
+            80.2
+          ],
+          [
+            2313.067,
+            80.2
+          ]
+        ],
+        [
+          [
+            2185.067,
+            74.2
+          ],
+          [
+            2191.067,
+            74.2
+          ],
+          [
+            2191.067,
+            80.2
+          ],
+          [
+            2185.067,
+            80.2
+          ]
+        ],
+        [
+          [
+            1994.067,
+            -256.027
+          ],
+          [
+            1995.067,
+            -256.027
+          ],
+          [
+            1995.067,
+            -255.027
+          ],
+          [
+            1994.067,
+            -255.027
+          ]
+        ],
+        [
+          [
+            1994.067,
+            -273.694
+          ],
+          [
+            1995.067,
+            -273.694
+          ],
+          [
+            1995.067,
+            -272.694
+          ],
+          [
+            1994.067,
+            -272.694
+          ]
+        ],
+        [
+          [
+            1994.067,
+            -191.667
+          ],
+          [
+            1995.067,
+            -191.667
+          ],
+          [
+            1995.067,
+            -190.667
+          ],
+          [
+            1994.067,
+            -190.667
+          ]
+        ],
+        [
+          [
+            1994.067,
+            -209.334
+          ],
+          [
+            1995.067,
+            -209.334
+          ],
+          [
+            1995.067,
+            -208.334
+          ],
+          [
+            1994.067,
+            -208.334
+          ]
+        ],
+        [
+          [
+            1994.067,
+            -127.307
+          ],
+          [
+            1995.067,
+            -127.307
+          ],
+          [
+            1995.067,
+            -126.307
+          ],
+          [
+            1994.067,
+            -126.307
+          ]
+        ],
+        [
+          [
+            1994.067,
+            -144.974
+          ],
+          [
+            1995.067,
+            -144.974
+          ],
+          [
+            1995.067,
+            -143.974
+          ],
+          [
+            1994.067,
+            -143.974
+          ]
+        ]
+      ],
+      "doors": [
+        {
+          "kind": "street",
+          "centre": {
+            "x": 2527.067,
+            "y": -123.0
+          },
+          "clear": 14.0,
+          "frame": 0.0,
+          "head": 12.0,
+          "glass": {
+            "a": {
+              "x": 2526.567,
+              "y": -130.0
+            },
+            "b": {
+              "x": 2526.567,
+              "y": -116.0
+            }
+          }
+        },
+        {
+          "kind": "stadium",
+          "centre": {
+            "x": 1995.067,
+            "y": -264.36
+          },
+          "clear": 16.667,
+          "frame": 1.0,
+          "head": 26.67,
+          "glass": {
+            "a": {
+              "x": 1995.567,
+              "y": -256.027
+            },
+            "b": {
+              "x": 1995.567,
+              "y": -272.694
+            }
+          }
+        },
+        {
+          "kind": "stadium",
+          "centre": {
+            "x": 1995.067,
+            "y": -200.0
+          },
+          "clear": 16.667,
+          "frame": 1.0,
+          "head": 26.67,
+          "glass": {
+            "a": {
+              "x": 1995.567,
+              "y": -191.667
+            },
+            "b": {
+              "x": 1995.567,
+              "y": -208.334
+            }
+          }
+        },
+        {
+          "kind": "stadium",
+          "centre": {
+            "x": 1995.067,
+            "y": -135.64
+          },
+          "clear": 16.667,
+          "frame": 1.0,
+          "head": 26.67,
+          "glass": {
+            "a": {
+              "x": 1995.567,
+              "y": -127.307
+            },
+            "b": {
+              "x": 1995.567,
+              "y": -143.974
+            }
+          }
+        }
+      ],
+      "hall": {
+        "outline": [
+          [
+            2059.567,
+            -475.0
+          ],
+          [
+            2444.567,
+            -475.0
+          ],
+          [
+            2527.067,
+            -392.5
+          ],
+          [
+            2527.067,
+            -7.5
+          ],
+          [
+            2444.567,
+            75.0
+          ],
+          [
+            2059.567,
+            75.0
+          ],
+          [
+            1977.067,
+            -7.5
+          ],
+          [
+            1977.067,
+            -392.5
+          ]
+        ],
+        "floorZ": 0.0,
+        "ceilingZ": 88.0
+      },
+      "core": [
+        [
+          2238.317,
+          -217.0
+        ],
+        [
+          2263.817,
+          -217.0
+        ],
+        [
+          2263.817,
+          -183.0
+        ],
+        [
+          2238.317,
+          -183.0
+        ]
+      ],
+      "columns": [
+        {
+          "outline": [
+            [
+              1961.5,
+              -260.5
+            ],
+            [
+              1982.5,
+              -260.5
+            ],
+            [
+              1982.5,
+              -240.5
+            ],
+            [
+              1961.5,
+              -240.5
+            ]
+          ],
+          "z": [
+            0.0,
+            79.057
+          ]
+        },
+        {
+          "outline": [
+            [
+              1961.5,
+              -159.5
+            ],
+            [
+              1982.5,
+              -159.5
+            ],
+            [
+              1982.5,
+              -139.5
+            ],
+            [
+              1961.5,
+              -139.5
+            ]
+          ],
+          "z": [
+            0.0,
+            79.057
+          ]
+        }
+      ],
+      "jambs": [
+        {
+          "outline": [
+            [
+              1938.287,
+              -126.484
+            ],
+            [
+              1938.655,
+              -127.688
+            ],
+            [
+              1978.5,
+              -115.428
+            ],
+            [
+              1978.5,
+              -114.111
+            ]
+          ],
+          "z": [
+            0.0,
+            26.67
+          ]
+        },
+        {
+          "outline": [
+            [
+              1978.5,
+              -285.889
+            ],
+            [
+              1978.5,
+              -284.571
+            ],
+            [
+              1938.655,
+              -272.312
+            ],
+            [
+              1938.287,
+              -273.516
+            ]
+          ],
+          "z": [
+            0.0,
+            26.67
+          ]
+        }
+      ],
+      "terraces": [],
+      "liftStops": [
+        {
+          "floor": "Lobby",
+          "path": "Workspace.DalbitSeoul.Towers.Needle.Lobby.LiftLobby"
+        },
+        {
+          "floor": "SkyFloor",
+          "path": "Workspace.DalbitSeoul.Towers.Needle.SkyFloor.LiftLobby"
+        }
+      ],
+      "showRuns": [
+        "house.Needle.eave_line.001",
+        "house.Needle.eave_line.002",
+        "house.Needle.eave_line.003",
+        "house.Needle.eave_line.004",
+        "house.Needle.eave_line.005",
+        "house.Needle.eave_line.006",
+        "house.Needle.eave_line.007",
+        "house.Needle.chamfer_line.001",
+        "house.Needle.chamfer_line.002",
+        "house.Needle.chamfer_line.003",
+        "house.Needle.chamfer_line.004",
+        "house.Needle.chamfer_line.005",
+        "house.Needle.chamfer_line.006",
+        "house.Needle.chamfer_line.007",
+        "house.Needle.chamfer_line.008",
+        "house.Needle.chamfer_line.009",
+        "house.Needle.chamfer_line.010",
+        "house.Needle.chamfer_line.011",
+        "house.Needle.chamfer_line.012",
+        "house.Needle.chamfer_line.013",
+        "house.Needle.chamfer_line.014",
+        "house.Needle.chamfer_line.015",
+        "house.Needle.chamfer_line.016",
+        "house.Needle.chamfer_line.017",
+        "house.Needle.chamfer_line.018",
+        "house.Needle.chamfer_line.019",
+        "house.Needle.chamfer_line.020",
+        "house.Needle.chamfer_line.021",
+        "house.Needle.chamfer_line.022",
+        "house.Needle.chamfer_line.023",
+        "house.Needle.chamfer_line.024",
+        "house.Needle.chamfer_line.025",
+        "house.Needle.chamfer_line.026",
+        "house.Needle.chamfer_line.027",
+        "house.Needle.chamfer_line.028",
+        "house.Needle.chamfer_line.029",
+        "house.Needle.chamfer_line.030",
+        "house.Needle.chamfer_line.031",
+        "house.Needle.chamfer_line.032",
+        "house.Needle.chamfer_line.033",
+        "house.Needle.chamfer_line.034",
+        "house.Needle.chamfer_line.035",
+        "house.Needle.chamfer_line.036",
+        "house.Needle.chamfer_line.037",
+        "house.Needle.chamfer_line.038",
+        "house.Needle.chamfer_line.039",
+        "house.Needle.chamfer_line.040",
+        "house.Needle.chamfer_line.041",
+        "house.Needle.chamfer_line.042",
+        "house.Needle.chamfer_line.043",
+        "house.Needle.chamfer_line.044",
+        "house.Needle.chamfer_line.045",
+        "house.Needle.chamfer_line.046",
+        "house.Needle.chamfer_line.047",
+        "house.Needle.chamfer_line.048",
+        "house.Needle.chamfer_line.049",
+        "house.Needle.chamfer_line.050",
+        "house.Needle.chamfer_line.051",
+        "house.Needle.chamfer_line.052",
+        "house.Needle.chamfer_line.053",
+        "house.Needle.chamfer_line.054",
+        "house.Needle.chamfer_line.055",
+        "house.Needle.chamfer_line.056",
+        "house.Needle.chamfer_line.057",
+        "house.Needle.chamfer_line.058",
+        "house.Needle.chamfer_line.059",
+        "house.Needle.chamfer_line.060",
+        "house.Needle.chamfer_line.061",
+        "house.Needle.chamfer_line.062",
+        "house.Needle.chamfer_line.063",
+        "house.Needle.chamfer_line.064",
+        "house.Needle.chamfer_line.065",
+        "house.Needle.chamfer_line.066",
+        "house.Needle.chamfer_line.067",
+        "house.Needle.chamfer_line.068",
+        "house.Needle.chamfer_line.069",
+        "house.Needle.chamfer_line.070",
+        "house.Needle.chamfer_line.071",
+        "house.Needle.chamfer_line.072",
+        "house.Needle.chamfer_line.073",
+        "house.Needle.chamfer_line.074",
+        "house.Needle.chamfer_line.075",
+        "house.Needle.chamfer_line.076",
+        "house.Needle.chamfer_line.077",
+        "house.Needle.chamfer_line.078",
+        "house.Needle.chamfer_line.079",
+        "house.Needle.chamfer_line.080",
+        "house.Needle.chamfer_line.081",
+        "house.Needle.chamfer_line.082",
+        "house.Needle.chamfer_line.083",
+        "house.Needle.chamfer_line.084",
+        "house.Needle.chamfer_line.085",
+        "house.Needle.chamfer_line.086",
+        "house.Needle.chamfer_line.087",
+        "house.Needle.chamfer_line.088",
+        "house.Needle.chamfer_line.089",
+        "house.Needle.chamfer_line.090",
+        "house.Needle.chamfer_line.091",
+        "house.Needle.chamfer_line.092",
+        "house.Needle.chamfer_line.093",
+        "house.Needle.chamfer_line.094",
+        "house.Needle.chamfer_line.095",
+        "house.Needle.chamfer_line.096",
+        "house.Needle.chamfer_line.097",
+        "house.Needle.chamfer_line.098",
+        "house.Needle.chamfer_line.099",
+        "house.Needle.chamfer_line.100",
+        "house.Needle.chamfer_line.101",
+        "house.Needle.chamfer_line.102",
+        "house.Needle.chamfer_line.103",
+        "house.Needle.chamfer_line.104",
+        "house.Needle.chamfer_line.105",
+        "house.Needle.chamfer_line.106",
+        "house.Needle.chamfer_line.107",
+        "house.Needle.chamfer_line.108",
+        "house.Needle.chamfer_line.109",
+        "house.Needle.chamfer_line.110",
+        "house.Needle.chamfer_line.111",
+        "house.Needle.chamfer_line.112",
+        "house.Needle.chamfer_line.113",
+        "house.Needle.chamfer_line.114",
+        "house.Needle.chamfer_line.115",
+        "house.Needle.chamfer_line.116",
+        "house.Needle.chamfer_line.117",
+        "house.Needle.chamfer_line.118",
+        "house.Needle.chamfer_line.119",
+        "house.Needle.chamfer_line.120",
+        "house.Needle.chamfer_line.121",
+        "house.Needle.chamfer_line.122",
+        "house.Needle.chamfer_line.123",
+        "house.Needle.chamfer_line.124",
+        "house.Needle.chamfer_line.125",
+        "house.Needle.chamfer_line.126",
+        "house.Needle.chamfer_line.127",
+        "house.Needle.chamfer_line.128",
+        "house.Needle.chamfer_line.129",
+        "house.Needle.chamfer_line.130",
+        "house.Needle.chamfer_line.131",
+        "house.Needle.chamfer_line.132",
+        "house.Needle.chamfer_line.133",
+        "house.Needle.chamfer_line.134",
+        "house.Needle.chamfer_line.135",
+        "house.Needle.chamfer_line.136",
+        "house.Needle.chamfer_line.137",
+        "house.Needle.chamfer_line.138",
+        "house.Needle.chamfer_line.139",
+        "house.Needle.chamfer_line.140",
+        "house.Needle.chamfer_line.141",
+        "house.Needle.chamfer_line.142",
+        "house.Needle.chamfer_line.143",
+        "house.Needle.chamfer_line.144",
+        "house.Needle.chamfer_line.145",
+        "house.Needle.chamfer_line.146",
+        "house.Needle.chamfer_line.147",
+        "house.Needle.chamfer_line.148",
+        "house.Needle.chamfer_line.149",
+        "house.Needle.chamfer_line.150",
+        "house.Needle.chamfer_line.151",
+        "house.Needle.chamfer_line.152",
+        "house.Needle.chamfer_line.153",
+        "house.Needle.chamfer_line.154",
+        "house.Needle.chamfer_line.155",
+        "house.Needle.chamfer_line.156",
+        "house.Needle.chamfer_line.157",
+        "house.Needle.chamfer_line.158",
+        "house.Needle.chamfer_line.159",
+        "house.Needle.chamfer_line.160"
+      ],
+      "archDomains": [
+        {
+          "id": "house.Needle.eave_line.001",
+          "group": "Needle",
+          "topology": "ring",
+          "sampleCount": 60,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.eave_line.002",
+          "group": "Needle",
+          "topology": "ring",
+          "sampleCount": 52,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.eave_line.003",
+          "group": "Needle",
+          "topology": "ring",
+          "sampleCount": 44,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.eave_line.004",
+          "group": "Needle",
+          "topology": "ring",
+          "sampleCount": 52,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.eave_line.005",
+          "group": "Needle",
+          "topology": "ring",
+          "sampleCount": 44,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.eave_line.006",
+          "group": "Needle",
+          "topology": "ring",
+          "sampleCount": 36,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.eave_line.007",
+          "group": "Needle",
+          "topology": "ring",
+          "sampleCount": 51,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.001",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.002",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.003",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.004",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.005",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.006",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.007",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.008",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.009",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.010",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.011",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.012",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.013",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.014",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.015",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.016",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.017",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.018",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.019",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.020",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 1,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.021",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 1,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.022",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.023",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.024",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.025",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.026",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.027",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.028",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.029",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.030",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.031",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.032",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.033",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.034",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.035",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.036",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.037",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.038",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.039",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.040",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.041",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.042",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.043",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.044",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.045",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.046",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.047",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.048",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.049",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.050",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.051",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.052",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.053",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.054",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.055",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.056",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.057",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.058",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.059",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.060",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 1,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.061",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 1,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.062",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.063",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.064",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.065",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.066",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.067",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.068",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.069",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.070",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.071",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.072",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.073",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.074",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.075",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.076",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.077",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.078",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.079",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.080",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.081",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.082",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.083",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.084",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.085",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.086",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.087",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.088",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.089",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.090",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.091",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.092",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.093",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.094",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.095",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.096",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.097",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.098",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.099",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.100",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 1,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.101",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 1,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.102",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.103",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.104",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.105",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.106",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.107",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.108",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.109",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.110",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.111",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.112",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.113",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.114",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.115",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.116",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.117",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.118",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.119",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.120",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.121",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.122",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.123",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.124",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.125",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.126",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.127",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.128",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.129",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.130",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.131",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.132",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.133",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.134",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.135",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.136",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.137",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.138",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.139",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.140",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 1,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.141",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 1,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.142",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.143",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.144",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.145",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.146",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.147",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.148",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.149",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.150",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.151",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.152",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.153",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.154",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.155",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.156",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.157",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.158",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.159",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Needle.chamfer_line.160",
+          "group": "Needle",
+          "topology": "path",
+          "sampleCount": 7,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        }
+      ]
+    },
+    {
+      "key": "Gust",
+      "nameEn": "GUST",
+      "nameKo": "바람",
+      "centre": [
+        1460.116,
+        231.491
+      ],
+      "yawDeg": 29.072,
+      "footprint": [
+        [
+          1115.382,
+          223.88
+        ],
+        [
+          1271.702,
+          -57.299
+        ],
+        [
+          1320.175,
+          -71.133
+        ],
+        [
+          1379.332,
+          -88.016
+        ],
+        [
+          1517.188,
+          -30.396
+        ],
+        [
+          1644.521,
+          43.119
+        ],
+        [
+          1774.133,
+          131.471
+        ],
+        [
+          1791.016,
+          190.627
+        ],
+        [
+          1804.85,
+          239.101
+        ],
+        [
+          1648.53,
+          520.28
+        ],
+        [
+          1540.9,
+          550.997
+        ],
+        [
+          1146.099,
+          331.51
+        ]
+      ],
+      "gradeParts": [
+        [
+          [
+            1115.382,
+            223.88
+          ],
+          [
+            1271.702,
+            -57.299
+          ],
+          [
+            1320.175,
+            -71.133
+          ],
+          [
+            1791.016,
+            190.627
+          ],
+          [
+            1804.85,
+            239.101
+          ],
+          [
+            1648.53,
+            520.28
+          ],
+          [
+            1540.9,
+            550.997
+          ],
+          [
+            1146.099,
+            331.51
+          ]
+        ],
+        [
+          [
+            1320.175,
+            -71.133
+          ],
+          [
+            1344.654,
+            -78.119
+          ],
+          [
+            1438.775,
+            -25.793
+          ],
+          [
+            1430.029,
+            -10.061
+          ]
+        ],
+        [
+          [
+            1681.162,
+            129.555
+          ],
+          [
+            1689.908,
+            113.823
+          ],
+          [
+            1784.03,
+            166.149
+          ],
+          [
+            1791.016,
+            190.627
+          ]
+        ],
+        [
+          [
+            1344.654,
+            -78.119
+          ],
+          [
+            1379.332,
+            -88.016
+          ],
+          [
+            1397.122,
+            -78.125
+          ],
+          [
+            1384.732,
+            -55.838
+          ]
+        ],
+        [
+          [
+            1743.951,
+            143.868
+          ],
+          [
+            1756.342,
+            121.58
+          ],
+          [
+            1774.133,
+            131.471
+          ],
+          [
+            1784.03,
+            166.149
+          ]
+        ],
+        [
+          [
+            1485.162,
+            -0.565
+          ],
+          [
+            1517.188,
+            -30.396
+          ],
+          [
+            1518.049,
+            -29.472
+          ],
+          [
+            1486.317,
+            0.077
+          ]
+        ],
+        [
+          [
+            1634.277,
+            82.334
+          ],
+          [
+            1643.292,
+            42.835
+          ],
+          [
+            1644.521,
+            43.119
+          ],
+          [
+            1635.431,
+            82.976
+          ]
+        ],
+        [
+          [
+            1596.498,
+            50.499
+          ],
+          [
+            1618.498,
+            50.498
+          ],
+          [
+            1616.018,
+            52.978
+          ],
+          [
+            1598.978,
+            52.979
+          ]
+        ],
+        [
+          [
+            1616.018,
+            52.978
+          ],
+          [
+            1618.498,
+            50.498
+          ],
+          [
+            1618.499,
+            71.498
+          ],
+          [
+            1616.019,
+            69.018
+          ]
+        ],
+        [
+          [
+            1596.499,
+            71.499
+          ],
+          [
+            1598.979,
+            69.019
+          ],
+          [
+            1616.019,
+            69.018
+          ],
+          [
+            1618.499,
+            71.498
+          ]
+        ],
+        [
+          [
+            1596.498,
+            50.499
+          ],
+          [
+            1598.978,
+            52.979
+          ],
+          [
+            1598.979,
+            69.019
+          ],
+          [
+            1596.499,
+            71.499
+          ]
+        ],
+        [
+          [
+            1508.498,
+            -1.501
+          ],
+          [
+            1532.498,
+            -1.501
+          ],
+          [
+            1530.018,
+            0.979
+          ],
+          [
+            1510.978,
+            0.979
+          ]
+        ],
+        [
+          [
+            1530.018,
+            0.979
+          ],
+          [
+            1532.498,
+            -1.501
+          ],
+          [
+            1532.498,
+            22.499
+          ],
+          [
+            1530.018,
+            20.019
+          ]
+        ],
+        [
+          [
+            1508.498,
+            22.499
+          ],
+          [
+            1510.978,
+            20.019
+          ],
+          [
+            1530.018,
+            20.019
+          ],
+          [
+            1532.498,
+            22.499
+          ]
+        ],
+        [
+          [
+            1508.498,
+            -1.501
+          ],
+          [
+            1510.978,
+            0.979
+          ],
+          [
+            1510.978,
+            20.019
+          ],
+          [
+            1508.498,
+            22.499
+          ]
+        ],
+        [
+          [
+            1583.156,
+            74.497
+          ],
+          [
+            1596.499,
+            71.499
+          ],
+          [
+            1618.499,
+            71.498
+          ],
+          [
+            1600.521,
+            84.151
+          ]
+        ],
+        [
+          [
+            1507.364,
+            32.361
+          ],
+          [
+            1512.847,
+            22.499
+          ],
+          [
+            1526.38,
+            22.499
+          ],
+          [
+            1517.702,
+            38.108
+          ]
+        ],
+        [
+          [
+            1504.348,
+            30.684
+          ],
+          [
+            1508.498,
+            22.499
+          ],
+          [
+            1512.847,
+            22.499
+          ],
+          [
+            1507.364,
+            32.361
+          ]
+        ],
+        [
+          [
+            1517.702,
+            38.108
+          ],
+          [
+            1526.38,
+            22.499
+          ],
+          [
+            1532.498,
+            22.499
+          ],
+          [
+            1522.376,
+            40.707
+          ]
+        ],
+        [
+          [
+            1384.732,
+            -55.838
+          ],
+          [
+            1385.704,
+            -57.586
+          ],
+          [
+            1431.007,
+            -32.4
+          ],
+          [
+            1430.035,
+            -30.652
+          ]
+        ],
+        [
+          [
+            1698.648,
+            118.682
+          ],
+          [
+            1699.62,
+            116.934
+          ],
+          [
+            1744.923,
+            142.119
+          ],
+          [
+            1743.951,
+            143.868
+          ]
+        ],
+        [
+          [
+            1421.046,
+            -14.483
+          ],
+          [
+            1431.007,
+            -32.4
+          ],
+          [
+            1448.487,
+            -22.682
+          ],
+          [
+            1438.526,
+            -4.765
+          ]
+        ],
+        [
+          [
+            1672.179,
+            125.133
+          ],
+          [
+            1682.14,
+            107.216
+          ],
+          [
+            1699.62,
+            116.934
+          ],
+          [
+            1689.659,
+            134.851
+          ]
+        ],
+        [
+          [
+            1439.012,
+            -5.639
+          ],
+          [
+            1447.753,
+            -21.362
+          ],
+          [
+            1486.317,
+            0.077
+          ],
+          [
+            1477.575,
+            15.8
+          ]
+        ],
+        [
+          [
+            1625.536,
+            98.058
+          ],
+          [
+            1634.277,
+            82.334
+          ],
+          [
+            1681.406,
+            108.536
+          ],
+          [
+            1672.665,
+            124.259
+          ]
+        ],
+        [
+          [
+            1447.753,
+            -21.362
+          ],
+          [
+            1448.482,
+            -22.673
+          ],
+          [
+            1485.827,
+            -1.912
+          ],
+          [
+            1485.098,
+            -0.601
+          ]
+        ],
+        [
+          [
+            1635.496,
+            83.012
+          ],
+          [
+            1636.224,
+            81.701
+          ],
+          [
+            1682.135,
+            107.225
+          ],
+          [
+            1681.406,
+            108.536
+          ]
+        ],
+        [
+          [
+            1477.332,
+            16.237
+          ],
+          [
+            1486.317,
+            0.077
+          ],
+          [
+            1634.277,
+            82.334
+          ],
+          [
+            1625.293,
+            98.495
+          ]
+        ],
+        [
+          [
+            1600.521,
+            84.151
+          ],
+          [
+            1601.007,
+            83.277
+          ],
+          [
+            1601.881,
+            83.763
+          ],
+          [
+            1601.395,
+            84.637
+          ]
+        ],
+        [
+          [
+            1615.962,
+            92.735
+          ],
+          [
+            1616.448,
+            91.861
+          ],
+          [
+            1617.322,
+            92.347
+          ],
+          [
+            1616.836,
+            93.221
+          ]
+        ],
+        [
+          [
+            1544.158,
+            52.816
+          ],
+          [
+            1544.644,
+            51.942
+          ],
+          [
+            1545.518,
+            52.428
+          ],
+          [
+            1545.032,
+            53.302
+          ]
+        ],
+        [
+          [
+            1559.599,
+            61.4
+          ],
+          [
+            1560.085,
+            60.526
+          ],
+          [
+            1560.959,
+            61.012
+          ],
+          [
+            1560.473,
+            61.886
+          ]
+        ],
+        [
+          [
+            1488.033,
+            21.614
+          ],
+          [
+            1488.519,
+            20.74
+          ],
+          [
+            1489.393,
+            21.226
+          ],
+          [
+            1488.907,
+            22.1
+          ]
+        ],
+        [
+          [
+            1503.474,
+            30.199
+          ],
+          [
+            1503.96,
+            29.325
+          ],
+          [
+            1504.834,
+            29.81
+          ],
+          [
+            1504.348,
+            30.684
+          ]
+        ],
+        [
+          [
+            1601.58,
+            84.511
+          ],
+          [
+            1601.774,
+            84.161
+          ],
+          [
+            1608.883,
+            88.113
+          ],
+          [
+            1608.688,
+            88.463
+          ]
+        ],
+        [
+          [
+            1608.863,
+            88.56
+          ],
+          [
+            1609.057,
+            88.21
+          ],
+          [
+            1616.166,
+            92.162
+          ],
+          [
+            1615.972,
+            92.512
+          ]
+        ],
+        [
+          [
+            1545.216,
+            53.176
+          ],
+          [
+            1545.411,
+            52.826
+          ],
+          [
+            1552.519,
+            56.778
+          ],
+          [
+            1552.325,
+            57.128
+          ]
+        ],
+        [
+          [
+            1552.5,
+            57.225
+          ],
+          [
+            1552.694,
+            56.875
+          ],
+          [
+            1559.803,
+            60.827
+          ],
+          [
+            1559.609,
+            61.177
+          ]
+        ],
+        [
+          [
+            1489.092,
+            21.974
+          ],
+          [
+            1489.286,
+            21.624
+          ],
+          [
+            1496.395,
+            25.576
+          ],
+          [
+            1496.201,
+            25.926
+          ]
+        ],
+        [
+          [
+            1496.375,
+            26.023
+          ],
+          [
+            1496.57,
+            25.673
+          ],
+          [
+            1503.679,
+            29.626
+          ],
+          [
+            1503.484,
+            29.975
+          ]
+        ]
+      ],
+      "doors": [
+        {
+          "kind": "street",
+          "centre": {
+            "x": 1324.255,
+            "y": 401.951
+          },
+          "clear": 14.0,
+          "frame": 0.0,
+          "head": 12.0,
+          "glass": {
+            "a": {
+              "x": 1330.616,
+              "y": 404.916
+            },
+            "b": {
+              "x": 1318.38,
+              "y": 398.113
+            }
+          }
+        },
+        {
+          "kind": "stadium",
+          "centre": {
+            "x": 1608.679,
+            "y": 88.686
+          },
+          "clear": 16.667,
+          "frame": 1.0,
+          "head": 26.67,
+          "glass": {
+            "a": {
+              "x": 1601.152,
+              "y": 85.074
+            },
+            "b": {
+              "x": 1615.719,
+              "y": 93.172
+            }
+          }
+        },
+        {
+          "kind": "stadium",
+          "centre": {
+            "x": 1552.315,
+            "y": 57.351
+          },
+          "clear": 16.667,
+          "frame": 1.0,
+          "head": 26.67,
+          "glass": {
+            "a": {
+              "x": 1544.789,
+              "y": 53.739
+            },
+            "b": {
+              "x": 1559.356,
+              "y": 61.838
+            }
+          }
+        },
+        {
+          "kind": "stadium",
+          "centre": {
+            "x": 1496.191,
+            "y": 26.149
+          },
+          "clear": 16.667,
+          "frame": 1.0,
+          "head": 26.67,
+          "glass": {
+            "a": {
+              "x": 1488.664,
+              "y": 22.537
+            },
+            "b": {
+              "x": 1503.232,
+              "y": 30.636
+            }
+          }
+        }
+      ],
+      "hall": {
+        "outline": [
+          [
+            1777.968,
+            236.004
+          ],
+          [
+            1631.711,
+            499.082
+          ],
+          [
+            1543.997,
+            524.115
+          ],
+          [
+            1167.297,
+            314.692
+          ],
+          [
+            1142.264,
+            226.977
+          ],
+          [
+            1288.52,
+            -36.101
+          ],
+          [
+            1376.235,
+            -61.134
+          ],
+          [
+            1752.934,
+            148.29
+          ]
+        ],
+        "floorZ": 0.0,
+        "ceilingZ": 88.0
+      },
+      "core": [
+        [
+          1441.586,
+          240.64
+        ],
+        [
+          1443.578,
+          237.056
+        ],
+        [
+          1457.135,
+          212.671
+        ],
+        [
+          1458.107,
+          210.923
+        ],
+        [
+          1480.394,
+          223.314
+        ],
+        [
+          1463.873,
+          253.03
+        ],
+        [
+          1443.334,
+          241.612
+        ]
+      ],
+      "columns": [
+        {
+          "outline": [
+            [
+              1596.5,
+              50.5
+            ],
+            [
+              1618.5,
+              50.5
+            ],
+            [
+              1618.5,
+              71.5
+            ],
+            [
+              1596.5,
+              71.5
+            ]
+          ],
+          "z": [
+            0.0,
+            79.057
+          ]
+        },
+        {
+          "outline": [
+            [
+              1508.5,
+              -1.5
+            ],
+            [
+              1532.5,
+              -1.5
+            ],
+            [
+              1532.5,
+              22.5
+            ],
+            [
+              1508.5,
+              22.5
+            ]
+          ],
+          "z": [
+            0.0,
+            79.057
+          ]
+        }
+      ],
+      "jambs": [
+        {
+          "outline": [
+            [
+              1517.19,
+              -30.395
+            ],
+            [
+              1518.051,
+              -29.471
+            ],
+            [
+              1486.319,
+              0.078
+            ],
+            [
+              1485.164,
+              -0.564
+            ]
+          ],
+          "z": [
+            0.0,
+            26.67
+          ]
+        },
+        {
+          "outline": [
+            [
+              1635.433,
+              82.978
+            ],
+            [
+              1634.278,
+              82.336
+            ],
+            [
+              1643.294,
+              42.837
+            ],
+            [
+              1644.523,
+              43.121
+            ]
+          ],
+          "z": [
+            0.0,
+            26.67
+          ]
+        }
+      ],
+      "terraces": [],
+      "liftStops": [
+        {
+          "floor": "Lobby",
+          "path": "Workspace.DalbitSeoul.Towers.Gust.Lobby.LiftLobby"
+        },
+        {
+          "floor": "SkyFloor",
+          "path": "Workspace.DalbitSeoul.Towers.Gust.SkyFloor.LiftLobby"
+        }
+      ],
+      "showRuns": [
+        "house.Gust.eave_line.001",
+        "house.Gust.eave_line.002",
+        "house.Gust.eave_line.003",
+        "house.Gust.eave_line.004",
+        "house.Gust.eave_line.005",
+        "house.Gust.eave_line.006",
+        "house.Gust.chamfer_line.001",
+        "house.Gust.chamfer_line.002",
+        "house.Gust.chamfer_line.003",
+        "house.Gust.chamfer_line.004",
+        "house.Gust.chamfer_line.005",
+        "house.Gust.chamfer_line.006",
+        "house.Gust.chamfer_line.007",
+        "house.Gust.chamfer_line.008",
+        "house.Gust.chamfer_line.009",
+        "house.Gust.chamfer_line.010",
+        "house.Gust.chamfer_line.011",
+        "house.Gust.chamfer_line.012",
+        "house.Gust.chamfer_line.013",
+        "house.Gust.chamfer_line.014",
+        "house.Gust.chamfer_line.015",
+        "house.Gust.chamfer_line.016",
+        "house.Gust.chamfer_line.017",
+        "house.Gust.chamfer_line.018",
+        "house.Gust.chamfer_line.019",
+        "house.Gust.chamfer_line.020",
+        "house.Gust.chamfer_line.021",
+        "house.Gust.chamfer_line.022",
+        "house.Gust.chamfer_line.023",
+        "house.Gust.chamfer_line.024",
+        "house.Gust.chamfer_line.025",
+        "house.Gust.chamfer_line.026",
+        "house.Gust.chamfer_line.027",
+        "house.Gust.chamfer_line.028",
+        "house.Gust.chamfer_line.029",
+        "house.Gust.chamfer_line.030",
+        "house.Gust.chamfer_line.031",
+        "house.Gust.chamfer_line.032"
+      ],
+      "archDomains": [
+        {
+          "id": "house.Gust.eave_line.001",
+          "group": "Gust",
+          "topology": "ring",
+          "sampleCount": 60,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.eave_line.002",
+          "group": "Gust",
+          "topology": "ring",
+          "sampleCount": 60,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.eave_line.003",
+          "group": "Gust",
+          "topology": "ring",
+          "sampleCount": 60,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.eave_line.004",
+          "group": "Gust",
+          "topology": "ring",
+          "sampleCount": 60,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.eave_line.005",
+          "group": "Gust",
+          "topology": "ring",
+          "sampleCount": 56,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.eave_line.006",
+          "group": "Gust",
+          "topology": "ring",
+          "sampleCount": 51,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.001",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 24,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.002",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 21,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.003",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 21,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.004",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 35,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.005",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 35,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.006",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 25,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.007",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 25,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.008",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 24,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.009",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 35,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.010",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 24,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.011",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 35,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.012",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 21,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.013",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 25,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.014",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 21,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.015",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 25,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.016",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 24,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.017",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 24,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.018",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 21,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.019",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 21,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.020",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 35,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.021",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 35,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.022",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 25,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.023",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 25,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.024",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 24,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.025",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 35,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.026",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 24,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.027",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 35,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.028",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 21,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.029",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 25,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.030",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 21,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.031",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 25,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.Gust.chamfer_line.032",
+          "group": "Gust",
+          "topology": "path",
+          "sampleCount": 24,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        }
+      ]
+    },
+    {
+      "key": "SkyGate",
+      "nameEn": "SKY GATE",
+      "nameKo": "하늘문",
+      "centre": [
+        1468.864,
+        -616.338
+      ],
+      "yawDeg": -209.037,
+      "footprint": [
+        [
+          1127.886,
+          -597.009
+        ],
+        [
+          1156.625,
+          -697.482
+        ],
+        [
+          1565.109,
+          -924.258
+        ],
+        [
+          1665.582,
+          -895.519
+        ],
+        [
+          1809.842,
+          -635.667
+        ],
+        [
+          1798.021,
+          -594.339
+        ],
+        [
+          1781.103,
+          -535.193
+        ],
+        [
+          1644.525,
+          -443.122
+        ],
+        [
+          1517.192,
+          -369.605
+        ],
+        [
+          1372.62,
+          -308.418
+        ],
+        [
+          1272.146,
+          -337.157
+        ]
+      ],
+      "gradeParts": [
+        [
+          [
+            1127.886,
+            -597.009
+          ],
+          [
+            1156.625,
+            -697.482
+          ],
+          [
+            1565.109,
+            -924.258
+          ],
+          [
+            1665.582,
+            -895.519
+          ],
+          [
+            1809.842,
+            -635.667
+          ],
+          [
+            1798.021,
+            -594.339
+          ],
+          [
+            1313.474,
+            -325.336
+          ],
+          [
+            1272.146,
+            -337.157
+          ]
+        ],
+        [
+          [
+            1685.873,
+            -532.079
+          ],
+          [
+            1798.021,
+            -594.339
+          ],
+          [
+            1791.021,
+            -569.865
+          ],
+          [
+            1694.61,
+            -516.341
+          ]
+        ],
+        [
+          [
+            1313.474,
+            -325.336
+          ],
+          [
+            1425.622,
+            -387.597
+          ],
+          [
+            1434.359,
+            -371.859
+          ],
+          [
+            1337.948,
+            -318.335
+          ]
+        ],
+        [
+          [
+            1750.929,
+            -547.608
+          ],
+          [
+            1791.021,
+            -569.865
+          ],
+          [
+            1781.103,
+            -535.193
+          ],
+          [
+            1763.307,
+            -525.313
+          ]
+        ],
+        [
+          [
+            1337.948,
+            -318.335
+          ],
+          [
+            1378.039,
+            -340.593
+          ],
+          [
+            1390.417,
+            -318.298
+          ],
+          [
+            1372.62,
+            -308.418
+          ]
+        ],
+        [
+          [
+            1634.271,
+            -482.272
+          ],
+          [
+            1635.426,
+            -482.913
+          ],
+          [
+            1644.525,
+            -443.122
+          ],
+          [
+            1643.295,
+            -442.838
+          ]
+        ],
+        [
+          [
+            1485.065,
+            -399.437
+          ],
+          [
+            1486.219,
+            -400.078
+          ],
+          [
+            1518.053,
+            -370.528
+          ],
+          [
+            1517.192,
+            -369.605
+          ]
+        ],
+        [
+          [
+            1508.502,
+            -422.5
+          ],
+          [
+            1532.502,
+            -422.5
+          ],
+          [
+            1530.022,
+            -420.02
+          ],
+          [
+            1510.982,
+            -420.02
+          ]
+        ],
+        [
+          [
+            1530.022,
+            -420.02
+          ],
+          [
+            1532.502,
+            -422.5
+          ],
+          [
+            1532.502,
+            -398.5
+          ],
+          [
+            1530.022,
+            -400.98
+          ]
+        ],
+        [
+          [
+            1508.502,
+            -398.5
+          ],
+          [
+            1510.982,
+            -400.98
+          ],
+          [
+            1530.022,
+            -400.98
+          ],
+          [
+            1532.502,
+            -398.5
+          ]
+        ],
+        [
+          [
+            1508.502,
+            -422.5
+          ],
+          [
+            1510.982,
+            -420.02
+          ],
+          [
+            1510.982,
+            -400.98
+          ],
+          [
+            1508.502,
+            -398.5
+          ]
+        ],
+        [
+          [
+            1596.501,
+            -471.501
+          ],
+          [
+            1618.501,
+            -471.501
+          ],
+          [
+            1616.021,
+            -469.021
+          ],
+          [
+            1598.981,
+            -469.021
+          ]
+        ],
+        [
+          [
+            1616.021,
+            -469.021
+          ],
+          [
+            1618.501,
+            -471.501
+          ],
+          [
+            1618.502,
+            -450.501
+          ],
+          [
+            1616.022,
+            -452.981
+          ]
+        ],
+        [
+          [
+            1596.502,
+            -450.501
+          ],
+          [
+            1598.982,
+            -452.981
+          ],
+          [
+            1616.022,
+            -452.981
+          ],
+          [
+            1618.502,
+            -450.501
+          ]
+        ],
+        [
+          [
+            1596.501,
+            -471.501
+          ],
+          [
+            1598.981,
+            -469.021
+          ],
+          [
+            1598.982,
+            -452.981
+          ],
+          [
+            1596.502,
+            -450.501
+          ]
+        ],
+        [
+          [
+            1504.363,
+            -430.739
+          ],
+          [
+            1522.376,
+            -440.739
+          ],
+          [
+            1532.502,
+            -422.5
+          ],
+          [
+            1508.502,
+            -422.5
+          ]
+        ],
+        [
+          [
+            1598.617,
+            -483.066
+          ],
+          [
+            1599.804,
+            -483.724
+          ],
+          [
+            1606.589,
+            -471.501
+          ],
+          [
+            1605.038,
+            -471.501
+          ]
+        ],
+        [
+          [
+            1599.804,
+            -483.724
+          ],
+          [
+            1600.566,
+            -484.147
+          ],
+          [
+            1618.501,
+            -471.501
+          ],
+          [
+            1606.589,
+            -471.501
+          ]
+        ],
+        [
+          [
+            1583.181,
+            -474.496
+          ],
+          [
+            1598.617,
+            -483.066
+          ],
+          [
+            1605.038,
+            -471.501
+          ],
+          [
+            1596.501,
+            -471.501
+          ]
+        ],
+        [
+          [
+            1703.353,
+            -521.195
+          ],
+          [
+            1750.929,
+            -547.608
+          ],
+          [
+            1751.9,
+            -545.859
+          ],
+          [
+            1704.323,
+            -519.446
+          ]
+        ],
+        [
+          [
+            1378.039,
+            -340.593
+          ],
+          [
+            1425.616,
+            -367.005
+          ],
+          [
+            1426.587,
+            -365.257
+          ],
+          [
+            1379.01,
+            -338.844
+          ]
+        ],
+        [
+          [
+            1676.887,
+            -527.662
+          ],
+          [
+            1694.373,
+            -537.369
+          ],
+          [
+            1704.323,
+            -519.446
+          ],
+          [
+            1686.837,
+            -509.739
+          ]
+        ],
+        [
+          [
+            1416.636,
+            -383.18
+          ],
+          [
+            1434.122,
+            -392.888
+          ],
+          [
+            1444.073,
+            -374.964
+          ],
+          [
+            1426.587,
+            -365.257
+          ]
+        ],
+        [
+          [
+            1625.535,
+            -498.009
+          ],
+          [
+            1677.372,
+            -526.788
+          ],
+          [
+            1686.109,
+            -511.05
+          ],
+          [
+            1634.271,
+            -482.272
+          ]
+        ],
+        [
+          [
+            1434.608,
+            -392.013
+          ],
+          [
+            1477.482,
+            -415.816
+          ],
+          [
+            1486.219,
+            -400.078
+          ],
+          [
+            1443.345,
+            -376.276
+          ]
+        ],
+        [
+          [
+            1635.49,
+            -482.948
+          ],
+          [
+            1686.109,
+            -511.05
+          ],
+          [
+            1686.837,
+            -509.739
+          ],
+          [
+            1636.219,
+            -481.637
+          ]
+        ],
+        [
+          [
+            1443.345,
+            -376.276
+          ],
+          [
+            1485.0,
+            -399.401
+          ],
+          [
+            1485.728,
+            -398.09
+          ],
+          [
+            1444.073,
+            -374.964
+          ]
+        ],
+        [
+          [
+            1477.24,
+            -416.253
+          ],
+          [
+            1625.292,
+            -498.446
+          ],
+          [
+            1634.271,
+            -482.272
+          ],
+          [
+            1486.219,
+            -400.078
+          ]
+        ],
+        [
+          [
+            1503.488,
+            -430.253
+          ],
+          [
+            1504.363,
+            -430.739
+          ],
+          [
+            1504.848,
+            -429.864
+          ],
+          [
+            1503.974,
+            -429.379
+          ]
+        ],
+        [
+          [
+            1488.042,
+            -421.678
+          ],
+          [
+            1488.916,
+            -422.163
+          ],
+          [
+            1489.402,
+            -421.289
+          ],
+          [
+            1488.527,
+            -420.804
+          ]
+        ],
+        [
+          [
+            1559.626,
+            -461.419
+          ],
+          [
+            1560.5,
+            -461.904
+          ],
+          [
+            1560.986,
+            -461.03
+          ],
+          [
+            1560.111,
+            -460.545
+          ]
+        ],
+        [
+          [
+            1544.18,
+            -452.844
+          ],
+          [
+            1545.054,
+            -453.329
+          ],
+          [
+            1545.539,
+            -452.455
+          ],
+          [
+            1544.665,
+            -451.969
+          ]
+        ],
+        [
+          [
+            1616.012,
+            -492.722
+          ],
+          [
+            1616.886,
+            -493.208
+          ],
+          [
+            1617.372,
+            -492.333
+          ],
+          [
+            1616.497,
+            -491.848
+          ]
+        ],
+        [
+          [
+            1600.566,
+            -484.147
+          ],
+          [
+            1601.44,
+            -484.633
+          ],
+          [
+            1601.925,
+            -483.758
+          ],
+          [
+            1601.051,
+            -483.273
+          ]
+        ],
+        [
+          [
+            1496.387,
+            -426.082
+          ],
+          [
+            1503.498,
+            -430.03
+          ],
+          [
+            1503.692,
+            -429.68
+          ],
+          [
+            1496.581,
+            -425.732
+          ]
+        ],
+        [
+          [
+            1489.101,
+            -422.037
+          ],
+          [
+            1496.212,
+            -425.985
+          ],
+          [
+            1496.406,
+            -425.635
+          ],
+          [
+            1489.295,
+            -421.687
+          ]
+        ],
+        [
+          [
+            1552.525,
+            -457.248
+          ],
+          [
+            1559.636,
+            -461.196
+          ],
+          [
+            1559.83,
+            -460.846
+          ],
+          [
+            1552.719,
+            -456.898
+          ]
+        ],
+        [
+          [
+            1545.239,
+            -453.203
+          ],
+          [
+            1552.35,
+            -457.151
+          ],
+          [
+            1552.544,
+            -456.801
+          ],
+          [
+            1545.433,
+            -452.853
+          ]
+        ],
+        [
+          [
+            1608.91,
+            -488.551
+          ],
+          [
+            1616.022,
+            -492.499
+          ],
+          [
+            1616.216,
+            -492.149
+          ],
+          [
+            1609.105,
+            -488.201
+          ]
+        ],
+        [
+          [
+            1601.624,
+            -484.506
+          ],
+          [
+            1608.736,
+            -488.454
+          ],
+          [
+            1608.93,
+            -488.104
+          ],
+          [
+            1601.819,
+            -484.156
+          ]
+        ]
+      ],
+      "doors": [
+        {
+          "kind": "street",
+          "centre": {
+            "x": 1405.533,
+            "y": -807.073
+          },
+          "clear": 14.0,
+          "frame": 0.0,
+          "head": 12.0,
+          "glass": {
+            "a": {
+              "x": 1399.655,
+              "y": -803.238
+            },
+            "b": {
+              "x": 1411.895,
+              "y": -810.033
+            }
+          }
+        },
+        {
+          "kind": "stadium",
+          "centre": {
+            "x": 1496.202,
+            "y": -426.208
+          },
+          "clear": 16.667,
+          "frame": 1.0,
+          "head": 26.67,
+          "glass": {
+            "a": {
+              "x": 1503.246,
+              "y": -430.69
+            },
+            "b": {
+              "x": 1488.674,
+              "y": -422.601
+            }
+          }
+        },
+        {
+          "kind": "stadium",
+          "centre": {
+            "x": 1552.34,
+            "y": -457.374
+          },
+          "clear": 16.667,
+          "frame": 1.0,
+          "head": 26.67,
+          "glass": {
+            "a": {
+              "x": 1559.383,
+              "y": -461.856
+            },
+            "b": {
+              "x": 1544.811,
+              "y": -453.766
+            }
+          }
+        },
+        {
+          "kind": "stadium",
+          "centre": {
+            "x": 1608.726,
+            "y": -488.677
+          },
+          "clear": 16.667,
+          "frame": 1.0,
+          "head": 26.67,
+          "glass": {
+            "a": {
+              "x": 1615.769,
+              "y": -493.16
+            },
+            "b": {
+              "x": 1601.197,
+              "y": -485.07
+            }
+          }
+        }
+      ],
+      "hall": {
+        "outline": [
+          [
+            1288.978,
+            -358.345
+          ],
+          [
+            1154.77,
+            -600.09
+          ],
+          [
+            1177.813,
+            -680.651
+          ],
+          [
+            1568.189,
+            -897.374
+          ],
+          [
+            1648.751,
+            -874.33
+          ],
+          [
+            1782.959,
+            -632.586
+          ],
+          [
+            1759.915,
+            -552.024
+          ],
+          [
+            1369.539,
+            -335.302
+          ]
+        ],
+        "floorZ": 0.0,
+        "ceilingZ": 88.0
+      },
+      "core": [
+        [
+          1495.657,
+          -597.127
+        ],
+        [
+          1517.951,
+          -609.504
+        ],
+        [
+          1534.454,
+          -579.778
+        ],
+        [
+          1512.159,
+          -567.401
+        ],
+        [
+          1497.647,
+          -593.542
+        ]
+      ],
+      "columns": [
+        {
+          "outline": [
+            [
+              1508.5,
+              -422.5
+            ],
+            [
+              1532.5,
+              -422.5
+            ],
+            [
+              1532.5,
+              -398.5
+            ],
+            [
+              1508.5,
+              -398.5
+            ]
+          ],
+          "z": [
+            0.0,
+            106.724
+          ]
+        },
+        {
+          "outline": [
+            [
+              1596.5,
+              -471.5
+            ],
+            [
+              1618.5,
+              -471.5
+            ],
+            [
+              1618.5,
+              -450.5
+            ],
+            [
+              1596.5,
+              -450.5
+            ]
+          ],
+          "z": [
+            0.0,
+            79.057
+          ]
+        }
+      ],
+      "jambs": [
+        {
+          "outline": [
+            [
+              1644.523,
+              -443.121
+            ],
+            [
+              1643.293,
+              -442.837
+            ],
+            [
+              1634.27,
+              -482.27
+            ],
+            [
+              1635.425,
+              -482.912
+            ]
+          ],
+          "z": [
+            0.0,
+            26.67
+          ]
+        },
+        {
+          "outline": [
+            [
+              1485.063,
+              -399.437
+            ],
+            [
+              1486.217,
+              -400.078
+            ],
+            [
+              1518.051,
+              -370.528
+            ],
+            [
+              1517.19,
+              -369.605
+            ]
+          ],
+          "z": [
+            0.0,
+            26.67
+          ]
+        }
+      ],
+      "terraces": [],
+      "liftStops": [
+        {
+          "floor": "Lobby",
+          "path": "Workspace.DalbitSeoul.Towers.SkyGate.Lobby.LiftLobby"
+        },
+        {
+          "floor": "SkyFloor",
+          "path": "Workspace.DalbitSeoul.Towers.SkyGate.SkyFloor.LiftLobby"
+        },
+        {
+          "floor": "LegPark1",
+          "path": "Workspace.DalbitSeoul.Towers.SkyGate.LegPark1.LiftLobby"
+        },
+        {
+          "floor": "LegPark2",
+          "path": "Workspace.DalbitSeoul.Towers.SkyGate.LegPark2.LiftLobby"
+        },
+        {
+          "floor": "LegTerrace1",
+          "path": "Workspace.DalbitSeoul.Towers.SkyGate.LegTerrace1.LiftLobby"
+        },
+        {
+          "floor": "LegTerrace2",
+          "path": "Workspace.DalbitSeoul.Towers.SkyGate.LegTerrace2.LiftLobby"
+        },
+        {
+          "floor": "LegTerrace3",
+          "path": "Workspace.DalbitSeoul.Towers.SkyGate.LegTerrace3.LiftLobby"
+        },
+        {
+          "floor": "LegTerrace4",
+          "path": "Workspace.DalbitSeoul.Towers.SkyGate.LegTerrace4.LiftLobby"
+        },
+        {
+          "floor": "LegTerrace5",
+          "path": "Workspace.DalbitSeoul.Towers.SkyGate.LegTerrace5.LiftLobby"
+        },
+        {
+          "floor": "LegTerrace6",
+          "path": "Workspace.DalbitSeoul.Towers.SkyGate.LegTerrace6.LiftLobby"
+        }
+      ],
+      "showRuns": [
+        "house.SkyGate.eave_line.001",
+        "house.SkyGate.eave_line.002",
+        "house.SkyGate.eave_line.003",
+        "house.SkyGate.eave_line.004",
+        "house.SkyGate.chamfer_line.001",
+        "house.SkyGate.chamfer_line.002",
+        "house.SkyGate.chamfer_line.003",
+        "house.SkyGate.chamfer_line.004",
+        "house.SkyGate.chamfer_line.005",
+        "house.SkyGate.chamfer_line.006",
+        "house.SkyGate.chamfer_line.007",
+        "house.SkyGate.chamfer_line.008",
+        "house.SkyGate.chamfer_line.009",
+        "house.SkyGate.chamfer_line.010",
+        "house.SkyGate.chamfer_line.011",
+        "house.SkyGate.chamfer_line.012"
+      ],
+      "archDomains": [
+        {
+          "id": "house.SkyGate.eave_line.001",
+          "group": "SkyGate",
+          "topology": "ring",
+          "sampleCount": 60,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.SkyGate.eave_line.002",
+          "group": "SkyGate",
+          "topology": "ring",
+          "sampleCount": 60,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.SkyGate.eave_line.003",
+          "group": "SkyGate",
+          "topology": "ring",
+          "sampleCount": 60,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.SkyGate.eave_line.004",
+          "group": "SkyGate",
+          "topology": "ring",
+          "sampleCount": 51,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.SkyGate.chamfer_line.001",
+          "group": "SkyGate",
+          "topology": "path",
+          "sampleCount": 64,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.SkyGate.chamfer_line.002",
+          "group": "SkyGate",
+          "topology": "path",
+          "sampleCount": 35,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.SkyGate.chamfer_line.003",
+          "group": "SkyGate",
+          "topology": "path",
+          "sampleCount": 36,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.SkyGate.chamfer_line.004",
+          "group": "SkyGate",
+          "topology": "path",
+          "sampleCount": 36,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.SkyGate.chamfer_line.005",
+          "group": "SkyGate",
+          "topology": "path",
+          "sampleCount": 35,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.SkyGate.chamfer_line.006",
+          "group": "SkyGate",
+          "topology": "path",
+          "sampleCount": 64,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.SkyGate.chamfer_line.007",
+          "group": "SkyGate",
+          "topology": "path",
+          "sampleCount": 64,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.SkyGate.chamfer_line.008",
+          "group": "SkyGate",
+          "topology": "path",
+          "sampleCount": 35,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.SkyGate.chamfer_line.009",
+          "group": "SkyGate",
+          "topology": "path",
+          "sampleCount": 36,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.SkyGate.chamfer_line.010",
+          "group": "SkyGate",
+          "topology": "path",
+          "sampleCount": 36,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.SkyGate.chamfer_line.011",
+          "group": "SkyGate",
+          "topology": "path",
+          "sampleCount": 35,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        },
+        {
+          "id": "house.SkyGate.chamfer_line.012",
+          "group": "SkyGate",
+          "topology": "path",
+          "sampleCount": 64,
+          "origin": 0,
+          "direction": 1,
+          "radius": 1.0
+        }
+      ]
+    }
+  ]
+}

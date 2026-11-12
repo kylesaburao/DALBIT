@@ -98,7 +98,6 @@ ClubLifeNames.Module = keyed({
 	-- the club's shared ones (ReplicatedStorage.DalbitClub)
 	"DalbitClub",
 	"ClubNames",
-	"ClubDeckNames",
 	"ClubCues",
 	"CueMaps",
 	"Show",
@@ -161,7 +160,6 @@ ClubLifeNames.Warn = keyed({
 	"NoDeckHolder",
 	"IncomingGone",
 	"B2BTick",
-	"DeckTaken",
 })
 
 return table.freeze(ClubLifeNames)

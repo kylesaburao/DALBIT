@@ -45,8 +45,11 @@ use crate::study::park::site;
 /// Whether one look's pair of a textured material counts (the director's shimmer trial: none showed, so none counts).
 pub const COUNT_TEXTURED_SAME_FINISH: bool = false;
 
+/// Enum.Material's glass.
+pub const GLASS_MATERIAL: &str = "Glass";
+
 /// The Enum.Material names with no texture: one look's pair of these never counts.
-pub const PLAIN_MATERIALS: [&str; 3] = ["SmoothPlastic", "Glass", "Neon"];
+pub const PLAIN_MATERIALS: [&str; 3] = ["SmoothPlastic", GLASS_MATERIAL, "Neon"];
 
 /// A Roblox part's Transparency at which nothing of it shows: a look this transparent hides its faces.
 pub const INVISIBLE: f64 = 1.0;

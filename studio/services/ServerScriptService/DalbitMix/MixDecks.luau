@@ -8,7 +8,8 @@
 --   MixDecks.new(deps) -> decks              deps: env, onRated(deck, rating, owners), onLouder(deck?), onFilled(deck),
 --                                            onRequest(player) (each accepted control), an optional judge step (tests) and an
 --                                            optional sampled(mix, now), called each tick after the judge until a release (the
---                                            house's hold included)
+--                                            house's hold included), and after each accepted control while the players hold the
+--                                            hall, once its state is published and before onRequest
 --   decks:take(owner)       the players take the hall over: Env.playlists.hand(now + Takeback.HandLeadSeconds) stops the house music
 --                           and returns its track and start; deck A plays it from there at speed 1, from the lead on; `owner` owns
 --                           both decks and the crossfader, which sits at A; the hall is claimed (Env.claimHall); the tick starts.
@@ -47,7 +48,8 @@
 --   decks:endsAt(deck) -> number?   the server time that deck's loaded track reaches its end at its current speed; nil when the deck is
 --                           paused, empty, looping (unless the hand-back fade releases its loop: then its end after that release) or
 --                           its track has no analysis
---   decks:forget(player)    drops the player's rate-limit record (call it when they leave)
+--   decks:forget(player)    drops the player's rate-limit record and their press echo, whose attributes are unpublished (call it
+--                           when they leave)
 --   decks:destroy()         stops the tick, disconnects the remote, drops the hall claim (when held), closes the Env
 -- Rating and HYPE: a Blend or Cut event goes to every owner's client (Env.tell) and to onRated; CLEAN starts Env.hype; once per
 -- loaded song: a rated blend spends both the incoming and the outgoing deck's load, so a re-blend into a load already blended
@@ -161,20 +163,29 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 			stop()
 		end
 	end
-	-- after a release the tick runs on until the hand-back fade is done
-	local function tick()
-		Requests.drain(core, deps.onRequest)
-		Watch.tick(core, deps)
+	-- the mix to the sampled feed while the players hold the hall
+	local function sample()
 		local sampled = deps.sampled
 		if sampled ~= nil and core.active then
 			sampled(core.state, env.now())
 		end
+	end
+	-- an accepted control, its state already published: the feed sees it at once, then the line
+	local function accepted(player: P)
+		sample()
+		deps.onRequest(player)
+	end
+	-- after a release the tick runs on until the hand-back fade is done
+	local function tick()
+		Requests.drain(core, accepted)
+		Watch.tick(core, deps)
+		sample()
 		if not core.active and core.fade == nil then
 			stopTick()
 		end
 	end
 	local disconnect = env.connect(function(player: P, raw: unknown)
-		Requests.handle(core, deps.onRequest, player, raw)
+		Requests.handle(core, accepted, player, raw)
 	end)
 
 	local decks = {} :: Decks<P>
@@ -343,6 +354,8 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 
 	function decks.forget(_self: Decks<P>, player: P)
 		core.limiter.forget(player)
+		core.acks[env.idOf(player)] = nil
+		Core.flush(core)
 	end
 
 	function decks.destroy(_self: Decks<P>)

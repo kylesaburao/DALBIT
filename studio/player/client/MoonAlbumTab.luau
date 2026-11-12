@@ -275,9 +275,9 @@ local function newCards(look: Look, player: Player): Cards
 	return cards
 end
 
--- a section's heading: its words (Title) with its set (Tag) at the right
+-- a section's heading, a ListLineHeight row (a section title's): its words (Title) with its set (Tag) at the right
 local function headingRow(look: Look, sec: Frame, h: MoonAlbumFace.Heading)
-	local f = look.row(sec, look.labelH)
+	local f = look.row(sec, Kit.Display.ListLineHeight)
 	local words = look.text(f, TIER.Title, h.words)
 	words.AnchorPoint, words.Position = Vector2.new(0, MIDDLE), UDim2.fromScale(0, MIDDLE)
 	local set = look.text(f, TIER.Tag, h.set)

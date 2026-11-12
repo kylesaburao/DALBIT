@@ -7,11 +7,12 @@ use std::rc::Rc;
 use regex::Captures;
 
 use crate::consts::{
-    BUILD_MOCK_MODULE, DEEP_GLOB, KIT_SOURCE_FILE, LS_FILES, LUAU_EXT, LUAU_MODULE_SUFFIXES, PY_EXT, READABLE_EXTS,
-    RELATIVE_REQUIRE_SUFFIXES, SCANNED_EXTS, SCOPE_ROOT_ALL, SH_EXT, STEM_MATCHES_MAX, ends_with_any, is_not_walked,
+    BUILD_MOCK_MODULE, DEEP_GLOB, GLOB_ANY, KIT_SOURCE_FILE, LS_FILES, LUAU_EXT, LUAU_MODULE_SUFFIXES, PY_EXT,
+    READABLE_EXTS, RELATIVE_REQUIRE_SUFFIXES, SCANNED_EXTS, SCOPE_ROOT_ALL, SH_EXT, STEM_MATCHES_MAX, ends_with_any,
+    is_not_walked,
 };
 use crate::patterns::Patterns;
-use crate::py::path::{dirname, join, normpath, splitext};
+use crate::py::path::{basename, dirname, join, normpath, splitext};
 use crate::py::re::{find_all_not_after, findall1, group, is_word, sub};
 use crate::py::text::strip;
 use crate::syspath::{call_spans, inside};
@@ -23,6 +24,34 @@ pub type Folder = (String, bool);
 /// The characters `SH_PATH`'s lookbehind rejects before a path (`(?<![\w/.-])`).
 pub fn sh_path_rejects(c: char) -> bool {
     is_word(c) || matches!(c, '/' | '.' | '-')
+}
+
+/// The file-name pattern of a glob over one folder's files (`dir/Name*.luau`): the literal's last component, when
+/// GLOB_ANY is the only placeholder in the literal and it isn't all GLOB_ANY. None for any other literal.
+fn file_glob<'l>(p: &Patterns, literal: &'l str) -> Option<&'l str> {
+    let (_, name) = literal.rsplit_once('/')?;
+    let only_any = p.placeholder_chars.find_iter(literal).all(|m| m.as_str() == GLOB_ANY);
+    (only_any && name.contains(GLOB_ANY) && !name.replace(GLOB_ANY, "").is_empty()).then_some(name)
+}
+
+/// Whether `name` matches `pattern`, where each GLOB_ANY matches any run of characters, empty included.
+fn glob_match(pattern: &str, name: &str) -> bool {
+    let mut pieces = pattern.split(GLOB_ANY);
+    let first = pieces.next().unwrap_or_default();
+    let Some(mut rest) = name.strip_prefix(first) else {
+        return false;
+    };
+    let pieces: Vec<&str> = pieces.collect();
+    let Some((last, middle)) = pieces.split_last() else {
+        return rest.is_empty();
+    };
+    for piece in middle {
+        match rest.find(piece) {
+            Some(at) => rest = &rest[at + piece.len()..],
+            None => return false,
+        }
+    }
+    rest.len() >= last.len() && rest.ends_with(last)
 }
 
 /// A file's reads (`Reads`): paths, folders, and whether it takes Kit by the `kit` token.
@@ -154,7 +183,8 @@ impl<'a, 's> Reader<'a, 's> {
     }
 
     /// Counts a path-like literal: a file, a folder, or the folder before a placeholder. False when it's no path
-    /// (`_add_path`).
+    /// (`_add_path`). A file-name glob ([`file_glob`]) reads the files of its folder it matches, when it matches any;
+    /// any other placeholder, or a glob that matches nothing, reads the folder.
     fn add_path(&self, literal: &str, from_folder: &str, found: &mut Found, recursive: bool) -> bool {
         if let Some(at) = self.p.placeholder_chars.find(literal) {
             let prefix = &literal[..at.start()];
@@ -163,10 +193,24 @@ impl<'a, 's> Reader<'a, 's> {
             };
             let folder = normpath(folder);
             let deep = recursive || literal.contains(DEEP_GLOB) || literal[prefix.len()..].contains('/');
+            let name = (!deep).then(|| file_glob(self.p, literal)).flatten();
             for root in ["", from_folder] {
                 let candidate = normpath(&join(root, &folder));
                 if self.tree.dirs.contains(&candidate) {
-                    found.folders.insert((candidate, deep));
+                    let matched: Vec<String> = name
+                        .map(|name| {
+                            self.tree
+                                .in_folder(&candidate, false)
+                                .into_iter()
+                                .filter(|path| glob_match(name, basename(path)))
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    if matched.is_empty() {
+                        found.folders.insert((candidate, deep));
+                    } else {
+                        found.files.extend(matched.iter().map(|path| self.tree.real(path)));
+                    }
                     return true;
                 }
             }
@@ -323,5 +367,34 @@ impl<'a, 's> Reader<'a, 's> {
             stack.extend(reads.files.iter().filter(|p| !seen.contains(*p)).cloned());
         }
         (seen, folders)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_star_in_the_last_component_is_a_file_glob() {
+        let p = Patterns::new().unwrap();
+        assert_eq!(file_glob(&p, "studio/c/Plan*.luau"), Some("Plan*.luau"));
+        assert_eq!(file_glob(&p, "studio/c/*"), None, "a whole folder");
+        assert_eq!(file_glob(&p, "studio/c/{name}.luau"), None, "a name built at run time");
+        assert_eq!(
+            file_glob(&p, "studio/$D/Plan*.luau"),
+            None,
+            "a folder built at run time"
+        );
+        assert_eq!(file_glob(&p, "Plan*.luau"), None, "no folder");
+    }
+
+    #[test]
+    fn a_star_matches_any_run() {
+        assert!(glob_match("Plan*.luau", "Plan.luau"));
+        assert!(glob_match("Plan*.luau", "Plan12.luau"));
+        assert!(glob_match("P*n*.luau", "Plan.luau"));
+        assert!(!glob_match("Plan*.luau", "PlanX.lua"));
+        assert!(!glob_match("Plan*.luau", "Other.luau"));
+        assert!(!glob_match("a*a", "a"), "the pieces may not overlap");
     }
 }

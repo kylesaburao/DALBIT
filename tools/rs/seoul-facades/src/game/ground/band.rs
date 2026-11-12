@@ -1,36 +1,39 @@
 //! The plinth's band and the street entrance (the plan's section 8 items 1, 2 and 8).
 //!
-//! The study's plinth (`collar`, html line 455) is five stone prisms from the street to 12 over the collar's outline 25
+//! The study's plinth (`collar`, html line 483) is five stone prisms from the street to 12 over the collar's outline 25
 //! proud of block 0, less the drum face's open run and the junction bay. Inside block 0's glass it is the hall, so it is
 //! lowered as its band outside the glass only: a strip 25 deep along each side (on the drum face only out to its
 //! returns) and a kite at each corner where two strips' offset lines meet. The one street entrance is a cut 14 wide
 //! through the band, square to the main-face bay (not on the drum face) whose middle is nearest today's entrance, under
-//! that bay's X; the street runs through it into the hall at 0.
+//! that bay's X; the street runs through it into the hall at 0, through a doorway the lowering cuts in the hall's glass
+//! ([`Door`], `lower::opening`) across the cut, from the street to the plinth's top.
 
-use geom::Vec2;
+use geom::{Vec2, Vec3};
 use seoul_core::facts::tower_key::TowerKey;
 
 use super::geo::{self, area, is_main, plan2, slab};
 use super::{Acc, Ctx, M_ENTRANCE, M_PLINTH, SOLID, StudyChange, StudyWall};
 use crate::Result;
+use crate::lower::limits::PANEL_DEPTH;
+use crate::lower::opening::Door;
 use crate::names::{ElementKind, Helper, Mat};
 use crate::study::poly::{Edge, fpt};
 
-/// How far the collar stands proud of block 0 (html line 233, `offset(poly, 25)`): the band's depth.
+/// How far the collar stands proud of block 0 (html line 261, `offset(poly, 25)`): the band's depth.
 pub(crate) const PROUD: f64 = 25.0;
-/// The plinth's top (html line 455).
+/// The plinth's top (html line 483).
 pub(crate) const PLINTH_TOP: f64 = 12.0;
-/// The collar's glass's top (html line 421, `y1 = 110`).
+/// The collar's glass's top (html line 449, `y1 = 110`).
 pub(crate) const GLASS_TOP: f64 = 110.0;
-/// A main side's bay length (html line 461, `f.L / 75`).
+/// A main side's bay length (html line 489, `f.L / 75`).
 pub(crate) const BAY: f64 = 75.0;
-/// The fewest bays on a side (html line 461).
+/// The fewest bays on a side (html line 489).
 pub(crate) const MIN_BAYS: f64 = 1.0;
-/// Block 0's recess, the junction bay's set-back (html lines 527, 644 and 801: 18 on all three towers).
+/// Block 0's recess, the junction bay's set-back (html lines 754, 872 and 1030: 18 on all three towers).
 const REC: f64 = 18.0;
-/// A pier's half width, which the glass's junction run ends inside (html line 432, `bay.r0 - 10`).
+/// A pier's half width, which the glass's junction run ends inside (html line 460, `bay.r0 - 10`).
 pub(crate) const PIER_HALF: f64 = 10.0;
-/// The clip behind the drum face's line (html lines 452 and 453, `-0.5`).
+/// The clip behind the drum face's line (html lines 480 and 481, `-0.5`).
 const CLIP_SET: f64 = 0.5;
 /// The entrance's width (`seoul_towers_layout.py` `ENTRANCE_W`, the brief's 14).
 pub(crate) const ENTRANCE_W: f64 = 14.0;
@@ -51,9 +54,9 @@ const B_ENTRANCE: u32 = 2;
 /// The html line of each tower's `collar` call: the site of every ground-level row standing for the collar.
 pub(crate) fn collar_site(tower: TowerKey) -> u32 {
     match tower {
-        TowerKey::Gust => 633,
-        TowerKey::Needle => 793,
-        TowerKey::SkyGate => 920,
+        TowerKey::Gust => 860,
+        TowerKey::Needle => 1021,
+        TowerKey::SkyGate => 1149,
     }
 }
 
@@ -66,7 +69,7 @@ pub(crate) struct Entrance {
     pub uc: f64,
 }
 
-/// The pier bays of an edge (html line 461).
+/// The pier bays of an edge (html line 489).
 pub(crate) fn bays(f: &Edge) -> f64 {
     if is_main(f) {
         MIN_BAYS.max((f.l / BAY).round())
@@ -172,12 +175,12 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc) -> Result<Entrance> {
     });
     acc.g.outline = ctx.outline();
     entrance_rows(ctx, acc, &ent, site)?;
-    glass_walls(ctx, acc, &ent);
+    glass_walls(ctx, acc, &ent)?;
     Ok(ent)
 }
 
 /// The study's plinth's plan area: the collar's outline less the drum face's open run (from 0.5 behind the face) and the
-/// junction bay's set-back (html lines 450 to 455).
+/// junction bay's set-back (html lines 478 to 483).
 fn study_area(ctx: &Ctx) -> f64 {
     let o: Vec<Vec2> = (0..ctx.edges.len()).map(|k| plan2(ctx.place, miter(ctx, k))).collect();
     let b = ctx.bay;
@@ -205,18 +208,20 @@ fn entrance_rows(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, site: u32) -> Result<
     Ok(())
 }
 
-/// The hall's glass (`collarGlass`, html line 420) as the walks' walls: block 0's outline from the street to 110, the
-/// junction bay's run set back, the entrance's span left open (the opening it needs, recorded).
-fn glass_walls(ctx: &Ctx, acc: &mut Acc, ent: &Entrance) {
+/// The hall's glass (`collarGlass`, html line 448) as the walks' walls: block 0's outline from the street to 110, the
+/// junction bay's run set back less the tower doors ([`super::joint::door_spans`]), the entrance's span left open: the opening it needs, recorded, and its doorway for the
+/// lowering to cut ([`Door`]: the cut's span from the street to the plinth's top, on the band's outer line, facing out).
+fn glass_walls(ctx: &Ctx, acc: &mut Acc, ent: &Entrance) -> Result<()> {
     let z = [0.0, GLASS_TOP];
     for f in &ctx.edges {
         let runs: Vec<([f64; 2], f64)> = if f.i == ctx.bay.i {
             let b = ctx.bay;
-            vec![
-                ([0.0, b.r0 - PIER_HALF], 0.0),
-                ([b.r0 - PIER_HALF, b.r1 + PIER_HALF], -REC),
-                ([b.r1 + PIER_HALF, f.l], 0.0),
-            ]
+            let mut runs = vec![([0.0, b.r0 - PIER_HALF], 0.0)];
+            for u in super::joint::door_spans(ctx, [b.r0 - PIER_HALF, b.r1 + PIER_HALF])? {
+                runs.push((u, -REC));
+            }
+            runs.push(([b.r1 + PIER_HALF, f.l], 0.0));
+            runs
         } else if f.i == ent.edge {
             let h = ENTRANCE_W / HALF;
             vec![([0.0, ent.uc - h], 0.0), ([ent.uc + h, f.l], 0.0)]
@@ -230,6 +235,26 @@ fn glass_walls(ctx: &Ctx, acc: &mut Acc, ent: &Entrance) {
     }
     let f = ctx.edges[ent.edge];
     let h = ENTRANCE_W / HALF;
+    let [z0, z1] = GLASS_OPENING_Z;
+    let flat = |v: Vec2| Vec3::new(v.x, v.y, 0.0);
+    acc.g.doors.push(Door {
+        centre: plan2(ctx.place, fpt(&f, ent.uc, PROUD)).at_z((z0 + z1) / HALF),
+        axes: [flat(geo::dir2(ctx.place, f.e)), Vec3::Z],
+        half: [h, (z1 - z0) / HALF],
+        out: flat(geo::dir2(ctx.place, f.n)),
+    });
+    let inner = -PANEL_DEPTH;
+    acc.g.changes.push(StudyChange::Doorway {
+        kind: super::joint::DOOR_STREET,
+        centre: plan2(ctx.place, fpt(&f, ent.uc, 0.0)),
+        clear: ENTRANCE_W,
+        frame: 0.0,
+        head: z1,
+        glass: [
+            plan2(ctx.place, fpt(&f, ent.uc - h, inner)),
+            plan2(ctx.place, fpt(&f, ent.uc + h, inner)),
+        ],
+    });
     acc.g.changes.push(StudyChange::Opening {
         what: GLASS_OPENING,
         at: [
@@ -238,4 +263,5 @@ fn glass_walls(ctx: &Ctx, acc: &mut Acc, ent: &Entrance) {
         ],
         z: GLASS_OPENING_Z,
     });
+    Ok(())
 }

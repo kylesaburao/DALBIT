@@ -102,6 +102,18 @@ fn the_files_resolve_to_read_trees_table_and_make_the_source_item() {
 }
 
 #[test]
+fn a_module_reads_as_its_section_does_and_makes_a_source_item_under_any_id() {
+    let section = PeerSection::Stadium;
+    let (texts, _) = read(section);
+    let module = PageTexts::read_module(&folder(), &seoul_core::assemble::section_module(section.key())).unwrap();
+    assert_eq!(module, texts);
+    let id = graph::SourceId::new("page.Elsewhere").unwrap();
+    let (got, fingerprint, value) = module.source_as(id.clone()).unwrap();
+    assert_eq!((got, fingerprint), (id, texts.fingerprint()));
+    assert_eq!(value, texts.source(section).unwrap().2);
+}
+
+#[test]
 fn the_spot_rows_hold_the_page_text() {
     // Towers' Terraces table is empty: the halls are built fresh and nothing reads it (brief 64 item 27).
     let (_, tree) = read(PeerSection::Towers);

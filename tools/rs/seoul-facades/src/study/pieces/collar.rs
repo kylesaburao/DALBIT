@@ -1,4 +1,4 @@
-//! Ports the base collar (html lines 420 to 473) and the seal (506 to 510): `collarGlass`, the hall's glass with the
+//! Ports the base collar (html lines 448 to 501) and the seal (733 to 737): `collarGlass`, the hall's glass with the
 //! junction bay set back; `collar`, the stone base collar to 130, 25 proud, with its plinth, slab, eave, oak band,
 //! piers and X accents, stopping toward the stadium (its drum face is [`super::stop::collar_stop`]); and `seal`, a
 //! tower's seal: its frame in the tower's signature metal, its red block and a white grid standing in for its strokes.
@@ -18,71 +18,71 @@ use crate::study::ring::Profile;
 use crate::study::rng::Lcg;
 use crate::study::site::{SiteData, StadiumBay, clip_hp, stadium_bay};
 
-/// The collar's glass's foot (html line 421, `y0 = 0`), also the plinth's.
+/// The collar's glass's foot (html line 449, `y0 = 0`), also the plinth's.
 const GLASS_FOOT: f64 = 0.0;
-/// The collar's glass's top (html line 421, `y1 = 110`), also the slab's and the eave's height.
+/// The collar's glass's top (html line 449, `y1 = 110`), also the slab's and the eave's height.
 const GLASS_TOP: f64 = 110.0;
-/// The stone plinth's top (html line 455).
+/// The stone plinth's top (html line 483).
 const PLINTH_TOP: f64 = 12.0;
-/// The stone slab's foot (html line 456); its top is [`GLASS_TOP`].
+/// The stone slab's foot (html line 484); its top is [`GLASS_TOP`].
 const SLAB_FOOT: f64 = 88.0;
-/// The eave's projection, thickness, lift, extra and reach in (html line 457, `eaveProf(10, 20, 15, 10, 30)`).
+/// The eave's projection, thickness, lift, extra and reach in (html line 485, `eaveProf(10, 20, 15, 10, 30)`).
 const EAVE: [f64; 5] = [10.0, 20.0, 15.0, 10.0, 30.0];
-/// The eave's and lip's lift length (html lines 457 and 458).
+/// The eave's and lip's lift length (html lines 485 and 486).
 const EAVE_LIFT_LEN: f64 = 80.0;
-/// The oak band's height (html line 459).
+/// The oak band's height (html line 487).
 const OAK_Y: f64 = 91.0;
-/// The oak band's projection (html line 459, `1.2`).
+/// The oak band's projection (html line 487, `1.2`).
 const OAK_OUT: f64 = 1.2;
-/// The oak band's height (html line 459, `15`).
+/// The oak band's height (html line 487, `15`).
 const OAK_H: f64 = 15.0;
-/// The oak band's lift length: none (html line 459).
+/// The oak band's lift length: none (html line 487).
 const OAK_LIFT_LEN: f64 = 0.0;
-/// A main side's bay length (html line 461, `f.L / 75`).
+/// A main side's bay length (html line 489, `f.L / 75`).
 const BAY: f64 = 75.0;
-/// The fewest bays on a main side, and the one bay of every other side (html line 461).
+/// The fewest bays on a main side, and the one bay of every other side (html line 489).
 const MIN_BAYS: f64 = 1.0;
-/// A pier's centre height, distance out, width, height and depth (html lines 463 and 477).
+/// A pier's centre height, distance out, width, height and depth (html lines 491 and 505).
 pub(super) const PIER: [f64; 5] = [50.0, 12.5, 20.0, 76.0, 25.0];
-/// A pier's half width: the glass's runs end inside the jamb piers (html line 432, `bay.r0 - 10`).
+/// A pier's half width: the glass's runs end inside the jamb piers (html line 460, `bay.r0 - 10`).
 const PIER_HALF: f64 = 10.0;
-/// A bay's X's span short of the bay (html lines 466 and 489, `f.L / n - 24`).
+/// A bay's X's span short of the bay (html lines 494 and 517, `f.L / n - 24`).
 pub(super) const X_SHORT: f64 = 24.0;
-/// The X's height (html lines 466 and 489, `72`).
+/// The X's height (html lines 494 and 517, `72`).
 pub(super) const X_H: f64 = 72.0;
-/// A bay's middle, in bays (html lines 466 and 489, `j + 0.5`).
+/// A bay's middle, in bays (html lines 494 and 517, `j + 0.5`).
 pub(super) const BAY_MID: f64 = 0.5;
-/// The X's centre height (html lines 467 to 470 and 490 to 493).
+/// The X's centre height (html lines 495 to 498 and 518 to 521).
 pub(super) const X_Y: f64 = 50.0;
-/// The bronze X's distance out, width and depth (html lines 467 and 468).
+/// The bronze X's distance out, width and depth (html lines 495 and 496).
 const X_BRONZE: [f64; 3] = [10.0, 3.4, 3.0];
-/// The light X's distance out, width, length short of the bronze's and depth (html lines 469 and 470).
+/// The light X's distance out, width, length short of the bronze's and depth (html lines 497 and 498).
 const X_LINE: [f64; 4] = [11.8, 1.4, 6.0, 0.8];
-/// The clip behind the glass line past the recess (html lines 452 and 453, `-rec - 0.5`) and in front of the face
+/// The clip behind the glass line past the recess (html lines 480 and 481, `-rec - 0.5`) and in front of the face
 /// (`-0.5`).
 const CLIP_SET: f64 = 0.5;
-/// A polygon's fewest points to draw (html line 454, `P.length > 2`).
+/// A polygon's fewest points to draw (html line 482, `P.length > 2`).
 const MIN_POINTS: usize = 3;
-/// The seal's frame's size over the seal's (html line 507, `s * 1.1`).
+/// The seal's frame's size over the seal's (html line 734, `s * 1.1`).
 const SEAL_FRAME: f64 = 1.1;
-/// The seal's frame's depth (html line 507).
+/// The seal's frame's depth (html line 734).
 const SEAL_FRAME_T: f64 = 2.0;
-/// The seal's block's distance out past its frame (html line 508, `d + 1.2`).
+/// The seal's block's distance out past its frame (html line 735, `d + 1.2`).
 const SEAL_OUT: f64 = 1.2;
-/// The seal's block's depth (html line 508).
+/// The seal's block's depth (html line 735).
 const SEAL_T: f64 = 1.4;
-/// The white grid's half extent, a share of the seal (html line 509, `s * 0.36`).
+/// The white grid's half extent, a share of the seal (html line 736, `s * 0.36`).
 const GRID_HALF: f64 = 0.36;
-/// The white grid's cell, a share of the seal (html line 509, `s * 0.24`).
+/// The white grid's cell, a share of the seal (html line 736, `s * 0.24`).
 const GRID_CELL: f64 = 0.24;
-/// The white grid's distance out past the frame (html line 509, `d + 2.2`).
+/// The white grid's distance out past the frame (html line 736, `d + 2.2`).
 const GRID_OUT: f64 = 2.2;
-/// The white grid's bar width, a share of the seal (html line 509, `s * 0.05`).
+/// The white grid's bar width, a share of the seal (html line 736, `s * 0.05`).
 const GRID_BW: f64 = 0.05;
-/// The white grid's bar depth (html line 509).
+/// The white grid's bar depth (html line 736).
 const GRID_BT: f64 = 0.6;
 
-/// The oak band's section (html line 459's closure): a flat strip, whatever the lift.
+/// The oak band's section (html line 487's closure): a flat strip, whatever the lift.
 fn oak_band() -> Profile {
     Box::new(|_| [[0.0, 0.0], [OAK_OUT, 0.0], [OAK_OUT, OAK_H], [0.0, OAK_H]])
 }
@@ -223,7 +223,7 @@ pub fn collar(
     })
 }
 
-/// One side of the collar away from the stadium (html lines 461 to 471): its piers and, on a main side, its X accents.
+/// One side of the collar away from the stadium (html lines 489 to 499): its piers and, on a main side, its X accents.
 fn collar_side(t: &mut Tower, f: &Edge) -> Result<()> {
     let main = f.tag == EdgeTag::Main;
     let n = if main {

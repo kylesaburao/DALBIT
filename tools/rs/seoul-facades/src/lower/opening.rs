@@ -1,8 +1,10 @@
 //! The doorways the lowering cuts through the study's glass (brief 64 item 6(a), the director's ruling): a SKY GATE sky
-//! terrace's lift stop draws its portal (html line 847, [`LIFT_STOP_PORTAL`]) on its leg's inner face in front of the
+//! terrace's lift stop draws its portal (html line 1076, [`LIFT_STOP_PORTAL`]) on its leg's inner face in front of the
 //! face's glass, and the game's stop stands behind that glass (`game::ground::legs`), so the walk from the terrace to
-//! the lift passes through the glass where the portal stands. SKY GATE's two park stops have no portal: their doors
-//! come from the ground level ([`Door`], the stop's lift lobby's mouth). Each portal or door is an [`Opening`]: its
+//! the lift passes through the glass where the portal stands. The other doorways have no portal: their doors come from
+//! the ground level ([`Door`]: SKY GATE's two park stops', their lift lobbies' mouths, and each tower's street entrance
+//! through its hall's glass). The glass is a glass prism's side faces and the loose glass quads (the hall's glass,
+//! `collarGlass`, [`GLASS_KEYS`]). Each portal or door is an [`Opening`]: its
 //! rectangle on the plane of the glass face nearest behind it ([`openings`]); every glass face on that plane loses the
 //! rectangle and keeps the rest of itself as up to four panels round it ([`cut`]), each standing a set
 //! (`Kit.Detail.COPLANAR_SET`) back from the rectangle's edge, so the glass yields at the cut to the floor, soffit or
@@ -18,6 +20,7 @@ use crate::lower::limits::{COINCIDENT, EPS};
 use crate::lower::place::Placement;
 use crate::names::Builder;
 use crate::study::gate::LIFT_STOP_PORTAL;
+use crate::study::prism::GLASS_KEYS;
 use crate::study::{PieceTag, Prim, Tower};
 
 /// A half.
@@ -68,11 +71,11 @@ fn within(q: &[Vec3; QUAD_CORNERS], p: Vec3) -> bool {
     (0.0..=1.0).contains(&s) && (0.0..=1.0).contains(&t)
 }
 
-/// Every glass side face of the tower's prisms, placed.
+/// Every glass side face of the tower's prisms and every loose glass quad ([`glass_quad`]), placed.
 fn glass_faces(t: &Tower, place: &Placement) -> Vec<[Vec3; QUAD_CORNERS]> {
-    t.prims
-        .iter()
-        .filter_map(|p| match p {
+    let mut out = Vec::new();
+    for prim in &t.prims {
+        match prim {
             Prim::Prism {
                 pb,
                 pt,
@@ -80,11 +83,22 @@ fn glass_faces(t: &Tower, place: &Placement) -> Vec<[Vec3; QUAD_CORNERS]> {
                 y1,
                 glass: Some(_),
                 ..
-            } => Some((0..pb.len()).map(|i| glass_side(pb, pt, [*y0, *y1], i, place))),
-            _ => None,
-        })
-        .flatten()
-        .collect()
+            } => out.extend((0..pb.len()).map(|i| glass_side(pb, pt, [*y0, *y1], i, place))),
+            Prim::Quad { mat, p, .. } => out.extend(glass_quad(*mat, p, place)),
+            _ => {}
+        }
+    }
+    out
+}
+
+/// A loose quad of glass ([`GLASS_KEYS`], the hall's glass) placed, its corners in its draw's order (the start's foot,
+/// the end's foot, the end's head, the start's head, as `collarGlass` draws it); `None` for any other quad.
+pub fn glass_quad(
+    mat: crate::names::Mat,
+    p: &[[f64; 3]; QUAD_CORNERS],
+    place: &Placement,
+) -> Option<[Vec3; QUAD_CORNERS]> {
+    GLASS_KEYS.contains(&mat).then(|| p.map(|c| place.point(c)))
 }
 
 /// A doorway before it is put on the glass: a rectangle (its centre, its two axes and half sizes along them) and the
@@ -138,7 +152,8 @@ fn on_glass(faces: &[[Vec3; QUAD_CORNERS]], door: &Door, source: Option<PieceTag
 }
 
 /// The tower's doorways through its glass (the module doc): each lift-stop portal's ([`portal_door`]) and each of
-/// `doors` (the stops' doors the ground level gives, `game::ground::legs`'s park stops), each on the glass face nearest
+/// `doors` (the doors the ground level gives: `game::ground::legs`'s park stops', `game::ground::band`'s street
+/// entrance), each on the glass face nearest
 /// behind it ([`on_glass`]), the glass round each standing `set` (`Kit.Detail.COPLANAR_SET`) back from it. A door with
 /// no glass behind it opens nothing.
 pub fn openings(t: &Tower, place: &Placement, doors: &[Door], set: f64) -> Result<Vec<Opening>> {

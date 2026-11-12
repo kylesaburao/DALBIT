@@ -81,6 +81,8 @@ named_enum! {
         GardenFit => "garden_fit",
         /// The physical trims the game adds on the envelope (`game::trim`).
         Trim => "trim",
+        /// One zone of a lift stop's fit-out (`game::fitout`): `b` the stop, `f` the zone, `t` the zone's element.
+        Fitout => "fitout",
     }
 }
 

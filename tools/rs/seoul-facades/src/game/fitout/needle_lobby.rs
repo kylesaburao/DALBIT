@@ -1,0 +1,23 @@
+//! The fit-out of NEEDLE's street lobby (`docs/detail-notes/64/fitout/needle-lobby/plan.md`):
+//! one package of [`super`], in this file and its folder. It makes no row yet.
+
+use seoul_core::facts::tower_key::TowerKey;
+
+use super::{FitoutInputs, Package, Stop};
+use crate::Result;
+use crate::game::GameOut;
+
+/// The package's registration.
+pub const PACKAGE: Package = Package {
+    name: "needle_lobby",
+    tower: TowerKey::Needle,
+    stops: &[Stop::Lobby],
+    // The straight line from the street entrance to the lift hall's mouth until the package routes it.
+    hall_via: &[],
+    build,
+};
+
+/// The package's rows, lights and signs by element. It makes none yet.
+fn build(_inputs: &FitoutInputs<'_>) -> Result<GameOut> {
+    Ok(GameOut::default())
+}

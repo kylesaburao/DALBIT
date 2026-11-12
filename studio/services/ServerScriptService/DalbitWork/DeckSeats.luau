@@ -21,7 +21,7 @@
 --                                 its role only (else false, nothing paid)
 --   busy(player) -> boolean       the DJ's idle clock restarted (WorkRules.jobDone at ctx.now) with nothing paid, on a line
 --                                 chip's shift only (DeckHooks.busy: the mixer's on-air tick)
---   active(player) -> boolean     on a line chip's shift (ECLIPSE's deck is none of these calls')
+--   active(player) -> boolean     on a line chip's shift
 --   may(player, role) -> boolean  ctx.mayRole (WorkAccess)
 -- Types: Ctx.
 local DeckHooks = require("./DeckHooks")

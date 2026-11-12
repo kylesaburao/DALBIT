@@ -6,9 +6,9 @@
 --
 --   Jobs.new(ctx) -> Jobs   ctx: JobTypes.Ctx (the kit, the config, the food's hooks, the kitchen, the house's modules,
 --                           the entries players hold, and done(player, verb): a job finished, for the profile's Job event)
---   jobs.start(player, chip, entry)  the player works chip (WorkRules.chips' copy) as roster entry (nil for a seat chip):
---                           its role, its zones (WorkRules.zonesOf: none for an entry that works no queue), its pickup and
---                           its post's stand, where the house's NPC worked (StaffBus.postOf)
+--   jobs.start(player, chip, entry)  the player works chip (WorkRules.chips' copy) as roster entry (nil for a DJ seat
+--                           under a WorkNames.SeatName): its role, its zones (WorkRules.zonesOf: none for an entry that
+--                           works no queue), its pickup and its post's stand, where the house's NPC worked (StaffBus.postOf)
 --   jobs.stop(player)       the job in hand goes back open (Service.giveBack) after JobPress.drop (a hold tells
 --                           LineHooks.holdEnded, a Cook job LineHooks.stopped, a GRILL FOR GUESTS visit TablesideHooks.stopped);
 --                           the player's offers end; the front roles' claims (ctx.front) given up

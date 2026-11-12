@@ -1,7 +1,7 @@
 //! L6: each tower's seal carries its name in seal Hangul on the study's seal block (the plan's section 6 item 3;
 //! brief 60 item 10 and its "The seals read left to right" answer).
 //!
-//! The study's `seal(T, f, u, y, d, s)` (eeda0bd9d's html lines 506 to 510) draws a frame in the tower's signature
+//! The study's `seal(T, f, u, y, d, s)` (b6a96f5a4's html lines 733 to 737) draws a frame in the tower's signature
 //! metal, a red block `s` square and a white grid standing in for the strokes. The frame and the block lower as the
 //! study draws them (`lower`); the white grid is replaced ([`crate::lower::GameObject::Seal`], [`stands_in`]) by the strokes made here:
 //!

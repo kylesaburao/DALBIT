@@ -41,8 +41,10 @@ local playerB = { Name = "B", UserId = 2 } :: any
 local AT = { 0, 0, 0 }
 local HALL = { id = "HallDj", group = "Club", word = "HALL DJ", names = { "HallDj" }, jobs = {}, uniform = "Dj" } :: any
 HALL.deck, HALL.line, HALL.role = "Dj", true, WorkNames.Role.Dj
-local ECLIPSE = { id = "EclipseDj", group = "Club", word = "ECLIPSE DJ", names = { "EclipseDj" }, jobs = {} } :: any
-ECLIPSE.uniform, ECLIPSE.deck, ECLIPSE.seat, ECLIPSE.role = "Dj", "Club", true, WorkNames.Role.Dj
+-- a Dj chip with a deck that is not the line's (WorkConfig has none): the negative control for the line check, so a
+-- check on the deck or the Dj role instead of the line fails
+local SPARE = { id = "SpareDj", group = "Club", word = "SPARE DJ", names = { "SpareDj" }, jobs = {} } :: any
+SPARE.uniform, SPARE.deck, SPARE.role = "Dj", "Spare", WorkNames.Role.Dj
 local COOK = { id = "Cook", group = "Kitchen", word = "COOK", names = { "Cook" }, jobs = {}, uniform = "Apron" } :: any
 COOK.role = "Cook"
 
@@ -52,7 +54,7 @@ local function seats()
 	local log = { seats = {}, outs = {}, renews = {}, done = {}, said = {} } :: any
 	local ctx = {
 		book = book,
-		chipById = { HallDj = HALL, EclipseDj = ECLIPSE, Cook = COOK },
+		chipById = { HallDj = HALL, SpareDj = SPARE, Cook = COOK },
 		seat = function(player: any, chip: any, retire: boolean, apart: boolean): boolean
 			table.insert(log.seats, { player = player, chip = chip.id, retire = retire, apart = apart })
 			local name = if retire then chip.names[1] else string.format(WorkNames.SeatName, chip.id, player.UserId)
@@ -284,9 +286,9 @@ end)
 
 -- ---------------------------------------------------------------- DeckSeats
 test("seat: the line chip only; another shift ended first; the same chip is true at once", function()
-	-- catches a seat on ECLIPSE's or a cook's chip, a player booked on two shifts, or a reseat that books again
+	-- catches a seat on an off-line deck's or a cook's chip, a player booked on two shifts, or a reseat that books again
 	local s, book, log = seats()
-	eq(s.seat(playerA, ECLIPSE.id, true, false), false, "ECLIPSE's chip is untouched")
+	eq(s.seat(playerA, SPARE.id, true, false), false, "a deck chip off the line is untouched")
 	eq(s.seat(playerA, COOK.id, true, false), false, "no deck")
 	eq(s.seat(playerA, "Nowhere", true, false), false, "no chip")
 	eq(#log.seats, 0, "nothing booked")
@@ -353,8 +355,8 @@ test("job and active: on the line chip's shift only; job pays the DECKS verb; ma
 	eq(s.job(playerB), false, "a cook earns no DJ JOB")
 	eq(s.active(playerB), false)
 	WorkRules.clockOut(book, playerB)
-	WorkRules.clockIn(book, playerB, ECLIPSE, ECLIPSE.id, 0, AT)
-	eq(s.active(playerB), false, "ECLIPSE's deck is not the line's")
+	WorkRules.clockIn(book, playerB, SPARE, SPARE.id, 0, AT)
+	eq(s.active(playerB), false, "a deck off the line is not the line's")
 	eq(s.job(playerB), false, "nor paid through it")
 	s.unseat(playerB, nil, DeckHooks.Outcome.Completed)
 	eq(#log.outs, 0, "nor ended through it")
@@ -386,7 +388,7 @@ test("item 79: a DJ who may not work the role earns no JOB, and a Completed turn
 end)
 
 test("busy: restarts a line DJ's idle clock and pays nothing; off a line chip's shift false", function()
-	-- catches a busy tick that pays a JOB, misses the idle clock, or touches a cook's or ECLIPSE DJ's shift
+	-- catches a busy tick that pays a JOB, misses the idle clock, or touches a cook's or an off-line deck's shift
 	local s, book, log = seats()
 	eq(s.busy(playerA), false, "off shift")
 	s.seat(playerB, HALL.id, false, false)
@@ -394,8 +396,8 @@ test("busy: restarts a line DJ's idle clock and pays nothing; off a line chip's 
 	eq(s.busy(playerB), true, "a guest DJ is kept from idling too")
 	eq(book.shifts[playerB].jobAt, 250, "the idle clock restarted")
 	eq(#log.done, 0, "nothing paid")
-	WorkRules.clockIn(book, playerA, ECLIPSE, ECLIPSE.id, 0, AT)
-	eq(s.busy(playerA), false, "ECLIPSE's deck is not the line's")
+	WorkRules.clockIn(book, playerA, SPARE, SPARE.id, 0, AT)
+	eq(s.busy(playerA), false, "a deck off the line is not the line's")
 	eq(book.shifts[playerA].jobAt, 0, "untouched")
 end)
 
@@ -423,8 +425,8 @@ test("renew: a guest without the unlock pays nothing but still renews; off a shi
 	eq(s.renew(playerB), true, "renewed")
 	eq(log.renews[1].why, nil, "the plain close: nothing paid")
 	WorkRules.clockOut(book, playerB)
-	WorkRules.clockIn(book, playerB, ECLIPSE, ECLIPSE.id, 0, AT)
-	eq(s.renew(playerB), false, "ECLIPSE's deck is not the line's")
+	WorkRules.clockIn(book, playerB, SPARE, SPARE.id, 0, AT)
+	eq(s.renew(playerB), false, "a deck off the line is not the line's")
 	eq(#log.renews, 1)
 end)
 

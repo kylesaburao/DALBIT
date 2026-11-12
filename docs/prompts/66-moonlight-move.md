@@ -30,3 +30,56 @@
    - every system and data set the move touches (the Plan and `plans/render_plan.py`, Kit, Build, the context, NPC paths,
      the lifts, show data and the movement-data procedure for ECLIPSE, the README sections) and who owns each;
    - the order of work and its MOONLIGHT turns.
+
+## The user's answers on gust-sky's move plan (2026-11-12; `docs/detail-notes/66/move-plan.md` section 10)
+
+1. **Placement:** "Turn with the storey": the building turns about 31 degrees to sit square in J, its lift lobby's
+   middle on GUST's axis; everything inside moves as built.
+2. **Height:** "Raise 12, fill the storey": lower floor at 2,012, main floor at 2,032.
+3. **Facade:** "Yes, as described": the building's fins go; J's faces are glazed in GUST's sky-section design with
+   near-view detail (about 2,400 parts, Rust towers), one new clear tower finish that is not plain glass; the
+   building's own glass and the study's mid ring stay.
+4. **The Sky Garden:** "Move to SKY GATE's park": its runtime moves to SKY GATE's park first, in its own brief; floor
+   181 retires.
+5. **Lifts and arrival:** the user: "I want the 6 lift, player spawn, and existing elevator hall moved into gust": the
+   house's six lifts, the player spawn and the existing elevator hall all move into GUST (the hall and spawn to GUST's
+   ground hall, the lifts as GUST's core lifts up to the building).
+6. **Court:** "Garden court, later": a garden court on the slab at 2,001 in a later phase, one stair from the portal's
+   north end.
+7. **Ring:** "Open it": four level doorways on the chamfer faces, a walk among the planting, updraft edges on the band;
+   the band's guard is the fall edge.
+8. **ECLIPSE's saved show data:** "Keep it in the building's frame": the data stays relative to the building and playback
+   applies the building's new frame, so no saved number changes. This departs from the standing movement-data
+   procedure for this move only, by the user's word.
+9. **The old site:** "Skyline tower, gap closed": the megatall stays in the skyline, its junction closed with a plain
+   infill at the move; a finer tidy-up later.
+10. **GUST's own sky-storey lift:** "Retire it": the house's six lifts are GUST's one way up.
+
+**The director's calls** (2026-11-12): gust-sky owns the move's design (Fable); every implementer and build helper is
+Opus (`.claude/agents/builder.md` "Fable designs, Opus builds"). The facade's near-view detail is designed by b7, who
+owns the towers' detail pass, and built on Opus. gust-lobby's ground hall makes room for the house's elevator hall and
+the player spawn.
+
+**The user's answers, 2026-11-12 (later):**
+11. **Start:** "Start step 1 now, offline": an Opus gust-sky starts step 1 (the building frame at today's place)
+    during the usage cut, code and offline tests only; turn 1 waits for the reset and the director's release.
+12. **The cars' home floor:** "Keep home at 151": the six lifts' idle cars stay homed at 151, not G (overrides the
+    plan's section 8 lifts row on this point).
+
+**The director's calls on step 1** (2026-11-12, from gust-sky's survey: 124 runtime and gate files convert between
+plate and world, not about 25):
+1. **Step 1** is the frame in Kit, the Build's set-on-frame last step with the stamped-attribute table and its
+   turned-frame test, the Snapshot in the building's frame, the joints, pathfinding and clearances gates, and the ~24
+   hand-written or axis-derived inverses. **Step 1b**, listed by owner and done before step 3's look: the forward
+   plate-to-world calls (about 60 files), Kit's load-time world values and the runtime world boxes. Step 1 is not
+   reported complete without the 1b list.
+2. **World box stamps** (VipLo/VipHi, PitMin/PitMax, the music rooms' Room rects) are re-encoded in step 1b as a centre
+   CFrame plus a size, read against the box's own CFrame; step 1's test lists them as such.
+3. **Owners:** gust-sky's section 8 list is accepted (gust-sky owns the frame, Build, Snapshot, gates, house lifts,
+   spawn, elevator hall, stamped attributes and the frame conversions in other areas' files; b6 the tower banks and
+   tower finishes; g4 the ECLIPSE runtime and playback; gust-lobby the hall; b7 the near-view detail design). The bars'
+   tray route goes with the Sky Garden's brief, whose owner is named after the reset. gust-sky edits food, bars, work,
+   mix and club files for conversions only, one commit per area, telling g2 or g4 of each file.
+4. **The numerics regenerate** for a club client file's hash: an Opus implementer of gust-sky runs it on gust-sky's
+   branch (the movement-data procedure); numerics must come out byte-identical with only hashes and Kit reads
+   changing, or it stops and reports.

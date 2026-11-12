@@ -12,7 +12,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), crypto = require('crypto');
 // The line ranges below are this version's; another html is refused.
-const SPEC_SHA256 = '9f20ee01b690bd9960dbb43ab03876ed846f279a8a53bf15f8f33836a5a491c4';
+const SPEC_SHA256 = '35bffbaaa430f6580fa08fabdd7c3257cc20a5436f7187bdb788e01a2f121fa4';
 const [SRC, OUT] = process.argv.slice(2);
 if (!SRC || !OUT) { console.error('usage: node kernel_ref.js <facade-3d.html> <out-dir>'); process.exit(2); }
 const TEXT = fs.readFileSync(SRC);
@@ -23,7 +23,7 @@ const line = (a, b) => L.slice(a - 1, b).join('\n');
 
 const sb = { Math, console };
 vm.createContext(sb);
-const K = vm.runInContext(line(74, 133) + '\n' + line(411, 419) + `
+const K = vm.runInContext(line(74, 133) + '\n' + line(439, 447) + `
 ;({ F: F, D2R: D2R, rnd: rnd, seed: function () { return seed; }, rot2: rot2, chamferRect: chamferRect, rect: rect,
    edges: edges, offset: offset, clipX: clipX, insidePoly: insidePoly, fpt: fpt, stack: stack })`, sb, { filename: 'facade-3d.html' });
 
@@ -74,40 +74,40 @@ const chamfers = [], offsets = [], clips = [], stacks = [], rects = [];
 const cham = (w, d, share, rot, site) => { const p = K.chamferRect(w, d, share, rot); chamfers.push({ site, w, d, share, rot, poly: P(p), edges: E(p) }); return p; };
 const off = (p, d, site) => { const o = K.offset(p, d); offsets.push({ site, poly: P(p), d, out: P(o) }); return o; };
 const stk = (yb, yt, target, mid, site) => { const s = K.stack(yb, yt, target, mid); stacks.push({ site, yb, yt, target, plantMid: !!mid, tiers: s.tiers, plants: s.plants }); };
-// GUST (lines 525-538, 590, 606 with plantTerrace's 514, stadiumBay's collar ring 233 on block 0)
+// GUST (lines 752-765, 817, 833 with plantTerrace's 741, stadiumBay's collar ring 261 on block 0)
 const JT = 2092;
 const B = [{ w: 560, d: 430, y0: 0, y1: 680, rot: 0, tf: 12, rec: 18 }, { w: 530, d: 410, y0: 680, y1: 1340, rot: 30, tf: 11, rec: 15 },
   { w: 495, d: 385, y0: 1340, y1: 2000, rot: 60, tf: 9, rec: 12 }, { w: 445, d: 340, y0: JT, y1: 3000, rot: 90, tf: 8, rec: 10, mid: 1 }];
-B.forEach(b => { b.poly = cham(b.w, b.d, 0.15, b.rot, 532); });
-const J = off(B[2].poly, -30, 533);
+B.forEach(b => { b.poly = cham(b.w, b.d, 0.15, b.rot, 759); });
+const J = off(B[2].poly, -30, 760);
 B.forEach((b, k) => {
-  off(b.poly, -b.rec, 535);
+  off(b.poly, -b.rec, 762);
   const yb = k === 0 ? 130 : (k === 3 ? b.y0 + 6 : b.y0), bandY = b.y1 - 30, plantY = bandY - (k === 3 ? 56 : 28);
-  stk(yb, plantY, b.tf * K.F, b.mid, 538);
-  if (k === 3) off(b.poly, -1, 590);
-  if (k < 3) { off(b.poly, -10, 514); off(k < 2 ? B[k + 1].poly : J, 12, 514); }
+  stk(yb, plantY, b.tf * K.F, b.mid, 765);
+  if (k === 3) off(b.poly, -1, 817);
+  if (k < 3) { off(b.poly, -10, 741); off(k < 2 ? B[k + 1].poly : J, 12, 741); }
 });
-off(B[0].poly, 25, 233);
-// NEEDLE (lines 641-651, 771, 790, 647 with stadiumBay's 233)
+off(B[0].poly, 25, 261);
+// NEEDLE (lines 869-879, 999, 1018, 875 with stadiumBay's 261)
 const side = y => 550 - 120 * y / 3000, sh = y => 0.15 + 0.1429 * y / 3000, REC = [18, 14, 11, 8];
-for (let k = 0; k < 20; k++) { const y0 = k * 150; off(cham(side(y0), side(y0), sh(y0), 0, 649), -REC[Math.floor(k / 5)], 651); }
-[470, 400, 320].forEach(w => off(cham(w, w, 0.2929, 0, 771), -8, 771));
-cham(140, 140, 0.2929, 0, 790); cham(170, 170, 0.2929, 0, 790);
-off(cham(550, 550, 0.15, 0, 647), 25, 233);
-// SKY GATE (lines 799-809, 233 on A) and the park's roof (974-976, before its translation)
-const A = cham(565, 395, 0.15, 0, 799), Bp = cham(540, 375, 0.15, 0, 799);
+for (let k = 0; k < 20; k++) { const y0 = k * 150; off(cham(side(y0), side(y0), sh(y0), 0, 877), -REC[Math.floor(k / 5)], 879); }
+[470, 400, 320].forEach(w => off(cham(w, w, 0.2929, 0, 999), -8, 999));
+cham(140, 140, 0.2929, 0, 1018); cham(170, 170, 0.2929, 0, 1018);
+off(cham(550, 550, 0.15, 0, 875), 25, 261);
+// SKY GATE (lines 1028-1038, 261 on A) and the park's roof (1204-1206, before its translation)
+const A = cham(565, 395, 0.15, 0, 1028), Bp = cham(540, 375, 0.15, 0, 1028);
 const segs = [{ poly: A, y0: 130, y1: 1000, rec: 18, mid: 1, band: 1 }, { poly: Bp, y0: 1000, y1: 1700, rec: 14, band: 1 },
   { x0: -162.5, keepLess: true, y0: 1700, y1: 2560, rec: 11, mid: 1 }, { x0: 162.5, keepLess: false, y0: 1700, y1: 2560, rec: 11, mid: 1 }];
 segs.forEach(s => {
-  if (!s.poly) { s.poly = K.clipX(Bp, s.x0, s.keepLess); clips.push({ site: 803, poly: P(Bp), x0: s.x0, keepLess: s.keepLess, out: P(s.poly), edges: E(s.poly) }); }
-  off(s.poly, K.edges(s.poly).map(f => f.tag === 'i' ? -1.5 : -s.rec), 808);
+  if (!s.poly) { s.poly = K.clipX(Bp, s.x0, s.keepLess); clips.push({ site: 1032, poly: P(Bp), x0: s.x0, keepLess: s.keepLess, out: P(s.poly), edges: E(s.poly) }); }
+  off(s.poly, K.edges(s.poly).map(f => f.tag === 'i' ? -1.5 : -s.rec), 1037);
   const bandY = s.band ? s.y1 - 30 : s.y1;
-  stk(s.y0, bandY - 28, 10 * K.F, s.mid, 809);
+  stk(s.y0, bandY - 28, 10 * K.F, s.mid, 1038);
 });
-off(A, 25, 233);
-off(cham(13.5, 13.5, 0.14, 0, 974), -1.2, 976);
-// buildGeneric (line 1040)
-[[420, 420]].forEach(([w, d]) => { const p = K.rect(w, d); rects.push({ site: 1040, w, d, poly: P(p), edges: E(p) }); });
+off(A, 25, 261);
+off(cham(13.5, 13.5, 0.14, 0, 1204), -1.2, 1206);
+// buildGeneric (line 1270)
+[[420, 420]].forEach(([w, d]) => { const p = K.rect(w, d); rects.push({ site: 1270, w, d, poly: P(p), edges: E(p) }); });
 // rot2, and insidePoly and fpt on four of the polygons (`polys`), on points drawn from the sequence (after the draws above)
 const rot2 = [], inside = [], fpt = [];
 for (let i = 0; i < 12; i++) { const p = [K.rnd() * 600 - 300, K.rnd() * 600 - 300], a = (K.rnd() * 360 - 180) * K.D2R; rot2.push({ p, a, out: K.rot2(p, a) }); }
@@ -118,7 +118,7 @@ for (let i = 0; i < 12; i++) { const p = [K.rnd() * 600 - 300, K.rnd() * 600 - 3
 write('kernel_poly.json', { specSha256: sha256, F: K.F, D2R: K.D2R, chamfers, rects, offsets, clips, stacks, rot2, inside,
   polys: [B[1].poly, J, A, segs[2].poly].map(P), fpt });
 
-// ---- Matrix4: boxW's T·S (line 254) and fbox's basis·T·[Rx]·[Rz]·[Ry]·S (lines 260-265) on the towers' edges ----
+// ---- Matrix4: boxW's T·S (line 282) and fbox's basis·T·[Rx]·[Rz]·[Ry]·S (lines 288-293) on the towers' edges ----
 const mats = [];
 const angles = [0, 0.12, -0.3, 0.5 * Math.PI, 1.1];
 const pick = arr => arr[Math.floor(K.rnd() * arr.length)];

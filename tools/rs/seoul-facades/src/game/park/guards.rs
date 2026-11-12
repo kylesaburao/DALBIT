@@ -1,5 +1,5 @@
 //! The guards' ends (the plan's section 6 item 4: guards at every edge players can reach). The study's two glass guards
-//! (html line 1009: glass, a rail and a kerb, 323 long on the opening's axis) stop short of the legs: past each end a
+//! (html line 1239: glass, a rail and a kerb, 323 long on the opening's axis) stop short of the legs: past each end a
 //! gap opens between the guard and the first of SKY GATE's solids on its line (the leg's glass, set back from the
 //! leg's inner face), and through it the ledge beyond the guard, which ends in the tower's face, is reachable. The game
 //! closes each gap with the guard's own three pieces, in their finishes, from the guard's end to that solid. A solid
@@ -32,7 +32,7 @@ pub const PIECES: [(Mat, &str); 3] = [
     (Mat::SigRail, "K:SeoulTowers.TowerAccentMetalSkyGate"),
     (Mat::Dark, "K:SeoulTowers.TowerSteel"),
 ];
-/// The guard runs along the study's x (html line 1009: 323 along x on the axis, each at its z).
+/// The guard runs along the study's x (html line 1239: 351 along x on the axis, each at its z).
 const ALONG: usize = 0;
 /// Across it: the study's z.
 const ACROSS: usize = 2;

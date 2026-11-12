@@ -16,8 +16,8 @@
 // then copy <out-dir>/rooms_faces.json to <crate>/tests/fixtures/.
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), crypto = require('crypto');
-// The line ranges below are this version's (main eeda0bd9d); another html is refused.
-const SPEC_SHA256 = '9f20ee01b690bd9960dbb43ab03876ed846f279a8a53bf15f8f33836a5a491c4';
+// The line ranges below are this version's (main b6a96f5a4); another html is refused.
+const SPEC_SHA256 = '35bffbaaa430f6580fa08fabdd7c3257cc20a5436f7187bdb788e01a2f121fa4';
 const HTML = 'facade-3d.html';
 const [SRC, OUT] = process.argv.slice(2);
 if (!SRC || !OUT) { console.error('usage: node rooms_ref.js <facade-3d.html> <out-dir>'); process.exit(2); }
@@ -44,7 +44,7 @@ class CanvasTexture { constructor(cv) { this.image = cv; } }
 const sb = { Math, console, document, THREE: { CanvasTexture, RepeatWrapping: 1000, sRGBEncoding: 3001 },
   renderer: { capabilities: { getMaxAnisotropy: () => 1 } } };
 vm.createContext(sb);
-const SRC_LINES = [[74, 77], [80, 92], [245, 245], [247, 247], [268, 305], [1063, 1098]];
+const SRC_LINES = [[74, 77], [80, 92], [273, 273], [275, 275], [296, 333], [1293, 1328]];
 vm.runInContext(SRC_LINES.map(([a, b]) => line(a, b)).join('\n'), sb, { filename: HTML });
 const S = vm.runInContext('({ seed: function () { return seed; }, F: F, UVU: UVU, UVV: UVV, LIT: LIT, LITGRID: LITGRID, Tower: Tower, ' +
   'chamferRect: chamferRect, rect: rect })', sb);

@@ -8,14 +8,17 @@
 //! - a lift stop's lobby: the rows in its `LiftLobby` Model (the lobby element's [`crate::game::elements::Floor`]
 //!   Model holds that Model, so the lifts' path `<Key>.<Floor>.LiftLobby` resolves), and its zone part's Interiors row,
 //!   the LiftHall entry;
-//! - the street lobby's heads: the rows in its `Heads` Model (Below's landing doors find it there).
+//! - the street lobby's heads: the rows in its `Heads` Model (Below's landing doors find it there);
+//! - a tower door's leaf: its rows in its own `DoorLeaf` Model under the element's, streamed atomic, tagged and given
+//!   its entrance, side, track and its open and closed pivots as CFrame attributes, its world pivot the open one
+//!   (`names::doors`, the stadium doors runtime's contract).
 //!
 //! L5's ceiling and park rows are the first to need them; the run passes each element's hooks to the writer
 //! ([`super::element`]).
 
 use cache::{Fingerprint, FingerprintBuilder};
 use kit::{Key, Kit, Value};
-use seoul_core::rows::{AttrValue, attr_number};
+use seoul_core::rows::{AttrValue, CFrame, attr_number};
 
 use crate::run::error::{Result, RunError};
 
@@ -35,6 +38,8 @@ pub const SKY_ART_LISTS: [&str; 2] = ["NightNeon", "GardenLights"];
 pub const LIFT_HALL: &str = "LiftHall";
 /// The heads hook's text in an element's key (it reads no Kit value).
 const HEADS_HOOK: &str = "heads";
+/// The door leaf hook's text in an element's key (it reads no Kit value).
+const DOOR_LEAF_HOOK: &str = "door-leaf";
 /// The fingerprint domain of the hooks' Kit values.
 const HOOKS_DOMAIN: &str = "seoul-facades.page.hooks";
 
@@ -53,6 +58,25 @@ pub enum Hook {
     },
     /// The street lobby's heads, on its lobby element: the rows in its `Heads` Model, Below's landing.
     Heads(Vec<usize>),
+    /// A tower door's leaf: its rows in its own `DoorLeaf` Model.
+    DoorLeaf(Box<DoorLeafHook>),
+}
+
+/// A tower door's leaf as its Model's row writes it (`names::doors`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DoorLeafHook {
+    /// The rows in its Model.
+    pub rows: Vec<usize>,
+    /// Its entrance's name.
+    pub entrance: String,
+    /// The side it shuts on, -1 or 1.
+    pub side: i8,
+    /// Its track.
+    pub track: u8,
+    /// Its open pivot, its world pivot as built.
+    pub open: CFrame,
+    /// Its closed pivot.
+    pub closed: CFrame,
 }
 
 /// What a hook writes, without its rows: what an element's cache key reads of Kit ([`HookValues::fingerprint_of`]).
@@ -64,6 +88,8 @@ pub enum HookKind {
     LiftLobby,
     /// [`Hook::Heads`]: no Kit value.
     Heads,
+    /// [`Hook::DoorLeaf`]: no Kit value.
+    DoorLeaf,
 }
 
 impl Hook {
@@ -73,6 +99,7 @@ impl Hook {
             Self::SkyArtTiles(_) => HookKind::SkyArtTiles,
             Self::LiftLobby { .. } => HookKind::LiftLobby,
             Self::Heads(_) => HookKind::Heads,
+            Self::DoorLeaf(_) => HookKind::DoorLeaf,
         }
     }
 }
@@ -126,6 +153,7 @@ impl HookValues {
                 HookKind::SkyArtTiles => f.fingerprint(&self.sky_art_fingerprint),
                 HookKind::LiftLobby => f.str(&self.lift_hall),
                 HookKind::Heads => f.str(HEADS_HOOK),
+                HookKind::DoorLeaf => f.str(DOOR_LEAF_HOOK),
             };
         }
         f.finish()

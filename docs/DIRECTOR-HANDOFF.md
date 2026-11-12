@@ -1,28 +1,58 @@
 # Director handoff
 
-## Live state (2026-11-12 morning, new session)
+## Live state (2026-11-12, 11:20, before compaction)
 
-**One director this session** (the user, 2026-11-12: gameplay "Fold it into this session"): this session directs the
-towers, tooling and gameplay (brief 61, docs/M1-HANDOFF.md). g2 and g4 report here; M1-HANDOFF's "Waiting on the user"
-list is this seat's to ask.
+**DO NOT DISCONNECT ROJO** (the user, 2026-11-12 11:25: "DO NOT DISCONNECT ROJO. I will not be able to fix it for a few
+hours"): no `places.sh stop`, no serve restart, no checkout move that needs one, and no landing of a range where a folder
+vanishes (the folder check must print nothing; such a range waits for the user). Nothing may ask the user to reconnect.
 
-**Places** (all connected by the user; every test checkout moved to main 70326f4e7 with a serve restart, since
-tools/hud vanished): MOONLIGHT 34872 (main, auto-pull on); TestPlace2 34873 b6; TestPlace 34874 g2; TestPlace3 34875
-g4. No test place has the Rust towers built.
+**One director this session** (the user: gameplay "Fold it into this session"); M1-HANDOFF's gameplay is this seat's.
+**Usage cut** (the user, 11:05, 54% of the window used: "Critical path only" until the 11pm reset): only item 30 runs.
+**GUST first** after item 30 (the user: "Focus on the gust tower first since it carries MOONLIGHT").
+**Model rule** (builder.md): builders and every implementer on Opus; Fable only as design subagents for fine physical
+detail; Sonnet for playtests, studio reads, judges. Part cap 750,000 (rules.md).
 
-**Builders (new this session):** b6 (item 30: 30.3 Luau done on b6-64-item30-lifts 3a73c22fe, Rust on b6-64-item30
-building; then the service-lift doors, shaft floors, check rows, integration, 30.1's tower side from the accepted joint
-drawing, brief 64 item 34; the deferred tower Play in MOONLIGHT after the turn, with turned-door checks), b5 (item 30:
-the seoul-site Rust port, S1 to S6, Stage A parity then B; the stadium closure and doors after b6's drawing lands; P15
-and P16 land together), b4 (landed clash, sdef, caps, docland, capsland, mholdguard, docsimg; gate-slot Part A HELD:
-the user said "Not now" to the hook diff, brief 62), g2 (MOON boards accepted and landed 6a5214a74; g2-goals189-r2
-6a987a05b to land after proofs, then the TestPlace move and capture run), g4 (ECLIPSE E1 to E4 landed and dormant;
-guest-set branch g4-guestset after proofs; then E5 with the enable, then E6, a two-client Play needing the user), b7
-(detail pass, skeleton on main 5f5a8de6a, three packages building), six Fable fit-out builders in their judge loops
-(item 33; docs/detail-notes/64/fitout-brief.md). Part cap 750,000 (rules.md). b2 and b3 paused.
+**Places** (all connected; serves and auto-pull up): MOONLIGHT 34872 (main); TestPlace2 34873 b5's, at
+b5r-64-doorsturn 8f46de1b6, building Stadium and Below for item 30's test; TestPlace 34874 g2's (437c09ff6); TestPlace3
+34875 g4's (cdfaaee59). MOONLIGHT's Source-size check after E5 clean (only the old DalbitDistrict_Pre5o leftovers).
 
-**Order:** item 30 before the tower Play; b4's clash (cold cargo build) before b5 starts; Plays in MOONLIGHT one at a
-time and never during a write turn, each cleared by this seat.
+**Running (message by name; ids for after compaction):**
+- b6 ab5ce2de653d4d6f3 (critical path): item 30 on b6-64-item30 (30.3 lifts turned, portals cut, service doors, pits;
+  joint build from the accepted drawing, casings to the real column tops; check rows) -> towers --write and expected
+  diff -> MOONLIGHT turn (with b5's Stadium and Below) -> tower Play in MOONLIGHT. Fitout skeleton (b6-64-fitout) lands
+  if close; no fan-out.
+- b5 af2b8aa1429b8c658: TestPlace2 Play PASSED (36 leaves at OpenPivot, three joints closed, NEEDLE service lift in the
+  moved shaft, no errors); b5r-64-doorsturn afdb39e3d held for the one turn with b6; Below heads fact on main 346eb3026.
+  GUST's service-lift group re-placed (the user: "Rebuild the lift area now", then "Accept the new spot"): fact on main
+  3ee2c277b; turn branch b5r-64-doorsturn 9da0ba2a0 (joint closure, 36 leaves, both moved lifts, b3's doors runtime 65 B
+  only); folder check from TestPlace2's HEAD prints nothing. Next: b6's final pages -> b5r-64-tp2 -> TestPlace2 build -> the
+  Play I clear with captures of the Below openings (the user: "Show me first") -> the user's look -> the joint turn.
+  Idle: Site Stage B waits on b6's facts/towers.json; PR2 (3b28f45c2, ready), P14b and the rest after the reset.
+- Idle: g2 ae09cc290e56c466a (fix round 4 landed 065b6b7d6, ebea90022, 9c6028a15, 22a4d86cf; recapture and board-check
+  plus leftovers in mb2.md 55b120f71, after the reset), g4 ac98cf172ce659048 (g4-stale 3ccecb116; E6 blocked: a scripted
+  player fails MixVenue's playerOf; director's call after the reset: (a) a Studio-only test seam injected in TestPlace3
+  for the run, never committed), b4 afb40a92f627a59af idle (gencheck f92f41986 and hold-rule doc c2f36124b landed; its area file update and run_suites refusing an empty --only list wait for the reset), b7's merge DONE: branch
+  b7-64-detail 01ce094a7 (worktree k-bbq-roblox-b7-64-detail; check.sh PASS, gate ALL PASS, towers --check 0 blocking; Towers
+  73,214 -> 86,245). Not landed: it changes seoul-facades, so it lands after item 30's turn, by the new Opus b7 (report in
+  task a5936568a4c5f3231's output). Open: T10 (4 parts in a 1-wide zone) is a look decision for the user.
+- Fable design builders: gust-lobby done (plan d3f04f490, area file 45614adf5; 83,652 parts, below the 108,000 named;
+  its last judge round found 0 blockers, 4 visible, 12 minor, all fixed but not re-judged: the Opus builder's first judge).
+  needle-sky Opus a89749910545b128d (started 11:04 before the cut) asked to stop at a safe point and report. Done:
+  needle-lobby (plan a83bf4015, area file 304f3477e), skygate-lobby (plan 49df0b7ff, area file c52b3fb61; below item
+  36.1's density, asks whether to add enclosed rooms or a mezzanine: after the reset), gust-sky (move plan
+  223534a98, area file 648ada385), needle-sky (89a8aa097), skygate-sky (7bd31aac6), b7 (03bf66ce0), tower-review.
+
+- gust-sky Opus ac489864a5da2d422: brief 66 step 1 READY for turn 1 (gust-sky-66-frame 0542957a5; mock_snapshot SAME on
+  five roots, numerics byte-identical, ECLIPSE proofs SAME; area file 79e222ab8 has the turn 1 checklist, the recipe text
+  I land with it, and step 1b by owner). Stopped until turn 1 is released after the reset.
+
+**After the reset:** new Opus builders of the same names from their area files (b6's Fitout skeleton is on main at
+f5f97bf3e: Fitout kind, ids, five package stubs with no gust_sky, the pieces API with the bench, sign rows), GUST first: gust-sky (turn 1, brief
+66 accepted; confirm its section 8 owners; the Sky Garden brief needs an owner and comes first), gust-lobby, b7; then
+needle-lobby, needle-sky, skygate-lobby, skygate-sky. g2's recapture; g4's next. NOW: g2 and g4 on brief 61 item 193 (DJ controls local first; the user started it during the cut).
+
+**For the user:** the hook diff (scratchpad/gatekey/hooks-wrappers.diff; "Not now"; gate-slot Part A held); the old
+DalbitDistrict_Pre5o folder in MOONLIGHT (optional removal).
 
 ## Pause (2026-11-12, about 00:40; the user: "start closing up")
 

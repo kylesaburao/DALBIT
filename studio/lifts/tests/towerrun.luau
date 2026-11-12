@@ -9,7 +9,10 @@
 -- to the sky deck by that floor's level; an NPC arrival taking a Moonlight car only. Then, run afresh with no
 -- Workspace.Dalbit.Building and NEEDLE's plate given a tower's stops (TowerDirectory.stops, as on a tower of several
 -- banks): Moonlight's lifts warn and stay off, the tower banks start on their own, and the plate lists every stop over
--- its bank's names.
+-- its bank's names. Then, run afresh beside NEEDLE, TURN: NEEDLE's data turned by a frame (brief 64 item 30.3): every
+-- part of its landings and cars stands as NEEDLE's turned about the pivot (Kit.yaw's sense checked on the mock's
+-- CFrame, which turns as Roblox's does), its car leaves' and lobby leaves' slides turned, each lobby leaf tagged to its
+-- own car, a hall call answered with its cab riding straight up, and a player over that cab's floor aboard it.
 -- Run from the repo root:
 --     python3 studio/lifts/tests/towerrun.py
 -- Prints one line per check and errors on the first failure.
@@ -381,4 +384,155 @@ check(#mRows == 3 and mRows[1].name == "Row_NEEDLE_SKY" and mRows[2].name == "Ro
 	and mRows[2].line == OTHER.ko .. " " .. OTHER.en and mRows[1].line == CORE.ko .. " " .. CORE.en
 	and mRows[3].line == CORE.ko .. " " .. CORE.en,
 	"a several-bank plate lists every stop of the tower, the highest first, each over its bank's names")
+-- ---------------------------------------------------------------- run 3: a turned bank (brief 64 item 30.3)
+-- TURN is NEEDLE's data (the same local numbers) with a frame: GUST's tower turn about a pivot off the bank (the tests'
+-- own). Every part it builds stands where NEEDLE's does, turned about the pivot: worked here from cos and sin on the
+-- world's axes (plan x is world X, plan y world -Z), not through LiftFrame
+heartbeat = signal()
+RunServiceS.Heartbeat = heartbeat
+table.clear(loaded)
+table.clear(warned)
+table.clear(prompts)
+local TURN, PIVOT = 29.072, { x = 520, y = -40 }
+local function turnedBank()
+	local t = needle()
+	t.id = "TURN"
+	t.cars = { names = { "Turn1", "Turn2" }, numbers = { "1", "2" } }
+	t.home = "TURN_L"
+	t.floors = { TURN_L = table.clone(t.floors.NEEDLE_L), TURN_SKY = table.clone(t.floors.NEEDLE_SKY) }
+	t.floors.TURN_L.lobby = "Seoul.Turn.L"
+	t.floors.TURN_SKY.lobby = "Seoul.Turn.Sky"
+	t.frame = { turn = TURN, pivot = PIVOT }
+	return t
+end
+local C, S = math.cos(math.rad(TURN)), math.sin(math.rad(TURN))
+-- a world direction turned by TURN counter-clockwise seen from above, and a world point about the pivot
+local function turnDir(v)
+	local x, y = v.X, -v.Z
+	return env.Vector3.new(C * x - S * y, v.Y, -(S * x + C * y))
+end
+local function turnAt(v)
+	local o = env.Vector3.new(PIVOT.x, 0, -PIVOT.y)
+	return o + turnDir(v - o)
+end
+local function close(a, b)
+	return (a - b).Magnitude < 1e-6
+end
+check(close(Kit.yaw(TURN) * env.Vector3.new(1, 0, 0), turnDir(env.Vector3.new(1, 0, 0))),
+	"Kit.yaw turns world X toward plan +y (world -Z) by a counter-clockwise plan turn")
+-- TURN's lobbies: NEEDLE's leaves, each turned about the pivot
+for key, src in { TURN_L = "Seoul.Needle.L", TURN_SKY = "Seoul.Needle.Sky" } do
+	local node = workspace
+	for _, name in string.split(src, ".") do
+		node = node[name]
+	end
+	local parent = workspace.Seoul:FindFirstChild("Turn") or realNew("Model")
+	parent.Name = "Turn"
+	parent.Parent = workspace.Seoul
+	local lobbyModel = realNew("Model")
+	lobbyModel.Name = if key == "TURN_L" then "L" else "Sky"
+	lobbyModel.Parent = parent
+	for _, leaf in methods.GetChildren(node) do
+		local copy = realNew("Part"); copy.Name = L.DoorName
+		copy.CFrame = env.CFrame.new(turnAt(leaf.Position))
+		copy:SetAttribute("Source", leaf)
+		copy.Parent = lobbyModel
+	end
+end
+L.Towers = { needle(), turnedBank() }
+local Turned = req({ __module = "Lifts" })
+Turned.start()
+step(0.1)
+built = workspace.DalbitLifts
+check(rs.DalbitLifts.Cars:FindFirstChild("Turn1") ~= nil, "the turned bank starts")
+-- every part of model b stands as model a's turned about the pivot, its faces turned with it
+local function turnedLike(a, b, what)
+	local pa, pb = {}, {}
+	for _, d in methods.GetDescendants(a) do
+		if methods.IsA(d, "BasePart") then table.insert(pa, d) end
+	end
+	for _, d in methods.GetDescendants(b) do
+		if methods.IsA(d, "BasePart") then table.insert(pb, d) end
+	end
+	check(#pa > 0 and #pa == #pb, what .. ": as many parts as the unturned bank's (" .. #pa .. ")")
+	local ok, bad = true, nil
+	for k, x in pa do
+		local y = pb[k]
+		local same = y.Name == x.Name and close(y.Position, turnAt(x.Position))
+			and close(y.CFrame.RightVector, turnDir(x.CFrame.RightVector))
+			and close(y.CFrame.LookVector, turnDir(x.CFrame.LookVector))
+		if not same and ok then
+			ok, bad = false, x.Name
+		end
+	end
+	check(ok, what .. ": every part turned about the pivot (first apart: " .. tostring(bad) .. ")")
+end
+for _, pair in { { "Landing_NEEDLE_L", "Landing_TURN_L" }, { "Landing_NEEDLE_SKY", "Landing_TURN_SKY" },
+	{ "Needle1", "Turn1" }, { "Needle2", "Turn2" } } do
+	turnedLike(built[pair[1]], built[pair[2]], pair[2])
+end
+check(built.Landing_TURN_L:FindFirstChild("CallPanel") ~= nil and built.Landing_TURN_L:FindFirstChild("Directory") ~= nil,
+	"TURN's call panel and directory plate are among them")
+-- each moving part's slide turned with it: the car leaves' (by their order) and the lobby leaves' (by their source)
+local slidesOk, carSlides = true, 0
+for _, pair in { { "Needle1", "Turn1" }, { "Needle2", "Turn2" } } do
+	local xs, ys = {}, {}
+	for _, d in methods.GetDescendants(built[pair[1]]) do
+		if d:GetAttribute("LiftSlide") ~= nil then table.insert(xs, d) end
+	end
+	for _, d in methods.GetDescendants(built[pair[2]]) do
+		if d:GetAttribute("LiftSlide") ~= nil then table.insert(ys, d) end
+	end
+	slidesOk = slidesOk and #xs == #ys
+	for k, x in xs do
+		carSlides += 1
+		slidesOk = slidesOk and close(ys[k]:GetAttribute("LiftSlide"), turnDir(x:GetAttribute("LiftSlide")))
+	end
+end
+check(slidesOk and carSlides > 0, "the car leaves' slides turned (" .. carSlides .. ")")
+local lobbyOk, lobbyLeaves = true, 0
+for _, name in { "L", "Sky" } do
+	for _, leaf in methods.GetChildren(workspace.Seoul.Turn[name]) do
+		local src = leaf:GetAttribute("Source")
+		lobbyLeaves += 1
+		lobbyOk = lobbyOk and tagged(leaf, L.LeafTag)
+			and leaf:GetAttribute("LiftCar") == string.gsub(src:GetAttribute("LiftCar"), "Needle", "Turn")
+			and close(leaf:GetAttribute("LiftSlide"), turnDir(src:GetAttribute("LiftSlide")))
+	end
+end
+check(lobbyOk and lobbyLeaves == 8, "each turned lobby leaf tagged to its own car, its slide turned (" .. lobbyLeaves .. ")")
+-- a hall call on the turned sky deck: its car rides up its turned shaft, by the floor's level alone
+local turnPrompts = 2 -- TURN's two floors, one way each, built after NEEDLE's two
+local turnSkyDown = prompts[#prompts - turnPrompts + 2]
+local before = { Turn1 = built.Turn1.Cab.Position, Turn2 = built.Turn2.Cab.Position }
+turnSkyDown.Triggered.fire({ GetAttribute = function() return nil end })
+step(L.Scan)
+local turnCar = rs.DalbitLifts[L.HallsName]:GetAttribute(L.hallName("TURN", "TURN_SKY", -1))
+check(turnCar == "Turn1" or turnCar == "Turn2", "the turned sky deck's down lamp names a TURN car: " .. tostring(turnCar))
+step(L.RideFar + 4 * L.SlideTime + L.ArrivalLoadMax)
+check(rs.DalbitLifts.Cars[turnCar]:GetAttribute("Floor") == "TURN_SKY", "the turned car stands at the sky deck")
+check(close(built[turnCar].Cab.Position, before[turnCar] + env.Vector3.new(0, 900 - 10, 0)),
+	"the turned cab moved straight up by the sky deck's level")
+-- a stand-in player over the turned cab's floor (its root's place alone, mid-jump: no part touches the Cab) is aboard
+-- that car: the lifts read its world point back into the bank's frame (NEEDLE's car, the same local numbers unturned,
+-- would not take it)
+local standIn = realNew("Model"); standIn.Name = "Player"
+local standRoot = realNew("Part"); standRoot.Name = "HumanoidRootPart"
+local cabAt = built[turnCar].Cab.Position
+standRoot.CFrame = env.CFrame.new(cabAt.X, Kit.world(0, 0, 900).Y + 1, cabAt.Z)
+standRoot.Parent = standIn
+local standHum = realNew("Humanoid"); standHum.Name = "Humanoid"
+standHum.RootPart, standHum.Health = standRoot, 100
+standHum.Parent = standIn
+standIn.Parent = workspace
+local standAttrs = {}
+local standPlayer = { Character = standIn, Name = "Rider", Parent = PlayersS,
+	GetAttribute = function(_, k) return standAttrs[k] end, SetAttribute = function(_, k, v) standAttrs[k] = v end }
+PlayersS.GetPlayers = function() return { standPlayer } end
+PlayersS.GetPlayerFromCharacter = function(_, m) return if m == standIn then standPlayer else nil end
+step(L.Scan)
+check(standAttrs[L.PlayerAttribute] == turnCar, "a player over the turned cab's floor is aboard it: "
+	.. tostring(standAttrs[L.PlayerAttribute]))
+PlayersS.GetPlayers = function() return {} end
+PlayersS.GetPlayerFromCharacter = function() return nil end
 print("towerrun: every check passed")

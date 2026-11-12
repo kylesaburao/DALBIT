@@ -159,6 +159,9 @@ source for ports, checkouts and placeIds. The steps it runs:
   git diff --name-only --no-renames --diff-filter=D <old> <new> | grep / | while IFS= read -r p; do git cat-file -e "<new>:$(dirname "$p")" 2>/dev/null || echo "VANISHES $(dirname "$p")"; done | sort -u
   ```
 
+  For a checkout move, `<old>` is the checkout's HEAD. For a branch about to land, `<old>` is
+  `$(git merge-base origin/main HEAD)` (or rebase first): against `origin/main` an unrebased branch shows every folder
+  main gained since it branched as vanishing (g2, 2026-11-12).
   Keep a folder at risk non-empty with an ignored placeholder such as `.gitkeep`. Rapid temp-file saves (five or more
   temp + rename in a row) crash it as well, so never write that way inside a served checkout. Implementers list every
   delete and rename they make.

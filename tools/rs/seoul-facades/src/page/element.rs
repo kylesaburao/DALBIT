@@ -1,6 +1,7 @@
 //! One element's rows, written ([`write_element`]): its Models rows (the tower's container, a show run's Model or an
-//! element's, through L7's [`write_models`] and [`write_run_model`]), one Meta row, its parts with their flags and
-//! names, its lights, a run's ShowDomain and ShowSample, and its hooks ([`super::hooks`]).
+//! element's, through L7's [`write_models`] and [`write_run_model`], and each door leaf's Model, [`leaf_models`]), one
+//! Meta row, its parts with their flags and
+//! names, its lights, its signs, a run's ShowDomain and ShowSample, and its hooks ([`super::hooks`]).
 //!
 //! The element's `seoul_core` id is its [`ElementId::rows_id`] under [`ROWS_KIND`] in the Towers section, so page
 //! assembly writes a tower's container first. Every row is locked (`s`, brief 64 item 22); a row that doesn't collide
@@ -18,11 +19,11 @@ use seoul_core::decode::section_segment;
 use seoul_core::rows::names::{
     ATTR_SHOW_DOMAIN, ATTR_SHOW_SAMPLE, FLAG_DECOR, FLAG_NO_SHADOW, FLAG_SEAT, FLAG_STRUCTURAL,
 };
-use seoul_core::rows::{AttrValue, ElementWriter, LightSpec, Ref, attr_number};
+use seoul_core::rows::{AttrValue, ElementWriter, LightSpec, Ref, Stream, attr_number};
 
 use crate::game::RowFlags;
 use crate::game::elements::{ElementModels, Slot, Unwritten, write_models, write_run_model};
-use crate::names::{ATTR_ELEMENT_ID, ElementId, ElementPart, SHOW_KIND};
+use crate::names::{ATTR_ELEMENT_ID, ElementId, ElementPart, SHOW_KIND, doors};
 use crate::page::hooks::{Hook, HookValues};
 use crate::run::error::{Result, RunError};
 use crate::run::tower::ElementGame;
@@ -89,10 +90,13 @@ pub fn write_element(id: &ElementId, game: &ElementGame, values: &HookValues) ->
     let meta = w.meta(&id.to_string(), META_GROUP, &component, id.tower.key())?;
     let in_lobby = lobby_rows(id, &game.hooks, &models)?;
     let in_heads = heads_rows(id, &game.hooks, &models)?;
+    let in_leaves = leaf_models(&mut w, &game.hooks, &models)?;
     for (i, row) in game.rows.iter().enumerate() {
-        let model = match (&in_lobby, &in_heads) {
-            (Some((rows, lobby)), _) if rows.contains(&i) => lobby.clone(),
-            (_, Some((rows, heads))) if rows.contains(&i) => heads.clone(),
+        let leaf = in_leaves.iter().find(|(rows, _)| rows.contains(&i));
+        let model = match (&in_lobby, &in_heads, leaf) {
+            (_, _, Some((_, leaf))) => leaf.clone(),
+            (Some((rows, lobby)), _, _) if rows.contains(&i) => lobby.clone(),
+            (_, Some((rows, heads)), _) if rows.contains(&i) => heads.clone(),
             _ => models.element.clone(),
         };
         let at = row.part.write(&mut w, meta, &flags_text(row.flags), model)?;
@@ -124,6 +128,9 @@ pub fn write_element(id: &ElementId, game: &ElementGame, values: &HookValues) ->
         };
         w.light(part(l.part)?, &spec)?;
     }
+    for s in &game.signs {
+        w.sign(part(s.part)?, &s.face, &s.text, &s.font, &s.colour, &s.style)?;
+    }
     for s in &game.show {
         w.attr(part(s.row)?, ATTR_SHOW_DOMAIN, AttrValue::Str(s.domain.clone()))?;
         w.attr(part(s.row)?, ATTR_SHOW_SAMPLE, attr_number(f64::from(s.sample))?)?;
@@ -140,7 +147,7 @@ pub fn write_element(id: &ElementId, game: &ElementGame, values: &HookValues) ->
             Hook::LiftLobby { zone, .. } => {
                 w.interior(part(*zone)?, &values.lift_hall)?;
             }
-            Hook::Heads(_) => {}
+            Hook::Heads(_) | Hook::DoorLeaf(_) => {}
         }
     }
     let mut rows = w.finish();
@@ -160,7 +167,7 @@ pub fn write_element(id: &ElementId, game: &ElementGame, values: &HookValues) ->
 fn lobby_rows(id: &ElementId, hooks: &[Hook], models: &ElementModels) -> Result<Option<(Vec<usize>, Ref)>> {
     let Some(rows) = hooks.iter().find_map(|h| match h {
         Hook::LiftLobby { rows, .. } => Some(rows.clone()),
-        Hook::SkyArtTiles(_) | Hook::Heads(_) => None,
+        Hook::SkyArtTiles(_) | Hook::Heads(_) | Hook::DoorLeaf(_) => None,
     }) else {
         return Ok(None);
     };
@@ -177,7 +184,7 @@ fn lobby_rows(id: &ElementId, hooks: &[Hook], models: &ElementModels) -> Result<
 fn heads_rows(id: &ElementId, hooks: &[Hook], models: &ElementModels) -> Result<Option<(Vec<usize>, Ref)>> {
     let Some(rows) = hooks.iter().find_map(|h| match h {
         Hook::Heads(rows) => Some(rows.clone()),
-        Hook::SkyArtTiles(_) | Hook::LiftLobby { .. } => None,
+        Hook::SkyArtTiles(_) | Hook::LiftLobby { .. } | Hook::DoorLeaf(_) => None,
     }) else {
         return Ok(None);
     };
@@ -186,6 +193,34 @@ fn heads_rows(id: &ElementId, hooks: &[Hook], models: &ElementModels) -> Result<
         .clone()
         .ok_or_else(|| RunError::Value(format!("{id}: a heads hook on an element that is no street lobby")))?;
     Ok(Some((rows, heads)))
+}
+
+/// Writes each [`Hook::DoorLeaf`]'s Model in the element's Model (`names::doors`): named [`doors::LEAF`], streamed
+/// atomic, tagged [`doors::TAG`], with its entrance, side, track and open and closed pivots as attributes and its world
+/// pivot the open one; each with the rows it holds.
+fn leaf_models(w: &mut ElementWriter, hooks: &[Hook], models: &ElementModels) -> Result<Vec<(Vec<usize>, Ref)>> {
+    let mut out = Vec::new();
+    for hook in hooks {
+        let Hook::DoorLeaf(leaf) = hook else { continue };
+        let attrs = vec![
+            (doors::ENTRANCE.to_owned(), AttrValue::Str(leaf.entrance.clone())),
+            (doors::SIDE.to_owned(), attr_number(f64::from(leaf.side))?),
+            (doors::TRACK.to_owned(), attr_number(f64::from(leaf.track))?),
+            (doors::OPEN_PIVOT.to_owned(), AttrValue::CFrame(leaf.open)),
+            (doors::CLOSED_PIVOT.to_owned(), AttrValue::CFrame(leaf.closed)),
+        ];
+        let model = w.model(
+            doors::LEAF,
+            models.element.clone(),
+            Stream::Atomic,
+            attrs,
+            vec![doors::TAG.to_owned()],
+            None,
+        )?;
+        w.world_pivot(&model, leaf.open.0.map(geom::Milli::to_f64))?;
+        out.push((leaf.rows.clone(), model));
+    }
+    Ok(out)
 }
 
 /// Sets `attrs` on the element's Model `model` (a local reference), after the attributes it has: the row writer takes

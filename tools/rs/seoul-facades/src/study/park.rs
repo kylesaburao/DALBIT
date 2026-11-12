@@ -1,5 +1,5 @@
-//! Ports `buildPark` (html lines 937 to 1011, with `gX`, `gZ`, `gbox` and `gblob` from lines 930 to 936): the Sky
-//! Garden's plan re-laid at 0.9 on SKY GATE's ledge, from the study's `PARK` data (line 926, cut to `data/park.json`)
+//! Ports `buildPark` (html lines 1167 to 1241, with `gX`, `gZ`, `gbox` and `gblob` from lines 1160 to 1166): the Sky
+//! Garden's plan re-laid at 0.9 on SKY GATE's ledge, from the study's `PARK` data (line 1156, cut to `data/park.json`)
 //! (wave 1, package F7).
 //!
 //! The garden plan's x and y are reflected onto the study's z and x about plan (120, 120) and scaled by [`PS`]; plan z
@@ -22,111 +22,111 @@ use crate::Result;
 use crate::names::{Builder, Mat};
 use data::Park;
 
-/// The park's scale on the ledge (html line 930, `PS = 0.9`).
+/// The park's scale on the ledge (html line 1160, `PS = 0.9`).
 pub const PS: f64 = 0.9;
-/// The ledge's top, where plan z = 0 sits (html line 930, `PY = 1701`).
+/// The ledge's top, where plan z = 0 sits (html line 1160, `PY = 1701`).
 pub const PY: f64 = 1701.0;
-/// The garden-plan coordinate the frame reflects about (html lines 931 and 932, `120 - y`).
+/// The garden-plan coordinate the frame reflects about (html lines 1161 and 1162, `120 - y`).
 const PLAN_CENTRE: f64 = 120.0;
-/// Plan z of the ledge, where the ground pieces start (html lines 948 to 970 and 988).
+/// Plan z of the ledge, where the ground pieces start (html lines 1178 to 1200 and 1218).
 const GROUND: f64 = 0.0;
-/// The halving divisor (html lines 934, 967 and 993, `/ 2`).
+/// The halving divisor (html lines 1164, 1197 and 1223, `/ 2`).
 const HALF: f64 = 2.0;
-/// The two sides, mirrored (html lines 940 and 1008: `[-1, 1]` and `[-108.2, 108.2]`).
+/// The two sides, mirrored (html lines 1170 and 1238: `[-1, 1]` and `[-108.2, 108.2]`).
 const SIDES: [f64; 2] = [-1.0, 1.0];
 
 /// The html line of each drawing call, the tag cursor's site for the pieces it draws.
 pub mod site {
     /// The forecourts' paving (`pave`).
-    pub const FORECOURT: u32 = 941;
+    pub const FORECOURT: u32 = 1171;
     /// The lift lobby's door frame (`dark`).
-    pub const LOBBY_DOOR: u32 = 942;
+    pub const LOBBY_DOOR: u32 = 1172;
     /// The lift doors' hanji leaves.
-    pub const DOOR_LEAVES: u32 = 943;
+    pub const DOOR_LEAVES: u32 = 1173;
     /// The oak canopy over the doors.
-    pub const DOOR_CANOPY: u32 = 944;
+    pub const DOOR_CANOPY: u32 = 1174;
     /// The canopy's light line.
-    pub const CANOPY_LINE: u32 = 945;
+    pub const CANOPY_LINE: u32 = 1175;
     /// The forecourts' bollards and their lights.
-    pub const FORECOURT_BOLLARDS: u32 = 946;
+    pub const FORECOURT_BOLLARDS: u32 = 1176;
     /// The lawns.
-    pub const BEDS: u32 = 948;
+    pub const BEDS: u32 = 1178;
     /// The stacked stone terraces.
-    pub const BODIES: u32 = 949;
+    pub const BODIES: u32 = 1179;
     /// The paths.
-    pub const PAVING: u32 = 950;
+    pub const PAVING: u32 = 1180;
     /// The stairs.
-    pub const STAIRS: u32 = 951;
+    pub const STAIRS: u32 = 1181;
     /// The oak deck.
-    pub const DECK: u32 = 952;
+    pub const DECK: u32 = 1182;
     /// The lift lobby on the garden's core.
-    pub const CORE: u32 = 955;
+    pub const CORE: u32 = 1185;
     /// The lobby's light line.
-    pub const CORE_LINE: u32 = 956;
+    pub const CORE_LINE: u32 = 1186;
     /// The lobby's giwa eave.
-    pub const CORE_EAVE: u32 = 957;
+    pub const CORE_EAVE: u32 = 1187;
     /// The lobby's glass front.
-    pub const CORE_GLASS: u32 = 958;
+    pub const CORE_GLASS: u32 = 1188;
     /// The lobby's oak canopy.
-    pub const CORE_CANOPY: u32 = 959;
+    pub const CORE_CANOPY: u32 = 1189;
     /// The pool's dark bed.
-    pub const POOL_BED: u32 = 962;
+    pub const POOL_BED: u32 = 1192;
     /// The water.
-    pub const WATER: u32 = 963;
+    pub const WATER: u32 = 1193;
     /// The rims along the pool's plan-x sides.
-    pub const RIMS_ALONG_X: u32 = 964;
+    pub const RIMS_ALONG_X: u32 = 1194;
     /// The rims along the pool's plan-y sides.
-    pub const RIMS_ALONG_Y: u32 = 965;
+    pub const RIMS_ALONG_Y: u32 = 1195;
     /// The pool's landing.
-    pub const LANDING: u32 = 966;
+    pub const LANDING: u32 = 1196;
     /// The stepping stones.
-    pub const STONES: u32 = 967;
+    pub const STONES: u32 = 1197;
     /// The jeongja's plinth.
-    pub const PLINTH: u32 = 970;
+    pub const PLINTH: u32 = 1200;
     /// The jeongja's floor.
-    pub const FLOOR: u32 = 971;
+    pub const FLOOR: u32 = 1201;
     /// The jeongja's posts.
-    pub const POSTS: u32 = 972;
+    pub const POSTS: u32 = 1202;
     /// The jeongja's centre block.
-    pub const CENTRE_BLOCK: u32 = 973;
+    pub const CENTRE_BLOCK: u32 = 1203;
     /// The roof's oak ceiling inside the eave.
-    pub const ROOF_CEILING: u32 = 977;
+    pub const ROOF_CEILING: u32 = 1207;
     /// The roof's eave ring.
-    pub const EAVE: u32 = 978;
+    pub const EAVE: u32 = 1208;
     /// The eave's light line.
-    pub const EAVE_LINE: u32 = 979;
+    pub const EAVE_LINE: u32 = 1209;
     /// The tapered giwa pyramid.
-    pub const ROOF: u32 = 980;
+    pub const ROOF: u32 = 1210;
     /// The finial.
-    pub const FINIAL: u32 = 981;
+    pub const FINIAL: u32 = 1211;
     /// The telescopes' posts.
-    pub const SCOPE_POSTS: u32 = 984;
+    pub const SCOPE_POSTS: u32 = 1214;
     /// The telescopes' heads.
-    pub const SCOPE_HEADS: u32 = 985;
+    pub const SCOPE_HEADS: u32 = 1215;
     /// The benches' seats and legs.
-    pub const BENCHES: u32 = 987;
+    pub const BENCHES: u32 = 1217;
     /// The bollards and their lights.
-    pub const BOLLARDS: u32 = 988;
+    pub const BOLLARDS: u32 = 1218;
     /// The uplights.
-    pub const UPLIGHTS: u32 = 989;
+    pub const UPLIGHTS: u32 = 1219;
     /// The pines' trunks.
-    pub const PINE_TRUNKS: u32 = 993;
+    pub const PINE_TRUNKS: u32 = 1223;
     /// The pines' needle pads.
-    pub const PINE_PADS: u32 = 994;
+    pub const PINE_PADS: u32 = 1224;
     /// The maples' trunks.
-    pub const MAPLE_TRUNKS: u32 = 997;
+    pub const MAPLE_TRUNKS: u32 = 1227;
     /// The maples' leaves.
-    pub const MAPLE_LEAVES: u32 = 998;
+    pub const MAPLE_LEAVES: u32 = 1228;
     /// The bamboo culms.
-    pub const CULMS: u32 = 1002;
+    pub const CULMS: u32 = 1232;
     /// The culms' crowns.
-    pub const CULM_CROWNS: u32 = 1003;
+    pub const CULM_CROWNS: u32 = 1233;
     /// The azaleas.
-    pub const AZALEAS: u32 = 1005;
+    pub const AZALEAS: u32 = 1235;
     /// The rocks.
-    pub const ROCKS: u32 = 1006;
+    pub const ROCKS: u32 = 1236;
     /// The glass guards with their rails and kerbs.
-    pub const GUARDS: u32 = 1009;
+    pub const GUARDS: u32 = 1239;
 }
 
 /// `buildPark(T)`: the park's pieces into SKY GATE's sink.
@@ -152,12 +152,12 @@ fn draw(t: &mut Tower, rng: &mut Lcg, g: &Park) -> Result<()> {
     planting::guards(t)
 }
 
-/// `gX(y)` (html line 931): a plan y as the study's x.
+/// `gX(y)` (html line 1161): a plan y as the study's x.
 fn g_x(y: f64) -> f64 {
     (PLAN_CENTRE - y) * PS
 }
 
-/// `gZ(x)` (html line 932): a plan x as the study's z.
+/// `gZ(x)` (html line 1162): a plan x as the study's z.
 fn g_z(x: f64) -> f64 {
     (PLAN_CENTRE - x) * PS
 }
@@ -169,7 +169,7 @@ fn box_w(t: &mut Tower, site: u32, mat: Mat, x: f64, y: f64, z: f64, w: f64, h: 
     t.box_w(mat, x, y, z, w, h, d)
 }
 
-/// `gbox(T, mat, x0, y0, x1, y1, z0, z1)` (html line 933) at `site`: the plan box from (x0, y0, z0) to (x1, y1, z1).
+/// `gbox(T, mat, x0, y0, x1, y1, z0, z1)` (html line 1163) at `site`: the plan box from (x0, y0, z0) to (x1, y1, z1).
 #[allow(clippy::too_many_arguments)]
 fn gbox(t: &mut Tower, site: u32, mat: Mat, x0: f64, y0: f64, x1: f64, y1: f64, z0: f64, z1: f64) -> Result<()> {
     box_w(
@@ -185,14 +185,14 @@ fn gbox(t: &mut Tower, site: u32, mat: Mat, x0: f64, y0: f64, x1: f64, y1: f64, 
     )
 }
 
-/// `gblob(T, mat, x, y, z, rx, ry, rz)` (html line 936) at `site`: a blob at plan (x, y, z) of plan radii rx, ry, rz.
+/// `gblob(T, mat, x, y, z, rx, ry, rz)` (html line 1166) at `site`: a blob at plan (x, y, z) of plan radii rx, ry, rz.
 #[allow(clippy::too_many_arguments)]
 fn gblob(t: &mut Tower, site: u32, mat: Mat, x: f64, y: f64, z: f64, rx: f64, ry: f64, rz: f64) -> Result<()> {
     t.cursor.set_site(site);
     t.blob(mat, g_x(y), PY + z * PS, g_z(x), rz * PS, ry * PS, rx * PS)
 }
 
-/// A JavaScript number's truthiness (html lines 950 and 998, `p[5] ? ... : ...`): neither zero nor NaN.
+/// A JavaScript number's truthiness (html lines 1180 and 1228, `p[5] ? ... : ...`): neither zero nor NaN.
 fn truthy(v: f64) -> bool {
     v != 0.0 && !v.is_nan()
 }

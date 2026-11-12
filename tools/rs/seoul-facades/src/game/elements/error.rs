@@ -35,6 +35,15 @@ pub enum ElementError {
     NotARun(ElementId),
     /// A container slot with an index other than 0: the tower's container has one id.
     Container(Slot),
+    /// A fit-out slot whose `b` names no fit-out stop (`game::fitout::Stop`).
+    FitoutStop(Slot),
+    /// A fit-out package's element that isn't a `Fitout` element at one of its own tower's stops.
+    FitoutElement {
+        /// The package.
+        package: &'static str,
+        /// The element.
+        element: ElementId,
+    },
     /// The row writer refused a Models row.
     Rows(String),
 }
@@ -50,6 +59,13 @@ impl fmt::Display for ElementError {
             Self::RunPiece { tag, run } => write!(f, "{tag:?}: not a piece {run} can take"),
             Self::NotARun(id) => write!(f, "{id}: not a show run"),
             Self::Container(slot) => write!(f, "{slot:?}: a container slot with an index (the container has one id)"),
+            Self::FitoutStop(slot) => write!(f, "{slot:?}: a fit-out slot whose b is no fit-out stop"),
+            Self::FitoutElement { package, element } => {
+                write!(
+                    f,
+                    "{element}: fit-out package {package} wrote outside its own stops' Fitout elements"
+                )
+            }
             Self::Rows(why) => write!(f, "the row writer refused a Models row: {why}"),
         }
     }

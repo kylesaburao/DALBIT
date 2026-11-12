@@ -19,8 +19,9 @@ local D, V = Kit.Display, Kit.MoonPanel
 local TIER, STRENGTH = MoonType.Tier, MoonType.Strength
 local ROLE = HudNames.TextRole
 
--- note n1's tier sizes, px at ReferenceHeight: FIGURE 56 (24 on the phone), PRICE 18, ITEM 14, the rest 12
-local N1_PX = { Figure = 56, Price = 18, Item = 14, Title = 12, Tag = 12, Value = 12, Body = 12 }
+-- note n1's tier sizes, px at ReferenceHeight: FIGURE 56 (24 on the phone), PRICE 18, ITEM 14, the rest 12, but for
+-- TITLE, a section title at 18 as the Shop and Tablet boards draw their slot headings (components.md's TITLE)
+local N1_PX = { Figure = 56, Price = 18, Item = 14, Title = 18, Tag = 12, Value = 12, Body = 12 }
 local N1_COMPACT_FIGURE = 24
 -- note n1's roles at full strength: 100% (Primary) or 55% (Secondary)
 local N1_ROLE = {

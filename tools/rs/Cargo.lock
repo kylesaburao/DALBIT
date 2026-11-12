@@ -531,6 +531,7 @@ dependencies = [
  "keepout",
  "kit",
  "luaupage",
+ "plandiff",
  "pysource",
  "serde",
  "serde_json",
@@ -606,6 +607,31 @@ dependencies = [
  "poly",
  "seoul-core",
  "serde_json",
+]
+
+[[package]]
+name = "seoul-site"
+version = "0.1.0"
+dependencies = [
+ "cache",
+ "checks",
+ "common",
+ "datum",
+ "geom",
+ "graph",
+ "keepout",
+ "kit",
+ "luaupage",
+ "planar",
+ "plandiff",
+ "poly",
+ "pyrandom",
+ "pysource",
+ "seoul-core",
+ "seoul-towers",
+ "serde",
+ "serde_json",
+ "spatial",
 ]
 
 [[package]]
@@ -865,6 +891,7 @@ dependencies = [
 name = "whichsuites"
 version = "0.1.0"
 dependencies = [
+ "checkset",
  "regex",
 ]
 

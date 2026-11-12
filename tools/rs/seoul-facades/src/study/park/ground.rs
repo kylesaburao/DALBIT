@@ -1,4 +1,4 @@
-//! The park's ground (html lines 939 to 967): the forecourts between the garden and the legs with the lift-lobby doors,
+//! The park's ground (html lines 1169 to 1197): the forecourts between the garden and the legs with the lift-lobby doors,
 //! the plan's lawns, stone terraces, paving, stairs and oak deck, the lift lobby on the garden's core, and the
 //! reflecting pool with its rims, landing and stepping stones.
 
@@ -8,11 +8,11 @@ use crate::Result;
 use crate::names::Mat;
 use crate::study::Tower;
 
-/// A `T.boxW` with literal arguments on the forecourts (html lines 941 to 945): its site, its material and its x, y, z,
+/// A `T.boxW` with literal arguments on the forecourts (html lines 1171 to 1175): its site, its material and its x, y, z,
 /// w, h and d, the x mirrored to each side and the y above the ledge.
 type Literal = (u32, Mat, [f64; 6]);
 
-/// The forecourt's boxes on the +x side, in the study's order (html lines 941 to 945): the paving, the lift doors'
+/// The forecourt's boxes on the +x side, in the study's order (html lines 1171 to 1175): the paving, the lift doors'
 /// dark frame and two hanji leaves, the oak canopy and its light line.
 const FORECOURT: [Literal; 6] = [
     (site::FORECOURT, Mat::Pave, [135.0, 0.2, 0.0, 54.0, 0.4, 216.0]),
@@ -22,46 +22,46 @@ const FORECOURT: [Literal; 6] = [
     (site::DOOR_CANOPY, Mat::Oak, [154.0, 23.5, 0.0, 16.0, 1.4, 46.0]),
     (site::CANOPY_LINE, Mat::Line, [146.2, 22.9, 0.0, 0.6, 0.6, 46.0]),
 ];
-/// The forecourt bollards' count either side of the axis (html line 946, `i = -2 .. 2`).
+/// The forecourt bollards' count either side of the axis (html line 1176, `i = -2 .. 2`).
 const BOLLARD_REACH: i32 = 2;
-/// Their spacing along z (html line 946, `i * 44`).
+/// Their spacing along z (html line 1176, `i * 44`).
 const BOLLARD_STEP: f64 = 44.0;
-/// The bollard and its light on the +x side, x, y, w, h and d (html line 946), each at z = `i * BOLLARD_STEP`.
+/// The bollard and its light on the +x side, x, y, w, h and d (html line 1176), each at z = `i * BOLLARD_STEP`.
 const BOLLARD_POST: [f64; 5] = [112.0, 1.5, 0.6, 2.6, 0.6];
 const BOLLARD_LIGHT: [f64; 5] = [112.0, 3.1, 0.9, 0.6, 0.9];
 
-/// A lawn's rise over its bed's height (html line 948, `b[4] + 0.3`).
+/// A lawn's rise over its bed's height (html line 1178, `b[4] + 0.3`).
 const BED_RISE: f64 = 0.3;
-/// A path's rise over its height (html line 950, `p[4] + 0.25`).
+/// A path's rise over its height (html line 1180, `p[4] + 0.25`).
 const PAVING_RISE: f64 = 0.25;
-/// A stair's top: its base plus this share of its rise (html line 951, `s[4] + s[5] * 0.5`).
+/// A stair's top: its base plus this share of its rise (html line 1181, `s[4] + s[5] * 0.5`).
 const STAIR_SHARE: f64 = 0.5;
 
-/// The lift lobby's top (html line 955).
+/// The lift lobby's top (html line 1185).
 const CORE_TOP: f64 = 20.0;
-/// The light line's reach past the core, and its plan z (html line 956).
+/// The light line's reach past the core, and its plan z (html line 1186).
 const CORE_LINE_OUT: f64 = 0.4;
 const CORE_LINE_Z: [f64; 2] = [19.2, 19.8];
-/// The giwa eave's reach past the core, and its plan z (html line 957).
+/// The giwa eave's reach past the core, and its plan z (html line 1187).
 const CORE_EAVE_OUT: f64 = 3.0;
 const CORE_EAVE_Z: [f64; 2] = [20.0, 21.6];
-/// The glass front's plan x, depth inside the core's y0 face and plan z (html line 958).
+/// The glass front's plan x, depth inside the core's y0 face and plan z (html line 1188).
 const CORE_GLASS_X: [f64; 2] = [61.0, 75.0];
 const CORE_GLASS_DEPTH: f64 = 0.5;
 const CORE_GLASS_Z: [f64; 2] = [0.3, 12.0];
-/// The oak canopy's plan x, depth inside the core's y0 face and plan z (html line 959).
+/// The oak canopy's plan x, depth inside the core's y0 face and plan z (html line 1189).
 const CORE_CANOPY_X: [f64; 2] = [59.0, 77.0];
 const CORE_CANOPY_DEPTH: f64 = 6.0;
 const CORE_CANOPY_Z: [f64; 2] = [13.0, 14.0];
 
-/// The pool bed's top, which the water and the stepping stones start from (html lines 962, 963 and 967).
+/// The pool bed's top, which the water and the stepping stones start from (html lines 1192, 1193 and 1197).
 const POOL_BED_TOP: f64 = 0.15;
-/// The landing's top (html line 966).
+/// The landing's top (html line 1196).
 const LANDING_TOP: f64 = 1.05;
-/// The stepping stones' top (html line 967).
+/// The stepping stones' top (html line 1197).
 const STONE_TOP: f64 = 1.0;
 
-/// The forecourts either side, with the lift-lobby doors (html lines 940 to 947).
+/// The forecourts either side, with the lift-lobby doors (html lines 1170 to 1177).
 pub(super) fn forecourts(t: &mut Tower) -> Result<()> {
     for sd in SIDES {
         for (at, mat, [x, y, z, w, h, d]) in FORECOURT {
@@ -77,7 +77,7 @@ pub(super) fn forecourts(t: &mut Tower) -> Result<()> {
     Ok(())
 }
 
-/// The plan's lawns, stone terraces, paving, stairs and deck (html lines 948 to 952).
+/// The plan's lawns, stone terraces, paving, stairs and deck (html lines 1178 to 1182).
 pub(super) fn plan(t: &mut Tower, g: &Park) -> Result<()> {
     for b in &g.beds {
         gbox(
@@ -126,7 +126,7 @@ pub(super) fn plan(t: &mut Tower, g: &Park) -> Result<()> {
     gbox(t, site::DECK, Mat::Oak, d[0], d[1], d[2], d[3], GROUND, d[4])
 }
 
-/// The lift lobby on the garden's core, opening onto the axis walk (html lines 954 to 959).
+/// The lift lobby on the garden's core, opening onto the axis walk (html lines 1184 to 1189).
 pub(super) fn lobby(t: &mut Tower, g: &Park) -> Result<()> {
     let c = g.core;
     gbox(t, site::CORE, Mat::Stone, c[0], c[1], c[2], c[3], GROUND, CORE_TOP)?;
@@ -180,7 +180,7 @@ pub(super) fn lobby(t: &mut Tower, g: &Park) -> Result<()> {
     )
 }
 
-/// The reflecting pool, its rims, landing and stepping stones (html lines 960 to 967).
+/// The reflecting pool, its rims, landing and stepping stones (html lines 1190 to 1197).
 pub(super) fn pool(t: &mut Tower, g: &Park) -> Result<()> {
     let (pr, pm) = (g.pool.rect, g.pool.rim);
     gbox(

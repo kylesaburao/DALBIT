@@ -9,7 +9,7 @@
 //!   Kit.SkyArt.DayMaterial, so the painting is matte by day). Its part name is the colour's Kit.SkyArt role
 //!   ([`ROLES`]), the name today's night glow (`studio/context/SkyCeilingGlow.client.luau`) recolours a tile by: from
 //!   Kit.SkyArt.WakeAt the NightNeon roles turn Kit.SkyArt.NightMaterial (Neon) in their night colours and back at dawn.
-//! - **Seams** (the study's `rgba(0,0,0,0.09)` lines, html line 1026): one strip per line of the study, its full length,
+//! - **Seams** (the study's `rgba(0,0,0,0.09)` lines, html line 1256): one strip per line of the study, its full length,
 //!   [`SEAM_WIDTH`] of a tile wide over the tile's leading edge where the study draws it. Each is black at
 //!   Kit.SkyArt.Seam's transparency complement ([`SEAM_FINISH`]), hung under the tiles, so it darkens whatever colour
 //!   lies over it by the study's share, crossings twice as the study's canvas does. The strips along plan x are
@@ -61,7 +61,7 @@ pub const FINISHES: [&str; PALETTE_LEN] = [
 
 /// Each palette colour's Kit.SkyArt role, the part name the night glow recolours it by: the study's palette is paper,
 /// the six ink washes palest first (Kit.SkyArt.Ink6 is the study's 0.17 share, Ink1 its 0.92), indigo, ochre, moon,
-/// halo, seal and pavilion (html lines 1016 and 1017; the TowerCeiling entries' comment in Kit.luau).
+/// halo, seal and pavilion (html lines 1246 and 1247; the TowerCeiling entries' comment in Kit.luau).
 pub const ROLES: [&str; PALETTE_LEN] = [
     "Paper", "Ink6", "Ink5", "Ink4", "Ink3", "Ink2", "Ink1", "Indigo", "Ochre", "Moon", "Halo", "Seal", "Pavilion",
 ];
@@ -80,9 +80,9 @@ pub const SEAM_CROSS: f64 = 2.0;
 pub const SEAM_LAYER: u32 = 1;
 
 /// The html line of the tiles' `fillRect` (each tile's piece tag's site).
-pub const TILE_SITE: u32 = 1023;
+pub const TILE_SITE: u32 = 1253;
 /// The html line of the seams' `fillRect`.
-pub const SEAM_SITE: u32 = 1026;
+pub const SEAM_SITE: u32 = 1256;
 
 /// The painting's rows: its tiles by block and its seams ([`GameOut`]; no lights).
 pub fn ceiling(grid: &CeilingGrid, place: &Placement) -> Result<GameOut> {

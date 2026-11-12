@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use crate::consts::{BUNDLE_RUNNER, GIT_PREFIX, KIT_FILES, KIT_SOURCE_FILE, KIT_TOKEN, LS_PREFIX, is_kit_file};
+use crate::crates::built_files;
 use crate::patterns::Patterns;
 use crate::py::path::normpath;
 use crate::py::re::find_all_not_after;
@@ -26,6 +27,10 @@ pub struct Suite {
     pub files: BTreeSet<String>,
     /// The folders its closure reads by a name it can't resolve, and its command's folders.
     pub reach_folders: BTreeSet<Folder>,
+    /// The Rust it builds ([`crate::crates`]): the files of the crate its own script names and of the crates that one
+    /// depends on, and the workspace-wide files. Not walked; a changed path under RUST_TOOLS_PREFIX selects the suite
+    /// only through these.
+    pub built: BTreeSet<String>,
 }
 
 /// A suite's roots from its command, and its closure (`build_suite`).
@@ -60,6 +65,7 @@ pub fn build_suite(tree: &Tree<'_>, p: &Patterns, reader: &mut Reader<'_, '_>, n
     roots.remove(BUNDLE_RUNNER);
     let (files, reach) = reader.closure(roots.iter().cloned());
     let reach_folders = reach.union(&folders).cloned().collect();
+    let built = built_files(tree, &roots);
     Suite {
         name: name.to_owned(),
         roots,
@@ -67,6 +73,7 @@ pub fn build_suite(tree: &Tree<'_>, p: &Patterns, reader: &mut Reader<'_, '_>, n
         takes_kit,
         files,
         reach_folders,
+        built,
     }
 }
 

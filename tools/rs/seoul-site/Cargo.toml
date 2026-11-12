@@ -1,0 +1,44 @@
+[package]
+name = "seoul-site"
+version = "0.1.0"
+description = "The Seoul plan's Site as fingerprinted graph elements: keep-outs first, fills placed by construction, checks local."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Declared for the packages the skeleton starts: poly and planar for seoul_landscape_geom.py's ported geometry, pyrandom
+# for the groves' and ring trees' draws, kit for Kit.Detail and Kit.Display, datum for context_plan.py's values.
+cache = { path = "../cache" }
+# The checks (package S8b): their outcomes and the tier table (`checks`), the coverage index (`spatial`).
+checks = { path = "../checks" }
+# The page entry's machine pool (`section::entry`, `site_plan`).
+common = { path = "../common" }
+datum = { path = "../datum" }
+geom = { path = "../geom", features = ["serde"] }
+graph = { path = "../graph" }
+keepout = { path = "../keepout" }
+kit = { path = "../kit" }
+luaupage = { path = "../luaupage" }
+planar = { path = "../planar" }
+# The per-element diff report against the committed page (`diff`).
+plandiff = { path = "../plandiff" }
+poly = { path = "../poly" }
+pyrandom = { path = "../pyrandom" }
+seoul-core = { path = "../seoul-core" }
+# The Stage A footprint reads the towers table, the archive centre, the drum line's arc and the form's grade outline.
+seoul-towers = { path = "../seoul-towers" }
+serde.workspace = true
+spatial = { path = "../spatial" }
+
+[dev-dependencies]
+# The drift test reads the Python's text (pysource).
+pysource = { path = "../pysource" }
+# The footprint's oracle reads the Python's placed forms (seoul-towers' committed fixture); float_roundtrip parses each
+# number to its exact double.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+
+[build-dependencies]
+cache = { path = "../cache" }
+
+[lints]
+workspace = true

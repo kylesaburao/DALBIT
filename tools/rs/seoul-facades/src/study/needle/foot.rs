@@ -1,4 +1,4 @@
-//! The drum-side fin's foot (html lines 685 to 731): on the face toward the stadium, the fin stops 35 above the envelope
+//! The drum-side fin's foot (html lines 913 to 959): on the face toward the stadium, the fin stops 35 above the envelope
 //! and feathers back to the shaft in three tiers, each with a giwa drip course; below the foot its nose lies flat on the
 //! shaft as a keel, down to the collar's head.
 
@@ -15,23 +15,23 @@ use crate::study::poly::{Edge, fpt};
 use crate::study::rng::Lcg;
 use crate::study::site::SiteEnv;
 
-/// The courses the foot spans: the keel alone on the first, the foot on the second (html line 685, `k < 2`).
+/// The courses the foot spans: the keel alone on the first, the foot on the second (html line 913, `k < 2`).
 pub const FOOT_COURSES: usize = 2;
-/// The search's step along and out from the face (html line 721, `eu += 4`, `ed += 4`).
+/// The search's step along and out from the face (html line 949, `eu += 4`, `ed += 4`).
 const SEARCH_STEP: f64 = 4.0;
-/// The search's margin past the fin's sides (html line 721, `a0 - 4`, `a1 + 4`).
+/// The search's margin past the fin's sides (html line 949, `a0 - 4`, `a1 + 4`).
 const SEARCH_PAST_SIDES: f64 = 4.0;
-/// The search's depth: the lowest tier's share of the fin's reach (html line 721, `dO(y0) * 0.45`) ...
+/// The search's depth: the lowest tier's share of the fin's reach (html line 949, `dO(y0) * 0.45`) ...
 const SEARCH_REACH_SHARE: f64 = 0.45;
-/// ... and a margin past it (html line 721, `+ 4`).
+/// ... and a margin past it (html line 949, `+ 4`).
 const SEARCH_PAST_REACH: f64 = 4.0;
-/// The foot's clearance over the envelope's top (html line 722, `et + 35`).
+/// The foot's clearance over the envelope's top (html line 950, `et + 35`).
 const CLEAR: f64 = 35.0;
-/// The foot's level rounds up to a multiple of this (html line 722, `Math.ceil(... / 5) * 5`).
+/// The foot's level rounds up to a multiple of this (html line 950, `Math.ceil(... / 5) * 5`).
 const LEVEL_ROUND: f64 = 5.0;
-/// The keel's gap under the foot (html line 724, `yF - 3`).
+/// The keel's gap under the foot (html line 952, `yF - 3`).
 const KEEL_GAP: f64 = 3.0;
-/// The foot's tiers (html lines 725 to 727).
+/// The foot's tiers (html lines 953 to 955).
 const TIERS: [Tier; 3] = [
     Tier {
         from: 0.0,
@@ -52,43 +52,43 @@ const TIERS: [Tier; 3] = [
         flanks: true,
     },
 ];
-/// The drip course's drop under its tier (html lines 700 and 701, `yA - 1.5`).
+/// The drip course's drop under its tier (html lines 928 and 929, `yA - 1.5`).
 const DRIP_DROP: f64 = 1.5;
-/// The drip's reach past the tier's, and its centre's offset (html line 700, `(dB + 3) / 2 - 0.5`).
+/// The drip's reach past the tier's, and its centre's offset (html line 928, `(dB + 3) / 2 - 0.5`).
 const DRIP_PAST: f64 = 3.0;
 /// See [`DRIP_PAST`].
 const DRIP_BACK: f64 = 0.5;
-/// The drip's width (html lines 700 and 701, `128`).
+/// The drip's width (html lines 928 and 929, `128`).
 const DRIP_W: f64 = 128.0;
-/// The drip's height (html line 700, `3`).
+/// The drip's height (html line 928, `3`).
 const DRIP_H: f64 = 3.0;
-/// The drip's depth past the tier's reach (html line 700, `dB + 4`).
+/// The drip's depth past the tier's reach (html line 928, `dB + 4`).
 const DRIP_DEEP: f64 = 4.0;
-/// The drip's light line's place out past the tier's reach (html line 701, `dB + 3.8`).
+/// The drip's light line's place out past the tier's reach (html line 929, `dB + 3.8`).
 const DRIP_LINE_OUT: f64 = 3.8;
-/// The drip's light line's height (html line 701, `1`).
+/// The drip's light line's height (html line 929, `1`).
 const DRIP_LINE_H: f64 = 1.0;
-/// The drip's light line's depth (html line 701, `0.6`).
+/// The drip's light line's depth (html line 929, `0.6`).
 const DRIP_LINE_T: f64 = 0.6;
-/// The keel's stone: its place in from the face, width and depth (html line 709, `-4.5`, `124`, `15`).
+/// The keel's stone: its place in from the face, width and depth (html line 937, `-4.5`, `124`, `15`).
 const KEEL_D: f64 = -4.5;
 /// See [`KEEL_D`].
 const KEEL_W: f64 = 124.0;
 /// See [`KEEL_D`].
 const KEEL_T: f64 = 15.0;
-/// The keel's nose edges' inset from the fin's sides (html lines 710 and 711, `a0 + 4`, `a1 - 4`).
+/// The keel's nose edges' inset from the fin's sides (html lines 938 and 939, `a0 + 4`, `a1 - 4`).
 const KEEL_NOSE_INSET: f64 = 4.0;
-/// The keel's nose edges' and oak's place out from the face (html lines 710, 711 and 713, `3.3`).
+/// The keel's nose edges' and oak's place out from the face (html lines 938, 939 and 941, `3.3`).
 const KEEL_FACE_OUT: f64 = 3.3;
-/// The keel's nose edges' width (html lines 710 and 711, `8.6`).
+/// The keel's nose edges' width (html lines 938 and 939, `8.6`).
 const KEEL_NOSE_W: f64 = 8.6;
-/// The keel's nose edges' and oak's depth (html lines 710, 711 and 713, `0.6`).
+/// The keel's nose edges' and oak's depth (html lines 938, 939 and 941, `0.6`).
 const KEEL_FACE_T: f64 = 0.6;
-/// The keel's lines' inset from the fin's sides (html line 712, `a0 + 17`, `a1 - 17`).
+/// The keel's lines' inset from the fin's sides (html line 940, `a0 + 17`, `a1 - 17`).
 const KEEL_LINE_INSET: f64 = 17.0;
-/// The keel's lines' place out from the face (html line 712, `3.4`).
+/// The keel's lines' place out from the face (html line 940, `3.4`).
 const KEEL_LINE_D: f64 = 3.4;
-/// The keel's oak's width (html line 713, `26`).
+/// The keel's oak's width (html line 941, `26`).
 const KEEL_OAK_W: f64 = 26.0;
 
 /// One tier of the foot: its span as shares of the foot's height (`to` `None`: up to the course's top), its share of the
@@ -101,7 +101,7 @@ struct Tier {
 }
 
 /// The drum-side fin over course `c` (`k < 2`) on face `f`, topping out at `ft`, the site's envelope `env` (html lines
-/// 686 to 730): the keel on the first course; the foot, found over the envelope, on the second.
+/// 914 to 958): the keel on the first course; the foot, found over the envelope, on the second.
 pub fn draw_foot(
     t: &mut Tower,
     rng: &mut Lcg,
@@ -141,7 +141,7 @@ pub fn draw_foot(
     }))
 }
 
-/// `seg(yA, yB, sc)`: one tier of the foot from `ys[0]` to `ys[1]` (html lines 688 to 706).
+/// `seg(yA, yB, sc)`: one tier of the foot from `ys[0]` to `ys[1]` (html lines 916 to 934).
 fn draw_tier(t: &mut Tower, rng: &mut Lcg, c: &Course, f: &Edge, ft: f64, ys: [f64; 2], tier: &Tier) -> Result<()> {
     let w = Wedge {
         y: ys,
@@ -189,7 +189,7 @@ fn draw_tier(t: &mut Tower, rng: &mut Lcg, c: &Course, f: &Edge, ft: f64, ys: [f
     Ok(())
 }
 
-/// `keel(yA, yB)`: the fin's nose flat on the shaft from `ys[0]` to `ys[1]` (html lines 709 to 715).
+/// `keel(yA, yB)`: the fin's nose flat on the shaft from `ys[0]` to `ys[1]` (html lines 937 to 943).
 fn draw_keel(t: &mut Tower, f: &Edge, ys: [f64; 2]) -> Result<()> {
     let [a0, a1] = sides(f);
     let [ya, yb] = ys;

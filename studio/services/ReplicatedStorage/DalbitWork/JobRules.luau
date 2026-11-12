@@ -80,13 +80,6 @@
 --                                           -- order: plates { { id, dish } } shuffled (JobRules.plates), tickets
 --                                           -- { { id, dish, table?, key?, player } } in order (player: the ticket's table holds a
 --                                           -- player), picked, called (a list of ids)
--- The DJ's jobs:
---   JobRules.djPays(change)                 -- whether a zone's track change pays the DJ a job: only WorkNames.DeckChange's
---                                           -- Next (a track the DJ queued with NEXT that played); a SKIP, the staff's pick
---                                           -- and the list's own turn never pay
---   JobRules.dropLanded(phrases, pressAt, padSeconds, tolerance) -- a RISER pressed at song second pressAt, its effect
---                                           -- running padSeconds, lands on a phrase start when one of phrases (the song
---                                           -- seconds of each phrase start) is within tolerance seconds of where it ends
 -- Types: Ticket, Menu, Progress, Job, Offer, AtPlaces, GrillTable, GrillHeld, GrillState, CarryOpen, OfferState, Extra,
 -- Card, Plate, RailTicket, PassCard.
 local WorkConfig = require("./WorkConfig")
@@ -625,20 +618,6 @@ function JobRules.passCard(
 		})
 	end
 	return { plates = plates, tickets = tickets, picked = picked, called = called or {} }
-end
-
-function JobRules.djPays(change: string): boolean
-	return change == WorkNames.DeckChange.Next
-end
-
-function JobRules.dropLanded(phrases: { number }, pressAt: number, padSeconds: number, tolerance: number): boolean
-	local lands = pressAt + padSeconds
-	for _, start in phrases do
-		if math.abs(start - lands) <= tolerance then
-			return true
-		end
-	end
-	return false
 end
 
 return JobRules

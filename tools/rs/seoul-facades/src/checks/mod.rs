@@ -12,6 +12,7 @@ pub mod coplanar;
 pub mod envelope;
 pub mod grid;
 pub mod guards;
+pub mod joint;
 pub mod junction;
 pub mod lift_paths;
 pub mod study_map;

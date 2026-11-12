@@ -1,6 +1,6 @@
 //! The study's material keys: every key the three towers' exports hold (boxes, triangles and blobs), plus `glass`,
 //! which the glass prisms open in every tower and leave empty (their faces go to `glass0` to `glass2`). The study's
-//! `MAT` table (html line 1104) gives each its look; the lowering maps each to a game finish.
+//! `MAT` table (html line 1334) gives each its look; the lowering maps each to a game finish.
 
 use super::named_enum;
 

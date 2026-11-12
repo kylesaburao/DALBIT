@@ -14,7 +14,7 @@
 --                                   does, else the seat is named WorkNames.SeatName (chip id, UserId) and no NPC steps
 --                                   aside; apart books it as another venue's seat, which never takes over the NPC's name
 --                                   (WorkRules.heir); then as clockIn, its deck started as the line's booking
---                                   (DeckRules.Booking: handed from its start, Decks). False when the player is on a shift or
+--                                   (DeckRules.Booking, Decks). False when the player is on a shift or
 --                                   the name is not to be had
 --   shifts.clockOut(player, line, why?)   the shift ended, the NPC back (or kept aside for a DJ seat still on the chip:
 --                                   WorkRules.heir), the uniform off; line shows on the player's State;
@@ -82,9 +82,6 @@ function WorkShifts.new(ctx: Ctx): Shifts
 	-- no house running the first free name
 	local function nameFor(player: Player, chip: WorkConfig.Chip): string?
 		local free = WorkRules.free(state.book, chip)
-		if chip.seat == true then
-			return if free[chip.id] == true then chip.id else nil -- a seat chip's seat is named by the chip, no NPC stands in
-		end
 		local clockIn = ctx.staffBus.clockIn
 		if clockIn == nil then
 			for _, n in chip.names do
@@ -159,18 +156,14 @@ function WorkShifts.new(ctx: Ctx): Shifts
 			return
 		end
 		local name = nameFor(player, chip)
-		if name == nil or not ctx.decks.claim(player, chip) then
+		if name == nil then
 			WorkState.say(state, player, W.Full) -- the house has none of the chip's staff to give: the chip reads FULL next
 			return
 		end
 		local shift =
 			WorkRules.clockIn(state.book, player, chip, name, workspace:GetServerTimeNow(), WorkState.rootAt(player))
 		if shift == nil then
-			if chip.seat == true then
-				ctx.decks.stop(player)
-			else
-				releaseNpc(player)
-			end
+			releaseNpc(player)
 			return
 		end
 		begin(player, chip, shift)
@@ -243,11 +236,8 @@ function WorkShifts.new(ctx: Ctx): Shifts
 			ctx.host.release()
 		end
 		ctx.uniform.remove(player)
-		local chip = state.chipById[shift.chip]
-		if chip.seat ~= true then
-			releaseNpc(player)
-			handOver(chip, shift)
-		end
+		releaseNpc(player)
+		handOver(state.chipById[shift.chip], shift)
 		WorkState.say(state, player, line)
 		ctx.view.pushAll()
 	end

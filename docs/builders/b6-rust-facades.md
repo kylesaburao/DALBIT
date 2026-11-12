@@ -150,14 +150,22 @@ docs/reviews/64-towers-review.md and an offline survey of the pages.
      `b6-64-item30-lifts`, and lobbies in the tower frame, sky-stop shells and ground cores to 88 on branch
      `b6-64-item30` (warm worktree k-bbq-roblox-b6-turn).
    - The two land together at the turn.
-4. **Fall risks from b5's Below check (the director):** the service-lift lobby doors (ServiceLiftDoor leaves and the Doors
+4. **Before the turn (the director, 2026-11-12):**
+   - After the 9 FAILs are fixed and b5's GUST lift fact lands, one TestPlace2 build with my Towers pages, b5's Stadium
+     and Below, b3's doors runtime and Kit.StadiumDoors. b5 runs the build.
+   - A playtest the director clears captures each Below opening on all three towers (stair opening and shaft casing,
+     from the passage at eye height and from above), saved under docs/*-captures/. The paths go to the director with
+     one line each, and the MOONLIGHT turn waits for the user's look ("Show me first", item 34.5).
+   - The tower door leaves join b3's door runtime: tag SeoulStadiumDoorLeaf, one Entrance per tower door, built
+     parked. No departure.
+5. **Fall risks from b5's Below check (the director):** the service-lift lobby doors (ServiceLiftDoor leaves and the Doors
    model at each LOBBY stop, seoul_towers_lobby_design.py:313's layout; 8-wide doorways with a 20.6 drop today); GUST's
    porch triangle where Below's shaft C crosses collar-0-7-0 (closed by the 30.1 enclosure); the tower lift shafts with no
    floor under the lobby stop (check against the lift runtime, a pit floor if seen or reached).
-5. **Checks (review finding 6):** check rows for the joint floor, the ground round each tower, a route from each exit
+6. **Checks (review finding 6):** check rows for the joint floor, the ground round each tower, a route from each exit
    to its hall and a route from each street entrance into its hall (the portals were glazed shut: collar-0-3-0's glass
    uncut, fixed in 30.3), and rows for the service-lift doors and the shaft floors, with towers.walks, guards and interface-parity run.
-6. **Fit-out builders (item 32)** (the Fitout skeleton has no gust-sky stub: GUST's sky storey is MOONLIGHT's move, brief 64
+7. **Fit-out builders (item 32)** (the Fitout skeleton has no gust-sky stub: GUST's sky storey is MOONLIGHT's move, brief 64
    item 35 and brief 66) **and b7 (item 31):** b6 lands one `Fitout` kind skeleton with a stub per package. b7's
    kinds glazing, garden_fit and trim are agreed. src/error.rs stays b6's.
 
@@ -179,6 +187,15 @@ checks (the director). A fresh `playtest` subagent (Sonnet) in MOONLIGHT, main p
 - The Rust Towers pages' header still names seoul_plan.py and "pages 1 to 12"; it should name the towers binary and 13.
 - Folders and Models (D1a, `b6-64-d1a`): three tests, the README and its suites left; b4's deploy driver builds on it.
 - Adopt b4's clash crate (broad phase for the checks) once it lands.
+- src/lower/set_back.rs `set_back_against` is one pass: a face stepped off one fixed plane is never tested where it lands
+  (b7's case on SKY GATE). Nothing fails on main; item 30's FAIL had another cause. Fix by construction: a fixed layer per
+  row class, offset = layer x set off its plane, computed once, lined up with b7's detail_rows layer table. No re-run loop
+  (the director).
+- towers.interface-parity stays unwired: the copied classes are already covered by a crate test (the band emits
+  interface_rows.json's rows), and the law classes (pilasters, caps, neck glass) have no frozen oracle. To wire it,
+  freeze the law classes' rows from towerfix2's pages (f88c36a12) with the extractor and check the band's law rows
+  against them. towers.walks and guards cover the ground, passages and joint only; the park and terraces wait for an
+  Area builder.
 - Review findings 7 and 8: the keep-outs are reserved only inside checks, and the generator reads its own
   SeoulPlanTowers output.
 - Point seoul-facades' keep-out class names (stadium-drum-wall, stadium-rig-clearance, with rings split from envelopes

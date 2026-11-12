@@ -1,7 +1,7 @@
 --!strict
 -- WorkConfig: every value of player shifts (6c-design.md decisions 1-15), each with its reason: the WORK panel's
 -- chips and groups, the time clocks, the idle clock-out, the hold and cover timers, the uniforms, each role's jobs on
--- the NPC job queue (the cook's methods, the pass, the bar's back bar and recipes), the hall DJ's DECKS and the HUDs'
+-- the NPC job queue (the cook's methods, the pass, the bar's back bar and recipes), the hall DJ's deck and the HUDs'
 -- contract. These values are DalbitWork's own, not Kit's. ModuleScript at ReplicatedStorage.DalbitWork.WorkConfig.
 -- Owners: WorkRules, JobRules and DeckRules (pure, ReplicatedStorage.DalbitWork) read it; the server's Work, Jobs,
 -- Uniform and Decks and the HUDs follow. Requires FrontConfig, WorkNames and DalbitLine.LineRules (a held cook step's
@@ -28,8 +28,6 @@ export type Chip = {
 	uniform: string,
 	deck: string?,
 	role: string?,
-	fade: boolean?, -- a deck with CROSSFADE (the hall's: its music overlaps its tracks; ECLIPSE's saved shows follow one track at a time)
-	seat: boolean?, -- a seat chip: no roster entry stands behind it (the player takes a seat the club clears); its role is given
 	line: boolean?, -- the chip a DJ line takes over (the hall's: DeckHooks.claimHall); it reads Line from server start, its press joins the line
 }
 export type VerbEntry = { kind: string?, word: string, deliver: string?, stat: string? }
@@ -73,21 +71,12 @@ export type BarSection = {
 	MaxTaps: number,
 }
 export type Decks = {
-	Pads: { string },
-	PadWords: { [string]: string },
-	PadSeconds: number,
 	HypeGap: number,
 	ShakeSeconds: number,
 	ShakeAmplitude: number,
-	NextLoad: number,
-	NextLead: number,
-	PadAttribute: string,
 	HypeAttribute: string,
 	HypeCheer: string?, -- the Kit.Sound.Assets key of the crowd's cheer on HYPE, nil for none
-	Fade: { Least: number, Most: number, Default: number },
-	Fx: { [string]: string | number },
-	Words: { [string]: string },
-	RefusalWords: { [string]: string },
+	Fade: { Default: number },
 }
 export type ClientValue = string | number | boolean
 export type Config = {
@@ -118,9 +107,6 @@ export type Config = {
 		Celeb: string,
 		Tower: string,
 		Claims: string,
-		ClubDeck: string,
-		ClubDeckNames: string,
-		ClubConfig: string,
 	},
 	Uniforms: { [string]: Uniform },
 	UniformParts: { Model: string, [string]: unknown },
@@ -141,19 +127,17 @@ export type KitView = {
 	Palette: { Brass: Finish, Ceramic: Finish, Hood: Finish },
 	Display: { [string]: any },
 	DisplaySpacing: { string },
-	Settings: { Client: { ChangeGap: number, PanelWidth: number, RailHeight: number } },
-	Sound: { Sync: { PressLead: number }, Playlists: { [string]: { string } }, Assets: { [string]: unknown } },
-	Detail: { WASH_BPM: number },
+	Settings: { Client: { ChangeGap: number } },
+	Sound: { Playlists: { [string]: { string } }, Assets: { [string]: unknown } },
 	Profile: { Client: { ToastSeconds: number, ServerGapShare: number } },
 	Atmosphere: { Banner: { Fade: number } },
-	ClubLife: { SoundZone: string, Client: { DisplayOrder: number, ReduceMotion: string, ShakeFreq: number } },
+	ClubLife: { Client: { DisplayOrder: number, ReduceMotion: string, ShakeFreq: number } },
 }
 export type PlanView = { AVATAR_H: number }
 
 local WorkConfig = {}
 
 local SHOULDER_SHARE = 2 / 3 -- an avatar's shoulder, as a share of Plan.AVATAR_H: where a punch clock's slot and a station prompt read
-local SECONDS_PER_MINUTE = 60
 
 local function freezeAll(t: { [any]: any })
 	for _, v in t do
@@ -164,7 +148,7 @@ local function freezeAll(t: { [any]: any })
 	table.freeze(t)
 end
 
-local function chips(kit: KitView): { Chip }
+local function chips(): { Chip }
 	return {
 		{
 			id = "Cook",
@@ -246,19 +230,7 @@ local function chips(kit: KitView): { Chip }
 			jobs = { Verb.Decks },
 			uniform = "Dj",
 			deck = "Dj",
-			fade = true,
 			line = true,
-		},
-		{
-			id = "EclipseDj",
-			group = "Club",
-			word = "ECLIPSE DJ",
-			names = {},
-			jobs = { Verb.Decks },
-			uniform = "Dj",
-			deck = kit.ClubLife.SoundZone,
-			role = WorkNames.Role.Dj,
-			seat = true,
 		},
 		{
 			id = "Host",
@@ -321,7 +293,6 @@ local FRONT_VERBS = {
 	Verb.Welcome,
 	Verb.SeatVip,
 	Verb.PourTower,
-	Verb.Drop,
 }
 local function frontVerbs(into: { [string]: VerbEntry }, front: FrontConfig.Front)
 	for _, verb in FRONT_VERBS do
@@ -533,65 +504,21 @@ local function bar(): BarSection
 	}
 end
 
--- the hall DJ's DECKS (decision 12): the pads, HYPE's least gap between presses (a cheer every few seconds reads as
--- spam; ten is a phrase of a club track) and its camera shake (a short jolt, Amplitude studs of camera offset over
--- ShakeSeconds). NEXT plays through Playlists.pick, which starts its track one reach (Kit.Sound.Sync.PressLead) after
--- the track has loaded, so NextLead is the reach and NextLoad (the time the server takes to load a library track it
--- has played before: a little of the old track's tail is cut rather than a gap of silence left)
+-- the hall DJ's deck (decision 12): HYPE's least gap between presses (a cheer every few seconds reads as spam; ten is a
+-- phrase of a club track) and its camera shake (a short jolt, Amplitude studs of camera offset over ShakeSeconds)
 local function decks(kit: KitView): Decks
-	local nextLoad = 0.5
 	return {
-		Pads = { "Filter", "Echo", "Riser" },
-		PadWords = { Filter = "FILTER", Echo = "ECHO", Riser = "RISER" },
-		PadSeconds = 4, -- a pad's effect runs this long: two bars at the club set's nominal tempo (Kit.Detail.WASH_BPM)
 		HypeGap = 10,
 		ShakeSeconds = 0.6,
 		ShakeAmplitude = 0.3,
-		NextLoad = nextLoad,
-		NextLead = kit.Sound.Sync.PressLead + nextLoad,
-		-- SoundSync's per-zone attributes every client reads, each the server time it fired: PadAttribute .. zone ..
-		-- "_" .. pad (FILTER and ECHO play on each client's copy of the zone's music; RISER has no sound yet) and
-		-- HypeAttribute .. zone
-		-- CROSSFADE (decision 12, the user's 4 to 16 s; the hall deck only): the overlap of one track's end and the next's
-		-- start the DJ sets, and the one a DJ starts at
-		Fade = { Least = 4, Most = 16, Default = 8 },
-		-- the crowd's cheer on HYPE at both decks (an Effects sound through the deck zone's own emitters; in ECLIPSE it comes
-		-- with the dancers' drop moment and the shake): a Kit.Sound.Assets key, nil while the place has no such asset
+		-- the house CROSSFADE (decision 12): the overlap of the DJ's last seconds and the house's next track as the music is
+		-- handed back (DalbitSound's Playlists.release, DalbitMix's MixConfig)
+		Fade = { Default = 8 },
+		-- the crowd's cheer on HYPE (an Effects sound through the deck zone's own emitters): a Kit.Sound.Assets key, nil
+		-- while the place has no such asset
 		HypeCheer = if kit.Sound.Assets.HypeCheer ~= nil then "HypeCheer" else nil,
-		PadAttribute = "DeckPad_",
+		-- SoundSync's per-zone attribute every client reads: HypeAttribute .. zone, the server time HYPE fired
 		HypeAttribute = "Hype_",
-		-- the pads' sounds on each client, laid on the zone's music: FILTER a low-pass sweep from FilterHigh (the
-		-- music untouched) down to FilterLow (the bass and the kick alone) at the pad's middle and back; ECHO repeats
-		-- each EchoDelay (one beat at Kit.Detail.WASH_BPM), each repeat EchoFeedback of the one before, EchoWet dB
-		-- against the music
-		Fx = {
-			FilterType = "Lowpass24dB", -- an Enum.AudioFilterType name: a DJ mixer's steep sweep
-			FilterHigh = 20000,
-			FilterLow = 300,
-			EchoDelay = SECONDS_PER_MINUTE / kit.Detail.WASH_BPM,
-			EchoFeedback = 0.5,
-			EchoWet = -6,
-		},
-		Words = {
-			NowPlaying = "NOW PLAYING",
-			Next = "NEXT",
-			Skip = "SKIP",
-			Hype = "HYPE",
-			Crossfade = "CROSSFADE",
-			None = "NONE",
-			Seconds = "S",
-		},
-		-- the DECKS panel's one-row line for a refused press, by WorkNames.DeckRefusal
-		RefusalWords = {
-			Bad = "NOT THAT ONE",
-			Busy = "WAIT A MOMENT",
-			NoMusic = "NO MUSIC HERE",
-			NotListed = "NOT ON THE LIST",
-			NotOn = "NOT ON THE DECKS",
-			Closed = "THE BOOTH IS BUSY",
-			NoFade = "NO CROSSFADE HERE",
-			Handed = "THE MIXER HAS THE DECK",
-		},
 	}
 end
 
@@ -707,33 +634,20 @@ local function clientDerived(client: { [string]: ClientValue }, c: Config, kit: 
 	-- the widest table words a PASS ticket leaves room for beside its dish: a two-figure number (the main floor's grill
 	-- places and the terrace's, numbered on in turn by Build.Dining), 8 the widest figure in LabelFont
 	client.TableSample = string.format(client.TableFormat :: string, "88")
-	-- the DECKS panel: as wide as the settings panel (a slider's comfortable throw on a phone), its slider's rail the
-	-- settings' rail
-	client.DeckWidth, client.RailHeight = kit.Settings.Client.PanelWidth, kit.Settings.Client.RailHeight
 end
 
--- the decks' client values: the pads, HYPE and its shake (reduce motion: Kit's), the pads' sounds, each deck zone's
--- music player by name (its Kit.Sound.Playlists first key, the name Build gives it)
+-- the decks' client values: HYPE and its shake (reduce motion: Kit's), each deck zone's music player by name (its
+-- Kit.Sound.Playlists first key, the name Build gives it)
 local function clientDecks(client: { [string]: ClientValue }, c: Config, kit: KitView)
 	local D = c.Decks
-	client.Pads, client.PadSeconds, client.HypeGap = table.concat(D.Pads, ","), D.PadSeconds, D.HypeGap
+	client.HypeGap = D.HypeGap
 	client.ShakeSeconds, client.ShakeAmplitude = D.ShakeSeconds, D.ShakeAmplitude
 	if D.HypeCheer ~= nil then
 		client.HypeCheer = D.HypeCheer
 	end
-	client.FadeLeast, client.FadeMost = D.Fade.Least, D.Fade.Most
-	client.PadAttribute, client.HypeAttribute = D.PadAttribute, D.HypeAttribute
+	client.HypeAttribute = D.HypeAttribute
 	client.ReduceMotion = kit.ClubLife.Client.ReduceMotion
 	client.ShakeFreq = kit.ClubLife.Client.ShakeFreq -- HYPE's jolt wanders at ClubShake's rate: one shake language
-	for pad, word in D.PadWords do
-		client[Prefix.Pad .. pad] = word
-	end
-	for name, word in D.Words do
-		client[Prefix.Deck .. name] = word
-	end
-	for name, value in D.Fx do
-		client[Prefix.Fx .. name] = value
-	end
 	for _, chip in c.Chips do
 		if chip.deck ~= nil then
 			client[Prefix.Player .. chip.deck] = kit.Sound.Playlists[chip.deck][1]
@@ -752,9 +666,8 @@ function WorkConfig.build(kit: KitView, plan: PlanView): Config
 		-- posts, so a chip names entries, not a role); a player takes the first free one and works as it (its role,
 		-- zones, pickup and runner flag). A chip is FULL when every entry is held by a player. jobs: the prompts the
 		-- chip's player is offered (Verbs); uniform: a key of Uniforms; deck: the DJ's music zone (a
-		-- Kit.Sound.Playlists key). A seat chip (seat) has no entry: it is one seat, named by its id, that the club
-		-- clears (ECLIPSE's deck, Hina stepping aside), and is FULL while the club says closed (WorkRules.state)
-		Chips = chips(kit),
+		-- Kit.Sound.Playlists key)
+		Chips = chips(),
 		Open = "OPEN",
 		Full = "FULL",
 		-- the line chip's word (WorkNames.State.Line, from server start): a press joins the line
@@ -801,10 +714,6 @@ function WorkConfig.build(kit: KitView, plan: PlanView): Config
 			Celeb = "ServerScriptService.DalbitCeleb.Celeb", -- a visit's fans, for the security's HOLD BACK
 			Tower = "ServerScriptService.DalbitBars.Tower", -- the champagne tower's runner, for the VIP host
 			Claims = "ServerScriptService.DalbitNpcs.Claims", -- who holds a seat, for the VIP booths
-			-- ECLIPSE's player deck (the club's seam, its names and the Configuration that carries its state)
-			ClubDeck = "ServerScriptService.DalbitClub.ClubDeck",
-			ClubDeckNames = "ReplicatedStorage.DalbitClub.ClubDeckNames",
-			ClubConfig = "ReplicatedStorage.ClubLife",
 		},
 		-- the uniform pieces (decision 6, "Apron over own outfit": the role's piece over the player's own clothes, no
 		-- name pin): garments, Garments' Part kinds; jacket, the Jacket item of that HouseLookData.STAFF uniform's
@@ -824,7 +733,7 @@ function WorkConfig.build(kit: KitView, plan: PlanView): Config
 		-- taps and method by menu item. Garnish is the garnish tray (the stick, the smoke); Stack the coupe tower
 		Bar = bar(),
 		Decks = decks(kit),
-		-- the front roles' jobs: the coat rail, the podium, the ledge, the bar's orders and the DROP (FrontConfig)
+		-- the front roles' jobs: the coat rail, the podium, the ledge and the bar's orders (FrontConfig)
 		Front = front,
 		Client = clientWords(),
 		-- the dish words of an NPC party's ticket (JobRules.dish gives its kitchen class, Kit.Food.Table.KitchenClass's

@@ -1,5 +1,5 @@
-//! `GameOut::merge`: every light of the merged side survives, its row index moved by the rows already in its element,
-//! also where this side has rows in an element and the other side only lights.
+//! `GameOut::merge`: every light and sign of the merged side survives, its row index moved by the rows already in its
+//! element, also where this side has rows in an element and the other side only lights or signs.
 //!
 //! Run: `cargo test -p seoul-facades --test game_merge` (from `tools/rs`).
 
@@ -8,8 +8,8 @@
 use geom::Vec3;
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::rows::Shape;
-use seoul_core::rows::names::LIGHT_POINT;
-use seoul_facades::game::{GameLight, GameOut, GameRow, RowFlags};
+use seoul_core::rows::names::{LIGHT_POINT, SIGN_PLATE};
+use seoul_facades::game::{GameLight, GameOut, GameRow, GameSign, RowFlags};
 use seoul_facades::lower::PartRow;
 use seoul_facades::lower::finish::finish;
 use seoul_facades::names::{Builder, ElementId, ElementKind, Helper, Mat};
@@ -92,4 +92,35 @@ fn lights_move_by_the_rows_already_in_their_element() {
     assert_eq!(parts(&shared), vec![1, 3]);
     assert_eq!(parts(&own), vec![0]);
     assert_eq!(out.rows[&shared].len(), 4);
+}
+
+/// A plate sign on row `part`.
+fn sign(part: usize) -> GameSign {
+    GameSign {
+        part,
+        face: String::new(),
+        text: String::new(),
+        font: String::new(),
+        colour: String::new(),
+        style: SIGN_PLATE.to_owned(),
+    }
+}
+
+#[test]
+fn signs_move_by_the_rows_already_in_their_element() {
+    let (shared, own) = (element(0), element(1));
+    let mut out = GameOut::default();
+    out.rows.insert(shared, vec![row(0), row(1)]);
+    out.signs.insert(shared, vec![sign(1)]);
+    let mut other = GameOut::default();
+    other.rows.insert(shared, vec![row(2)]);
+    other.signs.insert(shared, vec![sign(0)]);
+    other.signs.insert(own, vec![sign(0)]);
+    let mut late = GameOut::default();
+    late.signs.insert(shared, vec![sign(0)]);
+    out.merge(other);
+    out.merge(late);
+    let parts = |id: &ElementId| out.signs[id].iter().map(|s| s.part).collect::<Vec<_>>();
+    assert_eq!(parts(&shared), vec![1, 2, 3]);
+    assert_eq!(parts(&own), vec![0]);
 }

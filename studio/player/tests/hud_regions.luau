@@ -158,6 +158,20 @@ local function keptDisc(screen: Screen, panel: string): string?
 	return EdgeSlot.kept(screen.phone == true, if panel == PANEL.None then nil else OWN_DISC[panel])
 end
 
+-- the presence `panel`'s own disc stands among, as its client gives EdgeSlot.place and index: EdgeSlot.standing under
+-- the cover a phone publishes for it (EdgeSlot.cover names the kept disc); `shown` with no panel open
+local function standingOf(screen: Screen, panel: string, shown: { [string]: boolean }): { [string]: boolean }
+	local own = OWN_DISC[panel]
+	return if own ~= nil then EdgeSlot.standing(D.EdgeButtons, own, shown, keptDisc(screen, panel)) else shown
+end
+
+-- the count of discs the rail stands with `panel` open (its own disc among them), by EdgeSlot.index
+local function railCount(screen: Screen, panel: string): number
+	local own = OWN_DISC[panel]
+	local _, count = EdgeSlot.index(D.EdgeButtons, own or DISC_NAMES[1], standingOf(screen, panel, presentWith(panel)))
+	return count
+end
+
 -- the rail's GUI: inside the safe insets, under the topbar; on touch the jump button's top in its px
 local function railGui(screen: Screen): (number, number, number?)
 	local safe = screen.safe
@@ -168,10 +182,7 @@ end
 -- the rail's width from the GUI's right edge, as MixPanel's client gives MixPanelFit (EdgeSlot.extent)
 local function railExtent(screen: Screen, panel: string): number
 	local _, guiH, jumpTop = railGui(screen)
-	local kept = keptDisc(screen, panel)
-	local shown = if kept ~= nil then EdgeSlot.alone(D.EdgeButtons, kept) else presentWith(panel)
-	local _, count = EdgeSlot.index(D.EdgeButtons, DISC_NAMES[1], shown)
-	return EdgeSlot.extent(count, guiH, screen.scale, D, jumpTop, screen.safe.right)
+	return EdgeSlot.extent(railCount(screen, panel), guiH, screen.scale, D, jumpTop, screen.safe.right)
 end
 
 -- disc `name`'s box among the discs `shown`, screen px, by EdgeSlot.place (its owner, which stands the rail over the jump
@@ -191,7 +202,7 @@ local function discBox(screen: Screen, name: string, shown: { [string]: boolean 
 end
 
 -- the rail's claims, one per present disc at its place; on a phone with a panel open its own disc stands alone in the
--- edge column (EdgeSlot.alone), and HudRegions hides the rest (item 186.1). On a phone the DJ panel draws its own DECKS
+-- edge column (EdgeSlot.standing under its cover), and HudRegions hides the rest (item 186.1). On a phone the DJ panel draws its own DECKS
 -- disc in its header, so the rail's is absent
 local function railClaims(screen: Screen, panel: string, present: { [string]: boolean }?): { [string]: Claim }
 	local shown = if present ~= nil then present else presentWith(panel)
@@ -199,7 +210,7 @@ local function railClaims(screen: Screen, panel: string, present: { [string]: bo
 	local out: { [string]: Claim } = {}
 	for _, name in DISC_NAMES do
 		local alone = kept ~= nil and name == kept
-		local box = discBox(screen, name, if alone then EdgeSlot.alone(D.EdgeButtons, name) else shown)
+		local box = discBox(screen, name, EdgeSlot.standing(D.EdgeButtons, name, shown, kept))
 		local drawnByPanel = alone and panel == PANEL.Decks
 		if box ~= nil and not drawnByPanel then
 			out[discClaimName(name)] = claim(R.Rail, 0, 0, P.Rail, box)
@@ -279,9 +290,7 @@ local function moonBox(screen: Screen): Rect
 	end
 	local areaW, areaH = screen.w - safe.left - safe.right, screen.h - safe.top - safe.bottom
 	local jumpTop = if screen.touch then jumpBox(screen).y - safe.top else nil
-	local kept = keptDisc(screen, PANEL.Moon)
-	local shown = if kept ~= nil then EdgeSlot.alone(D.EdgeButtons, kept) else presentWith(PANEL.Moon)
-	local _, count = EdgeSlot.index(D.EdgeButtons, DISC_NAMES[1], shown)
+	local count = railCount(screen, PANEL.Moon)
 	local column = MoonLayout.discColumn(areaW, areaH, screen.scale, count, V, jumpTop, safe.right, screen.phone)
 	column = { left = column.left + safe.left, gap = column.gap }
 	local r = MoonLayout.compact(screen.h, insets, column, V)
@@ -584,6 +593,19 @@ test("phones: the MOON panel beside its lone disc takes the boards' width (item 
 			local disc = out[discClaimName(OWN_DISC[panel])]
 			expect(out[N.Panel] ~= nil and disc ~= nil, `{case.name} {panel}: the panel and its own disc show`)
 		end
+	end
+end)
+
+-- item 186.1 at run time: the MOON panel open on a phone takes the full cover (EdgeSlot.cover), so the rail keeps its
+-- disc alone and the solve disables the jump button under the panel, as Sprint does while a cover is set on touch
+test("phones: an open MOON claim leaves one disc on the rail and disables the jump button (item 186.1)", function()
+	for _, name in { "844x390 phone", "667x375 phone" } do
+		local screen = find(name)
+		expect(railCount(screen, PANEL.Moon) == 1, `{name}: the MOON disc stands alone`)
+		local out, disabled = HudRegions.solve(screen, claimsOf(screen, PANEL.Moon, false), SPACING)
+		local discs = table.concat(railDiscs(out), ",")
+		expect(discs == MOON.EdgeSelf, `{name}: the rail keeps {discs}, not {MOON.EdgeSelf} alone`)
+		expect(table.find(disabled, N.Jump) ~= nil, `{name}: the jump button under the panel is disabled`)
 	end
 end)
 

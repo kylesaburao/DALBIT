@@ -270,9 +270,39 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
        Below's ServiceLiftA and the tables that name it, stepping the shaft back behind the door by the house's primary
        aisle (CLEAR_PRIMARY, 12), so the door opens onto a clear hall with the shaft wall beyond. GUST and SKY GATE have
        no shaft on their door lines. No show data changes.
+       **GUST too** (the director, 2026-11-12, applying the user's answer to the check it named: b6's implementer found
+       GUST's third tower door opening 2.058 of its 16.667 onto Below's ServiceLiftC, 3.9 to 8.7 behind the glass, so the
+       note above was wrong for GUST): the same seoul-below rule moves ServiceLiftC CLEAR_PRIMARY 12 behind that door's
+       glass (b5), folded into the item 30 turn branch with one more TestPlace2 build; the joint and door stay as drawn,
+       so no leaf stacks. SKY GATE's three doors are clear.
+       **GUST's service-lift area is rebuilt now** (the user, 2026-11-12, after b5 found no simple move works: the door
+       is 61 degrees off the lift's axis and the B1 lobby is already at LOBBY 12): "Rebuild the lift area now": GUST's whole
+       service-lift group (shaft, landing, lobby and passage C's start) is re-placed clear of the door at full width,
+       which needs Below's corridor fit-out ported to Rust and a new position rule (b5); item 30's MOONLIGHT turn waits
+       for it. Not chosen: the folded leaf (about 15.2 clear) or a lobby under LOBBY 12.
+       **The new place** (b5's rule: one node with every door zone, the hall, core, columns, jambs, stair cut and B1
+       blocks as keep-outs; the first of keep, slide along the lift's axis, or a 1-stud search that clears all; NEEDLE
+       unchanged by construction): GUST's group moves about 38 west and 25 north, beside the stair, 36 behind door 3's
+       glass, lobby 12, Passage C's gallery end unchanged. The user: "Accept the new spot": the accepted drawing's GUST
+       shaft casing (`facade-3d.html` shafts.gust) moves with the shaft. Provisional until b6's GUST hall fact confirms it.
+       **Openings where Below rises through the seat** (b6's item30d: the stair and shaft heads cut the seat and passage
+       floor, cased to the coping; the drawing shows the floor whole): the user, 2026-11-12: "Show me first": captured in
+       TestPlace2 with b6's pages and b5's Below, all three towers, and shown to the user before item 30's MOONLIGHT turn.
+       The tower doors are closed by default and open as people come, on b3's stadium doors runtime (no departure).
        6. **SKY GATE's terrace sides** (item 14's "the low stacked-stone terraces"; the study's lawns cover the stone
           bodies, so every side reads as lawn): "Face them in stone": a thin coursed-stone facing on each lawn terrace's
           exposed side, lawn tops and every drawn piece unchanged (b7's G1).
 35. **GUST's sky storey is MOONLIGHT's move, not a fit-out** (the user, 2026-11-12: "gust sky section takes moonlight
     move, not a new area that would be replaced later on by the move"; then "Plan the move now"): gust-sky's sky-lounge
     plan is withdrawn and gust-sky plans the move instead, in brief 66 (`docs/prompts/66-moonlight-move.md`).
+36. **The fit-out plans, the user's answers** (2026-11-12; plans in `docs/detail-notes/64/fitout/<builder>/plan.md`):
+    1. **Density:** "Denser": the three lobbies fill out toward the restaurant's density (narrower walks, zones running
+       to the glass), about 290,000 parts across the five floors with the sky floors as planned (the place about
+       706,000 of 750,000).
+    2. **Additions beyond the study and the house rules:** "Accept all": furnished warm-lit interiors seen through the
+       tower glass; beamed and coffered ceilings; round columns, oak rafts and lantern fields in the tall halls;
+       pavilions; a bar in each lobby; NEEDLE's hero moon; greenery beyond the one-gesture rule; visible lamps and
+       lanterns; round booths and stools; SKY GATE's terraces in three themed pairs; sliding glass portal doors
+       parked open.
+    3. **Finishes:** "Allow them": the house's finishes for interiors and furniture, the towers' own entries for the
+       building, and the tower hanji glow only as framed paper.

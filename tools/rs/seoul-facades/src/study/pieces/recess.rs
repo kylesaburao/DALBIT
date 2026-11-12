@@ -1,4 +1,4 @@
-//! Ports the study's recesses and glass (html lines 395 to 410): `louvres` (dark blades in a plant band), `loggia`
+//! Ports the study's recesses and glass (html lines 423 to 438): `louvres` (dark blades in a plant band), `loggia`
 //! (recessed balconies, one per floor, each with a hanji screen half the time) and `glassSlices` (the glass in slices,
 //! so no two tiers share a room pattern).
 
@@ -12,45 +12,45 @@ use crate::study::rng::Lcg;
 
 /// The halving divisor (a middle, `(a + b) / 2`, and a recess's half depth, `-rec / 2`).
 const HALF: f64 = 2.0;
-/// The first louvre's height over the band's foot (html line 396, `ya + 2`).
+/// The first louvre's height over the band's foot (html line 424, `ya + 2`).
 const LOUVRE_FOOT: f64 = 2.0;
-/// The gap the last louvre keeps under the band's head (html line 396, `yb - 1`).
+/// The gap the last louvre keeps under the band's head (html line 424, `yb - 1`).
 const LOUVRE_HEAD: f64 = 1.0;
-/// The louvres' pitch (html line 396, `y += 4`).
+/// The louvres' pitch (html line 424, `y += 4`).
 const LOUVRE_PITCH: f64 = 4.0;
-/// A louvre's setback past its half recess (html line 396, `-rec / 2 - 0.5`).
+/// A louvre's setback past its half recess (html line 424, `-rec / 2 - 0.5`).
 const LOUVRE_SET: f64 = 0.5;
-/// A louvre's height (html line 396).
+/// A louvre's height (html line 424).
 const LOUVRE_H: f64 = 1.4;
-/// A louvre's depth short of the recess (html line 396, `rec - 2`).
+/// A louvre's depth short of the recess (html line 424, `rec - 2`).
 const LOUVRE_SHORT: f64 = 2.0;
-/// The gap the last balcony keeps under the loggia's head (html line 400, `yb - 4`).
+/// The gap the last balcony keeps under the loggia's head (html line 428, `yb - 4`).
 const LOGGIA_HEAD: f64 = 4.0;
-/// A balcony slab's height (html line 401).
+/// A balcony slab's height (html line 429).
 const SLAB_H: f64 = 1.6;
-/// A balcony rail's height over its slab (html line 402, `y + 4.6`).
+/// A balcony rail's height over its slab (html line 430, `y + 4.6`).
 const RAIL_Y: f64 = 4.6;
-/// A balcony rail's distance in (html line 402, `-0.8`).
+/// A balcony rail's distance in (html line 430, `-0.8`).
 const RAIL_IN: f64 = 0.8;
-/// A balcony rail's height and depth (html line 402).
+/// A balcony rail's height and depth (html line 430).
 const RAIL_SIZE: f64 = 0.8;
-/// The chance a balcony has a hanji screen (html line 403, `rnd() < 0.5`).
+/// The chance a balcony has a hanji screen (html line 431, `rnd() < 0.5`).
 const HANJI_CHANCE: f64 = 0.5;
-/// A hanji screen's centre over its slab (html line 403, `y + 7.4`).
+/// A hanji screen's centre over its slab (html line 431, `y + 7.4`).
 const HANJI_Y: f64 = 7.4;
-/// A hanji screen's distance out from the recess's back (html line 403, `-rec + 0.7`).
+/// A hanji screen's distance out from the recess's back (html line 431, `-rec + 0.7`).
 const HANJI_OUT: f64 = 0.7;
-/// A hanji screen's width short of the loggia's (html line 403, `W - 2`).
+/// A hanji screen's width short of the loggia's (html line 431, `W - 2`).
 const HANJI_SHORT: f64 = 2.0;
-/// A hanji screen's height (html line 403).
+/// A hanji screen's height (html line 431).
 const HANJI_H: f64 = 10.6;
-/// A hanji screen's depth (html line 403).
+/// A hanji screen's depth (html line 431).
 const HANJI_T: f64 = 0.5;
-/// A loggia's side posts' width (html lines 405 and 406).
+/// A loggia's side posts' width (html lines 433 and 434).
 const POST_W: f64 = 1.6;
-/// The thinnest slice `glassSlices` draws, exclusive (html line 409, `> 0.5`).
+/// The thinnest slice `glassSlices` draws, exclusive (html line 437, `> 0.5`).
 const SLICE_MIN: f64 = 0.5;
-/// The glass slices' texture u offset (html line 409, `{ uv: 0 }`).
+/// The glass slices' texture u offset (html line 437, `{ uv: 0 }`).
 const SLICE_UV: f64 = 0.0;
 
 /// `louvres(T, f, ya, yb, rec, u0, u1)`: dark blades every 4 studs from `ya` to `yb` across `u0` to `u1`, in a

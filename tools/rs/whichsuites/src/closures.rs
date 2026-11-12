@@ -106,10 +106,11 @@ pub fn reach(
     suite_reach(&tree, p, suites, names)
 }
 
-/// A suite's closure, owned (`Suite.files`, `Suite.reach_folders` and `takes_kit`).
+/// A suite's closure, owned (`Suite.files` with `Suite.built`, `Suite.reach_folders` and `takes_kit`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Closure {
-    /// Every file it reads, transitively, repo-relative.
+    /// Every file it reads, transitively, and the Rust it builds ([`crate::crates`]), repo-relative: a result-cache key
+    /// over them misses when the crate a generator's suite builds changes.
     pub files: BTreeSet<String>,
     /// The folders it reads by a name the walk can't resolve, and its command's `ls:` folders.
     pub folders: BTreeSet<Folder>,
@@ -128,8 +129,10 @@ pub fn closures(repo: &Repo, p: &Patterns, wanted: &[(String, String)]) -> Vec<C
         .map(|(name, cmd)| {
             let suite = build_suite(&tree, p, &mut reader, name, cmd);
             let takes_kit = takes_kit(&suite, &mut reader);
+            let mut files = suite.files;
+            files.extend(suite.built);
             Closure {
-                files: suite.files,
+                files,
                 folders: suite.reach_folders,
                 takes_kit,
             }

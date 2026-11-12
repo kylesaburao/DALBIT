@@ -13,15 +13,12 @@
 --
 --   WorkRules.chips(config, roster)       -- the chips the house has, in config.Chips' order: a copy of each with `names`
 --                                         -- cut to the roster's (a chip with none is left out, its id listed in the
---                                         -- second result for the caller to warn of) and `role` its first entry's role; a
---                                         -- seat chip (chip.seat) stays whole, its names = { its id } and its role given
+--                                         -- second result for the caller to warn of) and `role` its first entry's role
 --   WorkRules.entry(roster, name)         -- the roster entry by name, or nil
---   WorkRules.new()                       -- an empty book { shifts = { [player] = shift }, closed = { [chipId] = true } }
---                                         -- (closed: a seat chip the club says may not be taken: FULL)
+--   WorkRules.new()                       -- an empty book { shifts = { [player] = shift } }
 --   WorkRules.held(book, chipId)          -- { [name] = true } of the chip's entries held, and the count of its shifts
 --   WorkRules.state(book, chip)           -- WorkNames.State.Line for a line chip (chip.line: the DJ line is the only way
---                                         -- onto it, from server start), else Open or Full (Full too while book.closed
---                                         -- has the chip)
+--                                         -- onto it, from server start), else Open or Full
 --   WorkRules.seat(book, player, chip, name, now, at, apart) -> shift?, reason? -- a DJ seat booked under name (a
 --                                         -- roster name the house freed, or a WorkNames.SeatName no NPC stands behind):
 --                                         -- WorkNames.Refusal.Shift (already on one), Full (that name held) or Role;
@@ -79,7 +76,7 @@ export type Shift = {
 	seat: boolean?,
 	apart: boolean?,
 }
-export type Book = { shifts: { [any]: Shift }, closed: { [string]: boolean } }
+export type Book = { shifts: { [any]: Shift } }
 export type RosterEntry = { name: string, role: string, zones: { string }?, runner: boolean? }
 export type Roster = { RosterEntry }
 export type Chip = WorkConfig.Chip
@@ -106,12 +103,6 @@ function WorkRules.chips(config: { Chips: { Chip } }, roster: Roster): ({ Chip }
 	local out, left = {}, {}
 	for _, chip in config.Chips do
 		local c = table.clone(chip)
-		if chip.seat == true then
-			-- a seat chip's one seat is named by its id, not a roster entry
-			c.names = { chip.id }
-			table.insert(out, c)
-			continue
-		end
 		c.names = {}
 		for _, e in roster do
 			if table.find(chip.names, e.name) ~= nil then
@@ -130,7 +121,7 @@ function WorkRules.chips(config: { Chips: { Chip } }, roster: Roster): ({ Chip }
 end
 
 function WorkRules.new(): Book
-	return { shifts = {}, closed = {} }
+	return { shifts = {} }
 end
 
 function WorkRules.held(book: Book, chipId: string): ({ [string]: boolean }, number)
@@ -159,7 +150,7 @@ function WorkRules.state(book: Book, chip: Chip): string
 	if chip.line == true then
 		return State.Line
 	end
-	if book.closed[chip.id] == true or next(WorkRules.free(book, chip)) == nil then
+	if next(WorkRules.free(book, chip)) == nil then
 		return State.Full
 	end
 	return State.Open

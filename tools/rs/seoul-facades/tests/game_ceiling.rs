@@ -24,7 +24,7 @@ use seoul_facades::study::ceiling::{CeilingGrid, SEAM_EVERY, SEAM_WIDTH, ceiling
 
 /// The row writer's lattice and the f64 placement: a shipped corner lies this close to where the study puts it.
 const LATTICE: f64 = 2e-3;
-/// The study's triangles' corners: `P[0]` is uv (0, 0), `P[1]` uv (1, 0) and `P[5]` uv (0, 1) (html line 1030).
+/// The study's triangles' corners: `P[0]` is uv (0, 0), `P[1]` uv (1, 0) and `P[5]` uv (0, 1) (html line 1260).
 const UV00: usize = 0;
 const UV10: usize = 1;
 const UV01: usize = 5;

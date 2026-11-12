@@ -1,4 +1,4 @@
-//! A main face's buttress fin over one course (html lines 732 to 759): a wedge of fin (a tapered stone prism with black
+//! A main face's buttress fin over one course (html lines 960 to 987): a wedge of fin (a tapered stone prism with black
 //! nose edges, light lines and black insets round an oak strip), black glass down each flank with a steel rib, black
 //! joints where it meets the shaft, and a giwa eave where it passes a pagoda tier. The wedge, the flanks and the joints
 //! are shared with the drum-side fin's foot (`foot`).
@@ -18,13 +18,13 @@ use crate::study::rng::Lcg;
 
 /// A capped prism with no texture (`T.prism(mat, pb, pt, y0, y1)` with no options).
 pub const SOLID: PrismOpt = PrismOpt { uv: None, caps: true };
-/// The fin's least reach out from the face (html lines 686 and 733, `Math.max(0.5, ...)`).
+/// The fin's least reach out from the face (html lines 914 and 961, `Math.max(0.5, ...)`).
 const REACH_MIN: f64 = 0.5;
-/// Half the fin's width (html lines 686 and 734, `f.L / 2 - 60`, `+ 60`).
+/// Half the fin's width (html lines 914 and 962, `f.L / 2 - 60`, `+ 60`).
 const HALF_W: f64 = 60.0;
-/// How far the fin's prism starts behind the face (html lines 690, 691, 736 and 737, `-12`).
+/// How far the fin's prism starts behind the face (html lines 918, 919, 964 and 965, `-12`).
 const BACK: f64 = -12.0;
-/// The wedge's nose strips in the study's order (html lines 739 to 745; the foot's 693 to 699): the nose edges
+/// The wedge's nose strips in the study's order (html lines 967 to 973; the foot's 921 to 927): the nose edges
 /// (`u0 + 4`, `u1 - 4`; `dm + 0.5`; 8.6 wide, 1.6 deep), the lines (`u0 + 17`, `u1 - 17`; `dm + 0.7`; 2 by 1.2), the
 /// black insets (`f.L / 2 - 25`, `+ 25`; `dm + 0.4`; 12 by 0.8) and the oak (`f.L / 2`; `dm + 0.4`; 26 by 0.8).
 const STRIPS: [Strip; 7] = [
@@ -78,37 +78,37 @@ const STRIPS: [Strip; 7] = [
         mat: Mat::Oak,
     },
 ];
-/// The flanks' offset out past the fin's sides (html lines 702 and 746, `- 0.7`, `+ 0.7`).
+/// The flanks' offset out past the fin's sides (html lines 930 and 974, `- 0.7`, `+ 0.7`).
 const FLANK_OUT: f64 = 0.7;
-/// Where a flank's glass starts out from the face, and its least reach (html lines 703 and 747 to 749, `18`).
+/// Where a flank's glass starts out from the face, and its least reach (html lines 931 and 975 to 977, `18`).
 const FLANK_FROM: f64 = 18.0;
-/// How far a flank's glass stops short of the fin's reach (html lines 703 and 747, `dB - 24`, `dT - 24`).
+/// How far a flank's glass stops short of the fin's reach (html lines 931 and 975, `dB - 24`, `dT - 24`).
 const FLANK_SHORT: f64 = 24.0;
-/// The reach under which the buttress fin's flank has no glass (html line 748, `da < 30`).
+/// The reach under which the buttress fin's flank has no glass (html line 976, `da < 30`).
 const FLANK_MIN: f64 = 30.0;
-/// The rib's lift over the wedge's foot (html lines 705 and 751, `+ 2.5`).
+/// The rib's lift over the wedge's foot (html lines 933 and 979, `+ 2.5`).
 const RIB_RISE: f64 = 2.5;
-/// The rib's width (html lines 705 and 751, `2.8`).
+/// The rib's width (html lines 933 and 979, `2.8`).
 const RIB_W: f64 = 2.8;
-/// The rib's height (html lines 705 and 751, `5`).
+/// The rib's height (html lines 933 and 979, `5`).
 const RIB_H: f64 = 5.0;
-/// The rib's depth past the glass's run (html lines 705 and 751, `da - 18 + 4`).
+/// The rib's depth past the glass's run (html lines 933 and 979, `da - 18 + 4`).
 const RIB_EXTRA: f64 = 4.0;
-/// The joints' offset out past the fin's sides (html lines 714, 715, 728, 729, 753 and 754, `- 4`, `+ 4`).
+/// The joints' offset out past the fin's sides (html lines 942, 943, 956, 957, 981 and 982, `- 4`, `+ 4`).
 const JOINT_OUT: f64 = 4.0;
 /// The joints' place out from the face (the same lines, `2.2`).
 const JOINT_D: f64 = 2.2;
 /// The joints' width and depth (the same lines, `6`).
 const JOINT_W: f64 = 6.0;
-/// How far above a pagoda tier the fin must reach to carry an eave (html line 755, `roofs[k] + 40`).
+/// How far above a pagoda tier the fin must reach to carry an eave (html line 983, `roofs[k] + 40`).
 const EAVE_CLEAR: f64 = 40.0;
-/// The eave's reach past the fin's (html line 756, `dOut(roofs[k]) + 20`).
+/// The eave's reach past the fin's (html line 984, `dOut(roofs[k]) + 20`).
 const EAVE_PAST: f64 = 20.0;
-/// The eave's lift over the roof (html line 757, `roofs[k] + 15`).
+/// The eave's lift over the roof (html line 985, `roofs[k] + 15`).
 const EAVE_RISE: f64 = 15.0;
-/// The eave's width (html line 757, `160`).
+/// The eave's width (html line 985, `160`).
 const EAVE_W: f64 = 160.0;
-/// The eave's height (html line 757, `30`).
+/// The eave's height (html line 985, `30`).
 const EAVE_H: f64 = 30.0;
 
 /// Where a strip sits along the face: off the fin's near side, its far side, or the face's middle.
@@ -146,7 +146,7 @@ pub struct Wedge {
     pub d: [f64; 2],
 }
 
-/// The wedge's prism and nose strips (html lines 735 to 745; the foot's 689 to 699).
+/// The wedge's prism and nose strips (html lines 963 to 973; the foot's 917 to 927).
 pub fn draw_wedge(t: &mut Tower, rng: &mut Lcg, f: &Edge, w: &Wedge, at: &WedgeSites) -> Result<()> {
     let ([ya, yb], [d_b, d_t]) = (w.y, w.d);
     let [u0, u1] = sides(f);
@@ -189,7 +189,7 @@ fn flank_reach(w: &Wedge) -> [f64; 2] {
     ]
 }
 
-/// One flank's black glass and steel rib at `uf` (html lines 749 to 751; the foot's 703 to 705).
+/// One flank's black glass and steel rib at `uf` (html lines 977 to 979; the foot's 931 to 933).
 pub fn draw_flank(t: &mut Tower, f: &Edge, uf: f64, w: &Wedge, at: &WedgeSites) -> Result<()> {
     let ([y0, yt], [da, dc]) = (w.y, flank_reach(w));
     let (q0, q1, q2) = (fpt(f, uf, FLANK_FROM), fpt(f, uf, da), fpt(f, uf, dc));
@@ -222,7 +222,7 @@ pub fn draw_flank(t: &mut Tower, f: &Edge, uf: f64, w: &Wedge, at: &WedgeSites) 
 }
 
 /// The black joints where the fin meets the shaft from `ys[0]` to `ys[1]`, near then far at the sites `at` (html lines
-/// 753 and 754; the keel's 714 and 715; the foot's 728 and 729).
+/// 981 and 982; the keel's 942 and 943; the foot's 956 and 957).
 pub fn draw_joints(t: &mut Tower, f: &Edge, ys: [f64; 2], at: [u32; 2]) -> Result<()> {
     let [u0, u1] = sides(f);
     let (ym, h) = ((ys[0] + ys[1]) / HALF, ys[1] - ys[0]);
@@ -246,7 +246,7 @@ pub fn draw_joints(t: &mut Tower, f: &Edge, ys: [f64; 2], at: [u32; 2]) -> Resul
     Ok(())
 }
 
-/// The buttress fin on face `f` of course `c`, topping out at `ft` (html lines 733 to 758).
+/// The buttress fin on face `f` of course `c`, topping out at `ft` (html lines 961 to 986).
 pub fn draw_fin(t: &mut Tower, rng: &mut Lcg, c: &Course, f: &Edge, ft: f64) -> Result<()> {
     let (y0, yt) = (c.y0, c.y1.min(ft));
     let w = Wedge {

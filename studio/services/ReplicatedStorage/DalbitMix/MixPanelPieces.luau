@@ -2,7 +2,7 @@
 -- MixPanelPieces: how the hall player DJ panel draws each laid out element, pure (values passed in, no Roblox API); requires
 -- MixConfig, MixNames, MixPanelClientConfig, MixPanelInputRules and MixPanelNames. MixPanelView (the client glue) applies
 -- what these return. The boards: docs/detail-notes/61/dj-ui/ (Main, Tablet, PhoneCompact).
---   surface(name, kind) -> Surface    what an element's own frame is drawn as: Panel (the panel's glass), Solid (an overlay's
+--   surface(name, kind) -> Surface    what an element's own frame is drawn as: Panel (the panel's glass), Opaque (an overlay's
 --                                     plate), Well (a waveform lane or the tab track: a faint track), Rule (the mixer
 --                                     column's hairlines: Led at Kit.Display.RuleTransparency),
 --                                     None (a Region, never drawn) or Clear (the rest draw their own parts)
@@ -45,7 +45,7 @@ export type KnobMetrics = { dial: number, labelRow: number, gap: number } -- scr
 export type KnobParts = { dial: Rect, label: Rect, beside: boolean }
 
 local Surface =
-	table.freeze({ Panel = "Panel", Solid = "Solid", Well = "Well", Rule = "Rule", Clear = "Clear", None = "None" })
+	table.freeze({ Panel = "Panel", Opaque = "Opaque", Well = "Well", Rule = "Rule", Clear = "Clear", None = "None" })
 
 -- Element names by what they are, made once from the deck ids.
 local lanes: { [string]: boolean } = {}
@@ -77,7 +77,7 @@ local function surface(name: string, kind: string): string
 	elseif name == Element.Panel then
 		return Surface.Panel
 	elseif kind == Kind.Overlay then
-		return Surface.Solid
+		return Surface.Opaque
 	elseif name == Element.MixerRuleLeft or name == Element.MixerRuleRight then
 		return Surface.Rule
 	elseif lanes[name] == true or name == Element.Tabs then

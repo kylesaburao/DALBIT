@@ -91,7 +91,7 @@ local S: MoonStoreRules.Config = {
 }
 local SALE = { Robux = "Robux", Vip = "Vip" }
 local order = MoonStoreRules.orderOf(S)
-local H: MoonStoreRules.Heights = { line = 16, tile = 64 }
+local H: MoonStoreRules.Heights = { line = 16, head = 24, tile = 64 }
 
 -- the pane's names (MoonPane's) for a machine on Kit's words
 local NAMES: MoonPaneRules.Names = {

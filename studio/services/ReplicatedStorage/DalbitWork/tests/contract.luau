@@ -1,12 +1,11 @@
 -- Offline contract test between the shift server and the shift HUDs (brief 61 item 34). It builds the State the server
--- sends (WorkViewRules.build over the pure rules' own views: WorkRules.view, JobRules, DeckRules.view), reads it with the
+-- sends (WorkViewRules.build over the pure rules' own views: WorkRules.view, JobRules), reads it with the
 -- client's rules (studio/player/client/WorkView.luau), and checks that every Request the client can then send, with the
 -- arguments it takes from what it read, passes the server's WorkArgs. It catches a client and server that drifted
--- apart: a State field renamed on one side, a verb or id the server would drop as malformed, a refusal with no word, or a
+-- apart: a State field renamed on one side, a verb or id the server would drop as malformed, or a
 -- server gap so tight that requests sent one RequestGap apart are dropped. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitWork/tests/contract.luau studio/build/Plan.luau kit
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
-local DeckRules = require("../DeckRules")
 local JobRules = require("../JobRules")
 local WorkArgs = require("../WorkArgs")
 local WorkConfig = require("../WorkConfig")
@@ -46,8 +45,6 @@ local args = WorkArgs.new({
 	request = WorkNames.Request,
 	panel = WorkNames.Panel,
 	offer = WorkNames.Offer,
-	deckVerb = WorkNames.DeckVerb,
-	pads = W.Decks.Pads,
 	maxTaps = W.Bar.MaxTaps,
 	maxText = T.MaxText,
 	separator = ":",
@@ -63,8 +60,8 @@ end
 
 local chips = WorkRules.chips(W, Kit.Npc.Staff)
 local now = 1000
-local seat: WorkViewRules.Seat = { line = nil, lineAt = 0, deckLine = nil, deckLineAt = 0 }
-local function state(player: any, book: any, open: boolean, job: any, host: any, deck: any, locks: any?): any
+local seat: WorkViewRules.Seat = { line = nil, lineAt = 0 }
+local function state(player: any, book: any, open: boolean, job: any, host: any, locks: any?): any
 	local held = locks or { locked = {}, rows = {}, rank = nil }
 	return R.state(WorkViewRules.build({
 		panel = WorkRules.view(book, chips, player, open),
@@ -76,7 +73,6 @@ local function state(player: any, book: any, open: boolean, job: any, host: any,
 		rank = held.rank,
 		job = job,
 		host = host,
-		deck = deck,
 	}))
 end
 local function onShift(chipId: string): (any, any)
@@ -94,7 +90,7 @@ end
 
 test("the WORK panel: every OPEN chip's tap sends a ClockIn the server accepts", function()
 	local book, player = WorkRules.new(), {}
-	local view = state(player, book, true, nil, nil, nil)
+	local view = state(player, book, true, nil, nil)
 	assert(view ~= nil and view.open, "the State reads as open")
 	eq(#view.chips, #chips, "every chip arrives")
 	local taps = 0
@@ -116,7 +112,7 @@ end)
 
 test("on shift the State names the chip and a switch sends ClockOut then ClockIn", function()
 	local book, player = onShift(chips[1].id)
-	local view = state(player, book, false, nil, nil, nil)
+	local view = state(player, book, false, nil, nil)
 	assert(view ~= nil and view.shift ~= nil)
 	eq(view.shift.chip, chips[1].id)
 	eq(view.shift.since, now)
@@ -146,7 +142,7 @@ test("role locks: a locked chip reads LOCKED with no tap, its row reads whole, a
 		{ "Bartender" }
 	)
 	local book, player = WorkRules.new(), {}
-	local view = state(player, book, true, nil, nil, nil, { locked = locked, rows = rows, rank = nil })
+	local view = state(player, book, true, nil, nil, { locked = locked, rows = rows, rank = nil })
 	assert(view ~= nil)
 	eq(#view.locks, 1, "one row")
 	eq(view.locks[1].key, "Bartender", "its key")
@@ -165,10 +161,10 @@ test("role locks: a locked chip reads LOCKED with no tap, its row reads whole, a
 	end
 	eq(lockedChips, expected, "every locked chip is in a group")
 	local on, p2 = onShift(chips[1].id)
-	local ranked = state(p2, on, false, nil, nil, nil, { locked = {}, rows = {}, rank = "SENIOR" })
+	local ranked = state(p2, on, false, nil, nil, { locked = {}, rows = {}, rank = "SENIOR" })
 	eq(R.shiftWord(ranked), string.format(T.RankFormat, "SENIOR", chips[1].word), "the pill's role word carries the rank")
-	eq(R.shiftWord(state(p2, on, false, nil, nil, nil)), chips[1].word, "NEW shows the role word alone")
-	eq(R.shiftWord(state(player, book, false, nil, nil, nil)), nil, "no shift, no word")
+	eq(R.shiftWord(state(p2, on, false, nil, nil)), chips[1].word, "NEW shows the role word alone")
+	eq(R.shiftWord(state(player, book, false, nil, nil)), nil, "no shift, no word")
 end)
 
 local places = { rail = { 1, 2, 3 }, lift = { 4, 5, 6 }, pickup = { 7, 8, 9 }, bar = { 1, 1, 1 }, desk = { 2, 2, 2 } }
@@ -178,7 +174,7 @@ end
 local function offersFor(s: any): any
 	local all = JobRules.offers(s, W)
 	local view = { offers = all }
-	local read = state({}, WorkRules.new(), false, view, nil, nil)
+	local read = state({}, WorkRules.new(), false, view, nil)
 	assert(read ~= nil and read.job ~= nil)
 	eq(#read.job.offers, #all, "every offer is read")
 	return read.job.offers
@@ -220,7 +216,7 @@ test("the job card and the PASS card are read; MATCH and CALL are accepted", fun
 		return 3
 	end, nil, { 9 })
 	local book, player = onShift("Pass")
-	local view = state(player, book, false, { offers = {}, card = card, pass = pass, mix = {}, line = "x" }, nil, nil)
+	local view = state(player, book, false, { offers = {}, card = card, pass = pass, mix = {}, line = "x" }, nil)
 	assert(view ~= nil and view.job ~= nil and view.job.card ~= nil, "the card is read")
 	local shown = R.card(view.job.card, {})
 	assert(shown ~= nil and #shown.steps > 0 and shown.dish ~= nil and shown.table ~= nil, "the card has its parts")
@@ -244,7 +240,7 @@ end)
 test("the mixer: a free mix and a drink's mix read, and the taps and a method are accepted", function()
 	local book, player = onShift("GlassBar")
 	for _, mix in { {}, { drink = next(W.Bar.Recipes) } } do
-		local view = state(player, book, false, { offers = {}, mix = mix }, nil, nil)
+		local view = state(player, book, false, { offers = {}, mix = mix }, nil)
 		assert(view ~= nil and view.job ~= nil and view.job.mix ~= nil, "the mixer opens")
 		local taps = {}
 		for _, key in R.list(T.BackBar) do
@@ -259,7 +255,7 @@ end)
 test("the HOST panel reads the pending parties and an ASSIGN is accepted", function()
 	local host =
 		{ open = true, pending = { { id = 3, party = "Ann", size = 2, tables = { { key = "grill_1", number = 4 } } } } }
-	local view = state({}, WorkRules.new(), false, nil, host, nil)
+	local view = state({}, WorkRules.new(), false, nil, host)
 	local read = R.host(view ~= nil and view.host or nil)
 	assert(read ~= nil and read.open and #read.parties == 1)
 	for _, p in read.parties do
@@ -270,58 +266,6 @@ test("the HOST panel reads the pending parties and an ASSIGN is accepted", funct
 	end
 end)
 
-local function deckState(line: string?, saidAt: number): any
-	local deck = DeckRules.new()
-	deck.next = "trackB"
-	deck.padAt.Filter = now - 1
-	deck.hypeAt = now - 1
-	local music = { track = "trackA", title = "A", start = now - 30, length = 180, paused = nil }
-	local view = DeckRules.view(
-		deck,
-		"Hall",
-		music,
-		{ "trackA", "trackB" },
-		{ trackA = "A", trackB = "B" },
-		now,
-		W.Decks,
-		nil
-	)
-	local book, player = onShift("HallDj")
-	seat.deckLine, seat.deckLineAt = line, saidAt
-	local read = state(player, book, false, nil, nil, view)
-	assert(read ~= nil)
-	return R.deck(read.deck)
-end
-
-test("the DECKS panel reads the deck and every press is accepted", function()
-	local deck = deckState(nil, now)
-	assert(deck ~= nil, "the deck is read")
-	eq(deck.zone, "Hall")
-	eq(deck.track, "trackA")
-	eq(deck.next, "trackB")
-	eq(#deck.list, 2)
-	assert(deck.pads.Filter ~= nil and deck.hypeAt ~= nil, "pads and HYPE read")
-	for _, key in deck.list do
-		sends(Request.Deck, WorkNames.DeckVerb.Next, key)
-	end
-	sends(Request.Deck, WorkNames.DeckVerb.Skip, nil)
-	sends(Request.Deck, WorkNames.DeckVerb.Hype, nil)
-	for _, pad in R.list(T.Pads) do
-		sends(Request.Deck, WorkNames.DeckVerb.Pad, pad)
-	end
-end)
-
-test("a refused DECKS press has a word, which the panel reads while it is fresh and not after", function()
-	for _, reason in WorkNames.DeckRefusal do
-		assert(type(W.Decks.RefusalWords[reason]) == "string", "no word for " .. reason)
-	end
-	local word = W.Decks.RefusalWords[WorkNames.DeckRefusal.Busy]
-	eq(deckState(word, now).line, word)
-	now += T.LineSeconds + 1
-	eq(deckState(word, now - T.LineSeconds - 1).line, nil, "the line has expired")
-	now = 1000
-end)
-
 test("the server's gap is under the client's send gap, so queued requests are not dropped", function()
 	assert(T.ServerGap < T.RequestGap, "ServerGap must be under RequestGap")
 	assert(T.ServerGap > 0)
@@ -329,7 +273,6 @@ end)
 
 test("a malformed request is still refused", function()
 	eq(args.check(Request.Do, "Nope", "x"), nil)
-	eq(args.check(Request.Deck, WorkNames.DeckVerb.Pad, "Nope"), nil)
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

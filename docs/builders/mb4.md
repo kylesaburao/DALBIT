@@ -23,10 +23,10 @@ director.
 Show/* among them), Kit edits (new values live in DalbitMix's own config), SeoulShowPlan or numerics inputs without the
 director.
 
-**Worktrees** (session scratchpad `g4/`): `docs` (g4-docs4, docs-only landings).
+**Worktrees** (session scratchpad `g4/`): `docs` (g4-stale, in land.sh's queue), `docs6` (g4-docs6, this file).
 No g4 branch is on origin. Safe to remove (landed or folded): g4-docs, -docs2, -fix, -land, -loud, -venue, -wire, -e1, -e2,
--hold, -onair, -showdeck, -venuevote, -e1eclipse, -e2line, -e2feed, -e3club, -e4rig, -docs3, -guestset, and their worktrees vote, e1, e2,
-e2feed, e3, e4, guest.
+-hold, -onair, -showdeck, -venuevote, -e1eclipse, -e2line, -e2feed, -e3club, -e4rig, -docs3, -docs4, -guestset, -e5enable, and their worktrees vote,
+e1, e2, e2feed, e3, e4, guest, e5.
 
 **Decisions in force** (brief 61 items 146 to 148, 181, and the director): lights follow the deck carrying the bassline,
 switching on the incoming deck's next bar (MixShowDeck); HANMADANG first; at HANMADANG the NPC DJs stay on Set01 and only
@@ -48,7 +48,8 @@ deck's speed; dancers keep time with the deck's tempo. The club edits are listed
   MixShowStands, the stadium hold and club seams; landed at 6248c01d4 (65 suites, gate ALL PASS).
 - 849dab3ce the Play fixes (the hold's step back lands; the DJ front lights keep the stage's parts with no head state).
 - 6ca72ebfa item 148.4's per-venue skip-vote tests (mix_venue_presence: two venue lines fed as Mix.server does).
-- ECLIPSE, dormant until enabled (MixVenues' eclipse entry is `enabled = false`): 0508e887c E1 (the entry, its
+- ECLIPSE, live since 19a9cb47c (E5 + enable: the EclipseDj chip, DeckClub, ClubDeck and ClubDeckNames retired, the
+  hold Handed only through ClubLifeAside.hold, MixVenues' eclipse entry enabled; proofs SAME): 0508e887c E1 (the entry, its
   MixVenueNames group, MixVenues.clubBooth); db7c1233a E2 (the paused line: MixLineRules.setClosed, a closed spent turn
   ends Completed, MixHallRelease treats closed as empty, LINE PAUSED in the panel Tag, the disc ring stops on a withdrawn
   call); 1923a7394 E2b (Mix.server's server-only closedFeeds, ECLIPSE's from the event flag; the Crowd bus fired per venue
@@ -82,13 +83,16 @@ ended 135 s after LEAVE.
   DJ swap (DjSwaps) fires on the release's track change and its clock was frozen in the hold, so stand 2's DJ walks down
   at once and the incoming one sets off only then, leaving the stand empty for the walk.
 - The skip vote by stadium players only: not runnable live (one Play client); verified offline (6ca72ebfa).
-- ECLIPSE next: E5 + enable
-  in one change (g2's condition): retire the EclipseDj chip (deletes DalbitWork/DeckClub, club ClubDeck, client
-  ClubDeckNames, tests/clubdeck; no folder empties; edits in WorkConfig, WorkRules, WorkShifts, Decks, Work.server,
-  WorkView, ClubLifeDeck held = Handed only, ClubLifeState, ClubLifeNames, ClubShake's HypeAt), `enabled = true`; g2
-  agreed the contract, reviews the diff and removes the then-unreachable DECKS panel paths after (each marked "unreachable
-  after E5; g2 removes"); club deletes through the director. Then E6: one two-client MOONLIGHT Play (the user's second
-  client; prep section 7 slice 4's list), the last step.
+- ECLIPSE next: E6, one Play in TestPlace3 (checkout cdfaaee59, club built; Source-size check clean, 4 unmapped leftover
+  modules left in place by the director: DalbitClub.RaveRigLasers, StadiumBaseLasers, TowerShapes, DalbitSky.PanelWidth;
+  checklist scratchpad g4/e6-checklist.md). Not run (2026-11-12, a Sonnet playtest stopped before Play): the scripted
+  participant B (a mock Player table) can't reach the line, because MixVenue's playerOf is Players:GetPlayerByUserId and
+  hooks.may refuses a nil player (MixVenue.luau about 102-103 and 148-152, MixLine join about 257). Decision for the
+  director: (a) a Studio-only test change to playerOf and may in TestPlace3's MixVenue source, or (b) items 0 to 4, 7
+  and 8 as an A-only Play and items 5 and 6 (vote by presence, event night with B) another way. Paused by the usage cut
+  (the user: critical path only until the 11pm reset). g2 has removed the paths unreachable since E5 (g2-deadpaths).
+  g4-stale (two header lines after g2's removal) is queued in land.sh. ClubFront.beatOf (orphaned by g2's removal) goes
+  with g4's next club change.
 - The user's ECLIPSE answers (brief 61 items 190, 192.2): Hina steps aside to her spot beside the booth and animates only;
   the hand-over at once; event nights and guest sets pause the line (joinable), the player finishes the turn, the guest
   DJs wait at the booth's two waiting spots while Hina is at hers; moved onto the booth from a JOIN point and back; the

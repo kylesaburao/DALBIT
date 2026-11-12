@@ -23,7 +23,8 @@ Who reads it:
 - which_suites (tools/rs/whichsuites, its `hold` module reading this file as read_hold does) leaves the held and
   reaching suites out of its run line, one line each, and prints the hold's line and the landing verdict: a branch
   touching a Kit file, Plan.luau, studio/context/ or studio/build/, show data or a numerics input lands after the clear,
-  as does one that needs the full suite while suites are held.
+  as does one that changes a crate a held suite builds (its script's `CRATE=` line and that crate's path dependencies)
+  and one that needs the full suite while suites are held.
 - tools/land.sh prints the hold (this script, run as below) before step 3 and stops there when which_suites' verdict is
   that the branch lands after the clear.
 - seoul_plan.py refuses its full run unless it carries the hold's tag (regen_refusal).

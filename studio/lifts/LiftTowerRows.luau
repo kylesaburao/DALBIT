@@ -16,12 +16,16 @@
 -- LiftLobby model's dotted path, with or without its leading Workspace segment; a Tower's lobby is the path under
 -- Workspace. The shaft's sizes are the house's (Plan's LIFT_SIZE, LIFT_DOOR, LIFT_DOOR_H, LIFT_PITCH, LOBBY_WALL and
 -- the shaft depth from LOBBY and CORE), which the landing is built from.
+-- A row's plan numbers other than z (faceX, inward, door1Y, pitch, doors, callPanel, directory, teleport, depth, panelD
+-- and bayWidth) are in its bank's frame's local plan coordinates (LiftFrame): the unturned layout, across local plan x,
+-- which the bank's turn and pivot turn into the world (the built point is pivot + rotate(turn)(local - pivot)); a row
+-- with neither field is unturned, its local coordinates the plan's.
 -- A row carries, each required (a missing one or a wrong type refuses its bank):
 --   z: number                 its finished floor's level above the street
 --   path: string              its LiftLobby model's dotted path
---   faceX: number             the lift wall's hall face, plan x (the wall stands across plan x)
---   inward: number            +1 or -1 along plan x, into the hall
---   door1Y: number            the first door's middle along the wall, plan y; pitch (Plan's LIFT_PITCH) to the next
+--   faceX: number             the lift wall's hall face, local x (the wall stands across local plan x)
+--   inward: number            +1 or -1 along local x, into the hall
+--   door1Y: number            the first door's middle along the wall, local y; pitch (Plan's LIFT_PITCH) to the next
 --   pitch: number, doors: number   the doors' pitch and count (the bank's cars)
 --   callPanel, directory, teleport: { x, y, z }   the call panel's place (on the wall: x is faceX), the directory
 --                             plate's (its y the plate's centre, its x the cladding's face) and the staff teleport's
@@ -41,9 +45,11 @@
 --                    cladding's face, which places that face for panelD's clearance; absent, the return wall stands
 --                    as far past the directory point as the last door's opening is before it, and the cladding's face
 --                    panelD in from it
+--   turn: number     the bank's frame's turn, degrees counter-clockwise seen from above (plan x toward plan y)
+--   pivot: { x, y }  the plan point the frame turns about; turn and pivot come together (one alone refuses the bank)
 -- A bank is its rows, lowest first: two or more, all on one lift wall. Rows of one bank that differ in it (faceX,
--- inward, door1Y, pitch, doors, the call panel's and directory's y, and an optional field given by two rows with two
--- values) refuse the bank; so does one stop alone, or a row that cannot be read. It reads depth, panelD and bayWidth
+-- inward, door1Y, pitch, doors, the call panel's and directory's y, turn and pivot (given by all its rows alike or by
+-- none), and an optional field given by two rows with two values) refuse the bank; so does one stop alone, or a row that cannot be read. It reads depth, panelD and bayWidth
 -- from the first of its rows that gives each, its door geometry from its lowest row, and its home is its lowest stop;
 -- its cars are <bank><Kit.Lifts.CarName><i>. Pure Luau: no Roblox API, the plan passed in, so the offline tests drive
 -- it (studio/lifts/tests/liftfields.luau and towerbanks.luau). It builds new tables and never changes the plan's.
@@ -53,8 +59,8 @@
 --       Kit.Detail.LIFT_FRAME_W
 --   LiftTowerRows.towers(plan, cfg) -> ({ Tower }, { string })   every tower's banks, the towers in the names' order
 --       (the rest by key), a tower's banks by their lowest stop, and a problem line for each tower left out (no
---       SkyFloor or Lobby row), each bank left out (a row it cannot read or with no role, a wall not across plan x or
---       not the house's shaft, two rows' walls apart, one stop alone), each tower built without its directory (no
+--       SkyFloor or Lobby row), each bank left out (a row it cannot read or with no role, a wall not across local plan
+--       x or not the house's shaft, a turn without a pivot or a pivot without a turn, two rows' walls apart, one stop alone), each tower built without its directory (no
 --       names), and each bank built with a depth apart from the house's or with its plate placed as without panelD (it
 --       cannot clear the panel), and each tower whose plates list their own stops (a wall with no names); none at all
 --       when plan has no Towers.Lifts
@@ -66,6 +72,7 @@
 -- ModuleScript at ServerScriptService.DalbitLifts.LiftTowerRows. Mirror of studio/lifts/LiftTowerRows.luau in the
 -- project folder.
 local LiftFields = require("./LiftFields")
+local LiftFrame = require("./LiftFrame")
 local LiftGeometry = require("./LiftGeometry")
 local LiftTowers = require("./LiftTowers")
 
@@ -114,7 +121,7 @@ export type Cfg = {
 	margin: number,
 }
 
--- a point of a row: plan x, y and z above the street
+-- a point of a row: local plan x and y, and z above the street
 type Point = { x: number, y: number, z: number }
 -- a landing's row (lifts_row), once checked
 type Row = {
@@ -134,6 +141,8 @@ type Row = {
 	framed: boolean?,
 	panelD: number?,
 	bayWidth: number?,
+	turn: number?,
+	pivot: LiftFrame.Pivot?,
 }
 -- a bank's stop: key (its row's floor key), role (its names, Kit's) and its checked row
 type Landing = { key: string, role: Role, row: Row }
@@ -178,6 +187,8 @@ local OPTIONAL_FIELDS: { [string]: string } = table.freeze({
 	framed = BOOLEAN,
 	panelD = NUMBER,
 	bayWidth = NUMBER,
+	turn = NUMBER,
+	pivot = TABLE,
 })
 local POINTS: { string } = table.freeze({ "callPanel", "directory", "teleport" })
 local POINT_FIELDS: { string } = table.freeze({ "x", "y", "z" })
@@ -266,10 +277,16 @@ local function rowRefusal(row: unknown, storey: boolean, cfg: Cfg): string?
 	if storey and (type(figure) ~= NUMBER or figure ~= math.floor(figure :: number)) then
 		return "storey (the floor's figure) is not a whole number"
 	end
+	if r.turn ~= nil or r.pivot ~= nil then
+		local why = LiftFrame.problem(r.turn, r.pivot)
+		if why ~= nil then
+			return why .. ": turn and pivot come together, the bank's frame"
+		end
+	end
 	local ok = row :: Row
 	local rules: { { boolean | string } } = {
 		{ ok.inward == 1 or ok.inward == -1, "inward is not +1 or -1" },
-		{ ok.callPanel.x == ok.faceX, "its call panel is off its wall: only a wall across plan x is built" },
+		{ ok.callPanel.x == ok.faceX, "its call panel is off its wall: only a wall across local plan x is built" },
 		{ ok.inward * (ok.directory.x - ok.faceX) >= 0, "its directory plate stands behind its wall" },
 		{ ok.pitch == cfg.pitch, "its pitch is not the house's shafts' (Plan LIFT_PITCH)" },
 		{ ok.doors >= 1 and ok.doors == math.floor(ok.doors), "doors is not a count of cars" },
@@ -292,10 +309,20 @@ local function agree(a: number?, b: number?): boolean
 	return a == nil or b == nil or a == b
 end
 
--- whether the two rows' walls are one: a bank's landings stack, so it has one wall (an optional value given by one row
--- only is the bank's)
+-- whether two rows' frames are one: both unturned, or the same turn about the same pivot
+local function sameFrame(a: Row, b: Row): boolean
+	local pa, pb = a.pivot, b.pivot
+	if pa == nil or pb == nil then
+		return pa == pb and a.turn == b.turn
+	end
+	return a.turn == b.turn and pa.x == pb.x and pa.y == pb.y
+end
+
+-- whether the two rows' walls are one: a bank's landings stack, so it has one wall in one frame (an optional value
+-- given by one row only is the bank's; the frame is all its rows' or none's)
 local function sameWall(a: Row, b: Row): boolean
 	return a.faceX == b.faceX
+		and sameFrame(a, b)
 		and agree(a.depth, b.depth)
 		and agree(a.panelD, b.panelD)
 		and agree(a.bayWidth, b.bayWidth)
@@ -467,6 +494,7 @@ local function towerOf(
 			}
 			else nil,
 		tickets = false,
+		frame = if lowest.turn ~= nil and lowest.pivot ~= nil then LiftFrame.new(lowest.turn, lowest.pivot) else nil,
 	}
 	return tower
 end

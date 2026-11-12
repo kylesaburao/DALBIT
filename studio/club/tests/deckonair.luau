@@ -1,6 +1,6 @@
 --!strict
 -- Offline tests of a venue's player DJ deck on air (the pure module studio/club/DeckOnAir.luau): which DalbitMix venue entry a
--- venue's hold follows (by its show, or by its zone for ECLIPSE, whose entry has no show and is built disabled), and the deck
+-- venue's hold follows (by its show, or by its zone for ECLIPSE, whose entry has no show and is enabled), and the deck
 -- read off the decks' state with its speed, each reason warned. The entries are DalbitMix's MixVenues.build over the real Kit;
 -- the decks' state functions are fakes. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/deckonair.luau kit studio/npc/tests/kit.luau
@@ -46,11 +46,13 @@ test("HANMADANG's entry by its show, and by its zone", function()
 	eq(byZone ~= nil and ENABLED[byZone].id, Id.Hanmadang, "by zone")
 end)
 
-test("ECLIPSE's entry by its zone (it has no show), and none while it is built disabled", function()
+test("ECLIPSE's entry by its zone (it has no show), among the enabled entries", function()
+	-- catches ECLIPSE's hold finding no entry, so the club never steps Hina aside for the line's player
 	local club = Kit.ClubLife.SoundZone
 	local at = DeckOnAir.indexOf(ALL, view, Kit.ShowVenues[VenueNames.Default].Id, club)
 	eq(at ~= nil and ALL[at].id, Id.Eclipse, "built directly, by zone")
-	eq(DeckOnAir.indexOf(ENABLED, view, nil, club), nil, "not among the enabled entries")
+	local on = DeckOnAir.indexOf(ENABLED, view, nil, club)
+	eq(on ~= nil and ENABLED[on].id, Id.Eclipse, "among the enabled entries, by zone")
 end)
 
 test("no entry for a zone and show no venue has", function()
@@ -95,8 +97,7 @@ local function warns(): (DeckOnAir.Warn, { string })
 	local said: { string } = {}
 	return function(reason: string, detail: string?)
 		table.insert(said, reason .. "|" .. tostring(detail))
-	end,
-		said
+	end, said
 end
 
 test("the lit deck's playing, its speed with it, read at now over the names given", function()

@@ -2,10 +2,10 @@
 -- MixDecksTypes: the types the hall mixer's authoritative server shares across its modules (MixDecks, MixDecksCore,
 -- MixDecksRequests, MixDecksWatch, MixDecksFade). Types only, no values; requires the pure DalbitMix modules for their types.
 --   Env<P>      what the server needs from outside, injected so offline tests drive it: the clock, the ticker, the state's
---               publish, the request remote, the rating event, the hall tracks, the playlists seam, the hall claim and
+--               publish and unpublish, the request remote, the rating event, the hall tracks, the playlists seam, the hall claim and
 --               HYPE. P is the player type (a Roblox Player at runtime); idOf turns one into its UserId.
 --   Deps<P>     Env plus MixLine's callbacks: onRated, onLouder, onFilled, onRequest, an optional judge step (tests) and an optional
---               sampled (the mix each tick until a release: MixVenue's show deck feed).
+--               sampled (the mix each tick until a release and after each accepted request: MixVenue's show deck feed).
 --   Core<P>     the mutable state one MixDecks owns, passed to its helper modules.
 --   Decks<P>    the public API MixLine calls.
 --   Hold<P>     who owns each deck and how the players of an outgoing turn are locked (MixLineRules.decksOf, in players), which
@@ -34,6 +34,7 @@ export type Env<P> = {
 	idOf: (player: P) -> number,
 	every: (seconds: number, fn: () -> ()) -> () -> (), -- the ticker; returns its stop
 	publish: (changed: { [string]: MixState.AttrValue }) -> (), -- sets these attributes on the published state
+	unpublish: (keys: { string }) -> (), -- removes these attributes from the published state
 	connect: (handler: (player: P, raw: unknown) -> ()) -> () -> (), -- the request remote's server event; returns its disconnect
 	tell: (player: P, deck: MixNames.DeckId, rating: MixNames.RatingName) -> (), -- the rating word, to a DJ's client
 	track: (key: string) -> TrackInfo?, -- a hall track's analysis, nil for a key that is not one
@@ -51,11 +52,13 @@ export type Deps<P> = {
 	onFilled: (deck: MixNames.DeckId) -> (),
 	onRequest: (player: P) -> (),
 	step: ((judge: MixJudge.Judge, sample: MixJudge.Sample) -> MixJudge.Event?)?, -- defaults to MixJudge.step
-	-- each tick until a release, after the judge: the mix as the server holds it and the tick's server time
+	-- each tick until a release, after the judge, and after each accepted request while the players hold the hall: the mix as
+	-- the server holds it and the server time
 	sampled: ((mix: MixState.MixState, now: number) -> ())?,
 }
 export type Arm = { track: string, expires: number } -- a LOAD onto an audible deck waiting for its second press
-export type Pending<P> = { player: P, request: MixState.Request } -- a refused continuous value, applied on the next tick
+-- a refused continuous value, applied on the next tick; seq is its press sequence number (MixNames.Field.Seq), nil with none
+export type Pending<P> = { player: P, userId: number, request: MixState.Request, seq: number? }
 -- One value moving over time when the decks are handed back: a channel knob or fader of a deck, or the crossfader.
 export type Ramp = {
 	deck: MixNames.DeckId,
@@ -79,7 +82,8 @@ export type Core<P> = {
 	blendedLoad: { [string]: number }, -- per deck: the load serial a rated blend last went into or out of (nil: none yet)
 	people: { [number]: P },
 	locked: { [number]: boolean }, -- players locked ReadOnly (MixNames.Lock): every request refused
-	pending: { [string]: Pending<P> },
+	pending: { [string]: Pending<P> }, -- by MixNames.controlKey
+	acks: { [number]: number }, -- per player: the Seq of the latest request handled (published as MixNames.Attr.ack)
 	judge: MixJudge.Judge,
 	louderNext: MixNames.DeckId?, -- the louder deck the levels read now, while it differs from state.louder (nil: none audible)
 	louderSince: number?, -- since when the levels have read louderNext; nil while they read state.louder

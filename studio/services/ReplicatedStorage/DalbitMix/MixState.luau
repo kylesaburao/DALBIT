@@ -14,7 +14,17 @@
 --   MixState.Shape[verb]           -- the Request fields a verb carries (MixNames.Field names), in the order parseRequest reads them
 --   MixState.parseRequest(raw)     -- the server's check of an untrusted remote argument: (Request, nil), or (nil, MixNames.Reject
 --                                     reason). Wrong types, NaN and infinity are refused; a knob value is clamped to 0..1 and a
---                                     tempo to MixConfig.Tempo.Range. Whether the sender may do it is the server's, not here.
+--                                     tempo to MixConfig.Tempo.Range. Whether the sender may do it is the server's, not here. A verb in
+--                                     MixState.Sequenced keeps its MixNames.Field.Seq as `seq` when it is a whole number from 1, has
+--                                     none when it is absent (a client that numbers nothing), and is refused (Reject.Seq) otherwise
+--   MixState.Sequenced[verb]       -- true for the verbs that carry a Seq: every MixDecks verb, none of the line's
+--   MixState.seqOf(raw)            -- the Seq an untrusted remote argument carries, read before any other check (so the server can
+--                                     echo a request parseRequest refuses), or nil when it has none that reads
+--   MixState.Act                   -- the rate classes of the MixDecks verbs: Transport (a press, Rate.TransportPerSecond in any
+--                                     Rate.TransportWindowSeconds; Hype among them), Release (CueRelease, NudgeRelease: free when
+--                                     they let go of something held, else a press) and Continuous (Tempo, Channel, Crossfader:
+--                                     absolute values, at Rate.ControlPerSecond per control)
+--   MixState.actOf(verb)           -- the verb's MixState.Act, nil for the line's verbs
 -- Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_state.luau.
 local MixConfig = require("./MixConfig")
 local MixNames = require("./MixNames")
@@ -54,14 +64,15 @@ export type MixState = {
 export type AttrValue = string | number | boolean
 export type PressVerb = string -- the verbs MixState.Shape gives deck and at
 export type PlainVerb = string -- the verbs that carry nothing
-export type PressRequest = { verb: PressVerb, deck: DeckId, at: number }
-export type LoadRequest = { verb: "Load", deck: DeckId, track: string, at: number }
-export type TempoRequest = { verb: "Tempo", deck: DeckId, value: number, at: number }
-export type ChannelRequest = { verb: "Channel", deck: DeckId, control: ControlName, value: number }
-export type CrossfaderRequest = { verb: "Crossfader", value: number }
-export type HotCueRequest = { verb: PressVerb, deck: DeckId, pad: number, at: number }
+-- seq: the press sequence number (MixNames.Field.Seq) of a Sequenced verb, nil when the client numbers nothing
+export type PressRequest = { verb: PressVerb, deck: DeckId, at: number, seq: number? }
+export type LoadRequest = { verb: "Load", deck: DeckId, track: string, at: number, seq: number? }
+export type TempoRequest = { verb: "Tempo", deck: DeckId, value: number, at: number, seq: number? }
+export type ChannelRequest = { verb: "Channel", deck: DeckId, control: ControlName, value: number, seq: number? }
+export type CrossfaderRequest = { verb: "Crossfader", value: number, seq: number? }
+export type HotCueRequest = { verb: PressVerb, deck: DeckId, pad: number, at: number, seq: number? }
 export type InviteRequest = { verb: "Invite", guest: number }
-export type PlainRequest = { verb: PlainVerb }
+export type PlainRequest = { verb: PlainVerb, seq: number? } -- seq: Hype's; the line's plain verbs carry none
 export type Request =
 	PressRequest
 	| LoadRequest
@@ -127,6 +138,64 @@ for _, fields in Shape do
 	end
 end
 MixState.Shape = table.freeze(Shape)
+
+-- the line's verbs (MixLineArgs): the only ones without a Seq
+local LINE_VERBS: { string } = {
+	Verb.Leave,
+	Verb.Invite,
+	Verb.Accept,
+	Verb.Decline,
+	Verb.JoinLine,
+	Verb.LeaveLine,
+	Verb.TakeDecks,
+	Verb.VoteStart,
+	Verb.VoteYes,
+	Verb.VoteNo,
+}
+local Sequenced: { [string]: boolean } = {}
+for verb in Shape do
+	if table.find(LINE_VERBS, verb) == nil then
+		Sequenced[verb] = true
+	end
+end
+MixState.Sequenced = table.freeze(Sequenced)
+
+local Act = table.freeze({ Transport = "transport", Release = "release", Continuous = "continuous" })
+MixState.Act = Act
+local ACT_OF: { [string]: string } = {}
+local TRANSPORT_VERBS: { string } = {
+	Verb.Load,
+	Verb.Play,
+	Verb.Pause,
+	Verb.Cue,
+	Verb.CueHold,
+	Verb.Sync,
+	Verb.NudgeDown,
+	Verb.NudgeUp,
+	Verb.Loop4,
+	Verb.Loop8,
+	Verb.LoopExit,
+	Verb.HotCueSet,
+	Verb.HotCueJump,
+	Verb.HotCueClear,
+	Verb.Hype,
+}
+local RELEASE_VERBS: { string } = { Verb.CueRelease, Verb.NudgeRelease }
+local CONTINUOUS_VERBS: { string } = { Verb.Tempo, Verb.Channel, Verb.Crossfader }
+for _, verb in TRANSPORT_VERBS do
+	ACT_OF[verb] = Act.Transport
+end
+for _, verb in RELEASE_VERBS do
+	ACT_OF[verb] = Act.Release
+end
+for _, verb in CONTINUOUS_VERBS do
+	ACT_OF[verb] = Act.Continuous
+end
+table.freeze(ACT_OF)
+
+function MixState.actOf(verb: string): string?
+	return ACT_OF[verb]
+end
 
 local function emptyDeck(): DeckState
 	return {
@@ -357,29 +426,45 @@ local function readField(raw: { [string]: unknown }, name: string): (unknown, Re
 	return n, nil
 end
 
--- The checked fields as the Request of `verb`, or nil when a field the shape needs is not there.
-local function buildRequest(verb: string, v: { [string]: unknown }): Request?
+-- a Seq as the remote sent it: a whole number from 1, or nil
+local function readSeq(v: unknown): number?
+	local n = finite(v)
+	if n ~= nil and n >= 1 and n == math.floor(n) then
+		return n
+	end
+	return nil
+end
+
+function MixState.seqOf(raw: unknown): number?
+	if type(raw) ~= "table" then
+		return nil
+	end
+	return readSeq((raw :: { [string]: unknown })[Field.Seq])
+end
+
+-- The checked fields as the Request of `verb` (with its checked seq), or nil when a field the shape needs is not there.
+local function buildRequest(verb: string, v: { [string]: unknown }, seq: number?): Request?
 	local deck, at, value, track, control, guest, pad =
 		v[Field.Deck], v[Field.At], v[Field.Value], v[Field.Track], v[Field.Control], v[Field.Guest], v[Field.Pad]
 	if verb == Verb.Load then
 		if type(deck) == "string" and type(track) == "string" and type(at) == "number" then
-			return { verb = Verb.Load, deck = deck, track = track, at = at }
+			return { verb = Verb.Load, deck = deck, track = track, at = at, seq = seq }
 		end
 	elseif verb == Verb.Tempo then
 		if type(deck) == "string" and type(value) == "number" and type(at) == "number" then
-			return { verb = Verb.Tempo, deck = deck, value = value, at = at }
+			return { verb = Verb.Tempo, deck = deck, value = value, at = at, seq = seq }
 		end
 	elseif verb == Verb.Channel then
 		if type(deck) == "string" and type(control) == "string" and type(value) == "number" then
-			return { verb = Verb.Channel, deck = deck, control = control, value = value }
+			return { verb = Verb.Channel, deck = deck, control = control, value = value, seq = seq }
 		end
 	elseif verb == Verb.Crossfader then
 		if type(value) == "number" then
-			return { verb = Verb.Crossfader, value = value }
+			return { verb = Verb.Crossfader, value = value, seq = seq }
 		end
 	elseif verb == Verb.HotCueSet or verb == Verb.HotCueJump or verb == Verb.HotCueClear then
 		if type(deck) == "string" and type(pad) == "number" and type(at) == "number" then
-			local cue: HotCueRequest = { verb = verb, deck = deck, pad = pad, at = at }
+			local cue: HotCueRequest = { verb = verb, deck = deck, pad = pad, at = at, seq = seq }
 			return cue
 		end
 	elseif verb == Verb.Invite then
@@ -388,10 +473,10 @@ local function buildRequest(verb: string, v: { [string]: unknown }): Request?
 		end
 	elseif MixState.Shape[verb] == PRESS_FIELDS then
 		if type(deck) == "string" and type(at) == "number" then
-			return { verb = verb, deck = deck, at = at }
+			return { verb = verb, deck = deck, at = at, seq = seq }
 		end
 	else
-		return { verb = verb }
+		return { verb = verb, seq = seq }
 	end
 	return nil
 end
@@ -420,7 +505,14 @@ function MixState.parseRequest(raw: unknown): (Request?, RejectReason?)
 		local floor = if verb == Verb.Tempo then -limit else 0
 		out[Field.Value] = math.clamp(value, floor, limit)
 	end
-	local request = buildRequest(verb :: string, out)
+	local seq: number? = nil
+	if MixState.Sequenced[verb :: string] == true and args[Field.Seq] ~= nil then
+		seq = readSeq(args[Field.Seq])
+		if seq == nil then
+			return nil, Reject.Seq
+		end
+	end
+	local request = buildRequest(verb :: string, out, seq)
 	if request == nil then
 		return nil, Reject.Shape
 	end

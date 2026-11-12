@@ -4,10 +4,10 @@
 //! - A `tree()` blob is a [`PlantKind::Tree`], a canopy blob an [`PlantKind::Umbrella`], each a plant of its own.
 //! - A park blob is the Sky Garden's plant of its material: `pine` a pine's needle pad, `maple` a maple's leaf clump,
 //!   `bamboo` a culm's crown, `azalea` an azalea, `rock` a rock. A park `green` blob is a green maple's clump or a green
-//!   azalea (the study's `m[5] ? 'maple' : 'green'` and `k % 3 === 0 ? 'azalea' : 'green'`, html lines 998 and 1005 at
-//!   eeda0bd9d): it takes the kind of the coloured blobs its drawing call also drew, found by its site, so no html line
+//!   azalea (the study's `m[5] ? 'maple' : 'green'` and `k % 3 === 0 ? 'azalea' : 'green'`, html lines 1228 and 1235 at
+//!   b6a96f5a4): it takes the kind of the coloured blobs its drawing call also drew, found by its site, so no html line
 //!   is named here.
-//! - A pine's pads and a maple's clumps hang on the study's trunk boxes (`trunk`, html lines 993 and 997): each goes to
+//! - A pine's pads and a maple's clumps hang on the study's trunk boxes (`trunk`, html lines 1223 and 1227): each goes to
 //!   the park trunk nearest its centre across the ground, and one trunk's pads (or clumps) are one plant. Bamboo
 //!   crowns, azaleas and rocks are a plant each (the culm under a crown is the study's own box, lowered by L1).
 
@@ -78,7 +78,7 @@ impl Mass {
     }
 }
 
-/// A park trunk as the study draws it: an upright box (`gbox`, html line 933).
+/// A park trunk as the study draws it: an upright box (`gbox`, html line 1163).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Trunk {
     /// Its axis across the ground: the study's x and z.
@@ -176,7 +176,9 @@ fn kind_of(mat: Mat, tag: &PieceTag, peers: &BTreeMap<u32, Vec<PlantKind>>) -> R
             },
             (None, _) => Err(unmapped("a park blob of no Sky Garden plant")),
         },
-        GameObject::Seal | GameObject::CoreShell | GameObject::PlinthBand => Err(unmapped("a blob no plant replaces")),
+        GameObject::Seal | GameObject::CoreShell | GameObject::PlinthBand | GameObject::DoorLeaves => {
+            Err(unmapped("a blob no plant replaces"))
+        }
     }
 }
 

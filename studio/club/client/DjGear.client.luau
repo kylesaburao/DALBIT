@@ -43,6 +43,11 @@
 -- tempo and cue map) on the current venue's, the rest on ReplicatedStorage.ClubLife, the same on every venue. The music
 -- player's attributes are SoundNames', the Emotes configuration's EmoteNames'. A venue other than ECLIPSE with no
 -- AudioPlayer streamed in warns once; its deck DJ idles.
+-- The music is the venue's song (Gear.song, VenueMusic.song's). While a player DJ holds the venue's music it is the deck
+-- on air: its key, its TimePosition (the shared beat's song seconds) and, in wall time at its PlaybackSpeed
+-- (DancePlay.onTempo), the tempo, seconds and downbeat the loops play and steer at; paused while it isn't playing. A deck
+-- has no TrackStart or NextStart, so the deck DJ shows no mix, build or drop then and idles (IdleRest), and the upcoming
+-- DJ's prep yields to no drop.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitClub.DjGear. Mirror of studio/club/client/DjGear.client.luau
 -- in the project folder.
 local Players = game:GetService("Players")
@@ -208,7 +213,9 @@ local function stop(model: Model)
 end
 
 -- the music's place: key, seconds into the track, its TrackStart and NextStart, whether paused, the tempo and the
--- first downbeat; beat, the track's shared beat (ClubBeat's Track) while ShowBeatDjs is on (its bpm the tempo then)
+-- first downbeat (the seconds, tempo and downbeat in wall time at the song's speed); beat, the track's shared beat
+-- (ClubBeat's Track) while ShowBeatDjs is on (its bpm the tempo then), and beats, the beats since its zero at the song's
+-- seconds (nil off the shared beat or with no seconds)
 type Music = {
 	key: string?,
 	seconds: number?,
@@ -219,6 +226,7 @@ type Music = {
 	downbeat: number,
 	cues: { ClubCues.Cue },
 	beat: ClubBeat.Track?,
+	beats: number?,
 }
 -- an attribute of the venue's Configuration: any, as a() is
 local function live(gear: DjGearVenue.Gear, name: string): any
@@ -251,7 +259,7 @@ local function beatOf(gear: DjGearVenue.Gear, key: string): ClubBeat.Track?
 end
 
 local function readMusic(gear: DjGearVenue.Gear): Music?
-	local audio = gear.music()
+	local audio, key, seconds, speed, paused = gear.song()
 	if audio == nil then
 		-- ECLIPSE's streams in with its Rig, and its DJs with it
 		if gear.id ~= VenueNames.Default then
@@ -259,7 +267,6 @@ local function readMusic(gear: DjGearVenue.Gear): Music?
 		end
 		return nil
 	end
-	local key, seconds = DanceTempo.track(audio)
 	if key == nil then
 		return nil
 	end
@@ -271,23 +278,24 @@ local function readMusic(gear: DjGearVenue.Gear): Music?
 	if beat ~= nil then
 		bpm = beat.bpm
 	end
+	local wallBpm, wallSeconds, downbeat = DancePlay.onTempo(
+		if type(bpm) == "number" and bpm > 0 then bpm else nil,
+		seconds,
+		if cues[1] ~= nil then cues[1].t else 0,
+		speed
+	)
 	return {
 		key = key,
-		seconds = seconds,
+		seconds = wallSeconds,
 		start = if type(start) == "number" then start else nil,
 		nextStart = if type(nextStart) == "number" then nextStart else nil,
-		paused = type(audio:GetAttribute(SoundNames.Attr.PausedAt)) == "number",
-		bpm = if type(bpm) == "number" and bpm > 0 then bpm else nil,
-		downbeat = if cues[1] ~= nil then cues[1].t else 0,
+		paused = paused,
+		bpm = wallBpm,
+		downbeat = if downbeat ~= nil then downbeat else 0,
 		cues = cues,
 		beat = beat,
+		beats = if beat ~= nil and seconds ~= nil then ClubBeat.beats(beat, seconds) else nil,
 	}
-end
-
--- the beats since the shared grid's zero at the music's seconds; nil off the shared beat or with no seconds
-local function beatsOf(m: Music): number?
-	local beat, seconds = m.beat, m.seconds
-	return if beat ~= nil and seconds ~= nil then ClubBeat.beats(beat, seconds) else nil
 end
 
 -- the venue the DJs are in now (set by the scan, which starts first; nil until its pieces are built), and whether its key
@@ -314,7 +322,7 @@ local function showLoop(model: Model, name: string, m: Music?, into: number)
 		track:Play(FADE, 1, DanceTempo.rate(name, bpm, hyped))
 		local at: number? = nil
 		if m ~= nil and m.beat ~= nil then
-			local beats = beatsOf(m)
+			local beats = m.beats
 			at = if beats ~= nil then DanceTempo.positionAt(name, bpm, beats, hyped) else nil
 		elseif m ~= nil and m.seconds ~= nil then
 			at = DanceTempo.position(name, bpm, m.seconds, m.downbeat, hyped)
@@ -585,7 +593,7 @@ local function lock(m: Music?)
 	end
 	nextLock = os.clock() + a(LIFE.LockTick)
 	local hyped = hypedNow(m.key)
-	local beats = beatsOf(m)
+	local beats = m.beats
 	for _, s in pairs(showing) do
 		local track = s.track
 		if s.loop and track ~= nil and s.name ~= nil and track.IsPlaying then

@@ -8,7 +8,7 @@ use seoul_facades::names::{Builder, Helper, Mat};
 use seoul_facades::study::{PieceTag, Tower};
 
 /// Two sites a builder might draw from.
-const SITES: [u32; 2] = [351, 360];
+const SITES: [u32; 2] = [379, 388];
 
 fn tags(t: &Tower) -> Vec<PieceTag> {
     let mut out: Vec<PieceTag> = t.pieces().map(|p| p.tag).collect();
