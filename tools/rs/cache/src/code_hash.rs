@@ -38,18 +38,20 @@ pub fn code_hash<P: AsRef<Path>>(dirs: &[P]) -> Result<Fingerprint, CacheError> 
 /// enters the hash; a missing file is an error.
 ///
 /// Every crate that keys its outputs on a code hash computes it in its `build.rs` (with `cache` under
-/// `[build-dependencies]`) with this, over its own `src` folder, those of the crates whose code shapes its outputs,
-/// and the workspace's `Cargo.lock` ([`CARGO_LOCK`], at [`WORKSPACE_LOCK`] from a member crate), so a dependency's
-/// version change is a miss too. It hands the hex to the crate and tells Cargo when to rerun:
+/// `[build-dependencies]`) with this, over [`crate::code_closure_of`]'s folders (its own `src` and those of every path
+/// dependency it builds on, read from the manifests) and the workspace's `Cargo.lock` ([`CARGO_LOCK`], at
+/// [`WORKSPACE_LOCK`] from a member crate), so a dependency's code or version change is a miss too. It hands the hex
+/// to the crate and tells Cargo when to rerun, the closure's manifests included, so a new path dependency joins it. It
+/// reads its folder when it runs ([`crate::MANIFEST_DIR_VAR`]), never through `env!`:
 ///
 /// ```no_run
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
-/// use std::path::Path;
-/// let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-/// let dirs = [manifest.join("src"), manifest.join("../cache/src")];
+/// use std::path::PathBuf;
+/// let manifest = PathBuf::from(std::env::var(cache::MANIFEST_DIR_VAR)?);
+/// let closure = cache::code_closure_of(&manifest)?;
 /// let lock = manifest.join(cache::WORKSPACE_LOCK);
-/// let hash = cache::code_hash_with_files(&dirs, &[(cache::CARGO_LOCK, &lock)])?;
-/// for path in dirs.iter().chain([&lock]) {
+/// let hash = cache::code_hash_with_files(&closure.dirs, &[(cache::CARGO_LOCK, &lock)])?;
+/// for path in closure.dirs.iter().chain(&closure.manifests).chain([&lock]) {
 ///     println!("cargo:rerun-if-changed={}", path.display());
 /// }
 /// println!("cargo:rustc-env=CODE_HASH={}", hash.to_hex());
@@ -58,8 +60,7 @@ pub fn code_hash<P: AsRef<Path>>(dirs: &[P]) -> Result<Fingerprint, CacheError> 
 /// ```
 ///
 /// The crate then reads `env!("CODE_HASH")` and parses it with [`crate::Fingerprint::from_hex`]. Cargo reruns the
-/// script when a `rerun-if-changed` file, or any file under such a folder, changes. The graph crate's own `build.rs`
-/// is a working example.
+/// script when a `rerun-if-changed` file, or any file under such a folder, changes.
 pub fn code_hash_with_files<P: AsRef<Path>, Q: AsRef<Path>>(
     dirs: &[P],
     files: &[(&str, Q)],

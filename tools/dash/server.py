@@ -13,12 +13,15 @@ MCHECK_ROOT, or --root) into one state (hub.py) and serves, on HOST only:
 It tails every journal every POLL_S, so a lost notify still shows within LIVE_TARGET_S, and, in a loop of its own,
 writes `<root>/status/snapshot.json` (journal.write_snapshot) every SNAPSHOT_S while a journal read is not in it, and on
 a stop.
-On start it restores the snapshot and reads only the journals' new bytes; a snapshot it can't use means a fold of every
-journal from byte 0, and the state's server.snapshot says which happened and why.
+It answers from its first request: the first scan runs in the background (it restores the snapshot and reads only the
+journals' new bytes, then starts the loops), and until every loop has made its first pass the state's server.scan is
+SCANNING; then server.scan goes and the state is the full one, each part pushed as it arrives. A snapshot it can't use
+means a fold of every journal from byte 0, and the state's server.snapshot says which happened and why. A stop before
+the journals are folded writes no snapshot, so the one on disk stays.
 
 It also runs `mcheck flush` (flush.py: --mcheck names the binary, --flush-delay-s shortens the window for a test) and
 reads the progress branch's files every speed.SPEED_S for the speed view (speed.py: --progress names the worktree).
-The reconciler (watch.py) runs every watch.RECONCILE_S: --lock-path names the machine-lock pool and --places-cmd the
+The reconciler (watch.py) runs every watch.RECONCILE_S and its top cpu pass every watch.TOP_S: --lock-path names the machine-lock pool and --places-cmd the
 places command, so a test touches neither real one.
 
 --port 0 takes a free port. Once serving it prints LISTENING with the port, so a test can read it.
@@ -62,6 +65,9 @@ PAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
 LISTENING = "listening {host}:{port}"
 SNAPSHOT_LOADED = "loaded"
 SNAPSHOT_REFOLDED = "refolded: {why}"
+KEY_SNAPSHOT = "snapshot"
+KEY_SCAN = "scan"
+SCANNING = "scanning"
 TYPE_JSON = "application/json"
 TYPE_HTML = "text/html; charset=utf-8"
 TYPE_SSE = "text/event-stream"
@@ -104,10 +110,10 @@ def restore(root: str, hub: hub_mod.Hub) -> None:
     try:
         health, seen = journal.load_snapshot(journal.snapshot_path(root))
     except journal.SnapshotError as e:
-        hub.server["snapshot"] = SNAPSHOT_REFOLDED.format(why=e)
+        hub.set_server(KEY_SNAPSHOT, SNAPSHOT_REFOLDED.format(why=e))
         return
     hub.restore(health, seen)
-    hub.server["snapshot"] = SNAPSHOT_LOADED
+    hub.set_server(KEY_SNAPSHOT, SNAPSHOT_LOADED)
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -193,7 +199,7 @@ class App:
 
     def __init__(self, root: str, port: int, args: argparse.Namespace) -> None:
         self.root = root
-        self.hub = hub_mod.Hub({"started": now_text(), "root": root, "snapshot": None})
+        self.hub = hub_mod.Hub({"started": now_text(), "root": root, KEY_SNAPSHOT: None, KEY_SCAN: SCANNING})
         self.tail = Tail(root, self.hub)
         self.stopping = threading.Event()
         self.httpd = http.server.ThreadingHTTPServer((HOST, port), Handler)
@@ -208,7 +214,10 @@ class App:
         self.watch = watch.Watch(root, self.hub, args.lock_path, places)
         self.loops: list = [(POLL_S, self._tail_once), (SNAPSHOT_S, self._snapshot_once),
                             (speed.SPEED_S, self._speed_once), (watch.RECONCILE_S, self.watch.reconcile),
-                            (observe.PLACES_S, self.watch.places)]
+                            (observe.PLACES_S, self.watch.places), (watch.TOP_S, self.watch.top)]
+        self.folded = threading.Event()   # the first scan has restored the snapshot and read the journals
+        self._first_passes_left = len(self.loops)
+        self._first_passes_lock = threading.Lock()
 
     def _tail_once(self) -> None:
         self.tail.poll()
@@ -219,22 +228,41 @@ class App:
     def _speed_once(self) -> None:
         self.hub.set_part(PART_SPEED, self.speed.read())
 
+    def _first_pass_done(self) -> None:
+        with self._first_passes_lock:
+            self._first_passes_left -= 1
+            last = self._first_passes_left == 0
+        if last:
+            self.hub.drop_server(KEY_SCAN)
+
     def _loop(self, interval: float, step) -> None:
+        first = True
         while not self.stopping.is_set():
             try:
                 step()
             except Exception as e:  # noqa: BLE001 - one failed pass is reported and the loop goes on
                 sys.stderr.write(f"dash: {step.__name__} failed: {e!r}\n")
+            if first:
+                first = False
+                self._first_pass_done()
             self.stopping.wait(interval)
 
-    def start(self) -> None:
-        restore(self.root, self.hub)
-        self.hub.set_part(PART_FLUSH, self.flusher.state())
-        self.tail.poll()
-        self.tail.snapshot(force=True)
+    def _first_scan(self) -> None:
+        try:
+            restore(self.root, self.hub)
+            self.tail.poll()
+            self.tail.snapshot(force=True)
+        except Exception as e:  # noqa: BLE001 - reported, and the tail loop reads the journals again
+            sys.stderr.write(f"dash: first scan failed: {e!r}\n")
+        self.folded.set()
         self.flusher.arm()
         for interval, step in self.loops:
             threading.Thread(target=self._loop, args=(interval, step), daemon=True, name=step.__name__).start()
+
+    def start(self) -> None:
+        """Starts the first scan in the background, so the server answers while it runs."""
+        self.hub.set_part(PART_FLUSH, self.flusher.state())
+        threading.Thread(target=self._first_scan, daemon=True, name="first_scan").start()
 
     def serve(self) -> None:
         print(LISTENING.format(host=HOST, port=self.httpd.server_address[1]), flush=True)
@@ -243,7 +271,8 @@ class App:
         finally:
             self.stopping.set()
             self.flusher.stop()
-            self.tail.snapshot(force=True)
+            if self.folded.is_set():
+                self.tail.snapshot(force=True)
 
     def stop(self) -> None:
         self.stopping.set()

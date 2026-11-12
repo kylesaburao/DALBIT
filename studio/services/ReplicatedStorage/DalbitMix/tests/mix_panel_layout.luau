@@ -9,6 +9,7 @@ local MixConfig = require("../MixConfig")
 local MixNames = require("../MixNames")
 local MixPanelClientConfig = require("../MixPanelClientConfig")
 local MixPanelConfig = require("../MixPanelConfig")
+local MixPanelFit = require("../MixPanelFit")
 local MixPanelLayout = require("../MixPanelLayout")
 local MixPanelNames = require("../MixPanelNames")
 local MixPanelPieces = require("../MixPanelPieces")
@@ -646,9 +647,8 @@ end)
 test("disc column: in every mode the panel's right edge stays left of the edge disc column by its gap", function()
 	eachState(true, function(case, result)
 		local columnX = case.w - DISPLAY.ScreenMargin - DISPLAY.ButtonSize
-		local clear = case.w - 2 * DISPLAY.ScreenMargin - DISPLAY.ButtonSize - DISPLAY.ButtonGap
-		if result.mode == Mode.Tabs and clear < MixPanelConfig.Tabs.MinWidth then
-			return -- a landscape phone: the compact cluster needs the full width (the PhoneCompact board)
+		if result.mode == Mode.Tabs and MixPanelFit.phone(case.w, DISPLAY, nil) then
+			return -- a phone: the panel takes the width and the rail shows only its DECKS disc (MixPanelFit, item 158)
 		end
 		for name, entry in result.elements do
 			expect(
@@ -852,6 +852,25 @@ test("title: the library credit in the last brackets goes, a mix's name stays", 
 		expect(got == c[2], `{c[1]} reads "{got}"`)
 	end
 	expect(MixPanelNames.Text.EmptyReadout ~= "", "an empty deck's readout has no value word")
+end)
+
+test("jog: the full panel's jog is Kit.Display.JogSize at scale 1, as on the Main board", function()
+	for _, case in CASES do
+		local result = layout(case.w, case.h, case.kind)
+		if result.mode == Mode.Full then
+			for _, id in Deck.Ids do
+				local jog = result.elements[MixPanelNames.deck(id, DeckPart.Jog)]
+				expect(jog ~= nil, `{case.name}: deck {id} has no jog`)
+				local size = jog.rect.w / result.scale
+				expect(
+					math.abs(size - DISPLAY.JogSize) < EPS,
+					`{case.name}: jog {id} is {size} px, not {DISPLAY.JogSize}`
+				)
+				expect(math.abs(jog.rect.w - jog.rect.h) < EPS, `{case.name}: jog {id} is not round`)
+			end
+		end
+	end
+	-- failure caught: the full panel's jog drawn smaller than the board's (item 156's board check: 136 for 142)
 end)
 
 print(`{passed} passed, {#failed} failed`)

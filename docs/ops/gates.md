@@ -21,9 +21,9 @@ What runs when:
 - No FPS, frame-time or MicroProfiler checks (the process rules). F9 for
   script errors and the part cap still apply.
 
-## Every offline suite: `studio/gates/run_suites.py`
+## Every offline suite: `tools/rs/bin/run_suites`
 
-`python3 studio/gates/run_suites.py` (from the repo root, in the background
+`tools/rs/bin/run_suites` (the suites crate, `tools/rs/README.md` "suites"; from the repo root, in the background
 with a log, once per delivery batch: `docs/BUILDER.md` "Heavy runs" item 2) runs every offline suite in turn: each test
 file under a `tests` directory whose header names its command
 (`-- luau studio/...`, `# sh studio/...`, an indented `python3 studio/...` in
@@ -37,7 +37,7 @@ and exits nonzero on a failure. `--list` names the suites; `--only` and
 [<base-ref>]` lists the suites a diff's files and Kit fields reach, as a ready
 `--only` line, with a wider line for suites that may read a changed Kit key
 generically. A suite that fails on main for a
-reason outside the task goes in the script's `KNOWN` table with the reason
+reason outside the task goes in the tool's `KNOWN` table (`tools/rs/suites/src/consts.rs`) with the reason
 (printed `KNOWN`, not failing the run) until its fix lands. Suites run in
 parallel on one machine-wide pool of thread slots, `/private/tmp/moonlight-full-suite.lock`
 (`studio/gates/machine_lock.py`): 2 slots per core over CPU cores minus 2 ("What I intended was
@@ -53,7 +53,7 @@ run in parallel and none depends on another; the
 `PASS`/`FAIL` lines print in suite order. When no slot is free a run prints
 `waiting for lock <path> (<free> of <size> slots free; held by <holders>)` once, each
 holder named as `pid <pid> in <worktree> since <start> (<n> slots)`, then `lock taken`.
-The gate run as a suite counts the slot its parent holds for it as its first worker
+A gate run whose parent holds a slot for it (mjob's gate check) counts that slot as its first worker
 (`MOONLIGHT_LOCK_HELD`), so it always progresses. `--self-test-lock` checks the pool
 (holders, waiters, a killed holder) on a small temporary pool in seconds. A full run (no `--only`) also takes a machine-wide exclusive lock,
 `/private/tmp/moonlight-full-suite.lock.fullsuite`, before any suite starts, so only one full suite runs on the
@@ -79,7 +79,8 @@ either and prints a `NOTE` on native. The steps are in the
 
 The enforcement of the Code quality rule ([rules.md](rules.md)), the Rust crate `tools/rs/gate` (its crate docs are
 its contract; `tools/rs/README.md` "gate"), run through the wrapper `tools/rs/bin/code_quality`, which builds it into
-the machine's shared build folder `/private/tmp/moonlight-rs-target` and runs it from the working directory, inside the repo: a per-file
+the checkout's own target under the machine's shared build folder `/private/tmp/moonlight-rs-target`
+(`code_quality-trees/<checkout path, + for each />/target`) and runs it from the working directory, inside the repo: a per-file
 ratchet over every `.luau` file under `studio/` that git tracks (test files
 excluded). `studio/gates/code_quality_baseline.json` records each file's
 `--!strict` first line, its literal-string name accesses (`GetAttribute("X")`,
@@ -95,11 +96,8 @@ count above its baseline, a file that becomes too complex to typecheck, and a
 missing tool (`brew install luau selene stylua`). `--self-test` checks the
 counter and the strict check on fixtures.
 
-After migrating a file, or adding one, record it in the same commit:
-
-```
-tools/rs/bin/code_quality --rebaseline
-```
+A migrated or new file is recorded by the landing: `tools/land.sh` runs the gate as `tools/rs/bin/code_quality --rebaseline`
+and commits the baseline on the branch when it changed (docs/BUILDER.md "Heavy runs" item 2).
 
 The gate itself is `tools/rs/bin/code_quality` with no arguments, and `--full` measures every file without the cache.
 Both are heavy runs: a Bash `run_in_background` job with a log (docs/BUILDER.md "Heavy runs"); `--self-test` is quick.
@@ -141,6 +139,10 @@ its own commit with a rebaseline, since a new API dump moves the selene counts.
   moves the hook's protected paths ([rules.md](rules.md) "Hooks") to the Rust gate's files. Faster algorithms and runtime inside the
   runner are in scope ([rules.md](rules.md) "Tooling is Rust", the user's 2026-11-11 scope line) as long as the output stays byte-identical;
   any change to the checks, counts, thresholds, file list, ratchet or baseline is still tampering.
+  **Changing the gate's own code** (`tools/rs/gate/`, its wrapper, which the hooks protect from every agent): b4 writes the
+  change as a diff outside the tree with its parity evidence (a full and an incremental run byte-identical on five main
+  shas, plus the change's own test); the director reviews it and puts it to the user; the user applies and commits it
+  (`! git apply <diff> && git commit ...` in a worktree). No agent unprotects the gate's files.
 
 ## Snapshots: prove two builds are the same
 

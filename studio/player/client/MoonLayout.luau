@@ -23,13 +23,20 @@
 --                                             in where the inset is smaller, on its left, top and bottom; its right
 --                                             edge the disc column's gap short of the column's left edge (`disc`:
 --                                             EdgeSlot's placed discs, read at run time)
---   MoonLayout.discColumn(screenW, screenH, s, count, E) -> DiscColumn   where EdgeSlot stands `count` present discs on
---                                             a ScreenGui screenW x screenH (device px) at HUD scale s: the innermost
---                                             column's left edge and the gap between discs (E: EdgeSlot.Spacing)
+--   MoonLayout.discColumn(screenW, screenH, s, count, E, jumpTop?) -> DiscColumn   where EdgeSlot stands `count`
+--                                             present discs on a ScreenGui screenW x screenH (device px) at HUD scale s
+--                                             (on touch over the jump button's top, jumpTop: EdgeSlot.grid): the
+--                                             innermost column's left edge and the gap between discs (E:
+--                                             EdgeSlot.Spacing)
 --   MoonLayout.wideOrigin(insets, s, D) -> (x, y)   the wide panel's top-left in the viewport's device px: ScreenMargin
 --                                             x s in from the left (or flush to a wider safe inset), ScreenMargin x s
 --                                             under the top inset
 --   MoonLayout.Sizing.<z>                     Full, Pane, Content: how a tab sizes the panel (MoonTabs.register)
+--   MoonLayout.compactHeight(sizing, contentH, roomH, chrome) -> device px   the compact panel's height: a Content
+--                                             tab's content and chrome (PhoneStats, PhoneEvents), never past roomH;
+--                                             Full and Pane the room
+--   MoonLayout.sizingNow(sizing, now?) -> Sizing   a tab's sizing at this moment: now()'s when it gives one (OWNED
+--                                             with nothing yet sizes to its content), else the registered `sizing`
 --   MoonLayout.tabSize(sizing, content, headerW, room, V) -> (w, h)   the wide panel's size in reference px for a tab
 --                                             of that sizing: Full the room's width and height; Pane the room's width
 --                                             and the content's height; Content MoonContentRules.panelWidth's (the
@@ -38,6 +45,10 @@
 --                                             never past the room (`room`: the panel's width and full height;
 --                                             `content`: the tab's measured size). A content tab's columns are
 --                                             MoonContentRules'
+--   MoonLayout.trackSpacing(mode, V, D) -> TrackSpacing   the tab track's spacing for the mode: compact (the phone and
+--                                             Tablet boards, BC-MOON-22) CompactTrackPadding inside its line and
+--                                             between its tabs, a CompactTrackLine line and CompactTabPaddingX inside
+--                                             each tab; wide the house's (TrackPadding, RingWidth) and TabPaddingX
 --   MoonLayout.figure(n, T) -> words          the balance's figure: grouped ("9,999,999"), or from FigureCompactFrom
 --                                             in millions by FigureCompactFormat ("10.0M")
 --   MoonLayout.toastSlot(screenW, toast, open, topInset, s, D) -> (x, y)   the points toast's top centre in the
@@ -77,6 +88,17 @@ export type Panel = {
 	LabelValueGap: number,
 	ContentGroupGap: number,
 }
+
+-- the tab track's spacing (HudTracks.track's padding, gap and line; MoonLook.track's padX)
+export type TrackSpacing = { padding: number, gap: number, line: number, padX: number }
+-- Kit.MoonPanel and Kit.Display, as far as the tab track's spacing reads them
+export type TrackPanel = {
+	CompactTrackPadding: number,
+	CompactTrackLine: number,
+	CompactTabPaddingX: number,
+	TabPaddingX: number,
+}
+export type TrackDisplay = { TrackPadding: number, RingWidth: number }
 
 export type Mode = "Wide" | "Compact"
 export type Columns = { index: number, grid: number, pane: number }
@@ -170,13 +192,12 @@ function MoonLayout.discColumn(
 	screenH: number,
 	s: number,
 	count: number,
-	E: EdgeSlot.Spacing
+	E: EdgeSlot.Spacing,
+	jumpTop: number?
 ): DiscColumn
-	local gap = EdgeSlot.gap(count, screenH, s, E)
-	local rows = EdgeSlot.rows(screenH, s, E, gap)
-	local columns = math.max(1, math.ceil(count / rows))
-	local pitch = (E.ButtonSize + gap) * s
-	return { left = screenW - E.ScreenMargin * s - (columns - 1) * pitch - E.ButtonSize * s, gap = gap * s }
+	local grid = EdgeSlot.grid(count, screenH, s, E, jumpTop)
+	local pitch = (E.ButtonSize + grid.gap) * s
+	return { left = screenW - E.ScreenMargin * s - (grid.columns - 1) * pitch - E.ButtonSize * s, gap = grid.gap * s }
 end
 
 function MoonLayout.wideOrigin(insets: Insets, s: number, D: Display): (number, number)
@@ -219,6 +240,32 @@ function MoonLayout.toastSlot(
 	local half = toast.width / 2
 	return math.clamp(screenW / 2, margin + half, math.max(margin + half, screenW - margin - half)),
 		(topInset - toast.height) / 2 - topInset
+end
+
+function MoonLayout.trackSpacing(mode: Mode, V: TrackPanel, D: TrackDisplay): TrackSpacing
+	if mode == MODE.Compact then
+		local pad = V.CompactTrackPadding
+		return { padding = pad, gap = pad, line = V.CompactTrackLine, padX = V.CompactTabPaddingX }
+	end
+	return { padding = D.TrackPadding, gap = D.TrackPadding, line = D.RingWidth, padX = V.TabPaddingX }
+end
+
+function MoonLayout.compactHeight(sizing: Sizing, contentH: number, roomH: number, chrome: number): number
+	if sizing ~= SIZING.Content then
+		return roomH
+	end
+	return math.min(roomH, contentH + chrome)
+end
+
+function MoonLayout.sizingNow(sizing: Sizing, now: (() -> Sizing?)?): Sizing
+	if now == nil then
+		return sizing
+	end
+	local s: Sizing? = now()
+	if s == nil then
+		return sizing
+	end
+	return s
 end
 
 return table.freeze(MoonLayout)

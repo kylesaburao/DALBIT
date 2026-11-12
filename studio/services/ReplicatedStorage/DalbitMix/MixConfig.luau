@@ -14,15 +14,16 @@
 --   Line        CallUpSeconds, MissesBeforeDrop, OutOfHallSeconds
 --   Vote        Seconds, MajorityShare (more than), MinYes, MinVoters, NotBeforeSeconds, BarSeconds, ResultSeconds
 --   B2b         InviteSeconds, GuestOffsetStuds, DeclinesBlock
---   Silence     Audible, FillSeconds, CutGapSeconds
+--   Silence     Audible, FillSeconds, PauseGraceSeconds, CutGapSeconds
 --   Takeback    FlatBars, BeatsPerBar, ChannelSeconds, OtherFadeSeconds, HandLeadSeconds
 --   Afk         StandRadiusStuds
+--   Handover    RearStuds
 --   Rate        TransportPerSecond, ControlHz, ControlPerSecond, JoinLeaveSeconds, InviteGapSeconds
 --   Request     MaxTrackKeyLength
 --   Keys        the key table: Deck (per deck, by verb), Crossfader (Left, Right, TapTravel, HoldSeconds), FineScale
 --   Input       KnobPixels, TouchTarget, TabsBelowHeight, StickSeconds
 --   Wave        WindowSeconds, WindowBars, PlayheadShare, OverviewBars, StateHz, CurveHopSeconds, Colors (Low, Mid; RGB 0..255)
---   Judge       SampleSeconds, Tempo/Beats/Phrase/Bass/Silence/Length (the clean measures), Smooth (the looser ones), Cut
+--   Judge       SampleSeconds, HoldSeconds, Tempo/Beats/Phrase/Bass/Silence/Length (the clean measures), Smooth (the looser ones), Cut
 --   Rating      ShowSeconds; Set: GreatCleanBlends
 --   Crowd       RadiusStuds, StaggerSeconds
 --   KeyLock     Enabled, MakeupDb, WindowSize (an Enum.AudioWindowSize name, the same on both decks)
@@ -70,7 +71,7 @@ export type MixConfig = {
 		ResultSeconds: number,
 	},
 	B2b: { InviteSeconds: number, GuestOffsetStuds: number, DeclinesBlock: number },
-	Silence: { Audible: number, FillSeconds: number, CutGapSeconds: number },
+	Silence: { Audible: number, FillSeconds: number, PauseGraceSeconds: number, CutGapSeconds: number },
 	Takeback: {
 		FlatBars: number,
 		BeatsPerBar: number,
@@ -79,6 +80,7 @@ export type MixConfig = {
 		HandLeadSeconds: number,
 	},
 	Afk: { StandRadiusStuds: number },
+	Handover: { RearStuds: number },
 	Rate: {
 		TransportPerSecond: number,
 		ControlHz: number,
@@ -109,6 +111,7 @@ export type MixConfig = {
 	},
 	Judge: {
 		SampleSeconds: number,
+		HoldSeconds: number,
 		Tempo: { Share: number, DriftBeats: number, DriftWindowBeats: number },
 		Beats: { MeanMs: number, WorstMs: number },
 		Phrase: { Beats: number, Units: { number } },
@@ -268,6 +271,7 @@ local MixConfig: MixConfig = {
 	Silence = table.freeze({
 		Audible = 0.1, -- a deck's level above this is audible
 		FillSeconds = 4, -- this long under it and the house fills
+		PauseGraceSeconds = 30, -- after a DJ's PAUSE (or a CUE that stops a playing deck) the house waits this long before it fills: one 16-bar phrase at the hall's tempo
 		CutGapSeconds = 1, -- an incoming deck within this of the outgoing going silent is a cut
 	}),
 	Takeback = table.freeze({
@@ -278,6 +282,9 @@ local MixConfig: MixConfig = {
 		HandLeadSeconds = 1, -- Playlists.hand: deck A takes over at a server time this far ahead
 	}),
 	Afk = table.freeze({ StandRadiusStuds = 12 }), -- a deck on air with its owner this close to DJ_SPOT stamps the idle clock
+	-- at a handover the outgoing DJ and guest step this far back from their places, off the plinth's rear edge onto the hall floor
+	-- between it and the south glass (Plan.DJ_BASE, Plan.GLASS_IN), so the incoming DJ has DJ_SPOT to themselves
+	Handover = table.freeze({ RearStuds = 2.5 }),
 	Rate = table.freeze({
 		TransportPerSecond = 8,
 		ControlHz = CONTROL_HZ,
@@ -319,6 +326,10 @@ local MixConfig: MixConfig = {
 	}),
 	Judge = table.freeze({
 		SampleSeconds = 0.25,
+		-- a level change must hold this long to count: a blend closes, a blend whose incoming deck falls away is dropped, and
+		-- the louder deck changes. It is in seconds, not beats or bars, because a deck may have no tempo (a track with no
+		-- analysis, an empty deck), so no beat clock is sure to exist; two beats at 120 BPM
+		HoldSeconds = 1,
 		Tempo = table.freeze({ Share = 0.005, DriftBeats = 0.1, DriftWindowBeats = 16 }),
 		Beats = table.freeze({ MeanMs = 25, WorstMs = 50 }),
 		Phrase = table.freeze({ Beats = 1, Units = table.freeze({ 32, 16 }) }), -- 16-beat units count: lounge house may be noisy

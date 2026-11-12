@@ -131,15 +131,18 @@ end)
 
 test("the grid lane: a heading row then the cards two across; the index's jumps and a request's row", function()
 	local list = MoonShopRules.shop(CAT, viewOf({}), T, STORE, isNew)
-	local rows = MoonShopRules.lane(list, T.CardColumns, T.CardHeight, D.LabelHeight)
-	-- CHOPSTICKS: heading, 1 row of 2; CUP: heading, 1 row of 2; MOVE: heading, 1 row of 1
-	eq(#rows, 6, "rows")
+	local rows = MoonShopRules.lane(list, T.CardColumns, T.CardHeight, D.LabelHeight, T.CardGap)
+	-- CHOPSTICKS: heading, 1 row of 2; a spacer; CUP: heading, 1 row of 2; a spacer; MOVE: heading, 1 row of 1
+	eq(#rows, 8, "rows")
 	eq(rows[1].heading, true, "a heading first")
 	eq(rows[1].height, D.LabelHeight, "its height")
 	eq(#rows[2].cards, 2, "two across")
 	eq(rows[2].height, T.CardHeight, "a card row's height")
-	eq(MoonShopRules.headingRow(rows, 3), 5, "MOVE's heading")
-	eq(MoonShopRules.cardRow(rows, "cup_r"), 4, "the CUP's row")
+	-- BC-MOON-21 (Shop, Owned): 24 px from a section's last cards to the next heading: gap 8, an 8 spacer, gap 8
+	eq(rows[3].heading or #rows[3].cards > 0, false, "a spacer before the next heading")
+	eq(rows[3].height + 2 * T.CardGap, 24, "the board's 24 px")
+	eq(MoonShopRules.headingRow(rows, 3), 7, "MOVE's heading")
+	eq(MoonShopRules.cardRow(rows, "cup_r"), 5, "the CUP's row")
 	eq(MoonShopRules.cardRow(rows, "nothing"), nil, "no such item")
 end)
 
@@ -245,6 +248,13 @@ test("the pane's lines are no longer than the States board's longest, which it d
 			truthy((utf8.len(words) :: number) <= longest, key .. " is longer than the board's longest line")
 		end
 	end
+end)
+
+-- BC-MOON-8: the compact grid under the slot strip gives up the strip's height and RowGap, so its last row shows
+test("compact: the slot strip's height, and the grid under it short by the strip and RowGap", function()
+	local h, taken = MoonShopRules.strip(D)
+	eq(h, D.TargetHeight + 2 * (D.TrackPadding + D.RingWidth), "a track's options in its padding and line")
+	eq(taken, h + D.RowGap, "the grid's room less the strip and the gap")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

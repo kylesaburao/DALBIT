@@ -28,11 +28,9 @@ end
 -- stand-ins for the Kit values the HUD passes
 local T: GoalsPillRules.Place = { ScreenMargin = 8, ButtonGap = 8 }
 
-test("pill: shown only with words and no banner up", function()
-	expect(GoalsPillRules.shown("FIRST NIGHT", 0, 10), "words, no banner")
-	expect(not GoalsPillRules.shown("", 0, 10), "no words")
-	expect(not GoalsPillRules.shown("FIRST NIGHT", 20, 10), "banner up")
-	expect(GoalsPillRules.shown("FIRST NIGHT", 20, 20), "banner gone")
+test("pill: shown whenever it has words (a passing banner or toast never hides it)", function()
+	expect(GoalsPillRules.shown("FIRST NIGHT"), "words")
+	expect(not GoalsPillRules.shown(""), "no words")
 end)
 test("pill: centred with no panel, left of an open panel, never past the margin", function()
 	local x = GoalsPillRules.centreX(1000, 100, nil, 1, T)
@@ -44,9 +42,10 @@ test("pill: centred with no panel, left of an open panel, never past the margin"
 end)
 
 local words = GoalsConfig.Words
-test("row text: the count, then the MOON, from GoalsConfig", function()
-	local v = GoalsRowText.value(words, { have = 4, need = 8, points = 20 })
-	expect(v == "4 / 8" .. words.ValueJoin .. "+20 MOON", v)
+test("row text: the count and the MOON as separate elements (BC-MOON-3)", function()
+	local row = { have = 4, need = 8, points = 20 }
+	expect(GoalsRowText.count(words, row) == "4 / 8", "count")
+	expect(GoalsRowText.points(words, row) == "+20 MOON", "points")
 end)
 test("row text: a bonus only for a section with one", function()
 	local sectionId = next(words.Bonus :: { [string]: string }) :: string

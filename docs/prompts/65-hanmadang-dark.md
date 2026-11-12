@@ -30,3 +30,27 @@ distance through walls. Only `SkyCycle` (studio/sky/client) writes Lighting.
    louvre band closes too; no moving parts on the roof band.
 6. **The glass waits for the Rust Stadium** ("Wait for Rust"): the zone and the sliding doors are built now (game code,
    owner b3); the black glass in the fork band and behind the louvres comes with b5's Rust Stadium section (brief 62).
+
+## Build state (b3, 2026-11-11)
+
+- **The stadium zone** (answer 2), branch b3-65-dark at eda3572af, unmerged:
+  - `Kit.Atmosphere.Interiors` gains a Stadium entry and `Shapes.Bowl`; SkyCycle applies it through `Interior`,
+    `SkyProps`, `DryZoneLive` and the new pure `BowlZone`.
+  - The bowl's shape comes from SeoulShowPlan alone: the Roof DryZone polygons cut to the glazing circle round
+    `Production.Anchors.FloorCentre` (radius `Stands.OuterR`), from the dry zone's ZMin to its ZTop. No geometry and
+    no regeneration.
+  - First values: Ambient and OutdoorAmbient x0.12; ExposureCompensation -0.2; Atmosphere Density x0.1, Haze x0;
+    EnvironmentDiffuseScale and EnvironmentSpecularScale x0.25; the 1 s ease. The lift halls are unchanged.
+  - The TestPlace3 trial at Noon (a playtest): every value matched inside the bowl and at a stand row, and the plaza
+    under the overhang was unchanged. The bowl reads near black with the show's beams, LED strips and screens lit, and
+    the sky through the fork band and the louvres still reads daylit blue until the black glass (answer 6). No script
+    errors.
+- **The sliding doors** (answer 1): the director's call, under answer 6, is no Python generator change.
+  - b5's Rust Stadium emits the 28 leaves (4 per entrance at the Arrival and Exits 01, 02, 05, 06, 09 and 10) as
+    `DoorLeaf` child models of their entrance model, tagged `SeoulStadiumDoorLeaf`, parked as built, with the
+    attributes Entrance, Side, Track, OpenPivot and ClosedPivot. The keys are in `SeoulNames.StadiumDoors`.
+  - b3 builds the runtime offline against that contract (the server door state, a pure rule, the client and the
+    `Kit.Npc.Doors`/`DoorHold` passes for the venue crowd), unmerged until the Rust Stadium emits the leaves.
+    Its first Kit values are confirmed by the director (2026-11-11), to be tuned at its Play: `Kit.StadiumDoors` Radius
+    40, Duration 1, HoldMargin 1.5, Scan 0.1.
+- **The black glass** (answers 3, 4 and 5): b5's Rust Stadium, from the analyst's item 3a.

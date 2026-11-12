@@ -2,7 +2,7 @@
 //! picked suite, a suite picks reach, a suite nothing picks, and no suite, for both verdicts; and corrupt holds.
 
 use super::cases::{Case, HoldFile};
-use crate::consts::{KIT_ENTRY, RUN_LINE};
+use crate::consts::{KIT_ENTRY, KIT_SOURCE_FILE, RUN_LINE};
 
 /// A suite `--files` of its own test file picks directly.
 const PICKED: &str = "gates/tests/hold_test.py";
@@ -16,8 +16,8 @@ const REACHING_FILE: &str = "studio/club/tests/cues.luau";
 const UNPICKED: &str = "seoul_plan_check";
 /// A file under studio/context/, which waits for the clear.
 const CONTEXT_FILE: &str = "studio/context/district_plan.py";
-/// A shared test-infrastructure file: the answer is the full suite.
-const SHARED_FILE: &str = "studio/gates/run_suites.py";
+/// A process script: the answer is its own tests and the smoke run, never the full suite.
+const PROCESS_FILE: &str = "studio/gates/machine_lock.py";
 
 /// A hold file's JSON holding `suites`.
 fn hold_json(suites: &[&str], regen: &str) -> String {
@@ -50,7 +50,12 @@ pub fn hold_cases() -> Vec<Case> {
         case("hold: lands", &["--files", PICKED_FILE], held(&[UNPICKED])),
         case(
             "hold: waits on the full suite",
-            &["--files", SHARED_FILE],
+            &["--files", KIT_SOURCE_FILE],
+            held(&[UNPICKED]),
+        ),
+        case(
+            "hold: a process script lands on its smoke run",
+            &["--files", PROCESS_FILE],
             held(&[UNPICKED]),
         ),
         case(
@@ -58,7 +63,11 @@ pub fn hold_cases() -> Vec<Case> {
             &["--files", CONTEXT_FILE],
             held(&[UNPICKED]),
         ),
-        case("hold: no suites held", &["--files", SHARED_FILE], held(&[])),
+        case(
+            "hold: no suites held, a process script",
+            &["--files", PROCESS_FILE],
+            held(&[]),
+        ),
         case(
             "hold: a tag and the default base",
             &[],

@@ -54,6 +54,7 @@ SettingsNames.Attr = table.freeze({
 	RowGap = "RowGap",
 	ScreenMargin = "ScreenMargin",
 	SectionGap = "SectionGap",
+	TargetSpacing = "TargetSpacing",
 	Title = "Title",
 })
 

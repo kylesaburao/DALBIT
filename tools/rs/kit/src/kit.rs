@@ -13,14 +13,15 @@ use crate::value::{Key, Table, Value};
 
 /// The fingerprint domain of a Kit path.
 pub const FINGERPRINT_DOMAIN: &str = "kit.path";
-/// The name a path's text starts with.
-const ROOT_NAME: &str = "Kit";
+/// The name Kit's paths start with in messages.
+pub const KIT_NAME: &str = "Kit";
 /// Joins a path's segments in messages.
 const PATH_SEPARATOR: &str = ".";
 
-/// Kit's values, read from a checkout's sources.
+/// Kit's values, read from a checkout's sources (or another module's, [`Kit::load_module`]).
 #[derive(Debug)]
 pub struct Kit {
+    name: &'static str,
     files: Files,
     heap: Heap,
     root: Slot,
@@ -33,19 +34,19 @@ const _: () = {
     shareable::<Kit>();
 };
 
-/// A path's text for messages: `Kit.A.B`.
-fn path_text(path: &[&str]) -> String {
-    std::iter::once(ROOT_NAME)
-        .chain(path.iter().copied())
-        .collect::<Vec<_>>()
-        .join(PATH_SEPARATOR)
-}
-
 impl Kit {
     /// Reads and evaluates Kit under `repo_root`: `KIT_MODULES[0]`, the siblings it requires and the plan module.
     pub fn load(repo_root: &Path) -> Result<Self, KitError> {
+        Self::load_module(repo_root, KIT_MODULES[0], KIT_NAME)
+    }
+
+    /// Reads and evaluates another module the same way, its value the one it returns: `entry` (repo-relative), with
+    /// Kit's siblings it requires by [`crate::REQUIRE_FORM`] and the plan module; any other `require` is a call kit
+    /// doesn't evaluate, so its value is known only when the module runs. Messages name its paths from `name`
+    /// (`Context.Finish.TowerGlass`).
+    pub fn load_module(repo_root: &Path, entry: &'static str, name: &'static str) -> Result<Self, KitError> {
         let mut machine = Machine::new(repo_root);
-        let root = machine.load_entry(KIT_MODULES[0])?;
+        let root = machine.load_entry(entry)?;
         let Machine {
             files,
             heap,
@@ -53,6 +54,7 @@ impl Kit {
             ..
         } = machine;
         Ok(Self {
+            name,
             files,
             heap,
             root,
@@ -71,13 +73,21 @@ impl Kit {
         self.global_taints.iter().map(|u| self.place(u.at)).collect()
     }
 
+    /// A path's text for messages: `Kit.A.B`.
+    fn path_text(&self, path: &[&str]) -> String {
+        std::iter::once(self.name)
+            .chain(path.iter().copied())
+            .collect::<Vec<_>>()
+            .join(PATH_SEPARATOR)
+    }
+
     fn place(&self, at: SpanKey) -> Place {
         self.files.place(at.file, at.span.start)
     }
 
     fn not_static(&self, path: &[&str], u: &Unknown) -> KitError {
         KitError::NotStatic {
-            path: path_text(path),
+            path: self.path_text(path),
             place: self.place(u.at),
             reason: u.reason.to_string(),
         }
@@ -93,7 +103,7 @@ impl Kit {
                 Val::Unknown(u) => return Err(self.not_static(here, u)),
                 other => {
                     return Err(KitError::NotATable {
-                        path: path_text(here),
+                        path: self.path_text(here),
                         found: other.type_name(),
                     });
                 }
@@ -109,7 +119,7 @@ impl Kit {
                 Ok(Some(s)) => s,
                 Ok(None) => {
                     return Err(KitError::NotFound {
-                        path: path_text(&path[..=depth]),
+                        path: self.path_text(&path[..=depth]),
                     });
                 }
                 Err(u) => return Err(self.not_static(&path[..=depth], &u)),
@@ -148,7 +158,7 @@ impl Kit {
         match self.value(path)? {
             Value::Table(t) => Ok(t),
             other => Err(KitError::WrongType {
-                path: path_text(path),
+                path: self.path_text(path),
                 expected: "table",
                 found: other.type_name(),
             }),
@@ -160,7 +170,7 @@ impl Kit {
         let table = self.table(path)?;
         if !table.is_list() {
             return Err(KitError::WrongType {
-                path: path_text(path),
+                path: self.path_text(path),
                 expected: "list",
                 found: "table",
             });
@@ -172,7 +182,7 @@ impl Kit {
         match found {
             Val::Unknown(u) => self.not_static(path, u),
             other => KitError::WrongType {
-                path: path_text(path),
+                path: self.path_text(path),
                 expected,
                 found: other.type_name(),
             },
@@ -202,10 +212,14 @@ impl Kit {
             }
             Val::Table(t) => Value::Table(self.convert_table(*t, path, stack)?),
             Val::Unknown(u) => return Err(self.not_static(path, u)),
-            Val::Nil => return Err(KitError::NotFound { path: path_text(path) }),
+            Val::Nil => {
+                return Err(KitError::NotFound {
+                    path: self.path_text(path),
+                });
+            }
             other @ (Val::EnumType(_) | Val::Global(_)) => {
                 return Err(KitError::WrongType {
-                    path: path_text(path),
+                    path: self.path_text(path),
                     expected: "Kit value",
                     found: other.type_name(),
                 });
@@ -216,7 +230,9 @@ impl Kit {
 
     fn convert_table(&self, t: TableId, path: &[&str], stack: &mut Vec<TableId>) -> Result<Table, KitError> {
         if stack.contains(&t) {
-            return Err(KitError::Cycle { path: path_text(path) });
+            return Err(KitError::Cycle {
+                path: self.path_text(path),
+            });
         }
         let table = &self.heap.tables[t];
         if let Some(u) = &table.taint {

@@ -1,8 +1,8 @@
 --!strict
 -- Offline tests for the work tools' use press rules (studio/player/client/WorkToolsRules.luau) over the real
 -- WorkGearRules and names: which offer a pick box takes, a wrong tool, a held step, PASS's two-step MATCH (a right and a
--- wrong one), the bell's ticket, the big targets' centres, and the right stick's step along a row. Run from the repo
--- root:
+-- wrong one), the bell's ticket, the big targets' centres, the right stick's step along a row, and what
+-- input a held use ends on. Run from the repo root:
 --     luau studio/player/tests/work_tools.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local WorkToolsRules = require("../client/WorkToolsRules")
@@ -77,7 +77,7 @@ test("a held step is a Hold press", function()
 	assert(a.act == Act.Hold and a.id == "Step:b:8")
 end)
 
-test("plates, tickets and the bell exist only on this player's PASS", function()
+test("plates and tickets exist only on this player's PASS", function()
 	assert(rules.resolve(key(T.Plate, "3"), offers, nil) == nil)
 	assert(rules.resolve(key(T.Plate, "9"), offers, pass) == nil)
 	assert(rules.resolve(key(T.Plate, "x"), offers, pass) == nil)
@@ -115,13 +115,34 @@ test("a second CLOTH on the picked plate unpicks it", function()
 	assert(rules.press(plate, Tool.Cloth, two).act == Act.Unpick and two.picked == nil)
 end)
 
-test("the bell calls the last right match's ticket with any tool, and nothing before one", function()
+test("the bell is every worker's: it resolves with no PASS and rings with any tool", function()
+	-- catches a bell only PASS workers can aim at or ring (brief 61 item 150.2: any player with any tool rings it)
+	local bell = assert(rules.resolve(T.Bell, offers, nil), "no PASS: the bell still resolves")
+	assert(bell.kind == Kind.Bell)
+	local ring = rules.press(bell, Tool.Tray, rules.twoStep())
+	assert(ring.act == Act.Call and ring.ticket == nil, "a server's TRAY rings it and calls no tray")
+end)
+
+test("the root is the Humanoid's RootPart, else the character's HumanoidRootPart once it arrives (JOB-R1-7)", function()
+	-- catches a root left nil when the HumanoidRootPart arrives after the Humanoid (every aim and reach then empty)
+	local hrp = {}
+	assert(WorkToolsRules.rootOf(nil, nil) == nil, "neither yet")
+	assert(WorkToolsRules.rootOf(hrp, nil) == hrp, "the Humanoid's RootPart")
+	assert(WorkToolsRules.rootOf(nil, hrp) == hrp, "the Humanoid has no RootPart yet; the part has arrived")
+	local other = {}
+	assert(WorkToolsRules.rootOf(hrp, other) == hrp, "the Humanoid's RootPart first")
+end)
+
+test("the bell rings with any tool at any time; it calls the last right match's ticket only", function()
+	-- catches a bell that stays silent before this player's own MATCH (brief 61 item 150.2)
 	local two = rules.twoStep()
 	local bell = assert(rules.resolve(T.Bell, offers, pass))
-	assert(rules.press(bell, Tool.Knife, two).why == Why.NoTicket)
+	local ring = rules.press(bell, Tool.Knife, two)
+	assert(ring.act == Act.Call, "no match yet: it still rings")
+	assert(ring.ticket == nil, "and calls no tray")
 	two.matched = 4
 	local a = rules.press(bell, Tool.Knife, two)
-	assert(a.act == Act.Call and a.ticket == 4)
+	assert(a.act == Act.Call and a.ticket == 4, "a matched tray: it rings and calls it")
 end)
 
 test("prune drops a picked plate gone from the PASS, and both with no PASS", function()
@@ -164,6 +185,22 @@ test("a step moves along the row and holds at its ends", function()
 	assert(rules.step(row, "z", 1) == "a")
 	assert(rules.step(row, nil, -1) == "c")
 	assert(rules.step({}, "a", 1) == nil)
+end)
+
+-- catches: lifting any other finger ending a touch hold early (JOB-R1-4): every touch has one UserInputType
+test("holdBy: a touch is its own input; a key, a gamepad button and a mouse button are their key", function()
+	local TOUCH, MOUSE, KEYBOARD, PAD = "Touch", "MouseButton1", "Keyboard", "Gamepad1"
+	local NONE, E, R2 = "None", "E", "ButtonR2"
+	local thumb, finger = { name = "thumb" }, { name = "finger" }
+	local function by(object: any, kind: string, code: string): any
+		return WorkToolsRules.holdBy(object, kind, code, TOUCH, NONE)
+	end
+	assert(by(thumb, TOUCH, NONE) == thumb, "a touch keeps its own InputObject")
+	assert(by(finger, TOUCH, NONE) ~= by(thumb, TOUCH, NONE), "another finger's end is not the hold's")
+	assert(by({}, MOUSE, NONE) == MOUSE, "a mouse button: its UserInputType")
+	assert(by({}, KEYBOARD, E) == E, "a key: its KeyCode")
+	assert(by({}, PAD, R2) == R2, "a gamepad button: its KeyCode")
+	assert(by({}, KEYBOARD, E) == by({}, KEYBOARD, E), "a key's end is the hold's whatever its InputObject")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

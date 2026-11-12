@@ -149,6 +149,18 @@ impl From<io::Error> for WaitError {
 /// reads the log's new bytes, then tests DONE, the pid and the clock in that order, so DONE wins when several hold.
 /// The run's status file is read only at the deadline.
 pub fn wait(log: &Path, pid: u32, deadline: Deadline, options: Options) -> Result<Outcome, WaitError> {
+    wait_with(log, pid, deadline, options, thread::sleep)
+}
+
+/// [`wait`], pausing with `pause` (for the poll and the grace) instead of [`thread::sleep`]: a test passes one that
+/// acts when asked for a pause, so what happens during the grace is an event, not a race against it.
+pub fn wait_with(
+    log: &Path,
+    pid: u32,
+    deadline: Deadline,
+    options: Options,
+    mut pause: impl FnMut(Duration),
+) -> Result<Outcome, WaitError> {
     let start = Instant::now();
     let mut tail = LogTail::new(log);
     loop {
@@ -158,7 +170,7 @@ pub fn wait(log: &Path, pid: u32, deadline: Deadline, options: Options) -> Resul
             return Ok(done(&tail));
         }
         if !alive {
-            thread::sleep(options.ended_grace);
+            pause(options.ended_grace);
             tail.read_new()?;
             tail.finish();
             return Ok(if tail.done().is_some() {
@@ -172,7 +184,7 @@ pub fn wait(log: &Path, pid: u32, deadline: Deadline, options: Options) -> Resul
             let status = status::read(log).ok();
             return Ok(Outcome::Deadline(run_state(tail.queued(), status.as_ref())));
         }
-        thread::sleep(options.poll.min(left));
+        pause(options.poll.min(left));
     }
 }
 

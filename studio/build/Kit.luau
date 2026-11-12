@@ -221,8 +221,9 @@ Kit.Display = {
 	-- (Kit.MoonPanel; EVENTS is its tab), the photo mode. They stack upward in ButtonSize + ButtonGap steps (the spacing system's), the column
 	-- centred on the right edge's vertical middle; a disc the player lacks or that is hidden takes no place (EdgePresence,
 	-- set below with the discs' own Kit blocks), so the rest close up and the column centres again. On a screen too
-	-- short for them inside ScreenMargin the gap tightens to RowGap (a landscape phone holds all six in one column), and
-	-- on one shorter still the rest continue in a second column further in, from its top down, centred too.
+	-- short for them inside ScreenMargin the gap tightens to RowGap where that keeps TargetSpacing at the HUD scale, and
+	-- otherwise, or on one shorter still, the rest continue in a second column further in, from its top down, centred
+	-- too; on a touch screen the column stands ScreenMargin over the jump button (EdgeJumpAttribute).
 	-- ReplicatedStorage.DalbitPlayer.EdgeSlot places each.
 	EdgeButtons = "Settings,Staff,Dance,Emote,Moon,Photo",
 	-- One edge disc's panel is open at a time (photo mode counts as one): this LocalPlayer attribute, set locally by
@@ -233,6 +234,19 @@ Kit.Display = {
 	-- attribute this prefix and the panel's EdgeSlot.panel name make (EdgeBoxMenu), a Rect, set locally by the panel's
 	-- client while it shows (ReplicatedStorage.DalbitPlayer.EdgeBox, whose header is the contract)
 	EdgeBoxAttribute = "EdgeBox",
+	-- The touch jump button's box on the screen, for the right-edge discs that stand over it (EdgeSlot): this
+	-- LocalPlayer attribute, a Rect in absolute GUI px, set locally by ReplicatedStorage.DalbitPlayer.Sprint while the
+	-- touch controls show (measured from PlayerGui.TouchGui's JumpButton, else Roblox's small-screen place by
+	-- Kit.Player's SprintJump values), nil off touch
+	EdgeJumpAttribute = "EdgeJump",
+	-- Studio only, for phone captures in Play: this LocalPlayer attribute, a Vector3 (width px, height px, touch 1 or
+	-- 0), makes the HUD lay out for that screen and confines each HUD GUI's content to it at the top left
+	-- (ReplicatedStorage.DalbitPlayer.HudViewport, whose header is the contract); outside Studio it is never read
+	ViewportOverrideAttribute = "ViewportOverride",
+	-- A panel covering the rail (the hall DJ panel open on a phone, brief 61 item 158): this LocalPlayer attribute, set
+	-- locally by that panel's client, names the one disc that keeps showing (its DECKS disc); every other disc hides
+	-- until it clears (EdgeSlot.shows). nil while nothing covers the rail
+	EdgeCoverAttribute = "EdgeCover",
 }
 -- The inverted look, a display calling for attention (a lift standing open for its passengers): a solid Led field
 -- with black ink, faded between the two looks
@@ -372,6 +386,7 @@ do
 	D.TagPaddingX = 2 * U -- a tag's text inset from its round ends: tighter than a chip's, as a tag is shorter
 	D.KeyPaddingX = 2 * U -- a key cap's text inset from its sides, for a key wider than KeyCapSize
 	D.PillLargePaddingX = 4 * U -- a large pill's (a toast's) text inset from its round ends: a step past a chip's
+	D.PillToastHeight = 9 * U -- a toast's pill (the MOON toast, BC-MOON-17): shorter than a target, as it is never pressed
 	D.StripPaddingX = 6 * U -- an LED strip's side padding: its readout well in from the strip's ends
 	-- the HUD spec's components, off the grid: a count, the spec's own px and its radii and icons
 	D.OptionRows = 3 -- the rows a list box shows before it scrolls
@@ -380,6 +395,9 @@ do
 	D.KeyCapRadius = 6 -- px of a key cap's corners: a key, not a pill
 	D.SwitchThumb = 14 -- px of a switch's thumb: the spec's, inset inside SwitchHeight
 	D.ListRadius = 18 -- px of a list box's corners: the spec's, a step softer than a panel's
+	-- device px between adjacent touch targets at any HUD scale (docs/ops/ui-loop.md metric 6), after the scale, so off
+	-- the grid: an edge-disc gap that scales below it is not used (EdgeSlot's RowGap tightening)
+	D.TargetSpacing = 8
 	-- an icon's box, px (brief 36 answer 13: line icons drawn from GUI shapes on HudIconShapes.Grid, answer 4), small
 	-- to large, and its line
 	D.IconSmall = 18
@@ -407,13 +425,15 @@ Kit.DisplaySpacing = {
 	"TabHeight", "TrackPadding", "OptionHeight", "ScrollBarWidth", "RowActionWidth", "PillSmallHeight", "KeyCapSize",
 	"TagHeight", "SwitchWidth", "SwitchHeight", "StripHeight", "RailHeight", "TrackRadius", "OptionRows",
 	"StepperButtonWidth", "KeyCapRadius", "SwitchThumb", "ListRadius", "IconSmall", "IconMedium", "IconRegular",
-	"IconLarge", "IconStroke", "TagPaddingX", "KeyPaddingX", "PillLargePaddingX", "StripPaddingX",
+	"IconLarge", "IconStroke", "TagPaddingX", "KeyPaddingX", "PillLargePaddingX", "StripPaddingX", "TargetSpacing",
+	"PillToastHeight",
 }
 Kit.DisplayGrid = {
 	"ScreenMargin", "ButtonSize", "ButtonGap", "PanelPadding", "SectionGap", "RowGap", "ChipHeight", "ChipPaddingX",
 	"LabelHeight", "SliderHitHeight", "KnobSize", "CornerRadius", "GlyphWeight", "TabHeight", "TrackPadding",
 	"OptionHeight", "RowActionWidth", "PillSmallHeight", "KeyCapSize", "TagHeight", "SwitchWidth", "SwitchHeight",
 	"StripHeight", "RailHeight", "TrackRadius", "TagPaddingX", "KeyPaddingX", "PillLargePaddingX", "StripPaddingX",
+	"PillToastHeight",
 }
 -- copies the spacing system into a client's Kit block `t`; returns t
 function Kit.displaySpacing(t)
@@ -435,7 +455,10 @@ do
 	D.TextDisabled = D.Led
 	D.TextDisabledTransparency = 0.8 -- past RingTransparency: dimmer than a ring at rest, still legible as a word
 	D.TextInverted, D.TextInvertedTransparency = D.InvertInk, 0
-	D.TextRoles = "Primary,Secondary,Disabled,Inverted"
+	-- Brass and Robux: a ring spend's words in its ring's colour (the MOON panel's SPEND RING and ROBUX RING, BC-MOON-9a)
+	D.TextBrass, D.TextBrassTransparency = Kit.Palette.Brass[2], 0
+	D.TextRobux, D.TextRobuxTransparency = Kit.Palette.RobuxGreen[2], 0
+	D.TextRoles = "Primary,Secondary,Disabled,Inverted,Brass,Robux"
 	D.LineHeight = 1.2 -- a label of several lines (HudText's `lines`): a fifth of a line between them, so they read
 	                   -- apart at every text size
 end
@@ -492,7 +515,8 @@ do
 	D.ButtonSecondaryFocus = D.Led
 	D.ButtonSecondaryHeight = D.ChipHeight
 	D.ButtonTertiaryFill, D.ButtonTertiaryFillTransparency = D.Button, 1 -- no face: words only
-	D.ButtonTertiaryTextRest, D.ButtonTertiaryTextLit = "Secondary", "Primary"
+	-- full Led words at rest (brief 61 item 160): with no face or ring, the words alone carry the button
+	D.ButtonTertiaryTextRest, D.ButtonTertiaryTextLit = "Primary", "Primary"
 	D.ButtonTertiaryRing, D.ButtonTertiaryRingTransparency = D.Ring, 1 -- no ring in any state
 	D.ButtonTertiaryRingLitTransparency = 1
 	D.ButtonTertiaryFocus = D.Led
@@ -534,10 +558,55 @@ do
 	D.ButtonRobuxMainRingLitTransparency = D.RingLitTransparency
 	D.ButtonRobuxMainFocus = robux
 	D.ButtonRobuxMainHeight = D.MainButtonHeight
-	D.ButtonRoles = "Primary,Secondary,Tertiary,Spend,Robux,Danger,SpendMain,RobuxMain"
+	-- SpendRing and RobuxRing: the MOON panel's ring spends (the States board's roles row, BC-MOON-9a): Spend and Robux
+	-- with the ring at full and the words in its colour (the Brass and Robux text roles)
+	D.ButtonSpendRingFill, D.ButtonSpendRingFillTransparency = D.Button, D.ButtonTransparency
+	D.ButtonSpendRingTextRest, D.ButtonSpendRingTextLit = "Brass", "Brass"
+	D.ButtonSpendRingRing, D.ButtonSpendRingRingTransparency = brass, 0
+	D.ButtonSpendRingRingLitTransparency = D.RingLitTransparency
+	D.ButtonSpendRingFocus = brass
+	D.ButtonSpendRingHeight = D.ChipHeight
+	D.ButtonRobuxRingFill, D.ButtonRobuxRingFillTransparency = D.Button, D.ButtonTransparency
+	D.ButtonRobuxRingTextRest, D.ButtonRobuxRingTextLit = "Robux", "Robux"
+	D.ButtonRobuxRingRing, D.ButtonRobuxRingRingTransparency = robux, 0
+	D.ButtonRobuxRingRingLitTransparency = D.RingLitTransparency
+	D.ButtonRobuxRingFocus = robux
+	D.ButtonRobuxRingHeight = D.ChipHeight
+	D.ButtonRoles = "Primary,Secondary,Tertiary,Spend,Robux,Danger,SpendMain,RobuxMain,SpendRing,RobuxRing"
 	-- the gamepad focus ring (a button's SelectionImageObject): RingWidth wide in its role's Focus colour, this many
 	-- px outside the button's edge, so a RingWidth of clear shows between it and the button's own ring
 	D.ButtonFocusGap = 2 * D.RingWidth
+end
+-- The hall DJ panel's jog (brief 61 item 156; the Main and States boards in docs/detail-notes/61/dj-ui/, drawn by
+-- ReplicatedStorage.DalbitPlayer.MixPanelJog over DalbitMix.MixJogRules, whose header says what each mark is). The band
+-- and the centre are px at JogSize and scale with the jog; the notches, the gaps and the label angle are px (or degrees)
+-- at ReferenceHeight and scale with the panel. Its ring is a ring role's (Lit on air, Rest, Disabled on a partner's deck).
+do
+	local D = Kit.Display
+	D.JogSize = 142 -- px of the Main board's jog: the full panel's at scale 1
+	D.JogTickDegrees = 6 -- a tick round the band every this many degrees (the board's 60 ticks)
+	D.JogTurnSeconds = 1.8 -- the position notch's turn: once round per this much play time (a CDJ's 33 1/3 rpm platter)
+	D.JogTickTransparency = 0.8 -- a tick at 20%: a texture on the band, under the ring
+	D.JogTickDisabledTransparency = 0.9 -- an unavailable jog's ticks at 10%
+	D.JogFillTransparency = D.TrackFillTransparency -- the band's fill at rest: a well, as a track's
+	D.JogHeldFillTransparency = 0.84 -- the fill while a nudge is held, at 16%: plainly pressed
+	D.JogLineTransparency = D.RuleTransparency -- the centre lines top and bottom: an inner rule
+	D.JogCentre = D.PlateSolid -- the centre display's near-black, under the deck letter and the time
+	D.JogCentreEdgeTransparency = D.FieldRingTransparency -- the centre's hairline rim at 30%
+	D.JogCentreSize = 72 -- px of the centre display at JogSize
+	D.JogBandInset = 6 -- px from the jog's edge to the ticked band's outside, at JogSize
+	D.JogBandWidth = 4 -- px of the band, at JogSize
+	D.JogLabelAngle = 45 -- degrees below level of the - and + labels, midway between the centre and the band
+	D.JogCentreGap = 2 -- px between the deck letter and the time
+	-- px (scale 1): a smaller jog shows the time alone (MixPanelConfig.Tabs' Tablet and Compact jogs, as their boards)
+	D.JogLetterMinSize = 120
+	D.JogCueNotchWidth = 2 -- px of the cue notch, standing JogCueNotchOut px out of the centre's rim
+	D.JogCueNotchLength = 7
+	D.JogCueNotchOut = 1
+	D.JogPositionNotchWidth = 6 -- px of the position notch, from the centre's rim inward
+	D.JogPositionNotchLength = 4
+	D.JogPositionNotchRadius = 1 -- px of its corners
+	D.JogFocusGap = 6 -- px from the jog's edge to a pad's half focus ring (the States board's PAD FOCUS)
 end
 
 -- Light fixtures, one entry per type: the light's class and its properties (brightness,
@@ -9367,6 +9436,11 @@ Kit.StadiumBreath = table.freeze({
 	Period = 7, -- seconds of one breath, floor to floor: a slow resting breath (item 57's "slow breathing")
 	Steps = 20, -- levels across the swing: a step too fine to see, and a line written only when its step changes
 })
+-- The players' DJ lines (brief 61 items 70 to 72, 153.1 and 159; DalbitMix): MusicAreaAttribute is the Player attribute the
+-- server (DalbitMix's Mix) keeps true, every MixLineConfig.Tick, while the player's character is in a music area with a DJ
+-- line (the hall's music zone, MixConfig.Audio.HallZone; ECLIPSE and HANMADANG join with their lines), and nil elsewhere;
+-- the DJ LINE disc shows by it (EdgePresence). Read by DalbitMix and its clients, no Build.
+Kit.DjLine = { MusicAreaAttribute = "InMusicArea" }
 -- The DJ screens' level meter and waveform (brief 46 item 55, studio/club/client/DjScreens.client.luau; the rules are
 -- DjScreenLevels'). Read by that client alone, no Build. Spacing is the house's, in the screens' SurfaceGui px.
 Kit.DjScreens = {
@@ -11130,6 +11204,15 @@ Kit.Store = {
 		moon_halo = { Robux = 199, Description = "A softly glowing ring above your head." },
 	},
 }
+-- the VIP pass's perks: one BODY line each under YOURS FOR GOOD in STORE's pane (BC-MOON-10; the Store board), its
+-- MOON multiplier read from Multiplier
+Kit.Store.Passes.Vip.Perks = table.freeze({
+	"GOLD VIP TITLE",
+	"THE VIP SET OF FOUR",
+	string.format("%gX MOON FROM PLAY", Kit.Store.Multiplier.Vip),
+	"A FREE CONFETTI EVERY DAY",
+	"FIRST CALL ON THE VIP BOOTHS",
+})
 for _, group in { Kit.Store.Passes, Kit.Store.Packs, Kit.Store.Moments, Kit.Store.Items } do
 	for _, entry in group do
 		table.freeze(entry)
@@ -13010,7 +13093,6 @@ Kit.MoonPanel = {
 	StoreFull = "FULL", -- a moment's action while the server's queue is full
 	StoreNow = "NOW", -- the moment on show
 	StoreNext = "NEXT", -- the moments waiting
-	StoreMomentFormat = "%s %s", -- a queued moment: its name, then the buyer's name
 	-- ALBUM (decision 29): a grid of cards, a collected one flips on a tap, a missing one an empty silhouette; a
 	-- group's members as a set under its name
 	Hold = "HOLD",                  -- under the grid for the tapped card: lit while it is in hand
@@ -13018,6 +13100,7 @@ Kit.MoonPanel = {
 	DateFormat = "!%Y.%m.%d",       -- that day: os.date's format of the card's time, in UTC
 	SetFormat = "%d OF %d",         -- a set's heading: string.format with the cards held and the set's size
 	Missing = "?",                  -- a silhouette's one glyph
+	MissingGlyphSize = 28,          -- its px (the Album board): ControlTextSize scaled by MissingGlyphScale
 	AlbumColumns = 6,               -- cards across a section of the grid (the wide panel's grid lane and a phone's panel)
 	AlbumStars = "STARS",           -- the heading over the solo stars' cards, beside its SetFormat count
 	Flip = "FLIP",                  -- the pane's button that turns the shown card to its back and again to its front
@@ -13173,6 +13256,8 @@ do
 	V.PaneGap = 3 * U
 	V.MainButtonWidth = D.RowActionWidth
 	V.ConfirmWidth = 53 * U
+	V.StorePreviewHeight = 55 * U -- a STORE tile's preview in the wide pane (BC-MOON-10; the Store board)
+	V.SpendButtonWidth = 40 * U -- a Robux spend (BUY R$ n) and GET MOON in the pane (BC-MOON-12; States C, M, O)
 	V.Confirm = "CONFIRM"
 	V.SpendActionFormat = "%s %s" -- a MOON spend's button: its word, then its MOON price ("CONFIRM MOON 450")
 	V.MoonWidestPrice = 12500 -- the worst-case MOON price every view fits (note n1, the Worst board)
@@ -13184,6 +13269,12 @@ do
 	-- far apart
 	V.LabelValueGap = 6 * U
 	V.ContentGroupGap = 12 * U
+	V.MissingGlyphScale = V.MissingGlyphSize / D.ControlTextSize -- the album's "?" made at the Control size
+	-- GOALS' grid (BC-MOON-3; MoonGoalsGrid): its columns this far apart, the action column never narrower than a row's
+	-- action, and a heading's bonus at least this far after its words
+	V.GoalsColumnGap = 4 * U
+	V.GoalsActionMin = D.RowActionWidth
+	V.GoalsHeadingGap = 6 * U
 	-- motion, seconds (note n1 "Motion"): the panel's resize between tabs, the body's cross-fade, CONFIRM's input
 	-- guard, the wait before BUYING shows, one turn of a preview
 	V.ResizeSeconds = 0.16
@@ -13208,11 +13299,10 @@ do
 	-- the wide panel's frame round its body, reference px: its padding, the header and the edge line's row
 	V.PanelChrome = 2 * D.PanelPadding + V.HeaderHeight + 2 * V.PaneGap
 	-- the compact panel's tighter spacing (the phone and Tablet boards, device px): its padding, the gap before the
-	-- tab track, each tab's side padding, and its frame round its body
+	-- tab track and each tab's side padding (its frame round its body, CompactChrome, follows the compact track's)
 	V.CompactPadding = 3 * U
 	V.CompactHeaderGap = 3 * U
 	V.CompactTabPaddingX = D.RowGap
-	V.CompactChrome = 2 * V.CompactPadding + V.HeaderHeight + 2 * V.PaneGap
 	-- a gamepad's keys while the panel is open (the Focus board): LB and RB step through the tabs, B closes
 	V.TabBackKey = "ButtonL1"
 	V.TabNextKey = "ButtonR1"
@@ -13231,10 +13321,36 @@ do
 	V.NewPillIndexPaddingX = U
 	-- a tab track's option: its words this far in from its round ends (the Tabs board)
 	V.TabPaddingX = 4 * U
+	-- the scroll fades (BC-MOON-18): the slot index lane's at its bottom (Shop, Owned) and the phone slot strip's at its
+	-- ends (PhoneShop, PhoneOwned), each into the glass
+	V.IndexFade = 12 * U
+	V.StripFade = 10 * U
+	-- the compact tab track (BC-MOON-22; the phone and Tablet boards): half a step inside its line and between its tabs,
+	-- a hairline line (the track's height HudLayout.tabsHeight's)
+	V.CompactTrackPadding = U / 2
+	V.CompactTrackLine = Kit.Display.Hairline
+	-- the compact panel's header (the compact track's height) and its frame round its body (brief 61 item 168.1; the
+	-- phone boards' 86 px): CompactPadding inside its RingWidth edge at the top and bottom, the header, one RowGap
+	V.CompactHeaderHeight = Kit.Display.TargetHeight + 2 * (V.CompactTrackPadding + V.CompactTrackLine)
+	V.CompactChrome = 2 * (V.CompactPadding + Kit.Display.RingWidth) + V.CompactHeaderHeight + Kit.Display.RowGap
 	-- STORE's icon tiles: TileColumns across, each TileHeight tall with its TileIcon square at the left
 	V.TileHeight = 16 * U
 	V.TileIcon = 14 * U
 	V.TileColumns = 3
+	-- SHOP's and OWNED's item tiles in the compact panel (the phone and Tablet boards): taller, the icon centred down them
+	V.CompactCardHeight = 21 * U
+	-- the compact item view (BC-MOON-4 and 5; the Phone* item boards and Tablet), device px: the preview by the room the
+	-- panel gives its body (MoonPaneCompact.room), shorter on a phone in the confirms; the item's row (its name, slot
+	-- and line at the left, its price at the right); GIFT TO's mini item row (its thumb) and its recipients, GiftColumns
+	-- across GiftColumnGap apart
+	V.PhonePreviewHeight = 31 * U
+	V.PhoneConfirmPreviewHeight = 29 * U
+	V.PhoneGiftConfirmPreviewHeight = 27 * U
+	V.TabletPreviewHeight = 75 * U
+	V.CompactItemRowHeight = 6 * U
+	V.GiftThumb = Kit.Display.TargetHeight
+	V.GiftColumns = 2
+	V.GiftColumnGap = 6 * U
 end
 -- The item pane, SHOP and OWNED (brief 61 S4; ReplicatedStorage.DalbitPlayer.MoonPane, MoonPaneRules, MoonShopRules,
 -- MoonShopTab and MoonOwnedTab; the boards Shop, Owned, States A to S and the Phone* item boards): the pane's words,
@@ -13246,6 +13362,16 @@ do
 	V.OnShow = "ON SHOW"
 	V.OnTable = "ON TABLE"
 	V.DragToTurn = "DRAG TO TURN"
+	-- while the last input is a gamepad (BC-MOON-16; the Inputs board): the hint's key caps and words in DRAG TO TURN's
+	-- place (RS TURN, then Y and the views joined by ViewsJoin), the caps either side of the tab track (LB, RB), and
+	-- ViewKey (an Enum.KeyCode name) toggling the views
+	V.TurnCap = "RS"
+	V.Turn = "TURN"
+	V.ViewCap = "Y"
+	V.ViewsJoin = " OR "
+	V.TabBackCap = "LB"
+	V.TabNextCap = "RB"
+	V.ViewKey = "ButtonY"
 	-- the EQUIP row's label: a worn item ON ME, a table item AT YOUR TABLE (the Owned board)
 	V.AtYourTable = "AT YOUR TABLE"
 	-- a slot heading's count on the right ("7 ITEMS"), and a played slot's (MOVE, EMOTE: played, never worn)
@@ -13263,6 +13389,7 @@ do
 	V.QuestionBuyFormat = "BUY %s?"
 	V.QuestionGiftFormat = "GIFT TO %s?"
 	V.LeavesFormat = "%s MOON LEAVES %s"
+	V.GiftFromFormat = "%s FROM YOUR %s" -- a MOON gift's confirm line: its price, then the balance (States G)
 	V.UsernameFormat = "@%s"
 	V.Cancel = "CANCEL"
 	-- waiting for the server (P) or Roblox's prompt (C)
@@ -13338,12 +13465,28 @@ do
 	V.StoreMoment = "MOMENT"
 	-- a pack's tile mark: its bonus MOON (StoreBonus_<pack key>), the part of its Moon over the base its Line names
 	V.StoreBonusFormat = "+%s"
+	-- a pack's price row at its right: the balance, then the balance with the pack's MOON (States O)
+	V.BecomesFormat = "%s BECOMES %s"
 	V.StoreBonus_Moon1650 = 150
 	V.StoreBonus_Moon6250 = 1250
 	for key, pack in Kit.Store.Packs do
 		local bonus = V["StoreBonus_" .. key]
 		assert(bonus == nil or (bonus > 0 and bonus < pack.Moon), "Kit.MoonPanel.StoreBonus_" .. key .. ": not a bonus")
 	end
+	-- the pane's STORE extras (BC-MOON-1; States L and M, Store): the pick-one tracks under the preview (the VIP set's
+	-- pieces, PHOTO EXTRAS' filters FilterColumns across) with their words PickPaddingX in from each round end, the
+	-- line under the filters naming the rest of the pass, and NOW and NEXT's grid in a moment's pane: its columns
+	-- QueueColumnGap apart, its rows QueueRowGap apart
+	local U = Kit.Display.Unit
+	V.PickPaddingX = 2 * U
+	V.FilterColumns = 3
+	local frames = 0
+	for _ in Kit.PhotoMode.Frames do
+		frames += 1
+	end
+	V.StoreFiltersNote = string.format("PLUS %d FRAMES AND THE MOONLIGHT STAMP", frames)
+	V.QueueColumnGap = 4 * U
+	V.QueueRowGap = U
 end
 
 -- The panel's item previews (brief 61 S3; ReplicatedStorage.DalbitPlayer.MoonPreview and MoonPreviewRules; note n1

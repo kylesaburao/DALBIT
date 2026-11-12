@@ -1,0 +1,26 @@
+[package]
+name = "seoul-towers"
+version = "0.1.0"
+description = "The Seoul towers' interface nodes: each tower's form placed against the drum (seoul.towers.form) and its joint with the drum (seoul.towers.joint), ported from studio/context's tower kit placement and seoul_towers_joint."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+cache = { path = "../cache" }
+datum = { path = "../datum" }
+geom = { path = "../geom", features = ["serde"] }
+graph = { path = "../graph" }
+kit = { path = "../kit" }
+seoul-core = { path = "../seoul-core" }
+serde.workspace = true
+
+[build-dependencies]
+cache = { path = "../cache" }
+
+[dev-dependencies]
+pysource = { path = "../pysource" }
+# The oracle dump's floats are JSON numbers: float_roundtrip parses each to its exact double.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+
+[lints]
+workspace = true

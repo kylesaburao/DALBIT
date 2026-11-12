@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::analyze::{Analysis, extras};
 use crate::consts::{KIT_FILES, NUMERICS_MANIFEST, NUMERICS_TOOLS, PLAN_FILE};
-use crate::discover::STUDIO;
+use crate::discover::suite_script;
 use crate::error::Error;
 use crate::hold::{self, Hold};
 use crate::numerics::numerics_inputs;
@@ -21,7 +21,7 @@ pub const SHOW_GENERATOR: &str = "docs/detail-notes/45-precomputed-shows/tools/g
 /// The manifests beside it that are show data (`SHOW_MANIFEST_SUFFIX`).
 const SHOW_MANIFEST_SUFFIX: &str = "manifest.json";
 /// A numerics input `<path>#<part>` hashes part of its path's text (`NUMERICS_INPUT_PART`).
-const NUMERICS_INPUT_PART: char = '#';
+pub const NUMERICS_INPUT_PART: char = '#';
 /// The interim rule's folders: a branch touching one lands after the clear (`HOLD_BLOCKED_PREFIXES`).
 pub const HOLD_BLOCKED_PREFIXES: [&str; 2] = ["studio/context/", "studio/build/"];
 
@@ -88,7 +88,7 @@ pub fn suite_reach(
     let mut reader = Reader::new(tree, p);
     let scripts: BTreeMap<String, &str> = suite_list
         .iter()
-        .map(|(name, _)| (format!("{STUDIO}/{name}"), name.as_str()))
+        .map(|(name, _)| (suite_script(name), name.as_str()))
         .collect();
     let mut reach = BTreeMap::new();
     for (name, cmd) in suite_list {

@@ -1,0 +1,83 @@
+--!strict
+-- Offline test of where the hall DJ panel fits beside the right-edge rail and inside the safe insets
+-- (DalbitMix/MixPanelFit.luau, brief 61 items 155 and 158) on Kit's own Kit.Display. Each test names the failure it
+-- catches. Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitMix/tests/mix_panel_fit.luau kit studio/npc/tests/kit.luau
+-- (Kit's source and the stubs' host are its arguments, loaded by kit_arg.luau in studio/player/tests). It prints one
+-- line per test and the totals; it exits with an error when a test fails.
+local Kit = require("../../../../player/tests/kit_arg").load(...)
+local MixPanelConfig = require("../MixPanelConfig")
+local MixPanelFit = require("../MixPanelFit")
+
+local D = Kit.Display
+local TABS_W = MixPanelConfig.Tabs.Width
+-- the Phone board's notch phone: its safe insets, px, as the device reports them (a device's own, no Kit value)
+local NOTCH: MixPanelFit.Safe = { left = 47, right = 47, bottom = 21 }
+
+local passed, failed = 0, 0
+local function expect(cond: boolean, what: string)
+	if not cond then
+		error(what, 2)
+	end
+end
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn :: () -> any)
+	if ok then
+		passed += 1
+		print("PASS " .. name)
+	else
+		failed += 1
+		print("FAIL " .. name .. ": " .. tostring(err))
+	end
+end
+
+-- a rail of `columns` edge discs at scale 1 ButtonGap apart, ScreenMargin in from the right edge
+local function railOf(columns: number): number
+	return D.ScreenMargin + columns * D.ButtonSize + (columns - 1) * D.ButtonGap
+end
+
+test("clear: one edge disc at scale 1 by default, else the rail given, each with ButtonGap to the panel", function()
+	expect(MixPanelFit.clear(D, nil) == D.ScreenMargin + D.ButtonSize + D.ButtonGap, "the default disc column")
+	expect(MixPanelFit.clear(D, 200) == 200 + D.ButtonGap, "a given rail")
+	expect(
+		MixPanelFit.fullMinWidth(D, nil) == MixPanelConfig.Full.Width + 2 * D.ScreenMargin + D.ButtonSize + D.ButtonGap,
+		"the full panel's narrowest screen: the panel, both margins, the disc and its gap"
+	)
+	expect(MixPanelFit.fullMinWidth(D, railOf(2)) > MixPanelFit.fullMinWidth(D, nil), "a wider rail needs more width")
+end)
+
+test("phone: the landscape phones are, the tablets and laptops are not, with one rail column or two", function()
+	for _, w in { 844, 667 } do
+		expect(MixPanelFit.phone(w, D, nil), w .. " px wide is a phone")
+	end
+	for _, w in { 1000, 1024, 1280, 1366, 1510, 1920 } do
+		expect(not MixPanelFit.phone(w, D, nil), w .. " px wide is not a phone")
+		expect(not MixPanelFit.phone(w, D, railOf(2)), w .. " px wide is not a phone with two rail columns")
+	end
+	local edge = TABS_W + D.ScreenMargin + MixPanelFit.clear(D, nil)
+	expect(not MixPanelFit.phone(edge, D, nil), "the Tablet panel just fits beside the rail")
+	expect(MixPanelFit.phone(edge - 1, D, nil), "one px less is a phone")
+end)
+
+test("room: beside the rail off a phone; inside the safe insets (ScreenMargin at least) on one", function()
+	local left, room = MixPanelFit.tabsRoom(1024, D, nil, nil)
+	expect(left == D.ScreenMargin and room == 1024 - D.ScreenMargin - MixPanelFit.clear(D, nil), "a tablet's room")
+	left, room = MixPanelFit.tabsRoom(1024, D, nil, NOTCH)
+	expect(left == D.ScreenMargin, "off a phone the safe insets leave the room beside the rail")
+	left, room = MixPanelFit.tabsRoom(844, D, nil, NOTCH)
+	expect(left == NOTCH.left and room == TABS_W, "the notch phone: the Tablet board's 750 inside 47 px insets")
+	left, room = MixPanelFit.tabsRoom(667, D, nil, nil)
+	expect(left == D.ScreenMargin and room == 667 - 2 * D.ScreenMargin, "a phone with no notch: ScreenMargin each side")
+	left, room = MixPanelFit.tabsRoom(667, D, nil, { left = 1, right = 1, bottom = 1 })
+	expect(left == D.ScreenMargin and room == 667 - 2 * D.ScreenMargin, "an inset under ScreenMargin keeps the margin")
+end)
+
+test("bottom: ScreenMargin, or the bottom safe inset where it is more", function()
+	expect(MixPanelFit.bottom(D, nil) == D.ScreenMargin, "no insets")
+	expect(MixPanelFit.bottom(D, NOTCH) == math.max(D.ScreenMargin, NOTCH.bottom), "the notch phone's home bar")
+end)
+
+print(string.format("%d passed, %d failed", passed, failed))
+if failed > 0 then
+	error("mix_panel_fit: " .. failed .. " failed")
+end

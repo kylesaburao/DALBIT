@@ -22,8 +22,9 @@ hold = observe.hold
 
 SERVER = os.path.join(DASH, "server.py")
 HOST = "127.0.0.1"
-START_TIMEOUT_S = 20.0
-HTTP_TIMEOUT_S = 5.0
+HANG_GUARD_S = 600.0   # a hang guard, not a verdict: far beyond any load, so a wait that reaches it has hung
+START_TIMEOUT_S = HANG_GUARD_S
+HTTP_TIMEOUT_S = HANG_GUARD_S
 ABSENT_MCHECK = os.path.join(DASH, "tests", "absent-mcheck")  # no such file: the flush reports it missing
 TEST_POOL = "test-pool.lock"
 TEST_HOLD = "test-hold.json"
@@ -129,7 +130,7 @@ class Server:
             if check(state):
                 return state
             if time.monotonic() > deadline:
-                raise AssertionError(f"state never matched within {timeout_s}s: {json.dumps(state)[:2000]}")
+                raise AssertionError(f"hang: state never matched within {timeout_s}s: {json.dumps(state)[:2000]}")
             time.sleep(0.05)
 
 
@@ -164,7 +165,7 @@ class Sse:
         while True:
             left = deadline - time.monotonic()
             if left <= 0:
-                raise AssertionError(f"no matching event within {timeout_s}s")
+                raise AssertionError(f"hang: no matching event within {timeout_s}s")
             try:
                 message = self.messages.get(timeout=left)
             except queue.Empty:

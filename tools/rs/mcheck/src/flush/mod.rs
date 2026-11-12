@@ -207,6 +207,6 @@ pub fn flush(paths: &FlushPaths, mode: Mode, now_ms: u64) -> Result<Flushed, Flu
             }
             run::run(paths, now_ms)
         }
-        Mode::WhenDue => when::when_due(paths, now_ms),
+        Mode::WhenDue => when::when_due(paths, now_ms, due::interval(), &when::SystemClock),
     }
 }

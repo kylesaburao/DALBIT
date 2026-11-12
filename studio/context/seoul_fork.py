@@ -104,10 +104,12 @@ def _signal_group(pid: int, signum: int) -> bool:
 
 
 def _end_groups(pids: list[int], grace_s: float) -> None:
-    """SIGTERM to each worker's group, then SIGKILL to the groups still alive after grace_s."""
+    """SIGTERM to each worker's group, then SIGKILL to the groups still alive after grace_s, counted as grace_s /
+    STOP_POLL_S polls of STOP_POLL_S each (no clock is read)."""
     alive = [pid for pid in pids if _signal_group(pid, signal.SIGTERM)]
-    deadline = time.monotonic() + grace_s
-    while alive and time.monotonic() < deadline:
+    for _ in range(round(grace_s / STOP_POLL_S)):
+        if not alive:
+            break
         multiprocessing.active_children()   # reaps the workers that have ended
         time.sleep(STOP_POLL_S)
         alive = [pid for pid in alive if _signal_group(pid, 0)]

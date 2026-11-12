@@ -111,10 +111,7 @@ impl KitDiff<'_> {
         let (Some(old_text), Some(new_text)) = (old_text, new_text) else {
             return Ok(KitChange::every());
         };
-        Ok(kitmap::merge(
-            &kitmap::kit_change(self.p, &old_text, old),
-            &kitmap::kit_change(self.p, &new_text, new),
-        ))
+        Ok(kitmap::file_change(self.p, &old_text, &new_text, old, new))
     }
 
     /// Kit.Palette's changed swatches, spread through Kit by their names (`_palette_change`).

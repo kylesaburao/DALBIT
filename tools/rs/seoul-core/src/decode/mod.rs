@@ -19,11 +19,20 @@ use crate::assemble::{ELEMENTS_KEY, section_module};
 use crate::element::{ElementId, ElementRows};
 use crate::error::{Result, SeoulError, row_error};
 use crate::rows::names::{
-    ATTR_KIND_BOOLEAN, ATTR_KIND_NUMBER, ATTR_KIND_STRING, BOOL_FALSE, BOOL_TRUE, ENCODED_KEYS, KEY_META,
-    KEY_MODEL_ATTRS, KEY_MODEL_TAGS, KEY_MODELS, KEY_PARTS, KEY_STRINGS, MODEL_COLUMNS, NO_STRING, PART_COLUMNS,
-    PIVOT_LEN,
+    ATTR_KIND_BOOLEAN, ATTR_KIND_CFRAME, ATTR_KIND_COLOR3, ATTR_KIND_NUMBER, ATTR_KIND_STRING, ATTR_SCALAR_LEN,
+    BOOL_FALSE, BOOL_TRUE, COLOR3_LEN, ENCODED_KEYS, KEY_META, KEY_MODEL_ATTRS, KEY_MODEL_TAGS, KEY_MODELS, KEY_PARTS,
+    KEY_STRINGS, MODEL_ATTR_COLUMNS, MODEL_COLUMN_LEVEL_OF_DETAIL, MODEL_COLUMNS, MODEL_COLUMNS_WORLD_PIVOT,
+    MODEL_TAG_COLUMNS, NO_STRING, PART_COLUMNS, PIVOT_LEN,
 };
-use crate::rows::{AttrValue, Cell, Col, Finish, Flags, Meta, Model, Part, Pivot, Ref, RowKey, Shape, Stream};
+use crate::rows::{
+    AttrValue, CFrame, Cell, Col, Finish, Flags, LevelOfDetail, Meta, Model, Part, Pivot, Ref, RowKey, Shape, Stream,
+    attr_value_len,
+};
+
+/// A Models row's pivot cells start here (`MODEL_COLUMNS`' `px`).
+const PIVOT_AT: usize = 4;
+/// A ModelAttrs row's cells before its attribute (`MODEL_ATTR_COLUMNS`' `model` and `name`).
+const MODEL_ATTR_HEAD: usize = MODEL_ATTR_COLUMNS.len() - 1 - ATTR_SCALAR_LEN;
 
 /// The kind and key of the one element a whole section decodes into.
 pub const WHOLE_KIND: &str = "section";
@@ -221,27 +230,54 @@ impl<'t> Reader<'t> {
         }
     }
 
-    /// An attribute's (kind, value) cells.
-    fn attr(&self, kind: Number, value: Number, place: &str) -> Result<AttrValue> {
-        let k = kind.value();
-        #[allow(clippy::cast_precision_loss)]
-        let (num, string, boolean) = (
-            ATTR_KIND_NUMBER as f64,
-            ATTR_KIND_STRING as f64,
-            ATTR_KIND_BOOLEAN as f64,
-        );
-        if k == num {
-            Ok(AttrValue::Number(Self::milli(value, place)?))
-        } else if k == string {
-            Ok(AttrValue::Str(self.string(value, true, place)?))
-        } else if k == boolean {
-            Ok(AttrValue::Bool(Self::boolean(value, place)?))
-        } else {
-            Err(row_error(
+    /// An attribute at the start of `cells`: its kind cell and its value cells ([`attr_value_len`]); returns the value
+    /// and the cells it took.
+    fn attr(&self, cells: &[Number], place: &str) -> Result<(AttrValue, usize)> {
+        let Some((kind, rest)) = cells.split_first() else {
+            return Err(row_error(place, "an attribute has no kind cell"));
+        };
+        let k = i64::from(self.index(*kind, place)?);
+        let len = attr_value_len(k).ok_or_else(|| {
+            row_error(
                 place,
-                format!("an attribute kind must be 1, 2 or 3, got {k}"),
-            ))
+                format!("an attribute kind must be {ATTR_KIND_NUMBER} to {ATTR_KIND_COLOR3}, got {k}"),
+            )
+        })?;
+        let value = rest
+            .get(..len)
+            .ok_or_else(|| row_error(place, format!("an attribute of kind {k} needs {len} value cells")))?;
+        let out = match k {
+            ATTR_KIND_NUMBER => AttrValue::Number(Self::milli(value[0], place)?),
+            ATTR_KIND_STRING => AttrValue::Str(self.string(value[0], true, place)?),
+            ATTR_KIND_BOOLEAN => AttrValue::Bool(Self::boolean(value[0], place)?),
+            ATTR_KIND_CFRAME => AttrValue::CFrame(Self::cframe(value, place)?),
+            ATTR_KIND_COLOR3 => {
+                let mut rgb = [0; COLOR3_LEN];
+                for (o, c) in rgb.iter_mut().zip(value) {
+                    let i = self.index(*c, place)?;
+                    *o = u8::try_from(i)
+                        .map_err(|_| row_error(place, format!("a Color3 component must be 0 to 255, got {i}")))?;
+                }
+                AttrValue::Color3(rgb)
+            }
+            other => return Err(row_error(place, format!("attribute kind {other} has no decoder"))),
+        };
+        Ok((out, 1 + len))
+    }
+
+    /// A CFrame's [`PIVOT_LEN`] cells.
+    fn cframe(cells: &[Number], place: &str) -> Result<CFrame> {
+        let mut p = [Milli(0); PIVOT_LEN];
+        if cells.len() != PIVOT_LEN {
+            return Err(row_error(
+                place,
+                format!("a CFrame is {PIVOT_LEN} cells, not {}", cells.len()),
+            ));
         }
+        for (v, c) in p.iter_mut().zip(cells) {
+            *v = Self::milli(*c, place)?;
+        }
+        Ok(CFrame(p))
     }
 
     /// A row of the given width.
@@ -303,21 +339,22 @@ impl<'t> Reader<'t> {
         let mut out = Vec::new();
         for (i, row) in self.list(KEY_MODELS)?.iter().enumerate() {
             let place = self.place(KEY_MODELS, i);
-            Self::width(row, MODEL_COLUMNS.len(), &place)?;
+            Self::model_width(row, &place)?;
             let stream_name = self.string(row[2], false, &place)?;
             let pivot_attr = self.string(row[3], true, &place)?;
             let parent = self.index(row[1], &place)?;
             let pivot = if pivot_attr.is_empty() {
                 None
             } else {
-                let mut p = [Milli(0); PIVOT_LEN];
-                for (k, v) in p.iter_mut().enumerate() {
-                    *v = Self::milli(row[4 + k], &place)?;
-                }
                 Some(Pivot {
                     attr: pivot_attr,
-                    place: p,
+                    place: Self::cframe(&row[PIVOT_AT..PIVOT_AT + PIVOT_LEN], &place)?.0,
                 })
+            };
+            let world_at = MODEL_COLUMNS.len() + 1;
+            let world_pivot = match row.get(world_at..) {
+                Some(cells) if !cells.is_empty() => Some(Self::cframe(cells, &place)?),
+                _ => None,
             };
             out.push(Model {
                 name: self.string(row[0], false, &place)?,
@@ -327,19 +364,26 @@ impl<'t> Reader<'t> {
                 attrs: Vec::new(),
                 tags: Vec::new(),
                 pivot,
+                level_of_detail: self.level_of_detail(row, world_pivot.is_some(), &place)?,
+                world_pivot,
             });
         }
-        for (key, width) in [(KEY_MODEL_ATTRS, 4), (KEY_MODEL_TAGS, 2)] {
+        for key in [KEY_MODEL_ATTRS, KEY_MODEL_TAGS] {
             for (i, row) in self.list(key)?.iter().enumerate() {
                 let place = self.place(key, i);
-                Self::width(row, width, &place)?;
-                let m = self.index(row[0], &place)?;
-                let name = self.string(row[1], false, &place)?;
-                let value = if key == KEY_MODEL_ATTRS {
-                    Some(self.attr(row[2], row[3], &place)?)
+                let (m, name, value) = if key == KEY_MODEL_ATTRS {
+                    let head = row
+                        .get(..MODEL_ATTR_HEAD)
+                        .ok_or_else(|| row_error(&place, format!("{} cells, too few", row.len())))?;
+                    let (value, took) = self.attr(&row[MODEL_ATTR_HEAD..], &place)?;
+                    Self::width(row, MODEL_ATTR_HEAD + took, &place)?;
+                    (head[0], head[1], Some(value))
                 } else {
-                    None
+                    Self::width(row, MODEL_TAG_COLUMNS.len(), &place)?;
+                    (row[0], row[1], None)
                 };
+                let m = self.index(m, &place)?;
+                let name = self.string(name, false, &place)?;
                 let model = usize::try_from(m)
                     .ok()
                     .and_then(|m| m.checked_sub(1))
@@ -354,26 +398,62 @@ impl<'t> Reader<'t> {
         Ok(out)
     }
 
+    /// A Models row's width: [`MODEL_COLUMNS`], one more with [`MODEL_COLUMN_LEVEL_OF_DETAIL`], or that and
+    /// [`MODEL_COLUMNS_WORLD_PIVOT`].
+    fn model_width(row: &[Number], place: &str) -> Result<()> {
+        let width = MODEL_COLUMNS.len();
+        let widths = [width, width + 1, width + 1 + MODEL_COLUMNS_WORLD_PIVOT.len()];
+        if widths.contains(&row.len()) {
+            Ok(())
+        } else {
+            Err(row_error(
+                place,
+                format!(
+                    "{} cells, not one of {widths:?} (with {MODEL_COLUMN_LEVEL_OF_DETAIL}, then the world pivot)",
+                    row.len(),
+                ),
+            ))
+        }
+    }
+
+    /// A Models row's level of detail: none when the row has no [`MODEL_COLUMN_LEVEL_OF_DETAIL`] cell, or when the
+    /// cell is [`NO_STRING`] in a row with a world pivot; any other cell there must name one.
+    fn level_of_detail(&self, row: &[Number], with_pivot: bool, place: &str) -> Result<Option<LevelOfDetail>> {
+        let Some(cell) = row.get(MODEL_COLUMNS.len()) else {
+            return Ok(None);
+        };
+        let name = self.string(*cell, with_pivot, place)?;
+        if name.is_empty() {
+            return Ok(None);
+        }
+        LevelOfDetail::parse(&name)
+            .map(Some)
+            .ok_or_else(|| row_error(place, format!("{MODEL_COLUMN_LEVEL_OF_DETAIL} {name:?}")))
+    }
+
     fn cells(&self, key: RowKey, row: &[Number], place: &str) -> Result<Vec<Cell>> {
-        Self::width(row, key.encoded_width(), place)?;
         let mut out = Vec::with_capacity(key.fields().len());
         let mut at = 0;
         for (_, col) in key.fields() {
-            let c = row[at];
-            at += 1;
-            out.push(match col {
-                Col::Ref(_) => Cell::Ref(Ref::Local(self.index(c, place)?)),
-                Col::Num => Cell::Num(Self::milli(c, place)?),
-                Col::Str => Cell::Str(self.string(c, false, place)?),
-                Col::OptStr => Cell::Str(self.string(c, true, place)?),
-                Col::Bool => Cell::Bool(Self::boolean(c, place)?),
+            let rest = row
+                .get(at..)
+                .filter(|r| !r.is_empty())
+                .ok_or_else(|| row_error(place, format!("{} cells, too few for {}", row.len(), key.name())))?;
+            let (cell, took) = match col {
+                Col::Ref(_) => (Cell::Ref(Ref::Local(self.index(rest[0], place)?)), 1),
+                Col::Num => (Cell::Num(Self::milli(rest[0], place)?), 1),
+                Col::Str => (Cell::Str(self.string(rest[0], false, place)?), 1),
+                Col::OptStr => (Cell::Str(self.string(rest[0], true, place)?), 1),
+                Col::Bool => (Cell::Bool(Self::boolean(rest[0], place)?), 1),
                 Col::Attr => {
-                    let v = row[at];
-                    at += 1;
-                    Cell::Attr(self.attr(c, v, place)?)
+                    let (value, took) = self.attr(rest, place)?;
+                    (Cell::Attr(value), took)
                 }
-            });
+            };
+            at += took;
+            out.push(cell);
         }
+        Self::width(row, at, place)?;
         Ok(out)
     }
 }

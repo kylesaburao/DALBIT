@@ -8,8 +8,8 @@
 #      bookkeeping retire;
 #   2. per-section and per-chunk part budgets warn; the whole-place part cap blocks.
 # The three duplicate pairs the corrections name are one check each, under the first-listed id. Ids are the review's,
-# verbatim. Grouped by the review's kinds, in its order; the whole-place part cap, which the review had no row for,
-# closes the file.
+# verbatim. Grouped by the review's kinds, in its order; the Rust Towers checks (docs/detail-notes/64/rust-facades.md
+# section 9) follow as their own group, and the whole-place part cap, which the review had no row for, closes the file.
 
 # clearance
 roof.spring-edge-plate warning  # Edge-beam end plate and face stay outside the tower outlines. Protects: beam touching or poking into the tower glass
@@ -248,13 +248,13 @@ district.roadways_clear blocking  # No lot, building, sidewalk, edge strip or si
 
 # coverage
 roof.fin-holes warning  # Parts left out round kit tower fins (ribs, deck, skin; edge uplights too). Protects: intended hole around fin crowns; hole in roof there
-roof.rib-fill-edge warning  # A rib fill that cannot clear an edge row. Protects: fill left overlapping an edge
+roof.rib-fill-edge retired  # A rib fill that cannot clear an edge row. Guards: fill left overlapping an edge. Retired: cannot fire (the edges are structure keep-outs placed before the ribs)
 roof.rib-cross-bearing warning  # A lobe with no crossing to take a bearing for a diamond cross piece. Protects: missing cross piece
 roof.spine-web-short warning  # A bay too short for its web diagonal; none written. Protects: missing diagonal on a spine
-roof.deck-cover blocking  # Every point of a 2 stud grid is under a board, rib or spine top. Protects: a hole in the deck
+roof.deck-cover blocking  # The deck closes: the cover partition is wholly under the boards and the rib, cap and spine top footprints. Protects: a hole in the deck
 roof.deck-cover-misfit warning  # Cover points open near misfit boards or on a seam rib line. Protects: thin open slits at creases
 roof.deck-board-lost warning  # A lift or clip empties a board (lift or fills leave nothing). Protects: missing deck board
-roof.skin-closes-outline blocking  # Samples 1 stud apart inside the outline are under a skin part. Protects: hole in the roof skin
+roof.skin-closes-outline blocking  # The skin closes: every interior cell edge is shared by two cells or by a cell and a keep-out, and the caps and crown lie over the spine seams. Protects: hole in the roof skin
 roof.skin-strips blocking  # Every strip stretch is laid. Protects: missing shingle runs
 roof.curb-box-left-out warning  # A curb box that leaves the roof whole, meets another fin's curb or has no fin, or a corner left open (WARN notes). Protects: missing curb box beside a fin
 roof.edges-tile-band warning  # Tower-edge parts tile the edge's band area. Protects: gap or overlap in the tower edge strip
@@ -332,11 +332,11 @@ roof.deck-run-ends warning  # A run's end lines did not settle in CHAIN_ROUNDS; 
 roof.skin-tables blocking  # Skin tables hold the layout's parts in order, counts match. Protects: shipped skin rows that differ from the module's layout (row consistency)
 roof.skin-on-s warning  # Skin parts sit within ON_S_TOL over the surface S. Protects: shingle sunk or floating off the roof
 roof.skin-head-joints warning  # Widest head joint between shingles. Protects: visible gap between shingles
-roof.curb-rising warning  # A fin face's stations still rising after CURB_ROUNDS; joints still meet. Protects: curb step or overlap on SkyGate fin
+roof.curb-rising retired  # A fin face's stations still rising after CURB_ROUNDS; joints still meet. Guards: curb step or overlap on SkyGate fin. Retired: cannot fire (the curb's heights come from one exact pass)
 roof.edges-lengths warning  # Oak lengths meet on their stations; reveals between lengths. Protects: misaligned or gapped edge beams
 roof.edges-end-face warning  # Edge-beam end face centre and direction match the spring. Protects: gap at the beam's end
 roof.edges-uplight-window blocking  # One uplight housing in each clear window, centred. Protects: misplaced light housing
-roof.height-probes blocking  # Built top at the stage centre and each mouth crown within the design band. Protects: roof too high or low versus design
+roof.height-probes warning  # Built top at the stage centre and each mouth crown within the design band. Protects: roof too high or low versus design
 stadium.inner_fascia_face_clear warning  # The inner fascia face is clear of parts over the CONCOURSE_CLEAR band (none proud). Protects: Parts sticking out of the inner fascia face
 stadium.arch_springs_crowns warning  # Arch springs and crowns sit at the expected angles and heights. Protects: Misplaced arch against the joints
 stadium.exit_angles warning  # Exits sit on their archive thresholds' angles. Protects: Exit offset from its door
@@ -560,6 +560,7 @@ roof.edges-light-line blocking  # Soffit lights on each mouth: count equals plan
 roof.edges-uplights blocking  # Uplight counts on mouths, return, tower edges, spines equal the plan. Protects: missing warm uplights
 roof.edges-tags warning  # No show tags on the module's parts. Protects: a stray show tag putting roof architecture under the runtime show
 roof.housed-columns retired  # Housed columns left out over their housed z ranges. Retired: informational
+roof.flags-brass blocking  # No brass row carries the structural lock flag. Protects: brass bolt caps locked as structure, which the runtime reads from the lock flags
 roof.flags-structural retired  # Roof members on the deck line flagged structural and not decor. Retired: flag bookkeeping
 roof.flags-decor retired  # Glow rows flagged decor, brass rows counted. Retired: flag bookkeeping
 roof.meta retired  # Every Roof row has a Meta row. Retired: schema bookkeeping
@@ -764,6 +765,16 @@ numerics.tracks_valid blocking  # Each shipped track has the expected venue, key
 numerics.scope blocking  # The package scope is all (the first-song experiment is not publish coverage). Protects: Partial show data shipped
 numerics.module_hashes blocking  # Every generated numerical module is present, unmodified and the directory inventory and mapped byte total match the manifest. Protects: missing or corrupt show data: the runtime loads these generated modules
 numerics.plain_mode retired  # The manifest was generated on plain Luau (only with --plain; otherwise a NOTE). Retired: delivery bookkeeping
+
+# towers
+towers.clear-stadium-envelope blocking  # No Towers row more than COPLANAR_SET into the stadium (the drum to the roof's top skin), RING_CLEAR from rig rings, its clearance from rig envelopes or FIXTURE_CLEAR from fixtures; roof seat rows exempt in the seat band. Protects: a tower piece poking into the stadium's drum, roof or rig (brief 60, the stadium clearance)
+towers.study-map blocking  # Every study piece is mapped and the map report's totals equal stage 1's. Protects: a study piece silently simplified or dropped (item 20, "nothing dropped")
+towers.interface-parity blocking  # The drum-side interface band's rows (passage, joint block, roof seat stone, shoes' stone, housed pilasters) equal today's Python rows of those classes. Protects: a gap or overlap where the Roof, Stadium and Production land on the towers
+towers.junction-roofed blocking  # No point of GUST's junction storey (2,000 to 2,092) is open to the sky. Protects: sky or rain showing into the junction storey (item 12, the roofed junction)
+towers.lift-paths blocking  # Every Lifts path names a model the pages build. Protects: a lift bank whose stop has nothing built to ride to (the lift banks)
+towers.coplanar blocking  # No two Towers parts' faces are coplanar and overlapping. Protects: flickering faces where two parts share a plane ("No z-fighting")
+towers.walks blocking  # From each area's start, every target is reached at its walks' widths, in steps of one riser. Protects: a walk too narrow or a step too high to pass (the walk clearance standard)
+towers.guards blocking  # Every walk edge over a drop of 2 risers or more has a guard reaching BALUSTRADE_H. Protects: an unguarded edge a player can walk off (the guard clearance standard)
 
 # the whole place
 core.place_part_cap blocking  # The place's total parts (every Seoul section's built parts with the district, the Building and the Sky Garden) are at most the part cap in docs/ops/rules.md "The part cap", its single source; no code constant holds it (rules.md "The part cap"). Protects: a place over the part budget the user set

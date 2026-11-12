@@ -15,7 +15,7 @@ use signal_hook::flag;
 
 /// The signals that stop a job.
 pub const STOP_SIGNALS: [i32; 2] = [SIGTERM, SIGINT];
-/// The check's group's time to end on SIGTERM before it gets SIGKILL: longer than run_suites.py's and seoul_fork.py's
+/// The check's group's time to end on SIGTERM before it gets SIGKILL: longer than run_suites' and seoul_fork.py's
 /// `STOP_GRACE_S`, so a check that ends its own tree on SIGTERM finishes that first.
 pub const STOP_GRACE: Duration = Duration::from_secs(10);
 /// How often a running check, or a stopping one, is looked at.

@@ -1,15 +1,18 @@
 //! The pure core (`analyze`): the suites for a set of changed paths, at their tiers, with the wider set
-//! when a Kit change narrows.
+//! when a Kit change narrows, by key or by section ([`crate::kitrule`]), and the process scripts' and the dashboard's
+//! own suites ([`crate::process`]).
 
 use std::collections::BTreeSet;
 
 use crate::consts::{
-    ATTRIBUTED_EXTS, DOCS_PREFIX, DOCS_TOOLS, KIT_ENTRY, ends_with_any, is_full_suite_file, is_kit_file,
-    is_self_checked,
+    ATTRIBUTED_EXTS, DOCS_PREFIX, DOCS_TOOLS, KIT_ENTRY, ends_with_any, is_dash_tool, is_full_suite_file, is_kit_file,
+    is_process_script, is_rust_tool, is_seoul_suite,
 };
 use crate::kitmap::{self, KitChange};
 use crate::kitreaders::{KitReaders, field_hit, kit_hit};
+use crate::kitrule::{self, KitRule};
 use crate::patterns::Patterns;
+use crate::process::{dash_picks, is_dash_suite, process_picks};
 use crate::py::path::dirname;
 use crate::reads::{Folder, Reader};
 use crate::suites::{Suite, build_suite, takes_kit};
@@ -26,11 +29,13 @@ pub enum Tier {
     Kit,
     /// It reads a folder holding the changed file by a name it can't resolve (`TIER_FOLDER`).
     Folder,
+    /// It is the smoke run for a changed process script ([`crate::process`]); counted only when listed.
+    Smoke,
 }
 
 impl Tier {
     /// Every tier in report order.
-    pub const ALL: [Tier; 4] = [Tier::Direct, Tier::Closure, Tier::Kit, Tier::Folder];
+    pub const ALL: [Tier; 5] = [Tier::Direct, Tier::Closure, Tier::Kit, Tier::Folder, Tier::Smoke];
 
     /// The tier's name as printed.
     pub fn as_str(self) -> &'static str {
@@ -39,6 +44,7 @@ impl Tier {
             Tier::Closure => "closure",
             Tier::Kit => "kit-field",
             Tier::Folder => "folder",
+            Tier::Smoke => "smoke",
         }
     }
 }
@@ -71,6 +77,8 @@ pub struct Analysis {
     pub extras: Vec<String>,
     /// The whole wider set when a Kit change narrows and it holds more, else empty.
     pub wider: Vec<Pick>,
+    /// Which part of docs/BUILDER.md "Heavy runs" item 3a applied, when a Kit file changed.
+    pub kit_rule: Option<KitRule>,
     /// Suites `--only` would also run for the wider set.
     pub wider_extras: Vec<String>,
 }
@@ -98,10 +106,11 @@ pub fn analyze(
     kit_changes: Option<&KitChange>,
 ) -> Analysis {
     let mut reader = Reader::new(tree, p);
-    let real_changed: BTreeSet<String> = changed
-        .iter()
-        .map(|c| tree.real(c))
-        .filter(|r| !is_self_checked(r))
+    let all_changed: BTreeSet<String> = changed.iter().map(|c| tree.real(c)).collect();
+    let process: BTreeSet<String> = all_changed.iter().filter(|r| is_process_script(r)).cloned().collect();
+    let real_changed: BTreeSet<String> = all_changed
+        .into_iter()
+        .filter(|r| !is_rust_tool(r) && !is_process_script(r))
         .collect();
     let full: Vec<String> = real_changed.iter().filter(|c| is_full_suite_file(c)).cloned().collect();
     let suites: Vec<Suite> = suite_list
@@ -117,12 +126,17 @@ pub fn analyze(
     let narrow = kit_touched && kitmap::narrows(change);
     let mut picks = Vec::new();
     let mut wide_picks = Vec::new();
+    let mut generic: BTreeSet<&str> = BTreeSet::new();
     let mut read_paths: BTreeSet<String> = full.iter().cloned().collect();
     for suite in &suites {
         let mut wide_reason = None;
         let mut main_reason = None;
         if kit_touched && takes_kit(suite, &mut reader) {
-            wide_reason = kit_hit(suite, &mut readers, change, &all_blocks);
+            let hit = kit_hit(suite, &mut readers, change, &all_blocks);
+            if !narrow && hit.as_ref().is_some_and(|h| h.generic) {
+                generic.insert(&suite.name);
+            }
+            wide_reason = hit.map(|h| h.reason);
             main_reason = if narrow {
                 field_hit(suite, &mut readers, change)
             } else {
@@ -134,17 +148,50 @@ pub fn analyze(
         picks.extend(pick);
         wide_picks.extend(wide);
     }
-    let unread = plain
-        .iter()
-        .filter(|p| !read_paths.contains(*p) && needs_a_reader(p))
-        .cloned()
+    let not_read: BTreeSet<String> = plain.iter().filter(|p| !read_paths.contains(*p)).cloned().collect();
+    let dash = dash_picks(&suites, &not_read, &names_of(&picks));
+    let dash_suites = suites.iter().any(|s| is_dash_suite(&s.name));
+    let unread = not_read
+        .into_iter()
+        .filter(|p| needs_a_reader(p) && !(dash_suites && is_dash_tool(p)))
         .collect();
     let names: BTreeSet<&str> = suites.iter().map(|s| s.name.as_str()).collect();
-    let wider = if wide_picks.len() > picks.len() {
+    let mut wider = if wide_picks.len() > picks.len() {
         wide_picks
     } else {
         Vec::new()
     };
+    let kit_rule = kit_touched.then(|| kitrule::decide(tree, p, &mut reader, change));
+    if kit_rule.as_ref().is_some_and(KitRule::narrows) {
+        let (left_out, kept): (Vec<Pick>, Vec<Pick>) = picks
+            .iter()
+            .cloned()
+            .partition(|pk| pk.tier == Tier::Kit && (generic.contains(pk.name.as_str()) || is_seoul_suite(&pk.name)));
+        if !left_out.is_empty() && wider.is_empty() {
+            wider = picks;
+        }
+        picks = kept;
+    }
+    let order: Vec<&str> = suites.iter().map(|s| s.name.as_str()).collect();
+    let added: Vec<Pick> = dash
+        .into_iter()
+        .chain(process_picks(
+            &mut reader,
+            &suites,
+            suite_list,
+            &process,
+            &names_of(&picks),
+        ))
+        .collect();
+    picks = in_suite_order(&order, picks, &added);
+    if !wider.is_empty() {
+        let fresh: Vec<Pick> = added
+            .iter()
+            .filter(|a| !names_of(&wider).contains(&a.name))
+            .cloned()
+            .collect();
+        wider = in_suite_order(&order, wider, &fresh);
+    }
     Analysis {
         extras: extras(&names, &picks),
         wider_extras: extras(&names, &wider),
@@ -154,6 +201,7 @@ pub fn analyze(
         unread,
         kit_change: kit_touched.then(|| change.clone()),
         wider,
+        kit_rule,
     }
 }
 
@@ -165,6 +213,19 @@ pub fn extras(names: &BTreeSet<&str>, picks: &[Pick]) -> Vec<String> {
         .filter(|n| !selected.contains(*n) && selected.iter().any(|s| n.contains(s)))
         .map(|n| (*n).to_owned())
         .collect()
+}
+
+/// The names of `picks`.
+fn names_of(picks: &[Pick]) -> BTreeSet<String> {
+    picks.iter().map(|p| p.name.clone()).collect()
+}
+
+/// `picks` and `added` (no name in both) in the order of `order`, the suites' discovery order.
+fn in_suite_order(order: &[&str], picks: Vec<Pick>, added: &[Pick]) -> Vec<Pick> {
+    let mut all = picks;
+    all.extend(added.iter().cloned());
+    all.sort_by_key(|pk| order.iter().position(|n| *n == pk.name));
+    all
 }
 
 fn needs_a_reader(path: &str) -> bool {

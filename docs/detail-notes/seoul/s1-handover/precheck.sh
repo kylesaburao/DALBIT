@@ -9,7 +9,7 @@
 #        studio/Workspace.README.lua: union of both sides, section-numbered blocks in number order;
 #        anything else: stop, print the conflicted files and the worktree path, exit 2;
 #   3. regenerates seoul_plan.py and district_plan.py and commits them in the throwaway worktree;
-#   4. runs seoul_plan.py --check and run_suites.py --only seoul --only district;
+#   4. runs seoul_plan.py --check and run_suites --only seoul --only district;
 #   5. prints a summary (every FAIL and WARN line with its section prefix, suite counts and failing
 #      suite names), then PRECHECK DONE.
 # It never pushes, never touches studio/gates/code_quality_baseline.json, and leaves the worktree in place.
@@ -137,7 +137,7 @@ git add -- studio/context/SeoulPlan*.luau studio/context/DistrictPlan.luau \
 git diff --cached --quiet || git commit -q -m "precheck: regenerate SeoulPlan and DistrictPlan"
 python3 studio/context/seoul_plan.py --check >"$LOGS/check.log" 2>&1
 CHECK=$?
-python3 studio/gates/run_suites.py --only seoul --only district >"$LOGS/suites.log" 2>&1
+tools/rs/bin/run_suites --only seoul --only district >"$LOGS/suites.log" 2>&1
 SUITES=$?
 
 echo

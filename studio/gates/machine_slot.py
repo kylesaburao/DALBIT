@@ -7,7 +7,7 @@ the command's stdout:
 It takes the slot, then replaces itself with COMMAND (exec), so COMMAND's exit status, signals and stdout are the caller's
 directly and the slot stays held until COMMAND and every child that inherited the slot's file have ended; the OS frees it
 when they die, however they die. COMMAND runs with machine_lock.held_env, so a heavy process under it inherits the slot.
-Under a parent that already holds a slot (machine_lock.LOCK_HELD_ENV, a suite under run_suites.py) it uses that slot and
+Under a parent that already holds a slot (machine_lock.LOCK_HELD_ENV, a suite under run_suites) it uses that slot and
 never waits, so it can't deadlock on its parent.
 
 --cwd runs COMMAND in DIR. --output sends COMMAND's stdout and stderr to FILE, after the slot is taken. The pool's

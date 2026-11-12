@@ -147,7 +147,8 @@ what the room hears, which is nothing the DJ's own meter and waveform don't alre
 
 **With no player DJ.** The house track drives the same rules, with heights halved:
 - its track and position come from `SoundSync`'s hall zone, and its grid from `HallTrackData`;
-- L comes from its bass curve times the `MusicRooms` level.
+- L comes from its bass curve times the `MusicRooms` level, and it pulses only while its rms times that level is
+  audible, so it doesn't pulse where the hall's fader is 0.
 
 With nothing playing, or no analysis, the lights stay at rest.
 
@@ -162,9 +163,11 @@ With nothing playing, or no analysis, the lights stay at rest.
   never touched.
 
 **Lightsticks in the hall.**
-- `MixLights` publishes the summed pulse on one attribute, `HallPulse` (0 to 1). It sits on a client-made Folder,
-  `HallLights`, under the player's PlayerGui, both names in `MixNames`. This is the 0 to 1 envelope `ProfileFxClient`
-  reads from ClubRig.
+- `MixLights` publishes the pulse on one attribute, `HallPulse` (0 to 1), over a full-weight beat's height at the
+  current L and scale, so a full-weight beat reaches 1 under the house track and the decks as ClubRig's `Beat` does
+  (in a deck blend a beat's peak is its deck's weight). It sits on a client-made Folder, `HallLights`, under the
+  LocalPlayer (a respawn clears PlayerGui, not the Player), both names in `MixNames`. The fixtures' own pulse
+  heights are unchanged.
 - `ProfileFxClient` tests each lightstick part's own position with the same pure gate predicate,
   `MixLightRules.inGate(position)`, as it calls `VenueHere.at` today, and reads `HallPulse` while it holds. The HOLO and UNBROKEN lightsticks then pulse
   with the hall's beat.

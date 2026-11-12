@@ -1,15 +1,16 @@
 --!strict
 -- The hall player DJ line's HUD, on each client (docs/detail-notes/61/dj-workflow.md sections 1 and 2; brief 61 items 93, 128 and
 -- 132). It reads what the server publishes (the HallMixLine Configuration's MixLineNames.Strip attributes and the local Player's
--- MixLineNames.Mine attributes), has MixLineView turn them into rows, and has MixLineHudView draw them: ON THE DECKS and NEXT with
--- SKIP DJ and the vote's YES and NO at the top edge, and the player's own YOU ARE 3RD with LEAVE DJ LINE, YOU'RE UP with TAKE THE
--- DECKS, and a B2B invite's ACCEPT and DECLINE. A press sends its line verb to the MixNames.Remote.Request remote as the one-field
--- request MixState.Shape gives it; the server checks it. It also copies the player's own Action word onto the console's one
+-- MixLineNames.Mine attributes), has MixLineView turn them into rows, and has MixLineHudView draw them at the screen's left edge
+-- under the chat window (brief 61 item 149): the player's own YOU ARE 3RD with LEAVE DJ LINE, YOU'RE UP, TAKE THE DECKS with
+-- its clock, a B2B invite's ACCEPT and DECLINE, the turn-end card with REJOIN DJ LINE, and the vote card's SKIP DJ and the
+-- vote's YES and NO; nothing names the player on the decks. A turn-end card the gamepad's B closed (MixLineHudView) stays
+-- closed until its end: the next card, with another end, shows (MixLineView.model's closedEndsAt). A press sends its line
+-- verb to the MixNames.Remote.Request remote as the one-field request MixState.Shape gives it; the server checks it. It also copies the player's own Action word onto the console's one
 -- ProximityPrompt (found under Workspace by MixLineNames.Console), so each player's prompt reads their own words, and turns the
 -- prompt off for a player on the decks.
 -- It redraws when an attribute changes (coalesced to once a frame) and once on each second boundary of a clock on screen (the
--- model's refreshAt); nothing runs per frame. The DANGER ring's colour is MixDanger's (shared with the DJ panel); without it the
--- danger buttons keep the LED ring. Hall presence is not published to clients yet, so the strip shows wherever a
+-- model's refreshAt); nothing runs per frame. Each button's look is its role's (MixLineHudView). Hall presence is not published to clients yet, so the vote card shows wherever a
 -- player DJs, with one warning. Every connection and instance is the script's scope's.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.MixLineHud. Mirror of
 -- studio/player/client/MixLineHud.client.luau in the project folder.
@@ -22,7 +23,6 @@ local MixLineView = require("../DalbitMix/MixLineView")
 local MixNames = require("../DalbitMix/MixNames")
 local Scope = require("../DalbitShared/Scope")
 local LineWhenChild = require("./LineWhenChild")
-local MixDanger = require("./MixDanger")
 local MixLineHudView = require("./MixLineHudView")
 local PlayerNames = require("./PlayerNames")
 
@@ -43,14 +43,6 @@ local function warnOnce(reason: string, message: string)
 		warned[reason] = true
 		warn(MODULE .. message)
 	end
-end
-
-local function dangerRing(): Color3?
-	local colour = MixDanger.ring()
-	if colour == nil then
-		warnOnce("danger", `{MixDanger.MISSING}, so danger buttons keep the LED ring`)
-	end
-	return colour
 end
 
 -- ---------------------------------------------------------------- presses
@@ -80,9 +72,19 @@ end)
 
 -- ---------------------------------------------------------------- the rows
 local config: Instance? = nil
+local closedEndsAt: number? = nil -- the end of the turn-end card the player closed
+local schedule: () -> ()
+local function mineOf(): MixLineView.Mine
+	return MixLineView.mineOf(function(name: string): unknown
+		return player:GetAttribute(name)
+	end)
+end
 local view = MixLineHudView.new(player:WaitForChild(PlayerNames.Roblox.PlayerGui), {
 	send = send,
-	danger = dangerRing(),
+	close = function()
+		closedEndsAt = mineOf().setWordEndsAt
+		schedule()
+	end,
 	player = player,
 	edgeOpen = Kit.Display.EdgeOpenAttribute,
 	edgeBox = Kit.Display.EdgeBoxAttribute,
@@ -90,12 +92,6 @@ local view = MixLineHudView.new(player:WaitForChild(PlayerNames.Roblox.PlayerGui
 local pending: thread? = nil
 local timed: thread? = nil
 local prompt: ProximityPrompt? = nil
-
-local function mineOf(): MixLineView.Mine
-	return MixLineView.mineOf(function(name: string): unknown
-		return player:GetAttribute(name)
-	end)
-end
 
 local function syncPrompt(mine: MixLineView.Mine)
 	local target = prompt
@@ -121,7 +117,7 @@ function refresh()
 	end)
 	local mine = mineOf()
 	local now = Workspace:GetServerTimeNow()
-	local model = MixLineView.model(strip, mine, now, true)
+	local model = MixLineView.model(strip, mine, now, true, closedEndsAt)
 	view.render(model)
 	syncPrompt(mine)
 	local at = model.refreshAt
@@ -133,7 +129,7 @@ function refresh()
 	end
 end
 
-local function schedule()
+function schedule()
 	if pending ~= nil then
 		return
 	end
@@ -149,7 +145,7 @@ local function watch(target: Instance, names: { [string]: string })
 	end
 end
 
-warnOnce("presence", "the hall's presence is not published to clients, so the strip shows wherever a player DJs")
+warnOnce("presence", "the hall's presence is not published to clients, so the vote card shows wherever a player DJs")
 watch(player, MixLineNames.Mine)
 LineWhenChild(ReplicatedStorage, MixLineNames.State.Name, scope, function(found)
 	config = found

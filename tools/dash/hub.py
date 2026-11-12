@@ -4,7 +4,8 @@ The state (what GET /state returns and the page shows):
     tasks       task id -> the folded task (fold.py)
     needs_user  the open needs-user items, oldest first
     journals    writer -> {offset, malformed, resets, pending} (journal.Health)
-    server      {started, snapshot (how the state was restored), notify_rejected}
+    server      {started, snapshot (how the state was restored), notify_rejected}, and keys the server sets for a
+                while (set_server, drop_server)
     parts       the observed parts other modules set by key (set_part), each pushed when its value changes
 
 Each change goes to every subscriber as one SSE message: `task` with {task, value} for a changed task, `part` with
@@ -119,15 +120,33 @@ class Hub:
             if self.health.get(chunk.writer) != chunk.health:
                 self.health[chunk.writer] = chunk.health
                 self.dirty = True
-                self._broadcast(message(EVENT_PART, {"key": KEY_JOURNALS,
-                                                     "value": {w: asdict(h) for w, h in self.health.items()}}))
+                self._push_journals_locked()
         self._after(applied)
         return len(applied)
+
+    def _push_server_locked(self) -> None:
+        self._broadcast(message(EVENT_PART, {"key": KEY_SERVER, "value": self.server}))
+
+    def _push_journals_locked(self) -> None:
+        self._broadcast(message(EVENT_PART, {"key": KEY_JOURNALS,
+                                             "value": {w: asdict(h) for w, h in self.health.items()}}))
 
     def reject_notify(self) -> None:
         with self.lock:
             self.server["notify_rejected"] += 1
-            self._broadcast(message(EVENT_PART, {"key": KEY_SERVER, "value": self.server}))
+            self._push_server_locked()
+
+    def set_server(self, key: str, value: object) -> None:
+        """Sets a key of the server block and pushes the block."""
+        with self.lock:
+            self.server[key] = value
+            self._push_server_locked()
+
+    def drop_server(self, key: str) -> None:
+        """Removes a key of the server block and pushes the block."""
+        with self.lock:
+            self.server.pop(key, None)
+            self._push_server_locked()
 
     def set_part(self, key: str, value: object) -> None:
         """Sets an observed top-level part; subscribers get it only when it changed."""
@@ -146,12 +165,13 @@ class Hub:
             return dict(self.health), [self.fold.events[i] for i in self._journal_ids]
 
     def restore(self, health: dict, seen: list) -> None:
-        """Restores a snapshot's journal health and its events, which were read from journals."""
+        """Restores a snapshot's journal health and its events, which were read from journals, and pushes both."""
         with self.lock:
             self.health = dict(health)
             self._apply_locked(seen)
             self._journal_ids.update(dict.fromkeys(e["id"] for e in seen))
             self.dirty = False
+            self._push_journals_locked()
 
     def subscribe(self) -> tuple:
         """(subscriber, the whole state as a `state` message), registered together."""

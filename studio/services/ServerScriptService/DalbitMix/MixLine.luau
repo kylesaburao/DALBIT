@@ -4,7 +4,7 @@
 -- seams in its Deps (the decks, the shift book, the profile counter, the Goals and crowd buses), and publishes what the hall and
 -- each player see through deps.publish. No Roblox API: every player is a user id and every seam is passed in (Mix.server wires the
 -- real ones), so tests/mix_line.luau drives it with stubs. Requires the rules, the view, MixLineApply and MixLineTypes.
---   MixLine.new(deps) -> MixLine
+--   MixLine.new(deps) -> MixLine   the line's turn cap reads deps.longestTrackSeconds (MixLineRules.setLongestTrack)
 --   The player's acts (each runs the rules, applies the events and publishes; a refusal is a warning, never a throw):
 --     join(id) (needs the DJ role through deps.hooks.may: a locked player sees UNLOCK), leaveLine(id), takeDecks(id),
 --     leaveDecks(id), invite(host, guest), accept(id), decline(id), voteStart(id), vote(id, approve)
@@ -23,7 +23,7 @@
 --   publish adds the turn's played track keys (the tracks that were on air, Strip.played) to the strip
 --   actionOf(id)              the MixLineNames.Action the console prompt does for this player now
 -- Types: MixLine (the table new returns), plus MixLineTypes' Deps, Decks and Hooks.
--- ModuleScript at ServerScriptService.DalbitMix.MixLine. Tested through tests/mix_line.luau.
+-- ModuleScript at ServerScriptService.DalbitMix.MixLine. Tested through tests/mix_line.luau and tests/mix_line_cap.luau.
 local MixConfig = require("../../ReplicatedStorage/DalbitMix/MixConfig")
 local MixLineConfig = require("../../ReplicatedStorage/DalbitMix/MixLineConfig")
 local MixLineNames = require("../../ReplicatedStorage/DalbitMix/MixLineNames")
@@ -73,17 +73,27 @@ local function newCtx(deps: Deps): Ctx
 		ratings = {},
 		played = {},
 		jobs = {},
+		jobsMoon = {},
 		ending = {},
+		rear = {},
 		houseHeld = false,
-		heldDeck = nil,
 		result = nil,
 		notices = {},
 		sets = {},
 	}
 end
 
-local function viewIds(ctx: Ctx): { [number]: boolean }
+-- every player with something to see: in the hall, in the line, on a turn, or holding a turn-end card until it ends (wherever
+-- they are, even after they leave: the publisher skips a player who is gone); an ended card is dropped here
+local function viewIds(ctx: Ctx, now: number): { [number]: boolean }
 	local ids: { [number]: boolean } = {}
+	for id, set in ctx.sets do
+		if now < set.endsAt then
+			ids[id] = true
+		else
+			ctx.sets[id] = nil
+		end
+	end
 	local line = ctx.line
 	for id in line.hall do
 		ids[id] = true
@@ -119,21 +129,20 @@ local function publish(ctx: Ctx, now: number)
 	local deps = ctx.deps
 	notePlayed(ctx)
 	local mine: { [number]: MixLineView.Mine } = {}
-	for id in viewIds(ctx) do
+	for id in viewIds(ctx, now) do
 		local view = MixLineView.mine(ctx.line, id, now, deps.nameOf)
 		local notice = ctx.notices[id]
 		if notice ~= nil and now < notice.endsAt then
 			view.notice = notice.word
 		end
 		local set = ctx.sets[id]
-		if set ~= nil and now < set.endsAt then
-			view.setWord, view.setWordEndsAt = set.word, set.endsAt
-		elseif set ~= nil then
-			ctx.sets[id] = nil
+		if set ~= nil then
+			view.setWord, view.setWordEndsAt, view.setOutcome = set.word, set.endsAt, set.outcome
+			view.setGrades, view.setShift, view.setJobs = set.grades, set.shift, set.jobs
 		end
 		mine[id] = view
 	end
-	local strip = MixLineView.strip(ctx.line, now, deps.nameOf, ctx.result)
+	local strip = MixLineView.strip(ctx.line, now, ctx.result)
 	if #ctx.played > 0 then
 		strip.played = table.concat(ctx.played, MixLineNames.Encoding.PlayedSeparator)
 	end
@@ -164,6 +173,7 @@ end
 function MixLine.new(deps: Deps): MixLine
 	local ctx = newCtx(deps)
 	local line = ctx.line
+	MixLineRules.setLongestTrack(line, deps.longestTrackSeconds)
 
 	-- runs one of the rules' acts: its events are applied, then the view is published
 	local function act(rules: (now: number) -> { Event })

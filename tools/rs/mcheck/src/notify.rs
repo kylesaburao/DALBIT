@@ -16,9 +16,9 @@ pub const NOTIFY_BUDGET: Duration = Duration::from_millis(200);
 /// For tests only: the environment variable that overrides [`NOTIFY_BUDGET`] with a whole number of milliseconds, so a
 /// test that checks what the server receives doesn't depend on the machine's load. Calls never set it.
 pub const NOTIFY_BUDGET_ENV: &str = "MCHECK_NOTIFY_TIMEOUT_MS";
-/// For tests only: when this environment variable is set (to anything), the binary prints the notify's own measured
-/// duration on stderr as one line, [`NOTIFY_TRACE_PREFIX`] then whole microseconds, so a timing test measures the
-/// notify and not the process's start-up. Calls never set it.
+/// For measurements only: when this environment variable is set (to anything), the binary prints the notify's own
+/// measured duration on stderr as one line, [`NOTIFY_TRACE_PREFIX`] then whole microseconds, so a timing measures the
+/// notify and not the process's start-up. Calls and tests never set it.
 pub const NOTIFY_TRACE_ENV: &str = "MCHECK_TRACE_NOTIFY";
 /// The start of the trace line [`NOTIFY_TRACE_ENV`] turns on; the notify's duration in microseconds follows it.
 pub const NOTIFY_TRACE_PREFIX: &str = "mcheck: notify_us=";

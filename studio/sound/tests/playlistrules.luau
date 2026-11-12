@@ -167,11 +167,19 @@ test("a hand gives the decks the track on and its start; a paused one's start as
 	eq(act, Act.Warn, "not handed while the built track loops (the hall stayed silent)")
 	eq(key, nil, "the built track is no track to hand")
 	eq(start, nil, "no start for it")
-	act, key, start = rules.hand(handed("A", 1000, LENGTH, nil), 1100)
-	eq(act, Act.Refuse, "already handed")
-	eq(key, nil, "nothing handed twice")
-	eq(start, nil, "no start handed twice")
 end)
+
+test(
+	"a hand while already handed (the decks left with a release pending) keeps the zone the decks', not Refuse or Warn (the taker was seated with no decks)",
+	function()
+		local act, key, start = rules.hand(handed("A", 1000, LENGTH, nil), 1100)
+		eq(act, Act.Keep, "still handed")
+		eq(key, nil, "no track handed twice: the decks hold their own")
+		eq(start, nil, "no start handed twice")
+		act = rules.hand(handed("A", 1000, LENGTH, 40), 1100)
+		eq(act, Act.Keep, "still handed while paused")
+	end
+)
 
 test("while handed the transport refuses: pause, resume, seek, and a skip or pick or staff verb", function()
 	local d = handed("A", 1000, LENGTH, nil)

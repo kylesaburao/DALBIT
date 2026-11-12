@@ -6,7 +6,8 @@
 //! [`Kit::load`] reads the files, parses them whole (Luau's full grammar: a text Luau wouldn't parse is a
 //! [`KitError::Parse`] naming the line) and evaluates them statically. Lookups take a path of keys (`["Detail",
 //! "JOINT_TOL"]`; a segment that is an integer names a list index first, else the string key): [`Kit::value`],
-//! [`Kit::number`], [`Kit::str`], [`Kit::table`], [`Kit::list`] and [`Kit::fingerprint`].
+//! [`Kit::number`], [`Kit::str`], [`Kit::table`], [`Kit::list`] and [`Kit::fingerprint`]. [`Kit::load_module`] reads
+//! another module the same way (a context module's finish table), its requires of modules outside Kit unknown.
 //!
 //! # The static subset
 //!
@@ -37,8 +38,11 @@
 //! or branch that may return are not run but traced: whatever they may change becomes unknown, so a value is never
 //! one Kit's run would change. A table they iterate is changed only where they write through its entries; a table
 //! they pass to a function that may keep it, store, alias in a stored place or return is unknown throughout (with
-//! the tables it holds); a field or local they assign is unknown. A static assignment after the trace makes that key
-//! known again. A call or write through a value known only when Kit runs repeats the marks of the trace that made
+//! the tables it holds); a field or local they assign is unknown, and a table written with a key known only when Kit
+//! runs is unknown throughout, except a write keyed by a generic `for`'s key variable over a table whose keys are all
+//! known (`for name, v in SIGNATURE do F[name] = v[1] end`, the variable assigned nowhere in the loop): it marks only
+//! those keys' fields, and the tables the value it stores may be are recorded, so a later call or write through one
+//! of those fields marks them. A static assignment after the trace makes that key known again. A call or write through a value known only when Kit runs repeats the marks of the trace that made
 //! it, and one the trace can't follow at all (a callable table, code in an interpolated string) makes everything
 //! unknown ([`Kit::untraceable`] lists them; today's Kit has none).
 //!
@@ -50,6 +54,7 @@
 //! `cache`'s [`cache::FingerprintBuilder`]; a block's fingerprint covers every statement that fills it, and a path
 //! through a value that isn't static has none ([`KitError::NotStatic`]).
 
+mod assigns;
 mod ast;
 mod builtins;
 mod call;
@@ -73,10 +78,11 @@ mod token;
 mod value;
 mod values;
 mod walk;
+mod walk_keys;
 mod walk_res;
 
 pub use call::MAX_CALL_DEPTH;
 pub use error::{KitError, Place};
-pub use kit::{FINGERPRINT_DOMAIN, Kit};
+pub use kit::{FINGERPRINT_DOMAIN, KIT_NAME, Kit};
 pub use source::{KIT_MODULES, PLAN_MODULE, REQUIRE_FORM};
 pub use value::{Color3, EnumItem, Key, RGB_MAX, Table, Value, Vector3};

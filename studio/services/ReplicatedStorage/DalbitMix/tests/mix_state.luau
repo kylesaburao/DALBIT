@@ -282,6 +282,36 @@ test(
 	end
 )
 
+test(
+	"the server's louder deck goes out as Attr.Shared.Louder and back: a deck id, or Encoding.NoDeck for none (the panel and the lights read their own louder deck and disagreed with the judge)",
+	function()
+		local s = sample()
+		s.louder = MixNames.Deck.B
+		local attrs = MixState.encode(s)
+		expect(attrs[Attr.Shared.Louder] == MixNames.Deck.B, "the louder deck was not written")
+		local back = MixState.decode(attrs)
+		expect(back ~= nil and back.louder == MixNames.Deck.B, "the louder deck did not come back")
+		local none = MixState.encode(MixState.empty())
+		expect(none[Attr.Shared.Louder] == MixNames.Encoding.NoDeck, "no louder deck was not written as NoDeck")
+		local noneBack = MixState.decode(none)
+		expect(noneBack ~= nil and noneBack.louder == nil, "NoDeck did not decode as no louder deck")
+	end
+)
+
+test(
+	"decode refuses a louder deck that is missing or not a deck (a stale or garbled key would light the wrong deck)",
+	function()
+		local attrs: { [string]: unknown } = table.clone(MixState.encode(sample()))
+		attrs[Attr.Shared.Louder] = nil
+		local state, why = MixState.decode(attrs)
+		expect(state == nil and string.find(tostring(why), Attr.Shared.Louder, 1, true) ~= nil, tostring(why))
+		attrs[Attr.Shared.Louder] = "C"
+		expect(MixState.decode(attrs) == nil, "a deck that does not exist was read")
+		attrs[Attr.Shared.Louder] = 1
+		expect(MixState.decode(attrs) == nil, "a number was read as a deck")
+	end
+)
+
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))

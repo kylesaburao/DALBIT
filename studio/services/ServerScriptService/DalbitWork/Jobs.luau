@@ -9,8 +9,9 @@
 --   jobs.start(player, chip, entry)  the player works chip (WorkRules.chips' copy) as roster entry (nil for a seat chip):
 --                           its role, its zones (WorkRules.zonesOf: none for an entry that works no queue), its pickup and
 --                           its post's stand, where the house's NPC worked (StaffBus.postOf)
---   jobs.stop(player)       the job in hand goes back open (Service.giveBack; a Cook job tells LineHooks.stopped, a GRILL FOR GUESTS
---                           visit TablesideHooks.stopped); the player's offers end; the front roles' claims (ctx.front) given up
+--   jobs.stop(player)       the job in hand goes back open (Service.giveBack) after JobPress.drop (a hold tells
+--                           LineHooks.holdEnded, a Cook job LineHooks.stopped, a GRILL FOR GUESTS visit TablesideHooks.stopped);
+--                           the player's offers end; the front roles' claims (ctx.front) given up
 --   jobs.step(now)          every WorkConfig.Tick with os.clock(): a job dropped meanwhile (its party left) leaves the hand;
 --                           one not stepped on for HoldSeconds goes back open with the line Released (decision 4,
 --                           WorkRules.stale); a held GRILL FOR GUESTS visit asks the food side whether it is over
@@ -30,7 +31,8 @@
 --                           (the called trays' ticket ids, sorted) and held ({ HeldJob }: each clocked-in player's job
 --                           in hand, its kind, ticket, and for a Cook its method and current step's index)
 -- One shuffle seed per pass (Jobs.new's), so two PASS workers see one pass. Jobs.new registers StaffBus.setPlayerTickets:
--- the ticket a player's Carry or Lift holds now (lift true for a Lift's), so Life steps the player's tray hand with it.
+-- the tickets a player's tray hand carries now (JobRules.handTickets: a Lift's, a kitchen or lift Carry's, never a bar
+-- lane's; lift true for a Lift's), so Life steps the player's tray hand with them.
 --   jobs.request(player, verb, a, b) -> boolean  a press (JobPress.request); true when the view may have changed
 --   jobs.numberOf(key) -> number?  a table's number for the HOST panel
 -- Types: Jobs, JobView, HeldJob, Floor, CookView.
@@ -42,10 +44,8 @@ local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
 local WorkRules = require(ReplicatedStorage.DalbitWork.WorkRules)
 local JobOffers = require("./JobOffers")
 local JobPress = require("./JobPress")
-local LineHooks = require("./LineHooks")
 local JobStations = require("./JobStations")
 local JobTypes = require("./JobTypes")
-local TablesideHooks = require("./TablesideHooks")
 local TablesidePress = require("./TablesidePress")
 
 export type JobView = {
@@ -129,11 +129,8 @@ function Jobs.new(ctx: JobTypes.Ctx): Jobs
 	local function stop(player: Player)
 		local p = env.players[player]
 		env.players[player] = nil
-		if p ~= nil and p.cook ~= nil then
-			LineHooks.stopped(player) -- the shift ended or the player left with a Cook job in hand
-		end
-		if p ~= nil and p.grill ~= nil then
-			TablesideHooks.stopped(player, p.grill.key) -- ... or with a GRILL FOR GUESTS visit in hand
+		if p ~= nil then
+			JobPress.drop(p) -- the shift ended or the player left: told as any drop is
 		end
 		ctx.front.stop(player)
 		local _, q = JobOffers.queueOf(env)
@@ -207,17 +204,15 @@ function Jobs.new(ctx: JobTypes.Ctx): Jobs
 		stepCover(k, q, now)
 	end
 
-	-- the tickets a player's Carry or Lift holds now, for StaffBus's tray hands
+	-- the tickets a player's tray hand carries now (JobRules.handTickets), for StaffBus's tray hands
 	local function playerTickets(taker: any): ({ number }, boolean)
 		local p = env.players[taker]
 		local job = if p ~= nil then p.job else nil
-		if p == nil or job == nil or p.ticket == nil then
+		local k = JobOffers.queueOf(env)
+		if p == nil or job == nil or p.ticket == nil or k == nil then
 			return {}, false
 		end
-		if job.kind == WorkNames.Kind.Carry or job.kind == WorkNames.Kind.Lift then
-			return { p.ticket }, job.kind == WorkNames.Kind.Lift
-		end
-		return {}, false
+		return JobRules.handTickets(job.kind, KitchenModule.get(k, p.ticket), KITCHEN.Zone)
 	end
 	local setPlayerTickets = ctx.StaffBus.setPlayerTickets
 	if setPlayerTickets ~= nil then

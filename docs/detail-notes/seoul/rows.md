@@ -10,11 +10,13 @@ the encoding "Encoding" gives (the fields below are the decoded ones). Every ind
 (SeoulPlan.Root.z adds GROUND_Z). Angles are degrees: yaw is Kit.yaw's convention (CCW from plan +x), then pitch
 (about the part's local plan-y axis, signed as "The exact transform" says), then roll (about its local x).
 
-- `Models` {name, parent, stream, attrs, tags, pivotAttr, pivot}: parent a Models index (0 = the section's model);
-  stream "atomic" | "persistent" | "default"; attrs a map name -> string/number/bool; tags a list; pivotAttr an
-  attribute name ("" none) set to the CFrame pivot {x, y, z, yaw, pitch, roll}. A model is a chunk: at most about
-  1,000 parts. The builder yields once every `Root.chunk` writes, counted across models and passes (`SeoulRows.luau`
-  header), not after each model.
+- `Models` {name, parent, stream, attrs, tags, pivotAttr, pivot, levelOfDetail, worldPivot}: parent a Models index (0 =
+  the section's model); stream "atomic" | "persistent" | "default" (and "nonatomic", Rust only); attrs a map name ->
+  string/number/bool/CFrame/Color3; tags a list; pivotAttr an attribute name ("" none) set to the CFrame pivot
+  {x, y, z, yaw, pitch, roll}; levelOfDetail a `ModelLevelOfDetail` item name or none; worldPivot a CFrame
+  {x, y, z, yaw, pitch, roll} the builder sets as the model's `WorldPivot`, or none (Roblox's default; levelOfDetail
+  and worldPivot are Rust only). A model is a chunk: at most about 1,000 parts. The builder yields once every
+  `Root.chunk` writes, counted across models and passes (`SeoulRows.luau` header), not after each model.
 - `Parts` {shape, cx, cy, cz, sx, sy, sz, yaw, pitch, roll, finish, meta, flags, model}: shape "box" | "wedge" |
   "cyl" (axis along local x) | "ball"; sizes in the part's own axes (sx local x, sy local plan-y, sz vertical before
   tilt); finish "P:<Kit.Palette entry>", "F:<Context.Finish entry>" or "K:<Kit table>.<entry>"
@@ -25,7 +27,10 @@ the encoding "Encoding" gives (the fields below are the decoded ones). Every ind
   a Models index (0 = the section's model).
 - `Meta` {sourceId, group, component, placement}: the attributes SourceObjectId, SemanticGroup, ComponentType,
   PlacementGroup (SeoulNames). House-added objects: sourceId "house.<archive group>.<role>.<nnn>".
-- `PartNames` {part, name}; `PartTags` {part, tag}; `PartAttrs` {part, name, value}.
+- `PartNames` {part, name}; `PartTags` {part, tag}; `PartAttrs` {part, name, value}. An attribute's value (a Models
+  row's or a part's) is a string, number, boolean, CFrame {x, y, z, yaw, pitch, roll} (composed as "The exact
+  transform" composes a part, at Root.z) or Color3 {r, g, b} (0 to 255, `Color3.fromRGB`'s scale, as Kit's swatches
+  give them).
 - `Lights` {part, class, face, range, angle, brightness, colour, shadows, enabled}: class "spot" | "surface" |
   "point", or "kit:<Kit.Light kind>" (Kit.light's values, with the face; Enabled and Shadows still as the row
   says, other fields ignored); colour a finish key.
@@ -61,16 +66,22 @@ Every row of every key is a flat list of numbers, so a generated SeoulPlan's lit
 luau-lsp (mixed string and number rows each gave a diagnostic). The writer's API is unchanged; only `tables()`' output
 is encoded:
 - every string cell is a 1-based index into the table set's one `Strings` list (each string once, in first-use order);
-  0 is the empty string, allowed only where a string is optional (Models' pivotAttr, Parts' flags, Lights' face and a
-  kit light's colour);
+  0 is the empty string, allowed only where a string is optional (Models' pivotAttr, a 17-cell Models row's
+  levelOfDetail, Parts' flags, Lights' face and a kit light's colour);
 - every boolean is 0 or 1;
 - a `Models` row is {name, parent, stream, pivotAttr, px, py, pz, pyaw, ppitch, proll} (the pivot zeros when
-  pivotAttr is 0); its attrs go to `ModelAttrs` {model, name, kind, value} and its tags to `ModelTags` {model, tag};
-- `PartAttrs` is {part, name, kind, value}; kind 1 a number (value the number), 2 a string (value a Strings index), 3 a
-  boolean (value 0 or 1).
+  pivotAttr is 0), then, only when the model sets one, levelOfDetail (a Strings index), then, only when the model
+  sets a world pivot, {wx, wy, wz, wyaw, wpitch, wroll}: a row is 10 cells (neither), 11 (levelOfDetail) or 17
+  (a world pivot, with levelOfDetail 0 when the model sets none); its attrs go to `ModelAttrs`
+  {model, name, kind, value...} and its tags to `ModelTags` {model, tag};
+- `PartAttrs` is {part, name, kind, value...}; kind 1 a number (value the number), 2 a string (value a Strings index), 3
+  a boolean (value 0 or 1), each one value cell; kind 4 a CFrame (six value cells x, y, z, yaw, pitch, roll); kind 5 a
+  Color3 (three value cells r, g, b, each a whole number 0 to 255). An attribute row's width follows its kind (4, 9 or
+  7 cells); kinds 4 and 5 are Rust only (the Python pages never write them).
 The column positions are seoul_rows.py's `COLUMNS` (`STRING_COLUMNS`, `OPTIONAL_STRING_COLUMNS`, `BOOL_COLUMNS`,
 `ATTR_KIND_*`, `BOOL_*`, `NO_STRING`) and SeoulNames.Rows' `Columns` (`AttrKind`, `Bool`, `NoString`); the two must
-match.
+match. The Rust-only codes (`ATTR_KIND_CFRAME` 4, `ATTR_KIND_COLOR3` 5, the world pivot's columns) are
+`seoul_core::rows::names`'; SeoulNames.Rows and `SeoulRowsRead.luau` mirror them when the Luau reader reads them.
 
 ## The exact transform (one composition, Luau and Python alike)
 A row's part: `Size = Vector3.new(sx, sz, sy)` (local X = the row's sx, local Y = sz vertical, local Z = sy) and

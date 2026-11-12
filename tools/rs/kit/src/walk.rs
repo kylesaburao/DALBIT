@@ -3,7 +3,8 @@
 //! - a table that escapes (passed to a function that may keep or change it, put in a table that is kept, assigned,
 //!   returned) as changed throughout, with every table it holds, and the functions it holds as called;
 //! - a field assigned (`t.k = v`) as changed, or the whole table when the key isn't static; a local assigned as
-//!   changed; a write through a loop variable as changing the table the loop walks;
+//!   changed; a write through a loop variable as changing the table the loop walks; a write keyed by a loop's key
+//!   variable over a table whose keys are known as changing those fields (`crate::walk_keys`);
 //! - a called Luau function's body as traced too, its parameters standing for the arguments (or the arguments
 //!   escaping, on a second call in the same trace); a function literal as if called.
 //!
@@ -11,6 +12,7 @@
 
 use std::sync::Arc;
 
+use crate::assigns::assigns;
 use crate::ast::{BinOp, Expr, ExprKind, FieldKind, FuncBody, Span, Stmt, StmtKind};
 use crate::builtins::{ArgUse, arg_use};
 use crate::env::{Env, lookup};
@@ -32,6 +34,7 @@ impl Machine<'_> {
         let span = stmts.first().map_or(Span { start: 0, end: 0 }, |s| s.span);
         let mut trace = self.new_trace(self.key(span), reason);
         self.walk_block(stmts, &mut self.running(env), &mut trace);
+        self.settle(&mut trace);
         trace.taint.trace
     }
 
@@ -46,6 +49,7 @@ impl Machine<'_> {
     ) -> Option<TraceId> {
         let mut trace = self.new_trace(self.key(span), reason);
         self.walk_expr(expr, escape, &mut self.running(env), &mut trace);
+        self.settle(&mut trace);
         trace.taint.trace
     }
 
@@ -90,7 +94,9 @@ impl Machine<'_> {
                 self.walk_literal(body, ctx, trace);
             }
             StmtKind::Assign(targets, exprs) => {
-                self.walk_all(exprs, true, ctx, trace);
+                if !self.store_narrowed(targets, exprs, ctx, trace) {
+                    self.walk_all(exprs, true, ctx, trace);
+                }
                 for target in targets {
                     self.write(target, ctx, trace);
                 }
@@ -121,10 +127,18 @@ impl Machine<'_> {
             }
             StmtKind::GenericFor(vars, exprs, body) => {
                 // A walked table's expressions are read, not kept (a listed constructor's items only name values).
-                let entry = self.iterated(exprs, ctx);
-                self.walk_all(exprs, entry.is_none(), ctx, trace);
-                let entry = entry.unwrap_or(Res::Local);
-                let vars = vars.iter().map(|v| (v.clone(), entry.clone())).collect();
+                let walked = self.iterated(exprs, ctx);
+                self.walk_all(exprs, walked.is_none(), ctx, trace);
+                let (mut key, entry) = walked.map_or((Res::Local, Res::Local), |w| (w.key, w.entry));
+                // A key variable the body assigns stands for any entry, as the other variables do.
+                if matches!(key, Res::KeyOf(_)) && vars.first().is_some_and(|v| assigns(body, v)) {
+                    key = entry.clone();
+                }
+                let vars = vars
+                    .iter()
+                    .enumerate()
+                    .map(|(i, v)| (v.clone(), if i == 0 { key.clone() } else { entry.clone() }))
+                    .collect();
                 self.walk_scoped(vars, body, ctx, trace);
             }
             StmtKind::Return(exprs) => self.walk_all(exprs, true, ctx, trace),
@@ -175,7 +189,7 @@ impl Machine<'_> {
         true
     }
 
-    fn walk_expr(&mut self, expr: &Expr, escape: bool, ctx: &mut Ctx, trace: &mut Trace) {
+    pub(crate) fn walk_expr(&mut self, expr: &Expr, escape: bool, ctx: &mut Ctx, trace: &mut Trace) {
         match &expr.kind {
             ExprKind::Nil | ExprKind::Bool(_) | ExprKind::Number(_) | ExprKind::Str(_) => {}
             ExprKind::Vararg => {
@@ -280,7 +294,7 @@ impl Machine<'_> {
                 self.taint_everything(trace);
                 true
             }
-            Res::Val(_) | Res::Local => true,
+            Res::Val(_) | Res::KeyOf(_) | Res::Local => true,
         };
         self.walk_all(args, args_escape, ctx, trace);
     }
@@ -297,13 +311,14 @@ impl Machine<'_> {
                 self.walk_expr(base, false, ctx, trace);
                 self.walk_expr(key, false, ctx, trace);
                 match self.resolve(base, ctx) {
-                    Res::Val(Val::Table(t)) => match self.static_key(key, ctx) {
-                        Some(k) => self.taint_field(t, k, trace),
-                        None => self.taint_deep(t, trace),
+                    Res::Val(Val::Table(t)) => match (self.static_key(key, ctx), self.resolve(key, ctx)) {
+                        (Some(k), _) => self.taint_field(t, k, trace),
+                        (None, Res::KeyOf(keys)) => self.taint_keys_of(t, keys, trace),
+                        (None, _) => self.taint_deep(t, trace),
                     },
                     Res::Dynamic(t) => self.taint_deep(t, trace),
                     Res::Val(Val::Unknown(u)) => self.replay(&u, trace),
-                    Res::Val(_) | Res::Local => {}
+                    Res::Val(_) | Res::KeyOf(_) | Res::Local => {}
                 }
             }
             _ => {}

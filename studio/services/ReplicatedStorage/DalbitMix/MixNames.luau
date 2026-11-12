@@ -12,13 +12,13 @@
 --   MixNames.Field       -- the keys of a request table: Verb, Deck, At (the press time), Track, Value, Control, Guest, Pad (a hot cue pad)
 --   MixNames.State       -- the state's Configuration: Name (HallMix) and Parent (ReplicatedStorage)
 --   MixNames.Attr        -- the attribute keys of the published state: Deck (per-deck fields), Control (a channel's, the Control
---                           names), Shared (Crossfader, CrossOwner), Separator, Attr.key(deck, field) joins them, and
+--                           names), Shared (Crossfader, CrossOwner, Louder: the server's held louder deck), Separator, Attr.key(deck, field) joins them, and
 --                           Attr.hotCue(deck, pad) is one hot cue pad's key (Attr.Deck.HotCue and the pad number), and
 --                           Attr.Flag the server's two timestamps per deck (key(deck, Flag.x)): LoadAgainUntil (the server time
 --                           LOAD AGAIN TO REPLACE shows until; the name row shows it while it is ahead) and SyncRefusedAt (the
 --                           server time a SYNC found no tempo that fits; the BPM readout flashes when it changes) and NextDj (a
 --                           boolean: the outgoing DJ's other deck is locked and its name row reads Words.NextDj)
---   MixNames.Encoding    -- NoTrack (the Track attribute's value for an empty deck) and NoLoop (LoopLength's value for no loop) and NoHotCue (a hot cue pad's value when empty)
+--   MixNames.Encoding    -- NoTrack (the Track attribute's value for an empty deck) and NoLoop (LoopLength's value for no loop) and NoHotCue (a hot cue pad's value when empty) and NoDeck (Louder's value with no louder deck)
 --   MixNames.LoadStatus  -- a deck's track load as the local audio sees it: Loading, Failed
 --   MixNames.Filter      -- what the filter knob does: Lowpass, Highpass, Flat
 --   MixNames.Reject      -- why a request is refused: Shape, Verb, Deck, Control, Value, Track, Guest, Pad
@@ -26,6 +26,10 @@
 --   MixNames.SetWord     -- a turn's closing word: GreatSet, GoodSet, SetDone
 --   MixNames.LineState   -- a player's place in the DJ line: Waiting, CalledUp, OnDecks, Guest, HandingOver, Dropped
 --   MixNames.Words       -- the screen words, upper case, no middle dot; formats take %s and %d
+--   MixNames.Lights      -- the hall lights' beat on this client: Folder (HallLights, the Folder HallPulse makes under the
+--                           LocalPlayer, where a respawn leaves it) and Pulse (HallPulse, its 0..1 attribute: the hall's
+--                           beat envelope, absent while the hall lights are idle on this client), which ProfileFxClient's
+--                           lightsticks read
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixNames. Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_names.luau.
 
 export type DeckId = string -- "A" or "B": MixNames.Deck
@@ -146,7 +150,7 @@ local SEPARATOR = "_"
 local Attr = table.freeze({
 	Deck = DeckAttr,
 	Control = Control,
-	Shared = table.freeze({ Crossfader = "Crossfader", CrossOwner = "CrossOwner" }),
+	Shared = table.freeze({ Crossfader = "Crossfader", CrossOwner = "CrossOwner", Louder = "Louder" }),
 	Flag = FlagAttr,
 	Separator = SEPARATOR,
 	-- the attribute key of one deck's field or control, for example key("A", "Low")
@@ -162,7 +166,10 @@ local Attr = table.freeze({
 -- A deck's track load as this client's audio sees it (MixEngine.loadStatus): still loading, or failed
 local LoadStatus = table.freeze({ Loading = "Loading", Failed = "Failed" })
 
-local Encoding = table.freeze({ NoTrack = "", NoLoop = 0, NoHotCue = -1 })
+-- the hall lights' beat on this client: HallPulse.client writes it, ProfileFxClient reads it
+local Lights = table.freeze({ Folder = "HallLights", Pulse = "HallPulse" })
+
+local Encoding = table.freeze({ NoTrack = "", NoLoop = 0, NoHotCue = -1, NoDeck = "" })
 
 local Filter = table.freeze({
 	Lowpass = "Lowpass",
@@ -263,10 +270,17 @@ local Words = table.freeze({
 	GreatSet = "GREAT SET",
 	GoodSet = "GOOD SET",
 	SetDone = "SET DONE",
-	RejoinLine = "REJOIN LINE",
-	-- the hall's strip and the vote
-	OnTheDecks = "ON THE DECKS %s",
-	NextInLine = "NEXT %s +%d",
+	RejoinLine = "REJOIN DJ LINE",
+	-- the turn-end card (the Moments and States boards)
+	LeftEarly = "LEFT EARLY",
+	Skipped = "SKIPPED",
+	Shift = "SHIFT",
+	Jobs = "JOBS",
+	MoonPay = "+%d MOON",
+	LabelValue = "%s %s", -- a pay beside its label on one line: JOBS +5 MOON
+	GradeSeparator = " ", -- between the turn's blend ratings: CLEAN CLEAN SMOOTH
+	BackIn = "DJ LINE BACK IN %s", -- a skipped DJ's bar clock: DJ LINE BACK IN 14:20
+	-- the vote
 	SkipDj = "SKIP DJ",
 	SkipVote = "SKIP DJ? YES NO",
 	Clock = "%d:%02d",
@@ -300,6 +314,7 @@ local MixNames = table.freeze({
 	SetWord = SetWord,
 	LineState = LineState,
 	Words = Words,
+	Lights = Lights,
 })
 
 return MixNames

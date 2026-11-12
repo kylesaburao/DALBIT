@@ -10,7 +10,9 @@
 --
 -- The tools (brief 61 item 88; mech-design.md section 2): a press on an offer with a target (JobRules.offers) needs a work
 -- Tool out (ctx.heldTool, WorkGear.held: the server reads it, never the client's word), and the offer's tool when it names
--- one (WorkGearRules.toolOk); a Hold is checked as its Step. MATCH needs the CLOTH. A refusal takes, loses and locks
+-- one (WorkGearRules.toolOk); a Hold is checked as its Step. A held step's closing Do (holdAt set, on the cook's current
+-- step) is graded with any tool or none, since its hold began with the step's tool: switching or stowing the tool
+-- mid-hold is its release (brief 61 item 150); refused out of reach, it still ends the hold, ungraded. MATCH needs the CLOTH. A refusal takes, loses and locks
 -- nothing (the client plays its own soft tick). An offer with no target (the bars, tableside, the front roles) is pressed
 -- with any tool or none.
 -- The presses (offer verbs): Cook (COOK at the ticket rail: the oldest Cook job in the entry's zones, its method by
@@ -19,20 +21,24 @@
 -- car's rack at the lift on 151, Plan.SVC_LIFT, StaffBus.liftLoad's point: the Lift job finished with Kit.Npc.Anim's
 -- LiftLoad, and the set goes back for the rack's load by TrayCarry's rule; an offer with no ticket takes and finishes at
 -- once), Carry (TAKE TRAY at the entry's pickup: the oldest ready Carry in its zones whose table has a place,
--- of the offer's target's kind (JobRules.carryFrom), a lower tray taken off the car by StaffBus.unload; then
+-- of the offer's target's kind (JobRules.carryFrom; an offer with no target takes only a bar lane's), a lower tray
+-- taken off the car by StaffBus.unload; then
 -- StaffBus.carry holds the set, a lower tray's once it is off the rack), Deliver (at the ticket's table: the Carry
 -- finished once StaffBus.setDown has laid the set with Kit.Npc.Anim's TraySetDown; Food lays the tray), Mix (at the bar's counter: the lane's Plate job taken and the mixer opened with its drink, or
 -- the mixer opened for free mixing with none), Greet (at the host desk: StaffBus.greet; with an arrival the player bows,
 -- the line goes up over their head as the house's host). The PASS card (decision 9): Match takes and finishes a Ready
--- ticket's Plate job when the plate is its own (a wrong one takes nothing); Call rings the bell at the ticket rail and marks
--- the tray called for CallGlow seconds. Mix (the mixer's SHAKE, STIR or POUR): with a lane's job, JobRules.mix's look is
+-- ticket's Plate job when the plate is its own (a wrong one takes nothing); Call, from any worker with any work tool out
+-- in reach of the ticket rail, rings the bell at any time (brief 61 item 150.2) and marks a tray called for CallGlow
+-- seconds only when it is the player's own last MATCH still on the pass (Plating or Plated in the kitchen's lane;
+-- JOB-R1-6): any other ticket id, or none, is a ring and nothing more. Mix (the mixer's SHAKE, STIR or POUR): with a lane's job, JobRules.mix's look is
 -- kept on the ticket's payload under Bar.LookKey and the Plate finished; without one, free mixing names the recipe
 -- (JobRules.named) and finishes nothing. Every finish of a ticket's job tells the TEAM bonus (ctx.team.hand) whose hand it
 -- was. THE LINE's LineHooks hear a Cook job taken with a method (began, its dish the basket item the method was chosen for), each Step press of the current step before it advances (step:
 -- false keeps the step; a press of any other step is not asked), the last step's finish (finished: the mark kept on the ticket's payload under LineRules.payloadKey(), a payload made for an NPC party's ticket) and every
 -- exit of the held Cook job (stopped: JobPress.drop). The player's record keeps stepAt (the server time the current step
 -- began) and holdAt (its hold's begin, cleared by the step's Do) for the props; Hold (the hold-begin of the current Step offer, checked as a Do press,
--- advancing nothing) tells holdBegan. A GRILL FOR GUESTS visit (TablesidePress: Grill, Turn, Take and GrillDone offers) is held in
+-- advancing nothing) tells holdBegan. Every hold the server ends tells LineHooks: graded, through step (the closing Do in
+-- reach), or ungraded, through holdEnded (the closing Do out of reach, or the job dropped with a hold on). A GRILL FOR GUESTS visit (TablesidePress: Grill, Turn, Take and GrillDone offers) is held in
 -- the player's record; its exits all pass JobPress.drop, which tells TablesideHooks.stopped, and a paid finish counts as the
 -- Grill verb's job. No press can block, move or touch another player.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -90,7 +96,16 @@ local function take(
 	return job
 end
 
+-- the player's hold ended with no grade: holdAt cleared and LineHooks told (a graded end is LineHooks.step's)
+local function endHold(p: JobTypes.PlayerJob)
+	if p.holdAt ~= nil then
+		p.holdAt = nil
+		LineHooks.holdEnded(p.player, workspace:GetServerTimeNow())
+	end
+end
+
 local function drop(p: JobTypes.PlayerJob, line: string?)
+	endHold(p)
 	if p.cook ~= nil then
 		LineHooks.stopped(p.player) -- a held Cook job leaves the hand by this path (finish, stale, gone, dropped)
 	end
@@ -98,7 +113,7 @@ local function drop(p: JobTypes.PlayerJob, line: string?)
 		TablesideHooks.stopped(p.player, p.grill.key) -- a held visit leaves the hand by this path too
 	end
 	p.job, p.ticket, p.cook, p.mix, p.grill = nil, nil, nil, nil, nil
-	p.stepAt, p.holdAt = nil, nil
+	p.stepAt = nil
 	if line ~= nil then
 		setLine(p, line)
 	end
@@ -180,7 +195,7 @@ local function pressRun(env: JobTypes.Env, p: JobTypes.PlayerJob, q: { jobs: { J
 	end
 end
 
--- TAKE TRAY: the oldest ready Carry of the offer's kind (the pass's, the rack's; any for an offer with no target)
+-- TAKE TRAY: the oldest ready Carry of the offer's kind (the pass's, the rack's; a bar lane's for an offer with no target)
 local function pressCarry(
 	env: JobTypes.Env,
 	p: JobTypes.PlayerJob,
@@ -198,7 +213,8 @@ local function pressCarry(
 				return false
 			end
 			local t = if j.ticket ~= nil then ctx.KitchenModule.get(k, j.ticket) else nil
-			return from == nil or (t ~= nil and JobRules.carryFrom(t, zone) == from)
+			-- the untargeted prompt (from nil) takes only a Carry with no carryFrom: a bar lane's, never a kitchen tray
+			return t ~= nil and JobRules.carryFrom(t, zone) == from
 		end,
 	})
 	local t = if job ~= nil and job.ticket ~= nil then ctx.KitchenModule.get(k, job.ticket) else nil
@@ -354,6 +370,16 @@ local function validTaps(env: JobTypes.Env, taps: unknown): boolean
 	return true
 end
 
+-- whether a Do on offer closes the player's hold: a hold is on (holdAt) and the offer is the cook's current step
+local function closesHold(env: JobTypes.Env, p: JobTypes.PlayerJob, offer: JobRules.Offer): boolean
+	local cook, step = p.cook, offer.step
+	return p.holdAt ~= nil
+		and offer.verb == Offer.Step
+		and cook ~= nil
+		and step ~= nil
+		and JobRules.isNext(cook, step, env.ctx.W)
+end
+
 local function doPress(env: JobTypes.Env, p: JobTypes.PlayerJob, offerVerb: unknown, offerId: unknown): boolean
 	local front = env.ctx.front.press(p, offerId, offerVerb, function(at: Vector3): boolean
 		return inReach(env, p.player, at)
@@ -367,8 +393,15 @@ local function doPress(env: JobTypes.Env, p: JobTypes.PlayerJob, offerVerb: unkn
 	end
 	for _, o in JobOffers.offers(env, p) do
 		if o.id == offerId and o.verb == offerVerb then
-			if not inReach(env, p.player, o.at) or not toolPasses(env, p.player, o.target, o.tool) then
-				return false -- out of reach, or the wrong tool out: nothing taken
+			-- a held step's closing Do: its hold began with the step's tool (doHold), so it is graded wherever the tool is
+			local closing = closesHold(env, p, o)
+			if
+				not inReach(env, p.player, o.at) or (not closing and not toolPasses(env, p.player, o.target, o.tool))
+			then
+				if closing then
+					endHold(p) -- out of reach: the hold still ends, ungraded
+				end
+				return closing -- out of reach, or the wrong tool out: nothing taken
 			end
 			press(env, p, q, k, o)
 			return true
@@ -431,23 +464,39 @@ local function doMatch(env: JobTypes.Env, p: JobTypes.PlayerJob, plateId: unknow
 	return true
 end
 
+-- the ticket CALL marks: ticketId when it is the player's own last MATCH and its tray is still on the pass, matched
+-- (Plating until the kitchen moves it on) or under the lamps (Plated), in the kitchen's lane; else nil
+local function ownTrayOnPass(env: JobTypes.Env, p: JobTypes.PlayerJob, ticketId: unknown): number?
+	local k, picked = env.ctx.kitchen(), p.picked
+	if picked == nil or ticketId ~= picked or k == nil then
+		return nil
+	end
+	local t = env.ctx.KitchenModule.get(k, picked)
+	local states = env.ctx.KitchenModule.STATE
+	local onPass = t ~= nil
+		and t.lane == env.ctx.Kit.Food.Kitchen.Zone
+		and (t.state == states.Plating or t.state == states.Plated)
+	return if onPass then picked else nil
+end
+
+-- the bell: any worker with a work tool out (any tool: WorkGearRules.toolFor(Call)) in reach rings it at any time; the
+-- player's own matched tray on the pass is called too
 local function doCall(env: JobTypes.Env, p: JobTypes.PlayerJob, ticketId: unknown): boolean
-	local k = env.ctx.kitchen()
 	local rail = env.stations.station(WorkPaths.Station.Rail)
+	local bellKey = WorkGearRules.targetKey(Target.Bell)
 	if
-		k == nil
-		or p.verbs[Verb.Plate] ~= true
-		or type(ticketId) ~= "number"
-		or env.ctx.KitchenModule.get(k, ticketId) == nil
+		rail == nil
+		or not inReach(env, p.player, rail.Position)
+		or not toolPasses(env, p.player, bellKey, WorkGearRules.toolFor(Request.Call))
 	then
 		return false
 	end
-	if rail ~= nil and inReach(env, p.player, rail.Position) then
-		env.called[ticketId] = os.clock() + env.ctx.W.Pass.CallGlow
-		bell(env)
-		return true
+	local called = ownTrayOnPass(env, p, ticketId)
+	if called ~= nil then
+		env.called[called] = os.clock() + env.ctx.W.Pass.CallGlow
 	end
-	return false
+	bell(env)
+	return true
 end
 
 local function doMix(env: JobTypes.Env, p: JobTypes.PlayerJob, taps: unknown, method: unknown): boolean

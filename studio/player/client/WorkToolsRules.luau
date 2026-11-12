@@ -16,7 +16,7 @@
 --   rules.resolve(key, offers, pass) -> Resolved?
 --       what a pick box's key takes now: { kind = Kind.Offer, key, offer, held } for a current offer
 --       (WorkGearRules.offerFor), { kind = Kind.Plate | Kind.Ticket, key, id } for a plate or ticket on this player's
---       PASS (pass nil: not a PASS worker, nothing), { kind = Kind.Bell, key } with a PASS; nil for anything else
+--       PASS (pass nil: not a PASS worker, nothing), { kind = Kind.Bell, key } for every worker; nil for anything else
 --   rules.toolOf(r) -> string?        the tool the press takes: the offer's tool, else WorkGearRules.toolFor of its verb
 --                                     (Match for a plate or ticket, Call for the bell)
 --   rules.press(r, heldTool, two) -> Action
@@ -24,7 +24,8 @@
 --       is Act.Do { verb, id }, or Act.Hold { verb, id } when it is held (the glue sends Hold, then the one Do at the
 --       release or the cap). A plate picks it (Act.Pick, id) or, picked already, unpicks it (Act.Unpick). A ticket with
 --       a plate picked is Act.Match { plate, ticket, right } and unpicks; with none, Act.None. The bell is Act.Call
---       { ticket } for the ticket of the last right MATCH sent, else Act.None with why = Why.NoTicket
+--       { ticket } at any time: it rings for everyone near, and ticket (the last right MATCH sent, else nil) is the
+--       tray it calls
 --   rules.twoStep() -> TwoStep         the PASS's two-step state { picked: number?, matched: number? }, which press updates
 --   rules.prune(two, pass)             drops a picked plate or a matched ticket no longer on the PASS
 --   rules.centre(r, boxCentre) -> Vec  a candidate's centre: the offer's point for deps.big kinds, else the box's
@@ -34,6 +35,14 @@
 --   rules.step(ordered, current, dir) -> string?
 --       the key dir steps to along ordered (left to right on screen): the neighbour of current, held at either end; from
 --       a key not in ordered, the first (dir 1) or last (dir -1); nil for an empty row
+--   WorkToolsRules.holdBy(object, kind, code, touch, none) -> the input a held use ends on: a touch's own InputObject
+--       (kind == touch; each finger is its own, so lifting another ends nothing), else its KeyCode when it has one
+--       (code ~= none: a key or a gamepad button), else its UserInputType (a mouse button). The glue passes an input's
+--       InputObject, UserInputType and KeyCode, with Enum.UserInputType.Touch and Enum.KeyCode.None, at its begin and
+--       its end; the hold ends when the two agree
+--   WorkToolsRules.rootOf(humanoidRoot, namedRoot) -> the character's root for aim and reach: the Humanoid's RootPart,
+--       else the character's own HumanoidRootPart child (the glue reads both again as each child arrives, so a root part
+--       that arrives after the Humanoid is found); nil while neither is there
 -- Names: WorkToolsRules.Kind, Act, Why. Types: Vec, OfferBase, Offer, PassLite, Resolved, Action, TwoStep, Deps, Rules.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.WorkToolsRules. Mirror of studio/player/client/WorkToolsRules.luau.
 local WorkToolsRules = {}
@@ -49,7 +58,7 @@ WorkToolsRules.Act = table.freeze({
 	Match = "Match",
 	Call = "Call",
 })
-WorkToolsRules.Why = table.freeze({ NoTicket = "NoTicket", NoPick = "NoPick" })
+WorkToolsRules.Why = table.freeze({ NoPick = "NoPick" })
 
 local Kind, Act, Why = WorkToolsRules.Kind, WorkToolsRules.Act, WorkToolsRules.Why
 
@@ -101,6 +110,17 @@ export type Rules = {
 	step: (ordered: { string }, current: string?, dir: number) -> string?,
 }
 
+function WorkToolsRules.rootOf<P>(humanoidRoot: P?, namedRoot: P?): P?
+	return if humanoidRoot ~= nil then humanoidRoot else namedRoot
+end
+
+function WorkToolsRules.holdBy<O, K, C>(object: O, kind: K, code: C, touch: K, none: C): O | K | C
+	if kind == touch then
+		return object
+	end
+	return if code ~= none then code else kind
+end
+
 local NONE: Action = table.freeze({ act = Act.None })
 local WRONG: Action = table.freeze({ act = Act.Wrong })
 
@@ -138,17 +158,15 @@ function WorkToolsRules.new(deps: Deps): Rules
 		if kind == nil then
 			return nil
 		end
-		if pass ~= nil then
-			if kind == T.Plate or kind == T.Ticket then
-				local id = wholeId(rawId)
-				local list = if kind == T.Plate then pass.plates else pass.tickets
-				if id == nil or not has(list, id) then
-					return nil
-				end
-				return { kind = if kind == T.Plate then Kind.Plate else Kind.Ticket, key = key, held = false, id = id }
-			elseif kind == T.Bell then
-				return { kind = Kind.Bell, key = key, held = false }
+		if pass ~= nil and (kind == T.Plate or kind == T.Ticket) then
+			local id = wholeId(rawId)
+			local list = if kind == T.Plate then pass.plates else pass.tickets
+			if id == nil or not has(list, id) then
+				return nil
 			end
+			return { kind = if kind == T.Plate then Kind.Plate else Kind.Ticket, key = key, held = false, id = id }
+		elseif kind == T.Bell then
+			return { kind = Kind.Bell, key = key, held = false }
 		end
 		local offer = gear.offerFor(offers, key)
 		if offer == nil then
@@ -200,11 +218,7 @@ function WorkToolsRules.new(deps: Deps): Rules
 			end
 			return { act = Act.Match, plate = plate, ticket = id, right = right }
 		elseif r.kind == Kind.Bell then
-			local ticket = two.matched
-			if ticket == nil then
-				return { act = Act.None, why = Why.NoTicket }
-			end
-			return { act = Act.Call, ticket = ticket }
+			return { act = Act.Call, ticket = two.matched }
 		end
 		return NONE
 	end

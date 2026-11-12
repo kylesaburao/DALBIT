@@ -13,7 +13,7 @@
 --                                 Scope runs (a stale detach leaves a newer attach alone)
 --   DeckHooks.played(player, zone, key, start, mixed) / DeckHooks.padFired(player, zone, pad, at) / DeckHooks.stopped(player)   Work.server's
 --                                 forwards into the bound handlers (nil-safe)
---   DeckHooks.line(player) -> boolean   Work.server: a press of the line chip (the WORK panel's HALL DJ while claimed) goes
+--   DeckHooks.line(player) -> boolean   Work.server: a press of the line chip (the WORK panel's HALL DJ, from server start) goes
 --                                 to the bound line handler; false when none is bound (a warn, once until one binds)
 --   DeckHooks.remove(staffPlayer, bar)   the staff tools' REMOVE DJ (bar: and bar them) into the bound remove handler; a
 --                                 no-op when none is bound (a warn, once until one binds)

@@ -4,8 +4,9 @@
 -- control is a shared HUD component (ReplicatedStorage.DalbitPlayer, docs/detail-notes/36/hud-components.md) with the
 -- accent UvViolet (the AccentColor) wherever it takes one; this module builds the ink sheet around them and places them.
 -- The disc: EdgeDisc (the note icon, the hover label DANCE, the violet ring while lit), at its EdgeSlot place on the
--- right edge, clear of the thumbstick (bottom left) and the jump button (bottom right). It sits under the GUI's UIScale,
--- so its root stays ButtonSize and EdgeSlot places it in the GUI's own units.
+-- right edge, clear of the thumbstick (bottom left) and on touch over the jump button (bottom right). It sits under the
+-- GUI's UIScale, so its root stays ButtonSize, and its place (EdgeSlot.place in screen px at the HUD scale, as every
+-- disc's) is taken into the GUI's own units (EdgeSlot.inUnits).
 -- The panel: a plain transparent Frame (no CanvasGroup, so its controls take the pointer at once) PanelWidth wide,
 -- shown at once, holding the ink sheet (PanelColor at PanelTransparency, its BorderThickness edge line at
 -- PanelEdgeTransparency, CornerRadius), inset by the edge line;
@@ -34,11 +35,13 @@
 --                                          grid as tall as its rows
 --   DanceHudView.rescale(view, c, player) the UIScale by the viewport's height (Kit.ClubLife.Client's ReferenceHeight,
 --                                          MinScale and MaxScale); the disc where EdgeSlot puts it on this screen (in
---                                          the GUI's own units, among the discs present by Kit.Display.EdgePresence);
+--                                          the GUI's own units, among the discs present by Kit.Display.EdgePresence,
+--                                          on touch over the jump button's box, Kit.Display.EdgeJumpAttribute);
 --                                          the sheet as tall as the head and as much of the body as fits
 --                                          (DanceHudLayout.bodyHeight); the panel left of the disc, its rise kept
 --                                          ScreenMargin inside the screen (DanceHudLayout.panelRise)
--- The components hold their connections on their own instances, so they end with the GUI.
+-- The screen is HudViewport's (Studio's phone override). The components hold their connections on their own instances,
+-- so they end with the GUI.
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceHudView. Mirror of studio/club/client/DanceHudView.luau in the
 -- project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -51,7 +54,9 @@ local DanceHudWidgets = require("./DanceHudWidgets")
 local DanceHudSlider = require("./DanceHudSlider")
 local playerFolder = ReplicatedStorage.DalbitPlayer
 local HudText = require(playerFolder.HudText)
+local HudViewport = require(playerFolder.HudViewport)
 local EdgeSlot = require(playerFolder.EdgeSlot)
+local EdgeBox = require(playerFolder.EdgeBox)
 local ProfileState = require(playerFolder.ProfileState)
 local HudNames = require(playerFolder.HudNames)
 local HudChips = require(playerFolder.HudChips)
@@ -359,6 +364,7 @@ function DanceHudView.build(c: Config, spec: Spec): View
 	local tabTrack, random, sticks, throw, speed, shake = fillHead(w, c, head, spec)
 	local tabGrids, moveChips = grids(c, body, spec)
 	gui.Parent = playerGui
+	HudViewport.confine(gui)
 
 	return {
 		gui = gui,
@@ -401,15 +407,23 @@ function DanceHudView.placeChips(view: View, c: Config, playable: (Slice) -> boo
 end
 
 function DanceHudView.rescale(view: View, c: Config, player: Player)
-	local camera = workspace.CurrentCamera
 	local referenceH = c.live(N.Config.ReferenceHeight)
-	local viewH = if camera ~= nil then camera.ViewportSize.Y else referenceH
+	local viewH = HudViewport.height(referenceH)
 	view.uiScale.Scale = DanceHudLayout.scale(viewH, referenceH, c.live(N.Config.MinScale), c.live(N.Config.MaxScale))
 	local s = view.uiScale.Scale -- as the UIScale holds it
-	local screenH = view.gui.AbsoluteSize.Y / s
-	local spacing = { ScreenMargin = c.margin, ButtonSize = c.buttonSize, ButtonGap = c.buttonGap, RowGap = c.rowGap }
+	local screenPx = HudViewport.area(view.gui).Y
+	local screenH = screenPx / s
+	local spacing = {
+		ScreenMargin = c.margin,
+		ButtonSize = c.buttonSize,
+		ButtonGap = c.buttonGap,
+		RowGap = c.rowGap,
+		TargetSpacing = c.targetSpacing,
+	}
 	local shown = EdgeSlot.shown(player, c.edgePresence)
-	local slot = EdgeSlot.place(c.edgeButtons, c.disc, shown, screenH, 1, spacing) -- the GUI's own units: scale 1
+	local jump = EdgeBox.read(player, c.edgeJumpAttribute, view.gui.AbsolutePosition)
+	local px = EdgeSlot.place(c.edgeButtons, c.disc, shown, screenPx, s, spacing, if jump ~= nil then jump.y else nil)
+	local slot = if px ~= nil then EdgeSlot.inUnits(px, s) else nil -- the GUI's own units, under the UIScale
 	if slot == nil then
 		if not view.placeWarned then
 			view.placeWarned = true
@@ -418,6 +432,7 @@ function DanceHudView.rescale(view: View, c: Config, player: Player)
 		return
 	end
 	view.disc.root.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
+	view.disc.root.Visible = EdgeSlot.shows(c.disc, player:GetAttribute(c.edgeCoverAttribute))
 	local headH = view.head.AbsoluteSize.Y / s
 	local contentH = view.bodyList.AbsoluteContentSize.Y / s
 	local pads = c.sectionGap + c.panelPad -- the body's padding above and below its grid

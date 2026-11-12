@@ -3,19 +3,30 @@
 -- GIFT one to another player (the sender pays, the item lands in the recipient's ledger with the sender's name; held
 -- in the sender's memory until the payment's save settles when the server has a store), and the delivery or refund of a
 -- held gift. Each adds a ledger entry through ProfileRules' own `add`.
+-- A held gift is the sender's (memory.gifts, by the payment's id); the recipient's memory.incoming names it (the
+-- payment's id -> the item) until it settles, so a held item counts as owned (`owns`) for a second gift, the recipient's
+-- own BUY and GiftTargets: one item is never paid for twice (MOON-R1-1). A held gift's entry carries `refundTo` (the
+-- sender's session has a userId), so a save that drops it owes the sender the MOON back (ProfileOwed).
 --
+--   ProfileShop.owns(view, incoming, id) -> boolean   owned in the view, or held for the session (its memory.incoming)
 --   ProfileShop.new(deps) -> Shop
 --     deps.add(session, entry)       appends an entry to the session's ledger -> (true, entry)
 --     deps.newId(session, kind)      a session-unique grant id
 --     deps.view(session, R)          the session's merged view
 --   shop.buy(session, id, now, R) / shop.gift(sender, recipient, id, fromName, now, R, hold?) /
---   shop.deliver(recipient, entry) / shop.refund(sender, g)
--- Reasons: ProfileShop.Why (Item, Sale, Earned, Owned, Balance, Self). Types: Deps, Shop.
+--   shop.settle(sender, paidId) -> g?   a held gift's hold ended (its payment saved or refused, or its giver gone): taken
+--                                       from the sender's memory and the recipient's, and returned
+--   shop.deliver(sender, g, R) -> (true, entry) or (false, Why.Owned)   a settled gift's entry into its recipient's
+--                                       ledger; a recipient who owns the item already (another path, another server)
+--                                       gets nothing and the sender is refunded instead (refund)
+--   shop.refund(sender, g)
+-- Reasons: ProfileShop.Why (Item, Sale, Earned, Owned, Balance, Self). Types: Deps, Shop, Held.
 -- Owner: ProfileRules (re-exports buy, gift, deliver and refund). Values: Catalogue items through R. Offline test:
 -- tests/profile.luau.
 -- ModuleScript at ReplicatedStorage.DalbitProfile.ProfileShop. Mirror of
 -- studio/services/ReplicatedStorage/DalbitProfile/ProfileShop.luau.
 local ProfileKinds = require("./ProfileKinds")
+local ProfileOwed = require("./ProfileOwed")
 
 local ProfileShop = {}
 
@@ -30,6 +41,8 @@ ProfileShop.Why = table.freeze({
 })
 local Why = ProfileShop.Why
 
+-- a held gift (the sender's memory.gifts value): its recipient's session, their entry and the price paid
+export type Held = { recipient: any, entry: any, price: number }
 export type Deps = {
 	add: (session: any, e: any) -> (boolean, any),
 	newId: (session: any, kind: string) -> string,
@@ -46,9 +59,22 @@ export type Shop = {
 		R: any,
 		hold: boolean?
 	) -> (boolean, any, any?, boolean?),
-	deliver: (recipient: any, entry: any) -> (boolean, any),
-	refund: (sender: any, g: any) -> (boolean, any),
+	settle: (sender: any, paidId: string) -> Held?,
+	deliver: (sender: any, g: Held, R: any) -> (boolean, any),
+	refund: (sender: any, g: Held) -> (boolean, any),
 }
+
+function ProfileShop.owns(view: any, incoming: { [string]: string }, id: string): boolean
+	if view.owned[id] ~= nil then
+		return true
+	end
+	for _, item in incoming do
+		if item == id then
+			return true
+		end
+	end
+	return false
+end
 
 function ProfileShop.new(deps: Deps): Shop
 	-- an item that can be bought: known and priced
@@ -70,7 +96,7 @@ function ProfileShop.new(deps: Deps): Shop
 			return false, why
 		end
 		local v = deps.view(session, R)
-		if v.owned[id] then
+		if ProfileShop.owns(v, session.memory.incoming, id) then
 			return false, Why.Owned
 		end
 		if v.balance < item.price then
@@ -84,7 +110,7 @@ function ProfileShop.new(deps: Deps): Shop
 	end
 
 	-- GIFT (decision 28): the sender pays; the item lands in the recipient's ledger with the sender's name (the ribbon);
-	-- never to oneself, never an item the recipient owns. With `hold` (the server has a store) and a sender whose load
+	-- never to oneself, never an item the recipient owns or has held for them (owns). With `hold` (the server has a store) and a sender whose load
 	-- succeeded, the recipient's entry is held in the sender's memory until the payment's save settles (saved): delivered
 	-- when the payment lands, cancelled when the stored balance refuses it (review F3-03, the user's answer: a refused
 	-- gift is cancelled, no payment and no item). Otherwise (no store, or a failed load, whose payment merge never
@@ -97,7 +123,7 @@ function ProfileShop.new(deps: Deps): Shop
 		if not item then
 			return false, why
 		end
-		if deps.view(recipient, R).owned[id] then
+		if ProfileShop.owns(deps.view(recipient, R), recipient.memory.incoming, id) then
 			return false, Why.Owned
 		end
 		if deps.view(sender, R).balance < item.price then
@@ -110,25 +136,46 @@ function ProfileShop.new(deps: Deps): Shop
 		)
 		local got = { id = deps.newId(recipient, "gift"), kind = KIND.Gifted, item = id, from = fromName }
 		if hold == true and not blind then
+			if sender.userId ~= nil then
+				got.refundTo = ProfileOwed.tag(paid.id, sender.userId, item.price) -- owed back if a save drops it
+			end
 			sender.memory.gifts[paid.id] = { recipient = recipient, entry = got, price = item.price }
+			recipient.memory.incoming[paid.id] = id
 			return true, paid, got, true
 		end
 		deps.add(recipient, got)
 		return true, paid, got, false
 	end
 
-	-- a held gift whose payment landed (saved's deliver): its entry into the recipient's ledger
-	local function deliver(recipient, entry)
-		return deps.add(recipient, entry)
+	local function settle(sender, paidId: string): Held?
+		local g = sender.memory.gifts[paidId]
+		if g == nil then
+			return nil
+		end
+		sender.memory.gifts[paidId] = nil
+		g.recipient.memory.incoming[paidId] = nil
+		return g
+	end
+
+	local refund: (sender: any, g: Held) -> (boolean, any)
+
+	-- a held gift whose payment landed (saved's deliver), its hold settled: its entry into the recipient's ledger, or the
+	-- price back to the sender when the recipient owns the item already (the merge would drop the entry: claim)
+	local function deliver(sender, g: Held, R)
+		if deps.view(g.recipient, R).owned[g.entry.item] ~= nil then
+			refund(sender, g)
+			return false, Why.Owned
+		end
+		return deps.add(g.recipient, g.entry)
 	end
 
 	-- A held gift whose payment landed after its recipient left (the user: the gift is cancelled): the payment comes
 	-- back to the giver as a ledger entry of its own, `refund` MOON added to the balance and not to `earned`, counted once
 	-- by its grant id like any entry. `g` is saved's deliver record.
-	local function refund(sender, g)
+	function refund(sender, g: Held)
 		return deps.add(sender, { id = deps.newId(sender, "refund"), kind = KIND.Refund, refund = g.price })
 	end
-	return { buy = buy, gift = gift, deliver = deliver, refund = refund }
+	return { buy = buy, gift = gift, settle = settle, deliver = deliver, refund = refund }
 end
 
 return ProfileShop

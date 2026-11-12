@@ -6,10 +6,8 @@
 //! `seoul_plan_luau.normalise` writes `repr(round(v, 3))`, as an int when the rounded value is integral, and `-0` as
 //! `0`. [`Number::lattice`] puts `v` on the lattice ([`Milli::from_f64`]) and writes geom's [`Milli`] text, the
 //! shortest decimal of the count, never `-0`. Inside the lattice's range (below about 1.1e12) the two texts are the
-//! same for every value both round alike: Python's repr only turns to an exponent at 1e16, and no nonzero value rounds
-//! below 0.001. They differ only where the roundings differ: Python rounds the exact binary value half to even, the
-//! lattice rounds `v * 1000` half away from zero (geom's `lattice` module doc), so a value within an ulp or so of a
-//! half-thousandth can land one thousandth apart.
+//! same: the lattice rounds as Python's `round(v, 3)` does (the exact binary value, half to even; geom's `lattice`
+//! module doc), Python's repr only turns to an exponent at 1e16, and no nonzero value rounds below 0.001.
 //!
 //! The other generators write floats unrounded or rounded elsewhere: `district_plan.py`, `context_plan.py` and
 //! `export_luau.py` write Python's `repr` (`-2000.0`, `1e+16`), which [`FloatRule::PythonRepr`] reproduces;

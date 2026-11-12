@@ -1,6 +1,8 @@
 //! What the tracer can tell an expression names without running it ([`Res`]), and the names local to traced code
 //! ([`Ctx`]): a traced local or loop variable bound to a known table (`local d = Kit.Detail`, `for _, f in
-//! Kit.Lifts.Floors`) stands for it, so reading through it marks nothing and writing through it marks that table.
+//! Kit.Lifts.Floors`) stands for it, so reading through it marks nothing and writing through it marks that table. A
+//! generic `for`'s first variable over a table whose keys are all known stands for one of those keys, so a write
+//! keyed by it (`for name, v in SIGNATURE do F[name] = v end`) marks only those fields.
 
 use std::sync::Arc;
 
@@ -24,9 +26,21 @@ pub(crate) enum Res {
     Val(Val),
     /// Some entry of this table, by a key only known when Kit runs (a loop variable over it).
     Dynamic(TableId),
+    /// Some key of this table, whose keys were all known when the loop walking it began (its first loop variable): a
+    /// string or an integral number, so nothing is reachable through it.
+    KeyOf(TableId),
     /// A value made by the traced code itself (a constructor, a call's result): only reachable through what the trace
     /// already marked.
     Local,
+}
+
+/// What a generic `for`'s loop variables stand for ([`Machine::iterated`]).
+#[derive(Debug, Clone)]
+pub(crate) struct Walked {
+    /// The second and later variables: an entry.
+    pub(crate) entry: Res,
+    /// The first variable: a key.
+    pub(crate) key: Res,
 }
 
 /// Where the trace is reading: the scope outside, the names local to the traced code with what each stands for, and
@@ -88,7 +102,7 @@ impl Machine<'_> {
                 },
                 Res::Dynamic(t) => Res::Dynamic(t),
                 Res::Val(Val::Unknown(u)) => Res::Val(Val::Unknown(u)),
-                Res::Val(_) | Res::Local => Res::Local,
+                Res::Val(_) | Res::KeyOf(_) | Res::Local => Res::Local,
             },
             ExprKind::Paren(inner) => self.resolve(inner, ctx),
             ExprKind::Vararg => match &ctx.varargs {
@@ -112,17 +126,19 @@ impl Machine<'_> {
     }
 
     /// What a traced local assigned `expr` stands for, when the tracer can follow it (a table, an entry of one, a
-    /// function or an unknown value); `None` when the value is made by the traced code from parts that must escape.
+    /// function or an unknown value); `None` when the value is made by the traced code from parts that must escape,
+    /// and for a loop's key variable, which stands for the walked table's keys only under its own name (a local or
+    /// parameter given it may be assigned elsewhere, or bound again by a second call the trace doesn't follow).
     pub(crate) fn alias(&self, expr: &Expr, ctx: &Ctx) -> Option<Res> {
         match self.resolve(expr, ctx) {
-            Res::Local => None,
+            Res::Local | Res::KeyOf(_) => None,
             res => Some(res),
         }
     }
 
     /// The table a generic `for`'s expressions walk (`t`, `pairs(t)`, `ipairs(t)`, `next, t`), as its loop variables
-    /// stand for: any entry of it.
-    pub(crate) fn iterated(&mut self, exprs: &[Expr], ctx: &Ctx) -> Option<Res> {
+    /// stand for: any entry of it, and for the first variable one of its keys when they are all known now.
+    pub(crate) fn iterated(&mut self, exprs: &[Expr], ctx: &Ctx) -> Option<Walked> {
         let target = match exprs {
             [single] => match &single.kind {
                 ExprKind::Call(callee, args) if args.len() == 1 && self.is_global_fn(callee, ctx, &ITERATORS) => {
@@ -134,18 +150,37 @@ impl Machine<'_> {
             _ => return None,
         };
         if let ExprKind::Table(fields) = &target.kind {
-            return self.listed(fields, ctx);
+            return self.listed(fields, ctx).map(|t| self.walked(t));
         }
         match self.resolve(target, ctx) {
-            Res::Val(Val::Table(t)) | Res::Dynamic(t) => Some(Res::Dynamic(t)),
-            Res::Val(Val::Unknown(u)) => Some(Res::Val(Val::Unknown(u))),
+            Res::Val(Val::Table(t)) => Some(self.walked(t)),
+            Res::Dynamic(t) => Some(Walked {
+                entry: Res::Dynamic(t),
+                key: Res::Dynamic(t),
+            }),
+            Res::Val(Val::Unknown(u)) => {
+                let entry = Res::Val(Val::Unknown(u));
+                Some(Walked {
+                    key: entry.clone(),
+                    entry,
+                })
+            }
             _ => None,
+        }
+    }
+
+    /// The loop variables over table `t`: any entry, and one of its keys when no taint has hidden any of them.
+    fn walked(&self, t: TableId) -> Walked {
+        let keys_known = self.heap.tables.get(t).is_some_and(|table| table.taint.is_none());
+        Walked {
+            entry: Res::Dynamic(t),
+            key: if keys_known { Res::KeyOf(t) } else { Res::Dynamic(t) },
         }
     }
 
     /// A constructor a `for` walks (`for _, h in { Kit.Moon.Upper, Kit.Moon.Lower }`) whose items all resolve to
     /// values: a table of them, so its loop variables stand for any of them.
-    fn listed(&mut self, fields: &[Field], ctx: &Ctx) -> Option<Res> {
+    fn listed(&mut self, fields: &[Field], ctx: &Ctx) -> Option<TableId> {
         let mut items = Vec::with_capacity(fields.len());
         for field in fields {
             let FieldKind::Item(e) = &field.kind else { return None };
@@ -154,7 +189,7 @@ impl Machine<'_> {
             }
             match self.resolve(e, ctx) {
                 Res::Val(v) => items.push(v),
-                Res::Dynamic(_) | Res::Local => return None,
+                Res::Dynamic(_) | Res::KeyOf(_) | Res::Local => return None,
             }
         }
         let t = self.heap.new_table();
@@ -168,7 +203,7 @@ impl Machine<'_> {
                 },
             );
         }
-        Some(Res::Dynamic(t))
+        Some(t)
     }
 
     fn is_global_fn(&self, expr: &Expr, ctx: &Ctx, names: &[&str]) -> bool {
@@ -183,7 +218,7 @@ impl Machine<'_> {
                 self.walk_func(f, Vec::new(), trace);
             }
             Res::Val(Val::Unknown(u)) => self.replay(&u, trace),
-            Res::Val(_) | Res::Local => {}
+            Res::Val(_) | Res::KeyOf(_) | Res::Local => {}
         }
     }
 }

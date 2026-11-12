@@ -1,13 +1,14 @@
 //! Which Kit block names each file's text gives, and why a Kit-taking suite is listed for a Kit change
-//! (`KitReaders`, `kit_hit` and `field_hit`).
+//! (`KitReaders`, `kit_hit` with its [`KitHit`], and `field_hit`).
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::consts::{EVERY_KIT_FIELD, LUAU_EXT, PY_EXT, SH_EXT, SHORTEST_KEY, is_not_walked};
 use crate::kitmap::KitChange;
+use crate::kitmap::sections::reads_kit_whole;
 use crate::patterns::Patterns;
-use crate::py::re::{find_all_not_after, is_word, sub};
+use crate::py::re::sub;
 use crate::py::text::char_len;
 use crate::suites::Suite;
 use crate::tree::Tree;
@@ -158,12 +159,6 @@ impl<'a, 's> KitReaders<'a, 's> {
     }
 }
 
-/// `LUAU_WHOLE_KIT.search(code)`: Kit indexed by a variable, or iterated.
-fn reads_kit_whole(p: &Patterns, code: &str) -> bool {
-    let rejects = |c: char| is_word(c) || c == '.';
-    !find_all_not_after(&p.luau_whole_kit_index, code, rejects).is_empty() || p.luau_whole_kit_iterate.is_match(code)
-}
-
 fn is_every_kit_field(suite: &Suite) -> bool {
     EVERY_KIT_FIELD.contains(&suite.name.as_str())
 }
@@ -173,29 +168,50 @@ fn kit_names(names: &[&String]) -> String {
     format!("Kit.{}", joined.join(KIT_JOIN))
 }
 
-/// The reason this Kit-taking suite is listed for `change`, or None (`kit_hit`).
+/// Why a Kit-taking suite is listed for a change, and whether that reason is generic: it reads a whole tree, indexes or
+/// iterates Kit, or names no block, so it reads fields by no name its text shows (the wide set, docs/BUILDER.md
+/// "Heavy runs" item 3a).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KitHit {
+    /// The reason as printed.
+    pub reason: String,
+    /// Whether the suite is in the wide set for this reason.
+    pub generic: bool,
+}
+
+impl KitHit {
+    fn named(reason: String) -> Self {
+        Self { reason, generic: false }
+    }
+
+    fn generic(reason: String) -> Self {
+        Self { reason, generic: true }
+    }
+}
+
+/// Why this Kit-taking suite is listed for `change`, or None (`kit_hit`).
 pub fn kit_hit(
     suite: &Suite,
     readers: &mut KitReaders<'_, '_>,
     change: &KitChange,
     all_blocks: &BTreeSet<String>,
-) -> Option<String> {
+) -> Option<KitHit> {
     if is_every_kit_field(suite) {
-        return Some(READS_EVERY_FIELD.to_owned());
+        return Some(KitHit::named(READS_EVERY_FIELD.to_owned()));
     }
     if change.every {
-        return Some(NO_ONE_BLOCK.to_owned());
+        return Some(KitHit::named(NO_ONE_BLOCK.to_owned()));
     }
     if suite.reach_folders.iter().any(|(_, recursive)| *recursive) {
-        return Some(WHOLE_TREE.to_owned());
+        return Some(KitHit::generic(WHOLE_TREE.to_owned()));
     }
     let found = readers.of_suite(suite);
     if let Some(whole) = &found.whole_path {
-        return Some(format!("indexes or iterates Kit ({whole})"));
+        return Some(KitHit::generic(format!("indexes or iterates Kit ({whole})")));
     }
     let hits: Vec<&String> = change.blocks.iter().filter(|b| found.names(b)).collect();
     if !hits.is_empty() {
-        return Some(kit_names(&hits));
+        return Some(KitHit::named(kit_names(&hits)));
     }
     let keys: Vec<&str> = change
         .keys
@@ -204,10 +220,10 @@ pub fn kit_hit(
         .map(String::as_str)
         .collect();
     if !keys.is_empty() {
-        return Some(format!("reads Kit's text and names {}", keys.join(", ")));
+        return Some(KitHit::named(format!("reads Kit's text and names {}", keys.join(", "))));
     }
     if !found.reads_text && !readers.names_a_block(&found, all_blocks) {
-        return Some(NAMES_NO_BLOCK.to_owned());
+        return Some(KitHit::generic(NAMES_NO_BLOCK.to_owned()));
     }
     None
 }

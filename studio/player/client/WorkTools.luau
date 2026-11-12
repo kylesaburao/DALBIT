@@ -10,7 +10,8 @@
 -- the target last tapped, no assist; gamepad, the screen centre's ray with the assist, and a flick of the right stick
 -- from rest (past WorkGearConfig.Aim.StickStep) steps the aim to the next live target along the screen's row (the
 -- stick also turns the camera; the stepped target holds until it leaves reach or the centre's own pick moves while the
--- stick rests). Reach: WorkConfig.Client.StationReach from the character's root.
+-- stick rests). Reach: WorkConfig.Client.StationReach from the character's root (WorkToolsRules.rootOf, read again as
+-- each child arrives until there is one).
 --   The use press, through InputGate (photo mode or a click UI took sends nothing): a left click at its point; on touch
 -- a held step begins with the touch on its target and a tap's press goes on TouchTap, so a camera drag sends nothing;
 -- the gamepad's Kit.Food.Tools.Hotbar.Gamepad.Use on the aimed target. The end of the input ends a held use.
@@ -80,7 +81,8 @@ type Live = {
 }
 
 local MODULE = WorkClientNames.Warn .. "WorkTools: "
-local CLASS = table.freeze({ Tool = "Tool", Humanoid = "Humanoid" })
+local CLASS = table.freeze({ Tool = "Tool", Humanoid = "Humanoid", BasePart = "BasePart" })
+local ROBLOX = PlayerNames.Roblox
 local MODE = table.freeze({ Mouse = "Mouse", Touch = "Touch", Gamepad = "Gamepad" })
 local ATTR, TARGET, REQUEST = WorkGearNames.Attr, WorkGearNames.Target, WorkNames.Request
 local KIND = WorkToolsRules.Kind
@@ -227,23 +229,28 @@ local function pressKey(l: Live, key: string?, input: WorkToolsPress.Input)
 	l.press.press(key, l.aim.resolvedOf(key), l.heldTool, input)
 end
 
+-- the input a held use ends on (WorkToolsRules.holdBy): a touch's own InputObject, else its key
+local function holdBy(input: InputObject): WorkToolsPress.Input
+	return WorkToolsRules.holdBy(input, input.UserInputType, input.KeyCode, Enum.UserInputType.Touch, Enum.KeyCode.None)
+end
+
 local function onBegan(l: Live, input: InputObject, processed: boolean)
 	if not reaches(l, processed) then
 		return -- no tool out, a UI or photo mode has it
 	end
 	local t = input.UserInputType
 	if t == Enum.UserInputType.MouseButton1 then
-		pressKey(l, l.aim.pickAt(input.Position.X, input.Position.Y, false, l.root), t)
+		pressKey(l, l.aim.pickAt(input.Position.X, input.Position.Y, false, l.root), holdBy(input))
 	elseif t == Enum.UserInputType.Touch then
 		-- a held step begins with the touch on its target; a tap's press waits for TouchTap
 		local key = l.aim.pickAt(input.Position.X, input.Position.Y, false, l.root)
 		local r = l.aim.resolvedOf(key)
 		if r ~= nil and r.held then
 			setAimed(l, key)
-			pressKey(l, key, t)
+			pressKey(l, key, holdBy(input))
 		end
 	elseif l.use ~= nil and input.KeyCode == l.use then
-		pressKey(l, l.aimedKey, input.KeyCode)
+		pressKey(l, l.aimedKey, holdBy(input))
 	end
 end
 
@@ -275,8 +282,7 @@ local function wireInput(l: Live, scope: Scope.Scope)
 		onBegan(l, input, processed)
 	end))
 	scope:add(UserInputService.InputEnded:Connect(function(input: InputObject)
-		l.press.release(input.UserInputType)
-		l.press.release(input.KeyCode)
+		l.press.release(holdBy(input))
 	end))
 	scope:add(UserInputService.TouchTap:Connect(function(positions: { Vector2 }, processed: boolean)
 		onTap(l, positions, processed)
@@ -314,16 +320,26 @@ local function isWork(inst: Instance): boolean
 	return inst:IsA(CLASS.Tool) and inst:GetAttribute(ATTR.Gear) == true
 end
 
+-- the character's root, read again as each child arrives (WorkToolsRules.rootOf), so the Humanoid and its root part
+-- may come in either order
+local function readRoot(l: Live, character: Model)
+	local humanoid = character:FindFirstChildOfClass(CLASS.Humanoid) :: Humanoid?
+	local named = character:FindFirstChild(ROBLOX.HumanoidRootPart)
+	l.root = WorkToolsRules.rootOf(
+		if humanoid ~= nil then humanoid.RootPart else nil,
+		if named ~= nil and named:IsA(CLASS.BasePart) then named :: BasePart else nil
+	)
+end
+
 local function onCharacter(l: Live, character: Model)
 	l.charScope:clean()
 	stow(l)
-	local humanoid = character:FindFirstChildOfClass(CLASS.Humanoid) :: Humanoid?
-	l.root = if humanoid ~= nil then humanoid.RootPart else nil
+	readRoot(l, character)
 	l.charScope:add(character.ChildAdded:Connect(function(c: Instance)
 		if isWork(c) then
 			equip(l, c :: Tool)
-		elseif c:IsA(CLASS.Humanoid) then
-			l.root = (c :: Humanoid).RootPart
+		elseif l.root == nil then
+			readRoot(l, character)
 		end
 	end))
 	for _, c in character:GetChildren() do

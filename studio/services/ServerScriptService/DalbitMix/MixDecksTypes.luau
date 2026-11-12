@@ -16,12 +16,14 @@ local Limiter = require("../../ReplicatedStorage/DalbitShared/Limiter")
 local SayOnce = require("../../ReplicatedStorage/DalbitShared/SayOnce")
 
 export type TrackInfo = { analysis: MixBeat.Track, duration: number } -- a hall track's beat analysis and length in seconds
--- Playlists.hand(at): the hall zone's player stops, and the playing track's key and the server time it started come back (Handed);
--- deck A takes it over at server time `at` at the position the track has reached. Playlists.release(endsAt): the house
--- starts its next drawn track at the on-air deck's end, overlapped by the decks' own fade.
+-- Playlists.hand(at): the hall zone's player stops, and the playing track's key and the server time it started come back (Handed),
+-- with true; deck A takes it over at server time `at` at the position the track has reached. A zone still handed (a release
+-- pending) comes back as nil and true: the release is called off and the decks keep what they hold. Nothing to hand: nil and
+-- false. Playlists.release(endsAt): the house starts its next drawn track at the on-air deck's end, overlapped by the decks'
+-- own fade.
 export type Handed = { key: string, start: number } -- the track the house was playing and the server time it started
 export type Playlists = {
-	hand: (at: number) -> Handed?,
+	hand: (at: number) -> (Handed?, boolean), -- the track handed, and whether the zone is the decks' after the call
 	release: (endsAt: number) -> (),
 }
 export type Env<P> = {
@@ -69,24 +71,28 @@ export type Core<P> = {
 	loadAgainUntil: { [string]: number },
 	syncRefusedAt: { [string]: number },
 	loadSerial: { [string]: number }, -- per deck: loads so far
+	blendedLoad: { [string]: number }, -- per deck: the load serial a rated blend last went into or out of (nil: none yet)
 	people: { [number]: P },
 	locked: { [number]: boolean },
 	pending: { [string]: Pending<P> },
 	judge: MixJudge.Judge,
-	louder: MixNames.DeckId?,
+	louderNext: MixNames.DeckId?, -- the louder deck the levels read now, while it differs from state.louder (nil: none audible)
+	louderSince: number?, -- since when the levels have read louderNext; nil while they read state.louder
 	silentSince: number?,
+	pausedAt: number?, -- a DJ's PAUSE, or a CUE that stopped it, of a deck the hall heard: the fill waits Silence.PauseGraceSeconds from it
 	active: boolean, -- the players hold the hall
-	houseHeld: boolean, -- the decks are handed back: no rating, no fill
+	houseHeld: boolean, -- the decks are handed back: no rating; a fill is the house's
+	heldDeck: MixNames.DeckId?, -- the deck the house hands back from (fadeToHouse's target, or the house's fill), nil with none
 	unclaim: (() -> ())?,
 	stopTick: (() -> ())?,
 	fade: FadePlan?,
 	warnedHand: boolean,
-	idleOwner: number?, -- the outgoing DJ whose inaudible non-air deck locks (lockIdle)
+	idleOwners: { [number]: boolean }, -- the outgoing DJs (a pair: both) whose inaudible non-air deck locks (lockIdle)
 	nextDj: { [string]: boolean }, -- per deck: locked and reading NEXT DJ
 	capLocked: { [number]: boolean }, -- owners whose transport and loop-in are locked (capLock)
 }
 export type Decks<P> = {
-	take: (self: Decks<P>, owner: P) -> (),
+	take: (self: Decks<P>, owner: P) -> boolean, -- true when `owner` holds the decks after it
 	setOwners: (self: Decks<P>, a: P?, b: P?) -> (),
 	lockHandover: (self: Decks<P>, outgoing: P) -> (),
 	lockIdle: (self: Decks<P>, outgoing: P) -> (),
@@ -94,6 +100,8 @@ export type Decks<P> = {
 	fadeToHouse: (self: Decks<P>) -> (),
 	release: (self: Decks<P>, endsAt: number) -> (),
 	louder: (self: Decks<P>) -> MixNames.DeckId?,
+	heldDeck: (self: Decks<P>) -> MixNames.DeckId?,
+	airDeck: (self: Decks<P>) -> MixNames.DeckId, -- the held-deck rule: the louder deck; with none, A when it plays, else B
 	endsAt: (self: Decks<P>, deck: MixNames.DeckId) -> number?,
 	trackOf: (self: Decks<P>, deck: MixNames.DeckId) -> string?,
 	forget: (self: Decks<P>, player: P) -> (),

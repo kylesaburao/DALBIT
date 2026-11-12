@@ -8,8 +8,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::element::ElementId;
 use crate::rows::names::{
-    FINISH_KIT, FINISH_KIT_SEP, FINISH_PREFIXES, FINISH_TONE_SEP, FLAGS, SHAPE_BALL, SHAPE_BOX, SHAPE_CYL, SHAPE_WEDGE,
-    STREAM_ATOMIC, STREAM_DEFAULT, STREAM_PERSISTENT,
+    ATTR_KIND_BOOLEAN, ATTR_KIND_CFRAME, ATTR_KIND_COLOR3, ATTR_KIND_NUMBER, ATTR_KIND_STRING, ATTR_SCALAR_LEN,
+    COLOR3_LEN, FINISH_KIT, FINISH_KIT_SEP, FINISH_PREFIXES, FINISH_TONE_SEP, FLAGS, PIVOT_LEN, SHAPE_BALL, SHAPE_BOX,
+    SHAPE_CYL, SHAPE_WEDGE, STREAM_ATOMIC, STREAM_DEFAULT, STREAM_NONATOMIC, STREAM_PERSISTENT,
 };
 
 /// Lattice numbers as their integer thousandths, for `#[serde(with = ...)]`.
@@ -93,6 +94,8 @@ pub enum Stream {
     Persistent,
     /// `default`.
     Default,
+    /// `nonatomic`.
+    Nonatomic,
 }
 
 impl Stream {
@@ -103,13 +106,14 @@ impl Stream {
             Self::Atomic => STREAM_ATOMIC,
             Self::Persistent => STREAM_PERSISTENT,
             Self::Default => STREAM_DEFAULT,
+            Self::Nonatomic => STREAM_NONATOMIC,
         }
     }
 
     /// The stream of a name.
     #[must_use]
     pub fn parse(name: &str) -> Option<Self> {
-        [Self::Atomic, Self::Persistent, Self::Default]
+        [Self::Atomic, Self::Persistent, Self::Default, Self::Nonatomic]
             .into_iter()
             .find(|s| s.name() == name)
     }
@@ -215,6 +219,11 @@ pub fn is_finish(v: &str) -> bool {
     false
 }
 
+/// A CFrame value {x, y, z, yaw, pitch, roll}: plan studs (z above the street) and degrees, composed as a part's frame
+/// is (`docs/detail-notes/seoul/rows.md` "The exact transform"); a Models row's pivots and a CFrame attribute hold one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct CFrame(#[serde(with = "milli_array")] pub [Milli; PIVOT_LEN]);
+
 /// An attribute's value (`ATTR_KIND_*`).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum AttrValue {
@@ -224,6 +233,36 @@ pub enum AttrValue {
     Str(String),
     /// A boolean.
     Bool(bool),
+    /// A CFrame ([`ATTR_KIND_CFRAME`]).
+    CFrame(CFrame),
+    /// A Color3 as its red, green and blue on the 0 to 255 scale, as `Color3.fromRGB` takes them and Kit's swatches
+    /// give them ([`ATTR_KIND_COLOR3`]).
+    Color3([u8; COLOR3_LEN]),
+}
+
+impl AttrValue {
+    /// Its kind's code (`ATTR_KIND_*`).
+    #[must_use]
+    pub fn kind(&self) -> i64 {
+        match self {
+            Self::Number(_) => ATTR_KIND_NUMBER,
+            Self::Str(_) => ATTR_KIND_STRING,
+            Self::Bool(_) => ATTR_KIND_BOOLEAN,
+            Self::CFrame(_) => ATTR_KIND_CFRAME,
+            Self::Color3(_) => ATTR_KIND_COLOR3,
+        }
+    }
+}
+
+/// The value cells an attribute of kind `kind` encodes to after its kind cell; `None` for a code that names no kind.
+#[must_use]
+pub fn attr_value_len(kind: i64) -> Option<usize> {
+    match kind {
+        ATTR_KIND_NUMBER | ATTR_KIND_STRING | ATTR_KIND_BOOLEAN => Some(ATTR_SCALAR_LEN),
+        ATTR_KIND_CFRAME => Some(PIVOT_LEN),
+        ATTR_KIND_COLOR3 => Some(COLOR3_LEN),
+        _ => None,
+    }
 }
 
 /// A reference from one row to another: none (a part's model 0, the section's own model), a row of the same element
@@ -285,6 +324,7 @@ mod tests {
         assert_eq!(Shape::parse("cyl"), Some(Shape::Cyl));
         assert_eq!(Shape::parse("box").unwrap().name(), "box");
         assert_eq!(Stream::parse("persistent"), Some(Stream::Persistent));
+        assert_eq!(Stream::parse("nonatomic"), Some(Stream::Nonatomic));
         assert!(Stream::parse("x").is_none());
     }
 }

@@ -45,7 +45,9 @@ cap, whichever comes first; what is still open at the cap goes to the user as a 
     a SealRed ring, each with its own focus ring; one PRIMARY per view;
   - consistency with the other house panels (the same words, controls and patterns for the same jobs);
   - readable contrast (4.5:1 for text on its real background), and nothing conveyed by colour alone;
-  - scannability: short labels and numbers, and no wall of text;
+  - scannability: short labels and numbers, and no wall of text; no explanatory or consequence hint lines in game
+    text (the user, 2026-11-11: "stop with the LLM fluff text \"MISS IT: BACK OF DJ LINE\""): a screen shows state,
+    names, numbers and actions; rules the build needs go in board annotations;
   - no wasted space (the user, 2026-11-11, on the MOON EVENTS and GOALS boards: "wasted space", "more wasted space and
     unusually wide layout of content"): a panel sizes to its content, or its content earns the room; no large empty
     areas under sparse content; a label and its value sit close (cap a row's width so the eye doesn't travel across an
@@ -93,11 +95,25 @@ cap, whichever comes first; what is still open at the cap goes to the user as a 
 
 ## 4. Verify (a Sonnet playtest and an Opus verifier)
 
+**The boards are the spec for a built screen** (the user, 2026-11-11, after a bug-review loop passed the DJ panel while
+its jog drew none of the board's marks: "despite the bug review loop, you did not consider the actual artifact
+design"). A screen isn't done until this stage passes against its boards. Every review of a built screen (a bug loop,
+a phase review, a fix round) checks it element by element against its approved boards, and lists each board element
+as built, built differently or missing; spec items and code alone never count as covering the look.
+
 - A fresh Sonnet `playtest` in the area's test place opens the screen in each state the boards show, at desktop size
   and in the phone layout (forced through the layout module's mode when Studio can't emulate the device), and saves a
   capture of each under `docs/*-captures/` (local only, `ops/captures.md`).
+  - Phone captures in Studio: on the Play client, `game.Players.LocalPlayer:SetAttribute("ViewportOverride",
+    Vector3.new(844, 390, 1))` (width, height, touch 1 or 0; `Kit.Display.ViewportOverrideAttribute`, `HudViewport`)
+    lays the HUD out for that screen in the viewport's top-left corner: crop the capture to it, keep the Studio viewport
+    larger than it, and set `nil` to restore.
 - An Opus verifier compares each capture with its board and the house rules (one row per label, margins and padding,
   12 px text, 44 px targets, nothing clipped or overlapping) and the production UI principles (stage 2), and sends the builder numbered fixes.
 - The builder fixes through an implementer; the playtest recaptures only the states that changed.
-- Exit: the verifier passes every state, or 3 rounds. Then the director opens the final captures for the user once
+- Exit: the verifier passes every state, or 3 rounds. Then the director sends the user the final captures
   (`ops/captures.md`), with anything left open.
+- **Every screen change runs this stage** (the user, 2026-11-11: "Have you been taking screenshots at all for play tests? ... I had to manually tell you about the UI issue", then "just do it"), not only a new screen: a fix, a bug-loop item or any landing that
+  changes what a player sees is captured at desktop and phone and checked against its boards before it counts as
+  done. The captures are the reviewer's evidence that the screen isn't broken (the user, 2026-11-11: "You don't necessarily need to show the UI, but the screenshots should be used by reviewer to confirm that the UI isn't actually totally broken"); the director doesn't send
+  them to the user unless asked. Offline layout tests never replace it.

@@ -1,14 +1,18 @@
 -- Offline tests for the right-edge discs' places and presence (studio/player/client/EdgeSlot.luau) and their outer
 -- size (the ring inside it, HudLayout.discFace), on Kit's own
--- values: Kit.Display.EdgeButtons and EdgePresence, Kit.Display's spacing and scale clamp,
+-- values: Kit.Display.EdgeButtons and EdgePresence, Kit.Display's spacing (TargetSpacing among it) and scale clamp,
+-- Kit.Player's touch jump button rule (the rail over the jump button on a touch phone),
 -- Kit.Atmosphere.Panel.EdgeName (the STAFF disc, only staff have it), Kit.ClubLife.Client.EdgeName (the DANCE
--- disc, always present) and Kit.Display.EdgeDecks (the hall DJ panel's DECKS disc, while the player owns a deck); a stand-in Player for the presence helpers; and that every Settings Configuration attribute
+-- disc, always present) and Kit.Display.EdgeDecks (the hall DJ panel's DECKS disc, while the player owns a deck); a stand-in Player for the presence helpers
+-- and the edge panels (EdgeSlot.panel, and the DJ panel's MixPanelEdge); and that every Settings Configuration attribute
 -- the gear's panel reads by name (studio/player/client/SettingsNames.luau's Attr) is a Kit.Settings.Client key.
 -- Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as studio/lifts/tests/hud.luau's).
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/edge.luau studio/build/Plan.luau kit
--- It prints one line per test and ends with the totals; it exits with an error when a test fails.
+-- It prints one line per test (and, under the screen-size matrix test, one line per screen: its scale, columns, rows
+-- and gap) and ends with the totals; it exits with an error when a test fails.
 local EdgeSlot = require("../client/EdgeSlot")
+local MixPanelEdge = require("../client/MixPanelEdge")
 local HudLayout = require("../client/HudLayout")
 local SettingsNames = require("../client/SettingsNames")
 
@@ -111,29 +115,42 @@ local function pitchAt(s: number): number
 	return (P.ButtonSize + P.ButtonGap) * s
 end
 
--- every disc of `order` present (STAFF for staff), in order, placed on a screen w x viewH at the HUD scale (or `s`
--- when given)
-local function placeAll(order: string, staff: boolean, w: number, viewH: number, s: number?)
-	local h, k = viewH - TOPBAR, s or scale(viewH)
+-- The safe insets the edge GUIs keep to (their ScreenGuis keep CoreUISafeInsets under the topbar), px: each side and
+-- the bottom; none on a desktop.
+type Insets = { side: number, bottom: number }
+local NO_INSETS: Insets = { side = 0, bottom = 0 }
+
+-- every disc of `order` present (STAFF for staff; every other disc that comes and goes counts), in order, placed on a
+-- screen w x viewH at the HUD scale (or `s` when given), in the edge GUIs' box: under the topbar, inside `insets`
+-- (none when not given), on a touch screen when `jumpTop` (the jump button's top, px from the GUI's top) is given.
+-- Returns the discs, the GUI's height and the scale.
+local function placeAll(
+	order: string,
+	staff: boolean,
+	w: number,
+	viewH: number,
+	s: number?,
+	insets: Insets?,
+	jumpTop: number?
+)
+	local inset = insets or NO_INSETS
+	local h, k = viewH - TOPBAR - inset.bottom, s or scale(viewH)
 	local shown = { [STAFF] = staff }
 	local discs = {}
 	for _, name in string.split(order, ",") do
 		if shown[name] ~= false then
-			local slot = EdgeSlot.place(order, name, shown, h, k, P)
+			local slot = EdgeSlot.place(order, name, shown, h, k, P, jumpTop)
 			truthy(slot ~= nil, name .. " placed")
-			-- its box on the screen, px from the top left
-			local right, centre = w - slot.inset, h / 2 - slot.rise
-			table.insert(
-				discs,
-				{
-					name = name,
-					slot = slot,
-					right = right,
-					left = right - slot.size,
-					top = centre - slot.size / 2,
-					bottom = centre + slot.size / 2,
-				}
-			)
+			-- its box on the screen, px from the screen's top left
+			local right, centre = w - inset.side - slot.inset, TOPBAR + h / 2 - slot.rise
+			table.insert(discs, {
+				name = name,
+				slot = slot,
+				right = right,
+				left = right - slot.size,
+				top = centre - slot.size / 2,
+				bottom = centre + slot.size / 2,
+			})
 		end
 	end
 	return discs, h, k
@@ -152,16 +169,33 @@ end
 -- every combination of the discs that come and go: staff or not
 local CASES = { true, false }
 
--- on screen inside ScreenMargin, apart from each other, each column centred on the middle, and in order as one path
-local function check(order: string, staff: boolean, w: number, viewH: number, s: number?)
-	local discs, h, k = placeAll(order, staff, w, viewH, s)
+-- on screen inside ScreenMargin (clear of the topbar and inside the safe insets; on touch, `jumpTop` given, ScreenMargin
+-- over the jump button's top), apart from each other, each column centred on the middle (on touch, on the edge
+-- column's middle), and in order as one path
+local function check(
+	order: string,
+	staff: boolean,
+	w: number,
+	viewH: number,
+	s: number?,
+	insets: Insets?,
+	jumpTop: number?
+)
+	local inset = insets or NO_INSETS
+	local discs, h, k = placeAll(order, staff, w, viewH, s, inset, jumpTop)
 	local where = w .. "x" .. viewH .. (if staff then " staff" else "")
 	local margin, size = P.ScreenMargin * k, P.ButtonSize * k
 	local columns = {}
 	for i, d in discs do
-		truthy(d.top >= margin - 1e-9, d.name .. " ScreenMargin under the top at " .. where)
-		truthy(d.bottom <= h - margin + 1e-9, d.name .. " ScreenMargin over the bottom at " .. where)
-		truthy(d.left >= 0 and d.right <= w - margin + 1e-9, d.name .. " inside the width at " .. where)
+		truthy(d.top >= TOPBAR + margin - 1e-9, d.name .. " ScreenMargin clear of the topbar at " .. where)
+		truthy(d.bottom <= TOPBAR + h - margin + 1e-9, d.name .. " ScreenMargin over the bottom at " .. where)
+		if jumpTop ~= nil then
+			truthy(d.bottom <= TOPBAR + jumpTop - margin + 1e-9, d.name .. " ScreenMargin over the jump at " .. where)
+		end
+		truthy(
+			d.left >= inset.side + margin - 1e-9 and d.right <= w - inset.side - margin + 1e-9,
+			d.name .. " inside the width at " .. where
+		)
 		near(d.slot.size, size, d.name .. "'s size at " .. where)
 		local c = d.slot.column
 		columns[c] = columns[c] or {}
@@ -185,15 +219,19 @@ local function check(order: string, staff: boolean, w: number, viewH: number, s:
 			truthy(next, n.name .. " follows " .. d.name .. " at " .. where)
 		end
 	end
-	-- each column centred on the middle: its rises sum to nothing
-	for c, rises in columns do
+	-- each column centred on the middle (on touch, on the edge column's middle): its rises average to it
+	local function middle(rises: { number }): number
 		local sum = 0
 		for _, r in rises do
 			sum += r
 		end
-		near(sum, 0, "column " .. c .. " centred at " .. where)
+		return sum / #rises
 	end
-	return discs
+	local centre = if jumpTop ~= nil then middle(columns[1]) else 0
+	for c, rises in columns do
+		near(middle(rises), centre, "column " .. c .. " centred at " .. where)
+	end
+	return discs, h, k
 end
 
 test(
@@ -378,6 +416,72 @@ test("a disc that stops being present closes its panel and clears the attribute"
 	truthy(not p.open and player:GetAttribute(OPEN) == nil, "starts closed")
 end)
 
+-- the hall DJ panel's edge state (MixPanelEdge) on the stand-in, recording how often its changed() ran
+local function decksOn(player)
+	local state = { calls = 0 }
+	state.edge = MixPanelEdge.new(player, Kit.Display.EdgeOpenAttribute, Kit.Display.EdgeDecks, function()
+		state.calls += 1
+	end)
+	return state
+end
+
+test("the DECKS panel is one of the edge panels: it and MOON close each other, both ways", function()
+	local OPEN, MOON = Kit.Display.EdgeOpenAttribute, Kit.MoonPanel.EdgeSelf
+	local player, flush = fakePlayer()
+	player:SetAttribute(Kit.Display.EdgeDecksAttribute, true)
+	local decks, moon = decksOn(player), panelOn(player, MOON)
+	flush()
+	decks.edge.owned(true)
+	flush()
+	truthy(decks.edge.isOpen() and player:GetAttribute(OPEN) == DECKS, "taking a deck opens DECKS and names it")
+	moon.panel.toggle()
+	flush()
+	truthy(moon.open and not decks.edge.isOpen(), "with DECKS open, opening MOON closes DECKS")
+	truthy(player:GetAttribute(OPEN) == MOON, "the attribute names MOON")
+	decks.edge.toggle()
+	flush()
+	truthy(decks.edge.isOpen() and not moon.open, "with MOON open, opening DECKS closes MOON")
+	truthy(player:GetAttribute(OPEN) == DECKS, "the attribute names DECKS")
+	decks.edge.close()
+	flush()
+	truthy(not decks.edge.isOpen() and player:GetAttribute(OPEN) == nil, "the panel's own close clears the attribute")
+end)
+
+test("the DECKS panel: open while its disc's presence goes, shut by losing the deck, toggles only with one", function()
+	local OPEN, MOON = Kit.Display.EdgeOpenAttribute, Kit.MoonPanel.EdgeSelf
+	local player, flush = fakePlayer()
+	player:SetAttribute(Kit.Display.EdgeDecksAttribute, true)
+	local decks, moon = decksOn(player), panelOn(player, MOON)
+	flush()
+	decks.edge.toggle()
+	flush()
+	truthy(not decks.edge.isOpen() and player:GetAttribute(OPEN) == nil, "no deck: the disc's press opens nothing")
+	decks.edge.owned(true)
+	flush()
+	local calls = decks.calls
+	-- the tabs layout draws its own DECKS button, so the edge disc's presence goes while the panel stays open
+	player:SetAttribute(Kit.Display.EdgeDecksAttribute, nil)
+	flush()
+	truthy(decks.edge.isOpen() and player:GetAttribute(OPEN) == DECKS, "the disc's presence going leaves it open")
+	decks.edge.owned(true)
+	flush()
+	truthy(decks.calls == calls, "owning still changes nothing")
+	decks.edge.owned(false)
+	flush()
+	truthy(not decks.edge.isOpen() and player:GetAttribute(OPEN) == nil, "losing the deck closes it and clears DECKS")
+	-- losing the deck while another panel is open leaves that one named
+	decks.edge.owned(true)
+	moon.panel.open()
+	flush()
+	decks.edge.owned(false)
+	flush()
+	truthy(moon.open and player:GetAttribute(OPEN) == MOON, "MOON stays open and named")
+	-- taking a deck again reopens it, closing MOON
+	decks.edge.owned(true)
+	flush()
+	truthy(decks.edge.isOpen() and not moon.open and player:GetAttribute(OPEN) == DECKS, "a deck taken reopens it")
+end)
+
 test("index: a disc's place among the discs present, the asking disc always among them", function()
 	local order = "A,B,C,D" -- the tests' own list
 	local i, n = EdgeSlot.index(order, "C", { A = true })
@@ -482,62 +586,64 @@ test("not staff: the gear, DANCE, EMOTE, MOON and PHOTO centred, in the club or 
 	for _, d in discs do
 		table.insert(names, d.name)
 	end
-	truthy(
-		table.concat(names, ",")
-			== table.concat(
-				{
-					Kit.Settings.Client.EdgeSelf,
-					DANCE,
-					Kit.Emotes.EdgeSelf,
-					Kit.MoonPanel.EdgeSelf,
-					Kit.PhotoMode.EdgeSelf,
-				},
-				","
-			),
-		"the five everyone has: " .. table.concat(names, ",")
-	)
+	truthy(table.concat(names, ",") == table.concat({
+		Kit.Settings.Client.EdgeSelf,
+		DANCE,
+		Kit.Emotes.EdgeSelf,
+		Kit.MoonPanel.EdgeSelf,
+		Kit.PhotoMode.EdgeSelf,
+	}, ","), "the five everyone has: " .. table.concat(names, ","))
 	near(discs[1].slot.rise, -2 * pitchAt(s), "the gear two pitches under the middle")
 	near(discs[3].slot.rise, 0, "EMOTE on the middle")
 	near(discs[5].slot.rise, 2 * pitchAt(s), "PHOTO two pitches over it")
 end)
 
+-- The gap a column tightens to at scale s past ButtonGap: RowGap where it keeps TargetSpacing device px, else ButtonGap
+local function tightGap(s: number): number
+	return if P.RowGap * s >= P.TargetSpacing then P.RowGap else P.ButtonGap
+end
+
 -- The smallest supported screen: a landscape phone at 844x390 (the lift HUD's phone, studio/lifts/tests/hud.luau),
--- at the smallest HUD scale. Every disc there stands in one column, the gap tightened to RowGap when all six show.
+-- at the smallest HUD scale, where RowGap falls under TargetSpacing: the gap stays ButtonGap, and six discs take a
+-- second column.
 local PHONE = { 844, 390 }
 
-test("the smallest supported screen (844x390, MinScale): all six in one column, the gap tightened to RowGap", function()
-	truthy(scale(PHONE[2]) == P.MinScale, "844x390 is at the smallest scale")
-	local discs, h, s = placeAll(EDGE, true, PHONE[1], PHONE[2])
-	truthy(#discs == #string.split(EDGE, ","), "every disc present")
-	truthy(EdgeSlot.rows(h, s, P, P.ButtonGap) < #discs, "too short for six at ButtonGap")
-	near(EdgeSlot.gap(#discs, h, s, P), P.RowGap, "the gap tightened to RowGap")
-	local pitch = (P.ButtonSize + P.RowGap) * s
-	for i, d in discs do
-		truthy(d.slot.column == 1, d.name .. " in the edge column")
-		near(d.slot.inset, P.ScreenMargin * s, d.name .. " on the edge")
-		near(d.slot.rise, (i - (#discs + 1) / 2) * pitch, d.name .. " centred at the tight pitch")
+test(
+	"the smallest supported screen (844x390, MinScale): six at ButtonGap in two columns, RowGap under TargetSpacing",
+	function()
+		truthy(scale(PHONE[2]) == P.MinScale, "844x390 is at the smallest scale")
+		truthy(P.RowGap * P.MinScale < P.TargetSpacing, "RowGap under TargetSpacing at the smallest scale")
+		local discs, h, s = placeAll(EDGE, true, PHONE[1], PHONE[2])
+		truthy(#discs == #string.split(EDGE, ","), "every disc present")
+		local rows = EdgeSlot.rows(h, s, P, P.ButtonGap)
+		truthy(rows < #discs, "too short for six at ButtonGap")
+		near(EdgeSlot.gap(#discs, h, s, P), P.ButtonGap, "the gap kept at ButtonGap")
+		for i, d in discs do
+			truthy(d.slot.column == (if i <= rows then 1 else 2), d.name .. " in its column")
+		end
+		check(EDGE, true, PHONE[1], PHONE[2])
+		-- not staff: five discs fit at ButtonGap
+		local few, _, k = placeAll(EDGE, false, PHONE[1], PHONE[2])
+		near(EdgeSlot.gap(#few, h, k, P), P.ButtonGap, "five keep ButtonGap")
+		for i, d in few do
+			truthy(d.slot.column == 1, d.name .. " in the edge column when five show")
+			near(d.slot.rise, (i - (#few + 1) / 2) * pitchAt(k), d.name .. " centred at the full pitch")
+		end
 	end
-	check(EDGE, true, PHONE[1], PHONE[2])
-	-- not staff: five discs fit at ButtonGap
-	local few, _, k = placeAll(EDGE, false, PHONE[1], PHONE[2])
-	near(EdgeSlot.gap(#few, h, k, P), P.ButtonGap, "five keep ButtonGap")
-	for i, d in few do
-		truthy(d.slot.column == 1, d.name .. " in the edge column when five show")
-		near(d.slot.rise, (i - (#few + 1) / 2) * pitchAt(k), d.name .. " centred at the full pitch")
-	end
-end)
+)
 
--- shorter than any supported screen, or a longer list: the edge column fills at RowGap, the rest one column in, each
--- column centred
+-- shorter than any supported screen, or a longer list: the edge column fills at the tightened gap (RowGap where it keeps
+-- TargetSpacing, as at 1024x768), the rest one column in, each column centred
 test("past one column (667x375, a longer list): the overflow in a second column, each centred", function()
-	for _, case in { { EDGE, 667, 375 }, { LONG, PHONE[1], PHONE[2] } } do
+	for _, case in { { EDGE, 667, 375 }, { LONG, PHONE[1], PHONE[2] }, { LONG, 1024, 768 } } do
 		local order, w, viewH = case[1], case[2], case[3]
 		local discs, h, s = placeAll(order, true, w, viewH)
 		local where = w .. "x" .. viewH .. " " .. #discs .. " discs"
-		local rows = EdgeSlot.rows(h, s, P, P.RowGap)
+		local gap = tightGap(s)
+		local rows = EdgeSlot.rows(h, s, P, gap)
 		truthy(rows < #discs, "too short for one column at " .. where)
-		near(EdgeSlot.gap(#discs, h, s, P), P.RowGap, "the gap tightened at " .. where)
-		local pitch = (P.ButtonSize + P.RowGap) * s
+		near(EdgeSlot.gap(#discs, h, s, P), gap, "the gap tightened at " .. where)
+		local pitch = (P.ButtonSize + gap) * s
 		local second = math.min(rows, #discs - rows)
 		for i, d in discs do
 			if i <= rows then
@@ -552,6 +658,8 @@ test("past one column (667x375, a longer list): the overflow in a second column,
 		end
 		check(order, true, w, viewH)
 	end
+	local _, _, s = placeAll(LONG, true, 1024, 768)
+	near(tightGap(s), P.RowGap, "1024x768 tightens to RowGap")
 end)
 
 test("the spacing system: every disc's inset, rise and size whole Units at scale 1, on every screen", function()
@@ -572,6 +680,239 @@ test("the spacing system: every disc's inset, rise and size whole Units at scale
 	-- a half pitch (an even column count's centring) is whole Units too, at either gap
 	for _, gap in { P.ButtonGap, P.RowGap } do
 		near(((P.ButtonSize + gap) / 2) % P.Unit, 0, "half the pitch on the grid")
+	end
+end)
+
+-- The screen-size matrix (docs/ops/ui-loop.md stage 2, production metric 1) and the windows the user played in (brief 61
+-- item 141's 1000x585, a 1510x855 laptop window): width, height and the safe insets. 844x390 is ui-loop's phone
+-- landscape with its insets (47 px sides, 21 px bottom); the top is the topbar's on every screen (TOPBAR).
+local MATRIX: { { w: number, h: number, insets: Insets } } = {
+	{ w = 1280, h = 600, insets = NO_INSETS },
+	{ w = 1366, h = 768, insets = NO_INSETS },
+	{ w = 1920, h = 1080, insets = NO_INSETS },
+	{ w = 1024, h = 768, insets = NO_INSETS },
+	{ w = 667, h = 375, insets = NO_INSETS },
+	{ w = 844, h = 390, insets = { side = 47, bottom = 21 } },
+	{ w = 1000, h = 585, insets = NO_INSETS },
+	{ w = 1510, h = 855, insets = NO_INSETS },
+}
+
+-- Prints one line per screen: the scale, the columns and the rows each holds, and the gap used.
+test("all eight discs (STAFF, DECKS and the away copy up) fit the screen-size matrix, apart and inside", function()
+	local count = #string.split(LISTED, ",")
+	for _, m in MATRIX do
+		local discs, h, s = check(LISTED, true, m.w, m.h, nil, m.insets)
+		local where = m.w .. "x" .. m.h
+		truthy(#discs == count, "all eight placed at " .. where)
+		local columns = 0
+		for _, d in discs do
+			columns = math.max(columns, d.slot.column)
+		end
+		local gap = EdgeSlot.gap(count, h, s, P)
+		print(
+			string.format(
+				"      %s: scale %.4f, %d discs, %d column(s) of up to %d, gap %s (%.2f device px)",
+				where,
+				s,
+				count,
+				columns,
+				EdgeSlot.rows(h, s, P, gap),
+				if gap == P.ButtonGap then "ButtonGap" else "RowGap",
+				gap * s
+			)
+		)
+	end
+end)
+
+-- The rail at TargetSpacing (brief 61 item 151 parts 2 and 3, docs/ops/ui-loop.md metric 6): all eight discs up, the
+-- columns each screen takes, at least TargetSpacing device px between any two discs (after the HUD scale), every disc
+-- inside ScreenMargin. On a touch screen the rail stands on the jump button: Roblox's touch jump button by its
+-- small-screen rule (Kit.Player's SprintJumpSize and SprintJumpBottom, from the GUI's bottom), the lowest disc's bottom
+-- ScreenMargin over its top.
+local DESKTOP_COLUMNS = {
+	["1366x768"] = 1,
+	["1024x768"] = 1,
+	["1510x855"] = 1,
+	["1920x1080"] = 1,
+	["1280x600"] = 2,
+	["1000x585"] = 2,
+}
+local TOUCH_COLUMNS = { 3, 3, 2 } -- the discs each column holds on a landscape phone, the edge column first
+local TOUCH = { ["844x390"] = true, ["667x375"] = true }
+
+-- the least clear distance between any two discs' boxes, px
+local function leastGap(discs): number
+	local least = math.huge
+	for i, d in discs do
+		for j = i + 1, #discs do
+			local o = discs[j]
+			local across = math.max(o.left - d.right, d.left - o.right)
+			local down = math.max(o.top - d.bottom, d.top - o.bottom)
+			least = math.min(least, math.max(across, down))
+		end
+	end
+	return least
+end
+
+-- the discs each column holds, the edge column first
+local function held(discs): { number }
+	local counts = {}
+	for _, d in discs do
+		counts[d.slot.column] = (counts[d.slot.column] or 0) + 1
+	end
+	return counts
+end
+
+-- the jump button's top in the edge GUI's box (h tall), px from its top: Roblox's small-screen rule
+local function ruleJumpTop(h: number): number
+	return h - Kit.Player.SprintJumpBottom - Kit.Player.SprintJumpSize
+end
+
+test("TargetSpacing: device px between edge discs, off the grid, among the spacing names the clients copy", function()
+	truthy(type(P.TargetSpacing) == "number" and P.TargetSpacing > 0, "Kit.Display.TargetSpacing")
+	truthy(table.find(Kit.DisplaySpacing, "TargetSpacing") ~= nil, "TargetSpacing in Kit.DisplaySpacing")
+	truthy(table.find(Kit.DisplayGrid, "TargetSpacing") == nil, "TargetSpacing is device px, not on the grid")
+	truthy(P.ButtonGap * P.MinScale >= P.TargetSpacing, "ButtonGap keeps TargetSpacing at the smallest scale")
+end)
+
+test("the rail at TargetSpacing: its columns per screen, the discs apart and inside (item 151)", function()
+	local count = #string.split(LISTED, ",")
+	local wrong = {} -- every screen's misses, so one run reports them all
+	for _, m in MATRIX do
+		local where = m.w .. "x" .. m.h
+		local h = m.h - TOPBAR - m.insets.bottom
+		local jumpTop = if TOUCH[where] then ruleJumpTop(h) else nil
+		local discs, _, s = placeAll(LISTED, true, m.w, m.h, nil, m.insets, jumpTop)
+		local counts = held(discs)
+		local least = leastGap(discs)
+		print(
+			string.format(
+				"      %s%s: %d column(s) (%s), least gap %.2f device px, lowest bottom %.1f",
+				where,
+				if jumpTop ~= nil then " touch" else "",
+				#counts,
+				table.concat(counts, ","),
+				least,
+				discs[1].bottom
+			)
+		)
+		local function miss(ok: boolean, what: string)
+			if not ok then
+				table.insert(wrong, where .. ": " .. what)
+			end
+		end
+		miss(#discs == count, "all eight placed")
+		miss(least >= P.TargetSpacing - 1e-9, string.format("%.2f px between discs", least))
+		if jumpTop ~= nil then
+			miss(s == P.MinScale, "at the smallest scale")
+			miss(table.concat(counts, ",") == table.concat(TOUCH_COLUMNS, ","), "columns " .. table.concat(counts, ","))
+			-- the lowest disc stands ScreenMargin over the jump button's top
+			local floor = TOPBAR + jumpTop - s * P.ScreenMargin
+			miss(
+				math.abs(discs[1].bottom - floor) < 1e-6,
+				string.format("floor %.1f, not %.1f", discs[1].bottom, floor)
+			)
+		else
+			local want = DESKTOP_COLUMNS[where]
+			miss(want == nil or #counts == want, #counts .. " column(s), not " .. tostring(want))
+			for _, d in discs do
+				local units = d.slot.rise / s / P.Unit
+				miss(math.abs(units - math.round(units)) < 1e-9, d.name .. " off the grid")
+			end
+		end
+	end
+	truthy(#wrong == 0, table.concat(wrong, "; "))
+	for _, m in MATRIX do
+		local where = m.w .. "x" .. m.h
+		local h = m.h - TOPBAR - m.insets.bottom
+		check(LISTED, true, m.w, m.h, nil, m.insets, if TOUCH[where] then ruleJumpTop(h) else nil)
+	end
+end)
+
+test("the touch jump button's rule (EdgeSlot.jumpRule): Roblox's small-screen place, from Kit.Player", function()
+	local box = EdgeSlot.jumpRule(844, 311, Kit.Player)
+	near(box.size, Kit.Player.SprintJumpSize, "its size")
+	near(box.x, 844 - Kit.Player.SprintJumpRight - Kit.Player.SprintJumpSize, "its left")
+	near(box.y, ruleJumpTop(311), "its top")
+end)
+
+test("on touch, fewer discs stand on the jump button too, apart and inside, in one column when they fit", function()
+	for _, screen in { { 844, 390 }, { 667, 375 }, { 1024, 768 } } do
+		for _, case in CASES do
+			local h = screen[2] - TOPBAR
+			local discs = check(EDGE, case, screen[1], screen[2], nil, nil, ruleJumpTop(h))
+			truthy(leastGap(discs) >= P.TargetSpacing - 1e-9, "apart at " .. screen[1])
+		end
+	end
+	-- a touch screen tall enough keeps the column centred: five discs at 1024x768 clear the jump button on the middle
+	local tall = 768 - TOPBAR
+	local five = placeAll(EDGE, false, 1024, 768, nil, nil, ruleJumpTop(tall))
+	for i, d in five do
+		near(d.slot.rise, (i - (#five + 1) / 2) * pitchAt(scale(768)), d.name .. " centred on a tall touch screen")
+	end
+	-- three discs fit one column over the phone's jump button
+	local three = table.concat(table.move(string.split(EDGE, ","), 3, 5, 1, {}), ",")
+	local h = 375 - TOPBAR
+	local discs = check(three, true, 667, 375, nil, nil, ruleJumpTop(h))
+	truthy(#held(discs) == 1, "three in one column")
+end)
+
+test("inUnits: a place in a GUI's own units under a UIScale of s, the same cell", function()
+	local s = scale(390)
+	local h = 390 - TOPBAR
+	local px = EdgeSlot.place(LISTED, DANCE, { [STAFF] = true }, h, s, P, ruleJumpTop(h))
+	truthy(px ~= nil, "DANCE placed")
+	local units = EdgeSlot.inUnits(px, s)
+	near(units.inset * s, px.inset, "inset")
+	near(units.rise * s, px.rise, "rise")
+	near(units.size, P.ButtonSize, "size: ButtonSize in the GUI's units")
+	truthy(units.column == px.column and units.row == px.row, "the same cell")
+end)
+
+test("watch: the jump button's box re-places the discs too", function()
+	local player, flush = fakePlayer()
+	local calls = 0
+	local JUMP: string = Kit.Display.EdgeJumpAttribute
+	local connections = EdgeSlot.watch(player, PRESENCE, function()
+		calls += 1
+	end, JUMP)
+	truthy(#connections == #string.split(PRESENCE, ",") + 1, "a connection per presence attribute and the jump's")
+	player:SetAttribute(JUMP, true)
+	flush()
+	truthy(calls == 1, "the jump's box changing calls back")
+end)
+
+test("cover: while a panel covers the rail only the disc it keeps shows; watch re-places on it (item 158)", function()
+	local DECKS: string = Kit.Display.EdgeDecks
+	for _, name in string.split(Kit.Display.EdgeButtons, ",") do
+		truthy(EdgeSlot.shows(name, nil), name .. " shows while nothing covers the rail")
+		truthy(EdgeSlot.shows(name, DECKS) == (name == DECKS), name .. " under the DJ panel's cover")
+		truthy(EdgeSlot.shows(name, true), "a stray value covers nothing")
+	end
+	local player, flush = fakePlayer()
+	local calls = 0
+	local COVER: string = Kit.Display.EdgeCoverAttribute
+	local connections = EdgeSlot.watch(player, PRESENCE, function()
+		calls += 1
+	end, nil, COVER)
+	truthy(#connections == #string.split(PRESENCE, ",") + 1, "a connection per presence attribute and the cover's")
+	player:SetAttribute(COVER, DECKS)
+	flush()
+	truthy(calls == 1, "the cover changing calls back")
+end)
+
+test("extent: the rail's width is its columns of discs and ScreenMargin, its leftmost disc's left edge", function()
+	local order = Kit.Display.EdgeButtons
+	local n = #string.split(order, ",")
+	for _, size in { { 1920, 1080 }, { 1280, 600 }, { 844, 390 }, { 667, 375 } } do
+		local h = size[2] - TOPBAR
+		local s = scale(size[2])
+		local widest = 0
+		for _, name in string.split(order, ",") do
+			local slot = EdgeSlot.place(order, name, {}, h, s, P) :: EdgeSlot.Slot
+			widest = math.max(widest, slot.inset + slot.size)
+		end
+		near(EdgeSlot.extent(n, h, s, P), widest, size[1] .. "x" .. size[2])
 	end
 end)
 

@@ -74,9 +74,13 @@ test("isGlow names the glow effects and not Drift; an unknown effect is steady",
 	assert(
 		ProfileFxRules.isGlow(Fx, Fx.Pulse)
 			and ProfileFxRules.isGlow(Fx, Fx.Shimmer)
-			and ProfileFxRules.isGlow(Fx, Fx.Breathe)
+			and ProfileFxRules.isGlow(Fx, Fx.Breathe),
+		"a glow effect is not a glow"
 	)
-	assert(not ProfileFxRules.isGlow(Fx, Fx.Drift) and not ProfileFxRules.isGlow(Fx, "Other"))
+	assert(
+		not ProfileFxRules.isGlow(Fx, Fx.Drift) and not ProfileFxRules.isGlow(Fx, "Other"),
+		"Drift or an unknown glows"
+	)
 	near(ProfileFxRules.level(Fx, E, "Other", 1, 0), 1, "unknown")
 end)
 
@@ -84,6 +88,15 @@ test("transparency is the rest value at level 1 and clear at level 0", function(
 	near(ProfileFxRules.transparency(0.3, 1), 0.3, "lit")
 	near(ProfileFxRules.transparency(0.3, 0), 1, "dark")
 	near(ProfileFxRules.transparency(0, 0.5), 0.5, "half")
+end)
+
+test("a lightstick reads ClubRig's beat in ECLIPSE, the hall's pulse in the hall, and nothing elsewhere", function()
+	assert(ProfileFxRules.beatAt(0.6, true, 0.2, false) == 0.6, "in ECLIPSE")
+	assert(ProfileFxRules.beatAt(0.6, false, 0.2, true) == 0.2, "in the hall")
+	assert(ProfileFxRules.beatAt(0.6, false, 0.2, false) == nil, "elsewhere")
+	assert(ProfileFxRules.beatAt(nil, true, nil, false) == nil, "in ECLIPSE with the rig not streamed in")
+	assert(ProfileFxRules.beatAt(nil, false, nil, true) == nil, "in the hall with its lights idle")
+	assert(ProfileFxRules.beatAt(0.6, true, 0.2, true) == 0.6, "both: ECLIPSE's rig wins")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))

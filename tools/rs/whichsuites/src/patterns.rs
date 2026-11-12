@@ -6,12 +6,19 @@
 
 use regex::Regex;
 
+use crate::discover::SUITE_ROOTS;
 use crate::py::re::compile;
 
 /// The repo's top folders a path literal starts with (`REPO_TOPS`).
 const REPO_TOPS: &str = "(?:studio|docs|plans|tools)";
 /// The commands a suite header names (`TOOLS`, studio/gates/run_suites.py:90).
 const TOOLS: &str = "(?:luau|sh|python3)";
+
+/// [`SUITE_ROOTS`] as one group: where a suite header's command, and a suite's script, start.
+fn suite_roots() -> String {
+    let alternatives: Vec<String> = SUITE_ROOTS.iter().map(|r| regex::escape(r)).collect();
+    format!("(?:{})", alternatives.join("|"))
+}
 
 /// The compiled patterns.
 #[derive(Debug)]
@@ -112,6 +119,27 @@ pub struct Patterns {
     pub function_statement: Regex,
     /// `CLOSER_ONLY.match`.
     pub closer_only: Regex,
+    // Kit's sections and what the build reads (kitmap::sections, buildread)
+    /// A `local` that aliases Kit or a Kit path: the alias, then the chain after `Kit` (empty: all of Kit).
+    pub kit_alias: Regex,
+    /// A section a file reads, `Kit.A` or `Kit.A.B`, the dots maybe escaped (a Python regex's `Kit\.A`).
+    pub kit_section_read: Regex,
+    /// A quoted name, as a Python or sh reader of Kit's text names a block or key.
+    pub quoted_name: Regex,
+    /// A Python or sh comment, to the line's end.
+    pub hash_comment: Regex,
+    /// A key (`name =`, group 1, with group 2 the `=` or a comparison's `==`) or a table's brace, in a line's order.
+    pub key_or_brace: Regex,
+    /// A `local` list: its names (group 1) and its values (group 2).
+    pub local_list: Regex,
+    /// A whole value that is a dotted chain: its head (group 1) and the rest (group 2).
+    pub whole_chain: Regex,
+    /// A dotted chain of names, applied with a lookbehind for a word character or a dot.
+    pub dotted_chain: Regex,
+    /// A call that changes the table its first argument names (group 1, a dotted chain).
+    pub mutating_call: Regex,
+    /// A function statement's dotted or method name (group 1), local functions aside.
+    pub function_head: Regex,
     // run_suites.py
     /// `COMMENT_COMMAND.match` (studio/gates/run_suites.py:91).
     pub comment_command: Regex,
@@ -136,6 +164,7 @@ pub struct Patterns {
 impl Patterns {
     /// Compiles every pattern.
     pub fn new() -> Result<Self, regex::Error> {
+        let roots = suite_roots();
         Ok(Self {
             sh_path: compile(&format!(r"{REPO_TOPS}/[\w./$*{{}}+-]*"))?,
             sh_assign: compile(r#"(?m)^\s*([A-Za-z_]\w*)=["']?([^"'\n]*)["']?\s*$"#)?,
@@ -186,12 +215,26 @@ impl Patterns {
             function_word: compile(r"\bfunction\b")?,
             function_statement: compile(r"^\s*(?:local\s+)?function\b")?,
             closer_only: compile(r"^\s*(?:[})\]]|end\b)[\s})\],;]*$")?,
-            comment_command: compile(&format!(r"^(?:--|#)\s+({TOOLS} studio/.*)$"))?,
-            docstring_command: compile(&format!(r"^\s+({TOOLS} studio/.*)$"))?,
-            inline_command: compile(&format!(r"Run from the repo root:\s+({TOOLS} studio/\S+)\s*$"))?,
+            kit_alias: compile(
+                r"^\s*local\s+([A-Za-z_]\w*)\s*(?::[^=]*)?=\s*(?:[A-Za-z_][\w.]*\.)?Kit((?:\.[A-Za-z_]\w*)*)\s*$",
+            )?,
+            kit_section_read: compile(r"\bKit\\?\.([A-Za-z_]\w*)(?:\\?\.([A-Za-z_]\w*))?")?,
+            quoted_name: compile(r#"["']([A-Za-z_]\w*)["']"#)?,
+            hash_comment: compile(r"#[^\n]*")?,
+            key_or_brace: compile(r"([A-Za-z_]\w*)\s*(==?)|[{}]")?,
+            local_list: compile(r"^\s*local\s+([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s*(?::[^=]*)?=\s*(.+?)\s*$")?,
+            whole_chain: compile(r"^([A-Za-z_]\w*)((?:\.[A-Za-z_]\w*)*)$")?,
+            dotted_chain: compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*")?,
+            function_head: compile(r"^\s*function\s+([A-Za-z_]\w*(?:[.:][A-Za-z_]\w*)+)\s*\(")?,
+            mutating_call: compile(
+                r"\b(?:table\.(?:insert|remove|sort|clear|move)|rawset)\s*\(\s*([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)",
+            )?,
+            comment_command: compile(&format!(r"^(?:--|#)\s+({TOOLS} {roots}/.*)$"))?,
+            docstring_command: compile(&format!(r"^\s+({TOOLS} {roots}/.*)$"))?,
+            inline_command: compile(&format!(r"Run from the repo root:\s+({TOOLS} {roots}/\S+)\s*$"))?,
             continuation_prefix: compile(r"^(?:--|#)?\s*")?,
             optional_args: compile(r"\s*\[[^\]]*\]\s*$")?,
-            script: compile(r"\bstudio/\S+\.(?:luau|sh|py)\b")?,
+            script: compile(&format!(r"\b{roots}/\S+\.(?:luau|sh|py)\b"))?,
             plain_luau: compile(r"^luau (studio/\S+\.luau)$")?,
             placeholder: compile(r"<[a-z_]+>")?,
             wrapped_luau: compile(r"\bluau (studio/\S+\.luau)")?,

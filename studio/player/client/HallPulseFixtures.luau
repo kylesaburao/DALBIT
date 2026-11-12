@@ -8,8 +8,8 @@
 --   fixtures:count() -> number        the fixtures held now
 --   fixtures:write(frame)             apply a frame (its gate fades from the built state)
 --   fixtures:restore()                every fixture back to its built state (Kit.HallLights Rest and StripRest)
--- Frame: level (L, 0..1, smoothed), pulse (0..1), phraseBeats (beats since the phrase line, nil with no louder deck),
--- beatSeconds, reduce (reduce motion), scale (1, or HouseScale for the house track), gate (0..1).
+-- Frame: HallPulseRules.Frame. The cans and the wash take its L as it is (HallPulseRules.lightValue); its scale sizes the
+-- pulse and lift heights only.
 -- Types: Frame, Fixtures. ModuleScript at ReplicatedStorage.DalbitPlayer.HallPulseFixtures. Mirror of
 -- studio/player/client/HallPulseFixtures.luau in the project folder. Used by HallPulse.client.luau.
 local HallPulseRules = require("../DalbitMix/HallPulseRules")
@@ -31,15 +31,7 @@ local PEAK = table.freeze({
 })
 local WARN = "DalbitPlayer.HallPulseFixtures: "
 
-export type Frame = {
-	level: number,
-	pulse: number,
-	phraseBeats: number?,
-	beatSeconds: number,
-	reduce: boolean,
-	scale: number,
-	gate: number,
-}
+export type Frame = HallPulseRules.Frame
 type LightRecord = { light: Light, last: number }
 type StripRecord = { part: BasePart, segment: number, last: number }
 export type Fixtures = {
@@ -133,8 +125,7 @@ local function writeLights(
 	params: HallPulseRules.Params
 )
 	local peak = PEAK[key]
-	local target = HallPulseRules.canBrightness(peak, frame.level * frame.scale, drive, params)
-	local value = HallPulseRules.fade(builtBrightness(key, params), target, frame.gate)
+	local value = HallPulseRules.lightValue(peak, builtBrightness(key, params), frame, drive, params)
 	for _, r in list do
 		setLight(r, value, peak, false)
 	end

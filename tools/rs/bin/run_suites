@@ -1,0 +1,44 @@
+#!/bin/zsh
+# run_suites, every offline suite (docs/ops/gates.md "Every offline suite"; the crate tools/rs/suites, whose docs are its
+# contract): builds the suites crate of the checkout it is run in, then runs its binary with the caller's arguments in
+# the working directory (its repo is the working directory's git toplevel), so the runner that runs a tree's suites is
+# always the one built from that tree.
+#   tools/rs/bin/run_suites [--only NAME ...] [--skip NAME ...] [--list] [--self-test-lock]
+# The build goes to a cargo target folder of this checkout's own, TARGET_NAME in its folder (named by its path) under
+# TREES_DIR in one folder shared by every worktree, SHARED_TARGET, outside every checkout so no sandbox that blocks
+# writes into a checkout stops it (CARGO_TARGET_DIR, cargo's own override, replaces SHARED_TARGET when set), with
+# `cargo build --release -q -p suites`: a warm build is a no-op check, a checkout's first build is cold. Each checkout
+# has its own target because cargo's unit for a workspace crate is the same in every checkout of the workspace and its
+# freshness is by file times, so in a shared target a checkout whose files are older than another checkout's last build
+# would run that build. Under a lock on LOCK_NAME in the shared folder the wrapper removes each folder in TREES_DIR
+# whose checkout path no longer exists; then, under TREE_LOCK in the checkout's own folder, so that one checkout's
+# build never waits on another's, it builds, links the binary it just built to BIN_NAME beside the checkout's target
+# and runs that link. A failed build prints cargo's errors on stderr and exits with cargo's code.
+set -u
+zmodload zsh/system  # zsystem flock
+
+SHARED_TARGET=/private/tmp/moonlight-rs-target  # the machine's Rust builds: the locks, every checkout's target
+LOCK_NAME=run_suites.lock
+TREES_DIR=run_suites-trees  # in the shared folder: one folder per checkout, named by its path
+PATH_MARK=+  # stands for each / in that name (cargo's release builds fail to strip under a path holding %)
+TARGET_NAME=target  # in a checkout's folder: its cargo target
+TREE_LOCK=lock  # in a checkout's folder: the lock its build and link run under
+BIN_NAME=run_suites
+CRATE=suites
+
+top=$(git rev-parse --path-format=absolute --show-toplevel) || exit $?
+shared=${CARGO_TARGET_DIR:-$SHARED_TARGET}
+tree=$shared/$TREES_DIR/${top//\//$PATH_MARK}
+own=$tree/$BIN_NAME
+# flock opens a lock file but doesn't create it
+mkdir -p $tree && : >> $shared/$LOCK_NAME && : >> $tree/$TREE_LOCK || exit $?
+zsystem flock -f lock_fd $shared/$LOCK_NAME || exit $?
+for gone in $shared/$TREES_DIR/$PATH_MARK*(N/); do  # a checkout's folder; silent, since one left costs only disk
+  [[ -d ${${gone:t}//$PATH_MARK//} ]] || rm -rf -- $gone 2>/dev/null
+done
+zsystem flock -u $lock_fd
+zsystem flock -f tree_fd $tree/$TREE_LOCK || exit $?
+(cd $top/tools/rs && CARGO_TARGET_DIR=$tree/$TARGET_NAME cargo build --release -q -p $CRATE) || exit $?
+ln -f $tree/$TARGET_NAME/release/$BIN_NAME $own.$$ && mv -f $own.$$ $own || exit $?
+zsystem flock -u $tree_fd
+exec $own "$@"

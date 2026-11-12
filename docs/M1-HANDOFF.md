@@ -9,10 +9,14 @@ work, then stop; start nothing new.
 
 - **g1** (`docs/builders/mb1.md`): stopped after landing the DJ fixes 258fcf72e and the wide MOON panel 7391c25f8;
   its open items are in mb1.md.
-- **g2** (`docs/builders/mb2.md`): restarted fresh for item 141 only (the user's published-game report: the DJ panel
-  layout is broken, the buttons do nothing, the panel flickers, and the decks are heard only through HEADPHONE). A Fable
-  reviewer, dj-review, is reviewing the DJ code, sending causes to g2 and writing docs/reviews/61-dj-review.md
-  (uncommitted; I commit it).
+- **g2** (`docs/builders/mb2.md`, ref "g2 [cc4419]"): a fresh g2 since cb356a2e1. Its verification Play batch passed (the DJ
+  works in Play). Order: item 155 (nothing over the open DJ panel, ON THE DECKS removed, one-row shift pill), 156 (jog
+  marks), BC-LIGHTS and BC-MOON (in flight), 153.1 hall presence, 159 (the DJ LINE disc and panel), BC-DJ (starting with
+  the MixPanelLayout split; 158: the phone panel follows the board, rail shows only DECKS while open), BC-CARDS where
+  159 leaves them, 160 (tertiary buttons full Led), 151.2/3 rail, 154, the rest of 153, 150 follow-ups, Lows.
+- **board-check** (Opus, read-only; item 157 and ui-loop's "boards are the spec"): round 1 from code is done
+  (docs/reviews/61-board-check.md, a5ea9cd60). It stopped; resume it by SendMessage when g2 lands a screen's BC fixes,
+  for rounds 2 and 3 from Play captures. Then the captures go to the user.
 - **g3** (`docs/builders/g3.md`): stopped. Tool-based jobs slice 1 is on main (ce11e5fa0). Slices 2 (bars) and
   3 (tableside and front roles) are next session, planned in g3.md.
 
@@ -28,12 +32,17 @@ work, then stop; start nothing new.
   rounds unless asked, reports only at landings); mwait is the only wait; the fast gate and Kit-section which_suites
   are b4's (Rust); all new tooling is Rust.
 
-## Next session (not started)
+## Live work (items 143 to 148)
 
-- Item 140: the player DJ in ECLIPSE and HANMADANG, with lights that work through a mix. This is a design round with
-  the user and director-1 first. The user never ruled the stadium NPC-only (corrected in the brief).
-- Tool jobs slices 2 and 3 (g3.md).
-- The MixPanelLayout split (mb2.md).
+- **Bug-fix loop (item 143): done.** All three areas closed with no High or Medium bugs left; the log is
+  docs/reviews/61-bug-loop.md (ba6d6425e). Its Lows and open points are in mb2.md's queue.
+- **Venue DJ (items 140, 144, 146 to 148):** prep in docs/detail-notes/61/venue-dj-prep.md; the design round is done.
+  HANMADANG first, starting from main after director-1's towerfix2 regeneration and its MOONLIGHT turn (director-1
+  messages when). Then ECLIPSE. Build per prep section 7. The stadium NPC hold stays runtime-only; anything touching
+  SeoulShowPlan or numerics inputs goes to director-1 first.
+- **Smog (DECISIONS gd-1):** done; Kit 1032e2843 and MOONLIGHT's saved Lighting.Atmosphere.
+- Still open after the loop: tool jobs slices 2 and 3 (g3.md), the MixPanelLayout split (mb2.md), and the 667 x 375
+  DJ panel under the rail (a design call).
 
 ## Waiting on the user
 

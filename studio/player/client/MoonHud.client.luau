@@ -22,8 +22,8 @@
 --                 requests to the profile server; FlashNotice the flashing-lights notice, shown through the toast
 --   MoonHudState  the panel's state, one record this script owns and hands to the others
 -- The disc. MOON on the right edge (Kit.MoonPanel.EdgeSelf among Kit.Display.EdgeButtons, between EMOTE and PHOTO),
--- placed among the discs present on every rescale and whenever a disc comes or goes (EdgeSlot.watch). It is lit while
--- the panel is open (MoonRing).
+-- placed among the discs present on every rescale and whenever a disc comes or goes or the touch jump button's box
+-- (Kit.Display.EdgeJumpAttribute) changes (EdgeSlot.watch). It is lit while the panel is open (MoonRing).
 -- The panel. The disc toggles it (an edge disc's panel has no close key), and it is one of the edge panels of which one
 -- is open at a time (EdgeSlot.panel, by Kit.Display.EdgeOpenAttribute). A tap on the tab track, or a gamepad's LB or
 -- RB, shows its tab (the profile tabs unavailable until a State arrives; EVENTS always); B steps back in the shown tab
@@ -157,9 +157,15 @@ local connections: { RBXScriptConnection } = {}
 local SIZING = MoonLayout.Sizing
 MoonTabs.register(TAB.Shop, MoonShopTab.render, { sizing = SIZING.Full })
 MoonTabs.register(TAB.Store, MoonStoreTab.render, { sizing = SIZING.Full })
-MoonTabs.register(TAB.Owned, MoonOwnedTab.render, { sizing = SIZING.Full })
 MoonTabs.register(TAB.Stats, MoonStatsTab.render, { sizing = SIZING.Content })
 local state = MoonHudState.new(V.PanelWidthMax)
+-- OWNED is Full, or sized to its content while there is nothing yet (States N)
+MoonTabs.register(TAB.Owned, MoonOwnedTab.render, {
+	sizing = SIZING.Full,
+	now = function(): MoonLayout.Sizing?
+		return MoonOwnedTab.sizingNow(state)
+	end,
+})
 local look = MoonLook.new(V, D)
 local render: () -> () -- the header and the shown tab drawn anew (below)
 local placeAll: () -> () -- the panel laid out anew (below)
@@ -292,7 +298,7 @@ function placeAll()
 		render() -- the tab drawn for the other mode, the figure at its size
 	end
 end
-for _, c in EdgeSlot.watch(player, D.EdgePresence, placeAll) do
+for _, c in EdgeSlot.watch(player, D.EdgePresence, placeAll, D.EdgeJumpAttribute, D.EdgeCoverAttribute) do
 	table.insert(connections, c)
 end
 for _, gui in panel.watched do
@@ -325,9 +331,15 @@ table.insert(connections, workspace:GetPropertyChangedSignal(PROPS.CurrentCamera
 watchCamera()
 
 -- ---------------------------------------------------------------- open and close
--- LB and RB step through the tabs the track allows, in its order; B closes
+-- LB and RB step through the tabs the track allows, in its order; B closes; Y toggles the pane's views; on a gamepad
+-- the tab track shows its LB and RB caps and the preview its RS and Y hint
 input = MoonInput.new({
-	keys = { back = V.TabBackKey, next = V.TabNextKey, close = V.CloseKey },
+	keys = { back = V.TabBackKey, next = V.TabNextKey, close = V.CloseKey, view = V.ViewKey },
+	view = pane.toggleView,
+	onPad = function(on: boolean)
+		panel.setPad(on)
+		pane.setPad(on)
+	end,
 	step = function(by: number)
 		local t = MoonRules.track(state.chosen, MoonTabs.names(TABS), state.view ~= nil, ALWAYS, V)
 		local at = if t.selected ~= nil then t.selected else 1

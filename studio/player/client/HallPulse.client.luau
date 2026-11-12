@@ -1,10 +1,19 @@
 --!strict
 -- The entrance hall's lights follow the hall mix on this client (brief 61 items 119, 130 and 131;
 -- docs/detail-notes/61/hall-lights.md). Thin wiring: HallPulseRules is the behaviour, HallPulseFixtures finds and writes the
--- fixtures. It reads the published HallMix state (decoded when an attribute changes, one decode per burst) through
--- DeckMath, MixBeat and MixJudge, and with no HallMix state the hall zone's house track through MusicState, at
--- MixConfig.Lights.HouseScale of the heights (also while the decks hold only the house's own track). It writes
--- nothing to the server.
+-- fixtures. While the hall zone is handed to the decks (SoundSync's Handed_<zone>) it reads the published HallMix state
+-- (decoded when an attribute changes, one decode per burst) through DeckMath, MixBeat and MixJudge, and follows the
+-- server's held louder deck (MixState.louder, HallPulseRules.lead); otherwise (no player
+-- DJ, after a release, or no readable state) the hall zone's house track through MusicState (HallPulseRules.source). The
+-- house track, and the decks while the house holds them, drive the heights at MixConfig.Lights.HouseScale. The house
+-- track's bass (its L) and rms (whether it is audible, so whether it pulses) are taken at the hall zone's MusicRooms
+-- level (the Volume MusicRooms sets on the zone's music fader on this client, HallPulseRules.roomLevel and houseWeight),
+-- so it doesn't pulse where that fader is 0. With that fader missing the level reads as a gap (hold, then fall) and the
+-- curve's rms decides the pulses.
+-- It publishes the hall's beat for the lightsticks (ProfileFxClient): the attribute MixNames.Lights.Pulse on the Folder
+-- MixNames.Lights.Folder it makes under the LocalPlayer (not PlayerGui, which a respawn clears, so the Folder lasts the
+-- session), HallPulseRules.published (0..1, 1 on a full-weight beat; cleared while the lights are idle or outside the
+-- gate). The Folder is local to this client; it writes nothing to the server.
 -- When it runs: the player is on the main floor within Config.GateRadius of DJ_FRONT (checked every Config.GateCheckSeconds), the gate
 -- fades the lights from and back to the built state over FadeSeconds, and one RenderStepped connection lives only while the gate
 -- is open or fading. Each deck's beat number is looked up per frame (no allocation); the decks' levels and bass are sampled
@@ -15,6 +24,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local BuildNames = require("../DalbitShared/BuildNames")
 local DeckMath = require("../DalbitMix/DeckMath")
 local HallPulseFixtures = require("./HallPulseFixtures")
 local HallPulseRules = require("../DalbitMix/HallPulseRules")
@@ -29,12 +39,18 @@ local MusicState = require("../DalbitSound/MusicState")
 local PlaceNames = require("../DalbitShared/PlaceNames")
 local Plan = require("../DalbitShared/Plan")
 local Scope = require("../DalbitShared/Scope")
+local SoundNames = require("../DalbitSound/SoundNames")
 
 local WARN = "DalbitPlayer.HallPulse: "
 local HOUSE_DECK = "House" -- the one feed's id when the house track drives the lights
 local Config = MixConfig.Lights
 local Deck = MixNames.Deck
-local CharacterNames = table.freeze({ Root = "HumanoidRootPart" })
+-- Roblox's names: the character's root part
+local ROBLOX = table.freeze({ Root = "HumanoidRootPart" })
+local HANDED = SoundNames.Prefix.Handed .. MixConfig.Audio.HallZone -- SoundSync's mark: the hall zone is handed to the decks
+local HALL_PLAYLIST = (Kit.Sound.Playlists :: { [string]: { string } })[MixConfig.Audio.HallZone]
+-- the hall zone's music fader, beside its player (Build's Systems.Sound; MusicRooms sets its Volume)
+local ROOM_FADER = HALL_PLAYLIST[1] .. BuildNames.Sound.FaderSuffix
 
 type Feed = {
 	id: string,
@@ -61,13 +77,7 @@ local params: HallPulseRules.Params = {
 	rest = Kit.HallLights.Rest,
 	stripRest = Kit.HallLights.StripRest,
 }
-local gate: HallPulseRules.Gate = {
-	frontX = Plan.DJ_FRONT[1],
-	frontY = Plan.DJ_FRONT[2],
-	zMin = Plan.Z_MAIN,
-	zMax = Plan.Z_SOFFIT,
-	radius = Config.GateRadius,
-}
+local gate = HallPulseRules.gate(Plan.DJ_FRONT[1], Plan.DJ_FRONT[2], Plan.Z_MAIN, Plan.Z_SOFFIT)
 local scope = Scope.new()
 local warned: { [string]: boolean } = {}
 
@@ -115,7 +125,7 @@ end
 local bassFull: number? = nil
 do
 	local lists: { { number } } = {}
-	for _, key in (Kit.Sound.Playlists :: { [string]: { string } })[MixConfig.Audio.HallZone] do
+	for _, key in HALL_PLAYLIST do
 		local analysis = HallTrackData[key]
 		if analysis ~= nil and analysis.curves.bass ~= nil then
 			table.insert(lists, analysis.curves.bass.values)
@@ -156,6 +166,8 @@ local music: MusicState.Music = { key = "", paused = true, now = 0 } :: MusicSta
 local houseWatch: MusicState.Watch? = nil
 local mixState: MixState.MixState? = nil
 local config: Instance? = nil
+local handed = false -- SoundSync's HANDED
+local useDecks = false -- the decks drive the feeds (HallPulseRules.source), else the house track
 local dirty = false
 local reduce = false
 local scale = 1
@@ -171,6 +183,8 @@ local frame: HallPulseFixtures.Frame = {
 	gate = 0,
 }
 local fixtures: HallPulseFixtures.Fixtures? = nil
+local pulseFolder: Folder? = nil
+local publishedPulse: number? = nil
 local gateValue = 0
 local inside = false
 local stepConnection: RBXScriptConnection? = nil
@@ -196,13 +210,23 @@ end
 -- Points the feeds at the decks of the decoded state, or at the house's track.
 local function selectFeeds(now: number)
 	local state = mixState
+	local anyPlayer = false
 	if state ~= nil then
-		active = feeds
-		local anyPlayer = false
 		for _, deck in state.decks do
 			anyPlayer = anyPlayer or deck.owner ~= 0
 		end
-		scale = if anyPlayer then 1 else Config.HouseScale
+	end
+	local decks, height = HallPulseRules.source(handed, state ~= nil, anyPlayer)
+	if decks ~= useDecks then
+		-- the other source's beat count is not this one's: start each feed fresh
+		for _, feed in feeds do
+			feed.last = nil
+		end
+		houseFeed.last = nil
+	end
+	useDecks, scale = decks, height
+	if decks and state ~= nil then
+		active = feeds
 		for _, feed in feeds do
 			local deck = state.decks[feed.id]
 			local entry = trackOf(deck.track)
@@ -216,7 +240,6 @@ local function selectFeeds(now: number)
 		return
 	end
 	active = houseActive
-	scale = Config.HouseScale
 	local watch = houseWatch
 	local current = if watch ~= nil then watch.read(now, music) else nil
 	if current == nil or current.paused or current.seconds == nil then
@@ -232,9 +255,26 @@ local function selectFeeds(now: number)
 	houseFeed.speed, houseFeed.pos = 1, current.seconds
 end
 
+-- The hall zone's MusicRooms level on this client, nil while its fader isn't there.
+local function roomLevel(): number?
+	local watch = houseWatch
+	local source = if watch ~= nil then watch.player() else nil
+	local zone = if source ~= nil then source.Parent else nil
+	local fader = if zone ~= nil then zone:FindFirstChild(ROOM_FADER) else nil
+	if fader == nil or not fader:IsA("AudioFader") then
+		warnOnce(
+			"room",
+			"the hall zone's music fader " .. ROOM_FADER .. " isn't there, the house track's level is unknown"
+		)
+		return nil
+	end
+	return fader.Volume
+end
+
 -- The decks' levels and the room's bass, at the judge's sample rate and on a state change.
 local function sampleLevels(now: number)
-	local state = mixState
+	local state = if useDecks then mixState else nil
+	local room = if state == nil and houseFeed.track ~= nil then roomLevel() else nil
 	local bassSum, known = 0, true
 	for _, feed in active do
 		feed.level, feed.bass = 0, 0
@@ -248,7 +288,12 @@ local function sampleLevels(now: number)
 			local levels = MixJudge.deckLevels(feed.id, deck, curves, channel, state.crossfader)
 			feed.level, feed.bass = levels.level, levels.bass
 		else
-			feed.level, feed.bass = curves.rms, curves.bass
+			feed.level = curves.rms
+			if room ~= nil then
+				feed.bass = HallPulseRules.roomLevel(curves.bass, room)
+			else
+				known = false
+			end
 		end
 		bassSum += feed.bass
 		if HallPulseRules.inGap(feed.gaps, feed.pos) then
@@ -258,23 +303,22 @@ local function sampleLevels(now: number)
 	if state ~= nil then
 		feeds[1].weight, feeds[2].weight = HallPulseRules.weights(feeds[1].level, feeds[2].level)
 	else
-		houseFeed.weight = if MixJudge.isAudible(houseFeed.level) then 1 else 0
+		houseFeed.weight = HallPulseRules.houseWeight(houseFeed.level, room)
 	end
 	local full = bassFull
 	levelTarget = if full == nil then 0 elseif known then bassSum / full else nil
 	sampleAt = now
 end
 
--- The louder feed: the one whose phrase and tempo the fixtures follow.
+-- The louder feed: the one whose phrase and tempo the fixtures follow. With the decks, the server's held louder deck (the
+-- judge's), so the lights agree with the judge and the DJ panel.
 local function louder(): Feed?
-	if mixState == nil then
+	if not useDecks then
 		return if houseFeed.weight > 0 then houseFeed else nil
 	end
-	local id = MixJudge.louderOf(feeds[1].level, feeds[2].level)
-	if id == nil then
-		return nil
-	end
-	return if id == feeds[1].id then feeds[1] else feeds[2]
+	local state = mixState
+	local index = HallPulseRules.lead(if state ~= nil then state.louder else nil, feeds[1].id, feeds[2].id)
+	return if index ~= nil then feeds[index] else nil
 end
 
 local function beats(feed: Feed, now: number)
@@ -292,6 +336,20 @@ local function beats(feed: Feed, now: number)
 	feed.last, feed.lastTime = number, now
 end
 
+-- The hall's beat for the lightsticks, written when it appears, goes or moves by WriteStep.
+local function publish(value: number?)
+	local folder = pulseFolder
+	local last = publishedPulse
+	if folder == nil or value == last then
+		return
+	end
+	if value ~= nil and last ~= nil and not HallPulseRules.changed(last, value, 1) then
+		return
+	end
+	publishedPulse = value
+	folder:SetAttribute(MixNames.Lights.Pulse, value)
+end
+
 -- Outside the gate nothing runs, so the pulse and every feed's last beat start fresh on the next entry.
 local function disconnectStep()
 	local connection = stepConnection
@@ -304,6 +362,7 @@ local function disconnectStep()
 		feed.last = nil
 	end
 	houseFeed.last = nil
+	publish(nil)
 end
 
 local function step(dt: number)
@@ -343,6 +402,7 @@ local function step(dt: number)
 		frame.phraseBeats = nil
 	end
 	current:write(frame)
+	publish(HallPulseRules.published(frame, lead ~= nil))
 end
 
 local function connectStep()
@@ -354,12 +414,12 @@ scope:add(disconnectStep)
 
 local function insideGate(): boolean
 	local character = player.Character
-	local root = if character ~= nil then character:FindFirstChild(CharacterNames.Root) else nil
+	local root = if character ~= nil then character:FindFirstChild(ROBLOX.Root) else nil
 	if root == nil or not root:IsA("BasePart") then
 		return false
 	end
 	local p = root.Position
-	return HallPulseRules.inGate(p.X, -p.Z, p.Y - Kit.Y0, gate)
+	return HallPulseRules.inGateWorld(p.X, p.Y, p.Z, Kit.Y0, gate)
 end
 
 local function checkGate()
@@ -380,7 +440,25 @@ local function watchConfig(child: Instance)
 	end))
 end
 
+local function watchSoundSync(child: Instance)
+	if child.Name ~= SoundNames.Inst.SoundSync then
+		return
+	end
+	handed = child:GetAttribute(HANDED) == true
+	scope:add(child:GetAttributeChangedSignal(HANDED):Connect(function()
+		handed = child:GetAttribute(HANDED) == true
+	end))
+end
+
 local function start()
+	local folder = Instance.new("Folder")
+	folder.Name = MixNames.Lights.Folder
+	folder.Parent = player
+	pulseFolder = folder
+	scope:add(function()
+		pulseFolder = nil
+		folder:Destroy()
+	end)
 	local reduceName = Kit.House.ReduceMotion
 	reduce = player:GetAttribute(reduceName) == true
 	scope:add(player:GetAttributeChangedSignal(reduceName):Connect(function()
@@ -393,12 +471,19 @@ local function start()
 			watch.destroy()
 		end
 	end)
-	scope:add(ReplicatedStorage.ChildAdded:Connect(watchConfig))
+	scope:add(ReplicatedStorage.ChildAdded:Connect(function(child)
+		watchConfig(child)
+		watchSoundSync(child)
+	end))
 	scope:add(ReplicatedStorage.ChildRemoved:Connect(function(child)
 		if child == config then
 			config, mixState, dirty = nil, nil, false
 		end
 	end))
+	local soundSync = ReplicatedStorage:FindFirstChild(SoundNames.Inst.SoundSync)
+	if soundSync ~= nil then
+		watchSoundSync(soundSync)
+	end
 	local existing = ReplicatedStorage:FindFirstChild(MixNames.State.Name)
 	if existing ~= nil then
 		watchConfig(existing)

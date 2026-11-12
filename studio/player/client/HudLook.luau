@@ -87,6 +87,7 @@ HudLook.Name = table.freeze({
 	ButtonGap = "ButtonGap",
 	MaxScale = "MaxScale",
 	RowGap = "RowGap",
+	TargetSpacing = "TargetSpacing",
 	SectionGap = "SectionGap",
 	PanelPadding = "PanelPadding",
 	LabelHeight = "LabelHeight",
@@ -97,6 +98,7 @@ HudLook.Name = table.freeze({
 	ChipPaddingX = "ChipPaddingX",
 	RowActionWidth = "RowActionWidth",
 	PillSmallHeight = "PillSmallHeight",
+	PillToastHeight = "PillToastHeight",
 	KeyCapSize = "KeyCapSize",
 	KeyCapRadius = "KeyCapRadius",
 	ButtonFocusGap = "ButtonFocusGap", -- a gamepad focus ring's px outside its button
@@ -127,10 +129,14 @@ HudLook.Name = table.freeze({
 	-- measuring a text (HudText.width)
 	MeasureTries = "MeasureTries",
 	TextAdvanceEstimate = "TextAdvanceEstimate",
-	-- the right-edge discs (EdgeSlot): their order, the ones that come and go, the open panel's attribute
+	-- the right-edge discs (EdgeSlot): their order, the ones that come and go, the open panel's attribute, the touch
+	-- jump button's box they stand over, a panel covering them, the DJ panel's name
 	EdgeButtons = "EdgeButtons",
 	EdgePresence = "EdgePresence",
 	EdgeOpenAttribute = "EdgeOpenAttribute",
+	EdgeJumpAttribute = "EdgeJumpAttribute",
+	EdgeCoverAttribute = "EdgeCoverAttribute",
+	EdgeDecks = "EdgeDecks", -- the hall DJ panel's name among the edge panels
 	-- timings (seconds)
 	BreathePeriod = "BreathePeriod",
 	PulsePeriod = "PulsePeriod",

@@ -18,14 +18,19 @@ fn rounds_to_thousandths() {
 }
 
 #[test]
-fn ties_go_away_from_zero_on_the_scaled_value() {
-    // 0.0025 * 1000 is exactly 2.5 in f64: away from zero gives 3 (Python's round(0.0025, 3) is 0.003 too, its binary
-    // value being just above the tie).
+fn ties_round_as_python_rounds_the_binary_value() {
+    // python3 -I -c 'print(round(0.0025, 3), round(-0.0025, 3), round(1.0005, 3), round(-1.0005, 3),
+    //   round(0.0625, 3), round(-0.0625, 3), round(0.1875, 3))'
+    // 0.0025's double lies just above the tie: 0.003.
     assert_eq!(Milli::from_f64(0.0025).unwrap(), Milli(3));
     assert_eq!(Milli::from_f64(-0.0025).unwrap(), Milli(-3));
-    // 1.0005 * 1000 is exactly 1000.5: the lattice gives 1.001, where Python's round(1.0005, 3) gives 1.0 (the binary
-    // 1.0005 is just below the tie). The module doc says why the lattice doesn't follow it.
-    assert_eq!(Milli::from_f64(1.0005).unwrap(), Milli(1_001));
+    // 1.0005's double lies just below the tie (1.0005 * 1000 is 1000.5 in f64, but the value written is 1.0).
+    assert_eq!(Milli::from_f64(1.0005).unwrap(), Milli(1_000));
+    assert_eq!(Milli::from_f64(-1.0005).unwrap(), Milli(-1_000));
+    // 0.0625 and 0.1875 are exact ties: half to even.
+    assert_eq!(Milli::from_f64(0.0625).unwrap(), Milli(62));
+    assert_eq!(Milli::from_f64(-0.0625).unwrap(), Milli(-62));
+    assert_eq!(Milli::from_f64(0.1875).unwrap(), Milli(188));
 }
 
 #[test]

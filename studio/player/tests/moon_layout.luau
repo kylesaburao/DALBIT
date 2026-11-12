@@ -7,6 +7,7 @@
 --     python3 studio/gates/luau_bundle.py studio/player/tests/moon_layout.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`. It prints one line
 -- per test and ends with the totals; it exits with an error when a test fails.
+local EdgeSlot = require("../client/EdgeSlot")
 local HudLayout = require("../client/HudLayout")
 local KitArg = require("./kit_arg")
 local MoonLayout = require("../client/MoonLayout")
@@ -202,17 +203,21 @@ test("CONFIRM with the worst-case MOON price fits ConfirmWidth at the ITEM tier"
 	assert(V.ConfirmWidth % D.Unit == 0, "ConfirmWidth is off the grid")
 end)
 
-test("the disc column as EdgeSlot stands it: one column, and two on a phone", function()
+test("the disc column as EdgeSlot stands it: one column, two on a phone, three over its jump button", function()
 	-- 1280 x 600 under a 58 topbar: a GUI 542 tall at s 600 / 720; six discs fit one column at ButtonGap
 	local s = 600 / 720
 	local one = MoonLayout.discColumn(1280, 542, s, 6, D)
 	near(one.left, 1280 - 16 * s - 64 * s, PX_TOL, "one column's left")
 	near(one.gap, 16 * s, PX_TOL, "ButtonGap")
-	-- a phone's safe GUI 750 x 325 at s 0.7: seven discs don't fit at ButtonGap (5 rows) nor RowGap (6 rows), so two
-	-- columns RowGap apart: 750 - 11.2 (margin) - 50.4 (a pitch) - 44.8 (a disc) = 643.6
+	-- a phone's safe GUI 750 x 325 at s 0.7: seven discs don't fit at ButtonGap (5 rows), and RowGap (5.6 px) is under
+	-- TargetSpacing, so two columns ButtonGap apart: 750 - 11.2 (margin) - 56 (a pitch) - 44.8 (a disc) = 638
 	local two = MoonLayout.discColumn(750, 325, 0.7, 7, D)
-	near(two.left, 643.6, PX_TOL, "two columns' left")
-	near(two.gap, 5.6, PX_TOL, "RowGap")
+	near(two.left, 638, PX_TOL, "two columns' left")
+	near(two.gap, 11.2, PX_TOL, "ButtonGap")
+	-- on touch, over the jump button's top (Roblox's small-screen rule in that GUI): eight discs in three columns
+	local jump = EdgeSlot.jumpRule(750, 325, Kit.Player)
+	local three = MoonLayout.discColumn(750, 325, 0.7, 8, D, jump.y)
+	near(three.left, 750 - 11.2 - 2 * 56 - 44.8, PX_TOL, "three columns' left")
 end)
 
 test("the wide panel's origin: ScreenMargin in and under the top inset, or flush to a wider inset", function()
@@ -281,6 +286,48 @@ test("the compact header fits the phone boards' 698 px panel with the worst-case
 	local need = compactHeader()
 	print(string.format("      the compact header needs %.1f px", need))
 	assert(need <= 698, string.format("the compact header needs %.1f px of 698", need))
+end)
+
+-- BC-MOON-14 (States N): a Full tab may size to its content for now (OWNED with nothing yet)
+test("a tab's sizing now: its `now` wins while it gives one, else the registered sizing", function()
+	local function contentNow(): MoonLayout.Sizing?
+		return MoonLayout.Sizing.Content
+	end
+	local function none(): MoonLayout.Sizing?
+		return nil
+	end
+	eq(MoonLayout.sizingNow(MoonLayout.Sizing.Full, contentNow), MoonLayout.Sizing.Content, "empty: its content")
+	eq(MoonLayout.sizingNow(MoonLayout.Sizing.Full, none), MoonLayout.Sizing.Full, "with items: Full")
+	eq(MoonLayout.sizingNow(MoonLayout.Sizing.Pane, nil), MoonLayout.Sizing.Pane, "no `now`")
+end)
+
+-- BC-MOON-6 (PhoneStats 246 tall, PhoneEvents 198): a compact panel sizes to a content tab, never past its room
+test(
+	"compact: a Content tab's panel is its content and chrome tall, never past the room; Full and Pane the room",
+	function()
+		local Z = MoonLayout.Sizing
+		eq(MoonLayout.compactHeight(Z.Content, 150, 330, V.CompactChrome), 150 + V.CompactChrome, "STATS: its content")
+		eq(MoonLayout.compactHeight(Z.Content, 900, 330, V.CompactChrome), 330, "never past the room")
+		eq(MoonLayout.compactHeight(Z.Full, 150, 330, V.CompactChrome), 330, "SHOP: the room")
+		eq(MoonLayout.compactHeight(Z.Pane, 150, 330, V.CompactChrome), 330, "ALBUM: the room")
+	end
+)
+
+-- BC-MOON-22 (the Phone* boards and Tablet): the compact tab track's padding 2, gap 2 and a 1px line, so the track is
+-- 50 tall; the wide track keeps the house's (TrackPadding, RingWidth; the Tabs board)
+test("the tab track's spacing: compact padding 2, gap 2, a 1px line (50 tall); wide the house's", function()
+	local BOARD_PAD, BOARD_LINE, BOARD_TRACK = 2, 1, 50
+	local c = MoonLayout.trackSpacing(MODE.Compact, V, D)
+	eq(c.padding, BOARD_PAD, "compact padding")
+	eq(c.gap, BOARD_PAD, "compact gap")
+	eq(c.line, BOARD_LINE, "compact line")
+	eq(c.padX, V.CompactTabPaddingX, "compact tab padding")
+	eq(HudLayout.tabsHeight(1, D.TargetHeight, c.gap, c.padding, c.line), BOARD_TRACK, "compact track height")
+	local w = MoonLayout.trackSpacing(MODE.Wide, V, D)
+	eq(w.padding, D.TrackPadding, "wide padding")
+	eq(w.gap, D.TrackPadding, "wide gap")
+	eq(w.line, D.RingWidth, "wide line")
+	eq(w.padX, V.TabPaddingX, "wide tab padding")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

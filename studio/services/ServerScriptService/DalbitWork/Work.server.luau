@@ -13,7 +13,7 @@
 -- Hooks found by a nil-safe watch, none needed: the host desk (WorkHost), the food's Tables and Setting (the jobs' tables)
 -- and the music's Playlists and the club's player deck (DeckClub: ECLIPSE's seat chip) (the decks). The decks' hooks for
 -- another system (the DJ line's mixer) are DeckHooks', both ways: Work attaches the decks and the shift seam (DeckSeats), and
--- the hall claim turns the line chip to JOIN DJ LINE and its deck over to the mixer. TablesideHooks gets the shift question of the food side (a player holds a
+-- the line chip reads JOIN DJ LINE from server start and the hall claim turns its deck over to the mixer. TablesideHooks gets the shift question of the food side (a player holds a
 -- shift seat) and the NPC side's grill question (a player on shift holds a chip with the Grill verb).
 -- Script (RunContext Legacy) at ServerScriptService.DalbitWork.Work. Mirror of
 -- studio/services/ServerScriptService/DalbitWork/Work.server.luau in the project folder.
@@ -318,7 +318,6 @@ local shifts = WorkShifts.new({
 	event = remotes.shift,
 	say = say,
 	line = DeckHooks.line,
-	handed = DeckHooks.hallClaimed,
 })
 clockOut = shifts.clockOut
 -- the DJ line's shift seam (DeckSeats): seat, unseat, a JOB, on a DJ shift, the role lock
@@ -367,16 +366,10 @@ local function guarded(name: string, fn: (...any) -> (), ...: any)
 	end
 end
 
--- the line chip reads Line while the DJ line holds the hall (DeckHooks.claimHall)
-local function lineHeld()
-	WorkRules.lineHeld(state.book, state.chips, DeckHooks.hallClaimed())
-end
-
--- the shift pass: idle clock-outs, the uniforms, the jobs' holds and cover, the decks, the line chip, each State
+-- the shift pass: idle clock-outs, the uniforms, the jobs' holds and cover, the decks, each State
 task.spawn(function()
 	while state.alive do
 		guarded("shifts", shifts.pass)
-		guarded("line", lineHeld)
 		guarded("jobs", jobs.step, os.clock())
 		guarded("decks", decks.step)
 		guarded("views", views.pushAll)

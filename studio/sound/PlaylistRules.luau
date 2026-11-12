@@ -9,8 +9,9 @@
 --                                  -- Hold (move the held place; for a hand, the zone is handed), Play (play on from an
 --                                  -- offset), Carry (the track playing carries on, its next drawn again), Advance (the
 --                                  -- next starts now; for a release, the next drawn starts at the hand-back), Refuse
---                                  -- (a player DJ's decks have the zone: refused, with a warning) or Wait (a list
---                                  -- change while handed: the list is taken, and nothing starts until the release)
+--                                  -- (a player DJ's decks have the zone: refused, with a warning), Wait (a list
+--                                  -- change while handed: the list is taken, and nothing starts until the release) or
+--                                  -- Keep (a hand while handed: the zone stays the decks', a release pending called off)
 --   rules.volumeKey(own, key)      -- the Kit.Sound.Assets entry `key` plays at in a zone whose own list is `own`: its
 --                                  -- own on that list, else the zone's built track's (own[1])
 --   rules.resuming(deck, key, offset) -- whether a start of `key` `offset` seconds in carries on the track playing, so
@@ -29,7 +30,8 @@
 --   rules.setList(deck, keys)      -- Warn for an empty list; Wait while handed; Carry while the track playing is on the
 --                                  -- new list and not paused; else Advance
 --   rules.refuses(deck)            -- whether a player DJ's decks have the zone, so a skip, pick or staff verb is refused
---   rules.hand(deck, now)          -- Refuse while already handed; Warn while nothing of its list plays (the built
+--   rules.hand(deck, now)          -- Keep while already handed (the decks hold their own tracks, so none is handed
+--                                  -- again); Warn while nothing of its list plays (the built
 --                                  -- track looping): nothing to hand, so the zone plays on; else Hold with the track the
 --                                  -- zone had on, for the decks to take over: its key and its TrackStart (a paused
 --                                  -- track's start as a resume would set it now)
@@ -44,7 +46,7 @@ local PlaylistRules = {}
 -- the arithmetic Transport provides (a type only: the module itself is handed to new)
 type Transport = typeof(require(game.ReplicatedStorage.DalbitSound.Transport))
 
-export type ActName = "None" | "Warn" | "Hold" | "Play" | "Carry" | "Advance" | "Refuse" | "Wait"
+export type ActName = "None" | "Warn" | "Hold" | "Play" | "Carry" | "Advance" | "Refuse" | "Wait" | "Keep"
 
 PlaylistRules.Act = table.freeze({
 	None = "None" :: ActName,
@@ -55,6 +57,7 @@ PlaylistRules.Act = table.freeze({
 	Advance = "Advance" :: ActName,
 	Refuse = "Refuse" :: ActName,
 	Wait = "Wait" :: ActName,
+	Keep = "Keep" :: ActName,
 })
 local Act = PlaylistRules.Act
 
@@ -182,7 +185,7 @@ function PlaylistRules.new(transport: Transport): Rules
 
 	local function hand(deck: Deck, now: number): (ActName, string?, number?)
 		if refuses(deck) then
-			return Act.Refuse, nil, nil
+			return Act.Keep, nil, nil
 		end
 		local key, start, paused = deck.now, deck.start, deck.paused
 		if key == nil or start == nil or deck.length == nil then
