@@ -1,10 +1,13 @@
 --!strict
--- The MOON panel's GOALS tab (brief 61 item 45): the player's goals as sections in the panel's own look (MoonLook, as the
--- STATS tab): FIRST NIGHT while unfinished, TONIGHT, THIS WEEK and NIGHTS OUT, each a heading (its all-done bonus on the
--- right) and rows of one line: the goal's words at the left, then its count and its MOON ("4 / 8  +20 MOON", GoalsRowText) and,
--- in the actions' column at the right, DONE (lit) for a finished goal or a SWAP chip while a TONIGHT goal's swap is left.
--- Last, a BRING A FRIEND row with an INVITE chip (GoalsInvite; no reward). The tab is drawn from the latest payload
--- (GoalsStore) and again whenever one arrives while it is the tab shown.
+-- The MOON panel's GOALS tab (brief 61 item 45; BC-MOON-3; the Tabs board's GOALS and PhoneGoals): the player's goals in
+-- the panel's own look (MoonLook): FIRST NIGHT while unfinished, TONIGHT, THIS WEEK and NIGHTS OUT, each a heading (its
+-- all-done bonus at the right) over its rows, the sections of a column group an edge line apart. Wide, two column groups
+-- side by side (MoonGoalsGrid.split: TONIGHT and THIS WEEK in the second), ContentGroupGap apart with the divider
+-- between (MoonContentView.divider); compact, one. Each group is a grid (MoonGoalsGrid.columns): the goal's words, its
+-- count and its MOON right-aligned in their own columns (GoalsRowText), and the action column at the right: DONE on the
+-- TAG tier at its right edge for a finished goal, or SWAP (a SECONDARY at rest) while a TONIGHT goal's swap is left.
+-- Last in the first group, a BRING A FRIEND row with INVITE (a SECONDARY at rest; GoalsInvite; no reward). The tab is
+-- drawn from the latest payload (GoalsStore) and again whenever one arrives while it is the tab shown.
 --   MoonGoalsTab.render(store, request, say) -> (body, draw) -> ()   the render function for MoonTabs.register: store the
 --                                  goals' payload; request(action, slot?) sends a request to the goals server; say a
 --                                  SayOnce.Say
@@ -20,13 +23,14 @@ local GoalsNames = require("../DalbitGoals/GoalsNames")
 local GoalsRowText = require("./GoalsRowText")
 local GoalsStore = require("./GoalsStore")
 local HudLayout = require("./HudLayout")
-local HudLook = require("./HudLook")
-local HudNames = require("./HudNames")
 local HudText = require("./HudText")
+local MoonContentView = require("./MoonContentView")
+local MoonGoalsGrid = require("./MoonGoalsGrid")
+local MoonLayout = require("./MoonLayout")
 local MoonLook = require("./MoonLook")
 local MoonRules = require("./MoonRules")
-local MoonStatsRows = require("./MoonStatsRows")
 local MoonTabs = require("./MoonTabs")
+local MoonType = require("./MoonType")
 
 type Draw = MoonLook.Draw
 type Look = MoonLook.Look
@@ -34,40 +38,142 @@ type Say = (reason: string, message: string) -> ()
 
 local MoonGoalsTab = {}
 
-local W, ROLE, LEFT, RIGHT = GoalsConfig.Words, HudText.Role, Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
+local W = GoalsConfig.Words
 local ACT, LOOK = MoonRules.Act, MoonRules.Look
+local TIER, STRENGTH = MoonType.Tier, MoonType.Strength
+local SECTION = GoalsNames.Section
+-- the timed sections, the second column group's (MoonGoalsGrid.split)
+local TIMED = { SECTION.Tonight, SECTION.Week }
+local CLEAR = 1
+local RIGHT_MIDDLE = Vector2.new(1, 0.5)
 
--- one goal's row: its words (cut short before the value), the count and MOON, and the actions' column
-local function drawRow(look: Look, draw: Draw, sec: Frame, row: GoalsStore.Row, onSwap: (slot: string) -> ())
-	local f = look.row(sec, draw.V.FactHeight)
-	local role = if row.done then ROLE.Primary else ROLE.Secondary
-	local value = GoalsRowText.value(W, row)
-	local column = look.actionW + look.rowGap
-	local valueLabel = look.label(f, RIGHT, role, value, column)
-	local valueW = HudLayout.estimateWidth(value, valueLabel.TextSize, HudLook.number(HudLook.Name.TextAdvanceEstimate))
-	local words = look.label(f, LEFT, role, row.words, column + valueW + look.rowGap)
-	words.TextTruncate = Enum.TextTruncate.AtEnd
+local function clearFrame(): Frame
+	local f = Instance.new("Frame")
+	f.BackgroundTransparency = CLEAR
+	f.BorderSizePixel = 0
+	return f
+end
+
+-- what a group draws: its sections, and BRING A FRIEND last in the first group
+type GroupPlan = { sections: { GoalsStore.Section }, invite: boolean }
+
+-- a text's width at the Label size the grid's words take (HudLayout's estimate)
+local function measurer(draw: Draw): (text: string) -> number
+	local D = draw.D
+	return function(text: string): number
+		return HudLayout.estimateWidth(text, D.LabelTextSize, D.TextAdvanceEstimate)
+	end
+end
+
+local function columnsOf(draw: Draw, plan: GroupPlan): MoonGoalsGrid.Columns
+	local lines: { MoonGoalsGrid.Line } = {}
+	local headings: { MoonGoalsGrid.Heading } = {}
+	for _, section in plan.sections do
+		table.insert(headings, { words = section.words, bonus = GoalsRowText.bonus(W, section) })
+		for _, row in section.rows do
+			table.insert(lines, {
+				words = row.words,
+				count = GoalsRowText.count(W, row),
+				reward = GoalsRowText.points(W, row),
+				action = if row.done then W.Done elseif row.swap == true then W.Swap else nil,
+			})
+		end
+	end
+	if plan.invite then
+		table.insert(lines, { words = W.InviteRow, action = W.Invite })
+	end
+	return MoonGoalsGrid.columns(lines, headings, measurer(draw), draw.V)
+end
+
+-- words in a cell `w` wide at `x` in row f, centred down it, at the cell's left or right
+local function cellText(
+	look: Look,
+	f: Frame,
+	text: string,
+	x: number,
+	w: number,
+	right: boolean,
+	strength: MoonType.Strength
+)
+	local t = look.text(nil, TIER.Value, text, { strength = strength })
+	t.AutomaticSize = Enum.AutomaticSize.None
+	t.Size = UDim2.new(0, w, 1, 0)
+	t.TextXAlignment = if right then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left
+	t.TextTruncate = Enum.TextTruncate.AtEnd
+	t.Position = UDim2.fromOffset(x, 0)
+	t.Parent = f
+end
+
+-- the action column's chip (SWAP, INVITE) at the row's right end, the column's width
+local function actionChip(look: Look, f: Frame, words: string, c: MoonGoalsGrid.Columns, onTap: () -> ())
+	look.action(f, { act = ACT.None, text = words, look = LOOK.Rest }, onTap, c.action)
+end
+
+-- one goal's row: its words, count and MOON in their columns, and its action
+local function drawRow(
+	look: Look,
+	draw: Draw,
+	g: Frame,
+	c: MoonGoalsGrid.Columns,
+	row: GoalsStore.Row,
+	onSwap: (slot: string) -> ()
+)
+	local f = look.row(g, draw.V.FactHeight)
+	local strength: MoonType.Strength = if row.done then STRENGTH.Full else STRENGTH.Rest
+	cellText(look, f, row.words, c.x.words, c.words, false, strength)
+	cellText(look, f, GoalsRowText.count(W, row), c.x.count, c.count, true, strength)
+	cellText(look, f, GoalsRowText.points(W, row), c.x.reward, c.reward, true, strength)
 	if row.done then
-		local done = look.action(f, { act = ACT.None, text = W.Done, look = LOOK.Status })
-		HudText.role(done :: TextLabel, ROLE.Primary)
+		local done = look.text(f, TIER.Tag, W.Done)
+		done.AnchorPoint, done.Position = RIGHT_MIDDLE, UDim2.fromScale(1, 0.5)
 	elseif row.swap == true and row.slot ~= nil then
 		local slot = row.slot
-		look.action(f, { act = ACT.None, text = W.Swap, look = LOOK.Rest }, function()
+		actionChip(look, f, W.Swap, c, function()
 			onSwap(slot)
 		end)
 	end
 end
 
-local function drawInvite(look: Look, draw: Draw, b: Frame, sec: Frame, say: Say)
-	local f = look.row(sec, draw.V.FactHeight)
-	look.label(f, LEFT, ROLE.Secondary, W.InviteRow, look.actionW + look.rowGap)
-	local chip = look.rightChip(f, W.Invite, look.actionW, HudNames.State.Lit)
-	look.connect(
-		b,
-		chip.Activated:Connect(function()
-			GoalsInvite.prompt(SocialService, Players.LocalPlayer, say)
-		end)
-	)
+local function drawInvite(look: Look, draw: Draw, g: Frame, c: MoonGoalsGrid.Columns, say: Say)
+	local f = look.row(g, draw.V.FactHeight)
+	cellText(look, f, W.InviteRow, c.x.words, c.words, false, STRENGTH.Rest)
+	actionChip(look, f, W.Invite, c, function()
+		GoalsInvite.prompt(SocialService, Players.LocalPlayer, say)
+	end)
+end
+
+-- a section's heading: its words on the TITLE tier, its bonus on the TAG tier at the group's right edge, RowGap over
+-- its first row
+local function heading(look: Look, g: Frame, section: GoalsStore.Section)
+	local f = look.row(g, look.labelH + look.rowGap)
+	local words = look.text(f, TIER.Title, section.words)
+	words.AnchorPoint, words.Position = Vector2.new(0, 0), UDim2.fromScale(0, 0)
+	local bonus = GoalsRowText.bonus(W, section)
+	if bonus ~= nil then
+		local tag = look.text(f, TIER.Tag, bonus)
+		tag.AnchorPoint, tag.Position = Vector2.new(1, 0), UDim2.fromScale(1, 0)
+	end
+end
+
+local function drawGroup(look: Look, draw: Draw, parent: Frame, plan: GroupPlan, onSwap: (slot: string) -> (), say: Say)
+	local c = columnsOf(draw, plan)
+	local g = clearFrame()
+	g.Size = UDim2.fromOffset(c.width, 0)
+	g.AutomaticSize = Enum.AutomaticSize.Y
+	look.list(g, 0)
+	for i, section in plan.sections do
+		if i > 1 then
+			look.rule(g)
+		end
+		heading(look, g, section)
+		for _, row in section.rows do
+			drawRow(look, draw, g, c, row, onSwap)
+		end
+	end
+	if plan.invite then
+		drawInvite(look, draw, g, c, say)
+	end
+	look.place(g, parent)
 end
 
 function MoonGoalsTab.render(store: GoalsStore.Store, request: (action: string, slot: string?) -> (), say: Say)
@@ -83,20 +189,33 @@ function MoonGoalsTab.render(store: GoalsStore.Store, request: (action: string, 
 		)
 		local payload = store.get()
 		if payload == nil then
-			look.note(b, ROLE.Disabled, draw.V.Unavailable)
+			look.note(b, HudText.Role.Disabled, draw.V.Unavailable)
 			return
 		end
-		local nextSection = look.sections(b)
-		for _, section in payload.view.sections do
-			local sec = nextSection()
-			MoonStatsRows.heading(look, sec, section.words, GoalsRowText.bonus(W, section))
-			for _, row in section.rows do
-				drawRow(look, draw, sec, row, function(slot: string)
-					request(GoalsNames.Action.Swap, slot)
-				end)
-			end
+		local sections = payload.view.sections
+		local ids: { string } = {}
+		for _, section in sections do
+			table.insert(ids, section.id)
 		end
-		drawInvite(look, draw, b, nextSection(), say)
+		local wide = draw.mode == nil or draw.mode == MoonLayout.Mode.Wide
+		local root = clearFrame()
+		root.Size = UDim2.new()
+		root.AutomaticSize = Enum.AutomaticSize.XY
+		look.list(root, 0, true).VerticalAlignment = Enum.VerticalAlignment.Top
+		look.place(root, b)
+		local function onSwap(slot: string)
+			request(GoalsNames.Action.Swap, slot)
+		end
+		for i, indices in MoonGoalsGrid.split(ids, wide, TIMED) do
+			if i > 1 then
+				MoonContentView.divider(look, root, draw.V)
+			end
+			local plan: GroupPlan = { sections = {}, invite = i == 1 }
+			for _, index in indices do
+				table.insert(plan.sections, sections[index])
+			end
+			drawGroup(look, draw, root, plan, onSwap, say)
+		end
 	end
 end
 

@@ -14,6 +14,8 @@
 --   group.state                the heading's state label, nil without one
 --   fact.label, fact.value     the two TextLabels, for updating in place
 --   fact.setShown(shown)       the row in or out of the group (both cells; the others close up)
+--   MoonContentView.divider(look, parent, V)   the divider between two groups as parent's next child: ContentGroupGap
+--                              wide, a hairline centred, as tall as the row (GOALS' groups take it too)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonContentView. Mirror of
 -- studio/player/client/MoonContentView.luau in the project folder.
 local HudLines = require("./HudLines")
@@ -122,6 +124,8 @@ local function newGroup(look: Look, parent: Frame, V: Panel, heading: string, st
 	}
 	return group
 end
+
+MoonContentView.divider = divider
 
 function MoonContentView.new(b: Frame, look: Look, V: Panel): View
 	local root = holder(true, 0, false)
