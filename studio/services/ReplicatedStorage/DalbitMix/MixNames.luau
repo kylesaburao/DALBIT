@@ -276,7 +276,6 @@ local Words = table.freeze({
 	Skipped = "SKIPPED",
 	Shift = "SHIFT",
 	Jobs = "JOBS",
-	None = "NONE", -- a pay row's value when nothing was paid
 	MoonPay = "+%d MOON",
 	LabelValue = "%s %s", -- a pay beside its label on one line: JOBS +5 MOON
 	GradeSeparator = " ", -- between the turn's blend ratings: CLEAN CLEAN SMOOTH

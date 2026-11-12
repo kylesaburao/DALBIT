@@ -73,11 +73,11 @@ test(
 )
 
 test(
-	"the turn-end card's words: LEFT EARLY, SKIPPED, SHIFT, JOBS, NONE and the +N MOON pay (a missing word draws a blank row)",
+	"the turn-end card's words: LEFT EARLY, SKIPPED, SHIFT, JOBS and the +N MOON pay (a missing word draws a blank row)",
 	function()
 		local W = MixNames.Words
 		expect(W.LeftEarly == "LEFT EARLY" and W.Skipped == "SKIPPED")
-		expect(W.Shift == "SHIFT" and W.Jobs == "JOBS" and W.None == "NONE")
+		expect(W.Shift == "SHIFT" and W.Jobs == "JOBS")
 		expect(string.format(W.MoonPay, 15) == "+15 MOON", tostring(W.MoonPay))
 		expect(string.format(W.LabelValue, W.Jobs, string.format(W.MoonPay, 5)) == "JOBS +5 MOON")
 		expect(string.format(W.BackIn, "14:20") == "DJ LINE BACK IN 14:20")

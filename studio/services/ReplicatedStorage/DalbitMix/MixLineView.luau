@@ -16,7 +16,8 @@
 --       reads as Join (a stranger), an empty one as None
 --   MixLineView.playedKeys(played) -> { string }   the track keys of a Strip's played text, in order
 --   MixLineView.clock(secondsLeft) -> "0:24"   whole seconds, rounded up
---   MixLineView.model(strip, mine, now, inHall) -> Model   the rows to draw in order, only those with something to say: Line
+--   MixLineView.model(strip, mine, now, inHall, closedEndsAt?) -> Model   the rows to draw in order, only those with something
+--       to say: Line
 --       (the waiting place with LEAVE DJ LINE, or the call-up's YOU'RE UP, TAKE THE DECKS with its dim clock: words only, the
 --       take is the booth prompt), Invite (B2B WITH <NAME> with ACCEPT and DECLINE), Set (the turn-end card, below), Vote (only
 --       while inHall: SKIP DJ for a listener while a vote may start, the vote's SKIP DJ? YES NO for a voter or its tally, then
@@ -26,11 +27,13 @@
 --       while its row keeps its shape (the vote's tally at the Metrics board's largest counts), nil when its words never grow.
 --       refreshAt is the server time the words next change (a clock's next second or an expiry), nil when they never do on
 --       their own.
---   The Set row holds no parts but a Card (the Moments and States boards): the headline word (GREAT SET, GOOD SET, SET DONE,
---       LEFT EARLY, SKIPPED) with its dim detail beside it (a completed turn's grades; otherwise JOBS +N MOON), the pay lines
---       (SHIFT and JOBS for a completed turn, SHIFT alone otherwise; +N MOON, or NONE when nothing was paid) and the action:
---       REJOIN DJ LINE (Primary, JoinLine) for a player out of the line, the disabled DJ LINE BACK IN <clock> while a vote's bar
---       runs, none for a player in the line or on the decks. No clock shows the card's own end.
+--   The Set row holds no parts but a Card (the Moments and States boards; brief 61 item 169.1): the headline word (GREAT SET,
+--       GOOD SET, SET DONE, LEFT EARLY, SKIPPED) with its dim detail beside it (a completed turn's grades; otherwise JOBS +N
+--       MOON), the pay lines of a completed turn (SHIFT +N MOON, then JOBS +N MOON: the MOON the player got, one number each)
+--       and the action: REJOIN DJ LINE (Primary, JoinLine) for a player out of the line, the disabled DJ LINE BACK IN <clock>
+--       while a vote's bar runs, none for a player in the line or on the decks. Pay with nothing earned is left out: no line
+--       and no detail for it. No clock shows the card's own end. The card ends at its setWordEndsAt; a card the player closed
+--       (gamepad B: closedEndsAt is its setWordEndsAt) is left out, and a later card, with another end, shows.
 --   MixLineView.takesFocus(card, shown, gamepad) -> boolean   the card's action takes the gamepad's focus (the Metrics board:
 --       the turn-end card's REJOIN DJ LINE): a card whose action can be pressed, once it shows on the screen, with a gamepad
 --       in use; never a disabled action
@@ -353,8 +356,9 @@ end
 -- the turn-end card, with the times its words next change (its end, the bar clock's next second)
 type CardDraft = { card: Card, changes: { number } }
 
-local function moon(points: number?): string
-	return if points ~= nil and points > 0 then string.format(Words.MoonPay, points) else Words.None
+-- MOON paid: above 0, else nil (nothing earned is left off the card)
+local function earned(points: number?): number?
+	return if points ~= nil and points > 0 then points else nil
 end
 
 -- the card's action: the bar's disabled clock while it runs, REJOIN DJ LINE for a player out of the line, else none
@@ -372,22 +376,24 @@ local function cardAction(mine: Mine, now: number, changes: { number }): Part?
 	return nil
 end
 
-local function setCard(mine: Mine, now: number): CardDraft?
+local function setCard(mine: Mine, now: number, closedEndsAt: number?): CardDraft?
 	local word, ends = mine.setWord, mine.setWordEndsAt
-	if word == nil or ends == nil or not running(ends, now) then
+	if word == nil or ends == nil or not running(ends, now) or ends == closedEndsAt then
 		return nil
 	end
 	local changes: { number } = { ends }
 	local card: Card = { word = word, detail = nil, lines = {}, action = nil }
-	local shift = { label = Words.Shift, value = moon(mine.setShift) }
+	local shift, jobs = earned(mine.setShift), earned(mine.setJobs)
 	if mine.setOutcome == MixLineNames.Outcome.Completed then
 		card.detail = mine.setGrades
-		card.lines = { shift, { label = Words.Jobs, value = moon(mine.setJobs) } }
-	else
-		local jobs = mine.setJobs
-		card.detail =
-			string.format(Words.LabelValue, Words.Jobs, string.format(Words.MoonPay, if jobs ~= nil then jobs else 0))
-		card.lines = { shift }
+		if shift ~= nil then
+			table.insert(card.lines, { label = Words.Shift, value = string.format(Words.MoonPay, shift) })
+		end
+		if jobs ~= nil then
+			table.insert(card.lines, { label = Words.Jobs, value = string.format(Words.MoonPay, jobs) })
+		end
+	elseif jobs ~= nil then
+		card.detail = string.format(Words.LabelValue, Words.Jobs, string.format(Words.MoonPay, jobs))
 	end
 	card.action = cardAction(mine, now, changes)
 	return { card = card, changes = changes }
@@ -398,8 +404,8 @@ function MixLineView.takesFocus(card: Card?, shown: boolean, gamepad: boolean): 
 	return shown and gamepad and action ~= nil and action.kind == PartKind.Button and action.verb ~= nil
 end
 
-function MixLineView.model(strip: Strip, mine: Mine, now: number, inHall: boolean): Model
-	local set = setCard(mine, now)
+function MixLineView.model(strip: Strip, mine: Mine, now: number, inHall: boolean, closedEndsAt: number?): Model
+	local set = setCard(mine, now, closedEndsAt)
 	local cards: { { id: string, draft: Draft?, card: Card? } } = {
 		{ id = RowId.Line, draft = lineRow(mine, now) },
 		{ id = RowId.Invite, draft = inviteRow(mine, now) },

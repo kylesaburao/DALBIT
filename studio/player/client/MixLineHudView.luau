@@ -15,8 +15,10 @@
 -- (MixLineCardView.buttonRole: Primary, Danger or Secondary, whose tokens give its face, ring, words and focus ring) with its
 -- words at LabelTextSize, Lit, or Unavailable when it sends nothing. The Set row is the turn-end card (MixLineCardView);
 -- when one shows on the screen (not tucked away under the open DJ panel) with a gamepad in use, the gamepad's focus goes to
--- its REJOIN DJ LINE (MixLineView.takesFocus), once a card. Each row keeps the tallest height it has drawn while the stack has
--- stayed up (LeftStackRules.kept, by row id), its lines from its top, so a row's words never shorten a card and move the
+-- its REJOIN DJ LINE (MixLineView.takesFocus), once a card, and while it shows the gamepad's B closes it (the Metrics board:
+-- "B closes it"; deps.close, the caller leaves it out from then on) and gives the focus back to the game; B is bound only
+-- while a card shows, under the open panels' B (one step under theirs), so it never backs out of anything else. Each row
+-- keeps the tallest height it has drawn while the stack has stayed up (LeftStackRules.kept, by row id), its lines from its top, so a row's words never shorten a card and move the
 -- cards under it. The vote card is the model's last card with buttons and the Notice row (a passing message) its last row,
 -- so neither moves a card above it. A row is rebuilt only when its shape (its parts' kinds, verbs and roles, a card's lines
 -- and action) changes; otherwise only the words change and its lines are laid again, so a clock ticking never replaces a
@@ -28,12 +30,14 @@
 --
 --   MixLineHudView.new(playerGui, deps, scope) -> View
 --     deps.send(verb)    a button's MixNames.Verb was pressed
+--     deps.close()       the gamepad's B closed the turn-end card on the screen
 --     deps.player, deps.edgeOpen, deps.edgeBox   the local player and the attribute names (Kit.Display.EdgeOpenAttribute and
 --                        EdgeBoxAttribute) of the open edge panel and its published box
 --   View.render(model)   draw a MixLineView.Model; a second render replaces the first
 -- Types: View, Deps.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MixLineHudView. Mirror of studio/player/client/MixLineHudView.luau in the
 -- project folder.
+local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -51,7 +55,13 @@ local MixLineCardView = require("./MixLineCardView")
 local SettingsRules = require("./SettingsRules")
 local TopStack = require("./TopStack")
 
-export type Deps = { send: (verb: string) -> (), player: Player, edgeOpen: string, edgeBox: string }
+export type Deps = {
+	send: (verb: string) -> (),
+	close: () -> (),
+	player: Player,
+	edgeOpen: string,
+	edgeBox: string,
+}
 export type View = { render: (model: MixLineView.Model) -> () }
 
 type Handle = { label: TextLabel?, chip: HudChips.Chip? }
@@ -72,7 +82,18 @@ type Built = {
 	card: MixLineCardView.Built?,
 }
 
-local NAME = table.freeze({ Gui = "MixLineHud", Yield = "Yield", Stack = "Stack", Row = "Row", Part = "Part" })
+local NAME = table.freeze({
+	Gui = "MixLineHud",
+	Yield = "Yield",
+	Stack = "Stack",
+	Row = "Row",
+	Part = "Part",
+	CloseAction = "MixLineCardClose", -- the ContextActionService action of the card's B
+})
+-- the card's close: the gamepad's B (B always backs out), one step under the open panels' (MoonInput's and MixPanelInput's
+-- High + 1), so an open panel's B is never taken
+local CLOSE_KEY = Enum.KeyCode.ButtonB
+local CLOSE_PRIORITY = Enum.ContextActionPriority.High.Value
 local SHAPE_SEPARATOR = ","
 local SIZE_PROPERTY, POSITION_PROPERTY, SCALE_PROPERTY, VISIBLE_PROPERTY =
 	"AbsoluteSize", "AbsolutePosition", "Scale", "Visible"
@@ -414,7 +435,41 @@ function MixLineHudView.new(playerGui: Instance, deps: Deps, scope: Scope.Scope)
 		end
 		return node == gui and gui.Enabled
 	end
+	-- the drawn turn-end card, nil with none
+	local function drawnCard(): MixLineCardView.Built?
+		local b = built[MixLineView.RowId.Set]
+		return if b ~= nil then b.card else nil
+	end
+	-- B on a shown card: the focus goes back to the game if it was on the card, and the caller closes it
+	local function onClose(_: string, state: Enum.UserInputState): Enum.ContextActionResult
+		local card = drawnCard()
+		if card == nil then
+			return Enum.ContextActionResult.Pass
+		end
+		if state == Enum.UserInputState.Begin then
+			local selected = GuiService.SelectedObject
+			if selected ~= nil and selected:IsDescendantOf(card.frame) then
+				GuiService.SelectedObject = nil
+			end
+			deps.close()
+		end
+		return Enum.ContextActionResult.Sink
+	end
+	local closeBound = false
+	local function closeCheck()
+		local want = drawnCard() ~= nil and shown()
+		if want == closeBound then
+			return
+		end
+		closeBound = want
+		if want then
+			ContextActionService:BindActionAtPriority(NAME.CloseAction, onClose, false, CLOSE_PRIORITY, CLOSE_KEY)
+		else
+			ContextActionService:UnbindAction(NAME.CloseAction)
+		end
+	end
 	local function focusCheck()
+		closeCheck()
 		local pending = focusCard
 		if pending == nil or not MixLineView.takesFocus(pending.card, shown(), gamepadInUse()) then
 			return
@@ -430,6 +485,8 @@ function MixLineHudView.new(playerGui: Instance, deps: Deps, scope: Scope.Scope)
 	scope:add(holder:GetPropertyChangedSignal(VISIBLE_PROPERTY):Connect(focusCheck))
 	scope:add(UserInputService.LastInputTypeChanged:Connect(focusCheck))
 	scope:add(function()
+		ContextActionService:UnbindAction(NAME.CloseAction)
+		closeBound = false
 		for _, b in built do
 			destroy(b)
 		end
