@@ -35,3 +35,6 @@
 {"id":"b5:64","writer":"b5","seq":64,"t":"2026-11-12T01:15:40.295Z","task":"b5:brief62-roof-p9","kind":"done","result":"pass","sha":"dd16920ff"}
 {"id":"b5:65","writer":"b5","seq":65,"t":"2026-11-12T01:17:47.896Z","task":"b5:brief62-roof-p11","kind":"done","result":"pass","sha":"37e5355ca"}
 {"id":"b5:66","writer":"b5","seq":66,"t":"2026-11-12T01:21:34.559Z","task":"b5:brief62-finishes","kind":"step","stage":"kit-context-read","n":1,"total":4}
+{"id":"b5:67","writer":"b5","seq":67,"t":"2026-11-12T01:26:20.117Z","task":"b5:brief62-roof-p3","kind":"start","owner":"b5","title":"P3: the towers' stone spec node (seoul.towers.stone_spec)","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b5r-p3","branch":"b5r-62-p3","host_pid":8294}
+{"id":"b5:68","writer":"b5","seq":68,"t":"2026-11-12T01:26:22.458Z","task":"b5:brief62-roof-p3","kind":"step","stage":"oracle passes (270 floats bit-equal)","n":1,"total":3}
+{"id":"b5:69","writer":"b5","seq":69,"t":"2026-11-12T01:26:22.475Z","task":"b5:brief62-roof-p3","kind":"step","stage":"fmt, clippy, crate tests","n":2,"total":3}
