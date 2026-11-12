@@ -29,7 +29,7 @@ MOONLIGHT (2026-11-12), the study `docs/detail-notes/64/facade-3d.html`.
   turn. The shell's outer size isn't settled; this plan reserves plan x 2236 to 2264, y -219 to -181 for the lobby
   and shell and a 12-wide clear mouth east of x 2263.817 (b6: "keep your reservation as provisional"). 30.1 and 30.2
   don't reach this floor.
-- **b7:** its accepted items (windows, trim, planted steps) name nothing on this tier's inside. Its detail rows
+- **b7:** its accepted items (windows, trim, planted steps) name nothing on this tier's inside, and its plan records "No rooms where there are none today: ... NEEDLE's fin glass and first crown tier" (`docs/detail-notes/64/b7-detail-plan.md` line 96), so it puts no lit room behind this glass. Its detail rows
   treat every stop volume as a keep-out, so it adds nothing inside this floor.
 
 ## 2. The programme
@@ -75,7 +75,7 @@ the lobby mouth:
 |---|---|
 | 12-wide primary routes: the mouth, the court ring, each avenue at three points, the promenade at three points per face (40 targets) | 40 of 40 reached |
 | Every piece reached by a 6-wide aisle | 153 of 153 |
-| Least gap between two groups | 6.00 (needs 6) |
+| Least gap between two groups (a venue cell, a court feature, or one promenade bay's set: its benches with their telescope, or its long bench with its two planters, which stand 4 to 6 apart as one group) | 6.00 (needs 6) |
 | Least distance from a piece to the glass | 6.00 (needs 6: the piers stand 0.5 inside the glass and only at it, so a piece 6 from the glass is at least 5.5 from a pier face; the promenade pieces are set between piers, the nearest 6 along the face from a pier's edge and 8.2 clear of any pier) |
 
 **What a footprint holds.** A venue cell's 24 x 24 is the whole group: its seats, tables, rug, and the planters
@@ -98,7 +98,7 @@ stretchers are drawn at 0.135 here.
 | Kind | Restaurant counterpart | Parts per unit | Units | Parts |
 |---|---|---|---|---|
 | Floor: stone tiles 16 x 16 (court, avenues, promenade), 8 x 8 (venues), joints between, wedge half-tiles at the diagonal faces, brass border strips between fields, a 1-deep bevelled threshold at the mouth (floor top 3,010.2 ramps to the lobby's 3,010: no lip) | `Surfaces.tileField` (main 8 x 8, HWA 16 x 16), thresholds | 1 per tile | about 234 + 1,641 tiles, 200 cuts, 120 strips | 2,200 |
-| Ceiling: oak-slat rafts hung at 3,034 (24 over the floor, as the main floor's) from the soffit, each with a glow diffuser | `Raft.raft` | 70 | 24 (6 bar, 6 tea, 8 gallery, 4 court) | 1,680 |
+| Ceiling: oak-slat rafts hung at 3,034 (24 over the floor, as the main floor's) from the soffit, each 30 wide by 54 long over two cells (the court's four 22 x 22), slats along the length at `Plan.SLAT_PITCH` 2 (15 slats, 30 brass caps, fascia, top panel, diffuser, hangers: 67), each with a glow diffuser | `Raft.raft` (70 at 35 x 59) | 70 | 24 (6 bar, 6 tea, 8 gallery, 4 court) | 1,680 |
 | Soffit beams: oak, 2 wide by 3 deep, on the 30 pitch both ways, and a perimeter beam inside the glass head | the lower floor's bulkheads (UMBRA `Ceiling`) | 1 per run; the three lines that cross b6's shell stop at its keep-out | 30 + 8 + 8 end cuts | 46 |
 | Promenade slat canopy at 3,040, one per bay (58 x 20 over a hanji bay, 46 x 20 over a view bay, clear of each other at the corners), with a glow diffuser | `Raft.raft`, `slatCeiling` | 70 | 24 | 1,680 |
 | Garden pergolas: oak posts, beams and slats over the decks and lounge clusters | `Raft.raft` on posts | 40 | 8 | 320 |
@@ -175,11 +175,11 @@ entry:
 | Lights | Count | `Kit.Light` kind |
 |---|---|---|
 | Rafts (24), avenue rafts (16), promenade canopies (24), pergolas (8) | 72 | `RaftDown` |
-| Hanji-bay fills | 8 | `Panel` |
+| Hanji-bay fills (carried by the canopy over each hanji bay) | 8 | `Panel` |
 | Bar and tea-room pendants | 12 + 10 | `Lantern` |
 | Back-bar strips | 3 | `BackBar` |
-| Scrolls and the art screen | 26 | `PictureLight` |
-| Vitrine groups and the court's vitrines | 11 | `CaseGlow` |
+| Scrolls (24) and the art screen | 25 | `PictureLight` |
+| Vitrine groups (9) and the court's vitrines | 10 | `CaseGlow` |
 | Small brass lamps (library 2, bar lounge side tables 8) | 10 | `Lamp` |
 | Court features (model, jar, bamboo) | 3 | `LiftVaseSpot`, `LiftPlanterSpot` |
 | Garden uplights, stone lanterns | 24 + 24 | `GardenUplight`, `Seokdeung` |
@@ -215,7 +215,7 @@ The study draws this tier as an empty lit lantern: glass, piers, hanji screens, 
 keeps its place and size; these are the additions that could be seen against it.
 
 1. **A furnished, warmly lit interior shows through the tier's glass**, by day and at night, where the study shows
-   none and b6 recorded "no lit rooms" for this tier. Proposed answer: accept it. The stop is the SKY DECK, the light
+   none and b6 and b7 both recorded no lit rooms for this tier. Proposed answer: accept it. The stop is the SKY DECK, the light
    is the house's one warm colour from hidden carriers, and no Neon faces outward: the nearest is the promenade canopies' downward diffusers, 6 inside the glass.
 2. **A stone tile floor 0.2 thick covers the stone course's top** inside the glass (floor at 3,010.2, bevelled down
    to the lobby's 3,010 at the mouth). Proposed answer: accept it; it can't be seen from outside below the glass
@@ -231,7 +231,7 @@ keeps its place and size; these are the additions that could be seen against it.
   b6's. The shell's size and top are provisional (section 1); when b6's implementer reports, the court ring is
   re-checked at 12 wide. The shell cladding (section 4) needs b6's yes or goes.
 - **Registration (b6's seam):** b6 lands the skeleton (one ElementKind `Fitout`, `src/game/fitout.rs`, one merge
-  point in `run/tower.rs`). I own only my package. Element ids `seoul.towers.facade.towers.Needle.fitout.SkyFloor.<zone>.0` (the form b6's seam message of 2026-11-12 gives; if its skeleton needs numeric segments, the zones take indices in the order listed),
+  point in `run/tower.rs`). I own only my package. Element ids `seoul.towers.facade.towers.Needle.fitout.<b>.<f>.<t>` in the crate's numeric form (`names/element.rs`): b = 2 (the SkyFloor stop's index, as its lobby is `lobby.2.0.0`), f = the zone's index in the order listed below (0 to 7), t = 0, or the face 0 to 7 (E, NE, N, NW, W, SW, S, SE) for the promenade; to confirm with b6's skeleton,
   models `Needle.SkyFloor.Fitout.<zone>`, zones: `floor`, `court`, `avenues`, `bar`, `tea`, `gallery`, `garden` and
   `promenade-<face>` (eight). No row joins an existing element, so every existing element keeps its hash.
 - **Shared pieces** (b6's message to me, 2026-11-12; not yet in its area file): b6 owns `src/game/fitout/pieces` (pure functions returning rows in a local frame, finishes
@@ -274,7 +274,12 @@ keeps its place and size; these are the additions that could be seen against it.
    (`P:BlackStone`, `P:Walnut`, `P:Concrete`), since the user's measure is the restaurant floor; the tower table is
    used for the planting. The other answer would be `K:SeoulTowers.TowerOak`, `TowerConcrete` and `TowerSteel` in
    place of `P:Oak`, `P:Concrete` and `P:Stainless`.
-4. b6's shell size, and its yes on the cladding.
+4. b6's shell size, its yes on the cladding, and the element indices.
+5. The garden's 24 in-ground uplights: README section 9 names pendants, a few brass lamps and the seokdeung as
+   visible fixtures, not uplights; the Sky Garden has them (`Kit.SkyArt.GardenLights`). Proposed answer: keep them,
+   recessed flush in the beds, as the Sky Garden's; if not, the trees are lit from the pergolas alone (72 parts
+   fewer). At step 2 I check whether the Sky Garden's dusk switch reaches lights of that kind here.
+6. b7's acknowledgement that this tier's glass will show a furnished interior (asked 2026-11-12).
 
 ## 12. Judge loop record (brief 64 item 33)
 
@@ -297,3 +302,8 @@ keeps its place and size; these are the additions that could be seen against it.
   glass head carries no light; the light fixtures' part figures sourced; a proposed answer for the house finishes
   against palette 01. Not applicable: the canopy price (the judge took a raft as 24 x 24; `Raft.raft`'s 70 parts
   are for 35 x 59, larger than either canopy, so 70 each is not low).
+- **Round 5** (6 points: 1 visible, 5 minor; the last round allowed). Fixed: the rafts' size and slat direction
+  stated (30 x 54, 67 parts by `Raft.raft`'s rule, so 70 holds); numeric element ids; what counts as a group in the
+  gap check; b7's "no rooms" record cited and b7 asked; the uplights raised as open item 5; the light counts
+  corrected (238). No judge returned "no issues" within the five rounds; nothing from round 5 is left unfixed, but
+  its fixes have not been judged.
