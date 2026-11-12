@@ -131,7 +131,9 @@ Towers, Below and Stadium (moonlight-writer, labels b6w30_<Section>).
   byte-identical.
 - The plan version stayed 4ba9a42047eb, so the section stamps didn't move.
 - studio/context/seoul_plan_diff.py can't read the Rust Stadium's 17-cell Models rows (for b5).
-- The tower Play (the director's checklist) runs next.
+- The tower Play passed all 9 items in MOONLIGHT: street portals; lifts on the turned banks arriving facing out; SKY GATE's
+  legs; stadium to tower through the doors on all three; the service lifts; passage C; the lobby stairs to B1; no errors.
+  Several rides boarded by script. The place was left unsaved.
 
 **Item 30's diagnosis (accepted by the director):** Evidence: MOONLIGHT reads,
 docs/reviews/64-towers-review.md and an offline survey of the pages.
@@ -211,6 +213,8 @@ checks (the director). A fresh `playtest` subagent (Sonnet) in MOONLIGHT, main p
   Site takes the union meanwhile). Add a test that the hall lies inside the union of gradeParts on all towers, and send b5 the sha.
 - Section stamps: the Rust page writers don't bump Root.version, so the plan-version stamp didn't move at item 30; the
   turn record holds a8927c925 as the live build (the director, for b4 and build.md).
+- NEEDLE's lift call panel's front point sits inside the lobby geometry, so NPC pathfinding gives NoPath to it (the
+  item 30 Play; a goal beside it works).
 - Item 30's open ends: the joint head as a seoul-core constant (b5; TODO in keep/peers.rs, read from the Stadium page's
   JointBlock today); one frame, one source (the lobbies' lattice-snapped turn against the tower's exact yaw); shaft-floors
   samples every SHAFT_STEP, so a gap under 2 between samples passes.
