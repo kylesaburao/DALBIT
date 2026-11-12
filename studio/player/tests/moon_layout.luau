@@ -7,6 +7,7 @@
 --     python3 studio/gates/luau_bundle.py studio/player/tests/moon_layout.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`. It prints one line
 -- per test and ends with the totals; it exits with an error when a test fails.
+local AmountRules = require("../client/AmountRules")
 local EdgeSlot = require("../client/EdgeSlot")
 local HudLayout = require("../client/HudLayout")
 local KitArg = require("./kit_arg")
@@ -195,8 +196,15 @@ test("a short screen cuts the full height", function()
 end)
 
 test("CONFIRM with the worst-case MOON price fits ConfirmWidth at the ITEM tier", function()
-	local words = string.format(V.SpendActionFormat, V.Confirm, MoonRules.price(V.MoonWidestPrice, V))
+	local amount = string.format(V.SpendActionFormat, V.Confirm, MoonRules.price(V.MoonWidestPrice, V))
+	local words = AmountRules.plain(amount)
 	eq(words, "CONFIRM MOON 12,500", "the worst case's words")
+	-- the coin's form is never wider than the words
+	local estimate = function(s: string): number
+		return HudLayout.estimateWidth(s, D.ChipTextSize, D.TextAdvanceEstimate)
+	end
+	local coin = AmountRules.layout(amount, true, estimate, AmountRules.metrics(D.ChipTextSize, D))
+	assert(coin.width + 2 * D.ChipPaddingX <= V.ConfirmWidth, "the coin's form fits ConfirmWidth")
 	local need = HudLayout.estimateWidth(words, D.ChipTextSize, D.TextAdvanceEstimate) + 2 * D.ChipPaddingX
 	assert(need <= V.ConfirmWidth, string.format("needs %.1f, ConfirmWidth %d", need, V.ConfirmWidth))
 	assert(V.ConfirmWidth - D.Unit < need, "ConfirmWidth is a step wider than the worst case needs")

@@ -123,9 +123,6 @@ local function cardOf(model: MixLineView.Model): MixLineView.Card
 	end
 	return card
 end
-local function pay(moon: number): string
-	return string.format(Words.MoonPay, moon)
-end
 
 test(
 	"a completed turn's card: the set word, its grades dim beside it, SHIFT and JOBS rows, REJOIN DJ LINE as the primary, no clock (BC-CARDS-1)",
@@ -144,8 +141,8 @@ test(
 		local card = cardOf(model)
 		expect(card.word == Words.GreatSet and card.detail == grades, "headline wrong")
 		expect(#card.lines == 2, "two pay rows")
-		expect(card.lines[1].label == Words.Shift and card.lines[1].value == pay(50), "SHIFT row wrong")
-		expect(card.lines[2].label == Words.Jobs and card.lines[2].value == pay(15), "JOBS row wrong")
+		expect(card.lines[1].label == Words.Shift and card.lines[1].moon == 50, "SHIFT row wrong")
+		expect(card.lines[2].label == Words.Jobs and card.lines[2].moon == 15, "JOBS row wrong")
 		local action = card.action
 		expect(action ~= nil and action.text == Words.RejoinLine, "REJOIN DJ LINE missing")
 		expect(
@@ -177,7 +174,7 @@ test("a pay row with nothing earned is left out: SHIFT alone when no JOB paid, n
 	})
 	local card = cardOf(MixLineView.model(m, NOW))
 	expect(#card.lines == 1, "one row: " .. tostring(#card.lines))
-	expect(card.lines[1].label == Words.Shift and card.lines[1].value == pay(75), "SHIFT row wrong")
+	expect(card.lines[1].label == Words.Shift and card.lines[1].moon == 75, "SHIFT row wrong")
 end)
 
 test("a turn left early reads LEFT EARLY with its JOBS dim beside it, no SHIFT row, and REJOIN DJ LINE", function()
@@ -190,10 +187,7 @@ test("a turn left early reads LEFT EARLY with its JOBS dim beside it, no SHIFT r
 	})
 	local card = cardOf(MixLineView.model(m, NOW))
 	expect(card.word == Words.LeftEarly, "headline word")
-	expect(
-		card.detail == string.format(Words.LabelValue, Words.Jobs, pay(10)),
-		"JOBS beside it: " .. tostring(card.detail)
-	)
+	expect(card.detail == nil and card.jobs == 10, "JOBS beside it: " .. tostring(card.jobs))
 	expect(#card.lines == 0, "no SHIFT row on a turn that paid none")
 	expect(card.action ~= nil and card.action.verb == Verb.JoinLine, "REJOIN DJ LINE")
 end)

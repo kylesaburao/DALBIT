@@ -1,13 +1,14 @@
 --!strict
 -- The points toast (README section 30; brief 36 panel 16): each Toast (the profile server's words, "+20 MOON MEAL", in
 -- their own case: Kit's capitals, a player's name as typed) shows as a pill with its glyph (MoonToastRules: a MOON
--- change the crescent, a gift the gift glyph, other words none), ScreenMargin under the top bar centred on the screen
+-- change none, its MOON a MOON amount with Amount's coin as the only icon (MoonToastRules.amountWords); a gift the
+-- gift glyph; other words none), ScreenMargin under the top bar centred on the screen
 -- or, while the MOON panel is open, centred in the topbar strip above it (MoonLayout.toastSlot), fading in and out over
 -- ToastFade and
 -- shown ToastSeconds; one at a time in order, and none while the staff's banner holds the top of the screen
 -- (MoonRules.push, by SkySync's banner attribute, Kit.MoonPanel.BannerAttribute). Words that aren't text are dropped
 -- with a warning, once per type.
--- The pill is the shared HudChips.pill at PillSize Toast (no ring), its glyph HudIcons' crescent or gift. It sizes itself to its
+-- The pill is the shared HudChips.pill at PillSize Toast (no ring), its glyph HudIcons' gift (a gift alone). It sizes itself to its
 -- words (AutomaticSize X); the toast wraps it in a CanvasGroup as wide as it, inset by the ring's width, so it fades
 -- whole without clipping the ring, and places itself anew whenever that width settles.
 -- A notice (FlashNotice) comes in two forms and shows the one FlashNoticeRules.pick takes for its row
@@ -34,6 +35,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local Amount = require("./Amount")
 local HudChips = require("./HudChips")
 local FlashNoticeRules = require("./FlashNoticeRules")
 local HudIcons = require("./HudIcons")
@@ -53,6 +55,8 @@ type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
 type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
 
 local MODULE = "MoonToast"
+-- a toast's words: the pill label's Chip size (its role follows the label's)
+local TOAST_WORDS: Amount.TextLook = { size = HudNames.TextSizeName.Chip, role = HudNames.TextRole.Primary }
 
 local MoonToast = {}
 
@@ -78,7 +82,6 @@ type Shown = {
 
 -- MoonToastRules' glyphs as the drawn icon set's names
 local ICON_NAME: { [string]: string } = table.freeze({
-	[MoonToastRules.Icon.Moon] = HudIcons.Name.moon,
 	[MoonToastRules.Icon.Gift] = HudIcons.Name.gift,
 })
 
@@ -127,6 +130,11 @@ function MoonToast.new(gui: ScreenGui, look: MoonLook.Look, state: MoonHudState.
 	local fade = TweenInfo.new(V.ToastFade, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	local Kit = sharedKit()
 	local patterns = toastPatterns(Kit)
+	local formats: MoonToastRules.Formats = {
+		PointsToast = Kit.Profile.PointsToast,
+		DebitToast = Kit.Profile.DebitToast,
+		GiftToast = Kit.Profile.GiftToast,
+	}
 	-- HudText.scale's factor from the pill label's Chip size to the Label size
 	local labelScale = Kit.Display.LabelTextSize / Kit.Display.ChipTextSize
 	local shown: Shown? = nil
@@ -230,6 +238,10 @@ function MoonToast.new(gui: ScreenGui, look: MoonLook.Look, state: MoonHudState.
 	local function play(t: MoonRules.Toast, now: number, forms: FlashNoticeRules.Forms?, sight: Sight?)
 		task.wait(math.max(0, t.start - now))
 		local p, pill = wrap(look, t.words, MoonToastRules.iconFor(t.words, patterns), state.hudScale)
+		-- a grant's or a debit's MOON as a MOON amount (the coin and its figure); a notice's words as they are
+		if forms == nil then
+			Amount.into(pill.label, MoonToastRules.amountWords(t.words, formats), TOAST_WORDS)
+		end
 		-- the pill's width settles with its layout: placed anew as it does
 		local resized = p:GetPropertyChangedSignal("AbsoluteSize"):Connect(toast.place)
 		local record: Shown = { group = p, pill = pill, forms = forms, words = t.words, small = false, sight = sight }

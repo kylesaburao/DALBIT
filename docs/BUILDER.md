@@ -76,8 +76,8 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
      suite count and wall time. **Every suite run passes `--cache`** (implementers' runs and hand landings alike, as
      land.sh does; the user, 2026-11-11, on an implementer "waiting on its own suite run": "this is exactly the kind of
      crap we are trying to avoid"), so a suite already passed on the same inputs is reused, never rerun at integration.
-  4. Stop only a run you started: `kill -TERM <pid>` to the run's own `land.sh`, `run_suites`, `seoul_plan.py`,
-     `seoul_plan_check.py` or `mjob` pid, then TaskStop its task (TaskStop alone ends only the wrapper shell), and
+  4. Stop only a run you started: `kill -TERM <pid>` to the run's own `land.sh`, `run_suites`, `seoul_plan.py` or
+     `mjob` pid, then TaskStop its task (TaskStop alone ends only the wrapper shell), and
      confirm with `kill -0 <pid>`. The tools trap TERM and end their whole tree, printing `STOPPED by signal`. Never
      `kill -9`, never another agent's run: report those to the director with their pids. Before starting a heavy run
      that contains another branch's code, stop that branch's heavy run first: a run whose code is in another run is redundant.

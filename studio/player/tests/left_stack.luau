@@ -138,12 +138,25 @@ local function boxOf(row: MixLineView.Row, room: number): { w: number, h: number
 	local card = row.card
 	if card ~= nil then
 		local head = { estimate(card.word, D.MessageTextSize) }
-		if card.detail ~= nil then
-			table.insert(head, estimate(card.detail, D.LabelTextSize))
+		local detail = if card.detail ~= nil
+			then card.detail
+			elseif card.jobs ~= nil then string.format(
+				Words.LabelValue,
+				Words.Jobs,
+				string.format(Words.MoonPay, card.jobs)
+			)
+			else nil
+		if detail ~= nil then
+			table.insert(head, estimate(detail, D.LabelTextSize))
 		end
 		local pay: { number } = {}
 		for _, line in card.lines do
-			table.insert(pay, estimate(line.label, D.LabelTextSize) + C.HeadGap + estimate(line.value, D.LabelTextSize))
+			table.insert(
+				pay,
+				estimate(line.label, D.LabelTextSize)
+					+ C.HeadGap
+					+ estimate(string.format(Words.MoonPay, line.moon), D.LabelTextSize)
+			)
 		end
 		local action = card.action
 		local size = if action ~= nil

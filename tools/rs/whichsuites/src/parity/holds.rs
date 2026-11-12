@@ -13,7 +13,7 @@ const REACHED: &str = "npc/tests/kit.luau";
 /// A suite that reaches it, by its own test file.
 const REACHING_FILE: &str = "studio/club/tests/cues.luau";
 /// A suite no small diff picks.
-const UNPICKED: &str = "seoul_plan_check";
+const UNPICKED: &str = "stadium_e2e";
 /// A file under studio/context/, which waits for the clear.
 const CONTEXT_FILE: &str = "studio/context/district_plan.py";
 /// A process script: the answer is its own tests and the smoke run, never the full suite.

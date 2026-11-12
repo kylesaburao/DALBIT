@@ -10,6 +10,7 @@
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The rules' tests use
 -- their own words and sizes (W, Kit's shape) where a value is worked by hand, so the expectations don't move when
 -- Kit's are tuned; Kit's own are checked at the end.
+local AmountRules = require("../client/AmountRules")
 local MoonRules = require("../client/MoonRules")
 local MoonNames = require("../client/MoonNames")
 local MoonHudState = require("../client/MoonHudState")
@@ -186,7 +187,7 @@ test("number: groups of three with the separator, whole, never negative", functi
 	eq(MoonRules.number(1234567, ","), "1,234,567", "1234567")
 	eq(MoonRules.number(12.9, ","), "12", "a fraction drops")
 	eq(MoonRules.number(-5, ","), "0", "never negative")
-	eq(MoonRules.price(1000, W), "M1,000", "a price")
+	eq(AmountRules.plain(MoonRules.price(1000, W)), "M1,000", "a price")
 end)
 
 -- ---------------------------------------------------------------- State and Config
@@ -749,7 +750,7 @@ test("Kit: the words are upper-case English, no middle dot, every tab and stat h
 		truthy(M["Stat_" .. name], "a yes-or-no stat is a stat: " .. name)
 	end
 	eq(MoonRules.header(assert(MoonRules.state({ balance = 1240 })), M).label, M.ButtonText, "Kit's header label")
-	eq(MoonRules.price(300, M), "MOON 300", "Kit's price chip")
+	eq(AmountRules.plain(MoonRules.price(300, M)), "MOON 300", "Kit's price chip")
 	eq(MoonRules.welcomeUntil(0, M), Kit.Profile.Client.PulseBreaths * Kit.Events.PulsePeriod, "Kit's welcome")
 	eq(MoonRules.bannerUntil(0, M), Kit.Atmosphere.Banner.Hold + Kit.Atmosphere.Banner.Fade, "Kit's banner")
 end)
