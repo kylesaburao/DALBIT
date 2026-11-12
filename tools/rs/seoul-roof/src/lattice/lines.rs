@@ -22,6 +22,11 @@ use serde::{Deserialize, Serialize};
 use crate::error::RoofError;
 use crate::lattice::crossings::{Crossing, crossings};
 
+/// The Python file assigning the boundary kinds' names (`tests/lattice_consts.rs` checks them).
+pub const KIND_PY: &str = "studio/context/seoul_roof_geom.py";
+/// The line of [`KIND_PY`] that assigns them.
+pub const KIND_LINE: usize = 104;
+
 /// `SPINE_KIND` (`seoul_roof_geom.py:104`): a spine's chord.
 pub const SPINE_KIND: &str = "spine";
 /// `TOWER_KIND` (`seoul_roof_geom.py:104`): a tower edge's chord.
