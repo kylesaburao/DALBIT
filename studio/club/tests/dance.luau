@@ -881,6 +881,28 @@ test("outside the event a peak has a moment at about MomentChance; a drop that i
 	truthy(math.abs(fired / TRIALS - p) <= tolerance, string.format("fired %.3f, expected %.3f", fired / TRIALS, p))
 end)
 
+test("a good blend's cheer is this venue's only: a firing with its zone, never one with none or another's", function()
+	local zone = Kit.ClubLife.SoundZone
+	truthy(ClubDance.cheers(zone, zone), "its own zone cheers")
+	truthy(not ClubDance.cheers(zone, nil), "a firing with no zone does not")
+	truthy(not ClubDance.cheers(zone, Kit.ShowVenues.hanmadang.Zone), "another venue's zone does not")
+	truthy(not ClubDance.cheers(nil, zone), "a venue with no zone hears none")
+end)
+
+test("a cheer is a crowd moment every time, on a normal night too; with no track, nothing", function()
+	for _ = 1, 50 do
+		local w = world()
+		local list = floor(w, 4)
+		ClubDance.cheer(w.crowd)
+		truthy(#inMoment(list) > 0, "a cheer had no moment")
+	end
+	local w = world()
+	local list = floor(w, 4)
+	w.key = nil
+	ClubDance.cheer(w.crowd)
+	eq(#inMoment(list), 0, "no track, no moment")
+end)
+
 test("every clubber is in every moment; the share is drawn over the rest", function()
 	local N, CLUBBERS = 12, 4
 	for _ = 1, 100 do

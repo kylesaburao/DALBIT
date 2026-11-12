@@ -20,8 +20,9 @@
 --       -- club walk that finally gives up warns its walk-failure line (NpcWalk.reportFail) as the house's and the
 --       -- streets' do
 --   ClubLifeSetup.event(S)            -- the club event's folder, S.eventOn and its changes (each counted in
---       -- S.eventGen, each end in S.endGen, which starts ClubLifeBooth.eventEnded), the drop signal and the guest
---       -- set's end
+--       -- S.eventGen, each end in S.endGen, which starts ClubLifeBooth.eventEnded but while the zone is handed to a
+--       -- player DJ (ClubLifeHold.handed: Hina stays aside and the B2B DJs' trips take them out; her walk back at the
+--       -- release, ClubLifeDeck, makes her primary), the drop signal and the guest set's end
 --   ClubLifeSetup.teardown(S)         -- the Script is going: the crowd and the client values removed, its NPCs'
 --       -- seats and spots freed, its held doors let go (ClubLifeDoors.stop), its connections disconnected, the thrown
 --       -- sticks taken down (ClubThrow.stop)
@@ -29,7 +30,8 @@
 --       -- (names.seatZone: ECLIPSE's Lower.Eclipse); S.dalbit
 --   ClubLifeSetup.startDance(S)       -- S.clubDance (ClubDance.start over ECLIPSE's values, its zone, hard list, names
 --       -- and event attribute: the moves, crowd moments, pairs and glowsticks; it hears the drop signal; its shared beat
---       -- S.beatSource)
+--       -- S.beatSource; its music on air while handed, ClubLifeHold.onAir, with the deck's speed; its cheer on
+--       -- DalbitMix's crowd bus, MixLineNames.Bus' Folder and Crowd)
 --   ClubLifeSetup.listenDrops(S)      -- the DJs' drop moves on the drop signal (ClubLifeMusic.onDrop) and the pit's
 --       -- glowstick throws on a peak (ClubLifeDancer.throwOnDrop)
 -- Mirror of studio/club/ClubLifeSetup.luau in the project folder.
@@ -46,6 +48,8 @@ local Doors = require("./ClubLifeDoors")
 local ClubThrow = require("./ClubThrow")
 local VenueConfig = require("./VenueConfig")
 local VenueSignals = require("./VenueSignals")
+local Hold = require("./ClubLifeHold")
+local MixLineNames = require(ReplicatedStorage.DalbitMix.MixLineNames)
 
 local Kit, Claims, ClubDance, NpcBody = D.Kit, D.Claims, D.ClubDance, D.NpcBody
 local C = Kit.ClubLife
@@ -137,7 +141,9 @@ function ClubLifeSetup.event(S: S)
 			S.eventGen += 1
 			if was and not S.eventOn then
 				S.endGen += 1
-				task.spawn(Booth.eventEnded, S)
+				if not Hold.handed(S) then
+					task.spawn(Booth.eventEnded, S)
+				end
 			end
 		end)
 	)
@@ -193,6 +199,10 @@ function ClubLifeSetup.startDance(S: S)
 		rng = S.rng,
 		owner = S.script,
 		beatSource = S.beatSource,
+		onAir = function(): (boolean, string?, number?, number?)
+			return Hold.onAir(S)
+		end,
+		cheer = { folder = MixLineNames.Bus.Folder, event = MixLineNames.Bus.Crowd },
 	})
 end
 

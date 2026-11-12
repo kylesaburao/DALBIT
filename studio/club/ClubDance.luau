@@ -16,8 +16,14 @@
 --                             -- speed?); while held, the music the tempo and the beat lock read is that key, its seconds
 --                             -- and its speed (DanceCrowd's tempo: the dancers keep time with a deck's speed), a
 --                             -- player DJ's deck on air (VenueStage's hold, VenueDance.onAir's source), nothing when it
---                             -- gives no key; not held or absent, the zone player's) }. It hears the drop signal
---                             -- (clubState.<dropSignal>, whenever that exists) and ticks every Tick while owner is
+--                             -- gives no key; not held or absent, the zone player's), cheer (optional: { folder,
+--                             -- event }, DalbitMix's crowd bus ServerStorage.<folder>.<event>, MixLineNames.Bus' Folder
+--                             -- and Crowd) }. It hears the drop signal (clubState.<dropSignal>, whenever that exists),
+--                             -- and with cheer the crowd bus (whenever it exists): a firing (rating, zone) for this
+--                             -- venue's zone (ClubDance.cheers) is a good blend on a player DJ's decks, and the dancers
+--                             -- react (ClubDance.cheer; item 190.5: the dancers only, no sound). DalbitMix fires the bus
+--                             -- (rating, zone) for every venue (MixVenue through MixVenues.crowd); a firing with no zone
+--                             -- or another venue's zone cheers nothing here. It ticks every Tick while owner is
 --                             -- parented. ClubLifeSetup.startDance passes ECLIPSE's values
 --   ClubDance.new(env)        -- the controller itself (DanceCrowd's), pure Luau over env (below), so the offline tests
 --                             -- (studio/club/tests/dance.luau) drive it:
@@ -45,6 +51,10 @@
 --                             -- normal by Box-Muller from a Random seeded from key, time and who, so the same each
 --                             -- time), clamped at its cap, never negative. newRandom (seed) -> a Random, Random.new
 --                             -- when nil. A moment's dancers and ClubLife's hype DJs on a drop's Jump start by it
+--   ClubDance.cheers(zone, firedZone) -> boolean -- whether a crowd bus firing for firedZone is this venue's (zone, its
+--                             -- music zone): both given and equal, so a firing with no zone (the hall's today) is not
+--   ClubDance.cheer(crowd)    -- a good blend's cheer: a crowd moment now (crowd:moment) on the playing track at its
+--                             -- seconds (env.music); nothing without a track
 --   ClubDance.stickChance(C, event, clubber) -- the chance a dancer picks the sticks up for a stint
 --   ClubDance.stickSwitch(C, from, to, clubber, holding) -- the chance a dancer in a stint takes the sticks up (or,
 --                             -- holding, puts them down) as the event mode changes from one to the other
@@ -109,6 +119,7 @@ type StickKit = ClubStick.Kit
 
 local MODULE = "ClubDance"
 local WARN_PREFIX = MODULE .. ": "
+local BINDABLE = "BindableEvent" -- the class of the drop signal and the crowd bus
 
 -- the shared beat's source (ReplicatedStorage.DalbitClub.ClubBeat's ClubBeat.Source; a type only, never run, so the
 -- offline tests load this module without the place), for ClubLifeDeps' beat source in start's options
@@ -175,7 +186,10 @@ export type Options = {
 	beatSource: BeatSource?, -- ClubLifeDeps' shared beat (nil: the cue map's grid, warned once while Dancers is on)
 	-- while it says held, the music on air in place of the zone player's: its key and seconds into it (nil: the zone player)
 	onAir: (() -> (boolean, string?, number?, number?))?,
+	cheer: Cheer?, -- the crowd bus a good blend fires (nil: no cheer)
 }
+-- DalbitMix's crowd bus: ServerStorage.<folder>.<event>, a BindableEvent fired (rating, zone) on a good blend
+export type Cheer = { folder: string, event: string }
 
 -- one Neon stick (ClubStick's) welded in hand at its grip (the first lit)
 local function stickIn(Kit: StickKit, hand: BasePart, gripName: string, lit: boolean): BasePart
@@ -338,10 +352,10 @@ end
 local function hearDrops(o: Options, crowd: Crowd, signalName: string)
 	local connections: { RBXScriptConnection } = {}
 	local function hear(child: Instance)
-		if child.Name == signalName and child:IsA("BindableEvent") then
+		if child.Name == signalName and child:IsA(BINDABLE) then
 			table.insert(
 				connections,
-				child.Event:Connect(function(cue)
+				(child :: BindableEvent).Event:Connect(function(cue)
 					crowd:cue(cue)
 				end)
 			)
@@ -352,6 +366,59 @@ local function hearDrops(o: Options, crowd: Crowd, signalName: string)
 		hear(signal)
 	end
 	table.insert(connections, o.clubState.ChildAdded:Connect(hear))
+	table.insert(
+		connections,
+		o.owner.Destroying:Connect(function()
+			for _, c in connections do
+				c:Disconnect()
+			end
+		end)
+	)
+end
+
+function ClubDance.cheers(zone: string?, firedZone: unknown): boolean
+	return zone ~= nil and firedZone == zone
+end
+
+function ClubDance.cheer(crowd: Crowd)
+	local key, seconds = crowd.env.music()
+	if key ~= nil and seconds ~= nil then
+		crowd:moment(key, seconds)
+	end
+end
+
+-- hear the crowd bus (ServerStorage.<cheer.folder>.<cheer.event>, whenever it exists) until the owner goes: each firing for
+-- this venue's zone cheers
+local function hearCheers(o: Options, crowd: Crowd, cheer: Cheer)
+	local connections: { RBXScriptConnection } = {}
+	local function hearEvent(child: Instance)
+		if child.Name == cheer.event and child:IsA(BINDABLE) then
+			table.insert(
+				connections,
+				(child :: BindableEvent).Event:Connect(function(_rating: unknown, zone: unknown)
+					if ClubDance.cheers(o.zone, zone) then
+						ClubDance.cheer(crowd)
+					end
+				end)
+			)
+		end
+	end
+	local function hearFolder(child: Instance)
+		if child.Name ~= cheer.folder then
+			return
+		end
+		local event = child:FindFirstChild(cheer.event)
+		if event ~= nil then
+			hearEvent(event)
+		end
+		table.insert(connections, child.ChildAdded:Connect(hearEvent))
+	end
+	local ServerStorage = game:GetService("ServerStorage")
+	local folder = ServerStorage:FindFirstChild(cheer.folder)
+	if folder ~= nil then
+		hearFolder(folder)
+	end
+	table.insert(connections, ServerStorage.ChildAdded:Connect(hearFolder))
 	table.insert(
 		connections,
 		o.owner.Destroying:Connect(function()
@@ -376,6 +443,10 @@ function ClubDance.start(o: Options): Crowd
 		hearDrops(o, crowd, o.dropSignal)
 	else
 		warn(prefixOf(o) .. "no drop signal: no drop boost and no moments")
+	end
+	local cheer = o.cheer
+	if cheer ~= nil then
+		hearCheers(o, crowd, cheer)
 	end
 	task.spawn(function()
 		while o.owner.Parent ~= nil do

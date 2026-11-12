@@ -15,8 +15,9 @@
 -- floor raycast's exclusions (floorExclude); the event's folder, its change and its signals (event); the teardown on
 -- the Script's Destroying; the wait for the venue's seat zone (findBuilding: the clients see the values before it);
 -- ClubDance (startDance); the drop listener (listenDrops); the crowd level (ClubLifeLevel.bind); then the cast (its
--- looks drawn, Hina and the B2B's controller, the drop signal's loop, the pit's dancers, the VIP floor's) and the
--- level's extras (ClubLifeLevel.extras).
+-- looks drawn, Hina and the B2B's controller), ECLIPSE's line hold (ClubLifeHold.start: a change of the hand steps the
+-- booth at once, ClubLifeDeck.step), the drop signal's loop, the pit's dancers and the VIP floor's, then the level's
+-- extras (ClubLifeLevel.extras).
 -- ECLIPSE's run also fills ClubFront.beatOf (its shared beat source's phrase starts), emptied when the Script goes.
 -- Owns no state: each venue's is its ClubLifeState.
 -- Mirror of studio/club/ClubLifeVenues.luau in the project folder.
@@ -31,6 +32,8 @@ local Spawn = require("./ClubLifeSpawn")
 local Level = require("./ClubLifeLevel")
 local ClubFront = require("./ClubFront")
 local VenueHoldWire = require("./VenueHoldWire")
+local Hold = require("./ClubLifeHold")
+local Deck = require("./ClubLifeDeck")
 local VenueStage = require("./VenueStage")
 
 local Kit, ClubSpots, VenueNames = D.Kit, D.ClubSpots, D.VenueNames
@@ -99,6 +102,9 @@ local function run(S: S, owner: Script)
 	Level.bind(S)
 	local dancerLooks, hinaLook = Spawn.cast(S)
 	Spawn.hina(S, hinaLook)
+	Hold.start(S, function()
+		Deck.step(S)
+	end)
 	task.spawn(Music.dropLoop, S)
 	Spawn.dancers(S, dancerLooks)
 	Spawn.vip(S)
