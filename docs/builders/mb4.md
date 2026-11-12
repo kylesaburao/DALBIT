@@ -23,10 +23,10 @@ director.
 Show/* among them), Kit edits (new values live in DalbitMix's own config), SeoulShowPlan or numerics inputs without the
 director.
 
-**Worktrees** (session scratchpad `g4/`): `docs` (g4-docs3, docs-only landings), `guest` (g4-guestset, item 192.2).
+**Worktrees** (session scratchpad `g4/`): `docs` (g4-docs4, docs-only landings).
 No g4 branch is on origin. Safe to remove (landed or folded): g4-docs, -docs2, -fix, -land, -loud, -venue, -wire, -e1, -e2,
--hold, -onair, -showdeck, -venuevote, -e1eclipse, -e2line, -e2feed, -e3club, -e4rig, and their worktrees vote, e1, e2,
-e2feed, e3, e4.
+-hold, -onair, -showdeck, -venuevote, -e1eclipse, -e2line, -e2feed, -e3club, -e4rig, -docs3, -guestset, and their worktrees vote, e1, e2,
+e2feed, e3, e4, guest.
 
 **Decisions in force** (brief 61 items 146 to 148, 181, and the director): lights follow the deck carrying the bassline,
 switching on the incoming deck's next bar (MixShowDeck); HANMADANG first; at HANMADANG the NPC DJs stay on Set01 and only
@@ -56,7 +56,10 @@ deck's speed; dancers keep time with the deck's tempo. The club edits are listed
   MixOnAir; ClubMusic, ClubAir, PlayerOnAir; RaveRigBeat/RaveRigCones grids scale with speed; ClubRigDrops read the deck);
   57c39c275 E3 (ClubLifeHold on Handed or the chip, ClubLifeAside with Hina's spot (d) on the back line behind the free
   side's waiting spot, DeckOnAir/VenueDeckSource shared with VenueHoldWire, ClubLifeMusic and CueClock with speed, the
-  dancers' cheer on the Crowd bus). E3 and E4 each read ECLIPSE PROOFS SAME and GOLDEN SAME by hand.
+  dancers' cheer on the Crowd bus); da4ee974e G (item 192.2: GuestSetFlag, the club's guest-set attribute on the event
+  folder; MixClubFeed, ECLIPSE's feed is event OR guest set, Mix.server finding the flag by name once at start; a guest
+  arriving during a held turn waits; under the line hold Hina's aside spot is no held side, so both event B2B DJs get
+  Wait[1] and Wait[2]). E3, E4 and G each read ECLIPSE PROOFS SAME and GOLDEN SAME by hand.
 
 **Play run at 6248c01d4 (MOONLIGHT, 2026-11-11; report scratchpad g4/playhan.md):** PASS presence, the call-up and carry
 to Set01's centre, the bass-swap switch (ShowAt on B's bar), +8% tempo (rig playhead within 1 ms, dancers x1.08), the carry
@@ -79,8 +82,7 @@ ended 135 s after LEAVE.
   DJ swap (DjSwaps) fires on the release's track change and its clock was frozen in the hold, so stand 2's DJ walks down
   at once and the incoming one sets off only then, leaving the stand empty for the walk.
 - The skip vote by stadium players only: not runnable live (one Play client); verified offline (6ca72ebfa).
-- ECLIPSE next: G (item 192.2: a guest set outside events pauses the line as an event does; Mix.server's ECLIPSE feed
-  becomes event OR guest set, the guest waits through a held turn; Hina missing is no pause) in flight; then E5 + enable
+- ECLIPSE next: E5 + enable
   in one change (g2's condition): retire the EclipseDj chip (deletes DalbitWork/DeckClub, club ClubDeck, client
   ClubDeckNames, tests/clubdeck; no folder empties; edits in WorkConfig, WorkRules, WorkShifts, Decks, Work.server,
   WorkView, ClubLifeDeck held = Handed only, ClubLifeState, ClubLifeNames, ClubShake's HypeAt), `enabled = true`; g2
@@ -98,7 +100,11 @@ ended 135 s after LEAVE.
   deck's speed for the DJs' own loops; ClubBeat's follower's seek test has no speed (about 2 s margin at 1.12);
   ClubLightsRules' LASER SWEEP and BLACKOUT DROP time in nominal bpm; the show-core heads, room LED and glass fields and
   engine lasers cap only in the compiled plan (the lamps cap in wall time); the clubBooth JOIN point sits 1 stud off the
-  console face (to check in E6's Play); ClubLightsRig and EclipseShadow have no test harness.
+  console face (to check in E6's Play); ClubLightsRig and EclipseShadow have no test harness; the waiting guest shows
+  DjNext through a held turn (B2B.upcoming, markNext); a visit stopped while the guest waits ends the set unplayed;
+  Mix.server still requires ReplicatedStorage.DalbitClub statically through MixVenueProbe. E6's Play list adds G's
+  runtime checks: a guest arriving mid-turn waits then plays after the release; event plus hold puts both B2B DJs at
+  Wait[1] and Wait[2]; the guest-set flag clears at Out and on a Script restart.
 - A turn ended on the 4 s silence fill right after the crossfader went to 0 (the hall's fill rule; may want the stadium's
   own judgement of "silence" from the show deck).
 - Early warning "RigStadium (hanmadang): no music player for zone Hanmadang; the rig rests dark" (streaming at start;
