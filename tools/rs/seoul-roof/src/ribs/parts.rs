@@ -1,15 +1,37 @@
 //! The rib parts (package P14): `roof.rib.l<k>.f<fam>.<idx:03>` (rows `house.roof.rib.<k>.<fam>.<idx:03d>`, keep-outs
-//! `lattice`), placed in decision 8's reservation order.
+//! `lattice`), placed in decision 8's reservation order: the members' `structure`, the `hub` and the `node` plates
+//! through its tiles, then the `lattice` parts of the lower-index ribs of its family it touches and, for a second
+//! family rib, of the first family ribs it lands on.
+//!
+//! Each of its runs ([`rib_parts`]) is laid on its frames (`ribs::pieces`): its ends stop again on what they land on
+//! (decision 7: a member's end on the members' real solids, a second family end on the first family rib's built
+//! parts, never the frames' stand-ins or planes), then its fills, caps, mitres and pads; each part is placed against
+//! the keep-outs once (`ribs::reserve`, design row B1).
 
+use geom::Vec3;
 use graph::{BuildInputs, Node, NodeId};
+use keepout::{KeepOut, KeepOutClass, KeepOutSource};
+use seoul_core::rows::Shape as RowShape;
+use seoul_roofshell::ShellData;
+use serde::{Deserialize, Serialize};
 
+use crate::element::ElementOut;
 use crate::error::RoofError;
 use crate::names::ids;
+use crate::names::keepout::{HUB, LATTICE, NODE, STRUCTURE, class};
 use crate::names::kinds::{Layer, RIB};
 use crate::names::rows::family::FIRST;
-use crate::node::{BuildResult, Inputs, NodeCtx, element_node, unported};
+use crate::names::rows::rib_id as rib_source;
+use crate::node::{BuildResult, Inputs, NodeCtx, element_node};
+use crate::primaries::shell_id;
 use crate::ribs::RibKey;
-use crate::ribs::frames::ribframes_id;
+use crate::ribs::emit::{LatticeRows, Look, keep_outs};
+use crate::ribs::face::{Face, FaceKind, PlaneSolid, box_solid};
+use crate::ribs::frames::{RibFrames, ribframes_id};
+use crate::ribs::lay::{NearFn, RunFrames};
+use crate::ribs::pieces::{LatticePart, PadRule, PartCounts, PartCtx, backed, cut_ends, lay_parts};
+use crate::ribs::reads::{kit_sources, near_planes, planes_of, read, registry, rules_from};
+use crate::ribs::reserve::{PlaceCounts, Placed, Reserve};
 
 /// A rib node's place and reads.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -24,18 +46,280 @@ pub struct RibSpec {
     pub landed: Vec<u32>,
 }
 
+/// One built piece: its stations along the rib's line and its place in the rib's parts (`rib_parts`).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BuiltPiece {
+    /// The station it starts at.
+    pub s0: f64,
+    /// The station it ends at.
+    pub s1: f64,
+    /// Its place in [`RibOut::parts`].
+    pub part: usize,
+}
+
+/// What laying a rib counted.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RibCounts {
+    /// Laying the parts.
+    pub laid: PartCounts,
+    /// Placing them against the keep-outs.
+    pub placed: PlaceCounts,
+}
+
+impl RibCounts {
+    /// The sums of two counts.
+    #[must_use]
+    pub fn plus(self, o: Self) -> Self {
+        Self {
+            laid: self.laid.plus(o.laid),
+            placed: self.placed.plus(o.placed),
+        }
+    }
+}
+
+/// A rib's built parts (node `roof.rib.<key>`'s facts): its parts as laid (the rows hold them on the output lattice;
+/// the pieces' and caps' tops are the deck's cover, and the fills', caps' and pads' tops over S what the deck and skin
+/// clear), its pieces' stations, its built plan range along its line and its counts.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RibOut {
+    /// The rib.
+    pub rib: RibKey,
+    /// Its parts, run by run, each run's in `emit`'s order.
+    pub parts: Vec<LatticePart>,
+    /// Its pieces.
+    pub pieces: Vec<BuiltPiece>,
+    /// Its built plan range along its line (`rib_extent`), from its runs as laid before the keep-outs.
+    pub extent: Option<(f64, f64)>,
+    /// What laying it counted.
+    pub counts: RibCounts,
+}
+
+/// The planes of a laid part as a rib end lands on it (`_box_solid`: a box's top and bottom left out; a wedge's every
+/// face).
+pub fn part_planes(p: &LatticePart) -> Result<PlaneSolid, RoofError> {
+    if p.kind.wedge() {
+        planes_of(&p.shape.wedge_solid()?)
+    } else {
+        Ok(box_solid(&p.shape))
+    }
+}
+
+/// What a rib's ends land on: the keep-outs of `classes` near an end, and the parts of the ribs it lands on.
+pub struct Landing<'a, S: KeepOutSource + ?Sized> {
+    /// The keep-outs.
+    pub source: &'a S,
+    /// The classes an end lands on there (`structure`).
+    pub classes: &'a [KeepOutClass],
+    /// The landed ribs' parts' planes, each with its centre.
+    pub landed: Vec<(Vec3, PlaneSolid)>,
+}
+
+impl<S: KeepOutSource + ?Sized> Landing<'_, S> {
+    /// The solids within `radius` of `x`: the keep-outs', then the landed parts' whose centres lie within it.
+    pub fn near(&self, x: Vec3, radius: f64) -> Result<Vec<PlaneSolid>, RoofError> {
+        let mut out = near_planes(self.source, self.classes, x, radius)?;
+        out.extend(
+            self.landed
+                .iter()
+                .filter(|(c, _)| (*c - x).length() <= radius)
+                .map(|(_, p)| p.clone()),
+        );
+        Ok(out)
+    }
+
+    /// A run's face as its end lands in the parts stage: a member's or a rib's side on the solids near its end (never
+    /// the frames' stand-ins or side planes); a hub's as it is.
+    pub fn face(&self, face: &Face, end: Vec3, radius: f64) -> Result<Face, RoofError> {
+        let mut out = face.clone();
+        if face.kind != FaceKind::Hub {
+            out.solids = self.near(end, radius)?;
+            out.sides.clear();
+        }
+        Ok(out)
+    }
+}
+
+/// A run's ends' top centres (start, end).
+fn run_ends(run: &RunFrames) -> Option<[Vec3; 2]> {
+    let first = run.frames.first()?;
+    let last = run.frames.last()?;
+    Some([first.o, last.o + last.t * last.length])
+}
+
+/// A rib's parts (module doc) from its frames: each run laid, its ends landing on `landing`, its pads clear of `pads`,
+/// every part placed against `reserve`.
+pub fn rib_parts<S: KeepOutSource + ?Sized>(
+    c: &PartCtx<'_>,
+    frames: &RibFrames,
+    landing: &Landing<'_, S>,
+    pads: &PadRule<'_, S>,
+    reserve: &Reserve<'_, S>,
+) -> Result<RibOut, RoofError> {
+    let mut out = RibOut {
+        rib: frames.rib,
+        parts: Vec::new(),
+        pieces: Vec::new(),
+        extent: None,
+        counts: RibCounts::default(),
+    };
+    for run in &frames.runs {
+        lay_run_parts(c, run, landing, pads, reserve, &mut out)?;
+    }
+    Ok(out)
+}
+
+/// One run's parts into `out`.
+fn lay_run_parts<S: KeepOutSource + ?Sized>(
+    c: &PartCtx<'_>,
+    run: &RunFrames,
+    landing: &Landing<'_, S>,
+    pads: &PadRule<'_, S>,
+    reserve: &Reserve<'_, S>,
+    out: &mut RibOut,
+) -> Result<(), RoofError> {
+    let Some(ends) = run_ends(run) else {
+        return Ok(());
+    };
+    let reach = c.rules.slack;
+    let mut faces: [Option<Face>; 2] = [None, None];
+    for ((slot, f), end) in faces.iter_mut().zip(&run.faces).zip(ends) {
+        if let Some(f) = f {
+            *slot = Some(landing.face(f, end, reach)?);
+        }
+    }
+    let mut pieces = backed(&run.frames, &run.backs);
+    let failed = std::cell::RefCell::new(None);
+    let near = |x: Vec3, radius: f64| {
+        landing.near(x, radius).unwrap_or_else(|e| {
+            failed.borrow_mut().get_or_insert(e);
+            Vec::new()
+        })
+    };
+    let near: &NearFn<'_> = &near;
+    let stops = cut_ends(c, &mut pieces, &faces, near)?;
+    if let Some(e) = failed.into_inner() {
+        return Err(e);
+    }
+    let laid = lay_parts(c, &pieces, &stops, pads)?;
+    out.counts.laid = out.counts.laid.plus(laid.counts);
+    let live: Vec<(usize, f64, f64)> = laid
+        .pieces
+        .iter()
+        .enumerate()
+        .filter_map(|(k, p)| p.map(|p| (k, p.lo, p.hi)))
+        .collect();
+    let ss = &run.stations;
+    if let (Some(&(k0, lo, _)), Some(&(k1, _, hi))) = (live.first(), live.last()) {
+        let along = |k: usize, s: f64| ss[k] + s * (ss[k + 1] - ss[k]) / run.frames[k].length;
+        let e = (along(k0, lo), along(k1, hi));
+        out.extent = Some(out.extent.map_or(e, |(a, b)| (a.min(e.0), b.max(e.1))));
+    }
+    for part in &laid.parts {
+        let placed = match reserve.place(part, &mut out.counts.placed)? {
+            Placed::Whole(p) | Placed::Cut(p) => p,
+            Placed::Out => continue,
+        };
+        if let Some((k, _)) = placed.piece {
+            out.pieces.push(BuiltPiece {
+                s0: ss[k],
+                s1: ss[k + 1],
+                part: out.parts.len(),
+            });
+        }
+        out.parts.push(placed);
+    }
+    Ok(())
+}
+
+/// Writes a rib's (or a cross piece's) parts under sourceId `sid`.
+pub fn write_parts(rows: &mut LatticeRows, parts: &[LatticePart], sid: &str) -> Result<(), RoofError> {
+    for p in parts {
+        let shape = if p.kind.wedge() { RowShape::Wedge } else { RowShape::Box };
+        rows.part(shape, &p.shape, sid, p.kind.component(), Look::Oak)?;
+    }
+    Ok(())
+}
+
 /// `roof.rib.<key>`.
 pub fn rib_id(rib: RibKey) -> Result<NodeId, RoofError> {
     ids::roof(RIB, &ids::rib_key(rib.lobe, rib.family, rib.index))
 }
 
-/// A rib's rows and `lattice` keep-outs (facts: its tops and over-S envelope).
-pub fn build_rib(_inputs: &BuildInputs, _spec: &RibSpec) -> BuildResult<()> {
-    unported(RIB)
+/// The classes a lattice part clears (decision 8), a pad clears (design row B5), and an end lands on.
+pub fn classes() -> Result<[Vec<KeepOutClass>; 3], RoofError> {
+    Ok([
+        vec![class(STRUCTURE)?, class(HUB)?, class(NODE)?, class(LATTICE)?],
+        vec![class(NODE)?, class(LATTICE)?, class(STRUCTURE)?],
+        vec![class(STRUCTURE)?],
+    ])
 }
 
-/// `roof.rib.<key>`: its frames, the tiles, the lower-index ribs of its family it touches, then the FIRST ribs it
-/// lands on.
+/// A rib's rows and `lattice` keep-outs, its facts [`RibOut`].
+pub fn build_rib(inputs: &BuildInputs, spec: &RibSpec) -> BuildResult<RibOut> {
+    let id = rib_id(spec.rib)?;
+    let shell: ElementOut<ShellData> = read(inputs, &shell_id()?)?;
+    let frames: ElementOut<RibFrames> = read(inputs, &ribframes_id(spec.rib)?)?;
+    let (rules, joint) = rules_from(inputs)?;
+    let mut lists = Vec::new();
+    let mut landed = Vec::new();
+    for &index in &spec.touching {
+        let o: ElementOut<RibOut> = read(inputs, &rib_id(RibKey { index, ..spec.rib })?)?;
+        lists.push(o.keep_outs);
+    }
+    for &index in &spec.landed {
+        let first = RibKey {
+            family: FIRST,
+            index,
+            ..spec.rib
+        };
+        let o: ElementOut<RibOut> = read(inputs, &rib_id(first)?)?;
+        for p in &o.facts.parts {
+            landed.push((p.shape.c, part_planes(p)?));
+        }
+        lists.push(o.keep_outs);
+    }
+    let lists: Vec<&[KeepOut]> = lists.iter().map(Vec::as_slice).collect();
+    let reg = registry(inputs, &spec.tiles, &lists)?;
+    let [clear, pad, land] = classes()?;
+    let own = class(LATTICE)?;
+    let c = PartCtx {
+        sh: &shell.facts,
+        rules: &rules,
+        joint: &joint,
+    };
+    let landing = Landing {
+        source: &reg,
+        classes: &land,
+        landed,
+    };
+    let pads = PadRule {
+        source: &reg,
+        classes: &pad,
+        owner: &id,
+        own: &own,
+    };
+    let reserve = Reserve {
+        source: &reg,
+        classes: &clear,
+        least: rules.coplanar_set,
+        tol: joint.tol,
+    };
+    let out = rib_parts(&c, &frames.facts, &landing, &pads, &reserve)?;
+    let mut rows = LatticeRows::new(&id)?;
+    let r = spec.rib;
+    write_parts(&mut rows, &out.parts, &rib_source(r.lobe, r.family, r.index))?;
+    let rows = rows.finish();
+    let keep = keep_outs(&id, &own, &rows)?;
+    Ok(ElementOut {
+        rows,
+        keep_outs: keep,
+        facts: out,
+        layout: (),
+    })
+}
+
+/// `roof.rib.<key>`: the shell, its frames, the tiles, the lower-index ribs of its family it touches, then the FIRST
+/// ribs it lands on, and Kit.Detail's values.
 pub fn rib_node(ctx: &NodeCtx, spec: &RibSpec) -> Result<Node, RoofError> {
     let touching = spec
         .touching
@@ -54,10 +338,12 @@ pub fn rib_node(ctx: &NodeCtx, spec: &RibSpec) -> Result<Node, RoofError> {
         })
         .collect::<Result<Vec<_>, _>>()?;
     let inputs = Inputs::new(Layer::Fill)
+        .node(&shell_id()?)?
         .node(&ribframes_id(spec.rib)?)?
         .nodes(&spec.tiles)?
         .nodes(&touching)?
-        .nodes(&landed)?;
+        .nodes(&landed)?
+        .sources(&kit_sources()?);
     let key = ids::rib_key(spec.rib.lobe, spec.rib.family, spec.rib.index);
     let spec = spec.clone();
     element_node(ctx, RIB, &key, inputs, move |i| build_rib(i, &spec))

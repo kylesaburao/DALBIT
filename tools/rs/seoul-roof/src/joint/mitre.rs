@@ -11,6 +11,7 @@
 //!   ([`crate::joint::clear::PadClear`], by `keepout::first_clear`).
 
 use geom::{Solid, Vec3};
+use serde::{Deserialize, Serialize};
 
 use crate::joint::bar::{Bar, Fill};
 use crate::joint::corner::{Corner, corner};
@@ -22,7 +23,7 @@ const WAY_SENSES: usize = 2;
 
 /// A closer as a part lays it (`Shape` in the corner module): its centre, local +X and +Y, and its size along X, Z and
 /// Y (`seoul_rows`' `sx`, `sy`, `sz`). The lattice lays closers as wedges and caps as boxes.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Shape {
     /// The centre.
     pub c: Vec3,
