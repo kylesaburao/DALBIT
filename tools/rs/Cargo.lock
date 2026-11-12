@@ -496,8 +496,10 @@ version = "0.1.0"
 dependencies = [
  "cache",
  "geom",
+ "seoul-core",
  "serde",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]

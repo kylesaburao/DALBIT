@@ -106,7 +106,7 @@ named_enum! {
 }
 
 impl StudyFn {
-    /// The function's first line in the spec (`facade-3d.html` at [`crate::SPEC_SHA1`]); for V8's and three.js's
+    /// The function's first line in the spec (`facade-3d.html` at [`crate::SPEC_SHA256`]); for V8's and three.js's
     /// functions, the study's first use.
     pub const fn line(self) -> u32 {
         match self {

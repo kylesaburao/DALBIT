@@ -9,7 +9,7 @@ mod support;
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use seoul_facades::SPEC_SHA1;
+use seoul_facades::SPEC_SHA256;
 use seoul_facades::names::{Builder, Helper, Mat, STUDY_BUILD_ORDER, StudyTower};
 use serde_json::Value;
 use support::{CEIL_FILE, DATA, FIXTURES, PARK_FILE, ROOMS_FILE, decode_ceiling, field, meta, read_json, rooms};
@@ -35,7 +35,7 @@ fn each_fixture_is_its_tower_in_the_build_order() {
     let mut seed = None;
     for tower in StudyTower::BUILD_ORDER {
         let fx = fixture(tower);
-        assert_eq!(fx[field::SPEC_SHA1], SPEC_SHA1);
+        assert_eq!(fx[field::SPEC_SHA256], SPEC_SHA256);
         let m = &fx[field::META];
         assert_eq!(m[meta::TOWER], tower.as_str());
         assert_eq!(m[meta::NAME], tower.display_name());
@@ -103,7 +103,7 @@ fn every_material_key_is_a_mat_and_every_mat_is_used() {
 fn every_tag_names_a_builder_and_a_helper() {
     for tower in StudyTower::BUILD_ORDER {
         let fx = fixture(tower);
-        for group in [field::BOXES, field::BLOBS] {
+        for group in [field::BOXES, field::TRIS, field::BLOBS] {
             for rec in fx[group].as_object().unwrap().values() {
                 for sample in rec[field::SAMPLES].as_array().unwrap() {
                     let tag = &sample[field::TAG];

@@ -2,12 +2,12 @@
 //!
 //! - `sample_oracle` writes `tests/fixtures/<tower>.json` from the study's full per-tower exports (the `#export` view
 //!   of the spec, in the folder [`EXPORT_VAR`] names) and copies the harness's `rooms.json` (from the harness's output
-//!   folder, [`HARNESS_VAR`]). First it cross-checks the two: every box and blob of the export against the harness's
-//!   `boxes.csv` and `blobs.csv`, record by record per material, and each tower's seeds against `groups.json`, so the
-//!   export and the spec the harness ran (sha1-checked) agree.
+//!   folder, [`HARNESS_VAR`]). First it cross-checks the two: every box, triangle and blob of the export against the
+//!   harness's `boxes.csv`, `tris.csv` and `blobs.csv`, record by record per material, and each tower's seeds against
+//!   `groups.json`, so the export and the spec the harness ran (sha256-checked) agree.
 //!   `SEOUL_FACADES_EXPORT=<dir> SEOUL_FACADES_HARNESS=<dir> cargo test -p seoul-facades -- --ignored sample_oracle`
 //! - `extract_spec_data` cuts `data/park.json` and `data/ceil.rle` from the spec ([`HTML_VAR`]), refusing any file
-//!   whose sha1 isn't [`seoul_facades::SPEC_SHA1`], and checks each [`StudyFn`]'s line names it.
+//!   whose sha256 isn't [`seoul_facades::SPEC_SHA256`], and checks each [`StudyFn`]'s line names it.
 //!   `SEOUL_FACADES_HTML=<facade-3d.html> cargo test -p seoul-facades -- --ignored extract_spec_data`
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -16,9 +16,9 @@ mod support;
 
 use std::path::PathBuf;
 
-use seoul_facades::SPEC_SHA1;
+use seoul_facades::SPEC_SHA256;
 use seoul_facades::names::StudyFn;
-use support::{CEIL_FILE, DATA, PARK_FILE, sha1::sha1_hex};
+use support::{CEIL_FILE, DATA, PARK_FILE, sha256_hex};
 
 /// Names the folder holding the study's exports, `<tower>.json` each.
 const EXPORT_VAR: &str = "SEOUL_FACADES_EXPORT";
@@ -50,8 +50,8 @@ fn sample_oracle() {
 fn extract_spec_data() {
     let html = dir_var(HTML_VAR);
     let bytes = std::fs::read(&html).unwrap();
-    let sha1 = sha1_hex(&bytes);
-    assert_eq!(sha1, SPEC_SHA1, "{} is not the spec", html.display());
+    let sha256 = sha256_hex(&bytes);
+    assert_eq!(sha256, SPEC_SHA256, "{} is not the spec", html.display());
     let text = String::from_utf8(bytes).unwrap();
     let lines: Vec<&str> = text.split('\n').collect();
     for func in StudyFn::ALL {

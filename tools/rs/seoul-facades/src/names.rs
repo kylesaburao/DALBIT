@@ -1,10 +1,11 @@
 //! Every name the crate keys on, each in one table (`docs/ops/rules.md` "Code quality": no magic strings).
 //!
 //! - [`Mat`]: the study's material keys, as its `Tower` stores and its export writes them.
-//! - [`StudyTower`]: the three towers the port builds, with the study's keys, names and build order.
+//! - [`StudyTower`]: the three towers the port builds by the study's export keys, with its names and build order, and
+//!   the one mapping to `seoul_core`'s `TowerKey`, which names a tower everywhere else.
 //! - [`Builder`], [`Helper`], [`StudyFn`]: where a piece comes from in the study (the node harness's attribution) and
 //!   the study functions the port follows, with their lines.
-//! - [`ElementId`] and [`ElementKind`]: `towers.<tower>.<kind>.<b>.<f>.<t>`.
+//! - [`ElementId`] and [`ElementKind`]: `towers.<tower>.<kind>.<b>.<f>.<t>`, the tower by its `TowerKey`.
 //! - [`check`], [`keep_out`], [`game_object`], [`question`]: the Towers check ids and keep-out classes (the plan's
 //!   section 9), the game objects that replace study pieces (section 6) and the user's questions (section 13b).
 

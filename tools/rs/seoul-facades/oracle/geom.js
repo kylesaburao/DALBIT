@@ -1,5 +1,5 @@
 // Prints the study's derived massing numbers (tiers, plant floors, polygons, edge lengths) from its own helpers.
-// Usage: node geom.js <facade-3d.html>   (the spec at harness.js's SPEC_SHA1; oracle/README.md)
+// Usage: node geom.js <facade-3d.html>   (the spec at harness.js's SPEC_SHA256; oracle/README.md)
 'use strict';
 const fs = require('fs'), vm = require('vm');
 const SRC = process.argv[2];

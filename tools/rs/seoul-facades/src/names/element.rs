@@ -1,11 +1,13 @@
 //! Element ids (the plan's section 3): an element is one tower's slice (block or segment `b`, face `f`, tier `t`) or one
-//! named assembly, with the id `towers.<tower>.<kind>.<b>.<f>.<t>`. The id keys the element's fingerprint and its cache
-//! entry, so it is stable across runs.
+//! named assembly, with the id `towers.<tower>.<kind>.<b>.<f>.<t>`, `<tower>` being the tower's [`TowerKey::key`]. The
+//! id keys the element's fingerprint and its cache entry, so it is stable across runs.
 
 use std::fmt;
 use std::str::FromStr;
 
-use super::{StudyTower, named_enum};
+use seoul_core::facts::tower_key::TowerKey;
+
+use super::named_enum;
 use crate::FacadeError;
 
 /// Every element id's first part.
@@ -41,7 +43,7 @@ named_enum! {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
 pub struct ElementId {
     /// The tower.
-    pub tower: StudyTower,
+    pub tower: TowerKey,
     /// The kind.
     pub kind: ElementKind,
     /// The block or segment (or the assembly's index).
@@ -58,7 +60,11 @@ impl fmt::Display for ElementId {
         write!(
             f,
             "{ELEMENT_ROOT}{sep}{}{sep}{}{sep}{}{sep}{}{sep}{}",
-            self.tower, self.kind, self.b, self.f, self.t
+            self.tower.key(),
+            self.kind,
+            self.b,
+            self.f,
+            self.t
         )
     }
 }
@@ -83,7 +89,7 @@ impl FromStr for ElementId {
             }
         };
         Ok(Self {
-            tower: StudyTower::from_key(tower).ok_or_else(bad)?,
+            tower: TowerKey::from_key(tower).ok_or_else(bad)?,
             kind: ElementKind::from_key(kind).ok_or_else(bad)?,
             b: index(b)?,
             f: index(f)?,
@@ -99,13 +105,13 @@ mod tests {
     #[test]
     fn an_id_reads_back() {
         let id = ElementId {
-            tower: StudyTower::Gust,
+            tower: TowerKey::Gust,
             kind: ElementKind::Slice,
             b: 2,
             f: 5,
             t: 11,
         };
-        assert_eq!(id.to_string(), "towers.gust.slice.2.5.11");
+        assert_eq!(id.to_string(), "towers.Gust.slice.2.5.11");
         assert_eq!(id.to_string().parse::<ElementId>(), Ok(id));
     }
 
@@ -113,13 +119,14 @@ mod tests {
     fn a_malformed_id_is_an_error() {
         for text in [
             "",
-            "towers.gust.slice.2.5",
-            "tower.gust.slice.2.5.1",
+            "towers.Gust.slice.2.5",
+            "tower.Gust.slice.2.5.1",
             "towers.generic.slice.0.0.0",
-            "towers.gust.wall.0.0.0",
-            "towers.gust.slice.01.0.0",
-            "towers.gust.slice.0.0.0.0",
-            "towers.gust.slice.-1.0.0",
+            "towers.gust.slice.0.0.0",
+            "towers.Gust.wall.0.0.0",
+            "towers.Gust.slice.01.0.0",
+            "towers.Gust.slice.0.0.0.0",
+            "towers.Gust.slice.-1.0.0",
         ] {
             assert_eq!(
                 text.parse::<ElementId>(),
